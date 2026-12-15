@@ -83,7 +83,7 @@
       "openingIncome": 3979,
       "closedIncome": 10432,
       "inputHash": "5282cf25781fcede2d509bec3daa494147fcabe9009ad334d000f546dafcf4f4",
-      "nextInputHash": "9f06d6c9278e40fcf08973c39f83aabf03f4bdcf5aa456db62e1513d36fe9c3c"
+      "nextInputHash": "e79294a0b0d051cfd66f1b03ca9c9ad49c81d459a598f30ce9b9e58d71aaae91"
     },
     "carry": {
       "cleared": false,
@@ -100,17 +100,17 @@
   {
     "stage": 3,
     "seed": 1,
-    "inputHash": "60c8c9caacd230cc27b2d639fb6ad05f40acc3c362d7638ba32e5a367b71bdda",
+    "inputHash": "eec49ff4878a5647d1c6069a6c581e2b6aaebda19494336bda57b6dbf3d679c4",
     "cleared": true,
     "openingIncome": 9094,
-    "closedIncome": 19384,
+    "closedIncome": 19037,
     "barn": 48,
-    "killsMin": 492.7847171197648,
+    "killsMin": 486.50770572840946,
     "bites": {
       "moleking": 52
     },
-    "peak": 129,
-    "minutes": 3.780555555555556,
+    "peak": 154,
+    "minutes": 3.8211111111111107,
     "army": 12391,
     "packetWindows": 8,
     "quietWindows": 1,
@@ -123,7 +123,7 @@
       "minutes": 3.8297222222222222,
       "openingIncome": 6332,
       "closedIncome": 12420,
-      "inputHash": "a5c1cf3984e6dddbd8ba6225e9c940c1d0995e48cd238f9ee62c5a64f25e403c",
+      "inputHash": "73b6cdc849dfa8ee9274e0ce89ee3fac1446eafb0fe23c08fd89652aa352aba9",
       "bites": {
         "moleking": 52
       }
@@ -137,24 +137,24 @@
       "minutes": 3.9277777777777776,
       "openingIncome": 8517,
       "closedIncome": 16198,
-      "inputHash": "550fcbf8fdf0d5e460c7dcb0f8044d31c45195ca02a348b773f75abea84b5728"
+      "inputHash": "534b7097672a0d21b07bd88fd93f10e44f81216ffc97f6a63465e8fc0fa27ece"
     },
     "carry": {
       "cleared": true,
       "barn": 18,
-      "peak": 150,
-      "jackpots": 67,
-      "killsMin": 417.800190813684,
-      "minutes": 4.0761111111111115,
+      "peak": 156,
+      "jackpots": 62,
+      "killsMin": 419.80279375513555,
+      "minutes": 4.056666666666667,
       "openingIncome": 10432,
-      "closedIncome": 16845,
-      "inputHash": "9f06d6c9278e40fcf08973c39f83aabf03f4bdcf5aa456db62e1513d36fe9c3c"
+      "closedIncome": 16622,
+      "inputHash": "e79294a0b0d051cfd66f1b03ca9c9ad49c81d459a598f30ce9b9e58d71aaae91"
     }
   },
   {
     "stage": 4,
     "seed": 1,
-    "inputHash": "2056eef92281c66c49b612aad0476371035c09a2885534542cebd764dbf31b55",
+    "inputHash": "556134cde42d352df7e810057ff5ae536e056471a1773a8e2d1e23ecf08989b6",
     "cleared": true,
     "openingIncome": 15283,
     "closedIncome": 23418,
@@ -177,7 +177,7 @@
       "minutes": 4.048611111111111,
       "openingIncome": 11232,
       "closedIncome": 18038,
-      "inputHash": "24f6fb67af1fbd27be9c6da09ff0e1697ef5d745a9ec1cd3bc5919534d22e7c8",
+      "inputHash": "c875052f5140a1ac74ca457ea765ad2db83601f543d160e27335feb147a09fb8",
       "bites": {
         "moleking": 52
       }
@@ -191,13 +191,13 @@
       "minutes": 3.8130555555555556,
       "openingIncome": 14268,
       "closedIncome": 23319,
-      "inputHash": "0a027da876ee382c4c1180e87056ab06fc78250243af1afa82f57ca16152b7e8"
+      "inputHash": "c41bf2d2cae46eaabca2bb02d0c331eadee3928ce4eb64c04961f438ec14d01a"
     }
   },
   {
     "stage": 5,
     "seed": 1,
-    "inputHash": "7adc98e4dde68366752e182a1f4ae9ba68e0af128092d28abf05a3c3db367324",
+    "inputHash": "ab5b9314c3ea292ae8a2c089af18594497ef03a3423c879c5f09939885a5a2c6",
     "cleared": true,
     "openingIncome": 21764,
     "closedIncome": 35881,
@@ -220,7 +220,7 @@
       "minutes": 3.5791666666666666,
       "openingIncome": 16182,
       "closedIncome": 31841,
-      "inputHash": "6def4f95ecff2760222e86fe747fe9467e963bcd09725fb4b3cdfd6feca47244",
+      "inputHash": "8814dcfcf704ab38e1bcd77021185e2784f507f68d2cffa61e9d2c212f36bdef",
       "bites": {}
     },
     "lazy": {
@@ -232,13 +232,13 @@
       "minutes": 3.9966666666666666,
       "openingIncome": 20289,
       "closedIncome": 32397,
-      "inputHash": "5033c207146469cca1b788fe8e1a2bea45c8aacfcd98e1b8927df8db3fefcf26"
+      "inputHash": "910ba0c500d63e54755ee2d7743d6e67f0ad9a4aa743bf8af7e31094e1c4deb7"
     }
   },
   {
     "stage": 6,
     "seed": 1,
-    "inputHash": "538a483f615b688ac9a9b1e25fdfeced6868141a28d01a2319f57bf54701e3f3",
+    "inputHash": "f79e0934f4474ace8ff75b740604a0fd4aafbadf1e763bbeb9dab94242299910",
     "cleared": true,
     "openingIncome": 31966,
     "closedIncome": 56100,
@@ -261,7 +261,7 @@
       "minutes": 4.452777777777778,
       "openingIncome": 23732,
       "closedIncome": 38867,
-      "inputHash": "4ae191c69e38d2e14aacaf82a96b7f09701ffea1ceb6bb914b4d0379703d0dfb",
+      "inputHash": "28e7faaf91a2531011028898c0c263f7156f2f1da3dabc842f7ab41f6ef30083",
       "bites": {
         "moleking": 52
       }
@@ -275,13 +275,13 @@
       "minutes": 4.4766666666666675,
       "openingIncome": 29755,
       "closedIncome": 49958,
-      "inputHash": "b50d30058d21f66ea157e9b5c90497f60d860d13510d26ab90d63e4583666e90"
+      "inputHash": "51ac227678babf98b6222f283384048693f36cb7502aabe89ca737492f62f9a0"
     }
   },
   {
     "stage": 7,
     "seed": 1,
-    "inputHash": "0f6bb75ffef2ded07038f1fa226fd97239d66b0a88e1c2c4c5979a3cfb8cdb41",
+    "inputHash": "6f44740e29a8dee648fd49fd10cc26b4373df549b792d5c781b6a48f1b3f5ae8",
     "cleared": true,
     "openingIncome": 46154,
     "closedIncome": 68716,
@@ -304,7 +304,7 @@
       "minutes": 4.326388888888888,
       "openingIncome": 36082,
       "closedIncome": 58687,
-      "inputHash": "c8be2e82c7cdebf2efd51ee93fa2667af1884155b5aa7f45590c8213711ea4f7",
+      "inputHash": "7ef8955b9099e86312565692071dd5638efd1faca8e9b56e5e0cefd2245b8aec",
       "bites": {
         "moleking": 52
       }
@@ -318,13 +318,13 @@
       "minutes": 4.1802777777777775,
       "openingIncome": 42917,
       "closedIncome": 60163,
-      "inputHash": "fcb67b491a48467cfbce8b18b9901f82ac3e9f81d77d0d4e3dd8056e16e66214"
+      "inputHash": "7ea11c73520b281010d21fc25ac949638c574e08b544ad4e7808528acc5b56b1"
     }
   },
   {
     "stage": 8,
     "seed": 1,
-    "inputHash": "97b0586794f26d20fc5a798102f3145b54eeb31a54bfb176e226f4ef14c286e1",
+    "inputHash": "52c014d273e51f555a4846727effcdae37e63cfbf550e2c366027783ed92a85e",
     "cleared": true,
     "openingIncome": 62187,
     "closedIncome": 87726,
@@ -347,7 +347,7 @@
       "minutes": 3.6894444444444447,
       "openingIncome": 48132,
       "closedIncome": 70738,
-      "inputHash": "9ae3d43cc1450c80b4eb176c1af2f974a4f59121b47b5f11795ac0d0b6751df4",
+      "inputHash": "b0f85dd8049e579cbe56e9363dc53f23e4323916e325c2795e64d52f0dcb7d2e",
       "bites": {
         "kingbeetle": 80
       }
@@ -361,24 +361,24 @@
       "minutes": 3.9097222222222223,
       "openingIncome": 57787,
       "closedIncome": 78590,
-      "inputHash": "96ca2255dc470c74b4a183e85483f1bd32cf3b133f8da650e20c79872d90e431"
+      "inputHash": "0dc3ef7c36872b220a04826db08a109acbdc2dcc6d5a22f680e764ffc9f19e85"
     }
   },
   {
     "stage": 9,
     "seed": 1,
-    "inputHash": "0fb10f8a76829b633d44d1cf72165bcb325a451df4b641d7559201112ef68275",
+    "inputHash": "e6b862aa5ae84ecd76edb193209e4ed8928b77dd79474fb8e0d2612c7391b3b8",
     "cleared": true,
     "openingIncome": 81145,
-    "closedIncome": 110282,
+    "closedIncome": 111800,
     "barn": 81,
-    "killsMin": 558.2678251275686,
+    "killsMin": 533.0657300551933,
     "bites": {
       "boar": 19
     },
-    "peak": 269,
-    "minutes": 4.028333333333333,
-    "army": 88100,
+    "peak": 220,
+    "minutes": 3.8752777777777774,
+    "army": 89354,
     "packetWindows": 12,
     "quietWindows": 0,
     "good": {
@@ -390,7 +390,7 @@
       "minutes": 4.194166666666667,
       "openingIncome": 62632,
       "closedIncome": 86105,
-      "inputHash": "fd3653b211238bc704fa0395090ff12864a0e267cea2c60de9655ee6a2eaa78f",
+      "inputHash": "b404da47f0db08c1aab20ff8baf4e73d16bff38bd5402ddf04f1eb256b27de2d",
       "bites": {
         "boar": 19,
         "antking": 35
@@ -400,28 +400,30 @@
       "cleared": false,
       "barn": 0,
       "peak": 300,
-      "jackpots": 24,
-      "killsMin": 477.15312004009695,
+      "jackpots": 26,
+      "killsMin": 464.9903934508395,
       "minutes": 3.3252777777777776,
       "openingIncome": 75369,
-      "closedIncome": 88654,
-      "inputHash": "102dd35252239f618359261b7daacd924c8a7ed4305f86fd5c301de5a0fd19f5"
+      "closedIncome": 88353,
+      "inputHash": "4cfdc5c2809b3d3bed31d3ed1fdcf76dd4dfaf61ea7acb675dd82737fa970a3b"
     }
   },
   {
     "stage": 10,
     "seed": 1,
-    "inputHash": "65f532f0efb2276131793bef84757bdc7715488465e3af3418f4cf14ac0433d6",
+    "inputHash": "1c14ccbdc11eec87d349e0cd7d6ffa246a331d97739dfedd765132c74de0055a",
     "cleared": true,
     "openingIncome": 102208,
-    "closedIncome": 129529,
-    "barn": 100,
-    "killsMin": 517.923297678059,
-    "bites": {},
-    "peak": 227,
-    "minutes": 4.2588888888888885,
+    "closedIncome": 130934,
+    "barn": 80.5,
+    "killsMin": 467.4191893278604,
+    "bites": {
+      "moleking": 19.5
+    },
+    "peak": 212,
+    "minutes": 4.331111111111111,
     "army": 111032,
-    "packetWindows": 8,
+    "packetWindows": 7,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -432,7 +434,7 @@
       "minutes": 4.882499999999999,
       "openingIncome": 79832,
       "closedIncome": 105867,
-      "inputHash": "0894afe3f240f812caacbdb79970c0e58ea946f2df922103c0e3ed6751b97edd",
+      "inputHash": "1c39d690aab9bab12f3300c60f377b26588edf98bb55b482a1156e6fae17ae0c",
       "bites": {
         "moleking": 26,
         "owl": 23,
@@ -448,25 +450,25 @@
       "minutes": 3.733055555555555,
       "openingIncome": 94969,
       "closedIncome": 111209,
-      "inputHash": "8ffaa00861c76c83aca1efc356b8e637a215bf8630d3b55872f95918ca75a384"
+      "inputHash": "3f27771f710cf4bdaa0d2121d39deac29db078743aceaee7b521726b90e29aa8"
     }
   },
   {
     "stage": 11,
     "seed": 1,
-    "inputHash": "0658ba9c2ab55a51e0b6bcada5fb02549f06fa2497b1bc90a71fa7dd964b7755",
+    "inputHash": "3677a553acccfc7d080de86f5e56dc61b69394a2a2b02014a76aed5efb70bb35",
     "cleared": true,
     "openingIncome": 122952,
-    "closedIncome": 154723,
+    "closedIncome": 150872,
     "barn": 74,
-    "killsMin": 449.02300272075195,
+    "killsMin": 443.14513673183507,
     "bites": {
       "moleking": 26
     },
-    "peak": 179,
-    "minutes": 4.492222222222222,
+    "peak": 189,
+    "minutes": 4.560833333333333,
     "army": 131553,
-    "packetWindows": 8,
+    "packetWindows": 10,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -477,7 +479,7 @@
       "minutes": 4.557777777777777,
       "openingIncome": 98282,
       "closedIncome": 124426,
-      "inputHash": "c794e2263da4fae85565676025c21adeb215cad1bfb4612dd235b0cff26863ee",
+      "inputHash": "fe8293d830a9526be2d26e86a1de822bdd6a90963189a77be6b57a2a01063b00",
       "bites": {
         "crow": 8.4,
         "hedgehog": 8.4,
@@ -485,31 +487,33 @@
       }
     },
     "lazy": {
-      "cleared": false,
-      "barn": 0,
-      "peak": 300,
-      "jackpots": 33,
-      "killsMin": 436.29711896517927,
-      "minutes": 4.251944444444445,
+      "cleared": true,
+      "barn": 12.399999999999991,
+      "peak": 299,
+      "jackpots": 39,
+      "killsMin": 399.4212628045604,
+      "minutes": 4.799722222222223,
       "openingIncome": 114206,
-      "closedIncome": 130772,
-      "inputHash": "34460e5ca7c50e16d94f5bd059bca7089f2d56a3b80d92fa6749073e3c800cc6"
+      "closedIncome": 142891,
+      "inputHash": "f72db15731af77ae7c1d58c23ccd2b10ef5697b186df9a83742d2dc331088807"
     }
   },
   {
     "stage": 12,
     "seed": 1,
-    "inputHash": "53caf9181d3654027a17de715acdbd0fd7f97456b0f415158239f6c982d49a0c",
+    "inputHash": "32d516746606c592012ea7b6465640382332d81cde2867a754405571d13b27a8",
     "cleared": true,
     "openingIncome": 146236,
-    "closedIncome": 178906,
-    "barn": 100,
-    "killsMin": 578.5775248933143,
-    "bites": {},
-    "peak": 159,
-    "minutes": 3.905555555555556,
-    "army": 157323,
-    "packetWindows": 8,
+    "closedIncome": 171300,
+    "barn": 65,
+    "killsMin": 574.4482173174872,
+    "bites": {
+      "antking": 35
+    },
+    "peak": 206,
+    "minutes": 3.9266666666666667,
+    "army": 156609,
+    "packetWindows": 4,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -520,7 +524,7 @@
       "minutes": 4.045277777777778,
       "openingIncome": 119482,
       "closedIncome": 140740,
-      "inputHash": "03798afdcf492346744b2f7c84a0a914f64193d79a2d54bd2ebef39a8cbebed7",
+      "inputHash": "0de57a00a9ef392f8bc9eb0ac3f5b7b2a4d561f3da9e40b105fc3f30907da076",
       "bites": {
         "crow": 12.6,
         "hedgehog": 12.6,
@@ -529,21 +533,21 @@
       }
     },
     "lazy": {
-      "cleared": true,
-      "barn": 19.5,
+      "cleared": false,
+      "barn": 0,
       "peak": 300,
-      "jackpots": 42,
-      "killsMin": 503.72317126587825,
-      "minutes": 4.439166666666667,
+      "jackpots": 36,
+      "killsMin": 470.41474654377885,
+      "minutes": 3.3152777777777778,
       "openingIncome": 135802,
-      "closedIncome": 162590,
-      "inputHash": "2a853ee39eaf44041a571eb11a0c096fef41a65f2f86bb14f24c8ab20b87ace4"
+      "closedIncome": 148066,
+      "inputHash": "108db16d1464ebde8e7cc700f77063782afd40e3c6b31ce8a5fc386a4265292c"
     }
   },
   {
     "stage": 13,
     "seed": 1,
-    "inputHash": "c3672f35b2f5b24f5f77e2671ab1bf46e35a5d2233043f6850423f65b5272ece",
+    "inputHash": "c0688dc107929c123e14cc25642fbf9dbc34decb781b10a0995cdc6a1870f121",
     "cleared": true,
     "openingIncome": 168940,
     "closedIncome": 206949,
@@ -566,7 +570,7 @@
       "minutes": 3.95,
       "openingIncome": 138532,
       "closedIncome": 174578,
-      "inputHash": "fd7c6636a78384be5adf86f875ed713c58e80d9dd5228ca1dc129e5a05aca66e",
+      "inputHash": "9fe88ee259a8841969e66de709160ea7bcb39997986d4f1a3f308f8aeed31486",
       "bites": {
         "moleking": 26,
         "owl": 23
@@ -574,30 +578,32 @@
     },
     "lazy": {
       "cleared": true,
-      "barn": 50.575,
-      "peak": 238,
-      "jackpots": 50,
-      "killsMin": 601.440413099606,
-      "minutes": 4.088333333333333,
+      "barn": 60.099999999999994,
+      "peak": 246,
+      "jackpots": 44,
+      "killsMin": 575.5698102907056,
+      "minutes": 4.070555555555555,
       "openingIncome": 156863,
-      "closedIncome": 199901,
-      "inputHash": "ec083a40b0e48591458dfc2813501943f1c035c0e8c169d003e9a572b8656f7e"
+      "closedIncome": 204092,
+      "inputHash": "9c0460b940df8d8d76293f5f50767fff30b489285ab1ea63682c742bdc4d7b9f"
     }
   },
   {
     "stage": 14,
     "seed": 1,
-    "inputHash": "900b5be8cc0860f1a1d467ad8671807d1507ec94362fae86859fca43fcf3d3b7",
+    "inputHash": "8d43bfefd7383afa08fbc20fa7d7396ff8e3e4f7633e3b735d9407b8495aaf0d",
     "cleared": true,
     "openingIncome": 201011,
-    "closedIncome": 260690,
-    "barn": 100,
-    "killsMin": 618.6702890347898,
-    "bites": {},
-    "peak": 183,
-    "minutes": 3.680833333333333,
-    "army": 213146,
-    "packetWindows": 11,
+    "closedIncome": 237192,
+    "barn": 78,
+    "killsMin": 631.5092674315976,
+    "bites": {
+      "crowking": 22
+    },
+    "peak": 176,
+    "minutes": 3.7766666666666664,
+    "army": 215279,
+    "packetWindows": 9,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -608,7 +614,7 @@
       "minutes": 3.9116666666666666,
       "openingIncome": 165232,
       "closedIncome": 202657,
-      "inputHash": "fefd175c5339bc7348a42caa64b9ebb14ccb15ff29b9a66136ec43453bf46de1",
+      "inputHash": "24873380769942831ed4ac4fecde9dc6a60241a3f33c8cb54627da8d6036b7dd",
       "bites": {
         "boar": 19,
         "crowking": 22
@@ -617,31 +623,31 @@
     "lazy": {
       "cleared": false,
       "barn": 0,
-      "peak": 299,
+      "peak": 278,
       "jackpots": 52,
-      "killsMin": 565.0832650832651,
-      "minutes": 4.069999999999999,
+      "killsMin": 564.934183742706,
+      "minutes": 4.0938888888888885,
       "openingIncome": 183678,
-      "closedIncome": 204366,
-      "inputHash": "e4ac8316af51c7db94d21ef3d44343a03b036893e52db29be1863f11c1d7f764"
+      "closedIncome": 203648,
+      "inputHash": "839530c5510a7f70d65146baf28c9a76c47d5c313f0289b2ee02787099f896aa"
     }
   },
   {
     "stage": 15,
     "seed": 1,
-    "inputHash": "cfca87ea91d0dee185942617255fc672d5bf7c2dfb32b6c83f8c0fc6e1df9493",
+    "inputHash": "10b4e7402bdded6a24d6cfc0c098b4682a371424289f9beaaba1cfc42dc42a2a",
     "cleared": true,
     "openingIncome": 232844,
-    "closedIncome": 269611,
+    "closedIncome": 279094,
     "barn": 80,
-    "killsMin": 478.61567465661193,
+    "killsMin": 493.14230073723746,
     "bites": {
       "frostfox": 20
     },
-    "peak": 202,
-    "minutes": 4.125555555555556,
-    "army": 246796,
-    "packetWindows": 15,
+    "peak": 203,
+    "minutes": 3.993888888888889,
+    "army": 251313,
+    "packetWindows": 12,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -652,7 +658,7 @@
       "minutes": 4.618333333333334,
       "openingIncome": 189632,
       "closedIncome": 222940,
-      "inputHash": "413846f61d1e543813a9eabee8235ac21d862a7359812546d620601ead62a87d",
+      "inputHash": "aef2480ef05fbe86394f8c23231f7ecdc392929a97724218cf8907c322d90e4b",
       "bites": {
         "frostfox": 20,
         "crow": 43.4,
@@ -663,18 +669,18 @@
       "cleared": false,
       "barn": 0,
       "peak": 300,
-      "jackpots": 35,
-      "killsMin": 585.0436501400098,
-      "minutes": 3.372777777777778,
+      "jackpots": 38,
+      "killsMin": 551.0251176000711,
+      "minutes": 3.129722222222222,
       "openingIncome": 210295,
-      "closedIncome": 226444,
-      "inputHash": "f5bc013f370c9369841ce161bd45a73f57a03babb4c887db1d9e7bfbc004e81d"
+      "closedIncome": 225881,
+      "inputHash": "2343c83d2c47d77b13a232ca4acd7f6e1a8da1b2b675079e970d0226521be519"
     }
   },
   {
     "stage": 16,
     "seed": 1,
-    "inputHash": "5460ebd44c14810327f3409019efbb46eedeb0d91d1e8cc7cb18fb6acb40b9d7",
+    "inputHash": "627ab314da720a9b62ea91a6ee10a090a7ede5fad941ffbea27466779e1a41bd",
     "cleared": true,
     "openingIncome": 261896,
     "closedIncome": 308417,
@@ -695,7 +701,7 @@
       "minutes": 4.422222222222222,
       "openingIncome": 216982,
       "closedIncome": 262399,
-      "inputHash": "3fe33aeddfd7ad84bfbc3751c215ee029cccf7f154ae6398996f5f8ec252ff70",
+      "inputHash": "c3168c832591e96b6bebad0d927816fa14324c02101cea1643388662bce0a747",
       "bites": {
         "moleking": 26,
         "owl": 23
@@ -705,30 +711,30 @@
       "cleared": false,
       "barn": 0,
       "peak": 300,
-      "jackpots": 48,
-      "killsMin": 550.7332836191896,
-      "minutes": 3.3525,
+      "jackpots": 42,
+      "killsMin": 539.5979357621505,
+      "minutes": 3.6063888888888886,
       "openingIncome": 234605,
-      "closedIncome": 260372,
-      "inputHash": "06b6829fa4f5d6a10f11ad205200f4d5f15ce9f28c68ec2581292c0720af61cb"
+      "closedIncome": 256502,
+      "inputHash": "0a44f8910eca285573fc2fb01bfc425cae7e94ab0bd03fe05ce78e7072858bae"
     }
   },
   {
     "stage": 17,
     "seed": 1,
-    "inputHash": "a281eb94bcdc1d44b352ee0bad7aaef212a5fd54b7bf21261bdefa1d5c693bb7",
+    "inputHash": "ce0edc06ba8c63812bc66199db7d38fd026c50c954db804a8d8fad55acefc934",
     "cleared": true,
     "openingIncome": 296699,
-    "closedIncome": 347852,
+    "closedIncome": 354347,
     "barn": 80,
-    "killsMin": 662.9548377335655,
+    "killsMin": 701.0475178381661,
     "bites": {
       "frostfox": 20
     },
-    "peak": 286,
-    "minutes": 3.6719444444444442,
+    "peak": 198,
+    "minutes": 3.6594444444444445,
     "army": 311771,
-    "packetWindows": 16,
+    "packetWindows": 13,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -739,38 +745,38 @@
       "minutes": 3.8958333333333335,
       "openingIncome": 242882,
       "closedIncome": 286653,
-      "inputHash": "05672ebe4efbdd55bfbacfe49f5e4ae08641801685418ca35f1ce30b843ccbbd",
+      "inputHash": "2ce2c3c7861f2448e50f178051b91bd7ccd0e65cdee53e763a9324e59089f48f",
       "bites": {
         "frostfox": 20,
         "hedgeking": 30
       }
     },
     "lazy": {
-      "cleared": true,
-      "barn": 34.14999999999999,
+      "cleared": false,
+      "barn": 0,
       "peak": 300,
-      "jackpots": 39,
-      "killsMin": 584.7855794885143,
-      "minutes": 4.268611111111111,
+      "jackpots": 42,
+      "killsMin": 573.2970732970733,
+      "minutes": 4.29,
       "openingIncome": 263709,
-      "closedIncome": 311307,
-      "inputHash": "38235bcec353ad005feacc038c2883e24d64bce6ef726d089afa788090845bd3"
+      "closedIncome": 281956,
+      "inputHash": "eaadd1223972b7728b51c4594fa1cc289e95ecc131bd4e3da35a36d491e9a2b5"
     }
   },
   {
     "stage": 18,
     "seed": 1,
-    "inputHash": "ac6deb7091ac27892ef0c3c107b61fc41eeca87932107065457752efeabce2c5",
+    "inputHash": "3d52bd9d4b006bf80e646d535890fd6d4ded0f3de9e342ce1f2d7b5b518d690e",
     "cleared": true,
     "openingIncome": 336791,
-    "closedIncome": 393485,
+    "closedIncome": 386881,
     "barn": 100,
-    "killsMin": 544.1919760029997,
+    "killsMin": 555.7785096117025,
     "bites": {},
-    "peak": 181,
-    "minutes": 3.7041666666666666,
+    "peak": 186,
+    "minutes": 3.6269444444444447,
     "army": 354444,
-    "packetWindows": 8,
+    "packetWindows": 16,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -781,40 +787,39 @@
       "minutes": 3.936111111111111,
       "openingIncome": 273932,
       "closedIncome": 323794,
-      "inputHash": "f8a51f3348200765a81eb0d868e80ae2c0592313027a0a6537a2dfc4b5043be7",
+      "inputHash": "62c9a4821a153e27c60cc6d179d7ebce8e76f81a621294a77b79535e67644e7a",
       "bites": {
         "frostfox": 20
       }
     },
     "lazy": {
       "cleared": true,
-      "barn": 66.1,
+      "barn": 43.419999999999995,
       "peak": 300,
-      "jackpots": 45,
-      "killsMin": 463.889226284465,
-      "minutes": 4.573888888888889,
+      "jackpots": 43,
+      "killsMin": 449.9793034119803,
+      "minutes": 4.697500000000001,
       "openingIncome": 297225,
-      "closedIncome": 344166,
-      "inputHash": "59c745b9cf7b37112dc80c4660c38e8b5aaf73d5472fda389eafb699756326be"
+      "closedIncome": 342110,
+      "inputHash": "e6a6f045abe1191df5eee3c6959cb4bc19bcaa46f255f640138e972cbc3e66f2"
     }
   },
   {
     "stage": 19,
     "seed": 1,
-    "inputHash": "8c9d65d1bc120abb6309aefb0f2d19044658142d48fbfe9690aa35926b390389",
+    "inputHash": "f283f8dae8f58b229c57bc253b8560721bd128c26d3acbf319d550563825aed5",
     "cleared": true,
     "openingIncome": 378204,
-    "closedIncome": 442502,
-    "barn": 68.4,
-    "killsMin": 689.2857142857143,
+    "closedIncome": 452697,
+    "barn": 97.2,
+    "killsMin": 687.3821017452656,
     "bites": {
-      "moleking": 26,
-      "crow": 5.6
+      "crow": 2.8
     },
-    "peak": 229,
-    "minutes": 3.7644444444444445,
+    "peak": 227,
+    "minutes": 3.7402777777777776,
     "army": 401371,
-    "packetWindows": 10,
+    "packetWindows": 5,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -825,7 +830,7 @@
       "minutes": 4.028611111111111,
       "openingIncome": 309432,
       "closedIncome": 367956,
-      "inputHash": "6bed5f09f63bcb2d610282428eb7996366f23328ca357b2115043a5b0bb2a447",
+      "inputHash": "183c104627d92fcf9e849e37c9747e18fb931d7e601612b038c20e51e6a932ec",
       "bites": {
         "moleking": 26,
         "crow": 16.8
@@ -835,30 +840,30 @@
       "cleared": false,
       "barn": 0,
       "peak": 298,
-      "jackpots": 41,
-      "killsMin": 586.049926578561,
-      "minutes": 3.783333333333333,
+      "jackpots": 39,
+      "killsMin": 590.2760811140972,
+      "minutes": 3.4108333333333336,
       "openingIncome": 331852,
-      "closedIncome": 357594,
-      "inputHash": "68146b2eec4f26457f7124dab96767e426d06f3598d3bc78cc347bc1f10192e9"
+      "closedIncome": 359990,
+      "inputHash": "d9008f7b53cc06366bba4798fb708f66f9b1e97509e366cea63715f6c115f051"
     }
   },
   {
     "stage": 20,
     "seed": 1,
-    "inputHash": "b1714d51936379062c7cde73acfe6620794e15fbaf44fb1ab20d9ab582e8827b",
+    "inputHash": "5f18aceb5e024ed6e8f990d88818431fe44a83fa4c8f83d1045d93173334046f",
     "cleared": true,
     "openingIncome": 434800,
-    "closedIncome": 520929,
+    "closedIncome": 513835,
     "barn": 20,
-    "killsMin": 760.52838771761,
+    "killsMin": 816.4236111111111,
     "bites": {
       "kingbeetle": 80
     },
-    "peak": 185,
-    "minutes": 3.1752777777777776,
-    "army": 466639,
-    "packetWindows": 15,
+    "peak": 212,
+    "minutes": 3.2,
+    "army": 464867,
+    "packetWindows": 9,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -869,21 +874,21 @@
       "minutes": 3.5025,
       "openingIncome": 359832,
       "closedIncome": 424089,
-      "inputHash": "855b5874e42fc07af3a37c0e2bd431016df3a9461e3dbe3fd1a90d262a6da0c0",
+      "inputHash": "d6ce89dbb5dba44c687c10994214afb2495caa0d1006b42d27c9711d78ad828d",
       "bites": {
         "kingbeetle": 80
       }
     },
     "lazy": {
       "cleared": true,
-      "barn": 31.179999999999993,
+      "barn": 22.989999999999995,
       "peak": 300,
-      "jackpots": 51,
-      "killsMin": 625.8142340168878,
-      "minutes": 3.914722222222222,
+      "jackpots": 54,
+      "killsMin": 569.721711913996,
+      "minutes": 4.0825,
       "openingIncome": 379132,
-      "closedIncome": 451760,
-      "inputHash": "ad3ac9b8b9d31efb81e33cef5a56c800ab5341e317c920b2c3b4565643a080b3"
+      "closedIncome": 445564,
+      "inputHash": "3bb96b0cc2d573a6ad5e6101d56540dff6ab1d33e13378ce76665fdd61568f09"
     }
   },
   {
@@ -970,7 +975,7 @@
       "openingIncome": 3979,
       "closedIncome": 9560,
       "inputHash": "15b5d7006eaf4704c179782670016502155a18062bb0fa409da1e0b9b9539a84",
-      "nextInputHash": "39cfa3b5aa832fd7855c1a17116807fe3ed6c32d2c3096e36c262d60aa5cdf58"
+      "nextInputHash": "bec7647a7a3f0fe4f46e8b8f03f62fe6adf3124373dc81347bb50f0483850346"
     },
     "carry": {
       "cleared": true,
@@ -987,7 +992,7 @@
   {
     "stage": 3,
     "seed": 2,
-    "inputHash": "7ae1ba903e901c121ec72b03a95f937f8efe70015fec1647b0cb937155066ba5",
+    "inputHash": "39d73866abbda2b05ab994fb467225b7fc50f627a3e73db57c7e38939cace248",
     "cleared": true,
     "openingIncome": 8517,
     "closedIncome": 17309,
@@ -1010,7 +1015,7 @@
       "minutes": 3.8777777777777778,
       "openingIncome": 6332,
       "closedIncome": 12656,
-      "inputHash": "dbb4e6a65a6cb47fb53e0a79aff721cbec5205be0c976767cfb3ad4638f49bbe",
+      "inputHash": "665dd31911938f0527b8e4c4fad8dc3515c9fa4a8ff7a8197c9165785a102282",
       "bites": {
         "moleking": 52
       }
@@ -1024,7 +1029,7 @@
       "minutes": 3.8869444444444445,
       "openingIncome": 8555,
       "closedIncome": 15626,
-      "inputHash": "aa87c340df36d886fb192581947dd30c7e5ace9b9f6906e04a9585eabfa3f18b"
+      "inputHash": "ea552a47a39e065cb1f153434fef562304859e05737b93aa24a40c67aa2e79b2"
     },
     "carry": {
       "cleared": true,
@@ -1035,13 +1040,13 @@
       "minutes": 3.9594444444444443,
       "openingIncome": 9560,
       "closedIncome": 16042,
-      "inputHash": "39cfa3b5aa832fd7855c1a17116807fe3ed6c32d2c3096e36c262d60aa5cdf58"
+      "inputHash": "bec7647a7a3f0fe4f46e8b8f03f62fe6adf3124373dc81347bb50f0483850346"
     }
   },
   {
     "stage": 4,
     "seed": 2,
-    "inputHash": "0641fdab5d7015af4010fc5087caa78c593f7baf2a0f767ea2a481222be24884",
+    "inputHash": "a31dd198e98a43ca9b5484f5ad0a2208a4ff5ab73e592d2656f3a722434fc5bc",
     "cleared": true,
     "openingIncome": 14579,
     "closedIncome": 23849,
@@ -1064,7 +1069,7 @@
       "minutes": 4.150555555555555,
       "openingIncome": 11232,
       "closedIncome": 17428,
-      "inputHash": "02298a48fcf79b163029053e4ce9d81652f5bed092d33cd6cdacabcc0cc914da",
+      "inputHash": "4a289c7e82781a90855a280f0181f73946c7119bb9ade4278bd0ccd5ef40e79f",
       "bites": {
         "moleking": 52
       }
@@ -1078,13 +1083,13 @@
       "minutes": 3.811111111111111,
       "openingIncome": 14369,
       "closedIncome": 21914,
-      "inputHash": "dc556de8f55c26f4378c93c3912dd7af6dd9690d31bde7f6df3d741e24d6d5c8"
+      "inputHash": "408e468352d4ee3e8d401871fc1cdf951b779f6172f024ebba0b6d104a7b04b9"
     }
   },
   {
     "stage": 5,
     "seed": 2,
-    "inputHash": "0ac4d6a8f1f9f7fd935903a93077c1a7669e8850dcbde9380ec2b3779e2fe05e",
+    "inputHash": "2b6f9b1d34eac603c044f798befc52adaeb28d50475810221c31c7a5c0cb1aa9",
     "cleared": true,
     "openingIncome": 21061,
     "closedIncome": 33799,
@@ -1107,7 +1112,7 @@
       "minutes": 3.843055555555556,
       "openingIncome": 16182,
       "closedIncome": 25299,
-      "inputHash": "fa58b405b09e6ec84528e6c0a4789b8f190a9cee80ba1c29e37ea2c048c7b46b",
+      "inputHash": "92f4d05d313481f48f6ab71d08753cbf79b66713931de617237d61ab8b94b1d6",
       "bites": {
         "moleking": 52
       }
@@ -1121,13 +1126,13 @@
       "minutes": 3.7538888888888886,
       "openingIncome": 20986,
       "closedIncome": 34101,
-      "inputHash": "3a0e7fdfa55e5bb005a1eda8f92958e93d87b5b32e0dc0a37d5fc75322d27b8d"
+      "inputHash": "c6860eafb580f0b4d9fe0805fccdd48ecc6c55f2c2286d029b7c473b408c044b"
     }
   },
   {
     "stage": 6,
     "seed": 2,
-    "inputHash": "e4e364723a7311e2af6860b937cfa5b915d5c8c762cbef04bcd50ade0e343b60",
+    "inputHash": "82a824942bdfc29fe0083f4e9d383b5022a07e82faa54f48ae5688f9213933e2",
     "cleared": true,
     "openingIncome": 31259,
     "closedIncome": 49683,
@@ -1150,7 +1155,7 @@
       "minutes": 4.6675,
       "openingIncome": 23732,
       "closedIncome": 39574,
-      "inputHash": "72991eb3e05bbd02003b6d1b680a96860b8f102d654373fa8ebdee5313c408f4",
+      "inputHash": "82c02222a3c5269f06314650b4c5f7256c74aece7c619dda1cf5f07a2537a3e5",
       "bites": {
         "moleking": 52
       }
@@ -1164,13 +1169,13 @@
       "minutes": 4.670555555555556,
       "openingIncome": 31629,
       "closedIncome": 55241,
-      "inputHash": "f3d1188b97e4168f8a32fe16b95ad44296ad1448af0c59f093ff938906167249"
+      "inputHash": "4be69c054e58d1789508bd53d7593b569062024b058d4d9020d9375c0fdb7826"
     }
   },
   {
     "stage": 7,
     "seed": 2,
-    "inputHash": "543fe65e3bcc003bfb08afe0f167adcabdf7c2e121041cc599533c8ad1594350",
+    "inputHash": "14d248ef756ab54e51f6278da3bb97a862e0728811829f7cc514d59c9bfd737a",
     "cleared": true,
     "openingIncome": 45451,
     "closedIncome": 63024,
@@ -1193,7 +1198,7 @@
       "minutes": 4.249444444444444,
       "openingIncome": 36082,
       "closedIncome": 50479,
-      "inputHash": "eeae9c01789517f89614f4f26c00cdbe56089ff5ab1d5dd4ff19f9c424a5fa77",
+      "inputHash": "500753049f7edee59aaada05a7fbe48fcbfd1a48938f80409b9f25e383d0d5fe",
       "bites": {
         "moleking": 52
       }
@@ -1207,13 +1212,13 @@
       "minutes": 4.314444444444445,
       "openingIncome": 46498,
       "closedIncome": 68763,
-      "inputHash": "629fbc8c0f528b73fcbc1c8aa3d004867a4ce5ba46c504a6bd7c4dc1ef7b313b"
+      "inputHash": "2d8ee8e5c0cd068a3d0c946c8d148a6863957ea8222d3bd4b4b874c7670146db"
     }
   },
   {
     "stage": 8,
     "seed": 2,
-    "inputHash": "127ce36e1981d9c170a9f553cd0e81b0f37a1eff7f93da9ff69967426c6dfa41",
+    "inputHash": "b546bb5739e84bc3226490490d06ac4fbcc7074ec8be6d3242d0268d93b1e137",
     "cleared": true,
     "openingIncome": 61483,
     "closedIncome": 85973,
@@ -1236,7 +1241,7 @@
       "minutes": 3.6441666666666666,
       "openingIncome": 48132,
       "closedIncome": 67874,
-      "inputHash": "6c799c4d21512a0ba9fde1815bfc40dfdd4f9fb238d9cd75d2a3387cfe1fe91f",
+      "inputHash": "69697ee45e3ba244dd9541aa66b43084d2b0931626d68afa390db44dd8f8b236",
       "bites": {
         "kingbeetle": 80
       }
@@ -1250,25 +1255,25 @@
       "minutes": 3.779166666666667,
       "openingIncome": 63289,
       "closedIncome": 89318,
-      "inputHash": "ed425919ec0c9df2f2cbac9011fe8cefb42d6dc95cad8ef99834321935155d12"
+      "inputHash": "3cde0c51eae834d567031cc4eb336b67f8adc2333bde1348a460a99d39d064ea"
     }
   },
   {
     "stage": 9,
     "seed": 2,
-    "inputHash": "cbac169d88165f400058b54af39d84515963b6d9f38e24d465141554622f35a4",
+    "inputHash": "f64c720b3744625d477e1e48a6e2e499275f7642fcf67d3ddf5c8238e1ad0130",
     "cleared": true,
     "openingIncome": 80439,
-    "closedIncome": 107711,
+    "closedIncome": 111251,
     "barn": 81,
-    "killsMin": 459.50285824394626,
+    "killsMin": 475.79143389199254,
     "bites": {
       "boar": 19
     },
-    "peak": 249,
-    "minutes": 4.324722222222222,
+    "peak": 266,
+    "minutes": 4.176666666666667,
     "army": 87492,
-    "packetWindows": 8,
+    "packetWindows": 12,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -1279,7 +1284,7 @@
       "minutes": 4.189722222222222,
       "openingIncome": 62632,
       "closedIncome": 83679,
-      "inputHash": "f52ea0dbccb2bccea7b0d2308b0a4d4974c08a10d94758ffa9298157177a78c5",
+      "inputHash": "3624fe25aecb58f4ea6020524a43a748e4fe55dd816a0d9d38f90fafd67c9067",
       "bites": {
         "crow": 4.2,
         "boar": 19,
@@ -1290,30 +1295,30 @@
       "cleared": false,
       "barn": 0,
       "peak": 300,
-      "jackpots": 35,
-      "killsMin": 488.10037776578525,
-      "minutes": 4.1177777777777775,
+      "jackpots": 34,
+      "killsMin": 501.5136681979065,
+      "minutes": 3.688611111111111,
       "openingIncome": 83127,
-      "closedIncome": 97294,
-      "inputHash": "ce6550e29e93b698b6e1af21a70297581d34d7de901d4d1d88281fb0f3465736"
+      "closedIncome": 98063,
+      "inputHash": "6aaa937b26eeed6f3a5c13a16d7ca9568237734152a0e7ae5e6e4406337a1b58"
     }
   },
   {
     "stage": 10,
     "seed": 2,
-    "inputHash": "371d34e08acb9514ae3daccb0c5c2fceaf05ba60e7525d28843274668af63d7c",
+    "inputHash": "6ca08d1cfbdf3265eca1bb7057c766edb15f0e174a987cacbb4503a41adf455c",
     "cleared": true,
     "openingIncome": 101574,
-    "closedIncome": 127054,
+    "closedIncome": 132141,
     "barn": 74,
-    "killsMin": 446.9591457753018,
+    "killsMin": 488.6163191402371,
     "bites": {
       "moleking": 26
     },
-    "peak": 240,
-    "minutes": 4.786666666666666,
+    "peak": 272,
+    "minutes": 4.755833333333333,
     "army": 111047,
-    "packetWindows": 11,
+    "packetWindows": 12,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -1324,7 +1329,7 @@
       "minutes": 4.62,
       "openingIncome": 79832,
       "closedIncome": 107302,
-      "inputHash": "e8309aa0fec7f3371aef8ae104d7832ee4efad08677bc0c06843afc9b109b274",
+      "inputHash": "86dd28fca70b30ff4b3314f784907d3a8b392b2be980856c02202c2cf319dec7",
       "bites": {
         "moleking": 26,
         "crow": 8.4,
@@ -1333,32 +1338,32 @@
     },
     "lazy": {
       "cleared": true,
-      "barn": 44.70000000000002,
-      "peak": 272,
-      "jackpots": 44,
-      "killsMin": 450.3821247301791,
-      "minutes": 4.761388888888889,
+      "barn": 17.400000000000016,
+      "peak": 254,
+      "jackpots": 42,
+      "killsMin": 459.27609931199527,
+      "minutes": 4.643055555555555,
       "openingIncome": 105237,
-      "closedIncome": 137491,
-      "inputHash": "e8e5b3e94d34fdcc853bb6050c61929768420ff4f68df1dde6a25bf87555d30c"
+      "closedIncome": 132255,
+      "inputHash": "b5808b3509097431d0305dc6847d94da89105b66dc71f71770ad90c77ee8915a"
     }
   },
   {
     "stage": 11,
     "seed": 2,
-    "inputHash": "14e81c70ab0a9a6f586d84edbfb2edb842ef6c44400ad718aeb8df2c72615c35",
+    "inputHash": "77b191d5ff7b352abfaedf624851c2579be4b156e3a2481c46a4ad7bf9304deb",
     "cleared": true,
     "openingIncome": 122316,
-    "closedIncome": 155448,
+    "closedIncome": 158658,
     "barn": 74,
-    "killsMin": 452.32168501675454,
+    "killsMin": 495.0621755402631,
     "bites": {
       "moleking": 26
     },
-    "peak": 222,
-    "minutes": 4.642222222222221,
+    "peak": 217,
+    "minutes": 4.6016666666666675,
     "army": 131723,
-    "packetWindows": 11,
+    "packetWindows": 12,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -1369,7 +1374,7 @@
       "minutes": 4.480277777777777,
       "openingIncome": 98282,
       "closedIncome": 129136,
-      "inputHash": "9f506e9510eb2fc197598cc860b24d2f992aa13b1d5e490bf5b514ec08de95a4",
+      "inputHash": "39200e359af1e0b734a6c786206d67afadffdd27baf8fb5b49c1a7211cb796c4",
       "bites": {
         "crow": 21,
         "moleking": 26
@@ -1377,32 +1382,32 @@
     },
     "lazy": {
       "cleared": true,
-      "barn": 74,
-      "peak": 287,
-      "jackpots": 49,
-      "killsMin": 435.97293125964626,
-      "minutes": 4.679444444444444,
+      "barn": 69.8,
+      "peak": 268,
+      "jackpots": 50,
+      "killsMin": 437.84137561730233,
+      "minutes": 4.668611111111111,
       "openingIncome": 126952,
-      "closedIncome": 164194,
-      "inputHash": "eda936c19dc4d5751ea4b1b988bc78775f40547e0743565cff33494dd87cb66a"
+      "closedIncome": 164630,
+      "inputHash": "17146057a64b65f442e9eab09e8a3f2a1666084dfa52da830209985e7975630d"
     }
   },
   {
     "stage": 12,
     "seed": 2,
-    "inputHash": "c0359d4825020f27f2ad61ae95864d39234e6df6d3174aecb605e556c3c45a26",
+    "inputHash": "1137aa634a61f97651b40b3db639fd4c8889db213ad0c26db36a8becbcfc079a",
     "cleared": true,
     "openingIncome": 145601,
-    "closedIncome": 179282,
+    "closedIncome": 184323,
     "barn": 65,
-    "killsMin": 507.26406868334567,
+    "killsMin": 517.0969049871605,
     "bites": {
       "antking": 35
     },
-    "peak": 219,
-    "minutes": 4.141388888888889,
+    "peak": 246,
+    "minutes": 4.110555555555555,
     "army": 157265,
-    "packetWindows": 11,
+    "packetWindows": 10,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -1413,7 +1418,7 @@
       "minutes": 4.196666666666666,
       "openingIncome": 119482,
       "closedIncome": 147480,
-      "inputHash": "c6349ac02a4dc4e0df873686b4c2bbdc55769540d41bd5fbbeeafc25ceda9098",
+      "inputHash": "00dcf01052f9a9ede4ec247c0d3ee71b3657cd61559f230d677c736e9d33d4dc",
       "bites": {
         "crow": 12.6,
         "antking": 35
@@ -1421,30 +1426,30 @@
     },
     "lazy": {
       "cleared": true,
-      "barn": 43.999999999999986,
-      "peak": 280,
-      "jackpots": 39,
-      "killsMin": 488.8064474862479,
-      "minutes": 4.342777777777778,
+      "barn": 52.39999999999999,
+      "peak": 299,
+      "jackpots": 40,
+      "killsMin": 468.4754683877436,
+      "minutes": 4.433055555555556,
       "openingIncome": 151321,
-      "closedIncome": 186220,
-      "inputHash": "1a7faf82490d1efe9d4d9ab09336fe494927aa6e9ad7780479e2f7b1094e11d3"
+      "closedIncome": 187139,
+      "inputHash": "a207b1edfa29f29811f7e3de493dd66acc10060c0927d15165ac841fd2d53b10"
     }
   },
   {
     "stage": 13,
     "seed": 2,
-    "inputHash": "51f986049680df7bb92ad45a4fa59c224e0dae998d8c6143b0cf853828f19787",
+    "inputHash": "53b022227c14b4098041b978224de792f90f314129fff654b9738b69f4fac296",
     "cleared": true,
     "openingIncome": 168304,
-    "closedIncome": 228696,
+    "closedIncome": 226973,
     "barn": 74,
-    "killsMin": 627.9050935298404,
+    "killsMin": 613.384078655249,
     "bites": {
       "moleking": 26
     },
-    "peak": 229,
-    "minutes": 3.4302777777777775,
+    "peak": 217,
+    "minutes": 3.503333333333333,
     "army": 181710,
     "packetWindows": 11,
     "quietWindows": 0,
@@ -1457,7 +1462,7 @@
       "minutes": 3.940833333333333,
       "openingIncome": 138532,
       "closedIncome": 182561,
-      "inputHash": "41eb3fce08eeded1e18bbded3f651a162fa5a88fa3d039e120fda0d93fdb1b42",
+      "inputHash": "d7ab391e103c09cb8710d61cb458852a66a1de045c8e76d9f732628cf97ccefb",
       "bites": {
         "moleking": 26
       }
@@ -1471,25 +1476,25 @@
       "minutes": 3.8630555555555555,
       "openingIncome": 175098,
       "closedIncome": 222253,
-      "inputHash": "8d6da199b2804dd4e40ded78c69d429c950df89ee35797cac02f48cc1e079da3"
+      "inputHash": "a1888b4e0a0c84260adde31100dd71f624efc50cb29a1eeeadd5491f8fc758b2"
     }
   },
   {
     "stage": 14,
     "seed": 2,
-    "inputHash": "7fb4fbc9d10b3283632b5ad03342d45e3ff6862ff44dc2c9719919746f676be2",
+    "inputHash": "8ae2433d90f87b6560ac37c7a6817a2ba02b224b0f664d8531d3b8aa24a07d79",
     "cleared": true,
     "openingIncome": 200376,
-    "closedIncome": 239532,
+    "closedIncome": 244593,
     "barn": 78,
-    "killsMin": 630.4822245688138,
+    "killsMin": 654.4507775666738,
     "bites": {
       "crowking": 22
     },
-    "peak": 185,
-    "minutes": 3.9458333333333333,
+    "peak": 203,
+    "minutes": 3.9475,
     "army": 212588,
-    "packetWindows": 11,
+    "packetWindows": 12,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -1500,7 +1505,7 @@
       "minutes": 3.938611111111111,
       "openingIncome": 165232,
       "closedIncome": 199750,
-      "inputHash": "aaf30aa093939af67a467b50b5fdd1d00a5ec0e57a7184f002433f2702447a91",
+      "inputHash": "1ca7880e4f60d241632336c83f222f33844b9e584f7a2012737a8f8a13e4e377",
       "bites": {
         "boar": 19,
         "crowking": 22
@@ -1508,34 +1513,34 @@
     },
     "lazy": {
       "cleared": true,
-      "barn": 24,
-      "peak": 263,
-      "jackpots": 46,
-      "killsMin": 574.5444581449514,
-      "minutes": 4.055,
+      "barn": 59,
+      "peak": 261,
+      "jackpots": 44,
+      "killsMin": 569.4974469228703,
+      "minutes": 4.134444444444444,
       "openingIncome": 208603,
-      "closedIncome": 248324,
-      "inputHash": "9171bf701e5aa17ffb8364ec7257e78dc2b1c686944bc98cb01903a94a034bc6"
+      "closedIncome": 252558,
+      "inputHash": "cb11d887758045a86b39a7308179461ccf43891255bd0acf45d612aabae7083c"
     }
   },
   {
     "stage": 15,
     "seed": 2,
-    "inputHash": "7f0742d38e553d58fe08530197425191018f004e9cfdae1fb0e55814db1f5ad4",
+    "inputHash": "358c350a84321b8ca82308ca9ddfc50a5b195347501db6f32513268891d77530",
     "cleared": true,
     "openingIncome": 232295,
-    "closedIncome": 279803,
-    "barn": 30.99999999999999,
-    "killsMin": 432.50430928342774,
+    "closedIncome": 274267,
+    "barn": 31.699999999999992,
+    "killsMin": 422.11006969478495,
     "bites": {
       "frostfox": 20,
-      "crow": 40.6,
-      "hedgehog": 8.4
+      "crow": 33.6,
+      "hedgehog": 14.7
     },
-    "peak": 247,
-    "minutes": 4.512222222222222,
+    "peak": 216,
+    "minutes": 4.623333333333333,
     "army": 246694,
-    "packetWindows": 8,
+    "packetWindows": 12,
     "quietWindows": 0,
     "good": {
       "cleared": false,
@@ -1546,7 +1551,7 @@
       "minutes": 4.5975,
       "openingIncome": 189632,
       "closedIncome": 209944,
-      "inputHash": "47ce7cb5f0355a799ec6e32b98eff7fe0ed39aec12b96e0ef0bd4ed6a62b8814",
+      "inputHash": "72cfb0e8c30e3bb164f4c767481762c3a1c094afc5b2edc1dfc16686c3af6ee3",
       "bites": {
         "frostfox": 20,
         "crow": 46.2,
@@ -1556,34 +1561,32 @@
     },
     "lazy": {
       "cleared": true,
-      "barn": 7.099999999999994,
-      "peak": 278,
-      "jackpots": 49,
-      "killsMin": 394.2738914052452,
-      "minutes": 4.9675,
+      "barn": 4.999999999999989,
+      "peak": 263,
+      "jackpots": 35,
+      "killsMin": 386.3298337707787,
+      "minutes": 5.08,
       "openingIncome": 241872,
-      "closedIncome": 278432,
-      "inputHash": "9960f9f1c88a3aaad17c31cd05c0d885ab94b0f0ff6e9f5e62fae04b68c8cff3"
+      "closedIncome": 281207,
+      "inputHash": "696b1d6ebad58eacfb57bc53508dc10550fad640c2b26a1853c55e4ae2de758e"
     }
   },
   {
     "stage": 16,
     "seed": 2,
-    "inputHash": "e534b9f2d31393198b89459ebb78937bc364770448ea99491d53c4341a93f98c",
+    "inputHash": "4068f4d7012291ac624ca7218661855b5ebc9c06e3d401c6a239ea112ebe8232",
     "cleared": true,
     "openingIncome": 261347,
-    "closedIncome": 305284,
-    "barn": 65.60000000000001,
-    "killsMin": 493.04444170872836,
+    "closedIncome": 306616,
+    "barn": 74,
+    "killsMin": 536.2780871903207,
     "bites": {
-      "moleking": 26,
-      "crow": 5.6,
-      "badger": 2.8
+      "moleking": 26
     },
-    "peak": 268,
-    "minutes": 4.512777777777777,
+    "peak": 235,
+    "minutes": 4.339166666666667,
     "army": 279431,
-    "packetWindows": 12,
+    "packetWindows": 7,
     "quietWindows": 0,
     "good": {
       "cleared": false,
@@ -1594,7 +1597,7 @@
       "minutes": 3.477222222222222,
       "openingIncome": 216982,
       "closedIncome": 245014,
-      "inputHash": "5a906b2891d08be3ae4b755d211e886162f25080fabb69afc94612f286e78aea",
+      "inputHash": "ad9b47aa7ae1dc002e6dbcfff87bb303b6fe2c3006f0af0f026da86d5d8a1ebb",
       "bites": {
         "moleking": 26,
         "crow": 30.8,
@@ -1605,33 +1608,33 @@
     },
     "lazy": {
       "cleared": true,
-      "barn": 6.200000000000032,
+      "barn": 6.200000000000025,
       "peak": 285,
-      "jackpots": 46,
-      "killsMin": 500.5210142410559,
-      "minutes": 4.798333333333333,
+      "jackpots": 45,
+      "killsMin": 506.5026362038665,
+      "minutes": 4.741666666666666,
       "openingIncome": 272272,
-      "closedIncome": 312384,
-      "inputHash": "6f17042f14bbc36048f1fefa9201475dfba6f9ab6d0ef22009c0c498977de102"
+      "closedIncome": 317565,
+      "inputHash": "20e4a715cd052468ceb93937a37d64bad4a2f7d4b9cc72a3fe5b569d93e2db01"
     }
   },
   {
     "stage": 17,
     "seed": 2,
-    "inputHash": "3131f4e71ca781329def784086c728d1b0816ea28f205e1bcb7cd632d3eac819",
+    "inputHash": "9c9ea44a297cf06da39d5bbca15e070fc253c9a5dc80d85cfe44b99fd9b16efe",
     "cleared": true,
     "openingIncome": 296149,
-    "closedIncome": 342682,
+    "closedIncome": 342034,
     "barn": 50,
-    "killsMin": 579.385757678029,
+    "killsMin": 597.0136929746095,
     "bites": {
       "frostfox": 20,
       "hedgeking": 30
     },
     "peak": 299,
-    "minutes": 4.115277777777778,
+    "minutes": 4.036944444444445,
     "army": 310162,
-    "packetWindows": 15,
+    "packetWindows": 11,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -1642,7 +1645,7 @@
       "minutes": 4.214444444444444,
       "openingIncome": 242882,
       "closedIncome": 282512,
-      "inputHash": "d36742d4dc04bd25a39489ca081c12fbd6d878ea08aea5acfa8acd5540ec52ee",
+      "inputHash": "c3a4f07dff1501bb2ae99773eb23596f005025badd2a2c3a1a280e76fa6c000b",
       "bites": {
         "crow": 29.4,
         "frostfox": 20,
@@ -1658,22 +1661,22 @@
       "minutes": 3.493888888888889,
       "openingIncome": 308652,
       "closedIncome": 333640,
-      "inputHash": "50c7d8511b5ae552b37bbee82e2e3512559f7adca3c60accb1c7d8f9fcd48a0c"
+      "inputHash": "92d3a826ac57fa6e438cf92a0fde241a3c3d95b62db72e4c141a1be56d7429a9"
     }
   },
   {
     "stage": 18,
     "seed": 2,
-    "inputHash": "fe4615679863079ab35805548c1e578519546eabbd21391896969e2f01f4bb8d",
+    "inputHash": "da8d3cfa173a238164da3585ff5302f2a929de31621f1e25248c64c52ad4430f",
     "cleared": true,
     "openingIncome": 336242,
-    "closedIncome": 396900,
+    "closedIncome": 409791,
     "barn": 100,
-    "killsMin": 547.8014607244,
+    "killsMin": 573.7771526801064,
     "bites": {},
-    "peak": 203,
-    "minutes": 3.727222222222222,
-    "army": 355467,
+    "peak": 195,
+    "minutes": 3.5549999999999997,
+    "army": 354178,
     "packetWindows": 15,
     "quietWindows": 0,
     "good": {
@@ -1685,40 +1688,41 @@
       "minutes": 4.258611111111111,
       "openingIncome": 273932,
       "closedIncome": 318754,
-      "inputHash": "3842ff10bb43295845d00804e52a0eb94da236a469b4b560bb884b3e69f10649",
+      "inputHash": "60f0f5d93a7760d034a0f050b295e66734e98aa97c54c699e8f40e937e890836",
       "bites": {
         "frostfox": 20
       }
     },
     "lazy": {
       "cleared": true,
-      "barn": 46.400000000000006,
-      "peak": 240,
-      "jackpots": 52,
-      "killsMin": 547.0471304905418,
-      "minutes": 4.331944444444445,
+      "barn": 54.800000000000026,
+      "peak": 244,
+      "jackpots": 53,
+      "killsMin": 538.395474064481,
+      "minutes": 4.075277777777777,
       "openingIncome": 350529,
-      "closedIncome": 411164,
-      "inputHash": "2803eede5ccc796f8ce653c6ed6bd73aa09395da7a066e5ca71ea03d547c234b"
+      "closedIncome": 406080,
+      "inputHash": "6f4bbf057f4608d47ace6f65bf27a8e187ec648888c5012f15a90af5cb96687c"
     }
   },
   {
     "stage": 19,
     "seed": 2,
-    "inputHash": "eb9374819f973f71157d97d8288ce75f7de2376218d17880f6c0b6a6b5ca3b3c",
+    "inputHash": "a5e288cc892296f70a0f9529386c279aaf6e16a843a5e4f8e3f44ca9f40f2a08",
     "cleared": true,
     "openingIncome": 377655,
-    "closedIncome": 464548,
-    "barn": 68.4,
-    "killsMin": 720.6477732793522,
+    "closedIncome": 445922,
+    "barn": 57.20000000000002,
+    "killsMin": 722.5872539694153,
     "bites": {
       "moleking": 26,
+      "crow": 11.2,
       "badger": 5.6
     },
-    "peak": 205,
-    "minutes": 3.773611111111111,
-    "army": 404845,
-    "packetWindows": 13,
+    "peak": 198,
+    "minutes": 3.796388888888889,
+    "army": 401623,
+    "packetWindows": 8,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -1729,7 +1733,7 @@
       "minutes": 4.445833333333334,
       "openingIncome": 309432,
       "closedIncome": 387839,
-      "inputHash": "952051058802d7ddb3c432ee9b2140af3d1027f8b110fd245f08afd02cbf2cdb",
+      "inputHash": "d87c070ee229c1b189eb00ee2b6e6e5136f4d2878a838dcdb12aac49df1ccaf1",
       "bites": {
         "moleking": 26,
         "hedgehog": 4.2,
@@ -1738,32 +1742,32 @@
     },
     "lazy": {
       "cleared": true,
-      "barn": 14.600000000000012,
-      "peak": 300,
-      "jackpots": 54,
-      "killsMin": 570.0833742030406,
-      "minutes": 4.5311111111111115,
+      "barn": 43.20000000000003,
+      "peak": 286,
+      "jackpots": 46,
+      "killsMin": 593.8518565859272,
+      "minutes": 4.346388888888888,
       "openingIncome": 393788,
-      "closedIncome": 492570,
-      "inputHash": "b4b1a076e24ee8aae489efea03129e928d68f45549f1554501c8d02a11360d6e"
+      "closedIncome": 491413,
+      "inputHash": "f7e62b22203c9ba4c406a00d4dbb75cbfc839730fb96c76bc7eb4136d7b110ce"
     }
   },
   {
     "stage": 20,
     "seed": 2,
-    "inputHash": "4e89c9bc0e6ec9ad832391d2bb6ca02eebddbb1030e62b717c3e751a5bb2de15",
+    "inputHash": "73269d4154f8bce4686fdba2704cd78c2427256cb0588286e20d96a9b0499104",
     "cleared": true,
     "openingIncome": 434251,
-    "closedIncome": 503935,
+    "closedIncome": 501668,
     "barn": 20,
-    "killsMin": 815.1011235955056,
+    "killsMin": 788.3160914544031,
     "bites": {
       "kingbeetle": 80
     },
-    "peak": 169,
-    "minutes": 3.0902777777777777,
-    "army": 462086,
-    "packetWindows": 6,
+    "peak": 170,
+    "minutes": 3.1952777777777777,
+    "army": 463697,
+    "packetWindows": 7,
     "quietWindows": 0,
     "good": {
       "cleared": true,
@@ -1774,7 +1778,7 @@
       "minutes": 3.611111111111111,
       "openingIncome": 359832,
       "closedIncome": 427696,
-      "inputHash": "18dada52c410dda0629d42ae80c78b94075f8736032fd6aeaa300ca3f1cc71f8",
+      "inputHash": "978f50415b89b91d5b3e9e171647923a9dbd47c2987e3e1fbeb053249befb8aa",
       "bites": {
         "kingbeetle": 80
       }
@@ -1782,13 +1786,13 @@
     "lazy": {
       "cleared": true,
       "barn": 20,
-      "peak": 230,
-      "jackpots": 50,
-      "killsMin": 683.7891268533772,
-      "minutes": 3.3722222222222222,
+      "peak": 224,
+      "jackpots": 57,
+      "killsMin": 655.4704163046054,
+      "minutes": 3.516388888888889,
       "openingIncome": 452805,
-      "closedIncome": 528500,
-      "inputHash": "c9d10da6d4069818a969e4c84bca16f218a7c10818c62fa315dcfab1ca0e7a1d"
+      "closedIncome": 528179,
+      "inputHash": "2d7fc15c8fda6707125df3c02dda24b37d39bd4dfdb6a5c01c1bd6ce383339b0"
     }
   }
 ]

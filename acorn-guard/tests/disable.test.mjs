@@ -123,6 +123,8 @@ test('every boss has its signature colour, icon and way out (the spec table), ni
     frostfox: { bury: [0x9fe9ff, 'flake'] },
     owl: { dark: [0x6f6cff, 'moon'] },
     hedgeking: { stun: [0xff6fb5, 'thorn'] },
+    // 3.7.0 솔숲's master: a colour of its own (it stops no tower).
+    eagle: { stun: [0x6fe3c4, 'feather'] },
   };
   assert.deepEqual(Object.keys(DISABLE_LOOK).sort(), Object.keys(spec).sort());
   for (const [boss, rows] of Object.entries(spec)) {

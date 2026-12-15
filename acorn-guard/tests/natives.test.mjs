@@ -1,0 +1,241 @@
+// 3.7.0 숲의 한 해 · 솔숲 (docs/SEQUEL.md F5, F7): the pine zone's natives, 제비 (a flyer that skims the road every 5 s) and 독수리 대장 (a leader
+// whose wind pushes the file behind it, the one leader a seed net brings down), and the 깃털 어깨받이 (a flyer over honey drops from wave 49).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MAP } from '../src/data/map.js';
+import { WAVES } from '../src/data/waves.js';
+import { CHAPTERS } from '../src/data/chapters.js';
+import { TUNING } from '../src/data/tuning.js';
+import { ENEMIES } from '../src/data/enemies.js';
+import { DT, FLIGHT, GROUNDED, HONEY } from '../src/data/constants.js';
+import { GEAR, gearAt } from '../src/data/gear.js';
+import { initWorld } from '../src/sim/world.js';
+import { spawn, moveEnemies, abilities } from '../src/sim/enemies.js';
+import { hit, payload, act, honeyPools } from '../src/sim/combat.js';
+import { refresh } from '../src/sim/perks.js';
+import { towerMemory } from '../src/sim/towers.js';
+
+const ones = Array(CHAPTERS.length).fill(1);
+// bosses.test's arena: the story board, no wave running. `mode` and `k` (c.forestK) for the gear.
+function arena({ chapter = 9, mode = 'story', k = null } = {}) {
+  const c = { data: { MAP, WAVES, CHAPTERS, TUNING: { ...TUNING, chapterHpMul: ones, bossHpMul: ones, coinMul: ones, speedMul: ones } }, foot: MAP.footprint,
+    rng: 1, nextId: 1, tick: 0, revision: 0, seen: new Set(), mob: new WeakMap(), coinMem: new WeakMap(), shotMem: new WeakMap(),
+    towerMem: new WeakMap(), events: [], deaths: [], killWindow: [], lastMultiKillTick: null, heroCooldown: 0, pickT: 0, streak: 0, autoCarry: 0,
+    emit(type, fields) { this.events.push({ type, ...fields }); }, phase() {} };
+  c.s = { t: 0, chapter, mode, difficulty: 'normal', run: { seenElite: false, seed: 1 }, money: 0, wave: { latest: 1, hpMul: 1, running: [] },
+    fever: { gauge: 0, t: 0 }, crates: [], hero: { x: 0, z: 12, level: 1, xp: 0, ult: 0, casting: 0, throwT: 0 }, perks: { owned: [] }, bosses: [],
+    barn: { hp: 100, maxHp: 100, x: 0, z: 0 },
+    towers: [], projectiles: [], coins: [], enemies: [], openPaths: ['N', 'E', 'W', 'S'], traps: [], logs: [], pools: [],
+    stats: { dmgDealt: 0, kills: 0, leaks: 0, combo: 0, bestCombo: 0, stolen: 0, collected: 0, autoCollected: 0, chapterStats: { kills: 0, dmgDealt: 0, collected: 0 } } };
+  initWorld(c); refresh(c); c.waveById.set(1, { alive: 0, mod: null, globalIndex: 1 });
+  c.forestK = k;
+  return c;
+}
+function tower(c, type, x, z) {
+  const t = { id: c.nextId++, plotId: 'unit', type, level: 1, stars: 0, branch: null, x, z, range: 12, targetMode: 'first', cheered: false,
+    fireT: 0, buildT: 0, kills: 0, dmgDealt: 0, stunned: 0, disabled: 0, overdrive: 0, wakeDwell: 0, beams: [] };
+  c.s.towers.push(t); c.towerById.set(t.id, t); return t;
+}
+const tick = (c, n = 1) => { for (let i = 0; i < n; i++) { c.tick++; moveEnemies(c); abilities(c); honeyPools(c); c.s.t += DT; } };
+const events = (c, type) => c.events.filter(e => e.type === type);
+const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, a + ' ≠ ' + b);
+// A seed net's puff (홀씨 그물 Lv4: ground 1.5 s) landing on e.
+const net = (c, e, ground = 1.5) => { const p = payload(c, 'tower', 'dandelion', 'seednet', 1, 'phys', true); p.ground = ground; p.airBurst = true; hit(c, e, p, e.x, e.z); };
+const DIP = ENEMIES.swallow.ability.dip, WIND = ENEMIES.eagle.ability.wind, NET = ENEMIES.eagle.ability.net;
+
+// The swallow's states tick by tick for `seconds`: [{t, dipped, warn, flying, y}].
+function watch(c, e, seconds) {
+  const out = [];
+  for (let i = 0; i < Math.round(seconds / DT); i++) { tick(c); out.push({ t: (i + 1) * DT, dipped: e.dipped, warn: e.dipWarn, flying: e.flying, y: e.y }); }
+  return out;
+}
+// The runs of `key` true: [[start, length]] in seconds.
+function runs(list, key) {
+  const out = [];
+  let from = null;
+  list.forEach((r, i) => {
+    if (r[key] && from === null) from = i;
+    if (!r[key] && from !== null) { out.push([list[from].t, (i - from) * DT]); from = null; }
+  });
+  return out;
+}
+
+test('제비: every 5 s it skims the road for 1.0 s (a ground body then), warned 0.6 s before, at a phase of its own by id', () => {
+  const c = arena(), a = spawn(c, 'swallow', 'N', 1, false, 8);
+  assert.ok(a.flying);
+  const seen = watch(c, a, 21);
+  const dips = runs(seen, 'dipped'), warns = runs(seen, 'warn');
+  assert.ok(dips.length >= 4, 'four dips in 21 s: ' + dips.length);
+  for (const [, length] of dips) near(length, DIP.time, DT + 1e-9);
+  for (let i = 1; i < dips.length; i++) near(dips[i][0] - dips[i - 1][0], DIP.every, DT + 1e-9);
+  // The warning comes right before each dip, 0.6 s long, and never overlaps it.
+  for (const [start] of dips.slice(1)) assert.ok(warns.some(([w, length]) => Math.abs(w + length - start) <= DT + 1e-9 && Math.abs(length - DIP.warn) <= DT + 1e-9));
+  for (const r of seen) assert.ok(!(r.warn && r.dipped));
+  // In the dip it is no flyer and stands at the road's height; out of it, at flight height (once the ease is over).
+  for (const r of seen) {
+    assert.equal(r.flying, !r.dipped);
+    if (r.dipped) near(r.y, GROUNDED.y);
+    if (!r.dipped && !r.warn) assert.ok(r.y > GROUNDED.y);
+  }
+  assert.ok(seen.some(r => !r.dipped && !r.warn && Math.abs(r.y - FLIGHT.height) < 1e-9));
+  // Its phase is (id × 0.37) % 5: two swallows of different ids dip apart, by the difference of their offsets.
+  const c2 = arena(), x = spawn(c2, 'swallow', 'N', 1, false, 8), y = spawn(c2, 'swallow', 'E', 1, false, 8);
+  const sx = [], sy = [];
+  for (let i = 0; i < Math.round(11 / DT); i++) { tick(c2); sx.push({ t: (i + 1) * DT, dipped: x.dipped }); sy.push({ t: (i + 1) * DT, dipped: y.dipped }); }
+  const first = list => runs(list, 'dipped').find(([start]) => start > DT)?.[0];
+  const offset = id => (id * 0.37) % DIP.every, gap = ((offset(x.id) - offset(y.id)) % DIP.every + DIP.every) % DIP.every;
+  near(((first(sy) - first(sx)) % DIP.every + DIP.every) % DIP.every, gap, DT + 1e-9);
+  assert.ok(gap > 0.1, 'neighbouring ids dip apart');
+});
+
+test('제비: a cannon cannot hit it in flight, and can while it skims the road', () => {
+  const c = arena(), e = spawn(c, 'swallow', 'N', 1, false, 8), t = tower(c, 'cannon', 0, 0);
+  let fired = { flying: 0, dipped: 0 }, looks = { flying: 0, dipped: 0 };
+  for (let i = 0; i < Math.round(12 / DT); i++) {
+    tick(c);
+    Object.assign(t, { x: e.x + 4, z: e.z });
+    towerMemory(c, t).cooldown = 0;
+    act(c);
+    const state = e.dipped ? 'dipped' : 'flying';
+    looks[state]++;
+    if (t.targetId === e.id) fired[state]++;
+  }
+  assert.ok(looks.flying > 0 && looks.dipped > 0);
+  assert.equal(fired.flying, 0, 'never in flight');
+  assert.equal(fired.dipped, looks.dipped, 'every tick of the dip');
+});
+
+// The eagle on road N with files behind and ahead of it.
+function eagleArena() {
+  const c = arena(), e = spawn(c, 'eagle', 'N', 1, false, 30), m = c.mob.get(e);
+  return { c, e, m, hud: c.s.bosses[0] };
+}
+const cues = c => events(c, 'bossCue');
+// The arena's clock (c.tick × DT) at each cue over the next `seconds`.
+const cueTimes = (c, seconds) => { const out = []; for (let i = 0; i < Math.round(seconds / DT); i++) { const n = cues(c).length; tick(c); if (cues(c).length > n) out.push(c.tick * DT); } return out; };
+
+test('독수리 대장: its first gust within 3 s, telegraphed on the road 1 s ahead; then one every 12 s from the last; no last stand at low health', () => {
+  const { c, e, m } = eagleArena();
+  assert.equal(e.flying, true);
+  const times = cueTimes(c, 28);
+  assert.ok(times[0] <= WIND.first + DT + 1e-9, 'first cue at ' + times[0]);
+  near(times[1] - times[0], WIND.every[0], 2 * DT + 1e-9);
+  const cue = cues(c)[0];
+  assert.deepEqual(Object.keys(cue).sort(), ['d0', 'd1', 'id', 'kind', 'path', 't', 'type']);
+  assert.equal(cue.kind, 'wind'); assert.equal(cue.path, 'N'); assert.equal(cue.id, e.id); assert.equal(cue.t, WIND.warn);
+  near(cue.d1 - cue.d0, WIND.back);
+  assert.ok(events(c, 'bossAbility').some(x => x.ability === 'wind'));
+  // 마지막 질주 is not the eagle's: at 29% it neither braces nor sprints.
+  e.hp = e.maxHp * 0.29;
+  tick(c, Math.round(3 / DT));
+  assert.ok(!events(c, 'bossAbility').some(x => x.ability === 'brace' || x.ability === 'sprint'));
+  assert.ok(!(m.stand > 0));
+  // A bar's break (e.phaseCue, set by the bars) casts at once.
+  tick(c, Math.round((WIND.warn + 0.5) / DT));
+  const quiet = cues(c).length;
+  e.phaseCue = 1;
+  tick(c);
+  assert.equal(cues(c).length, quiet + 1, 'the break casts a gust');
+  e.phaseCue = 1;
+  tick(c, 3);
+  assert.equal(cues(c).length, quiet + 1, 'once a break, not every tick');
+});
+
+test('독수리 대장: the gust makes every body 0-10 m behind it walk 1.5 times as fast for 4 s, not those ahead or further back', () => {
+  const { c, e } = eagleArena();
+  const behind = spawn(c, 'mouse', 'N', 1, false, 25), far = spawn(c, 'mouse', 'N', 1, false, 17), ahead = spawn(c, 'mouse', 'N', 1, false, 34);
+  const other = spawn(c, 'mouse', 'E', 1, false, 25);
+  // Hold everything still but the clock (the fox's crouch hold): the eagle's file keeps its gaps.
+  for (const o of [e, behind, far, ahead, other]) c.mob.get(o).hold = 99;
+  tick(c, Math.round((WIND.first + WIND.warn) / DT) + 2);
+  const w = o => c.mob.get(o).windT ?? 0;
+  assert.ok(w(behind) > WIND.time - 3 * DT, 'behind it: ' + w(behind));
+  assert.equal(w(far), 0, 'more than 10 m back');
+  assert.equal(w(ahead), 0, 'ahead of it');
+  assert.equal(w(other), 0, 'another road');
+  // ×1.5 on the walk: the same mouse a tick with and without the wind.
+  for (const o of [behind]) c.mob.get(o).hold = 0;
+  const step = () => { const d = behind.d; tick(c); return behind.d - d; };
+  const windy = step();
+  c.mob.get(behind).windT = 0;
+  const calm = step();
+  near(windy / calm, WIND.mul, 1e-9);
+  // It lasts 4 s and a second gust only refreshes it.
+  c.mob.get(behind).windT = WIND.time;
+  c.mob.get(behind).hold = 99;
+  tick(c, Math.round(WIND.time / DT) + 1);
+  assert.ok(!(w(behind) > 0));
+});
+
+test('독수리 대장: a seed net brings it down for 1.0 s, then not again for 3 s, and holds its next gust 4 s; no other leader comes down', () => {
+  const plain = eagleArena(), netted = eagleArena();
+  const [first] = cueTimes(plain.c, WIND.first + WIND.warn + 0.5);
+  assert.deepEqual(cueTimes(netted.c, WIND.first + WIND.warn + 0.5), [first]);
+  const { c, e, m } = netted;
+  net(c, e);
+  assert.equal(e.flying, false); assert.equal(e.grounded, true);
+  near(m.grounded, NET.ground);
+  let down = 0;
+  for (let i = 0; i < Math.round(3 / DT) && e.grounded === true; i++) { tick(c); down += DT; }
+  near(down, NET.ground, DT + 1e-9);
+  assert.equal(e.flying, true);
+  near(m.groundImmune, NET.immune, DT + 1e-9);
+  net(c, e);
+  assert.equal(e.flying, true, 'immune for 3 s');
+  tick(c, Math.round(NET.immune / DT) + 1);
+  // The next gust: 4 s later than the plain eagle's (both clocks count from the same start).
+  const later = cueTimes(c, 30 - c.tick * DT), calm = cueTimes(plain.c, 30 - plain.c.tick * DT);
+  near(calm[0] - first, WIND.every[0], DT + 1e-9);
+  near(later[0] - calm[0], NET.delay, DT + 1e-9);
+  // A second net in the same period holds it at most one period in all (holdWind).
+  m.groundImmune = 0; e.flying = true; e.grounded = false; m.grounded = 0;
+  const timer = m.timer;
+  for (let i = 0; i < 5; i++) { m.groundImmune = 0; e.flying = true; net(c, e); }
+  assert.ok(m.windHeld <= WIND.every[0] + 1e-9 && timer - m.timer <= WIND.every[0] + 1e-9);
+  // Every other leader that flies stays up (the crow king, the owl), and an eagle netted twice in one period is held at most one period.
+  for (const type of ['crowking', 'owl']) {
+    const o = arena(), leader = spawn(o, type, 'N', 1, false, 20);
+    leader.flying = true;
+    net(o, leader);
+    assert.equal(leader.flying, true, type);
+    assert.ok(!(o.mob.get(leader).grounded > 0), type);
+  }
+});
+
+test('깃털 어깨받이: from endless wave 49 a crow over honey drops for 1 s; not at wave 48, never a leader, and the gear is told once', () => {
+  const run = (k, type = 'crow', mode = 'endless') => {
+    const c = arena({ mode, k }), e = spawn(c, type, 'N', 1, false, 20);
+    tick(c);
+    c.s.pools.push({ id: 99, x: e.x, z: e.z, r: HONEY.radius, t: HONEY.time, dur: HONEY.time });
+    let down = 0, first = null;
+    const seen = [];
+    for (let i = 0; i < Math.round(HONEY.time / DT); i++) {
+      c.mob.get(e).hold = 99;
+      tick(c);
+      if (e.grounded === true) { down += DT; first ??= i; }
+      seen.push({ t: (i + 1) * DT, down: e.grounded === true });
+    }
+    return { c, e, down, first, seen };
+  };
+  assert.deepEqual(gearAt({ s: { mode: 'endless' }, forestK: 48 }), {});
+  assert.equal(gearAt({ s: { mode: 'endless' }, forestK: 49 }).feather, true);
+  assert.deepEqual(gearAt({ s: { mode: 'story' }, forestK: 49 }), {});
+  const on = run(49);
+  assert.equal(on.first, 0, 'down on the first tick over the honey');
+  // Down 1 s, up (immune) 2 s, down again while the 4 s pool lasts.
+  const [[, d1], [up, d2]] = runs(on.seen, 'down');
+  near(d1, GEAR.feather.ground, DT + 1e-9);
+  near(up - d1 - DT, GEAR.feather.immune, 2 * DT + 1e-9);
+  near(d2, GEAR.feather.ground, DT + 1e-9);
+  near(on.down, 2 * GEAR.feather.ground, 2 * DT + 1e-9);
+  assert.equal(events(on.c, 'gearGain').length, 1);
+  assert.deepEqual(events(on.c, 'gearGain')[0], { type: 'gearGain', id: 'feather' });
+  const off = run(48);
+  assert.equal(off.down, 0);
+  assert.equal(events(off.c, 'gearGain').length, 0);
+  assert.equal(run(49, 'crow', 'story').down, 0, 'not in the story');
+  for (const type of ['crowking', 'owl', 'eagle']) {
+    const boss = run(49, type);
+    assert.equal(boss.down, 0, type);
+  }
+});

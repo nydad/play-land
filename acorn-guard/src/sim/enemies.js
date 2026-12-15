@@ -8,9 +8,15 @@ import { liveSite } from './forest.js';
 import { FOREST } from '../data/endless-forest.js';
 import { shelter, fallAll, fall, markTargets, landMarks, isScarecrow, standing } from './ward.js';
 import { isGuest, guestMove, digSpot, grow, tell } from './guests.js';
+import { ZONE } from '../data/zones.js';
+import { resinAt, inResin } from './zones.js';
+import { slowFor } from './combat.js';
+import { beatOf } from './phase.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
+// 3.7.0 솔숲: the eagle's gust (a body it reaches walks `mul` times as fast for `time` s; moveEnemies counts m.windT down).
+const WIND=ENEMIES.eagle.ability.wind;
 // What a body takes of a hit (a multiplier before armour): 20% less near the ant king (its ants), and only the lightning's full strength
 // through a curled hedgehog king. The caller asks only when m.pher or m.curl is set.
 export const guardOf=(m,p)=>(m.pher>0 ? PHER.auraGuard : 1)*(m.curl && p.dtype!=='elec' ? CURL.curlGuard : 1);
@@ -361,6 +367,8 @@ export function reveal(c) {
 // 3.2.2: a sprint never exceeds LAST_STAND.cap m/s, or the leader's own walk when that is above it (sprintOf); `walk` is the leader's pace in m/s.
 export const sprintOf = walk => Math.min(walk * LAST_STAND.mult, Math.max(walk, LAST_STAND.cap));
 function lastStand(c,e,m,boost,walk) {
+  // 3.7.0 a master (data/enemies.js `master`: the eagle) has its bar's breaks instead (sim/phase.js): no last stand.
+  if (m.species.master) return boost;
   const hud=m.hud;
   if (m.stand===0) {
     if (!(e.hp>0) || e.hp>e.maxHp*LAST_STAND.at+1e-9 || LAST_STAND.except.includes(e.type)) return boost;
@@ -384,6 +392,8 @@ function lastStand(c,e,m,boost,walk) {
 // 박쥐: a flier zigzags across its road, `amp` m to each side over `length` m of the road (a phase of its own by id; it eases in over the first 3 m, so a
 // body leaves the burrow on the road's line). The heading follows the weave. Called right after position(), which has just set e.x, e.z and e.yaw.
 const WEAVE_EASE=3;
+// 3.7.0 제비: seconds its dip takes to go down and to come back up (moveEnemies).
+const DIP_EASE=0.3;
 function weave(e,a) {
   const k=Math.PI*2/a.length, ease=Math.min(1,e.d/WEAVE_EASE), turn=e.d*k+e.id*2.399963;
   const side=Math.sin(turn)*a.amp*ease;
@@ -417,6 +427,8 @@ export function moveEnemies(c) {
     if (alive && !roaring.includes(leader.wave)) roaring.push(leader.wave);
   }
   roared.length=roaring.length; roared.fill(0);
+  // 3.7.0 솔숲 송진 (sim/zones.js): the spots of the board on show, read once a tick (null outside a resin zone).
+  const resin=resinAt(c);
   c.grid.clear();
   for (let i=0;i<enemies.length;i++) {
     const e=enemies[i], m=c.mob.get(e), a=m.species;
@@ -475,7 +487,8 @@ export function moveEnemies(c) {
     if (m.grounded>0) {
       if (!e.frozen && !e.stunned) m.grounded=dec(m.grounded,DT);
       e.y+=(GROUNDED.y-e.y)*Math.min(1,DT*8);
-      if (!m.grounded) { e.flying=true; e.grounded=false; m.groundImmune=GROUNDED.immune; status(c,e,'grounded',false); }
+      // 3.7.0: the immunity the grounding set (combat.groundFlyer: the eagle's net is longer), GROUNDED.immune before any.
+      if (!m.grounded) { e.flying=true; e.grounded=false; m.groundImmune=m.upImmune ?? GROUNDED.immune; status(c,e,'grounded',false); }
     } else if (e.grounded===false && e.y<FLIGHT.height) e.y=Math.min(FLIGHT.height,e.y+(FLIGHT.height-e.y)*Math.min(1,DT*5)+1e-3);
     if (m.groundImmune) m.groundImmune=dec(m.groundImmune,DT);
     if (e.type==='glider') {
@@ -484,6 +497,15 @@ export function moveEnemies(c) {
       const flying=phase>=0;
       if (e.flying!==flying) { e.flying=flying; status(c,e,'fly',flying); }
       e.y=flying ? FLIGHT.height*Math.min(1,(phase+DT)/0.25,(duration-phase)/0.35) : 0;
+    }
+    // 3.7.0 솔숲 제비: `time` s of every `every` (a phase of its own, (id*0.37) % every) it flies low on the road, a ground body (no `grounded` status
+    // and no immunity after); dipWarn the `warn` s before (the view's shadow). Its height is a function of the phase: down over the warning's last
+    // DIP_EASE s, up over the first DIP_EASE s after (below the seed net's climb, which eases e.y up after a grounding). A grounded one waits.
+    if (a.ability.dip && !(m.grounded>0)) {
+      const {every,time,warn}=a.ability.dip, u=(e.spawnT+DT+(e.id*0.37)%every+1e-9)%every, low=u>=every-time;
+      e.dipWarn=!low && u>=every-time-warn; e.dipped=low; e.flying=!low;
+      const k=low ? 1 : Math.max(0,1-(every-time-u)/DIP_EASE,1-u/DIP_EASE), y=FLIGHT.height-(FLIGHT.height-GROUNDED.y)*k;
+      e.y=e.grounded===false ? Math.min(e.y,y) : y;
     }
     if (e.type==='hedgehog') {
       const rolling=(e.spawnT+DT+1e-9)>=a.ability.interval && ((e.spawnT+DT+1e-9)%a.ability.interval)<a.ability.duration;
@@ -502,6 +524,13 @@ export function moveEnemies(c) {
     } else if (dusk>1 && a.traits.includes('nocturnal')) speed*=dusk;
     // 3.5.0 a guest's rule for the tick (sim/guests.js), once its slows are rebuilt above: the 고라니's winded clock, the 오소리's dig.
     if (m.guest) speed*=guestMove(c,e,m,a.ability,m.route);
+    // 3.7.0 솔숲 송진: a ground body on a stretch of resin walks ZONE.resin.slow slower (a leader half of it, combat.slowFor), refreshed while it stays.
+    // A slick toad is off every ground rule (it walks no honey either). 독수리 대장's gust: ×WIND.mul while m.windT lasts (a new gust only refreshes it).
+    if (resin && !e.flying && !e.slick && inResin(resin,e)) {
+      const amount=slowFor(e,ZONE.resin.slow);
+      addSlow(m,amount,ZONE.resin.refresh); e.slow=Math.max(e.slow,amount);
+    }
+    if (m.windT>0) { speed*=WIND.mul; m.windT=dec(m.windT,DT); }
     let boost=m.enrage || m.charge>0 ? a.ability.speedMul : 1;
     const own=boost;
     if (e.boss && m.hud) boost=lastStand(c,e,m,boost,speed*speedMul*Math.max(1,modRush)*m.bossPace*own);
@@ -688,6 +717,7 @@ export function abilities(c) {
     else if (e.type==='frostfox') frostfox(c,e,hud,a,m);
     else if (e.type==='owl') owl(c,e,hud,a,m);
     else if (e.type==='hedgeking') hedgeking(c,e,hud,a,m);
+    else if (e.type==='eagle') eagle(c,e,hud,a,m);
   }
 }
 // The marked towers stop `dur` s (the acid's burn, the thorns' sting): the same marks as a burial, a stun at the impact.
@@ -775,6 +805,34 @@ function hedgeking(c,e,hud,a,m) {
   // The thorns' targets are marked a warn before the unrolling.
   warnBurial(c,e,hud,m.charge,a.thornRadius,count);
   if (!(m.charge>0)) { m.curl=false; stunMarked(c,e,hud,a.stun,'thorns'); }
+}
+// 3.7.0 솔숲 독수리 대장 (docs/SEQUEL.md F5): a gust every `wind.every[beat]` s (sim/phase.js beatOf: its bar's cadence), the first `wind.first` s after
+// it comes in; a bar's break (e.phaseCue, sim/phase.js) casts one at once. A cast shows on its road (`bossCue`: the stretch `back` m behind it, `warn` s
+// ahead; the wind has no sound) and lands `warn` s later: every body behind it within `back` m, on its road or a road walking the same stretch, walks
+// `mul` times as fast for `time` s (m.windT, moveEnemies). m.timer counts from the last cast; m.windHeld is how far the seed net has put the next back
+// (holdWind). A function of the tick: no draw.
+function eagle(c,e,hud,a,m) {
+  const w=a.wind, cue=e.phaseCue>0, broke=cue && !m.cued;
+  m.cued=cue;
+  if (m.gust>0) { if (!(m.gust=dec(m.gust,DT))) gust(c,e,m,w); return; }
+  if (!broke && m.timer<(m.winds ? w.every[beatOf(c,e)] : w.first)-1e-9) return;
+  m.timer=0; m.windHeld=0; m.winds=(m.winds??0)+1; m.gust=w.warn;
+  bossEvent(c,e,'wind',0); e.abilityT=w.warn+0.5;
+  c.emit('bossCue',{id:e.id,kind:'wind',path:e.pathId,d0:Math.max(0,e.d-w.back),d1:e.d,t:w.warn});
+}
+function gust(c,e,m,w) {
+  const way=m.route.length-e.d;
+  for (const o of c.s.enemies) {
+    if (o===e || o.hp<=0) continue;
+    const n=c.mob.get(o), left=n.route.length-o.d;
+    // Behind it within `back` m, where its own road walks: the same road, or a stretch both roads share to the door.
+    if (left>way && left<=way+w.back && (o.pathId===e.pathId || (m.route.shared.get(o.pathId) ?? 0)>=left-1e-9)) n.windT=Math.max(n.windT ?? 0,w.time);
+  }
+}
+// A seed net caught the eagle (combat.hit): its next gust waits `delay` s more, at most one period in all since its last cast.
+export function holdWind(c,e,m,delay) {
+  const w=m.species.ability.wind, push=Math.min(delay,Math.max(0,w.every[beatOf(c,e)]-(m.windHeld ?? 0)));
+  m.timer-=push; m.windHeld=(m.windHeld ?? 0)+push;
 }
 export function removeEnemy(c,e) {
   // 3.6.0 a slick toad is on c.toads, never on the grid.

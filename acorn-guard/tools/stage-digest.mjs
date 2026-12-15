@@ -16,7 +16,8 @@ import { VISITORS } from '../src/data/visitors.js';
 const OMENS_BEFORE_TILT=Object.fromEntries(Object.entries(OMENS).filter(([id])=>!TILT_OMENS.includes(id)));
 // 3.3.0 손님: the visitors are in the catalog from the stage they debut in and nothing reads them before stage VISITORS.first, so a stage binds the
 // catalog without the species that have not debuted yet and the visitors' table only from stage 6 on: the recorded digests of stages 1-5 stay as they were.
-const catalogAt=stage=>Object.fromEntries(Object.entries(ENEMIES).filter(([id])=>!VISITORS.species[id] || VISITORS.species[id].from<=stage));
+// 3.7.0: the endless forest's own natives (`spring` rows: the 솔숲 swallow and eagle) are never in a story stage's catalog.
+const catalogAt=stage=>Object.fromEntries(Object.entries(ENEMIES).filter(([id,row])=>!row.spring && (!VISITORS.species[id] || VISITORS.species[id].from<=stage)));
 // 3.6.0 진짜 보급 슬롯: the new slot table, its pity and the capped purse play from stage SLOT.storyFrom on (sim/luck.js slotRule); the stages before
 // it open their crates on 3.6.0's table, so they bind the slot as it was (SLOT.tiers then held legacyTiers' weights, and the new keys did not exist)
 // and their recorded digests stay as they were. `slot` is SLOT unless a test hands in a changed copy (SLOT is frozen).

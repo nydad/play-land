@@ -166,6 +166,17 @@ function buildEarmuff(p) {
     oval(p,i%2?SNOW:SNOW_SHADE,.13*Math.sin(a),.012*Math.sin(i*2),.1*Math.cos(a),.05,.044,.05,5,3);
   }
 }
+// 3.7.0 깃털 어깨받이 (data/gear.js, the endless forest from wave 49): a leather pad on the left shoulder, three cream feathers with tan tips fanned
+// up and out from it (broad faces turned half to the front, half to the side, leaning a little back: the fan reads above the shoulder at play
+// zoom from either), and a gold pin. On the arm's joint, so it rides the shoulder when the arm swings or goes up.
+function buildFeatherPad(p) {
+  oval(p,'#9a6340',0,0,0,.1,.048,.1,10,5);
+  for(const a of [-.2,.3,.8]) {
+    const dx=Math.sin(a), dy=Math.cos(a), at=(t,w,h,c)=>[.03+.29*t*dx,.03+.29*t*dy,-.02-.07*t*t,w,h,...(c ? [c] : [])];
+    sweep(p,'#f6efe0',[at(0,.02,.01),at(.35,.062,.013),at(.75,.054,.012,'#c9935a'),at(1,.01,.006,'#c9935a')],6,[dy,-dx,.9]);
+  }
+  oval(p,P.gold,0,.045,.05,.026,.022,.026,5,3,MAT.metal);
+}
 function buildHero(){
   const root=group(), body=joint(root,'body'), head=joint(body,'head',0,.91,.036);
   oval(body,P.fur,0,.51,-.014,.258,.34,.217,14,9);
@@ -248,6 +259,11 @@ function buildHero(){
     oval(leg,P.fur,0,-.237,.049,.117,.074,.162);
     parts[arm.name]=arm;
     parts[leg.name]=leg;
+    if(s>0) {
+      parts.featherPad=joint(arm,'featherPad',.035,.03,-.005);
+      parts.featherPad.rotation.z=-.35;
+      buildFeatherPad(parts.featherPad);
+    }
     if(s<0) {
       parts.sling=joint(arm,'sling',-.097,-.155,.187);
       parts.sling.rotation.set(.26,-.22,.52);
@@ -264,17 +280,18 @@ function buildHero(){
 const STAGE_PARTS=[[],['scarfRed','scarfRedTail','medal'],['plate','crest'],['cape'],['crown'],['furMantle','furRuff','iceScarf','iceScarfTail'],
   ['acornJewel','halo','aura']];
 const LAST_STAGE=STAGE_PARTS.length-1;
-const HIDDEN=[...STAGE_PARTS.flat(),'muffL','muffR','snowCap','tipGlow'];
+const HIDDEN=[...STAGE_PARTS.flat(),'muffL','muffR','snowCap','tipGlow','featherPad'];
 export function makeHero(){
   const {root,parts}=instance('hero',buildHero);
   const {body,head,tail,tailPlume:plume,tailTip:tip,scarf}=parts;
   // Every look joint is resolved once; update() only writes scalars on them.
   const stages=STAGE_PARTS.map(names=>names.map(name=>parts[name]));
-  const {scarfBlue,scarfRed:redCollar,scarfRedTail:redTail,medal,plate,cape,capeHem,muffL,muffR,snowCap,tipGlow,iceScarfTail:iceTail,halo,aura}=parts;
+  const {scarfBlue,scarfRed:redCollar,scarfRedTail:redTail,medal,plate,cape,capeHem,muffL,muffR,snowCap,tipGlow,iceScarfTail:iceTail,halo,aura,featherPad}=parts;
   for(const name of HIDDEN) parts[name].scale.setScalar(0);
   // The clocks live on an object: a number held in a closure variable is boxed anew on every write.
   const st={phase:0,clock:0,shown:-1,from:0,age:Infinity};
-  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false}={}){
+  // feather: the 깃털 어깨받이 is on (data/gear.js gearAt; view/village.js).
+  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false,feather=false}={}){
     const clock=st.clock=t ?? st.clock+dt;
     const stage=heroStage>LAST_STAGE ? LAST_STAGE : heroStage>0 ? heroStage|0 : 0;
     // A level reached while the hero is on show: the new parts pop on, both arms go up and the hero hops once.
@@ -321,6 +338,7 @@ export function makeHero(){
     muffL.scale.setScalar(cold);
     muffR.scale.setScalar(cold);
     snowCap.scale.setScalar(cold && snowy ? 1 : 0);
+    featherPad.scale.setScalar(feather ? 1 : 0);
     // Level 29: the halo bobs a little and the motes circle the hero.
     halo.position.y=HALO_Y+.014*idle;
     aura.rotation.y=clock*1.3;

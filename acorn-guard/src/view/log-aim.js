@@ -28,3 +28,14 @@ export function drawLogAim(fx,hero,ground,time=0,motion=1,flash=1) {
   fx.glow(aim.x,y+0.35,aim.z,(leader ? 0.95 : 0.7)*(0.85+0.15*pulse),LOG_AIM.ring,0.28*flash);
   return true;
 }
+// 3.7.0 솔숲: when the sim aims at a crowd on resin (the preview's `resin`, combat.logTarget's c.logAimTag) '송진!' pops over the ring once, as the
+// aim moves onto it. numbers: the number layer; hero: s.hero in a wave or its countdown, else null (the tag waits for the next move onto resin).
+// Returns whether the aim is on resin.
+export const RESIN_TAG=Object.freeze({id:'logResin',over:1.1});
+let tagged=false;
+export function logAimTag(numbers,hero,ground) {
+  const aim=hero?.ultReady ? hero.logPreview : null, resin=aim?.resin===true && Number.isFinite(aim.x) && Number.isFinite(aim.z);
+  if(resin && !tagged) numbers.add(RESIN_TAG.id,0,aim.x,ground(aim.x,aim.z)+LOG_AIM.lift+RESIN_TAG.over,aim.z,'resinAim');
+  tagged=resin;
+  return resin;
+}

@@ -309,7 +309,37 @@ function hedgeking(body,parts) {
   legs(body,parts,.5,.52,[.5,-.55],.17,'#a98262','#6a4b39');
   parts.head=head;
 }
-const builders={boar,moleking,crowking,kingbeetle,bear,antking,frostfox,owl,hedgeking};
+// 3.7.0 솔숲 독수리 대장: a golden eagle, leaning forward, dark brown with a golden nape, a hooked yellow beak, broad fingered wings (wingL, wingR) that
+// fan out wide as it raises the wind, a white-banded tail, yellow feet and the leaders' crown.
+function eagle(body,parts) {
+  const brown='#5e3f28', dark='#432c1d', gold='#d9a54a';
+  sweep(body,brown,[[0,.7,-.78,.16,.12],[0,1.0,-.48,.56,.5],[0,1.48,-.02,.66,.6],[0,1.92,.28,.44,.4]],14,[1,0,0]);
+  oval(body,'#7a5434',0,1.28,.32,.42,.58,.3,12,8);
+  for(let i=0;i<3;i++) for(const s of sides) stamp(body,dark,s*(.12+.08*(i%2)),1.06+.22*i,.58-.04*i,.09,.06,s*.35,6);
+  const head=joint(body,'head',0,2.1,.42);
+  oval(head,gold,0,0,0,.5,.44,.5,14,9);
+  oval(head,'#b98035',0,-.1,-.2,.46,.36,.36,10,6);
+  for(const s of sides){
+    oval(head,dark,s*.27,.06,.32,.16,.07,.12,8,4).rotation.z=-s*.3;
+    stamp(head,'#f6c443',s*.25,.0,.4,.085,.085,s*.5,8);
+    stamp(head,P.eye,s*.255,.0,.425,.05,.055,s*.5,7);
+  }
+  sweep(head,'#f4c63d',[[0,-.08,.36,.16,.13],[0,-.06,.56,.12,.1],[0,-.12,.7,.07,.06],[0,-.26,.72,.02,.02]],8);
+  crown(head,0,.4,-.05,.26).rotation.z=-.08;
+  for(const s of sides){
+    const wing=joint(body,'wing'+(s<0?'R':'L'),s*.55,1.7,-.1);
+    for(const [c,sc] of [[dark,3.1],[brown,2.6],['#8a6240',2.0]]){
+      const feather=crowWing(wing,s,c);
+      feather.scale.multiplyScalar(sc);
+    }
+    parts[wing.name]=wing;
+    const tail=oval(body,s<0?'#3b281b':'#f1ece2',s*.12,.7,-1.05,.2,.06,.56,8,4);
+    tail.rotation.y=s*.22;
+  }
+  legs(body,parts,.26,.58,[.16],.14,'#c9a46a','#f2c443');
+  parts.head=head;
+}
+const builders={boar,moleking,crowking,kingbeetle,bear,antking,frostfox,owl,hedgeking,eagle};
 function buildBoss(type) {
   if (!Object.hasOwn(builders,type)) throw new RangeError('Unknown boss '+type);
   const root=group(),body=joint(root,'body'),parts={body};
@@ -391,10 +421,11 @@ export function makeBoss(type) {
       }
     }
     if(parts.wingL) for(const [wing,s] of [[parts.wingL,1],[parts.wingR,-1]]){
-      wing.visible=type==='crowking'||type==='owl'||flying;
+      wing.visible=type==='crowking'||type==='owl'||type==='eagle'||flying;
       const tucked=ability==='swoop';
-      // The owl beats slowly, spreads both wings wide when it darkens the field and beats fast on its night hunt.
-      const wide=type==='owl' && ability==='dark', beat=type==='crowking' ? 5.2 : type==='owl' ? (hunt ? 12 : 4.4) : 18;
+      // The owl beats slowly, spreads both wings wide when it darkens the field and beats fast on its night hunt. 3.7.0 the eagle soars on slow beats
+      // and fans its wings wide as it raises the wind.
+      const wide=(type==='owl' && ability==='dark') || (type==='eagle' && ability==='wind'), beat=type==='crowking' ? 5.2 : type==='owl' ? (hunt ? 12 : 4.4) : type==='eagle' ? (wide ? 7 : 2.6) : 18;
       wing.rotation.y=s*(tucked?1.04:hunt?.4:.09);
       wing.rotation.z=s*(wide?.62+.1*Math.sin(clock*3):tucked?.38:.16+(hunt?.55:.43)*Math.sin(clock*beat));
     }

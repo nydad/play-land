@@ -22,11 +22,15 @@ import { digSpot } from '../src/sim/guests.js';
 import { VISITORS } from '../src/data/visitors.js';
 import { FOOTPRINT, FEVER, HERO, WAVE, HIGH_GROUND, ULT, LOGROLL, FIRE, BOOMERANG, RALLY, PERK_RULE, SUPPLY, NOMINAL_ENEMY_RADIUS } from '../src/data/constants.js';
 import { PERK_STATS } from '../src/sim/perks.js';
+import { ZONE } from '../src/data/zones.js';
+import { YEAR, isBuilt } from '../src/data/forest-year.js';
+import { resinSpots, SPOT_GROUPS } from '../src/sim/zones.js';
 
 // Only the snapshot gate reconstructs opening boards; it never advances combat.
 // Animals no wave places: the gold toad, what a transforming animal leaves behind and the visitors (3.3.0: sim/visitors.js brings each in as a squad
 // appended after a wave's own groups, so no authored group may hold one: a saved crown plan names the groups by index).
-const UNPLACED = ['toad', ...Object.values(TRANSFORMS), ...Object.keys(VISITORS.species)];
+// 3.7.0: and the endless forest's own natives (`spring` rows: the 솔숲 swallow and eagle), which no story wave may hold.
+const UNPLACED = ['toad', ...Object.values(TRANSFORMS), ...Object.keys(VISITORS.species), ...Object.keys(ENEMIES).filter(id => ENEMIES[id].spring)];
 const ROLE_TAGS = ['swarm','fast','armored','flying','hidden','tank'];
 
 // The ordinary animals every stage list must introduce (the leaders and the toad are told apart).
@@ -932,10 +936,39 @@ export function checkEndlessForest(board = ENDLESS_MAP, { seeds = FOREST_SEEDS, 
   return errors;
 }
 
+// 3.7.0 솔숲 송진 (sim/zones.js): the spots of every resin zone of years 1-2 for seeds 1-50: one in each group (the four story roads and the trunk),
+// place.gap m apart, place.mouthGap m from every mouth of the catalogue and place.doorGap m from the door, within place.reach m of a site open and
+// covering an open road on every board of the zone, and at most five stretches on any road (inResin's bound).
+export const ZONE_YEARS = 2;
+export function checkZoneSpots(board = ENDLESS_MAP, { seeds = FOREST_SEEDS, years = ZONE_YEARS } = {}) {
+  const errors = [], geometry = routes(board), { reach, gap, mouthGap, doorGap } = ZONE.place;
+  const doors = [...new Set(board.paths.map(r => r.points.at(-1).join(',')))].map(k => k.split(',').map(Number));
+  const firsts = [];
+  for (let y = 0; y < years; y++) YEAR.zones.forEach((id, i) => { if (isBuilt(id) && ZONE.endless[id]?.kind === 'resin') firsts.push(YEAR.from + y * YEAR.length + i * YEAR.zoneLength); });
+  if (!firsts.length) errors.push('zone spots: no resin zone in years 1-' + years);
+  for (let seed = 1; seed <= seeds; seed++) for (const first of firsts) {
+    const table = resinSpots(seed, first), name = 'zone spots seed ' + seed + ' k' + first;
+    if (!table) { errors.push(name + ': none'); continue; }
+    if (table !== resinSpots(seed, first + YEAR.zoneLength - 1)) errors.push(name + ': not the same through the zone');
+    for (const g of table.missing) errors.push(name + ': no spot for ' + g);
+    if (table.spots.length !== SPOT_GROUPS.length) errors.push(name + ': ' + table.spots.length + ' spots');
+    const boards = [0, 1, 2, 3].map(e => { const k = first + FOREST.period * e; return { open: forestLayout(seed, k).open, k }; });
+    for (const [i, s] of table.spots.entries()) {
+      const p = [s.x, s.z];
+      if (table.spots.some((o, j) => j !== i && distance(p, [o.x, o.z]) < gap - 1e-9)) errors.push(name + ': spot ' + s.group + ' within ' + gap + ' m of another');
+      if (board.burrows.some(b => distance(p, [b.x, b.z]) < mouthGap - 1e-9) || doors.some(d => distance(p, d) < doorGap - 1e-9)) errors.push(name + ': spot ' + s.group + ' by a mouth or the door');
+      const works = q => boards.every(b => plotFrom(q) <= b.k && b.open.some(id => coverage(geometry.get(id), q.x, q.z, NOMINAL_REACH * reachOf(q)) >= COVERED));
+      if (!board.plots.some(q => distance(p, coordinates(q)) <= reach + 1e-9 && works(q))) errors.push(name + ': spot ' + s.group + ' answers to no site');
+    }
+    for (const [id, list] of table.byPath) if (list.length > 2 * SPOT_GROUPS.length) errors.push(name + ': ' + list.length / 2 + ' stretches on ' + id);
+  }
+  return errors;
+}
+
 export function validateData() {
   return [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPressure(), ...checkPerks(), ...checkText(), ...checkTuning(),
     ...checkRoles(), ...checkConstants(), ...checkEfficiency(), ...checkWinter(), ...checkVisitors(), ...checkGuestText(), ...checkDigSpots(), ...checkEndlessForest(),
-    ...['speedMul','returnBossSpeed','ultCost'].filter(key=>TUNING[key]?.length!==CHAPTERS.length).map(key=>'campaign tuning '+key)];
+    ...checkZoneSpots(), ...['speedMul','returnBossSpeed','ultCost'].filter(key=>TUNING[key]?.length!==CHAPTERS.length).map(key=>'campaign tuning '+key)];
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
@@ -945,6 +978,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   console.log('Catalogs: enemies SIM, towers SIM, perk stats SIM.');
   console.log('Endless forest: %d roads, %d plots, %d clearings (layouts of seeds 1-%d, waves 1-%d).',
     ENDLESS_MAP.paths.length,ENDLESS_MAP.plots.length,CLEARINGS.length,FOREST_SEEDS,FOREST_WAVES);
+  console.log('Zone spots: every resin zone of years 1-%d, seeds 1-%d, %d spots each (%s).',ZONE_YEARS,FOREST_SEEDS,SPOT_GROUPS.length,SPOT_GROUPS.join(', '));
   console.log('Wave  Ch    Raw HP   Ratio    Spawn (s)');
   for (const r of rows) console.log(String(r.wave).padStart(4),String(r.chapter).padStart(3),
     String(r.rawHp).padStart(9),(r.ratio?.toFixed(3)??'-').padStart(7),r.seconds.toFixed(1).padStart(12));

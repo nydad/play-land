@@ -48,6 +48,8 @@ export const BOSS_GIMMICK = {
   frostfox: a => `서리 자국 앞으로 ${a.blinkDist}m를 뛰어넘고, 초소 ${a.bury}곳을 ${a.disable}초 얼려요. 체력이 절반이 되면 깜빡이는 분신 ${a.clones}마리가 함께 달려요`,
   owl: a => `${a.darkRadius}m 어둠 원을 드리워 안의 초소 사거리를 절반으로 줄이고, 까마귀를 불러요. 체력이 절반이 되면 ${a.huntDur}초 동안 높이 날아 하늘 초소만 맞혀요`,
   hedgeking: a => `${a.curl}초 웅크리면 번개 말고는 거의 안 들어가요. 풀 때 초소 ${a.thorns}곳이 가시에 ${a.stun}초 멈춰요. 체력이 절반이 되면 더 오래 웅크리고 ${a.thorns2}곳을 찔러요`,
+  // 3.7.0 솔숲's master (data/enemies.js eagle): its gust and the seed net's answer.
+  eagle: a => `날개 바람에 뒤 동물이 ${a.wind.time}초 빨라져요 · 홀씨 그물에 걸리면 바람이 늦어요`,
 };
 // v3.1.7 what the four late leaders say the first time each does something new in a fight (title, line); the numbers come from the data.
 export const BOSS_PHASE = {
@@ -166,6 +168,9 @@ export const ENEMY_INTRO = {
   frostfox: '서리 여우 · 서리 자국 앞으로 뛰어요. 얼은 초소는 곁에 서서 깨요 · 반으로 갈라지면 깜빡이는 쪽이 가짜예요.',
   owl: '수리부엉이 · 어둠 원 안에선 초소 사거리가 절반이에요 · 새총·벌집·거울로 맞혀요. 밤 사냥 땐 하늘 초소만 닿아요.',
   hedgeking: '고슴도치 대왕 · 웅크리면 번개 말고는 안 들어가요 · 풀 때 가시 맞은 초소는 손길로 깨워요.',
+  // 3.7.0 솔숲 (endless forest from wave 25): its two natives, from their rows' description and counter lines.
+  swallow: '제비 · 빠르게 날다가 5초마다 내려와요 · 내려올 땐 대포도 덫도 닿아요.',
+  eagle: '독수리 대장 · 날개 바람으로 뒤의 동물을 밀어 줘요 · 홀씨 그물 민들레에 걸리면 떨어져요.',
 };
 
 // 3.4.0 (owner: "초소 2종류 발굴해봐"): the 초소 설명 says a little more about the two new families than their card line, because what
@@ -219,6 +224,8 @@ export const ENEMY_COUNTERS = {
   crowking:['sling','hive','dandelion','scarecrow'], kingbeetle:['hive','mirror','scarecrow'], bear:['mirror','sling','scarecrow'],
   antking:['hive','cannon','shroom','scarecrow'], frostfox:['sling','trap','scarecrow'], owl:['sling','hive','mirror','dandelion','scarecrow'],
   hedgeking:['shroom','sling','scarecrow'],
+  // 3.7.0 솔숲: the swallow's rapid sling first (its row's counter line); the eagle's seed net, which grounds it and holds its gust back.
+  swallow:['sling','cannon','dandelion','hive'], eagle:['dandelion','sling','hive','mirror'],
 };
 
 export const TIPS = [

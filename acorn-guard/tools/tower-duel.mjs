@@ -80,6 +80,12 @@ export const PAIR_SCENARIOS = {
   bear: standoff('bear', '대왕 곰의 울음(10초마다 6m, 4초)과 발 구르기(14초마다 둘, 8초)'),
   crowfall: standoff('crowking', '까마귀 왕의 울음(8초마다 7m, 3초)'),
 };
+// 3.7.0 솔숲 (docs/SEQUEL.md F5): the 독수리 대장's fight, not a standoff of the scarecrow's table (it stops no tower; its gust pushes the file behind
+// it, and a 홀씨 그물 brings it down and holds its next gust). It stands on the standoff's road at `hp` times its species' health; eagleFight runs it
+// to its fall.
+export const FIGHT_SCENARIOS = {
+  eagle: { ...standoff('eagle', '독수리 대장(12초마다 바람, 홀씨 그물에 1초 떨어지고 바람이 4초 늦어요)'), hp: 6 },
+};
 // A scenario by name: the role scenarios first, then the awakening rows' own, then the standoffs.
 const scenarioOf = name => SCENARIOS[name] ?? AWAKEN_SCENARIOS[name] ?? PAIR_SCENARIOS[name];
 const ATTACKERS = ['sling', 'cannon', 'fountain', 'hive', 'shroom', 'mirror', 'trap', 'dandelion'];
@@ -220,6 +226,74 @@ export function capGate(name, { windows = 3, window = 30, partner = STANDOFF_PAR
   const per = Array.from({ length: windows }, (_, k) => r.stops.filter(at => at > k * window && at <= (k + 1) * window).length);
   return { name, stops: r.stops.length, per, stopped: r.stopped };
 }
+// 3.7.0 the eagle's fight: a sniper Lv5 (it reaches the sky) at P alone, the standoffs' tower; then the sniper with a ground-only Lv5 at R, which
+// reaches the eagle only while a net holds it down (docs/SEQUEL.md F5 '그동안 땅 초소가 닿는다'): the mortar (cannon A), the shock mushroom
+// (shroom B) and the flip trap (trap A), so the net's worth shows against the board around it. Each without and with a 홀씨 그물 Lv4 (dandelion
+// branch B) at Q, all on neutral rolls, over EAGLE_SEEDS. A fight reports the winds the eagle cast (its bossCue), the seconds from its entry to its
+// fall (fell: false when it outlived `limit`), each tower's share of the damage and the share of the fight the eagle spent on the road. The gate
+// (docs/SEQUEL.md, 맞대결), per board: with the net at most half the winds, and the fall at least 20% sooner.
+export const EAGLE_NET = { family: 'dandelion', level: 4, branch: 'B' }, EAGLE_GROUND = { family: 'cannon', level: 5, branch: 'A' }, EAGLE_SEEDS = [3, 4, 5, 6, 7];
+export const EAGLE_BOARDS = [['저격 망루 Lv5', [['P', SNIPER]]], ['저격 망루 Lv5 + 박격포 Lv5', [['P', SNIPER], ['R', EAGLE_GROUND]]],
+  ['저격 망루 Lv5 + 감전 버섯 Lv5', [['P', SNIPER], ['R', { family: 'shroom', level: 5, branch: 'B' }]]],
+  ['저격 망루 Lv5 + 뒤집기 덫 Lv5', [['P', SNIPER], ['R', { family: 'trap', level: 5, branch: 'A' }]]]];
+export function eagleFight(net, { board = EAGLE_BOARDS[1][1], seed = 3, limit = 600 } = {}) {
+  const data = field(FIGHT_SCENARIOS.eagle, limit, EAGLE_NET);
+  data.MAP.plots.push({ id: 'R', chapter: 1, x: 4, z: -22, pad: [4, -19.75] });
+  const sim = createSim({ data, seed, manualUpgrade: true }), s = sim.state;
+  const ok = cmd => { const r = sim.cmd(cmd); if (r && r.ok === false) throw Error(JSON.stringify(cmd) + ' ' + r.reason); };
+  const run = n => { for (let i = 0; i < n; i++) sim.step(DT); };
+  ok({ type: 'skipIntro' });
+  run(30);
+  const build = (plotId, tower) => {
+    const plot = s.plots.find(p => p.id === plotId);
+    Object.assign(s.hero, { x: plot.padX, z: plot.padZ });
+    run(30);
+    ok({ type: 'build', plotId, family: tower.family });
+    run(1);
+    for (let l = 2; l <= tower.level; l++) { ok(l === 4 ? { type: 'branch', plotId, branch: tower.branch } : { type: 'upgrade', plotId }); run(1); }
+    const t = s.towers.find(o => o.plotId === plotId);
+    t.stars = 0;
+    if (tower.level === 5) withStars(t, 0);
+  };
+  for (const [plotId, tower] of board) build(plotId, tower);
+  if (net) build('Q', EAGLE_NET);
+  // The hero stays far from the road; the barn never falls.
+  Object.assign(s.hero, { x: 0, z: 25 });
+  if (s.wave.canCall) sim.cmd({ type: 'ready' });
+  s.barn.hp = s.barn.maxHp = 1e12;
+  sim.drainEvents();
+  let winds = 0, from = null, i = 0, down = 0;
+  for (const n = Math.round(limit / DT); i < n; i++) {
+    sim.step(DT);
+    for (const e of sim.drainEvents()) if (e.type === 'bossCue') winds++;
+    if (from === null && s.enemies.length) from = i;
+    else if (from !== null && !s.enemies.length) break;
+    if (s.enemies[0]?.grounded === true) down++;
+  }
+  const dealt = Object.fromEntries(s.towers.map(t => [t.plotId, t.dmgDealt])), sum = Object.values(dealt).reduce((a, b) => a + b, 0) || 1;
+  const time = from === null ? 0 : (i - from) * DT;
+  return { winds, time, fell: from !== null && !s.enemies.length, shares: Object.fromEntries(Object.entries(dealt).map(([id, d]) => [id, d / sum])),
+    down: time ? down * DT / time : 0 };
+}
+export function eagleRow(board = EAGLE_BOARDS[1][1], seeds = EAGLE_SEEDS) {
+  const fights = net => seeds.map(seed => eagleFight(net, { board, seed })), mean = (list, f) => list.reduce((n, r) => n + f(r), 0) / list.length;
+  const side = list => ({ winds: mean(list, r => r.winds), time: mean(list, r => r.time), fell: list.every(r => r.fell), down: mean(list, r => r.down),
+    net: mean(list, r => r.shares.Q ?? 0), ground: mean(list, r => r.shares.R ?? 0) });
+  const alone = side(fights(false)), netted = side(fights(true));
+  return { alone, netted, winds: netted.winds / alone.winds, sooner: 1 - netted.time / alone.time };
+}
+function eagleReport() {
+  console.log('독수리 대장과 맞서기: 홀씨 그물 Lv4(Q) 없이 / 있을 때, 시드 ' + EAGLE_SEEDS.join('·') + ' 평균 (게이트: 바람 ×0.50 이하, 20% 이상 빨리)');
+  for (const [label, board] of EAGLE_BOARDS) {
+    const r = eagleRow(board), pct = v => (100 * v).toFixed(0) + '%';
+    console.log(label);
+    for (const [name, x] of [['  그물 없이', r.alone], ['  홀씨 그물', r.netted]])
+      console.log(name.padEnd(10) + ('바람 ' + x.winds.toFixed(1) + '번').padStart(10) + ('쓰러뜨리기 ' + x.time.toFixed(1) + '초' + (x.fell ? '' : '+')).padStart(16) +
+        ('  땅에 ' + pct(x.down) + ' · 그물 몫 ' + pct(x.net) + ' · 땅 초소(R) 몫 ' + pct(x.ground)));
+    console.log('  바람 ×' + r.winds.toFixed(2) + ', ' + pct(r.sooner) + ' 빨리: ' + (r.winds <= 0.5 && r.sooner >= 0.2 ? 'PASS' : 'FAIL'));
+  }
+  console.log('표적: ' + FIGHT_SCENARIOS.eagle.note);
+}
 function standoffReport(seconds) {
   console.log('대장과 맞서기(' + seconds + '초): 저격 망루 Lv5가 혼자일 때 초당 피해·멈춘 시간 비율, 짚 허수아비가 곁(Q)에 있을 때의 배율');
   console.log('대장'.padEnd(12) + '혼자'.padStart(8) + '멈춤'.padStart(7) + STANDOFF_PARTNERS.map(([label]) => label.padStart(9)).join(''));
@@ -336,7 +410,9 @@ function awakenReport(seconds) {
 function main() {
   const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')));
   if ('awaken' in args) return awakenReport(Number(args.seconds ?? 60));
-  if ('standoff' in args) return standoffReport(Number(args.seconds ?? 20));
+  // 3.7.0: --standoff=eagle runs the eagle's fight alone; --standoff runs the scarecrow's table and then the eagle's.
+  if (args.standoff === 'eagle') return eagleReport();
+  if ('standoff' in args) { standoffReport(Number(args.seconds ?? 20)); console.log(''); return eagleReport(); }
   const level = Number(args.level ?? 5), seconds = Number(args.seconds ?? 60);
   const names = (args.scenarios ?? Object.keys(SCENARIOS).filter(n=>n!=='single').join(',')).split(',');
   const stars = args.stars === undefined ? undefined : Number(args.stars);

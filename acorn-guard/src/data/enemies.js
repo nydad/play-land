@@ -131,6 +131,15 @@ export const ENEMIES = {
   // health the curl lasts `curl2` s and the thorns reach `thorns2` towers.
   hedgeking: boss('고슴도치 대왕', 26000, 1.0, 60, 1100, 100, 6, 1.5, [], '가시 왕관을 쓴 커다란 고슴도치예요. 웅크려 굴러가다 풀면서 초소에 가시를 박아요', '웅크릴 땐 번개 버섯만 잘 들어가요 · 풀기를 기다려 쏴요 · 가시 맞은 초소는 손길로 깨워요',
     { curlEvery: 12, curl: 3, speedMul: 2, curlGuard: 0.2, warn: 1.5, thorns: 3, thornRadius: 16, stun: 4, rainAt: 0.5, curl2: 5, thorns2: 5 }),
+  // 3.7.0 솔숲 (docs/SEQUEL.md F4, F5): the pine zone's natives. `spring` rows are the endless forest's only: tools/stage-digest.mjs catalogAt and
+  // ui/counters.js leave them out, so no 1부 digest moves. 제비: `dip.time` s of every `dip.every` s it flies low (a ground body then; sim moveEnemies),
+  // shadowed `dip.warn` s ahead. 독수리 대장 (a master: no last stand): every `wind.every[beat]` s a gust `wind.back` m long pushes the animals behind
+  // it ×`wind.mul` for `wind.time` s, shown `wind.warn` s ahead; a seed net grounds it `net.ground` s (then `net.immune` s not) and puts the next
+  // gust back `net.delay` s. Its health is the crow king's, so a seated eagle's hpScale is 1.
+  swallow: { ...animal('제비', 34, 3.0, 1, 5, 12, 0, 0.45, ['flying'], '빠르게 날다가 5초마다 길 가까이 내려와요', '내려올 땐 대포도 닿아요 · 연발 새총',
+    { dip: { every: 5, time: 1, warn: 0.6 } }), spring: true },
+  eagle: { ...boss('독수리 대장', 12000, 1.2, 44, 800, 100, 0, 1.45, ['flying'], '큰 날개로 바람을 일으켜 뒤따르는 동물을 밀어 줘요', '홀씨 그물 민들레에 걸리면 땅으로 내려와요',
+    { wind: { every: [12, 10, 7], back: 10, mul: 1.5, time: 4, warn: 1, first: 3 }, net: { ground: 1.0, immune: 3, delay: 4 } }), spring: true, master: true },
 };
 // 3.5.0 the five guests whose rule lives in sim/guests.js (a spawned body of one carries m.guest), in debut order.
 export const GUESTS = Object.freeze(['dungBeetle', 'worm', 'waterDeer', 'badger', 'treeFrog']);

@@ -41,11 +41,15 @@
 //     ran). It prints the table and exits 1 on a miss.
 //     Per seed also the first leak after k30 no earlier than base-3. A run must be whole: one that stopped before --waves (or --stopAfter's
 //     wave) with no lost row, or whose process failed, is a miss, never a pass (its fall would come from the rows it wrote before it stopped).
+//   --band=median                        with --baseline (M1's verify, D8): judge the fall on the seeds' distribution instead of seed by seed,
+//     the run's median fall within [median(base)-3, median(base)+12] and at most a quarter of the seeds holding to the end (3 of 12); a held
+//     run counts as falling the wave after its last (171 for --waves=170). The per-seed fall lines are then printed as report lines. The
+//     default, --band=seed, is M0's per-seed line. The 12-seed baseline is tools/endless-baseline-360-12.json (3.6.0, seeds 1-12).
 //   --writeBaseline=<json>               write the summary as such a baseline (tools/endless-baseline-360.json, from 3.6.0 code with --src).
 //     Besides each seed's fall, quick share and crates it keeps the zone columns of the year (docs/SEQUEL.md §8, M1-build.md's tools): for k1-24 and every
 //     24-wave window from k25 (the zone the year math puts there: pine, flower, windmill, brook, winter, then the next year), the rebuilds, the
 //     crates and the damage share by family in the window and over every other wave the runs played. --baseline prints them beside the run's.
-//   --skill=good|normal|lazy             the bot's skill (default good; gate 5's pine line reads the normal bot's rebuilds).
+//   --skill=good|normal|lazy             the bot's skill (default good; gate 5's pine line reports the normal bot's rebuilds).
 //   --topUp=<key>                        with --from (the deep forest's k97 start): before the loaded wave, top the wallet up until spendFocus
 //     has completed its target shape, every key at <key>: the top --focusA towers at ★key, the next --focusB at ★(key - --offB), the rest at
 //     ★(key - --offR); 30 is the owner-like shape, four ★30, three ★20, the rest ★5. What the wallet held pays first; the row of the loaded
@@ -54,8 +58,10 @@
 //   --log=<types>                        print every event of these types as the run meets it, with its endless wave (`s1 k145 festival
 //     {"year":1}`); `omen` is no event: it prints the omen that rules each wave as it starts (sim/omen.js omenFx, '-' for none). The deep forest's
 //     check reads the winter omens and the 숲지기 festival from it: --log=omen,zoneEnter,festival,crateDrop.
-//   --baseline also checks the M1 pine line (M1-build.md gate 5): every seed rebuilds at least twice in k25-48 (the normal bot: --skill=normal),
-//     and the fire+cannon share of the damage over all seeds is at least 10 points higher in k25-48 than in k1-24.
+//   --baseline also checks the M1 pine line (M1-build.md gate 5 as M1's verify D6 redefined it): the fire+cannon share of the damage over all
+//     seeds in k25-48 is at least the baseline's in the same window (3.6.0 itself goes from 38% in k1-24 to 19.9% there, so the old line of +10
+//     points over k1-24 is withdrawn); the rebuilds per seed in k25-48 are reported, not judged (the bot's selling rule decides them: run
+//     --skill=normal to read them). The logs that land on resin are counted outside this tool.
 // A load is not a pause: loading a wave-start checkpoint replays that wave from its retry countdown on a cleared field (checkpoint.js restore,
 // as the game does when a player comes back), so a run that saved and loaded at wave N differs from one that never did from N on. The
 // harness keeps no plan of its own across a load: the good bot is made again on the loaded sim (its random draws seeded from the run's seed,
@@ -518,7 +524,10 @@ function summary(files) {
 // 3.7.0 M0, the endless band (docs/SEQUEL.md §8): the fall of each seed's virtual barn within [base-3, base+12], the quick share of k49-120
 // over every seed at D's 42% ±5, and no more than 1.1 times the baseline's crates; per seed the first leak after k30 no earlier than base-3
 // (docs/SEQUEL.md §8). A seed whose run is not whole misses.
-const FALL_BAND=[-3,12], QUICK_BAND={target:42,tol:5}, CRATE_MUL=1.1, LEAK_BAND=-3, PINE_LINE={rebuilds:2,lift:10};
+const FALL_BAND=[-3,12], QUICK_BAND={target:42,tol:5}, CRATE_MUL=1.1, LEAK_BAND=-3;
+// --band=median (M1 verify D8): the run's median fall within [median(base)+lo, median(base)+hi], and at most `held` of the seeds holding to the end.
+const MEDIAN_BAND={lo:-3,hi:12,held:0.25};
+const median=list=>{ const a=[...list].sort((x,y)=>x-y), n=a.length; return !n ? null : n%2 ? a[(n-1)/2] : (a[n/2-1]+a[n/2])/2; };
 // The settings a baseline and the run compared with it must share.
 const SAME=['waves','spend','openCards','calls','keepBarn','dt','focusA','focusB','offB','offR','skill'];
 const argsOf=list=>Object.fromEntries(list.map(a=>{ const [k,...v]=a.replace(/^--/,'').split('='); return [k,v.length ? v.join('=') : '1']; }));
@@ -580,7 +589,9 @@ function writeBaseline(file,seeds) {
   console.log(`\nbaseline written: ${file} (${base.version ?? '?'} ${base.rev ?? '?'}, seeds ${seeds.map(s=>s.seed).join(',')})`);
 }
 function compareBaseline(file,seeds) {
-  const base=JSON.parse(readFileSync(file,'utf8')), misses=[];
+  const base=JSON.parse(readFileSync(file,'utf8')), misses=[], byMedian=arg.band==='median';
+  if (arg.band!==undefined && !['seed','median'].includes(arg.band)) throw Error('--band takes seed (per seed, the default) or median');
+  const falls=[];
   console.log(`\nbaseline ${relative(process.cwd(),file)}: ${base.version ?? '?'} ${base.rev ?? '?'}, ${base.args.join(' ')}`);
   const was=argsOf(base.args), now=argsOf(process.argv.slice(2));
   for (const key of SAME) if (was[key]!==now[key]) console.log(`  note: --${key} is ${now[key] ?? 'unset'} here and ${was[key] ?? 'unset'} in the baseline`);
@@ -596,7 +607,9 @@ function compareBaseline(file,seeds) {
       misses.push(`seed ${id} ${!b ? 'has no baseline' : !r ? 'did not run' : 'did not run whole'}`); continue;
     }
     const bf=fallOf(b), rf=fallOf(r), lo=bf+FALL_BAND[0], hi=bf+FALL_BAND[1], ok=rf>=lo && rf<=hi;
-    if (!ok) misses.push(`seed ${id} fell at ${rf} outside [${lo}, ${hi}]`);
+    // --band=median: the seed's own band is a report line (`out`), the median below is judged.
+    if (!ok && !byMedian) misses.push(`seed ${id} fell at ${rf} outside [${lo}, ${hi}]`);
+    falls.push({base:bf,run:rf,held:r.fall===null});
     // An older baseline keeps no first leak: shown, not compared.
     const bl=b.firstLeak===undefined ? null : leakOf(b), rl=leakOf(r), leakOk=bl===null || rl>=bl+LEAK_BAND;
     if (!leakOk) misses.push(`seed ${id} first leaked at k${rl}, before k${bl+LEAK_BAND}`);
@@ -605,7 +618,7 @@ function compareBaseline(file,seeds) {
     if (cn===null || !b.crateWaves) crateOk=false; else { crateBase+=cb; crateNow+=cn; }
     const q=([n,d])=>d ? `${(100*n/d).toFixed(0)}%` : '-';
     const pair=(x,y)=>`${x ?? '-'}/${y ?? '-'}`;
-    table.push([id,b.fall===null ? `held(${bf})` : bf,`${lo}-${hi}`,r.fall===null ? `held(${rf})` : rf,ok ? 'ok' : 'MISS',
+    table.push([id,b.fall===null ? `held(${bf})` : bf,`${lo}-${hi}`,r.fall===null ? `held(${rf})` : rf,ok ? 'ok' : byMedian ? 'out' : 'MISS',
       bl===null ? 'n/a' : b.firstLeak===null ? `none(${bl})` : bl,r.firstLeak===null ? `none(${rl})` : rl,bl===null ? '' : leakOk ? 'ok' : 'MISS',q(b.quick),q(r.quick),
       b.crateWaves ? cb : 'n/a',cn ?? 'n/a',pair(b.leaderLife?.held,r.leaderLife?.held),pair(b.fever?.share,feverPct(r.fever)),`k${from}-${to}`]);
   }
@@ -613,6 +626,16 @@ function compareBaseline(file,seeds) {
   const line=row=>'  '+row.map((v,i)=>String(v).padStart(widths[i])).join('  ');
   console.log(line(head));
   for (const row of table) console.log(line(row));
+  if (byMedian) {
+    // Over the seeds both ran whole (a seed that did not is already a miss above).
+    const bm=median(falls.map(f=>f.base)), rm=median(falls.map(f=>f.run)), held=falls.filter(f=>f.held).length;
+    const most=Math.floor(MEDIAN_BAND.held*falls.length), lo=bm===null ? null : bm+MEDIAN_BAND.lo, hi=bm===null ? null : bm+MEDIAN_BAND.hi;
+    const medOk=rm!==null && rm>=lo && rm<=hi, heldOk=held<=most;
+    if (!medOk) misses.push(rm===null ? 'no fall to take the median of' : `median fall ${rm} outside [${lo}, ${hi}]`);
+    if (!heldOk) misses.push(`${held} of ${falls.length} seeds held to the end, more than ${most}`);
+    console.log(`  fall by the median (--band=median), ${falls.length} seeds: baseline ${bm ?? '-'}, run ${rm ?? '-'}, band ${lo ?? '-'}-${hi ?? '-'} ${medOk ? 'ok' : 'MISS'}; `+
+      `held to the end ${held} of ${falls.length} (at most ${most}) ${heldOk ? 'ok' : 'MISS'}; the per-seed bands above are report lines`);
+  }
   const quick=seeds.reduce((a,s)=>[a[0]+s.quick[0],a[1]+s.quick[1]],[0,0]), share=pctOf(quick);
   const quickOk=share!==null && Math.abs(share-QUICK_BAND.target)<=QUICK_BAND.tol;
   if (!quickOk) misses.push(`quick share ${share===null ? 'n/a' : share.toFixed(1)+'%'} outside ${QUICK_BAND.target}% ±${QUICK_BAND.tol}`);
@@ -635,17 +658,14 @@ function compareBaseline(file,seeds) {
         `fire+cannon ${pair(fc(b.damageIn),fc(r?.damageIn))}% (${pair(fc(b.damageOut),fc(r?.damageOut))}%)  ${top}`);
     }
   }
-  // 3.7.0 M1 the pine line (M1-build.md gate 5): the zone makes the board change (rebuilds) and leans on fire (resin doubles its burn).
+  // 3.7.0 M1 the pine line (M1-build.md gate 5, redefined by M1's verify D6): resin doubles a fire's burn, so the zone leans on fire and cannon at
+  // least as much as 3.6.0 did in the same waves (the share over every seed in k25-48 against the baseline's); the rebuilds are reported.
   {
-    const zones=zoneColumns(seeds), fc=d=>d ? (d.fire ?? 0)+(d.cannon ?? 0) : null;
-    const pine=zones.find(z=>z.zone==='pine' && z.year===1), open=zones.find(z=>z.zone===null);
-    const thin=seeds.filter(({seed})=>!((pine?.rebuilds[seed] ?? 0)>=PINE_LINE.rebuilds)).map(s=>s.seed);
-    const lift=pine && open ? fc(pine.damageIn)-fc(open.damageIn) : null, liftOk=lift!==null && lift>=PINE_LINE.lift;
-    if (thin.length) misses.push(`pine rebuilds under ${PINE_LINE.rebuilds} on seed${thin.length===1 ? '' : 's'} ${thin.join(', ')}`);
-    if (!liftOk) misses.push(`pine fire+cannon lift ${lift===null ? 'n/a' : lift.toFixed(1)} under ${PINE_LINE.lift} points`);
-    console.log(`  pine k25-48 (skill ${arg.skill ?? 'good'}): rebuilds per seed ${seeds.map(({seed})=>`s${seed} ${pine?.rebuilds[seed] ?? 0}`).join(', ')} `+
-      `(at least ${PINE_LINE.rebuilds}) ${thin.length ? 'MISS' : 'ok'}; fire+cannon ${fc(open?.damageIn)?.toFixed(1) ?? '-'}% k1-24 → ${fc(pine?.damageIn)?.toFixed(1) ?? '-'}% `+
-      `(at least +${PINE_LINE.lift}) ${liftOk ? 'ok' : 'MISS'}`);
+    const zones=zoneColumns(seeds), fc=d=>d ? (d.fire ?? 0)+(d.cannon ?? 0) : null, first=z=>z.zone==='pine' && z.year===1;
+    const pine=zones.find(first), was=fc(base.zones?.find(first)?.damageIn), now=fc(pine?.damageIn), ok=now!==null && was!==null && now>=was;
+    if (!ok) misses.push(`pine fire+cannon ${now===null ? 'n/a' : now.toFixed(1)+'%'} under the baseline's ${was===null ? 'n/a' : was.toFixed(1)+'%'} in k25-48`);
+    console.log(`  pine k25-48: fire+cannon ${now?.toFixed(1) ?? '-'}% (baseline ${was?.toFixed(1) ?? '-'}%, at least that) ${ok ? 'ok' : 'MISS'}; `+
+      `rebuilds per seed (skill ${arg.skill ?? 'good'}, reported) ${seeds.map(({seed})=>`s${seed} ${pine?.rebuilds[seed] ?? 0}`).join(', ')}`);
   }
   console.log(misses.length ? `baseline: ${misses.length} miss${misses.length===1 ? '' : 'es'}: ${misses.join('; ')}` : 'baseline: every line within its band');
   if (misses.length) process.exitCode=1;

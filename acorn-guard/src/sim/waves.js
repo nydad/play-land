@@ -17,6 +17,7 @@ import { threatsOf } from './roles.js';
 import { crownTags, planAmbush } from './surprise.js';
 import { shuffledWave } from './roads.js';
 import { playGroups, visitStart } from './visitors.js';
+import { yearStart } from './year.js';
 import { growing, forestWave, forestShaped, forestGroups, applyForest, resetForest, shiftForest, pendingShift, holdForest, boardAt } from './forest.js';
 import { digSpot } from './guests.js';
 import { forestAhead } from '../data/endless-forest.js';
@@ -433,6 +434,8 @@ export function startWave(c,called,intro=false) {
   // 3.6.0 숲의 선물: a milestone wave's first start hands out its free card here, so the checkpoint below holds it (perks.grantGift).
   grantGift(c,index);
   if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);
+  // 3.7.0 숲의 한 해: after the checkpoint, so a replay of the wave says its zone and drops the festival's crate once again, never twice (sim/year.js).
+  yearStart(c,index);
   c.waveStart=null;
   const wave=waveSpec(c,index), lane=mod==='surge'?surgeLane(c,index,wave.groups):null;
   const {schedule,boss,staggered,groups}=scheduledGroups(c,wave.groups,local,mod,lane,plan);

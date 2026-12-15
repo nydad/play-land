@@ -20,7 +20,8 @@ import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
-import { AFFIXES } from '../src/data/omens.js';
+import { AFFIXES, classHp } from '../src/data/omens.js';
+import { omenFx } from '../src/sim/omen.js';
 import { DT, ENDLESS, WAVE, ULT } from '../src/data/constants.js';
 import { ENDLESS_PAY } from '../src/data/endless-pay.js';
 import { ENDLESS_LEADERS, lapLineup, isSeat } from '../src/data/endless-leaders.js';
@@ -245,7 +246,11 @@ test('3.6.0 leaderRise: an endless leader takes the square root of endlessRise, 
   }
   for (const k of [31, 64, 80, 100, 131, 200]) {
     for (const type of ['boar', 'kingbeetle', 'bear', 'antking']) close(hp(type, k) / hp(type, 30), WAVE.growth ** (k - 30) * endlessRise(at(k)) ** 0.5);
-    for (const type of ['mouse', 'beetle', 'ladybug']) close(hp(type, k) / hp(type, 30), WAVE.growth ** (k - 30) * endlessRise(at(k)));
+    // 3.7.0 겨울숲: k121-144 is the winter zone, whose omen of the epoch rules the animals' health as a story stage's does (seed 1 at k131: 떼 지은
+    // 밤); the leaders are outside it, as in the story.
+    const fx = omenFx(c, at(k)), omen = type => fx ? fx.hp * classHp(fx, type) : 1;
+    assert.equal(!!fx, k > 120 && k < 145);
+    for (const type of ['mouse', 'beetle', 'ladybug']) close(hp(type, k) / hp(type, 30), WAVE.growth ** (k - 30) * endlessRise(at(k)) * omen(type));
     close(waveHp(c, at(k), null) / waveHp(c, at(30), null), WAVE.growth ** (k - 30) * endlessRise(at(k)));
   }
   // The story's leaders never read it.

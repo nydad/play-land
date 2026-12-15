@@ -1,6 +1,7 @@
 import { OMEN_FX, TWIST, TWIST_AT, joinedFx, twistRules } from '../data/omens.js';
 import { ENDLESS } from '../data/constants.js';
 import { ENDLESS_MAP, FOREST, changeKind } from '../data/endless-forest.js';
+import { winterOmen } from '../data/forest-year.js';
 
 // The 겨울 징조 (data/omens.js) of the stage being played: one frozen row of multipliers, or null (stages 1-8, endless, a test forest whose
 // chapters name none). It is read from the chapter table on every call, so nothing is stored or saved and a reload or a retry
@@ -26,8 +27,14 @@ function localWave(c, wave) {
   if (wave === undefined) return c.s.wave?.latestIndex ?? -1;
   return c.data.WAVES ? wave - firstOf(c.data.WAVES, c.s.chapter) : -1;
 }
+// 3.7.0 겨울숲: in the endless forest the omen of a built winter zone's epoch (data/forest-year.js winterOmen, a pure function of the seed and k), and
+// none anywhere else; endless waves 1-120 answer null as before.
 export function omenFx(c, wave) {
   const s = c.s;
+  if (s.mode === 'endless') {
+    const id = winterOmen(s.run.seed, wave === undefined ? (s.wave?.latestIndex ?? -1) + 1 : wave - ENDLESS.offset);
+    return id ? OMEN_FX[id] ?? null : null;
+  }
   if (s.mode !== 'story') return null;
   const ch = c.data.CHAPTERS?.[s.chapter - 1], id = ch?.omen;
   if (!id) return null;

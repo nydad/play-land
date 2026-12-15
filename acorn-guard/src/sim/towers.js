@@ -13,7 +13,8 @@ import { enemyHp } from './enemies.js';
 import { groupCount, firstGlobal, plannedGroups } from './waves.js';
 import { threatsOf } from './roles.js';
 import { mergeAt, rankOpening, lengthInRange, measurePlacement } from './world.js';
-import { idleAt, mayRest } from './forest.js';
+import { idleAt, mayRest, forestWave } from './forest.js';
+import { builtZoneAt, REFUND } from '../data/forest-year.js';
 
 // A fixture's own ability table wins over the shipped one.
 const abilityTable=c=>c.data.ABILITIES ?? ABILITIES;
@@ -58,7 +59,15 @@ function forecastGroup(c,g,index) {
 // 3.4.0 쉬는 초소: a tower that reaches no open road of the endless forest now (sim/forest.js idleAt, by its own reach) sells for every acorn it
 // took.
 export const towerIdle=(c,t)=>idleAt(c,c.plotById.get(t.plotId),towerMemory(c,t).base);
-const refundFor=(c,t,p)=>towerIdle(c,t) ? t.invested+p.paid : Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
+// 3.7.0 숲의 한 해 (data/forest-year.js REFUND): in the countdown before a built zone's first wave (k25, 121, 145, 241...) the first REFUND.sells towers
+// sold pay all they took, so the board can be rebuilt for the zone. The count (c.zoneSells: the wave, the run's gen, the sells) is runtime only: a
+// reload or a retry (restore bumps s.gen) goes back to a checkpoint with the towers as they stood, so there is nothing to win by it.
+const zoneWindow=c=>{
+  const s=c.s,w=s.wave;
+  if (s.mode!=='endless' || s.phase!=='countdown' || w.next==null || builtZoneAt(forestWave(w.next))?.local!==0) return false;
+  return (c.zoneSells?.at===w.next && c.zoneSells.gen===s.gen ? c.zoneSells.n : 0)<REFUND.sells;
+};
+const refundFor=(c,t,p)=>towerIdle(c,t) || zoneWindow(c) ? t.invested+p.paid : Math.floor((t.invested+p.paid)*Math.round(100*PAD.refund)/100);
 const canSwap=(c,t)=>t && c.s.hero.swapTowerId===t.id && c.s.hero.padPlotId===t.plotId && t.level===1 && !starUps(t).length;
 const inBuildGrace=(c,t)=>t.level===1 && (t.buildT<PAD.buildGrace-1e-9 || canSwap(c,t));
 // v2.1: `reach` is the plot's range factor (HIGH_GROUND.range on high ground): attack range, trap reach
@@ -487,7 +496,9 @@ export function padCommand(c,cmd) {
     return;
   }
   if (cmd.type === 'sell') {
-    const refund = refundFor(c,t,p);
+    const refund = refundFor(c,t,p), w=c.s.wave;
+    // 3.7.0: a sale the zone's window paid in full counts against it (a resting tower's never does: it always sells whole).
+    if (!towerIdle(c,t) && zoneWindow(c)) c.zoneSells={at:w.next,gen:c.s.gen,n:(c.zoneSells?.at===w.next && c.zoneSells.gen===c.s.gen ? c.zoneSells.n : 0)+1};
     addMoney(c.s,refund); removeTower(c,p,t,refund); auras(c);
     c.s.hero.soldHere=true; return;
   }

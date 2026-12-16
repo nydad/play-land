@@ -4,7 +4,7 @@
 // the bots' orders and the act's words.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT4, LEADERS, GARRISONS, SPEC, TURTLE_CAP, capped, specOf } from '../src/data/spring/acts/act4.js';
+import { ACT4, LEADERS, GARRISONS, SPEC, TURTLE_CAP, THIN, capped, specOf, thin } from '../src/data/spring/acts/act4.js';
 import { stageWaves, bandErrors } from '../src/data/spring/acts/build.js';
 import { SPRING_CHAPTERS } from '../src/data/spring/chapters.js';
 import { SPRING_WAVES } from '../src/data/spring/waves.js';
@@ -35,7 +35,8 @@ const short = line => line.split(' · ').every(p => (p.match(/[가-힣0-9]/g) ??
 
 test('4.0.0 풍차 언덕: stages 13-16 are the builder\'s, within their bands, the turtle at most 8% of a wave\'s bodies, and the shipped tables', () => {
   for (const st of STAGES) {
-    const waves = capped(stageWaves(specOf(st), st));
+    // 4.0.0 balance: the hedgehogs thinned at 13 and 14 (act4.js THIN) before the cap; the bands and the cap hold on what ships.
+    const waves = capped(thin(st, stageWaves(specOf(st), st)));
     assert.deepEqual(bandErrors(specOf(st), st, waves), [], 'stage ' + st);
     assert.equal(JSON.stringify(waves), JSON.stringify(ACT4.waves[st - 13]), 'stage ' + st + ' is ACT4');
     assert.equal(JSON.stringify(SPRING_WAVES[st - 1]), JSON.stringify(ACT4.waves[st - 13]), 'stage ' + st + ' ships');
@@ -47,6 +48,10 @@ test('4.0.0 풍차 언덕: stages 13-16 are the builder\'s, within their bands, 
       assert.ok(turtles <= TURTLE_CAP * bodies + 1e-9, st + '-' + (i + 1) + ': ' + turtles + ' turtles of ' + bodies);
     });
   }
+  const hedgehogs = w => w.groups.filter(g => g.enemy === 'hedgehog' && !g.escort).reduce((n, g) => n + g.count, 0);
+  assert.deepEqual(Object.keys(THIN), ['13', '14']);
+  assert.ok(SPRING_WAVES[13].every(w => hedgehogs(w) === 0), 'no hedgehogs at 14');
+  assert.ok(hedgehogs(SPRING_WAVES[12][0]) > 0 && SPRING_WAVES[12].slice(3).every(w => hedgehogs(w) === 0), 'stage 13: wave 1 keeps its hedgehogs, none from wave 4');
   // The turtle comes in at stage 13's second wave (SPEC.friendFrom) and is told there.
   const thirteen = SPRING_WAVES[12];
   assert.ok(!has(thirteen[0], 'turtle') && has(thirteen[1], 'turtle'));

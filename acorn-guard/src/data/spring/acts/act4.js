@@ -92,11 +92,12 @@ const ROWS = {
 };
 const ZONES = { 13: 'windmill', 14: 'windmill', 15: 'windmill', 16: 'gathering' };
 // The bots' build orders per board and stage ([plotId, family, branch], spring/garrisons.js aggregates them), on sites the moving roads' two
-// heads both pass, never on one that can rest (G5, R3). The hill's act: the leaf trap that flips a shelled turtle and the hive whose poison
-// goes through the shell on the windmill wood's two sites (P1, P2), the mirror's beam (it passes the shell too), the cannon for the stag's
-// slip, and the fountain's water for the 고라니 (it holds a galloping deer still).
+// heads both pass, never on one that can rest (G5, R3). The hill's act: the leaf trap that flips a shelled turtle and the mushroom for the
+// rolling hedgehogs on the windmill wood's two sites (P1, P2), the mirror's beam (it passes the shell too), the cannon for the stag's
+// slip, and the fountain's water for the 고라니 (it holds a galloping deer still). 4.0.0 balance: P2 was the hive (its poison goes through the
+// shell); the mushroom bites the rolling hedgehogs that a stage-12 board's slings and cannons barely touch (THIN, below).
 const ORDERS = {
-  13: [['P1', 'trap', 'A'], ['P2', 'hive', 'A']],
+  13: [['P1', 'trap', 'A'], ['P2', 'shroom', 'A']],
   14: [['C2', 'mirror', 'A']],
   15: [['N6', 'cannon', 'A']],
   16: [['W5', 'fountain', 'A']],
@@ -106,17 +107,35 @@ export const GARRISONS = Object.freeze({ ew: Object.freeze({ ...ORDERS }), we: O
 // stage's 1부 finale leaders' health. Track (a)'s first pass, then the good bot from the gate seeds' stage-12 boards: 13's leaders at 25 lived
 // 70-110 s (18: 52-84 s); 14's at 1 and 0.6 (the 까마귀 왕 at 1.5, stage 11's pace) let the 까마귀 왕 reach the barn (44 bites) on three of four
 // seeds: 0.5 and 0.3 at stage 7's pace (1.15) fall in 42-68 s; the 큰뿔 사슴's visit at 30 stayed up to 36 s of wave 4 (22: 264,000, its 2/3 line
-// breaks at 88,000: 1-17 s). 15's stag (750) falls in 93-118 s, 16's 봄곰 in 29-32 s.
+// breaks at 88,000: 1-17 s). 15's stag (750) falls in 93-118 s, 16's 봄곰 in 29-32 s. 4.0.0 balance (the integrator, after the merge): 14's
+// leaders 0.35 and 0.12 (they fall in 22-69 s) and the visit 12 (144,000: it leaves in 1-12 s), with 13-15 at 90% of their strength
+// stages (spring/tuning.js KEPT_STRENGTH) and the hedgehogs thinned (thin, below).
 export const LEADERS = Object.freeze({
   bossHpMul: Object.freeze({ 13: 18, 14: 300, 15: 750, 16: 9.456 }),
-  finaleHpByBoss: Object.freeze({ 13: Object.freeze({ antking: 3.4, hedgeking: 1 }), 14: Object.freeze({ moleking: 0.5, crowking: 0.3 }) }),
+  finaleHpByBoss: Object.freeze({ 13: Object.freeze({ antking: 3.4, hedgeking: 1 }), 14: Object.freeze({ moleking: 0.35, crowking: 0.12 }) }),
   finaleBossSpeed: Object.freeze({ 13: Object.freeze({ antking: 1.5, hedgeking: 0.8 }), 14: Object.freeze({ moleking: 1.165, crowking: 1.15 }),
     15: Object.freeze({ stag: 0.6 }), 16: Object.freeze({ bear: 1 }) }),
-  visit: Object.freeze({ stage: 14, hp: 22, speed: 1 }),
+  visit: Object.freeze({ stage: 14, hp: 12, speed: 1 }),
 });
 
 const STAGES = [13, 14, 15, 16];
+// 4.0.0 balance: the hedgehogs of 1부 stages 16 and 17's files (sim/enemies.js rolling) on the hill's long winding heads. A rolling hedgehog
+// shrugs off the pinecone and the cannon, and a stage-12 board is full of them: at stage 13 every hedgehog of waves 5-6 on the SW head
+// walked in (16 of 16 on gate seed 13, about 186,000 health each), with or without the leaders, the turtles or 10% less health. Stage 13
+// keeps wave 1's hedgehogs (7) and has none from wave 4 (a third, 7 a wave in 5 and 6, still let the finale through on gate seed 1); stage 14
+// has none. Thinned before the turtle's cap (capped), so the cap holds on what ships. The writer solves the stages' health after this
+// (tools/spring-data.mjs reads these waves), so the bodies left carry it.
+export const THIN = Object.freeze({ 13: { from: 4, keep: 0 }, 14: { from: 1, keep: 0 } });
+export function thin(st, waves) {
+  const rule = THIN[st];
+  if (!rule) return waves;
+  for (const w of waves.slice(rule.from - 1)) {
+    for (const g of w.groups) if (g.enemy === 'hedgehog' && !g.escort) g.count = Math.ceil(g.count * rule.keep - 1e-9);
+    w.groups = w.groups.filter(g => g.count > 0);
+  }
+  return waves;
+}
 export const ACT4 = {
   chapters: STAGES.map(st => stageRow(specOf(st), st, { zone: ZONES[st], moves: [...MOVES[st]], ...ROWS[st] })),
-  waves: STAGES.map(st => capped(stageWaves(specOf(st), st))),
+  waves: STAGES.map(st => capped(thin(st, stageWaves(specOf(st), st)))),
 };

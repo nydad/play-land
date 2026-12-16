@@ -24,10 +24,12 @@ export function fromStrength(T, strength) {
 // chapterHpMul of stages 1-16 (--strength --write): each stage's ordinary health at median heads within ±10% of its strength stage's (act 1's four
 // are kept as M2 tuned them; 3.9.0 solves 5-12, but keeps the stages in KEPT_STRENGTH as the balance pass set them; 4.0.0 keeps 1-12 as 3.9.0 wrote
 // them and solves 13-16).
-export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([6.25, 8.55, 14.8, 8.121, 13.112, 9.382, 10.254, 16.714, 9.208, 11.1, 10.684, 10.845, 10.678, 6.615, 6.445, 5.811]) });
+export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([6.25, 8.55, 14.8, 8.121, 13.112, 9.382, 10.254, 16.714, 9.208, 11.1, 10.684, 10.845, 9.99, 6.17, 5.801, 5.811]) });
 // 3.9.0 balance: stage 10 at 92% of its strength stage (11.1, solved 12.075): at 100% its wave 6 (the 고슴도치 대왕's) let hedgehogs and dung
-// beetles into the barn and the good bot lost on gate seeds 1 and 13.
-export const KEPT_STRENGTH = Object.freeze([10]);
+// beetles into the barn and the good bot lost on gate seeds 1 and 13. 4.0.0 balance: stages 13-15 at 90% (9.99, solved 11.096; 6.17, solved
+// 6.853; 5.801, solved 6.445), with act 4's hedgehogs thinned (acts/act4.js THIN): at 100% the good bot lost stage 13 on gate seeds 1 and 13,
+// stage 14 on 1, 3, 5 and 13 (the 오소리's breaches and the 고라니 on the SW head) and stage 15 on 13 (hedgehogs on the SW and NW heads).
+export const KEPT_STRENGTH = Object.freeze([10, 13, 14, 15]);
 
 // 3.8.0 act 1's leaders (--bars --write, M2-build §3.a.1): bossHpMul of stages 1-4 (stage 1 1부 stage 1's finale; stages 2-3 the strength stage's
 // finale plus 0.3 of its dropped 1부 visit, in the new leader's health; stage 4 SEQUEL F6's 0.6 × 1부 stage 5's two finale leaders), each finale's

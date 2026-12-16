@@ -313,13 +313,14 @@ test('the log rumble lasts as long as the rendered roll at either pace: sixteen 
 // are pinned (spring/tuning.js XP_PINS, written by validate-data --xp-pins --write) through the highest level a 3.8.0 save can hold plus one. ----
 import { CAMPAIGNS } from '../src/data/campaigns.js';
 import { SPRING_HERO } from '../src/data/spring/hero.js';
-import { XP_PINS } from '../src/data/spring/tuning.js';
+import { XP_PINS, XP_PINS_390 } from '../src/data/spring/tuning.js';
 import { checkXpPins, pinTable, PINS_380 } from '../tools/spring-xp.mjs';
 test('3.8.0 2부 hero XP: its curve is spring/hero.js; pins are answered as written, the sums go on after them, and the written pins equal 3.8.0\'s and cover n',()=>{
   const spring=CAMPAIGNS.spring.data, at=pins=>({data:{...spring,TUNING:{...spring.TUNING,xpPins:pins}}});
   assert.deepEqual([...spring.TUNING.xpBase],[...SPRING_HERO.xpBase]);
   assert.equal(spring.TUNING.xpGrowth,SPRING_HERO.xpGrowth);
-  assert.deepEqual([...spring.TUNING.xpPins],[...XP_PINS]);
+  // 4.0.0: 3.9.0's later prices follow them (act 4 replaces the rows that priced Lv20 on).
+  assert.deepEqual([...spring.TUNING.xpPins],[...XP_PINS,...XP_PINS_390]);
   // 1부 has no pins and runs as before (its prices are the golden's).
   assert.equal(TUNING.xpPins,undefined);
   const free=at(undefined), prices=Array.from({length:40},(_,i)=>xpNext(free,i+1));

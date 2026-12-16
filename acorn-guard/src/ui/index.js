@@ -1,7 +1,7 @@
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {VISITORS} from '../data/visitors.js';
-import {BOSS_PHASE,CRUNCH,EAGLE_TEXT,EAGLE_WIND,GEAR_EXIT,MANTIS_TEXT,OTTER_TEXT,ENEMY_INTRO,EVENT_TEXT,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice,toadStale} from '../data/text.js';
+import {BEAR_HOWL,BOSS_PHASE,CRUNCH,EAGLE_TEXT,EAGLE_WIND,GEAR_EXIT,MANTIS_TEXT,OTTER_TEXT,STAG_TEXT,enemyName,ENEMY_INTRO,EVENT_TEXT,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice,toadStale} from '../data/text.js';
 import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -30,6 +30,7 @@ import {makeRecordWatch,storedBest,marksOf,leaderMarkNotice,milestoneNotice,RECO
 import {zoneChips,zoneBand,refundNotice,festivalNotice,yearNotice,yearNoticeDue,YEAR_NOTICE_KEY,ZONE_NOTICE,FESTIVAL_NOTICE,REFUND_NOTICE,YEAR_NOTICE} from './endless.js';
 import {builtZoneAt} from '../data/forest-year.js';
 import {campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
+import {BARS} from '../data/bars.js';
 import {slotOnStage} from '../data/spring/layout.js';
 import {leavesGear} from '../data/bars.js';
 
@@ -468,8 +469,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     owedNote._agValue=undefined;owedNote.hidden=true;root.classList.remove('ag-owing');
     visible(game,false);screens.showTitle(data);
   }
-  function hideTitle() {
-    showingTitle=false;screens.hideTitle();visible(game,true);clock.force('hud');input.clear();
+  function hideTitle(run) {
+    showingTitle=false;screens.hideTitle(run);visible(game,true);clock.force('hud');input.clear();
   }
   // ttl: how long a notice may wait for its turn (lucky and jackpot captions crowd the strip); priority: defaults to the kind's (ui/notices.js).
   const enqueue=(...args)=>notices.enqueue(...args);
@@ -651,6 +652,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           bossHud.start(e.id);clock.lap('boss');clock.force('hud');
           // v3.2.0 대장의 함성: said the first time a leader comes in a run (surprisesSaid is cleared with the run, and not saved).
           if(told(surprisesSaid,'roar')) enqueue(LEADER_RULES.roarToast,'',id,'boss',{duration:2800,ttl:9000});
+          // 4.0.0 풍차 언덕: the 큰뿔 사슴's visit (stage 14: its row's `visit`) says it goes home at its first break, once a run.
+          if(id==='stag' && live.mode==='story' && rulesOf(live).data.CHAPTERS[live.chapter-1]?.visit && told(surprisesSaid,'stagVisit')) bossToast(...STAG_TEXT.visit,id);
         } else if(e.ability==='brace') {
           // v3.2.0 마지막 질주: said the first time a leader braces in a run; the bar and the dash's marks say it every time.
           // 3.6.0: its fall takes the line (said again at the next brace when it was dropped unseen: the kill case).
@@ -665,8 +668,17 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
           // v3.1.7: the ant king's call, the fox's look-alikes, the owl's dark and night hunt, the hedgehog king's thorn rain.
           bossToast(...BOSS_PHASE[e.ability](ENEMIES[id].ability),id);
         } else if(e.ability==='enrage' && id==='bear') {
-          // v3.1.2: below 30% health the bear speeds up and calls an ant swarm every 8 seconds (the view glows red).
-          bossToast('곰이 화났어요!','개미 떼가 몰려와요 · 곰이 빨라졌어요',id);
+          // v3.1.2: below 30% health the bear speeds up and calls an ant swarm every 8 seconds (the view glows red). 4.0.0: 2부's 봄곰 by its name.
+          const bear=enemyName('bear',live,'곰'),is=bear+(batchim(bear)?'이':'가');
+          bossToast(is+' 화났어요!','개미 떼가 몰려와요 · '+is+' 빨라졌어요',id);
+        } else if(e.ability==='howl') {
+          // 4.0.0 봄 잔치: the 봄곰's howl at its first 2부 break (sim/enemies.js howl), once a fight.
+          bossToast(...BEAR_HOWL(BARS.bear.story.howl),id);
+        } else if(e.ability==='horns' && told(surprisesSaid,'stagCharge')) {
+          // 4.0.0 풍차 언덕: the 큰뿔 사슴's first charge warning of a run, and its answer (the log; '콰당!' is the view's).
+          bossToast(...STAG_TEXT.charge,id);
+        } else if(e.ability==='slip' && firstTime(e.id,'slip')) {
+          bossToast(...STAG_TEXT.slip(ENEMIES.stag.ability),id);
         } else if(e.ability==='splash' && firstTime(e.id,'splash')) {
           // 3.8.0 the 수달 대장 tried to dive while wet (the view floats '첨벙!'): the first time in a fight, why it could not.
           bossToast(OTTER_TEXT.splash,OTTER_TEXT.splashLine,id);
@@ -685,7 +697,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // that paid nothing stays quiet (the view's white 퐁 says it broke).
       case 'phaseBreak':if(live.mode==='endless' && e.pay) {haptic(25);if(told(surprisesSaid,'barBreak')) enqueue('대장 막대가 깨졌어요!','도토리 비가 와요 · 멈춘 초소도 깨어나요',e.enemy,'boss',{duration:2800,ttl:6000});}
         // 3.8.0 2부: a finale's first break in the run says what comes next (a visit's one break sends it home: bossRetreat).
-        else if(live.mode==='story' && e.pay) {haptic(25);if(!e.visit && told(surprisesSaid,'storyBreak:'+e.enemy)) enqueue(...(e.enemy==='eagle' ? EAGLE_TEXT : OTTER_TEXT).firstBreak,e.enemy,'boss',{duration:2800,ttl:6000});}
+        // 4.0.0: the 큰뿔 사슴's own words; the 봄곰's first break is told by its howl.
+        else if(live.mode==='story' && e.pay) {haptic(25);if(!e.visit && e.enemy!=='bear' && told(surprisesSaid,'storyBreak:'+e.enemy)) enqueue(...(e.enemy==='eagle' ? EAGLE_TEXT : e.enemy==='stag' ? STAG_TEXT : OTTER_TEXT).firstBreak,e.enemy,'boss',{duration:2800,ttl:6000});}
         break;
       // 3.8.0 2부 act 1: the visiting 수달 대장 broke its bar and swam home; its row says so and it says it comes back.
       case 'bossRetreat':bossHud.end(e.id,'retreat');enqueue(OTTER_TEXT.retreat(ENEMIES[e.enemy]?.name ?? ''),'',e.enemy,'boss',{duration:2800,ttl:6000});break;

@@ -11,6 +11,7 @@ import { RESTING } from '../data/endless-forest.js';
 import { rulesOf, strengthOf } from '../data/campaigns.js';
 import { SPRING_GARRISONS } from '../data/spring/garrisons.js';
 import { dealOf, boardOfPaths } from '../data/spring/layout.js';
+import { GEAR, gearAt } from '../data/gear.js';
 
 const cards = new Map(PERKS.map(p=>[p.id,p]));
 // A fitting keystone outranks every other card's score (the best of those is bossHunter's 12 plus a point or two).
@@ -99,7 +100,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   }
   function walkSpeed() {
     const perk=s.perks.owned.find(o=>o.id==='speed')?.stacks??0;
-    return HERO.speed*(1+0.1*perk)*(s.fever?.t?FEVER.speed:1);
+    // 4.0.0 바람개비: the hero's walk as sim/towers.js moveHero reads it (gearAt asks only s and forestK).
+    return HERO.speed*(1+0.1*perk)*(s.fever?.t?FEVER.speed:1)*(gearAt({s,forestK:sim.forestK}).pinwheel?GEAR.pinwheel.walk/HERO.speed:1);
   }
   function choosePerk() {
     const offer=s.perks.offer;

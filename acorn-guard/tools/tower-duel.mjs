@@ -13,6 +13,8 @@
 //     scarecrow beside it per leader, and the cap gate (beside one decoy Lv5 every leader still lands a stop in each 30 s window)
 //   node tools/tower-duel.mjs --standoff=boots   3.8.0 봄숲: the 물장화 duel alone (gate 7, bootsReport); --standoff runs it last
 //   node tools/tower-duel.mjs --standoff=mantis   3.9.0 꽃밭: the 꽃사마귀 여왕 with and without two scarecrows (G10, mantisReport)
+//   node tools/tower-duel.mjs --standoff=stag   4.0.0 풍차 언덕: the 큰뿔 사슴 with and without a scripted log at each charge warning (G10, stagReport)
+//   node tools/tower-duel.mjs --standoff=turtle   4.0.0 풍차 언덕: a turtle column before a sniper and a leaf trap or a second sniper (G10, turtleReport)
 //   node tools/tower-duel.mjs --awaken [--seconds=60]   what each branch's awakening adds (3.1.5): the same tower at ★4, at ★5 and ★8
 //     with and without the ability (ABILITIES {} through createSim's data), per role scenario; support branches through a mortar
 //     beside them. The report prints the ability's own gain (on / off at the same stars) and the second tier over the first.
@@ -28,6 +30,7 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { chapter } from '../src/sim/waves.js';
 import { shallowsAt } from '../src/sim/zones.js';
 import { sampleRoute, position } from '../src/sim/world.js';
+import { startUlt } from '../src/sim/combat.js';
 import { CROSSING_PLOT } from '../src/data/spring/layout.js';
 import { SPRING_WAVES } from '../src/data/spring/waves.js';
 import { SPRING_STRENGTH } from '../src/data/spring/standin.js';
@@ -580,6 +583,126 @@ function mantisReport() {
   console.log('게이트 10 꽃사마귀 여왕: ' + (pass ? 'PASS' : 'FAIL') + ' (' + (100 * faster).toFixed(1) + '% 빨리)');
   if (!pass) process.exitCode = 1;
 }
+// 4.0.0 풍차 언덕 (M4 brief G10): the 큰뿔 사슴 walking the standoff board's long road at `hp` × its health past two snipers Lv5 (P, Q), laps as
+// the 수달 대장's walk (past the last metre they reach, OTTER_LAP m beyond, it goes back to the mouth, never in a charge), without and with a
+// scripted log: at each charge warning (bossAbility 'horns') the hero's log is thrown at once (combat.js startUlt with the charge full: the
+// board's one stage is below the skill's), so it falls
+// (콰당) instead of running. Neutral rolls over STAG_SEEDS. The gate: the logs fell it at least 20% sooner.
+export const STAG_FIGHT = { enemy: 'stag', hp: 30, interval: 1000, count: 1, leader: true, note: '큰뿔 사슴(10·8·6초마다 1초 예고 뒤 6m 돌진, 불 통나무에 2초 넘어져요)' };
+export const STAG_SEEDS = [3, 4, 5];
+export function stagFight(logs, { seed = 3, limit = 900 } = {}) {
+  let c = null;
+  const data = field(STAG_FIGHT, limit, SNIPER);
+  const sim = createSim({ data, seed, practice: true, manualUpgrade: true }, ctx => { c = ctx; }), s = sim.state;
+  const ok = cmd => { const r = sim.cmd(cmd); if (r && r.ok === false) throw Error(JSON.stringify(cmd) + ' ' + r.reason); };
+  const run = n => { for (let i = 0; i < n; i++) sim.step(DT); };
+  ok({ type: 'skipIntro' });
+  run(30);
+  const towers = ['P', 'Q'].map(plotId => {
+    const plot = s.plots.find(p => p.id === plotId);
+    Object.assign(s.hero, { x: plot.padX, z: plot.padZ });
+    run(30);
+    ok({ type: 'build', plotId, family: SNIPER.family });
+    run(1);
+    for (let l = 2; l <= 5; l++) { ok(l === 4 ? { type: 'branch', plotId, branch: SNIPER.branch } : { type: 'upgrade', plotId }); run(1); }
+    const t = s.towers.find(o => o.plotId === plotId);
+    t.stars = 0; withStars(t, 0);
+    return t;
+  });
+  const route = c.paths.get('N');
+  let lap = 0;
+  for (let d = 0; d <= route.length; d += 0.25) {
+    const o = sampleRoute(route, d, {});
+    if (towers.some(t => Math.hypot(t.x - o.x, t.z - o.z) <= t.range)) lap = d;
+  }
+  lap += OTTER_LAP;
+  Object.assign(s.hero, { x: 0, z: 25 });
+  s.barn.hp = s.barn.maxHp = 1e12;
+  if (s.wave.canCall) ok({ type: 'ready' });
+  while (!s.enemies.length) sim.step(DT);
+  const e = s.enemies[0], m = c.mob.get(e);
+  sim.drainEvents();
+  let i = 0, warns = 0, downs = 0, thrown = 0, laps = 1, fell = false;
+  for (const n = Math.round(limit / DT); i < n; i++) {
+    sim.step(DT);
+    for (const v of sim.drainEvents()) {
+      if (v.type === 'bossAbility' && v.id === e.id && v.ability === 'horns') {
+        warns++;
+        if (logs) {
+          // The hero steps beside it for the throw (in reach) and back to the yard: its boomerang never adds to the log's side.
+          Object.assign(s.hero, { x: e.x, z: e.z + 4, ult: 1e9, ultReady: true, casting: 0, logPreview: null }); s.logs.length = 0;
+          const why = startUlt(c);
+          Object.assign(s.hero, { x: 0, z: 25 });
+          if (why) throw Error('log: ' + why);
+          thrown++;
+        }
+      }
+      if (v.type === 'bossAbility' && v.id === e.id && v.ability === 'down') downs++;
+      if (v.type === 'kill' && v.id === e.id) fell = true;
+    }
+    if (fell || !s.enemies.includes(e)) break;
+    if (e.d >= lap && !e.horns && !e.charging && !e.down) { const x = e.x, z = e.z; e.d = 0; m.runTo = 0; position(e, route, m); c.grid.moved(e, x, z); laps++; }
+  }
+  return { time: (i + 1) * DT, fell, warns, downs, thrown, laps, hp: e.maxHp, lap };
+}
+function stagReport() {
+  const mean = (list, f) => list.reduce((n, r) => n + f(r), 0) / list.length;
+  const off = STAG_SEEDS.map(seed => stagFight(false, { seed })), on = STAG_SEEDS.map(seed => stagFight(true, { seed }));
+  const tOff = mean(off, r => r.time), tOn = mean(on, r => r.time), sooner = 1 - tOn / tOff, pass = sooner >= 0.2 && [...off, ...on].every(r => r.fell);
+  console.log('큰뿔 사슴 (체력 ' + off[0].hp + ', 한 바퀴 0-' + off[0].lap.toFixed(1) + 'm): 저격 망루 Lv5 둘이 쓰러뜨리는 시간, 통나무 없이 / 돌진 예고마다 통나무, 시드 ' +
+    STAG_SEEDS.join('·') + ' 평균 (게이트: 20% 이상 빨리)');
+  console.log('  없이 ' + tOff.toFixed(1) + '초 (예고 ' + mean(off, r => r.warns).toFixed(1) + '번, 바퀴 ' + mean(off, r => r.laps).toFixed(1) + ') → 통나무 ' + tOn.toFixed(1) +
+    '초 (예고 ' + mean(on, r => r.warns).toFixed(1) + '번, 던짐 ' + mean(on, r => r.thrown).toFixed(1) + ', 콰당 ' + mean(on, r => r.downs).toFixed(1) + ', 바퀴 ' + mean(on, r => r.laps).toFixed(1) + ')');
+  console.log('게이트 10 큰뿔 사슴: ' + (pass ? 'PASS' : 'FAIL') + ' (' + (100 * sooner).toFixed(1) + '% 빨리)');
+  if (!pass) process.exitCode = 1;
+}
+// 4.0.0 풍차 언덕 (M4 brief G10): a column of 거북 (TURTLE_COLUMN; its health 4 units, so two snipers fell about half of it) past a sniper Lv5 (P) and, upstream at Q, a leaf trap Lv5 (its pops flip a
+// shelled turtle) or a second sniper; the turtles the two fell in `seconds` s after a warm-up, on neutral rolls over STAG_SEEDS. The gate: the
+// trap's pair fells them at least 20% faster than two snipers (the snipers' big hits shell a turtle at once, and its shell takes × shell.guard).
+export const TURTLE_COLUMN = { enemy: 'turtle', hp: 4, interval: 1.6, note: '거북 행렬(체력 880, 갑옷 8, 1.6초 간격 · 1초에 12% 잃으면 2초 껍데기)' };
+export function turtleFight(partner, { seed = 3, seconds = 90 } = {}) {
+  const data = field(TURTLE_COLUMN, seconds + 60, partner);
+  const sim = createSim({ data, seed, manualUpgrade: true }), s = sim.state;
+  const ok = cmd => { const r = sim.cmd(cmd); if (r && r.ok === false) throw Error(JSON.stringify(cmd) + ' ' + r.reason); };
+  const run = n => { for (let i = 0; i < n; i++) sim.step(DT); };
+  ok({ type: 'skipIntro' });
+  run(30);
+  for (const [plotId, tower] of [['P', SNIPER], ['Q', partner]]) {
+    const plot = s.plots.find(p => p.id === plotId);
+    Object.assign(s.hero, { x: plot.padX, z: plot.padZ });
+    run(30);
+    ok({ type: 'build', plotId, family: tower.family });
+    run(1);
+    for (let l = 2; l <= tower.level; l++) { ok(l === 4 ? { type: 'branch', plotId, branch: tower.branch } : { type: 'upgrade', plotId }); run(1); }
+    const t = s.towers.find(o => o.plotId === plotId);
+    t.stars = 0; if (tower.level === 5) withStars(t, 0);
+  }
+  Object.assign(s.hero, { x: 0, z: 25 });
+  s.barn.hp = s.barn.maxHp = 1e12;
+  if (s.wave.canCall) ok({ type: 'ready' });
+  run(Math.round(20 / DT));
+  sim.drainEvents();
+  let kills = 0, shells = 0, flips = 0;
+  for (let i = 0, n = Math.round(seconds / DT); i < n; i++) {
+    sim.step(DT);
+    for (const v of sim.drainEvents()) {
+      if (v.type === 'kill' && v.enemy === 'turtle') kills++;
+      if (v.type === 'status' && v.status === 'shell' && v.on) shells++;
+      if (v.type === 'status' && v.status === 'bare' && v.on) flips++;
+    }
+  }
+  return { kills, shells, flips, rate: kills / seconds };
+}
+function turtleReport() {
+  const mean = (list, f) => list.reduce((n, r) => n + f(r), 0) / list.length, trap = { family: 'trap', level: 5, branch: 'A' };
+  const two = STAG_SEEDS.map(seed => turtleFight(SNIPER, { seed })), paired = STAG_SEEDS.map(seed => turtleFight(trap, { seed }));
+  const a = mean(two, r => r.rate), b = mean(paired, r => r.rate), faster = b / Math.max(a, 1e-9) - 1, pass = faster >= 0.2;
+  console.log(TURTLE_COLUMN.note + ': 저격 망루 Lv5 곁에 저격 망루 Lv5 / 낙엽 덫 Lv5, 90초 동안 쓰러뜨린 수, 시드 ' + STAG_SEEDS.join('·') + ' 평균 (게이트: 20% 이상 빨리)');
+  console.log('  저격 둘 ' + mean(two, r => r.kills).toFixed(1) + '마리 (껍데기 ' + mean(two, r => r.shells).toFixed(1) + '번) → 덫과 함께 ' + mean(paired, r => r.kills).toFixed(1) +
+    '마리 (껍데기 ' + mean(paired, r => r.shells).toFixed(1) + '번, 뒤집힘 ' + mean(paired, r => r.flips).toFixed(1) + '번)');
+  console.log('게이트 10 거북: ' + (pass ? 'PASS' : 'FAIL') + ' (' + (100 * faster).toFixed(1) + '% 빨리)');
+  if (!pass) process.exitCode = 1;
+}
 function standoffReport(seconds) {
   console.log('대장과 맞서기(' + seconds + '초): 저격 망루 Lv5가 혼자일 때 초당 피해·멈춘 시간 비율, 짚 허수아비가 곁(Q)에 있을 때의 배율');
   console.log('대장'.padEnd(12) + '혼자'.padStart(8) + '멈춤'.padStart(7) + STANDOFF_PARTNERS.map(([label]) => label.padStart(9)).join(''));
@@ -703,6 +826,9 @@ function main() {
   if (args.standoff === 'boots') return bootsReport();
   // 3.9.0: --standoff=mantis runs the 꽃사마귀 여왕's fight with and without two scarecrows (G10); --standoff ends with it.
   if (args.standoff === 'mantis') return mantisReport();
+  // 4.0.0: --standoff=stag and --standoff=turtle run act 4's two duels (G10).
+  if (args.standoff === 'stag') return stagReport();
+  if (args.standoff === 'turtle') return turtleReport();
   if ('standoff' in args) { standoffReport(Number(args.seconds ?? 20)); console.log(''); eagleReport(); console.log(''); otterReport(); console.log(''); clockReport(); console.log(''); bootsReport(); console.log(''); return mantisReport(); }
   const level = Number(args.level ?? 5), seconds = Number(args.seconds ?? 60);
   const names = (args.scenarios ?? Object.keys(SCENARIOS).filter(n=>n!=='single').join(',')).split(',');

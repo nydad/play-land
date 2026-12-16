@@ -904,6 +904,11 @@ html, body {
   to {opacity:1;transform:none;}
 }
 .ag-panel.ag-festival {width:auto;border:0;padding:6px;background:transparent;box-shadow:none;}
+/* 4.0.0 봄 잔치: 2부's festival says its three cards one at a time over the lanterns, a cream card under its title. */
+.ag-panel.ag-festival {display:flex;flex-direction:column;align-items:center;gap:6px;}
+#ui .ag-festival-title {font-size:clamp(26px,7vw,44px);color:#fff2a7;-webkit-text-stroke:.09em #523321;paint-order:stroke fill;text-shadow:0 .075em #523321;}
+#ui .ag-festival-card {max-width:min(100%,520px);margin:0;padding:10px 14px;border:3px solid var(--ink);border-radius:16px;background:#fff8e8;color:var(--ink);
+  font-size:17px;line-height:1.35;text-align:center;box-shadow:0 4px 0 #75563c;}
 .ag-perk {width:min(100%,740px);}
 .ag-perk-deck {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;perspective:900px;padding:3px 1px 6px;}
 #ui .ag-perk-card {

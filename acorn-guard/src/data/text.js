@@ -21,7 +21,11 @@ export const STORY = {
   endlessBearRule: '곰이 곳간에 닿으면 곳간이 ' + ENDLESS_PAY.bearBite + ' 털려요!',
 };
 // The bear's rule for the run's mode (the boss bar and the to-do line).
-export const bearRule = mode => mode === 'endless' ? STORY.endlessBearRule : STORY.bearRule;
+// 4.0.0 봄 잔치: in 2부 (s, the state) the bear is the 봄곰 (SPRING_NAMES).
+export const bearRule = (mode, s) => {
+  const name = mode === 'endless' ? null : enemyName('bear', s);
+  return mode === 'endless' ? STORY.endlessBearRule : name ? name + (batchim(name) ? '이' : '가') + ' 곳간에 닿으면 져요!' : STORY.bearRule;
+};
 
 // 3.2.0 what a leader does to the animals and to itself, in the words of the boss bar, the two first-time toasts (said once in a run) and the briefing. The
 // numbers come from the data (constants.js LAST_STAND, ROAR). A tip names the stopper the stage has: the log roll opens at stage 4.
@@ -233,6 +237,8 @@ export const GUEST_RULES = {
   waterDeer: ['고라니는 달릴 때 공격이 30%만 들어가요', '분수·꿀·덫으로 붙잡으면 다 들어가요'],
   badger: ['오소리가 땅굴을 파요!', '삽 자리에 닿는 초소로 쓰러뜨려요 · 얼리기·기절·밀치기나 대장이 곁에 서면 멈춰요'],
   treeFrog: name => [`청개구리가 ${name} 색으로 물들었어요`, '같은 종류 초소는 35%만 · 다른 종류 초소가 맞히면 다 들어가요'],
+  // 4.0.0 풍차 언덕: the first 거북 of a run that hides in its shell (sim/enemies.js turtleTick tells it as a guest's rule).
+  turtle: ['거북이 껍데기에 숨었어요', '덫으로 뒤집어요'],
 };
 export const GUEST_BREACH = bite => ['오소리가 곳간 밑을 뚫었어요!', '곳간 −' + bite + ' · 다음엔 삽 표시 자리를 막아요'];
 
@@ -280,7 +286,22 @@ export const EAGLE_TEXT = Object.freeze({
   firstBreak: Object.freeze(['한 칸 깼어요!', '도토리 비가 와요 · 멈춘 초소도 깨어나요']),
   exit: '독수리 대장이 배가 불렀어요 · 깃털 어깨받이를 두고 가요',
 });
-export const GEAR_EXIT = Object.freeze({ boots: OTTER_TEXT.exit, feather: EAGLE_TEXT.exit, basket: MANTIS_TEXT.exit });
+// 4.0.0 풍차 언덕 (2부 act 4): the 큰뿔 사슴's words. Its first charge warning of a run and a visit's arrival (ui/index.js bossAbility), the word that
+// floats over it when a log fells it (view, '콰당!'), its slip in honey, its first finale break and the stage-15 finale's exit.
+export const STAG_TEXT = Object.freeze({
+  charge: Object.freeze(['큰뿔 사슴이 돌진해요!', '예고 중에 불 통나무 · 콰당 넘어져요']),
+  visit: Object.freeze(['큰뿔 사슴이 둘러보러 왔어요!', '첫 막대가 깨지면 돌아가요']),
+  down: '콰당!',
+  slip: a => ['꿀에 미끄러졌어요!', `큰뿔 사슴이 ${a.slip.time}초 못 일어나요`],
+  firstBreak: Object.freeze(['한 칸 깼어요!', '이제 더 자주 돌진해요']),
+  exit: '큰뿔 사슴이 배가 불렀어요 · 바람개비를 두고 가요',
+});
+export const GEAR_EXIT = Object.freeze({ boots: OTTER_TEXT.exit, feather: EAGLE_TEXT.exit, basket: MANTIS_TEXT.exit, pinwheel: STAG_TEXT.exit });
+// 4.0.0 봄 잔치: a leader's name in 2부 where it differs from its codex name (the HUD, the briefing's leader line, the loss screen); the codex
+// keeps 1부's. enemyName(id, s): s is the state (2부: s.run.campaign 'spring'). The 봄곰's howl at its first 2부 break (sim/enemies.js howl).
+export const SPRING_NAMES = Object.freeze({ bear: '봄곰' });
+export const enemyName = (id, s, name) => (s?.mode === 'story' && s?.run?.campaign === 'spring' && SPRING_NAMES[id]) || name;
+export const BEAR_HOWL = a => ['봄곰이 울부짖어요!', `동물들이 ${a.time}초 동안 빨라져요`];
 
 export const TIPS = [
   '길이 굽은 곳에 새총을 세우면 들쥐를 더 오래 겨눌 수 있어요.',
@@ -358,11 +379,18 @@ export const SPRING_TEXT = Object.freeze({
     9: () => '꽃 앞에서 친구들이 줄을 서요 · 한꺼번에 나올 때 대포로!',
     10: () => '현상수배 친구를 잡으면 상을 받아요',
     11: () => '꽃사마귀 여왕이 초소를 멈춰요 · 허수아비를 곁에 세워요',
-    12: () => '여왕이 뛰어도 꿀 위에선 붙잡혀요 · 꿀단지를 던져요' }),
+    12: () => '여왕이 뛰어도 꿀 위에선 붙잡혀요 · 꿀단지를 던져요',
+    // 4.0.0 풍차 언덕 and 봄 잔치 전날 (track a).
+    13: () => '거북이 숨으면 덫으로 뒤집어요 · 벌집 독은 그대로 아파요',
+    14: () => '오소리는 삽 표시에서 땅굴을 파요 · 큰뿔 사슴이 둘러보러 와요',
+    15: () => '돌진 예고가 뜨면 불 통나무를 던져요 · 꿀 위에선 미끄러져요',
+    16: () => '봄곰이 곳간에 닿으면 끝나요 · 모든 초소를 모아요' }),
   masterRule: '대장 규칙 · 수달 대장은 막판에 달리지 않아요 · 대신 물속으로 숨어요',
   // 3.9.0: by the gear a stage row gives (row.gear, data/gear.js): the result's line and where it is first worn.
-  gear: Object.freeze({ boots: '이번에 얻은 것 · 물장화', feather: '이번에 얻은 것 · 깃털 어깨받이', basket: '이번에 얻은 것 · 꽃 바구니' }),
-  gearNext: Object.freeze({ boots: '솔숲에서 처음 신어 봐요', feather: '꽃밭에서 처음 달아 봐요', basket: '풍차 언덕에서 처음 메 봐요' }),
+  gear: Object.freeze({ boots: '이번에 얻은 것 · 물장화', feather: '이번에 얻은 것 · 깃털 어깨받이', basket: '이번에 얻은 것 · 꽃 바구니',
+    pinwheel: '이번에 얻은 것 · 바람개비' }),
+  gearNext: Object.freeze({ boots: '솔숲에서 처음 신어 봐요', feather: '꽃밭에서 처음 달아 봐요', basket: '풍차 언덕에서 처음 메 봐요',
+    pinwheel: '봄 잔치 전날에 처음 꽂아 봐요' }),
   // 3.9.0: the briefing's forest gift (ui/briefing.js forestGiftLine; SEQUEL F8) and its keystone note at stages 9 and 13.
   forestGift: '새 숲 선물이 왔어요 · 카드 한 장을 골라요',
   forestKeystone: '결단 카드도 한 장 들어 있어요',
@@ -372,6 +400,16 @@ export const SPRING_TEXT = Object.freeze({
   shallows: Object.freeze({ title: '여울', body: '길이 개울을 건너는 얕은 물이에요.', icon: 'jet' }),
   // 3.9.0 꽃밭: act 3's start card, once at stage 9's briefing (ui/screens.js reads SPRING_TEXT['act' + act]).
   act3: '꽃밭에 꽃이 피었어요 · 배고픈 친구들이 꽃 앞에서 줄을 서요',
+  // 4.0.0 풍차 언덕: act 4's start card (stage 13), the last stage's card (stage 16, once), and stage 16's ground (ui/briefing.js, the gathering).
+  act4: '풍차 언덕엔 바람이 세요 · 굴이 자꾸 이사를 가요',
+  final16: '봄곰이 깼어요 · 숲에서 제일 배고파요!',
+  gathering: '지나온 숲이 모두 모였어요 · 여울, 송진, 꽃이 한 길씩 있어요',
+  // 4.0.0 봄 잔치: the 2부 finale's result (ui/screens.js result), its festival's three cards (the third by whether the endless forest was open when
+  // the run started) and the title's notice once the first 2부 clear opened the endless forest.
+  finale: Object.freeze(['봄숲 이야기를 다 지켰어요!', '수비대장 덕분에 봄 잔치가 열렸어요']),
+  festival: Object.freeze({ title: '봄 잔치', cards: Object.freeze(['봄곰이 도토리 바구니를 안고 웃어요.', '숲 친구들이 모두 모여 봄 잔치를 열어요.']),
+    opened: '고마워요, 수비대장! 이제 끝없는 숲이 열렸어요.', open: '고마워요, 수비대장! 끝없는 숲에도 봄이 와요.' }),
+  endlessOpened: '끝없는 숲이 열렸어요! · 제목 화면에서 들어가요',
 });
 
 // 3.8.0 봄숲 아기 다람쥐 (M2-build §3.b, sim/events.js): the HUD's lines for the lost baby squirrel, 2부 and the endless forest alike.

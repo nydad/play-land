@@ -22,6 +22,9 @@ import { springAct } from '../data/spring/chapters.js';
 const SPRING_LOOKS = Object.freeze({
   'spring:1': Object.freeze({ green: 1, fog: '#e6f3dc', fogAmount: 0.2, hemi: '#fff7e4', hemiGround: '#a9cf8e', hemiAmount: 0.28, sun: '#fff0cf',
     sunAmount: 0.32, sunI: 1.05, sat: 0.05 }),
+  // 4.0.0 풍차 언덕: act 4 and the last stage (on the same hill) take the endless 풍차 언덕's look (data/forest-year.js ZONE_PALETTES).
+  'spring:4': ZONE_PALETTES.windmill.look,
+  'spring:5': ZONE_PALETTES.windmill.look,
 });
 const ALL = Object.freeze({ ...LOOKS, ...Object.fromEntries(Object.entries(ZONE_PALETTES).map(([id, p]) => ['zone:' + id, p.look])), ...SPRING_LOOKS });
 const IDS = Object.keys(ALL);

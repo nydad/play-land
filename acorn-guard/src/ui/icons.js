@@ -69,6 +69,11 @@ const symbols = {
   // two antennae and pink petal cheeks, under the crown).
   salamander: path('M4 27q2-13 16-14 14 1 16 14-6 7-16 7T4 27z','#33292a')+dot(12,18,2.2,'#ff8a2a')+dot(28,18,2.2,'#ff8a2a')+dot(20,31,2,'#ff8a2a')+
     dot(10,24,2.6,'#fff1cd')+dot(30,24,2.6,'#fff1cd')+dot(10,24,1.4,ink)+dot(30,24,1.4,ink)+path('M14 29q6 3 12 0','none','#fff1cd',1.4),
+  // 4.0.0 풍차 언덕: the turtle (a green dome shell with darker plates, its head and two feet out) and 큰뿔 사슴 (a tan face with wide branching
+  // antlers and a cream muzzle, under the crown).
+  turtle: oval(31,27,5,4.5,'#9fc77a')+path('M4 30q1-18 16-19 15 1 16 19z','#5f9a46')+path('M13 30l2-8h10l2 8m-12-8 5-6 5 6','none','#3d6a2e',1.6)+
+    oval(10,33,4,2.4,'#9fc77a')+oval(30,33,4,2.4,'#9fc77a')+dot(33,26,1.3,ink),
+  stag: path('M13 12 9 3m-1 5-5-2m6 1L4 1m23 11 4-9m1 5 5-2m-6 1 5-6','none','#8a5a32',2.4)+face('#c08a58',oval(8,14,5,3,'#c08a58')+oval(32,14,5,3,'#c08a58'))+crown,
   mantis: path('M15 13 9 4m16 9 6-9','none','#4f9a36',1.8)+path('M5 16q15-6 30 0-5 15-15 21Q10 31 5 16z','#7fcf5a')+oval(9,18,5,6,'#6cc24a')+oval(31,18,5,6,'#6cc24a')+
     dot(9,18,2,ink)+dot(31,18,2,ink)+oval(13,27,3,2,'#ff9fcf','none')+oval(27,27,3,2,'#ff9fcf','none')+crown,
   glider: path('M2 11l9 5h18l9-5-4 15 2 8-16-5-16 5 2-8z','#eab98a')+
@@ -267,6 +272,9 @@ symbols.boots = `<g transform="translate(6 -2.5)">${boot('#2f6cb8', '#1d3f73')}<
 symbols.basket = path('M9 16q11-15 22 0', 'none', wood, 2.6) + oval(13, 15, 4, 4, '#ff9fcf') + oval(20, 12, 4, 4, '#fff7f0') + oval(27, 15, 4, 4, '#ffd15c') +
   dot(13, 15, 1.4, '#ffd15c') + dot(20, 12, 1.4, '#ffd15c') + dot(27, 15, 1.4, '#e97a2f') + path('M30 18q6-4 7 1-4 3-7-1z', '#8fcf5a', ink, 1.4) +
   path('M6 18h28l-3 16H9z', '#d9a15b') + path('M7 23h26M8 28h24M14 18l-1 16m7-16v16m6-16 1 16', 'none', '#9c6a35', 1.5);
+// 4.0.0 바람개비 (the stage-15 result's art('pinwheel')): four bright blades round a gold pin on a wooden stick.
+symbols.pinwheel = path('M20 20v17', 'none', wood, 2.6) + path('M20 20 20 4q8 3 0 16z', '#ef6b5b') + path('M20 20 36 20q-3 8-16 0z', '#5fb6e6') +
+  path('M20 20 20 36q-8-3 0-16z', '#ffd15c') + path('M20 20 4 20q3-8 16 0z', '#8fcf5a') + dot(20, 20, 2.2, '#c98a2e');
 export const towerColors = {sling:'#a47345',cannon:'#78667c',trap:'#dd5f32',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a',
   // 3.4.0: the dandelion's seed white and the scarecrow's straw.
   dandelion:'#f4efe0',scarecrow:'#d9a95b'};

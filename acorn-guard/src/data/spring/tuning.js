@@ -24,7 +24,7 @@ export function fromStrength(T, strength) {
 // chapterHpMul of stages 1-16 (--strength --write): each stage's ordinary health at median heads within ±10% of its strength stage's (act 1's four
 // are kept as M2 tuned them; 3.9.0 solves 5-12, but keeps the stages in KEPT_STRENGTH as the balance pass set them; 4.0.0 keeps 1-12 as 3.9.0 wrote
 // them and solves 13-16).
-export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([6.25, 8.55, 14.8, 8.121, 13.112, 9.382, 10.254, 16.714, 9.208, 11.1, 10.684, 10.845, 10.867, 6.592, 6.675, 6.038]) });
+export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([6.25, 8.55, 14.8, 8.121, 13.112, 9.382, 10.254, 16.714, 9.208, 11.1, 10.684, 10.845, 10.678, 6.615, 6.445, 5.811]) });
 // 3.9.0 balance: stage 10 at 92% of its strength stage (11.1, solved 12.075): at 100% its wave 6 (the 고슴도치 대왕's) let hedgehogs and dung
 // beetles into the barn and the good bot lost on gate seeds 1 and 13.
 export const KEPT_STRENGTH = Object.freeze([10]);
@@ -40,6 +40,10 @@ export const ACT1_LEADERS = Object.freeze({ bossHpMul: Object.freeze([9.52, 9.54
 // them, through the highest level a 3.8.0 save can hold plus one (M2-build §3.c.1). sim/perks.js xpNext answers them and prices the rest after
 // them, so a 3.8.0 save keeps its hero when 3.9.0 replaces stages 5-16. Written once act 1's windows pass (M2-build §6 item 3). ----
 export const XP_PINS = Object.freeze([425, 493, 572, 663, 3232, 3749, 4349, 5045, 5852, 5679, 6588, 7642, 8864]);
+// 4.0.0 풍차 언덕: the prices after those pins, Lv14→15 to Lv28→29, as 3.9.0 priced them. Stage 13's and 16's rows price Lv20 on and act 4
+// replaces them, and a stage-12 hero already holds Lv20-26, so they are pinned too: stages 1-12 and a 3.9.0 hero keep their level-ups (G5).
+// The first six equal the prices the rows give; past Lv29 the curve grows from the last one, as 3.9.0's did.
+export const XP_PINS_390 = Object.freeze([15315, 9863, 11441, 13272, 15395, 17858, 6389, 7412, 8598, 9973, 11569, 7599, 8815, 10225, 11861]);
 
 const base = fromStrength(TUNING, SPRING_STRENGTH);
 WRITTEN.chapterHpMul.forEach((v, i) => { base.chapterHpMul[i] = v; });
@@ -58,4 +62,4 @@ function applyLeaders(L) {
 }
 applyLeaders(ACT2_LEADERS); applyLeaders(ACT3_LEADERS); applyLeaders(ACT4_LEADERS);
 // The hero's evolution stages and growth (spring/hero.js, 2부's own XP curve) and the pinned prices.
-export const SPRING_TUNING = deepFreeze({ ...base, xpBase: [...SPRING_HERO.xpBase], xpGrowth: SPRING_HERO.xpGrowth, xpPins: [...XP_PINS] });
+export const SPRING_TUNING = deepFreeze({ ...base, xpBase: [...SPRING_HERO.xpBase], xpGrowth: SPRING_HERO.xpGrowth, xpPins: [...XP_PINS, ...XP_PINS_390] });

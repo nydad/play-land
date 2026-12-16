@@ -200,6 +200,18 @@ function buildBasket(p) {
   for(const [x,z,c] of [[-.03,.02,'#ff8fc0'],[.03,-.015,'#ffd84f'],[0,.04,'#ffffff'],[.03,.035,'#c58bff']]) oval(p,c,x,.075,z,.03,.022,.03,5,3);
   rod(p,'#9b6532',[-.06,.06,0],[-.2,.42,.04],.012,.012,4);
 }
+// 4.0.0 풍차 언덕 바람개비 (data/gear.js: 2부 from the stage-15 clear, endless from k97 with 풍차 언덕 built): a paper pinwheel on a stick tucked
+// in at the back, its four vanes facing up round the stick, so one joint turns them all (the stick turns on its own axis, which does not show)
+// and the top-down camera sees the wheel whole. It spins while the hero walks.
+const PINWHEEL_AT=[-.16,.5,-.2];
+function buildPinwheel(p) {
+  rod(p,P.wood,[0,0,0],[0,.56,0],.018,.015,5);
+  for(const [i,c] of ['#ff8fc0','#ffd84f','#7fd0ff','#9be07a'].entries()){
+    const vane=group(p,0,.56,0); vane.rotation.set(-1.2,i*Math.PI/2,0,'YXZ');
+    cutout(vane,c,[[0,0],[.15,.03],[.1,.14]],.015);
+  }
+  oval(p,'#ffffff',0,.57,0,.025,.02,.025,5,3);
+}
 // 3.8.0 봄숲: the gold acorn pin for a player who finished 1부 (ui/hero-looks.js heroPin; the title's veteran card says '목도리에 금빛 도토리 핀').
 // It sits on the scarf's front flap below the knot, which the blue, red and ice scarves all draw at the same spot (scarfCollar's bib): the knot
 // itself is under the head from the game's camera (screenshots at play and wheel zoom), the flap shows, and the level-25 ruff does not reach it.
@@ -307,6 +319,8 @@ function buildHero(){
   }
   parts.basket=joint(body,'basket',...BASKET_AT);
   buildBasket(parts.basket);
+  parts.pinwheel=joint(body,'pinwheel',...PINWHEEL_AT);
+  buildPinwheel(parts.pinwheel);
   parts.acornPin=joint(body,'acornPin',...PIN_AT);
   parts.acornPin.rotation.set(-.2,.28,0);
   buildPin(parts.acornPin);
@@ -319,20 +333,20 @@ function buildHero(){
 const STAGE_PARTS=[[],['scarfRed','scarfRedTail','medal'],['plate','crest'],['cape'],['crown'],['furMantle','furRuff','iceScarf','iceScarfTail'],
   ['acornJewel','halo','aura']];
 const LAST_STAGE=STAGE_PARTS.length-1;
-const HIDDEN=[...STAGE_PARTS.flat(),'muffL','muffR','snowCap','tipGlow','featherPad','bootL','bootR','acornPin','basket'];
+const HIDDEN=[...STAGE_PARTS.flat(),'muffL','muffR','snowCap','tipGlow','featherPad','bootL','bootR','acornPin','basket','pinwheel'];
 export function makeHero(){
   const {root,parts}=instance('hero',buildHero);
   const {body,head,tail,tailPlume:plume,tailTip:tip,scarf}=parts;
   // Every look joint is resolved once; update() only writes scalars on them.
   const stages=STAGE_PARTS.map(names=>names.map(name=>parts[name]));
-  const {scarfBlue,scarfRed:redCollar,scarfRedTail:redTail,medal,plate,cape,capeHem,muffL,muffR,snowCap,tipGlow,iceScarfTail:iceTail,halo,aura,featherPad,bootL,bootR,acornPin,basket:basketJ}=parts;
+  const {scarfBlue,scarfRed:redCollar,scarfRedTail:redTail,medal,plate,cape,capeHem,muffL,muffR,snowCap,tipGlow,iceScarfTail:iceTail,halo,aura,featherPad,bootL,bootR,acornPin,basket:basketJ,pinwheel:wheel}=parts;
   for(const name of HIDDEN) parts[name].scale.setScalar(0);
   // The clocks live on an object: a number held in a closure variable is boxed anew on every write.
   // boots: -1 before the first update, then whether the boots were on (3.8.0).
-  const st={phase:0,clock:0,shown:-1,from:0,age:Infinity,boots:-1,bootsAge:Infinity};
+  const st={phase:0,clock:0,shown:-1,from:0,age:Infinity,boots:-1,bootsAge:Infinity,spin:0};
   // feather: the 깃털 어깨받이 is on (data/gear.js gearAt; view/village.js). boots: the 물장화 (the same), pin: the 1부 acorn pin (3.8.0), basket:
-  // the 꽃 바구니 (3.9.0).
-  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false,feather=false,boots=false,pin=false,basket=false}={}){
+  // the 꽃 바구니 (3.9.0), pinwheel: the 바람개비 (4.0.0).
+  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false,feather=false,boots=false,pin=false,basket=false,pinwheel=false}={}){
     const clock=st.clock=t ?? st.clock+dt;
     const stage=heroStage>LAST_STAGE ? LAST_STAGE : heroStage>0 ? heroStage|0 : 0;
     // A level reached while the hero is on show: the new parts pop on, both arms go up and the hero hops once.
@@ -391,6 +405,8 @@ export function makeHero(){
     bootR.scale.setScalar(shoe);
     acornPin.scale.setScalar(pin ? 1 : 0);
     basketJ.scale.setScalar(basket ? BASKET_SIZE : 0);
+    wheel.scale.setScalar(pinwheel ? 1 : 0);
+    wheel.rotation.y=st.spin=(st.spin+dt*(1.5+run*14))%TAU;
     // Level 29: the halo bobs a little and the motes circle the hero.
     halo.position.y=HALO_Y+.014*idle;
     aura.rotation.y=clock*1.3;

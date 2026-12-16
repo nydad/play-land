@@ -78,13 +78,12 @@ const WINTER = [...new Set([...CHAPTERS.flatMap(ch => [ch.name, ch.intro, ch.cle
   .filter(text => typeof text === 'string' && text))];
 const winterIn = text => [...WINTER.filter(line => text.includes(line)), ...(/겨울/.test(text) ? ['겨울'] : [])];
 
-// 4.0.0: every built stage (1-16; no teaser, the run never waits) and no '대왕 곰' (1부's bear) in any of them. Stage 16 is track (a)'s (봄곰 and
-// the finale): todo until then.
+// 4.0.0: every built stage (1-16; no teaser, the run never waits) and no '대왕 곰' (1부's bear) in any of them (stage 16's leader is 봄곰).
 const BEAR = '대왕 곰';
 test('3.8.0 a 2부 briefing and result say nothing of 1부: every built stage on both boards (4.0.0: 1-15; 16 below)', t => {
   saysNoWinter(t, 1, BUILT - 1);
 });
-test('4.0.0 stage 16\'s briefing and result say nothing of 1부 (track (a) writes 봄곰)', { todo: 'track (a): stage 16 still walks the stand-in 대왕 곰' }, t => {
+test('4.0.0 stage 16\'s briefing and result say nothing of 1부 (봄곰)', t => {
   saysNoWinter(t, BUILT, BUILT);
 });
 function saysNoWinter(t, from, to) {

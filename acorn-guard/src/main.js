@@ -172,7 +172,8 @@ function boot() {
     paused = onTitle = false;
     saves.setRunning(!sim.state.run.practice, slotOf(sim.state));
     document.body.classList.remove('quick-resume');
-    ui.hideTitle();
+    // 4.0.0 봄 잔치: whether the endless forest is open as the run starts (the 2부 festival's last card says whether this run opened it).
+    ui.hideTitle({ endlessOpen: endlessOpen(records(), springRecords()) });
     ui.setPaused(false);
     initView();
     soundSettings();

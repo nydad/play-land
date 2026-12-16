@@ -593,13 +593,37 @@ function basketPickup(p) {
     oval(p,'#ffd84f',x,.46,z,.025,.02,.025,4,2);
   }
 }
+// 4.0.0 풍차 언덕 거북: a low green dome of a shell (a profile, its plates a ring of lighter beads and a pale rim), a round head out front and four
+// stubby legs. Shelled (turtle_shell) the head and legs are drawn in: the dome alone, a little lower. Coarse (≤ 300 vertices a pose, as the otter).
+function turtle(p,shelled=false) {
+  const shell='#4f7d3a', plate='#7fae55', rim='#d9c98a', skin='#8fae6a', low=(c,x,y,z,w,h,d)=>oval(p,c,x,y,z,w,h,d,5,2);
+  const y=shelled ? -.06 : 0;
+  profile(p,shell,0,.12+y,0,[[.44,0],[.42,.12],[.33,.27],[.17,.36],[0,.38]],8);
+  profile(p,rim,0,.08+y,0,[[.4,0],[.46,.03],[.44,.07]],8);
+  for(let i=0;i<4;i++){ const a=(i+.5)*TAU/4; low(plate,Math.sin(a)*.22,.42+y,Math.cos(a)*.22,.1,.03,.1); }
+  low(plate,0,.5+y,0,.1,.03,.1);
+  if (shelled) return;
+  oval(p,skin,0,.24,.5,.15,.13,.16,6,3);
+  face(p,.08,.29,.61,.035);
+  for(const s of sides) for(const z of [.26,-.26]) low(skin,s*.3,.08,z,.09,.08,.1);
+}
+// 4.0.0 풍차 언덕: the 바람개비 the 큰뿔 사슴 leaves on its spot at its exit (view/enemies.js), a paper pinwheel of four colours on a stick.
+function pinwheelPickup(p) {
+  rod(p,P.wood,[0,0,0],[0,.72,0],.028,.024,5);
+  const wheel=group(p,0,.74,.05);
+  for(const [i,c] of ['#ff8fc0','#ffd84f','#7fd0ff','#9be07a'].entries()){
+    const vane=group(wheel); vane.rotation.z=i*Math.PI/2;
+    cutout(vane,c,[[0,0],[.26,.04],[.18,.24]],.02);
+  }
+  oval(wheel,'#ffffff',0,0,.03,.035,.035,.03,6,3);
+}
 // The tree frog's throat sac, a white ball (radius .5, centred at (0,.5,0)) the view tints with the colour of the tower family it last took on.
 function frogSac(p) { oval(p,'#ffffff',0,.5,0,.5,.5,.5,10,5); }
 const models={mouse,weasel,ant,hare,skunk,bat:p=>bat(p,false),bat_down:p=>bat(p,true),soldierAnt:p=>ant(p,true),snail:p=>snail(p,false),snail_cracked:p=>snail(p,true),raccoon,mole,mound,crow,caterpillar,butterfly,glider:p=>glider(p,false),glider_spread:p=>glider(p,true),beetle,hedgehog:p=>hedgehog(p,false),hedgehog_ball:p=>hedgehog(p,true),ladybug,toad,
-  dungBeetle,snowball,worm,waterDeer,badger,treeFrog,frogSac,swallow,otter,bootsPickup,featherPickup,salamander,basketPickup};
+  dungBeetle,snowball,worm,waterDeer,badger,treeFrog,frogSac,swallow,otter,bootsPickup,featherPickup,salamander,basketPickup,turtle:p=>turtle(p,false),turtle_shell:p=>turtle(p,true),pinwheelPickup};
 // Body radii exclude long tails, outstretched wings and digging claws.
 const bodyRadius={hare:.46,skunk:.5,bat:.3,bat_down:.3,mouse:.50,weasel:.53,ant:.31,soldierAnt:.40,snail:.49,snail_cracked:.49,raccoon:.50,mole:.46,mound:.46,crow:.43,caterpillar:.47,butterfly:.32,glider:.44,glider_spread:.44,beetle:.48,hedgehog:.49,hedgehog_ball:.42,ladybug:.36,toad:.47,
-  dungBeetle:.45,snowball:.5,worm:.45,waterDeer:.5,badger:.5,treeFrog:.4,frogSac:.5,swallow:.42,otter:.5,bootsPickup:.4,featherPickup:.4,salamander:.42,basketPickup:.4};
+  dungBeetle:.45,snowball:.5,worm:.45,waterDeer:.5,badger:.5,treeFrog:.4,frogSac:.5,swallow:.42,otter:.5,bootsPickup:.4,featherPickup:.4,salamander:.42,basketPickup:.4,turtle:.46,turtle_shell:.46,pinwheelPickup:.4};
 function buildEnemyGeometry(type) {
   const p=group();
   if(!Object.hasOwn(models,type)) throw new RangeError('Unknown forest animal '+type);

@@ -11,7 +11,7 @@ import { evolveNotice, HERO_LOOKS, SPRING_LOOKS, GEAR_LOOKS, gearNotice, gearBot
 // 3.1.3 hero looks (docs/CONTENT-3.2.md section 2): the hero is one skinned mesh on one material, so the looks are parts on
 // extra joints of that mesh that makeHero().update shows or hides by joint scale, with nothing created per frame.
 const LOOK_JOINTS=['scarfBlue','scarfRed','scarfRedTail','medal','plate','crest','cape','capeHem','crown','snowCap','muffL','muffR','tipGlow',
-  'furMantle','furRuff','iceScarf','iceScarfTail','acornJewel','halo','aura','featherPad','bootL','bootR','acornPin'];
+  'furMantle','furRuff','iceScarf','iceScarfTail','acornJewel','halo','aura','featherPad','bootL','bootR','acornPin','pinwheel'];
 // Which hero stage (0 to 6 at levels 1, 5, 10, 15, 20, 25, 29) shows which joint (3.2.0: the stage 5 and 6 looks). The red scarf pair is
 // the stage 1 to 4 look: from stage 5 the ice scarf takes its place.
 const FROM_STAGE={scarfRed:1,scarfRedTail:1,medal:1,plate:2,crest:2,cape:3,capeHem:3,crown:4,furMantle:5,furRuff:5,iceScarf:5,iceScarfTail:5,acornJewel:6,halo:6,aura:6};

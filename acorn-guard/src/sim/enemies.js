@@ -13,7 +13,7 @@ import { ZONE } from '../data/zones.js';
 import { resinAt, inResin, shallowsAt, inShallows, flowerAt, bushOf } from './zones.js';
 import { slowFor } from './combat.js';
 import { beatOf } from './phase.js';
-import { BREAK } from '../data/bars.js';
+import { BARS, BREAK } from '../data/bars.js';
 
 // v3.1.7 the ant king's pheromone and the hedgehog king's curl read these numbers from the species' own ability rows (data/enemies.js).
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
@@ -21,9 +21,14 @@ const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.abili
 const WIND=ENEMIES.eagle.ability.wind;
 // 3.9.0 꽃밭: the salamander's slime (pieces on c.slime; a body on one walks ×SLIME.speed while m.slimeT lasts) and a piece's reach (m).
 const SLIME=ENEMIES.salamander.ability.slime, SLIME_R=0.6;
+// 4.0.0 풍차 언덕: the 거북's shell and flip (turtleTick), the 큰뿔 사슴's charge (stag), the 봄곰's howl (2부 stage 16: BARS.bear.story).
+const SHELL=ENEMIES.turtle.ability.shell, HOWL=BARS.bear.story.howl;
 // What a body takes of a hit (a multiplier before armour): 20% less near the ant king (its ants), and only the lightning's full strength
-// through a curled hedgehog king. The caller asks only when m.pher or m.curl is set.
-export const guardOf=(m,p)=>(m.pher>0 ? PHER.auraGuard : 1)*(m.curl && p.dtype!=='elec' ? CURL.curlGuard : 1);
+// through a curled hedgehog king. The caller asks only when m.pher or m.curl is set. 4.0.0 풍차 언덕: or m.shell (a 거북 in its shell takes
+// `shell.guard` of a hit, but not of venom, fire or its `pass` families) or m.take (a flipped 거북, a fallen or slipped 큰뿔 사슴 takes
+// m.takeMul times a hit while it lasts). 1부 bodies never carry either.
+export const guardOf=(m,p)=>(m.pher>0 ? PHER.auraGuard : 1)*(m.curl && p.dtype!=='elec' ? CURL.curlGuard : 1)*
+  (m.shell>0 && p.by!=='dot' && p.by!=='fire' && !SHELL.pass.includes(p.dtype) ? SHELL.guard : 1)*(m.take>0 ? m.takeMul : 1);
 // Is tower t inside one of the owl's dark circles (a zone is `remaining` s from falling, then holds `left` s)? hud.darkness is not saved and goes
 // with the owl; a tower's reach is cut there (combat.act).
 export function darkened(c,t) {
@@ -491,10 +496,13 @@ export function moveEnemies(c) {
   let healerCount=0, healedCount=0, needsSweep=false, modWave=-1, modRush=1, modRoar=1, modSlot=-1;
   // 대장의 함성 (v3.2.0, ROAR): the waves of the leaders that are alive and have not reached the door (a look-alike has no HUD record).
   roaring.length=0; hudWaves.length=0;
+  // 4.0.0 봄 잔치: while a 봄곰's howl lasts (its m.howl, howl), every other animal walks HOWL.pace times as fast.
+  let howling=1;
   for (const hud of c.s.bosses) {
     const leader=c.enemyById.get(hud.id), alive=!!leader && leader.hp>0 && leader.d<c.mob.get(leader).route.length;
     hudWaves.push(alive ? leader.wave : -1);
     if (alive && !roaring.includes(leader.wave)) roaring.push(leader.wave);
+    if (alive && leader.type==='bear') { const n=c.mob.get(leader); if (n.howl>0) { n.howl=dec(n.howl,DT); howling=HOWL.pace; } }
   }
   roared.length=roaring.length; roared.fill(0);
   // 3.7.0 솔숲 송진 (sim/zones.js): the spots of the board on show, read once a tick (null outside a resin zone). 3.8.0: and the 여울 bands.
@@ -620,6 +628,11 @@ export function moveEnemies(c) {
       if (i>=0 && !((m.bushSeen ?? 0)>>i&1)) { m.bushSeen=(m.bushSeen ?? 0)|1<<i; waitAtBush(c,e,m,i,flower.spots[i].x,flower.spots[i].z,flower.beats[i]); }
     }
     if (m.bushWait>0) speed=0;
+    // 4.0.0 풍차 언덕: a 거북 in its shell or on its back stands (turtleTick); a 큰뿔 사슴 stands in its warning, a fall or a slip and runs its charge
+    // at charge.pace (stag). The 봄곰's howl quickens every other animal.
+    if (e.type==='turtle') { if (turtleTick(c,e,m,a)) speed=0; }
+    else if (e.type==='stag') speed*=m.warnT>0 || m.downT>0 ? 0 : m.runTo>0 ? a.ability.charge.pace : 1;
+    if (howling>1 && !e.boss) speed*=howling;
     let boost=m.enrage || m.charge>0 ? a.ability.speedMul : 1;
     const own=boost;
     if (e.boss && m.hud) boost=lastStand(c,e,m,boost,speed*speedMul*Math.max(1,modRush)*m.bossPace*own);
@@ -798,6 +811,7 @@ export function abilities(c) {
       }
       if (m.timer2>=a.summonEvery-1e-9) { m.timer2=0; summon(c,e,a); }
     } else if (e.type==='bear') {
+      howl(c,e,m);
       if (m.timer>=a.roarEvery-1e-9) { m.timer=0; warnStun(c,e,a.roarRadius); }
       warnBurial(c,e,hud,a.slamEvery-m.timer2,Infinity,a.slamCount);
       if (m.timer2>=a.slamEvery-1e-9) {
@@ -812,6 +826,7 @@ export function abilities(c) {
     else if (e.type==='eagle') eagle(c,e,hud,a,m);
     else if (e.type==='otterking') otterking(c,e,hud,a,m);
     else if (e.type==='mantis') mantis(c,e,hud,a,m);
+    else if (e.type==='stag') stag(c,e,a,m);
   }
 }
 // The marked towers stop `dur` s (the acid's burn, the thorns' sting): the same marks as a burial, a stun at the impact.
@@ -1014,4 +1029,81 @@ export function removeEnemy(c,e) {
   else c.grid.remove(e);
   c.enemyById.delete(e.id); c.waveById.get(e.wave).alive--; c.mob.get(e).dead=true;
   if (e.boss && !e.decoy) c.s.bosses.splice(c.s.bosses.findIndex(b=>b.id===e.id),1);
+}
+// 4.0.0 풍차 언덕 거북 (docs/SEQUEL.md F4, M4-build §3.a.2): what it lost over the last `shell.window` s sits in two half-window buckets (m.lossNow,
+// m.lossPast: no allocation). At `shell.lose` of its health, not resting, it hides in its shell for `shell.time` s (status 'shell'; hits × `shell.guard`
+// but venom, fire and the `pass` families: guardOf), then cannot for `shell.rest` s. A leaf trap or a log on the shell flips it (flipTurtle). The first
+// shell of a run is told (guests.tell: GUEST_RULES.turtle). True while it stands (in its shell or on its back). A function of the tick: no draw.
+function turtleTick(c,e,m,a) {
+  const sh=a.ability.shell;
+  if (m.take>0) m.take=dec(m.take,DT);
+  if (m.flipT>0) {
+    if ((m.flipT=dec(m.flipT,DT))) return true;
+    e.flipped=false; m.shellRest=sh.rest; m.lastHp=e.hp;
+    return false;
+  }
+  if (m.shell>0) {
+    if ((m.shell=dec(m.shell,DT))) return true;
+    e.shelled=false; status(c,e,'shell',false); m.shellRest=sh.rest; m.lastHp=e.hp;
+    return false;
+  }
+  if (m.shellRest>0) m.shellRest=dec(m.shellRest,DT);
+  const lost=Math.max(0,(m.lastHp ?? e.maxHp)-e.hp);
+  m.lastHp=e.hp; m.lossNow=(m.lossNow ?? 0)+lost; m.lossT=(m.lossT ?? 0)+DT;
+  if (m.lossT>=sh.window/2-1e-9) { m.lossPast=m.lossNow; m.lossNow=0; m.lossT=0; }
+  if (m.shellRest>0 || !(e.hp>0) || m.lossNow+(m.lossPast ?? 0)<sh.lose*e.maxHp-1e-9) return false;
+  m.shell=sh.time; m.lossNow=m.lossPast=0; e.shelled=true;
+  status(c,e,'shell',true); tell(c,'turtle');
+  return true;
+}
+// A leaf trap's pop (dtype 'spring') or a log on a 거북 in its shell (combat.hit, before the hit lands): the shell ends and it lies on its back
+// `flip.time` s, bare (its armour counts nothing) and taking `flip.take` times every hit (m.take: guardOf), the hit that flipped it too.
+export function flipTurtle(c,e,m) {
+  const f=m.species.ability.flip;
+  m.shell=0; e.shelled=false; status(c,e,'shell',false);
+  m.flipT=f.time; m.take=f.time; m.takeMul=f.take; e.flipped=true;
+  if (!(e.bare>0)) status(c,e,'bare',true);
+  e.bare=Math.max(e.bare,f.time);
+}
+// 4.0.0 풍차 언덕 큰뿔 사슴 (docs/SEQUEL.md F4-F6, M4-build §3.a.3): a charge every `charge.every[beat]` s (sim/phase.js beatOf: its bar's segment; a
+// visit's always 1). It lowers its horns and stands `warn` s (bossAbility 'horns'; bossCue 'charge' over the `run` m ahead), then runs those metres at
+// × `pace` (moveEnemies). A log or the ult in the warning or the run puts it down (stagDown, combat.hit); a run due while it stands in live honey
+// slips instead (`slip`: bossAbility 'slip', no run); frozen or stunned when the run is due, it is put off STAG_RETRY s. m.timer counts from the
+// last charge's end. A function of the tick: no draw.
+const STAG_RETRY=1;
+function stag(c,e,a,m) {
+  const v=a.charge;
+  if (m.take>0) m.take=dec(m.take,DT);
+  if (m.downT>0) { if (!(m.downT=dec(m.downT,DT))) { e.down=false; m.timer=0; } return; }
+  if (m.runTo>0) { if (e.d>=Math.min(m.runTo,m.route.length)-1e-9) { m.runTo=0; e.charging=false; m.timer=0; } return; }
+  if (m.warnT>0) {
+    if ((m.warnT=dec(m.warnT,DT))) return;
+    e.horns=false;
+    if (inHoney(c,e)) { lieDown(e,m,a.slip); bossEvent(c,e,'slip',0); return; }
+    if (e.frozen || e.stunned) { m.timer=v.every[beatOf(c,e)]-STAG_RETRY; return; }
+    m.runTo=e.d+v.run; e.charging=true;
+    return;
+  }
+  if (m.timer<v.every[beatOf(c,e)]-1e-9) return;
+  m.timer=0; m.warnT=v.warn; e.horns=true;
+  bossEvent(c,e,'horns',0); e.abilityT=v.warn;
+  c.emit('bossCue',{id:e.id,kind:'charge',path:e.pathId,d0:e.d,d1:Math.min(m.route.length,e.d+v.run),t:v.warn});
+}
+// Down for `row.time` s (moveEnemies stands it), taking `row.take` times every hit meanwhile (guardOf).
+function lieDown(e,m,row) { m.downT=row.time; m.take=row.time; m.takeMul=row.take; e.down=true; }
+// A log or the ult (combat.hit, before the hit lands) on a 큰뿔 사슴 in its warning or its run: the charge ends and it falls (bossAbility 'down': the
+// view's '콰당!'), the hit that felled it taking `down.take` too.
+export function stagDown(c,e,m) {
+  if (!(m.warnT>0 || m.runTo>0)) return;
+  m.warnT=0; m.runTo=0; e.horns=e.charging=false;
+  lieDown(e,m,m.species.ability.down); m.timer=0;
+  bossEvent(c,e,'down',0);
+}
+// 4.0.0 봄 잔치 (M4-build §3.a.4): at its first break in a 2부 stage (sim/phase.js storyPhases: e.phase) the 봄곰 howls (bossAbility 'howl'): for
+// `howl.time` s every other animal walks `howl.pace` times as fast (moveEnemies counts its m.howl down). Once a fight; 1부 and the endless forest
+// never (c.rules.bars, story mode: the bars' own test).
+function howl(c,e,m) {
+  if (m.howled || !((e.phase ?? 0)>=1) || c.s.mode!=='story' || !c.rules?.bars) return;
+  m.howled=true; m.howl=HOWL.time;
+  bossEvent(c,e,'howl',0);
 }

@@ -1,5 +1,5 @@
 import {ENEMIES} from '../data/enemies.js';
-import {STORY,LEADER_RULES,HUNT,bearRule} from '../data/text.js';
+import {STORY,LEADER_RULES,HUNT,bearRule,enemyName} from '../data/text.js';
 import {el,flag,label,number,visible} from './dom.js';
 import {icon} from './icons.js';
 import {DISABLE_LOOK,leaderLook,lookOf} from '../view/disable-looks.js';
@@ -167,6 +167,9 @@ export function makeBossHud(banner,pill,list) {
   // 3.6.0: the compact line's health readout (leaderHp), beside its bar; null on a page built without it.
   const pillNum=pill.querySelector('.ag-boss-num');
   let pillHp=NaN;
+  // 4.0.0 봄 잔치: the state last shown, so a leader's name follows its campaign (text.js enemyName: 2부's 봄곰).
+  let viewed=null;
+  const nameOf=type=>enemyName(type,viewed,ENEMIES[type].name);
   const rows=[];
   for(const node of list?.children ?? []) {
     const track=node.querySelector('.ag-meter');
@@ -204,7 +207,7 @@ export function makeBossHud(banner,pill,list) {
   function bindRow(row,r,lead,more) {
     const state=r.how ? (r.swift ? QUICK_BEAT : LEADER_BEAT[r.how]) : r.stand>0 ? standWord(r.stand) : r.roar>0 ? '함성' : '';
     if(row.type!==r.type) {row.type=r.type;row.art.innerHTML=icon(r.type);}
-    label(row.name,ENEMIES[r.type].name+(more>0 ? ' 외 '+more : ''));
+    label(row.name,nameOf(r.type)+(more>0 ? ' 외 '+more : ''));
     label(row.state,state);
     fineBar(row.fill,r.how==='down' ? 0 : r.frac);
     row.race.show(r.type,r.road,r.hunt,r.bar);
@@ -220,13 +223,14 @@ export function makeBossHud(banner,pill,list) {
       row.id=r.id;row.hp=r.hp;row.max=r.maxHp;row.roar=r.roar;
       const now=leaderHp(r.hp);
       if(health && row.num) label(row.num,now);
-      const tip=ENEMIES[r.type].name+' · '+now+'/'+leaderHp(r.maxHp)+(r.roar>0 ? ' · '+LEADER_RULES.roar : '');
+      const tip=nameOf(r.type)+' · '+now+'/'+leaderHp(r.maxHp)+(r.roar>0 ? ' · '+LEADER_RULES.roar : '');
       if(tip!==row.tip) {row.tip=tip;row.node.title=tip;}
     }
     visible(row.node,true);
   }
   function update(s,dt) {
     if(s.phase==='lost' || s.phase==='victory') {clear();return;}
+    viewed=s;
     tick++;
     const cool=dt>0 ? Math.exp(-dt/LEADER_HEAT.tau) : 1;
     if(held>0) {if(Number.isFinite(heldAt)) held=Math.max(0,held-Math.max(0,s.t-heldAt));heldAt=s.t;}
@@ -280,7 +284,7 @@ export function makeBossHud(banner,pill,list) {
     }
     for(let i=k;i<rows.length;i++) visible(rows[i].node,false);
     if(!lead) return;
-    const who=ENEMIES[lead.type].name;
+    const who=nameOf(lead.type);
     if(last!==lead.type) {last=lead.type;banner.firstChild.innerHTML=icon(last);label(title,who);}
     // v3.1.2: the banner wears the colour of what the boss is about to do (its stun circle, or the burial it marked).
     const look=lookOf(lead.type,lead.burying?'bury':warning?.left!==undefined?'dark':'stun');
@@ -291,7 +295,7 @@ export function makeBossHud(banner,pill,list) {
     // 3.6.0 빠른 사냥: a leader that leaves marks comes in saying the quick rule (QUICK_RULE) over the bar that shows its gold notch, while the
     // chance is open; the bear keeps its own rule, and the leak rule stays in the to-do lines (ui/index.js shows the line the card does not).
     if(prominent) label(rule,warning ? (lead.straw?'허수아비가 대신 맞아요':sting?'표시된 '+look.name+' 초소가 '+look.verb+'!':burying?'표시된 '+look.name+' 초소 곁으로!':look.name+' 원 안의 초소가 '+look.verb+'!')+' · '+Math.max(1,Math.ceil(warning.remaining-1e-9))+'초 남았어요' :
-      lead.type==='bear'?bearRule(s.mode):quickOpen(lead.hunt,lead.road)?QUICK_RULE:STORY.bossRule);
+      lead.type==='bear'?bearRule(s.mode,s):quickOpen(lead.hunt,lead.road)?QUICK_RULE:STORY.bossRule);
     // 3.2.0: the pill says what the leader is doing in its last stand ("준비!" while it braces, "질주!" while it runs) in place of the count.
     const stand=lead.stand>0,total=alive.length;
     label(name,who+(stand?' '+standWord(lead.stand):''));

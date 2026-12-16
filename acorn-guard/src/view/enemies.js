@@ -88,6 +88,8 @@ function variant(e, t = 0) {
   if (e.flying && e.type === 'glider') return 'glider_spread';
   if (e.rolling && e.type === 'hedgehog') return 'hedgehog_ball';
   if (e.type === 'snail' && (e.armor === 0 || e.hp / e.maxHp < 0.5)) return 'snail_cracked';
+  // 4.0.0 풍차 언덕: a 거북 in its shell draws the dome alone (a flipped one is its whole body on its back: the belly pose).
+  if (e.shelled && e.type === 'turtle') return 'turtle_shell';
   return e.type;
 }
 // The ant and the soldier ant (v3.1.6) march shoulder to shoulder: their own lanes, hop and pace, and a smaller art scale.
@@ -171,7 +173,7 @@ export const HELD_MAX = 1.5;
 // 깃털 어깨받이 drops to the ground under it (`pickup`: the model the gear leaves, by the stage row's gear). 3.9.0 꽃밭: the stage-12 꽃사마귀
 // 여왕 takes its acorns the same way and ducks into the flowers in a burst of petals (`petal`), leaving the 꽃 바구니.
 export const EXIT = Object.freeze({ acorns: 0.6, count: 6, gap: 0.09, dive: 1.2, sink: 0.4, water: 0x8fd4f2, boots: 1.5, climb: 0.9, rise: 9,
-  feathers: 0xf4f1ea, petal: 0xff9fcf, pickup: Object.freeze({ boots: 'bootsPickup', feather: 'featherPickup', basket: 'basketPickup' }) });
+  feathers: 0xf4f1ea, petal: 0xff9fcf, pickup: Object.freeze({ boots: 'bootsPickup', feather: 'featherPickup', basket: 'basketPickup', pinwheel: 'pinwheelPickup' }) });
 const flyer = type => ENEMIES[type]?.traits?.includes('flying') === true;
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
@@ -575,7 +577,8 @@ export class Enemies {
     p.speed = e.stunned || e.frozen ? 0 : (ENEMIES[e.type]?.speed ?? 1);
     // The owl's night hunt (e.high) is a pose of its own while it lasts.
     // 3.2.0: a leader in its last stand's run (hud.stand 2) runs in the charge pose for all six seconds, not only the 1.2 s its event shows.
-    p.ability = e.high ? 'hunt' : this.sprinting ? 'charge' : e.ability;
+    // 4.0.0 the 큰뿔 사슴: horns low through the warning and the run, on its side while it is down.
+    p.ability = e.high ? 'hunt' : this.sprinting ? 'charge' : e.down ? 'down' : e.horns || e.charging ? 'charge' : e.ability;
     p.abilityT = e.abilityT;
     p.hpFrac = hp;
     p.flying = e.flying;
@@ -773,7 +776,7 @@ export class Enemies {
         rz = roll + (held ? held.rz : 0) + (glued ? 0.14 * Math.sin(t * 7 + e.id) * motion : 0);
       // v2.1 leaf trap: popped animals hop and somersault; a flipped one lands on its back and stays belly-up
       // while it is stopped and bare.
-      const toss = fly ? null : this.hopPhase(e.id), belly = toss === null && e.bare > 0 && e.stunned > 0;
+      const toss = fly ? null : this.hopPhase(e.id), belly = toss === null && ((e.bare > 0 && e.stunned > 0) || e.flipped);
       if (toss !== null) {
         y += 0.9 * 4 * toss * (1 - toss);
         rx += Math.PI * toss * (e.bare > 0 ? 1 : 2);
@@ -1010,6 +1013,8 @@ export class Enemies {
     if (d.age >= EXIT.dive && !d.dived) {
       d.dived = true;
       if (d.type === 'mantis') this.petals(d.x, d.z, d.y);
+      // 4.0.0 the 큰뿔 사슴 bounds off into the hill's grass: leaves and a pale ring.
+      else if (d.type === 'stag') { this.fx.burst('leaf', d.x, d.y + 0.6, d.z, 14, 0x9bc46a, 2.2); this.fx.ring(d.x, d.z, 2.6, 0xe8d6a8, 0.5, 0.8); }
       else this.leave(d.type, d.x, d.z, ground, d.y);
       const b = this.boots;
       b.x = d.x; b.z = d.z; b.y = ground; b.live = true; b.age = 0; b.model = EXIT.pickup[this.gear] ?? 'bootsPickup';

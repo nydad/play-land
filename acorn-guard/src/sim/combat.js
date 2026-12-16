@@ -1,6 +1,6 @@
 import { BOOMERANG, DAMAGE, DIFFICULTY, DT, FIRE, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER, GROUNDED } from '../data/constants.js';
 import { towerMemory } from './towers.js';
-import { addSlow, status, thresholds, waveHp, guardOf, darkened, splitWorm, leaderShare, holdWind, washSlime, holdable, waitAtBush } from './enemies.js';
+import { addSlow, status, thresholds, waveHp, guardOf, darkened, splitWorm, leaderShare, holdWind, washSlime, holdable, waitAtBush, flipTurtle, stagDown } from './enemies.js';
 import { spray, muskRate } from './musk.js';
 import { guardMul, learn, tell, soak } from './guests.js';
 import { omenFx } from './omen.js';
@@ -165,6 +165,10 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v2.1 black tier: the first hit on a shielded animal does nothing but break the shield.
   if (e.shield) { e.shield=false; e.hitT=0; c.emit('shieldBreak',{id:e.id,x:e.x,z:e.z,...p.contact}); return; }
   const m=c.mob.get(e), table=DAMAGE[p.dtype];
+  // 4.0.0 풍차 언덕 (sim/enemies.js): a leaf trap's pop flips a 거북 and a log flips one in its shell; a log or the ult fells a 큰뿔 사슴 in its charge's
+  // warning or run. Before the hit, so the hit that does it lands at the new take (guardOf).
+  if (e.type==='turtle' && (p.dtype==='spring' || (p.by==='log' && m.shell>0))) flipTurtle(c,e,m);
+  else if (e.type==='stag' && (p.by==='log' || p.by==='ult')) stagDown(c,e,m);
   // v3.0.7 pairings (SYNERGY): wet animals take more lightning, frozen ones more cannon fire.
   const shock=e.wet && p.dtype==='elec', shatter=e.frozen && p.dtype==='blast';
   // 3.6.0 대장 사냥 표식: the endless forest's marks join the 보스 사냥꾼 card's term on every hit a leader takes, read at the hit (sim/hunt.js markBonus),
@@ -186,7 +190,7 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   // v3.1.7: the ant king's ants and a curled hedgehog king take a share of every hit (enemies.guardOf).
   // v3.1.8 방벽: a steel-ringed elite takes AFFIXES.barrier.take of its first AFFIXES.barrier.hits hits (a venom tick is not a hit).
   const steel=m.barrier>0 && p.by!=='dot' ? (m.barrier--, AFFIXES.barrier.take) : 1;
-  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl ? guardOf(m,p) : 1)*steel;
+  const raw=base*(p.crit?STATUS.critMul:1)*(1+vuln)*affinity*prey*(m.pher>0 || m.curl || m.shell>0 || m.take>0 ? guardOf(m,p) : 1)*steel;
   // Third round: say it once per tower family and animal when the matchup leaves little.
   if (affinity<=STATUS.resistNote && p.by==='tower') {
     const seen=(c.resistSeen??={})[p.family]??=new Set();
@@ -1101,6 +1105,8 @@ export function honeyPools(c) {
   if (gear.feather && !c.featherTold) { c.featherTold=true; c.emit('gearGain',{id:'feather'}); }
   if (gear.boots && !c.bootsTold) { c.bootsTold=true; c.emit('gearGain',{id:'boots'}); }
   if (gear.basket && !c.basketTold) { c.basketTold=true; c.emit('gearGain',{id:'basket'}); }
+  // 4.0.0 바람개비 (2부 from the stage-15 clear, endless from k97): told the same way (its rule is the hero's walk, sim/towers.js moveHero).
+  if (gear.pinwheel && !c.pinwheelTold) { c.pinwheelTold=true; c.emit('gearGain',{id:'pinwheel'}); }
   const pools=c.s.pools;
   if (!pools?.length) return;
   let keep=0;

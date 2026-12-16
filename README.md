@@ -1,6 +1,6 @@
 # play land
 
-브라우저에서 바로 하는 게임 모음이다. 첫 화면(허브)에서 게임을 고른다. 폰에서는 'play land' 앱 하나로 깔리고, 한 번 열고 나면 인터넷 없이도 두 게임을 한다.
+브라우저에서 바로 하는 게임 모음이다. 첫 화면(허브)에서 게임을 고른다. 폰에서는 'play land' 앱 하나로 깔리고, 한 번 열고 나면 인터넷 없이도 세 게임을 한다.
 
 - 도토리 수비대 v3.1.0. 두 허브와 단독판에서 같은 빌드를 제공한다(Firebase 두 곳은 로그인한 PC에서 따로 올린다). [GitHub Pages 허브](https://nydad.github.io/play-land/) · [Firebase 허브](https://play-land.web.app/) · [도토리 수비대 단독판](https://acorn-defense.web.app/)
 - 안드로이드 APK: <https://nydad.github.io/play-land/apk/play-land.apk> (허브의 설치 칸에 링크가 있다)
@@ -9,6 +9,7 @@
 | --- | --- | --- | --- |
 | 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.9부터 스무 스테이지·120웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
+| 슝달 썰매 (Swoosh Otter) | [swoosh-otter/](swoosh-otter/) | 꼬마 수달 슝달이가 배썰매로 솔숲 언덕·얼음 호수·지붕 마을·오로라 고개를 지나 눈꽃 축제까지 미끄러지는 3D 썰매 러너. 스무 스테이지와 끝없는 비탈 | <https://nydad.github.io/play-land/swoosh-otter/> |
 
 게임 하나를 띄우고 고치는 법은 각 폴더의 README에 있다. 게임마다 빌드·검사·배포(Firebase, APK)는 그 폴더 안에서 따로 한다. 참치랜드라면(도토리 수비대는 `cd acorn-guard`):
 
@@ -20,12 +21,12 @@ npm run dev
 
 ## 사이트(play land) 만들기
 
-GitHub Pages와 Firebase 허브에 올리는 것은 [hub/](hub/)가 만드는 `site-dist/` 폴더 하나다. 각 허브에서 두 게임이 서비스 워커 하나, 매니페스트 하나를 함께 쓴다.
+GitHub Pages와 Firebase 허브에 올리는 것은 [hub/](hub/)가 만드는 `site-dist/` 폴더 하나다. 각 허브에서 세 게임이 서비스 워커 하나, 매니페스트 하나를 함께 쓴다.
 
 ```bash
-(cd acorn-guard && npm ci) && (cd tuna-land && npm ci)   # 게임 패키지(한 번)
+(cd acorn-guard && npm ci) && (cd tuna-land && npm ci) && (cd swoosh-otter && npm ci)   # 게임 패키지(한 번)
 cd hub
-npm run site                                # 두 게임을 사이트용으로 빌드하고 ../site-dist/를 만든다
+npm run site                                # 세 게임을 사이트용으로 빌드하고 ../site-dist/를 만든다
 npm ci && npx playwright install chromium   # 검사용 Playwright(한 번)
 npm test                                    # site-dist/를 /play-land/ 아래로 띄워 브라우저로 검사(포트 5303)
 ```
@@ -37,7 +38,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 | `index.html`, `hub.css`, `hub.js` | 허브: 게임 카드(간판, 이름, 한 줄, 버전, 플레이 단추)와 앱 설치 칸. 페이지는 `hub.css?v=…`, `hub.js?v=…`처럼 내용 해시를 붙여 부른다 |
 | `manifest.webmanifest`, `icon.svg`, `icon-*.png`, `apple-touch-icon.png` | 'play land' 앱(`display: standalone`, 범위 `./`) |
 | `sw.js` | 사이트의 서비스 워커 하나(캐시 `play-land-v1`). 첫 줄의 `build …`는 받아 두는 파일 전체의 해시다 |
-| `acorn-guard/`, `tuna-land/` | 사이트용 게임 빌드(`PLAY_LAND_SITE=1`). 페이지가 허브의 매니페스트를 가리키고, 메뉴에 `← play land` 단추가 있다 |
+| `acorn-guard/`, `tuna-land/`, `swoosh-otter/` | 사이트용 게임 빌드(`PLAY_LAND_SITE=1`). 페이지가 허브의 매니페스트를 가리키고, 메뉴에 `← play land` 단추가 있다 |
 | `acorn-guard/sw.js` | v2.0이 깔아 둔 게임 전용 서비스 워커를 물리는 사본(`hub/acorn-guard-sw.js`) |
 | `apk/` | APK 파일(있을 때만) |
 | `.nojekyll` | Jekyll 끄기 |
@@ -50,10 +51,10 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 
 ## 안드로이드 앱(play land APK)
 
-허브와 두 게임을 [Capacitor](https://capacitorjs.com/) 7로 감싼 앱 하나다. 앱 ID `io.github.nydad.playland`, 이름 'play land', 최소 Android 6.0(API 23), 대상 API 35. 파일이 모두 폰 안에 있어 처음부터 인터넷 없이 돈다. 프로젝트는 [hub/android/](hub/android/)이고, 도토리 수비대 단독 APK(`acorn-guard/android/`)와 같은 방식으로 git에 올린다(빌드 결과, `local.properties`, 서명 키는 올리지 않는다).
+허브와 세 게임을 [Capacitor](https://capacitorjs.com/) 7로 감싼 앱 하나다. 앱 ID `io.github.nydad.playland`, 이름 'play land', 최소 Android 6.0(API 23), 대상 API 35. 파일이 모두 폰 안에 있어 처음부터 인터넷 없이 돈다. 프로젝트는 [hub/android/](hub/android/)이고, 도토리 수비대 단독 APK(`acorn-guard/android/`)와 같은 방식으로 git에 올린다(빌드 결과, `local.properties`, 서명 키는 올리지 않는다).
 
 ```bash
-(cd acorn-guard && npm ci) && (cd tuna-land && npm ci)   # 게임 패키지(한 번)
+(cd acorn-guard && npm ci) && (cd tuna-land && npm ci) && (cd swoosh-otter && npm ci)   # 게임 패키지(한 번)
 cd hub
 npm ci                    # Capacitor 7.6.11, Playwright(한 번)
 npm run apk               # 앱용 빌드(app-dist/) → cap sync android → gradlew assembleRelease → apk/play-land.apk
@@ -71,14 +72,14 @@ npm run app && npm run test:app   # 앱용 빌드를 앱의 웹뷰처럼(https:/
 
 앱에서 달라지는 것:
 
-- 앱의 웹 파일(`app-dist/`, `npm run app`)은 사이트와 같되 `apk/`, 서비스 워커(`sw.js`), `.nojekyll`, 링크 미리보기 그림(`og.jpg`)이 없다. 앱 안의 서버가 확장자 없는 주소(`./acorn-guard/`)에 허브의 `index.html`을 주기 때문에, 허브의 카드는 `./acorn-guard/index.html`, `./tuna-land/index.html`을 가리킨다. 게임의 `← play land`는 `../`로 허브에 돌아온다.
-- 설치 칸은 처음부터 숨긴다. 서비스 워커는 등록하지 않는다(허브와 두 게임이 `Capacitor.isNativePlatform()`을 보고, 그래도 등록하려 하면 앱에 `sw.js`가 없다).
-- 뒤로 가기 버튼(`MainActivity.java`): 게임 안에서는 게임의 Esc와 같다(도토리 수비대는 멈춤 메뉴, 참치랜드는 메뉴). 1.5초 안에 한 번 더 누르면 게임의 `← play land` 단추를 눌러(저장하고) 허브로 간다. 허브에서는 1.5초 안에 두 번 누르면 나간다. 상태 줄과 내비게이션 줄을 숨기고, 화면이 꺼지지 않는다.
+- 앱의 웹 파일(`app-dist/`, `npm run app`)은 사이트와 같되 `apk/`, 서비스 워커(`sw.js`), `.nojekyll`, 링크 미리보기 그림(`og.jpg`)이 없다. 앱 안의 서버가 확장자 없는 주소(`./acorn-guard/`)에 허브의 `index.html`을 주기 때문에, 허브의 카드는 `./acorn-guard/index.html`, `./tuna-land/index.html`, `./swoosh-otter/index.html`을 가리킨다. 게임의 `← play land`는 `../`로 허브에 돌아온다.
+- 설치 칸은 처음부터 숨긴다. 서비스 워커는 등록하지 않는다(허브와 세 게임이 `Capacitor.isNativePlatform()`을 보고, 그래도 등록하려 하면 앱에 `sw.js`가 없다).
+- 뒤로 가기 버튼(`MainActivity.java`): 게임 안에서는 게임의 Esc와 같다(도토리 수비대와 슝달 썰매는 멈춤 메뉴, 참치랜드는 메뉴). 1.5초 안에 한 번 더 누르면 게임의 `← play land` 단추를 눌러(저장하고) 허브로 간다. 허브에서는 1.5초 안에 두 번 누르면 나간다. 상태 줄과 내비게이션 줄을 숨기고, 화면이 꺼지지 않는다.
 - 참치랜드의 '기록 자랑하기' 링크는 앱 주소(`https://localhost`) 대신 사이트 주소(`https://nydad.github.io/play-land/tuna-land/`)로 보낸다. 도토리 수비대는 원래 공개 주소를 쓴다.
 - 저장은 앱 데이터의 `localStorage`에 남는다. 브라우저에서 하던 판, 도토리 수비대 단독 앱의 판과는 따로다. 앱을 지우면 저장도 지워진다.
 
 ## 오프라인과 저장
 
-- 허브를 한 번 열면 서비스 워커가 허브와 두 게임(페이지, 간판, 아이콘, 도토리 수비대 글꼴)을 받아 둔다. 그 뒤로는 인터넷 없이 어느 게임이든 열린다. 페이지는 인터넷을 먼저 보고(4초 안에 답이 없거나 서버가 오류를 주면 받아 둔 판), 나머지 파일은 받아 둔 것을 주고 뒤에서 새로 받는다. 받다가 빠진 파일이 있어도 설치는 끝나고, 빠진 파일은 다음에 열 때 받는다. 사이트 파일이 하나라도 바뀌면 다음 방문 때 받아 둔 판을 모두 새로 받는다.
+- 허브를 한 번 열면 서비스 워커가 허브와 세 게임(페이지, 간판, 아이콘, 도토리 수비대 글꼴)을 받아 둔다. 그 뒤로는 인터넷 없이 어느 게임이든 열린다. 페이지는 인터넷을 먼저 보고(4초 안에 답이 없거나 서버가 오류를 주면 받아 둔 판), 나머지 파일은 받아 둔 것을 주고 뒤에서 새로 받는다. 받다가 빠진 파일이 있어도 설치는 끝나고, 빠진 파일은 다음에 열 때 받는다. 사이트 파일이 하나라도 바뀌면 다음 방문 때 받아 둔 판을 모두 새로 받는다.
 - 참치랜드의 글꼴(Google Fonts)은 처음 받을 때 같이 받아 둔다. 받아 둔 것 없이 인터넷이 끊기면 기본 글꼴로 돈다.
-- 저장은 게임마다 이 주소(`nydad.github.io`)의 브라우저 저장소에 남는다. Firebase 주소에서 하던 판과는 따로다. 허브로 돌아가도 판은 남는다(도토리 수비대는 마지막 저장 지점부터, 참치랜드는 떠난 그 자리부터).
+- 저장은 게임마다 이 주소(`nydad.github.io`)의 브라우저 저장소에 남는다. Firebase 주소에서 하던 판과는 따로다. 허브로 돌아가도 판은 남는다(도토리 수비대는 마지막 저장 지점부터, 참치랜드는 떠난 그 자리부터, 슝달 썰매는 깬 스테이지와 조개·진주·썰매가 남고 타던 판은 처음부터).

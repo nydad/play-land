@@ -1,13 +1,13 @@
 // Builds the play land site (GitHub Pages) into ../site-dist, or with --app the Android app's web files into
 // app-dist/ (capacitor.config.json's webDir; npm run apk runs it).
 // Usage (from hub/): npm run site   |   npm run app
-//   Needs each game's packages first (npm ci in ../acorn-guard and ../tuna-land).
+//   Needs each game's packages first (npm ci in ../acorn-guard, ../tuna-land and ../swoosh-otter).
 //   PLAY_LAND_APK_DIR=<folder>  takes the APK files from there instead of hub/apk/ (neither is committed).
 //
 // site-dist/
 //   index.html, hub.css, hub.js, manifest.webmanifest, icons   the hub (play land), installs as one app
 //   sw.js                                                       the one service worker (scope ./)
-//   acorn-guard/, tuna-land/                                    the games, built with PLAY_LAND_SITE=1
+//   acorn-guard/, tuna-land/, swoosh-otter/                     the games, built with PLAY_LAND_SITE=1
 //   acorn-guard/sw.js                                           retires Acorn Guard v2.0's own worker
 //   apk/                                                        APK files, when present
 //   .nojekyll
@@ -26,7 +26,7 @@ const hub = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(hub);
 const APP = process.argv.includes('--app');
 const out = APP ? path.join(hub, 'app-dist') : path.join(root, 'site-dist');
-const GAMES = ['acorn-guard', 'tuna-land'];
+const GAMES = ['acorn-guard', 'tuna-land', 'swoosh-otter'];
 const HUB_FILES = ['hub.css', 'hub.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
   'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 const HUB_APK = 'play-land.apk';
@@ -107,6 +107,7 @@ if (!APP && !apkSize) console.warn(`\n! No ${HUB_APK} in ${apkDir}: the hub link
 const tokens = {
   ACORN_GUARD_VERSION: versions['acorn-guard'],
   TUNA_LAND_VERSION: versions['tuna-land'],
+  SWOOSH_OTTER_VERSION: versions['swoosh-otter'],
   APK_SIZE: apkSize,
 };
 let index = read(path.join(hub, 'index.html')).replace(/\{\{(\w+)\}\}/g, (match, name) => {
@@ -126,7 +127,7 @@ if (!APP) for (const name of VERSIONED) {
 writeFileSync(path.join(out, 'index.html'), index);
 for (const name of HUB_FILES) copyFileSync(path.join(hub, name), path.join(out, name));
 const hubVersion = versionOf(hub);
-const built = `play land ${hubVersion}, acorn-guard ${versions['acorn-guard']}, tuna-land ${versions['tuna-land']}`;
+const built = `play land ${hubVersion}, ${GAMES.map(game => `${game} ${versions[game]}`).join(', ')}`;
 
 if (APP) {
   const files = filesUnder(out);
@@ -149,7 +150,7 @@ if (APP) {
   const sw = read(path.join(hub, 'sw.js'));
   if (!/^const PRECACHE = .*;$/m.test(sw)) fail('sw.js: no PRECACHE line');
   writeFileSync(path.join(out, 'sw.js'),
-    `// play land ${hubVersion} · acorn-guard ${versions['acorn-guard']} · tuna-land ${versions['tuna-land']} · build ${build} (hub/build.mjs)\n`
+    `// play land ${hubVersion} · ${GAMES.map(game => `${game} ${versions[game]}`).join(' · ')} · build ${build} (hub/build.mjs)\n`
     + sw.replace(/^const PRECACHE = .*;$/m, () => `const PRECACHE = ${JSON.stringify(precache)};`));
 
   const bytes = files.reduce((sum, file) => sum + statSync(path.join(out, file)).size, 0);

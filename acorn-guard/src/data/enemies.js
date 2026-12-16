@@ -145,7 +145,7 @@ export const ENEMIES = {
   // it swims `dive.swim` m, shown `dive.warn` s ahead; wet (the shallows, a fountain, the boots' honey) it cannot. A finale's first try comes
   // `dive.first` s after it spawns, a visit's when it is first hit or near its band (`visitFirst`). Its base health is a unit: bossHpMul,
   // returnBossHp and the endless seat set the real one.
-  otter: { ...animal('수달', 55, 2.0, 1, 6, 6, 0, 0.58, ['swimmer'], '개울에서는 쏜살같이 헤엄쳐 와요',
+  otter: { ...animal('수달', 55, 2.0, 1, 6, 6, 0, 0.58, [], '개울에서는 쏜살같이 헤엄쳐 와요',
     '수달은 물에서 빨라요 · 젖은 수달엔 번개 버섯!', { shallows: 1.6 }), spring: true },
   otterking: { ...boss('수달 대장', 12000, 1.15, 40, 700, 90, 6, 1.35, [], '잠수해서 숨었다가 앞으로 나와요',
     '젖어 있으면 못 숨어요 · 여울이나 분수로 적셔요',

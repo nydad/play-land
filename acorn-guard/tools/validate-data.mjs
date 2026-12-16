@@ -26,6 +26,8 @@ import { ZONE } from '../src/data/zones.js';
 import { YEAR, isBuilt } from '../src/data/forest-year.js';
 import { resinSpots, SPOT_GROUPS } from '../src/sim/zones.js';
 import { checkSpring, report as springReport, writeLegal, writeStream, writeStrength, writeGifts } from './spring-data.mjs';
+// 3.8.0 봄숲 1막 (track (a)): the leaders' --bars, the leader curve, the composition and the codex rows of act 1 (tools/spring-act1.mjs).
+import { checkAct1, reportBars, writeBars } from './spring-act1.mjs';
 
 // Only the snapshot gate reconstructs opening boards; it never advances combat.
 // Animals no wave places: the gold toad, what a transforming animal leaves behind and the visitors (3.3.0: sim/visitors.js brings each in as a squad
@@ -970,17 +972,17 @@ export function validateData() {
   return [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPressure(), ...checkPerks(), ...checkText(), ...checkTuning(),
     ...checkRoles(), ...checkConstants(), ...checkEfficiency(), ...checkWinter(), ...checkVisitors(), ...checkGuestText(), ...checkDigSpots(), ...checkEndlessForest(),
     ...checkZoneSpots(), ...['speedMul','returnBossSpeed','ultCost'].filter(key=>TUNING[key]?.length!==CHAPTERS.length).map(key=>'campaign tuning '+key),
-    // 3.8.0 봄숲: 2부's boards, deals, stream, strength and gifts (tools/spring-data.mjs).
-    ...checkSpring()];
+    // 3.8.0 봄숲: 2부's boards, deals, stream, strength and gifts (tools/spring-data.mjs); act 1's bars, leader curve, composition and codex.
+    ...checkSpring(), ...checkAct1()];
 }
-// 3.8.0 봄숲: --spring-legal, --stream, --strength and --gifts print their counts; with --write each rewrites its table in src/data/spring/ (then the
-// checks run on a fresh process: rerun without --write).
-const SPRING_FLAGS = { 'spring-legal': writeLegal, stream: writeStream, strength: writeStrength, gifts: writeGifts };
+// 3.8.0 봄숲: --spring-legal, --stream, --strength, --gifts and --bars print their counts; with --write each rewrites its table in src/data/spring/
+// (then the checks run on a fresh process: rerun without --write).
+const SPRING_FLAGS = { 'spring-legal': writeLegal, stream: writeStream, strength: writeStrength, gifts: writeGifts, bars: writeBars };
 const springFlags = Object.keys(SPRING_FLAGS).filter(flag => process.argv.includes('--' + flag));
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href && springFlags.length) {
   for (const flag of springFlags) {
-    springReport(flag);
+    if (flag === 'bars') reportBars(); else springReport(flag);
     if (process.argv.includes('--write')) { SPRING_FLAGS[flag](); console.log('wrote the ' + flag + ' table (rerun validate-data to check it)'); }
   }
 } else if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {

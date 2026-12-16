@@ -1,3 +1,4 @@
+import {records} from './share.js';
 // 3.1.3: what the toast says at each hero evolution (hero stage 1 to 6 = hero levels 5, 10, 15, 20, 25 and 29, art/hero.js; 3.2.0 added the last
 // two). The look is art only; the gain beside it is the controller evolution the level already brings.
 export const HERO_LOOKS=[null,
@@ -7,9 +8,12 @@ export const HERO_LOOKS=[null,
   {line:'숲의 왕이 되었어요',name:'숲의 왕'},
   {line:'겨울 털망토를 둘렀어요',name:'겨울 털망토'},
   {line:'황금 도토리 왕관을 썼어요',name:'황금 도토리 왕관'}];
-// [title, description] for the stage just reached, or null for a stage with no new look. `gain` is the level-up line.
-export function evolveNotice(stage,level,gain) {
-  const look=HERO_LOOKS[stage];
+// 3.8.0 봄숲: in a 2부 run the L25 cloak is told without the winter (M2-build §3.c.2; reached in M3). The look itself is the same.
+export const SPRING_LOOKS=Object.freeze({5:Object.freeze({line:'포근한 망토를 둘렀어요',name:'포근한 망토'})});
+// [title, description] for the stage just reached, or null for a stage with no new look. `gain` is the level-up line; `campaign` is
+// campaignOf(s) ('spring' in 2부).
+export function evolveNotice(stage,level,gain,campaign=null) {
+  const look=(campaign==='spring' && SPRING_LOOKS[stage]) || HERO_LOOKS[stage];
   if(!look) return null;
   return [look.line,'대장 Lv.'+level+' · '+gain];
 }
@@ -26,5 +30,15 @@ export function stageGain({late,picks=[],names,hero}) {
 }
 // 3.7.0 the hero's gear (data/gear.js; the sim's gearGain event, once a run, and on a load past its wave): the joint the art shows it on
 // (art/hero.js) and its toast. gearNotice: [title, line], or null for an unknown id.
-export const GEAR_LOOKS=Object.freeze({feather:Object.freeze({joint:'featherPad',name:'깃털 어깨받이',toast:'깃털 어깨받이를 달았어요! · 꿀 위를 나는 동물이 잠깐 떨어져요'})});
+// 3.8.0 봄숲: the water boots (two joints, one per foot). gearBoth: the one line for a load that brings more than one unseen piece at once.
+export const GEAR_LOOKS=Object.freeze({feather:Object.freeze({joint:'featherPad',name:'깃털 어깨받이',toast:'깃털 어깨받이를 달았어요! · 꿀 위를 나는 동물이 잠깐 떨어져요'}),
+  boots:Object.freeze({joint:'bootL',name:'물장화',toast:'물장화를 신었어요! · 꿀 웅덩이에 든 친구가 젖어요'})});
 export const gearNotice=id=>GEAR_LOOKS[id] ? GEAR_LOOKS[id].toast.split(' · ') : null;
+export const gearBoth=ids=>['수비대장 장비',ids.map(id=>GEAR_LOOKS[id].name).join(', ')];
+// 3.8.0 봄숲: the gold acorn pin on the scarf (art/hero.js acornPin) for a player who finished 1부, fair or assisted: a 1부 row with a `total` in
+// acorn-guard-records-v1 (share.js records; the same test as the title's veteran card). Read once a page load; false where storage is blocked.
+let pinRead=null;
+export const heroPin=(rows=null)=>{
+  if(rows) return Object.values(rows).some(row=>row?.total!=null);
+  return pinRead??=heroPin(records());
+};

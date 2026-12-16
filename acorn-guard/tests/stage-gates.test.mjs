@@ -71,6 +71,8 @@ export const ALLOWED = [
   ['src/ui/index.js', 'look.name+\' 초소 곁에 \'+K.HERO.wakeTime+\'초 서서 \'+(look.accent===\'ice\'?\'깨요\':\'파내요\')+(live.chapter>=K.SKILL_CHAPTER.rally?\' · 응원 나팔은 모두 깨워요\':\'\'),'],
   // SKILL_CHAPTER: stage
   ['src/ui/index.js', 'case \'ultReady\':if(live.chapter>=K.SKILL_CHAPTER.ult) toast(\'불 통나무를 쓸 수 있어요\');break;'],
+  // 3.8.0 (c) the boots' share beat: 2부 only (campaignOf), the stage-4 clear that brings them (GEAR.boots.storyAfter; gearAt's story branch)
+  ['src/view/index.js', 'if (campaignOf(s) === \'spring\' && e.chapter === GEAR.boots.storyAfter) village.bootsHeld = true;'],
 ];
 const files = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.js') ? [join(dir, e.name)] : []);
 

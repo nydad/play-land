@@ -25,11 +25,11 @@ import {wayRow,forecastLoad,loadClass,FOLD_LOADS,forestTag,forestChip,forestBann
 import {loadSettings,saveSetting,makeMvpBook,PACES,records} from './share.js';
 import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
-import {evolveNotice,gearNotice} from './hero-looks.js';
+import {evolveNotice,gearNotice,gearBoth} from './hero-looks.js';
 import {makeRecordWatch,storedBest,marksOf,leaderMarkNotice,milestoneNotice,RECORD_NOTICE,MILESTONE_NOTICE} from './endless.js';
 import {zoneChips,zoneBand,refundNotice,festivalNotice,yearNotice,yearNoticeDue,YEAR_NOTICE_KEY,ZONE_NOTICE,FESTIVAL_NOTICE,REFUND_NOTICE,YEAR_NOTICE} from './endless.js';
 import {builtZoneAt} from '../data/forest-year.js';
-import {rulesOf,strengthOf} from '../data/campaigns.js';
+import {campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
 
 const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 옆에 서 주세요',
@@ -57,6 +57,10 @@ const storeList=(key,list)=>{try {localStorage.setItem(key,JSON.stringify(list))
 // 3.7.0 the hero's gear (the sim's gearGain): each piece's toast shows once a device, its id kept in GEAR_SEEN_KEY (M2's boots join the list), and
 // once a page load where storage is blocked (gearToldHere). The sim tells the gear again on the first tick after a load past its wave: no toast then.
 const GEAR_SEEN_KEY='acorn-guard-gear-seen-v1',gearToldHere=new Set();
+// 3.8.0 봄숲: the unseen gear told in this batch of events (one sim step; emptied after it): a load past both the feather's and the boots' waves
+// tells them in one line (hero-looks.js gearBoth), which takes the single toast's place in the queue.
+const gearBatch=[];
+const gearNew=id=>{if(!gearBatch.length) queueMicrotask(()=>{gearBatch.length=0;});gearBatch.push(id);return gearBatch;};
 const gearFirst=id=>{
   if(gearToldHere.has(id)) return false;
   gearToldHere.add(id);
@@ -467,8 +471,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   }
   // ttl: how long a notice may wait for its turn (lucky and jackpot captions crowd the strip); priority: defaults to the kind's (ui/notices.js).
   const enqueue=(...args)=>notices.enqueue(...args);
+  // 3.8.0 봄숲 (M2-build §3.c.2): at a stage-4 clear seen here the boots' toast waits for the share beat (view/index.js BOOTS_BEAT: the pickup's
+  // wait and the flight, 2.4 s at most) inside the 3.0 s celebration, so it says he put them on once he has. A load (no celebration) tells it at once.
+  const BOOTS_TOAST=gearNotice('boots')[0],BOOTS_TOAST_LEFT=0.6;
   function noticeAllowed(n) {
     if(!boss.hidden) return false;
+    if(n.title===BOOTS_TOAST && screens.celebrating>BOOTS_TOAST_LEFT) return false;
     // 3.6.0 review: a fever a slot roll wins waits for its reels (the '피버!' line told a 777 before it landed).
     if(n.kind==='fever' && slot.holds('fever')) return false;
     if(screens.blocked()) return (n.overModal || n.kind==='boss') && screens.screen!=='intro';
@@ -785,7 +793,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         const gain=name+' '+value(from)+' → '+value(to);
         // 3.1.3: a level that evolves the hero says what the hero now wears, with the level's gain on the second line.
         const evolved=events.find(o=>o.type==='heroEvolve' && K.HERO.evolveAt[o.stage-1]===e.level);
-        const look=evolved && evolveNotice(evolved.stage,e.level,gain);
+        const look=evolved && evolveNotice(evolved.stage,e.level,gain,campaignOf(live));
         if(look) enqueue(look[0],look[1],'evolve','evolve',{overModal:true,duration:2800,ttl:Infinity});
         else enqueue('대장 Lv.'+e.level,gain,'evolve','evolve',{overModal:true,duration:2200,ttl:Infinity});
         haptic(30);clock.force('hud');break;
@@ -838,7 +846,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'zoneEnter':if(live.mode==='endless') {const band=zoneBand(e);if(band) {enqueue(band[0],band[1],'forest','banner',ZONE_NOTICE);haptic(30);}}break;
       case 'festival':if(live.mode==='endless') {const [title,line]=festivalNotice(e);notices.drop(crateNotice);enqueue(title,line,'crate','jackpot',FESTIVAL_NOTICE);haptic(40);}break;
       // 3.7.0 깃털 어깨받이: the gear's toast, once a device (gearFirst); it waits until it is seen, as the hero's new looks do.
-      case 'gearGain':{const look=gearNotice(e.id);if(look && gearFirst(e.id)) {enqueue(look[0],look[1],'evolve','evolve',{overModal:true,duration:2800,ttl:Infinity});haptic(30);}}break;
+      case 'gearGain':{const look=gearNotice(e.id);if(look && gearFirst(e.id)) {const told=gearNew(e.id),[title,line]=told.length>1 ? gearBoth(told) : look;if(told.length>1) notices.drop(n=>told.some(id=>gearNotice(id)[0]===n.title));enqueue(title,line,'evolve','evolve',{overModal:true,duration:2800,ttl:Infinity});haptic(30);}}break;
       case 'milestone':
         if(live.mode==='endless' && e.k>0) {const [title,desc]=milestoneNotice(e.k);enqueue(title,desc,'forest','banner',MILESTONE_NOTICE);haptic(40);}
         break;

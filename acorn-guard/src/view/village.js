@@ -8,6 +8,7 @@ import { wardOf } from './status-cues.js';
 import { gearAt } from '../data/gear.js';
 import { stateForestK } from './forest.js';
 import { restingSites } from '../data/campaigns.js';
+import { heroPin } from '../ui/hero-looks.js';
 // 3.7.0 솔숲: what gearAt reads ({ s, forestK }), one object for every frame.
 const GEAR_ASK = { s: null, forestK: null };
 
@@ -66,6 +67,8 @@ export class Village {
     this.hornT = 0;
     this.cheerT = 0;
     this.hopT = 0;
+    // 3.8.0 봄숲: the boots stay off the hero from the stage-4 clear until the share beat brings them (view/index.js bootsFly).
+    this.bootsHeld = false;
     this.pops = new Map();
     this.stepSide = 1;
     // 3.4.0 an awakened seednet (끈끈 홀씨) stands on the field this frame (the grounded birds glow amber: view/enemies.js).
@@ -90,6 +93,7 @@ export class Village {
     this.hornT = 0;
     this.cheerT = 0;
     this.hopT = 0;
+    this.bootsHeld = false;
     this.pops.clear();
     this.recommend = null;
     this.wake = 0;
@@ -345,9 +349,14 @@ export class Village {
     p.winter = snowing(s);
     p.snowCap = isFinal(s.chapter);
     p.fever = s.fever.t > 0;
-    // 3.7.0 솔숲: the 깃털 어깨받이 from endless wave 49 (data/gear.js; the wave the board shows, as forest.js reads it).
-    if (s.mode === 'endless') { GEAR_ASK.s = s; GEAR_ASK.forestK = this.terrain.source?.forestK ?? stateForestK(s); }
-    p.feather = s.mode === 'endless' && gearAt(GEAR_ASK).feather === true;
+    // 3.7.0 솔숲: the 깃털 어깨받이 from endless wave 49 (data/gear.js; the wave the board shows, as forest.js reads it). 3.8.0 봄숲: the 물장화
+    // too, endless from k121 and 2부 from the stage-4 clear (gearAt's story branch), held off while the share beat flies them in; and the 1부 pin.
+    GEAR_ASK.s = s;
+    if (s.mode === 'endless') GEAR_ASK.forestK = this.terrain.source?.forestK ?? stateForestK(s);
+    const gear = gearAt(GEAR_ASK);
+    p.feather = s.mode === 'endless' && gear.feather === true;
+    p.boots = gear.boots === true && !this.bootsHeld;
+    p.pin = heroPin();
     if (s.phase === 'victory') {
       p.t = this.fx.festivalAge;
       root.position.set(s.barn.x + 1.1, 0, s.barn.z + 7.6);

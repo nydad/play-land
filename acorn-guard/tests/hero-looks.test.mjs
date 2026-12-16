@@ -6,12 +6,12 @@ import { makeHero } from '../src/art/index.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { snowing } from '../src/view/weather.js';
 import { isFinal } from '../src/data/late.js';
-import { evolveNotice, HERO_LOOKS } from '../src/ui/hero-looks.js';
+import { evolveNotice, HERO_LOOKS, SPRING_LOOKS, GEAR_LOOKS, gearNotice, gearBoth, heroPin } from '../src/ui/hero-looks.js';
 
 // 3.1.3 hero looks (docs/CONTENT-3.2.md section 2): the hero is one skinned mesh on one material, so the looks are parts on
 // extra joints of that mesh that makeHero().update shows or hides by joint scale, with nothing created per frame.
 const LOOK_JOINTS=['scarfBlue','scarfRed','scarfRedTail','medal','plate','crest','cape','capeHem','crown','snowCap','muffL','muffR','tipGlow',
-  'furMantle','furRuff','iceScarf','iceScarfTail','acornJewel','halo','aura','featherPad'];
+  'furMantle','furRuff','iceScarf','iceScarfTail','acornJewel','halo','aura','featherPad','bootL','bootR','acornPin'];
 // Which hero stage (0 to 6 at levels 1, 5, 10, 15, 20, 25, 29) shows which joint (3.2.0: the stage 5 and 6 looks). The red scarf pair is
 // the stage 1 to 4 look: from stage 5 the ice scarf takes its place.
 const FROM_STAGE={scarfRed:1,scarfRedTail:1,medal:1,plate:2,crest:2,cape:3,capeHem:3,crown:4,furMantle:5,furRuff:5,iceScarf:5,iceScarfTail:5,acornJewel:6,halo:6,aura:6};
@@ -69,7 +69,10 @@ test('the looks add no draw call: one skinned mesh, one material, one geometry, 
   assert.notEqual(skinA.skeleton,skinB.skeleton);
   // The vertex budget grows, not the draw count (docs/PERFORMANCE.md): keep an eye on it.
   assert.ok(skinA.geometry.attributes.position.count<7000,'hero vertices '+skinA.geometry.attributes.position.count);
-  assert.ok(skinA.skeleton.bones.length<=32);
+  // 3.8.0 봄숲 (M2-build §3.c.3): 32 bones in 3.7.0 (with the feather pad) + the two boot joints (one a foot: a joint has one transform and
+  // cannot follow both legs) + the 1부 acorn pin = 35; M4's basket and pinwheel make 37, so the cap is 37 now and M4 does not reopen it. Three.js
+  // skins up to 64 bones a mesh on the phones we ship to (SEQUEL's limit); the vertex line above is what costs.
+  assert.ok(skinA.skeleton.bones.length<=37,'hero bones '+skinA.skeleton.bones.length);
 });
 
 test('update() shows each look from its stage on and hides it below by joint scale',()=>{
@@ -229,6 +232,75 @@ test('the evolution toast names the look, the level and what the level brings',(
   // The sim emits [levelUp 5, heroEvolve 1, levelUp 6] in one batch when two levels land together: each levelUp picks the
   // evolution of its own level, and the UI has no separate heroEvolve case (the event always follows its levelUp).
   assert.match(ui,/o\.type==='heroEvolve' && K\.HERO\.evolveAt\[o\.stage-1\]===e\.level/);
-  assert.match(ui,/evolveNotice\(evolved\.stage,e\.level,gain\)/);
+  // 3.8.0: with the run's campaign, for 2부's L25 line.
+  assert.match(ui,/evolveNotice\(evolved\.stage,e\.level,gain,campaignOf\(live\)\)/);
   assert.doesNotMatch(ui,/case 'heroEvolve'/);
+});
+
+// ---- 3.8.0 봄숲 (M2-build §3.c.2–3): the water boots (two joints, one a foot) and the 1부 acorn pin on the scarf's knot. ----
+test('3.8.0 the boots and the pin show by their flags at every stage, the boots pop on when they arrive on show and a loaded hero wears them at once',()=>{
+  for (let stage=0;stage<=6;stage++) {
+    const hero=makeHero();
+    settle(hero,{heroStage:stage},3);
+    for (const name of ['bootL','bootR','acornPin']) assert.equal(shownScale(hero.parts[name]),0,name+' hidden at stage '+stage);
+    settle(hero,{heroStage:stage,boots:true,pin:true},40);
+    for (const name of ['bootL','bootR','acornPin']) assert.equal(shownScale(hero.parts[name]),1,name+' shown at stage '+stage);
+    settle(hero,{heroStage:stage,pin:true},3);
+    assert.equal(scale(hero.parts.bootL),0,'boots off again');
+    assert.equal(scale(hero.parts.acornPin),1);
+  }
+  // Fresh from makeHero(): hidden before the first update.
+  const fresh=makeHero();
+  for (const name of ['bootL','bootR','acornPin']) assert.equal(scale(fresh.parts[name]),0,name);
+  // A loaded game (the first update already has them): on at once, no pose.
+  const loaded=makeHero();
+  loaded.update(1/60,{heroStage:2,boots:true});
+  assert.equal(scale(loaded.parts.bootL),1);
+  assert.ok(loaded.parts.armR.rotation.x>-1,'no pose for a loaded game');
+  // Put on while shown (the share beat): they start small, overshoot a little, rest at 1, and he raises his arms and hops; no look pops again.
+  const hero=makeHero();
+  settle(hero,{heroStage:2},60);
+  const seen=[];
+  let armsUp=false,maxHop=0;
+  for (let i=0;i<90;i++) {
+    hero.update(1/60,{heroStage:2,boots:true});
+    seen.push(scale(hero.parts.bootL));
+    assert.equal(scale(hero.parts.bootR),seen.at(-1));
+    assert.equal(scale(hero.parts.plate),1,'the plate does not pop again');
+    if (hero.parts.armR.rotation.x<-2) armsUp=true;
+    maxHop=Math.max(maxHop,hero.parts.body.position.y);
+  }
+  assert.ok(seen[0]<.2,'starts small');
+  assert.ok(Math.max(...seen)>1.02 && Math.max(...seen)<1.2,'overshoots a little');
+  assert.equal(seen.at(-1),1);
+  assert.ok(armsUp && maxHop>.1,'arms up and a hop');
+  // The boots are on the feet: each joint is a child of its leg, so it follows that leg's swing.
+  assert.equal(hero.parts.bootL.parent,hero.parts.legL);
+  assert.equal(hero.parts.bootR.parent,hero.parts.legR);
+  settle(hero,{heroStage:2,boots:true,speed:5.2},20);
+  const at=new hero.parts.bootL.position.constructor();
+  const foot=new hero.parts.bootL.position.constructor();
+  hero.parts.bootL.getWorldPosition(at);hero.parts.legL.localToWorld(foot.set(0,-.237,.049));
+  assert.ok(at.distanceTo(foot)<1e-6,'the boot sits on the foot as the leg swings');
+});
+
+test('3.8.0 the gear toasts: the boots line, the combined line, the spring L25 line, and the pin read from the 1부 records',()=>{
+  assert.deepEqual(gearNotice('boots'),['물장화를 신었어요!','꿀 웅덩이에 든 친구가 젖어요']);
+  assert.equal(GEAR_LOOKS.boots.joint,'bootL');
+  assert.deepEqual(gearBoth(['feather','boots']),['수비대장 장비','깃털 어깨받이, 물장화']);
+  // 2부's L25 is told without the winter; every other look and 1부 (and endless: no campaign) are as before.
+  assert.deepEqual(evolveNotice(5,25,'통나무 너비 2.6m → 3.6m','spring'),['포근한 망토를 둘렀어요','대장 Lv.25 · 통나무 너비 2.6m → 3.6m']);
+  assert.equal(evolveNotice(5,25,'x','winter')[0],'겨울 털망토를 둘렀어요');
+  assert.equal(evolveNotice(5,25,'x',null)[0],'겨울 털망토를 둘렀어요');
+  for (const stage of [1,2,3,4,6]) assert.deepEqual(evolveNotice(stage,HERO_LOOKS.length,'x','spring'),evolveNotice(stage,HERO_LOOKS.length,'x'));
+  assert.deepEqual(Object.keys(SPRING_LOOKS),['5']);
+  // The pin: a 1부 total, fair or assisted (share.js records groups); none for an empty device or one with only stage times.
+  assert.equal(heroPin({fair:{total:null},assisted:{total:null}}),false);
+  assert.equal(heroPin({fair:{total:1520},assisted:{total:null}}),true);
+  assert.equal(heroPin({fair:{total:null},assisted:{total:2210}}),true);
+  // Without storage (node): no pin, read once.
+  assert.equal(heroPin(),false);
+  const ui=readFileSync(new URL('../src/view/village.js',import.meta.url),'utf8');
+  assert.match(ui,/p\.boots = gear\.boots === true && !this\.bootsHeld/);
+  assert.match(ui,/p\.pin = heroPin\(\)/);
 });

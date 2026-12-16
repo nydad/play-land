@@ -180,6 +180,24 @@ function buildFeatherPad(p) {
   }
   oval(p,P.gold,0,.045*K,.05*K,.026*K,.022*K,.026*K,5,3,MAT.metal);
 }
+// 3.8.0 물장화 (data/gear.js: 2부 from the stage-4 clear, endless from k121 with the brook built): a blue rubber shell over each foot, a shaft
+// up the shin and a white cuff that closes on the fur. One joint a foot (a joint has one transform and cannot follow both legs), at the foot's
+// centre, so a boot grows from where it lives; the leg's swing carries it.
+const BOOT='#3f86d8', BOOT_CUFF='#eef7ff', FOOT_AT=[0,-.237,.049];
+function buildBoot(p) {
+  const [x,y,z]=FOOT_AT;
+  oval(p,BOOT,0,-.002,.004,.129,.084,.175,8,4);
+  profile(p,BOOT,-x,-y,-z,[[.117,-.26],[.118,-.19],[.123,-.14]],8);
+  profile(p,BOOT_CUFF,-x,-y,-z,[[.127,-.15],[.133,-.118],[.106,-.1]],8);
+}
+// 3.8.0 봄숲: the gold acorn pin for a player who finished 1부 (ui/hero-looks.js heroPin; the title's veteran card says '목도리에 금빛 도토리 핀').
+// It sits on the scarf's front flap below the knot, which the blue, red and ice scarves all draw at the same spot (scarfCollar's bib): the knot
+// itself is under the head from the game's camera (screenshots at play and wheel zoom), the flap shows, and the level-25 ruff does not reach it.
+const PIN_AT=[.14,.595,.262];
+function buildPin(p) {
+  oval(p,'#ffcf54',0,-.02,0,.056,.066,.034,7,4,MAT.metal);
+  profile(p,'#b97a34',0,.017,0,[[.065,0],[.06,.024],[.026,.041],[0,.043]],6,MAT.metal);
+}
 function buildHero(){
   const root=group(), body=joint(root,'body'), head=joint(body,'head',0,.91,.036);
   oval(body,P.fur,0,.51,-.014,.258,.34,.217,14,9);
@@ -262,6 +280,9 @@ function buildHero(){
     oval(leg,P.fur,0,-.237,.049,.117,.074,.162);
     parts[arm.name]=arm;
     parts[leg.name]=leg;
+    const boot=joint(leg,'boot'+side,...FOOT_AT);
+    buildBoot(boot);
+    parts[boot.name]=boot;
     if(s>0) {
       parts.featherPad=joint(arm,'featherPad',.035,.03,-.005);
       parts.featherPad.rotation.z=-.35;
@@ -274,6 +295,9 @@ function buildHero(){
       fork(parts.sling);
     }
   }
+  parts.acornPin=joint(body,'acornPin',...PIN_AT);
+  parts.acornPin.rotation.set(-.2,.28,0);
+  buildPin(parts.acornPin);
   bake(root);
   pack(root);
   return {root,parts};
@@ -283,25 +307,32 @@ function buildHero(){
 const STAGE_PARTS=[[],['scarfRed','scarfRedTail','medal'],['plate','crest'],['cape'],['crown'],['furMantle','furRuff','iceScarf','iceScarfTail'],
   ['acornJewel','halo','aura']];
 const LAST_STAGE=STAGE_PARTS.length-1;
-const HIDDEN=[...STAGE_PARTS.flat(),'muffL','muffR','snowCap','tipGlow','featherPad'];
+const HIDDEN=[...STAGE_PARTS.flat(),'muffL','muffR','snowCap','tipGlow','featherPad','bootL','bootR','acornPin'];
 export function makeHero(){
   const {root,parts}=instance('hero',buildHero);
   const {body,head,tail,tailPlume:plume,tailTip:tip,scarf}=parts;
   // Every look joint is resolved once; update() only writes scalars on them.
   const stages=STAGE_PARTS.map(names=>names.map(name=>parts[name]));
-  const {scarfBlue,scarfRed:redCollar,scarfRedTail:redTail,medal,plate,cape,capeHem,muffL,muffR,snowCap,tipGlow,iceScarfTail:iceTail,halo,aura,featherPad}=parts;
+  const {scarfBlue,scarfRed:redCollar,scarfRedTail:redTail,medal,plate,cape,capeHem,muffL,muffR,snowCap,tipGlow,iceScarfTail:iceTail,halo,aura,featherPad,bootL,bootR,acornPin}=parts;
   for(const name of HIDDEN) parts[name].scale.setScalar(0);
   // The clocks live on an object: a number held in a closure variable is boxed anew on every write.
-  const st={phase:0,clock:0,shown:-1,from:0,age:Infinity};
-  // feather: the 깃털 어깨받이 is on (data/gear.js gearAt; view/village.js).
-  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false,feather=false}={}){
+  // boots: -1 before the first update, then whether the boots were on (3.8.0).
+  const st={phase:0,clock:0,shown:-1,from:0,age:Infinity,boots:-1,bootsAge:Infinity};
+  // feather: the 깃털 어깨받이 is on (data/gear.js gearAt; view/village.js). boots: the 물장화 (the same), pin: the 1부 acorn pin (3.8.0).
+  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false,feather=false,boots=false,pin=false}={}){
     const clock=st.clock=t ?? st.clock+dt;
     const stage=heroStage>LAST_STAGE ? LAST_STAGE : heroStage>0 ? heroStage|0 : 0;
     // A level reached while the hero is on show: the new parts pop on, both arms go up and the hero hops once.
     if(st.shown>=0 && stage>st.shown) {st.from=st.shown;st.age=0;}
     else if(stage<st.shown) st.age=Infinity;
     st.shown=stage;
-    const age=st.age+=dt;
+    // 3.8.0: boots put on while the hero is on show (the share beat at the stage-4 clear) pop on, and he raises his arms and hops as at a new
+    // level; a loaded game wears them at once.
+    const shod=boots ? 1 : 0;
+    if(st.boots===0 && shod) {st.bootsAge=0;if(st.age>POSE) {st.from=stage;st.age=0;}}
+    else if(!shod) st.bootsAge=Infinity;
+    st.boots=shod;
+    const age=st.age+=dt, bootsAge=st.bootsAge+=dt;
     const evolving=age<POSE, hop=age<HOP ? .16*Math.sin(Math.PI*age/HOP) : 0;
     const run=Math.min(1,Math.max(0,speed/5.2));
     const phase=st.phase+=dt*(4+run*10);
@@ -342,6 +373,10 @@ export function makeHero(){
     muffR.scale.setScalar(cold);
     snowCap.scale.setScalar(cold && snowy ? 1 : 0);
     featherPad.scale.setScalar(feather ? 1 : 0);
+    const shoe=!shod ? 0 : bootsAge<POP ? pop(bootsAge/POP) : 1;
+    bootL.scale.setScalar(shoe);
+    bootR.scale.setScalar(shoe);
+    acornPin.scale.setScalar(pin ? 1 : 0);
     // Level 29: the halo bobs a little and the motes circle the hero.
     halo.position.y=HALO_Y+.014*idle;
     aura.rotation.y=clock*1.3;

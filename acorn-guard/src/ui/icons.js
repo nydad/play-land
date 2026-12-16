@@ -244,6 +244,11 @@ Object.assign(symbols, {
   dig: path('M3 36q8-8 16-2 9-6 18 2z', '#7a5236') + path('M29 4 17 22', 'none', wood, 3.6) + path('m25.5 2.5 7 4.5', 'none', ink, 3.2) +
     path('M13 19l8 5-3.5 9q-4 2-7.5-.5T8 24z', '#a9b3bb'),
 });
+// 3.8.0 봄숲 물장화 (the hero's 2부 gear: the stage-4 result's art('boots'), screens.js): a pair of blue rubber boots, the back one a shade darker
+// and set up and right, white cuffs, dark soles, a shine down the front shaft and a drop of brook water.
+const boot = (body, sole) => path('M8 9h11v14q9 0 12.5 5 1.5 3-.5 6H8z', body) + path('M7 5.5h13v5H7z', '#eef7ff') + path('M9 33.6h21.5', 'none', sole, 2.6);
+symbols.boots = `<g transform="translate(6 -2.5)">${boot('#2f6cb8', '#1d3f73')}</g>` + boot('#3f86d8', '#24508f') +
+  path('M11.5 14v7', 'none', '#b6dbff', 2.4) + path('M24 27q3 .5 5 2.5', 'none', '#b6dbff', 2) + path('M34.5 4.5q3 4 0 6.2-3-2.2 0-6.2z', '#8fd4f2', ink, 1.4);
 export const towerColors = {sling:'#a47345',cannon:'#78667c',trap:'#dd5f32',fountain:'#61b9d8',hive:'#efa234',shroom:'#9c72b6',mirror:'#e5dd8a',
   // 3.4.0: the dandelion's seed white and the scarecrow's straw.
   dandelion:'#f4efe0',scarecrow:'#d9a95b'};

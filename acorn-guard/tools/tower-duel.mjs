@@ -11,6 +11,7 @@
 //     'refund' results, so only the growth of each star and the awakening count; the levelRoll is neutral too). Default ★0: neutral rolls.
 //   node tools/tower-duel.mjs --standoff [--seconds=20]   3.4.0: the scarecrow's standoffs (PAIR_SCENARIOS): a sniper Lv5's gain with each
 //     scarecrow beside it per leader, and the cap gate (beside one decoy Lv5 every leader still lands a stop in each 30 s window)
+//   node tools/tower-duel.mjs --standoff=boots   3.8.0 봄숲: the 물장화 duel alone (gate 7, bootsReport); --standoff runs it last
 //   node tools/tower-duel.mjs --awaken [--seconds=60]   what each branch's awakening adds (3.1.5): the same tower at ★4, at ★5 and ★8
 //     with and without the ability (ABILITIES {} through createSim's data), per role scenario; support branches through a mortar
 //     beside them. The report prints the ability's own gain (on / off at the same stars) and the second tier over the first.
@@ -20,7 +21,7 @@ import { MAP } from '../src/data/map.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
-import { DT } from '../src/data/constants.js';
+import { DT, HONEY } from '../src/data/constants.js';
 import { ENEMIES } from '../src/data/enemies.js';
 
 // Spacing follows the real chapter 4-5 groups; the HP scale keeps every stream ahead of the strongest
@@ -302,6 +303,77 @@ function eagleReport() {
   if (misses) process.exitCode = 1;
   console.log('표적: ' + FIGHT_SCENARIOS.eagle.note);
 }
+// 3.8.0 봄숲 물장화 (M2-build §5 gate 7, track c): a leader that never walks (the standoff's road and health) in a hero honey pool (one pool kept
+// live over it, as the hero's honey pot leaves it: HONEY.radius), without and with the boots (data/gear.js gearAt's tool override, data.gear),
+// on neutral rolls, over BOOTS_SEEDS. Two boards: shrooms alone in reach (천둥 버섯 A at P, 감전 버섯 B at R; gate: their damage rises by ≥ 5%,
+// the wet body taking 감전), and a mixed board (천둥 버섯 at P, 얼음 샘 at Q, 솜털 폭죽 at R; gate: neither the fountain's nor the dandelion's
+// share of the damage drops by more than 2 points).
+export const BOOTS_LEADERS = ['boar', 'kingbeetle', 'bear'], BOOTS_SEEDS = [3, 4, 5], BOOTS_ON = Object.freeze({ boots: true });
+const STORM = { family: 'shroom', level: 5, branch: 'A' };
+export const BOOTS_BOARDS = Object.freeze({
+  shrooms: [['P', STORM], ['R', { family: 'shroom', level: 5, branch: 'B' }]],
+  mixed: [['P', STORM], ['Q', { family: 'fountain', level: 5, branch: 'A' }], ['R', { family: 'dandelion', level: 5, branch: 'A' }]],
+});
+export function bootsDuel(leader, boots, { board = BOOTS_BOARDS.shrooms, seed = 3, seconds = 30 } = {}) {
+  const data = field(standoff(leader, ''), seconds, EAGLE_NET);
+  data.MAP.plots.push({ id: 'R', chapter: 1, x: 4, z: -22, pad: [4, -19.75] });
+  if (boots) data.gear = BOOTS_ON;
+  const sim = createSim({ data, seed, manualUpgrade: true }), s = sim.state;
+  const ok = cmd => { const r = sim.cmd(cmd); if (r && r.ok === false) throw Error(JSON.stringify(cmd) + ' ' + r.reason); };
+  const run = n => { for (let i = 0; i < n; i++) sim.step(DT); };
+  ok({ type: 'skipIntro' });
+  run(30);
+  for (const [plotId, tower] of board) {
+    const plot = s.plots.find(p => p.id === plotId);
+    Object.assign(s.hero, { x: plot.padX, z: plot.padZ });
+    run(30);
+    ok({ type: 'build', plotId, family: tower.family });
+    run(1);
+    for (let l = 2; l <= tower.level; l++) { ok(l === 4 ? { type: 'branch', plotId, branch: tower.branch } : { type: 'upgrade', plotId }); run(1); }
+    const t = s.towers.find(o => o.plotId === plotId);
+    t.stars = 0;
+    withStars(t, 0);
+  }
+  Object.assign(s.hero, { x: 0, z: 25 });
+  if (s.wave.canCall) sim.cmd({ type: 'ready' });
+  s.barn.hp = s.barn.maxHp = 1e12;
+  for (let i = 0; i < 120 / DT && !s.enemies.some(e => e.boss); i++) sim.step(DT);
+  const boss = s.enemies.find(e => e.boss), pool = { id: -1, x: boss.x, z: boss.z, r: HONEY.radius, t: HONEY.time, dur: HONEY.time };
+  const step = () => { if (!s.pools.includes(pool)) s.pools.push(pool); pool.t = HONEY.time; sim.step(DT); };
+  for (let i = 0; i < Math.round(5 / DT); i++) step();
+  const before = Object.fromEntries(s.towers.map(t => [t.plotId, t.dmgDealt]));
+  let wet = 0;
+  for (let i = 0, n = Math.round(seconds / DT); i < n; i++) { step(); if (boss.wet > 0) wet++; }
+  const dealt = Object.fromEntries(s.towers.map(t => [t.plotId, t.dmgDealt - before[t.plotId]])), sum = Object.values(dealt).reduce((a, b) => a + b, 0) || 1;
+  return { dealt, sum, shares: Object.fromEntries(Object.entries(dealt).map(([id, d]) => [id, d / sum])), wet: wet * DT / seconds };
+}
+export function bootsRow(leader, board, seeds = BOOTS_SEEDS) {
+  const side = boots => {
+    const runs = seeds.map(seed => bootsDuel(leader, boots, { board, seed })), mean = f => runs.reduce((n, r) => n + f(r), 0) / runs.length;
+    return { sum: mean(r => r.sum), wet: mean(r => r.wet), shares: Object.fromEntries(board.map(([id]) => [id, mean(r => r.shares[id] ?? 0)])) };
+  };
+  const off = side(false), on = side(true);
+  return { off, on, gain: on.sum / off.sum - 1 };
+}
+function bootsReport() {
+  const pct = v => (100 * v).toFixed(1) + '%';
+  console.log('물장화: 꿀 웅덩이 속 멈춰 선 대장, 물장화 없이 / 신고, 시드 ' + BOOTS_SEEDS.join('·') + ' 평균 (게이트: 버섯 피해 +5% 이상; 섞인 판에서 분수·민들레 몫이 2점 넘게 줄지 않기)');
+  let misses = 0;
+  for (const leader of BOOTS_LEADERS) {
+    const shrooms = bootsRow(leader, BOOTS_BOARDS.shrooms), mixed = bootsRow(leader, BOOTS_BOARDS.mixed);
+    const drop = id => 100 * (mixed.off.shares[id] - mixed.on.shares[id]);
+    const pass = shrooms.gain >= 0.05 && drop('Q') <= 2 && drop('R') <= 2;
+    if (!pass) misses++;
+    console.log(leader);
+    console.log('  버섯 둘(P 천둥·R 감전)  피해 ' + Math.round(shrooms.off.sum) + ' → ' + Math.round(shrooms.on.sum) + ' (' + (shrooms.gain >= 0 ? '+' : '') + pct(shrooms.gain) +
+      '), 젖은 시간 ' + pct(shrooms.off.wet) + ' → ' + pct(shrooms.on.wet));
+    console.log('  섞인 판 몫  천둥 버섯 ' + pct(mixed.off.shares.P) + ' → ' + pct(mixed.on.shares.P) + ' · 얼음 샘 ' + pct(mixed.off.shares.Q) + ' → ' + pct(mixed.on.shares.Q) +
+      ' · 솜털 폭죽 ' + pct(mixed.off.shares.R) + ' → ' + pct(mixed.on.shares.R) + ' (피해 ' + Math.round(mixed.off.sum) + ' → ' + Math.round(mixed.on.sum) + ')');
+    console.log('  ' + (pass ? 'PASS' : 'FAIL') + ': 버섯 ' + (shrooms.gain >= 0 ? '+' : '') + pct(shrooms.gain) + ', 분수 몫 -' + drop('Q').toFixed(1) + '점, 민들레 몫 -' + drop('R').toFixed(1) + '점');
+  }
+  console.log('게이트 7 물장화: ' + (misses ? 'FAIL (' + misses + ' leaders)' : 'PASS (every leader)'));
+  if (misses) process.exitCode = 1;
+}
 function standoffReport(seconds) {
   console.log('대장과 맞서기(' + seconds + '초): 저격 망루 Lv5가 혼자일 때 초당 피해·멈춘 시간 비율, 짚 허수아비가 곁(Q)에 있을 때의 배율');
   console.log('대장'.padEnd(12) + '혼자'.padStart(8) + '멈춤'.padStart(7) + STANDOFF_PARTNERS.map(([label]) => label.padStart(9)).join(''));
@@ -420,7 +492,8 @@ function main() {
   if ('awaken' in args) return awakenReport(Number(args.seconds ?? 60));
   // 3.7.0: --standoff=eagle runs the eagle's fight alone; --standoff runs the scarecrow's table and then the eagle's.
   if (args.standoff === 'eagle') return eagleReport();
-  if ('standoff' in args) { standoffReport(Number(args.seconds ?? 20)); console.log(''); return eagleReport(); }
+  if (args.standoff === 'boots') return bootsReport();
+  if ('standoff' in args) { standoffReport(Number(args.seconds ?? 20)); console.log(''); eagleReport(); console.log(''); return bootsReport(); }
   const level = Number(args.level ?? 5), seconds = Number(args.seconds ?? 60);
   const names = (args.scenarios ?? Object.keys(SCENARIOS).filter(n=>n!=='single').join(',')).split(',');
   const stars = args.stars === undefined ? undefined : Number(args.stars);

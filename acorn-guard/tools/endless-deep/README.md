@@ -123,6 +123,26 @@ node tools/endless-econ.mjs --summary=tools/endless-baseline-360/s1.jsonl.gz,…
 - Over seeds 1–12, the falls are 119–162 and the median is 124.5. No seed holds to k170.
 - Fever is on 17.3% of the time over the twelve runs.
 
+## The 3.7.0 endless band, seeds 1–12 (M2's reference)
+
+`tools/endless-baseline-370-12.json` is the 3.7.0 band that M2's endless gates read with `--band=median`. `tools/endless-baseline-370/s{1..12}.jsonl.gz` are its rows. They are M1's final band run, which was played on the 3.7.0 code. On a worktree of `v3.7.0` (`<ag370>`), seeds 2, 4, 8 and 9 were played again and match row for row (`sec`, the wall clock, aside). `--summary` over the twelve files then writes this JSON byte for byte.
+
+```
+node tools/endless-econ.mjs --seeds=<s> --waves=170 --spend=focus --openCards=1 --src=<ag370>/acorn-guard/src --out=<tmp>/s{seed}.jsonl
+node tools/endless-econ.mjs --summary=tools/endless-baseline-370/s1.jsonl.gz,…,s12.jsonl.gz --seeds=1-12 --waves=170 --spend=focus --openCards=1 --src=<ag370>/acorn-guard/src --writeBaseline=tools/endless-baseline-370-12.json
+```
+
+| seed | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| fall | held | 129 | 126 | held | 126 | 122 | 132 | 163 | held | 121 | 126 | held |
+
+- **Falls.** Four seeds hold to k170. The median fall is 130.5; 3.6.0's is 124.5.
+- **Other lines.**
+  - quick leaders: 107 of 276 (38.8%);
+  - fever: on 17.2% of the time;
+  - crates: 1,459 (3.6.0: 1,405);
+  - the longest leader life while the virtual barn stands: 125.9 s (seed 4).
+
 ## The 3.6.0 phone bench
 
 - **Build.** `npx vite build --outDir <tmp>/dist360` inside `<ag360>/acorn-guard`.

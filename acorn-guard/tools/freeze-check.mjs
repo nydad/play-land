@@ -7,42 +7,18 @@
 //   node tools/freeze-check.mjs                    the gate (about 2.5 min on 4 workers; AG_WORKERS=3 leaves a core free)
 //   node tools/freeze-check.mjs --chapters=5-7     a quicker look at some stages (prints PARTIAL; not the gate)
 //
-// The report ends with a sha256 over the 1부 input code: src/sim/** and src/data/** without spring/, forest-*.js, zones.js, bars.js
-// and gear.js (constants.js is in). The hash is over each file's path relative to src, a NUL, its byte length, a NUL and its bytes, in
-// path order. A new hash with zero differences means the code changed and the story did not.
-import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
-import { relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// The report ends with a sha256 over the 1부 input code (tools/code-hash.mjs): src/sim/** and src/data/** without spring/, forest-*.js,
+// zones.js, bars.js, gear.js and events.js (3.8.0: 2부's own data; campaigns.js and constants.js are in). The hash is over each file's path
+// relative to src, a NUL, its byte length, a NUL and its bytes, in path order. A new hash with zero differences means the code changed and
+// the story did not.
+import { readFileSync } from 'node:fs';
+import { storyCodeHash } from './code-hash.mjs';
 import { snapRows, snapshotOf } from './stage-check.mjs';
 import { parseRange } from './fun-metrics.mjs';
 import { STORY_STAGES } from '../src/data/late.js';
 
 const PROFILES=['normal','good','lazy','carry'], SEEDS=[1,2];
-const SRC=fileURLToPath(new URL('../src/',import.meta.url));
-// What 2부 and the endless forest's year add to src/data; nothing a story stage reads.
-const NOT_STORY=name=>/^forest-.*\.js$/.test(name) || ['zones.js','bars.js','gear.js'].includes(name);
-
-function listFiles(dir,keep) {
-  return readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
-    const path=dir+'/'+entry.name;
-    if (entry.isDirectory()) return keep(entry.name,true) ? listFiles(path,keep) : [];
-    return keep(entry.name,false) ? [path] : [];
-  });
-}
-export function storyCodeFiles() {
-  const sim=listFiles(SRC+'sim',()=>true);
-  const data=listFiles(SRC+'data',(name,dir)=>dir ? name!=='spring' : !NOT_STORY(name));
-  return [...sim,...data].map(path=>relative(SRC,path).split('\\').join('/')).sort();
-}
-export function storyCodeHash() {
-  const files=storyCodeFiles(), hash=createHash('sha256');
-  for (const file of files) {
-    const bytes=readFileSync(SRC+file);
-    hash.update(file+'\0'+bytes.length+'\0'); hash.update(bytes);
-  }
-  return {hash:hash.digest('hex'),files};
-}
+export { storyCodeFiles, storyCodeHash } from './code-hash.mjs';
 
 // The first path where two recorded values differ (null when equal): numbers and strings by ===, objects key by key in the recorded
 // order, then keys only the fresh sample has. `skip` passes over some top-level fields.
@@ -118,4 +94,4 @@ if (first) {
   process.exitCode=1;
 } else console.log('0 differences');
 const code=storyCodeHash();
-console.log(`1부 input code sha256 ${code.hash} (${code.files.length} files: src/sim/**, src/data/** without spring/, forest-*.js, zones.js, bars.js, gear.js)`);
+console.log(`1부 input code sha256 ${code.hash} (${code.files.length} files: src/sim/**, src/data/** without spring/, forest-*.js, zones.js, bars.js, gear.js, events.js)`);

@@ -18,7 +18,7 @@
 //   on like the others. --k38=<save.json> takes that save instead;
 // - 1부: the opening of stages 1, 5, 9, 14 and 20 as the admin jump saves it, each stage played on by the good bot to its third wave's
 //   checkpoint, and stage 1 played to its clear.
-// 3.6.0 knows no 2부 key, so 2부 saves are not read.
+// 3.6.0 knows no 2부 key, so 2부 saves are not read: a fixture of 2부 (run.campaign 'spring') is skipped.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,6 +28,7 @@ import { createSim } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { practiceSim } from '../src/game/practice.js';
 import { ENDLESS } from '../src/data/constants.js';
+import { runOver } from '../src/data/campaigns.js';
 
 const GAME=fileURLToPath(new URL('../',import.meta.url));
 const arg=Object.fromEntries(process.argv.slice(2).map(a=>{ const [k,...v]=a.replace(/^--/,'').split('='); return [k,v.length ? v.join('=') : '1']; }));
@@ -59,7 +60,8 @@ function resaved(save) {
   for (let i=0;i<60*120;i++) {
     if (sim.state.phase==='chapterIntro') sim.cmd({type:'skipIntro'});
     bot.tick(1/60); sim.step(1/60);
-    if (sim.drainEvents().some(e=>e.type==='checkpoint' && e.kind==='wave') || ['lost','victory','chapterClear'].includes(sim.state.phase)) break;
+    // 3.8.0: a run that is over (data/campaigns.js runOver: won, or waiting for the next update) has no next checkpoint to play to.
+    if (sim.drainEvents().some(e=>e.type==='checkpoint' && e.kind==='wave') || sim.state.phase==='lost' || runOver(sim.state)) break;
   }
   return asGame(sim.save());
 }
@@ -125,7 +127,7 @@ const old={...await import(pathToFileURL(join(oldSrc,'sim/checkpoint.js')).href)
 const saves=[];
 for (const name of readdirSync(join(GAME,'tests/_fixtures')).filter(f=>f.endsWith('.json')).sort()) {
   const save=JSON.parse(readFileSync(join(GAME,'tests/_fixtures',name),'utf8'));
-  if (save.v===1 && save.checkpoints) saves.push([name+' (played on)',resaved(save)]);
+  if (save.v===1 && save.checkpoints && save.run?.campaign!=='spring') saves.push([name+' (played on)',resaved(save)]);
 }
 const [k130Name,k130]=k130Source();
 saves.push([k130Name+' (played on)',resaved(k130)]);

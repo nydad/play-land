@@ -1,4 +1,4 @@
-/* play land hub. Mobile first (360 px), light and dark, the warm autumn colours of the first site page. */
+/* play land hub. Mobile first (360 px), light and dark, the warm autumn colours of the first site page. Three game cards. */
 @font-face {
   font-family: Jua;
   src: url('./acorn-guard/jua.woff2') format('woff2');
@@ -84,6 +84,12 @@ main { padding-top: 16px; padding-bottom: 28px; }
     radial-gradient(70% 45% at 50% 108%, #f4f8fb, transparent 72%),
     linear-gradient(#9ad8f6, #2f8fcf);
 }
+.swoosh-otter .banner {
+  background:
+    radial-gradient(55% 65% at 80% 14%, #fff6d8, transparent 70%),
+    radial-gradient(80% 42% at 50% 112%, #ffffff, transparent 74%),
+    linear-gradient(#7cc4ff, #bfe3ff 62%, #eef7ff);
+}
 
 .body { display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 14px 16px 16px; }
 .body h2 { margin: 0; font-size: 27px; line-height: 1.15; }
@@ -134,6 +140,15 @@ footer a { text-underline-offset: 3px; }
   .mark { width: 64px; height: 64px; }
   h1 { font-size: 46px; }
   .games { grid-template-columns: 1fr 1fr; gap: 22px; }
+}
+/* Three games: three across on a wide screen. Between, the odd card out spans the row with its banner beside the text. */
+@media (min-width: 720px) and (max-width: 979px) {
+  .game:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; }
+  .game:last-child:nth-child(odd) .banner { flex: 0 0 52%; aspect-ratio: 2 / 1; border-bottom: 0; border-right: 2px solid var(--line); }
+}
+@media (min-width: 980px) {
+  .top, main, footer { max-width: 1120px; }
+  .games { grid-template-columns: repeat(3, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .play, .install-button { transition: none; }

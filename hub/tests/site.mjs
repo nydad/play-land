@@ -138,7 +138,7 @@ try {
       image: card.querySelector('.banner img')?.naturalWidth,
     })));
     check('three game cards', cards.length === 3, JSON.stringify(cards.map(c => c.name)));
-    const want = [['도토리 수비대', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['슝달 썰매', 'swoosh-otter']];
+    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['슝달 썰매', 'swoosh-otter']];
     want.forEach(([name, game], i) => {
       const card = cards[i] || {};
       check(`${name} card: name, one line, version v${versionOf(game)}, thumbnail`,
@@ -254,14 +254,14 @@ try {
 
   await section('도토리 수비대: back to the hub', async () => {
     await page.goto(base);
-    await page.getByRole('link', { name: '도토리 수비대 플레이' }).click();
+    await page.getByRole('link', { name: '도토리 수비대 2 플레이' }).click();
     await page.waitForURL(base + 'acorn-guard/');
     await acornTitle(page);
     check('served by the root worker, no worker of its own', await byRoot(page) && !(await workers(page)).scopes.includes(base + 'acorn-guard/'));
     check('title screen: ← play land', await hubButton(page).isVisible());
     await hubButton(page).click();
     await page.waitForURL(base);
-    await page.getByRole('link', { name: '도토리 수비대 플레이' }).click();
+    await page.getByRole('link', { name: '도토리 수비대 2 플레이' }).click();
     await acornTitle(page);
     await acornWinter(page).click();
     await page.getByRole('button', { name: '새로 시작' }).click();
@@ -272,7 +272,7 @@ try {
     await hubButton(page).click();
     await page.waitForURL(base);
     check('← play land opens the hub', (await page.title()) === 'play land');
-    await page.getByRole('link', { name: '도토리 수비대 플레이' }).click();
+    await page.getByRole('link', { name: '도토리 수비대 2 플레이' }).click();
     await acornTitle(page);
     const kept = (await acornWinter(page).textContent()).includes('이어 하기');
     await acornWinter(page).click();
@@ -485,7 +485,7 @@ self.addEventListener('fetch', e => {
     const after = await retired(page);
     check('the hub retires the old worker before the game is opened', !!after, JSON.stringify(after));
     await noLoop('hub', loads);
-    await page.getByRole('link', { name: '도토리 수비대 플레이' }).click();
+    await page.getByRole('link', { name: '도토리 수비대 2 플레이' }).click();
     await acornTitle(page);
     check('the game opens under the root worker', !!await poll(() => byRoot(page), 40000));
     await ctx.close();

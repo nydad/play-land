@@ -138,7 +138,7 @@ try {
 
   await section('도토리 수비대', async () => {
     await page.goto(APP);
-    await openGame(page, '도토리 수비대', `${APP}acorn-guard/index.html`);
+    await openGame(page, '도토리 수비대 2', `${APP}acorn-guard/index.html`);
     await acornTitle(page);
     check('opens from local files: title screen with ← play land', await hubButton(page).isVisible());
     await acornWinter(page).click();
@@ -149,13 +149,13 @@ try {
     check('back once: the pause menu, with ← play land', await hubButton(page).isVisible());
     await backTwice(page);
     check('back twice: the hub', await onHub(page));
-    await openGame(page, '도토리 수비대', `${APP}acorn-guard/index.html`);
+    await openGame(page, '도토리 수비대 2', `${APP}acorn-guard/index.html`);
     check('the run is kept: 이어 하기', await acornKept(page));
     await page.getByRole('button', { name: /^이어 하기/ }).click();
     await delay(2000);
     await backTwice(page);
     check('back twice during play (no menu open): the hub', await onHub(page));
-    await openGame(page, '도토리 수비대', `${APP}acorn-guard/index.html`);
+    await openGame(page, '도토리 수비대 2', `${APP}acorn-guard/index.html`);
     check('still 이어 하기', await acornKept(page));
     check('no service worker', (await workers(page)).length === 0);
   });

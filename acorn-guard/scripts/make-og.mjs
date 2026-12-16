@@ -8,12 +8,14 @@ async function source(name) {
 }
 const logo = await source('logo');
 const art = await source('keyart');
+// 4.0.0 도토리 수비대 2: the '2' badge is stamped on the trimmed logo in Jua (the banner art stays as drawn).
+const jua = 'data:font/woff2;base64,' + (await readFile('public/jua.woff2')).toString('base64');
 await withBrowser({}, async browser => {
   if (process.argv.includes('--icons')) await makeIcons(browser);
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
   let trimmed;
   if (logo) {
-    trimmed = await page.evaluate(async url => {
+    trimmed = await page.evaluate(async ([url, font]) => {
       const image = new Image();
       image.src = url;
       await image.decode();
@@ -35,8 +37,36 @@ await withBrowser({}, async browser => {
       canvas.height = Math.round(h * canvas.width / w);
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(image, left, top, w, h, 0, 0, canvas.width, canvas.height);
+      const face = new FontFace('JuaBadge', 'url(' + font + ')');
+      document.fonts.add(await face.load());
+      // Right of '대', between the tail and the pinecone (≈ (1062, 328), r 54 on the 1120 × 550 logo).
+      const r = 0.048 * canvas.width, cx = 0.948 * canvas.width, cy = 0.596 * canvas.height;
+      ctx.save();
+      ctx.shadowColor = '#552e1e80';
+      ctx.shadowBlur = 0.12 * r;
+      ctx.shadowOffsetY = 0.06 * r;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#8a4b2a';
+      ctx.fill();
+      ctx.restore();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = '#fff3d6';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.font = Math.round(1.6 * r) + 'px JuaBadge';
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = '#5a2e18';
+      ctx.fillStyle = '#fff3d6';
+      const m = ctx.measureText('2');
+      const y = cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+      ctx.strokeText('2', cx, y);
+      ctx.fillText('2', cx, y);
       return canvas.toDataURL('image/webp', 0.95);
-    }, logo);
+    }, [logo, jua]);
     await writeFile('public/logo.webp', Buffer.from(trimmed.split(',')[1], 'base64'));
   }
   if (art) {

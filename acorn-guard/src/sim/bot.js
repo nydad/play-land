@@ -1,7 +1,7 @@
 import { MAP } from '../data/map.js';
 import { garrisons } from '../data/garrisons.js';
 import { PERKS } from '../data/perks.js';
-import { TOWERS } from '../data/towers.js';
+import { TOWERS, levelCost } from '../data/towers.js';
 import { HERO, HONEY, FEVER, SKILL_CHAPTER, TOAD } from '../data/constants.js';
 import { navigator } from './bot-nav.js';
 import { routes, sampleRoute, toadHome } from './world.js';
@@ -206,12 +206,16 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   function starJob(needs,top,infoOf) {
     // Without a Lv5 attacker there is nothing to look at.
     if (!s.towers.some(t=>t.level===5)) return null;
-    let reserve=0, plan=-Infinity;
+    let reserve=0, plan=-Infinity, every=0;
     for (const t of s.towers) {
       if (t.level>=5) continue;
       const info=infoOf(t), p=plots.get(t.plotId), merit=upgradeMerit(t,info,p,needs,top);
       if (merit>plan) { plan=merit; reserve=Math.max(0,info.nextCost-p.paid); }
+      // 3.8.0 봄숲: a 2부 stage opens on a gift of thousands, which 1부's purses never held, so the stars wait until every tower is Lv5 (the good
+      // bot put stage 2's gift into four sling stars in wave 1 and lost the stage with its cannon and hive at Lv2).
+      if (spring) { every+=Math.max(0,info.nextCost-p.paid); for (let l=t.level+2;l<=5;l++) every+=levelCost(t.type,l); }
     }
+    if (spring) reserve=every;
     let best=null, score=-Infinity;
     for (const t of s.towers) {
       if (t.level<5) continue;

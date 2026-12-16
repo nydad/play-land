@@ -19,12 +19,12 @@ export function fromStrength(T, strength) {
 
 // ---- Written by tools/validate-data.mjs (do not edit by hand). ----
 // chapterHpMul of stages 1-4 (--strength --write): each stage's ordinary health at median heads within ±10% of its strength stage's.
-export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([7.357, 9.45, 13.5, 8.121]) });
+export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([6.25, 8.55, 14.8, 8.121]) });
 
 // 3.8.0 act 1's leaders (--bars --write, M2-build §3.a.1): bossHpMul of stages 1-4 (stage 1 1부 stage 1's finale; stages 2-3 the strength stage's
 // finale plus 0.3 of its dropped 1부 visit, in the new leader's health; stage 4 SEQUEL F6's 0.6 × 1부 stage 5's two finale leaders), each finale's
 // pace (its strength stage's first finale's; the 수달 대장 0.6), and stage 3's visit: returnBossHp 3.15 (a 2/3 line of about 12,600 to break) at pace 1.
-export const ACT1_LEADERS = Object.freeze({ bossHpMul: Object.freeze([11.2, 9.547, 13.196, 52.875]),
+export const ACT1_LEADERS = Object.freeze({ bossHpMul: Object.freeze([9.52, 9.547, 18.474, 52.875]),
   finaleBossSpeed: Object.freeze({ 1: { boar: 1.5 }, 2: { crowking: 1.15 }, 3: { moleking: 1.165 }, 4: { otterking: 0.6 } }),
   visit: Object.freeze({ stage: 3, hp: 3.15, speed: 1 }) });
 

@@ -36,30 +36,31 @@ function authoredXp(c,includeBonus=true) {
   },0)));
 }
 const NO_PINS=Object.freeze([]);
-// 3.8.0 봄숲 (M2-build §3.c.1): `pins` are the first prices as written (TUNING.xpPins; 1부 has none and runs as before). The sums start after them
-// and an evolution they already price is skipped; they carry the opening adjustment, so it is not made again.
+// 3.8.0 봄숲 (M2-build §3.c.1): `pins` are the first prices as written (TUNING.xpPins; 1부 has none and runs as before). Each stands in for the
+// price computed in its place, so the sums go on after them; an evolution the pins cut through keeps its own unit, so pins equal to the prices
+// change no price after them either. They carry the opening adjustment, so it is not made again.
 function evolutionPrices(c, stages, growth, pins=NO_PINS) {
   // Bonus arrivals pay kill XP without raising earlier stages' evolution thresholds.
   const waves=authoredXp(c,false);
-  const prices=[...pins];
-  let earned=0, spent=pins.reduce((a,b)=>a+b,0);
+  const prices=[];
+  let earned=0, spent=0;
   for (let stage=1;stage<=stages.at(-1);stage++) {
     // A shorter campaign projects later stages using the last authored stage.
     const rows=waves[Math.min(stage,waves.length)-1], total=rows.reduce((a,b)=>a+b,0);
     const i=stages.indexOf(stage);
-    if (i>=0 && HERO.evolveAt[i]-1>prices.length) {
+    if (i>=0) {
       const target=earned+total-(i===0 ? rows.at(-1) : total)/2;
       const count=HERO.evolveAt[i]-1-prices.length;
       const weights=Array.from({length:count},(_,j)=>growth**j);
       const unit=(target-spent)/weights.reduce((a,b)=>a+b,0);
       for (const weight of weights) {
-        const price=Math.max(1,Math.round(unit*weight));
+        const price=prices.length<pins.length ? pins[prices.length] : Math.max(1,Math.round(unit*weight));
         prices.push(price); spent+=price;
       }
     }
     earned+=total;
   }
-  if (pins.length) return prices;
+  if (pins.length) return [...prices,...pins.slice(prices.length)];
   // Award the first choice on the opening wave and keep the first evolution's total price.
   c.legacyOpeningPrice=prices[0];
   const opening=Math.max(1,Math.floor(waves[0][0]*0.85));

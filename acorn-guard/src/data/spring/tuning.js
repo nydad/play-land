@@ -22,7 +22,7 @@ export function fromStrength(T, strength) {
 // ---- Written by tools/validate-data.mjs (do not edit by hand). ----
 // chapterHpMul of stages 1-12 (--strength --write): each stage's ordinary health at median heads within ±10% of its strength stage's (act 1's four
 // are kept as M2 tuned them; 3.9.0 solves 5-12).
-export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([6.25, 8.55, 14.8, 8.121, 13.112, 9.382, 10.254, 16.714, 9.722, 13.144, 11.506, 12.043]) });
+export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([6.25, 8.55, 14.8, 8.121, 13.112, 9.382, 10.254, 16.714, 9.208, 12.075, 10.684, 10.845]) });
 
 // 3.8.0 act 1's leaders (--bars --write, M2-build §3.a.1): bossHpMul of stages 1-4 (stage 1 1부 stage 1's finale; stages 2-3 the strength stage's
 // finale plus 0.3 of its dropped 1부 visit, in the new leader's health; stage 4 SEQUEL F6's 0.6 × 1부 stage 5's two finale leaders), each finale's

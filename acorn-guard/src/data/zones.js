@@ -19,7 +19,11 @@ export const ZONE = Object.freeze({
   resin: Object.freeze({ r: 2.0, slow: 0.30, refresh: 0.2, fireMul: 2, aimShare: 0.6 }),
   place: Object.freeze({ reach: 4.5, gap: 10, mouthGap: 6, doorGap: 6 }),
   shallows: Object.freeze({ width: 3, pace: 0.85, wet: 1.5, mouthGap: 6, doorGap: 6, gap: 10, reach: 4.5, span: Object.freeze([0.3, 0.7]) }),
+  // 3.9.0 a 꽃 bush (2부 act 3, the endless 꽃밭): radius r m; a ground body (no leader, no flyer) that walks in waits for the bush's next release,
+  // every `beat` s (all its waiters go together), once a bush; a crowned elite at most `eliteWait` s; '냠냠' over a bush at most once `yum` s.
+  flower: Object.freeze({ r: 1.5, beat: 1.6, eliteWait: 0.3, yum: 3 }),
   endless: Object.freeze({ pine: Object.freeze({ kind: 'resin', perRoad: 1, trunk: 1 }),
+    flower: Object.freeze({ kind: 'flower', perRoad: 1, trunk: 0 }),
     brook: Object.freeze({ kind: 'shallows', perRoad: 1, trunk: 0, prefer: 'stream' }) }),
   marks: 12,
   salt: Object.freeze({ spots: 0xd3e5, resinStory: 0xd5a3, flowerStory: 0xd6b1, flowerBeat: 0xd6c7, flowerSpots: 0xd6d5 }),

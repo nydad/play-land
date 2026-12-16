@@ -10,7 +10,7 @@ import { FOREST } from '../data/endless-forest.js';
 import { shelter, fallAll, fall, markTargets, landMarks, isScarecrow, standing } from './ward.js';
 import { isGuest, guestMove, digSpot, grow, tell } from './guests.js';
 import { ZONE } from '../data/zones.js';
-import { resinAt, inResin, shallowsAt, inShallows } from './zones.js';
+import { resinAt, inResin, shallowsAt, inShallows, flowerAt, bushOf } from './zones.js';
 import { slowFor } from './combat.js';
 import { beatOf } from './phase.js';
 import { BREAK } from '../data/bars.js';
@@ -19,6 +19,8 @@ import { BREAK } from '../data/bars.js';
 const PHER=ENEMIES.antking.ability, PHER_TIME=0.25, CURL=ENEMIES.hedgeking.ability;
 // 3.7.0 솔숲: the eagle's gust (a body it reaches walks `mul` times as fast for `time` s; moveEnemies counts m.windT down).
 const WIND=ENEMIES.eagle.ability.wind;
+// 3.9.0 꽃밭: the salamander's slime (pieces on c.slime; a body on one walks ×SLIME.speed while m.slimeT lasts) and a piece's reach (m).
+const SLIME=ENEMIES.salamander.ability.slime, SLIME_R=0.6;
 // What a body takes of a hit (a multiplier before armour): 20% less near the ant king (its ants), and only the lightning's full strength
 // through a curled hedgehog king. The caller asks only when m.pher or m.curl is set.
 export const guardOf=(m,p)=>(m.pher>0 ? PHER.auraGuard : 1)*(m.curl && p.dtype!=='elec' ? CURL.curlGuard : 1);
@@ -419,6 +421,66 @@ function leaderHeal(c,e,leader,a) {
   const heal=a.bossHeal*leader.maxHp;
   return c.s.mode==='endless' && leader.wave-ENDLESS.offset>=FOREST.from ? Math.min(heal,ENDLESS_PAY.leaderHeal*e.maxHp) : heal;
 }
+// ---- 3.9.0 꽃밭 (docs/SEQUEL.md F4): the bushes' hold ----
+// A ground body that is not a leader (nor a flyer, a hare in the air, a hidden body or a slick toad) walking into a bush waits for the bush's next
+// release: the releases fall every ZONE.flower.beat s from the bush's first (table.beats, a mix of the seed), so every body waiting there leaves on
+// the same tick. A crowned elite leaves after ZONE.flower.eliteWait s at most. Once a bush (m.bushSeen: a bit per table bush; m.poolSeen the
+// basket's pools by id); no stun, no controlImmune, no draw. m.bushWait the seconds left, m.bushKey/bushX/bushZ the bush (the release's event).
+export const holdable=e=>!e.boss && !e.flying && !e.airborne && !e.hidden && !e.slick;
+export function waitAtBush(c,e,m,key,x,z,first) {
+  const F=ZONE.flower, u=((c.s.t-first)%F.beat+F.beat)%F.beat, cut=e.elite && F.beat-u>F.eliteWait;
+  m.bushWait=cut ? F.eliteWait : F.beat-u; m.bushCut=cut; m.bushKey=key; m.bushX=x; m.bushZ=z;
+  // '냠냠' over the bush, at most once in ZONE.flower.yum s a bush (view only: no sound).
+  const yum=c.bushYum??=new Map();
+  if (!(c.s.t<(yum.get(key) ?? -Infinity)+F.yum)) { yum.set(key,c.s.t); c.emit('bushYum',{x,z}); }
+}
+// The releases of this tick, by bush (module scratch, emitted once a bush at the end of moveEnemies): [key, x, z, n] runs.
+const released=[];
+function release(m) {
+  if (m.bushCut) return;
+  for (let i=0;i<released.length;i+=4) if (released[i]===m.bushKey) { released[i+3]++; return; }
+  released.push(m.bushKey,m.bushX,m.bushZ,1);
+}
+// ---- 3.9.0 도롱뇽's slime: the pieces age here once a tick, before the grid is rebuilt (so it is last tick's): a ground body (no leader, no
+// salamander) within SLIME_R m of one walks faster for SLIME.after s. A piece is {x, z, t, owner} (owner: the salamander's record, which counts its
+// own); freed pieces are kept for reuse. ----
+function slimeTick(c) {
+  const list=c.slime;
+  let keep=0;
+  for (let i=0;i<list.length;i++) {
+    const p=list[i];
+    if (!(p.t=dec(p.t,DT))) { p.owner.slimes--; p.owner=null; c.slimeFree.push(p); continue; }
+    list[keep++]=p;
+    const near=c.grid.near(p.x,p.z,SLIME_R,c.neighbors);
+    for (let j=0;j<near.length;j++) { const o=near[j]; const om=o.hp>0 && o.type!=='salamander' && holdable(o) && c.mob.get(o); if (om) om.slimeT=SLIME.after; }
+  }
+  list.length=keep;
+}
+// A salamander that has walked SLIME.every m since its last piece leaves one where it stands (none past its own SLIME.perBody or the field's cap).
+function dropSlime(c,e,m) {
+  if (m.slimeD===undefined) { m.slimeD=e.d; m.slimes=0; return; }
+  if (e.d-m.slimeD<SLIME.every) return;
+  m.slimeD=e.d;
+  const list=c.slime??=[];
+  if (m.slimes>=SLIME.perBody || list.length>=SLIME.cap) return;
+  const p=(c.slimeFree??=[]).pop() ?? {};
+  p.x=e.x; p.z=e.z; p.t=SLIME.life; p.owner=m; m.slimes++;
+  list.push(p);
+  c.emit('slime',{x:e.x,z:e.z});  // view/zones.js draws the piece for its life (view only)
+}
+// A fountain's water washes the pieces within r m of (x, z) (combat.js: a pulse).
+export function washSlime(c,x,z,r) {
+  const list=c.slime;
+  if (!list?.length) return;
+  let keep=0, n=0;
+  for (let i=0;i<list.length;i++) {
+    const p=list[i];
+    if ((p.x-x)**2+(p.z-z)**2<=r*r) { p.owner.slimes--; p.owner=null; c.slimeFree.push(p); n++; }
+    else list[keep++]=p;
+  }
+  list.length=keep;
+  if (n) c.emit('slimeWash',{x,z,r,n});
+}
 export function moveEnemies(c) {
   const chapterSpeed=c.data.TUNING.speedMul?.[c.s.chapter-1]??WAVE.speedMul;
   const speedMul=chapterSpeed*DIFFICULTY[c.s.difficulty].speed;
@@ -437,6 +499,9 @@ export function moveEnemies(c) {
   roared.length=roaring.length; roared.fill(0);
   // 3.7.0 솔숲 송진 (sim/zones.js): the spots of the board on show, read once a tick (null outside a resin zone). 3.8.0: and the 여울 bands.
   const resin=resinAt(c), shallow=shallowsAt(c);
+  // 3.9.0 꽃밭: the bushes (null outside a flower ground) and the slime, before the grid is rebuilt.
+  const flower=flowerAt(c);
+  if (c.slime?.length) slimeTick(c);
   c.grid.clear();
   for (let i=0;i<enemies.length;i++) {
     const e=enemies[i], m=c.mob.get(e), a=m.species;
@@ -547,6 +612,14 @@ export function moveEnemies(c) {
       e.wet=Math.max(e.wet,ZONE.shallows.wet);
     }
     if (m.windT>0) { speed*=WIND.mul; m.windT=dec(m.windT,DT); }
+    // 3.9.0 꽃밭: a body on the salamander's slime walks faster; a body in a bush waits for its release (holdable, waitAtBush).
+    if (m.slimeT>0) { speed*=SLIME.speed; m.slimeT=dec(m.slimeT,DT); }
+    if (m.bushWait>0) { if (!(m.bushWait=dec(m.bushWait,DT))) release(m); }
+    else if (flower && holdable(e)) {
+      const i=bushOf(flower,e);
+      if (i>=0 && !((m.bushSeen ?? 0)>>i&1)) { m.bushSeen=(m.bushSeen ?? 0)|1<<i; waitAtBush(c,e,m,i,flower.spots[i].x,flower.spots[i].z,flower.beats[i]); }
+    }
+    if (m.bushWait>0) speed=0;
     let boost=m.enrage || m.charge>0 ? a.ability.speedMul : 1;
     const own=boost;
     if (e.boss && m.hud) boost=lastStand(c,e,m,boost,speed*speedMul*Math.max(1,modRush)*m.bossPace*own);
@@ -582,6 +655,7 @@ export function moveEnemies(c) {
       if (m.ball>0 && e.d>before) grow(e,m,a.ability,e.d-before);
       if (m.digAt && !e.breach && e.d>m.digAt) { e.d=m.digAt; position(e,route,m); }
       if (a.ability.amp) weave(e,a.ability);
+      if (a.ability.slime) dropSlime(c,e,m);
     }
     if (m.hud) m.hud.road=1-e.d/route.length;
     // v3.1.8 현상수배: past its escape distance the ring goes out (told once); the bounty is only paid before it.
@@ -599,6 +673,8 @@ export function moveEnemies(c) {
     if (!e.slick) c.grid.add(e);
     if ((e.type==='ladybug' || m.affix==='heal') && e.hp>0 && !e.frozen && !e.stunned) healers[healerCount++]=e;
   }
+  // 3.9.0 꽃밭: each bush that let its waiters go this tick (the view shakes it and lets a few petals fly).
+  if (released.length) { for (let i=0;i<released.length;i+=4) c.emit('bushRelease',{x:released[i+1],z:released[i+2],n:released[i+3]}); released.length=0; }
   // The HUD records say how many animals of the leader's wave its roar quickens (the bar's line shows only while some are).
   for (let i=0;i<hudWaves.length;i++) c.s.bosses[i].roar=hudWaves[i]<0 ? 0 : roared[roaring.indexOf(hudWaves[i])];
   healers.length=healerCount;
@@ -735,6 +811,7 @@ export function abilities(c) {
     else if (e.type==='hedgeking') hedgeking(c,e,hud,a,m);
     else if (e.type==='eagle') eagle(c,e,hud,a,m);
     else if (e.type==='otterking') otterking(c,e,hud,a,m);
+    else if (e.type==='mantis') mantis(c,e,hud,a,m);
   }
 }
 // The marked towers stop `dur` s (the acid's burn, the thorns' sting): the same marks as a burial, a stun at the impact.
@@ -891,6 +968,45 @@ function otterking(c,e,hud,a,m) {
   if (e.wet>0) { bossEvent(c,e,'splash',0); return; }
   m.swum=0; m.diveTime=v.time[beatOf(c,e)]; e.diving=m.diveTime; m.hold=e.diving; e.hidden=true;
   status(c,e,'dive',true);
+}
+// 3.9.0 꽃밭 꽃사마귀 여왕 (docs/SEQUEL.md F6, M3-build §1.2.4): a stop every `stop.every[beat]` s (beatOf; a visit's always 1), the first `stop.first`
+// s in. `stop.warn` s ahead it marks the `towers` towers nearest it within `radius` m (markTargets: a scarecrow takes the mark for the towers it
+// shelters and falls at the stop), and they stop `time` s (stunMarked). With no tower within reach the clock waits at the warning. A bar's break
+// (e.phase up; a visit retreats at its break instead) makes it leap `leap.metres` m on its road: the landing shows `preview` s ahead (hud.blink,
+// the fox's mark in its own colour) and m.hold keeps it on the spot meanwhile; standing in a honey pool at the break it is held `honeyHold` s
+// instead (bossAbility 'stuck'). Near the door it does not leap. Its bossAbility names: 'stop' (the towers stop), 'petals' (the landing shows),
+// 'leap', 'stuck' (none of them a BOSS_PHASE row: ui/index.js says them from MANTIS_TEXT). A function of the tick: no draw.
+const inHoney=(c,e)=>!!c.s.pools?.some(p=>dist2(p,e)<=p.r*p.r);
+function mantis(c,e,hud,a,m) {
+  const st=a.stop, lp=a.leap;
+  if (m.hold>0) {
+    m.hold=dec(m.hold,DT);
+    if (hud.blink) hud.blink.remaining=m.hold;
+    if (!m.hold && hud.blink) {
+      const fromX=e.x, fromZ=e.z;
+      e.d=Math.max(e.d,m.blinkD); position(e,m.route,m); c.grid.moved(e,fromX,fromZ);
+      hud.blink=null; bossEvent(c,e,'leap',0);
+      c.emit('blink',{id:e.id,fromX,fromZ,x:e.x,z:e.z,petals:true});
+    }
+  } else if ((e.phase ?? 0)>(m.broke ?? 0)) {
+    m.broke=e.phase;
+    if (inHoney(c,e)) { m.hold=lp.honeyHold; bossEvent(c,e,'stuck',0); }
+    else if (m.route.length-e.d>lp.metres+2) {
+      m.hold=lp.preview; m.blinkD=e.d+lp.metres;
+      const mark=sampleRoute(m.route,m.blinkD,{});
+      hud.blink={x:mark.x,z:mark.z,remaining:m.hold,span:lp.preview,petals:true};
+      bossEvent(c,e,'petals',0);
+    }
+  }
+  const due=m.stops ? st.every[beatOf(c,e)] : st.first;
+  if (m.timer<due-st.warn-1e-9) return;
+  if (!hud.burial) {
+    const marks=markTargets(c,e,st.radius,st.towers);
+    if (!marks.towerIds.length) { m.timer=due-st.warn; return; }
+    hud.burial={...marks,remaining:st.warn,span:st.warn};
+  }
+  hud.burial.remaining=Math.max(0,due-m.timer);
+  if (m.timer>=due-1e-9) { m.timer=0; m.stops=(m.stops ?? 0)+1; stunMarked(c,e,hud,st.time,'stop'); }
 }
 export function removeEnemy(c,e) {
   // 3.6.0 a slick toad is on c.toads, never on the grid.

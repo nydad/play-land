@@ -1,6 +1,6 @@
 import { BOOMERANG, DAMAGE, DIFFICULTY, DT, FIRE, HERO, HONEY, MATCHUP, STATUS, SYNERGY, PERK_RULE as R, ULT, FLIGHT, CRATE, ENDLESS, FEVER, RALLY, LOGROLL, TRAP, SKILL_CHAPTER, GROUNDED } from '../data/constants.js';
 import { towerMemory } from './towers.js';
-import { addSlow, status, thresholds, waveHp, guardOf, darkened, splitWorm, leaderShare, holdWind } from './enemies.js';
+import { addSlow, status, thresholds, waveHp, guardOf, darkened, splitWorm, leaderShare, holdWind, washSlime, holdable, waitAtBush } from './enemies.js';
 import { spray, muskRate } from './musk.js';
 import { guardMul, learn, tell, soak } from './guests.js';
 import { omenFx } from './omen.js';
@@ -157,6 +157,8 @@ function markUnder(m,value,time) {
 // The hits whose damage follows the wave's health (w.hpMul, heroScale, chainPop): the hero's throw, the burst, the fire and a chain pop (the log's
 // crush is weighed where it is made, logs).
 const RISING=new Set(['hero','ult','fire','pop']);
+// 3.9.0 꽃밭: a fountain's water hits a 도롱뇽 this many times as hard (its pulses also wash the slime, fire).
+const WASHED=ENEMIES.salamander.ability.slime.fountain;
 export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.dtype==='beam') {
   // 3.6.0 a slick golden toad takes no hit at all (it is off c.grid, so nothing aims at it; this stops a hit by id): the hero catches it.
   if (e.hp<=0 || e.slick) return;
@@ -179,7 +181,8 @@ export function hit(c,e,p,x,z,scale=1,area=p.splash>0 || p.dtype==='elec' || p.d
   const penalty=MATCHUP.armored[p.dtype]??1, eased=cut>0 && penalty<1 && huntable(e,ARMORED) ? (penalty+(1-penalty)*cut)/penalty : 1;
   // 3.5.0: a 고라니 running free and a 청개구리 hit by the family it wears take a share of the hit (sim/guests.js), so it prints as a resisted hit;
   // neither share is low enough for the resist notice (STATUS.resistNote): no single family is bad against them.
-  const prey=preyMul(e,p.hunt), affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype)*eased*(m.guest ? guardMul(e,m,p) : 1);
+  const prey=preyMul(e,p.hunt), affinity=(e.rolling?table.rolling:1)*matchupOf(e,p.dtype)*eased*(m.guest ? guardMul(e,m,p) : 1)*
+    (e.type==='salamander' && p.family==='fountain' ? WASHED : 1);
   // v3.1.7: the ant king's ants and a curled hedgehog king take a share of every hit (enemies.guardOf).
   // v3.1.8 방벽: a steel-ringed elite takes AFFIXES.barrier.take of its first AFFIXES.barrier.hits hits (a venom tick is not a hit).
   const steel=m.barrier>0 && p.by!=='dot' ? (m.barrier--, AFFIXES.barrier.take) : 1;
@@ -532,6 +535,7 @@ function fire(c,t,b,e,elapsed,swarm) {
     bump(m,'pulses'); if (b.freezeEvery && m.pulses%b.freezeEvery===0) p.freeze=b.freezeDur;
     c.emit('pulse',{towerId:t.id,x:t.x,z:t.z,r:t.range,kind:b.id??'fountain'});
     for (const other of c.grid.near(t.x,t.z,t.range,c.area)) if (!other.flying) hit(c,other,p,t.x,t.z,1,true);
+    if (c.slime?.length) washSlime(c,t.x,t.z,t.range);
     // 3.1.5 빙결 지대: every few pulses an ice sheet lies on the road ahead of the front animal.
     if (b.ability!==null && b.ability.id==='iceField' && m.pulses%b.ability.every===0) iceSheet(c,t,m,b.ability,e);
   } else if (t.type==='shroom') lightning(c,t,b,p,e);
@@ -1096,6 +1100,7 @@ export function honeyPools(c) {
   const gear=gearAt(c);
   if (gear.feather && !c.featherTold) { c.featherTold=true; c.emit('gearGain',{id:'feather'}); }
   if (gear.boots && !c.bootsTold) { c.bootsTold=true; c.emit('gearGain',{id:'boots'}); }
+  if (gear.basket && !c.basketTold) { c.basketTold=true; c.emit('gearGain',{id:'basket'}); }
   const pools=c.s.pools;
   if (!pools?.length) return;
   let keep=0;
@@ -1105,6 +1110,14 @@ export function honeyPools(c) {
       addSlow(m,honeySlow(e),HONEY.linger);
       if (gear.feather && e.flying && !e.boss && e.type!=='glider' && e.type!=='hare' && !(m.groundImmune>0)) groundFlyer(c,e,m,GEAR.feather.ground,GEAR.feather.immune);
       if (gear.boots && !e.flying) { if (!e.wet) status(c,e,'wet',true); e.wet=Math.max(e.wet,HONEY.linger); }
+    }
+    // 3.9.0 꽃 바구니: a bush blooms at the pool's centre while it lives (the flower rule, sim/enemies.js waitAtBush): a body it may hold that comes
+    // within ZONE.flower.r m waits once a pool (m.poolSeen) for its next release, every ZONE.flower.beat s from the pool's birth.
+    if (gear.basket) for (const e of c.grid.near(pool.x,pool.z,ZONE.flower.r,c.area)) {
+      const m=c.mob.get(e);
+      if (e.hp<=0 || !holdable(e) || m.bushWait>0 || m.poolSeen?.includes(pool.id)) continue;
+      (m.poolSeen??=[]).push(pool.id);
+      waitAtBush(c,e,m,'p'+pool.id,pool.x,pool.z,c.s.t-(pool.dur-pool.t));
     }
     pool.t=dec(pool.t,DT);
     if (pool.t) pools[keep++]=pool;

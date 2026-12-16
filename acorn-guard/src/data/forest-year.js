@@ -23,8 +23,9 @@ import { mix } from './mix.js';
 //   zones       the wheel's order
 export const YEAR = Object.freeze({ from: 25, zoneLength: 24, length: 120,
   zones: Object.freeze(['pine', 'flower', 'windmill', 'brook', 'winter']) });
-// The zones whose rules are built. The others play as 3.6.0. 3.8.0: 버섯 개울 (the shallows, the otter, the 수달 대장).
-export const BUILT = Object.freeze(['pine', 'brook', 'winter']);
+// The zones whose rules are built. The others play as 3.6.0. 3.8.0: 버섯 개울 (the shallows, the otter, the 수달 대장). 3.9.0: 꽃밭 (the bushes, the
+// salamander, the 꽃사마귀 여왕).
+export const BUILT = Object.freeze(['pine', 'flower', 'brook', 'winter']);
 export const isBuilt = id => BUILT.includes(id);
 // Waves an epoch lasts: the forest's board can change only every FOREST.period (6) waves (endless-forest.js epochOf), so a zone shows four boards.
 const EPOCH = 6;
@@ -59,6 +60,8 @@ export const yearsKept = k => k > YEAR.from ? Math.floor((k - YEAR.from) / YEAR.
 export const ZONE_TEXT = Object.freeze({
   pine: Object.freeze({ name: '솔숲', enter: '솔숲에 들어왔어요! · 송진에선 느려지고 불이 오래 타요', chip: '송진',
     rule: '송진 자리에선 동물이 느려져요 · 그 위의 불은 두 배 오래 타요' }),
+  flower: Object.freeze({ name: '꽃밭', enter: '꽃밭에 들어왔어요! · 꽃 앞에서 친구들이 줄을 서요', chip: '꽃',
+    rule: '꽃 앞에서 친구들이 줄을 서요 · 한꺼번에 나올 때 대포로!' }),
   brook: Object.freeze({ name: '버섯 개울', enter: '버섯 개울에 들어왔어요! · 개울을 건너면 젖어요', chip: '여울',
     rule: '개울을 건너면 젖어요 · 젖은 친구엔 번개 버섯!' }),
   winter: Object.freeze({ name: '겨울숲', enter: '겨울숲에 들어왔어요! · 겨울 징조가 돌아왔어요' }),
@@ -82,6 +85,9 @@ export const YEAR_TEXT = Object.freeze({
 export const ZONE_PALETTES = Object.freeze({
   pine: Object.freeze({ music: 2, look: Object.freeze({ fog: '#d8ecd0', fogAmount: 0.3, hemi: '#e6f6d6', hemiGround: '#9fb27e', hemiAmount: 0.3,
     sun: '#ffe7b0', sunAmount: 0.25, thaw: 0.6, sat: 0.04 }) }),
+  // 3.9.0 a warm meadow: a pink-gold haze, a bright sun, grass green from below, the snow gone (the meadow's marimba, palette 0).
+  flower: Object.freeze({ music: 0, look: Object.freeze({ fog: '#f2e4e6', fogAmount: 0.28, hemi: '#fbeef0', hemiGround: '#a6b97c', hemiAmount: 0.3,
+    sun: '#fff0c4', sunAmount: 0.3, thaw: 0.7, sat: 0.06 }) }),
   // 3.8.0 a cool, wet green: a blue-green haze, mossy light from below, the road dark and wet (thaw), no snow left on it.
   brook: Object.freeze({ music: 6, look: Object.freeze({ fog: '#cfe7df', fogAmount: 0.3, hemi: '#dcf2ea', hemiGround: '#87ad8c', hemiAmount: 0.32,
     sun: '#eef6e2', sunAmount: 0.2, thaw: 0.85, sat: 0.03 }) }),

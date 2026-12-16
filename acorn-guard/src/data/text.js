@@ -52,7 +52,20 @@ export const BOSS_GIMMICK = {
   eagle: a => `날개 바람에 뒤 동물이 ${a.wind.time}초 빨라져요 · 홀씨 그물에 걸리면 바람이 늦어요`,
   // 3.8.0 봄숲 1막 · 버섯 개울's master (data/enemies.js otterking): its dive and the water's answer.
   otterking: a => `물속에 숨어 ${a.dive.swim}m 앞으로 헤엄쳐요 · 젖어 있으면 못 숨어요`,
+  // 3.9.0 봄숲 3막 · 꽃밭's master (data/enemies.js mantis): its stop and its leap.
+  mantis: a => `곁의 초소 ${a.stop.towers}곳을 ${a.stop.time}초 멈춰요 · 칸이 깨지면 ${a.leap.metres}m 앞으로 뛰어요`,
 };
+// 3.9.0 꽃밭 (sim/enemies.js mantis, the bushes): the 꽃사마귀 여왕's first stop, landing mark and honey hold in a fight (ui/index.js bossAbility,
+// [title, line] from its ability row; not BOSS_PHASE rows, whose names are the 1부 leaders'), its exit at the stage-12 clear, the word over a bush
+// as an animal sits down to eat ('냠냠', view only, no sound) and the band's word the first time a stage or a zone shows the bushes.
+export const MANTIS_TEXT = Object.freeze({
+  stop: a => ['꽃사마귀 여왕이 초소를 멈춰요!', `곁의 초소 ${a.stop.towers}곳이 ${a.stop.time}초 멈춰요 · 허수아비가 대신 맞아요`],
+  petals: a => ['꽃사마귀 여왕이 뛰려 해요!', `꽃잎 자리로 ${a.leap.metres}m 뛰어요 · 꿀 웅덩이에선 못 뛰어요`],
+  stuck: a => ['꿀에 붙잡혔어요!', `꽃사마귀 여왕이 ${a.leap.honeyHold}초 못 움직여요`],
+  exit: '꽃사마귀 여왕이 배가 불렀어요 · 꽃 바구니를 두고 가요',
+  yum: '냠냠',
+  flower: '꽃',
+});
 // 3.7.0 the eagle's first gust in a fight (ui/index.js bossAbility 'wind'): what it does and its answer. Not a BOSS_PHASE row, since every one of
 // those has a sound (tests/bosses.test.mjs) and the wind has none.
 export const EAGLE_WIND = a => ['독수리 대장이 바람을 불러요!', `뒤의 동물이 ${a.wind.time}초 빨라져요 · 홀씨 그물로 떨어뜨려요`];
@@ -179,6 +192,9 @@ export const ENEMY_INTRO = {
   // 3.8.0 봄숲 1막 · 버섯 개울 (2부 act 1, endless k97-120): the otter and its leader, from their rows' description and counter lines.
   otter: '수달 · 물에서 빨라요 · 젖은 수달엔 번개 버섯!',
   otterking: '수달 대장 · 잠수해서 숨었다가 앞으로 나와요 · 젖어 있으면 못 숨어요',
+  // 3.9.0 봄숲 3막 · 꽃밭 (2부 act 3, endless k49-72): the salamander and its leader, from their rows' description and counter lines.
+  salamander: '도롱뇽 · 미끌미끌한 자국을 남겨요 · 분수로 씻어요',
+  mantis: '꽃사마귀 여왕 · 곁의 초소 둘을 멈추고 앞으로 뛰어요 · 허수아비가 대신 맞아요',
 };
 
 // 3.4.0 (owner: "초소 2종류 발굴해봐"): the 초소 설명 says a little more about the two new families than their card line, because what
@@ -236,6 +252,8 @@ export const ENEMY_COUNTERS = {
   swallow:['sling','cannon','dandelion','hive'], eagle:['dandelion','sling','hive','mirror'],
   // 3.8.0 버섯 개울: the shroom's shock on a wet otter first; the fountain wets the 수달 대장 so it cannot dive (it stops no tower: no scarecrow).
   otter:['shroom','fountain','sling'], otterking:['fountain','shroom','sling','hive'],
+  // 3.9.0 꽃밭: the fountain washes the slime and hits a salamander harder; the queen stops towers, so the scarecrow follows the damage answers.
+  salamander:['fountain','cannon','trap'], mantis:['sling','cannon','hive','scarecrow'],
 };
 
 // 3.8.0 봄숲 1막 · 버섯 개울 (M2-build §3.a.2-3): the 수달 대장's words. A failed dive (sim/enemies.js otterking: the floating '첨벙!' and the
@@ -333,6 +351,8 @@ export const SPRING_TEXT = Object.freeze({
   record: '봄숲',
   recordBest: n => '스테이지 ' + n + ' 클리어',
   shallows: Object.freeze({ title: '여울', body: '길이 개울을 건너는 얕은 물이에요.', icon: 'jet' }),
+  // 3.9.0 꽃밭: act 3's start card, once at stage 9's briefing (ui/screens.js reads SPRING_TEXT['act' + act]).
+  act3: '꽃밭에 꽃이 피었어요 · 배고픈 친구들이 꽃 앞에서 줄을 서요',
 });
 
 // 3.8.0 봄숲 아기 다람쥐 (M2-build §3.b, sim/events.js): the HUD's lines for the lost baby squirrel, 2부 and the endless forest alike.

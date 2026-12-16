@@ -17,8 +17,8 @@ import { strawTwin } from './awaken.js';
 export const isScarecrow = t => t.type === 'scarecrow';
 export const standing = t => t.type === 'scarecrow' && !(t.straw > 0);
 const byId = (a, b) => a.id - b.id;
-// A leader whose ability stops towers (a stun, a burial or freeze, the owl's darkness): every leader so far.
-export const stopsTowers = type => { const a = ENEMIES[type]; return !!a?.boss && !!(a.ability?.stun || a.ability?.disable || a.ability?.darkEvery); };
+// A leader whose ability stops towers (a stun, a burial or freeze, the owl's darkness; 3.9.0 the 꽃사마귀 여왕's stop).
+export const stopsTowers = type => { const a = ENEMIES[type]; return !!a?.boss && !!(a.ability?.stun || a.ability?.disable || a.ability?.darkEvery || a.ability?.stop); };
 
 // The ids of the towers scarecrow s shelters while it stands: up to b.cover non-scarecrow towers within b.guard m, nearest first.
 export function keeps(c, s, b = towerMemory(c, s).base) {

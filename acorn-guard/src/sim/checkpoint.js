@@ -472,6 +472,8 @@ export function restore(c,cp,reason,from) {
   c.waveStart=cp.waveStart ?? (c.replayCountdown ? {called:false,bonus:0} : null);
   c.autoCarry=cp.autoCarry; c.coinCarry=Object.assign(Object.create(null),cp.coinCarry); c.everUpgrade=cp.everUpgrade; c.comboT=0; c.pickT=0; c.streak=0; c.seen=new Set(cp.seen);
   c.enemyById.clear(); c.towerById.clear(); c.waveById.clear(); c.grid.clear(); c.coinGrid.clear(); c.toads.length=0;
+  // 3.9.0 꽃밭: the slime and the bushes' '냠냠' clocks are the live wave's (a retry plays as a reload of the checkpoint).
+  c.slime=null; c.bushYum=null;
   // 3.8.0 봄숲: a waiting squirrel is never saved; the restored wave's start brings it again (sim/events.js).
   delete s.event;
   s.gen=gen; s.t=cp.t; s.chapter=cp.chapter; s.mode=cp.mode; s.difficulty=run.difficulty;

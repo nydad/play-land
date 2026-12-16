@@ -72,7 +72,8 @@ export const seated = (g, leader, lap = 0) => leader === g.enemy ? { ...g } :
 // draw, nothing saved. It takes the seat's health and bounty as a winter leader does (seated).
 // 3.8.0 버섯 개울's master is the 수달 대장, a walker: at most one master a wave (a second seat of the same wave keeps its 1부 leader), so with
 // 3.6.0's seats it takes k102, 108 and 118 (year 1) and k222 (year 2), and the eagle's seats stay k36, 38, 42 and 162.
-export const MASTERS = Object.freeze({ pine: 'eagle', brook: 'otterking' });
+// 3.9.0 꽃밭's master is the 꽃사마귀 여왕, a walker, by the same rule (one a wave).
+export const MASTERS = Object.freeze({ pine: 'eagle', flower: 'mantis', brook: 'otterking' });
 const flying = species => ENEMIES[species].traits.includes('flying');
 // `lineup` (lapLineup's) with the masters seated: `seats` the cycle's seat species, `seatK(n)` the endless wave of seat n in lap `lap`.
 export function withMasters(lineup, seats, lap, seatK) {

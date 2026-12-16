@@ -21,6 +21,8 @@ export const BARS = Object.freeze({
   bear:       Object.freeze({ lines: Object.freeze([2/3, 0.3]), crate: true }),        // 0.3 is its enrageAt
   kingbeetle: Object.freeze({ lines: Object.freeze([0.5, 0.25]), crate: false }),      // two of its shell thresholds
   otterking:  Object.freeze({ lines: Object.freeze([2/3, 1/3]), crate: true, story: Object.freeze({ visitLines: Object.freeze([2/3]) }) }),
+  // 3.9.0 꽃밭's master (2부 act 3: the stage-11 visit, the stage-12 finale; the endless 꽃밭 seats): its breaks are where it leaps (sim/enemies.js).
+  mantis:     Object.freeze({ lines: Object.freeze([2/3, 1/3]), crate: true, story: Object.freeze({ visitLines: Object.freeze([2/3]) }) }),
 });
 // 3.8.0 2부: a stage's finale leader whose row has `gear` (act 1's stage 4) does not fall when felled: it takes six acorns and swims off, leaving
 // the gear on its spot (view/enemies.js exit, ui/index.js). `e` is a kill event (enemy, boss, decoy); `row` the stage's row.

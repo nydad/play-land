@@ -11,6 +11,8 @@ import { builtZoneAt } from './forest-year.js';
 
 export const SEASON_GUESTS = Object.freeze({
   pine: Object.freeze({ species: 'swallow', weight: 3, size: Object.freeze([6, 12]), interval: 0.6 }),
+  // 3.8.0 버섯 개울's otter, in the swallow's shape so the zone's guest weighs as pine's does.
+  brook: Object.freeze({ species: 'otter', weight: 3, size: Object.freeze([6, 12]), interval: 0.6 }),
 });
 export const SEASON_CHANCE = 0.55;
 // The season of endless wave k: the id of the built zone other than winter it falls in, or null. Endless only: the caller checks the mode (a story

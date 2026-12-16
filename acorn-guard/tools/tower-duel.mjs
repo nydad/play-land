@@ -22,6 +22,16 @@ import { TUNING } from '../src/data/tuning.js';
 import { TOWERS, TOWER_ORDER, levelCost } from '../src/data/towers.js';
 import { DT } from '../src/data/constants.js';
 import { ENEMIES } from '../src/data/enemies.js';
+// 3.8.0 봄숲 1막: the 수달 대장's walk on a 2부 stage-4 board and the act-1 leaders' clocks (otterWalk, leaderClocks).
+import { chapter } from '../src/sim/waves.js';
+import { shallowsAt } from '../src/sim/zones.js';
+import { sampleRoute, position } from '../src/sim/world.js';
+import { CROSSING_PLOT } from '../src/data/spring/layout.js';
+import { SPRING_WAVES } from '../src/data/spring/waves.js';
+import { SPRING_STRENGTH } from '../src/data/spring/standin.js';
+import { SPRING_TUNING } from '../src/data/spring/tuning.js';
+import { WAVES } from '../src/data/waves.js';
+import { bossScale } from '../src/data/enemies.js';
 
 // Spacing follows the real chapter 4-5 groups; the HP scale keeps every stream ahead of the strongest
 // tower (about 6000 HP/s of supply), so the number is the tower's sustained damage, not the supply.
@@ -302,6 +312,151 @@ function eagleReport() {
   if (misses) process.exitCode = 1;
   console.log('표적: ' + FIGHT_SCENARIOS.eagle.note);
 }
+// 3.8.0 봄숲 1막 (M2-build §5 gate 7, track (a)): the 수달 대장 against the 분수. A 2부 practice run of seed `seed` moves to stage 4 (all four
+// slots: the S slot's head is always 'S', and its shallows band sits 11-14 m from the mouth on every deal), and its stage-4 wave list is the
+// 수달 대장 alone (so it walks at the finale's health and pace: bossHpMul[3], finaleBossSpeed[4], with its bar and its dives). Three sites
+// answer the head's first 40 m: the crossing's (CROSSING_PLOT.S), the other site that reaches the dry road before the band (the 분수's) and the
+// next nearest to the band. Shrooms only: a 감전 버섯 Lv5 on the crossing and the next site, and on the third a 감전 버섯 Lv4 (1,472 acorns); with
+// the 분수: a 얼음 샘 Lv5 (1,603 acorns) there in its place. No three towers fell 634,500 HP in one walk, so the 수달 대장 walks laps: past the
+// last metre the towers reach (OTTER_LAP m beyond) it goes back to the mouth (never mid-dive), until it falls or `limit` s pass. The gate: it
+// falls at least 20% sooner with the 분수. Neutral rolls; the hero stands far away; the barn never falls.
+export const OTTER_SEEDS = [1, 2, 3], OTTER_LAP = 2;
+const OTTER_SET = [['cross', 'shroom', 5, 'B'], ['next', 'shroom', 5, 'B']];
+export function otterWalk(fountain, { seed = 1, limit = 1800 } = {}) {
+  let c = null;
+  const waves = SPRING_WAVES.map((w, i) => i === 3 ? [{ groups: [{ enemy: 'otterking', path: 'S', count: 1, delay: 0, interval: 1, elite: false }] }] : w);
+  const sim = createSim({ seed, campaign: 'spring', practice: true, manualUpgrade: true, data: { jackpots: false, WAVES: waves } }, ctx => { c = ctx; }), s = sim.state;
+  const ok = cmd => { const r = sim.cmd(cmd); if (r && r.ok === false) throw Error(JSON.stringify(cmd) + ' ' + r.reason); };
+  const run = n => { for (let i = 0; i < n; i++) sim.step(DT); };
+  s.chapter = 4; chapter(c, false);
+  ok({ type: 'skipIntro' });
+  s.money = 1e7;
+  const route = c.paths.get('S'), band = shallowsAt(c).byPath.get('S'), at = d => sampleRoute(route, d, {});
+  const near = (p, a, b) => { let m = Infinity; for (let d = a; d <= b; d += 0.25) { const o = at(d); m = Math.min(m, Math.hypot(p.x - o.x, p.z - o.z)); } return m; };
+  const open = s.plots.filter(p => p.open), cross = open.find(p => p.id === CROSSING_PLOT.S);
+  const dry = open.filter(p => p !== cross).sort((a, b) => near(a, 0, band[0]) - near(b, 0, band[0]))[0];
+  const next = open.filter(p => p !== cross && p !== dry).sort((a, b) => near(a, band[0], band[1]) - near(b, band[0], band[1]))[0];
+  const sites = { cross, dry, next };
+  const build = (plot, family, level, branch) => {
+    Object.assign(s.hero, { x: plot.padX, z: plot.padZ });
+    run(30);
+    ok({ type: 'build', plotId: plot.id, family });
+    run(1);
+    for (let l = 2; l <= level; l++) { ok(l === 4 ? { type: 'branch', plotId: plot.id, branch } : { type: 'upgrade', plotId: plot.id }); run(1); }
+    const t = s.towers.find(o => o.plotId === plot.id);
+    t.stars = 0;
+    if (level === 5) withStars(t, 0);
+    return t;
+  };
+  const towers = [...OTTER_SET, fountain ? ['dry', 'fountain', 5, 'A'] : ['dry', 'shroom', 4, 'B']].map(([site, ...tower]) => build(sites[site], ...tower));
+  // A lap ends OTTER_LAP m past the last metre of the head's first 40 that a tower reaches.
+  let lap = 0;
+  for (let d = 0; d <= 40; d += 0.25) if (towers.some(t => { const p = c.plotById.get(t.plotId), o = at(d); return Math.hypot(p.x - o.x, p.z - o.z) <= t.range; })) lap = d;
+  lap += OTTER_LAP;
+  Object.assign(s.hero, { x: 30, z: 30 });
+  s.barn.hp = s.barn.maxHp = 1e12;
+  if (s.wave.canCall) ok({ type: 'ready' });
+  while (!s.enemies.length) sim.step(DT);
+  const e = s.enemies[0], m = c.mob.get(e), hp = e.maxHp;
+  sim.drainEvents();
+  let i = 0, laps = 1, tries = 0, splash = 0, breaks = 0, wet = 0, hidden = 0, fell = false;
+  for (const n = Math.round(limit / DT); i < n; i++) {
+    sim.step(DT);
+    for (const v of sim.drainEvents()) {
+      if (v.type === 'status' && v.status === 'dive' && v.on) tries++;
+      if (v.type === 'bossAbility' && v.ability === 'splash') { tries++; splash++; }
+      if (v.type === 'phaseBreak' && v.id === e.id) breaks++;
+      if (v.type === 'kill' && v.id === e.id) fell = true;
+    }
+    if (fell || !s.enemies.includes(e)) break;
+    if (e.wet > 0) wet++;
+    if (e.hidden) hidden++;
+    if (e.d >= lap && !e.diving) { const x = e.x, z = e.z; e.d = 0; position(e, route, m); c.grid.moved(e, x, z); laps++; }
+  }
+  const time = (i + 1) * DT, dealt = towers.reduce((n, t) => n + t.dmgDealt, 0) || 1;
+  return { fell, time, hp, laps, tries, splash, breaks, wet: wet * DT / time, hidden: hidden * DT / time, band, lap,
+    sites: Object.fromEntries(Object.entries(sites).map(([k, p]) => [k, p.id])), acorns: towers.reduce((n, t) => n + t.invested, 0),
+    shares: Object.fromEntries(towers.map(t => [t.plotId + ' ' + t.type, t.dmgDealt / dealt])) };
+}
+export function otterRow(seeds = OTTER_SEEDS) {
+  const side = fountain => seeds.map(seed => otterWalk(fountain, { seed })), mean = (list, f) => list.reduce((n, r) => n + f(r), 0) / list.length;
+  const shrooms = side(false), fountain = side(true);
+  return { shrooms, fountain, sooner: 1 - mean(fountain, r => r.time) / mean(shrooms, r => r.time) };
+}
+function otterReport() {
+  const r = otterRow(), pct = v => (100 * v).toFixed(0) + '%', mean = (list, f) => list.reduce((n, x) => n + f(x), 0) / list.length;
+  const first = r.shrooms[0];
+  console.log('수달 대장과 분수 (게이트 7, 2부 4스테이지 S 머리, 여울 ' + first.band.join('-') + 'm, 한 바퀴 0-' + first.lap.toFixed(1) + 'm, 체력 ' + first.hp +
+    ', 시드 ' + OTTER_SEEDS.join('·') + ' 평균): 감전 버섯만 / 얼음 샘이 마른 길(' + first.sites.dry + ')에 설 때');
+  for (const [name, list] of [['  버섯만', r.shrooms], ['  분수', r.fountain]]) {
+    const x = list[0];
+    console.log(name.padEnd(8) + ('쓰러뜨리기 ' + mean(list, y => y.time).toFixed(1) + '초' + (list.every(y => y.fell) ? '' : '+')).padStart(18) +
+      ('  바퀴 ' + mean(list, y => y.laps).toFixed(1) + ' · 잠수 시도 ' + mean(list, y => y.tries).toFixed(1) + ' · 첨벙 ' + mean(list, y => y.splash).toFixed(1) +
+      ' · 막대 ' + mean(list, y => y.breaks).toFixed(1) + ' · 젖음 ' + pct(mean(list, y => y.wet)) + ' · 숨음 ' + pct(mean(list, y => y.hidden)) +
+      ' · 도토리 ' + x.acorns + ' · 몫 ' + Object.entries(x.shares).map(([k, v]) => k + ' ' + pct(v)).join(', ')));
+  }
+  const pass = r.sooner >= 0.2 && r.fountain.every(x => x.fell) && r.shrooms.every(x => x.fell);
+  console.log('게이트 7 (수달 대장): ' + pct(r.sooner) + ' 빨리 ' + (pass ? 'PASS' : 'FAIL') + ' (20% 이상, 둘 다 쓰러져야 해요)');
+  if (!pass) process.exitCode = 1;
+}
+// 3.8.0 봄숲 1막 (M2-build §3.a.1 and §5 gate 7, report only): each act-1 finale's time to fall against its strength stage's 1부 finale leaders',
+// one after another. The median tower set: the eagle fight's three sites with a 저격 망루 Lv5 (P), a 박격포 Lv5 (Q) and a 감전 버섯 Lv5 (R) on
+// neutral rolls, against the leader standing still (the standoff's road, so its stops, armour and dives count) for `seconds` s; the clock is the
+// leader's health at the median head (its stage's bossHpMul, 1부's at roadFactor 1) over the damage per second it took. A diver (the 수달 대장)
+// gets a road one swim longer, swims it hidden and is set back on its spot when it comes up (the standoff's half-metre road would end its dive at
+// the door).
+const CLOCK_SET = [['P', SNIPER], ['Q', EAGLE_GROUND], ['R', { family: 'shroom', level: 5, branch: 'B' }]];
+export function leaderDps(enemy, { seconds = 30, seed = 3 } = {}) {
+  const data = field(standoff(enemy, ''), seconds, CLOCK_SET[1][1]), dive = ENEMIES[enemy].ability?.dive;
+  data.MAP.plots.push({ id: 'R', chapter: 1, x: 4, z: -22, pad: [4, -19.75] });
+  if (dive) data.MAP.paths = [{ ...data.MAP.paths[0], points: [[0, -25], [0.5 + dive.swim, -25]] }];
+  let c = null;
+  const sim = createSim({ data, seed, manualUpgrade: true, practice: true }, ctx => { c = ctx; }), s = sim.state;
+  const ok = cmd => { const r = sim.cmd(cmd); if (r && r.ok === false) throw Error(JSON.stringify(cmd) + ' ' + r.reason); };
+  const run = n => { for (let i = 0; i < n; i++) sim.step(DT); };
+  ok({ type: 'skipIntro' });
+  run(30);
+  for (const [plotId, tower] of CLOCK_SET) {
+    const plot = s.plots.find(p => p.id === plotId);
+    Object.assign(s.hero, { x: plot.padX, z: plot.padZ });
+    run(30);
+    ok({ type: 'build', plotId, family: tower.family });
+    run(1);
+    for (let l = 2; l <= tower.level; l++) { ok(l === 4 ? { type: 'branch', plotId, branch: tower.branch } : { type: 'upgrade', plotId }); run(1); }
+    const t = s.towers.find(o => o.plotId === plotId);
+    t.stars = 0; withStars(t, 0);
+  }
+  Object.assign(s.hero, { x: 0, z: 25 });
+  if (s.wave.canCall) sim.cmd({ type: 'ready' });
+  s.barn.hp = s.barn.maxHp = 1e12;
+  while (!s.enemies.length) sim.step(DT);
+  const e = s.enemies[0], from = e.hp, m = c.mob.get(e);
+  for (let i = 0; i < seconds / DT; i++) {
+    sim.step(DT);
+    if (dive && !e.diving && e.d > 0) { const x = e.x, z = e.z; e.d = 0; position(e, m.route, m); c.grid.moved(e, x, z); }
+  }
+  return (from - e.hp) / seconds;
+}
+// The leaders a stage is clocked on: act 1's finale (2부's health at the median head) and its strength stage's 1부 finale leaders (their health at
+// roadFactor 1), each [species, health].
+export function clockRows() {
+  return [1, 2, 3, 4].map(st => {
+    const k = SPRING_STRENGTH[st - 1], own = SPRING_WAVES[st - 1].at(-1).groups.filter(g => ENEMIES[g.enemy]?.boss).map(g => g.enemy);
+    const theirs = WAVES[k - 1].at(-1).groups.filter(g => ENEMIES[g.enemy]?.boss).map(g => g.enemy);
+    return { st, k, own: own.map(id => [id, ENEMIES[id].hp * bossScale(SPRING_TUNING, st, true, id)]),
+      theirs: theirs.map(id => [id, ENEMIES[id].hp * bossScale(TUNING, k, true, id)]) };
+  });
+}
+function clockReport(seconds = 30) {
+  const dps = new Map(), clock = list => list.reduce((n, [id, hp]) => n + hp / (dps.get(id) ?? dps.set(id, leaderDps(id, { seconds })).get(id)), 0);
+  console.log('대장 쓰러뜨리기 시간 (보고만, 중간 초소: 저격 망루 Lv5 · 박격포 Lv5 · 감전 버섯 Lv5, 선 채로 ' + seconds + '초 동안의 초당 피해로 셈)');
+  for (const r of clockRows()) {
+    const mine = clock(r.own), theirs = clock(r.theirs), names = list => list.map(([id, hp]) => id + ' ' + Math.round(hp)).join(' + ');
+    console.log('2부 ' + r.st + '스테이지 ' + names(r.own) + ': ' + mine.toFixed(0) + '초 · 1부 ' + r.k + '스테이지 ' + names(r.theirs) + ': ' + theirs.toFixed(0) +
+      '초 (×' + (mine / theirs).toFixed(2) + ')');
+  }
+  console.log('초당 피해: ' + [...dps].map(([id, v]) => id + ' ' + v.toFixed(0)).join(' · '));
+}
 function standoffReport(seconds) {
   console.log('대장과 맞서기(' + seconds + '초): 저격 망루 Lv5가 혼자일 때 초당 피해·멈춘 시간 비율, 짚 허수아비가 곁(Q)에 있을 때의 배율');
   console.log('대장'.padEnd(12) + '혼자'.padStart(8) + '멈춤'.padStart(7) + STANDOFF_PARTNERS.map(([label]) => label.padStart(9)).join(''));
@@ -420,7 +575,9 @@ function main() {
   if ('awaken' in args) return awakenReport(Number(args.seconds ?? 60));
   // 3.7.0: --standoff=eagle runs the eagle's fight alone; --standoff runs the scarecrow's table and then the eagle's.
   if (args.standoff === 'eagle') return eagleReport();
-  if ('standoff' in args) { standoffReport(Number(args.seconds ?? 20)); console.log(''); return eagleReport(); }
+  // 3.8.0: --standoff=otterking runs the 수달 대장's walk (gate 7) and the act-1 leaders' clocks; --standoff ends with both.
+  if (args.standoff === 'otterking') { otterReport(); console.log(''); return clockReport(); }
+  if ('standoff' in args) { standoffReport(Number(args.seconds ?? 20)); console.log(''); eagleReport(); console.log(''); otterReport(); console.log(''); return clockReport(); }
   const level = Number(args.level ?? 5), seconds = Number(args.seconds ?? 60);
   const names = (args.scenarios ?? Object.keys(SCENARIOS).filter(n=>n!=='single').join(',')).split(',');
   const stars = args.stars === undefined ? undefined : Number(args.stars);

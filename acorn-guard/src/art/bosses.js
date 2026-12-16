@@ -339,7 +339,40 @@ function eagle(body,parts) {
   legs(body,parts,.26,.58,[.16],.14,'#c9a46a','#f2c443');
   parts.head=head;
 }
-const builders={boar,moleking,crowking,kingbeetle,bear,antking,frostfox,owl,hedgeking,eagle};
+// 3.8.0 봄숲 수달 대장: a big river otter, long and low, glossy dark brown with a cream chest and face, small round ears, a white whisker crest
+// (the long whiskers and a white brow tuft), a necklace of river pebbles, a broad flat tail (`tail`, it sculls) and the leaders' crown. It sits
+// up on its tail for its exit (ability 'sit', view/enemies.js) and keeps its head (`head`) and four legs on joints like the others.
+function otterking(body,parts) {
+  const fur='#6a4028', dark='#4e2e1c', cream='#f1dcb8', white='#fffaf0';
+  sweep(body,fur,[[0,.62,-1.05,.3,.24],[0,.82,-.62,.62,.52],[0,.98,-.05,.7,.6],[0,1.16,.46,.54,.5],[0,1.3,.7,.36,.34]],14,[1,0,0]);
+  oval(body,cream,0,.96,.52,.44,.46,.3,12,8);
+  const tail=joint(body,'tail',0,.62,-1.05);
+  sweep(tail,dark,[[0,0,0,.3,.13],[0,-.12,-.5,.36,.09],[0,-.2,-1.0,.26,.07],[0,-.22,-1.3,.06,.03]],10,[1,0,0]);
+  parts.tail=tail;
+  const head=joint(body,'head',0,1.5,.84);
+  oval(head,fur,0,0,0,.52,.42,.5,14,9);
+  oval(head,cream,0,-.12,.33,.36,.25,.28,12,7);
+  oval(head,'#2a1a14',0,-.02,.6,.11,.08,.07,8,5);
+  for(const s of sides){
+    oval(head,dark,s*.4,.28,-.1,.13,.12,.07,8,5).rotation.z=-s*.4;
+    stamp(head,'#c98d80',s*.4,.28,-.03,.07,.06,s*.3,7);
+    // The whiskers: three long white bristles a side, fanned up like a crest.
+    for(let i=0;i<3;i++) rod(head,white,[s*.18,-.1+.05*i,.52],[s*.74,.0+.12*i,.4-.06*i],.026,.008,4);
+  }
+  sweep(head,white,[[0,.3,.2,.2,.06],[0,.42,.06,.15,.05],[0,.48,-.12,.05,.02]],8,[1,0,0]);
+  eyes(head,.22,.12,.4,.075);
+  jaw(head,parts,-.2,.36,.22);
+  crown(head,0,.44,-.08,.26).rotation.z=-.06;
+  // The pebble necklace: grey-blue river stones on a cord round the neck.
+  const pebbles=['#9fb7c2','#c9d6da','#8a9ba3','#b8c8cc'];
+  for(let i=0;i<7;i++){
+    const a=(i-3)*.42;
+    oval(body,pebbles[i%4],Math.sin(a)*.5,1.2-.06*Math.cos(a),.58+Math.cos(a)*.28,.1,.085,.075,7,4);
+  }
+  legs(body,parts,.42,.52,[.42,-.6],.17,fur,dark);
+  parts.head=head;
+}
+const builders={boar,moleking,crowking,kingbeetle,bear,antking,frostfox,owl,hedgeking,eagle,otterking};
 function buildBoss(type) {
   if (!Object.hasOwn(builders,type)) throw new RangeError('Unknown boss '+type);
   const root=group(),body=joint(root,'body'),parts={body};
@@ -385,14 +418,15 @@ export function makeBoss(type) {
     const curl=type==='hedgeking' && ability==='curl', crouch=type==='frostfox' && ability==='crouch', hunt=type==='owl' && ability==='hunt';
     curlK+=((curl?1:0)-curlK)*Math.min(1,dt*9);
     crouchK+=((crouch?1:0)-crouchK)*Math.min(1,dt*12);
-    const sit=type==='bear' && hpFrac<=0;
+    const sit=type==='bear' && hpFrac<=0, sitUp=type==='otterking' && ability==='sit';
     const intensity=sit?0:Math.min(1,Math.max(speed*.8,charge||curl?1:0));
     phase+=dt*(charge?18:curl?16:6+intensity*2);
     const stride=Math.sin(phase)*intensity;
     const idle=Math.sin(clock*2.6);
-    body.position.y=sit?-.35:.014*(1+idle)+.059*Math.abs(stride)-.3*crouchK;
+    body.position.y=sit?-.35:sitUp?.32+.03*idle:.014*(1+idle)+.059*Math.abs(stride)-.3*crouchK;
     body.rotation.z=.029*stride+.045*Math.max(0,1-hitT/.18);
-    body.rotation.x=sit?-.16:charge?.115:hunt?.34:crouchK*.1;
+    // 3.8.0 the otter king sits up on its tail, belly to the barn, for its exit.
+    body.rotation.x=sit?-.16:sitUp?-.66:charge?.115:hunt?.34:crouchK*.1;
     if(type==='hedgeking'){
       // Rolling: the body turns over about its middle; unrolling eases it back to the nearest upright turn.
       roll+=curl?dt*(10+4*intensity):(Math.round(roll/Math.PI/2)*Math.PI*2-roll)*Math.min(1,dt*7);
@@ -409,9 +443,9 @@ export function makeBoss(type) {
     if(parts.tail){
       // The fox's tail sways, and rises as it crouches to leap.
       parts.tail.rotation.y=.26*Math.sin(clock*2.1)+.12*stride;
-      parts.tail.rotation.x=-.18-.55*crouchK+.06*Math.sin(clock*4.3);
+      parts.tail.rotation.x=sitUp?.62:-.18-.55*crouchK+.06*Math.sin(clock*4.3);
     }
-    legs.forEach((leg,i)=>{leg.rotation.x=sit?-1.16:((i%4===1||i%4===2)?-1:1)*stride*.55;});
+    legs.forEach((leg,i)=>{leg.rotation.x=sit?-1.16:sitUp?(i<2?-1.3+.12*Math.sin(clock*6):.75):((i%4===1||i%4===2)?-1:1)*stride*.55;});
     if(parts.armR){
       const slam=ability==='slam';
       const lift=Math.min(1,slamTime/.24)*Math.max(0,Math.min(1,(.58-slamTime)/.15));

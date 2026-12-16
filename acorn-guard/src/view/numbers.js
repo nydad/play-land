@@ -4,6 +4,8 @@ import { isSynergy, strongerStyle, strongerSyn } from './number-style.js';
 import { compact } from '../data/units.js';
 
 const STAR_SIZE = 16;
+// The word styles' words (3.6.0 '퐁!' is the rest): 3.7.0 솔숲's resin, 3.8.0 봄숲's shallows and the 수달 대장's failed dive.
+const WORDS = { resin: '송진', resinAim: '송진!', shallows: '여울', splash: '첨벙!' };
 // 3.6.0 손맛 한 방: at most one white '퐁!' every PONG.gap seconds and PONG.alive of them at once (PONG.cheap on the phone's economy and crowded rungs).
 export const PONG = Object.freeze({ gap: 0.2, alive: 3, cheap: 2 });
 const rgbs = new Map();
@@ -114,8 +116,8 @@ export class Numbers {
       boss = false, weight = maxHp > 0 ? Math.min(1, value / maxHp) : 0, syn = null) {
     const label = style === 'upgrade' || style === 'starUp';
     // 3.5.0 a worm's 둘로! is a word, not an amount: it never merges into the damage of the hits around it.
-    // 3.6.0 '퐁!' is a word too, and 3.7.0 솔숲's '송진' and '송진!'.
-    const pong = style === 'pong' || style === 'pongBig' || style === 'resin' || style === 'resinAim';
+    // 3.6.0 '퐁!' is a word too, and 3.7.0 솔숲's '송진' and '송진!', and 3.8.0's '여울' and '첨벙!'.
+    const pong = style === 'pong' || style === 'pongBig' || style === 'resin' || style === 'resinAim' || style === 'shallows' || style === 'splash';
     const damage = !label && style !== 'multi' && style !== 'gold' && style !== 'split' && !pong;
     // 3.2.5 a resisted hit (⊘) is the least worth reading: it never displaces another number, crit or not (a boss's keeps its place).
     // 3.5.0 review: a snowball's ❄ number (the ball took the hit) was the first dropped under the budget and merged into the body's numbers of the
@@ -182,7 +184,7 @@ export class Numbers {
     const shown = n.style === 'bite' ? Math.max(0.1, Math.round(n.value * 10) / 10) : amount;
     const [color, base] = upgrade ? (amount===5 ? ['#d6ccff',38] : ['#fff2a0',31]) :
       starUp ? (amount===5 ? ['#d6ccff',40] : ['#c4bcff',34]) : NUMBER_STYLE[n.style];
-    const word = n.style === 'pong' || n.style === 'pongBig' || n.style === 'resin' || n.style === 'resinAim';
+    const word = n.style === 'pong' || n.style === 'pongBig' || n.style === 'resin' || n.style === 'resinAim' || n.style === 'shallows' || n.style === 'splash';
     const size = upgrade || starUp || word || n.style === 'multi' ? base : Math.round(base * (0.83 + Math.min(0.70, 0.49 * Math.sqrt(n.weight))));
     if (n.size === size && n.shown === shown && n.lastStyle === n.style && n.lastResist === n.resist && n.lastSyn === n.syn &&
         n.lastBlocked === n.blocked && n.version === this.atlas.version) return;
@@ -196,7 +198,7 @@ export class Numbers {
     if (n.style === 'multi') text = '×' + shown + '!';
     if (n.style === 'bite') text = '곳간 −' + shown;
     if (n.style === 'split') text = '둘로!';
-    if (word) text = n.style === 'resin' ? '송진' : n.style === 'resinAim' ? '송진!' : '퐁!';
+    if (word) text = WORDS[n.style] ?? '퐁!';
     if (upgrade) text = 'Lv ' + shown + '!';
     if (starUp) text = '★' + shown + '!';
     // Hordes repeat amounts across many pool slots: the glyph layout of a text is shared (and cached) by the atlas.
@@ -246,7 +248,7 @@ export class Numbers {
       for (const n of this.pool) {
         if (!n.active || n.priority !== priority) continue;
         // 3.7.0 솔숲: the zone's '송진' over its spots stays 2.4 s, long enough to be read once the camera is there.
-        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='resin' ? 2.4 : FEEL.numberLife);
+        const k = (this.clock - n.born) / (n.style==='upgrade' || n.style==='starUp' ? 1.15 : n.style==='resin' || n.style==='shallows' ? 2.4 : FEEL.numberLife);
         if (k >= 1) {
           n.active = false;
           this.active--;

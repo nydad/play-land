@@ -14,8 +14,12 @@ import { initWorld, routes, sampleRoute } from '../src/sim/world.js';
 import { spawn, moveEnemies, addSlow } from '../src/sim/enemies.js';
 import { startUlt, logTarget } from '../src/sim/combat.js';
 import { refresh } from '../src/sim/perks.js';
-import { resinSpots, resinAt, resinOn, inResin, resinHere, MERGE, SPOT_GROUPS, STORY_ROADS } from '../src/sim/zones.js';
+import { resinSpots, resinAt, resinOn, inResin, resinHere, MERGE, SPOT_GROUPS, STORY_ROADS, brookSpots, storyShallows, shallowsAt, inShallows } from '../src/sim/zones.js';
+import { SPRING_LEGAL, dealOf } from '../src/data/spring/layout.js';
+import { CAMPAIGNS } from '../src/data/campaigns.js';
+import { checkStream, crossingsOf, streamTable, STREAM_EXEMPT } from '../tools/spring-data.mjs';
 import { checkZoneSpots, ZONE_YEARS } from '../tools/validate-data.mjs';
+import { readFileSync } from 'node:fs';
 
 const ones = Array(CHAPTERS.length).fill(1);
 // An endless arena on the forest's board at wave k (its open roads), with no towers and no wave running.
@@ -41,6 +45,18 @@ test('the story road each logical road merges into is the one it shares the long
   assert.deepEqual(MERGE, { N: 'N', E: 'E', W: 'W', S: 'S', NE: 'E', SW: 'W', NW: 'N', SE: 'S' });
   assert.deepEqual(Object.keys(MERGE).sort(), LOGICAL.map(r => r.id).sort());
   assert.deepEqual(SPOT_GROUPS, [...STORY_ROADS, 'trunk']);
+});
+
+// 3.8.0 the guard of the place() refactor (sim/zones.js places resin and shallows by kind): the resin spots of seeds 1-50, years 1-2, as the 3.7.0
+// code placed them before the change (tests/_fixtures/resin-spots-370.json, recorded first). Spots, lookups and missing groups, to the bit.
+test('3.8.0 resinSpots still places every pine zone of seeds 1-50, years 1-2, exactly as 3.7.0 did (the recorded fixture)', () => {
+  const { rows } = JSON.parse(readFileSync(new URL('./_fixtures/resin-spots-370.json', import.meta.url), 'utf8'));
+  assert.equal(Object.keys(rows).length, 100);
+  for (const [key, row] of Object.entries(rows)) {
+    const table = resinSpots(Number(key.split(':')[0]), row.k);
+    assert.deepEqual(JSON.parse(JSON.stringify({ spots: table.spots, byPath: Object.fromEntries(table.byPath), missing: table.missing })),
+      { spots: row.spots, byPath: row.byPath, missing: row.missing }, key);
+  }
 });
 
 test('the same seed gives the same spots, and they hold for the whole zone (wave 25 and wave 48 alike)', () => {
@@ -213,4 +229,97 @@ test('the log aims at a file on resin that meets at least 60% of the best file\'
   const aim = logTarget(c);
   assert.equal(c.logAimTag, null);
   assert.ok(!('resin' in aim));
+});
+
+// ---- 3.8.0 버섯 개울 and 2부 act 1: the 여울 (shallows) bands. ----
+const BROOK = [];
+for (let year = 1; year <= ZONE_YEARS; year++) BROOK.push(YEAR.from + (year - 1) * YEAR.length + 72);
+
+test('3.8.0 the thaw stream crosses every act-1 head once, 30-70% down its own stretch, clear of its mouth and the door, answered on every legal board, 10 m apart', () => {
+  assert.deepEqual(checkStream(), []);
+  const rows = streamTable();
+  assert.deepEqual(rows.map(r => r.id).sort(), ['E', 'En', 'Es', 'N', 'Nx', 'S', 'W']);
+  for (const r of rows) {
+    assert.equal(r.count, 1, r.id);
+    assert.ok(r.at >= 0.3 - 1e-9 && r.at <= 0.7 + 1e-9 && r.mouth >= 6 && r.door >= 6, r.id);
+    if (!STREAM_EXEMPT.includes(r.id)) assert.ok(r.answered.length && r.answered.every(Boolean), r.id + ' answered on every board that opens it');
+  }
+  // The one exemption (M2-build §3.a deviation): 북쪽 끝's own stretch passes no site within 4.5 m but where it shares the east road's, so no
+  // point of the stream can answer it without a second crossing on E and Es. Its nearest site stays within a tower's reach.
+  assert.deepEqual(STREAM_EXEMPT, ['En']);
+  const en = rows.find(r => r.id === 'En');
+  assert.ok(en.nearest < 6.5, 'En\'s nearest site ' + en.nearest);
+});
+
+test('3.8.0 a 2부 stage\'s 여울: one band on each open head, 3 m of its own road centred on its crossing of the stream; the same table for the same deal', () => {
+  // Run seeds 1-2000 deal every legal board of every built stage (the deal is a pure roll of the seed).
+  const seen = new Set();
+  for (let seed = 1; seed <= 2000; seed++) for (let stage = 1; stage <= CAMPAIGNS.spring.built; stage++) {
+    const deal = dealOf(seed, stage), key = deal.order + ' ' + stage + ' ' + Object.values(deal.heads).join('/');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const table = storyShallows(seed, stage);
+    assert.equal(table, storyShallows(seed, stage), 'memoised');
+    assert.equal(table.kind, 'shallows');
+    assert.deepEqual([...table.byPath.keys()].sort(), [...deal.openPaths].sort(), key);
+    for (const id of deal.openPaths) {
+      const [d0, d1] = table.byPath.get(id), x = crossingsOf(id)[0];
+      assert.ok(Math.abs((d0 + d1) / 2 - x.along) < 1e-6 && Math.abs(d1 - d0 - ZONE.shallows.width) < 1e-6, key + ' ' + id);
+      assert.ok(table.spots.some(s => s.road === id && s.stream && Math.hypot(s.x - x.x, s.z - x.z) < 1e-6), key + ' ' + id);
+    }
+  }
+  const legal = ['ew', 'we'].reduce((n, order) => n + [1, 2, 3, 4].reduce((m, stage) => m + SPRING_LEGAL[order][stage].length, 0), 0);
+  assert.equal(seen.size, legal, 'every legal board dealt and checked');
+  // shallowsAt reads a 2부 stage whose row says zone 'shallows' (act 1); nothing in 1부, nothing on a row without it.
+  const c = { s: { mode: 'story', chapter: 2, run: { seed: 7 } }, rules: CAMPAIGNS.spring, data: CAMPAIGNS.spring.data };
+  assert.equal(shallowsAt(c), storyShallows(7, 2));
+  assert.equal(shallowsAt({ ...c, s: { ...c.s, chapter: 5 }, shallowsK: null }), null);
+  assert.equal(shallowsAt({ s: { mode: 'story', chapter: 2, run: { seed: 7 } }, rules: CAMPAIGNS.winter, data: CAMPAIGNS.winter.data }), null);
+});
+
+test('3.8.0 버섯 개울: the bands of seeds 1-50 in years 1-2, one on each logical road, near a working site, clear of the mouths and the door, 10 m apart', () => {
+  const mouths = ENDLESS_MAP.burrows.map(b => [b.x, b.z]), door = ROUTES.get('N').points.at(-1);
+  for (let seed = 1; seed <= 50; seed++) for (const k of BROOK) {
+    const table = brookSpots(seed, k);
+    assert.ok(table, 'seed ' + seed + ' wave ' + k);
+    assert.equal(table.kind, 'shallows');
+    assert.deepEqual(table.missing, [], 'seed ' + seed);
+    assert.deepEqual(table.spots.map(s => s.group), STORY_ROADS, 'one band on each logical road');
+    for (const [i, s] of table.spots.entries()) {
+      for (const [x, z] of mouths) assert.ok(Math.hypot(s.x - x, s.z - z) >= ZONE.shallows.mouthGap - 1e-9, 'seed ' + seed + ' mouth');
+      assert.ok(Math.hypot(s.x - door[0], s.z - door[1]) >= ZONE.shallows.doorGap - 1e-9, 'seed ' + seed + ' door');
+      for (const o of table.spots.slice(i + 1)) assert.ok(Math.hypot(s.x - o.x, s.z - o.z) >= ZONE.shallows.gap - 1e-9, 'seed ' + seed + ' gap');
+      const at = sampleRoute(ROUTES.get(s.road), s.d, {});
+      assert.ok(Math.hypot(at.x - s.x, at.z - s.z) < 1e-6);
+    }
+    // The whole zone keeps its table; resin is none of it.
+    assert.equal(brookSpots(seed, k + 23), table);
+    assert.equal(resinSpots(seed, k), null);
+  }
+  for (const k of [96, 121, 216, 241]) assert.equal(brookSpots(1, k), null, 'wave ' + k);
+});
+
+test('3.8.0 inShallows matches a slow scan of the bands for 1,000 random (road, d) pairs; flyers, hidden bodies and leaders but the 수달 대장 walk none', () => {
+  let r = 12345;
+  const rand = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648, at = {}, half = ZONE.shallows.width / 2, ids = [...ROUTES.keys()];
+  let inside = 0;
+  for (let i = 0; i < 1000; i++) {
+    const seed = 1 + Math.floor(rand() * 50), k = BROOK[Math.floor(rand() * BROOK.length)], table = brookSpots(seed, k);
+    const route = ROUTES.get(ids[Math.floor(rand() * ids.length)]), d = rand() * route.length;
+    sampleRoute(route, d, at);
+    const near = table.spots.some(s => Math.hypot(s.x - at.x, s.z - at.z) <= half - 1e-6), far = table.spots.every(s => Math.hypot(s.x - at.x, s.z - at.z) >= half + 1e-6);
+    const body = { pathId: route.id, d, flying: false, hidden: false, boss: false };
+    if (near) { assert.ok(inShallows(table, body), route.id + ' ' + d); inside++; }
+    if (far) assert.ok(!inShallows(table, body), route.id + ' ' + d);
+  }
+  // Pairs on a band itself, so the inside branch is exercised.
+  const table = brookSpots(3, BROOK[0]);
+  for (const s of table.spots) {
+    const body = { pathId: s.road, d: s.d, flying: false, hidden: false, boss: false };
+    assert.ok(inShallows(table, body));
+    assert.ok(!inShallows(table, { ...body, flying: true }) && !inShallows(table, { ...body, hidden: true }) && !inShallows(table, { ...body, airborne: true }));
+    assert.ok(!inShallows(table, { ...body, boss: true, type: 'bear' }) && inShallows(table, { ...body, boss: true, type: 'otterking' }));
+    assert.ok(!inShallows(null, body));
+  }
+  assert.ok(inside > 0, 'the scan met the bands ' + inside + ' times');
 });

@@ -7,11 +7,14 @@ import { WAVES } from '../src/data/waves.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES } from '../src/data/enemies.js';
-import { DT, ENDLESS, FLIGHT, GROUNDED, HONEY } from '../src/data/constants.js';
+import { DT, ENDLESS, FLIGHT, GROUNDED, HONEY, STATUS, SYNERGY } from '../src/data/constants.js';
+import { readFileSync } from 'node:fs';
+import { ZONE } from '../src/data/zones.js';
+import { VISITORS } from '../src/data/visitors.js';
 import { GEAR, gearAt } from '../src/data/gear.js';
 import { BARS, BREAK } from '../src/data/bars.js';
 import { initWorld } from '../src/sim/world.js';
-import { spawn, moveEnemies, abilities } from '../src/sim/enemies.js';
+import { spawn, moveEnemies, abilities, reveal } from '../src/sim/enemies.js';
 import { hit, payload, act, honeyPools } from '../src/sim/combat.js';
 import { refresh } from '../src/sim/perks.js';
 import { towerMemory } from '../src/sim/towers.js';
@@ -343,4 +346,145 @@ test('깃털 어깨받이: from endless wave 49 a crow over honey drops for 1 s;
     const boss = run(49, type);
     assert.equal(boss.down, 0, type);
   }
+});
+
+// 3.8.0 버섯 개울 · 2부 act 1 (M2-build §3.a.2): the arena as a 2부 stage whose row says zone 'shallows', with one 여울 band [d0, d1] on road N (a
+// stand-in for storyShallows' table, kept where sim/zones.js shallowsAt keeps it). Wave `finale` of the arena's stage is its last (a finale leader).
+function brookArena({ chapter = 2, band = [20, 23] } = {}) {
+  const c = arena({ chapter });
+  c.rules = { deal: true, bars: true };
+  c.data = { ...c.data, CHAPTERS: CHAPTERS.map((row, i) => i === chapter - 1 ? { ...row, zone: 'shallows' } : row) };
+  c.shallowsK = 's' + chapter;
+  c.shallowsTable = { kind: 'shallows', zone: null, spots: [], byPath: new Map([['N', band]]), missing: [] };
+  c.finale = WAVES.slice(0, chapter).reduce((n, w) => n + w.length, 0);
+  c.waveById.set(c.finale, { alive: 0, mod: null, globalIndex: c.finale });
+  return c;
+}
+// Metres body e walks in one tick standing at d (its pace settled first).
+function stepAt(c, e, d) {
+  e.d = d; tick(c);
+  e.d = d; const from = e.d; tick(c);
+  return e.d - from;
+}
+const DIVE = ENEMIES.otterking.ability.dive;
+
+test('3.8.0 여울: an otter walks 1.6 times its pace in a band and a mouse 0.85 times; both are wet in it and 1.5 s after they leave it', () => {
+  const c = brookArena(), otter = spawn(c, 'otter', 'N', 1, false, 10), mouse = spawn(c, 'mouse', 'N', 1, false, 10);
+  for (const [e, mul] of [[otter, ENEMIES.otter.ability.shallows], [mouse, ZONE.shallows.pace]]) {
+    const dry = stepAt(c, e, 10), wet = stepAt(c, e, 21);
+    near(wet / dry, mul, 1e-9);
+    assert.ok(e.wet > 0, e.type + ' is wet in the band');
+  }
+  assert.equal(ENEMIES.otter.ability.shallows, 1.6); assert.equal(ZONE.shallows.pace, 0.85); assert.equal(ZONE.shallows.wet, 1.5);
+  // Out of the band at once: wet for ZONE.shallows.wet s more, then dry (and said: status 'wet' off).
+  for (const e of [otter, mouse]) {
+    const m = c.mob.get(e); e.d = 21; tick(c);
+    m.hold = 99; e.d = 24;
+    let left = 0;
+    while (e.wet > 0 && left < 10) { tick(c); left += DT; }
+    near(left, ZONE.shallows.wet, DT + 1e-9);
+    assert.ok(c.events.some(v => v.type === 'status' && v.status === 'wet' && v.on === false && v.id === e.id));
+    m.hold = 0;
+  }
+  // A flyer, a leader other than the 수달 대장 and a hidden body walk no band.
+  const crow = spawn(c, 'crow', 'N', 1, false, 21);
+  tick(c);
+  assert.ok(!(crow.wet > 0), 'a flyer is never wet');
+});
+
+test('3.8.0 여울: a wet otter takes 감전 (SYNERGY.shock) from a shroom\'s lightning; a dry one does not', () => {
+  const c = brookArena(), wet = spawn(c, 'otter', 'N', 1, false, 21), dry = spawn(c, 'otter', 'N', 1, false, 5);
+  tick(c);
+  assert.ok(wet.wet > 0 && !(dry.wet > 0));
+  wet.hp = wet.maxHp = dry.hp = dry.maxHp = 1e6;
+  const strike = e => { const hp = e.hp, from = c.events.length; hit(c, e, payload(c, null, 'shroom', null, 100, 'elec', true), e.x, e.z);
+    return { dealt: hp - e.hp, syn: c.events.slice(from).find(v => v.type === 'hit')?.syn }; };
+  const base = strike(dry), shocked = strike(wet);
+  near(shocked.dealt, base.dealt * (1 + SYNERGY.shock.elec));
+  assert.equal(shocked.syn, 'shock'); assert.equal(base.syn ?? null, null);
+});
+
+test('3.8.0 the otter and the 수달 대장 are spring rows: the 1부 stage digest\'s catalogAt drops both, and neither is a 1부 visitor', () => {
+  for (const id of ['otter', 'otterking']) {
+    assert.equal(ENEMIES[id].spring, true, id);
+    assert.ok(!(id in VISITORS.species), id);
+  }
+  assert.equal(ENEMIES.otterking.master, true);
+  const digest = readFileSync(new URL('../tools/stage-digest.mjs', import.meta.url), 'utf8');
+  assert.match(digest, /const catalogAt=stage=>Object\.fromEntries\(Object\.entries\(ENEMIES\)\.filter\(\(\[id,row\]\)=>!row\.spring && /);
+});
+
+test('3.8.0 수달 대장: wet it cannot dive (\'첨벙!\': splash, the next try a period later); dry it dives, hidden, and swims exactly 4 m on its road', () => {
+  const c = brookArena({ band: [90, 93] }), e = spawn(c, 'otterking', 'N', c.finale, false, 2), m = c.mob.get(e);
+  e.hp = e.maxHp = 1e9;
+  // The first try (DIVE.first s from its spawn) comes wet: a splash, no dive.
+  e.wet = 99;
+  tick(c, Math.round(DIVE.first / DT) + 1);
+  const splash = events(c, 'bossAbility').filter(v => v.ability === 'splash');
+  assert.equal(splash.length, 1, 'one splash');
+  assert.ok(!events(c, 'status').some(v => v.status === 'dive'), 'no dive while wet');
+  assert.equal(e.hidden, false);
+  // Dry, the next try (every[0] s later) dives: hidden for time[0] s, 4 m further on, and it comes up.
+  e.wet = 0;
+  let d0 = null, t0 = null, d1 = null, t1 = null;
+  for (let i = 0; i < Math.round((DIVE.every[0] + DIVE.time[0] + 1) / DT) && d1 === null; i++) {
+    const from = c.events.length;
+    tick(c);
+    for (const v of c.events.slice(from)) if (v.type === 'status' && v.status === 'dive') {
+      if (v.on) { d0 = e.d; t0 = c.s.t; assert.equal(e.hidden, true); assert.ok(e.diving > 0); }
+      else { d1 = e.d; t1 = c.s.t; }
+    }
+  }
+  assert.ok(d0 !== null && d1 !== null, 'it dove and came up');
+  near(d1 - d0, DIVE.swim, 1e-9);
+  near(t1 - t0, DIVE.time[0], DT + 1e-9);
+  assert.equal(e.hidden, false);
+  assert.equal(DIVE.swim, 4);
+  // It cued the try DIVE.warn s ahead on its road, over the metres it would swim.
+  const cue = events(c, 'bossCue').at(-1);
+  assert.deepEqual({ kind: cue.kind, path: cue.path, t: cue.t }, { kind: 'ripple', path: 'N', t: DIVE.warn });
+  near(cue.d1 - cue.d0, DIVE.swim, 1e-6);
+});
+
+test('3.8.0 수달 대장: a visit\'s dive clock waits for its first hit (or its walk to its band), a finale\'s runs from its spawn', () => {
+  const firstCue = (c, e, seconds) => { for (let i = 0; i < Math.round(seconds / DT); i++) { tick(c); const cue = events(c, 'bossCue')[0]; if (cue) return c.s.t; } return null; };
+  // A visit (wave 1 of stage 2) far from its band: nothing in 10 s; hit once, its first cue DIVE.first - DIVE.warn s later.
+  {
+    const c = brookArena({ band: [80, 83] }), e = spawn(c, 'otterking', 'N', 1, false, 2);
+    e.hp = e.maxHp = 1e9;
+    assert.equal(firstCue(c, e, 10), null, 'no cue before its first hit');
+    hit(c, e, payload(c, null, 'sling', null, 1, 'phys', false), e.x, e.z);
+    const hitAt = c.s.t, at = firstCue(c, e, 6);
+    assert.ok(at !== null);
+    near(at - hitAt, DIVE.first - DIVE.warn, 2 * DT + 1e-9);
+  }
+  // A visit never hit starts its clock VISIT_LEAD (2) s of its walk before its band.
+  {
+    const c = brookArena({ band: [9, 12] }), e = spawn(c, 'otterking', 'N', 1, false, 2);
+    e.hp = e.maxHp = 1e9;
+    const at = firstCue(c, e, 20);
+    assert.ok(at !== null, 'its band starts it');
+    assert.ok(!(e.hitT < 99), 'never hit');
+  }
+  // A finale: DIVE.first - DIVE.warn s after its spawn, untouched.
+  {
+    const c = brookArena({ band: [80, 83] }), e = spawn(c, 'otterking', 'N', c.finale, false, 2);
+    e.hp = e.maxHp = 1e9;
+    near(firstCue(c, e, 5), DIVE.first - DIVE.warn, 2 * DT + 1e-9);
+  }
+});
+
+test('3.8.0 수달 대장: the hero\'s circle does not show it diving (under water, not underground); area damage reaches it at the hidden share', () => {
+  const c = brookArena({ band: [90, 93] }), e = spawn(c, 'otterking', 'N', c.finale, false, 2);
+  e.hp = e.maxHp = 1e9;
+  // The share scales the hit before its armour: a hidden body takes what a hit of hiddenAreaDamage times the damage does above water.
+  const area = dmg => { const hp = e.hp; hit(c, e, { ...payload(c, null, 'cannon', null, dmg, 'blast', false), splash: 2 }, e.x, e.z); return hp - e.hp; };
+  const up = area(100 * STATUS.hiddenAreaDamage);
+  while (!e.diving) tick(c);
+  c.s.hero.x = e.x; c.s.hero.z = e.z;
+  tick(c); reveal(c);
+  assert.equal(e.hidden, true); assert.ok(c.mob.get(e).reveal > 0, 'it stands in the hero\'s circle');
+  assert.equal(e.revealed, false, 'not revealed while diving');
+  near(area(100), up, 1e-6);
+  assert.ok(up > 0);
 });

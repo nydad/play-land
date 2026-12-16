@@ -60,6 +60,11 @@ const symbols = {
     dot(29,14,1.7,ink)+path('m33 15 5 1-5 2z',ink),
   eagle: path('M7 32q-2-14 9-20 9-4 16 3 4 6 1 13l-6 6z','#7a5232')+path('M14 14q6-5 14-2l-2 5q-6-2-11 1z','#e3b64e','none')+dot(25,20,3.2,cream)+dot(26,20,1.6,ink)+
     path('M30 21q7 0 7 6-1 4-4 3l-1-3-4-1z','#f2c230')+crown,
+  // 3.8.0 봄숲: the otter (a brown face with small round ears, a wide cream muzzle and whiskers) and 수달 대장 (the same with a white whisker crest
+  // and a pebble necklace, under the crown).
+  otter: face('#8a5a3a',oval(9,14,4,4,'#8a5a3a')+oval(31,14,4,4,'#8a5a3a'),oval(20,28,9,5.5,'#f1dcb8','none')+path('M8 27l-6-1m6 3-6 2m24-4 6-1m-6 3 6 2','none',ink,1.2)),
+  otterking: face('#7a4c30',oval(9,14,4,4,'#7a4c30')+oval(31,14,4,4,'#7a4c30'),oval(20,28,9,5.5,'#f1dcb8','none')+path('M8 27l-6-1m6 3-6 2m24-4 6-1m-6 3 6 2','none','#fffaf0',2))+
+    dot(12,36,2.2,'#9fb7c2')+dot(20,37.5,2.4,'#c9d6da')+dot(28,36,2.2,'#9fb7c2')+crown,
   glider: path('M2 11l9 5h18l9-5-4 15 2 8-16-5-16 5 2-8z','#eab98a')+
     oval(14,11,3.5,5,wood)+oval(26,11,3.5,5,wood)+oval(20,20,10,9,'#b57856')+eyes(19,5)+muzzle,
   // 3.3.0 손님: the hare (two tall ears, pale belly, a white cotton tail beside it), the skunk (a dark face with the white stripe between the eyes) and

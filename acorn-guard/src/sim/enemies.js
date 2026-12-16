@@ -10,7 +10,7 @@ import { FOREST } from '../data/endless-forest.js';
 import { shelter, fallAll, fall, markTargets, landMarks, isScarecrow, standing } from './ward.js';
 import { isGuest, guestMove, digSpot, grow, tell } from './guests.js';
 import { ZONE } from '../data/zones.js';
-import { resinAt, inResin } from './zones.js';
+import { resinAt, inResin, shallowsAt, inShallows } from './zones.js';
 import { slowFor } from './combat.js';
 import { beatOf } from './phase.js';
 import { BREAK } from '../data/bars.js';
@@ -64,7 +64,8 @@ export function waveHp(c,index,mod=c.waveById?.get(index)?.mod) {
 // Without it the hero alone melted the leaders of the late forest (the measurement: from endless wave 150 every leader's damage was the hero's).
 // 1 in the story and to endless wave 30 (the rise is 1 there), so nothing recorded moves.
 export const leaderShare=(c,wave)=>c.s.mode==='endless' ? endlessRise(wave)**(ENDLESS_PAY.leaderRise-1) : 1;
-function visitingBoss(c,wave) {
+// 3.8.0: exported for sim/phase.js (a 2부 visit's bar retreats at its break; a finale's plays on).
+export function visitingBoss(c,wave) {
   return c.s.mode==='story' && c.data.WAVES &&
     wave!==c.data.WAVES.slice(0,c.s.chapter).reduce((n,w)=>n+w.length,0);
 }
@@ -360,7 +361,8 @@ export function reveal(c) {
   const enemies=c.s.enemies;
   for (let i=0;i<enemies.length;i++) {
     const e=enemies[i], m=c.mob.get(e);
-    const revealed=e.hidden && m.reveal>0;
+    // 3.8.0 a diving 수달 대장 is under water, not underground: the hero's circle and a trap show it nothing (area damage still reaches it).
+    const revealed=e.hidden && m.reveal>0 && !e.diving;
     if (revealed!==e.revealed) { e.revealed=revealed; status(c,e,'revealed',revealed); }
     m.reveal=dec(m.reveal,DT);
   }
@@ -433,8 +435,8 @@ export function moveEnemies(c) {
     if (alive && !roaring.includes(leader.wave)) roaring.push(leader.wave);
   }
   roared.length=roaring.length; roared.fill(0);
-  // 3.7.0 솔숲 송진 (sim/zones.js): the spots of the board on show, read once a tick (null outside a resin zone).
-  const resin=resinAt(c);
+  // 3.7.0 솔숲 송진 (sim/zones.js): the spots of the board on show, read once a tick (null outside a resin zone). 3.8.0: and the 여울 bands.
+  const resin=resinAt(c), shallow=shallowsAt(c);
   c.grid.clear();
   for (let i=0;i<enemies.length;i++) {
     const e=enemies[i], m=c.mob.get(e), a=m.species;
@@ -535,6 +537,14 @@ export function moveEnemies(c) {
     if (resin && !e.flying && !e.slick && inResin(resin,e)) {
       const amount=slowFor(e,ZONE.resin.slow);
       addSlow(m,amount,ZONE.resin.refresh); e.slow=Math.max(e.slow,amount);
+    }
+    // 3.8.0 버섯 개울 여울 (sim/zones.js inShallows): a ground body in a band walks its species' ability.shallows times its pace (the otter 1.6), the
+    // 수달 대장 its own and every other ZONE.shallows.pace, and is wet in it and ZONE.shallows.wet s after it leaves. A pace, not a slow: honey and a
+    // fountain do not stack with it.
+    if (shallow && inShallows(shallow,e)) {
+      speed*=a.ability?.shallows ?? (e.type==='otterking' ? 1 : ZONE.shallows.pace);
+      if (!e.wet) status(c,e,'wet',true);
+      e.wet=Math.max(e.wet,ZONE.shallows.wet);
     }
     if (m.windT>0) { speed*=WIND.mul; m.windT=dec(m.windT,DT); }
     let boost=m.enrage || m.charge>0 ? a.ability.speedMul : 1;
@@ -724,6 +734,7 @@ export function abilities(c) {
     else if (e.type==='owl') owl(c,e,hud,a,m);
     else if (e.type==='hedgeking') hedgeking(c,e,hud,a,m);
     else if (e.type==='eagle') eagle(c,e,hud,a,m);
+    else if (e.type==='otterking') otterking(c,e,hud,a,m);
   }
 }
 // The marked towers stop `dur` s (the acid's burn, the thorns' sting): the same marks as a burial, a stun at the impact.
@@ -841,6 +852,45 @@ function gust(c,e,m,w) {
 export function holdWind(c,e,m,delay) {
   const w=m.species.ability.wind, push=Math.min(delay,Math.max(0,w.every[beatOf(c,e)]-(m.windHeld ?? 0)));
   m.timer-=push; m.windHeld=(m.windHeld ?? 0)+push;
+}
+// 3.8.0 버섯 개울 수달 대장 (docs/SEQUEL.md F6, M2-build §3.a.2): a dive `dive.every[beat]` s after the last try (sim/phase.js beatOf: its bar's
+// segment; a visit's always 1), the first `dive.first` s in. A finale's clock runs from its spawn; a visit's (`visitFirst`) starts at its first hit,
+// or VISIT_LEAD s of its nominal walk before its 여울 band, so its first try is seen near the towers. `dive.warn` s ahead the try shows on its road
+// (bossCue 'ripple' over the `swim` m it would swim). When it comes: wet (a band, a fountain, the boots' honey) it cannot dive (bossAbility
+// 'splash': '첨벙!'), the next try a period later; frozen or stunned it tries again RETRY s later; else it dives: hidden for `time[beat]` s (reveal
+// shows no diving body; area damage reaches it at STATUS.hiddenAreaDamage), it swims exactly `swim` m on its road, slows and pace aside (m.hold
+// keeps moveEnemies off it), and comes up (status 'dive' off). A function of the tick: no draw.
+const RETRY=1, VISIT_LEAD=2;
+function otterking(c,e,hud,a,m) {
+  const v=a.dive;
+  if (e.diving>0) {
+    e.diving=dec(e.diving,DT);
+    const step=e.diving ? Math.min(v.swim-m.swum,v.swim/m.diveTime*DT) : v.swim-m.swum;
+    m.swum+=step; e.d=Math.min(m.route.length,e.d+step); position(e,m.route,m);
+    m.hold=e.diving;
+    if (!e.diving) { e.hidden=false; m.timer=0; status(c,e,'dive',false); }
+    return;
+  }
+  if (!m.diveOn) {
+    if (visitingBoss(c,e.wave)) {
+      const list=shallowsAt(c)?.byPath.get(e.pathId), sp=m.species.speed*(c.data.TUNING.speedMul?.[c.s.chapter-1]??WAVE.speedMul)*
+        DIFFICULTY[c.s.difficulty].speed*m.bossPace, near=!!list && list.some((d0,i)=>!(i%2) && d0-e.d<=VISIT_LEAD*sp+1e-9 && e.d<=list[i+1]);
+      if (!(e.hitT<99) && !near) { m.timer=0; return; }
+      m.timer=0;
+    }
+    m.diveOn=true;
+  }
+  const due=m.dives ? v.every[beatOf(c,e)] : v.first;
+  if (!m.cued && m.timer>=due-v.warn-1e-9) {
+    m.cued=true;
+    c.emit('bossCue',{id:e.id,kind:'ripple',path:e.pathId,d0:e.d,d1:Math.min(m.route.length,e.d+v.swim),t:v.warn});
+  }
+  if (m.timer<due-1e-9) return;
+  if (e.frozen || e.stunned) { m.timer=due-RETRY; return; }
+  m.dives=(m.dives??0)+1; m.timer=0; m.cued=false;
+  if (e.wet>0) { bossEvent(c,e,'splash',0); return; }
+  m.swum=0; m.diveTime=v.time[beatOf(c,e)]; e.diving=m.diveTime; m.hold=e.diving; e.hidden=true;
+  status(c,e,'dive',true);
 }
 export function removeEnemy(c,e) {
   // 3.6.0 a slick toad is on c.toads, never on the grid.

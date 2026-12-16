@@ -7,16 +7,22 @@
 //     eagle       the pine zone's master (the swallow and eagle rows come with the 솔숲 track)
 //     bear        the new 2/3 line and its rage (enrageAt 0.3), so the HUD's rage notch is a break line too
 //     kingbeetle  two of its three shell thresholds (0.75, 0.5, 0.25); the beetle's seat has no crate, only the rain
+//     otterking   3.8.0 버섯 개울's master, and 2부 act 1's leader: in the story (sim/phase.js, c.rules.bars) the stage-4 finale breaks at `lines`
+//                 and a visit (stage 3) at `story.visitLines` only, then retreats; the endless seats play `lines` as the eagle's
 //   BREAK    endlessFrom  the first endless wave whose leaders carry a bar (FOREST.from: waves 1-24 play as recorded)
 //            rain, drops  a paying break rains rain× the leader's bounty (before luck and fever) in `drops` handfuls around it
 //            minPhase     a break pays only when its segment lasted this long (s): a quick hunt (ENDLESS_PAY.mark.quick) takes no segment's pay
 //            cue          the leader's next move is shown this long before it lands (e.phaseCue: the masters' movers read it)
 //            floor        the pulled crate's slot tier is at least this (sim/luck.js rollSlot)
 //            salt         the rain's own stream (mix, never c.rng), distinct from every other salt (tests/phase.test.mjs)
-// A leaf of the data layer: the story never reads it, and tools/freeze-check.mjs leaves it out of the 1부 hash.
+// A leaf of the data layer: 1부 never reads it (2부 reads the `story` rows), and tools/freeze-check.mjs leaves it out of the 1부 hash.
 export const BARS = Object.freeze({
   eagle:      Object.freeze({ lines: Object.freeze([2/3, 1/3]), crate: true }),
   bear:       Object.freeze({ lines: Object.freeze([2/3, 0.3]), crate: true }),        // 0.3 is its enrageAt
   kingbeetle: Object.freeze({ lines: Object.freeze([0.5, 0.25]), crate: false }),      // two of its shell thresholds
+  otterking:  Object.freeze({ lines: Object.freeze([2/3, 1/3]), crate: true, story: Object.freeze({ visitLines: Object.freeze([2/3]) }) }),
 });
+// 3.8.0 2부: a stage's finale leader whose row has `gear` (act 1's stage 4) does not fall when felled: it takes six acorns and swims off, leaving
+// the gear on its spot (view/enemies.js exit, ui/index.js). `e` is a kill event (enemy, boss, decoy); `row` the stage's row.
+export const leavesGear = (row, e) => !!row?.gear && !!e.boss && !e.decoy && e.enemy === row.boss;
 export const BREAK = Object.freeze({ endlessFrom: 25, rain: 0.05, drops: 12, minPhase: 6, cue: 1.5, floor: 'big', salt: 0xd4b7 });

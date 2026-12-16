@@ -150,6 +150,9 @@ export const NUMBER_STYLE = {
   // 3.7.0 솔숲: '송진' over a resin spot once a zone (view/zones.js) and '송진!' over the log's aim on one (view/log-aim.js), in pine amber.
   resin: ['#ffbe4d', 36],
   resinAim: ['#ffd06a', 30],
+  // 3.8.0 봄숲: '여울' over a shallows band once a stage or zone (view/zones.js) and '첨벙!' over the 수달 대장 when a dive fails (it is wet).
+  shallows: ['#a6e6ff', 36],
+  splash: ['#d2f1ff', 34],
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));
 export class Feel {

@@ -329,6 +329,7 @@ function makeGround(map, frame, store) {
       int slot=int(texelFetch(laneMask,texel,0).r*255.+.5), slot2=int(texelFetch(laneMask2,texel,0).r*255.+.5);
       float road1=lane.b*shown(slot,lane.g), road2=lane2.b*shown(slot2,lane2.g);
       float road=max(road1,road2), water=max(slot==${WATER} ? lane.b : 0., slot2==${WATER} ? lane2.b : 0.);
+      vec4 brookLane=slot==${WATER} ? lane : lane2;
       if(road2>road1) lane=lane2;
       vec3 turf=diffuseColor.rgb;
       float grain=dot(turf,vec3(.27,.62,.11));
@@ -343,8 +344,11 @@ function makeGround(map, frame, store) {
                   .55*sin(1.31*p.y-.54*p.x+.83*breeze);
       turf*=1.-.14*smoothstep(.67,1.31,sweep);
       diffuseColor.rgb=mix(mix(turf,sand,road),vec3(.92,.89,.85),snow*(.45+.45*grain)*(1.-road*mix(.65,.88,clamp((snow-.4)/.35,0.,1.))));
-      // 3.8.0: the thaw stream (slot ${WATER}, spring boards only), shallower where a road fords it; zero (the ground as it was) elsewhere.
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.4,.64,.78)*(.82+.3*grain),water*(.9-.4*road));
+      // 3.8.0: the thaw stream (slot ${WATER}, spring boards only), shallower where a road fords it; zero (the ground as it was) elsewhere. Deep
+      // blue down its middle (the lane's centre), pale at its banks, with slow glints running across it (the meadow's breeze clock).
+      float deep=smoothstep(.1,.75,brookLane.a), glint=smoothstep(.72,1.,sin(2.3*(p.x+p.y)-1.9*breeze+1.3*sin(.9*p.x)));
+      vec3 brook=mix(vec3(.66,.86,.9),vec3(.22,.52,.76),deep)*(.9+.16*grain)+.12*glint*deep;
+      diffuseColor.rgb=mix(diffuseColor.rgb,brook,water*(.94-.4*road));
       // The mood of the stage's rules: each term is zero (and the ground as it was) when no rule asks for it.
       vec3 col=diffuseColor.rgb;
       col=mix(col,vec3(dot(col,vec3(.3,.59,.11)))*vec3(.93,.97,1.03),moodA.z);
@@ -352,6 +356,11 @@ function makeGround(map, frame, store) {
       col=mix(col,vec3(.62,.84,.97)*(.84+.3*grain),moodA.x*road);
       col=mix(col,vec3(.94,.97,1.)*(.9+.2*grain),moodA.y*(.4+.3*grain)*(1.-road*.85));
       col=mix(col,col*vec3(.74,.86,.66),moodB.x*road*.8);
+      // 3.8.0 봄숲 act 1's look (view/mood.js green): the grass about 12% greener and the meadow tile's maple litter (its only red-over-green
+      // pixels) pink petals; the roads and the stream keep theirs.
+      float spring=moodB.y*(1.-road)*(1.-water), litter=spring*smoothstep(.2,.32,col.r-col.g);
+      col=mix(col,col*vec3(.97,1.12,.93),spring);
+      col=mix(col,vec3(.96,.62,.72)*(.8+.3*grain),litter);
       diffuseColor.rgb=col;`,
     );
   };

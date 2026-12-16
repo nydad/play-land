@@ -16,6 +16,7 @@ const suites = [
   'tests/suites.test.mjs', 'tests/forest-year.test.mjs', 'tests/zones.test.mjs', 'tests/natives.test.mjs',
   'tests/phase.test.mjs', 'tests/econ-band.test.mjs',
   'tests/campaign-freeze.test.mjs', 'tests/stage-gates.test.mjs', 'tests/spring-deal.test.mjs', 'tests/spring-save.test.mjs', 'tests/spring-ui.test.mjs',
+  'tests/spring-waves.test.mjs',
 ];
 const result = spawnSync(process.execPath, ['--test', ...suites], { stdio: 'inherit' });
 if (result.error) throw result.error;

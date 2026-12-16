@@ -78,9 +78,10 @@ test('3.7.0 zoneAt: no zone below k25, then 24 waves a zone in the wheel\'s orde
   }
 });
 
-test('3.7.0 the built zones: 솔숲 and 겨울숲 play their rules, the other three as 3.6.0; the festival opens every year from the second', () => {
-  assert.deepEqual(BUILT, ['pine', 'winter']);
-  assert.deepEqual(YEAR.zones.filter(isBuilt), ['pine', 'winter']);
+test('3.7.0 the built zones: 솔숲, 버섯 개울 (3.8.0) and 겨울숲 play their rules, the other two as 3.6.0; the festival opens every year from the second', () => {
+  // 3.8.0 봄숲: 버섯 개울 (k97-120 of each year) is the third built zone.
+  assert.deepEqual(BUILT, ['pine', 'brook', 'winter']);
+  assert.deepEqual(YEAR.zones.filter(isBuilt), ['pine', 'brook', 'winter']);
   for (let k = -5; k < YEAR.from; k++) { assert.equal(zoneAt(k), null, `k${k}`); assert.equal(builtZoneAt(k), null, `k${k}`); }
   for (let k = YEAR.from; k <= 1000; k++) {
     const z = zoneAt(k);
@@ -89,12 +90,14 @@ test('3.7.0 the built zones: 솔숲 and 겨울숲 play their rules, the other th
     assert.equal(yearsKept(k), z.year - 1, `k${k}`);
   }
   assert.deepEqual([25, 48, 121, 144, 145, 168, 241, 265].map(k => builtZoneAt(k)?.id), ['pine', 'pine', 'winter', 'winter', 'pine', 'pine', 'winter', 'pine']);
-  assert.deepEqual([49, 73, 97, 120, 169].map(builtZoneAt), [null, null, null, null, null]);
+  assert.deepEqual([49, 73, 169, 193].map(builtZoneAt), [null, null, null, null]);
+  assert.deepEqual([96, 97, 120, 216, 217, 240].map(k => builtZoneAt(k)?.id ?? null), [null, 'brook', 'brook', null, 'brook', 'brook']);
   assert.deepEqual([144, 145, 264, 265].map(yearsKept), [0, 1, 1, 2]);
   // The forecast's lookahead: the first wave of a built zone within two waves.
   assert.deepEqual([22, 23, 24, 25, 26, 118, 119, 143, 239].map(k => builtStartAhead(k)),
     [null, { id: 'pine', k: 25, in: 2 }, { id: 'pine', k: 25, in: 1 }, { id: 'pine', k: 25, in: 0 }, null, null, { id: 'winter', k: 121, in: 2 },
       { id: 'pine', k: 145, in: 2 }, { id: 'winter', k: 241, in: 2 }]);
+  assert.deepEqual([94, 95, 97, 215].map(k => builtStartAhead(k)), [null, { id: 'brook', k: 97, in: 2 }, { id: 'brook', k: 97, in: 0 }, { id: 'brook', k: 217, in: 2 }]);
   // One look and one music palette for each built zone, in the shapes the mood and the score read.
   assert.deepEqual(Object.keys(ZONE_PALETTES), BUILT);
   const fields = new Set(Object.values(LOOKS).flatMap(Object.keys));
@@ -103,6 +106,7 @@ test('3.7.0 the built zones: 솔숲 and 겨울숲 play their rules, the other th
     assert.equal(paletteOf(8, id), p.music);
   }
   assert.deepEqual([paletteOf(8), paletteOf(8, 'flower'), paletteOf(8, null), paletteOf(3), paletteOf(5)], [1, 1, 1, 0, 1], 'unbuilt zones and the story as 3.6.0');
+  assert.equal(paletteOf(8, 'brook'), 6, '버섯 개울 plays the spring tune');
 });
 
 test('3.7.0 the winter leaders keep their seats: seeds 1-5, endless waves 49-144 seat them where 3.6.0 did', () => {
@@ -120,26 +124,36 @@ test('3.7.0 the winter leaders keep their seats: seeds 1-5, endless waves 49-144
 });
 
 test('3.7.0 the masters: 독수리 대장 takes only the crow king\'s replayed seats inside 솔숲, exactly k36, 38, 42 and 162 in years 1-2', () => {
-  assert.deepEqual(MASTERS, { pine: 'eagle' });
+  // 3.8.0 봄숲: 수달 대장 is 버섯 개울's master (data/endless-leaders.js), on its replayed ground seats, one master a wave.
+  assert.deepEqual(MASTERS, { pine: 'eagle', brook: 'otterking' });
   const { species, first } = seatsOf(WAVES, 8), LAP = 48;
-  // The seats each wave plays against 3.6.0's lineup (lapLineup): a seat differs only where the eagle sits, and then it is a crow king's seat the
-  // replay kept (not one a winter leader took), in a 솔숲 wave. Every such seat inside 솔숲 gets it. The lineup is the lap's, so every seed agrees.
+  // The seats each wave plays against 3.6.0's lineup (lapLineup): a seat differs only where a master sits, and then it is a seat the replay kept
+  // (not one a winter leader took) of the master's kind (flying for the eagle: the crow king's; on foot for the otter king: never the king beetle's),
+  // in its zone's wave, and the wave's first such seat (3.8.0: one master a wave). The lineup is the lap's, so every seed agrees.
   for (let seed = 1; seed <= 5; seed++) {
-    const c = forest(24, seed), eagles = [];
+    const c = forest(24, seed), eagles = [], otters = [];
     for (let k = 1; k <= (seed === 1 ? 720 : 264); k++) {
-      const lap = Math.floor((k - 1) / LAP), local = (k - 1) % LAP, was = lapLineup(species, lap);
+      const lap = Math.floor((k - 1) / LAP), local = (k - 1) % LAP, was = lapLineup(species, lap), zone = builtZoneAt(k)?.id;
       const played = waveSpec(c, OFF + k).groups.filter(g => isSeat(g.enemy));
       assert.equal(played.length, (first[local + 1] ?? species.length) - first[local], `k${k}`);
+      let taken = false;
       played.forEach((g, i) => {
-        const n = first[local] + i, master = was[n] === species[n] && species[n] === 'crowking' && builtZoneAt(k)?.id === 'pine';
-        assert.equal(g.enemy, master ? 'eagle' : was[n], `seed ${seed} k${k} seat ${n}`);
+        const n = first[local] + i, kept = was[n] === species[n];
+        const master = !taken && kept && (zone === 'pine' ? species[n] === 'crowking' :
+          zone === 'brook' && species[n] !== 'kingbeetle' && !ENEMIES[species[n]].traits.includes('flying')) ? MASTERS[zone] : null;
+        assert.equal(g.enemy, master ?? was[n], `seed ${seed} k${k} seat ${n}`);
         if (!master) return;
-        eagles.push(k);
-        // The seat's health and bounty (seated): the eagle's health is the crow king's, so its scale stays the seat's.
-        assert.deepEqual([g.seat, g.hpScale ?? 1], ['crowking', 1]);
+        taken = true;
+        (master === 'eagle' ? eagles : otters).push(k);
+        // The seat's health and bounty (seated): the eagle's health is the crow king's, so its scale stays the seat's; the otter king's is the seat's
+        // by its scale.
+        assert.equal(g.seat, species[n]);
+        if (master === 'eagle') assert.equal(g.hpScale ?? 1, 1);
+        else assert.ok(Math.abs(g.hpScale - ENEMIES[species[n]].hp / ENEMIES.otterking.hp) < 1e-9, `k${k} ${g.hpScale}`);
       });
     }
     assert.deepEqual(eagles.filter(k => k <= 264), [36, 38, 42, 162], 'seed ' + seed);
+    assert.deepEqual(otters.filter(k => k <= 264), [102, 108, 118, 222], 'seed ' + seed);
     if (seed === 1) assert.deepEqual(eagles.filter(k => k > 264), [276, 282, 402, 516], 'later years: the pine zones of years 3-5');
   }
   // withMasters alone: no ground seat, no king beetle, no winter leader's seat, nothing outside a built zone other than 겨울숲 (k121-144 is winter).
@@ -148,28 +162,38 @@ test('3.7.0 the masters: 독수리 대장 takes only the crow king\'s replayed s
   assert.deepEqual([24, 25, 48, 49, 121, 144, 145, 168, 169].map(k => one('crowking', k)),
     ['crowking', 'eagle', 'eagle', 'crowking', 'crowking', 'crowking', 'eagle', 'eagle', 'crowking']);
   assert.deepEqual(withMasters(['owl'], ['crowking'], 1, () => 36), ['owl'], 'a winter leader\'s seat stays its');
+  // 3.8.0: 버섯 개울's otter king takes a ground seat (never the king beetle's, never a flyer's), and only the first a wave.
+  assert.deepEqual(['crowking', 'boar', 'moleking', 'kingbeetle'].map(id => one(id, 102)), ['crowking', 'otterking', 'otterking', 'kingbeetle']);
+  assert.deepEqual([96, 97, 120, 121, 217].map(k => one('boar', k)), ['boar', 'otterking', 'otterking', 'boar', 'otterking']);
+  assert.deepEqual(withMasters(['boar', 'moleking'], ['boar', 'moleking'], 4, () => 222), ['otterking', 'moleking'], 'one master a wave');
+  assert.deepEqual(withMasters(['crowking', 'crowking'], ['crowking', 'crowking'], 0, () => 36), ['eagle', 'crowking'], 'in 솔숲 too');
   assert.ok(ENEMIES.eagle.master && ENEMIES.eagle.traits.includes('flying') && ENEMIES.eagle.hp === ENEMIES.crowking.hp);
 });
 
 test('3.7.0 철 손님: in 솔숲 a squad comes in 55% of the waves and the 제비 joins the pick at weight 3, paid out of the wave; elsewhere 35% and no 제비', () => {
-  assert.deepEqual(SEASON_GUESTS, { pine: { species: 'swallow', weight: 3, size: [6, 12], interval: 0.6 } });
+  // 3.8.0 봄숲: 버섯 개울 is a built zone too: its squads come as 솔숲's, with the 수달 at weight 3 in the 제비's place.
+  assert.deepEqual(SEASON_GUESTS, { pine: { species: 'swallow', weight: 3, size: [6, 12], interval: 0.6 },
+    brook: { species: 'otter', weight: 3, size: [6, 12], interval: 0.6 } });
   assert.equal(SEASON_CHANCE, 0.55);
   assert.ok(ENEMIES.swallow.spring && !('swallow' in VISITORS.species), 'a spring row, not a 1부 visitor');
+  assert.ok(ENEMIES.otter.spring && !('otter' in VISITORS.species), 'a spring row, not a 1부 visitor');
   // The pick's weights as visitOf has them (data/visitors.js: a forest visitor weighs VISITORS.fresh in its first epoch, else 1).
-  const weightOf = (id, k) => id === 'swallow' ? 3 : k - VISITORS.species[id].endless < FOREST.period ? VISITORS.fresh : 1;
-  const tally = { pine: { eligible: 0, squads: 0, swallows: 0, expected: 0 }, other: { eligible: 0, squads: 0, swallows: 0 } };
+  const weightOf = (id, k) => id === 'swallow' || id === 'otter' ? 3 : k - VISITORS.species[id].endless < FOREST.period ? VISITORS.fresh : 1;
+  const tally = { pine: { eligible: 0, squads: 0, swallows: 0, expected: 0 }, other: { eligible: 0, squads: 0, swallows: 0 },
+    brook: { eligible: 0, squads: 0, otters: 0, expected: 0 } };
   for (let seed = 1; seed <= 100; seed++) {
     const c = forest(24, seed);
     for (let k = 25; k <= 264; k++) {
       const index = OFF + k, wave = waveSpec(c, index);
       if (wave.crunch) continue;
-      const pine = seasonAt(k) === 'pine', t = pine ? tally.pine : tally.other, visit = visitOf(c, index, wave);
-      assert.equal(seasonAt(k), builtZoneAt(k)?.id === 'pine' ? 'pine' : null, `k${k}`);
+      const season = seasonAt(k), pine = season === 'pine', t = tally[season ?? 'other'], visit = visitOf(c, index, wave);
+      assert.equal(season, ['pine', 'brook'].includes(builtZoneAt(k)?.id) ? builtZoneAt(k).id : null, `k${k}`);
       t.eligible++;
       // The same hash decides as before; only the line moves.
-      if (mix(seed, index, VISIT_SALT.wave) >= (pine ? SEASON_CHANCE : VISITORS.endlessChance)) { assert.equal(visit, null); continue; }
+      if (mix(seed, index, VISIT_SALT.wave) >= (season ? SEASON_CHANCE : VISITORS.endlessChance)) { assert.equal(visit, null); continue; }
       if (!visit) continue;
       t.squads++;
+      if (visit.enemy === 'otter') { t.otters++; assert.equal(season, 'brook', `seed ${seed} k${k}: a 수달 only in 버섯 개울`); continue; }
       if (visit.enemy !== 'swallow') continue;
       t.swallows++;
       assert.ok(pine, `seed ${seed} k${k}: a 제비 only in 솔숲`);
@@ -180,15 +204,19 @@ test('3.7.0 철 손님: in 솔숲 a squad comes in 55% of the waves and the 제�
     }
     // The 제비's expected share of 솔숲's squads: its weight over the pool's at each wave.
     for (let k = 25; k <= 264; k++) {
-      if (seasonAt(k) !== 'pine') continue;
+      const season = seasonAt(k);
+      if (!season) continue;
       const visit = visitOf(c, OFF + k);
       if (!visit) continue;
-      const pool = [...Object.keys(VISITORS.species).filter(id => VISITORS.species[id].endless <= k), 'swallow'];
-      tally.pine.expected += 3 / pool.reduce((sum, id) => sum + weightOf(id, k), 0);
+      const pool = [...Object.keys(VISITORS.species).filter(id => VISITORS.species[id].endless <= k), SEASON_GUESTS[season].species];
+      tally[season].expected += 3 / pool.reduce((sum, id) => sum + weightOf(id, k), 0);
     }
   }
-  const { pine, other } = tally, share = t => t.squads / t.eligible;
+  const { pine, other, brook } = tally, share = t => t.squads / t.eligible;
   assert.ok(Math.abs(share(pine) - 0.55) <= 0.03, '솔숲: a squad in ' + share(pine).toFixed(3));
+  assert.ok(Math.abs(share(brook) - 0.55) <= 0.04, '버섯 개울: a squad in ' + share(brook).toFixed(3));
+  assert.ok(Math.abs(brook.otters / brook.squads - brook.expected / brook.squads) < 0.04,
+    `the 수달 in ${(brook.otters / brook.squads).toFixed(3)} of 버섯 개울's squads, its weight says ${(brook.expected / brook.squads).toFixed(3)}`);
   assert.ok(Math.abs(share(other) - 0.35) <= 0.03, 'elsewhere: a squad in ' + share(other).toFixed(3));
   assert.equal(other.swallows, 0);
   assert.ok(Math.abs(pine.swallows / pine.squads - pine.expected / pine.squads) < 0.03,
@@ -199,7 +227,7 @@ test('3.7.0 철 손님: in 솔숲 a squad comes in 55% of the waves and the 제�
   for (let chapter = 6; chapter <= 20; chapter++) for (let seed = 1; seed <= 24; seed++) {
     Object.assign(story.s, { chapter, mode: 'story' }); story.s.run.seed = seed;
     for (let index = firstGlobal(story), last = index + waveCount(story); index < last; index++) {
-      if (seasonAt(index - OFF) !== 'pine') continue;
+      if (!seasonAt(index - OFF)) continue;
       numbered++;
       const visit = visitOf(story, index);
       assert.ok(!visit || visit.enemy in VISITORS.species, `stage ${chapter} wave ${index}: ${visit?.enemy}`);
@@ -244,10 +272,11 @@ test('3.7.0 겨울숲\'s omens: one an epoch, drawn from the seed, never the las
   assert.equal(omenFx(story, OFF + 130), null);
 });
 
-test('3.7.0 snow stops only in 솔숲; the other zones keep 3.6.0\'s', () => {
+test('3.7.0 snow stops only in 솔숲 (3.8.0: and 버섯 개울); the other zones keep 3.6.0\'s', () => {
   const at = k => snowing({ mode: 'endless', chapter: 8, endless: { current: k } });
-  for (let k = 0; k <= 300; k++) assert.equal(at(k), builtZoneAt(k)?.id !== 'pine', `k${k}`);
+  for (let k = 0; k <= 300; k++) assert.equal(at(k), !['pine', 'brook'].includes(builtZoneAt(k)?.id), `k${k}`);
   assert.deepEqual([24, 25, 48, 49, 121, 145, 168, 169].map(at), [true, false, false, true, true, false, false, true]);
+  assert.deepEqual([96, 97, 120, 121, 217].map(at), [true, false, false, true, false], '버섯 개울 has petals, not snow');
   assert.equal(snowing({ mode: 'endless', chapter: 1 }), true, 'a state with no endless record snows as before');
   assert.equal(snowing({ mode: 'story', chapter: 1 }), false);
 });
@@ -292,6 +321,22 @@ test('3.7.0 the refund window: in the countdown before a built zone, three tower
   assert.equal(d.s.money - before, Math.floor((t.invested + d.plotById.get(t.plotId).paid) * Math.round(100 * PAD.refund) / 100));
   assert.equal(c.zoneSells.n, Infinity, 'the counter lives on the context, not in the state');
   assert.ok(!('zoneSells' in s));
+});
+
+test('3.8.0 the refund window opens in the countdowns before 버섯 개울 too (k96 and k216): three towers sell for all they took, the fourth for 70%', () => {
+  for (const k of [96, 216]) {
+    const c = forest(k), s = c.s;
+    s.money = 1e6;
+    const plots = s.plots.filter(p => p.open && p.towerId == null).slice(0, 4);
+    const towers = plots.map(p => { s.hero.padPlotId = p.id; assert.equal(padCommand(c, { type: 'build', plotId: p.id, family: 'sling' }), undefined);
+      const t = s.towers.find(q => q.plotId === p.id); t.buildT = 99; return t; });
+    const cost = t => t.invested + c.plotById.get(t.plotId).paid, part = t => Math.floor(cost(t) * Math.round(100 * PAD.refund) / 100);
+    s.phase = 'countdown';
+    c.checkpoint(s.wave.next);
+    assert.deepEqual([builtZoneAt(s.wave.next - OFF).id, builtZoneAt(s.wave.next - OFF).local], ['brook', 0], `k${k + 1}`);
+    const got = towers.map(t => { s.hero.padPlotId = t.plotId; const before = s.money; padCommand(c, { type: 'sell', plotId: t.plotId }); return s.money - before; });
+    assert.deepEqual(got, [cost(towers[0]), cost(towers[1]), cost(towers[2]), part(towers[3])], `k${k}`);
+  }
 });
 
 test('3.7.0 the 숲지기 festival: k145\'s start drops one forced 777 crate by the barn, twice as long, and spends the pity; a retry does not drop it again', () => {

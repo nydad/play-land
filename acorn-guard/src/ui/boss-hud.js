@@ -59,8 +59,9 @@ export function phaseLines(type) {
 // 3.7.0 숲의 우두머리 (docs/SEQUEL.md F6): the lines where a leader's three-segment bar breaks (data/bars.js; sim/phase.js breaks it there), for
 // `bar`, the BARS row its HUD record draws (a winter leader in a king beetle's seat draws the beetle's). [{at, kind: 'break'}] from the empty end;
 // none for a species without a row. Drawn as cream .ag-notch.ag-break lines (style.css), never gold: gold is the quick-hunt notch.
+// 3.8.0: '<species>/visit' is a 2부 visit's bar (sim/phase.js), which breaks only at its row's story.visitLines.
 export function breakLines(bar) {
-  const lines=BARS[bar]?.lines ?? NONE;
+  const [id,part]=String(bar).split('/'), lines=(part==='visit' ? BARS[id]?.story?.visitLines : BARS[id]?.lines) ?? NONE;
   return lines.map(at=>({at,kind:'break'})).sort((x,y)=>x.at-y.at);
 }
 // The same line drawn once: the share as the bar places it, in whole percents.
@@ -116,7 +117,8 @@ function makeRace(track) {
 // a moment with a word ("쓰러졌어요", "곳간에 닿았어요"). One leader alone keeps the compact pill in the barn's box; the rows (a list under the band's top) come
 // when there are two, or while a beat shows. The warning card (a stun circle, a burial, a leader coming in) is the top row grown: it names the leader the
 // warning is about, and the rows under it are the others.
-export const LEADER_BEAT = {down:'쓰러졌어요',leak:'곳간에 닿았어요'};
+// 3.8.0: a 2부 visit that broke its bar and went home (sim/phase.js bossRetreat).
+export const LEADER_BEAT = {down:'쓰러졌어요',leak:'곳간에 닿았어요',retreat:'돌아갔어요'};
 // 3.6.0 빠른 사냥: the beat of a leader that fell before the quick line (its leaderMark says quick: hud.quick): "쓰러졌어요 · 빠른 사냥!", in gold.
 export const QUICK_BEAT=LEADER_BEAT.down+' · '+HUNT.quickBeat;
 // How the fight is read: a leader's heat is the share of its health it lost in the last moments (a drop adds to it, `tau` seconds of quiet take most of it

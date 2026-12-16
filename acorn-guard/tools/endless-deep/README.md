@@ -174,3 +174,26 @@ Every sample cleared its stage. Shares are in %. Median, p90 and max are taken o
 - **Not counted:**
   - a body's own stops, such as a fox crouching or a hare between hops;
   - a winter omen's 얼음 길.
+
+### The continuous reading (`fun-metrics --stops`, M2's baseline)
+
+`tools/stops-baseline-1bu.json` is the baseline M2-build gate 6's stops line reads. `fun-metrics --stops` uses the same rule as `hold-check` (one function, `heldNow`, and the `total` reading), but it watches fun-metrics' continuous normal-bot run from stage 1 to the victory, the way gate 6 plays a spring run, rather than one `--snap` sample per stage. 1부 is frozen, so the file stays valid for M2 code.
+
+```
+node tools/fun-metrics.mjs --chapters=9-14 --stops --write=tools/stops-baseline-1bu.json      # 3 seeds, about 1 min with AG_WORKERS=3
+```
+
+Recorded on 3.7.0 (`a7b614c`; `src` as `894dc2f`). A second run wrote the same file. Shares are in %. The median, p90 and max are taken over the stage's waves, every seed's waves together.
+
+| normal, seeds 1–3 | waves | bodies | share | median | p90 | max |
+| --- | --- | --- | --- | --- | --- | --- |
+| stage 9 | 18 | 5,306 | 9.8 | 10.1 | 16.1 | 17.6 |
+| stage 10 | 18 | 5,453 | 11.4 | 10.7 | 18.9 | 22.0 |
+| stage 11 | 18 | 5,202 | 6.6 | 5.4 | 17.1 | 19.1 |
+| stage 12 | 18 | 5,204 | 13.6 | 13.2 | 20.2 | 20.5 |
+| stage 13 | 18 | 5,990 | 3.3 | 4.3 | 5.9 | 7.9 |
+| stage 14 | 18 | 5,232 | 1.1 | 0.2 | 4.8 | 7.4 |
+| **9–14** | 108 | 32,387 | **7.55** | 6.5 | 16.7 | 22.0 |
+
+- **It agrees with the `--snap` reading** (8.0%, median 7.5, p90 17.6), and silver bodies pull stages 13–14 down here as well.
+- **The line.** As above, a 2부 wave may hold at most the pooled share + 10 points: 7.55 + 10 = **17.55%** per wave.

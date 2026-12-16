@@ -1,0 +1,953 @@
+{
+ "note": "tools/fun-metrics.mjs --stops --write: per wave, the share of bodies held over 10 s (heldNow, as tools/hold-check.mjs `total`; docs/SEQUEL.md §8 멈춤)",
+ "version": "3.7.0",
+ "rev": "a7b614c",
+ "rules": 14,
+ "args": [
+  "--chapters=9-14",
+  "--stops",
+  "--write=tools/stops-baseline-1bu.json"
+ ],
+ "skill": "normal",
+ "seeds": [
+  1,
+  2,
+  3
+ ],
+ "held": {
+  "slow": 0.5,
+  "over": 10,
+  "maxSlow": 0.7
+ },
+ "all": {
+  "waves": 108,
+  "bodies": 32387,
+  "held": 2446,
+  "share": 7.55,
+  "median": 6.475,
+  "p90": 16.74,
+  "max": 22.01
+ },
+ "stages": {
+  "9": {
+   "waves": 18,
+   "bodies": 5306,
+   "held": 521,
+   "share": 9.82,
+   "median": 10.08,
+   "p90": 16.13,
+   "max": 17.6
+  },
+  "10": {
+   "waves": 18,
+   "bodies": 5453,
+   "held": 619,
+   "share": 11.35,
+   "median": 10.71,
+   "p90": 18.9,
+   "max": 22.01
+  },
+  "11": {
+   "waves": 18,
+   "bodies": 5202,
+   "held": 343,
+   "share": 6.59,
+   "median": 5.395,
+   "p90": 17.1,
+   "max": 19.09
+  },
+  "12": {
+   "waves": 18,
+   "bodies": 5204,
+   "held": 709,
+   "share": 13.62,
+   "median": 13.18,
+   "p90": 20.22,
+   "max": 20.54
+  },
+  "13": {
+   "waves": 18,
+   "bodies": 5990,
+   "held": 199,
+   "share": 3.32,
+   "median": 4.27,
+   "p90": 5.85,
+   "max": 7.91
+  },
+  "14": {
+   "waves": 18,
+   "bodies": 5232,
+   "held": 55,
+   "share": 1.05,
+   "median": 0.235,
+   "p90": 4.81,
+   "max": 7.43
+  }
+ },
+ "waves": [
+  {
+   "seed": 1,
+   "stage": 9,
+   "wave": 49,
+   "bodies": 227,
+   "held": 29,
+   "share": 12.78
+  },
+  {
+   "seed": 1,
+   "stage": 9,
+   "wave": 50,
+   "bodies": 250,
+   "held": 44,
+   "share": 17.6
+  },
+  {
+   "seed": 1,
+   "stage": 9,
+   "wave": 51,
+   "bodies": 254,
+   "held": 40,
+   "share": 15.75
+  },
+  {
+   "seed": 1,
+   "stage": 9,
+   "wave": 52,
+   "bodies": 380,
+   "held": 46,
+   "share": 12.11
+  },
+  {
+   "seed": 1,
+   "stage": 9,
+   "wave": 53,
+   "bodies": 265,
+   "held": 39,
+   "share": 14.72
+  },
+  {
+   "seed": 1,
+   "stage": 9,
+   "wave": 54,
+   "bodies": 403,
+   "held": 48,
+   "share": 11.91
+  },
+  {
+   "seed": 1,
+   "stage": 10,
+   "wave": 55,
+   "bodies": 273,
+   "held": 34,
+   "share": 12.45
+  },
+  {
+   "seed": 1,
+   "stage": 10,
+   "wave": 56,
+   "bodies": 272,
+   "held": 49,
+   "share": 18.01
+  },
+  {
+   "seed": 1,
+   "stage": 10,
+   "wave": 57,
+   "bodies": 289,
+   "held": 31,
+   "share": 10.73
+  },
+  {
+   "seed": 1,
+   "stage": 10,
+   "wave": 58,
+   "bodies": 313,
+   "held": 39,
+   "share": 12.46
+  },
+  {
+   "seed": 1,
+   "stage": 10,
+   "wave": 59,
+   "bodies": 291,
+   "held": 55,
+   "share": 18.9
+  },
+  {
+   "seed": 1,
+   "stage": 10,
+   "wave": 60,
+   "bodies": 318,
+   "held": 70,
+   "share": 22.01
+  },
+  {
+   "seed": 1,
+   "stage": 11,
+   "wave": 61,
+   "bodies": 231,
+   "held": 6,
+   "share": 2.6
+  },
+  {
+   "seed": 1,
+   "stage": 11,
+   "wave": 62,
+   "bodies": 243,
+   "held": 28,
+   "share": 11.52
+  },
+  {
+   "seed": 1,
+   "stage": 11,
+   "wave": 63,
+   "bodies": 246,
+   "held": 5,
+   "share": 2.03
+  },
+  {
+   "seed": 1,
+   "stage": 11,
+   "wave": 64,
+   "bodies": 280,
+   "held": 10,
+   "share": 3.57
+  },
+  {
+   "seed": 1,
+   "stage": 11,
+   "wave": 65,
+   "bodies": 241,
+   "held": 46,
+   "share": 19.09
+  },
+  {
+   "seed": 1,
+   "stage": 11,
+   "wave": 66,
+   "bodies": 376,
+   "held": 21,
+   "share": 5.59
+  },
+  {
+   "seed": 1,
+   "stage": 12,
+   "wave": 67,
+   "bodies": 215,
+   "held": 37,
+   "share": 17.21
+  },
+  {
+   "seed": 1,
+   "stage": 12,
+   "wave": 68,
+   "bodies": 251,
+   "held": 26,
+   "share": 10.36
+  },
+  {
+   "seed": 1,
+   "stage": 12,
+   "wave": 69,
+   "bodies": 363,
+   "held": 58,
+   "share": 15.98
+  },
+  {
+   "seed": 1,
+   "stage": 12,
+   "wave": 70,
+   "bodies": 290,
+   "held": 47,
+   "share": 16.21
+  },
+  {
+   "seed": 1,
+   "stage": 12,
+   "wave": 71,
+   "bodies": 277,
+   "held": 56,
+   "share": 20.22
+  },
+  {
+   "seed": 1,
+   "stage": 12,
+   "wave": 72,
+   "bodies": 399,
+   "held": 50,
+   "share": 12.53
+  },
+  {
+   "seed": 1,
+   "stage": 13,
+   "wave": 73,
+   "bodies": 291,
+   "held": 0,
+   "share": 0
+  },
+  {
+   "seed": 1,
+   "stage": 13,
+   "wave": 74,
+   "bodies": 316,
+   "held": 25,
+   "share": 7.91
+  },
+  {
+   "seed": 1,
+   "stage": 13,
+   "wave": 75,
+   "bodies": 328,
+   "held": 14,
+   "share": 4.27
+  },
+  {
+   "seed": 1,
+   "stage": 13,
+   "wave": 76,
+   "bodies": 329,
+   "held": 19,
+   "share": 5.78
+  },
+  {
+   "seed": 1,
+   "stage": 13,
+   "wave": 77,
+   "bodies": 448,
+   "held": 20,
+   "share": 4.46
+  },
+  {
+   "seed": 1,
+   "stage": 13,
+   "wave": 78,
+   "bodies": 348,
+   "held": 15,
+   "share": 4.31
+  },
+  {
+   "seed": 1,
+   "stage": 14,
+   "wave": 79,
+   "bodies": 243,
+   "held": 0,
+   "share": 0
+  },
+  {
+   "seed": 1,
+   "stage": 14,
+   "wave": 80,
+   "bodies": 246,
+   "held": 3,
+   "share": 1.22
+  },
+  {
+   "seed": 1,
+   "stage": 14,
+   "wave": 81,
+   "bodies": 253,
+   "held": 3,
+   "share": 1.19
+  },
+  {
+   "seed": 1,
+   "stage": 14,
+   "wave": 82,
+   "bodies": 299,
+   "held": 5,
+   "share": 1.67
+  },
+  {
+   "seed": 1,
+   "stage": 14,
+   "wave": 83,
+   "bodies": 269,
+   "held": 20,
+   "share": 7.43
+  },
+  {
+   "seed": 1,
+   "stage": 14,
+   "wave": 84,
+   "bodies": 445,
+   "held": 3,
+   "share": 0.67
+  },
+  {
+   "seed": 2,
+   "stage": 9,
+   "wave": 49,
+   "bodies": 317,
+   "held": 22,
+   "share": 6.94
+  },
+  {
+   "seed": 2,
+   "stage": 9,
+   "wave": 50,
+   "bodies": 241,
+   "held": 20,
+   "share": 8.3
+  },
+  {
+   "seed": 2,
+   "stage": 9,
+   "wave": 51,
+   "bodies": 248,
+   "held": 37,
+   "share": 14.92
+  },
+  {
+   "seed": 2,
+   "stage": 9,
+   "wave": 52,
+   "bodies": 274,
+   "held": 26,
+   "share": 9.49
+  },
+  {
+   "seed": 2,
+   "stage": 9,
+   "wave": 53,
+   "bodies": 317,
+   "held": 32,
+   "share": 10.09
+  },
+  {
+   "seed": 2,
+   "stage": 9,
+   "wave": 54,
+   "bodies": 369,
+   "held": 19,
+   "share": 5.15
+  },
+  {
+   "seed": 2,
+   "stage": 10,
+   "wave": 55,
+   "bodies": 272,
+   "held": 27,
+   "share": 9.93
+  },
+  {
+   "seed": 2,
+   "stage": 10,
+   "wave": 56,
+   "bodies": 273,
+   "held": 42,
+   "share": 15.38
+  },
+  {
+   "seed": 2,
+   "stage": 10,
+   "wave": 57,
+   "bodies": 289,
+   "held": 30,
+   "share": 10.38
+  },
+  {
+   "seed": 2,
+   "stage": 10,
+   "wave": 58,
+   "bodies": 313,
+   "held": 32,
+   "share": 10.22
+  },
+  {
+   "seed": 2,
+   "stage": 10,
+   "wave": 59,
+   "bodies": 302,
+   "held": 53,
+   "share": 17.55
+  },
+  {
+   "seed": 2,
+   "stage": 10,
+   "wave": 60,
+   "bodies": 322,
+   "held": 36,
+   "share": 11.18
+  },
+  {
+   "seed": 2,
+   "stage": 11,
+   "wave": 61,
+   "bodies": 309,
+   "held": 9,
+   "share": 2.91
+  },
+  {
+   "seed": 2,
+   "stage": 11,
+   "wave": 62,
+   "bodies": 251,
+   "held": 22,
+   "share": 8.76
+  },
+  {
+   "seed": 2,
+   "stage": 11,
+   "wave": 63,
+   "bodies": 252,
+   "held": 15,
+   "share": 5.95
+  },
+  {
+   "seed": 2,
+   "stage": 11,
+   "wave": 64,
+   "bodies": 285,
+   "held": 27,
+   "share": 9.47
+  },
+  {
+   "seed": 2,
+   "stage": 11,
+   "wave": 65,
+   "bodies": 269,
+   "held": 46,
+   "share": 17.1
+  },
+  {
+   "seed": 2,
+   "stage": 11,
+   "wave": 66,
+   "bodies": 373,
+   "held": 24,
+   "share": 6.43
+  },
+  {
+   "seed": 2,
+   "stage": 12,
+   "wave": 67,
+   "bodies": 215,
+   "held": 23,
+   "share": 10.7
+  },
+  {
+   "seed": 2,
+   "stage": 12,
+   "wave": 68,
+   "bodies": 257,
+   "held": 32,
+   "share": 12.45
+  },
+  {
+   "seed": 2,
+   "stage": 12,
+   "wave": 69,
+   "bodies": 258,
+   "held": 53,
+   "share": 20.54
+  },
+  {
+   "seed": 2,
+   "stage": 12,
+   "wave": 70,
+   "bodies": 285,
+   "held": 46,
+   "share": 16.14
+  },
+  {
+   "seed": 2,
+   "stage": 12,
+   "wave": 71,
+   "bodies": 311,
+   "held": 43,
+   "share": 13.83
+  },
+  {
+   "seed": 2,
+   "stage": 12,
+   "wave": 72,
+   "bodies": 399,
+   "held": 47,
+   "share": 11.78
+  },
+  {
+   "seed": 2,
+   "stage": 13,
+   "wave": 73,
+   "bodies": 419,
+   "held": 10,
+   "share": 2.39
+  },
+  {
+   "seed": 2,
+   "stage": 13,
+   "wave": 74,
+   "bodies": 305,
+   "held": 15,
+   "share": 4.92
+  },
+  {
+   "seed": 2,
+   "stage": 13,
+   "wave": 75,
+   "bodies": 307,
+   "held": 5,
+   "share": 1.63
+  },
+  {
+   "seed": 2,
+   "stage": 13,
+   "wave": 76,
+   "bodies": 325,
+   "held": 6,
+   "share": 1.85
+  },
+  {
+   "seed": 2,
+   "stage": 13,
+   "wave": 77,
+   "bodies": 321,
+   "held": 18,
+   "share": 5.61
+  },
+  {
+   "seed": 2,
+   "stage": 13,
+   "wave": 78,
+   "bodies": 328,
+   "held": 14,
+   "share": 4.27
+  },
+  {
+   "seed": 2,
+   "stage": 14,
+   "wave": 79,
+   "bodies": 242,
+   "held": 0,
+   "share": 0
+  },
+  {
+   "seed": 2,
+   "stage": 14,
+   "wave": 80,
+   "bodies": 246,
+   "held": 0,
+   "share": 0
+  },
+  {
+   "seed": 2,
+   "stage": 14,
+   "wave": 81,
+   "bodies": 256,
+   "held": 0,
+   "share": 0
+  },
+  {
+   "seed": 2,
+   "stage": 14,
+   "wave": 82,
+   "bodies": 296,
+   "held": 0,
+   "share": 0
+  },
+  {
+   "seed": 2,
+   "stage": 14,
+   "wave": 83,
+   "bodies": 270,
+   "held": 13,
+   "share": 4.81
+  },
+  {
+   "seed": 2,
+   "stage": 14,
+   "wave": 84,
+   "bodies": 437,
+   "held": 3,
+   "share": 0.69
+  },
+  {
+   "seed": 3,
+   "stage": 9,
+   "wave": 49,
+   "bodies": 226,
+   "held": 10,
+   "share": 4.42
+  },
+  {
+   "seed": 3,
+   "stage": 9,
+   "wave": 50,
+   "bodies": 371,
+   "held": 19,
+   "share": 5.12
+  },
+  {
+   "seed": 3,
+   "stage": 9,
+   "wave": 51,
+   "bodies": 248,
+   "held": 40,
+   "share": 16.13
+  },
+  {
+   "seed": 3,
+   "stage": 9,
+   "wave": 52,
+   "bodies": 274,
+   "held": 15,
+   "share": 5.47
+  },
+  {
+   "seed": 3,
+   "stage": 9,
+   "wave": 53,
+   "bodies": 268,
+   "held": 27,
+   "share": 10.07
+  },
+  {
+   "seed": 3,
+   "stage": 9,
+   "wave": 54,
+   "bodies": 374,
+   "held": 8,
+   "share": 2.14
+  },
+  {
+   "seed": 3,
+   "stage": 10,
+   "wave": 55,
+   "bodies": 272,
+   "held": 15,
+   "share": 5.51
+  },
+  {
+   "seed": 3,
+   "stage": 10,
+   "wave": 56,
+   "bodies": 278,
+   "held": 21,
+   "share": 7.55
+  },
+  {
+   "seed": 3,
+   "stage": 10,
+   "wave": 57,
+   "bodies": 298,
+   "held": 9,
+   "share": 3.02
+  },
+  {
+   "seed": 3,
+   "stage": 10,
+   "wave": 58,
+   "bodies": 315,
+   "held": 13,
+   "share": 4.13
+  },
+  {
+   "seed": 3,
+   "stage": 10,
+   "wave": 59,
+   "bodies": 445,
+   "held": 29,
+   "share": 6.52
+  },
+  {
+   "seed": 3,
+   "stage": 10,
+   "wave": 60,
+   "bodies": 318,
+   "held": 34,
+   "share": 10.69
+  },
+  {
+   "seed": 3,
+   "stage": 11,
+   "wave": 61,
+   "bodies": 231,
+   "held": 3,
+   "share": 1.3
+  },
+  {
+   "seed": 3,
+   "stage": 11,
+   "wave": 62,
+   "bodies": 250,
+   "held": 13,
+   "share": 5.2
+  },
+  {
+   "seed": 3,
+   "stage": 11,
+   "wave": 63,
+   "bodies": 376,
+   "held": 9,
+   "share": 2.39
+  },
+  {
+   "seed": 3,
+   "stage": 11,
+   "wave": 64,
+   "bodies": 276,
+   "held": 34,
+   "share": 12.32
+  },
+  {
+   "seed": 3,
+   "stage": 11,
+   "wave": 65,
+   "bodies": 345,
+   "held": 10,
+   "share": 2.9
+  },
+  {
+   "seed": 3,
+   "stage": 11,
+   "wave": 66,
+   "bodies": 368,
+   "held": 15,
+   "share": 4.08
+  },
+  {
+   "seed": 3,
+   "stage": 12,
+   "wave": 67,
+   "bodies": 215,
+   "held": 36,
+   "share": 16.74
+  },
+  {
+   "seed": 3,
+   "stage": 12,
+   "wave": 68,
+   "bodies": 261,
+   "held": 24,
+   "share": 9.2
+  },
+  {
+   "seed": 3,
+   "stage": 12,
+   "wave": 69,
+   "bodies": 258,
+   "held": 40,
+   "share": 15.5
+  },
+  {
+   "seed": 3,
+   "stage": 12,
+   "wave": 70,
+   "bodies": 285,
+   "held": 30,
+   "share": 10.53
+  },
+  {
+   "seed": 3,
+   "stage": 12,
+   "wave": 71,
+   "bodies": 268,
+   "held": 28,
+   "share": 10.45
+  },
+  {
+   "seed": 3,
+   "stage": 12,
+   "wave": 72,
+   "bodies": 397,
+   "held": 33,
+   "share": 8.31
+  },
+  {
+   "seed": 3,
+   "stage": 13,
+   "wave": 73,
+   "bodies": 291,
+   "held": 0,
+   "share": 0
+  },
+  {
+   "seed": 3,
+   "stage": 13,
+   "wave": 74,
+   "bodies": 296,
+   "held": 0,
+   "share": 0
+  },
+  {
+   "seed": 3,
+   "stage": 13,
+   "wave": 75,
+   "bodies": 318,
+   "held": 1,
+   "share": 0.31
+  },
+  {
+   "seed": 3,
+   "stage": 13,
+   "wave": 76,
+   "bodies": 345,
+   "held": 17,
+   "share": 4.93
+  },
+  {
+   "seed": 3,
+   "stage": 13,
+   "wave": 77,
+   "bodies": 333,
+   "held": 0,
+   "share": 0
+  },
+  {
+   "seed": 3,
+   "stage": 13,
+   "wave": 78,
+   "bodies": 342,
+   "held": 20,
+   "share": 5.85
+  },
+  {
+   "seed": 3,
+   "stage": 14,
+   "wave": 79,
+   "bodies": 243,
+   "held": 0,
+   "share": 0
+  },
+  {
+   "seed": 3,
+   "stage": 14,
+   "wave": 80,
+   "bodies": 250,
+   "held": 0,
+   "share": 0
+  },
+  {
+   "seed": 3,
+   "stage": 14,
+   "wave": 81,
+   "bodies": 257,
+   "held": 3,
+   "share": 1.17
+  },
+  {
+   "seed": 3,
+   "stage": 14,
+   "wave": 82,
+   "bodies": 298,
+   "held": 0,
+   "share": 0
+  },
+  {
+   "seed": 3,
+   "stage": 14,
+   "wave": 83,
+   "bodies": 257,
+   "held": 0,
+   "share": 0
+  },
+  {
+   "seed": 3,
+   "stage": 14,
+   "wave": 84,
+   "bodies": 425,
+   "held": 2,
+   "share": 0.47
+  }
+ ]
+}

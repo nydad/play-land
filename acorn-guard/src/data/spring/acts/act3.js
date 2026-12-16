@@ -73,12 +73,13 @@ export const GARRISONS = Object.freeze({ ew: Object.freeze({ ...ORDERS }), we: O
 // 4M left (it curls, and only the mushroom bites then; 1부 stage 12's own was 1.26M beside the ant king): 650,000 (25 ×) at pace 0.8 dies in
 // 54-78 s. The queen at 10.1M (pace 0.9) died in 130 s on a long head and walked in with 2M on a short one: 6,000,000 (500 ×) at pace 0.75
 // dies in 98-112 s. The paces: the strength stage's first finale's (1.5 at 9 and 11; the king beetle 1.2). The visit: 360,000 (its 2/3 line
-// breaks at 120,000) at pace 1.
+// breaks at 120,000) at pace 1. 3.9.0 balance (merged tree): the queen at pace 0.6, not 0.75: at 0.75 she reached the barn with her wave 6 on
+// gate seeds 1, 5 and 13 (from their stage-12 saves at 0.6 all six clear, barn 31-100, and she dies in 100-161 s).
 export const LEADERS = Object.freeze({
   bossHpMul: Object.freeze({ 9: 112.47, 10: 25, 11: 9.04, 12: 500 }),
   finaleHpByBoss: Object.freeze({ 9: Object.freeze({ boar: 2.0376, antking: 1 }), 11: Object.freeze({ crowking: 2.3046, kingbeetle: 1 }) }),
   finaleBossSpeed: Object.freeze({ 9: Object.freeze({ boar: 1.5, antking: 1.5 }), 10: Object.freeze({ hedgeking: 0.8 }),
-    11: Object.freeze({ crowking: 1.5, kingbeetle: 1.2 }), 12: Object.freeze({ mantis: 0.75 }) }),
+    11: Object.freeze({ crowking: 1.5, kingbeetle: 1.2 }), 12: Object.freeze({ mantis: 0.6 }) }),
   visit: Object.freeze({ stage: 11, hp: 30, speed: 1 }),
 });
 

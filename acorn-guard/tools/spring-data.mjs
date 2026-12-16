@@ -14,7 +14,7 @@ import { SPRING_MAPS, SPRING_LEGAL, SPRING_RESTING, ACT_MEDIAN, THAW_STREAM, CRO
 import { SPRING_STRENGTH } from '../src/data/spring/standin.js';
 import { SPRING_WAVES } from '../src/data/spring/waves.js';
 import { SPRING_CHAPTERS, SPRING_GIFTS } from '../src/data/spring/chapters.js';
-import { SPRING_TUNING, WRITTEN } from '../src/data/spring/tuning.js';
+import { KEPT_STRENGTH, SPRING_TUNING, WRITTEN } from '../src/data/spring/tuning.js';
 import { roadHealth, groupCount } from '../src/sim/waves.js';
 import { baseBounty } from '../src/sim/economy.js';
 import { BUILT_STAGES, countLegal } from './spring-legal.mjs';
@@ -290,8 +290,8 @@ export function writeStream() {
     rows.map(r => r.id + ": '" + r.plot + "'").join(', ') + ' });\n');
 }
 export function writeStrength() {
-  // 3.9.0: act 1 is frozen (its four were tuned inside the ±10% window by hand, M2's balance); only stages 5 on are solved.
-  const solved = BUILT_STAGES.map(st => st <= 4 ? WRITTEN.chapterHpMul[st - 1] : solveStrength(st));
+  // 3.9.0: act 1 is frozen (its four were tuned inside the ±10% window by hand, M2's balance); only stages 5 on are solved, but for KEPT_STRENGTH.
+  const solved = BUILT_STAGES.map(st => st <= 4 || KEPT_STRENGTH.includes(st) ? WRITTEN.chapterHpMul[st - 1] : solveStrength(st));
   rewrite('tuning.js', 'export const WRITTEN = Object.freeze(', '});\n', 'export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([' + solved.join(', ') + ']) });\n');
 }
 export function writeGifts() {

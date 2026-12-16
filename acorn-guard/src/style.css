@@ -1592,6 +1592,10 @@ html, body {
   opacity:.72; border-style:dashed;}
 .ag-omen-next .ag-art {grid-row:span 2;}
 .ag-omen .ag-omen-in {margin:0; font-size:10px; line-height:1.1;}
+/* 4.0.0 셋째 해: '두 숲이 겹쳐요' (about 127 px on one line) ran past the phone's 106 px streak column the same way, so a chip's name may wrap
+   to a second line to stay within its row (a short name keeps one line). */
+#ui .ag-omen {max-width:100%;}
+.ag-omen b {white-space:normal; line-height:1.1;}
 /* A crate lying on the field: a bubble with its time, over the 3D light pillar; and the edge pin pulses gold. */
 .ag-alert.crate {border-radius:9px; padding:1px 7px; font-size:14px; color:#5a3206; background:linear-gradient(#fff2b0,#ffc952);
   animation:ag-crate-bob .7s ease-in-out infinite alternate;}

@@ -396,10 +396,12 @@ function movedTo(save, k) {
 
 test('the endless forest: no squad in waves 1-24, then one in about 35% of its waves, each species from its own wave, the newest weighing three', () => {
   let eligible = 0, squads = 0;
-  const windows = [[43, 48], [61, 72], [25, 72]].map(([from, to]) => ({ from, to, n: 0, by: {} }));
+  // 3.9.0 꽃밭: k49-72 is built now (its own chance and the 도롱뇽), so the rest of the forest the share counts starts at 풍차 언덕 (k73-96) and the
+  // settled window moves there.
+  const windows = [[43, 48], [73, 96], [25, 96]].map(([from, to]) => ({ from, to, n: 0, by: {} }));
   for (let seed = 1; seed <= 150; seed++) {
     const c = forestRun(seed);
-    for (let k = 1; k <= 72; k++) {
+    for (let k = 1; k <= 96; k++) {
       const index = OFF + k, wave = waveSpec(c, index), visit = visitOf(c, index, wave);
       if (k < FOREST.from || wave.crunch) { assert.equal(visit, null, 'seed ' + seed + ' wave ' + k); continue; }
       // 3.7.0: a built zone other than 겨울숲 (솔숲, k25-48) has its own chance and its friend (data/forest-guests.js; tests/forest-year.test.mjs), so
@@ -421,13 +423,14 @@ test('the endless forest: no squad in waves 1-24, then one in about 35% of its w
   assert.ok(Math.abs(share(fresh, 'badger') - 3 / 12) < 0.07, 'the badger fresh: ' + share(fresh, 'badger').toFixed(3));
   assert.ok(Math.abs(share(settled, 'badger') - 1 / 8) < 0.05, 'the badger settled: ' + share(settled, 'badger').toFixed(3));
   assert.equal(share(fresh, 'treeFrog'), 0, 'the frog waits for wave 49');
-  // Every species unlocked makes up at least 5% of the squads by wave 72.
+  // Every species unlocked makes up at least 5% of the squads by wave 96.
   for (const id of Object.keys(VISITORS.species)) assert.ok(share(all, id) >= 0.05, id + ' ' + share(all, id).toFixed(3));
 });
 
 test('an endless squad is drawn from the seed and the wave alone: any board, the forecast, the schedule; a copy of the list is not dressed', () => {
   let pinned = 0, checked = 0;
-  for (const seed of [8, 9, 12]) for (let k = 25; k <= 72; k++) {
+  // 3.9.0 꽃밭: its 도롱뇽 weighs 3 in k49-72, so seeds 8, 9 and 12 bring no badger at a change any more; seeds 1, 4 and 5 to k96 do (k43, 49, 91).
+  for (const seed of [1, 4, 5]) for (let k = 25; k <= 96; k++) {
     const c = forestRun(seed), index = OFF + k, visit = visitOf(c, index);
     if (!visit) continue;
     checked++;

@@ -168,9 +168,10 @@ export const HELD_MAX = 1.5;
 // from the barn from `acorns` s, one every `gap` s (fx.zip, view only: no money moves), it dives off at `dive` s with the retreat splash and sinks
 // for `sink` s, and the boots it leaves stand on its spot, bobbing, until the stage changes ((c) flies them to the hero at the clear: bootsAt).
 // 3.9.0 솔숲: a flyer's exit (act 2's 독수리 대장) hovers for its acorns, then beats up `rise` m over `climb` s in a burst of feathers, and its
-// 깃털 어깨받이 drops to the ground under it (`pickup`: the model the gear leaves, by the stage row's gear).
+// 깃털 어깨받이 drops to the ground under it (`pickup`: the model the gear leaves, by the stage row's gear). 3.9.0 꽃밭: the stage-12 꽃사마귀
+// 여왕 takes its acorns the same way and ducks into the flowers in a burst of petals (`petal`), leaving the 꽃 바구니.
 export const EXIT = Object.freeze({ acorns: 0.6, count: 6, gap: 0.09, dive: 1.2, sink: 0.4, water: 0x8fd4f2, boots: 1.5, climb: 0.9, rise: 9,
-  feathers: 0xf4f1ea, pickup: Object.freeze({ boots: 'bootsPickup', feather: 'featherPickup' }) });
+  feathers: 0xf4f1ea, petal: 0xff9fcf, pickup: Object.freeze({ boots: 'bootsPickup', feather: 'featherPickup', basket: 'basketPickup' }) });
 const flyer = type => ENEMIES[type]?.traits?.includes('flying') === true;
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
@@ -992,6 +993,12 @@ export class Enemies {
     this.fx.burst('leaf', x, y + 0.2, z, 6, 0x6fe3c4, 1.8);
     this.fx.ring(x, z, 2.8, EXIT.feathers, 0.45, 0.8);
   }
+  // 3.9.0 the 꽃사마귀 여왕 ducks into the flowers (its exit) or leaps (its landing): pink and white petals and a pink ring.
+  petals(x, z, y) {
+    this.fx.burst('confetti', x, y + 0.8, z, 16, EXIT.petal, 2.4);
+    this.fx.burst('confetti', x, y + 0.6, z, 8, 0xffffff, 2);
+    this.fx.ring(x, z, 2.6, EXIT.petal, 0.5, 0.8);
+  }
   // The finale's exit (EXIT), drawn in updateDead while it lasts: false once it has dived and the boots stand on its spot.
   exitFrame(d, dt, t, s) {
     const p = this.params, root = d.rig.rig.root;
@@ -1002,7 +1009,8 @@ export class Enemies {
     const fly = flyer(d.type), ground = fly ? this.terrain.height(d.x, d.z) : d.y;
     if (d.age >= EXIT.dive && !d.dived) {
       d.dived = true;
-      this.leave(d.type, d.x, d.z, ground, d.y);
+      if (d.type === 'mantis') this.petals(d.x, d.z, d.y);
+      else this.leave(d.type, d.x, d.z, ground, d.y);
       const b = this.boots;
       b.x = d.x; b.z = d.z; b.y = ground; b.live = true; b.age = 0; b.model = EXIT.pickup[this.gear] ?? 'bootsPickup';
     }

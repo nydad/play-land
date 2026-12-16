@@ -196,7 +196,9 @@ export class Ambient {
     // Wrap in world space, so running under a leaf doesn't drag it with the camera.
     // 3.2.0 풍년: the same leaves turn gold and grow (a recolour and a scale, no new leaf).
     // 3.3.0 seasons: the autumn stages (1-4) let the leaves fall thick; in the snow stages only a few brown ones are left and the snow does the falling.
-    const petals=campaignOf(s)==='spring' || (s.mode==='endless' && builtZoneAt(s.endless?.current)?.id==='brook');
+    // 3.9.0 꽃밭: the endless flower zone's air is petals too.
+    const zoneId=s.mode==='endless' ? builtZoneAt(s.endless?.current)?.id : null;
+    const petals=campaignOf(s)==='spring' || zoneId==='brook' || zoneId==='flower';
     const gold=this.mood?.gold ?? 0, winter=snowing(s), grow=(1+.45*gold)*(winter ? .85 : petals ? .8 : 1);
     const palette=petals ? petalPalette : winter ? barePalette : gold>.5 ? goldLeaves : leaves;
     const fall=petals ? (crowded ? 0 : 100*PETALS) : winter ? (crowded ? 6 : 16) : crowded ? 20 : 100;

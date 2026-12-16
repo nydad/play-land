@@ -3832,7 +3832,9 @@ test('3.7.0 the omen row in the endless forest: 송진 in 솔숲 (the k31 board)
 test('3.7.0 the wheel\'s notices: the zone band, the refund line, the festival, the load notice once a device, the records\' year; short for a 360 px strip',()=>{
   assert.deepEqual(zoneBand({zone:'pine',year:1}),['솔숲에 들어왔어요!','송진에선 느려지고 불이 오래 타요']);
   assert.deepEqual(zoneBand({zone:'winter',year:1}),['겨울숲에 들어왔어요!','겨울 징조가 돌아왔어요']);
-  assert.equal(zoneBand({zone:'flower',year:1}),null);
+  // 3.9.0 꽃밭 is built: its band; 풍차 언덕 still has none.
+  assert.deepEqual(zoneBand({zone:'flower',year:1}),['꽃밭에 들어왔어요!','꽃 앞에서 친구들이 줄을 서요']);
+  assert.equal(zoneBand({zone:'windmill',year:1}),null);
   assert.deepEqual(refundNotice(),['숲이 바뀌기 전이에요','초소 셋까지 제값에 팔아요']);
   assert.deepEqual(festivalNotice({year:1}),['숲지기 1년 잔치!','황금 보급이에요 · 빛기둥으로 달려가요']);
   assert.deepEqual(festivalNotice({year:12}),['숲지기 12년 잔치!','황금 보급이에요 · 빛기둥으로 달려가요']);
@@ -3848,8 +3850,9 @@ test('3.7.0 the wheel\'s notices: the zone band, the refund line, the festival, 
   assert.deepEqual([at(48),at(49),at(130),at(130,'retry'),at(130,'load',{admin:true})],[false,true,true,false,false]);
   assert.equal(yearNoticeDue({mode:'story',wave:{next:100}},'load'),false);
   // The records: the best wave's year, and its zone when built.
-  assert.deepEqual([yearRecord(0),yearRecord(24),yearRecord(25),yearRecord(60),yearRecord(130),yearRecord(150),yearRecord(300)],
-    [null,null,'1년째 · 솔숲','1년째','1년째 · 겨울숲','2년째 · 솔숲','3년째']);
+  // 3.9.0 꽃밭 (k49-72 of a year) is built: its name too; 풍차 언덕 (k73-96) has none.
+  assert.deepEqual([yearRecord(0),yearRecord(24),yearRecord(25),yearRecord(60),yearRecord(80),yearRecord(130),yearRecord(150),yearRecord(300)],
+    [null,null,'1년째 · 솔숲','1년째 · 꽃밭','1년째','1년째 · 겨울숲','2년째 · 솔숲','3년째 · 꽃밭']);
   // A run the record book never sees has no best to pass: the admin's board.
   assert.equal(storedBest({mode:'endless',run:{admin:true}},{fair:{endless:200}}),null);
   // The wiring.
@@ -3883,7 +3886,10 @@ test('3.7.0 the feather\'s toast shows at the first gain, once a device: not at 
   const load=()=>new Function('gearNotice','enqueue','haptic',helpers+'return e=>{switch(e.type){'+line+'}};')(gearNotice,(...a)=>said.push(a.slice(0,4)),()=>{});
   // The sim's own gains: a run loaded past k49 tells the gear on its first tick, again at every load.
   const save=yearFixture('endless-330-k100-start');
-  const gains=()=>{ const sim=createSim({save,manualUpgrade:true}); sim.drainEvents(); sim.step(DT); return sim.drainEvents().filter(e=>e.type==='gearGain'); };
+  // 3.9.0 꽃밭: past k73 the run gains the basket too (its own toast, its own id in the list); this test follows the feather.
+  const all=()=>{ const sim=createSim({save,manualUpgrade:true}); sim.drainEvents(); sim.step(DT); return sim.drainEvents().filter(e=>e.type==='gearGain'); };
+  assert.deepEqual(all().map(e=>e.id),['feather','basket']);
+  const gains=()=>all().filter(e=>e.id==='feather');
   const first=gains();
   assert.deepEqual(first,[{type:'gearGain',id:'feather'}]);
   const data=new Map();

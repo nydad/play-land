@@ -12,6 +12,7 @@
 //   node tools/tower-duel.mjs --standoff [--seconds=20]   3.4.0: the scarecrow's standoffs (PAIR_SCENARIOS): a sniper Lv5's gain with each
 //     scarecrow beside it per leader, and the cap gate (beside one decoy Lv5 every leader still lands a stop in each 30 s window)
 //   node tools/tower-duel.mjs --standoff=boots   3.8.0 봄숲: the 물장화 duel alone (gate 7, bootsReport); --standoff runs it last
+//   node tools/tower-duel.mjs --standoff=mantis   3.9.0 꽃밭: the 꽃사마귀 여왕 with and without two scarecrows (G10, mantisReport)
 //   node tools/tower-duel.mjs --awaken [--seconds=60]   what each branch's awakening adds (3.1.5): the same tower at ★4, at ★5 and ★8
 //     with and without the ability (ABILITIES {} through createSim's data), per role scenario; support branches through a mortar
 //     beside them. The report prints the ability's own gain (on / off at the same stars) and the second tier over the first.
@@ -529,6 +530,56 @@ function bootsReport() {
   console.log('게이트 7 물장화: ' + (misses ? 'FAIL (' + misses + ' leaders)' : 'PASS (every leader)'));
   if (misses) process.exitCode = 1;
 }
+
+// 3.9.0 꽃밭 (M3 brief G10): the 꽃사마귀 여왕 standing on the standoff's road at `hp` × its health, two snipers Lv5 (P, Q: both inside its 5 m)
+// shooting it to its fall, without and with two straw scarecrows Lv3 (R, S: each within its guard of one sniper) that take its stops, on neutral
+// rolls over MANTIS_SEEDS. The gate: the countering setup kills it at least 20% faster.
+export const MANTIS_FIGHT = { ...standoff('mantis', '꽃사마귀 여왕(12·10.5·9초마다 5m 안 초소 둘을 3초 멈춰요)'), hp: 10 }, MANTIS_SEEDS = [3, 4, 5];
+const MANTIS_CROW = { family: 'scarecrow', level: 3 };
+export function mantisFight(scarecrows, { seed = 3, limit = 600 } = {}) {
+  const data = field(MANTIS_FIGHT, limit, SNIPER);
+  data.MAP.plots.push({ id: 'R', chapter: 1, x: 4, z: -22, pad: [4, -19.75] }, { id: 'S', chapter: 1, x: -8, z: -22, pad: [-8, -19.75] });
+  const sim = createSim({ data, seed, manualUpgrade: true }), s = sim.state;
+  const ok = cmd => { const r = sim.cmd(cmd); if (r && r.ok === false) throw Error(JSON.stringify(cmd) + ' ' + r.reason); };
+  const run = n => { for (let i = 0; i < n; i++) sim.step(DT); };
+  ok({ type: 'skipIntro' });
+  run(30);
+  const build = (plotId, tower) => {
+    const plot = s.plots.find(p => p.id === plotId);
+    Object.assign(s.hero, { x: plot.padX, z: plot.padZ });
+    run(30);
+    ok({ type: 'build', plotId, family: tower.family });
+    run(1);
+    for (let l = 2; l <= tower.level; l++) { ok(l === 4 ? { type: 'branch', plotId, branch: tower.branch } : { type: 'upgrade', plotId }); run(1); }
+    const t = s.towers.find(o => o.plotId === plotId);
+    t.stars = 0;
+    if (tower.level === 5) withStars(t, 0);
+  };
+  build('P', SNIPER); build('Q', SNIPER);
+  if (scarecrows) { build('R', MANTIS_CROW); build('S', MANTIS_CROW); }
+  Object.assign(s.hero, { x: 0, z: 25 });
+  if (s.wave.canCall) sim.cmd({ type: 'ready' });
+  s.barn.hp = s.barn.maxHp = 1e12;
+  sim.drainEvents();
+  let stops = 0, decoys = 0, from = null, i = 0;
+  for (const n = Math.round(limit / DT); i < n; i++) {
+    sim.step(DT);
+    for (const e of sim.drainEvents()) if (e.type === 'bossAbility' && e.ability === 'stop') stops++; else if (e.type === 'decoy') decoys++;
+    if (from === null && s.enemies.length) from = i;
+    else if (from !== null && !s.enemies.length) break;
+  }
+  return { time: from === null ? 0 : (i - from) * DT, fell: from !== null && !s.enemies.length, stops, decoys };
+}
+function mantisReport() {
+  const mean = (list, f) => list.reduce((n, r) => n + f(r), 0) / list.length;
+  const off = MANTIS_SEEDS.map(seed => mantisFight(false, { seed })), on = MANTIS_SEEDS.map(seed => mantisFight(true, { seed }));
+  const tOff = mean(off, r => r.time), tOn = mean(on, r => r.time), faster = 1 - tOn / tOff, pass = faster >= 0.2 && [...off, ...on].every(r => r.fell);
+  console.log('꽃사마귀 여왕: 저격 망루 Lv5 둘이 쓰러뜨리는 시간, 허수아비 Lv3 둘 없이 / 곁에 두고, 시드 ' + MANTIS_SEEDS.join('·') + ' 평균 (게이트: 20% 이상 빨리)');
+  console.log('  없이 ' + tOff.toFixed(1) + '초 (멈춤 ' + mean(off, r => r.stops).toFixed(1) + '번) → 허수아비 ' + tOn.toFixed(1) + '초 (멈춤 ' + mean(on, r => r.stops).toFixed(1) +
+    '번, 허수아비가 대신 맞음 ' + mean(on, r => r.decoys).toFixed(1) + '번)');
+  console.log('게이트 10 꽃사마귀 여왕: ' + (pass ? 'PASS' : 'FAIL') + ' (' + (100 * faster).toFixed(1) + '% 빨리)');
+  if (!pass) process.exitCode = 1;
+}
 function standoffReport(seconds) {
   console.log('대장과 맞서기(' + seconds + '초): 저격 망루 Lv5가 혼자일 때 초당 피해·멈춘 시간 비율, 짚 허수아비가 곁(Q)에 있을 때의 배율');
   console.log('대장'.padEnd(12) + '혼자'.padStart(8) + '멈춤'.padStart(7) + STANDOFF_PARTNERS.map(([label]) => label.padStart(9)).join(''));
@@ -650,7 +701,9 @@ function main() {
   // 3.8.0: --standoff=otterking runs the 수달 대장's walk (gate 7) and the act-1 leaders' clocks; --standoff ends with both.
   if (args.standoff === 'otterking') { otterReport(); console.log(''); return clockReport(); }
   if (args.standoff === 'boots') return bootsReport();
-  if ('standoff' in args) { standoffReport(Number(args.seconds ?? 20)); console.log(''); eagleReport(); console.log(''); otterReport(); console.log(''); clockReport(); console.log(''); return bootsReport(); }
+  // 3.9.0: --standoff=mantis runs the 꽃사마귀 여왕's fight with and without two scarecrows (G10); --standoff ends with it.
+  if (args.standoff === 'mantis') return mantisReport();
+  if ('standoff' in args) { standoffReport(Number(args.seconds ?? 20)); console.log(''); eagleReport(); console.log(''); otterReport(); console.log(''); clockReport(); console.log(''); bootsReport(); console.log(''); return mantisReport(); }
   const level = Number(args.level ?? 5), seconds = Number(args.seconds ?? 60);
   const names = (args.scenarios ?? Object.keys(SCENARIOS).filter(n=>n!=='single').join(',')).split(',');
   const stars = args.stars === undefined ? undefined : Number(args.stars);

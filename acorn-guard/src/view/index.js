@@ -654,6 +654,11 @@ export function createView(canvas, options = {}) {
         break;
       case 'logEnd':logPlayback.end(e);break;
       case 'bossCue': zones.cue(e); break;
+      // 3.9.0 꽃밭: a bush lets its line go (petals), holds a body ('냠냠'); the 도롱뇽's slime is laid and washed (view/zones.js).
+      case 'bushRelease': zones.release(e); break;
+      case 'bushYum': zones.yum(e); break;
+      case 'slime': zones.slimeAdd(e); break;
+      case 'slimeWash': zones.slimeWash(e); break;
       case 'logRoll': {
         // 3.6.0 손맛 한 방: the log is thrown (e.from: where the hero stood): it flies from his hands to its spot (items.logArc, trailing embers) while
         // everything it makes waits for it to land (hold, view/hand-feel.js; handle took it from the batch).
@@ -1137,6 +1142,8 @@ export function createView(canvas, options = {}) {
         break;
       // v3.1.7 the fox leaps (a frost burst where it was and where it lands), the ant king calls every burrow, the owl's circle starts to fall.
       case 'blink':
+        // 3.9.0 the 꽃사마귀 여왕's leap (`petals`) leaves and lands in petals, not frost.
+        if (e.petals) { for (const [x, z] of [[e.fromX, e.fromZ], [e.x, e.z]]) enemies.petals(x, z, terrain.height(x, z)); break; }
         for (const [x, z] of [[e.fromX, e.fromZ], [e.x, e.z]]) {
           frostPuff(x, 0, z);
           fx.ring(x, z, 2.2, BOSS_RING.blink, 0.5, 0.84, terrain.height(x, z) + 0.07);

@@ -1,7 +1,7 @@
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {VISITORS} from '../data/visitors.js';
-import {BOSS_PHASE,CRUNCH,EAGLE_TEXT,EAGLE_WIND,GEAR_EXIT,OTTER_TEXT,ENEMY_INTRO,EVENT_TEXT,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice,toadStale} from '../data/text.js';
+import {BOSS_PHASE,CRUNCH,EAGLE_TEXT,EAGLE_WIND,GEAR_EXIT,MANTIS_TEXT,OTTER_TEXT,ENEMY_INTRO,EVENT_TEXT,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice,toadStale} from '../data/text.js';
 import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -670,6 +670,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         } else if(e.ability==='splash' && firstTime(e.id,'splash')) {
           // 3.8.0 the 수달 대장 tried to dive while wet (the view floats '첨벙!'): the first time in a fight, why it could not.
           bossToast(OTTER_TEXT.splash,OTTER_TEXT.splashLine,id);
+        } else if(id==='mantis' && typeof MANTIS_TEXT[e.ability]==='function' && firstTime(e.id,e.ability)) {
+          // 3.9.0 꽃밭: the 꽃사마귀 여왕's first stop, landing mark and honey hold in a fight, each said once with its answer.
+          bossToast(...MANTIS_TEXT[e.ability](ENEMIES.mantis.ability),id);
         } else if(abilities[e.ability] && (phaseAbilities.has(e.ability) || performance.now()>=nextAbilityToast)) {
           nextAbilityToast=performance.now()+ABILITY_GAP;
           enqueue(e.ability==='roar' && roarWords[id] || abilities[e.ability],'',id,'ability',{leader:id});

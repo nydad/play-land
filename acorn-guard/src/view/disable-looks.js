@@ -52,6 +52,8 @@ export const DISABLE_LOOK = {
   eagle: { stun: look(0x6fe3c4, 'feather', '바람', '민트', '홀씨 그물로 떨어뜨려요', { title: '독수리 대장이 바람을 일으켜요!', verb: '밀려요' }) },
   // 3.8.0 봄숲 수달 대장: it stops no tower either; its row is the brook's blue (its ripple cue, its bar's road marker), with the water drop.
   otterking: { stun: look(0x4fb6e6, 'drop', '잠수', '물빛', '분수로 적셔요', { title: '수달 대장이 잠수해요!', verb: '숨어요' }) },
+  // 3.9.0 꽃밭 꽃사마귀 여왕: the green stop line (grass green, apart from the ant king's acid and the eagle's mint); a scarecrow takes it.
+  mantis: { stun: look(0x3ccf6e, 'burst', '낫 멈춤', '풀빛', '손길로 깨워요', { title: '꽃사마귀 여왕이 초소를 붙잡았어요!', verb: '붙잡혀요' }) },
 };
 // A boss with no row (a mod, an old save's unknown id, a state forced by hand) stops towers the way the boar always did.
 const FALLBACK = {

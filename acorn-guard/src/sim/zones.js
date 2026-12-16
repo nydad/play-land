@@ -117,9 +117,11 @@ function bandsOn(list, spots, r) {
 // The spots of zone z for this seed: { kind, zone, spots: [{ x, z, group, road, d }], byPath: Map(road id → [d0, d1, ...]), missing: [group] }.
 // 3.8.0: by the zone's kind (ZONE.endless[id].kind). Resin plays exactly as 3.7.0 (tests/_fixtures/resin-spots-370.json); a shallows spot also
 // says whether it lies on the stream (`stream`: the view draws a puddle where it does not).
+// 3.9.0 꽃밭: a flower zone's bushes are placed as resin spots are (one per story road's group, no trunk), by their own salt (ZONE.salt.flowerSpots),
+// and their table adds `bushes` (bushesOn) and each bush's first release (`beats`, flowerBeat).
 function place(seed, z) {
-  const kind = ZONE.endless[z.id].kind, shallows = kind === 'shallows', rules = shallows ? ZONE.shallows : ZONE.place;
-  const { reach, gap, mouthGap, doorGap } = rules, r = shallows ? ZONE.shallows.width / 2 : ZONE.resin.r, list = boards(seed, z.first);
+  const kind = ZONE.endless[z.id].kind, shallows = kind === 'shallows', flower = kind === 'flower', rules = shallows ? ZONE.shallows : ZONE.place;
+  const { reach, gap, mouthGap, doorGap } = rules, r = shallows ? ZONE.shallows.width / 2 : flower ? ZONE.flower.r : ZONE.resin.r, list = boards(seed, z.first);
   const order = ZONE.endless[z.id].trunk ? SPOT_GROUPS : STORY_ROADS;
   const sites = ENDLESS_MAP.plots.filter(p => list.every(b => works(p, b)));
   const groups = new Map(order.map(g => [g, []]));
@@ -142,7 +144,7 @@ function place(seed, z) {
       cands.forEach((pt, i) => { for (const x of crossings()) { const d2 = (x.x - pt.x) ** 2 + (x.z - pt.z) ** 2; if (d2 <= PREFER * PREFER && d2 < near) { near = d2; at = i; } } });
       tries = Array.from({ length: 2 * n }, (_, t) => at + (t % 2 ? -1 : 1) * Math.ceil(t / 2)).filter(i => i >= 0 && i < n);
     } else {
-      at = Math.floor(mix(seed, (z.year * 5 + z.index) * 8 + j, ZONE.salt.spots) * n);
+      at = Math.floor(mix(seed, (z.year * 5 + z.index) * 8 + j, flower ? ZONE.salt.flowerSpots : ZONE.salt.spots) * n);
       tries = Array.from({ length: n }, (_, t) => (at + t) % n);
     }
     for (const i of tries) {
@@ -154,8 +156,22 @@ function place(seed, z) {
     }
     missing.push(group);
   });
+  if (flower) return Object.freeze({ kind, zone: z, spots: Object.freeze(spots), byPath: bandsOn(ROADS, spots, r), missing: Object.freeze(missing),
+    bushes: bushesOn(ROADS, spots, r), beats: beatsOf(seed, (z.year * 5 + z.index) * 8, spots.length) });
   return Object.freeze({ kind, zone: z, spots: Object.freeze(spots), byPath: bandsOn(ROADS, spots, r), missing: Object.freeze(missing) });
 }
+// 3.9.0 꽃밭: every bush's stretches on every road of `list`, with its index: Map(road id → frozen [d0, d1, i, ...]) (sim/enemies.js bushOf).
+function bushesOn(list, spots, r) {
+  const out = new Map();
+  for (const route of list) {
+    const all = [];
+    spots.forEach((s, i) => { const d = stretches(route, s.x, s.z, r); for (let k = 0; k < d.length; k += 2) all.push(d[k], d[k + 1], i); });
+    if (all.length) out.set(route.id, Object.freeze(all));
+  }
+  return out;
+}
+// The first release of each of n bushes (s into the beat): mix(seed, base + i, flowerBeat) of a beat.
+const beatsOf = (seed, base, n) => Object.freeze(Array.from({ length: n }, (_, i) => mix(seed, base + i, ZONE.salt.flowerBeat) * ZONE.flower.beat));
 const memo = new Map();
 // The resin of endless wave k for this seed: the zone's table, or null when the zone has no resin ground (below wave 25, an unbuilt zone, winter).
 export function resinSpots(seed, k) {
@@ -248,7 +264,60 @@ export function storyResin(runSeed, stage) {
   storyMemo.set(key, table = Object.freeze({ kind: 'resin', zone: null, spots: Object.freeze(spots), byPath: bandsOn(open, spots, ZONE.resin.r), missing: Object.freeze([]) }));
   return table;
 }
-export function storyFlowers(runSeed, stage) { return null; }
+// 3.9.0 꽃밭 (2부 act 3): one bush on each open head, on the head's own stretch (mouth to where it first shares the road with another open head),
+// at 0.3 + 0.4 × mix(runSeed, stage*8 + j, flowerStory) of it (j: the head's opening slot, N E W S). Pure in (run seed, stage), memoised, frozen.
+export function storyFlowers(runSeed, stage) {
+  const key = 'f' + (runSeed >>> 0) + ':' + stage;
+  let table = storyMemo.get(key);
+  if (table) return table;
+  const deal = dealOf(runSeed, stage), all = springRoutes[deal.order] ??= routes(SPRING_MAPS[deal.order]), spots = [], at = {};
+  SLOTS.forEach((slot, j) => {
+    const id = deal.heads[slot], route = id && all.get(id);
+    if (!route || !deal.openPaths.includes(id)) return;
+    const own = mergeAt(all, id, deal.openPaths);
+    const d = own * (0.3 + 0.4 * mix(runSeed, stage * 8 + j, ZONE.salt.flowerStory));
+    sampleRoute(route, d, at);
+    spots.push(Object.freeze({ x: at.x, z: at.z, group: slot, road: id, d, own }));
+  });
+  const list = deal.openPaths.map(id => all.get(id)), r = ZONE.flower.r;
+  if (storyMemo.size > 64) storyMemo.clear();
+  storyMemo.set(key, table = Object.freeze({ kind: 'flower', zone: null, spots: Object.freeze(spots), byPath: bandsOn(list, spots, r),
+    missing: Object.freeze([]), bushes: bushesOn(list, spots, r), beats: beatsOf(runSeed, stage * 8, spots.length) }));
+  return table;
+}
+// 3.9.0 the bushes of endless wave k for this seed (a flower zone's table, as resinSpots), or null outside a built 꽃밭.
+export function flowerSpots(seed, k) {
+  const z = builtZoneAt(k);
+  if (!z || ZONE.endless[z.id]?.kind !== 'flower') return null;
+  const key = 'f' + seed + ':' + z.year + ':' + z.index;
+  let table = memo.get(key);
+  if (!table) {
+    if (memo.size > 64) memo.clear();
+    memo.set(key, table = place(seed, z));
+  }
+  return table;
+}
+// 3.9.0 the bushes the run plays now (a 2부 stage whose row says zone 'flower', or the endless board on show in a 꽃밭 zone once its first wave has
+// started, as shallowsAt), kept on c for the tick: null anywhere else, so nothing before k49 moves.
+export function flowerAt(c) {
+  const s = c.s;
+  if (c.rules?.deal && s.mode === 'story') {
+    if (c.data.CHAPTERS[s.chapter - 1]?.zone !== 'flower') return null;
+    const seed = c.validatingSeed ?? s.run.seed, key = 's' + seed + ':' + s.chapter;  // a new run on the same stage deals anew
+    if (c.flowerK !== key) { c.flowerK = key; c.flowerTable = storyFlowers(seed, s.chapter); }
+    return c.flowerTable;
+  }
+  if (!growing(c) || c.forestK == null || zoneAt(forestWave(s.wave.latest))?.first !== zoneAt(c.forestK)?.first) return null;
+  if (c.flowerK !== c.forestK) { c.flowerK = c.forestK; c.flowerTable = flowerSpots(s.run.seed, c.forestK); }
+  return c.flowerTable;
+}
+// The bush whose stretch body e stands in (its index in the table), or -1. O(1): at most a few triples on its road.
+export function bushOf(table, e) {
+  const list = table.bushes.get(e.pathId);
+  if (!list) return -1;
+  for (let i = 0; i < list.length; i += 3) if (e.d >= list[i] && e.d <= list[i + 1]) return list[i + 2];
+  return -1;
+}
 export const STORY_ZONES = Object.freeze({ shallows: storyShallows, resin: storyResin, flower: storyFlowers });
 // Is the point d m along road `pathId` in resin? `table` is resinAt's, read once a tick.
 export function resinOn(table, pathId, d) {

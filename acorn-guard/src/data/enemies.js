@@ -150,6 +150,18 @@ export const ENEMIES = {
   otterking: { ...boss('수달 대장', 12000, 1.15, 40, 700, 90, 6, 1.35, [], '잠수해서 숨었다가 앞으로 나와요',
     '젖어 있으면 못 숨어요 · 여울이나 분수로 적셔요',
     { dive: { every: [12, 9, 7], time: [1.5, 1.5, 2], swim: 4, warn: 1, first: 3, visitFirst: 'contact' } }), master: true, spring: true },
+  // 3.9.0 봄숲 3막 · 꽃밭 (docs/SEQUEL.md F4-F6): 도롱뇽 leaves a slime piece every `slime.every` m it walks (each lasts `life` s, at most `perBody` of
+  // its own and `cap` on the field); another ground body (not a leader) on a piece walks ×`speed`, and `after` s more; a fountain's water washes the
+  // pieces it reaches and hits a salamander ×`fountain` (sim/enemies.js slime, combat.js). 꽃사마귀 여왕 (a master: no last stand) every
+  // `stop.every[beat]` s marks the `stop.towers` nearest towers within `stop.radius` m `stop.warn` s ahead and stops them `stop.time` s (a scarecrow takes
+  // it); at a bar's break it leaps `leap.metres` m along its road (the landing shown `leap.preview` s ahead), or, standing in honey, is held
+  // `leap.honeyHold` s instead. Its base health is a unit, as the 수달 대장's: bossHpMul, returnBossHp and the endless seat set the real one.
+  salamander: { ...animal('도롱뇽', 140, 1.1, 2, 10, 10, 0, 0.56, [], '꼬리를 끌며 미끌미끌한 자국을 남겨요', '도롱뇽은 미끌미끌한 자국을 남겨요 · 분수로 씻어요',
+    { slime: { every: 1, life: 4, perBody: 12, cap: 48, speed: 1.25, after: 1, fountain: 1.5 } }), spring: true },
+  mantis: { ...boss('꽃사마귀 여왕', 12000, 1.1, 46, 800, 100, 4, 1.45, [], '곁의 초소 둘을 멈추고 앞으로 뛰어요',
+    '허수아비가 여왕의 멈춤을 대신 맞아요 · 둘이면 더 든든해요',
+    { stop: { every: [12, 10.5, 9], towers: 2, radius: 5, time: 3, warn: 1, first: 3 }, leap: { metres: 8, preview: 1, honeyHold: 1.5 } }),
+    master: true, spring: true },
 };
 // 3.5.0 the five guests whose rule lives in sim/guests.js (a spawned body of one carries m.guest), in debut order.
 export const GUESTS = Object.freeze(['dungBeetle', 'worm', 'waterDeer', 'badger', 'treeFrog']);

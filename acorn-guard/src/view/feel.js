@@ -153,6 +153,9 @@ export const NUMBER_STYLE = {
   // 3.8.0 봄숲: '여울' over a shallows band once a stage or zone (view/zones.js) and '첨벙!' over the 수달 대장 when a dive fails (it is wet).
   shallows: ['#a6e6ff', 36],
   splash: ['#d2f1ff', 34],
+  // 3.9.0 꽃밭: '꽃' over the bushes once a stage or zone and '냠냠' over a bush holding bodies (at most once per ZONE.flower.yum s), in petal pink.
+  flower: ['#ffb3d9', 36],
+  yum: ['#ffd1e8', 26],
 };
 const unit = (v) => Math.max(0, Math.min(1, Number(v)));
 export class Feel {

@@ -9,6 +9,8 @@ const sections={hero:'수비대장',enemies:'숲 친구',bosses:'우두머리',t
 // 3.5.0 다섯 손님 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): the guests, the beetle's snowball and the frog's throat sac (art/enemies.js).
 const enemies={mouse:'들쥐',weasel:'족제비',ant:'개미',soldierAnt:'전투개미',snail:'달팽이',snail_cracked:'깨진 달팽이',raccoon:'너구리',mole:'두더지',mound:'흙더미',crow:'까마귀',caterpillar:'애벌레',butterfly:'나비',glider:'날다람쥐',glider_spread:'활공하는 날다람쥐',beetle:'장수풍뎅이',hedgehog:'고슴도치',hedgehog_ball:'구른 고슴도치',ladybug:'무당벌레',toad:'황금 두꺼비',hare:'산토끼',skunk:'스컹크',bat:'박쥐',bat_down:'박쥐 (날개 내림)',dungBeetle:'쇠똥구리',snowball:'쇠똥구리 눈덩이',worm:'지렁이',waterDeer:'고라니',badger:'오소리',treeFrog:'청개구리',frogSac:'청개구리 울음주머니',swallow:'제비',otter:'수달',bootsPickup:'물장화',featherPickup:'깃털 어깨받이'};
 const bosses={boar:'멧돼지 대장',moleking:'두더지 왕',crowking:'까마귀 왕',kingbeetle:'대왕 풍뎅이',bear:'대왕 곰',antking:'개미왕',frostfox:'서리 여우',owl:'수리부엉이',hedgeking:'고슴도치 대왕',eagle:'독수리 대장',otterking:'수달 대장'};
+// 3.9.0 꽃밭: the salamander, the basket the queen leaves, and 꽃사마귀 여왕.
+Object.assign(enemies,{salamander:'도롱뇽',basketPickup:'꽃 바구니'});Object.assign(bosses,{mantis:'꽃사마귀 여왕'});
 const towers={sling:['솔방울 새총','저격 망루','연발 새총'],cannon:['밤송이 대포','박격포','가시 폭탄'],fountain:['옹달샘 분수','얼음 샘','물대포'],hive:['꿀벌집','여왕벌','말벌'],shroom:['번개 버섯','천둥 버섯','감전 버섯'],mirror:['햇살 거울','돋보기','프리즘'],trap:['낙엽 덫','뒤집기 덫','줄줄이 덫'],dandelion:['민들레 홀씨포','솜털 폭죽','홀씨 그물'],scarecrow:['짚 허수아비','큰 허수아비','풍경 허수아비']};
 const props={mapleOrange:'주황 단풍',mapleRed:'빨강 단풍',mapleYellow:'노랑 단풍',pine:'소나무',bush:'덤불',rock:'바위',mushroom:'작은 버섯',bigMushroom:'키 큰 버섯',leafPile:'낙엽 더미',fence:'나무 울타리',hut:'다람쥐 오두막',windmill:'풍차',flowers:'들꽃',lantern:'축제 등불',bunting:'축제 깃발',stump:'그루터기',log:'통나무',burrow:'뿌리 굴 (1단계)',grownBurrow:'쌍굴 (2단계)',grownBurrow3:'뼈 굴 (3단계)',burrowSkull:'굴 해골 (3단계)',grownBurrow4:'가시 뿌리 굴 (4단계)',burrowFlagN:'굴 깃발 북 (4단계)',burrowFlagE:'굴 깃발 동',burrowFlagW:'굴 깃발 서',burrowFlagS:'굴 깃발 남',grownBurrow5:'뿔 토템 굴 (5단계)',burrowTotem:'뿔 토템 (5단계)',barricade:'숲 울타리',stage:'축제 무대',cloudPuff:'구름'};
 const items={pinecone:'솔방울',boomerang:'도토리 부메랑',boomerang2:'도토리 부메랑 (Lv15)',boomerang3:'도토리 부메랑 (Lv25)',rapid:'연발 솔방울',sniper:'도토리 화살',chestnut:'밤송이',mortar:'큰 밤송이',spike:'밤 가시',jet:'물방울',bee:'꿀벌',hornet:'말벌',trap:'낙엽 덫',trapFlip:'뒤집기 덫',trapCarpet:'줄줄이 덫',leafBundle:'낙엽 뭉치',ultCone:'폭격 솔방울',acornCoin:'도토리',goldCoin:'황금 도토리',puff:'홀씨',fluff:'솜털 홀씨',seednet:'끈끈 홀씨',straw:'지푸라기'};
@@ -96,6 +98,8 @@ function pageFor(id) {
     add(art.makeHero(),'도토리 핀 Lv.25',1,{heroStage:5,boots:true,pin:true},-.9);
     add(art.makeHero(),'물장화 걸음',1,{heroStage:2,boots:true,pin:true,speed:5.2},-1.4);
     add(art.makeHero(),'물장화 신는 순간',1,{heroStage:1,pin:true},.34,(state,t)=>{state.boots=t%3>1;});
+    // 3.9.0 꽃밭: the 꽃 바구니 on the left hip (from the stage-12 clear) with the rest of 2부's gear, from the hero's left.
+    add(art.makeHero(),'꽃 바구니',1,{heroStage:2,feather:true,boots:true,pin:true,basket:true},-1.9);
     // Evolution moment: every three seconds the next look pops on, both arms go up and the hero hops.
     add(art.makeHero(),'진화 순간',1,{heroStage:1},.34,(state,t)=>{state.heroStage=1+Math.floor(t/3)%6;});
   } else if(section==='enemies'){

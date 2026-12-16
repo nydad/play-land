@@ -92,7 +92,8 @@ test('3.8.0 a 2부 briefing and result say nothing of 1부: every built stage on
       s.phase = 'chapterClear';
       if (st === BUILT) s.run.waitFor = BUILT + 1;
       const { screens, overlay } = screensFor(sim);
-      screens.chapterClear({ chapter: st, time: 200, stats: { kills: 300, leaks: 0, collected: 0, dmgDealt: 1, picks: [], mvp: null }, hero: { from: 1, to: 2 } });
+      // 3.9.0: with a card picked, as a played stage has: a stage past 8 once read as 1부's late stage and named its winter supply.
+      screens.chapterClear({ chapter: st, time: 200, stats: { kills: 300, leaks: 0, collected: 0, dmgDealt: 1, picks: [PERKS[0].id], mvp: null }, hero: { from: 1, to: 2 } });
       screens.sync(s, .1); screens.sync(s, 4);   // a stage that gives gear celebrates for 3 s
       const result = words(overlay);
       assert.ok(result.includes(sim.rules.data.CHAPTERS[st - 1].clear), order + ' ' + st + ': its own clear line');
@@ -100,6 +101,7 @@ test('3.8.0 a 2부 briefing and result say nothing of 1부: every built stage on
       const gear = sim.rules.data.CHAPTERS[st - 1].gear;
       if (gear) assert.ok(result.includes(SPRING_TEXT.gear[gear].split(' · ')[1]) && result.includes(SPRING_TEXT.gearNext[gear]), order + ' ' + st + ': its gear');
       assert.deepEqual(winterIn(result), [], order + ' ' + st + ' result');
+      if (!gear) assert.equal(overlay.querySelector('.ag-gain'), undefined, order + ' ' + st + ': no 1부 gain line');
     }
   }
 });

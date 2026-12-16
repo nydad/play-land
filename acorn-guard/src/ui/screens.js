@@ -933,7 +933,8 @@ export function makeScreens(overlay, game, api) {
     }
     const picks=final?s.stats.picks:chapterStats.picks;
     // 3.2.0: what a late stage gave, in one line: the winter supply's card and the hero's newest look (hero-looks.js).
-    const gain=final ? '' : stageGain({late:isLate(s.chapter),picks:chapterStats.picks,names:new Map(PERKS.map(p=>[p.id,p.name])),hero:detail?.hero});
+    // 3.9.0 솔숲: 1부's late stages only (rules.late); a 2부 stage past 8 is no late stage, and its gear has its own line.
+    const gain=final ? '' : stageGain({late:rulesOf(s).late && isLate(s.chapter),picks:chapterStats.picks,names:new Map(PERKS.map(p=>[p.id,p.name])),hero:detail?.hero});
     if(gain) {subhead('이번에 얻은 것');panel.append(el('p','ag-gain',gain));}
     if(picks.length) {
       const tally=new Map();

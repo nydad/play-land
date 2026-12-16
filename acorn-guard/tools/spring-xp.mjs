@@ -62,12 +62,15 @@ export function pinTable() {
 // The check (validate-data's PASS line). No pins yet is not a failure until they are written (M2-build §6 item 3); once written they cover n and
 // equal 3.8.0's prices. From 3.9.0 the rows they were cut from change and the pins stay as written (tests/spring-act1-freeze.test.mjs hashes them):
 // M3 replaces the equality with that hash.
-export function checkXpPins(t = pinTable()) {
+// 3.9.0: acts 2-3 replace the stand-ins, so the unpinned prices move (they read every stage's XP) and the pins stay 3.8.0's: the check holds them
+// to 3.8.0's prices as shipped (PINS_380) and to covering n; `--write` is for a new campaign's first pins only.
+export const PINS_380 = Object.freeze([425, 493, 572, 663, 3232, 3749, 4349, 5045, 5852, 5679, 6588, 7642, 8864]);
+export function checkXpPins(t = pinTable(), shipped = PINS_380) {
   if (!t.pins.length) return [];
   const errors = [];
   if (t.pins.length < t.n) errors.push('spring xpPins: ' + t.pins.length + ' pins, a 3.8.0 save can reach Lv' + t.top + ' (needs ' + t.n + '; rerun --xp-pins --write)');
-  const off = t.pins.findIndex((p, i) => i < t.prices.length && p !== t.prices[i]);
-  if (off >= 0) errors.push('spring xpPins: Lv' + (off + 1) + '→' + (off + 2) + ' pinned ' + t.pins[off] + ', priced ' + t.prices[off] + ' (rerun --xp-pins --write)');
+  const off = t.pins.findIndex((p, i) => p !== shipped[i]);
+  if (off >= 0) errors.push('spring xpPins: Lv' + (off + 1) + '→' + (off + 2) + ' pinned ' + t.pins[off] + ', 3.8.0 shipped ' + shipped[off] + ' (the pins never move)');
   return errors;
 }
 export function reportXpPins(t = pinTable()) {
@@ -77,7 +80,7 @@ export function reportXpPins(t = pinTable()) {
   console.log('pins:   ' + (t.pins.join(' ') || '(none written yet: --xp-pins --write after gates 5-6)'));
   const errors = checkXpPins(t);
   for (const e of errors) console.log('FAIL ' + e);
-  if (t.pins.length && !errors.length) console.log('PASS the pins cover n and equal the prices');
+  if (t.pins.length && !errors.length) console.log('PASS the pins cover n and equal 3.8.0\'s');
 }
 export function writeXpPins(t = pinTable()) {
   const file = new URL('../src/data/spring/tuning.js', import.meta.url), src = readFileSync(file, 'utf8');

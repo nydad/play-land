@@ -314,8 +314,8 @@ test('the log rumble lasts as long as the rendered roll at either pace: sixteen 
 import { CAMPAIGNS } from '../src/data/campaigns.js';
 import { SPRING_HERO } from '../src/data/spring/hero.js';
 import { XP_PINS } from '../src/data/spring/tuning.js';
-import { checkXpPins, pinTable } from '../tools/spring-xp.mjs';
-test('3.8.0 2부 hero XP: its curve is spring/hero.js; pins are answered as written, the sums go on after them, and the written pins equal the prices and cover n',()=>{
+import { checkXpPins, pinTable, PINS_380 } from '../tools/spring-xp.mjs';
+test('3.8.0 2부 hero XP: its curve is spring/hero.js; pins are answered as written, the sums go on after them, and the written pins equal 3.8.0\'s and cover n',()=>{
   const spring=CAMPAIGNS.spring.data, at=pins=>({data:{...spring,TUNING:{...spring.TUNING,xpPins:pins}}});
   assert.deepEqual([...spring.TUNING.xpBase],[...SPRING_HERO.xpBase]);
   assert.equal(spring.TUNING.xpGrowth,SPRING_HERO.xpGrowth);
@@ -334,10 +334,12 @@ test('3.8.0 2부 hero XP: its curve is spring/hero.js; pins are answered as writ
   const odd=at([7,8,9]);
   assert.deepEqual([1,2,3].map(l=>xpNext(odd,l)),[7,8,9]);
   assert.ok(xpNext(odd,4)>0);
-  // validate-data's line: none written is the state before §6 item 3; once written they must cover n and equal the prices.
+  // validate-data's line: none written is the state before §6 item 3; once written they must cover n and (3.9.0) equal 3.8.0's as shipped: acts
+  // 2-3 move the unpinned prices, never the pins.
   assert.deepEqual(checkXpPins(t),[]);
-  assert.deepEqual(checkXpPins({...t,pins:t.prices.slice()}),[]);
-  assert.match(checkXpPins({...t,pins:t.prices.slice(0,t.n-1)}).join(),/needs/);
-  assert.match(checkXpPins({...t,pins:t.prices.map((p,i)=>i===2 ? p+1 : p)}).join(),/Lv3→4 pinned/);
-  if (XP_PINS.length) assert.ok(XP_PINS.length>=t.n && XP_PINS.every((p,i)=>i>=t.n || p===prices[i]));
+  assert.deepEqual(checkXpPins({...t,pins:t.prices.slice()},t.prices),[]);
+  assert.match(checkXpPins({...t,pins:t.prices.slice(0,t.n-1)},t.prices).join(),/needs/);
+  assert.match(checkXpPins({...t,pins:PINS_380.map((p,i)=>i===2 ? p+1 : p)}).join(),/Lv3→4 pinned/);
+  assert.deepEqual([...XP_PINS],[...PINS_380]);
+  assert.ok(XP_PINS.length>=t.n);
 });

@@ -91,6 +91,8 @@ const BOSS = {
   splash: 'splash',
   // 3.9.0 꽃밭: the 꽃사마귀 여왕's stop, the petals where it will land, its leap and its hold in honey.
   stop: 'slam', petals: 'rustle', leap: 'swoop', stuck: 'drip',
+  // 4.0.0 풍차 언덕: the 큰뿔 사슴's charge, its fall ('콰당'), its slip in honey; the 봄곰's howl.
+  horns: 'charge', down: 'slam', slip: 'drip', howl: 'roar',
 };
 const STATUS = {
   frozen: 'freeze', stun: 'dizzy', wet: 'drip', revealed: 'peek', rolling: 'rustle', bare: 'flipOver',
@@ -99,6 +101,8 @@ const STATUS = {
   winded: 'bleat',
   // 3.8.0 the 수달 대장 going under and coming up.
   dive: 'dive',
+  // 4.0.0 풍차 언덕: a 거북 drawing into its shell.
+  shell: 'shell',
 };
 const REST = new Set(['perk', 'chapterIntro', 'chapterClear', 'victory', 'lost']);
 const EMPTY = [];

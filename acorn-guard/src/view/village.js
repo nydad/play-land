@@ -361,6 +361,8 @@ export class Village {
     p.pin = heroPin();
     // 3.9.0 꽃밭: the 꽃 바구니 (2부 from the stage-12 clear, endless from k193 with 꽃밭 built).
     p.basket = gear.basket === true;
+    // 4.0.0 풍차 언덕: the 바람개비 (2부 from the stage-15 clear, endless from k97 with 풍차 언덕 built).
+    p.pinwheel = gear.pinwheel === true;
     if (s.phase === 'victory') {
       p.t = this.fx.festivalAge;
       root.position.set(s.barn.x + 1.1, 0, s.barn.z + 7.6);

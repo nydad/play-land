@@ -403,7 +403,35 @@ function mantis(body,parts) {
   // Slender, so a third larger than its frame to stand as tall as the other leaders on the field.
   body.scale.setScalar(1.35);
 }
-const builders={boar,moleking,crowking,kingbeetle,bear,antking,frostfox,owl,hedgeking,eagle,otterking,mantis};
+// 4.0.0 풍차 언덕 큰뿔 사슴: a tall red-brown deer, a pale belly and rump, a long neck, a slim head with big ears and a dark nose, wide branching
+// antlers on the head joint (they lower with it in the charge pose), long thin legs and the leaders' crown between the antlers.
+function stag(body,parts) {
+  const fur='#a5643a', pale='#f1dcb8', dark='#5a3a24', antler='#efe0bf';
+  sweep(body,fur,[[0,1.2,-.8,.36,.34],[0,1.3,-.3,.5,.46],[0,1.36,.3,.48,.46],[0,1.42,.7,.38,.38]],12,[1,0,0]);
+  oval(body,pale,0,1.06,0,.36,.2,.7,10,5);
+  oval(body,pale,0,1.38,-.86,.2,.22,.1,8,4);
+  sweep(body,fur,[[0,1.5,.72,.24,.24],[0,1.86,.9,.2,.2],[0,2.12,1.0,.17,.17]],10,[1,0,0]);
+  const head=joint(body,'head',0,2.2,1.06);
+  oval(head,fur,0,0,0,.24,.24,.28,10,6);
+  sweep(head,fur,[[0,-.04,.14,.18,.16],[0,-.1,.4,.12,.1]],8);
+  oval(head,'#2a1a14',0,-.1,.5,.07,.06,.05,6,3);
+  eyes(head,.15,.06,.2,.05);
+  for(const s of sides){
+    ear(head,s*.22,.14,-.06,.16,fur).rotation.z=-s*1.1;
+    // The antler: a beam up and out, three tines forward and up off it.
+    rod(head,antler,[s*.1,.18,-.04],[s*.42,.62,-.16],.045,.035,5);
+    rod(head,antler,[s*.42,.62,-.16],[s*.62,1.0,-.1],.035,.02,5);
+    for(const [t,len] of [[.3,.3],[.6,.34],[.86,.26]]){
+      const x=s*(.1+.52*t), y=.18+.82*t, z=-.04-.08*t;
+      rod(head,antler,[x,y,z],[x+s*.04,y+len*.7,z+len*.6],.028,.012,4);
+    }
+  }
+  crown(head,0,.24,-.04,.2).rotation.z=-.06;
+  legs(body,parts,.3,1.0,[.62,-.62],.1,fur,dark);
+  sweep(body,pale,[[0,1.46,-.92,.08,.06],[0,1.36,-1.06,.05,.04]],6);
+  parts.head=head;
+}
+const builders={boar,moleking,crowking,kingbeetle,bear,antking,frostfox,owl,hedgeking,eagle,otterking,mantis,stag};
 function buildBoss(type) {
   if (!Object.hasOwn(builders,type)) throw new RangeError('Unknown boss '+type);
   const root=group(),body=joint(root,'body'),parts={body};
@@ -444,19 +472,20 @@ export function makeBoss(type) {
   return {root,parts, update(dt,{speed=0,ability='',abilityT=0,hpFrac=1,flying=false,hitT=Infinity,t}={}){
     clock=t??clock+dt;
     slamTime=ability==='slam'?slamTime+dt:0;
-    const charge=ability==='charge', dig=ability==='burrow'||ability==='dig';
+    // 4.0.0 the 큰뿔 사슴 runs its charge in the charge pose, head and antlers low from the warning ('horns'), and lies on its side when put down.
+    const charge=ability==='charge'||ability==='horns', dig=ability==='burrow'||ability==='dig', down=type==='stag' && ability==='down';
     const rear=ability==='roar' || REAR.has(ability) || (ability==='summon' && (type==='antking' || type==='owl'));
     // 3.9.0 the 꽃사마귀 여왕 crouches as the fox does while its petals show where it will land.
     const curl=type==='hedgeking' && ability==='curl', crouch=(type==='frostfox' && ability==='crouch') || (type==='mantis' && ability==='petals'), hunt=type==='owl' && ability==='hunt';
     curlK+=((curl?1:0)-curlK)*Math.min(1,dt*9);
     crouchK+=((crouch?1:0)-crouchK)*Math.min(1,dt*12);
     const sit=type==='bear' && hpFrac<=0, sitUp=type==='otterking' && ability==='sit';
-    const intensity=sit?0:Math.min(1,Math.max(speed*.8,charge||curl?1:0));
+    const intensity=sit||down?0:Math.min(1,Math.max(speed*.8,charge||curl?1:0));
     phase+=dt*(charge?18:curl?16:6+intensity*2);
     const stride=Math.sin(phase)*intensity;
     const idle=Math.sin(clock*2.6);
-    body.position.y=sit?-.35:sitUp?.32+.03*idle:.014*(1+idle)+.059*Math.abs(stride)-.3*crouchK;
-    body.rotation.z=.029*stride+.045*Math.max(0,1-hitT/.18);
+    body.position.y=sit?-.35:down?0:sitUp?.32+.03*idle:.014*(1+idle)+.059*Math.abs(stride)-.3*crouchK;
+    body.rotation.z=down?1.25:.029*stride+.045*Math.max(0,1-hitT/.18);
     // 3.8.0 the otter king sits up on its tail, belly to the barn, for its exit.
     body.rotation.x=sit?-.16:sitUp?-.66:charge?.115:hunt?.34:crouchK*.1;
     if(type==='hedgeking'){

@@ -61,7 +61,7 @@ const FROST = 0xbfeaff, FROST_PALE = 0xdaf8ff;
 const BOSS_RING = (() => {
   const acid = lookOf('antking', 'stun').color, ice = lookOf('frostfox', 'bury').color, dark = lookOf('owl', 'dark').color,
     thorn = lookOf('hedgeking', 'stun').color;
-  return { roar: 0xffab86, acid, call: 0xff7a5c, blink: ice, freeze: ice, hunt: dark, thorns: thorn, rain: thorn };
+  return { roar: 0xffab86, howl: 0xffab86, acid, call: 0xff7a5c, blink: ice, freeze: ice, hunt: dark, thorns: thorn, rain: thorn };
 })();
 // The spark of a hit a pairing made stronger (same colours as the numbers in feel.js NUMBER_STYLE).
 const SYNERGY_COLOR = Object.fromEntries(Object.entries(SYNERGY_HIT).map(([id, hit]) => [id, parseInt(hit.color.slice(1), 16)]));
@@ -629,6 +629,12 @@ export function createView(canvas, options = {}) {
             fx.burst('drop', e.x, y + 0.5, e.z, 8, EXIT.water, 1.8);
             const b = enemies.find(e.id);
             numbers.add('splash' + e.id, 0, e.x, (b?.y ?? 0) + enemies.headHeight(b) + y + 0.2, e.z, 'splash');
+          }
+          // 4.0.0 the 큰뿔 사슴 put down by a log: a puff of dust and '콰당!' over it.
+          if (e.ability === 'down') {
+            const y = terrain.height(e.x, e.z), b = enemies.find(e.id);
+            fx.burst('dust', e.x, y + 0.3, e.z, 14, 0xc6a57a, 2.2);
+            numbers.add('thud' + e.id, 0, e.x, (b?.y ?? 0) + enemies.headHeight(b) + y + 0.2, e.z, 'thud');
           }
           // v3.1.2: the bear's rage (below 30% health): a red ring and a shake, then it keeps a red glow (enrageGlow).
           if (e.ability === 'enrage') {

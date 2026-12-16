@@ -34,7 +34,9 @@ export function stageGain({late,picks=[],names,hero}) {
 export const GEAR_LOOKS=Object.freeze({feather:Object.freeze({joint:'featherPad',name:'깃털 어깨받이',toast:'깃털 어깨받이를 달았어요! · 꿀 위를 나는 동물이 잠깐 떨어져요'}),
   boots:Object.freeze({joint:'bootL',name:'물장화',toast:'물장화를 신었어요! · 꿀 웅덩이에 든 친구가 젖어요'}),
   // 3.9.0 꽃밭: the basket on the left hip (art/hero.js basket).
-  basket:Object.freeze({joint:'basket',name:'꽃 바구니',toast:'꽃 바구니를 멨어요! · 꿀 웅덩이에 꽃이 피어요'})});
+  basket:Object.freeze({joint:'basket',name:'꽃 바구니',toast:'꽃 바구니를 멨어요! · 꿀 웅덩이에 꽃이 피어요'}),
+  // 4.0.0 풍차 언덕: the pinwheel at the back (art/hero.js pinwheel).
+  pinwheel:Object.freeze({joint:'pinwheel',name:'바람개비',toast:'바람개비를 꽂았어요! · 수비대장이 더 빨리 달려요'})});
 export const gearNotice=id=>GEAR_LOOKS[id] ? GEAR_LOOKS[id].toast.split(' · ') : null;
 export const gearBoth=ids=>['수비대장 장비',ids.map(id=>GEAR_LOOKS[id].name).join(', ')];
 // 3.8.0 봄숲: the gold acorn pin on the scarf (art/hero.js acornPin) for a player who finished 1부, fair or assisted: a 1부 row with a `total` in

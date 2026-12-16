@@ -1,7 +1,7 @@
 import {CHAPTERS} from '../data/chapters.js';
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES,tierName} from '../data/enemies.js';
-import {HOWTO,HUNT,STORY,ENEMY_INTRO,LEADER_RULES,SPRING_TEXT,TOWER_BOOK,WINTER_BOOK} from '../data/text.js';
+import {HOWTO,HUNT,STORY,ENEMY_INTRO,LEADER_RULES,SPRING_TEXT,TOWER_BOOK,WINTER_BOOK,enemyName} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
 import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord,springRecords} from './share.js';
@@ -16,7 +16,7 @@ import {giftWaiting} from '../sim/hunt.js';
 import {AUTHORED_STAGES,actOf,isLate,supplyStage} from '../data/late.js';
 import {stageGain} from './hero-looks.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
-import {percent} from '../data/units.js';
+import {batchim,percent} from '../data/units.js';
 import {huntBonus,marksOf,nextMilestone,storedBest,yearRecord} from './endless.js';
 import {actTitleOf,campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
 import {ACT_FIRST,CROSSING_PLOT,actOfStage,dealOf} from '../data/spring/layout.js';
@@ -73,7 +73,7 @@ function stackLine(offer,owned) {
   return '보유 '+have+'장 · 최대 '+max+'장';
 }
 const focusQuery='button:not(:disabled),input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]';
-const festivalSeconds=12;
+const festivalSeconds=12,FESTIVAL_CARD=4;
 const goButton=(name,fn)=>button(name,fn,'ag-primary');
 // play land site build only (src/site.js): back to the hub.
 const hubButton=go=>button('← play land',go,'ag-secondary ag-hub');
@@ -130,6 +130,9 @@ export function makeScreens(overlay, game, api) {
   let received=receivedRecord(location.hash),tab='how',guideFrom=null;
   let chapterDetail=null;
   let festivalLeft=null,commitNickname=null;
+  // 4.0.0 봄 잔치: whether the endless forest was open when the run started (main.js, through hideTitle), the festival's card on show, and a title
+  // notice owed once a 2부 finale opened the forest.
+  let endlessWasOpen=true,festivalText=null,festivalShown=-1,openedNotice=false;
   let celebrationLeft=0,lossReason=null;
   const leaks=new Map();
   const panel=el('section','ag-panel');
@@ -708,12 +711,15 @@ export function makeScreens(overlay, game, api) {
     body.append(el('p','',endless?ENDLESS_INTRO:spring?ch.intro:STORY.chapters[s.chapter-1].intro),parts);
     // 3.9.0 솔숲: a later act's start card (SPRING_TEXT.act2, .act3 …) leads its first stage's briefing, once on this device (act 1's closes the
     // story cards). Storage blocked: never shown, as the story cards.
-    const act=spring && !review ? actOfStage(s.chapter) : 1,actCard=act>1 && ACT_FIRST[act]===s.chapter ? SPRING_TEXT['act'+act] : null;
-    if(actCard) {let seen=true;try {const key='acorn-guard-spring-act'+act+'-v1';seen=localStorage.getItem(key)!==null;localStorage.setItem(key,'1');} catch {} if(!seen) tip('forest',actCard);}
+    // 4.0.0 봄 잔치: the last stage's card (SPRING_TEXT.final16) the same way, once.
+    const act=spring && !review ? actOfStage(s.chapter) : 1,last=spring && !review && s.chapter===rulesOf(s).final;
+    const card=act>1 && ACT_FIRST[act]===s.chapter ? 'act'+act : last ? 'final16' : null,actCard=card ? SPRING_TEXT[card] : null;
+    if(actCard) {let seen=true;try {const key='acorn-guard-spring-'+card+'-v1';seen=localStorage.getItem(key)!==null;localStorage.setItem(key,'1');} catch {} if(!seen) tip('forest',actCard);}
     // 3.8.0: how this stage's board was dealt, and a resting tower of the player's (one line each, at most).
     if(brief.dealLine) tip('arrow',brief.dealLine);
     // 4.0.0 풍차 언덕: the first stage whose burrows move says so (briefing.js moveLine).
     if(brief.moveLine) tip('forest',brief.moveLine);
+    if(brief.groundLine) tip('forest',brief.groundLine);
     if(brief.restLine) tip('sling',brief.restLine);
     if(brief.forestLine) tip('forest',brief.forestLine);
     if(brief.scoutLine) tip('forest',brief.scoutLine);
@@ -852,7 +858,8 @@ export function makeScreens(overlay, game, api) {
   }
   function lost(s) {
     const bear=lossReason==='boss';
-    open('lost',bear?'곰이 곳간에 닿았어요':'곳간이 비었어요');
+    const who=bear ? enemyName('bear',s,'곰') : '';
+    open('lost',bear?who+(batchim(who)?'이':'가')+' 곳간에 닿았어요':'곳간이 비었어요');
     panel.prepend(art(bear?'bear':'barn'));
     api.finishStars?.(panel);
     panel.append(el('p','','괜찮아요, 다시 지켜 봐요!'));
@@ -898,10 +905,12 @@ export function makeScreens(overlay, game, api) {
   // that waited for the next update showed what came next until 4.0.0 (built to the last stage). Nothing unlocks and no total is kept.
   function result(s,final) {
     const spring=campaignOf(s)==='spring',row=spring ? rulesOf(s).data.CHAPTERS[s.chapter-1] : null,gear=!final && row?.gear;
-    open(final?'victory':'chapterClear','스테이지 '+s.chapter+' 클리어!',actTitleOf(s));
+    // 4.0.0 봄 잔치: 2부's finale has its own words (SPRING_TEXT.finale), and a run that opened the endless forest says so on the title once.
+    open(final?'victory':'chapterClear',final && spring ? SPRING_TEXT.finale[0] : '스테이지 '+s.chapter+' 클리어!',actTitleOf(s));
+    if(final && spring && !endlessWasOpen) openedNotice=true;
     panel.prepend(art(final?'hero':gear || 'barn'));
     if (final) api.finishStars?.(panel);
-    panel.append(el('p','ag-story',final?STORY.finale.join(' '):spring?row.clear:STORY.chapters[s.chapter-1].clear));
+    panel.append(el('p','ag-story',final?(spring ? SPRING_TEXT.finale[1] : STORY.finale.join(' ')):spring?row.clear:STORY.chapters[s.chapter-1].clear));
     if(gear) {const [label,name]=SPRING_TEXT.gear[gear].split(' · ');subhead(label);panel.append(el('p','ag-gain',name),el('small','',SPRING_TEXT.gearNext[gear]));}
     const grid=el('div','ag-stats');
     const first=firstSplitStage(s);
@@ -966,9 +975,23 @@ export function makeScreens(overlay, game, api) {
     focus();
   }
   function festival(s) {
-    open('festival','도토리 축제');
+    const spring=campaignOf(s)==='spring';
+    open('festival',spring ? SPRING_TEXT.festival.title : '도토리 축제');
+    // 4.0.0 봄 잔치: 2부's festival says three cards, FESTIVAL_CARD s each (festivalCard), the last by whether the endless forest was open when the
+    // run started (endlessWasOpen).
+    festivalShown=-1;
+    if(spring) {panel.append(el('b','ag-festival-title',SPRING_TEXT.festival.title));festivalText=panel.appendChild(el('p','ag-festival-card',''));festivalCard();}
+    else festivalText=null;
     panel.append(button('건너뛰기',()=>{festivalLeft=0;result(s,true);},'ag-secondary'));
     focus();
+  }
+  function festivalCard() {
+    if(!festivalText) return;
+    const i=Math.min(2,Math.floor((festivalSeconds-(festivalLeft ?? festivalSeconds))/FESTIVAL_CARD+1e-9));
+    if(i===festivalShown) return;
+    festivalShown=i;
+    const f=SPRING_TEXT.festival;
+    festivalText.textContent=i<2 ? f.cards[i] : endlessWasOpen ? f.open : f.opened;
   }
   function sync(s,dt=0) {
     if(titleData || paused || !s) return;
@@ -987,7 +1010,7 @@ export function makeScreens(overlay, game, api) {
     else if(s.phase==='victory') {
       if(screen==='replaceEndless') return;
       festivalLeft=Math.max(0,(festivalLeft ?? festivalSeconds)-dt);
-      if(festivalLeft>0) {if(screen!=='festival') festival(s);}
+      if(festivalLeft>0) {if(screen!=='festival') festival(s);else festivalCard();}
       else if(screen!=='victory') result(s,true);
     } else if(s.phase==='chapterClear') {
       if(screen!==s.phase) result(s,false);
@@ -1039,6 +1062,7 @@ export function makeScreens(overlay, game, api) {
     get celebrating(){return celebrationLeft;},
     showTitle(data) {
       paused=false;titleData=data;
+      if(openedNotice && data?.endless?.unlocked) {openedNotice=false;titleNotice=SPRING_TEXT.endlessOpened;}
       overlay.classList.add('ag-cover');
       if(received) {const r=received;received=null;receivedCard(r);} else title();
     },
@@ -1053,7 +1077,7 @@ export function makeScreens(overlay, game, api) {
       titleNotice=message;
       return true;
     },
-    hideTitle() {titleNotice=null;titleData=null;overlay.classList.remove('ag-cover');close();},
+    hideTitle(run) {if(run) endlessWasOpen=!!run.endlessOpen;titleNotice=null;titleData=null;overlay.classList.remove('ag-cover');close();},
     setLogo(url) {logo=typeof url==='string'?url:'';if(screen==='title') panel.querySelector('.ag-brand').replaceWith(displayLogo());},
     setPaused(on) {if(!!on===paused || titleData) return;paused=!!on;if(paused) pause();else {close();sync(state());}},
     recordLeak(id) {if(ENEMIES[id]) leaks.set(id,(leaks.get(id) || 0)+1);},

@@ -6,7 +6,7 @@ import {ENEMIES,PLATED,TIERS,TRANSFORMS,platedShare,tierOf,tierName,withTransfor
 import {MAP} from '../data/map.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {CLEARINGS,FOREST,LOGICAL,SITE_BASE} from '../data/endless-forest.js';
-import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF,SPRING_TEXT,SURPRISE,VISITOR_HINTS} from '../data/text.js';
+import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF,SPRING_TEXT,SURPRISE,VISITOR_HINTS,enemyName} from '../data/text.js';
 import {AFFIX,AFFIXES,AMBUSH,SURPRISE_FROM,TWIST,WANTED,omenOfStage,twistOfStage} from '../data/omens.js';
 import {TOWERS} from '../data/towers.js';
 import {VISITORS,debutIn} from '../data/visitors.js';
@@ -154,7 +154,8 @@ export function chapterBrief(arg) {
       if(!r) roads.set(g.path,r={...road(g.path),isNew:newPaths.includes(g.path),busiest:false,ids:[],count:0});
       if(e.boss) {
         if(!r.ids.includes(g.enemy)) r.ids.push(g.enemy);
-        bosses.push({id:g.enemy,name:e.name,road:r.name,wave:i+1,last:i===waves.length-1,tip:e.counter || '',gimmick:bossGimmick(g.enemy)});
+        // 4.0.0 봄 잔치: a leader's 2부 name where it has one (text.js SPRING_NAMES: the 봄곰).
+        bosses.push({id:g.enemy,name:enemyName(g.enemy,s,e.name),road:r.name,wave:i+1,last:i===waves.length-1,tip:e.counter || '',gimmick:bossGimmick(g.enemy)});
         continue;
       }
       r.count+=g.count;
@@ -169,7 +170,7 @@ export function chapterBrief(arg) {
   if(guest && !seen.includes(guest)) seen.push(guest);
   const list=inOrder([...roads.values()]);
   if(list.length>1) list.reduce((a,b)=>b.count>a.count?b:a).busiest=true;
-  const face=id=>({id,name:tierName(id,strength),isNew:ch.newEnemies.includes(id),tier:tierOf(id,strength)});
+  const face=id=>({id,name:enemyName(id,s,tierName(id,strength)),isNew:ch.newEnemies.includes(id),tier:tierOf(id,strength)});
   // v2.1: the chapter's own boss (CHAPTERS[].boss, at its last appearance) closes the chapter; another
   // chapter's boss in a wave before it is an old one returning.
   const boss=bosses.findLast(b=>b.id===ch.boss) ?? bosses.find(b=>b.last) ?? null;
@@ -195,7 +196,9 @@ export function chapterBrief(arg) {
     boss,finales:bosses.filter(b=>b.last),returning:bosses.filter(b=>!b.last),
     hills:spring ? hillsOf(chapter,boardOf(s),deal.openPaths) : hillsOf(chapter),skills:skillsOf(chapter),
     merges:spring ? mergesOf(chapter,boardOf(s),newPaths,deal.openPaths) : mergesOf(chapter),
-    ...(spring && {dealLine:dealLine(s,ch,deal),restLine:restLine(s,deal),moveLine:MOVES[chapter] && !MOVES[chapter-1] ? SPRING_TEXT.moveRule : ''}),
+    ...(spring && {dealLine:dealLine(s,ch,deal),restLine:restLine(s,deal),moveLine:MOVES[chapter] && !MOVES[chapter-1] ? SPRING_TEXT.moveRule : '',
+      // 4.0.0 봄 잔치 전날: the gathering ground's rule line (sim/zones.js storyGathering).
+      groundLine:ch.zone==='gathering' ? SPRING_TEXT.gathering : ''}),
   };
 }
 // 3.8.0 봄숲: at most one line on how this stage's board was dealt (from stage 2: stage 1 always opens the north road at home). The stage's new

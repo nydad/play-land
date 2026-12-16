@@ -65,8 +65,10 @@ export class ZoneMarks {
     this.parts = [];
     this.told = null;
     this.seed = this.k = this.asked = null;
-    this.wind = Array.from({ length: ZONE_LOOK.wind.cues }, () => ({ live: false, path: null, d0: 0, d1: 0, t: 0, left: 0, gust: false, ripple: false }));
+    this.wind = Array.from({ length: ZONE_LOOK.wind.cues }, () => ({ live: false, path: null, d0: 0, d1: 0, t: 0, left: 0, gust: false, ripple: false, color: 0 }));
     this.color = leaderLook('eagle').color;
+    // 4.0.0 the 큰뿔 사슴's charge cue: the wind's marks in its own colour.
+    this.stag = leaderLook('stag').color;
     // 3.8.0 the shallows bands of the board on show: [x, y, z] of the three points along the road, and whether it is on the stream, a band each.
     this.bands = new Float32Array(ZONE.marks * 10);
     this.bandCount = 0;
@@ -131,12 +133,12 @@ export class ZoneMarks {
     }
   }
   // A bossCue (sim/enemies.js eagle): the wind's stretch behind the leader, `t` s before it blows. 3.8.0: the 수달 대장's dive ('ripple'), the
-  // stretch ahead of it that it will swim.
+  // stretch ahead of it that it will swim. 4.0.0: the 큰뿔 사슴's charge ('charge'), the metres ahead it will run, drawn as the wind in its colour.
   cue(e) {
-    if (e.kind !== 'wind' && e.kind !== 'ripple') return;
+    if (e.kind !== 'wind' && e.kind !== 'ripple' && e.kind !== 'charge') return;
     let slot = this.wind.find(w => !w.live);
     if (!slot) slot = this.wind.reduce((a, b) => (a.left < b.left ? a : b));
-    Object.assign(slot, { live: true, path: e.path, d0: e.d0, d1: e.d1, t: e.t, left: e.t, gust: false, ripple: e.kind === 'ripple' });
+    Object.assign(slot, { live: true, path: e.path, d0: e.d0, d1: e.d1, t: e.t, left: e.t, gust: false, ripple: e.kind === 'ripple', color: e.kind === 'charge' ? this.stag : this.color });
   }
   // The bands' water each frame: three marks and a spreading ring on the stream, a puddle and its gloss off it.
   water() {
@@ -245,7 +247,7 @@ export class ZoneMarks {
         const from = cue.d1 - (cue.d1 - cue.d0) * fill;
         for (let d = cue.d1; d >= from; d -= w.step) {
           sampleRoute(route, d, at);
-          fx.mark(at.x, this.terrain.height(at.x, at.z) + 0.06, at.z, w.r, this.color, alpha, 0);
+          fx.mark(at.x, this.terrain.height(at.x, at.z) + 0.06, at.z, w.r, cue.color, alpha, 0);
         }
       }
       if (cue.left <= 0 && !cue.gust) {
@@ -253,7 +255,7 @@ export class ZoneMarks {
         for (let i = 0; i < w.leaves; i++) {
           sampleRoute(route, cue.d0 + (cue.d1 - cue.d0) * (i + 0.5) / w.leaves, at);
           if (cue.ripple) fx.burst('drop', at.x, 0.3, at.z, ZONE_LOOK.water.drops, this.otter, 1.6);
-          else fx.burst('leaf', at.x, 0.5, at.z, 3, this.color, 2.2);
+          else fx.burst('leaf', at.x, 0.5, at.z, 3, cue.color, 2.2);
         }
       }
     }

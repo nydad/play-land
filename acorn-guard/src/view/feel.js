@@ -92,7 +92,7 @@ export const FEEL = Object.freeze({
   throwFlight: 0.18,
   throwStop: 0.05,
 });
-export const SHAKING_ABILITIES = new Set(['slam', 'roar', 'surface', 'charge', 'takeoff', 'swoop', 'acid', 'call', 'blink', 'freeze', 'hunt', 'thorns', 'rain']);
+export const SHAKING_ABILITIES = new Set(['slam', 'roar', 'surface', 'charge', 'takeoff', 'swoop', 'acid', 'call', 'blink', 'freeze', 'hunt', 'thorns', 'rain', 'down', 'howl']);
 export const HIT_PARTICLES = {
   phys: ['chip', 0xe1ab65],
   pierce: ['star', 0xffde93],
@@ -153,6 +153,8 @@ export const NUMBER_STYLE = {
   // 3.8.0 봄숲: '여울' over a shallows band once a stage or zone (view/zones.js) and '첨벙!' over the 수달 대장 when a dive fails (it is wet).
   shallows: ['#a6e6ff', 36],
   splash: ['#d2f1ff', 34],
+  // 4.0.0 the 큰뿔 사슴 put down.
+  thud: ['#ffe2b0', 34],
   // 3.9.0 꽃밭: '꽃' over the bushes once a stage or zone and '냠냠' over a bush holding bodies (at most once per ZONE.flower.yum s), in petal pink.
   flower: ['#ffb3d9', 36],
   yum: ['#ffd1e8', 26],

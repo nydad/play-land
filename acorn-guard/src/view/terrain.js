@@ -715,11 +715,12 @@ export class Terrain {
       this.batches.sync(p.record);
     }
   }
-  // ... and the mouth bursts in the level's colour (once when the stage opens, once more when the player starts it).
-  levelBurst(chapter, paths) {
+  // ... and the mouth bursts in the level's colour (once when the stage opens, once more when the player starts it). 3.9.0 솔숲: `slotOf`
+  // reads a 2부 mouth's level by its opening slot (view/index.js).
+  levelBurst(chapter, paths, slotOf = id => id) {
     for (const mouth of this.map.burrows) {
       if (!paths.includes(mouth.pathId)) continue;
-      const level = burrowLevel(mouth.pathId, chapter), color = LEVEL_UP.burst[level] ?? 0xf6aa3d;
+      const level = burrowLevel(slotOf(mouth.pathId), chapter), color = LEVEL_UP.burst[level] ?? 0xf6aa3d;
       const dx = Math.sin(mouth.yaw), dz = Math.cos(mouth.yaw), x = mouth.x - dx * 1.25, z = mouth.z - dz * 1.25;
       this.fx.burst('leaf', x, 1.2, z, 7, color, 3.2, true);
       this.fx.burst('dust', x, 0.4, z, 9, 0xd2b48a, 2.6, true);

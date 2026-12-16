@@ -67,8 +67,9 @@ export class Village {
     this.hornT = 0;
     this.cheerT = 0;
     this.hopT = 0;
-    // 3.8.0 봄숲: the boots stay off the hero from the stage-4 clear until the share beat brings them (view/index.js bootsFly).
-    this.bootsHeld = false;
+    // 3.8.0 봄숲: the boots stay off the hero from the stage-4 clear until the share beat brings them (view/index.js bootsFly). 3.9.0 솔숲:
+    // the feather from the stage-8 clear, the same way.
+    this.bootsHeld = this.featherHeld = false;
     this.pops = new Map();
     this.stepSide = 1;
     // 3.4.0 an awakened seednet (끈끈 홀씨) stands on the field this frame (the grounded birds glow amber: view/enemies.js).
@@ -93,7 +94,7 @@ export class Village {
     this.hornT = 0;
     this.cheerT = 0;
     this.hopT = 0;
-    this.bootsHeld = false;
+    this.bootsHeld = this.featherHeld = false;
     this.pops.clear();
     this.recommend = null;
     this.wake = 0;
@@ -354,7 +355,8 @@ export class Village {
     GEAR_ASK.s = s;
     if (s.mode === 'endless') GEAR_ASK.forestK = this.terrain.source?.forestK ?? stateForestK(s);
     const gear = gearAt(GEAR_ASK);
-    p.feather = s.mode === 'endless' && gear.feather === true;
+    // 3.9.0 솔숲: and 2부 from the stage-8 clear (the endless-only guard is gone), held off like the boots.
+    p.feather = gear.feather === true && !this.featherHeld;
     p.boots = gear.boots === true && !this.bootsHeld;
     p.pin = heroPin();
     if (s.phase === 'victory') {

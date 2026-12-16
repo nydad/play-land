@@ -1,6 +1,7 @@
 import {ENEMIES,PLATED,tierName,tierOf} from '../data/enemies.js';
 import {AFFIXES,WANTED} from '../data/omens.js';
 import {burrowLevel} from '../data/burrows.js';
+import {slotOfHead} from '../data/spring/layout.js';
 import {GUARD_NAME} from '../data/burrow-looks.js';
 import {LOGICAL} from '../data/endless-forest.js';
 import {YEAR,YEAR_TEXT,ZONE_TEXT,builtStartAhead} from '../data/forest-year.js';
@@ -84,13 +85,14 @@ const squadOf=(row,id)=>row.squads?.find(g=>g.enemy===id);
 // Returns the row, its spoken line (title and aria-label) and, for a road with a grown burrow, the hint line that says so.
 // `tag`: the row's forest tag (forestTag), if any.
 // 3.8.0: `strength`, the stage whose colour tiers the animals wear (2부: its strength stage; 1부 and endless: the stage).
-export function wayRow(row,chapter,tag=null,strength=chapter) {
+// 3.9.0 솔숲: `heads`, a 2부 stage's dealt heads (layout.js dealOf): its burrows grow by opening slot.
+export function wayRow(row,chapter,tag=null,strength=chapter,heads=null) {
   const r=road(row.pathId),way=el('span','ag-way'+(row.surge?' surge':'')+(row.moved?' moved':'')+(tag?' forest-'+tag:'')),sign=el('b','ag-way-sign'),arrow=art('arrow'),items=el('span','ag-way-items');
   arrow.dataset.side=r.side;sign.append(arrow,r.short);way.append(sign,items);
   let burrow='';
   if(row.escorts?.length) {
     const extra=row.escorts.map(g=>(g.guard ? GUARD_NAME : ENEMIES[g.enemy].name)+' '+g.count+'마리').join(' · ');
-    const level=burrowLevel(row.pathId,chapter);
+    const level=burrowLevel(heads ? slotOfHead(heads,row.pathId) : row.pathId,chapter);
     // (3.4.0: the burrow is named as its road is, "커진 북쪽 굴", "커진 솔숲 굴": a new road's short is its landmark's first letter.)
     burrow='커진 '+(ROAD_SIDES[r.side] ?? r.id)+' 굴'+(level>=3 ? ' '+level+'단계' : '')+' · '+extra+' 추가';
   }

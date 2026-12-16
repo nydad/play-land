@@ -23,8 +23,8 @@
 import { ZONE } from '../data/zones.js';
 import { builtZoneAt, zoneAt } from '../data/forest-year.js';
 import { ENDLESS_MAP, LOGICAL, SITE_BASE, FOREST, forestLayout, plotFrom } from '../data/endless-forest.js';
-import { SPRING_MAPS, THAW_STREAM, dealOf } from '../data/spring/layout.js';
-import { routes, coverage, mix, reachOf, sampleRoute, NOMINAL_REACH, COVERED } from './world.js';
+import { SPRING_MAPS, THAW_STREAM, SLOTS, dealOf } from '../data/spring/layout.js';
+import { routes, coverage, mix, reachOf, sampleRoute, mergeAt, NOMINAL_REACH, COVERED } from './world.js';
 import { growing, forestWave } from './forest.js';
 
 const STEP = 0.5, EPOCHS = 4;
@@ -171,6 +171,13 @@ export function resinSpots(seed, k) {
 }
 // The resin of the board on show (c.forestK; none outside the growing endless forest), kept on c for the tick.
 export function resinAt(c) {
+  // 3.9.0 솔숲: a 2부 stage whose row has `zone: 'resin'` (storyResin), kept on c as the endless table is; the endless branch below is 3.7.0's.
+  if (c.rules?.deal && c.s.mode === 'story') {
+    if (c.data.CHAPTERS[c.s.chapter - 1]?.zone !== 'resin') return null;
+    const key = 's' + c.s.chapter;
+    if (c.resinK !== key) { c.resinK = key; c.resinTable = storyResin(c.validatingSeed ?? c.s.run.seed, c.s.chapter); }
+    return c.resinTable;
+  }
   if (!growing(c) || c.forestK == null) return null;
   if (c.resinK !== c.forestK) { c.resinK = c.forestK; c.resinTable = resinSpots(c.s.run.seed, c.forestK); }
   return c.resinTable;
@@ -223,7 +230,24 @@ export function shallowsAt(c) {
 }
 // 3.9.0 봄숲: a 2부 stage's ground table, by its row's `zone` (the view's tableOf and the sim ask through this one map): 여울 (act 1), 송진 (act 2,
 // track a fills storyResin), 꽃 (act 3, track b fills storyFlowers). Each is pure in (run seed, stage), memoised, frozen, or null for none.
-export function storyResin(runSeed, stage) { return null; }
+// 3.9.0 솔숲: the 송진 of 2부 stage `stage` (act 2's rows say `zone: 'resin'`, the caller checks): spot j (j: slot index 0-3) on slot j's dealt head
+// at 30-70% of its own stretch (mouth to where it first shares the road to the door with another open head), the point a mix() roll of the run
+// seed, the stage and j (ZONE.salt.resinStory); its stretches on every open head within resin.r m, as an endless zone's. Pure and memoised by deal.
+export function storyResin(runSeed, stage) {
+  const deal = dealOf(runSeed, stage), key = 'r' + deal.order + ':' + stage + ':' + (runSeed >>> 0) + ':' + deal.openPaths.join(',');
+  let table = storyMemo.get(key);
+  if (table) return table;
+  const all = springRoutes[deal.order] ??= routes(SPRING_MAPS[deal.order]), open = deal.openPaths.map(id => all.get(id)).filter(Boolean), spots = [];
+  SLOTS.forEach((slot, j) => {
+    const route = all.get(deal.heads[slot]);
+    if (!route) return;
+    const d = (0.3 + 0.4 * mix(runSeed, stage * 8 + j, ZONE.salt.resinStory)) * mergeAt(all, route.id, deal.openPaths), { x, z } = sampleRoute(route, d, {});
+    spots.push(Object.freeze({ x, z, group: slot, road: route.id, d }));
+  });
+  if (storyMemo.size > 64) storyMemo.clear();
+  storyMemo.set(key, table = Object.freeze({ kind: 'resin', zone: null, spots: Object.freeze(spots), byPath: bandsOn(open, spots, ZONE.resin.r), missing: Object.freeze([]) }));
+  return table;
+}
 export function storyFlowers(runSeed, stage) { return null; }
 export const STORY_ZONES = Object.freeze({ shallows: storyShallows, resin: storyResin, flower: storyFlowers });
 // Is the point d m along road `pathId` in resin? `table` is resinAt's, read once a tick.

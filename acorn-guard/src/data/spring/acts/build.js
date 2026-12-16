@@ -4,12 +4,15 @@
 //
 //   spec.friend     the act's new friend (an ENEMIES row): swallow, salamander
 //   spec.guests     (stage, wave) → the guest species of that wave (VISITORS rows), wave 1-based
-//   spec.mix        { keep, friend, guests, file, interval, squad, squadGap, tries } as act1.js MIX
+//   spec.mix        { keep, friend, guests, file, interval, squad, squadGap, tries } as act1.js MIX. 3.9.0: `guests` may be a map by species
+//                   (its share each; act 1's number is split equally among the wave's guests)
 //   spec.bands      { keep, friend: [lo, hi], friendBodies, guests: [lo, hi] } as act1.js BANDS
 //   spec.squads     the stages whose friends come as squads (act 1: [4])
 //   spec.leaders    stage → { finale: [[enemy, slot, delay], ...], visit?: [wave, enemy, slot, delay] }
 //   spec.tips       '{stage}-{wave}' → the briefing's tip of that wave
 //   spec.escorts    true: the burrows' growth escorts (data/burrows.js growthEscorts, read by opening slot) join every wave
+//   spec.friendFrom 3.9.0 stage → the first wave (1-based) the friend comes in; the waves before it have none and their 1부 files keep the friend's
+//                   share too (act 1 has none: every wave has its friend)
 import { STANDIN, SPRING_STRENGTH } from '../standin.js';
 import { ENEMIES, TIERS, tierOf } from '../../enemies.js';
 import { VISITORS } from '../../visitors.js';
@@ -47,15 +50,16 @@ function scale(files, keep) {
 export function mixWave(spec, stage, i, wave, extra = 0) {
   const M = spec.mix, open = SLOTS.slice(0, stage), files = wave.groups.filter(g => !isLeader(g)), leaders = wave.groups.filter(isLeader);
   const H = files.reduce((n, g) => n + groupHp(g, stage), 0), guests = spec.guests(stage, i + 1), squad = spec.squads?.includes(stage);
-  const delays = files.map(g => g.delay);
+  const delays = files.map(g => g.delay), friendly = i >= friendFirst(spec, stage);
   let slot = 0, at = 0;
   const add = (enemy, count, interval) => ({ enemy, path: open[slot++ % open.length], count, interval, delay: delays[at++ % delays.length], elite: false });
-  const out = scale(files, M.keep);
-  const friends = Math.max(1, Math.round(M.friend * H / bodyHp(spec.friend, stage)) + extra);
-  const sizes = squad ? squads(friends, M.squad) : split(friends, Math.ceil(friends / M.file));
+  const out = scale(files, friendly ? M.keep : M.keep + M.friend);
+  const friends = friendly ? Math.max(1, Math.round(M.friend * H / bodyHp(spec.friend, stage)) + extra) : 0;
+  const sizes = !friends ? [] : squad ? squads(friends, M.squad) : split(friends, Math.ceil(friends / M.file));
   for (const n of sizes) out.push(add(spec.friend, n, squad ? M.squadGap : M.interval));
   for (const id of guests) {
-    const { size: [, most], interval } = VISITORS.species[id], n = Math.round(M.guests / guests.length * H / bodyHp(id, stage));
+    const share = typeof M.guests === 'number' ? M.guests / guests.length : M.guests[id] ?? 0;
+    const { size: [, most], interval } = VISITORS.species[id], n = Math.round(share * H / bodyHp(id, stage));
     if (n > 0) for (const c of split(n, Math.ceil(n / most))) out.push(add(id, c, interval));
   }
   return { ...wave, groups: [...leaders, ...out] };
@@ -80,9 +84,12 @@ export function bandErrors(spec, stage, waves) {
   if (c.guests < B.guests[0] || c.guests > B.guests[1]) out.push('the guests ' + pct(c.guests) + ' outside ' + B.guests.map(pct).join('-'));
   return out;
 }
-// A stage's waves mixed, with act1.js's band fix: a miss moves one friend body in the heaviest wave, at most mix.tries times, then throws.
+// The index of the first wave with the friend (spec.friendFrom; 0 for act 1).
+const friendFirst = (spec, stage) => (spec.friendFrom?.[stage] ?? 1) - 1;
+// A stage's waves mixed, with act1.js's band fix: a miss moves one friend body in the heaviest wave (of those with the friend), at most mix.tries
+// times, then throws.
 export function mixStage(spec, stage, base) {
-  const heaviest = base.reduce((best, w, i) => waveHp(w, stage) > waveHp(base[best], stage) ? i : best, 0);
+  const first = friendFirst(spec, stage), heaviest = base.reduce((best, w, i) => i >= first && waveHp(w, stage) > waveHp(base[best], stage) ? i : best, first);
   let extra = 0, waves;
   for (let k = 0; ; k++) {
     waves = base.map((w, i) => mixWave(spec, stage, i, w, i === heaviest ? extra : 0));

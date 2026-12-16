@@ -530,15 +530,17 @@ test('3.8.0 물장화: off in 1부 and before the stage-4 clear, on at it, after
   assert.ok(Object.isFrozen(story(5, 'wave')));
   assert.equal(story(5, 'wave').feather, undefined);
   // Endless: the feather from k49 as in 3.7.0; the boots from GEAR.boots.endlessFrom once the brook is built (forest-year.js BUILT, track a).
-  // 3.9.0 꽃밭: and the basket from k73 once the flower zone is built (track b).
+  // 3.9.0 꽃밭: and the basket from k193 (after the second year's flower zone) once the flower zone is built (track b; the integrator's G9 fix).
   const endless = k => gearAt({ s: { mode: 'endless' }, forestK: k }), basket = isBuilt('flower') ? { basket: true } : {};
-  assert.deepEqual(endless(120), { feather: true, ...basket });
-  for (const k of [121, 240, 400]) assert.deepEqual(endless(k), isBuilt('brook') ? { feather: true, boots: true, ...basket } : { feather: true, ...basket }, 'k' + k);
-  assert.equal(endless(121), endless(400));
+  assert.deepEqual(endless(120), { feather: true });
+  for (const k of [121, 192]) assert.deepEqual(endless(k), isBuilt('brook') ? { feather: true, boots: true } : { feather: true }, 'k' + k);
+  for (const k of [240, 400]) assert.deepEqual(endless(k), isBuilt('brook') ? { feather: true, boots: true, ...basket } : { feather: true, ...basket }, 'k' + k);
+  assert.equal(endless(121), endless(192));
+  assert.equal(endless(240), endless(400));
   assert.deepEqual({ ...GEAR.boots }, { storyAfter: 4, endlessFrom: 121, zone: 'brook', joint: ['bootL', 'bootR'] });
 });
 
-test('3.9.0 the feather after the stage-8 clear and the basket after the stage-12 clear in 2부; one frozen row per set; endless unchanged before k73', () => {
+test('3.9.0 the feather after the stage-8 clear and the basket after the stage-12 clear in 2부; one frozen row per set; endless unchanged before k193', () => {
   const story = (chapter, phase, waitFor = null) => gearAt({ s: { mode: 'story', chapter, phase, run: { campaign: 'spring', waitFor } } });
   assert.deepEqual(story(8, 'wave'), { boots: true });
   assert.deepEqual(story(8, 'chapterClear'), { feather: true, boots: true });
@@ -547,10 +549,11 @@ test('3.9.0 the feather after the stage-8 clear and the basket after the stage-1
   assert.deepEqual(story(12, 'chapterClear', 13), { feather: true, boots: true, basket: true }, 'the 3.9.0 waiting save');
   assert.equal(story(9, 'wave'), story(11, 'build'));
   assert.ok(Object.isFrozen(story(12, 'chapterClear')));
-  assert.deepEqual({ ...GEAR.basket }, { storyAfter: 12, endlessFrom: 73, zone: 'flower' });
+  assert.deepEqual({ ...GEAR.basket }, { storyAfter: 12, endlessFrom: 193, zone: 'flower' });
   const endless = k => gearAt({ s: { mode: 'endless' }, forestK: k });
-  assert.deepEqual(endless(72), { feather: true });
-  assert.equal(endless(73).basket, isBuilt('flower') ? true : undefined);
+  assert.deepEqual(endless(73), { feather: true });
+  assert.equal(endless(192).basket, undefined);
+  assert.equal(endless(193).basket, isBuilt('flower') ? true : undefined);
 });
 
 test('3.8.0 물장화: gearGain boots once a sim at the stage-4 clear and again on the first tick after a load; never before it or in 1부', () => {

@@ -10,11 +10,12 @@
 //            rig's two boot joints (art/hero.js), one per foot. 1부 never wears them.
 import { isBuilt } from './forest-year.js';
 
-//   basket   3.9.0 꽃 바구니: in 2부 from the clear of stage 12, in endless from wave 73 once 꽃밭 is built; its rule is track (b)'s honeyPools block.
+//   basket   3.9.0 꽃 바구니: in 2부 from the clear of stage 12, in endless from wave 193 (after the second year's 꽃밭) once 꽃밭 is built; its rule
+//            is track (b)'s honeyPools block. From k73 (after the first 꽃밭) it held 6 of 12 band seeds to k170 (M3 gate G9; 3.8.0 held 2).
 // 3.9.0: the feather comes to 2부 with the clear of stage 8 (독수리 둥지).
 export const GEAR = Object.freeze({ feather: Object.freeze({ storyAfter: 8, endlessFrom: 49, zone: 'pine', ground: 1.0, immune: 2 }),
   boots: Object.freeze({ storyAfter: 4, endlessFrom: 121, zone: 'brook', joint: Object.freeze(['bootL', 'bootR']) }),
-  basket: Object.freeze({ storyAfter: 12, endlessFrom: 73, zone: 'flower' }) });
+  basket: Object.freeze({ storyAfter: 12, endlessFrom: 193, zone: 'flower' }) });
 // The gear on now. `c` needs only s (mode, chapter, phase, run) and forestK, so the view asks with { s, forestK }. Frozen and shared: the sim asks
 // every tick (one frozen row per set worn, made once). A tool's duel may hand the run its gear as data (c.data.gear: tools/tower-duel.mjs
 // --standoff=boots), as it hands ABILITIES. 3.9.0: every row by the same two rules (2부 from the clear of `storyAfter`, endless from `endlessFrom`).

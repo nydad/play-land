@@ -192,14 +192,15 @@ test('3.9.0 꽃사마귀 여왕: a bar break shows its landing 1 s ahead and it 
   assert.ok(q.d < d1 + 3, 'it did not jump ahead');
 });
 
-test('3.9.0 the stage-12 finale leaves the basket; a 2부 run from its clear has it; in endless from k73 once 꽃밭 is built; a pool then holds as a bush', () => {
+test('3.9.0 the stage-12 finale leaves the basket; a 2부 run from its clear has it; in endless from k193 once 꽃밭 is built; a pool then holds as a bush', () => {
   const row = SPRING_CHAPTERS[11];
   assert.equal(row.gear, 'basket');
   assert.ok(leavesGear(row, { enemy: 'mantis', boss: true }));
   assert.ok(!leavesGear(SPRING_CHAPTERS[10], { enemy: 'mantis', boss: true }), 'the stage-11 visit does not');
   assert.equal(gearAt({ s: { mode: 'story', chapter: 12, phase: 'chapterClear', run: { campaign: 'spring' } } }).basket, true);
-  assert.equal(gearAt({ s: { mode: 'endless' }, forestK: 73 }).basket, isBuilt('flower') ? true : undefined);
-  assert.equal(GEAR.basket.endlessFrom, 73);
+  assert.equal(gearAt({ s: { mode: 'endless' }, forestK: 192 }).basket, undefined);
+  assert.equal(gearAt({ s: { mode: 'endless' }, forestK: 193 }).basket, isBuilt('flower') ? true : undefined);
+  assert.equal(GEAR.basket.endlessFrom, 193);
   // With the basket on, a live honey pool hosts a bush at its centre: a mouse walking in waits once for the pool's beat (from its birth); told once.
   const c = arena({ flower: false });
   c.data.gear = Object.freeze({ basket: true });

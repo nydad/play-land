@@ -3886,9 +3886,9 @@ test('3.7.0 the feather\'s toast shows at the first gain, once a device: not at 
   const load=()=>new Function('gearNotice','enqueue','haptic',helpers+'return e=>{switch(e.type){'+line+'}};')(gearNotice,(...a)=>said.push(a.slice(0,4)),()=>{});
   // The sim's own gains: a run loaded past k49 tells the gear on its first tick, again at every load.
   const save=yearFixture('endless-330-k100-start');
-  // 3.9.0 꽃밭: past k73 the run gains the basket too (its own toast, its own id in the list); this test follows the feather.
+  // 3.9.0 꽃밭: the basket comes at k193 (data/gear.js), so a k100 run gains the feather alone; this test follows the feather.
   const all=()=>{ const sim=createSim({save,manualUpgrade:true}); sim.drainEvents(); sim.step(DT); return sim.drainEvents().filter(e=>e.type==='gearGain'); };
-  assert.deepEqual(all().map(e=>e.id),['feather','basket']);
+  assert.deepEqual(all().map(e=>e.id),['feather']);
   const gains=()=>all().filter(e=>e.id==='feather');
   const first=gains();
   assert.deepEqual(first,[{type:'gearGain',id:'feather'}]);

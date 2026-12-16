@@ -21,11 +21,11 @@
 // next candidate out from it (no salt, no draw). Story: each open head's crossing of the stream (data/spring/layout.js; validate-data checks the
 // constraints, so nothing is searched here). A band is ZONE.shallows.width m of every road through its point (stretches, width/2 each side).
 import { ZONE } from '../data/zones.js';
-import { builtZoneAt } from '../data/forest-year.js';
+import { builtZoneAt, zoneAt } from '../data/forest-year.js';
 import { ENDLESS_MAP, LOGICAL, SITE_BASE, FOREST, forestLayout, plotFrom } from '../data/endless-forest.js';
 import { SPRING_MAPS, THAW_STREAM, dealOf } from '../data/spring/layout.js';
 import { routes, coverage, mix, reachOf, sampleRoute, NOMINAL_REACH, COVERED } from './world.js';
-import { growing } from './forest.js';
+import { growing, forestWave } from './forest.js';
 
 const STEP = 0.5, EPOCHS = 4;
 export const STORY_ROADS = Object.freeze(['N', 'E', 'W', 'S']);
@@ -206,8 +206,9 @@ export function storyShallows(runSeed, stage) {
   storyMemo.set(key, table = Object.freeze({ kind: 'shallows', zone: null, spots: Object.freeze(spots), byPath, missing: Object.freeze([]) }));
   return table;
 }
-// 3.8.0 the 여울 the run plays now (a 2부 stage whose row has `zone: 'shallows'`, or the endless board on show in a shallows zone), kept on c for
-// the tick: null anywhere else.
+// 3.8.0 the 여울 the run plays now (a 2부 stage whose row has `zone: 'shallows'`, or the endless board on show in a shallows zone once its first
+// wave has started), kept on c for the tick: null anywhere else. A forest change that stopped waiting (forest.js, FOREST.maxWait) shows the brook's
+// board with the wave before it still out: those animals walk on as they did, so nothing before k97 moves (M2-build §7).
 export function shallowsAt(c) {
   const s = c.s;
   if (c.rules?.deal && s.mode === 'story') {
@@ -216,7 +217,7 @@ export function shallowsAt(c) {
     if (c.shallowsK !== key) { c.shallowsK = key; c.shallowsTable = storyShallows(c.validatingSeed ?? s.run.seed, s.chapter); }
     return c.shallowsTable;
   }
-  if (!growing(c) || c.forestK == null) return null;
+  if (!growing(c) || c.forestK == null || zoneAt(forestWave(s.wave.latest))?.first !== zoneAt(c.forestK)?.first) return null;
   if (c.shallowsK !== c.forestK) { c.shallowsK = c.forestK; c.shallowsTable = brookSpots(s.run.seed, c.forestK); }
   return c.shallowsTable;
 }

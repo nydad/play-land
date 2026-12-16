@@ -18,7 +18,7 @@ import { STAGE_END, bump, decide, median, parseRange, runJobs, serveJobs } from 
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { springDigest } from './stage-digest.mjs';
-import { TARGETS_SPRING, GATE_SEEDS, springBarnPass, springKillsPass, windowText } from './targets-spring.mjs';
+import { TARGETS_SPRING, GATE_SEEDS, springBarnPass, springKillsPass, springTarget, windowText } from './targets-spring.mjs';
 import { boardFile } from './spring-boards.mjs';
 import { CAMPAIGNS } from '../src/data/campaigns.js';
 import { SPRING_STRENGTH } from '../src/data/spring/standin.js';
@@ -190,11 +190,12 @@ async function springSnap(opts) {
   for (const stage of stages) for (const profile of profiles) {
     const group=rows.filter(r=>r.stage===stage && r.profile===profile);
     const mid=k=>median(group.map(r=>r[k])), show=n=>Number(n.toFixed(2)), clears=group.filter(r=>r.cleared).length;
-    const barn=mid('barn'), killsMin=mid('killsMin');
-    const pass=profile==='normal' ? clears===group.length && springBarnPass(stage,barn) && springKillsPass(stage,killsMin) :
+    const barn=mid('barn'), killsMin=mid('killsMin'), judged=profile==='normal' && springTarget(stage)!==null;
+    // 3.9.0: stages 5-12 have no window yet (M3 brief G8: report the median barn), so their normal rows are reported, not judged.
+    const pass=judged ? clears===group.length && springBarnPass(stage,barn) && springKillsPass(stage,killsMin) :
       profile==='good' ? clears===group.length : null;
-    report.push({stage,profile,clears:clears+'/'+group.length,barn:show(barn),window:profile==='normal' ? windowText(stage) : '',killsMin:show(killsMin),
-      floor:profile==='normal' ? TARGETS_SPRING[stage-1].killsMin : '',minutes:show(mid('minutes')),peak:Math.max(...group.map(r=>r.peak)),
+    report.push({stage,profile,clears:clears+'/'+group.length,barn:show(barn),window:judged ? windowText(stage) : '',killsMin:show(killsMin),
+      floor:judged ? TARGETS_SPRING[stage-1].killsMin : '',minutes:show(mid('minutes')),peak:Math.max(...group.map(r=>r.peak)),
       result:pass===null ? 'report' : pass ? 'PASS' : 'MISS'});
   }
   console.table(report);

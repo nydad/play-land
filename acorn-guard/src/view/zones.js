@@ -10,11 +10,16 @@
 // middle, or a puddle (one mark, a gloss and the ripple) where an endless band is off the stream; all on the ring layer (fx.mark), at most
 // ZONE.marks bands, placed once a board. '여울' floats over them once a stage or zone, as '송진' does. The 수달 대장's dive cue (bossCue 'ripple')
 // is a row of rings in its blue down the stretch it will swim, then a splash of drops along it.
+// 3.9.0 꽃밭 (docs/SEQUEL.md F4): a flower bush (sim/zones.js storyFlowers on a 2부 stage whose row says zone 'flower', flowerSpots in the endless
+// 꽃밭) is a green disc with five petals round it and a pink ring that closes on it over the bush's beat (ZONE.flower.beat, from the table's beats,
+// on the sim's clock), so the release reads; a release throws petals, a hold floats '냠냠' (sim: at most once per ZONE.flower.yum s a bush), and
+// '꽃' floats over the bushes once a stage or zone. The 도롱뇽's slime (sim 'slime' events) is a glossy dark mark for its life, gone at a wash.
 import { ZONE } from '../data/zones.js';
-import { resinSpots, brookSpots, STORY_ZONES } from '../sim/zones.js';
+import { resinSpots, brookSpots, flowerSpots, STORY_ZONES } from '../sim/zones.js';
 import { CAMPAIGNS, campaignOf } from '../data/campaigns.js';
 import { sampleRoute } from '../sim/world.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
+import { ENEMIES } from '../data/enemies.js';
 import { Layer, place } from './instances.js';
 import { leaderLook } from './disable-looks.js';
 import { stateForestK } from './forest.js';
@@ -26,13 +31,18 @@ export const ZONE_LOOK = Object.freeze({ amber: 0xb35f12, alpha: 0.8, sheen: 0xf
   // 3.8.0 the water: three marks `step` m apart along the road of radius r, the puddle's one of `puddleR`, a ripple ring that spreads to `ripple` m
   // every `period` s; the dive cue's rings every `step` m of radius `ringR`.
   water: Object.freeze({ deep: 0x3f9fd0, alpha: 0.55, foam: 0xe6f8ff, foamAlpha: 0.6, puddle: 0x5d95ad, step: 1, r: 0.95, puddleR: 1.25, ripple: 1.4,
-    period: 1.7, ringR: 0.42, drops: 3 }) });
+    period: 1.7, ringR: 0.42, drops: 3 }),
+  // 3.9.0 the bush (a disc of radius r), its petals (`petalR` each, `ring` m from its middle), the beat ring (from the hold radius to r), the
+  // slime (a mark of `slimeR`, faded over its life).
+  flower: Object.freeze({ bush: 0x4f9a36, alpha: 0.85, r: 0.62, petals: Object.freeze([0xff9fcf, 0xfff4fa, 0xffd15c, 0xff9fcf, 0xfff4fa]),
+    petalR: 0.2, ring: 0.5, beat: 0xffb3d9, beatAlpha: 0.6, burst: 0xff9fcf, slime: 0x2b2326, slimeR: 0.32, slimeAlpha: 0.55, sheen: 0x8f8a8c }) });
 const SPRING_ROWS = CAMPAIGNS.spring.data.CHAPTERS;
 // The phases a full panel covers the field in (forest.js BEHIND): no puddles then. The word waits for a wave: in the countdown before the zone the
 // camera is looking at the forest's new mouth (view/index.js onForestChange), and the word would be gone before it came back.
 const BEHIND = new Set(['perk', 'chapterIntro', 'chapterClear', 'victory']), TELL = new Set(['wave']);
 const WORD_IDS = Array.from({ length: ZONE.marks }, (_, i) => 'resin' + i);
 const at = { x: 0, z: 0, yaw: 0 };
+const SLIME = ENEMIES.salamander.ability.slime;
 
 export class ZoneMarks {
   // material: the items' vertex-coloured standard material (the cone art is the projectile pinecone's).
@@ -55,6 +65,10 @@ export class ZoneMarks {
     this.bandCount = 0;
     this.clock = 0;
     this.otter = leaderLook('otterking').color;
+    // 3.9.0 the slime pieces on show, [x, y, z, left] each (a ring of ZONE_LOOK's cap), and the '냠냠' ids in turn.
+    this.slime = new Float32Array(SLIME.cap * 4);
+    this.slimeAt = 0;
+    this.yums = 0;
   }
   // The resin of the board on show: the sim's wave when there is one (terrain.source.forestK), else the state's. Asked again only when the seed or
   // the wave moves (resinSpots builds a key), so a frame allocates nothing.
@@ -69,7 +83,7 @@ export class ZoneMarks {
     }
     if (s.mode !== 'endless' || this.terrain.map !== ENDLESS_MAP) return null;
     const seed = s.run.seed, k = this.terrain.source?.forestK ?? stateForestK(s);
-    if (seed !== this.seed || k !== this.k) { this.seed = seed; this.k = k; this.asked = resinSpots(seed, k) ?? brookSpots(seed, k); }
+    if (seed !== this.seed || k !== this.k) { this.seed = seed; this.k = k; this.asked = resinSpots(seed, k) ?? brookSpots(seed, k) ?? flowerSpots(seed, k); }
     return this.asked;
   }
   use(table) {
@@ -77,6 +91,7 @@ export class ZoneMarks {
     this.count = this.bandCount = 0;
     if (!table) return;
     if (table.kind === 'shallows') { this.useBands(table); return; }
+    if (table.kind === 'flower') return;
     const routes = this.terrain.routes, r = ZONE.resin.r * ZONE_LOOK.side;
     for (const spot of table.spots) {
       const route = routes.get(spot.road);
@@ -132,6 +147,7 @@ export class ZoneMarks {
     if (table && !BEHIND.has(s.phase)) {
       const r = ZONE.resin.r, shallows = table.kind === 'shallows';
       if (shallows) this.water();
+      else if (table.kind === 'flower') this.flowers(table, s.t);
       else for (const spot of table.spots) {
         const y = this.terrain.height(spot.x, spot.z) + 0.028;
         fx.mark(spot.x, y, spot.z, r, ZONE_LOOK.amber, ZONE_LOOK.alpha, 0);
@@ -147,12 +163,54 @@ export class ZoneMarks {
         this.told = table;
         for (let i = 0; i < table.spots.length && i < ZONE.marks; i++) {
           const spot = table.spots[i];
-          this.numbers.add(WORD_IDS[i], 0, spot.x, this.terrain.height(spot.x, spot.z) + ZONE_LOOK.word, spot.z, shallows ? 'shallows' : 'resin');
+          this.numbers.add(WORD_IDS[i], 0, spot.x, this.terrain.height(spot.x, spot.z) + ZONE_LOOK.word, spot.z, shallows ? 'shallows' : table.kind === 'flower' ? 'flower' : 'resin');
         }
       }
     }
     this.cones.flush();
     this.windMarks(dt);
+    this.slimeMarks(dt, BEHIND.has(s.phase));
+  }
+  // 3.9.0 the bushes each frame: the disc, its petals, and the beat ring closing from the hold radius onto the bush until the release.
+  flowers(table, t) {
+    const f = ZONE_LOOK.flower, fx = this.fx, beat = ZONE.flower.beat;
+    for (let i = 0; i < table.spots.length; i++) {
+      const spot = table.spots[i], y = this.terrain.height(spot.x, spot.z) + 0.03, k = (((t - (table.beats?.[i] ?? 0)) / beat) % 1 + 1) % 1;
+      fx.mark(spot.x, y, spot.z, f.r, f.bush, f.alpha, 0);
+      for (let j = 0; j < 5; j++) {
+        const a = j * 1.2566 + i;
+        fx.mark(spot.x + f.ring * Math.cos(a), y + 0.003, spot.z + f.ring * Math.sin(a), f.petalR, f.petals[j], 0.95, 0);
+      }
+      fx.mark(spot.x, y + 0.006, spot.z, f.r + (ZONE.flower.r - f.r) * (1 - k), f.beat, f.beatAlpha * (0.35 + 0.65 * k), 0.84);
+    }
+  }
+  // A release (sim 'bushRelease': n bodies went on at once): petals off the bush. A hold (sim 'bushYum'): '냠냠' over it.
+  release(e) {
+    this.fx.burst('leaf', e.x, 0.5, e.z, Math.min(6, 2 + e.n), ZONE_LOOK.flower.burst, 1.8);
+  }
+  yum(e) {
+    this.yums = (this.yums + 1) % 8;
+    this.numbers.add('yum' + this.yums, 0, e.x, this.terrain.height(e.x, e.z) + ZONE_LOOK.word, e.z, 'yum');
+  }
+  // The slime: a piece per sim 'slime' event, kept SLIME.life s (the sim's own life), dropped early by a wash (sim 'slimeWash' within r).
+  slimeAdd(e) {
+    const i = this.slimeAt++ % SLIME.cap * 4;
+    this.slime[i] = e.x; this.slime[i + 1] = this.terrain.height(e.x, e.z) + 0.02; this.slime[i + 2] = e.z; this.slime[i + 3] = SLIME.life;
+  }
+  slimeWash(e) {
+    for (let i = 0; i < this.slime.length; i += 4) if ((this.slime[i] - e.x) ** 2 + (this.slime[i + 2] - e.z) ** 2 <= e.r * e.r) this.slime[i + 3] = 0;
+    this.fx.burst('drop', e.x, 0.4, e.z, Math.min(6, 2 + e.n), 0x9be8ff, 1.4);
+  }
+  slimeMarks(dt, hidden) {
+    const f = ZONE_LOOK.flower, fx = this.fx;
+    for (let i = 0; i < this.slime.length; i += 4) {
+      if (this.slime[i + 3] <= 0) continue;
+      this.slime[i + 3] -= dt;
+      if (hidden) continue;
+      const k = Math.min(1, this.slime[i + 3] / 1);
+      fx.mark(this.slime[i], this.slime[i + 1], this.slime[i + 2], f.slimeR, f.slime, f.slimeAlpha * k, 0);
+      fx.mark(this.slime[i] - 0.08, this.slime[i + 1] + 0.002, this.slime[i + 2] - 0.06, f.slimeR * 0.35, f.sheen, 0.5 * k, 0);
+    }
   }
   windMarks(dt) {
     const w = ZONE_LOOK.wind, routes = this.terrain.routes, fx = this.fx;
@@ -196,6 +254,7 @@ export class ZoneMarks {
     this.seed = this.k = this.asked = null;
     this.count = this.bandCount = 0;
     for (const cue of this.wind) cue.live = false;
+    this.slime.fill(0);
     this.cones.clear();
   }
   dispose() {

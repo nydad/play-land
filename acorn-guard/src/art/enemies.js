@@ -560,13 +560,36 @@ function bootsPickup(p) {
     rod(p,'#ffd54a',[x,.48,-.02],[x,.55,-.02],.118,.118,8);
   }
 }
+// 3.9.0 꽃밭 도롱뇽: a long, low salamander, near black with bright orange spots down its back and tail, a long tail tapering along the ground, four
+// splayed legs and a broad flat head (not a snail: no shell, the tail as long as the body).
+function salamander(p) {
+  const skin='#33292a', spot='#ff8a24', belly='#f0a64a', low=(c,x,y,z,w,h,d)=>oval(p,c,x,y,z,w,h,d,5,2);
+  sweep(p,skin,[[0,.13,-.28,.14,.09],[0,.11,-.6,.1,.065],[0,.08,-.88,.055,.04],[0,.06,-1.08,.015,.012]],5);
+  oval(p,skin,0,.15,0,.21,.13,.38,7,4);
+  oval(p,belly,0,.08,.02,.17,.06,.32,6,3);
+  oval(p,skin,0,.16,.42,.18,.1,.18,7,4);
+  for(const [x,y,z] of [[.09,.265,.12],[-.1,.26,-.06],[.08,.255,-.22],[-.07,.265,.26],[0,.25,.44],[.05,.18,-.46],[-.04,.14,-.7]]) low(spot,x,y,z,.055,.022,.055);
+  for(const s of sides) { low(skin,s*.22,.05,.2,.1,.04,.05); low(skin,s*.22,.05,-.2,.1,.04,.05); low(spot,s*.27,.04,.24,.035,.02,.035); }
+  face(p,.09,.22,.52,.035);
+}
+// 3.9.0 꽃밭: the flower basket the 꽃사마귀 여왕 leaves on its spot at its exit (view/enemies.js), a woven basket brimming with flowers.
+function basketPickup(p) {
+  profile(p,'#c98f4e',0,0,0,[[.18,0],[.26,.06],[.3,.3],[.31,.36]],10);
+  profile(p,'#9b6532',0,0,0,[[.31,.33],[.34,.37],[.3,.4]],10);
+  rod(p,'#9b6532',[-.29,.38,0],[0,.72,0],.025,.025,5);
+  rod(p,'#9b6532',[0,.72,0],[.29,.38,0],.025,.025,5);
+  for(const [x,z,c] of [[-.12,.05,'#ff8fc0'],[.12,-.06,'#ffd84f'],[0,.13,'#ffffff'],[.1,.12,'#c58bff'],[-.08,-.12,'#ff8fc0'],[.02,-.02,'#ff6f9a']]) {
+    oval(p,c,x,.42,z,.08,.05,.08,6,3);
+    oval(p,'#ffd84f',x,.46,z,.025,.02,.025,4,2);
+  }
+}
 // The tree frog's throat sac, a white ball (radius .5, centred at (0,.5,0)) the view tints with the colour of the tower family it last took on.
 function frogSac(p) { oval(p,'#ffffff',0,.5,0,.5,.5,.5,10,5); }
 const models={mouse,weasel,ant,hare,skunk,bat:p=>bat(p,false),bat_down:p=>bat(p,true),soldierAnt:p=>ant(p,true),snail:p=>snail(p,false),snail_cracked:p=>snail(p,true),raccoon,mole,mound,crow,caterpillar,butterfly,glider:p=>glider(p,false),glider_spread:p=>glider(p,true),beetle,hedgehog:p=>hedgehog(p,false),hedgehog_ball:p=>hedgehog(p,true),ladybug,toad,
-  dungBeetle,snowball,worm,waterDeer,badger,treeFrog,frogSac,swallow,otter,bootsPickup};
+  dungBeetle,snowball,worm,waterDeer,badger,treeFrog,frogSac,swallow,otter,bootsPickup,salamander,basketPickup};
 // Body radii exclude long tails, outstretched wings and digging claws.
 const bodyRadius={hare:.46,skunk:.5,bat:.3,bat_down:.3,mouse:.50,weasel:.53,ant:.31,soldierAnt:.40,snail:.49,snail_cracked:.49,raccoon:.50,mole:.46,mound:.46,crow:.43,caterpillar:.47,butterfly:.32,glider:.44,glider_spread:.44,beetle:.48,hedgehog:.49,hedgehog_ball:.42,ladybug:.36,toad:.47,
-  dungBeetle:.45,snowball:.5,worm:.45,waterDeer:.5,badger:.5,treeFrog:.4,frogSac:.5,swallow:.42,otter:.5,bootsPickup:.4};
+  dungBeetle:.45,snowball:.5,worm:.45,waterDeer:.5,badger:.5,treeFrog:.4,frogSac:.5,swallow:.42,otter:.5,bootsPickup:.4,salamander:.42,basketPickup:.4};
 function buildEnemyGeometry(type) {
   const p=group();
   if(!Object.hasOwn(models,type)) throw new RangeError('Unknown forest animal '+type);

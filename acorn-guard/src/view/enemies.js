@@ -167,7 +167,10 @@ export const HELD_MAX = 1.5;
 // 3.8.0 봄숲: a gear stage's finale (data/bars.js leavesGear: act 1's 수달 대장) does not fall. It sits up at once (`sit` s), six acorns arc to it
 // from the barn from `acorns` s, one every `gap` s (fx.zip, view only: no money moves), it dives off at `dive` s with the retreat splash and sinks
 // for `sink` s, and the boots it leaves stand on its spot, bobbing, until the stage changes ((c) flies them to the hero at the clear: bootsAt).
-export const EXIT = Object.freeze({ acorns: 0.6, count: 6, gap: 0.09, dive: 1.2, sink: 0.4, water: 0x8fd4f2, boots: 1.5 });
+// 3.9.0 꽃밭: the stage-12 꽃사마귀 여왕 takes its acorns the same way and ducks into the flowers in a burst of petals (`petal`), leaving the 꽃 바구니
+// (EXIT_GEAR: the model its gear stands as).
+export const EXIT = Object.freeze({ acorns: 0.6, count: 6, gap: 0.09, dive: 1.2, sink: 0.4, water: 0x8fd4f2, boots: 1.5, petal: 0xff9fcf });
+const EXIT_GEAR = Object.freeze({ mantis: 'basketPickup' });
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
     this.assets = assets;
@@ -979,6 +982,12 @@ export class Enemies {
     this.fx.ripples(x, z, 2.2, y + 0.07);
     this.fx.ring(x, z, 2.8, EXIT.water, 0.5, 0.8);
   }
+  // 3.9.0 the 꽃사마귀 여왕 ducks into the flowers (its exit) or leaps (its landing): pink and white petals and a pink ring.
+  petals(x, z, y) {
+    this.fx.burst('confetti', x, y + 0.8, z, 16, EXIT.petal, 2.4);
+    this.fx.burst('confetti', x, y + 0.6, z, 8, 0xffffff, 2);
+    this.fx.ring(x, z, 2.6, EXIT.petal, 0.5, 0.8);
+  }
   // The finale's exit (EXIT), drawn in updateDead while it lasts: false once it has dived and the boots stand on its spot.
   exitFrame(d, dt, t, s) {
     const p = this.params, root = d.rig.rig.root;
@@ -988,8 +997,10 @@ export class Enemies {
     }
     if (d.age >= EXIT.dive && !d.dived) {
       d.dived = true;
-      this.splash(d.x, d.z, d.y);
+      if (d.type === 'mantis') this.petals(d.x, d.z, d.y);
+      else this.splash(d.x, d.z, d.y);
       this.boots.x = d.x; this.boots.z = d.z; this.boots.y = d.y; this.boots.live = true; this.boots.age = 0;
+      this.boots.model = EXIT_GEAR[d.type] ?? 'bootsPickup';
     }
     const sink = d.dived ? Math.min(1, (d.age - EXIT.dive) / EXIT.sink) : 0;
     if (sink >= 1) return false;
@@ -1010,7 +1021,7 @@ export class Enemies {
     b.age += dt;
     // Full size from its first frame (the clear's card can stop the clock at once), a quarter bigger as it lands.
     const k = EXIT.boots * (1 + 0.25 * Math.max(0, 1 - b.age / 0.3)), bob = 0.08 * Math.sin(b.age * 3);
-    this.body(this.model('bootsPickup'), place(b.x, b.y + 0.05 + bob, b.z, k, k, k, b.age * 0.6));
+    this.body(this.model(b.model ?? 'bootsPickup'), place(b.x, b.y + 0.05 + bob, b.z, k, k, k, b.age * 0.6));
     if (dt > 0 && Math.random() < 0.06) this.fx.burst('star', b.x, b.y + 0.9, b.z, 1, 0xfff1a0, 0.6);
   }
   // A seated bear is the victory scene's: any left from before (a stage that is not the last) goes with its rig.

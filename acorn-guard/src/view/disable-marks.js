@@ -260,10 +260,11 @@ export class DisableMarks {
         const look = lookOf(boss.type, 'dark');
         for (const z of zones) this.zone(z, look, s, towers, time, ENEMIES[boss.type]?.ability?.warn ?? 1.5);
       }
-      if (boss.blink) this.blink(boss.blink, lookOf('frostfox', 'bury'), time);
+      // 3.9.0 꽃밭: the mantis's leap preview (blink.petals) is its own green, not the fox's frost.
+      if (boss.blink) this.blink(boss.blink, boss.blink.petals ? lookOf(boss.type) : lookOf('frostfox', 'bury'), time);
       const burial = boss.burial;
       if (burial) {
-        const look = lookOf(boss.type, 'bury'), span = ENEMIES[boss.type]?.ability?.warn ?? 2;
+        const look = lookOf(boss.type, 'bury'), span = burial.span ?? ENEMIES[boss.type]?.ability?.warn ?? 2;
         const k = Math.max(0, Math.min(1, burial.remaining / span)), pulse = 0.5 + 0.5 * Math.sin(time * (8 + 12 * (1 - k)));
         for (const id of burial.towerIds) {
           const t = this.towerAt(s, id);

@@ -372,7 +372,36 @@ function otterking(body,parts) {
   legs(body,parts,.42,.52,[.42,-.6],.17,fur,dark);
   parts.head=head;
 }
-const builders={boar,moleking,crowking,kingbeetle,bear,antking,frostfox,owl,hedgeking,eagle,otterking};
+// 3.9.0 꽃밭 꽃사마귀 여왕: a flower mantis standing tall, leaf green with pink petal lobes on its abdomen and legs, a long neck, a triangular head with
+// big pale eyes and two antennae, the raptorial forelegs folded before its chest (armL, armR: they rise as it stops towers), folded wings over
+// its back and the leaders' crown. Four walking legs on joints like the others.
+function mantis(body,parts) {
+  const green='#6fc24a', dark='#3f8a2e', pale='#c8ef9a', pink='#ff9fcf';
+  sweep(body,green,[[0,.62,-1.0,.18,.14],[0,.78,-.62,.44,.3],[0,.9,-.18,.4,.3],[0,1.0,.12,.22,.2]],12,[1,0,0]);
+  for(let i=0;i<3;i++) for(const s of sides) oval(body,pink,s*(.38-.06*i),.8+.04*i,-.7+.25*i,.16,.04,.14,7,3).rotation.z=-s*.5;
+  sweep(body,'#9fdc6c',[[0,1.0,.0,.36,.06],[0,.92,-.5,.4,.06],[0,.74,-1.0,.16,.04]],8,[1,0,0]);
+  sweep(body,green,[[0,1.0,.12,.2,.18],[0,1.45,.36,.14,.13],[0,1.85,.52,.16,.15]],10,[1,0,0]);
+  const head=joint(body,'head',0,2.0,.6);
+  sweep(head,green,[[-.38,.02,0,.06,.1],[0,.04,.04,.2,.18],[.38,.02,0,.06,.1]],10,[0,0,1]);
+  oval(head,pale,0,-.14,.18,.12,.14,.1,8,5);
+  for(const s of sides){
+    oval(head,'#e8f6a8',s*.33,.06,.06,.13,.15,.13,10,6);
+    oval(head,'#2c3a24',s*.36,.06,.16,.05,.06,.04,6,4);
+    rod(head,dark,[s*.08,.16,.08],[s*.42,.78,-.3],.018,.008,4);
+  }
+  crown(head,0,.16,-.02,.2).rotation.z=-.06;
+  for(const s of sides){
+    const arm=joint(body,'arm'+(s<0?'R':'L'),s*.16,1.55,.48);
+    rod(arm,green,[0,0,0],[s*.06,-.42,.3],.07,.06,6);
+    rod(arm,dark,[s*.06,-.42,.3],[s*.05,.02,.56],.05,.03,6);
+    for(let i=0;i<3;i++) rod(arm,pale,[s*.06,-.32+.12*i,.36+.06*i],[s*.06,-.36+.12*i,.46+.06*i],.016,.004,4);
+    oval(arm,pink,s*.09,-.2,.18,.06,.12,.04,6,3);
+    parts[arm.name]=arm;
+  }
+  legs(body,parts,.36,.62,[.0,-.45],.07,green,dark);
+  parts.head=head;
+}
+const builders={boar,moleking,crowking,kingbeetle,bear,antking,frostfox,owl,hedgeking,eagle,otterking,mantis};
 function buildBoss(type) {
   if (!Object.hasOwn(builders,type)) throw new RangeError('Unknown boss '+type);
   const root=group(),body=joint(root,'body'),parts={body};
@@ -415,7 +444,8 @@ export function makeBoss(type) {
     slamTime=ability==='slam'?slamTime+dt:0;
     const charge=ability==='charge', dig=ability==='burrow'||ability==='dig';
     const rear=ability==='roar' || REAR.has(ability) || (ability==='summon' && (type==='antking' || type==='owl'));
-    const curl=type==='hedgeking' && ability==='curl', crouch=type==='frostfox' && ability==='crouch', hunt=type==='owl' && ability==='hunt';
+    // 3.9.0 the 꽃사마귀 여왕 crouches as the fox does while its petals show where it will land.
+    const curl=type==='hedgeking' && ability==='curl', crouch=(type==='frostfox' && ability==='crouch') || (type==='mantis' && ability==='petals'), hunt=type==='owl' && ability==='hunt';
     curlK+=((curl?1:0)-curlK)*Math.min(1,dt*9);
     crouchK+=((crouch?1:0)-crouchK)*Math.min(1,dt*12);
     const sit=type==='bear' && hpFrac<=0, sitUp=type==='otterking' && ability==='sit';

@@ -89,6 +89,8 @@ const BOSS = {
   brace: 'roar', sprint: 'charge',
   // 3.8.0 봄숲: the 수달 대장's failed dive (wet).
   splash: 'splash',
+  // 3.9.0 꽃밭: the 꽃사마귀 여왕's stop, the petals where it will land, its leap and its hold in honey.
+  stop: 'slam', petals: 'rustle', leap: 'swoop', stuck: 'drip',
 };
 const STATUS = {
   frozen: 'freeze', stun: 'dizzy', wet: 'drip', revealed: 'peek', rolling: 'rustle', bare: 'flipOver',

@@ -190,6 +190,15 @@ function buildBoot(p) {
   profile(p,BOOT,-x,-y,-z,[[.117,-.26],[.118,-.19],[.123,-.14]],8);
   profile(p,BOOT_CUFF,-x,-y,-z,[[.127,-.15],[.133,-.118],[.106,-.1]],8);
 }
+// 3.9.0 꽃 바구니 (data/gear.js: 2부 from the stage-12 clear, endless from k73 with 꽃밭 built): a small woven basket on the left hip, a strap up
+// over the body and a few flowers brimming out of it. On the body's joint at the hip (it rides the body's bob, not a leg's swing).
+const BASKET_AT=[.25,.36,.03];
+function buildBasket(p) {
+  profile(p,'#c98f4e',0,-.07,0,[[.05,0],[.075,.02],[.085,.09],[.088,.12]],8);
+  profile(p,'#9b6532',0,-.07,0,[[.09,.11],[.096,.125],[.082,.135]],8);
+  for(const [x,z,c] of [[-.03,.02,'#ff8fc0'],[.03,-.015,'#ffd84f'],[0,.04,'#ffffff'],[.03,.035,'#c58bff']]) oval(p,c,x,.075,z,.03,.022,.03,5,3);
+  rod(p,'#9b6532',[-.06,.06,0],[-.2,.42,.04],.012,.012,4);
+}
 // 3.8.0 봄숲: the gold acorn pin for a player who finished 1부 (ui/hero-looks.js heroPin; the title's veteran card says '목도리에 금빛 도토리 핀').
 // It sits on the scarf's front flap below the knot, which the blue, red and ice scarves all draw at the same spot (scarfCollar's bib): the knot
 // itself is under the head from the game's camera (screenshots at play and wheel zoom), the flap shows, and the level-25 ruff does not reach it.
@@ -295,6 +304,8 @@ function buildHero(){
       fork(parts.sling);
     }
   }
+  parts.basket=joint(body,'basket',...BASKET_AT);
+  buildBasket(parts.basket);
   parts.acornPin=joint(body,'acornPin',...PIN_AT);
   parts.acornPin.rotation.set(-.2,.28,0);
   buildPin(parts.acornPin);
@@ -307,19 +318,20 @@ function buildHero(){
 const STAGE_PARTS=[[],['scarfRed','scarfRedTail','medal'],['plate','crest'],['cape'],['crown'],['furMantle','furRuff','iceScarf','iceScarfTail'],
   ['acornJewel','halo','aura']];
 const LAST_STAGE=STAGE_PARTS.length-1;
-const HIDDEN=[...STAGE_PARTS.flat(),'muffL','muffR','snowCap','tipGlow','featherPad','bootL','bootR','acornPin'];
+const HIDDEN=[...STAGE_PARTS.flat(),'muffL','muffR','snowCap','tipGlow','featherPad','bootL','bootR','acornPin','basket'];
 export function makeHero(){
   const {root,parts}=instance('hero',buildHero);
   const {body,head,tail,tailPlume:plume,tailTip:tip,scarf}=parts;
   // Every look joint is resolved once; update() only writes scalars on them.
   const stages=STAGE_PARTS.map(names=>names.map(name=>parts[name]));
-  const {scarfBlue,scarfRed:redCollar,scarfRedTail:redTail,medal,plate,cape,capeHem,muffL,muffR,snowCap,tipGlow,iceScarfTail:iceTail,halo,aura,featherPad,bootL,bootR,acornPin}=parts;
+  const {scarfBlue,scarfRed:redCollar,scarfRedTail:redTail,medal,plate,cape,capeHem,muffL,muffR,snowCap,tipGlow,iceScarfTail:iceTail,halo,aura,featherPad,bootL,bootR,acornPin,basket:basketJ}=parts;
   for(const name of HIDDEN) parts[name].scale.setScalar(0);
   // The clocks live on an object: a number held in a closure variable is boxed anew on every write.
   // boots: -1 before the first update, then whether the boots were on (3.8.0).
   const st={phase:0,clock:0,shown:-1,from:0,age:Infinity,boots:-1,bootsAge:Infinity};
-  // feather: the 깃털 어깨받이 is on (data/gear.js gearAt; view/village.js). boots: the 물장화 (the same), pin: the 1부 acorn pin (3.8.0).
-  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false,feather=false,boots=false,pin=false}={}){
+  // feather: the 깃털 어깨받이 is on (data/gear.js gearAt; view/village.js). boots: the 물장화 (the same), pin: the 1부 acorn pin (3.8.0), basket:
+  // the 꽃 바구니 (3.9.0).
+  return {root,parts,update(dt,{speed=0,throwT=Infinity,cheering=false,onPad=false,t,heroStage=0,winter=false,snowCap:snowy=false,fever=false,feather=false,boots=false,pin=false,basket=false}={}){
     const clock=st.clock=t ?? st.clock+dt;
     const stage=heroStage>LAST_STAGE ? LAST_STAGE : heroStage>0 ? heroStage|0 : 0;
     // A level reached while the hero is on show: the new parts pop on, both arms go up and the hero hops once.
@@ -377,6 +389,7 @@ export function makeHero(){
     bootL.scale.setScalar(shoe);
     bootR.scale.setScalar(shoe);
     acornPin.scale.setScalar(pin ? 1 : 0);
+    basketJ.scale.setScalar(basket ? 1 : 0);
     // Level 29: the halo bobs a little and the motes circle the hero.
     halo.position.y=HALO_Y+.014*idle;
     aura.rotation.y=clock*1.3;

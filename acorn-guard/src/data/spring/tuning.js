@@ -24,7 +24,7 @@ export function fromStrength(T, strength) {
 // chapterHpMul of stages 1-16 (--strength --write): each stage's ordinary health at median heads within ±10% of its strength stage's (act 1's four
 // are kept as M2 tuned them; 3.9.0 solves 5-12, but keeps the stages in KEPT_STRENGTH as the balance pass set them; 4.0.0 keeps 1-12 as 3.9.0 wrote
 // them and solves 13-16).
-export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([6.25, 8.55, 14.8, 8.121, 13.112, 9.382, 10.254, 16.714, 9.208, 11.1, 10.684, 10.845, 10.867, 6.592, 6.675, 6.038]) });
+export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([6.25, 8.55, 14.8, 8.121, 13.112, 9.382, 10.254, 16.714, 9.208, 11.1, 10.684, 10.845, 10.678, 6.615, 6.445, 5.811]) });
 // 3.9.0 balance: stage 10 at 92% of its strength stage (11.1, solved 12.075): at 100% its wave 6 (the 고슴도치 대왕's) let hedgehogs and dung
 // beetles into the barn and the good bot lost on gate seeds 1 and 13.
 export const KEPT_STRENGTH = Object.freeze([10]);

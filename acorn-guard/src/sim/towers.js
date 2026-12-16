@@ -15,6 +15,7 @@ import { threatsOf } from './roles.js';
 import { mergeAt, rankOpening, lengthInRange, measurePlacement } from './world.js';
 import { idleAt, mayRest, forestWave } from './forest.js';
 import { builtZoneAt, REFUND } from '../data/forest-year.js';
+import { GEAR, gearAt } from '../data/gear.js';
 
 // A fixture's own ability table wins over the shipped one.
 const abilityTable=c=>c.data.ABILITIES ?? ABILITIES;
@@ -168,7 +169,8 @@ export function auras(c) {
 }
 export function moveHero(c) {
   const h = c.s.hero, x = h.x, z = h.z;
-  const step = c.walkSpeed*DT*(c.s.fever.t ? FEVER.speed : 1);
+  // 4.0.0 바람개비 (data/gear.js): worn, the hero walks GEAR.pinwheel.walk m/s where HERO.speed would be (perks and the fever on top, as before).
+  const step = c.walkSpeed*DT*(c.s.fever.t ? FEVER.speed : 1)*(gearAt(c).pinwheel ? GEAR.pinwheel.walk/HERO.speed : 1);
   const dx = c.mx*step, dz = c.mz*step;
   if (dx || dz) {
     if (walkable(c,x+dx,z+dz)) { h.x += dx; h.z += dz; }

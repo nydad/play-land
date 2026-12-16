@@ -116,7 +116,7 @@ function candidates(c) {
   else if (off && mole) lines.push('두더지 왕이 초소를 들쑤셔요! 가서 쫓아요');
   else if (off && fox) lines.push('서리 여우가 초소를 얼렸어요! 곁에 서서 깨요');
   else if (s.towers.some(t=>t.stunned||t.disabled)) lines.push('초소가 기절했어요! 곁에 가서 깨워요');
-  if (s.bosses.length && !lines.length) lines.push(s.bosses.some(b=>b.type==='bear')?bearRule(s.mode):STORY.bossRule);
+  if (s.bosses.length && !lines.length) lines.push(s.bosses.some(b=>b.type==='bear')?bearRule(s.mode,s):STORY.bossRule);
   if (c.forestHoldAt!=null) lines.push(FOREST_TODO.hold);
   if (resting(c)) lines.push(FOREST_TODO.idle);
   if (!s.towers.length) lines.push('깃발 터 옆에서 카드를 눌러요');

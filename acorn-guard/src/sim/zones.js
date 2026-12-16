@@ -23,7 +23,7 @@
 import { ZONE } from '../data/zones.js';
 import { builtZoneAt, zoneAt } from '../data/forest-year.js';
 import { ENDLESS_MAP, LOGICAL, SITE_BASE, FOREST, forestLayout, plotFrom } from '../data/endless-forest.js';
-import { SPRING_MAPS, THAW_STREAM, SLOTS, dealOf } from '../data/spring/layout.js';
+import { SPRING_MAPS, THAW_STREAM, SLOTS, HEAD_ROAD, dealOf, dealAt, movesOf, MOVES } from '../data/spring/layout.js';
 import { routes, coverage, mix, reachOf, sampleRoute, mergeAt, NOMINAL_REACH, COVERED } from './world.js';
 import { growing, forestWave } from './forest.js';
 
@@ -189,7 +189,9 @@ export function resinSpots(seed, k) {
 export function resinAt(c) {
   // 3.9.0 솔숲: a 2부 stage whose row has `zone: 'resin'` (storyResin), kept on c as the endless table is; the endless branch below is 3.7.0's.
   if (c.rules?.deal && c.s.mode === 'story') {
-    if (c.data.CHAPTERS[c.s.chapter - 1]?.zone !== 'resin') return null;
+    const zone = c.data.CHAPTERS[c.s.chapter - 1]?.zone;
+    if (zone === 'gathering') return gatheringPart(c, 1);
+    if (zone !== 'resin') return null;
     const key = 's' + c.s.chapter;
     if (c.resinK !== key) { c.resinK = key; c.resinTable = storyResin(c.validatingSeed ?? c.s.run.seed, c.s.chapter); }
     return c.resinTable;
@@ -235,7 +237,9 @@ export function storyShallows(runSeed, stage) {
 export function shallowsAt(c) {
   const s = c.s;
   if (c.rules?.deal && s.mode === 'story') {
-    if (c.data.CHAPTERS[s.chapter - 1]?.zone !== 'shallows') return null;
+    const zone = c.data.CHAPTERS[s.chapter - 1]?.zone;
+    if (zone === 'gathering') return gatheringPart(c, 0);
+    if (zone !== 'shallows') return null;
     const key = 's' + s.chapter;
     if (c.shallowsK !== key) { c.shallowsK = key; c.shallowsTable = storyShallows(c.validatingSeed ?? s.run.seed, s.chapter); }
     return c.shallowsTable;
@@ -302,7 +306,9 @@ export function flowerSpots(seed, k) {
 export function flowerAt(c) {
   const s = c.s;
   if (c.rules?.deal && s.mode === 'story') {
-    if (c.data.CHAPTERS[s.chapter - 1]?.zone !== 'flower') return null;
+    const zone = c.data.CHAPTERS[s.chapter - 1]?.zone;
+    if (zone === 'gathering') return gatheringPart(c, 2);
+    if (zone !== 'flower') return null;
     const seed = c.validatingSeed ?? s.run.seed, key = 's' + seed + ':' + s.chapter;  // a new run on the same stage deals anew
     if (c.flowerK !== key) { c.flowerK = key; c.flowerTable = storyFlowers(seed, s.chapter); }
     return c.flowerTable;
@@ -318,9 +324,52 @@ export function bushOf(table, e) {
   for (let i = 0; i < list.length; i += 3) if (e.d >= list[i] && e.d <= list[i + 1]) return list[i + 2];
   return -1;
 }
-// 4.0.0: 풍차 언덕 has no spots (its ground is its burrow moves: data/spring/layout.js MOVES); the gathering ground of stage 16 is track (a)'s
-// (storyGathering; a stub with none until then).
-export const STORY_ZONES = Object.freeze({ shallows: storyShallows, resin: storyResin, flower: storyFlowers, windmill: () => null, gathering: () => null });
+// 4.0.0 봄 잔치 전날 (2부 stage 16, M4-build §3.a.5): the gathering ground, one part of each earlier act's ground, each kept to one road that never
+// moves on the stage (data/spring/layout.js MOVES): the 여울 on road N's head (NW, NWb: both cross the stream) at its crossing, as storyShallows; the
+// 송진 on road W's head at 0.3 + 0.4 × mix(runSeed, stage*8 + 1, ZONE.salt.gather) of its own stretch (mouth to where it first shares the road with
+// another open head), as storyResin; a 꽃 bush on whichever of roads E and S the stage's move leaves (movesOf) at 0.3 + 0.4 × mix(.., stage*8 + 2, ..)
+// of its own, as storyFlowers. The resin's and the bush's stretches are on every head open on any board of the stage (dealAt), so a body on a
+// moved road walks them as the board does. {kind: 'gathering', parts: [shallows, resin, flower]}: pure in (run seed, stage), memoised, frozen.
+const roadHead = (heads, road) => SLOTS.map(slot => heads[slot]).find(id => id && HEAD_ROAD[id] === road) ?? null;
+export function storyGathering(runSeed, stage) {
+  const key = 'g' + (runSeed >>> 0) + ':' + stage;
+  let table = storyMemo.get(key);
+  if (table) return table;
+  const deal = dealOf(runSeed, stage), all = springRoutes[deal.order] ??= routes(SPRING_MAPS[deal.order]), at = {};
+  const boardsOf = [deal, ...movesOf(runSeed, stage).map((_, i) => dealAt(runSeed, stage, MOVES[stage][i]))];
+  const list = [...new Set(boardsOf.flatMap(b => b.openPaths))].map(id => all.get(id)).filter(Boolean);
+  const moved = new Set(movesOf(runSeed, stage).map(m => m.road)), still = ['E', 'S'].find(road => !moved.has(road) && roadHead(deal.heads, road));
+  const slotOf = id => SLOTS.find(slot => deal.heads[slot] === id);
+  // A spot on head `id` at 0.3-0.7 of its own stretch (j: the part's index, the roll's).
+  const own = (id, j) => {
+    const stretch = mergeAt(all, id, deal.openPaths), d = stretch * (0.3 + 0.4 * mix(runSeed, stage * 8 + j, ZONE.salt.gather));
+    sampleRoute(all.get(id), d, at);
+    return Object.freeze({ x: at.x, z: at.z, group: slotOf(id), road: id, d, own: stretch });
+  };
+  const n = roadHead(deal.heads, 'N'), wHead = roadHead(deal.heads, 'W'), w = ZONE.shallows.width / 2;
+  const x = n && streamCrossings(all.get(n).points)[0], band = [], bandPaths = new Map();
+  if (x) {
+    band.push(Object.freeze({ x: x.x, z: x.z, group: slotOf(n), road: n, d: x.d, stream: true }));
+    bandPaths.set(n, Object.freeze([Math.max(0, x.d - w), Math.min(all.get(n).length, x.d + w)]));
+  }
+  const resin = wHead ? [own(wHead, 1)] : [], bush = still ? [own(roadHead(deal.heads, still), 2)] : [], r = ZONE.flower.r;
+  const parts = Object.freeze([
+    Object.freeze({ kind: 'shallows', zone: null, spots: Object.freeze(band), byPath: bandPaths, missing: Object.freeze([]) }),
+    Object.freeze({ kind: 'resin', zone: null, spots: Object.freeze(resin), byPath: bandsOn(list, resin, ZONE.resin.r), missing: Object.freeze([]) }),
+    Object.freeze({ kind: 'flower', zone: null, spots: Object.freeze(bush), byPath: bandsOn(list, bush, r), missing: Object.freeze([]),
+      bushes: bushesOn(list, bush, r), beats: beatsOf(runSeed, stage * 8, bush.length) })]);
+  if (storyMemo.size > 64) storyMemo.clear();
+  storyMemo.set(key, table = Object.freeze({ kind: 'gathering', zone: null, parts }));
+  return table;
+}
+// Part i (0 여울, 1 송진, 2 꽃) of the gathering ground the run plays, kept on c (a new run on the same stage deals anew).
+function gatheringPart(c, i) {
+  const s = c.s, seed = c.validatingSeed ?? s.run.seed, key = 'g' + seed + ':' + s.chapter;
+  if (c.gatherK !== key) { c.gatherK = key; c.gatherTable = storyGathering(seed, s.chapter); }
+  return c.gatherTable.parts[i];
+}
+// 4.0.0: 풍차 언덕 has no spots (its ground is its burrow moves: data/spring/layout.js MOVES).
+export const STORY_ZONES = Object.freeze({ shallows: storyShallows, resin: storyResin, flower: storyFlowers, windmill: () => null, gathering: storyGathering });
 // Is the point d m along road `pathId` in resin? `table` is resinAt's, read once a tick.
 export function resinOn(table, pathId, d) {
   const list = table?.byPath.get(pathId);

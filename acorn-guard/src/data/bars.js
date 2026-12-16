@@ -19,11 +19,17 @@
 // A leaf of the data layer: 1부 never reads it (2부 reads the `story` rows), and tools/freeze-check.mjs leaves it out of the 1부 hash.
 export const BARS = Object.freeze({
   eagle:      Object.freeze({ lines: Object.freeze([2/3, 1/3]), crate: true, story: Object.freeze({ visitLines: Object.freeze([2/3]) }) }),
-  bear:       Object.freeze({ lines: Object.freeze([2/3, 0.3]), crate: true }),        // 0.3 is its enrageAt
+  // 4.0.0 봄 잔치: in 2부 the stage-16 봄곰 breaks at `lines` (three bars) and howls at its first break (sim/enemies.js howl: every other animal
+  // walks × `howl.pace` for `howl.time` s); `story` has no visit lines (the bear never visits). Only 2부 reads `story` (sim/phase.js storyPhases,
+  // and the howl under the same test): 1부 has no bar, endless reads `lines` alone.
+  bear:       Object.freeze({ lines: Object.freeze([2/3, 0.3]), crate: true,  // 0.3 is its enrageAt
+    story: Object.freeze({ visitLines: Object.freeze([]), howl: Object.freeze({ time: 6, pace: 1.2 }) }) }),
   kingbeetle: Object.freeze({ lines: Object.freeze([0.5, 0.25]), crate: false }),      // two of its shell thresholds
   otterking:  Object.freeze({ lines: Object.freeze([2/3, 1/3]), crate: true, story: Object.freeze({ visitLines: Object.freeze([2/3]) }) }),
   // 3.9.0 꽃밭's master (2부 act 3: the stage-11 visit, the stage-12 finale; the endless 꽃밭 seats): its breaks are where it leaps (sim/enemies.js).
   mantis:     Object.freeze({ lines: Object.freeze([2/3, 1/3]), crate: true, story: Object.freeze({ visitLines: Object.freeze([2/3]) }) }),
+  // 4.0.0 풍차 언덕's master (2부 act 4: the stage-14 visit, the stage-15 finale): its charge every 10 / 8 / 6 s by segment (sim/enemies.js stag).
+  stag:       Object.freeze({ lines: Object.freeze([2/3, 1/3]), crate: true, story: Object.freeze({ visitLines: Object.freeze([2/3]) }) }),
 });
 // 3.8.0 2부: a stage's finale leader whose row has `gear` (act 1's stage 4) does not fall when felled: it takes six acorns and swims off, leaving
 // the gear on its spot (view/enemies.js exit, ui/index.js). `e` is a kill event (enemy, boss, decoy); `row` the stage's row.

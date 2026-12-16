@@ -301,6 +301,14 @@ export const SPRING_TEXT = Object.freeze({
   shallows: Object.freeze({ title: '여울', body: '길이 개울을 건너는 얕은 물이에요.', icon: 'jet' }),
 });
 
+// 3.8.0 봄숲 아기 다람쥐 (M2-build §3.b, sim/events.js): the HUD's lines for the lost baby squirrel, 2부 and the endless forest alike.
+export const EVENT_TEXT = Object.freeze({
+  start: Object.freeze(['아기 다람쥐가 길을 잃었어요!', '수비대장이 달려가 데려와요']),
+  card: Object.freeze(['데려왔어요!', '카드 한 장']),
+  pouch: Object.freeze(['데려왔어요!', '도토리 주머니']),
+  lost: '다음엔 먼저 가 봐요',
+});
+
 export const HOWTO = [
   { title: '움직이기', body: '화면을 누른 채 끌거나 방향키로 걸어요. 대장이 가까운 적에게 도토리 부메랑을 던져요.', icon: 'move' },
   { title: '도토리 줍기', body: '떨어진 도토리 곁으로 가면 주머니에 쏙 들어와요. 도토리는 사라지지 않고 더미로 모여요.', icon: 'coin' },

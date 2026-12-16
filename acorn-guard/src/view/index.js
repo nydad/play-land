@@ -763,6 +763,27 @@ export function createView(canvas, options = {}) {
       case 'toadEscape':
         enemies.home(e, s);
         break;
+      // 3.8.0 봄숲 아기 다람쥐 (sim/events.js): it pops up at its spot; brought home, it hops to the hero under a gold '퐁!' with a shower of
+      // stars (the pouch's acorns fall on their own: coinSpawn); left too long, it walks off (view/items.js draws all three).
+      case 'eventStart': {
+        const y = terrain.height(e.x, e.z);
+        fx.ring(e.x, e.z, 1.2, 0xfff1cf, 0.5, 0.8, y + 0.06);
+        fx.burst('star', e.x, y + 0.6, e.z, 6, 0xfff0c0, 1.4);
+        break;
+      }
+      case 'eventSaved': {
+        const y = terrain.height(e.x, e.z);
+        items.squirrelSaved(e, h);
+        fx.sparkles(e.x, y + 0.6, e.z, 10, 2.4, false, 0, true);
+        if (!numbers.pong?.('squirrel', e.x, y + 1.1, e.z, true)) fx.burst('star', e.x, y + 1.1, e.z, 11, 0xffe27a, 2.6, true);
+        village.hop();
+        feel.bump(FEEL.jackpot);
+        if (e.reward === 'pouch') numbers.add('squirrel', e.amount, h.x, terrain.height(h.x, h.z) + 1.6, h.z, 'gold');
+        break;
+      }
+      case 'eventLost':
+        items.squirrelHome(e);
+        break;
       case 'jackpot': {
         // A lucky toad can emit both its rolled tier and its toad tier for the same drop.
         const next = pending[index + 1];

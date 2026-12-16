@@ -1,7 +1,7 @@
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {VISITORS} from '../data/visitors.js';
-import {BOSS_PHASE,CRUNCH,EAGLE_WIND,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice,toadStale} from '../data/text.js';
+import {BOSS_PHASE,CRUNCH,EAGLE_WIND,ENEMY_INTRO,EVENT_TEXT,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice,toadStale} from '../data/text.js';
 import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -715,6 +715,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         toadGone(e);luck.jackpot();enqueue(title,desc,'toad','jackpot',{duration:2600,ttl:5000});haptic(40);break;
       }
       case 'toadEscape':toadGone(e);enqueue(TOAD_TEXT.escape,'','toad','toast',{duration:2200,ttl:6000});break;
+      // 3.8.0 봄숲 아기 다람쥐 (sim/events.js): the edge pin, the minimap blink and its ground ring say where; once it is home or gone, its call is
+      // stale and leaves the queue.
+      case 'eventStart':enqueue(...EVENT_TEXT.start,'squirrel','jackpot',{duration:2600,ttl:6000});haptic(30);break;
+      case 'eventSaved':notices.drop(n=>n.title===EVENT_TEXT.start[0]);enqueue(...EVENT_TEXT[e.reward==='card' ? 'card' : 'pouch'],'squirrel','jackpot',{duration:2400,ttl:5000});haptic(40);break;
+      case 'eventLost':notices.drop(n=>n.title===EVENT_TEXT.start[0]);if(!e.quiet) enqueue(EVENT_TEXT.lost,'','squirrel','toast',{duration:2000,ttl:5000});break;
       // 3.0.9: a crate is an event: the light pillar, the minimap ping and the edge arrow (world.js) say where; the notice says it is there.
       case 'crateDrop':enqueue('보급이 떨어졌어요!','반짝이는 빛기둥으로 달려가요 · '+Math.round(e.ttl ?? K.CRATE.ttl)+'초 안에','crate','jackpot',{duration:2600,ttl:7000});haptic(30);break;
       case 'crateExpire':enqueue('보급이 사라졌어요','다음 보급을 기다려요','crate','toast',{duration:1800});break;

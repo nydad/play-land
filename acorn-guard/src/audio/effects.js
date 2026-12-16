@@ -326,6 +326,12 @@ export const effects = {
     pop(s, 360, 0.1); tune(s, [81, 86, 90, 88, 93], 0.082, { at: 0.05, gain: 0.083, wave: 'sine' });
     (king ? TOAD_KING_BELLS : TOAD_BELLS).forEach((n, i) => bell(s, hz(n), 0.45 + i * 0.07, 0.07));
   },
+  // 3.8.0 봄숲 아기 다람쥐: one quiet call as it is lost, three quick high chirps, the last falling (under the toad's cue).
+  squirrel(s) {
+    s.tone(hz(91), 0.05, 0.034, { to: hz(96), wave: 'sine', attack: 0.008 });
+    s.tone(hz(93), 0.05, 0.034, { to: hz(98), wave: 'sine', attack: 0.008, at: 0.1 });
+    s.tone(hz(95), 0.09, 0.03, { to: hz(88), wave: 'sine', attack: 0.01, at: 0.2 });
+  },
   horn(s) { brass(s, 62, 0, 0.17, 0.12); brass(s, 69, 0.19, 0.34, 0.13); },
   rally(s) { brass(s, 67, 0, 0.12, 0.12); brass(s, 74, 0.14, 0.4, 0.14); },
   logRoll(s, seconds) {

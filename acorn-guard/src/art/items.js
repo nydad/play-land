@@ -100,6 +100,19 @@ function buildProjectile(kind) {
       break;
     case 'acornCoin':
     case 'goldCoin': acorn(p,0,0,0,.131,kind==='goldCoin',true);break;
+    // 3.8.0 봄숲 아기 다람쥐: a baby squirrel sitting up, facing +z, its big pale tail curled over its back; about 0.5 m, under 200 vertices
+    // (the view draws it with the items, instanced).
+    case 'squirrel': {
+      oval(p,'#d98d55',0,.15,0,.11,.13,.12,6,4);
+      oval(p,'#d98d55',0,.31,.05,.095,.085,.09,6,4);
+      oval(p,'#f6e7c8',0,.27,-.15,.075,.17,.085,6,4).rotation.x=-.35;
+      oval(p,'#fff4e0',0,.44,-.09,.06,.06,.065,5,3);
+      for(const s of sides){
+        oval(p,'#b9693c',s*.055,.4,.04,.025,.04,.018,4,2);
+        oval(p,P.eye,s*.038,.33,.125,.017,.02,.014,4,2);
+      }
+      break;
+    }
     default: throw new RangeError('Unknown projectile '+kind);
   }
   return geometryOf(p);

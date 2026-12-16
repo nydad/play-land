@@ -22,4 +22,7 @@ export const BARS = Object.freeze({
   kingbeetle: Object.freeze({ lines: Object.freeze([0.5, 0.25]), crate: false }),      // two of its shell thresholds
   otterking:  Object.freeze({ lines: Object.freeze([2/3, 1/3]), crate: true, story: Object.freeze({ visitLines: Object.freeze([2/3]) }) }),
 });
+// 3.8.0 2부: a stage's finale leader whose row has `gear` (act 1's stage 4) does not fall when felled: it takes six acorns and swims off, leaving
+// the gear on its spot (view/enemies.js exit, ui/index.js). `e` is a kill event (enemy, boss, decoy); `row` the stage's row.
+export const leavesGear = (row, e) => !!row?.gear && !!e.boss && !e.decoy && e.enemy === row.boss;
 export const BREAK = Object.freeze({ endlessFrom: 25, rain: 0.05, drops: 12, minPhase: 6, cue: 1.5, floor: 'big', salt: 0xd4b7 });

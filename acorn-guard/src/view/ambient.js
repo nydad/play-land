@@ -6,12 +6,17 @@ import { WorldLife } from './world-life.js';
 import { MAP } from '../data/map.js';
 import { CLEARINGS, ENDLESS_MAP, clearingAt, plotFrom } from '../data/endless-forest.js';
 import { THAW_STREAM, forestBoard } from '../data/spring/layout.js';
+import { campaignOf } from '../data/campaigns.js';
+import { builtZoneAt } from '../data/forest-year.js';
 
 const TAU = 2*Math.PI;
 const leaves = [0xf6ac26,0xd64423,0xffcf56,0xd96a26];
 const goldLeaves = [0xffd23a,0xf6b823,0xffe27a,0xf0c24a];
 // 3.3.0 winter: the last brown leaves the snow has not buried yet (a few, not the autumn's fall).
 const barePalette = [0x8f6f4a,0xa8825a,0x7a6244,0xb89466];
+// 3.8.0 봄숲 (docs/SEQUEL.md F2 봄 꾸밈): 2부 and the endless 버섯 개울 drop petals (pink, white, a fresh green) in place of the leaves, PETALS of the
+// autumn's count and none on the crowded rung; no orange leaf falls in 2부.
+const petalPalette = [0xf7b6c8,0xffffff,0xb9e07a,0xffd6e0], PETALS = .6;
 const wrap = (v, width) => v - width * Math.floor(v / width + 0.5);
 
 // The clumps a seed sows over a rectangle, [x, z, size, yaw] for each sample `keep` takes. The draws are 3.3.0's meadow's, so the story's seed
@@ -191,8 +196,10 @@ export class Ambient {
     // Wrap in world space, so running under a leaf doesn't drag it with the camera.
     // 3.2.0 풍년: the same leaves turn gold and grow (a recolour and a scale, no new leaf).
     // 3.3.0 seasons: the autumn stages (1-4) let the leaves fall thick; in the snow stages only a few brown ones are left and the snow does the falling.
-    const gold=this.mood?.gold ?? 0, winter=snowing(s), grow=(1+.45*gold)*(winter ? .85 : 1), palette=winter ? barePalette : gold>.5 ? goldLeaves : leaves;
-    const fall=winter ? (crowded ? 6 : 16) : crowded ? 20 : 100;
+    const petals=campaignOf(s)==='spring' || (s.mode==='endless' && builtZoneAt(s.endless?.current)?.id==='brook');
+    const gold=this.mood?.gold ?? 0, winter=snowing(s), grow=(1+.45*gold)*(winter ? .85 : petals ? .8 : 1);
+    const palette=petals ? petalPalette : winter ? barePalette : gold>.5 ? goldLeaves : leaves;
+    const fall=petals ? (crowded ? 0 : 100*PETALS) : winter ? (crowded ? 6 : 16) : crowded ? 20 : 100;
     for (let i=0;i<fall;i++) {
       const phase=i*2.39996, size=.14+.105*(.5+.5*Math.sin(i*47.7));
       const x=focus.x+wrap(i*13.79+t*.98+.58*Math.sin(t*1.7+phase)-focus.x,25);

@@ -17,7 +17,7 @@
 //   gearGain   {id: 'feather'}                      the hero's gear arrives, once a run (the feather pad from k49)
 //   zoneEnter  {zone, year}                         the forest enters a zone (the zone band)
 //   festival   {year}                               the 숲지기 festival's crate falls at the start of k145, 265, ...
-//   bossRetreat {id, type, x, z}                    3.8.0 a 2부 visit's leader dives away at its bar's break (the view's splash, the HUD's line)
+//   bossRetreat {id, enemy, x, z}                   3.8.0 a 2부 visit's leader dives away at its bar's break (the view's splash, the HUD's line)
 //
 // 3.8.0 봄숲 (M2-build §3.a.2): in a 2부 stage (c.rules.bars) a leader whose species has a BARS `story` row has a bar too, from its spawn. A
 // finale breaks at `lines` and every break pays (no minPhase: a story fight has no quick hunt), the second pulling a crate as in the forest; its
@@ -83,12 +83,12 @@ function retreat(c, e) {
   removeEnemy(c, e);
   const at = c.s.enemies.indexOf(e);
   if (at >= 0) c.s.enemies.splice(at, 1);
-  c.emit('bossRetreat', { id: e.id, type: e.type, x: e.x, z: e.z });
+  c.emit('bossRetreat', { id: e.id, enemy: e.type, x: e.x, z: e.z });
 }
 // The bar breaks at its next line (phase becomes 1 or 2), and a paying break pays.
 function breakBar(c, e, row, pay) {
   const phase = e.phase + 1;
-  c.emit('phaseBreak', { id: e.id, enemy: e.type, phase, x: e.x, z: e.z, pay });
+  c.emit('phaseBreak', { id: e.id, enemy: e.type, phase, x: e.x, z: e.z, pay, ...(e.visit && { visit: true }) });
   if (pay) {
     rain(c, e, phase);
     // The rally's wake (sim/combat.js startRally) without its horn: every stopped tower runs again.

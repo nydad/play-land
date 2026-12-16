@@ -85,12 +85,16 @@ const BOSS = {
   curl: 'charge', thorns: 'slam', rain: 'roar',
   // 3.2.0 마지막 질주: the shout as the leader braces and the charge as it sets off.
   brace: 'roar', sprint: 'charge',
+  // 3.8.0 봄숲: the 수달 대장's failed dive (wet).
+  splash: 'splash',
 };
 const STATUS = {
   frozen: 'freeze', stun: 'dizzy', wet: 'drip', revealed: 'peek', rolling: 'rustle', bare: 'flipOver',
   shellBreak: 'shell', enrage: 'roar', burrow: 'burrow', surface: 'surface', fly: 'owl', land: 'hop',
   // 3.5.0 a 고라니 held (winded): its bleat.
   winded: 'bleat',
+  // 3.8.0 the 수달 대장 going under and coming up.
+  dive: 'dive',
 };
 const REST = new Set(['perk', 'chapterIntro', 'chapterClear', 'victory', 'lost']);
 const EMPTY = [];

@@ -11,7 +11,7 @@
 //   phaseBreak {id, enemy, phase: 1|2, x, z, pay}   a leader's bar breaks (sim/phase.js; the view pongs over it)
 //   bossCue    {id, kind: 'wind', path, d0, d1, t}  a master's move shows on its road t s before it lands (the eagle's wind over d0-d1;
 //                                                   3.8.0 kind 'ripple': the 수달 대장's dive over d0-d1)
-//   bossRetreat {id, type, x, z}                    3.8.0 a story visit's leader dives away at its bar's break (sim/phase.js)
+//   bossRetreat {id, enemy, x, z}                   3.8.0 a story visit's leader dives away at its bar's break (sim/phase.js)
 //   gearGain   {id: 'feather'}                      the hero's gear arrives, once a run (the feather pad from k49)
 //   zoneEnter  {zone, year}                         the forest enters a zone (the zone band)
 //   festival   {year}                               the 숲지기 festival's crate falls at the start of k145, 265, ... (`year`: the years kept, 1 at k145)

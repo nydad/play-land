@@ -537,13 +537,36 @@ function swallow(p) {
   }
   sweep(p,'#2a2220',[[0,.345,.34,.035,.028],[0,.335,.43,.004,.004]],5);
 }
+// 3.8.0 봄숲 수달: the weasel's shape stretched long and low, glossy brown with a cream chest and muzzle, small round ears, a dark nose and a broad
+// flat tail. Coarse spheres (≤ 300 vertices: a squad of twelve swims in at once).
+function otter(p) {
+  const fur='#7a4c30', cream='#f1dcb8', low=(c,x,y,z,w,h,d)=>oval(p,c,x,y,z,w,h,d,5,2);
+  sweep(p,fur,[[0,.2,-.42,.13,.08],[0,.15,-.7,.12,.05],[0,.11,-.94,.03,.02]],4);
+  oval(p,fur,0,.25,-.06,.25,.21,.5,7,4);
+  oval(p,cream,0,.22,.27,.18,.15,.16,5,3);
+  oval(p,fur,0,.36,.43,.21,.18,.21,7,4);
+  oval(p,cream,0,.32,.59,.14,.085,.1,5,3);
+  low('#3a2418',0,.36,.69,.045,.035,.035);
+  for(const s of sides) { low(fur,s*.15,.49,.38,.06,.055,.035); low(P.bark,s*.15,.08,.22,.07,.06,.1); low(P.bark,s*.15,.08,-.33,.075,.06,.11); }
+  face(p,.1,.43,.6,.042);
+}
+// 3.8.0 봄숲: the water boots the otter king leaves on its spot at its exit (view/enemies.js), a pair of yellow rubber boots side by side.
+function bootsPickup(p) {
+  for(const s of sides){
+    const x=s*.17;
+    rod(p,'#f0a80c',[x,.08,0],[x,.5,-.02],.1,.11,8);
+    oval(p,'#f0a80c',x,.1,.1,.11,.09,.18,8,4);
+    oval(p,'#5a3d2b',x,.025,.06,.12,.03,.21,8,3);
+    rod(p,'#ffd54a',[x,.48,-.02],[x,.55,-.02],.118,.118,8);
+  }
+}
 // The tree frog's throat sac, a white ball (radius .5, centred at (0,.5,0)) the view tints with the colour of the tower family it last took on.
 function frogSac(p) { oval(p,'#ffffff',0,.5,0,.5,.5,.5,10,5); }
 const models={mouse,weasel,ant,hare,skunk,bat:p=>bat(p,false),bat_down:p=>bat(p,true),soldierAnt:p=>ant(p,true),snail:p=>snail(p,false),snail_cracked:p=>snail(p,true),raccoon,mole,mound,crow,caterpillar,butterfly,glider:p=>glider(p,false),glider_spread:p=>glider(p,true),beetle,hedgehog:p=>hedgehog(p,false),hedgehog_ball:p=>hedgehog(p,true),ladybug,toad,
-  dungBeetle,snowball,worm,waterDeer,badger,treeFrog,frogSac,swallow};
+  dungBeetle,snowball,worm,waterDeer,badger,treeFrog,frogSac,swallow,otter,bootsPickup};
 // Body radii exclude long tails, outstretched wings and digging claws.
 const bodyRadius={hare:.46,skunk:.5,bat:.3,bat_down:.3,mouse:.50,weasel:.53,ant:.31,soldierAnt:.40,snail:.49,snail_cracked:.49,raccoon:.50,mole:.46,mound:.46,crow:.43,caterpillar:.47,butterfly:.32,glider:.44,glider_spread:.44,beetle:.48,hedgehog:.49,hedgehog_ball:.42,ladybug:.36,toad:.47,
-  dungBeetle:.45,snowball:.5,worm:.45,waterDeer:.5,badger:.5,treeFrog:.4,frogSac:.5,swallow:.42};
+  dungBeetle:.45,snowball:.5,worm:.45,waterDeer:.5,badger:.5,treeFrog:.4,frogSac:.5,swallow:.42,otter:.5,bootsPickup:.4};
 function buildEnemyGeometry(type) {
   const p=group();
   if(!Object.hasOwn(models,type)) throw new RangeError('Unknown forest animal '+type);

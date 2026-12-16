@@ -17,7 +17,13 @@ import { springAct } from '../data/spring/chapters.js';
 // and the extra glow sprites of the lamps stay off.
 // 3.7.0 숲의 한 해: the endless forest's built zones have a look too (data/forest-year.js ZONE_PALETTES, keyed 'zone:<id>'), blended like a rule's
 // while the zone is played, and 겨울숲's omen of the epoch adds its rule's look on top. Every other endless wave stays as it was made.
-const ALL = Object.freeze({ ...LOOKS, ...Object.fromEntries(Object.entries(ZONE_PALETTES).map(([id, p]) => ['zone:' + id, p.look])) });
+// 3.8.0 봄숲: 2부's act looks, keyed 'spring:<act>' (target). Act 1 (눈 녹는 개울, docs/SEQUEL.md F2 봄 꾸밈): the ground about 12% greener off the
+// roads (`green`, the ground shader's moodB.y), a light warm sun and a fresh, slightly brighter picture; light and colour only, so a phone pays nothing.
+const SPRING_LOOKS = Object.freeze({
+  'spring:1': Object.freeze({ green: 1, fog: '#e6f3dc', fogAmount: 0.2, hemi: '#fff7e4', hemiGround: '#a9cf8e', hemiAmount: 0.28, sun: '#fff0cf',
+    sunAmount: 0.32, sunI: 1.05, sat: 0.05 }),
+});
+const ALL = Object.freeze({ ...LOOKS, ...Object.fromEntries(Object.entries(ZONE_PALETTES).map(([id, p]) => ['zone:' + id, p.look])), ...SPRING_LOOKS });
 const IDS = Object.keys(ALL);
 // The look's colours as THREE colours, made once.
 const PREPARED = IDS.map(id => {
@@ -114,7 +120,7 @@ export class Mood {
   apply(evening = 0, cold = false) {
     const { scene, lights, post } = this.stage, b = this.base, t = this.tmp, u = this.uniforms, out = this.out;
     t.fog.copy(b.fog); t.sky.copy(b.sky); t.hemi.copy(b.hemi); t.hemiGround.copy(b.hemiGround); t.sun.copy(b.sun);
-    let density = 1, hemiI = 1, sunI = 1, sat = 0, ice = 0, frost = 0, grey = 0, dusk = 0, thaw = 0, drift = 0, fall = 1, gold = 0, lamp = 0;
+    let density = 1, hemiI = 1, sunI = 1, sat = 0, ice = 0, frost = 0, grey = 0, dusk = 0, thaw = 0, drift = 0, fall = 1, gold = 0, lamp = 0, green = 0;
     for (const p of PREPARED) {
       const w = this.weight[p.id];
       if (w <= 0) continue;
@@ -129,7 +135,7 @@ export class Mood {
       ice += w * (look.ice ?? 0); frost += w * (look.frost ?? 0); grey += w * (look.grey ?? 0); dusk += w * (look.dusk ?? 0); thaw += w * (look.thaw ?? 0);
       drift += w * (look.drift ?? 0);
       fall *= 1 + w * ((look.fall ?? 1) - 1);
-      gold += w * (look.gold ?? 0); lamp += w * (look.lamp ?? 0);
+      gold += w * (look.gold ?? 0); lamp += w * (look.lamp ?? 0); green += w * (look.green ?? 0);
     }
     // 3.3.0 the evening: a rule that already darkens the world (the night) takes its share of the hour away, so the two never stack into mud.
     if (evening > 0) {
@@ -148,7 +154,7 @@ export class Mood {
     if (post?.grade) post.grade.saturation = GRADE.saturation + sat;
     // The ground shader: an icy road, a frosty sheen, a cold grey, a violet dusk, a thawed road (the snow thins with it).
     u.moodA.value.set(Math.min(1, ice), Math.min(1, frost), Math.min(1, grey), Math.min(1, dusk));
-    u.moodB.value.set(Math.min(1, thaw), 0);
+    u.moodB.value.set(Math.min(1, thaw), Math.min(1, green));
     u.snow.value = this.terrain.snow * (1 - 0.5 * Math.min(1, thaw));
     out.drift = drift; out.fall = fall; out.gold = Math.min(1, gold); out.lamp = Math.min(1, lamp);
     setEnamelGlow(1 + 0.7 * out.lamp + DAY.lamp * evening);

@@ -6,6 +6,11 @@ import { dealOf } from '../data/spring/layout.js';
 import { levelStartsAt } from '../data/burrows.js';
 import { LEVEL_UP } from '../data/burrow-looks.js';
 import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
+import { leavesGear } from '../data/bars.js';
+// 3.8.0 봄 꾸밈: the barn's mushroom roof (art/village.js mushroomRoof: its cap at y 4.19, 3.16 m across the dome, 2.12 m high) and the four flowers
+// on it, [angle, metres from the middle, size, petal colour] each, set toward the camera's side; every flower has the same yellow heart.
+const ROOF = Object.freeze({ y: 4.19, r: 3.16, rise: 2.12, heart: 0xffcf3a });
+const ROOF_FLOWERS = Object.freeze([0.5, 1.9, 0.34, 0xfff4f8, 1.25, 2.3, 0.3, 0xffb8cf, -0.35, 2.1, 0.32, 0xd9c8ff, 0.95, 1.2, 0.28, 0xf7b6c8]);
 import { LAST_STAND, PAD, STAR } from '../data/constants.js';
 import { TOWERS } from '../data/towers.js';
 import { Assets, RigBatches, towerStarHeight } from './art.js';
@@ -16,7 +21,7 @@ import { Stage } from './renderer.js';
 import { CameraFollow, routesOf, sampleRoute } from './camera.js';
 import { Terrain } from './terrain.js';
 import { Effects, PULSE_TINT } from './effects.js';
-import { Enemies, bearSits } from './enemies.js';
+import { Enemies, bearSits, EXIT } from './enemies.js';
 import { Items, PUFFS } from './items.js';
 import { LogRollPlayback } from './log-roll.js';
 import { Village, RALLY_TINT, RALLY_LIGHT, GUARD_TINT, wardCircles } from './village.js';
@@ -523,8 +528,9 @@ export function createView(canvas, options = {}) {
         break;
       case 'chapterStart': {
         warmChapter(s);
-        // The seated bear belongs to the last stage's victory scene; a stage that goes on never keeps one.
+        // The seated bear belongs to the last stage's victory scene; a stage that goes on never keeps one. 3.8.0: nor the boots a finale left.
         if (s.phase !== 'victory') enemies.dropSeated();
+        enemies.boots.live = false;
         camera.snap = true;
         logPlayback.rolls.clear();
         if ((!load || e.chapter > 1) && s.mode !== 'endless') {
@@ -576,6 +582,14 @@ export function createView(canvas, options = {}) {
           }
           if (e.ability === 'dig' || e.ability === 'surface' || e.ability === 'burrow')
             fx.burst('dust', e.x, 0.2, e.z, 12, 0xc6a57a, 2);
+          // 3.8.0 the 수달 대장 tried to dive while wet: a small splash and '첨벙!' over it (ui/index.js says why, once a fight).
+          if (e.ability === 'splash') {
+            const y = terrain.height(e.x, e.z);
+            fx.ripples(e.x, e.z, 1.4, y + 0.07, 2);
+            fx.burst('drop', e.x, y + 0.5, e.z, 8, EXIT.water, 1.8);
+            const b = enemies.find(e.id);
+            numbers.add('splash' + e.id, 0, e.x, (b?.y ?? 0) + enemies.headHeight(b) + y + 0.2, e.z, 'splash');
+          }
           // v3.1.2: the bear's rage (below 30% health): a red ring and a shake, then it keeps a red glow (enrageGlow).
           if (e.ability === 'enrage') {
             feel.bump(FEEL.bossAbility);
@@ -705,6 +719,8 @@ export function createView(canvas, options = {}) {
           frostPuff(e.x, e.y, e.z);
           break;
         }
+        // 3.8.0 a gear stage's finale does not fall: it takes its acorns and swims off (view/enemies.js EXIT).
+        enemies.exit = s.mode === 'story' && leavesGear(rulesOf(s).data.CHAPTERS[s.chapter - 1], e) ? e.enemy : null;
         // 3.3.0 the hero cheers when a leader falls.
         if (e.boss) {
           village.cheer(2.6);
@@ -717,6 +733,10 @@ export function createView(canvas, options = {}) {
         if (!TRANSFORMS[e.enemy]) enemies.kill(e, bearSits(s));
         break;
       }
+      // 3.8.0 a 2부 visit broke its bar and went home (sim/phase.js retreat): it dives off with a splash (its rig goes with its body).
+      case 'bossRetreat':
+        enemies.splash(e.x, e.z, terrain.height(e.x, e.z));
+        break;
       // 3.7.0 숲의 우두머리: a leader's bar broke (sim/phase.js): '퐁!' over its head, gold over a paid break, white over one that paid nothing
       // (the acorns of a paid one come as coins).
       case 'phaseBreak': {
@@ -934,6 +954,12 @@ export function createView(canvas, options = {}) {
       case 'status': {
         // 3.4.0 홀씨 그물: the seeds puff off a bird as it takes off again.
         if (e.status === 'grounded') { grounded(e); break; }
+        // 3.8.0 the 수달 대장 goes under and comes up: a splash each way.
+        if (e.status === 'dive') {
+          const m = enemies.find(e.id);
+          if (m) { const y = terrain.height(m.x, m.z); fx.ripples(m.x, m.z, 1.6, y + 0.07, 2); fx.burst('drop', m.x, y + 0.4, m.z, e.on ? 10 : 6, EXIT.water, 2); }
+          break;
+        }
         if (!e.on) break;
         const m = enemies.find(e.id) ?? locations.get(e.id);
         if (!m) break;
@@ -1388,6 +1414,20 @@ export function createView(canvas, options = {}) {
       spotLook = null;
     }
     zones.update(s, dt);
+    // 3.8.0 봄 꾸밈: flowers on the barn's mushroom roof in 2부: five petals round a heart, drops of the effects' own layer set in the camera's
+    // plane (no draw call of their own; a sphere looks the same from every side).
+    if (s.mode === 'story' && s.run?.campaign === 'spring') {
+      const b = s.barn, eye = camera.camera, m = eye.matrixWorld.elements;
+      for (let i = 0; i < ROOF_FLOWERS.length; i += 4) {
+        const a = ROOF_FLOWERS[i], r = ROOF_FLOWERS[i + 1], size = ROOF_FLOWERS[i + 2];
+        const x = b.x + r * Math.sin(a), y = ROOF.y + ROOF.rise * Math.sqrt(1 - (r / ROOF.r) ** 2) + 0.1, z = b.z + r * Math.cos(a);
+        for (let k = 0; k < 5; k++) {
+          const u = 0.55 * size * Math.cos(k * 1.2566 + i), v = 0.55 * size * Math.sin(k * 1.2566 + i);
+          fx.pieces.drop.add(billboard(eye, x + u * m[0] + v * m[4], y + u * m[1] + v * m[5], z + u * m[2] + v * m[6], 0.4 * size), ROOF_FLOWERS[i + 3]);
+        }
+        fx.pieces.drop.add(billboard(eye, x + 0.05 * m[8], y + 0.05 * m[9], z + 0.05 * m[10], 0.3 * size), ROOF.heart);
+      }
+    }
     items.update(s, dt, clock, enemies.frustum, logs);
     if (fx.finale) terrain.festival(fx.festivalAge);
     fx.update(s.phase === 'lost' ? realDt : dt, s, camera.point);

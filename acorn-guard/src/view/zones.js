@@ -5,8 +5,14 @@
 // comes to the spot nearest the barn (view/index.js zoneEnter: after k25's look at its new burrow mouth). It also draws the 독수리 대장's wind
 // telegraph (the sim's bossCue): filled mint marks down the stretch behind it for the warning, then a gust of leaves along it. Nothing
 // allocates per frame. View only: nothing reaches the sim.
+// 3.8.0 봄숲 여울 (docs/SEQUEL.md F2, F4): a shallows band (sim/zones.js brookSpots in the endless 버섯 개울, storyShallows on a 2부 stage whose row
+// says zone 'shallows') is a strip of water across the road on the stream, three blue marks along the road with a ripple ring spreading from its
+// middle, or a puddle (one mark, a gloss and the ripple) where an endless band is off the stream; all on the ring layer (fx.mark), at most
+// ZONE.marks bands, placed once a board. '여울' floats over them once a stage or zone, as '송진' does. The 수달 대장's dive cue (bossCue 'ripple')
+// is a row of rings in its blue down the stretch it will swim, then a splash of drops along it.
 import { ZONE } from '../data/zones.js';
-import { resinSpots } from '../sim/zones.js';
+import { resinSpots, brookSpots, storyShallows } from '../sim/zones.js';
+import { CAMPAIGNS, campaignOf } from '../data/campaigns.js';
 import { sampleRoute } from '../sim/world.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
 import { Layer, place } from './instances.js';
@@ -16,7 +22,12 @@ import { stateForestK } from './forest.js';
 // The puddle (deep amber, a light gloss off its middle, a dark `rim`), the cones (pinecone art at `cone` scale, `side` × the spot's radius from
 // its middle, across the road), how high the word floats, and the wind: a filled mark every `step` m, `fade` s after the gust, at most `cues` at once.
 export const ZONE_LOOK = Object.freeze({ amber: 0xb35f12, alpha: 0.8, sheen: 0xffd27a, sheenAlpha: 0.5, rim: 0x6b3a0c, rimAlpha: 0.55, cone: 2.7,
-  side: 0.95, word: 1.4, wind: Object.freeze({ step: 1.1, r: 0.32, alpha: 0.8, fade: 0.5, cues: 4, leaves: 3 }) });
+  side: 0.95, word: 1.4, wind: Object.freeze({ step: 1.1, r: 0.32, alpha: 0.8, fade: 0.5, cues: 4, leaves: 3 }),
+  // 3.8.0 the water: three marks `step` m apart along the road of radius r, the puddle's one of `puddleR`, a ripple ring that spreads to `ripple` m
+  // every `period` s; the dive cue's rings every `step` m of radius `ringR`.
+  water: Object.freeze({ deep: 0x3f9fd0, alpha: 0.55, foam: 0xe6f8ff, foamAlpha: 0.6, puddle: 0x5d95ad, step: 1, r: 0.95, puddleR: 1.25, ripple: 1.4,
+    period: 1.7, ringR: 0.42, drops: 3 }) });
+const SPRING_ROWS = CAMPAIGNS.spring.data.CHAPTERS;
 // The phases a full panel covers the field in (forest.js BEHIND): no puddles then. The word waits for a wave: in the countdown before the zone the
 // camera is looking at the forest's new mouth (view/index.js onForestChange), and the word would be gone before it came back.
 const BEHIND = new Set(['perk', 'chapterIntro', 'chapterClear', 'victory']), TELL = new Set(['wave']);
@@ -37,21 +48,33 @@ export class ZoneMarks {
     this.table = null;
     this.told = null;
     this.seed = this.k = this.asked = null;
-    this.wind = Array.from({ length: ZONE_LOOK.wind.cues }, () => ({ live: false, path: null, d0: 0, d1: 0, t: 0, left: 0, gust: false }));
+    this.wind = Array.from({ length: ZONE_LOOK.wind.cues }, () => ({ live: false, path: null, d0: 0, d1: 0, t: 0, left: 0, gust: false, ripple: false }));
     this.color = leaderLook('eagle').color;
+    // 3.8.0 the shallows bands of the board on show: [x, y, z] of the three points along the road, and whether it is on the stream, a band each.
+    this.bands = new Float32Array(ZONE.marks * 10);
+    this.bandCount = 0;
+    this.clock = 0;
+    this.otter = leaderLook('otterking').color;
   }
   // The resin of the board on show: the sim's wave when there is one (terrain.source.forestK), else the state's. Asked again only when the seed or
   // the wave moves (resinSpots builds a key), so a frame allocates nothing.
+  // 3.8.0: the endless board's 여울 the same way (a zone has one kind), and a 2부 stage's by its row (k is the stage, negative).
   tableOf(s) {
+    if (s.mode === 'story') {
+      if (campaignOf(s) !== 'spring' || SPRING_ROWS[s.chapter - 1]?.zone !== 'shallows') return null;
+      if (s.run.seed !== this.seed || -s.chapter !== this.k) { this.seed = s.run.seed; this.k = -s.chapter; this.asked = storyShallows(this.seed, s.chapter); }
+      return this.asked;
+    }
     if (s.mode !== 'endless' || this.terrain.map !== ENDLESS_MAP) return null;
     const seed = s.run.seed, k = this.terrain.source?.forestK ?? stateForestK(s);
-    if (seed !== this.seed || k !== this.k) { this.seed = seed; this.k = k; this.asked = resinSpots(seed, k); }
+    if (seed !== this.seed || k !== this.k) { this.seed = seed; this.k = k; this.asked = resinSpots(seed, k) ?? brookSpots(seed, k); }
     return this.asked;
   }
   use(table) {
     this.table = table;
-    this.count = 0;
+    this.count = this.bandCount = 0;
     if (!table) return;
+    if (table.kind === 'shallows') { this.useBands(table); return; }
     const routes = this.terrain.routes, r = ZONE.resin.r * ZONE_LOOK.side;
     for (const spot of table.spots) {
       const route = routes.get(spot.road);
@@ -65,19 +88,49 @@ export class ZoneMarks {
       }
     }
   }
-  // A bossCue (sim/enemies.js eagle): the wind's stretch behind the leader, `t` s before it blows.
+  // 3.8.0 the bands' points, once a board: three along the road through each band's middle (one for a puddle), and its kind.
+  useBands(table) {
+    const routes = this.terrain.routes, w = ZONE_LOOK.water;
+    for (const spot of table.spots) {
+      const route = routes.get(spot.road);
+      if (!route || this.bandCount >= ZONE.marks) continue;
+      const i = this.bandCount++ * 10;
+      for (let j = 0; j < 3; j++) {
+        sampleRoute(route, spot.d + (j - 1) * w.step, at);
+        this.bands[i + j * 3] = at.x; this.bands[i + j * 3 + 1] = this.terrain.height(at.x, at.z) + 0.03; this.bands[i + j * 3 + 2] = at.z;
+      }
+      this.bands[i + 9] = spot.stream ? 1 : 0;
+    }
+  }
+  // A bossCue (sim/enemies.js eagle): the wind's stretch behind the leader, `t` s before it blows. 3.8.0: the 수달 대장's dive ('ripple'), the
+  // stretch ahead of it that it will swim.
   cue(e) {
-    if (e.kind !== 'wind') return;
+    if (e.kind !== 'wind' && e.kind !== 'ripple') return;
     let slot = this.wind.find(w => !w.live);
     if (!slot) slot = this.wind.reduce((a, b) => (a.left < b.left ? a : b));
-    Object.assign(slot, { live: true, path: e.path, d0: e.d0, d1: e.d1, t: e.t, left: e.t, gust: false });
+    Object.assign(slot, { live: true, path: e.path, d0: e.d0, d1: e.d1, t: e.t, left: e.t, gust: false, ripple: e.kind === 'ripple' });
+  }
+  // The bands' water each frame: three marks and a spreading ring on the stream, a puddle and its gloss off it.
+  water() {
+    const w = ZONE_LOOK.water, fx = this.fx;
+    for (let b = 0; b < this.bandCount; b++) {
+      const i = b * 10, x = this.bands[i + 3], y = this.bands[i + 4], z = this.bands[i + 5], k = (this.clock / w.period + b * 0.37) % 1;
+      if (this.bands[i + 9]) for (let j = 0; j < 3; j++) fx.mark(this.bands[i + j * 3], this.bands[i + j * 3 + 1], this.bands[i + j * 3 + 2], w.r, w.deep, w.alpha, 0);
+      else {
+        fx.mark(x, y, z, w.puddleR, w.puddle, w.alpha, 0);
+        fx.mark(x - 0.3 * w.puddleR, y + 0.002, z - 0.25 * w.puddleR, 0.3 * w.puddleR, w.foam, w.foamAlpha * 0.7, 0);
+      }
+      fx.mark(x, y + 0.004, z, 0.25 + k * w.ripple, w.foam, w.foamAlpha * (1 - k), 0.86);
+    }
   }
   update(s, dt) {
     const table = this.tableOf(s), fx = this.fx;
     if (table !== this.table) this.use(table);
+    this.clock += dt;
     if (table && !BEHIND.has(s.phase)) {
-      const r = ZONE.resin.r;
-      for (const spot of table.spots) {
+      const r = ZONE.resin.r, shallows = table.kind === 'shallows';
+      if (shallows) this.water();
+      else for (const spot of table.spots) {
         const y = this.terrain.height(spot.x, spot.z) + 0.028;
         fx.mark(spot.x, y, spot.z, r, ZONE_LOOK.amber, ZONE_LOOK.alpha, 0);
         fx.mark(spot.x - 0.35 * r, y + 0.002, spot.z - 0.25 * r, 0.3 * r, ZONE_LOOK.sheen, ZONE_LOOK.sheenAlpha, 0);
@@ -87,12 +140,12 @@ export class ZoneMarks {
         const j = i * 4, k = ZONE_LOOK.cone;
         this.cones.add(place(this.place[j], this.place[j + 1] + 0.12, this.place[j + 2], k, k, k, this.place[j + 3], 1.35));
       }
-      // '송진' once a zone, over each of its spots, the first time the field shows it.
+      // '송진' once a zone, over each of its spots, the first time the field shows it (3.8.0: '여울' over the bands, once a stage or zone).
       if (this.told !== table && TELL.has(s.phase)) {
         this.told = table;
-        for (let i = 0; i < table.spots.length; i++) {
+        for (let i = 0; i < table.spots.length && i < ZONE.marks; i++) {
           const spot = table.spots[i];
-          this.numbers.add(WORD_IDS[i], 0, spot.x, this.terrain.height(spot.x, spot.z) + ZONE_LOOK.word, spot.z, 'resin');
+          this.numbers.add(WORD_IDS[i], 0, spot.x, this.terrain.height(spot.x, spot.z) + ZONE_LOOK.word, spot.z, shallows ? 'shallows' : 'resin');
         }
       }
     }
@@ -106,18 +159,27 @@ export class ZoneMarks {
       cue.left -= dt;
       const route = routes.get(cue.path);
       if (!route || cue.left <= -w.fade) { cue.live = false; continue; }
-      // The warning fills from the leader backward; after the gust the marks fade.
+      // The warning fills from the leader backward; after the gust the marks fade. 3.8.0: a dive's rings fill from the leader forward.
       const fill = cue.left > 0 ? 1 - cue.left / Math.max(0.01, cue.t) : 1, alpha = cue.left > 0 ? w.alpha : w.alpha * (1 + cue.left / w.fade);
-      const from = cue.d1 - (cue.d1 - cue.d0) * fill;
-      for (let d = cue.d1; d >= from; d -= w.step) {
-        sampleRoute(route, d, at);
-        fx.mark(at.x, this.terrain.height(at.x, at.z) + 0.06, at.z, w.r, this.color, alpha, 0);
+      if (cue.ripple) {
+        const to = cue.d0 + (cue.d1 - cue.d0) * fill, water = ZONE_LOOK.water;
+        for (let d = cue.d0; d <= to; d += water.step) {
+          sampleRoute(route, d, at);
+          fx.mark(at.x, this.terrain.height(at.x, at.z) + 0.06, at.z, water.ringR * (1 + 0.25 * Math.sin(this.clock * 9 + d)), this.otter, alpha, 0.72);
+        }
+      } else {
+        const from = cue.d1 - (cue.d1 - cue.d0) * fill;
+        for (let d = cue.d1; d >= from; d -= w.step) {
+          sampleRoute(route, d, at);
+          fx.mark(at.x, this.terrain.height(at.x, at.z) + 0.06, at.z, w.r, this.color, alpha, 0);
+        }
       }
       if (cue.left <= 0 && !cue.gust) {
         cue.gust = true;
         for (let i = 0; i < w.leaves; i++) {
           sampleRoute(route, cue.d0 + (cue.d1 - cue.d0) * (i + 0.5) / w.leaves, at);
-          fx.burst('leaf', at.x, 0.5, at.z, 3, this.color, 2.2);
+          if (cue.ripple) fx.burst('drop', at.x, 0.3, at.z, ZONE_LOOK.water.drops, this.otter, 1.6);
+          else fx.burst('leaf', at.x, 0.5, at.z, 3, this.color, 2.2);
         }
       }
     }
@@ -130,7 +192,7 @@ export class ZoneMarks {
     this.told = null;
     this.table = null;
     this.seed = this.k = this.asked = null;
-    this.count = 0;
+    this.count = this.bandCount = 0;
     for (const cue of this.wind) cue.live = false;
     this.cones.clear();
   }

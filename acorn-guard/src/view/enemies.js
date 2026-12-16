@@ -164,6 +164,10 @@ const quarterTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,
 const HOP_TIME = 0.45;
 // 3.6.0 손맛 한 방: a held fall (kill's `held`) stands at most this many seconds before it falls on its own (its fall was lost with the log's playback).
 export const HELD_MAX = 1.5;
+// 3.8.0 봄숲: a gear stage's finale (data/bars.js leavesGear: act 1's 수달 대장) does not fall. It sits up at once (`sit` s), six acorns arc to it
+// from the barn from `acorns` s, one every `gap` s (fx.zip, view only: no money moves), it dives off at `dive` s with the retreat splash and sinks
+// for `sink` s, and the boots it leaves stand on its spot, bobbing, until the stage changes ((c) flies them to the hero at the clear: bootsAt).
+export const EXIT = Object.freeze({ acorns: 0.6, count: 6, gap: 0.09, dive: 1.2, sink: 0.4, water: 0x8fd4f2, boots: 1.5 });
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
     this.assets = assets;
@@ -203,6 +207,9 @@ export class Enemies {
     this.dead = [];
     this.free = [];
     this.params = {};
+    // 3.8.0 the gear stage's finale type whose kill is an exit (view/index.js sets it from the stage's row), and the boots it left (EXIT).
+    this.exit = null;
+    this.boots = { live: false, x: 0, y: 0, z: 0, age: 0 };
     this.knownBosses = new Set();
     this.clock = 0;
     this.hitClock = 0;
@@ -249,6 +256,7 @@ export class Enemies {
       this.free.push(d);
     }
     this.dead.length = 0;
+    this.boots.live = false;
     this.bosses.clear();
     this.knownBosses.clear();
     this.last.clear();
@@ -588,7 +596,9 @@ export class Enemies {
     }
     const burning = this.burning(e);
     this.batches.sync(rec, sticky ? 0xffc56a : burning ? 0xffb066 : 0xffffff, Math.max(0, 1 - hitAge / FEEL.flash, shimmer) * this.feel.flash);
-    if (e.hidden) this.body(this.model('mound'), place(e.x, ground, e.z, 2.3, 1.4, 2.3, e.yaw));
+    // 3.8.0 a diving 수달 대장 leaves no molehill: drops rise where it swims (view/zones.js drew the stretch before it went under).
+    if (e.diving) { if (dt > 0 && Math.random() < 0.3) this.fx.burst('drop', x, ground + 0.1, z, 1, EXIT.water, 0.7); }
+    else if (e.hidden) this.body(this.model('mound'), place(e.x, ground, e.z, 2.3, 1.4, 2.3, e.yaw));
     if (root.visible && (!e.hidden || e.revealed)) {
       const head = root.position.y + this.headHeight(e) + 0.25;
       if (e.shred > 0 || e.bare > 0) this.shredMark(e, x, head + 0.1, z, 1.6, t);
@@ -855,6 +865,7 @@ export class Enemies {
     for (const id of this.sprays.keys()) if (this.clock - this.sprays.get(id) >= 1) this.sprays.delete(id);
     for (const id of this.sacs.keys()) if (!this.byId.has(id)) this.sacs.delete(id);
     this.updateDead(dt, s.phase === 'victory' ? this.fx.festivalAge : t, s);
+    this.drawBoots(dt);
     this.runners.update(dt > 0 || s.phase === 'lost' ? realDt : 0);
     this.hitClock += realDt;
     const hitDuration = Math.max(FEEL.squashTime, FEEL.flash, FEEL.bossFlinchTime, HIT_TIME);
@@ -899,6 +910,7 @@ export class Enemies {
       if (d.id !== e.id || d.sit) continue;
       if (held || !d.held) return;
       d.held = false;
+      d.exit = !!e.boss && this.exit === e.enemy;
       d.sit = e.boss && final && e.enemy === 'bear';
       d.snow = e.boss && !d.sit && e.enemy === 'bear';
       this.fall(e, d);
@@ -921,6 +933,8 @@ export class Enemies {
     d.age = 0;
     d.big = !!(e.elite || e.boss || (ENEMIES[e.enemy]?.size ?? 0) >= 0.75);
     d.boss = e.boss;
+    d.exit = !held && !!e.boss && this.exit === e.enemy;
+    d.acorns = d.dived = false;
     d.sit = e.boss && final && e.enemy === 'bear';
     d.snow = e.boss && !d.sit && e.enemy === 'bear';
     d.rig = e.boss ? this.takeBoss(e.id, e.enemy) : null;
@@ -944,8 +958,10 @@ export class Enemies {
       this.fx.burst('smoke', d.x, d.y + 0.4, d.z, 5, SNOW, 1.6);
       this.fx.burst('chip', d.x, d.y + 0.4, d.z, 5, 0xffffff, 2);
     }
+    // 3.8.0 the finale's exit (EXIT) keeps the slow beat and has no puff (no coins, ring or paper: it swims off, exitFrame).
     if (e.boss) {
       this.feel.bossDeath();
+      if (d.exit) return;
       this.fx.burst('coin', e.x, e.y + 0.7, e.z, 28, 0xffffff, 4.4);
       this.fx.ring(e.x, e.z, 3.8, 0xffcf70, 0.6);
       this.fx.burst('confetti', e.x, e.y + 1, e.z, 22, 0xffc368, 3.4);
@@ -956,6 +972,46 @@ export class Enemies {
     this.fx.burst('smoke', x, y + 0.5, z, 10, 0xeaf4ff, 2.2);
     this.fx.burst('snow', x, y + 0.7, z, 18, 0xf6fbff, 3);
     this.fx.ring(x, z, 3.2, 0xdff1ff, 0.55, 0.8);
+  }
+  // 3.8.0 a 수달 대장 dives off (a visit's retreat, the finale's exit): a splash of drops, spreading ripples and a blue ring.
+  splash(x, z, y) {
+    this.fx.burst('drop', x, y + 0.6, z, 14, EXIT.water, 2.6);
+    this.fx.ripples(x, z, 2.2, y + 0.07);
+    this.fx.ring(x, z, 2.8, EXIT.water, 0.5, 0.8);
+  }
+  // The finale's exit (EXIT), drawn in updateDead while it lasts: false once it has dived and the boots stand on its spot.
+  exitFrame(d, dt, t, s) {
+    const p = this.params, root = d.rig.rig.root;
+    if (!d.acorns && d.age >= EXIT.acorns) {
+      d.acorns = true;
+      for (let i = 0; i < EXIT.count; i++) this.fx.zip(s.barn.x, 1.2, s.barn.z, d.x + 0.3 * Math.sin(i * 1.7), d.y + 1.6, d.z + 0.3 * Math.cos(i * 1.7), i * EXIT.gap);
+    }
+    if (d.age >= EXIT.dive && !d.dived) {
+      d.dived = true;
+      this.splash(d.x, d.z, d.y);
+      this.boots.x = d.x; this.boots.z = d.z; this.boots.y = d.y; this.boots.live = true; this.boots.age = 0;
+    }
+    const sink = d.dived ? Math.min(1, (d.age - EXIT.dive) / EXIT.sink) : 0;
+    if (sink >= 1) return false;
+    p.speed = 0; p.ability = d.dived ? '' : 'sit'; p.abilityT = 0; p.hpFrac = 1; p.flying = false; p.hitT = 99; p.t = t;
+    // It turns to face the barn while it sits, and goes nose first into the water.
+    root.position.set(d.x, d.y - 2.4 * sink * sink, d.z);
+    root.rotation.set(sink * 0.9, Math.atan2(s.barn.x - d.x, s.barn.z - d.z), 0);
+    root.scale.setScalar(d.scale);
+    d.rig.rig.update(dt, p);
+    this.batches.sync(d.rig);
+    return true;
+  }
+  // The boots the finale left, standing on its spot with a little bob and a glint (until reset: (c)'s share beat takes them to the hero).
+  get bootsAt() { return this.boots.live ? this.boots : null; }
+  drawBoots(dt) {
+    const b = this.boots;
+    if (!b.live) return;
+    b.age += dt;
+    // Full size from its first frame (the clear's card can stop the clock at once), a quarter bigger as it lands.
+    const k = EXIT.boots * (1 + 0.25 * Math.max(0, 1 - b.age / 0.3)), bob = 0.08 * Math.sin(b.age * 3);
+    this.body(this.model('bootsPickup'), place(b.x, b.y + 0.05 + bob, b.z, k, k, k, b.age * 0.6));
+    if (dt > 0 && Math.random() < 0.06) this.fx.burst('star', b.x, b.y + 0.9, b.z, 1, 0xfff1a0, 0.6);
   }
   // A seated bear is the victory scene's: any left from before (a stage that is not the last) goes with its rig.
   dropSeated() {
@@ -1013,6 +1069,13 @@ export class Enemies {
         d.rig.rig.update(dt, p);
         this.batches.sync(d.rig);
         this.dead[n++] = d;
+        continue;
+      }
+      if (d.exit && d.rig) {
+        if (this.exitFrame(d, dt, t, s)) { this.dead[n++] = d; continue; }
+        this.batches.remove(d.rig);
+        d.rig = null;
+        this.free.push(d);
         continue;
       }
       const tumble = d.big ? FEEL.tumbleTime : 0,

@@ -1,7 +1,7 @@
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {VISITORS} from '../data/visitors.js';
-import {BOSS_PHASE,CRUNCH,EAGLE_WIND,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice,toadStale} from '../data/text.js';
+import {BOSS_PHASE,CRUNCH,EAGLE_WIND,OTTER_TEXT,ENEMY_INTRO,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice,toadStale} from '../data/text.js';
 import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -30,6 +30,7 @@ import {makeRecordWatch,storedBest,marksOf,leaderMarkNotice,milestoneNotice,RECO
 import {zoneChips,zoneBand,refundNotice,festivalNotice,yearNotice,yearNoticeDue,YEAR_NOTICE_KEY,ZONE_NOTICE,FESTIVAL_NOTICE,REFUND_NOTICE,YEAR_NOTICE} from './endless.js';
 import {builtZoneAt} from '../data/forest-year.js';
 import {rulesOf,strengthOf} from '../data/campaigns.js';
+import {leavesGear} from '../data/bars.js';
 
 const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 옆에 서 주세요',
@@ -505,7 +506,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     if(id==='plated' && message && ENEMIES[who]) message=tierName(who,state() ? strengthOf(state()) : 1,true)+message.slice(message.indexOf(' · '));
     // 3.5.0 review: a guest's first sighting is its one introduction (it comes as a squad in a crowded wave): ui/notices.js GUEST_INTRO_NOTICE.
     // 3.7.0: so is 솔숲's swallow, gone a few seconds after it comes: its name under '새 친구!' over the rest of its line, with a guest's rank.
-    if(message && id==='swallow') {
+    // 3.8.0: and the 수달 (봄숲 act 1's friend, 버섯 개울's guest), whose squads swim in fast.
+    if(message && (id==='swallow' || id==='otter')) {
       const at=message.indexOf(' · ');
       enqueue('새 친구! '+(at<0 ? message : message.slice(0,at)),at<0 ? '' : message.slice(at+3),id,'intro',GUEST_INTRO_NOTICE);
       return;
@@ -537,6 +539,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   function toadGone(e) {
     if(!state()?.enemies.some(o=>o.slick===true && o.hp>0 && o.id!==e.id)) notices.drop(n=>n.id==='toad' && toadStale(n.title));
   }
+  // 3.8.0 a felled finale that leaves its gear (data/bars.js leavesGear): the stage-4 수달 대장.
+  const exitOf=(live,e)=>leavesGear(rulesOf(live).data.CHAPTERS[live.chapter-1],e);
   // A boss ability's toast holds the next ordinary ability toast back for ABILITY_GAP ms.
   const ABILITY_GAP=6000;
   // 3.6.0: it says what the leader does now, so its fall takes it (leader: notices.js leaderLines).
@@ -653,6 +657,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         } else if(e.ability==='enrage' && id==='bear') {
           // v3.1.2: below 30% health the bear speeds up and calls an ant swarm every 8 seconds (the view glows red).
           bossToast('곰이 화났어요!','개미 떼가 몰려와요 · 곰이 빨라졌어요',id);
+        } else if(e.ability==='splash' && firstTime(e.id,'splash')) {
+          // 3.8.0 the 수달 대장 tried to dive while wet (the view floats '첨벙!'): the first time in a fight, why it could not.
+          bossToast(OTTER_TEXT.splash,OTTER_TEXT.splashLine,id);
         } else if(abilities[e.ability] && (phaseAbilities.has(e.ability) || performance.now()>=nextAbilityToast)) {
           nextAbilityToast=performance.now()+ABILITY_GAP;
           enqueue(e.ability==='roar' && roarWords[id] || abilities[e.ability],'',id,'ability',{leader:id});
@@ -663,7 +670,12 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       }
       // 3.7.0 the bars (sim/phase.js): a break that paid (its acorn rain and the towers' wake) buzzes, and the first of a run says what it gave; one
       // that paid nothing stays quiet (the view's white 퐁 says it broke).
-      case 'phaseBreak':if(live.mode==='endless' && e.pay) {haptic(25);if(told(surprisesSaid,'barBreak')) enqueue('대장 막대가 깨졌어요!','도토리 비가 와요 · 멈춘 초소도 깨어나요',e.enemy,'boss',{duration:2800,ttl:6000});}break;
+      case 'phaseBreak':if(live.mode==='endless' && e.pay) {haptic(25);if(told(surprisesSaid,'barBreak')) enqueue('대장 막대가 깨졌어요!','도토리 비가 와요 · 멈춘 초소도 깨어나요',e.enemy,'boss',{duration:2800,ttl:6000});}
+        // 3.8.0 2부: a finale's first break in the run says what comes next (a visit's one break sends it home: bossRetreat).
+        else if(live.mode==='story' && e.pay) {haptic(25);if(!e.visit && told(surprisesSaid,'storyBreak')) enqueue(...OTTER_TEXT.firstBreak,e.enemy,'boss',{duration:2800,ttl:6000});}
+        break;
+      // 3.8.0 2부 act 1: the visiting 수달 대장 broke its bar and swam home; its row says so and it says it comes back.
+      case 'bossRetreat':bossHud.end(e.id,'retreat');enqueue(OTTER_TEXT.retreat(ENEMIES[e.enemy]?.name ?? ''),'',e.enemy,'boss',{duration:2800,ttl:6000});break;
       case 'spawn':
         disableBook.see(e);
         // 3.1.8: the first crowned elite of each affix, and the first wanted one, are named once.
@@ -743,6 +755,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'kill':
         if(e.boss && !e.decoy) {
           bossHud.end(e.id,'down');
+          // 3.8.0 2부: the finale of a gear stage takes its acorns and leaves its gear (the view's exit: view/enemies.js).
+          if(live.mode==='story' && exitOf(live,e)) enqueue(OTTER_TEXT.exit,'',e.enemy,'boss',{duration:3000,ttl:6000});
           if(!live.bosses.some(b=>b.type===e.enemy)) notices.drop(leaderLines(e.enemy),(n,shown)=>{if(n.once && !shown) surprisesSaid.delete(n.once);});
         }
         break;

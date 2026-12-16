@@ -117,7 +117,8 @@ function makeRace(track) {
 // a moment with a word ("쓰러졌어요", "곳간에 닿았어요"). One leader alone keeps the compact pill in the barn's box; the rows (a list under the band's top) come
 // when there are two, or while a beat shows. The warning card (a stun circle, a burial, a leader coming in) is the top row grown: it names the leader the
 // warning is about, and the rows under it are the others.
-export const LEADER_BEAT = {down:'쓰러졌어요',leak:'곳간에 닿았어요'};
+// 3.8.0: a 2부 visit that broke its bar and went home (sim/phase.js bossRetreat).
+export const LEADER_BEAT = {down:'쓰러졌어요',leak:'곳간에 닿았어요',retreat:'돌아갔어요'};
 // 3.6.0 빠른 사냥: the beat of a leader that fell before the quick line (its leaderMark says quick: hud.quick): "쓰러졌어요 · 빠른 사냥!", in gold.
 export const QUICK_BEAT=LEADER_BEAT.down+' · '+HUNT.quickBeat;
 // How the fight is read: a leader's heat is the share of its health it lost in the last moments (a drop adds to it, `tau` seconds of quiet take most of it

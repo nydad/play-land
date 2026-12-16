@@ -41,14 +41,16 @@ const PALETTES = [
   { lead: { wave: 'sawtooth', lp: 2000, lpFever: 3000, len: 0.3, gain: 0.13, partial: 2, pGain: 0.02, pLen: 0.1 },
     pad: { wave: 'sawtooth', lp: 900, gain: 0.05, attack: 0.2 }, bass: { wave: 'sawtooth', lp: 520, gain: 0.2 },
     arp: { wave: 'triangle', lp: 2400, gain: 0.05, len: 0.45 }, drum: { kick: 165, snare: 1900, hat: 5600 } },
-  // 3.8.0 봄숲 spring1: 2부 act 1 (눈 녹는 개울). A copy of palette 0 for now; track (a) tunes it.
-  { lead: { wave: 'triangle', lp: 1550, lpFever: 2600, len: 0.37, gain: 0.115, partial: 3.98, pGain: 0.028, pLen: 0.06 },
-    pad: { gain: 0.053, attack: 0.18 }, bass: { wave: 'triangle', lp: 570, gain: 0.14 },
-    arp: { wave: 'sine', lp: 0, gain: 0.05, len: 0.6 }, drum: { kick: 151, snare: 1700, hat: 4800 } },
+  // 3.8.0 봄숲 spring1: 2부 act 1 (눈 녹는 개울), the meadow's palette made lighter and quicker: a water-drop lead (a short bright sine with a
+  // glassy third partial that dies at once, like a drop into the brook), a thinner pad and bass, crisper drums, 6% faster (`tempo`).
+  { lead: { wave: 'sine', lp: 4200, lpFever: 5200, len: 0.24, gain: 0.112, attack: 0.002, partial: 3.01, pGain: 0.036, pLen: 0.045 },
+    pad: { gain: 0.042, attack: 0.22 }, bass: { wave: 'triangle', lp: 640, gain: 0.118 },
+    arp: { wave: 'sine', lp: 0, gain: 0.05, len: 0.42 }, drum: { kick: 158, snare: 2100, hat: 6200 }, tempo: 1.06 },
 ].map(p => {
   const lead = p.lead, pad = { wave: undefined, lp: undefined, ...p.pad }, d = p.drum;
   const opts = (wave, lp) => ({ wave, lp, attack: lead.attack });
   return {
+    tempo: p.tempo ?? 1,
     lead: { ...lead, opts: opts(lead.wave, lead.lp), feverOpts: opts(lead.wave, lead.lpFever) },
     pad: { gain: pad.gain, opts: { attack: pad.attack, hold: 0.6, wave: pad.wave, lp: pad.lp },
       swell: { attack: 0.55, hold: 0.7, wave: pad.wave, lp: pad.lp } },
@@ -285,7 +287,7 @@ export function createScore(synth) {
       if (((step - 1 - origin) >> 4) !== bar) due = true;
     }
     while (next < now + 0.12) {
-      beatLength += (60 / chapter.bpm - beatLength) * 0.32;
+      beatLength += (60 / (chapter.bpm * pal.tempo) - beatLength) * 0.32;
       schedule(step++, next);
       next += beatLength / 4;
     }

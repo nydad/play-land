@@ -409,6 +409,12 @@ export const effects = {
   error: s => tune(s, [62, 60], 0.11, { dur: 0.115, gain: 0.085 }),
   rustle: s => s.noise(1150, 0.09, 0.055, { to: 460, attack: 0.019 }),
   drip: s => s.tone(420, 0.07, 0.033, { to: 640 }),
+  // 3.8.0 봄숲 '첨벙': the 수달 대장's dive that failed (it is wet): a soft slap of water and one low bloop, quiet. Its dive and surfacing: a lower bloop.
+  splash(s) {
+    s.noise(1300, 0.12, 0.05, { to: 420, filter: 'lowpass', attack: 0.005 });
+    s.tone(300, 0.09, 0.04, { at: 0.03, to: 170, wave: 'sine' });
+  },
+  dive: s => s.tone(260, 0.14, 0.035, { to: 120, wave: 'sine' }),
   // 3.2.0 the ember patch: three tiny dry ticks of noise, quiet (the burn is a texture under the fight, not a hit).
   crackle(s) {
     s.noise(2700, 0.02, 0.04, { to: 1500, q: 2 });

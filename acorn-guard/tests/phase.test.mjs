@@ -24,6 +24,8 @@ import { AFFIX, SALT } from '../src/data/omens.js';
 import { VISIT_SALT } from '../src/data/visitors.js';
 import { ROAD_SHUFFLE } from '../src/data/roads.js';
 import { breakLines, makeBossHud, phaseLines } from '../src/ui/boss-hud.js';
+import { complete } from '../src/sim/waves.js';
+import { CAMPAIGNS } from '../src/data/campaigns.js';
 
 const OFF = ENDLESS.offset;
 // The sim's private context in the endless forest (createSim's practice hook), standing at endless wave k (the slot reads the wave the run is at).
@@ -451,4 +453,86 @@ test('3.7.0 the HUD draws a barred leader\'s break lines in cream, in place of t
   assert.match(view, /case 'phaseBreak': \{[^}]*numbers\.pong\(e\.id, e\.x, [^;]*, e\.z, e\.pay === true\);/);
   const audio = readFileSync(new URL('../src/audio/index.js', import.meta.url), 'utf8');
   assert.match(audio, /case 'phaseBreak': if \(e\.pay\) play\('goldDrop', e, 5\); break;/);
+});
+
+// ---- 3.8.0 봄숲 (M2-build §3.a.2): the 2부 bars. ----
+// The sim's context on a 2부 run standing at stage `stage` in its wave phase, and a leader of the stage's wave `index` (1-based; the last is the
+// finale) on the first open road, alone in its wave: the wave's record runs, done spawning, with only it alive.
+function spring(stage) {
+  let c = null;
+  createSim({ seed: 1, campaign: 'spring', practice: true }, ctx => { c = ctx; });
+  c.s.chapter = stage; c.s.phase = 'wave';
+  c.events.length = 0;
+  return c;
+}
+function springLeader(c, index) {
+  const W = c.data.WAVES, wave = W.slice(0, c.s.chapter - 1).reduce((n, w) => n + w.length, 0) + index;
+  const row = { globalIndex: wave, spawning: false, alive: 0, pendingSpawns: 0, mod: null };
+  c.waveById.set(wave, row); c.s.wave.running.push(row); c.s.wave.latestIndex = wave - 1; c.s.wave.latest = wave;
+  const e = spawn(c, 'otterking', c.s.openPaths[0], wave);
+  c.events.length = 0;
+  return { e, row };
+}
+
+test('3.8.0 2부: the stage-4 수달 대장 (its finale) breaks at 2/3 and 1/3, every break pays, and the second pulls a crate, a big one at least', () => {
+  const c = spring(4), { e } = springLeader(c, c.data.WAVES[3].length);
+  assert.equal(c.rules.bars, true);
+  run(c, 1);
+  assert.deepEqual([e.bar, e.visit, c.mob.get(e).hud.bar], [true, false, 'otterking']);
+  // No minPhase in a story fight: a break 1 s in pays.
+  cut(c, e, 0.6);
+  const first = of(c, 'phaseBreak');
+  assert.deepEqual(first.map(v => [v.phase, v.pay, v.visit ?? false]), [[1, true, false]]);
+  assert.equal(of(c, 'crateDrop').length, 0);
+  run(c, 1); cut(c, e, 0.3);
+  assert.deepEqual(of(c, 'phaseBreak').map(v => v.phase), [1, 2]);
+  assert.equal(of(c, 'crateDrop').length, 1, 'the second break pulls a crate');
+  assert.equal(c.s.crates.at(-1).floor, 'big');
+  // A finale plays on: still on the field, its moves at the segment's cadence.
+  assert.ok(c.s.enemies.includes(e) && e.hp > 0);
+  assert.equal(beatOf(c, e), 2);
+  assert.equal(of(c, 'bossRetreat').length, 0);
+});
+
+test('3.8.0 2부: the stage-3 visit breaks once at 2/3 and dives home that tick: no bounty, no kill, no bite, its wave still ends cleanly', () => {
+  const c = spring(3), { e, row } = springLeader(c, 1), s = c.s;
+  assert.equal(row.alive, 1);
+  run(c, 1);
+  assert.deepEqual([e.bar, e.visit, c.mob.get(e).hud.bar], [true, true, 'otterking/visit']);
+  assert.equal(beatOf(c, e), 1, 'a visit keeps the normal cadence');
+  const money = s.money, kills = s.stats.kills, barn = s.barn.hp, bosses = s.bosses.length;
+  // A tick with no other death: the cut and the bars alone.
+  cut(c, e, 0.6);
+  const breaks = of(c, 'phaseBreak');
+  assert.deepEqual(breaks.map(v => [v.phase, v.pay, v.visit]), [[1, true, true]]);
+  assert.equal(of(c, 'crateDrop').length, 0, 'a visit pulls no crate');
+  const gone = of(c, 'bossRetreat');
+  assert.deepEqual(gone, [{ type: 'bossRetreat', id: e.id, enemy: 'otterking', x: e.x, z: e.z }]);
+  assert.ok(!s.enemies.includes(e), 'gone from the field that tick');
+  assert.equal(s.bosses.length, bosses - 1, 'its HUD record goes');
+  assert.equal(c.enemyById.get(e.id), undefined);
+  assert.equal(row.alive, 0);
+  assert.deepEqual([s.money, s.stats.kills, s.barn.hp], [money, kills, barn], 'no bounty, no kill, no bite (its rain lies on the ground)');
+  assert.equal(of(c, 'kill').length + of(c, 'bossLeak').length, 0);
+  // The wave ends as if it had died: complete() clears its record and pays the clear bonus.
+  complete(c);
+  assert.equal(of(c, 'waveClear').length, 1);
+  assert.equal(s.wave.running.includes(row), false);
+  // Ticking on: nothing breaks again.
+  run(c, 1);
+  assert.equal(of(c, 'phaseBreak').length, 1);
+});
+
+test('3.8.0 1부 leaders have no bar: the winter story\'s rules carry none, so a 수달 대장 or a bear there is never barred', () => {
+  assert.ok(!CAMPAIGNS.winter.bars && CAMPAIGNS.spring.bars);
+  let c = null;
+  createSim({ seed: 1, practice: true }, ctx => { c = ctx; });
+  c.events.length = 0;
+  for (const type of ['otterking', 'bear', 'eagle']) {
+    if (!c.waveById.has(40)) c.waveById.set(40, { globalIndex: 40, alive: 0, mod: null });
+    const e = spawn(c, type, c.s.openPaths[0], 40);
+    run(c, 7); cut(c, e, 0.01);
+    assert.deepEqual([e.bar, e.visit], [undefined, undefined], type);
+  }
+  assert.equal(of(c, 'phaseBreak').length + of(c, 'bossRetreat').length, 0);
 });

@@ -25,6 +25,7 @@ import { PERK_STATS } from '../src/sim/perks.js';
 import { ZONE } from '../src/data/zones.js';
 import { YEAR, isBuilt } from '../src/data/forest-year.js';
 import { resinSpots, SPOT_GROUPS } from '../src/sim/zones.js';
+import { checkSpring, report as springReport, writeLegal, writeStream, writeStrength, writeGifts } from './spring-data.mjs';
 
 // Only the snapshot gate reconstructs opening boards; it never advances combat.
 // Animals no wave places: the gold toad, what a transforming animal leaves behind and the visitors (3.3.0: sim/visitors.js brings each in as a squad
@@ -968,10 +969,21 @@ export function checkZoneSpots(board = ENDLESS_MAP, { seeds = FOREST_SEEDS, year
 export function validateData() {
   return [...checkMap(), ...checkChapters(), ...checkWaves(), ...checkPressure(), ...checkPerks(), ...checkText(), ...checkTuning(),
     ...checkRoles(), ...checkConstants(), ...checkEfficiency(), ...checkWinter(), ...checkVisitors(), ...checkGuestText(), ...checkDigSpots(), ...checkEndlessForest(),
-    ...checkZoneSpots(), ...['speedMul','returnBossSpeed','ultCost'].filter(key=>TUNING[key]?.length!==CHAPTERS.length).map(key=>'campaign tuning '+key)];
+    ...checkZoneSpots(), ...['speedMul','returnBossSpeed','ultCost'].filter(key=>TUNING[key]?.length!==CHAPTERS.length).map(key=>'campaign tuning '+key),
+    // 3.8.0 봄숲: 2부's boards, deals, stream, strength and gifts (tools/spring-data.mjs).
+    ...checkSpring()];
 }
+// 3.8.0 봄숲: --spring-legal, --stream, --strength and --gifts print their counts; with --write each rewrites its table in src/data/spring/ (then the
+// checks run on a fresh process: rerun without --write).
+const SPRING_FLAGS = { 'spring-legal': writeLegal, stream: writeStream, strength: writeStrength, gifts: writeGifts };
+const springFlags = Object.keys(SPRING_FLAGS).filter(flag => process.argv.includes('--' + flag));
 
-if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href && springFlags.length) {
+  for (const flag of springFlags) {
+    springReport(flag);
+    if (process.argv.includes('--write')) { SPRING_FLAGS[flag](); console.log('wrote the ' + flag + ' table (rerun validate-data to check it)'); }
+  }
+} else if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const errors=validateData(), rows=waveBudgets();
   console.log('Map: %d plots, %d lanes, %d baskets, %d props. Content: %d chapters, %d waves, %d cards.',
     MAP.plots.length,MAP.paths.length,MAP.crateSpots.length,MAP.decor.length,CHAPTERS.length,rows.length,PERKS.length);

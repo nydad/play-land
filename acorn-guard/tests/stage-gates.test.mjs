@@ -75,6 +75,8 @@ export const ALLOWED = [
   ['src/ui/index.js', 'case \'ultReady\':if(live.chapter>=K.SKILL_CHAPTER.ult) toast(\'불 통나무를 쓸 수 있어요\');break;'],
   // 3.8.0 (c) the boots' share beat: 2부 only (campaignOf), the stage-4 clear that brings them (GEAR.boots.storyAfter; gearAt's story branch)
   ['src/view/index.js', 'if (campaignOf(s) === \'spring\' && e.chapter === GEAR.boots.storyAfter) village.bootsHeld = true;'],
+  // 3.9.0 (a) the feather's share beat the same way: 2부 only, the stage-8 clear (GEAR.feather.storyAfter)
+  ['src/view/index.js', 'if (campaignOf(s) === \'spring\' && e.chapter === GEAR.feather.storyAfter) village.featherHeld = true;'],
 ];
 const files = dir => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.js') ? [join(dir, e.name)] : []);
 

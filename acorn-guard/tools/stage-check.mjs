@@ -15,6 +15,13 @@ import { ENEMIES } from '../src/data/enemies.js';
 import { TARGETS, fullCampaignMinutes, lazyPass, carryPass, mustClear, pressureLow, densityPass, barnPass, durationPass, goodClearsOk, goodBarnOk, lateSummary, SPIKE_STAGE, SPIKE_AT, killWeight } from './targets.mjs';
 import { AUTHORED_STAGES, STORY_STAGES, isLate } from '../src/data/late.js';
 import { STAGE_END, bump, decide, median, parseRange, runJobs, serveJobs } from './fun-metrics.mjs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { springDigest } from './stage-digest.mjs';
+import { TARGETS_SPRING, GATE_SEEDS, springBarnPass, springKillsPass, windowText } from './targets-spring.mjs';
+import { boardFile } from './spring-boards.mjs';
+import { CAMPAIGNS } from '../src/data/campaigns.js';
+import { SPRING_STRENGTH } from '../src/data/spring/standin.js';
 
 // A four-second lull begins after a kill crest and must end with another
 // scheduled group entering the field. Opening walks and the tail of a stage do not qualify.
@@ -43,12 +50,14 @@ const roundBites=bites=>Object.fromEntries(Object.entries(bites).map(([k,v])=>[k
 export const boardOptions=(seed,profile)=>({seed,skill:profile==='carry' ? 'lazy' : profile,manualUpgrade:true,nearTowers:true,holdIntro:true,
   data:{jackpots:profile!=='good'}});
 
-function sample({stage,seed,profile,save,keepNext}) {
+function sample({stage,seed,profile,save,keepNext,digest}) {
   const options=boardOptions(seed,profile);
   const sim=save ? createSim({...options,save}) : practiceSim(stage,options);
   if (sim.state.chapter!==stage) throw Error('Unexpected carry checkpoint');
   const opening=sim.save(), openingIncome=opening.checkpoints.wave.income;
-  const inputHash=stageDigest(stage,seed,opening,WAVES,TUNING);
+  // 3.8.0 봄숲: a 2부 sample (`digest`: its board file's 2부 data digest) binds that digest, the stage, the seed and its opening.
+  const inputHash=digest ? createHash('sha256').update(JSON.stringify({digest,stage,seed,run:opening.run,opening:opening.checkpoints.wave})).digest('hex') :
+    stageDigest(stage,seed,opening,WAVES,TUNING);
   const openingJackpots=sim.state.towers.reduce((sum,t)=>sum+[t.levelRoll,...t.starUps].filter(r=>r?.jackpot).length,0);
   const meter=collectionMeter();
   const s=sim.state, bot=createBot(sim,{seed,skill:options.skill});
@@ -145,7 +154,81 @@ export function snapshotOf(rows) {
   return measurements;
 }
 
+// 3.8.0 봄숲 (M2-build §3.7 item 3): --campaign=spring --snap starts each 2부 stage from the good bot's own run (tools/spring-boards/<seed>.json,
+// not practiceSim) and judges the normal samples by targets-spring.mjs. It refuses a board file whose 2부 data digest is not the current one
+// (rerun spring-boards --write after every tuning step) and one written with jackpots (unless --jackpot-boards: a look, never the gate). The 1부
+// path below is unchanged; freeze-check proves it.
+const SPRING=CAMPAIGNS.spring;
+function springBoards(seeds,jackpotBoards) {
+  const digest=springDigest();
+  return new Map(seeds.map(seed=>{
+    const file=boardFile(seed);
+    if (!existsSync(file)) throw Error('No board file for seed '+seed+': run node tools/spring-boards.mjs --write');
+    const board=JSON.parse(readFileSync(file,'utf8'));
+    if (board.digest!==digest) throw Error('Board file of seed '+seed+' is stale (digest '+board.digest.slice(0,12)+', data '+digest.slice(0,12)+'): rerun spring-boards --write');
+    if (board.jackpots && !jackpotBoards) throw Error('Board file of seed '+seed+' was written with jackpots: rerun spring-boards --write (or pass --jackpot-boards for a look)');
+    return [seed,board];
+  }));
+}
+// The 1부 strength stage's leader leaks (tools/stage-snapshots.json, normal samples): [seed, {species: bite}].
+function winterLeaderLeaks(stage) {
+  const k=SPRING_STRENGTH[stage-1], rows=JSON.parse(readFileSync(new URL('./stage-snapshots.json',import.meta.url),'utf8'));
+  return rows.filter(r=>r.stage===k).map(r=>[r.seed,Object.fromEntries(Object.entries(r.bites ?? {}).filter(([id])=>ENEMIES[id]?.boss))]);
+}
+const leaderText=bites=>Object.entries(bites).map(([id,b])=>id+' '+b).join('+') || '-';
+async function springSnap(opts) {
+  const profiles=(opts.profiles ?? 'normal,good,lazy').split(',');
+  const seeds=opts.seeds ? opts.seeds.split(',').map(Number) : [...GATE_SEEDS];
+  if (profiles.some(p=>!['normal','good','lazy'].includes(p)) || seeds.some(n=>!Number.isSafeInteger(n) || n<1))
+    throw Error('node tools/stage-check.mjs --campaign=spring --snap [--profiles=normal,good,lazy] [--seeds=1,2,3,4,5,13] [--jackpot-boards] [--json=file] [--record]');
+  const boards=springBoards(seeds,'jackpot-boards' in opts), stages=Array.from({length:SPRING.built},(_,i)=>i+1);
+  const jobs=seeds.flatMap(seed=>stages.flatMap(stage=>profiles.map(profile=>({stage,seed,profile,save:boards.get(seed).boards[stage],digest:boards.get(seed).digest}))));
+  const rows=await runJobs(new URL(import.meta.url),jobs,{stage:true},WORKERS);
+  for (const r of rows) r.order=boards.get(r.seed).order;
+  if (opts.json) writeFileSync(opts.json,JSON.stringify(rows,null,2));
+  const report=[];
+  for (const stage of stages) for (const profile of profiles) {
+    const group=rows.filter(r=>r.stage===stage && r.profile===profile);
+    const mid=k=>median(group.map(r=>r[k])), show=n=>Number(n.toFixed(2)), clears=group.filter(r=>r.cleared).length;
+    const barn=mid('barn'), killsMin=mid('killsMin');
+    const pass=profile==='normal' ? clears===group.length && springBarnPass(stage,barn) && springKillsPass(stage,killsMin) :
+      profile==='good' ? clears===group.length : null;
+    report.push({stage,profile,clears:clears+'/'+group.length,barn:show(barn),window:profile==='normal' ? windowText(stage) : '',killsMin:show(killsMin),
+      floor:profile==='normal' ? TARGETS_SPRING[stage-1].killsMin : '',minutes:show(mid('minutes')),peak:Math.max(...group.map(r=>r.peak)),
+      result:pass===null ? 'report' : pass ? 'PASS' : 'MISS'});
+  }
+  console.table(report);
+  const normal=rows.filter(r=>r.profile==='normal');
+  if (normal.length) {
+    const byOrder=order=>median(normal.filter(r=>r.stage===2 && r.order===order).map(r=>r.barn));
+    const ew=byOrder('ew'), we=byOrder('we'), both=[ew,we].every(Number.isFinite);
+    const each=both && springBarnPass(2,ew) && springBarnPass(2,we) && Math.abs(ew-we)<=8;
+    console.log('Stage 2 normal median barn per order: ew',ew ?? 'n/a','we',we ?? 'n/a',both ? '(within 8: '+(Math.abs(ew-we)<=8 ? 'yes' : 'no')+')' : '',each ? 'PASS' : 'MISS');
+    const s2=median(normal.filter(r=>r.stage===2).map(r=>r.barn)), s3=median(normal.filter(r=>r.stage===3).map(r=>r.barn));
+    console.log('Stage 2 median barn',s2,'>= stage 3 median',s3,s2>=s3 ? 'PASS' : 'MISS');
+    if (!each || !(s2>=s3)) process.exitCode=1;
+    for (const stage of stages) {
+      const spring=normal.filter(r=>r.stage===stage).map(r=>'s'+r.seed+' '+leaderText(Object.fromEntries(Object.entries(r.bites).filter(([id])=>ENEMIES[id]?.boss))));
+      const winter=winterLeaderLeaks(stage).map(([seed,b])=>'s'+seed+' '+leaderText(b));
+      console.log('Leader leaks, stage '+stage+' (normal): 2부 '+spring.join(', ')+' | 1부 stage '+SPRING_STRENGTH[stage-1]+' '+winter.join(', '));
+    }
+  }
+  if (report.some(r=>r.result==='MISS')) process.exitCode=1;
+  if ('record' in opts) {
+    if ('jackpot-boards' in opts || opts.seeds || !['normal','good','lazy'].every(p=>profiles.includes(p))) throw Error('--record needs the gate seeds, jackpot-free boards and all three profiles');
+    if (process.exitCode) throw Error('Spring windows failed; recording cancelled');
+    const measurements=rows.map(({nextOpening,...r})=>({...r,bites:roundBites(r.bites)}));
+    writeFileSync(new URL('./stage-snapshots-spring.json',import.meta.url),JSON.stringify({digest:springDigest(),seeds,rows:measurements},null,2)+'\n');
+    console.log('wrote tools/stage-snapshots-spring.json');
+  }
+}
+
 if (!isMainThread && workerData?.stage) serveJobs(sample);
+else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url && process.argv.includes('--campaign=spring')) {
+  const opts=Object.fromEntries(process.argv.slice(2).map(a=>a.replace(/^--/,'').split('=')));
+  if (!('snap' in opts)) throw Error('node tools/stage-check.mjs --campaign=spring --snap ...');
+  await springSnap(opts);
+}
 else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   const opts=Object.fromEntries(process.argv.slice(2).map(a=>a.replace(/^--/,'').split('=')));
   const usage='node tools/stage-check.mjs --snap [--chapters=1-20 | --until=20] [--profiles=normal,good,lazy,carry] [--from=1] [--seeds=2] [--json=file] [--record]';

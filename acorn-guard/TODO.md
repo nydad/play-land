@@ -30,6 +30,21 @@ v3.1.0(2026-12-01)에서 PT-18–PT-34를 모두 반영했다. 끝낸 항목은 
 
 - [ ] Firebase 두 곳(허브 `play-land.web.app`, 단독판 `acorn-defense.web.app`)은 로그인한 PC에서 올린다. 명령은 [DEPLOY.md](docs/DEPLOY.md).
 - [ ] 3.7.0 '숲의 한 해': Firebase 두 곳에 3.7.0을 올린다. 로그인한 PC에서 `v3.7.0` 커밋으로, 허브는 `cd hub && npm run site && npm test` 뒤 저장소 뿌리에서 `firebase deploy --only hosting --project nydad-labs`(사이트 `play-land`, `site-dist/`), 단독판은 `cd acorn-guard && npm test && npm run build && node tests/smoke.mjs` 뒤 `firebase deploy --only hosting:acorn-defense --project nydad-labs`. 올린 뒤 두 주소의 제목 화면이 v3.7.0인지, 콘솔 에러가 없는지 본다. GitHub Pages·두 APK·릴리스 v3.7.0은 이 상자에서 올린다([DEPLOY.md](docs/DEPLOY.md) Android 앱 빌드).
+- [ ] 3.8.0 '봄숲 이야기 1막 · 눈 녹는 개울': Firebase 두 곳에 3.8.0을 올린다. 로그인한 PC에서 `v3.8.0` 커밋으로, 허브는 `cd hub && npm run site && npm test` 뒤 저장소 뿌리에서 `firebase deploy --only hosting --project nydad-labs`(사이트 `play-land`, `site-dist/`), 단독판은 `cd acorn-guard && npm test && npm run build && node tests/smoke.mjs` 뒤 `firebase deploy --only hosting:acorn-defense --project nydad-labs`. 올린 뒤 두 주소의 제목 화면이 v3.8.0이고 맨 위에 '봄숲 이야기'가 있는지, 콘솔 에러가 없는지 본다. GitHub Pages·두 APK·릴리스 v3.8.0은 이 상자에서 올린다.
+
+3.8.0을 서둘러 내며 미룬 것과 열린 물음(검수를 줄여 냈다. 하나씩 닫거나 3.9.0 지시서로 옮긴다):
+
+- [ ] 깊은 숲의 쉬움 막이([TESTING](docs/TESTING.md) 3.8.0 게이트 10)를 3.8.0에서 돌리지 않았다. 3.7.0은 121 시작 넷(s1·s2·s4·s6)과 130 시작 셋(s3·s4·s6)이 170웨이브에 서 있었다. 3.8.0이 이보다 많으면 2부가 끝없는 숲에 더한 손잡이(물장화의 시작 웨이브와 세기, 버섯 개울 우두머리의 자리와 체력, 끝없는 숲 여울의 세기)만 고친다. 1부 자료와 M1의 줄은 건드리지 않는다.
+- [ ] 2부 관리자 판과 2부 5스테이지 얼림 픽스처(M2 지시서 §6.4–6.5)는 3.9.0으로 미뤘다. 3.9.0이 스테이지 5를 지을 때 1막 줄이 바뀌지 않았는지 이 픽스처로 본다.
+- [ ] 수비대장 XP 핀(`src/data/spring/tuning.js`의 `XP_PINS`)이 비어 있으면 `node tools/validate-data.mjs --xp-pins --write`로 쓴다. 3.9.0이 1막 줄을 바꾸기 전에 써야 3.8.0 저장의 레벨이 그대로 남는다.
+- [ ] 끝없는 숲 버섯 개울에는 개울을 그리지 않는다(여울 띠만 있다). 2부 판에는 그린다.
+- [ ] 녹는 개울의 동쪽 `En` 굴 건널목은 4.5 m 안에 터가 없다(가장 가까운 E1이 6.0 m, `tools/spring-data.mjs`의 `STREAM_EXEMPT`). 여울 곁에 분수를 둘 자리가 먼 굴이다.
+- [ ] 스테이지 2 선물은 도구가 맞춘 값(지금 `SPRING_GIFTS[2]`)이라 지시서가 예상한 4 500–5 000보다 크다. 상한을 두지 않은 소유자 기본값이다.
+- [ ] 버섯 개울(97–120웨이브)에서 새는 적이 3.7.0보다 늘었다. 끝없는 숲 띠(게이트 9) 안이면 두고, 사람 판이 힘들면 개울 우두머리 체력부터 본다.
+- [ ] 게이트 12의 나머지 스크린샷 장면(이야기 카드, 여울의 수달, 다람쥐, 수달 대장 막대, 4스테이지 나눔 장면과 결과, 물장화를 신은 수비대장, 버섯 개울 띠)을 `shot-game --save`로 찍지 못했으면 찍는다. 모델 갤러리의 물장화·핀도 찍는다.
+- [ ] 지시서 §9의 'SEQUEL과 다르게 한 것'(스테이지 2 선물, 게이트 씨앗 여섯, 스테이지 2·4 창, 1막 대장 체력, 방문의 잠수 시계, 개울을 땅 마스크에 그림, 뼈 상한 37 등)을 [SEQUEL](docs/SEQUEL.md) 본문에 옮긴다.
+- [ ] 소유자 기본값: 수달 대장이 샌 판도 4스테이지를 깨면 물장화를 준다(나눔 장면만 빠진다). 3.9.0 스테이지 5가 물장화를 전제한다.
+- [ ] 열린 물음: 끝없는 숲에서 웨이브마다 우두머리 하나만 두는 규칙을 2년째부터도 둘지. 스테이지 1–4의 PT-31 대리 줄(지거나, 4스테이지 곳간 40 이하, 수달 대장을 못 잡음)이 맞는 기준인지는 M3에서 온전한 줄로 바꾼다.
 
 ## 남긴 코드와 이유
 

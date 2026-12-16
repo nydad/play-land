@@ -11,6 +11,7 @@ import { BURROW_GROWTH } from '../data/burrows.js';
 import { MOUTH_CLEAR } from '../data/burrow-looks.js';
 import { ROAD_TINTS } from '../data/road-cues.js';
 import { sampleRoute } from '../sim/world.js';
+import { springLayout } from '../data/spring/layout.js';
 
 // A lane front past every texel (g runs 0 at a road's burrow to 1 at the barn door): terrain.js makeGround reads four per slot.
 export const SHUT = 1.02;
@@ -73,11 +74,16 @@ export function stateForestK(s) {
   return open.length === s.openPaths.length && open.every((id, i) => id === s.openPaths[i]) ? k : Math.max(1, k - 1);
 }
 
+// 3.8.0 봄숲: a 2부 board (data/spring/layout.js) is a forest board too. Its layout source is springLayout(seed, stage) in forestLayout's shape: the
+// stage's dealt heads, the woods open by the stage (솔숲 5, 꽃밭 9, 풍차 13; 버섯 숲 never), the heads dealt so far for the saplings, no groves.
+// A stage change comes with the terrain's reset (the dealt board at once) and its story reveal of the new roads (view/index.js chapterStart).
 export class ForestView {
   constructor(terrain, board) {
     this.terrain = terrain;
     this.board = board;
     this.routes = board.routes;
+    this.spring = !!board.map.order;
+    this.woods = new Map(board.map.regions.filter(r => r.id).map(r => [r.id, r.chapter]));
     this.seed = 0;
     this.k = null;
     this.layout = null;
@@ -202,9 +208,12 @@ export class ForestView {
     }
     return out;
   }
-  // The wave the board should show.
+  // The wave the board should show (3.8.0: the stage, on a 2부 board).
   kOf(s) {
-    return this.terrain.source?.forestK ?? stateForestK(s);
+    return this.spring ? s.chapter : this.terrain.source?.forestK ?? stateForestK(s);
+  }
+  layoutOf(k) {
+    return this.spring ? springLayout(this.seed, k) : forestLayout(this.seed, k);
   }
   // The g from which slot `id` shows on a board whose open sites are `open`: 0 when it is open (all of it), else the start of the stretch it
   // shares with an open road (the trunk the open roads walk), SHUT when none.
@@ -231,6 +240,7 @@ export class ForestView {
   }
   // Is clearing c open on the board of wave k (its wave, or the sim keeps it open under a tower)?
   opensOn(c, k) {
+    if (this.spring) return (this.woods.get(c.id) ?? Infinity) <= k;
     return c.from <= k || !!this.terrain.source?.openRegions?.includes(c);
   }
   // Is (x, z) in a clearing still shut? (world-life keeps its perches and critters out of the band forest.)
@@ -250,7 +260,7 @@ export class ForestView {
     const open = new Set(layout.open), spots = [], v = this.sample;
     const openRoutes = layout.open.map(id => this.routes.get(id));
     for (const route of this.routes.values()) {
-      if (open.has(route.id) || !dugBy(this.seed, route.id, layout.k)) continue;
+      if (open.has(route.id) || !(layout.dug ? layout.dug.has(route.id) : dugBy(this.seed, route.id, layout.k))) continue;
       const g = this.visOf(route.id, open), end = route.length * Math.min(1, g) - 1.1;
       for (let d = 1.4, i = 0; d < end && spots.length < SAPLINGS; d += SAPLING_STEP, i++) {
         sampleRoute(route, d, v);
@@ -296,7 +306,7 @@ export class ForestView {
     this.held = false;
     this.closing = null;
     this.k = this.kOf(s);
-    this.apply(forestLayout(this.seed, this.k));
+    this.apply(this.layoutOf(this.k));
     for (const m of this.mounds) { m.site = null; this.terrain.place(m.p, false); }
   }
   pave(ids) {
@@ -322,7 +332,7 @@ export class ForestView {
       if (at >= 0) this.placeRig(rig, layout.open[at]);
       for (const p of rig.mounds) t.place(p, at >= 0);
     });
-    this.groves.forEach((props, i) => { for (const p of props) t.place(p, groveOn(this.seed, layout.k, i)); });
+    this.groves.forEach((props, i) => { for (const p of props) t.place(p, this.grove(layout.k, i)); });
     const hide = this.hidden(open);
     for (const { p } of this.fade) if (hide.has(p)) t.place(p, false);
     const spots = this.saplingSpots(layout);
@@ -340,7 +350,7 @@ export class ForestView {
   // The board moves from the layout it shows to wave k's.
   change(s, k) {
     this.finish();
-    const t = this.terrain, fx = t.fx, before = this.layout, after = forestLayout(this.seed, k);
+    const t = this.terrain, fx = t.fx, before = this.layout, after = this.layoutOf(k);
     const O0 = new Set(before.open), O1 = new Set(after.open);
     this.k = k;
     this.layout = after;
@@ -394,8 +404,8 @@ export class ForestView {
     });
     // Groves reshuffle with the epoch.
     this.groves.forEach((props, i) => {
-      const on = groveOn(this.seed, k, i);
-      if (on === groveOn(this.seed, before.k, i)) return;
+      const on = this.grove(k, i);
+      if (on === this.grove(before.k, i)) return;
       props.forEach((p, j) => t.animate(p, on ? 'born' : 'gone', on ? 0.4 + 0.08 * j : 0.05 * j));
     });
     // Story decor steps aside as a dig reaches it, and grows back once a spur has closed.
@@ -418,6 +428,10 @@ export class ForestView {
       this.later(TIMES.close * Math.min(1, 0.35 + spot.at) + 0.3, () => { this.placeSapling(slot, spot); t.animate(slot.p, 'born'); }, true);
     }
     t.version++;
+  }
+  // Is grove i up at wave k (never on a 2부 board)?
+  grove(k, i) {
+    return !this.spring && groveOn(this.seed, k, i);
   }
   busy(p) {
     return p.record.rig.root.visible || p.wait || p.born || p.gone || p.sink;

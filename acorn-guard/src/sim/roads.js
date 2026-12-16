@@ -23,7 +23,9 @@ for (let i = 0; i < COMPASS.length; i++) for (let j = i + 1; j < COMPASS.length;
 const DOUBLES = [swap(['N', 'E'], ['W', 'S']), swap(['N', 'W'], ['E', 'S']), swap(['N', 'S'], ['E', 'W'])];
 
 // The ground roads a stage has open, in compass order; fewer than four (a fixture's forest, an early stage) means no shuffle.
-const openRoads = (c, chapter) => COMPASS.filter(id => { const p = c.paths.get(id); return p && !p.air && p.chapter <= chapter; });
+// 3.8.0 봄숲: a 2부 wave is written in opening slots, so its open roads are the stage's first slots (data/spring/layout.js SLOTS, in compass order).
+const openRoads = (c, chapter) => c.rules?.deal ? COMPASS.slice(0, Math.min(chapter, 4)) :
+  COMPASS.filter(id => { const p = c.paths.get(id); return p && !p.air && p.chapter <= chapter; });
 const movable = g => !ENEMIES[g.enemy]?.boss && !g.escort;
 
 // The swaps that suit an authored wave: they avoid a leader's road, move at least one group, and keep the front-share rule. A pure function of

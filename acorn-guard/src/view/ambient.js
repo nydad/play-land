@@ -5,6 +5,7 @@ import { snowing } from './weather.js';
 import { WorldLife } from './world-life.js';
 import { MAP } from '../data/map.js';
 import { CLEARINGS, ENDLESS_MAP, clearingAt, plotFrom } from '../data/endless-forest.js';
+import { THAW_STREAM, forestBoard } from '../data/spring/layout.js';
 
 const TAU = 2*Math.PI;
 const leaves = [0xf6ac26,0xd64423,0xffcf56,0xd96a26];
@@ -71,8 +72,11 @@ export function meadow(scene, map, store, clock) {
 // lanes (a spur a burrow left turns to grass like the rest); each clearing sows its own. A clump shows while none of the forest roads it stands
 // on is on the ground (open, or still closing), while no new plot beside it is open, and once its clearing has opened; the instance matrices are
 // recompacted when that changes (a few thousand copies at a change, under the dig's dust), visible clumps first in sowing order.
+// 3.8.0 봄숲: a 2부 board (forestBoard) sows the same way, its grass kept off the thaw stream, and its new sites open by their 2부 stage against the
+// stage shown (the layout's k).
 export function forestMeadow(scene, map, store, clock) {
-  const story = (x,z) => !blocked(MAP,x,z);
+  const spring = !!map.order, stream = spring ? THAW_STREAM.map(points => ({ points })) : [];
+  const story = (x,z) => !blocked(MAP,x,z) && !stream.some(line => onLane(line,x,z));
   const list = [
     ...sow(625300,MAP.bounds,(x,z) => story(x,z) && !MAP.paths.some(path => onLane(path,x,z))),
     ...sow(0x6ead0,MAP.bounds,(x,z) => story(x,z) && MAP.paths.some(path => onLane(path,x,z))),
@@ -84,11 +88,11 @@ export function forestMeadow(scene, map, store, clock) {
   });
   const mesh = clumps(scene,store,clock,list), all = mesh.instanceMatrix.array.slice();
   const roads = new Int32Array(list.length), from = new Float64Array(list.length), clearing = new Int8Array(list.length).fill(-1);
-  const index = new Map(ENDLESS_MAP.paths.map((p,i) => [p.id,i]));
-  const fresh = ENDLESS_MAP.plots.filter(p => !MAP.plots.includes(p));
+  const index = new Map(map.paths.map((p,i) => [p.id,i])), storyPlots = new Set(MAP.plots.map(p => p.id));
+  const fresh = spring ? map.plots.filter(p => !storyPlots.has(p.id)) : ENDLESS_MAP.plots.filter(p => !MAP.plots.includes(p));
   list.forEach(([x,z],i) => {
-    ENDLESS_MAP.paths.forEach((path,j) => { if (onLane(path,x,z)) roads[i] |= 1 << j; });
-    from[i] = Math.min(Infinity,...fresh.filter(p => nearPlot(p,x,z)).map(plotFrom));
+    map.paths.forEach((path,j) => { if (onLane(path,x,z)) roads[i] |= 1 << j; });
+    from[i] = Math.min(Infinity,...fresh.filter(p => nearPlot(p,x,z)).map(spring ? p => p.chapter : plotFrom));
     if (i >= fromClearing) clearing[i] = CLEARINGS.indexOf(clearingAt(x,z));
   });
   mesh.userData.show = forest => {
@@ -106,7 +110,7 @@ export function forestMeadow(scene, map, store, clock) {
   };
   return mesh;
 }
-const meadowOf = map => map === ENDLESS_MAP ? forestMeadow : meadow;
+const meadowOf = map => forestBoard(map) ? forestMeadow : meadow;
 
 export class Ambient {
   constructor(scene, terrain, fx, scenery) {

@@ -7,6 +7,7 @@ import { awakenTier } from '../data/abilities.js';
 import { wardOf } from './status-cues.js';
 import { gearAt } from '../data/gear.js';
 import { stateForestK } from './forest.js';
+import { restingSites } from '../data/campaigns.js';
 // 3.7.0 솔숲: what gearAt reads ({ s, forestK }), one object for every frame.
 const GEAR_ASK = { s: null, forestK: null };
 
@@ -48,6 +49,7 @@ export class Village {
     this.enemies = enemies;
     this.towers = new Map();
     this.plots = new Map();
+    this.resting = [];
     this.towerById = new Map();
     this.params = {};
     this.tip = new THREE.Vector3();
@@ -239,8 +241,10 @@ export class Village {
       this.plots.set(p.id, rec);
     }
     const empty = p.open && !t;
-    if (rec.wasOpen !== p.open) {
-      rec.planned.rig.root.visible = !p.open;
+    // 3.8.0 봄숲: an empty site that rests on this 2부 stage's dealt board (쉬는 터) wears the grey planned look, not the open pad.
+    const rests = empty && this.resting.includes(p.id);
+    if (rec.wasOpen !== p.open || !!rec.rests !== rests) {
+      rec.planned.rig.root.visible = !p.open || rests;
       this.batches.sync(rec.planned);
       if (rec.wasOpen===false && p.open) rec.revealPending=true;
       if (rec.hill) {
@@ -249,10 +253,10 @@ export class Village {
       }
       rec.wasOpen = p.open;
     }
-    if (rec.empty !== empty) {
-      rec.base.rig.root.visible = empty;
+    if (rec.empty !== empty || !!rec.rests !== rests) {
+      rec.base.rig.root.visible = empty && !rests;
       this.batches.sync(rec.base);
-      rec.empty = empty;
+      rec.empty = empty; rec.rests = rests;
     }
     if (!p.open) return;
     // Let the player see the reveal after dismissing the stage briefing.
@@ -322,6 +326,7 @@ export class Village {
       }
     const h = s.hero,
       ground = this.terrain.height(h.x, h.z);
+    this.resting = restingSites(s);
     for (const p of s.plots)
       this.plot(p, this.towerById.get(p.towerId), h, time, s.phase==='chapterIntro');
     const root = this.hero.rig.root,

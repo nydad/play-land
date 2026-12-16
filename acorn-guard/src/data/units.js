@@ -13,9 +13,11 @@
 // A share as a whole percent: percent(0.25) is 25 (the texts add the sign).
 export const percent = value => Math.round(value * 100);
 // Korean particles (은/는, 이/가, 과/와) depend on whether a word's last syllable has a final consonant. A last character that is not a Hangul
-// syllable has none.
+// syllable has none, except a digit (3.8.0, '봄숲 5는'): read aloud, 0, 1, 3, 6, 7 and 8 end in a consonant (영 일 삼 육 칠 팔), 2, 4, 5 and 9 do not.
+const DIGIT_BATCHIM = '013678';
 export function batchim(word) {
-  const last = String(word).charCodeAt(String(word).length - 1);
+  const text = String(word), last = text.charCodeAt(text.length - 1);
+  if (last >= 0x30 && last <= 0x39) return DIGIT_BATCHIM.includes(text.at(-1));
   return last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0;
 }
 const UNITS = [[1e4, '만'], [1e8, '억'], [1e12, '조']];

@@ -7,7 +7,8 @@ import { firstGlobal, lastIndex, waveSpec } from './waves.js';
 // 3.1.8 의외성 (docs/CONTENT-3.2.md section 7): the derived part. Everything here is a pure function of (the run's seed, the wave index, a
 // salt) and of the wave's own data, drawn with world.js mix(); nothing touches c.rng and nothing is saved, so the forecast, the live wave,
 // a retry of it and a reloaded save all agree. The omens (겨울 징조) are read by sim/omen.js.
-const active=c=>c.s.mode==='story' && c.s.chapter>=SURPRISE_FROM;
+// 3.8.0: each kind (wanted, ambush, affix) from its campaign stage (c.rules.surprises: 1부 SURPRISE_FROM for all three, 2부 10, 11, 14).
+const active=(c,kind)=>c.s.mode==='story' && c.s.chapter>=(c.rules?.surprises[kind] ?? SURPRISE_FROM);
 
 // May this wave be ambushed at all? Never the first wave of a stage or its finale, never a wave with a boss (a leader that visits mid-stage
 // counts) or a crunch (the chapter's set pieces), and then the hash says. A wave's data is fixed, so this never depends on the run's luck.
@@ -18,7 +19,7 @@ function ambushable(c,index) {
 }
 // Is wave `index` ambushed? Never two in a row: a wave right after an ambush is quiet (the chain reaches back to the stage's second wave).
 export function ambushAt(c,index) {
-  return active(c) && ambushable(c,index) && !ambushAt(c,index-1);
+  return active(c,'ambush') && ambushable(c,index) && !ambushAt(c,index-1);
 }
 
 // The surprises of the planned crowns of wave `index`: [{affix, wanted}] aligned with `plan` ([[group, spawn], ...]), or null (not a late
@@ -26,12 +27,12 @@ export function ambushAt(c,index) {
 // in waves 3 and 5 one crown is wanted and no crown of that wave wears an affix; in the other quiet waves about one crown in two wears an
 // affix its species may wear, except in the first wave of a stage (nothing new surprises the opening wave).
 export function crownTags(c,index,plan) {
-  if (!plan?.length || !active(c)) return null;
-  const seed=c.s.run.seed, wave=waveSpec(c,index), local=index-firstGlobal(c), quiet=!ambushAt(c,index);
-  const wanted=quiet && WANTED.waves.includes(local+1) ? Math.floor(mix(seed,index,SALT.wanted)*plan.length) : -1;
+  if (!plan?.length || !active(c,'wanted') && !active(c,'affix')) return null;
+  const seed=c.s.run.seed, wave=waveSpec(c,index), local=index-firstGlobal(c), quiet=!ambushAt(c,index), affixes=active(c,'affix');
+  const wanted=quiet && active(c,'wanted') && WANTED.waves.includes(local+1) ? Math.floor(mix(seed,index,SALT.wanted)*plan.length) : -1;
   return plan.map(([gi,j],k)=>{
     const options=affixesFor(wave.groups[gi]?.enemy), key=(gi*512+j)*7;
-    const affix=quiet && wanted<0 && local>0 && options.length && mix(seed,index,SALT.affix+key)<AFFIX.share ? options[Math.floor(mix(seed,index,SALT.kind+key)*options.length)] : null;
+    const affix=quiet && affixes && wanted<0 && local>0 && options.length && mix(seed,index,SALT.affix+key)<AFFIX.share ? options[Math.floor(mix(seed,index,SALT.kind+key)*options.length)] : null;
     return {affix,wanted:k===wanted};
   });
 }

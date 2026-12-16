@@ -5,6 +5,8 @@ import { GRADE, LOOKS } from '../data/winter.js';
 import { setEnamelGlow } from '../art/rig.js';
 import { snowing } from './weather.js';
 import { ZONE_PALETTES, builtZoneAt, winterOmen } from '../data/forest-year.js';
+import { campaignOf } from '../data/campaigns.js';
+import { springAct } from '../data/spring/chapters.js';
 
 // 3.2.0 arc: the world shows the rules that rule. Every omen rule of the stage (its opening omen from the stage's start, its twist from the wave
 // it joins at) has a look in data/winter.js; this blends the looks in over TWIST.blend s when a rule starts and out when it ends, and writes
@@ -72,6 +74,12 @@ export class Mood {
       return;
     }
     if (s.mode !== 'story') return;
+    // 3.8.0 봄숲: a 2부 stage blends its act's look ('spring:<act>', once a look by that key is in ALL) and never reads a 1부 omen row.
+    if (campaignOf(s) === 'spring') {
+      const key = 'spring:' + springAct(s.chapter).id;
+      if (key in goal) goal[key] = 1;
+      return;
+    }
     const ch = CHAPTERS[s.chapter - 1];
     if (!ch?.omen || !OMENS[ch.omen]) return;
     for (const rule of OMENS[ch.omen].rules) if (rule in goal) goal[rule] = 1;

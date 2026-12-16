@@ -13,8 +13,34 @@ import { ENEMIES } from '../data/enemies.js';
 import { BURROW_GROWTH, escortRow, escortPair } from '../data/burrows.js';
 import { ENDLESS_MAP, FOREST, LOGICAL, CLEARINGS, NEIGHBOURS, SITE_BASE, forestLayout, forestChange, changesAt, changeKind, plotFrom, seedK, clearingAt, RESTING } from '../data/endless-forest.js';
 import { COVERED, mix, lengthInRange } from './world.js';
+import { HEAD_ROAD, ACT_MEDIAN, SPRING_RESTING, actOfStage, dealOf, dealtWave } from '../data/spring/layout.js';
 
 export const growing = c => c.s.mode === 'endless' && c.data.MAP === ENDLESS_MAP;
+// 3.8.0 봄숲: a board whose heads move (the growing endless forest, or a 2부 board, whose heads each stage deals: data/spring/layout.js). The rest
+// of this file's moving-board rules (a resting tower, a road's live site) read it.
+export const movingBoard = c => growing(c) || !!c.rules?.deal;
+// The board 2부 stage `stage` plays (dealOf: {order, heads, openPaths, resting}). The seed is explicit: validation runs before c.s.run is replaced,
+// so it deals with the save's own seed (c.validatingSeed). `wave` is unused until M3's burrow moves.
+export function springBoard(c, stage, wave, runSeed = c.validatingSeed ?? c.s.run.seed) {
+  return dealOf(runSeed, stage);
+}
+// A wave's groups on the dealt board (the same frozen object for the same wave and board: waves.js scheduledGroups matches by identity).
+export function springGroups(c, stage, wave, runSeed = c.validatingSeed ?? c.s.run.seed) {
+  return dealtWave(wave, springBoard(c, stage, null, runSeed).heads);
+}
+// The board of global wave `index` in boardAt's shape (paths, s.openPaths, plotById), on a moving board: the endless forest's layout of its wave, or
+// the 2부 stage's dealt heads.
+export function liveBoard(c, index) {
+  if (growing(c)) return boardAt(c, forestWave(index));
+  return { paths: c.paths, s: { openPaths: springBoard(c, c.s.chapter).openPaths }, plotById: c.plotById };
+}
+// 3.8.0: a 2부 animal's health and bounty follow its head's length against the act's median head of its road (SEQUEL F3), within 0.85-1.15;
+// 1 off 2부 (1부 keeps its roadFactor) and on a road no act names.
+export function headScale(c, pathId) {
+  if (!c.rules?.deal) return 1;
+  const median = ACT_MEDIAN[actOfStage(c.s.chapter)]?.[HEAD_ROAD[pathId]], length = c.paths.get(pathId)?.length;
+  return median && length ? Math.min(1.15, Math.max(0.85, length / median)) : 1;
+}
 // The endless wave of global wave `index`.
 export const forestWave = index => index - ENDLESS.offset;
 
@@ -87,8 +113,10 @@ export function shiftForest(c, k) {
 // The site a road's animals come out of now. The hold's fallback (holdTimedOut) can change the forest with animals on the field; a closed site
 // keeps its route, so they walk on, but a leader there calls its summons and flanks out of its road's open site, not the filled-in burrow.
 export function liveSite(c, pathId) {
-  if (!growing(c) || c.s.openPaths.includes(pathId)) return pathId;
-  return c.s.openPaths.find(id => SITE_BASE[id] === SITE_BASE[pathId]) ?? pathId;
+  if (!movingBoard(c) || c.s.openPaths.includes(pathId)) return pathId;
+  // 3.8.0: on a 2부 board a road's heads are named by HEAD_ROAD (SITE_BASE is the endless forest's).
+  const base = growing(c) ? SITE_BASE : HEAD_ROAD;
+  return c.s.openPaths.find(id => base[id] === base[pathId]) ?? pathId;
 }
 // The endless wave whose change is still to happen before the next wave can start (0 when none): the hold is on while it is.
 export function pendingShift(c) {
@@ -119,7 +147,7 @@ export function holdTimedOut(c) {
 // 3.4.0 merge: a guard (the scarecrow, b.guard m) never rests. Its work is sheltering the towers around it from a leader's stop, which
 // does not depend on its rattle reaching a road, so it keeps the usual share when sold.
 export function idleAt(c, p, b) {
-  if (!growing(c) || !p || b.guard) return false;
+  if (!movingBoard(c) || !p || b.guard) return false;
   const row = c.coverage.get(p.id), open = c.s.openPaths;
   if (open.some(id => (row.get(id) ?? 0) >= COVERED)) return false;
   return !open.some(id => lengthInRange(c.paths.get(id), p, b) > 0);
@@ -128,7 +156,13 @@ export function idleAt(c, p, b) {
 // when p's ground opens has a site that b does not reach (roads that open later only add cover). In fact only G5 does, and only for a short
 // reach (a Lv1 trap, fountain, shroom or dandelion; a scarecrow never rests); G4, R3 and R5 are always within some open road's reach of every family.
 export function mayRest(c, p, b) {
-  if (!growing(c) || !p || b.guard || !RESTING.includes(p.id)) return false;
+  if (!movingBoard(c) || !p || b.guard) return false;
+  // 3.8.0 봄숲: a 2부 site may rest when some legal deal of this order and stage leaves it out of reach (SPRING_RESTING, written by validate-data).
+  if (!growing(c)) {
+    const deal = springBoard(c, c.s.chapter);
+    return SPRING_RESTING[deal.order][c.s.chapter]?.includes(p.id) === true;
+  }
+  if (!RESTING.includes(p.id)) return false;
   const from = plotOpens(p.id);
   return LOGICAL.every(r => r.opens > from || r.sites.some(id => !(lengthInRange(c.paths.get(id), p, b) > 0)));
 }

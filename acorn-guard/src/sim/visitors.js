@@ -14,7 +14,8 @@ import { firstGlobal, groupCount, lastIndex, waveSpec } from './waves.js';
 // (hpScale), so the wave's total health stays about what the data says.
 // 3.5.0 (owner: "몬스터 종류 4~6개 정도 특색있게 추가해줘"): and the endless forest's waves from FOREST.from (25) on, where the forest shapes the wave
 // (forest.js forestShaped): waves 1-24 stay 3.3.0's, their recorded golden untouched.
-export const visitorsOn = (c, index) => (c.s.mode === 'story' && c.s.chapter >= VISITORS.first) || (c.s.mode === 'endless' && forestShaped(c, index));
+// 3.8.0: story visitors only where the campaign has them (c.rules.visitors: 1부 yes, 2부 no).
+export const visitorsOn = (c, index) => (c.s.mode === 'story' && (c.rules?.visitors ?? true) && c.s.chapter >= VISITORS.first) || (c.s.mode === 'endless' && forestShaped(c, index));
 // May wave `index` (local position `local` in its stage) bring a squad at all? Never the first wave of a stage and never a crunch (the set pieces).
 const eligible = (local, wave) => !!wave && local >= 1 && !wave.crunch;
 // The local wave of the stage with the lowest hash among the eligible ones: the debut stage brings its newcomer there whatever the chance says.

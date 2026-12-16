@@ -4,6 +4,9 @@ import {MAX_COUNTER, validEndlessWave, validRecordSeconds} from '../sim/checkpoi
 
 const SETTINGS = 'acorn-guard-settings-v1';
 const RECORDS = 'acorn-guard-records-v1';
+// 3.8.0 봄숲: 2부's records live apart, so 1부's key keeps its 3.7.0 bytes (remember) and older builds never read a spring row.
+const SPRING_RECORDS = 'acorn-guard-records-spring-v1';
+const SPRING_STAGES = 16;
 const NICK = 'acorn-guard-nick-v1';
 const legacyDifficulties = ['easy', 'normal', 'hard'];
 const integer = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max;
@@ -61,7 +64,9 @@ function validRecord(r) {
   return !!r && r.v === 1 && typeof r.n === 'string' && cleanNick(r.n) === r.n && DIFFICULTIES.includes(r.d)
     && Array.isArray(r.t) && r.t.length <= CHAPTERS.length && r.t.every(validRecordSeconds)
     && (r.start===undefined || (Number.isInteger(r.start) && r.start>=1 && r.start<=CHAPTERS.length && r.start+r.t.length-1<=CHAPTERS.length))
-    && integer(r.k, MAX_COUNTER) && validEndlessWave(r.w) && (r.f === 1 || r.f === 0);
+    && integer(r.k, MAX_COUNTER) && validEndlessWave(r.w) && (r.f === 1 || r.f === 0)
+    // 3.8.0: a 2부 run's splits ride in `s` (t stays empty, so a 3.7.0 page reads the link as a run with no splits).
+    && (r.s === undefined || (Array.isArray(r.s) && r.s.length <= SPRING_STAGES && r.s.every(validRecordSeconds) && r.t.length === 0));
 }
 export function receivedRecord(hash) {
   if (!/^#r=[A-Za-z0-9_-]{1,1024}$/.test(hash)) return null;
@@ -82,6 +87,9 @@ export function firstSplitStage(s) {
 export function runRecord(state, nick) {
   const d = DIFFICULTIES.includes(state.difficulty) ? state.difficulty : 'normal';
   const first=firstSplitStage(state);
+  if (state.mode==='story' && state.run.campaign==='spring')
+    return { v:1, n:cleanNick(nick), d, t:[], s:state.stats.chapterTimes.slice(0,SPRING_STAGES).map(Math.round), k:state.stats.kills, w:0,
+      f:state.run.assisted || state.run.practice ? 0 : 1 };
   return { v:1, n:cleanNick(nick), d,...(first>1 && {start:first}), t:state.stats.chapterTimes.slice(0,CHAPTERS.length).map(Math.round),
     k:state.stats.kills, w:state.mode === 'endless' ? state.endless.wave : 0,
     f:state.run.assisted || state.run.practice ? 0 : 1 };
@@ -163,8 +171,42 @@ export function validRecordValues(state) {
   return state.stats.chapterTimes.every(validRecordSeconds)
     && (state.phase !== 'victory' || validRecordSeconds(state.t));
 }
+// 3.8.0 봄숲: 2부's best per group: its stage splits (16), the furthest stage cleared (best) and the whole run's time (total, only once stage 16 is
+// won: 3.8.0 never sets it). A row that is not a plain object reads as empty.
+function springBest(row) {
+  const best = { times:Array(SPRING_STAGES).fill(null), total:null, best:0 };
+  if (!row || typeof row !== 'object' || Array.isArray(row)) return best;
+  best.times.forEach((_,i)=>{ if (validRecordSeconds(row.times?.[i])) best.times[i]=row.times[i]; });
+  if (validRecordSeconds(row.total)) best.total = row.total;
+  if (integer(row.best, SPRING_STAGES)) best.best = row.best;
+  return best;
+}
+const springGroups = saved => ({ fair:springBest(saved?.fair), assisted:springBest(saved?.assisted) });
+export function springRecords(storage) {
+  try { return springGroups(JSON.parse((storage ?? localStorage).getItem(SPRING_RECORDS))); }
+  catch { return springGroups(null); }
+}
+// The endless forest opens for a 1부 total (or the old eight-stage one: 3.0.9) or a 2부 total; 3.8.0 never writes a 2부 total, so a cleared act 1
+// alone does not open it.
+export const endlessOpen = (bests, spring) => Object.values(bests).some(row => row.total !== null || row.legacyTotal8 != null)
+  || Object.values(spring).some(row => row.total !== null);
+function rememberSpring(state, storage) {
+  let saved;
+  try { saved = JSON.parse(storage.getItem(SPRING_RECORDS)); }
+  catch (error) { if (!(error instanceof SyntaxError)) return false; }
+  const all = springGroups(saved), row = all[state.run.assisted || state.run.practice ? 'assisted' : 'fair'];
+  const times = state.stats.chapterTimes.slice(0,SPRING_STAGES);
+  times.forEach((t,i)=>{ if (validRecordSeconds(t) && (row.times[i] == null || t < row.times[i])) row.times[i] = t; });
+  row.best = Math.max(row.best, times.length);
+  if (state.phase === 'victory' && (row.total == null || state.t < row.total)) row.total = state.t;
+  // fair and assisted first, then whatever else a later build keeps there (only from a plain object: a corrupt value is replaced).
+  const { fair, assisted, ...rest } = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  try { storage.setItem(SPRING_RECORDS, JSON.stringify({ fair:all.fair, assisted:all.assisted, ...rest })); return true; }
+  catch { return false; }
+}
 export function remember(state, storage = localStorage) {
   if (!validRecordValues(state)) return false;
+  if (state.run?.campaign === 'spring') return rememberSpring(state, storage);
   let saved;
   try { saved = JSON.parse(storage.getItem(RECORDS)); }
   catch (error) { if (!(error instanceof SyntaxError)) return false; }

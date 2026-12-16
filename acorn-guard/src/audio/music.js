@@ -2,6 +2,7 @@ import { hz } from './synth.js';
 import { actOf } from '../data/late.js';
 import { planBar, KIND, NO_BASS, BREAK_BASS } from './phrases.js';
 import { ZONE_PALETTES } from '../data/forest-year.js';
+import { springAct } from '../data/spring/chapters.js';
 
 const chapters = [
   { transpose: 0, bpm: 106 }, { transpose: 2, bpm: 110 }, { transpose: -3, bpm: 112 },
@@ -40,6 +41,10 @@ const PALETTES = [
   { lead: { wave: 'sawtooth', lp: 2000, lpFever: 3000, len: 0.3, gain: 0.13, partial: 2, pGain: 0.02, pLen: 0.1 },
     pad: { wave: 'sawtooth', lp: 900, gain: 0.05, attack: 0.2 }, bass: { wave: 'sawtooth', lp: 520, gain: 0.2 },
     arp: { wave: 'triangle', lp: 2400, gain: 0.05, len: 0.45 }, drum: { kick: 165, snare: 1900, hat: 5600 } },
+  // 3.8.0 봄숲 spring1: 2부 act 1 (눈 녹는 개울). A copy of palette 0 for now; track (a) tunes it.
+  { lead: { wave: 'triangle', lp: 1550, lpFever: 2600, len: 0.37, gain: 0.115, partial: 3.98, pGain: 0.028, pLen: 0.06 },
+    pad: { gain: 0.053, attack: 0.18 }, bass: { wave: 'triangle', lp: 570, gain: 0.14 },
+    arp: { wave: 'sine', lp: 0, gain: 0.05, len: 0.6 }, drum: { kick: 151, snare: 1700, hat: 4800 } },
 ].map(p => {
   const lead = p.lead, pad = { wave: undefined, lp: undefined, ...p.pad }, d = p.drum;
   const opts = (wave, lp) => ({ wave, lp, attack: lead.attack });
@@ -65,7 +70,10 @@ const GROWL = { wave: 'sawtooth', lp: 420, attack: 0.02 };
 const SNARE_BODY = { to: 145 }, TOM_LOW = { to: 85 }, TOM_HIGH = { to: 140 };
 const FESTIVAL_CLAPS = [0.009, 0.034].map(at => ({ at, q: 0.82 }));
 // 3.7.0 숲의 한 해: a built zone of the endless forest (its id, or null) plays its own colours (data/forest-year.js ZONE_PALETTES) in the stage's key.
-export const paletteOf = (stage, zone = null) => ZONE_PALETTES[zone]?.music ?? (stage <= 4 ? 0 : stage <= 8 ? 1 : 1 + (actOf(stage)?.id ?? 4));
+// 3.8.0 봄숲: a 2부 run (`spring`) plays its act's palette (SPRING_PALETTES: act 1 is spring1; later acts take act 1's until they have their own).
+const SPRING_PALETTES = Object.freeze({ 1: 6 });
+export const paletteOf = (stage, zone = null, spring = false) => spring ? SPRING_PALETTES[springAct(stage).id] ?? SPRING_PALETTES[1] :
+  ZONE_PALETTES[zone]?.music ?? (stage <= 4 ? 0 : stage <= 8 ? 1 : 1 + (actOf(stage)?.id ?? 4));
 
 // Layer buses: [body, boss body, drums, boss accent, festival, build-phase harp]. The body (pad, bass and melody) plays on the first
 // bus in the build phase and in a wave alike, so the chord carries over a change of mode; only the harp and the drums cross-fade.
@@ -100,15 +108,16 @@ export function createScore(synth) {
 
   // Stages 1-8 keep their own keys; a late stage takes its act's key and tempo. Endless plays the stage 8 key.
   const keyOf = n => n <= chapters.length ? chapters[n-1] : ACT_KEYS[(actOf(n)?.id ?? 4) - 1];
-  function setMode(value, active = false, chapterNumber = 1, zone = null) {
+  function setMode(value, active = false, chapterNumber = 1, zone = null, spring = false) {
     const number = chapterNumber >= 1 ? chapterNumber : 1;
     chapter = keyOf(number);
     fever = active;
-    // 3.7.0: a zone that comes or goes changes the colours only; the song plays on.
-    if (zone !== palZone) { palZone = zone; pal = PALETTES[paletteOf(stage, zone)]; }
+    // 3.7.0: a zone that comes or goes changes the colours only; the song plays on. 3.8.0: so does a change of campaign.
+    const look = spring ? 'spring' : zone;
+    if (look !== palZone) { palZone = look; pal = PALETTES[paletteOf(stage, zone, spring)]; }
     if (number !== stage) {
       stage = number;
-      pal = PALETTES[paletteOf(number, zone)];
+      pal = PALETTES[paletteOf(number, zone, spring)];
       seed = number * 977 + (chapter.start ?? 0) * 31;
       // A running score finishes its bar; a stopped one starts the new stage's song from its first bar.
       if (timer === null) { origin = step; plan = null; } else restart = true;

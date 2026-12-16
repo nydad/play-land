@@ -8,7 +8,9 @@ import { BURROW_GROWTH, burrowLevel, levelStage } from '../data/burrows.js';
 import { LEVEL_UP } from '../data/burrow-looks.js';
 import { snowDepth } from '../data/winter.js';
 import { MAP } from '../data/map.js';
-import { CLEARINGS, ENDLESS_MAP } from '../data/endless-forest.js';
+import { CLEARINGS } from '../data/endless-forest.js';
+import { THAW_STREAM, boardChapter, forestBoard } from '../data/spring/layout.js';
+import { rulesOf } from '../data/campaigns.js';
 import { ForestView, SHUT } from './forest.js';
 
 const N = 1024,
@@ -151,7 +153,10 @@ function trailDetail() {
 // opens first), `second` the strongest other one. A stretch that roads share is identical for both, so it stays with
 // the earliest road and is drawn once.
 // counts (tests only): a byte per texel, raised once by every road that paints it (no road's own branches are counted twice).
-export function lanePixels(routes, x0, z0, w, h, counts = null) {
+// 3.8.0 봄숲: `water`, a 2부 board's thaw stream (polylines of world metres), goes in slot WATER, which no road takes: the first layer where no
+// road reaches, else the second where one does (a ford: the water shows on the road), never over two roads. 1부 and endless boards paint none.
+export const WATER = 255;
+export function lanePixels(routes, x0, z0, w, h, counts = null, water = null) {
   const data = new Uint8Array(N * N * 4), second = new Uint8Array(N * N * 4);
   // One road's own best per texel before it joins the two layers.
   const own = new Uint8Array(N * N * 4), touched = [];
@@ -206,6 +211,28 @@ export function lanePixels(routes, x0, z0, w, h, counts = null) {
         secondWords[t] = words[t];
     }
   }
+  for (const line of water ?? []) {
+    const total = line.slice(1).reduce((n, [x, z], i) => n + Math.hypot(x - line[i][0], z - line[i][1]), 0);
+    for (let i = 1, along = 0; i < line.length; along += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]), i++) {
+      const a = line[i - 1], b = line[i], dx = b[0] - a[0], dz = b[1] - a[1], dd = dx * dx + dz * dz;
+      const minX = Math.max(0, Math.floor(((Math.min(a[0], b[0]) - 1.4 - x0) * N) / w)), maxX = Math.min(N - 1, Math.ceil(((Math.max(a[0], b[0]) + 1.4 - x0) * N) / w));
+      const minZ = Math.max(0, Math.floor(((Math.min(a[1], b[1]) - 1.4 - z0) * N) / h)), maxZ = Math.min(N - 1, Math.ceil(((Math.max(a[1], b[1]) + 1.4 - z0) * N) / h));
+      for (let row = minZ; row <= maxZ; row++)
+        for (let col = minX; col <= maxX; col++) {
+          const x = x0 + ((col + 0.5) * w) / N - a[0], z = z0 + ((row + 0.5) * h) / N - a[1];
+          const u = THREE.MathUtils.clamp((x * dx + z * dz) / (dd || 1), 0, 1), d = Math.hypot(x - dx * u, z - dz * u);
+          const noise = Math.sin(col * 1.71 + row * 2.93) * 0.06 + Math.sin(col * 0.21 - row * 0.17) * 0.08;
+          const alpha = Math.round(255 * THREE.MathUtils.clamp((0.95 + noise - d) / 0.3, 0, 1));
+          if (!alpha) continue;
+          const k = (row * N + col) * 4, layer = !data[k + 2] || data[k] === WATER ? data : !second[k + 2] || second[k] === WATER ? second : null;
+          if (!layer || (layer[k] === WATER && layer[k + 2] >= alpha)) continue;
+          layer[k] = WATER;
+          layer[k + 1] = (255 * (along + Math.sqrt(dd) * u)) / total;
+          layer[k + 2] = alpha;
+          layer[k + 3] = Math.round(255 * THREE.MathUtils.clamp(1 - d / 0.95, 0, 1));
+        }
+    }
+  }
   return [data, second];
 }
 // The lane frame: a board's bounds plus PAD. 3.4.0: every board paints on the story map's frame (x -54..55, z -62..42, about 0.105 m a
@@ -236,21 +263,22 @@ function makeGround(map, frame, store) {
   };
   // A board's lane masks: its routes painted once (3.4.0: each board keeps its own, so a story run after an endless one repaints nothing).
   const painted = [];
-  function paint(routes) {
-    const [first, second] = lanePixels(routes, x0, z0, w, h);
-    const lanes = { routes, mask: texture(first), mask2: texture(second) };
+  function paint(routes, water = null) {
+    const [first, second] = lanePixels(routes, x0, z0, w, h, null, water);
+    const lanes = { routes, water, mask: texture(first), mask2: texture(second) };
     painted.push(lanes);
     return lanes;
   }
   function restoreMasks() {
     for (const lanes of painted) {
-      const [first, second] = lanePixels(lanes.routes, x0, z0, w, h);
+      const [first, second] = lanePixels(lanes.routes, x0, z0, w, h, null, lanes.water);
       lanes.mask.image.data = first;
       lanes.mask2.image.data = second;
       lanes.mask.needsUpdate = lanes.mask2.needsUpdate = true;
     }
     revealTexture.needsUpdate = true;
   }
+  const story = map.regions.filter(r => r.from == null);
   const tile = store.own(grass());
   tile.anisotropy = 4;
   // Let overviews see continuous meadow behind the outer treeline. Keep the lane
@@ -271,11 +299,13 @@ function makeGround(map, frame, store) {
     // 3.2.0 the stage's mood (view/mood.js): an icy road, a frosty sheen, a cold grey, a violet dusk; a thawed road. Zero is the ground as it was.
     moodA: { value: new THREE.Vector4(0, 0, 0, 0) },
     moodB: { value: new THREE.Vector2() },
+    // 3.8.0 봄숲: the stage each story region's ground brightens at, on the board shown (a 2부 `we` board swaps two: land()).
+    landCh: { value: story.map(r => r.chapter) },
   };
   const edge = ([x, z, X, Z]) => 'smoothstep(-1.3,0.5,min(min(p.x-(' + x.toFixed(2) + '),(' + X.toFixed(2) + ')-p.x),min(p.y-(' +
     z.toFixed(2) + '),(' + Z.toFixed(2) + ')-p.y)))';
-  const rectCode = map.regions.filter(r => r.from == null)
-    .map(({ chapter, rect }) => 'if(chapter >= ' + chapter.toFixed(1) + ') openLand=max(openLand,' + edge(rect) + ');')
+  const rectCode = story
+    .map(({ rect }, i) => 'if(chapter >= landCh[' + i + ']) openLand=max(openLand,' + edge(rect) + ');')
     .concat(CLEARINGS.map(({ rect }, i) => 'openLand=max(openLand,clearOpen.' + 'xyzw'[i] + '*' + edge(rect) + ');'))
     .join('\n');
   mat.onBeforeCompile = (shader) => {
@@ -285,6 +315,7 @@ function makeGround(map, frame, store) {
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand=position.xz;');
     shader.fragmentShader =
       'varying vec2 vLand; uniform sampler2D laneMask,laneMask2,trailDetail,reveal; uniform float chapter,snow,breeze; uniform vec4 moodA,clearOpen; uniform vec2 moodB;\n' +
+      'uniform float landCh[' + story.length + '];\n' +
       'float shown(int slot,float g){vec4 f=texelFetch(reveal,ivec2(slot,0),0);' +
       'return max(max(smoothstep(-.016,.0,f.r-g),smoothstep(-.016,.0,g-f.a)),smoothstep(-.016,.0,g-f.g)*smoothstep(-.016,.0,f.b-g));}\n' +
       shader.fragmentShader;
@@ -297,7 +328,7 @@ function makeGround(map, frame, store) {
       ivec2 texel=ivec2(clamp(laneUV,0.,.999999)*${N}.);
       int slot=int(texelFetch(laneMask,texel,0).r*255.+.5), slot2=int(texelFetch(laneMask2,texel,0).r*255.+.5);
       float road1=lane.b*shown(slot,lane.g), road2=lane2.b*shown(slot2,lane2.g);
-      float road=max(road1,road2);
+      float road=max(road1,road2), water=max(slot==${WATER} ? lane.b : 0., slot2==${WATER} ? lane2.b : 0.);
       if(road2>road1) lane=lane2;
       vec3 turf=diffuseColor.rgb;
       float grain=dot(turf,vec3(.27,.62,.11));
@@ -312,6 +343,8 @@ function makeGround(map, frame, store) {
                   .55*sin(1.31*p.y-.54*p.x+.83*breeze);
       turf*=1.-.14*smoothstep(.67,1.31,sweep);
       diffuseColor.rgb=mix(mix(turf,sand,road),vec3(.92,.89,.85),snow*(.45+.45*grain)*(1.-road*mix(.65,.88,clamp((snow-.4)/.35,0.,1.))));
+      // 3.8.0: the thaw stream (slot ${WATER}, spring boards only), shallower where a road fords it; zero (the ground as it was) elsewhere.
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.4,.64,.78)*(.82+.3*grain),water*(.9-.4*road));
       // The mood of the stage's rules: each term is zero (and the ground as it was) when no rule asks for it.
       vec3 col=diffuseColor.rgb;
       col=mix(col,vec3(dot(col,vec3(.3,.59,.11)))*vec3(.93,.97,1.03),moodA.z);
@@ -338,7 +371,12 @@ function makeGround(map, frame, store) {
     uniforms.laneMask.value = lanes.mask;
     uniforms.laneMask2.value = lanes.mask2;
   }
-  return { mesh, reveal, revealTexture, front, uniforms, paint, use, restoreMasks };
+  // 3.8.0: the story regions' stages on `map` (the same rectangles in the same order on every board; a test's map with others keeps the first's).
+  function land(map) {
+    const rows = map.regions.filter(r => r.from == null), landCh = uniforms.landCh.value;
+    if (rows.length === landCh.length) rows.forEach((r, i) => { landCh[i] = r.chapter; });
+  }
+  return { mesh, reveal, revealTexture, front, uniforms, paint, use, land, restoreMasks };
 }
 const big = /maple|pine|hut|barricade|windmill|bigMushroom|stage/i;
 // Low ridges support an irregular treeline beyond the fence. Batch by side so
@@ -471,8 +509,9 @@ export class Terrain {
     let i = 0;
     for (const d of map.decor) this.prop(d, d.variant ?? (batches.portable ? 0 : i++ % 3));
     this.lanterns = this.props.filter(p => p.d.kind === 'lantern');
-    for (const d of map.barricades)
-      this.prop({ kind: 'barricade', until: d.chapter, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 });
+    // 3.8.0: `gate` is the row's index, so a 2부 board's own gate rows (the same spots, the stages of its regions) say when it falls.
+    map.barricades.forEach((d, gate) =>
+      this.prop({ kind: 'barricade', until: d.chapter, gate, x: d.x, z: d.z, yaw: d.yaw, sx: d.len / 6 }));
     this.shared = this.props;
     this.useMap(first.map);
     const arrow = new THREE.Shape();
@@ -523,15 +562,16 @@ export class Terrain {
       routes ??= routesOf(map);
       // 3.4.0: the endless forest's southern burrows open 1.5 m from its edge (the story's sit 4 m in), and the camera looks north over that
       // edge, so its treeline stands SOUTH_ROOM further out: a burrow and the animals leaving it stay in sight.
-      const bounds = map === ENDLESS_MAP ? { ...map.bounds, maxZ: map.bounds.maxZ + SOUTH_ROOM } : map.bounds;
+      // 3.8.0: a 2부 board is the forest board too (forestBoard), and paints the thaw stream into its lane masks.
+      const bounds = forestBoard(map) ? { ...map.bounds, maxZ: map.bounds.maxZ + SOUTH_ROOM } : map.bounds;
       const { horizon, boxes } = horizonSet(this.scene, bounds, this.layers, this.scenery);
-      board = { map, routes, lanes: this.ground.paint(routes), horizon, horizonBounds: boxes, props: null, forest: null };
+      board = { map, routes, lanes: this.ground.paint(routes, map.order ? THAW_STREAM : null), horizon, horizonBounds: boxes, props: null, forest: null };
       for (const mesh of horizon) mesh.visible = false;
       this.boards.set(map, board);
     }
     if (furnish && !board.props) {
       board.props = [];
-      if (map === ENDLESS_MAP) board.forest = new ForestView(this, board);
+      if (forestBoard(map)) board.forest = new ForestView(this, board);
       else for (const mouth of map.burrows) this.storyBurrow(mouth, board.routes, board.props);
     }
     return board;
@@ -571,6 +611,9 @@ export class Terrain {
     this.routes = next.routes;
     this.forest = next.forest;
     this.ground.use(next.lanes);
+    this.ground.land(map);
+    // The board's raised sites (a 2부 `we` board opens one a stage apart from 1부's).
+    this.hills = map.plots.filter(p => p.high);
     this.horizon = next.horizon;
     this.horizonBounds = next.horizonBounds;
     this.horizon.forEach((mesh, i) => { mesh.visible = i < 16; });
@@ -578,6 +621,13 @@ export class Terrain {
     this.opening.clear();
     this.version++;
     return true;
+  }
+  // 3.8.0 봄숲: the stages a shared prop (decor, a gate) shows between on the board shown: a 2부 `we` board swaps the story regions they stand in
+  // (data/spring/layout.js boardChapter), and its gates are its own rows. 1부 and endless read the prop's own.
+  stagesOf(d) {
+    const map = this.map;
+    if (!map?.order) return d;
+    return { chapter: d.chapter && boardChapter(map, d.chapter), until: d.gate != null ? map.barricades[d.gate]?.chapter : d.until && boardChapter(map, d.until) };
   }
   // 3.4.0: is (x, z) in a clearing of the endless forest that is still shut (world-life keeps its birds and critters out)? Never on a story board.
   closedAt(x, z) {
@@ -631,9 +681,9 @@ export class Terrain {
       this.ground.front(route.slot, s.openPaths.includes(route.id) ? SHUT : -1);
     for (const p of this.props) {
       if (p.d.forest) continue;
-      const root = p.record.rig.root;
+      const root = p.record.rig.root, d = this.stagesOf(p.d);
       const chapter = p.d.pathId ? s.chapter : this.chapter;
-      root.visible = (p.d.chapter ?? 1) <= chapter && (!p.d.until || p.d.until > chapter);
+      root.visible = (d.chapter ?? 1) <= chapter && (!d.until || d.until > chapter);
       root.scale.copy(p.scale);
       p.gone = 0;
       p.born = 0;
@@ -679,7 +729,7 @@ export class Terrain {
     }
     this.age = 0;
     for (const p of this.props)
-      if (p.d.until === chapter) {
+      if (this.stagesOf(p.d).until === chapter) {
         p.gone = 0.001;
         p.record.rig.root.visible = true;
         this.batches.sync(p.record);
@@ -741,7 +791,8 @@ export class Terrain {
     u.breeze.value = t*this.fx.feel.motion;
     u.chapter.value = ch;
     // 3.2.0: the snow stays after stage 5 and deepens through the late stages (data/winter.js); stages 1-4 stay autumn, endless as it was.
-    this.snow = snowDepth(s.chapter, Math.max(0, s.wave.latestIndex + 1) / Math.max(1, s.wave.total ?? 12), s.mode === 'endless');
+    // 3.8.0 봄숲: no snow in 2부 (its rules' `snow`).
+    this.snow = rulesOf(s).snow ? snowDepth(s.chapter, Math.max(0, s.wave.latestIndex + 1) / Math.max(1, s.wave.total ?? 12), s.mode === 'endless') : 0;
     u.snow.value = this.snow;
     if (this.opening.size) {
       this.age += dt;

@@ -4,6 +4,7 @@ import { STORY, bearRule } from '../data/text.js';
 import { TOWERS } from '../data/towers.js';
 import { due, forecastNeeds, options, recommend, recentAirLeak, skyPlot, towerIdle, unanswerable, towerMemory } from './towers.js';
 import { RESTING } from '../data/endless-forest.js';
+import { mayRest, movingBoard } from './forest.js';
 import { lengthInRange, COVERED } from './world.js';
 import { isScarecrow, keeps, standing, stopsTowers } from './ward.js';
 
@@ -15,7 +16,8 @@ const counters={cannon:'대포',hive:'벌집',shroom:'번개',mirror:'햇살',sl
 // field to clear (the hold, sim/forest.js c.forestHoldAt) the line says what it waits for; a tower that rests (쉬는 초소, towerIdle) sells for its
 // full price, and the line says that too.
 export const FOREST_TODO=Object.freeze({hold:'동물을 다 돌려보내면 숲이 바뀌어요',idle:'쉬는 초소는 제값에 팔 수 있어요'});
-const resting=c=>c.s.towers.some(t=>RESTING.includes(t.plotId) && towerIdle(c,t));
+// 3.8.0 봄숲: on a 2부 board the resting sites are the stage's (mayRest), not the endless list.
+const resting=c=>movingBoard(c) && c.s.towers.some(t=>(c.rules?.deal ? mayRest(c,c.plotById.get(t.plotId),towerMemory(c,t).base) : RESTING.includes(t.plotId)) && towerIdle(c,t));
 function counterHint(c) {
   const s=c.s;
   const preview=s.wave.preview;

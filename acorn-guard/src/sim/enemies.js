@@ -4,7 +4,8 @@ import { omenFx } from './omen.js';
 import { DT, HERO, ENDLESS, WAVE, STATUS, FLIGHT, DIFFICULTY, THREAT, LAST_STAND, ROAR, GROUNDED, WARD, TOAD } from '../data/constants.js';
 import { newId, dec, dist2, mix, position, sampleRoute, toadHome } from './world.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
-import { liveSite } from './forest.js';
+import { liveSite, headScale } from './forest.js';
+import { strengthOf } from '../data/campaigns.js';
 import { FOREST } from '../data/endless-forest.js';
 import { shelter, fallAll, fall, markTargets, landMarks, isScarecrow, standing } from './ward.js';
 import { isGuest, guestMove, digSpot, grow, tell } from './guests.js';
@@ -94,11 +95,13 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
     // 3.6.0: an endless leader rises by endlessRise to the power ENDLESS_PAY.leaderRise (the animals keep the whole rise, waveHp): 1 to endless wave 30.
     if (c.s.mode==='endless') mul *= Math.min(ENDLESS.maxMultiplier, endlessGrowth(wave)*endlessRise(wave)**ENDLESS_PAY.leaderRise);
   }
-  // v2.1: a returning species wears the chapter's tier (colour in the view) and is tougher for it.
-  const tier = boss ? 0 : tierOf(type,c.s.chapter);
-  const campaign=c.s.mode==='story' && c.data.TUNING.roadFactor?.[pathId]!==undefined;
-  const factor=campaign ? c.data.TUNING.roadFactor[pathId] : 1;
-  const hp=campaign && !boss ? storyHealth(type,c.s.chapter,factor,mul,elite,WAVE.eliteHp) :
+  // v2.1: a returning species wears the chapter's tier (colour in the view) and is tougher for it. 3.8.0: the strength stage's tier and story health
+  // (data/campaigns.js; the stage itself in 1부), and in 2부 the dealt head's length in place of 1부's roadFactor (forest.js headScale).
+  const strength = strengthOf(c.s), tier = boss ? 0 : tierOf(type,strength);
+  const spring=!!c.rules?.deal && c.s.mode==='story';
+  const campaign=spring || (c.s.mode==='story' && c.data.TUNING.roadFactor?.[pathId]!==undefined);
+  const factor=spring ? headScale(c,pathId) : campaign ? c.data.TUNING.roadFactor[pathId] : 1;
+  const hp=campaign && !boss ? storyHealth(type,strength,factor,mul,elite,WAVE.eliteHp) :
     a.hp*mul*factor*(elite ? WAVE.eliteHp : 1)*TIERS[tier].hp;
   return hp*hpScale*(omen ? classHp(omen,type) : 1);
 }
@@ -113,7 +116,7 @@ export function enemyHp(c,type,pathId,wave,elite=false,mod=c.waveById?.get(wave)
 // pays that species' bounty (economy.deaths) and a frost fox's look-alikes take their share of the seat's health (clones).
 export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='scheduled',fromId=null,hpScale=1,plated=false,armor=0,pace=1,decoy=false,affix=null,wanted=false,seat=null) {
   const a = ENEMIES[type], boss = !!a.boss;
-  const tier=boss ? 0 : tierOf(type,c.s.chapter);
+  const tier=boss ? 0 : tierOf(type,strengthOf(c.s));
   const row=c.waveById.get(wave);
   const lanes=c.schedules?.get(row)?.lanes;
   if (fromId===null && d===0 && lanes?.has(pathId)) {
@@ -147,6 +150,8 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
     // v3.1.7 boss state: pher (ant king aura seconds left), hold (fox crouch seconds), curl (hedgehog king curled).
     // v3.2.0 stand: the last stand (0 waiting, 1 bracing, 2 running, 3 spent); the seconds left of the brace or the run are the HUD record's standT.
     pher:0, hold:0, curl:false, stand:0, seat,
+    // 3.8.0 봄숲: the bounty's head factor (economy.deaths), on 2부 boards only.
+    ...(c.rules?.deal && { coinScale:headScale(c,pathId) }),
     // v3.1.8: the elite affix (null: none), a barrier's hits left, a burrower's dig beat (or null) and the road distance a wanted body must
     // not pass (0: none).
     affix, barrier:0, dig:null, wanted:0,
@@ -200,7 +205,7 @@ export function spawn(c,type,pathId,wave,elite=false,d=0,lateral=0,origin='sched
   return e;
 }
 // 3.6.0 겨울 황금 두꺼비: whether a toad of `wave` is slick (TOAD): story stage TOAD.storyFrom on, endless wave TOAD.endlessFrom on.
-export const toadRule=(c,wave)=>c.s.mode==='story' ? c.s.chapter>=TOAD.storyFrom : wave-ENDLESS.offset>=TOAD.endlessFrom;
+export const toadRule=(c,wave)=>c.s.mode==='story' ? c.s.chapter>=(c.rules?.toadFrom ?? TOAD.storyFrom) : wave-ENDLESS.offset>=TOAD.endlessFrom;
 export function status(c,e,status,on) { c.events.push({type:'status',id:e.id,status,on}); }
 function bossEvent(c,e,ability,r) {
   e.ability=ability; e.abilityT=1.2; c.emit('bossAbility',{id:e.id,ability,x:e.x,z:e.z,r});

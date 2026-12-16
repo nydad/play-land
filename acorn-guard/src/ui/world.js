@@ -12,6 +12,7 @@ import { makePan } from './pan.js';
 import { DisableBook, leaderLook, lookOf } from '../view/disable-looks.js';
 import { AWAKEN_AT, AWAKEN_NAME, awakenTier } from '../data/abilities.js';
 import { ENDLESS_MAP, FOREST, plotFrom } from '../data/endless-forest.js';
+import { restingSites } from '../data/campaigns.js';
 import { ENEMIES } from '../data/enemies.js';
 import { SOIL_CSS, digPins, routesFor } from '../view/guest-looks.js';
 
@@ -157,7 +158,8 @@ export function makeMap(canvas, book=new DisableBook()) {
     const b=s.barn;
     ctx.fillStyle='#844b32'; ctx.fillRect(b.x-2.3,b.z-2.2,4.6,4.4);
     ctx.beginPath(); ctx.moveTo(b.x-3.6,b.z-1.4); ctx.lineTo(b.x,b.z-5); ctx.lineTo(b.x+3.6,b.z-1.4); ctx.fillStyle='#f8b865'; ctx.fill();
-    // The hill sits below the tower mark.
+    // The hill sits below the tower mark. 3.8.0 봄숲: a site resting on this 2부 stage's board (쉬는 터) is marked in grey.
+    const resting=restingSites(s);
     for(const p of s.plots) {
       if(!p.open) {
         // 3.4.0: the endless forest's closed sites stand in clearings still closed: the map does not show them (story: a later stage's site).
@@ -168,7 +170,7 @@ export function makeMap(canvas, book=new DisableBook()) {
       }
       if(p.high) hill(p.x,p.z,u);
       if(!p.towerId) {
-        ctx.strokeStyle='#285952'; ctx.lineWidth=1.5*u;
+        ctx.strokeStyle=resting.includes(p.id) ? '#6f6a5e' : '#285952'; ctx.lineWidth=1.5*u;
         ctx.beginPath(); ctx.moveTo(p.x-u,p.z); ctx.lineTo(p.x+u,p.z);
         ctx.moveTo(p.x,p.z-u); ctx.lineTo(p.x,p.z+u); ctx.stroke();
         ctx.strokeStyle='#fff3cd'; ctx.lineWidth=.75*u; ctx.stroke();

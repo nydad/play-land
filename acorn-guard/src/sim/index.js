@@ -1,5 +1,7 @@
 import { MAP } from '../data/map.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
+import { CAMPAIGNS, orderOf } from '../data/campaigns.js';
+import { SPRING_MAPS, springRegions } from '../data/spring/layout.js';
 import { WAVES } from '../data/waves.js';
 import { CHAPTERS } from '../data/chapters.js';
 import { PERKS } from '../data/perks.js';
@@ -65,7 +67,8 @@ function command(c,cmd) {
       c.autoBuild=cmd.on; break;
     case 'build': case 'select': case 'branch': case 'targetMode': case 'sell': case 'holdSell': case 'upgrade': return padCommand(c,cmd);
     case 'skipIntro': finishIntro(c); break;
-    case 'nextChapter': nextChapter(c); break;
+    // 3.8.0: a stage this version does not contain is not started (the waiting save: c.rules.built).
+    case 'nextChapter': if (c.rules.built<c.rules.final && c.s.chapter>=c.rules.built) return 'notBuilt'; nextChapter(c); break;
     case 'callWave': case 'ready':
       if (!c.s.wave.canCall) return 'noCall';
       if (c.deferOpeningOffer && c.s.phase==='build') {
@@ -90,7 +93,7 @@ function command(c,cmd) {
         if (cleared) c.checkpoint(null);
         else if (chapterStart || c.s.phase==='countdown' || c.s.suspended?.phase==='countdown') c.checkpoint(c.s.wave.next,chapterStart);
         else c.emit('checkpoint',{kind:'wave'});
-        if (cleared && c.s.chapter===c.data.CHAPTERS.length) { levels(c); finishVictory(c); if (c.s.phase==='perk') c.checkpoint(null); }
+        if (cleared && c.s.chapter===c.rules.final) { levels(c); finishVictory(c); if (c.s.phase==='perk') c.checkpoint(null); }
       }
       return reason;
     }
@@ -184,14 +187,22 @@ function seedFor(seed) {
 // nearTowers (v2.1.1, a play setting, not saved): the hero is at a plot when standing beside it (towers.js plotAt).
 // difficulty (v2.1, the start screen's choice): a DIFFICULTY key, anything else plays 'normal'. An easy run
 // counts as a helped one (assisted), as a run lowered to easy by the difficulty command does.
-export function createSim({seed=1,runId,mode='story',difficulty:level='normal',practice=false,save=null,data=null,manualUpgrade=false,holdIntro=false,nearTowers=false,autoBuild=false}={}, preparePractice) {
+export function createSim({seed=1,runId,mode='story',campaign='winter',difficulty:level='normal',practice=false,save=null,data=null,manualUpgrade=false,holdIntro=false,nearTowers=false,autoBuild=false}={}, preparePractice) {
   if (runId!==undefined && !validRunId(runId)) throw Error('badSave');
   // 3.4.0: the endless forest plays on its own board (data/endless-forest.js), so the board is picked before a save is read: by the save's own mode
   // (game/save.js hands no mode in), else by `mode`. A test's injected map wins.
   const runMode=save ? save?.checkpoints?.wave?.mode ?? save?.checkpoints?.chapter?.mode : mode;
+  // 3.8.0 봄숲 (data/campaigns.js): a save's own campaign wins, as its mode does. A 2부 run plays its own tables on the board of its stored seed (a save
+  // loads on its board whatever seed the caller passes); 1부 and endless keep CAMPAIGNS.winter, every value of which is today's constant.
+  const spring=runMode==='story' && (save ? save?.run?.campaign : campaign)==='spring';
+  // A test's injected stage table (a fixture of a few stages) ends where it ends, as the run always did (CHAPTERS.length).
+  const stages=data?.CHAPTERS?.length, winter=stages && stages!==CAMPAIGNS.winter.final ? Object.freeze({...CAMPAIGNS.winter,stages,built:stages,final:stages}) : CAMPAIGNS.winter;
+  const rules=spring ? CAMPAIGNS.spring : winter;
   const board=runMode==='endless' && !data?.MAP ? ENDLESS_MAP : MAP;
+  const tables=spring ? {...CAMPAIGNS.spring.data,MAP:SPRING_MAPS[orderOf(save ? save.run?.seed : seedFor(seed))],PERKS,...data} :
+    {MAP:board,WAVES,CHAPTERS,PERKS,TUNING,...data};
   const c={
-    data:{MAP:board,WAVES,CHAPTERS,PERKS,TUNING,...data},events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
+    data:tables,rules,events:[],cp:{wave:null,chapter:null},acc:0,tick:0,chapterTick:0,
     mx:0,mz:0,heroCooldown:0,rng:seedFor(seed),nextId:1,revision:0,commands:0,resistSeen:{},seen:new Set(),cast:null,savedOffer:null,padId:null,deaths:[],
     feverGrace:0,rain:null,skippedCountdown:0,replayCountdown:false,manualUpgrade:!!manualUpgrade,holdIntro:!!holdIntro,nearTowers:!!nearTowers,autoBuild,
     towerMem:towerMemory,shotMem:shotMemory,coinMem:coinMemory,mob:enemyMemory,schedules:new WeakMap(),
@@ -214,7 +225,7 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
   const map=c.data.MAP,[x,z]=map.heroStart;
   const s=c.s={
     gen:0,t:0,run:{...(runId !== undefined && {id:runId}),seed:c.rng,startDifficulty:difficulty,difficulty,
-      assisted:DIFFICULTY[difficulty].rank<DIFFICULTY.normal.rank,practice:!!practice,retries:0,seenElite:false},
+      assisted:DIFFICULTY[difficulty].rank<DIFFICULTY.normal.rank,practice:!!practice,retries:0,seenElite:false,...(spring && {campaign:'spring'})},
     mode:endless?'endless':'story',difficulty,chapter:endless?endlessStage(c.data.CHAPTERS.length):1,phase:'chapterIntro',phaseT:WAVE.intro,suspended:null,wave:null,
     money:endless?ENDLESS.money:(c.data.CHAPTERS[0].startMoney??WAVE.openingMoney),barn:{x:map.barn.x,z:map.barn.z,hp,maxHp:hp,hitT:null},
     hero:{x,z,yaw:0,speed:0,moving:false,level:1,xp:0,xpNext:xpNext(c,1),ult:0,ultReady:false,casting:0,throwT:99,
@@ -256,7 +267,10 @@ export function createSim({seed=1,runId,mode='story',difficulty:level='normal',p
     // 3.4.0 the endless forest: the endless wave whose layout the board shows (null off the growing forest) and the regions open now (the story's
     // and the open clearings; null off the growing forest: the map's own regions). Read-only: the camera, the minimap and the bot frame on them.
     get forestK() { return c.forestK ?? null; },
-    get openRegions() { return c.openRegions ?? null; },
+    // 3.8.0 봄숲: a 2부 board is the whole forest board, so its open regions (the story's by stage, the woods from theirs) frame it the same way.
+    get openRegions() { return c.openRegions ?? (c.rules.deal ? springRegions(map,s.chapter) : null); },
+    // 3.8.0: the campaign's rules this run plays by (data/campaigns.js; read-only: CAMPAIGNS.winter in 1부 and endless).
+    get rules() { return c.rules; },
     save() { return clone({v:1,rules:RULES_VERSION,run:s.run,checkpoints:c.cp}); },
     setMove(x,z) {
       if (!Number.isFinite(x)||!Number.isFinite(z)) { c.mx=c.mz=0; return; }

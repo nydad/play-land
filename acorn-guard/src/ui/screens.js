@@ -1,10 +1,10 @@
 import {CHAPTERS} from '../data/chapters.js';
 import {TOWERS,TOWER_ORDER} from '../data/towers.js';
 import {ENEMIES,tierName} from '../data/enemies.js';
-import {HOWTO,HUNT,STORY,ENEMY_INTRO,LEADER_RULES,TOWER_BOOK,WINTER_BOOK} from '../data/text.js';
+import {HOWTO,HUNT,STORY,ENEMY_INTRO,LEADER_RULES,SPRING_TEXT,TOWER_BOOK,WINTER_BOOK} from '../data/text.js';
 import {PERKS} from '../data/perks.js';
 import {art,button,el,keepTogether,number} from './dom.js';
-import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord} from './share.js';
+import {PACES,checkAdminPassword,clock,firstSplitStage,records,receivedRecord,runRecord,shareRecord,springRecords} from './share.js';
 import {SYNERGIES} from '../data/synergies.js';
 import {ADMIN,CRATE,ENDLESS,LOGROLL,RALLY,SKILL_CHAPTER,WAVE,retryGiftOf} from '../data/constants.js';
 import {THREATS,THREAT_NAMES,THREAT_LONG,THREAT_ICONS,roles,roleSpans,threatExamples} from './counters.js';
@@ -13,11 +13,13 @@ import {feverNotice,feverFill} from './luck.js';
 import {briefCounter,chapterBrief,endlessBrief,hillRange,roadNames,siteLine,tierColor} from './briefing.js';
 import {PLAY_LAND} from '../site.js';
 import {giftWaiting} from '../sim/hunt.js';
-import {AUTHORED_STAGES,actOf,actTitle,isLate,supplyStage} from '../data/late.js';
+import {AUTHORED_STAGES,actOf,isLate,supplyStage} from '../data/late.js';
 import {stageGain} from './hero-looks.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {percent} from '../data/units.js';
 import {huntBonus,marksOf,nextMilestone,storedBest,yearRecord} from './endless.js';
+import {actTitleOf,campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
+import {CROSSING_PLOT,dealOf} from '../data/spring/layout.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
@@ -26,7 +28,9 @@ export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-END
 export const ENDLESS_INTRO='무리가 끝없이 와요. 몇 번째 무리까지 지킬 수 있을까요?';
 // 3.2.0 겨울 보급: the card pick at a late story stage's opening (before its first wave): the same state sim/perks.js supplyOpening reads (data/late.js
 // supplyStage), so a reloaded opening says it too.
-export const supplyOffer=s=>supplyStage(s,CHAPTERS.length);
+// 3.8.0: 2부's forest gift is the opening of the stages its rules name (inert in 3.8.0: none is built).
+export const supplyOffer=s=>rulesOf(s).gifts?.stages ? s.mode==='story' && rulesOf(s).gifts.stages.includes(s.chapter) && s.wave.latestIndex<0 :
+  supplyStage(s,CHAPTERS.length);
 // 3.2.0: the HUD's waiting-card chip (null: nothing waits or the offer is up). While a wave runs it is a button (pickable): a tap sends
 // openPerks. At a quiet phase the offer comes by itself and the chip only says it waits. 3.6.0: the endless forest's gift (sim/hunt.js) says so.
 export function cardWaitLine(s) {
@@ -174,11 +178,54 @@ export function makeScreens(overlay, game, api) {
     return brand;
   }
   let titleNotice=null;
+  // 3.8.0 봄숲 (M2-build §3.5): 2부 is the title's big entry: '봄숲 이야기', '이어 하기 · 봄숲 N', or, while the run waits for the next update, a label
+  // with a small 처음부터 다시. The endless forest follows (or the line that says how it opens), then 1부 behind '지난 이야기 · 겨울 곳간' (the primary
+  // button while 2부 waits and 1부 is not won), then the small ones.
   function title() {
     open('title','도토리 수비대');
     panel.append(displayLogo());
     if (titleNotice) panel.append(el('p','ag-story',titleNotice));
-    const main=goButton('새로 시작',()=>newRun('newGame'));
+    const spring=titleData?.spring,waiting=!!spring?.waiting;
+    if(waiting) {
+      const box=el('div','ag-spring-wait');
+      box.append(el('b','ag-spring-label',SPRING_TEXT.waiting(spring.next)),el('small','',SPRING_TEXT.waitingSub),
+        button(SPRING_TEXT.restart,()=>newRun('spring'),'ag-secondary ag-spring-again'));
+      panel.append(box);
+    } else {
+      const go=goButton(spring ? SPRING_TEXT.resume(spring.stage) : SPRING_TEXT.start,spring ? ()=>menu({action:'spring',resume:true}) : springStart);
+      go.dataset.initial='';
+      if(spring) {
+        const row=el('div','ag-title-row');
+        row.append(go,button(SPRING_TEXT.restart,()=>newRun('spring'),'ag-secondary ag-spring-again'));panel.append(row);
+      } else panel.append(go);
+    }
+    const forest=titleData?.endless;
+    if(forest?.unlocked) endlessButtons(forest.save,title,true);
+    else if(titleData) panel.append(el('small','ag-title-lock','끝없는 숲 · '+SPRING_TEXT.endlessLocked));
+    const winter=(waiting && !titleData?.winterDone ? goButton : button)(SPRING_TEXT.winter,winterStory);
+    if(waiting && !titleData?.winterDone) winter.dataset.initial='';
+    if(titleData?.saveInfo) winter.append(el('small','','스테이지 '+titleData.saveInfo.chapter+' · 이어 하기'));
+    panel.append(winter);
+    const best=records().fair;
+    const r=button('이 기기 기록',recordBook,'ag-secondary');
+    const chapters=best.times.filter(t=>t!=null).length;
+    if(best.total!=null) r.append(el('small','','전체 시간 · '+clock(best.total)));
+    else if(best.legacyTotal8!=null) r.append(el('small','','이전 8스테이지 · '+clock(best.legacyTotal8)));
+    else if(best.legacyTotal!=null) r.append(el('small','','이전 5스테이지 · '+clock(best.legacyTotal)));
+    else if(best.endless) r.append(el('small','','끝없는 숲 · 웨이브 '+best.endless));
+    else if(chapters) r.append(el('small','','스테이지 '+chapters+' 클리어'));
+    else if(best.legacyTimes?.some(t=>t!=null)) r.append(el('small','','이전 스테이지 기록'));
+    // play land: ← play land shares the last row with 이 기기 기록 (v2.1 review: below the fold at 360×640 with saves). 3.8.0: and 친구 도감.
+    const row=el('div','ag-title-row');
+    row.append(button('친구 도감',()=>guide('enemy'),'ag-secondary'),r);
+    if(PLAY_LAND) row.append(hubButton(()=>menu({action:'hub'})));
+    panel.append(row);
+    focus();
+  }
+  // 1부 (겨울 곳간) behind one title button: its 이어 하기 and 새로 시작, as the title had them before 3.8.0.
+  function winterStory() {
+    open('winter',SPRING_TEXT.winter);
+    const main=goButton('새로 시작',()=>newRun('newGame',winterStory));
     main.dataset.initial='';panel.append(main);
     if(titleData?.hasSave) {
       const c=goButton('이어 하기',()=>menu({action:'continue'}));
@@ -190,23 +237,28 @@ export function makeScreens(overlay, game, api) {
       }
       delete main.dataset.initial;c.dataset.initial='';panel.append(c);
     }
-    const forest=titleData?.endless;
-    if(forest?.unlocked) endlessButtons(forest.save,title,true);
-    const best=records().fair;
-    const r=button('이 기기 기록',recordBook,'ag-secondary');
-    const chapters=best.times.filter(t=>t!=null).length;
-    if(best.total!=null) r.append(el('small','','전체 시간 · '+clock(best.total)));
-    else if(best.legacyTotal8!=null) r.append(el('small','','이전 8스테이지 · '+clock(best.legacyTotal8)));
-    else if(best.legacyTotal!=null) r.append(el('small','','이전 5스테이지 · '+clock(best.legacyTotal)));
-    else if(best.endless) r.append(el('small','','끝없는 숲 · 웨이브 '+best.endless));
-    else if(chapters) r.append(el('small','','스테이지 '+chapters+' 클리어'));
-    else if(best.legacyTimes?.some(t=>t!=null)) r.append(el('small','','이전 스테이지 기록'));
-    // play land: ← play land shares the last row with 이 기기 기록 (v2.1 review: below the fold at 360×640 with saves).
-    if(PLAY_LAND) {
-      const row=el('div','ag-title-row');
-      row.append(r,hubButton(()=>menu({action:'hub'})));panel.append(row);
-    } else panel.append(r);
-    focus();
+    back(title);focus();
+  }
+  // The story cards at the first 2부 start, once on this device (acorn-guard-spring-intro-v1): a tap on 다음 turns the page; the last starts the run.
+  const INTRO_SEEN='acorn-guard-spring-intro-v1';
+  function springStart() {
+    let seen=true;
+    try { seen=localStorage.getItem(INTRO_SEEN)!==null; } catch {}
+    if(seen) {menu({action:'spring',resume:false});return;}
+    const veteran=Object.values(records()).some(row=>row.total!=null);
+    springCards([...SPRING_TEXT.cards,...(veteran ? [SPRING_TEXT.veteran] : []),SPRING_TEXT.act1],0);
+  }
+  function springCards(cards,at) {
+    open('springIntro',SPRING_TEXT.start);
+    panel.prepend(art(at===cards.length-1 ? 'forest' : 'leaf'));
+    panel.append(el('p','ag-story',cards[at]));
+    const last=at===cards.length-1;
+    const next=goButton(last ? '시작해요' : '다음',()=>{
+      if(!last) {springCards(cards,at+1);return;}
+      try { localStorage.setItem(INTRO_SEEN,'1'); } catch {}
+      menu({action:'spring',resume:false});
+    });
+    next.dataset.initial='';panel.append(next,el('small','ag-card-count',(at+1)+' / '+cards.length));focus();
   }
   // compact (the title): with a save the forest's two buttons share one row in a box named after it, so a title
   // with both saves fits a 320×568 phone and a landscape screen without scrolling (v2.1 review).
@@ -232,6 +284,16 @@ export function makeScreens(overlay, game, api) {
     return api.getEndlessSave ? api.getEndlessSave() : titleData?.endless?.save;
   }
   function newRun(action,backTo=title) {
+    // 3.8.0: a new 2부 run over a saved one asks first; over a waiting one with the waiting words (the run cannot go on in this version).
+    if(action==='spring') {
+      const saved=titleData?.spring;
+      if(!saved) {springStart();return;}
+      open('replaceSpring',saved.waiting ? SPRING_TEXT.replaceTitle : SPRING_TEXT.replaceResume);
+      panel.append(el('p','',saved.waiting ? SPRING_TEXT.replaceBody(saved.next) : '새로 시작하면 봄숲 '+saved.stage+' · 웨이브 '+(saved.waveIndex+1)+' 저장 기록이 사라져요.'),
+        goButton('돌아가기',backTo),button(saved.waiting ? SPRING_TEXT.restart : '새로 시작',springStart,'ag-danger-btn'));
+      focus();
+      return;
+    }
     const endless=action==='endless';
     const start=()=>menu(endless?{action,resume:false}:{action});
     const save=endless?endlessSave():titleData?.saveInfo;
@@ -244,7 +306,9 @@ export function makeScreens(overlay, game, api) {
   }
   function recordBook() {
     open('records','이 기기 최고 기록');
-    const groups=Object.entries(records()).filter(([,r])=>r.times.some(t=>t!=null) || r.endless || r.total!=null || r.legacyTotal!=null || r.legacyTotal8!=null || r.legacyTimes?.some(t=>t!=null));
+    // 3.8.0: 2부's own record (share.js springRecords): the furthest stage cleared, and its whole time once stage 16 is won.
+    const spring=springRecords();
+    const groups=Object.entries(records()).filter(([group,r])=>r.times.some(t=>t!=null) || r.endless || r.total!=null || r.legacyTotal!=null || r.legacyTotal8!=null || r.legacyTimes?.some(t=>t!=null) || spring[group].best);
     if(groups.length) {
       const table=el('table','ag-record-table');
       const header=table.createTHead().insertRow();
@@ -266,6 +330,8 @@ export function makeScreens(overlay, game, api) {
       row('끝없는 숲',groups.map(([,r])=>r.endless || null),wave=>'웨이브 '+wave);
       // 3.7.0 숲의 한 해: where in the forest's year the best wave stands ("1년째 · 겨울숲"), from k25.
       row('숲의 해',groups.map(([,r])=>yearRecord(r.endless)),year=>year);
+      row(SPRING_TEXT.record,groups.map(([group])=>spring[group].best || null),SPRING_TEXT.recordBest);
+      row(SPRING_TEXT.record+' 전체 시간',groups.map(([group])=>spring[group].total),clock);
       panel.append(table);
     } else panel.append(el('p','','첫 스테이지를 클리어하면 기록이 남아요.'));
     back(title);focus();
@@ -278,6 +344,8 @@ export function makeScreens(overlay, game, api) {
     statPair(grid,'처치',number(r.k));
     r.t.forEach((t,i)=>statPair(grid,'스테이지 '+(i+(r.start??1)),clock(t)));
     if(r.t.length) statPair(grid,'클리어 시간 합계',clock(r.t.reduce((a,b)=>a+b,0)));
+    // 3.8.0: a 2부 run's splits (s).
+    r.s?.forEach((t,i)=>statPair(grid,SPRING_TEXT.record+' '+(i+1),clock(t)));
     if(r.w) statPair(grid,'끝없는 숲','웨이브 '+r.w);
     panel.append(grid,el('small','',r.f?'도움 없이 지켰어요':'도움받은 기록이에요'),goButton('숲으로 가요',title));focus();
   }
@@ -423,7 +491,7 @@ export function makeScreens(overlay, game, api) {
     panel.append(tabs);
     const list=el('div','ag-book-list');
     if(which==='how') {
-      for(const h of HOWTO) list.append(entry(h.icon,h.title,h.body));
+      for(const h of [...HOWTO,SPRING_TEXT.shallows]) list.append(entry(h.icon,h.title,h.body));
       list.append(entry('honey','끈끈이 꿀단지',SKILL_CHAPTER.honey+'스테이지부터 꿀단지 버튼이나 F를 눌러요. 꿀이 묻으면 나는 적도 느려져요.'),
         entry('rally','응원 나팔',SKILL_CHAPTER.rally+'스테이지부터 나팔 게이지가 차올라요(피버처럼 버튼이 없어요). 가득 차면 웨이브 중 적이 대장 곁 '+RALLY.reach+'m 안에 모일 때 저절로 울려요. 모든 초소가 '+RALLY.time+'초 동안 더 빨리 쏘고, 멈춘 초소가 바로 깨어나요.'),
         entry('fireLog','불 통나무',SKILL_CHAPTER.ult+'스테이지부터 힘이 차면 불 통나무 버튼이나 Space를 눌러요. 대장이 '+LOGROLL.throwReach+'m 안의 가장 가까운 보스(없으면 가장 많이 모인 무리) 앞 길에 불붙은 통나무를 던져요. 떨어진 자리에서 불길이 터지고, 통나무는 그 무리를 거슬러 굴 쪽으로 굴러가며 닿은 적의 최대 체력 '+Math.round(LOGROLL.pctHp*100)+'%(보스는 '+Math.round(LOGROLL.bossPct*100)+'%)를 깎고 밀어내요. 지나온 길에는 불이 남아 서 있는 적을 태워요. 버튼이 불꽃으로 빛나면 던질 적이 가까이 있다는 뜻이에요. 나는 적은 터지는 불길만 닿아요.'),
@@ -453,7 +521,8 @@ export function makeScreens(overlay, game, api) {
       const [armour,...armourDetails]=ENEMY_INTRO.plated.split(' · ');
       list.append(entry('plated',armour,armourDetails.join(' · ')));
     }
-    panel.append(list);back(pause);focus();
+    // 3.8.0: the title opens the 도감 too; from there it goes back to the title.
+    panel.append(list);back(titleData ? title : pause);focus();
   }
   // 관리자 모드 (owner: "2배 속도는 설정에서 세팅할수있게하고 admin만 가능하도록 비밀번호는 0512"): the password turns it
   // on for this device, 끄기 turns it off again (and the speed back to 1배). Admin mode shows the speed row and the HUD's speed button.
@@ -614,10 +683,11 @@ export function makeScreens(overlay, game, api) {
   // the first chapter). At a chapter start only its button begins the chapter (the sim holds the intro);
   // `review` is the read-only copy from the pause menu.
   function briefing(s,review=false) {
-    const endless=s.mode==='endless',ch=CHAPTERS[s.chapter-1];
-    const brief=endless?endlessBrief(s):chapterBrief(s.chapter);
-    // 3.2.0 acts: a late stage says which act of the winter it is in, above its name.
-    open(review?'brief':'intro',endless?'끝없는 숲':'스테이지 '+s.chapter+' · '+ch.name,endless ? '' : actTitle(s.chapter));
+    // 3.8.0 봄숲: a 2부 stage reads its own row (its name, intro and advice) and its dealt board (briefing.js chapterBrief).
+    const endless=s.mode==='endless',spring=campaignOf(s)==='spring',ch=rulesOf(s).data.CHAPTERS[s.chapter-1];
+    const brief=endless?endlessBrief(s):chapterBrief(s);
+    // 3.2.0 acts: a late stage says which act of the winter it is in, above its name (2부: every stage).
+    open(review?'brief':'intro',endless?'끝없는 숲':spring?SPRING_TEXT.head(s.chapter,ch.name):'스테이지 '+s.chapter+' · '+ch.name,endless ? '' : actTitleOf(s));
     panel.classList.add('ag-briefing');
     // Each section is one part. A phone held upright reads them in one column; on a short landscape screen they
     // flow into two balanced columns (v2.1 review: the roads and bosses had a column of their own, half empty,
@@ -635,7 +705,10 @@ export function makeScreens(overlay, game, api) {
     }
     const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);part(n);return n;};
     // 3.4.0 자라는 끝없는 숲: the endless forest is no longer one map with every road open; it grows and its burrows move, and the first tip says when.
-    body.append(el('p','',endless?ENDLESS_INTRO:STORY.chapters[s.chapter-1].intro),parts);
+    body.append(el('p','',endless?ENDLESS_INTRO:spring?ch.intro:STORY.chapters[s.chapter-1].intro),parts);
+    // 3.8.0: how this stage's board was dealt, and a resting tower of the player's (one line each, at most).
+    if(brief.dealLine) tip('arrow',brief.dealLine);
+    if(brief.restLine) tip('sling',brief.restLine);
     if(brief.forestLine) tip('forest',brief.forestLine);
     if(brief.scoutLine) tip('forest',brief.scoutLine);
     // The site tip reads the sim's plots. Every site is open from stage 4 on, so stages 5-20 have none: a late stage only
@@ -686,7 +759,8 @@ export function makeScreens(overlay, game, api) {
       '동쪽 굽이(E2)와 남쪽 길목(S2)에 초소를 더 세울 수 있어요.'];
     // The advice names sites by id; it is left out while one of them is not open in this run (the sim's own plots).
     // Stages 9-20 have no site to name (all 23 have been open since stage 4): they say what to do with what is left.
-    const spoken=advice[s.chapter-1] ?? (s.chapter>AUTHORED_STAGES ? '빈 터가 있으면 초소를 먼저 채우고, 남는 도토리로 별을 올려요.' : ''),named=[...spoken.matchAll(/\b([A-Z]\d)\b/g)];
+    // 3.8.0: 2부 has its own advice (springAdvice), naming sites of the dealt board.
+    const spoken=rulesOf(s).deal ? springAdvice(s,ch) : advice[s.chapter-1] ?? (s.chapter>AUTHORED_STAGES ? '빈 터가 있으면 초소를 먼저 채우고, 남는 도토리로 별을 올려요.' : ''),named=[...spoken.matchAll(/\b([A-Z]\d)\b/g)];
     if(!endless && spoken && named.every(m=>s.plots?.find(p=>p.id===m[1])?.open ?? true)) tip('arrow',spoken);
     const counter=briefCounter(brief,s.unlocked);
     if(counter) tip(counter.family,counter.text);
@@ -711,7 +785,8 @@ export function makeScreens(overlay, game, api) {
       part(line);
     }
     // v3.2.0 what every leader does to its wave and to itself (the roar and the last stand), once under the bosses' own rows.
-    if(brief.finales.length) tip(brief.finales[0].id,keepTogether(LEADER_RULES.briefing()));
+    // 3.8.0: a master finale (2부's 수달 대장) has its own rule, not the last stand.
+    if(brief.finales.length) tip(brief.finales[0].id,keepTogether(brief.finales.some(b=>ENEMIES[b.id]?.master) ? SPRING_TEXT.masterRule : LEADER_RULES.briefing()));
     // v2.1 colour tiers: an animal met in an earlier chapter comes back tougher, in colour, with a trait.
     if(brief.tiers.length) {
       head('색이 바뀌어 돌아온 친구');
@@ -761,6 +836,12 @@ export function makeScreens(overlay, game, api) {
     const confirm=goButton(review?'닫기':'확인하고 시작',review?pause:startChapter);
     confirm.dataset.initial='';panel.append(body,confirm);focus();
   }
+  // 3.8.0 봄숲: a 2부 stage's advice (data/text.js SPRING_TEXT.advice): stage 1 names the crossing site by the north head, stage 2 the gift.
+  function springAdvice(s,ch) {
+    const line=SPRING_TEXT.advice[s.chapter];
+    if(!line) return '';
+    return s.chapter===1 ? line(CROSSING_PLOT[dealOf(s.run.seed,1).heads.N]) : s.chapter===2 ? line(ch.gift ?? 0) : line();
+  }
   function lost(s) {
     const bear=lossReason==='boss';
     open('lost',bear?'곰이 곳간에 닿았어요':'곳간이 비었어요');
@@ -780,7 +861,7 @@ export function makeScreens(overlay, game, api) {
       advice.append(el('h3','','이번에 놓친 친구'));
       for(const [id,count] of top) {
         const enemy=ENEMIES[id],row=el('div','ag-loss-row');
-        row.append(art(id),el('b','',tierName(id,s.chapter)+' · '+count+'마리'),el('span','',enemy.counter));
+        row.append(art(id),el('b','',tierName(id,strengthOf(s))+' · '+count+'마리'),el('span','',enemy.counter));
         advice.append(row);
       }
       panel.append(advice);
@@ -805,17 +886,22 @@ export function makeScreens(overlay, game, api) {
     menu({action:'share'});
     void shareRecord(r,toast).catch(()=>toast('기록 링크를 만들 수 없어요'));
   }
+  // 3.8.0 봄숲: a 2부 clear reads its row's own words; a stage that gives gear (row.gear) shows it in place of the barn and keeps only its time; a run
+  // that waits for the next update (s.run.waitFor) shows what comes next and goes back to the title. Nothing unlocks and no total is kept.
   function result(s,final) {
-    open(final?'victory':'chapterClear','스테이지 '+s.chapter+' 클리어!',actTitle(s.chapter));
-    panel.prepend(art(final?'hero':'barn'));
+    const spring=campaignOf(s)==='spring',row=spring ? rulesOf(s).data.CHAPTERS[s.chapter-1] : null,gear=!final && row?.gear;
+    open(final?'victory':'chapterClear','스테이지 '+s.chapter+' 클리어!',actTitleOf(s));
+    panel.prepend(art(final?'hero':gear || 'barn'));
     if (final) api.finishStars?.(panel);
-    panel.append(el('p','ag-story',final?STORY.finale.join(' '):STORY.chapters[s.chapter-1].clear));
+    panel.append(el('p','ag-story',final?STORY.finale.join(' '):spring?row.clear:STORY.chapters[s.chapter-1].clear));
+    if(gear) {const [label,name]=SPRING_TEXT.gear.split(' · ');subhead(label);panel.append(el('p','ag-gain',name),el('small','',SPRING_TEXT.gearNext));}
     const grid=el('div','ag-stats');
     const first=firstSplitStage(s);
     const split=s.stats.chapterTimes[s.chapter-first];
     const detail=chapterDetail;
     const chapterStats=detail?.stats || s.stats.chapterStats;
     statPair(grid,final?'전체 시간':'걸린 시간',clock(final?s.t:detail?.time ?? split ?? s.t));
+    if(gear) {panel.append(grid);springNext(s);return;}
     statPair(grid,'처치',number(final?s.stats.kills:chapterStats.kills));
     statPair(grid,'놓친 친구',number(final?s.stats.leaks:chapterStats.leaks));
     let best=chapterStats.mvp?.family,damage=chapterStats.mvp?.dmgDealt || 0;
@@ -851,6 +937,7 @@ export function makeScreens(overlay, game, api) {
     }
     if(s.run.assisted || s.run.practice) panel.append(el('small','','도움받은 기록이에요'));
     if(final) endlessButtons(endlessSave(),()=>result(s,true));
+    else if(spring) {springNext(s);return;}
     else panel.append(goButton('다음 스테이지로',e=>{
       transitionClick={at:performance.now(),detail:e.detail,x:e.clientX,y:e.clientY};
       command({type:'nextChapter'});
@@ -858,6 +945,19 @@ export function makeScreens(overlay, game, api) {
     panel.append(button('기록 자랑하기',share));
     if(final) panel.append(button('축제 다시 보기',()=>{menu({action:'replayFinale'});festivalLeft=festivalSeconds;festival(s);}));
     if(final) panel.append(button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));
+    focus();
+  }
+  // The end of a 2부 clear: the next stage, or (the run waits for the next update) the teaser and the title.
+  function springNext(s) {
+    if(s.run.waitFor) {
+      const teaser=el('section','ag-teaser'),[head,line,later]=SPRING_TEXT.teaser;
+      teaser.append(art('eagle'),el('h3','ag-subheading',head),el('p','',line),el('small','',later));
+      panel.append(teaser,goButton(SPRING_TEXT.toTitle,()=>menu({action:'title'})));
+    } else panel.append(goButton('다음 스테이지로',e=>{
+      transitionClick={at:performance.now(),detail:e.detail,x:e.clientX,y:e.clientY};
+      command({type:'nextChapter'});
+    }));
+    panel.append(button('기록 자랑하기',share));
     focus();
   }
   function festival(s) {
@@ -937,7 +1037,8 @@ export function makeScreens(overlay, game, api) {
     },
     updateTitle(data) {
       titleData=data;
-      if(screen==='title' || screen==='replaceStory' || screen==='replaceEndless') title();
+      if(screen==='title' || screen==='replaceStory' || screen==='replaceEndless' || screen==='replaceSpring') title();
+      else if(screen==='winter') winterStory();
     },
     presentTitleNotice(message) {
       if (screen!=='title' || overlay.hidden) return false;
@@ -951,7 +1052,8 @@ export function makeScreens(overlay, game, api) {
     recordLeak(id) {if(ENEMIES[id]) leaks.set(id,(leaks.get(id) || 0)+1);},
     recordLoss(reason) {lossReason=reason;},
     chapterStart() {chapterDetail=null;leaks.clear();lossReason=null;},
-    chapterClear(e) {chapterDetail=e;celebrationLeft=1.2;},
+    // 3.8.0: a clear that gives gear (2부 stage 4) celebrates for 3 s, so the share beat plays out.
+    chapterClear(e) {chapterDetail=e;const s=state();celebrationLeft=campaignOf(s)==='spring' && rulesOf(s).data.CHAPTERS[s.chapter-1]?.gear ? 3 : 1.2;},
     reset() {chapterDetail=null;festivalLeft=null;celebrationLeft=0;lossReason=null;leaks.clear();if(!titleData){paused=false;close();}}
   };
 }

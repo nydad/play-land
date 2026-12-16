@@ -1,4 +1,3 @@
-import {CHAPTERS} from '../data/chapters.js';
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {VISITORS} from '../data/visitors.js';
@@ -30,6 +29,7 @@ import {evolveNotice,gearNotice} from './hero-looks.js';
 import {makeRecordWatch,storedBest,marksOf,leaderMarkNotice,milestoneNotice,RECORD_NOTICE,MILESTONE_NOTICE} from './endless.js';
 import {zoneChips,zoneBand,refundNotice,festivalNotice,yearNotice,yearNoticeDue,YEAR_NOTICE_KEY,ZONE_NOTICE,FESTIVAL_NOTICE,REFUND_NOTICE,YEAR_NOTICE} from './endless.js';
 import {builtZoneAt} from '../data/forest-year.js';
+import {rulesOf,strengthOf} from '../data/campaigns.js';
 
 const {WAVE,COIN}=K;
 const rejects={money:'도토리가 모자라요',notOnPad:'터나 초소 바로 옆에 서 주세요',
@@ -82,6 +82,8 @@ const roarWords={crowking:'울어요',kingbeetle:'충격파를 보내요'};
 const honeyCooldown=K.HONEY?.cooldown ?? K.HONEY?.cd ?? K.HERO?.honeyCd ?? 10;
 let generalTip=0;
 const lessons=WAVES.flat().map(w=>w.tip || TIPS[generalTip++ % TIPS.length]);
+// 3.8.0 봄숲: 2부's waves carry their own tips (the stand-ins none), after 1부's so its tips stay where they were.
+const springLessons=rulesOf({mode:'story',run:{campaign:'spring'}}).data.WAVES.flat().map(w=>w.tip || TIPS[generalTip++ % TIPS.length]);
 const SKELETON=`
 <div class="ag-safe" aria-hidden="true"></div>
 <div class="ag-game" hidden>
@@ -487,7 +489,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       visible(eventBox,true);relate();
     }});
   // v2.1: an animal is named with this chapter's colour tier ("붉은 족제비"); tierOf keeps chapter 1 plain.
-  const nameOf=id=>ENEMIES[id] ? tierName(id,state()?.chapter ?? 1) : '';
+  // 3.8.0: by the stage's strength (2부 stage 2 wears 1부 stage 3's colours).
+  const nameOf=id=>ENEMIES[id] ? tierName(id,state() ? strengthOf(state()) : 1) : '';
   function resistLine(e) {
     const tower=TOWERS[e.family]?.name ?? '', answer=matchup(e.enemy,state().unlocked).good;
     return [nameOf(e.enemy)+'에게는 '+tower+' 공격이 약해요',
@@ -499,7 +502,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const plain=ENEMIES[id]?.name, named=id!=='elite' && nameOf(id);
     if(message && plain && named && named!==plain && message.startsWith(plain)) message=named+message.slice(plain.length);
     // v3.1.6: the first armoured body names itself with the armour word in front ("갑옷 검은 들쥐 · 도토리 투구와 …").
-    if(id==='plated' && message && ENEMIES[who]) message=tierName(who,state()?.chapter ?? 1,true)+message.slice(message.indexOf(' · '));
+    if(id==='plated' && message && ENEMIES[who]) message=tierName(who,state() ? strengthOf(state()) : 1,true)+message.slice(message.indexOf(' · '));
     // 3.5.0 review: a guest's first sighting is its one introduction (it comes as a squad in a crowded wave): ui/notices.js GUEST_INTRO_NOTICE.
     // 3.7.0: so is 솔숲's swallow, gone a few seconds after it comes: its name under '새 친구!' over the rest of its line, with a guest's rank.
     if(message && id==='swallow') {
@@ -523,7 +526,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     const kind=CRUNCH[e.crunch];
     if(e.crunch==='pack' && e.packs?.length) {
       const p=e.packs[0];
-      return [kind.title(),kind.line(tierName(p.enemy,live.chapter)+' '+p.count+'마리',(ROAD_SIDES[p.path] ?? p.path)+' 길')];
+      return [kind.title(),kind.line(tierName(p.enemy,strengthOf(live))+' '+p.count+'마리',(ROAD_SIDES[p.path] ?? p.path)+' 길')];
     }
     const paths=e.paths ?? [],open=live.openPaths ?? [];
     return [kind.title(open.length>2 && open.every(id=>paths.includes(id)) ? '모든' : roadNames(paths)),kind.line()];
@@ -629,7 +632,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'newPlated':enemyNotice('plated',e.enemy);break;
       case 'bossAbility': {
         const b=live.bosses.find(b=>b.id===e.id);
-        const id=b?.type || live.enemies.find(n=>n.id===e.id)?.type || CHAPTERS[live.chapter-1].boss;
+        const id=b?.type || live.enemies.find(n=>n.id===e.id)?.type || rulesOf(live).data.CHAPTERS[live.chapter-1].boss;
         if(e.ability==='intro') {
           bossHud.start(e.id);clock.lap('boss');clock.force('hud');
           // v3.2.0 대장의 함성: said the first time a leader comes in a run (surprisesSaid is cleared with the run, and not saved).
@@ -922,7 +925,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // chip, and a tap lists them all (forecast.js foldBriefs).
     const folded=new Set(lastBriefLine ? foldBriefs(rows,lastBriefLine,tagOf) : []);
     for(const row of rows) {
-      const tag=tagOf(row),{way,words,burrow}=wayRow(row,live.chapter,tag);
+      const tag=tagOf(row),{way,words,burrow}=wayRow(row,live.chapter,tag,strengthOf(live));
       if(burrow) lines.unshift(burrow);
       for(const g of row.squads??[]) if(VISITOR_HINTS[g.enemy]) lines.unshift(VISITOR_HINTS[g.enemy]);
       if(folded.has(row)) way.classList.add('ag-folded');
@@ -1040,7 +1043,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     return n;
   }
   function hud(live,sim) {
-    const h=live.hero,w=live.wave,ch=live.mode==='story' ? CHAPTERS[live.chapter-1] : null,phase=twistPhase(ch,w);
+    const h=live.hero,w=live.wave,ch=live.mode==='story' ? rulesOf(live).data.CHAPTERS[live.chapter-1] : null,phase=twistPhase(ch,w);
     label(barnText,stageProgress(live));
     omenHud(live,ch,phase);
     // Bites may be fractional (ants 0.5, champions ×1.5): round down so every leak reads as a loss,
@@ -1070,7 +1073,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     label(call.lastElementChild,holding?'남은 적 '+fieldCount(live):(w.nextIn!=null || live.phase==='build'?secs+'초 · ':'')+'+'+w.callBonus+
       (w.callField ? ' · 남은 적 '+w.callField+' 겹치기 ×'+COIN.overlapMul : ''));
     forecast(live,sim);
-    const tip=live.mode==='story' && (live.phase==='build' || w.nextIn!=null) ? lessons[w.next-1] : '';
+    const tip=live.mode==='story' && (live.phase==='build' || w.nextIn!=null) ? (rulesOf(live).deal ? springLessons : lessons)[w.next-1] : '';
     if(clock.due('todo')) {todoLines=sim.todo();clock.ahead('todo',.48);}
     const lines=todoLines.filter(line=>boss.hidden || line!==bossRule.textContent);
     // 3.2.0: in the breather before the twist's wave the hint line says what is coming (the toast said it once).

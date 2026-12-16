@@ -30,12 +30,12 @@ const view={resize:noop,setSettings:noop,timeScale:()=>1,setRecommend:noop,paceH
   handle:()=>order.push('events'),introAnimating:()=>false,render:()=>{nDraw++;},update:(s,dt,real,perf)=>samples.push(perf)};
 const ui={setLogo:noop,setPaused:noop,showTitle:noop,hideTitle:noop,handle:noop,update:noop,move:{x:0,z:0}};
 const modules={
-  './data/chapters.js':{CHAPTERS:[1]}, './data/constants.js':{ENDLESS:{},DT:1/60},
+  './data/chapters.js':{CHAPTERS:[1]}, './data/constants.js':{ENDLESS:{},DT:1/60}, './data/campaigns.js':{rulesOf:()=>({built:1})},
   './site.js':{PLAY_LAND:false,HUB_URL:'/',registerSiteWorker:noop},
   './sim/index.js':{createSim:()=>sim}, './game/practice.js':{practiceSim:()=>sim},
   './sim/bot.js':{createBot:()=>({tick:noop})}, './view/index.js':{createView:()=>view},
-  './ui/share.js':{makeMvpBook:()=>({}),records:()=>({}),paceOf:s=>s.admin&&s.pace===2?2:1},
-  './game/save.js':{createSaveStore:()=>({readEntry:()=>null,retry:noop,setRunning:noop,persist:noop})},
+  './ui/share.js':{makeMvpBook:()=>({}),records:()=>({}),springRecords:()=>({}),endlessOpen:()=>false,paceOf:s=>s.admin&&s.pace===2?2:1},
+  './game/save.js':{createSaveStore:()=>({readEntry:()=>null,retry:noop,setRunning:noop,persist:noop}),slotOf:()=>'story',springSlot:()=>null},
   './audio/index.js':{createAudio:()=>({setSettings:noop,hush:noop,handle:noop,update:noop})},
   './ui/index.js':{createUI:(root,hooks)=>{uiHooks=hooks;menu=hooks.onMenu;hooks.onSettings(settings);return ui;}},
 };

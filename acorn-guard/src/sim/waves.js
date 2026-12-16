@@ -18,7 +18,8 @@ import { crownTags, planAmbush } from './surprise.js';
 import { shuffledWave } from './roads.js';
 import { playGroups, visitStart } from './visitors.js';
 import { yearStart } from './year.js';
-import { growing, forestWave, forestShaped, forestGroups, applyForest, resetForest, shiftForest, pendingShift, holdForest, boardAt } from './forest.js';
+import { growing, forestWave, forestShaped, forestGroups, applyForest, resetForest, shiftForest, pendingShift, holdForest, boardAt, springBoard, springGroups } from './forest.js';
+import { strengthOf } from '../data/campaigns.js';
 import { digSpot } from './guests.js';
 import { forestAhead } from '../data/endless-forest.js';
 import { isSeat, lapLineup, seated, withMasters } from '../data/endless-leaders.js';
@@ -114,7 +115,9 @@ export function firstGlobal(c) {
 export function waveSpec(c,index) {
   if (c.s.mode==='endless') return endlessSpec(c,index-ENDLESS.offset);
   const local=index-firstGlobal(c);
-  return shuffledWave(c,c.data.WAVES[c.s.chapter-1][local],{chapter:c.s.chapter,seed:c.s.run?.seed,index,local});
+  const wave=shuffledWave(c,c.data.WAVES[c.s.chapter-1][local],{chapter:c.s.chapter,seed:c.s.run?.seed,index,local});
+  // 3.8.0 봄숲: the slots of 2부's wave data walk the stage's dealt heads (the same object for the same wave: springGroups is memoised).
+  return c.rules?.deal ? springGroups(c,c.s.chapter,wave) : wave;
 }
 // The groups a board is advised from (a tower's fit, an upgrade's need): the waves on the field and the one the forecast shows come as they will be
 // played, the rest of the stage as authored (a later wave's roads are not told yet, and the advice is not to know them).
@@ -126,7 +129,8 @@ export function plannedGroups(c,index) {
 function rollModifier(c,wave) {
   const w=c.s.wave, groups=wave.groups;
   if (c.s.chapter<2 || w.mod || wave.crunch || groups.some(g=>ENEMIES[g.enemy].boss)) return null;
-  const late=c.s.chapter>=WAVE.surgeFrom, pool=late?WAVE.lateMods:WAVE.mods;
+  // 3.8.0: the late mods follow the strength stage (2부 stage 3 plays 1부 stage 4's windows: M2-build §2.1); 1부 and endless read the stage itself.
+  const late=strengthOf(c.s)>=WAVE.surgeFrom, pool=late?WAVE.lateMods:WAVE.mods;
   if (!(random(c)<(late?WAVE.lateModChance:WAVE.modChance))) return null;
   const mod=pool[Math.floor(random(c)*pool.length)];
   // A surge needs two ground lanes to pile onto one of them.
@@ -163,9 +167,10 @@ function groupInterval(c,g) {
 }
 // Story waves from champFrom on that are ordinary (no lesson, no boss) or a lesson that authors
 // `champions` may bring crowned champions (§20.6 with D5/D6).
-export function championWave(c,index,wave,mode=c.s.mode) {
-  return mode==='story' && !!wave && index>=WAVE.champFrom && (wave.tip===undefined || wave.champions!==undefined)
-    && !wave.groups.some(g=>ENEMIES[g.enemy].boss);
+// 3.8.0: 2부 crowns from a stage (c.rules.champ.stage, 6), not a global wave; validation passes the checkpoint's stage.
+export function championWave(c,index,wave,mode=c.s.mode,chapter=c?.s.chapter) {
+  return mode==='story' && !!wave && (c?.rules?.champ.stage ? chapter>=c.rules.champ.stage : index>=WAVE.champFrom) &&
+    (wave.tip===undefined || wave.champions!==undefined) && !wave.groups.some(g=>ENEMIES[g.enemy].boss);
 }
 export const championEligible=g=>!g.elite && crownable(g.enemy);
 // Price the expanded schedule with the same enemy health as a live spawn.
@@ -326,15 +331,22 @@ export function chapter(c,initial,nextMod,nextChampions) {
   // 3.4.0: the endless forest opens on its first layout (the four story burrows and sites, the story ground); its clearings wait for their waves.
   if (endless && growing(c)) resetForest(c,1);
   else {
-    s.openPaths=endless?c.data.MAP.paths.map(p=>p.id):[...new Set([...s.openPaths,...ch.newPaths])];
+    // 3.8.0 봄숲: a 2부 stage opens its dealt heads (a replacement, not a union: a road's head can move between stages).
+    s.openPaths=endless?c.data.MAP.paths.map(p=>p.id):c.rules?.deal ? [...springBoard(c,s.chapter).openPaths] :
+      [...new Set([...s.openPaths,...ch.newPaths])];
     for (const p of s.plots) p.open=endless||p.chapter<=s.chapter;
   }
+  // 3.8.0: the waited-for stage has opened (a later update built it): the run waits no more.
+  if (s.run.waitFor && s.chapter>=s.run.waitFor) delete s.run.waitFor;
   s.wave={latest:initial?0:firstGlobal(c)-1,latestIndex:-1,total:endless?null:waveCount(c),next:firstGlobal(c),
     mod:null,surge:null,nextMod,nextChampions,nextSurge:null,nextIn:null,running:[],canCall:false,callBonus:0,preview:[],hpMul:1};
   preview(c); c.phase('chapterIntro',WAVE.intro);
   // 3.2.0 겨울 보급: a late stage's opening hands out its free card pick before the opening checkpoint is taken (perks.grantSupply).
   if (!initial) grantSupply(c);
-  c.emit('chapterStart',{chapter:s.chapter,newPaths:endless?[...s.openPaths]:[...ch.newPaths],unlocked:endless?[...s.unlocked]:[...ch.unlock],gift});
+  // 3.8.0: a 2부 stage names its new slots' dealt heads, so the view's road reveal and camera tour go to the real road.
+  const heads=c.rules?.deal ? springBoard(c,s.chapter).heads : null;
+  c.emit('chapterStart',{chapter:s.chapter,newPaths:endless?[...s.openPaths]:heads ? ch.newPaths.map(slot=>heads[slot] ?? slot) : [...ch.newPaths],
+    unlocked:endless?[...s.unlocked]:[...ch.unlock],gift});
   if (!initial || !c.cp.wave) c.checkpoint(s.wave.next);
   if (initial && !endless && s.chapter===1) startWave(c,false,true);
 }
@@ -599,6 +611,8 @@ export function complete(c) {
   }
   const vacuumed=vacuum(c), time=(c.tick-c.chapterTick)*DT;
   s.stats.chapterTimes.push(time);
+  // 3.8.0: the last stage this version contains, short of the campaign's last: the run waits for the next update (s.run.waitFor, runOver).
+  if (c.rules.built<c.rules.final && s.chapter===c.rules.built) s.run.waitFor=s.chapter+1;
   c.phase('chapterClear'); callState(c);
   if (s.chapter<c.data.CHAPTERS.length) {
     // 3.2.0: the hero's look at the stage's opening (its checkpoint's level) and now, so the result screen can say what the stage gave.
@@ -609,7 +623,7 @@ export function complete(c) {
 }
 export function finishVictory(c) {
   const s=c.s;
-  if (s.phase==='chapterClear' && s.chapter===c.data.CHAPTERS.length && !s.perks.pending) {
+  if (s.phase==='chapterClear' && s.chapter===c.rules.final && !s.perks.pending) {
     c.phase('victory'); c.emit('victory',{stats:clone(s.stats)});
   }
 }

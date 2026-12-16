@@ -1,7 +1,8 @@
 import { MAP } from '../data/map.js';
 import { Sphere, Vector3 } from 'three';
 import { billboard } from './instances.js';
-import { CHAPTERS } from '../data/chapters.js';
+import { rulesOf } from '../data/campaigns.js';
+import { dealOf } from '../data/spring/layout.js';
 import { levelStartsAt } from '../data/burrows.js';
 import { LEVEL_UP } from '../data/burrow-looks.js';
 import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
@@ -208,7 +209,7 @@ export function createView(canvas, options = {}) {
     clearTimeout(warmTimer);
     if (s.phase !== 'chapterIntro') return;
     const jobs = [];
-    for (const boss of CHAPTERS[s.chapter - 1]?.bosses ?? []) jobs.push(['makeBoss', boss]);
+    for (const boss of rulesOf(s).data.CHAPTERS[s.chapter - 1]?.bosses ?? []) jobs.push(['makeBoss', boss]);
     for (const family of s.unlocked) {
       jobs.push(['makeTower', family, 1, null, !batches.portable]);
       for (const t of s.towers) {
@@ -527,10 +528,14 @@ export function createView(canvas, options = {}) {
         camera.snap = true;
         logPlayback.rolls.clear();
         if ((!load || e.chapter > 1) && s.mode !== 'endless') {
-          if (e.newPaths?.length) terrain.start(s, e.newPaths, e.chapter);
+          // 3.8.0 봄숲: a 2부 stage reveals its new roads' dealt heads (the event's) and any head that moved since the last stage, and tours its
+          // stage row's slots as dealt; its burrows do not grow in 3.8.0 (2부 grows them from stage 5).
+          const rules = rulesOf(s), deal = rules.deal ? dealOf(s.run.seed, e.chapter) : null, before = deal && e.chapter > 1 ? dealOf(s.run.seed, e.chapter - 1).openPaths : [];
+          const fresh = deal ? [...new Set([...(e.newPaths ?? []), ...deal.openPaths.filter(id => !before.includes(id))])] : e.newPaths;
+          if (fresh?.length) terrain.start(s, fresh, e.chapter);
           // 3.1.4: a stage that levels burrows up. The mouths burst. The camera tour (a player's overview) rests on one of them
           // first; with the camera on the captain, the shot comes when the player starts the stage (the 'phase' event).
-          const ups = terrain.map.burrows.filter(b => levelStartsAt(b.pathId, e.chapter));
+          const ups = deal ? [] : terrain.map.burrows.filter(b => levelStartsAt(b.pathId, e.chapter));
           let hold = null;
           levelShot = null;
           if (ups.length) {
@@ -541,7 +546,8 @@ export function createView(canvas, options = {}) {
             hold = { x: mouth.x, z: mouth.z, seconds: LEVEL_UP.hold };
             levelShot = { x: mouth.x, z: mouth.z, chapter: e.chapter, paths };
           }
-          camera.open(e.newPaths, CHAPTERS[e.chapter - 1]?.tour, hold);
+          const tour = rules.data.CHAPTERS[e.chapter - 1]?.tour;
+          camera.open(fresh, deal && tour ? { ...tour, paths: tour.paths.map(slot => deal.heads[slot] ?? slot) } : tour, hold);
         }
         break;
       }

@@ -1,9 +1,11 @@
-import { CHAPTERS } from '../data/chapters.js';
+import { campaignOf, rulesOf } from '../data/campaigns.js';
 import { createSim, RULES_VERSION } from '../sim/index.js';
 import { keepSplit, normalizeMvpRows, remember, validRecordValues } from '../ui/share.js';
 
 const STORY = 'acorn-guard-save-v1';
 const ENDLESS = 'acorn-guard-endless-v1';
+// 3.8.0 봄숲: 2부 keeps its own slot (no older build reads it), beside 1부's and the endless forest's.
+const SPRING = 'acorn-guard-spring-v1';
 const LEASE = 'acorn-guard-lease';
 const LOCK = 'acorn-guard-save';
 const HEARTBEAT = 5000;
@@ -12,18 +14,35 @@ const RETRY = 2000;
 const LEGACY = Symbol('legacy');
 const noticeKey = 'acorn-guard-rules-' + RULES_VERSION + '-notice';
 const transition = '새 버전이라 이전 진행은 이어갈 수 없어요. 기록은 그대로 남아 있어요';
-const slotKey = mode => mode === 'endless' ? ENDLESS : STORY;
+// A slot ('story', 'endless' or 'spring') names a run's storage: slotOf(state) is the one a running state writes.
+const slotKey = slot => slot === 'endless' ? ENDLESS : slot === 'spring' ? SPRING : STORY;
+export const slotOf = state => state.mode === 'endless' ? 'endless' : campaignOf(state) === 'spring' ? 'spring' : 'story';
 
-function parseEntry(raw, mode, runId) {
+// 3.8.0: a 2부 save a later update wrote (sim/checkpoint.js readSave: newerSave) is kept as it is and read as {newer, next}: the stage it waits for.
+function newerOf(save) {
+  const cp = save.checkpoints.wave ?? save.checkpoints.chapter;
+  return { newer: true, next: save.run.waitFor ?? (cp.cleared ? cp.chapter + 1 : cp.chapter) };
+}
+// 2부's slot as the title shows it: null (no run), a run to resume ({stage, waveIndex}: the stage it plays next), or a run that waits for the next
+// update ({waiting, next}: a clear of the last built stage, or a save a later update wrote).
+export function springSlot(entry) {
+  if (!entry) return null;
+  if (entry.newer) return { waiting: true, next: entry.next };
+  const state = entry.sim.state, cp = entry.checkpoint, built = rulesOf(state).built;
+  if (cp.cleared === built && state.run.waitFor > built) return { waiting: true, next: state.run.waitFor };
+  return { stage: cp.cleared ? cp.chapter + 1 : cp.chapter, waveIndex: cp.cleared ? 0 : cp.wave.latestIndex + 1 };
+}
+function parseEntry(raw, slot, runId) {
+  let save;
   try {
-    const save = JSON.parse(raw);
+    save = JSON.parse(raw);
     if (!save) return null;
     if (save.v === 1 && Number.isInteger(save.rules) && save.rules >= 0 && save.rules < RULES_VERSION) return LEGACY;
     const sim = createSim({ save, runId, manualUpgrade: true, holdIntro: true, nearTowers: true, autoBuild: false });
-    if (sim.state.mode !== mode) return null;
+    if (slotOf(sim.state) !== slot) return null;
     return { sim, checkpoint: save.checkpoints.wave ?? save.checkpoints.chapter,
       mvp: save.mvp == null ? undefined : normalizeMvpRows(save.mvp) };
-  } catch { return null; }
+  } catch (error) { return error?.message === 'newerSave' && slot === 'spring' ? newerOf(save) : null; }
 }
 
 function leaseOf(storage) {
@@ -36,17 +55,18 @@ function leaseOf(storage) {
 function mergeRecord(records, state, archive) {
   if (state.run.admin) return null;
   const { mode, phase, t, run, stats, endless } = state;
-  const key = [mode, run.assisted ? 'assisted' : 'fair'].join('/');
+  // 3.8.0: and per campaign (2부's row goes to its own record, share.js remember).
+  const key = [mode, run.campaign ?? 'winter', run.assisted ? 'assisted' : 'fair'].join('/');
   let row = records.get(key);
   if (!row) {
-    row = { mode, run: { assisted: run.assisted }, phase, t,
+    row = { mode, run: { assisted: run.assisted, ...(run.campaign && { campaign: run.campaign }) }, phase, t,
       stats: { chapterTimes: [] }, endless: { wave: 0 } };
     records.set(key, row);
   }
   if (mode === 'endless') row.endless.wave = Math.max(row.endless.wave, endless.wave);
   else {
     const times = row.stats.chapterTimes;
-    for (let i = 0; i < Math.min(CHAPTERS.length, stats.chapterTimes.length); i++) {
+    for (let i = 0; i < Math.min(rulesOf(state).data.CHAPTERS.length, stats.chapterTimes.length); i++) {
       const current=i+1===state.chapter && stats.chapterStats?.mvp;
       const candidate=current ? {family:current.family,damage:current.dmgDealt} : archive?.[i+1];
       keepSplit(times,row,i,stats.chapterTimes[i],candidate);
@@ -95,6 +115,7 @@ export function createSaveStore({ disabled, toast, onChange, titleVisible, prese
     return owned;
   }
 
+  // A job's `mode` is its slot (slotKey).
   function newSlot(mode, raw) {
     const job = { mode, raw, pending: null, remove: null, retryAt: 0, blocked: false, starting: false };
     latest.set(mode, job);
@@ -298,7 +319,7 @@ export function createSaveStore({ disabled, toast, onChange, titleVisible, prese
     } catch { rejected(); }
   }
   function persist(sim, events, mvp) {
-    if (!active || active.blocked || active.mode !== sim.state.mode || sim.state.run.practice || !events.length) return;
+    if (!active || active.blocked || active.mode !== slotOf(sim.state) || sim.state.run.practice || !events.length) return;
     const state = sim.state;
     const checkpoint = events.some(e => e.type === 'checkpoint' || e.type === 'starRoll' || e.type === 'starSeen');
     const victory = state.mode === 'story' && (events.some(e => e.type === 'victory')

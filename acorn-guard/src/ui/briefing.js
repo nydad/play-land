@@ -6,7 +6,7 @@ import {ENEMIES,PLATED,TIERS,TRANSFORMS,platedShare,tierOf,tierName,withTransfor
 import {MAP} from '../data/map.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {CLEARINGS,FOREST,LOGICAL,SITE_BASE} from '../data/endless-forest.js';
-import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF,SURPRISE,VISITOR_HINTS} from '../data/text.js';
+import {BOSS_GIMMICK,ENEMY_COUNTERS,SKILL_BRIEF,SPRING_TEXT,SURPRISE,VISITOR_HINTS} from '../data/text.js';
 import {AFFIX,AFFIXES,AMBUSH,SURPRISE_FROM,TWIST,WANTED,omenOfStage,twistOfStage} from '../data/omens.js';
 import {TOWERS} from '../data/towers.js';
 import {VISITORS,debutIn} from '../data/visitors.js';
@@ -14,6 +14,8 @@ import {WAVES} from '../data/waves.js';
 import {isLate,hpRatio,speedRatio} from '../data/late.js';
 import {ROAD_SHUFFLE} from '../data/roads.js';
 import {routes,mergeAt,nearestOnRoute} from '../sim/world.js';
+import {boardOf,campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
+import {HEAD_WORD,dealOf,dealtWave} from '../data/spring/layout.js';
 
 // Chapter briefing rows, read from the wave table: which animals use which road, what works on them
 // and what does not. Nothing here lists an animal or a lane by hand, so renamed or tiered animals
@@ -82,25 +84,31 @@ function platedOf(ids,chapter) {
     note:'약 '+Math.round(share*100)+'%가 갑옷을 둘러요 · 갑옷 +'+PLATED.armor+', 체력 '+Math.round((PLATED.hp-1)*100)+'% 더'}];
 }
 const lanes=routes(MAP);
-// v2.1 high ground opened in this chapter, each with the two roads it sits between (map.js), among the roads open then.
-function hillsOf(chapter) {
-  const open=MAP.paths.filter(r=>r.chapter<=chapter && !r.air).map(r=>r.id);
-  return MAP.plots.filter(p=>p.high && p.chapter===chapter).map(p=>({id:p.id,
+// 3.8.0 봄숲: a 2부 board's lanes, once per board object.
+const boardLanes=new WeakMap([[MAP,lanes]]);
+const lanesOf=map=>{let l=boardLanes.get(map);if(!l) boardLanes.set(map,l=routes(map));return l;};
+// v2.1 high ground opened in this chapter, each with the two roads it sits between (map.js), among the roads open then. 3.8.0: on a 2부 board
+// (`map`), among its dealt heads (`open`).
+function hillsOf(chapter,map=MAP,open=map.paths.filter(r=>r.chapter<=chapter && !r.air).map(r=>r.id)) {
+  const lanes=lanesOf(map);
+  return map.plots.filter(p=>p.high && p.chapter===chapter).map(p=>({id:p.id,
     between:open.map(id=>[id,nearestOnRoute(lanes.get(id),p.x,p.z,mergeAt(lanes,id,open)).dist]).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([id])=>id).sort(byRoad)}));
 }
 // v2.2 (playtest: "Y자가 이런의미가 아닌데"): each new road of the chapter and the older road it meets (the one it
 // shares the longest last stretch with). Only a join on the last approach is right in front of the barn.
-function mergesOf(chapter) {
-  const ch=CHAPTERS[chapter-1],open=MAP.paths.filter(r=>r.chapter<=chapter && !r.air);
+// 3.8.0: on a 2부 board, the stage's new heads (`fresh`) among its dealt heads (`open`); an older road is an open one that is not new.
+function mergesOf(chapter,map=MAP,fresh=CHAPTERS[chapter-1]?.newPaths ?? [],open=null) {
+  const lanes=lanesOf(map),paths=open ? map.paths.filter(r=>open.includes(r.id) && !r.air) : map.paths.filter(r=>r.chapter<=chapter && !r.air);
+  const older=r=>open ? !fresh.includes(r.id) : r.chapter<chapter;
   const rows=[];
-  for(const id of ch?.newPaths ?? []) {
+  for(const id of fresh) {
     const route=lanes.get(id);
     if(!route || route.air) continue;
     let into=null,run=0;
-    for(const other of open) {
+    for(const other of paths) {
       if(other.id===id) continue;
       const shared=route.shared.get(other.id) ?? 0;
-      if(other.chapter<chapter && shared>run) { into=other.id; run=shared; }
+      if(older(other) && shared>run) { into=other.id; run=shared; }
     }
     if(into) rows.push({id,into,front:run<=route.length-route.lengths.at(-2)+1e-6});
   }
@@ -128,16 +136,21 @@ const skillsOf=chapter=>[
 //   boss:{id,name,road,wave,last,tip,gimmick}|null (the last wave's), returning:[same] (a boss of an earlier
 //   chapter that comes back mid-chapter), hills:[{id,between}], skills:[{id,key,name,text}],
 //   merges:[{id,into,front}] (v2.2: a new road and the older road it meets, front: right before the barn) }
-export function chapterBrief(chapter) {
-  const ch=CHAPTERS[chapter-1],waves=WAVES[chapter-1] || [];
-  const unlocked=CHAPTERS.slice(0,chapter).flatMap(stage=>stage.unlock);
+// 3.8.0 봄숲: chapterBrief takes the state (campaign, seed, stage) or, as before, a 1부 stage number. A 2부 stage reads its own rows and walks its
+// groups onto the dealt heads (dealOf), so the roads, what is new and the merges name the real ones; its tiers read the stage's strength.
+export function chapterBrief(arg) {
+  const s=typeof arg==='number' ? {mode:'story',chapter:arg,run:{}} : arg,chapter=s.chapter,rules=rulesOf(s);
+  const spring=campaignOf(s)==='spring',strength=strengthOf(s),deal=spring ? dealOf(s.run.seed,chapter) : null;
+  const stages=rules.data.CHAPTERS,ch=stages[chapter-1],waves=(rules.data.WAVES[chapter-1] || []).map(wave=>deal ? dealtWave(wave,deal.heads) : wave);
+  const newPaths=deal ? ch.newPaths.map(slot=>deal.heads[slot]) : ch.newPaths;
+  const unlocked=stages.slice(0,chapter).flatMap(stage=>stage.unlock);
   const roads=new Map(),firstRoad=new Map(),seen=[],bosses=[];
   waves.forEach((wave,i)=>{
     for(const g of [...wave.groups].sort((a,b)=>a.delay-b.delay)) {
       const e=ENEMIES[g.enemy];
       if(!e) continue;
       let r=roads.get(g.path);
-      if(!r) roads.set(g.path,r={...road(g.path),isNew:ch.newPaths.includes(g.path),busiest:false,ids:[],count:0});
+      if(!r) roads.set(g.path,r={...road(g.path),isNew:newPaths.includes(g.path),busiest:false,ids:[],count:0});
       if(e.boss) {
         if(!r.ids.includes(g.enemy)) r.ids.push(g.enemy);
         bosses.push({id:g.enemy,name:e.name,road:r.name,wave:i+1,last:i===waves.length-1,tip:e.counter || '',gimmick:bossGimmick(g.enemy)});
@@ -151,34 +164,53 @@ export function chapterBrief(chapter) {
     }
   });
   // 3.3.0 손님: the visitor that debuts in this stage is in no authored wave; it joins the list of what to answer (it has no road of its own).
-  const guest=debutIn(chapter);
+  const guest=spring ? null : debutIn(chapter);
   if(guest && !seen.includes(guest)) seen.push(guest);
   const list=inOrder([...roads.values()]);
   if(list.length>1) list.reduce((a,b)=>b.count>a.count?b:a).busiest=true;
-  const face=id=>({id,name:tierName(id,chapter),isNew:ch.newEnemies.includes(id),tier:tierOf(id,chapter)});
+  const face=id=>({id,name:tierName(id,strength),isNew:ch.newEnemies.includes(id),tier:tierOf(id,strength)});
   // v2.1: the chapter's own boss (CHAPTERS[].boss, at its last appearance) closes the chapter; another
   // chapter's boss in a wave before it is an old one returning.
   const boss=bosses.findLast(b=>b.id===ch.boss) ?? bosses.find(b=>b.last) ?? null;
-  const grown=ORDER.find(id=>BURROW_GROWTH.stage[id]===chapter);
+  // 1부's burrows grow by stage (data/burrows.js); a 2부 burrow does not grow in act 1, and no 1부 omen, twist, supply or guest is 2부's.
+  const grown=spring ? null : ORDER.find(id=>BURROW_GROWTH.stage[id]===chapter);
   // 3.1.4: the stage a level 3, 4 or 5 starts says what it brings (every road levels up at once); a road's twin mouths name the road.
-  const levelUp=levelStartsAt('N',chapter);
+  const levelUp=spring ? 1 : levelStartsAt('N',chapter);
   return {
     growthLine:levelUp>=3 ? LEVEL_LINES[levelUp] : grown ? ROAD_SIDES[grown]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
-    lateLine:lateLine(chapter),
+    lateLine:spring ? '' : lateLine(chapter),
     roadLine:roadLine(chapter),
-    supplyLine:supplyLine(chapter),
-    rulesSeen:rulesSeen(chapter),
-    omen:omenOfStage(chapter),
-    twist:twistLine(chapter),
-    surprises:surpriseLines(chapter),
-    guest:guestLine(chapter),
-    roads:list.map(({ids,count,...r})=>({...r,level:burrowLevel(r.id,chapter),animals:ids.map(face)})),
+    supplyLine:spring ? '' : supplyLine(chapter),
+    rulesSeen:rulesSeen(chapter,rules),
+    omen:spring ? null : omenOfStage(chapter),
+    twist:spring ? null : twistLine(chapter),
+    surprises:spring ? [] : surpriseLines(chapter),
+    guest:spring ? null : guestLine(chapter),
+    roads:list.map(({ids,count,...r})=>({...r,level:spring ? 1 : burrowLevel(r.id,chapter),animals:ids.map(face)})),
     animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked)})),
-    tiers:[...tiersOf(seen,chapter),...platedOf(seen,chapter)],
+    tiers:[...tiersOf(seen,strength),...platedOf(seen,strength)],
     boss,finales:bosses.filter(b=>b.last),returning:bosses.filter(b=>!b.last),
-    hills:hillsOf(chapter),skills:skillsOf(chapter),merges:mergesOf(chapter),
+    hills:spring ? hillsOf(chapter,boardOf(s),deal.openPaths) : hillsOf(chapter),skills:skillsOf(chapter),
+    merges:spring ? mergesOf(chapter,boardOf(s),newPaths,deal.openPaths) : mergesOf(chapter),
+    ...(spring && {dealLine:dealLine(s,ch,deal),restLine:restLine(s,deal)}),
   };
 }
+// 3.8.0 봄숲: at most one line on how this stage's board was dealt (from stage 2: stage 1 always opens the north road at home). The stage's new
+// road says which road came first and, off its home burrow, where; a stage with no new road names an open road whose burrow moved since the last.
+const homeOf=head=>SITE_BASE[head] ?? head;
+export function dealLine(s,ch,deal) {
+  if(s.chapter<2) return '';
+  const slot=ch.newPaths[0];
+  if(slot) {
+    const head=deal.heads[slot],side=ROAD_SIDES[homeOf(head)];
+    return head===homeOf(head) ? SPRING_TEXT.dealFirst(side) : SPRING_TEXT.dealFirstAt(side,HEAD_WORD[head]);
+  }
+  const before=new Map(Object.values(dealOf(s.run.seed,s.chapter-1).heads).map(head=>[homeOf(head),head]));
+  const moved=Object.values(deal.heads).find(head=>before.has(homeOf(head)) && before.get(homeOf(head))!==head);
+  return moved ? SPRING_TEXT.dealMoved(ROAD_SIDES[homeOf(moved)],HEAD_WORD[moved]) : '';
+}
+// A tower of the player's on a site that rests on this board (dealOf: no dealt head in reach) sells at full price: said only then.
+export const restLine=(s,deal)=>s.towers?.some(t=>deal.resting.includes(t.plotId)) ? SPRING_TEXT.resting : '';
 // 3.3.0 길 섞기: the stage where all four roads open says, once, that the burrows a wave comes out of can change from wave to wave (sim/roads.js);
 // the forecast's "바뀜" tag marks a road that changed.
 export const roadLine=chapter=>chapter===ROAD_SHUFFLE.from ? '굴에서 나오는 길이 웨이브마다 바뀔 수 있어요 · 다음 웨이브 판을 보세요' : '';
@@ -212,7 +244,8 @@ export function supplyLine(chapter) {
 // 3.2.2 (audit D13): the briefing says what the winter's rules are (the supply card, the twist) in the first late stage, where they are new, and folds
 // those two cards into the details from the next late stage on: seven rule cards above the roads pushed the road list 115-136 px down a phone's screen. A
 // run reaches the second late stage only through the first, so "seen" needs no record. The stage's own 겨울 징조 changes every stage and stays in view.
-export const rulesSeen=chapter=>isLate(chapter) && chapter>SURPRISE_FROM;
+// 3.8.0: only where the campaign has the late rules (rules.late: 1부; 2부 has none).
+export const rulesSeen=(chapter,rules=rulesOf({mode:'story'}))=>rules.late && isLate(chapter) && chapter>SURPRISE_FROM;
 // v3.1.8 의외성: the stage's 겨울 징조 is in every late briefing (`omen`: {id,name,icon,line}); the first late stage also says what else can
 // surprise (the elite affixes, the ambush, the wanted elite), once. [{icon,text}].
 export function surpriseLines(chapter) {
@@ -238,11 +271,11 @@ export function endlessBrief(s) {
       moved:change?.kind==='move' && dug(row.pathId),busiest:false,animals:[]});
     for(const id of row.enemies || []) {
       if(!ENEMIES[id] || r.animals.some(a=>a.id===id)) continue;
-      r.animals.push({id,name:tierName(id,s.chapter),isNew:false,tier:tierOf(id,s.chapter)});
+      r.animals.push({id,name:tierName(id,strengthOf(s)),isNew:false,tier:tierOf(id,strengthOf(s))});
       if(!ids.includes(id)) ids.push(id);
     }
   }
-  const animals=ids.map(id=>({id,name:tierName(id,s.chapter),...matchup(id,s.unlocked)}));
-  return {roads:inOrder([...roads.values()]),animals,tiers:tiersOf(ids,s.chapter),boss:null,finales:[],returning:[],hills:[],skills:[],merges:[],
+  const animals=ids.map(id=>({id,name:tierName(id,strengthOf(s)),...matchup(id,s.unlocked)}));
+  return {roads:inOrder([...roads.values()]),animals,tiers:tiersOf(ids,strengthOf(s)),boss:null,finales:[],returning:[],hills:[],skills:[],merges:[],
     forestLine:FOREST_LINE,scoutLine:change?.kind==='open' ? SCOUT_TIP : ''};
 }

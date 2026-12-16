@@ -83,7 +83,8 @@ const escortOf=(row,id)=>row.escorts?.find(g=>g.enemy===id && !g.guard);
 const squadOf=(row,id)=>row.squads?.find(g=>g.enemy===id);
 // Returns the row, its spoken line (title and aria-label) and, for a road with a grown burrow, the hint line that says so.
 // `tag`: the row's forest tag (forestTag), if any.
-export function wayRow(row,chapter,tag=null) {
+// 3.8.0: `strength`, the stage whose colour tiers the animals wear (2부: its strength stage; 1부 and endless: the stage).
+export function wayRow(row,chapter,tag=null,strength=chapter) {
   const r=road(row.pathId),way=el('span','ag-way'+(row.surge?' surge':'')+(row.moved?' moved':'')+(tag?' forest-'+tag:'')),sign=el('b','ag-way-sign'),arrow=art('arrow'),items=el('span','ag-way-items');
   arrow.dataset.side=r.side;sign.append(arrow,r.short);way.append(sign,items);
   let burrow='';
@@ -112,7 +113,7 @@ export function wayRow(row,chapter,tag=null) {
   const names=[];let armour=0;
   for(const id of row.enemies) {
     if(!ENEMIES[id]) continue;
-    const a={id,name:tierName(id,chapter),tier:tierOf(id,chapter)};
+    const a={id,name:tierName(id,strength),tier:tierOf(id,strength)};
     const kind=el('span','ag-kind');kind.append(animalFace(a));
     const extra=escortOf(row,id), plated=row.plated?.[id] ?? 0, guest=squadOf(row,id);
     if(extra) kind.append(el('small','','+'+extra.count));

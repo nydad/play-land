@@ -1,0 +1,124 @@
+// 3.8.0 봄숲: what 2부 says. Its briefings and results name no 1부 stage, act or winter line; '봄숲 N' takes the particle a digit reads with; a
+// 3.8.0 2부 record shows in the record book as the furthest stage cleared, with no time.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createSim } from '../src/sim/index.js';
+import { nextChapter } from '../src/sim/waves.js';
+import { makeScreens } from '../src/ui/screens.js';
+import { matchup } from '../src/ui/briefing.js';
+import { CHAPTERS } from '../src/data/chapters.js';
+import { ENEMIES } from '../src/data/enemies.js';
+import { TOWER_ORDER } from '../src/data/towers.js';
+import { actTitle } from '../src/data/late.js';
+import { SPRING_TEXT } from '../src/data/text.js';
+import { batchim } from '../src/data/units.js';
+import { orderOf } from '../src/data/campaigns.js';
+
+// The plain DOM the screens build (tests/ui.test.mjs's, with the record table's rows).
+class Element extends EventTarget {
+  constructor(tag) {
+    super();
+    Object.assign(this, { tag, children: [], hidden: false, dataset: {}, attrs: new Map(), className: '' });
+    this.style = { setProperty(name, value) { this[name] = value; } };
+    this.classList = {
+      contains: name => this.className.split(' ').includes(name),
+      add: (...names) => { this.className += ' ' + names.join(' '); },
+      toggle: (name, on) => { this.className = this.className.split(' ').filter(c => c && c !== name).concat(on ? [name] : []).join(' '); },
+    };
+  }
+  get firstChild() { return this.children[0]; }
+  get lastChild() { return this.children.at(-1); }
+  get childElementCount() { return this.children.length; }
+  appendChild(child) { this.append(child); return child; }
+  append(...children) { for (const child of children) { if (typeof child === 'object') child.parentElement = this; this.children.push(child); } }
+  prepend(...children) { this.children.unshift(...children); }
+  replaceChildren(...children) { this.children = []; this.append(...children); }
+  setAttribute(key, value) { this.attrs.set(key, String(value)); }
+  getAttribute(key) { return this.attrs.get(key) ?? null; }
+  getBoundingClientRect() { return { left: 0 }; }
+  focus() {}
+  find(predicate) {
+    if (predicate(this)) return this;
+    for (const child of this.children) { const match = child.find?.(predicate); if (match) return match; }
+  }
+  querySelector(selector) { return this.find(n => selector.startsWith('.') ? n.classList.contains(selector.slice(1)) : n.tag === selector); }
+  remove() { const siblings = this.parentElement?.children; if (siblings?.includes(this)) siblings.splice(siblings.indexOf(this), 1); }
+  click() { if (!this.disabled) this.dispatchEvent(new Event('click')); }
+  createTHead() { return this.appendChild(new Element('thead')); }
+  createTBody() { return this.appendChild(new Element('tbody')); }
+  insertRow() { return this.appendChild(new Element('tr')); }
+}
+const words = node => typeof node === 'string' ? node : [node.textContent, ...node.children.map(words)].filter(Boolean).join(' ');
+function setupDom(t, stored = {}) {
+  const data = new Map(Object.entries(stored));
+  globalThis.__APP_VERSION__ = 'test';
+  globalThis.document = { createElement: tag => new Element(tag) };
+  globalThis.location = { hash: '' };
+  globalThis.localStorage = { getItem: k => data.get(k) ?? null, setItem: (k, v) => { data.set(k, String(v)); }, removeItem: k => { data.delete(k); } };
+  t.after(() => { delete globalThis.document; delete globalThis.location; delete globalThis.localStorage; delete globalThis.__APP_VERSION__; });
+}
+function screensFor(sim) {
+  const game = new Element('div'), overlay = new Element('div');
+  const screens = makeScreens(overlay, game, { state: () => sim.state, command: cmd => sim.cmd(cmd), settings: {}, clear() {}, menu() {} });
+  screens.sync(sim.state);
+  return { screens, overlay };
+}
+function springAt(seed, stage) {
+  let c = null;
+  const sim = createSim({ seed, campaign: 'spring', practice: true, holdIntro: true }, x => { c = x; });
+  for (let st = 2; st <= stage; st++) { c.s.stats.chapterTimes.push(60); nextChapter(c); }
+  return sim;
+}
+// What only 1부 says: its stages' names, intros and clear lines, its acts, and its winter.
+const WINTER = [...new Set([...CHAPTERS.flatMap(ch => [ch.name, ch.intro, ch.clear]), ...CHAPTERS.map(ch => actTitle(ch.id))]
+  .filter(text => typeof text === 'string' && text))];
+const winterIn = text => [...WINTER.filter(line => text.includes(line)), ...(/겨울/.test(text) ? ['겨울'] : [])];
+
+test('3.8.0 a 2부 briefing and result say nothing of 1부: stages 1-4 on both boards', t => {
+  setupDom(t);
+  for (const order of ['ew', 'we']) {
+    let seed = 1;
+    while (orderOf(seed) !== order) seed++;
+    for (let st = 1; st <= 4; st++) {
+      const sim = springAt(seed, st), s = sim.state;
+      assert.equal(s.phase, 'chapterIntro');
+      const brief = screensFor(sim).overlay, said = words(brief);
+      assert.ok(said.includes(SPRING_TEXT.head(st, sim.rules.data.CHAPTERS[st - 1].name)), order + ' ' + st + ': the 2부 head');
+      assert.deepEqual(winterIn(said), [], order + ' ' + st + ' briefing');
+      s.phase = 'chapterClear';
+      if (st === 4) s.run.waitFor = 5;
+      const { screens, overlay } = screensFor(sim);
+      screens.chapterClear({ chapter: st, time: 200, stats: { kills: 300, leaks: 0, collected: 0, dmgDealt: 1, picks: [], mvp: null }, hero: { from: 1, to: 2 } });
+      screens.sync(s, .1); screens.sync(s, 4);   // a stage that gives gear celebrates for 3 s
+      const result = words(overlay);
+      assert.ok(result.includes(sim.rules.data.CHAPTERS[st - 1].clear), order + ' ' + st + ': its own clear line');
+      if (st === 4) assert.ok(result.includes(SPRING_TEXT.teaser[0]) && !result.includes('다음 스테이지로'), 'the waiting run ends on the teaser');
+      assert.deepEqual(winterIn(result), [], order + ' ' + st + ' result');
+    }
+  }
+});
+
+test('3.8.0 batchim reads a final digit as it is said aloud; no word the 1부 call sites pass ends in a digit', () => {
+  assert.deepEqual([...'0123456789'].map(d => batchim('봄숲 ' + d)), [true, true, false, true, false, false, true, true, true, false]);
+  assert.equal(SPRING_TEXT.waiting(5), '봄숲 5는 다음 업데이트에서 열려요');
+  assert.equal(SPRING_TEXT.waiting(13), '봄숲 13은 다음 업데이트에서 열려요');
+  assert.equal(SPRING_TEXT.waiting(10), '봄숲 10은 다음 업데이트에서 열려요');
+  assert.equal(batchim('수달 대장'), true);
+  assert.equal(batchim('다람쥐'), false);
+  // data/chapters.js pair() names leaders; ui/index.js resistLine names the answering towers (matchup().good).
+  const passed = [...Object.values(ENEMIES).map(e => e.name), ...Object.keys(ENEMIES).map(id => matchup(id, TOWER_ORDER).good).filter(Boolean)];
+  assert.ok(passed.length > 20);
+  for (const word of passed) assert.doesNotMatch(word, /\d$/, word);
+});
+
+test('3.8.0 a 2부 record from this build shows as the furthest stage cleared, with no time', t => {
+  setupDom(t, { 'acorn-guard-records-spring-v1': JSON.stringify({ fair: { times: [300, 400, 500, 600], best: 4 } }) });
+  const sim = createSim({ seed: 1 }), { screens, overlay } = screensFor(sim);
+  screens.showTitle({});
+  overlay.find(n => n.tag === 'button' && words(n).startsWith('이 기기 기록')).click();
+  const rows = [];
+  overlay.find(n => { if (n.tag === 'tr') rows.push(n.children.map(words)); return false; });
+  const spring = rows.filter(r => r[0]?.startsWith(SPRING_TEXT.record));
+  assert.deepEqual(spring, [[SPRING_TEXT.record, SPRING_TEXT.recordBest(4)]]);
+  assert.ok(!rows.some(r => r.slice(1).some(cell => /\d+:\d\d/.test(cell))), 'no time in any row');
+});

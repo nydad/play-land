@@ -1,7 +1,7 @@
 import { clamp, createBeam, createSynth } from './synth.js';
 import { effects } from './effects.js';
 import { createScore } from './music.js';
-import { CHAPTERS } from '../data/chapters.js';
+import { campaignOf, rulesOf } from '../data/campaigns.js';
 import { feverCues, jackpotCue, multiShows } from '../view/reward-cues.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
 import { builtZoneAt } from '../data/forest-year.js';
@@ -97,7 +97,8 @@ const EMPTY = [];
 const SWARM_SOUNDS = ['hit','armor','crit','rustle'];
 
 function musicMode(state) {
-  if (state.phase === 'victory' || (state.chapter === CHAPTERS.length && state.phase === 'chapterClear')) return 'finale';
+  // 3.8.0: the campaign's last stage (rulesOf: 1부 20, 2부 16; a 2부 clear that waits is not a finale).
+  if (state.phase === 'victory' || (state.chapter === rulesOf(state).final && state.phase === 'chapterClear')) return 'finale';
   if (REST.has(state.phase)) return 'calm';
   if (state.bosses?.length) return 'boss';
   return state.phase === 'wave' || state.wave?.running?.length ? 'wave' : 'calm';
@@ -108,7 +109,8 @@ export function createAudio() {
   let sound = true;
   let music = true;
   // 3.7.0: zone, the built zone of the endless wave being played (music.js paletteOf), or null.
-  let mode = 'calm', chapter = 1, zone = null;
+  // 3.8.0 봄숲: spring, a 2부 run (its acts have palettes of their own: music.js paletteOf).
+  let mode = 'calm', chapter = 1, zone = null, spring = false;
   let fever = false;
   // 3.4.0: the new burrow's 'surface' a beat after the old one's 'burrow' ({ at: audio clock, mouth }), or null.
   let surfaceAt = null, forestCue = null;
@@ -181,7 +183,7 @@ export function createAudio() {
       beam = createBeam(synth);
       synth.sfx.gain.value = sound ? 1 : 0;
       synth.music.gain.value = music ? 0.62 : 0;
-      score.setMode(mode, fever, chapter, zone);
+      score.setMode(mode, fever, chapter, zone, spring);
       doc = globalThis.document;
       doc?.addEventListener('visibilitychange', power);
       ctx.addEventListener('statechange', syncClock);
@@ -467,10 +469,11 @@ export function createAudio() {
     mode = musicMode(state);
     chapter = state.chapter;
     zone = state.mode === 'endless' ? builtZoneAt(state.endless?.current)?.id ?? null : null;
+    spring = campaignOf(state) === 'spring';
     fever = state.fever?.t > 0 && !REST.has(state.phase);
     hasState = true;
     if (!synth) { forestCue = null; return; }
-    score.setMode(mode, fever, chapter, zone);
+    score.setMode(mode, fever, chapter, zone, spring);
     syncClock();
     if (!live() || !sound) { forestCue = null; return; }
     if (state.t < previousSimTime) {

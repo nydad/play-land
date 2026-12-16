@@ -8,6 +8,9 @@ import { routes, sampleRoute, toadHome } from './world.js';
 import { ENEMIES } from '../data/enemies.js';
 import { keystoneFits } from './perks.js';
 import { RESTING } from '../data/endless-forest.js';
+import { rulesOf, strengthOf } from '../data/campaigns.js';
+import { SPRING_GARRISONS } from '../data/spring/garrisons.js';
+import { dealOf } from '../data/spring/layout.js';
 
 const cards = new Map(PERKS.map(p=>[p.id,p]));
 // A fitting keystone outranks every other card's score (the best of those is bossHunter's 12 plus a point or two).
@@ -42,7 +45,14 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   let damageSamples=[];
   const toadSpot={x:0,z:0,yaw:0};
   let lastRetries=s.run.retries, retryWave=null, lastWave=s.wave.latest;
-  const buildOrders=garrisons.map(({orders})=>orders.filter(([id])=>plots.has(id)));
+  // 3.8.0 봄숲: 2부 plans by the dealt board (SPRING_GARRISONS of its order), each stage's orders on sites that exist and do not rest there.
+  const spring=!!rulesOf(s).deal, built=rulesOf(s).built;
+  const dealt=st=>dealOf(s.run.seed,st), resting=id=>spring ? s.chapter<=built && dealt(s.chapter).resting.includes(id) : RESTING.includes(id);
+  const stageOrders=spring ? Array.from({length:built},(_,i)=>(SPRING_GARRISONS[dealt(1).order][i+1] ?? []).filter(([id])=>!dealt(i+1).resting.includes(id))) :
+    garrisons.map(({orders})=>orders);
+  const buildOrders=stageOrders.map(orders=>orders.filter(([id])=>plots.has(id)));
+  // The stage heuristics read the stage's strength (1부: the stage), the build orders and the skills the stage number.
+  const strength=()=>strengthOf(s);
   // v2: the upgrade merit reads the roads (sim towerNeeds) from chapter 3. Probe controls: `shuffle`
   // builds, from chapter 3, the attacking tower that fits the plot's roads worst (buildOptions fit);
   // `ban` never builds one family and takes its nearest stand-in instead.
@@ -73,7 +83,7 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       const option=sim.buildOptions(p.id).find(o=>o.family===family);
       if (!canBuild(option)) continue;
       // 3.4.0: a site of the endless forest that rests in some layout (RESTING) comes after every site covered in all of them.
-      const cover=(RESTING.includes(p.id)?1e6:0)+(option.placement.shared.length?1000:0)+option.placement.unique;
+      const cover=(resting(p.id)?1e6:0)+(option.placement.shared.length?1000:0)+option.placement.unique;
       if (cover<least) { best=p.id; least=cover; }
     }
     if (best) seats.set(id,best); else missed.set(key,legality());
@@ -93,9 +103,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   function choosePerk() {
     const offer=s.perks.offer;
     let best=-Infinity, index=0;
-    const saving=s.chapter<=3;
+    const saving=strength()<=3;
     const priority={ bossHunter:12, chainPop:11, allRange:9, blessing:9, goldenAcorn:saving?10:2,
-      heroDmg:s.chapter<3?8:3, shrapnel:8, crit:8, allDmg:7, goldChance:saving?6:2, discount:saving?6:3,
+      heroDmg:strength()<3?8:3, shrapnel:8, crit:8, allDmg:7, goldChance:saving?6:2, discount:saving?6:3,
       plague:7, doubleShot:7, cheer:6, waveBonus:5, magnet:5, wetShock:8, mark:7 };
     if (!lazy && s.perks.rerolls>0) {
       const fitsPlan=card=>{
@@ -121,9 +131,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     sim.cmd({type:'pickPerk',offerId:offer.id,index});
   }
   function planBranch(t) {
-    const seat=garrisons.flatMap(stage=>stage.orders).find(([id,type])=>t.plotId===id && t.type===type);
+    const seat=stageOrders.flat().find(([id,type])=>t.plotId===id && t.type===type);
     const smart=seat?.[2] ?? 'A';
-    if (seat && (!lazy || s.chapter===1)) return smart;
+    if (seat && (!lazy || strength()===1)) return smart;
     // Third round: like a player, take the branch card the game marks 추천 when it marks one.
     const choice=sim.towerInfo?.(t.id)?.branchChoice;
     const advised=choice?.find(b=>b.recommended)?.key ?? smart;
@@ -153,11 +163,11 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     if (lazy && !retryWave && random()<0.55) return null;
     const guards=s.towers;
     // Lane pressure (sim towerNeeds): grow the towers of the roads with the most threat still to come.
-    const needs=adapt && s.chapter>=3 ? sim.towerNeeds?.() ?? {} : {}, top=Math.max(1e-9,...Object.values(needs));
+    const needs=adapt && strength()>=3 ? sim.towerNeeds?.() ?? {} : {}, top=Math.max(1e-9,...Object.values(needs));
     // One panel read per tower for this decision (the star check and the upgrade loop share them).
     const infos=new Map(), infoOf=t=>{ if (!infos.has(t.id)) infos.set(t.id,sim.towerInfo(t.id)); return infos.get(t.id); };
     // v2.2 star upgrades: acorns beyond what the plan's next upgrade needs buy a star first.
-    const defendOpening=lazy && s.chapter===1 && guards.some(t=>t.level<4);
+    const defendOpening=lazy && strength()===1 && guards.some(t=>t.level<4);
     const star=(!lazy || s.money>6000) && starJob(needs,top,infoOf);
     if (star) return lock=star;
     let best=null, score=-Infinity;
@@ -172,19 +182,20 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
     return lock=best ?? idleSale();
   }
   // 3.4.0 쉬는 초소: short of acorns for the plan's next buy, the bot takes back a tower that reaches no open road of the endless forest (it
-  // sells for every acorn it took). Only a tower on a resting site can be idle, so elsewhere no panel is read.
+  // sells for every acorn it took). Only a tower on a resting site can be idle, so elsewhere no panel is read (3.8.0: on a 2부 board, the stage's).
   function idleSale() {
-    for (const t of s.towers) if (RESTING.includes(t.plotId) && sim.towerInfo(t.id)?.idle) return {id:t.plotId,sell:true};
+    for (const t of s.towers) if (resting(t.plotId) && sim.towerInfo(t.id)?.idle) return {id:t.plotId,sell:true};
     return null;
   }
   function upgradeMerit(t,info,p,needs,top) {
     let merit=2*Math.log1p(t.dmgDealt)+t.level;
-    if (t.plotId[0]==='W' && t.type==='hive' && s.chapter===3) merit+=13;
-    if (t.plotId==='W1' && t.type==='hive' && s.chapter>=3 && t.level<4) merit+=10;
-    if (t.type==='shroom' && s.chapter===4 || t.type==='mirror') merit+=17;
-    if (s.chapter>=6 && t.type==='hive') merit+=8;
-    if (s.chapter>=7 && t.type==='mirror') merit+=10;
-    if (s.chapter>=8 && t.branchId==='lens') merit+=8;
+    const st=strength();
+    if (t.plotId[0]==='W' && t.type==='hive' && st===3) merit+=13;
+    if (t.plotId==='W1' && t.type==='hive' && st>=3 && t.level<4) merit+=10;
+    if (t.type==='shroom' && st===4 || t.type==='mirror') merit+=17;
+    if (st>=6 && t.type==='hive') merit+=8;
+    if (st>=7 && t.type==='mirror') merit+=10;
+    if (st>=8 && t.branchId==='lens') merit+=8;
     merit+=p.paid/info.nextCost*10 - distance(s.hero,p)/24 + (good?14:6)*adapt*(needs[t.id]??0)/top;
     if (!good) merit-=3*t.level+distance(s.hero,p)/12;
     return merit;
@@ -406,7 +417,8 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
       sim.setMove(0,0);
       if (s.phase==='perk') choosePerk();
       else if (s.phase==='chapterIntro') sim.cmd({type:'skipIntro'});
-      else if (s.phase==='chapterClear') sim.cmd({type:'nextChapter'});
+      // 3.8.0: a run that waits for the next update (s.run.waitFor) stays on its clear.
+      else if (s.phase==='chapterClear' && !s.run.waitFor) sim.cmd({type:'nextChapter'});
       decision=0;
       return;
     }

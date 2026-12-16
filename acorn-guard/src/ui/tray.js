@@ -44,7 +44,9 @@ const HILL='언덕 터 · 사거리 +'+hillRange+'%';
 // following the burrows costs nothing. Before anything is built, a site says so when the chosen card's Lv1 may rest there (buildOptions `rests`;
 // 3.4.0 review: judged by the card's own reach, which leaves only short reaches on G5, not every site of RESTING).
 export const IDLE={chip:'쉬는 초소',sell:'꾹 눌러 제값에 팔기 · ',line:'이 초소에 닿는 길이 지금은 닫혔어요 — 팔면 쓴 도토리를 모두 돌려받아요',
-  site:'가끔 쉬는 자리 · 굴이 옮기면 길이 닿지 않을 수 있어요'};
+  site:'가끔 쉬는 자리 · 굴이 옮기면 길이 닿지 않을 수 있어요',
+  // 3.8.0 봄숲: a 2부 site that rests on this stage's dealt board (쉬는 터, drawn grey) says so as the hero comes close.
+  far:'이번엔 굴이 멀어요'};
 // 3.4.0: a tower with every star a save holds (sim towerInfo `starMax`, STAR.saveMax) buys no more: its badge and button say 최고.
 export const STAR_TOP='최고';
 // The endless forest's site rows by id, for the wave a closed one opens at (the state's rows carry no `from`).
@@ -397,6 +399,7 @@ export function makeTray(root, getState, command, onBuildPreview, notify, stars=
       const family=info?.family ?? p.selectedFamily ?? recommended;
       const selected=options.find(o=>o.family===family);
       visible(siteNote,mode==='build' && !!selected?.rests);
+      if(selected?.rests) label(siteNote,s.mode==='story' && s.run?.campaign==='spring' ? IDLE.far : IDLE.site);
       if(changed || family!==selectedFamily) onBuildPreview?.(plotId,selected?.range ?? 0,selected?.family ?? null);
       selectedFamily=family;
       if(mode==='build') {

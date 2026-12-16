@@ -12,6 +12,7 @@ import { reconcilePrices, towerMemory } from './towers.js';
 import { onKill, lethalVenom } from './awaken.js';
 import { BUFF_KEYS, addBuff, buffRoom, killFever, rollSlot, slotRule, startFever } from './luck.js';
 import { markBonus, marking } from './hunt.js';
+import { strengthOf } from '../data/campaigns.js';
 
 export function drop(c,x,z,amount,goldChance,loot=false,lucky=false,height=0.25) {
   if (amount<=0) return 0;
@@ -46,7 +47,7 @@ function recordKills(c,count,x,z) {
   }
 }
 // Ordinary kill proceeds, before luck and fever. Also used to budget practice purchases.
-export function baseBounty(c,type,wave,elite,coinValue,tier=tierOf(type,c.s.chapter)) {
+export function baseBounty(c,type,wave,elite,coinValue,tier=tierOf(type,strengthOf(c.s))) {
   const a=ENEMIES[type], stage=c.s.chapter;
   // 3.1.8 굶주림 and 풍년: the stage's omen pays its animals' kills more (a leader's bounty stays what it was). 3.2.0: the rule of the animal's wave.
   // 3.2.5 the endless forest holds the linear rise where it starts and pays for the forest's growth instead (the last term).
@@ -85,7 +86,8 @@ export function deaths(c) {
     // and rolls the 연쇄 폭발 card by it; of an awakened tower's kill follow-ups only the first body's (not a twin, splitWorm) counts.
     const piece=e.gen ? 0.5**e.gen : 1;
     // 3.6.0 겨울 대장 넷이 숲으로: a winter leader in an endless seat pays the seat's bounty (data/endless-leaders.js), so the wave pays what it did.
-    const exact=baseBounty(c,m.seat ?? e.type,e.wave,e.elite,stat(c,'eco','coinValue',1),e.tier??0)*piece;
+    // 3.8.0 봄숲: a 2부 animal pays by its head's length too (m.coinScale, spawn: forest.js headScale).
+    const exact=baseBounty(c,m.seat ?? e.type,e.wave,e.elite,stat(c,'eco','coinValue',1),e.tier??0)*piece*(m.coinScale ?? 1);
     // v2: a boss pays its fixed bounty (a jackpot tier on a boss could fund a whole chapter). The roll
     // is still drawn so every other outcome keeps its place in the stream.
     const roll=random(c);
@@ -223,7 +225,7 @@ export function leaks(c) {
       if (e.breach) c.emit('breach',{id:e.id,x:e.x,z:e.z,pathId:e.pathId});
       // v3.1.8 굶주림: a leaking animal (not a leader) bites the stage's omen times as hard.
       // v3.1.9 the late stages' bites (late.js LATE.bite): what a leaked animal and a leaked leader cost there.
-      const winter=s.mode==='story' && isLate(s.chapter) ? (e.boss ? LATE.bite.leader[e.type] ?? 1 : LATE.bite.animal) : 1;
+      const winter=s.mode==='story' && (c.rules?.late ?? true) && isLate(s.chapter) ? (e.boss ? LATE.bite.leader[e.type] ?? 1 : LATE.bite.animal) : 1;
       // 3.5.0 지렁이: a piece bites its share of the worm (deaths: it pays its share too).
       const bite=baseBite*(e.elite?WAVE.eliteBite:1)*(e.boss ? 1 : omenFx(c,e.wave)?.bite ?? 1)*winter*(c.barnDamage??1)*(e.gen ? 0.5**e.gen : 1);
       if (bite || e.boss) { bump(s.stats,'leaks'); bump(s.stats.chapterStats,'leaks'); }

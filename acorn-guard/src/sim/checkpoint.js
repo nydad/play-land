@@ -14,7 +14,8 @@ import { countdownBefore, breatherBefore } from './omen.js';
 import { validRain, crateMaxPurse } from './economy.js';
 import { honeyCooldown, rallyCooldown } from './combat.js';
 import { starPool, starUps, BUFF_KEYS, noBuffs } from './luck.js';
-import { growing, resetForest } from './forest.js';
+import { growing, resetForest, springBoard, springGroups } from './forest.js';
+import { strengthAt } from '../data/campaigns.js';
 import { ENDLESS_PAY } from '../data/endless-pay.js';
 import { milestoneAt } from './hunt.js';
 
@@ -112,8 +113,9 @@ export function capture(c,next,chapterStart=false) {
     ...(!c.waveStart && phase.phase==='build' && {buildLeft:phase.phaseT}),
     // 3.7.0: 3.6.0's readSave rejects a species it does not know, so the spring rows (data/enemies.js spring: the swallow, the eagle) stay out of
     // a checkpoint. The cost: after a retry or a load the swallow's intro shows once more, and under one acorn of its carry is dropped.
-    stats:clone(s.stats),endless:clone(s.endless),unlocked:[...s.unlocked],openPaths:[...s.openPaths],seen:[...c.seen].filter(id=>!ENEMIES[id]?.spring),
-    autoCarry:c.autoCarry,coinCarry:Object.fromEntries(Object.entries(c.coinCarry).filter(([id])=>!ENEMIES[id]?.spring)),crateT:c.crateT,everUpgrade:c.everUpgrade,
+    // 3.8.0 봄숲: a 2부 save keeps them (no older build reads acorn-guard-spring-v1).
+    stats:clone(s.stats),endless:clone(s.endless),unlocked:[...s.unlocked],openPaths:[...s.openPaths],seen:[...c.seen].filter(id=>c.rules?.deal || !ENEMIES[id]?.spring),
+    autoCarry:c.autoCarry,coinCarry:Object.fromEntries(Object.entries(c.coinCarry).filter(([id])=>c.rules?.deal || !ENEMIES[id]?.spring)),crateT:c.crateT,everUpgrade:c.everUpgrade,
     // v2.1: the same wave saved again during its replay keeps the supply step its retries have reached.
     ...(c.cp.wave?.retried && c.cp.wave.wave.next===next && c.cp.wave.chapter===s.chapter && c.cp.wave.mode===s.mode && {retried:c.cp.wave.retried}),
   });
@@ -136,11 +138,15 @@ function json(value,seen) {
   for (const child of Object.values(value)) json(child,seen);
   seen.delete(value);
 }
+const sameList=(a,b)=>Array.isArray(a) && a.length===b.length && a.every((v,i)=>v===b[i]);
 function uniqueStrings(values,valid) {
   need(Array.isArray(values) && new Set(values).size===values.length && values.every(valid));
 }
 function validateCheckpoint(c,cp,sites) {
   need(cp && (cp.mode==='story'||cp.mode==='endless') && whole(cp.chapter,1) && cp.chapter<=c.data.CHAPTERS.length);
+  // 3.8.0 봄숲: a 2부 checkpoint is a story stage this version contains (readSave sorted a newer one out), on the board its seed deals.
+  const spring=!!c.rules?.deal;
+  if (spring) need(cp.mode==='story' && cp.chapter<=c.rules.built && sameList(cp.openPaths,springBoard(c,cp.chapter).openPaths));
   need(has(DIFFICULTY,cp.difficulty) && whole(cp.gen) && whole(cp.tick) && validRecordSeconds(cp.t) && whole(cp.chapterTick) && cp.chapterTick<=cp.tick);
   need(whole(cp.nextId,1) && cp.nextId<=MAX_ID && whole(cp.rng) && cp.rng<=0xffffffff && whole(cp.money) && cp.money<=MAX_MONEY);
   for (const key of ['income','prepaidIncome']) need(cp[key]===undefined || (Number.isSafeInteger(cp[key]) && cp[key]>=0));
@@ -167,7 +173,8 @@ function validateCheckpoint(c,cp,sites) {
   need(validEndlessWave(cp.endless.wave) && whole(cp.perks.rerolls) && cp.perks.rerolls<=1 && whole(cp.perks.pending));
   const first=cp.mode==='endless'?ENDLESS.offset+1:1+c.data.WAVES.slice(0,cp.chapter-1).reduce((n,ch)=>n+ch.length,0);
   const w=cp.wave;
-  for (const mod of [w.mod,w.nextMod]) need(mod===null || (cp.chapter>=WAVE.surgeFrom ? WAVE.lateMods : WAVE.mods).includes(mod));
+  // 3.8.0: the late mods by the stage's strength (c.rules.strength: 2부 stage 3 plays 1부 stage 4's windows).
+  for (const mod of [w.mod,w.nextMod]) need(mod===null || ((c.rules ? strengthAt(c.rules,cp.chapter) : cp.chapter)>=WAVE.surgeFrom ? WAVE.lateMods : WAVE.mods).includes(mod));
   need(!(w.mod && w.nextMod) && !(w.next===null && w.nextMod));
   need(whole(w.latest) && whole(w.latestIndex,-1) && num(w.hpMul,Number.MIN_VALUE));
   if (cp.cleared!==undefined) {
@@ -199,17 +206,19 @@ function validateCheckpoint(c,cp,sites) {
     need(Array.isArray(w.nextChampions) && w.nextChampions.length<=WAVE.maxChamps);
     if (w.nextChampions.length) {
       const authored=cp.mode==='story' && w.next!==null ? c.data.WAVES[cp.chapter-1][w.next-first] : null;
-      need(championWave(c,w.next,authored,cp.mode));
+      need(championWave(c,w.next,authored,cp.mode,cp.chapter));
       // 3.3.0 길 섞기: the wave is read as it will be played (the saved run's seed: c.s.run is only replaced after validation), so its surge lane and
       // the file counts that follow are the shuffled layout's. A plan made by an older build names slots of the authored layout: a slot is valid
       // in either, and the spawner leaves out a slot the played layout has no body for.
-      const wave=shuffledWave(c,authored,{mode:cp.mode,chapter:cp.chapter,seed:c.validatingSeed??c.s.run?.seed,index:w.next,local:w.next-first});
+      const shuffled=shuffledWave(c,authored,{mode:cp.mode,chapter:cp.chapter,seed:c.validatingSeed??c.s.run?.seed,index:w.next,local:w.next-first});
+      // 3.8.0 봄숲: and on 2부's dealt heads (waves.js waveSpec), with the save's own seed.
+      const wave=spring ? springGroups(c,cp.chapter,shuffled) : shuffled, written=spring ? springGroups(c,cp.chapter,authored) : authored;
       const seen=new Set();
       for (const slot of w.nextChampions) {
         need(Array.isArray(slot) && slot.length===2 && whole(slot[0]) && whole(slot[1]) && slot[0]<wave.groups.length);
         const g=wave.groups[slot[0]], key=slot.join(':');
         const bodies=(spec)=>groupCount(c,spec.groups[slot[0]],w.nextMod,cp.chapter,w.nextMod==='surge'?surgeLane(c,w.next,spec.groups,c.validatingSeed):null);
-        need(championEligible(g) && slot[1]<Math.max(bodies(wave),bodies(authored)) && !seen.has(key));
+        need(championEligible(g) && slot[1]<Math.max(bodies(wave),bodies(written)) && !seen.has(key));
         seen.add(key);
       }
     }
@@ -278,6 +287,8 @@ function validateCheckpoint(c,cp,sites) {
   uniqueStrings(cp.perks.owned.map(o=>o.id),id=>c.cards.has(id));
   for (const o of cp.perks.owned) need(whole(o.stacks,1) && o.stacks<=c.cards.get(o.id).max);
   need(cp.perks.earnedLevel===undefined || whole(cp.perks.earnedLevel));
+  // 3.8.0 봄숲: the lost squirrel's card (perks.found) is found on 2부 stage 2 and kept after it.
+  need(cp.perks.found===undefined || (spring && cp.perks.found===2 && cp.chapter>=2));
   // 3.6.0 숲의 선물 (perks.grantGift): the milestone wave whose free pick waits, absent otherwise. Granted as that wave first starts, just before its
   // checkpoint (whose own furthest wave is still the one before: the run's, run.endlessBest, is already it), and kept by every older retry point
   // (rememberCards) while its pick waits.
@@ -402,6 +413,17 @@ export function readSave(c,save) {
     need(r.platedSeen===undefined || r.platedSeen===true);
     const cp=save.checkpoints;
     need(cp && (cp.wave||cp.chapter));
+    // 3.8.0 봄숲 (data/campaigns.js): a run of 2부 says so (run.campaign), and plays on the board of its seed (createSim chose it). A 2부 save past
+    // the stages this version contains is a later update's (newerSave: game/save.js keeps it and the title waits with it). run.waitFor: the
+    // stage the cleared run waits for, one past its clear.
+    need(r.campaign===undefined || r.campaign==='spring');
+    need((r.campaign==='spring')===!!c.rules?.deal);
+    if (r.campaign==='spring') {
+      const points=[cp.wave,cp.chapter].filter(Boolean);
+      need(points.every(p=>whole(p.chapter,1) && p.chapter<=c.rules.stages) && (r.waitFor===undefined || (whole(r.waitFor,2) && r.waitFor<=c.rules.final)));
+      if (points.some(p=>p.chapter>c.rules.built) || r.waitFor>c.rules.built+1) throw Error('newerSave');
+      need(r.waitFor===undefined || points.every(p=>p.cleared===r.waitFor-1));
+    } else need(r.waitFor===undefined);
     c.validatingSeed=r.seed; c.validatingBest=r.endlessBest;
     for (const value of [cp.wave,cp.chapter]) if (value!==null) validateCheckpoint(c,value,sites);
     if (cp.chapter && cp.wave) need(cp.chapter.mode===cp.wave.mode && cp.chapter.chapter===cp.wave.chapter && cp.chapter.cleared===cp.wave.cleared);
@@ -430,7 +452,7 @@ export function readSave(c,save) {
       point.openPaths=open;
     }
     c.cp={wave:freeze(checkpoints.wave),chapter:freeze(checkpoints.chapter)}; c.s.run=run;
-  } catch { throw Error('badSave'); }
+  } catch (error) { throw Error(error?.message==='newerSave' ? 'newerSave' : 'badSave'); }
   finally { c.validatingSeed=c.validatingBest=undefined; }
 }
 export function restore(c,cp,reason,from) {
@@ -486,7 +508,8 @@ export function restore(c,cp,reason,from) {
   // No cone survives a restore, so cast ids restart and a replay matches a fresh load.
   c.ultLedger=c.prevUltLedger=null; c.castSeq=0;
   const opening=cp.wave.latestIndex===-1 && (s.mode==='endless' || s.chapter===1);
-  const [x,z]=opening ? c.data.MAP.heroStart : startPoint(c,cp.cleared && cp.chapter<c.data.CHAPTERS.length ? cp.chapter+1 : cp.chapter);
+  // 3.8.0: a clear of the last stage this version contains (c.rules.built) stays on its own stage's board.
+  const [x,z]=opening ? c.data.MAP.heroStart : startPoint(c,cp.cleared && cp.chapter<(c.rules?.built ?? c.data.CHAPTERS.length) ? cp.chapter+1 : cp.chapter);
   // Rules-12 saves can contain charge earned before the barrage is learned.
   const ult=s.chapter>=SKILL_CHAPTER.ult ? cp.hero.ult : 0;
   Object.assign(s.hero,{...cp.hero,x,z,yaw:0,speed:0,moving:false,xpNext:xpNext(c,cp.hero.level),ult,ultReady:ult>=1,
@@ -527,8 +550,11 @@ export function restore(c,cp,reason,from) {
     // champions) stays; crits, drops, toads, crates and later waves' modifiers roll again.
     c.rng=retrySeed(cp.rng,run.retries);
   }
-  if (cp.cleared===c.data.CHAPTERS.length) {
+  if (cp.cleared===(c.rules?.final ?? c.data.CHAPTERS.length)) {
     c.phase('chapterClear'); levels(c); finishVictory(c);
+  } else if (cp.cleared && cp.cleared>=c.rules.built && cp.cleared<c.rules.final) {
+    // 3.8.0: the waiting save (a clear of the last built stage short of the campaign's last) stays on its clear and never opens the next stage.
+    c.phase('chapterClear'); levels(c); s.wave.nextIn=null; c.emit('waiting',{next:cp.cleared+1});
   } else if (cp.cleared) {
     nextChapter(c);
   } else if (cp.countdownLeft!==undefined || c.replayCountdown) {

@@ -1,5 +1,6 @@
 import { FOOTPRINT, HIGH_GROUND, NOMINAL_ENEMY_RADIUS } from '../data/constants.js';
 import { BURROW_GROWTH } from '../data/burrows.js';
+import { dealOf } from '../data/spring/layout.js';
 
 export const MAX_ID = 2 ** 40;
 export const MAX_MONEY = 1e12;
@@ -381,7 +382,10 @@ export function walkable(c, x, z) {
 export function startPoint(c, chapter = c.s.chapter) {
   const map = c.data.MAP;
   if (chapter === 1) return map.heroStart;
-  const ground = map.paths.filter(p => !p.air), id = c.data.CHAPTERS[chapter-1].newPaths[0];
+  // 3.8.0 봄숲: on a 2부 board the stage's new slot walks its dealt head, and the roads already open are the other dealt heads (sim/forest.js
+  // springBoard deals the same: dealOf is read here directly, as forest.js reads this file).
+  const deal = c.rules?.deal ? dealOf(c.validatingSeed ?? c.s.run.seed, chapter) : null, slot = c.data.CHAPTERS[chapter-1].newPaths[0];
+  const ground = map.paths.filter(p => !p.air && (!deal || deal.openPaths.includes(p.id))), id = deal ? deal.heads[slot] : slot;
   const path = map.paths.find(p => p.id === id);
   // The corner `run` m before a road's end (sharedRun sums whole segments from the end, in this order).
   const corner = (p, run) => {
@@ -390,7 +394,7 @@ export function startPoint(c, chapter = c.s.chapter) {
     return p.points[i];
   };
   if (path && !path.air) {
-    const run = Math.max(0, ...ground.filter(p => p.chapter < chapter).map(p => sharedRun(path.points, p.points)));
+    const run = Math.max(0, ...ground.filter(p => deal ? p.id !== id : p.chapter < chapter).map(p => sharedRun(path.points, p.points)));
     if (run > 0) return corner(path, run);
   } else if (!path) {
     const open = ground.filter(p => p.chapter <= chapter);

@@ -147,7 +147,8 @@ export function refresh(c) {
 // 3.6.0: and in the endless forest (stage 8's, under keystoneFrom) from endless wave ENDLESS_PAY.keystoneFrom on, and for the forest's gift
 // (sim/hunt.js forestKeystones); its waves 1-24 draw exactly as before.
 const groupOf = p => p.keystone ? 'keystone' : p.rarity;
-const keystoneOpen = s => s.chapter >= R.keystoneFrom || forestKeystones(s);
+// 3.8.0: from the campaign's stage (c.rules.keystoneFrom: 1부 PERK_RULE.keystoneFrom, 2부 10).
+const keystoneOpen = c => c.s.chapter >= (c.rules?.keystoneFrom ?? R.keystoneFrom) || forestKeystones(c.s);
 // The `n` tower families this board has put the most acorns into (ties: the family order of TOWER_ORDER), the bot's and the practice
 // garrison's idea of "its build". A pure function of the towers, so the choice it drives is deterministic.
 export function topFamilies(towers, n=2) {
@@ -163,9 +164,11 @@ export function keystoneFits(towers, card) {
 }
 // The winter supply (see grantSupply): a late story stage's opening, before its first wave has started. Pure state, so a reload of that
 // moment (the pick still pending) and the continuous game agree; the offer screen and the offer's keystone slot read it.
-export const supplyOpening = c => supplyStage(c.s,c.data.CHAPTERS.length);
+// 3.8.0 봄숲: 2부's forest gift is the opening of the stages c.rules.gifts.stages names (5, 9, 13: none is built in 3.8.0).
+export const supplyOpening = c => c.rules?.gifts?.stages ? c.s.mode==='story' && c.rules.gifts.stages.includes(c.s.chapter) && c.s.wave.latestIndex<0 :
+  supplyStage(c.s,c.data.CHAPTERS.length);
 function drawCards(c) {
-  const cards = [], pool = [], counts = { common: 0, rare: 0, epic: 0, keystone: 0 }, keystones = keystoneOpen(c.s);
+  const cards = [], pool = [], counts = { common: 0, rare: 0, epic: 0, keystone: 0 }, keystones = keystoneOpen(c);
   for (const p of c.data.PERKS) {
     if (p.id===BAG.id || c.s.chapter>p.lastOfferChapter) continue;
     if (p.keystone && !keystones) continue;
@@ -185,7 +188,9 @@ function drawCards(c) {
   // place of the chapter.
   let guaranteed = 0;
   const gift = giftWaiting(c.s), seed = c.s.run.seed, index = (gift || c.s.chapter)*SUPPLY.stride + Math.max(0,R.rerolls-(c.s.perks.rerolls??0));
-  if (gift || supplyOpening(c)) for (; guaranteed<SUPPLY.keystones && cards.length<R.cards; guaranteed++) {
+  // 3.8.0: 2부's forest gift guarantees them only on the stages c.rules.gifts.keystone names.
+  const supply = supplyOpening(c) && (!c.rules?.gifts?.keystone || c.rules.gifts.keystone.includes(c.s.chapter));
+  if (gift || supply) for (; guaranteed<SUPPLY.keystones && cards.length<R.cards; guaranteed++) {
     const rows = pool.filter(row => row.p.keystone);
     if (!rows.length) break;
     let roll = mix(seed,index,SUPPLY.saltKeystone+guaranteed) * rows.reduce((sum, a) => sum + a.weight, 0), j = 0;
@@ -231,7 +236,7 @@ export function grantSupply(c) {
   // The pick is due at once: this stage's opening boundary (the wave before its first), never later than a pick still waiting.
   p.nextBoundary=Math.min(p.nextBoundary??0,firstGlobal(c)-1);
   c.cardsChanged=true;
-  c.emit('winterSupply',{chapter:s.chapter,picks:SUPPLY.picks});
+  c.emit(c.rules?.gifts?.stages ? 'forestGift' : 'winterSupply',{chapter:s.chapter,picks:SUPPLY.picks});
   return true;
 }
 // 3.6.0 이정표 · 숲의 선물: endless waves 25, 50, 75 ... (ENDLESS_PAY.milestone) hand out ENDLESS_PAY.milestone.picks free card picks through the

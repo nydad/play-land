@@ -9,7 +9,8 @@ import { towerMemory } from './towers.js';
 import { matchupOf, preyMul } from './roles.js';
 import { dist2, sampleRoute } from './world.js';
 import { firstGlobal, scheduledGroups, waveSpec } from './waves.js';
-import { boardAt, forestWave, growing } from './forest.js';
+import { liveBoard, movingBoard } from './forest.js';
+import { strengthOf } from '../data/campaigns.js';
 import { digSpot } from './guests.js';
 import { markBonus } from './hunt.js';
 
@@ -29,9 +30,10 @@ function traffic(c,index,mod,surge,champions) {
   const roar=groups.some(g=>ENEMIES[g.enemy].boss) ? ROAR.mult : 1;
   // 3.5.0 오소리: a badger file stops at its road's dig spot (guests.digSpot, on the board of the wave priced) and stands there `digTime` s, then
   // breaks out under the barn: digAt is the spot (Infinity for every other file) and breachAt the age at which it is gone from the road.
-  const board=growing(c) ? boardAt(c,forestWave(index)) : c;
+  // 3.8.0: on a 2부 board, the stage's dealt heads (liveBoard).
+  const board=movingBoard(c) ? liveBoard(c,index) : c;
   const files=groups.map(g=>{
-    const a=ENEMIES[g.enemy], route=c.paths.get(g.path), tier=TIERS[tierOf(g.enemy,stage)];
+    const a=ENEMIES[g.enemy], route=c.paths.get(g.path), tier=TIERS[tierOf(g.enemy,strengthOf(c.s))];
     // The armour of one body of this file, with its omen armour (a leader has none): `armor0` as it is, `armor1` in its plated variant.
     const wear=base=>base+(a.boss ? 0 : omenArmor(omen,g.enemy,base));
     // A hare's leaps and pauses average to about 1.2 times its pace (ENEMIES.hare.ability); the other animals walk at theirs.

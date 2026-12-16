@@ -2,7 +2,7 @@ import { CHAPTERS } from './chapters.js';
 import { SKILL_CHAPTER, LOGROLL, LAST_STAND, ROAR, SUPPLY, PERK_RULE, TOAD } from './constants.js';
 import { ABILITIES, AWAKEN_AT } from './abilities.js';
 import { OMENS, TILT, TILT_OMENS, TWIST, SURPRISE_FROM } from './omens.js';
-import { percent } from './units.js';
+import { batchim, percent } from './units.js';
 import { ENDLESS_PAY } from './endless-pay.js';
 
 export const STORY = {
@@ -262,6 +262,44 @@ export const TIPS = [
   '왕관 쓴 정예를 돌려보내면 도토리를 세 배 받아요.',
   '불 통나무 버튼이 불꽃으로 빛나면 던질 적이 가까이 있어요. 보스 곁에서 누르면 보스에게 먼저 날아가요.',
 ];
+
+// 3.8.0 봄숲 이야기 (M2-build §3.5): 2부's words on the title, its story cards, its briefing and its result. A stage's own words (name, intro, clear)
+// are its row's (data/spring/chapters.js); these are the screens'. N is a stage number (batchim reads its last digit: '봄숲 5는').
+const topic = word => word + (batchim(word) ? '은' : '는');
+export const SPRING_TEXT = Object.freeze({
+  start: '봄숲 이야기',
+  resume: n => '이어 하기 · 봄숲 ' + n,
+  waiting: n => topic('봄숲 ' + n) + ' 다음 업데이트에서 열려요',
+  waitingSub: '기다리는 동안 지난 이야기를 해 봐요',
+  restart: '처음부터 다시',
+  replaceTitle: '기다리는 판을 지울까요?',
+  replaceBody: n => '봄숲 ' + n + ' 판이 사라져요 · 다음 업데이트에서 못 이어요',
+  replaceResume: '봄숲 이야기를 새로 시작할까요?',
+  winter: '지난 이야기 · 겨울 곳간',
+  endlessLocked: '1부나 2부를 끝까지 깨면 열려요',
+  // The story cards at the first 2부 start (shown once): the three, the veteran's (a 1부 total on this device), then act 1's.
+  cards: Object.freeze(['긴 겨울잠이 끝났어요. 몸이 굳어서 기술을 다시 익혀요.', '눈이 녹으면서 숲 모양이 바뀌었어요.', '깨어난 숲 친구들이 배가 고파요! 곳간을 지켜요.']),
+  veteran: '겨울 곳간을 지킨 수비대장이에요 · 목도리에 금빛 도토리 핀!',
+  act1: '눈이 녹아 개울이 불었어요 · 개울을 건너면 젖어요',
+  head: (n, name) => '2부 · 스테이지 ' + n + ' · ' + name,
+  // The deal line (ui/briefing.js dealLine): side '동쪽', at a head's word (data/spring/layout.js HEAD_WORD).
+  dealFirst: side => '이번엔 ' + side + ' 굴이 먼저 열렸어요',
+  dealFirstAt: (side, at) => '이번엔 ' + side + ' 굴이 먼저 · ' + at + '에 열렸어요',
+  dealMoved: (side, at) => '이번엔 ' + side + ' 굴이 ' + at + '에 생겼어요',
+  resting: '쉬는 초소 · 이번엔 굴이 멀어요 · 제값에 팔 수 있어요',
+  advice: Object.freeze({ 1: plot => '여울 곁 빈 터(' + plot + ')에 번개 버섯을 세워요.',
+    2: gift => '봄맞이 선물 · 도토리 ' + gift + '개를 받았어요. 청개구리엔 다른 종류 초소를 섞어요.',
+    3: () => '수달 대장이 오면 여울 앞에서 맞혀요 · 젖으면 못 숨어요',
+    4: () => '수달 대장 길의 마른 곳에 분수를 세워요 · 여울 위엔 꿀단지!' }),
+  masterRule: '대장 규칙 · 수달 대장은 막판에 달리지 않아요 · 대신 물속으로 숨어요',
+  gear: '이번에 얻은 것 · 물장화',
+  gearNext: '솔숲에서 처음 신어 봐요',
+  teaser: Object.freeze(['다음 이야기 · 솔숲', '독수리 대장이 하늘을 맴돌아요', '솔숲 이야기는 다음 업데이트에서 열려요']),
+  toTitle: '제목 화면',
+  record: '봄숲',
+  recordBest: n => '스테이지 ' + n + ' 클리어',
+  shallows: Object.freeze({ title: '여울', body: '길이 개울을 건너는 얕은 물이에요.', icon: 'jet' }),
+});
 
 export const HOWTO = [
   { title: '움직이기', body: '화면을 누른 채 끌거나 방향키로 걸어요. 대장이 가까운 적에게 도토리 부메랑을 던져요.', icon: 'move' },

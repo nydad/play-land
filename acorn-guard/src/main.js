@@ -1,10 +1,11 @@
 import { CHAPTERS } from './data/chapters.js';
+import { rulesOf } from './data/campaigns.js';
 import { createSim } from './sim/index.js';
 import { createUI } from './ui/index.js';
-import { makeMvpBook, records, paceOf } from './ui/share.js';
+import { makeMvpBook, records, paceOf, springRecords, endlessOpen } from './ui/share.js';
 import { createAudio } from './audio/index.js';
 import { practiceSim } from './game/practice.js';
-import { createSaveStore } from './game/save.js';
+import { createSaveStore, slotOf, springSlot } from './game/save.js';
 import { DT, ENDLESS } from './data/constants.js';
 import { PLAY_LAND, HUB_URL, registerSiteWorker } from './site.js';
 
@@ -115,17 +116,20 @@ function boot() {
     const entry = saves.readEntry('endless');
     return entry ? { wave: entry.checkpoint.wave.next - ENDLESS.offset, difficulty: entry.sim.state.difficulty } : null;
   }
+  // 3.8.0 봄숲: 2부's slot on the title (game/save.js springSlot).
+  const springSaveInfo = () => springSlot(saves.readEntry('spring'));
   function titleData() {
     const saved = saves.readEntry();
     const cp = saved?.checkpoint;
     const forest = endlessSaveInfo();
     const bests = records();
-    // Whoever beat the old eight-stage story keeps the forest (3.0.9: it now opens after stage 20).
-    const endlessUnlocked = Object.values(bests).some(row => row.total !== null || row.legacyTotal8 != null);
+    // Whoever beat the old eight-stage story keeps the forest (3.0.9: it now opens after stage 20); 3.8.0: or the whole of 2부 (share.js).
+    const endlessUnlocked = endlessOpen(bests, springRecords());
     return { hasSave: !!cp, saveInfo: cp ? {
       chapter: saved.sim.state.chapter,
       waveIndex: cp.cleared ? 0 : cp.wave.latestIndex + 1, difficulty: saved.sim.state.difficulty,
-    } : null, endless: { unlocked: endlessUnlocked || !!forest, save: forest } };
+    } : null, endless: { unlocked: endlessUnlocked || !!forest, save: forest },
+      spring: springSaveInfo(), winterDone: Object.values(bests).some(row => row.total !== null) };
   }
   function title() {
     startRequest++;
@@ -166,7 +170,7 @@ function boot() {
     bot = botSkill ? createBot(sim, { skill: botSkill }) : null;
     if (bot) sim.cmd({type:'autoBuild',on:false});
     paused = onTitle = false;
-    saves.setRunning(!sim.state.run.practice, sim.state.mode);
+    saves.setRunning(!sim.state.run.practice, slotOf(sim.state));
     document.body.classList.remove('quick-resume');
     ui.hideTitle();
     ui.setPaused(false);
@@ -187,18 +191,20 @@ function boot() {
   }
   // v2.1.1: one difficulty again (보통); the start screen no longer offers a choice. A save from v2.1.0 keeps the
   // difficulty it was started on until it ends; a new run or 처음부터 plays 보통.
-  function fresh(mode, fromChapter) {
-    const request=++startRequest;
+  // 3.8.0: `slot` is 'story', 'endless' or 'spring' (game/save.js): 2부 is a story run of the spring campaign, always at 보통.
+  function fresh(slot, fromChapter) {
+    const request=++startRequest, mode = slot === 'endless' ? 'endless' : 'story';
     // holdIntro: a chapter starts when the player confirms its briefing; a bot runs unattended.
-    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
+    const options = { seed: seed(), runId: newRunId(), difficulty: 'normal', mode, campaign: slot === 'spring' ? 'spring' : 'winter', manualUpgrade: true, nearTowers: true, autoBuild: false, holdIntro: !botSkill,
       practice: params.has('chapter') || botRun || dockTouched || speed !== 1 };
-    return enter(mode === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options),request);
+    return enter(slot === 'story' && fromChapter ? practiceSim(fromChapter, options) : createSim(options),request);
   }
   // 3.2.2 관리자 모드 (owner: "admin 모드에 stage를 숫자를 넣어서 그만큼 넘어가는 것도 만들어줘"): a new story run that opens at `stage`
   // on that stage's practice board (the towers, cards and acorns a good run has by then, as ?chapter=N shows), but saved like any run and
   // counted as helped (run.assisted). It replaces the run that was playing.
   async function jumpTo(stage) {
-    if (!Number.isInteger(stage) || stage < 1 || stage > CHAPTERS.length) return;
+    // 3.8.0: the admin's jump is 1부's (its stages: the winter rules).
+    if (!Number.isInteger(stage) || stage < 1 || stage > rulesOf({ mode: 'story' }).built) return;
     const request = ++startRequest;
     if (!(disableSaving || dockTouched || botSkill || speed !== 1)) {
       await saves.readForStart('story');
@@ -238,8 +244,10 @@ function boot() {
       const entry = await saves.readForStart(mode, resume ? newRunId() : undefined);
       if (request !== startRequest) return;
       if (resume) {
-        if (entry) {
-          if (mode === 'story') mvp.load(entry);
+        // 3.8.0: a 2부 save a later update wrote waits on the title.
+        if (entry?.newer) title();
+        else if (entry) {
+          if (mode !== 'endless') mvp.load(entry);
           await enter(entry.sim,request);
         } else if (entry === null) title();
         return;
@@ -263,7 +271,8 @@ function boot() {
       case 'newGame': void startRun('story', false); break;
       case 'continue': void startRun('story', true); break;
       case 'endless': void startRun('endless', message.resume); break;
-      case 'restart': void startRun(sim?.state.mode ?? 'story', false); break;
+      case 'spring': void startRun('spring', !!message.resume); break;
+      case 'restart': void startRun(sim ? slotOf(sim.state) : 'story', false); break;
       case 'jump': void jumpTo(message.stage); break;
       case 'adminBoard': void adminBoard(); break;
       case 'replayFinale': if (sim?.state.phase === 'victory') view?.replayFinale?.(); break;
@@ -281,7 +290,8 @@ function boot() {
     location.assign(HUB_URL);
   }
   window.addEventListener('storage', e => {
-    if (onTitle && (e.key === null || ['acorn-guard-save-v1','acorn-guard-endless-v1','acorn-guard-records-v1'].includes(e.key)))
+    if (onTitle && (e.key === null || ['acorn-guard-save-v1','acorn-guard-endless-v1','acorn-guard-records-v1','acorn-guard-spring-v1',
+      'acorn-guard-records-spring-v1'].includes(e.key)))
       ui.updateTitle(titleData());
   });
   window.addEventListener('blur', () => pause(true, true));
@@ -377,7 +387,8 @@ function boot() {
   title();
   // Fetch the optional view after the title has had a paint; create the GPU context on entry.
   requestAnimationFrame(()=>setTimeout(()=>loadView().catch(()=>{}),0));
-  if (botRun || params.has('chapter')) void fresh('story', params.has('chapter') ? chapter : undefined);
+  // 3.8.0: ?campaign=spring starts a 2부 bot run (not saved, as every bot run).
+  if (botRun || params.has('chapter')) void fresh(botRun && params.get('campaign') === 'spring' ? 'spring' : 'story', params.has('chapter') ? chapter : undefined);
   if (!document.hidden) raf=requestAnimationFrame(frame);
 }
 

@@ -400,6 +400,8 @@ function mantis(body,parts) {
   }
   legs(body,parts,.36,.62,[.0,-.45],.07,green,dark);
   parts.head=head;
+  // Slender, so a third larger than its frame to stand as tall as the other leaders on the field.
+  body.scale.setScalar(1.35);
 }
 const builders={boar,moleking,crowking,kingbeetle,bear,antking,frostfox,owl,hedgeking,eagle,otterking,mantis};
 function buildBoss(type) {

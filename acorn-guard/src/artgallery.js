@@ -98,6 +98,8 @@ function pageFor(id) {
     add(art.makeHero(),'도토리 핀 Lv.25',1,{heroStage:5,boots:true,pin:true},-.9);
     add(art.makeHero(),'물장화 걸음',1,{heroStage:2,boots:true,pin:true,speed:5.2},-1.4);
     add(art.makeHero(),'물장화 신는 순간',1,{heroStage:1,pin:true},.34,(state,t)=>{state.boots=t%3>1;});
+    // 3.9.0 꽃밭: the 꽃 바구니 on the left hip (from the stage-12 clear) with the rest of 2부's gear, from the hero's left.
+    add(art.makeHero(),'꽃 바구니',1,{heroStage:2,feather:true,boots:true,pin:true,basket:true},-1.9);
     // Evolution moment: every three seconds the next look pops on, both arms go up and the hero hops.
     add(art.makeHero(),'진화 순간',1,{heroStage:1},.34,(state,t)=>{state.heroStage=1+Math.floor(t/3)%6;});
   } else if(section==='enemies'){

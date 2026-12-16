@@ -42,13 +42,14 @@ import { ENDLESS } from '../src/data/constants.js';
 const { flags, positional: [dist, label] } = parseArgs(process.argv.slice(2));
 if (!dist || !label) throw Error('Usage: bench-player.mjs <dist> <label> [--devices=phone,desktop] [--stages=3,5,8,14,20] [--reps=3]');
 const devices = (flags.devices ?? 'phone,desktop').split(',');
-// --save: the saved run, its mode's storage key (game/save.js) and its cell name.
+// --save: the saved run, its mode's storage key (game/save.js) and its cell name. 3.8.0 봄숲: a 2부 save (run.campaign 'spring') has its own key
+// and cell (spring-s<N>); its 이어 하기 is the title's initial button, the story's sits behind '지난 이야기 · 겨울 곳간'.
 const saved = flags.save ? (() => {
   const text = readFileSync(resolve(flags.save), 'utf8'), save = JSON.parse(text), cp = save.checkpoints?.wave ?? save.checkpoints?.chapter;
   if (!cp) throw Error(flags.save + ' is not a saved run');
-  const endless = cp.mode === 'endless';
-  return { text, file: basename(flags.save), key: endless ? 'acorn-guard-endless-v1' : 'acorn-guard-save-v1', endless, next: cp.wave.next,
-    cell: endless ? 'k' + (cp.wave.next - ENDLESS.offset) : 's' + cp.chapter };
+  const endless = cp.mode === 'endless', spring = save.run?.campaign === 'spring';
+  return { text, file: basename(flags.save), key: endless ? 'acorn-guard-endless-v1' : spring ? 'acorn-guard-spring-v1' : 'acorn-guard-save-v1', endless,
+    spring, next: cp.wave.next, cell: endless ? 'k' + (cp.wave.next - ENDLESS.offset) : (spring ? 'spring-s' : 's') + cp.chapter };
 })() : null;
 const stages = saved ? [saved.cell] : (flags.stages ?? '3,5,8,14,20').split(',').map(Number);
 const reps = Number(flags.reps ?? 3), seed = Number(flags.seed ?? 3), seconds = Number(flags.seconds ?? 10);
@@ -246,8 +247,10 @@ try {
       if (saved) {
         // The title's 이어 하기 for the save's mode (ui/screens.js: the forest's in its box, the story's the initial button).
         await page.goto(url + '/' + (flags.params ? '?' + flags.params : ''));
-        await page.locator(saved.endless ? 'button[aria-label^="끝없는 숲 이어 하기"]' : '.ag-overlay[data-screen="title"] button[data-initial]')
-          .click({ timeout: 120000 });
+        if (!saved.endless && !saved.spring) await page.locator('.ag-overlay[data-screen="title"] .ag-panel > button')
+          .filter({ hasText: /^지난 이야기 · 겨울 곳간/ }).click({ timeout: 120000 });
+        await page.locator(saved.endless ? 'button[aria-label^="끝없는 숲 이어 하기"]' : '.ag-overlay[data-screen="' + (saved.spring ? 'title' : 'winter') +
+          '"] button[data-initial]').click({ timeout: 120000 });
         // The run is on once its clock moves (a loaded run starts at its checkpoint's time). Two screens hold the clock until the player
         // answers, and the bench answers as the player would before it waits again: a story save written at a stage's opening (the admin
         // jump's, or one kept while the briefing was up) continues on the stage briefing (holdIntro, clock at 0), and the bench taps its

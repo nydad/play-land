@@ -41,15 +41,19 @@ async function exercise(page) {
   assert.equal(await page.evaluate(() => localStorage.getItem('acorn-guard-save-v1')), null);
 
   await page.goto(origin);
-  await page.getByRole('button', { name: '새로 시작' }).waitFor();
+  // 3.8.0 봄숲: 2부 is the title's big button; 1부's 새로 시작 and 이어 하기 sit behind '지난 이야기 · 겨울 곳간'.
+  const winter = () => page.getByRole('button', { name: /^지난 이야기 · 겨울 곳간/ });
+  await winter().waitFor();
   await page.locator('.ag-logo-img').waitFor({ state: 'visible' });
   await shot('title-portrait');
   await page.setViewportSize({ width: 1366, height: 768 });
   await shot('title-landscape');
 
+  await winter().click();
   await page.getByRole('button', { name: '새로 시작' }).click();
   await page.waitForFunction(() => localStorage.getItem('acorn-guard-save-v1'));
   await page.reload();
+  await winter().click();
   await page.getByRole('button', { name: /^이어 하기/ }).click();
   // Continue reads the save asynchronously; wait for the restored run before sampling it.
   await page.waitForFunction(() => window.acornDock.state()?.gen > 0, null, { timeout: 30000 });

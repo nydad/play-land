@@ -96,6 +96,8 @@ export async function checkWalletNote(browser, origin, { shots = null } = {}) {
     const errors = [];
     page.on('pageerror', error => errors.push(error.stack || error.message));
     await page.goto(origin);
+    // 3.8.0 봄숲: the story's 이어 하기 sits behind '지난 이야기 · 겨울 곳간'.
+    await page.getByRole('button', { name: /^지난 이야기 · 겨울 곳간/ }).click();
     await page.getByRole('button', { name: /^이어 하기/ }).click();
     await page.waitForFunction(() => window.acornDock?.state() && !document.querySelector('.ag-owed')?.hidden, null, { timeout: 60000 });
     // The star the player bought plays its strip once more over the field after a resume (a few seconds); measure once it has gone.

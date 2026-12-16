@@ -25,6 +25,18 @@ if (endless) {
     process.argv.find(a => a.startsWith('--out='))?.slice(6) ?? join(output, 'endless'), sizes);
   process.exit(0);
 }
+// 3.8.0 봄숲 --spring[=scenes] [--size=WxH,...] [--out=dir] (M2-build §5 gates 7 and 12): the title in its four states (none: no save; resume: a
+// 2부 run at stage 2; waiting: the run waiting for the next update, then its wipe dialog; full: waiting, with a 1부 save and the endless forest
+// open) and the stage-2 briefing on both orders (brief-ew: seed 2, brief-we: seed 13), at 390x844 unless --size. Portable, as --endless. The 2부
+// saves come from the good bot here (spring-boards.mjs goodRun, jackpots on as a player has them): stage 2's opening and the waiting save. Each
+// title asserts the page does not scroll (scrollHeight <= clientHeight); a briefing prints how far down its first road row starts.
+const springArg = process.argv.find(a => a === '--spring' || a.startsWith('--spring='));
+if (springArg) {
+  const sizes = process.argv.find(a => a.startsWith('--size='))?.slice(7).split(',').map(size => size.split('x').map(Number));
+  await springShots(springArg.includes('=') ? springArg.split('=')[1].split(',') : null,
+    process.argv.find(a => a.startsWith('--out='))?.slice(6) ?? join(output, 'spring'), sizes);
+  process.exit(0);
+}
 // Only one capture job may use this shared GPU. WMIC has been retired on some
 // Windows installations. CIM reads the same Win32_Process command lines and IDs.
 async function waitForCaptureSlot() {
@@ -654,6 +666,94 @@ export default { ...project, cacheDir: ${JSON.stringify(join(temp, 'cache'))}, s
 // ---- 3.4.0 the endless forest's shots ----
 // Each scene: a save to resume (a 3.3.0 fixture, or the k37 one moved to the start of wave k), and what to do: play on at sim speed until a
 // forest event, then shots at so many seconds of game time after it (a frame clock, below), each after an optional camera look.
+async function springShots(only, out, sizes = [[390, 844]]) {
+  const { createServer } = await import('vite');
+  const { readFile } = await import('node:fs/promises');
+  const { goodRun } = await import('./spring-boards.mjs');
+  const { createSim } = await import('../src/sim/index.js');
+  const { createBot } = await import('../src/sim/bot.js');
+  const want = name => !only || only.includes(name);
+  const ew = goodRun(2, true), we = want('brief-we') ? goodRun(13, true) : null;
+  if (!ew.waiting) throw new Error('seed 2: the good bot did not reach the waiting save');
+  // A 1부 save after its first wave starts, as the game keeps one (the wave checkpoint).
+  const story = (() => {
+    const sim = createSim({ seed: 1, manualUpgrade: true }), s = sim.state, bot = createBot(sim, { seed: 1, skill: 'good' });
+    for (let i = 0; !sim.checkpoints.wave; i++) {
+      if (s.phase === 'chapterIntro') sim.cmd({ type: 'skipIntro' });
+      bot.tick(0.1);
+      for (let k = 0; k < 6; k++) sim.step(1 / 60);
+      if (i > 60000) throw new Error('no 1부 wave checkpoint');
+    }
+    return sim.save();
+  })();
+  const k130 = JSON.parse(await readFile(join(root, 'tests', '_fixtures', 'endless-360-k130.json'), 'utf8'));
+  const KEYS = { spring: 'acorn-guard-spring-v1', story: 'acorn-guard-save-v1', endless: 'acorn-guard-endless-v1' };
+  const scenes = [
+    { name: 'none', store: {} },
+    { name: 'resume', store: { spring: ew.boards[2] } },
+    { name: 'waiting', store: { spring: ew.waiting }, wipe: true },
+    { name: 'full', store: { spring: ew.waiting, story, endless: k130 } },
+    { name: 'brief-ew', store: { spring: ew.boards[2] }, brief: true },
+    ...we ? [{ name: 'brief-we', store: { spring: we.boards[2] }, brief: true }] : [],
+  ].filter(scene => want(scene.name));
+  await mkdir(out, { recursive: true });
+  const server = await createServer({ root, logLevel: 'error', configFile: join(root, 'vite.config.js'),
+    server: { host: '127.0.0.1', port: 0, hmr: false, watch: null } });
+  await server.listen();
+  const origin = 'http://127.0.0.1:' + server.httpServer.address().port;
+  const executablePath = process.env.AG_CHROMIUM || undefined;
+  const browser = await chromium.launch({ headless: true, ...(executablePath && { executablePath }),
+    args: process.platform === 'win32' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']
+      : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const failures = [];
+  try {
+    for (const [width, height] of sizes) for (const scene of scenes) {
+      const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: width < 800, isMobile: width < 800 });
+      const errors = [];
+      page.on('pageerror', e => errors.push(String(e)));
+      page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+      await page.addInitScript(entries => { try { for (const [key, raw] of entries) localStorage.setItem(key, raw); } catch {} },
+        Object.entries(scene.store).map(([kind, save]) => [KEYS[kind], JSON.stringify(save)]));
+      await page.goto(origin + '/', { waitUntil: 'domcontentloaded' });
+      await page.locator('.ag-overlay[data-screen="title"] .ag-logo-img').waitFor({ state: 'visible', timeout: 60000 });
+      const take = async name => {
+        const path = join(out, name + '-' + width + 'x' + height + '.png');
+        await page.screenshot({ path, timeout: 60000 });
+        console.log(path);
+      };
+      // The page and the panel: neither may scroll.
+      const scrolls = () => page.evaluate(() => [document.scrollingElement, document.querySelector('.ag-overlay'), document.querySelector('.ag-panel')]
+        .filter(Boolean).map(e => [e.className || e.tagName, e.scrollHeight, e.clientHeight]).filter(([, h, c]) => h > c + 1));
+      if (!scene.brief) {
+        await delay(400);
+        await take('title-' + scene.name);
+        const over = await scrolls();
+        if (over.length) failures.push(scene.name + ' ' + width + 'x' + height + ' scrolls: ' + JSON.stringify(over));
+      }
+      if (scene.wipe) {
+        await page.locator('.ag-spring-wait button').click();
+        await page.locator('.ag-overlay[data-screen="replaceSpring"]').waitFor();
+        await delay(300);
+        await take('wipe');
+      }
+      if (scene.brief) {
+        await page.locator('.ag-overlay[data-screen="title"] button[data-initial]').click();
+        await page.locator('.ag-overlay[data-screen="intro"]:not([hidden]) .ag-briefing').waitFor({ timeout: 120000 });
+        await delay(1500);
+        const road = await page.evaluate(() => document.querySelector('.ag-briefing .ag-road')?.getBoundingClientRect().top ?? null);
+        console.log(scene.name, width + 'x' + height, 'first road row top', road === null ? 'none' : Math.round(road) + ' px');
+        await take(scene.name);
+      }
+      if (errors.length) failures.push(scene.name + ': ' + errors.join('\n'));
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+  if (failures.length) throw new Error(failures.join('\n'));
+}
+
 async function endlessShots(only, out, sizes = [[360, 780], [1280, 720]]) {
   const { createServer } = await import('vite');
   const { readFile } = await import('node:fs/promises');

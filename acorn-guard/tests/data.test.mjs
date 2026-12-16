@@ -227,7 +227,8 @@ test('the dandelion and the scarecrow have a card each, and the restraw card rea
 test('the counters name the dandelion first on bats and add the scarecrow after the damage answer of each stopping leader',()=>{
   assert.equal(ENEMY_COUNTERS.bat[0],'dandelion');
   for (const id of ['crow','butterfly','owl','crowking']) assert.ok(ENEMY_COUNTERS[id].includes('dandelion') && ENEMY_COUNTERS[id][0]!=='dandelion',id);
-  const stoppers=['boar','moleking','bear','frostfox','hedgeking','antking','kingbeetle','crowking','owl'];
+  // 3.9.0 꽃밭: the 꽃사마귀 여왕 stops towers too.
+  const stoppers=['boar','moleking','bear','frostfox','hedgeking','antking','kingbeetle','crowking','owl','mantis'];
   for (const id of stoppers) assert.ok(ENEMY_COUNTERS[id].indexOf('scarecrow')>0 && TOWERS[ENEMY_COUNTERS[id][0]].kind==='attack',id);
   for (const [id,list] of Object.entries(ENEMY_COUNTERS)) if (!stoppers.includes(id)) assert.ok(!list.includes('scarecrow'),id);
 });

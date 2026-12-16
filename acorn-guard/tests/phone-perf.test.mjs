@@ -441,8 +441,8 @@ test('3.7.0 the zones layer stays within ZONE.marks cones on one layer, the pudd
   assert.equal(zones.cones.capacity, ZONE.marks, 'the cone layer never grows');
   assert.equal(scene.children.length, layers, 'no layer added after the first');
   assert.equal(words, spots, '송진 once over each spot, at the first wave frame');
-  // Out of the zone (wave 49) and in the story: nothing drawn, the cone layer hidden.
-  terrain.source.forestK = 49;
+  // Out of the zone (wave 73: 3.9.0 꽃밭 took 49-72) and in the story: nothing drawn, the cone layer hidden.
+  terrain.source.forestK = 73;
   marks = 0; zones.update(s, 1 / 60);
   assert.equal(marks, 0); assert.equal(zones.cones.mesh.count, 0); assert.equal(zones.cones.mesh.visible, false);
   // The eagle's wind: marks down its stretch for the warning, a few leaves at the gust, gone after the fade; at most ZONE_LOOK.wind.cues at once.
@@ -455,7 +455,7 @@ test('3.7.0 the zones layer stays within ZONE.marks cones on one layer, the pudd
   assert.equal(zones.wind.filter(w => w.live).length, 0);
   // The per-frame methods allocate nothing.
   const view = readFileSync(new URL('../src/view/zones.js', import.meta.url), 'utf8');
-  for (const fn of ['update(', 'windMarks(', 'tableOf(']) {
+  for (const fn of ['update(', 'windMarks(', 'tableOf(', 'flowers(', 'slimeMarks(']) { // 3.9.0 꽃밭: the bushes and the slime too
     const at = view.indexOf('\n  ' + fn), bodyText = view.slice(at, view.indexOf('\n  }\n', at));
     assert.ok(at > 0 && !/\bnew \w|=>|\.map\(|\.filter\(|\.forEach\(|\[\.\.\.|of \[|\{ *\w+:/.test(bodyText), fn + ' allocates nothing per frame');
   }

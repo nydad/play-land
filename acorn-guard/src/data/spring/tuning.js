@@ -31,7 +31,7 @@ export const ACT1_LEADERS = Object.freeze({ bossHpMul: Object.freeze([9.52, 9.54
 // ---- Written by tools/validate-data.mjs --xp-pins --write (do not edit by hand): the hero's first evolution prices, L1→L2 on, as 3.8.0 prices
 // them, through the highest level a 3.8.0 save can hold plus one (M2-build §3.c.1). sim/perks.js xpNext answers them and prices the rest after
 // them, so a 3.8.0 save keeps its hero when 3.9.0 replaces stages 5-16. Written once act 1's windows pass (M2-build §6 item 3). ----
-export const XP_PINS = Object.freeze([]);
+export const XP_PINS = Object.freeze([425, 493, 572, 663, 3232, 3749, 4349, 5045, 5852, 5679, 6588, 7642, 8864]);
 
 const base = fromStrength(TUNING, SPRING_STRENGTH);
 WRITTEN.chapterHpMul.forEach((v, i) => { base.chapterHpMul[i] = v; });

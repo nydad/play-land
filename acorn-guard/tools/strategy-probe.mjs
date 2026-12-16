@@ -5,13 +5,15 @@ import { pathToFileURL } from 'node:url';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { navigator } from '../src/sim/bot-nav.js';
-import { coverage, routes } from '../src/sim/world.js';
+import { coverage, routes, reachOf, NOMINAL_REACH } from '../src/sim/world.js';
 import { MAP } from '../src/data/map.js';
 import { TOWERS, TOWER_ORDER } from '../src/data/towers.js';
 import { PAD } from '../src/data/constants.js';
 import { STORY_STAGES } from '../src/data/late.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { garrisons } from '../src/data/garrisons.js';
+import { CAMPAIGNS, runOver } from '../src/data/campaigns.js';
+import { GATE_SEEDS } from './targets-spring.mjs';
 import { PAUSED, checkMonitor, median, parseOptions, runJobs, serveJobs } from './fun-metrics.mjs';
 import { recommendedBuild } from '../src/ui/counters.js';
 
@@ -25,9 +27,21 @@ function lcg(seed) {
 const lengths = new Map(MAP.paths.map(p => [p.id, p.points.slice(1).reduce((sum, [x, z], i) =>
   sum + Math.hypot(x - p.points[i][0], z - p.points[i][1]), 0)]));
 const remaining = e => (lengths.get(e.pathId) ?? 100) - e.d;
+// 3.8.0 봄숲: a 2부 sim plays on its dealt board (sim.map, the whole forest board): its own roads, road lengths and walkable ground (the
+// story stays on MAP and the tables above).
+const springSim = sim => !!sim.rules?.deal;
+const boardRoads = new WeakMap();
+function roadsOf(sim) {
+  if (!springSim(sim)) return { lanes, remaining };
+  if (!boardRoads.has(sim.map)) {
+    const own = routes(sim.map);
+    boardRoads.set(sim.map, { lanes: own, remaining: e => (own.get(e.pathId)?.length ?? 100) - e.d });
+  }
+  return boardRoads.get(sim.map);
+}
 
 function makeMover(sim, rnd) {
-  const s = sim.state, nav = navigator(s);
+  const s = sim.state, nav = springSim(sim) ? navigator(s, sim.map, sim) : navigator(s);
   let path = [], replan = 0, anchor = null, stalled = 0, bypass = null, bypassTime = 0, moving = false, lastKey = null;
   return {
     stop() { sim.setMove(0, 0); moving = false; stalled = 0; bypass = null; },
@@ -325,6 +339,9 @@ const NEWBIE_SEEDS = 5, NEWBIE_NEEDED = 4;
 const BOT_CONTROLS = { mixed: {}, misplaced: { shuffle: true }, 'bad-sites': { sites: 'worst' },
   'mixed+dandelion': { swap: { W3: ['sling', 'dandelion'] } }, 'mixed+dandelion-splash': { swap: { A2: ['cannon', 'dandelion'] } },
   'mixed+scarecrow': { guard: 'scarecrow' },
+  // 3.8.0 봄숲 (2부 only, --campaign=spring; M2-build §3.7 item 6): bad-site, the normal bot's towers in its order, each on the open,
+  // non-resting free site with the least road coverage (leastCover below).
+  'bad-site': { sites: 'worst', least: true },
   ...Object.fromEntries(planned.map(f => ['no-' + f, { ban: f }])) };
 // A swap names a seat the plan holds for that family, else the policy would quietly be the mixed bot.
 for (const { swap } of Object.values(BOT_CONTROLS)) for (const [id, [was]] of Object.entries(swap ?? {}))
@@ -352,7 +369,7 @@ function nearest(list, hero, point = x => x) {
 
 // Use actual lane intersections at both ends of the upgrade path. Prefer
 // uncovered approaches when several pads can buy the same tower.
-function bestPad(s, family, branch, wide) {
+function bestPad(s, family, branch, wide, roads = lanes) {
   const f = TOWERS[family], top = f.branches[branch].levels.at(-1);
   const start = f.levels[0].range;
   const reach = wide ? start : top.range;
@@ -362,7 +379,7 @@ function bestPad(s, family, branch, wide) {
     if (!p.open || p.towerId) continue;
     let score = 0;
     for (const id of s.openPaths) {
-      const route = lanes.get(id);
+      const route = roads.get(id);
       if (route.air && !air) continue;
       const owned = s.towers.filter(t => coverage(route, t.x, t.z, t.range + 0.5) >= 2).length;
       score += (coverage(route, p.x, p.z, reach + 0.5) +
@@ -377,7 +394,7 @@ function bestPad(s, family, branch, wide) {
 const mixedOrder = ['sling', 'cannon', 'trap', 'hive', 'fountain', 'shroom', 'mirror'];
 const preferred = { sling: 'A', cannon: 'A', trap: 'B', fountain: 'A', hive: 'B', shroom: 'A', mirror: 'A' };
 function scripted(sim, policy, seed, variant) {
-  const s = sim.state, rng = lcg(seed), mover = makeMover(sim, rng);
+  const s = sim.state, rng = lcg(seed), mover = makeMover(sim, rng), board = roadsOf(sim), remaining = board.remaining;
   const single = policy === 'single-tower', wide = policy === 'wide-lv1', tall = policy === 'tall';
   const forced = variant?.family ?? familyOf(policy), sup = supportsOf(policy);
   const mix = policy.endsWith('-mix');
@@ -408,7 +425,7 @@ function scripted(sim, policy, seed, variant) {
     }
     const limit = single ? 1 : tall ? 3 : Infinity;
     if (s.towers.length < limit && s.money >= TOWERS[family].baseCost && s.plots.some(p => p.open && !p.towerId)) {
-      const p = bestPad(s, family, branchFor(family), wide);
+      const p = bestPad(s, family, branchFor(family), wide, board.lanes);
       if (p && sim.buildOptions(p.id).some(o => o.family === family && o.affordable && !o.locked))
         return { kind: 'build', plot: p, family };
     }
@@ -474,6 +491,18 @@ function swapSeats(sim, swap) {
   return new Proxy(sim, { get: (target, key) => key === 'buildOptions' ? buildOptions : key === 'cmd' ? cmd : target[key] });
 }
 
+// bad-site (3.8.0 봄숲): the bot's `sites:'worst'` seat search (bot.js seatFor) ranks the legal free sites by their placement card, resting
+// ones last. Here every card's placement reads the site's whole road coverage (c.coverage: each open road's length within the nominal reach
+// of the site, summed), so each planned tower goes to the open, non-resting site that covers the least road, where that tower can stand.
+// Nothing else the bot reads changes: only that search reads the placement.
+function leastCover(sim) {
+  const roads = [...routes(sim.map)], rows = new Map(sim.map.plots.map(p =>
+    [p.id, new Map(roads.map(([id, route]) => [id, coverage(route, p.x, p.z, NOMINAL_REACH * reachOf(p))]))]));
+  const cover = id => sim.state.openPaths.reduce((sum, road) => sum + (rows.get(id)?.get(road) ?? 0), 0);
+  const buildOptions = id => sim.buildOptions(id).map(o => ({ ...o, placement: { ...o.placement, shared: [], unique: cover(id) } }));
+  return new Proxy(sim, { get: (target, key) => key === 'buildOptions' ? buildOptions : target[key] });
+}
+
 // mixed+scarecrow: while the board has no scarecrow, every seat the plan named so far stands and the wallet holds one, the hero walks to
 // the free site within a Lv1 scarecrow's guard reach of the strongest tower (most damage dealt; the next strongest when none is in reach)
 // and builds it there. Among those sites the one the plan fills latest (or never) goes first, so the plan keeps its seats, then the
@@ -521,8 +550,8 @@ function withGuard(sim, bot, seed, family) {
 
 export function newPlayer(sim, policy, seed, variant) {
   if (botPolicy(policy)) {
-    const { swap, guard, ...controls } = BOT_CONTROLS[policy];
-    const bot = createBot(swap ? swapSeats(sim, swap) : sim, { skill: 'normal', seed, ...controls });
+    const { swap, guard, least, ...controls } = BOT_CONTROLS[policy];
+    const bot = createBot(swap ? swapSeats(sim, swap) : least ? leastCover(sim) : sim, { skill: 'normal', seed, ...controls });
     return guard ? withGuard(sim, bot, seed, guard) : bot;
   }
   if (policy.startsWith('casual')) {
@@ -564,12 +593,16 @@ function pressUpgrade(sim, policy) {
   if (star && last !== undefined && s.t >= last && s.t < last + STAR_PRESS) return;
   if (sim.cmd({ type: 'upgrade', plotId: id }).ok && star) starPressed.set(sim, s.t);
 }
-export function playChapter(sim, player, policy, introTicks = 0) {
-  const s = sim.state, losses = [], retried = new Set();
+// 3.8.0 봄숲: `spent` is the losses the run had before this stage (2부 counts five a run, the story five a stage: it passes 0). A 2부 row
+// also says whether the stage's leader was held: some leader came, and none reached the barn on the try that cleared it (null: no leader).
+export function playChapter(sim, player, policy, introTicks = 0, spent = 0) {
+  const s = sim.state, losses = [], retried = new Set(), spring = springSim(sim);
   let ticks = introTicks, chapterRetry = false, furthestWave = 0;
-  let builds = 0, upgrades = 0, maxTowers = s.towers.length, maxLevel = 0;
+  let builds = 0, upgrades = 0, maxTowers = s.towers.length, maxLevel = 0, leader = false, leaderLeaks = 0;
   function events() {
     for (const e of sim.drainEvents()) {
+      if (spring && e.type === 'spawn' && e.boss) leader = true;
+      if (spring && e.type === 'bossLeak') leaderLeaks++;
       if (e.type === 'build') builds++;
       if (e.type === 'upgrade') {
         upgrades++;
@@ -585,11 +618,12 @@ export function playChapter(sim, player, policy, introTicks = 0) {
     if (s.phase === 'victory' || s.phase === 'chapterClear') break;
     if (s.phase === 'lost') {
       const wave = s.wave.latest;
-      const from = losses.length === 5 ? null :
+      const from = spent + losses.length >= 5 ? null :
         !isNewbie(policy) && retried.has(wave) && !chapterRetry ? 'chapter' : 'wave';
       losses.push({ wave, from });
       if (!from) break;
       command(sim, { type: 'retry', from });
+      leaderLeaks = 0;
       retried.add(wave);
       if (from === 'chapter') chapterRetry = true;
       player.reset?.();
@@ -626,7 +660,8 @@ export function playChapter(sim, player, policy, introTicks = 0) {
   return { chapter: s.chapter, result: s.phase === 'lost' ? 'failed' : losses.length ? 'retry' : 'first',
     losses: losses.length, retries: losses, hp: 100 * s.barn.hp / s.barn.maxHp, minutes: ticks / 3600,
     furthestWave, builds, upgrades, maxTowers, endMaxLevel: maxLevel,
-    board: s.towers.map(t => t.plotId + ':' + t.type + t.level + (t.branchId ? '/' + t.branchId : '') + (t.stars ? '*' + t.stars : '')) };
+    board: s.towers.map(t => t.plotId + ':' + t.type + t.level + (t.branchId ? '/' + t.branchId : '') + (t.stars ? '*' + t.stars : '')),
+    ...(spring && { leader: leader ? s.phase !== 'lost' && !leaderLeaks : null }) };
 }
 
 // The previous chapter is already clear. Walk to each off-family tower and
@@ -653,17 +688,18 @@ function liquidate(sim, seed) {
 
 // Every candidate receives the same unmodified, cleared story checkpoint. Carry
 // only the best candidate forward. Never splice towers or wallet into a save.
-function singleTower(seed, end) {
+// 3.8.0 봄숲: `campaign` 'spring' plays 2부 the same way, stage by stage from the cleared checkpoint, with the run's loss budget carried.
+function singleTower(seed, end, campaign = null) {
   const chapters = [];
-  let save = null;
+  let save = null, spent = 0;
   for (let ch = 1; ch <= end; ch++) {
     const candidates = [];
     for (const family of families.filter(f => unlockStage(f) <= ch)) {
       for (const [branch, def] of Object.entries(TOWERS[family].branches)) {
         if (!def.levels.some(attacks)) continue;
-        const sim = createSim({ seed, save, practice: true, manualUpgrade: true });
+        const sim = createSim({ seed, save, practice: true, manualUpgrade: true, ...(campaign && { campaign }) });
         const variant = { family, branch };
-        const row = playChapter(sim, newPlayer(sim, 'single-tower', seed, variant), 'single-tower');
+        const row = playChapter(sim, newPlayer(sim, 'single-tower', seed, variant), 'single-tower', 0, spent);
         candidates.push({ row: { ...row, ...variant }, save: ch < end && row.result !== 'failed' ? sim.save() : null });
       }
     }
@@ -673,11 +709,13 @@ function singleTower(seed, end) {
     chapters.push({ ...best.row, candidates: candidates.map(c => c.row) });
     if (best.row.result === 'failed') break;
     save = best.save;
+    if (campaign) spent += best.row.losses;
   }
   return chapters;
 }
 
-function play({ seed: index, policy, end, from = 1 }) {
+function play({ seed: index, policy, end, from = 1, campaign = null }) {
+  if (campaign === 'spring') return playSpring(index, policy);
   const seed = index + from - 1;
   if (policy === 'single-tower') return { policy, seed: index, chapters: singleTower(seed, end) };
   const sim = createSim({ seed, practice: true, manualUpgrade: true }), activeFrom = unlock(policy);
@@ -870,7 +908,133 @@ function print(report) {
     c.needed + '/' + c.sample, c.status].join(' | '));
 }
 
+// ---- 3.8.0 봄숲: --campaign=spring (M2-build §3.7 item 6; the PT-31 control group of stages 1-4, §5 gate 8) ----
+// One sim from stage 1 per run: nextChapter after each clear, until the run is over (data/campaigns.js runOver: the waiting save after the
+// last built stage). A lost stage is retried from its checkpoint (the story's wave-then-stage rule), five losses a run, and the sixth ends
+// the run. single-tower keeps its stage-by-stage search from the cleared checkpoint. The seeds are the gate seeds (targets-spring.mjs)
+// unless --seeds=a,b,… names others.
+const BUILT = CAMPAIGNS.spring.built;
+const SINGLE_BUILDS = ['cannon-only', 'sling-only', 'single-tower', 'hero-only'];
+// The gate list (single builds, bad-site, one mono run a family); --policies may add mixed and the other mono variants.
+const SPRING_DEFAULT = [...SINGLE_BUILDS, 'bad-site', ...families.map(f => 'mono-' + f)];
+const SPRING_POLICIES = new Set([...SPRING_DEFAULT, 'mixed', ...policies.filter(p => p.startsWith('mono-'))]);
+
+function playSpring(seed, policy) {
+  if (policy === 'single-tower') return { policy, seed, chapters: singleTower(seed, BUILT, 'spring') };
+  const sim = createSim({ seed, campaign: 'spring', practice: true, manualUpgrade: true }), s = sim.state;
+  const player = newPlayer(sim, policy, seed), chapters = [];
+  let introTicks = 0, spent = 0;
+  while (true) {
+    const row = playChapter(sim, player, policy, introTicks, spent);
+    chapters.push(row);
+    spent += row.losses;
+    if (row.result === 'failed' || runOver(s)) break;
+    if (botPolicy(policy)) player.tick(dt);
+    else command(sim, { type: 'nextChapter' });
+    player.reset?.();
+    introTicks = botPolicy(policy) ? advance(sim) : 0;
+  }
+  return { policy, seed, chapters };
+}
+
+function springSummary(runs, names) {
+  const summary = {};
+  for (const policy of names) {
+    const own = runs.filter(r => r.policy === policy);
+    summary[policy] = {};
+    for (let ch = 1; ch <= BUILT; ch++) {
+      const rows = own.flatMap(r => r.chapters.filter(c => c.chapter === ch));
+      const count = status => rows.filter(r => r.result === status).length;
+      summary[policy][ch] = { first: count('first'), retry: count('retry'), failed: count('failed'), unreached: own.length - rows.length,
+        losses: rows.reduce((n, r) => n + r.losses, 0), hp: median(rows.map(r => r.hp)), minutes: median(rows.map(r => r.minutes)) };
+    }
+  }
+  return summary;
+}
+
+// The M2 proxy for SEQUEL's PT-31 line (M2-build §5 gate 8, tunable there):
+// - a single build pays on a seed when its run gives up one of stages 1-4 or does not hold the last stage's leader (a failed or unreached
+//   stage holds none); it passes on 4 of 6 seeds (two thirds), or when its last-stage barn has a median of 40 or less (failed or unreached: 0);
+// - bad-site pays on a seed when its run gives up stage 1 or 2, or loses three times in stages 1-4 (SEQUEL as written); on every seed,
+//   as the story's bad-sites line;
+// - mono-* is reported only (its line, "one branch only loses by 6", needs stage 6).
+export function springChecks(runs, names) {
+  const checks = [], last = (r) => r.chapters.find(c => c.chapter === BUILT);
+  const gaveUp = (r, by = BUILT) => r.chapters.some(c => c.chapter <= by && c.result === 'failed');
+  const unheld = r => { const c = last(r); return !c || c.result === 'failed' || c.leader === false; };
+  const barn = rows => median(rows.map(r => last(r) && last(r).result !== 'failed' ? last(r).hp : 0));
+  // `low`: the single builds' other way to pass, a low barn at the last stage.
+  const push = (policy, name, rows, paid, needed, { low = false, report = false } = {}) => {
+    const n = rows.length, passed = n ? rows.filter(paid).length : null, mid = n ? barn(rows) : null;
+    checks.push({ policy, name, passed, sample: n, needed, barn: mid,
+      status: passed === null ? 'n/a' : report ? '보고' : passed >= needed || (low && mid <= 40) ? 'PASS' : 'FAIL' });
+  };
+  for (const policy of names) {
+    const rows = runs.filter(r => r.policy === policy), n = rows.length;
+    if (SINGLE_BUILDS.includes(policy)) push(policy, '1–' + BUILT + ' 실패·대장 못 막음, 또는 ' + BUILT + ' 곳간 중앙값 40↓', rows,
+      r => gaveUp(r) || unheld(r), Math.ceil(2 * n / 3), { low: true });
+    else if (policy === 'bad-site') push(policy, '2까지 실패 또는 1–' + BUILT + '에서 세 번 패배', rows,
+      r => gaveUp(r, 2) || r.chapters.reduce((k, c) => k + c.losses, 0) >= 3, n);
+    else if (policy.startsWith('mono-')) push(policy, '1–' + BUILT + ' 실패(보고만)', rows, r => gaveUp(r), n, { report: true });
+  }
+  return checks;
+}
+
+function printSpring(report) {
+  const { seeds, summary, checks, runs } = report;
+  const fmt = v => v === null || v === undefined ? '—' : Number(v.toFixed(2));
+  console.log('2부 대조군(PT-31) · 규칙 ' + report.rules + ' · 씨앗 ' + seeds.join(', ') + ' · 스테이지 1–' + BUILT + ' 이어서 · 패배 한 판에 다섯 번까지');
+  console.log('첫 통과/재시도 통과/실패/미도달 · 총 패배 · 종료 곳간 % 중앙값 · 실제 플레이 분 중앙값');
+  console.log(['전략', ...Array.from({ length: BUILT }, (_, i) => i + 1 + '스테이지')].join(' | '));
+  for (const [policy, cols] of Object.entries(summary))
+    console.log([policy, ...Object.values(cols).map(r => [r.first, r.retry, r.failed, r.unreached].join('/') +
+      ' · ' + r.losses + ' · ' + fmt(r.hp) + ' · ' + fmt(r.minutes))].join(' | '));
+  for (const r of runs.filter(r => r.policy === 'single-tower'))
+    console.log('한 초소 · 씨앗 ' + r.seed + ' | ' + r.chapters.map(c => c.chapter + '스테이지 ' + c.family + '/' + c.branch).join(' | '));
+  console.log('\n씨앗별 결과 (' + BUILT + '스테이지 대장: 막음/놓침/—)');
+  for (const policy of Object.keys(summary)) {
+    const own = runs.filter(r => r.policy === policy).sort((a, b) => seeds.indexOf(a.seed) - seeds.indexOf(b.seed));
+    if (own.length) console.log(policy + ' | ' + own.map(r => {
+      const c = r.chapters.find(x => x.chapter === BUILT);
+      return r.seed + ': ' + fate(r) + ' · 대장 ' + (!c || c.leader === null ? '—' : c.leader ? '막음' : '놓침');
+    }).join(' | '));
+  }
+  console.log('\n전략 | 목표 | 맞춘 판 | 필요 | ' + BUILT + '스테이지 곳간 중앙값 | 판정');
+  for (const c of checks) console.log([c.policy, c.name, c.passed === null ? '—' : c.passed + '/' + c.sample,
+    c.needed + '/' + c.sample, fmt(c.barn), c.status].join(' | '));
+}
+
+async function runSpringProbe(argv) {
+  let names = SPRING_DEFAULT, seeds = [...GATE_SEEDS], json = null;
+  for (const arg of argv) {
+    const m = /^--(policies|seeds|json)=(.+)$/.exec(arg);
+    if (!m) throw Error('2부 대조군 옵션을 확인해 주세요(--policies, --seeds=1,2,…, --json). ' + arg);
+    if (m[1] === 'json') json = m[2];
+    else if (m[1] === 'seeds') {
+      seeds = m[2].split(',').map(Number);
+      if (!seeds.every(n => Number.isSafeInteger(n) && n >= 1)) throw Error('씨앗은 1,2,13처럼 양의 정수로 입력해 주세요.');
+    } else {
+      names = m[2].split(',');
+      for (const name of names) if (!SPRING_POLICIES.has(name)) throw Error('2부 대조군에 없는 전략이에요. ' + name);
+    }
+  }
+  await checkMonitor();
+  const jobs = names.flatMap(policy => seeds.map(seed => ({ seed, policy, campaign: 'spring' })));
+  const runs = await runJobs(new URL(import.meta.url), jobs, { probe: true });
+  const report = { schema: 1, rules: RULES_VERSION, campaign: 'spring', seeds, policies: names, runs,
+    summary: springSummary(runs, names), checks: springChecks(runs, names) };
+  printSpring(report);
+  if (json) {
+    await mkdir(dirname(json), { recursive: true });
+    await writeFile(json, JSON.stringify(report, null, 2) + '\n');
+  }
+  return report;
+}
+
 export async function runStrategyProbe(argv = []) {
+  // 3.8.0 봄숲: --campaign=spring plays 2부's control group (above); without it the story probe runs as before.
+  if (argv.includes('--campaign=spring')) return runSpringProbe(argv.filter(arg => arg !== '--campaign=spring'));
+  if (argv.some(arg => arg.startsWith('--campaign='))) throw Error('--campaign은 spring만 있어요.');
   // --policies=a,b runs a subset (checks for absent policies read n/a).
   const pick = argv.find(arg => arg.startsWith('--policies='));
   const only = pick ? new Set(pick.slice(11).split(',')) : null;

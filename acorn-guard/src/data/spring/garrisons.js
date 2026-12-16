@@ -5,12 +5,13 @@
 import { CROSSING_PLOT } from './layout.js';
 import { GARRISONS as ACT2 } from './acts/act2.js';
 import { GARRISONS as ACT3 } from './acts/act3.js';
+import { GARRISONS as ACT4 } from './acts/act4.js';
 
 const STAGE1 = [['N3', 'sling', 'B'], [CROSSING_PLOT.N, 'shroom', 'B']];
 const STAGE4 = [['S2', 'shroom', 'A'], ['H3', 'fountain', 'A']];
 export const SPRING_GARRISONS = Object.freeze({
   ew: Object.freeze({ 1: STAGE1, 2: [['H1', 'sling', 'A'], ['A1', 'trap', 'B'], ['F1', 'cannon', 'A'], ['W2', 'hive', 'B']],
-    3: [['B1', 'hive', 'B'], ['W3', 'shroom', 'A']], 4: STAGE4, ...ACT2.ew, ...ACT3.ew }),
+    3: [['B1', 'hive', 'B'], ['W3', 'shroom', 'A']], 4: STAGE4, ...ACT2.ew, ...ACT3.ew, ...ACT4.ew }),
   we: Object.freeze({ 1: STAGE1, 2: [['W3', 'sling', 'A'], ['B1', 'hive', 'B'], ['F1', 'cannon', 'A'], ['W2', 'cannon', 'A']],
-    3: [['H1', 'sling', 'A'], ['C1', 'shroom', 'A']], 4: STAGE4, ...ACT2.we, ...ACT3.we }),
+    3: [['H1', 'sling', 'A'], ['C1', 'shroom', 'A']], 4: STAGE4, ...ACT2.we, ...ACT3.we, ...ACT4.we }),
 });

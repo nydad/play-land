@@ -30,7 +30,7 @@ import {makeRecordWatch,storedBest,marksOf,leaderMarkNotice,milestoneNotice,RECO
 import {zoneChips,zoneBand,refundNotice,festivalNotice,yearNotice,yearNoticeDue,YEAR_NOTICE_KEY,ZONE_NOTICE,FESTIVAL_NOTICE,REFUND_NOTICE,YEAR_NOTICE} from './endless.js';
 import {builtZoneAt} from '../data/forest-year.js';
 import {campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
-import {dealOf} from '../data/spring/layout.js';
+import {slotOnStage} from '../data/spring/layout.js';
 import {leavesGear} from '../data/bars.js';
 
 const {WAVE,COIN}=K;
@@ -956,10 +956,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // 3.4.0: on an upright phone the collapsed briefs keep to two lines (eight roads in the grown forest): the roads that fold wait behind a "+N"
     // chip, and a tap lists them all (forecast.js foldBriefs).
     const folded=new Set(lastBriefLine ? foldBriefs(rows,lastBriefLine,tagOf) : []);
-    // 3.9.0 솔숲: a 2부 stage's dealt heads, for its burrows' levels by opening slot.
-    const rules=rulesOf(live),heads=rules.deal && live.chapter<=rules.built ? dealOf(live.run.seed,live.chapter).heads : null;
+    // 3.9.0 솔숲: a 2부 stage's burrows' levels by opening slot. 4.0.0: on any board of the stage (layout.js slotOnStage: a moved burrow keeps its slot).
+    const rules=rulesOf(live),slotOf=rules.deal && live.chapter<=rules.built ? id=>slotOnStage(live.run.seed,live.chapter,id) : null;
     for(const row of rows) {
-      const tag=tagOf(row),{way,words,burrow}=wayRow(row,live.chapter,tag,strengthOf(live),heads);
+      const tag=tagOf(row),{way,words,burrow}=wayRow(row,live.chapter,tag,strengthOf(live),slotOf);
       if(burrow) lines.unshift(burrow);
       for(const g of row.squads??[]) if(VISITOR_HINTS[g.enemy]) lines.unshift(VISITOR_HINTS[g.enemy]);
       if(folded.has(row)) way.classList.add('ag-folded');

@@ -11,7 +11,7 @@ import { BURROW_GROWTH } from '../data/burrows.js';
 import { MOUTH_CLEAR } from '../data/burrow-looks.js';
 import { ROAD_TINTS } from '../data/road-cues.js';
 import { sampleRoute } from '../sim/world.js';
-import { springLayout } from '../data/spring/layout.js';
+import { springLayout, boardOfPaths, dealAt } from '../data/spring/layout.js';
 
 // A lane front past every texel (g runs 0 at a road's burrow to 1 at the barn door): terrain.js makeGround reads four per slot.
 export const SHUT = 1.02;
@@ -208,12 +208,16 @@ export class ForestView {
     }
     return out;
   }
-  // The wave the board should show (3.8.0: the stage, on a 2부 board).
+  // The wave the board should show (3.8.0: the stage, on a 2부 board). 4.0.0 풍차 언덕: on a 2부 board, the stage plus an eighth for each of its burrow
+  // moves made (the sim's springWave; without a sim, the board the state's open heads name: layout.js boardOfPaths), so a move plays as the endless
+  // forest's change does; opensOn reads the stage in it.
   kOf(s) {
-    return this.spring ? s.chapter : this.terrain.source?.forestK ?? stateForestK(s);
+    if (!this.spring) return this.terrain.source?.forestK ?? stateForestK(s);
+    const wave = this.terrain.source?.springWave, board = wave ? dealAt(s.run.seed, s.chapter, wave) : boardOfPaths(s.run.seed, s.chapter, s.openPaths);
+    return s.chapter + (board.step ?? 0) / 8;
   }
   layoutOf(k) {
-    return this.spring ? springLayout(this.seed, k) : forestLayout(this.seed, k);
+    return this.spring ? springLayout(this.seed, Math.floor(k), Math.round((k % 1) * 8)) : forestLayout(this.seed, k);
   }
   // The g from which slot `id` shows on a board whose open sites are `open`: 0 when it is open (all of it), else the start of the stretch it
   // shares with an open road (the trunk the open roads walk), SHUT when none.

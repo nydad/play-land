@@ -162,6 +162,17 @@ export const ENEMIES = {
     '허수아비가 여왕의 멈춤을 대신 맞아요 · 둘이면 더 든든해요',
     { stop: { every: [12, 10.5, 9], towers: 2, radius: 5, time: 3, warn: 1, first: 3 }, leap: { metres: 8, preview: 1, honeyHold: 1.5 } }),
     master: true, spring: true },
+  // 4.0.0 풍차 언덕 (docs/SEQUEL.md F4-F6; the M4 brief §3.P 7, first values: track (a) writes the rules and tunes the numbers). 거북: losing `shell.lose`
+  // of its health within `shell.window` s it hides in its shell for `shell.time` s (hits × `shell.guard`, but poison, fire, the beam and burning
+  // pass), then not for `shell.rest` s; a leaf trap or a log flips it (`flip.time` s still, hits × `flip.take`). 큰뿔 사슴 (a master: no last stand)
+  // charges every `charge.every[beat]` s (`charge.warn` s of warning, `charge.run` m at × `charge.pace`); a log or the ult in the warning or the run
+  // puts it down (`down`), a charge started in honey slips (`slip`). Its base health is a unit, as the 수달 대장's.
+  turtle: { ...animal('거북', 220, 0.85, 3, 16, 20, 8, 0.7, [], '놀라면 껍데기에 숨어요 · 숨으면 거의 안 아파요',
+    '벌집 독과 거울 햇살은 그대로 아파요 · 덫으로 뒤집어요',
+    { shell: { lose: 0.12, window: 1, time: 2, guard: 0.1, rest: 4, pass: ['poison', 'fire', 'beam'] }, flip: { time: 2, take: 1.75 } }), spring: true },
+  stag: { ...boss('큰뿔 사슴', 12000, 1.1, 40, 700, 90, 6, 1.5, [], '뿔을 낮추면 곧 돌진해요 · 꿀 위에선 미끄러져요',
+    '돌진 예고에 불 통나무를 던져요 · 콰당 넘어져요',
+    { charge: { every: [10, 8, 6], warn: 1, run: 6, pace: 3 }, down: { time: 2, take: 1.5 }, slip: { time: 1.5, take: 1.3 } }), master: true, spring: true },
 };
 // 3.5.0 the five guests whose rule lives in sim/guests.js (a spawned body of one carries m.guest), in debut order.
 export const GUESTS = Object.freeze(['dungBeetle', 'worm', 'waterDeer', 'badger', 'treeFrog']);

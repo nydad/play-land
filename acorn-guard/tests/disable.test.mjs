@@ -129,6 +129,8 @@ test('every boss has its signature colour, icon and way out (the spec table), ni
     otterking: { stun: [0x4fb6e6, 'drop'] },
     // 3.9.0 꽃밭's master and 2부 act 3's leader: the green stop line.
     mantis: { stun: [0x3ccf6e, 'burst'] },
+    // 4.0.0 풍차 언덕's 큰뿔 사슴: the antler's tan (it stops no tower).
+    stag: { stun: [0xd8b46a, 'star'] },
   };
   assert.deepEqual(Object.keys(DISABLE_LOOK).sort(), Object.keys(spec).sort());
   for (const [boss, rows] of Object.entries(spec)) {

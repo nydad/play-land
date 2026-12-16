@@ -712,6 +712,8 @@ export function makeScreens(overlay, game, api) {
     if(actCard) {let seen=true;try {const key='acorn-guard-spring-act'+act+'-v1';seen=localStorage.getItem(key)!==null;localStorage.setItem(key,'1');} catch {} if(!seen) tip('forest',actCard);}
     // 3.8.0: how this stage's board was dealt, and a resting tower of the player's (one line each, at most).
     if(brief.dealLine) tip('arrow',brief.dealLine);
+    // 4.0.0 풍차 언덕: the first stage whose burrows move says so (briefing.js moveLine).
+    if(brief.moveLine) tip('forest',brief.moveLine);
     if(brief.restLine) tip('sling',brief.restLine);
     if(brief.forestLine) tip('forest',brief.forestLine);
     if(brief.scoutLine) tip('forest',brief.scoutLine);
@@ -893,7 +895,7 @@ export function makeScreens(overlay, game, api) {
     void shareRecord(r,toast).catch(()=>toast('기록 링크를 만들 수 없어요'));
   }
   // 3.8.0 봄숲: a 2부 clear reads its row's own words; a stage that gives gear (row.gear) shows it in place of the barn and keeps only its time; a run
-  // that waits for the next update (s.run.waitFor) shows what comes next and goes back to the title. Nothing unlocks and no total is kept.
+  // that waited for the next update showed what came next until 4.0.0 (built to the last stage). Nothing unlocks and no total is kept.
   function result(s,final) {
     const spring=campaignOf(s)==='spring',row=spring ? rulesOf(s).data.CHAPTERS[s.chapter-1] : null,gear=!final && row?.gear;
     open(final?'victory':'chapterClear','스테이지 '+s.chapter+' 클리어!',actTitleOf(s));
@@ -954,13 +956,9 @@ export function makeScreens(overlay, game, api) {
     if(final) panel.append(button('제목 화면',()=>menu({action:'title'}),'ag-secondary'));
     focus();
   }
-  // The end of a 2부 clear: the next stage, or (the run waits for the next update) the teaser and the title.
+  // The end of a 2부 clear: the next stage. 4.0.0: 2부 is built to its last stage, so no run waits for an update here (the teaser is gone).
   function springNext(s) {
-    if(s.run.waitFor) {
-      const teaser=el('section','ag-teaser'),[head,line,later]=SPRING_TEXT.teaser;
-      teaser.append(art(SPRING_TEXT.teaserArt),el('h3','ag-subheading',head),el('p','',line),el('small','',later));
-      panel.append(teaser,goButton(SPRING_TEXT.toTitle,()=>menu({action:'title'})));
-    } else panel.append(goButton('다음 스테이지로',e=>{
+    panel.append(goButton('다음 스테이지로',e=>{
       transitionClick={at:performance.now(),detail:e.detail,x:e.clientX,y:e.clientY};
       command({type:'nextChapter'});
     }));

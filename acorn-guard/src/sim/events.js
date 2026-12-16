@@ -14,12 +14,13 @@ import { movingBoard, liveBoard, headScale } from './forest.js';
 
 // ---- When ----
 // The event wave (1-based, of the stage) of 2부 stage `stage` (its chapter row `row`, `count` waves), or null. Stage 2's is fixed; from stage
-// EVENT.story.from one of EVENT.story.waves is drawn, never the visit, a debut wave or the stage's last (M3 adds its burrow-move waves).
+// EVENT.story.from one of EVENT.story.waves is drawn, never the visit, a debut wave or the stage's last; 4.0.0 풍차 언덕: nor a wave with a burrow
+// move (row.moves, data/spring/acts/act4.js). Stages 1-12 have no moves, so their draws are 3.9.0's.
 export function storyEventWave(runSeed, stage, row, count) {
   const E = EVENT.story;
   if (E.fixed[stage] !== undefined) return E.fixed[stage];
   if (stage < E.from || !row) return null;
-  const left = E.waves.filter(w => w < count && w !== row.visit && !(row.debut ?? []).includes(w));
+  const left = E.waves.filter(w => w < count && w !== row.visit && !(row.debut ?? []).includes(w) && !(row.moves ?? []).includes(w));
   return left.length ? left[Math.floor(mix(runSeed, stage, EVENT.salt.wave) * left.length)] : null;
 }
 // The endless forest: k = first + every·j (k ≡ 4 mod 6, so never a group move, k ≡ 1, nor a bear, k % 48), never a multiple of skipEvery; the

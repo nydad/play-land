@@ -54,6 +54,8 @@ export const BOSS_GIMMICK = {
   otterking: a => `물속에 숨어 ${a.dive.swim}m 앞으로 헤엄쳐요 · 젖어 있으면 못 숨어요`,
   // 3.9.0 봄숲 3막 · 꽃밭's master (data/enemies.js mantis): its stop and its leap.
   mantis: a => `곁의 초소 ${a.stop.towers}곳을 ${a.stop.time}초 멈춰요 · 칸이 깨지면 ${a.leap.metres}m 앞으로 뛰어요`,
+  // 4.0.0 풍차 언덕's master (data/enemies.js stag): its charge and the log's answer (first words: track (a) owns them).
+  stag: a => `${a.charge.every[0]}초마다 뿔을 낮추고 ${a.charge.run}m 돌진해요 · 예고에 불 통나무를 던지면 넘어져요`,
 };
 // 3.9.0 꽃밭 (sim/enemies.js mantis, the bushes): the 꽃사마귀 여왕's first stop, landing mark and honey hold in a fight (ui/index.js bossAbility,
 // [title, line] from its ability row; not BOSS_PHASE rows, whose names are the 1부 leaders'), its exit at the stage-12 clear, the word over a bush
@@ -195,6 +197,9 @@ export const ENEMY_INTRO = {
   // 3.9.0 봄숲 3막 · 꽃밭 (2부 act 3, endless k49-72): the salamander and its leader, from their rows' description and counter lines.
   salamander: '도롱뇽 · 미끌미끌한 자국을 남겨요 · 분수로 씻어요',
   mantis: '꽃사마귀 여왕 · 곁의 초소 둘을 멈추고 앞으로 뛰어요 · 허수아비가 대신 맞아요',
+  // 4.0.0 풍차 언덕 (2부 act 4): the turtle and its leader, from their rows' description and counter lines (first words: track (a) owns them).
+  turtle: '거북 · 놀라면 껍데기에 숨어요 · 덫으로 뒤집어요',
+  stag: '큰뿔 사슴 · 뿔을 낮추면 곧 돌진해요 · 돌진 예고에 불 통나무를 던져요',
 };
 
 // 3.4.0 (owner: "초소 2종류 발굴해봐"): the 초소 설명 says a little more about the two new families than their card line, because what
@@ -254,6 +259,8 @@ export const ENEMY_COUNTERS = {
   otter:['shroom','fountain','sling'], otterking:['fountain','shroom','sling','hive'],
   // 3.9.0 꽃밭: the fountain washes the slime and hits a salamander harder; the queen stops towers, so the scarecrow follows the damage answers.
   salamander:['fountain','cannon','trap'], mantis:['sling','cannon','hive','scarecrow'],
+  // 4.0.0 풍차 언덕: the hive's poison and the mirror pass a shelled turtle and the trap flips it; the stag stops no tower (first values: track (a)'s).
+  turtle:['hive','mirror','trap'], stag:['sling','cannon','hive','mirror'],
 };
 
 // 3.8.0 봄숲 1막 · 버섯 개울 (M2-build §3.a.2-3): the 수달 대장's words. A failed dive (sim/enemies.js otterking: the floating '첨벙!' and the
@@ -332,6 +339,12 @@ export const SPRING_TEXT = Object.freeze({
   dealFirst: side => '이번엔 ' + side + ' 굴이 먼저 열렸어요',
   dealFirstAt: (side, at) => '이번엔 ' + side + ' 굴이 먼저 · ' + at + '에 열렸어요',
   dealMoved: (side, at) => '이번엔 ' + side + ' 굴이 ' + at + '에 생겼어요',
+  // 4.0.0 풍차 언덕: a burrow that moves between waves (data/spring/layout.js MOVES; ui/forecast.js): the chip while it is
+  // coming, its detail (side '동쪽'), the banner's title once it moved (its line is dealMoved), and the briefing's rule line.
+  moveChip: '굴 이사 · 다음 웨이브',
+  moveDetail: side => '다음 웨이브에 ' + side + ' 굴이 이사 가요',
+  moveTitle: '굴이 이사했어요!',
+  moveRule: '이 언덕은 굴이 이사를 가요 · 한 웨이브 앞서 보여요',
   resting: '쉬는 초소 · 이번엔 굴이 멀어요 · 제값에 팔 수 있어요',
   advice: Object.freeze({ 1: plot => '여울 곁 빈 터(' + plot + ')에 번개 버섯을 세워요.',
     2: gift => '봄맞이 선물 · 도토리 ' + gift + '개를 받았어요. 청개구리엔 다른 종류 초소를 섞어요.',
@@ -350,9 +363,6 @@ export const SPRING_TEXT = Object.freeze({
   // 3.9.0: by the gear a stage row gives (row.gear, data/gear.js): the result's line and where it is first worn.
   gear: Object.freeze({ boots: '이번에 얻은 것 · 물장화', feather: '이번에 얻은 것 · 깃털 어깨받이', basket: '이번에 얻은 것 · 꽃 바구니' }),
   gearNext: Object.freeze({ boots: '솔숲에서 처음 신어 봐요', feather: '꽃밭에서 처음 달아 봐요', basket: '풍차 언덕에서 처음 메 봐요' }),
-  // 3.9.0: the waiting screen after stage 12 (SEQUEL §1: '풍차 언덕 이야기는 다음 업데이트에서 열려요'); `art` its picture (ui/icons.js).
-  teaser: Object.freeze(['다음 이야기 · 풍차 언덕', '풍차 언덕엔 바람이 세요', '풍차 언덕 이야기는 다음 업데이트에서 열려요']),
-  teaserArt: 'forest',
   // 3.9.0: the briefing's forest gift (ui/briefing.js forestGiftLine; SEQUEL F8) and its keystone note at stages 9 and 13.
   forestGift: '새 숲 선물이 왔어요 · 카드 한 장을 골라요',
   forestKeystone: '결단 카드도 한 장 들어 있어요',

@@ -4,7 +4,8 @@
 //   node tools/spring-boards.mjs --pick                      the gate seeds (targets-spring.mjs GATE_SEEDS), checked against a fresh search
 //   node tools/spring-boards.mjs --write [--seeds=1,3]       the good bot plays each seed from stage 1 to the end of the run (runOver) and
 //                                                            writes each stage's opening save to tools/spring-boards/<seed>.json
-//   node tools/spring-boards.mjs --wait --seed=S --out=F     the same run, and the save it leaves at runOver (the waiting save) in F
+//   node tools/spring-boards.mjs --wait --seed=S --out=F     the same run, and the save it leaves at runOver (the waiting save) in F (4.0.0: 2부
+//                                                            is built to its last stage, so no run waits: it says so and records nothing)
 //   node tools/spring-boards.mjs --check [--upto=4] [--seeds=1,3]   3.9.0 (M3 gate G5): the same runs stopped after stage `upto` (default 4),
 //                                                            their opening saves and clears held byte for byte to the files' (act 1 unchanged)
 //   --jackpots (with --write or --wait)                      the crates' jackpots on, as a player has them (the boards and stage-check's good
@@ -127,6 +128,7 @@ else if (isMainThread && process.argv[1] && pathToFileURL(process.argv[1]).href 
   } else if (opts.wait) {
     const seed = Number(opts.seed);
     if (!Number.isSafeInteger(seed) || seed < 1 || typeof opts.out !== 'string') throw Error(usage);
+    if (BUILT >= RULES.final) { console.log('nothing to record: 2부 is built to its last stage (' + BUILT + '), so no run waits for an update'); process.exit(); }
     const r = goodRun(seed, jackpots);
     console.log(line(r) + (jackpots ? ' (jackpots on)' : ''));
     if (r.lost) process.exitCode = 1;

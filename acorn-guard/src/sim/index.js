@@ -270,6 +270,8 @@ export function createSim({seed=1,runId,mode='story',campaign='winter',difficult
     // 3.4.0 the endless forest: the endless wave whose layout the board shows (null off the growing forest) and the regions open now (the story's
     // and the open clearings; null off the growing forest: the map's own regions). Read-only: the camera, the minimap and the bot frame on them.
     get forestK() { return c.forestK ?? null; },
+    // 4.0.0 풍차 언덕: the 2부 local wave whose board is on the field (sim/forest.js c.springWave; null off a 2부 board).
+    get springWave() { return c.rules?.deal ? c.springWave ?? 1 : null; },
     // 3.8.0 봄숲: a 2부 board is the whole forest board, so its open regions (the story's by stage, the woods from theirs) frame it the same way.
     get openRegions() { return c.openRegions ?? (c.rules.deal ? springRegions(map,s.chapter) : null); },
     // 3.8.0: the campaign's rules this run plays by (data/campaigns.js; read-only: CAMPAIGNS.winter in 1부 and endless).

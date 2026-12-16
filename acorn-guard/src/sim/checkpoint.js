@@ -142,11 +142,25 @@ const sameList=(a,b)=>Array.isArray(a) && a.length===b.length && a.every((v,i)=>
 function uniqueStrings(values,valid) {
   need(Array.isArray(values) && new Set(values).size===values.length && values.every(valid));
 }
+// 4.0.0 풍차 언덕: the local wave (1-based) whose 2부 board a checkpoint shows: the latest board of the waves up to its next one (its stage's last once
+// cleared) that opens exactly cp.openPaths (sim/forest.js springBoard: the deal after that wave's burrow moves), named by the wave it came with (1,
+// or its move's wave: what the live run's c.springWave holds); 0 when none does. Nothing about a move is saved: a load finds c.springWave here.
+export function boardWaveOf(c,cp) {
+  const first=1+c.data.WAVES.slice(0,cp.chapter-1).reduce((n,ch)=>n+ch.length,0), upto=cp.wave.next===null ? waveCount(c,cp.chapter) : cp.wave.next-first+1;
+  for (let w=upto;w>=1;w--) {
+    const board=springBoard(c,cp.chapter,w);
+    if (!sameList(cp.openPaths,board.openPaths)) continue;
+    while (w>1 && springBoard(c,cp.chapter,w-1)===board) w--;
+    return w;
+  }
+  return 0;
+}
 function validateCheckpoint(c,cp,sites) {
   need(cp && (cp.mode==='story'||cp.mode==='endless') && whole(cp.chapter,1) && cp.chapter<=c.data.CHAPTERS.length);
-  // 3.8.0 봄숲: a 2부 checkpoint is a story stage this version contains (readSave sorted a newer one out), on the board its seed deals.
+  // 3.8.0 봄숲: a 2부 checkpoint is a story stage this version contains (readSave sorted a newer one out), on the board its seed deals. 4.0.0: on
+  // one of its stage's boards up to its wave (a burrow move may have happened: boardWaveOf).
   const spring=!!c.rules?.deal;
-  if (spring) need(cp.mode==='story' && cp.chapter<=c.rules.built && sameList(cp.openPaths,springBoard(c,cp.chapter).openPaths));
+  if (spring) need(cp.mode==='story' && cp.chapter<=c.rules.built && cp.wave && boardWaveOf(c,cp)>0);
   need(has(DIFFICULTY,cp.difficulty) && whole(cp.gen) && whole(cp.tick) && validRecordSeconds(cp.t) && whole(cp.chapterTick) && cp.chapterTick<=cp.tick);
   need(whole(cp.nextId,1) && cp.nextId<=MAX_ID && whole(cp.rng) && cp.rng<=0xffffffff && whole(cp.money) && cp.money<=MAX_MONEY);
   for (const key of ['income','prepaidIncome']) need(cp[key]===undefined || (Number.isSafeInteger(cp[key]) && cp[key]>=0));
@@ -211,8 +225,8 @@ function validateCheckpoint(c,cp,sites) {
       // the file counts that follow are the shuffled layout's. A plan made by an older build names slots of the authored layout: a slot is valid
       // in either, and the spawner leaves out a slot the played layout has no body for.
       const shuffled=shuffledWave(c,authored,{mode:cp.mode,chapter:cp.chapter,seed:c.validatingSeed??c.s.run?.seed,index:w.next,local:w.next-first});
-      // 3.8.0 봄숲: and on 2부's dealt heads (waves.js waveSpec), with the save's own seed.
-      const wave=spring ? springGroups(c,cp.chapter,shuffled) : shuffled, written=spring ? springGroups(c,cp.chapter,authored) : authored;
+      // 3.8.0 봄숲: and on 2부's dealt heads (waves.js waveSpec), with the save's own seed (4.0.0: the heads of that wave's board).
+      const at=w.next-first+1, wave=spring ? springGroups(c,cp.chapter,shuffled,at) : shuffled, written=spring ? springGroups(c,cp.chapter,authored,at) : authored;
       const seen=new Set();
       for (const slot of w.nextChampions) {
         need(Array.isArray(slot) && slot.length===2 && whole(slot[0]) && whole(slot[1]) && slot[0]<wave.groups.length);
@@ -507,6 +521,8 @@ export function restore(c,cp,reason,from) {
   // every family the stages up to its own unlock now (stage 1: all of them), so the board matches a new run; no RULES_VERSION bump, as the
   // saved record is unchanged.
   s.unlocked=[...new Set([...cp.unlocked,...c.data.CHAPTERS.slice(0,cp.chapter).flatMap(ch=>ch.unlock)])]; s.openPaths=[...cp.openPaths];
+  // 4.0.0 풍차 언덕: the 2부 board's wave, found from the saved open heads (the saved stage is the state's by now).
+  if (c.rules?.deal) c.springWave=boardWaveOf(c,cp) || 1;
   s.enemies.length=s.bosses.length=s.projectiles.length=s.coins.length=s.crates.length=s.towers.length=s.pools.length=s.logs.length=s.traps.length=0;
   c.fields.length=0;
   // No cone survives a restore, so cast ids restart and a replay matches a fresh load.

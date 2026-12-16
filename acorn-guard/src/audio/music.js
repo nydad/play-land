@@ -1,7 +1,7 @@
 import { hz } from './synth.js';
 import { actOf } from '../data/late.js';
 import { planBar, KIND, NO_BASS, BREAK_BASS } from './phrases.js';
-import { ZONE_PALETTES } from '../data/forest-year.js';
+import { ZONE_PALETTES, isBuilt } from '../data/forest-year.js';
 import { springAct } from '../data/spring/chapters.js';
 
 const chapters = [
@@ -73,9 +73,10 @@ const SNARE_BODY = { to: 145 }, TOM_LOW = { to: 85 }, TOM_HIGH = { to: 140 };
 const FESTIVAL_CLAPS = [0.009, 0.034].map(at => ({ at, q: 0.82 }));
 // 3.7.0 숲의 한 해: a built zone of the endless forest (its id, or null) plays its own colours (data/forest-year.js ZONE_PALETTES) in the stage's key.
 // 3.8.0 봄숲: a 2부 run (`spring`) plays its act's palette (SPRING_PALETTES: act 1 is spring1; later acts take act 1's until they have their own).
+// 4.0.0: a zone's row is written before its zone is built (풍차 언덕), so only a built zone's palette plays.
 const SPRING_PALETTES = Object.freeze({ 1: 6 });
 export const paletteOf = (stage, zone = null, spring = false) => spring ? SPRING_PALETTES[springAct(stage).id] ?? SPRING_PALETTES[1] :
-  ZONE_PALETTES[zone]?.music ?? (stage <= 4 ? 0 : stage <= 8 ? 1 : 1 + (actOf(stage)?.id ?? 4));
+  (isBuilt(zone) ? ZONE_PALETTES[zone].music : null) ?? (stage <= 4 ? 0 : stage <= 8 ? 1 : 1 + (actOf(stage)?.id ?? 4));
 
 // Layer buses: [body, boss body, drums, boss accent, festival, build-phase harp]. The body (pad, bass and melody) plays on the first
 // bus in the build phase and in a wave alike, so the chord carries over a change of mode; only the harp and the drums cross-fade.

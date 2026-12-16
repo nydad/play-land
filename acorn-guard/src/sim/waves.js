@@ -19,7 +19,7 @@ import { shuffledWave } from './roads.js';
 import { playGroups, visitStart } from './visitors.js';
 import { yearStart } from './year.js';
 import { startEvent, eventWave } from './events.js';
-import { growing, forestWave, forestShaped, forestGroups, applyForest, resetForest, shiftForest, pendingShift, holdForest, boardAt, springBoard, springGroups } from './forest.js';
+import { growing, forestWave, forestShaped, forestGroups, applyForest, resetForest, shiftForest, pendingShift, holdForest, boardAt, springBoard, springGroups, springAhead } from './forest.js';
 import { strengthOf } from '../data/campaigns.js';
 import { digSpot } from './guests.js';
 import { forestAhead } from '../data/endless-forest.js';
@@ -117,8 +117,9 @@ export function waveSpec(c,index) {
   if (c.s.mode==='endless') return endlessSpec(c,index-ENDLESS.offset);
   const local=index-firstGlobal(c);
   const wave=shuffledWave(c,c.data.WAVES[c.s.chapter-1][local],{chapter:c.s.chapter,seed:c.s.run?.seed,index,local});
-  // 3.8.0 봄숲: the slots of 2부's wave data walk the stage's dealt heads (the same object for the same wave: springGroups is memoised).
-  return c.rules?.deal ? springGroups(c,c.s.chapter,wave) : wave;
+  // 3.8.0 봄숲: the slots of 2부's wave data walk the stage's dealt heads (the same object for the same wave: springGroups is memoised). 4.0.0: the
+  // heads of the wave's own board (after the burrow moves before it).
+  return c.rules?.deal ? springGroups(c,c.s.chapter,wave,local+1) : wave;
 }
 // The groups a board is advised from (a tower's fit, an upgrade's need): the waves on the field and the one the forecast shows come as they will be
 // played, the rest of the stage as authored (a later wave's roads are not told yet, and the advice is not to know them).
@@ -227,6 +228,8 @@ export function preview(c) {
   const w=c.s.wave; w.preview=[];
   // 3.4.0: the forest's next change within FOREST.warnAhead waves (the forecast's chip, the dig cue, the minimap ring), for display only: never saved.
   if (growing(c)) w.forestNext=w.next===null ? null : forestAhead(c.s.run.seed,forestWave(w.next));
+  // 4.0.0 풍차 언덕: a 2부 burrow move, the wave before it (forest.js springAhead).
+  else if (c.rules?.deal) w.forestNext=springAhead(c);
   if (w.next===null) { w.nextMod=null; w.nextChampions=[]; w.nextSurge=null; return; }
   const wave=waveSpec(c,w.next);
   // undefined means this wave has never been previewed. null/[] is a saved, ordinary wave.
@@ -332,7 +335,8 @@ export function chapter(c,initial,nextMod,nextChampions) {
   // 3.4.0: the endless forest opens on its first layout (the four story burrows and sites, the story ground); its clearings wait for their waves.
   if (endless && growing(c)) resetForest(c,1);
   else {
-    // 3.8.0 봄숲: a 2부 stage opens its dealt heads (a replacement, not a union: a road's head can move between stages).
+    // 3.8.0 봄숲: a 2부 stage opens its dealt heads (a replacement, not a union: a road's head can move between stages). 4.0.0: its first board.
+    c.springWave=1;
     s.openPaths=endless?c.data.MAP.paths.map(p=>p.id):c.rules?.deal ? [...springBoard(c,s.chapter).openPaths] :
       [...new Set([...s.openPaths,...ch.newPaths])];
     for (const p of s.plots) p.open=endless||p.chapter<=s.chapter;
@@ -443,8 +447,10 @@ export function startWave(c,called,intro=false) {
   // one (a countdown point, a 3.4.2 save) measures it again. Stages that never adapt keep 3.4.2's checkpoint.
   const adapts=adapting(c), adapt=adapts ? start.adapt ?? adaptOf(c,local) : 1;
   c.waveStart=start.adapt===undefined && adapts ? {...start,adapt} : start;
-  // 3.4.0: the board shows this wave's forest before its checkpoint is taken (a no-op once the change has happened on a clear field).
+  // 3.4.0: the board shows this wave's forest before its checkpoint is taken (a no-op once the change has happened on a clear field). 4.0.0: and a
+  // 2부 burrow move of this wave that has not happened yet (after a hold's fallback, or a load) happens now.
   if (growing(c)) applyForest(c,forestWave(index));
+  else if (c.rules?.deal) { const k=pendingShift(c); if (k) shiftForest(c,k); }
   // 3.6.0 숲의 선물: a milestone wave's first start hands out its free card here, so the checkpoint below holds it (perks.grantGift).
   grantGift(c,index);
   if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);

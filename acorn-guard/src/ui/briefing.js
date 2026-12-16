@@ -15,7 +15,7 @@ import {isLate,hpRatio,speedRatio} from '../data/late.js';
 import {ROAD_SHUFFLE} from '../data/roads.js';
 import {routes,mergeAt,nearestOnRoute} from '../sim/world.js';
 import {boardOf,campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
-import {HEAD_WORD,dealOf,dealtWave,slotOfHead} from '../data/spring/layout.js';
+import {HEAD_WORD,MOVES,boardOfPaths,dealtWave,lastBoard,slotOnStage} from '../data/spring/layout.js';
 
 // Chapter briefing rows, read from the wave table: which animals use which road, what works on them
 // and what does not. Nothing here lists an animal or a lane by hand, so renamed or tiered animals
@@ -138,9 +138,10 @@ const skillsOf=chapter=>[
 //   merges:[{id,into,front}] (v2.2: a new road and the older road it meets, front: right before the barn) }
 // 3.8.0 봄숲: chapterBrief takes the state (campaign, seed, stage) or, as before, a 1부 stage number. A 2부 stage reads its own rows and walks its
 // groups onto the dealt heads (dealOf), so the roads, what is new and the merges name the real ones; its tiers read the stage's strength.
+// 4.0.0 풍차 언덕: the board the state shows (layout.js boardOfPaths: the deal before wave 1, a moved burrow's board after its move).
 export function chapterBrief(arg) {
   const s=typeof arg==='number' ? {mode:'story',chapter:arg,run:{}} : arg,chapter=s.chapter,rules=rulesOf(s);
-  const spring=campaignOf(s)==='spring',strength=strengthOf(s),deal=spring ? dealOf(s.run.seed,chapter) : null;
+  const spring=campaignOf(s)==='spring',strength=strengthOf(s),deal=spring ? boardOfPaths(s.run.seed,chapter,s.openPaths) : null;
   const stages=rules.data.CHAPTERS,ch=stages[chapter-1],waves=(rules.data.WAVES[chapter-1] || []).map(wave=>deal ? dealtWave(wave,deal.heads) : wave);
   const newPaths=deal ? ch.newPaths.map(slot=>deal.heads[slot]) : ch.newPaths;
   const unlocked=stages.slice(0,chapter).flatMap(stage=>stage.unlock);
@@ -175,7 +176,7 @@ export function chapterBrief(arg) {
   // 1부's burrows grow by stage (data/burrows.js); a 2부 burrow does not grow in act 1, and no 1부 omen, twist, supply or guest is 2부's.
   // 3.9.0: 2부 grows them from stage 5 by opening slot (the dealt head of the slot BURROW_GROWTH names; layout.js slotOfHead).
   const grownSlot=ORDER.find(id=>BURROW_GROWTH.stage[id]===chapter),grown=spring ? deal.heads[grownSlot] ?? null : grownSlot;
-  const levelOf=id=>spring ? burrowLevel(slotOfHead(deal.heads,id) ?? id,chapter) : burrowLevel(id,chapter);
+  const levelOf=id=>spring ? burrowLevel(slotOnStage(s.run.seed,chapter,id) ?? id,chapter) : burrowLevel(id,chapter);
   // 3.1.4: the stage a level 3, 4 or 5 starts says what it brings (every road levels up at once); a road's twin mouths name the road.
   const levelUp=levelStartsAt('N',chapter);
   return {
@@ -194,11 +195,13 @@ export function chapterBrief(arg) {
     boss,finales:bosses.filter(b=>b.last),returning:bosses.filter(b=>!b.last),
     hills:spring ? hillsOf(chapter,boardOf(s),deal.openPaths) : hillsOf(chapter),skills:skillsOf(chapter),
     merges:spring ? mergesOf(chapter,boardOf(s),newPaths,deal.openPaths) : mergesOf(chapter),
-    ...(spring && {dealLine:dealLine(s,ch,deal),restLine:restLine(s,deal)}),
+    ...(spring && {dealLine:dealLine(s,ch,deal),restLine:restLine(s,deal),moveLine:MOVES[chapter] && !MOVES[chapter-1] ? SPRING_TEXT.moveRule : ''}),
   };
 }
 // 3.8.0 봄숲: at most one line on how this stage's board was dealt (from stage 2: stage 1 always opens the north road at home). The stage's new
-// road says which road came first and, off its home burrow, where; a stage with no new road names an open road whose burrow moved since the last.
+// road says which road came first and, off its home burrow, where; a stage with no new road names an open road whose burrow moved since the last
+// (4.0.0: since the last stage's last board, after its burrow moves). The first stage of the run of stages with burrow moves (MOVES: 13) says the
+// rule once (moveLine).
 const homeOf=head=>SITE_BASE[head] ?? head;
 export function dealLine(s,ch,deal) {
   if(s.chapter<2) return '';
@@ -207,7 +210,7 @@ export function dealLine(s,ch,deal) {
     const head=deal.heads[slot],side=ROAD_SIDES[homeOf(head)];
     return head===homeOf(head) ? SPRING_TEXT.dealFirst(side) : SPRING_TEXT.dealFirstAt(side,HEAD_WORD[head]);
   }
-  const before=new Map(Object.values(dealOf(s.run.seed,s.chapter-1).heads).map(head=>[homeOf(head),head]));
+  const before=new Map(Object.values(lastBoard(s.run.seed,s.chapter-1).heads).map(head=>[homeOf(head),head]));
   const moved=Object.values(deal.heads).find(head=>before.has(homeOf(head)) && before.get(homeOf(head))!==head);
   return moved ? SPRING_TEXT.dealMoved(ROAD_SIDES[homeOf(moved)],HEAD_WORD[moved]) : '';
 }

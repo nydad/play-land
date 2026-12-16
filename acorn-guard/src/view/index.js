@@ -3,7 +3,7 @@ import { Sphere, Vector3 } from 'three';
 import { billboard } from './instances.js';
 import { campaignOf, rulesOf } from '../data/campaigns.js';
 import { GEAR } from '../data/gear.js';
-import { dealOf, slotOfHead } from '../data/spring/layout.js';
+import { boardOfPaths, lastBoard, slotOnStage } from '../data/spring/layout.js';
 import { levelStartsAt } from '../data/burrows.js';
 import { LEVEL_UP } from '../data/burrow-looks.js';
 import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
@@ -570,14 +570,16 @@ export function createView(canvas, options = {}) {
         logPlayback.rolls.clear();
         if ((!load || e.chapter > 1) && s.mode !== 'endless') {
           // 3.8.0 봄숲: a 2부 stage reveals its new roads' dealt heads (the event's) and any head that moved since the last stage, and tours its
-          // stage row's slots as dealt; its burrows grow by opening slot from stage 5 (3.9.0).
-          const rules = rulesOf(s), deal = rules.deal ? dealOf(s.run.seed, e.chapter) : null, before = deal && e.chapter > 1 ? dealOf(s.run.seed, e.chapter - 1).openPaths : [];
+          // stage row's slots as dealt; its burrows grow by opening slot from stage 5 (3.9.0). 4.0.0 풍차 언덕: the board the state shows (a load can
+          // come after a burrow move), against the last board of the stage before (after its moves).
+          const rules = rulesOf(s), deal = rules.deal ? boardOfPaths(s.run.seed, e.chapter, s.openPaths) : null,
+            before = deal && e.chapter > 1 ? lastBoard(s.run.seed, e.chapter - 1).openPaths : [];
           const fresh = deal ? [...new Set([...(e.newPaths ?? []), ...deal.openPaths.filter(id => !before.includes(id))])] : e.newPaths;
           if (fresh?.length) terrain.start(s, fresh, e.chapter);
           // 3.1.4: a stage that levels burrows up. The mouths burst. The camera tour (a player's overview) rests on one of them
           // first; with the camera on the captain, the shot comes when the player starts the stage (the 'phase' event).
           // 3.9.0 솔숲: 2부 levels its burrows by opening slot, so the dealt heads' mouths burst (a head not dealt has no slot).
-          const slotOf = deal ? id => slotOfHead(deal.heads, id) : id => id;
+          const slotOf = deal ? id => slotOnStage(s.run.seed, e.chapter, id) : id => id;
           const ups = terrain.map.burrows.filter(b => levelStartsAt(slotOf(b.pathId), e.chapter));
           let hold = null;
           levelShot = null;

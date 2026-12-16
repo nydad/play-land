@@ -2,6 +2,7 @@ import { OMEN_FX, TWIST, TWIST_AT, joinedFx, twistRules } from '../data/omens.js
 import { ENDLESS } from '../data/constants.js';
 import { ENDLESS_MAP, FOREST, changeKind } from '../data/endless-forest.js';
 import { winterOmen } from '../data/forest-year.js';
+import { MOVES } from '../data/spring/layout.js';
 
 // The 겨울 징조 (data/omens.js) of the stage being played: one frozen row of multipliers, or null (stages 1-8, endless, a test forest whose
 // chapters name none). It is read from the chapter table on every call, so nothing is stored or saved and a reload or a retry
@@ -49,6 +50,10 @@ export function countdownBefore(c, chapter, next, mode = c.s.mode) {
   // when a road opens. The field has cleared by then (sim/forest.js), so the clear-the-field trim leaves it alone like the twist's.
   const forest = mode === 'endless' && c.data.MAP === ENDLESS_MAP && next != null ? changeKind(next - ENDLESS.offset) : null;
   if (forest) return base + FOREST.breather[forest];
+  // 4.0.0 풍차 언덕: before a 2부 wave with a burrow move (data/spring/layout.js MOVES, 1-based local waves), the endless move's breather: the field
+  // has cleared by then too (sim/forest.js holdForest).
+  if (mode === 'story' && c.rules?.deal && c.data.WAVES && next != null && MOVES[chapter]?.includes(next - firstOf(c.data.WAVES, chapter) + 1))
+    return base + FOREST.breather.move;
   if (mode !== 'story' || !ch.omen || !ch.twist || !c.data.WAVES || next == null) return base;
   return base + (next - firstOf(c.data.WAVES, chapter) === TWIST_AT ? TWIST.breather : 0);
 }

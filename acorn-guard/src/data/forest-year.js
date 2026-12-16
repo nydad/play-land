@@ -65,6 +65,9 @@ export const ZONE_TEXT = Object.freeze({
   brook: Object.freeze({ name: '버섯 개울', enter: '버섯 개울에 들어왔어요! · 개울을 건너면 젖어요', chip: '여울',
     rule: '개울을 건너면 젖어요 · 젖은 친구엔 번개 버섯!' }),
   winter: Object.freeze({ name: '겨울숲', enter: '겨울숲에 들어왔어요! · 겨울 징조가 돌아왔어요' }),
+  // 4.0.0 풍차 언덕: inert until track (b) adds 'windmill' to BUILT (every reader asks by a built zone).
+  windmill: Object.freeze({ name: '풍차 언덕', enter: '풍차 언덕에 들어왔어요! · 굴이 자주 이사를 가요', chip: '굴 이사',
+    rule: '이 언덕은 굴이 이사를 가요 · 한 웨이브 앞서 보여요' }),
 });
 //   calendar  the forecast's chip at k1-24, before the first zone     forecast  the chip two waves and one wave before a built zone ('곧' at 0)
 //   refund    the countdown before a built zone (REFUND)               festival  the 숲지기 crate's line ('{N}년': the years kept)
@@ -93,6 +96,10 @@ export const ZONE_PALETTES = Object.freeze({
     sun: '#eef6e2', sunAmount: 0.2, thaw: 0.85, sat: 0.03 }) }),
   winter: Object.freeze({ music: 3, look: Object.freeze({ fog: '#dde8f3', fogAmount: 0.32, hemi: '#dbe8ff', hemiGround: '#a7b4d0', hemiAmount: 0.3,
     frost: 0.45, sat: -0.04 }) }),
+  // 4.0.0 풍차 언덕 a breezy green-gold: pine's look a little warmer and brighter on a windy hill (pine's music: no new score, M4 brief §1.5 item 4).
+  // Inert until 'windmill' is in BUILT (the mood and the score read builtZoneAt).
+  windmill: Object.freeze({ music: 2, look: Object.freeze({ fog: '#e4edcf', fogAmount: 0.26, hemi: '#f1f4d8', hemiGround: '#a9b47a', hemiAmount: 0.3,
+    sun: '#ffe9a8', sunAmount: 0.3, thaw: 0.65, sat: 0.05 }) }),
 });
 
 // 겨울숲's omens (F11): every epoch (6 waves) of a built winter zone plays one of the story's 겨울 징조 (data/omens.js), drawn from the run's seed by

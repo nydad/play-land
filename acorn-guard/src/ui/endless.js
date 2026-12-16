@@ -106,8 +106,9 @@ export const MARK_RULE_NOTICE=Object.freeze({priority:5,duration:3600,ttl:Infini
 
 // 3.7.0 숲의 한 해 (data/forest-year.js): the wheel's lines and chips. Each line is [title, line], split where the text has its ' · ' (or after the '!').
 const split=text=>{const at=text.indexOf(' · ');return at<0 ? [text,''] : [text.slice(0,at),text.slice(at+3)];};
-// The zone band of a zoneEnter {zone, year}: "솔숲에 들어왔어요!", "송진에선 느려지고 불이 오래 타요". Null for a zone with no words (an unbuilt one).
-export const zoneBand=e=>ZONE_TEXT[e?.zone]?.enter ? split(ZONE_TEXT[e.zone].enter) : null;
+// The zone band of a zoneEnter {zone, year}: "솔숲에 들어왔어요!", "송진에선 느려지고 불이 오래 타요". Null for a zone with no words or an unbuilt one
+// (4.0.0: 풍차 언덕's words are written before its zone is built).
+export const zoneBand=e=>isBuilt(e?.zone) && ZONE_TEXT[e.zone]?.enter ? split(ZONE_TEXT[e.zone].enter) : null;
 // The countdown before a built zone's first wave (sim/towers.js, REFUND): "숲이 바뀌기 전이에요", "초소 셋까지 제값에 팔아요".
 export const refundNotice=()=>split(YEAR_TEXT.refund);
 // The 숲지기 festival {year}: "숲지기 1년 잔치!", "황금 보급이에요 · 빛기둥으로 달려가요" (the crate's light: run to it).

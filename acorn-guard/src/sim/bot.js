@@ -10,7 +10,7 @@ import { keystoneFits } from './perks.js';
 import { RESTING } from '../data/endless-forest.js';
 import { rulesOf, strengthOf } from '../data/campaigns.js';
 import { SPRING_GARRISONS } from '../data/spring/garrisons.js';
-import { dealOf } from '../data/spring/layout.js';
+import { dealOf, boardOfPaths } from '../data/spring/layout.js';
 
 const cards = new Map(PERKS.map(p=>[p.id,p]));
 // A fitting keystone outranks every other card's score (the best of those is bossHunter's 12 plus a point or two).
@@ -46,8 +46,9 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
   const toadSpot={x:0,z:0,yaw:0};
   let lastRetries=s.run.retries, retryWave=null, lastWave=s.wave.latest;
   // 3.8.0 봄숲: 2부 plans by the dealt board (SPRING_GARRISONS of its order), each stage's orders on sites that exist and do not rest there.
+  // 4.0.0: what rests now is the live board's (a burrow move changes it mid-stage: layout.js boardOfPaths of the open heads).
   const spring=!!rulesOf(s).deal, built=rulesOf(s).built;
-  const dealt=st=>dealOf(s.run.seed,st), resting=id=>spring ? s.chapter<=built && dealt(s.chapter).resting.includes(id) : RESTING.includes(id);
+  const dealt=st=>dealOf(s.run.seed,st), resting=id=>spring ? s.chapter<=built && boardOfPaths(s.run.seed,s.chapter,s.openPaths).resting.includes(id) : RESTING.includes(id);
   const stageOrders=spring ? Array.from({length:built},(_,i)=>(SPRING_GARRISONS[dealt(1).order][i+1] ?? []).filter(([id])=>!dealt(i+1).resting.includes(id))) :
     garrisons.map(({orders})=>orders);
   const buildOrders=stageOrders.map(orders=>orders.filter(([id])=>plots.has(id)));

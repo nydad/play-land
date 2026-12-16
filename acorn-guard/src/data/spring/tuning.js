@@ -6,6 +6,7 @@ import { SPRING_STRENGTH, deepFreeze } from './standin.js';
 import { SPRING_HERO } from './hero.js';
 import { LEADERS as ACT2_LEADERS } from './acts/act2.js';
 import { LEADERS as ACT3_LEADERS } from './acts/act3.js';
+import { LEADERS as ACT4_LEADERS } from './acts/act4.js';
 
 const PER_STAGE = ['countMul', 'intervalMul', 'tempo', 'coinMul', 'speedMul', 'ultCost', 'chapterHpMul', 'bossHpMul', 'returnBossHp'];
 export function fromStrength(T, strength) {
@@ -20,9 +21,10 @@ export function fromStrength(T, strength) {
 }
 
 // ---- Written by tools/validate-data.mjs (do not edit by hand). ----
-// chapterHpMul of stages 1-12 (--strength --write): each stage's ordinary health at median heads within ±10% of its strength stage's (act 1's four
-// are kept as M2 tuned them; 3.9.0 solves 5-12, but keeps the stages in KEPT_STRENGTH as the balance pass set them).
-export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([6.25, 8.55, 14.8, 8.121, 13.112, 9.382, 10.254, 16.714, 9.208, 11.1, 10.684, 10.845]) });
+// chapterHpMul of stages 1-16 (--strength --write): each stage's ordinary health at median heads within ±10% of its strength stage's (act 1's four
+// are kept as M2 tuned them; 3.9.0 solves 5-12, but keeps the stages in KEPT_STRENGTH as the balance pass set them; 4.0.0 keeps 1-12 as 3.9.0 wrote
+// them and solves 13-16).
+export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([6.25, 8.55, 14.8, 8.121, 13.112, 9.382, 10.254, 16.714, 9.208, 11.1, 10.684, 10.845, 10.867, 6.592, 6.675, 6.038]) });
 // 3.9.0 balance: stage 10 at 92% of its strength stage (11.1, solved 12.075): at 100% its wave 6 (the 고슴도치 대왕's) let hedgehogs and dung
 // beetles into the barn and the good bot lost on gate seeds 1 and 13.
 export const KEPT_STRENGTH = Object.freeze([10]);
@@ -46,7 +48,7 @@ ACT1_LEADERS.bossHpMul.forEach((v, i) => { base.bossHpMul[i] = v; });
 for (const [st, row] of Object.entries(ACT1_LEADERS.finaleBossSpeed)) { base.finaleBossSpeed[st] = { ...row }; delete base.finaleHpByBoss[st]; }
 base.returnBossHp[ACT1_LEADERS.visit.stage - 1] = ACT1_LEADERS.visit.hp;
 base.returnBossSpeed[ACT1_LEADERS.visit.stage - 1] = ACT1_LEADERS.visit.speed;
-// 3.9.0: acts 2 and 3 bring their leaders' numbers in their own files (acts/act2.js, act3.js LEADERS), each table by stage: a stage named in
+// 3.9.0: acts 2 and 3 (4.0.0: and 4) bring their leaders' numbers in their own files (acts/act2.js, act3.js LEADERS), each table by stage: a stage named in
 // finaleHpByBoss or finaleBossSpeed replaces the copy's whole row.
 function applyLeaders(L) {
   for (const [st, v] of Object.entries(L.bossHpMul ?? {})) base.bossHpMul[st - 1] = v;
@@ -54,6 +56,6 @@ function applyLeaders(L) {
   for (const st of Object.keys(L.finaleBossSpeed ?? {})) if (!L.finaleHpByBoss?.[st]) delete base.finaleHpByBoss[st];
   if (L.visit) { base.returnBossHp[L.visit.stage - 1] = L.visit.hp; base.returnBossSpeed[L.visit.stage - 1] = L.visit.speed; }
 }
-applyLeaders(ACT2_LEADERS); applyLeaders(ACT3_LEADERS);
+applyLeaders(ACT2_LEADERS); applyLeaders(ACT3_LEADERS); applyLeaders(ACT4_LEADERS);
 // The hero's evolution stages and growth (spring/hero.js, 2부's own XP curve) and the pinned prices.
 export const SPRING_TUNING = deepFreeze({ ...base, xpBase: [...SPRING_HERO.xpBase], xpGrowth: SPRING_HERO.xpGrowth, xpPins: [...XP_PINS] });

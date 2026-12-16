@@ -7,7 +7,7 @@ import { nextChapter, waveSpec, firstGlobal } from '../src/sim/waves.js';
 import { CAMPAIGNS, orderOf } from '../src/data/campaigns.js';
 import { MAP } from '../src/data/map.js';
 import { ROAD_SIDES } from '../src/data/road-cues.js';
-import { SPRING_LEGAL, SPRING_RESTING, ACT_MEDIAN, SPRING_MAPS, SLOTS, gatesFor, dealOf, dealtWave } from '../src/data/spring/layout.js';
+import { SPRING_LEGAL, SPRING_RESTING, ACT_MEDIAN, SPRING_MAPS, SLOTS, gatesFor, dealOf, dealAt, dealtWave } from '../src/data/spring/layout.js';
 import { SPRING_WAVES } from '../src/data/spring/waves.js';
 import { countLegal, BUILT_STAGES } from '../tools/spring-legal.mjs';
 import { chapterBrief } from '../src/ui/briefing.js';
@@ -59,14 +59,15 @@ test('3.8.0 every legal act-1 board: each dealt group walks an open head, and ev
     }
     assert.deepEqual([...walked].sort(), [...open].sort(), order + ' ' + st + ' ' + JSON.stringify(heads));
   }
-  // The live run plays the same: its open paths are its deal's, and a wave's spec is one object (the schedules match groups by identity).
+  // The live run plays the same: its open paths are its deal's, and a wave's spec is one object (the schedules match groups by identity). 4.0.0:
+  // a wave after a burrow move walks the board of its own wave (layout.js dealAt).
   for (const seed of [seedOn('ew'), seedOn('we')]) for (const st of BUILT_STAGES) {
     const { sim, c } = springAt(seed, st), first = firstGlobal(c);
     assert.deepEqual(sim.state.openPaths, [...dealOf(seed, st).openPaths]);
     for (let i = 0; i < SPRING_WAVES[st - 1].length; i++) {
-      const spec = waveSpec(c, first + i);
+      const spec = waveSpec(c, first + i), open = dealAt(seed, st, i + 1).openPaths;
       assert.equal(waveSpec(c, first + i), spec);
-      for (const g of spec.groups) assert.ok(sim.state.openPaths.includes(g.path));
+      for (const g of spec.groups) assert.ok(open.includes(g.path), seed + ' ' + st + ' wave ' + (i + 1) + ' ' + g.path);
     }
   }
 });

@@ -98,12 +98,13 @@ test('3.7.0 the built zones: 솔숲, 버섯 개울 (3.8.0) and 겨울숲 play th
     [null, { id: 'pine', k: 25, in: 2 }, { id: 'pine', k: 25, in: 1 }, { id: 'pine', k: 25, in: 0 }, null, null, { id: 'winter', k: 121, in: 2 },
       { id: 'pine', k: 145, in: 2 }, { id: 'winter', k: 241, in: 2 }]);
   assert.deepEqual([94, 95, 97, 215].map(k => builtStartAhead(k)), [null, { id: 'brook', k: 97, in: 2 }, { id: 'brook', k: 97, in: 0 }, { id: 'brook', k: 217, in: 2 }]);
-  // One look and one music palette for each built zone, in the shapes the mood and the score read.
-  assert.deepEqual(Object.keys(ZONE_PALETTES), BUILT);
+  // One look and one music palette for each built zone, in the shapes the mood and the score read. 4.0.0: 풍차 언덕's row is written ahead of
+  // its zone (inert until track (b) builds it), so the rows are the built zones and 'windmill'.
+  assert.deepEqual(Object.keys(ZONE_PALETTES), [...BUILT, 'windmill']);
   const fields = new Set(Object.values(LOOKS).flatMap(Object.keys));
   for (const [id, p] of Object.entries(ZONE_PALETTES)) {
     for (const key of Object.keys(p.look)) assert.ok(fields.has(key), id + '.' + key);
-    assert.equal(paletteOf(8, id), p.music);
+    if (isBuilt(id)) assert.equal(paletteOf(8, id), p.music);
   }
   assert.deepEqual([paletteOf(8), paletteOf(8, 'windmill'), paletteOf(8, null), paletteOf(3), paletteOf(5)], [1, 1, 1, 0, 1], 'unbuilt zones and the story as 3.6.0');
   assert.equal(paletteOf(8, 'flower'), 0, '3.9.0 꽃밭 plays the meadow\'s marimba');

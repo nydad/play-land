@@ -9,15 +9,15 @@ import { CHAPTERS } from '../src/data/chapters.js';
 import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, TRANSFORMS } from '../src/data/enemies.js';
 import { CAMPAIGNS } from '../src/data/campaigns.js';
-import { SPRING_MAPS, SPRING_LEGAL, SPRING_RESTING, ACT_MEDIAN, THAW_STREAM, CROSSING_PLOT, HEAD_ROAD, ACT_HEADS, SLOTS, gatesFor, headLength,
-  restingOf, openRoads, actOfStage } from '../src/data/spring/layout.js';
+import { SPRING_MAPS, SPRING_LEGAL, SPRING_RESTING, ACT_MEDIAN, THAW_STREAM, CROSSING_PLOT, HEAD_ROAD, ACT_HEADS, SLOTS, MOVES, MOVE_GAP, gatesFor,
+  headLength, restingOf, openRoads, actOfStage, movesFrom, movesOf } from '../src/data/spring/layout.js';
 import { SPRING_STRENGTH } from '../src/data/spring/standin.js';
 import { SPRING_WAVES } from '../src/data/spring/waves.js';
 import { SPRING_CHAPTERS, SPRING_GIFTS } from '../src/data/spring/chapters.js';
 import { KEPT_STRENGTH, SPRING_TUNING, WRITTEN } from '../src/data/spring/tuning.js';
 import { roadHealth, groupCount } from '../src/sim/waves.js';
 import { baseBounty } from '../src/sim/economy.js';
-import { BUILT_STAGES, countLegal } from './spring-legal.mjs';
+import { BUILT_STAGES, countLegal, whyNot } from './spring-legal.mjs';
 
 const RULES = CAMPAIGNS.spring;
 const isLeader = id => !!ENEMIES[id]?.boss;
@@ -195,8 +195,8 @@ export function checkStream(rows = streamTable()) {
 }
 
 // ---- The boards and the stages. ----
-// 3.9.0: 솔숲 opens five sites at stage 5 (G1-G5), 꽃밭 five at 9 (R1-R5).
-const OPEN_PLOTS = { ew: [12, 19, 21, 23, 28, 28, 28, 28, 33, 33, 33, 33], we: [12, 14, 21, 23, 28, 28, 28, 28, 33, 33, 33, 33] };
+// 3.9.0: 솔숲 opens five sites at stage 5 (G1-G5), 꽃밭 five at 9 (R1-R5). 4.0.0: 풍차 언덕 two at 13 (P1, P2).
+const OPEN_PLOTS = { ew: [12, 19, 21, 23, 28, 28, 28, 28, 33, 33, 33, 33, 35, 35, 35, 35], we: [12, 14, 21, 23, 28, 28, 28, 28, 33, 33, 33, 33, 35, 35, 35, 35] };
 // A 2부 row is ENDLESS_MAP's with its stage in `chapter` (the endless opening wave, `from`, has no meaning on a stage board).
 const rowKey = r => JSON.stringify(Object.keys(r).filter(k => k !== 'chapter' && k !== 'from').sort().map(k => [k, r[k]]));
 const sameRow = (a, b) => rowKey(a) === rowKey(b);
@@ -253,6 +253,34 @@ export function checkNewness(chapters = SPRING_CHAPTERS, waves = SPRING_WAVES) {
   }
   return errors;
 }
+// 4.0.0 풍차 언덕: the burrow moves (layout.js MOVES, movesFrom). For every stage with moves, both boards, every legal deal and both first roads: the
+// waves are MOVES', each move board is legal (whyNot) and rests no site outside SPRING_RESTING, each moves its road's mouth MOVE_GAP m or more,
+// and only that road's head changes. Then seeds 1-200 deal their moves without a throw (movesOf).
+const MOUTH = new Map(ENDLESS_MAP.burrows.map(b => [b.pathId, b]));
+export function checkMoves() {
+  const errors = [];
+  for (const stage of Object.keys(MOVES).map(Number)) for (const order of ['ew', 'we']) for (const deal of SPRING_LEGAL[order][stage] ?? []) for (const first of ['E', 'S']) {
+    const name = 'spring moves ' + order + ' stage ' + stage + ' ' + Object.values(deal).join('/') + ' first ' + first;
+    let moves;
+    try { moves = movesFrom(order, stage, deal, first); } catch { errors.push(name + ': no legal move'); continue; }
+    if (JSON.stringify(moves.map(m => m.wave)) !== JSON.stringify(MOVES[stage])) errors.push(name + ': waves ' + moves.map(m => m.wave).join(',') + ', not MOVES\'');
+    let heads = deal;
+    for (const m of moves) {
+      const why = whyNot(order, stage, m.heads), gap = Math.hypot(MOUTH.get(m.from).x - MOUTH.get(m.to).x, MOUTH.get(m.from).z - MOUTH.get(m.to).z);
+      if (why) errors.push(name + ' wave ' + m.wave + ': ' + why);
+      if (gap < MOVE_GAP - 1e-6) errors.push(name + ' wave ' + m.wave + ': the mouth moves ' + gap.toFixed(2) + ' m');
+      const changed = SLOTS.filter(slot => heads[slot] !== m.heads[slot]);
+      if (changed.length !== 1 || heads[changed[0]] !== m.from || m.heads[changed[0]] !== m.to || HEAD_ROAD[m.to] !== m.road) errors.push(name + ' wave ' + m.wave + ': not one move of road ' + m.road);
+      const rest = restingOf(order, stage, m.heads).filter(id => !SPRING_RESTING[order][stage].includes(id));
+      if (rest.length) errors.push(name + ' wave ' + m.wave + ': rests ' + rest.join(',') + ' outside SPRING_RESTING');
+      heads = m.heads;
+    }
+  }
+  for (let seed = 1; seed <= 200; seed++) for (const stage of Object.keys(MOVES).map(Number)) {
+    try { movesOf(seed, stage); } catch { errors.push('spring moves seed ' + seed + ' stage ' + stage + ': throws'); }
+  }
+  return errors;
+}
 export function checkSpring() {
   const errors = [], count = countLegal();
   for (const order of ['ew', 'we']) for (const stage of BUILT_STAGES) {
@@ -264,7 +292,7 @@ export function checkSpring() {
     if (Math.abs(r.ratio - 1) > 0.1) errors.push('spring strength stage ' + r.st + ': ordinary health ' + Math.round(r.ratio * 100) + '% of 1부 stage ' + r.k + '\'s (rerun --strength --write)');
   }
   for (const r of giftTable()) if (r.written !== r.solved) errors.push('spring gift stage ' + r.st + ': written ' + r.written + ', the count says ' + r.solved + ' (rerun --gifts --write)');
-  return [...errors, ...checkBoards(), ...checkNewness(), ...checkStream()];
+  return [...errors, ...checkBoards(), ...checkNewness(), ...checkStream(), ...checkMoves()];
 }
 
 // ---- Writers: each rewrites one marked block in place (the block's first and last lines are found by the names they hold). ----
@@ -291,7 +319,8 @@ export function writeStream() {
 }
 export function writeStrength() {
   // 3.9.0: act 1 is frozen (its four were tuned inside the ±10% window by hand, M2's balance); only stages 5 on are solved, but for KEPT_STRENGTH.
-  const solved = BUILT_STAGES.map(st => st <= 4 || KEPT_STRENGTH.includes(st) ? WRITTEN.chapterHpMul[st - 1] : solveStrength(st));
+  // 4.0.0: acts 1-3 are frozen as 3.9.0 wrote them (stages 1-12 kept); only act 4 and stage 16 are solved, but for KEPT_STRENGTH.
+  const solved = BUILT_STAGES.map(st => st <= 12 || KEPT_STRENGTH.includes(st) ? WRITTEN.chapterHpMul[st - 1] : solveStrength(st));
   rewrite('tuning.js', 'export const WRITTEN = Object.freeze(', '});\n', 'export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([' + solved.join(', ') + ']) });\n');
 }
 export function writeGifts() {

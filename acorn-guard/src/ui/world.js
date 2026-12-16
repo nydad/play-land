@@ -13,7 +13,7 @@ import { DisableBook, leaderLook, lookOf } from '../view/disable-looks.js';
 import { AWAKEN_AT, AWAKEN_NAME, awakenTier } from '../data/abilities.js';
 import { ENDLESS_MAP, FOREST, plotFrom } from '../data/endless-forest.js';
 import { restingSites, rulesOf } from '../data/campaigns.js';
-import { dealOf, slotOfHead } from '../data/spring/layout.js';
+import { slotOnStage } from '../data/spring/layout.js';
 import { ENEMIES } from '../data/enemies.js';
 import { EVENT } from '../data/events.js';
 import { SOIL_CSS, digPins, routesFor } from '../view/guest-looks.js';
@@ -106,12 +106,13 @@ export function makeMap(canvas, book=new DisableBook()) {
       ctx.strokeStyle='#2a1a10'; ctx.lineWidth=4.4*u; road(ctx,leg);
       ctx.strokeStyle=color; ctx.lineWidth=2.8*u; road(ctx,leg);
     }
-    // 3.9.0 솔숲: a 2부 burrow's level is its opening slot's (layout.js slotOfHead; a head not dealt is a plain hole).
-    const rules=rulesOf(s),deal=rules.deal && s.chapter<=rules.built ? dealOf(s.run.seed,s.chapter) : null;
+    // 3.9.0 솔숲: a 2부 burrow's level is its opening slot's (layout.js slotOfHead; a head not dealt is a plain hole). 4.0.0: on any board of the
+    // stage (slotOnStage), so a burrow that moved keeps its level.
+    const rules=rulesOf(s),deal=rules.deal && s.chapter<=rules.built;
     for(const path of map.paths) {
       if(!s.openPaths.includes(path.id) || !(forecast.has(path.id) || live.has(path.id))) continue;
       ctx.globalAlpha=forecast.has(path.id) && !live.has(path.id) ? blink : 1;
-      const [x,z]=path.points[0], level=burrowLevel(deal ? slotOfHead(deal.heads,path.id) : path.id,s.chapter);
+      const [x,z]=path.points[0], level=burrowLevel(deal ? slotOnStage(s.run.seed,s.chapter,path.id) : path.id,s.chapter);
       // 3.1.4: a grown burrow wears its level in the disc (2-5; the plain hole stays blank). A bigger disc and an ink digit, sized in
       // screen pixels so it still reads on the 35-47 px phone map (a map under 50 px gets a bigger disc and digit).
       const small=shown<50;
@@ -125,8 +126,9 @@ export function makeMap(canvas, book=new DisableBook()) {
     }
     ctx.globalAlpha=1;
     // 3.4.0: the mouths the forest digs next (a dashed ring each, blinking with the forecast roads).
+    // 4.0.0 풍차 언덕: a 2부 burrow move's mouth too, until the board shows it (sim.springWave).
     const ahead=s.wave?.forestNext;
-    if(ahead && sim?.forestK!=null && sim.forestK!==ahead.k) {
+    if(ahead && (ahead.spring ? (sim?.springWave ?? 1)<ahead.k : sim?.forestK!=null && sim.forestK!==ahead.k)) {
       dash[0]=INCOMING_DASH[0]*u; dash[1]=INCOMING_DASH[1]*u;
       ctx.setLineDash(dash); ctx.lineWidth=1.3*u; ctx.globalAlpha=blink;
       for(const id of ahead.to) {

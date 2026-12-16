@@ -5,6 +5,9 @@
 //   c.forestK      the endless wave whose layout the board shows (s.openPaths, every site's `open`, c.openRegions)
 //   c.openRegions  the regions the hero may walk (the story's, the open clearings and any clearing that holds a tower; world.js walkable reads it)
 //   c.forestHoldAt the tick the change of the next wave started waiting for the field to clear (the hold), or null
+//   c.springWave   4.0.0 풍차 언덕: on a 2부 board, a local wave (1-based) whose board is on the field (layout.js dealAt: the stage's deal with every
+//                  burrow move up to that wave made). 1 at a stage's start; a move sets the move's wave; a load finds it from the save's open
+//                  heads (checkpoint.js boardWaveOf). Never saved.
 //
 // Only the endless forest on its own board grows (a test's injected map keeps the 3.3.0 rules), and only from wave FOREST.from: waves 1-24
 // play exactly as in 3.3.0.
@@ -13,26 +16,33 @@ import { ENEMIES } from '../data/enemies.js';
 import { BURROW_GROWTH, escortRow, escortPair } from '../data/burrows.js';
 import { ENDLESS_MAP, FOREST, LOGICAL, CLEARINGS, NEIGHBOURS, SITE_BASE, forestLayout, forestChange, changesAt, changeKind, plotFrom, seedK, clearingAt, RESTING } from '../data/endless-forest.js';
 import { COVERED, mix, lengthInRange } from './world.js';
-import { HEAD_ROAD, ACT_MEDIAN, SPRING_RESTING, actOfStage, dealOf, dealtWave } from '../data/spring/layout.js';
+import { HEAD_ROAD, ACT_MEDIAN, SPRING_RESTING, MOVES, actOfStage, dealAt, dealtWave, movesOf } from '../data/spring/layout.js';
 
 export const growing = c => c.s.mode === 'endless' && c.data.MAP === ENDLESS_MAP;
 // 3.8.0 봄숲: a board whose heads move (the growing endless forest, or a 2부 board, whose heads each stage deals: data/spring/layout.js). The rest
 // of this file's moving-board rules (a resting tower, a road's live site) read it.
 export const movingBoard = c => growing(c) || !!c.rules?.deal;
-// The board 2부 stage `stage` plays (dealOf: {order, heads, openPaths, resting}). The seed is explicit: validation runs before c.s.run is replaced,
-// so it deals with the save's own seed (c.validatingSeed). `wave` is unused until M3's burrow moves.
-export function springBoard(c, stage, wave, runSeed = c.validatingSeed ?? c.s.run.seed) {
-  return dealOf(runSeed, stage);
+// The board 2부 stage `stage` plays in its local wave `wave` (1-based; layout.js dealAt: {order, heads, openPaths, resting}): by default the one on
+// the field (c.springWave). The seed is explicit: validation runs before c.s.run is replaced, so it deals with the save's own seed (c.validatingSeed).
+export function springBoard(c, stage, wave = c.springWave ?? 1, runSeed = c.validatingSeed ?? c.s.run.seed) {
+  return dealAt(runSeed, stage, wave);
 }
-// A wave's groups on the dealt board (the same frozen object for the same wave and board: waves.js scheduledGroups matches by identity).
-export function springGroups(c, stage, wave, runSeed = c.validatingSeed ?? c.s.run.seed) {
-  return dealtWave(wave, springBoard(c, stage, null, runSeed).heads);
+// A wave's groups on the board of its local wave `at` (1-based; 4.0.0: a wave after a burrow move walks the moved head). The same frozen object for
+// the same wave and board: waves.js scheduledGroups matches by identity.
+export function springGroups(c, stage, wave, at, runSeed = c.validatingSeed ?? c.s.run.seed) {
+  return dealtWave(wave, springBoard(c, stage, at, runSeed).heads);
+}
+// The local wave (1-based) of global wave `index` of the stage on show (waves.js firstGlobal, read here without importing waves.js).
+function localWave(c, index) {
+  let first = 1;
+  for (let i = 1; i < c.s.chapter; i++) first += c.data.WAVES[i - 1].length;
+  return index - first + 1;
 }
 // The board of global wave `index` in boardAt's shape (paths, s.openPaths, plotById), on a moving board: the endless forest's layout of its wave, or
-// the 2부 stage's dealt heads.
+// the 2부 stage's board of that wave (4.0.0: after the moves up to it).
 export function liveBoard(c, index) {
   if (growing(c)) return boardAt(c, forestWave(index));
-  return { paths: c.paths, s: { openPaths: springBoard(c, c.s.chapter).openPaths }, plotById: c.plotById };
+  return { paths: c.paths, s: { openPaths: springBoard(c, c.s.chapter, localWave(c, index)).openPaths }, plotById: c.plotById };
 }
 // 3.8.0: a 2부 animal's health and bounty follow its head's length against the act's median head of its road (SEQUEL F3), within 0.85-1.15;
 // 1 off 2부 (1부 keeps its roadFactor) and on a road no act names.
@@ -89,16 +99,24 @@ export function resetForest(c, k) {
 //   kind 'open' | 'move'; opened / closed the burrow sites dug and filled in; moved the logical roads whose burrow moved; road the logical road that
 //   opened (null for a move); clearing the clearing that opened (or null); plots the sites that opened.
 export function shiftForest(c, k) {
+  if (!growing(c)) { moveBurrow(c, k); return; }
   const s = c.s, change = forestChange(s.run.seed, k), before = new Set(s.plots.filter(p => p.open).map(p => p.id));
   c.forestHoldAt = null;
   applyForest(c, k);
   if (!change) return;
   // 3.4.0 review: after the hold's fallback a leader may still walk a site that just closed. Its queued reinforcements leave from its road's
   // new site, appended to whatever that site has queued (enemies.js queueReinforcements maps the ones it calls later the same way).
-  for (const row of s.wave.running) {
+  remapReinforcements(c, change.from);
+  c.emit('forestShift', { k, kind: change.kind, opened: [...change.to], closed: [...change.from],
+    moved: change.moved.map(ri => LOGICAL[ri].id), road: change.opened === null ? null : LOGICAL[change.opened].id,
+    clearing: CLEARINGS.find(r => r.from === k)?.id ?? null, plots: s.plots.filter(p => p.open && !before.has(p.id)).map(p => p.id) });
+}
+// The queued reinforcements of a leader at a site that closed leave from its road's open site.
+function remapReinforcements(c, closed) {
+  for (const row of c.s.wave.running) {
     const mouths = row.reinforcements;
     if (!mouths) continue;
-    for (const id of change.from) {
+    for (const id of closed) {
       const queue = mouths.get(id), to = liveSite(c, id);
       if (!queue || to === id) continue;
       mouths.delete(id);
@@ -106,9 +124,40 @@ export function shiftForest(c, k) {
       if (there) { there.tail.next = queue.head; there.tail = queue.tail; } else mouths.set(to, queue);
     }
   }
-  c.emit('forestShift', { k, kind: change.kind, opened: [...change.to], closed: [...change.from],
-    moved: change.moved.map(ri => LOGICAL[ri].id), road: change.opened === null ? null : LOGICAL[change.opened].id,
-    clearing: CLEARINGS.find(r => r.from === k)?.id ?? null, plots: s.plots.filter(p => p.open && !before.has(p.id)).map(p => p.id) });
+}
+// 4.0.0 풍차 언덕: a 2부 burrow move (layout.js movesOf) happens before local wave `wave`: the board shows the move's heads (c.springWave), a leader's
+// queued reinforcements at the closed site leave from the new one, and `forestShift` tells the view and the HUD, in the endless move's shape
+// (`spring`, `road` the logical road that moved, `from`/`to` its old and new head). Idempotent: the same wave again does nothing.
+function moveBurrow(c, wave) {
+  const s = c.s;
+  c.forestHoldAt = null;
+  if ((c.springWave ?? 1) >= wave) return;
+  const before = springBoard(c, s.chapter), after = springBoard(c, s.chapter, wave);
+  c.springWave = wave;
+  if (before === after) return;
+  s.openPaths = [...after.openPaths];
+  c.revision++;
+  const closed = before.openPaths.filter(id => !after.openPaths.includes(id)), opened = after.openPaths.filter(id => !before.openPaths.includes(id));
+  remapReinforcements(c, closed);
+  const move = movesOf(s.run.seed, s.chapter).findLast(m => m.wave <= wave);
+  c.emit('forestShift', { k: wave, kind: 'move', spring: true, opened, closed, moved: [move.road], road: move.road, from: move.from, to: move.to,
+    clearing: null, plots: [] });
+}
+// The local wave (1-based) of a 2부 stage's next burrow move still to happen before its next wave (0 when none).
+function springPending(c) {
+  const w = c.s.wave, moves = MOVES[c.s.chapter];
+  if (!moves || w.next === null) return 0;
+  const at = localWave(c, w.next);
+  return moves.includes(at) && (c.springWave ?? 1) < at ? at : 0;
+}
+// 4.0.0 풍차 언덕: the forecast's word of a 2부 burrow move (waves.js preview's w.forestNext, display only): the move made before the wave it forecasts,
+// in forestAhead's shape (`in` 0: that very wave; `from`/`to` the closed and dug heads, `moved` and `road` the logical road), or null. One wave
+// ahead, where the endless forest warns two (the M4 brief §1.5 item 11).
+export function springAhead(c) {
+  const w = c.s.wave, moves = MOVES[c.s.chapter];
+  if (!moves || w.next === null) return null;
+  const at = localWave(c, w.next), move = moves.includes(at) ? movesOf(c.s.run.seed, c.s.chapter).find(m => m.wave === at) : null;
+  return move ? { k: at, kind: 'move', spring: true, in: 0, road: move.road, from: [move.from], to: [move.to], moved: [move.road] } : null;
 }
 // The site a road's animals come out of now. The hold's fallback (holdTimedOut) can change the forest with animals on the field; a closed site
 // keeps its route, so they walk on, but a leader there calls its summons and flanks out of its road's open site, not the filled-in burrow.
@@ -118,9 +167,11 @@ export function liveSite(c, pathId) {
   const base = growing(c) ? SITE_BASE : HEAD_ROAD;
   return c.s.openPaths.find(id => base[id] === base[pathId]) ?? pathId;
 }
-// The endless wave whose change is still to happen before the next wave can start (0 when none): the hold is on while it is.
+// The endless wave whose change is still to happen before the next wave can start (0 when none): the hold is on while it is. 4.0.0: on a 2부 board,
+// the local wave of a burrow move still to happen (springPending).
 export function pendingShift(c) {
-  if (!growing(c) || c.s.wave.next === null) return 0;
+  if (!growing(c)) return c.rules?.deal ? springPending(c) : 0;
+  if (c.s.wave.next === null) return 0;
   const k = forestWave(c.s.wave.next);
   return changesAt(k) && c.forestK !== k ? k : 0;
 }
@@ -130,7 +181,7 @@ export function holdForest(c) {
   const k = pendingShift(c);
   if (!k) return false;
   c.forestHoldAt = c.tick;
-  c.emit('forestHold', { k, kind: changeKind(k) });
+  c.emit('forestHold', growing(c) ? { k, kind: changeKind(k) } : { k, kind: 'move', spring: true });
   return true;
 }
 // The hold's fallback (sim/index.js tick): FOREST.maxWait s after the last spawn the change happens with animals on the field. That is safe: a closed

@@ -41,6 +41,12 @@ const SPRING_ROWS = CAMPAIGNS.spring.data.CHAPTERS;
 // camera is looking at the forest's new mouth (view/index.js onForestChange), and the word would be gone before it came back.
 const BEHIND = new Set(['perk', 'chapterIntro', 'chapterClear', 'victory']), TELL = new Set(['wave']);
 const WORD_IDS = Array.from({ length: ZONE.marks }, (_, i) => 'resin' + i);
+// 4.0.0: the endless board's ground at wave k: one kind's table, or (more than one live at once: the third year's overlap) a table of `parts`, each
+// drawn by its kind. Asked only when the seed or the wave moves.
+function endlessTable(seed, k) {
+  const resin = resinSpots(seed, k), brook = brookSpots(seed, k), flower = flowerSpots(seed, k);
+  return !!resin + !!brook + !!flower > 1 ? { parts: [resin, brook, flower].filter(Boolean) } : resin ?? brook ?? flower;
+}
 const at = { x: 0, z: 0, yaw: 0 };
 const SLIME = ENEMIES.salamander.ability.slime;
 
@@ -56,6 +62,7 @@ export class ZoneMarks {
     this.place = new Float32Array(ZONE.marks * 4);
     this.count = 0;
     this.table = null;
+    this.parts = [];
     this.told = null;
     this.seed = this.k = this.asked = null;
     this.wind = Array.from({ length: ZONE_LOOK.wind.cues }, () => ({ live: false, path: null, d0: 0, d1: 0, t: 0, left: 0, gust: false, ripple: false }));
@@ -83,13 +90,17 @@ export class ZoneMarks {
     }
     if (s.mode !== 'endless' || this.terrain.map !== ENDLESS_MAP) return null;
     const seed = s.run.seed, k = this.terrain.source?.forestK ?? stateForestK(s);
-    if (seed !== this.seed || k !== this.k) { this.seed = seed; this.k = k; this.asked = resinSpots(seed, k) ?? brookSpots(seed, k) ?? flowerSpots(seed, k); }
+    if (seed !== this.seed || k !== this.k) { this.seed = seed; this.k = k; this.asked = endlessTable(seed, k); }
     return this.asked;
   }
+  // 4.0.0: a table's parts (its own `parts`, or the table itself), kept once a table for the frames that draw them.
   use(table) {
     this.table = table;
+    this.parts = table?.parts ?? (table ? [table] : []);
     this.count = this.bandCount = 0;
-    if (!table) return;
+    for (const part of this.parts) this.usePart(part);
+  }
+  usePart(table) {
     if (table.kind === 'shallows') { this.useBands(table); return; }
     if (table.kind === 'flower') return;
     const routes = this.terrain.routes, r = ZONE.resin.r * ZONE_LOOK.side;
@@ -145,14 +156,16 @@ export class ZoneMarks {
     if (table !== this.table) this.use(table);
     this.clock += dt;
     if (table && !BEHIND.has(s.phase)) {
-      const r = ZONE.resin.r, shallows = table.kind === 'shallows';
-      if (shallows) this.water();
-      else if (table.kind === 'flower') this.flowers(table, s.t);
-      else for (const spot of table.spots) {
-        const y = this.terrain.height(spot.x, spot.z) + 0.028;
-        fx.mark(spot.x, y, spot.z, r, ZONE_LOOK.amber, ZONE_LOOK.alpha, 0);
-        fx.mark(spot.x - 0.35 * r, y + 0.002, spot.z - 0.25 * r, 0.3 * r, ZONE_LOOK.sheen, ZONE_LOOK.sheenAlpha, 0);
-        fx.mark(spot.x, y + 0.001, spot.z, r, ZONE_LOOK.rim, ZONE_LOOK.rimAlpha, 0.88);
+      const r = ZONE.resin.r, parts = this.parts;
+      for (const part of parts) {
+        if (part.kind === 'shallows') this.water();
+        else if (part.kind === 'flower') this.flowers(part, s.t);
+        else for (const spot of part.spots) {
+          const y = this.terrain.height(spot.x, spot.z) + 0.028;
+          fx.mark(spot.x, y, spot.z, r, ZONE_LOOK.amber, ZONE_LOOK.alpha, 0);
+          fx.mark(spot.x - 0.35 * r, y + 0.002, spot.z - 0.25 * r, 0.3 * r, ZONE_LOOK.sheen, ZONE_LOOK.sheenAlpha, 0);
+          fx.mark(spot.x, y + 0.001, spot.z, r, ZONE_LOOK.rim, ZONE_LOOK.rimAlpha, 0.88);
+        }
       }
       for (let i = 0; i < this.count; i++) {
         const j = i * 4, k = ZONE_LOOK.cone;
@@ -161,9 +174,10 @@ export class ZoneMarks {
       // '송진' once a zone, over each of its spots, the first time the field shows it (3.8.0: '여울' over the bands, once a stage or zone).
       if (this.told !== table && TELL.has(s.phase)) {
         this.told = table;
-        for (let i = 0; i < table.spots.length && i < ZONE.marks; i++) {
-          const spot = table.spots[i];
-          this.numbers.add(WORD_IDS[i], 0, spot.x, this.terrain.height(spot.x, spot.z) + ZONE_LOOK.word, spot.z, shallows ? 'shallows' : table.kind === 'flower' ? 'flower' : 'resin');
+        let n = 0;
+        for (const part of parts) for (let i = 0; i < part.spots.length && n < ZONE.marks; i++, n++) {
+          const spot = part.spots[i];
+          this.numbers.add(WORD_IDS[n], 0, spot.x, this.terrain.height(spot.x, spot.z) + ZONE_LOOK.word, spot.z, part.kind === 'shallows' ? 'shallows' : part.kind === 'flower' ? 'flower' : 'resin');
         }
       }
     }

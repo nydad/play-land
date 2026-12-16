@@ -11,7 +11,7 @@ import { TUNING } from './tuning.js';
 import { TOAD, WAVE, PERK_RULE } from './constants.js';
 import { STORY_STAGES, actTitle } from './late.js';
 import { SURPRISE_FROM } from './omens.js';
-import { SPRING_MAPS, SPRING_SALT, dealOf } from './spring/layout.js';
+import { SPRING_MAPS, SPRING_SALT, boardOfPaths } from './spring/layout.js';
 import { SPRING_WAVES } from './spring/waves.js';
 import { SPRING_CHAPTERS, springActTitle } from './spring/chapters.js';
 import { SPRING_TUNING } from './spring/tuning.js';
@@ -26,7 +26,7 @@ export const CAMPAIGNS = Object.freeze({
     champ: Object.freeze({ wave: WAVE.champFrom }), keystoneFrom: PERK_RULE.keystoneFrom,
     surprises: Object.freeze({ wanted: SURPRISE_FROM, ambush: SURPRISE_FROM, affix: SURPRISE_FROM }),
     deal: false, zones: false, bars: false, events: false, snow: true, strength: null }),
-  spring: Object.freeze({ id: 'spring', stages: 16, built: 12, final: 16,
+  spring: Object.freeze({ id: 'spring', stages: 16, built: 16, final: 16,
     acts: Object.freeze([[1, 4], [5, 8], [9, 12], [13, 16]]),
     data: Object.freeze({ WAVES: SPRING_WAVES, CHAPTERS: SPRING_CHAPTERS, TUNING: SPRING_TUNING, adapt: false }),
     late: false, adapt: false, omens: false, visitors: false,
@@ -45,8 +45,9 @@ export const orderOf = runSeed => mix(runSeed, 0, SPRING_SALT.order) < 0.5 ? 'ew
 export const boardOf = s => s.mode === 'endless' ? ENDLESS_MAP : campaignOf(s) === 'spring' ? SPRING_MAPS[orderOf(s.run.seed)] : MAP;
 // The act line of a stage: 1부's (data/late.js actTitle: '3막 · …', none for stages 1-8) or 2부's ('2부 · 1막 · 눈 녹는 개울').
 export const actTitleOf = (s, stage = s.chapter) => campaignOf(s) === 'spring' ? springActTitle(stage) : actTitle(stage);
-// 3.8.0 봄숲: the sites that rest on the board a 2부 stage plays (dealOf: no dealt head in reach), drawn grey; none elsewhere.
+// 3.8.0 봄숲: the sites that rest on the board a 2부 stage plays (dealOf: no dealt head in reach), drawn grey; none elsewhere. 4.0.0: the live board,
+// found by the state's open heads (layout.js boardOfPaths: a burrow move changes them mid-stage; memoised).
 const NONE = Object.freeze([]);
-export const restingSites = s => campaignOf(s) === 'spring' && s.chapter <= rulesOf(s).built ? dealOf(s.run.seed, s.chapter).resting : NONE;
+export const restingSites = s => campaignOf(s) === 'spring' && s.chapter <= rulesOf(s).built ? boardOfPaths(s.run.seed, s.chapter, s.openPaths).resting : NONE;
 // The end of a 3.8.0 run: victory, or a stage clear that waits for the next update (s.run.waitFor). The bot and every tool stop on it.
 export const runOver = s => s.phase === 'victory' || (s.phase === 'chapterClear' && !!s.run?.waitFor);

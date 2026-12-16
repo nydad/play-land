@@ -1,9 +1,10 @@
 import {ENEMIES,PLATED,tierName,tierOf} from '../data/enemies.js';
 import {AFFIXES,WANTED} from '../data/omens.js';
 import {burrowLevel} from '../data/burrows.js';
-import {slotOfHead} from '../data/spring/layout.js';
+import {HEAD_WORD} from '../data/spring/layout.js';
+import {SPRING_TEXT} from '../data/text.js';
 import {GUARD_NAME} from '../data/burrow-looks.js';
-import {LOGICAL} from '../data/endless-forest.js';
+import {LOGICAL,SITE_BASE} from '../data/endless-forest.js';
 import {YEAR,YEAR_TEXT,ZONE_TEXT,builtStartAhead} from '../data/forest-year.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {art,el} from './dom.js';
@@ -32,7 +33,10 @@ const noTag=()=>null;
 // The forest's next change in words (the chip's title and aria-label, and the first hint line while the chip shows), from forestAhead:
 // "2웨이브 뒤 북쪽·남쪽 굴 이사" or "2웨이브 뒤 솔숲 길이 열려요" (`in` 0: "곧"). 3.4.0 review: just the facts, so the road names come before the
 // hint line's cut (wave-hints.js: 22 characters; the longest, two new roads moving, is 21) and 길 is said once.
+// 4.0.0 풍차 언덕: a 2부 burrow move (sim/forest.js springAhead, `spring`) says it by its road's side: "다음 웨이브에 솔숲 굴이 이사 가요".
+const sideOfHead=head=>ROAD_SIDES[SITE_BASE[head] ?? head];
 export function forestDetail(ahead) {
+  if(ahead.spring) return SPRING_TEXT.moveDetail(sideOfHead(ahead.to[0]));
   const when=ahead.in>0 ? ahead.in+'웨이브 뒤 ' : '곧 ';
   if(ahead.kind==='open') return when+road(LOGICAL[ahead.opened].id).name+'이 열려요';
   return when+roadNames(ahead.moved.map(ri=>LOGICAL[ri].id))+' 굴 이사';
@@ -44,7 +48,9 @@ export function forestDetail(ahead) {
 // forest-year.js) the chip names it ("숲 변화 · 2웨이브 뒤 · 솔숲", "곧" while its wave's change waits) and its detail leads with it ("2웨이브 뒤 솔숲에
 // 들어가요"; with the burrows' news of the same wave, "1웨이브 뒤 솔숲 · 솔숲 길이 열려요", so the news is within the hint line's 22 characters);
 // before the first zone (k1-22) it is the calendar ("다음 숲까지 5웨이브"), `quiet`: it leaves the hint line alone for those 22 waves.
+// 4.0.0 풍차 언덕: a 2부 burrow move's chip ("굴 이사 · 다음 웨이브") shows only while it is to happen (`pending`).
 export function forestChip(ahead,pending,k=null) {
+  if(ahead?.spring) return pending ? {text:SPRING_TEXT.moveChip,detail:forestDetail(ahead)} : null;
   const zone=k>0 ? builtStartAhead(k) : null;
   if(zone && (zone.in>0 || pending)) {
     const name=ZONE_TEXT[zone.id].name,when=zone.in>0 ? zone.in+'웨이브 뒤 ' : '곧 ',same=ahead?.in===zone.in;
@@ -54,7 +60,9 @@ export function forestChip(ahead,pending,k=null) {
   return {text:'숲 변화 · '+(ahead.in>0 ? ahead.in+'웨이브 뒤' : '곧'),detail:forestDetail(ahead)};
 }
 // The banner of a forestShift (sim/forest.js): [title, line].
+// 4.0.0 풍차 언덕: a 2부 burrow move's: "굴이 이사했어요!", "이번엔 솔숲 굴이 솔숲 위쪽에 생겼어요" (layout.js HEAD_WORD).
 export function forestBanner(e) {
+  if(e.spring) return [SPRING_TEXT.moveTitle,SPRING_TEXT.dealMoved(sideOfHead(e.to),HEAD_WORD[e.to])];
   if(e.kind==='open') return ['숲이 넓어졌어요!',road(e.road).name+'이 열렸어요'+(e.plots?.length ? ' · 새 초소 자리 '+e.plots.length+'곳' : '')];
   return ['숲이 움직였어요!',roadNames(e.moved)+' 굴이 자리를 옮겼어요 · 새 굴에서 와요'];
 }
@@ -68,9 +76,11 @@ export const FOREST_RESTORED=Object.freeze(['숲이 그새 바뀌었어요','끝
 // Is the change of the next wave still to happen (the forecast's change is for the very next wave, w.forestNext.in 0, and the board, sim.forestK,
 // does not show it yet)? And is it holding now: the latest wave has left its burrows and no countdown runs? Both derived from the state on every
 // refresh: nothing is saved for them.
+// 4.0.0 풍차 언덕: a 2부 burrow move's board is the sim's springWave (the local wave whose board is on the field).
 export function forestPending(live,sim) {
   const ahead=live?.wave?.forestNext;
-  return !!ahead && ahead.in===0 && sim?.forestK!=null && sim.forestK!==ahead.k;
+  if(!ahead || ahead.in!==0) return false;
+  return ahead.spring ? (sim?.springWave ?? 1)<ahead.k : sim?.forestK!=null && sim.forestK!==ahead.k;
 }
 export function forestHolding(live,sim) {
   const w=live?.wave,phase=live?.phase==='perk' ? live.suspended?.phase : live?.phase;
@@ -85,14 +95,14 @@ const squadOf=(row,id)=>row.squads?.find(g=>g.enemy===id);
 // Returns the row, its spoken line (title and aria-label) and, for a road with a grown burrow, the hint line that says so.
 // `tag`: the row's forest tag (forestTag), if any.
 // 3.8.0: `strength`, the stage whose colour tiers the animals wear (2부: its strength stage; 1부 and endless: the stage).
-// 3.9.0 솔숲: `heads`, a 2부 stage's dealt heads (layout.js dealOf): its burrows grow by opening slot.
-export function wayRow(row,chapter,tag=null,strength=chapter,heads=null) {
+// 3.9.0 솔숲: a 2부 stage's burrows grow by opening slot. 4.0.0: `slotOf`, the slot of a head on any board of the stage (layout.js slotOnStage).
+export function wayRow(row,chapter,tag=null,strength=chapter,slotOf=null) {
   const r=road(row.pathId),way=el('span','ag-way'+(row.surge?' surge':'')+(row.moved?' moved':'')+(tag?' forest-'+tag:'')),sign=el('b','ag-way-sign'),arrow=art('arrow'),items=el('span','ag-way-items');
   arrow.dataset.side=r.side;sign.append(arrow,r.short);way.append(sign,items);
   let burrow='';
   if(row.escorts?.length) {
     const extra=row.escorts.map(g=>(g.guard ? GUARD_NAME : ENEMIES[g.enemy].name)+' '+g.count+'마리').join(' · ');
-    const level=burrowLevel(heads ? slotOfHead(heads,row.pathId) : row.pathId,chapter);
+    const level=burrowLevel(slotOf ? slotOf(row.pathId) : row.pathId,chapter);
     // (3.4.0: the burrow is named as its road is, "커진 북쪽 굴", "커진 솔숲 굴": a new road's short is its landmark's first letter.)
     burrow='커진 '+(ROAD_SIDES[r.side] ?? r.id)+' 굴'+(level>=3 ? ' '+level+'단계' : '')+' · '+extra+' 추가';
   }

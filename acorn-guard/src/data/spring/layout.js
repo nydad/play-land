@@ -9,7 +9,8 @@ import { MAP } from '../map.js';
 import { ENDLESS_MAP, CLEARINGS } from '../endless-forest.js';
 import { mix } from '../mix.js';
 
-export const SPRING_SALT = Object.freeze({ order: 0xc2b3, deal: 0xc1d1 });
+// 4.0.0 풍차 언덕: `move`, the road a stage's first burrow move takes (movesOf).
+export const SPRING_SALT = Object.freeze({ order: 0xc2b3, deal: 0xc1d1, move: 0xd7e3 });
 // The south-east wood (버섯 숲 of the endless forest) is not on a 2부 board.
 const GONE = new Set(['SE', 'SEb', 'T1', 'T2', 'southEast']);
 // The woods by the stage that opens them: 솔숲 5, 꽃밭 9, 풍차 언덕 13.
@@ -25,20 +26,23 @@ export const HEAD_ROAD = Object.freeze({ N: 'N', Nx: 'N', Nn: 'N', NW: 'N', NWb:
 // The opening order: wave data is written in opening slots (slot N opens at stage 1, E at 2, W at 3, S at 4); slot → logical road per board.
 export const SLOTS = Object.freeze(['N', 'E', 'W', 'S']);
 export const SLOT_ROAD = Object.freeze({ ew: Object.freeze({ N: 'N', E: 'E', W: 'W', S: 'S' }), we: Object.freeze({ N: 'N', E: 'W', W: 'E', S: 'S' }) });
-// The candidate heads of each logical road per act (SEQUEL F2). M2 writes act 1; 3.9.0 adds 솔숲 (2) and 꽃밭 (3); act 4 comes with 풍차 언덕.
+// The candidate heads of each logical road per act (SEQUEL F2). M2 writes act 1; 3.9.0 adds 솔숲 (2) and 꽃밭 (3); 4.0.0 풍차 언덕 (4) adds the
+// windmill wood's NW and NWb to the north road (the length rule keeps only the far heads of each road: tools/spring-legal.mjs).
 export const ACT_HEADS = Object.freeze({ 1: Object.freeze({ N: ['N', 'Nx'], E: ['E', 'Es', 'En'], W: ['W'], S: ['S'] }),
   2: Object.freeze({ N: ['N', 'Nx', 'Nn'], E: ['E', 'Es', 'En', 'NE', 'NEb'], W: ['W'], S: ['S'] }),
-  3: Object.freeze({ N: ['N', 'Nx', 'Nn'], E: ['E', 'Es', 'En', 'NE', 'NEb'], W: ['W', 'Ws', 'SW', 'SWb'], S: ['S', 'Ss'] }) });
+  3: Object.freeze({ N: ['N', 'Nx', 'Nn'], E: ['E', 'Es', 'En', 'NE', 'NEb'], W: ['W', 'Ws', 'SW', 'SWb'], S: ['S', 'Ss'] }),
+  4: Object.freeze({ N: ['N', 'Nx', 'Nn', 'NW', 'NWb'], E: ['E', 'Es', 'En', 'NE', 'NEb'], W: ['W', 'Ws', 'SW', 'SWb'], S: ['S', 'Ss'] }) });
 // 3.9.0: the heads of the act's own wood (validate-data's condition 4: a legal deal of acts 2-4 opens at least one of them).
-export const ACT_NEW_HEADS = Object.freeze({ 2: Object.freeze(['Nn', 'NE', 'NEb']), 3: Object.freeze(['Ws', 'Ss', 'SW', 'SWb']) });
+export const ACT_NEW_HEADS = Object.freeze({ 2: Object.freeze(['Nn', 'NE', 'NEb']), 3: Object.freeze(['Ws', 'Ss', 'SW', 'SWb']), 4: Object.freeze(['NW', 'NWb']) });
 export const ACT_FIRST = Object.freeze({ 1: 1, 2: 5, 3: 9, 4: 13 });
 // The median head length (m, mouth to barn door) per act and logical road; two heads give the mean of the pair. Written by validate-data --spring-legal.
 export const ACT_MEDIAN = Object.freeze({ 1: Object.freeze({ N: 95.65, E: 111.9, W: 106.4, S: 130.9 }),
   2: Object.freeze({ N: 92.4, E: 106.4, W: 106.4, S: 130.9 }),
-  3: Object.freeze({ N: 92.4, E: 106.4, W: 119.15, S: 136.9 }) });
+  3: Object.freeze({ N: 92.4, E: 106.4, W: 119.15, S: 136.9 }),
+  4: Object.freeze({ N: 99.4, E: 106.4, W: 119.15, S: 136.9 }) });
 // Where a head's mouth is, in words for the briefing's deal line (the map is north-up, so these read the same from any camera).
 export const HEAD_WORD = Object.freeze({ N: '원래 자리', E: '원래 자리', W: '원래 자리', S: '원래 자리', Nx: '서쪽 끝', Es: '남쪽 끝', En: '북쪽 끝',
-  Nn: '숲 안쪽', NE: '솔숲 위쪽', NEb: '솔숲 옆쪽', Ws: '꽃밭 끝', SW: '꽃밭 안쪽', SWb: '꽃밭 서쪽', Ss: '꽃밭 동쪽' });
+  Nn: '숲 안쪽', NE: '솔숲 위쪽', NEb: '솔숲 옆쪽', Ws: '꽃밭 끝', SW: '꽃밭 안쪽', SWb: '꽃밭 서쪽', Ss: '꽃밭 동쪽', NW: '풍차 아래', NWb: '풍차 옆' });
 export const actOfStage = stage => stage <= 4 ? 1 : stage <= 8 ? 2 : stage <= 12 ? 3 : 4;
 
 function storyChapter(order, chapter) { return order === 'we' ? WE_SWAP[chapter] ?? chapter : chapter; }
@@ -151,6 +155,10 @@ export const SPRING_LEGAL = deepFreeze({
     10: [{ N: 'N', E: 'NE', W: 'W', S: 'Ss' }, { N: 'N', E: 'NE', W: 'Ws', S: 'S' }, { N: 'N', E: 'NE', W: 'Ws', S: 'Ss' }, { N: 'N', E: 'NE', W: 'SW', S: 'S' }, { N: 'N', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'N', E: 'NE', W: 'SWb', S: 'S' }, { N: 'N', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'N', E: 'NEb', W: 'W', S: 'Ss' }, { N: 'N', E: 'NEb', W: 'Ws', S: 'S' }, { N: 'N', E: 'NEb', W: 'Ws', S: 'Ss' }, { N: 'N', E: 'NEb', W: 'SW', S: 'S' }, { N: 'N', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'N', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'N', E: 'NEb', W: 'SWb', S: 'Ss' }, { N: 'Nx', E: 'NE', W: 'W', S: 'Ss' }, { N: 'Nx', E: 'NE', W: 'Ws', S: 'S' }, { N: 'Nx', E: 'NE', W: 'Ws', S: 'Ss' }, { N: 'Nx', E: 'NE', W: 'SW', S: 'S' }, { N: 'Nx', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'Nx', E: 'NE', W: 'SWb', S: 'S' }, { N: 'Nx', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'Nx', E: 'NEb', W: 'W', S: 'Ss' }, { N: 'Nx', E: 'NEb', W: 'Ws', S: 'S' }, { N: 'Nx', E: 'NEb', W: 'Ws', S: 'Ss' }, { N: 'Nx', E: 'NEb', W: 'SW', S: 'S' }, { N: 'Nx', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'Nx', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'Nx', E: 'NEb', W: 'SWb', S: 'Ss' }, { N: 'Nn', E: 'NE', W: 'W', S: 'Ss' }, { N: 'Nn', E: 'NE', W: 'Ws', S: 'S' }, { N: 'Nn', E: 'NE', W: 'Ws', S: 'Ss' }, { N: 'Nn', E: 'NE', W: 'SW', S: 'S' }, { N: 'Nn', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'Nn', E: 'NE', W: 'SWb', S: 'S' }, { N: 'Nn', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'Nn', E: 'NEb', W: 'W', S: 'Ss' }, { N: 'Nn', E: 'NEb', W: 'Ws', S: 'S' }, { N: 'Nn', E: 'NEb', W: 'Ws', S: 'Ss' }, { N: 'Nn', E: 'NEb', W: 'SW', S: 'S' }, { N: 'Nn', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'Nn', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'Nn', E: 'NEb', W: 'SWb', S: 'Ss' }],
     11: [{ N: 'N', E: 'NE', W: 'W', S: 'Ss' }, { N: 'N', E: 'NE', W: 'Ws', S: 'S' }, { N: 'N', E: 'NE', W: 'Ws', S: 'Ss' }, { N: 'N', E: 'NE', W: 'SW', S: 'S' }, { N: 'N', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'N', E: 'NE', W: 'SWb', S: 'S' }, { N: 'N', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'N', E: 'NEb', W: 'W', S: 'Ss' }, { N: 'N', E: 'NEb', W: 'Ws', S: 'S' }, { N: 'N', E: 'NEb', W: 'Ws', S: 'Ss' }, { N: 'N', E: 'NEb', W: 'SW', S: 'S' }, { N: 'N', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'N', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'N', E: 'NEb', W: 'SWb', S: 'Ss' }, { N: 'Nx', E: 'NE', W: 'W', S: 'Ss' }, { N: 'Nx', E: 'NE', W: 'Ws', S: 'S' }, { N: 'Nx', E: 'NE', W: 'Ws', S: 'Ss' }, { N: 'Nx', E: 'NE', W: 'SW', S: 'S' }, { N: 'Nx', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'Nx', E: 'NE', W: 'SWb', S: 'S' }, { N: 'Nx', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'Nx', E: 'NEb', W: 'W', S: 'Ss' }, { N: 'Nx', E: 'NEb', W: 'Ws', S: 'S' }, { N: 'Nx', E: 'NEb', W: 'Ws', S: 'Ss' }, { N: 'Nx', E: 'NEb', W: 'SW', S: 'S' }, { N: 'Nx', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'Nx', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'Nx', E: 'NEb', W: 'SWb', S: 'Ss' }, { N: 'Nn', E: 'NE', W: 'W', S: 'Ss' }, { N: 'Nn', E: 'NE', W: 'Ws', S: 'S' }, { N: 'Nn', E: 'NE', W: 'Ws', S: 'Ss' }, { N: 'Nn', E: 'NE', W: 'SW', S: 'S' }, { N: 'Nn', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'Nn', E: 'NE', W: 'SWb', S: 'S' }, { N: 'Nn', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'Nn', E: 'NEb', W: 'W', S: 'Ss' }, { N: 'Nn', E: 'NEb', W: 'Ws', S: 'S' }, { N: 'Nn', E: 'NEb', W: 'Ws', S: 'Ss' }, { N: 'Nn', E: 'NEb', W: 'SW', S: 'S' }, { N: 'Nn', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'Nn', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'Nn', E: 'NEb', W: 'SWb', S: 'Ss' }],
     12: [{ N: 'N', E: 'NE', W: 'W', S: 'Ss' }, { N: 'N', E: 'NE', W: 'Ws', S: 'S' }, { N: 'N', E: 'NE', W: 'Ws', S: 'Ss' }, { N: 'N', E: 'NE', W: 'SW', S: 'S' }, { N: 'N', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'N', E: 'NE', W: 'SWb', S: 'S' }, { N: 'N', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'N', E: 'NEb', W: 'W', S: 'Ss' }, { N: 'N', E: 'NEb', W: 'Ws', S: 'S' }, { N: 'N', E: 'NEb', W: 'Ws', S: 'Ss' }, { N: 'N', E: 'NEb', W: 'SW', S: 'S' }, { N: 'N', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'N', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'N', E: 'NEb', W: 'SWb', S: 'Ss' }, { N: 'Nx', E: 'NE', W: 'W', S: 'Ss' }, { N: 'Nx', E: 'NE', W: 'Ws', S: 'S' }, { N: 'Nx', E: 'NE', W: 'Ws', S: 'Ss' }, { N: 'Nx', E: 'NE', W: 'SW', S: 'S' }, { N: 'Nx', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'Nx', E: 'NE', W: 'SWb', S: 'S' }, { N: 'Nx', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'Nx', E: 'NEb', W: 'W', S: 'Ss' }, { N: 'Nx', E: 'NEb', W: 'Ws', S: 'S' }, { N: 'Nx', E: 'NEb', W: 'Ws', S: 'Ss' }, { N: 'Nx', E: 'NEb', W: 'SW', S: 'S' }, { N: 'Nx', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'Nx', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'Nx', E: 'NEb', W: 'SWb', S: 'Ss' }, { N: 'Nn', E: 'NE', W: 'W', S: 'Ss' }, { N: 'Nn', E: 'NE', W: 'Ws', S: 'S' }, { N: 'Nn', E: 'NE', W: 'Ws', S: 'Ss' }, { N: 'Nn', E: 'NE', W: 'SW', S: 'S' }, { N: 'Nn', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'Nn', E: 'NE', W: 'SWb', S: 'S' }, { N: 'Nn', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'Nn', E: 'NEb', W: 'W', S: 'Ss' }, { N: 'Nn', E: 'NEb', W: 'Ws', S: 'S' }, { N: 'Nn', E: 'NEb', W: 'Ws', S: 'Ss' }, { N: 'Nn', E: 'NEb', W: 'SW', S: 'S' }, { N: 'Nn', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'Nn', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'Nn', E: 'NEb', W: 'SWb', S: 'Ss' }],
+    13: [{ N: 'NW', E: 'NE', W: 'SW', S: 'S' }, { N: 'NW', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'NW', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'NW', E: 'NEb', W: 'SW', S: 'S' }, { N: 'NW', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'NW', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'NW', E: 'NEb', W: 'SWb', S: 'Ss' }, { N: 'NWb', E: 'NE', W: 'SW', S: 'S' }, { N: 'NWb', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'NWb', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'NWb', E: 'NEb', W: 'SW', S: 'S' }, { N: 'NWb', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'NWb', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'NWb', E: 'NEb', W: 'SWb', S: 'Ss' }],
+    14: [{ N: 'NW', E: 'NE', W: 'SW', S: 'S' }, { N: 'NW', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'NW', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'NW', E: 'NEb', W: 'SW', S: 'S' }, { N: 'NW', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'NW', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'NW', E: 'NEb', W: 'SWb', S: 'Ss' }, { N: 'NWb', E: 'NE', W: 'SW', S: 'S' }, { N: 'NWb', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'NWb', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'NWb', E: 'NEb', W: 'SW', S: 'S' }, { N: 'NWb', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'NWb', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'NWb', E: 'NEb', W: 'SWb', S: 'Ss' }],
+    15: [{ N: 'NW', E: 'NE', W: 'SW', S: 'S' }, { N: 'NW', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'NW', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'NW', E: 'NEb', W: 'SW', S: 'S' }, { N: 'NW', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'NW', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'NW', E: 'NEb', W: 'SWb', S: 'Ss' }, { N: 'NWb', E: 'NE', W: 'SW', S: 'S' }, { N: 'NWb', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'NWb', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'NWb', E: 'NEb', W: 'SW', S: 'S' }, { N: 'NWb', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'NWb', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'NWb', E: 'NEb', W: 'SWb', S: 'Ss' }],
+    16: [{ N: 'NW', E: 'NE', W: 'SW', S: 'S' }, { N: 'NW', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'NW', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'NW', E: 'NEb', W: 'SW', S: 'S' }, { N: 'NW', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'NW', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'NW', E: 'NEb', W: 'SWb', S: 'Ss' }, { N: 'NWb', E: 'NE', W: 'SW', S: 'S' }, { N: 'NWb', E: 'NE', W: 'SW', S: 'Ss' }, { N: 'NWb', E: 'NE', W: 'SWb', S: 'Ss' }, { N: 'NWb', E: 'NEb', W: 'SW', S: 'S' }, { N: 'NWb', E: 'NEb', W: 'SW', S: 'Ss' }, { N: 'NWb', E: 'NEb', W: 'SWb', S: 'S' }, { N: 'NWb', E: 'NEb', W: 'SWb', S: 'Ss' }],
   },
   we: {
     1: [{ N: 'N' }],
@@ -165,12 +173,16 @@ export const SPRING_LEGAL = deepFreeze({
     10: [{ N: 'N', E: 'W', W: 'NE', S: 'Ss' }, { N: 'N', E: 'W', W: 'NEb', S: 'Ss' }, { N: 'N', E: 'Ws', W: 'NE', S: 'S' }, { N: 'N', E: 'Ws', W: 'NE', S: 'Ss' }, { N: 'N', E: 'Ws', W: 'NEb', S: 'S' }, { N: 'N', E: 'Ws', W: 'NEb', S: 'Ss' }, { N: 'N', E: 'SW', W: 'NE', S: 'S' }, { N: 'N', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'N', E: 'SW', W: 'NEb', S: 'S' }, { N: 'N', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'N', E: 'SWb', W: 'NE', S: 'S' }, { N: 'N', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'N', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'N', E: 'SWb', W: 'NEb', S: 'Ss' }, { N: 'Nx', E: 'W', W: 'NE', S: 'Ss' }, { N: 'Nx', E: 'W', W: 'NEb', S: 'Ss' }, { N: 'Nx', E: 'Ws', W: 'NE', S: 'S' }, { N: 'Nx', E: 'Ws', W: 'NE', S: 'Ss' }, { N: 'Nx', E: 'Ws', W: 'NEb', S: 'S' }, { N: 'Nx', E: 'Ws', W: 'NEb', S: 'Ss' }, { N: 'Nx', E: 'SW', W: 'NE', S: 'S' }, { N: 'Nx', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'Nx', E: 'SW', W: 'NEb', S: 'S' }, { N: 'Nx', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'Nx', E: 'SWb', W: 'NE', S: 'S' }, { N: 'Nx', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'Nx', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'Nx', E: 'SWb', W: 'NEb', S: 'Ss' }, { N: 'Nn', E: 'W', W: 'NE', S: 'Ss' }, { N: 'Nn', E: 'W', W: 'NEb', S: 'Ss' }, { N: 'Nn', E: 'Ws', W: 'NE', S: 'S' }, { N: 'Nn', E: 'Ws', W: 'NE', S: 'Ss' }, { N: 'Nn', E: 'Ws', W: 'NEb', S: 'S' }, { N: 'Nn', E: 'Ws', W: 'NEb', S: 'Ss' }, { N: 'Nn', E: 'SW', W: 'NE', S: 'S' }, { N: 'Nn', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'Nn', E: 'SW', W: 'NEb', S: 'S' }, { N: 'Nn', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'Nn', E: 'SWb', W: 'NE', S: 'S' }, { N: 'Nn', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'Nn', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'Nn', E: 'SWb', W: 'NEb', S: 'Ss' }],
     11: [{ N: 'N', E: 'W', W: 'NE', S: 'Ss' }, { N: 'N', E: 'W', W: 'NEb', S: 'Ss' }, { N: 'N', E: 'Ws', W: 'NE', S: 'S' }, { N: 'N', E: 'Ws', W: 'NE', S: 'Ss' }, { N: 'N', E: 'Ws', W: 'NEb', S: 'S' }, { N: 'N', E: 'Ws', W: 'NEb', S: 'Ss' }, { N: 'N', E: 'SW', W: 'NE', S: 'S' }, { N: 'N', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'N', E: 'SW', W: 'NEb', S: 'S' }, { N: 'N', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'N', E: 'SWb', W: 'NE', S: 'S' }, { N: 'N', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'N', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'N', E: 'SWb', W: 'NEb', S: 'Ss' }, { N: 'Nx', E: 'W', W: 'NE', S: 'Ss' }, { N: 'Nx', E: 'W', W: 'NEb', S: 'Ss' }, { N: 'Nx', E: 'Ws', W: 'NE', S: 'S' }, { N: 'Nx', E: 'Ws', W: 'NE', S: 'Ss' }, { N: 'Nx', E: 'Ws', W: 'NEb', S: 'S' }, { N: 'Nx', E: 'Ws', W: 'NEb', S: 'Ss' }, { N: 'Nx', E: 'SW', W: 'NE', S: 'S' }, { N: 'Nx', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'Nx', E: 'SW', W: 'NEb', S: 'S' }, { N: 'Nx', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'Nx', E: 'SWb', W: 'NE', S: 'S' }, { N: 'Nx', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'Nx', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'Nx', E: 'SWb', W: 'NEb', S: 'Ss' }, { N: 'Nn', E: 'W', W: 'NE', S: 'Ss' }, { N: 'Nn', E: 'W', W: 'NEb', S: 'Ss' }, { N: 'Nn', E: 'Ws', W: 'NE', S: 'S' }, { N: 'Nn', E: 'Ws', W: 'NE', S: 'Ss' }, { N: 'Nn', E: 'Ws', W: 'NEb', S: 'S' }, { N: 'Nn', E: 'Ws', W: 'NEb', S: 'Ss' }, { N: 'Nn', E: 'SW', W: 'NE', S: 'S' }, { N: 'Nn', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'Nn', E: 'SW', W: 'NEb', S: 'S' }, { N: 'Nn', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'Nn', E: 'SWb', W: 'NE', S: 'S' }, { N: 'Nn', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'Nn', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'Nn', E: 'SWb', W: 'NEb', S: 'Ss' }],
     12: [{ N: 'N', E: 'W', W: 'NE', S: 'Ss' }, { N: 'N', E: 'W', W: 'NEb', S: 'Ss' }, { N: 'N', E: 'Ws', W: 'NE', S: 'S' }, { N: 'N', E: 'Ws', W: 'NE', S: 'Ss' }, { N: 'N', E: 'Ws', W: 'NEb', S: 'S' }, { N: 'N', E: 'Ws', W: 'NEb', S: 'Ss' }, { N: 'N', E: 'SW', W: 'NE', S: 'S' }, { N: 'N', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'N', E: 'SW', W: 'NEb', S: 'S' }, { N: 'N', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'N', E: 'SWb', W: 'NE', S: 'S' }, { N: 'N', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'N', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'N', E: 'SWb', W: 'NEb', S: 'Ss' }, { N: 'Nx', E: 'W', W: 'NE', S: 'Ss' }, { N: 'Nx', E: 'W', W: 'NEb', S: 'Ss' }, { N: 'Nx', E: 'Ws', W: 'NE', S: 'S' }, { N: 'Nx', E: 'Ws', W: 'NE', S: 'Ss' }, { N: 'Nx', E: 'Ws', W: 'NEb', S: 'S' }, { N: 'Nx', E: 'Ws', W: 'NEb', S: 'Ss' }, { N: 'Nx', E: 'SW', W: 'NE', S: 'S' }, { N: 'Nx', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'Nx', E: 'SW', W: 'NEb', S: 'S' }, { N: 'Nx', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'Nx', E: 'SWb', W: 'NE', S: 'S' }, { N: 'Nx', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'Nx', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'Nx', E: 'SWb', W: 'NEb', S: 'Ss' }, { N: 'Nn', E: 'W', W: 'NE', S: 'Ss' }, { N: 'Nn', E: 'W', W: 'NEb', S: 'Ss' }, { N: 'Nn', E: 'Ws', W: 'NE', S: 'S' }, { N: 'Nn', E: 'Ws', W: 'NE', S: 'Ss' }, { N: 'Nn', E: 'Ws', W: 'NEb', S: 'S' }, { N: 'Nn', E: 'Ws', W: 'NEb', S: 'Ss' }, { N: 'Nn', E: 'SW', W: 'NE', S: 'S' }, { N: 'Nn', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'Nn', E: 'SW', W: 'NEb', S: 'S' }, { N: 'Nn', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'Nn', E: 'SWb', W: 'NE', S: 'S' }, { N: 'Nn', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'Nn', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'Nn', E: 'SWb', W: 'NEb', S: 'Ss' }],
+    13: [{ N: 'NW', E: 'SW', W: 'NE', S: 'S' }, { N: 'NW', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'NW', E: 'SW', W: 'NEb', S: 'S' }, { N: 'NW', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'NW', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'NW', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'NW', E: 'SWb', W: 'NEb', S: 'Ss' }, { N: 'NWb', E: 'SW', W: 'NE', S: 'S' }, { N: 'NWb', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'NWb', E: 'SW', W: 'NEb', S: 'S' }, { N: 'NWb', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'NWb', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'NWb', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'NWb', E: 'SWb', W: 'NEb', S: 'Ss' }],
+    14: [{ N: 'NW', E: 'SW', W: 'NE', S: 'S' }, { N: 'NW', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'NW', E: 'SW', W: 'NEb', S: 'S' }, { N: 'NW', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'NW', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'NW', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'NW', E: 'SWb', W: 'NEb', S: 'Ss' }, { N: 'NWb', E: 'SW', W: 'NE', S: 'S' }, { N: 'NWb', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'NWb', E: 'SW', W: 'NEb', S: 'S' }, { N: 'NWb', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'NWb', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'NWb', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'NWb', E: 'SWb', W: 'NEb', S: 'Ss' }],
+    15: [{ N: 'NW', E: 'SW', W: 'NE', S: 'S' }, { N: 'NW', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'NW', E: 'SW', W: 'NEb', S: 'S' }, { N: 'NW', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'NW', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'NW', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'NW', E: 'SWb', W: 'NEb', S: 'Ss' }, { N: 'NWb', E: 'SW', W: 'NE', S: 'S' }, { N: 'NWb', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'NWb', E: 'SW', W: 'NEb', S: 'S' }, { N: 'NWb', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'NWb', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'NWb', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'NWb', E: 'SWb', W: 'NEb', S: 'Ss' }],
+    16: [{ N: 'NW', E: 'SW', W: 'NE', S: 'S' }, { N: 'NW', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'NW', E: 'SW', W: 'NEb', S: 'S' }, { N: 'NW', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'NW', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'NW', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'NW', E: 'SWb', W: 'NEb', S: 'Ss' }, { N: 'NWb', E: 'SW', W: 'NE', S: 'S' }, { N: 'NWb', E: 'SW', W: 'NE', S: 'Ss' }, { N: 'NWb', E: 'SW', W: 'NEb', S: 'S' }, { N: 'NWb', E: 'SW', W: 'NEb', S: 'Ss' }, { N: 'NWb', E: 'SWb', W: 'NE', S: 'Ss' }, { N: 'NWb', E: 'SWb', W: 'NEb', S: 'S' }, { N: 'NWb', E: 'SWb', W: 'NEb', S: 'Ss' }],
   },
 });
 // SPRING_RESTING[order][stage]: the sites that rest under some legal combination (mayRest's list in 2부).
 export const SPRING_RESTING = deepFreeze({
-  ew: { 1: [], 2: [], 3: ['C1'], 4: [], 5: ['G1', 'G4', 'G5'], 6: ['G1', 'G4', 'G5'], 7: ['G1', 'G4', 'G5'], 8: ['G1', 'G4', 'G5'], 9: ['G5', 'R2', 'R3', 'R4', 'R5'], 10: ['G5', 'R2', 'R3', 'R4', 'R5'], 11: ['G5', 'R2', 'R3', 'R4', 'R5'], 12: ['G5', 'R2', 'R3', 'R4', 'R5'] },
-  we: { 1: [], 2: [], 3: [], 4: [], 5: ['G1', 'G4', 'G5'], 6: ['G1', 'G4', 'G5'], 7: ['G1', 'G4', 'G5'], 8: ['G1', 'G4', 'G5'], 9: ['G5', 'R2', 'R3', 'R4', 'R5'], 10: ['G5', 'R2', 'R3', 'R4', 'R5'], 11: ['G5', 'R2', 'R3', 'R4', 'R5'], 12: ['G5', 'R2', 'R3', 'R4', 'R5'] },
+  ew: { 1: [], 2: [], 3: ['C1'], 4: [], 5: ['G1', 'G4', 'G5'], 6: ['G1', 'G4', 'G5'], 7: ['G1', 'G4', 'G5'], 8: ['G1', 'G4', 'G5'], 9: ['G5', 'R2', 'R3', 'R4', 'R5'], 10: ['G5', 'R2', 'R3', 'R4', 'R5'], 11: ['G5', 'R2', 'R3', 'R4', 'R5'], 12: ['G5', 'R2', 'R3', 'R4', 'R5'], 13: ['G5', 'R3'], 14: ['G5', 'R3'], 15: ['G5', 'R3'], 16: ['G5', 'R3'] },
+  we: { 1: [], 2: [], 3: [], 4: [], 5: ['G1', 'G4', 'G5'], 6: ['G1', 'G4', 'G5'], 7: ['G1', 'G4', 'G5'], 8: ['G1', 'G4', 'G5'], 9: ['G5', 'R2', 'R3', 'R4', 'R5'], 10: ['G5', 'R2', 'R3', 'R4', 'R5'], 11: ['G5', 'R2', 'R3', 'R4', 'R5'], 12: ['G5', 'R2', 'R3', 'R4', 'R5'], 13: ['G5', 'R3'], 14: ['G5', 'R3'], 15: ['G5', 'R3'], 16: ['G5', 'R3'] },
 });
 
 // ---- The deal (pure, memoised by (runSeed, stage)). ----
@@ -198,13 +210,102 @@ export function dealOf(runSeed, stage) {
   deals.set(key, deal);
   return deal;
 }
+// ---- 4.0.0 풍차 언덕: burrow moves (pure, memoised by (runSeed, stage)). ----
+// MOVES[stage]: the local waves (1-based) before which one open road's burrow moves to its other site. A move happens between waves only: the sim
+// holds the countdown until the field is clear (sim/forest.js, as the endless forest's change), and the forecast tells it one wave ahead.
+export const MOVES = Object.freeze({ 13: Object.freeze([4]), 14: Object.freeze([3, 5]), 15: Object.freeze([3, 5]), 16: Object.freeze([3]) });
+// The two sites of each road that can move: of act 4's legal heads only the east road's (NE, NEb: 13.0 m apart) and the south road's (S, Ss:
+// exactly 12.0 m) mouths are 12 m or more apart (NW-NWb 8.1 m, SW-SWb 7.0 m), so only those two roads move.
+const TOGGLE = Object.freeze({ NE: 'NEb', NEb: 'NE', S: 'Ss', Ss: 'S' });
+export const MOVE_GAP = 12;
+const mouthGap = (a, b) => Math.hypot(MOUTH.get(a).x - MOUTH.get(b).x, MOUTH.get(a).z - MOUTH.get(b).z);
+export const sameList = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]);
+// A move of logical road `road` from `heads` (slot → head) at `stage`, or null: its head toggles to the road's other site, the mouth shifts at least
+// MOVE_GAP m (S-Ss is exactly 12.0: compared with a hair's slack), and the new heads are a legal deal of the stage (the written list, whose own
+// object is returned, so a move board's heads are frozen and shared).
+function moveOf(order, stage, heads, road) {
+  const slot = SLOTS.find(sl => heads[sl] && HEAD_ROAD[heads[sl]] === road), to = slot ? TOGGLE[heads[slot]] : null;
+  if (!to || mouthGap(heads[slot], to) < MOVE_GAP - 1e-6) return null;
+  const next = SPRING_LEGAL[order][stage]?.find(h => SLOTS.every(sl => h[sl] === (sl === slot ? to : heads[sl])));
+  return next ? { road, from: heads[slot], to, heads: next } : null;
+}
+// The moves of a stage from the deal `heads` on board `order`, the first trying road `first` ('E' or 'S'): [{wave, road, from, to, heads}] in wave
+// order, each `heads` the board from that wave on. The first takes `first`, the other road when that toggle is not legal; a second takes the road
+// the first did not, or toggles the first back. Throws when no move is legal (validate-data runs every legal deal and both first roads).
+export function movesFrom(order, stage, heads, first) {
+  const out = [], other = road => road === 'E' ? 'S' : 'E';
+  for (const wave of MOVES[stage] ?? []) {
+    const done = out[0]?.road, tries = done ? [other(done), done] : [first, other(first)];
+    const step = tries.map(road => moveOf(order, stage, heads, road)).find(Boolean);
+    if (!step) throw Error('noMove');
+    heads = step.heads;
+    out.push(Object.freeze({ wave, ...step }));
+  }
+  return Object.freeze(out);
+}
+const movesMemo = new Map();
+// The burrow moves of stage `stage` of run seed `runSeed` (movesFrom on its deal; the first road by mix(runSeed, stage, SPRING_SALT.move)).
+// [] for a stage without MOVES.
+export function movesOf(runSeed, stage) {
+  const key = (runSeed >>> 0) + ':' + stage;
+  let out = movesMemo.get(key);
+  if (!out) {
+    const deal = MOVES[stage] ? dealOf(runSeed, stage) : null;
+    out = deal ? movesFrom(deal.order, stage, deal.heads, mix(runSeed, stage, SPRING_SALT.move) < 0.5 ? 'E' : 'S') : Object.freeze([]);
+    movesMemo.set(key, out);
+  }
+  return out;
+}
+// How many of the stage's moves have happened by local wave `wave` (1-based).
+const stepAt = (runSeed, stage, wave) => movesOf(runSeed, stage).filter(m => m.wave <= wave).length;
+const boards = new Map();
+// The board live in local wave `wave` (1-based) of a stage: dealOf's with every move of a wave up to it applied ({order, heads, openPaths, resting,
+// step}, `step` the moves applied). dealOf's own object before the first move and on a stage without moves. Memoised, frozen.
+export function dealAt(runSeed, stage, wave = 1) {
+  const step = MOVES[stage] ? stepAt(runSeed, stage, wave) : 0;
+  if (!step) return dealOf(runSeed, stage);
+  const key = (runSeed >>> 0) + ':' + stage + ':' + step;
+  let board = boards.get(key);
+  if (!board) {
+    const order = dealOf(runSeed, stage).order, heads = movesOf(runSeed, stage)[step - 1].heads;
+    board = Object.freeze({ order, heads, openPaths: Object.freeze(SLOTS.filter(slot => heads[slot]).map(slot => heads[slot])),
+      resting: Object.freeze(restingOf(order, stage, heads)), step });
+    boards.set(key, board);
+  }
+  return board;
+}
+// The board of a stage whose open heads are `openPaths` (a state's s.openPaths): the latest of its boards that opens exactly them, else its first.
+// The UI derives the live board from the state with it (the sim keeps c.springWave; nothing about a move is saved). A second move that takes the
+// first road back opens the deal's heads again: that names the later board, with the same heads, so the same resting sites and levels.
+export function boardOfPaths(runSeed, stage, openPaths) {
+  const moves = MOVES[stage] ? movesOf(runSeed, stage) : [];
+  for (let i = moves.length; i > 0; i--) {
+    const board = dealAt(runSeed, stage, moves[i - 1].wave);
+    if (sameList(board.openPaths, openPaths)) return board;
+  }
+  return dealOf(runSeed, stage);
+}
+// The last board of a stage (the one its finale is played on: what the next stage's deal line and new roads compare with).
+export const lastBoard = (runSeed, stage) => dealAt(runSeed, stage, Infinity);
+
 // 3.9.0: the opening slot a dealt head walks (`heads`: a deal's slot → head), or null. 2부 grows its burrows by slot (data/burrows.js grownAt,
 // burrowLevel read with it): the twin lanes, the briefing's growth line and the burrow's look.
 export const slotOfHead = (heads, id) => SLOTS.find(slot => heads[slot] === id) ?? null;
-// The heads open at any stage up to `stage` (the abandoned spurs that get saplings: view/forest.js).
-export function dugOf(runSeed, stage) {
+// 4.0.0: the opening slot head `id` walks on any board of stage `stage` (its deal or a board after one of its burrow moves: a move keeps the slot),
+// or null. The burrow readers (ui/world.js, ui/forecast.js, ui/briefing.js, view/roads.js, view/index.js) ask with it, so a moved burrow keeps its level.
+export function slotOnStage(runSeed, stage, id) {
+  const slot = slotOfHead(dealOf(runSeed, stage).heads, id);
+  if (slot || !MOVES[stage]) return slot;
+  return SLOTS.find(sl => movesOf(runSeed, stage).some(m => m.to === id && m.heads[sl] === id)) ?? null;
+}
+// The heads open at any stage up to `stage` (the abandoned spurs that get saplings: view/forest.js). 4.0.0: every board of the earlier stages, and
+// of this one the first `step + 1` (its moves so far).
+export function dugOf(runSeed, stage, step = 0) {
   const out = new Set();
-  for (let st = 1; st <= stage; st++) for (const id of dealOf(runSeed, st).openPaths) out.add(id);
+  for (let st = 1; st <= stage; st++) {
+    for (const id of dealOf(runSeed, st).openPaths) out.add(id);
+    for (const m of MOVES[st] ? movesOf(runSeed, st).slice(0, st < stage ? Infinity : step) : []) out.add(m.to);
+  }
   return out;
 }
 
@@ -226,11 +327,12 @@ export function dealtWave(wave, heads) {
 }
 
 // The ForestView layout of a stage (view/forest.js), in forestLayout's shape: `k` the stage, `open` the dealt heads, `bases` their logical roads,
-// `clearings` the woods open by the stage, `dug` every head dealt so far.
-export function springLayout(runSeed, stage) {
-  const deal = dealOf(runSeed, stage), map = SPRING_MAPS[deal.order];
+// `clearings` the woods open by the stage, `dug` every head dealt so far. 4.0.0: `step`, the stage's moves made (its board after them).
+export function springLayout(runSeed, stage, step = 0) {
+  const moves = MOVES[stage] ? movesOf(runSeed, stage) : [], deal = step > 0 && moves.length ? dealAt(runSeed, stage, moves[Math.min(step, moves.length) - 1].wave)
+    : dealOf(runSeed, stage), map = SPRING_MAPS[deal.order];
   return { k: stage, epoch: 0, open: [...deal.openPaths], bases: deal.openPaths.map(id => HEAD_ROAD[id]), resting: deal.resting,
-    clearings: map.regions.filter(r => r.id && r.chapter <= stage).map(r => r.id), dug: dugOf(runSeed, stage) };
+    clearings: map.regions.filter(r => r.id && r.chapter <= stage).map(r => r.id), dug: dugOf(runSeed, stage, deal.step ?? 0) };
 }
 
 // ---- The thaw stream (SEQUEL F2, F4): one polyline (or up to three) in world metres across the story ground. (a) owns the points after P. ----

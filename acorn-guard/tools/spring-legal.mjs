@@ -2,8 +2,9 @@
 // tests/spring-deal.test.mjs holds the written tables equal to it. Pure: it reads the boards and the act tables only.
 import { SPRING_MAPS, SLOTS, SLOT_ROAD, ACT_HEADS, ACT_NEW_HEADS, ACT_FIRST, HEAD_ROAD, actOfStage, headLength, restingOf, unreachedOf } from '../src/data/spring/layout.js';
 
-// 3.9.0: stages 1-12 (CAMPAIGNS.spring.built; tests/spring-deal.test.mjs holds the two equal). Act 4 (13-16) comes with its heads.
-export const BUILT_STAGES = Array.from({ length: 12 }, (_, i) => i + 1);
+// 3.9.0: stages 1-12 (CAMPAIGNS.spring.built; tests/spring-deal.test.mjs holds the two equal). 4.0.0 풍차 언덕: all sixteen. A burrow move's board
+// (layout.js movesOf) is itself one of its stage's legal combinations, so the resting union below already holds its sites (validate-data checks).
+export const BUILT_STAGES = Array.from({ length: 16 }, (_, i) => i + 1);
 const MOUTH_GAP = 6;
 const median = list => {
   const v = [...list].sort((a, b) => a - b), m = v.length >> 1;

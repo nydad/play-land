@@ -42,7 +42,8 @@ export const NEIGHBOURS = Object.freeze({ N: Object.freeze(['NW', 'NE']), E: Obj
 
 // The schedule and its knobs.
 //   from        the first wave the forest changes at (the 솔숲 opening); `period` waves later the next change, and so on.
-//   salt        the mix() salts: a new road's starting site, a three-site road's step, a file's spill roll and side, a grove's toggle.
+//   salt        the mix() salts: a new road's starting site, a three-site road's step, a file's spill roll and side, a grove's toggle; 4.0.0
+//               reserves `extra`, the road an extra burrow move of the 풍차 언덕 zone takes (track b).
 //   spill       the chance an ordinary file of a story road walks out of a new road instead, by how many new roads are open (0-4).
 //   breather    seconds the countdown before a changed wave gets on top of the chapter's (a move, an opening): time to look at the new map.
 //   maxWait     seconds the change waits for the field to clear after the last spawn before it happens anyway (sim/index.js).
@@ -50,7 +51,7 @@ export const NEIGHBOURS = Object.freeze({ N: Object.freeze(['NW', 'NE']), E: Obj
 //   escortPhase the stagger phase of a new road's escort pair (the story roads use BURROW_GROWTH.stage), so pairs leave burrows apart.
 export const FOREST = Object.freeze({
   from: 25, period: 6,
-  salt: Object.freeze({ site: 0x51e5, step: 0x57e9, spill: 0x5b11, side: 0x5b12, grove: 0x5b13 }),
+  salt: Object.freeze({ site: 0x51e5, step: 0x57e9, spill: 0x5b11, side: 0x5b12, grove: 0x5b13, extra: 0x5b14 }),
   spill: Object.freeze([0, 0.15, 0.25, 0.32, 0.38]),
   breather: Object.freeze({ move: 12, open: 20 }),
   maxWait: 60, warnAhead: 2,

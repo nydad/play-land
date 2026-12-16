@@ -78,33 +78,42 @@ const WINTER = [...new Set([...CHAPTERS.flatMap(ch => [ch.name, ch.intro, ch.cle
   .filter(text => typeof text === 'string' && text))];
 const winterIn = text => [...WINTER.filter(line => text.includes(line)), ...(/겨울/.test(text) ? ['겨울'] : [])];
 
-test('3.8.0 a 2부 briefing and result say nothing of 1부: every built stage on both boards (3.9.0: 1-12, the teaser after 12)', t => {
+// 4.0.0: every built stage (1-16; no teaser, the run never waits) and no '대왕 곰' (1부's bear) in any of them. Stage 16 is track (a)'s (봄곰 and
+// the finale): todo until then.
+const BEAR = '대왕 곰';
+test('3.8.0 a 2부 briefing and result say nothing of 1부: every built stage on both boards (4.0.0: 1-15; 16 below)', t => {
+  saysNoWinter(t, 1, BUILT - 1);
+});
+test('4.0.0 stage 16\'s briefing and result say nothing of 1부 (track (a) writes 봄곰)', { todo: 'track (a): stage 16 still walks the stand-in 대왕 곰' }, t => {
+  saysNoWinter(t, BUILT, BUILT);
+});
+function saysNoWinter(t, from, to) {
   setupDom(t);
   for (const order of ['ew', 'we']) {
     let seed = 1;
     while (orderOf(seed) !== order) seed++;
-    for (let st = 1; st <= BUILT; st++) {
+    for (let st = from; st <= to; st++) {
       const sim = springAt(seed, st), s = sim.state;
       assert.equal(s.phase, 'chapterIntro');
       const brief = screensFor(sim).overlay, said = words(brief);
       assert.ok(said.includes(SPRING_TEXT.head(st, sim.rules.data.CHAPTERS[st - 1].name)), order + ' ' + st + ': the 2부 head');
       assert.deepEqual(winterIn(said), [], order + ' ' + st + ' briefing');
+      assert.ok(!said.includes(BEAR), order + ' ' + st + ' briefing names no 대왕 곰');
       s.phase = 'chapterClear';
-      if (st === BUILT) s.run.waitFor = BUILT + 1;
       const { screens, overlay } = screensFor(sim);
       // 3.9.0: with a card picked, as a played stage has: a stage past 8 once read as 1부's late stage and named its winter supply.
       screens.chapterClear({ chapter: st, time: 200, stats: { kills: 300, leaks: 0, collected: 0, dmgDealt: 1, picks: [PERKS[0].id], mvp: null }, hero: { from: 1, to: 2 } });
       screens.sync(s, .1); screens.sync(s, 4);   // a stage that gives gear celebrates for 3 s
       const result = words(overlay);
       assert.ok(result.includes(sim.rules.data.CHAPTERS[st - 1].clear), order + ' ' + st + ': its own clear line');
-      if (st === BUILT) assert.ok(result.includes(SPRING_TEXT.teaser[0]) && !result.includes('다음 스테이지로'), 'the waiting run ends on the teaser');
+      assert.ok(!result.includes(BEAR), order + ' ' + st + ' result names no 대왕 곰');
       const gear = sim.rules.data.CHAPTERS[st - 1].gear;
       if (gear) assert.ok(result.includes(SPRING_TEXT.gear[gear].split(' · ')[1]) && result.includes(SPRING_TEXT.gearNext[gear]), order + ' ' + st + ': its gear');
       assert.deepEqual(winterIn(result), [], order + ' ' + st + ' result');
       if (!gear) assert.equal(overlay.querySelector('.ag-gain'), undefined, order + ' ' + st + ': no 1부 gain line');
     }
   }
-});
+}
 
 // 3.9.0 솔숲: stages 5 and 9 open on the forest gift (rules.gifts), the first 2부 card picks a player meets: its sheet and its HUD chip say the
 // forest gift, never 1부's winter supply.
@@ -150,20 +159,20 @@ test('3.8.0 a 2부 record from this build shows as the furthest stage cleared, w
 });
 
 // 3.9.0: the save a player holds when act 3 ends (tools/spring-boards.mjs --wait --seed=1 on the 3.9.0 tree, never re-recorded): stage 12
-// cleared, waiting for 13. 3.9.0 loads it onto the waiting screen and the title shows the waiting label; M4's continuity test resumes it into 13.
-test('3.9.0 the stage-13 fixture loads as a waiting run and the title says 봄숲 13 opens in the next update', t => {
+// cleared, waiting for 13. 3.9.0 loaded it onto the waiting screen; 4.0.0 builds 13, so the title offers to resume it at stage 13 (the continuity
+// test plays it: tests/spring-continuity.test.mjs).
+test('4.0.0 the stage-13 fixture is no longer waiting: the title resumes it at 봄숲 13', t => {
   const save = JSON.parse(readFileSync(new URL('./_fixtures/spring-s13-from-390.json', import.meta.url), 'utf8'));
   assert.deepEqual([save.run.campaign, save.run.waitFor, save.checkpoints.wave.chapter, save.checkpoints.wave.cleared], ['spring', 13, 12, 12]);
-  assert.equal(BUILT, 12);
+  assert.ok(BUILT >= 13);
   const sim = createSim({ save: structuredClone(save), runId: 'aa00000000000013', manualUpgrade: true, holdIntro: false, nearTowers: true, autoBuild: false });
-  assert.deepEqual([sim.state.phase, sim.state.chapter, sim.state.run.waitFor], ['chapterClear', 12, 13]);
-  assert.equal(sim.cmd({ type: 'nextChapter' }).reason, 'notBuilt');
+  assert.deepEqual([sim.state.chapter, sim.state.run.waitFor], [13, undefined]);
   setupDom(t, { 'acorn-guard-spring-v1': JSON.stringify(save) });
   const host = Object.assign(new EventTarget(), { document: new EventTarget(), localStorage: globalThis.localStorage, navigator: {} });
   const slot = springSlot(createSaveStore({ host, toast() {}, titleVisible: () => true, presentNotice: () => true }).readEntry('spring'));
-  assert.deepEqual(slot, { waiting: true, next: 13 });
+  assert.deepEqual(slot, { stage: 13, waveIndex: 0 });
   const { screens, overlay } = screensFor(sim);
   screens.showTitle({ spring: slot });
-  assert.ok(overlay.querySelector('.ag-spring-wait'), 'the waiting box');
-  assert.equal(words(overlay.querySelector('.ag-spring-label')), '봄숲 13은 다음 업데이트에서 열려요');
+  assert.ok(!overlay.querySelector('.ag-spring-wait'), 'no waiting box');
+  assert.ok(words(overlay).includes(SPRING_TEXT.resume(13)), 'the resume button names 봄숲 13');
 });

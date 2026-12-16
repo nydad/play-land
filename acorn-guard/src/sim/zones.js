@@ -318,7 +318,9 @@ export function bushOf(table, e) {
   for (let i = 0; i < list.length; i += 3) if (e.d >= list[i] && e.d <= list[i + 1]) return list[i + 2];
   return -1;
 }
-export const STORY_ZONES = Object.freeze({ shallows: storyShallows, resin: storyResin, flower: storyFlowers });
+// 4.0.0: 풍차 언덕 has no spots (its ground is its burrow moves: data/spring/layout.js MOVES); the gathering ground of stage 16 is track (a)'s
+// (storyGathering; a stub with none until then).
+export const STORY_ZONES = Object.freeze({ shallows: storyShallows, resin: storyResin, flower: storyFlowers, windmill: () => null, gathering: () => null });
 // Is the point d m along road `pathId` in resin? `table` is resinAt's, read once a tick.
 export function resinOn(table, pathId, d) {
   const list = table?.byPath.get(pathId);

@@ -14,7 +14,8 @@
 //            none on the trunk, at the candidate nearest the stream (`prefer`), else a puddle at the group's middle
 //   marks    instances the zones layer draws at most (view/zones.js)
 //   salt     the mix() salt of the spot picks. 3.9.0 reserves (tests/data.test.mjs holds every salt distinct): resinStory a 2부 stage's resin
-//            spots (track a), flowerStory a 2부 stage's bushes, flowerBeat a bush's first release, flowerSpots the endless 꽃밭's bushes (track b)
+//            spots (track a), flowerStory a 2부 stage's bushes, flowerBeat a bush's first release, flowerSpots the endless 꽃밭's bushes (track b).
+//            4.0.0 reserves: overlap the year-3 forests' half tables (track b), gather stage 16's gathering ground's extra placements (track a)
 export const ZONE = Object.freeze({
   resin: Object.freeze({ r: 2.0, slow: 0.30, refresh: 0.2, fireMul: 2, aimShare: 0.6 }),
   place: Object.freeze({ reach: 4.5, gap: 10, mouthGap: 6, doorGap: 6 }),
@@ -26,5 +27,5 @@ export const ZONE = Object.freeze({
     flower: Object.freeze({ kind: 'flower', perRoad: 1, trunk: 0 }),
     brook: Object.freeze({ kind: 'shallows', perRoad: 1, trunk: 0, prefer: 'stream' }) }),
   marks: 12,
-  salt: Object.freeze({ spots: 0xd3e5, resinStory: 0xd5a3, flowerStory: 0xd6b1, flowerBeat: 0xd6c7, flowerSpots: 0xd6d5 }),
+  salt: Object.freeze({ spots: 0xd3e5, resinStory: 0xd5a3, flowerStory: 0xd6b1, flowerBeat: 0xd6c7, flowerSpots: 0xd6d5, overlap: 0xd8a1, gather: 0xd8b3 }),
 });

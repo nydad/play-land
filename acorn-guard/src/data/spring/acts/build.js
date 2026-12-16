@@ -13,6 +13,8 @@
 //   spec.escorts    true: the burrows' growth escorts (data/burrows.js growthEscorts, read by opening slot) join every wave
 //   spec.friendFrom 3.9.0 stage → the first wave (1-based) the friend comes in; the waves before it have none and their 1부 files keep the friend's
 //                   share too (act 1 has none: every wave has its friend)
+//   spec.friendBy   4.0.0 stage → [the friend species of each wave (index 0 = wave 1)]: that wave's friend instead of spec.friend (a missing entry
+//                   keeps spec.friend; friendFrom still holds). The bands count every one of them as the friend (act 1 has none)
 import { STANDIN, SPRING_STRENGTH } from '../standin.js';
 import { ENEMIES, TIERS, tierOf } from '../../enemies.js';
 import { VISITORS } from '../../visitors.js';
@@ -20,6 +22,9 @@ import { growthEscorts } from '../../burrows.js';
 import { SLOTS } from '../layout.js';
 
 const isLeader = g => !!ENEMIES[g.enemy].boss;
+// The friend of wave i (0-based) of a stage (spec.friendBy, else the act's own), and whether a species is one of the stage's friends.
+const friendOf = (spec, stage, i) => spec.friendBy?.[stage]?.[i] ?? spec.friend;
+const isFriend = (spec, stage, id) => id === spec.friend || !!spec.friendBy?.[stage]?.includes(id);
 export const bodyHp = (type, stage) => ENEMIES[type].hp * TIERS[tierOf(type, SPRING_STRENGTH[stage - 1])].hp;
 const groupHp = (g, stage) => g.count * bodyHp(g.enemy, stage);
 const waveHp = (w, stage) => w.groups.reduce((n, g) => n + (isLeader(g) || g.escort ? 0 : groupHp(g, stage)), 0);
@@ -50,13 +55,13 @@ function scale(files, keep) {
 export function mixWave(spec, stage, i, wave, extra = 0) {
   const M = spec.mix, open = SLOTS.slice(0, stage), files = wave.groups.filter(g => !isLeader(g)), leaders = wave.groups.filter(isLeader);
   const H = files.reduce((n, g) => n + groupHp(g, stage), 0), guests = spec.guests(stage, i + 1), squad = spec.squads?.includes(stage);
-  const delays = files.map(g => g.delay), friendly = i >= friendFirst(spec, stage);
+  const delays = files.map(g => g.delay), friendly = i >= friendFirst(spec, stage), friend = friendOf(spec, stage, i);
   let slot = 0, at = 0;
   const add = (enemy, count, interval) => ({ enemy, path: open[slot++ % open.length], count, interval, delay: delays[at++ % delays.length], elite: false });
   const out = scale(files, friendly ? M.keep : M.keep + M.friend);
-  const friends = friendly ? Math.max(1, Math.round(M.friend * H / bodyHp(spec.friend, stage)) + extra) : 0;
+  const friends = friendly ? Math.max(1, Math.round(M.friend * H / bodyHp(friend, stage)) + extra) : 0;
   const sizes = !friends ? [] : squad ? squads(friends, M.squad) : split(friends, Math.ceil(friends / M.file));
-  for (const n of sizes) out.push(add(spec.friend, n, squad ? M.squadGap : M.interval));
+  for (const n of sizes) out.push(add(friend, n, squad ? M.squadGap : M.interval));
   for (const id of guests) {
     const share = typeof M.guests === 'number' ? M.guests / guests.length : M.guests[id] ?? 0;
     const { size: [, most], interval } = VISITORS.species[id], n = Math.round(share * H / bodyHp(id, stage));
@@ -69,7 +74,7 @@ export function composition(spec, stage, waves) {
   const t = { keep: 0, friend: 0, guests: 0, bodies: 0, friendBodies: 0 };
   for (const w of waves) for (const g of w.groups) {
     if (isLeader(g) || g.escort) continue;
-    const hp = groupHp(g, stage), kind = g.enemy === spec.friend ? 'friend' : VISITORS.species[g.enemy] ? 'guests' : 'keep';
+    const hp = groupHp(g, stage), kind = isFriend(spec, stage, g.enemy) ? 'friend' : VISITORS.species[g.enemy] ? 'guests' : 'keep';
     t[kind] += hp; t.bodies += g.count;
     if (kind === 'friend') t.friendBodies += g.count;
   }

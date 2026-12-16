@@ -1,0 +1,9 @@
+node_modules/
+dist/
+artifact/
+test-results/
+*.log
+.DS_Store
+shots/
+.cache/
+.firebase/

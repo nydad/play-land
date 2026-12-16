@@ -13,6 +13,8 @@ import { actTitle } from '../src/data/late.js';
 import { SPRING_TEXT } from '../src/data/text.js';
 import { batchim } from '../src/data/units.js';
 import { orderOf, CAMPAIGNS } from '../src/data/campaigns.js';
+import { readFileSync } from 'node:fs';
+import { createSaveStore, springSlot } from '../src/game/save.js';
 const BUILT = CAMPAIGNS.spring.built;
 
 // The plain DOM the screens build (tests/ui.test.mjs's, with the record table's rows).
@@ -124,4 +126,23 @@ test('3.8.0 a 2부 record from this build shows as the furthest stage cleared, w
   const spring = rows.filter(r => r[0]?.startsWith(SPRING_TEXT.record));
   assert.deepEqual(spring, [[SPRING_TEXT.record, SPRING_TEXT.recordBest(4)]]);
   assert.ok(!rows.some(r => r.slice(1).some(cell => /\d+:\d\d/.test(cell))), 'no time in any row');
+});
+
+// 3.9.0: the save a player holds when act 3 ends (tools/spring-boards.mjs --wait --seed=1 on the 3.9.0 tree, never re-recorded): stage 12
+// cleared, waiting for 13. 3.9.0 loads it onto the waiting screen and the title shows the waiting label; M4's continuity test resumes it into 13.
+test('3.9.0 the stage-13 fixture loads as a waiting run and the title says 봄숲 13 opens in the next update', t => {
+  const save = JSON.parse(readFileSync(new URL('./_fixtures/spring-s13-from-390.json', import.meta.url), 'utf8'));
+  assert.deepEqual([save.run.campaign, save.run.waitFor, save.checkpoints.wave.chapter, save.checkpoints.wave.cleared], ['spring', 13, 12, 12]);
+  assert.equal(BUILT, 12);
+  const sim = createSim({ save: structuredClone(save), runId: 'aa00000000000013', manualUpgrade: true, holdIntro: false, nearTowers: true, autoBuild: false });
+  assert.deepEqual([sim.state.phase, sim.state.chapter, sim.state.run.waitFor], ['chapterClear', 12, 13]);
+  assert.equal(sim.cmd({ type: 'nextChapter' }).reason, 'notBuilt');
+  setupDom(t, { 'acorn-guard-spring-v1': JSON.stringify(save) });
+  const host = Object.assign(new EventTarget(), { document: new EventTarget(), localStorage: globalThis.localStorage, navigator: {} });
+  const slot = springSlot(createSaveStore({ host, toast() {}, titleVisible: () => true, presentNotice: () => true }).readEntry('spring'));
+  assert.deepEqual(slot, { waiting: true, next: 13 });
+  const { screens, overlay } = screensFor(sim);
+  screens.showTitle({ spring: slot });
+  assert.ok(overlay.querySelector('.ag-spring-wait'), 'the waiting box');
+  assert.equal(words(overlay.querySelector('.ag-spring-label')), '봄숲 13은 다음 업데이트에서 열려요');
 });

@@ -33,11 +33,12 @@ export const supplyOffer=s=>rulesOf(s).gifts?.stages ? s.mode==='story' && rules
   supplyStage(s,CHAPTERS.length);
 // 3.2.0: the HUD's waiting-card chip (null: nothing waits or the offer is up). While a wave runs it is a button (pickable): a tap sends
 // openPerks. At a quiet phase the offer comes by itself and the chip only says it waits. 3.6.0: the endless forest's gift (sim/hunt.js) says so.
+// 3.9.0 솔숲: 2부's forest gift (stages 5 and 9) says its own name, not 1부's winter supply.
 export function cardWaitLine(s) {
   const pending=s.perks.pending;
   if(!(pending>0) || s.perks.offer) return null;
   const pickable=s.phase==='wave';
-  return {pickable,text:(supplyOffer(s) ? '겨울 보급' : giftWaiting(s) ? HUNT.chip : '카드 '+pending+'장')+(pickable ? ' 고르기' : ' 대기')};
+  return {pickable,text:(supplyOffer(s) ? (rulesOf(s).gifts?.stages ? '숲 선물' : '겨울 보급') : giftWaiting(s) ? HUNT.chip : '카드 '+pending+'장')+(pickable ? ' 고르기' : ' 대기')};
 }
 
 export function stageProgress(s) {
@@ -637,7 +638,8 @@ export function makeScreens(overlay, game, api) {
     const early=()=>midWave && performance.now()-opened<doubleTap;
     // 3.6.0 숲의 선물: the endless forest's milestone hand (sim/perks.js offer: gift is its wave) has a keystone too.
     const gift=offer.gift;
-    open('perk',gift?HUNT.sheet:supply?'겨울 보급이 왔어요':'수비 카드 한 장을 골라요');offerId=offer.id;
+    // 3.9.0 솔숲: 2부's forest gift titles its sheet as its briefing line does (data/text.js SPRING_TEXT.forestGift).
+    open('perk',gift?HUNT.sheet:supply?(rulesOf(s).gifts?.stages ? SPRING_TEXT.forestGift.split(' · ')[0] : '겨울 보급이 왔어요'):'수비 카드 한 장을 골라요');offerId=offer.id;
     // 3.2.0: a card picked while a wave runs (the HUD's card button): the fight waits behind the sheet.
     const note=gift ? HUNT.sheetNote(gift) : supply ? '카드 한 장을 골라요' : midWave ? '싸움은 잠깐 멈춰 있어요' : '';
     if(note) panel.querySelector('.ag-heading').append(el('small','ag-supply',note));

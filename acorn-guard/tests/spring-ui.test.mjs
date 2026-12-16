@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../src/sim/index.js';
 import { nextChapter } from '../src/sim/waves.js';
-import { makeScreens } from '../src/ui/screens.js';
+import { makeScreens, cardWaitLine } from '../src/ui/screens.js';
+import { PERKS } from '../src/data/perks.js';
 import { matchup } from '../src/ui/briefing.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { ENEMIES } from '../src/data/enemies.js';
@@ -100,6 +101,24 @@ test('3.8.0 a 2부 briefing and result say nothing of 1부: every built stage on
       if (gear) assert.ok(result.includes(SPRING_TEXT.gear[gear].split(' · ')[1]) && result.includes(SPRING_TEXT.gearNext[gear]), order + ' ' + st + ': its gear');
       assert.deepEqual(winterIn(result), [], order + ' ' + st + ' result');
     }
+  }
+});
+
+// 3.9.0 솔숲: stages 5 and 9 open on the forest gift (rules.gifts), the first 2부 card picks a player meets: its sheet and its HUD chip say the
+// forest gift, never 1부's winter supply.
+test('3.9.0 the forest gift at stages 5 and 9: its card sheet and its waiting chip say 숲 선물, not 겨울 보급', t => {
+  setupDom(t);
+  for (const st of [5, 9]) {
+    const sim = springAt(1, st), s = sim.state;
+    assert.ok(s.perks.pending > 0, st + ': the gift is due at the opening');   // springAt skips stage 5's pick, so stage 9 holds two
+    assert.deepEqual(cardWaitLine({ ...s, perks: { ...s.perks, offer: null } }), { pickable: false, text: '숲 선물 대기' });
+    assert.deepEqual(cardWaitLine({ ...s, phase: 'wave', perks: { ...s.perks, offer: null } }), { pickable: true, text: '숲 선물 고르기' });
+    s.phase = 'perk';
+    s.perks.offer = { id: 9, cards: PERKS.slice(0, 3).map(p => ({ id: p.id, name: p.name, desc: p.desc, rarity: p.rarity, owned: 0, max: 3 })) };
+    const said = screensFor(sim).overlay;
+    assert.equal(said.querySelector('.ag-heading').textContent, SPRING_TEXT.forestGift.split(' · ')[0], st + ': the sheet title');
+    assert.equal(said.querySelector('.ag-supply').textContent, SPRING_TEXT.forestGift.split(' · ')[1]);
+    assert.deepEqual(winterIn(words(said)), [], st + ' sheet');
   }
 });
 

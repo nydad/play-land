@@ -193,11 +193,9 @@ export function makeScreens(overlay, game, api) {
       panel.append(box);
     } else {
       const go=goButton(spring ? SPRING_TEXT.resume(spring.stage) : SPRING_TEXT.start,spring ? ()=>menu({action:'spring',resume:true}) : springStart);
-      go.dataset.initial='';
-      if(spring) {
-        const row=el('div','ag-title-row');
-        row.append(go,button(SPRING_TEXT.restart,()=>newRun('spring'),'ag-secondary ag-spring-again'));panel.append(row);
-      } else panel.append(go);
+      go.dataset.initial='';panel.append(go);
+      // A resumable run keeps its big button whole; the small 처음부터 다시 sits under it.
+      if(spring) panel.append(button(SPRING_TEXT.restart,()=>newRun('spring'),'ag-secondary ag-spring-again'));
     }
     const forest=titleData?.endless;
     if(forest?.unlocked) endlessButtons(forest.save,title,true);

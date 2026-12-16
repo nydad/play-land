@@ -3,6 +3,8 @@ import { roadGuide } from './framing.js';
 import { Layers, place, pose } from './instances.js';
 import { roadLegs, sampleRoute } from '../sim/world.js';
 import { BURROW_GROWTH, burrowLevel } from '../data/burrows.js';
+import { rulesOf } from '../data/campaigns.js';
+import { dealOf, slotOfHead } from '../data/spring/layout.js';
 import { LEVEL_MARKS, eyeFlash } from '../data/burrow-looks.js';
 import { ROAD_TINTS, SHARED_TINT, roadsInPlay } from '../data/road-cues.js';
 export const CHEVRON_RUN = 10.5;
@@ -176,6 +178,7 @@ export class RoadCues {
     this.guide = guide + ((roadGuide(s) ? 1 : 0) - guide) * k;
     if (this.guide < 0.02) this.guide = 0;
     this.terrain.guide = this.guide;
+    const rules = rulesOf(s), deal = rules.deal && s.chapter <= rules.built ? dealOf(s.run.seed, s.chapter) : null;
     for (const route of this.routes.values()) {
       if (route.air) continue;
       const on = (this.forecast.has(route.id) || this.live.has(route.id)) && s.openPaths.includes(route.id);
@@ -185,7 +188,8 @@ export class RoadCues {
       this.levels.set(route.id, level);
       const tint=ROAD_TINTS[route.id] ?? SHARED_TINT;
       // 3.4.0: every burrow site of the endless forest wears 3.3.0 endless's level-2 twin mouths (terrain's burrow pool), new roads' included.
-      const lvl=!s.openPaths.includes(route.id) ? 1 : this.terrain.forest ? 2 : burrowLevel(route.id,s.chapter);
+      // 3.9.0 솔숲: a 2부 board's burrows grow by opening slot, as its twin lanes do (sim/waves.js).
+      const lvl=!s.openPaths.includes(route.id) ? 1 : deal ? burrowLevel(slotOfHead(deal.heads,route.id),s.chapter) : this.terrain.forest ? 2 : burrowLevel(route.id,s.chapter);
       if (lvl>=2) {
         this.grownBurrow(route,tint,level,t,size,lvl);
         if (lvl>=3) this.levelFx(route,lvl,tint,t,dt,frustum);

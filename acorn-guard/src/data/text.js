@@ -249,6 +249,13 @@ export const OTTER_TEXT = Object.freeze({
   exit: '수달 대장이 배가 불렀어요 · 물장화를 두고 가요',
   shallows: '여울',
 });
+// 3.9.0 솔숲 (2부 act 2): the 독수리 대장's words. Its first finale break of a run (ui/index.js phaseBreak: it does not dive, so the otter's second
+// line is not its) and the stage-8 finale's exit; GEAR_EXIT is the exit line by the gear a stage row leaves (row.gear).
+export const EAGLE_TEXT = Object.freeze({
+  firstBreak: Object.freeze(['한 칸 깼어요!', '도토리 비가 와요 · 멈춘 초소도 깨어나요']),
+  exit: '독수리 대장이 배가 불렀어요 · 깃털 어깨받이를 두고 가요',
+});
+export const GEAR_EXIT = Object.freeze({ boots: OTTER_TEXT.exit, feather: EAGLE_TEXT.exit });
 
 export const TIPS = [
   '길이 굽은 곳에 새총을 세우면 들쥐를 더 오래 겨눌 수 있어요.',
@@ -300,6 +307,8 @@ export const SPRING_TEXT = Object.freeze({
   cards: Object.freeze(['긴 겨울잠이 끝났어요. 몸이 굳어서 기술을 다시 익혀요.', '눈이 녹으면서 숲 모양이 바뀌었어요.', '깨어난 숲 친구들이 배가 고파요! 곳간을 지켜요.']),
   veteran: '겨울 곳간을 지킨 수비대장이에요 · 목도리에 금빛 도토리 핀!',
   act1: '눈이 녹아 개울이 불었어요 · 개울을 건너면 젖어요',
+  // 3.9.0: a later act's start card, at its first stage's briefing once (ui/screens.js briefing).
+  act2: '솔숲이 열렸어요 · 송진 냄새가 나요',
   head: (n, name) => '2부 · 스테이지 ' + n + ' · ' + name,
   // The deal line (ui/briefing.js dealLine): side '동쪽', at a head's word (data/spring/layout.js HEAD_WORD).
   dealFirst: side => '이번엔 ' + side + ' 굴이 먼저 열렸어요',

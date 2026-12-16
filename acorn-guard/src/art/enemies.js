@@ -560,13 +560,23 @@ function bootsPickup(p) {
     rod(p,'#ffd54a',[x,.48,-.02],[x,.55,-.02],.118,.118,8);
   }
 }
+// 3.9.0 솔숲: the 깃털 어깨받이 the eagle leaves on its spot at its exit (view/enemies.js): the hero's pad (art/hero.js buildFeatherPad) at pickup
+// size, a leather pad and three white feathers with blue tips fanned up from it, leaning back so the fan reads from the play camera.
+function featherPickup(p) {
+  oval(p,'#9a6340',0,.08,0,.2,.08,.2,10,5);
+  for(const a of [-.55,0,.55]) {
+    const dx=Math.sin(a),dy=Math.cos(a),at=(t,w,h,c)=>[.62*t*dx,.1+.6*t*dy,-.06-.22*t*t,w,h,...(c ? [c] : [])];
+    sweep(p,'#ffffff',[at(0,.04,.02),at(.35,.13,.026),at(.75,.11,.024,'#4f86c6'),at(1,.02,.012,'#4f86c6')],6,[dy,-dx,.9]);
+  }
+  oval(p,'#ffcf54',0,.15,.12,.055,.05,.055,5,3);
+}
 // The tree frog's throat sac, a white ball (radius .5, centred at (0,.5,0)) the view tints with the colour of the tower family it last took on.
 function frogSac(p) { oval(p,'#ffffff',0,.5,0,.5,.5,.5,10,5); }
 const models={mouse,weasel,ant,hare,skunk,bat:p=>bat(p,false),bat_down:p=>bat(p,true),soldierAnt:p=>ant(p,true),snail:p=>snail(p,false),snail_cracked:p=>snail(p,true),raccoon,mole,mound,crow,caterpillar,butterfly,glider:p=>glider(p,false),glider_spread:p=>glider(p,true),beetle,hedgehog:p=>hedgehog(p,false),hedgehog_ball:p=>hedgehog(p,true),ladybug,toad,
-  dungBeetle,snowball,worm,waterDeer,badger,treeFrog,frogSac,swallow,otter,bootsPickup};
+  dungBeetle,snowball,worm,waterDeer,badger,treeFrog,frogSac,swallow,otter,bootsPickup,featherPickup};
 // Body radii exclude long tails, outstretched wings and digging claws.
 const bodyRadius={hare:.46,skunk:.5,bat:.3,bat_down:.3,mouse:.50,weasel:.53,ant:.31,soldierAnt:.40,snail:.49,snail_cracked:.49,raccoon:.50,mole:.46,mound:.46,crow:.43,caterpillar:.47,butterfly:.32,glider:.44,glider_spread:.44,beetle:.48,hedgehog:.49,hedgehog_ball:.42,ladybug:.36,toad:.47,
-  dungBeetle:.45,snowball:.5,worm:.45,waterDeer:.5,badger:.5,treeFrog:.4,frogSac:.5,swallow:.42,otter:.5,bootsPickup:.4};
+  dungBeetle:.45,snowball:.5,worm:.45,waterDeer:.5,badger:.5,treeFrog:.4,frogSac:.5,swallow:.42,otter:.5,bootsPickup:.4,featherPickup:.4};
 function buildEnemyGeometry(type) {
   const p=group();
   if(!Object.hasOwn(models,type)) throw new RangeError('Unknown forest animal '+type);

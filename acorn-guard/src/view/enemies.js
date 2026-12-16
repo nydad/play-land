@@ -167,7 +167,11 @@ export const HELD_MAX = 1.5;
 // 3.8.0 봄숲: a gear stage's finale (data/bars.js leavesGear: act 1's 수달 대장) does not fall. It sits up at once (`sit` s), six acorns arc to it
 // from the barn from `acorns` s, one every `gap` s (fx.zip, view only: no money moves), it dives off at `dive` s with the retreat splash and sinks
 // for `sink` s, and the boots it leaves stand on its spot, bobbing, until the stage changes ((c) flies them to the hero at the clear: bootsAt).
-export const EXIT = Object.freeze({ acorns: 0.6, count: 6, gap: 0.09, dive: 1.2, sink: 0.4, water: 0x8fd4f2, boots: 1.5 });
+// 3.9.0 솔숲: a flyer's exit (act 2's 독수리 대장) hovers for its acorns, then beats up `rise` m over `climb` s in a burst of feathers, and its
+// 깃털 어깨받이 drops to the ground under it (`pickup`: the model the gear leaves, by the stage row's gear).
+export const EXIT = Object.freeze({ acorns: 0.6, count: 6, gap: 0.09, dive: 1.2, sink: 0.4, water: 0x8fd4f2, boots: 1.5, climb: 0.9, rise: 9,
+  feathers: 0xf4f1ea, pickup: Object.freeze({ boots: 'bootsPickup', feather: 'featherPickup' }) });
+const flyer = type => ENEMIES[type]?.traits?.includes('flying') === true;
 export class Enemies {
   constructor(scene, assets, batches, terrain, fx, camera, feel) {
     this.assets = assets;
@@ -208,8 +212,9 @@ export class Enemies {
     this.free = [];
     this.params = {};
     // 3.8.0 the gear stage's finale type whose kill is an exit (view/index.js sets it from the stage's row), and the boots it left (EXIT).
-    this.exit = null;
-    this.boots = { live: false, x: 0, y: 0, z: 0, age: 0 };
+    // 3.9.0: `gear`, the stage row's gear (EXIT.pickup picks the model it leaves).
+    this.exit = this.gear = null;
+    this.boots = { live: false, x: 0, y: 0, z: 0, age: 0, model: 'bootsPickup' };
     this.knownBosses = new Set();
     this.clock = 0;
     this.hitClock = 0;
@@ -979,6 +984,14 @@ export class Enemies {
     this.fx.ripples(x, z, 2.2, y + 0.07);
     this.fx.ring(x, z, 2.8, EXIT.water, 0.5, 0.8);
   }
+  // 3.9.0 솔숲: a flying leader beats off instead (a visit's retreat, the finale's exit): white feathers and a pale ring under it. `type`: the
+  // leader's species, so a swimmer still splashes (view/index.js bossRetreat).
+  leave(type, x, z, ground, y = ground) {
+    if (!flyer(type)) return this.splash(x, z, ground);
+    this.fx.burst('feather', x, y + 0.4, z, 16, EXIT.feathers, 2.4);
+    this.fx.burst('leaf', x, y + 0.2, z, 6, 0x6fe3c4, 1.8);
+    this.fx.ring(x, z, 2.8, EXIT.feathers, 0.45, 0.8);
+  }
   // The finale's exit (EXIT), drawn in updateDead while it lasts: false once it has dived and the boots stand on its spot.
   exitFrame(d, dt, t, s) {
     const p = this.params, root = d.rig.rig.root;
@@ -986,18 +999,20 @@ export class Enemies {
       d.acorns = true;
       for (let i = 0; i < EXIT.count; i++) this.fx.zip(s.barn.x, 1.2, s.barn.z, d.x + 0.3 * Math.sin(i * 1.7), d.y + 1.6, d.z + 0.3 * Math.cos(i * 1.7), i * EXIT.gap);
     }
+    const fly = flyer(d.type), ground = fly ? this.terrain.height(d.x, d.z) : d.y;
     if (d.age >= EXIT.dive && !d.dived) {
       d.dived = true;
-      this.splash(d.x, d.z, d.y);
-      this.boots.x = d.x; this.boots.z = d.z; this.boots.y = d.y; this.boots.live = true; this.boots.age = 0;
+      this.leave(d.type, d.x, d.z, ground, d.y);
+      const b = this.boots;
+      b.x = d.x; b.z = d.z; b.y = ground; b.live = true; b.age = 0; b.model = EXIT.pickup[this.gear] ?? 'bootsPickup';
     }
-    const sink = d.dived ? Math.min(1, (d.age - EXIT.dive) / EXIT.sink) : 0;
+    const sink = d.dived ? Math.min(1, (d.age - EXIT.dive) / (fly ? EXIT.climb : EXIT.sink)) : 0;
     if (sink >= 1) return false;
-    p.speed = 0; p.ability = d.dived ? '' : 'sit'; p.abilityT = 0; p.hpFrac = 1; p.flying = false; p.hitT = 99; p.t = t;
-    // It turns to face the barn while it sits, and goes nose first into the water.
-    root.position.set(d.x, d.y - 2.4 * sink * sink, d.z);
-    root.rotation.set(sink * 0.9, Math.atan2(s.barn.x - d.x, s.barn.z - d.z), 0);
-    root.scale.setScalar(d.scale);
+    p.speed = fly ? 1 : 0; p.ability = d.dived || fly ? '' : 'sit'; p.abilityT = 0; p.hpFrac = 1; p.flying = fly; p.hitT = 99; p.t = t;
+    // It turns to face the barn while it sits, and goes nose first into the water; a flyer beats up and away, smaller as it goes.
+    root.position.set(d.x, fly ? d.y + EXIT.rise * sink * sink : d.y - 2.4 * sink * sink, d.z);
+    root.rotation.set(fly ? -0.5 * sink : sink * 0.9, Math.atan2(s.barn.x - d.x, s.barn.z - d.z), 0);
+    root.scale.setScalar(fly ? d.scale * (1 - 0.6 * sink) : d.scale);
     d.rig.rig.update(dt, p);
     this.batches.sync(d.rig);
     return true;
@@ -1010,7 +1025,7 @@ export class Enemies {
     b.age += dt;
     // Full size from its first frame (the clear's card can stop the clock at once), a quarter bigger as it lands.
     const k = EXIT.boots * (1 + 0.25 * Math.max(0, 1 - b.age / 0.3)), bob = 0.08 * Math.sin(b.age * 3);
-    this.body(this.model('bootsPickup'), place(b.x, b.y + 0.05 + bob, b.z, k, k, k, b.age * 0.6));
+    this.body(this.model(b.model), place(b.x, b.y + 0.05 + bob, b.z, k, k, k, b.age * 0.6));
     if (dt > 0 && Math.random() < 0.06) this.fx.burst('star', b.x, b.y + 0.9, b.z, 1, 0xfff1a0, 0.6);
   }
   // A seated bear is the victory scene's: any left from before (a stage that is not the last) goes with its rig.

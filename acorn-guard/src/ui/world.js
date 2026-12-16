@@ -12,7 +12,8 @@ import { makePan } from './pan.js';
 import { DisableBook, leaderLook, lookOf } from '../view/disable-looks.js';
 import { AWAKEN_AT, AWAKEN_NAME, awakenTier } from '../data/abilities.js';
 import { ENDLESS_MAP, FOREST, plotFrom } from '../data/endless-forest.js';
-import { restingSites } from '../data/campaigns.js';
+import { restingSites, rulesOf } from '../data/campaigns.js';
+import { dealOf, slotOfHead } from '../data/spring/layout.js';
 import { ENEMIES } from '../data/enemies.js';
 import { EVENT } from '../data/events.js';
 import { SOIL_CSS, digPins, routesFor } from '../view/guest-looks.js';
@@ -105,10 +106,12 @@ export function makeMap(canvas, book=new DisableBook()) {
       ctx.strokeStyle='#2a1a10'; ctx.lineWidth=4.4*u; road(ctx,leg);
       ctx.strokeStyle=color; ctx.lineWidth=2.8*u; road(ctx,leg);
     }
+    // 3.9.0 솔숲: a 2부 burrow's level is its opening slot's (layout.js slotOfHead; a head not dealt is a plain hole).
+    const rules=rulesOf(s),deal=rules.deal && s.chapter<=rules.built ? dealOf(s.run.seed,s.chapter) : null;
     for(const path of map.paths) {
       if(!s.openPaths.includes(path.id) || !(forecast.has(path.id) || live.has(path.id))) continue;
       ctx.globalAlpha=forecast.has(path.id) && !live.has(path.id) ? blink : 1;
-      const [x,z]=path.points[0], level=burrowLevel(path.id,s.chapter);
+      const [x,z]=path.points[0], level=burrowLevel(deal ? slotOfHead(deal.heads,path.id) : path.id,s.chapter);
       // 3.1.4: a grown burrow wears its level in the disc (2-5; the plain hole stays blank). A bigger disc and an ink digit, sized in
       // screen pixels so it still reads on the 35-47 px phone map (a map under 50 px gets a bigger disc and digit).
       const small=shown<50;

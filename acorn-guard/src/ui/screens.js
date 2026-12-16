@@ -19,7 +19,7 @@ import {ROAD_SIDES} from '../data/road-cues.js';
 import {percent} from '../data/units.js';
 import {huntBonus,marksOf,nextMilestone,storedBest,yearRecord} from './endless.js';
 import {actTitleOf,campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
-import {CROSSING_PLOT,dealOf} from '../data/spring/layout.js';
+import {ACT_FIRST,CROSSING_PLOT,actOfStage,dealOf} from '../data/spring/layout.js';
 
 export const eliteIntro=()=>ENEMY_INTRO.elite || '왕관 쓴 정예 · 네 배 튼튼해요 · 도토리도 세 배예요';
 export const currentEndless=s=>s.endless.current ?? Math.max(0,s.wave.latest-ENDLESS.offset);
@@ -704,6 +704,10 @@ export function makeScreens(overlay, game, api) {
     const tip=(id,text)=>{const n=el('p','ag-brief-tip');n.append(art(id),text);part(n);return n;};
     // 3.4.0 자라는 끝없는 숲: the endless forest is no longer one map with every road open; it grows and its burrows move, and the first tip says when.
     body.append(el('p','',endless?ENDLESS_INTRO:spring?ch.intro:STORY.chapters[s.chapter-1].intro),parts);
+    // 3.9.0 솔숲: a later act's start card (SPRING_TEXT.act2, .act3 …) leads its first stage's briefing, once on this device (act 1's closes the
+    // story cards). Storage blocked: never shown, as the story cards.
+    const act=spring && !review ? actOfStage(s.chapter) : 1,actCard=act>1 && ACT_FIRST[act]===s.chapter ? SPRING_TEXT['act'+act] : null;
+    if(actCard) {let seen=true;try {const key='acorn-guard-spring-act'+act+'-v1';seen=localStorage.getItem(key)!==null;localStorage.setItem(key,'1');} catch {} if(!seen) tip('forest',actCard);}
     // 3.8.0: how this stage's board was dealt, and a resting tower of the player's (one line each, at most).
     if(brief.dealLine) tip('arrow',brief.dealLine);
     if(brief.restLine) tip('sling',brief.restLine);

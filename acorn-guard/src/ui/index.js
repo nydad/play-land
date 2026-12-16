@@ -1,7 +1,7 @@
 import * as K from '../data/constants.js';
 import {ENEMIES,PLATED,tierName} from '../data/enemies.js';
 import {VISITORS} from '../data/visitors.js';
-import {BOSS_PHASE,CRUNCH,EAGLE_WIND,OTTER_TEXT,ENEMY_INTRO,EVENT_TEXT,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice,toadStale} from '../data/text.js';
+import {BOSS_PHASE,CRUNCH,EAGLE_TEXT,EAGLE_WIND,GEAR_EXIT,OTTER_TEXT,ENEMY_INTRO,EVENT_TEXT,GUEST_BREACH,GUEST_RULES,LEADER_RULES,SURPRISE,TIPS,TOAD_TEXT,VISITOR_HINTS,toadNotice,toadStale} from '../data/text.js';
 import {AFFIXES,OMENS,TWIST_NEXT,TWIST_NONE,omenOfStage,omenRule,twistPhase,twistTitle,twistWords} from '../data/omens.js';
 import {WAVES} from '../data/waves.js';
 import {TOWERS} from '../data/towers.js';
@@ -30,6 +30,7 @@ import {makeRecordWatch,storedBest,marksOf,leaderMarkNotice,milestoneNotice,RECO
 import {zoneChips,zoneBand,refundNotice,festivalNotice,yearNotice,yearNoticeDue,YEAR_NOTICE_KEY,ZONE_NOTICE,FESTIVAL_NOTICE,REFUND_NOTICE,YEAR_NOTICE} from './endless.js';
 import {builtZoneAt} from '../data/forest-year.js';
 import {campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
+import {dealOf} from '../data/spring/layout.js';
 import {leavesGear} from '../data/bars.js';
 
 const {WAVE,COIN}=K;
@@ -474,10 +475,11 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
   const enqueue=(...args)=>notices.enqueue(...args);
   // 3.8.0 봄숲 (M2-build §3.c.2): at a stage-4 clear seen here the boots' toast waits for the share beat (view/index.js BOOTS_BEAT: the pickup's
   // wait and the flight, 2.4 s at most) inside the 3.0 s celebration, so it says he put them on once he has. A load (no celebration) tells it at once.
-  const BOOTS_TOAST=gearNotice('boots')[0],BOOTS_TOAST_LEFT=0.6;
+  // 3.9.0 솔숲: and the feather's at the stage-8 clear (the same beat).
+  const BOOTS_TOAST=gearNotice('boots')[0],FEATHER_TOAST=gearNotice('feather')[0],BOOTS_TOAST_LEFT=0.6;
   function noticeAllowed(n) {
     if(!boss.hidden) return false;
-    if(n.title===BOOTS_TOAST && screens.celebrating>BOOTS_TOAST_LEFT) return false;
+    if((n.title===BOOTS_TOAST || n.title===FEATHER_TOAST) && screens.celebrating>BOOTS_TOAST_LEFT) return false;
     // 3.6.0 review: a fever a slot roll wins waits for its reels (the '피버!' line told a 777 before it landed).
     if(n.kind==='fever' && slot.holds('fever')) return false;
     if(screens.blocked()) return (n.overModal || n.kind==='boss') && screens.screen!=='intro';
@@ -680,7 +682,7 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       // that paid nothing stays quiet (the view's white 퐁 says it broke).
       case 'phaseBreak':if(live.mode==='endless' && e.pay) {haptic(25);if(told(surprisesSaid,'barBreak')) enqueue('대장 막대가 깨졌어요!','도토리 비가 와요 · 멈춘 초소도 깨어나요',e.enemy,'boss',{duration:2800,ttl:6000});}
         // 3.8.0 2부: a finale's first break in the run says what comes next (a visit's one break sends it home: bossRetreat).
-        else if(live.mode==='story' && e.pay) {haptic(25);if(!e.visit && told(surprisesSaid,'storyBreak')) enqueue(...OTTER_TEXT.firstBreak,e.enemy,'boss',{duration:2800,ttl:6000});}
+        else if(live.mode==='story' && e.pay) {haptic(25);if(!e.visit && told(surprisesSaid,'storyBreak:'+e.enemy)) enqueue(...(e.enemy==='eagle' ? EAGLE_TEXT : OTTER_TEXT).firstBreak,e.enemy,'boss',{duration:2800,ttl:6000});}
         break;
       // 3.8.0 2부 act 1: the visiting 수달 대장 broke its bar and swam home; its row says so and it says it comes back.
       case 'bossRetreat':bossHud.end(e.id,'retreat');enqueue(OTTER_TEXT.retreat(ENEMIES[e.enemy]?.name ?? ''),'',e.enemy,'boss',{duration:2800,ttl:6000});break;
@@ -768,8 +770,8 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
       case 'kill':
         if(e.boss && !e.decoy) {
           bossHud.end(e.id,'down');
-          // 3.8.0 2부: the finale of a gear stage takes its acorns and leaves its gear (the view's exit: view/enemies.js).
-          if(live.mode==='story' && exitOf(live,e)) enqueue(OTTER_TEXT.exit,'',e.enemy,'boss',{duration:3000,ttl:6000});
+          // 3.8.0 2부: the finale of a gear stage takes its acorns and leaves its gear (the view's exit: view/enemies.js). 3.9.0: its line by gear.
+          if(live.mode==='story' && exitOf(live,e)) enqueue(GEAR_EXIT[rulesOf(live).data.CHAPTERS[live.chapter-1].gear] ?? OTTER_TEXT.exit,'',e.enemy,'boss',{duration:3000,ttl:6000});
           if(!live.bosses.some(b=>b.type===e.enemy)) notices.drop(leaderLines(e.enemy),(n,shown)=>{if(n.once && !shown) surprisesSaid.delete(n.once);});
         }
         break;
@@ -951,8 +953,10 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
     // 3.4.0: on an upright phone the collapsed briefs keep to two lines (eight roads in the grown forest): the roads that fold wait behind a "+N"
     // chip, and a tap lists them all (forecast.js foldBriefs).
     const folded=new Set(lastBriefLine ? foldBriefs(rows,lastBriefLine,tagOf) : []);
+    // 3.9.0 솔숲: a 2부 stage's dealt heads, for its burrows' levels by opening slot.
+    const rules=rulesOf(live),heads=rules.deal && live.chapter<=rules.built ? dealOf(live.run.seed,live.chapter).heads : null;
     for(const row of rows) {
-      const tag=tagOf(row),{way,words,burrow}=wayRow(row,live.chapter,tag,strengthOf(live));
+      const tag=tagOf(row),{way,words,burrow}=wayRow(row,live.chapter,tag,strengthOf(live),heads);
       if(burrow) lines.unshift(burrow);
       for(const g of row.squads??[]) if(VISITOR_HINTS[g.enemy]) lines.unshift(VISITOR_HINTS[g.enemy]);
       if(folded.has(row)) way.classList.add('ag-folded');

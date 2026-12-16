@@ -3,7 +3,7 @@ import { Sphere, Vector3 } from 'three';
 import { billboard } from './instances.js';
 import { campaignOf, rulesOf } from '../data/campaigns.js';
 import { GEAR } from '../data/gear.js';
-import { dealOf } from '../data/spring/layout.js';
+import { dealOf, slotOfHead } from '../data/spring/layout.js';
 import { levelStartsAt } from '../data/burrows.js';
 import { LEVEL_UP } from '../data/burrow-looks.js';
 import { ENEMIES, TRANSFORMS } from '../data/enemies.js';
@@ -113,7 +113,7 @@ export function createView(canvas, options = {}) {
   // when it leaked, fly to the hero over BOOTS_BEAT.flight s on an arc, the camera eases to him, and they pop onto his feet with a gold '퐁!'
   // (art/hero.js: arms up and a hop). The pickup may still be diving out when the clear lands: the beat waits up to BOOTS_BEAT.wait s for it.
   // It is due only after a clear seen here (village.bootsHeld): a load past the clear, the waiting save, wears them at once. Then the HUD's toast
-  // (ui/index.js BOOTS_TOAST_LEFT holds it until the beat is done).
+  // (ui/index.js BOOTS_TOAST_LEFT holds it until the beat is done). 3.9.0 솔숲: the feather the eagle dropped at the stage-8 clear (`id`).
   const BOOTS_BEAT = Object.freeze({ wait: 1.6, flight: 0.8, arc: 2.2, tint: 0x6fb4ff, trail: 0xd4ebff });
   let bootsBeat = null;
   function bootsFly(s, dt) {
@@ -137,8 +137,8 @@ export function createView(canvas, options = {}) {
       return;
     }
     bootsBeat = null;
-    village.bootsHeld = false;
-    numbers.pong('boots', h.x, ground + 2.2, h.z, true);
+    village[b.id + 'Held'] = false;
+    numbers.pong(b.id, h.x, ground + 2.2, h.z, true);
     fx.burst('star', h.x, ground + 0.4, h.z, 14, BOOTS_BEAT.tint, 2.4, true);
     fx.ring(h.x, h.z, 2.6, BOOTS_BEAT.tint, 0.6, 0.82);
   }
@@ -570,22 +570,25 @@ export function createView(canvas, options = {}) {
         logPlayback.rolls.clear();
         if ((!load || e.chapter > 1) && s.mode !== 'endless') {
           // 3.8.0 봄숲: a 2부 stage reveals its new roads' dealt heads (the event's) and any head that moved since the last stage, and tours its
-          // stage row's slots as dealt; its burrows do not grow in 3.8.0 (2부 grows them from stage 5).
+          // stage row's slots as dealt; its burrows grow by opening slot from stage 5 (3.9.0).
           const rules = rulesOf(s), deal = rules.deal ? dealOf(s.run.seed, e.chapter) : null, before = deal && e.chapter > 1 ? dealOf(s.run.seed, e.chapter - 1).openPaths : [];
           const fresh = deal ? [...new Set([...(e.newPaths ?? []), ...deal.openPaths.filter(id => !before.includes(id))])] : e.newPaths;
           if (fresh?.length) terrain.start(s, fresh, e.chapter);
           // 3.1.4: a stage that levels burrows up. The mouths burst. The camera tour (a player's overview) rests on one of them
           // first; with the camera on the captain, the shot comes when the player starts the stage (the 'phase' event).
-          const ups = deal ? [] : terrain.map.burrows.filter(b => levelStartsAt(b.pathId, e.chapter));
+          // 3.9.0 솔숲: 2부 levels its burrows by opening slot, so the dealt heads' mouths burst (a head not dealt has no slot).
+          const slotOf = deal ? id => slotOfHead(deal.heads, id) : id => id;
+          const ups = terrain.map.burrows.filter(b => levelStartsAt(slotOf(b.pathId), e.chapter));
           let hold = null;
           levelShot = null;
           if (ups.length) {
-            const paths = ups.map(b => b.pathId), level = levelStartsAt(paths[0], e.chapter);
-            const mouth = ups.find(b => b.pathId === LEVEL_UP.path[level]) ?? ups[0];
-            terrain.levelUp(s, e.chapter, paths);
-            terrain.levelBurst(e.chapter, paths);
+            const paths = ups.map(b => b.pathId), level = levelStartsAt(slotOf(paths[0]), e.chapter);
+            const mouth = ups.find(b => slotOf(b.pathId) === LEVEL_UP.path[level]) ?? ups[0];
+            // (A 2부 board has no level props to grow, and levelUp's reset would cut short the roads it just started opening.)
+            if (!deal) terrain.levelUp(s, e.chapter, paths);
+            terrain.levelBurst(e.chapter, paths, slotOf);
             hold = { x: mouth.x, z: mouth.z, seconds: LEVEL_UP.hold };
-            levelShot = { x: mouth.x, z: mouth.z, chapter: e.chapter, paths };
+            levelShot = { x: mouth.x, z: mouth.z, chapter: e.chapter, paths, slotOf };
           }
           const tour = rules.data.CHAPTERS[e.chapter - 1]?.tour;
           camera.open(fresh, deal && tour ? { ...tour, paths: tour.paths.map(slot => deal.heads[slot] ?? slot) } : tour, hold);
@@ -595,7 +598,7 @@ export function createView(canvas, options = {}) {
       case 'phase':
         if (levelShot && e.prev === 'chapterIntro') {
           camera.shot(levelShot.x, levelShot.z, LEVEL_UP.hold);
-          terrain.levelBurst(levelShot.chapter, levelShot.paths);
+          terrain.levelBurst(levelShot.chapter, levelShot.paths, levelShot.slotOf);
           levelShot = null;
         }
         break;
@@ -754,8 +757,10 @@ export function createView(canvas, options = {}) {
           frostPuff(e.x, e.y, e.z);
           break;
         }
-        // 3.8.0 a gear stage's finale does not fall: it takes its acorns and swims off (view/enemies.js EXIT).
-        enemies.exit = s.mode === 'story' && leavesGear(rulesOf(s).data.CHAPTERS[s.chapter - 1], e) ? e.enemy : null;
+        // 3.8.0 a gear stage's finale does not fall: it takes its acorns and swims off (view/enemies.js EXIT). 3.9.0: or flies off (the eagle).
+        const gearRow = s.mode === 'story' ? rulesOf(s).data.CHAPTERS[s.chapter - 1] : null;
+        enemies.exit = leavesGear(gearRow, e) ? e.enemy : null;
+        enemies.gear = enemies.exit ? gearRow.gear : null;
         // 3.3.0 the hero cheers when a leader falls.
         if (e.boss) {
           village.cheer(2.6);
@@ -769,9 +774,12 @@ export function createView(canvas, options = {}) {
         break;
       }
       // 3.8.0 a 2부 visit broke its bar and went home (sim/phase.js retreat): it dives off with a splash (its rig goes with its body).
-      case 'bossRetreat':
-        enemies.splash(e.x, e.z, terrain.height(e.x, e.z));
+      // 3.9.0 솔숲: a flyer (the eagle's stage-7 visit) beats off in a burst of feathers at its height.
+      case 'bossRetreat': {
+        const ground = terrain.height(e.x, e.z), b = enemies.find(e.id) ?? locations.get(e.id);
+        enemies.leave(e.enemy, e.x, e.z, ground, ground + (b?.y ?? 0));
         break;
+      }
       // 3.7.0 숲의 우두머리: a leader's bar broke (sim/phase.js): '퐁!' over its head, gold over a paid break, white over one that paid nothing
       // (the acorns of a paid one come as coins).
       case 'phaseBreak': {
@@ -1208,9 +1216,11 @@ export function createView(canvas, options = {}) {
         village.cheer(3);
         // 3.8.0 봄숲: the boots come with this clear (data/gear.js); they stay off the hero until the share beat brings them (gearGain).
         if (campaignOf(s) === 'spring' && e.chapter === GEAR.boots.storyAfter) village.bootsHeld = true;
+        // 3.9.0 솔숲: the feather with the stage-8 clear, flown in by the same beat from the pickup the eagle dropped.
+        if (campaignOf(s) === 'spring' && e.chapter === GEAR.feather.storyAfter) village.featherHeld = true;
         break;
       case 'gearGain':
-        if (e.id === 'boots' && village.bootsHeld && !bootsBeat) bootsBeat = { wait: BOOTS_BEAT.wait, age: -1, x: 0, y: 0, z: 0 };
+        if ((e.id === 'boots' || e.id === 'feather') && village[e.id + 'Held'] && !bootsBeat) bootsBeat = { id: e.id, wait: BOOTS_BEAT.wait, age: -1, x: 0, y: 0, z: 0 };
         break;
       // 3.3.0 the acorn pop where an animal's coins land.
       case 'coinSpawn':

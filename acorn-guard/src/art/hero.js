@@ -190,7 +190,7 @@ function buildBoot(p) {
   profile(p,BOOT,-x,-y,-z,[[.117,-.26],[.118,-.19],[.123,-.14]],8);
   profile(p,BOOT_CUFF,-x,-y,-z,[[.127,-.15],[.133,-.118],[.106,-.1]],8);
 }
-// 3.9.0 꽃 바구니 (data/gear.js: 2부 from the stage-12 clear, endless from k73 with 꽃밭 built): a small woven basket on the left hip, a strap up
+// 3.9.0 꽃 바구니 (data/gear.js: 2부 from the stage-12 clear, endless from k193 with 꽃밭 built): a small woven basket on the left hip, a strap up
 // over the body and a few flowers brimming out of it. On the body's joint at the hip (it rides the body's bob, not a leg's swing).
 // A little behind the hip and half again its drawn size, so the arm and the feather pad do not hide it (art.html's side view).
 const BASKET_AT=[.27,.35,-.05], BASKET_SIZE=1.5;

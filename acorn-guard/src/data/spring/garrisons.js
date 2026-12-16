@@ -5,7 +5,7 @@
 import { CROSSING_PLOT } from './layout.js';
 
 const STAGE1 = [['N3', 'sling', 'B'], [CROSSING_PLOT.N, 'shroom', 'B']];
-const STAGE4 = [['S2', 'shroom', 'A'], ['H3', 'mirror', 'A']];
+const STAGE4 = [['S2', 'shroom', 'A'], ['H3', 'fountain', 'A']];
 export const SPRING_GARRISONS = Object.freeze({
   ew: Object.freeze({ 1: STAGE1, 2: [['H1', 'sling', 'A'], ['A1', 'trap', 'B'], ['F1', 'cannon', 'A'], ['W2', 'hive', 'B']],
     3: [['B1', 'hive', 'B'], ['W3', 'shroom', 'A']], 4: STAGE4 }),

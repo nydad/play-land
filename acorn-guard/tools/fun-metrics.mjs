@@ -1,17 +1,18 @@
 import { TARGETS, stageMinutesOf, campaignMinutes, fullCampaignMinutes, killWeight, continuousBitten, middle, CONTINUOUS_STAGES, CONTINUOUS_BITTEN } from './targets.mjs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createSim, RULES_VERSION } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { BUFF_KEYS, starUps } from '../src/sim/luck.js';
 import { TUNING } from '../src/data/tuning.js';
-import { ENEMIES } from '../src/data/enemies.js';
+import { ENEMIES, TIERS, frostResistOf } from '../src/data/enemies.js';
 import { MAP } from '../src/data/map.js';
 import { PERKS } from '../src/data/perks.js';
-import { PERK_RULE, SLOT, STAR, TOAD } from '../src/data/constants.js';
+import { PERK_RULE, SLOT, STAR, STATUS, TOAD } from '../src/data/constants.js';
 import { STORY_STAGES } from '../src/data/late.js';
 import { levelCost } from '../src/data/towers.js';
 import { machineState } from '../scripts/monitor.mjs';
@@ -19,6 +20,14 @@ import { machineState } from '../scripts/monitor.mjs';
 const skills = ['normal', 'good', 'lazy'];
 // 3.6.0 겨울 황금 두꺼비: the share (%) of the slick toads of stage TOAD.storyFrom on that the normal bot must catch.
 const TOAD_CATCH_MIN = 60;
+// 3.8.0 M2 멈춤 (docs/SEQUEL.md §8, --stops): held as tools/hold-check.mjs reads it (it imports heldNow), so the 1부 baseline and the 2부 line
+// agree. A body is held in a tick when it is frozen or stunned, or the slow it feels (STATUS.maxSlow at most, times its colour's frost
+// resistance, as moveEnemies applies it; a hare in the air feels none) leaves it half its pace or less. It counts once its held ticks add up
+// to more than STOPS.over s (hold-check's `total`). Every body but a look-alike counts, in its own wave; a retried wave counts as last played.
+const STOPS = { slow: 0.5, over: 10 };
+export const heldNow = e => e.frozen > 0 || e.stunned > 0 ||
+  (!e.airborne && Math.min(STATUS.maxSlow, e.slow) * frostResistOf(TIERS[e.tier]?.trait) >= STOPS.slow);
+const stopLabels = { stopsWave: '멈춤 몫 웨이브 중앙(%)', stopsMax: '멈춤 몫 웨이브 최대(%)', stopsAll: '멈춤 몫 전체(%)' };
 const STAGES = Array.from({ length: STORY_STAGES }, (_, i) => i + 1);
 const step = 1 / 60;
 // Phases that end a decision's six ticks early (a perk to pick, the stage over), and those that end a run of one stage.
@@ -184,7 +193,7 @@ export function bossTracker() {
   };
 }
 
-function play({ seed: index, skill, from = 1 }, supported) {
+function play({ seed: index, skill, from = 1, stops = false }, supported) {
   const seed = index + from - 1;
   // v2: the game buys upgrades with a button, so the bots do too (they press it on their target pad).
   const sim = createSim({ seed, mode: 'story', difficulty: 'normal', practice: true, manualUpgrade: true });
@@ -202,6 +211,10 @@ function play({ seed: index, skill, from = 1 }, supported) {
   // started, so a stage with a retry is not counted twice.
   const yardMarks=new Map();
   const towerCapital = () => s.towers.reduce((v, t) => v + t.invested, 0) + s.plots.reduce((v, p) => v + p.paid, 0);
+  // --stops: each counted body's held seconds (`t`), its wave's tally and the tick it was last on the field (`at`); a body gone from the field is
+  // settled into its tally.
+  const held = stops ? new Map() : null;
+  const settle = r => { if (r.t > STOPS.over) r.tally.held++; };
 
   function drain() {
     const events = sim.drainEvents();
@@ -209,6 +222,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
     if (newChapter) {
       row = chapter(s.chapter, ticks, wallet);
       row.damageStart = new Map(s.towers.map(t => [t.id, t.dmgDealt]));
+      if (held) row.stops = new Map();
       chapters.push(row);
     }
     let reset = false, invested = false, sold = false, checkpoint = false, pricesChanged = newChapter;
@@ -227,6 +241,12 @@ function play({ seed: index, skill, from = 1 }, supported) {
           origins.clear();
           latest = s.wave.latest;
           feverOn = (s.fever?.t ?? 0) > 0;
+          // The waves from the checkpoint on play again: their tallies start over, a body of an earlier wave is settled as it stood.
+          if (held) {
+            for (const r of held.values()) if (r.tally.wave < s.wave.next) settle(r);
+            held.clear();
+            for (const wave of row.stops.keys()) if (wave >= s.wave.next) row.stops.delete(wave);
+          }
           break;
         case 'chapterStart':
           origins.clear();
@@ -248,6 +268,10 @@ function play({ seed: index, skill, from = 1 }, supported) {
           origins.set(e.id, wave);
           if (e.boss) fights.spawn(e,enemy,row);
           else if (enemy && e.enemy !== 'toad' && !e.decoy) { lives.set(e.id, enemy); row.spawnHp += enemy.maxHp; }
+          if (held && !e.decoy) {
+            const tally = row.stops.get(wave) ?? { wave, bodies: 0, held: 0 };
+            tally.bodies++; row.stops.set(wave, tally); held.set(e.id, { tally, t: 0, at: ticks });
+          }
           if (e.enemy === 'toad') {
             features.add('toad');
             bump(row.counts, 'toads');
@@ -405,6 +429,15 @@ function play({ seed: index, skill, from = 1 }, supported) {
         fights.sample(row,n);
         row.meters += Math.hypot(s.hero.x - x, s.hero.z - z);
         bump(row.crowd, s.enemies.length);
+        if (held) {
+          for (const e of s.enemies) {
+            const r = held.get(e.id);
+            if (!r) continue;
+            r.at = ticks;
+            if (heldNow(e)) r.t += n * step;
+          }
+          for (const [id, r] of held) if (r.at !== ticks) { settle(r); held.delete(id); }
+        }
       }
       drain();
       if (!n || PAUSED.has(s.phase)) break;
@@ -412,6 +445,7 @@ function play({ seed: index, skill, from = 1 }, supported) {
     stalled = before === ticks ? stalled + 1 : 0;
     if (stalled > 1000 || ticks > 30000 * 60) throw Error('진행 시간을 초과했어요. ' + skill + '/' + seed);
   }
+  if (held) for (const r of held.values()) settle(r);
   const overall = measure(chapters, features);
   return { skill, seed, cleared: s.phase === 'victory', stoppedAt: s.chapter, features: [...features],
     chapters: Object.fromEntries(chapters.map(c => [c.id, measure([c], features)])), overall };
@@ -495,7 +529,17 @@ function measure(rows, features) {
     const total = Object.values(last.familyDamage).reduce((a, b) => a + b, 0);
     for (const family of shareFamilies) stats['share.' + family] = total ? 100 * (last.familyDamage[family] ?? 0) / total : 0;
   }
-  return { clear: last.clear, stats, damageWaves: waves, bosses: fights };
+  // 3.8.0 M2 멈춤 (--stops): per wave, the share of its counted bodies held more than STOPS.over s; the stage's median and largest wave, and
+  // the share over all its bodies. `stops` keeps each wave's [global index, bodies, held] for --write.
+  let stops;
+  if (first.stops) {
+    stops = rows.flatMap(r => [...r.stops.values()].filter(t => t.bodies).map(t => [t.wave, t.bodies, t.held]));
+    const shares = stops.map(([, bodies, n]) => 100 * n / bodies), bodies = stops.reduce((n, w) => n + w[1], 0);
+    stats.stopsWave = median(shares);
+    stats.stopsMax = shares.length ? Math.max(...shares) : null;
+    stats.stopsAll = bodies ? 100 * stops.reduce((n, w) => n + w[2], 0) / bodies : null;
+  }
+  return { clear: last.clear, stats, damageWaves: waves, bosses: fights, ...(stops && { stops }) };
 }
 
 // The sim has no event registry. Literal emitters distinguish a supported but
@@ -558,7 +602,8 @@ async function simulate(options) {
   await checkMonitor();
   const supported = await supportedEvents();
   const selected = options.skill === 'all' ? skills : [options.skill];
-  const jobs = selected.flatMap(skill => Array.from({ length: options.seeds }, (_, i) => ({ skill, seed: i + 1, from: options.from })));
+  const jobs = selected.flatMap(skill => Array.from({ length: options.seeds }, (_, i) => ({ skill, seed: i + 1, from: options.from,
+    ...(options.stops && { stops: true }) })));
   return runJobs(new URL(import.meta.url), jobs, { fun: true, supported });
 }
 
@@ -691,7 +736,7 @@ function print(report) {
     console.log('통과한 판 | ' + columnIds.map(ch => columns[ch].clears + '/' + peers.length).join(' | '));
     const extra = new Set(Object.values(columns).flatMap(c => Object.keys(c.stats).filter(k => !Object.hasOwn(labels, k))));
     for (const key of [...Object.keys(labels), ...extra]) {
-      console.log((labels[key] ?? key) + ' | ' + columnIds.map(ch => {
+      console.log((labels[key] ?? stopLabels[key] ?? key) + ' | ' + columnIds.map(ch => {
         const stat = columns[ch].stats[key];
         return range(stat) + (stat && stat.n !== peers.length ? ' (n=' + stat.n + ')' : '');
       }).join(' | '));
@@ -716,8 +761,38 @@ function print(report) {
   if (bitten) console.log('Continuous play, stages ' + CONTINUOUS_STAGES.join('-') + ': normal median barn below 100 in ' + bitten.bitten + ' of ' + bitten.of + (bitten.ok ? ' PASS' : ' MISS'));
 }
 
+// 3.8.0 M2 멈춤 (--stops --write=<json>): the normal bot's per-wave held shares on the reported stages, with their median, 90th percentile and
+// largest wave, per stage and over all (tools/stops-baseline-1bu.json: 1부 stages 9-14, the baseline of the 2부 멈춤 line, M2-build.md gate 6).
+async function writeStops(file, report) {
+  const waves = [], stages = {};
+  for (const r of report.runs.filter(r => r.skill === 'normal'))
+    for (const ch of report.options.chapters) for (const [wave, bodies, n] of r.chapters[ch]?.stops ?? [])
+      waves.push({ seed: r.seed, stage: ch, wave, bodies, held: n, share: +(100 * n / bodies).toFixed(2) });
+  const sumUp = list => {
+    const shares = list.map(w => w.share).sort((a, b) => a - b), bodies = list.reduce((n, w) => n + w.bodies, 0);
+    return { waves: list.length, bodies, held: list.reduce((n, w) => n + w.held, 0),
+      share: bodies ? +(100 * list.reduce((n, w) => n + w.held, 0) / bodies).toFixed(2) : null, median: median(shares),
+      p90: shares.length ? shares[Math.min(shares.length - 1, Math.floor(0.9 * shares.length))] : null, max: shares.at(-1) ?? null };
+  };
+  for (const ch of report.options.chapters) stages[ch] = sumUp(waves.filter(w => w.stage === ch));
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), git = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' }).trim();
+  let rev = null;
+  try { rev = git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain', '--', 'src') ? '-dirty' : ''); } catch { /* not a checkout */ }
+  const version = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8')).version;
+  const out = { note: 'tools/fun-metrics.mjs --stops --write: per wave, the share of bodies held over ' + STOPS.over + ' s (heldNow, as tools/hold-check.mjs `total`; docs/SEQUEL.md §8 멈춤)',
+    version, rev, rules: report.rules, args: process.argv.slice(2), skill: 'normal', seeds: [...new Set(waves.map(w => w.seed))],
+    held: { ...STOPS, maxSlow: STATUS.maxSlow }, all: sumUp(waves), stages, waves };
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, JSON.stringify(out, null, 1) + '\n');
+  console.log('\n멈춤 기준선을 적었어요: ' + file + ' (' + version + ' ' + rev + ', 웨이브 ' + waves.length + '개, 중앙 ' + out.all.median +
+    '% · 90번째 ' + out.all.p90 + '% · 최대 ' + out.all.max + '%)');
+}
+
 export async function runFunMetrics(argv = []) {
-  const options = parseOptions(argv);
+  // --stops and --write are this tool's own (parseOptions is shared with strategy-probe).
+  const stops = argv.includes('--stops'), write = argv.find(a => a.startsWith('--write='))?.slice('--write='.length);
+  if (write && !stops) throw Error('--write는 --stops와 함께 써 주세요.');
+  const options = { ...parseOptions(argv.filter(a => a !== '--stops' && !a.startsWith('--write='))), ...(stops && { stops }) };
   const runs = await simulate(options);
   const totals = summary(runs, options.chapters);
   const report = { schema: 2, rules: RULES_VERSION, tuning: TUNING, options, runs, summary: totals,
@@ -727,6 +802,7 @@ export async function runFunMetrics(argv = []) {
     await mkdir(dirname(options.json), { recursive: true });
     await writeFile(options.json, JSON.stringify(report, null, 2) + '\n');
   }
+  if (write) await writeStops(resolve(write), report);
   return report;
 }
 

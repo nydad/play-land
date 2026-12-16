@@ -4,7 +4,8 @@
 //
 //   node tools/hold-check.mjs [--chapters=9-14] [--profiles=normal] [--seeds=1-2] [--over=10] [--json=<file>]
 //
-// Held: a body is held in a tick when it is stopped (frozen or stunned) or a slow leaves it half its pace or less (the slow it feels, as
+// Held (heldNow, in fun-metrics.mjs since 3.8.0, so --stops reads it alike): a body is held in a tick when it is stopped (frozen or
+// stunned) or a slow leaves it half its pace or less (the slow it feels, as
 // sim/enemies.js moveEnemies applies it: STATUS.maxSlow at most, times its colour's frost resistance; a hare in the air feels none; a winter
 // omen's 얼음 길 is not counted). Its own stops (a fox crouching, a hare between hops) are not holds. `total`: the held ticks of a body add up
 // to more than --over seconds while it is on the field. `stretch`, the stricter reading: one unbroken hold lasts more than that. Decoys are
@@ -16,15 +17,11 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { practiceSim } from '../src/game/practice.js';
 import { createBot } from '../src/sim/bot.js';
-import { STATUS } from '../src/data/constants.js';
-import { TIERS, frostResistOf } from '../src/data/enemies.js';
 import { STORY_STAGES } from '../src/data/late.js';
 import { boardOptions } from './stage-check.mjs';
-import { STAGE_END, decide, median, parseRange, runJobs, serveJobs } from './fun-metrics.mjs';
+import { STAGE_END, decide, heldNow, median, parseRange, runJobs, serveJobs } from './fun-metrics.mjs';
 
 const DT=1/60;
-const heldNow=e=>e.frozen>0 || e.stunned>0 ||
-  (!e.airborne && Math.min(STATUS.maxSlow,e.slow)*frostResistOf(TIERS[e.tier]?.trait)>=0.5);
 
 function sample({stage,seed,profile,over}) {
   const options=boardOptions(seed,profile), sim=practiceSim(stage,options), s=sim.state, bot=createBot(sim,{seed,skill:options.skill});

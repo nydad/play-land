@@ -4,6 +4,7 @@ import { HILL, TRAP } from '../data/constants.js';
 import { Layers, place } from './instances.js';
 import { LOG } from '../art/index.js';
 import { THROW_ARC, arcPeak, arcPoint } from './hand-feel.js';
+import { EVENT } from '../data/events.js';
 
 // v2.1 log roll: the drop onto the road and the break-up at the end of the run, in seconds.
 const LOG_DROP = 0.18, LOG_BREAK = 0.3;
@@ -20,6 +21,9 @@ const PILES = { flip: 'trapFlip', carpet: 'trapCarpet' };
 // 3.4.0 the dandelion's seed puffs: they rise a little (PUFF_ARC m at the middle of the flight) and turn slowly as they float.
 export const PUFFS = new Set(['puff', 'fluff', 'seednet']);
 const PUFF_ARC = 0.5;
+// 3.8.0 봄숲 아기 다람쥐: its drawn size, where its timer ring lies (the hero's reach: sim/events.js), how long it takes to walk home or hop to
+// the hero, and its ring's tints (cream, then coral for its last SQUIRREL_LATE s).
+const SQUIRREL_SCALE = 1.9, SQUIRREL_RING = EVENT.squirrel.catchR + EVENT.squirrel.size, SQUIRREL_HOME = 1.6, SQUIRREL_HOP = 0.4, SQUIRREL_LATE = 5;
 
 export class Items {
   constructor(scene, assets, batches, terrain, fx) {
@@ -59,6 +63,54 @@ export class Items {
     // rolls), in a record reused for every throw; `landed` once the view says it is down, until rollLogs takes it over. arc: a scratch point.
     this.flight = { on: false, landed: false, id: null, sx: 0, sy: 0, sz: 0, tx: 0, ty: 0, tz: 0, peak: 0, yaw: 0, wide: false, age: 0, spin: 0 };
     this.arc = { x: 0, y: 0, z: 0 };
+    // 3.8.0 봄숲 아기 다람쥐: the one squirrel on show. mode: 'wait' (s.event), 'home' (it walks off after eventLost), 'saved' (it hops to the hero).
+    this.squirrel = { on: false, mode: 'wait', x: 0, z: 0, yaw: 0, age: 0, dx: 0, dz: 0, tx: 0, tz: 0 };
+  }
+  // 3.8.0 봄숲: the squirrel nobody reached walks off the road, away from the barn, and is gone (view only: the sim deleted it).
+  squirrelHome(e) {
+    const q = this.squirrel, d = Math.hypot(e.x, e.z) || 1;
+    Object.assign(q, { on: true, mode: 'home', x: e.x, z: e.z, age: 0, dx: e.x / d, dz: e.z / d, yaw: Math.atan2(e.x, e.z) });
+  }
+  // The squirrel the hero reached hops into his arms.
+  squirrelSaved(e, hero) {
+    Object.assign(this.squirrel, { on: true, mode: 'saved', x: e.x, z: e.z, age: 0, tx: hero.x, tz: hero.z });
+  }
+  // The waiting squirrel (s.event) sits up at its spot, looks about and hops now and then; a ring on the ground at the hero's reach empties as its
+  // time runs out. Instanced with the items (the 'squirrel' item geometry).
+  drawSquirrel(s, dt, t) {
+    const q = this.squirrel, ev = s.event, fx = this.fx;
+    if (ev) Object.assign(q, { on: true, mode: 'wait', x: ev.x, z: ev.z });
+    else if (q.mode === 'wait') q.on = false;
+    if (!q.on) return;
+    q.age += dt;
+    let x = q.x, z = q.z, y = 0, yaw = q.yaw, k = SQUIRREL_SCALE;
+    const motion = fx.feel.motion;
+    if (q.mode === 'wait') {
+      // It turns to look about, and gives a small double hop every couple of seconds.
+      const beat = (t * 0.55) % 1;
+      yaw = q.yaw = Math.atan2(s.hero.x - x, s.hero.z - z) + Math.sin(t * 1.3) * 0.9 * motion;
+      y = beat < 0.2 ? 0.16 * Math.abs(Math.sin(beat * Math.PI * 10)) * motion : 0;
+      const g = this.terrain.height(x, z), left = Math.max(0, Math.min(1, ev.until / EVENT.squirrel.stay));
+      const late = ev.until < SQUIRREL_LATE, blink = late && fx.feel.flash > 0 && Math.floor(t * 4) % 2 === 0;
+      fx.mark(x, g + 0.05, z, SQUIRREL_RING, 0xfff1cf, 0.22, 0.86);
+      fx.mark(x, g + 0.052, z, SQUIRREL_RING, late ? 0xff8f6a : 0xffd56a, blink ? 0.5 : 0.85, 0.82, left);
+      fx.glow(x, g + 0.55, z, 0.55, 0xfff3cf, 0.45 * fx.feel.flash);
+    } else if (q.mode === 'home') {
+      const u = q.age / SQUIRREL_HOME;
+      if (u >= 1) { q.on = false; return; }
+      const run = 3.2 * u;
+      x += q.dx * run; z += q.dz * run;
+      y = 0.2 * Math.abs(Math.sin(u * Math.PI * 5)) * motion;
+      k *= u < 0.75 ? 1 : 1 - (u - 0.75) * 4;
+    } else {
+      const u = q.age / SQUIRREL_HOP;
+      if (u >= 1) { q.on = false; return; }
+      x += (q.tx - x) * u; z += (q.tz - z) * u;
+      y = 0.9 * 4 * u * (1 - u);
+      yaw = Math.atan2(q.tx - q.x, q.tz - q.z);
+      k *= 1 - 0.6 * u;
+    }
+    this.layer('squirrel').add(place(x, this.terrain.height(x, z) + y, z, k, k, k, yaw));
   }
   // 3.6.0 the log the hero threw (a 'logRoll' with `from`: where he stood) flies from his hands to its spot on the road over FEEL.throwFlight s,
   // spinning, until landLog(id); the log on the road stays hidden until then (rollLogs).
@@ -475,6 +527,7 @@ export class Items {
         this.batches.remove(r);
         this.crates.delete(r.id);
       }
+    this.drawSquirrel(s, dt, t);
     this.layers.flush();
   }
   // 3.0.9: a supply crate cannot be missed. A tall pillar of light (it flickers in its last seconds, a red ring then), two
@@ -511,6 +564,7 @@ export class Items {
     this.flight.on = this.flight.landed = false;
     this.drops.length = 0;
     this.arcs.length = 0;
+    this.squirrel.on = false;
     for (const r of this.puffs.values()) this.freePuffs.push(r);
     this.puffs.clear();
     this.layers.clear();

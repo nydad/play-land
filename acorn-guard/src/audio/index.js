@@ -40,6 +40,8 @@ const LIMITS = {
   logBurst: [1, 0.3],
   // 3.6.0 겨울 황금 두꺼비: a slick toad's '개굴' as it leaps from the leader, and the catch (one at a time).
   ribbit: [2, 0.3], toadCatch: [1, 0.5],
+  // 3.8.0 봄숲 아기 다람쥐: its one call.
+  squirrel: [1, 1],
 };
 // 3.5.0 오소리: one scratch every DIG_BEAT s of sim time from each digging badger, at most DIG_VOICES of them.
 const DIG_BEAT = 0.6, DIG_VOICES = 2;
@@ -393,6 +395,7 @@ export function createAudio() {
         // 3.6.0 a toad the leader caught sounds its catch (toadCatch), not a fall.
         case 'kill': if (!e.caught) defeat(e, ending, state.stats?.combo ?? 0); break;
         case 'toadCatch': play('toadCatch', e, 6, e.king ? 1 : 0); break;
+        case 'eventStart': play('squirrel', e, 3); break;
         // 3.6.0 a mega jackpot always chimes (reward-cues.js jackpotCue).
         case 'jackpot':
           if (jackpotCue(state, e)) play('jackpot', e, 6, e.tier);

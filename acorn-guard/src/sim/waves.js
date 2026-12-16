@@ -18,6 +18,7 @@ import { crownTags, planAmbush } from './surprise.js';
 import { shuffledWave } from './roads.js';
 import { playGroups, visitStart } from './visitors.js';
 import { yearStart } from './year.js';
+import { startEvent, eventWave } from './events.js';
 import { growing, forestWave, forestShaped, forestGroups, applyForest, resetForest, shiftForest, pendingShift, holdForest, boardAt, springBoard, springGroups } from './forest.js';
 import { strengthOf } from '../data/campaigns.js';
 import { digSpot } from './guests.js';
@@ -449,6 +450,8 @@ export function startWave(c,called,intro=false) {
   if (!intro || c.cp.wave?.wave.next!==index) c.checkpoint(index);
   // 3.7.0 숲의 한 해: after the checkpoint, so a replay says its zone again; the festival's crate drops on the first start only, as grantGift (sim/year.js).
   yearStart(c,index);
+  // 3.8.0 봄숲 아기 다람쥐: after the checkpoint too, so a retry or a load replays the squirrel from its start (sim/events.js; s.event is never saved).
+  startEvent(c,index);
   c.waveStart=null;
   const wave=waveSpec(c,index), lane=mod==='surge'?surgeLane(c,index,wave.groups):null;
   const {schedule,boss,staggered,groups}=scheduledGroups(c,wave.groups,local,mod,lane,plan);
@@ -458,7 +461,8 @@ export function startWave(c,called,intro=false) {
     if (path && c.data.jackpots!==false) {
       const arrival=WAVE.toadMinDelay+random(c)*(WAVE.toadMaxDelay-WAVE.toadMinDelay);
       const pause=wave.collectionSeconds??0;
-      schedule.push({enemy:'toad',path,elite:false,at:arrival<pause ? pause+arrival : arrival,origin:'event'});
+      // 3.8.0 (E23): an event wave keeps its toad's draws but not its toad: the squirrel is the wave's one errand.
+      if (!eventWave(c,index)) schedule.push({enemy:'toad',path,elite:false,at:arrival<pause ? pause+arrival : arrival,origin:'event'});
     }
   }
   // v3.1.8 매복: a few of the wave's staple bodies leave the quietest road's burrow in a burst instead (the same number of bodies, telegraphed).

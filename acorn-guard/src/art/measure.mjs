@@ -51,7 +51,7 @@ for (const prop of props) for (let v=0; v<3; v++) inspect('prop:'+prop+':'+v,()=
 
 const enemies = ['mouse','weasel','ant','soldierAnt','snail','snail_cracked','raccoon','mole','mound','crow','caterpillar','butterfly','glider','glider_spread','beetle','hedgehog','hedgehog_ball','ladybug','toad','hare','skunk','bat','bat_down',
   'dungBeetle','snowball','worm','waterDeer','badger','treeFrog','frogSac'];
-const items = ['pinecone','rapid','sniper','chestnut','mortar','spike','jet','bee','hornet','trap','trapFlip','trapCarpet','leafBundle','ultCone','acornCoin','goldCoin','puff','fluff','seednet','straw'];
+const items = ['pinecone','rapid','sniper','chestnut','mortar','spike','jet','bee','hornet','trap','trapFlip','trapCarpet','leafBundle','ultCone','acornCoin','goldCoin','puff','fluff','seednet','straw','squirrel'];
 for (const type of enemies) assert.equal(art.makeEnemyGeometry(type).geometry,art.makeEnemyGeometry(type).geometry,type);
 // 3.5.0 the snowball and the frog's throat sac are balls of radius .5 centred at (0,.5,0), so the view spins and scales them about that
 // centre: the bottom pole still sits at the origin once the shape is grounded, so nothing hangs below it and the centre is where it was built.

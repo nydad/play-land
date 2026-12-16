@@ -14,6 +14,7 @@ import { AWAKEN_AT, AWAKEN_NAME, awakenTier } from '../data/abilities.js';
 import { ENDLESS_MAP, FOREST, plotFrom } from '../data/endless-forest.js';
 import { restingSites } from '../data/campaigns.js';
 import { ENEMIES } from '../data/enemies.js';
+import { EVENT } from '../data/events.js';
 import { SOIL_CSS, digPins, routesFor } from '../view/guest-looks.js';
 
 // A tower's own dot on the map and its outline (map metres): the boss-colour mark behind it has to reach past both.
@@ -206,6 +207,13 @@ export function makeMap(canvas, book=new DisableBook()) {
       ctx.beginPath(); ctx.moveTo(c.x,c.z-r); ctx.lineTo(c.x+r,c.z); ctx.lineTo(c.x,c.z+r); ctx.lineTo(c.x-r,c.z); ctx.closePath();
       ctx.fillStyle='#ffe35c'; ctx.fill(); ctx.lineWidth=1.2*u; ctx.strokeStyle='#5a3206'; ctx.stroke();
     }
+    // 3.8.0 봄숲 아기 다람쥐: a waiting squirrel blinks (a cream dot in its fur's rim, a quick ring going out) until it is home.
+    if(s.event) {
+      const k=(performance.now()/600)%1;
+      ctx.globalAlpha=1-k; ctx.strokeStyle='#fff1cd'; ctx.lineWidth=1.5*u;
+      ctx.beginPath(); ctx.arc(s.event.x,s.event.z,(3.5+7*k)*u,0,Math.PI*2); ctx.stroke();
+      ctx.globalAlpha=blink; point(s.event.x,s.event.z,3.4*u,'#fff1cd','#c4703c'); ctx.globalAlpha=1;
+    }
     point(s.hero.x,s.hero.z,2.5,'#fffdf0','#217aab');
   };
 }
@@ -251,6 +259,8 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
   const pixels=[];
   const tags=[], pins=[], alerts=[], near=[], targets=[], towerMap=new Map(), fields=[], fieldTags=[], leaderTargets=[], digs=[];
   for(let i=0;i<LEADER_PINS;i++) leaderTargets.push({obj:null,art:'',y:1.5,leader:true,frac:1,color:''});
+  // 3.8.0 봄숲 아기 다람쥐: a waiting squirrel off the screen has a leader's pointer with its face, the ring its time left.
+  const squirrelTarget={obj:null,art:'squirrel',y:0.6,leader:true,frac:1,color:'#d98d55'};
   // The HUD controls edge arrows keep clear of, and the edge spots taken this frame.
   const keepOut=[], taken=[], spot={x:0,y:0}, box={x0:0,x1:0,y0:0,y1:0}, leaderBox={x0:0,x1:0,y0:0,y1:0}, pinSpots=[];
   const inside=p=>p.onScreen && p.x>=box.x0 && p.x<=box.x1 && p.y>=box.y0+20 && p.y<=box.y1;
@@ -395,6 +405,7 @@ export function makeWorld(layer, tray, safe, project, book=new DisableBook()) {
     // A leader's pointer: a body found by the HUD record's id (a look-alike has no record, so no pointer). The overview shows the whole forest: no pointer.
     const pointed=leaderPointers(s.enemies,leaders,overview,leaderTargets);
     for(let i=0;i<pointed;i++) targets.push(leaderTargets[i]);
+    if(s.event && !overview) { squirrelTarget.obj=s.event; squirrelTarget.frac=s.event.until/EVENT.squirrel.stay; targets.push(squirrelTarget); }
     // 3.0.9: a crate lies on the field with its time in a bubble; off the screen its pin points the way (pulsing gold).
     for(const c of s.crates) targets.push({obj:c,art:'crate',y:c.landed ? 2.6 : 1,near:c.landed,late:c.ttl<6,caption:'보급 '+Math.max(1,Math.ceil(c.ttl-1e-9))+'초'});
     if(s.barn.hp<30) targets.push({obj:s.barn,art:'barn',y:1});

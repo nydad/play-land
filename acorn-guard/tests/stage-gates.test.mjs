@@ -57,6 +57,8 @@ export const ALLOWED = [
   ['src/sim/luck.js', '(c.s.mode===\'endless\' ? c.s.wave.latest-ENDLESS.offset>=SLOT.endlessFrom : c.s.chapter>=SLOT.storyFrom);'],
   // SKILL_CHAPTER: stage
   ['src/sim/perks.js', 'return !skill || chapter>=SKILL_CHAPTER[skill];'],
+  // EVENT.story.from: 2부 only (the squirrel's story wave; its one caller, sim/events.js eventWave, reads c.rules.events first)
+  ['src/sim/events.js', 'if (stage < E.from || !row) return null;'],
   // ROAD_SHUFFLE.from: stage
   ['src/sim/roads.js', 'if (!wave || mode !== \'story\' || chapter < ROAD_SHUFFLE.from || namesRoad(wave.tip)) return wave;'],
   // STORY_ADAPT.from: off (c.data.adapt === false)

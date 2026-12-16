@@ -83,6 +83,9 @@ const symbols = {
   hedgehog: hedgehogBody('#9c7661'),
   ladybug: oval(20,16,9,8,'#514953')+oval(20,25,14,11,'#e26453')+path('M20 15v20')+dot(12,21,3,ink)+dot(28,22,2.6,ink)+dot(15,29,2,ink)+dot(26,30,2,ink)+path('m16 10-4-5m12 5 4-5'),
   toad: oval(20,26,16,9,'#f1bb48')+oval(11,18,6,7,'#ffda65')+oval(29,18,6,7,'#ffda65')+eyes(18,9)+path('M10 27q10 6 20-1')+dot(18,22,1.3,'#c58a3f'),
+  // 3.8.0 봄숲 아기 다람쥐 (the edge pin while it waits): a baby squirrel's face and pointed ears, its big pale tail curled up behind it.
+  squirrel: path('M22 37C37 38 41 23 36 13 32 5 23 5 24 12q8 4 4 15z','#f6e7c8')+path('M7 19 7 7l8 6m4 0 7-6v12','#b9693c')+
+    oval(16,24,11,10,'#d98d55')+dot(12,22,1.65,ink)+dot(20,22,1.65,ink)+oval(16,28,5,3,cream,'none')+oval(16,26.4,2,1.4,ink,'none'),
   boar: face('#ab7b60',pointed('#986b54'))+oval(20,29,7,4,'#e4a79b')+dot(17,29,1.4,ink)+dot(23,29,1.4,ink)+path('m6 26 5 6 3-3m13 0 3 3 4-7',cream)+crown,
   moleking:mole+crown,crowking:crow+crown,kingbeetle:beetle+crown,
   // v3.1.7 the late leaders: the ant king is the ant under the crown, the hedgehog king the hedgehog; the fox is a silver face with an ice tuft, the owl two big amber eyes.

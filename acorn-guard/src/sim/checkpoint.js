@@ -472,6 +472,8 @@ export function restore(c,cp,reason,from) {
   c.waveStart=cp.waveStart ?? (c.replayCountdown ? {called:false,bonus:0} : null);
   c.autoCarry=cp.autoCarry; c.coinCarry=Object.assign(Object.create(null),cp.coinCarry); c.everUpgrade=cp.everUpgrade; c.comboT=0; c.pickT=0; c.streak=0; c.seen=new Set(cp.seen);
   c.enemyById.clear(); c.towerById.clear(); c.waveById.clear(); c.grid.clear(); c.coinGrid.clear(); c.toads.length=0;
+  // 3.8.0 봄숲: a waiting squirrel is never saved; the restored wave's start brings it again (sim/events.js).
+  delete s.event;
   s.gen=gen; s.t=cp.t; s.chapter=cp.chapter; s.mode=cp.mode; s.difficulty=run.difficulty;
   // 3.7.0: a restored countdown (a retry, a reload, a settled sale) counts the zone's refund window as spent, since its checkpoint may already
   // hold the window's sales (settleBoard); the window (sim/towers.js zoneWindow) is runtime only.

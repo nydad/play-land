@@ -379,8 +379,18 @@ export function createBot(sim, {skill='good',seed=sim.state.run.seed,shuffle=fal
           else if (sim.manualUpgrade) sim.cmd({type:'upgrade',plotId:p.id});
         }
       }
-      return sim.nearTowers ? beside(p) : pad(p);
     }
+    // 3.8.0 봄숲 아기 다람쥐: after this tick's build or upgrade, run to a waiting squirrel when the hero gets there before it walks home (the lazy bot
+    // only when that run is 15 m or less); the job waits (its lock holds) until the squirrel is home.
+    const ev=s.event;
+    if (ev) {
+      const route=nav.route(s.hero,ev);
+      let length=0, prev=s.hero;
+      for (const p of route) { length+=distance(prev,p); prev=p; }
+      if (route.length && distance(prev,ev)<1.25 && (!lazy || length<=15) && length/walkSpeed()+0.3<ev.until)
+        return {x:ev.x,z:ev.z,radius:0.9,key:'squirrel'+ev.wave};
+    }
+    if (job) { const p=plots.get(job.id); return sim.nearTowers ? beside(p) : pad(p); }
     if (s.chapter>=5 && s.barn.hp<65) {
       const bird=s.enemies.find(e=>e.flying && e.elite && !e.boss);
       if (bird) return defend(bird);

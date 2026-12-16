@@ -9,13 +9,17 @@ import { createSim, RULES_VERSION } from '../src/sim/index.js';
 import { createBot } from '../src/sim/bot.js';
 import { BUFF_KEYS, starUps } from '../src/sim/luck.js';
 import { TUNING } from '../src/data/tuning.js';
-import { ENEMIES, TIERS, frostResistOf } from '../src/data/enemies.js';
+import { ENEMIES, TIERS, TRANSFORMS, frostResistOf } from '../src/data/enemies.js';
 import { MAP } from '../src/data/map.js';
 import { PERKS } from '../src/data/perks.js';
 import { PERK_RULE, SLOT, STAR, STATUS, TOAD } from '../src/data/constants.js';
 import { STORY_STAGES } from '../src/data/late.js';
 import { levelCost } from '../src/data/towers.js';
 import { machineState } from '../scripts/monitor.mjs';
+import { CAMPAIGNS, boardOf, runOver } from '../src/data/campaigns.js';
+import { WAVES } from '../src/data/waves.js';
+import { isVisitor } from '../src/data/visitors.js';
+import { TARGETS_SPRING, GATE_SEEDS, springBarnPass, windowText } from './targets-spring.mjs';
 
 const skills = ['normal', 'good', 'lazy'];
 // 3.6.0 겨울 황금 두꺼비: the share (%) of the slick toads of stage TOAD.storyFrom on that the normal bot must catch.
@@ -28,6 +32,14 @@ const STOPS = { slow: 0.5, over: 10 };
 export const heldNow = e => e.frozen > 0 || e.stunned > 0 ||
   (!e.airborne && Math.min(STATUS.maxSlow, e.slow) * frostResistOf(TIERS[e.tier]?.trait) >= STOPS.slow);
 const stopLabels = { stopsWave: '멈춤 몫 웨이브 중앙(%)', stopsMax: '멈춤 몫 웨이브 최대(%)', stopsAll: '멈춤 몫 전체(%)' };
+// 3.8.0 봄숲 (--campaign=spring --continuous, M2-build §3.7 item 5): the per-stage lines of a 2부 run. The otter's dives, the wet fails, the
+// visit, the story bars and the event are track (a)'s: the stand-ins have none, so those lines read n/a until they come.
+const springLabels = { heroLevel: '클리어 때 대장 레벨', cards: '고른 카드', leaderKilled: '대장 문 앞 처치(0/1)', leaderRoadLeft: '대장 죽을 때 남은 길(%)',
+  leaderFight: '대장 싸움 길이(초)', 'comp.winterHp': '1부 친구 체력 몫(%)', 'comp.friendHp': '이 막 친구 체력 몫(%)',
+  'comp.friendBodies': '이 막 친구 마리 몫(%)', 'comp.guestHp': '손님 체력 몫(%)', headLeak: '가장 짧은 굴 샘 ÷ 중앙' };
+const SPRING_NA = ['잠수 시도/구간', '첨벙!', '찾아온 대장 (잠수·첨벙·물러남)', '막대 깨짐', '이벤트 구함/나옴'];
+// 1부's species: every one its waves send, and what they turn into (a caterpillar's butterfly). The rest that is not a guest is the act's own.
+const WINTER_SPECIES = new Set([...WAVES.flat().flatMap(w => w.groups.map(g => g.enemy)), ...Object.values(TRANSFORMS)]);
 const STAGES = Array.from({ length: STORY_STAGES }, (_, i) => i + 1);
 const step = 1 / 60;
 // Phases that end a decision's six ticks early (a perk to pick, the stage over), and those that end a run of one stage.
@@ -193,10 +205,10 @@ export function bossTracker() {
   };
 }
 
-function play({ seed: index, skill, from = 1, stops = false }, supported) {
+function play({ seed: index, skill, from = 1, stops = false, campaign = null }, supported) {
   const seed = index + from - 1;
-  // v2: the game buys upgrades with a button, so the bots do too (they press it on their target pad).
-  const sim = createSim({ seed, mode: 'story', difficulty: 'normal', practice: true, manualUpgrade: true });
+  // v2: the game buys upgrades with a button, so the bots do too (they press it on their target pad). 3.8.0: `campaign` 'spring' plays 2부.
+  const sim = createSim({ seed, mode: 'story', ...(campaign && { campaign }), difficulty: 'normal', practice: true, manualUpgrade: true });
   const s = sim.state;
   const chapters = [], origins = new Map(), retries = new Map(), chapterRestarts = new Set();
   const ledgers = new WeakMap();
@@ -215,6 +227,8 @@ function play({ seed: index, skill, from = 1, stops = false }, supported) {
   // settled into its tally.
   const held = stops ? new Map() : null;
   const settle = r => { if (r.t > STOPS.over) r.tally.held++; };
+  // 3.8.0 봄숲: a 2부 run's leader fights (spawn tick by id) and its leaks by head.
+  const spring = campaign === 'spring', fightStart = new Map(), headOf = new Map();
 
   function drain() {
     const events = sim.drainEvents();
@@ -223,6 +237,8 @@ function play({ seed: index, skill, from = 1, stops = false }, supported) {
       row = chapter(s.chapter, ticks, wallet);
       row.damageStart = new Map(s.towers.map(t => [t.id, t.dmgDealt]));
       if (held) row.stops = new Map();
+      if (spring) Object.assign(row, { cards: 0, fightTicks: [], comp: { winterHp: 0, friendHp: 0, guestHp: 0, hp: 0, friendBodies: 0, bodies: 0 }, headLeaks: {},
+        heads: s.openPaths.slice(), level: null, seed: s.run.seed });
       chapters.push(row);
     }
     let reset = false, invested = false, sold = false, checkpoint = false, pricesChanged = newChapter;
@@ -268,6 +284,16 @@ function play({ seed: index, skill, from = 1, stops = false }, supported) {
           origins.set(e.id, wave);
           if (e.boss) fights.spawn(e,enemy,row);
           else if (enemy && e.enemy !== 'toad' && !e.decoy) { lives.set(e.id, enemy); row.spawnHp += enemy.maxHp; }
+          // 3.8.0 봄숲: a 2부 run's leader fights, leaks by head and composition by health (leaders, the toad and look-alikes apart).
+          if (spring) {
+            headOf.set(e.id, e.pathId);
+            if (e.boss) fightStart.set(e.id, ticks);
+            else if (enemy && !e.decoy && e.enemy !== 'toad') {
+              const c = row.comp, kind = isVisitor(e.enemy) ? 'guestHp' : WINTER_SPECIES.has(e.enemy) ? 'winterHp' : 'friendHp';
+              c[kind] += enemy.maxHp; c.hp += enemy.maxHp; c.bodies++;
+              if (kind === 'friendHp') c.friendBodies++;
+            }
+          }
           if (held && !e.decoy) {
             const tally = row.stops.get(wave) ?? { wave, bodies: 0, held: 0 };
             tally.bodies++; row.stops.set(wave, tally); held.set(e.id, { tally, t: 0, at: ticks });
@@ -287,6 +313,7 @@ function play({ seed: index, skill, from = 1, stops = false }, supported) {
         case 'kill':
           row.kills+=killWeight(e.enemy); // ant-equivalents (targets.mjs), so the late density floor stands for the same work as before the squads
           fights.finish(e.id,'kill',row,s.chapter);
+          if (spring && fightStart.has(e.id)) { row.fightTicks.push(ticks - fightStart.get(e.id)); fightStart.delete(e.id); }
           if (lives.has(e.id)) {
             const enemy = lives.get(e.id), length = pathLengths.get(enemy.pathId);
             if (length) row.depths.push(100 * Math.min(1, enemy.d / length));
@@ -297,6 +324,7 @@ function play({ seed: index, skill, from = 1, stops = false }, supported) {
             row.firstKill = (ticks - row.firstWaveAt) * step;
           break;
         case 'leak':
+          if (spring && headOf.has(e.id)) bump(row.headLeaks, headOf.get(e.id));
           if (lives.has(e.id)) { row.depths.push(100); lives.delete(e.id); }
           if (e.bite > 0) {
             const wave = e.wave ?? origins.get(e.id) ?? latest;
@@ -310,8 +338,9 @@ function play({ seed: index, skill, from = 1, stops = false }, supported) {
           break;
         case 'bossLeak':
           fights.finish(e.id,'leak',row,s.chapter);
+          if (spring && fightStart.has(e.id)) { row.fightTicks.push(ticks - fightStart.get(e.id)); fightStart.delete(e.id); }
           break;
-        case 'perkPick': pricesChanged = true; break;
+        case 'perkPick': pricesChanged = true; if (spring) row.cards++; break;
         case 'sell': sold = true; break;
         case 'build': case 'upgrade': row.buys.push(ticks); break;
         case 'starRoll':
@@ -334,6 +363,7 @@ function play({ seed: index, skill, from = 1, stops = false }, supported) {
           row.clear = true;
           row.hp = 100 * s.barn.hp / s.barn.maxHp;
           row.wallet = s.money;
+          if (spring) row.level = s.hero.level;
           row.capital = towerCapital();
           row.buffs = { ...(s.buffs ?? {}) };
           // Tower damage this chapter by family (towers sold during the chapter drop out).
@@ -402,7 +432,8 @@ function play({ seed: index, skill, from = 1, stops = false }, supported) {
   };
   const bot = createBot(driver, { skill, seed });
   let stalled = 0;
-  while (s.phase !== 'victory') {
+  // 3.8.0: a run plays on until it is over (data/campaigns.js runOver: won, or a 2부 run waiting for the next update; for 1부, victory).
+  while (!runOver(s)) {
     if (s.phase === 'lost') {
       const wave = s.wave.latest, n = retries.get(wave) ?? 0;
       if (n >= 5) break;
@@ -447,7 +478,7 @@ function play({ seed: index, skill, from = 1, stops = false }, supported) {
   }
   if (held) for (const r of held.values()) settle(r);
   const overall = measure(chapters, features);
-  return { skill, seed, cleared: s.phase === 'victory', stoppedAt: s.chapter, features: [...features],
+  return { skill, seed, cleared: runOver(s), stoppedAt: s.chapter, features: [...features],
     chapters: Object.fromEntries(chapters.map(c => [c.id, measure([c], features)])), overall };
 }
 
@@ -539,8 +570,29 @@ function measure(rows, features) {
     stats.stopsMax = shares.length ? Math.max(...shares) : null;
     stats.stopsAll = bodies ? 100 * stops.reduce((n, w) => n + w[2], 0) / bodies : null;
   }
+  // 3.8.0 봄숲: the 2부 lines (play's `spring` rows only).
+  if (first.comp) {
+    const c = rows.reduce((a, r) => { for (const k of Object.keys(a)) a[k] += r.comp[k]; return a; }, { winterHp: 0, friendHp: 0, guestHp: 0, hp: 0, friendBodies: 0, bodies: 0 });
+    stats.cards = sum('cards');
+    stats['crate.drop'] = counts['crate.drop'] ?? 0;
+    if (rows.length === 1) stats.heroLevel = last.level;
+    stats.leaderKilled = fights.length ? kills.length / fights.length : null;
+    stats.leaderRoadLeft = median(kills.map(f => 100 - f.progress).filter(Number.isFinite));
+    stats.leaderFight = median(list('fightTicks').map(n => n * step));
+    stats['comp.winterHp'] = c.hp ? 100 * c.winterHp / c.hp : null;
+    stats['comp.friendHp'] = c.hp ? 100 * c.friendHp / c.hp : null;
+    stats['comp.friendBodies'] = c.bodies ? 100 * c.friendBodies / c.bodies : null;
+    stats['comp.guestHp'] = c.hp ? 100 * c.guestHp / c.hp : null;
+    if (rows.length === 1) {
+      const lengths = new Map(boardOf({ mode: 'story', run: { campaign: 'spring', seed: first.seed } }).paths.map(p => [p.id, pathLength(p)]));
+      const heads = first.heads, counts = heads.map(id => first.headLeaks[id] ?? 0), mid = median(counts);
+      const shortest = heads.reduce((a, b) => (lengths.get(b) < lengths.get(a) ? b : a), heads[0]);
+      stats.headLeak = heads.length > 1 && mid ? (first.headLeaks[shortest] ?? 0) / mid : null;
+    }
+  }
   return { clear: last.clear, stats, damageWaves: waves, bosses: fights, ...(stops && { stops }) };
 }
+const pathLength = ({ points }) => points.slice(1).reduce((sum, [x, z], i) => sum + Math.hypot(x - points[i][0], z - points[i][1]), 0);
 
 // The sim has no event registry. Literal emitters distinguish a supported but
 // rare outcome (zero) from an older build without the event (null). drain() also
@@ -602,8 +654,10 @@ async function simulate(options) {
   await checkMonitor();
   const supported = await supportedEvents();
   const selected = options.skill === 'all' ? skills : [options.skill];
-  const jobs = selected.flatMap(skill => Array.from({ length: options.seeds }, (_, i) => ({ skill, seed: i + 1, from: options.from,
-    ...(options.stops && { stops: true }) })));
+  // 3.8.0: a 2부 run takes its seeds as given (`seedList`: the gate seeds unless --seeds or --from).
+  const jobs = selected.flatMap(skill => (options.seedList ? options.seedList.map(seed => ({ seed, from: 1 })) :
+    Array.from({ length: options.seeds }, (_, i) => ({ seed: i + 1, from: options.from }))).map(job => ({ skill, ...job,
+    ...(options.stops && { stops: true }), ...(options.campaign && { campaign: options.campaign }) })));
   return runJobs(new URL(import.meta.url), jobs, { fun: true, supported });
 }
 
@@ -634,7 +688,7 @@ function range(stat) {
   return stat.min === stat.max ? center : center + ' [' + fmt(stat.min) + '–' + fmt(stat.max) + ']';
 }
 
-function targets(runs, summary, chapters) {
+function targets(runs, summary, chapters, campaign = null) {
   const checks = [];
   const normal = runs.filter(r => r.skill === 'normal'), good = runs.filter(r => r.skill === 'good');
   function check(name, target, values, applies, skill = 'normal') {
@@ -655,6 +709,20 @@ function targets(runs, summary, chapters) {
     });
     const descriptions = bounds.map(describe);
     check(name, new Set(descriptions).size === 1 ? descriptions[0] : descriptions.join('/'), values, normal.length);
+  }
+  // 3.8.0 봄숲: a 2부 run's lines (targets-spring.mjs and M2-build gate 6 where the stand-ins have the mechanics; the rest is track (a)'s).
+  if (campaign === 'spring') {
+    metric('처치/분', 'killsMin', ch => [TARGETS_SPRING[ch-1].killsMin, null]);
+    metric('종료 곳간(%) · 연속 판 교차 확인', 'hp', ch => TARGETS_SPRING[ch-1].barn);
+    metric('스테이지 시간(분)', 'minutes', () => [3.3, 4.8], [2, 3, 4]);
+    metric('상자/스테이지', 'crate.drop', () => [null, 2.5], chapters, true);
+    const reached = (name, skill, peers, target, predicate) => {
+      const passed = peers.filter(predicate).length;
+      check(name, target, [{ ch: 'overall', value: peers.length ? passed + '/' + peers.length : null, pass: passed === peers.length }], peers.length, skill);
+    };
+    reached('보통 끝까지 (runOver)', 'normal', normal, '모든 판 · 재시도 허용', r => r.cleared);
+    reached('잘함 무패', 'good', good, '모든 판 패배 0', r => r.cleared && !r.overall.stats.losses);
+    return checks;
   }
   metric('처치/분', 'killsMin', ch => [TARGETS[ch-1].killsMin, null]);
   metric('타격/초', 'hitsSec', ch => [ch === 1 ? 6 : 10, null], [1, 2]);
@@ -726,7 +794,7 @@ function targets(runs, summary, chapters) {
 
 function print(report) {
   const { chapters } = report.options;
-  console.log('규칙 ' + report.rules + ' · 씨앗 1–' + report.options.seeds +
+  console.log('규칙 ' + report.rules + (report.options.seedList ? ' · 씨앗 ' + report.options.seedList.join(',') : ' · 씨앗 1–' + report.options.seeds) +
     ' · 중앙값 [최소–최대] · 두 값이 같으면 한 번만 표시해요.');
   const columnIds = [...chapters, 'overall'];
   const heading = ch => ch === 'overall' ? '전체' : '스테이지 ' + ch;
@@ -736,7 +804,7 @@ function print(report) {
     console.log('통과한 판 | ' + columnIds.map(ch => columns[ch].clears + '/' + peers.length).join(' | '));
     const extra = new Set(Object.values(columns).flatMap(c => Object.keys(c.stats).filter(k => !Object.hasOwn(labels, k))));
     for (const key of [...Object.keys(labels), ...extra]) {
-      console.log((labels[key] ?? stopLabels[key] ?? key) + ' | ' + columnIds.map(ch => {
+      console.log((labels[key] ?? stopLabels[key] ?? springLabels[key] ?? key) + ' | ' + columnIds.map(ch => {
         const stat = columns[ch].stats[key];
         return range(stat) + (stat && stat.n !== peers.length ? ' (n=' + stat.n + ')' : '');
       }).join(' | '));
@@ -756,6 +824,10 @@ function print(report) {
       if (v.value === null) return 'n/a';
       return (typeof v.value === 'number' ? fmt(v.value) : v.value) + (v.pass ? '' : ' ×');
     }), row.status].join(' | '));
+  }
+  if (report.options.campaign === 'spring') {
+    console.log('\n2부 (대역 1막): ' + SPRING_NA.join(', ') + ' | n/a: 대역 스테이지에는 수달·여울·막대·이벤트가 없어요 (트랙 (a))');
+    console.log('곳간 창 | ' + chapters.map(ch => '스테이지 ' + ch + ' ' + windowText(ch)).join(' | '));
   }
   const bitten = report.checks.find(row => row.bitten)?.bitten;
   if (bitten) console.log('Continuous play, stages ' + CONTINUOUS_STAGES.join('-') + ': normal median barn below 100 in ' + bitten.bitten + ' of ' + bitten.of + (bitten.ok ? ' PASS' : ' MISS'));
@@ -788,15 +860,31 @@ async function writeStops(file, report) {
     '% · 90번째 ' + out.all.p90 + '% · 최대 ' + out.all.max + '%)');
 }
 
+// 3.8.0 봄숲: --campaign=spring --continuous plays 2부 from stage 1 to the end of the run (runOver), the normal bot by default, over the gate
+// seeds (targets-spring.mjs GATE_SEEDS) unless --seeds or --from, with the stops columns on; the existing retry rule (five a wave) holds.
+export function springRun(argv) {
+  const spring = argv.includes('--campaign=spring'), continuous = argv.includes('--continuous');
+  const rest = argv.filter(a => a !== '--campaign=spring' && a !== '--continuous');
+  if (!spring) {
+    if (continuous || argv.some(a => a.startsWith('--campaign='))) throw Error('--continuous는 --campaign=spring과 함께 써 주세요.');
+    return { rest, spring: null };
+  }
+  if (!continuous) throw Error('2부는 --continuous로 처음부터 끝까지 이어서 재요.');
+  if (rest.some(a => a.startsWith('--chapters='))) throw Error('2부는 스테이지 1-' + CAMPAIGNS.spring.built + '를 이어서 재요.');
+  const own = rest.some(a => a.startsWith('--seeds=') || a.startsWith('--from='));
+  return { rest, spring: { campaign: 'spring', stops: true, chapters: Array.from({ length: CAMPAIGNS.spring.built }, (_, i) => i + 1),
+    ...(!own && { seedList: [...GATE_SEEDS], seeds: GATE_SEEDS.length }) } };
+}
 export async function runFunMetrics(argv = []) {
   // --stops and --write are this tool's own (parseOptions is shared with strategy-probe).
-  const stops = argv.includes('--stops'), write = argv.find(a => a.startsWith('--write='))?.slice('--write='.length);
+  const { rest, spring } = springRun(argv);
+  const stops = rest.includes('--stops'), write = rest.find(a => a.startsWith('--write='))?.slice('--write='.length);
   if (write && !stops) throw Error('--write는 --stops와 함께 써 주세요.');
-  const options = { ...parseOptions(argv.filter(a => a !== '--stops' && !a.startsWith('--write='))), ...(stops && { stops }) };
+  const options = { ...parseOptions(rest.filter(a => a !== '--stops' && !a.startsWith('--write='))), ...(stops && { stops }), ...spring };
   const runs = await simulate(options);
   const totals = summary(runs, options.chapters);
   const report = { schema: 2, rules: RULES_VERSION, tuning: TUNING, options, runs, summary: totals,
-    checks: targets(runs, totals, options.chapters) };
+    checks: targets(runs, totals, options.chapters, options.campaign) };
   print(report);
   if (options.json) {
     await mkdir(dirname(options.json), { recursive: true });

@@ -764,12 +764,14 @@ export function makeScreens(overlay, game, api) {
     if(counter) tip(counter.family,counter.text);
     const details=el('details','ag-brief-details');
     parts=el('div','ag-brief-parts');
-    const rules=[...(brief.rulesSeen ? [brief.supplyLine && {icon:'acorn',text:brief.supplyLine},brief.twist].filter(Boolean) : []),...(brief.surprises ?? [])];
+    // 3.9.0 봄숲: a 2부 stage's forest gift (briefing.js forestGiftLine) is said where it comes, before its surprises; 2부 has no late rules.
+    const forestGift=rulesOf(s).deal && brief.supplyLine ? [{icon:'acorn',text:brief.supplyLine}] : [];
+    const rules=[...forestGift,...(brief.rulesSeen ? [brief.supplyLine && {icon:'acorn',text:brief.supplyLine},brief.twist].filter(Boolean) : []),...(brief.surprises ?? [])];
     // 3.4.0 모든 초소를 처음부터: every family can be built from stage 1, so the stage's spotlight below is not "newly opened" (3.4.0 review):
     // the fold names what it holds.
     const spotlight=endless ? [] : (ch.spotlight ?? ch.unlock).filter(family=>TOWERS[family]);
     const towersPart=spotlight.length ? (rules.length?', ':'과 ')+'먼저 써 볼 초소' : '';
-    details.append(el('summary','',(rules.length?'겨울 규칙과 동물별 공략':'동물별 공략')+towersPart),parts);body.append(details);
+    details.append(el('summary','',(rules.length?(rulesOf(s).deal?'숲 규칙과 동물별 공략':'겨울 규칙과 동물별 공략'):'동물별 공략')+towersPart),parts);body.append(details);
     for(const rule of rules) tip(rule.icon,rule.text);
     // v2.2: where the new road meets an older one (the Y): one stand there guards both.
     for(const m of brief.merges) tip('arrow',ROAD_SIDES[m.id]+' 길은 '+(m.front?'곳간 앞에서 ':'')+ROAD_SIDES[m.into]+' 길과 만나요. 만나는 곳을 지키면 두 길을 함께 막아요');
@@ -892,7 +894,7 @@ export function makeScreens(overlay, game, api) {
     panel.prepend(art(final?'hero':gear || 'barn'));
     if (final) api.finishStars?.(panel);
     panel.append(el('p','ag-story',final?STORY.finale.join(' '):spring?row.clear:STORY.chapters[s.chapter-1].clear));
-    if(gear) {const [label,name]=SPRING_TEXT.gear.split(' · ');subhead(label);panel.append(el('p','ag-gain',name),el('small','',SPRING_TEXT.gearNext));}
+    if(gear) {const [label,name]=SPRING_TEXT.gear[gear].split(' · ');subhead(label);panel.append(el('p','ag-gain',name),el('small','',SPRING_TEXT.gearNext[gear]));}
     const grid=el('div','ag-stats');
     const first=firstSplitStage(s);
     const split=s.stats.chapterTimes[s.chapter-first];
@@ -949,7 +951,7 @@ export function makeScreens(overlay, game, api) {
   function springNext(s) {
     if(s.run.waitFor) {
       const teaser=el('section','ag-teaser'),[head,line,later]=SPRING_TEXT.teaser;
-      teaser.append(art('eagle'),el('h3','ag-subheading',head),el('p','',line),el('small','',later));
+      teaser.append(art(SPRING_TEXT.teaserArt),el('h3','ag-subheading',head),el('p','',line),el('small','',later));
       panel.append(teaser,goButton(SPRING_TEXT.toTitle,()=>menu({action:'title'})));
     } else panel.append(goButton('다음 스테이지로',e=>{
       transitionClick={at:performance.now(),detail:e.detail,x:e.clientX,y:e.clientY};

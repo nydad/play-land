@@ -11,7 +11,7 @@
 // ZONE.marks bands, placed once a board. '여울' floats over them once a stage or zone, as '송진' does. The 수달 대장's dive cue (bossCue 'ripple')
 // is a row of rings in its blue down the stretch it will swim, then a splash of drops along it.
 import { ZONE } from '../data/zones.js';
-import { resinSpots, brookSpots, storyShallows } from '../sim/zones.js';
+import { resinSpots, brookSpots, STORY_ZONES } from '../sim/zones.js';
 import { CAMPAIGNS, campaignOf } from '../data/campaigns.js';
 import { sampleRoute } from '../sim/world.js';
 import { ENDLESS_MAP } from '../data/endless-forest.js';
@@ -61,8 +61,10 @@ export class ZoneMarks {
   // 3.8.0: the endless board's 여울 the same way (a zone has one kind), and a 2부 stage's by its row (k is the stage, negative).
   tableOf(s) {
     if (s.mode === 'story') {
-      if (campaignOf(s) !== 'spring' || SPRING_ROWS[s.chapter - 1]?.zone !== 'shallows') return null;
-      if (s.run.seed !== this.seed || -s.chapter !== this.k) { this.seed = s.run.seed; this.k = -s.chapter; this.asked = storyShallows(this.seed, s.chapter); }
+      // 3.9.0: any 2부 ground by its row (sim/zones.js STORY_ZONES: 여울, 송진, 꽃).
+      const make = campaignOf(s) === 'spring' ? STORY_ZONES[SPRING_ROWS[s.chapter - 1]?.zone] : null;
+      if (!make) return null;
+      if (s.run.seed !== this.seed || -s.chapter !== this.k) { this.seed = s.run.seed; this.k = -s.chapter; this.asked = make(this.seed, s.chapter); }
       return this.asked;
     }
     if (s.mode !== 'endless' || this.terrain.map !== ENDLESS_MAP) return null;

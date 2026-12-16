@@ -31,9 +31,11 @@ function mods(st, wave) {
   const lanes = [...new Set(wave.groups.map(g => g.path))];
   return [[null], ...pool.flatMap(mod => mod === 'surge' ? lanes.map(lane => [mod, lane]) : [[mod]])];
 }
-// The most XP each built stage's waves can give: [{st, authored, most}].
+// 3.9.0: the stages a 3.8.0 save can have played (its build's CAMPAIGNS.spring.built): the pins' bound stays act 1's as later acts are built.
+export const PIN_STAGES = 4;
+// The most XP each of those stages' waves can give: [{st, authored, most}].
 export function reachableXp() {
-  return Array.from({ length: RULES.built }, (_, i) => {
+  return Array.from({ length: PIN_STAGES }, (_, i) => {
     const st = i + 1, c = ctx(st);
     let authored = 0, most = 0;
     for (const wave of RULES.data.WAVES[i]) {

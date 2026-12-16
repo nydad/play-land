@@ -4,6 +4,8 @@
 import { TUNING } from '../tuning.js';
 import { SPRING_STRENGTH, deepFreeze } from './standin.js';
 import { SPRING_HERO } from './hero.js';
+import { LEADERS as ACT2_LEADERS } from './acts/act2.js';
+import { LEADERS as ACT3_LEADERS } from './acts/act3.js';
 
 const PER_STAGE = ['countMul', 'intervalMul', 'tempo', 'coinMul', 'speedMul', 'ultCost', 'chapterHpMul', 'bossHpMul', 'returnBossHp'];
 export function fromStrength(T, strength) {
@@ -18,8 +20,9 @@ export function fromStrength(T, strength) {
 }
 
 // ---- Written by tools/validate-data.mjs (do not edit by hand). ----
-// chapterHpMul of stages 1-4 (--strength --write): each stage's ordinary health at median heads within ±10% of its strength stage's.
-export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([6.25, 8.55, 14.8, 8.121]) });
+// chapterHpMul of stages 1-12 (--strength --write): each stage's ordinary health at median heads within ±10% of its strength stage's (act 1's four
+// are kept as M2 tuned them; 3.9.0 solves 5-12).
+export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([6.25, 8.55, 14.8, 8.121, 13.569, 9.604, 10.682, 17.695, 9.722, 13.144, 11.506, 12.043]) });
 
 // 3.8.0 act 1's leaders (--bars --write, M2-build §3.a.1): bossHpMul of stages 1-4 (stage 1 1부 stage 1's finale; stages 2-3 the strength stage's
 // finale plus 0.3 of its dropped 1부 visit, in the new leader's health; stage 4 SEQUEL F6's 0.6 × 1부 stage 5's two finale leaders), each finale's
@@ -40,5 +43,14 @@ ACT1_LEADERS.bossHpMul.forEach((v, i) => { base.bossHpMul[i] = v; });
 for (const [st, row] of Object.entries(ACT1_LEADERS.finaleBossSpeed)) { base.finaleBossSpeed[st] = { ...row }; delete base.finaleHpByBoss[st]; }
 base.returnBossHp[ACT1_LEADERS.visit.stage - 1] = ACT1_LEADERS.visit.hp;
 base.returnBossSpeed[ACT1_LEADERS.visit.stage - 1] = ACT1_LEADERS.visit.speed;
+// 3.9.0: acts 2 and 3 bring their leaders' numbers in their own files (acts/act2.js, act3.js LEADERS), each table by stage: a stage named in
+// finaleHpByBoss or finaleBossSpeed replaces the copy's whole row.
+function applyLeaders(L) {
+  for (const [st, v] of Object.entries(L.bossHpMul ?? {})) base.bossHpMul[st - 1] = v;
+  for (const key of ['finaleHpByBoss', 'finaleBossSpeed']) for (const [st, row] of Object.entries(L[key] ?? {})) base[key][st] = { ...row };
+  for (const st of Object.keys(L.finaleBossSpeed ?? {})) if (!L.finaleHpByBoss?.[st]) delete base.finaleHpByBoss[st];
+  if (L.visit) { base.returnBossHp[L.visit.stage - 1] = L.visit.hp; base.returnBossSpeed[L.visit.stage - 1] = L.visit.speed; }
+}
+applyLeaders(ACT2_LEADERS); applyLeaders(ACT3_LEADERS);
 // The hero's evolution stages and growth (spring/hero.js, 2부's own XP curve) and the pinned prices.
 export const SPRING_TUNING = deepFreeze({ ...base, xpBase: [...SPRING_HERO.xpBase], xpGrowth: SPRING_HERO.xpGrowth, xpPins: [...XP_PINS] });

@@ -254,7 +254,8 @@ test('3.8.0 the thaw stream crosses every act-1 head once, 30-70% down its own s
 test('3.8.0 a 2부 stage\'s 여울: one band on each open head, 3 m of its own road centred on its crossing of the stream; the same table for the same deal', () => {
   // Run seeds 1-2000 deal every legal board of every built stage (the deal is a pure roll of the seed).
   const seen = new Set();
-  for (let seed = 1; seed <= 2000; seed++) for (let stage = 1; stage <= CAMPAIGNS.spring.built; stage++) {
+  // 3.9.0: the 여울 is act 1's ground (stages 1-4); acts 2-3 bring their own.
+  for (let seed = 1; seed <= 2000; seed++) for (let stage = 1; stage <= 4; stage++) {
     const deal = dealOf(seed, stage), key = deal.order + ' ' + stage + ' ' + Object.values(deal.heads).join('/');
     if (seen.has(key)) continue;
     seen.add(key);

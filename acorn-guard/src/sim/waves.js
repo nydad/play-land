@@ -487,6 +487,8 @@ export function startWave(c,called,intro=false) {
   const lanes=new Map();
   // 3.4.0: every burrow the grown forest digs has the twin mouths (through wave 24 the same four as before).
   if (growing(c)) for (const path of s.openPaths) lanes.set(path,-BURROW_GROWTH.laneOffset);
+  // 3.9.0 봄숲: 2부 grows its burrows by opening slot (the wave data's), so the twin lanes are the dealt heads of the grown slots.
+  else if (c.rules?.deal) { const heads=springBoard(c,s.chapter).heads; for (const slot in heads) if (grownAt(slot,s.chapter)) lanes.set(heads[slot],-BURROW_GROWTH.laneOffset); }
   else for (const path of c.mouthIds) if (grownAt(path,s.chapter)) lanes.set(path,-BURROW_GROWTH.laneOffset);
   c.schedules.set(row,{mouths,ticks:0,leaders,lanes,collectAfter:wave.collectAfter,...(ambush && {ambush})}); w.running.push(row); c.waveById.set(index,row);
   c.currentChampions=plan;

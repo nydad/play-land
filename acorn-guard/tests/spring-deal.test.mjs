@@ -30,7 +30,7 @@ test('3.8.0 the written legal lists, resting sites and act medians equal a fresh
   const count = countLegal();
   assert.deepEqual(plain(SPRING_LEGAL), count.legal);
   assert.deepEqual(plain(SPRING_RESTING), count.resting);
-  assert.deepEqual(plain(ACT_MEDIAN[1]), count.medians[1]);
+  assert.deepEqual(plain(ACT_MEDIAN), count.medians);
   assert.deepEqual(plain(gatesFor(MAP.regions)), plain(MAP.barricades));
   for (const order of ['ew', 'we']) for (const st of BUILT_STAGES) assert.ok(SPRING_LEGAL[order][st].length >= 1, order + ' ' + st);
 });
@@ -45,7 +45,7 @@ test('3.8.0 seeds 1-200 deal a legal board on stages 1-4, the same one on a seco
       assert.deepEqual(plain(dealOf(seed, st)), plain(deal));
       assert.deepEqual(deal.openPaths, SLOTS.filter(slot => deal.heads[slot]).map(slot => deal.heads[slot]));
     }
-    assert.throws(() => dealOf(seed, 5), /noDeal/);
+    assert.throws(() => dealOf(seed, BUILT_STAGES.length + 1), /noDeal/);
   }
 });
 
@@ -78,8 +78,11 @@ test('3.8.0 a stage opens the same board after a save and a load; the pine wood 
     assert.equal(loaded.state.chapter, st);
     assert.equal(loaded.map, SPRING_MAPS[orderOf(seed)]);
     assert.deepEqual(boardOf(loaded), before, seed + ' ' + st);
-    assert.ok(!before.regions.includes('northEast'), 'the pine wood is shut');
-    assert.ok(!before.plots.some(id => /^G\d$/.test(id)) && !before.paths.some(id => ['Nn', 'NE', 'NEb'].includes(id)));
+    // 3.9.0: the pine wood opens with stage 5 (솔숲), the flower wood with 9 (꽃밭); never before.
+    assert.equal(before.regions.includes('northEast'), st >= 5, 'the pine wood is open from stage 5 only');
+    assert.equal(before.regions.includes('southWest'), st >= 9, 'the flower wood is open from stage 9 only');
+    if (st < 5) assert.ok(!before.plots.some(id => /^G\d$/.test(id)) && !before.paths.some(id => ['Nn', 'NE', 'NEb'].includes(id)));
+    if (st < 9) assert.ok(!before.plots.some(id => /^R\d$/.test(id)) && !before.paths.some(id => ['Ws', 'SW', 'SWb', 'Ss'].includes(id)));
   }
 });
 

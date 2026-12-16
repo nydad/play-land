@@ -1,8 +1,9 @@
 // 3.8.0 봄숲: the fresh count behind src/data/spring/layout.js's written tables (SEQUEL F3). validate-data --spring-legal prints and writes it, and
 // tests/spring-deal.test.mjs holds the written tables equal to it. Pure: it reads the boards and the act tables only.
-import { SPRING_MAPS, SLOTS, SLOT_ROAD, ACT_HEADS, HEAD_ROAD, actOfStage, headLength, restingOf, unreachedOf } from '../src/data/spring/layout.js';
+import { SPRING_MAPS, SLOTS, SLOT_ROAD, ACT_HEADS, ACT_NEW_HEADS, ACT_FIRST, HEAD_ROAD, actOfStage, headLength, restingOf, unreachedOf } from '../src/data/spring/layout.js';
 
-export const BUILT_STAGES = [1, 2, 3, 4];
+// 3.9.0: stages 1-12 (CAMPAIGNS.spring.built; tests/spring-deal.test.mjs holds the two equal). Act 4 (13-16) comes with its heads.
+export const BUILT_STAGES = Array.from({ length: 12 }, (_, i) => i + 1);
 const MOUTH_GAP = 6;
 const median = list => {
   const v = [...list].sort((a, b) => a - b), m = v.length >> 1;
@@ -22,9 +23,25 @@ function combos(order, stage) {
   return out;
 }
 const mouthOf = (order, id) => SPRING_MAPS[order].burrows.find(b => b.pathId === id);
+const lengthOf = id => headLength(pathOf('ew', id).points);
+// 3.9.0: condition 1's yardstick, the median total length of every combination of the act (the upper middle, as the design probe counted it).
+const totals = new Map();
+export function actTotal(act) {
+  if (!totals.has(act)) {
+    const t = combos('ew', ACT_FIRST[act]).map(heads => Object.values(heads).reduce((n, id) => n + lengthOf(id), 0)).sort((a, b) => a - b);
+    totals.set(act, t[t.length >> 1]);
+  }
+  return totals.get(act);
+}
+const chapterOf = (order, id) => SPRING_MAPS[order].plots.find(p => p.id === id).chapter;
 // Why a combination is not legal (null when it is): SEQUEL F3's five conditions; 1 and 4 are acts 2-4 only.
 export function whyNot(order, stage, heads) {
-  const ids = Object.values(heads);
+  const ids = Object.values(heads), act = actOfStage(stage);
+  if (act > 1) {
+    const total = ids.reduce((n, id) => n + lengthOf(id), 0), mid = actTotal(act);
+    if (Math.abs(total - mid) > 0.1 * mid) return 'total ' + round(total) + ' m off the act median ' + round(mid) + ' by more than 10%';
+    if (!ids.some(id => ACT_NEW_HEADS[act].includes(id))) return 'no head in the new wood';
+  }
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
     if (HEAD_ROAD[ids[i]] === HEAD_ROAD[ids[j]]) continue;
     const a = mouthOf(order, ids[i]), b = mouthOf(order, ids[j]);
@@ -32,7 +49,8 @@ export function whyNot(order, stage, heads) {
   }
   const unreached = unreachedOf(order, stage, heads);
   if (unreached.length) return 'new sites out of reach: ' + unreached.join(',');
-  const resting = restingOf(order, stage, heads);
+  // Acts 2-4 count the sites open before the act (the act's own wood may rest: SEQUEL F3 as the design probe counted it).
+  const resting = restingOf(order, stage, heads).filter(id => chapterOf(order, id) < ACT_FIRST[act]);
   if (resting.length > 1) return 'sites resting: ' + resting.join(',');
   return null;
 }
@@ -50,5 +68,5 @@ export function countLegal() {
       resting[order][stage] = [...new Set(ok.flatMap(heads => restingOf(order, stage, heads)))].sort();
     }
   }
-  return { legal, resting, all, medians: { 1: actMedians(1) } };
+  return { legal, resting, all, medians: Object.fromEntries([...new Set(BUILT_STAGES.map(actOfStage))].map(act => [act, actMedians(act)])) };
 }

@@ -9,13 +9,15 @@ import { nextChapter, complete, firstGlobal } from '../src/sim/waves.js';
 import { DT } from '../src/data/constants.js';
 import { CHAPTERS } from '../src/data/chapters.js';
 import { MAX_COUNTER, validEndlessWave, validRecordSeconds } from '../src/sim/checkpoint.js';
-import { runOver } from '../src/data/campaigns.js';
+import { runOver, CAMPAIGNS } from '../src/data/campaigns.js';
 import { createSaveStore, springSlot } from '../src/game/save.js';
 import { endlessOpen, receivedRecord, recordLink, records, remember, runRecord, springRecords } from '../src/ui/share.js';
 
 const SPRING = 'acorn-guard-spring-v1', RECORDS = 'acorn-guard-records-v1', SPRING_RECORDS = 'acorn-guard-records-spring-v1';
 const SAVE_OPTIONS = { runId: 'aa00000000000007', manualUpgrade: true, holdIntro: true, nearTowers: true, autoBuild: false };
 const json = v => JSON.parse(JSON.stringify(v));
+// 3.9.0: the last built stage is 12 (3.8.0's was 4); these tests follow CAMPAIGNS.spring.built.
+const BUILT = CAMPAIGNS.spring.built;
 function springAt(seed, stage) {
   let c = null;
   const sim = createSim({ seed, campaign: 'spring', practice: true }, x => { c = x; });
@@ -25,9 +27,11 @@ function springAt(seed, stage) {
 // The last built stage cleared as the step clears it (waves.js complete, then the cleared checkpoint), as a run that is not practice (it saves and
 // keeps a fair record).
 function waiting(seed = 1) {
-  const { sim, c } = springAt(seed, 4), w = c.s.wave;
+  const { sim, c } = springAt(seed, BUILT), w = c.s.wave;
   c.s.run.practice = false;
   w.latestIndex = w.total - 1; w.latest = firstGlobal(c) + w.total - 1; w.next = null;
+  // 3.9.0: the stages skipped on the way handed out forest gifts (5, 9) a player picks at their starts; this run skipped them, so none is owed.
+  c.s.perks.pending = 0;
   assert.ok(complete(c));
   c.checkpoint(null);
   return sim;
@@ -74,35 +78,35 @@ test('3.8.0 a 2부 run saved at a wave checkpoint mid-stage replays the same 600
 
 test('3.8.0 the waiting save: stage 4\'s clear asks for the next update, and the save holds still on the waiting screen', t => {
   const sim = waiting(1), s = sim.state;
-  assert.deepEqual([s.phase, s.chapter, s.run.waitFor, runOver(s)], ['chapterClear', 4, 5, true]);
+  assert.deepEqual([s.phase, s.chapter, s.run.waitFor, runOver(s)], ['chapterClear', BUILT, BUILT + 1, true]);
   assert.deepEqual(sim.cmd({ type: 'nextChapter' }), { ok: false, reason: 'notBuilt' });
   const save = json(sim.save());
-  assert.equal(save.checkpoints.wave.cleared, 4);
+  assert.equal(save.checkpoints.wave.cleared, BUILT);
   const loaded = createSim({ save: structuredClone(save), ...SAVE_OPTIONS });
-  assert.deepEqual([loaded.state.phase, loaded.state.wave.next, loaded.state.run.waitFor], ['chapterClear', null, 5]);
+  assert.deepEqual([loaded.state.phase, loaded.state.wave.next, loaded.state.run.waitFor], ['chapterClear', null, BUILT + 1]);
   const before = json(loaded.save());
   for (let i = 0; i < 600; i++) loaded.step(DT);
   loaded.cmd({ type: 'skipIntro' });
   assert.equal(loaded.cmd({ type: 'nextChapter' }).reason, 'notBuilt');
   assert.deepEqual(json(loaded.save()), before);
-  assert.equal(loaded.state.chapter, 4);
-  // The title reads it as waiting for stage 5.
+  assert.equal(loaded.state.chapter, BUILT);
+  // The title reads it as waiting for the next stage.
   const { data, saves } = store(t, { [SPRING]: JSON.stringify(save) });
-  assert.deepEqual(springSlot(saves.readEntry('spring')), { waiting: true, next: 5 });
+  assert.deepEqual(springSlot(saves.readEntry('spring')), { waiting: true, next: BUILT + 1 });
   assert.equal(data.get(SPRING), JSON.stringify(save));
 });
 
 test('3.8.0 a save past the built stages is a later update\'s: newerSave, read as waiting, and its slot is left as it was', t => {
-  const base = json(springAt(1, 4).sim.save());
+  const base = json(springAt(1, BUILT).sim.save());
   const five = structuredClone(base);
-  for (const cp of Object.values(five.checkpoints)) if (cp) cp.chapter = 5;
+  for (const cp of Object.values(five.checkpoints)) if (cp) cp.chapter = BUILT + 1;
   const later = json(waiting(1).save());
-  later.run.waitFor = 13;
+  later.run.waitFor = BUILT + 2;
   for (const save of [five, later]) {
     assert.throws(() => createSim({ save: structuredClone(save), ...SAVE_OPTIONS }), /newerSave/);
     const raw = JSON.stringify(save), { data, saves, advance } = store(t, { [SPRING]: raw });
     const slot = springSlot(saves.readEntry('spring'));
-    assert.deepEqual(slot, { waiting: true, next: save === five ? 5 : 13 });
+    assert.deepEqual(slot, { waiting: true, next: save === five ? BUILT + 1 : BUILT + 2 });
     advance(60000);
     saves.readEntry('spring');
     assert.equal(data.get(SPRING), raw, 'kept byte for byte');
@@ -118,12 +122,12 @@ test('3.8.0 2부 records: 1부\'s key keeps its bytes, both keys survive either 
   const spring = waiting(1).state;
   assert.ok(remember(spring, storage));
   assert.equal(data.get(RECORDS), bytes, 'records-v1 is untouched by a 2부 run');
-  assert.deepEqual(springRecords(storage).fair.best, 4);
-  assert.deepEqual(springRecords(storage).fair.times.slice(0, 5), [60, 60, 60, spring.stats.chapterTimes[3], null]);
+  assert.deepEqual(springRecords(storage).fair.best, BUILT);
+  assert.deepEqual(springRecords(storage).fair.times.slice(0, BUILT + 1), [...Array(BUILT - 1).fill(60), spring.stats.chapterTimes[BUILT - 1], null]);
   assert.equal(springRecords(storage).fair.total, null);
   winter.stats.chapterTimes = [90, 200, 300];
   assert.ok(remember(winter, storage));
-  assert.equal(springRecords(storage).fair.best, 4, 'a 1부 row leaves the 2부 key');
+  assert.equal(springRecords(storage).fair.best, BUILT, 'a 1부 row leaves the 2부 key');
   assert.deepEqual(records(storage).fair.times.slice(0, 3), [90, 200, 300]);
   // A later build's key in the 2부 record rides along; a corrupt value (an array, a string) is replaced, not spread into the record.
   const stored = JSON.parse(data.get(SPRING_RECORDS));
@@ -135,7 +139,7 @@ test('3.8.0 2부 records: 1부\'s key keeps its bytes, both keys survive either 
     assert.ok(remember(spring, storage));
     const out = JSON.parse(data.get(SPRING_RECORDS));
     assert.deepEqual(Object.keys(out), ['fair', 'assisted'], corrupt);
-    assert.equal(out.fair.best, 4);
+    assert.equal(out.fair.best, BUILT);
   }
   assert.equal(data.get(RECORDS), JSON.stringify(JSON.parse(data.get(RECORDS))), 'still one JSON value');
 });
@@ -154,7 +158,7 @@ test('3.8.0 a 2부 record link round-trips here and reads in 3.6.0 as a run with
   const s = waiting(1).state;
   const record = runRecord(s, '다람쥐');
   assert.deepEqual(record.t, []);
-  assert.equal(record.s.length, 4);
+  assert.equal(record.s.length, BUILT);
   const link = recordLink(record, 'https://example.test/acorn-guard/');
   assert.deepEqual(receivedRecord(new URL(link).hash), record);
   assert.ok(validRecord360(record));
@@ -181,7 +185,7 @@ test('3.8.0 an admin 2부 run writes no record row; a plain one writes its own k
 test('3.8.0 a cleared act 1 (no 2부 total) does not open the endless forest; a 2부 total would', () => {
   const data = new Map(), storage = { getItem: k => data.get(k) ?? null, setItem: (k, v) => { data.set(k, String(v)); }, removeItem() {} };
   assert.ok(remember(waiting(1).state, storage));
-  assert.equal(springRecords(storage).fair.best, 4);
+  assert.equal(springRecords(storage).fair.best, BUILT);
   assert.equal(endlessOpen(records(storage), springRecords(storage)), false);
   data.set(SPRING_RECORDS, JSON.stringify({ fair: { times: [], best: 16, total: 3600 } }));
   assert.equal(endlessOpen(records(storage), springRecords(storage)), true);

@@ -10,20 +10,33 @@
 //            rig's two boot joints (art/hero.js), one per foot. 1부 never wears them.
 import { isBuilt } from './forest-year.js';
 
-export const GEAR = Object.freeze({ feather: Object.freeze({ endlessFrom: 49, zone: 'pine', ground: 1.0, immune: 2 }),
-  boots: Object.freeze({ storyAfter: 4, endlessFrom: 121, zone: 'brook', joint: Object.freeze(['bootL', 'bootR']) }) });
+//   basket   3.9.0 꽃 바구니: in 2부 from the clear of stage 12, in endless from wave 73 once 꽃밭 is built; its rule is track (b)'s honeyPools block.
+// 3.9.0: the feather comes to 2부 with the clear of stage 8 (독수리 둥지).
+export const GEAR = Object.freeze({ feather: Object.freeze({ storyAfter: 8, endlessFrom: 49, zone: 'pine', ground: 1.0, immune: 2 }),
+  boots: Object.freeze({ storyAfter: 4, endlessFrom: 121, zone: 'brook', joint: Object.freeze(['bootL', 'bootR']) }),
+  basket: Object.freeze({ storyAfter: 12, endlessFrom: 73, zone: 'flower' }) });
 // The gear on now. `c` needs only s (mode, chapter, phase, run) and forestK, so the view asks with { s, forestK }. Frozen and shared: the sim asks
-// every tick. A tool's duel may hand the run its gear as data (c.data.gear: tools/tower-duel.mjs --standoff=boots), as it hands ABILITIES.
-const NONE = Object.freeze({}), FEATHER = Object.freeze({ feather: true }), BOOTS = Object.freeze({ boots: true }),
-  BOTH = Object.freeze({ feather: true, boots: true });
+// every tick (one frozen row per set worn, made once). A tool's duel may hand the run its gear as data (c.data.gear: tools/tower-duel.mjs
+// --standoff=boots), as it hands ABILITIES. 3.9.0: every row by the same two rules (2부 from the clear of `storyAfter`, endless from `endlessFrom`).
+const ORDER = Object.keys(GEAR), WORN = new Map();
+function worn(bits) {
+  let g = WORN.get(bits);
+  if (!g) WORN.set(bits, g = Object.freeze(Object.fromEntries(ORDER.filter((id, i) => bits >> i & 1).map(id => [id, true]))));
+  return g;
+}
+const NONE = worn(0);
 export function gearAt(c) {
   if (c?.data?.gear) return c.data.gear;
   const s = c?.s;
+  let bits = 0;
   if (s?.mode === 'story') {
-    const after = GEAR.boots.storyAfter;
-    return s.run?.campaign === 'spring' && (s.chapter > after || (s.chapter === after && (s.phase === 'chapterClear' || !!s.run.waitFor))) ? BOOTS : NONE;
+    if (s.run?.campaign !== 'spring') return NONE;
+    for (let i = 0; i < ORDER.length; i++) {
+      const after = GEAR[ORDER[i]].storyAfter;
+      if (after && (s.chapter > after || (s.chapter === after && (s.phase === 'chapterClear' || !!s.run.waitFor)))) bits |= 1 << i;
+    }
+  } else if (s?.mode === 'endless') {
+    for (let i = 0; i < ORDER.length; i++) { const g = GEAR[ORDER[i]]; if (c.forestK >= g.endlessFrom && isBuilt(g.zone)) bits |= 1 << i; }
   }
-  if (s?.mode !== 'endless') return NONE;
-  const feather = c.forestK >= GEAR.feather.endlessFrom && isBuilt(GEAR.feather.zone), boots = c.forestK >= GEAR.boots.endlessFrom && isBuilt(GEAR.boots.zone);
-  return feather ? boots ? BOTH : FEATHER : boots ? BOOTS : NONE;
+  return worn(bits);
 }

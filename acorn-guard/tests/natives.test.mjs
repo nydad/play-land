@@ -526,7 +526,7 @@ test('3.8.0 물장화: off in 1부 and before the stage-4 clear, on at it, after
   assert.equal(story(4, 'chapterClear', 'spring', 5).boots, true, 'the waiting save');
   for (const phase of ['chapterIntro', 'wave']) assert.equal(story(5, phase).boots, true, 'stage 5, ' + phase);
   // One shared frozen object (the sim asks every tick), no feather in the story.
-  assert.equal(story(4, 'chapterClear'), story(9, 'wave'));
+  assert.equal(story(4, 'chapterClear'), story(7, 'wave'));
   assert.ok(Object.isFrozen(story(5, 'wave')));
   assert.equal(story(5, 'wave').feather, undefined);
   // Endless: the feather from k49 as in 3.7.0; the boots from GEAR.boots.endlessFrom once the brook is built (forest-year.js BUILT, track a).
@@ -535,6 +535,21 @@ test('3.8.0 물장화: off in 1부 and before the stage-4 clear, on at it, after
   for (const k of [121, 240, 400]) assert.deepEqual(endless(k), isBuilt('brook') ? { feather: true, boots: true } : { feather: true }, 'k' + k);
   assert.equal(endless(121), endless(400));
   assert.deepEqual({ ...GEAR.boots }, { storyAfter: 4, endlessFrom: 121, zone: 'brook', joint: ['bootL', 'bootR'] });
+});
+
+test('3.9.0 the feather after the stage-8 clear and the basket after the stage-12 clear in 2부; one frozen row per set; endless unchanged before k73', () => {
+  const story = (chapter, phase, waitFor = null) => gearAt({ s: { mode: 'story', chapter, phase, run: { campaign: 'spring', waitFor } } });
+  assert.deepEqual(story(8, 'wave'), { boots: true });
+  assert.deepEqual(story(8, 'chapterClear'), { feather: true, boots: true });
+  assert.deepEqual(story(9, 'wave'), { feather: true, boots: true });
+  assert.deepEqual(story(12, 'wave'), { feather: true, boots: true });
+  assert.deepEqual(story(12, 'chapterClear', 13), { feather: true, boots: true, basket: true }, 'the 3.9.0 waiting save');
+  assert.equal(story(9, 'wave'), story(11, 'build'));
+  assert.ok(Object.isFrozen(story(12, 'chapterClear')));
+  assert.deepEqual({ ...GEAR.basket }, { storyAfter: 12, endlessFrom: 73, zone: 'flower' });
+  const endless = k => gearAt({ s: { mode: 'endless' }, forestK: k });
+  assert.deepEqual(endless(72), { feather: true });
+  assert.equal(endless(73).basket, isBuilt('flower') ? true : undefined);
 });
 
 test('3.8.0 물장화: gearGain boots once a sim at the stage-4 clear and again on the first tick after a load; never before it or in 1부', () => {

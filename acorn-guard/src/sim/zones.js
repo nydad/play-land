@@ -221,6 +221,11 @@ export function shallowsAt(c) {
   if (c.shallowsK !== c.forestK) { c.shallowsK = c.forestK; c.shallowsTable = brookSpots(s.run.seed, c.forestK); }
   return c.shallowsTable;
 }
+// 3.9.0 봄숲: a 2부 stage's ground table, by its row's `zone` (the view's tableOf and the sim ask through this one map): 여울 (act 1), 송진 (act 2,
+// track a fills storyResin), 꽃 (act 3, track b fills storyFlowers). Each is pure in (run seed, stage), memoised, frozen, or null for none.
+export function storyResin(runSeed, stage) { return null; }
+export function storyFlowers(runSeed, stage) { return null; }
+export const STORY_ZONES = Object.freeze({ shallows: storyShallows, resin: storyResin, flower: storyFlowers });
 // Is the point d m along road `pathId` in resin? `table` is resinAt's, read once a tick.
 export function resinOn(table, pathId, d) {
   const list = table?.byPath.get(pathId);

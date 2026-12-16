@@ -15,7 +15,7 @@ import {isLate,hpRatio,speedRatio} from '../data/late.js';
 import {ROAD_SHUFFLE} from '../data/roads.js';
 import {routes,mergeAt,nearestOnRoute} from '../sim/world.js';
 import {boardOf,campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
-import {HEAD_WORD,dealOf,dealtWave} from '../data/spring/layout.js';
+import {HEAD_WORD,dealOf,dealtWave,slotOfHead} from '../data/spring/layout.js';
 
 // Chapter briefing rows, read from the wave table: which animals use which road, what works on them
 // and what does not. Nothing here lists an animal or a lane by hand, so renamed or tiered animals
@@ -173,20 +173,22 @@ export function chapterBrief(arg) {
   // chapter's boss in a wave before it is an old one returning.
   const boss=bosses.findLast(b=>b.id===ch.boss) ?? bosses.find(b=>b.last) ?? null;
   // 1부's burrows grow by stage (data/burrows.js); a 2부 burrow does not grow in act 1, and no 1부 omen, twist, supply or guest is 2부's.
-  const grown=spring ? null : ORDER.find(id=>BURROW_GROWTH.stage[id]===chapter);
+  // 3.9.0: 2부 grows them from stage 5 by opening slot (the dealt head of the slot BURROW_GROWTH names; layout.js slotOfHead).
+  const grownSlot=ORDER.find(id=>BURROW_GROWTH.stage[id]===chapter),grown=spring ? deal.heads[grownSlot] ?? null : grownSlot;
+  const levelOf=id=>spring ? burrowLevel(slotOfHead(deal.heads,id) ?? id,chapter) : burrowLevel(id,chapter);
   // 3.1.4: the stage a level 3, 4 or 5 starts says what it brings (every road levels up at once); a road's twin mouths name the road.
-  const levelUp=spring ? 1 : levelStartsAt('N',chapter);
+  const levelUp=levelStartsAt('N',chapter);
   return {
-    growthLine:levelUp>=3 ? LEVEL_LINES[levelUp] : grown ? ROAD_SIDES[grown]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
+    growthLine:levelUp>=3 ? LEVEL_LINES[levelUp] : grown ? ROAD_SIDES[sideOf(grown)]+' 굴이 커졌어요! 양쪽 구멍에서 땅과 하늘 동물이 더 몰려와요.' : '',
     lateLine:spring ? '' : lateLine(chapter),
     roadLine:roadLine(chapter),
-    supplyLine:spring ? '' : supplyLine(chapter),
+    supplyLine:spring ? forestGiftLine(chapter,rules) : supplyLine(chapter),
     rulesSeen:rulesSeen(chapter,rules),
     omen:spring ? null : omenOfStage(chapter),
     twist:spring ? null : twistLine(chapter),
-    surprises:spring ? [] : surpriseLines(chapter),
+    surprises:spring ? springSurprises(chapter,rules) : surpriseLines(chapter),
     guest:spring ? null : guestLine(chapter),
-    roads:list.map(({ids,count,...r})=>({...r,level:spring ? 1 : burrowLevel(r.id,chapter),animals:ids.map(face)})),
+    roads:list.map(({ids,count,...r})=>({...r,level:levelOf(r.id),animals:ids.map(face)})),
     animals:seen.map(id=>({...face(id),road:firstRoad.get(id),...matchup(id,unlocked)})),
     tiers:[...tiersOf(seen,strength),...platedOf(seen,strength)],
     boss,finales:bosses.filter(b=>b.last),returning:bosses.filter(b=>!b.last),
@@ -254,6 +256,14 @@ export function surpriseLines(chapter) {
   return [{icon:affix.icon,text:affix.text({names:AFFIX.order.map(id=>AFFIXES[id].name).join(' · ')})},
     {icon:ambush.icon,text:ambush.text(AMBUSH)},{icon:wanted.icon,text:wanted.text(WANTED)}];
 }
+// 3.9.0 봄숲: 2부's surprises come one a stage (rules.surprises: 현상수배 at 10, 매복 at 11; the affix at 14 is 4.0.0's), each said once, there.
+export function springSurprises(chapter,rules) {
+  const [,ambush,wanted]=SURPRISE.briefing,at=rules.surprises ?? {};
+  return [...(chapter===at.wanted ? [{icon:wanted.icon,text:wanted.text(WANTED)}] : []),...(chapter===at.ambush ? [{icon:ambush.icon,text:ambush.text(AMBUSH)}] : [])];
+}
+// 3.9.0 봄숲: the forest gift's line on the stages that hand one out (rules.gifts: 5, 9, 13; a keystone among the cards at 9 and 13).
+export const forestGiftLine=(chapter,rules)=>rules.gifts?.stages.includes(chapter) ?
+  SPRING_TEXT.forestGift+(rules.gifts.keystone?.includes(chapter) ? ' · '+SPRING_TEXT.forestKeystone : '') : '';
 // 3.4.0 자라는 끝없는 숲 (the owner: "끝없는 숲모드에서 맵 모양이 바뀌었으면해 길도 늘어나고"): the endless briefing says once how the forest
 // grows, from the data (the clearings' waves, the move period), and the forecast says that the first wave down a new road brings only its scouts
 // (sim/forest.js forestGroups: a road that opens that wave takes no file, only its escort pair).

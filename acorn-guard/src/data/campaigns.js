@@ -26,7 +26,7 @@ export const CAMPAIGNS = Object.freeze({
     champ: Object.freeze({ wave: WAVE.champFrom }), keystoneFrom: PERK_RULE.keystoneFrom,
     surprises: Object.freeze({ wanted: SURPRISE_FROM, ambush: SURPRISE_FROM, affix: SURPRISE_FROM }),
     deal: false, zones: false, bars: false, events: false, snow: true, strength: null }),
-  spring: Object.freeze({ id: 'spring', stages: 16, built: 4, final: 16,
+  spring: Object.freeze({ id: 'spring', stages: 16, built: 12, final: 16,
     acts: Object.freeze([[1, 4], [5, 8], [9, 12], [13, 16]]),
     data: Object.freeze({ WAVES: SPRING_WAVES, CHAPTERS: SPRING_CHAPTERS, TUNING: SPRING_TUNING, adapt: false }),
     late: false, adapt: false, omens: false, visitors: false,

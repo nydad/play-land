@@ -12,7 +12,8 @@ import { TOWER_ORDER } from '../src/data/towers.js';
 import { actTitle } from '../src/data/late.js';
 import { SPRING_TEXT } from '../src/data/text.js';
 import { batchim } from '../src/data/units.js';
-import { orderOf } from '../src/data/campaigns.js';
+import { orderOf, CAMPAIGNS } from '../src/data/campaigns.js';
+const BUILT = CAMPAIGNS.spring.built;
 
 // The plain DOM the screens build (tests/ui.test.mjs's, with the record table's rows).
 class Element extends EventTarget {
@@ -74,25 +75,27 @@ const WINTER = [...new Set([...CHAPTERS.flatMap(ch => [ch.name, ch.intro, ch.cle
   .filter(text => typeof text === 'string' && text))];
 const winterIn = text => [...WINTER.filter(line => text.includes(line)), ...(/겨울/.test(text) ? ['겨울'] : [])];
 
-test('3.8.0 a 2부 briefing and result say nothing of 1부: stages 1-4 on both boards', t => {
+test('3.8.0 a 2부 briefing and result say nothing of 1부: every built stage on both boards (3.9.0: 1-12, the teaser after 12)', t => {
   setupDom(t);
   for (const order of ['ew', 'we']) {
     let seed = 1;
     while (orderOf(seed) !== order) seed++;
-    for (let st = 1; st <= 4; st++) {
+    for (let st = 1; st <= BUILT; st++) {
       const sim = springAt(seed, st), s = sim.state;
       assert.equal(s.phase, 'chapterIntro');
       const brief = screensFor(sim).overlay, said = words(brief);
       assert.ok(said.includes(SPRING_TEXT.head(st, sim.rules.data.CHAPTERS[st - 1].name)), order + ' ' + st + ': the 2부 head');
       assert.deepEqual(winterIn(said), [], order + ' ' + st + ' briefing');
       s.phase = 'chapterClear';
-      if (st === 4) s.run.waitFor = 5;
+      if (st === BUILT) s.run.waitFor = BUILT + 1;
       const { screens, overlay } = screensFor(sim);
       screens.chapterClear({ chapter: st, time: 200, stats: { kills: 300, leaks: 0, collected: 0, dmgDealt: 1, picks: [], mvp: null }, hero: { from: 1, to: 2 } });
       screens.sync(s, .1); screens.sync(s, 4);   // a stage that gives gear celebrates for 3 s
       const result = words(overlay);
       assert.ok(result.includes(sim.rules.data.CHAPTERS[st - 1].clear), order + ' ' + st + ': its own clear line');
-      if (st === 4) assert.ok(result.includes(SPRING_TEXT.teaser[0]) && !result.includes('다음 스테이지로'), 'the waiting run ends on the teaser');
+      if (st === BUILT) assert.ok(result.includes(SPRING_TEXT.teaser[0]) && !result.includes('다음 스테이지로'), 'the waiting run ends on the teaser');
+      const gear = sim.rules.data.CHAPTERS[st - 1].gear;
+      if (gear) assert.ok(result.includes(SPRING_TEXT.gear[gear].split(' · ')[1]) && result.includes(SPRING_TEXT.gearNext[gear]), order + ' ' + st + ': its gear');
       assert.deepEqual(winterIn(result), [], order + ' ' + st + ' result');
     }
   }

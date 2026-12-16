@@ -13,7 +13,8 @@
 //   endless  the zones whose ground has a rule: the kind, and spots per logical road plus on the trunk. 3.8.0 brook: one band per logical road,
 //            none on the trunk, at the candidate nearest the stream (`prefer`), else a puddle at the group's middle
 //   marks    instances the zones layer draws at most (view/zones.js)
-//   salt     the mix() salt of the spot picks
+//   salt     the mix() salt of the spot picks. 3.9.0 reserves (tests/data.test.mjs holds every salt distinct): resinStory a 2부 stage's resin
+//            spots (track a), flowerStory a 2부 stage's bushes, flowerBeat a bush's first release, flowerSpots the endless 꽃밭's bushes (track b)
 export const ZONE = Object.freeze({
   resin: Object.freeze({ r: 2.0, slow: 0.30, refresh: 0.2, fireMul: 2, aimShare: 0.6 }),
   place: Object.freeze({ reach: 4.5, gap: 10, mouthGap: 6, doorGap: 6 }),
@@ -21,5 +22,5 @@ export const ZONE = Object.freeze({
   endless: Object.freeze({ pine: Object.freeze({ kind: 'resin', perRoad: 1, trunk: 1 }),
     brook: Object.freeze({ kind: 'shallows', perRoad: 1, trunk: 0, prefer: 'stream' }) }),
   marks: 12,
-  salt: Object.freeze({ spots: 0xd3e5 }),
+  salt: Object.freeze({ spots: 0xd3e5, resinStory: 0xd5a3, flowerStory: 0xd6b1, flowerBeat: 0xd6c7, flowerSpots: 0xd6d5 }),
 });

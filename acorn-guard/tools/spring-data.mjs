@@ -10,7 +10,7 @@ import { TUNING } from '../src/data/tuning.js';
 import { ENEMIES, TRANSFORMS } from '../src/data/enemies.js';
 import { CAMPAIGNS } from '../src/data/campaigns.js';
 import { SPRING_MAPS, SPRING_LEGAL, SPRING_RESTING, ACT_MEDIAN, THAW_STREAM, CROSSING_PLOT, HEAD_ROAD, ACT_HEADS, SLOTS, gatesFor, headLength,
-  restingOf, openRoads } from '../src/data/spring/layout.js';
+  restingOf, openRoads, actOfStage } from '../src/data/spring/layout.js';
 import { SPRING_STRENGTH } from '../src/data/spring/standin.js';
 import { SPRING_WAVES } from '../src/data/spring/waves.js';
 import { SPRING_CHAPTERS, SPRING_GIFTS } from '../src/data/spring/chapters.js';
@@ -31,12 +31,13 @@ const strengthRows = st => {
 };
 // A pricing context: 1부 as played (its roadFactor, its global wave numbers), or 2부 at median heads (every slot's road at its act median, so the
 // head scale is 1), normal difficulty.
-const MEDIAN_PATHS = new Map(Object.entries(ACT_MEDIAN[1]).map(([id, length]) => [id, { id, length }]));
+// 3.9.0: per act (a stage of act 2 is priced at act 2's medians, so its head scale is 1 too).
+const MEDIAN_PATHS = new Map(Object.entries(ACT_MEDIAN).map(([act, m]) => [+act, new Map(Object.entries(m).map(([id, length]) => [id, { id, length }]))]));
 function winterCtx(k) {
   return { s: { mode: 'story', chapter: k, difficulty: 'normal' }, paths: new Map(MAP.paths.map(p => [p.id, p])), data: { TUNING, WAVES } };
 }
 function springCtx(st, tuning = SPRING_TUNING) {
-  return { s: { mode: 'story', chapter: st, difficulty: 'normal', run: { campaign: 'spring' } }, rules: RULES, paths: MEDIAN_PATHS,
+  return { s: { mode: 'story', chapter: st, difficulty: 'normal', run: { campaign: 'spring' } }, rules: RULES, paths: MEDIAN_PATHS.get(actOfStage(st)),
     data: { TUNING: tuning, WAVES: SPRING_WAVES, CHAPTERS: SPRING_CHAPTERS } };
 }
 const ordinary = groups => groups.filter(g => !isLeader(g.enemy));
@@ -194,7 +195,8 @@ export function checkStream(rows = streamTable()) {
 }
 
 // ---- The boards and the stages. ----
-const OPEN_PLOTS = { ew: [12, 19, 21, 23], we: [12, 14, 21, 23] };
+// 3.9.0: 솔숲 opens five sites at stage 5 (G1-G5), 꽃밭 five at 9 (R1-R5).
+const OPEN_PLOTS = { ew: [12, 19, 21, 23, 28, 28, 28, 28, 33, 33, 33, 33], we: [12, 14, 21, 23, 28, 28, 28, 28, 33, 33, 33, 33] };
 // A 2부 row is ENDLESS_MAP's with its stage in `chapter` (the endless opening wave, `from`, has no meaning on a stage board).
 const rowKey = r => JSON.stringify(Object.keys(r).filter(k => k !== 'chapter' && k !== 'from').sort().map(k => [k, r[k]]));
 const sameRow = (a, b) => rowKey(a) === rowKey(b);
@@ -234,7 +236,9 @@ export function checkNewness(chapters = SPRING_CHAPTERS, waves = SPRING_WAVES) {
   const errors = [], seen = new Set();
   for (const st of BUILT_STAGES) {
     const row = chapters[st - 1], list = waves[st - 1];
-    if (row.newPaths.length !== 1 || row.newPaths[0] !== SLOTS[st - 1]) errors.push('spring stage ' + st + ': opens ' + row.newPaths.join(',') + ', not slot ' + SLOTS[st - 1]);
+    // 3.9.0: from stage 5 every slot is open; the deal and the act's own things are the stage's news.
+    if (st <= 4 && (row.newPaths.length !== 1 || row.newPaths[0] !== SLOTS[st - 1])) errors.push('spring stage ' + st + ': opens ' + row.newPaths.join(',') + ', not slot ' + SLOTS[st - 1]);
+    if (st > 4 && row.newPaths.length) errors.push('spring stage ' + st + ': opens ' + row.newPaths.join(',') + ' after every slot is open');
     list.forEach((w, i) => {
       const things = [];
       // New friends count once a wave (the briefing and the codex meet them together); the other things each once.
@@ -255,7 +259,7 @@ export function checkSpring() {
     if (JSON.stringify(count.legal[order][stage]) !== JSON.stringify(SPRING_LEGAL[order][stage])) errors.push('spring legal ' + order + ' stage ' + stage + ': rerun --spring-legal --write');
     if (JSON.stringify(count.resting[order][stage]) !== JSON.stringify(SPRING_RESTING[order][stage])) errors.push('spring resting ' + order + ' stage ' + stage + ': rerun --spring-legal --write');
   }
-  if (JSON.stringify(count.medians[1]) !== JSON.stringify(ACT_MEDIAN[1])) errors.push('spring ACT_MEDIAN: rerun --spring-legal --write');
+  for (const act of Object.keys(count.medians)) if (JSON.stringify(count.medians[act]) !== JSON.stringify(ACT_MEDIAN[act])) errors.push('spring ACT_MEDIAN ' + act + ': rerun --spring-legal --write');
   for (const r of strengthTable()) {
     if (Math.abs(r.ratio - 1) > 0.1) errors.push('spring strength stage ' + r.st + ': ordinary health ' + Math.round(r.ratio * 100) + '% of 1부 stage ' + r.k + '\'s (rerun --strength --write)');
   }
@@ -271,15 +275,14 @@ function rewrite(rel, from, to, text) {
   writeFileSync(file, src.slice(0, a) + text + src.slice(b + to.length));
 }
 const tableJs = (legal, pad = '  ') => '{\n' + ['ew', 'we'].map(order => pad + order + ': {\n' + BUILT_STAGES.map(st => pad + '  ' + st + ': ' +
-  JSON.stringify(legal[order][st]).replace(/"(\w+)":/g, '$1: ').replace(/"/g, "'").replace(/,(?=[{'])/g, ', ').replace(/{(?=\w)/g, '{ ').replace(/'}/g, "' }") + ',').join('\n') + '\n' + pad + '},').join('\n') + '\n}';
+  JSON.stringify(legal[order][st]).replace(/"(\w+)":/g, '$1: ').replace(/"/g, "'").replace(/,(?=[{'\w])/g, ', ').replace(/{(?=\w)/g, '{ ').replace(/'}/g, "' }") + ',').join('\n') + '\n' + pad + '},').join('\n') + '\n}';
 export function writeLegal() {
   const count = countLegal();
   rewrite('layout.js', 'export const SPRING_LEGAL = deepFreeze(', '});\n', 'export const SPRING_LEGAL = deepFreeze(' + tableJs(count.legal).slice(0, -1) + '});\n');
   rewrite('layout.js', 'export const SPRING_RESTING = deepFreeze(', '});\n', 'export const SPRING_RESTING = deepFreeze({\n' + ['ew', 'we'].map(order => '  ' + order + ': { ' +
     BUILT_STAGES.map(st => st + ': ' + JSON.stringify(count.resting[order][st]).replace(/"/g, "'").replace(/,/g, ', ')).join(', ') + ' },').join('\n') + '\n});\n');
-  const m = count.medians[1];
-  rewrite('layout.js', 'export const ACT_MEDIAN = Object.freeze(', ') });\n', 'export const ACT_MEDIAN = Object.freeze({ 1: Object.freeze({ ' +
-    Object.entries(m).map(([k, v]) => k + ': ' + v).join(', ') + ' }) });\n');
+  rewrite('layout.js', 'export const ACT_MEDIAN = Object.freeze(', ') });\n', 'export const ACT_MEDIAN = Object.freeze({ ' + Object.entries(count.medians).map(([act, m]) =>
+    act + ': Object.freeze({ ' + Object.entries(m).map(([k, v]) => k + ': ' + v).join(', ') + ' })').join(',\n  ') + ' });\n');
 }
 export function writeStream() {
   const rows = streamTable();
@@ -287,7 +290,8 @@ export function writeStream() {
     rows.map(r => r.id + ": '" + r.plot + "'").join(', ') + ' });\n');
 }
 export function writeStrength() {
-  const solved = BUILT_STAGES.map(solveStrength);
+  // 3.9.0: act 1 is frozen (its four were tuned inside the ±10% window by hand, M2's balance); only stages 5 on are solved.
+  const solved = BUILT_STAGES.map(st => st <= 4 ? WRITTEN.chapterHpMul[st - 1] : solveStrength(st));
   rewrite('tuning.js', 'export const WRITTEN = Object.freeze(', '});\n', 'export const WRITTEN = Object.freeze({ chapterHpMul: Object.freeze([' + solved.join(', ') + ']) });\n');
 }
 export function writeGifts() {
@@ -309,6 +313,6 @@ export function report(flag) {
     const count = countLegal();
     for (const order of ['ew', 'we']) for (const st of BUILT_STAGES) console.log('legal %s stage %d: %d of %d, resting %s', order, st, count.legal[order][st].length,
       count.all[order][st].length, count.resting[order][st].join(',') || '-');
-    console.log('ACT_MEDIAN 1:', JSON.stringify(count.medians[1]));
+    for (const act of Object.keys(count.medians)) console.log('ACT_MEDIAN %s:', act, JSON.stringify(count.medians[act]));
   }
 }

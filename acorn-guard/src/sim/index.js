@@ -23,6 +23,7 @@ import { todo } from './todo.js';
 import { tickFever, noBuffs } from './luck.js';
 // 3.7.0 the leaders' bars (named apart from the command table `phases` below).
 import { phases as barPhases } from './phase.js';
+import { events } from './events.js';
 export { RULES_VERSION };
 export { PERK_STATS, ownedEffects, stageFor } from './perks.js';
 export { ROLE_TAGS, threatsOf, matchup } from './roles.js';
@@ -146,6 +147,8 @@ function tick(c) {
   const needsSweep=moveEnemies(c);
   // 3.6.0 겨울 황금 두꺼비: the hero catches a slick toad he reaches (paid in deaths below).
   catchToads(c);
+  // 3.8.0 봄숲 아기 다람쥐: the hero who reaches a waiting squirrel brings it home (sim/events.js).
+  events(c);
   logs(c); abilities(c);
   if (s.bosses.length) auras(c);
   reveal(c);

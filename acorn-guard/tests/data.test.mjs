@@ -698,9 +698,12 @@ test('3.6.0 every salt of the derived rolls is distinct, keyed ranges included',
   const { BREAK } = await import('../src/data/bars.js');
   // 3.8.0 봄숲: the order and deal rolls (data/spring/layout.js).
   const { SPRING_SALT } = await import('../src/data/spring/layout.js');
+  // 3.8.0 봄숲 아기 다람쥐: its spot, its story wave and its pouch's stream (data/events.js, sim/events.js).
+  const { EVENT } = await import('../src/data/events.js');
   const keyed = new Map([[SALT.affix, AFFIX.order.length], [SALT.kind, AFFIX.order.length], [SUPPLY.saltKeystone, 8], [SUPPLY.saltShuffle, 8]]);
   const salts = [...Object.values(SALT), ...Object.values(VISIT_SALT), ...Object.values(ROAD_SHUFFLE.salt), ...Object.values(FOREST.salt),
-    SUPPLY.saltKeystone, SUPPLY.saltShuffle, 0xb0e, ...Object.values(ZONE.salt), WINTER_OMENS.salt, BREAK.salt, ...Object.values(SPRING_SALT)];
+    SUPPLY.saltKeystone, SUPPLY.saltShuffle, 0xb0e, ...Object.values(ZONE.salt), WINTER_OMENS.salt, BREAK.salt, ...Object.values(SPRING_SALT),
+    ...Object.values(EVENT.salt)];
   assert.equal(new Set(salts).size, salts.length, 'no two salts are equal');
   for (const [base, span] of keyed) for (const other of salts)
     if (other !== base) assert.ok(other < base || other >= base + span, `salt ${other.toString(16)} falls in the keyed range of ${base.toString(16)}`);

@@ -11,7 +11,9 @@
     "test": "node tests/sim.mjs",
     "test:quick": "QUICK=1 node tests/sim.mjs",
     "smoke": "node tests/smoke.mjs",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "logo": "node scripts/make-logo.mjs",
+    "font": "python3 scripts/subset-font.py"
   },
   "dependencies": {
     "three": "0.186.1"

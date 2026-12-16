@@ -381,6 +381,18 @@ export class Rider {
     this.emit('respawn');
   }
 
+  // 하트를 다 쓴 뒤 이어 타기(조개를 내고): 마지막 체크포인트에서 하트 하나로
+  revive(hearts = 1) {
+    if (this.state !== 'dead') return false;
+    this.hearts = hearts;
+    const cp = this.c.checkpoints[this.cpIndex] ?? { s: 4, u: 0 };
+    this.respawnAt(cp);
+    this.ghostT = PLAYER.ghostTime;
+    this.state = 'ride';
+    this.emit('respawn', { revive: true });
+    return true;
+  }
+
   finishRun(mult, bad = false) {
     this.state = 'done';
     this.finishMult = mult;

@@ -11,6 +11,13 @@ import { OMENS, STAGE_OMEN, STAGE_TWIST, TWIST, TILT, SWARM_KIN, TILT_OMENS, AFF
 import { ABILITIES, AWAKEN_AT } from '../src/data/abilities.js';
 import { ROAD_SHUFFLE } from '../src/data/roads.js';
 import { VISITORS } from '../src/data/visitors.js';
+import { WAVES } from '../src/data/waves.js';
+import { TUNING } from '../src/data/tuning.js';
+import { SPRING_MAPS, SPRING_LEGAL, SPRING_RESTING, THAW_STREAM, CROSSING_PLOT } from '../src/data/spring/layout.js';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { storyCodeHash } from './code-hash.mjs';
 
 // The omens stages 1-8 can see: the table as it was before 3.2.0 added the four role-tilting rules (frozen, so one copy serves every call).
 const OMENS_BEFORE_TILT=Object.fromEntries(Object.entries(OMENS).filter(([id])=>!TILT_OMENS.includes(id)));
@@ -64,4 +71,32 @@ export function stageDigest(stage,seed,save,waves,tuning,lateData=LATE,slot=rule
     ...(stage>=VISITORS.first && {visitors:VISITORS}),
     run:save.run,opening:save.checkpoints.wave};
   return createHash('sha256').update(JSON.stringify(inputs)).digest('hex');
+}
+
+// 3.8.0 봄숲 (M2-build §3.7 item 4): the 2부 data digest. A spring board file (tools/spring-boards/) and the spring snapshots carry it, and
+// stage-check --campaign=spring refuses one whose digest is not the current one (SEQUEL §8, E16). It binds the whole 1부 bundle (2부 stages are
+// cut from 1부's waves, tiers and rules), the dealt boards and their written tables, the bytes of 2부's own data files, and the 1부 input code
+// hash (src/sim/** and the story data: tools/code-hash.mjs), so any sim or data change asks for fresh boards.
+// `node tools/stage-digest.mjs --campaign=spring` prints it.
+const SPRING_FILES=['spring','campaigns.js','zones.js','bars.js','gear.js','events.js'];
+function springFiles() {
+  const root=fileURLToPath(new URL('../src/data/',import.meta.url));
+  const walk=dir=>readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory() ? walk(join(dir,e.name)) : [join(dir,e.name)]);
+  return SPRING_FILES.filter(name=>existsSync(join(root,name))).flatMap(name=>statSync(join(root,name)).isDirectory() ? walk(join(root,name)) : [join(root,name)])
+    .map(path=>relative(root,path).split('\\').join('/')).sort().map(file=>[file,readFileSync(join(root,file))]);
+}
+export function springDigest() {
+  const hash=createHash('sha256');
+  const bundle={chapters:CHAPTERS,waves:WAVES,tuning:TUNING,map:{...MAP,decor:undefined},burrows:BURROW_GROWTH,enemies:ENEMIES,tiers:TIERS,lateTiers:LATE_TIERS,
+    plated:PLATED,towers:TOWERS,rules,perks:PERKS,late:LATE,surprise:{OMENS,STAGE_OMEN,STAGE_TWIST,TWIST,TILT,SWARM_KIN,AFFIX,AFFIXES,AMBUSH,WANTED,SALT},
+    awaken:{ABILITIES,AWAKEN_AT},roads:ROAD_SHUFFLE,visitors:VISITORS};
+  const boards={maps:SPRING_MAPS,legal:SPRING_LEGAL,resting:SPRING_RESTING,stream:THAW_STREAM,crossing:CROSSING_PLOT};
+  hash.update(JSON.stringify(bundle)+'\0'+JSON.stringify(boards)+'\0');
+  for (const [file,bytes] of springFiles()) { hash.update(file+'\0'+bytes.length+'\0'); hash.update(bytes); }
+  hash.update(storyCodeHash().hash);
+  return hash.digest('hex');
+}
+if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  if (!process.argv.includes('--campaign=spring')) { console.error('usage: node tools/stage-digest.mjs --campaign=spring'); process.exitCode=1; }
+  else console.log('2부 data digest',springDigest(),'('+springFiles().map(([file])=>file).join(', ')+' and the 1부 input code '+storyCodeHash().hash.slice(0,12)+')');
 }

@@ -569,6 +569,7 @@ function featherPickup(p) {
     sweep(p,'#ffffff',[at(0,.04,.02),at(.35,.13,.026),at(.75,.11,.024,'#4f86c6'),at(1,.02,.012,'#4f86c6')],6,[dy,-dx,.9]);
   }
   oval(p,'#ffcf54',0,.15,.12,.055,.05,.055,5,3);
+}
 // 3.9.0 꽃밭 도롱뇽: a long, low salamander, near black with bright orange spots down its back and tail, a long tail tapering along the ground, four
 // splayed legs and a broad flat head (not a snail: no shell, the tail as long as the body).
 function salamander(p) {

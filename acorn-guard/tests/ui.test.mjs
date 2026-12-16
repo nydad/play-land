@@ -2523,13 +2523,16 @@ test('3.4.0 the endless forecast keeps two lines at 360 px through wave 240 (see
     // The forestShift of wave k digs change.to (opened): every dug site the wave sends animals down wears the tag, and nothing else does.
     const change=forestChange(seed,k),dug=new Set(change.to),present=new Set(rows.map(r=>r.pathId));
     assert.deepEqual(tags.map(r=>r.pathId).sort(),[...dug].filter(id=>present.has(id)).sort(),'seed '+seed+' wave '+k);
-    for(const r of tags) assert.equal(tagOf(r),change.kind==='open' ? 'open' : 'move');
+    // 4.0.0: k97 opens SE while k94's extra burrow move (풍차 언덕) goes back: the new road's site says 'open', the returning one 'move'.
+    const isNew=id=>change.kind==='open' && SITE_BASE[id]===LOGICAL[change.opened].id;
+    for(const r of tags) assert.equal(tagOf(r),isNew(r.pathId) ? 'open' : 'move');
     tagged+=tags.length;changes++;missing+=[...dug].filter(id=>!present.has(id)).length;
     // An opening's new road sends its scouts at once: the tag is always on the forecast.
-    if(change.kind==='open') assert.ok(present.has(change.to[0]),'the new road is on the forecast of wave '+k);
+    if(change.kind==='open') assert.ok(change.to.some(id=>isNew(id) && present.has(id)),'the new road is on the forecast of wave '+k);
   }
   assert.equal(worst,2,'some waves take both lines');
-  assert.ok(changes===20*36 && tagged>=changes,'tags at '+changes+' changes: '+tagged+' rows ('+missing+' dug sites send no file that wave)');
+  // 4.0.0: 36 regular changes a seed through k240, and 풍차 언덕's eight extra moves (k76-94, k196-214).
+  assert.ok(changes===20*44 && tagged>=changes,'tags at '+changes+' changes: '+tagged+' rows ('+missing+' dug sites send no file that wave)');
 });
 
 test('3.4.0 a crowded brief folds escort-only roads first, then plain ones, behind one +N chip; tagged and surge roads stay',()=>{
@@ -3832,16 +3835,16 @@ test('3.7.0 the omen row in the endless forest: 송진 in 솔숲 (the k31 board)
 test('3.7.0 the wheel\'s notices: the zone band, the refund line, the festival, the load notice once a device, the records\' year; short for a 360 px strip',()=>{
   assert.deepEqual(zoneBand({zone:'pine',year:1}),['솔숲에 들어왔어요!','송진에선 느려지고 불이 오래 타요']);
   assert.deepEqual(zoneBand({zone:'winter',year:1}),['겨울숲에 들어왔어요!','겨울 징조가 돌아왔어요']);
-  // 3.9.0 꽃밭 is built: its band; 풍차 언덕 still has none.
+  // 3.9.0 꽃밭 is built: its band. 4.0.0 풍차 언덕 too.
   assert.deepEqual(zoneBand({zone:'flower',year:1}),['꽃밭에 들어왔어요!','꽃 앞에서 친구들이 줄을 서요']);
-  assert.equal(zoneBand({zone:'windmill',year:1}),null);
+  assert.deepEqual(zoneBand({zone:'windmill',year:1}),['풍차 언덕에 들어왔어요!','굴이 자주 이사를 가요']);
   assert.deepEqual(refundNotice(),['숲이 바뀌기 전이에요','초소 셋까지 제값에 팔아요']);
   assert.deepEqual(festivalNotice({year:1}),['숲지기 1년 잔치!','황금 보급이에요 · 빛기둥으로 달려가요']);
   assert.deepEqual(festivalNotice({year:12}),['숲지기 12년 잔치!','황금 보급이에요 · 빛기둥으로 달려가요']);
   assert.deepEqual(yearNotice(),['끝없는 숲에 계절이 돌아요','지나온 숲의 선물을 받았어요']);
   assert.equal(YEAR_NOTICE_KEY,'acorn-guard-forest-year-notice');
   // A 360x740 strip: a title of at most 16 characters and a line of at most 30 keep a notice within three lines.
-  for(const [title,line] of [zoneBand({zone:'pine'}),zoneBand({zone:'winter'}),refundNotice(),festivalNotice({year:99}),yearNotice()])
+  for(const [title,line] of [zoneBand({zone:'pine'}),zoneBand({zone:'winter'}),zoneBand({zone:'windmill'}),refundNotice(),festivalNotice({year:99}),yearNotice()])
     assert.ok(title.length<=16 && line.length<=30,title+' / '+line);
   // The 송진 chip's tap says its rule as an omen chip's tap says an omen's (the same toast): no longer than the longest omen line.
   assert.ok(ZONE_TEXT.pine.rule.length<=Math.max(...Object.values(OMENS).map(o=>o.line.length)));
@@ -3850,14 +3853,16 @@ test('3.7.0 the wheel\'s notices: the zone band, the refund line, the festival, 
   assert.deepEqual([at(48),at(49),at(130),at(130,'retry'),at(130,'load',{admin:true})],[false,true,true,false,false]);
   assert.equal(yearNoticeDue({mode:'story',wave:{next:100}},'load'),false);
   // The records: the best wave's year, and its zone when built.
-  // 3.9.0 꽃밭 (k49-72 of a year) is built: its name too; 풍차 언덕 (k73-96) has none.
+  // 3.9.0 꽃밭 (k49-72 of a year) is built: its name too; 4.0.0 풍차 언덕 (k73-96) too.
   assert.deepEqual([yearRecord(0),yearRecord(24),yearRecord(25),yearRecord(60),yearRecord(80),yearRecord(130),yearRecord(150),yearRecord(300)],
-    [null,null,'1년째 · 솔숲','1년째 · 꽃밭','1년째','1년째 · 겨울숲','2년째 · 솔숲','3년째 · 꽃밭']);
+    [null,null,'1년째 · 솔숲','1년째 · 꽃밭','1년째 · 풍차 언덕','1년째 · 겨울숲','2년째 · 솔숲','3년째 · 꽃밭']);
   // A run the record book never sees has no best to pass: the admin's board.
   assert.equal(storedBest({mode:'endless',run:{admin:true}},{fair:{endless:200}}),null);
   // The wiring.
   const index=ui('index.js'),screens=ui('screens.js');
-  assert.match(index,/case 'zoneEnter':if\(live\.mode==='endless'\) \{const band=zoneBand\(e\);if\(band\) \{enqueue\(band\[0\],band\[1\],'forest','banner',ZONE_NOTICE\)/);
+  // 4.0.0 셋째 해: an overlapping zone's second band (overlapBand) right after its own.
+  assert.match(index,/case 'zoneEnter':if\(live\.mode==='endless'\) \{const band=zoneBand\(e\),both=overlapBand\(e\);if\(band\) \{enqueue\(band\[0\],band\[1\],'forest','banner',ZONE_NOTICE\)/);
+  assert.match(index,/if\(both\) enqueue\(both\[0\],both\[1\],'forest','banner',ZONE_NOTICE\);\}break;/);
   assert.match(index,/case 'festival':if\(live\.mode==='endless'\) \{const \[title,line\]=festivalNotice\(e\);notices\.drop\(crateNotice\);enqueue\(title,line,'crate','jackpot',FESTIVAL_NOTICE\)/);
   assert.match(index,/told\(gimmicksSaid,'zoneRefund:'\+live\.wave\.next\)\) \{const \[title,line\]=refundNotice\(\);enqueue\(title,line,'coin','toast',REFUND_NOTICE\);\}/);
   assert.match(index,/if\(yearNoticeDue\(live,e\.reason\) && !storedFlag\(YEAR_NOTICE_KEY\)\) \{storeFlag\(YEAR_NOTICE_KEY\);/);
@@ -3886,9 +3891,10 @@ test('3.7.0 the feather\'s toast shows at the first gain, once a device: not at 
   const load=()=>new Function('gearNotice','enqueue','haptic',helpers+'return e=>{switch(e.type){'+line+'}};')(gearNotice,(...a)=>said.push(a.slice(0,4)),()=>{});
   // The sim's own gains: a run loaded past k49 tells the gear on its first tick, again at every load.
   const save=yearFixture('endless-330-k100-start');
-  // 3.9.0 꽃밭: the basket comes at k193 (data/gear.js), so a k100 run gains the feather alone; this test follows the feather.
+  // 3.9.0 꽃밭: the basket comes at k193 (data/gear.js), so a k100 run gains the feather (4.0.0: and the pinwheel, from k97); this test follows the
+  // feather.
   const all=()=>{ const sim=createSim({save,manualUpgrade:true}); sim.drainEvents(); sim.step(DT); return sim.drainEvents().filter(e=>e.type==='gearGain'); };
-  assert.deepEqual(all().map(e=>e.id),['feather']);
+  assert.deepEqual(all().map(e=>e.id),['feather','pinwheel']);
   const gains=()=>all().filter(e=>e.id==='feather');
   const first=gains();
   assert.deepEqual(first,[{type:'gearGain',id:'feather'}]);

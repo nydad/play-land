@@ -8,7 +8,7 @@ import {LOGICAL,SITE_BASE} from '../data/endless-forest.js';
 import {YEAR,YEAR_TEXT,ZONE_TEXT,builtStartAhead} from '../data/forest-year.js';
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {art,el} from './dom.js';
-import {road,roadNames} from './briefing.js';
+import {opensRoad,road,roadNames} from './briefing.js';
 import {animalFace} from './screens.js';
 
 // The wave forecast's road row (3.1.9). A road is its sign (↑북 →동 ←서 ↓남: N is the top of the default camera) and, beside it, a
@@ -25,9 +25,11 @@ export const MOVED={text:'바뀜',width:30};
 // in px at the brief's glyph sizes (11 px bold, 3 px of padding each side, 1 px of margin; measured at 360 px within 1 px).
 export const FOREST_TAGS={move:{text:'이사',width:28},open:{text:'새 길',width:35}};
 // The tag of a row ('move' | 'open' | null): its burrow site is one the change digs (forestAhead's `to`; an opening digs only the new road's).
+// 4.0.0 풍차 언덕: k97 opens 동남쪽 길 as k94's extra burrow move goes back (endless-forest.js extraAt), so only the opened road's site says 새 길
+// (briefing.js opensRoad).
 export function forestTag(row,ahead) {
   if(!ahead || ahead.in!==0 || !ahead.to?.includes(row.pathId)) return null;
-  return ahead.kind==='open' ? 'open' : 'move';
+  return opensRoad(ahead,row.pathId) ? 'open' : 'move';
 }
 const noTag=()=>null;
 // The forest's next change in words (the chip's title and aria-label, and the first hint line while the chip shows), from forestAhead:

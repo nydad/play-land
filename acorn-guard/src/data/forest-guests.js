@@ -15,6 +15,8 @@ export const SEASON_GUESTS = Object.freeze({
   brook: Object.freeze({ species: 'otter', weight: 3, size: Object.freeze([6, 12]), interval: 0.6 }),
   // 3.9.0 꽃밭's salamander, in the same shape.
   flower: Object.freeze({ species: 'salamander', weight: 3, size: Object.freeze([6, 12]), interval: 0.6 }),
+  // 4.0.0 풍차 언덕's turtle, slower out of the burrow (a heavy body: 0.9 s between two).
+  windmill: Object.freeze({ species: 'turtle', weight: 3, size: Object.freeze([6, 12]), interval: 0.9 }),
 });
 export const SEASON_CHANCE = 0.55;
 // The season of endless wave k: the id of the built zone other than winter it falls in, or null. Endless only: the caller checks the mode (a story

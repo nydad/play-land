@@ -272,16 +272,20 @@ export const forestGiftLine=(chapter,rules)=>rules.gifts?.stages.includes(chapte
 // (sim/forest.js forestGroups: a road that opens that wave takes no file, only its escort pair).
 export const FOREST_LINE='끝없는 숲은 자라요: '+CLEARINGS.map(c=>c.from).join('·')+'웨이브에 새 길이 열리고, '+FOREST.period+'웨이브마다 굴이 옮겨 가요.';
 export const SCOUT_TIP='새 길에서는 정찰대만 먼저 와요';
+// 4.0.0 풍차 언덕: is site `id` the road a forest change opens? An opening can move a burrow too (k97 opens 동남쪽 길 as k94's extra burrow move
+// goes back: endless-forest.js extraAt), and that one says 이사, not 새 길 (forecast.js forestTag reads it too).
+export const opensRoad=(change,id)=>change?.kind==='open' && SITE_BASE[id]===LOGICAL[change.opened]?.id;
 // Endless has no wave table: the roads of the next wave come from the sim's preview.
 export function endlessBrief(s) {
   const roads=new Map(),ids=[];
   // 3.4.0: the next wave is the forest's change (w.forestNext, `in` 0): the road it opens says 열려요 and its first wave brings only scouts; a
-  // burrow it moves says 이사.
+  // burrow it moves says 이사 (4.0.0: also one that goes back as a road opens, k97 after 풍차 언덕's last extra move: opensRoad).
   const change=s.wave?.forestNext?.in===0 ? s.wave.forestNext : null, dug=id=>!!change?.to.includes(id);
   for(const row of s.wave?.preview || []) {
     let r=roads.get(row.pathId);
-    if(!r) roads.set(row.pathId,r={...road(row.pathId),level:burrowLevel(row.pathId,s.chapter),isNew:change?.kind==='open' && dug(row.pathId),
-      moved:change?.kind==='move' && dug(row.pathId),busiest:false,animals:[]});
+    const isNew=dug(row.pathId) && opensRoad(change,row.pathId);
+    if(!r) roads.set(row.pathId,r={...road(row.pathId),level:burrowLevel(row.pathId,s.chapter),isNew,
+      moved:dug(row.pathId) && !isNew,busiest:false,animals:[]});
     for(const id of row.enemies || []) {
       if(!ENEMIES[id] || r.animals.some(a=>a.id===id)) continue;
       r.animals.push({id,name:tierName(id,strengthOf(s)),isNew:false,tier:tierOf(id,strengthOf(s))});

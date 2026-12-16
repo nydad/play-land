@@ -55,7 +55,9 @@ test('the layout is a pure function of the seed and the endless wave: the story 
   for (let k = 1; k <= 24; k++) assert.equal(forestLayout(1, k).open.join(), STORY);
   const changes = [];
   for (let k = 1; k <= 400; k++) if (changesAt(k)) changes.push(k);
-  assert.deepEqual(changes, Array.from({ length: 63 }, (_, j) => 25 + 6 * j));
+  // 4.0.0 풍차 언덕: and three waves into each of its boards (extraAt: k76-94 of year 1, 196-214, 316-334; tests/windmill.test.mjs).
+  const extras = [76, 82, 88, 94, 196, 202, 208, 214, 316, 322, 328, 334];
+  assert.deepEqual(changes, [...Array.from({ length: 63 }, (_, j) => 25 + 6 * j), ...extras].sort((a, b) => a - b));
   assert.deepEqual([25, 49, 73, 97].map(changeKind), ['open', 'open', 'open', 'open']);
   assert.deepEqual([31, 37, 43, 55, 121].map(changeKind), ['move', 'move', 'move', 'move', 'move']);
   assert.equal(changeKind(26), null);

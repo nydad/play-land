@@ -15,7 +15,7 @@ import { TUNING, LAYOUT, roadLength } from '../src/data/tuning.js';
 import { TOWERS, levelCost, efficiencyTable, EFFICIENCY } from '../src/data/towers.js';
 import * as copy from '../src/data/text.js';
 import { routes, coversLane, coverage, sharedRun, mergeAt, rankOpening, reachOf, measurePlacement, NOMINAL_REACH, COVERED } from '../src/sim/world.js';
-import { ENDLESS_MAP, LOGICAL, CLEARINGS, GROVES, RESTING, FOREST, forestLayout, changesAt, plotFrom } from '../src/data/endless-forest.js';
+import { ENDLESS_MAP, LOGICAL, CLEARINGS, GROVES, RESTING, FOREST, EXTRA_MOVE, forestLayout, changesAt, extraAt, extraMove, plotFrom } from '../src/data/endless-forest.js';
 import { MOUTH_CLEAR } from '../src/data/burrow-looks.js';
 import { ENEMIES, TRANSFORMS, GUESTS, tierOf } from '../src/data/enemies.js';
 import { digSpot } from '../src/sim/guests.js';
@@ -906,9 +906,19 @@ export function checkEndlessForest(board = ENDLESS_MAP, { seeds = FOREST_SEEDS, 
     if (from>1) required(LOGICAL.some(r => r.opens<=from && r.sites.some(id => (byId.get(id).from ?? 1)<=from && covered(plot,id))),
       name+' covered by no road open at wave '+from);
   }
-  // The layouts: every dug site's ground is open, the board changes only at 25 + 6j, and no site rests (reaches no dug road) but RESTING's.
+  // The layouts: every dug site's ground is open, the board changes only at 25 + 6j (4.0.0: and at 풍차 언덕's extra waves, extraAt), and no site
+  // rests (reaches no dug road) but RESTING's.
   const table=new Map(plots.map(p => [p.id,new Map(roads.map(r => [r.id,covered(p,r.id)]))])), rested=new Set();
-  for (let k=1;k<=waves;k++) required(changesAt(k)===(k>=FOREST.from && (k-FOREST.from)%FOREST.period===0),'change schedule at wave '+k);
+  for (let k=1;k<=waves;k++) required(changesAt(k)===(k>=FOREST.from && (k-FOREST.from)%FOREST.period===0 || extraAt(k)),'change schedule at wave '+k);
+  // 4.0.0 풍차 언덕: every extra wave has a road to move, and it moves EXTRA_MOVE.gap m or more (S-Ss is 12.0) to a site of its own road, for three
+  // waves only (the wave after them is the zone's next board, a regular change).
+  const mouthOf=id => byId.get(id).points[0];
+  for (let seed=1;seed<=seeds;seed++) for (let k=1;k<=waves;k++) if (extraAt(k)) {
+    const move=extraMove(seed,k), name='seed '+seed+' extra wave '+k;
+    if (!move) { errors.push('endless forest: '+name+' has no road to move'); continue; }
+    required(LOGICAL[move.ri].sites.includes(move.to) && move.to!==move.from && distance(mouthOf(move.from),mouthOf(move.to))>=EXTRA_MOVE.gap-1e-6,name+' moves '+move.from+' to '+move.to);
+    required([0,1,2].every(n => forestLayout(seed,k+n).open.includes(move.to)) && changesAt(k+EXTRA_MOVE.waves) && !extraAt(k+EXTRA_MOVE.waves),name+' holds for three waves');
+  }
   // 3.5.0 오소리 (checkDigSpots): from the wave it may come in, every layout's dig spots have an open site within reach (one check per layout and set of
   // open sites: the board changes every FOREST.period waves).
   const digFrom=VISITORS.species.badger?.endless ?? Infinity, digs=new Set();

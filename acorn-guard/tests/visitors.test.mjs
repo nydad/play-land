@@ -397,11 +397,12 @@ function movedTo(save, k) {
 test('the endless forest: no squad in waves 1-24, then one in about 35% of its waves, each species from its own wave, the newest weighing three', () => {
   let eligible = 0, squads = 0;
   // 3.9.0 꽃밭: k49-72 is built now (its own chance and the 도롱뇽), so the rest of the forest the share counts starts at 풍차 언덕 (k73-96) and the
-  // settled window moves there.
-  const windows = [[43, 48], [73, 96], [25, 96]].map(([from, to]) => ({ from, to, n: 0, by: {} }));
+  // settled window moves there. 4.0.0 풍차 언덕 is built too (the 거북), so the rest is 겨울숲 (k121-144): the waves run to it and the settled
+  // window moves there.
+  const windows = [[43, 48], [121, 144], [25, 144]].map(([from, to]) => ({ from, to, n: 0, by: {} }));
   for (let seed = 1; seed <= 150; seed++) {
     const c = forestRun(seed);
-    for (let k = 1; k <= 96; k++) {
+    for (let k = 1; k <= 144; k++) {
       const index = OFF + k, wave = waveSpec(c, index), visit = visitOf(c, index, wave);
       if (k < FOREST.from || wave.crunch) { assert.equal(visit, null, 'seed ' + seed + ' wave ' + k); continue; }
       // 3.7.0: a built zone other than 겨울숲 (솔숲, k25-48) has its own chance and its friend (data/forest-guests.js; tests/forest-year.test.mjs), so
@@ -423,7 +424,7 @@ test('the endless forest: no squad in waves 1-24, then one in about 35% of its w
   assert.ok(Math.abs(share(fresh, 'badger') - 3 / 12) < 0.07, 'the badger fresh: ' + share(fresh, 'badger').toFixed(3));
   assert.ok(Math.abs(share(settled, 'badger') - 1 / 8) < 0.05, 'the badger settled: ' + share(settled, 'badger').toFixed(3));
   assert.equal(share(fresh, 'treeFrog'), 0, 'the frog waits for wave 49');
-  // Every species unlocked makes up at least 5% of the squads by wave 96.
+  // Every species unlocked makes up at least 5% of the squads by wave 144.
   for (const id of Object.keys(VISITORS.species)) assert.ok(share(all, id) >= 0.05, id + ' ' + share(all, id).toFixed(3));
 });
 

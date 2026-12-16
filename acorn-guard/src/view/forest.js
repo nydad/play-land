@@ -4,7 +4,8 @@
 // look of 3.3.0's endless), the low brush groves, the saplings on abandoned spurs, the story decor that steps aside for a new road, and the
 // mole mounds of the dig cue. Everything follows the layout of the wave the sim shows (sim.forestK, else derived from the state), a pure
 // function of the run's seed: a reset puts it there at once, a change of k animates there. View only: nothing here reaches the sim.
-import { CLEARINGS, GROVES, LOGICAL, ENDLESS_MAP, SITE_BASE, FOREST, forestLayout, groveOn, siteOf, clearingAt } from '../data/endless-forest.js';
+import { CLEARINGS, GROVES, LOGICAL, ENDLESS_MAP, SITE_BASE, FOREST, forestLayout, groveOn, siteOf, extraMove, clearingAt } from '../data/endless-forest.js';
+import { YEAR } from '../data/forest-year.js';
 import { ENDLESS } from '../data/constants.js';
 import { MAP } from '../data/map.js';
 import { BURROW_GROWTH } from '../data/burrows.js';
@@ -54,6 +55,8 @@ const MOUTHS = new Map(ENDLESS_MAP.burrows.map(b => [b.pathId, b]));
 const ROAD_INDEX = new Map(LOGICAL.map((r, i) => [r.id, i]));
 // Has `site` been dug by wave k (it is, or was, its road's burrow)? Only then does an abandoned spur get saplings. A road starts at its opening
 // site and moves once every 4 epochs from `first`; one full turn of its sites is enough to look at.
+// 4.0.0 풍차 언덕: an extra burrow move (endless-forest.js extraMove) digs a site for three waves too: the last two years' 풍차 언덕 zones are looked at.
+const WINDMILL = YEAR.from + YEAR.zones.indexOf('windmill') * YEAR.zoneLength;
 export function dugBy(seed, site, k) {
   const ri = ROAD_INDEX.get(SITE_BASE[site]), r = LOGICAL[ri];
   if (!r || r.opens > k) return false;
@@ -63,6 +66,9 @@ export function dugBy(seed, site, k) {
     if (wave > k) break;
     if (wave >= r.opens && siteOf(seed, ri, wave) === site) return true;
   }
+  const last = WINDMILL + Math.floor(Math.max(0, k - WINDMILL) / YEAR.length) * YEAR.length;
+  for (let first = last; first >= Math.max(WINDMILL, last - YEAR.length); first -= YEAR.length)
+    for (let kx = first + 3; kx < first + YEAR.zoneLength && kx <= k; kx += FOREST.period) if (extraMove(seed, kx)?.to === site) return true;
   return false;
 }
 // The endless wave a state shows when no sim handle says so (tools that drive the view with a bare state): the next wave's layout once its

@@ -98,10 +98,11 @@ test('3.6.0 the rotation is a function of the lap: endless waves 1-48 keep the r
   assert.equal(new Set(lineups.slice(0, 12)).size, 12);
   assert.equal(lineups[12], lineups[0]);
   // The wave plays the lap's lineup, seat by seat.
-  // 3.9.0 꽃밭: but 꽃밭's master, 꽃사마귀 여왕, takes the mole king's two seats of k60 and 64 (withMasters; tests/forest-year.test.mjs).
+  // 3.9.0 꽃밭: but 꽃밭's master, 꽃사마귀 여왕, takes the mole king's two seats of k60 and 64 (withMasters; tests/forest-year.test.mjs). 4.0.0
+  // 풍차 언덕: and its master, 큰뿔 사슴, the boar's seat of k78 and the mole king's of k90.
   const played = [];
   for (let k = LAP + 1; k <= 2 * LAP; k++) played.push(...leadersAt(c, k).filter(g => g.enemy !== 'bear').map(g => g.enemy));
-  assert.deepEqual(played, lapLineup(seats, 1).map((id, n) => n === 1 || n === 2 ? 'mantis' : id));
+  assert.deepEqual(played, lapLineup(seats, 1).map((id, n) => n === 1 || n === 2 ? 'mantis' : n === 6 || n === 13 ? 'stag' : id));
 });
 
 test('3.6.0 laps 2 and 3 bring all nine leaders; each of them brings the four winter leaders and keeps the boar, the mole king, the crow king and the king beetle', () => {
@@ -112,10 +113,11 @@ test('3.6.0 laps 2 and 3 bring all nine leaders; each of them brings the four wi
   };
   // 3.8.0 봄숲: 버섯 개울 (k97-120) seats 수달 대장 on three of lap 3's replayed ground seats (data/endless-leaders.js MASTERS); the nine
   // keep every seat they had.
-  // 3.9.0 꽃밭 (k49-72) seats 꽃사마귀 여왕 on two of lap 2's mole king seats the same way.
+  // 3.9.0 꽃밭 (k49-72) seats 꽃사마귀 여왕 on two of lap 2's mole king seats the same way. 4.0.0: 풍차 언덕 (k73-96) 큰뿔 사슴 on its last boar
+  // seat (k78) and mole king seat (k90), so lap 2 has neither: the boar and the mole king come in laps 1 and 3, and laps 2-3 still bring all nine.
   const withOtter = [...NINE, 'otterking'].sort();
-  assert.deepEqual(species(LAP + 1, 3 * LAP), [...withOtter, 'mantis'].sort());
-  assert.deepEqual(species(LAP + 1, 2 * LAP), [...NINE, 'mantis'].sort(), 'lap 2');
+  assert.deepEqual(species(LAP + 1, 3 * LAP), [...withOtter, 'mantis', 'stag'].sort());
+  assert.deepEqual(species(LAP + 1, 2 * LAP), [...NINE.filter(id => id !== 'boar' && id !== 'moleking'), 'mantis', 'stag'].sort(), 'lap 2');
   assert.deepEqual(species(2 * LAP + 1, 3 * LAP), withOtter, 'lap 3');
   assert.deepEqual(species(1, LAP).filter(id => WINTER.includes(id)), [], 'lap 1 has none');
   // The first winter leader: the frost fox in the boar's seat of endless wave 54 (stage 1's finale replayed).
@@ -138,7 +140,7 @@ test('3.6.0 a winter leader takes its seat\'s health (within 1%) and pays its se
       total += hp; was += seatHp * share;
       if (!g.seat) return;
       // 3.7.0: 독수리 대장 in 솔숲's crow king seat of year 2 (k162) is seated the same way (3.8.0: and 수달 대장 in 버섯 개울's ground seats).
-      // 3.9.0: and 꽃사마귀 여왕 in 꽃밭's.
+      // 3.9.0: and 꽃사마귀 여왕 in 꽃밭's. 4.0.0: and 큰뿔 사슴 in 풍차 언덕's.
       if (ENEMIES[g.enemy].master) masters.push(`k${k} ${g.enemy}`); else swapped++;
       assert.equal(g.seat, own[i].enemy);
       assert.ok(Math.abs(hp / (seatHp * share) - 1) < 0.01, `k${k} ${g.enemy} in ${g.seat}'s seat: ${hp} against ${seatHp} × ${share}`);
@@ -148,8 +150,8 @@ test('3.6.0 a winter leader takes its seat\'s health (within 1%) and pays its se
     if (groups.length) assert.ok(Math.abs(total / was - 1) < 0.01, 'k' + k);
   }
   assert.equal(swapped, 4 * 8);
-  assert.deepEqual(masters, ['k60 mantis', 'k64 mantis', 'k102 otterking', 'k108 otterking', 'k118 otterking', 'k162 eagle', 'k174 mantis',
-    'k178 mantis', 'k186 mantis', 'k222 otterking']);
+  assert.deepEqual(masters, ['k60 mantis', 'k64 mantis', 'k78 stag', 'k90 stag', 'k102 otterking', 'k108 otterking', 'k118 otterking', 'k162 eagle',
+    'k174 mantis', 'k178 mantis', 'k186 mantis', 'k208 stag', 'k222 otterking']);
   // D7: the king beetle's seats of laps 3-5 that a winter leader takes; lap 2's (k93's ant king) keeps the seat's health.
   assert.deepEqual(capped, ['k132 hedgeking', 'k141 antking', 'k168 hedgeking', 'k180 frostfox', 'k216 frostfox']);
   // D7: lap 2 its own health; lap 3 on 0.6, the owl's share in the crow king's seat (k168's hedgehog king lived 182 s on seed 1 at 1 and 150 s

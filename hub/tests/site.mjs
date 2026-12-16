@@ -95,8 +95,9 @@ const workers = page => page.evaluate(async () => ({
 }));
 const byRoot = async page => (await workers(page)).controller === base + 'sw.js';
 const imagesLoaded = page => page.waitForFunction(() => [...document.images].every(img => img.complete && img.naturalWidth > 0), null, { timeout: 30000 });
-const acornTitle = page => page.getByRole('button', { name: '새로 시작' }).or(page.getByRole('button', { name: /^이어 하기/ })).first()
-  .waitFor({ timeout: 180000 });
+// 3.8.0: 2부 (봄숲 이야기) is the title's big button; 1부's 새로 시작 and 이어 하기 sit behind '지난 이야기 · 겨울 곳간'.
+const acornWinter = page => page.getByRole('button', { name: /^지난 이야기 · 겨울 곳간/ });
+const acornTitle = page => acornWinter(page).waitFor({ timeout: 180000 });
 const tunaReady = page => page.waitForFunction(() => document.getElementById('btn-start')?.disabled === false, null, { timeout: 180000 });
 const hubButton = page => page.getByRole('button', { name: '← play land' });
 
@@ -254,6 +255,7 @@ try {
     await page.waitForURL(base);
     await page.getByRole('link', { name: '도토리 수비대 플레이' }).click();
     await acornTitle(page);
+    await acornWinter(page).click();
     await page.getByRole('button', { name: '새로 시작' }).click();
     await page.waitForFunction(() => localStorage.getItem('acorn-guard-save-v1'), null, { timeout: 60000 });
     await page.keyboard.press('Escape');
@@ -263,8 +265,11 @@ try {
     await page.waitForURL(base);
     check('← play land opens the hub', (await page.title()) === 'play land');
     await page.getByRole('link', { name: '도토리 수비대 플레이' }).click();
+    await acornTitle(page);
+    const kept = (await acornWinter(page).textContent()).includes('이어 하기');
+    await acornWinter(page).click();
     await page.getByRole('button', { name: /^이어 하기/ }).waitFor({ timeout: 180000 });
-    check('the run is kept: 이어 하기', true);
+    check('the run is kept: 이어 하기', kept);
   });
 
   await section('참치랜드: back to the hub', async () => {
@@ -473,6 +478,7 @@ self.addEventListener('fetch', e => {
     await page.goto(site.origin + '/standalone/?nosave');
     await acornTitle(page);
     check('title screen: no ← play land', (await hubButton(page).count()) === 0);
+    await acornWinter(page).click();
     await page.getByRole('button', { name: '새로 시작' }).click();
     await delay(1500);
     await page.keyboard.press('Escape');

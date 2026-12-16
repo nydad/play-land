@@ -84,8 +84,16 @@ async function context(name, { bridge = true, ignore = [] } = {}) {
   return ctx;
 }
 const workers = page => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(r => r.scope));
-const acornTitle = page => page.getByRole('button', { name: '새로 시작' }).or(page.getByRole('button', { name: /^이어 하기/ })).first()
-  .waitFor({ timeout: 180000 });
+// 3.8.0: 2부 (봄숲 이야기) is the title's big button; 1부's 새로 시작 and 이어 하기 sit behind '지난 이야기 · 겨울 곳간'.
+const acornWinter = page => page.getByRole('button', { name: /^지난 이야기 · 겨울 곳간/ });
+const acornTitle = page => acornWinter(page).waitFor({ timeout: 180000 });
+const acornKept = async page => {
+  await acornTitle(page);
+  const kept = (await acornWinter(page).textContent()).includes('이어 하기');
+  await acornWinter(page).click();
+  await page.getByRole('button', { name: /^이어 하기/ }).waitFor({ timeout: 180000 });
+  return kept;
+};
 const tunaReady = page => page.waitForFunction(() => document.getElementById('btn-start')?.disabled === false, null, { timeout: 180000 });
 const hubButton = page => page.getByRole('button', { name: '← play land' });
 // The back button pressed once (the game's Escape key), or twice within 1.5 s (back to the hub).
@@ -132,6 +140,7 @@ try {
     await openGame(page, '도토리 수비대', `${APP}acorn-guard/index.html`);
     await acornTitle(page);
     check('opens from local files: title screen with ← play land', await hubButton(page).isVisible());
+    await acornWinter(page).click();
     await page.getByRole('button', { name: '새로 시작' }).click();
     check('a new run saves to localStorage', !!await page.waitForFunction(() => localStorage.getItem('acorn-guard-save-v1'), null, { timeout: 60000 }));
     await backOnce(page);
@@ -140,15 +149,13 @@ try {
     await backTwice(page);
     check('back twice: the hub', await onHub(page));
     await openGame(page, '도토리 수비대', `${APP}acorn-guard/index.html`);
-    await page.getByRole('button', { name: /^이어 하기/ }).waitFor({ timeout: 180000 });
-    check('the run is kept: 이어 하기', true);
+    check('the run is kept: 이어 하기', await acornKept(page));
     await page.getByRole('button', { name: /^이어 하기/ }).click();
     await delay(2000);
     await backTwice(page);
     check('back twice during play (no menu open): the hub', await onHub(page));
     await openGame(page, '도토리 수비대', `${APP}acorn-guard/index.html`);
-    await page.getByRole('button', { name: /^이어 하기/ }).waitFor({ timeout: 180000 });
-    check('still 이어 하기', true);
+    check('still 이어 하기', await acornKept(page));
     check('no service worker', (await workers(page)).length === 0);
   });
 

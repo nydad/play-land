@@ -1095,12 +1095,14 @@ export function startHoney(c,cmd) {
 // 3.8.0 물장화 (data/gear.js): while the hero wears them (2부 from the stage-4 clear, endless from k121 once the brook is built), every ground body in
 // live honey, leaders included, is wet while it is in and HONEY.linger s after, so a shock mushroom shocks it; the honey aims at the nearest leader
 // first, so a 수달 대장 in it cannot dive. Told like the feather (gearGain, c.bootsTold): at the clear, and on the first tick after a load past it.
+// 4.0.0 바람개비 (data/gear.js: 2부 from the stage-15 clear, endless from k97 with 풍차 언덕 built): told the same way (c.pinwheelTold).
 // No draw: the wet is a state, not a roll.
 export function honeyPools(c) {
   const gear=gearAt(c);
   if (gear.feather && !c.featherTold) { c.featherTold=true; c.emit('gearGain',{id:'feather'}); }
   if (gear.boots && !c.bootsTold) { c.bootsTold=true; c.emit('gearGain',{id:'boots'}); }
   if (gear.basket && !c.basketTold) { c.basketTold=true; c.emit('gearGain',{id:'basket'}); }
+  if (gear.pinwheel && !c.pinwheelTold) { c.pinwheelTold=true; c.emit('gearGain',{id:'pinwheel'}); }
   const pools=c.s.pools;
   if (!pools?.length) return;
   let keep=0;

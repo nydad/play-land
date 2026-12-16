@@ -50,6 +50,8 @@ export const BOSS_GIMMICK = {
   hedgeking: a => `${a.curl}초 웅크리면 번개 말고는 거의 안 들어가요. 풀 때 초소 ${a.thorns}곳이 가시에 ${a.stun}초 멈춰요. 체력이 절반이 되면 더 오래 웅크리고 ${a.thorns2}곳을 찔러요`,
   // 3.7.0 솔숲's master (data/enemies.js eagle): its gust and the seed net's answer.
   eagle: a => `날개 바람에 뒤 동물이 ${a.wind.time}초 빨라져요 · 홀씨 그물에 걸리면 바람이 늦어요`,
+  // 3.8.0 봄숲 1막 · 버섯 개울's master (data/enemies.js otterking): its dive and the water's answer.
+  otterking: a => `물속에 숨어 ${a.dive.swim}m 앞으로 헤엄쳐요 · 젖어 있으면 못 숨어요`,
 };
 // 3.7.0 the eagle's first gust in a fight (ui/index.js bossAbility 'wind'): what it does and its answer. Not a BOSS_PHASE row, since every one of
 // those has a sound (tests/bosses.test.mjs) and the wind has none.
@@ -174,6 +176,9 @@ export const ENEMY_INTRO = {
   // 3.7.0 솔숲 (endless forest from wave 25): its two natives, from their rows' description and counter lines.
   swallow: '제비 · 빠르게 날다가 5초마다 내려와요 · 내려올 땐 대포도 덫도 닿아요.',
   eagle: '독수리 대장 · 날개 바람으로 뒤의 동물을 밀어 줘요 · 홀씨 그물 민들레에 걸리면 떨어져요.',
+  // 3.8.0 봄숲 1막 · 버섯 개울 (2부 act 1, endless k97-120): the otter and its leader, from their rows' description and counter lines.
+  otter: '수달 · 물에서 빨라요 · 젖은 수달엔 번개 버섯!',
+  otterking: '수달 대장 · 잠수해서 숨었다가 앞으로 나와요 · 젖어 있으면 못 숨어요',
 };
 
 // 3.4.0 (owner: "초소 2종류 발굴해봐"): the 초소 설명 says a little more about the two new families than their card line, because what
@@ -229,7 +234,21 @@ export const ENEMY_COUNTERS = {
   hedgeking:['shroom','sling','scarecrow'],
   // 3.7.0 솔숲: the swallow's rapid sling first (its row's counter line); the eagle's seed net, which grounds it and holds its gust back.
   swallow:['sling','cannon','dandelion','hive'], eagle:['dandelion','sling','hive','mirror'],
+  // 3.8.0 버섯 개울: the shroom's shock on a wet otter first; the fountain wets the 수달 대장 so it cannot dive (it stops no tower: no scarecrow).
+  otter:['shroom','fountain','sling'], otterking:['fountain','shroom','sling','hive'],
 };
+
+// 3.8.0 봄숲 1막 · 버섯 개울 (M2-build §3.a.2-3): the 수달 대장's words. A failed dive (sim/enemies.js otterking: the floating '첨벙!' and the
+// briefing line), the first finale break of a run (ui/index.js phaseBreak), a visit's retreat at its break (sim/phase.js bossRetreat; `name` the
+// leader's name) and the stage-4 finale's exit (view/index.js), and the band's word the first time a stage or a zone shows one (F4).
+export const OTTER_TEXT = Object.freeze({
+  splash: '첨벙!',
+  splashLine: '젖어서 못 숨어요',
+  firstBreak: Object.freeze(['한 칸 깼어요!', '이제 더 자주 숨어요']),
+  retreat: name => name + (batchim(name) ? '이' : '가') + ' 둘러보고 돌아가요 · 다음 스테이지에 다시 와요',
+  exit: '수달 대장이 배가 불렀어요 · 물장화를 두고 가요',
+  shallows: '여울',
+});
 
 export const TIPS = [
   '길이 굽은 곳에 새총을 세우면 들쥐를 더 오래 겨눌 수 있어요.',

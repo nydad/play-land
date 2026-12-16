@@ -140,6 +140,16 @@ export const ENEMIES = {
     { dip: { every: 5, time: 1, warn: 0.6 } }), spring: true },
   eagle: { ...boss('독수리 대장', 12000, 1.2, 44, 800, 100, 0, 1.45, ['flying'], '날개 바람으로 뒤의 동물을 밀어 줘요', '홀씨 그물에 걸리면 땅으로 내려와요',
     { wind: { every: [12, 10, 7], back: 10, mul: 1.5, time: 4, warn: 1, first: 3 }, net: { ground: 1.0, immune: 1.5, delay: 4 } }), spring: true, master: true },
+  // 3.8.0 봄숲 1막 · 버섯 개울 (docs/SEQUEL.md F4-F6): 수달 walks a shallows band `shallows` times as fast (every other animal 0.85, ZONE.shallows.pace)
+  // and is wet in it all the same. 수달 대장 (a master: no last stand) dives every `dive.every[beat]` s when it is dry: hidden for `dive.time[beat]` s
+  // it swims `dive.swim` m, shown `dive.warn` s ahead; wet (the shallows, a fountain, the boots' honey) it cannot. A finale's first try comes
+  // `dive.first` s after it spawns, a visit's when it is first hit or near its band (`visitFirst`). Its base health is a unit: bossHpMul,
+  // returnBossHp and the endless seat set the real one.
+  otter: { ...animal('수달', 55, 2.0, 1, 6, 6, 0, 0.58, ['swimmer'], '개울에서는 쏜살같이 헤엄쳐 와요',
+    '수달은 물에서 빨라요 · 젖은 수달엔 번개 버섯!', { shallows: 1.6 }), spring: true },
+  otterking: { ...boss('수달 대장', 12000, 1.15, 40, 700, 90, 6, 1.35, [], '잠수해서 숨었다가 앞으로 나와요',
+    '젖어 있으면 못 숨어요 · 여울이나 분수로 적셔요',
+    { dive: { every: [12, 9, 7], time: [1.5, 1.5, 2], swim: 4, warn: 1, first: 3, visitFirst: 'contact' } }), master: true, spring: true },
 };
 // 3.5.0 the five guests whose rule lives in sim/guests.js (a spawned body of one carries m.guest), in debut order.
 export const GUESTS = Object.freeze(['dungBeetle', 'worm', 'waterDeer', 'badger', 'treeFrog']);

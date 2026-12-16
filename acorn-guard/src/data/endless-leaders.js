@@ -70,13 +70,18 @@ export const seated = (g, leader, lap = 0) => leader === g.enemy ? { ...g } :
 // replayed 1부 leader (not a winter leader's: those stay 3.6.0's), is not the king beetle's and flies as the master does. 겨울숲 has none. With 3.6.0's
 // seats the eagle takes the crow king's seats of k36, 38 and 42 (year 1) and k162 (year 2). Like the lineup it is a function of the lap: no seed, no
 // draw, nothing saved. It takes the seat's health and bounty as a winter leader does (seated).
-export const MASTERS = Object.freeze({ pine: 'eagle' });
+// 3.8.0 버섯 개울's master is the 수달 대장, a walker: at most one master a wave (a second seat of the same wave keeps its 1부 leader), so with
+// 3.6.0's seats it takes k102, 108 and 118 (year 1) and k222 (year 2), and the eagle's seats stay k36, 38, 42 and 162.
+export const MASTERS = Object.freeze({ pine: 'eagle', brook: 'otterking' });
 const flying = species => ENEMIES[species].traits.includes('flying');
 // `lineup` (lapLineup's) with the masters seated: `seats` the cycle's seat species, `seatK(n)` the endless wave of seat n in lap `lap`.
 export function withMasters(lineup, seats, lap, seatK) {
+  const taken = new Set();
   return lineup.map((id, n) => {
     if (id !== seats[n] || id === 'kingbeetle') return id;
-    const z = builtZoneAt(seatK(n)), master = z && z.id !== 'winter' ? MASTERS[z.id] : null;
-    return master && flying(master) === flying(id) ? master : id;
+    const k = seatK(n), z = builtZoneAt(k), master = z && z.id !== 'winter' ? MASTERS[z.id] : null;
+    if (!master || flying(master) !== flying(id) || taken.has(k)) return id;
+    taken.add(k);
+    return master;
   });
 }

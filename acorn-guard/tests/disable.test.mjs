@@ -125,6 +125,8 @@ test('every boss has its signature colour, icon and way out (the spec table), ni
     hedgeking: { stun: [0xff6fb5, 'thorn'] },
     // 3.7.0 솔숲's master: a colour of its own (it stops no tower).
     eagle: { stun: [0x6fe3c4, 'feather'] },
+    // 3.8.0 버섯 개울's master and 2부 act 1's leader: the brook's blue (it stops no tower).
+    otterking: { stun: [0x4fb6e6, 'drop'] },
   };
   assert.deepEqual(Object.keys(DISABLE_LOOK).sort(), Object.keys(spec).sort());
   for (const [boss, rows] of Object.entries(spec)) {
@@ -142,7 +144,7 @@ test('every boss has its signature colour, icon and way out (the spec table), ni
   for (const [id, row] of Object.entries(ENEMIES)) if (row.boss) assert.ok(DISABLE_LOOK[id], id + ' has a disable look');
   // The bear's two states do not share a colour; every stun colour of a boss is its own.
   const stuns = Object.values(DISABLE_LOOK).flatMap(rows => Object.values(rows).map(l => l.color));
-  assert.equal(new Set(stuns).size, stuns.length, 'ten different colours');
+  assert.equal(new Set(stuns).size, stuns.length, 'eleven different colours');
 });
 
 test('lookFor resolves the boss behind an event; a boss with no row stops towers the way the boar does', () => {

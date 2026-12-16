@@ -14,9 +14,16 @@
 //
 // Lookup: every spot's stretches [d0, d1] within resin.r m, per road id (at most one stretch a spot), so inResin scans at most five pairs.
 // Leaf of the sim (reads world.js and forest.js only): enemies.js, combat.js and the view read it.
+//
+// 3.8.0 버섯 개울 and 2부 act 1: the same placement places the 여울 (shallows) bands of a zone whose ground is `shallows` (place by kind: the
+// candidates are the resin's, the pick differs). Endless (brook): one band per story road's group, none on the trunk, at the candidate nearest a
+// THAW_STREAM crossing within PREFER m, else the group's middle candidate; a pick within ZONE.shallows.gap m of an earlier band gives way to the
+// next candidate out from it (no salt, no draw). Story: each open head's crossing of the stream (data/spring/layout.js; validate-data checks the
+// constraints, so nothing is searched here). A band is ZONE.shallows.width m of every road through its point (stretches, width/2 each side).
 import { ZONE } from '../data/zones.js';
 import { builtZoneAt } from '../data/forest-year.js';
 import { ENDLESS_MAP, LOGICAL, SITE_BASE, FOREST, forestLayout, plotFrom } from '../data/endless-forest.js';
+import { SPRING_MAPS, THAW_STREAM, dealOf } from '../data/spring/layout.js';
 import { routes, coverage, mix, reachOf, sampleRoute, NOMINAL_REACH, COVERED } from './world.js';
 import { growing } from './forest.js';
 
@@ -78,37 +85,76 @@ function stretches(route, x, z, r) {
   }
   return out;
 }
+// Where a polyline of points crosses the thaw stream: [{ x, z, d }] (d: metres along it), in order.
+function streamCrossings(points) {
+  const out = [];
+  for (let i = 1, along = 0; i < points.length; i++) {
+    const [ax, az] = points[i - 1], [bx, bz] = points[i], rx = bx - ax, rz = bz - az, len = Math.hypot(rx, rz);
+    for (const line of THAW_STREAM) for (let j = 1; j < line.length; j++) {
+      const [cx, cz] = line[j - 1], sx = line[j][0] - cx, sz = line[j][1] - cz, den = rx * sz - rz * sx;
+      if (Math.abs(den) < 1e-12) continue;
+      const t = ((cx - ax) * sz - (cz - az) * sx) / den, u = ((cx - ax) * rz - (cz - az) * rx) / den;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) out.push({ x: ax + rx * t, z: az + rz * t, d: along + t * len });
+    }
+    along += len;
+  }
+  return out.sort((a, b) => a.d - b.d);
+}
+// A brook band prefers a candidate this close to a crossing (m): the candidates' 0.5 m spacing with room for the stream's width.
+const PREFER = 2;
+let CROSSINGS = null;
+const crossings = () => CROSSINGS ??= ROADS.flatMap(route => streamCrossings(route.points));
+// The bands' stretches on every road of `list` (route objects): Map(road id → frozen [d0, d1, ...]).
+function bandsOn(list, spots, r) {
+  const byPath = new Map();
+  for (const route of list) {
+    const all = [];
+    for (const s of spots) all.push(...stretches(route, s.x, s.z, r));
+    if (all.length) byPath.set(route.id, Object.freeze(all));
+  }
+  return byPath;
+}
 // The spots of zone z for this seed: { kind, zone, spots: [{ x, z, group, road, d }], byPath: Map(road id → [d0, d1, ...]), missing: [group] }.
+// 3.8.0: by the zone's kind (ZONE.endless[id].kind). Resin plays exactly as 3.7.0 (tests/_fixtures/resin-spots-370.json); a shallows spot also
+// says whether it lies on the stream (`stream`: the view draws a puddle where it does not).
 function place(seed, z) {
-  const { reach, gap, mouthGap, doorGap } = ZONE.place, r = ZONE.resin.r, list = boards(seed, z.first);
+  const kind = ZONE.endless[z.id].kind, shallows = kind === 'shallows', rules = shallows ? ZONE.shallows : ZONE.place;
+  const { reach, gap, mouthGap, doorGap } = rules, r = shallows ? ZONE.shallows.width / 2 : ZONE.resin.r, list = boards(seed, z.first);
+  const order = ZONE.endless[z.id].trunk ? SPOT_GROUPS : STORY_ROADS;
   const sites = ENDLESS_MAP.plots.filter(p => list.every(b => works(p, b)));
-  const groups = new Map(SPOT_GROUPS.map(g => [g, []]));
+  const groups = new Map(order.map(g => [g, []]));
   for (const pt of points()) {
+    if (!groups.has(pt.group)) continue;
     if (!list.every(b => b.open.some(id => walks(ROUTES.get(pt.road), pt.d, id)))) continue;
     if (!far(pt.x, pt.z, MOUTHS, mouthGap) || !far(pt.x, pt.z, DOORS, doorGap)) continue;
     if (!sites.some(p => (p.x - pt.x) ** 2 + (p.z - pt.z) ** 2 <= reach * reach)) continue;
     groups.get(pt.group).push(pt);
   }
   const spots = [], missing = [];
-  SPOT_GROUPS.forEach((group, j) => {
+  order.forEach((group, j) => {
     const cands = groups.get(group), n = cands.length;
     if (!n) { missing.push(group); return; }
-    const at = Math.floor(mix(seed, (z.year * 5 + z.index) * 8 + j, ZONE.salt.spots) * n);
-    for (let t = 0; t < n; t++) {
-      const pt = cands[(at + t) % n];
+    // Resin: a roll of the seed and the zone, then on round the group. Shallows: the candidate nearest a crossing within PREFER m, else the
+    // middle one, then out from it (before, after, ...).
+    let at, tries, near = Infinity;
+    if (shallows) {
+      at = Math.floor(n / 2);
+      cands.forEach((pt, i) => { for (const x of crossings()) { const d2 = (x.x - pt.x) ** 2 + (x.z - pt.z) ** 2; if (d2 <= PREFER * PREFER && d2 < near) { near = d2; at = i; } } });
+      tries = Array.from({ length: 2 * n }, (_, t) => at + (t % 2 ? -1 : 1) * Math.ceil(t / 2)).filter(i => i >= 0 && i < n);
+    } else {
+      at = Math.floor(mix(seed, (z.year * 5 + z.index) * 8 + j, ZONE.salt.spots) * n);
+      tries = Array.from({ length: n }, (_, t) => (at + t) % n);
+    }
+    for (const i of tries) {
+      const pt = cands[i];
       if (!far(pt.x, pt.z, spots.map(s => [s.x, s.z]), gap)) continue;
-      spots.push(Object.freeze({ x: pt.x, z: pt.z, group, road: pt.road, d: pt.d }));
+      spots.push(Object.freeze(shallows ? { x: pt.x, z: pt.z, group, road: pt.road, d: pt.d, stream: i === at && near < Infinity } :
+        { x: pt.x, z: pt.z, group, road: pt.road, d: pt.d }));
       return;
     }
     missing.push(group);
   });
-  const byPath = new Map();
-  for (const route of ROADS) {
-    const all = [];
-    for (const s of spots) all.push(...stretches(route, s.x, s.z, r));
-    if (all.length) byPath.set(route.id, Object.freeze(all));
-  }
-  return Object.freeze({ kind: ZONE.endless[z.id].kind, zone: z, spots: Object.freeze(spots), byPath, missing: Object.freeze(missing) });
+  return Object.freeze({ kind, zone: z, spots: Object.freeze(spots), byPath: bandsOn(ROADS, spots, r), missing: Object.freeze(missing) });
 }
 const memo = new Map();
 // The resin of endless wave k for this seed: the zone's table, or null when the zone has no resin ground (below wave 25, an unbuilt zone, winter).
@@ -129,6 +175,51 @@ export function resinAt(c) {
   if (c.resinK !== c.forestK) { c.resinK = c.forestK; c.resinTable = resinSpots(c.s.run.seed, c.forestK); }
   return c.resinTable;
 }
+// 3.8.0 the 여울 of endless wave k for this seed (a brook zone's table, as resinSpots), or null outside a shallows zone.
+export function brookSpots(seed, k) {
+  const z = builtZoneAt(k);
+  if (!z || ZONE.endless[z.id]?.kind !== 'shallows') return null;
+  const key = 'b' + seed + ':' + z.year + ':' + z.index;
+  let table = memo.get(key);
+  if (!table) {
+    if (memo.size > 64) memo.clear();
+    memo.set(key, table = place(seed, z));
+  }
+  return table;
+}
+// 3.8.0 the 여울 of 2부 stage `stage` for this run seed (act 1's rows say `zone: 'shallows'`, the caller checks): one band on each open head's
+// crossing of the stream, centred on it, on that head's own road. The same table for the same deal.
+const springRoutes = {}, storyMemo = new Map();
+export function storyShallows(runSeed, stage) {
+  const deal = dealOf(runSeed, stage), key = deal.order + ':' + stage + ':' + deal.openPaths.join(',');
+  let table = storyMemo.get(key);
+  if (table) return table;
+  const all = springRoutes[deal.order] ??= routes(SPRING_MAPS[deal.order]), w = ZONE.shallows.width / 2, spots = [], byPath = new Map();
+  const slotOf = Object.fromEntries(Object.entries(deal.heads).map(([slot, id]) => [id, slot]));
+  for (const id of deal.openPaths) {
+    const route = all.get(id), x = route && streamCrossings(route.points)[0];
+    if (!x) continue;
+    spots.push(Object.freeze({ x: x.x, z: x.z, group: slotOf[id] ?? id, road: id, d: x.d, stream: true }));
+    byPath.set(id, Object.freeze([Math.max(0, x.d - w), Math.min(route.length, x.d + w)]));
+  }
+  if (storyMemo.size > 64) storyMemo.clear();
+  storyMemo.set(key, table = Object.freeze({ kind: 'shallows', zone: null, spots: Object.freeze(spots), byPath, missing: Object.freeze([]) }));
+  return table;
+}
+// 3.8.0 the 여울 the run plays now (a 2부 stage whose row has `zone: 'shallows'`, or the endless board on show in a shallows zone), kept on c for
+// the tick: null anywhere else.
+export function shallowsAt(c) {
+  const s = c.s;
+  if (c.rules?.deal && s.mode === 'story') {
+    if (c.data.CHAPTERS[s.chapter - 1]?.zone !== 'shallows') return null;
+    const key = 's' + s.chapter;
+    if (c.shallowsK !== key) { c.shallowsK = key; c.shallowsTable = storyShallows(c.validatingSeed ?? s.run.seed, s.chapter); }
+    return c.shallowsTable;
+  }
+  if (!growing(c) || c.forestK == null) return null;
+  if (c.shallowsK !== c.forestK) { c.shallowsK = c.forestK; c.shallowsTable = brookSpots(s.run.seed, c.forestK); }
+  return c.shallowsTable;
+}
 // Is the point d m along road `pathId` in resin? `table` is resinAt's, read once a tick.
 export function resinOn(table, pathId, d) {
   const list = table?.byPath.get(pathId);
@@ -138,6 +229,10 @@ export function resinOn(table, pathId, d) {
 }
 // Does body e stand in resin (a flyer is the caller's to leave out)?
 export const inResin = (table, e) => resinOn(table, e.pathId, e.d);
+// 3.8.0 does body e walk a 여울 band? Never a flyer, a hare in the air, a hidden body (a burrowed mole, a diving 수달 대장), a slick toad or a
+// leader other than the 수달 대장 (M2-build §9). O(1): the same per-road stretches as the resin's.
+export const inShallows = (table, e) => !!table && !e.flying && !e.airborne && !e.hidden && !e.slick && (!e.boss || e.type === 'otterking') &&
+  resinOn(table, e.pathId, e.d);
 // Is the point (x, z) inside a spot (a fire's centre, a crowd's centre)?
 export function resinHere(table, x, z) {
   if (!table) return false;

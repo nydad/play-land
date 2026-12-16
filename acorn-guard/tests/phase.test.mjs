@@ -57,7 +57,10 @@ const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, a + ' != ' 
 const bounty = (c, e, species = e.type) => baseBounty(c, species, e.wave, false, stat(c, 'eco', 'coinValue', 1), 0);
 
 test('3.7.0 the bars\' numbers: the eagle at 2/3 and 1/3, the bear at 2/3 and its rage, the king beetle at two of its shells; from endless wave 25', () => {
-  assert.deepEqual(BARS, { eagle: { lines: [2 / 3, 1 / 3], crate: true }, bear: { lines: [2 / 3, 0.3], crate: true }, kingbeetle: { lines: [0.5, 0.25], crate: false } });
+  // 3.8.0 봄숲: 수달 대장 carries the eagle's lines, and a 2부 visit breaks once (story.visitLines).
+  assert.deepEqual(BARS, { eagle: { lines: [2 / 3, 1 / 3], crate: true }, bear: { lines: [2 / 3, 0.3], crate: true }, kingbeetle: { lines: [0.5, 0.25], crate: false },
+    otterking: { lines: [2 / 3, 1 / 3], crate: true, story: { visitLines: [2 / 3] } } });
+  assert.ok(Object.isFrozen(BARS.otterking.story) && Object.isFrozen(BARS.otterking.story.visitLines));
   assert.deepEqual(BREAK, { endlessFrom: 25, rain: 0.05, drops: 12, minPhase: 6, cue: 1.5, floor: 'big', salt: 0xd4b7 });
   assert.ok(Object.isFrozen(BARS) && Object.isFrozen(BREAK) && Object.values(BARS).every(row => Object.isFrozen(row) && Object.isFrozen(row.lines)));
   // Where the grown forest's rules start (the recorded waves 1-24 never meet a bar).

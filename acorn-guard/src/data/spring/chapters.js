@@ -19,7 +19,7 @@ export const springActTitle = stage => {
 
 // ---- Written by tools/validate-data.mjs --gifts --write (do not edit by hand): the acorns a stage's opening hands out, so the planned purse at
 // each stage's start matches its strength stage's in 1부 (M2-build §3.a.1). ----
-export const SPRING_GIFTS = Object.freeze({ 2: 5660, 3: 1382, 4: 1487 });
+export const SPRING_GIFTS = Object.freeze({ 2: 5714, 3: 1807, 4: 1283 });
 
 export const SPRING_CHAPTERS = deepFreeze(structuredClone([...ACT1.chapters, ...STANDIN.chapters.slice(4)])
   .map(row => SPRING_GIFTS[row.id] === undefined ? row : { ...row, gift: SPRING_GIFTS[row.id] }));

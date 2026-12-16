@@ -109,9 +109,12 @@ test('3.6.0 laps 2 and 3 bring all nine leaders; each of them brings the four wi
     for (let k = from; k <= to; k++) for (const g of leadersAt(c, k)) out.add(g.enemy);
     return [...out].sort();
   };
-  assert.deepEqual(species(LAP + 1, 3 * LAP), NINE);
+  // 3.8.0 봄숲: 버섯 개울 (k97-120) seats 수달 대장 on three of lap 3's replayed ground seats (data/endless-leaders.js MASTERS); the nine
+  // keep every seat they had.
+  const withOtter = [...NINE, 'otterking'].sort();
+  assert.deepEqual(species(LAP + 1, 3 * LAP), withOtter);
   assert.deepEqual(species(LAP + 1, 2 * LAP), NINE, 'lap 2');
-  assert.deepEqual(species(2 * LAP + 1, 3 * LAP), NINE, 'lap 3');
+  assert.deepEqual(species(2 * LAP + 1, 3 * LAP), withOtter, 'lap 3');
   assert.deepEqual(species(1, LAP).filter(id => WINTER.includes(id)), [], 'lap 1 has none');
   // The first winter leader: the frost fox in the boar's seat of endless wave 54 (stage 1's finale replayed).
   assert.deepEqual(leadersAt(c, 54).map(g => [g.enemy, g.seat]), [['frostfox', 'boar']]);
@@ -132,8 +135,8 @@ test('3.6.0 a winter leader takes its seat\'s health (within 1%) and pays its se
       if (share < 1) capped.push(`k${k} ${g.enemy}`);
       total += hp; was += seatHp * share;
       if (!g.seat) return;
-      // 3.7.0: 독수리 대장 in 솔숲's crow king seat of year 2 (k162) is seated the same way.
-      if (g.enemy === 'eagle') masters.push(k); else swapped++;
+      // 3.7.0: 독수리 대장 in 솔숲's crow king seat of year 2 (k162) is seated the same way (3.8.0: and 수달 대장 in 버섯 개울's ground seats).
+      if (g.enemy === 'eagle' || g.enemy === 'otterking') masters.push(`k${k} ${g.enemy}`); else swapped++;
       assert.equal(g.seat, own[i].enemy);
       assert.ok(Math.abs(hp / (seatHp * share) - 1) < 0.01, `k${k} ${g.enemy} in ${g.seat}'s seat: ${hp} against ${seatHp} × ${share}`);
       // The bounty is the seat's, at the wave's endless pay.
@@ -142,7 +145,7 @@ test('3.6.0 a winter leader takes its seat\'s health (within 1%) and pays its se
     if (groups.length) assert.ok(Math.abs(total / was - 1) < 0.01, 'k' + k);
   }
   assert.equal(swapped, 4 * 8);
-  assert.deepEqual(masters, [162]);
+  assert.deepEqual(masters, ['k102 otterking', 'k108 otterking', 'k118 otterking', 'k162 eagle', 'k222 otterking']);
   // D7: the king beetle's seats of laps 3-5 that a winter leader takes; lap 2's (k93's ant king) keeps the seat's health.
   assert.deepEqual(capped, ['k132 hedgeking', 'k141 antking', 'k168 hedgeking', 'k180 frostfox', 'k216 frostfox']);
   // D7: lap 2 its own health; lap 3 on 0.6, the owl's share in the crow king's seat (k168's hedgehog king lived 182 s on seed 1 at 1 and 150 s
@@ -179,6 +182,45 @@ test('3.6.0 a winter leader takes its seat\'s health (within 1%) and pays its se
       for (const d of decoys) close(d.maxHp, ENEMIES.frostfox.ability.cloneHp * e.maxHp, 1e-9);
     }
   }
+});
+
+test('3.8.0 버섯 개울\'s master: 수달 대장 takes exactly k102, 108, 118 and 222 (one master a wave), at its seat\'s health and bounty; the eagle and the winter seats are 3.7.0\'s', () => {
+  const WINTER_SEATS = ('54:frostfox:boar 66:owl:crowking 70:hedgeking:moleking 78:antking:moleking 82:frostfox:moleking 86:owl:crowking ' +
+    '90:hedgeking:boar 93:antking:kingbeetle 112:hedgeking:moleking 114:owl:crowking 126:antking:boar 126:frostfox:moleking ' +
+    '132:hedgeking:kingbeetle 134:owl:crowking 138:owl:crowking 141:antking:kingbeetle').split(' ');
+  for (let seed = 1; seed <= 5; seed++) {
+    const c = context({ mode: 'endless', seed }), otters = [], eagles = [], winter = [];
+    for (let k = 1; k <= 264; k++) {
+      const groups = leadersAt(c, k), own = authoredLeaders(k);
+      assert.ok(groups.filter(g => g.enemy === 'otterking' || g.enemy === 'eagle').length <= 1, `seed ${seed} k${k}: one master a wave`);
+      groups.forEach((g, i) => {
+        if (g.enemy === 'otterking') {
+          otters.push(k);
+          // A ground seat the replay kept (the boar's or the mole king's, never the king beetle's), at that seat's health.
+          assert.ok(['boar', 'moleking'].includes(g.seat) && g.seat === own[i].enemy, `k${k} ${g.seat}`);
+          close(enemyHp(c, g.enemy, g.path, at(k), false, null, g.hpScale), enemyHp(c, g.seat, g.path, at(k), false, null, own[i].hpScale));
+        }
+        if (g.enemy === 'eagle') eagles.push(k);
+        if (WINTER.includes(g.enemy) && k >= 49 && k <= 144) winter.push(`${k}:${g.enemy}:${g.seat}`);
+      });
+    }
+    assert.deepEqual(otters, [102, 108, 118, 222], 'seed ' + seed);
+    assert.deepEqual(eagles, [36, 38, 42, 162], 'seed ' + seed);
+    assert.deepEqual(winter, WINTER_SEATS, 'seed ' + seed);
+  }
+  // On the field: in the boar's seat it dies to its hits and pays the boar's bounty, and the barn takes ENDLESS.heal.
+  const wave = at(102), f = arena('endless', 8, wave), scale = ENEMIES.boar.hp / ENEMIES.otterking.hp;
+  const e = spawn(f, 'otterking', 'N', wave, false, 20, 0, 'scheduled', null, scale, false, 0, 1, false, null, false, 'boar');
+  close(e.maxHp, spawn(f, 'boar', 'E', wave, false, 20).maxHp);
+  f.s.barn.hp = 50;
+  for (let i = 0; i < 400 && e.hp > 0; i++) { strike(f, e, e.maxHp / 7); f.events.length = Math.min(f.events.length, 1e4); }
+  assert.ok(e.hp <= 0);
+  f.events.length = 0;
+  deaths(f);
+  const kill = f.events.find(x => x.type === 'kill' && x.id === e.id && !x.decoy);
+  assert.equal(kill.boss, true);
+  assert.equal(kill.value, Math.floor(baseBounty(f, 'boar', wave, false, 1)));
+  assert.equal(f.s.barn.hp, 50 + ENDLESS.heal);
 });
 
 test('3.6.0 a heal mends an endless leader at most what it mends a friend its own size (from wave 25); the story\'s ladybug-on-leader heal is unchanged', () => {

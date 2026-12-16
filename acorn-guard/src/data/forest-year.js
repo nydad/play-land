@@ -1,15 +1,17 @@
 // 3.7.0 숲의 한 해 (docs/SEQUEL.md F10, F11): the endless forest's year. From endless wave 25 the forest turns a wheel of five zones of 24
 // waves each, in the order 솔숲, 꽃밭, 풍차 언덕, 버섯 개울, 겨울숲, so a year is 120 waves: year 1 is k25-144, year 2 starts at 145 with the
 // 숲지기 festival. Waves 1-24 have no zone. The zone is a pure function of the endless wave k (sim/forest.js forestWave): nothing about it is
-// saved, so a reload, a retry and the forecast all derive it again. Only the zones in BUILT play their rules (3.7.0: 솔숲 and 겨울숲); the
-// others play exactly as 3.6.0 until their milestone builds them, their snow included.
+// saved, so a reload, a retry and the forecast all derive it again. Only the zones in BUILT play their rules (3.7.0: 솔숲 and 겨울숲; 3.8.0:
+// 버섯 개울); the others play exactly as 3.6.0 until their milestone builds them, their snow included.
 //
 // A leaf of the data layer (it reads mix.js only): the sim, the view and the UI read it. The story never does, and tools/freeze-check.mjs leaves
 // forest-*.js out of its 1부 hash.
 //
 // The events of the year, fixed here and in sim/phase.js so the sim, the view and the HUD agree on their names:
 //   phaseBreak {id, enemy, phase: 1|2, x, z, pay}   a leader's bar breaks (sim/phase.js; the view pongs over it)
-//   bossCue    {id, kind: 'wind', path, d0, d1, t}  a master's move shows on its road t s before it lands (the eagle's wind over d0-d1)
+//   bossCue    {id, kind: 'wind', path, d0, d1, t}  a master's move shows on its road t s before it lands (the eagle's wind over d0-d1;
+//                                                   3.8.0 kind 'ripple': the 수달 대장's dive over d0-d1)
+//   bossRetreat {id, type, x, z}                    3.8.0 a story visit's leader dives away at its bar's break (sim/phase.js)
 //   gearGain   {id: 'feather'}                      the hero's gear arrives, once a run (the feather pad from k49)
 //   zoneEnter  {zone, year}                         the forest enters a zone (the zone band)
 //   festival   {year}                               the 숲지기 festival's crate falls at the start of k145, 265, ... (`year`: the years kept, 1 at k145)
@@ -21,8 +23,8 @@ import { mix } from './mix.js';
 //   zones       the wheel's order
 export const YEAR = Object.freeze({ from: 25, zoneLength: 24, length: 120,
   zones: Object.freeze(['pine', 'flower', 'windmill', 'brook', 'winter']) });
-// The zones whose rules are built. The others play as 3.6.0.
-export const BUILT = Object.freeze(['pine', 'winter']);
+// The zones whose rules are built. The others play as 3.6.0. 3.8.0: 버섯 개울 (the shallows, the otter, the 수달 대장).
+export const BUILT = Object.freeze(['pine', 'brook', 'winter']);
 export const isBuilt = id => BUILT.includes(id);
 // Waves an epoch lasts: the forest's board can change only every FOREST.period (6) waves (endless-forest.js epochOf), so a zone shows four boards.
 const EPOCH = 6;
@@ -57,6 +59,8 @@ export const yearsKept = k => k > YEAR.from ? Math.floor((k - YEAR.from) / YEAR.
 export const ZONE_TEXT = Object.freeze({
   pine: Object.freeze({ name: '솔숲', enter: '솔숲에 들어왔어요! · 송진에선 느려지고 불이 오래 타요', chip: '송진',
     rule: '송진 자리에선 동물이 느려져요 · 그 위의 불은 두 배 오래 타요' }),
+  brook: Object.freeze({ name: '버섯 개울', enter: '버섯 개울에 들어왔어요! · 개울을 건너면 젖어요', chip: '여울',
+    rule: '개울을 건너면 젖어요 · 젖은 친구엔 번개 버섯!' }),
   winter: Object.freeze({ name: '겨울숲', enter: '겨울숲에 들어왔어요! · 겨울 징조가 돌아왔어요' }),
 });
 //   calendar  the forecast's chip at k1-24, before the first zone     forecast  the chip two waves and one wave before a built zone ('곧' at 0)
@@ -73,10 +77,14 @@ export const YEAR_TEXT = Object.freeze({
   sign: n => '숲지기 ' + n + '년',
 });
 // One look and one music palette per built zone. `look` has the shape of data/winter.js LOOKS (view/mood.js blends it in while the zone rules,
-// the winter omen's own look on top); `music` is an index of audio/music.js PALETTES (2 the harp, 3 the glass bells).
+// the winter omen's own look on top); `music` is an index of audio/music.js PALETTES (2 the harp, 3 the glass bells, 6 spring1: 2부 act 1's
+// water drops, which 버섯 개울 shares with the act it comes from).
 export const ZONE_PALETTES = Object.freeze({
   pine: Object.freeze({ music: 2, look: Object.freeze({ fog: '#d8ecd0', fogAmount: 0.3, hemi: '#e6f6d6', hemiGround: '#9fb27e', hemiAmount: 0.3,
     sun: '#ffe7b0', sunAmount: 0.25, thaw: 0.6, sat: 0.04 }) }),
+  // 3.8.0 a cool, wet green: a blue-green haze, mossy light from below, the road dark and wet (thaw), no snow left on it.
+  brook: Object.freeze({ music: 6, look: Object.freeze({ fog: '#cfe7df', fogAmount: 0.3, hemi: '#dcf2ea', hemiGround: '#87ad8c', hemiAmount: 0.32,
+    sun: '#eef6e2', sunAmount: 0.2, thaw: 0.85, sat: 0.03 }) }),
   winter: Object.freeze({ music: 3, look: Object.freeze({ fog: '#dde8f3', fogAmount: 0.32, hemi: '#dbe8ff', hemiGround: '#a7b4d0', hemiAmount: 0.3,
     frost: 0.45, sat: -0.04 }) }),
 });

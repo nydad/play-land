@@ -16,6 +16,7 @@ import { startUlt, logTarget } from '../src/sim/combat.js';
 import { refresh } from '../src/sim/perks.js';
 import { resinSpots, resinAt, resinOn, inResin, resinHere, MERGE, SPOT_GROUPS, STORY_ROADS } from '../src/sim/zones.js';
 import { checkZoneSpots, ZONE_YEARS } from '../tools/validate-data.mjs';
+import { readFileSync } from 'node:fs';
 
 const ones = Array(CHAPTERS.length).fill(1);
 // An endless arena on the forest's board at wave k (its open roads), with no towers and no wave running.
@@ -41,6 +42,18 @@ test('the story road each logical road merges into is the one it shares the long
   assert.deepEqual(MERGE, { N: 'N', E: 'E', W: 'W', S: 'S', NE: 'E', SW: 'W', NW: 'N', SE: 'S' });
   assert.deepEqual(Object.keys(MERGE).sort(), LOGICAL.map(r => r.id).sort());
   assert.deepEqual(SPOT_GROUPS, [...STORY_ROADS, 'trunk']);
+});
+
+// 3.8.0 the guard of the place() refactor (sim/zones.js places resin and shallows by kind): the resin spots of seeds 1-50, years 1-2, as the 3.7.0
+// code placed them before the change (tests/_fixtures/resin-spots-370.json, recorded first). Spots, lookups and missing groups, to the bit.
+test('3.8.0 resinSpots still places every pine zone of seeds 1-50, years 1-2, exactly as 3.7.0 did (the recorded fixture)', () => {
+  const { rows } = JSON.parse(readFileSync(new URL('./_fixtures/resin-spots-370.json', import.meta.url), 'utf8'));
+  assert.equal(Object.keys(rows).length, 100);
+  for (const [key, row] of Object.entries(rows)) {
+    const table = resinSpots(Number(key.split(':')[0]), row.k);
+    assert.deepEqual(JSON.parse(JSON.stringify({ spots: table.spots, byPath: Object.fromEntries(table.byPath), missing: table.missing })),
+      { spots: row.spots, byPath: row.byPath, missing: row.missing }, key);
+  }
 });
 
 test('the same seed gives the same spots, and they hold for the whole zone (wave 25 and wave 48 alike)', () => {

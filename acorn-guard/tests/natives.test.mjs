@@ -531,10 +531,13 @@ test('3.8.0 물장화: off in 1부 and before the stage-4 clear, on at it, after
   assert.equal(story(5, 'wave').feather, undefined);
   // Endless: the feather from k49 as in 3.7.0; the boots from GEAR.boots.endlessFrom once the brook is built (forest-year.js BUILT, track a).
   // 3.9.0 꽃밭: and the basket from k193 (after the second year's flower zone) once the flower zone is built (track b; the integrator's G9 fix).
+  // 4.0.0 풍차 언덕: and the pinwheel from k97 (after the first 풍차 언덕) once it is built (track b).
   const endless = k => gearAt({ s: { mode: 'endless' }, forestK: k }), basket = isBuilt('flower') ? { basket: true } : {};
-  assert.deepEqual(endless(120), { feather: true });
-  for (const k of [121, 192]) assert.deepEqual(endless(k), isBuilt('brook') ? { feather: true, boots: true } : { feather: true }, 'k' + k);
-  for (const k of [240, 400]) assert.deepEqual(endless(k), isBuilt('brook') ? { feather: true, boots: true, ...basket } : { feather: true, ...basket }, 'k' + k);
+  const pinwheel = isBuilt('windmill') ? { pinwheel: true } : {};
+  assert.deepEqual(endless(96), { feather: true });
+  assert.deepEqual(endless(120), { feather: true, ...pinwheel });
+  for (const k of [121, 192]) assert.deepEqual(endless(k), isBuilt('brook') ? { feather: true, boots: true, ...pinwheel } : { feather: true, ...pinwheel }, 'k' + k);
+  for (const k of [240, 400]) assert.deepEqual(endless(k), isBuilt('brook') ? { feather: true, boots: true, ...basket, ...pinwheel } : { feather: true, ...basket, ...pinwheel }, 'k' + k);
   assert.equal(endless(121), endless(192));
   assert.equal(endless(240), endless(400));
   assert.deepEqual({ ...GEAR.boots }, { storyAfter: 4, endlessFrom: 121, zone: 'brook', joint: ['bootL', 'bootR'] });

@@ -42,10 +42,14 @@ const SPRING_ROWS = CAMPAIGNS.spring.data.CHAPTERS;
 const BEHIND = new Set(['perk', 'chapterIntro', 'chapterClear', 'victory']), TELL = new Set(['wave']);
 const WORD_IDS = Array.from({ length: ZONE.marks }, (_, i) => 'resin' + i);
 // 4.0.0: the endless board's ground at wave k: one kind's table, or (more than one live at once: the third year's overlap) a table of `parts`, each
-// drawn by its kind. Asked only when the seed or the wave moves.
+// drawn by its kind. Asked only when the seed or the wave moves. The same parts object while its tables hold (a zone's 24 waves), so the zone's
+// words float once a zone, as one table's do (update's `told`).
+let overlap = null;
 function endlessTable(seed, k) {
   const resin = resinSpots(seed, k), brook = brookSpots(seed, k), flower = flowerSpots(seed, k);
-  return !!resin + !!brook + !!flower > 1 ? { parts: [resin, brook, flower].filter(Boolean) } : resin ?? brook ?? flower;
+  if (!!resin + !!brook + !!flower <= 1) return resin ?? brook ?? flower;
+  if (overlap?.resin !== resin || overlap.brook !== brook || overlap.flower !== flower) overlap = { resin, brook, flower, table: { parts: [resin, brook, flower].filter(Boolean) } };
+  return overlap.table;
 }
 const at = { x: 0, z: 0, yaw: 0 };
 const SLIME = ENEMIES.salamander.ability.slime;

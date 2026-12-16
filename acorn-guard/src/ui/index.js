@@ -27,7 +27,7 @@ import {previewThreats,countersFor,THREAT_ICONS,THREAT_LONG} from './counters.js
 import {ROAD_SIDES} from '../data/road-cues.js';
 import {evolveNotice,gearNotice,gearBoth} from './hero-looks.js';
 import {makeRecordWatch,storedBest,marksOf,leaderMarkNotice,milestoneNotice,RECORD_NOTICE,MILESTONE_NOTICE} from './endless.js';
-import {zoneChips,zoneBand,refundNotice,festivalNotice,yearNotice,yearNoticeDue,YEAR_NOTICE_KEY,ZONE_NOTICE,FESTIVAL_NOTICE,REFUND_NOTICE,YEAR_NOTICE} from './endless.js';
+import {zoneChips,zoneBand,overlapBand,refundNotice,festivalNotice,yearNotice,yearNoticeDue,YEAR_NOTICE_KEY,ZONE_NOTICE,FESTIVAL_NOTICE,REFUND_NOTICE,YEAR_NOTICE} from './endless.js';
 import {builtZoneAt} from '../data/forest-year.js';
 import {campaignOf,rulesOf,strengthOf} from '../data/campaigns.js';
 import {BARS} from '../data/bars.js';
@@ -880,7 +880,9 @@ export function createUI(root,{onCommand,onOverview,onSettings,onMenu,getSim,wor
         break;
       }
       // 3.7.0 숲의 한 해: a built zone's band as its first wave starts, and the 숲지기 festival's line in place of its crate's own.
-      case 'zoneEnter':if(live.mode==='endless') {const band=zoneBand(e);if(band) {enqueue(band[0],band[1],'forest','banner',ZONE_NOTICE);haptic(30);}}break;
+      // 4.0.0 셋째 해: an overlapping zone's second band (endless.js overlapBand) right after its own.
+      case 'zoneEnter':if(live.mode==='endless') {const band=zoneBand(e),both=overlapBand(e);if(band) {enqueue(band[0],band[1],'forest','banner',ZONE_NOTICE);haptic(30);}
+        if(both) enqueue(both[0],both[1],'forest','banner',ZONE_NOTICE);}break;
       case 'festival':if(live.mode==='endless') {const [title,line]=festivalNotice(e);notices.drop(crateNotice);enqueue(title,line,'crate','jackpot',FESTIVAL_NOTICE);haptic(40);}break;
       // 3.7.0 깃털 어깨받이: the gear's toast, once a device (gearFirst); it waits until it is seen, as the hero's new looks do.
       case 'gearGain':{const look=gearNotice(e.id);if(look && gearFirst(e.id)) {const told=gearNew(e.id),[title,line]=told.length>1 ? gearBoth(told) : look;if(told.length>1) notices.drop(n=>told.some(id=>gearNotice(id)[0]===n.title));enqueue(title,line,'evolve','evolve',{overModal:true,duration:2800,ttl:Infinity});haptic(30);}}break;

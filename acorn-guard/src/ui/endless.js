@@ -3,7 +3,7 @@ import {percent} from '../data/units.js';
 import {HUNT} from '../data/text.js';
 import {ENDLESS} from '../data/constants.js';
 import {omenRule} from '../data/omens.js';
-import {YEAR,ZONE_TEXT,YEAR_TEXT,builtZoneAt,isBuilt,winterOmen,zoneAt} from '../data/forest-year.js';
+import {OVERLAP,YEAR,ZONE_TEXT,YEAR_TEXT,builtZoneAt,isBuilt,overlapAt,winterOmen,zoneAt} from '../data/forest-year.js';
 
 // 3.6.0 끝없는 숲의 목표들, the HUD's side: a new record told once per run, the leader hunt's marks (a notice per mark and a chip while any are held),
 // the 25-wave milestones and the result screen's numbers (screens.js endlessRows). Pure: no DOM and no storage here, so the tests read every line.
@@ -109,6 +109,9 @@ const split=text=>{const at=text.indexOf(' · ');return at<0 ? [text,''] : [text
 // The zone band of a zoneEnter {zone, year}: "솔숲에 들어왔어요!", "송진에선 느려지고 불이 오래 타요". Null for a zone with no words or an unbuilt one
 // (4.0.0: 풍차 언덕's words are written before its zone is built).
 export const zoneBand=e=>isBuilt(e?.zone) && ZONE_TEXT[e.zone]?.enter ? split(ZONE_TEXT[e.zone].enter) : null;
+// 4.0.0 셋째 해: a zoneEnter of a zone that keeps half of the last zone's ground (forest-year.js overlapAt, from k289) has a second band after its own:
+// "두 숲이 겹쳐요!", "지난 숲의 땅이 반쯤 남아요". Null for any other.
+export const overlapBand=e=>e?.year>=OVERLAP.fromYear && isBuilt(OVERLAP.zones[e.zone]) ? split(YEAR_TEXT.overlap.enter) : null;
 // The countdown before a built zone's first wave (sim/towers.js, REFUND): "숲이 바뀌기 전이에요", "초소 셋까지 제값에 팔아요".
 export const refundNotice=()=>split(YEAR_TEXT.refund);
 // The 숲지기 festival {year}: "숲지기 1년 잔치!", "황금 보급이에요 · 빛기둥으로 달려가요" (the crate's light: run to it).
@@ -130,11 +133,15 @@ export function yearRecord(best) {
 // The omen row's chips in the endless forest (ui/index.js omenHud): `now`, the rule of the wave being played (솔숲's 송진, whose tap says the rule;
 // 겨울숲's omen of the epoch, 겨울 징조), and `next`, 겨울숲's next omen from two waves before it rules (`in`: from the forecast's wave to its first).
 // {id, name, icon, line, head} each, or null.
+// 4.0.0: 풍차 언덕's rule chip ('굴 이사') as 솔숲's; and from year 3 a zone that keeps half the last zone's ground (overlapAt) shows '두 숲이 겹쳐요'
+// (its tap: "지난 숲의 땅이 반쯤 남아요"), after the zone's own chip when it has one (no overlapping zone has a next omen: 겨울숲 overlaps nothing).
 export function zoneChips(s) {
   if(s?.mode!=='endless') return {now:null,next:null};
   const k=s.endless?.current ?? 0,seed=s.run?.seed,zone=builtZoneAt(k),omen=winterOmen(seed,k);
-  const pine=zone?.id==='pine' ? ZONE_TEXT.pine : null;
-  const now=pine ? {id:'zone:pine',name:pine.chip,icon:'forest',line:pine.rule,head:pine.name} : omen ? {...omenRule(omen),head:'겨울 징조'} : null;
+  const rule=zone?.id==='pine' || zone?.id==='windmill' ? ZONE_TEXT[zone.id] : null;
+  const now=rule ? {id:'zone:'+zone.id,name:rule.chip,icon:'forest',line:rule.rule,head:rule.name} : omen ? {...omenRule(omen),head:'겨울 징조'} : null;
+  const overlap=overlapAt(k) ? {id:'zone:overlap',name:YEAR_TEXT.overlap.chip,icon:'forest',line:split(YEAR_TEXT.overlap.enter)[1],head:ZONE_TEXT[zone.id].name} : null;
+  if(overlap) return now ? {now,next:overlap} : {now:overlap,next:null};
   const from=s.wave?.next!=null ? s.wave.next-ENDLESS.offset : k+1;
   let next=null;
   for(let n=0;n<=2 && !next;n++) {

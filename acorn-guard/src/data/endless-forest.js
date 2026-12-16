@@ -5,9 +5,14 @@
 // endless wave k (forestLayout below): nothing about the forest is saved, so a reload, a retry and the forecast all agree without a new field.
 // Waves 1-24 play the 3.3.0 forest exactly: the four story burrows, the story regions, the 23 story sites.
 //
-// A leaf of the data layer (it reads map.js and mix.js only): the sim (sim/forest.js, waves.js, checkpoint.js), the view and the UI read it.
+// A leaf of the data layer (it reads map.js, mix.js and forest-year.js only): the sim (sim/forest.js, waves.js, checkpoint.js), the view and the UI
+// read it.
+//
+// 4.0.0 풍차 언덕: inside a built 풍차 언덕 zone the forest also changes three waves after each of its boards (extraAt): one road's burrow moves to a far
+// site of its own for three waves, and the zone's next board puts it back. Still a pure function of (seed, k), and changesAt still of k alone.
 import { MAP } from './map.js';
 import { mix } from './mix.js';
+import { zoneAt, isBuilt } from './forest-year.js';
 
 // The endless board reaches 12 m further north and 12 m further south than the story map's (x -24..25, z -32..12).
 export const ENDLESS_BOUNDS = Object.freeze({ minX: -24, maxX: 25, minZ: -44, maxZ: 24 });
@@ -87,6 +92,8 @@ export const ROADS = Object.freeze([
 ]);
 // The first wave a site's mouth can be dug (1 for the story roads and the heads that stand on story ground).
 export const siteFrom = id => ROADS.find(r => r.id === id)?.from ?? 1;
+// Every site's mouth (its road's first point, where its burrow stands).
+const MOUTH = new Map(ROADS.map(r => [r.id, r.points[0]]));
 
 // The fourteen new tower sites, [id, x, z, padX, padZ, from] (from: the wave their clearing opens). Checked in scratch (v34e/lead/plotcheck.mjs)
 // and by validate-data's checkEndlessForest: at least 6 m from every mouth of the catalogue and 2.6 m from every road, pads 2-3 m from a road,
@@ -158,15 +165,41 @@ export function siteOf(seed, ri, k) {
   const r = LOGICAL[ri];
   return r.sites[(baseOf(seed, ri) + movesBy(r, epochOf(k)) * stepOf(seed, ri)) % r.sites.length];
 }
+// 4.0.0 풍차 언덕 (the M4 brief §3.b 2): the extra burrow moves. Inside a built 풍차 언덕 zone, three waves into each of its boards (k ≡ 4 mod 6:
+// k76, 82, 88, 94 of year 1, k196-214 of year 2, k316-334 of year 3), one open road's burrow moves to another of its sites whose mouth stands at
+// least `gap` m from its own, for that wave and the next two (`waves`, all in the same epoch); the zone's next board (a regular change, k ≡ 1 mod 6)
+// puts it back. Seed-free, like changesAt: it reads only k and the wheel.
+export const EXTRA_MOVE = Object.freeze({ gap: 12, waves: 3 });
+export const extraAt = k => k >= FOREST.from && (k - 1) % FOREST.period === 3 && zoneAt(k)?.id === 'windmill' && isBuilt('windmill');
+// The extra move of wave kx ({ ri, from, to }: the logical road, its regular site, the site it moves to), or null when kx is no extra wave. The
+// candidates are the roads open at kx, in LOGICAL order, that have a site at least EXTRA_MOVE.gap m (S-Ss is exactly 12) from the regular one's
+// mouth (the first such after it in the road's own order); mix(seedK(seed, kx), 0, FOREST.salt.extra) picks one. Every story road has a far site
+// from each of its own (N-Nn 21.7 m, Nx-Nn 25.1, E-Es 12.3, E-En 19.2, W-Ws 14, S-Ss 12; validate-data checks a candidate at every extra wave).
+export function extraMove(seed, kx) {
+  if (!extraAt(kx)) return null;
+  const cands = [];
+  LOGICAL.forEach((r, ri) => {
+    if (r.opens > kx) return;
+    const from = siteOf(seed, ri, kx), at = r.sites.indexOf(from), [x, z] = MOUTH.get(from);
+    for (let n = 1; n < r.sites.length; n++) {
+      const to = r.sites[(at + n) % r.sites.length], [tx, tz] = MOUTH.get(to);
+      if (siteFrom(to) <= kx && Math.hypot(tx - x, tz - z) >= EXTRA_MOVE.gap - 1e-6) { cands.push({ ri, from, to }); return; }
+    }
+  });
+  return cands.length ? cands[Math.floor(mix(seedK(seed, kx), 0, FOREST.salt.extra) * cands.length)] : null;
+}
 // The forest at wave k: `open` the dug site of every road open by k, in LOGICAL order (['N','E','W','S'] through wave 24: MAP.paths' order),
-// `bases` their logical ids, `clearings` the open clearings' ids.
+// `bases` their logical ids, `clearings` the open clearings' ids. 4.0.0: with an extra move (extraMove) of this wave or one of the two before it.
 export function forestLayout(seed, k) {
   const open = [], bases = [];
   LOGICAL.forEach((r, ri) => { if (r.opens <= k) { open.push(siteOf(seed, ri, k)); bases.push(r.id); } });
+  const into = (k - 1) % FOREST.period - 3, extra = into >= 0 && into < EXTRA_MOVE.waves ? extraMove(seed, k - into) : null;
+  if (extra) open[bases.indexOf(LOGICAL[extra.ri].id)] = extra.to;
   return { k, epoch: epochOf(k), open, bases, clearings: CLEARINGS.filter(c => c.from <= k).map(c => c.id) };
 }
-// Does the layout change at wave k (an opening or a move)? It does not depend on the seed: exactly at k = 25 + 6j.
+// Does the layout change at wave k (an opening or a move)? It does not depend on the seed: exactly at k = 25 + 6j, and 4.0.0 at every extraAt k.
 export function changesAt(k) {
+  if (extraAt(k)) return true;
   if (k < FOREST.from || (k - 1) % FOREST.period) return false;
   const e = epochOf(k);
   return LOGICAL.some(r => r.opens === k || (r.opens < k && e >= r.first && (e - r.first) % 4 === 0));
@@ -174,15 +207,16 @@ export function changesAt(k) {
 // The kind of the change at wave k ('open' when a road opens, 'move' when only burrows move), or null. Seed-independent like changesAt.
 export const changeKind = k => !changesAt(k) ? null : LOGICAL.some(r => r.opens === k) ? 'open' : 'move';
 // What changes at wave k: { k, kind: 'open'|'move', moved: [ri…], opened: ri|null, from: [site…], to: [site…] } (from/to: the moved roads'
-// old and new sites; for an opening, `to` is the new road's site), or null.
+// old and new sites; for an opening, `to` is the new road's site), or null. 4.0.0: the layouts of k - 1 and k, extra moves and all.
 export function forestChange(seed, k) {
   if (!changesAt(k)) return null;
-  const moved = [], from = [], to = [];
+  const moved = [], from = [], to = [], was = forestLayout(seed, k - 1), now = forestLayout(seed, k);
   let opened = null;
   LOGICAL.forEach((r, ri) => {
-    if (r.opens === k) { opened = ri; to.push(siteOf(seed, ri, k)); return; }
     if (r.opens > k) return;
-    const before = siteOf(seed, ri, k - 1), after = siteOf(seed, ri, k);
+    const after = now.open[now.bases.indexOf(r.id)];
+    if (r.opens === k) { opened = ri; to.push(after); return; }
+    const before = was.open[was.bases.indexOf(r.id)];
     if (before !== after) { moved.push(ri); from.push(before); to.push(after); }
   });
   return { k, kind: opened === null ? 'move' : 'open', moved, opened, from, to };

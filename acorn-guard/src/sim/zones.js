@@ -21,8 +21,8 @@
 // next candidate out from it (no salt, no draw). Story: each open head's crossing of the stream (data/spring/layout.js; validate-data checks the
 // constraints, so nothing is searched here). A band is ZONE.shallows.width m of every road through its point (stretches, width/2 each side).
 import { ZONE } from '../data/zones.js';
-import { builtZoneAt, zoneAt } from '../data/forest-year.js';
-import { ENDLESS_MAP, LOGICAL, SITE_BASE, FOREST, forestLayout, plotFrom } from '../data/endless-forest.js';
+import { builtZoneAt, zoneAt, overlapAt } from '../data/forest-year.js';
+import { ENDLESS_MAP, LOGICAL, SITE_BASE, FOREST, forestLayout, plotFrom, seedK } from '../data/endless-forest.js';
 import { SPRING_MAPS, THAW_STREAM, SLOTS, HEAD_ROAD, dealOf, dealAt, movesOf, MOVES } from '../data/spring/layout.js';
 import { routes, coverage, mix, reachOf, sampleRoute, mergeAt, NOMINAL_REACH, COVERED } from './world.js';
 import { growing, forestWave } from './forest.js';
@@ -119,10 +119,12 @@ function bandsOn(list, spots, r) {
 // says whether it lies on the stream (`stream`: the view draws a puddle where it does not).
 // 3.9.0 꽃밭: a flower zone's bushes are placed as resin spots are (one per story road's group, no trunk), by their own salt (ZONE.salt.flowerSpots),
 // and their table adds `bushes` (bushesOn) and each bush's first release (`beats`, flowerBeat).
-function place(seed, z) {
-  const kind = ZONE.endless[z.id].kind, shallows = kind === 'shallows', flower = kind === 'flower', rules = shallows ? ZONE.shallows : ZONE.place;
+// 4.0.0 셋째 해: `kind` may be another zone's (the ground an overlapping zone keeps, forest-year.js overlapAt), placed on this zone's boards as its
+// own zone places it (trunk and all), and `half` keeps half of it (halve).
+function place(seed, z, kind = ZONE.endless[z.id].kind, half = false) {
+  const row = Object.values(ZONE.endless).find(r => r.kind === kind), shallows = kind === 'shallows', flower = kind === 'flower', rules = shallows ? ZONE.shallows : ZONE.place;
   const { reach, gap, mouthGap, doorGap } = rules, r = shallows ? ZONE.shallows.width / 2 : flower ? ZONE.flower.r : ZONE.resin.r, list = boards(seed, z.first);
-  const order = ZONE.endless[z.id].trunk ? SPOT_GROUPS : STORY_ROADS;
+  const order = row.trunk ? SPOT_GROUPS : STORY_ROADS;
   const sites = ENDLESS_MAP.plots.filter(p => list.every(b => works(p, b)));
   const groups = new Map(order.map(g => [g, []]));
   for (const pt of points()) {
@@ -132,7 +134,8 @@ function place(seed, z) {
     if (!sites.some(p => (p.x - pt.x) ** 2 + (p.z - pt.z) ** 2 <= reach * reach)) continue;
     groups.get(pt.group).push(pt);
   }
-  const spots = [], missing = [];
+  let spots = [];
+  const missing = [];
   order.forEach((group, j) => {
     const cands = groups.get(group), n = cands.length;
     if (!n) { missing.push(group); return; }
@@ -156,9 +159,17 @@ function place(seed, z) {
     }
     missing.push(group);
   });
+  if (half) spots = halve(seed, z, spots, order.length);
   if (flower) return Object.freeze({ kind, zone: z, spots: Object.freeze(spots), byPath: bandsOn(ROADS, spots, r), missing: Object.freeze(missing),
     bushes: bushesOn(ROADS, spots, r), beats: beatsOf(seed, (z.year * 5 + z.index) * 8, spots.length) });
   return Object.freeze({ kind, zone: z, spots: Object.freeze(spots), byPath: bandsOn(ROADS, spots, r), missing: Object.freeze(missing) });
+}
+// 4.0.0 셋째 해: an overlapping zone's half table keeps ceil(n / 2) of its spots (n: the kind's usual count, its groups), each drawn from those left
+// by mix(seedK(seed, the zone's first wave), j, ZONE.salt.overlap), kept in their groups' order. Pure in (seed, zone).
+function halve(seed, z, spots, n) {
+  const left = spots.map((_, i) => i), keep = [];
+  for (let j = 0; j < Math.min(Math.ceil(n / 2), spots.length); j++) keep.push(left.splice(Math.floor(mix(seedK(seed, z.first), j, ZONE.salt.overlap) * left.length), 1)[0]);
+  return keep.sort((a, b) => a - b).map(i => spots[i]);
 }
 // 3.9.0 꽃밭: every bush's stretches on every road of `list`, with its index: Map(road id → frozen [d0, d1, i, ...]) (sim/enemies.js bushOf).
 function bushesOn(list, spots, r) {
@@ -173,15 +184,18 @@ function bushesOn(list, spots, r) {
 // The first release of each of n bushes (s into the beat): mix(seed, base + i, flowerBeat) of a beat.
 const beatsOf = (seed, base, n) => Object.freeze(Array.from({ length: n }, (_, i) => mix(seed, base + i, ZONE.salt.flowerBeat) * ZONE.flower.beat));
 const memo = new Map();
+// The kind of ground an overlapping zone keeps half of at endless wave k (forest-year.js overlapAt: k289-312 'resin', k313-336 'flower', ...), or null.
+const overlapKind = k => ZONE.endless[overlapAt(k)]?.kind ?? null;
 // The resin of endless wave k for this seed: the zone's table, or null when the zone has no resin ground (below wave 25, an unbuilt zone, winter).
+// 4.0.0 셋째 해: from year 3 꽃밭 keeps half of 솔숲's resin (a half table of its own, placed on 꽃밭's boards).
 export function resinSpots(seed, k) {
-  const z = builtZoneAt(k);
-  if (!z || ZONE.endless[z.id]?.kind !== 'resin') return null;
+  const z = builtZoneAt(k), half = overlapKind(k) === 'resin';
+  if (!z || (ZONE.endless[z.id]?.kind !== 'resin' && !half)) return null;
   const key = seed + ':' + z.year + ':' + z.index;
   let table = memo.get(key);
   if (!table) {
     if (memo.size > 64) memo.clear();
-    memo.set(key, table = place(seed, z));
+    memo.set(key, table = place(seed, z, 'resin', half));
   }
   return table;
 }
@@ -289,15 +303,16 @@ export function storyFlowers(runSeed, stage) {
     missing: Object.freeze([]), bushes: bushesOn(list, spots, r), beats: beatsOf(runSeed, stage * 8, spots.length) }));
   return table;
 }
-// 3.9.0 the bushes of endless wave k for this seed (a flower zone's table, as resinSpots), or null outside a built 꽃밭.
+// 3.9.0 the bushes of endless wave k for this seed (a flower zone's table, as resinSpots), or null outside a built 꽃밭. 4.0.0 셋째 해: from year 3
+// 풍차 언덕 keeps half of 꽃밭's bushes (a half table placed on its own boards).
 export function flowerSpots(seed, k) {
-  const z = builtZoneAt(k);
-  if (!z || ZONE.endless[z.id]?.kind !== 'flower') return null;
+  const z = builtZoneAt(k), half = overlapKind(k) === 'flower';
+  if (!z || (ZONE.endless[z.id]?.kind !== 'flower' && !half)) return null;
   const key = 'f' + seed + ':' + z.year + ':' + z.index;
   let table = memo.get(key);
   if (!table) {
     if (memo.size > 64) memo.clear();
-    memo.set(key, table = place(seed, z));
+    memo.set(key, table = place(seed, z, 'flower', half));
   }
   return table;
 }

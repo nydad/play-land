@@ -35,16 +35,19 @@ function authoredXp(c,includeBonus=true) {
     return sum+groupCount(c,g,null,i+1)*(enemy.xp+children);
   },0)));
 }
-function evolutionPrices(c, stages, growth) {
+const NO_PINS=Object.freeze([]);
+// 3.8.0 봄숲 (M2-build §3.c.1): `pins` are the first prices as written (TUNING.xpPins; 1부 has none and runs as before). The sums start after them
+// and an evolution they already price is skipped; they carry the opening adjustment, so it is not made again.
+function evolutionPrices(c, stages, growth, pins=NO_PINS) {
   // Bonus arrivals pay kill XP without raising earlier stages' evolution thresholds.
   const waves=authoredXp(c,false);
-  const prices=[];
-  let earned=0, spent=0;
+  const prices=[...pins];
+  let earned=0, spent=pins.reduce((a,b)=>a+b,0);
   for (let stage=1;stage<=stages.at(-1);stage++) {
     // A shorter campaign projects later stages using the last authored stage.
     const rows=waves[Math.min(stage,waves.length)-1], total=rows.reduce((a,b)=>a+b,0);
     const i=stages.indexOf(stage);
-    if (i>=0) {
+    if (i>=0 && HERO.evolveAt[i]-1>prices.length) {
       const target=earned+total-(i===0 ? rows.at(-1) : total)/2;
       const count=HERO.evolveAt[i]-1-prices.length;
       const weights=Array.from({length:count},(_,j)=>growth**j);
@@ -56,6 +59,7 @@ function evolutionPrices(c, stages, growth) {
     }
     earned+=total;
   }
+  if (pins.length) return prices;
   // Award the first choice on the opening wave and keep the first evolution's total price.
   c.legacyOpeningPrice=prices[0];
   const opening=Math.max(1,Math.floor(waves[0][0]*0.85));
@@ -64,11 +68,12 @@ function evolutionPrices(c, stages, growth) {
   for (let i=1;i<=later;i++) prices[i]+=Math.floor(saved/later)+(i<=saved%later ? 1 : 0);
   return prices;
 }
+// 3.8.0: a pinned price (TUNING.xpPins) is answered as written; evolutionPrices starts its list with the pins.
 export function xpNext(c, level) {
-  const {xpBase,xpGrowth}=c.data.TUNING;
+  const {xpBase,xpGrowth,xpPins}=c.data.TUNING;
   let base=xpBase, steps=level-1;
   if (Array.isArray(xpBase)) {
-    const prices=c.xpPrices??=evolutionPrices(c,xpBase,xpGrowth);
+    const prices=c.xpPrices??=evolutionPrices(c,xpBase,xpGrowth,xpPins);
     if (level<=prices.length) return prices[level-1];
     base=prices.at(-1); steps=level-prices.length;
   }

@@ -11,6 +11,8 @@ import { DT, ENDLESS, FLIGHT, GROUNDED, HONEY, STATUS, SYNERGY } from '../src/da
 import { readFileSync } from 'node:fs';
 import { ZONE } from '../src/data/zones.js';
 import { VISITORS } from '../src/data/visitors.js';
+import { isBuilt } from '../src/data/forest-year.js';
+import { nextChapter, complete, firstGlobal } from '../src/sim/waves.js';
 import { GEAR, gearAt } from '../src/data/gear.js';
 import { BARS, BREAK } from '../src/data/bars.js';
 import { initWorld } from '../src/sim/world.js';
@@ -487,4 +489,121 @@ test('3.8.0 수달 대장: the hero\'s circle does not show it diving (under wat
   assert.equal(e.revealed, false, 'not revealed while diving');
   near(area(100), up, 1e-6);
   assert.ok(up > 0);
+});
+
+// ---- 3.8.0 봄숲 물장화 (M2-build §3.c.2, §3.c.4): the hero's boots, in 2부 from the stage-4 clear and in endless from k121 once the brook is built.
+// While he wears them every ground body in live honey, leaders included, is wet while in it and HONEY.linger s after: a shock mushroom shocks it, and
+// a 수달 대장 in it cannot dive. Their arrival is told as the feather's is (gearGain, once a sim: also on the first tick after a load past it). ----
+// spring-save.test's helpers: a 2부 run at stage `stage`, and stage 4 cleared as the step clears it (the waiting save).
+function springAt(seed, stage) {
+  let c = null;
+  const sim = createSim({ seed, campaign: 'spring', practice: true }, x => { c = x; });
+  for (let st = 2; st <= stage; st++) { c.s.stats.chapterTimes.push(60); nextChapter(c); }
+  return { sim, c };
+}
+function waiting(seed = 1) {
+  const { sim, c } = springAt(seed, 4), w = c.s.wave;
+  c.s.run.practice = false;
+  w.latestIndex = w.total - 1; w.latest = firstGlobal(c) + w.total - 1; w.next = null;
+  assert.ok(complete(c));
+  c.checkpoint(null);
+  return sim;
+}
+const gains = (sim, ticks = 120) => {
+  const out = [];
+  for (let i = 0; i < ticks; i++) { sim.step(DT); out.push(...sim.drainEvents().filter(e => e.type === 'gearGain')); }
+  return out;
+};
+
+test('3.8.0 물장화: off in 1부 and before the stage-4 clear, on at it, after a waiting-save load and after; endless from k121 with the brook built', () => {
+  const story = (chapter, phase, campaign = 'spring', waitFor = null) => gearAt({ s: { mode: 'story', chapter, phase, run: { campaign, waitFor } } });
+  for (const chapter of [1, 4, 5, 20]) assert.deepEqual(story(chapter, 'chapterClear', 'winter'), {}, '1부 stage ' + chapter);
+  assert.deepEqual(gearAt({ s: { mode: 'story', chapter: 5, phase: 'wave', run: {} } }), {}, 'a 1부 save from before 3.8.0');
+  for (const chapter of [1, 2, 3]) assert.deepEqual(story(chapter, 'chapterClear'), {}, '2부 stage ' + chapter);
+  for (const phase of ['chapterIntro', 'build', 'countdown', 'wave', 'perk', 'lost']) assert.deepEqual(story(4, phase), {}, 'stage 4, ' + phase);
+  assert.equal(story(4, 'chapterClear').boots, true, 'at the clear');
+  assert.equal(story(4, 'perk', 'spring', 5).boots, true, 'a level-up card at the clear (waitFor is set)');
+  assert.equal(story(4, 'chapterClear', 'spring', 5).boots, true, 'the waiting save');
+  for (const phase of ['chapterIntro', 'wave']) assert.equal(story(5, phase).boots, true, 'stage 5, ' + phase);
+  // One shared frozen object (the sim asks every tick), no feather in the story.
+  assert.equal(story(4, 'chapterClear'), story(9, 'wave'));
+  assert.ok(Object.isFrozen(story(5, 'wave')));
+  assert.equal(story(5, 'wave').feather, undefined);
+  // Endless: the feather from k49 as in 3.7.0; the boots from GEAR.boots.endlessFrom once the brook is built (forest-year.js BUILT, track a).
+  const endless = k => gearAt({ s: { mode: 'endless' }, forestK: k });
+  assert.deepEqual(endless(120), { feather: true });
+  for (const k of [121, 240, 400]) assert.deepEqual(endless(k), isBuilt('brook') ? { feather: true, boots: true } : { feather: true }, 'k' + k);
+  assert.equal(endless(121), endless(400));
+  assert.deepEqual({ ...GEAR.boots }, { storyAfter: 4, endlessFrom: 121, zone: 'brook', joint: ['bootL', 'bootR'] });
+});
+
+test('3.8.0 물장화: gearGain boots once a sim at the stage-4 clear and again on the first tick after a load; never before it or in 1부', () => {
+  assert.deepEqual(gains(springAt(1, 4).sim), [], 'stage 4 before its clear');
+  assert.deepEqual(gains(createSim({ seed: 1 })), [], '1부');
+  const sim = waiting(1);
+  assert.deepEqual(gains(sim), [{ type: 'gearGain', id: 'boots' }]);
+  assert.deepEqual(gains(sim), [], 'once a sim');
+  const loaded = createSim({ save: JSON.parse(JSON.stringify(sim.save())), manualUpgrade: true, holdIntro: true });
+  loaded.drainEvents();
+  const first = gains(loaded, 1);
+  assert.deepEqual(first, [{ type: 'gearGain', id: 'boots' }], 'on the first tick after the load');
+  assert.deepEqual(gains(loaded), []);
+});
+
+test('3.8.0 물장화: in honey every ground body, leaders included, is wet while in it and HONEY.linger s after, and a shroom shocks it; not without them', () => {
+  const run = campaign => {
+    const c = arena({ chapter: 5 });
+    c.s.run.campaign = campaign;
+    const bodies = { mouse: spawn(c, 'mouse', 'N', 1, false, 10), bear: spawn(c, 'bear', 'E', 1, false, 10), crow: spawn(c, 'crow', 'W', 1, false, 10) };
+    tick(c);
+    for (const e of Object.values(bodies)) { e.hp = e.maxHp = 1e6; c.s.pools.push({ id: e.id, x: e.x, z: e.z, r: HONEY.radius, t: HONEY.time, dur: HONEY.time }); }
+    for (let i = 0; i < 30; i++) {
+      for (const e of Object.values(bodies)) c.mob.get(e).hold = 99;
+      tick(c);
+    }
+    return { c, ...bodies };
+  };
+  const on = run('spring'), off = run('winter');
+  for (const id of ['mouse', 'bear']) {
+    assert.ok(on[id].wet > 0, id + ' is wet in boots-honey');
+    assert.ok(!(off[id].wet > 0), id + ' is dry in honey without boots');
+    assert.ok(on.c.events.some(v => v.type === 'status' && v.status === 'wet' && v.on === true && v.id === on[id].id), id + ': said');
+  }
+  assert.ok(!(on.crow.wet > 0), 'a flyer stays dry');
+  // A shroom's lightning: 감전 (SYNERGY.shock) on the wet body, as on a fountain's wet.
+  const strike = (c, e) => { const hp = e.hp, from = c.events.length; hit(c, e, payload(c, null, 'shroom', null, 100, 'elec', true), e.x, e.z);
+    return { dealt: hp - e.hp, syn: c.events.slice(from).find(v => v.type === 'hit')?.syn }; };
+  const dry = strike(off.c, off.bear), shocked = strike(on.c, on.bear);
+  near(shocked.dealt, dry.dealt * (1 + SYNERGY.shock.elec));
+  assert.equal(shocked.syn, 'shock');
+  assert.equal(dry.syn ?? null, null);
+  // Out of the honey: wet HONEY.linger s more, then dry (status 'wet' off).
+  on.c.s.pools.length = 0;
+  let left = 0;
+  while (on.mouse.wet > 0 && left < 5) { c_hold(on); tick(on.c); left += DT; }
+  near(left, HONEY.linger, DT + 1e-9);
+  assert.ok(on.c.events.some(v => v.type === 'status' && v.status === 'wet' && v.on === false && v.id === on.mouse.id));
+  assert.equal(events(on.c, 'gearGain').length, 1);
+  assert.equal(events(off.c, 'gearGain').length, 0);
+  function c_hold(r) { for (const id of ['mouse', 'bear', 'crow']) r.c.mob.get(r[id]).hold = 99; }
+});
+
+// The 수달 대장 is track (a)'s (data/enemies.js): this case runs once (a) is merged.
+test('3.8.0 물장화: a 수달 대장 in boots-honey cannot dive (\'첨벙!\'); in honey without boots it dives', { skip: !ENEMIES.otterking && 'no 수달 대장 before track (a) is merged' }, () => {
+  const run = campaign => {
+    const c = arena({ chapter: 5 });
+    c.s.run.campaign = campaign;
+    c.rules = { deal: true, bars: true };
+    c.finale = WAVES.slice(0, 5).reduce((n, w) => n + w.length, 0);
+    c.waveById.set(c.finale, { alive: 0, mod: null, globalIndex: c.finale });
+    const e = spawn(c, 'otterking', 'N', c.finale, false, 2);
+    e.hp = e.maxHp = 1e9;
+    const pool = { id: 98, x: e.x, z: e.z, r: HONEY.radius, t: HONEY.time, dur: HONEY.time };
+    c.s.pools.push(pool);
+    const first = ENEMIES.otterking.ability.dive.first;
+    for (let i = 0; i < Math.round(first / DT) + 2; i++) { pool.x = e.x; pool.z = e.z; pool.t = HONEY.time; tick(c); }
+    return { splash: events(c, 'bossAbility').filter(v => v.ability === 'splash').length, dove: events(c, 'status').some(v => v.status === 'dive' && v.on) };
+  };
+  assert.deepEqual(run('spring'), { splash: 1, dove: false });
+  assert.deepEqual(run('winter'), { splash: 0, dove: true });
 });

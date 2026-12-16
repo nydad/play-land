@@ -3,6 +3,7 @@
 // a 2부 animal's health and bounty follow its dealt head's length instead (sim/forest.js headScale).
 import { TUNING } from '../tuning.js';
 import { SPRING_STRENGTH, deepFreeze } from './standin.js';
+import { SPRING_HERO } from './hero.js';
 
 const PER_STAGE = ['countMul', 'intervalMul', 'tempo', 'coinMul', 'speedMul', 'ultCost', 'chapterHpMul', 'bossHpMul', 'returnBossHp'];
 export function fromStrength(T, strength) {
@@ -27,6 +28,11 @@ export const ACT1_LEADERS = Object.freeze({ bossHpMul: Object.freeze([11.2, 9.54
   finaleBossSpeed: Object.freeze({ 1: { boar: 1.5 }, 2: { crowking: 1.15 }, 3: { moleking: 1.165 }, 4: { otterking: 0.6 } }),
   visit: Object.freeze({ stage: 3, hp: 3.15, speed: 1 }) });
 
+// ---- Written by tools/validate-data.mjs --xp-pins --write (do not edit by hand): the hero's first evolution prices, L1→L2 on, as 3.8.0 prices
+// them, through the highest level a 3.8.0 save can hold plus one (M2-build §3.c.1). sim/perks.js xpNext answers them and prices the rest after
+// them, so a 3.8.0 save keeps its hero when 3.9.0 replaces stages 5-16. Written once act 1's windows pass (M2-build §6 item 3). ----
+export const XP_PINS = Object.freeze([]);
+
 const base = fromStrength(TUNING, SPRING_STRENGTH);
 WRITTEN.chapterHpMul.forEach((v, i) => { base.chapterHpMul[i] = v; });
 // Act 1's leaders over the copies (finaleHpByBoss has no act-1 stage: each finale is one leader).
@@ -34,6 +40,5 @@ ACT1_LEADERS.bossHpMul.forEach((v, i) => { base.bossHpMul[i] = v; });
 for (const [st, row] of Object.entries(ACT1_LEADERS.finaleBossSpeed)) { base.finaleBossSpeed[st] = { ...row }; delete base.finaleHpByBoss[st]; }
 base.returnBossHp[ACT1_LEADERS.visit.stage - 1] = ACT1_LEADERS.visit.hp;
 base.returnBossSpeed[ACT1_LEADERS.visit.stage - 1] = ACT1_LEADERS.visit.speed;
-// The hero's evolution stages (2부's own XP curve; spring/hero.js takes these over in track (c)). xpBase[0] is 1, not the brief's 2: the
-// stand-ins took the last lever of gate 5's tuning order (stage-1 clear at L5, inside L4 ±1), so the good bot clears stage 2 on both orders.
-export const SPRING_TUNING = deepFreeze({ ...base, xpBase: [1, 4, 7, 10, 13, 16], xpGrowth: 1.16 });
+// The hero's evolution stages and growth (spring/hero.js, 2부's own XP curve) and the pinned prices.
+export const SPRING_TUNING = deepFreeze({ ...base, xpBase: [...SPRING_HERO.xpBase], xpGrowth: SPRING_HERO.xpGrowth, xpPins: [...XP_PINS] });

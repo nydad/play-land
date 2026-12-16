@@ -1028,6 +1028,8 @@ export function makeScreens(overlay, game, api) {
   }
   return {
     sync,key,towerGuide:towers,blocked:()=>!!screen || !!titleData || paused,get screen(){return screen;},
+    // 3.8.0 봄숲: the seconds of the clear's celebration left (ui/index.js holds the boots' toast for the share beat).
+    get celebrating(){return celebrationLeft;},
     showTitle(data) {
       paused=false;titleData=data;
       overlay.classList.add('ag-cover');

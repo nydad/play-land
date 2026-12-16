@@ -28,6 +28,7 @@ import { resinSpots, SPOT_GROUPS } from '../src/sim/zones.js';
 import { checkSpring, report as springReport, writeLegal, writeStream, writeStrength, writeGifts } from './spring-data.mjs';
 // 3.8.0 봄숲 1막 (track (a)): the leaders' --bars, the leader curve, the composition and the codex rows of act 1 (tools/spring-act1.mjs).
 import { checkAct1, reportBars, writeBars } from './spring-act1.mjs';
+import { checkXpPins, pinTable, reportXpPins, writeXpPins } from './spring-xp.mjs';
 
 // Only the snapshot gate reconstructs opening boards; it never advances combat.
 // Animals no wave places: the gold toad, what a transforming animal leaves behind and the visitors (3.3.0: sim/visitors.js brings each in as a squad
@@ -973,16 +974,20 @@ export function validateData() {
     ...checkRoles(), ...checkConstants(), ...checkEfficiency(), ...checkWinter(), ...checkVisitors(), ...checkGuestText(), ...checkDigSpots(), ...checkEndlessForest(),
     ...checkZoneSpots(), ...['speedMul','returnBossSpeed','ultCost'].filter(key=>TUNING[key]?.length!==CHAPTERS.length).map(key=>'campaign tuning '+key),
     // 3.8.0 봄숲: 2부's boards, deals, stream, strength and gifts (tools/spring-data.mjs); act 1's bars, leader curve, composition and codex.
-    ...checkSpring(), ...checkAct1()];
+    ...checkSpring(), ...checkAct1(),
+    // 3.8.0 봄숲 (track c): the hero's pinned XP prices (tools/spring-xp.mjs).
+    ...checkXpPins()];
 }
 // 3.8.0 봄숲: --spring-legal, --stream, --strength, --gifts and --bars print their counts; with --write each rewrites its table in src/data/spring/
 // (then the checks run on a fresh process: rerun without --write).
-const SPRING_FLAGS = { 'spring-legal': writeLegal, stream: writeStream, strength: writeStrength, gifts: writeGifts, bars: writeBars };
+// 3.8.0 (track c): --xp-pins prints the hero's pin bound, prices and pins (tools/spring-xp.mjs); with --write it writes the pins.
+const SPRING_FLAGS = { 'spring-legal': writeLegal, stream: writeStream, strength: writeStrength, gifts: writeGifts, bars: writeBars, 'xp-pins': writeXpPins };
+const SPRING_REPORTS = { bars: () => reportBars(), 'xp-pins': () => reportXpPins() };
 const springFlags = Object.keys(SPRING_FLAGS).filter(flag => process.argv.includes('--' + flag));
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href && springFlags.length) {
   for (const flag of springFlags) {
-    if (flag === 'bars') reportBars(); else springReport(flag);
+    (SPRING_REPORTS[flag] ?? springReport)(flag);
     if (process.argv.includes('--write')) { SPRING_FLAGS[flag](); console.log('wrote the ' + flag + ' table (rerun validate-data to check it)'); }
   }
 } else if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
@@ -993,6 +998,9 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href && 
   console.log('Endless forest: %d roads, %d plots, %d clearings (layouts of seeds 1-%d, waves 1-%d).',
     ENDLESS_MAP.paths.length,ENDLESS_MAP.plots.length,CLEARINGS.length,FOREST_SEEDS,FOREST_WAVES);
   console.log('Zone spots: every resin zone of years 1-%d, seeds 1-%d, %d spots each (%s).',ZONE_YEARS,FOREST_SEEDS,SPOT_GROUPS.length,SPOT_GROUPS.join(', '));
+  const pins=pinTable();
+  console.log('2부 hero XP: a 3.8.0 save reaches at most Lv%d, so %d prices are pinned; %d written%s.',pins.top,pins.n,pins.pins.length,
+    pins.pins.length ? '' : ' (validate-data --xp-pins --write once act 1\'s windows pass)');
   console.log('Wave  Ch    Raw HP   Ratio    Spawn (s)');
   for (const r of rows) console.log(String(r.wave).padStart(4),String(r.chapter).padStart(3),
     String(r.rawHp).padStart(9),(r.ratio?.toFixed(3)??'-').padStart(7),r.seconds.toFixed(1).padStart(12));

@@ -90,6 +90,12 @@ function pageFor(id) {
     // 3.7.0 솔숲: the 깃털 어깨받이 of the endless forest from wave 49, from the front and from the hero's left.
     add(art.makeHero(),'깃털 어깨받이',1,{heroStage:2,feather:true},-.56);
     add(art.makeHero(),'깃털 어깨받이 옆',1,{heroStage:2,feather:true},-1.9);
+    // 3.8.0 봄숲: the 물장화 of 2부 (from the stage-4 clear) with the 1부 acorn pin, at the first look and over the ruff (Lv.25), and walking;
+    // then the boots arriving on show every three seconds (they pop on and he hops).
+    add(art.makeHero(),'물장화와 도토리 핀',1,{heroStage:0,boots:true,pin:true},-.56);
+    add(art.makeHero(),'도토리 핀 Lv.25',1,{heroStage:5,boots:true,pin:true},-.9);
+    add(art.makeHero(),'물장화 걸음',1,{heroStage:2,boots:true,pin:true,speed:5.2},-1.4);
+    add(art.makeHero(),'물장화 신는 순간',1,{heroStage:1,pin:true},.34,(state,t)=>{state.boots=t%3>1;});
     // Evolution moment: every three seconds the next look pops on, both arms go up and the hero hops.
     add(art.makeHero(),'진화 순간',1,{heroStage:1},.34,(state,t)=>{state.heroStage=1+Math.floor(t/3)%6;});
   } else if(section==='enemies'){

@@ -1,7 +1,8 @@
 import { MAP } from '../data/map.js';
 import { Sphere, Vector3 } from 'three';
 import { billboard } from './instances.js';
-import { rulesOf } from '../data/campaigns.js';
+import { campaignOf, rulesOf } from '../data/campaigns.js';
+import { GEAR } from '../data/gear.js';
 import { dealOf } from '../data/spring/layout.js';
 import { levelStartsAt } from '../data/burrows.js';
 import { LEVEL_UP } from '../data/burrow-looks.js';
@@ -108,6 +109,39 @@ export function createView(canvas, options = {}) {
     camera.shot(x, z, seconds);
     lookAt = { x, z, at: new Vector3(x, 0, z + 2.5) };
   };
+  // 3.8.0 봄숲 the share beat at the stage-4 clear (M2-build §3.c.2): the boots the 수달 대장 left (enemies.bootsAt, its pickup), or the barn's
+  // when it leaked, fly to the hero over BOOTS_BEAT.flight s on an arc, the camera eases to him, and they pop onto his feet with a gold '퐁!'
+  // (art/hero.js: arms up and a hop). The pickup may still be diving out when the clear lands: the beat waits up to BOOTS_BEAT.wait s for it.
+  // It is due only after a clear seen here (village.bootsHeld): a load past the clear, the waiting save, wears them at once. Then the HUD's toast
+  // (ui/index.js BOOTS_TOAST_LEFT holds it until the beat is done).
+  const BOOTS_BEAT = Object.freeze({ wait: 1.6, flight: 0.8, arc: 2.2, tint: 0x6fb4ff, trail: 0xd4ebff });
+  let bootsBeat = null;
+  function bootsFly(s, dt) {
+    const b = bootsBeat, h = s.hero;
+    if (b.age < 0) {
+      const pick = enemies.bootsAt;
+      b.wait -= dt;
+      if (!pick && b.wait > 0) return;
+      if (pick) { b.x = pick.x; b.y = pick.y + 0.5; b.z = pick.z; pick.live = false; }
+      else { b.x = s.barn.x; b.y = terrain.height(s.barn.x, s.barn.z) + 2.6; b.z = s.barn.z; }
+      b.age = 0;
+      if (!calm) camera.shot(h.x, h.z, BOOTS_BEAT.flight + 1.2);
+    }
+    const u = Math.min(1, (b.age += dt) / BOOTS_BEAT.flight), k = u * u * (3 - 2 * u), ground = terrain.height(h.x, h.z);
+    if (u < 1) {
+      const x = b.x + (h.x - b.x) * k, z = b.z + (h.z - b.z) * k, y = b.y + (ground + 0.5 - b.y) * k + BOOTS_BEAT.arc * Math.sin(Math.PI * u);
+      fx.facingStar(x, y, z, 0.7, BOOTS_BEAT.tint);
+      fx.facingStar(x, y + 0.02, z, 0.38, BOOTS_BEAT.trail);
+      fx.glow(x, y, z, 1.3, BOOTS_BEAT.tint);
+      fx.particle('star', x, y, z, 0.6 * Math.sin(clock * 9), 0.4, 0.6 * Math.cos(clock * 9), BOOTS_BEAT.trail, 0.16, 0.5, 1, true);
+      return;
+    }
+    bootsBeat = null;
+    village.bootsHeld = false;
+    numbers.pong('boots', h.x, ground + 2.2, h.z, true);
+    fx.burst('star', h.x, ground + 0.4, h.z, 14, BOOTS_BEAT.tint, 2.4, true);
+    fx.ring(h.x, h.z, 2.6, BOOTS_BEAT.tint, 0.6, 0.82);
+  }
   terrain.onForestChange = sites => {
     const mouth = sites.length && terrain.routes.get(sites[0])?.points[0];
     if (mouth && !calm) look(mouth[0], mouth[1], 2.5);
@@ -244,6 +278,7 @@ export function createView(canvas, options = {}) {
     needsReset = false;
     clock = 0;
     levelShot = null;
+    bootsBeat = null;
     transformExpires.fill(0);
     previewPlot = null;
     horn = null;
@@ -1171,6 +1206,11 @@ export function createView(canvas, options = {}) {
         fx.burst('confetti', h.x, 2.2, h.z, 20, 0x8ddbed, 3.2, true);
         if (!calm) fx.rainConfetti(3.4);
         village.cheer(3);
+        // 3.8.0 봄숲: the boots come with this clear (data/gear.js); they stay off the hero until the share beat brings them (gearGain).
+        if (campaignOf(s) === 'spring' && e.chapter === GEAR.boots.storyAfter) village.bootsHeld = true;
+        break;
+      case 'gearGain':
+        if (e.id === 'boots' && village.bootsHeld && !bootsBeat) bootsBeat = { wait: BOOTS_BEAT.wait, age: -1, x: 0, y: 0, z: 0 };
         break;
       // 3.3.0 the acorn pop where an animal's coins land.
       case 'coinSpawn':
@@ -1356,6 +1396,7 @@ export function createView(canvas, options = {}) {
     // The frame's events, then (3.6.0) the thrown log's landing once FEEL.throwFlight s of game time have passed (this frame's included).
     throws.frame(s, dt);
     if (slotLand) { slotBurst(slotLand, s.hero); slotLand = null; }
+    if (bootsBeat) bootsFly(s, dt);
     for (const id of heroShots.keys()) if (clock - heroShots.get(id) > FEEL.heroShotWindow) heroShots.delete(id);
     // (A gold wave stays known while a log is in the air: the falls it holds may be that wave's last.)
     if (!hold.waiting) for (const id of goldWaves) {

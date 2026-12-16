@@ -1088,9 +1088,14 @@ export function startHoney(c,cmd) {
 // 3.7.0 깃털 어깨받이 (data/gear.js): while the hero wears it, a flyer (not a leader, nor the glider or the hare, which land by themselves) over
 // live honey drops to the road for GEAR.feather.ground s, then not for GEAR.feather.immune s. Its arrival is told once a run (gearGain: also on the
 // first tick after a load past its wave, since c is new then).
+// 3.8.0 물장화 (data/gear.js): while the hero wears them (2부 from the stage-4 clear, endless from k121 once the brook is built), every ground body in
+// live honey, leaders included, is wet while it is in and HONEY.linger s after, so a shock mushroom shocks it; the honey aims at the nearest leader
+// first, so a 수달 대장 in it cannot dive. Told like the feather (gearGain, c.bootsTold): at the clear, and on the first tick after a load past it.
+// No draw: the wet is a state, not a roll.
 export function honeyPools(c) {
   const gear=gearAt(c);
   if (gear.feather && !c.featherTold) { c.featherTold=true; c.emit('gearGain',{id:'feather'}); }
+  if (gear.boots && !c.bootsTold) { c.bootsTold=true; c.emit('gearGain',{id:'boots'}); }
   const pools=c.s.pools;
   if (!pools?.length) return;
   let keep=0;
@@ -1099,6 +1104,7 @@ export function honeyPools(c) {
       const m=c.mob.get(e);
       addSlow(m,honeySlow(e),HONEY.linger);
       if (gear.feather && e.flying && !e.boss && e.type!=='glider' && e.type!=='hare' && !(m.groundImmune>0)) groundFlyer(c,e,m,GEAR.feather.ground,GEAR.feather.immune);
+      if (gear.boots && !e.flying) { if (!e.wet) status(c,e,'wet',true); e.wet=Math.max(e.wet,HONEY.linger); }
     }
     pool.t=dec(pool.t,DT);
     if (pool.t) pools[keep++]=pool;

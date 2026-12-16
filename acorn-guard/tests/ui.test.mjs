@@ -3922,6 +3922,73 @@ test('3.7.0 the feather\'s toast shows at the first gain, once a device: not at 
   assert.equal(said.length,2);
 });
 
+// 3.8.0 봄숲 (M2-build §3.c.2): the boots' toast goes through the same seen-gear key; a load that brings more than one unseen gear in one batch
+// (endless past k121: the feather and the boots on the same first tick) says one combined line in the single toasts' place.
+import { gearBoth } from '../src/ui/hero-looks.js';
+test('3.8.0 the boots\' toast shows once a device; a load bringing two unseen gears says one combined line, a second load nothing',async t=>{
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
+  const helpers=ui.match(/\nconst storedList=[\s\S]*?\nconst gearFirst=[\s\S]*?\n\};\n/)?.[0], line=ui.match(/\n      case 'gearGain':[^\n]*\n/)?.[0];
+  assert.ok(helpers && line);
+  const said=[];
+  // The queue's drop over what is said and not yet shown (the toasts of one batch wait for a microtask before one shows: notices.js).
+  const notices={drop(match){ for(let i=said.length-1;i>=0;i--) if(match({title:said[i][0]})) said.splice(i,1); }};
+  const load=()=>{
+    const one=new Function('gearNotice','gearBoth','enqueue','haptic','notices',helpers+'return e=>{switch(e.type){'+line+'}};')(gearNotice,gearBoth,(...a)=>said.push(a.slice(0,4)),()=>{},notices);
+    return async batch=>{ for(const id of batch) one({type:'gearGain',id}); await new Promise(r=>setImmediate(r)); };
+  };
+  const data=new Map();
+  globalThis.localStorage={getItem:k=>data.get(k) ?? null,setItem:(k,v)=>{data.set(k,String(v));},removeItem:k=>{data.delete(k);}};
+  t.after(()=>{ delete globalThis.localStorage; });
+  const boots=['물장화를 신었어요!','꿀 웅덩이에 든 친구가 젖어요','evolve','evolve'], both=['수비대장 장비','깃털 어깨받이, 물장화','evolve','evolve'];
+  // A fresh device loads an endless run past k121: one line for both.
+  await load()(['feather','boots']);
+  assert.deepEqual(said,[both]);
+  assert.deepEqual(JSON.parse(data.get('acorn-guard-gear-seen-v1')),['feather','boots']);
+  // A second load toasts nothing.
+  await load()(['feather','boots']);
+  assert.equal(said.length,1);
+  // The feather seen in 3.7.0, the boots new: the boots' own line.
+  data.set('acorn-guard-gear-seen-v1','["feather"]');said.length=0;
+  await load()(['feather','boots']);
+  assert.deepEqual(said,[boots]);
+  // 2부: the boots alone at the stage-4 clear, then not again on that page (the sim tells them once; a load tells them again: no toast).
+  data.clear();said.length=0;
+  const page=load();
+  await page(['boots']);
+  await page(['boots']);
+  assert.deepEqual(said,[boots]);
+  await load()(['boots']);
+  assert.equal(said.length,1);
+  // Two gears in two different batches are two lines.
+  data.clear();said.length=0;
+  const other=load();
+  await other(['feather']);
+  await other(['boots']);
+  assert.deepEqual(said.map(n=>n[0]),['깃털 어깨받이를 달았어요!','물장화를 신었어요!']);
+});
+
+// 3.8.0 봄숲 (M2-build §3.c.2: '...pop onto his feet; then the toast'): at a live stage-4 clear the boots' toast waits in the queue until the share
+// beat is done (its longest flight: the barn's, after the pickup's wait); other notices show meanwhile, and a load (no celebration) shows it at once.
+test('3.8.0 the boots\' toast waits for the share beat inside the clear\'s celebration',()=>{
+  const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8'),view=readFileSync(new URL('../src/view/index.js',import.meta.url),'utf8');
+  const screensSrc=readFileSync(new URL('../src/ui/screens.js',import.meta.url),'utf8');
+  const body=ui.match(/\n  const BOOTS_TOAST=[^\n]*\n  function noticeAllowed\(n\) \{[\s\S]*?\n  \}\n/)?.[0];
+  assert.ok(body);
+  assert.match(screensSrc,/get celebrating\(\)\{return celebrationLeft;\}/);
+  const left=Number(ui.match(/BOOTS_TOAST_LEFT=([\d.]+)/)[1]),[,wait,flight]=view.match(/BOOTS_BEAT = Object\.freeze\(\{ wait: ([\d.]+), flight: ([\d.]+)/).map(Number);
+  // The gear stage's celebration is 3.0 s (screens.js chapterClear); the beat ends at most wait + flight into it.
+  assert.match(screensSrc,/\?\.gear \? 3 : 1\.2/);
+  assert.ok(3-left>=wait+flight-1e-9,`the toast at ${3-left} s, the beat done by ${wait+flight} s`);
+  const screens={celebrating:0,blocked:()=>true,screen:'celebration'};
+  const allowed=new Function('gearNotice','boss','slot','screens',body+'return noticeAllowed;')(gearNotice,{hidden:true},{holds:()=>false},screens);
+  const boots={title:'물장화를 신었어요!',kind:'evolve',overModal:true},level={title:'대장 Lv.9',kind:'evolve',overModal:true};
+  for(const [celebrating,shows] of [[3,false],[1.2,false],[0.61,false],[0.6,true],[0,true]]) {
+    screens.celebrating=celebrating;
+    assert.equal(allowed(boots),shows,'celebration left '+celebrating);
+    assert.equal(allowed(level),true);
+  }
+});
+
 test('3.7.0 the eagle\'s wind is silent: no haptic for its bossAbility, every other ability keeps it',()=>{
   const ui=readFileSync(new URL('../src/ui/index.js',import.meta.url),'utf8');
   assert.match(ui,/\n      case 'bossAbility': \{[\s\S]*?\n        if\(e\.ability!=='wind'\) haptic\(38\);\n        break;\n      \}/);

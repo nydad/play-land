@@ -308,3 +308,36 @@ test('the log rumble lasts as long as the rendered roll at either pace: sixteen 
     assert.ok(audio.indexOf(false)>0);assert.ok(!audio.slice(audio.indexOf(false)).includes(true));
   }
 });
+
+// ---- 3.8.0 봄숲 (M2-build §3.c.1): 2부's own XP curve and its pins. The prices read every 2부 stage's rows (stand-ins included), so the first ones
+// are pinned (spring/tuning.js XP_PINS, written by validate-data --xp-pins --write) through the highest level a 3.8.0 save can hold plus one. ----
+import { CAMPAIGNS } from '../src/data/campaigns.js';
+import { SPRING_HERO } from '../src/data/spring/hero.js';
+import { XP_PINS } from '../src/data/spring/tuning.js';
+import { checkXpPins, pinTable } from '../tools/spring-xp.mjs';
+test('3.8.0 2부 hero XP: its curve is spring/hero.js; pins are answered as written, the sums go on after them, and the written pins equal the prices and cover n',()=>{
+  const spring=CAMPAIGNS.spring.data, at=pins=>({data:{...spring,TUNING:{...spring.TUNING,xpPins:pins}}});
+  assert.deepEqual([...spring.TUNING.xpBase],[...SPRING_HERO.xpBase]);
+  assert.equal(spring.TUNING.xpGrowth,SPRING_HERO.xpGrowth);
+  assert.deepEqual([...spring.TUNING.xpPins],[...XP_PINS]);
+  // 1부 has no pins and runs as before (its prices are the golden's).
+  assert.equal(TUNING.xpPins,undefined);
+  const free=at(undefined), prices=Array.from({length:40},(_,i)=>xpNext(free,i+1));
+  // Pins equal to the computed prices change no price, below them or above (the sums start after them and the opening adjustment is theirs).
+  const t=pinTable();
+  assert.ok(t.n>=2 && t.n===t.top+1,'n is the highest reachable level plus one');
+  assert.deepEqual(t.prices,prices.slice(0,t.n));
+  const pinned=at(prices.slice(0,t.n));
+  assert.deepEqual(Array.from({length:40},(_,i)=>xpNext(pinned,i+1)),prices);
+  assert.equal(pinned.legacyOpeningPrice,undefined,'no opening adjustment over pins');
+  // A pinned price is answered as written even where the rows would price it otherwise (3.9.0's rows after 3.8.0's pins).
+  const odd=at([7,8,9]);
+  assert.deepEqual([1,2,3].map(l=>xpNext(odd,l)),[7,8,9]);
+  assert.ok(xpNext(odd,4)>0);
+  // validate-data's line: none written is the state before §6 item 3; once written they must cover n and equal the prices.
+  assert.deepEqual(checkXpPins(t),[]);
+  assert.deepEqual(checkXpPins({...t,pins:t.prices.slice()}),[]);
+  assert.match(checkXpPins({...t,pins:t.prices.slice(0,t.n-1)}).join(),/needs/);
+  assert.match(checkXpPins({...t,pins:t.prices.map((p,i)=>i===2 ? p+1 : p)}).join(),/Lv3→4 pinned/);
+  if (XP_PINS.length) assert.ok(XP_PINS.length>=t.n && XP_PINS.every((p,i)=>i>=t.n || p===prices[i]));
+});

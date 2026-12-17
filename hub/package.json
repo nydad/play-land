@@ -1,7 +1,7 @@
 {
   "name": "play-land-hub",
   "private": true,
-  "version": "3.9.0",
+  "version": "4.0.0",
   "type": "module",
   "description": "play land: the GitHub Pages hub that serves 도토리 수비대, 참치랜드 and 슝달 썰매 and installs as one app",
   "scripts": {

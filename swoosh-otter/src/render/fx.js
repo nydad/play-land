@@ -1,6 +1,7 @@
 // 효과: 점 입자(눈보라, 반짝이, 물보라, 색종이, 부서진 조각)와 빠를 때 스치는 속도선.
 import * as THREE from 'three';
-import { dotTexture, starTexture } from './util.js';
+import { dotTexture, starTexture } from './tex.js';
+import { SURF } from '../sim/constants.js';
 
 const MAX = 900;
 
@@ -184,45 +185,48 @@ export class Fx {
     }
   }
 
-  // 매 틱: 썰매 뒤 눈보라, 신바람 무지개, 속도선
-  update(dt, hero, rider, view) {
+  // 매 틱: 썰매 뒤 눈보라(views: [[RiderView, rider]]), 부스트 불꽃, 속도선
+  update(dt, views, player, view) {
     this.soft.update(dt);
     this.shine.update(dt);
-    if (hero && rider && rider.riding && !rider.air) {
-      const rate = Math.min(90, rider.v * 2.2 + Math.abs(rider.vU) * 5);
-      this.sprayAcc += rate * dt;
-      const fwd = view.forward, right = view.right;
-      const iceLike = rider.surf === 1 || rider.surf === 4;
-      while (this.sprayAcc >= 1) {
-        this.sprayAcc -= 1;
+    for (const [hv, rd] of views) {
+      if (rd.state !== 'ride' || rd.air) continue;
+      const near = hv.pos.distanceToSquared(this.camera.position) < 60 * 60;
+      if (!near) continue;
+      const mine = rd === player;
+      const rate = Math.min(mine ? 80 : 30, rd.v * (mine ? 2 : 0.8) + Math.abs(rd.vU) * 4);
+      hv.sprayAcc = (hv.sprayAcc || 0) + rate * dt;
+      const fwd = hv.fwd, right = hv.right;
+      const iceLike = rd.surf === SURF.ICE || rd.surf === SURF.WOOD || rd.surf === SURF.ROOF;
+      while (hv.sprayAcc >= 1) {
+        hv.sprayAcc -= 1;
         const side = Math.random() < 0.5 ? -1 : 1;
-        const bx = hero.pos.x - fwd.x * 0.9 + right.x * side * 0.45, bz = hero.pos.z - fwd.z * 0.9 + right.z * side * 0.45;
-        const out = rand(0.5, 2) + Math.abs(rider.vU) * 0.15;
+        const bx = hv.pos.x - fwd.x * 0.7 + right.x * side * 0.55, bz = hv.pos.z - fwd.z * 0.7 + right.z * side * 0.55;
+        const out = rand(0.8, 2.6) + Math.abs(rd.vU) * 0.2;
         this.soft.add({
-          x: bx, y: hero.pos.y + 0.1, z: bz,
-          vx: right.x * side * out - fwd.x * rand(1, 3) + rider.vU * right.x * 0.2,
-          vy: rand(0.6, 2.2),
-          vz: right.z * side * out - fwd.z * rand(1, 3) + rider.vU * right.z * 0.2,
-          grav: 5, drag: 2.2, life: rand(0.3, 0.5), age: 0, size: rand(0.22, 0.42), grow: 1.2,
-          r: iceLike ? 0.86 : 0.97, g: iceLike ? 0.95 : 0.98, b: 1, a: iceLike ? 0.45 : 0.6,
+          x: bx, y: hv.pos.y + 0.12, z: bz,
+          vx: right.x * side * out - fwd.x * rand(0.5, 2.5) + rd.vU * right.x * 0.25,
+          vy: rand(0.8, 2.8),
+          vz: right.z * side * out - fwd.z * rand(0.5, 2.5) + rd.vU * right.z * 0.25,
+          grav: 6, drag: 2.0, life: rand(0.35, 0.6), age: 0, size: rand(0.25, 0.5), grow: 1.4,
+          r: iceLike ? 0.86 : 0.98, g: iceLike ? 0.95 : 0.99, b: 1, a: iceLike ? 0.4 : 0.75,
         });
       }
-    }
-    if (hero && rider && rider.feverT > 0 && rider.riding) {
-      for (let k = 0; k < 3; k++) {
-        C.setHSL((rider.t * 1.5 + k * 0.33) % 1, 0.9, 0.62);
-        this.shine.add({ x: hero.pos.x + rand(-0.3, 0.3), y: hero.pos.y + rand(0.2, 0.7), z: hero.pos.z + rand(-0.3, 0.3), vx: 0, vy: 0.4, vz: 0, grav: 0, drag: 1, life: 0.55, age: 0, size: rand(0.7, 1.1), r: C.r, g: C.g, b: C.b, a: 0.9 });
+      // 부스트: 뒤로 노란 불꽃
+      if (rd.boostT > 0 && mine) {
+        for (let k = 0; k < 2; k++) this.shine.add({ x: hv.pos.x - fwd.x * 0.8 + rand(-0.3, 0.3), y: hv.pos.y + rand(0.2, 0.6), z: hv.pos.z - fwd.z * 0.8 + rand(-0.3, 0.3), vx: -fwd.x * 3, vy: rand(0, 1), vz: -fwd.z * 3, grav: 0, drag: 2, life: 0.4, age: 0, size: rand(0.5, 0.9), r: 1, g: 0.8, b: 0.3, a: 0.85 });
       }
     }
     // 속도선: 기준보다 빠를수록 짙게
-    const fast = rider ? Math.max(0, Math.min(1, (rider.v - rider.c.base - 3) / 12)) + (rider.boostT > 0 ? 0.25 : 0) : 0;
-    const op = Math.min(0.55, fast * 0.6);
+    const rd = player;
+    const fast = rd ? Math.max(0, Math.min(1, (rd.v - rd.c.base - 4) / 12)) + (rd.boostT > 0 ? 0.3 : 0) : 0;
+    const op = Math.min(0.5, fast * 0.55);
     const mat = this.speed.material;
     mat.opacity += (op - mat.opacity) * Math.min(1, dt * 6);
     this.speed.visible = mat.opacity > 0.02;
     if (this.speed.visible) {
       const pos = this.speed.geometry.attributes.position;
-      const vz = (rider?.v ?? 20) * 1.6;
+      const vz = (rd?.v ?? 20) * 1.6;
       this.lines.forEach((l, k) => {
         l.z += vz * dt;
         if (l.z > -1) this.newLine(l);
@@ -231,5 +235,6 @@ export class Fx {
       });
       pos.needsUpdate = true;
     }
+    void view;
   }
 }

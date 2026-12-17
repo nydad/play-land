@@ -131,7 +131,8 @@ export class Sound {
     const t = this.ctx.currentTime;
     const vol = on ? Math.min(0.16, 0.03 + speed * 0.004) : 0;
     this.slideGain.gain.setTargetAtTime(vol, t, 0.06);
-    const f = (surf === 1 ? 2400 : surf === 2 ? 600 : 1100) + speed * 25;
+    // 얼음은 쉭(높게), 나무 다리는 드르륵(낮게), 눈은 그 사이
+    const f = (surf === 2 ? 2400 : surf === 4 ? 600 : surf === 3 ? 1600 : 1100) + speed * 25;
     this.slideFilter.frequency.setTargetAtTime(f, t, 0.1);
   }
   shell(combo) {
@@ -186,6 +187,15 @@ export class Sound {
   checkpoint() { [76, 81].forEach((n, k) => this.tone({ f: midi(n), type: 'triangle', dur: 0.18, vol: 0.14, at: k * 0.1 })); }
   heart() { this.tone({ f: midi(64), f2: midi(52), type: 'triangle', dur: 0.4, vol: 0.15 }); }
   click() { this.tone({ f: 880, type: 'triangle', dur: 0.05, vol: 0.08 }); }
+  // 출발 신호: 3·2·1은 낮게 삑, 출발은 높게 길게
+  count(n) { this.tone({ f: midi(n > 0 ? 69 : 81), type: 'square', dur: n > 0 ? 0.16 : 0.45, vol: 0.09 }); }
+  perfect() { [76, 83, 88].forEach((n, k) => this.tone({ f: midi(n), type: 'triangle', dur: 0.14, vol: 0.13, at: k * 0.05 })); }
+  bump() {
+    this.noiseHit({ dur: 0.14, vol: 0.2, f: 700, q: 0.8, type: 'lowpass' });
+    this.tone({ f: 240, f2: 160, type: 'sine', dur: 0.12, vol: 0.12 });
+  }
+  placeUp() { [79, 84].forEach((n, k) => this.tone({ f: midi(n), type: 'triangle', dur: 0.1, vol: 0.1, at: k * 0.06 })); }
+  star(k) { this.tone({ f: midi(84 + k * 4), type: 'triangle', dur: 0.35, vol: 0.13 }); this.tone({ f: midi(96 + k * 4), type: 'sine', dur: 0.4, vol: 0.06, at: 0.05 }); }
   buy() { [79, 84, 88].forEach((n, k) => this.tone({ f: midi(n), type: 'square', dur: 0.1, vol: 0.06, at: k * 0.06 })); }
   finish(mult) {
     const base = [72, 76, 79, 84];

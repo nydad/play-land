@@ -1,9 +1,9 @@
 {
   "name": "swoosh-otter",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
-  "description": "슝달 썰매(Swoosh Otter) — 꼬마 수달 슝달이가 배썰매로 솔숲 언덕·얼음 호수·지붕 마을·오로라 고개를 지나 눈꽃 축제까지 내려가는 3D 썰매 러너",
+  "description": "슝달 썰매(Swoosh Otter) — 꼬마 수달 슝달이가 숲 친구 넷과 솔숲 농장·얼음 호수·지붕 마을·오로라 고개를 겨루며 내려가는 3D 눈썰매 레이스",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -16,6 +16,8 @@
     "font": "python3 scripts/subset-font.py"
   },
   "dependencies": {
+    "n8ao": "2.0.1",
+    "postprocessing": "6.39.5",
     "three": "0.186.1"
   },
   "devDependencies": {

@@ -1,11 +1,12 @@
 // 화면 조각들: 보이기·숨기기, 떠오르는 글씨, 스테이지 지도, 가게(썰매 그림은 WebGL로 한 번 그려 둔다).
 import * as THREE from 'three';
 import { STAGES, WORLDS } from './sim/stages.js';
-import { otterModel, SLEDS, sledModel } from './render/models.js';
-import { endlessOpen, pearlCount, UPGRADES, unlocked } from './save.js';
+import { critterModel, SLEDS, sledModel } from './render/models.js';
+import { endlessOpen, starCount, UPGRADES, unlocked } from './save.js';
 
 export const $ = (id) => document.getElementById(id);
 const SCREENS = ['title', 'map', 'shop', 'pause', 'result', 'fail'];
+export const PLACE_TEXT = ['', '1등', '2등', '3등', '4등', '5등'];
 const LOCK = '<svg viewBox="0 0 20 22" width="18" height="20" aria-hidden="true"><rect x="3" y="9" width="14" height="11" rx="3" fill="currentColor"/><path d="M6 9V6a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2.4" fill="none"/></svg>';
 
 export function show(name) {
@@ -47,7 +48,7 @@ export const stageLabel = (i) => `${STAGES[i].id} ${STAGES[i].name}`;
 export function buildMap(save, onPick, current) {
   const root = $('worlds');
   root.textContent = '';
-  $('map-pearls').textContent = pearlCount(save);
+  $('map-stars').textContent = starCount(save);
   WORLDS.forEach((w, wi) => {
     const open = unlocked(save, wi * 5);
     const box = document.createElement('div');
@@ -60,10 +61,10 @@ export function buildMap(save, onPick, current) {
       const b = document.createElement('button');
       b.type = 'button';
       const can = unlocked(save, i);
-      const bits = save.pearls[i];
+      const bits = save.stars[i];
       b.className = `stage${save.cleared[i] ? ' done' : ''}${can ? '' : ' lock'}${i === current ? ' next' : ''}`;
       b.setAttribute('aria-label', `${STAGES[i].id} ${STAGES[i].name}${can ? '' : ' (잠김)'}`);
-      b.innerHTML = `<span>${can ? STAGES[i].id : LOCK}</span><span class="dots">${[0, 1, 2].map((q) => `<i class="${bits & (1 << q) ? 'on' : ''}"></i>`).join('')}</span><span class="x">${save.bestMult[i] ? `x${save.bestMult[i]}` : ''}</span>`;
+      b.innerHTML = `<span>${can ? STAGES[i].id : LOCK}</span><span class="dots">${[0, 1, 2].map((q) => `<i class="${bits & (1 << q) ? 'on' : ''}"></i>`).join('')}</span><span class="x">${save.best[i] ? PLACE_TEXT[save.best[i]] : ''}</span>`;
       if (can) b.addEventListener('click', () => onPick(i));
       grid.append(b);
     }
@@ -90,11 +91,25 @@ export function sledThumbs() {
     sun.position.set(-2, 4, 3);
     scene.add(sun);
     const cam = new THREE.PerspectiveCamera(30, w / h, 0.1, 50);
-    cam.position.set(2.15, 1.45, 2.05);
-    cam.lookAt(0, 0.28, 0.05);
+    cam.position.set(2.5, 1.9, -2.6);
+    cam.lookAt(0, 0.55, 0.05);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
-    const otter = new THREE.Mesh(otterModel().base, mat);
+    const cm = critterModel('otter');
+    const otter = new THREE.Group();
+    otter.add(new THREE.Mesh(cm.body, mat));
+    for (const side of [-1, 1]) {
+      const a = new THREE.Mesh(cm.arm, mat);
+      a.position.set(side * cm.shoulder[0], cm.shoulder[1], cm.shoulder[2]);
+      a.rotation.set(-0.35, 0, side * 0.3);
+      otter.add(a);
+    }
+    if (cm.flap) {
+      const f = new THREE.Mesh(cm.flap, mat);
+      f.position.set(...cm.flapAt);
+      f.rotation.x = -0.5;
+      otter.add(f);
+    }
     scene.add(otter);
     for (const s of SLEDS) {
       const m = sledModel(s.id);
@@ -120,11 +135,11 @@ export function sledThumbs() {
 export function buildShop(save, { onSled, onUp, armed }) {
   $('shop-shells').textContent = fmt(save.shells);
   const pics = sledThumbs();
-  const pearls = pearlCount(save);
+  const stars = starCount(save);
   const grid = $('shop-sleds');
   grid.textContent = '';
   for (const s of SLEDS) {
-    const own = save.owned.includes(s.id) || (s.pearls && pearls >= s.pearls);
+    const own = save.owned.includes(s.id) || (s.stars && stars >= s.stars);
     const sel = save.sled === s.id;
     const can = own || (s.price !== undefined && save.shells >= s.price);
     const b = document.createElement('button');
@@ -132,7 +147,7 @@ export function buildShop(save, { onSled, onUp, armed }) {
     b.className = `sled${sel ? ' sel' : ''}${can ? '' : ' cant'}`;
     const price = sel ? '<span class="price own">타는 중</span>'
       : own ? '<span class="price own">고르기</span>'
-        : s.pearls ? `<span class="price"><i class="ico-pearl"></i>${pearls}/${s.pearls}</span>`
+        : s.stars ? `<span class="price"><i class="ico-star"></i>${stars}/${s.stars}</span>`
           : armed === s.id ? '<span class="price">한 번 더 누르면 사요</span>'
             : `<span class="price"><i class="ico-shell"></i>${fmt(s.price)}</span>`;
     b.innerHTML = `<img class="pic" alt="" src="${pics[s.id] || ''}"><b>${s.name}</b><small>${s.line}</small>${price}`;
@@ -161,7 +176,7 @@ export function buildShop(save, { onSled, onUp, armed }) {
 
 export function titleInfo(save, nextIndex) {
   $('title-shells').textContent = fmt(save.shells);
-  $('title-pearls').textContent = pearlCount(save);
+  $('title-stars').textContent = starCount(save);
   $('play-sub').textContent = stageLabel(nextIndex);
   const open = endlessOpen(save);
   $('btn-endless').classList.toggle('locked', !open);

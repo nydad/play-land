@@ -1,4 +1,4 @@
-// play land 4.0.0 · acorn-guard 4.0.0 · tuna-land 4.1.0 · swoosh-otter 1.0.0 · build 2f75dc0aebda (hub/build.mjs)
+// play land 4.0.0 · acorn-guard 4.0.0 · tuna-land 4.1.0 · swoosh-otter 2.0.0 · build beff5fe86773 (hub/build.mjs)
 // play land: one service worker for the hub and both games (scope ./, the site root).
 // Pages are network first, so a new deploy reaches players at once; offline, after 4 s without an answer, or when
 // the server answers with an error, the last copy opens. The site's other files come from the cache and are

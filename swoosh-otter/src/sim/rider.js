@@ -1,418 +1,465 @@
-// 슝달이의 움직임. 한 번에 dt초씩 나아간다(보통 1/60초). 그리는 쪽과 소리는 events를 보고 반응한다.
-// input: { du: 끈 만큼 옆으로(미터), axis: 키보드 -1~1, uAbs: 봇이 정한 목표 자리, flip: 이번 틱에 톡 눌렀나 }
+// 썰매 탄 한 명(슝달이도, 맞수들도 같은 몸). 한 번에 dt초씩 나아간다(보통 1/60초).
+// input: { du: 끈 만큼 옆으로(미터), axis: 키보드 -1~1, uAbs: 봇이 정한 목표 자리, tap: 이번 틱에 톡 눌렀나 }
+// 땅에서 톡 = 깡충(울타리·통나무를 넘는다), 높이 날 때 톡 = 공중제비(다 돌고 내리면 슝!)
+// 땅이 발밑에서 꺼지면(언덕 끝, 지붕 끝) 저절로 난다. 물·골목에 빠지면 건너편에서 다시 나온다.
 import {
-  BUCKET, EDGE, FEVER_BOOST, G, PAD_BOOST, PAD_KICK, PAD_TIME, PLAYER, SPEED_CAP, SURF_INFO, ZONE, targetSpeed,
+  FLIP_BOOST, G_AIR, GOLD_CAP, OBST, PAD_BOOST, PAD_KICK, PAD_TIME, PLAYER, SPEED_CAP, SURF_INFO, ZONE,
 } from './constants.js';
-
-const GOLD_CAP = SPEED_CAP + 4;
-import { rampHeight, rampLipSlope } from './course.js';
 import { clamp } from './rng.js';
 
 const TAU = Math.PI * 2;
+const G_STICK = 44; // 땅에 붙어 있으려는 힘: 이보다 땅이 빨리 꺼지면 뜬다
+const HOP_V = 5.4;
+const STEP_UP = 0.55; // 이만큼까지는 턱을 올라탄다
+const R = PLAYER.radius;
 const near = [];
 
+export const moverU = (o, t) => o.u + o.mover.amp * Math.sin((t * TAU) / o.mover.period + o.mover.phase);
+
+// 기준 속도(평지·눈 기준)에 내리막·바닥을 더한 목표 속도
+export function targetSpeed(base, surf, grade) {
+  return base * SURF_INFO[surf].speed + clamp((grade - 0.12) * 24, -5, 7);
+}
+
+const SNAP_KEYS = ['s', 'u', 'y', 'v', 'vU', 'vy', 'air', 'airT', 'uTarget', 'flipAngle', 'flipTarget', 'state', 'downT', 'ghostT',
+  'boostT', 'hopCool', 'padHold', 'lastPad', 't', 'surf', 'onBlock', 'crashes', 'falls', 'pads', 'flipsTotal', 'lean', 'hoverT', 'finishT', 'mult', 'combo', 'comboT'];
+
 export class Rider {
-  // opts: { hearts, magnet(반경 더하기), feverTime, startBoost, finishMode }
+  // opts: { id, magnet, startBoost, padPower, flipPower, pace, collect(조개를 줍나) , broken(같이 쓰는 부서진 것 목록) }
   constructor(course, opts = {}) {
     this.c = course;
-    this.opts = { hearts: 3, magnet: 0, feverTime: 4, startBoost: 0, ...opts };
-    this.maxHearts = this.opts.hearts;
-    this.hearts = this.opts.hearts;
+    this.opts = { magnet: 0, startBoost: 0, padPower: 1, flipPower: 1, pace: 1, collect: true, ...opts };
+    this.id = this.opts.id ?? 0;
     this.t = 0;
     this.events = [];
-    this.taken = new Uint8Array(course.shells.length + course.fish.length + course.pearls.length);
-    this.broken = new Set(); // 부순 장애물 id
+    this.dry = false;
+    this.taken = this.opts.collect ? new Uint8Array(course.shells.length) : null;
+    this.broken = this.opts.broken || new Set();
     this.shells = 0;
-    this.pearls = [];
     this.flipsTotal = 0;
     this.crashes = 0;
+    this.falls = 0;
+    this.pads = 0;
     this.combo = 0;
     this.comboT = 0;
-    this.respawnAt(course.checkpoints[0] ?? { s: 4, u: 0 });
-    this.state = 'ready'; // ready → ride → (crash|fall) → ride … → flying(결승 점프) → done | dead
-    this.boostT = this.opts.startBoost;
-    this.finishMult = 0;
-    this.cpIndex = 0;
+    this.paceMul = 1; // 경주가 정한다(뒤처진 맞수는 조금 빠르게)
+    this.draft = 0; // 앞 사람 바로 뒤(바람막이)
+    this.finishT = 0;
+    this.mult = 0;
+    this.place = 0;
+    const st = course.start || { s: 4, u: 0 };
+    this.placeAt(st.s, this.opts.u ?? st.u ?? 0);
+    this.v = 0;
+    this.state = 'ready'; // ready → ride ⇄ (crash | fall) → done
   }
-  respawnAt(cp) {
-    this.s = cp.s;
-    this.u = cp.u;
-    this.uTarget = cp.u;
+  placeAt(s, u) {
+    this.s = s;
+    this.u = u;
+    this.uTarget = u;
     this.vU = 0;
-    this.y = this.c.groundAt(this.s, this.u) ?? this.c.elevAt(this.s);
+    this.y = this.c.groundAt(s, u);
     this.vy = 0;
-    this.v = this.c.base * 0.85;
     this.air = false;
     this.airT = 0;
+    this.hoverT = 0;
     this.flipAngle = 0;
     this.flipTarget = 0;
     this.boostT = 0;
-    this.hold = false;
-    this.feverT = 0;
+    this.hopCool = 0;
     this.ghostT = 0;
-    this.lean = 0;
     this.downT = 0;
-    this.surf = this.c.surf[Math.floor(this.s)];
+    this.padHold = false;
+    this.lastPad = null;
+    this.lean = 0;
+    this.surf = this.c.surfAt(s, u);
+    this.onBlock = this.c.hitBlock;
   }
-  emit(type, extra) { this.events.push({ type, s: this.s, u: this.u, y: this.y, ...extra }); }
-  get progress() { return clamp(this.s / (this.c.finish?.lip ?? this.c.length), 0, 1); }
-  get grounded() { return !this.air; }
-  get riding() { return this.state === 'ride' || this.state === 'flying'; }
+  emit(type, extra) {
+    if (this.dry) return;
+    this.events.push({ type, s: this.s, u: this.u, y: this.y, rider: this, ...extra });
+  }
+  get progress() { return clamp(this.s / (this.c.finish?.line ?? this.c.length), 0, 1); }
+  get riding() { return this.state === 'ride'; }
+  get finished() { return this.finishT > 0; }
+  get height() { return this.y - this.c.groundAt(this.s, this.u); }
 
-  start() {
+  snapshot(out = {}) {
+    for (const k of SNAP_KEYS) out[k] = this[k];
+    return out;
+  }
+  restore(snap) {
+    for (const k of SNAP_KEYS) this[k] = snap[k];
+  }
+
+  // 출발(perfect: 출발 신호에 딱 맞춰 눌렀다)
+  go(perfect = false) {
     if (this.state !== 'ready') return;
     this.state = 'ride';
-    if (this.opts.startBoost > 0) {
-      this.boostT = this.opts.startBoost;
-      this.v += PAD_KICK * 0.7;
-      this.emit('boost', { start: true });
+    this.v = this.c.base * 0.55;
+    const extra = this.opts.startBoost || 0;
+    if (perfect || extra > 0) {
+      this.v += perfect ? PAD_KICK : PAD_KICK * 0.5;
+      this.boostT = (perfect ? 1.1 : 0) + extra;
+      this.emit('boost', { perfect });
     }
   }
 
   step(dt, input = {}) {
     this.t += dt;
     if (this.comboT > 0 && (this.comboT -= dt) <= 0) this.combo = 0;
-    if (this.state === 'ready' || this.state === 'done' || this.state === 'dead') {
-      if (this.state === 'done') this.stepDone(dt);
-      return;
+    switch (this.state) {
+      case 'ready': return;
+      case 'done': return this.stepDone(dt);
+      case 'crash': return this.stepCrash(dt);
+      case 'fall': return this.stepFall(dt);
+      default: return this.stepRide(dt, input);
     }
-    if (this.state === 'crash' || this.state === 'fall') return this.stepDown(dt);
+  }
 
+  stepRide(dt, input) {
     const c = this.c;
-    // ── 옆으로
-    const hw = c.widthAt(this.s) / 2;
+    const surfInfo = SURF_INFO[this.surf];
+    // ── 옆으로: 목표 자리를 손가락이 정하고, 썰매는 바닥이 미끄러운 만큼 늦게 따라간다
+    const W = c.halfWidth(this.s);
     if (input.uAbs !== undefined) this.uTarget = input.uAbs;
-    this.uTarget += (input.du || 0) + (input.axis || 0) * 12 * dt;
-    this.uTarget = clamp(this.uTarget, -hw - 1.2, hw + 1.2);
-    const surf = c.surf[Math.floor(this.s)];
-    this.surf = surf;
-    const grip = this.air ? 0.06 : SURF_INFO[surf].grip;
-    const want = clamp((this.uTarget - this.u) * 9, -PLAYER.latMax, PLAYER.latMax);
-    const rate = this.air ? 1.2 : 2.6 + 28 * grip * grip;
+    this.uTarget += (input.du || 0) + (input.axis || 0) * 15 * dt;
+    this.uTarget = clamp(this.uTarget, -W - 0.4, W + 0.4);
+    const grip = this.air ? 0.1 : surfInfo.grip;
+    const want = clamp((this.uTarget - this.u) * 7, -PLAYER.latMax, PLAYER.latMax);
+    const rate = this.air ? 1.6 : 2.4 + 22 * grip * grip;
     this.vU += (want - this.vU) * Math.min(1, rate * dt);
     if (!this.air) {
-      // 굽은 길에서는 바깥으로 밀리고, 골짜기 벽은 가운데로 민다
+      // 반파이프 벽·둔덕은 가운데로 밀고, 굽은 길은 바깥으로 민다
+      if (!this.onBlock) {
+        const side = c.sideSlope(this.s, this.u);
+        this.vU -= side * 11 * dt;
+      }
       const k = c.k[Math.floor(this.s)];
-      this.vU -= this.v * this.v * k * 0.3 * dt * (1.4 - grip);
-      this.uTarget -= this.v * this.v * k * 0.3 * dt * (1.4 - grip) * 0.6;
-      const bs = c.bankSlope(this.s, this.u);
-      if (bs) this.vU -= bs * G * 0.35 * dt;
+      this.vU -= this.v * this.v * k * 0.22 * dt * (1.4 - grip);
     }
-    this.lean += (clamp(this.vU / 9, -1, 1) - this.lean) * Math.min(1, 10 * dt);
+    this.lean += (clamp(this.vU / 10, -1, 1) - this.lean) * Math.min(1, 9 * dt);
 
     // ── 앞으로
-    const i = Math.floor(this.s);
-    const grade = c.e[i + 1] - c.e[i];
-    let vt = targetSpeed(c.base, surf, c.cliff[i] ? 0 : grade);
+    const i = Math.min(c.n - 2, Math.floor(this.s));
+    const grade = c.cliff[i] ? 0.12 : c.e[i] - c.e[i + 1];
+    const base = c.base * (this.opts.pace || 1) * this.paceMul;
+    let vt = targetSpeed(base, this.surf, grade) - Math.abs(this.vU) * 0.08 + this.draft * 2.4;
     if (this.boostT > 0) { this.boostT -= dt; vt += PAD_BOOST; }
-    if (this.feverT > 0) {
-      this.feverT -= dt;
-      vt += FEVER_BOOST;
-      if (this.feverT <= 0) this.emit('feverEnd');
-    }
     if (this.ghostT > 0) this.ghostT -= dt;
+    if (this.hopCool > 0) this.hopCool -= dt;
     const runup = c.zone[i] === ZONE.RUNUP;
-    if (!runup) this.hold = false;
+    if (!runup) this.padHold = false;
     if (!this.air) {
-      // 결승 도움닫기에서 패드를 밟은 뒤로는 속도가 줄지도 늘지도 않는다(밟은 패드 수만큼 멀리 난다)
-      if (this.hold) {
-        const vb = targetSpeed(c.base, surf, grade);
-        if (this.v < vb) this.v += (vb - this.v) * 0.95 * dt;
-      } else this.v += (vt - this.v) * (this.v < vt ? 0.95 : 0.6) * dt;
+      if (this.padHold) {
+        // 결승 도움닫기: 패드를 밟은 뒤로는 속도가 줄지 않는다(밟은 패드 수만큼 멀리 난다)
+        const vb = targetSpeed(base, this.surf, grade);
+        if (this.v < vb) this.v += (vb - this.v) * 0.9 * dt;
+      } else this.v += (vt - this.v) * (this.v < vt ? 0.9 : 0.55) * dt;
     }
-    this.v = clamp(this.v, 4, Math.min(PLAYER.vMax, targetSpeed(c.base, surf, 0) + (runup || this.state === 'flying' ? GOLD_CAP : SPEED_CAP + 2)));
+    const cap = targetSpeed(base, this.surf, 0.12) + (runup || this.s > (c.finish?.line ?? Infinity) ? GOLD_CAP : SPEED_CAP);
+    this.v = clamp(this.v, 3, Math.min(PLAYER.vMax, cap));
 
-    const s0 = this.s, u0 = this.u, y0 = this.y;
+    // ── 톡: 땅에서는 깡충, 높이 날 때는 공중제비
+    if (input.tap) {
+      if (!this.air && this.hopCool <= 0) {
+        this.air = true;
+        this.vy = Math.max(this.vy, 0) + HOP_V;
+        this.airT = 0;
+        this.hoverT = 0;
+        this.hopCool = 0.3;
+        this.emit('hop');
+      } else if (this.air && this.flipTarget - this.flipAngle < TAU * 0.6 && this.height > 0.9) {
+        this.flipTarget += TAU;
+        this.emit('flip');
+      }
+    }
+
+    // ── 움직이기
+    const s0 = this.s;
     let s1 = s0 + this.v * dt;
-    let u1 = u0 + this.vU * dt;
-
-    // 벽: 막고 조금 느려진다
-    const hw1 = c.widthAt(s1) / 2;
-    const i1 = Math.floor(s1);
-    for (const side of [-1, 1]) {
-      const edge = side < 0 ? c.edgeL[i1] : c.edgeR[i1];
-      const lim = hw1 - PLAYER.halfWidth;
-      if (edge === EDGE.WALL && side * u1 > lim && !c.hole[i1]) {
-        u1 = side * lim;
-        if (side * this.vU > 3) this.emit('wall', { side, hit: Math.abs(this.vU) });
-        if (side * this.vU > 0) this.vU *= -0.25;
-        this.uTarget = clamp(this.uTarget, -lim, lim);
-        if (!this.air) this.v *= 1 - 0.5 * dt;
-      }
+    let u1 = this.u + this.vU * dt;
+    const lim = W + 1.2;
+    if (u1 > lim || u1 < -lim) {
+      const side = Math.sign(u1);
+      u1 = side * lim;
+      if (side * this.vU > 4) this.emit('wall', { side });
+      if (side * this.vU > 0) this.vU *= -0.25;
+      this.uTarget = clamp(this.uTarget, -lim + 0.5, lim - 0.5);
     }
-
+    let g1 = c.groundAt(s1, u1);
+    let blk = c.hitBlock;
     if (!this.air) {
-      let g = c.groundAt(s1, u1);
-      // 옆으로 높은 턱(점프대 옆면)에 막힌다
-      if (g !== null && g > y0 + PLAYER.stepUp) {
-        const gSame = c.groundAt(s1, u0);
-        if (gSame !== null && gSame <= y0 + PLAYER.stepUp) {
-          u1 = u0;
-          this.vU = 0;
-          this.uTarget = u0;
-          g = gSame;
-        }
+      // 걸음이 크면(봇의 굵은 미리보기) 가파른 점프대 끝도 한 걸음에 턱보다 높이 오른다:
+      // 가운데를 재 봐서 반씩 매끈하게 오르면 턱이 아니라 비탈이다
+      let slope = false;
+      if (g1 > this.y + STEP_UP && g1 < this.y + STEP_UP * 2) {
+        const gm = c.groundAt((s0 + s1) / 2, (this.u + u1) / 2);
+        slope = gm - this.y <= STEP_UP && g1 - gm <= STEP_UP;
       }
-      const tol = Math.max(0.12, this.v * dt * 0.45);
-      if (g === null || g < y0 - tol) {
-        // 땅이 끝났다: 날기 시작
+      if (!slope && g1 > this.y + STEP_UP) {
+        // 턱: 옆으로 막혔나(옆만 움직여 본다), 앞이 막혔나
+        const gl = c.groundAt(s0, u1);
+        if (gl > this.y + STEP_UP) {
+          u1 = this.u;
+          this.vU *= -0.3;
+          g1 = c.groundAt(s1, u1);
+          blk = c.hitBlock;
+        }
+        if (g1 > this.y + STEP_UP) return g1 > this.y + 2.5 ? this.fallIn('alley') : this.crash('wall');
+      }
+      const yb = this.y + this.vy * dt - 0.5 * G_STICK * dt * dt;
+      if (g1 < yb - 0.03) {
         this.air = true;
         this.airT = 0;
-        this.vy = this.vyGround ?? 0;
-        const r = this.lastRamp;
-        if (r && s1 >= r.s0 + r.len - 0.5) {
-          this.vy = Math.max(this.vy, this.v * rampLipSlope(r));
-          this.emit('jump', { ramp: true, finale: !!r.finale });
-          if (r.finale) this.state = 'flying';
-        } else this.emit('jump', { ramp: false, gap: g === null });
-        this.flipAngle = 0;
-        this.flipTarget = 0;
+        this.hoverT = 0;
+        this.vy -= G_STICK * dt * 0.5;
+        this.y = yb;
+        this.emit('jump', { vy: this.vy, ramp: !!blk || this.vy > 3 });
       } else {
-        this.vyGround = (g - y0) / dt;
-        this.y = g;
-        const r = c.rampAt(s1, u1);
-        this.lastRamp = r || (this.lastRamp && s1 < this.lastRamp.s0 + this.lastRamp.len + 1 ? this.lastRamp : null);
+        // 턱(블록 가장자리)은 기울기가 아니다: 올라서도 위로 튀지 않는다
+        const d = g1 - this.y;
+        if (d > this.v * dt * 0.9) this.vy = Math.min(Math.max(this.vy, 0), this.v * 0.3);
+        else this.vy = clamp(d / dt, -this.v * 1.2, this.v * 0.7);
+        this.y = g1;
       }
-    }
-    if (this.air) {
+    } else {
       this.airT += dt;
-      this.vy -= G * dt;
+      this.vy -= G_AIR * dt;
       this.y += this.vy * dt;
-      if (input.flip) this.flipTarget += TAU;
-      if (this.flipAngle < this.flipTarget) {
-        const before = Math.floor(this.flipAngle / TAU + 1e-6);
-        this.flipAngle = Math.min(this.flipTarget, this.flipAngle + (TAU / PLAYER.flipTime) * dt);
-        if (Math.floor(this.flipAngle / TAU + 1e-6) > before) this.emit('flipDone', { n: Math.floor(this.flipAngle / TAU + 1e-6) });
-      }
-      const g = c.groundAt(s1, u1);
-      if (g !== null && this.y <= g && this.vy <= 0) {
-        if (g - this.y <= 0.7) this.land(g, s1, u1);
-        // 너무 낮으면 벽면에 닿은 것: 그대로 떨어진다
-      }
-      // 물에 닿거나, 바닥 아래로 한참 떨어졌으면 끝
-      const floor = c.below[Math.floor(s1)];
-      if (this.air && this.y < Math.max(floor + 0.05, c.elevAt(s1) - 7)) {
+      if (this.flipAngle < this.flipTarget) this.flipAngle = Math.min(this.flipTarget, this.flipAngle + (TAU / PLAYER.flipTime) * dt);
+      if (this.y <= g1) {
+        // 내려오다 높은 블록 옆면에 부딪힘
+        if (g1 - this.y > 2.5) return this.fallIn(c.hazardKind(s1, u1) === 'water' ? 'water' : 'alley');
+        if (g1 - this.y > STEP_UP + 0.4 && this.vy < 0 && blk && g1 - this.y > -this.vy * dt + 0.6) return this.crash('wall');
         this.s = s1;
         this.u = u1;
-        return this.fall(floor);
+        this.land(g1);
+        if (this.state !== 'ride') return;
       }
     }
     this.s = s1;
     this.u = u1;
-    if (!this.riding) return;
-
-    this.collide(s0, u0);
-    if (!this.riding) return;
-    this.pickups(s0);
-    // 체크포인트
-    const cps = c.checkpoints;
-    while (this.cpIndex + 1 < cps.length && this.s >= cps[this.cpIndex + 1].s) {
-      this.cpIndex++;
-      this.emit('checkpoint', { index: this.cpIndex });
+    if (!this.air) {
+      this.onBlock = blk;
+      this.surf = blk ? blk.surf : c.surf[Math.min(c.n - 1, Math.floor(s1))];
     }
-    // 끝없는 비탈의 끝
-    if (!c.finish && this.s >= c.length - 30) this.finishRun(1);
+
+    // ── 물·골목에 빠졌나
+    const lv = c.hazardLevel(s1, u1);
+    if (lv > -Infinity && this.y < lv + 0.06) return this.fallIn(c.hazardKind(s1, u1));
+
+    this.hitThings(s0);
+    if (this.state !== 'ride') return;
+    this.checkFinish();
   }
 
-  land(g, s1, u1) {
-    this.air = false;
+  land(g) {
+    const c = this.c;
+    const slope = clamp((c.groundAt(this.s + 0.6, this.u) - g) / 0.6, -1, 0.6);
+    const vg = slope * this.v;
+    const impact = Math.max(0, vg - this.vy);
+    const pending = this.flipTarget - this.flipAngle;
+    const airT = this.airT;
     this.y = g;
-    const impact = -this.vy;
-    this.vy = 0;
-    this.vyGround = 0;
-    const off = this.flipTarget - this.flipAngle; // 남은 회전
-    const into = this.flipAngle - Math.max(0, this.flipTarget - TAU); // 마지막 바퀴에서 돈 양
-    let flips = Math.floor(this.flipAngle / TAU + 1e-6);
-    let bad = false;
-    if (off > 1e-3) {
-      if (off <= PLAYER.flipSafe) flips = Math.round(this.flipTarget / TAU); // 아슬아슬하게 봐준다
-      else if (into > PLAYER.flipSafe) bad = true;
-    }
-    this.flipAngle = 0;
-    this.flipTarget = 0;
-    if (this.state === 'flying') {
-      const zone = this.c.finish.zones.find((z) => s1 >= z.s0 && s1 < z.s1) || this.c.finish.zones.at(-1);
-      const mult = bad ? 1 : (s1 < this.c.finish.zones[0].s0 ? 1 : zone.mult);
-      this.flipsTotal += bad ? 0 : flips;
-      if (!bad && flips) this.shells += flips * 10;
-      this.emit('land', { impact, flips: bad ? 0 : flips, bad, finale: true, mult });
-      return this.finishRun(mult, bad);
-    }
-    if (bad && this.ghostT <= 0 && this.feverT <= 0) {
-      this.emit('land', { impact, bad: true });
+    this.air = false;
+    this.vy = vg;
+    this.airT = 0;
+    if (pending > PLAYER.flipSafe) {
+      this.flipAngle = this.flipTarget = 0;
       return this.crash('flip');
     }
+    const flips = Math.round(this.flipTarget / TAU);
+    this.flipAngle = this.flipTarget = 0;
     if (flips > 0) {
       this.flipsTotal += flips;
-      this.boostT = Math.max(this.boostT, 0.5 + 0.45 * flips);
-      this.v = Math.min(PLAYER.vMax, this.v + 2.5 * flips);
-      this.shells += flips * 3;
+      this.v += FLIP_BOOST * flips * (this.opts.flipPower || 1);
+      this.boostT = Math.max(this.boostT, 0.45 * flips);
+      if (this.taken && !this.dry) this.shells += 5 * flips;
     }
-    this.emit('land', { impact, flips, bad: false, air: this.airT });
+    // 아주 세게 떨어지면 조금 느려진다
+    if (impact > 14) this.v *= 0.9;
+    this.emit('land', { impact, flips, airT });
+    // 결승 점프 착지
+    const f = c.finish;
+    if (f && this.s > f.lip && !this.mult) this.finale();
   }
 
-  collide(sPrev, uPrev = this.u) {
+  finale() {
+    const f = this.c.finish;
+    let m = 1;
+    for (let k = 0; k < f.zones.length; k++) if (this.s >= f.zones[k]) m = k + 2;
+    this.mult = m;
+    this.state = 'done';
+    this.emit('finale', { mult: m });
+  }
+
+  checkFinish() {
+    const f = this.c.finish;
+    if (!f) return;
+    if (!this.finishT && this.s >= f.line) {
+      this.finishT = this.t;
+      this.emit('line');
+    }
+    // 점프대를 놓치고 착지 칸 끝까지 갔다
+    if (!this.mult && this.s > f.zones[f.zones.length - 1] + 30 && !this.air) this.finale();
+  }
+
+  hitThings(s0) {
     const c = this.c;
-    const list = c.near('obstacles', Math.min(sPrev, this.s) - 3, this.s + 3, near);
-    const groundHere = this.air ? (c.groundAt(this.s, this.u, false) ?? this.y - 10) : this.y;
-    for (const o of list) {
+    // 장애물
+    for (const o of c.near('obstacles', this.s - 3, this.s + 3, near)) {
       if (this.broken.has(o.id)) continue;
-      const ou = o.mover ? o.u + o.mover.amp * Math.sin((this.t * Math.PI * 2) / o.mover.period + o.mover.phase) : o.u;
-      // 이번 틱에 지나간 구간과 겹치는지(겹친 구간에서 가장 가까웠던 옆 자리로 본다)
-      const lo = o.s - o.l - PLAYER.halfLength, hi = o.s + o.l + PLAYER.halfLength;
-      if (this.s < lo || sPrev > hi) continue;
-      const ds = this.s - sPrev;
-      const uA = ds > 1e-6 ? uPrev + (this.u - uPrev) * clamp((lo - sPrev) / ds, 0, 1) : this.u;
-      const uB = ds > 1e-6 ? uPrev + (this.u - uPrev) * clamp((hi - sPrev) / ds, 0, 1) : this.u;
-      const du = (uA - ou) * (uB - ou) <= 0 ? 0 : Math.min(Math.abs(uA - ou), Math.abs(uB - ou));
-      if (du > o.r + PLAYER.halfWidth) continue;
-      if (o.hole) {
-        if (this.air || this.ghostT > 0) continue;
-        this.emit('hole', { id: o.id });
-        this.air = true;
-        this.vy = -2;
-        return this.fall(this.y - 0.8, 'splash');
+      const ou = o.mover ? moverU(o, this.t) : o.u;
+      const ds = this.s - o.s, du = this.u - ou;
+      const rs = o.l + R, ru = o.r + R;
+      if (ds > rs || ds < -rs - (this.s - s0) || du > ru || du < -ru) continue;
+      if (o.round && (ds * ds) / (rs * rs) + (du * du) / (ru * ru) > 1) continue;
+      const def = OBST[o.kind] || o;
+      if (this.y - o.y > o.h * (def.jump ? 0.6 : 0.9)) continue;
+      if (def.soft) {
+        if (!this.dry) this.broken.add(o.id);
+        this.v *= 0.82;
+        this.emit('soft', { kind: o.kind, o });
+        continue;
       }
-      if (this.y - groundHere >= o.h - 0.15) continue; // 위로 넘었다
       if (this.ghostT > 0) continue;
-      if (this.feverT > 0 && o.kind !== 'divider') {
-        this.broken.add(o.id);
-        this.shells += 2;
-        this.emit('smash', { id: o.id, kind: o.kind });
-        continue;
-      }
-      if (o.soft) {
-        this.broken.add(o.id);
-        this.v *= 0.58;
-        this.boostT = 0;
-        this.emit('soft', { id: o.id, kind: o.kind });
-        continue;
-      }
-      this.emit('hit', { id: o.id, kind: o.kind });
-      return this.crash('hit');
+      return this.crash('hit', o);
     }
     // 가속 패드
-    if (!this.air) for (const p of c.near('pads', this.s - 2, this.s + 2, near)) {
-      if (Math.abs(this.u - p.u) <= p.hw + 0.2 && Math.abs(this.s - p.s) <= p.len / 2 + 0.3 && this.lastPad !== p) {
+    if (!this.air) {
+      for (const p of c.near('pads', this.s - 2, this.s + 2, near)) {
+        if (p === this.lastPad) continue;
+        if (Math.abs(this.s - p.s) > p.len / 2 + 0.3 || Math.abs(this.u - p.u) > p.hw + 0.2) continue;
         this.lastPad = p;
-        // 패드는 겹쳐 밟을수록 빨라지지만 기준 속도 + 18을 넘지 않는다(결승 배수 칸이 이 범위로 짜여 있다)
-        const vt0 = targetSpeed(c.base, this.surf, 0);
-        this.v = Math.min(PLAYER.vMax, vt0 + (p.gold ? GOLD_CAP : SPEED_CAP), Math.max(this.v, vt0) + PAD_KICK);
-        this.boostT = PAD_TIME;
-        if (c.zone[Math.floor(this.s)] === ZONE.RUNUP) this.hold = true;
-        this.emit('pad', { gold: !!p.gold });
+        this.pads++;
+        this.v += PAD_KICK * (this.opts.padPower || 1) * (p.gold ? 0.8 : 1);
+        this.boostT = Math.max(this.boostT, PAD_TIME);
+        if (c.zone[Math.floor(this.s)] === ZONE.RUNUP || p.gold) this.padHold = true;
+        this.emit('pad', { gold: !!p.gold, p });
       }
     }
-  }
-
-  pickups(sPrev) {
-    const c = this.c;
-    const list = c.near('pickups', Math.min(sPrev, this.s) - 4, this.s + 4, near);
-    const r0 = PLAYER.radius + this.opts.magnet;
-    const nS = c.shells.length, nF = c.fish.length;
-    const yMid = this.y + 0.5;
-    for (const p of list) {
-      if (this.taken[p.id]) continue;
-      const kind = p.id < nS ? 'shell' : p.id < nS + nF ? 'fish' : 'pearl';
-      const r = kind === 'pearl' ? 1.3 : r0;
-      // 이번 틱의 이동 구간 위에서 가장 가까운 점
-      const ds = p.s < sPrev ? sPrev - p.s : p.s > this.s ? p.s - this.s : 0;
-      const du = this.u - p.u, dy = yMid - p.y;
-      if (ds * ds + du * du + dy * dy > r * r) continue;
-      this.taken[p.id] = 1;
-      if (kind === 'shell') {
-        this.shells += 1;
+    // 조개
+    if (this.taken && !this.dry) {
+      const rr = PLAYER.pick + (this.opts.magnet || 0);
+      for (const p of c.near('pickups', this.s - rr, this.s + rr, near)) {
+        if (this.taken[p.id]) continue;
+        const ds = p.s - this.s, du = p.u - this.u, dy = (p.y - this.y - 0.5) * 0.75;
+        if (ds * ds + du * du + dy * dy > rr * rr) continue;
+        this.taken[p.id] = 1;
+        this.shells++;
         this.combo++;
-        this.comboT = 0.9;
-        this.emit('shell', { id: p.id, combo: this.combo, at: p });
-      } else if (kind === 'fish') {
-        this.feverT = this.opts.feverTime;
-        this.boostT = Math.max(this.boostT, 0.6);
-        this.emit('fever', { id: p.id, at: p });
-      } else {
-        this.pearls.push(p.id - nS - nF);
-        this.emit('pearl', { id: p.id, index: p.id - nS - nF, at: p });
+        this.comboT = 1.2;
+        this.emit('shell', { p, combo: this.combo });
       }
     }
   }
 
-  crash(cause) {
+  crash(cause, o) {
     this.state = 'crash';
-    this.crashes++;
     this.downT = PLAYER.crashTime;
-    this.combo = 0;
-    this.feverT = 0;
-    this.boostT = 0;
-    this.emit('crash', { cause });
-  }
-  fall(floor, cause = 'fall') {
-    this.state = 'fall';
     this.crashes++;
-    this.downT = PLAYER.fallTime;
-    this.floor = floor;
-    this.combo = 0;
-    this.feverT = 0;
+    this.v = Math.max(3, this.v * 0.35);
+    this.air = false;
+    this.flipAngle = this.flipTarget = 0;
     this.boostT = 0;
-    this.emit('fall', { cause: this.c.below[Math.floor(this.s)] > this.c.elevAt(this.s) - 3 || cause === 'splash' ? 'splash' : 'fall' });
+    this.padHold = false;
+    const away = o ? Math.sign(this.u - o.u) || 1 : 0;
+    this.vU = away * 4;
+    this.y = this.c.groundAt(this.s, this.u);
+    this.vy = 0;
+    this.emit('crash', { cause, kind: o?.kind });
   }
-  stepDown(dt) {
+  stepCrash(dt) {
+    const c = this.c;
     this.downT -= dt;
-    if (this.state === 'fall') {
-      this.v *= 1 - 1.5 * dt;
-      this.s += this.v * dt * 0.6;
-      this.vy -= G * dt;
-      this.y = Math.max(this.floor - 1.2, this.y + this.vy * dt);
-    } else {
-      this.v *= 1 - 4 * dt;
-      this.s += this.v * dt;
+    this.v = Math.max(2, this.v - 7 * dt);
+    this.vU *= 1 - 3 * dt;
+    let s1 = this.s + this.v * dt;
+    const u1 = clamp(this.u + this.vU * dt, -c.halfWidth(this.s) - 1, c.halfWidth(this.s) + 1);
+    // 넘어진 채로 장애물을 뚫지 않는다
+    for (const o of c.near('obstacles', s1 - 3, s1 + 3, near)) {
+      if (this.broken.has(o.id) || (OBST[o.kind] || o).soft) continue;
+      const ou = o.mover ? moverU(o, this.t) : o.u;
+      if (Math.abs(s1 - o.s) < o.l + R && Math.abs(u1 - ou) < o.r + R) { s1 = this.s; this.v = 2; }
     }
+    const g = c.groundAt(s1, u1);
+    if (g > this.y + STEP_UP) s1 = this.s;
+    this.s = s1;
+    this.u = u1;
+    this.y = c.groundAt(this.s, this.u);
+    const lv = c.hazardLevel(this.s, this.u);
+    if (this.y < lv + 0.06) return this.fallIn(c.hazardKind(this.s, this.u));
+    if (this.downT <= 0) {
+      // 아직 앞이 막혀 있으면(벽 앞) 앞쪽 안전한 곳으로
+      if (c.groundAt(this.s + 1, this.u) > this.y + STEP_UP) return this.fallIn('alley');
+      this.state = 'ride';
+      this.ghostT = PLAYER.ghostTime;
+      this.uTarget = this.u;
+      this.emit('up');
+    }
+  }
+
+  fallIn(kind) {
+    this.state = 'fall';
+    this.downT = PLAYER.fallTime;
+    this.falls++;
+    this.boostT = 0;
+    this.padHold = false;
+    this.flipAngle = this.flipTarget = 0;
+    this.emit('fall', { cause: kind === 'water' ? 'splash' : 'alley', level: this.c.hazardLevel(this.s, this.u) });
+  }
+  stepFall(dt) {
+    this.downT -= dt;
+    // 그림을 위해 조금 더 떨어진다
+    this.vy -= G_AIR * dt;
+    this.y += Math.max(-8, this.vy) * dt;
+    this.s += this.v * 0.25 * dt;
     if (this.downT > 0) return;
-    this.hearts--;
-    this.emit('heart', { hearts: this.hearts });
-    if (this.hearts <= 0) {
-      this.state = 'dead';
-      this.emit('dead');
-      return;
-    }
-    const cp = this.c.checkpoints[this.cpIndex] ?? { s: 4, u: 0 };
-    this.respawnAt(cp);
-    this.ghostT = PLAYER.ghostTime;
+    const spot = safeSpot(this.c, this.s, this.u);
+    this.placeAt(spot.s, spot.u);
+    this.v = this.c.base * 0.8;
     this.state = 'ride';
+    this.ghostT = PLAYER.ghostTime;
     this.emit('respawn');
   }
 
-  // 하트를 다 쓴 뒤 이어 타기(조개를 내고): 마지막 체크포인트에서 하트 하나로
-  revive(hearts = 1) {
-    if (this.state !== 'dead') return false;
-    this.hearts = hearts;
-    const cp = this.c.checkpoints[this.cpIndex] ?? { s: 4, u: 0 };
-    this.respawnAt(cp);
-    this.ghostT = PLAYER.ghostTime;
-    this.state = 'ride';
-    this.emit('respawn', { revive: true });
-    return true;
-  }
-
-  finishRun(mult, bad = false) {
-    this.state = 'done';
-    this.finishMult = mult;
-    this.emit('finish', { mult, bad });
-  }
-  // 도착한 뒤: 미끄러지며 멈춘다
   stepDone(dt) {
     const c = this.c;
-    this.v *= 1 - 1.2 * dt;
-    if (this.s < c.length - 8) this.s += this.v * dt;
-    this.u *= 1 - 2 * dt;
-    if (this.air) {
-      this.vy -= G * dt;
+    this.v = Math.max(0, this.v - 9 * dt);
+    this.vU *= 1 - 3 * dt;
+    if (this.v <= 0) return;
+    this.s = Math.min(c.length - 2, this.s + this.v * dt);
+    this.u = clamp(this.u + this.vU * dt, -c.halfWidth(this.s), c.halfWidth(this.s));
+    const g = c.groundAt(this.s, this.u);
+    if (this.air || this.y > g + 0.05) {
+      this.vy -= G_AIR * dt;
       this.y += this.vy * dt;
-      const g = c.groundAt(this.s, this.u);
-      if (g !== null && this.y <= g) { this.y = g; this.air = false; }
-    } else this.y = c.groundAt(this.s, this.u) ?? this.y;
+      if (this.y <= g) { this.y = g; this.air = false; this.vy = 0; }
+    } else this.y = g;
+    if (this.flipAngle < this.flipTarget) this.flipAngle = Math.min(this.flipTarget, this.flipAngle + (TAU / PLAYER.flipTime) * dt);
   }
 }
 
-// 결승에서 받는 조개: 모은 조개 × 배수
-export const stageReward = (rider) => rider.shells * Math.max(1, rider.finishMult);
-export { BUCKET };
+// 빠진 자리 앞쪽에서 다시 나올 안전한 곳: 물·골목·장애물이 없고 앞으로도 몇 미터 괜찮은 곳
+export function safeSpot(c, s, u) {
+  const ok = (s1, u1) => {
+    for (const d of [0, 3, 6, 9]) {
+      const g = c.groundAt(s1 + d, u1);
+      if (c.hazardLevel(s1 + d, u1) > g - 0.05) return false;
+    }
+    for (const o of c.near('obstacles', s1 - 2, s1 + 12, near)) {
+      if (o.mover) continue;
+      if (Math.abs(o.u - u1) < o.r + 1.5 && o.s > s1 - o.l - 2 && o.s < s1 + 12) return false;
+    }
+    return true;
+  };
+  for (let ds = 3; ds < 120; ds += 1) {
+    const s1 = s + ds;
+    const W = c.halfWidth(s1) - 1.5;
+    for (const cand of [u, u * 0.5, 0, -4, 4, -8, 8, -12, 12]) {
+      const u1 = clamp(cand, -W, W);
+      if (ok(s1, u1)) return { s: s1, u: u1 };
+    }
+  }
+  return { s: s + 10, u: 0 };
+}

@@ -9,7 +9,7 @@
 | --- | --- | --- | --- |
 | 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.9부터 스무 스테이지·120웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
-| 슝달 썰매 (Swoosh Otter) | [swoosh-otter/](swoosh-otter/) | 꼬마 수달 슝달이가 배썰매로 솔숲 언덕·얼음 호수·지붕 마을·오로라 고개를 지나 눈꽃 축제까지 미끄러지는 3D 썰매 러너. 스무 스테이지와 끝없는 비탈 | <https://nydad.github.io/play-land/swoosh-otter/> |
+| 슝달 썰매 (Swoosh Otter) | [swoosh-otter/](swoosh-otter/) | 꼬마 수달 슝달이가 숲 친구 넷과 솔숲 농장·얼음 호수·지붕 마을·오로라 고개를 겨루며 내려가는 3D 눈썰매 레이스. 스무 스테이지(별 60개)와 눈사태에 쫓기는 끝없는 비탈 | <https://nydad.github.io/play-land/swoosh-otter/> |
 
 게임 하나를 띄우고 고치는 법은 각 폴더의 README에 있다. 게임마다 빌드·검사·배포(Firebase, APK)는 그 폴더 안에서 따로 한다. 참치랜드라면(도토리 수비대는 `cd acorn-guard`):
 
@@ -82,4 +82,4 @@ npm run app && npm run test:app   # 앱용 빌드를 앱의 웹뷰처럼(https:/
 
 - 허브를 한 번 열면 서비스 워커가 허브와 세 게임(페이지, 간판, 아이콘, 도토리 수비대 글꼴)을 받아 둔다. 그 뒤로는 인터넷 없이 어느 게임이든 열린다. 페이지는 인터넷을 먼저 보고(4초 안에 답이 없거나 서버가 오류를 주면 받아 둔 판), 나머지 파일은 받아 둔 것을 주고 뒤에서 새로 받는다. 받다가 빠진 파일이 있어도 설치는 끝나고, 빠진 파일은 다음에 열 때 받는다. 사이트 파일이 하나라도 바뀌면 다음 방문 때 받아 둔 판을 모두 새로 받는다.
 - 참치랜드의 글꼴(Google Fonts)은 처음 받을 때 같이 받아 둔다. 받아 둔 것 없이 인터넷이 끊기면 기본 글꼴로 돈다.
-- 저장은 게임마다 이 주소(`nydad.github.io`)의 브라우저 저장소에 남는다. Firebase 주소에서 하던 판과는 따로다. 허브로 돌아가도 판은 남는다(도토리 수비대는 마지막 저장 지점부터, 참치랜드는 떠난 그 자리부터, 슝달 썰매는 깬 스테이지와 조개·진주·썰매가 남고 타던 판은 처음부터).
+- 저장은 게임마다 이 주소(`nydad.github.io`)의 브라우저 저장소에 남는다. Firebase 주소에서 하던 판과는 따로다. 허브로 돌아가도 판은 남는다(도토리 수비대는 마지막 저장 지점부터, 참치랜드는 떠난 그 자리부터, 슝달 썰매는 깬 스테이지와 별·조개·썰매가 남고 타던 경주는 처음부터).

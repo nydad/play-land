@@ -307,6 +307,7 @@ export function shatter(w, it, x, y) {
     t: 0,
     tick: 0,
     color: '#4ab8ff',
+    tip: '#d8f4ff',
     licks: 8,
   })
   for (let i = 0; i < 9; i++)

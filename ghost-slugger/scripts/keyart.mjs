@@ -311,7 +311,6 @@ const STILLS = {
   story_king: { face: [100, 0, 160, 90] },
   story_king_solo: { face: [80, 0, 160, 90] },
   story_homer: { face: [10, 50, 160, 90] },
-  story_moon: { face: [40, 60, 160, 90] },
   story_jin: { face: [0, 230, 150, 84], focus: [0, 250, 150, 175] },
 }
 const TAL = [
@@ -327,9 +326,31 @@ const TAL = [
 export const VARIANTS = process.env.KEYART_VARIANTS
   ? JSON.parse(process.env.KEYART_VARIANTS)
   : {
-      A: { grid: 1, colors: 40, smooth: 1, lines: 32, ink: true, label: '1x grid · 40 colours · flat · ink edge' },
-      B: { grid: 1, colors: 24, smooth: 1, lines: 32, dither: 0.07, ink: true, label: '1x grid · 24 colours · ordered dither' },
-      C: { grid: 2, colors: 40, smooth: 1, lines: 32, ink: true, label: '2x grid · 40 colours · flat · ink edge' },
+      A: {
+        grid: 1,
+        colors: 40,
+        smooth: 1,
+        lines: 32,
+        ink: true,
+        label: '1x grid · 40 colours · flat · ink edge',
+      },
+      B: {
+        grid: 1,
+        colors: 24,
+        smooth: 1,
+        lines: 32,
+        dither: 0.07,
+        ink: true,
+        label: '1x grid · 24 colours · ordered dither',
+      },
+      C: {
+        grid: 2,
+        colors: 40,
+        smooth: 1,
+        lines: 32,
+        ink: true,
+        label: '2x grid · 40 colours · flat · ink edge',
+      },
     }
 
 // experiment: the hi-res source straight to the grid (mitchell), skipping the 480 bake
@@ -431,7 +452,10 @@ async function dyeLayer(name, im, file) {
   const dyed = (c, i) => !out_(i) && inBand(band, c) && hsl(...c)[2] <= lmax
   const keep = new Uint8Array(im.w * im.h)
   if (fig) {
-    const f = await sharp(GEN + fig + '.png').greyscale().raw().toBuffer()
+    const f = await sharp(GEN + fig + '.png')
+      .greyscale()
+      .raw()
+      .toBuffer()
     for (let i = 0; i < keep.length; i++) keep[i] = f[i] > 127 && dyed(px(i), i) ? 1 : 0
   } else {
     // patches of the band inside the box, 8-connected; the ones at least `least` of the biggest stay
@@ -482,7 +506,15 @@ async function dyeLayer(name, im, file) {
 async function dyePreview(name, im, keep, file) {
   const { char } = DYE[name]
   const P = PALETTES[char]
-  const tiles = [{ input: await sharp(im.d, { raw: { width: im.w, height: im.h, channels: 3 } }).png().toBuffer(), left: 0, top: 0 }]
+  const tiles = [
+    {
+      input: await sharp(im.d, { raw: { width: im.w, height: im.h, channels: 3 } })
+        .png()
+        .toBuffer(),
+      left: 0,
+      top: 0,
+    },
+  ]
   P.swaps.forEach((sw, n) => {
     const d = Buffer.from(im.d)
     for (let i = 0; i < keep.length; i++) {
@@ -513,12 +545,16 @@ async function dyePreview(name, im, keep, file) {
     if (t.input) comp.push(t)
     else
       comp.push({
-        input: await sharp(t.d, { raw: { width: im.w, height: im.h, channels: 3 } }).png().toBuffer(),
+        input: await sharp(t.d, { raw: { width: im.w, height: im.h, channels: 3 } })
+          .png()
+          .toBuffer(),
         left: ((t.n + 1) % 3) * (im.w + 8),
         top: Math.floor((t.n + 1) / 3) * (im.h + 8),
       })
   }
-  await sharp({ create: { width: 3 * (im.w + 8), height: 2 * (im.h + 8), channels: 3, background: '#16121e' } })
+  await sharp({
+    create: { width: 3 * (im.w + 8), height: 2 * (im.h + 8), channels: 3, background: '#16121e' },
+  })
     .composite(comp)
     .png()
     .toFile(SHEETS + '/dye_' + file + '.png')
@@ -528,7 +564,10 @@ async function dyePreview(name, im, keep, file) {
 // top row: the original and each variant at 1x; bottom row: the same face crop at 3x
 async function sheet(name, outs) {
   await fs.mkdir(SHEETS, { recursive: true })
-  const base = await sharp(GEN + name + '.png').removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  const base = await sharp(GEN + name + '.png')
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
   const cols = [
     { label: 'ORIGINAL', im: { w: base.info.width, h: base.info.height, d: base.data } },
     ...Object.entries(outs).map(([k, im]) => ({ label: k + ' · ' + VARIANTS[k].label, im })),
@@ -577,7 +616,10 @@ for (const name of Object.keys(STILLS)) {
   await fs.writeFile(GEN + 'kx_' + name + '.png', await png(pick, pick.colors))
   if (SHEETS) await sheet(name, outs)
   if (DYE[name]) {
-    const base = await sharp(GEN + name + '.png').removeAlpha().raw().toBuffer({ resolveWithObject: true })
+    const base = await sharp(GEN + name + '.png')
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
     const orig = { w: base.info.width, h: base.info.height, d: base.data }
     await dyeLayer(name, orig, name + '_jk')
     await dyeLayer(name, pick, 'kx_' + name + '_jk')

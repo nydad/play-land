@@ -21,7 +21,7 @@ const { CHARACTERS } = await import('../src/data/characters.js')
 // stage plates in play order first, so they stream in the order the run needs them; the attract
 // loop's story stills ride right behind stage 1, the last stage card's and the ending's at the end
 const STORY_ATTRACT = ['story_radio', 'story_ball', 'story_gate']
-const STORY_LATE = ['story_king', 'story_king_solo', 'story_homer', 'story_moon']
+const STORY_LATE = ['story_king', 'story_king_solo', 'story_homer', 'story_jin']
 const plates = new Set(['poster', 'nightmap'])
 for (const s of STAGES) {
   for (const p of s.plates) plates.add(p)
@@ -41,7 +41,7 @@ for (const e of Object.values(ENEMIES)) if (e.face) images.push(e.face, e.face +
 for (const c of Object.values(CHARACTERS)) images.push(c.face, c.face + '_hud')
 // a run in a 2P colour dyes the slugger's jacket in the ending stills through these layers
 // (scripts/keyart.mjs cuts them; over.js draws them with g.imageHue)
-const DYE = ['dawn_jk', 'dawn_city_jk']
+const DYE = ['story_homer_jk', 'story_jin_jk', 'dawn_jk', 'dawn_city_jk']
 images.push(...DYE)
 // Key art (scripts/keyart.mjs): the title poster and the story and ending stills redrawn on a
 // hard pixel grid with a small palette, so they sit with the sprites. kx_<name> ships in place of

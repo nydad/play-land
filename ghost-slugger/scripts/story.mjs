@@ -24,11 +24,9 @@ const PANELS = [
   // the claw, the banners and the palace, cut just above Danbi's head (she starts at 0.6)
   ['story_king_solo', 'story2', 2, [0.06, 0, 0.94, 0.57], 480],
   ['story_homer', 'story2', 3, [0, 0, 1, 1], 480],
-  // Taejin's ending: the moon breaking round the ball and the city under it, a tall 1:1 column
-  // right of the bat's end and clear of Danbi and her tiger
-  ['story_moon', 'story2', 3, [0.726, 0, 0.274, 1], 0],
-  // Taejin's last home run: the same column with him on the low palace roof at its foot, after
-  // the swing, the streak rising out of the sparks behind his bat
+  // Taejin's last home run: the moon breaking round the ball and the city under it, a tall 1:1
+  // column right of the bat's end and clear of Danbi and her tiger, with Taejin cast on the low
+  // palace roof at its foot after the swing, the streak rising out of the sparks behind his bat
   ['story_jin', 'story2', 3, [0.726, 0, 0.274, 1], 0],
 ]
 
@@ -231,7 +229,9 @@ for (const [name, sh, q, [fx, fy, fw, fh], outW] of PANELS) {
     const still = { w: info.width, h: info.height, d: data }
     const foot = await CAST[name](still)
     // the footprint, for keyart.mjs's dye layer (not shipped)
-    await sharp(Buffer.from(foot.map((v) => v * 255)), { raw: { width: still.w, height: still.h, channels: 1 } })
+    await sharp(Buffer.from(foot.map((v) => v * 255)), {
+      raw: { width: still.w, height: still.h, channels: 1 },
+    })
       .png()
       .toFile(OUT + name + '_fig.png')
     img = sharp(still.d, { raw: { width: still.w, height: still.h, channels: 3 } })

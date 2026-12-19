@@ -1,3 +1,4 @@
+import { dailyChallenge } from './arcade.js'
 import { mapProgress, replay } from './map.js'
 import { chapter, pitchState, pitchTick, swingLast, reunited } from './story.js'
 import { feats, cleanBoard, record } from './records.js'
@@ -11,6 +12,8 @@ import { AudioDeck } from './audio.js'
 const saveKey = 'ghost-slugger-v1'
 const data = {
   board: [],
+  dailyDay: 0,
+  dailyBest: 0,
   badges: 0,
   level: 1,
   high: 0,
@@ -43,14 +46,14 @@ const save = () => {
   } catch {}
 }
 const audio = new AudioDeck(data),
-  sound = (id,detail) => audio.cue(id,detail)
+  sound = (id, detail) => audio.cue(id, detail)
 const a = {
   data,
   page: 'title',
   t: 0,
   cursor: 0,
   kit: 0,
-  duo: false,
+  daily: null,
   level: data.level,
   run: null,
   hot: [],
@@ -104,14 +107,14 @@ function full() {
   }
 }
 function start() {
-  if (kits[a.kit][3] > data.progress) {
+  if (!a.daily && kits[a.kit][3] > data.progress) {
     sound('back')
     toast(kits[a.kit][3] + '구역을 돌파하면 열립니다.')
     return
   }
-  a.oldHigh = data.high
+  a.oldHigh = a.daily ? (data.dailyDay === a.daily.day ? data.dailyBest : 0) : data.high
   a.oldProgress = data.progress
-  a.run = new Run({ kit: a.kit, level: a.level, duo: a.duo, sound })
+  a.run = new Run({ kit: a.kit, level: a.level, daily: a.daily, sound })
   data.level = a.level
   save()
   sound('coin')
@@ -264,6 +267,7 @@ function command(cmd) {
   }
   const d = cmd === 'left' || cmd === 'up' ? -1 : 1
   if (cmd === 'left' || cmd === 'right') {
+    if (page === 'setup' && a.daily) return
     if (page === 'setup' && i < 2) {
       if (i === 0) a.level = (a.level + 3 + d) % 3
       else a.kit = (a.kit + 4 + d) % 4
@@ -272,6 +276,7 @@ function command(cmd) {
     }
     if (page === 'settings') return settings(d)
   }
+  if (page === 'setup' && a.daily && cmd !== 'ok') return
   if (cmd !== 'ok') {
     a.cursor = (i + sizes[page] + d) % sizes[page]
     sound('move')
@@ -288,7 +293,7 @@ function command(cmd) {
       a.returnCursor = i
       change(i === (page === 'title' ? 2 : 1) ? 'guide' : 'settings')
     } else if (page === 'title') {
-      a.duo = i === 1
+      a.daily = i === 1 ? dailyChallenge() : null
       change('setup', 2)
     } else if (i === 3) change('quit')
     else change('game')
@@ -386,35 +391,21 @@ window.addEventListener('keydown', (e) => {
   }
 })
 window.addEventListener('keyup', (e) => held.delete(e.code))
-const keysets = [
-  ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyJ', 'KeyK', 'KeyL', 'KeyI', '', 'KeyU'],
-  [
-    'ArrowLeft',
-    'ArrowRight',
-    'ArrowUp',
-    'ArrowDown',
-    'Numpad1',
-    'Numpad2',
-    'Numpad3',
-    'Numpad5',
-    '',
-    'Numpad4',
-  ],
-]
+const keys = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyJ', 'KeyK', 'KeyL', 'KeyI', '', 'KeyU']
 const solo = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', '', 'KeyB']
-const second = ['', '', '', '', 'Comma', 'Period', 'Slash', 'Semicolon', '', 'Quote']
 const stick = { x: 0, y: 0, id: null }
-function controls(id) {
+function controls() {
   const read = (set, k) =>
-    set.has(keysets[id][k]) ||
-    set.has('pad' + id + k) ||
-    set.has((id ? second : !a.duo ? solo : [])[k]) ||
-    (!id && (set.has('touch' + keysets[0][k]) || (k === 6 && set.has('Space'))))
+    set.has(keys[k]) ||
+    set.has('pad0' + k) ||
+    set.has(solo[k]) ||
+    set.has('touch' + keys[k]) ||
+    (k === 6 && set.has('Space'))
   const down = (k) => Number(read(held, k)),
     now = (k) => read(taps, k)
   return {
-    x: clamp(down(1) - down(0) + (id ? 0 : stick.x), -1, 1),
-    y: clamp(down(3) - down(2) + (id ? 0 : stick.y), -1, 1),
+    x: clamp(down(1) - down(0) + stick.x, -1, 1),
+    y: clamp(down(3) - down(2) + stick.y, -1, 1),
     attack: down(4),
     pressed: now(4),
     jump: now(5),
@@ -423,7 +414,7 @@ function controls(id) {
     grab: now(9),
   }
 }
-const padWas = [[], []]
+let padWas = []
 let focused = true
 function gamepads() {
   if (!navigator.getGamepads) return
@@ -431,49 +422,44 @@ function gamepads() {
   try {
     pads = Array.from(navigator.getGamepads()).filter((p) => p && p.connected !== false)
   } catch {}
-  // One shared keyboard plus a controller gives the controller to player two.
-  // Poll by player slot, so an empty slot never clears the other player's hold.
-  if (a.duo && pads.length === 1) pads.unshift(null)
   let menuHandled = false
-  for (let id = 0; id < 2; id++) {
-    const p = pads[id],
-      b = (i) => !!p?.buttons[i]?.pressed
-    const states = [
-      b(14) || p?.axes[0] < -0.34,
-      b(15) || p?.axes[0] > 0.34,
-      b(12) || p?.axes[1] < -0.34,
-      b(13) || p?.axes[1] > 0.34,
-      b(2),
-      b(0),
-      b(1),
-      b(3),
-      b(9),
-      b(5),
-    ]
-    states.forEach((on, k) => {
-      const key = 'pad' + id + k
-      if (!on) {
-        held.delete(key)
-        return
-      }
-      if (!focused || document.hidden || menuHandled) return
-      if (a.page === 'game' && k < 4) {
-        held.add(key)
-        return
-      }
-      if (padWas[id][k]) return
-      audio.unlock()
-      if (a.page === 'game' && k !== 8) {
-        press(key)
-        return
-      }
-      menuHandled = true
-      if (k === 8) command(['game', 'pause'].includes(a.page) ? 'back' : 'ok')
-      else if (k === 9 && ['pause', 'pick', 'route', 'board'].includes(a.page)) command('map')
-      else if (k !== 9) command(['left', 'right', 'up', 'down', 'ok', 'ok', 'back', 'reroll'][k])
-    })
-    padWas[id] = states
-  }
+  const p = pads[0],
+    b = (i) => !!p?.buttons[i]?.pressed
+  const states = [
+    b(14) || p?.axes[0] < -0.34,
+    b(15) || p?.axes[0] > 0.34,
+    b(12) || p?.axes[1] < -0.34,
+    b(13) || p?.axes[1] > 0.34,
+    b(2),
+    b(0),
+    b(1),
+    b(3),
+    b(9),
+    b(5),
+  ]
+  states.forEach((on, k) => {
+    const key = 'pad0' + k
+    if (!on) {
+      held.delete(key)
+      return
+    }
+    if (!focused || document.hidden || menuHandled) return
+    if (a.page === 'game' && k < 4) {
+      held.add(key)
+      return
+    }
+    if (padWas[k]) return
+    audio.unlock()
+    if (a.page === 'game' && k !== 8) {
+      press(key)
+      return
+    }
+    menuHandled = true
+    if (k === 8) command(['game', 'pause'].includes(a.page) ? 'back' : 'ok')
+    else if (k === 9 && ['pause', 'pick', 'route', 'board'].includes(a.page)) command('map')
+    else if (k !== 9) command(['left', 'right', 'up', 'down', 'ok', 'ok', 'back', 'reroll'][k])
+  })
+  padWas = states
 }
 function hit(e) {
   const r = canvas.getBoundingClientRect()
@@ -602,10 +588,7 @@ function advance() {
   }
   if (a.page === 'game') {
     const g = a.run
-    g.tick(
-      step,
-      g.players.map((p) => controls(p.id))
-    )
+    g.tick(step, [controls()])
     let unlock = false
     for (let i = 0; i < feats.length; i++)
       if (!(data.badges & (1 << i)) && feats[i].test(g)) {

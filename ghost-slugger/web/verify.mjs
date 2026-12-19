@@ -40,6 +40,7 @@ const server = createServer(async (req, res) => {
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const url = 'http://127.0.0.1:' + server.address().port + '/'
+process.env.GHOST_TEST_URL = url
 const { page, browser, errors } = await launch()
 try {
   const misses = [],

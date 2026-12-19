@@ -39,7 +39,7 @@ const html =
     .replace(
       '<head>',
       `<head>
-<meta name="description" content="심야의 서울에서 사라진 언니를 쫓는 단비와 태진. 혼자 또는 한 기기에서 둘이 즐기는 한국 설화 액션 게임.">
+<meta name="description" content="심야의 서울에서 사라진 언니를 쫓는 단비의 한국 설화 액션 로그라이트. 아케이드와 오늘의 도전을 즐기는 솔로 게임.">
 <link rel="preload" as="image" fetchpriority="high" href="${pictures.poster}">`
     )
     .replace(/<div id="boot">[^<]*<\/div>/, () => markup) +

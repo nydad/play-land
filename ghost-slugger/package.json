@@ -1,7 +1,7 @@
 {
   "name": "ghost-slugger",
   "private": true,
-  "version": "3.0.0",
+  "version": "3.1.0",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -9,7 +9,8 @@
     "qa": "node tests/browser.mjs",
     "check": "npm run build && npm test && npm run qa && node tests/input.mjs && node tests/controls.mjs && node tests/journey.mjs && node tests/audio.mjs",
     "balance": "node tests/human-sim.mjs 48",
-    "preview": "node scripts/preview.mjs"
+    "preview": "node scripts/preview.mjs",
+    "web": "npm run build && node web/export.mjs && python3 web/package.py"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

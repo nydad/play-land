@@ -1,3 +1,4 @@
+import { drawTactics, power, stageRank } from './arcade.js'
 import { beginChase, tickChase } from './chase.js'
 import { spawnWarden, stepWarden } from './wardens.js'
 import { swings, active, strikeSpec, facing, inReach, feedback, contactPoint } from './strikes.js'
@@ -72,11 +73,20 @@ const player = (id, kit) => {
 export class Run {
   constructor({
     duo = false,
+    daily = null,
     kit = 0,
     level = 1,
     seed = Math.floor(Math.random() * 2 ** 32),
     sound = () => {},
   } = {}) {
+    this.daily = daily
+    if (daily) {
+      level = 1
+      kit = 0
+      duo = false
+      seed = daily.seed
+    }
+    this.bases = this.slams = 0
     this.seed = seed >>> 0
     this.state = this.seed
     this.kit = kit
@@ -84,7 +94,7 @@ export class Run {
     this.rules = levels[level]
     this.sound = sound
     this.players = duo ? [player(0, kit), player(1, kit)] : [player(0, kit)]
-    this.perks = kit === 2 ? [0] : kit === 3 ? [10] : []
+    this.perks = daily ? [daily.starter] : kit === 2 ? [0] : kit === 3 ? [10] : []
     this.rerolls = 2
     this.score = this.kills = this.best = this.time = this.reflects = this.cleared = 0
     this.prizes = []
@@ -105,7 +115,20 @@ export class Run {
   alive() {
     return this.players.filter((p) => p.hp > 0)
   }
-  enter(i, risk = false) {
+  enter(i, risk = false, tactic = null) {
+    this.draft = 0
+    this.tactic = tactic
+    this.damageHits = this.slamTime = 0
+    this.rank = null
+    const [, , damage, hp, speed] = levels[this.level]
+    const chapter = Math.floor(i / 3)
+    // Ease the first nightmare boss, ramp the last two chapters on standard.
+    const scale = this.level === 1 ? 1 + chapter * 0.12 : this.level === 2 && chapter === 0 ? 0.93 : 1
+    this.rules = [...levels[this.level]]
+    this.rules[2] =
+      damage * (this.level === 2 ? scale : 1) * (this.daily?.damage ?? 1) * (tactic === 'bet' ? 1.2 : 1)
+    this.rules[3] = hp * (i % 3 === 2 || this.level === 2 ? scale : 1) * (this.daily?.hp ?? 1)
+    this.rules[4] = speed * Math.sqrt(scale) * (this.daily?.speed ?? 1)
     this.stage = i
     this.boss = i % 3 === 2
     this.derby = null
@@ -297,15 +320,19 @@ export class Run {
     if (visible && amount) this.text(p.x, p.y - 130, '+' + amount, '#83ff8d')
   }
   addPoints(n) {
-    this.score += Math.round(n * (this.has(14) ? 2 : 1) * (this.level === 2 ? 1.5 : 1))
+    this.score += Math.round(
+      n * (this.tactic === 'bet' ? 1.8 : 1) * (this.has(14) ? 2 : 1) * (this.level === 2 ? 1.5 : 1)
+    )
   }
   hit(p, e, base, force = 0, dir = p.dir, tag = 'bat') {
     if (e.hp <= 0 || (e.entry && (e.x < this.cam || e.x > this.cam + W))) return
+    if (tag === 'throw' || tag === 'bash') this.loadBase(p, 1)
     const crit = this.rand() < (this.has(3) ? 0.31 : 0.06)
     const armor = e.boss && e.mode === 'wind' && tag !== 'shot' ? 0.66 : 1
     const dmg = Math.round(
       armor *
         base *
+        power(this, p, tag) *
         (this.prizes.includes(1) ? 1.12 : 1) *
         (this.has(1) ? 1.24 : 1) *
         [1, 0.9, 1.2, 1][this.kit] *
@@ -421,9 +448,34 @@ export class Run {
       }
     }
   }
+  loadBase(p, bit) {
+    if (this.players.length !== 1 || this.bases & bit) return
+    this.bases |= bit
+    this.effect('ring', p.x, p.y - 55, 0.24, mint, { r: 52 })
+    if (this.bases === 7) {
+      this.text(p.x, p.y - 182, '만루!  3타로 홈런', gold, 21)
+      this.sound('ready')
+    }
+  }
+  grandSlam(p, target) {
+    this.bases = 0
+    this.slams++
+    this.addPoints(1000)
+    this.slamTime = 0.8
+    this.sound('grand')
+    this.shake = Math.max(this.shake, 7)
+    this.freeze = Math.max(this.freeze, 0.11)
+    this.effect('quake', target.x, target.y, 0.42, gold, { r: 240 })
+    for (const e of this.enemies) {
+      if (e.hp && dist(e, target) <= 240 && e.x >= this.cam && e.x <= this.cam + W)
+        this.hit(p, e, 105, 3, sign(e.x - p.x), 'slam')
+    }
+  }
   perfectDodge(p) {
     if (p.slide <= 0.085 || p.parry) return
     p.parry = 0.6
+    this.loadBase(p, 4)
+    if (this.tactic === 'steal') this.heal(p, 5, true)
     this.gain(p, 17)
     this.text(p.x, p.y - 126, '절묘한 회피!', mint)
     this.effect('ring', p.x, p.y - 58, 0.23, mint, { r: 71 })
@@ -447,6 +499,7 @@ export class Run {
     const amount = Math.round(dmg * this.rules[2] * (this.kit === 1 ? 0.85 : 1))
     cancelGrab(p)
     this.combo = this.comboTime = 0
+    this.damageHits++
     p.hp = Math.max(0, p.hp - amount)
     p.stun = 0.245
     p.blink = 0.23
@@ -538,7 +591,9 @@ export class Run {
       for (const e of this.enemies) {
         if (!e.hp || a.hit.has(e) || !inReach(spec, p, e) || e.x < this.cam || e.x > this.cam + W) continue
         a.hit.add(e)
+        if (k >= 3) this.loadBase(p, 2)
         this.hit(p, e, spec.damage, spec.force, k === 4 ? sign(e.x - p.x) : p.dir)
+        if (k === 2 && this.bases === 7) this.grandSlam(p, e)
       }
       if (firstContact && p.weapon) useWeapon(this, p)
       for (const b of this.boxes) {
@@ -765,7 +820,7 @@ export class Run {
     e.turn++
     e.clock = e.wind =
       (((move?.prep ?? e.prep) + (kind === 'rain' ? 0.14 : 0)) * (e.enraged ? 0.78 : 1)) /
-      Math.sqrt(this.rules[4])
+      Math.sqrt(this.level === 1 ? 1 : this.rules[4])
     if (e.variant === 0) e.burst = 0
     e.tx = p.x
     e.ty = p.y
@@ -773,7 +828,25 @@ export class Run {
     e.travel = kind === 'rush' ? (move?.travel ?? (e.boss ? 396 : 208)) : 0
     e.range = kind === 'rush' ? e.travel + RUSH_CONTACT - 8 : (move?.range ?? e.reach)
     e.depth = move?.depth ?? (kind === 'smash' ? 53 : e.boss ? 42 : 32)
-    if (kind === 'rain' || kind === 'warp') {
+    // An enraged caster commits to a readable pattern instead of random circles.
+    // The same marks drive both the expanding warning and the eventual hit.
+    if (this.level && e.enraged && kind === 'rain' && e.type >= 5) {
+      const moon = e.type === 5
+      e.wind = e.clock = moon ? 0.82 : 0.72
+      const mark = (x, y, delay) => {
+        const time = e.wind + delay
+        this.marks.push({ x, y, time, max: time, damage: e.power, dir: sign(x - e.x), r: 72, caster: e })
+      }
+      if (moon) {
+        for (let i = 0; i < 8; i++) mark(this.cam + 60 + 120 * i, p.y, 0.08)
+      } else {
+        // Sweep toward the roomier side, leaving the opposite side open.
+        const d = p.x < this.cam + W / 2 ? 1 : -1
+        for (let i = 0; i < 3; i++) {
+          for (const y of [388, 456]) mark(p.x + d * i * 126, y, 0.08 + i * 0.23)
+        }
+      }
+    } else if (kind === 'rain' || kind === 'warp') {
       for (const target of this.alive()) {
         const n = kind === 'warp' ? 1 : e.enraged ? 5 : 3
         for (let j = 0; j < n; j++) {
@@ -861,6 +934,7 @@ export class Run {
     if (e.boss && !e.enraged && e.hp <= e.max * 0.48) {
       this.cancelCast(e)
       e.enraged = true
+      if (this.level && e.type >= 5) e.turn = e.type === 5 ? 1 : 3
       e.mode = 'seek'
       e.cd = 0.54
       e.stun = 0.43
@@ -1045,8 +1119,13 @@ export class Run {
     }
   }
   offer(old = []) {
+    // Daily offers depend on stage and reroll count, never on crits or drops.
+    const state = this.state
+    if (this.daily) this.state = (this.seed + Math.imul(this.stage * 32 + this.draft++, 0x9e3779b9)) >>> 0
+    this.tactics = drawTactics(this.state)
     const pool = charms.map((_, i) => i).filter((i) => !this.has(i) && !old.includes(i))
     this.cards = Array.from({ length: 3 }, () => pool.splice(Math.floor(this.rand() * pool.length), 1)[0])
+    if (this.daily) this.state = state
   }
   reroll() {
     if (this.phase !== 'pick' || !this.rerolls) return
@@ -1067,7 +1146,7 @@ export class Run {
       if (perk === 7) this.gain(p, 25)
       this.heal(p, this.boss ? 32 : 9)
     }
-    this.enter(this.stage + 1, risk)
+    this.enter(this.stage + 1, risk, this.tactics?.[index])
     this.sound(this.boss ? 'boss' : 'start')
   }
   tick(dt, inputs = []) {
@@ -1117,7 +1196,7 @@ export class Run {
     }
     this.elapsed += dt
     this.time += dt
-    dec(this, ['intro', 'shout', 'comboTime'], dt)
+    dec(this, ['intro', 'shout', 'comboTime', 'slamTime'], dt)
     if (!this.comboTime) this.combo = 0
     if (this.boss && this.enemies.some((e) => e.mode === 'wind')) this.intro = 0
     for (const p of this.players) {
@@ -1192,6 +1271,10 @@ export class Run {
         this.phase = 'clear'
         if (this.mission?.status === 'done') this.completed.push(this.stage)
         if (this.road) remember(this, Math.floor(this.stage / 3))
+        const [rank, points] = stageRank(this.damageHits, this.mission?.status === 'done')
+        const before = this.score
+        this.addPoints(points)
+        this.rank = { rank, bonus: this.score - before }
         this.cleared = this.stage + 1
         grantPrize(this)
         this.addPoints(500 + this.stage * 100 + Math.max(0, 1200 - Math.floor(this.elapsed) * 15))

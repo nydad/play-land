@@ -28,6 +28,14 @@ export function cleanBoard(rows) {
     .slice(0, 5)
 }
 export function record(run, data) {
+  if (run.daily) {
+    if (run.daily.day >= data.dailyDay) {
+      data.dailyBest = Math.max(run.score, data.dailyDay === run.daily.day ? data.dailyBest : 0)
+      data.dailyDay = run.daily.day
+    }
+    if (run.phase === 'won') data.wins++
+    return
+  }
   const row = {
     score: run.score,
     stage: run.cleared,

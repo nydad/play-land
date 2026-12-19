@@ -32,7 +32,7 @@ try {
   await page.addScriptTag({ content: js })
   const results = await page.evaluate(async () => {
     const cues =
-      'coin go grab throw bash dialog chapter ko move start yes wave boss back ready loot clear lost swing hit heavy thud break hurt jump dash warn orb reflect ult'.split(
+      'coin grand go grab throw bash dialog chapter ko move start yes wave boss back ready loot clear lost swing hit heavy thud break hurt jump dash warn orb reflect ult'.split(
         ' '
       )
     async function render(seconds, run, settings = {}, channels = 1) {
@@ -244,7 +244,7 @@ try {
   assert.equal(results.paused.peak, 0)
   assert.ok(results.resumed.rms > 0.01)
   console.log(
-    'Passed: 12 scores, 30 cues, 14 contacts, 5 arcs, stereo, ducking, crowd limits, pause and silence.'
+    'Passed: 12 scores, 31 cues, 14 contacts, 5 arcs, stereo, ducking, crowd limits, pause and silence.'
   )
 } finally {
   await browser.close()

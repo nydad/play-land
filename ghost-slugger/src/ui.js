@@ -1,3 +1,4 @@
+import { tactics } from './arcade.js'
 import { canReverse } from './grapple.js'
 import { meleeETA } from './game.js'
 import { drawRide } from './ride.js'
@@ -51,7 +52,7 @@ import {
 const center = 'center',
   left = 'left',
   right = 'right'
-export const titleRows = ['1인 플레이', '2인 협동', '조작법', '환경 설정', '기록실']
+export const titleRows = ['아케이드', '오늘의 도전', '조작법', '환경 설정', '기록실']
 export const pauseRows = ['계속하기', '조작법', '환경 설정', '타이틀로']
 export const settingsRows = [
   '배경 음악',
@@ -64,11 +65,11 @@ export const settingsRows = [
 ]
 const tipsRows = [
   ['이동', 'W A S D', '방향키', '적과 발 위치를 맞추세요.'],
-  ['타격', 'J', '숫자 1  또는  ,', '길게 누르면 3연타. 귀불도 튕겨 냅니다.'],
-  ['점프', 'K', '숫자 2  또는  .', '공중에서 타격하면 내려찍습니다.'],
-  ['회피', 'L', '숫자 3  또는  /', '공격 직전에 피하면 기력이 오릅니다.'],
-  ['잡기', 'U', "숫자 4  또는  '", '적을 든 뒤 방향과 타격으로 던집니다.'],
-  ['백호 소환', 'I', '숫자 5  또는  ;', '기력 100에 모든 적을 공격합니다.'],
+  ['타격', 'J', 'Z', '길게 누르면 3연타. 귀불도 튕겨 냅니다.'],
+  ['점프', 'K', 'X', '공중에서 타격하면 내려찍습니다.'],
+  ['회피', 'L', 'C', '공격 직전에 피하면 기력이 오릅니다.'],
+  ['잡기', 'U', 'B', '적을 든 뒤 방향과 타격으로 던집니다.'],
+  ['백호 소환', 'I', 'V', '기력 100에 모든 적을 공격합니다.'],
 ]
 function keyCap(k, x, y, w = 21) {
   rect(x, y - 9, w, 18, '#43455a')
@@ -160,7 +161,7 @@ function title(a, t) {
   keyCap('F', 226, 506)
   text('전체 화면', 255, 505, 12, cream, left)
   if (Math.sin(t * 4) > -0.55) text('F R E E   P L A Y', 861, 489, 14, gold, right, 'Dot', 3)
-  text('GHOST SLUGGER    v3.0', 934, 513, 11, '#e3daf3', right, 'Dot', 3)
+  text('GHOST SLUGGER    SOLO', 934, 513, 11, '#e3daf3', right, 'Dot', 3)
 }
 function panel(x, y, w, h, accent = gold) {
   rect(x - 4, y - 4, w + 8, h + 8, '#03051bd1')
@@ -190,16 +191,28 @@ function back(a) {
   zone(a, 13, 482, 159, 43, null, 'back')
 }
 function setup(a) {
-  fillPage(a, a.duo ? '2인 협동' : '1인 플레이', 'P L A Y   B A L L')
+  fillPage(a, a.daily ? '오늘의 도전' : '아케이드', 'P L A Y   B A L L')
   const g = a.data.progress,
     k = a.kit
   panel(87, 138, 786, 304)
-  const xx = a.duo ? 181 : 235
+  const xx = 235
   light(233, 306, 150, '#ea204b52')
   oval(236, 379, 117, 17, '#060719')
   sprite('hero', 0, xx, 380, 199 + Math.sin(a.t * 4) * 3)
-  if (a.duo) sprite('jin', 0, 288, 386, 191 + Math.sin(a.t * 4 + 1) * 3, -1)
-  text(a.duo ? '1P 단비   +   2P 태진' : '1P  단비', 235, 412, 15, cyan)
+  text('1P  단비', 235, 412, 15, cyan)
+  if (a.daily) {
+    const d = a.daily
+    text(d.date + '   /   매일 한국 시간 0시 갱신', 613, 171, 14, cyan)
+    head(d.label, 613, 213, 24, gold)
+    icon(d.starter, 439, 264, 53)
+    text('보통   /   열혈 타자   +   ' + charms[d.starter][0], 639, 252, 15, cream)
+    text(charms[d.starter][1].replace('|', ' '), 639, 280, 13, muted)
+    text('오늘의 최고 점수   ' + score(a.data.dailyDay === d.day ? a.data.dailyBest : 0), 613, 330, 16, cyan)
+    strip(a, '도전 시작', 388, 2, 429, 613)
+    text('오늘은 같은 조건으로 몇 번이든 도전할 수 있습니다.', 622, 504, 13, cream)
+    back(a)
+    return
+  }
   const row = (s, desc, label, y, i) => {
     const selected = a.cursor === i
     if (selected) slash(389, y - 25, 452, 76, '#222542')
@@ -222,8 +235,8 @@ function guide(a) {
   panel(66, 132, 828, 328)
   for (const [s, x] of [
     ['동작', 140],
-    ['1P', 265],
-    ['2P', 400],
+    ['기본 키', 265],
+    ['보조 키', 400],
     ['사용법', 663],
   ])
     text(s, x, 165, 15, gold)
@@ -245,7 +258,7 @@ function guide(a) {
     )
   })
   text(
-    '회피 뒤 타격  ·  올려치기      /      1인 플레이  ·  방향키 + Z X C V B 도 사용 가능',
+    '던지기 · 특수타(점프나 회피 후 타격) · 반사나 절묘한 회피로 만루를 만들고 3타로 홈런!',
     480,
     406,
     13,
@@ -381,7 +394,7 @@ function hud(a, g, t) {
     slash(671, 16, 226, 52, '#07091fd9')
     text('SCORE', 689, 32, 12, gold, left)
     text(score(g.score), 877, 33, 18, cream, right)
-    text('BEST  ' + score(Math.max(a.data.high, g.score)), 877, 56, 11, muted, right)
+    text((g.daily ? 'DAY  ' : 'BEST  ') + score(Math.max(a.oldHigh, g.score)), 877, 56, 11, muted, right)
     text(clock(g.time), 689, 56, 11, cyan, left)
   }
   const y = duo ? 92 : 28
@@ -417,6 +430,17 @@ function hud(a, g, t) {
   if (duo) text('SCORE  ' + score(g.score), 31, y, 14, gold, left, 'Dot', 3)
   g.perks.forEach((i, j) => icon(i, 35 + j * 28, 121, 24))
   if (!duo) {
+    slash(104, 78, 194, 26, '#060821db')
+    if (g.bases === 7) {
+      text('◆ 만루   3타로 홈런! ◆', 201, 91, 13, Math.sin(t * 8) > 0 ? gold : cream)
+    } else {
+      ;['던지기', '특수타', '반격'].forEach((label, i) => {
+        const x = 117 + i * 65
+        const on = g.bases & (1 << i)
+        poly([x, 85, x + 6, 91, x, 97, x - 6, 91], on ? gold : '#555677')
+        text(label, x + 10, 91, 11, on ? gold : cream, left)
+      })
+    }
     text('★ ' + g.memories.length + ' / 3', 33, 91, 14, gold, left, 'Dot', 3)
   }
   if (g.mission) {
@@ -550,7 +574,12 @@ function hud(a, g, t) {
       smash: boss.type === 4 ? '도깨비방망이  ·  점프' : '산울림  ·  점프',
       fan: boss.type === 5 ? '길잃은 혼불  ·  받아치기' : '범불  ·  받아치기',
       warp: '저승길 열기  ·  원 밖으로',
-      rain: ['도깨비불', '황천의 비', '산군의 호령'][boss.type - 4] + '  ·  원 밖으로',
+      rain:
+        g.level && boss.enraged && boss.type >= 5
+          ? boss.type === 5
+            ? '달빛 장막  ·  위아래로 피하기'
+            : '범의 발톱  ·  점프!'
+          : ['도깨비불', '황천의 비', '산군의 호령'][boss.type - 4] + '  ·  원 밖으로',
     }[boss.kind]
     const ready = canReverse(g, boss)
     slash(347, 121, 266, 34, ready ? '#1c676cfa' : '#9d1234ec')
@@ -570,6 +599,16 @@ function hud(a, g, t) {
       rect(x - 51, y + 11, 102 * (1 - eta / 0.34), 2, imminent ? cyan : gold)
     }
   }
+  if (g.slamTime && g.phase === 'fight' && (!boss || boss.hp)) {
+    c.save()
+    c.globalAlpha = Math.min(1, g.slamTime * 5)
+    c.translate(480 + Math.max(0, g.slamTime - 0.67) ** 2 * 8000, 202)
+    c.transform(1, -0.05, -0.14, 1, 0, 0)
+    slash(-207, -25, 414, 53, '#9d1234ef', 29)
+    head('GRAND SLAM!', 0, 4, 47, red, center, 7)
+    head('GRAND SLAM!', 0, 0, 47, gold, center, 3)
+    c.restore()
+  }
   if (g.boss && boss && !boss.hp) {
     c.save()
     c.translate(480, 214)
@@ -587,6 +626,11 @@ function hud(a, g, t) {
     text('★  ' + keepsakes[g.notice.i] + ' 획득   ' + g.memories.length + ' / 3', 480, 109, 15, gold)
   }
   if (g.phase === 'clear') {
+    if (g.rank) {
+      slash(302, 139, 356, 39, ink)
+      head('RANK  ' + g.rank.rank, 379, 159, 23, gold)
+      text('피격 ' + g.damageHits + '회    +' + g.rank.bonus + '점', 553, 159, 15, cyan)
+    }
     slash(215, 183, 530, 91, '#080b24e6', 50)
     head(g.stage === 8 ? '귀문 봉인!' : '구역 돌파!', 480, 216, 46, gold, center, 3)
     text(
@@ -639,6 +683,9 @@ function hud(a, g, t) {
         g.go
           ? gateHint(g)
           : g.road?.tip ||
+              (g.stage === 0 && g.wave === 3
+                ? '점프 후 타격으로 특수타! 세 칸을 채우고 3타로 만루포!'
+                : '') ||
               (g.stage === 0 && g.wave === 2 ? '가까이서 U로 잡고 방향키와 J로 던지세요.' : tips[g.stage]),
         925,
         522,
@@ -662,7 +709,7 @@ function pick(a, g) {
       (routes[g.stage + 1] ? '갈림길' : stages[g.stage + 1][1]) +
       '     /     체력 +' +
       restore +
-      (a.duo ? '   ·   두 타자 모두 적용' : ''),
+      '    /    하단 전술은 다음 구역에서만 적용',
     480,
     132,
     14,
@@ -686,8 +733,20 @@ function pick(a, g) {
     text(pair ? '합성  ' + pair[2] : type, x + 102, y + 25, 13, pair ? gold : cyan, right)
     if (pair) light(x, y + 81, 88, '#ff654741')
     icon(id, x, y + 81 + (on ? Math.sin(a.t * 3) * 3 : 0), 85)
-    head(name, x, y + 151, 25, on ? gold : cream)
-    desc.split('|').forEach((v, j) => text(v, x, y + 190 + j * 22, 14, cream, center, 'Dot', 0, 223))
+    head(name, x, y + 137, 23, on ? gold : cream)
+    desc.split('|').forEach((v, j) => text(v, x, y + 167 + j * 19, 14, cream, center, 'Dot', 0, 223))
+    rect(x - 114, y + 204, 228, 31, '#222344')
+    text(
+      tactics[g.tactics[i]],
+      x,
+      y + 220,
+      12,
+      g.tactics[i] === 'bet' ? '#ff9991' : cyan,
+      center,
+      'Dot',
+      0,
+      218
+    )
     zone(a, x - 121, y, 242, 243, i)
   })
   text('← →   선택      ENTER   획득', 288, 473, 15, cream)
@@ -893,27 +952,49 @@ function result(a, g) {
       3
     )
     slash(51, 199, 370, 140, '#0a0d24d9', 18)
-    text(levels[g.level][0] + '     /     9구역 돌파     /     ' + clock(g.time), 232, 221, 13, cyan)
+    text(
+      (g.daily ? '오늘의 도전' : levels[g.level][0]) + '     /     9구역 돌파     /     ' + clock(g.time),
+      232,
+      221,
+      13,
+      cyan
+    )
     head(score(g.score), 232, 263, 47, gold)
-    text('퇴치 ' + g.kills + '   최대 ' + g.best + '연타   반격 ' + g.reflects + '회', 232, 308, 14, cream)
+    text(
+      '퇴치 ' + g.kills + '   최대 ' + g.best + '연타   반격 ' + g.reflects + '회   만루포 ' + g.slams,
+      232,
+      308,
+      13,
+      cream
+    )
     strip(a, '다시 도전', 385, 0, 292, 232)
     strip(a, '타이틀로', 439, 1, 292, 232)
     if (a.oldProgress < 9) text('새 장비 해금   ·   백호의 후예', 232, 493, 14, cyan, center, 'Dot', 3)
     return
   }
   fillPage(a, '경기 종료', 'G A M E   O V E R')
-  text(g.zone[1] + '에서 쓰러졌다. 다음 타석은 네 차례야.', 480, 136, 15, gold)
+  text(g.zone[1] + '   /   ' + tips[g.stage], 480, 136, 15, gold)
   panel(231, 166, 498, 197)
   text(
-    levels[g.level][0] + '    /    ' + g.cleared + '구역 돌파    /    ' + clock(g.time),
+    (g.daily ? '오늘의 도전' : levels[g.level][0]) +
+      '    /    ' +
+      g.cleared +
+      '구역 돌파    /    ' +
+      clock(g.time),
     480,
     196,
     14,
     cyan
   )
   head(score(g.score), 480, 245, 53, cream)
-  text(g.score > a.oldHigh ? '새 최고 점수!' : 'HI-SCORE   ' + score(a.data.high), 480, 285, 14, gold)
-  text('퇴치 ' + g.kills + '     최대 ' + g.best + '연타     반사 ' + g.reflects + '회', 480, 328, 16, cream)
+  text(g.score > a.oldHigh ? '새 최고 점수!' : 'HI-SCORE   ' + score(a.oldHigh), 480, 285, 14, gold)
+  text(
+    '퇴치 ' + g.kills + '     최대 ' + g.best + '연타     반사 ' + g.reflects + '회   만루포 ' + g.slams,
+    480,
+    328,
+    14,
+    cream
+  )
   strip(a, '다시 도전', 407, 0, 325)
   strip(a, '타이틀로', 461, 1, 325)
 }
@@ -962,6 +1043,7 @@ export function draw(a) {
   if (page === 'pause') {
     fillPage(a, '일시 정지', 'P A U S E')
     text(g.zone[1] + '    /    ' + levels[g.level][0] + '    /    ' + kits[g.kit][0], 480, 139, 14, cyan)
+    text([g.daily?.label, tactics[g.tactic]].filter(Boolean).join('   /   '), 480, 163, 13, gold)
     pauseRows.forEach((s, i) => strip(a, s, 204 + i * 56, i))
     g.perks.forEach((id, i) => icon(id, 480 + (i - (g.perks.length - 1) / 2) * 44, 437, 33))
     slash(255, 462, 256, 33, '#27243e')

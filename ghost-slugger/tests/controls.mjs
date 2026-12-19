@@ -52,34 +52,25 @@ try {
       window.testPads = v
     }, values)
   const key = (k) => page.keyboard.press(k)
-  const duo = async () => {
+  const daily = async () => {
     await key('ArrowDown')
     await key('Enter')
     await key('Enter')
     await skipStory(page)
     await page.waitForFunction(() => __game.a.page === 'game')
   }
-  await duo()
-  await page.keyboard.down('KeyA')
+  await daily()
+  assert.equal(await page.evaluate(() => __game.a.run.players.length), 1)
   await pads([[15]])
-  await page.waitForFunction(() => __game.a.run.players[1].x > 370, null, { timeout: 1500 })
-  assert.ok(await page.evaluate(() => __game.a.run.players[0].x < 200))
-  await page.keyboard.up('KeyA')
+  await page.waitForFunction(() => __game.a.run.players[0].x > 300, null, { timeout: 1500 })
   await pads([])
   await page.waitForTimeout(100)
   const pos = () => page.evaluate(() => __game.a.run.players.map((p) => p.x))
   const atStop = await pos()
   await page.waitForTimeout(100)
   assert.deepEqual(await pos(), atStop)
-  await pads([[15], [14]])
-  await page.waitForFunction(
-    ([x, y]) => {
-      const [one, two] = __game.a.run.players
-      return one.x > x + 20 && two.x < y - 20
-    },
-    atStop,
-    { timeout: 1500 }
-  )
+  await pads([[14], [15]])
+  await page.waitForFunction((x) => __game.a.run.players[0].x < x - 20, atStop[0], { timeout: 1500 })
   await pads([[], []])
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   await page.waitForFunction(() => __game.a.page === 'pause' && testAudio.state === 'suspended')
@@ -153,7 +144,7 @@ try {
     })
   }
 
-  // Both players steer and boost their own bike, even when they start in
+  // Only the primary controller steers the bike when the two pads point in
   // opposite directions on the same frame. Pausing must halt the race clock.
   await page.evaluate(() => {
     const { a, advance } = __game
@@ -171,7 +162,7 @@ try {
   await page.waitForFunction(
     () => {
       const [one, two] = __game.a.run.derby.riders
-      return one.y < 350 && two.y > 464 && one.cd > 0 && two.cd > 0
+      return one.y < 350 && !two && one.cd > 0
     },
     null,
     { timeout: 1500 }
@@ -246,7 +237,7 @@ try {
   await mobile.waitForFunction(() => !document.querySelector('.bat.on') && !__game.a.run.players[0].move)
   assert.deepEqual(errors, [])
   console.log(
-    'Input regression checks passed: saves, pads, focus, sound, route menus, co-op bike boost, assisted finale and simultaneous touch.'
+    'Input regression checks passed: saves, pads, focus, sound, route menus, solo bike boost, assisted finale and simultaneous touch.'
   )
 } finally {
   await browser.close()

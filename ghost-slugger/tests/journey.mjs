@@ -5,9 +5,20 @@ import path from 'node:path'
 
 const { browser, page, errors, key, snap, url } = await launch()
 try {
+  // With an HTTP test host, fulfill only the document from the offline build.
+  // Any external script, image, or font still fails the offline assertion.
+  const local = /^https?:/.test(url) && !process.argv[2]
+  if (local)
+    await page.route(url, (route) =>
+      route.fulfill({
+        path: path.resolve('release/GhostSlugger.html'),
+        contentType: 'text/html; charset=utf-8',
+      })
+    )
   const externals = []
   page.on('request', (r) => {
-    if (/^https?:/.test(r.url())) externals.push(r.url())
+    if (/^https?:/.test(r.url()) && !(local && r.url() === url && r.isNavigationRequest()))
+      externals.push(r.url())
   })
   await page.context().setOffline(true)
   await page.goto(process.argv[2] ? pathToFileURL(path.resolve(process.argv[2])).href : url)

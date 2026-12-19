@@ -601,7 +601,7 @@ export class AudioDeck {
     this.last[id] = t
     // Briefly make room for the warning and the instant of contact. This
     // changes the music bus only, leaving the user's volume controls intact.
-    const feature = ['ult', 'ko', 'chapter', 'boss', 'clear'].includes(id)
+    const feature = ['ult', 'grand', 'ko', 'chapter', 'boss', 'clear'].includes(id)
     const call = ['ready', 'go', 'coin', 'warn'].includes(id)
     if (feature || call)
       this.duckMusic(t, feature ? 0.52 : 0.67, feature ? 0.24 : 0.11, feature ? 0.072 : 0.043)
@@ -684,6 +684,12 @@ export class AudioDeck {
         drum('wood', 0.43, 0.78, 0.053)
         drum('rim', 0.26, 1.24, 0.086)
         drum('slam', 0.47, 0.93)
+        break
+      case 'grand':
+        drum('slam', 0.68, 0.81)
+        drum('ping', 0.44, 1.16, 0.035)
+        arp([57, 62, 66, 69, 74, 81], 0.052, 'brass', 0.21, 0.22)
+        arp([74, 78, 81, 86], 0.086, 'bell', 0.18, 0.28)
         break
       case 'ko':
         drum('slam', 0.87, 0.77)

@@ -110,7 +110,7 @@ try {
       }
     }
   })
-  await page.goto(pathToFileURL(path.resolve(source)).href)
+  await page.goto(process.env.GHOST_TEST_URL || pathToFileURL(path.resolve(source)).href)
   await page.waitForFunction(() => window.__game && window.renderMovie, null, { polling: 50, timeout: 10000 })
   const audio = await page.evaluate(
     async ({ brain, chase, check }) => {
@@ -235,7 +235,7 @@ try {
             if (g.warden?.hp && !g.warden.entry) shown.add('warden-' + g.stage)
             if (g.players.some((p) => p.ult > 0.1)) shown.add('tiger')
             if (g.boss && g.enemies.some((e) => e.mode === 'wind')) shown.add('boss')
-            if (g.players.length === 2) shown.add('co-op')
+            if (g.daily && g.players.length === 1) shown.add('daily')
             if (g.derby?.kind === 'chase') {
               if (g.derby.riders.some((r) => r.burst > 0)) shown.add('bike')
               if (g.derby.effects.some((f) => f.kind === 'hit')) shown.add('drone')
@@ -296,7 +296,7 @@ try {
       await clip('Stadium boss', 105)
       fast(() => a.run.derby?.kind === 'chase' && a.run.derby.t > 4.64)
       await clip('Han River bike chase', 171)
-      // Jump to a co-op exhibition via the same title and setup commands.
+      // Jump to a daily exhibition via the same title and setup commands.
       release()
       a.data.mute = true
       tap('Escape')
@@ -309,7 +309,7 @@ try {
       start()
       skipScenes()
       a.data.mute = false
-      if (a.run?.players.length !== 2) throw Error('Co-op input failed')
+      if (!a.run?.daily || a.run.players.length !== 1) throw Error('Daily input failed')
       // Exhibition cuts change only the start arena. Enemies, damage, items,
       // timing, camera and all actions are still handled by the game.
       a.run.enter(3)
@@ -322,7 +322,7 @@ try {
       tap('KeyG')
       if (a.page !== 'game') throw Error('Could not return from the map')
       fast(() => a.run.elapsed > 1.2)
-      await clip('Co-op on the pier', 99)
+      await clip('Daily on the pier', 99)
       release()
       a.run.enter(5)
       await clip('Moonlit pavilion', 95)
@@ -370,7 +370,7 @@ try {
         'fork',
         'map',
         'hazard',
-        'co-op',
+        'daily',
       ]
       const missing = required.filter((k) => !shown.has(k))
       if (missing.length) throw Error('Missing shots: ' + missing.join(', '))

@@ -151,6 +151,7 @@ function hostile(g, s, start, end) {
   s.damage = p.attack.returns++ === 0 ? 74 : 74 * 0.55
   g.gain(p, 15)
   g.reflects++
+  g.loadBase(p, 4)
   p.attack.deflected = true
   const elixir = s.water && !s.water.taken
   if (elixir) {

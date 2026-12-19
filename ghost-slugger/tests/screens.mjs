@@ -15,7 +15,9 @@ fs.mkdirSync(OUT, { recursive: true })
 const server = http.createServer((req, res) => {
   const f = path.join(DIST, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'))
   if (!f.startsWith(DIST) || !fs.existsSync(f)) return res.writeHead(404).end()
-  res.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html' : 'image/png' })
+  res.writeHead(200, {
+    'content-type': f.endsWith('.html') ? 'text/html' : f.endsWith('.webp') ? 'image/webp' : 'image/png',
+  })
   fs.createReadStream(f).pipe(res)
 })
 await new Promise((r) => server.listen(0, r))

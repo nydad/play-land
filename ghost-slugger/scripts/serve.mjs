@@ -5,7 +5,14 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 const DIST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist')
 const port = +(process.env.PORT || 5317)
-const types = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.js': 'text/javascript' }
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.js': 'text/javascript',
+  '.webmanifest': 'application/manifest+json',
+}
 http
   .createServer((req, res) => {
     const f = path.join(DIST, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'))

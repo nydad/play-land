@@ -1,6 +1,6 @@
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
 import * as g from '../core/gfx.js'
-import { W, H, clamp } from '../core/util.js'
+import { W, H, VW, ZOOM, clamp } from '../core/util.js'
 import { AFFIXES } from '../data/enemies.js'
 
 const INK = '#05040e'
@@ -9,10 +9,11 @@ const r = Math.random
 export function drawWorld(w, o = {}) {
   const ctx = g.ctx
   const shake = o.shake === false ? 0 : w.shake
-  const sx = shake ? Math.round((r() - 0.5) * shake) : 0,
-    sy = shake ? Math.round((r() - 0.5) * shake * 0.6) : 0
+  const sx = shake ? Math.round((r() - 0.5) * shake * ZOOM) : 0,
+    sy = shake ? Math.round((r() - 0.5) * shake * 0.6 * ZOOM) : 0
   ctx.save()
   ctx.translate(sx, sy)
+  g.camera(w.cam)
   if (!g.plate(w.room.plate)) g.rect(0, 0, W, H, '#140c26')
   // a soft dark band where the floor meets the back so sprites read
   g.alpha(0.18)
@@ -45,10 +46,39 @@ export function drawWorld(w, o = {}) {
   for (const [, fn] of list) fn()
   for (const s of w.shots) drawShot(s)
   drawFx(w)
+  g.camera(null)
   ctx.restore()
+  drawOffscreen(w)
   if (w.flash > 0) {
     g.alpha(Math.min(0.55, w.flash * 0.6))
     g.rect(0, 0, W, H, w.flashColor)
+    g.alpha(1)
+  }
+}
+
+// Arrows on the screen edge for anyone outside the view: red while they wind up.
+function drawOffscreen(w) {
+  const c = w.cam
+  for (const e of w.enemies) {
+    if (e.dead || e.hidden || e.ally) continue
+    const left = e.x < c.x - 2,
+      right = e.x > c.x + VW + 2
+    if (!left && !right) continue
+    const telling = e.st === 'tell' || (e.def.boss && e.st === 'mv')
+    if (!telling && e.st === 'enter') continue
+    const y = clamp(Math.round((e.y - e.z - e.def.h * (e.scale || 1) * 0.5 - c.y) * ZOOM), 44, H - 14)
+    const x = left ? 3 : W - 4
+    const d = left ? 1 : -1
+    const col = telling
+      ? Math.floor(w.time * 14) % 2
+        ? '#ff4a5a'
+        : '#ffffff'
+      : e.def.boss
+        ? '#ffcf3f'
+        : '#fff6e0'
+    g.alpha(telling ? 1 : 0.75)
+    for (let i = 0; i < 5; i++) g.rect(x + d * i, y - (4 - i), 1, (4 - i) * 2 + 1, INK)
+    for (let i = 0; i < 4; i++) g.rect(x + d * (i + 1), y - (3 - i), 1, (3 - i) * 2 + 1, col)
     g.alpha(1)
   }
 }
@@ -163,7 +193,7 @@ function drawProp(k) {
     g.box(x - 9, y - 21, 18, 22, INK)
   }
 }
-const PICK = { coins: 'icon14:14', rice: 'icon14:12', soda: 'icon14:13', chicken: 'icon26:12' }
+const PICK = { coins: 'icon21:14', rice: 'icon21:12', soda: 'icon21:13', chicken: 'icon39:12' }
 function drawPickup(w, k) {
   const bob = k.z > 0 ? 0 : Math.round(Math.sin(w.time * 5 + k.x) * 1.5)
   const blink = k.t > 8 && Math.floor(k.t * 10) % 2

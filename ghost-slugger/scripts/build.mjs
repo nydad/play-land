@@ -23,7 +23,7 @@ for (const s of STAGES) {
   plates.add(s.bossPlate)
 }
 for (const p of ['dawn', 'ballpark', 'arcade', 'temple']) plates.add(p)
-const images = ['sprites', 'logo', 'font_s', 'font_m', 'font_l', 'font_xl', ...plates]
+const images = ['sprites', 'logo', 'logo_s', 'font_s', 'font_m', 'font_l', 'font_xl', ...plates]
 for (const e of Object.values(ENEMIES)) if (e.face) images.push(e.face)
 for (const c of Object.values(CHARACTERS)) images.push(c.face)
 
@@ -42,8 +42,27 @@ const js = (
 ).outputFiles[0].text
 
 const frame = await fs.readFile('src/frame.html', 'utf8')
-const page = (assets) =>
+// head links: icons and the share card. og:image wants an absolute URL, so set SITE_URL
+// (e.g. https://example.com/ghost-slugger) when building for a real host.
+const site = (process.env.SITE_URL || '').replace(/\/$/, '')
+const b64 = async (f, type) => `data:${type};base64,` + (await fs.readFile(f)).toString('base64')
+const head = (inline) =>
+  [
+    `<link rel="icon" type="image/png" href="${inline ? inline.icon : 'icon-64.png'}" />`,
+    `<link rel="apple-touch-icon" href="${inline ? inline.touch : 'icon-180.png'}" />`,
+    inline ? '' : '<link rel="manifest" href="manifest.webmanifest" />',
+    '<meta property="og:type" content="website" />',
+    '<meta property="og:title" content="귀문타자 GHOST SLUGGER" />',
+    '<meta property="og:description" content="${DESC}" />',
+    inline ? '' : `<meta property="og:image" content="${site ? site + '/' : ''}og.jpg" />`,
+    inline ? '' : '<meta name="twitter:card" content="summary_large_image" />',
+  ]
+    .filter(Boolean)
+    .join('\n    ')
+const desc = frame.match(/name="description"\s+content="([^"]*)"/)[1]
+const page = (assets, inline) =>
   frame
+    .replace('<!--HEAD-->', head(inline).replace('${DESC}', desc))
     .replace('/*ASSETS*/ {}', JSON.stringify(assets))
     .replace('/*JS*/', () => js.replace(/<\/script/gi, '<\\/script'))
 
@@ -53,17 +72,53 @@ await fs.mkdir('release', { recursive: true })
 const hashed = {},
   inline = {}
 let bytes = 0
+// backgrounds go out as WebP (about half the bytes, no visible loss on painted plates);
+// sprites, fonts and the logo stay lossless PNG
+const sharp = (await import('sharp')).default
 for (const name of images) {
-  const buf = await fs.readFile(`assets/gen/${name}.png`)
+  let buf = await fs.readFile(`assets/gen/${name}.png`)
+  let ext = 'png'
+  if (plates.has(name)) {
+    buf = await sharp(buf).webp({ quality: 85, effort: 6 }).toBuffer()
+    ext = 'webp'
+  }
   bytes += buf.length
   const h = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 8)
-  const file = `assets/${name}.${h}.png`
+  const file = `assets/${name}.${h}.${ext}`
   await fs.writeFile('dist/' + file, buf)
   hashed[name] = file
-  inline[name] = 'data:image/png;base64,' + buf.toString('base64')
+  inline[name] = `data:image/${ext};base64,` + buf.toString('base64')
 }
+for (const f of ['icon-64.png', 'icon-180.png', 'icon-192.png', 'og.jpg'])
+  await fs.copyFile('assets/gen/' + f, 'dist/' + f)
+await fs.writeFile(
+  'dist/manifest.webmanifest',
+  JSON.stringify(
+    {
+      name: '귀문타자 GHOST SLUGGER',
+      short_name: '귀문타자',
+      start_url: '.',
+      display: 'fullscreen',
+      orientation: 'landscape',
+      background_color: '#05040e',
+      theme_color: '#05040e',
+      icons: [
+        { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: 'icon-64.png', sizes: '64x64', type: 'image/png' },
+      ],
+    },
+    null,
+    2
+  )
+)
 await fs.writeFile('dist/index.html', page(hashed))
-await fs.writeFile('release/GhostSlugger.html', page(inline))
+await fs.writeFile(
+  'release/GhostSlugger.html',
+  page(inline, {
+    icon: await b64('assets/gen/icon-64.png', 'image/png'),
+    touch: await b64('assets/gen/icon-180.png', 'image/png'),
+  })
+)
 const kb = (n) => Math.round(n / 1024) + ' KB'
 console.log(
   `dist/index.html ${kb(js.length)} js · ${images.length} images ${kb(bytes)} · release/GhostSlugger.html ${kb((await fs.stat('release/GhostSlugger.html')).size)}`

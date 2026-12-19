@@ -1,5 +1,10 @@
 export const W = 480
 export const H = 270
+// The fight is seen through a camera at ZOOM screen pixels per world unit: the view is
+// VW x VH world units of the 480x270 room. Sprites and stage plates are baked at this density.
+export const ZOOM = 1.5
+export const VW = W / ZOOM
+export const VH = H / ZOOM
 export const clamp = (n, a, b) => (n < a ? a : n > b ? b : n)
 export const lerp = (a, b, t) => a + (b - a) * t
 export const sign = (n) => (n < 0 ? -1 : 1)

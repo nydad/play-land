@@ -1,5 +1,5 @@
 // Turns the hi-res source art in assets/ into the low-res pixel art the game draws 1:1.
-// Output: assets/gen/sprites.png + sprites.json, backgrounds, portraits, logo, bitmap fonts.
+// Output: assets/gen/sprites.png + sprites.json, backgrounds, portraits, logo + icons (logo.mjs), bitmap fonts.
 // Run with `npm run art` after changing anything in assets/. The output is committed.
 import sharp from 'sharp'
 import fs from 'node:fs/promises'
@@ -7,6 +7,9 @@ import path from 'node:path'
 
 const SRC = 'assets/'
 const OUT = 'assets/gen/'
+// Fight sprites and stage plates are baked at the camera zoom (src/core/util.js ZOOM), so the
+// zoomed-in fight still draws them 1:1. Menu icons stay at 1x.
+const DENS = 1.5
 await fs.mkdir(OUT, { recursive: true })
 
 // ---------- helpers on raw RGBA images ----------
@@ -173,7 +176,7 @@ const cells = {
 }
 cells.jin = cells.hero
 
-// Target height in game pixels for each row's first (idle) frame. Rows of a pose sheet
+// Target height in world units for each row's first (idle) frame (baked at DENS px per unit). Rows of a pose sheet
 // borrow the scale of the matching row in the stance sheet so sizes always agree.
 const sheets = [
   { name: 'hero', rows: [76, 'r0', 'r0', 'r0'] },
@@ -228,8 +231,8 @@ for (const sheet of sheets) {
     let scale
     if (Array.isArray(t)) scale = scales[t[0]][t[1]] * t[2]
     else if (t === 'r0') scale = scales[sheet.name][0]
-    else if (t < 0) scale = -t / boxes[0].w
-    else scale = t / boxes[0].h
+    else if (t < 0) scale = (-t * DENS) / boxes[0].w
+    else scale = (t * DENS) / boxes[0].h
     scales[sheet.name][r] = scale
     for (let j = 0; j < cols; j++) {
       const b = boxes[j]
@@ -247,11 +250,11 @@ for (const sheet of sheets) {
             n++
           }
       const px = n ? Math.round(sum / n) : small.w >> 1
-      pieces.push({ key: sheet.name + ':' + (r * cols + j), img: small, px, py: small.h - 1 })
+      pieces.push({ key: sheet.name + ':' + (r * cols + j), img: small, px, py: small.h - 1, dens: DENS })
     }
   }
 }
-// icons: two sizes
+// icons: 14 and 26 px for menus, and the same at DENS for pickups lying in the fight
 {
   const img = await load(SRC + 'items.png')
   const [ys, ye, xs] = cells.items
@@ -259,7 +262,12 @@ for (const sheet of sheets) {
     for (let j = 0; j < 4; j++) {
       const b = bbox(img, xs[r][j], ys[r], xs[r][j + 1] || img.w, ye[r])
       const part = crop(img, b.x, b.y, b.w, b.h)
-      for (const size of [14, 26]) {
+      for (const [size, dens] of [
+        [14, 1],
+        [26, 1],
+        [21, DENS],
+        [39, DENS],
+      ]) {
         const k = size / Math.max(b.w, b.h)
         const small = pixelate(await resize(part, Math.round(b.w * k), Math.round(b.h * k)), 110)
         pieces.push({
@@ -267,13 +275,14 @@ for (const sheet of sheets) {
           img: small,
           px: small.w >> 1,
           py: small.h >> 1,
+          dens,
         })
       }
     }
 }
 // shelf pack
 pieces.sort((a, b) => b.img.h - a.img.h)
-const AW = 1024
+const AW = 2048
 let x = 0,
   y = 0,
   shelf = 0
@@ -293,7 +302,8 @@ const atlas = { w: AW, h: AH, d: Buffer.alloc(AW * AH * 4) }
 for (const p of pieces) {
   for (let j = 0; j < p.img.h; j++)
     p.img.d.copy(atlas.d, ((p.y + j) * AW + p.x) * 4, j * p.img.w * 4, (j + 1) * p.img.w * 4)
-  frames[p.key] = [p.x, p.y, p.img.w, p.img.h, p.px, p.py]
+  frames[p.key] =
+    p.dens === 1 ? [p.x, p.y, p.img.w, p.img.h, p.px, p.py] : [p.x, p.y, p.img.w, p.img.h, p.px, p.py, p.dens]
 }
 await sharp(atlas.d, { raw: { width: AW, height: AH, channels: 4 } })
   .png({ palette: true, colors: 256, dither: 0, effort: 10 })
@@ -317,11 +327,15 @@ const plate = async (name, file, qx = null, opts = {}) => {
   await save(out, OUT + name + '.png', opts.colors ?? 200)
   plates[name] = true
 }
+// fight rooms (every plate with a floor line) at DENS; title, map and ending stills at 1x
+const { FLOOR } = await import('../src/data/stages.js')
+const roomSize = (n) => (n in FLOOR ? { w: Math.round(480 * DENS), h: Math.round(270 * DENS) } : {})
 for (const n of ['market', 'arcade', 'ballpark', 'station', 'bridge', 'temple', 'roof', 'forest', 'palace'])
-  await plate(n, n)
-for (const n of ['harbor', 'altar', 'cages', 'highway', 'poster', 'nightmap', 'dawn']) await plate(n, n)
+  await plate(n, n, null, roomSize(n))
+for (const n of ['harbor', 'altar', 'cages', 'highway', 'poster', 'nightmap', 'dawn'])
+  await plate(n, n, null, roomSize(n))
 for (const n of ['switchback', 'sideways', 'east', 'south', 'north', 'detour', 'storm'])
-  for (let q = 0; q < 4; q++) await plate(n + q, n, q)
+  for (let q = 0; q < 4; q++) await plate(n + q, n, q, roomSize(n + q))
 for (const q of [0, 1, 3]) await plate('story1_' + q, 'story1', q)
 for (const q of [2, 3]) await plate('story2_' + q, 'story2', q)
 await plate('story3_0', 'story3', 0)
@@ -351,62 +365,8 @@ await plate('story3_0', 'story3', 0)
   }
 }
 
-// ---------- logo ----------
-{
-  const render = async (txt, fontfile, font, dpi) => {
-    const { data, info } = await sharp({
-      text: { text: `<span foreground="#ffffff">${txt}</span>`, fontfile, font, dpi, rgba: true },
-    })
-      .raw()
-      .toBuffer({ resolveWithObject: true })
-    return { w: info.width, h: info.height, d: data }
-  }
-  const big = await render('귀문타자', SRC + 'BlackHanSans-Regular.ttf', 'Black Han Sans', 1400)
-  const b = bbox(big, 0, 0, big.w, big.h, 20)
-  const H = 64
-  const small = await resize(crop(big, b.x, b.y, b.w, b.h), Math.round((b.w * H) / b.h), H)
-  // gradient fill, 2px ink edge, hard drop shadow
-  const pad = 6,
-    W = small.w + pad * 2,
-    HH = small.h + pad * 2
-  const solid = (x, y) =>
-    x >= 0 && y >= 0 && x < small.w && y < small.h && small.d[(y * small.w + x) * 4 + 3] > 110
-  const o = Buffer.alloc(W * HH * 4)
-  const put = (x, y, c) => {
-    const k = (y * W + x) * 4
-    o[k] = c[0]
-    o[k + 1] = c[1]
-    o[k + 2] = c[2]
-    o[k + 3] = 255
-  }
-  const ramp = [
-    [255, 252, 226],
-    [255, 236, 160],
-    [255, 196, 84],
-    [255, 128, 52],
-    [236, 52, 58],
-    [176, 24, 64],
-  ]
-  for (let yy = 0; yy < HH; yy++)
-    for (let xx = 0; xx < W; xx++) {
-      const sx = xx - pad,
-        sy = yy - pad
-      const near = (r) => {
-        for (let dy = -r; dy <= r; dy++)
-          for (let dx = -r; dx <= r; dx++) if (solid(sx + dx, sy + dy)) return true
-        return false
-      }
-      if (solid(sx, sy)) {
-        const t = sy / small.h
-        let c = ramp[Math.min(ramp.length - 1, Math.floor(t * ramp.length))]
-        if (sy > 0 && !solid(sx, sy - 2)) c = [255, 255, 255]
-        put(xx, yy, c)
-      } else if (near(2)) put(xx, yy, [20, 10, 36])
-      else if (solid(sx - 4, sy - 4) || near(2) || (solid(sx - 3, sy - 4) && yy > 2))
-        put(xx, yy, [96, 12, 48])
-    }
-  await save({ w: W, h: HH, d: o }, OUT + 'logo.png')
-}
+// ---------- logo, icons, share card ----------
+await import('./logo.mjs')
 
 await import('./fonts.mjs')
 await fs.writeFile(OUT + 'plates.json', JSON.stringify(Object.keys(plates)))

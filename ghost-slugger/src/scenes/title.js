@@ -11,6 +11,7 @@ import * as flow from './flow.js'
 import { loadRun } from '../save.js'
 import { CHARACTERS } from '../data/characters.js'
 
+const SLAM_AT = 0.35 // seconds into the title beat when the logo lands
 const CYCLE = [
   ['title', 14],
   ['scores', 9],
@@ -85,12 +86,14 @@ export class Title {
       this.mode = 'attract'
       this.phase = 0
       this.pt = 0
+      this.slammed = false
       return
     }
     if (inp.pressed.back) {
       this.mode = 'attract'
       this.phase = 0
       this.pt = 0
+      this.slammed = false
       game.sfx('back')
       return
     }
@@ -99,6 +102,7 @@ export class Title {
   nextPhase(game) {
     this.phase = (this.phase + 1) % CYCLE.length
     this.pt = 0
+    this.slammed = false
     this.demo = null
     if (CYCLE[this.phase][0] === 'demo') {
       const rng = new Rng(Date.now() >>> 0)
@@ -116,6 +120,48 @@ export class Title {
       this.demo = new Fight(run, node, { demo: true, bot: new Bot('expert', rng.int(1, 999)) })
     }
   }
+  // the logo drops in on the first title beat: hidden, a fast fall from 2.6x, a hit and a flash
+  logoAt(game) {
+    const LW = 257,
+      LH = 89,
+      X = 18,
+      Y = 22
+    const intro = this.mode === 'attract' && CYCLE[this.phase][0] === 'title' ? this.pt : 9
+    const t = intro - SLAM_AT
+    if (t < -0.3) return { hidden: true, hit: 0 }
+    const hit = t >= 0 ? Math.max(0, 1 - t / 0.35) : 0
+    if (t >= 0 && !this.slammed) {
+      this.slammed = true
+      if (intro < 2) game.sfx('crack')
+    }
+    let sc = 1,
+      ox = 0,
+      oy = 0
+    if (t < 0) sc = 1 + (-t / 0.3) ** 2 * 1.6
+    else if (hit > 0 && game.settings.shake !== false) {
+      ox = Math.round((Math.random() * 2 - 1) * 4 * hit)
+      oy = Math.round((Math.random() * 2 - 1) * 3 * hit)
+    }
+    const bob = t > 0.6 ? Math.round(Math.sin(this.t * 1.5) * 2) : 0
+    const w = Math.round(LW * sc),
+      h = Math.round(LH * sc)
+    // a sweep of light every few seconds once it has landed
+    const since = this.mode === 'menu' ? this.t : t - 0.5
+    const sw = since > 0 ? (since % 5) / 0.6 : 9
+    return {
+      x: X + LW / 2 - w / 2 + ox,
+      y: Y + LH / 2 - h / 2 + oy + bob,
+      w,
+      h,
+      flash: t < 0 ? 0.35 : hit,
+      pre: t < 0,
+      sheen: sw < 1 ? sw : null,
+      hit,
+      cx: X + LW / 2,
+      bottom: Y + LH + bob,
+      shake: [ox, oy],
+    }
+  }
   draw(game) {
     const mode = this.mode
     const ph = CYCLE[this.phase][0]
@@ -125,31 +171,48 @@ export class Title {
       g.rect(0, 0, W, 22, C.ink)
       g.alpha(1)
       g.text('DEMO PLAY', 8, 6, { f: 'm', c: C.red })
-      g.image('logo', W - 8 - 108, 2, 108, 29)
+      g.image('logo_s', W - 6 - 106, 2)
       if (Math.floor(this.t * 2) % 2 === 0)
         g.text('PRESS START', W / 2, H - 40, { f: 'xl', c: C.cream, align: 'center', ol: C.ink })
       return
     }
-    g.plate('poster')
+    const L = this.logoAt(game)
+    const [sx, sy] = L.shake || [0, 0]
+    g.plate('poster', sx, sy)
     // darken the left so the logo and menu pop
     for (let x = 0; x < 260; x += 4) {
       g.alpha(Math.max(0, 0.55 - x / 520))
       g.rect(x, 0, 4, H, C.ink)
     }
     g.alpha(1)
-    const bob = Math.round(Math.sin(this.t * 1.5) * 2)
-    g.image('logo', 20, 30 + bob)
-    g.text('GHOST SLUGGER', 22 + 287 / 2, 110 + bob, { f: 'l', c: C.cream, align: 'center', sh: C.ink })
+    // before the hit the screen is night; the hit lights it up
+    if (L.hidden || L.pre) {
+      g.alpha(L.hidden ? 1 : 0.8)
+      g.rect(0, 0, W, H, C.ink)
+      g.alpha(1)
+    }
+    if (!L.hidden) g.imageFx('logo', L.x, L.y, { w: L.w, h: L.h, flash: L.flash, sheen: L.sheen })
+    if (L.hit > 0.6) {
+      g.alpha((L.hit - 0.6) * 1.2)
+      g.rect(0, 0, W, H, '#ffffff')
+      g.alpha(1)
+    }
+    if (L.hidden || L.pre) return
     if (mode === 'attract' && ph === 'scores') return this.drawScores(game)
     if (mode === 'attract') {
-      g.text('자정, 서울에 귀문이 열렸다.', 30, 140, { f: 'm', c: C.cream, sh: C.ink })
-      g.text('해 뜰 때까지, 배트 한 자루로.', 30, 154, { f: 'm', c: C.cream, sh: C.ink })
-      if (Math.floor(this.t * 2) % 2 === 0)
-        g.text('PRESS START', 22 + 287 / 2, 196, { f: 'xl', c: C.gold, align: 'center', ol: C.ink })
+      const k = Math.min(1, Math.max(0, (this.pt - SLAM_AT - 0.4) / 0.3))
+      if (k > 0) {
+        g.alpha(k)
+        g.text('자정, 서울에 귀문이 열렸다.', 30, 132, { f: 'm', c: C.cream, sh: C.ink })
+        g.text('해 뜰 때까지, 배트 한 자루로.', 30, 146, { f: 'm', c: C.cream, sh: C.ink })
+        g.alpha(1)
+      }
+      if (this.pt > SLAM_AT + 0.8 && Math.floor(this.t * 2) % 2 === 0)
+        g.text('PRESS START', L.cx, 190, { f: 'xl', c: C.gold, align: 'center', ol: C.ink })
       g.text('HI ' + pad(game.save.hi[0]?.score || 0, 8), 30, 228, { f: 'm', c: C.red, sh: C.ink })
     } else {
       const rows = this.menu.items.filter((it) => !it.hidden).length
-      this.menu.draw(28, rows > 6 ? 125 : 130, {
+      this.menu.draw(28, rows > 6 ? 122 : 128, {
         f: 'l',
         lh: rows > 6 ? 15 : 17,
         w: 200,
@@ -157,10 +220,15 @@ export class Title {
         subY: 238,
         subW: 260,
       })
-      g.text('HI ' + pad(game.save.hi[0]?.score || 0, 8), 8, 6, { f: 's', c: C.red, sh: C.ink })
+      g.text('HI ' + pad(game.save.hi[0]?.score || 0, 8), W - 6, 6, {
+        f: 's',
+        c: C.red,
+        align: 'right',
+        sh: C.ink,
+      })
     }
     g.text('CREDIT  FREE PLAY', W - 6, H - 11, { f: 's', c: C.cream, align: 'right', sh: C.ink })
-    if (mode === 'attract') g.text('© 2026 GHOST GATE', 6, H - 11, { f: 's', c: C.dim })
+    if (mode === 'attract') g.text('© 2026 PLAY LAND', 6, H - 11, { f: 's', c: C.dim })
   }
   drawScores(game) {
     panel(24, 126, 250, 132, { title: 'BEST SLUGGERS' })

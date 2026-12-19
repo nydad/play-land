@@ -205,7 +205,7 @@ export class Rest {
     g.text('REST STOP', W / 2, 30, { f: 'xl', c: C.green, align: 'center', ol: C.ink })
     g.text('잠깐 숨 돌리는 곳.', W / 2, 50, { f: 'm', c: C.dim, align: 'center' })
     const ch = CHARACTERS[run.char]
-    g.spr(ch.sheet + ':15', W / 2, 150)
+    g.spr(ch.sheet + ':15', W / 2 - 14, 162)
     // little campfire
     for (let i = 0; i < 6; i++)
       g.rect(

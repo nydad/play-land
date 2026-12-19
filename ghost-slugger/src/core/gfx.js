@@ -1,5 +1,5 @@
 // Low-res pixel renderer: one 480x270 canvas scaled up with nearest-neighbour by CSS.
-import { W, H } from './util.js'
+import { W, H, ZOOM } from './util.js'
 import frames from '../../assets/gen/sprites.json'
 import fontMeta from '../../assets/gen/fonts.json'
 
@@ -8,6 +8,19 @@ export let canvas = null
 export const img = {}
 const tinted = {} // `${atlas}|${color}` -> canvas
 const fontTint = {}
+
+// World camera. While one is set, every call below takes world units and draws at ZOOM
+// screen pixels per unit, offset by the camera; sizes scale, thin lines stay crisp because
+// rounding happens in screen pixels. Sprite frames carry the density they were baked at.
+let cam = null
+export function camera(c) {
+  cam = c
+}
+const sx_ = (x) => (cam ? Math.round((x - cam.x) * ZOOM) : Math.round(x))
+const sy_ = (y) => (cam ? Math.round((y - cam.y) * ZOOM) : Math.round(y))
+const sz_ = (v) => (cam ? v * ZOOM : v)
+export const toScreenX = sx_
+export const toScreenY = sy_
 
 export function init(el) {
   canvas = el
@@ -57,18 +70,19 @@ export function frameOf(key) {
   return frames[key]
 }
 
-// Draw a sprite frame with its pivot (feet) at x,y.
+// Draw a sprite frame with its pivot (feet) at x,y. Frames baked at ZOOM density draw 1:1
+// under the camera; in screen space every frame draws at its own pixel size.
 export function spr(key, x, y, o = {}) {
   const f = frames[key]
   if (!f) return
-  const [sx, sy, w, h, px, py] = f
+  const [sx, sy, w, h, px, py, dens = 1] = f
   const flip = o.flip ? -1 : 1
-  const sc = o.scale || 1
+  const sc = (o.scale || 1) * (cam ? ZOOM / dens : 1)
   const src = o.sil ? silhouette('sprites', o.sil) : img.sprites
   if (!src) return
   ctx.save()
   if (o.alpha != null) ctx.globalAlpha = o.alpha
-  ctx.translate(Math.round(x), Math.round(y))
+  ctx.translate(sx_(x) + (o.ox || 0), sy_(y) + (o.oy || 0))
   if (o.rot) ctx.rotate(o.rot)
   ctx.scale(flip * sc, sc * (o.squash || 1))
   ctx.drawImage(src, sx, sy, w, h, -px, -py, w, h)
@@ -78,7 +92,7 @@ export function spr(key, x, y, o = {}) {
   }
   ctx.restore()
 }
-// Sprite with a 1px coloured rim (elites, selection).
+// Sprite with a 1px coloured rim (elites, selection): offsets in screen pixels.
 export function sprRim(key, x, y, color, o = {}) {
   for (const [dx, dy] of [
     [-1, 0],
@@ -86,15 +100,34 @@ export function sprRim(key, x, y, color, o = {}) {
     [0, -1],
     [0, 1],
   ])
-    spr(key, x + dx, y + dy, { ...o, sil: color, flash: 0 })
+    spr(key, x, y, { ...o, ox: dx, oy: dy, sil: color, flash: 0 })
   spr(key, x, y, o)
 }
 
+// Stage plates are baked at ZOOM density (720x405): under the camera the visible part is
+// copied 1:1; in screen space (map, reward screens) the whole plate is fitted to the screen.
 export function plate(name, x = 0, y = 0, alpha = 1) {
   const im = img[name]
   if (!im) return false
   if (alpha < 1) ctx.globalAlpha = alpha
-  ctx.drawImage(im, Math.round(x), Math.round(y))
+  if (cam && im.width > W) {
+    ctx.drawImage(
+      im,
+      Math.round(cam.x * ZOOM) - Math.round(x),
+      Math.round(cam.y * ZOOM) - Math.round(y),
+      W,
+      H,
+      0,
+      0,
+      W,
+      H
+    )
+  } else if (im.width > W) {
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(im, Math.round(x), Math.round(y), W, H)
+    ctx.imageSmoothingEnabled = false
+  } else ctx.drawImage(im, Math.round(x), Math.round(y))
   ctx.globalAlpha = 1
   return true
 }
@@ -106,53 +139,119 @@ export function image(name, x, y, w, h, alpha = 1) {
   ctx.globalAlpha = 1
 }
 
-// ---------- primitives (all pixel-snapped) ----------
+// An image with a white flash over its solid pixels and/or a diagonal light band
+// sweeping across it (title logo). sheen is 0..1 across the image, or null.
+let fxCanvas = null
+export function imageFx(name, x, y, o = {}) {
+  const im = img[name]
+  if (!im) return
+  const w = o.w ?? im.width,
+    h = o.h ?? im.height
+  if (!fxCanvas) fxCanvas = offscreen(512, 256)
+  const [c, cx] = fxCanvas
+  if (c.width < im.width || c.height < im.height) {
+    c.width = Math.max(c.width, im.width)
+    c.height = Math.max(c.height, im.height)
+    cx.imageSmoothingEnabled = false
+  }
+  cx.clearRect(0, 0, im.width, im.height)
+  cx.globalCompositeOperation = 'source-over'
+  cx.globalAlpha = 1
+  cx.drawImage(im, 0, 0)
+  cx.globalCompositeOperation = 'source-atop'
+  if (o.sheen != null) {
+    const bx = -im.height + o.sheen * (im.width + im.height * 2)
+    cx.fillStyle = '#ffffff'
+    for (const [off, bw, a] of [
+      [0, 10, 0.55],
+      [14, 3, 0.4],
+    ]) {
+      cx.globalAlpha = a
+      cx.beginPath()
+      cx.moveTo(bx + off, 0)
+      cx.lineTo(bx + off + bw, 0)
+      cx.lineTo(bx + off + bw - im.height * 0.6, im.height)
+      cx.lineTo(bx + off - im.height * 0.6, im.height)
+      cx.fill()
+    }
+  }
+  if (o.flash) {
+    cx.globalAlpha = o.flash
+    cx.fillStyle = '#ffffff'
+    cx.fillRect(0, 0, im.width, im.height)
+  }
+  cx.globalAlpha = 1
+  cx.globalCompositeOperation = 'source-over'
+  ctx.globalAlpha = o.alpha ?? 1
+  ctx.drawImage(c, 0, 0, im.width, im.height, Math.round(x), Math.round(y), Math.round(w), Math.round(h))
+  ctx.globalAlpha = 1
+}
+
+// ---------- primitives (all pixel-snapped, in screen pixels) ----------
 export function rect(x, y, w, h, c) {
   ctx.fillStyle = c
-  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
+  const x0 = sx_(x),
+    y0 = sy_(y)
+  ctx.fillRect(x0, y0, Math.max(cam ? 1 : 0, sx_(x + w) - x0), Math.max(cam ? 1 : 0, sy_(y + h) - y0))
 }
 export function box(x, y, w, h, c) {
-  x = Math.round(x)
-  y = Math.round(y)
-  w = Math.round(w)
-  h = Math.round(h)
+  const x0 = sx_(x),
+    y0 = sy_(y),
+    x1 = sx_(x + w),
+    y1 = sy_(y + h)
   ctx.fillStyle = c
-  ctx.fillRect(x, y, w, 1)
-  ctx.fillRect(x, y + h - 1, w, 1)
-  ctx.fillRect(x, y, 1, h)
-  ctx.fillRect(x + w - 1, y, 1, h)
+  ctx.fillRect(x0, y0, x1 - x0, 1)
+  ctx.fillRect(x0, y1 - 1, x1 - x0, 1)
+  ctx.fillRect(x0, y0, 1, y1 - y0)
+  ctx.fillRect(x1 - 1, y0, 1, y1 - y0)
 }
 export function ellipse(cx, cy, rx, ry, c) {
   ctx.fillStyle = c
-  rx = Math.max(1, rx)
-  ry = Math.max(1, ry)
+  rx = Math.max(1, sz_(rx))
+  ry = Math.max(1, sz_(ry))
+  const X = sx_(cx),
+    Y = sy_(cy)
   for (let j = -Math.floor(ry); j <= Math.floor(ry); j++) {
     const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j * j) / (ry * ry))))
-    ctx.fillRect(Math.round(cx) - half, Math.round(cy) + j, half * 2, 1)
+    ctx.fillRect(X - half, Y + j, half * 2, 1)
   }
 }
 export function ring(cx, cy, rx, ry, c, thick = 1) {
   ctx.fillStyle = c
+  rx = sz_(rx)
+  ry = sz_(ry)
+  thick = Math.max(1, Math.round(sz_(thick)))
+  const X = sx_(cx),
+    Y = sy_(cy)
   const n = Math.max(12, Math.ceil((rx + ry) * 1.6))
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2
-    ctx.fillRect(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), thick, thick)
+    ctx.fillRect(Math.round(X + Math.cos(a) * rx), Math.round(Y + Math.sin(a) * ry), thick, thick)
   }
 }
 export function line(x0, y0, x1, y1, c, t = 1) {
   ctx.fillStyle = c
-  const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))))
+  const X0 = sx_(x0),
+    Y0 = sy_(y0),
+    X1 = sx_(x1),
+    Y1 = sy_(y1)
+  t = Math.max(1, Math.round(sz_(t)))
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(X1 - X0), Math.abs(Y1 - Y0))))
   for (let i = 0; i <= n; i++)
-    ctx.fillRect(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), t, t)
+    ctx.fillRect(Math.round(X0 + ((X1 - X0) * i) / n), Math.round(Y0 + ((Y1 - Y0) * i) / n), t, t)
 }
 // A swing smear: a thick pixel arc.
 export function arc(cx, cy, r, a0, a1, c, t = 3, flip = 1) {
   ctx.fillStyle = c
+  r = sz_(r)
+  t = sz_(t)
+  const X = sx_(cx),
+    Y = sy_(cy)
   const n = Math.max(6, Math.ceil(Math.abs(a1 - a0) * r))
   for (let i = 0; i <= n; i++) {
     const a = a0 + ((a1 - a0) * i) / n
     const th = Math.max(1, Math.round(t * Math.sin((i / n) * Math.PI)))
-    ctx.fillRect(Math.round(cx + Math.cos(a) * r * flip), Math.round(cy + Math.sin(a) * r * 0.62), th, th)
+    ctx.fillRect(Math.round(X + Math.cos(a) * r * flip), Math.round(Y + Math.sin(a) * r * 0.62), th, th)
   }
 }
 export function alpha(a) {
@@ -219,6 +318,10 @@ export function text(str, x, y, o = {}) {
     s = o.s || 1,
     c = o.c || '#fff6e0'
   const w = measure(str, f) * s
+  if (cam) {
+    x = sx_(x)
+    y = sy_(y)
+  }
   let sx = Math.round(o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x)
   y = Math.round(y)
   if (o.ol) {

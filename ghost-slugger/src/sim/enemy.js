@@ -1,5 +1,5 @@
 // Regular enemies: shared states plus one small brain per type.
-import { clamp, approach, W } from '../core/util.js'
+import { clamp, approach, W, VW } from '../core/util.js'
 import { ENEMIES, STAGE_SCALE } from '../data/enemies.js'
 import { GRAV, LEFT, RIGHT } from './world.js'
 import { updateBoss, bossInit } from './boss.js'
@@ -68,10 +68,12 @@ export function updateEnemy(w, e, dt) {
     return
   }
   e.cd -= dt
+  // nobody starts an attack from off screen
+  if (!w.onScreen(e.x, 6) && e.st === 'move') e.cd = Math.max(e.cd, 0.25)
   const p = P(w)
   switch (e.st) {
     case 'enter': {
-      const tx = clamp(e.x, 40, W - 40)
+      const tx = clamp(clamp(e.x, w.cam.x + 28, w.cam.x + VW - 28), 40, W - 40)
       e.vx = Math.sign(tx - e.x) * e.speed * 1.2
       e.vy = 0
       e.dir = Math.sign(tx - e.x) || e.dir
@@ -247,6 +249,8 @@ function airStep(w, e, dt) {
 
 // ---------------- brains ----------------
 function seek(w, e, tx, ty, mul = 1) {
+  // stay where the player can see you
+  tx = clamp(tx, w.cam.x + 14, w.cam.x + VW - 14)
   const dx = tx - e.x,
     dy = ty - e.y
   const sp = e.speed * mul
@@ -316,7 +320,8 @@ function brain(w, e, dt) {
     if (dx < 46 && e.blinkCd <= 0 && !playerDown) {
       e.blinkCd = 5
       w.addFx({ type: 'puff', x: e.x, y: e.y, z: 30, life: 0.3, color: ai === 'fan' ? '#ff8ad0' : '#7dffb0' })
-      e.x = clamp(p.x + (p.x < W / 2 ? 1 : -1) * 150, LEFT + 20, RIGHT - 20)
+      e.x = clamp(p.x + (p.x < w.cam.x + VW / 2 ? 1 : -1) * 130, w.cam.x + 20, w.cam.x + VW - 20)
+      e.x = clamp(e.x, LEFT + 20, RIGHT - 20)
       w.addFx({ type: 'puff', x: e.x, y: e.y, z: 30, life: 0.3, color: ai === 'fan' ? '#ff8ad0' : '#7dffb0' })
       return
     }

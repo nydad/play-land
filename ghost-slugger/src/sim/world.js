@@ -1,5 +1,5 @@
 // One room of combat. Pure logic: no DOM, so tests and bots can run it headless.
-import { Rng, clamp, W } from '../core/util.js'
+import { Rng, clamp, W, H, VW, VH } from '../core/util.js'
 import { FLOOR, FLOOR_BOTTOM } from '../data/stages.js'
 import { makePlayer, updatePlayer } from './player.js'
 import { spawnEnemy, updateEnemy } from './enemy.js'
@@ -51,6 +51,8 @@ export class World {
     this.player = makePlayer(this)
     this.boss = null
     this.lastBoss = null
+    // the camera is part of the sim so enemies can tell whether they are on screen
+    this.cam = { x: clamp(this.player.x - VW / 2, 0, W - VW), y: H - VH }
     procs.roomStart(this)
     this.setupProps()
   }
@@ -109,6 +111,7 @@ export class World {
     }
     this.director(dt)
     updatePlayer(this, p, dt)
+    this.updateCamera(dt)
     for (const e of this.enemies) updateEnemy(this, e, edt)
     updateShots(this, edt, dt)
     updateHazards(this, dt)
@@ -126,6 +129,30 @@ export class World {
     this.hazards = this.hazards.filter((h) => !h.gone)
     this.pickups = this.pickups.filter((k) => !k.gone)
     this.props = this.props.filter((k) => !k.gone)
+  }
+  // Dead-zone follow: the player can roam the middle of the view without moving it. A live
+  // boss pulls the frame toward the midpoint so both stay in shot when they can. The view
+  // rises to fit a tall boss under the HUD.
+  updateCamera(dt) {
+    const p = this.player,
+      c = this.cam
+    let tx = c.x
+    const lo = c.x + VW * 0.36,
+      hi = c.x + VW * 0.64
+    if (p.x < lo) tx = p.x - VW * 0.36
+    else if (p.x > hi) tx = p.x - VW * 0.64
+    const b = this.boss && !this.boss.dead && this.boss.st !== 'enter' ? this.boss : null
+    if (b) tx = clamp((p.x + b.x) / 2 - VW / 2, p.x - VW + 56, p.x - 56)
+    tx = clamp(tx, 0, W - VW)
+    let top = H - VH
+    for (const e of this.enemies)
+      if (e.def.boss && !e.dead) top = Math.min(top, e.y - e.z - e.def.h * (e.scale || 1) - 34)
+    const ty = clamp(top, 0, H - VH)
+    c.x += (tx - c.x) * Math.min(1, dt * 6)
+    c.y += (ty - c.y) * Math.min(1, dt * 3)
+  }
+  onScreen(x, m = 0) {
+    return x > this.cam.x + m && x < this.cam.x + VW - m
   }
   // ---------- waves ----------
   director(dt) {
@@ -181,7 +208,9 @@ export class World {
   }
   spawn(q) {
     const side = q.side || (this.rng.chance(0.5) ? 'L' : 'R')
-    let x = side === 'L' ? -24 : side === 'R' ? W + 24 : this.rng.range(80, 400)
+    // walk-ins start just outside the view, not the room, so nobody takes three seconds to arrive
+    const c = this.cam
+    let x = side === 'L' ? c.x - 24 : side === 'R' ? c.x + VW + 24 : this.rng.range(c.x + 40, c.x + VW - 40)
     const y = clamp(q.y ?? this.rng.range(this.floor[0] + 6, this.floor[1] - 4), this.floor[0], this.floor[1])
     const e = spawnEnemy(this, q.type, x, y, q)
     if (side === 'T') {
@@ -255,7 +284,6 @@ export class World {
     if (info.kind === 'special') dmg *= this.b.specialMul
     if (info.kind === 'throw' || info.kind === 'fly') dmg *= this.b.throwMul
     if (e.burn > 0 && this.b.has.has('furnace')) dmg *= 1.35
-    if (p.rage) dmg *= 1.0
     let crit = info.crit
     if (direct && !crit) {
       if (p.critNext) {
@@ -291,7 +319,7 @@ export class World {
         this.sfx('shield')
         if (e.guardHits >= 4) this.breakGuard(e)
         else {
-          e.vx = -e.dir * -60
+          e.vx = -e.dir * 60 // the hit shoves the guard back behind its shield
           e.hp -= Math.max(1, Math.round(dmg))
           this.pop(e.x, e.y - e.def.h - 4, 'GUARD', '#ffd24a')
           if (direct) this.hitstop = Math.max(this.hitstop, 2)

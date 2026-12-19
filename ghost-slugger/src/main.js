@@ -95,6 +95,7 @@ let loaded = 0
 function drawLoading() {
   g.rect(0, 0, W, H, '#05040e')
   const k = names.length ? loaded / names.length : 1
+  if (g.img.logo_s) g.image('logo_s', W / 2 - 53, H / 2 - 50)
   g.rect(W / 2 - 60, H / 2, 120, 4, '#2a1c48')
   g.rect(W / 2 - 60, H / 2, Math.round(120 * k), 4, '#ff4a5a')
 }
@@ -107,7 +108,9 @@ const load = (n) =>
     loaded++
     if (!game.scene) drawLoading()
   })
-Promise.all(first.map(load))
+// the small logo is a few hundred bytes: get it on screen before everything else
+;(ASSETS.logo_s ? load('logo_s').catch(() => {}) : Promise.resolve())
+  .then(() => Promise.all(first.filter((n) => n !== 'logo_s').map(load)))
   .then(() => {
     start()
     // a few at a time, so the first stage arrives first

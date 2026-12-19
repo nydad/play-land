@@ -53,8 +53,8 @@ export const ENEMIES = {
     },
   },
   yeou: {
-    name: '금여우',
-    en: 'FOX',
+    name: '구미호',
+    en: 'GUMIHO',
     ai: 'ninja',
     hp: 36,
     speed: 96,
@@ -119,8 +119,8 @@ export const ENEMIES = {
     bash: { tell: 0.62, active: 0.28, rec: 0.6, dmg: 12, kb: 160, dash: 190 },
   },
   wolf: {
-    name: '푸른 늑대',
-    en: 'WOLF',
+    name: '흰 늑대',
+    en: 'WHITE WOLF',
     ai: 'wolf',
     hp: 62,
     speed: 92,
@@ -134,9 +134,9 @@ export const ENEMIES = {
   },
   // ---- bosses of stages 1, 3, 5 ----
   jangseung: {
-    name: '적면장승',
+    name: '천하대장군',
     en: 'JANGSEUNG',
-    title: 'RED TOTEM',
+    title: 'THE GENERAL',
     ai: 'jangseung',
     boss: true,
     hp: 900,
@@ -149,9 +149,9 @@ export const ENEMIES = {
     face: 'face_jangseung',
   },
   chasa: {
-    name: '청사 차사',
-    en: 'CHASA',
-    title: 'ROPE REAPER',
+    name: '강림차사',
+    en: 'GANGNIM',
+    title: 'RED ROPE',
     ai: 'chasa',
     boss: true,
     hp: 2100,
@@ -180,9 +180,9 @@ export const ENEMIES = {
   },
   // ---- bosses ----
   dueok: {
-    name: '두억',
-    en: 'DUEOK',
-    title: 'GOBLIN WRESTLER',
+    name: '두억시니',
+    en: 'DUEOKSINI',
+    title: 'CLEANUP HITTER',
     ai: 'dueok',
     boss: true,
     hp: 1450,
@@ -197,7 +197,7 @@ export const ENEMIES = {
   wolha: {
     name: '월하',
     en: 'WOLHA',
-    title: 'MOON WARDEN',
+    title: 'FAN DANCER',
     ai: 'wolha',
     boss: true,
     hp: 2500,
@@ -236,9 +236,9 @@ export const STAGE_SCALE = [
 ]
 // Elite affixes (modern roguelite flavour): one per elite, two from GATE 2.
 export const AFFIXES = {
-  swift: { name: 'SWIFT', kr: '질풍', color: '#7dff9a' },
-  iron: { name: 'IRON', kr: '강철', color: '#ffd24a' },
-  burning: { name: 'BLAZE', kr: '화염', color: '#ff6a3d' },
-  ghost: { name: 'PHANTOM', kr: '유령', color: '#8fe8ff' },
-  vamp: { name: 'LEECH', kr: '흡혈', color: '#ff3f7a' },
+  swift: { name: 'SWIFT', kr: '날쌘', color: '#7dff9a' },
+  iron: { name: 'ARMORED', kr: '질긴', color: '#ffd24a' },
+  burning: { name: 'BLAZE', kr: '불붙은', color: '#ff6a3d' },
+  ghost: { name: 'PHANTOM', kr: '흐릿한', color: '#8fe8ff' },
+  vamp: { name: 'LEECH', kr: '피 빠는', color: '#ff3f7a' },
 }

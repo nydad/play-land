@@ -6,6 +6,7 @@ import { charmById, SCHOOLS, RARITY } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
 import { EVENTS } from '../data/events.js'
 import { CHARACTERS } from '../data/characters.js'
+import { coin } from '../view/coin.js'
 import * as flow from './flow.js'
 
 function backdrop(run, plate, dark = 0.7) {
@@ -15,9 +16,9 @@ function backdrop(run, plate, dark = 0.7) {
   g.alpha(1)
 }
 function wallet(run) {
-  g.spr('icon14:14', W - 60, 22)
+  coin(W - 58, 20, 12)
   g.text(String(run.coins), W - 50, 12, { f: 'l', c: C.gold })
-  g.text('LIFE ' + run.hp + '/' + run.build.maxHp, 12, 12, {
+  g.text('HP ' + run.hp + '/' + run.build.maxHp, 12, 12, {
     f: 'm',
     c: run.hp < run.build.maxHp * 0.4 ? C.red : C.cream,
   })
@@ -78,7 +79,7 @@ export class Shop {
     run.coins -= it.cost
     if (it.type === 'food') {
       const h = run.heal(it.heal)
-      this.msg = `국밥 한 그릇. 체력 +${h}.`
+      this.msg = `컵라면 하나. HP +${h}.`
     } else if (it.type === 'reroll') {
       run.rerolls++
       this.msg = '다시 뽑기 +1.'
@@ -94,7 +95,7 @@ export class Shop {
   }
   draw(game) {
     const run = this.run
-    backdrop(run, 'arcade', 0.75)
+    backdrop(run, 'market', 0.75)
     g.text('24H STORE', W / 2, 8, { f: 'xl', c: C.gold, align: 'center', ol: C.ink })
     wallet(run)
     this.rects = []
@@ -117,8 +118,8 @@ export class Shop {
         y = 200
       const sel = this.sel === i
       panel(x, y, 128, 30, { line: sel ? C.cream : C.line })
-      const name = it.type === 'food' ? 'GUKBAP' : 'REROLL TOKEN'
-      const sub = it.type === 'food' ? `체력 ${Math.round(it.heal * 100)}% 회복` : '부적 다시 뽑기 +1'
+      const name = it.type === 'food' ? 'CUP RAMYEON' : 'REROLL TOKEN'
+      const sub = it.type === 'food' ? `HP ${Math.round(it.heal * 100)}% 회복` : '부적 다시 뽑기 +1'
       g.text(name, x + 8, y + 4, { f: 'm', c: it.sold ? C.dim : sel ? C.gold : C.cream })
       g.text(sub, x + 8, y + 17, { f: 's', c: C.dim })
       g.text(it.sold ? 'SOLD' : String(it.cost), x + 120, y + 4, {
@@ -151,12 +152,12 @@ export class Rest {
     this.menu = new Menu([
       {
         label: 'REST',
-        sub: heal > 0 ? `한숨 잔다. 체력 +${heal}` : '체력은 가득하다. 그래도 잔다.',
+        sub: heal > 0 ? `한숨 잔다. HP +${heal}` : '체력은 가득하다. 그래도 잔다.',
         action: () => this.rest(),
       },
       {
         label: 'TRAIN',
-        sub: '부적 하나를 단련한다. LV +1',
+        sub: '부적 하나 LV +1',
         disabled: !run.charms.some((c) => c.lv < 4),
         action: () => this.train(),
       },
@@ -168,7 +169,7 @@ export class Rest {
   }
   rest() {
     const h = this.run.heal(0.35)
-    this.msg = h > 0 ? `체력 +${h}` : '푹 잤다.'
+    this.msg = h > 0 ? `HP +${h}` : '푹 잤다.'
     this.mode = 'done'
     this.game.sfx('heal')
   }
@@ -200,31 +201,65 @@ export class Rest {
   }
   draw(game) {
     const run = this.run
-    backdrop(run, 'temple', 0.65)
+    // a quiet rooftop: the water tank, the city, Namsan. She sits on her heels by a can fire,
+    // in front of the rail; the menu stands on the right.
+    backdrop(run, 'north0', 0.5)
     wallet(run)
+    g.text(run.clock(), 12, 26, { f: 'm', c: C.dim })
     g.text('REST STOP', W / 2, 30, { f: 'xl', c: C.green, align: 'center', ol: C.ink })
-    g.text('잠깐 숨 돌리는 곳.', W / 2, 50, { f: 'm', c: C.dim, align: 'center' })
+    canFire(186, 236, Math.floor(this.t * 6) % 3)
     const ch = CHARACTERS[run.char]
-    g.spr(ch.sheet + ':15', W / 2 - 14, 162)
-    // little campfire
-    for (let i = 0; i < 6; i++)
-      g.rect(
-        W / 2 + 30 + (Math.random() - 0.5) * 10,
-        150 - Math.random() * 14,
-        2,
-        3,
-        Math.random() < 0.5 ? '#ff6a3d' : '#ffcf3f'
-      )
-    g.rect(W / 2 + 24, 150, 12, 2, '#6a3a20')
-    panel(W / 2 - 130, 164, 260, 70)
+    g.spr(ch.sheet + ':8', 128, 238)
+    panel(252, 116, 214, 116)
     if (this.mode === 'choose')
-      this.menu.draw(W / 2 - 120, 172, { f: 'l', lh: 18, w: 240, subX: W / 2 - 120, subY: 214, subW: 240 })
-    else if (this.mode === 'train') this.tmenu.draw(W / 2 - 120, 170, { f: 'm', lh: 13, w: 240 })
+      this.menu.draw(262, 126, { f: 'l', lh: 18, w: 194, subX: 262, subY: 172, subW: 194 })
+    else if (this.mode === 'train') this.tmenu.draw(262, 124, { f: 'm', lh: 13, w: 194 })
     else {
-      g.text(this.msg, W / 2, 186, { f: 'l', c: C.cream, align: 'center' })
+      g.text(this.msg, 359, 164, { f: 'l', c: C.cream, align: 'center' })
       hints(game, [['ok', 'CONTINUE']])
     }
   }
+}
+// A fire in an oil drum, three fixed flame frames (tongue offset, height) so it flickers
+// without noise; the glow is drawn first so the drum and the sitter catch it.
+const FLAMES = [
+  [
+    [-4, 9],
+    [0, 14],
+    [4, 10],
+  ],
+  [
+    [-4, 12],
+    [0, 10],
+    [4, 13],
+  ],
+  [
+    [-3, 10],
+    [1, 15],
+    [4, 8],
+  ],
+]
+function canFire(x, y, f) {
+  g.alpha(0.16)
+  g.ellipse(x, y - 18, 34, 20, '#ff8a3d')
+  g.ellipse(x, y, 40, 6, '#ff8a3d')
+  g.alpha(1)
+  for (const [ox, h] of FLAMES[f]) {
+    for (let i = 0; i < h; i++) {
+      const k = 1 - i / h
+      const w = Math.max(1, Math.round(3.5 * k))
+      g.rect(x + ox - w, y - 17 - i, w * 2, 1, i > h * 0.7 ? '#ff4a2a' : '#ff8a3d')
+      if (i < h * 0.55 && w > 1) g.rect(x + ox - w + 1, y - 17 - i, w * 2 - 2, 1, '#ffcf3f')
+    }
+  }
+  g.rect(x - 4, y - 18, 8, 2, '#fff0b0')
+  g.rect(x - 9, y - 17, 18, 17, '#05040e')
+  g.rect(x - 8, y - 16, 16, 16, '#4a4250')
+  g.rect(x - 8, y - 16, 16, 2, '#7a7088')
+  g.rect(x - 8, y - 9, 16, 1, '#2e2836')
+  g.rect(x - 8, y - 4, 16, 1, '#2e2836')
+  g.rect(x - 6, y - 14, 2, 13, '#8a5a3a')
+  g.rect(x + 3, y - 12, 3, 2, '#8a4a2a')
 }
 
 // ---------------- ??? ----------------
@@ -267,7 +302,7 @@ export class EventScene {
   }
   draw(game) {
     const run = this.run
-    backdrop(run, null, 0.72)
+    backdrop(run, this.ev.plate, 0.72)
     wallet(run)
     g.text('???', W / 2, 30, { f: 'l', c: C.violet, align: 'center' })
     g.text(this.ev.en, W / 2, 46, { f: 'xl', c: C.cream, align: 'center', ol: C.ink })

@@ -30,8 +30,15 @@ export function bolt(w, x, y, dmg) {
   for (const e of w.enemies) {
     if (e.dead) continue
     if (Math.abs(e.x - x) < 16 + e.def.w && Math.abs(e.y - y) < 12) {
-      w.hit(e, { dmg, kind: 'proc', proc: true, dir: Math.sign(e.x - x) || 1, stun: 0.4, color: '#ffe14d' })
-      zapped(w, e)
+      w.hit(e, {
+        dmg,
+        kind: 'proc',
+        proc: true,
+        dir: Math.sign(e.x - x) || 1,
+        stun: 0.4,
+        color: '#ffe14d',
+        zap: true,
+      })
     }
   }
 }
@@ -61,13 +68,14 @@ export function chain(w, from, dmg, jumps) {
       dir: Math.sign(next.x - cur.x) || 1,
       stun: 0.3,
       color: '#ffe14d',
+      zap: true,
     })
-    zapped(w, next)
     cur = next
   }
   if (hit.size > 1) w.sfx('zap')
 }
-function zapped(w, e) {
+// FLASHFIRE: any thunder hit (bolt, chain, VOLT BAT, FLASH STEP, LIGHTNING ROD) sets off a burning target
+export function zapped(w, e) {
   if (has(w, 'plasma') && e.burn > 0 && !e.plasmaCd) {
     e.plasmaCd = 0.8
     explode(w, e.x, e.y, 34, 40, '#ff9a3d', { skip: null })
@@ -171,7 +179,6 @@ export function tick(w, dt) {
         color: '#ff8a3d',
         burnTick: true,
       })
-      if (e.st === 'hurt') e.st = 'move'
       if (has(w, 'wildfire') && w.fxr.chance(0.35)) {
         const o = w.nearest(e.x, e.y, new Set([e]), 40)
         if (o && !(o.burn > 0)) burn(w, o, e.burnDps, 2.5)
@@ -187,7 +194,6 @@ export function tick(w, dt) {
     }
   }
 }
-export function onSwing(w, a) {}
 export function onHit(w, e, info) {
   const p = w.player
   if (info.kind === 'bat' || info.kind === 'air') {
@@ -197,7 +203,7 @@ export function onHit(w, e, info) {
       if (p.voltN >= 4) {
         p.voltN = 0
         chain(w, e, val(w, 'thunder_bat'), 3)
-        w.hit(e, { dmg: val(w, 'thunder_bat') * 0.5, kind: 'proc', proc: true, color: '#ffe14d' })
+        w.hit(e, { dmg: val(w, 'thunder_bat') * 0.5, kind: 'proc', proc: true, color: '#ffe14d', zap: true })
       }
     }
     if (has(w, 'soul_bat') && w.rng.chance(0.3)) wisp(w, p.x, p.y, 40, val(w, 'soul_bat'))
@@ -231,6 +237,7 @@ export function onHurt(w, dmg, src) {
         dir: Math.sign(e.x - p.x) || 1,
         stun: 0.5,
         color: '#ffe14d',
+        zap: true,
       })
     }
     if (set.size) w.sfx('zap')
@@ -265,7 +272,14 @@ export function dodgeTick(w, p) {
       if (Math.abs(e.x - p.x) < e.def.w + 10 && Math.abs(e.y - p.y) < 12) {
         p.flashSet.add(e)
         w.addFx({ type: 'bolt', x: e.x, y: e.y, life: 0.2, color: '#ffe14d', sky: true })
-        w.hit(e, { dmg: val(w, 'thunder_dodge'), kind: 'proc', proc: true, stun: 0.5, color: '#ffe14d' })
+        w.hit(e, {
+          dmg: val(w, 'thunder_dodge'),
+          kind: 'proc',
+          proc: true,
+          stun: 0.5,
+          color: '#ffe14d',
+          zap: true,
+        })
         w.sfx('zap')
       }
     }
@@ -325,7 +339,6 @@ export function kunai(w, p) {
       color: '#c47bff',
     })
 }
-export function onSpecial(w) {}
 export function tiger(w, p) {
   const n = has(w, 'soul_special') ? 2 : 1
   w.hazards.push({
@@ -351,7 +364,7 @@ export function tigerHit(w, h, e) {
     kind: 'special',
     dir: h.dir,
     launch: [220, 270],
-    hs: 4,
+    hs: 6,
     breaks: true,
     combo: true,
     proc: true,
@@ -400,7 +413,7 @@ export function reflect(w, s, p, perfect, a) {
     size: 10,
   })
   if (perfect) w.pop(s.x, s.y - 50, 'JUST HIT', '#ffe14d')
-  if (has(w, 'guardian')) s.dmg = Math.round(s.dmg * 1.0)
+  if (has(w, 'guardian')) s.dmg = Math.round(s.dmg * 1.5)
 }
 // a batted/thrown enemy slams into another
 export function flyHit(w, flyer, victim) {
@@ -426,10 +439,13 @@ export function flyHit(w, flyer, victim) {
   flyer.fly.count = n
   if (n >= 2) {
     w.stats.strike++
-    w.pop(victim.x, victim.y - 70, n >= 3 ? 'STRIKE!!' : 'DOUBLE!', '#ffcf3f', { big: n >= 3 })
+    const call = n >= 4 ? 'GRAND SLAM!!' : n >= 3 ? 'TRIPLE!' : 'DOUBLE!'
+    w.pop(victim.x, victim.y - 70, call, '#ffcf3f', { big: n >= 3 })
     w.score(250 * n, true)
   }
+  // LINE DRIVE: the body keeps going, a little faster with every one it goes through
   if (!has(w, 'gale')) flyer.vx *= 0.55
+  else flyer.vx = Math.sign(flyer.vx) * Math.min(640, Math.abs(flyer.vx) * 1.15)
   if (has(w, 'fire_swing') && flyer.fly.by !== 'blast') {
     explode(w, victim.x, victim.y, 36, val(w, 'fire_swing'), '#ff6a3d', { burn: has(w, 'wildfire') ? 6 : 0 })
   }

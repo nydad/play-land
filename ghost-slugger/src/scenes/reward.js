@@ -1,4 +1,4 @@
-// Card picks after a room, and the tally after a boss.
+// Card picks after a fight, and the tally after a boss.
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas } from '../core/util.js'
 import { drawCard, hitRect, hints, panel, C } from '../view/ui.js'
@@ -95,8 +95,8 @@ export class Reward {
       this.step === 'relic'
         ? this.kind === 'boss'
           ? '보스의 전리품. 하나만.'
-          : '강적이 떨군 것. 하나만.'
-        : '같은 자리의 부적은 교체된다. 같은 부적은 레벨업.'
+          : '센 놈이 떨군 것. 하나만.'
+        : '같은 SLOT이면 바뀌고, 같은 부적이면 LV UP.'
     g.text(sub, W / 2, 34, { f: 'm', c: C.dim, align: 'center' })
     const n = this.cards.length
     const cw = 136,
@@ -190,7 +190,7 @@ export class StageClear {
       g.text('TOTAL', 120, 176, { f: 'l', c: C.red })
       g.text(commas(this.total), W - 120, 176, { f: 'l', c: C.gold, align: 'right' })
       g.text('SCORE ' + pad(run.score, 8), W / 2, 202, { f: 'm', c: C.cream, align: 'center' })
-      if (this.healed) g.text('LIFE +' + this.healed, W / 2, 216, { f: 'm', c: C.green, align: 'center' })
+      if (this.healed) g.text('HP +' + this.healed, W / 2, 216, { f: 'm', c: C.green, align: 'center' })
       if (run.unlockedNow && this.t > 2) {
         if (Math.floor(this.t * 3) % 2)
           g.text('NEW SLUGGER: TAEJIN', W / 2, 232, { f: 'l', c: C.cyan, align: 'center' })

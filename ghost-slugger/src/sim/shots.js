@@ -33,7 +33,10 @@ export function updateShots(w, edt, dt) {
     s.x += s.vx * step
     s.y += s.vy * step
     s.z += (s.vz || 0) * step
-    if (s.y < w.floor[0] - 4 || s.y > w.floor[1] + 4) s.vy = -s.vy * 0.5
+    if (s.y < w.floor[0] - 4 || s.y > w.floor[1] + 4) {
+      s.vy = -s.vy * 0.5
+      s.y = Math.max(w.floor[0] - 4, Math.min(w.floor[1] + 4, s.y))
+    }
     if (s.z < 4 && s.grav) s.gone = true
     if (s.x < -40 || s.x > W + 40) {
       s.gone = true
@@ -72,7 +75,7 @@ export function updateShots(w, edt, dt) {
         }
       }
     } else {
-      if (Math.abs(p.x - s.x) < 8 + s.r && Math.abs(p.y - s.y) < 9 && s.z >= p.z - 6 && s.z <= p.z + 62) {
+      if (Math.abs(p.x - s.x) < 8 + s.r && Math.abs(p.y - s.y) < 9 && s.z >= p.z + 2 && s.z <= p.z + 62) {
         const landed = w.hurt(s.dmg, s.from, { shot: true, dir: Math.sign(s.vx) || 1, kb: 90 })
         if (landed) s.gone = true
         if (landed) w.addFx({ type: 'burst', x: s.x, y: s.y, z: s.z, r: 10, life: 0.2, color: s.color })
@@ -170,7 +173,7 @@ export function updateHazards(w, dt) {
           w.shake = Math.max(w.shake, 3)
         }
         if (h.fired && !h.hit && h.t < h.warn + 0.22) {
-          if (Math.abs(p.x - h.x) < h.r && Math.abs(p.y - h.y) < h.r * 0.5 + 4) {
+          if (((p.x - h.x) / h.r) ** 2 + ((p.y - h.y) / (h.r * 0.42)) ** 2 < 1) {
             if (w.hurt(h.dmg, h.from, { dir: Math.sign(p.x - h.x) || 1, kb: 90 })) h.hit = true
           }
         }
@@ -182,7 +185,7 @@ export function updateHazards(w, dt) {
           h.fired = true
           w.shake = Math.max(w.shake, 8)
           w.sfx('stomp')
-          if (Math.abs(p.x - h.x) < h.r && Math.abs(p.y - h.y) < h.r * 0.45 + 4 && p.z < 20)
+          if (((p.x - h.x) / h.r) ** 2 + ((p.y - h.y) / (h.r * 0.42)) ** 2 < 1 && p.z < 20)
             w.hurt(h.dmg, h.from, { dir: Math.sign(p.x - h.x) || 1, kb: 160, down: true })
           h.life = h.t + 0.2
         }
@@ -221,10 +224,13 @@ export function updateHazards(w, dt) {
           (p.x - h.x) * h.dir > 0
         ) {
           h.caught = true
-          w.hurt(Math.round(h.dmg * 0.5), h.from, { dir: -h.dir, kb: 0 })
-          p.st = 'hurt'
-          p.t = -0.4
-          p.pulled = h
+          // only a clean catch reels you in: a block, a knockdown or a death keeps its own state
+          const r = w.hurt(Math.round(h.dmg * 0.5), h.from, { dir: -h.dir, kb: 0 })
+          if (r === true && !p.dying && p.st === 'hurt') {
+            p.t = -0.4
+            p.z = 0
+            p.pulled = h
+          }
         } else if (
           !h.caught &&
           p.st === 'dodge' &&

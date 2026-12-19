@@ -2,19 +2,21 @@
 import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp } from '../core/util.js'
 import { AFFIXES } from '../data/enemies.js'
+import { coin } from './coin.js'
 
 const INK = '#05040e'
 const r = Math.random
 
 export function drawWorld(w, o = {}) {
   const ctx = g.ctx
-  const shake = o.shake === false ? 0 : w.shake
-  const sx = shake ? Math.round((r() - 0.5) * shake * ZOOM) : 0,
-    sy = shake ? Math.round((r() - 0.5) * shake * 0.6 * ZOOM) : 0
+  // the sim decides the shake offset once per frame (see World.kick); here it is only scaled
+  const on = o.shake !== false
+  const sx = on ? Math.round((w.sx || 0) * ZOOM * 0.5) : 0,
+    sy = on ? Math.round((w.sy || 0) * ZOOM * 0.5) : 0
   ctx.save()
   ctx.translate(sx, sy)
   g.camera(w.cam)
-  if (!g.plate(w.room.plate)) g.rect(0, 0, W, H, '#140c26')
+  if (!g.plate(w.plate || w.room.plate)) g.rect(0, 0, W, H, '#140c26')
   // a soft dark band where the floor meets the back so sprites read
   g.alpha(0.18)
   g.rect(0, w.floor[0] - 8, W, 4, INK)
@@ -24,6 +26,7 @@ export function drawWorld(w, o = {}) {
     g.rect(0, 0, W, H, '#1a3a6a')
     g.alpha(1)
   }
+  drawDecor(w)
   drawGroundHazards(w)
   // shadows
   for (const k of w.props) g.ellipse(k.x, k.y + 1, 11, 3, 'rgba(5,4,14,0.5)')
@@ -42,18 +45,51 @@ export function drawWorld(w, o = {}) {
     if (h.kind === 'tiger' || h.kind === 'decoy' || h.kind === 'scrap')
       list.push([h.y + 0.2, () => drawHazardActor(w, h)])
   list.push([p.y + 0.1, () => drawPlayer(w, p)])
+  // shots and after-images take their place in depth like everything else on the floor
+  for (const s of w.shots) list.push([s.y + 0.05, () => drawShot(s)])
+  for (const f of w.fx) if (f.type === 'after') list.push([f.y - 0.05, () => drawAfter(f)])
   list.sort((a, b) => a[0] - b[0])
   for (const [, fn] of list) fn()
-  for (const s of w.shots) drawShot(s)
   drawFx(w)
   g.camera(null)
   ctx.restore()
   drawOffscreen(w)
-  if (w.flash > 0) {
+  drawGo(w)
+  if (w.trans) {
+    const t = w.trans.t
+    g.ditherFade(t < 0.3 ? t / 0.3 : Math.max(0, 1 - (t - 0.3) / 0.32))
+  }
+  if (w.flash > 0 && w.flashColor === '#ff3040') {
+    // getting hit reddens the edges of the screen, not the fight in the middle
+    const a = Math.min(0.7, w.flash * 1.2)
+    for (let i = 0; i < 6; i++) {
+      g.alpha(a * (1 - i / 6))
+      const d = i * 5
+      g.rect(0, d, W, 5, w.flashColor)
+      g.rect(0, H - d - 5, W, 5, w.flashColor)
+      g.rect(d, 0, 5, H, w.flashColor)
+      g.rect(W - d - 5, 0, 5, H, w.flashColor)
+    }
+    g.alpha(1)
+  } else if (w.flash > 0) {
     g.alpha(Math.min(0.55, w.flash * 0.6))
     g.rect(0, 0, W, H, w.flashColor)
     g.alpha(1)
   }
+}
+
+// GO and a fat arrow on the right while the way on is open.
+function drawGo(w) {
+  if (w.phase !== 'go' || w.trans || w.phaseT < 0.4) return
+  if ((w.phaseT - 0.4) % 0.6 > 0.42) return
+  const x = W - 96,
+    y = 104
+  g.text('GO', x, y - 14, { f: 'l', s: 2, c: '#ffcf3f', ol: INK })
+  const ax = x + 58 + (Math.floor(w.phaseT * 8) % 2)
+  for (let i = 0; i < 12; i++) g.rect(ax + i, y - 12 + i, 1, (12 - i) * 2, INK)
+  for (let i = 0; i < 10; i++) g.rect(ax + 1 + i, y - 10 + i, 1, (10 - i) * 2, '#ffcf3f')
+  g.rect(ax - 12, y - 4, 13, 8, INK)
+  g.rect(ax - 11, y - 3, 13, 6, '#ffcf3f')
 }
 
 // Arrows on the screen edge for anyone outside the view: red while they wind up.
@@ -80,6 +116,109 @@ function drawOffscreen(w) {
     for (let i = 0; i < 5; i++) g.rect(x + d * i, y - (4 - i), 1, (4 - i) * 2 + 1, INK)
     for (let i = 0; i < 4; i++) g.rect(x + d * (i + 1), y - (3 - i), 1, (3 - i) * 2 + 1, col)
     g.alpha(1)
+  }
+}
+
+// ---------------- floor dressing ----------------
+// Every plate is painted with the same empty wet pavement; each stage scatters its own litter
+// on it so the floors stop reading as one texture. Seeded by the room, so it never flickers.
+const decorCache = new WeakMap()
+function decorFor(w) {
+  let d = decorCache.get(w)
+  if (d) return d
+  let s = (w.room.seed ^ 0x5bd1e995) >>> 0
+  const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296
+  const [top, bot] = w.floor
+  const at = () => ({ x: 8 + rnd() * (W - 16), y: top + 6 + rnd() * (bot - top - 8) })
+  d = []
+  const st = w.room.stage
+  const n = (k) => Math.round(k * (0.7 + rnd() * 0.6))
+  if (st === 0) {
+    d.push({ k: 'manhole', ...at() })
+    for (let i = 0; i < n(7); i++) d.push({ k: 'cap', ...at(), c: rnd() < 0.5 ? '#3f8a4a' : '#b8b8c8' })
+    for (let i = 0; i < n(5); i++) d.push({ k: 'paper', ...at(), r: rnd() })
+  } else if (st === 1) {
+    for (let i = 0; i < n(8); i++) d.push({ k: 'ticket', ...at(), r: rnd() })
+    for (let i = 0; i < n(5); i++) d.push({ k: 'token', ...at() })
+  } else if (st === 2) {
+    d.push({ k: 'tactile', y: top + 3 })
+    for (let i = 0; i < n(4); i++) d.push({ k: 'paper', ...at(), r: rnd() })
+  } else if (st === 3) {
+    for (let i = 0; i < n(26); i++) d.push({ k: 'petal', ...at(), r: rnd() })
+  } else if (st === 4) {
+    for (let i = 0; i < 3; i++) d.push({ k: 'groove', y: top + 10 + ((bot - top - 14) * (i + 0.5)) / 3 })
+    for (let i = 0; i < n(3); i++) d.push({ k: 'puddle', ...at(), c: '#6ab8ff' })
+  } else {
+    for (let i = 0; i < n(3); i++) d.push({ k: 'puddle', ...at(), c: '#ff3a4a' })
+    for (let i = 0; i < n(10); i++) d.push({ k: 'leaf', ...at(), r: rnd() })
+  }
+  decorCache.set(w, d)
+  return d
+}
+function drawDecor(w) {
+  for (const o of decorFor(w)) {
+    const x = Math.round(o.x),
+      y = Math.round(o.y)
+    switch (o.k) {
+      case 'manhole':
+        g.alpha(0.55)
+        g.ellipse(x, y, 13, 4, '#0c0a18')
+        g.ring(x, y, 13, 4, '#5a5470')
+        g.line(x - 8, y, x + 8, y, '#3a3450')
+        g.alpha(1)
+        break
+      case 'cap':
+        g.alpha(0.8)
+        g.rect(x, y, 2, 1, o.c)
+        g.alpha(1)
+        break
+      case 'paper':
+        g.alpha(0.35)
+        g.rect(x, y, o.r < 0.5 ? 4 : 3, o.r < 0.5 ? 2 : 3, '#d8d0e8')
+        g.alpha(1)
+        break
+      case 'ticket':
+        g.alpha(0.6)
+        g.rect(x, y, 4, 2, o.r < 0.6 ? '#ff6ab0' : '#ffe14d')
+        g.alpha(1)
+        break
+      case 'token':
+        g.alpha(0.8)
+        g.ellipse(x, y, 1.5, 1, '#e8b040')
+        g.alpha(1)
+        break
+      case 'tactile':
+        g.alpha(0.5)
+        g.rect(0, o.y, W, 4, '#c8a020')
+        g.alpha(0.45)
+        for (let xx = 2; xx < W; xx += 4) g.rect(xx, o.y + 1, 2, 2, '#ffe060')
+        g.alpha(1)
+        break
+      case 'petal':
+        g.alpha(0.75)
+        g.rect(x, y, o.r < 0.5 ? 2 : 1, 1, o.r < 0.7 ? '#ffb0d0' : '#ffe0ee')
+        g.alpha(1)
+        break
+      case 'groove':
+        g.alpha(0.3)
+        g.rect(0, o.y, W, 1, '#05040e')
+        g.alpha(0.12)
+        g.rect(0, o.y + 1, W, 1, '#a0b0ff')
+        g.alpha(1)
+        break
+      case 'puddle':
+        g.alpha(0.16)
+        g.ellipse(x, y, 16, 3, o.c)
+        g.alpha(0.3)
+        g.rect(x - 6, y - 1, 7, 1, '#ffffff')
+        g.alpha(1)
+        break
+      case 'leaf':
+        g.alpha(0.6)
+        g.rect(x, y, 2, 1, o.r < 0.5 ? '#8a2a20' : '#5a1a18')
+        g.alpha(1)
+        break
+    }
   }
 }
 
@@ -130,10 +269,11 @@ function drawEnemy(w, e) {
   }
   const key = enemyKey(e)
   const x = e.x,
-    y = e.y - e.z
+    y = e.y - e.z - (e.bob || 0) / 1.5
   const sc = e.scale || 1
-  const flash = e.flash > 0 ? 1 : 0
-  const o = { flip: e.dir < 0, scale: sc, flash, flashColor: '#ffffff' }
+  const flash = e.flash > 0 && w.frames - (e.flashF ?? -9) < 2 ? 0.7 : 0
+  const o = { flip: e.dir < 0, scale: sc, flash, flashColor: e.flashC || '#ffffff' }
+  if (e.landT > 0) o.squash = 0.86
   if (e.def.boss && e.dead) {
     o.flash = Math.floor(e.t * 16) % 2 ? 0.8 : 0
     o.flashColor = '#ff4a5a'
@@ -143,6 +283,13 @@ function drawEnemy(w, e) {
   if (e.def.boss && e.st === 'stagger') {
     o.flash = Math.floor(e.t * 12) % 2 ? 0.45 : 0
     o.flashColor = '#ffe14d'
+    o.squash = 0.93
+  }
+  // the victim shudders in place while the freeze holds
+  if (w.hitstop > 0 && e.flash > 0) o.ox = (o.ox || 0) + (w.hitstop % 2 ? 1 : -1) * (w.hitstop > 6 ? 2 : 1)
+  if (e.flinch > 0 && !e.dead) {
+    o.squash = (o.squash || 1) * (e.flinch > 0.08 ? 0.94 : 0.97)
+    o.ox = (o.ox || 0) + Math.round((e.flinchDir || 1) * (e.flinch > 0.08 ? 2 : 1))
   }
   // telegraph: pulsing red rim on every wind-up
   const telling = e.st === 'tell' || (e.def.boss && e.st === 'mv' && e.frame === e.def.sprite[2])
@@ -169,35 +316,68 @@ function drawEnemy(w, e) {
   }
   if (e.burn > 0 && !e.dead && r() < 0.5)
     g.rect(x + (r() - 0.5) * 16, y - r() * e.def.h, 2, 2, r() < 0.5 ? '#ff6a3d' : '#ffcf3f')
-  if (e.st === 'grabbed' || (e.stun > 0.5 && e.st === 'hurt' && e.guardBroken)) {
+  const dizzy =
+    (e.def.boss && e.st === 'stagger' && !e.dead) ||
+    e.st === 'grabbed' ||
+    (e.stun > 0.5 && e.st === 'hurt' && e.guardBroken)
+  if (dizzy) {
+    // three baseballs circling the head
+    const top = y - e.def.h * sc - 6
+    const rad = 10 * sc
     for (let i = 0; i < 3; i++) {
-      const a = w.time * 6 + (i * Math.PI * 2) / 3
-      g.rect(x + Math.cos(a) * 10, y - e.def.h - 4 + Math.sin(a) * 3, 2, 2, '#ffe14d')
+      const a = w.time * 7 + (i * Math.PI * 2) / 3
+      const bx = x + Math.cos(a) * rad,
+        by = top + Math.sin(a) * rad * 0.35
+      g.rect(bx - 1.5, by - 1.5, 3, 3, '#05040e')
+      g.rect(bx - 1, by - 1, 2, 2, '#fff6e0')
+      g.rect(bx, by - 1, 1, 1, '#ff4a5a')
     }
   }
 }
 
 function drawProp(k) {
   const x = Math.round(k.x),
-    y = Math.round(k.y)
+    y = Math.round(k.y - (k.z || 0))
   if (k.kind === 'box') {
-    g.rect(x - 10, y - 16, 20, 16, '#7a4a26')
-    g.rect(x - 10, y - 16, 20, 2, '#c98a4a')
-    g.rect(x - 1, y - 16, 2, 16, '#c98a4a')
+    // a slatted wooden crate with a cross brace
+    g.rect(x - 10, y - 16, 20, 16, '#5a3418')
+    g.rect(x - 8, y - 14, 16, 12, '#8a5a2e')
+    g.rect(x - 8, y - 10, 16, 1, '#6a4220')
+    g.rect(x - 8, y - 6, 16, 1, '#6a4220')
+    g.line(x - 7, y - 3, x + 7, y - 13, '#b07a40', 2)
+    g.rect(x - 10, y - 16, 20, 1, '#c98a4a')
     g.box(x - 11, y - 17, 22, 18, INK)
-  } else {
-    g.rect(x - 8, y - 20, 16, 20, '#a82a2a')
-    g.rect(x - 8, y - 15, 16, 2, '#e8c050')
-    g.rect(x - 8, y - 6, 16, 2, '#e8c050')
-    g.rect(x - 5, y - 20, 3, 20, '#d84a3a')
-    g.box(x - 9, y - 21, 18, 22, INK)
+    return
   }
+  // an oil drum; batted, it tumbles end over end
+  if (k.fly && Math.floor(Math.abs(k.spin || 0)) % 2) {
+    g.rect(x - 10, y - 16, 20, 14, '#a82a2a')
+    g.rect(x - 10, y - 16, 20, 3, '#6e1a1e')
+    g.rect(x - 10, y - 10, 20, 2, '#e0524a')
+    g.rect(x - 5, y - 16, 2, 14, '#5a1418')
+    g.rect(x + 3, y - 16, 2, 14, '#5a1418')
+    g.ellipse(x + 10 * Math.sign(k.fly.vx), y - 9, 2, 7, '#c43a34')
+    g.box(x - 11, y - 17, 22, 16, INK)
+    return
+  }
+  g.rect(x - 8, y - 20, 16, 20, '#a82a2a')
+  g.rect(x - 8, y - 20, 3, 20, '#6e1a1e')
+  g.rect(x - 4, y - 20, 2, 20, '#e0524a')
+  g.rect(x + 6, y - 20, 2, 20, '#741c20')
+  g.rect(x - 8, y - 14, 16, 2, '#5a1418')
+  g.rect(x - 8, y - 15, 16, 1, '#d84a3a')
+  g.rect(x - 8, y - 7, 16, 2, '#5a1418')
+  g.rect(x - 8, y - 8, 16, 1, '#d84a3a')
+  g.box(x - 9, y - 21, 18, 22, INK)
+  g.ellipse(x, y - 20, 8, 2, '#c43a34')
+  g.ellipse(x, y - 20, 5, 1, '#4a1014')
 }
-const PICK = { coins: 'icon21:14', rice: 'icon21:12', soda: 'icon21:13', chicken: 'icon39:12' }
+const PICK = { rice: 'icon21:12', soda: 'icon21:13', chicken: 'pick:feast' }
 function drawPickup(w, k) {
   const bob = k.z > 0 ? 0 : Math.round(Math.sin(w.time * 5 + k.x) * 1.5)
-  const blink = k.t > 8 && Math.floor(k.t * 10) % 2
+  const blink = k.kind === 'coins' && k.t > 10 && Math.floor(k.t * 10) % 2
   if (blink) return
+  if (k.kind === 'coins') return coin(k.x, k.y - k.z - 6 + bob, 8, { world: true })
   g.spr(PICK[k.kind], k.x, k.y - k.z - 2 + bob)
 }
 
@@ -210,7 +390,7 @@ function drawGroundHazards(w) {
         const x0 = h.dir > 0 ? h.x : h.x - h.len,
           x1 = h.dir > 0 ? h.x + h.len : h.x
         g.alpha(0.18 + 0.25 * k)
-        g.rect(x0, h.y - 7, x1 - x0, 14, '#ff2a3a')
+        g.rect(x0, h.y - 12, x1 - x0, 24, '#ff2a3a')
         g.alpha(1)
         const step = 14
         const off = Math.floor(w.time * 80) % step
@@ -350,6 +530,11 @@ function drawShot(s) {
 }
 
 // ---------------- effects ----------------
+function drawAfter(f) {
+  g.alpha(0.45 * (1 - f.t / f.life))
+  g.spr(f.frame, f.x, f.y - (f.z || 0), { flip: f.dir < 0, sil: f.color, scale: f.scale })
+  g.alpha(1)
+}
 function drawFx(w) {
   for (const f of w.fx) {
     const k = f.t / f.life
@@ -357,19 +542,28 @@ function drawFx(w) {
       y = f.y - (f.z || 0)
     switch (f.type) {
       case 'spark': {
-        const n = 6
-        const len = (f.size || 8) * (0.6 + k)
-        for (let i = 0; i < n; i++) {
-          const a = (i / n) * Math.PI * 2 + (f.dir || 0)
-          g.line(
-            x + Math.cos(a) * len * 0.3,
-            y + Math.sin(a) * len * 0.3,
-            x + Math.cos(a) * len,
-            y + Math.sin(a) * len * 0.7,
-            f.color
-          )
+        // impact star first (big, sharp, gone fast), then streaks flying off along the hit
+        const sz = f.size || 8
+        if (k < 0.45) {
+          const r = sz * (1.15 - k * 0.9)
+          const rot = (f.dir || 1) > 0 ? 0.2 : -0.2
+          g.star(x, y, r, r * 0.36, 8, rot, f.color)
+          g.star(x, y, r * 0.55, r * 0.22, 4, rot + 0.4, '#ffffff')
         }
-        if (k < 0.4) g.ellipse(x, y, 4, 4, '#ffffff')
+        if (k > 0.2) {
+          const len = sz * (0.5 + k * 1.1),
+            d = f.dir || 1
+          for (let i = 0; i < 4; i++) {
+            const a = (i - 1.5) * 0.55 + (d > 0 ? 0 : Math.PI)
+            g.line(
+              x + Math.cos(a) * len * 0.55,
+              y + Math.sin(a) * len * 0.4,
+              x + Math.cos(a) * len,
+              y + Math.sin(a) * len * 0.7,
+              f.color
+            )
+          }
+        }
         break
       }
       case 'num': {
@@ -424,12 +618,13 @@ function drawFx(w) {
         g.alpha(1)
         break
       case 'smear': {
-        const big = f.big
-        const rr = big ? 30 : 24
-        const c = f.color
-        g.alpha(1 - k * 0.6)
-        g.arc(x + f.dir * 6, y, rr, -1.6, 1.0, c, big ? 5 : 3, f.dir)
-        g.arc(x + f.dir * 6, y, rr - 4, -1.3, 0.8, '#ffffff', 2, f.dir)
+        // each swing has its own arc: j1 high-to-mid, j2 back up, j3 low-to-high, charges flat and wide
+        if (f.delay && f.t < f.delay) break
+        const kk = f.delay ? (f.t - f.delay) / (f.life - f.delay) : k
+        const rr = f.r || 24
+        g.alpha((1 - kk * 0.6) * (f.fade ?? 1))
+        g.arc(x + f.dir * 6, y, rr, f.a0 ?? -1.6, f.a1 ?? 1.0, f.color, f.th ?? 3, f.dir)
+        g.arc(x + f.dir * 6, y, rr - 4, (f.a0 ?? -1.6) * 0.85, (f.a1 ?? 1.0) * 0.85, '#ffffff', 2, f.dir)
         g.alpha(1)
         break
       }
@@ -463,11 +658,6 @@ function drawFx(w) {
         g.alpha(1)
         break
       }
-      case 'after':
-        g.alpha(0.45 * (1 - k))
-        g.spr(f.frame, x, y, { flip: f.dir < 0, sil: f.color, scale: f.scale })
-        g.alpha(1)
-        break
       case 'chip':
         g.rect(x, f.y, 2, 2, f.color)
         break

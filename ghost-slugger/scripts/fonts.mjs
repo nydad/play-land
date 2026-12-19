@@ -14,7 +14,7 @@ const save = (img, file) =>
 // ---------- bitmap fonts from Galmuri BDF ----------
 const used = new Set()
 for (let c = 32; c < 127; c++) used.add(String.fromCharCode(c))
-for (const c of '·★☆♥♡←→↑↓…×%「」『』‘’“”○●◆◇■□▲▼▶◀♪∞·—–') used.add(c)
+for (const c of '·★☆♥♡←→↑↓…×%「」『』‘’“”○●◆◇■□▲▼▶◀♪·—–') used.add(c)
 const walk = async (dir) => {
   for (const e of await fs.readdir(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name)
@@ -25,11 +25,11 @@ const walk = async (dir) => {
 }
 await walk(path.join(ROOT, 'src'))
 const fonts = { s: 'Galmuri7', m: 'Galmuri9', l: 'Galmuri11-Bold', xl: 'Galmuri14' }
-const fontMeta = {}
-for (const [id, file] of Object.entries(fonts)) {
+// the bold face lacks some glyphs (the hanja school emblems 火雷魂鐵風); it borrows them from
+// the regular face of the same size and metrics
+const fallback = { l: 'Galmuri11' }
+const readBdf = async (file) => {
   const bdf = await fs.readFile(path.join(ROOT, 'node_modules/galmuri/dist/', file + '.bdf'), 'utf8')
-  const ascent = +bdf.match(/FONT_ASCENT (\d+)/)[1],
-    descent = +bdf.match(/FONT_DESCENT (\d+)/)[1]
   const glyphs = []
   for (const m of bdf.matchAll(
     /ENCODING (\d+)[\s\S]*?DWIDTH (-?\d+)[\s\S]*?BBX (-?\d+) (-?\d+) (-?\d+) (-?\d+)\s+BITMAP\s+([\s\S]*?)ENDCHAR/g
@@ -39,6 +39,19 @@ for (const [id, file] of Object.entries(fonts)) {
     const [adv, bw, bh, bx, by] = [+m[2], +m[3], +m[4], +m[5], +m[6]]
     const rows = m[7].trim().split(/\s+/).filter(Boolean)
     glyphs.push({ ch, adv, bw, bh, bx, by, rows })
+  }
+  return {
+    ascent: +bdf.match(/FONT_ASCENT (\d+)/)[1],
+    descent: +bdf.match(/FONT_DESCENT (\d+)/)[1],
+    glyphs,
+  }
+}
+const fontMeta = {}
+for (const [id, file] of Object.entries(fonts)) {
+  const { ascent, descent, glyphs } = await readBdf(file)
+  if (fallback[id]) {
+    const have = new Set(glyphs.map((g) => g.ch))
+    for (const g of (await readBdf(fallback[id])).glyphs) if (!have.has(g.ch)) glyphs.push(g)
   }
   const lineH = ascent + descent
   const GW = 512

@@ -14,8 +14,8 @@ export const GATES = [
   { en: 'COLD RICE', desc: '회복량 -30%' },
   { en: 'QUICK HANDS', desc: '적 공격 예고가 짧아진다' },
   { en: 'BIG BOSS', desc: '보스 체력 +20%' },
-  { en: 'ELITE NIGHT', desc: '엘리트와 변종이 늘어난다' },
-  { en: 'GLASS BAT', desc: '받는 피해 +20%' },
+  { en: 'ELITE NIGHT', desc: 'ELITE가 더 자주, 더 세게 나온다' },
+  { en: 'GLASS JAW', desc: '받는 피해 +20%' },
   { en: 'MOB RULES', desc: '동시에 덤비는 적 +1' },
   { en: 'FASTBALL', desc: '적 탄속 +20%' },
   { en: 'LAST LIFE', desc: '시작 LIFE -1' },
@@ -54,7 +54,7 @@ export class Run {
     this.relics = []
     this.rerolls = 1 + (this.meta.luck || 0)
     this.hurtMul = this.gate >= 7 ? 1.2 : 1
-    this.lives = 2 + (this.meta.life || 0) - (this.gate >= 10 ? 1 : 0)
+    this.lives = this.baseLives()
     this.extendAt = 0
     this.extends = 0
     this.time = 0 // seconds played
@@ -124,13 +124,17 @@ export class Run {
   get best() {
     return Math.max(this.peak, this.score)
   }
+  // a fresh credit gets the same stock as the first one: EXTRA LIFE, REBIRTH and LAST LIFE all count
+  baseLives() {
+    return 2 + (this.meta.life || 0) - (this.gate >= 10 ? 1 : 0) + (this.relics.includes('rebirth') ? 1 : 0)
+  }
   continueRun() {
     this.peak = Math.max(this.peak, this.score)
     this.continues++
     this.score = this.continues // arcade tradition: the score remembers the coins
     this.extends = 0
     this.nextExtend()
-    this.lives = 2
+    this.lives = this.baseLives()
     this.hp = this.build.maxHp
     this.sp = 100
   }
@@ -227,9 +231,11 @@ export class Run {
     if (this.relics.includes(id)) return
     this.relics.push(id)
     if (id === 'rebirth') this.lives++
-    if (id === 'pouch') this.hp += 25
     if (id === 'star') this.nextExtend()
+    // LUCKY POUCH: the new 25 HP arrive full, the damage you carry stays the same
+    const missing = this.build.maxHp - this.hp
     this.recompute()
+    if (id === 'pouch') this.hp = clamp(this.build.maxHp - missing, 1, this.build.maxHp)
   }
   relicOffers(n = 3) {
     const pool = RELICS.filter((r) => !this.relics.includes(r.id))
@@ -389,8 +395,11 @@ export function makeRoom(run, node) {
       list.push({ type: t, side: rng.chance(0.5) ? 'L' : 'R' })
       b -= cost(t)
     }
-    room.waves.push({ list, next: wv === 0 ? 1 : 1 })
+    room.waves.push({ list, next: 1 })
   }
+  // two areas: the last wave waits behind a GO in the next plate of the stage
+  room.plates = [room.plate, plates[(node.id + run.stage + 1) % plates.length]]
+  room.areaEnd = [waveN - 2, waveN - 1]
   // variants: a couple of affixed enemies from stage 2 on, more on elite night
   const affixChance = run.stage >= 1 ? 0.06 + run.stage * 0.03 + (run.gate >= 6 ? 0.08 : 0) : 0
   const affixIds = Object.keys(AFFIXES)

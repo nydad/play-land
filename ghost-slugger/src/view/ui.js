@@ -3,6 +3,7 @@ import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
 import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe } from '../data/charms.js'
 import { relicById } from '../data/relics.js'
+import { coin } from './coin.js'
 
 export const C = {
   ink: '#05040e',
@@ -157,6 +158,30 @@ export class Menu {
   }
 }
 
+// ---------- emblems ----------
+// 부적: a charm's emblem is a paper talisman with its school's hanja in red ink, a band of the
+// school colour across the top, a darker fold at the foot and an ink outline. (x, y) is the top left.
+const PAPER = '#f2d36b'
+const PAPER_FOLD = '#c99a40'
+const CINNABAR = '#c41e2a'
+export function talisman(x, y, school, o = {}) {
+  const w = o.w ?? 18,
+    h = o.h ?? 28,
+    f = o.f ?? 'l'
+  const gh = g.lineH(f)
+  g.rect(x - 1, y - 1, w + 2, h + 2, C.ink)
+  g.rect(x, y, w, h, PAPER)
+  g.rect(x, y, w, o.band ?? 3, school.color)
+  g.rect(x, y + h - (o.fold ?? 4), w, o.fold ?? 4, PAPER_FOLD)
+  if (o.frame !== false) g.box(x + 1, y + 4, w - 2, h - 9, CINNABAR)
+  g.text(school.kr, x + w / 2, Math.round(y + (h - gh) / 2), { f, c: CINNABAR, align: 'center' })
+}
+// An item picture centred on (x, y): a cell of the icon atlas at 14 or 26 px, or the 엽전.
+export function icon(id, x, y, size = 26, o = {}) {
+  if (id === 'coin') coin(x, y, size >= 26 ? 22 : 12, o)
+  else g.spr('icon' + size + ':' + id, x, y, o)
+}
+
 // ---------- cards ----------
 export function cardColor(card) {
   if (card.type === 'duo' || card.type === 'relic') return C.gold
@@ -186,8 +211,9 @@ export function cardInfo(card, run) {
   if (card.type === 'duo') {
     const d = duoById[card.id]
     return {
+      // one label: a duo has no rarity roll
       top: 'DUO',
-      rarity: RARITY[3],
+      rarity: { en: '', color: RARITY[3].color },
       en: d.en,
       kr: d.name,
       desc: d.desc,
@@ -201,7 +227,7 @@ export function cardInfo(card, run) {
     const r = relicById[card.id]
     return {
       top: 'TREASURE',
-      rarity: RARITY[3],
+      rarity: { en: '', color: RARITY[3].color },
       en: r.en,
       kr: r.name,
       desc: r.desc,
@@ -218,7 +244,7 @@ export function cardInfo(card, run) {
       kr: '엽전',
       desc: '부적이 바닥났다. 대신 현금.',
       foot: '',
-      icon: 14,
+      icon: 'coin',
     }
   return { top: '', rarity: RARITY[0], en: '?', kr: '', desc: '' }
 }
@@ -239,15 +265,12 @@ export function drawCard(card, run, x, y, w, h, o = {}) {
   g.text(info.rarity.en, x + w - 6, y + 5, { f: 's', c: C.ink, align: 'right' })
   // emblem
   const ey = y + 26
-  if (info.school) {
-    g.rect(x + w / 2 - 14, ey, 28, 28, C.ink)
-    g.box(x + w / 2 - 14, ey, 28, 28, col)
-    g.text(info.school.kr, x + w / 2, ey + 6, { f: 'xl', c: col, align: 'center' })
-  } else if (info.icon != null) g.spr('icon26:' + info.icon, x + w / 2, ey + 28)
+  if (info.school) talisman(x + w / 2 - 9, ey, info.school)
+  else if (info.icon != null) icon(info.icon, x + w / 2, ey + 14)
   else if (info.duo) {
     const [a, b] = info.duo.need.map((s) => SCHOOLS[s])
-    g.text(a.kr, x + w / 2 - 9, ey + 6, { f: 'xl', c: a.color, align: 'center' })
-    g.text(b.kr, x + w / 2 + 9, ey + 6, { f: 'xl', c: b.color, align: 'center' })
+    talisman(x + w / 2 - 16, ey, a, { w: 15 })
+    talisman(x + w / 2 + 1, ey, b, { w: 15 })
   }
   const sm = o.small
   g.text(info.en, x + w / 2, y + (sm ? 58 : 60), {
@@ -266,8 +289,8 @@ export function drawCard(card, run, x, y, w, h, o = {}) {
   if (o.cost != null) {
     const ok = o.afford
     g.rect(x, y + h, w, 12, C.ink)
-    g.spr('icon14:14', x + w / 2 - 14, y + h + 12)
-    g.text(String(o.cost), x + w / 2 - 4, y + h + 2, { f: 'm', c: ok ? C.gold : C.red })
+    coin(x + w / 2 - 12, y + h + 7, 9)
+    g.text(String(o.cost), x + w / 2 - 4, y + h + 1, { f: 'm', c: ok ? C.gold : C.red })
   }
   if (o.sold) {
     g.alpha(0.7)

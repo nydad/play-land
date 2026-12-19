@@ -8,8 +8,8 @@ import * as flow from './flow.js'
 
 const ORDER = ['danbi', 'taejin']
 const STATS = {
-  danbi: { POWER: 4, SPEED: 3, LIFE: 4, DODGE: 2 },
-  taejin: { POWER: 3, SPEED: 5, LIFE: 3, DODGE: 4 },
+  danbi: { POWER: 4, SPEED: 3, HP: 4, DODGE: 2 },
+  taejin: { POWER: 3, SPEED: 5, HP: 3, DODGE: 4 },
 }
 
 export class Select {
@@ -84,15 +84,15 @@ export class Select {
       panel(x, 30, wdt, 170, { line: sel ? (i ? C.cyan : C.red) : C.line })
       if (lock) {
         g.alpha(0.9)
-        g.image(ch.face, x + 6, 38, 96, 96)
+        g.image(ch.face, x + 6, 38)
         g.alpha(1)
         g.rect(x + 6, 38, 96, 96, C.ink)
         g.text('?', x + 54, 70, { f: 'l', s: 2, c: C.dim, align: 'center' })
         g.text('LOCKED', x + 110, 46, { f: 'l', c: C.dim })
-        g.para('STAGE 1 보스를 쓰러뜨리면 합류한다.', x + 110, 66, wdt - 118, { f: 'm', c: C.dim })
+        g.para('첫 보스를 잡으면 열린다.', x + 110, 66, wdt - 118, { f: 'm', c: C.dim })
         return
       }
-      g.image(ch.face, x + 6, 38, 96, 96)
+      g.image(ch.face, x + 6, 38)
       g.box(x + 5, 37, 98, 98, sel ? C.cream : C.line)
       g.text(ch.en, x + 110, 40, { f: 'xl', c: sel ? (i ? C.cyan : C.red) : C.cream })
       g.text(ch.name + ' · ' + ch.style, x + 110, 58, { f: 'm', c: C.dim })
@@ -112,8 +112,7 @@ export class Select {
       const canGate = game.save.gateMax > 0
       const sel = this.row === 1
       panel(20, 208, W - 40, 34, { line: sel ? C.red : C.line, title: 'GATE' })
-      if (!canGate)
-        g.text('한 번 해가 뜨면 GATE가 열린다.', W / 2, 220, { f: 'm', c: C.dim, align: 'center' })
+      if (!canGate) g.text('한 번 깨면 GATE가 열린다.', W / 2, 220, { f: 'm', c: C.dim, align: 'center' })
       else {
         const gd = GATES[this.gate]
         g.text('◀', 34, 219, { f: 'm', c: sel ? C.gold : C.dim })
@@ -139,7 +138,7 @@ export class Select {
         })
       }
     } else
-      g.text('오늘의 시드는 모두 같다. 도장 강화는 적용되지 않는다.', W / 2, 220, {
+      g.text('오늘은 다들 같은 지도. DOJO 강화 없음.', W / 2, 220, {
         f: 'm',
         c: C.dim,
         align: 'center',

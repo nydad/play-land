@@ -1,6 +1,6 @@
 // One room of combat. Pure logic: no DOM, so tests and bots can run it headless.
 import { Rng, clamp, W, H, VW, VH } from '../core/util.js'
-import { FLOOR, FLOOR_BOTTOM } from '../data/stages.js'
+import { FLOOR, FLOOR_BOTTOM, STAGES } from '../data/stages.js'
 import { makePlayer, updatePlayer } from './player.js'
 import { spawnEnemy, updateEnemy } from './enemy.js'
 import { updateShots, updateHazards } from './shots.js'
@@ -18,7 +18,15 @@ export class World {
     this.b = run.build
     this.rng = new Rng(room.seed >>> 0)
     this.fxr = new Rng((room.seed ^ 0x9e3779b9) >>> 0)
-    this.floor = [(FLOOR[room.plate] ?? 182) + 6, FLOOR_BOTTOM]
+    // a fight room can be two areas: clear the first, GO, walk off the right edge into the second
+    this.area = 0
+    this.plate = room.plate
+    this.floor = [(FLOOR[this.plate] ?? 182) + 6, FLOOR_BOTTOM]
+    // walkable bounds: the room, or in a boss room one locked screen so the boss is always in frame
+    this.arena = room.kind === 'boss'
+    this.left = this.arena ? (W - VW) / 2 + 12 : LEFT
+    this.right = this.arena ? (W + VW) / 2 - 12 : RIGHT
+    this.trans = null
     this.time = 0
     this.hitstop = 0
     this.slow = 0
@@ -52,12 +60,18 @@ export class World {
     this.boss = null
     this.lastBoss = null
     // the camera is part of the sim so enemies can tell whether they are on screen
-    this.cam = { x: clamp(this.player.x - VW / 2, 0, W - VW), y: H - VH }
+    this.cam = { x: this.arena ? (W - VW) / 2 : clamp(this.player.x - VW / 2, 0, W - VW), y: H - VH }
     procs.roomStart(this)
     this.setupProps()
   }
   get stage() {
     return this.room.stage
+  }
+  get midX() {
+    return (this.left + this.right) / 2
+  }
+  get areas() {
+    return this.room.plates?.length || 1
   }
   sfx(name, o) {
     this.sounds.push([name, o])
@@ -71,7 +85,18 @@ export class World {
     return f
   }
   pop(x, y, text, color = '#fff6e0', o = {}) {
+    for (const f of this.fx)
+      if (f.type === 'text' && f.t < f.life * 0.7 && Math.abs(f.x - x) < 46 && Math.abs(f.y - y) < 11)
+        y = f.y - 12
     this.addFx({ type: 'text', x, y, text, color, life: o.life || 0.8, big: o.big, vy: o.vy ?? -26 })
+  }
+  // screen shake: a kick in the hit direction that rings out, decided here so it is the
+  // same on every display and freezes with the game
+  kick(dir, amp, frames = 8) {
+    if (amp < this.shake) return
+    this.shake = amp
+    this.shakeDir = dir || 1
+    this.shakeLeft = frames
   }
   setupProps() {
     if (this.room.kind === 'boss' || this.room.kind === 'bonus') return
@@ -90,6 +115,8 @@ export class World {
   step(inp) {
     const p = this.player
     p.feed(inp)
+    this.frames = (this.frames || 0) + 1
+    this.shakeStep(this.hitstop > 0 ? 0.5 : 1)
     if (this.hitstop > 0) {
       this.hitstop--
       return
@@ -99,16 +126,19 @@ export class World {
     this.phaseT += dt
     if (this.slow > 0) this.slow = Math.max(0, this.slow - dt)
     const edt = this.slow > 0 ? dt * 0.3 : dt
-    this.shake = Math.max(0, this.shake - dt * 30)
+    this.edt = edt
+
     this.flash = Math.max(0, this.flash - dt * 4)
     if (this.banner) {
       this.banner.t -= dt
       if (this.banner.t <= 0) this.banner = null
     }
-    if (this.comboT > 0) {
+    // the chain clock waits while there is nobody left to hit (between waves)
+    if (this.comboT > 0 && this.enemies.some((e) => !e.dead && !e.ally && e.st !== 'enter')) {
       this.comboT -= dt
       if (this.comboT <= 0) this.endCombo()
     }
+    if (this.trans) return this.stepTrans(dt)
     this.director(dt)
     updatePlayer(this, p, dt)
     this.updateCamera(dt)
@@ -116,6 +146,7 @@ export class World {
     updateShots(this, edt, dt)
     updateHazards(this, dt)
     this.updatePickups(dt)
+    this.updateProps(dt)
     procs.tick(this, dt)
     for (const f of this.fx) {
       f.t += dt
@@ -130,26 +161,82 @@ export class World {
     this.pickups = this.pickups.filter((k) => !k.gone)
     this.props = this.props.filter((k) => !k.gone)
   }
+  // the walk into the next area: fade out walking right, swap the plate, fade in, fight
+  stepTrans(dt) {
+    const tr = this.trans,
+      p = this.player
+    tr.t += dt
+    p.st = 'walk'
+    p.dir = 1
+    p.vx = p.vy = 0
+    p.walk += dt * 9
+    p.frame = [1, 2, 3, 2][Math.floor(p.walk) % 4]
+    p.x += (tr.swapped ? 70 : 90) * dt
+    if (!tr.swapped && tr.t >= 0.3) {
+      tr.swapped = true
+      this.area++
+      this.plate = this.room.plates[this.area]
+      this.floor = [(FLOOR[this.plate] ?? 182) + 6, FLOOR_BOTTOM]
+      p.x = this.left + 6
+      p.y = clamp(p.y, this.floor[0], this.floor[1])
+      this.cam.x = 0
+      this.enemies = this.enemies.filter((e) => !e.dead && !e.gone)
+      this.pickups = []
+      this.hazards = []
+      this.shots = []
+      this.fx = []
+      this.props = []
+      this.setupProps()
+    }
+    this.updateCamera(dt)
+    if (tr.t >= 0.62) {
+      this.trans = null
+      p.st = 'idle'
+      p.inv = Math.max(p.inv, 0.5)
+      this.phase = 'fight'
+      this.phaseT = 0
+      this.nextWave()
+    }
+  }
+  shakeStep(rate) {
+    if (this.shake <= 0) {
+      this.sx = this.sy = 0
+      return
+    }
+    // a shake set directly (not through kick) rings for a length that fits its size
+    if (!(this.shakeLeft > 0)) {
+      this.shakeLeft = Math.ceil(4 + this.shake)
+      this.shakeDir = this.fxr.chance(0.5) ? 1 : -1
+    }
+    this.shakeT = (this.shakeT || 0) + rate
+    if (this.shakeT < 1) return
+    this.shakeT -= 1
+    this.shakeK = (this.shakeK || 0) + 1
+    const flip = this.shakeK % 2 ? 1 : -0.6
+    this.sx = (this.shakeDir || 1) * flip * this.shake
+    this.sy = (this.fxr.next() - 0.5) * this.shake * 0.5
+    this.shakeLeft = (this.shakeLeft ?? 8) - 1
+    this.shake = this.shakeLeft > 0 ? this.shake * 0.8 : 0
+  }
   // Dead-zone follow: the player can roam the middle of the view without moving it. A live
   // boss pulls the frame toward the midpoint so both stay in shot when they can. The view
   // rises to fit a tall boss under the HUD.
   updateCamera(dt) {
     const p = this.player,
       c = this.cam
+    // the height never moves: there is no spare room above the HUD or below the floor
+    c.y = H - VH
+    if (this.arena) {
+      c.x = (W - VW) / 2
+      return
+    }
     let tx = c.x
     const lo = c.x + VW * 0.36,
       hi = c.x + VW * 0.64
     if (p.x < lo) tx = p.x - VW * 0.36
     else if (p.x > hi) tx = p.x - VW * 0.64
-    const b = this.boss && !this.boss.dead && this.boss.st !== 'enter' ? this.boss : null
-    if (b) tx = clamp((p.x + b.x) / 2 - VW / 2, p.x - VW + 56, p.x - 56)
     tx = clamp(tx, 0, W - VW)
-    let top = H - VH
-    for (const e of this.enemies)
-      if (e.def.boss && !e.dead) top = Math.min(top, e.y - e.z - e.def.h * (e.scale || 1) - 34)
-    const ty = clamp(top, 0, H - VH)
     c.x += (tx - c.x) * Math.min(1, dt * 6)
-    c.y += (ty - c.y) * Math.min(1, dt * 3)
   }
   onScreen(x, m = 0) {
     return x > this.cam.x + m && x < this.cam.x + VW - m
@@ -176,6 +263,7 @@ export class World {
           return
         }
       }
+      this.trickle(dt)
       for (const q of this.queue) q.delay -= dt
       const ready = this.queue.filter((q) => q.delay <= 0)
       for (const q of ready) {
@@ -184,14 +272,30 @@ export class World {
       }
       const alive = this.enemies.filter((e) => !e.dead && !e.ally).length
       const waves = this.room.waves
-      if (!this.queue.length && this.wave < waves.length - 1) {
+      const end = this.room.areaEnd?.[this.area] ?? waves.length - 1
+      if (!this.queue.length && this.wave < end) {
         const w = waves[this.wave]
         if (alive <= (w.next ?? 1)) this.nextWave()
-      } else if (!this.queue.length && alive === 0 && this.wave >= waves.length - 1) {
-        this.phase = 'clear'
-        this.phaseT = 0
-        this.onClear()
+      } else if (!this.queue.length && alive === 0 && this.wave >= end) {
+        if (this.area < this.areas - 1) {
+          this.phase = 'go'
+          this.phaseT = 0
+          for (const k of this.pickups) k.magnet = true
+          for (const s of this.shots) if (s.owner !== 'p') s.gone = true
+          this.endCombo()
+          this.sfx('go')
+        } else {
+          this.phase = 'clear'
+          this.phaseT = 0
+          this.onClear()
+        }
       }
+      return
+    }
+    if (this.phase === 'go') {
+      // walk off the right edge to move on
+      if (!this.trans && this.phaseT > 0.4 && this.player.x > this.right - 26 && this.player.st !== 'dead')
+        this.trans = { t: 0, swapped: false }
       return
     }
     if (this.phase === 'clear') {
@@ -200,6 +304,20 @@ export class World {
       if (this.phaseT > (this.room.kind === 'boss' ? 3.2 : 1.6) && !this.pickups.length) this.result = 'clear'
       if (this.phaseT > 5) this.result = 'clear'
     }
+  }
+  // Boss rooms feed in the stage's commonest grunt every few seconds, two at most, so there
+  // is always a body to bat into the boss.
+  trickle(dt) {
+    const b = this.boss
+    if (this.room.kind !== 'boss' || !b || b.dead || b.st === 'enter' || b.st === 'stagger') return
+    this.trickleT = (this.trickleT ?? 6) - dt
+    if (this.trickleT > 0) return
+    this.trickleT = 8
+    const others = this.enemies.filter((e) => !e.dead && !e.def.boss && !e.ally).length
+    if (others >= 2) return
+    const pool = STAGES[this.room.stage]?.pool || {}
+    const type = Object.entries(pool).sort((a, c) => c[1] - a[1])[0]?.[0]
+    if (type) this.spawn({ type, side: this.player.x > b.x ? 'L' : 'R' })
   }
   nextWave() {
     this.wave++
@@ -225,7 +343,8 @@ export class World {
   onClear() {
     const p = this.player
     this.sfx(this.room.kind === 'boss' ? 'burst' : 'power')
-    this.slow = 0
+    // the last kill already hung in kill(); anything else (a timer, a just-dodge) ends here
+    if (!this.lastKill?.hang) this.slow = 0
     for (const s of this.shots) if (s.owner !== 'p') s.gone = true
     this.endCombo()
     if (this.b.has.has('bento')) this.heal(6)
@@ -246,11 +365,13 @@ export class World {
   addCombo() {
     this.combo++
     this.comboT = 2.4
+    this.comboHitT = this.time
     if (this.combo > this.comboPeak) this.comboPeak = this.combo
     if (this.combo > this.run.bestCombo) this.run.bestCombo = this.combo
   }
-  endCombo() {
-    if (this.combo >= 10) {
+  endCombo(lost = false) {
+    if (this.combo >= 10 && lost) this.pop(this.player.x, this.player.y - 86, 'COMBO LOST', '#8a80a8')
+    if (this.combo >= 10 && !lost) {
       const bonus = this.combo * 20
       this.run.addScore(Math.round(bonus * this.b.scoreMul))
     }
@@ -277,8 +398,11 @@ export class World {
     if (e.inv > 0 || e.hidden || e.st === 'enter' || e.st === 'getup') return false
     const p = this.player
     const direct = !info.proc
+    // the SPECIAL, batted bodies and wall splats are procs for the combo rules but still land hard
+    const juice = direct || info.juice || info.kind === 'special' || info.kind === 'fly'
     let dmg = info.dmg * this.b.dmg
-    if (info.kind === 'bat') dmg *= this.b.batMul
+    // every swing of the bat: the combo, the CHARGE and the air swing
+    if (info.kind === 'bat' || info.kind === 'charge' || info.kind === 'air') dmg *= this.b.batMul
     if (info.fin) dmg *= this.b.finMul
     if (info.kind === 'air') dmg *= this.b.airMul
     if (info.kind === 'special') dmg *= this.b.specialMul
@@ -293,23 +417,25 @@ export class World {
     }
     if (crit) dmg *= this.b.critMul
     // shields: the gold guard blocks from the front unless broken
-    const dir = info.dir ?? Math.sign(e.x - p.x) ?? 1
+    const dir = info.dir ?? (Math.sign(e.x - p.x) || p.dir)
     if (
       e.def.shield &&
-      !e.guardBroken &&
+      !(e.guardBroken && this.time < e.guardT) &&
       e.st !== 'air' &&
       e.st !== 'down' &&
       e.st !== 'hurt' &&
       !info.breaks &&
       info.kind !== 'proc'
     ) {
-      const front = Math.sign(p.x - e.x) === e.dir && info.kind !== 'air' && info.kind !== 'special'
+      // the shield faces one way: what counts is where the hit came from, not where you stand
+      const from = info.dir ? -Math.sign(info.dir) : Math.sign(p.x - e.x)
+      const front = from === e.dir && info.kind !== 'air' && info.kind !== 'special'
       if (front) {
         dmg *= 0.15
         e.guardHits = (e.guardHits || 0) + 1
         this.addFx({
           type: 'spark',
-          x: e.x - e.dir * 10,
+          x: e.x + e.dir * 10,
           y: e.y,
           z: 38,
           life: 0.2,
@@ -327,32 +453,61 @@ export class World {
         }
       }
     }
-    if (info.breaks && e.def.shield && !e.guardBroken) this.breakGuard(e)
+    if (info.breaks && e.def.shield && !(e.guardBroken && this.time < e.guardT)) this.breakGuard(e)
     if (e.affix?.has('iron') && !info.proc) dmg *= 0.7
     dmg = Math.max(1, Math.round(dmg))
     e.hp -= dmg
-    e.flash = 0.12
+    // a white pop for the first frames of the freeze only; the rest of it shows the hit pose
+    e.flash = 0.034
+    e.flashF = this.frames
+    e.flashC = e.def.heavy && e.st === 'tell' && !info.breaks && info.kind !== 'special' ? '#ffb54a' : null
     e.lastHitBy = info.kind
     this.stats.damage += dmg
-    if (this.run.settings?.numbers !== false)
-      this.addFx({
-        type: 'num',
-        x: e.x + this.fxr.range(-6, 6),
-        y: e.y,
-        z: (e.z || 0) + e.def.h * 0.75,
-        text: String(dmg),
-        color: crit ? '#ffe14d' : info.color || '#ffffff',
-        crit,
-        life: 0.62,
-        vz: 60,
-      })
+    if (this.run.settings?.numbers !== false) {
+      // one running total per enemy, so a string reads as one number climbing, not a pile
+      const n = e.numFx
+      if (n && n.t < 0.45 && this.fx.includes(n)) {
+        n.value += dmg
+        n.text = String(n.value)
+        n.t = 0
+        n.x = e.x
+        n.y = e.y
+        n.z = (e.z || 0) + e.def.h * 0.75
+        n.crit = n.crit || crit
+        if (crit) n.color = '#ffe14d'
+      } else
+        e.numFx = this.addFx({
+          type: 'num',
+          x: e.x + this.fxr.range(-4, 4),
+          y: e.y,
+          z: (e.z || 0) + e.def.h * 0.75,
+          value: dmg,
+          text: String(dmg),
+          color: crit ? '#ffe14d' : info.color || '#ffffff',
+          crit,
+          life: 0.62,
+          vz: 60,
+        })
+    }
+    if (direct && !e.def.boss) {
+      this.target = e
+      this.targetT = this.time
+    }
     if (direct || info.combo) {
       this.addCombo()
       this.score(10 + dmg)
       this.spirit(info.kind === 'special' ? 0 : 4)
     }
-    if (direct) {
-      const hs = (info.hs ?? 3) + (crit ? 2 : 0)
+    if (juice) {
+      const lethal = direct && e.hp <= 0
+      let hs =
+        (info.hs ?? (info.kind === 'special' ? 6 : info.kind === 'fly' ? 5 : 4)) +
+        (crit ? 3 : 0) +
+        (lethal ? 2 : 0)
+      if (e.flashC) hs = Math.max(1, hs - 1)
+      // a body or the tiger ploughing through a crowd freezes at most every fourth frame
+      if (!direct && this.frames - (this.juiceF ?? -9) < 4) hs = 0
+      if (!direct && hs) this.juiceF = this.frames
       this.hitstop = Math.max(this.hitstop, hs)
       this.addFx({
         type: 'spark',
@@ -360,22 +515,48 @@ export class World {
         y: e.y,
         z: (e.z || 0) + e.def.h * 0.55,
         life: 0.16 + hs * 0.01,
-        color: crit ? '#ffe14d' : info.spark || '#ffffff',
-        size: 6 + hs,
+        color: crit ? '#ffe14d' : info.spark || (info.kind === 'special' ? '#5ef0ff' : '#ffd84a'),
+        size: 6 + Math.max(hs, info.hs ?? 4),
         dir,
       })
-      if (info.hs >= 6) this.shake = Math.max(this.shake, info.hs * 0.9)
-      this.sfx(info.fin ? 'crack' : info.kind === 'air' ? 'heavy' : 'hit', {
-        pitch: 0.9 + this.fxr.next() * 0.3,
-      })
+      const shk = info.hs ?? 4
+      if (shk >= 5) this.kick(dir, Math.min(8, (shk - 3) * 0.9), lethal ? 10 : 7)
+      // the string climbs in pitch; extra targets in one swing each get their own knock
+      const step = !info.atk ? 1 : info.atk.next === 'j3' ? 1.07 : info.atk.next === 't4' ? 1.14 : 1
+      const layer =
+        this.frames === this.sndF
+          ? (this.sndN = (this.sndN || 0) + 1)
+          : ((this.sndF = this.frames), (this.sndN = 0))
+      if (layer < 2) {
+        const o = {
+          pitch: step * (0.97 + this.fxr.next() * 0.06),
+          gap: layer ? 0 : 0.03,
+          delay: layer * 0.012,
+        }
+        this.sfx(
+          e.flashC
+            ? 'enemyhit'
+            : info.fin || info.kind === 'special'
+              ? 'crack'
+              : info.kind === 'air' || info.kind === 'fly'
+                ? 'heavy'
+                : 'hit',
+          o
+        )
+      }
+      if (crit) this.sfx('crit')
     }
     this.react(e, info, dir, dmg)
+    if (info.zap) procs.zapped(this, e)
+    // charms fire on the killing blow too: the corpse is skipped by every effect that deals damage
     if (e.hp <= 0) this.kill(e, info)
-    else if (direct && !info.noHooks) procs.onHit(this, e, info)
+    if (direct && !info.noHooks) procs.onHit(this, e, info)
     return true
   }
   breakGuard(e) {
+    // a broken shield stays down for 5 seconds, knocked down or not
     e.guardBroken = true
+    e.guardT = this.time + 5
     e.st = 'hurt'
     e.t = 0
     e.stun = 1.4
@@ -387,14 +568,30 @@ export class World {
   }
   react(e, info, dir, dmg) {
     const boss = e.def.boss
+    e.hop = false
     if (boss) {
-      // bosses stagger only on big hits, and only when not mid-pattern armor
-      e.poise = (e.poise || 0) + dmg
+      // bosses stagger only on big hits, and only when not mid-pattern armor;
+      // a fresh opening has to be earned again, so no poise while staggered or just after
+      const gain = e.st !== 'stagger' && !(e.poiseLock > this.time)
+      if (gain) e.poise = (e.poise || 0) + dmg
+      // a batted body is the best way to open a boss
+      if (info.kind === 'fly') {
+        if (gain) e.poise += dmg
+        if (!(e.bodyShotT > this.time)) {
+          e.bodyShotT = this.time + 1
+          this.pop(e.x, e.y - e.def.h * (e.scale || 1) - 4, 'BODY SHOT', '#ffcf3f')
+        }
+      }
       if (info.launch && (info.kind === 'charge' || info.kind === 'special') && !e.armor) {
         e.vx = dir * 80
       }
+      // every hit shows: a flinch outside armoured moves, a shudder inside them
+      e.flinch = e.armor || e.st === 'mv' ? 0.06 : 0.14
+      e.flinchDir = dir
+      if (!e.armor && e.st === 'move') e.vx += dir * 30
       return
     }
+    if (info.proc && !info.launch && info.kind !== 'fly') return
     const armored =
       (e.def.heavy && e.st === 'tell' && !info.breaks && info.kind !== 'special') || e.st === 'grabbed'
     if (e.st === 'grabbed') return
@@ -404,6 +601,18 @@ export class World {
     }
     this.releaseToken(e)
     const weight = e.def.heavy ? 0.65 : 1
+    // a body on the floor stays there unless something launches it; the pound bounces it
+    if (e.st === 'down' && !info.launch) {
+      if (info.atk?.otg) {
+        e.st = 'air'
+        e.t = 0
+        e.z = 1
+        e.vz = 120
+        e.vx = dir * 20
+        this.addFx({ type: 'dust', x: e.x, y: e.y, life: 0.3 })
+      }
+      return
+    }
     if (info.launch || e.st === 'air') {
       const [lvx, lvz] = info.launch || [info.kb ?? 60, 120]
       e.juggle = (e.juggle || 0) + (e.st === 'air' ? 1 : 0)
@@ -412,16 +621,22 @@ export class World {
       e.t = 0
       e.vx = dir * lvx * weight
       e.vz = Math.max(e.z > 0 ? 90 : 0, lvz * decay * (e.def.heavy ? 0.75 : 1))
+      // after five juggle hits the body drops: no endless air loops
+      if (e.juggle >= 5) e.vz = Math.min(e.vz, 0)
       if (info.spike && e.z > 4) e.vz = -320
       e.fly =
         info.fin || info.kind === 'throw' || info.kind === 'special'
           ? { by: info.kind, hits: new Set([e]), power: dmg, owner: 'p' }
           : e.fly
+      // LINE DRIVE: batted bodies leave faster
+      if (info.fin && this.b.has.has('gale')) e.vx *= 1.25
       e.dir = -dir
     } else {
+      // a jab never shortens a longer stun already running (a guard BREAK keeps its 1.4 s)
+      const left = e.st === 'hurt' ? Math.max(0, e.stun - e.t) : 0
       e.st = 'hurt'
       e.t = 0
-      e.stun = (info.stun ?? 0.32) * (e.def.heavy ? 0.7 : 1)
+      e.stun = Math.max(left, (info.stun ?? 0.32) * (e.def.heavy ? 0.7 : 1))
       e.vx = dir * (info.kb ?? 60) * weight
       e.dir = -dir
     }
@@ -450,11 +665,31 @@ export class World {
     const coin = e.elite ? 3 : e.bonus ? 1 : this.rng.chance(0.3) ? 1 : 0
     for (let i = 0; i < coin; i++) this.drop(e.x, e.y, 'coins')
     if (e.elite && this.rng.chance(0.5)) this.drop(e.x, e.y, 'rice')
-    if (info.fin && (info.kind === 'charge' || info.homer)) {
+    const last =
+      this.room.kind !== 'bonus' &&
+      this.phase === 'fight' &&
+      !this.queue.length &&
+      this.wave >= this.room.waves.length - 1 &&
+      !this.enemies.some((o) => o !== e && !o.dead && !o.ally)
+    if (last) {
+      this.hitstop = Math.max(this.hitstop, 16)
+      this.slow = Math.max(this.slow, 0.6)
+      this.flash = Math.max(this.flash, 0.25)
+      this.flashColor = '#ffffff'
+      this.kick(info.dir ?? 1, 6, 10)
+      if (!info.homer) this.sfx('crack')
+    }
+    if (info.homer) {
       this.stats.homer++
       this.pop(e.x, e.y - 60, 'HOME RUN!', '#ffcf3f', { big: true, life: 1 })
       this.score(1000, true)
+      // the loudest moment in the game: a long freeze, a beat of slow motion, the jingle
+      this.hitstop = Math.max(this.hitstop, last ? 18 : 14)
+      this.slow = Math.max(this.slow, 0.3)
+      this.kick(info.dir ?? 1, 8, 12)
+      this.sfx('homerun')
     }
+    this.lastKill = { x: e.x, direct: !info.proc, hang: last }
     procs.onKill(this, e, info)
   }
   bossDown(e) {
@@ -512,7 +747,8 @@ export class World {
     p.hp -= scaled
     this.stats.hurt += scaled
     this.stats.noHit = false
-    this.endCombo()
+    // getting hit drops the chain and its bonus with it
+    this.endCombo(true)
     this.shake = Math.max(this.shake, 6)
     this.flash = 0.5
     this.flashColor = '#ff3040'
@@ -570,7 +806,8 @@ export class World {
       this.boss.mv = null
       this.boss.hidden = false
       this.boss.moveCd = 1.6
-      this.boss.x = p.x < 240 ? 400 : 80
+      this.boss.z = this.boss.vz = this.boss.vx = 0
+      this.boss.x = p.x < this.midX ? this.right - 30 : this.left + 30
     }
   }
   // ---------- pickups ----------
@@ -590,10 +827,15 @@ export class World {
     const p = this.player
     for (const k of this.pickups) {
       k.t += dt
+      // loose coins blink and go; food waits for you
+      if (k.kind === 'coins' && k.t > 14 && !k.magnet) {
+        k.gone = true
+        continue
+      }
       if (k.z > 0 || k.vz > 0) {
         k.vz -= GRAV * dt
         k.z += k.vz * dt
-        k.x = clamp(k.x + k.vx * dt, LEFT, RIGHT)
+        k.x = clamp(k.x + k.vx * dt, this.left, this.right)
         if (k.z <= 0) {
           k.z = 0
           k.vz = k.vz < -80 ? -k.vz * 0.35 : 0
@@ -606,8 +848,18 @@ export class World {
         k.x += clamp(p.x - k.x, -s * dt, s * dt)
         k.y += clamp(p.y - k.y, -s * dt * 0.6, s * dt * 0.6)
       }
-      if (k.t > 0.25 && d < 14 && p.st !== 'dead') {
+      // sliding or dodging scoops things up from further away
+      const reach = p.st === 'dodge' || (p.st === 'atk' && p.atk?.slide) ? 30 : 14
+      if (k.t > 0.25 && d < reach && p.st !== 'dead') {
         k.gone = true
+        // food at full HP is paid in points instead of wasted
+        if ((k.kind === 'rice' || k.kind === 'chicken') && p.hp >= this.b.maxHp) {
+          const pts = k.kind === 'rice' ? 1000 : 2500
+          this.score(pts, true)
+          this.pop(k.x, k.y - 20, 'FULL +' + pts.toLocaleString('en-US'), '#ffcf3f')
+          this.sfx('coin')
+          continue
+        }
         if (k.kind === 'coins') {
           const n = Math.round(k.value * this.b.coinMul)
           this.run.coins += n
@@ -625,6 +877,70 @@ export class World {
           this.sfx('pickup')
         }
         this.score(100, true)
+      }
+    }
+  }
+  // a drum takes the bat like a body does: it flies, bowls through the crowd, then bursts
+  batProp(k, dir, a) {
+    if (k.kind !== 'drum' || k.fly || !a || a.kind === 'proc') return this.breakProp(k)
+    const big = a.kind === 'charge' || a.fin
+    k.fly = { vx: dir * (big ? 420 : 300), vz: big ? 170 : 130, hits: new Set() }
+    k.z = 2
+    k.spin = 0
+    this.sfx('crack')
+    this.hitstop = Math.max(this.hitstop, 4)
+    this.addFx({
+      type: 'spark',
+      x: k.x - dir * 6,
+      y: k.y,
+      z: 12,
+      life: 0.18,
+      color: '#ffd84a',
+      size: 10,
+      dir,
+    })
+  }
+  updateProps(dt) {
+    for (const k of this.props) {
+      const f = k.fly
+      if (!f || k.gone) continue
+      k.x += f.vx * dt
+      f.vz -= GRAV * dt
+      k.z += f.vz * dt
+      k.spin += dt * 18 * Math.sign(f.vx)
+      for (const e of this.enemies) {
+        if (e.dead || e.ally || e.st === 'enter' || f.hits.has(e)) continue
+        if (Math.abs(e.x - k.x) < e.def.w + 10 && Math.abs(e.y - k.y) < 12 && k.z < e.def.h) {
+          f.hits.add(e)
+          this.hit(e, {
+            dmg: 16,
+            kind: 'fly',
+            proc: true,
+            combo: true,
+            hs: 5,
+            dir: Math.sign(f.vx) || 1,
+            launch: e.def.boss ? null : [240, 190],
+          })
+          f.vx *= 0.8
+        }
+      }
+      if (f.roll) {
+        // rolling along the floor until it slows down
+        k.z = 0
+        f.vz = 0
+        f.vx = Math.sign(f.vx) * Math.max(0, Math.abs(f.vx) - 220 * dt)
+      } else if (k.z <= 0) {
+        k.z = 0
+        f.roll = true
+        f.vx *= 0.85
+        this.sfx('land')
+        this.addFx({ type: 'dust', x: k.x, y: k.y, life: 0.3 })
+      }
+      if (k.x < this.left || k.x > this.right || (f.roll && Math.abs(f.vx) < 90) || f.hits.size >= 3) {
+        k.x = clamp(k.x, this.left, this.right)
+        k.z = 0
+        this.shake = Math.max(this.shake, 2)
+        this.breakProp(k)
       }
     }
   }

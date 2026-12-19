@@ -46,22 +46,22 @@ export class Title {
       },
       {
         label: 'GAME START',
-        sub: saved ? '새로 시작하면 진행 중인 판은 사라진다.' : '6 STAGES. 1 BAT. TILL DAWN.',
+        sub: saved ? '새로 시작하면 진행 중인 판은 사라진다.' : '00:00 → 05:47',
         action: () => game.go(new Select()),
       },
       {
         label: 'DAILY RUN',
-        sub: '오늘의 시드. 모두 같은 밤, 같은 부적.',
+        sub: '오늘은 다들 같은 지도로 뛴다.',
         action: () => game.go(new Select({ daily: true })),
       },
       {
         label: 'DOJO',
-        sub: 'SOUL로 영구 강화. 지금 ' + s.soul + ' SOUL.',
+        sub: '보유 ' + s.soul + ' MERIT',
         action: () => game.go(new Dojo()),
       },
-      { label: 'RECORDS', sub: '최고 기록과 통계.', action: () => game.go(new Records()) },
-      { label: 'HOW TO PLAY', sub: '조작과 핵심 기술.', action: () => game.go(new HowTo()) },
-      { label: 'OPTIONS', sub: '소리, 화면, 조작.', action: () => flow.options(game, this) },
+      { label: 'RECORDS', action: () => game.go(new Records()) },
+      { label: 'HOW TO PLAY', action: () => game.go(new HowTo()) },
+      { label: 'OPTIONS', action: () => flow.options(game, this) },
     ])
   }
   update(game) {
@@ -204,7 +204,7 @@ export class Title {
       if (k > 0) {
         g.alpha(k)
         g.text('자정, 서울에 귀문이 열렸다.', 30, 132, { f: 'm', c: C.cream, sh: C.ink })
-        g.text('해 뜰 때까지, 배트 한 자루로.', 30, 146, { f: 'm', c: C.cream, sh: C.ink })
+        g.text('해 뜰 때까지 친다.', 30, 146, { f: 'm', c: C.cream, sh: C.ink })
         g.alpha(1)
       }
       if (this.pt > SLAM_AT + 0.8 && Math.floor(this.t * 2) % 2 === 0)

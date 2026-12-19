@@ -1,7 +1,8 @@
-// The stage card, and the route map between rooms.
+// The stage card, and the route map between fights.
 import * as g from '../core/gfx.js'
 import { W, H, pad } from '../core/util.js'
-import { panel, hints, C } from '../view/ui.js'
+import { panel, hints, icon, C } from '../view/ui.js'
+import { coin } from '../view/coin.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
 import { SCHOOLS } from '../data/charms.js'
@@ -42,17 +43,17 @@ export class StageIntro {
     }
     if (t > 1.3) g.text(st.intro, W / 2, 190, { f: 'm', c: C.cream, align: 'center' })
     if (this.run.stage === 0 && t > 1.8)
-      g.text('해 뜰 때까지 버텨라.', W / 2, 206, { f: 's', c: C.dim, align: 'center' })
+      g.text('일출 05:47', W / 2, 206, { f: 's', c: C.dim, align: 'center' })
   }
 }
 
 const DESC = {
-  fight: (n) => `${SCHOOLS[n.school].en} 부적이 걸린 싸움.`,
-  elite: () => '강적. 보물 하나와 좋은 부적.',
-  shop: () => '24시 편의점. 엽전만 있으면 된다.',
-  rest: () => '쉬거나, 부적을 단련하거나.',
-  event: () => '무슨 일이 생길지 모른다.',
-  bonus: () => '홈런 더비. 25초, 엽전 잔치.',
+  fight: (n) => `이기면 ${SCHOOLS[n.school].en} 부적.`,
+  elite: () => '센 놈. 이기면 부적과 보물.',
+  shop: () => '24시 편의점. 엽전도 받는다.',
+  rest: () => '한숨 자거나 부적을 손본다.',
+  event: () => '모르는 골목.',
+  bonus: () => '홈런 더비. 25초 동안 오는 대로 친다.',
   boss: (n, run) => `${ENEMIES[STAGES[run.stage].boss].en} — ${ENEMIES[STAGES[run.stage].boss].title}`,
 }
 
@@ -171,10 +172,10 @@ export class MapScene {
       const fg = isChoice || here ? C.ink : col
       if (n.kind === 'fight') g.text(SCHOOLS[n.school].kr, x, y - 5, { f: 'm', c: fg, align: 'center' })
       else if (n.kind === 'boss')
-        g.image(ENEMIES[STAGES[run.stage].boss].face, x - 12, y - 12, 24, 24, past ? 0.3 : 1)
+        g.image(ENEMIES[STAGES[run.stage].boss].face + '_map', x - 12, y - 12, null, null, past ? 0.3 : 1)
       else {
-        const icon = { elite: 10, shop: 14, rest: 12, event: 9, bonus: 15 }[n.kind]
-        g.spr('icon14:' + icon, x, y + 7, { alpha: isChoice || here ? 1 : past ? 0.3 : 0.6 })
+        const id = { elite: 10, shop: 'coin', rest: 12, event: 9, bonus: 15 }[n.kind]
+        icon(id, x, y, 14, { alpha: isChoice || here ? 1 : past ? 0.3 : 0.6 })
       }
       if (here) g.text('▼', x, y - r - 11, { f: 's', c: C.cream, align: 'center' })
       if (isChoice || n.kind === 'boss')
@@ -187,12 +188,12 @@ export class MapScene {
     const st = STAGES[run.stage]
     g.text('STAGE ' + (run.stage + 1) + '  ' + st.en, 8, 3, { f: 'm', c: C.gold })
     g.text(run.clock(), 8, 14, { f: 's', c: C.cream })
-    g.text('LIFE ' + run.hp + '/' + run.build.maxHp, 150, 4, {
+    g.text('HP ' + run.hp + '/' + run.build.maxHp, 150, 4, {
       f: 's',
       c: run.hp < run.build.maxHp * 0.35 ? C.red : C.cream,
     })
     g.text('×' + run.lives, 150, 14, { f: 's', c: C.cream })
-    g.spr('icon14:14', 228, 13)
+    coin(228, 9, 9)
     g.text(String(run.coins), 238, 4, { f: 's', c: C.gold })
     g.text(pad(run.score, 8), 290, 4, { f: 'm', c: C.cream })
     g.text('BUILD', W - 8, 8, { f: 's', c: C.dim, align: 'right' })

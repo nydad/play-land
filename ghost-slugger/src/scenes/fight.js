@@ -103,7 +103,7 @@ export class Fight {
         { label: 'BUILD', action: () => (this.showBuild = true) },
         { label: 'HOW TO PLAY', action: () => (this.showHelp = true) },
         { label: 'OPTIONS', action: () => flow.options(game, this) },
-        { label: 'QUIT RUN', color: C.red, action: () => (this.confirmQuit = true) },
+        { label: 'GIVE UP', color: C.red, action: () => (this.confirmQuit = true) },
       ],
       { back: () => (this.paused = false) }
     )
@@ -133,7 +133,7 @@ export class Fight {
         this.qmenu = new Menu(
           [
             { label: 'NO', action: () => ((this.confirmQuit = false), (this.qmenu = null)) },
-            { label: 'YES, GIVE UP', color: C.red, action: () => flow.gameOver(game, this.run) },
+            { label: 'GIVE UP', color: C.red, action: () => flow.gameOver(game, this.run) },
           ],
           { back: () => ((this.confirmQuit = false), (this.qmenu = null)) }
         )
@@ -185,7 +185,7 @@ export class Fight {
       g.text('WARNING', W / 2, 74, { f: 'l', s: 2, c: C.red, align: 'center', ol: C.ink })
     if (k > 0.7) {
       const slide = Math.max(0, 1 - (k - 0.7) * 5)
-      g.image(def.face, 40 - slide * 200, 106, 96, 96)
+      g.image(def.face, 40 - slide * 200, 106)
       g.box(39 - slide * 200, 105, 98, 98, C.red)
       g.text(def.en, 150 + slide * 300, 120, { f: 'l', s: 2, c: C.cream, align: 'left', ol: C.ink })
       g.text(def.title, 152 + slide * 300, 152, { f: 'l', c: C.gold })
@@ -200,7 +200,7 @@ export class Fight {
     if (this.showHelp) return new HowTo().draw(game)
     g.text('PAUSE', W / 2, 60, { f: 'l', s: 2, c: C.cream, align: 'center' })
     if (this.confirmQuit && this.qmenu) {
-      g.text('포기하면 여기서 끝. 점수는 기록된다.', W / 2, 108, { f: 'm', c: C.dim, align: 'center' })
+      g.text('여기서 접는다. 점수는 남는다.', W / 2, 108, { f: 'm', c: C.dim, align: 'center' })
       this.qmenu.draw(W / 2, 132, { align: 'center', w: 180 })
     } else this.pmenu.draw(W / 2, 112, { align: 'center', w: 160 })
     hints(game, [

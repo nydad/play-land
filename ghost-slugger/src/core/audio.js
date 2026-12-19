@@ -277,7 +277,7 @@ export class Chip {
     this.last = this.last || {}
     if (this.last[name] && now - this.last[name] < (o.gap ?? 0.03)) return
     this.last[name] = now
-    fn(this, now, o, this.fxBus)
+    fn(this, now + (o.delay || 0), o, this.fxBus)
   }
 }
 
@@ -289,9 +289,23 @@ const SFX = {
     c.noise(d, t, 0.18, 0.32, { filter: 'bandpass', f: 500, fTo: 4000, q: 1.2 })
   },
   hit(c, t, o, d) {
+    // a hard knock: wood click on top, a short body thump under it
     const p = o.pitch || 1
-    c.noise(d, t, 0.08, 0.5, { f: 2800 * p, fTo: 500 })
-    c.tone(d, t, 300 * p, 0.07, 0.32, { duty: 0.5, slide: 90 })
+    c.noise(d, t, 0.018, 0.55, { filter: 'highpass', f: 3200 })
+    c.tone(d, t, 820 * p, 0.045, 0.3, { type: 'tri', slide: 520 * p })
+    c.noise(d, t, 0.07, 0.42, { f: 2600 * p, fTo: 420 })
+    c.tone(d, t, 210 * p, 0.08, 0.3, { duty: 0.5, slide: 70 })
+    c.tone(d, t, 150, 0.07, 0.35, { type: 'sine', slide: 50 })
+  },
+  go(c, t, o, d) {
+    // two bright beeps: the way is open
+    c.tone(d, t, 1318, 0.09, 0.18, { duty: 0.25 })
+    c.tone(d, t + 0.13, 1318, 0.09, 0.18, { duty: 0.25 })
+    c.tone(d, t + 0.13, 1975, 0.12, 0.1, { duty: 0.125 })
+  },
+  crit(c, t, o, d) {
+    c.tone(d, t + 0.02, 1760, 0.06, 0.16, { duty: 0.125, slide: 2400 })
+    c.tone(d, t + 0.05, 2640, 0.08, 0.12, { duty: 0.125 })
   },
   heavy(c, t, o, d) {
     c.noise(d, t, 0.2, 0.7, { f: 2200, fTo: 200 })

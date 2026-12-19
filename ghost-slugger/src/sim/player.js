@@ -2,13 +2,13 @@
 import { clamp, approach } from '../core/util.js'
 import { blankFrame } from '../core/input.js'
 import { CHARACTERS } from '../data/characters.js'
-import { GRAV, LEFT, RIGHT } from './world.js'
+import { GRAV } from './world.js'
 import * as procs from './procs.js'
 
 // pose: [startup, active, recovery] frame indices on the character sheet
 export const ATTACKS = {
   j1: {
-    pose: [4, 5, 5],
+    pose: [4, 6, 5], // wind-up, bat on the target line, pull back into j2's wind-up
     start: 4,
     active: 4,
     rec: 9,
@@ -18,10 +18,11 @@ export const ATTACKS = {
     depth: 11,
     kb: 60,
     stun: 0.34,
-    hs: 3,
+    hs: 4,
     lunge: 50,
     next: 'j2',
     kind: 'bat',
+    smear: { a0: -1.9, a1: 0.3, r: 24, th: 3, z: 40 },
   },
   j2: {
     pose: [5, 7, 7],
@@ -34,25 +35,27 @@ export const ATTACKS = {
     depth: 11,
     kb: 70,
     stun: 0.36,
-    hs: 3,
+    hs: 5,
     lunge: 55,
     next: 'j3',
     kind: 'bat',
+    smear: { a0: 0.8, a1: -1.3, r: 24, th: 3, z: 36 },
   },
   j3: {
     pose: [8, 6, 7],
     start: 8,
     active: 5,
     rec: 17,
-    dmg: 18,
+    dmg: 20,
     reach: 46,
     back: 8,
     depth: 13,
-    launch: [270, 150],
-    hs: 7,
+    launch: [240, 210],
+    hs: 10,
     lunge: 90,
     fin: true,
     kind: 'bat',
+    smear: { a0: 1.3, a1: -1.5, r: 32, th: 5, z: 34 },
   },
   up: {
     pose: [12, 9, 9],
@@ -64,10 +67,11 @@ export const ATTACKS = {
     back: 6,
     depth: 12,
     launch: [40, 340],
-    hs: 5,
+    hs: 7,
     lunge: 60,
     kind: 'bat',
     z1: 90,
+    smear: { a0: 1.5, a1: -1.9, r: 26, th: 4, z: 48 },
   },
   c1: {
     pose: [4, 6, 7],
@@ -78,12 +82,13 @@ export const ATTACKS = {
     reach: 48,
     back: 8,
     depth: 14,
-    launch: [400, 120],
-    hs: 9,
+    launch: [380, 170],
+    hs: 11,
     lunge: 60,
     fin: true,
     kind: 'charge',
     breaks: true,
+    smear: { a0: -0.5, a1: 0.6, r: 40, th: 6, z: 34, trail: 1 },
   },
   c2: {
     pose: [4, 6, 7],
@@ -94,24 +99,98 @@ export const ATTACKS = {
     reach: 54,
     back: 10,
     depth: 15,
-    launch: [580, 210],
-    hs: 13,
+    launch: [580, 230],
+    hs: 14,
     lunge: 80,
     fin: true,
     kind: 'charge',
     breaks: true,
     homer: true,
+    smear: { a0: -0.5, a1: 0.6, r: 48, th: 6, z: 34, trail: 2 },
   },
 }
+// TAEJIN swaps the third hit for two lighter ones: a thrust, then a rising golf swing.
+ATTACKS.t3 = {
+  pose: [5, 6, 6],
+  start: 3,
+  active: 4,
+  rec: 9,
+  dmg: 10,
+  reach: 46,
+  back: 4,
+  depth: 11,
+  kb: 50,
+  stun: 0.36,
+  hs: 4,
+  lunge: 70,
+  next: 't4',
+  kind: 'bat',
+  smear: { a0: -0.15, a1: 0.15, r: 34, th: 3, z: 36 },
+}
+ATTACKS.t4 = {
+  pose: [4, 8, 9],
+  start: 6,
+  active: 5,
+  rec: 15,
+  dmg: 18,
+  reach: 44,
+  back: 8,
+  depth: 13,
+  launch: [200, 250],
+  hs: 9,
+  lunge: 80,
+  fin: true,
+  kind: 'bat',
+  smear: { a0: 1.4, a1: -1.6, r: 30, th: 5, z: 32 },
+}
+// ATTACK next to a body on the floor: bat into the ground. Once per knockdown.
+ATTACKS.pound = {
+  pose: [9, 8, 8],
+  start: 5,
+  active: 3,
+  rec: 14,
+  dmg: 9,
+  reach: 32,
+  back: 4,
+  depth: 10,
+  z1: 20,
+  kb: 0,
+  hs: 5,
+  lunge: 30,
+  kind: 'bat',
+  otg: true,
+}
+// RUN + ATTACK: a head-first slide. Two passes through the hitbox; the last one knocks down.
+ATTACKS.slide = {
+  pose: [12, 12, 8],
+  start: 3,
+  active: 16,
+  rec: 13,
+  dmg: 9,
+  rehit: 8,
+  reach: 30,
+  back: 6,
+  depth: 12,
+  z1: 34,
+  kb: 40,
+  stun: 0.4,
+  launch: null,
+  lastLaunch: [180, 200],
+  hs: 3,
+  lunge: 250,
+  kind: 'bat',
+  slide: true,
+}
 const SPEED = 92,
-  SPEED_Y = 58
+  SPEED_Y = 58,
+  RUN = 1.85 // run speed over walk speed
 
 export function makePlayer(w) {
   const run = w.run,
     b = w.b
   const ch = CHARACTERS[run.char]
   const p = {
-    x: 70,
+    x: w.arena ? w.left + 40 : 70,
     y: (w.floor[0] + w.floor[1]) / 2,
     z: 0,
     vx: 0,
@@ -129,6 +208,7 @@ export function makePlayer(w) {
     poise: 0,
     poiseT: 0,
     sheet: ch.sheet,
+    chain: ch.chain || null,
     throwBase: ch.throwRow * 4,
     frame: 0,
     walk: 0,
@@ -145,11 +225,20 @@ export function makePlayer(w) {
     critNext: false,
   }
   p.feed = (inp) => {
+    // a second tap of the same direction within 0.25 s starts a run
+    if (inp.x && !p.inp.x) {
+      if (inp.x === p.tapDir && w.time - p.tapT < 0.25) p.runReq = inp.x
+      p.tapDir = inp.x
+      p.tapT = w.time
+    }
+    if (inp.x !== p.runReq) p.runReq = 0
     p.inp = inp
     for (const k of ['a', 'b', 'c', 'd']) if (inp['p' + k]) p.buf[k] = w.time
   }
   p.launch = (dir, kb, vz) => {
     if (p.grab) releaseGrab(w, p, false)
+    // a hit turns you to face it: the knockback always reads as being driven back
+    if (dir) p.dir = -Math.sign(dir)
     p.st = 'knock'
     p.t = 0
     p.vx = dir * kb
@@ -160,6 +249,7 @@ export function makePlayer(w) {
     p.poise = 0
   }
   p.stagger = (dir, kb) => {
+    if (dir && p.st !== 'grab') p.dir = -Math.sign(dir)
     p.st = 'hurt'
     p.t = 0
     p.vx = dir * kb
@@ -205,13 +295,20 @@ export function updatePlayer(w, p, dt) {
         p.frame = 15
         break
       }
+      p.running = !!p.runReq && inp.x === p.runReq
       if (act(w, p)) break
-      p.vx = inp.x * spd
-      p.vy = inp.y * SPEED_Y * b.speed
+      p.vx = inp.x * spd * (p.running ? RUN : 1)
+      p.vy = inp.y * SPEED_Y * b.speed * (p.running ? 0.6 : 1)
       if (inp.x) p.dir = inp.x
       p.st = inp.x || inp.y ? 'walk' : 'idle'
-      if (p.st === 'walk') p.walk += dt * 9 * b.speed
+      if (p.st === 'walk') p.walk += dt * 9 * b.speed * (p.running ? 1.7 : 1)
       p.frame = p.st === 'walk' ? [1, 2, 3, 2][Math.floor(p.walk) % 4] : 0
+      if (
+        p.running &&
+        Math.floor(p.walk) !== Math.floor(p.walk - dt * 15 * b.speed) &&
+        Math.floor(p.walk) % 2
+      )
+        w.addFx({ type: 'dust', x: p.x - p.dir * 6, y: p.y, life: 0.25 })
       if (inp.a && p.chargeArm) {
         p.st = 'charge'
         p.t = 0
@@ -230,23 +327,40 @@ export function updatePlayer(w, p, dt) {
       const end = a.start + a.active + a.rec
       if (f < a.start + a.active) p.vx = p.dir * a.lunge * (1 - f / (a.start + a.active))
       else p.vx = approach(p.vx, 0, 600 * dt)
+      // multi-pass moves (the slide) clear the hit list every `rehit` frames
+      if (a.rehit && f >= a.start && f < a.start + a.active) {
+        const pass = Math.floor((f - a.start) / a.rehit)
+        if (pass !== p.pass) {
+          p.pass = pass
+          p.hitSet.clear()
+          if (a.slide) w.addFx({ type: 'dust', x: p.x, y: p.y, life: 0.3 })
+        }
+      }
       p.vy = 0
+      // the whoosh leads the contact by two frames so the hit lands on its own beat
+      if (!p.whooshed && f >= a.start - 2) {
+        p.whooshed = true
+        w.sfx(a.fin || a.kind === 'charge' ? 'bigswing' : 'swing')
+      }
       if (f < a.start) p.frame = a.pose[0]
       else if (f < a.start + a.active) {
         p.frame = a.pose[1]
         if (!p.swung) {
           p.swung = true
-          w.sfx(a.fin ? 'bigswing' : 'swing')
-          w.addFx({
-            type: 'smear',
-            x: p.x,
-            y: p.y,
-            z: 34,
-            dir: p.dir,
-            life: 0.12,
-            big: !!a.fin,
-            color: a.kind === 'charge' ? '#ffcf3f' : '#ffffff',
-          })
+          const sm = a.smear || { a0: -1.6, a1: 1.0, r: 24, th: 3, z: 34 }
+          for (let i = 0; i <= (sm.trail || 0); i++)
+            w.addFx({
+              type: 'smear',
+              x: p.x - p.dir * i * 5,
+              y: p.y,
+              z: sm.z,
+              dir: p.dir,
+              life: 0.12 + i * 0.03,
+              delay: i * 0.03,
+              ...sm,
+              fade: i ? 0.5 : 1,
+              color: a.kind === 'charge' ? '#ffcf3f' : '#ffffff',
+            })
         }
         strike(w, p, a)
       } else p.frame = a.pose[2]
@@ -260,14 +374,16 @@ export function updatePlayer(w, p, dt) {
           startSpecial(w, p)
           break
         }
-        if (a.next && f >= a.start + a.active + 2 && wants(w, p, 'a', 0.3)) {
-          startAttack(w, p, a.next)
+        const nx = p.chain?.[a.next] ?? a.next
+        if (nx && f >= a.start + a.active + 2 && wants(w, p, 'a', 0.3)) {
+          startAttack(w, p, nx)
           break
         }
       }
       if (f >= end) {
         p.st = 'idle'
         p.t = 0
+        p.lastAtk = a
         p.atk = null
         p.chargeArm = inp.a && (a.kind === 'bat' || a.kind === 'charge') && a !== ATTACKS.up
         if (p.chargeArm && w.time - p.buf.a > 0.2) {
@@ -311,7 +427,10 @@ export function updatePlayer(w, p, dt) {
       }
       if (!inp.a) {
         if (lvl === 0) {
-          p.st = 'idle'
+          // let go early: that was just the next swing of the string
+          const nx = p.lastAtk?.next
+          startAttack(w, p, (nx && (p.chain?.[nx] ?? nx)) || 'j1')
+          p.lastAtk = null
           break
         }
         const sweet = lvl === 2 && p.sweetT < 0.16
@@ -502,6 +621,12 @@ export function updatePlayer(w, p, dt) {
           if (p.hitSet.has(e) || e.dead) continue
           if (Math.abs(e.x - p.x) < 44 + e.def.w && Math.abs(e.y - p.y) < 15 && (e.z || 0) < 60) {
             p.hitSet.add(e)
+            // the spin costs HP only when it connects (Final Fight rule), never below 1
+            if (!p.despPaid) {
+              p.despPaid = true
+              p.hp = Math.max(1, p.hp - 8)
+              w.pop(p.x, p.y - 80, '-8', '#ff4a5a')
+            }
             const d = Math.sign(e.x - p.x) || 1
             w.hit(e, {
               dmg: 14,
@@ -531,13 +656,23 @@ export function updatePlayer(w, p, dt) {
       break
   }
   // move
-  p.x = clamp(p.x + p.vx * dt, LEFT, RIGHT)
+  p.x = clamp(p.x + p.vx * dt, w.left, w.right)
   p.y = clamp(p.y + p.vy * dt, w.floor[0], w.floor[1])
 }
 
 // Shared button handling for idle/walk.
 function act(w, p) {
   if (wants(w, p, 'd')) return startSpecial(w, p)
+  if (p.running && wants(w, p, 'a')) {
+    startAttack(w, p, 'slide')
+    w.sfx('dodge')
+    return true
+  }
+  if (p.running && wants(w, p, 'b')) {
+    startJump(w, p)
+    p.vx = p.dir * SPEED * w.b.speed * RUN * 1.1 // long jump
+    return true
+  }
   if (wants(w, p, 'c') && p.dodges > 0) {
     startDodge(w, p)
     return true
@@ -547,10 +682,22 @@ function act(w, p) {
     return true
   }
   if (wants(w, p, 'a')) {
-    startAttack(w, p, 'j1')
+    startAttack(w, p, groundTarget(w, p) ? 'pound' : 'j1')
     return true
   }
   return false
+}
+// a downed enemy right in front, with nobody standing in reach
+function groundTarget(w, p) {
+  let down = null
+  for (const e of w.enemies) {
+    if (e.dead || e.ally || Math.abs(e.y - p.y) > 9) continue
+    const dx = (e.x - p.x) * p.dir
+    if (dx < -6 || dx > 40) continue
+    if (e.st === 'down' && !e.otgN) down = e
+    else if (e.st !== 'down' && e.st !== 'air') return null
+  }
+  return down
 }
 function startAttack(w, p, id) {
   const a = ATTACKS[id]
@@ -563,15 +710,20 @@ function startAttack(w, p, id) {
   }
   // depth assist: lean a few pixels toward the closest target in the lane
   const t = w.nearest(p.x + p.dir * 24, p.y, null, 60)
-  if (t && Math.abs(t.y - p.y) < 18 && Math.abs(t.y - p.y) > 2) p.y += clamp(t.y - p.y, -5, 5)
+  if (t && Math.abs(t.y - p.y) < 14 && Math.abs(t.y - p.y) > 2) p.y += clamp(t.y - p.y, -4, 4)
   p.st = 'atk'
   p.t = 0
   p.atk = a
+  p.pass = -1
+  p.running = false
+  p.runReq = 0
   p.swung = false
+  p.whooshed = a.start < 2
+  if (p.whooshed) w.sfx(a.fin || a.kind === 'charge' ? 'bigswing' : 'swing')
+  p.frame = a.pose[0]
   p.hitSet = new Set()
   p.shotSet = new Set()
   p.sweet = false
-  if (a.kind === 'bat') procs.onSwing(w, a)
   return true
 }
 function startDodge(w, p) {
@@ -599,7 +751,7 @@ function startDodge(w, p) {
 function startJump(w, p) {
   p.st = 'jump'
   p.t = 0
-  p.vz = 330
+  p.vz = 310 // apex ~42: a back-lane jump stays under the HUD
   p.z = 1
   p.vx = p.inp.x * SPEED * w.b.speed * 1.05
   p.airUsed = false
@@ -617,11 +769,10 @@ function startSpecial(w, p) {
     w.flashColor = '#5ef0ff'
     w.hitstop = Math.max(w.hitstop, 6)
     w.sfx('tiger')
-    procs.onSpecial(w)
     return true
   }
   if (p.hp > 9) {
-    p.hp -= 8
+    p.despPaid = false
     p.st = 'desp'
     p.t = 0
     p.hitSet = new Set()
@@ -641,14 +792,20 @@ function strike(w, p, a) {
   const x1 = p.dir > 0 ? p.x + a.reach : p.x + a.back
   for (const e of w.enemies) {
     if (p.hitSet.has(e) || e.dead || e.ally) continue
+    // swings pass over a body on the floor; only the pound and a charge reach it
+    if (e.st === 'down' && !(a.otg && !e.otgN) && a.kind !== 'charge') continue
+    if (a.otg && e.st !== 'down') continue
     if (!w.inBox(e, x0, x1, p.y, a.depth, 0, a.z1 ?? 66)) continue
     p.hitSet.add(e)
+    if (a.otg) e.otgN = 1
     const sweet = p.sweet
+    const lastPass = a.rehit && p.pass >= Math.floor((a.active - 1) / a.rehit)
+    const launch = lastPass && a.lastLaunch ? a.lastLaunch : a.launch
     w.hit(e, {
       dmg: a.dmg * (sweet ? 1.3 : 1),
       kind: a.kind,
       dir: p.dir,
-      launch: a.launch ? (sweet ? [a.launch[0] * 1.25, a.launch[1]] : a.launch) : null,
+      launch: launch ? (sweet ? [launch[0] * 1.25, launch[1]] : launch) : null,
       kb: a.kb,
       stun: a.stun,
       hs: a.hs + (sweet ? 4 : 0),
@@ -660,7 +817,7 @@ function strike(w, p, a) {
   }
   for (const k of w.props) {
     if (k.gone) continue
-    if (k.x > x0 - 8 && k.x < x1 + 8 && Math.abs(k.y - p.y) < a.depth + 4) w.breakProp(k)
+    if (!k.fly && k.x > x0 - 8 && k.x < x1 + 8 && Math.abs(k.y - p.y) < a.depth + 4) w.batProp(k, p.dir, a)
   }
   // scrap the junk-eater wants to swallow
   for (const h of w.hazards) {
@@ -763,7 +920,6 @@ export function releaseGrab(w, p, push) {
 function throwIt(w, p, dir, suplex = false) {
   const e = p.grab.e
   p.grab = null
-  p.st = 'throw'
   p.st = 'atk'
   p.t = 0
   p.atk = {

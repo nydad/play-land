@@ -246,15 +246,9 @@ async function lockup(height, opt = {}) {
         continue
       }
       let c = x === tw - 1 ? PAPER_D : PAPER
-      // seal box near the top, then a brush stroke running down
-      const box = y >= r(2) && y <= r(7) && (x === r(1) || x === tw - 1 - r(1) || y === r(2) || y === r(7))
-      const inner = y === r(4.5) && x > r(1) && x < tw - 1 - r(1)
-      const stroke =
-        y > r(9) &&
-        y < th - r(2) &&
-        Math.abs(x - (tw / 2 - 0.5 + Math.sin(y * 0.7) * r(1.2))) < 0.75 * Math.max(1, k)
-      const tick = y > r(10) && y < th - r(3) && y % r(4) === 0 && Math.abs(x - tw / 2) < r(2)
-      if (box || inner || stroke || tick) c = RED
+      // one plain red seal near the top; no lettering (fake script reads as fake at once)
+      const seal = y >= r(2) && y <= r(7) && x >= r(1) && x <= tw - 1 - r(1)
+      if (seal) c = RED
       put(o, sx, sy, c)
     }
   // torn bottom edge

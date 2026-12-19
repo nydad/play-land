@@ -57,13 +57,13 @@ export class Continue {
       ol: C.ink,
     })
     if (Math.floor(this.t * 2) % 2 === 0)
-      g.text('INSERT COIN', W / 2, 180, { f: 'l', c: C.cream, align: 'center' })
-    g.text('SCORE RESETS TO 0 · CREDITS ' + (this.run.continues + 1), W / 2, 202, {
+      g.text('PRESS START', W / 2, 180, { f: 'l', c: C.cream, align: 'center' })
+    g.text('SCORE RESETS · CREDITS ' + (this.run.continues + 1), W / 2, 202, {
       f: 's',
       c: C.dim,
       align: 'center',
     })
-    g.text('BEST CREDIT ' + commas(this.run.best) + ' · 기록에 남는다', W / 2, 214, {
+    g.text('BEST CREDIT ' + commas(this.run.best) + ' KEPT', W / 2, 214, {
       f: 's',
       c: C.dim,
       align: 'center',
@@ -105,10 +105,20 @@ export class GameOver {
         c: C.dim,
         align: 'center',
       })
-      g.text('+' + (run.soul || 0) + ' SOUL', W / 2, 160, { f: 'm', c: C.cyan, align: 'center' })
-      g.text('해는 아직 멀었다.', W / 2, 196, { f: 'm', c: C.dim, align: 'center' })
+      g.text('+' + (run.soul || 0) + ' MERIT', W / 2, 160, { f: 'm', c: C.cyan, align: 'center' })
+      g.text(untilDawn(run.clock()), W / 2, 196, { f: 'm', c: C.dim, align: 'center' })
     }
   }
+}
+
+// GAME OVER line: how far the sun still is from the night clock (sunrise is 05:47)
+function untilDawn(clock) {
+  const [h, m] = clock.split(':').map(Number)
+  const left = 5 * 60 + 47 - (h * 60 + m)
+  if (left <= 0) return '해가 뜨고 있었다.'
+  const hh = Math.floor(left / 60),
+    mm = left % 60
+  return '해 뜨기 ' + (hh ? hh + '시간' + (mm ? ' ' : '') : '') + (mm ? mm + '분' : '') + ' 전.'
 }
 
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!?♥ '
@@ -231,25 +241,27 @@ export class Ending {
     const run = this.run
     const t = this.t
     g.rect(0, 0, W, H, C.ink)
-    g.plate('dawn', 0, 0, Math.min(1, t * 0.4))
+    // Danbi's dawn shows her on the roof with the tiger, on the right; Taejin gets the same sunrise
+    // without her. The words and the stats keep to the left half, off the heroine.
+    g.plate(run.char === 'danbi' ? 'dawn' : 'dawn_city', 0, 0, Math.min(1, t * 0.4))
     if (t < 3) {
       g.alpha(Math.max(0, 1 - t / 3))
       g.rect(0, 0, W, H, C.ink)
       g.alpha(1)
     }
     const ch = CHARACTERS[run.char]
-    if (t > 1) g.text('05:47', W / 2, 40, { f: 'l', s: 2, c: C.cream, align: 'center', ol: C.ink })
-    if (t > 2)
-      g.text('해가 떴다. 귀문이 닫힌다.', W / 2, 74, { f: 'l', c: C.cream, align: 'center', ol: C.ink })
+    const cx = 126
+    if (t > 1) g.text('05:47', cx, 34, { f: 'l', s: 2, c: C.cream, align: 'center', ol: C.ink })
+    if (t > 2) g.text('해가 떴다. 귀문이 닫힌다.', cx, 70, { f: 'l', c: C.cream, align: 'center', ol: C.ink })
     if (t > 3.2)
-      g.text(
-        '"' + (run.char === 'danbi' ? '9회 말, 경기 끝.' : '오늘 밤 부적 값, 다 받았다.') + '"',
-        W / 2,
-        94,
-        { f: 'm', c: C.gold, align: 'center', ol: C.ink }
-      )
+      g.text('"' + (run.char === 'danbi' ? '첫차 다니네.' : '부적 값은 다 받았다.') + '"', cx, 90, {
+        f: 'm',
+        c: C.gold,
+        align: 'center',
+        ol: C.ink,
+      })
     if (t > 4.5) {
-      panel(90, 116, W - 180, 116, { title: run.continues === 0 ? 'ONE CREDIT CLEAR' : 'ALL CLEAR' })
+      panel(16, 114, 220, 116, { title: run.continues === 0 ? 'ONE CREDIT CLEAR' : 'ALL CLEAR' })
       const rows = [
         [run.continues ? 'BEST CREDIT' : 'SCORE', pad(run.best, 8)],
         ['CREDITS', run.continues + 1 + (run.continues === 0 ? '  ★' : '')],
@@ -257,12 +269,12 @@ export class Ending {
         ['KILLS', String(run.kills)],
         ['MAX COMBO', String(run.bestCombo)],
         ['GATE', String(run.gate)],
-        ['SOUL', '+' + (run.soul || 0)],
+        ['MERIT', '+' + (run.soul || 0)],
       ]
       rows.forEach(([k, v], i) => {
         if (t < 4.5 + i * 0.25) return
-        g.text(k, 104, 126 + i * 14, { f: 'm', c: C.dim })
-        g.text(v, W - 104, 126 + i * 14, {
+        g.text(k, 28, 124 + i * 14, { f: 'm', c: C.dim })
+        g.text(v, 224, 124 + i * 14, {
           f: 'm',
           c: k === 'CREDITS' && run.continues === 0 ? C.gold : C.cream,
           align: 'right',
@@ -270,7 +282,7 @@ export class Ending {
       })
     }
     if (t > 7)
-      g.text(ch.en + ' · THANK YOU FOR PLAYING', W / 2, 242, {
+      g.text(ch.en + ' · THANK YOU FOR PLAYING', cx, 238, {
         f: 's',
         c: C.cream,
         align: 'center',

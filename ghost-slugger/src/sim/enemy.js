@@ -1,19 +1,31 @@
 // Regular enemies: shared states plus one small brain per type.
 import { clamp, approach, W, VW } from '../core/util.js'
-import { ENEMIES, STAGE_SCALE } from '../data/enemies.js'
-import { GRAV, LEFT, RIGHT } from './world.js'
+import { ENEMIES, STAGE_SCALE, AFFIXES } from '../data/enemies.js'
+import { GRAV } from './world.js'
 import { updateBoss, bossInit } from './boss.js'
 import * as procs from './procs.js'
 
 export function spawnEnemy(w, type, x, y, q = {}) {
   const def = ENEMIES[type]
   const sc = def.boss
-    ? { hp: 1, dmg: 1 + w.stage * 0.1, speed: 1, tell: 1 - w.stage * 0.025 }
+    ? {
+        hp: 1,
+        dmg: (1 + w.stage * 0.1) * [1, 1, 1, 1, 0.95, 0.95][Math.min(5, w.stage)],
+        speed: 1,
+        tell: 1 - w.stage * 0.025,
+      }
     : STAGE_SCALE[Math.min(5, w.stage)]
+  const TUNE_D = [1, 1, 1, 0.98, 0.96, 0.95][Math.min(5, w.stage)],
+    TUNE_B = [1, 1, 1, 1, 0.95, 0.93][Math.min(5, w.stage)]
   const gate = w.run.gate || 0
   const affix = new Set(q.affix || [])
   let hp =
-    def.hp * sc.hp * (q.elite ? 1.6 : 1) * (1 + (gate >= 1 ? 0.15 : 0)) * (def.boss && gate >= 5 ? 1.2 : 1)
+    def.hp *
+    sc.hp *
+    (q.elite ? 1.6 : 1) *
+    (1 + (gate >= 1 ? 0.15 : 0)) *
+    (def.boss && gate >= 5 ? 1.2 : 1) *
+    (def.boss ? TUNE_B : 1)
   if (affix.has('iron')) hp *= 1.3
   hp = Math.round(hp * (w.run.casual ? 0.75 : 1))
   const e = {
@@ -25,13 +37,13 @@ export function spawnEnemy(w, type, x, y, q = {}) {
     vx: 0,
     vy: 0,
     vz: 0,
-    dir: x < W / 2 ? 1 : -1,
+    dir: x < w.cam.x + VW / 2 ? 1 : -1,
     st: 'enter',
     t: 0,
     hp,
     max: hp,
     speed: def.speed * sc.speed * (affix.has('swift') ? 1.35 : 1),
-    dmgMul: sc.dmg * (q.elite ? 1.2 : 1) * (w.run.casual ? 0.6 : 1),
+    dmgMul: sc.dmg * TUNE_D * (q.elite ? 1.2 : 1) * (w.run.casual ? 0.6 : 1),
     tellMul: sc.tell * (affix.has('swift') ? 0.85 : 1) * (gate >= 4 ? 0.87 : 1),
     cd: 0.5 + w.rng.next() * 1.1,
     elite: !!q.elite,
@@ -44,12 +56,14 @@ export function spawnEnemy(w, type, x, y, q = {}) {
     yOff: w.rng.range(-18, 18),
     seed: w.rng.next(),
     walk: 0,
+    bob: 0,
     bonus: !!q.bonus,
   }
   if (e.bonus) {
     e.hp = e.max = Math.round(def.hp * 0.6)
     e.speed = def.speed * 0.8
   }
+  e.walk = e.seed * 4 // packs don't march in step
   if (def.boss) bossInit(w, e)
   return e
 }
@@ -58,8 +72,10 @@ const dmg = (e, n) => Math.round(n * e.dmgMul)
 const P = (w) => w.player
 
 export function updateEnemy(w, e, dt) {
+  e.bob = 0
   e.t += dt
   e.flash = Math.max(0, e.flash - dt)
+  e.landT = Math.max(0, (e.landT || 0) - dt)
   e.inv = Math.max(0, e.inv - dt)
   if (e.dead) return deadStep(w, e, dt)
   if (e.def.boss && !['air', 'grabbed'].includes(e.st)) {
@@ -73,7 +89,7 @@ export function updateEnemy(w, e, dt) {
   const p = P(w)
   switch (e.st) {
     case 'enter': {
-      const tx = clamp(clamp(e.x, w.cam.x + 28, w.cam.x + VW - 28), 40, W - 40)
+      const tx = clamp(clamp(e.x, w.cam.x + 28, w.cam.x + VW - 28), w.left + 28, w.right - 28)
       e.vx = Math.sign(tx - e.x) * e.speed * 1.2
       e.vy = 0
       e.dir = Math.sign(tx - e.x) || e.dir
@@ -81,6 +97,14 @@ export function updateEnemy(w, e, dt) {
       if (Math.abs(tx - e.x) < 3) {
         e.st = 'move'
         e.t = 0
+        // an elite says what it is once, as it steps in
+        if (e.affix.size) {
+          const tag = [...e.affix].map((a) => AFFIXES[a].name).join(' · ')
+          w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 12, tag, AFFIXES[[...e.affix][0]].color, {
+            life: 1.1,
+            vy: -14,
+          })
+        }
       }
       break
     }
@@ -120,7 +144,6 @@ export function updateEnemy(w, e, dt) {
         e.st = 'move'
         e.t = 0
         e.cd = Math.max(e.cd, 0.35)
-        if (e.guardBroken && e.t > 0) e.guardBroken = false
       }
       break
     case 'air':
@@ -141,7 +164,7 @@ export function updateEnemy(w, e, dt) {
         e.st = 'move'
         e.t = 0
         e.juggle = 0
-        e.guardBroken = false
+        e.otgN = 0
         e.inv = 0.15
       }
       break
@@ -158,41 +181,69 @@ function move(w, e, dt) {
   e.x += e.vx * dt
   e.y += e.vy * dt
   if (e.st !== 'enter') {
-    if (e.st === 'air' && e.fly && (e.x < LEFT || e.x > RIGHT)) {
+    // a batted body treats the screen edge as the wall, so every splat happens where you can see it
+    const wl = Math.max(w.left, w.cam.x + 6),
+      wr = Math.min(w.right, w.cam.x + VW - 6)
+    if (e.st === 'air' && e.fly && (e.x < wl || e.x > wr)) {
       // wall splat / grand slam bounce
-      const right = e.x > RIGHT
-      e.x = right ? RIGHT : LEFT
+      const right = e.x > wr
+      e.x = right ? wr : wl
       if (w.b.has.has('ball') && !e.fly.bounced) {
         e.fly.bounced = true
         e.vx = -e.vx * 0.85
         e.fly.hits = new Set([e])
       } else if (Math.abs(e.vx) > 160) {
-        w.hit(e, {
-          dmg: 8 + Math.abs(e.vx) * 0.02,
-          kind: 'fly',
-          proc: true,
-          combo: true,
+        // wall splat: the body comes back off the wall toward the fight
+        const speed = Math.abs(e.vx)
+        if (!e.dead)
+          w.hit(e, {
+            dmg: 8 + speed * 0.02,
+            kind: 'fly',
+            proc: true,
+            juice: true,
+            wall: true,
+            hs: 6,
+            combo: true,
+            dir: right ? -1 : 1,
+            launch: [Math.min(260, speed * 0.4), 180],
+          })
+        else {
+          e.vx = (right ? -1 : 1) * Math.min(260, speed * 0.4)
+          e.vz = Math.max(e.vz, 140)
+        }
+        if (e.fly) {
+          e.fly.hits = new Set([e])
+          e.fly.floor = false
+        }
+        w.addFx({
+          type: 'spark',
+          x: e.x,
+          y: e.y,
+          z: e.z + 30,
+          life: 0.2,
+          color: '#ffffff',
+          size: 10,
           dir: right ? -1 : 1,
-          launch: null,
-          kb: 0,
         })
-        w.addFx({ type: 'spark', x: e.x, y: e.y, z: e.z + 30, life: 0.2, color: '#ffffff', size: 10 })
         w.sfx('heavy')
         w.shake = Math.max(w.shake, 3)
         procs.flyLand(w, e, true)
-        e.vx = -e.vx * 0.25
         if (e.st === 'air' && !e.dead) e.pop = true
       } else e.vx = 0
     }
-    e.x = clamp(e.x, LEFT - (e.st === 'air' ? 0 : 0), RIGHT)
+    e.x = clamp(e.x, w.left, w.right)
   }
   e.y = clamp(e.y, w.floor[0], w.floor[1])
 }
 
+// four beats: stride, pass, push-off, pass; the passing beats sit a pixel higher
 function walkFrame(e, dt) {
-  e.walk += dt * 7 * (e.speed / 60)
-  const f = Math.floor(e.walk) % 2
-  e.frame = f ? e.def.sprite[1] : e.def.hit?.[0] && e.def.ai !== 'caster' ? e.def.hit[0] : e.def.sprite[0]
+  // the feet follow the ground covered, one beat per 12 units, so nobody skates
+  e.walk += (Math.hypot(e.vx, e.vy) * dt) / 12
+  const beat = Math.floor(e.walk) % 4
+  const push = e.def.hit?.[0] != null && e.def.ai !== 'caster' ? e.def.hit[0] : e.def.sprite[1]
+  e.frame = beat === 0 ? e.def.sprite[1] : beat === 2 ? push : e.def.sprite[0]
+  e.bob = beat % 2 ? 1 : 0
 }
 
 function deadStep(w, e, dt) {
@@ -200,11 +251,16 @@ function deadStep(w, e, dt) {
     updateBoss(w, e, dt)
     return
   }
-  if (e.st === 'air') return airStep(w, e, dt)
+  if (e.st === 'air') {
+    // a knocked-out body still flies along its arc, and still hits whoever is in the way
+    airStep(w, e, dt)
+    move(w, e, dt)
+    return
+  }
   e.deathT = (e.deathT || 0) + dt
   e.frame = e.def.hit[3]
   e.vx = approach(e.vx, 0, 400 * dt)
-  e.x = clamp(e.x + e.vx * dt, LEFT, RIGHT)
+  e.x = clamp(e.x + e.vx * dt, w.left, w.right)
   if (e.affix.has('burning') && !e.blew && e.deathT > 0.5) {
     e.blew = true
     w.addFx({ type: 'burst', x: e.x, y: e.y, z: 10, r: 40, life: 0.4, color: '#ff6a3d' })
@@ -224,24 +280,46 @@ function airStep(w, e, dt) {
   if (e.fly && Math.abs(e.vx) > 120) {
     for (const o of w.enemies) {
       if (o === e || o.dead || o.ally || e.fly.hits.has(o) || o.st === 'enter') continue
-      if (Math.abs(o.x - e.x) < o.def.w + e.def.w * 0.7 && Math.abs(o.y - e.y) < 12 && e.z < o.def.h)
+      if (
+        Math.abs(o.x - e.x) < o.def.w + e.def.w * 0.7 &&
+        Math.abs(o.y - e.y) < 12 &&
+        Math.abs(e.z - (o.z || 0)) < o.def.h
+      )
         procs.flyHit(w, e, o)
     }
   }
   if (e.z <= 0) {
     e.z = 0
-    if (e.vz < -230) {
-      e.vz = -e.vz * 0.32
-      e.vx *= 0.6
+    // a hop it chose lands on its feet
+    if (e.hop && !e.fly && !e.dead) {
+      e.hop = false
+      e.st = 'move'
+      e.vz = 0
+      e.vx = 0
+      e.landT = 0.05
+      return
+    }
+    const hard = e.vz < -230
+    if (hard || (e.fly && !e.fly.floor)) {
+      // first touchdown of a batted body: it bounces once and comes back up for more
+      if (e.fly) e.fly.floor = true
+      e.vz = hard ? -e.vz * 0.32 : Math.max(110, -e.vz * 0.45)
+      e.vx *= hard ? 0.6 : 0.55
+      e.landT = 0.05
       w.sfx('land')
       w.addFx({ type: 'dust', x: e.x, y: e.y, life: 0.3 })
-      if (e.fly) procs.flyLand(w, e, false)
+      if (e.fly) {
+        w.shake = Math.max(w.shake, 2)
+        procs.flyLand(w, e, false)
+      }
     } else {
       e.vz = 0
+      e.vx *= 0.35
       e.fly = null
       e.juggle = 0
       e.st = e.dead ? 'dead' : 'down'
       e.t = 0
+      e.landT = 0.05
       if (e.dead) e.deathT = 0
     }
   }
@@ -249,8 +327,9 @@ function airStep(w, e, dt) {
 
 // ---------------- brains ----------------
 function seek(w, e, tx, ty, mul = 1) {
-  // stay where the player can see you
-  tx = clamp(tx, w.cam.x + 14, w.cam.x + VW - 14)
+  // stay where the player can see you: the whole body, not just the feet
+  const m = Math.min(40, (e.def.w || 12) * (e.scale || 1) * 2.2 + 4)
+  tx = clamp(tx, w.cam.x + m, w.cam.x + VW - m)
   const dx = tx - e.x,
     dy = ty - e.y
   const sp = e.speed * mul
@@ -266,7 +345,7 @@ function seek(w, e, tx, ty, mul = 1) {
       e.vy += Math.sign(oy || e.seed - 0.5) * 14
     }
   }
-  if (e.vx || e.vy) walkFrame(e, 1 / 60)
+  if (e.vx || e.vy) walkFrame(e, w.edt ?? 1 / 60)
   else e.frame = e.def.sprite[0]
 }
 function face(e, p) {
@@ -305,30 +384,31 @@ function brain(w, e, dt) {
   if (e.affix.has('ghost') && e.t > 2.5 && w.rng.chance(dt * 0.4)) {
     // phantom: blink behind the player
     w.addFx({ type: 'puff', x: e.x, y: e.y, z: 30, life: 0.3, color: '#8fe8ff' })
-    e.x = clamp(p.x - p.dir * 40, LEFT + 10, RIGHT - 10)
+    e.x = clamp(p.x - p.dir * 40, w.left + 10, w.right - 10)
     e.y = p.y
     e.t = 0
     w.addFx({ type: 'puff', x: e.x, y: e.y, z: 30, life: 0.3, color: '#8fe8ff' })
   }
   if (ai === 'caster' || ai === 'fan') {
     const sh = e.def.shot
-    const want = (sh.near + sh.far) / 2 + e.hoverOff
-    let tx = p.x - s * -1 * 0 + s * want
-    if (tx < LEFT + 16 || tx > RIGHT - 16) tx = p.x - s * want
+    // shooters keep their distance inside half a screen, so they stay in shot
+    const want = Math.min(VW / 2 - 24, (sh.near + sh.far) / 2 + e.hoverOff)
+    let tx = p.x + s * want
+    if (tx < w.left + 16 || tx > w.right - 16) tx = p.x - s * want
     if (dx < 50 && e.blinkCd === undefined) e.blinkCd = 0
     e.blinkCd = Math.max(0, (e.blinkCd ?? 2) - dt)
     if (dx < 46 && e.blinkCd <= 0 && !playerDown) {
       e.blinkCd = 5
       w.addFx({ type: 'puff', x: e.x, y: e.y, z: 30, life: 0.3, color: ai === 'fan' ? '#ff8ad0' : '#7dffb0' })
       e.x = clamp(p.x + (p.x < w.cam.x + VW / 2 ? 1 : -1) * 130, w.cam.x + 20, w.cam.x + VW - 20)
-      e.x = clamp(e.x, LEFT + 20, RIGHT - 20)
+      e.x = clamp(e.x, w.left + 20, w.right - 20)
       w.addFx({ type: 'puff', x: e.x, y: e.y, z: 30, life: 0.3, color: ai === 'fan' ? '#ff8ad0' : '#7dffb0' })
       return
     }
     seek(
       w,
       e,
-      clamp(tx, LEFT + 14, RIGHT - 14),
+      clamp(tx, w.left + 14, w.right - 14),
       p.y + (e.cd > 0 ? e.yOff * 0.6 : 0),
       dx < sh.near * 0.7 ? 1.2 : 0.85
     )
@@ -354,13 +434,14 @@ function brain(w, e, dt) {
     }
     // dance around at mid range
     const want = 80 + e.hoverOff
-    seek(w, e, clamp(p.x + s * want, LEFT + 10, RIGHT - 10), p.y + e.yOff * 0.5, 0.9)
+    seek(w, e, clamp(p.x + s * want, w.left + 10, w.right - 10), p.y + e.yOff * 0.5, 0.9)
     face(e, p)
     // evade an incoming swing
     if (p.st === 'atk' && dx < 46 && !e.evaded && w.rng.chance(0.03)) {
       e.evaded = true
       e.st = 'air'
-      e.vx = -s * -1 * 0 + s * 160
+      e.hop = true
+      e.vx = s * 160
       e.vz = 240
       e.t = 0
       e.inv = 0.3
@@ -371,13 +452,19 @@ function brain(w, e, dt) {
   if (ai === 'wolf') {
     const L = e.def.lunge
     if (e.cd <= 0 && !playerDown) {
-      if (dx > 70 && dx < 200 && aligned(e, p, 9) && w.takeToken(e, 'melee'))
+      if (dx > 70 && dx < 150 && w.onScreen(e.x, 10) && aligned(e, p, 9) && w.takeToken(e, 'melee'))
         return startTell(w, e, 'lunge', L.tell)
       if (dx < e.def.atk.range + 4 && aligned(e, p, 5) && w.takeToken(e, 'melee'))
         return startTell(w, e, 'melee', e.def.atk.tell)
     }
     const want = e.token ? e.def.atk.range - 2 : 110 + e.hoverOff
-    seek(w, e, clamp(p.x + s * want, LEFT + 10, RIGHT - 10), p.y + (e.token ? 0 : e.yOff), e.token ? 1 : 0.8)
+    seek(
+      w,
+      e,
+      clamp(p.x + s * want, w.left + 10, w.right - 10),
+      p.y + (e.token ? 0 : e.yOff),
+      e.token ? 1 : 0.8
+    )
     face(e, p)
     return
   }
@@ -389,7 +476,7 @@ function brain(w, e, dt) {
         return startTell(w, e, 'melee', e.def.atk.tell)
     }
     const want = e.token || w.tokens.melee < w.cap.melee ? e.def.atk.range - 4 : 76 + e.hoverOff
-    seek(w, e, clamp(p.x + s * want, LEFT + 10, RIGHT - 10), p.y, 0.9)
+    seek(w, e, clamp(p.x + s * want, w.left + 10, w.right - 10), p.y, 0.9)
     face(e, p)
     return
   }
@@ -420,8 +507,8 @@ function brain(w, e, dt) {
   if (ai === 'sprinter' && e.burst <= 0) e.burst = 0
   const want = 64 + e.hoverOff + (ai === 'brute' ? 10 : 0)
   let tx = p.x + s * want
-  if (tx < LEFT + 8 || tx > RIGHT - 8) tx = p.x - s * want
-  seek(w, e, clamp(tx, LEFT + 8, RIGHT - 8), p.y + e.yOff, 0.62)
+  if (tx < w.left + 8 || tx > w.right - 8) tx = p.x - s * want
+  seek(w, e, clamp(tx, w.left + 8, w.right - 8), p.y + e.yOff, 0.62)
   face(e, p)
   if (w.rng.chance(dt * 0.4)) {
     e.yOff = w.rng.range(-20, 20)
@@ -440,9 +527,9 @@ function actStart(w, e) {
       w.shots.push({
         owner: 'e',
         kind: sh.kind,
-        x: e.x + e.dir * 14,
+        x: e.x + e.dir * 18,
         y: e.y,
-        z: 40,
+        z: 30,
         vx: e.dir * sh.speed * (w.run.gate >= 9 ? 1.2 : 1),
         vy,
         vz: 0,
@@ -462,7 +549,8 @@ function actStart(w, e) {
   } else if (k === 'lunge') {
     const L = e.def.lunge
     e.vx = e.dir * L.speed
-    e.act = L.dist / L.speed
+    // runs through the player and a little past, not across the whole room
+    e.act = Math.min(L.dist, Math.abs(P(w).x - e.x) + 50) / L.speed
     w.sfx('dodge')
   } else if (k === 'bash') {
     e.vx = e.dir * e.def.bash.dash
@@ -508,7 +596,7 @@ function actStep(w, e, dt) {
     const x0 = e.dir > 0 ? e.x - 4 : e.x - range,
       x1 = e.dir > 0 ? e.x + range : e.x + 4
     const px = p.x
-    if (px + 9 >= x0 && px - 9 <= x1 && Math.abs(p.y - e.y) <= depth && p.z < 46) {
+    if (px + 9 >= x0 && px - 9 <= x1 && Math.abs(p.y - e.y) <= depth && p.z < 30) {
       if (w.hurt(dmg(e, d), e, { kb, down, dir: e.dir })) e.hitDone = true
       else if (p.inv > 0) e.hitDone = p.st !== 'dodge'
     }
@@ -527,6 +615,7 @@ function actStep(w, e, dt) {
     if (k === 'dash' && e.def.ai === 'ninja') {
       // hop back after a cut
       e.st = 'air'
+      e.hop = true
       e.vx = -e.dir * 150
       e.vz = 230
       e.t = 0

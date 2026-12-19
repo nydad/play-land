@@ -1,4 +1,4 @@
-// 도장 DOJO: permanent upgrades bought with SOUL (혼불) between runs.
+// 도장 DOJO: permanent upgrades bought with MERIT (공덕) between runs. The save field is still save.soul.
 export const UPGRADES = [
   {
     id: 'vit',
@@ -6,7 +6,7 @@ export const UPGRADES = [
     name: '체력 단련',
     max: 3,
     cost: [40, 90, 160],
-    desc: (lv) => `최대 체력 +${lv * 10}`,
+    desc: (lv) => `최대 HP +${lv * 10}`,
     apply: (s, lv) => (s.maxHp += lv * 10),
   },
   {
@@ -24,32 +24,39 @@ export const UPGRADES = [
     name: '기합',
     max: 2,
     cost: [40, 100],
-    desc: (lv) => `방마다 기력 +${lv * 30}`,
+    desc: (lv) => `전투마다 기력 +${lv * 30}`,
   },
   {
     id: 'luck',
     en: 'REROLL',
-    name: '안목',
+    name: '한 번 더',
     max: 2,
     cost: [60, 140],
     desc: (lv) => `부적 다시 뽑기 +${lv}회`,
   },
-  { id: 'wealth', en: 'WEALTH', name: '용돈', max: 2, cost: [40, 90], desc: (lv) => `시작 엽전 +${lv * 60}` },
+  {
+    id: 'wealth',
+    en: 'POCKET MONEY',
+    name: '용돈',
+    max: 2,
+    cost: [40, 90],
+    desc: (lv) => `시작 엽전 +${lv * 60}`,
+  },
   {
     id: 'rare',
     en: 'INSIGHT',
-    name: '혜안',
+    name: '안목',
     max: 2,
     cost: [80, 170],
     desc: (lv) => `희귀 부적 확률 +${lv * 8}%`,
   },
   {
     id: 'medic',
-    en: 'FIRST AID',
-    name: '응급 처치',
+    en: 'HERBAL TONIC',
+    name: '쌍화탕',
     max: 2,
     cost: [50, 120],
-    desc: (lv) => `보스 격파 후 체력 +${lv * 20}%`,
+    desc: (lv) => `보스를 잡으면 HP 회복 +${lv * 20}%`,
   },
   { id: 'life', en: 'EXTRA LIFE', name: '목숨', max: 1, cost: [300], desc: () => '시작 LIFE +1' },
 ]

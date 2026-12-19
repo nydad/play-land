@@ -85,13 +85,15 @@ export function playRun(o = {}) {
       if (!r.cleared) return { run, log, stuck: true, totalDeaths }
       if (node.kind === 'boss') {
         run.bossTimes.push(r.seconds)
-        run.take(run.relicOffers(1)[0])
+        const rl = run.relicOffers(1)[0]
+        if (rl) run.take(rl)
         run.heal(0.25)
         break
       }
       const cards = run.offers(node.kind === 'elite' ? null : node.school, node.kind === 'elite' ? 15 : 0)
-      run.take(cards[0])
-      if (node.kind === 'elite') run.take(run.relicOffers(1)[0])
+      if (cards[0]) run.take(cards[0])
+      const er = node.kind === 'elite' && run.relicOffers(1)[0]
+      if (er) run.take(er)
     }
   }
   return { run, log, totalDeaths }

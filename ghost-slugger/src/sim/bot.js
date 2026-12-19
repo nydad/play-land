@@ -114,6 +114,8 @@ export class Bot {
         out.x = 0
       } else if (threat.shot) out.y = this.rng.chance(0.5) ? -1 : 1
       else out.x = away
+    } else if (w.phase === 'go') {
+      out.x = 1
     } else if (free && !out.a) {
       this.fight(w, p, out)
     }
@@ -162,9 +164,12 @@ export class Bot {
       }
       return
     }
+    // a body already pounded can't be hit again until it stands: pick someone else
+    const hittable = live.filter((e) => e.st !== 'down' || !e.otgN)
+    if (!hittable.length) return
     let tg = w.boss && !w.boss.dead ? w.boss : null
-    if (!tg || live.length > 1)
-      tg = live.reduce((a, b) =>
+    if (!tg || hittable.length > 1)
+      tg = hittable.reduce((a, b) =>
         Math.hypot(a.x - p.x, (a.y - p.y) * 2) < Math.hypot(b.x - p.x, (b.y - p.y) * 2) ? a : b
       )
     const dx = tg.x - p.x,

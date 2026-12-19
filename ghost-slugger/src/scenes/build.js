@@ -4,7 +4,7 @@ import { W, H } from '../core/util.js'
 import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe } from '../data/charms.js'
 import { relicById } from '../data/relics.js'
 import { CHARACTERS } from '../data/characters.js'
-import { panel, C } from '../view/ui.js'
+import { panel, talisman, icon, C } from '../view/ui.js'
 
 export function drawBuild(game, run) {
   panel(12, 14, W - 24, H - 28, { title: 'BUILD' })
@@ -12,11 +12,11 @@ export function drawBuild(game, run) {
   g.text(ch.en, 24, 24, { f: 'l', c: C.gold })
   const b = run.build
   const stats = [
-    ['LIFE', run.hp + '/' + b.maxHp],
+    ['HP', run.hp + '/' + b.maxHp],
     ['POWER', Math.round(b.dmg * 100) + '%'],
     ['CRIT', Math.round(b.crit * 100) + '%'],
     ['DODGE', String(b.dodges)],
-    ['LIVES', String(run.lives)],
+    ['LIFE', String(run.lives)],
     ['REROLL', String(run.rerolls)],
   ]
   stats.forEach(([k, v], i) => {
@@ -30,8 +30,7 @@ export function drawBuild(game, run) {
     if (c) {
       const def = charmById[c.id]
       const sc = SCHOOLS[def.school]
-      g.rect(78, y, 14, 14, sc.color)
-      g.text(sc.kr, 85, y + 1, { f: 'm', c: C.ink, align: 'center' })
+      talisman(79, y - 1, sc, { w: 13, h: 16, f: 'm', band: 2, fold: 2, frame: false })
       g.text(def.en, 98, y, { f: 'm', c: RARITY[c.r].color })
       g.text('LV' + c.lv, 98 + g.measure(def.en, 'm') + 5, y + 1, { f: 's', c: C.green })
       g.text(describe(c), 200, y + 1, { f: 's', c: C.cream })
@@ -54,7 +53,7 @@ export function drawBuild(game, run) {
   if (!run.relics.length) g.text('—', 24, y, { f: 'm', c: '#4a4470' })
   for (const id of run.relics) {
     const r = relicById[id]
-    g.spr('icon14:' + r.icon, x + 8, y + 16)
+    icon(r.icon, x + 8, y + 9, 14)
     x += 20
     if (x > W - 40) {
       x = 24

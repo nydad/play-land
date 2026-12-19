@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url'
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 process.chdir(ROOT)
 await import('./fonts.mjs')
-const { STAGES } = await import('../src/data/stages.js')
+const { STAGES, SCREEN_PLATES } = await import('../src/data/stages.js')
+const { EVENTS } = await import('../src/data/events.js')
 const { ENEMIES } = await import('../src/data/enemies.js')
 const { CHARACTERS } = await import('../src/data/characters.js')
 
@@ -22,10 +23,13 @@ for (const s of STAGES) {
   for (const p of s.plates) plates.add(p)
   plates.add(s.bossPlate)
 }
-for (const p of ['dawn', 'ballpark', 'arcade', 'temple']) plates.add(p)
+for (const p of SCREEN_PLATES) plates.add(p)
+for (const e of EVENTS) if (e.plate) plates.add(e.plate)
 const images = ['sprites', 'logo', 'logo_s', 'font_s', 'font_m', 'font_l', 'font_xl', ...plates]
-for (const e of Object.values(ENEMIES)) if (e.face) images.push(e.face)
-for (const c of Object.values(CHARACTERS)) images.push(c.face)
+// portraits are baked at the size each screen draws them: 96 (select, boss splash),
+// _hud 26 (the fight's top bar, sluggers) and _map 24 (the boss node on the route map)
+for (const e of Object.values(ENEMIES)) if (e.face) images.push(e.face, e.face + '_map')
+for (const c of Object.values(CHARACTERS)) images.push(c.face, c.face + '_hud')
 
 const js = (
   await build({

@@ -83,12 +83,132 @@ const save = (img, file, palette = 0) => {
   return s.toFile(file)
 }
 
+// ---------- colour, masks and paint (fixes on source art before any resize) ----------
+const hsv = (r, g, b) => {
+  r /= 255
+  g /= 255
+  b /= 255
+  const mx = Math.max(r, g, b),
+    mn = Math.min(r, g, b),
+    d = mx - mn
+  let h = 0
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return [(h * 60 + 360) % 360, mx ? d / mx : 0, mx]
+}
+const rgb = (h, s, v) => {
+  const f = (n) => {
+    const k = (n + h / 60) % 6
+    return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))))
+  }
+  return [f(5), f(3), f(1)]
+}
+const luma = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t)
+const inPoly = (x, y, p) => {
+  let c = false
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [xi, yi] = p[i],
+      [xj, yj] = p[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c
+  }
+  return c
+}
+const inBox = (x, y, boxes) => boxes.some(([a, b, c, d]) => x >= a && x < c && y >= b && y < d)
+// fn(r, g, b, [h, s, v], x, y) -> new [r, g, b] or null, over every pixel of a rect that isn't clear
+const recolor = (img, x0, y0, x1, y1, fn) => {
+  for (let y = y0; y < y1; y++)
+    for (let x = x0; x < x1; x++) {
+      const k = (y * img.w + x) * 4
+      if (img.d[k + 3] < 20) continue
+      const o = fn(img.d[k], img.d[k + 1], img.d[k + 2], hsv(img.d[k], img.d[k + 1], img.d[k + 2]), x, y)
+      if (!o) continue
+      for (let c = 0; c < 3; c++) img.d[k + c] = Math.max(0, Math.min(255, Math.round(o[c])))
+    }
+}
+// Fill the pixels of a rect that pass test() from their neighbours, ring by ring: a mark
+// disappears and the surface's own gradient carries on under it.
+const inpaint = (img, x0, y0, x1, y1, test) => {
+  const w = x1 - x0,
+    h = y1 - y0
+  const hole = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const k = ((y0 + y) * img.w + x0 + x) * 4
+      if (test(img.d[k], img.d[k + 1], img.d[k + 2], x0 + x, y0 + y)) hole[y * w + x] = 1
+    }
+  for (let pass = 0; pass < w + h; pass++) {
+    const fill = []
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        if (!hole[y * w + x]) continue
+        let n = 0
+        const s = [0, 0, 0]
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx,
+              ny = y + dy
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h || hole[ny * w + nx]) continue
+            const k = ((y0 + ny) * img.w + x0 + nx) * 4
+            for (let c = 0; c < 3; c++) s[c] += img.d[k + c]
+            n++
+          }
+        if (n) fill.push([x, y, s.map((v) => Math.round(v / n))])
+      }
+    if (!fill.length) break
+    for (const [x, y, c] of fill) {
+      const k = ((y0 + y) * img.w + x0 + x) * 4
+      for (let i = 0; i < 3; i++) img.d[k + i] = c[i]
+      hole[y * w + x] = 0
+    }
+  }
+}
+// 4-connected opaque regions of a rect, largest first: {n, l, t, r, b, id} plus a label map
+const regions = (img, x0, y0, x1, y1, cut = 60) => {
+  const w = x1 - x0,
+    h = y1 - y0
+  const lab = new Int32Array(w * h).fill(-1)
+  const solid = (x, y) => img.d[((y0 + y) * img.w + x0 + x) * 4 + 3] > cut
+  const list = []
+  const stack = []
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (lab[y * w + x] >= 0 || !solid(x, y)) continue
+      const c = { id: list.length, n: 0, l: x, r: x, t: y, b: y }
+      lab[y * w + x] = c.id
+      stack.push(y * w + x)
+      while (stack.length) {
+        const i = stack.pop(),
+          px = i % w,
+          py = (i - px) / w
+        c.n++
+        if (px < c.l) c.l = px
+        if (px > c.r) c.r = px
+        if (py < c.t) c.t = py
+        if (py > c.b) c.b = py
+        for (const [nx, ny] of [
+          [px + 1, py],
+          [px - 1, py],
+          [px, py + 1],
+          [px, py - 1],
+        ]) {
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h || lab[ny * w + nx] >= 0 || !solid(nx, ny)) continue
+          lab[ny * w + nx] = c.id
+          stack.push(ny * w + nx)
+        }
+      }
+      list.push(c)
+    }
+  list.sort((a, b) => b.n - a.n)
+  return { list, lab, w }
+}
+
 // ---------- sprite sheets ----------
 // [row y starts], [row y ends], [per-row x boundaries]; measured on the source sheets.
 const cells = {
+  // row 3 starts at 933: the raised bat of frame 15 reaches up to y 934
   hero: [
-    [0, 305, 624, 955],
-    [314, 624, 937, 1254],
+    [0, 305, 624, 933],
+    [314, 624, 933, 1254],
     [
       [0, 315, 620, 950],
       [0, 301, 615, 963],
@@ -176,6 +296,160 @@ const cells = {
 }
 cells.jin = cells.hero
 
+// Palette pushes on the source sheets, so the roster reads Korean rather than Japanese or Western.
+// Polygons and boxes are in source-sheet pixels, measured per frame.
+// 구미호 (foes row 3, hitposes row 3): purple hair to white fur, gold cloth to red; the mask stays gold.
+const FOX_MASKS = {
+  foes: [
+    [148, 958, 200, 1035],
+    [512, 990, 558, 1055],
+    [738, 955, 805, 1025],
+    [1112, 995, 1155, 1060],
+  ],
+  hitposes: [
+    [195, 982, 240, 1045],
+    [490, 1038, 548, 1110],
+    [660, 968, 725, 1025],
+    [940, 1108, 1002, 1150],
+  ],
+}
+const fox =
+  (masks) =>
+  (r, g, b, [h, s, v], x, y) => {
+    if (h > 268 && h < 335 && s > 0.38 && v > 0.1) {
+      const l = Math.min(255, 255 * (0.25 + 1.3 * v))
+      return [l * 0.94, l * 0.95, l]
+    }
+    if (h > 28 && h < 62 && s > 0.4 && v > 0.4 && !inBox(x, y, masks)) return rgb(356, s, v * 0.88)
+    return null
+  }
+// DUEOK's club (lords row 0): grey iron to wood, a 도깨비 방망이 rather than a kanabō
+const CLUB = [
+  [
+    [96, 182],
+    [107, 161],
+    [200, 107],
+    [229, 96],
+    [264, 99],
+    [279, 118],
+    [271, 143],
+    [236, 154],
+    [179, 164],
+    [143, 179],
+    [114, 196],
+  ],
+  [
+    [379, 154],
+    [389, 175],
+    [357, 214],
+    [336, 239],
+    [307, 243],
+    [293, 229],
+    [296, 204],
+    [321, 186],
+    [361, 161],
+  ],
+  [
+    [621, 86],
+    [643, 54],
+    [686, 43],
+    [707, 39],
+    [743, 14],
+    [775, 18],
+    [779, 36],
+    [743, 46],
+    [707, 57],
+    [693, 86],
+    [664, 114],
+    [632, 114],
+  ],
+  [
+    [1139, 146],
+    [1171, 136],
+    [1214, 121],
+    [1239, 129],
+    [1243, 154],
+    [1221, 168],
+    [1179, 171],
+    [1143, 171],
+  ],
+]
+const club = (r, g, b, [h, s, v], x, y) => {
+  if (!CLUB.some((p) => inPoly(x, y, p))) return null
+  if ((h < 25 || h > 335) && s > 0.45) return null // his hands
+  if (h >= 28 && h <= 62 && s > 0.4) return null // gold
+  return rgb(26, Math.max(0.3, 0.62 - v * 0.3), Math.min(1, v * 1.08 + 0.02))
+}
+// Taejin's throw frames (throws row 1): the cream sleeves become the teal of his jacket in jin.png
+const SLEEVES = [
+  [
+    [250, 636],
+    [329, 643],
+    [379, 657],
+    [374, 693],
+    [357, 729],
+    [307, 736],
+    [264, 714],
+    [243, 679],
+  ],
+  [
+    [598, 640],
+    [640, 598],
+    [721, 586],
+    [771, 600],
+    [782, 640],
+    [778, 692],
+    [742, 708],
+    [700, 698],
+    [660, 700],
+    [603, 700],
+  ],
+  [
+    [1000, 500],
+    [1071, 486],
+    [1143, 479],
+    [1214, 486],
+    [1214, 600],
+    [1157, 614],
+    [1071, 629],
+    [1000, 614],
+  ],
+  [
+    [1593, 622],
+    [1657, 626],
+    [1714, 657],
+    [1721, 700],
+    [1700, 736],
+    [1643, 743],
+    [1600, 714],
+    [1586, 671],
+  ],
+]
+const sleeve = (r, g, b, [h, s, v], x, y) => {
+  if (s > 0.32 || v < 0.45 || !SLEEVES.some((p) => inPoly(x, y, p))) return null
+  return rgb(181, 0.58, Math.min(1, 0.1 + v * 0.66))
+}
+const sheetEdits = {
+  foes: (img) => recolor(img, 0, 942, img.w, 1254, fox(FOX_MASKS.foes)),
+  hitposes: (img) => recolor(img, 0, 931, img.w, 1254, fox(FOX_MASKS.hitposes)),
+  lords: (img) => recolor(img, 0, 0, img.w, 307, club),
+  throws: (img) => recolor(img, 0, 443, img.w, 887, sleeve),
+  // JANGSEUNG (wardens row 0): the pale straw skirt (lower 45% of each frame) to dark wood, so he
+  // reads as a carved village post, not a tiki in a grass skirt
+  wardens: (img) => {
+    const xs = cells.wardens[2][0]
+    for (let j = 0; j < xs.length; j++) {
+      const x0 = xs[j],
+        x1 = xs[j + 1] || img.w
+      const b = bbox(img, x0, 0, x1, 396)
+      const top = b.y + b.h * 0.55
+      recolor(img, x0, Math.ceil(top), x1, 396, (r, g, b, [h, s, v]) =>
+        h < 22 || h > 70 || s > 0.5 || v < 0.42 ? null : rgb(14, 0.55, 0.16 + v * 0.34)
+      )
+    }
+  },
+}
+
 // Target height in world units for each row's first (idle) frame (baked at DENS px per unit). Rows of a pose sheet
 // borrow the scale of the matching row in the stance sheet so sizes always agree.
 const sheets = [
@@ -212,21 +486,44 @@ const sheets = [
   { name: 'wardens', rows: [104, 94, 104] },
   { name: 'lords', rows: [114, 108, 120, -126] }, // negative: fit width (the tiger spirit)
 ]
+// A cell's figure: its largest opaque region plus any region at least 15% of that size (a
+// detached bat). Slivers of the next row (Taejin's soles over his swings) and specks drop out
+// before the bbox and the resize.
+const figure = (img, x0, y0, x1, y1) => {
+  const { list, lab, w } = regions(img, x0, y0, x1, y1)
+  if (!list.length) return null
+  const keep = list.filter((c) => c.n >= list[0].n * 0.15)
+  const ids = new Set(keep.map((c) => c.id))
+  const l = Math.min(...keep.map((c) => c.l)),
+    t = Math.min(...keep.map((c) => c.t)),
+    r = Math.max(...keep.map((c) => c.r)),
+    b = Math.max(...keep.map((c) => c.b))
+  const box = { x: x0 + l, y: y0 + t, w: r - l + 1, h: b - t + 1 }
+  const part = crop(img, box.x, box.y, box.w, box.h)
+  for (let y = 0; y < box.h; y++)
+    for (let x = 0; x < box.w; x++) {
+      const id = lab[(y + t) * w + x + l]
+      if (id >= 0 && !ids.has(id)) part.d[(y * box.w + x) * 4 + 3] = 0
+    }
+  return { box, part }
+}
 const scales = {}
 const frames = {}
 const pieces = []
 for (const sheet of sheets) {
   const img = await load(SRC + (sheet.file || sheet.name) + '.png')
+  sheetEdits[sheet.file || sheet.name]?.(img)
   const [ys, ye, xs] = cells[sheet.name]
   scales[sheet.name] = []
   for (let r = 0; r < ys.length; r++) {
     const cols = xs[r].length
-    const boxes = []
+    const figs = []
     for (let j = 0; j < cols; j++) {
       const x0 = xs[r][j],
         x1 = xs[r][j + 1] || img.w
-      boxes.push(bbox(img, x0, ys[r], Math.min(x1, img.w), Math.min(ye[r], img.h)))
+      figs.push(figure(img, x0, ys[r], Math.min(x1, img.w), Math.min(ye[r], img.h)))
     }
+    const boxes = figs.map((f) => f && f.box)
     const t = sheet.rows[r]
     let scale
     if (Array.isArray(t)) scale = scales[t[0]][t[1]] * t[2]
@@ -235,9 +532,8 @@ for (const sheet of sheets) {
     else scale = (t * DENS) / boxes[0].h
     scales[sheet.name][r] = scale
     for (let j = 0; j < cols; j++) {
-      const b = boxes[j]
-      if (!b) continue
-      const part = crop(img, b.x, b.y, b.w, b.h)
+      if (!figs[j]) continue
+      const { box: b, part } = figs[j]
       const small = pixelate(await resize(part, Math.round(b.w * scale), Math.round(b.h * scale)))
       // Pivot: the middle of the lowest solid rows (the feet), and the bottom edge.
       let sum = 0,
@@ -255,30 +551,72 @@ for (const sheet of sheets) {
   }
 }
 // icons: 14 and 26 px for menus, and the same at DENS for pickups lying in the fight
+// 0-15 are the cells of items.png; 16 and up are re-graded copies, so no two items share a picture:
+//   16 염주 (PRAYER BEADS): the bead ring of icon 3 without its claw, the beads turned to wood
+//   17 도깨비 방망이 (DOKKAEBI BAT): icon 1's black and gold bat as dark wood
 {
   const img = await load(SRC + 'items.png')
   const [ys, ye, xs] = cells.items
-  for (let r = 0; r < 4; r++)
-    for (let j = 0; j < 4; j++) {
-      const b = bbox(img, xs[r][j], ys[r], xs[r][j + 1] || img.w, ye[r])
-      const part = crop(img, b.x, b.y, b.w, b.h)
-      for (const [size, dens] of [
-        [14, 1],
-        [26, 1],
-        [21, DENS],
-        [39, DENS],
-      ]) {
-        const k = size / Math.max(b.w, b.h)
-        const small = pixelate(await resize(part, Math.round(b.w * k), Math.round(b.h * k)), 110)
-        pieces.push({
-          key: 'icon' + size + ':' + (r * 4 + j),
-          img: small,
-          px: small.w >> 1,
-          py: small.h >> 1,
-          dens,
-        })
-      }
+  const cellOf = (i) => [xs[i >> 2][i & 3], ys[i >> 2], xs[i >> 2][(i & 3) + 1] || img.w, ye[i >> 2]]
+  const derived = {
+    16: [
+      3,
+      (im) => {
+        im.h = 176 - cellOf(3)[1]
+        recolor(im, 0, 0, im.w, im.h, (r, g, b, [h, s, v]) =>
+          h > 85 && h < 185 && s > 0.15 ? rgb(24, Math.min(1, s * 0.9 + 0.1), v * 0.82) : null
+        )
+      },
+    ],
+    17: [
+      1,
+      (im) =>
+        recolor(im, 0, 0, im.w, im.h, (r, g, b, [h, s, v]) => {
+          if (h > 28 && h < 62 && s > 0.4) return rgb(30, 0.72, v * 0.6)
+          if (s < 0.35 || v < 0.3) return rgb(24, 0.58, 0.18 + v * 0.62)
+          return null
+        }),
+    ],
+  }
+  for (let i = 0; i < 18; i++) {
+    const [from, edit] = derived[i] || [i]
+    const [x0, y0, x1, y1] = cellOf(from)
+    const cell = crop(img, x0, y0, x1 - x0, y1 - y0)
+    if (edit) edit(cell)
+    const b = bbox(cell, 0, 0, cell.w, cell.h)
+    const part = crop(cell, b.x, b.y, b.w, b.h)
+    for (const [size, dens] of [
+      [14, 1],
+      [26, 1],
+      [21, DENS],
+      [39, DENS],
+    ]) {
+      const k = size / Math.max(b.w, b.h)
+      const small = pixelate(await resize(part, Math.round(b.w * k), Math.round(b.h * k)), 110)
+      pieces.push({ key: 'icon' + size + ':' + i, img: small, px: small.w >> 1, py: small.h >> 1, dens })
     }
+  }
+  // the chicken pickup: a plate of two rice balls at the fight's density, not one giant rice ball
+  {
+    const [x0, y0, x1, y1] = cellOf(12)
+    const cell = crop(img, x0, y0, x1 - x0, y1 - y0)
+    const b = bbox(cell, 0, 0, cell.w, cell.h)
+    const one = pixelate(await resize(crop(cell, b.x, b.y, b.w, b.h), 20, Math.round((b.h * 20) / b.w)), 110)
+    const dx = 13,
+      dy = 4
+    const two = { w: one.w + dx, h: one.h + dy, d: Buffer.alloc((one.w + dx) * (one.h + dy) * 4) }
+    for (const [ox, oy] of [
+      [dx, 0],
+      [0, dy],
+    ])
+      for (let y = 0; y < one.h; y++)
+        for (let x = 0; x < one.w; x++) {
+          const s = (y * one.w + x) * 4
+          if (!one.d[s + 3]) continue
+          one.d.copy(two.d, ((y + oy) * two.w + x + ox) * 4, s, s + 4)
+        }
+    pieces.push({ key: 'pick:feast', img: two, px: two.w >> 1, py: two.h >> 1, dens: DENS })
+  }
 }
 // shelf pack
 pieces.sort((a, b) => b.img.h - a.img.h)
@@ -312,41 +650,172 @@ await fs.writeFile(OUT + 'sprites.json', JSON.stringify(frames))
 console.log('sprites', AW + 'x' + AH, pieces.length, 'frames')
 
 // ---------- backgrounds and stills ----------
+// Only what the game draws: every stage plate, the plates the screens use, and the event backdrops
+// (scripts/build.mjs ships the same set). Quarter plates come from 2x2 sheets: east1 = east.png, q1.
+const { FLOOR, STAGES, SCREEN_PLATES } = await import('../src/data/stages.js')
+const { EVENTS } = await import('../src/data/events.js')
+const wanted = new Set(SCREEN_PLATES)
+for (const s of STAGES) for (const p of [...s.plates, s.bossPlate]) wanted.add(p)
+for (const e of EVENTS) if (e.plate) wanted.add(e.plate)
+
+// pixel fixes on the source, before the resize (coordinates in source pixels of the plate)
+const disc = (cx, cy, r) => (x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r
+const hand = (img, cx, cy, len, half, c) => {
+  for (let y = Math.round(cy - len); y <= cy; y++)
+    for (let x = Math.round(cx - half); x <= Math.round(cx + half); x++) {
+      const k = (y * img.w + x) * 4
+      img.d[k] = c[0]
+      img.d[k + 1] = c[1]
+      img.d[k + 2] = c[2]
+    }
+}
+const EDITS = {
+  // the ending: the red high-top loses its swoosh (a real trademark); the side panel goes shoe red
+  dawn: (img) => {
+    const reds = []
+    recolor(img, 960, 680, 1030, 726, (r, g, b) => void (r > 150 && g < 70 && b < 80 && reds.push([r, g, b])))
+    const red = [0, 1, 2].map((i) => reds.reduce((s, p) => s + p[i], 0) / reds.length)
+    const panel = [
+      [966, 712],
+      [975, 703],
+      [990, 695],
+      [1000, 689],
+      [1007, 690],
+      [1008, 702],
+      [1004, 712],
+      [996, 718],
+      [985, 720],
+      [970, 720],
+    ]
+    recolor(img, 960, 688, 1016, 726, (r, g, b, hv, x, y) =>
+      inPoly(x, y, panel) && luma(r, g, b) > 70 ? mix(red, [r * 0.55, g * 0.2, b * 0.2], 0.25) : null
+    )
+  },
+  // the 02:00 stage: every clock stopped at midnight, when the gate opened. south0 read 11:55.
+  south0: (img) => {
+    const inFace = disc(665, 118, 21)
+    inpaint(img, 640, 93, 691, 144, (r, g, b, x, y) => inFace(x, y) && luma(r, g, b) < 150)
+    const ink = [30, 32, 30]
+    hand(img, 665, 118, 19, 0.5, ink)
+    hand(img, 665, 118, 12, 1, ink)
+  },
+  // 03:00 on the river: the orange sunset band behind the skyline goes to magenta night haze,
+  // and the crescent (the only moon of the night that isn't full) is painted out
+  bridge: (img) => {
+    recolor(img, 225, 170, 1500, 345, (r, g, b, [h, s, v], x, y) => {
+      if (h > 50 && h < 345) return null
+      const edge = Math.min(1, (y - 170) / 20, (345 - y) / 25, (s - 0.28) / 0.12, (0.94 - v) / 0.08)
+      if (edge <= 0) return null
+      const hue = h > 300 ? h : h + 300
+      return mix([r, g, b], rgb(hue, s, v * 0.7), edge)
+    })
+    inpaint(img, 1195, 50, 1250, 104, (r, g, b, x, y) => disc(1222, 77, 24)(x, y))
+  },
+  // blank boards instead of fake hanja
+  temple: (img) => blank(img, 1162, 257, 1223, 272),
+  storm0: (img) => blank(img, 402, 116, 439, 133),
+  east1: (img) => inpaint(img, 619, 96, 646, 116, (r, g, b) => luma(r, g, b) > 68),
+  // stage 6: the cyan occult sigil over the gate dimmed to dull gold so it reads as dancheong,
+  // and the full moon turned red like the palace's
+  switchback1: (img) => {
+    recolor(img, 352, 62, 472, 152, (r, g, b, [h, s, v]) =>
+      h > 150 && h < 215 && s > 0.3 ? rgb(40, 0.55, Math.min(1, v * 0.42)) : null
+    )
+    const moon = disc(667, 37, 46)
+    recolor(img, 610, 0, 725, 90, (r, g, b, hv, x, y) => {
+      if (!moon(x, y)) return null
+      const L = luma(r, g, b)
+      return [L * 1.05, L * 0.2, L * 0.22]
+    })
+  },
+}
+// fill a sign's inner rect with its own darkest board colour
+function blank(img, x0, y0, x1, y1) {
+  const px = []
+  for (let y = y0; y < y1; y++)
+    for (let x = x0; x < x1; x++) {
+      const k = (y * img.w + x) * 4
+      px.push([img.d[k], img.d[k + 1], img.d[k + 2]])
+    }
+  px.sort((a, b) => luma(...a) - luma(...b))
+  const base = px.slice(0, Math.max(1, px.length >> 2))
+  const c = [0, 1, 2].map((i) => base.reduce((s, p) => s + p[i], 0) / base.length)
+  recolor(img, x0, y0, x1, y1, () => c)
+}
+// Stage 6 is the red-moon hour: its fight plates are graded toward crimson (a dimmed copy blended
+// with a crimson gradient map; a multiply alone leaves teal teal), full above the floor line and a
+// little less on the floor. Bright lights (luma 190-225 and up: lanterns, fire) keep their colour.
+const CRIMSON = new Set(STAGES[STAGES.length - 1].plates)
+const RAMP = [
+  [0, [16, 2, 8]],
+  [60, [64, 8, 22]],
+  [130, [150, 30, 44]],
+  [200, [236, 110, 100]],
+  [255, [255, 226, 214]],
+]
+const ramp = (L) => {
+  for (let i = 1; i < RAMP.length; i++)
+    if (L <= RAMP[i][0])
+      return mix(RAMP[i - 1][1], RAMP[i][1], (L - RAMP[i - 1][0]) / (RAMP[i][0] - RAMP[i - 1][0]))
+  return RAMP[RAMP.length - 1][1]
+}
+function crimson(img, floorY) {
+  for (let y = 0; y < img.h; y++) {
+    const wy = y < floorY - 12 ? 1 : y > floorY + 12 ? 0.85 : 1 - ((y - floorY + 12) / 24) * 0.15
+    for (let x = 0; x < img.w; x++) {
+      const k = (y * img.w + x) * 4
+      const c = [img.d[k], img.d[k + 1], img.d[k + 2]]
+      const L = luma(...c)
+      const t = wy * Math.min(1, Math.max(0, (225 - L) / 35))
+      if (t <= 0) continue
+      const o = mix(c, mix([c[0], c[1] * 0.55, c[2] * 0.6], ramp(L), 0.7), t)
+      for (let i = 0; i < 3; i++) img.d[k + i] = Math.round(o[i])
+    }
+  }
+}
+
 const plates = {}
-const plate = async (name, file, qx = null, opts = {}) => {
-  let img = await load(SRC + file + '.png')
-  if (qx != null) {
+const QUAD = /^(switchback|sideways|east|south|north|detour|storm)(\d)$/
+const CROPS = { dawn_city: ['dawn', 0, 300, 900, 506] } // Taejin's ending: the dawn without Danbi
+async function plate(name) {
+  const q = name.match(QUAD)
+  const c = CROPS[name]
+  let img = await load(SRC + (q ? q[1] : c ? c[0] : name) + '.png')
+  if (q) {
     const hw = img.w >> 1,
       hh = img.h >> 1
-    img = crop(img, (qx % 2) * hw, (qx >> 1) * hh, hw, hh)
-  }
-  const w = opts.w || 480,
-    h = opts.h || 270
-  const out = await resize(img, w, h)
+    img = crop(img, (q[2] % 2) * hw, (q[2] >> 1) * hh, hw, hh)
+  } else if (c) img = crop(img, c[1], c[2], c[3], c[4])
+  EDITS[name]?.(img)
+  if (CRIMSON.has(name)) crimson(img, (FLOOR[name] / 270) * img.h)
+  // fight rooms (every plate with a floor line) at DENS; title, map and ending stills at 1x
+  const room = name in FLOOR
+  const out = await resize(img, room ? Math.round(480 * DENS) : 480, room ? Math.round(270 * DENS) : 270)
   for (let i = 0; i < out.w * out.h; i++) out.d[i * 4 + 3] = 255
-  await save(out, OUT + name + '.png', opts.colors ?? 200)
+  await save(out, OUT + name + '.png', 200)
   plates[name] = true
 }
-// fight rooms (every plate with a floor line) at DENS; title, map and ending stills at 1x
-const { FLOOR } = await import('../src/data/stages.js')
-const roomSize = (n) => (n in FLOOR ? { w: Math.round(480 * DENS), h: Math.round(270 * DENS) } : {})
-for (const n of ['market', 'arcade', 'ballpark', 'station', 'bridge', 'temple', 'roof', 'forest', 'palace'])
-  await plate(n, n, null, roomSize(n))
-for (const n of ['harbor', 'altar', 'cages', 'highway', 'poster', 'nightmap', 'dawn'])
-  await plate(n, n, null, roomSize(n))
-for (const n of ['switchback', 'sideways', 'east', 'south', 'north', 'detour', 'storm'])
-  for (let q = 0; q < 4; q++) await plate(n + q, n, q, roomSize(n + q))
-for (const q of [0, 1, 3]) await plate('story1_' + q, 'story1', q)
-for (const q of [2, 3]) await plate('story2_' + q, 'story2', q)
-await plate('story3_0', 'story3', 0)
+for (const n of wanted) await plate(n)
 
-// portraits 3x2 and wards 3x1, as 128px squares
+// ---------- portraits ----------
+// One finish for all eight faces: the slugger and boss sheet (3x2) and the wards (3x1, flopped so
+// they face their names on the boss splash, and cropped 8% tighter to match). Each face is baked
+// at every size a screen draws it, from the source with lanczos: 96 (select, boss splash), 26
+// (_hud: the fight's top bar) and 24 (_map: the boss node). All share one 48-colour palette, get a
+// 30% ink vignette that tames the speed-line fields, and a 1px ink inner frame.
 {
+  const faces = []
   const img = await load(SRC + 'portraits.png')
   const cw = img.w / 3,
     ch = img.h / 2
-  const names = ['danbi', 'taejin', 'hanbyeol', 'dueok', 'wolha', 'heukbeom']
-  for (let i = 0; i < 6; i++) {
+  // slot 2 of the sheet is an old concept: no screen uses it, so it isn't baked
+  for (const [i, n] of [
+    [0, 'danbi'],
+    [1, 'taejin'],
+    [3, 'dueok'],
+    [4, 'wolha'],
+    [5, 'heukbeom'],
+  ]) {
     const part = crop(
       img,
       Math.round((i % 3) * cw),
@@ -354,15 +823,118 @@ await plate('story3_0', 'story3', 0)
       Math.floor(cw),
       Math.floor(ch)
     )
-    const out = await resize(part, 128, 128)
-    await save(out, OUT + 'face_' + names[i] + '.png', 160)
+    faces.push({ n, part, sizes: n === 'danbi' || n === 'taejin' ? [96, 26] : [96, 24] })
   }
   const wd = await load(SRC + 'wards.png')
-  const ww = wd.w / 3
+  const ww = Math.floor(wd.w / 3),
+    cut = Math.round(ww * 0.08),
+    side = ww - cut * 2
   for (const [i, n] of ['jangseung', 'chasa', 'bulgasari'].entries()) {
-    const part = crop(wd, Math.round(i * ww), 0, Math.floor(ww), wd.h)
-    await save(await resize(part, 128, 128), OUT + 'face_' + n + '.png', 160)
+    const part = crop(wd, Math.round(i * (wd.w / 3)) + cut, Math.round((wd.h - side) / 2), side, side)
+    const { data } = await sharp(part.d, { raw: { width: side, height: side, channels: 4 } })
+      .flop()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    faces.push({ n, part: { w: side, h: side, d: data }, sizes: [96, 24] })
   }
+  const finish = (im) => {
+    const { w, h, d } = im
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const k = (y * w + x) * 4
+        const u = ((x + 0.5) / w) * 2 - 1,
+          v = ((y + 0.5) / h) * 2 - 1
+        const edge = x === 0 || y === 0 || x === w - 1 || y === h - 1
+        const t = edge ? 1 : 0.3 * Math.min(1, Math.max(0, (Math.hypot(u, v) - 0.55) / 0.6))
+        for (let c = 0; c < 3; c++) d[k + c] = Math.round(d[k + c] + ([5, 4, 14][c] - d[k + c]) * t)
+        d[k + 3] = 255
+      }
+    return im
+  }
+  for (const f of faces) {
+    f.out = {}
+    for (const s of f.sizes) f.out[s] = finish(await resize(f.part, s, s))
+  }
+  // the shared palette: median cut over the pixels of every 96px face, then a few k-means passes
+  // (sharp's png palette ignores its colour count, so this is done here)
+  const px = []
+  for (const f of faces) {
+    const d = f.out[96].d
+    for (let k = 0; k < d.length; k += 4) px.push([d[k], d[k + 1], d[k + 2]])
+  }
+  let boxes = [px]
+  while (boxes.length < 48) {
+    let bi = 0,
+      bc = 0,
+      br = -1
+    boxes.forEach((b, i) => {
+      for (let c = 0; c < 3; c++) {
+        let lo = 255,
+          hi = 0
+        for (const p of b) {
+          if (p[c] < lo) lo = p[c]
+          if (p[c] > hi) hi = p[c]
+        }
+        const range = (hi - lo) * Math.sqrt(b.length)
+        if (b.length > 1 && range > br) [bi, bc, br] = [i, c, range]
+      }
+    })
+    if (br <= 0) break
+    const b = boxes[bi].sort((p, q) => p[bc] - q[bc])
+    boxes.splice(bi, 1, b.slice(0, b.length >> 1), b.slice(b.length >> 1))
+  }
+  const mean = (b) => [0, 1, 2].map((c) => b.reduce((s, p) => s + p[c], 0) / b.length)
+  let pal = boxes.map(mean)
+  const nearest = (c) => {
+    let best = 0,
+      bd = Infinity
+    for (let p = 0; p < pal.length; p++) {
+      const dr = c[0] - pal[p][0],
+        dg = c[1] - pal[p][1],
+        db = c[2] - pal[p][2]
+      const dd = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11
+      if (dd < bd) {
+        bd = dd
+        best = p
+      }
+    }
+    return best
+  }
+  for (let it = 0; it < 4; it++) {
+    const groups = pal.map(() => [])
+    for (const p of px) groups[nearest(p)].push(p)
+    pal = groups.map((g, i) => (g.length ? mean(g) : pal[i]))
+  }
+  pal = pal.map((c) => c.map(Math.round))
+  // map to the palette; the 96px faces get light error diffusion, the small ones none
+  const quant = (im, dither) => {
+    const { w, h, d } = im
+    const err = new Float32Array(w * h * 3)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x,
+          k = i * 4
+        const c = [0, 1, 2].map((j) => d[k + j] + err[i * 3 + j])
+        const best = nearest(c)
+        for (let j = 0; j < 3; j++) {
+          const e = (c[j] - pal[best][j]) * dither
+          d[k + j] = pal[best][j]
+          if (x + 1 < w) err[(i + 1) * 3 + j] += (e * 7) / 16
+          if (y + 1 < h) {
+            if (x > 0) err[(i + w - 1) * 3 + j] += (e * 3) / 16
+            err[(i + w) * 3 + j] += (e * 5) / 16
+            if (x + 1 < w) err[(i + w + 1) * 3 + j] += e / 16
+          }
+        }
+      }
+    return im
+  }
+  for (const f of faces)
+    for (const s of f.sizes) {
+      const suffix = s === 96 ? '' : s === 26 ? '_hud' : '_map'
+      await save(quant(f.out[s], s === 96 ? 0.5 : 0), OUT + 'face_' + f.n + suffix + '.png', 64)
+    }
+  console.log('faces', faces.length, 'palette', pal.length)
 }
 
 // ---------- logo, icons, share card ----------

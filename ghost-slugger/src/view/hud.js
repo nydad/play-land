@@ -3,12 +3,34 @@ import * as g from '../core/gfx.js'
 import { W, H, pad, clamp } from '../core/util.js'
 import { CHARACTERS } from '../data/characters.js'
 import { charmById, SCHOOLS, SLOTS } from '../data/charms.js'
+import { AFFIXES } from '../data/enemies.js'
+import { talisman } from './ui.js'
+import { coin } from './coin.js'
 
 const INK = '#05040e'
 const CREAM = '#fff6e0'
 const GOLD = '#ffcf3f'
 const RED = '#ff4a5a'
 const CYAN = '#5ef0ff'
+
+const BALL = [
+  '..xxxxx..',
+  '.xwwwwwx.',
+  'xrwwwwwrx',
+  'xwrwwwrwx',
+  'xwrwwwrwx',
+  'xwrwwwrsx',
+  'xrwwwwsrx',
+  '.xsssssx.',
+  '..xxxxx..',
+]
+const BALL_C = { x: INK, w: CREAM, s: '#cfc2ac', r: '#e8343f' }
+function ball(x, y) {
+  BALL.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++)
+      if (BALL_C[row[i]]) g.rect(x - 4 + i, y - 4 + j, 1, 1, BALL_C[row[i]])
+  })
+}
 
 export function drawHud(w, run, o = {}) {
   const p = w.player
@@ -19,7 +41,7 @@ export function drawHud(w, run, o = {}) {
   g.alpha(1)
   g.rect(0, 30, W, 1, '#2a1c48')
   const ch = CHARACTERS[run.char]
-  g.image(ch.face, 3, 2, 26, 26)
+  g.image(ch.face + '_hud', 3, 2)
   g.box(2, 1, 28, 28, CREAM)
   g.text(ch.en, 34, 2, { f: 's', c: GOLD })
   // life bar: red segments with a white lag bar
@@ -40,7 +62,7 @@ export function drawHud(w, run, o = {}) {
   )
   g.rect(34, 12, Math.round((bw * Math.max(0, p.hp)) / maxHp), 1, '#ff9aa4')
   for (let i = 1; i < 10; i++) g.rect(34 + Math.round((bw * i) / 10), 12, 1, 5, 'rgba(5,4,14,0.5)')
-  g.text(String(Math.ceil(Math.max(0, p.hp))), 34 + bw + 4, 10, { f: 's', c: low ? RED : CREAM })
+  g.text(String(Math.ceil(Math.max(0, p.hp))), 34 + bw + 4, 9, { f: 's', c: low ? RED : CREAM })
   // spirit: three stocks
   const sp = p.sp
   for (let i = 0; i < 3; i++) {
@@ -61,36 +83,64 @@ export function drawHud(w, run, o = {}) {
     const on = i < p.dodges
     g.rect(112 + i * 7, 20, 5, 5, on ? '#7dff9a' : '#1c3a2a')
   }
-  // lives
-  g.spr('icon14:15', 150, 27)
+  // lives: a 9px ball, the size of the 엽전 by the coin count (the 16px icon ran into the life
+  // number); both icons are centred on the digits beside them (font s digits sit on rows 20-26)
+  ball(150, 23)
   g.text('×' + run.lives, 158, 18, { f: 's', c: CREAM })
-  // charms: four slots
+  // charms: four slots, each a small talisman (font m: the 7px hanja of font s don't read);
+  // an empty slot shows a dim dot
   let cx = 176
   for (const slot of Object.keys(SLOTS)) {
     const c = run.charms.find((c) => charmById[c.id].slot === slot)
-    g.rect(cx, 4, 12, 12, c ? SCHOOLS[charmById[c.id].school].color : '#1a1430')
-    g.box(cx, 4, 12, 12, INK)
-    if (c) g.text(SCHOOLS[charmById[c.id].school].kr, cx + 6, 5, { f: 's', c: INK, align: 'center' })
-    else g.text(SLOTS[slot][0], cx + 6, 5, { f: 's', c: '#3a3060', align: 'center' })
+    if (c)
+      talisman(cx + 1, 2, SCHOOLS[charmById[c.id].school], {
+        w: 11,
+        h: 15,
+        f: 'm',
+        band: 2,
+        fold: 1,
+        frame: false,
+      })
+    else {
+      g.rect(cx, 1, 13, 17, INK)
+      g.rect(cx + 1, 2, 11, 15, '#1a1430')
+      g.rect(cx + 5, 8, 2, 2, '#4a4078')
+    }
     cx += 13
   }
   if (run.duos.length) g.text('+' + run.duos.length, cx + 1, 5, { f: 's', c: GOLD })
-  g.spr('icon14:14', 182, 28)
+  coin(182, 23, 9)
   g.text(String(run.coins), 192, 18, { f: 's', c: GOLD })
   // score
   g.text('SCORE', 262, 2, { f: 's', c: RED })
   g.text(pad(run.score, 8), 262, 10, { f: 'l', c: CREAM })
-  g.text('HI', 346, 2, { f: 's', c: GOLD })
-  g.text(pad(Math.max(o.hi || 0, run.score), 8), 346, 10, { f: 'm', c: '#c8c0e0' })
+  // a live boss takes the HI slot: name up top, its bar under the score (the floor stays clear)
+  const boss = w.boss
+  const bossOn = boss && (!boss.dead || boss.t < 1.5) && w.phase !== 'intro'
+  if (!bossOn) {
+    g.text('HI', 346, 2, { f: 's', c: GOLD })
+    g.text(pad(Math.max(o.hi || 0, run.score), 8), 346, 10, { f: 'm', c: '#c8c0e0' })
+  }
   // stage / clock
   g.text('STAGE ' + (run.stage + 1), W - 4, 2, { f: 's', c: CYAN, align: 'right' })
-  g.text(run.clock(), W - 4, 12, { f: 'l', c: CREAM, align: 'right' })
+  const clock = run.clock()
+  g.text(clock, W - 4, 12, { f: 'l', c: CREAM, align: 'right' })
+  // the target and boss bars under the score stop short of the clock (font l digits reach row 26)
+  const barEnd = W - 8 - g.measure(clock, 'l')
   // ---- combo ----
   if (w.combo >= 3) {
     const k = w.comboT / 2.4
     const big = w.combo >= 50 ? GOLD : w.combo >= 20 ? '#ff8a3d' : CREAM
-    const y = 44
-    g.text(String(w.combo), W - 40, y, { f: 'xl', c: big, align: 'right', ol: INK })
+    // each hit kicks the number up a pixel or two and flashes it white
+    const since = w.time - (w.comboHitT ?? -1)
+    const y = 44 - (since < 0.05 ? 2 : since < 0.09 ? 1 : 0)
+    const ten = w.combo % 10 === 0 && since < 0.12
+    g.text(String(w.combo), W - 40, y, {
+      f: 'xl',
+      c: since < 0.04 || ten ? '#ffffff' : big,
+      align: 'right',
+      ol: INK,
+    })
     g.text('HITS', W - 36, y + 5, { f: 'm', c: RED, ol: INK })
     g.rect(W - 86, y + 18, 70, 2, INK)
     g.rect(W - 86, y + 18, Math.round(70 * k), 2, big)
@@ -107,18 +157,31 @@ export function drawHud(w, run, o = {}) {
       ol: INK,
     })
   }
+  // ---- target: the last foe you hit, name and life under the score ----
+  const tg = w.target
+  if (!bossOn && tg && w.time - w.targetT < 2.2 && (!tg.dead || w.time - w.targetT < 0.5)) {
+    const name =
+      (tg.affix?.size
+        ? [...tg.affix].map((a) => AFFIXES[a].name).join(' ') + ' '
+        : tg.elite
+          ? 'ELITE '
+          : '') + tg.def.en
+    g.text(name, 222, 22, { f: 's', c: tg.elite ? RED : GOLD })
+    const bx = 222 + g.measure(name, 's') + 5,
+      by = 24,
+      bw2 = barEnd - bx
+    const hp = Math.max(0, tg.hp)
+    g.rect(bx - 1, by - 1, bw2 + 2, 5, INK)
+    g.rect(bx, by, bw2, 3, '#2a0a14')
+    g.rect(bx, by, Math.round((bw2 * hp) / tg.max), 3, '#e8c050')
+  }
   // ---- boss bar ----
-  const boss = w.boss
-  if (boss && (!boss.dead || boss.t < 1.5) && w.phase !== 'intro') {
-    const y = H - 22
-    g.alpha(0.75)
-    g.rect(0, y - 3, W, 25, INK)
-    g.alpha(1)
-    g.text(boss.def.en, 12, y - 1, { f: 'm', c: RED })
-    g.text(boss.def.title, 12 + g.measure(boss.def.en, 'm') + 6, y + 1, { f: 's', c: '#c8c0e0' })
-    const bx = 12,
-      by = y + 11,
-      bw2 = W - 24
+  if (bossOn) {
+    g.text(boss.def.en, 346, 1, { f: 'm', c: RED })
+    g.text(boss.def.title, 346, 12, { f: 's', c: '#c8c0e0' })
+    const bx = 222,
+      by = 25,
+      bw2 = barEnd - bx
     const hp = Math.max(0, boss.hp)
     boss.hpLag = boss.hpLag == null ? hp : boss.hpLag > hp ? Math.max(hp, boss.hpLag - boss.max * 0.004) : hp
     g.rect(bx - 1, by - 1, bw2 + 2, 7, CREAM)
@@ -128,7 +191,7 @@ export function drawHud(w, run, o = {}) {
     const marks = boss.def.ai === 'heukbeom' ? [0.62, 0.3] : [0.5]
     for (const m of marks) g.rect(bx + Math.round(bw2 * m), by - 2, 1, 9, CREAM)
     // poise: a thin gold line under the bar
-    if (boss.poiseMax) g.rect(bx, by + 6, Math.round((bw2 * boss.poise) / boss.poiseMax), 1, GOLD)
+    if (boss.poiseMax) g.rect(bx, by + 4, Math.round((bw2 * boss.poise) / boss.poiseMax), 1, GOLD)
   }
   // ---- banner ----
   if (w.banner) {

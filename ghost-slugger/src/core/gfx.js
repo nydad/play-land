@@ -100,7 +100,7 @@ export function sprRim(key, x, y, color, o = {}) {
     [0, -1],
     [0, 1],
   ])
-    spr(key, x, y, { ...o, ox: dx, oy: dy, sil: color, flash: 0 })
+    spr(key, x, y, { ...o, ox: (o.ox || 0) + dx, oy: (o.oy || 0) + dy, sil: color, flash: 0 })
   spr(key, x, y, o)
 }
 
@@ -240,6 +240,37 @@ export function line(x0, y0, x1, y1, c, t = 1) {
   for (let i = 0; i <= n; i++)
     ctx.fillRect(Math.round(X0 + ((X1 - X0) * i) / n), Math.round(Y0 + ((Y1 - Y0) * i) / n), t, t)
 }
+// A filled star (hit sparks), rasterised by scanline so the edge stays hard.
+export function star(cx, cy, rOut, rIn, points, rot, c) {
+  const X = sx_(cx),
+    Y = sy_(cy),
+    ro = sz_(rOut),
+    ri = sz_(rIn)
+  const v = []
+  for (let i = 0; i < points * 2; i++) {
+    const a = rot + (i / (points * 2)) * Math.PI * 2,
+      r = i % 2 ? ri : ro
+    v.push([X + Math.cos(a) * r, Y + Math.sin(a) * r])
+  }
+  ctx.fillStyle = c
+  const y0 = Math.floor(Y - ro),
+    y1 = Math.ceil(Y + ro)
+  for (let y = y0; y <= y1; y++) {
+    const yc = y + 0.5,
+      xs = []
+    for (let i = 0; i < v.length; i++) {
+      const [ax, ay] = v[i],
+        [bx, by] = v[(i + 1) % v.length]
+      if (ay <= yc !== by <= yc) xs.push(ax + ((yc - ay) / (by - ay)) * (bx - ax))
+    }
+    xs.sort((a, b) => a - b)
+    for (let i = 0; i + 1 < xs.length; i += 2) {
+      const a = Math.round(xs[i]),
+        b = Math.round(xs[i + 1])
+      if (b > a) ctx.fillRect(a, y, b - a, 1)
+    }
+  }
+}
 // A swing smear: a thick pixel arc.
 export function arc(cx, cy, r, a0, a1, c, t = 3, flip = 1) {
   ctx.fillStyle = c
@@ -347,7 +378,14 @@ export function wrap(str, maxW, f = 'm') {
   const out = []
   for (const para of String(str).split('\n')) {
     let line = ''
-    for (const word of para.split(' ')) {
+    // a number never starts a line on its own: '+35%' stays with the word before it
+    const words = []
+    for (const w of para.split(' ')) {
+      if (words.length && /^[+\-×x]?[\d.,]+[%초s]?$/.test(w) && w.length <= 5)
+        words[words.length - 1] += ' ' + w
+      else words.push(w)
+    }
+    for (const word of words) {
       const t = line ? line + ' ' + word : word
       if (measure(t, f) <= maxW) line = t
       else if (!line) {

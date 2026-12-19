@@ -1,4 +1,5 @@
 // ??? nodes: one short scene, two or three choices. run() returns the result line.
+// plate: the backdrop, a place where the scene could happen (all of them ship as stage plates).
 // Effects only touch the run; the screen shows the line and moves on.
 import { CHARMS, charmById } from './charms.js'
 import { relicById } from './relics.js'
@@ -6,18 +7,19 @@ import { relicById } from './relics.js'
 export const EVENTS = [
   {
     id: 'vending',
-    en: 'HUNGRY VENDING MACHINE',
+    plate: 'market',
+    en: 'VENDING MACHINE',
     text: '동전 투입구에 혀가 달린 자판기. 배가 고프다고 한다.',
     options: [
       {
-        label: '엽전 60개를 먹인다',
+        label: '먹인다 (엽전 60)',
         cost: 60,
         run: (run) => {
           if (run.rng.chance(0.65)) {
             const r = run.relicOffers(1)[0]
             if (!r) return '꿀꺽. 끝.'
             run.addRelic(r.id)
-            return `덜컹. 보물이 굴러나왔다: ${relicById[r.id].en}`
+            return `덜컹. 보물이 굴러 나왔다: ${relicById[r.id].en}`
           }
           return '꿀꺽. 끝. 트림까지 했다.'
         },
@@ -31,7 +33,7 @@ export const EVENTS = [
             return '엽전 90개가 쏟아졌다.'
           }
           run.hp = Math.max(1, run.hp - 18)
-          return '자판기가 되찼다. 체력 -18.'
+          return '자판기가 되찼다. HP -18.'
         },
       },
       { label: '지나간다', run: () => '자판기가 서운한 눈치다.' },
@@ -39,11 +41,12 @@ export const EVENTS = [
   },
   {
     id: 'fortune',
+    plate: 'east0',
     en: 'FORTUNE TELLER',
     text: '골목 끝 점집. "손금 한 번에 피 한 방울이면 돼."',
     options: [
       {
-        label: '손을 내민다 (체력 -12)',
+        label: '손을 내민다 (HP -12)',
         cond: (run) => run.charms.length > 0 && run.hp > 12,
         run: (run) => {
           run.hp -= 12
@@ -66,29 +69,31 @@ export const EVENTS = [
   },
   {
     id: 'stall',
+    plate: 'market',
     en: 'MIDNIGHT STALL',
-    text: '포장마차 국밥 한 그릇. 주인 얼굴이 안 보이는데, 냄새는 진짜다.',
+    text: '포장마차에 불이 켜져 있다. 주인은 안 보인다. 국물 냄새는 진짜다.',
     options: [
       {
-        label: '한 그릇 (엽전 40)',
+        label: '우동 한 그릇 (엽전 40)',
         cost: 40,
         run: (run) => {
           const h = run.heal(0.5)
-          return `뜨끈하다. 체력 +${h}.`
+          return h > 0 ? `뜨끈하다. HP +${h}.` : '뜨끈하다.'
         },
       },
       {
-        label: '국물만 얻어 먹는다',
+        label: '국물만 얻어 마신다',
         run: (run) => {
           const h = run.heal(0.15)
-          return `국물은 공짜래. 체력 +${h}.`
+          return h > 0 ? `국물은 공짜래. HP +${h}.` : '국물은 공짜래.'
         },
       },
     ],
   },
   {
     id: 'dice',
-    en: 'GOBLIN DICE',
+    plate: 'east0',
+    en: 'DOKKAEBI DICE',
     text: '도깨비가 주사위를 흔든다. "홀? 짝? 판돈은 네 지갑 절반."',
     options: [
       {
@@ -106,11 +111,12 @@ export const EVENTS = [
   },
   {
     id: 'shrine',
-    en: 'ABANDONED SHRINE',
+    plate: 'north3',
+    en: 'OLD SHRINE',
     text: '무너진 사당. 제단 위에 부적 한 장이 아직 따뜻하다.',
     options: [
       {
-        label: '피로 값을 치른다 (최대 체력 -10)',
+        label: '피로 값을 치른다 (최대 HP -10)',
         run: (run) => {
           run.maxHpPenalty = (run.maxHpPenalty || 0) + 10
           const pool = CHARMS.filter((c) => !run.owned(c.id))
@@ -123,14 +129,15 @@ export const EVENTS = [
         label: '절만 하고 간다',
         run: (run) => {
           run.sp = Math.min(300, (run.sp || 0) + 100)
-          return '마음이 맑아진다. 기력 +100.'
+          return '절 두 번. 기력 +100.'
         },
       },
     ],
   },
   {
     id: 'karaoke',
-    en: 'KARAOKE BOX',
+    plate: 'sideways1',
+    en: 'COIN KARAOKE',
     text: '"100점 나오면 공짜!" 마이크가 혼자 켜졌다.',
     options: [
       {
@@ -154,38 +161,40 @@ export const EVENTS = [
   },
   {
     id: 'cursedbat',
-    en: 'CURSED BAT',
-    text: '피 묻은 배트가 벽에 꽂혀 있다. 손잡이가 속삭인다. "더 세게."',
+    plate: 'cages',
+    en: 'DOKKAEBI BAT',
+    text: '벽에 도깨비 방망이가 박혀 있다. 주인은 자리를 비웠다.',
     options: [
       {
         label: '뽑는다',
         cond: (run) => !run.relics.includes('club'),
         run: (run) => {
           run.addRelic('club')
-          return 'GOBLIN CLUB. 모든 피해 +25%, 최대 체력 -15.'
+          return 'DOKKAEBI BAT. 피해 +25%, 최대 HP -15.'
         },
       },
       {
         label: '부러뜨린다',
         run: (run) => {
           run.coins += 30
-          return '쪼개진 손잡이에서 엽전 30개.'
+          return '뚝딱. 엽전 30개가 나왔다.'
         },
       },
     ],
   },
   {
     id: 'kid',
-    en: 'LOST LITTLE GHOST',
-    text: '꼬마 귀신이 운다. "엄마 찾아줘..." 손에 사탕을 꼭 쥐고 있다.',
+    plate: 'south0',
+    en: 'LOST KID',
+    text: '꼬마 귀신이 길을 잃었다. 사탕을 꼭 쥐고 있다.',
     options: [
       {
-        label: '데려다 준다 (다음 전투까지 체력 -10)',
+        label: '데려다준다 (HP -10)',
         run: (run) => {
           run.hp = Math.max(1, run.hp - 10)
           const r = run.relicOffers(1)[0]
           if (r) run.addRelic(r.id)
-          return r ? `엄마 귀신의 답례: ${relicById[r.id].en}` : '고맙다며 웃고 사라졌다.'
+          return r ? `엄마 귀신이 뭘 쥐여 줬다: ${relicById[r.id].en}` : '엄마 귀신이 고개만 꾸벅했다.'
         },
       },
       {

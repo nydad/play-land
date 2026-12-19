@@ -1,6 +1,6 @@
 // Six bosses. Shared rule: JUST DODGE a rush and the boss is left open (stagger).
 import { clamp, approach, W } from '../core/util.js'
-import { LEFT, RIGHT } from './world.js'
+
 import { spawnEnemy } from './enemy.js'
 
 export function bossInit(w, e) {
@@ -17,8 +17,7 @@ export function bossInit(w, e) {
 
 const P = (w) => w.player
 const dmg = (e, n) => Math.round(n * e.dmgMul * (1 + 0.1 * (e.grow || 0)) * (e.phase >= 2 ? 1.08 : 1))
-const tellMul = (e, w) =>
-  e.tellMul * (e.phase >= 3 ? 0.78 : e.phase === 2 ? 0.88 : 1) * (w.run.gate >= 4 ? 0.9 : 1)
+const tellMul = (e, w) => e.tellMul * (e.phase >= 3 ? 0.78 : e.phase === 2 ? 0.88 : 1)
 
 function warn(w, e, t) {
   w.addFx({ type: 'warn', x: e.x, y: e.y, z: e.def.h * e.scale + 8, life: t, color: '#ff4a5a' })
@@ -43,7 +42,12 @@ function melee(w, e, range, depth, d, o = {}) {
   const p = P(w)
   const x0 = e.dir > 0 ? e.x - 6 : e.x - range,
     x1 = e.dir > 0 ? e.x + range : e.x + 6
-  if (p.x + 9 >= x0 && p.x - 9 <= x1 && Math.abs(p.y - e.y) <= depth && p.z < (o.high ?? 50)) {
+  if (
+    p.x + 9 >= x0 &&
+    p.x - 9 <= x1 &&
+    Math.abs(p.y - e.y) <= depth &&
+    p.z < (o.high ?? 26 + 12 * (e.scale || 1))
+  ) {
     if (w.hurt(dmg(e, d), e, { dir: e.dir, kb: o.kb ?? 110, down: o.down })) e.mv.hit = true
   }
 }
@@ -72,7 +76,7 @@ function orb(w, e, x, y, vx, vy, d, o = {}) {
     x,
     y,
     z: o.z ?? 34,
-    vx,
+    vx: vx * (w.run.gate >= 9 ? 1.2 : 1),
     vy,
     vz: 0,
     r: o.r ?? 6,
@@ -317,7 +321,7 @@ const BOSSES = {
           if (once(m)) puff(w, e.x, e.y, '#4fb4ff')
           e.hidden = true
           if (m.t > 0.35) {
-            e.x = clamp(p.x - p.dir * 40, LEFT + 20, RIGHT - 20)
+            e.x = clamp(p.x - p.dir * 40, w.left + 20, w.right - 20)
             e.y = p.y
             face(e, p)
             e.hidden = false
@@ -396,7 +400,7 @@ const BOSSES = {
           e.frame = e.def.sprite[2]
           if (once(m)) {
             warn(w, e, 0.7)
-            e.x = e.x < W / 2 ? LEFT + 30 : RIGHT - 30
+            e.x = e.x < w.midX ? w.left + 30 : w.right - 30
             face(e, p)
           }
           if (m.t > 0.7) next(m)
@@ -452,7 +456,7 @@ const BOSSES = {
         e.hidden = m.t < 0.3
         if (m.t > 0.3 && !m.done) {
           m.done = true
-          e.x = p.x < W / 2 ? RIGHT - 50 : LEFT + 50
+          e.x = p.x < w.midX ? w.right - 50 : w.left + 50
           e.y = clamp(p.y + w.rng.range(-20, 20), w.floor[0], w.floor[1])
           puff(w, e.x, e.y, '#c47bff')
         }
@@ -752,12 +756,12 @@ function rush(w, e, p, m, dt, o) {
         color: '#ff4a5a',
         scale: e.scale,
       })
-    melee(w, e, e.def.w + 16, 14, o.d, { down: true, kb: 200 })
+    melee(w, e, e.def.w + 16, 12, o.d, { down: true, kb: 200 })
     const past = (e.x - p.x) * e.dir > 70
-    if (e.x <= LEFT + 4 || e.x >= RIGHT - 4 || (past && m.t > 0.25) || m.t > 1.6) {
+    if (e.x <= w.left + 4 || e.x >= w.right - 4 || (past && m.t > 0.25) || m.t > 1.6) {
       next(m)
       e.mv.rush = false
-      if (e.x <= LEFT + 4 || e.x >= RIGHT - 4) {
+      if (e.x <= w.left + 4 || e.x >= w.right - 4) {
         w.shake = Math.max(w.shake, 6)
         w.sfx('heavy')
       }
@@ -786,9 +790,12 @@ function rec(e, m, t) {
 function face(e, p) {
   e.dir = Math.sign(p.x - e.x) || e.dir
 }
+// stride, pass, stride, pass, with the passing beats a pixel higher
 function walk(e, dt) {
-  e.walk = (e.walk || 0) + dt * 5
-  e.frame = e.def.sprite[Math.floor(e.walk) % 2 ? 1 : 0]
+  e.walk = (e.walk || 0) + dt * 7
+  const beat = Math.floor(e.walk) % 4
+  e.frame = e.def.sprite[beat % 2 ? 0 : 1]
+  e.bob = beat % 2 ? 1 : 0
 }
 
 export function updateBoss(w, e, dt) {
@@ -814,6 +821,7 @@ export function updateBoss(w, e, dt) {
     return
   }
   e.poise = Math.max(0, e.poise - e.poiseMax * 0.1 * dt)
+  e.flinch = Math.max(0, (e.flinch || 0) - dt)
   // phases
   const frac = e.hp / e.max
   const target = e.def.ai === 'heukbeom' ? (frac < 0.3 ? 3 : frac < 0.62 ? 2 : 1) : frac < 0.5 ? 2 : 1
@@ -840,9 +848,9 @@ export function updateBoss(w, e, dt) {
   }
   switch (e.st) {
     case 'enter': {
-      const tx = e.x > W / 2 ? 370 : 110
+      const tx = e.x > w.midX ? w.right - 50 : w.left + 50
       e.vx = Math.sign(tx - e.x) * e.speed
-      e.dir = -Math.sign(e.x - W / 2) || -1
+      e.dir = -Math.sign(e.x - w.midX) || -1
       walk(e, dt)
       if (Math.abs(tx - e.x) < 4) {
         e.st = 'move'
@@ -860,6 +868,16 @@ export function updateBoss(w, e, dt) {
         e.st = 'move'
         e.t = 0
         e.moveCd = 0.4
+        e.poise = 0
+        e.poiseLock = w.time + 3
+        // shaking it off pushes you away (no damage), so an opening has an end
+        const r = 58 * e.scale
+        if (Math.abs(p.x - e.x) < r && Math.abs(p.y - e.y) < 18 && p.z < 30 && p.st !== 'dead') {
+          p.stagger(Math.sign(p.x - e.x) || 1, 200)
+          p.inv = Math.max(p.inv, 0.3)
+        }
+        w.addFx({ type: 'ring', x: e.x, y: e.y, z: 10, life: 0.3, color: '#fff6e0', r: r, flat: true })
+        w.sfx('stomp')
       }
       break
     case 'move': {
@@ -870,8 +888,8 @@ export function updateBoss(w, e, dt) {
       if (B.keep) {
         const s = e.x < p.x ? -1 : 1
         let tx = p.x + s * B.keep
-        if (tx < LEFT + 20 || tx > RIGHT - 20) tx = p.x - s * B.keep
-        tx = clamp(tx, LEFT + 20, RIGHT - 20)
+        if (tx < w.left + 20 || tx > w.right - 20) tx = p.x - s * B.keep
+        tx = clamp(tx, w.left + 20, w.right - 20)
         e.vx = Math.abs(tx - e.x) > 8 ? Math.sign(tx - e.x) * e.speed : 0
       } else e.vx = dx > B.approach ? Math.sign(p.x - e.x) * e.speed : 0
       e.vy = Math.abs(p.y - e.y) > 3 ? Math.sign(p.y - e.y) * e.speed * 0.6 : 0
@@ -915,5 +933,5 @@ export function updateBoss(w, e, dt) {
       break
     }
   }
-  e.x = clamp(e.x, LEFT + 6, RIGHT - 6)
+  e.x = clamp(e.x, w.left + 6, w.right - 6)
 }

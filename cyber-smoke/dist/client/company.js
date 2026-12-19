@@ -143,8 +143,8 @@ class Company{
   }
   draw(view,g,dt){
     const {w,h}=view,t=g.t,u=h/900;
-    if((this.room==='forest'||this.room==='pacific')&&this.nextSound<t){
-      if(sound.ac)sound.fx(this.room==='pacific'?'rigging':'bird');
+    if(this.room==='forest'&&this.nextSound<t){
+      if(sound.ac)sound.fx('bird');
       this.nextSound=t+rnd(12,26);
     }
     // Smoke enters from off-screen only in response to a connected visitor.

@@ -12,6 +12,6 @@
     "dev": "node serve.mjs",
     "build": "node build.mjs && node --check dist/server/index.js",
     "test": "python tests/smoke.py && python tests/breath.py",
-    "test:online": "python tests/together.py"
+    "test:online": "python tests/geometry.py && python tests/together.py"
   }
 }

@@ -297,18 +297,26 @@ class Booth {
     const rest=mobile?Math.min(h*.618,h-173-392*base):h-798*base;
     const y=rest+(idle+look.y*4)*u+move*move*(h-rest+h*.14)+away*h*.59+tap*41*size;
     const heat=clamp(g.glow+.045*Math.sin(t*22));
-    const axis=theta-.461;
+    const axis=theta-.477;
     const edge=g.lit?Math.max(0,(1-g.remaining)*163-g.ash*.65):0;
     let tx=x+edge*size*Math.cos(axis),ty=y+edge*size*Math.sin(axis);
     if(move<1){
-      c.save();c.translate(x,y);c.rotate(theta);c.scale(size,size);
-      c.rotate(-.461);
-      c.save();c.beginPath();c.rect(-360,-1550,2470,2900);
-      c.rect(-60,-39,262,78);c.clip('evenodd');
-      c.rotate(.461);c.drawImage(sprites.hand,-165,-913);
-      c.restore();
-      for(const [start,span,shade] of [[-22,44,'#2e2130'],[-19,38,'#aaa1ac'],[-18,25,'#e4dfd7'],[-14,11,'#fffbf4']]){
-        c.fillStyle=shade;c.fillRect(edge,start,204-edge,span);
+      c.save();c.translate(x,y);c.rotate(axis);c.scale(size,size);
+      // One straight cylinder runs under the index finger to the thumb.
+      // The sprite provides only the occluding hand, never a second paper tip.
+      const shade=c.createLinearGradient(0,-23,0,23);
+      for(const [stop,color] of [[0,'#241b30'],[.07,'#302439'],[.085,'#d8cacc'],[.25,'#fffaf1'],
+          [.46,'#f7f0e9'],[.76,'#c6bac1'],[.91,'#9c90a2'],[.94,'#302233'],[1,'#261b2b']]){
+        shade.addColorStop(stop,color);
+      }
+      c.fillStyle=shade;c.fillRect(edge,-23,371-edge,46);
+      const shadow=c.createLinearGradient(190,0,356,0);
+      shadow.addColorStop(0,'#28121e00');shadow.addColorStop(.5,'#29162857');shadow.addColorStop(1,'#210e2099');
+      c.fillStyle=shadow;c.fillRect(190,-23,181,46);
+      c.fillStyle='#543024';c.fillRect(298,-21,73,42);
+      c.fillStyle='#a16b47';c.fillRect(298,-16,73,23);
+      if(!g.lit){
+        c.fillStyle='#5e3c34';c.fillRect(edge,-20,4,40);
       }
       if(g.lit&&g.ash>2){
         const ash=Math.min(41,g.ash*.65);
@@ -318,6 +326,16 @@ class Booth {
           c.fillRect(edge+k,j*5-2,5,5);
         }
       }
+      // Mask the two photographed paper regions in the same coordinate system.
+      // Follow the fingertip silhouette where it crosses the cylinder.
+      c.beginPath();c.rect(-360,-1550,2470,2900);
+      c.moveTo(-70,-40);c.lineTo(240,-40);c.lineTo(245,-23);
+      c.lineTo(251,-12);c.lineTo(253,6);c.lineTo(256,24);
+      c.lineTo(254,38);c.lineTo(-70,38);c.closePath();
+      c.moveTo(337,-22);c.lineTo(345,-19);c.lineTo(345,-5);
+      c.lineTo(351,11);c.lineTo(360,23);c.lineTo(325,23);c.closePath();
+      c.clip('evenodd');
+      c.rotate(.477);c.drawImage(sprites.hand,-164,-912);
       c.restore();
       this.hand=[x-size*48,y-size*114,size*1130,size*586];
     }

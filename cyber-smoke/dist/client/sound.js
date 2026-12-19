@@ -1,4 +1,4 @@
-// A tiny Web Audio instrument. All effects, ambience and radio are synthesized locally.
+// Local CC0 recordings and a small synthesized radio. See AUDIO.md.
 const songs=[
   {title:'새벽 두 시',genre:'로파이 재즈',bpm:76,
    chords:[[41,57,60,64,67],[40,55,59,62,67],[38,53,57,60,64],[36,52,55,59,62],[41,57,60,64,69],[40,55,59,62,67],[45,55,60,64,71],[43,53,59,62,69]],
@@ -15,7 +15,17 @@ const songs=[
 ];
 class Soundscape{
   constructor(){
-    this.muted=false;this.playing=false;this.song=0;this.place='scene';this.step=0;
+    this.muted=false;this.playing=false;this.song=0;this.place='scene';this.step=0;this.take=0;
+    // Decode before the first gesture, including when opened from the filesystem.
+    this.clips={};this.pending={};
+    const Decoder=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+    if(Decoder){
+      const decoder=new Decoder(1,1,44100);
+      for(const [name,data] of Object.entries(roomAudio)){
+        const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+        this.pending[name]=decoder.decodeAudioData(bytes.buffer).then(clip=>this.clips[name]=clip).catch(()=>null);
+      }
+    }
   }
   node(value,output){
     const g=this.ac.createGain();g.gain.value=value;g.connect(output);return g;
@@ -48,6 +58,19 @@ class Soundscape{
     source.connect(filter);
     return {source,filter};
   }
+  playClip(name,out,volume=1,rate=1,delay=0,loop=false,offset=0){
+    const a=this.ac,buffer=this.clips[name];
+    if(!buffer)return null;
+    const source=a.createBufferSource();source.buffer=buffer;
+    source.playbackRate.value=rate;source.loop=loop;
+    if(loop){
+      // MP3 encoder priming and trailing padding sit outside the loop.
+      source.loopStart=.025;source.loopEnd=.025+23.55;
+    }
+    source.connect(this.node(volume,out));
+    source.start(a.currentTime+delay,.025+offset);
+    return source;
+  }
   ambience(place){
     this.place=place;
     if(!this.ac)return;
@@ -67,17 +90,21 @@ class Soundscape{
       filter.connect(mix);source.start(t,Math.random()*4);lfo.start();
       this.air.voices.push(source,lfo);
     };
+    const field=(name,volume,rate)=>{
+      const start=()=>{
+        if(this.air.gain!==bus)return;
+        const src=this.playClip(name,bus,volume,rate,0,true,Math.random()*19);
+        if(src)this.air.voices.push(src);
+      };
+      if(this.clips[name])start();
+      else this.pending[name]?.then(start);
+    };
     if(place==='scene'){
-      wind(3560,.52,.031,.127,.004);wind(790,.52,.065,.19,.014);
-      wind(126,.6,.18,.047,.038);
+      field('rain',1,.98);wind(126,.9,.034,.051,.008);
     }else if(place==='sea'){
-      wind(290,.52,.148,.126,.087);wind(1340,.58,.06,.126,.049);
-      wind(4800,.78,.02,.253,.013);
+      field('water',.8,.85);wind(320,.58,.038,.107,.029);
     }else if(place==='pacific'){
-      // Low swell, the rush against the hull and shorter wash on the wake.
-      wind(148,.67,.17,.107,.066);wind(530,.57,.082,.158,.052);
-      wind(1550,.63,.047,.157,.034);wind(4810,.78,.029,.312,.018);
-      wind(350,1.25,.065,.073,.02);
+      field('water',.93,1);wind(170,.88,.03,.104,.009);
     }else if(place==='forest'){
       wind(1150,.52,.051,.14,.012);wind(4050,.61,.019,.21,.008);
       wind(298,1,.072,.084,.023);
@@ -116,12 +143,12 @@ class Soundscape{
   fx(id){
     if(!this.ac)return;
     switch(id){
-      case 'light':
-        this.hiss(6300,.39,.126);this.hiss(3500,.27,.14,.003,.047);
-        this.tone(2200,.08,.17,'triangle',.04,1730);this.tone(1310,.1,.08,'sine',0,880);
-        this.hiss(950,.19,.74,.076,.06);break;
-      case 'lid':
-        this.tone(1830,.11,.19,'sine',0,1710);this.hiss(3300,.25,.093);this.tone(720,.06,.08,'triangle');break;
+      case 'open':case 'strike':case 'close':{
+        const play=()=>this.playClip(id,this.master,id==='strike'?1.08:.81,.985+Math.random()*.03);
+        if(this.clips[id])play();
+        else this.pending[id]?.then(play);
+        break;
+      }
       case 'can':
         this.hiss(6200,.19,.24);this.tone(794,.085,.35,'sine',0,765);
         this.tone(1565,.036,.15);this.hiss(4700,.036,1.5,.03,.08);break;
@@ -135,85 +162,55 @@ class Soundscape{
         this.tone(3120,.013,.19,'sine',.21,2420,this.master,.035);
         this.tone(2730,.011,.13,'sine',.42,3310,this.master,.032);break;
       case 'glass':this.tone(1450,.031,.48);this.tone(2080,.018,.48,'sine',.12);break;
-      case 'rigging':
-        this.tone(1210,.013,1.1,'sine',0,1197);this.tone(2400,.005,.7,'sine',.02,2378);
-        this.tone(1195,.008,.85,'sine',.32,1192);this.hiss(802,.052,1.85,.13,.05);break;
-      case 'tap':this.hiss(3500,.16,.08);this.tone(455,.075,.08,'sine',0,351);this.hiss(1530,.06,.12,.006,.12);break;
-      case 'out':this.hiss(3500,.085,.58);this.tone(220,.051,.12,'sine',0,100);break;
+      case 'tap':this.hiss(1500,.067,.109);this.hiss(2370,.045,.085,.008,.106);break;
+      case 'out':this.hiss(2170,.06,.38,.04);this.hiss(680,.07,.32,.08,.06);break;
       case 'new':this.hiss(2500,.1,.34);this.hiss(4200,.09,.31,.06,.19);break;
       case 'click':this.tone(775,.046,.09,'sine',0,1070);break;
     }
   }
-  // Resonances and volume contours share the animation clock's breath duration.
-  airStream(bus,at,duration,from,to,q,volume,points){
-    const {source,filter}=this.noise(from,'bandpass',q);
-    const mix=this.node(0,bus);
-    filter.frequency.setValueAtTime(from,at);
-    filter.frequency.exponentialRampToValueAtTime(to,at+duration);
-    mix.gain.setValueAtTime(0,at);
-    for(const [fraction,level] of points)mix.gain.linearRampToValueAtTime(volume*level,at+duration*fraction);
-    filter.connect(mix);source.start(at,Math.random()*4);source.stop(at+duration+.04);
-    return source;
-  }
-  breathBus(){
+  breathClip(name,gain,rate,delay=0){
     this.stopBreath();
-    const a=this.ac,t=a.currentTime;
-    const bus=this.node(1.45,this.master);
-    this.breath={bus,sources:[]};
+    const t=this.ac.currentTime,bus=this.node(gain,this.master);
+    const voice=this.breath={bus,name,source:null};
+    const start=()=>{
+      if(this.breath!==voice)return;
+      voice.source=this.playClip(name,bus,1,rate,delay);
+      if(voice.source)voice.source.onended=()=>{
+        if(this.breath===voice)this.stopBreath();
+      };
+    };
+    if(this.clips[name])start();
+    else this.pending[name]?.then(start);
     const mix=this.roomMix.gain;
-    mix.cancelScheduledValues(t);mix.setTargetAtTime(.52,t,.1);
-    return bus;
+    mix.cancelScheduledValues(t);mix.setTargetAtTime(.69,t,.14);
   }
   inhale(delay){
     if(!this.ac)return;
-    const bus=this.breathBus(),t=this.ac.currentTime+delay;
-    this.hiss(2160,.088,.115,.016,delay,bus);
-    const swell=[[.036,.27],[.12,.64],[.36,.81],[.56,.79],[.74,1],[.88,.82],[1,0]];
-    const hiss=[[.05,.48],[.19,.55],[.47,.85],[.78,1],[.91,.6],[1,0]];
-    this.breath.sources.push(
-      this.airStream(bus,t,3.17,510,820,1.52,.32,swell),
-      this.airStream(bus,t,3.15,1380,2300,2.6,.16,hiss),
-      this.airStream(bus,t,3.15,4550,6260,1.17,.045,swell)
-    );
-    // Small, irregular crackles under the sustained draw.
-    for(let i=0;i<12;i++){
-      const when=delay+.12+i*.23+Math.random()*.16;
-      this.hiss(3700+Math.random()*2900,.017+i*.0018,.033+Math.random()*.043,.003,when,bus);
-    }
+    this.breathClip('draw'+(this.take++%2),.83,.985+Math.random()*.03,delay);
   }
   exhale(power,duration,ring){
     if(!this.ac)return;
-    if(ring){this.hiss(510,.23,.68,.045);this.hiss(1470,.083,.4,.03);return}
-    const bus=this.breathBus(),t=this.ac.currentTime,level=.65+.48*power;
-    // A very soft, irregular throat vibration behind the open vowel of a sigh.
-    const tremolo=this.ac.createOscillator(),depth=this.node(0,bus.gain);
-    tremolo.frequency.setValueAtTime(121+Math.random()*9,t);
-    for(let n=1;n<=13;n++){
-      const f=n/13;
-      tremolo.frequency.linearRampToValueAtTime(122-35*f+Math.random()*8,t+duration*.67*f);
+    if(ring){
+      const at=this.ac.currentTime,bus=this.node(.7,this.master);
+      this.playClip('out0',bus,1,1.06,0,false,.12);
+      bus.gain.setTargetAtTime(0,at+.23,.055);
+      return;
     }
-    depth.gain.setValueAtTime(0,t);
-    depth.gain.linearRampToValueAtTime(.33*power,t+duration*.18);
-    depth.gain.linearRampToValueAtTime(0,t+duration*.67);
-    tremolo.connect(depth);tremolo.start(t);tremolo.stop(t+duration*.68);
-    const rush=[[.045,.52],[.13,1],[.25,.86],[.4,.74],[.66,.48],[.82,.24],[1,0]];
-    const soft=[[.08,.43],[.25,.95],[.42,.87],[.61,.65],[.84,.25],[1,0]];
-    this.breath.sources.push(
-      this.airStream(bus,t,duration,630,310,1.28,.48*level,rush),
-      this.airStream(bus,t,duration,1080,710,2.14,.19*level,soft),
-      this.airStream(bus,t,duration,2420,1290,.86,.072*level,rush),
-      this.airStream(bus,t,duration,270,139,3.2,.21*level,soft)
-    );
-    this.roomMix.gain.setTargetAtTime(1,t+duration*.48,duration*.21);
+    const i=duration<1.8?0:duration<2.36?1:2;
+    const rate=Math.max(.91,Math.min(1.11,[1.65,2.21,2.65][i]/duration));
+    this.breathClip('out'+i,.65+power*.24,rate);
+    const t=this.ac.currentTime;
+    this.breath.bus.gain.setTargetAtTime(0,t+duration*.83,.052);
+    this.roomMix.gain.setTargetAtTime(1,t+duration*.35,duration*.2);
   }
   stopBreath(){
     if(!this.breath)return;
-    const t=this.ac.currentTime,{bus,sources}=this.breath;
-    bus.gain.setTargetAtTime(0,t,.021);
-    for(const source of sources)source.stop(t+.11);
-    this.roomMix.gain.cancelScheduledValues(t);
-    this.roomMix.gain.setTargetAtTime(1,t,.19);
+    const t=this.ac.currentTime,{bus,source}=this.breath;
     this.breath=null;
+    bus.gain.cancelScheduledValues(t);bus.gain.setTargetAtTime(0,t,.026);
+    if(source){source.onended=null;source.stop(t+.14)}
+    this.roomMix.gain.cancelScheduledValues(t);
+    this.roomMix.gain.setTargetAtTime(1,t,.22);
   }
   playSong(song,on){
     this.start();

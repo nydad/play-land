@@ -69,7 +69,7 @@ function phase(name){
 function light(){
   state.sparked=false;phase('lighting');
   company.event('light');
-  sound.fx('lid');
+  sound.fx('open');
 }
 function finish(){
   state.hold=null;state.lit=false;state.glow=0;state.breath=null;
@@ -101,7 +101,6 @@ function release(source){
   const ring=g.draw<.4, power=clamp(g.draw/2.8,.18,1);
   const consumed=.038+.102*power;
   sound.stopBreath();
-  if(!ring)sound.hiss(820,.137,.125,.014);
   // The hand comes off the lips just ahead of the first plume.
   g.breath={delay:ring?0:.15+.24*power,duration:.86+power*1.85,power,ring,time:0};
   g.glow=Math.max(g.glow,.45);g.ash=Math.min(68,g.ash+consumed*172);
@@ -172,10 +171,10 @@ function update(dt){
   g.glow+=(heat-g.glow)*(1-Math.exp(-dt*(isDraw?4.5:2.25)));
   switch(g.phase){
     case 'lighting':
-      if(prev<.45&&g.elapsed>=.45)sound.fx('light');
+      if(prev<.38&&g.elapsed>=.38)sound.fx('strike');
       if(g.elapsed>.72&&!g.lit){g.lit=true;g.glow=1}
       if(g.elapsed>=1.68){
-        sound.fx('lid');phase('lit');
+        sound.fx('close');phase('lit');
         guide('길게 눌렀다가 떼어 보세요',5800);
       }
       break;

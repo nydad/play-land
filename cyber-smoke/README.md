@@ -67,10 +67,10 @@ node serve.mjs
 - `dist/client/game.js`에서 입력, 상태 전환, 소모량과 메뉴를 관리합니다.
 - `dist/client/company.js`는 방별 실제 접속 인원과 입퇴장, 방 링크, 인사와 동작을 처리합니다.
 - `dist/client/scene.js`에서 Canvas 2D로 날씨, 양손, 불꽃, 재, 연기 입자를 그립니다.
-- `dist/client/sound.js`에서 Web Audio로 장소별 환경음과 라이터 효과음, 들숨과 날숨, 오리지널 라디오 네 곡을 합성합니다.
+- `dist/client/sound.js`에서 실제 들숨과 날숨, 라이터, 물결과 빗소리를 재생하고 라디오 네 곡을 합성합니다. [녹음 출처와 편집 내역](AUDIO.md)을 참고하세요.
 - `worker.mjs`에서 방 접속 API를 처리합니다. 데이터베이스 구조는 `drizzle`에 있습니다. 웹 배포 전 `node build.mjs`를 실행하면 `dist/server/index.js`가 갱신됩니다.
 - [그래픽 제작 기록](ART.md)에 그림 파일 경로와 이미지 생성 프롬프트가 있습니다. Galmuri 글꼴에는 [SIL Open Font License](dist/client/assets/LICENSE.txt)가 적용됩니다.
 
 ## 검증
 
-Chrome과 Python용 Playwright가 설치된 환경에서 `python tests/smoke.py`로 조작과 화면 배치를 검사합니다. `python tests/breath.py`로 호흡 길이별 소리 크기와 불씨, 연기 타이밍 및 음소거를 검사합니다. 로컬 서버를 실행한 뒤 `python tests/together.py`로 두 브라우저의 참여와 퇴장, 동작 공유, 장소 분리를 검사합니다.
+Chrome과 Python용 Playwright가 설치된 환경에서 `python tests/smoke.py`로 조작과 화면 배치를 검사합니다. `python tests/breath.py`로 호흡 길이별 소리 크기와 불씨, 연기 타이밍 및 음소거를 검사합니다. 로컬 서버를 실행한 뒤 `python tests/geometry.py`로 손가락 앞에서 담배가 꺾이는지 검사하고 `python tests/together.py`로 두 브라우저의 참여와 퇴장, 동작 공유, 장소 분리를 검사합니다.

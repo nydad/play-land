@@ -3,6 +3,7 @@ import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp } from '../core/util.js'
 import { AFFIXES } from '../data/enemies.js'
 import { coin } from './coin.js'
+import { toad, card } from './treasure.js'
 
 const INK = '#05040e'
 const r = Math.random
@@ -14,8 +15,9 @@ export function drawWorld(w, o = {}) {
   const sx = on ? Math.round((w.sx || 0) * ZOOM * 0.5) : 0,
     sy = on ? Math.round((w.sy || 0) * ZOOM * 0.5) : 0
   ctx.save()
-  ctx.translate(sx, sy)
+  g.shift(sx, sy)
   g.camera(w.cam)
+  drawWorld.cam = w.cam
   if (!g.plate(w.plate || w.room.plate)) g.rect(0, 0, W, H, '#140c26')
   // a soft dark band where the floor meets the back so sprites read
   g.alpha(0.18)
@@ -27,23 +29,36 @@ export function drawWorld(w, o = {}) {
     g.alpha(1)
   }
   drawDecor(w)
+  if (w.cage) drawCageFloor(w)
   drawGroundHazards(w)
   // shadows
   for (const k of w.props) g.ellipse(k.x, k.y + 1, 11, 3, 'rgba(5,4,14,0.5)')
-  for (const e of w.enemies)
+  if (w.stall) g.ellipse(w.stall.x, w.stall.y + 1, 26, 4, 'rgba(5,4,14,0.5)')
+  for (const e of w.enemies) {
     if (!e.hidden && !(e.dead && e.st === 'dead' && e.deathT > 0.6))
       shadow(e.x, e.y, (e.def.w + 6) * (e.scale || 1), e.z)
+    // something coming down from above: its landing spot blinks
+    if (e.drop && e.z > 6 && Math.floor(w.time * 12) % 2) g.ring(e.x, e.y + 1, e.def.w + 8, 5, '#ff4a5a')
+  }
   const p = w.player
-  if (p.st !== 'out') shadow(p.x, p.y, 13, p.z)
+  if (p.st !== 'out') shadow(p.x, p.y, 13, p.z, true)
   for (const k of w.pickups) shadow(k.x, k.y, 5, k.z)
+  for (const it of w.items) shadow(it.x, it.y, it.kind === 'manhole' ? 12 : 6, it.z)
   // y-sorted actors
   const list = []
-  for (const k of w.props) list.push([k.y, () => drawProp(k)])
+  for (const k of w.props) list.push([k.y, () => (k.gim ? drawGimProp(w, k) : drawProp(k))])
+  if (w.stall) list.push([w.stall.y, () => drawStall(w, w.stall)])
+  if (w.cage) {
+    list.push([w.cage.m.y, () => drawMachine(w, w.cage.m)])
+    for (const t of w.cage.targets) list.push([t.y, () => drawTarget(w, t)])
+  }
   for (const k of w.pickups) list.push([k.y - 0.5, () => drawPickup(w, k)])
+  for (const it of w.items) list.push([it.y - 0.4, () => drawItem(w, it)])
   for (const e of w.enemies) list.push([e.y, () => drawEnemy(w, e)])
   for (const h of w.hazards)
     if (h.kind === 'tiger' || h.kind === 'decoy' || h.kind === 'scrap')
       list.push([h.y + 0.2, () => drawHazardActor(w, h)])
+    else if (h.kind === 'rush') list.push([h.y, () => drawRush(w, h)])
   list.push([p.y + 0.1, () => drawPlayer(w, p)])
   // shots and after-images take their place in depth like everything else on the floor
   for (const s of w.shots) list.push([s.y + 0.05, () => drawShot(s)])
@@ -51,8 +66,11 @@ export function drawWorld(w, o = {}) {
   list.sort((a, b) => a[0] - b[0])
   for (const [, fn] of list) fn()
   drawFx(w)
+  drawWind(w)
+  if (w.mod === 'blackout') drawBlackout(w)
   g.camera(null)
   ctx.restore()
+  g.shift(0, 0)
   drawOffscreen(w)
   drawGo(w)
   if (w.trans) {
@@ -222,9 +240,11 @@ function drawDecor(w) {
   }
 }
 
-function shadow(x, y, rx, z = 0) {
+function shadow(x, y, rx, z = 0, me = false) {
   const k = clamp(1 - z / 220, 0.35, 1)
-  g.ellipse(x, y + 1, rx * k, 3 * k, 'rgba(5,4,14,0.55)')
+  g.ellipse(x, y + 1, rx * k, 4 * k, 'rgba(5,4,14,0.55)')
+  // the player's own shadow carries a faint light rim, so the lane you stand in reads at a glance
+  if (me) g.ring(x, y + 1, rx * k + 1, 4 * k + 1, 'rgba(255,246,224,0.3)')
 }
 
 // ---------------- actors ----------------
@@ -243,7 +263,7 @@ function drawPlayer(w, p) {
     Math.floor(w.time * 20) % 2 === 0
   if (p.st === 'charge') {
     const lvl = p.chargeLvl
-    const sweet = lvl === 2 && p.sweetT < 0.16
+    const sweet = lvl === 2 && p.sweetT < 0.16 * w.b.sweetWin
     const c = sweet ? '#ffffff' : lvl === 2 ? '#ffcf3f' : lvl === 1 ? '#fff6e0' : '#8a86a8'
     g.ring(x, p.y - 2, 16 + Math.sin(w.time * 30) * 2, 5, c)
     if (lvl >= 1) for (let i = 0; i < 3; i++) g.rect(x + (r() - 0.5) * 30, y - r() * 60, 1, 2 + lvl, c)
@@ -251,12 +271,201 @@ function drawPlayer(w, p) {
     return
   }
   if (p.shield > 0) g.ring(x, y - 32, 18, 34, 'rgba(255,225,77,0.5)')
+  const a = p.st === 'atk' ? p.atk : null
+  const af = a ? p.t * 60 * w.b.atkSpeed : 0
+  // the manhole overhead: shoulder-wide, behind her head, its rim in her open hands (the T2
+  // fingertips reach 140px up the frame, the palms ~134)
+  if (a?.heave && af < a.start) itemPix('manhole_up', x, y - 109 / ZOOM + (Math.floor(af / 6) % 2), { r: 24 })
   g.spr(key, x, y, {
     flip: p.dir < 0,
     alpha: blink ? 0.35 : 1,
     flash: p.st === 'special' ? 0.5 : 0,
     flashColor: '#5ef0ff',
   })
+  if (a?.kind === 'item') {
+    const f = af
+    if (a.fungo && f < a.start && p.held) {
+      // tossed up in front of her, coming down into the swing
+      const k = f / a.start
+      itemPix(p.held.kind, x + p.dir * (10 + k * 8), y - 44 - Math.sin(k * Math.PI) * 26)
+    }
+  } else if (p.held && p.st !== 'knock' && p.st !== 'down') {
+    // carried at the hip
+    itemPix(p.held.kind, x - p.dir * 9, y - 30)
+  }
+}
+
+// ---------------- floor items (items.js) ----------------
+// Drawn in screen pixels so the little sprites stay crisp under the 1.5x camera.
+const IPAL = {
+  x: INK,
+  w: '#fff6e0',
+  s: '#cfc2ac',
+  r: '#e8343f',
+  d: '#2a2630',
+  g: '#4a4452',
+  o: '#ff8a3d',
+  y: '#ffcf3f',
+  i: '#3a4050',
+  m: '#6a7486',
+  l: '#9aa6b8',
+}
+const IART = {
+  ball: [
+    '..xxxxx..',
+    '.xwwwwwx.',
+    'xrwwwwwrx',
+    'xwrwwwrwx',
+    'xwrwwwrwx',
+    'xwrwwwrsx',
+    'xrwwwwsrx',
+    '.xsssssx.',
+    '..xxxxx..',
+  ],
+  coal: [
+    '.xxxxxxxxx.',
+    'xgggggggggx',
+    'xgogogogogx',
+    'xggggggyggx',
+    'xgogogogogx',
+    'xxgggggggxx',
+    'xdddddddddx',
+    'xdgdddgdddx',
+    'xdddddddddx',
+    'xdgdddgdddx',
+    '.xxxxxxxxx.',
+  ],
+}
+// Big world pictures, baked once into little canvases (screen pixels, bottom centre pivot).
+const baked = {}
+function bake(key, w, h, paint) {
+  if (baked[key]) return baked[key]
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const x = c.getContext('2d')
+  const px = []
+  paint((i, j, col) => {
+    if (i >= 0 && j >= 0 && i < w && j < h) px[j * w + i] = col
+  })
+  // ink outline round every painted pixel
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      if (px[j * w + i]) continue
+      const n = (a, b) => a >= 0 && b >= 0 && a < w && b < h && px[b * w + a] && px[b * w + a] !== 'o'
+      if (n(i - 1, j) || n(i + 1, j) || n(i, j - 1) || n(i, j + 1)) px[j * w + i] = 'o'
+    }
+  for (let k = 0; k < px.length; k++)
+    if (px[k]) {
+      x.fillStyle = px[k] === 'o' ? INK : px[k]
+      x.fillRect(k % w, (k / w) | 0, 1, 1)
+    }
+  return (baked[key] = c)
+}
+// A cast-iron lid: rim, a raised ring and a grid of studs. rx/ry squash it onto the floor;
+// rot turns the studs (it rolls on its edge when heaved).
+function lid(rx, ry, rot = 0) {
+  const steps = 8
+  // the stud grid repeats every quarter turn, so the steps span 90 degrees
+  const q = Math.round(((((rot / (Math.PI / 2)) % 1) + 1) % 1) * steps) % steps
+  const key = `lid${rx}|${ry}|${q}`
+  return bake(key, rx * 2 + 3, ry * 2 + 3, (set) => {
+    const a = (q / steps) * (Math.PI / 2),
+      ca = Math.cos(a),
+      sa = Math.sin(a)
+    for (let j = -ry; j <= ry; j++)
+      for (let i = -rx; i <= rx; i++) {
+        const u = i / rx,
+          v = j / ry,
+          d = Math.hypot(u, v)
+        if (d > 1.02) continue
+        let col = '#4a5262'
+        if (d > 0.8) col = u - v < -0.3 ? '#9aa6b8' : u - v > 0.5 ? '#2e3442' : '#6a7486'
+        else if (Math.abs(d - 0.56) < 0.08) col = '#8c98aa'
+        else {
+          // studs on a turned grid
+          const gu = (u * ca - v * sa) * 4.2,
+            gv = (u * sa + v * ca) * 4.2
+          const fu = gu - Math.round(gu),
+            fv = gv - Math.round(gv)
+          if (Math.abs(fu) < 0.2 && Math.abs(fv) < 0.2) col = d < 0.45 ? '#aab6c6' : '#7c8798'
+        }
+        set(i + rx + 1, j + ry + 1, col)
+      }
+  })
+}
+function drawBaked(c, sx, sy) {
+  g.ctx.drawImage(c, Math.round(sx - c.width / 2), Math.round(sy - c.height))
+}
+// an item picture with its bottom centre at screen pixel sx, sy (no camera); the HUD uses it too
+export function itemIcon(kind, sx, sy, o = {}) {
+  const art = IART[kind]
+  if (!art) return
+  const w0 = art[0].length,
+    h0 = art.length
+  const ox = Math.round(sx - (w0 >> 1)),
+    oy = Math.round(sy - h0)
+  for (let j = 0; j < h0; j++)
+    for (let i = 0; i < w0; i++) {
+      const c = art[j][o.flip ? w0 - 1 - i : i]
+      if (c === '.') continue
+      let col = IPAL[c]
+      // the briquette's holes flicker
+      if (c === 'o' && o.t != null && Math.floor(o.t * 8 + i) % 3 === 0) col = '#ffcf3f'
+      g.rect(ox + i, oy + j, 1, 1, col)
+    }
+}
+function itemPix(kind, wx, wy, o = {}) {
+  const sx = g.toScreenX(wx),
+    sy = g.toScreenY(wy)
+  const cam = drawWorld.cam
+  g.camera(null)
+  // a lid is about shoulder-wide on her (60cm against a 165cm frame)
+  if (kind === 'manhole') drawBaked(lid(20, 6), sx, sy)
+  else if (kind === 'manhole_up') drawBaked(lid(o.r || 20, o.ry || o.r || 20, o.rot || 0), sx, sy)
+  else itemIcon(kind, sx, sy, o)
+  g.camera(cam)
+}
+function drawItem(w, it) {
+  const x = it.x,
+    y = it.y - it.z
+  if (it.fly) {
+    if (it.kind === 'manhole') {
+      // rolling on its edge down the lane, face to the camera; squashed for a frame as it leaves her hands
+      const ry = it.fly.dist < 8 ? 15 : 20
+      itemPix('manhole_up', x, y + 1, { rot: it.fly.spin * 0.3 * Math.sign(it.vx || 1), ry })
+      for (let i = 0; i < 3; i++)
+        g.rect(x - Math.sign(it.vx) * (12 + r() * 16), y - 2 - r() * 14, 4, 1, '#c8d0e0')
+    } else {
+      itemPix('coal', x, y + 2, { t: w.time })
+      for (let i = 0; i < 2; i++)
+        g.rect(
+          x - Math.sign(it.vx) * (6 + r() * 10),
+          y - 4 - r() * 6,
+          2,
+          2,
+          r() < 0.5 ? '#ff6a3d' : '#ffcf3f'
+        )
+    }
+    return
+  }
+  const bob = it.z > 0 ? 0 : Math.round(Math.sin(w.time * 4 + it.x) * 1)
+  itemPix(it.kind, x, y + 1 + (it.kind === 'manhole' ? 2 : 0), { t: w.time })
+  if (it.kind === 'coal' && r() < 0.3) g.rect(x + (r() - 0.5) * 6, y - 8 - r() * 8, 1, 1, '#ff8a3d')
+  // a small arrow over anything you can pick up; gold when ATTACK would take it
+  if (it.z <= 0 && it.t > 0.3) {
+    const p = w.player
+    const near = Math.abs(p.x - it.x) < 22 * w.b.pickReach && Math.abs(p.y - it.y) < 10
+    if (near || Math.floor(w.time * 3) % 2) {
+      const ay = y - (it.kind === 'manhole' ? 12 : 16) + bob
+      const c = near ? '#ffcf3f' : '#fff6e0'
+      g.rect(x - 3, ay - 3, 7, 2, INK)
+      g.rect(x - 2, ay - 1, 5, 2, INK)
+      g.rect(x - 2, ay - 3, 5, 1, c)
+      g.rect(x - 1, ay - 2, 3, 1, c)
+      g.rect(x, ay - 1, 1, 1, c)
+    }
+  }
 }
 
 function enemyKey(e) {
@@ -272,15 +481,21 @@ function drawEnemy(w, e) {
     y = e.y - e.z - (e.bob || 0) / 1.5
   const sc = e.scale || 1
   const flash = e.flash > 0 && w.frames - (e.flashF ?? -9) < 2 ? 0.7 : 0
-  const o = { flip: e.dir < 0, scale: sc, flash, flashColor: e.flashC || '#ffffff' }
+  const o = { flip: e.dir < 0 !== !!e.flip, scale: sc, flash, flashColor: e.flashC || '#ffffff' }
   if (e.landT > 0) o.squash = 0.86
+  // stepping out of the dark at the back of the floor
+  if (e.door > 0) {
+    o.flash = clamp(e.door / 0.5, 0, 1) * 0.85
+    o.flashColor = INK
+    o.alpha = clamp(1.2 - e.door / 0.5, 0.3, 1)
+  }
   if (e.def.boss && e.dead) {
     o.flash = Math.floor(e.t * 16) % 2 ? 0.8 : 0
     o.flashColor = '#ff4a5a'
     o.alpha = clamp(1.6 - e.t * 0.6, 0, 1)
     o.squash = 1 - Math.max(0, e.t - 1.2) * 0.3
   }
-  if (e.def.boss && e.st === 'stagger') {
+  if ((e.def.boss || e.bounty) && e.st === 'stagger') {
     o.flash = Math.floor(e.t * 12) % 2 ? 0.45 : 0
     o.flashColor = '#ffe14d'
     o.squash = 0.93
@@ -293,13 +508,27 @@ function drawEnemy(w, e) {
   }
   // telegraph: pulsing red rim on every wind-up
   const telling = e.st === 'tell' || (e.def.boss && e.st === 'mv' && e.frame === e.def.sprite[2])
-  if (telling && !e.dead) {
-    const pulse = Math.floor(w.time * 16) % 2 ? '#ff4a5a' : '#ffd0d0'
-    g.sprRim(key, x, y, pulse, o)
-  } else if (e.elite || e.affix?.size) {
-    const c = e.affix?.size ? AFFIXES[[...e.affix][0]].color : '#ff4a5a'
-    g.sprRim(key, x, y, c, o)
-  } else g.spr(key, x, y, o)
+  // colour variants are the same frames with the hue turned
+  const hue = e.def.hue || 0
+  const rim =
+    telling && !e.dead
+      ? Math.floor(w.time * 16) % 2
+        ? '#ff4a5a'
+        : '#ffd0d0'
+      : e.elite || e.affix?.size
+        ? e.affix?.size
+          ? AFFIXES[[...e.affix][0]].color
+          : '#ff4a5a'
+        : null
+  if (rim)
+    for (const [dx, dy] of [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ])
+      g.spr(key, x, y, { ...o, ox: (o.ox || 0) + dx, oy: (o.oy || 0) + dy, sil: rim, flash: 0 })
+  g.sprHue(key, x, y, hue, o)
   if (e.affix?.has('ghost')) {
     g.alpha(0.35)
     g.spr(key, x + Math.sin(w.time * 6) * 3, y, { ...o, sil: '#8fe8ff' })
@@ -317,7 +546,7 @@ function drawEnemy(w, e) {
   if (e.burn > 0 && !e.dead && r() < 0.5)
     g.rect(x + (r() - 0.5) * 16, y - r() * e.def.h, 2, 2, r() < 0.5 ? '#ff6a3d' : '#ffcf3f')
   const dizzy =
-    (e.def.boss && e.st === 'stagger' && !e.dead) ||
+    ((e.def.boss || e.bounty) && e.st === 'stagger' && !e.dead) ||
     e.st === 'grabbed' ||
     (e.stun > 0.5 && e.st === 'hurt' && e.guardBroken)
   if (dizzy) {
@@ -378,6 +607,7 @@ function drawPickup(w, k) {
   const blink = k.kind === 'coins' && k.t > 10 && Math.floor(k.t * 10) % 2
   if (blink) return
   if (k.kind === 'coins') return coin(k.x, k.y - k.z - 6 + bob, 8, { world: true })
+  if (k.kind === 'toad' || k.kind === 'card') return treasurePix(w, k, bob)
   g.spr(PICK[k.kind], k.x, k.y - k.z - 2 + bob)
 }
 
@@ -386,6 +616,7 @@ function drawGroundHazards(w) {
   for (const h of w.hazards) {
     switch (h.kind) {
       case 'lane': {
+        if (h.rush) laneArrow(w, h)
         const k = h.t / h.life
         const x0 = h.dir > 0 ? h.x : h.x - h.len,
           x1 = h.dir > 0 ? h.x + h.len : h.x
@@ -399,6 +630,7 @@ function drawGroundHazards(w) {
         }
         break
       }
+      case 'reach':
       case 'slam': {
         const k = clamp(h.t / h.warn, 0, 1)
         if (h.fired) {
@@ -415,6 +647,10 @@ function drawGroundHazards(w) {
         break
       }
       case 'pillar': {
+        if (h.bolt) {
+          drawBolt(w, h)
+          break
+        }
         if (!h.fired) {
           const k = clamp(h.t / h.warn, 0, 1)
           g.alpha(0.3)
@@ -439,6 +675,21 @@ function drawGroundHazards(w) {
           g.ellipse(fx, h.y, 8, 3, '#ff8a3d')
           for (let i = 0; i < 2; i++) g.rect(fx - d * r() * 12, h.y - r() * 8, 2, 2, '#ffcf3f')
         }
+        break
+      case 'drumring':
+        // a gold ripple running out along the ground both ways
+        for (const d of h.dirs) {
+          const fx = h.x + d * h.r
+          const a = clamp(1 - h.r / h.max, 0, 1)
+          g.alpha(0.35 + a * 0.6)
+          g.ellipse(fx, h.y, 7, 3, '#ffcf3f')
+          g.rect(fx - 2, h.y - 8, 4, 8, '#fff6e0')
+          g.rect(fx - d * 9, h.y - 4, 3, 4, '#ffcf3f')
+          g.alpha(1)
+        }
+        g.alpha(0.25 * clamp(1 - h.r / h.max, 0, 1))
+        g.ring(h.x, h.y, h.r, h.r * 0.36, '#ffcf3f')
+        g.alpha(1)
         break
       case 'rope': {
         const tip = h.x + h.dir * h.len
@@ -469,6 +720,227 @@ function drawGroundHazards(w) {
       }
     }
   }
+}
+// ---------------- stage gimmicks (sim/gimmicks.js) ----------------
+function drawGimProp(w, k) {
+  const sh = k.shake > 0 ? (Math.floor(w.time * 40) % 2 ? 1 : -1) : 0
+  const x = Math.round(k.x) + sh,
+    y = Math.round(k.y)
+  if (k.kind === 'stove') return drawStove(w, k, x, y)
+  if (k.kind === 'cabinet') return drawCabinet(w, k, x, y)
+  if (k.kind === 'buk') return drawBuk(w, k, x, y)
+}
+// A street briquette stove: a squat iron can, the briquette's glowing holes looking up out of it.
+function drawStove(w, k, x, y) {
+  const lit = k.lit
+  const hot = lit && Math.floor(w.time * 12) % 2
+  const t = lit ? (k.tip || 1) * 2 : 0
+  // legs and body
+  g.rect(x - 7, y - 3, 2, 3, INK)
+  g.rect(x + 5, y - 3, 2, 3, INK)
+  g.rect(x - 9, y - 19, 18, 17, INK)
+  g.rect(x - 8, y - 18, 16, 15, hot ? '#6a2a22' : '#3e3a46')
+  g.rect(x - 8, y - 18, 3, 15, hot ? '#9a3a2a' : '#6a6672')
+  g.rect(x + 5, y - 18, 3, 15, '#28242e')
+  g.rect(x - 8, y - 11, 16, 1, '#55505e')
+  // the draught door, glowing
+  g.rect(x - 3, y - 8, 6, 4, INK)
+  g.rect(x - 2, y - 7, 4, 2, hot ? '#ffcf3f' : '#ff6a3d')
+  // the top: a hot rim round a briquette face
+  g.alpha(lit ? 0.5 : 0.22)
+  g.ellipse(x + t, y - 19, 13, 6, '#ff6a3d')
+  g.alpha(1)
+  g.ellipse(x + t, y - 19, 10, 4, INK)
+  g.ellipse(x + t, y - 19, 9, 3, '#9a5a3a')
+  g.ellipse(x + t, y - 19, 7, 2, '#2a1a14')
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2
+    const c = Math.floor(w.time * (lit ? 14 : 5) + i) % 3 ? '#ff6a3d' : '#ffcf3f'
+    g.rect(x + t + Math.cos(a) * 5, y - 19 + Math.sin(a) * 1.4, 1, 1, c)
+  }
+  g.rect(x + t, y - 19, 1, 1, '#ffcf3f')
+  // heat over it; flames once it is going to go
+  if (lit)
+    for (let i = 0; i < 4; i++) {
+      const fx = x + t + (r() - 0.5) * 12
+      const hgt = 4 + r() * 12
+      g.rect(fx, y - 20 - hgt, 2, hgt, r() < 0.5 ? '#ff6a3d' : '#ffcf3f')
+    }
+  else if (r() < 0.5) g.rect(x + (r() - 0.5) * 10, y - 24 - r() * 10, 1, 2, r() < 0.5 ? '#ff8a3d' : '#ffcf3f')
+}
+// An upright cabinet with its own CONTINUE countdown. At zero, something climbs out.
+// Black and yellow so it never sinks into the cabinets painted on the wall behind.
+function drawCabinet(w, k, x, y) {
+  const blink = k.count < 3.5 && Math.floor(w.time * 8) % 2
+  const dead = k.over
+  if (!dead) {
+    // the screen's light on the floor in front
+    g.alpha(0.2)
+    g.ellipse(x, y + 2, 18, 5, blink ? '#ff4a5a' : '#5ef0ff')
+    g.alpha(1)
+  }
+  g.rect(x - 13, y - 56, 26, 56, INK)
+  g.rect(x - 12, y - 55, 24, 54, '#1c1a22')
+  g.rect(x - 12, y - 55, 2, 54, '#ffcf3f')
+  g.rect(x + 10, y - 55, 2, 54, '#b88a1a')
+  // marquee
+  g.rect(x - 10, y - 54, 20, 6, dead ? '#3a3440' : Math.floor(w.time * 3) % 2 ? '#ffcf3f' : '#ffe48a')
+  g.rect(x - 7, y - 52, 14, 2, dead ? '#2a2630' : '#e8343f')
+  // screen, bezel tipped back
+  g.rect(x - 10, y - 46, 20, 17, INK)
+  g.rect(x - 9, y - 45, 18, 15, dead ? '#0c0c12' : blink ? '#4a0a1a' : '#0a2440')
+  if (!dead) g.rect(x - 9, y - 45, 18, 1, '#5ef0ff')
+  // control panel, stick and buttons
+  g.rect(x - 12, y - 28, 24, 6, '#2e2a38')
+  g.rect(x - 12, y - 28, 24, 1, '#6a6476')
+  g.rect(x - 7, y - 32, 1, 4, '#c8c8d8')
+  g.rect(x - 8, y - 33, 3, 2, '#e8343f')
+  g.rect(x + 1, y - 27, 2, 2, '#ffcf3f')
+  g.rect(x + 5, y - 27, 2, 2, '#5ef0ff')
+  // coin door
+  g.rect(x - 4, y - 17, 8, 9, '#141218')
+  g.rect(x - 1, y - 15, 2, 3, dead ? '#3a3440' : '#ff4a5a')
+  // what the screen says, in screen pixels so the digits stay sharp
+  const cam = drawWorld.cam
+  const sx = g.toScreenX(x),
+    sy = g.toScreenY(y - 45)
+  g.camera(null)
+  if (dead) g.text('GAME OVER', sx, sy - 24, { f: 's', c: '#8a86a8', align: 'center' })
+  else {
+    g.text('CONTINUE?', sx, sy - 24, { f: 's', c: blink ? '#ff4a5a' : '#5ef0ff', align: 'center' })
+    g.text(String(Math.max(0, Math.ceil(k.count) - 1)), sx, sy + 4, {
+      f: 'l',
+      c: blink ? '#ff4a5a' : '#ffcf3f',
+      align: 'center',
+    })
+  }
+  g.camera(cam)
+}
+// A shaman's drum stood up on its frame, face to us like the great drums on the altar,
+// the three-colour swirl on its head. It glows when it is ready to be struck again.
+function drawBuk(w, k, x, y) {
+  const ready = k.cd <= 0
+  const cy = y - 22
+  if (ready) {
+    g.alpha(0.16 + 0.1 * Math.sin(w.time * 5))
+    g.ellipse(x, cy, 19, 18, '#ffcf3f')
+    g.alpha(1)
+  }
+  // the frame: two splayed legs and a crossbar
+  g.line(x - 10, cy + 4, x - 14, y, '#3a1e12', 3)
+  g.line(x + 10, cy + 4, x + 14, y, '#3a1e12', 3)
+  g.rect(x - 13, y - 6, 26, 2, '#4a2a18')
+  // shell rim, red lacquer with brass studs
+  g.ellipse(x, cy, 14, 14, INK)
+  g.ellipse(x, cy, 13, 13, '#a82a2a')
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2
+    g.rect(x + Math.cos(a) * 11.5, cy + Math.sin(a) * 11.5, 1, 1, '#ffcf3f')
+  }
+  g.ellipse(x, cy, 10, 10, INK)
+  g.ellipse(x, cy, 9.5, 9.5, ready ? '#f4e8cc' : '#a89c86')
+  // samtaegeuk: three commas round the middle, spinning a moment after a strike
+  const cols = ['#e8343f', '#3a6ad8', '#ffcf3f']
+  const spin = k.cd > 5.4 ? w.time * 24 : 0
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + spin
+    g.ellipse(x + Math.cos(a) * 3.6, cy + Math.sin(a) * 3.6, 3.4, 3.4, cols[i])
+  }
+  g.rect(x, cy, 1, 1, ready ? '#f4e8cc' : '#a89c86')
+}
+// S3: spirits of the last-train crowd pour down one lane.
+function drawRush(w, h) {
+  const n = 7
+  const step = Math.floor(w.time * 10)
+  for (let i = n - 1; i >= 0; i--) {
+    const x = h.x - h.dir * (10 + i * 26)
+    const y = h.y + ((i * 7) % 5) - 2
+    // running figures, pale and lit through: the same ghosts you fight, late for the train
+    const key = ['foes:1', 'foes:0', 'foes:5', 'foes:4'][(i + step) % 4]
+    g.spr(key, x, y, { flip: h.dir < 0, alpha: 0.75 - i * 0.07, flash: 0.7, flashColor: '#bfefff' })
+  }
+  for (let i = 0; i < 4; i++) g.rect(h.x - h.dir * r() * 160, h.y - 10 - r() * 50, 6, 1, '#dff8ff')
+}
+// S5: the strike. A white circle tightens; then a jagged bolt from the top of the view.
+function drawBolt(w, h) {
+  if (!h.fired) {
+    const k = clamp(h.t / h.warn, 0, 1)
+    g.alpha(0.25 + 0.2 * k)
+    g.ellipse(h.x, h.y, h.r, h.r * 0.4, '#9ad8ff')
+    g.alpha(1)
+    g.ring(h.x, h.y, h.r, h.r * 0.4, '#dff4ff')
+    g.ring(h.x, h.y, h.r * (1 - k * 0.8), h.r * 0.4 * (1 - k * 0.8), '#ffffff')
+    if (Math.floor(h.t * 16) % 3 === 0) g.rect(h.x + (r() - 0.5) * h.r, h.y - 4 - r() * 10, 1, 3, '#ffffff')
+    return
+  }
+  const a = 1 - (h.t - h.warn) / 0.35
+  if (a <= 0) return
+  g.alpha(a)
+  let x = h.x
+  const top = w.cam.y
+  const steps = 9
+  for (let i = 0; i < steps; i++) {
+    const y0 = top + ((h.y - top) * i) / steps,
+      y1 = top + ((h.y - top) * (i + 1)) / steps
+    const nx = i === steps - 1 ? h.x : h.x + (r() - 0.5) * 22
+    g.line(x, y0, nx, y1, '#5aa8ff', 5)
+    g.line(x, y0, nx, y1, '#dff4ff', 2)
+    x = nx
+  }
+  g.ellipse(h.x, h.y, h.r * 1.1, h.r * 0.45, '#dff4ff')
+  g.alpha(1)
+}
+// S4: the gust. Petals stream across before and during it; arrows on the upwind side warn.
+const PETALS = Array.from({ length: 48 }, (_, i) => ({
+  a: (i * 0.618) % 1,
+  b: (i * 0.371 + 0.13) % 1,
+  v: 0.7 + ((i * 0.53) % 0.6),
+}))
+function drawWind(w) {
+  const G = w.gim
+  if (!G || G.kind !== 'gust' || (!G.warn && !G.wind)) return
+  const d = G.windDir
+  const strong = G.wind > 0
+  const cam = drawWorld.cam
+  g.camera(null)
+  const n = strong ? 48 : 16
+  const speed = strong ? 420 : 160
+  for (let i = 0; i < n; i++) {
+    const q = PETALS[i]
+    const x = ((((q.a * (W + 40) + d * w.time * speed * q.v) % (W + 40)) + W + 40) % (W + 40)) - 20
+    const y = 40 + q.b * 200 + Math.sin(w.time * 4 + i) * 5
+    g.rect(x, y, 3, 2, i % 3 ? '#ffb8d8' : '#ffe0ee')
+    g.rect(x + (d > 0 ? 0 : 2), y + 1, 1, 1, '#c86a9a')
+    if (strong && i % 3 === 0) {
+      g.alpha(0.35)
+      g.rect(x - d * 14, y + 1, 12, 1, '#ffffff')
+      g.alpha(1)
+    }
+  }
+  if (!strong && Math.floor(w.time * 6) % 2) {
+    // three fat chevrons on the side it blows from, pointing downwind
+    const ay = 132
+    for (let i = 0; i < 3; i++) chevron(d > 0 ? 14 + i * 14 : W - 14 - i * 14, ay, d, '#ffb8d8')
+  }
+  g.camera(cam)
+}
+// a screen-space chevron pointing along d
+function chevron(x, y, d, c) {
+  for (let j = 0; j < 9; j++) {
+    g.rect(x + d * j - (d > 0 ? 1 : 2), y - 9 + j, 4, 1, INK)
+    g.rect(x + d * j - (d > 0 ? 1 : 2), y + 9 - j, 4, 1, INK)
+    g.rect(x + d * j - (d > 0 ? 0 : 1), y - 8 + j, 2, 1, c)
+    g.rect(x + d * j - (d > 0 ? 0 : 1), y + 8 - j, 2, 1, c)
+  }
+}
+// the side the stampede will come from, at the height of its lane
+function laneArrow(w, h) {
+  if (Math.floor(w.time * 8) % 2) return
+  const cam = drawWorld.cam
+  const y = g.toScreenY(h.y - 20)
+  g.camera(null)
+  for (let i = 0; i < 2; i++) chevron(h.dir > 0 ? 8 + i * 12 : W - 8 - i * 12, y, h.dir, '#ff4a5a')
+  g.camera(cam)
 }
 function drawHazardActor(w, h) {
   if (h.kind === 'tiger') {
@@ -506,6 +978,41 @@ function drawShot(s) {
     y = Math.round(s.y - s.z)
   g.ellipse(s.x, s.y, s.r * 0.8, 2, 'rgba(5,4,14,0.4)')
   switch (s.kind) {
+    case 'pitch':
+      // a cage ball: a fastball drags a red streak, a batted one a white one
+      for (let i = 1; i <= 3; i++) {
+        g.alpha(0.5 - i * 0.12)
+        g.rect(
+          x - Math.sign(s.vx) * (3 + i * 4),
+          y - 3,
+          4,
+          2,
+          s.pitch === 'fast' && s.owner === 'e' ? '#ff4a5a' : '#ffffff'
+        )
+      }
+      g.alpha(1)
+      itemPix('ball', s.x, s.y - s.z + 4)
+      if (s.just && s.owner === 'p') g.ring(x, y - 1, 5, 5, '#ffe14d')
+      return
+    case 'ball':
+      for (let i = 1; i <= 3; i++) {
+        g.alpha(0.5 - i * 0.12)
+        g.rect(x - Math.sign(s.vx) * (4 + i * 5), y - 3, 5, 2, '#ffffff')
+      }
+      g.alpha(1)
+      itemPix('ball', s.x, s.y - s.z + 4)
+      return
+    case 'lob':
+      // a STOKER's briquette, lit, turning over as it comes
+      for (let i = 0; i < 2; i++)
+        g.rect(x + (r() - 0.5) * 8, y - 2 + r() * 8, 2, 2, r() < 0.5 ? '#ff6a3d' : '#ffcf3f')
+      itemPix('coal', s.x, s.y - s.z + 5, { t: s.life })
+      return
+    case 'coal':
+      for (let i = 0; i < 3; i++)
+        g.rect(x - Math.sign(s.vx) * (4 + r() * 12), y - 4 + r() * 6, 2, 2, r() < 0.5 ? '#ff6a3d' : '#ffcf3f')
+      itemPix('coal', s.x, s.y - s.z + 5, { t: s.life })
+      return
     case 'kunai':
       g.rect(x - 5, y - 1, 10, 2, s.owner === 'p' ? '#e8d0ff' : '#d8d8ff')
       g.rect(x + (s.vx > 0 ? 4 : -6), y - 2, 2, 4, '#ffffff')
@@ -661,6 +1168,11 @@ function drawFx(w) {
       case 'chip':
         g.rect(x, f.y, 2, 2, f.color)
         break
+      case 'ball': {
+        const z = Math.max(0, (f.z || 0) + f.vz * f.t - 450 * f.t * f.t)
+        itemPix('ball', f.x, f.y - z + 4)
+        break
+      }
       case 'mote':
         g.alpha(1 - k)
         g.rect(x, y, 2, 2, f.color)
@@ -676,4 +1188,202 @@ function drawFx(w) {
       }
     }
   }
+}
+
+// ---------------- score treasures ----------------
+function treasurePix(w, k, bob) {
+  const sx = g.toScreenX(k.x),
+    sy = g.toScreenY(k.y - k.z + bob)
+  const cam = drawWorld.cam
+  g.camera(null)
+  if (k.kind === 'toad') toad(sx, sy, { t: w.time + k.x })
+  else card(sx, sy, k.value | 0, { t: w.time })
+  g.camera(cam)
+}
+
+// ---------------- SIEGE: the street stall ----------------
+// An orange tarp stall: striped roof, plastic curtains with the lamp-lit inside showing, a wooden
+// counter. It shakes when struck, tears as it weakens and lies in a heap once lost.
+function drawStall(w, k) {
+  const sh = k.shake > 0 ? (Math.floor(w.time * 40) % 2 ? 1 : -1) : 0
+  const x = Math.round(k.x) + sh,
+    y = Math.round(k.y)
+  if (k.hp <= 0) {
+    g.rect(x - 22, y - 7, 44, 7, '#3a2418')
+    g.rect(x - 20, y - 11, 18, 5, '#c8501e')
+    g.rect(x + 2, y - 9, 16, 4, '#ff8a3d')
+    g.line(x - 18, y - 4, x + 14, y - 12, '#6a4220', 2)
+    g.box(x - 23, y - 12, 46, 13, INK)
+    return
+  }
+  const hurt = 1 - k.hp / k.max
+  const lit = w.time - k.hitT < 0.08
+  // inside glow, curtains, counter
+  g.rect(x - 21, y - 27, 42, 17, '#3a1a0c')
+  g.alpha(0.55)
+  g.rect(x - 19, y - 26, 38, 15, '#ffcf3f')
+  g.alpha(1)
+  g.alpha(0.6)
+  g.rect(x - 21, y - 27, 9, 17, '#ff8a3d')
+  g.rect(x + 12, y - 27, 9, 17, '#ff8a3d')
+  g.alpha(1)
+  g.rect(x - 21, y - 11, 42, 9, '#6a4220')
+  g.rect(x - 21, y - 11, 42, 2, '#b07a40')
+  g.rect(x - 21, y - 6, 42, 1, '#4a2a14')
+  g.rect(x - 19, y - 2, 3, 2, INK)
+  g.rect(x + 16, y - 2, 3, 2, INK)
+  // a pot steaming on the counter
+  g.rect(x - 6, y - 15, 10, 4, '#9aa0a8')
+  g.rect(x - 6, y - 15, 10, 1, '#d8dce2')
+  if (Math.floor(w.time * 3) % 2) g.rect(x - 2, y - 19, 1, 3, 'rgba(255,246,224,0.5)')
+  // the striped tarp roof
+  for (let i = 0; i < 6; i++)
+    g.rect(x - 24 + i * 8, y - 33, 8, 6, i % 2 ? '#fff6e0' : lit ? '#ffffff' : '#ff6a3d')
+  g.rect(x - 24, y - 27, 48, 1, '#a83a14')
+  g.box(x - 25, y - 34, 50, 8, INK)
+  g.box(x - 22, y - 28, 44, 27, INK)
+  // a red lantern at the front corner
+  g.rect(x + 16, y - 26, 4, 5, '#ff4a5a')
+  g.rect(x + 17, y - 25, 2, 1, '#ffb0b0')
+  // tears in the tarp as it takes hits
+  if (hurt > 0.3) g.rect(x - 14, y - 31, 4, 3, INK)
+  if (hurt > 0.55) g.rect(x + 6, y - 32, 5, 3, INK)
+  if (hurt > 0.75) g.rect(x - 4, y - 30, 3, 2, INK)
+  // HP: one pip per hit it can take
+  const pw = 3,
+    total = k.max * pw
+  for (let i = 0; i < k.max; i++)
+    g.rect(
+      x - total / 2 + i * pw,
+      y - 39,
+      pw - 1,
+      2,
+      i < k.hp ? (k.hp <= 4 ? '#ff4a5a' : '#ffcf3f') : '#2a2048'
+    )
+}
+
+// ---------------- BATTING CAGE ----------------
+function drawCageFloor(w) {
+  const [f0, f1] = w.floor
+  // the batter's box and the line you can't cross, in chalk
+  g.alpha(0.45)
+  g.box(130, f0 + 4, 80, f1 - f0 - 8, '#fff6e0')
+  for (let y = f0 + 2; y < f1; y += 4) g.rect(250, y, 1, 2, '#fff6e0')
+  g.alpha(1)
+  // the machine's rail
+  const m = w.cage.m
+  g.rect(m.x - 1, f0 + 2, 2, f1 - f0 - 4, '#2a2048')
+  g.rect(m.x - 2, f0 + 2, 4, 1, '#4a4078')
+  g.rect(m.x - 2, f1 - 3, 4, 1, '#4a4078')
+}
+function drawMachine(w, m) {
+  const x = Math.round(m.x),
+    y = Math.round(m.y)
+  const jam = m.jam > 0 && Math.floor(w.time * 12) % 2
+  g.ellipse(x, y + 1, 12, 3, 'rgba(5,4,14,0.5)')
+  // legs and the body, the two wheels facing the batter
+  g.line(x - 6, y, x - 3, y - 12, '#4a4078', 2)
+  g.line(x + 6, y, x + 3, y - 12, '#4a4078', 2)
+  g.rect(x - 9, y - 26, 18, 14, jam ? '#5a2030' : '#3a3a5a')
+  g.rect(x - 9, y - 26, 18, 2, '#6a6a8a')
+  g.ellipse(x - 9, y - 20, 4, 5, '#1a1a2a')
+  g.ellipse(x - 9, y - 20, 2, 3, '#9aa0a8')
+  g.box(x - 10, y - 27, 20, 16, INK)
+  // the hopper of balls on top
+  g.rect(x - 6, y - 33, 12, 7, '#8a7ac8')
+  for (let i = 0; i < 3; i++) g.rect(x - 5 + i * 4, y - 35, 3, 3, '#fff6e0')
+  g.box(x - 7, y - 34, 14, 8, INK)
+  // the lamp: what is coming
+  const on = m.lamp && Math.floor(w.time * 16) % 2
+  g.rect(x + 2, y - 39, 5, 4, INK)
+  g.rect(x + 3, y - 38, 3, 2, on ? m.lamp : '#2a2048')
+  if (on) {
+    g.alpha(0.3)
+    g.ellipse(x + 4, y - 37, 7, 5, m.lamp)
+    g.alpha(1)
+  }
+}
+// a round target sign on a post; knocked flat, it lies on the floor until the set stands again
+function drawTarget(w, t) {
+  const x = Math.round(t.x),
+    y = Math.round(t.y)
+  if (!t.up) {
+    g.rect(x - 8, y - 2, 16, 3, '#c8c0e0')
+    g.rect(x - 4, y - 2, 8, 3, '#ff4a5a')
+    g.box(x - 9, y - 3, 18, 5, INK)
+    return
+  }
+  // rising back up after a SWEEP
+  const k = Math.min(1, t.t / 0.25)
+  const top = y - Math.round(44 * k)
+  g.ellipse(x, y + 1, 6, 2, 'rgba(5,4,14,0.5)')
+  g.rect(x - 1, top + 8, 2, y - top - 8, '#6a4220')
+  g.ellipse(x, top, 8, 8, INK)
+  g.ellipse(x, top, 7, 7, '#fff6e0')
+  g.ellipse(x, top, 5, 5, '#ff4a5a')
+  g.ellipse(x, top, 3, 3, '#fff6e0')
+  g.ellipse(x, top, 1, 1, '#ff4a5a')
+}
+
+// ---------------- BLACKOUT ----------------
+// The lights are out: the floor is dark but for a pool round the player, edged in a dither.
+// What stays readable over the dark: every ghost's eyes, anyone winding up or just hit, shots,
+// warnings on the floor and the stall.
+let darkC = null
+const maskCache = {}
+function lightMask(r) {
+  if (maskCache[r]) return maskCache[r]
+  const d = r * 2 + 2
+  const c = document.createElement('canvas')
+  c.width = c.height = d
+  const x = c.getContext('2d')
+  x.fillStyle = '#000'
+  for (let j = 0; j < d; j++)
+    for (let i = 0; i < d; i++) {
+      const q = Math.hypot((i + 0.5 - d / 2) / 1, (j + 0.5 - d / 2) / 0.62) / r
+      // solid inside, then a 2x2 checker, then a sparse one
+      if (q < 0.78 || (q < 0.9 && (i + j) % 2 === 0) || (q < 1 && i % 2 === 0 && j % 2 === 0))
+        x.fillRect(i, j, 1, 1)
+    }
+  return (maskCache[r] = c)
+}
+function drawBlackout(w) {
+  if (!darkC) {
+    darkC = document.createElement('canvas')
+    darkC.width = W
+    darkC.height = H
+  }
+  const d = darkC.getContext('2d')
+  d.globalCompositeOperation = 'source-over'
+  d.clearRect(0, 0, W, H)
+  d.fillStyle = 'rgba(5,4,14,0.93)'
+  d.fillRect(0, 0, W, H)
+  d.globalCompositeOperation = 'destination-out'
+  const p = w.player
+  const m = lightMask(84)
+  d.drawImage(m, Math.round(g.toScreenX(p.x) - m.width / 2), Math.round(g.toScreenY(p.y - 18) - m.height / 2))
+  // lightning and a hit flash light the whole floor for a moment
+  if (w.flash > 0.3) d.fillRect(0, 0, W, H)
+  const cam = drawWorld.cam
+  g.camera(null)
+  g.ctx.drawImage(darkC, 0, 0)
+  g.camera(cam)
+  drawGroundHazards(w)
+  for (const h of w.hazards) if (h.kind === 'rush') drawRush(w, h)
+  if (w.stall) drawStall(w, w.stall)
+  for (const e of w.enemies) {
+    if (e.dead || e.hidden) continue
+    const near = Math.hypot(e.x - p.x, (e.y - p.y) * 1.6) < 50
+    if (!near && (e.st === 'tell' || e.st === 'act' || e.flash > 0 || e.def.boss)) drawEnemy(w, e)
+    else if (!near) {
+      // two eyes in the dark at head height
+      const ex = e.x + e.dir * 3 * (e.scale || 1),
+        ey = e.y - (e.z || 0) - e.def.h * (e.scale || 1) * 0.86
+      const col = e.elite ? '#ff4a5a' : '#ffe14d'
+      g.rect(ex - 2, ey, 1, 1, col)
+      g.rect(ex + 1, ey, 1, 1, col)
+    }
+  }
+  for (const s of w.shots) drawShot(s)
+  for (const k of w.pickups) if (k.kind !== 'coins') drawPickup(w, k)
 }

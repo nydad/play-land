@@ -6,58 +6,246 @@ import { coin } from '../view/coin.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
 import { SCHOOLS } from '../data/charms.js'
-import { NODE } from '../sim/run.js'
+import { NODE, BONUS, MODS, bountyOf } from '../sim/run.js'
+import { BOUNTIES } from '../sim/bounty.js'
+import { syncFeats } from '../save.js'
 import { drawBuild } from './build.js'
+import { lifeIcon } from '../view/hud.js'
 import * as flow from './flow.js'
 
+// Seven-segment digits for the stage card's alarm clock, drawn with rects at native size.
+const SEG = {
+  0: 'abcdef',
+  1: 'bc',
+  2: 'abged',
+  3: 'abgcd',
+  4: 'fgbc',
+  5: 'afgcd',
+  6: 'afgedc',
+  7: 'abc',
+  8: 'abcdefg',
+  9: 'abcdfg',
+}
+export function segDigit(x, y, d, lit, w = 26, h = 46, t = 4) {
+  const m = Math.floor(h / 2)
+  const R = {
+    a: [x + t, y, w - 2 * t, t],
+    b: [x + w - t, y + t + 1, t, m - t - 2],
+    c: [x + w - t, y + m + 1, t, h - m - t - 2],
+    d: [x + t, y + h - t, w - 2 * t, t],
+    e: [x, y + m + 1, t, h - m - t - 2],
+    f: [x, y + t + 1, t, m - t - 2],
+    g: [x + t, y + m - t / 2, w - 2 * t, t],
+  }
+  const on = lit ? SEG[d] || '' : ''
+  for (const [k, [rx, ry, rw, rh]] of Object.entries(R)) {
+    if (!on.includes(k)) {
+      g.rect(rx, ry, rw, rh, '#2a0c16')
+      continue
+    }
+    g.rect(rx - 1, ry - 1, rw + 2, rh + 2, '#6a1020')
+    g.rect(rx, ry, rw, rh, '#ff3a48')
+    g.rect(rx + 1, ry + 1, Math.max(1, rw - 2), Math.max(1, rh - 2), '#ff7a7a')
+  }
+}
+
+// Heukbeom's still for the last card and the last boss splash: over Danbi in her own run, alone
+// (a letterbox strip) in Taejin's. Null until it has streamed in.
+export function kingStill(char) {
+  const name = char === 'danbi' ? 'story_king' : 'story_king_solo'
+  return g.img[name] ? name : null
+}
+
+// The stage card: the stage plate behind letterbox bars, STAGE n, the hour on a red alarm clock,
+// the place, and a strip showing how far the night has got. Stage 6 is the last hour: the red
+// moon over the palace, a minor stinger, FINAL.
 export class StageIntro {
   constructor(run) {
     this.run = run
-    this.t = 0
+    this.f = 0
+  }
+  get last() {
+    return this.run.stage === STAGES.length - 1
   }
   enter(game) {
     game.music(null)
-    game.sfx('ready')
     game.suspend(this.run, { s: 'intro' })
   }
   update(game) {
-    this.t += 1 / 60
-    if (this.t > 3.6 || (this.t > 0.6 && (game.input.pressed.ok || game.input.pointer)))
-      flow.toMap(game, this.run)
+    const f = ++this.f
+    const len = this.last ? 300 : 240
+    if (f === 8) game.sfx('stinger', { final: this.last })
+    // as the stinger's chord dies, a bed that beats every half second to the card's end
+    if (f >= 72 && f <= len - 24 && (f - 72) % 30 === 0)
+      game.sfx('cardbed', { final: this.last, i: (f - 72) / 30, out: f + 30 > len - 24 })
+    if (f >= 12 && f <= 27 && (f - 12) % 5 === 0) game.sfx('seg')
+    if (this.last && f === 60) game.sfx('gong')
+    if (f > len || (f > 36 && (game.input.pressed.ok || game.input.pointer))) flow.toMap(game, this.run)
   }
   draw(game) {
     const st = STAGES[this.run.stage]
+    const f = this.f
+    const last = this.last
     g.rect(0, 0, W, H, C.ink)
-    g.plate(st.plates[0], 0, 0, Math.min(0.35, this.t * 0.5))
-    const t = this.t
-    g.text('STAGE ' + (this.run.stage + 1), W / 2, 62, { f: 'l', c: C.red, align: 'center' })
-    // the clock types itself
-    const clock = st.time
-    const n = Math.min(clock.length, Math.floor(t * 10))
-    g.text(clock.slice(0, n), W / 2, 82, { f: 'xl', s: 3, c: C.cream, align: 'center' })
-    if (t > 0.6) {
-      const k = Math.min(1, (t - 0.6) * 4)
-      g.rect(W / 2 - 120 * k, 134, 240 * k, 1, C.red)
-      g.text(st.en, W / 2, 142, { f: 'xl', c: C.gold, align: 'center' })
-      g.text(st.name, W / 2, 162, { f: 'm', c: C.dim, align: 'center' })
+    // the last card shows Heukbeom over the slugger (Danbi's still), or a strip of Heukbeom alone
+    // under the red moon for Taejin
+    const bg = last ? kingStill(this.run.char) || st.bossPlate : st.plates[0]
+    const a = Math.min(1, f / 20) * (last ? 0.75 : 0.6)
+    if (bg.startsWith('story_'))
+      g.image(bg, 0, Math.round((H - g.img[bg].height) / 2), undefined, undefined, a)
+    else g.plate(bg, 0, 0, a)
+    // a dark band behind the type so it holds on any plate, and a darker sill under the night strip
+    g.alpha(0.55)
+    g.rect(0, 30, W, 178, C.ink)
+    g.alpha(0.75)
+    g.rect(0, 204, W, H - 228, C.ink)
+    g.alpha(1)
+    g.rect(0, 0, W, 24, C.ink)
+    g.rect(0, H - 24, W, 24, C.ink)
+    // STAGE n slides in from the left
+    const sx = Math.round(W / 2 - Math.max(0, 8 - f) * 40)
+    g.text('STAGE ' + (this.run.stage + 1), sx, 31, { f: 'xl', c: C.red, align: 'center', ol: C.ink })
+    if (last && f > 20 && Math.floor(f / 8) % 2 === 0)
+      g.text('FINAL', sx, 6, { f: 'l', c: C.gold, align: 'center' })
+    // the alarm clock: each digit lights in turn, the colon blinks
+    const [hh, mm] = st.time.split(':')
+    const digits = [hh[0], hh[1], mm[0], mm[1]]
+    const x0 = W / 2 - 69,
+      y0 = 56
+    const xs = [x0, x0 + 32, x0 + 80, x0 + 112]
+    // the clock's black case: unlit segments must read as dark glass on any plate
+    g.rect(x0 - 9, y0 - 5, 156, 57, C.ink)
+    g.box(x0 - 9, y0 - 5, 156, 57, last ? C.red : C.line)
+    digits.forEach((d, i) => segDigit(xs[i], y0, +d, f >= 12 + i * 5))
+    if (f >= 27 && Math.floor(f / 30) % 2 === 0) {
+      g.rect(W / 2 - 2, y0 + 12, 4, 4, '#ff3a48')
+      g.rect(W / 2 - 2, y0 + 30, 4, 4, '#ff3a48')
     }
-    if (t > 1.3) g.text(st.intro, W / 2, 190, { f: 'm', c: C.cream, align: 'center' })
-    if (this.run.stage === 0 && t > 1.8)
-      g.text('일출 05:47', W / 2, 206, { f: 's', c: C.dim, align: 'center' })
+    if (f > 30) {
+      const k = Math.min(1, (f - 30) / 12)
+      g.rect(W / 2 - 120 * k, 112, 240 * k, 1, C.red)
+      g.text(st.en, W / 2, 120, { f: 'xl', c: C.gold, align: 'center', ol: C.ink })
+      g.text(st.name, W / 2, 142, { f: 'm', c: C.cream, align: 'center', ol: C.ink })
+    }
+    if (f > 50) g.text(st.intro, W / 2, 168, { f: 'm', c: C.cream, align: 'center', ol: C.ink })
+    if (f > 60) this.drawNight(f)
+  }
+  // the night so far: an hour mark per stage, the current one pulsing, sunrise at the end
+  drawNight(f) {
+    const now = this.run.stage
+    const X = (h) => Math.round(64 + h * 58)
+    const y = 214
+    const sunX = X(5 + 47 / 60)
+    g.rect(X(0), y, sunX - X(0), 1, C.line)
+    g.rect(X(0), y, X(now) - X(0), 1, C.red)
+    for (let h = 0; h < 6; h++) {
+      const x = X(h)
+      if (h < now) g.rect(x - 2, y - 2, 5, 5, C.red)
+      else if (h === now) {
+        const r = Math.floor(f / 10) % 2 ? 3 : 2
+        g.rect(x - r, y - r, r * 2 + 1, r * 2 + 1, C.gold)
+      } else {
+        g.rect(x - 2, y - 2, 5, 5, C.ink)
+        g.box(x - 2, y - 2, 5, 5, C.dim)
+      }
+      g.text('0' + h + ':00', x, y + 6, {
+        f: 's',
+        c: h === now ? C.gold : h < now ? C.red : C.dim,
+        align: 'center',
+      })
+    }
+    // the sun
+    g.ellipse(sunX, y, 4, 4, C.gold)
+    for (const [dx, dy] of [
+      [-7, 0],
+      [6, 0],
+      [0, -7],
+      [0, 6],
+    ])
+      g.rect(sunX + dx, y + dy, dx ? 2 : 1, dy ? 2 : 1, C.gold)
+    g.text('05:47', sunX, y + 6, { f: 's', c: C.gold, align: 'center' })
   }
 }
 
 const DESC = {
-  fight: (n) => `이기면 ${SCHOOLS[n.school].en} 부적.`,
-  elite: () => '센 놈. 이기면 부적과 보물.',
+  fight: (n) => (n.mod ? MODS[n.mod].desc + ' ' : '') + `이기면 ${SCHOOLS[n.school].en} 부적.`,
+  // the lieutenant is named before you go: a GEUMGAP is not a YEOUBI. Every other ELITE
+  // also pays a treasure.
+  elite: (n, run) =>
+    `${BOUNTIES[bountyOf(run, n)]?.en || 'BOUNTY'}. 이기면 부적` + (run.eliteWins % 2 ? '.' : '과 보물.'),
   shop: () => '24시 편의점. 엽전도 받는다.',
   rest: () => '한숨 자거나 부적을 손본다.',
   event: () => '모르는 골목.',
-  bonus: () => '홈런 더비. 25초 동안 오는 대로 친다.',
+  bonus: (n) => BONUS[n.bonus || 'derby'].desc,
   boss: (n, run) => `${ENEMIES[STAGES[run.stage].boss].en} — ${ENEMIES[STAGES[run.stage].boss].title}`,
 }
 
 export class MapScene {
+  // Node marks, 11×11, drawn in code so the map no longer borrows treasure pictures.
+  // rest = drum fire, elite = horned mask, event = lantern, bonus = ball and bat.
+  static MARKS = {
+    rest: [
+      '.....#.....',
+      '....##..#..',
+      '...###.##..',
+      '..##.####..',
+      '..##..##...',
+      '...##.#....',
+      '.#########.',
+      '.#.#.#.#.#.',
+      '.#########.',
+      '.#.#.#.#.#.',
+      '.#########.',
+    ],
+    elite: [
+      '#.........#',
+      '##.......##',
+      '.##.....##.',
+      '.#########.',
+      '###########',
+      '##..###..##',
+      '##..###..##',
+      '###########',
+      '.#.#.#.#.#.',
+      '.#########.',
+      '..#######..',
+    ],
+    event: [
+      '....###....',
+      '.....#.....',
+      '...#####...',
+      '..#.#.#.#..',
+      '.##.#.#.##.',
+      '.##.#.#.##.',
+      '.##.#.#.##.',
+      '..#.#.#.#..',
+      '...#####...',
+      '.....#.....',
+      '....#.#....',
+    ],
+    bonus: [
+      '.###.....##',
+      '#...#...###',
+      '#...#..###.',
+      '.###..###..',
+      '.....###...',
+      '....###....',
+      '...###.....',
+      '..###......',
+      '.##........',
+      '##.........',
+      '#..........',
+    ],
+  }
+  mark(kind, x, y, c, a) {
+    const rows = MapScene.MARKS[kind]
+    if (!rows) return
+    g.alpha(a)
+    rows.forEach((r, j) => {
+      for (let i = 0; i < r.length; i++) if (r[i] === '#') g.rect(x - 5 + i, y - 5 + j, 1, 1, c)
+    })
+    g.alpha(1)
+  }
   constructor(run) {
     this.run = run
     this.t = 0
@@ -66,6 +254,8 @@ export class MapScene {
   }
   enter(game) {
     game.music('map')
+    // feats earned in the last room go on the profile before the suspend snapshot
+    if (syncFeats(game.save, this.run)) game.persist()
     game.suspend(this.run, { s: 'map' })
     this.choices = this.run.choices()
     this.sel = 0
@@ -174,12 +364,31 @@ export class MapScene {
       else if (n.kind === 'boss')
         g.image(ENEMIES[STAGES[run.stage].boss].face + '_map', x - 12, y - 12, null, null, past ? 0.3 : 1)
       else {
-        const id = { elite: 10, shop: 'coin', rest: 12, event: 9, bonus: 15 }[n.kind]
-        icon(id, x, y, 14, { alpha: isChoice || here ? 1 : past ? 0.3 : 0.6 })
+        const a = isChoice || here ? 1 : past ? 0.3 : 0.6
+        if (n.kind === 'shop') icon('coin', x, y, 14, { alpha: a })
+        else this.mark(n.kind, x, y, fg, a)
       }
       if (here) g.text('▼', x, y - r - 11, { f: 's', c: C.cream, align: 'center' })
-      if (isChoice || n.kind === 'boss')
-        g.text(info.en, x, y + r + 3, { f: 's', c: sel ? C.cream : col, align: 'center', sh: C.ink })
+      // a modified FIGHT wears a small diamond in the modifier's colour, so the route can be planned
+      const mod = n.mod && MODS[n.mod]
+      if (mod && !(past && !here)) {
+        const mx = x + r - 1,
+          my = y - r + 1
+        g.rect(mx - 3, my - 1, 7, 3, C.ink)
+        g.rect(mx - 1, my - 3, 3, 7, C.ink)
+        g.rect(mx - 2, my, 5, 1, mod.color)
+        g.rect(mx, my - 2, 1, 5, mod.color)
+        g.rect(mx - 1, my - 1, 3, 3, mod.color)
+      }
+      if (isChoice || n.kind === 'boss') {
+        const lab = mod ? mod.en : info.en
+        g.text(lab, x, y + r + 3, {
+          f: 's',
+          c: sel ? C.cream : mod ? mod.color : col,
+          align: 'center',
+          sh: C.ink,
+        })
+      }
     }
     // header
     g.alpha(0.8)
@@ -192,7 +401,8 @@ export class MapScene {
       f: 's',
       c: run.hp < run.build.maxHp * 0.35 ? C.red : C.cream,
     })
-    g.text('×' + run.lives, 150, 14, { f: 's', c: C.cream })
+    lifeIcon(run.char, 154, 18)
+    g.text('×' + run.lives, 160, 14, { f: 's', c: C.cream })
     coin(228, 9, 9)
     g.text(String(run.coins), 238, 4, { f: 's', c: C.gold })
     g.text(pad(run.score, 8), 290, 4, { f: 'm', c: C.cream })
@@ -202,11 +412,14 @@ export class MapScene {
     if (node) {
       panel(10, H - 46, W - 20, 26, {})
       const info = NODE[node.kind]
-      g.text(info.en, 20, H - 40, {
+      const mod = node.mod && MODS[node.mod]
+      const name = mod ? mod.en : node.kind === 'bonus' ? BONUS[node.bonus || 'derby'].en : info.en
+      g.text(name, 20, H - 40, {
         f: 'l',
-        c: node.kind === 'fight' ? SCHOOLS[node.school].color : info.color,
+        c: mod ? mod.color : node.kind === 'fight' ? SCHOOLS[node.school].color : info.color,
       })
-      g.text(DESC[node.kind](node, run), 84, H - 38, { f: 'm', c: C.cream })
+      const dx = Math.max(84, 20 + g.measure(name, 'l') + 10)
+      g.text(DESC[node.kind](node, run), dx, H - 38, { f: 'm', c: C.cream })
     }
     hints(game, [
       ['ok', 'GO'],

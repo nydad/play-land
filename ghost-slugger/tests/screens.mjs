@@ -75,13 +75,25 @@ await shot(page, '01-title', () => window.__game.swap(new window.__gs.scenes.Tit
 await shot(page, '02-attract-scores', () => {
   const t = new window.__gs.scenes.Title()
   window.__game.swap(t)
-  t.phase = 1
-  t.pt = 0
+  t.phase = 4 // CYCLE: story, title, demo, lineup, scores
+  t.f = 0
 })
 await shot(page, '03-select', () => window.__game.swap(new window.__gs.scenes.Select()))
 await shot(page, '04-howto', () => window.__game.swap(new window.__gs.scenes.HowTo()))
+await shot(page, '04b-howto-more', () => {
+  const h = new window.__gs.scenes.HowTo()
+  window.__game.swap(h)
+  h.page = 1
+})
 await shot(page, '05-options', () => window.__game.swap(new window.__gs.scenes.Options(() => {})))
 await shot(page, '06-records', () => window.__game.swap(new window.__gs.scenes.Records()))
+await shot(page, '06b-records-feats', () => {
+  // a profile a few nights in: some feats held
+  const s = window.__game.save
+  for (const id of ['grandslam', 'bigfly', 'toad', 'fifty', 'srank', 'watch', 'dueok']) s.feats[id] = 1
+  window.__game.swap(new window.__gs.scenes.Records(1))
+})
+await shot(page, '06c-records-stats', () => window.__game.swap(new window.__gs.scenes.Records(2)))
 await shot(page, '07-dojo', () => {
   window.__game.save.soul = 1200
   window.__game.swap(new window.__gs.scenes.Dojo())
@@ -94,6 +106,17 @@ await shot(
   2600
 )
 await shot(page, '09-map', () => window.__game.swap(new window.__gs.scenes.MapScene(window.__mkRun(2))))
+await shot(page, '09b-map-mod', () => {
+  // standing one step in, with a SIEGE room among the next choices
+  const run = window.__mkRun(2)
+  const first = run.map.nodes.find((n) => n.col === 0 && n.kind === 'fight') || run.map.nodes[0]
+  run.pos = first.id
+  const next = run.choices().filter((n) => n.kind === 'fight')
+  if (next[0]) next[0].mod = 'siege'
+  const m = new window.__gs.scenes.MapScene(run)
+  window.__game.swap(m)
+  m.sel = Math.max(0, m.choices.indexOf(next[0]))
+})
 await shot(page, '10-map-build', () => {
   const m = new window.__gs.scenes.MapScene(window.__mkRun(2))
   window.__game.swap(m)
@@ -110,17 +133,30 @@ await shot(page, '13-reward-boss', () =>
 )
 await shot(page, '14-shop', () => window.__game.swap(new window.__gs.scenes.Shop(window.__mkRun(2))))
 await shot(page, '15-rest', () => window.__game.swap(new window.__gs.scenes.Rest(window.__mkRun(2))))
-for (let i = 0; i < 3; i++)
+// events by id (the scene picks from the run's rng otherwise, and every capture would match)
+for (const id of ['ticket', 'shell', 'claw', 'vending', 'kid'])
   await shot(
     page,
-    '16-event-' + i,
-    (i) => {
-      const run = window.__mkRun(1)
-      run.rng.seed = 100 + i * 37
-      window.__game.swap(new window.__gs.scenes.EventScene(run))
-    },
-    i,
+    '16-event-' + id,
+    (id) => window.__game.swap(new window.__gs.scenes.EventScene(window.__mkRun(1), { id })),
+    id,
     400
+  )
+// the two events that are played: mid-shuffle, and the claw on its sweep
+for (const [id, ms] of [
+  ['shell', 3900],
+  ['claw', 900],
+])
+  await shot(
+    page,
+    '17-play-' + id,
+    (id) => {
+      const ev = new window.__gs.scenes.EventScene(window.__mkRun(1), { id })
+      window.__game.swap(ev)
+      ev.menu.items[0].action()
+    },
+    id,
+    ms
   )
 // fights: each boss a few seconds in, the bot playing
 for (let st = 0; st < 6; st++)
@@ -168,7 +204,7 @@ await shot(
   '24-bonus',
   () => {
     const run = window.__mkRun(1)
-    const node = { kind: 'bonus', col: 2, id: 99 }
+    const node = { kind: 'bonus', bonus: 'derby', col: 2, id: 99 }
     const f = new window.__gs.scenes.Fight(run, node)
     f.bot = new window.__gs.Bot('expert', 5)
     window.__game.swap(f)
@@ -178,16 +214,50 @@ await shot(
 )
 await shot(
   page,
+  '24b-cage',
+  () => {
+    const run = window.__mkRun(2)
+    const node = { kind: 'bonus', bonus: 'cage', col: 2, id: 99 }
+    const f = new window.__gs.scenes.Fight(run, node)
+    f.bot = new window.__gs.Bot('expert', 5)
+    window.__game.swap(f)
+  },
+  null,
+  7000
+)
+// FIGHT rooms with a modifier
+for (const [mod, st, ms] of [
+  ['siege', 1, 7000],
+  ['blackout', 3, 6000],
+  ['horde', 2, 6000],
+  ['timed', 1, 4000],
+])
+  await shot(
+    page,
+    '24-mod-' + mod,
+    ([mod, st]) => {
+      const run = window.__mkRun(st)
+      const node = { ...run.map.nodes.find((n) => n.kind === 'fight' && n.col > 0), mod }
+      const f = new window.__gs.scenes.Fight(run, node)
+      f.bot = new window.__gs.Bot('expert', 5)
+      window.__game.swap(f)
+    },
+    [mod, st],
+    ms
+  )
+await shot(
+  page,
   '25-clear',
   () => {
     const run = window.__mkRun(2)
     const node = run.map.nodes.find((n) => n.kind === 'boss')
     const f = new window.__gs.scenes.Fight(run, node)
     f.w.stats.noHit = true
+    run.ranks = ['B', 'A', 'S', 'C', 'B', 'A']
     window.__game.swap(new window.__gs.scenes.StageClear(run, f.w))
   },
   null,
-  2500
+  3800
 )
 await shot(
   page,

@@ -1,32 +1,23 @@
 // Regular enemies: shared states plus one small brain per type.
-import { clamp, approach, W, VW } from '../core/util.js'
+import { clamp, approach, W, VW, bodyW, bodyH } from '../core/util.js'
 import { ENEMIES, STAGE_SCALE, AFFIXES } from '../data/enemies.js'
 import { GRAV } from './world.js'
 import { updateBoss, bossInit } from './boss.js'
+import { makeBounty, bountyStep } from './bounty.js'
 import * as procs from './procs.js'
+import { hitStall, stallInReach, raidSpot } from './mods.js'
 
 export function spawnEnemy(w, type, x, y, q = {}) {
   const def = ENEMIES[type]
-  const sc = def.boss
-    ? {
-        hp: 1,
-        dmg: (1 + w.stage * 0.1) * [1, 1, 1, 1, 0.95, 0.95][Math.min(5, w.stage)],
-        speed: 1,
-        tell: 1 - w.stage * 0.025,
-      }
-    : STAGE_SCALE[Math.min(5, w.stage)]
-  const TUNE_D = [1, 1, 1, 0.98, 0.96, 0.95][Math.min(5, w.stage)],
-    TUNE_B = [1, 1, 1, 1, 0.95, 0.93][Math.min(5, w.stage)]
+  // bosses carry the numbers of the stage they guard; everyone else scales with the stage
+  const sc = def.boss ? { hp: 1, dmg: def.dmg, speed: 1, tell: def.tell } : STAGE_SCALE[Math.min(5, w.stage)]
   const gate = w.run.gate || 0
   const affix = new Set(q.affix || [])
   let hp =
-    def.hp *
-    sc.hp *
-    (q.elite ? 1.6 : 1) *
-    (1 + (gate >= 1 ? 0.15 : 0)) *
-    (def.boss && gate >= 5 ? 1.2 : 1) *
-    (def.boss ? TUNE_B : 1)
+    def.hp * sc.hp * (q.elite ? 1.6 : 1) * (1 + (gate >= 1 ? 0.15 : 0)) * (def.boss && gate >= 5 ? 1.2 : 1)
   if (affix.has('iron')) hp *= 1.3
+  // HORDE: twice the bodies, six-tenths the HP
+  if (q.horde) hp *= 0.6
   hp = Math.round(hp * (w.run.casual ? 0.75 : 1))
   const e = {
     def,
@@ -43,7 +34,7 @@ export function spawnEnemy(w, type, x, y, q = {}) {
     hp,
     max: hp,
     speed: def.speed * sc.speed * (affix.has('swift') ? 1.35 : 1),
-    dmgMul: sc.dmg * TUNE_D * (q.elite ? 1.2 : 1) * (w.run.casual ? 0.6 : 1),
+    dmgMul: sc.dmg * (q.elite ? 1.2 : 1) * (w.run.casual ? 0.6 : 1),
     tellMul: sc.tell * (affix.has('swift') ? 0.85 : 1) * (gate >= 4 ? 0.87 : 1),
     cd: 0.5 + w.rng.next() * 1.1,
     elite: !!q.elite,
@@ -58,13 +49,18 @@ export function spawnEnemy(w, type, x, y, q = {}) {
     walk: 0,
     bob: 0,
     bonus: !!q.bonus,
+    horde: !!q.horde,
+    // SIEGE: goes for the stall until something hits it
+    raid: !!q.raid,
   }
   if (e.bonus) {
     e.hp = e.max = Math.round(def.hp * 0.6)
     e.speed = def.speed * 0.8
   }
   e.walk = e.seed * 4 // packs don't march in step
+  if (def.scale) e.scale = def.scale
   if (def.boss) bossInit(w, e)
+  if (q.bounty) makeBounty(w, e)
   return e
 }
 
@@ -83,18 +79,31 @@ export function updateEnemy(w, e, dt) {
     move(w, e, dt)
     return
   }
+  if (e.bounty && bountyStep(w, e, dt)) {
+    move(w, e, dt)
+    return
+  }
   e.cd -= dt
   // nobody starts an attack from off screen
   if (!w.onScreen(e.x, 6) && e.st === 'move') e.cd = Math.max(e.cd, 0.25)
   const p = P(w)
   switch (e.st) {
     case 'enter': {
-      const tx = clamp(clamp(e.x, w.cam.x + 28, w.cam.x + VW - 28), w.left + 28, w.right - 28)
+      let tx = clamp(clamp(e.x, w.cam.x + 28, w.cam.x + VW - 28), w.left + 28, w.right - 28)
       e.vx = Math.sign(tx - e.x) * e.speed * 1.2
       e.vy = 0
-      e.dir = Math.sign(tx - e.x) || e.dir
+      if (e.door > 0) {
+        // the back door: a few steps toward the camera out of the back of the floor
+        e.door -= dt
+        e.vx = 0
+        e.vy = e.speed * 0.7
+        tx = e.x
+        if (e.door > 0) tx = NaN
+      }
+      e.dir = e.vx ? Math.sign(e.vx) : e.dir
       walkFrame(e, dt)
       if (Math.abs(tx - e.x) < 3) {
+        e.door = 0
         e.st = 'move'
         e.t = 0
         // an elite says what it is once, as it steps in
@@ -169,7 +178,8 @@ export function updateEnemy(w, e, dt) {
       }
       break
     case 'grabbed':
-      e.frame = e.def.hit[1]
+      // held doubled over; whirled round in a giant swing, laid out flat
+      e.frame = e.swung ? e.def.hit[2] : e.def.hit[1]
       e.vx = 0
       e.vy = 0
       return
@@ -195,6 +205,7 @@ function move(w, e, dt) {
       } else if (Math.abs(e.vx) > 160) {
         // wall splat: the body comes back off the wall toward the fight
         const speed = Math.abs(e.vx)
+        if (w.run.count('splat') >= 40) w.run.feat('wallball')
         if (!e.dead)
           w.hit(e, {
             dmg: 8 + speed * 0.02,
@@ -275,15 +286,16 @@ function deadStep(w, e, dt) {
 function airStep(w, e, dt) {
   e.vz -= GRAV * dt
   e.z += e.vz * dt
-  e.frame = e.def.hit[2]
+  // a jump it chose keeps its running pose; only a body knocked up flails
+  e.frame = e.hop ? (e.def.hit?.[0] ?? e.def.sprite[1]) : e.def.hit[2]
   // a flying body is a weapon
   if (e.fly && Math.abs(e.vx) > 120) {
     for (const o of w.enemies) {
       if (o === e || o.dead || o.ally || e.fly.hits.has(o) || o.st === 'enter') continue
       if (
-        Math.abs(o.x - e.x) < o.def.w + e.def.w * 0.7 &&
+        Math.abs(o.x - e.x) < bodyW(o) + bodyW(e) * 0.7 &&
         Math.abs(o.y - e.y) < 12 &&
-        Math.abs(e.z - (o.z || 0)) < o.def.h
+        Math.abs(e.z - (o.z || 0)) < bodyH(o)
       )
         procs.flyHit(w, e, o)
     }
@@ -293,6 +305,12 @@ function airStep(w, e, dt) {
     // a hop it chose lands on its feet
     if (e.hop && !e.fly && !e.dead) {
       e.hop = false
+      if (e.drop) {
+        e.drop = false
+        e.cd = Math.max(e.cd, 0.5)
+        w.sfx('land')
+        w.addFx({ type: 'dust', x: e.x, y: e.y, life: 0.3 })
+      }
       e.st = 'move'
       e.vz = 0
       e.vx = 0
@@ -326,6 +344,32 @@ function airStep(w, e, dt) {
 }
 
 // ---------------- brains ----------------
+// The pincer rule: a melee attacker that joins one already on the player picks the other side.
+function flankSide(w, e, p) {
+  for (const o of w.enemies)
+    if (o !== e && o.token === 'melee' && !o.dead && o.st !== 'grabbed') return -side(o, p)
+  return side(e, p)
+}
+// Waiting enemies spread to both sides instead of bunching on the side they came from.
+function hoverSide(w, e, p) {
+  e.hoverT = (e.hoverT ?? e.seed * 2) - (w.edt ?? 1 / 60)
+  if (e.hover == null) e.hover = side(e, p)
+  if (e.hoverT > 0) return e.hover
+  e.hoverT = 1.6 + e.seed
+  let mine = 0,
+    other = 0
+  for (const o of w.enemies) {
+    if (o.dead || o.st === 'enter' || o.ally) continue
+    if (side(o, p) === e.hover) mine++
+    else other++
+  }
+  if (mine - other >= 2) e.hover = -e.hover
+  return e.hover
+}
+// crossing to the far side passes above or below the player rather than through them
+function passY(e, p, s) {
+  return side(e, p) !== s && Math.abs(e.x - p.x) < 44 ? (e.yOff >= 0 ? 20 : -20) : 0
+}
 function seek(w, e, tx, ty, mul = 1) {
   // stay where the player can see you: the whole body, not just the feet
   const m = Math.min(40, (e.def.w || 12) * (e.scale || 1) * 2.2 + 4)
@@ -365,6 +409,18 @@ function startTell(w, e, kind, tell) {
   e.sub = 0
   w.sfx('tell')
   if (e.def.heavy) w.addFx({ type: 'warn', x: e.x, y: e.y, z: e.def.h + 6, life: e.tell, color: '#ff4a5a' })
+  // EXPRESS: the lane it will run lights up first
+  if (kind === 'lunge' && e.def.lunge.lane)
+    w.hazards.push({
+      kind: 'lane',
+      x: e.x,
+      y: e.y,
+      dir: e.dir,
+      len: e.def.lunge.dist,
+      life: e.tell,
+      t: 0,
+      follow: null,
+    })
 }
 
 function brain(w, e, dt) {
@@ -381,6 +437,7 @@ function brain(w, e, dt) {
     face(e, p)
     return
   }
+  if (e.raid && w.stall?.hp > 0) return raidBrain(w, e)
   if (e.affix.has('ghost') && e.t > 2.5 && w.rng.chance(dt * 0.4)) {
     // phantom: blink behind the player
     w.addFx({ type: 'puff', x: e.x, y: e.y, z: 30, life: 0.3, color: '#8fe8ff' })
@@ -452,7 +509,13 @@ function brain(w, e, dt) {
   if (ai === 'wolf') {
     const L = e.def.lunge
     if (e.cd <= 0 && !playerDown) {
-      if (dx > 70 && dx < 150 && w.onScreen(e.x, 10) && aligned(e, p, 9) && w.takeToken(e, 'melee'))
+      if (
+        dx > 70 &&
+        dx < (L.lane ? 230 : 150) &&
+        w.onScreen(e.x, 10) &&
+        aligned(e, p, 9) &&
+        w.takeToken(e, 'melee')
+      )
         return startTell(w, e, 'lunge', L.tell)
       if (dx < e.def.atk.range + 4 && aligned(e, p, 5) && w.takeToken(e, 'melee'))
         return startTell(w, e, 'melee', e.def.atk.tell)
@@ -483,8 +546,11 @@ function brain(w, e, dt) {
   // brawler / sprinter / brute
   const a = e.def.atk
   const close = dx <= a.range + 2 && aligned(e, p, a.depth - 3)
+  const had = !!e.token
   if (e.cd <= 0 && !playerDown && (e.token || w.takeToken(e, 'melee'))) {
-    if (close) return startTell(w, e, 'melee', a.tell)
+    if (!had) e.flank = flankSide(w, e, p)
+    // a flanker only swings once it is on its side
+    if (close && (e.flank == null || s === e.flank || e.t > 1.2)) return startTell(w, e, 'melee', a.tell)
     let mul = 1
     if (ai === 'sprinter' && dx < 170 && dx > 50 && !e.burst) {
       e.burst = 0.32
@@ -494,7 +560,8 @@ function brain(w, e, dt) {
       e.burst -= dt
       mul = 2.4
     }
-    seek(w, e, p.x + s * (a.range - 3), p.y, mul)
+    const fs = e.flank ?? s
+    seek(w, e, p.x + fs * (a.range - 3), p.y + passY(e, p, fs), mul)
     face(e, p)
     if (e.t > 4) {
       // give the slot up if we cannot get there
@@ -505,10 +572,12 @@ function brain(w, e, dt) {
     return
   }
   if (ai === 'sprinter' && e.burst <= 0) e.burst = 0
+  e.flank = null
   const want = 64 + e.hoverOff + (ai === 'brute' ? 10 : 0)
-  let tx = p.x + s * want
-  if (tx < w.left + 8 || tx > w.right - 8) tx = p.x - s * want
-  seek(w, e, clamp(tx, w.left + 8, w.right - 8), p.y + e.yOff, 0.62)
+  const hs = hoverSide(w, e, p)
+  let tx = p.x + hs * want
+  if (tx < w.left + 8 || tx > w.right - 8) tx = p.x - hs * want
+  seek(w, e, clamp(tx, w.left + 8, w.right - 8), p.y + e.yOff + passY(e, p, hs), 0.62)
   face(e, p)
   if (w.rng.chance(dt * 0.4)) {
     e.yOff = w.rng.range(-20, 20)
@@ -516,10 +585,22 @@ function brain(w, e, dt) {
   }
 }
 
+// SIEGE: walk to the stall and swing at it; the player only matters once they hit you
+function raidBrain(w, e) {
+  const k = w.stall
+  const [tx, ty] = raidSpot(w, e)
+  seek(w, e, tx, ty, 0.9)
+  e.dir = Math.sign(k.x - e.x) || e.dir
+  if (e.cd <= 0 && Math.abs(tx - e.x) < 8 && Math.abs(ty - e.y) < 5) startTell(w, e, 'raid', e.def.atk.tell)
+}
+
 function actStart(w, e) {
   const p = P(w)
   const k = e.kind
-  if (k === 'shot') {
+  if (k === 'shot' && e.def.shot.kind === 'lob') {
+    lob(w, e, p)
+    e.act = 0.15
+  } else if (k === 'shot') {
     const sh = e.def.shot
     const n = sh.spread || 1
     for (let i = 0; i < n; i++) {
@@ -527,7 +608,8 @@ function actStart(w, e) {
       w.shots.push({
         owner: 'e',
         kind: sh.kind,
-        x: e.x + e.dir * 18,
+        // from the drawn hand, at the height a jump clears
+        x: e.x + e.dir * 30,
         y: e.y,
         z: 30,
         vx: e.dir * sh.speed * (w.run.gate >= 9 ? 1.2 : 1),
@@ -548,6 +630,7 @@ function actStart(w, e) {
     e.act = e.def.atk.active
   } else if (k === 'lunge') {
     const L = e.def.lunge
+    e.bowled = null
     e.vx = e.dir * L.speed
     // runs through the player and a little past, not across the whole room
     e.act = Math.min(L.dist, Math.abs(P(w).x - e.x) + 50) / L.speed
@@ -557,8 +640,40 @@ function actStart(w, e) {
     e.act = e.def.bash.active
   } else {
     e.act = e.def.atk.active
-    if (e.def.atk.zone) w.sfx('stomp')
+    if (e.def.atk.zone) w.sfx('heavy')
   }
+}
+
+// STOKER: a lit briquette lobbed onto where you stand. Its landing ring is a slam like any
+// other (that is what hurts you); the burst itself is for the ghosts round it.
+function lob(w, e, p) {
+  const T = 0.95
+  const tx = clamp(p.x, w.cam.x + 16, w.cam.x + VW - 16),
+    ty = clamp(p.y, w.floor[0] + 2, w.floor[1] - 2)
+  const x0 = e.x + e.dir * 20,
+    z0 = 40,
+    g = GRAV * 0.4 // a flat arc: the briquette never leaves the screen
+  const s = {
+    owner: 'e',
+    kind: 'lob',
+    x: x0,
+    y: e.y,
+    z: z0,
+    vx: (tx - x0) / T,
+    vy: (ty - e.y) / T,
+    vz: (0.5 * g * T * T - z0) / T,
+    grav: g,
+    r: 6,
+    dmg: dmg(e, e.def.shot.dmg),
+    life: T + 0.3,
+    reflect: true,
+    from: e,
+    color: '#ff8a3d',
+  }
+  s.slam = { kind: 'slam', x: tx, y: ty, r: 30, warn: T, t: 0, life: 9, dmg: s.dmg, from: e, soft: true }
+  w.shots.push(s)
+  w.hazards.push(s.slam)
+  w.sfx('shoot')
 }
 
 function actStep(w, e, dt) {
@@ -580,6 +695,16 @@ function actStep(w, e, dt) {
     depth = 10
     if (k === 'lunge') ({ dmg: d, kb, down } = e.def.lunge)
     if (k === 'bash') ({ dmg: d, kb } = e.def.bash)
+    // EXPRESS: everything in its lane goes down, its own side too
+    if (k === 'lunge' && e.def.lunge.bowl)
+      for (const o of w.enemies) {
+        if (o === e || o.dead || o.ally || o.st === 'enter' || o.def.boss || (e.bowled ||= new Set()).has(o))
+          continue
+        if (Math.abs(o.x - e.x) < bodyW(o) + 12 && Math.abs(o.y - e.y) < 12 && !(o.z > 20)) {
+          e.bowled.add(o)
+          w.hit(o, { dmg: 14, kind: 'proc', proc: true, juice: true, dir: e.dir, launch: [180, 170], hs: 3 })
+        }
+      }
     if (k === 'lunge' && Math.floor(e.t * 60) % 2 === 0)
       w.addFx({
         type: 'after',
@@ -591,6 +716,11 @@ function actStep(w, e, dt) {
         life: 0.15,
         color: '#8fd8ff',
       })
+  }
+  // a raider's swing lands on the stall (and on you, if you stand in it)
+  if (k === 'raid' && !e.stallHit && stallInReach(w, e, range)) {
+    e.stallHit = true
+    hitStall(w, e)
   }
   if (!e.hitDone) {
     const x0 = e.dir > 0 ? e.x - 4 : e.x - range,
@@ -625,6 +755,7 @@ function actStep(w, e, dt) {
   }
 }
 function toRec(w, e, rec) {
+  e.stallHit = false
   e.st = 'rec'
   e.t = 0
   e.rec = rec

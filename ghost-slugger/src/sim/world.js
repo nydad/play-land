@@ -1,10 +1,17 @@
 // One room of combat. Pure logic: no DOM, so tests and bots can run it headless.
-import { Rng, clamp, W, H, VW, VH } from '../core/util.js'
+import { Rng, clamp, W, H, VW, VH, bodyW, bodyH } from '../core/util.js'
 import { FLOOR, FLOOR_BOTTOM, STAGES } from '../data/stages.js'
+import { GRUNT_CAP } from '../data/enemies.js'
 import { makePlayer, updatePlayer } from './player.js'
 import { spawnEnemy, updateEnemy } from './enemy.js'
 import { updateShots, updateHazards } from './shots.js'
 import * as procs from './procs.js'
+import { updateItems, dropItem } from './items.js'
+import { setupGimmick, updateGimmick, strikeGimmick } from './gimmicks.js'
+import { bountyReact, bountyDeath } from './bounty.js'
+import { comboBank, dropCard, takeTreasure, rankRoom } from './arcade.js'
+import { setupMod, updateMod, modResult, MOD_PTS } from './mods.js'
+import { setupCage, updateCage } from './bonus.js'
 
 export const DT = 1 / 60
 export const GRAV = 1150
@@ -23,7 +30,8 @@ export class World {
     this.plate = room.plate
     this.floor = [(FLOOR[this.plate] ?? 182) + 6, FLOOR_BOTTOM]
     // walkable bounds: the room, or in a boss room one locked screen so the boss is always in frame
-    this.arena = room.kind === 'boss'
+    // the batting cage is one screen too: the machine and the signs never leave the frame
+    this.arena = room.kind === 'boss' || room.bonus === 'cage'
     this.left = this.arena ? (W - VW) / 2 + 12 : LEFT
     this.right = this.arena ? (W + VW) / 2 - 12 : RIGHT
     this.trans = null
@@ -37,6 +45,7 @@ export class World {
     this.shots = []
     this.hazards = []
     this.pickups = []
+    this.items = [] // things to pick up and use (items.js)
     this.props = []
     this.fx = []
     this.sounds = []
@@ -62,6 +71,8 @@ export class World {
     // the camera is part of the sim so enemies can tell whether they are on screen
     this.cam = { x: this.arena ? (W - VW) / 2 : clamp(this.player.x - VW / 2, 0, W - VW), y: H - VH }
     procs.roomStart(this)
+    setupMod(this)
+    if (room.bonus === 'cage') setupCage(this)
     this.setupProps()
   }
   get stage() {
@@ -99,17 +110,46 @@ export class World {
     this.shakeLeft = frames
   }
   setupProps() {
+    setupGimmick(this)
     if (this.room.kind === 'boss' || this.room.kind === 'bonus') return
     const n = this.room.kind === 'elite' ? 1 : this.rng.int(1, 2)
     for (let i = 0; i < n; i++) {
-      const x = this.rng.range(90, 390),
-        y = this.rng.range(this.floor[0] + 8, this.floor[1] - 6)
+      let x = this.rng.range(90, 390)
+      const y = this.rng.range(this.floor[0] + 8, this.floor[1] - 6)
+      // crates keep clear of the stage's own fixture
+      const g = this.props.find((k) => k.gim && Math.abs(k.x - x) < 44)
+      if (g) x = g.x + (g.x < 240 ? 60 : -60)
       this.props.push({ x, y, hp: 1, kind: this.rng.chance(0.5) ? 'box' : 'drum', drop: this.rollDrop() })
     }
+    // most areas leave something lying in the first screen
+    if (this.rng.chance(0.6)) {
+      const x = this.cam.x + this.rng.range(110, VW - 40)
+      dropItem(this, x, this.rng.range(this.floor[0] + 10, this.floor[1] - 8), this.stageItem(), {
+        z: 0,
+        vz: 0,
+        vx: 0,
+      })
+    }
   }
+  stageItem() {
+    return this.rng.pick(STAGES[this.room.stage]?.items || ['ball'])
+  }
+  // what a crate or a drum holds; a baseball card one time in sixteen, the gold toad one in fifty
   rollDrop() {
     const r = this.rng.next()
-    return r < 0.45 ? 'rice' : r < 0.6 ? 'chicken' : r < 0.8 ? 'soda' : 'coins'
+    return r < 0.34
+      ? 'rice'
+      : r < 0.45
+        ? 'chicken'
+        : r < 0.59
+          ? 'soda'
+          : r < 0.74
+            ? 'coins'
+            : r < 0.92
+              ? 'item'
+              : r < 0.98
+                ? 'card'
+                : 'toad'
   }
   // ---------------------------------------------------------------
   step(inp) {
@@ -146,6 +186,10 @@ export class World {
     updateShots(this, edt, dt)
     updateHazards(this, dt)
     this.updatePickups(dt)
+    updateItems(this, dt)
+    updateGimmick(this, dt)
+    updateMod(this, dt)
+    if (this.cage) updateCage(this, dt)
     this.updateProps(dt)
     procs.tick(this, dt)
     for (const f of this.fx) {
@@ -159,6 +203,7 @@ export class World {
     this.shots = this.shots.filter((s) => !s.gone)
     this.hazards = this.hazards.filter((h) => !h.gone)
     this.pickups = this.pickups.filter((k) => !k.gone)
+    this.items = this.items.filter((k) => !k.gone)
     this.props = this.props.filter((k) => !k.gone)
   }
   // the walk into the next area: fade out walking right, swap the plate, fade in, fight
@@ -182,6 +227,7 @@ export class World {
       this.cam.x = 0
       this.enemies = this.enemies.filter((e) => !e.dead && !e.gone)
       this.pickups = []
+      this.items = []
       this.hazards = []
       this.shots = []
       this.fx = []
@@ -262,6 +308,8 @@ export class World {
           this.onClear()
           return
         }
+        // the cage has nobody to fight: the clock is the whole room
+        if (this.cage) return
       }
       this.trickle(dt)
       for (const q of this.queue) q.delay -= dt
@@ -305,8 +353,8 @@ export class World {
       if (this.phaseT > 5) this.result = 'clear'
     }
   }
-  // Boss rooms feed in the stage's commonest grunt every few seconds, two at most, so there
-  // is always a body to bat into the boss.
+  // Boss rooms feed in the stage's fodder every few seconds, two at most, so there is always a
+  // body to bat into the boss (never a shooter that keeps away or a shield you can't grab).
   trickle(dt) {
     const b = this.boss
     if (this.room.kind !== 'boss' || !b || b.dead || b.st === 'enter' || b.st === 'stagger') return
@@ -315,9 +363,8 @@ export class World {
     this.trickleT = 8
     const others = this.enemies.filter((e) => !e.dead && !e.def.boss && !e.ally).length
     if (others >= 2) return
-    const pool = STAGES[this.room.stage]?.pool || {}
-    const type = Object.entries(pool).sort((a, c) => c[1] - a[1])[0]?.[0]
-    if (type) this.spawn({ type, side: this.player.x > b.x ? 'L' : 'R' })
+    const type = this.rng.pick(STAGES[this.room.stage]?.fodder || ['talgwi'])
+    this.spawn({ type, side: this.player.x > b.x ? 'L' : 'R' })
   }
   nextWave() {
     this.wave++
@@ -328,16 +375,32 @@ export class World {
     const side = q.side || (this.rng.chance(0.5) ? 'L' : 'R')
     // walk-ins start just outside the view, not the room, so nobody takes three seconds to arrive
     const c = this.cam
+    const p = this.player
     let x = side === 'L' ? c.x - 24 : side === 'R' ? c.x + VW + 24 : this.rng.range(c.x + 40, c.x + VW - 40)
-    const y = clamp(q.y ?? this.rng.range(this.floor[0] + 6, this.floor[1] - 4), this.floor[0], this.floor[1])
+    // a drop or a door never lands on top of you
+    if ((side === 'T' || side === 'B') && Math.abs(x - p.x) < 50)
+      x = clamp(p.x + (x < p.x ? -1 : 1) * 60, c.x + 30, c.x + VW - 30)
+    let y = clamp(q.y ?? this.rng.range(this.floor[0] + 6, this.floor[1] - 4), this.floor[0], this.floor[1])
+    if (side === 'B') y = this.floor[0]
     const e = spawnEnemy(this, q.type, x, y, q)
     if (side === 'T') {
-      e.z = 160
+      // falls from above the view: its shadow on the floor says where
+      e.z = 170
       e.st = 'air'
-      e.vz = -40
+      e.vz = -60
+      e.hop = true
+      e.drop = true
+    } else if (side === 'B') {
+      // steps out of the back of the floor, fading in
+      e.door = 0.5
+      e.dir = x < p.x ? 1 : -1
     }
     this.enemies.push(e)
     if (e.def.boss) this.boss = e
+    if (e.bounty) {
+      this.say('BOUNTY', '#ff4a5a', e.bounty.kr + '  ' + e.bounty.en, 1.8)
+      this.sfx('warn')
+    }
     return e
   }
   onClear() {
@@ -349,12 +412,29 @@ export class World {
     this.endCombo()
     if (this.b.has.has('bento')) this.heal(6)
     if (this.room.kind === 'bonus') {
-      this.say('TIME UP', '#5ef0ff', this.stats.homer + ' HOME RUNS', 2)
-      this.score(this.stats.homer * 2000, true)
-    } else if (this.stats.noHit) {
-      this.say('PERFECT', '#ffe14d', 'NO DAMAGE  +5000', 2)
-      this.score(5000, true)
-    } else this.say(this.room.kind === 'boss' ? 'K.O.' : 'CLEAR', '#fff6e0', null, 1.6)
+      if (this.cage) this.say('TIME UP', '#5ef0ff', this.cage.hits + ' TARGETS', 2)
+      else {
+        this.say('TIME UP', '#5ef0ff', this.stats.homer + ' HOME RUNS', 2)
+        this.score(this.stats.homer * 2000, true)
+      }
+    } else if (this.room.kind === 'boss') this.say('K.O.', '#fff6e0', null, 1.6)
+    else {
+      // the RANK: time against par, damage taken, style (sim/arcade.js)
+      const r = (this.rank = rankRoom(this))
+      this.run.ranks.push(r.rank)
+      if (r.rank === 'S' && this.room.stage >= 3) this.run.feat('srank')
+      this.score(r.bonus, true)
+      const sub = 'RANK ' + r.rank + (r.bonus ? '  +' + r.bonus.toLocaleString('en-US') : '')
+      this.say(this.stats.noHit ? 'PERFECT' : 'CLEAR', this.stats.noHit ? '#ffe14d' : '#fff6e0', sub, 2)
+      const m = modResult(this)
+      // the richer card deal after a modded room is paid only when its condition held (reward.js)
+      this.run.modPaid = !!m
+      if (m) {
+        const pts = MOD_PTS[this.mod]
+        this.score(pts, true)
+        this.pop(p.x, p.y - 96, m + '  +' + pts.toLocaleString('en-US'), '#ffcf3f', { big: true, life: 1.6 })
+      }
+    }
     p.inv = Math.max(p.inv, 3)
   }
   // ---------- scoring / combo ----------
@@ -364,16 +444,24 @@ export class World {
   }
   addCombo() {
     this.combo++
-    this.comboT = 2.4
+    this.comboT = 2.4 + this.b.comboTime
     this.comboHitT = this.time
     if (this.combo > this.comboPeak) this.comboPeak = this.combo
     if (this.combo > this.run.bestCombo) this.run.bestCombo = this.combo
+    if (this.combo === 100) this.run.feat('fifty')
   }
+  // the chain runs out: its bank pays with a chime; a hit first, and it is gone (sim/arcade.js)
   endCombo(lost = false) {
-    if (this.combo >= 10 && lost) this.pop(this.player.x, this.player.y - 86, 'COMBO LOST', '#8a80a8')
-    if (this.combo >= 10 && !lost) {
-      const bonus = this.combo * 20
-      this.run.addScore(Math.round(bonus * this.b.scoreMul))
+    const bank = comboBank(this.combo)
+    if (bank && lost) {
+      this.pop(this.player.x, this.player.y - 86, 'COMBO LOST', '#8a80a8')
+      this.banked = { n: Math.round(bank * this.b.scoreMul), lost: true, t: this.time }
+    }
+    if (bank && !lost) {
+      const n = Math.round(bank * this.b.scoreMul)
+      this.run.addScore(n)
+      this.banked = { n, t: this.time }
+      this.sfx('coin')
     }
     this.combo = 0
     this.comboT = 0
@@ -407,6 +495,9 @@ export class World {
     if (info.kind === 'air') dmg *= this.b.airMul
     if (info.kind === 'special') dmg *= this.b.specialMul
     if (info.kind === 'throw' || info.kind === 'fly') dmg *= this.b.throwMul
+    if (info.kind === 'item') dmg *= this.b.itemMul
+    // STOMP: the pound, the slam, the dive and its shock wave
+    if (info.atk?.otg || info.spike || info.drop) dmg *= this.b.poundMul
     if (e.burn > 0 && this.b.has.has('furnace')) dmg *= 1.35
     let crit = info.crit
     if (direct && !crit) {
@@ -493,6 +584,8 @@ export class World {
       this.target = e
       this.targetT = this.time
     }
+    // SIEGE: hit a raider and it forgets the stall
+    if (e.raid && (direct || info.combo)) e.raid = false
     if (direct || info.combo) {
       this.addCombo()
       this.score(10 + dmg)
@@ -569,6 +662,7 @@ export class World {
   react(e, info, dir, dmg) {
     const boss = e.def.boss
     e.hop = false
+    if (e.bounty && bountyReact(this, e, info, dir, dmg)) return
     if (boss) {
       // bosses stagger only on big hits, and only when not mid-pattern armor;
       // a fresh opening has to be earned again, so no poise while staggered or just after
@@ -607,7 +701,8 @@ export class World {
         e.st = 'air'
         e.t = 0
         e.z = 1
-        e.vz = 120
+        // DANBI's SLAM sends it up to bat height: the string starts again
+        e.vz = (info.atk.bounce ?? 120) * (e.def.heavy ? 0.8 : 1)
         e.vx = dir * 20
         this.addFx({ type: 'dust', x: e.x, y: e.y, life: 0.3 })
       }
@@ -616,13 +711,14 @@ export class World {
     if (info.launch || e.st === 'air') {
       const [lvx, lvz] = info.launch || [info.kb ?? 60, 120]
       e.juggle = (e.juggle || 0) + (e.st === 'air' ? 1 : 0)
-      const decay = Math.max(0.35, 1 - e.juggle * 0.17)
+      const cap = 5 + this.b.juggleCap
+      const decay = Math.max(0.35, 1 - e.juggle * (0.85 / cap))
       e.st = 'air'
       e.t = 0
       e.vx = dir * lvx * weight
       e.vz = Math.max(e.z > 0 ? 90 : 0, lvz * decay * (e.def.heavy ? 0.75 : 1))
-      // after five juggle hits the body drops: no endless air loops
-      if (e.juggle >= 5) e.vz = Math.min(e.vz, 0)
+      // after five juggle hits (HANG TIME: more) the body drops: no endless air loops
+      if (e.juggle >= cap) e.vz = Math.min(e.vz, 0)
       if (info.spike && e.z > 4) e.vz = -320
       e.fly =
         info.fin || info.kind === 'throw' || info.kind === 'special'
@@ -651,8 +747,21 @@ export class World {
     const p = this.player
     this.score(e.def.pts * (e.elite ? 2 : 1))
     this.spirit(10)
+    if (e.type !== 'twinlet') this.hordeKO++
     if (this.b.has.has('heart')) this.heal(2)
     if (e.def.boss) return this.bossDown(e)
+    if (e.bounty) bountyDeath(this, e)
+    // TWIN MASK: two halves get up out of it
+    if (e.def.split)
+      for (const d of [-1, 1]) {
+        const m = spawnEnemy(this, e.def.split, clamp(e.x + d * 12, this.left + 10, this.right - 10), e.y, {
+          bonus: e.bonus,
+          horde: e.horde,
+        })
+        Object.assign(m, { st: 'air', z: 10, vz: 190, vx: d * 90, hop: true, dir: d, cd: 0.8, inv: 0.35 })
+        this.enemies.push(m)
+        this.addFx({ type: 'puff', x: m.x, y: m.y, z: 30, life: 0.35, color: '#9affc8' })
+      }
     if (e.st !== 'air') {
       e.st = 'air'
       e.vx = (info.dir ?? 1) * 140
@@ -665,6 +774,8 @@ export class World {
     const coin = e.elite ? 3 : e.bonus ? 1 : this.rng.chance(0.3) ? 1 : 0
     for (let i = 0; i < coin; i++) this.drop(e.x, e.y, 'coins')
     if (e.elite && this.rng.chance(0.5)) this.drop(e.x, e.y, 'rice')
+    // a rimmed elite sometimes carries a card; the bounty always does (bounty.js)
+    if (e.elite && !e.bounty && this.rng.chance(0.3)) dropCard(this, e.x, e.y)
     const last =
       this.room.kind !== 'bonus' &&
       this.phase === 'fight' &&
@@ -681,6 +792,7 @@ export class World {
     }
     if (info.homer) {
       this.stats.homer++
+      if (this.run.count('homer') >= 25) this.run.feat('bigfly')
       this.pop(e.x, e.y - 60, 'HOME RUN!', '#ffcf3f', { big: true, life: 1 })
       this.score(1000, true)
       // the loudest moment in the game: a long freeze, a beat of slow motion, the jingle
@@ -743,6 +855,7 @@ export class World {
       this.sfx('shield')
       return 'block'
     }
+    if (src?.def && !src.def.boss) dmg = Math.min(dmg, this.b.maxHp * GRUNT_CAP)
     const scaled = Math.max(1, Math.round(dmg * this.b.dmgTaken * (this.run.hurtMul || 1)))
     p.hp -= scaled
     this.stats.hurt += scaled
@@ -755,7 +868,10 @@ export class World {
     this.hitstop = Math.max(this.hitstop, 4)
     this.sfx('hurt')
     this.addFx({ type: 'spark', x: p.x, y: p.y, z: 40, life: 0.2, color: '#ff4a5a', size: 10 })
-    if (src?.affix?.has('vamp') && src.hp > 0) src.hp = Math.min(src.max, src.hp + scaled * 2)
+    // LEECH drinks what the blow was worth before the stage scaled it, and never more than 4% of
+    // its life a bite: a late heavy that healed a quarter of its bar per hit could not be beaten
+    if (src?.affix?.has('vamp') && src.hp > 0)
+      src.hp = Math.min(src.max, src.hp + Math.min(src.max * 0.04, (dmg / (src.dmgMul || 1)) * 2))
     procs.onHurt(this, scaled, src)
     const dir = o.dir ?? (src ? Math.sign(p.x - src.x) || 1 : -p.dir)
     p.poise += o.down ? 3 : scaled >= 14 ? 2 : 1
@@ -763,6 +879,15 @@ export class World {
       p.hp = 0
       p.launch(dir, 180, 220)
       p.dying = true
+      return true
+    }
+    // DANBI: a CHARGE and its swing take the hit and keep coming; knockdowns and a third hit in a
+    // row still put her down
+    const charging = p.st === 'charge' || (p.st === 'atk' && p.atk?.kind === 'charge')
+    if (p.armor && charging && !o.down && p.poise < 3) {
+      this.addFx({ type: 'ring', x: p.x, y: p.y, z: 34, life: 0.25, color: '#ffb54a', r: 18 })
+      this.pop(p.x, p.y - 84, 'ARMOR', '#ffb54a')
+      p.poiseT = 1.4
       return true
     }
     if (o.down || p.poise >= 3) p.launch(dir, o.kb ?? 150, 210)
@@ -843,15 +968,16 @@ export class World {
         }
       }
       const d = Math.hypot(k.x - p.x, (k.y - p.y) * 1.8)
-      if (k.magnet || (k.kind === 'coins' && d < 40)) {
+      if (k.magnet || (k.kind === 'coins' && d < 40 * this.b.pickReach)) {
         const s = k.magnet ? 360 : 200
         k.x += clamp(p.x - k.x, -s * dt, s * dt)
         k.y += clamp(p.y - k.y, -s * dt * 0.6, s * dt * 0.6)
       }
       // sliding or dodging scoops things up from further away
-      const reach = p.st === 'dodge' || (p.st === 'atk' && p.atk?.slide) ? 30 : 14
+      const reach = (p.st === 'dodge' || (p.st === 'atk' && p.atk?.slide) ? 30 : 14) * this.b.pickReach
       if (k.t > 0.25 && d < reach && p.st !== 'dead') {
         k.gone = true
+        if (takeTreasure(this, k)) continue
         // food at full HP is paid in points instead of wasted
         if ((k.kind === 'rice' || k.kind === 'chicken') && p.hp >= this.b.maxHp) {
           const pts = k.kind === 'rice' ? 1000 : 2500
@@ -882,6 +1008,7 @@ export class World {
   }
   // a drum takes the bat like a body does: it flies, bowls through the crowd, then bursts
   batProp(k, dir, a) {
+    if (k.gim) return strikeGimmick(this, k, dir)
     if (k.kind !== 'drum' || k.fly || !a || a.kind === 'proc') return this.breakProp(k)
     const big = a.kind === 'charge' || a.fin
     k.fly = { vx: dir * (big ? 420 : 300), vz: big ? 170 : 130, hits: new Set() }
@@ -910,7 +1037,7 @@ export class World {
       k.spin += dt * 18 * Math.sign(f.vx)
       for (const e of this.enemies) {
         if (e.dead || e.ally || e.st === 'enter' || f.hits.has(e)) continue
-        if (Math.abs(e.x - k.x) < e.def.w + 10 && Math.abs(e.y - k.y) < 12 && k.z < e.def.h) {
+        if (Math.abs(e.x - k.x) < bodyW(e) + 10 && Math.abs(e.y - k.y) < 12 && k.z < e.def.h) {
           f.hits.add(e)
           this.hit(e, {
             dmg: 16,
@@ -959,7 +1086,9 @@ export class World {
         life: 0.6,
         color: k.kind === 'box' ? '#c98a4a' : '#d84a3a',
       })
-    this.drop(k.x, k.y, k.drop)
+    if (k.drop === 'item') dropItem(this, k.x, k.y, this.stageItem())
+    else if (k.drop === 'card') dropCard(this, k.x, k.y)
+    else if (k.drop) this.drop(k.x, k.y, k.drop)
     this.score(200, true)
   }
   breakScrap(h) {
@@ -983,8 +1112,8 @@ export class World {
   }
   // ---------- shared geometry ----------
   inBox(e, x0, x1, y, depth, z0 = 0, z1 = 70) {
-    const w = e.def ? e.def.w : 9
-    const h = e.def ? e.def.h : 60
+    const w = bodyW(e)
+    const h = bodyH(e)
     if (e.x + w < x0 || e.x - w > x1) return false
     if (Math.abs(e.y - y) > depth) return false
     const ez = e.z || 0

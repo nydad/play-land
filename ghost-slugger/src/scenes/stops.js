@@ -1,10 +1,12 @@
 // Non-combat stops on the route: the 24h store, the rest shrine, and ??? events.
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
-import { drawCard, hitRect, hints, panel, Menu, C } from '../view/ui.js'
+import { drawCard, hitRect, hints, panel, title, Menu, C } from '../view/ui.js'
+import { NODE } from '../sim/run.js'
 import { charmById, SCHOOLS, RARITY } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
-import { EVENTS } from '../data/events.js'
+import { EVENTS, eventById } from '../data/events.js'
+import { ShellGame, ClawGame } from './alley.js'
 import { CHARACTERS } from '../data/characters.js'
 import { coin } from '../view/coin.js'
 import * as flow from './flow.js'
@@ -29,6 +31,7 @@ export class Shop {
   constructor(run) {
     this.run = run
     this.items = run.shopStock()
+    this.cards = this.items.filter((it) => it.type === 'charm' || it.type === 'relic').length
     this.sel = 0
     this.t = 0
     this.rects = []
@@ -41,12 +44,14 @@ export class Shop {
     const inp = game.input
     this.t += 1 / 60
     const n = this.items.length + 1 // +1 = LEAVE
-    // grid: top row cards 0..4, bottom row 5,6 and LEAVE(7)
-    const row = this.sel < 5 ? 0 : 1
+    // grid: the cards on top, then food, reroll and LEAVE
+    const top = this.cards
+    const row = this.sel < top ? 0 : 1
     if (inp.pressed.left) this.sel = (this.sel - 1 + n) % n
     if (inp.pressed.right) this.sel = (this.sel + 1) % n
-    if (inp.pressed.down && row === 0) this.sel = Math.min(n - 1, 5 + Math.min(2, Math.floor(this.sel / 2)))
-    if (inp.pressed.up && row === 1) this.sel = Math.min(4, (this.sel - 5) * 2)
+    if (inp.pressed.down && row === 0)
+      this.sel = Math.min(n - 1, top + Math.min(2, Math.floor((this.sel * 3) / top)))
+    if (inp.pressed.up && row === 1) this.sel = Math.min(top - 1, Math.round(((this.sel - top) * top) / 3))
     if (inp.pressed.left || inp.pressed.right || inp.pressed.up || inp.pressed.down) game.sfx('move')
     if (inp.pointer) {
       const i = this.rects.findIndex((r) => hitRect(inp.pointer, r))
@@ -79,10 +84,10 @@ export class Shop {
     run.coins -= it.cost
     if (it.type === 'food') {
       const h = run.heal(it.heal)
-      this.msg = `컵라면 하나. HP +${h}.`
+      this.msg = `컵라면을 먹었다. HP +${h}.`
     } else if (it.type === 'reroll') {
       run.rerolls++
-      this.msg = '다시 뽑기 +1.'
+      this.msg = 'REROLL +1.'
       it.cost = Math.round(it.cost * 1.5)
       game.sfx('coin')
       return
@@ -96,30 +101,31 @@ export class Shop {
   draw(game) {
     const run = this.run
     backdrop(run, 'market', 0.75)
-    g.text('24H STORE', W / 2, 8, { f: 'xl', c: C.gold, align: 'center', ol: C.ink })
+    title('24H STORE', NODE.shop.color)
     wallet(run)
     this.rects = []
-    const cards = this.items.slice(0, 5)
+    const cards = this.items.slice(0, this.cards)
+    const cw = 112,
+      gap = 6,
+      x0 = W / 2 - (cards.length * cw + (cards.length - 1) * gap) / 2
     cards.forEach((it, i) => {
-      const x = 14 + i * 92
-      this.rects[i] = drawCard(it, run, x, 36, 86, 138, {
+      this.rects[i] = drawCard(it, run, x0 + i * (cw + gap), 36, cw, 154, {
         sel: this.sel === i,
         cost: it.cost,
         afford: run.coins >= it.cost,
         sold: it.sold,
-        small: true,
       })
     })
     // bottom row: food, reroll, leave
-    const extra = this.items.slice(5)
+    const extra = this.items.slice(this.cards)
     extra.forEach((it, j) => {
-      const i = 5 + j
+      const i = this.cards + j
       const x = 40 + j * 140,
-        y = 200
+        y = 206
       const sel = this.sel === i
       panel(x, y, 128, 30, { line: sel ? C.cream : C.line })
       const name = it.type === 'food' ? 'CUP RAMYEON' : 'REROLL TOKEN'
-      const sub = it.type === 'food' ? `HP ${Math.round(it.heal * 100)}% 회복` : '부적 다시 뽑기 +1'
+      const sub = it.type === 'food' ? `HP ${Math.round(it.heal * 100)}% 회복` : '보상 카드 REROLL +1'
       g.text(name, x + 8, y + 4, { f: 'm', c: it.sold ? C.dim : sel ? C.gold : C.cream })
       g.text(sub, x + 8, y + 17, { f: 's', c: C.dim })
       g.text(it.sold ? 'SOLD' : String(it.cost), x + 120, y + 4, {
@@ -131,10 +137,10 @@ export class Shop {
     })
     const li = this.items.length
     const sel = this.sel === li
-    panel(320, 200, 120, 30, { line: sel ? C.cream : C.line })
-    g.text('LEAVE', 380, 209, { f: 'l', c: sel ? C.gold : C.cream, align: 'center' })
-    this.rects[li] = [320, 200, 120, 30]
-    if (this.msg) g.text(this.msg, W / 2, 182, { f: 'm', c: C.cream, align: 'center' })
+    panel(320, 206, 120, 30, { line: sel ? C.cream : C.line })
+    g.text('LEAVE', 380, 215, { f: 'l', c: sel ? C.gold : C.cream, align: 'center' })
+    this.rects[li] = [320, 206, 120, 30]
+    if (this.msg) g.text(this.msg, W / 2, 242, { f: 'm', c: C.cream, align: 'center' })
     hints(game, [
       ['ok', 'BUY'],
       ['back', 'LEAVE'],
@@ -152,7 +158,7 @@ export class Rest {
     this.menu = new Menu([
       {
         label: 'REST',
-        sub: heal > 0 ? `한숨 잔다. HP +${heal}` : '체력은 가득하다. 그래도 잔다.',
+        sub: heal > 0 ? `한숨 잔다. HP +${heal}` : 'HP는 가득하다. 그래도 잔다.',
         action: () => this.rest(),
       },
       {
@@ -206,7 +212,7 @@ export class Rest {
     backdrop(run, 'north0', 0.5)
     wallet(run)
     g.text(run.clock(), 12, 26, { f: 'm', c: C.dim })
-    g.text('REST STOP', W / 2, 30, { f: 'xl', c: C.green, align: 'center', ol: C.ink })
+    title('REST STOP', NODE.rest.color)
     canFire(186, 236, Math.floor(this.t * 6) % 3)
     const ch = CHARACTERS[run.char]
     g.spr(ch.sheet + ':8', 128, 238)
@@ -216,7 +222,7 @@ export class Rest {
     else if (this.mode === 'train') this.tmenu.draw(262, 124, { f: 'm', lh: 13, w: 194 })
     else {
       g.text(this.msg, 359, 164, { f: 'l', c: C.cream, align: 'center' })
-      hints(game, [['ok', 'CONTINUE']])
+      hints(game, [['ok', 'NEXT']])
     }
   }
 }
@@ -263,12 +269,15 @@ function canFire(x, y, f) {
 }
 
 // ---------------- ??? ----------------
+const GAMES = { shell: ShellGame, claw: ClawGame }
 export class EventScene {
-  constructor(run) {
+  // o.id forces one event (screen captures and QA); otherwise a fresh one the profile has opened
+  constructor(run, o = {}) {
     this.run = run
     const seen = (run.seenEvents = run.seenEvents || [])
-    const pool = EVENTS.filter((e) => !seen.includes(e.id))
-    this.ev = run.rng.pick(pool.length ? pool : EVENTS)
+    const open = EVENTS.filter((e) => !run.isLocked(e.id))
+    const pool = open.filter((e) => !seen.includes(e.id))
+    this.ev = eventById[o.id] || run.rng.pick(pool.length ? pool : open)
     seen.push(this.ev.id)
     this.result = null
     this.t = 0
@@ -280,14 +289,22 @@ export class EventScene {
           disabled: !ok,
           action: () => {
             if (o.cost) run.coins -= o.cost
-            this.result = o.run(run)
-            run.recompute()
-            run.hp = Math.min(run.hp, run.build.maxHp)
+            this.picked = o
             this.t = 0
+            // a game option plays first; its settle() writes the line when it ends
+            if (o.play) return (this.play = new GAMES[o.play](run))
+            this.settle(o.run(run))
           },
         }
       })
     )
+  }
+  settle(line) {
+    const run = this.run
+    this.result = line
+    run.recompute()
+    run.hp = Math.min(run.hp, run.build.maxHp)
+    this.t = 0
   }
   enter(game) {
     game.music('calm')
@@ -295,27 +312,42 @@ export class EventScene {
   update(game) {
     this.t += 1 / 60
     const inp = game.input
-    if (!this.result) {
+    if (this.play) {
+      this.play.update(game)
+      if (this.play.done) {
+        this.settle(this.picked.settle(this.run, this.play.out))
+        this.play = null
+      }
+    } else if (!this.result) {
       const it = this.menu.update(game)
       if (this.result) game.sfx('blip')
-    } else if (this.t > 0.4 && (inp.pressed.ok || inp.pressed.a || inp.pointer)) flow.toMap(game, this.run)
+    } else if (this.t > 0.4 && (inp.pressed.ok || inp.pressed.a || inp.pointer)) {
+      if (this.picked?.fight) {
+        // the ??? becomes an ELITE ambush on the map, so a resumed run walks back into the fight
+        const node = this.run.map.nodes[this.run.pos]
+        node.kind = 'elite'
+        node.ambush = true
+        return flow.enterNode(game, this.run, node)
+      }
+      flow.toMap(game, this.run)
+    }
   }
   draw(game) {
     const run = this.run
     backdrop(run, this.ev.plate, 0.72)
     wallet(run)
-    g.text('???', W / 2, 30, { f: 'l', c: C.violet, align: 'center' })
-    g.text(this.ev.en, W / 2, 46, { f: 'xl', c: C.cream, align: 'center', ol: C.ink })
-    panel(40, 76, W - 80, 54)
-    g.para(this.ev.text, 52, 88, W - 104, { f: 'm', c: C.cream, lh: 14 })
-    if (!this.result) {
-      panel(40, 142, W - 80, 16 + this.ev.options.length * 17)
-      this.menu.draw(48, 150, { f: 'm', lh: 17, w: W - 96 })
+    title(this.ev.en, NODE.event.color)
+    panel(40, 44, W - 80, 54)
+    g.para(this.ev.text, 52, 56, W - 104, { f: 'm', c: C.cream, lh: 14 })
+    if (this.play) this.play.draw(game)
+    else if (!this.result) {
+      panel(40, 112, W - 80, 16 + this.ev.options.length * 17)
+      this.menu.draw(48, 120, { f: 'm', lh: 17, w: W - 96 })
       hints(game, [['ok', 'CHOOSE']])
     } else {
       const n = Math.min(this.result.length, Math.floor(this.t * 40))
-      g.para(this.result.slice(0, n), W / 2 - 160, 160, 320, { f: 'l', c: C.gold, lh: 16 })
-      if (this.t > 0.4) hints(game, [['ok', 'CONTINUE']])
+      g.para(this.result.slice(0, n), W / 2 - 160, 128, 320, { f: 'l', c: C.gold, lh: 16 })
+      if (this.t > 0.4) hints(game, [['ok', 'NEXT']])
     }
   }
 }

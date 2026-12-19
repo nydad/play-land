@@ -1,4 +1,7 @@
-// localStorage profile: hi-scores, dojo, unlocks, settings. Survives bad JSON and private mode.
+// localStorage profile: hi-scores, dojo, unlocks, feats, settings. Survives bad JSON and private mode.
+// New fields always arrive through defaults(), so a save from an older build loads as it was.
+import { setProfile, bestTitle } from './data/feats.js'
+
 const KEY = 'ghost-slugger.v3'
 
 const DEFAULT_HI = [
@@ -33,6 +36,7 @@ export function defaults() {
     runs: 0,
     best: { combo: 0, stage: 0 },
     totals: { kills: 0, homers: 0, perfects: 0, bosses: 0, continues: 0 },
+    feats: {}, // feat id -> when it was earned (ms)
     seenHelp: false,
     lastName: 'AAA',
     settings: { music: 7, sfx: 8, crt: true, shake: true, numbers: true },
@@ -40,23 +44,42 @@ export function defaults() {
 }
 
 export function load() {
+  return register(read())
+}
+function read() {
   const d = defaults()
   try {
     const raw = typeof localStorage !== 'undefined' && localStorage.getItem(KEY)
     if (!raw) return d
     const s = JSON.parse(raw)
+    const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
     return {
       ...d,
       ...s,
-      settings: { ...d.settings, ...(s.settings || {}) },
-      unlocked: { ...d.unlocked, ...(s.unlocked || {}) },
-      best: { ...d.best, ...(s.best || {}) },
-      totals: { ...d.totals, ...(s.totals || {}) },
+      settings: { ...d.settings, ...obj(s.settings) },
+      unlocked: { ...d.unlocked, ...obj(s.unlocked) },
+      best: { ...d.best, ...obj(s.best) },
+      totals: { ...d.totals, ...obj(s.totals) },
+      feats: obj(s.feats),
       hi: Array.isArray(s.hi) && s.hi.length ? s.hi : d.hi,
     }
   } catch {
     return d
   }
+}
+// the sim reads which pools are open from here (data/feats.js); a reset profile registers again
+export function register(save) {
+  setProfile(save.feats)
+  return save
+}
+// feats earned in a run: Run.feat already marks the registered profile; this covers a save that
+// was swapped since, and says whether anything new needs writing out
+export function syncFeats(save, run) {
+  const got = run?.gotFeats || []
+  for (const id of got) if (!save.feats[id]) save.feats[id] = Date.now()
+  const fresh = got.length > (run?.featsSaved || 0)
+  if (run) run.featsSaved = got.length
+  return fresh
 }
 
 export function store(save) {
@@ -70,6 +93,9 @@ export function rankOf(save, score) {
   return i < 0 ? (save.hi.length < 10 ? save.hi.length : -1) : i
 }
 export function addHi(save, entry) {
+  // the rarest title the profile holds rides along on the row
+  const title = bestTitle(save.feats)
+  if (title && !entry.title) entry.title = title
   save.hi.push(entry)
   save.hi.sort((a, b) => b.score - a.score)
   save.hi.length = Math.min(10, save.hi.length)

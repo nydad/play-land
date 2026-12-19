@@ -8,6 +8,8 @@ import { STAGES } from '../src/data/stages.js'
 import { ENEMIES } from '../src/data/enemies.js'
 import { CHARMS, charmById } from '../src/data/charms.js'
 import { EVENTS } from '../src/data/events.js'
+import { FEATS, profile, setProfile, lockedIds } from '../src/data/feats.js'
+import { comboBank, rankRoom } from '../src/sim/arcade.js'
 import { RELICS } from '../src/data/relics.js'
 import { blankFrame } from '../src/core/input.js'
 import { playRun, playRoom } from './lib/sim.mjs'
@@ -101,16 +103,30 @@ test('every charm and relic folds into the build without errors', () => {
 test('arcade: extends at score thresholds, continue resets score', () => {
   const run = new Run({ seed: 1 })
   const lives = run.lives
-  run.addScore(59999)
+  run.addScore(149999)
   assert.equal(run.lives, lives)
   run.addScore(2)
   assert.equal(run.lives, lives + 1)
-  run.addScore(200000)
+  run.addScore(350000)
   assert.equal(run.lives, lives + 2)
+  run.addScore(999998)
+  assert.equal(run.lives, lives + 2)
+  run.addScore(2)
+  assert.equal(run.lives, lives + 3)
   run.continueRun()
   assert.equal(run.continues, 1)
   assert.equal(run.score, 1)
+  assert.equal(run.lives, 1)
+})
+
+test('arcade: the GATE bonus raises SCORE but not EXTENDs; DOJO EXTRA LIFE is the first credit only', () => {
+  const run = new Run({ seed: 1, gate: 5, meta: { life: 1 } })
   assert.equal(run.lives, 2)
+  run.addScore(140000) // 210,000 on the table at GATE 5
+  assert.equal(run.score, 210000)
+  assert.equal(run.lives, 2)
+  run.continueRun()
+  assert.equal(run.lives, 1)
 })
 
 test('gates: ten levels, each makes the night harder', () => {
@@ -133,6 +149,10 @@ test('events: every option resolves on a fresh run', () => {
       const line = o.run(run)
       assert.equal(typeof line, 'string', ev.id)
       assert.ok(run.hp >= 1)
+      // the played games settle every outcome the screen can produce
+      if (o.play)
+        for (const out of o.play === 'claw' ? [-1, 0, 1, 2] : [true, false])
+          assert.equal(typeof o.settle(run, out), 'string', ev.id + ' settle')
     }
   }
 })
@@ -191,7 +211,7 @@ test('same seed, same bot, same night', () => {
 
 test('the whole night can be played to dawn', () => {
   const r = playRun({ seed: 3, skill: 'expert' })
-  assert.ok(!r.stuck)
+  assert.equal(r.stuck, 0)
   assert.equal(r.run.bossTimes.length, 6)
 })
 
@@ -222,4 +242,175 @@ test('a run survives a closed tab: suspend and resume give the same run', () => 
     back.offers('wind').map((c) => c.id),
     run.offers('wind').map((c) => c.id)
   )
+})
+
+test('a save from before feats loads: empty checklist, first-night pools', async () => {
+  const mem = {}
+  globalThis.localStorage = {
+    getItem: (k) => mem[k] ?? null,
+    setItem: (k, v) => (mem[k] = String(v)),
+    removeItem: (k) => delete mem[k],
+  }
+  // the shape an older build wrote: no feats, no titles on the table
+  const old = {
+    hi: [{ name: 'OLD', score: 99999, stage: 3, char: 'danbi', cc: false }],
+    soul: 420,
+    runs: 7,
+    dojo: { hp: 1 },
+    unlocked: { taejin: true },
+    best: { stage: 3, combo: 41 },
+    totals: { kills: 900 },
+    settings: { music: 3 },
+  }
+  mem['ghost-slugger.v3'] = JSON.stringify(old)
+  const { load, addHi, syncFeats } = await import('../src/save.js')
+  const s = load()
+  assert.deepEqual(s.feats, {})
+  assert.equal(s.soul, 420)
+  assert.equal(s.hi[0].name, 'OLD')
+  assert.equal(profile.feats, s.feats, 'the profile is registered for the sim')
+  const locked = lockedIds()
+  assert.equal(locked.length, FEATS.filter((f) => f.unlock).length)
+  // a first night deals from the smaller pool
+  const run = new Run({ seed: 5 })
+  for (const id of locked) assert.ok(run.isLocked(id), id)
+  for (let i = 0; i < 30; i++)
+    for (const c of run.offers(null)) assert.ok(!run.isLocked(c.id), 'offered a locked ' + c.id)
+  for (const r of run.relicOffers(6)) assert.ok(!run.isLocked(r.id))
+  // a feat earned in the run opens its unlock at once and lands in the profile
+  assert.ok(run.feat('bigfly'))
+  assert.ok(!run.isLocked('fire_swing'))
+  assert.ok(syncFeats(s, run))
+  assert.ok(s.feats.bigfly)
+  assert.ok(!lockedIds().includes('fire_swing'))
+  addHi(s, { name: 'NEW', score: 123456, stage: 2, char: 'danbi' })
+  assert.equal(s.hi.find((h) => h.name === 'NEW').title, undefined, 'no title feat yet')
+  s.feats.toad = 1
+  addHi(s, { name: 'TOD', score: 223456, stage: 2, char: 'danbi' })
+  assert.equal(s.hi.find((h) => h.name === 'TOD').title, 'LUCKY')
+  setProfile(null)
+  delete globalThis.localStorage
+})
+
+test('a run suspended by an older build resumes with the new fields filled in', () => {
+  const run = new Run({ seed: 21 })
+  run.stage = 1
+  run.newStage()
+  const json = JSON.parse(JSON.stringify(run))
+  for (const k of [
+    'bonusN',
+    'bonusPlayed',
+    'bonusFirst',
+    'bonusStage',
+    'locked',
+    'known',
+    'gotFeats',
+    'tally',
+    'cards',
+    'ranks',
+  ])
+    delete json[k]
+  json.bonusPlanned = true
+  const back = Run.fromJSON(json, {})
+  assert.deepEqual(back.cards, [0, 0, 0, 0, 0])
+  assert.deepEqual(back.ranks, [])
+  assert.deepEqual(back.gotFeats, [])
+  assert.equal(back.bonusN, 1)
+  assert.equal(back.bonusPlayed, 0)
+  assert.ok(Array.isArray(back.locked))
+  back.count('toads')
+  back.feat('toad')
+  assert.ok(back.offers('fire').length === 3)
+})
+
+test('every night has a BONUS on every route, and both kinds take turns', () => {
+  const kinds = { derby: 0, cage: 0 }
+  for (let seed = 1; seed < 60; seed++) {
+    const run = new Run({ seed })
+    // walk a random route each stage; the BONUS has to be on it by STAGE 4
+    for (let st = 0; st < 6; st++) {
+      run.stage = st
+      run.newStage()
+      run.pos = null
+      while (true) {
+        const ch = run.choices()
+        if (!ch.length || ch[0].kind === 'boss') break
+        const pick = ch[(seed * 7 + st) % ch.length]
+        run.enter(pick)
+        if (pick.kind === 'bonus') kinds[pick.bonus]++
+      }
+      if (st === 3) assert.ok(run.bonusPlayed >= 1, 'no BONUS by STAGE 4, seed ' + seed)
+    }
+    assert.ok(run.bonusN <= 3)
+  }
+  assert.ok(kinds.derby > 5 && kinds.cage > 5, JSON.stringify(kinds))
+})
+
+test("BONUS rooms: the derby pitches only this stage's ghosts, the cage has a machine and targets", () => {
+  for (let st = 0; st < 6; st++) {
+    const run = new Run({ seed: 9 })
+    run.stage = st
+    run.newStage()
+    const derby = run.makeRoom({ kind: 'bonus', bonus: 'derby', col: 2, id: 90 })
+    const own = new Set(STAGES[st].fodder.concat(STAGES[st].pool.twin ? ['twin'] : []))
+    for (const s of derby.waves[0].list) assert.ok(own.has(s.type), st + ' ' + s.type)
+    assert.ok(derby.waves[0].list[0].delay >= 0.8, 'nobody on top of you at the bell')
+    const cage = run.makeRoom({ kind: 'bonus', bonus: 'cage', col: 2, id: 91 })
+    const w = new World(run, cage)
+    assert.ok(w.cage && w.cage.targets.length === 3)
+    const bot = new Bot('expert', 2)
+    stepN(w, 60 * 30, (w) => bot.frame(w))
+    assert.equal(w.phase, 'clear', 'the cage times out')
+    assert.ok(w.cage.hits >= 1, 'the bot can hit a sign, stage ' + st)
+  }
+})
+
+test('room modifiers: on some FIGHT nodes from STAGE 2, never twice in a stage, and playable', () => {
+  const seen = {}
+  for (let seed = 1; seed < 40; seed++) {
+    const run = new Run({ seed })
+    for (let st = 0; st < 6; st++) {
+      const map = makeMap(run, st)
+      const mods = map.nodes.filter((n) => n.mod)
+      if (st === 0) assert.equal(mods.length, 0)
+      assert.equal(new Set(mods.map((n) => n.mod)).size, mods.length)
+      for (const n of mods) {
+        assert.equal(n.kind, 'fight')
+        assert.ok(n.col > 0)
+        if (n.mod === 'blackout') assert.ok(st >= 2)
+        seen[n.mod] = (seen[n.mod] || 0) + 1
+      }
+      const plain = map.nodes.filter((n) => n.kind === 'fight' && !n.mod).length
+      assert.ok(plain >= 1, 'not every room gets one')
+    }
+  }
+  for (const m of ['horde', 'siege', 'blackout', 'timed']) assert.ok(seen[m] > 3, m)
+  // each one plays to a clear
+  for (const mod of ['horde', 'siege', 'blackout', 'timed']) {
+    const run = new Run({ seed: 4 })
+    run.stage = 2
+    run.newStage()
+    const node = { ...run.map.nodes.find((n) => n.kind === 'fight' && n.col > 0), mod }
+    const r = playRoom(run, run.makeRoom(node), new Bot('expert', 3))
+    assert.ok(r.cleared, mod + ' cleared')
+  }
+})
+
+test('scoring: the combo bank grows and caps, rooms get a rank', () => {
+  assert.equal(comboBank(4), 0)
+  assert.equal(comboBank(10), 400)
+  assert.equal(comboBank(500), 20000)
+  const run = new Run({ seed: 2 })
+  run.newStage()
+  const room = run.makeRoom(run.map.nodes.find((n) => n.kind === 'fight'))
+  const w = new World(run, room)
+  w.time = room.par * 0.5
+  w.stats.noHit = true
+  w.stats.perfect = 99
+  assert.equal(rankRoom(w).rank, 'S')
+  w.time = room.par * 3
+  w.stats.noHit = false
+  w.stats.perfect = 0
+  w.stats.hurt = 999
+  assert.equal(rankRoom(w).rank, 'C')
 })

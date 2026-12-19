@@ -1,10 +1,10 @@
 // A pretend player. Drives the attract-mode demo and the balance sims.
 // skill: react (seconds of lag), dodge (chance to see a threat), aim (lane discipline), greed (charge use)
-import { Rng } from '../core/util.js'
+import { Rng, bodyW } from '../core/util.js'
 
 export const SKILLS = {
-  novice: { react: 0.3, dodge: 0.35, perfect: 0.05, aim: 0.6, greed: 0.1, special: 0.4, jump: 0.3 },
-  average: { react: 0.2, dodge: 0.6, perfect: 0.18, aim: 0.8, greed: 0.25, special: 0.7, jump: 0.6 },
+  novice: { react: 0.32, dodge: 0.3, perfect: 0.04, aim: 0.55, greed: 0.1, special: 0.35, jump: 0.25 },
+  average: { react: 0.19, dodge: 0.62, perfect: 0.2, aim: 0.8, greed: 0.25, special: 0.7, jump: 0.6 },
   expert: { react: 0.11, dodge: 0.86, perfect: 0.42, aim: 0.95, greed: 0.4, special: 0.95, jump: 0.9 },
 }
 
@@ -14,6 +14,7 @@ export class Bot {
     this.rng = new Rng(seed)
     this.prev = { a: false, b: false, c: false, d: false }
     this.seen = new Map() // threat -> time first noticed
+    this.minds = new WeakMap() // prop/item -> does this player bother with it at all
     this.hold = 0
     this.cool = 0
     this.wander = 0
@@ -48,6 +49,17 @@ export class Bot {
             threat = { e, dir: Math.sign(p.x - e.x) || 1, rush: e.kind !== 'melee' }
         }
       }
+      // a lieutenant's own move (sim/bounty.js) is read like a wind-up: dodge out of the way
+      if (e.bounty && e.st === 'sig' && e.sig) {
+        const sg = e.sig
+        const run = sg.id === 'rush' || sg.id === 'dash'
+        const winding = run ? sg.step >= 0 && sg.step % 2 === 0 : sg.step === 0
+        const near = run ? dx < 220 && dy < 18 : dx < 80 && dy < 26
+        if (winding && near && (run || sg.id === 'flurry' || sg.id === 'spin')) {
+          const n = notice(sg)
+          if (n && (!n.perfect || sg.t > 0.3)) threat = { e, dir: Math.sign(p.x - e.x) || 1, rush: run }
+        }
+      }
       if (e.def.boss && e.st === 'mv' && e.mv) {
         const m = e.mv
         const key = m
@@ -60,7 +72,8 @@ export class Bot {
       }
     }
     for (const sh of w.shots) {
-      if (sh.owner === 'p') continue
+      // cage pitches do no harm: cageStance swings at them
+      if (sh.owner === 'p' || sh.pitch) continue
       const ahead = (p.x - sh.x) * Math.sign(sh.vx || 1)
       if (ahead > 0 && ahead < 60 && Math.abs(sh.y - p.y) < 12) {
         const n = notice(sh)
@@ -74,6 +87,13 @@ export class Bot {
       }
     }
     let jump = false
+    // a lieutenant already running at you down your lane: hop it (the rush passes under z 30)
+    for (const e of w.enemies) {
+      const sg = e.bounty && e.st === 'sig' && e.sig
+      if (!sg || !sg.rush || Math.abs(e.y - p.y) > 14) continue
+      const gap = (p.x - e.x) * e.dir
+      if (gap > 0 && gap < 70 && notice(sg)) jump = this.rng.chance(s.jump) || jump
+    }
     for (const h of w.hazards) {
       if (h.kind === 'shock' && Math.abs(p.y - h.y) < 20) {
         for (const d of h.dirs) {
@@ -83,7 +103,7 @@ export class Bot {
         }
       }
       if (
-        (h.kind === 'slam' || h.kind === 'pillar') &&
+        (h.kind === 'slam' || h.kind === 'pillar' || h.kind === 'reach') &&
         !h.fired &&
         Math.abs(p.x - h.x) < h.r + 10 &&
         Math.abs(p.y - h.y) < h.r * 0.5 + 10
@@ -116,6 +136,8 @@ export class Bot {
       else out.x = away
     } else if (w.phase === 'go') {
       out.x = 1
+    } else if (w.cage && free && !out.a) {
+      this.cageStance(w, p, out)
     } else if (free && !out.a) {
       this.fight(w, p, out)
     }
@@ -164,6 +186,7 @@ export class Bot {
       }
       return
     }
+    if (this.useProps(w, p, out, live) || this.useItems(w, p, out, live)) return
     // a body already pounded can't be hit again until it stands: pick someone else
     const hittable = live.filter((e) => e.st !== 'down' || !e.otgN)
     if (!hittable.length) return
@@ -174,7 +197,7 @@ export class Bot {
       )
     const dx = tg.x - p.x,
       dy = tg.y - p.y
-    const reach = 22 + (tg.def.w || 10)
+    const reach = 22 + (bodyW(tg) || 10)
     const wantX = tg.x - Math.sign(dx || 1) * (reach - 6)
     if (Math.abs(wantX - p.x) > 4) out.x = Math.sign(wantX - p.x)
     if (Math.abs(dy) > 3 && this.rng.chance(s.aim)) out.y = Math.sign(dy)
@@ -200,5 +223,88 @@ export class Bot {
       out.a = !this.prev.a && this.rng.chance(0.55)
       out.x = this.prev.a ? 0 : Math.sign(dx)
     }
+  }
+  // BATTING CAGE: stand in the lane of a sign still up, facing the machine; the shot code
+  // above swings at the pitch
+  cageStance(w, p, out) {
+    const up = w.cage.targets.filter((t) => t.up)
+    const lane = up.length
+      ? up.reduce((a, b) => (Math.abs(a.y - p.y) < Math.abs(b.y - p.y) ? a : b)).y
+      : (w.floor[0] + w.floor[1]) / 2
+    if (Math.abs(lane - p.y) > 2 && this.rng.chance(this.s.aim)) out.y = Math.sign(lane - p.y)
+    if (Math.abs(p.x - 170) > 12) out.x = Math.sign(170 - p.x)
+    else if (p.dir < 0) out.x = 1
+    // swing so the ball meets the bat a few frames in; a weaker eye is early or late
+    const s = w.shots.find((s) => s.pitch && s.owner === 'e' && s.x > p.x && Math.abs(s.y - p.y) < 9)
+    if (!s || this.prev.a) return
+    if (!this.minds.has(s)) this.minds.set(s, this.rng.range(-1, 1) * (1 - this.s.aim) * 0.6 * 30)
+    const lead = 26 + (5 * Math.abs(s.vx)) / 60 + this.minds.get(s)
+    if (s.x - p.x <= lead) out.a = true
+  }
+  // The stage fixtures: smash a cabinet before it pays out, strike the drum or tip the stove
+  // when there are ghosts round it.
+  // a weaker player walks past half the toys on the floor: one roll per thing
+  bothers(o) {
+    if (!this.minds.has(o)) this.minds.set(o, this.rng.chance(this.s.special))
+    return this.minds.get(o)
+  }
+  useProps(w, p, out, live) {
+    const k = w.props.find((k) => {
+      if (!k.gim || k.gone || Math.abs(k.x - p.x) > 110 || !this.bothers(k)) return false
+      const crowd = live.filter(
+        (e) => Math.abs(e.x - k.x) < (k.kind === 'buk' ? 130 : 46) && Math.abs(e.y - k.y) < 20
+      ).length
+      if (k.kind === 'cabinet') return !k.over && k.count < 6
+      if (k.kind === 'buk') return k.cd <= 0 && crowd >= 2
+      return k.kind === 'stove' && !k.lit && crowd >= 2
+    })
+    if (!k || !this.rng.chance(this.s.aim * 0.5)) return false
+    const side = p.x < k.x ? -1 : 1
+    const tx = k.x + side * 24
+    if (Math.abs(tx - p.x) > 5 || Math.abs(k.y - p.y) > 4) {
+      out.x = Math.abs(tx - p.x) > 5 ? Math.sign(tx - p.x) : 0
+      out.y = Math.abs(k.y - p.y) > 3 ? Math.sign(k.y - p.y) : 0
+      return true
+    }
+    out.x = -side
+    out.a = !this.prev.a
+    return true
+  }
+  // Line drives at anyone down the lane; walk over to whatever lies near while nobody is close.
+  useItems(w, p, out, live) {
+    const near = live.reduce((m, e) => Math.min(m, Math.hypot(e.x - p.x, (e.y - p.y) * 2)), 1e9)
+    if (near < 56) return false
+    if (p.held) {
+      const tg = live.find((e) => Math.abs(e.y - p.y) < 8 && Math.abs(e.x - p.x) < 240)
+      if (!tg || !this.rng.chance(this.s.aim * 0.25)) return false
+      out.x = Math.sign(tg.x - p.x)
+      out.a = !this.prev.a
+      return true
+    }
+    // the manhole goes the way she faces: only worth lifting with someone to send it at
+    const it = w.items.find(
+      (i) =>
+        !i.gone &&
+        !i.fly &&
+        i.z <= 2 &&
+        i.t > 0.3 &&
+        Math.abs(i.x - p.x) < 130 &&
+        (i.kind !== 'manhole' || live.some((e) => Math.abs(e.x - i.x) < 260)) &&
+        this.bothers(i)
+    )
+    if (!it) return false
+    const dx = it.x - p.x,
+      dy = it.y - p.y
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 5) {
+      out.x = Math.abs(dx) > 6 ? Math.sign(dx) : 0
+      out.y = Math.abs(dy) > 3 ? Math.sign(dy) : 0
+      return true
+    }
+    if (it.kind === 'manhole') {
+      const tg = live.reduce((a, b) => (Math.abs(a.y - p.y) < Math.abs(b.y - p.y) ? a : b))
+      out.x = Math.sign(tg.x - p.x) || 1
+    }
+    out.a = !this.prev.a
+    return true
   }
 }

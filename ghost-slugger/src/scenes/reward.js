@@ -1,11 +1,15 @@
 // Card picks after a fight, and the tally after a boss.
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas } from '../core/util.js'
-import { drawCard, hitRect, hints, panel, C } from '../view/ui.js'
+import { drawCard, hitRect, hints, panel, title as heading, C } from '../view/ui.js'
 import { SCHOOLS } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
-import { ENEMIES } from '../data/enemies.js'
 import * as flow from './flow.js'
+import { stageClearTally, bossHeal } from '../sim/arcade.js'
+import { featById } from '../data/feats.js'
+import { syncFeats } from '../save.js'
+
+const RANK_C = { S: C.gold, A: C.cyan, B: C.cream, C: C.dim }
 
 export class Reward {
   // kind: fight (school), elite (charm then treasure), boss (treasure then heal)
@@ -14,6 +18,8 @@ export class Reward {
     this.kind = o.kind
     this.school = o.school
     this.step = o.kind === 'boss' ? 'relic' : 'charm'
+    // every other ELITE pays a treasure as well (the map says which); the count is kept on the run
+    this.treasure = o.kind === 'boss' || (o.kind === 'elite' && run.eliteWins % 2 === 1)
     this.t = 0
     this.sel = 1
     this.rects = []
@@ -21,6 +27,7 @@ export class Reward {
   }
   enter(game) {
     game.music('calm')
+    if (syncFeats(game.save, this.run)) game.persist()
     if (this.dealt) return
     this.dealt = true
     // saved before the deal: a resumed run sees the same three cards
@@ -29,8 +36,19 @@ export class Reward {
   }
   deal() {
     const run = this.run
-    if (this.step === 'relic') this.cards = run.relicOffers(3)
-    else this.cards = run.offers(this.kind === 'elite' ? null : this.school, this.kind === 'elite' ? 18 : 0)
+    this.dry = false
+    if (this.step === 'relic') {
+      this.cards = run.relicOffers(3)
+      // every treasure taken: a richer charm deal in its place, not pocket money
+      if (!this.cards.length) {
+        this.dry = true
+        this.cards = run.offers(null, 25)
+      }
+    } else {
+      // a room that came with a modifier deals a little richer
+      const mod = this.kind === 'fight' && run.map?.nodes[run.pos]?.mod && run.modPaid ? 12 : 0
+      this.cards = run.offers(this.kind === 'elite' ? null : this.school, this.kind === 'elite' ? 18 : mod)
+    }
     if (!this.cards.length) this.cards = [{ type: 'coins', n: 80, r: 0 }]
     this.sel = Math.min(this.sel, this.cards.length - 1)
     this.flip = 0
@@ -69,7 +87,7 @@ export class Reward {
     const card = this.cards[this.sel]
     this.run.take(card)
     game.sfx(card.type === 'duo' || card.type === 'relic' ? 'power' : 'select')
-    if (this.kind === 'elite' && this.step === 'charm') {
+    if (this.kind === 'elite' && this.step === 'charm' && this.treasure) {
       this.step = 'relic'
       this.deal()
       return
@@ -83,20 +101,18 @@ export class Reward {
     g.alpha(0.78)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
-    const title =
-      this.step === 'relic'
-        ? 'CHOOSE A TREASURE'
-        : this.school
-          ? SCHOOLS[this.school].en + ' CHARM'
-          : 'CHOOSE A CHARM'
-    const col = this.step === 'relic' ? C.gold : this.school ? SCHOOLS[this.school].color : C.cream
-    g.text(title, W / 2, 14, { f: 'xl', c: col, align: 'center', ol: C.ink })
-    const sub =
-      this.step === 'relic'
-        ? this.kind === 'boss'
-          ? '보스의 전리품. 하나만.'
-          : '센 놈이 떨군 것. 하나만.'
-        : '같은 SLOT이면 바뀌고, 같은 부적이면 LV UP.'
+    // a school node deals that school's new charms, but a LV UP or a MINOR can come from anywhere:
+    // the heading promises only one pick, and the school stays as the coloured rule under it
+    const relic = this.step === 'relic' && !this.dry
+    const title = relic ? 'CHOOSE A TREASURE' : 'CHOOSE ONE'
+    heading(title, relic ? null : this.school ? SCHOOLS[this.school].color : C.red)
+    const sub = relic
+      ? this.kind === 'boss'
+        ? '보스가 남긴 것 중 하나만 고른다.'
+        : '현상범이 떨군 것 중 하나만 고른다.'
+      : this.dry
+        ? '보물은 다 가졌다. 대신 부적.'
+        : (this.school ? SCHOOLS[this.school].kr + ' 칸. ' : '') + '같은 SLOT이면 SWAP, 같은 부적이면 LV UP.'
     g.text(sub, W / 2, 34, { f: 'm', c: C.dim, align: 'center' })
     const n = this.cards.length
     const cw = 136,
@@ -128,21 +144,29 @@ export class StageClear {
     this.run = run
     this.w = w
     this.t = 0
-    const boss = w.lastBoss || w.boss
-    const time = w.time
-    const par = 60 + run.stage * 12
-    this.lines = [
-      ['BOSS', boss ? boss.def.pts : 0],
-      ['TIME BONUS', Math.max(0, Math.round((par - time) * 10)) * 10 * (run.stage + 1)],
-      ['NO DAMAGE', w.stats.noHit ? 10000 * (run.stage + 1) : 0],
-      ['HP BONUS', Math.round((run.hp / run.build.maxHp) * 500) * 10 * (run.stage + 1)],
-    ]
-    this.total = this.lines.reduce((a, b) => a + b[1], 0)
+    const tally = stageClearTally(run, w)
+    this.ranks = tally.ranks
+    this.rank = tally.rank
+    this.lines = tally.lines
+    const time = tally.time
+    // feats that only a boss can settle
+    const was = run.gotFeats.length
+    if (STAGES[run.stage].boss === 'dueok') run.feat('dueok')
+    if (run.stage === 3 && run.continues === 0) run.feat('moonlit')
+    if (w.stats.noHit) run.feat('untouched')
+    if (run.stage >= 5) {
+      run.feat('dawn')
+      if (run.continues === 0) run.feat('onecc')
+      if (run.gate >= 5) run.feat('gate5')
+    }
+    this.feats = run.gotFeats.slice(was)
+    this.total = tally.total
     this.applied = false
     this.time = time
   }
   enter(game) {
     game.music('bossclear')
+    if (syncFeats(game.save, this.run)) game.persist()
   }
   update(game) {
     this.t += 1 / 60
@@ -155,8 +179,7 @@ export class StageClear {
       this.run.addScore(this.total)
       game.sfx('coin')
       // heal between stages
-      const medic = 0.25 + (this.run.meta.medic || 0) * 0.2
-      this.healed = this.run.heal(medic)
+      this.healed = this.run.heal(bossHeal(this.run))
       game.suspend(this.run, { s: 'reward', kind: 'boss' })
     }
     if (this.applied && this.t > 3 && (inp.pressed.ok || inp.pressed.a || inp.pointer))
@@ -178,13 +201,33 @@ export class StageClear {
       align: 'center',
       ol: C.ink,
     })
-    g.text(st.en, W / 2, 64, { f: 'm', c: C.dim, align: 'center' })
+    g.text(st.en, W / 2, 62, { f: 'm', c: C.dim, align: 'center' })
+    // one letter per room, in the order they were played
+    if (this.ranks.length) {
+      const gap = 12,
+        x0 = W / 2 - ((this.ranks.length - 1) * gap) / 2
+      g.text('ROOMS', x0 - 12, 76, { f: 's', c: C.dim, align: 'right' })
+      this.ranks.forEach((r, i) => g.text(r, x0 + i * gap, 75, { f: 'm', c: RANK_C[r], align: 'center' }))
+    }
     this.lines.forEach(([k, v], i) => {
       if (this.t < 0.8 + i * 0.45) return
-      const y = 92 + i * 18
+      const y = 92 + i * 15
       g.text(k, 120, y, { f: 'l', c: C.cream })
       g.text(commas(v), W - 120, y, { f: 'l', c: v ? C.cream : C.dim, align: 'right' })
     })
+    if (this.t >= 0.8 + 4 * 0.45) {
+      // the grade itself, stamped beside the table
+      const k = this.t - (0.8 + 4 * 0.45)
+      const s = k < 0.08 ? 4 : 3
+      g.text('RANK', 418, 96, { f: 's', c: C.dim, align: 'center' })
+      g.text(this.rank, 418, 108 - (s - 3) * 6, {
+        f: 'l',
+        s,
+        c: RANK_C[this.rank],
+        align: 'center',
+        ol: C.ink,
+      })
+    }
     if (this.applied) {
       g.rect(120, 168, W - 240, 1, C.red)
       g.text('TOTAL', 120, 176, { f: 'l', c: C.red })
@@ -195,6 +238,17 @@ export class StageClear {
         if (Math.floor(this.t * 3) % 2)
           g.text('NEW SLUGGER: TAEJIN', W / 2, 232, { f: 'l', c: C.cyan, align: 'center' })
       }
+      if (this.feats.length && this.t > 2.4)
+        g.text(
+          this.feats.map((id) => '★ ' + featById[id].en).join('   '),
+          W / 2,
+          run.unlockedNow ? 246 : 234,
+          {
+            f: 'm',
+            c: C.gold,
+            align: 'center',
+          }
+        )
       if (this.t > 3) hints(game, [['ok', 'NEXT']])
     }
   }

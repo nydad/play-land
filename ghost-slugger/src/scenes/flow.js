@@ -71,6 +71,7 @@ export function roomCleared(game, fight) {
     return game.go(new StageClear(run, fight.w))
   }
   if (node.kind === 'bonus') return toMap(game, run)
+  if (node.kind === 'elite') run.eliteWins = (run.eliteWins || 0) + 1
   game.go(new Reward(run, { kind: node.kind, school: node.school }))
 }
 export function bossReward(game, run) {
@@ -106,7 +107,9 @@ export function finalize(game, run, won) {
   if (won) {
     s.clears++
     if (run.continues === 0) s.oneCredit++
-    if (!run.daily) s.gateMax = Math.max(s.gateMax, Math.min(10, run.gate + 1))
+    // the next GATE opens on a clear worth the name: two CONTINUEs at most, and from GATE 8 none
+    if (!run.daily && run.continues <= (run.gate >= 8 ? 0 : 2))
+      s.gateMax = Math.max(s.gateMax, Math.min(10, run.gate + 1))
   }
   if (run.daily) {
     const key = String(daySeed())

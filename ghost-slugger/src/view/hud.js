@@ -1,11 +1,16 @@
 // In-fight HUD: arcade top bar, combo counter, boss bar, banners.
 import * as g from '../core/gfx.js'
-import { W, H, pad, clamp } from '../core/util.js'
+import { W, H, pad, clamp, commas } from '../core/util.js'
 import { CHARACTERS } from '../data/characters.js'
 import { charmById, SCHOOLS, SLOTS } from '../data/charms.js'
 import { AFFIXES } from '../data/enemies.js'
 import { talisman } from './ui.js'
 import { coin } from './coin.js'
+import { itemIcon } from './world.js'
+import { cardRow } from './treasure.js'
+import { comboBank } from '../sim/arcade.js'
+import { BONUS, MODS } from '../sim/run.js'
+import { featById, unlockName } from '../data/feats.js'
 
 const INK = '#05040e'
 const CREAM = '#fff6e0'
@@ -13,22 +18,41 @@ const GOLD = '#ffcf3f'
 const RED = '#ff4a5a'
 const CYAN = '#5ef0ff'
 
-const BALL = [
-  '..xxxxx..',
-  '.xwwwwwx.',
-  'xrwwwwwrx',
-  'xwrwwwrwx',
-  'xwrwwwrwx',
-  'xwrwwwrsx',
-  'xrwwwwsrx',
-  '.xsssssx.',
-  '..xxxxx..',
-]
-const BALL_C = { x: INK, w: CREAM, s: '#cfc2ac', r: '#e8343f' }
-function ball(x, y) {
-  BALL.forEach((row, j) => {
-    for (let i = 0; i < row.length; i++)
-      if (BALL_C[row[i]]) g.rect(x - 4 + i, y - 4 + j, 1, 1, BALL_C[row[i]])
+// LIFE: a 9px head of the slugger you play. The baseball is the held item's icon (and lies on
+// the floor as one), so it no longer stands for a life as well.
+const HEADS = {
+  danbi: [
+    '.r.....r.',
+    'xrhhhhhrx',
+    'xhhhhhhhx',
+    'xhhhhhhhx',
+    'xhssssshx',
+    'xhseseshx',
+    'xhssssshx',
+    '.xsssssx.',
+    '..xxxxx..',
+  ],
+  taejin: [
+    'y.t.t.t.y',
+    'xyththtyx',
+    'xhhhhhhhx',
+    'xhhhhhhhx',
+    'xhssssshx',
+    'xhseseshx',
+    '.xsssssx.',
+    '.xsssssx.',
+    '..xxxxx..',
+  ],
+}
+const HEAD_C = {
+  danbi: { x: INK, h: '#f4efe6', r: '#e8343f', s: '#f0b48a', e: INK },
+  taejin: { x: INK, h: '#3a4672', t: '#5ef0ff', y: '#ffcf3f', s: '#e8a87c', e: INK },
+}
+export function lifeIcon(char, x, y) {
+  const rows = HEADS[char] || HEADS.danbi
+  const pal = HEAD_C[char] || HEAD_C.danbi
+  rows.forEach((row, j) => {
+    for (let i = 0; i < 9; i++) if (pal[row[i]]) g.rect(x - 4 + i, y - 4 + j, 1, 1, pal[row[i]])
   })
 }
 
@@ -83,9 +107,9 @@ export function drawHud(w, run, o = {}) {
     const on = i < p.dodges
     g.rect(112 + i * 7, 20, 5, 5, on ? '#7dff9a' : '#1c3a2a')
   }
-  // lives: a 9px ball, the size of the 엽전 by the coin count (the 16px icon ran into the life
-  // number); both icons are centred on the digits beside them (font s digits sit on rows 20-26)
-  ball(150, 23)
+  // lives: a 9px head, the size of the 엽전 by the coin count; both icons are centred on the
+  // digits beside them (font s digits sit on rows 20-26)
+  lifeIcon(run.char, 150, 23)
   g.text('×' + run.lives, 158, 18, { f: 's', c: CREAM })
   // charms: four slots, each a small talisman (font m: the 7px hanja of font s don't read);
   // an empty slot shows a dim dot
@@ -117,7 +141,9 @@ export function drawHud(w, run, o = {}) {
   // a live boss takes the HI slot: name up top, its bar under the score (the floor stays clear)
   const boss = w.boss
   const bossOn = boss && (!boss.dead || boss.t < 1.5) && w.phase !== 'intro'
-  if (!bossOn) {
+  // an ELITE room's bounty gets the same bar while it stands
+  const foe = !bossOn && w.foe && !w.foe.dead && w.foe.st !== 'enter' ? w.foe : null
+  if (!bossOn && !foe) {
     g.text('HI', 346, 2, { f: 's', c: GOLD })
     g.text(pad(Math.max(o.hi || 0, run.score), 8), 346, 10, { f: 'm', c: '#c8c0e0' })
   }
@@ -127,9 +153,26 @@ export function drawHud(w, run, o = {}) {
   g.text(clock, W - 4, 12, { f: 'l', c: CREAM, align: 'right' })
   // the target and boss bars under the score stop short of the clock (font l digits reach row 26)
   const barEnd = W - 8 - g.measure(clock, 'l')
+  // ---- what you are holding: under the portrait, with its uses ----
+  const held = p.held
+  if (held) {
+    g.alpha(0.72)
+    g.rect(2, 32, 34, 15, INK)
+    g.alpha(1)
+    itemIcon(held.kind, 11, 45, { t: w.time })
+    g.text('×' + held.uses, 20, 36, { f: 's', c: CREAM })
+  }
+  // ---- the baseball cards this credit holds: five slots, a FULL SET pays ----
+  if (run.cards.some(Boolean)) {
+    const cy = held ? 50 : 34
+    g.alpha(0.72)
+    g.rect(2, cy, 39, 12, INK)
+    g.alpha(1)
+    cardRow(4, cy + 2, run.cards)
+  }
   // ---- combo ----
   if (w.combo >= 3) {
-    const k = w.comboT / 2.4
+    const k = w.comboT / (2.4 + w.b.comboTime)
     const big = w.combo >= 50 ? GOLD : w.combo >= 20 ? '#ff8a3d' : CREAM
     // each hit kicks the number up a pixel or two and flashes it white
     const since = w.time - (w.comboHitT ?? -1)
@@ -146,20 +189,38 @@ export function drawHud(w, run, o = {}) {
     g.rect(W - 86, y + 18, Math.round(70 * k), 2, big)
     const mult = 1 + Math.min(w.combo, 100) / 50
     g.text('×' + mult.toFixed(1), W - 16, y + 22, { f: 's', c: '#c8c0e0', align: 'right', ol: INK })
+    // what the chain is worth if it runs out before you are hit
+    const bank = comboBank(w.combo)
+    if (bank) g.text('+' + commas(bank * b.scoreMul), W - 86, y + 22, { f: 's', c: GOLD, ol: INK })
+  } else if (w.banked && w.time - w.banked.t < 1.2) {
+    // the chain just ended: paid, or struck off
+    const bk = w.banked
+    const blink = bk.lost && Math.floor((w.time - bk.t) * 8) % 2
+    if (!blink)
+      g.text((bk.lost ? 'LOST  ' : 'BANK  +') + commas(bk.n), W - 16, 48, {
+        f: 'm',
+        c: bk.lost ? '#8a80b0' : GOLD,
+        align: 'right',
+        ol: INK,
+      })
   }
   // ---- bonus timer ----
   if (w.room.timer && w.phase === 'fight') {
-    g.text('HOME RUN DERBY', W / 2, 38, { f: 'm', c: CYAN, align: 'center', ol: INK })
+    g.text(BONUS[w.room.bonus || 'derby'].en, W / 2, 38, { f: 'm', c: CYAN, align: 'center', ol: INK })
     g.text(String(Math.ceil(w.timer ?? w.room.timer)), W / 2, 50, {
       f: 'xl',
       c: CREAM,
       align: 'center',
       ol: INK,
     })
+    if (w.cage) g.text('TARGETS ' + w.cage.hits, W / 2, 74, { f: 's', c: GOLD, align: 'center', ol: INK })
   }
+  // ---- room modifier: its name, and what it is counting ----
+  if (w.mod && w.phase !== 'clear') drawMod(w)
+  drawToast(w, run)
   // ---- target: the last foe you hit, name and life under the score ----
   const tg = w.target
-  if (!bossOn && tg && w.time - w.targetT < 2.2 && (!tg.dead || w.time - w.targetT < 0.5)) {
+  if (!bossOn && !foe && tg && w.time - w.targetT < 2.2 && (!tg.dead || w.time - w.targetT < 0.5)) {
     const name =
       (tg.affix?.size
         ? [...tg.affix].map((a) => AFFIXES[a].name).join(' ') + ' '
@@ -193,6 +254,21 @@ export function drawHud(w, run, o = {}) {
     // poise: a thin gold line under the bar
     if (boss.poiseMax) g.rect(bx, by + 4, Math.round((bw2 * boss.poise) / boss.poiseMax), 1, GOLD)
   }
+  if (foe) {
+    g.text(foe.bounty.en, 346, 1, { f: 'm', c: RED })
+    g.text('BOUNTY  ' + foe.bounty.kr, 346, 12, { f: 's', c: GOLD })
+    const bx = 222,
+      by = 25,
+      bw2 = barEnd - bx
+    const hp = Math.max(0, foe.hp)
+    foe.hpLag = foe.hpLag == null ? hp : foe.hpLag > hp ? Math.max(hp, foe.hpLag - foe.max * 0.006) : hp
+    g.rect(bx - 1, by - 1, bw2 + 2, 7, CREAM)
+    g.rect(bx, by, bw2, 5, '#2a0a14')
+    g.rect(bx, by, Math.round((bw2 * foe.hpLag) / foe.max), 5, '#ffd0d0')
+    g.rect(bx, by, Math.round((bw2 * hp) / foe.max), 5, '#c0283a')
+    if (!foe.open)
+      g.rect(bx, by + 4, Math.round((bw2 * Math.min(foe.poise, foe.poiseMax)) / foe.poiseMax), 1, GOLD)
+  }
   // ---- banner ----
   if (w.banner) {
     const bn = w.banner
@@ -207,3 +283,49 @@ export function drawHud(w, run, o = {}) {
     if (bn.sub) g.text(bn.sub, x, y + 30, { f: 'm', c: CREAM, align: 'center' })
   }
 }
+
+function drawMod(w) {
+  const m = MODS[w.mod]
+  let line = null,
+    col = CREAM
+  if (w.mod === 'horde') line = 'KO ' + w.hordeKO
+  else if (w.mod === 'siege' && w.stall)
+    ((line = w.stall.hp > 0 ? 'STALL ' + w.stall.hp + '/' + w.stall.max : 'STALL LOST'),
+      (col = w.stall.hp > 4 ? CREAM : RED))
+  else if (w.mod === 'timed') {
+    const left = Math.max(0, (w.room.par || 0) - w.time)
+    line = left > 0 ? mmss(Math.ceil(left)) : 'TIME OVER'
+    col = left > 10 ? CREAM : Math.floor(w.time * 4) % 2 ? RED : CREAM
+  }
+  g.text(m.en, W / 2, 34, { f: 's', c: m.color, align: 'center', ol: INK })
+  if (line) g.text(line, W / 2, 43, { f: w.mod === 'timed' ? 'l' : 'm', c: col, align: 'center', ol: INK })
+}
+
+// A feat earned in this room: a short plate under the top bar (below the room modifier or the
+// BONUS timer when they show), never over the floor where telegraphs are drawn.
+function drawToast(w, run) {
+  const got = run.gotFeats
+  if (w.featSeen == null) w.featSeen = got.length
+  if (got.length > w.featSeen && !w.toast) {
+    w.toast = { id: got[w.featSeen], t: w.time }
+    w.featSeen++
+  }
+  const ts = w.toast
+  if (!ts) return
+  const k = w.time - ts.t
+  if (k > 2.6) return (w.toast = null)
+  const f = featById[ts.id]
+  const head = '★ FEAT  ' + f.en
+  const sub = f.unlock ? 'NEW: ' + unlockName(f.unlock) : f.title ? 'TITLE: ' + f.title : ''
+  const bw = Math.max(g.measure(head, 'm'), sub ? g.measure(sub, 's') : 0) + 16
+  const y0 = w.room.timer && w.phase === 'fight' ? 86 : w.mod && w.phase !== 'clear' ? 64 : 38
+  const y = y0 - Math.round(Math.max(0, 1 - k * 6) * 12)
+  const x = Math.round(W / 2 - bw / 2)
+  g.alpha(0.8)
+  g.rect(x, y - 3, bw, sub ? 22 : 13, INK)
+  g.alpha(1)
+  g.rect(x, y - 3, bw, 1, GOLD)
+  g.text(head, W / 2, y, { f: 'm', c: GOLD, align: 'center' })
+  if (sub) g.text(sub, W / 2, y + 10, { f: 's', c: CREAM, align: 'center' })
+}
+const mmss = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')

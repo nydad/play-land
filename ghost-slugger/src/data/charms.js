@@ -1,5 +1,6 @@
-// 부적 CHARMS: slotted boons from five schools, plus LEGEND duos when two schools meet.
+// 부적 CHARMS: slotted boons from five schools, plus DUO charms when two schools meet.
 // v: [COMMON, RARE, EPIC] base values. Each level above 1 adds 25% (rounded).
+// mod: how the charm changes a move once it is EPIC or LV3 (modOn), on top of its effect.
 export const SCHOOLS = {
   fire: { kr: '火', en: 'FIRE', color: '#ff6a3d', icon: 0 },
   thunder: { kr: '雷', en: 'THUNDER', color: '#ffe14d', icon: 2 },
@@ -13,7 +14,7 @@ export const RARITY = [
   { en: 'COMMON', color: '#cfd6e6' },
   { en: 'RARE', color: '#4fb4ff' },
   { en: 'EPIC', color: '#c47bff' },
-  { en: 'LEGEND', color: '#ffcf3f' },
+  { en: 'DUO', color: '#ffcf3f' },
 ]
 
 export const CHARMS = [
@@ -35,6 +36,7 @@ export const CHARMS = [
     en: 'VOLT BAT',
     v: [13, 18, 25],
     desc: (v) => `4번째 타격마다 연쇄 번개 ${v}`,
+    mod: '마무리 타격이 세 번 친다',
   },
   {
     id: 'soul_bat',
@@ -53,6 +55,7 @@ export const CHARMS = [
     en: 'DIAMOND BAT',
     v: [30, 45, 60],
     desc: (v) => `타격 피해 +${v}%`,
+    mod: '모든 스윙이 방패를 깨뜨린다',
   },
   {
     id: 'wind_bat',
@@ -108,6 +111,7 @@ export const CHARMS = [
     en: 'TWISTER',
     v: [16, 22, 30],
     desc: (v) => `CHARGE 스윙에 회오리. 초당 ${v}`,
+    mod: 'CHARGE 중에도 제 속도로 걷는다',
   },
   // ---- DODGE ----
   {
@@ -117,7 +121,7 @@ export const CHARMS = [
     name: '불꽃 걸음',
     en: 'FIRE STEP',
     v: [10, 14, 19],
-    desc: (v) => `회피 경로에 불길. 초당 ${v}`,
+    desc: (v) => `DODGE 경로에 불길. 초당 ${v}`,
   },
   {
     id: 'thunder_dodge',
@@ -126,7 +130,7 @@ export const CHARMS = [
     name: '전광석화',
     en: 'FLASH STEP',
     v: [16, 22, 30],
-    desc: (v) => `회피로 스친 적에게 번개 ${v}`,
+    desc: (v) => `DODGE로 스친 적에게 번개 ${v}`,
   },
   {
     id: 'soul_dodge',
@@ -135,26 +139,28 @@ export const CHARMS = [
     name: '잔상',
     en: 'AFTERIMAGE',
     v: [22, 30, 40],
-    desc: (v) => `회피한 자리에 잔상. 1초 뒤 폭발 ${v}`,
+    desc: (v) => `DODGE한 자리에 잔상. 1초 뒤 폭발 ${v}`,
+    mod: 'DODGE 거리 +50% · 끝까지 무적',
   },
   {
     id: 'iron_dodge',
     school: 'iron',
     slot: 'dodge',
-    name: '철갑 회피',
+    name: '쇠 걸음',
     en: 'IRON STEP',
     v: [4, 3, 2],
-    desc: (v) => `회피 후 방어막 1회 (재사용 ${v}초)`,
+    desc: (v) => `DODGE 뒤 방어막 1회 (재사용 ${v}초)`,
+    mod: 'DODGE ATTACK이 방패를 깨고 높이 띄운다',
     low: true,
   },
   {
     id: 'wind_dodge',
     school: 'wind',
     slot: 'dodge',
-    name: '이단 회피',
+    name: '두 걸음',
     en: 'DOUBLE STEP',
     v: [25, 35, 45],
-    desc: (v) => `회피 +1회 · 거리 +${v}%`,
+    desc: (v) => `DODGE +1회 · 거리 +${v}%`,
   },
   // ---- SPECIAL: the white tiger (and the desperation spin) ----
   {
@@ -165,6 +171,7 @@ export const CHARMS = [
     en: 'FIRE TIGER',
     v: [14, 20, 27],
     desc: (v) => `백호가 지나간 길이 불탄다. 초당 ${v}`,
+    mod: '돌려치기에 HP가 들지 않는다',
   },
   {
     id: 'thunder_special',
@@ -252,7 +259,7 @@ export const DUOS = [
     need: ['thunder', 'wind'],
     name: '천둥벌거숭이',
     en: 'THUNDER RUN',
-    desc: '회피 시작과 끝에 벼락 26',
+    desc: 'DODGE 시작과 끝에 벼락 26',
   },
   {
     id: 'guardian',
@@ -286,6 +293,11 @@ export function charmValue(owned) {
   const base = def.v[owned.r]
   if (def.low) return Math.max(1, base - (owned.lv - 1) * 0.5)
   return Math.round(base * (1 + 0.25 * (owned.lv - 1)))
+}
+export const MOD_LV = 3
+export function modOn(owned) {
+  const def = charmById[owned.id]
+  return !!def?.mod && (owned.r >= 2 || owned.lv >= MOD_LV)
 }
 export function describe(owned) {
   if (duoById[owned.id]) return duoById[owned.id].desc

@@ -1,6 +1,7 @@
 // Projectiles (both sides) and ground hazards.
-import { W } from '../core/util.js'
+import { W, bodyW } from '../core/util.js'
 import * as procs from './procs.js'
+import { shotHit, burst } from './items.js'
 
 export function updateShots(w, edt, dt) {
   const p = w.player
@@ -9,6 +10,8 @@ export function updateShots(w, edt, dt) {
     s.life -= step
     if (s.life <= 0) {
       s.gone = true
+      // a batted briquette that met nobody bursts where it comes down
+      if (s.kind === 'coal' && s.owner === 'p') burst(w, s.x, s.y, Math.sign(s.vx) || 1)
       continue
     }
     if (s.homing && s.owner === 'p') {
@@ -37,6 +40,7 @@ export function updateShots(w, edt, dt) {
       s.vy = -s.vy * 0.5
       s.y = Math.max(w.floor[0] - 4, Math.min(w.floor[1] + 4, s.y))
     }
+    if (s.kind === 'lob' && s.owner === 'e' && s.z < 4) lobLand(w, s)
     if (s.z < 4 && s.grav) s.gone = true
     if (s.x < -40 || s.x > W + 40) {
       s.gone = true
@@ -46,12 +50,17 @@ export function updateShots(w, edt, dt) {
       for (const e of w.enemies) {
         if (e.dead || e.ally || s.hits.has(e) || e.st === 'enter') continue
         if (
-          Math.abs(e.x - s.x) < e.def.w + s.r &&
+          Math.abs(e.x - s.x) < bodyW(e) + s.r &&
           Math.abs(e.y - s.y) < 12 &&
           s.z >= (e.z || 0) - 4 &&
           s.z <= (e.z || 0) + e.def.h + 4
         ) {
           s.hits.add(e)
+          if (s.item) {
+            shotHit(w, s, e)
+            if (s.gone) break
+            continue
+          }
           w.hit(e, {
             dmg: s.dmg,
             kind: s.reflected ? 'reflect' : 'proc',
@@ -74,7 +83,7 @@ export function updateShots(w, edt, dt) {
           }
         }
       }
-    } else {
+    } else if (s.kind !== 'lob' && !s.pitch) {
       if (Math.abs(p.x - s.x) < 8 + s.r && Math.abs(p.y - s.y) < 9 && s.z >= p.z + 2 && s.z <= p.z + 62) {
         const landed = w.hurt(s.dmg, s.from, { shot: true, dir: Math.sign(s.vx) || 1, kb: 90 })
         if (landed) s.gone = true
@@ -84,6 +93,24 @@ export function updateShots(w, edt, dt) {
     if (w.fxr.chance(0.5))
       w.addFx({ type: 'mote', x: s.x - s.vx * 0.02, y: s.y, z: s.z, life: 0.25, color: s.color })
   }
+}
+
+// a STOKER's briquette comes down: fire for whoever stands there (the slam judged the player)
+function lobLand(w, s) {
+  s.gone = true
+  procs.explode(w, s.x, s.y, 30, Math.round(s.dmg * 1.5), '#ff6a3d', { burn: 8, launch: [100, 150] })
+  for (let i = 0; i < 6; i++)
+    w.addFx({
+      type: 'chip',
+      x: s.x,
+      y: s.y,
+      z: 6,
+      vx: w.fxr.range(-90, 90),
+      vy: w.fxr.range(-130, -40),
+      grav: 400,
+      life: 0.5,
+      color: i % 2 ? '#2a2630' : '#ff8a3d',
+    })
 }
 
 export function updateHazards(w, dt) {
@@ -114,7 +141,7 @@ export function updateHazards(w, dt) {
           h.tick = 0.25
           for (const e of w.enemies) {
             if (e.dead) continue
-            if (Math.abs(e.x - h.x) < h.r + e.def.w && Math.abs(e.y - h.y) < 12 && (e.z || 0) < 40) {
+            if (Math.abs(e.x - h.x) < h.r + bodyW(e) && Math.abs(e.y - h.y) < 12 && (e.z || 0) < 40) {
               w.hit(e, { dmg: h.dps * 0.25, kind: 'proc', proc: true, kb: 0, stun: 0.1, color: h.color })
               if (h.kind === 'flame') procs.burn(w, e, h.dps * 0.6, 2)
             }
@@ -127,7 +154,7 @@ export function updateHazards(w, dt) {
         procs.tigerStep(w, h)
         for (const e of w.enemies) {
           if (e.dead || h.hits.has(e) || e.st === 'enter') continue
-          if (Math.abs(e.x - h.x) < e.def.w + 24 && Math.abs(e.y - h.y) < 28) {
+          if (Math.abs(e.x - h.x) < bodyW(e) + 24 && Math.abs(e.y - h.y) < 28) {
             h.hits.add(e)
             procs.tigerHit(w, h, e)
           }
@@ -183,8 +210,8 @@ export function updateHazards(w, dt) {
         // a marked circle that hurts when the timer runs out
         if (h.t >= h.warn && !h.fired) {
           h.fired = true
-          w.shake = Math.max(w.shake, 8)
-          w.sfx('stomp')
+          w.shake = Math.max(w.shake, h.soft ? 3 : 8)
+          w.sfx(h.soft ? 'fire' : 'stomp')
           if (((p.x - h.x) / h.r) ** 2 + ((p.y - h.y) / (h.r * 0.42)) ** 2 < 1 && p.z < 20)
             w.hurt(h.dmg, h.from, { dir: Math.sign(p.x - h.x) || 1, kb: 160, down: true })
           h.life = h.t + 0.2

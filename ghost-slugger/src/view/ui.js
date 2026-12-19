@@ -1,8 +1,9 @@
 // Menus, panels, cards and button prompts shared by every screen.
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
-import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe } from '../data/charms.js'
+import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe, modOn, MOD_LV } from '../data/charms.js'
 import { relicById } from '../data/relics.js'
+import { boonById } from '../data/boons.js'
 import { coin } from './coin.js'
 
 export const C = {
@@ -31,6 +32,16 @@ export function panel(x, y, w, h, o = {}) {
   }
 }
 
+// Every menu screen's heading: gold, xl, at the top. A stop on the route keeps its map colour as a
+// short rule under it.
+export function title(str, rule, y = 8) {
+  g.text(str, W / 2, y, { f: 'xl', c: C.gold, align: 'center', ol: C.ink })
+  if (rule) {
+    const tw = Math.min(W - 40, g.measure(str, 'xl'))
+    g.rect(Math.round(W / 2 - tw / 2), y + g.lineH('xl') + 2, Math.round(tw), 2, rule)
+  }
+}
+
 // Button names by device. Keyboard shows the compact ZXCV layout.
 export function btn(game, b) {
   const pad = game.input.lastDevice === 'pad'
@@ -42,6 +53,11 @@ export function btn(game, b) {
 // "Z OK  X BACK" style footer
 export function hints(game, list, y = H - 11) {
   let s = list.map(([b, label]) => btn(game, b) + ' ' + label).join('   ')
+  // an ink plate behind, so the line reads over a bright picture (the dawn of the ending)
+  const w = g.measure(s, 's')
+  g.alpha(0.7)
+  g.rect(Math.round(W / 2 - w / 2) - 4, y - 2, w + 8, 11, C.ink)
+  g.alpha(1)
   g.text(s, W / 2, y, { f: 's', c: C.dim, align: 'center' })
 }
 
@@ -176,6 +192,15 @@ export function talisman(x, y, school, o = {}) {
   if (o.frame !== false) g.box(x + 1, y + 4, w - 2, h - 9, CINNABAR)
   g.text(school.kr, x + w / 2, Math.round(y + (h - gh) / 2), { f, c: CINNABAR, align: 'center' })
 }
+// 도장: a MINOR boon's emblem is a round cinnabar seal with its hanja cut in, centred on (x, y).
+export function seal(x, y, ch, o = {}) {
+  const r = o.r ?? 13,
+    f = o.f ?? 'l'
+  g.ellipse(x, y, r + 1, r + 1, C.ink)
+  g.ellipse(x, y, r, r, CINNABAR)
+  if (r > 8) g.ring(x, y, r - 2, r - 2, '#f2c8a0')
+  g.text(ch, x, Math.round(y - g.lineH(f) / 2), { f, c: '#fff0d8', align: 'center' })
+}
 // An item picture centred on (x, y): a cell of the icon atlas at 14 or 26 px, or the 엽전.
 export function icon(id, x, y, size = 26, o = {}) {
   if (id === 'coin') coin(x, y, size >= 26 ? 22 : 12, o)
@@ -185,6 +210,7 @@ export function icon(id, x, y, size = 26, o = {}) {
 // ---------- cards ----------
 export function cardColor(card) {
   if (card.type === 'duo' || card.type === 'relic') return C.gold
+  if (card.type === 'boon') return C.cream
   if (card.type === 'charm' || card.type === 'up') return SCHOOLS[charmById[card.id].school].color
   return C.dim
 }
@@ -192,7 +218,11 @@ export function cardInfo(card, run) {
   if (card.type === 'charm' || card.type === 'up') {
     const def = charmById[card.id]
     const lv = card.type === 'up' ? card.lv : 1
+    const on = modOn({ id: card.id, r: card.r, lv })
     return {
+      // the move change: lit once it is in, else what it waits for
+      mod: def.mod && (on ? '★ ' + def.mod : 'LV' + MOD_LV + ': ' + def.mod),
+      modOn: on,
       top: SLOTS[def.slot],
       school: SCHOOLS[def.school],
       rarity: RARITY[card.r],
@@ -206,6 +236,19 @@ export function cardInfo(card, run) {
             ? 'SWAP ' + charmById[card.replace].en
             : 'NEW',
       footColor: card.type === 'up' ? C.green : card.replace ? C.red : C.cyan,
+    }
+  }
+  if (card.type === 'boon') {
+    const b = boonById[card.id]
+    return {
+      top: 'MINOR',
+      rarity: { en: '', color: C.cream },
+      en: b.en,
+      kr: b.name,
+      desc: b.desc(1),
+      foot: card.n > 1 ? '×' + (card.n - 1) + ' ▶ ×' + card.n : 'NEW',
+      footColor: card.n > 1 ? C.green : C.cyan,
+      seal: b.seal,
     }
   }
   if (card.type === 'duo') {
@@ -242,7 +285,7 @@ export function cardInfo(card, run) {
       rarity: RARITY[0],
       en: '+' + card.n + ' COINS',
       kr: '엽전',
-      desc: '부적이 바닥났다. 대신 현금.',
+      desc: '고를 게 없다. 엽전으로 받는다.',
       foot: '',
       icon: 'coin',
     }
@@ -266,24 +309,18 @@ export function drawCard(card, run, x, y, w, h, o = {}) {
   // emblem
   const ey = y + 26
   if (info.school) talisman(x + w / 2 - 9, ey, info.school)
+  else if (info.seal) seal(x + w / 2, ey + 14, info.seal)
   else if (info.icon != null) icon(info.icon, x + w / 2, ey + 14)
   else if (info.duo) {
     const [a, b] = info.duo.need.map((s) => SCHOOLS[s])
     talisman(x + w / 2 - 16, ey, a, { w: 15 })
     talisman(x + w / 2 + 1, ey, b, { w: 15 })
   }
-  const sm = o.small
-  g.text(info.en, x + w / 2, y + (sm ? 58 : 60), {
-    f: sm ? 'm' : 'l',
-    c: sel ? C.cream : '#e8e0ff',
-    align: 'center',
-  })
-  g.text(info.kr, x + w / 2, y + (sm ? 71 : 75), { f: sm ? 's' : 'm', c: info.rarity.color, align: 'center' })
-  g.para(info.desc, x + (sm ? 5 : 7), y + (sm ? 84 : 92), w - (sm ? 10 : 14), {
-    f: sm ? 's' : 'm',
-    c: C.cream,
-    lh: sm ? 10 : 12,
-  })
+  g.text(info.en, x + w / 2, y + 60, { f: 'l', c: sel ? C.cream : '#e8e0ff', align: 'center' })
+  g.text(info.kr, x + w / 2, y + 75, { f: 'm', c: info.rarity.color, align: 'center' })
+  const dh = g.para(info.desc, x + 7, y + 92, w - 14, { f: 'm', c: C.cream, lh: 12 })
+  if (info.mod)
+    g.para(info.mod, x + 7, y + 95 + dh, w - 14, { f: 's', c: info.modOn ? C.gold : C.dim, lh: 10 })
   if (info.foot)
     g.text(info.foot, x + w / 2, y + h - 13, { f: 's', c: info.footColor || C.dim, align: 'center' })
   if (o.cost != null) {

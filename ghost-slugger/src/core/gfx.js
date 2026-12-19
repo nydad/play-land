@@ -70,27 +70,51 @@ export function frameOf(key) {
   return frames[key]
 }
 
+// The screen shake offset (the only translation anyone puts on the context). Sprites set their
+// whole transform from it directly: a crowd is hundreds of drawImage calls a frame, and a
+// save/restore pair around each one cost more than the drawing.
+let baseX = 0,
+  baseY = 0
+export function shift(x, y) {
+  baseX = x
+  baseY = y
+  ctx.setTransform(1, 0, 0, 1, x, y)
+}
+// Point the context at a sprite's pivot; false when it is well off the screen (nothing to draw).
+function place(x, y, o, w, h, sc) {
+  const tx = sx_(x) + (o.ox || 0) + baseX,
+    ty = sy_(y) + (o.oy || 0) + baseY
+  const ext = (w > h ? w : h) * sc + 40
+  if (tx < -ext || tx > W + ext || ty < -ext || ty > H + ext) return false
+  const fx = (o.flip ? -1 : 1) * sc,
+    fy = sc * (o.squash || 1)
+  if (o.rot) {
+    const c = Math.cos(o.rot),
+      s = Math.sin(o.rot)
+    ctx.setTransform(c * fx, s * fx, -s * fy, c * fy, tx, ty)
+  } else ctx.setTransform(fx, 0, 0, fy, tx, ty)
+  return true
+}
+const unplace = () => ctx.setTransform(1, 0, 0, 1, baseX, baseY)
+
 // Draw a sprite frame with its pivot (feet) at x,y. Frames baked at ZOOM density draw 1:1
 // under the camera; in screen space every frame draws at its own pixel size.
 export function spr(key, x, y, o = {}) {
   const f = frames[key]
   if (!f) return
   const [sx, sy, w, h, px, py, dens = 1] = f
-  const flip = o.flip ? -1 : 1
   const sc = (o.scale || 1) * (cam ? ZOOM / dens : 1)
   const src = o.sil ? silhouette('sprites', o.sil) : img.sprites
-  if (!src) return
-  ctx.save()
+  if (!src || !place(x, y, o, w, h, sc)) return
+  const a0 = ctx.globalAlpha
   if (o.alpha != null) ctx.globalAlpha = o.alpha
-  ctx.translate(sx_(x) + (o.ox || 0), sy_(y) + (o.oy || 0))
-  if (o.rot) ctx.rotate(o.rot)
-  ctx.scale(flip * sc, sc * (o.squash || 1))
   ctx.drawImage(src, sx, sy, w, h, -px, -py, w, h)
   if (o.flash) {
     ctx.globalAlpha = (o.alpha ?? 1) * o.flash
     ctx.drawImage(silhouette('sprites', o.flashColor || '#ffffff'), sx, sy, w, h, -px, -py, w, h)
   }
-  ctx.restore()
+  ctx.globalAlpha = a0
+  unplace()
 }
 // Sprite with a 1px coloured rim (elites, selection): offsets in screen pixels.
 export function sprRim(key, x, y, color, o = {}) {
@@ -412,4 +436,61 @@ export function para(str, x, y, maxW, o = {}) {
   const lh = o.lh || lineH(o.f || 'm') + 1
   lines.forEach((l, i) => text(l, x, y + i * lh, o))
   return lines.length * lh
+}
+
+// ---------- hue-turned sprite frames (enemy colour variants) ----------
+// A frame copied out of the atlas with its hue turned by deg, made once per frame and hue.
+// Greys and whites stay put (the turn keeps luminance), so masks and outlines read the same.
+const hued = {}
+function huedFrame(key, deg) {
+  const k = key + '|' + deg
+  if (hued[k]) return hued[k]
+  const [sx, sy, w, h] = frames[key]
+  const [c, x] = offscreen(w, h)
+  x.drawImage(img.sprites, sx, sy, w, h, 0, 0, w, h)
+  const d = x.getImageData(0, 0, w, h)
+  const a = (deg * Math.PI) / 180,
+    cs = Math.cos(a),
+    sn = Math.sin(a)
+  const m = [
+    0.213 + cs * 0.787 - sn * 0.213,
+    0.715 - cs * 0.715 - sn * 0.715,
+    0.072 - cs * 0.072 + sn * 0.928,
+    0.213 - cs * 0.213 + sn * 0.143,
+    0.715 + cs * 0.285 + sn * 0.14,
+    0.072 - cs * 0.072 - sn * 0.283,
+    0.213 - cs * 0.213 - sn * 0.787,
+    0.715 - cs * 0.715 + sn * 0.715,
+    0.072 + cs * 0.928 + sn * 0.072,
+  ]
+  const p = d.data
+  for (let i = 0; i < p.length; i += 4) {
+    if (!p[i + 3]) continue
+    const r = p[i],
+      g = p[i + 1],
+      b = p[i + 2]
+    p[i] = r * m[0] + g * m[1] + b * m[2]
+    p[i + 1] = r * m[3] + g * m[4] + b * m[5]
+    p[i + 2] = r * m[6] + g * m[7] + b * m[8]
+  }
+  x.putImageData(d, 0, 0)
+  return (hued[k] = c)
+}
+// spr() with the frame's hue turned; the same options (flash still uses the atlas silhouette)
+export function sprHue(key, x, y, deg, o = {}) {
+  const f = frames[key]
+  if (!f || !img.sprites) return
+  if (!deg || o.sil) return spr(key, x, y, o)
+  const [sx, sy, w, h, px, py, dens = 1] = f
+  const sc = (o.scale || 1) * (cam ? ZOOM / dens : 1)
+  if (!place(x, y, o, w, h, sc)) return
+  const a0 = ctx.globalAlpha
+  if (o.alpha != null) ctx.globalAlpha = o.alpha
+  ctx.drawImage(huedFrame(key, deg), 0, 0, w, h, -px, -py, w, h)
+  if (o.flash) {
+    ctx.globalAlpha = (o.alpha ?? 1) * o.flash
+    ctx.drawImage(silhouette('sprites', o.flashColor || '#ffffff'), sx, sy, w, h, -px, -py, w, h)
+  }
+  ctx.globalAlpha = a0
+  unplace()
 }

@@ -1,9 +1,10 @@
 // The slugger. Frame counts are at 60 fps; attack speed scales them.
-import { clamp, approach } from '../core/util.js'
+import { clamp, approach, bodyW } from '../core/util.js'
 import { blankFrame } from '../core/input.js'
 import { CHARACTERS } from '../data/characters.js'
 import { GRAV } from './world.js'
 import * as procs from './procs.js'
+import { FUNGO, HEAVE, tryItem, release, batItems, dropHeld } from './items.js'
 
 // pose: [startup, active, recovery] frame indices on the character sheet
 export const ATTACKS = {
@@ -91,7 +92,8 @@ export const ATTACKS = {
     smear: { a0: -0.5, a1: 0.6, r: 40, th: 6, z: 34, trail: 1 },
   },
   c2: {
-    pose: [4, 6, 7],
+    // the HOME RUN follows through: the bat rises past the shoulder in the second half of recovery
+    pose: [4, 6, 7, 9],
     start: 2,
     active: 6,
     rec: 18,
@@ -145,7 +147,9 @@ ATTACKS.t4 = {
 }
 // ATTACK next to a body on the floor: bat into the ground. Once per knockdown.
 ATTACKS.pound = {
-  pose: [9, 8, 8],
+  // overhead (9), then the dive-smash frame planted on the floor: its bat lands in front (frame 8
+  // has the bat on the floor behind her)
+  pose: [9, 11, 8],
   start: 5,
   active: 3,
   rec: 14,
@@ -181,6 +185,65 @@ ATTACKS.slide = {
   kind: 'bat',
   slide: true,
 }
+// DANBI's POUND: the bat goes up over her head, then into the floor. Every body lying in reach
+// bounces back up into her string.
+ATTACKS.slam = {
+  pose: [15, 11, 8],
+  start: 8,
+  active: 3,
+  rec: 16,
+  dmg: 15,
+  reach: 44,
+  back: 12,
+  depth: 14,
+  z1: 20,
+  kb: 0,
+  hs: 8,
+  lunge: 26,
+  kind: 'bat',
+  otg: true,
+  bounce: 290,
+  slam: true,
+  smear: { a0: -2.3, a1: 0.9, r: 30, th: 5, z: 44 },
+}
+// TAEJIN's RUN + ATTACK: a leap knees-first that goes through the line and pops the last one up
+ATTACKS.knee = {
+  pose: [10, 10, 8],
+  start: 3,
+  active: 15,
+  rec: 12,
+  dmg: 12,
+  reach: 30,
+  back: 8,
+  depth: 12,
+  z1: 70,
+  kb: 40,
+  stun: 0.4,
+  launch: [160, 250],
+  hs: 6,
+  lunge: 330,
+  hop: 22,
+  kind: 'air',
+  knee: true,
+  smear: { trail: -1 }, // no bat arc: after-images instead
+}
+// TAEJIN's first air ATTACK: a rising swing that holds him up; the second press is the dive
+ATTACKS.airswing = {
+  pose: [10, 9, 10],
+  start: 3,
+  active: 5,
+  rec: 10,
+  dmg: 11,
+  reach: 40,
+  back: 6,
+  depth: 13,
+  launch: [90, 240],
+  hs: 5,
+  kind: 'air',
+  smear: { a0: 1.5, a1: -1.9, r: 26, th: 4, z: 48 },
+}
+ATTACKS.fungo = FUNGO
+ATTACKS.heave = HEAVE
 const SPEED = 92,
   SPEED_Y = 58,
   RUN = 1.85 // run speed over walk speed
@@ -208,7 +271,9 @@ export function makePlayer(w) {
     poise: 0,
     poiseT: 0,
     sheet: ch.sheet,
-    chain: ch.chain || null,
+    moves: ch.moves || {},
+    armor: !!ch.armor,
+    dodgeChain: !!ch.dodgeChain,
     throwBase: ch.throwRow * 4,
     frame: 0,
     walk: 0,
@@ -237,6 +302,7 @@ export function makePlayer(w) {
   }
   p.launch = (dir, kb, vz) => {
     if (p.grab) releaseGrab(w, p, false)
+    dropHeld(w, p)
     // a hit turns you to face it: the knockback always reads as being driven back
     if (dir) p.dir = -Math.sign(dir)
     p.st = 'knock'
@@ -260,6 +326,8 @@ export function makePlayer(w) {
   return p
 }
 
+// a character's own version of a move, or the shared one
+const mv = (p, id) => p.moves[id] ?? id
 const wants = (w, p, k, win = 0.16) => {
   if (w.time - p.buf[k] <= win) {
     p.buf[k] = -9
@@ -281,7 +349,7 @@ export function updatePlayer(w, p, dt) {
   }
   if (p.dodges < b.dodges) {
     p.dodgeCd += dt
-    if (p.dodgeCd >= 0.5) {
+    if (p.dodgeCd >= b.dodgeRefill) {
       p.dodgeCd = 0
       p.dodges++
     }
@@ -325,12 +393,36 @@ export function updatePlayer(w, p, dt) {
       const a = p.atk
       const f = p.t * 60 * as
       const end = a.start + a.active + a.rec
+      // ATTACK still held through the toss: it was a CHARGE all along, and the ball stays in hand
+      if (a.fungo && inp.a && f >= 8 && f < a.start) {
+        p.st = 'charge'
+        p.t = 0
+        p.charge = f / 60
+        p.chargeLvl = 0
+        p.chargeArm = false
+        p.atk = null
+        break
+      }
       if (f < a.start + a.active) p.vx = p.dir * a.lunge * (1 - f / (a.start + a.active))
       else p.vx = approach(p.vx, 0, 600 * dt)
+      // the flying knee leaves the floor on an arc and lands as the active frames end
+      if (a.hop) p.z = f < a.start + a.active ? Math.sin((f / (a.start + a.active)) * Math.PI) * a.hop : 0
+      if (a.knee && f < a.start + a.active && Math.floor(p.t * 60) % 3 === 0)
+        w.addFx({
+          type: 'after',
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          frame: p.sheet + ':10',
+          dir: p.dir,
+          life: 0.16,
+          color: '#5ef0ff',
+        })
       // multi-pass moves (the slide) clear the hit list every `rehit` frames
       if (a.rehit && f >= a.start && f < a.start + a.active) {
         const pass = Math.floor((f - a.start) / a.rehit)
         if (pass !== p.pass) {
+          if (a.volt && p.hitSet.size) w.sfx('zap')
           p.pass = pass
           p.hitSet.clear()
           if (a.slide) w.addFx({ type: 'dust', x: p.x, y: p.y, life: 0.3 })
@@ -347,7 +439,8 @@ export function updatePlayer(w, p, dt) {
         p.frame = a.pose[1]
         if (!p.swung) {
           p.swung = true
-          const sm = a.smear || { a0: -1.6, a1: 1.0, r: 24, th: 3, z: 34 }
+          if (a.kind === 'item') release(w, p, a)
+          const sm = a.heave ? { trail: -1 } : a.smear || { a0: -1.6, a1: 1.0, r: 24, th: 3, z: 34 }
           for (let i = 0; i <= (sm.trail || 0); i++)
             w.addFx({
               type: 'smear',
@@ -363,18 +456,22 @@ export function updatePlayer(w, p, dt) {
             })
         }
         strike(w, p, a)
-      } else p.frame = a.pose[2]
-      const canCancel = f >= a.start + a.active
+        if (a.slam && !p.slammed) slamFloor(w, p, a)
+      } else p.frame = a.pose[3] != null && f > a.start + a.active + a.rec * 0.45 ? a.pose[3] : a.pose[2]
+      // TAEJIN can DODGE out of a swing the moment it lands
+      const canCancel = f >= a.start + a.active || (p.dodgeChain && f >= a.start && p.hitSet.size > 0)
       if (canCancel) {
         if (wants(w, p, 'c', 0.12) && p.dodges > 0) {
+          p.z = 0
           startDodge(w, p)
           break
         }
         if (wants(w, p, 'd', 0.12)) {
+          p.z = 0
           startSpecial(w, p)
           break
         }
-        const nx = p.chain?.[a.next] ?? a.next
+        const nx = a.next && mv(p, a.next)
         if (nx && f >= a.start + a.active + 2 && wants(w, p, 'a', 0.3)) {
           startAttack(w, p, nx)
           break
@@ -385,7 +482,7 @@ export function updatePlayer(w, p, dt) {
         p.t = 0
         p.lastAtk = a
         p.atk = null
-        p.chargeArm = inp.a && (a.kind === 'bat' || a.kind === 'charge') && a !== ATTACKS.up
+        p.chargeArm = inp.a && (a.kind === 'bat' || a.kind === 'charge') && a.pose !== ATTACKS.up.pose
         if (p.chargeArm && w.time - p.buf.a > 0.2) {
           p.st = 'charge'
           p.charge = 0
@@ -396,7 +493,7 @@ export function updatePlayer(w, p, dt) {
       break
     }
     case 'charge': {
-      p.charge += dt * as
+      p.charge += dt * as * b.chargeSpeed
       const lvl = p.charge >= 0.8 ? 2 : p.charge >= 0.32 ? 1 : 0
       if (lvl > p.chargeLvl) {
         p.chargeLvl = lvl
@@ -413,10 +510,14 @@ export function updatePlayer(w, p, dt) {
         })
       }
       if (lvl === 2) p.sweetT += dt
-      p.vx = inp.x * spd * 0.35
-      p.vy = inp.y * SPEED_Y * 0.35
+      // TWISTER at EPIC/LV3: no slowdown while the bat is back
+      const cw = b.mods.has('wind_swing') ? 1 : 0.35
+      p.vx = inp.x * spd * cw
+      p.vy = inp.y * SPEED_Y * b.speed * cw
       if (inp.x) p.dir = inp.x
-      p.frame = 4
+      // shuffling while charged: the bat waggles once per 12 units covered, so the feet don't skate
+      p.walk += (Math.hypot(p.vx, p.vy) * dt) / 12
+      p.frame = p.vx || p.vy ? (Math.floor(p.walk) % 2 ? 5 : 4) : 4
       if (wants(w, p, 'c') && p.dodges > 0) {
         startDodge(w, p)
         break
@@ -429,11 +530,11 @@ export function updatePlayer(w, p, dt) {
         if (lvl === 0) {
           // let go early: that was just the next swing of the string
           const nx = p.lastAtk?.next
-          startAttack(w, p, (nx && (p.chain?.[nx] ?? nx)) || 'j1')
+          startAttack(w, p, (nx && mv(p, nx)) || 'j1')
           p.lastAtk = null
           break
         }
-        const sweet = lvl === 2 && p.sweetT < 0.16
+        const sweet = lvl === 2 && p.sweetT < 0.16 * b.sweetWin
         startAttack(w, p, lvl === 2 ? 'c2' : 'c1')
         p.sweet = sweet
         if (sweet) {
@@ -446,6 +547,7 @@ export function updatePlayer(w, p, dt) {
       break
     }
     case 'jump':
+    case 'airswing':
     case 'airatk': {
       p.vz -= GRAV * dt
       p.z += p.vz * dt
@@ -454,17 +556,37 @@ export function updatePlayer(w, p, dt) {
       if (p.st === 'jump') {
         p.frame = 10
         if (!p.airUsed && wants(w, p, 'a')) {
-          p.st = 'airatk'
-          p.t = 0
-          p.airUsed = true
-          p.hitSet = new Set()
-          w.sfx('swing')
-          if (p.vz > 80) p.vz = 80
+          if (p.moves.air && !p.airSwung) startAirSwing(w, p)
+          else startDive(w, p)
         }
-        if (wants(w, p, 'c', 0.1) && p.dodges > 0) {
+        if (p.st === 'jump' && wants(w, p, 'c', 0.1) && p.dodges > 0) {
           startDodge(w, p)
           break
         }
+      } else if (p.st === 'airswing') {
+        const a = ATTACKS[p.moves.air]
+        const f = p.t * 60 * as
+        p.frame = f < a.start ? a.pose[0] : f < a.start + a.active ? a.pose[1] : a.pose[2]
+        // the swing holds him up for its active frames
+        if (f < a.start + a.active) p.vz = Math.max(p.vz, 20)
+        if (f >= a.start && f < a.start + a.active) {
+          if (!p.swung) {
+            p.swung = true
+            w.addFx({ type: 'smear', x: p.x, y: p.y, dir: p.dir, life: 0.12, ...a.smear, z: p.z + a.smear.z })
+          }
+          const x0 = p.dir > 0 ? p.x - a.back : p.x - a.reach,
+            x1 = p.dir > 0 ? p.x + a.reach : p.x + a.back
+          for (const e of w.enemies) {
+            if (p.hitSet.has(e) || e.dead || e.ally || e.st === 'down') continue
+            if (!w.inBox(e, x0, x1, p.y, a.depth, p.z - 10, p.z + 60)) continue
+            p.hitSet.add(e)
+            w.hit(e, { dmg: a.dmg, kind: 'air', dir: p.dir, launch: a.launch, hs: a.hs, atk: a })
+          }
+          reflectShots(w, p, p.x + p.dir * 16, p.z + 30, 26, a)
+        }
+        // the second press is the dive, as soon as the swing is through
+        if (f >= a.start + a.active && !p.airUsed && wants(w, p, 'a', 0.3)) startDive(w, p)
+        else if (f >= a.start + a.active + a.rec) p.st = 'jump'
       } else {
         const f = p.t * 60 * as
         p.frame = f < 4 ? 10 : 11
@@ -502,9 +624,23 @@ export function updatePlayer(w, p, dt) {
           p.t = 0
         }
         p.airUsed = false
+        p.airSwung = false
       }
       break
     }
+    case 'swing':
+      updateSwing(w, p, dt)
+      break
+    case 'pick':
+      // a quick crouch to scoop it up
+      p.vx = p.vy = 0
+      p.frame = 8
+      if (p.t > 0.14) {
+        p.st = 'idle'
+        // still holding ATTACK: the idle state turns it into a CHARGE
+        p.chargeArm = inp.a
+      }
+      break
     case 'land':
       p.vx = approach(p.vx, 0, 900 * dt)
       p.vy = 0
@@ -513,7 +649,8 @@ export function updatePlayer(w, p, dt) {
       break
     case 'dodge': {
       const dur = 0.24
-      if (p.t < 0.18) p.inv = Math.max(p.inv, 0.02)
+      // AFTERIMAGE at EPIC/LV3: untouchable for the whole of it
+      if (p.t < (b.mods.has('soul_dodge') ? dur : 0.18)) p.inv = Math.max(p.inv, 0.02)
       p.frame = 12
       if (Math.floor(p.t * 60) % 2 === 0)
         w.addFx({
@@ -526,9 +663,17 @@ export function updatePlayer(w, p, dt) {
           life: 0.18,
           color: '#5ef0ff',
         })
+      // TAEJIN: a second DODGE straight out of the first
+      if (p.dodgeChain && p.t > 0.1 && p.dodges > 0 && wants(w, p, 'c', 0.1)) {
+        procs.onDodgeEnd(w)
+        startDodge(w, p)
+        break
+      }
       if (p.t > 0.05 && wants(w, p, 'a', 0.2)) {
         procs.onDodgeEnd(w)
         startAttack(w, p, 'up')
+        // IRON STEP at EPIC/LV3: the rising swing breaks a guard and sends it high
+        if (b.mods.has('iron_dodge')) p.atk = { ...p.atk, breaks: true, launch: [70, 430], hs: 9, dmg: 16 }
         p.vx *= 0.5
         if (b.has.has('kunai')) procs.kunai(w, p)
         break
@@ -619,10 +764,10 @@ export function updatePlayer(w, p, dt) {
       if (p.t > 0.04 && p.t < 0.32) {
         for (const e of w.enemies) {
           if (p.hitSet.has(e) || e.dead) continue
-          if (Math.abs(e.x - p.x) < 44 + e.def.w && Math.abs(e.y - p.y) < 15 && (e.z || 0) < 60) {
+          if (Math.abs(e.x - p.x) < 44 + bodyW(e) && Math.abs(e.y - p.y) < 15 && (e.z || 0) < 60) {
             p.hitSet.add(e)
             // the spin costs HP only when it connects (Final Fight rule), never below 1
-            if (!p.despPaid) {
+            if (!p.despPaid && !w.b.mods.has('fire_special')) {
               p.despPaid = true
               p.hp = Math.max(1, p.hp - 8)
               w.pop(p.x, p.y - 80, '-8', '#ff4a5a')
@@ -664,7 +809,7 @@ export function updatePlayer(w, p, dt) {
 function act(w, p) {
   if (wants(w, p, 'd')) return startSpecial(w, p)
   if (p.running && wants(w, p, 'a')) {
-    startAttack(w, p, 'slide')
+    startAttack(w, p, mv(p, 'slide'))
     w.sfx('dodge')
     return true
   }
@@ -682,7 +827,8 @@ function act(w, p) {
     return true
   }
   if (wants(w, p, 'a')) {
-    startAttack(w, p, groundTarget(w, p) ? 'pound' : 'j1')
+    if (tryItem(w, p, startAttack)) return true
+    startAttack(w, p, groundTarget(w, p) ? mv(p, 'pound') : 'j1')
     return true
   }
   return false
@@ -714,6 +860,19 @@ function startAttack(w, p, id) {
   p.st = 'atk'
   p.t = 0
   p.atk = a
+  // VOLT BAT at EPIC/LV3: the finisher lands three times, and only the last one sends them flying
+  if (a.fin && a.kind === 'bat' && w.b.mods.has('thunder_bat'))
+    p.atk = {
+      ...a,
+      active: Math.max(a.active, 9),
+      rehit: 3,
+      dmg: a.dmg * 0.55,
+      launch: null,
+      kb: 20,
+      stun: 0.3,
+      lastLaunch: a.launch,
+      volt: true,
+    }
   p.pass = -1
   p.running = false
   p.runReq = 0
@@ -724,7 +883,35 @@ function startAttack(w, p, id) {
   p.hitSet = new Set()
   p.shotSet = new Set()
   p.sweet = false
+  p.slammed = false
   return true
+}
+function startAirSwing(w, p) {
+  p.st = 'airswing'
+  p.t = 0
+  p.airSwung = true
+  p.swung = false
+  p.hitSet = new Set()
+  if (p.inp.x) p.dir = p.inp.x
+  w.sfx('swing')
+}
+function startDive(w, p) {
+  p.st = 'airatk'
+  p.t = 0
+  p.airUsed = true
+  p.hitSet = new Set()
+  w.sfx('swing')
+  if (p.vz > 80) p.vz = 80
+}
+// SLAM: the bat meets the floor whether or not anything lies there
+function slamFloor(w, p, a) {
+  p.slammed = true
+  const x = p.x + p.dir * 26
+  w.addFx({ type: 'ring', x, y: p.y, z: 0, life: 0.3, color: '#ffcf3f', r: 26, flat: true })
+  w.addFx({ type: 'dust', x, y: p.y, life: 0.35 })
+  w.kick(p.dir, 3, 7)
+  w.shake = Math.max(w.shake, 3)
+  w.sfx('heavy')
 }
 function startDodge(w, p) {
   const inp = p.inp,
@@ -739,8 +926,9 @@ function startDodge(w, p) {
     dy = inp.y
   if (!dx && !dy) dx = p.dir
   const len = Math.hypot(dx, dy * 0.8)
-  p.vx = (dx / len) * 270 * b.dodgeDist
-  p.vy = (dy / len) * 170 * b.dodgeDist
+  const far = b.dodgeDist * (b.mods.has('soul_dodge') ? 1.5 : 1)
+  p.vx = (dx / len) * 270 * far
+  p.vy = (dy / len) * 170 * far
   if (dx) p.dir = Math.sign(dx)
   p.inv = Math.max(p.inv, 0.02)
   p.atk = null
@@ -755,6 +943,7 @@ function startJump(w, p) {
   p.z = 1
   p.vx = p.inp.x * SPEED * w.b.speed * 1.05
   p.airUsed = false
+  p.airSwung = false
   w.sfx('jump')
   return true
 }
@@ -788,6 +977,8 @@ function startSpecial(w, p) {
 // melee hit check for the current attack frame
 function strike(w, p, a) {
   if (a.kind === 'throw') return
+  // the fungo bat still meets a shot coming in on the contact frame
+  if (a.kind === 'item') return a.fungo && reflectShots(w, p, p.x + p.dir * 24, 34, 30, a)
   const x0 = p.dir > 0 ? p.x - a.back : p.x - a.reach
   const x1 = p.dir > 0 ? p.x + a.reach : p.x + a.back
   for (const e of w.enemies) {
@@ -801,6 +992,8 @@ function strike(w, p, a) {
     const sweet = p.sweet
     const lastPass = a.rehit && p.pass >= Math.floor((a.active - 1) / a.rehit)
     const launch = lastPass && a.lastLaunch ? a.lastLaunch : a.launch
+    // a multi-pass finisher is only a finisher on its last pass
+    const fin = a.fin && (!a.rehit || lastPass)
     w.hit(e, {
       dmg: a.dmg * (sweet ? 1.3 : 1),
       kind: a.kind,
@@ -808,13 +1001,16 @@ function strike(w, p, a) {
       launch: launch ? (sweet ? [launch[0] * 1.25, launch[1]] : launch) : null,
       kb: a.kb,
       stun: a.stun,
-      hs: a.hs + (sweet ? 4 : 0),
-      fin: a.fin,
+      hs: a.volt && !lastPass ? 3 : a.hs + (sweet ? 4 : 0),
+      fin,
       homer: a.homer,
-      breaks: a.breaks,
+      // DIAMOND BAT at EPIC/LV3: every swing goes through a shield
+      breaks: a.breaks || (a.kind === 'bat' && w.b.mods.has('iron_bat')),
+      spark: a.volt ? '#ffe14d' : undefined,
       atk: a,
     })
   }
+  batItems(w, p, x0, x1, a)
   for (const k of w.props) {
     if (k.gone) continue
     if (!k.fly && k.x > x0 - 8 && k.x < x1 + 8 && Math.abs(k.y - p.y) < a.depth + 4) w.batProp(k, p.dir, a)
@@ -848,12 +1044,13 @@ function tryGrab(w, p, dt) {
       !e.dead &&
       !e.def.heavy &&
       !e.def.boss &&
+      (!e.bounty || e.open) &&
       !e.ally &&
       (e.st === 'move' || e.st === 'hurt') &&
       !(e.z > 2) &&
       Math.abs(e.y - p.y) < 7 &&
       (e.x - p.x) * inp.x > 0 &&
-      Math.abs(e.x - p.x) < e.def.w + 13
+      Math.abs(e.x - p.x) < bodyW(e) + 13
   )
   if (!e) {
     p.grabT = 0
@@ -880,7 +1077,8 @@ function updateGrab(w, p, dt) {
     p.st = 'idle'
     return
   }
-  e.x = p.x + p.dir * 17
+  // held out at her hands, clear of her body
+  e.x = p.x + p.dir * 22
   e.y = p.y
   e.z = 0
   g.life -= dt
@@ -892,7 +1090,8 @@ function updateGrab(w, p, dt) {
   if (wants(w, p, 'b')) return throwIt(w, p, -p.dir, true)
   if (wants(w, p, 'a')) {
     if (inp.x === -p.dir) return throwIt(w, p, -p.dir)
-    if (g.knees >= 2 || inp.x === p.dir) return throwIt(w, p, p.dir)
+    if (g.knees >= 2 || inp.x === p.dir)
+      return mv(p, 'throw') === 'swing' ? startSwing(w, p) : throwIt(w, p, p.dir)
     g.knees++
     g.act = 0.18
     w.hit(e, { dmg: 6, kind: 'bat', dir: p.dir, hs: 4, kb: 0, stun: 0.5, noHooks: false })
@@ -909,21 +1108,24 @@ function updateGrab(w, p, dt) {
 export function releaseGrab(w, p, push) {
   const e = p.grab?.e
   p.grab = null
-  if (p.st === 'grab') p.st = 'idle'
+  if (p.st === 'grab' || p.st === 'swing') p.st = 'idle'
+  if (e) e.swung = false
   if (e && !e.dead && e.st === 'grabbed') {
+    e.z = 0
     e.st = 'hurt'
     e.t = 0
     e.stun = 0.25
     e.vx = p.dir * (push ? 120 : 60)
   }
 }
-function throwIt(w, p, dir, suplex = false) {
+function throwIt(w, p, dir, suplex = false, spun = false) {
   const e = p.grab.e
   p.grab = null
   p.st = 'atk'
   p.t = 0
   p.atk = {
-    pose: ['T2', 'T3', 'T3'],
+    // out of the giant swing the arms are already out: straight to the release
+    pose: spun ? ['T3', 'T3', 'T3'] : ['T2', 'T3', 'T3'],
     start: 4,
     active: 2,
     rec: 14,
@@ -939,14 +1141,72 @@ function throwIt(w, p, dir, suplex = false) {
   p.dir = dir
   e.st = 'hurt'
   w.hit(e, {
-    dmg: suplex ? 22 : 16,
+    dmg: suplex ? 22 : spun ? 20 : 16,
     kind: 'throw',
     dir,
-    launch: suplex ? [160, 330] : [360, 170],
+    launch: suplex ? [160, 330] : spun ? [440, 190] : [360, 170],
     hs: 7,
     noHooks: true,
   })
   if (e.st === 'air') e.fly = { by: 'throw', hits: new Set([e]), power: 22, owner: 'p' }
   w.sfx('heavy')
   w.shake = Math.max(w.shake, 4)
+}
+// DANBI's GIANT SWING: two turns with the foe held out at arm's length, everyone it passes is
+// knocked flying, then it goes where she faces at the end.
+const SWING_T = 0.8,
+  SWING_R = 28
+function startSwing(w, p) {
+  const g = p.grab
+  p.st = 'swing'
+  p.t = 0
+  p.hitSet = new Set([g.e])
+  g.dir0 = p.dir
+  g.e.swung = true
+  w.sfx('bigswing')
+}
+function updateSwing(w, p, dt) {
+  const g = p.grab
+  const e = g?.e
+  p.vx = p.vy = 0
+  if (!e || e.dead || e.st !== 'grabbed') {
+    if (e) e.swung = false
+    p.grab = null
+    p.st = 'idle'
+    return
+  }
+  const k = Math.min(1, p.t / SWING_T)
+  // easing in: the first half turn is a heave, then it whirls
+  const ang = (k * k * 0.35 + k * 0.65) * Math.PI * 4
+  const cx = Math.cos(ang) * g.dir0,
+    sy = Math.sin(ang)
+  e.x = clamp(p.x + cx * SWING_R, w.left, w.right)
+  e.y = clamp(p.y + sy * 9, w.floor[0], w.floor[1])
+  e.z = 10 + Math.abs(cx) * 6
+  e.dir = -Math.sign(cx) || e.dir
+  // she faces the foe all the way round: the sprite flips each half turn
+  if (Math.abs(cx) > 0.25) p.dir = Math.sign(cx)
+  p.frame = 'T3'
+  const half = Math.floor((ang / Math.PI) * 2)
+  if (half !== g.half) {
+    g.half = half
+    if (half % 2) {
+      w.sfx('swing')
+      // the floor ring sells the turn
+      w.addFx({ type: 'ring', x: p.x, y: p.y, z: 0, life: 0.2, color: '#fff6e0', r: SWING_R + 6, flat: true })
+    }
+  }
+  for (const o of w.enemies) {
+    if (o === e || o.dead || o.ally || p.hitSet.has(o) || o.st === 'enter') continue
+    if (Math.abs(o.x - e.x) < bodyW(o) + 14 && Math.abs(o.y - e.y) < 13 && (o.z || 0) < 40) {
+      p.hitSet.add(o)
+      const d = Math.sign(o.x - p.x) || 1
+      w.hit(o, { dmg: 12, kind: 'throw', dir: d, launch: [250, 210], hs: 6, breaks: true })
+    }
+  }
+  if (k < 1) return
+  // let go: the foe flies on where she faces
+  e.swung = false
+  p.dir = g.dir0
+  throwIt(w, p, p.dir, false, true)
 }

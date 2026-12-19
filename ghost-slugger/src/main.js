@@ -5,7 +5,7 @@ import { Input } from './core/input.js'
 import { Chip } from './core/audio.js'
 import { attachTouch } from './core/touch.js'
 import { Game, STEP } from './game.js'
-import { Title } from './scenes/title.js'
+import { Title, Boot, drawBoot } from './scenes/title.js'
 import { Fight } from './scenes/fight.js'
 import { Bot } from './sim/bot.js'
 import { Run } from './sim/run.js'
@@ -33,6 +33,7 @@ window.__gs = {
   Run,
   flow,
   scenes: {
+    Boot,
     Title,
     Select,
     StageIntro,
@@ -55,19 +56,60 @@ window.__gs = {
 }
 attachTouch(game, canvas, wrap)
 
-// fit the 480x270 canvas to the window; integer scale when it is close enough
+// Fit the 480x270 canvas to the window, at a whole scale when it is close enough. When a game
+// pixel is a whole number of device pixels the canvas shows as it is, nearest-neighbour. At any
+// other scale (1280x720 is 2.67x) the picture goes through 'sharp bilinear' onto #out: blown up
+// nearest to the largest whole multiple that fits, then smoothed up the last fraction, so every
+// game pixel is the same width (no 2/3/2/3 px beat) and an edge is soft by one device pixel at
+// most. The CRT lines get one dark half-row per game pixel (--px) and only at whole device
+// scales; otherwise they would beat against the picture, so they stay off.
+const out = document.getElementById('out')
+const outCtx = out?.getContext('2d', { alpha: false })
+const mid = document.createElement('canvas')
+const midCtx = mid.getContext('2d', { alpha: false })
+let sharpOn = false
 function fit() {
   const vw = window.innerWidth,
     vh = window.innerHeight
   let s = Math.min(vw / W, vh / H)
   const si = Math.floor(s)
   if (si >= 2 && s - si < 0.35) s = si
-  canvas.style.width = Math.floor(W * s) + 'px'
-  canvas.style.height = Math.floor(H * s) + 'px'
+  const cw = Math.floor(W * s),
+    ch = Math.floor(H * s)
+  canvas.style.width = cw + 'px'
+  canvas.style.height = ch + 'px'
+  const px = ch / H
+  const dpr = window.devicePixelRatio || 1
+  const dev = px * dpr
+  const whole = Math.abs(dev - Math.round(dev)) < 0.01
+  wrap.style.setProperty('--px', px + 'px')
+  wrap.classList.toggle('nolines', !whole || dev < 2)
+  sharpOn = !!outCtx && !whole
+  if (out) out.style.display = sharpOn ? 'block' : 'none'
+  if (!sharpOn) return
+  out.width = Math.round(cw * dpr)
+  out.height = Math.round(ch * dpr)
+  out.style.width = cw + 'px'
+  out.style.height = ch + 'px'
+  const k = Math.max(1, Math.floor(dev))
+  mid.width = W * k
+  mid.height = H * k
+  midCtx.imageSmoothingEnabled = false
+  outCtx.imageSmoothingEnabled = true
+  outCtx.imageSmoothingQuality = 'low' // plain bilinear: the blur stays within one device pixel
+  present()
+}
+function present() {
+  if (!sharpOn) return
+  midCtx.drawImage(canvas, 0, 0, mid.width, mid.height)
+  outCtx.drawImage(mid, 0, 0, out.width, out.height)
 }
 window.addEventListener('resize', fit)
-fit()
-game.applyCrt = () => wrap.classList.toggle('crt', !!game.save.settings.crt)
+window.addEventListener('orientationchange', fit)
+game.applyCrt = () => {
+  wrap.classList.toggle('crt', !!game.save.settings.crt)
+  fit()
+}
 game.applyCrt()
 game.toggleFullscreen = () => {
   const d = document
@@ -90,27 +132,45 @@ window.addEventListener('blur', () => {
 })
 
 // ---------- loading ----------
+// The logo and the small font come first, so the boot screen can show the whole logo charging up
+// with the progress. The rest of the title's needs follow; stage art streams in behind the title.
 const names = Object.keys(ASSETS)
-let loaded = 0
-function drawLoading() {
-  g.rect(0, 0, W, H, '#05040e')
-  const k = names.length ? loaded / names.length : 1
-  if (g.img.logo_s) g.image('logo_s', W / 2 - 53, H / 2 - 50)
-  g.rect(W / 2 - 60, H / 2, 120, 4, '#2a1c48')
-  g.rect(W / 2 - 60, H / 2, Math.round(120 * k), 4, '#ff4a5a')
-}
-drawLoading()
-// fonts, sprites and the title art first; stage backgrounds stream in behind the title
-const first = names.filter((n) => /^(font_|sprites|logo|poster|nightmap|face_)/.test(n))
+const first = names.filter((n) => /^(font_|sprites|logo|poster|nightmap|face_|name_|warning)/.test(n))
 const later = names.filter((n) => !first.includes(n))
+let loaded = 0
+const progress = () => (first.length ? Math.min(1, loaded / first.length) : 1)
+function drawLoading() {
+  if (game.scene) return
+  drawBoot(game, progress())
+  present()
+}
 const load = (n) =>
   g.loadImage(n, ASSETS[n]).then(() => {
-    loaded++
-    if (!game.scene) drawLoading()
+    if (first.includes(n)) loaded++
+    drawLoading()
   })
-// the small logo is a few hundred bytes: get it on screen before everything else
-;(ASSETS.logo_s ? load('logo_s').catch(() => {}) : Promise.resolve())
-  .then(() => Promise.all(first.filter((n) => n !== 'logo_s').map(load)))
+// the first real key press or tap: start the sound inside the gesture itself (iOS wants that),
+// and on a phone take the whole screen
+const gesture = (e) => {
+  chip.ensure()
+  game.gesture = true
+  if (e.pointerType === 'touch' && !document.fullscreenElement && wrap.requestFullscreen)
+    wrap.requestFullscreen().then(
+      () => screen.orientation?.lock?.('landscape').catch(() => {}),
+      () => {}
+    )
+  window.removeEventListener('keydown', gesture, true)
+  window.removeEventListener('pointerdown', gesture, true)
+}
+window.addEventListener('keydown', gesture, true)
+window.addEventListener('pointerdown', gesture, true)
+const boot = ['logo', 'font_s'].filter((n) => ASSETS[n])
+Promise.all(boot.map((n) => load(n).catch(() => {})))
+  .then(() => {
+    document.getElementById('boot')?.remove()
+    drawLoading()
+    return Promise.all(first.filter((n) => !boot.includes(n)).map(load))
+  })
   .then(() => {
     start()
     // a few at a time, so the first stage arrives first
@@ -124,13 +184,15 @@ const load = (n) =>
     for (let k = 0; k < 4; k++) next()
   })
   .catch((err) => {
+    document.getElementById('boot')?.remove()
     g.rect(0, 0, W, H, '#05040e')
     g.ctx.fillStyle = '#ff4a5a'
     g.ctx.fillText('LOAD ERROR: ' + err.message, 10, 20)
   })
 
 function start() {
-  game.go(new Title())
+  // the PRESS START gate: a page that has not been touched yet cannot make sound
+  game.go(new Boot())
   let last = performance.now()
   let acc = 0
   function frame(now) {
@@ -151,6 +213,7 @@ function start() {
     if (n >= 5 * steps) acc = 0
     game.updatePad?.()
     game.draw()
+    present()
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)

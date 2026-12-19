@@ -4,7 +4,7 @@
 
 원화를 게임 그림으로 굽는 과정은 `scripts/art.mjs`에 있습니다. 스테이지 배경과 화면용 정지 그림은 `src/data/stages.js`의 STAGES, SCREEN_PLATES와 이벤트 배경에 들어 있는 것만 굽고, 2x2 시트도 쓰는 칸만 굽습니다. 굽는 단계에서 고친 것도 거기 있습니다. 구미호, 두억시니 방망이, 장승 치마, 태진 메치기 소매의 색, 배경의 가짜 글씨와 상표 지우기, 6스테이지 붉은 색보정, 초상화 여덟 장의 공통 팔레트입니다. portraits.png의 세 번째 칸은 쓰지 않습니다.
 
-더는 쓰지 않는 원화(3.0 컷신 story1-3, 고속도로 추격 highway와 bikes, 해적선 harbor)는 `assets/legacy/`로 옮겼습니다. 굽는 경로에 다시 넣지 않습니다.
+3.0 시절 원화는 `assets/legacy/`에 있습니다. 컷신 story3, 고속도로 추격 highway와 bikes, 해적선 harbor는 더는 쓰지 않습니다. 컷신 story1과 story2는 `scripts/story.mjs`가 이 게임에 맞는 칸만 잘라 `assets/gen/story_*.png`로 굽습니다(자정의 라디오, 단비와 귀신 공, 야구장 위의 귀문, 붉은 달 아래 흑범, 달로 날아가는 홈런). 데모 화면의 이야기, 마지막 STAGE 카드와 보스 경고 화면, 엔딩이 이 그림을 씁니다. 빠진 3.0 인물이 든 칸은 굽지 않고, 어떤 칸도 원본보다 키우지 않습니다. `npm run art`와 따로 `node scripts/story.mjs`로 돌립니다.
 
 ## [poster.png](../assets/poster.png)
 

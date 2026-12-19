@@ -1,5 +1,7 @@
 // Charm effects and the shared special-move effects. Called from world/player.
-import { clamp } from '../core/util.js'
+import { clamp, bodyW } from '../core/util.js'
+import { openUp } from './bounty.js'
+import { pitchBack } from './bonus.js'
 
 const has = (w, k) => w.b.has.has(k)
 const val = (w, k) => w.b.v[k] || 0
@@ -16,7 +18,7 @@ export function explode(w, x, y, r, dmg, color = '#ff6a3d', o = {}) {
   w.shake = Math.max(w.shake, 4)
   for (const e of w.enemies) {
     if (e.dead || o.skip === e) continue
-    if (Math.abs(e.x - x) < r + e.def.w && Math.abs(e.y - y) < r * 0.45 + 6 && (e.z || 0) < r + 20) {
+    if (Math.abs(e.x - x) < r + bodyW(e) && Math.abs(e.y - y) < r * 0.45 + 6 && (e.z || 0) < r + 20) {
       const d = Math.sign(e.x - x) || 1
       w.hit(e, { dmg, kind: 'proc', proc: true, dir: d, launch: o.launch ?? [120, 160], color })
       if (o.burn) burn(w, e, o.burn)
@@ -29,7 +31,7 @@ export function bolt(w, x, y, dmg) {
   w.sfx('zap')
   for (const e of w.enemies) {
     if (e.dead) continue
-    if (Math.abs(e.x - x) < 16 + e.def.w && Math.abs(e.y - y) < 12) {
+    if (Math.abs(e.x - x) < 16 + bodyW(e) && Math.abs(e.y - y) < 12) {
       w.hit(e, {
         dmg,
         kind: 'proc',
@@ -161,8 +163,8 @@ export function roomStart(w) {
   const p = w.player
   if (!p) return
   if (has(w, 'mask')) p.sp = Math.min(300, p.sp + 50)
-  const sp = w.run.meta?.spirit || 0
-  if (sp) p.sp = Math.min(300, p.sp + sp * 30)
+  const sp = (w.run.meta?.spirit || 0) * 30 + w.b.roomSp
+  if (sp) p.sp = Math.min(300, p.sp + sp)
 }
 export function tick(w, dt) {
   const burnTick = (e) => {
@@ -269,7 +271,7 @@ export function dodgeTick(w, p) {
   if (has(w, 'thunder_dodge')) {
     for (const e of w.enemies) {
       if (e.dead || p.flashSet?.has(e)) continue
-      if (Math.abs(e.x - p.x) < e.def.w + 10 && Math.abs(e.y - p.y) < 12) {
+      if (Math.abs(e.x - p.x) < bodyW(e) + 10 && Math.abs(e.y - p.y) < 12) {
         p.flashSet.add(e)
         w.addFx({ type: 'bolt', x: e.x, y: e.y, life: 0.2, color: '#ffe14d', sky: true })
         w.hit(e, {
@@ -289,6 +291,7 @@ export function perfectDodge(w, src) {
   const p = w.player
   p.perfected = true
   w.stats.perfect++
+  if (w.run.count('dodge') >= 40) w.run.feat('matador')
   w.slow = 0.75
   p.critNext = true
   w.spirit(25)
@@ -298,6 +301,7 @@ export function perfectDodge(w, src) {
   w.addFx({ type: 'ring', x: p.x, y: p.y, z: 30, life: 0.4, color: '#5ef0ff', r: 30 })
   p.dodges = Math.min(w.b.dodges, p.dodges + 1)
   // bosses: a just dodge chips their poise; on a rush it leaves them wide open
+  if (src?.bounty && src.sig?.rush && !src.dead) openUp(w, src)
   if (src?.def?.boss && !src.dead) {
     if (src.mv?.rush) src.forceStagger = true
     else src.poise = (src.poise || 0) + src.poiseMax * 0.3
@@ -309,7 +313,7 @@ export function dropWave(w, p) {
   w.shake = Math.max(w.shake, 3)
   for (const e of w.enemies) {
     if (e.dead || p.hitSet?.has(e)) continue
-    if (Math.abs(e.x - p.x) < r + e.def.w && Math.abs(e.y - p.y) < 13 && (e.z || 0) < 10)
+    if (Math.abs(e.x - p.x) < r + bodyW(e) && Math.abs(e.y - p.y) < 13 && (e.z || 0) < 10)
       w.hit(e, {
         dmg: 8,
         kind: 'air',
@@ -317,6 +321,7 @@ export function dropWave(w, p) {
         launch: [50, 170],
         hs: 3,
         noHooks: true,
+        drop: true,
       })
   }
 }
@@ -382,9 +387,34 @@ export function fireRing(w, p) {
 }
 // bat meets projectile
 export function reflect(w, s, p, perfect, a) {
+  if (s.pitch) return pitchBack(w, s, p)
+  if (perfect && w.run.count('justhit') >= 25) w.run.feat('backatyou')
   s.owner = 'p'
   s.hits = new Set()
   const dir = p.dir
+  if (s.kind === 'lob') {
+    // a STOKER's briquette batted out of the air is a line drive like your own
+    if (s.slam) s.slam.gone = true
+    Object.assign(s, {
+      kind: 'coal',
+      item: true,
+      grav: 0,
+      vz: 0,
+      z: 30,
+      vy: 0,
+      vx: dir * 430,
+      pierce: 0,
+      dmg: 18,
+      life: 0.6,
+    })
+    w.stats.reflect++
+    w.addCombo()
+    w.hitstop = Math.max(w.hitstop, 5)
+    w.sfx('crack')
+    w.addFx({ type: 'spark', x: s.x, y: s.y, z: s.z, life: 0.2, color: '#ffffff', size: 12, dir })
+    if (perfect) w.pop(s.x, s.y - 50, 'JUST HIT', '#ffe14d')
+    return
+  }
   const boost = (perfect ? 2.2 : 1.6) * w.b.reflectMul
   s.vx = dir * Math.max(240, Math.abs(s.vx) * (perfect ? 2.4 : 1.7))
   // aim at the shooter if it is roughly in line, else straight
@@ -437,6 +467,7 @@ export function flyHit(w, flyer, victim) {
   w.shake = Math.max(w.shake, 4)
   const n = flyer.fly.hits.size - 1
   flyer.fly.count = n
+  if (n >= 5) w.run.feat('grandslam')
   if (n >= 2) {
     w.stats.strike++
     const call = n >= 4 ? 'GRAND SLAM!!' : n >= 3 ? 'TRIPLE!' : 'DOUBLE!'

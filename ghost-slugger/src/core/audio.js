@@ -450,3 +450,114 @@ const SFX = {
     c.noise(d, t, 1.2, 0.25, { filter: 'bandpass', f: 1500, q: 0.4 })
   },
 }
+
+// Sounds for floor items, stage gimmicks and the newer enemies.
+Object.assign(SFX, {
+  ping(c, t, o, d) {
+    // struck iron: a bright ring over the crack
+    c.tone(d, t, 2350, 0.22, 0.16, { type: 'tri', slide: 2100 })
+    c.tone(d, t, 3520, 0.12, 0.07, { duty: 0.125 })
+    c.noise(d, t, 0.1, 0.25, { metal: 1, filter: 'highpass', f: 3000, rate: 1.8 })
+  },
+  clang(c, t, o, d) {
+    c.noise(d, t, 0.3, 0.45, { metal: 1, filter: 'bandpass', f: 900, q: 2, rate: 0.7 })
+    c.tone(d, t, 330, 0.25, 0.2, { duty: 0.125, slide: 300 })
+  },
+  horn(c, t, o, d) {
+    // two-tone train horn, a little out of tune
+    c.tone(d, t, 311, 0.75, 0.16, { type: 'saw', vib: 5 })
+    c.tone(d, t, 392, 0.75, 0.12, { type: 'saw', vib: 5 })
+  },
+  chime(c, t, o, d) {
+    ;[0, -4, -7].forEach((s, i) =>
+      c.tone(d, t + i * 0.16, 1046 * Math.pow(2, s / 12), 0.22, 0.13, { type: 'tri' })
+    )
+  },
+  rumble(c, t, o, d) {
+    c.noise(d, t, 0.6, 0.5, { f: 500, fTo: 120 })
+    c.tone(d, t, 48, 0.6, 0.4, { type: 'sine', slide: 40 })
+  },
+  boom(c, t, o, d) {
+    // a shaman drum
+    c.tone(d, t, 92, 0.5, 0.8, { type: 'sine', slide: 46 })
+    c.noise(d, t, 0.12, 0.5, { f: 1200, fTo: 200 })
+    c.tone(d, t + 0.02, 140, 0.18, 0.3, { type: 'tri', slide: 70 })
+  },
+  gust(c, t, o, d) {
+    c.noise(d, t, 1.1, 0.3, { filter: 'bandpass', f: 380, fTo: 1500, q: 0.7 })
+  },
+  count(c, t, o, d) {
+    c.tone(d, t, 988, 0.07, 0.12, { duty: 0.5 })
+  },
+  grab(c, t, o, d) {
+    c.tone(d, t, 260, 0.12, 0.25, { duty: 0.25, slide: 140 })
+    c.noise(d, t, 0.08, 0.3, { f: 1400, fTo: 300 })
+  },
+  crackle(c, t, o, d) {
+    // static gathering on a rooftop before the strike
+    for (let i = 0; i < 6; i++)
+      c.noise(d, t + i * 0.13, 0.05, 0.12 + i * 0.03, { filter: 'highpass', f: 2500 + i * 300 })
+  },
+  thunder(c, t, o, d) {
+    c.noise(d, t, 0.08, 0.7, { filter: 'highpass', f: 2000 })
+    c.noise(d, t + 0.03, 1.2, 0.55, { f: 900, fTo: 90 })
+    c.tone(d, t, 55, 0.9, 0.35, { type: 'sine', slide: 38 })
+  },
+})
+
+// Sounds for the cabinet's front: the stage card stinger and the ending.
+Object.assign(SFX, {
+  stinger(c, t, o, d) {
+    // the stage card: two short hits and a held chord over a kick and a crash; the last stage
+    // goes minor and a fourth lower
+    const r = o.final ? 196 : 262
+    const iv = o.final ? [0, 3, 7, 12] : [0, 4, 7, 12]
+    const at = [0, 0.14, 0.32]
+    at.forEach((dt, i) => {
+      const len = i < 2 ? 0.1 : 1.1
+      for (const s of iv.slice(0, i < 2 ? 2 : 4))
+        c.tone(d, t + dt, r * Math.pow(2, s / 12), len, i < 2 ? 0.1 : 0.09, {
+          duty: s ? 0.25 : 0.5,
+          decay: i < 2 ? 0 : 0.5,
+          sustain: 0.55,
+          vib: i < 2 ? 0 : 5,
+        })
+      c.tone(d, t + dt, r / 2, len * 0.9, 0.35, { type: 'tri', release: 0.05 })
+    })
+    c.tone(d, t + 0.32, 140, 0.14, 0.55, { type: 'sine', slide: 42 })
+    c.noise(d, t + 0.32, 0.9, 0.18, { f: 5200, filter: 'highpass' })
+    if (o.final) c.tone(d, t + 0.32, r / 4, 1.1, 0.25, { type: 'saw', slide: r / 4.4, release: 0.2 })
+  },
+  seg(c, t, o, d) {
+    // an alarm clock digit lighting up
+    c.tone(d, t, 1975, 0.035, 0.09, { duty: 0.5, release: 0.01 })
+  },
+  gong(c, t, o, d) {
+    // the final card and THE END: a low struck bell
+    c.tone(d, t, 98, 2.2, 0.35, { type: 'sine', decay: 0.6, sustain: 0.3, release: 0.6 })
+    c.tone(d, t, 196 * 1.01, 1.6, 0.12, { type: 'tri', decay: 0.4, sustain: 0.25, release: 0.5 })
+    c.tone(d, t, 294 * 1.02, 1.1, 0.06, { duty: 0.125, decay: 0.3, sustain: 0.2, release: 0.4 })
+    c.noise(d, t, 0.25, 0.25, { f: 900, fTo: 200 })
+  },
+})
+
+// The cabinet waking up, and the bed under the stage card so its four seconds are never silent.
+Object.assign(SFX, {
+  poweron(c, t, o, d) {
+    // the tube's thump and the rising whine of the flyback
+    c.tone(d, t, 58, 0.22, 0.5, { type: 'sine', slide: 34 })
+    c.noise(d, t, 0.14, 0.3, { f: 3200, fTo: 260 })
+    c.tone(d, t + 0.03, 2600, 0.28, 0.025, { type: 'sine', slide: 5600, release: 0.08 })
+  },
+  cardbed(c, t, o, d) {
+    // one beat of the bed under the stage card, played every half second until the card ends
+    // (so a skipped card goes quiet at once): a throb of low drone, the alarm clock's tick or
+    // tock with a thump on the tock, and on the last beat a short rise into the map
+    const r = o.final ? 98 : 131
+    c.tone(d, t, r, 0.52, 0.2, { type: 'tri', attack: 0.03, decay: 0.2, sustain: 0.6, release: 0.06 })
+    c.tone(d, t, r * 1.5, 0.5, 0.03, { duty: 0.125, attack: 0.05, release: 0.08, vib: 4 })
+    c.tone(d, t, o.i % 2 ? 1568 : 2093, 0.025, 0.06, { duty: 0.5, release: 0.01 })
+    if (o.i % 2) c.tone(d, t, 72, 0.12, 0.3, { type: 'sine', slide: 45 })
+    if (o.out) c.tone(d, t + 0.05, r * 2, 0.4, 0.06, { duty: 0.25, slide: r * 8, release: 0.05 })
+  },
+})

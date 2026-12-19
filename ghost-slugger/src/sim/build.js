@@ -1,5 +1,6 @@
 // Folds a run's character, charms, duos, relics and dojo upgrades into flat stats.
-import { charmById, charmValue, duoById, DUOS } from '../data/charms.js'
+import { charmById, charmValue, duoById, DUOS, modOn } from '../data/charms.js'
+import { boonById } from '../data/boons.js'
 import { CHARACTERS } from '../data/characters.js'
 import { UPGRADES } from '../data/upgrades.js'
 
@@ -21,6 +22,8 @@ export function computeBuild(run) {
     spiritGain: 1,
     dodges: 1,
     dodgeDist: 1,
+    dodgeRefill: 0.5, // seconds per DODGE back
+    dodgeRefillMul: 1,
     perfectWin: 1,
     coinMul: 1,
     scoreMul: 1,
@@ -28,8 +31,19 @@ export function computeBuild(run) {
     reflectMul: 1,
     healMul: 1,
     wave: 1,
+    // MINOR boons (data/boons.js)
+    comboTime: 0, // seconds on top of the 2.4 s combo clock
+    juggleCap: 0, // juggle hits on top of five
+    pickReach: 1,
+    itemUses: 0,
+    itemMul: 1,
+    roomSp: 0,
+    sweetWin: 1,
+    chargeSpeed: 1,
+    poundMul: 1,
     v: {}, // id -> value
     has: new Set(),
+    mods: new Set(), // charms whose move change is on (EPIC or LV3)
     schools: new Set(),
   }
   for (const c of run.charms) {
@@ -38,7 +52,9 @@ export function computeBuild(run) {
     s.has.add(c.id)
     s.schools.add(def.school)
     s.v[c.id] = charmValue(c)
+    if (modOn(c)) s.mods.add(c.id)
   }
+  for (const [id, n] of Object.entries(run.boons || {})) boonById[id]?.apply(s, n)
   for (const d of run.duos || []) s.has.add(d)
   for (const r of run.relics) s.has.add(r)
   const v = s.v,
@@ -86,6 +102,7 @@ export function computeBuild(run) {
     if (lv && u.apply) u.apply(s, lv)
   }
   ch.apply?.(s)
+  s.dodgeRefill *= s.dodgeRefillMul
   s.maxHp -= run.maxHpPenalty || 0
   s.maxHp = Math.max(30, Math.round(s.maxHp))
   return s

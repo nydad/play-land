@@ -3,17 +3,19 @@ import { Rng, clamp } from '../core/util.js'
 import { STAGES } from '../data/stages.js'
 import { CHARMS, DUOS, SCHOOL_IDS, charmById } from '../data/charms.js'
 import { RELICS, relicById } from '../data/relics.js'
+import { BOONS, boonById } from '../data/boons.js'
 import { CHARACTERS } from '../data/characters.js'
-import { AFFIXES } from '../data/enemies.js'
+import { AFFIXES, ENEMIES } from '../data/enemies.js'
 import { computeBuild, availableDuos } from './build.js'
+import { featById, lockedIds, earnedIds, profile } from '../data/feats.js'
 
 export const GATES = [
   null,
-  { en: 'THICK SKIN', desc: '적 체력 +15%' },
+  { en: 'THICK SKIN', desc: '적 HP +15%' },
   { en: 'INFLATION', desc: '상점 가격 +25%' },
   { en: 'COLD RICE', desc: '회복량 -30%' },
   { en: 'QUICK HANDS', desc: '적 공격 예고가 짧아진다' },
-  { en: 'BIG BOSS', desc: '보스 체력 +20%' },
+  { en: 'BIG BOSS', desc: '보스 HP +20%' },
   { en: 'ELITE NIGHT', desc: 'ELITE가 더 자주, 더 세게 나온다' },
   { en: 'GLASS JAW', desc: '받는 피해 +20%' },
   { en: 'MOB RULES', desc: '동시에 덤비는 적 +1' },
@@ -30,6 +32,18 @@ export const NODE = {
   event: { en: '???', color: '#c47bff' },
   bonus: { en: 'BONUS', color: '#5ef0ff' },
   boss: { en: 'BOSS', color: '#ff4a5a' },
+}
+// BONUS rooms take turns: the night's first is one of them, the second the other
+export const BONUS = {
+  derby: { en: 'HOME RUN DERBY', desc: '25초 동안 오는 대로 친다.' },
+  cage: { en: 'BATTING CAGE', desc: '날아오는 공을 표적판에 꽂는다.' },
+}
+// FIGHT room modifiers, rolled on some FIGHT nodes from STAGE 2. Each pays when its condition holds.
+export const MODS = {
+  horde: { en: 'HORDE', color: '#ff8a3d', desc: '떼로 온다. 대신 무르다.' },
+  siege: { en: 'SIEGE', color: '#ffcf3f', desc: '포장마차를 지킨다.' },
+  blackout: { en: 'BLACKOUT', color: '#8a80b0', desc: '정전이라 가까운 데만 보인다.' },
+  timed: { en: 'TIME ATTACK', color: '#5ef0ff', desc: '제한 시간 안에 끝내면 보너스.' },
 }
 
 export class Run {
@@ -52,17 +66,31 @@ export class Run {
     this.charms = []
     this.duos = []
     this.relics = []
+    this.boons = {} // MINOR boon id -> stacks
     this.rerolls = 1 + (this.meta.luck || 0)
     this.hurtMul = this.gate >= 7 ? 1.2 : 1
-    this.lives = this.baseLives()
+    // DOJO EXTRA LIFE rides on the first credit only
+    this.lives = this.baseLives() + (this.meta.life || 0)
     this.extendAt = 0
     this.extends = 0
+    this.extScore = 0 // this credit's points without the GATE bonus: EXTEND reads these
+    this.eliteWins = 0 // every other ELITE pays a treasure (reward.js)
     this.time = 0 // seconds played
     this.bossTimes = []
     this.perfects = 0
     this.homers = 0
     this.roomsCleared = 0
     this.bonusDone = false
+    this.bonusN = 0 // BONUS nodes planned so far
+    this.bonusPlayed = 0 // and walked into
+    // feats (data/feats.js): what this profile has not opened yet stays out of the pools; a
+    // daily run is the same for everyone, so it has the lot
+    this.locked = o.locked ?? (this.daily ? [] : lockedIds())
+    this.known = o.known ?? earnedIds()
+    this.gotFeats = [] // earned this run, merged into the profile between rooms (save.js)
+    this.tally = {} // per-run counters the feats read
+    this.cards = [0, 0, 0, 0, 0] // BASEBALL CARDS #1-#5 held this credit
+    this.ranks = [] // room ranks this stage
     this.log = []
     const ch = CHARACTERS[this.char]
     if (ch.start?.charm) this.charms.push({ id: ch.start.charm, r: 0, lv: 1 })
@@ -80,21 +108,46 @@ export class Run {
   }
   // ---------- arcade ----------
   nextExtend() {
+    // rare, as in the cabinets: a strong credit with the StageClear tallies scores ~1M by dawn,
+    // which is 2 EXTENDs, not 6 (BALANCE.md)
     const star = this.relics.includes('star')
-    const steps = star ? [40000, 130000] : [60000, 180000]
-    const every = star ? 200000 : 250000
+    const steps = star ? [110000, 380000] : [150000, 500000]
+    const every = star ? 750000 : 1000000
     const n = this.extends
     this.extendAt = n < steps.length ? steps[n] : steps[steps.length - 1] + every * (n - steps.length + 1)
   }
   addScore(n) {
     const gateMul = 1 + this.gate * 0.1
     this.score += Math.round(n * gateMul)
-    while (this.score >= this.extendAt) {
+    // EXTEND counts the points before the GATE bonus: the bonus is for the table, not for lives
+    this.extScore = (this.extScore || 0) + n
+    if (this.score >= 300000) this.feat('score300')
+    if (this.score >= 1000000) this.feat('million')
+    while (this.extScore >= this.extendAt) {
       this.extends++
+      this.extendsTotal = (this.extendsTotal || 0) + 1
       this.lives++
       this.nextExtend()
       this.onExtend?.()
     }
+  }
+  // ---------- feats ----------
+  // true the first time this profile earns it; what it unlocks joins this run's pools at once
+  feat(id) {
+    if (!featById[id] || this.known.includes(id) || this.gotFeats.includes(id)) return false
+    this.gotFeats.push(id)
+    const u = featById[id].unlock
+    if (u) this.locked = this.locked.filter((k) => k !== u[1])
+    // straight into the registered profile too, so a credit that ends in this very room keeps it;
+    // the next persist writes it (gameplay never reads this back)
+    if (profile.feats && !profile.feats[id]) profile.feats[id] = Date.now()
+    return true
+  }
+  isLocked(id) {
+    return this.locked.includes(id)
+  }
+  count(k, n = 1) {
+    return (this.tally[k] = (this.tally[k] || 0) + n)
   }
   // ---------- suspend / resume: a run survives a closed tab, between rooms ----------
   toJSON() {
@@ -113,6 +166,18 @@ export class Run {
       r[k] = v && typeof v === 'object' && v.__set ? new Set(v.__set) : v
     r.rng = new Rng(d.rng >>> 0)
     r.settings = settings
+    r.boons = r.boons || {}
+    // fields newer than the save: a run suspended by an older build had every pool open
+    r.locked = r.locked || []
+    r.known = r.known || []
+    r.gotFeats = r.gotFeats || []
+    r.tally = r.tally || {}
+    r.cards = r.cards || [0, 0, 0, 0, 0]
+    r.ranks = r.ranks || []
+    r.bonusN = r.bonusN ?? (r.bonusPlanned ? 1 : 0)
+    r.bonusPlayed = r.bonusPlayed ?? 0
+    r.extScore = r.extScore ?? Math.round(r.score / (1 + (r.gate || 0) * 0.1))
+    r.eliteWins = r.eliteWins ?? 0
     const hp = r.hp
     r.build = null
     r.hp = null
@@ -124,14 +189,17 @@ export class Run {
   get best() {
     return Math.max(this.peak, this.score)
   }
-  // a fresh credit gets the same stock as the first one: EXTRA LIFE, REBIRTH and LAST LIFE all count
+  // a fresh credit's spare LIFE: one, so a credit is two lives (the CONTINUE count is the measure
+  // of a night, BALANCE.md). REBIRTH and LAST LIFE count; DOJO EXTRA LIFE was the first credit's.
   baseLives() {
-    return 2 + (this.meta.life || 0) - (this.gate >= 10 ? 1 : 0) + (this.relics.includes('rebirth') ? 1 : 0)
+    return 1 - (this.gate >= 10 ? 1 : 0) + (this.relics.includes('rebirth') ? 1 : 0)
   }
   continueRun() {
     this.peak = Math.max(this.peak, this.score)
     this.continues++
     this.score = this.continues // arcade tradition: the score remembers the coins
+    this.extScore = 0
+    this.cards = [0, 0, 0, 0, 0] // the card set is collected within one credit
     this.extends = 0
     this.nextExtend()
     this.lives = this.baseLives()
@@ -146,6 +214,7 @@ export class Run {
     this.map = makeMap(this, this.stage)
     this.pos = null // current node id; null = at the start
     this.cleared = new Set()
+    this.ranks = []
   }
   choices() {
     if (this.pos == null) return this.map.nodes.filter((n) => n.col === 0)
@@ -153,6 +222,8 @@ export class Run {
     return cur.next.map((i) => this.map.nodes[i])
   }
   enter(node) {
+    // a resume re-enters the same node; count a BONUS once
+    if (node.kind === 'bonus' && this.pos !== node.id) this.bonusPlayed++
     this.pos = node.id
     return node
   }
@@ -185,14 +256,16 @@ export class Run {
     return this.charms.find((c) => charmById[c.id].slot === slot)
   }
   // Three cards. A school-locked fight offers that school; elites offer anything, richer.
+  // Every deal carries one growth card (a LV UP for a slotted charm) when there is anything to grow,
+  // and a deal that would show two SWAPs shows a MINOR boon in place of one.
   offers(school, rarityBonus = 0) {
     const out = []
-    const duos = availableDuos(this)
+    const duos = availableDuos(this).filter((d) => !this.isLocked(d.id))
     if (duos.length && this.rng.chance(school ? 0.22 : 0.35)) {
       const d = this.rng.pick(duos)
       out.push({ type: 'duo', id: d.id, r: 3 })
     }
-    let pool = CHARMS.filter((c) => !school || c.school === school)
+    let pool = CHARMS.filter((c) => (!school || c.school === school) && !this.isLocked(c.id))
     pool = this.rng.shuffle(pool.slice())
     // an owned charm in the pool becomes a level-up card
     for (const c of pool) {
@@ -206,8 +279,46 @@ export class Run {
       const slotted = this.inSlot(c.slot)
       out.push({ type: 'charm', id: c.id, r, replace: slotted?.id })
     }
+    while (out.length < 3) {
+      const b = this.boonCard(out)
+      if (!b) break
+      out.push(b)
+    }
     while (out.length < 3) out.push({ type: 'coins', n: 40 + this.stage * 15, r: 0 })
+    // the card that gives way: the weakest SWAP, then cash, then a boon, then one of several NEWs
+    const swaps = () => out.filter((c) => c.type === 'charm' && c.replace).sort((a, b) => a.r - b.r)
+    const giveWay = () =>
+      swaps()[0] ||
+      out.find((c) => c.type === 'coins') ||
+      out.find((c) => c.type === 'boon') ||
+      (out.filter((c) => c.type === 'charm').length >= 2 ? out.filter((c) => c.type === 'charm').pop() : null)
+    if (!out.some((c) => c.type === 'up')) {
+      const up = this.growthCard(school, out)
+      const k = up && giveWay()
+      if (k) out[out.indexOf(k)] = up
+    }
+    // never two SWAPs side by side: boons take their places until one is left
+    while (swaps().length >= 2) {
+      const b = this.boonCard(out)
+      if (!b) break
+      out[out.indexOf(swaps()[0])] = b
+    }
     return out.slice(0, 3)
+  }
+  // LV UP for a slotted charm: the node's school if one is slotted, else the lowest level
+  growthCard(school, out) {
+    const can = this.charms.filter((c) => c.lv < 4 && !out.some((o) => o.id === c.id))
+    if (!can.length) return null
+    const c =
+      can.find((c) => school && charmById[c.id].school === school) ||
+      can.reduce((a, b) => (b.lv < a.lv ? b : a))
+    return { type: 'up', id: c.id, r: c.r, lv: c.lv + 1 }
+  }
+  boonCard(out) {
+    const pool = BOONS.filter((b) => (this.boons[b.id] || 0) < b.max && !out.some((o) => o.id === b.id))
+    if (!pool.length) return null
+    const b = this.rng.pick(pool)
+    return { type: 'boon', id: b.id, r: 0, n: (this.boons[b.id] || 0) + 1 }
   }
   take(card) {
     if (card.type === 'charm') {
@@ -222,6 +333,8 @@ export class Run {
       if (c) c.lv++
     } else if (card.type === 'duo') {
       this.duos.push(card.id)
+    } else if (card.type === 'boon') {
+      this.boons[card.id] = Math.min(boonById[card.id].max, (this.boons[card.id] || 0) + 1)
     } else if (card.type === 'relic') {
       this.addRelic(card.id)
     } else if (card.type === 'coins') this.coins += card.n
@@ -238,7 +351,7 @@ export class Run {
     if (id === 'pouch') this.hp = clamp(this.build.maxHp - missing, 1, this.build.maxHp)
   }
   relicOffers(n = 3) {
-    const pool = RELICS.filter((r) => !this.relics.includes(r.id))
+    const pool = RELICS.filter((r) => !this.relics.includes(r.id) && !this.isLocked(r.id))
     return this.rng
       .shuffle(pool.slice())
       .slice(0, n)
@@ -249,7 +362,9 @@ export class Run {
   }
   shopStock() {
     const items = []
-    const charms = this.rng.shuffle(CHARMS.filter((c) => !this.owned(c.id)).slice()).slice(0, 3)
+    const charms = this.rng
+      .shuffle(CHARMS.filter((c) => !this.owned(c.id) && !this.isLocked(c.id)).slice())
+      .slice(0, 2)
     for (const c of charms) {
       const r = this.rarityRoll(10)
       items.push({
@@ -260,7 +375,9 @@ export class Run {
         cost: this.price([70, 115, 170][r]),
       })
     }
-    for (const rl of this.relicOffers(2)) items.push({ ...rl, cost: this.price(relicById[rl.id].price) })
+    // one treasure on the shelf, dear: the pool is meant to last the night
+    for (const rl of this.relicOffers(1))
+      items.push({ ...rl, cost: this.price(relicById[rl.id].price * 1.5) })
     items.push({ type: 'food', id: 'gukbap', cost: this.price(45), heal: 0.35 })
     items.push({ type: 'reroll', cost: this.price(50) })
     return items
@@ -286,8 +403,11 @@ export function makeMap(run, stage) {
   const cols = stage === 0 ? 4 : 5
   const nodes = []
   const grid = []
+  // a night always has a BONUS: if none was played by STAGE 4, its middle column is one BONUS
+  // that every route goes through
+  const choke = stage === 3 && !run.bonusPlayed
   for (let c = 0; c < cols; c++) {
-    const n = c === 0 ? 2 : c === cols - 1 ? 2 : rng.chance(0.55) ? 3 : 2
+    const n = c === 0 ? 2 : c === cols - 1 ? 2 : choke && c === 2 ? 1 : rng.chance(0.55) ? 3 : 2
     grid.push([])
     for (let i = 0; i < n; i++) {
       const node = { id: nodes.length, col: c, row: i, rows: n, next: [], kind: 'fight' }
@@ -311,19 +431,29 @@ export function makeMap(run, stage) {
           ['elite', c >= 1 && elites < 2 ? 1.6 + stage * 0.15 + (run.gate >= 6 ? 1 : 0) : 0],
           ['event', 1.6],
           ['shop', shops < 1 && c >= 2 ? 1 : 0],
-          ['bonus', !run.bonusPlanned && (stage === 1 || stage === 3) && c === 2 ? 1.4 : 0],
+          ['bonus', bonusOk(run, stage, c) ? 1.4 : 0],
         ]
         node.kind = rng.weighted(opts)
         if (node.kind === 'elite') elites++
         if (node.kind === 'shop') shops++
-        if (node.kind === 'bonus') run.bonusPlanned = true
+        if (node.kind === 'bonus') planBonus(run, node, rng, stage)
       }
       if (node.kind === 'fight') node.school = nextSchool()
     }
+    if (choke && c === 2) {
+      const node = grid[c][0]
+      if (node.kind !== 'bonus') {
+        node.kind = 'bonus'
+        node.school = undefined
+        planBonus(run, node, rng, stage)
+      }
+      continue
+    }
     // no column of only non-fights in the middle
     if (c > 0 && c < cols - 1 && !grid[c].some((n) => n.kind === 'fight' || n.kind === 'elite')) {
-      grid[c][0].kind = 'fight'
-      grid[c][0].school = nextSchool()
+      const k = grid[c].find((n) => n.kind !== 'bonus') || grid[c][0]
+      k.kind = 'fight'
+      k.school = nextSchool()
     }
   }
   // links: every node gets 1-2 forward links; every node in the next column gets at least one
@@ -344,11 +474,75 @@ export function makeMap(run, stage) {
         )
     for (const node of a) node.next.sort((x, y) => nodes[x].row - nodes[y].row)
   }
+  // room modifiers: some FIGHT nodes from STAGE 2 on, never the same one twice in a stage
+  if (stage >= 1) {
+    const mods = rng.shuffle(Object.keys(MODS).filter((m) => m !== 'blackout' || stage >= 2))
+    for (const node of nodes)
+      if (node.kind === 'fight' && node.col > 0 && mods.length && rng.chance(0.3 + stage * 0.03))
+        node.mod = mods.pop()
+  }
   const boss = { id: nodes.length, col: cols, row: 0, rows: 1, next: [], kind: 'boss' }
   nodes.push(boss)
   for (const node of grid[cols - 1]) node.next.push(boss.id)
   return { nodes, cols, stage }
 }
+// one BONUS in STAGE 2-3 and one in STAGE 4-5 at most, each in the middle column
+function bonusOk(run, stage, c) {
+  if (c !== 2 || run.bonusN >= 2) return false
+  if (run.bonusStage === stage) return false
+  return run.bonusN === 0 ? stage === 1 || stage === 2 || stage === 3 : stage === 3 || stage === 4
+}
+function planBonus(run, node, rng, stage) {
+  // the first is either kind; the second is the other one
+  const first = run.bonusFirst || (run.bonusFirst = rng.chance(0.5) ? 'derby' : 'cage')
+  node.bonus = run.bonusN === 0 ? first : first === 'derby' ? 'cage' : 'derby'
+  run.bonusN++
+  run.bonusStage = stage
+}
+
+// How a wave arrives. walk: from either edge. pincer: pairs from both edges at once. drop: some
+// fall in from above (side T). door: some step out of the back of the floor (side B).
+const PATTERNS = [
+  ['walk', [5, 3, 2, 2, 2, 2]],
+  ['pincer', [2, 3, 3, 3, 3, 3]],
+  ['drop', [0, 1.5, 1, 1.2, 1.5, 1.5]],
+  ['door', [0, 1, 1.5, 1, 1.2, 1.5]],
+]
+function spawnPattern(rng, list, stage, wv) {
+  const kind = rng.weighted(PATTERNS.map(([k, w]) => [k, w[Math.min(5, stage)]]))
+  if (kind === 'pincer') {
+    list.forEach((s, i) => {
+      s.side = i % 2 ? 'L' : 'R'
+      s.delay = Math.floor(i / 2) * 0.55
+    })
+  } else if (kind === 'drop' || kind === 'door') {
+    // the first one or two come the odd way; the rest walk in behind them
+    const n = Math.min(list.length, wv ? 2 : 1)
+    for (let i = 0; i < n; i++) {
+      list[i].side = kind === 'drop' ? 'T' : 'B'
+      list[i].delay = i * 0.5
+    }
+    for (let i = n; i < list.length; i++) list[i].delay = 0.7 + (i - n) * 0.45
+  }
+  return kind
+}
+
+// what one enemy is worth in the wave budget (and in the room's par time)
+const COST = {
+  talgwi: 1,
+  jeoseung: 1.4,
+  yeou: 1.5,
+  saseul: 2.6,
+  crow: 1.1,
+  blossom: 1.6,
+  guard: 2.2,
+  wolf: 1.8,
+  twin: 1.6,
+  twinlet: 0.5,
+  express: 1.5,
+  stoker: 1.6,
+}
+const cost = (t) => COST[t] || 1
 
 // ------------------------------------------------------------------
 // Waves from the stage pool. Budget grows with stage and column.
@@ -368,53 +562,110 @@ export function makeRoom(run, node) {
   if (node.kind === 'bonus') {
     room.plate = 'ballpark'
     room.timer = 25
+    room.bonus = node.bonus || 'derby'
+    if (room.bonus === 'cage') {
+      // nobody to fight: a pitching machine and three target signs (sim/bonus.js)
+      room.waves = [{ list: [] }]
+      return room
+    }
+    // the derby pitches this stage's own walk-ins, never a ghost the night has not shown yet
+    const derby = st.fodder.concat(st.pool.twin ? ['twin'] : [])
     const list = []
     for (let i = 0; i < 40; i++)
-      list.push({
-        type: rng.chance(0.75) ? 'talgwi' : 'crow',
-        side: i % 2 ? 'L' : 'R',
-        delay: i * 0.6,
-        bonus: true,
-      })
+      list.push({ type: rng.pick(derby), side: i % 2 ? 'L' : 'R', delay: 0.8 + i * 0.58, bonus: true })
     room.waves = [{ list }]
     return room
   }
   const pool = Object.entries(st.pool)
-  const cost = (t) =>
-    ({ talgwi: 1, jeoseung: 1.4, yeou: 1.5, saseul: 2.6, crow: 1.1, blossom: 1.6, guard: 2.2, wolf: 1.8 })[
-      t
-    ] || 1
-  const elite = node.kind === 'elite'
-  const waveN = elite ? 2 : col >= 2 || run.stage >= 2 ? 3 : 2
-  const budget = 3.6 + run.stage * 0.9 + col * 0.45 + (run.gate >= 6 ? 0.8 : 0)
+  const elite = node.kind === 'elite' || node.ambush
+  const mod = (room.mod = node.mod || null)
+  // HORDE: the whole stage pool at 0.6 HP, many of them, the waves running into each other; a
+  // heavy is the one in each wave from STAGE 4 (none before), the rest are swapped for light ones
+  const light = st.fodder.concat(st.pool.twin ? ['twin'] : []).map((t) => [t, 1])
+  const wpool = pool
+  // SIEGE gets a third wave from the start: holding the stall is meant to take a while
+  const waveN = node.ambush ? 2 : elite ? 2 : col >= 2 || run.stage >= 2 || mod === 'siege' ? 3 : 2
+  const budget =
+    (3.6 + run.stage * 0.9 + col * 0.45 + (run.gate >= 6 ? 0.8 : 0)) * (mod === 'horde' ? 1.25 : 1)
+  // later stages overlap their waves: the next one walks in while two or three are still up
+  const next = mod === 'horde' ? 5 : run.stage >= 3 ? 3 : run.stage >= 1 ? 2 : 1
   for (let wv = 0; wv < waveN; wv++) {
     let b = budget * (wv === waveN - 1 ? 1.15 : 0.9)
     const list = []
-    while (b > 0.6 && list.length < 7) {
-      const t = rng.weighted(pool)
-      list.push({ type: t, side: rng.chance(0.5) ? 'L' : 'R' })
-      b -= cost(t)
+    let heavies = 0
+    while (b > 0.6 && list.length < (mod === 'horde' ? 12 : 7)) {
+      let t = rng.weighted(wpool)
+      if (mod === 'horde' && ENEMIES[t].heavy && (run.stage < 3 || heavies++ >= 1)) t = rng.weighted(light)
+      list.push({ type: t, side: rng.chance(0.5) ? 'L' : 'R', horde: mod === 'horde' || undefined })
+      b -= cost(t) * (mod === 'horde' ? 0.6 : 1)
     }
-    room.waves.push({ list, next: 1 })
+    spawnPattern(rng, list, run.stage, wv)
+    room.waves.push({ list, next })
   }
-  // two areas: the last wave waits behind a GO in the next plate of the stage
-  room.plates = [room.plate, plates[(node.id + run.stage + 1) % plates.length]]
-  room.areaEnd = [waveN - 2, waveN - 1]
+  if (node.ambush) {
+    // TICKET CHECK: three reapers at the gate open the fight, from both sides
+    room.waves[0].list = [0, 1, 2].map((i) => ({ type: 'jeoseung', side: i % 2 ? 'L' : 'R', delay: i * 0.4 }))
+  }
+  // two areas: the last wave waits behind a GO in the next plate of the stage. A SIEGE holds one
+  // spot and an ambush is one short scrap, so those stay in one.
+  if (mod !== 'siege' && !node.ambush) {
+    room.plates = [room.plate, plates[(node.id + run.stage + 1) % plates.length]]
+    room.areaEnd = [waveN - 2, waveN - 1]
+  }
+  // SIEGE: about half of whoever can swing goes for the stall instead of you
+  if (mod === 'siege')
+    for (const wv of room.waves)
+      for (const s of wv.list)
+        if (!['caster', 'fan', 'ninja'].includes(ENEMIES[s.type].ai) && rng.chance(0.55)) s.raid = true
   // variants: a couple of affixed enemies from stage 2 on, more on elite night
   const affixChance = run.stage >= 1 ? 0.06 + run.stage * 0.03 + (run.gate >= 6 ? 0.08 : 0) : 0
   const affixIds = Object.keys(AFFIXES)
   for (const wv of room.waves)
     for (const s of wv.list) if (rng.chance(affixChance)) s.affix = [rng.pick(affixIds)]
   if (elite) {
-    // the last wave carries the elites: tougher, rimmed, two affixes
+    // the last wave carries the BOUNTY (one named lieutenant, sim/bounty.js) with its grunts;
+    // from stage 4 a rimmed elite walks in beside it
     const last = room.waves[room.waves.length - 1]
-    const n = run.stage >= 3 ? 2 : 1
-    const strong = pool.filter(([t]) => t !== 'talgwi').map(([t]) => t)
-    for (let i = 0; i < n; i++) {
+    // a lieutenant never rolls LEECH (four times the life, healing off every hit, dragged on
+    // forever), and a heavy one never ARMORED on top of its weight
+    const af = (bounty) =>
+      rng
+        .shuffle(affixIds.filter((a) => !bounty || (a !== 'vamp' && (bounty !== 'heavy' || a !== 'iron'))))
+        .slice(0, run.stage >= 2 ? 2 : 1)
+    // named lieutenants come from the base ghosts, never the colour variants
+    const base = pool.filter(([t]) => !ENEMIES[t].hue)
+    const bt = rng.weighted(base)
+    last.list.push({
+      type: bt,
+      elite: true,
+      bounty: true,
+      affix: af(ENEMIES[bt].heavy ? 'heavy' : true),
+      side: 'R',
+      delay: 0.4,
+    })
+    if (run.stage >= 3) {
+      const strong = pool.filter(([t]) => t !== 'talgwi').map(([t]) => t)
       const t = rng.pick(strong.length ? strong : ['talgwi'])
-      const af = rng.shuffle(affixIds.slice()).slice(0, run.stage >= 2 ? 2 : 1)
-      last.list.push({ type: t, elite: true, affix: af, side: i % 2 ? 'L' : 'R', delay: 0.4 + i * 0.7 })
+      last.list.push({ type: t, elite: true, affix: af(), side: 'L', delay: 1.1 })
     }
   }
+  // par: what the room should take, from what is in it (the RANK and TIME ATTACK read it)
+  room.cost = 0
+  for (const wv of room.waves)
+    for (const s of wv.list) room.cost += cost(s.type) * (s.bounty ? 4 : s.elite ? 1.8 : s.horde ? 0.6 : 1)
+  room.par = Math.round(parOf(room, run.stage) * (mod === 'timed' ? 0.9 : 1))
   return room
+}
+// which lieutenant an ELITE node holds (the map names it before you pick the node)
+export function bountyOf(run, node) {
+  if (node.bountyType === undefined) {
+    const room = makeRoom(run, node)
+    node.bountyType = null
+    for (const wv of room.waves) for (const s of wv.list) if (s.bounty) node.bountyType = s.type
+  }
+  return node.bountyType
+}
+// seconds for a fair clear: a walk per area plus each enemy's worth, slower as HP climbs
+export function parOf(room, stage) {
+  return 3 * (room.plates?.length || 1) + room.cost * (1.36 + stage * 0.1)
 }

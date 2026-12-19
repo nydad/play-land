@@ -5,6 +5,9 @@ export const H = 270
 export const ZOOM = 1.5
 export const VW = W / ZOOM
 export const VH = H / ZOOM
+// A body's hurtbox half-width and height: drawn bigger (a bounty at 1.3x, a fed boss), hit bigger
+export const bodyW = (e) => (e.def ? e.def.w : 9) * (e.scale || 1)
+export const bodyH = (e) => (e.def ? e.def.h : 60) * (e.scale || 1)
 export const clamp = (n, a, b) => (n < a ? a : n > b ? b : n)
 export const lerp = (a, b, t) => a + (b - a) * t
 export const sign = (n) => (n < 0 ? -1 : 1)

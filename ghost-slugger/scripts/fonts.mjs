@@ -28,6 +28,10 @@ const fonts = { s: 'Galmuri7', m: 'Galmuri9', l: 'Galmuri11-Bold', xl: 'Galmuri1
 // the bold face lacks some glyphs (the hanja school emblems 火雷魂鐵風); it borrows them from
 // the regular face of the same size and metrics
 const fallback = { l: 'Galmuri11' }
+// xl is the arcade heading face (STAGE n, PRESS START, screen titles, big numbers). Galmuri14 has
+// 1 px strokes and reads lighter than the bold body text under it, so every glyph is stamped
+// four times (x, x+1, y, y+1): 2 px strokes both ways, one more pixel of advance
+const emboldened = { xl: true }
 const readBdf = async (file) => {
   const bdf = await fs.readFile(path.join(ROOT, 'node_modules/galmuri/dist/', file + '.bdf'), 'utf8')
   const glyphs = []
@@ -53,6 +57,14 @@ for (const [id, file] of Object.entries(fonts)) {
     const have = new Set(glyphs.map((g) => g.ch))
     for (const g of (await readBdf(fallback[id])).glyphs) if (!have.has(g.ch)) glyphs.push(g)
   }
+  if (emboldened[id])
+    for (const g of glyphs) {
+      if (!g.bw) continue
+      g.bold = true
+      g.bw++
+      g.bh++
+      g.adv++
+    }
   const lineH = ascent + descent
   const GW = 512
   let gx = 0,
@@ -71,17 +83,21 @@ for (const [id, file] of Object.entries(fonts)) {
   const img = { w: GW, h: GH, d: Buffer.alloc(GW * GH * 4) }
   const map = {}
   for (const g of glyphs) {
-    g.rows.forEach((hex, r) => {
-      const bits = parseInt(hex, 16),
-        n = hex.length * 4
+    const bitsOf = g.rows.map((hex) => [parseInt(hex, 16), hex.length * 4])
+    const on = (r, c) => {
+      if (r < 0 || r >= bitsOf.length || c < 0) return false
+      const [bits, n] = bitsOf[r]
+      return c < n && bits & (1 << (n - 1 - c))
+    }
+    for (let r = 0; r < g.bh; r++)
       for (let c = 0; c < g.bw; c++)
-        if (bits & (1 << (n - 1 - c))) {
+        if (on(r, c) || (g.bold && (on(r, c - 1) || on(r - 1, c) || on(r - 1, c - 1)))) {
           const k = ((g.y + r) * GW + g.x + c) * 4
           img.d[k] = img.d[k + 1] = img.d[k + 2] = img.d[k + 3] = 255
         }
-    })
     // x, y, w, h, xoff, yoff(from top of line), advance
-    map[g.ch] = [g.x, g.y, g.bw, g.bh, g.bx, ascent - g.by - g.bh, g.adv]
+    // a bold glyph grew one row at the bottom: its top stays where the face put it
+    map[g.ch] = [g.x, g.y, g.bw, g.bh, g.bx, ascent - g.by - g.bh + (g.bold ? 1 : 0), g.adv]
   }
   await save(img, OUT + 'font_' + id + '.png')
   fontMeta[id] = { lineH, ascent, map }

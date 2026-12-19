@@ -9,6 +9,7 @@ import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
 import { drawBuild } from './build.js'
 import { HowTo } from './meta.js'
+import { kingStill } from './map.js'
 import * as flow from './flow.js'
 
 export class Fight {
@@ -29,7 +30,7 @@ export class Fight {
     this.demo = !!o.demo
   }
   track() {
-    if (this.boss) return this.splash >= 2.4 ? (this.run.stage === 5 ? 'final' : 'boss') : null
+    if (this.boss) return this.splash >= this.splashEnd ? (this.run.stage === 5 ? 'final' : 'boss') : null
     if (this.node.kind === 'bonus') return 'title'
     return STAGES[this.run.stage].music
   }
@@ -54,10 +55,11 @@ export class Fight {
     if (this.paused) return this.updatePause(game)
     if (!this.demo && inp.pressed.pause && w.phase !== 'clear' && !this.done) return this.pauseNow(game)
     // boss splash: the room waits behind it
-    if (this.splash >= 0 && this.splash < 2.4) {
+    if (this.splash >= 0 && this.splash < this.splashEnd) {
       this.splash += 1 / 60
-      if (inp.pressed.ok && this.splash > 0.6) this.splash = 2.4
-      if (this.splash < 2.4) return
+      this.splashSfx(game)
+      if (inp.pressed.ok && this.splash > 0.6) this.splash = this.splashEnd
+      if (this.splash < this.splashEnd) return
       game.music(this.run.stage === 5 ? 'final' : 'boss')
     }
     const frame = this.bot ? this.bot.frame(w) : inp.frame()
@@ -158,38 +160,96 @@ export class Fight {
       if (k < 1.1)
         g.text(txt, W / 2, 104, { f: 'l', s: 2, c: k < 0.6 ? C.cream : C.red, align: 'center', ol: C.ink })
     }
-    if (this.splash >= 0 && this.splash < 2.4) this.drawSplash(game)
+    if (this.splash >= 0 && this.splash < this.splashEnd) this.drawSplash(game)
     if (this.paused) this.drawPause(game)
   }
+  // the splash runs 2.4 s; the last boss's adds the 1 s red-moon hold in front
+  get splashEnd() {
+    return 2.4 + (this.run.stage === STAGES.length - 1 ? 1.0 : 0)
+  }
+  // the siren keeps going under the whole splash, and the face card lands with a thud
+  splashSfx(game) {
+    const fr = Math.round(this.splash * 60)
+    const last = this.run.stage === STAGES.length - 1
+    if (fr % 58 === 0 && fr < this.splashEnd * 60 - 40) game.sfx('warn')
+    if (last && fr === 2) game.sfx('rumble')
+    if (fr === Math.round((0.9 + (last ? 1.0 : 0)) * 60)) {
+      game.sfx('heavy')
+      game.sfx('stomp')
+    }
+  }
+  // The boss splash: warning tape slides in from both sides (stripes stepped a pixel at a time,
+  // so the edges stay hard), the red WARNING plate, then the boss's face at its own size.
+  // The last boss gets FINAL WARNING over the red moon first.
   drawSplash(game) {
     const k = this.splash
+    const fr = Math.floor(k * 60)
     const def = ENEMIES[STAGES[this.run.stage].boss]
-    g.alpha(Math.min(0.75, k * 2))
-    g.rect(0, 0, W, H, C.ink)
-    g.alpha(1)
-    // warning stripes
-    const off = Math.floor(k * 120) % 24
-    for (const y of [46, 204]) {
-      g.rect(0, y, W, 16, '#3a0a14')
-      for (let x = -24 + off; x < W; x += 24) {
-        g.ctx.fillStyle = C.red
-        g.ctx.beginPath()
-        g.ctx.moveTo(x, y + 16)
-        g.ctx.lineTo(x + 10, y)
-        g.ctx.lineTo(x + 18, y)
-        g.ctx.lineTo(x + 8, y + 16)
-        g.ctx.fill()
+    const last = this.run.stage === STAGES.length - 1
+    const card = last ? 1.0 : 0 // seconds of the red-moon hold before the face card
+    if (last && k < card + 0.25) {
+      // Heukbeom under the red moon: over Danbi in her run, alone (a letterbox strip) in Taejin's
+      const bg = kingStill(this.run.char) || STAGES[this.run.stage].bossPlate
+      const a = Math.min(1, k * 4) * (k > card ? Math.max(0, 1 - (k - card) * 4) : 1)
+      // the strip is a letterbox: the arena goes dark around it
+      if (bg.startsWith('story_') && g.img[bg].height < H) {
+        g.alpha(a)
+        g.rect(0, 0, W, H, C.ink)
+        g.alpha(1)
       }
+      if (bg.startsWith('story_'))
+        g.image(bg, 0, Math.round((H - g.img[bg].height) / 2), undefined, undefined, a)
+      else g.plate(bg, 0, 0, a)
+      g.alpha(0.35 * a)
+      g.rect(0, 0, W, H, '#3a0010')
+      g.alpha(1)
     }
-    if (Math.floor(k * 4) % 2 === 0 || k > 1)
-      g.text('WARNING', W / 2, 74, { f: 'l', s: 2, c: C.red, align: 'center', ol: C.ink })
-    if (k > 0.7) {
-      const slide = Math.max(0, 1 - (k - 0.7) * 5)
-      g.image(def.face, 40 - slide * 200, 106)
-      g.box(39 - slide * 200, 105, 98, 98, C.red)
-      g.text(def.en, 150 + slide * 300, 120, { f: 'l', s: 2, c: C.cream, align: 'left', ol: C.ink })
-      g.text(def.title, 152 + slide * 300, 152, { f: 'l', c: C.gold })
-      g.text(def.name, 152 + slide * 300, 170, { f: 'm', c: C.dim })
+    if (!last || k >= card) {
+      g.alpha(Math.min(0.78, (k - card) * 3))
+      g.rect(0, 0, W, H, C.ink)
+      g.alpha(1)
+    }
+    // tape: the top band enters from the left, the bottom one from the right, 6 frames each
+    const slideIn = Math.max(0, 6 - fr) / 6
+    const off = fr % 24
+    const tape = (y, dir) => {
+      const sx = Math.round(dir * slideIn * W)
+      g.rect(sx, y, W, 16, '#3a0a14')
+      for (let j = 0; j < 16; j++) {
+        // one stripe step per two rows: a 26 degree lean with clean stair edges
+        const lean = Math.floor((15 - j) / 2)
+        for (let x = -24 + ((off * dir + 240) % 24); x < W; x += 24) g.rect(sx + x + lean, y + j, 9, 1, C.red)
+      }
+      g.rect(sx, y - 1, W, 1, C.ink)
+      g.rect(sx, y + 16, W, 1, C.ink)
+    }
+    tape(28, -1)
+    tape(226, 1)
+    const im = g.img.warning
+    const show = fr % 8 < 5 || k > 1 + card
+    // FINAL over the plate: blinking through the red-moon hold, then steady
+    if (last && (k > card || Math.floor(fr / 4) % 2 === 0))
+      g.text('FINAL', W / 2, 47, { f: 'l', s: 2, c: C.gold, align: 'center', ol: C.ink })
+    if (show) {
+      const y = last ? 70 : 54
+      if (im) g.image('warning', Math.round(W / 2 - im.width / 2), y)
+      else g.text('WARNING', W / 2, y + 16, { f: 'l', s: 2, c: C.red, align: 'center', ol: C.ink })
+    }
+    if (k > 0.7 + card) {
+      const slide = Math.max(0, 1 - (k - 0.7 - card) * 5)
+      const fx = Math.round(56 - slide * 220),
+        tx = Math.round(170 + slide * 320)
+      const y = 116
+      g.rect(fx - 2, y - 2, 100, 100, C.ink)
+      g.image(def.face, fx, y)
+      g.box(fx - 1, y - 1, 98, 98, last ? C.gold : C.red)
+      g.text(def.en, tx, y + 6, { f: 'l', s: 2, c: C.cream, ol: C.ink })
+      g.text(def.title, tx + 2, y + 38, { f: 'l', c: C.gold, ol: C.ink })
+      g.text(def.name, tx + 2, y + 56, { f: 'm', c: C.dim })
+      g.text('STAGE ' + (this.run.stage + 1) + '  ' + STAGES[this.run.stage].time, tx + 2, y + 76, {
+        f: 's',
+        c: last ? C.red : C.dim,
+      })
     }
   }
   drawPause(game) {

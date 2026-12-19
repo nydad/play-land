@@ -1,10 +1,11 @@
 // The BUILD sheet: every charm, duo and treasure the run is carrying.
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
-import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe } from '../data/charms.js'
+import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe, modOn } from '../data/charms.js'
+import { BOONS } from '../data/boons.js'
 import { relicById } from '../data/relics.js'
 import { CHARACTERS } from '../data/characters.js'
-import { panel, talisman, icon, C } from '../view/ui.js'
+import { panel, talisman, icon, seal, C } from '../view/ui.js'
 
 export function drawBuild(game, run) {
   panel(12, 14, W - 24, H - 28, { title: 'BUILD' })
@@ -32,8 +33,14 @@ export function drawBuild(game, run) {
       const sc = SCHOOLS[def.school]
       talisman(79, y - 1, sc, { w: 13, h: 16, f: 'm', band: 2, fold: 2, frame: false })
       g.text(def.en, 98, y, { f: 'm', c: RARITY[c.r].color })
-      g.text('LV' + c.lv, 98 + g.measure(def.en, 'm') + 5, y + 1, { f: 's', c: C.green })
-      g.text(describe(c), 200, y + 1, { f: 's', c: C.cream })
+      const lx = 98 + g.measure(def.en, 'm') + 5
+      g.text('LV' + c.lv, lx, y + 1, { f: 's', c: C.green })
+      // a charm whose move change is on gets a star and its line under the numbers
+      if (modOn(c)) {
+        g.text('★', lx + g.measure('LV' + c.lv, 's') + 3, y + 1, { f: 's', c: C.gold })
+        g.text(describe(c), 200, y - 3, { f: 's', c: C.cream })
+        g.text(def.mod, 200, y + 7, { f: 's', c: C.gold })
+      } else g.text(describe(c), 200, y + 1, { f: 's', c: C.cream })
     } else g.text('—', 98, y, { f: 'm', c: '#4a4470' })
     y += 18
   }
@@ -45,6 +52,24 @@ export function drawBuild(game, run) {
       g.text(d.desc, 200, y + 1, { f: 's', c: C.cream })
       y += 14
     }
+  }
+  // MINOR boons: seal, name and stack count, flowing onto a second line if needed
+  const boons = BOONS.filter((d) => run.boons?.[d.id])
+  if (boons.length) {
+    g.text('MINOR', 24, y + 2, { f: 's', c: C.cream })
+    let bx = 98
+    for (const d of boons) {
+      const label = d.en + ' ×' + run.boons[d.id]
+      const bw = 14 + g.measure(label, 's') + 10
+      if (bx + bw > W - 20) {
+        bx = 98
+        y += 14
+      }
+      seal(bx + 5, y + 6, d.seal, { r: 6, f: 's' })
+      g.text(label, bx + 14, y + 2, { f: 's', c: C.cream })
+      bx += bw
+    }
+    y += 16
   }
   y = Math.max(y + 6, 166)
   g.text('TREASURES', 24, y, { f: 's', c: C.dim })

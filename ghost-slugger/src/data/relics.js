@@ -11,7 +11,7 @@ export const RELICS = [
     desc: '처치할 때마다 HP +2',
     price: 190,
   },
-  { id: 'claw', icon: 3, name: '범 발톱 노리개', en: 'TIGER CLAW', desc: '치명타 확률 +15%', price: 170 },
+  { id: 'claw', icon: 3, name: '범 발톱 노리개', en: 'TIGER CLAW', desc: 'CRIT 확률 +15%', price: 170 },
   { id: 'coin', icon: 'coin', name: '노잣돈', en: 'TOLL MONEY', desc: '엽전 획득 +40%', price: 120 },
   {
     id: 'bell',
@@ -35,7 +35,7 @@ export const RELICS = [
     icon: 6,
     name: '비수',
     en: 'THROWING KNIFE',
-    desc: '회피 중 공격하면 비수 2개도 날아간다',
+    desc: 'DODGE ATTACK에 비수 2개가 함께 날아간다',
     price: 160,
   },
   {
@@ -76,7 +76,7 @@ export const RELICS = [
     icon: 14,
     name: '금빛 별',
     en: 'MVP STAR',
-    desc: '점수 ×1.5 · EXTEND가 빨라진다',
+    desc: 'SCORE ×1.5 · EXTEND가 빨라진다',
     price: 140,
   },
   {
@@ -87,6 +87,6 @@ export const RELICS = [
     desc: '피해 +25% · 최대 HP -15',
     price: 160,
   },
-  { id: 'fang', icon: 0, name: '불꽃 실밥', en: 'RED STITCH', desc: '치명타 피해 ×2.5', price: 160 },
+  { id: 'fang', icon: 0, name: '불꽃 실밥', en: 'RED STITCH', desc: 'CRIT 피해 ×2.5', price: 160 },
 ]
 export const relicById = Object.fromEntries(RELICS.map((r) => [r.id, r]))

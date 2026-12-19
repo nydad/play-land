@@ -1,4 +1,5 @@
 // Playable sluggers. Taejin unlocks after the first boss falls.
+// moves: a character's own move in place of the shared one (player.js resolves every id through it).
 export const CHARACTERS = {
   danbi: {
     id: 'danbi',
@@ -10,9 +11,17 @@ export const CHARACTERS = {
     hp: 100,
     style: 'POWER',
     line: '들어오면 친다. 귀신이든 뭐든.',
-    desc: '마무리 타격 +10% · 한 방이 무겁다',
+    desc: 'SLAM · GIANT SWING\nCHARGE 중엔 맞아도 안 밀린다',
+    // the POUND is an overhead SLAM that bounces bodies back up; the forward throw spins the foe
+    // round through everyone near her
+    moves: { pound: 'slam', throw: 'swing' },
+    // a CHARGE and its swing take hits without flinching
+    armor: true,
     apply: (s) => {
       s.finMul += 0.1
+      s.flyMul += 0.15
+      s.speed -= 0.05
+      s.atkSpeed -= 0.03
     },
   },
   taejin: {
@@ -22,18 +31,23 @@ export const CHARACTERS = {
     sheet: 'jin',
     throwRow: 1,
     face: 'face_taejin',
-    hp: 88,
+    hp: 84,
     style: 'SPEED',
     line: '부적 값은 나중에 받을게. 일단 치자.',
-    desc: '4연타 · 회피 +1 · 빠른 대신 가볍다\nWISP BAT 들고 시작',
+    desc: '4연타 · 공중 2회 · FLYING KNEE\nDODGE 연속 · WISP BAT 들고 시작',
     start: { charm: 'soul_bat' },
-    // the string runs j1, j2, then a thrust and a rising swing instead of one big third hit
-    chain: { j3: 't3' },
+    // the string runs j1, j2, then a thrust and a rising swing instead of one big third hit; the
+    // first air ATTACK is a rising swing that keeps him up, the second the dive; RUN + ATTACK is a
+    // flying knee
+    moves: { j3: 't3', slide: 'knee', air: 'airswing' },
+    // DODGE out of any swing that lands, and DODGE again out of a DODGE
+    dodgeChain: true,
     apply: (s) => {
       s.atkSpeed += 0.06
       s.speed += 0.08
       s.dodges += 1
-      s.batMul -= 0.14
+      s.dodgeRefill = 0.42
+      s.batMul -= 0.18
     },
   },
 }

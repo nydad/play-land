@@ -1,7 +1,15 @@
-// Headless whole-run simulator for balance work and smoke tests.
+// Headless whole-run simulator for balance work and smoke tests. It walks the night the way the
+// screens do: the StageClear tally after each boss (sim/arcade.js), three treasures to pick from,
+// ELITE and modded-room card bonuses, events played with a fixed policy, HERBAL TONIC.
 import { Run } from '../../src/sim/run.js'
 import { World } from '../../src/sim/world.js'
 import { Bot } from '../../src/sim/bot.js'
+import { stageClearTally, bossHeal } from '../../src/sim/arcade.js'
+import { EVENTS } from '../../src/data/events.js'
+import { UPGRADES } from '../../src/data/upgrades.js'
+
+// every DOJO upgrade bought to the top
+export const DOJO_MAX = Object.fromEntries(UPGRADES.map((u) => [u.id, u.max]))
 
 export function playRoom(run, room, bot, o = {}) {
   const w = new World(run, room)
@@ -30,11 +38,37 @@ export function playRoom(run, room, bot, o = {}) {
   return { cleared: w.result === 'clear', deaths, seconds: f / 60, stats: w.stats, world: w }
 }
 
+// A sensible but plain treasure taste: survival first, then damage, the rest in pool order.
+const RELIC_TASTE = ['rebirth', 'pouch', 'heart', 'bento', 'bell', 'claw', 'mask', 'soda', 'club', 'crane']
+function pickRelic(cards) {
+  if (!cards.length) return null
+  const rank = (c) => {
+    const i = RELIC_TASTE.indexOf(c.id)
+    return i < 0 ? 99 : i
+  }
+  return cards.slice().sort((a, b) => rank(a) - rank(b))[0]
+}
+// ??? node: the event the screen would draw, and its first option the bot can take that is not
+// the ambush; the last one (walk on) when none is
+function playEvent(run) {
+  const seen = (run.seenEvents = run.seenEvents || [])
+  const open = EVENTS.filter((e) => !run.isLocked(e.id))
+  const pool = open.filter((e) => !seen.includes(e.id))
+  const ev = run.rng.pick(pool.length ? pool : open)
+  seen.push(ev.id)
+  const ok = (o) => !o.fight && (!o.cost || run.coins >= o.cost) && (!o.cond || o.cond(run))
+  const opt = ev.options.find(ok) || ev.options[ev.options.length - 1]
+  if (opt.cost) run.coins -= opt.cost
+  opt.run(run)
+  run.recompute()
+}
+
 export function playRun(o = {}) {
   const run = new Run({ char: o.char || 'danbi', gate: o.gate || 0, seed: o.seed ?? 1, meta: o.meta || {} })
   const bot = new Bot(o.skill || 'average', (o.seed ?? 1) + 99)
   const log = []
   let totalDeaths = 0
+  let stuck = 0
   for (let stage = 0; stage < 6; stage++) {
     run.stage = stage
     run.newStage()
@@ -70,31 +104,44 @@ export function playRun(o = {}) {
         }
         continue
       }
-      if (node.kind === 'event') continue
+      if (node.kind === 'event') {
+        if (o.events !== false) playEvent(run)
+        continue
+      }
       const room = run.makeRoom(node)
       const r = playRoom(run, room, bot, o)
       totalDeaths += r.deaths
       log.push({
         stage,
         kind: node.kind,
+        mod: node.mod,
         deaths: r.deaths,
         s: Math.round(r.seconds),
         hp: run.hp,
         cleared: r.cleared,
       })
-      if (!r.cleared) return { run, log, stuck: true, totalDeaths }
+      // a room the bot could not finish in the time cap: noted, and the night goes on past it
+      if (!r.cleared) stuck++
       if (node.kind === 'boss') {
         run.bossTimes.push(r.seconds)
-        const rl = run.relicOffers(1)[0]
+        run.addScore(stageClearTally(run, r.world).total)
+        run.heal(bossHeal(run))
+        const rl = pickRelic(run.relicOffers(3))
         if (rl) run.take(rl)
-        run.heal(0.25)
         break
       }
-      const cards = run.offers(node.kind === 'elite' ? null : node.school, node.kind === 'elite' ? 15 : 0)
+      if (node.kind === 'bonus') continue
+      if (node.kind === 'elite') run.eliteWins++
+      const elite = node.kind === 'elite'
+      const bonus = elite ? 18 : node.mod && run.modPaid ? 12 : 0
+      const cards = run.offers(elite ? null : node.school, bonus)
       if (cards[0]) run.take(cards[0])
-      const er = node.kind === 'elite' && run.relicOffers(1)[0]
-      if (er) run.take(er)
+      // every other ELITE pays a treasure (scenes/reward.js)
+      if (elite && run.eliteWins % 2 === 1) {
+        const er = pickRelic(run.relicOffers(3))
+        if (er) run.take(er)
+      }
     }
   }
-  return { run, log, totalDeaths }
+  return { run, log, totalDeaths, stuck }
 }

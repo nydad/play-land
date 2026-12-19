@@ -535,17 +535,21 @@ for (const sheet of sheets) {
       if (!figs[j]) continue
       const { box: b, part } = figs[j]
       const small = pixelate(await resize(part, Math.round(b.w * scale), Math.round(b.h * scale)))
-      // Pivot: the middle of the lowest solid rows (the feet), and the bottom edge.
-      let sum = 0,
-        n = 0
-      const band = Math.max(3, Math.round(small.h * 0.08))
-      for (let y = small.h - 1 - band; y < small.h - 1; y++)
-        for (let x = 0; x < small.w; x++)
-          if (small.d[(y * small.w + x) * 4 + 3]) {
-            sum += x
-            n++
-          }
-      const px = n ? Math.round(sum / n) : small.w >> 1
+      // Pivot x: the torso, the median solid x of the rows at 35-62% of the height, so the body
+      // holds still while feet stride and bats swing around it (a feet pivot made walks jump 15-20
+      // units and put the dive on the bat tip). The tiger row (fit by width) keeps its feet.
+      // Pivot y: the bottom edge.
+      const xs = []
+      const feet = t < 0
+      const y0 = feet ? small.h - 1 - Math.max(3, Math.round(small.h * 0.08)) : Math.floor(small.h * 0.35)
+      const y1 = feet ? small.h - 1 : Math.ceil(small.h * 0.62)
+      for (let y = y0; y < y1; y++)
+        for (let x = 0; x < small.w; x++) if (small.d[(y * small.w + x) * 4 + 3]) xs.push(x)
+      const px = !xs.length
+        ? small.w >> 1
+        : feet
+          ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length)
+          : xs.sort((a, b) => a - b)[xs.length >> 1]
       pieces.push({ key: sheet.name + ':' + (r * cols + j), img: small, px, py: small.h - 1, dens: DENS })
     }
   }

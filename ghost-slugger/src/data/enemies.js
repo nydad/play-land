@@ -13,7 +13,7 @@ export const ENEMIES = {
     pts: 100,
     sprite: sheet('foes', 0),
     hit: sheet('hitposes', 0),
-    atk: { range: 25, depth: 9, tell: 0.44, active: 0.09, rec: 0.5, dmg: 7, kb: 70, hits: 2, gap: 0.2 },
+    atk: { range: 30, depth: 9, tell: 0.44, active: 0.09, rec: 0.5, dmg: 7, kb: 70, hits: 2, gap: 0.2 },
   },
   jeoseung: {
     name: '저승사자',
@@ -41,7 +41,7 @@ export const ENEMIES = {
     sprite: sheet('foes', 2),
     hit: sheet('hitposes', 2),
     atk: {
-      range: 36,
+      range: 38,
       depth: 12,
       tell: 0.86,
       active: 0.12,
@@ -77,7 +77,7 @@ export const ENEMIES = {
     pts: 180,
     sprite: sheet('visitors', 0),
     hit: sheet('reactions', 0),
-    atk: { range: 24, depth: 9, tell: 0.38, active: 0.08, rec: 0.55, dmg: 5, kb: 60, hits: 3, gap: 0.13 },
+    atk: { range: 36, depth: 9, tell: 0.38, active: 0.08, rec: 0.55, dmg: 5, kb: 60, hits: 3, gap: 0.13 },
   },
   blossom: {
     name: '꽃비 자객',
@@ -106,7 +106,7 @@ export const ENEMIES = {
     sprite: sheet('visitors', 2),
     hit: sheet('reactions', 2),
     atk: {
-      range: 34,
+      range: 42,
       depth: 12,
       tell: 0.9,
       active: 0.12,
@@ -129,7 +129,7 @@ export const ENEMIES = {
     pts: 220,
     sprite: sheet('visitors', 3),
     hit: sheet('reactions', 3),
-    atk: { range: 24, depth: 9, tell: 0.34, active: 0.09, rec: 0.45, dmg: 8, kb: 80 },
+    atk: { range: 44, depth: 9, tell: 0.34, active: 0.09, rec: 0.45, dmg: 8, kb: 80 },
     lunge: { tell: 0.56, speed: 410, dist: 210, dmg: 12, kb: 180, down: true },
   },
   // ---- bosses of stages 1, 3, 5 ----
@@ -140,6 +140,8 @@ export const ENEMIES = {
     ai: 'jangseung',
     boss: true,
     hp: 900,
+    dmg: 1.05,
+    tell: 0.96,
     speed: 30,
     w: 18,
     h: 98,
@@ -155,6 +157,8 @@ export const ENEMIES = {
     ai: 'chasa',
     boss: true,
     hp: 2100,
+    dmg: 1.41,
+    tell: 0.91,
     speed: 52,
     w: 14,
     h: 90,
@@ -169,7 +173,9 @@ export const ENEMIES = {
     title: 'IRON EATER',
     ai: 'bulgasari',
     boss: true,
-    hp: 3300,
+    hp: 3450,
+    dmg: 1.6,
+    tell: 0.86,
     speed: 40,
     w: 20,
     h: 98,
@@ -186,6 +192,8 @@ export const ENEMIES = {
     ai: 'dueok',
     boss: true,
     hp: 1450,
+    dmg: 1.21,
+    tell: 0.94,
     speed: 62,
     w: 22,
     h: 108,
@@ -200,7 +208,9 @@ export const ENEMIES = {
     title: 'FAN DANCER',
     ai: 'wolha',
     boss: true,
-    hp: 2500,
+    hp: 2700,
+    dmg: 1.5,
+    tell: 0.89,
     speed: 70,
     w: 16,
     h: 104,
@@ -215,7 +225,9 @@ export const ENEMIES = {
     title: 'MOUNTAIN KING',
     ai: 'heukbeom',
     boss: true,
-    hp: 4800,
+    hp: 4900,
+    dmg: 1.68,
+    tell: 0.84,
     speed: 84,
     w: 22,
     h: 114,
@@ -225,15 +237,64 @@ export const ENEMIES = {
     face: 'face_heukbeom',
   },
 }
-// Regular enemies scale per stage. Bosses carry their own numbers.
+// Variants: a known ghost in another colour (a hue turn at draw time, no new art) with one
+// rule of its own.
+//   TWIN MASK  splits in two when it falls; the halves are small and quick
+//   EXPRESS    runs a lit lane at you and bowls over any ghost in the way
+//   STOKER     lobs a lit briquette at where you stand: it bursts on whoever is there,
+//              and batted back it is yours
+Object.assign(ENEMIES, {
+  twin: {
+    ...ENEMIES.talgwi,
+    name: '쌍둥이탈',
+    en: 'TWIN MASK',
+    hue: 150,
+    hp: 50,
+    pts: 160,
+    split: 'twinlet',
+  },
+  twinlet: {
+    ...ENEMIES.talgwi,
+    name: '쌍둥이탈',
+    en: 'TWIN MASK',
+    hue: 150,
+    hp: 20,
+    speed: 82,
+    scale: 0.74,
+    pts: 60,
+  },
+  express: {
+    ...ENEMIES.crow,
+    name: '급행 까마귀',
+    en: 'EXPRESS',
+    ai: 'wolf',
+    hue: 165,
+    atk: { range: 36, depth: 9, tell: 0.38, active: 0.08, rec: 0.55, dmg: 6, kb: 60 },
+    lunge: { tell: 0.62, speed: 440, dist: 300, dmg: 11, kb: 170, down: true, lane: true, bowl: true },
+  },
+  stoker: {
+    ...ENEMIES.jeoseung,
+    name: '화부',
+    en: 'STOKER',
+    hue: 232,
+    hp: 46,
+    pts: 200,
+    shot: { kind: 'lob', tell: 0.9, speed: 0, dmg: 12, near: 100, far: 190 },
+  },
+})
+// Regular enemies scale per stage. Bosses carry their own numbers: hp, and dmg/tell multipliers
+// for the stage they guard. Damage climbs gently (a late heavy no longer hits twice as hard as
+// the boss); the late threat is in shorter tells, more attack tokens and fuller rooms.
 export const STAGE_SCALE = [
-  { hp: 1, dmg: 1, speed: 1, tell: 1 },
-  { hp: 1.28, dmg: 1.2, speed: 1.03, tell: 0.97 },
-  { hp: 1.58, dmg: 1.38, speed: 1.06, tell: 0.94 },
-  { hp: 1.9, dmg: 1.55, speed: 1.09, tell: 0.91 },
-  { hp: 2.25, dmg: 1.72, speed: 1.12, tell: 0.88 },
-  { hp: 2.65, dmg: 1.9, speed: 1.15, tell: 0.85 },
+  { hp: 1, dmg: 1.15, speed: 1, tell: 0.96 },
+  { hp: 1.34, dmg: 1.5, speed: 1.03, tell: 0.9 },
+  { hp: 1.8, dmg: 2.0, speed: 1.06, tell: 0.84 },
+  { hp: 2.3, dmg: 2.4, speed: 1.09, tell: 0.78 },
+  { hp: 2.7, dmg: 2.7, speed: 1.12, tell: 0.73 },
+  { hp: 3.4, dmg: 3.0, speed: 1.15, tell: 0.7 },
 ]
+// no single blow from a regular takes more than this share of your HP (bosses are exempt)
+export const GRUNT_CAP = 0.35
 // Elite affixes (modern roguelite flavour): one per elite, two from GATE 2.
 export const AFFIXES = {
   swift: { name: 'SWIFT', kr: '날쌘', color: '#7dff9a' },

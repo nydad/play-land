@@ -5,6 +5,10 @@ import { panel, hints, C } from '../view/ui.js'
 import { addHi, rankOf } from '../save.js'
 import { CHARACTERS } from '../data/characters.js'
 import { drawWorld } from '../view/world.js'
+import { STAGES } from '../data/stages.js'
+import { ENEMIES } from '../data/enemies.js'
+import { segDigit } from './map.js'
+import { pressStart } from './title.js'
 import * as flow from './flow.js'
 
 export class Continue {
@@ -49,15 +53,17 @@ export class Continue {
     g.text('CONTINUE?', W / 2, 60, { f: 'l', s: 2, c: C.cream, align: 'center', ol: C.ink })
     const n = Math.max(0, this.n)
     const k = (this.clock || 0) % 1
-    g.text(String(n), W / 2, 104, {
+    const s = 4 + (k < 0.12 ? 1 : 0)
+    // the tick's pulse grows from the digit's middle (y 132; an xl digit is 15 px tall, 4 down),
+    // so neither size reaches PRESS START
+    g.text(String(n), W / 2, Math.round(132 - 11.5 * s), {
       f: 'xl',
-      s: 4 + (k < 0.12 ? 1 : 0),
+      s,
       c: n <= 3 ? C.red : C.gold,
       align: 'center',
       ol: C.ink,
     })
-    if (Math.floor(this.t * 2) % 2 === 0)
-      g.text('PRESS START', W / 2, 180, { f: 'l', c: C.cream, align: 'center' })
+    pressStart(W / 2, 178, Math.round(this.t * 60))
     g.text('SCORE RESETS · CREDITS ' + (this.run.continues + 1), W / 2, 202, {
       f: 's',
       c: C.dim,
@@ -82,6 +88,7 @@ export class GameOver {
   }
   enter(game) {
     game.music('gameover')
+    game.lastScore = this.run.score
   }
   update(game) {
     this.t += 1 / 60
@@ -195,7 +202,7 @@ export class NameEntry {
   draw(game) {
     g.rect(0, 0, W, H, C.ink)
     g.plate('nightmap', 0, 0, 0.2)
-    g.text('NEW RECORD', W / 2, 30, { f: 'l', s: 2, c: C.gold, align: 'center' })
+    g.text('NEW RECORD', W / 2, 30, { f: 'xl', c: C.gold, align: 'center', ol: C.ink })
     g.text(
       ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH', '9TH', '10TH'][this.rank] +
         '  ' +
@@ -217,77 +224,271 @@ export class NameEntry {
       }
     }
     if (this.done) g.text('SEE YOU TOMORROW NIGHT', W / 2, 180, { f: 'l', c: C.cyan, align: 'center' })
-    else hints(game, [['ok', 'NEXT']], 200)
+    else hints(game, [['ok', 'NEXT']])
     g.text('ENTER YOUR INITIALS', W / 2, 220, { f: 's', c: C.dim, align: 'center' })
   }
 }
+
+// The ending, about 35 seconds: the last home run, sunrise, the results along the bottom, a
+// staff roll down the left while the slugger keeps the right, THE END. The roll moves one whole
+// pixel a frame (three while ATTACK is held) and stops with the six faces in the middle; the
+// ending's last beats are timed from that stop.
+const E = { dawn: 240, words: 300, results: 600, roll: 900 }
+const HOLD = 180 // frames the stopped roll holds before THE END
+// credits in credit form: the role, then who or what
+const ROLL = [
+  ['GHOST SLUGGER', 'l', C.gold],
+  ['귀문타자', 'm', C.cream],
+  [''],
+  ['GAME DESIGN · PROGRAM', 's', C.dim],
+  ['PLAY LAND', 'm', C.cream],
+  [''],
+  ['ART', 's', C.dim],
+  ['PLAY LAND', 'm', C.cream],
+  ['생성 원화 · 픽셀 보정', 's', C.cream],
+  [''],
+  ['MUSIC · SOUND', 's', C.dim],
+  ['PLAY LAND', 'm', C.cream],
+  ['CHIP SYNTH', 's', C.cream],
+  [''],
+  ['FONTS', 's', C.dim],
+  ['Galmuri — Lee Minseo', 'm', C.cream],
+  ['Black Han Sans', 'm', C.cream],
+  ['— The Black Han Sans Project Authors', 's', C.cream],
+  ['SIL Open Font License 1.1', 's', C.dim],
+  [''],
+  [''],
+  ["TONIGHT'S LINEUP", 's', C.dim],
+]
+const LINE_H = { l: 16, m: 13, s: 11, '': 8 }
+const FACE_ROWS = 3,
+  FACE_H = 118
+const ROLL_H = 212 // the roll's window
 
 export class Ending {
   constructor(run) {
     this.run = run
     run.won = true
-    this.t = 0
+    this.f = 0
+    this.typed = 0
+    this.rollY = 0
+    // the roll stops with the last face row and the GATE line (14 below it, 16 tall) inside the
+    // window, 12 px off its bottom
+    let h = 0
+    for (const [t, f] of ROLL) h += LINE_H[t ? f : '']
+    this.rollStop = h + FACE_ROWS * FACE_H + 14 + 16 + 12
+    this.E = { ...E, end: E.roll + this.rollStop + HOLD }
+    this.E.next = this.E.end + 240
   }
   enter(game) {
     game.music('ending')
+    game.lastScore = this.run.score
+    // a slugger who has seen it before may cut to THE END
+    this.canSkip = game.save.clears > 1
+    // GATE n OPEN only on the clear that opened it: the profile remembers the last gate it named
+    const s = game.save
+    const shown = s.gateShown ?? s.gateMax - 1
+    this.gateOpened = !this.run.daily && s.gateMax === this.run.gate + 1 && shown < s.gateMax
+    if (this.gateOpened) {
+      s.gateShown = s.gateMax
+      game.persist()
+    }
   }
   update(game) {
-    this.t += 1 / 60
     const inp = game.input
-    if (this.t > 9 && (inp.pressed.ok || inp.pressed.a || inp.pointer)) flow.afterGameOver(game, this.run)
-    if (this.t > 2 && this.t < 9 && (inp.pressed.ok || inp.pointer)) this.t = 9
+    const E = this.E
+    const f = ++this.f
+    if (f === 18) game.sfx('homerun')
+    // the alarm clock lights a digit at a time, then the bell
+    if (f >= E.words && f <= E.words + 18 && (f - E.words) % 6 === 0) game.sfx('seg')
+    if (f === E.words + 24) game.sfx('gong')
+    if (f >= E.results && f < E.results + 8 * 10 && (f - E.results) % 10 === 0) game.sfx('tally')
+    if (f === E.end) game.sfx('gong')
+    // the caption types itself
+    const cap = '마지막 한 방.'
+    const n = Math.max(0, Math.min(cap.length, Math.floor((f - 40) / 3)))
+    if (n > this.typed) game.sfx('blip')
+    this.typed = n
+    // the roll: one pixel a frame, three while ATTACK is held, then it holds
+    if (f >= E.roll && this.rollY < this.rollStop) {
+      this.rollY = Math.min(this.rollStop, this.rollY + (inp.held.a ? 3 : 1))
+      // held ATTACK gets there early: the hold still runs in full
+      if (this.rollY === this.rollStop) this.f = Math.max(this.f, E.end - HOLD)
+    }
+    if (this.canSkip && f > 60 && f < E.end && inp.pressed.ok) this.f = E.end - 1
+    if (f > E.next && (inp.pressed.ok || inp.pressed.a || inp.pointer)) flow.afterGameOver(game, this.run)
   }
   draw(game) {
     const run = this.run
-    const t = this.t
+    const E = this.E
+    const f = this.f
     g.rect(0, 0, W, H, C.ink)
-    // Danbi's dawn shows her on the roof with the tiger, on the right; Taejin gets the same sunrise
-    // without her. The words and the stats keep to the left half, off the heroine.
-    g.plate(run.char === 'danbi' ? 'dawn' : 'dawn_city', 0, 0, Math.min(1, t * 0.4))
-    if (t < 3) {
-      g.alpha(Math.max(0, 1 - t / 3))
-      g.rect(0, 0, W, H, C.ink)
+    if (f < E.dawn) return this.drawHomer(game)
+    // sunrise: Danbi's still has her on the roof with the tiger; Taejin stands on the same roofs
+    g.plate(run.char === 'danbi' ? 'dawn' : 'dawn_city', 0, 0)
+    // the white of the last swing burns off into the morning
+    if (f < E.dawn + 40) {
+      g.alpha(1 - (f - E.dawn) / 40)
+      g.rect(0, 0, W, H, '#ffffff')
       g.alpha(1)
     }
-    const ch = CHARACTERS[run.char]
-    const cx = 126
-    if (t > 1) g.text('05:47', cx, 34, { f: 'l', s: 2, c: C.cream, align: 'center', ol: C.ink })
-    if (t > 2) g.text('해가 떴다. 귀문이 닫힌다.', cx, 70, { f: 'l', c: C.cream, align: 'center', ol: C.ink })
-    if (t > 3.2)
-      g.text('"' + (run.char === 'danbi' ? '첫차 다니네.' : '부적 값은 다 받았다.') + '"', cx, 90, {
-        f: 'm',
-        c: C.gold,
-        align: 'center',
-        ol: C.ink,
-      })
-    if (t > 4.5) {
-      panel(16, 114, 220, 116, { title: run.continues === 0 ? 'ONE CREDIT CLEAR' : 'ALL CLEAR' })
-      const rows = [
-        [run.continues ? 'BEST CREDIT' : 'SCORE', pad(run.best, 8)],
-        ['CREDITS', run.continues + 1 + (run.continues === 0 ? '  ★' : '')],
-        ['TIME', fmtTime(run.time)],
-        ['KILLS', String(run.kills)],
-        ['MAX COMBO', String(run.bestCombo)],
-        ['GATE', String(run.gate)],
-        ['MERIT', '+' + (run.soul || 0)],
-      ]
-      rows.forEach(([k, v], i) => {
-        if (t < 4.5 + i * 0.25) return
-        g.text(k, 28, 124 + i * 14, { f: 'm', c: C.dim })
-        g.text(v, 224, 124 + i * 14, {
-          f: 'm',
-          c: k === 'CREDITS' && run.continues === 0 ? C.gold : C.cream,
-          align: 'right',
-        })
-      })
+    if (run.char !== 'danbi' && f > E.dawn + 30) {
+      // backlit by the sunrise: the long shadow toward us, the figure toned down to the roof's
+      // shade, a gold rim where the sun catches him
+      const a = Math.min(1, (f - E.dawn - 30) / 20)
+      g.alpha(0.55 * a)
+      g.ellipse(426, 259, 40, 4, '#1a0a1a')
+      g.alpha(1)
+      g.sprRim('jin:15', 436, 258, '#ffcf3f', { flip: true, alpha: a, flash: 0.42, flashColor: '#3a1630' })
     }
-    if (t > 7)
-      g.text(ch.en + ' · THANK YOU FOR PLAYING', cx, 238, {
-        f: 's',
-        c: C.cream,
-        align: 'center',
-        ol: C.ink,
-      })
-    if (t > 9) hints(game, [['ok', 'NEXT']], 254)
+    const words = f >= E.words && f < E.roll + 40
+    if (words) {
+      // the same red alarm clock as the stage cards, in its own black case; it snaps on, and
+      // only fades when the roll takes the left side
+      g.alpha(Math.min(1, (E.roll + 40 - f) / 30))
+      g.rect(14, 16, 160, 62, C.ink)
+      g.box(14, 16, 160, 62, C.line)
+      const digits = [0, 5, 4, 7]
+      ;[24, 56, 108, 140].forEach((x, i) => segDigit(x, 24, digits[i], f >= E.words + i * 6))
+      if (f >= E.words + 24 && Math.floor(f / 30) % 2 === 0) {
+        g.rect(92, 36, 4, 4, '#ff3a48')
+        g.rect(92, 54, 4, 4, '#ff3a48')
+      }
+      if (f > E.words + 40) g.text('해가 떴다. 귀문이 닫힌다.', 24, 84, { f: 'l', c: C.cream, ol: C.ink })
+      if (f > E.words + 90)
+        g.text('"' + (run.char === 'danbi' ? '첫차 다니네.' : '부적 값은 다 받았다.') + '"', 24, 104, {
+          f: 'm',
+          c: C.gold,
+          ol: C.ink,
+        })
+      g.alpha(1)
+    }
+    if (f >= E.roll && f < E.end + 30) this.drawRoll(game)
+    if (f >= E.results) this.drawResults(game)
+    if (f >= E.end) {
+      const im = g.img.theend
+      const k = f - E.end
+      if (im) {
+        const sc = [1.5, 1.2, 1.05][k] || 1
+        g.imageFx('theend', 168 - (im.width * sc) / 2 + 30, 92 - (im.height * sc) / 2, {
+          w: im.width * sc,
+          h: im.height * sc,
+          flash: k < 2 ? 0.6 : 0,
+        })
+      }
+      if (k > 30)
+        g.text('THANK YOU FOR PLAYING', 198, 124, { f: 's', c: C.cream, align: 'center', ol: C.ink })
+    }
+    if (f > E.next) hints(game, [['ok', 'NEXT']])
+  }
+  // the last swing: the ball into the red moon, letterboxed, one white frame on the hit
+  drawHomer(game) {
+    const f = this.f
+    const E = this.E
+    const name = this.run.char === 'danbi' ? 'story_homer' : 'story_moon'
+    const im = g.img[name]
+    const top = 30,
+      win = H - 60
+    if (im) {
+      // Danbi: the full panel, panned down to her; Taejin: a 1:1 column of the moon breaking,
+      // tilting up from the city a pixel a frame to the ball
+      const range = Math.max(0, im.height - win)
+      const tilt = im.width < W
+      const y = tilt
+        ? top - range + Math.min(range, f + Math.max(0, range - E.dawn))
+        : top - range + Math.floor((range * f) / E.dawn)
+      const x = Math.round((W - im.width) / 2)
+      g.ctx.save()
+      g.ctx.beginPath()
+      g.ctx.rect(0, top, W, win)
+      g.ctx.clip()
+      g.image(name, x, y)
+      g.ctx.restore()
+      if (tilt) {
+        g.rect(x - 2, top, 1, win, '#6a1020')
+        g.rect(x + im.width + 1, top, 1, win, '#6a1020')
+      }
+    }
+    if (f < 10) g.ditherFade(1 - f / 10)
+    if (f === 18 || f === 19) {
+      g.alpha(f === 19 ? 0.5 : 0.8)
+      g.rect(0, 0, W, H, '#ffffff')
+      g.alpha(1)
+    }
+    // out into the morning: the frame bleaches to white
+    if (f > E.dawn - 30) {
+      g.alpha((f - (E.dawn - 30)) / 30)
+      g.rect(0, 0, W, H, '#ffffff')
+      g.alpha(1)
+    }
+    g.rect(0, 0, W, top, C.ink)
+    g.rect(0, H - top, W, top, C.ink)
+    if (f > 30) g.text('05:46  인왕산', 12, H - top + 5, { f: 's', c: C.red })
+    g.text('마지막 한 방.'.slice(0, this.typed), 12, H - top + 15, { f: 'm', c: C.cream })
+  }
+  drawRoll(game) {
+    const f = this.f
+    const E = this.E
+    const fade = Math.min(1, (f - E.roll) / 30, (E.end + 30 - f) / 30)
+    g.alpha(0.6 * fade)
+    g.rect(0, 0, 226, ROLL_H, C.ink)
+    g.alpha(1)
+    g.ctx.save()
+    g.ctx.beginPath()
+    g.ctx.rect(0, 0, 226, ROLL_H)
+    g.ctx.clip()
+    let y = ROLL_H - this.rollY
+    const x = 113
+    for (const [t, font, c] of ROLL) {
+      if (t && y > -16 && y < 212) g.text(t, x, y, { f: font, c, align: 'center' })
+      y += LINE_H[t ? font : '']
+    }
+    // the six, each stamped DOWN
+    STAGES.forEach((st, i) => {
+      const e = ENEMIES[st.boss]
+      const fx = 12 + (i % 2) * 104,
+        fy = y + Math.floor(i / 2) * FACE_H
+      if (fy < -FACE_H || fy > ROLL_H) return
+      g.rect(fx - 1, fy - 1, 98, 98, C.line)
+      g.image(e.face, fx, fy)
+      g.alpha(0.35)
+      g.rect(fx, fy, 96, 96, C.ink)
+      g.alpha(1)
+      g.rect(fx + 22, fy + 38, 52, 18, C.red)
+      g.box(fx + 22, fy + 38, 52, 18, '#ffffff')
+      g.text('DOWN', fx + 48, fy + 41, { f: 'l', c: '#ffffff', align: 'center' })
+      g.text(e.en, fx + 48, fy + 99, { f: 's', c: C.cream, align: 'center' })
+    })
+    y += FACE_ROWS * FACE_H + 14
+    if (this.gateOpened && y > -16 && y < ROLL_H)
+      g.text('GATE ' + (this.run.gate + 1) + ' OPEN', x, y, { f: 'l', c: C.red, align: 'center' })
+    g.ctx.restore()
+  }
+  // the results: a strip along the bottom left, clear of the slugger on the right
+  drawResults(game) {
+    const run = this.run
+    const k = this.f - this.E.results
+    const cc = run.continues === 0
+    panel(12, 212, 300, 44, {
+      title: cc ? 'ONE CREDIT CLEAR' : 'ALL CLEAR',
+      titleColor: cc ? C.gold : C.cream,
+    })
+    const rows = [
+      [run.continues ? 'BEST CREDIT' : 'SCORE', pad(run.best, 8)],
+      ['CREDITS', run.continues + 1 + (cc ? ' ★' : '')],
+      ['TIME', fmtTime(run.time)],
+      ['KILLS', String(run.kills)],
+      ['MAX COMBO', String(run.bestCombo)],
+      ['HOME RUNS', String(run.homers || 0)],
+      ['GATE', String(run.gate)],
+      ['MERIT', '+' + (run.soul || 0)],
+    ]
+    rows.forEach(([label, v], i) => {
+      if (k < i * 10) return
+      const x = 20 + Math.floor(i / 4) * 148,
+        y = 218 + (i % 4) * 9
+      g.text(label, x, y, { f: 's', c: C.dim })
+      g.text(v, x + 136, y, { f: 's', c: label === 'CREDITS' && cc ? C.gold : C.cream, align: 'right' })
+    })
   }
 }

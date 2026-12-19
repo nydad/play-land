@@ -11,6 +11,7 @@ import { BOUNTIES } from '../sim/bounty.js'
 import { syncFeats } from '../save.js'
 import { drawBuild } from './build.js'
 import { lifeIcon } from '../view/hud.js'
+import { drawPanel, night, PANEL } from './night.js'
 import * as flow from './flow.js'
 
 // Seven-segment digits for the stage card's alarm clock, drawn with rects at native size.
@@ -63,6 +64,10 @@ export class StageIntro {
   constructor(run) {
     this.run = run
     this.f = 0
+    if (!run.stage && run.prologue) {
+      this.panels = night(run.char)
+      this.pf = 0
+    }
   }
   get last() {
     return this.run.stage === STAGES.length - 1
@@ -72,6 +77,17 @@ export class StageIntro {
     game.suspend(this.run, { s: 'intro' })
   }
   update(game) {
+    if (this.panels) {
+      const t = ++this.pf
+      if (t === 12) game.sfx('blip')
+      if (t === PANEL+12) game.sfx('swing')
+      if (t === PANEL*2+12) game.sfx('rumble')
+      if (t >= PANEL*this.panels.length || (t>16 && (game.input.pressed.ok || game.input.pointer))) {
+        this.panels = null
+        this.run.prologue = false
+      }
+      return
+    }
     const f = ++this.f
     const len = this.last ? 300 : 240
     if (f === 8) game.sfx('stinger', { final: this.last })
@@ -83,6 +99,10 @@ export class StageIntro {
     if (f > len || (f > 36 && (game.input.pressed.ok || game.input.pointer))) flow.toMap(game, this.run)
   }
   draw(game) {
+    if (this.panels) {
+      const t=this.pf%PANEL
+      return drawPanel(game,this.panels[Math.floor(this.pf/PANEL)],t,PANEL,Math.max(0,t-10),true)
+    }
     const st = STAGES[this.run.stage]
     const f = this.f
     const last = this.last

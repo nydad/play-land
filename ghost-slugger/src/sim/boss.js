@@ -19,17 +19,17 @@ const dmg = (e, n) => Math.round(n * e.dmgMul * (1 + 0.1 * (e.grow || 0)) * (e.p
 const tellMul = (e, w) => e.tellMul * (e.phase >= 3 ? 0.78 : e.phase === 2 ? 0.88 : 1)
 
 function warn(w, e, t) {
-  w.addFx({ type: 'warn', x: e.x, y: e.y, z: e.def.h * e.scale + 8, life: t, color: '#ff4a5a' })
+  w.addFx({ type: 'warn', from: e, move: e.mv, x: e.x, y: e.y, z: e.def.h * e.scale + 8, life: t, color: '#ff4a5a' })
   w.sfx('tell')
 }
 function lane(w, e, t, len = 480) {
   w.hazards.push({
-    kind: 'lane',
+    kind: 'lane', from: e, move: e.mv,
     x: e.x,
     y: e.y,
     dir: e.dir,
     len,
-    life: t,
+    life: t + 1 / 60,
     t: 0,
     follow: null,
     color: '#ff4a5a',
@@ -70,6 +70,7 @@ function shock(w, e, o = {}) {
 }
 function orb(w, e, x, y, vx, vy, d, o = {}) {
   w.shots.push({
+    volley: w.volley(e),
     owner: 'e',
     kind: o.kind || 'ghostfire',
     x,
@@ -124,13 +125,26 @@ const BOSSES = {
       stomp(w, e, p, m, dt) {
         if (m.step === 0) {
           e.frame = e.def.sprite[2]
-          if (once(m)) warn(w, e, 0.85 * tellMul(e, w))
-          if (m.t > 0.85 * tellMul(e, w)) {
+          const wind = 0.85 * tellMul(e, w)
+          if (once(m)) {
+            warn(w, e, wind)
+            w.sfx('quakeTell')
+            w.hazards.push({ kind: 'quakeTell', from: e, move: m, x: e.x, y: e.y, t: 0, life: wind+1/60 })
+          }
+          e.bob = 10 * Math.sin(Math.PI * Math.min(1, m.t / wind))
+          if (m.t >= wind) {
             next(m)
+            e.frame = e.def.sprite[3]
+            e.landT = 0.13
             shock(w, e, { dmg: 11 })
           }
         } else if (m.step === 1) {
           e.frame = e.def.sprite[3]
+          if (e.phase >= 2 && !m.echo) {
+            m.echo = true
+            w.hazards.push({ kind: 'quakeTell', from: e, move: m, x: e.x, y: e.y, t: 0, life: 0.45+1/60 })
+            w.sfx('quakeTell')
+          }
           if (e.phase >= 2 && m.t > 0.45 && !m.second) {
             m.second = true
             shock(w, e, { dmg: 11, speed: 210 })
@@ -196,7 +210,7 @@ const BOSSES = {
           if (e.z > 300) {
             next(m)
             m.mark = {
-              kind: 'slam',
+              kind: 'slam', move: m,
               x: clamp(p.x, ...bigBounds(w, e)),
               y: p.y,
               r: 38,
@@ -270,7 +284,7 @@ const BOSSES = {
             next(m)
             e.pullDone = false
             m.rope = {
-              kind: 'rope',
+              kind: 'rope', move: m,
               x: e.x,
               y: e.y,
               dir: e.dir,
@@ -516,7 +530,7 @@ const BOSSES = {
       roll(w, e, p, m, dt) {
         return rush(w, e, p, m, dt, { tell: 0.66, speed: 320, d: 16 })
       },
-      pound(w, e, p, m) {
+      pound(w, e, p, m, dt) {
         if (m.step === 0) {
           e.frame = e.def.sprite[2]
           const t = 0.8 * tellMul(e, w)
@@ -524,7 +538,7 @@ const BOSSES = {
             warn(w, e, t)
             // the floor shows where the fists land for the whole wind-up
             w.hazards.push({
-              kind: 'slam',
+              kind: 'slam', move: m,
               x: e.x,
               y: e.y,
               r: 44 * e.scale,
@@ -535,7 +549,8 @@ const BOSSES = {
               from: e,
             })
           }
-          if (m.t > t) {
+          if (m.t + dt >= t) {
+            e.frame = e.def.sprite[3]
             next(m)
             shock(w, e, { dmg: 12, speed: 200, r0: 44 * e.scale })
           }
@@ -551,7 +566,7 @@ const BOSSES = {
           const [lo, hi] = bigBounds(w, e)
           for (let i = 0; i < 3; i++)
             w.hazards.push({
-              kind: 'scrap',
+              kind: 'scrap', r: 16, ry: 8,
               x: i === 0 ? clamp(p.x, w.left + 14, w.right - 14) : w.rng.range(lo, hi),
               y: i === 0 ? p.y : w.rng.range(w.floor[0] + 6, w.floor[1] - 6),
               life: 30,
@@ -648,11 +663,11 @@ const BOSSES = {
           if (once(m)) {
             face(e, p)
             m.mark = {
-              kind: 'slam',
+              kind: 'slam', move: m,
               x: clamp(p.x, ...bigBounds(w, e)),
               y: p.y,
               r: 32,
-              warn: 0.75 * tellMul(e, w) + 0.35,
+              warn: 0.45 * tellMul(e, w) + 0.45 + 1 / 60,
               dmg: dmg(e, 16),
               life: 2,
               t: 0,

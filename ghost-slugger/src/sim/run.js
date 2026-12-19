@@ -105,7 +105,7 @@ export class Run {
     const hpFrac = this.build ? this.hp / this.build.maxHp : 1
     this.build = computeBuild(this)
     if (this.gate >= 3) this.build.healMul *= 0.7
-    if (this.hp != null) this.hp = clamp(Math.round(hpFrac * this.build.maxHp), 1, this.build.maxHp)
+    if (this.hp != null) this.hp = hpFrac <= 0 ? 0 : clamp(Math.round(hpFrac * this.build.maxHp), 1, this.build.maxHp)
   }
   // ---------- arcade ----------
   nextExtend() {
@@ -135,7 +135,7 @@ export class Run {
   // ---------- feats ----------
   // true the first time this profile earns it; what it unlocks joins this run's pools at once
   feat(id) {
-    if (!featById[id] || this.known.includes(id) || this.gotFeats.includes(id)) return false
+    if (this.demo || !featById[id] || this.known.includes(id) || this.gotFeats.includes(id)) return false
     this.gotFeats.push(id)
     const u = featById[id].unlock
     if (u) this.locked = this.locked.filter((k) => k !== u[1])
@@ -189,7 +189,7 @@ export class Run {
     r.build = null
     r.hp = null
     r.recompute()
-    r.hp = clamp(Math.round(hp) || r.build.maxHp, 1, r.build.maxHp)
+    r.hp = clamp(Math.round(hp ?? r.build.maxHp), 0, r.build.maxHp)
     return r
   }
   // what goes on the HI-SCORE table: the best single credit
@@ -327,14 +327,20 @@ export class Run {
     const b = this.rng.pick(pool)
     return { type: 'boon', id: b.id, r: 0, n: (this.boons[b.id] || 0) + 1 }
   }
+  lostDuos(card) {
+    if (card?.type !== 'charm' || !this.duos.length) return []
+    const next = charmById[card.id]
+    const schools = new Set(this.charms.map(c => charmById[c.id]).filter(c => c.slot !== next.slot).map(c => c.school))
+    schools.add(next.school)
+    return DUOS.filter(d => this.duos.includes(d.id) && d.need.some(s => !schools.has(s)))
+  }
   take(card) {
     if (card.type === 'charm') {
+      const lost = this.lostDuos(card)
       const def = charmById[card.id]
       this.charms = this.charms.filter((c) => charmById[c.id].slot !== def.slot)
       this.charms.push({ id: card.id, r: card.r, lv: 1 })
-      // duos whose school left are lost
-      const schools = new Set(this.charms.map((c) => charmById[c.id].school))
-      this.duos = this.duos.filter((d) => DUOS.find((x) => x.id === d).need.every((s) => schools.has(s)))
+      this.duos = this.duos.filter(id => !lost.some(d => d.id === id))
     } else if (card.type === 'up') {
       const c = this.owned(card.id)
       if (c) c.lv++
@@ -608,6 +614,12 @@ export function makeRoom(run, node) {
     }
     spawnPattern(rng, list, run.stage, wv)
     room.waves.push({ list, next })
+  }
+  // Give both opening routes one readable line drive. No input lock or scripted damage.
+  // Roll the other waves normally so the route, drops and follow-up still depend on the seed.
+  if (!run.demo && !run.gate && !run.stage && !col && !elite && !mod) {
+    room.opener = true
+    room.waves[0].list = [0, 1, 2].map((slot) => ({ type: 'talgwi', side: 'R', delay: 0, slot }))
   }
   if (node.ambush) {
     // TICKET CHECK: three reapers at the gate open the fight, from both sides

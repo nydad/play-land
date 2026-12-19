@@ -77,8 +77,7 @@ export function drawWorld(w, o = {}) {
   g.camera(null)
   ctx.restore()
   g.shift(0, 0)
-  drawNums(w)
-  drawPops(w)
+  drawNums(w, drawPops(w))
   drawOffscreen(w)
   drawGo(w)
   if (w.trans) {
@@ -524,6 +523,19 @@ function drawEnemy(w, e) {
   const x = e.x,
     y = e.y - e.z - (e.bob || 0) / 1.5
   const sc = e.scale || 1
+  // Short speed lines converge on the actual batted body. Keep the contact frame clear.
+  if(e.fly && e.st==='air' && e.z>4 && Math.abs(e.vx)>145){
+    const d=Math.sign(e.vx)
+    const length=Math.min(54,Math.abs(e.vx)*0.075)
+    const col=e.fly.sweet ? '#ffcf3f' : e.fly.by === 'charge' ? '#5ef0ff' : '#fff6e0'
+    const h=y-26
+    for(const j of [-1,0,1]) {
+      const span=length*(j===0?1:0.67)
+      g.alpha(j===0?0.9:0.55)
+      g.line(x-d*(18+span),h+j*7+span*e.vz/Math.abs(e.vx),x-d*12,h+j*6,col,j===0?2:1)
+    }
+    g.alpha(1)
+  }
   const flash = e.flash > 0 && w.frames - (e.flashF ?? -9) < 2 ? 0.7 : 0
   const o = { flip: e.dir < 0 !== !!e.flip, scale: sc, flash, flashColor: e.flashC || '#ffffff' }
   if (e.landT > 0) o.squash = 0.86
@@ -711,7 +723,7 @@ function dangerLane(w, h, k) {
   // the way it runs, ticking along the middle
   const step = 14
   const off = Math.floor(w.time * 80) % step
-  for (let x = x0 + off * h.dir; h.dir > 0 ? x < x1 : x > x0; x += step * h.dir) g.rect(x, h.y - 1, 6, 2, HOT)
+  for (let x = h.dir > 0 ? x0 + off : x1 - off - 6; h.dir > 0 ? x < x1 : x > x0; x += step * h.dir) g.rect(x, h.y - 1, 6, 2, HOT)
 }
 function drawGroundHazards(w) {
   for (const h of w.hazards) {
@@ -739,7 +751,7 @@ function drawGroundHazards(w) {
         break
       }
       case 'scrap':
-        if (!h.landed) dangerSpot(w, h.x, h.y, 16, 8, clamp(h.t / h.drop, 0, 1))
+        if (!h.landed) dangerSpot(w, h.x, h.y, h.r, h.ry, clamp(h.t / h.drop, 0, 1))
         break
       case 'pillar': {
         if (h.bolt) {
@@ -756,13 +768,32 @@ function drawGroundHazards(w) {
         }
         break
       }
+      case 'quakeTell': {
+        const k = clamp(h.t / h.life, 0, 1)
+        const c = k > 0.72 && Math.floor(w.time * 16) % 2 ? HOT : EDGE
+        const left = w.left, width = w.right - left
+        g.alpha(0.13 + k * 0.12)
+        g.rect(left, h.y - 18, width, 36, DANGER)
+        g.alpha(1)
+        for (const dy of [-18,18]) {
+          g.rect(left,h.y+dy,width,1,c)
+          for (let x=left+9;x<w.right-8;x+=24) {
+            const y = h.y + dy
+            g.line(x-4, y-1, x, y-5, c, 1)
+            g.line(x, y-5, x+4, y-1, c, 1)
+          }
+        }
+        g.oval(h.from.x,h.from.y,24+12*(1-k),9+5*(1-k),HOT)
+        break
+      }
       case 'shock':
         for (const d of h.dirs) {
           const fx = h.x + d * h.r
           if (fx < -10 || fx > W + 10) continue
           g.rect(fx - 3, h.y - 10, 6, 10, '#ffd0a0')
           g.rect(fx - 1, h.y - 16, 2, 16, '#ffffff')
-          g.ellipse(fx, h.y, 8, 3, '#ff8a3d')
+          g.ellipse(fx, h.y, 9, 4, DANGER)
+          g.oval(fx,h.y,10,18,EDGE)
           for (let i = 0; i < 2; i++) g.rect(fx - d * r() * 12, h.y - r() * 8, 2, 2, '#ffcf3f')
         }
         break
@@ -1364,28 +1395,30 @@ const scrY = (w, y) => Math.round((y - w.cam.y) * ZOOM)
 // the newest keeps its place, an older one that would touch it steps up a line, and past five on
 // screen the plain ones wait (a crit always shows).
 const NUM_MAX = 5
-function drawNums(w) {
+function drawNums(w, words) {
+  const blocked = [...noGo(w), ...words]
   const list = w.fx.filter((f) => f.type === 'num' && f.t < f.life)
   list.sort((a, b) => a.t - b.t || (b.crit ? 1 : 0) - (a.crit ? 1 : 0))
   const placed = []
   for (const f of list) {
-    if (placed.length >= NUM_MAX && !f.crit) continue
+    if (placed.length >= NUM_MAX) break
     const k = f.t / f.life
     const font = f.crit ? 'l' : 's'
     const tw = g.measure(f.text, font) + 2,
       th = g.lineH(font)
-    const x0 = Math.round(scrX(w, f.x) - tw / 2)
-    let b = { x0, x1: x0 + tw, y0: 0, y1: 0 }
-    let y = scrY(w, f.y - (f.z || 0)) - Math.round(k * 27)
-    for (let i = 0; i < 3; i++) {
-      b = { ...b, y0: y, y1: y + th }
-      const q = placed.find((q) => hits(b, q))
-      if (!q) break
-      y = q.y0 - th - 1
-      b = { ...b, y0: y, y1: y + th }
+    const x0 = clamp(Math.round(scrX(w, f.x) - tw / 2), 2, W - tw - 2)
+    const y = Math.max(34,scrY(w, f.y - (f.z || 0)) - Math.round(k * 27))
+    let b
+    for (const offset of [0, -1, -2, 1, 2, 3]) {
+      const y0 = y + offset * (th + 2)
+      const q = { x0, x1: x0 + tw, y0, y1: y0 + th }
+      if (q.y1 > H - 2 || blocked.some(n => hits(q,n))) continue
+      b = q
+      break
     }
-    if (placed.some((q) => hits(b, q)) || b.y0 < 32) continue
+    if (!b) continue
     placed.push(b)
+    blocked.push(b)
     if (k > 0.8 && Math.floor(f.t * 30) % 2) continue
     g.text(f.text, b.x0 + 1, b.y0, { f: font, c: f.color, ol: INK })
   }
@@ -1402,6 +1435,9 @@ const POP_RISE = 10 // screen px over a word's life, eased out
 function noGo(w) {
   const no = [{ x0: -99, x1: W + 99, y0: -99, y1: 32 }]
   if (w.toastBox) no.push(w.toastBox)
+  if (w.phase==='go' && w.phaseT>=0.4) no.push({x0:W-100,x1:W,y0:86,y1:123})
+  if (w.tipBox) no.push(w.tipBox)
+  if (w.banner) no.push({ x0: 0, x1: W, y0: 92, y1: w.banner.sub ? 136 : 124 })
   if (w.mod && w.phase !== 'clear') no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: 58 })
   if (w.room.timer && w.phase === 'fight')
     no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: w.cage ? 84 : 76 })
@@ -1412,7 +1448,7 @@ function noGo(w) {
 const hits = (a, b) => a.x0 < b.x1 + 3 && a.x1 > b.x0 - 3 && a.y0 < b.y1 + 1 && a.y1 > b.y0 - 1
 function drawPops(w) {
   const list = w.fx.filter((f) => f.type === 'text' && f.t < f.life)
-  if (!list.length) return
+  if (!list.length) return []
   const p = w.player
   const no = noGo(w)
   const placed = []
@@ -1433,7 +1469,7 @@ function drawPops(w) {
       const x0 = clamp(Math.round(x - tw / 2), 2, W - 2 - tw)
       return { x0, x1: x0 + tw, y0, y1: y0 + th }
     }
-    let b = box(cx, y)
+    let b = box(cx, Math.max(34,y))
     if (f.at && no.some((n) => hits(b, n))) {
       // no headroom over her: beside her head, toward the middle of the screen
       const side = scrX(w, p.x) < W / 2 ? 1 : -1
@@ -1454,7 +1490,7 @@ function drawPops(w) {
     for (let i = 0; i < 8 && !ok; i++) {
       const low = Math.max(
         ...[...placed, ...no].filter((q) => hits({ ...b, y0: -999, y1: 999 }, q)).map((q) => q.y1),
-        scrY(w, wy) - rise
+        Math.max(34,scrY(w, wy) - rise)
       )
       b = box(cx, low + 1)
       ok = clear(b)
@@ -1465,12 +1501,13 @@ function drawPops(w) {
     if (f.sy == null) f.sy = b.y0
     else f.sy += clamp(b.y0 - f.sy, -4, 4)
     let shown = { ...b, y0: f.sy, y1: f.sy + th }
-    if (placed.some((q) => hits(shown, q))) ((f.sy = b.y0), (shown = b))
-    placed.push(b)
+    if (!clear(shown)) ((f.sy = b.y0), (shown = b))
+    placed.push(shown)
     if (k > 0.8 && Math.floor(f.t * 30) % 2) continue
     if (hits(shown, no[0])) continue
     g.text(f.text, b.x0 + 1, Math.round(f.sy), { f: font, c: f.color, ol: INK })
   }
+  return placed
 }
 
 // ---------------- score treasures ----------------

@@ -140,6 +140,7 @@ export function playRun(o = {}) {
         run.bossTimes.push(r.seconds)
         bossFeats(run, r.world)
         run.addScore(stageClearTally(run, r.world).total)
+        if (stage === 5) break
         run.heal(bossHeal(run))
         const rl = pickRelic(run.relicOffers(3))
         if (rl) run.take(rl)

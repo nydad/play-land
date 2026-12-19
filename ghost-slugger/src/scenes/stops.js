@@ -93,6 +93,9 @@ export class Shop {
       return
     } else {
       run.take(it)
+      for (const card of this.items) {
+        if (!card.sold && card !== it && card.type === 'charm') card.replace = run.inSlot(charmById[card.id].slot)?.id
+      }
       this.msg = '고맙습니다~ 또 오세요.'
     }
     it.sold = true
@@ -140,7 +143,10 @@ export class Shop {
     panel(320, 206, 120, 30, { line: sel ? C.cream : C.line })
     g.text('LEAVE', 380, 215, { f: 'l', c: sel ? C.gold : C.cream, align: 'center' })
     this.rects[li] = [320, 206, 120, 30]
-    if (this.msg) g.text(this.msg, W / 2, 242, { f: 'm', c: C.cream, align: 'center' })
+    const selected = this.items[this.sel]
+    const lost = selected?.sold ? [] : run.lostDuos(selected)
+    const message = lost.length ? '교체하면 사라집니다  ·  ' + lost.map(d => d.name).join(' / ') : this.msg
+    if (message) g.text(message, W / 2, 242, { f: 'm', c: lost.length ? C.red : C.cream, align: 'center' })
     hints(game, [
       ['ok', 'BUY'],
       ['back', 'LEAVE'],

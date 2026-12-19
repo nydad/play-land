@@ -16,7 +16,7 @@ const STATS = {
 const POSE = { danbi: ['hero:0', 'hero:15'], taejin: ['jin:0', 'jin:15'] }
 const PY = 24,
   PH = 200 // the two slugger panels
-const CONFIRM = 40 // frames from the pick to the run
+const CONFIRM = 92 // frames from the pick to the run
 
 export class Select {
   constructor(o = {}) {
@@ -55,7 +55,7 @@ export class Select {
     const inp = game.input
     this.f++
     if (this.picked >= 0) {
-      if (++this.picked === CONFIRM) {
+      if (++this.picked >= CONFIRM || (this.picked > 28 && (inp.pressed.ok || inp.pointer))) {
         const id = ORDER[this.i]
         flow.newRun(game, { char: id, gate: this.gate, daily: this.daily, color: this.color[id] })
       }

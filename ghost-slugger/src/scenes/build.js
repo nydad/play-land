@@ -7,7 +7,7 @@ import { relicById } from '../data/relics.js'
 import { CHARACTERS } from '../data/characters.js'
 import { panel, para, hints, talisman, icon, seal, C } from '../view/ui.js'
 
-export function drawBuild(game, run) {
+export function drawBuild(game, run, hp=run.hp) {
   // near-solid backdrop: the map and fight HUD rows would otherwise show above the panel and under its tab
   g.alpha(0.9)
   g.rect(0, 0, W, H, C.ink)
@@ -17,7 +17,7 @@ export function drawBuild(game, run) {
   g.text(ch.en, 24, 24, { f: 'l', c: C.gold })
   const b = run.build
   const stats = [
-    ['HP', run.hp + '/' + b.maxHp],
+    ['HP', hp + '/' + b.maxHp],
     ['POWER', Math.round(b.dmg * 100) + '%'],
     ['CRIT', Math.round(b.crit * 100) + '%'],
     ['DODGE', String(b.dodges)],

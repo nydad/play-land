@@ -443,7 +443,6 @@ export function reflect(w, s, p, perfect, a) {
     size: 10,
   })
   if (perfect) w.pop(s.x, s.y - 50, 'JUST HIT', '#ffe14d')
-  if (has(w, 'guardian')) s.dmg = Math.round(s.dmg * 1.5)
 }
 // a batted/thrown enemy slams into another
 export function flyHit(w, flyer, victim) {
@@ -451,8 +450,7 @@ export function flyHit(w, flyer, victim) {
   const speed = Math.abs(flyer.vx)
   const base = 10 + speed * 0.04 + (flyer.fly.power || 0) * 0.35
   const dmg = base * w.b.flyMul
-  flyer.fly.hits.add(victim)
-  w.hit(victim, {
+  const landed = w.hit(victim, {
     dmg,
     kind: 'fly',
     proc: true,
@@ -461,13 +459,16 @@ export function flyHit(w, flyer, victim) {
     launch: [Math.min(320, speed * 0.6), 150],
     hs: 0,
   })
-  w.hit(flyer, { dmg: dmg * 0.5, kind: 'fly', proc: true, dir: Math.sign(flyer.vx), launch: null, kb: 0 })
+  if (!landed) return
+  flyer.fly.hits.add(victim)
+  // Recoil is damage, not a second launch with zero horizontal velocity.
+  if (!flyer.dead) w.hit(flyer, { dmg: dmg * 0.5, kind: 'proc', proc: true, recoil: true, dir: Math.sign(flyer.vx) })
   w.hitstop = Math.max(w.hitstop, 4)
   w.sfx('heavy')
   w.shake = Math.max(w.shake, 4)
   const n = flyer.fly.hits.size - 1
   flyer.fly.count = n
-  if (n >= 5) w.run.feat('grandslam')
+  if (n >= 4) w.run.feat('grandslam')
   if (n >= 2) {
     w.stats.strike++
     const call = n >= 4 ? 'GRAND SLAM!!' : n >= 3 ? 'TRIPLE!' : 'DOUBLE!'

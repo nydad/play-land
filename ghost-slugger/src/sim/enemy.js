@@ -506,6 +506,13 @@ function brain(w, e, dt) {
   const s = side(e, p)
   const playerDown =
     p.st === 'down' || p.st === 'knock' || p.st === 'dead' || p.st === 'out' || p.st === 'getup'
+  if (e.inLine) {
+    if (e.cd > 0 && dx > 30 && e.hp === e.max && !playerDown) {
+      seek(w, e, p.x + s * 28, p.y)
+      return
+    }
+    e.inLine = false
+  }
   if (e.bonus) {
     // derby pitch: they just walk into the strike zone
     seek(w, e, p.x + s * 22, p.y, 1)
@@ -681,6 +688,7 @@ function actStart(w, e) {
     for (let i = 0; i < n; i++) {
       const vy = n > 1 ? (i - (n - 1) / 2) * 34 : (p.y - e.y) * 0.6
       w.shots.push({
+    volley: w.volley(e),
         owner: 'e',
         kind: sh.kind,
         // from the drawn hand, at the height a jump clears

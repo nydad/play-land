@@ -8,6 +8,7 @@ import { StageIntro, MapScene } from './map.js'
 import { Reward, StageClear } from './reward.js'
 import { Shop, Rest, EventScene } from './stops.js'
 import { Continue, GameOver, NameEntry, Ending } from './over.js'
+import { LastPitch } from './lastpitch.js'
 import { Options } from './meta.js'
 
 export function title(game, o) {
@@ -24,6 +25,7 @@ export function newRun(game, o = {}) {
     meta: o.daily ? {} : s.dojo,
     settings: s.settings,
   })
+  run.prologue = !o.daily && !run.gate
   s.runs++
   game.persist()
   stageIntro(game, run)
@@ -39,9 +41,18 @@ export function resumeRun(game) {
     clearRun()
     return title(game, { menu: true })
   }
+  // Legacy saves could land on a reward with zero HP after a trade.
+  if (run.hp <= 0) {
+    if (run.lives > 0) {
+      run.lives--
+      run.hp = run.build.maxHp
+    } else run.continueRun()
+  }
   const at = d.at
   if (at.s === 'intro') return stageIntro(game, run)
   if (at.s === 'node' && run.map.nodes[at.node]) return enterNode(game, run, run.map.nodes[at.node])
+  if (at.s === 'pitch' || (at.s === 'reward' && at.kind === 'boss' && run.stage === 5))
+    return game.go(new LastPitch(run))
   if (at.s === 'reward') return game.go(new Reward(run, { kind: at.kind, school: at.school }))
   return toMap(game, run)
 }
@@ -76,6 +87,7 @@ export function roomCleared(game, fight) {
   game.go(new Reward(run, { kind: node.kind, school: node.school }))
 }
 export function bossReward(game, run) {
+  if (run.stage === 5) return game.go(new LastPitch(run))
   game.go(new Reward(run, { kind: 'boss' }))
 }
 export function nextStage(game, run) {
@@ -113,7 +125,7 @@ export function finalize(game, run, won) {
       s.gateMax = Math.max(s.gateMax, Math.min(10, run.gate + 1))
   }
   if (run.daily) {
-    const key = String(daySeed())
+    const key = String((run.seed - 1) / 7)
     const prev = s.daily[key]
     if (!prev || run.best > prev.score) s.daily[key] = { score: run.best, stage: run.stage + 1 }
   }

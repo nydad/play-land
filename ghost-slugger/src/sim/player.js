@@ -14,7 +14,7 @@ export const ATTACKS = {
     active: 4,
     rec: 9,
     dmg: 10,
-    reach: 36,
+    reach: 43,
     back: 6,
     depth: 11,
     kb: 60,
@@ -31,7 +31,7 @@ export const ATTACKS = {
     active: 4,
     rec: 10,
     dmg: 11,
-    reach: 38,
+    reach: 41,
     back: 6,
     depth: 11,
     kb: 70,
@@ -52,7 +52,7 @@ export const ATTACKS = {
     back: 8,
     depth: 13,
     launch: [240, 210],
-    hs: 10,
+    hs: 8,
     lunge: 90,
     fin: true,
     kind: 'bat',
@@ -84,7 +84,7 @@ export const ATTACKS = {
     back: 8,
     depth: 14,
     launch: [380, 170],
-    hs: 11,
+    hs: 8,
     lunge: 60,
     fin: true,
     kind: 'charge',
@@ -102,7 +102,7 @@ export const ATTACKS = {
     back: 10,
     depth: 15,
     launch: [580, 230],
-    hs: 14,
+    hs: 9,
     lunge: 80,
     fin: true,
     kind: 'charge',
@@ -363,7 +363,7 @@ export function updatePlayer(w, p, dt) {
         p.frame = 15
         break
       }
-      p.running = !!p.runReq && inp.x === p.runReq
+      p.running = (!!p.runReq && inp.x === p.runReq) || (w.phase === 'go' && w.phaseT > 0.2 && inp.x > 0)
       if (act(w, p)) break
       p.vx = inp.x * spd * (p.running ? RUN : 1)
       p.vy = inp.y * SPEED_Y * b.speed * (p.running ? 0.6 : 1)
@@ -537,11 +537,6 @@ export function updatePlayer(w, p, dt) {
         const sweet = lvl === 2 && p.sweetT < 0.16 * b.sweetWin
         startAttack(w, p, lvl === 2 ? 'c2' : 'c1')
         p.sweet = sweet
-        if (sweet) {
-          p.critNext = true
-          w.pop(p.x, p.y - 84, 'SWEET SPOT', '#ffcf3f')
-          w.sfx('just')
-        }
         procs.onCharge(w, lvl)
       }
       break
@@ -579,8 +574,7 @@ export function updatePlayer(w, p, dt) {
           for (const e of w.enemies) {
             if (p.hitSet.has(e) || e.dead || e.ally || e.st === 'down') continue
             if (!w.inBox(e, x0, x1, p.y, a.depth, p.z - 10, p.z + 60)) continue
-            p.hitSet.add(e)
-            w.hit(e, { dmg: a.dmg, kind: 'air', dir: p.dir, launch: a.launch, hs: a.hs, atk: a })
+            if (w.hit(e, { dmg: a.dmg, kind: 'air', dir: p.dir, launch: a.launch, hs: a.hs, atk: a })) p.hitSet.add(e)
           }
           reflectShots(w, p, p.x + p.dir * 16, p.z + 30, 26, a)
         }
@@ -597,15 +591,14 @@ export function updatePlayer(w, p, dt) {
             const x0 = p.dir > 0 ? p.x - 8 : p.x - 34,
               x1 = p.dir > 0 ? p.x + 34 : p.x + 8
             if (w.inBox(e, x0, x1, p.y, 13, p.z - 40, p.z + 34)) {
-              p.hitSet.add(e)
-              w.hit(e, {
+              if (w.hit(e, {
                 dmg: 13,
                 kind: 'air',
                 dir: p.dir,
                 launch: e.z > 6 ? [60, 0] : [70, 120],
                 spike: true,
                 hs: 4,
-              })
+              })) p.hitSet.add(e)
             }
           }
           reflectShots(w, p, p.x + p.dir * 14, p.z - 4, 26)
@@ -765,15 +758,8 @@ export function updatePlayer(w, p, dt) {
         for (const e of w.enemies) {
           if (p.hitSet.has(e) || e.dead) continue
           if (Math.abs(e.x - p.x) < 44 + bodyW(e) && Math.abs(e.y - p.y) < 15 && (e.z || 0) < 60) {
-            p.hitSet.add(e)
-            // the spin costs HP only when it connects (Final Fight rule), never below 1
-            if (!p.despPaid && !w.b.mods.has('fire_special')) {
-              p.despPaid = true
-              p.hp = Math.max(1, p.hp - 8)
-              w.pop(p.x, p.y - 80, '-8', '#ff4a5a')
-            }
             const d = Math.sign(e.x - p.x) || 1
-            w.hit(e, {
+            if (!w.hit(e, {
               dmg: 14,
               kind: 'special',
               dir: d,
@@ -781,7 +767,13 @@ export function updatePlayer(w, p, dt) {
               hs: 4,
               breaks: true,
               noHooks: true,
-            })
+            })) continue
+            p.hitSet.add(e)
+            if (!p.despPaid && !w.b.mods.has('fire_special')) {
+              p.despPaid = true
+              p.hp = Math.max(1, p.hp - 8)
+              w.pop(p.x, p.y - 80, '-8', '#ff4a5a')
+            }
           }
         }
         reflectShots(w, p, p.x, 30, 46)
@@ -845,18 +837,31 @@ function groundTarget(w, p) {
   }
   return down
 }
+function aimTarget(w,p,a,dir) {
+  if (!a.reach) return null
+  let closest=null, best=Infinity
+  for(const e of w.enemies) {
+    if (!w.targetable(e) || (e.z||0) > (a.z1 ?? 66)) continue
+    if (a.otg ? e.st !== 'down' : e.st === 'down' && a.kind !== 'charge') continue
+    const dx=(e.x-p.x)*dir, dy=Math.abs(e.y-p.y)
+    if (dx<0 || dx>a.reach + bodyW(e) + 4 || dy>a.depth+4) continue
+    const d=dx+dy*2
+    if (d<best) { best=d; closest=e }
+  }
+  return closest
+}
 function startAttack(w, p, id) {
   const a = ATTACKS[id]
   const inp = p.inp
   if (inp.x) p.dir = inp.x
   else if (id === 'j1' || id === 'c1' || id === 'c2') {
-    // aim assist: turn to a target that is close behind
-    const t = w.nearest(p.x, p.y, null, 70)
-    if (t && Math.abs(t.y - p.y) < 16) p.dir = Math.sign(t.x - p.x) || p.dir
+    // Respect the stance when a hittable enemy is in front. An overlapping enemy at the
+    // back of the shoulder must not steal a swing aimed down a crowded lane.
+    const ahead = aimTarget(w, p, a, p.dir)
+    if (!ahead && aimTarget(w,p,a,-p.dir)) p.dir *= -1
   }
-  // depth assist: lean a few pixels toward the closest target in the lane
-  const t = w.nearest(p.x + p.dir * 24, p.y, null, 60)
-  if (t && Math.abs(t.y - p.y) < 14 && Math.abs(t.y - p.y) > 2) p.y += clamp(t.y - p.y, -4, 4)
+  const t = aimTarget(w,p,a,p.dir)
+  if (t && Math.abs(t.y-p.y)>2) p.y += clamp(t.y-p.y,-4,4)
   p.st = 'atk'
   p.t = 0
   p.atk = a
@@ -987,21 +992,22 @@ function strike(w, p, a) {
     if (e.st === 'down' && !(a.otg && !e.otgN) && a.kind !== 'charge') continue
     if (a.otg && e.st !== 'down') continue
     if (!w.inBox(e, x0, x1, p.y, a.depth, 0, a.z1 ?? 66)) continue
-    p.hitSet.add(e)
-    if (a.otg) e.otgN = 1
     const sweet = p.sweet
     const lastPass = a.rehit && p.pass >= Math.floor((a.active - 1) / a.rehit)
     const launch = lastPass && a.lastLaunch ? a.lastLaunch : a.launch
     // a multi-pass finisher is only a finisher on its last pass
     const fin = a.fin && (!a.rehit || lastPass)
-    w.hit(e, {
+    const landed = w.hit(e, {
+      crit: sweet,
+      contactX: clamp(e.x, x0, x1),
+      contactZ: clamp(a.smear?.z ?? 34, e.z || 0, (e.z || 0) + e.def.h),
       dmg: a.dmg * (sweet ? 1.3 : 1),
       kind: a.kind,
       dir: p.dir,
       launch: launch ? (sweet ? [launch[0] * 1.25, launch[1]] : launch) : null,
       kb: a.kb,
       stun: a.stun,
-      hs: a.volt && !lastPass ? 3 : a.hs + (sweet ? 4 : 0),
+      hs: a.volt && !lastPass ? 3 : a.hs + (sweet ? 1 : 0),
       fin,
       homer: a.homer,
       // DIAMOND BAT at EPIC/LV3: every swing goes through a shield
@@ -1009,6 +1015,15 @@ function strike(w, p, a) {
       spark: a.volt ? '#ffe14d' : undefined,
       atk: a,
     })
+    // A rejected frame (walk-in, get-up, invulnerability) cannot spend the swing.
+    if (landed) {
+      if(sweet && !p.hitSet.size){
+        w.pop(p.x, p.y - 88, 'SWEET SPOT', '#ffcf3f')
+        w.sfx('just')
+      }
+      p.hitSet.add(e)
+      if (a.otg) e.otgN = 1
+    }
   }
   batItems(w, p, x0, x1, a)
   for (const k of w.props) {
@@ -1199,9 +1214,8 @@ function updateSwing(w, p, dt) {
   for (const o of w.enemies) {
     if (o === e || o.dead || o.ally || p.hitSet.has(o) || o.st === 'enter') continue
     if (Math.abs(o.x - e.x) < bodyW(o) + 14 && Math.abs(o.y - e.y) < 13 && (o.z || 0) < 40) {
-      p.hitSet.add(o)
       const d = Math.sign(o.x - p.x) || 1
-      w.hit(o, { dmg: 12, kind: 'throw', dir: d, launch: [250, 210], hs: 6, breaks: true })
+      if (w.hit(o, { dmg: 12, kind: 'throw', dir: d, launch: [250, 210], hs: 6, breaks: true })) p.hitSet.add(o)
     }
   }
   if (k < 1) return

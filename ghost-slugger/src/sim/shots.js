@@ -6,6 +6,7 @@ import { shotHit, burst } from './items.js'
 export function updateShots(w, edt, dt) {
   const p = w.player
   for (const s of w.shots) {
+    if (s.gone) continue
     const step = s.owner === 'p' ? dt : edt
     s.life -= step
     if (s.life <= 0) {
@@ -85,7 +86,12 @@ export function updateShots(w, edt, dt) {
       }
     } else if (s.kind !== 'lob' && !s.pitch) {
       if (Math.abs(p.x - s.x) < 8 + s.r && Math.abs(p.y - s.y) < 9 && s.z >= p.z + 2 && s.z <= p.z + 62) {
+        if (s.volley?.hit) {
+          s.gone = true
+          continue
+        }
         const landed = w.hurt(s.dmg, s.from, { shot: true, dir: Math.sign(s.vx) || 1, kb: 90 })
+        if (landed && s.volley) s.volley.hit = true
         if (landed) s.gone = true
         if (landed) w.addFx({ type: 'burst', x: s.x, y: s.y, z: s.z, r: 10, life: 0.2, color: s.color })
       }
@@ -117,7 +123,15 @@ export function updateHazards(w, dt) {
   const p = w.player
   if (p.st === 'dodge') procs.dodgeTick(w, p)
   for (const h of w.hazards) {
-    h.t += dt
+    if (h.gone) continue
+    // A wind-up belongs to its move. A broken stance cancels it, a dodge slows it.
+    if (h.move && h.from.mv !== h.move && !h.fired) {
+      h.gone = true
+      if (p.pulled === h) p.pulled = null
+      continue
+    }
+    const clock = h.move && !h.fired ? (w.edt ?? dt) : dt
+    h.t += clock
     if (h.t >= h.life) {
       if (h.kind === 'decoy') procs.explode(w, h.x, h.y, 34, h.dmg, '#5ef0ff')
       h.gone = true
@@ -231,7 +245,7 @@ export function updateHazards(w, dt) {
           h.landed = true
           w.sfx('heavy')
           w.shake = Math.max(w.shake, 3)
-          if (Math.abs(p.x - h.x) < 16 && Math.abs(p.y - h.y) < 10 && p.z < 20)
+          if (((p.x - h.x) / h.r) ** 2 + ((p.y - h.y) / h.ry) ** 2 <= 1 && p.z < 20)
             w.hurt(Math.round(10 * (h.from?.dmgMul || 1)), h.from, {
               dir: Math.sign(p.x - h.x) || 1,
               kb: 100,
@@ -239,7 +253,7 @@ export function updateHazards(w, dt) {
         }
         break
       case 'rope': {
-        h.len += h.speed * dt
+        h.len += h.speed * clock
         const tip = h.x + h.dir * h.len
         if (
           !h.caught &&

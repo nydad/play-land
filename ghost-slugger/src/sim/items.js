@@ -194,14 +194,14 @@ export function shotHit(w, s, e) {
 }
 // a briquette goes up: fire on every enemy near it and a patch of flame that keeps burning
 export function burst(w, x, y, dir = 1) {
-  procs.explode(w, x, y, 40, 24, '#ff6a3d', { burn: 10, launch: [150, 190] })
+  procs.explode(w, x, y, 40, 24 * w.b.itemMul, '#ff6a3d', { burn: 10 * w.b.itemMul, launch: [150, 190] })
   w.hazards.push({
     owner: 'p',
     kind: 'flame',
     x,
     y,
     r: 16,
-    dps: 8,
+    dps: 8 * w.b.itemMul,
     life: 2.4,
     t: 0,
     tick: 0,

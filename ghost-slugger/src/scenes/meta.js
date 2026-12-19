@@ -24,7 +24,7 @@ export class Dojo {
         P.swaps.findIndex((sw) => !s.colors[id + '.' + sw.id])
       )
     const colors = Object.keys(PALETTES).map((id) => ({
-      label: CHARACTERS[id].en + ' 2P',
+      label: CHARACTERS[id].en + ' COLOR',
       hidden: id === 'taejin' && !s.unlocked.taejin,
       paint: id,
       value: () => {
@@ -107,7 +107,7 @@ export class Dojo {
     this.menu.draw(36, 58, { f: 'm', lh: 16, w: 238 })
     const it = UPGRADES[this.menu.i]
     const paint = this.menu.items[this.menu.i]?.paint
-    panel(292, 50, 158, 182, { title: it ? it.en : paint ? '2P COLOR' : '' })
+    panel(292, 50, 158, 182, { title: it ? it.en : paint ? 'COLOR' : '' })
     if (paint) {
       const sw = this.swap(paint)
       const have = !!s.colors[paint + '.' + sw.id]
@@ -126,7 +126,7 @@ export class Dojo {
     }
     if (this.msg) g.text(this.msg, 371, 214, { f: 'm', c: C.gold, align: 'center' })
     const foot = paint
-      ? '2P 색은 모습만 바꾼다. 선택 화면에서 ' + btn(game, 'd') + '로 고른다.'
+      ? '의상 색은 능력치에 영향을 주지 않는다. 선택 화면에서 ' + btn(game, 'd') + '로 고른다.'
       : '공덕은 판마다 쌓인다. DAILY RUN에선 강화가 꺼진다.'
     g.text(foot, W / 2, 238, { f: 's', c: C.dim, align: 'center' })
     hints(game, [

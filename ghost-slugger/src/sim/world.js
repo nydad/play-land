@@ -96,6 +96,12 @@ export class World {
   get areas() {
     return this.room.plates?.length || 1
   }
+  // One enemy firing several shots on the same beat creates one damage opportunity.
+  volley(enemy) {
+    if (enemy.volley?.frame !== this.frames || !enemy.volley)
+      enemy.volley = { frame: this.frames, hit: false }
+    return enemy.volley
+  }
   sfx(name, o) {
     this.sounds.push([name, o])
   }
@@ -120,7 +126,7 @@ export class World {
     const zone = (q) => Math.floor(((q - this.cam.x) / VW) * 3)
     const live = this.fx.filter((f) => f.type === 'text' && f.t < f.life)
     for (const f of live) {
-      const same = f.text === text || (sum && f.sum && f.color === color)
+      const same = f.color === color && (f.text === text || (sum && f.sum))
       if (!same || f.at !== at || (!at && Math.abs(f.x - x) > 60)) continue
       if (sum && f.sum) {
         f.sum += sum
@@ -168,6 +174,14 @@ export class World {
       const g = this.props.find((k) => k.gim && Math.abs(k.x - x) < 44)
       if (g) x = g.x + (g.x < 240 ? 60 : -60)
       this.props.push({ x, y, hp: 1, kind: this.rng.chance(0.5) ? 'box' : 'drum', drop: this.rollDrop() })
+    }
+    if (this.room.opener && !this.area) {
+      // Leave the batting lane free of explosives and automatic pickups.
+      this.props.forEach((k, i) => {
+        k.x = 158 + i * 78
+        k.y = this.floor[0] + 5
+      })
+      return
     }
     // most areas leave something lying in the first screen
     if (this.rng.chance(0.6)) {
@@ -244,7 +258,8 @@ export class World {
     this.updateProps(dt)
     procs.tick(this, dt)
     for (const f of this.fx) {
-      f.t += dt
+      if (f.move && f.from.mv !== f.move) f.t = f.life
+      f.t += f.move ? edt : dt
       if (f.vx) f.x += f.vx * dt
       if (f.vy) f.y += f.vy * dt
       if (f.grav) f.vy += f.grav * dt
@@ -340,6 +355,8 @@ export class World {
   }
   // ---------- waves ----------
   director(dt) {
+    // Resolve a trade (e.g. a stove kills the last enemy and the slugger) before GO or CLEAR.
+    if (this.player.dying || this.player.hp <= 0) return
     if (this.phase === 'intro') {
       if (this.phaseT > (this.room.introTime ?? 1.1)) {
         this.phase = 'fight'
@@ -435,6 +452,14 @@ export class World {
     let y = clamp(q.y ?? this.rng.range(this.floor[0] + 6, this.floor[1] - 4), this.floor[0], this.floor[1])
     if (side === 'B') y = this.floor[0]
     const e = spawnEnemy(this, q.type, x, y, q)
+    if (q.slot != null) {
+      e.x = clamp(p.x + 105, this.left, this.right - 100) + 44 * q.slot
+      e.y = p.y + (q.slot === 1 ? -2 : 0)
+      e.dir = -1
+      e.st = 'move'
+      e.cd = 2.1 + q.slot * 0.25
+      e.inLine = true
+    }
     if (side === 'T') {
       // falls from above the view: its shadow on the floor says where
       e.z = 170
@@ -522,6 +547,7 @@ export class World {
     this.comboT = 0
   }
   heal(n) {
+    if (this.player.dying) return
     const p = this.player
     const amt = Math.round(n * this.b.healMul)
     const before = p.hp
@@ -536,9 +562,11 @@ export class World {
   }
   // ---------- damage: player -> enemy ----------
   // info: {dmg, kind, dir, launch:[vx,vz], kb, stun, hs, proc, crit, breaks, color, spark}
+  targetable(e) {
+    return !e.dead && !e.gone && !e.ally && !(e.inv > 0) && !e.hidden && e.st !== 'enter' && e.st !== 'getup'
+  }
   hit(e, info) {
-    if (e.dead || e.gone || e.ally) return false
-    if (e.inv > 0 || e.hidden || e.st === 'enter' || e.st === 'getup') return false
+    if (!this.targetable(e)) return false
     const p = this.player
     const direct = !info.proc
     // the SPECIAL, batted bodies and wall splats are procs for the combo rules but still land hard
@@ -549,17 +577,17 @@ export class World {
     if (info.fin) dmg *= this.b.finMul
     if (info.kind === 'air') dmg *= this.b.airMul
     if (info.kind === 'special') dmg *= this.b.specialMul
-    if (info.kind === 'throw' || info.kind === 'fly') dmg *= this.b.throwMul
+    if (info.kind === 'throw') dmg *= this.b.throwMul
     if (info.kind === 'item') dmg *= this.b.itemMul
     // STOMP: the pound, the slam, the dive and its shock wave
     if (info.atk?.otg || info.spike || info.drop) dmg *= this.b.poundMul
     if (e.burn > 0 && this.b.has.has('furnace')) dmg *= 1.35
     let crit = info.crit
-    if (direct && !crit) {
+    if (direct) {
       if (p.critNext) {
         crit = true
         p.critNext = false
-      } else crit = this.rng.chance(this.b.crit)
+      } else if (!crit) crit = this.rng.chance(this.b.crit)
     }
     if (crit) dmg *= this.b.critMul
     // shields: the gold guard blocks from the front unless broken
@@ -592,7 +620,15 @@ export class World {
         if (e.guardHits >= 4) this.breakGuard(e)
         else {
           e.vx = -e.dir * 60 // the hit shoves the guard back behind its shield
-          e.hp -= Math.max(1, Math.round(dmg))
+          const chip = Math.max(1, Math.round(dmg))
+          e.hp -= chip
+          this.stats.damage += chip
+          if (e.hp <= 0) {
+            this.kill(e, info)
+            this.sfx('crack')
+            this.hitstop = Math.max(this.hitstop, 5)
+            return true
+          }
           this.pop(e.x, e.y - e.def.h - 4, 'GUARD', '#ffd24a')
           if (direct) this.hitstop = Math.max(this.hitstop, 2)
           return true
@@ -618,7 +654,7 @@ export class World {
         n.t = 0
         n.x = e.x
         n.y = e.y
-        n.z = (e.z || 0) + e.def.h * 0.75
+        n.z = (e.z || 0) + Math.min(bodyH(e), 68) + 12
         n.crit = n.crit || crit
         if (crit) n.color = '#ffe14d'
       } else
@@ -626,7 +662,7 @@ export class World {
           type: 'num',
           x: e.x + this.fxr.range(-4, 4),
           y: e.y,
-          z: (e.z || 0) + e.def.h * 0.75,
+          z: (e.z || 0) + Math.min(bodyH(e), 68) + 12,
           value: dmg,
           text: String(dmg),
           color: crit ? '#ffe14d' : info.color || '#ffffff',
@@ -650,8 +686,8 @@ export class World {
       const lethal = direct && e.hp <= 0
       let hs =
         (info.hs ?? (info.kind === 'special' ? 6 : info.kind === 'fly' ? 5 : 4)) +
-        (crit ? 3 : 0) +
-        (lethal ? 2 : 0)
+        (crit ? 1 : 0) +
+        (lethal ? 1 : 0)
       if (e.flashC) hs = Math.max(1, hs - 1)
       // a body or the tiger ploughing through a crowd freezes at most every fourth frame
       if (!direct && this.frames - (this.juiceF ?? -9) < 4) hs = 0
@@ -659,10 +695,10 @@ export class World {
       this.hitstop = Math.max(this.hitstop, hs)
       this.addFx({
         type: 'spark',
-        x: e.x - dir * 4,
+        x: info.contactX ?? e.x - dir * 4,
         y: e.y,
-        z: (e.z || 0) + e.def.h * 0.55,
-        life: 0.16 + hs * 0.01,
+        z: info.contactZ ?? (e.z || 0) + e.def.h * 0.55,
+        life: 0.105 + hs * 0.004,
         color: crit ? '#ffe14d' : info.spark || (info.kind === 'special' ? '#5ef0ff' : '#ffd84a'),
         size: 6 + Math.max(hs, info.hs ?? 4),
         dir,
@@ -675,7 +711,7 @@ export class World {
         this.frames === this.sndF
           ? (this.sndN = (this.sndN || 0) + 1)
           : ((this.sndF = this.frames), (this.sndN = 0))
-      if (layer < 2) {
+      if (layer < 2 && !(lethal && info.homer)) {
         const o = {
           pitch: step * (0.97 + this.fxr.next() * 0.06),
           gap: layer ? 0 : 0.03,
@@ -694,7 +730,7 @@ export class World {
       }
       if (crit) this.sfx('crit')
     }
-    this.react(e, info, dir, dmg)
+    if (!info.recoil) this.react(e, info, dir, dmg)
     if (info.zap) procs.zapped(this, e)
     // charms fire on the killing blow too: the corpse is skipped by every effect that deals damage
     if (e.hp <= 0) this.kill(e, info)
@@ -777,7 +813,7 @@ export class World {
       if (info.spike && e.z > 4) e.vz = -320
       e.fly =
         info.fin || info.kind === 'throw' || info.kind === 'special'
-          ? { by: info.kind, hits: new Set([e]), power: dmg, owner: 'p' }
+          ? { by: info.kind, hits: new Set([e]), power: dmg, owner: 'p', sweet: info.homer && info.crit }
           : e.fly
       // LINE DRIVE: batted bodies leave faster
       if (info.fin && this.b.has.has('gale')) e.vx *= 1.25
@@ -807,6 +843,7 @@ export class World {
     // CLUB SEIZED reads how a boss went down (sim/arcade.js bossFeats)
     if (e.def.boss) {
       this.bossHomer = !!info.homer
+      if (info.homer) this.homeRun(e, info, true)
       return this.bossDown(e)
     }
     if (e.bounty) bountyDeath(this, e)
@@ -842,27 +879,27 @@ export class World {
       this.wave >= this.room.waves.length - 1 &&
       !this.enemies.some((o) => o !== e && !o.dead && !o.ally)
     if (last) {
-      this.hitstop = Math.max(this.hitstop, 16)
-      this.slow = Math.max(this.slow, 0.6)
+      this.hitstop = Math.max(this.hitstop, 10)
+      this.slow = Math.max(this.slow, 0.38)
       this.flash = Math.max(this.flash, 0.25)
       this.flashColor = '#ffffff'
       this.kick(info.dir ?? 1, 6, 10)
       if (!info.homer) this.sfx('crack')
     }
-    if (info.homer) {
-      this.stats.homer++
-      if (p.sweet) this.stats.sweetHomer = (this.stats.sweetHomer || 0) + 1
-      this.run.tick('homer', 'bigfly')
-      this.pop(e.x, e.y - 60, 'HOME RUN!', '#ffcf3f', { big: true, life: 1 })
-      this.score(1000, true)
-      // the loudest moment in the game: a long freeze, a beat of slow motion, the jingle
-      this.hitstop = Math.max(this.hitstop, last ? 18 : 14)
-      this.slow = Math.max(this.slow, 0.3)
-      this.kick(info.dir ?? 1, 8, 12)
-      this.sfx('homerun')
-    }
+    if (info.homer) this.homeRun(e, info, last)
     this.lastKill = { x: e.x, direct: !info.proc, hang: last }
     procs.onKill(this, e, info)
+  }
+  homeRun(e, info, last) {
+    this.stats.homer++
+    if (this.player.sweet) this.stats.sweetHomer = (this.stats.sweetHomer || 0) + 1
+    this.run.tick('homer', 'bigfly')
+    this.pop(e.x, e.y - 98, 'HOME RUN!', '#ffcf3f', { big: true, life: 1 })
+    this.score(1000, true)
+    this.hitstop = Math.max(this.hitstop, e.def.boss ? 17 : last ? 13 : 11)
+    this.slow = Math.max(this.slow, 0.2)
+    this.kick(info.dir ?? 1, 8, 10)
+    this.sfx('homerun')
   }
   bossDown(e) {
     e.st = 'dying'
@@ -872,7 +909,7 @@ export class World {
     this.flash = 1
     this.flashColor = '#ffffff'
     this.shake = 14
-    this.sfx('burst')
+    if (!this.bossHomer) this.sfx('burst')
     for (const o of this.enemies) if (o !== e && !o.dead) this.kill(o, { dir: Math.sign(o.x - e.x) || 1 })
     for (const s of this.shots) if (s.owner !== 'p') s.gone = true
     this.hazards.length = 0
@@ -896,11 +933,13 @@ export class World {
   // returns true if it landed
   hurt(dmg, src, o = {}) {
     const p = this.player
-    if (this.phase === 'clear' || p.st === 'dead' || p.st === 'out') return false
+    if (this.phase === 'clear' || p.dying || p.st === 'dead' || p.st === 'out') return false
     if (p.inv > 0) {
       if (p.st === 'dodge' && p.t < p.perfectWin && !p.perfected) procs.perfectDodge(this, src)
       return false
     }
+    // A simultaneous pile-up is a single impact, even with charge armour.
+    if (this.frames && this.lastHurtFrame === this.frames) return 'block'
     if (this.b.has.has('guardian') && o.shot && p.guardianCd <= 0) {
       p.guardianCd = 3
       this.addFx({ type: 'ring', x: p.x, y: p.y, z: 34, life: 0.3, color: '#5ef0ff', r: 18 })
@@ -917,6 +956,7 @@ export class World {
     }
     if (src?.def && !src.def.boss) dmg = Math.min(dmg, this.b.maxHp * GRUNT_CAP)
     const scaled = Math.max(1, Math.round(dmg * this.b.dmgTaken * (this.run.hurtMul || 1)))
+    this.lastHurtFrame = this.frames
     p.hp -= scaled
     this.stats.hurt += scaled
     this.stats.noHit = false
@@ -1036,7 +1076,7 @@ export class World {
       }
       // sliding or dodging scoops things up from further away
       const reach = (p.st === 'dodge' || (p.st === 'atk' && p.atk?.slide) ? 30 : 14) * this.b.pickReach
-      if (k.t > 0.25 && d < reach && p.st !== 'dead') {
+      if (k.t > 0.25 && d < reach && !p.dying && p.st !== 'dead') {
         k.gone = true
         if (takeTreasure(this, k)) continue
         // food at full HP is paid in points instead of wasted

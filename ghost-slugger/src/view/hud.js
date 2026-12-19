@@ -81,11 +81,11 @@ export function drawHud(w, run, o = {}) {
   g.rect(
     34,
     12,
-    Math.round((bw * Math.max(0, p.hp)) / maxHp),
+    p.hp > 0 ? Math.max(1, Math.round((bw * Math.max(0, p.hp)) / maxHp)) : 0,
     5,
     low && Math.floor(w.time * 6) % 2 ? '#ff8a3d' : RED
   )
-  g.rect(34, 12, Math.round((bw * Math.max(0, p.hp)) / maxHp), 1, '#ff9aa4')
+  g.rect(34, 12, p.hp > 0 ? Math.max(1, Math.round((bw * Math.max(0, p.hp)) / maxHp)) : 0, 1, '#ff9aa4')
   for (let i = 1; i < 10; i++) g.rect(34 + Math.round((bw * i) / 10), 12, 1, 5, 'rgba(5,4,14,0.5)')
   g.text(String(Math.ceil(Math.max(0, p.hp))), 34 + bw + 4, 9, { f: 's', c: low ? RED : CREAM })
   // spirit: three stocks
@@ -239,7 +239,7 @@ export function drawHud(w, run, o = {}) {
     const hp = Math.max(0, tg.hp)
     g.rect(bx - 1, by - 1, bw2 + 2, 5, INK)
     g.rect(bx, by, bw2, 3, '#2a0a14')
-    g.rect(bx, by, Math.round((bw2 * hp) / tg.max), 3, '#e8c050')
+    g.rect(bx, by, hp > 0 ? Math.max(1, Math.round((bw2 * hp) / tg.max)) : 0, 3, '#e8c050')
   }
   // ---- boss bar ----
   if (bossOn) {
@@ -253,7 +253,7 @@ export function drawHud(w, run, o = {}) {
     g.rect(bx - 1, by - 1, bw2 + 2, 7, CREAM)
     g.rect(bx, by, bw2, 5, '#2a0a14')
     g.rect(bx, by, Math.round((bw2 * boss.hpLag) / boss.max), 5, '#ffd0d0')
-    g.rect(bx, by, Math.round((bw2 * hp) / boss.max), 5, boss.phase >= 2 ? '#ff2040' : '#c0283a')
+    g.rect(bx, by, hp > 0 ? Math.max(1, Math.round((bw2 * hp) / boss.max)) : 0, 5, boss.phase >= 2 ? '#ff2040' : '#c0283a')
     const marks = boss.def.ai === 'heukbeom' ? [0.62, 0.3] : [0.5]
     for (const m of marks) g.rect(bx + Math.round(bw2 * m), by - 2, 1, 9, CREAM)
     // poise: a thin gold line under the bar
@@ -270,7 +270,7 @@ export function drawHud(w, run, o = {}) {
     g.rect(bx - 1, by - 1, bw2 + 2, 7, CREAM)
     g.rect(bx, by, bw2, 5, '#2a0a14')
     g.rect(bx, by, Math.round((bw2 * foe.hpLag) / foe.max), 5, '#ffd0d0')
-    g.rect(bx, by, Math.round((bw2 * hp) / foe.max), 5, '#c0283a')
+    g.rect(bx, by, hp > 0 ? Math.max(1, Math.round((bw2 * hp) / foe.max)) : 0, 5, '#c0283a')
     if (!foe.open)
       g.rect(bx, by + 4, Math.round((bw2 * Math.min(foe.poise, foe.poiseMax)) / foe.poiseMax), 1, GOLD)
   }

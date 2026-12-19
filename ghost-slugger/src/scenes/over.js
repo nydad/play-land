@@ -293,14 +293,14 @@ export class Ending {
     const inp = game.input
     const E = this.E
     const f = ++this.f
-    if (f === 18) game.sfx('homerun')
+    if (f === 18 && !this.run.lastPitch) game.sfx('homerun')
     // the alarm clock lights a digit at a time, then the bell
     if (f >= E.words && f <= E.words + 18 && (f - E.words) % 6 === 0) game.sfx('seg')
     if (f === E.words + 24) game.sfx('gong')
     if (f >= E.results && f < E.results + 8 * 10 && (f - E.results) % 10 === 0) game.sfx('tally')
     if (f === E.end) game.sfx('gong')
     // the caption types itself
-    const cap = '마지막 한 방.'
+    const cap = '붉은 달이 갈라진다.'
     const n = Math.max(0, Math.min(cap.length, Math.floor((f - 40) / 3)))
     if (n > this.typed) game.sfx('blip')
     this.typed = n
@@ -341,9 +341,9 @@ export class Ending {
         g.rect(92, 36, 4, 4, '#ff3a48')
         g.rect(92, 54, 4, 4, '#ff3a48')
       }
-      if (f > E.words + 40) g.text('해가 떴다. 귀문이 닫힌다.', 24, 84, { f: 'l', c: C.cream, ol: C.ink })
+      if (f > E.words + 40) g.text('귀문이 닫혔다. 중계 끝.', 24, 84, { f: 'l', c: C.cream, ol: C.ink })
       if (f > E.words + 90)
-        g.text('"' + (run.char === 'danbi' ? '첫차 다니네.' : '부적 값은 다 받았다.') + '"', 24, 104, {
+        g.text('"' + (run.char === 'danbi' ? '첫차 다니네.' : '부적 값은 첫차비로 줘.') + '"', 24, 104, {
           f: 'm',
           c: C.gold,
           ol: C.ink,
@@ -411,7 +411,7 @@ export class Ending {
     g.rect(0, 0, W, top, C.ink)
     g.rect(0, H - top, W, top, C.ink)
     if (f > 30) g.text('05:46  인왕산', 12, H - top + 5, { f: 's', c: C.red })
-    g.text('마지막 한 방.'.slice(0, this.typed), 12, H - top + 15, { f: 'm', c: C.cream })
+    g.text('붉은 달이 갈라진다.'.slice(0, this.typed), 12, H - top + 15, { f: 'm', c: C.cream })
   }
   drawRoll(game) {
     const f = this.f

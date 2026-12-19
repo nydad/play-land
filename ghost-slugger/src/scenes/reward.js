@@ -57,6 +57,7 @@ export class Reward {
     const inp = game.input
     this.t += 1 / 60
     this.flip += 1 / 60
+    if (this.claimed || this.flip < 0.35) return
     const n = this.cards.length
     if (inp.pressed.left) {
       this.sel = (this.sel - 1 + n) % n
@@ -75,7 +76,7 @@ export class Reward {
       } else if (this.rerollRect && hitRect(inp.pointer, this.rerollRect)) return this.reroll(game)
     }
     if ((inp.pressed.d || inp.pressed.c) && this.step === 'charm') return this.reroll(game)
-    if ((inp.pressed.ok || inp.pressed.a) && this.flip > 0.35) this.pick(game)
+    if (inp.pressed.ok || inp.pressed.a) this.pick(game)
   }
   reroll(game) {
     if (this.run.rerolls <= 0 || this.step !== 'charm') return game.sfx('deny')
@@ -84,11 +85,14 @@ export class Reward {
     this.deal()
   }
   pick(game) {
+    if (this.claimed || this.flip < 0.35 || game.trans) return
+    this.claimed = true
     const card = this.cards[this.sel]
     this.run.take(card)
     game.sfx(card.type === 'duo' || card.type === 'relic' ? 'power' : 'select')
     if (this.kind === 'elite' && this.step === 'charm' && this.treasure) {
       this.step = 'relic'
+      this.claimed = false
       this.deal()
       return
     }
@@ -119,7 +123,9 @@ export class Reward {
           : this.school
             ? SCHOOLS[this.school].kr + ' 칸 몫이다.'
             : ''
-    g.text(sub, W / 2, 34, { f: 'm', c: C.dim, align: 'center' })
+    const lost = run.lostDuos(this.cards[this.sel])
+    const line = lost.length ? '교체하면 사라집니다  ·  ' + lost.map(d => d.name).join(' / ') : sub
+    g.text(line, W / 2, 34, { f: 'm', c: lost.length ? C.red : C.dim, align: 'center' })
     const n = this.cards.length
     const cw = 136,
       ch = 158,
@@ -178,8 +184,11 @@ export class StageClear {
       this.run.addScore(this.total)
       game.sfx('coin')
       // heal between stages
-      this.healed = this.run.heal(bossHeal(this.run))
-      game.suspend(this.run, { s: 'reward', kind: 'boss' })
+      if (this.run.stage === 5) game.suspend(this.run, { s: 'pitch' })
+      else {
+        this.healed = this.run.heal(bossHeal(this.run))
+        game.suspend(this.run, { s: 'reward', kind: 'boss' })
+      }
     }
     if (this.applied && this.t > 3 && (inp.pressed.ok || inp.pressed.a || inp.pointer))
       flow.bossReward(game, this.run)
@@ -193,6 +202,8 @@ export class StageClear {
     g.alpha(0.7)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
+    const knot = ['첫 매듭이 풀렸다. 실 끝이 잠실로 뻗는다.', '두 번째 매듭이 풀리자 막차 출발음이 울렸다.', '세 번째 매듭이 풀렸다. 문틈으로 꽃잎이 든다.', '네 번째 매듭이 풀렸다. 남산에서 쇳소리가 난다.', '다섯 번째 매듭이 풀렸다. 인왕산에서 범이 운다.', '마지막 매듭이 풀렸다. 공이 다시 떠오른다.']
+    if (this.applied) g.text(knot[run.stage],W/2,9,{f:'m',c:C.cyan,align:'center'})
     g.text('STAGE ' + (run.stage + 1) + ' CLEAR', W / 2, 30, {
       f: 'l',
       s: 2,
@@ -248,7 +259,7 @@ export class StageClear {
             align: 'center',
           }
         )
-      if (this.t > 3) hints(game, [['ok', 'NEXT']])
+      if (this.t > 3) hints(game, [['ok', run.stage === 5 ? 'LAST PITCH' : 'NEXT']])
     }
   }
 }

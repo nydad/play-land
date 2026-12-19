@@ -425,6 +425,12 @@ const SFX = {
   tell(c, t, o, d) {
     c.tone(d, t, 1046, 0.05, 0.12, { duty: 0.125 })
   },
+  quakeTell(c,t,o,d) {
+    for (const delay of [0,0.115]) {
+      c.tone(d,t+delay,82,0.115,0.27,{type:'tri',slide:165})
+      c.noise(d,t+delay,0.065,0.18,{f:440,filter:'lowpass'})
+    }
+  },
   stomp(c, t, o, d) {
     c.tone(d, t, 60, 0.35, 0.7, { type: 'sine', slide: 28 })
     c.noise(d, t, 0.3, 0.5, { f: 700, fTo: 90 })

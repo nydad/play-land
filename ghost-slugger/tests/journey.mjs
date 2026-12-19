@@ -35,9 +35,9 @@ page.on('pageerror', (e) => errors.push(e.message + '\n' + e.stack))
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 await page.goto(url)
 await page.waitForFunction(() => window.__game?.scene)
-await page.evaluate((skill) => {
+await page.evaluate(({skill, speed}) => {
   const game = window.__game
-  game.speed = 6
+  game.speed = speed
   window.__seen = {}
   window.__log = []
   // the driver: one decision per animation frame
@@ -77,15 +77,16 @@ await page.evaluate((skill) => {
     const m = s.mode === 'train' ? s.tmenu : s.menu
     if (m?.items?.[m.i]?.disabled) return press('down')
     if (name === 'Continue') return press('ok')
+    if (name === 'LastPitch' && !s.ready) return
     if (name === 'NameEntry') return press('ok')
     press('ok')
   }
-  setInterval(window.__drive, 120)
-}, skill)
+  setInterval(window.__drive, 75)
+}, {skill, speed: Number(process.env.GS_SPEED) || 12})
 
 const seenShot = new Set()
 const t0 = Date.now()
-let last = ''
+let last = '', finished = false
 while (Date.now() - t0 < minutes * 60000) {
   await page.waitForTimeout(500)
   const st = await page.evaluate(() => {
@@ -113,9 +114,12 @@ while (Date.now() - t0 < minutes * 60000) {
   const line = `${st.scene} st${st.stage} ${st.node || ''} score ${st.score} lives ${st.lives} cont ${st.cont}`
   if (line !== last) console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', line)
   last = line
-  if (st.scene === 'Ending' || errors.length) break
+  finished = st.scene === 'Ending'
+  if (finished || errors.length) break
 }
 const seen = await page.evaluate(() => window.__seen)
+if (!finished) errors.push('Journey stopped before the ending')
+if (!seen.LastPitch) errors.push('Missing playable final pitch')
 console.log('screens:', Object.keys(seen).join(', '))
 console.log(errors.length ? 'ERRORS:\n' + errors.slice(0, 5).join('\n') : 'no errors')
 await browser.close()

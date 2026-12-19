@@ -35,7 +35,7 @@ export const CHARACTERS = {
     hp: 84,
     style: 'SPEED',
     line: '부적 값은 나중에 받을게. 일단 치자.',
-    desc: '4연타 · 공중 2회 · FLYING KNEE\nDODGE 연속 · WISP DASH · WISP BAT 들고 시작',
+    desc: '4연타 · 공중 2회 · WISP DASH\nDODGE 연속 · WISP BAT 들고 시작',
     start: { charm: 'soul_bat' },
     // the string runs j1, j2, then a thrust and a rising swing instead of one big third hit; the
     // first air ATTACK is a rising swing that keeps him up, the second the dive; RUN + ATTACK is a

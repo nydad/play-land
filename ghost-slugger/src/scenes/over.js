@@ -261,6 +261,7 @@ export class NameEntry {
 // staff roll down the left while the slugger keeps the right, THE END. The roll moves one whole
 // pixel a frame (three while ATTACK is held) and stops with the six faces in the middle; the
 // ending's last beats are timed from that stop.
+const MOON_LINE = '붉은 달이 갈라진다.'
 const E = { dawn: 240, words: 300, results: 600, roll: 900 }
 // The home-run shot on the S5 roof plate (720x405, drawn 1:1): the frames of the swing and the hit,
 // how far the view starts below the sky, the plate's x at the left edge, the moon (centre, radius)
@@ -339,15 +340,16 @@ export class Ending {
     const E = this.E
     const f = ++this.f
     if (f === HOMER.launch && !this.run.lastPitch) game.sfx('homerun')
-    if (f === HOMER.hit) game.sfx('burst')
+    // the stand-in shot's moon bursts on screen; the painted stills break it in the picture
+    if (f === HOMER.hit && !this.still) game.sfx('burst')
     // the alarm clock lights a digit at a time, then the bell
     if (f >= E.words && f <= E.words + 18 && (f - E.words) % 6 === 0) game.sfx('seg')
     if (f === E.words + 24) game.sfx('gong')
     if (f >= E.results && f < E.results + 8 * 10 && (f - E.results) % 10 === 0) game.sfx('tally')
     if (f === E.end) game.sfx('gong')
     // the caption types itself
-    const cap = '붉은 달이 갈라진다.'
-    const n = Math.max(0, Math.min(cap.length, Math.floor((f - HOMER.hit) / 3)))
+    const cap = MOON_LINE
+    const n = Math.max(0, Math.min(cap.length, Math.floor((f - (this.still ? 45 : HOMER.hit)) / 3)))
     if (n > this.typed) game.sfx('blip')
     this.typed = n
     // the roll: one pixel a frame, three while ATTACK is held, then it holds
@@ -418,15 +420,69 @@ export class Ending {
     }
     if (f > E.next) hints(game, [['ok', 'NEXT']])
   }
-  // The last swing, the same shot for either slugger and no one in it: the ball over the skyline
-  // (the S5 roof's night, at the fight's own pixel size) into the red moon, letterboxed. The view
-  // tilts up after the ball; the moon breaks white on the hit and its red drains off. One white
-  // frame on the swing.
+  // The last swing, letterboxed, one white frame on the swing. Each slugger has his or her own
+  // painted shot (scripts/story.mjs), in the run's 2P colour: Danbi's whole panel, panned; Taejin's
+  // tall column, tilting up from him on the palace roof after the swing to the ball breaking the
+  // moon. Until it has streamed in, a shared shot with no one in it stands in (drawRoof).
   drawHomer(game) {
     const f = this.f
     const E = this.E
     const top = 30,
       win = H - 60
+    const name = this.run.char === 'danbi' ? 'story_homer' : 'story_jin'
+    this.still = !!g.img[name]
+    if (this.still) this.drawStill(name, top, win)
+    else this.drawRoof(top, win)
+    if (f < 10) g.ditherFade(1 - f / 10)
+    if (f === 18 || f === 19) {
+      g.alpha(f === 19 ? 0.5 : 0.8)
+      g.rect(0, 0, W, H, '#ffffff')
+      g.alpha(1)
+    }
+    // out into the morning: the frame bleaches to white
+    if (f > E.dawn - 30) {
+      g.alpha((f - (E.dawn - 30)) / 30)
+      g.rect(0, 0, W, H, '#ffffff')
+      g.alpha(1)
+    }
+    g.rect(0, 0, W, top, C.ink)
+    g.rect(0, H - top, W, top, C.ink)
+    // the place the shot shows: the stills are the last stage's palace roofs, the stand-in its roof
+    const place = this.still
+      ? STAGES[STAGES.length - 1].name
+      : STAGES.find((s) => s.bossPlate === 'roof').name
+    if (f > 30) g.text('05:46  ' + place, 12, H - top + 5, { f: 's', c: C.red })
+    g.text(MOON_LINE.slice(0, this.typed), 12, H - top + 15, { f: 'm', c: C.cream })
+  }
+  drawStill(name, top, win) {
+    const f = this.f
+    const im = g.img[name]
+    // Danbi: the full panel, panned; Taejin: a 1:1 column, tilting up a pixel a frame
+    const range = Math.max(0, im.height - win)
+    const tilt = im.width < W
+    const dawn = this.E.dawn
+    const y = tilt
+      ? top - range + Math.min(range, f + Math.max(0, range - dawn))
+      : top - range + Math.floor((range * f) / dawn)
+    const x = Math.round((W - im.width) / 2)
+    g.ctx.save()
+    g.ctx.beginPath()
+    g.ctx.rect(0, top, W, win)
+    g.ctx.clip()
+    g.image(name, x, y)
+    const pal = paletteOf(this.run.char, this.run.color)
+    if (pal) g.imageHue(name + '_jk', x, y, pal)
+    g.ctx.restore()
+    if (tilt) {
+      g.rect(x - 2, top, 1, win, '#6a1020')
+      g.rect(x + im.width + 1, top, 1, win, '#6a1020')
+    }
+  }
+  // The stand-in: the same shot for either slugger and no one in it, the ball over the skyline
+  // (the S5 roof's night, at the fight's own pixel size) into the red moon. The view tilts up after
+  // the ball; the moon breaks white on the hit and its red drains off.
+  drawRoof(top, win) {
+    const f = this.f
     const ease = (t) => 1 - (1 - t) ** 2
     const t = Math.min(1, Math.max(0, (f - HOMER.launch) / (HOMER.hit - HOMER.launch)))
     // plate rows shown: from the roof's edge up to the sky as the ball climbs
@@ -509,22 +565,6 @@ export class Ending {
       g.alpha(1)
     }
     g.ctx.restore()
-    if (f < 10) g.ditherFade(1 - f / 10)
-    if (f === 18 || f === 19) {
-      g.alpha(f === 19 ? 0.5 : 0.8)
-      g.rect(0, 0, W, H, '#ffffff')
-      g.alpha(1)
-    }
-    // out into the morning: the frame bleaches to white
-    if (f > E.dawn - 30) {
-      g.alpha((f - (E.dawn - 30)) / 30)
-      g.rect(0, 0, W, H, '#ffffff')
-      g.alpha(1)
-    }
-    g.rect(0, 0, W, top, C.ink)
-    g.rect(0, H - top, W, top, C.ink)
-    if (f > 30) g.text('05:46  인왕산', 12, H - top + 5, { f: 's', c: C.red })
-    g.text('붉은 달이 갈라진다.'.slice(0, this.typed), 12, H - top + 15, { f: 'm', c: C.cream })
   }
   drawRoll(game) {
     const f = this.f

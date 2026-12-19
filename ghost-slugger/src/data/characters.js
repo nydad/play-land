@@ -11,10 +11,11 @@ export const CHARACTERS = {
     hp: 100,
     style: 'POWER',
     line: '들어오면 친다. 귀신이든 뭐든.',
-    desc: 'SLAM · GIANT SWING\nCHARGE 중엔 맞아도 안 밀린다',
+    desc: 'SLAM · GIANT SWING · 백호\nCHARGE 중엔 맞아도 안 밀린다',
     // the POUND is an overhead SLAM that bounces bodies back up; the forward throw spins the foe
-    // round through everyone near her
-    moves: { pound: 'slam', throw: 'swing' },
+    // round through everyone near her. SPECIAL is the white tiger down the lane; SPECIAL in a grab
+    // is the TIGER SWING (three turns, player.js)
+    moves: { pound: 'slam', throw: 'swing', special: 'tiger', super: 'tswing' },
     // a CHARGE and its swing take hits without flinching
     armor: true,
     apply: (s) => {
@@ -34,12 +35,13 @@ export const CHARACTERS = {
     hp: 84,
     style: 'SPEED',
     line: '부적 값은 나중에 받을게. 일단 치자.',
-    desc: '4연타 · 공중 2회 · FLYING KNEE\nDODGE 연속 · WISP BAT 들고 시작',
+    desc: '4연타 · 공중 2회 · FLYING KNEE\nDODGE 연속 · WISP DASH · WISP BAT 들고 시작',
     start: { charm: 'soul_bat' },
     // the string runs j1, j2, then a thrust and a rising swing instead of one big third hit; the
     // first air ATTACK is a rising swing that keeps him up, the second the dive; RUN + ATTACK is a
-    // flying knee
-    moves: { j3: 't3', slide: 'knee', air: 'airswing' },
+    // flying knee. SPECIAL is the WISP DASH, three cuts through the lane himself; SPECIAL in a grab
+    // tosses the foe up and bats it out (FUNGO)
+    moves: { j3: 't3', slide: 'knee', air: 'airswing', special: 'wisp', super: 'fungo' },
     // DODGE out of any swing that lands, and DODGE again out of a DODGE
     dodgeChain: true,
     apply: (s) => {

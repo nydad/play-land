@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { bdfGlyphs, textBits, fixTalisman } from './glyphs.mjs'
+import { jinFrame, cast } from './figure.mjs'
 
 const SRC = 'assets/'
 const OUT = 'assets/gen/'
@@ -818,14 +819,7 @@ const EDITS = {
   // sun: his front catches it warm, his back falls into the roof's plum shade, his sun-side edge
   // gets a gold rim, and a long shadow runs away from the sun along the ridge.
   dawn_city: async (img) => {
-    const jin = await load(SRC + 'jin.png')
-    const [ys, ye, xs] = cells.jin
-    const { part } = figure(jin, xs[0][0], ys[0], xs[0][1], ye[0]) // idle: bat on the shoulder
-    const flop = { w: part.w, h: part.h, d: Buffer.alloc(part.d.length) }
-    for (let y = 0; y < part.h; y++)
-      for (let x = 0; x < part.w; x++)
-        part.d.copy(flop.d, (y * part.w + part.w - 1 - x) * 4, (y * part.w + x) * 4, (y * part.w + x) * 4 + 4)
-    const fig = await resize(flop, Math.round((flop.w * 276) / flop.h), 276)
+    const fig = await jinFrame(0, 0, 276, true) // idle: bat on the shoulder, facing the sun
     const A = (x, y) => (x < 0 || y < 0 || x >= fig.w || y >= fig.h ? 0 : fig.d[(y * fig.w + x) * 4 + 3])
     const feet = []
     for (let y = fig.h - 6; y < fig.h; y++) for (let x = 0; x < fig.w; x++) if (A(x, y) > 128) feet.push(x)
@@ -843,37 +837,15 @@ const EDITS = {
         const o = mix(px(img, x, y), [30, 14, 34], 0.55 * (1 - d))
         for (let c = 0; c < 3; c++) img.d[k + c] = Math.round(o[c])
       }
-    const WARM = [1.1, 0.84, 0.66],
-      SHADE = [46, 24, 58],
-      RIM = [255, 200, 120]
-    for (let y = 0; y < fig.h; y++) {
-      let first = -1,
-        last = -1
-      for (let x = 0; x < fig.w; x++)
-        if (A(x, y) > 60) {
-          if (first < 0) first = x
-          last = x
-        }
-      for (let x = 0; x < fig.w; x++) {
-        const a = A(x, y)
-        if (a < 8) continue
-        const lit =
-          first < 0 ? 0 : Math.max(0, Math.min(1, 1 - (x - first) / (Math.max(1, last - first) * 0.55)))
-        let c = px(fig, x, y).map((v, i) => Math.min(255, v * WARM[i]))
-        c = mix(c, SHADE, 0.72 * (1 - lit * 0.6))
-        let rim = 0
-        for (let n = 1; n <= 5; n++)
-          if (A(x - n, y) < 60 || A(x - n, y - n) < 60) {
-            rim = 1 - (n - 1) / 5
-            break
-          }
-        c = mix(c, RIM, rim * 0.8)
-        if (ox + x < 0 || oy + y < 0 || ox + x >= img.w || oy + y >= img.h) continue
-        const k = ((oy + y) * img.w + ox + x) * 4
-        for (let i = 0; i < 3; i++)
-          img.d[k + i] = Math.round(img.d[k + i] + (c[i] - img.d[k + i]) * (a / 255))
-      }
-    }
+    // keyart.mjs cuts the jacket layer the 2P colours dye from this footprint
+    img.foot = cast(img, 4, fig, ox, oy, {
+      warm: [1.1, 0.84, 0.66],
+      shade: [46, 24, 58],
+      shadeK: 0.72,
+      litK: 0.6,
+      rim: [255, 200, 120],
+      rimK: 0.8,
+    })
   },
   // stage 1's boss wall read as Chinatown: a gold imperial dragon on the shutters under round red
   // lanterns. The dragon turns azure (청룡, the east guardian, by the red clouds it already has);
@@ -1076,6 +1048,16 @@ async function plate(name) {
   for (let i = 0; i < out.w * out.h; i++) out.d[i * 4 + 3] = 255
   POST[name]?.(out)
   await save(out, OUT + name + '.png', 200)
+  // a cast figure's footprint at the plate's size, for keyart.mjs's dye layer (not shipped)
+  if (img.foot) {
+    const f = Buffer.alloc(img.w * img.h)
+    for (let i = 0; i < f.length; i++) f[i] = img.foot[i] * 255
+    await sharp(f, { raw: { width: img.w, height: img.h, channels: 1 } })
+      .resize(out.w, out.h, { kernel: 'linear', fit: 'fill' })
+      .threshold(128)
+      .png()
+      .toFile(OUT + name + '_fig.png')
+  }
   plates[name] = true
 }
 for (const n of wanted) await plate(n)

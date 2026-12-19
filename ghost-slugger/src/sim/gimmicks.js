@@ -1,5 +1,6 @@
 // One thing per stage that is not an enemy. Every one shows itself before it acts, and every
 // one hurts the ghosts as readily as it hurts you, so the trick is to stand them in its way.
+// Each area rolls its own (sim/run.js rollGimmicks): the stage's, an earlier stage's, or none.
 //   stove   S1  a briquette stove: bat it over and it blows (a red ring first)
 //   cabinet S2  an arcade cabinet counting down CONTINUE; at zero a ghost climbs out. Smash it.
 //   rush    S3  the last-train crowd: a lane lights up, a chime, then a stampede runs down it
@@ -12,19 +13,22 @@ import { dropItem } from './items.js'
 import { dropCard } from './arcade.js'
 import * as procs from './procs.js'
 
+// short: the map footer's word for it
 export const GIMMICKS = {
-  stove: { en: 'BRIQUETTE STOVE', kr: '연탄 화덕' },
-  cabinet: { en: 'CONTINUE?', kr: '오락기' },
-  rush: { en: 'LAST-TRAIN RUSH', kr: '막차 인파' },
-  gust: { en: 'RIVER GUST', kr: '강바람' },
-  bolt: { en: 'LIGHTNING', kr: '낙뢰' },
-  drum: { en: 'SHAMAN DRUM', kr: '무당 북' },
+  stove: { en: 'BRIQUETTE STOVE', short: 'STOVE', kr: '연탄 화덕', color: '#ff6a3d' },
+  cabinet: { en: 'CONTINUE?', short: 'CABINET', kr: '오락기', color: '#5ef0ff' },
+  rush: { en: 'LAST-TRAIN RUSH', short: 'RUSH', kr: '막차 인파', color: '#ffcf3f' },
+  gust: { en: 'RIVER GUST', short: 'GUST', kr: '강바람', color: '#ff8ad0' },
+  bolt: { en: 'LIGHTNING', short: 'LIGHTNING', kr: '낙뢰', color: '#9ad8ff' },
+  drum: { en: 'SHAMAN DRUM', short: 'DRUM', kr: '무당 북', color: '#ffcf3f' },
 }
 const PROP = { stove: 1, cabinet: 1, drum: 1 }
 
 export function gimmickOf(w) {
   const k = w.room.kind
   if (k === 'boss' || k === 'bonus') return null
+  // a room built by hand (tests) without the roll keeps the stage's own
+  if (w.room.gims) return w.room.gims[w.area] ?? null
   return STAGES[w.room.stage]?.gimmick || null
 }
 

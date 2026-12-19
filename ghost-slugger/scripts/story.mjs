@@ -6,6 +6,7 @@
 // 1:1 cut of the sheet: nothing is ever blown up.
 import sharp from 'sharp'
 import fs from 'node:fs/promises'
+import { jinFrame, cast } from './figure.mjs'
 
 const SRC = 'assets/legacy/'
 const OUT = process.env.STORY_OUT || 'assets/gen/'
@@ -26,7 +27,27 @@ const PANELS = [
   // Taejin's ending: the moon breaking round the ball and the city under it, a tall 1:1 column
   // right of the bat's end and clear of Danbi and her tiger
   ['story_moon', 'story2', 3, [0.726, 0, 0.274, 1], 0],
+  // Taejin's last home run: the same column with him on the low palace roof at its foot, after
+  // the swing, the streak rising out of the sparks behind his bat
+  ['story_jin', 'story2', 3, [0.726, 0, 0.274, 1], 0],
 ]
+
+// Figures cast into a cut (scripts/figure.mjs): Taejin's follow-through frame at the column's own
+// density, lit from behind by the streak (a gold rim down his left) under a cold night
+const CAST = {
+  story_jin: async (still) => {
+    const fig = await jinFrame(1, 3, 168)
+    const FY = 419 // the low roof's ridge, in column pixels
+    return cast(still, 3, fig, 2, FY - fig.h, {
+      warm: [0.86, 0.8, 1.02],
+      shade: [26, 14, 44],
+      shadeK: 0.62,
+      litK: 0.55,
+      rim: [255, 196, 96],
+      rimK: 0.85,
+    })
+  },
+}
 const INSET = 6 // source pixels: the sheets have a thin gutter line between panels
 
 // The image tool scribbled fake autographs on two of the balls. Before any resample the dark ink
@@ -205,6 +226,16 @@ for (const [name, sh, q, [fx, fy, fw, fh], outW] of PANELS) {
     height,
   })
   if (outW) img = img.resize(outW, Math.round((outW * height) / width), { kernel: 'lanczos3' })
+  if (CAST[name]) {
+    const { data, info } = await img.raw().toBuffer({ resolveWithObject: true })
+    const still = { w: info.width, h: info.height, d: data }
+    const foot = await CAST[name](still)
+    // the footprint, for keyart.mjs's dye layer (not shipped)
+    await sharp(Buffer.from(foot.map((v) => v * 255)), { raw: { width: still.w, height: still.h, channels: 1 } })
+      .png()
+      .toFile(OUT + name + '_fig.png')
+    img = sharp(still.d, { raw: { width: still.w, height: still.h, channels: 3 } })
+  }
   await img.png({ palette: true, colors: 200, dither: 0.4, effort: 9 }).toFile(OUT + name + '.png')
 }
 console.log('story', PANELS.length, 'panels')

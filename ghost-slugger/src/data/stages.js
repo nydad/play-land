@@ -57,11 +57,13 @@ export const STAGES = [
     plates: ['market', 'east1', 'cages'],
     bossPlate: 'east0',
     boss: 'jangseung',
+    // the school that hits it 30% harder (sim/procs.js dmgMul); the map and WARNING show it
+    weak: 'fire', // a wooden post burns
     // what the boss room trickles in: always a body you can bat
     fodder: ['talgwi'],
-    // what lies around to pick up (items.js)
+    // what lies around to pick up (items.js): the firecracker from STAGE 2, the bottle from 4
     items: ['coal', 'ball', 'manhole'],
-    // the one thing in every fight room that is not an enemy (sim/gimmicks.js)
+    // the stage's own hazard; each area rolls it, an earlier stage's or none (sim/run.js makeRoom)
     gimmick: 'stove',
     pool: { talgwi: 6, jeoseung: 3, yeou: 1 },
     intro: '장승의 눈에서 붉은 실이 뻗어 나왔다. 첫 매듭이다.',
@@ -74,8 +76,9 @@ export const STAGES = [
     plates: ['arcade', 'east2', 'east3', 'sideways1', 'detour0'],
     bossPlate: 'ballpark',
     boss: 'dueok',
+    weak: 'iron', // steel against his club
     fodder: ['talgwi'],
-    items: ['ball', 'ball', 'manhole'],
+    items: ['ball', 'ball', 'manhole', 'cracker'],
     gimmick: 'cabinet',
     pool: { talgwi: 5, jeoseung: 3, yeou: 3, saseul: 1.5, twin: 1.5 },
     intro: '실 끝은 잠실 오락실. 모든 기계에 내 이름이 떴다.',
@@ -88,8 +91,9 @@ export const STAGES = [
     plates: ['station', 'south0', 'south1', 'sideways2'],
     bossPlate: 'storm3',
     boss: 'chasa',
+    weak: 'thunder', // a bolt from above for a reaper
     fodder: ['talgwi', 'crow'],
-    items: ['ball', 'coal', 'manhole'],
+    items: ['ball', 'coal', 'manhole', 'cracker'],
     gimmick: 'rush',
     pool: { talgwi: 3, jeoseung: 3, yeou: 2, saseul: 2, crow: 4, twin: 1.5, express: 1.5 },
     intro: '막차에 올라탔다. "이번 역은 저승, 내리실 문은 없습니다."',
@@ -102,8 +106,9 @@ export const STAGES = [
     plates: ['bridge', 'south2', 'south3', 'storm2'],
     bossPlate: 'temple',
     boss: 'wolha',
+    weak: 'wind', // wind scatters her petals
     fodder: ['talgwi', 'crow'],
-    items: ['manhole', 'ball', 'coal'],
+    items: ['manhole', 'ball', 'coal', 'cracker', 'soju'],
     gimmick: 'gust',
     pool: {
       talgwi: 2,
@@ -126,8 +131,9 @@ export const STAGES = [
     plates: ['north0', 'north1', 'sideways3', 'switchback3'],
     bossPlate: 'roof',
     boss: 'bulgasari',
+    weak: 'fire', // the old tale: only fire stops it
     fodder: ['talgwi', 'crow'],
-    items: ['coal', 'manhole', 'ball'],
+    items: ['coal', 'manhole', 'ball', 'cracker', 'soju'],
     gimmick: 'bolt',
     pool: {
       talgwi: 2,
@@ -151,8 +157,9 @@ export const STAGES = [
     plates: ['forest', 'north2', 'north3', 'storm1', 'altar', 'storm0', 'switchback1'],
     bossPlate: 'palace',
     boss: 'heukbeom',
+    weak: 'soul', // the white tiger's school
     fodder: ['crow', 'talgwi'],
-    items: ['coal', 'ball', 'manhole'],
+    items: ['coal', 'ball', 'manhole', 'cracker', 'soju'],
     gimmick: 'drum',
     pool: {
       talgwi: 1,

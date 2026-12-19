@@ -87,13 +87,11 @@ export class Bot {
     this.chg = null // the CHARGE being held: when to let go
     this.parked = false // standing at its spot: no shuffle taps (two taps would start a RUN)
     this.dodgeAt = -1
-    this.cool = 0
   }
   frame(w) {
     const p = w.player
     const s = this.s
     const out = { x: 0, y: 0, a: false, b: false, c: false, d: false }
-    this.cool = Math.max(0, this.cool - 1 / 60)
     const t = w.time
     // ----- threats -----
     let threat = null
@@ -237,8 +235,15 @@ export class Bot {
     }
     // spirit
     if (p.sp >= 100 && free && p.st !== 'charge' && this.rng.chance(0.03 * s.special)) {
-      const near = w.enemies.filter((e) => !e.dead && Math.abs(e.x - p.x) < 140).length
-      if (near >= 3 || w.boss) out.d = true
+      const near = w.enemies.filter((e) => !e.dead && !e.ally && Math.abs(e.x - p.x) < 140)
+      if (near.length >= 3 || w.boss) {
+        out.d = true
+        // the WISP DASH cuts the way the stick points: toward the boss, or where most of them are
+        if (p.moves.special === 'wisp') {
+          const side = near.reduce((n, e) => n + Math.sign(e.x - p.x), 0)
+          out.x = w.boss && !w.boss.dead ? Math.sign(w.boss.x - p.x) || p.dir : Math.sign(side) || p.dir
+        }
+      }
     }
     // edges
     const f = {
@@ -348,7 +353,6 @@ export class Bot {
     const derby = w.room.bonus === 'derby'
     const boss = !!tg.def.boss
     const open = tg.st === 'stagger' || (tg.bounty && tg.open)
-    // somebody else about to swing at her, or already at her elbow
     // somebody else on its feet close by, or about to swing (the derby's walk-ins never swing)
     const crowded =
       !derby &&
@@ -391,11 +395,10 @@ export class Bot {
       return true
     }
     // GRAB: a light foe close in the lane
+    // (a boss only on its OPENING: two knees and the SLAM)
     const grabbable =
-      !tg.def.heavy &&
-      !boss &&
+      (boss ? tg.st === 'stagger' : !tg.def.heavy && (tg.st === 'move' || tg.st === 'hurt')) &&
       (!tg.bounty || tg.open) &&
-      (tg.st === 'move' || tg.st === 'hurt') &&
       !(tg.z > 2) &&
       adx < reach + 14 &&
       Math.abs(dy) < 10
@@ -519,7 +522,8 @@ export class Bot {
   grabWalk(w, p, out, tg, dx, dy) {
     const pl = this.plan
     pl.f++
-    if (pl.tg !== tg || pl.f > 40 || tg.dead || (tg.st !== 'move' && tg.st !== 'hurt')) {
+    const ok = tg.def.boss ? tg.st === 'stagger' : tg.st === 'move' || tg.st === 'hurt'
+    if (pl.tg !== tg || pl.f > 40 || tg.dead || !ok) {
       this.plan = null
       return false
     }
@@ -566,6 +570,17 @@ export class Bot {
             : r < 0.85
               ? 'slam'
               : 'wait'
+      // a bar of SPIRIT: the super throw (the TIGER SWING clears all round, a FUNGO sends one out)
+      m.super = !g.boss && p.sp >= 100 && this.rng.chance(s.special * (front + back >= 1 ? 0.7 : 0.3))
+      // a boss on its OPENING: two knees, then the SLAM
+      if (g.boss) {
+        m.knees = 2
+        m.how = 'fwd'
+      }
+    }
+    if (m.super) {
+      out.d = !this.prev.d
+      return
     }
     if (m.how === 'wait') return
     if (g.knees < m.knees) {
@@ -657,19 +672,14 @@ export class Bot {
   // Line drives at anyone down the lane; walk over to whatever lies near while nobody is close.
   useItems(w, p, out, live) {
     const near = live.reduce((m, e) => Math.min(m, Math.hypot(e.x - p.x, (e.y - p.y) * 2)), 1e9)
+    if (p.held) return this.useHeld(w, p, out, live, near)
     if (near < 56) return false
-    if (p.held) {
-      const tg = live.find((e) => Math.abs(e.y - p.y) < 8 && Math.abs(e.x - p.x) < 240)
-      if (!tg || !this.rng.chance(this.s.aim * 0.25)) return false
-      out.x = Math.sign(tg.x - p.x)
-      out.a = !this.prev.a
-      return true
-    }
     // the manhole goes the way she faces: only worth lifting with someone to send it at
     const it = w.items.find(
       (i) =>
         !i.gone &&
         !i.fly &&
+        i.lit == null &&
         i.z <= 2 &&
         i.t > 0.3 &&
         Math.abs(i.x - p.x) < 130 &&
@@ -688,6 +698,29 @@ export class Bot {
       const tg = live.reduce((a, b) => (Math.abs(a.y - p.y) < Math.abs(b.y - p.y) ? a : b))
       out.x = Math.sign(tg.x - p.x) || 1
     }
+    out.a = !this.prev.a
+    return true
+  }
+  // One in hand: a line drive or a bottle at someone down the lane, a firecracker lobbed at a
+  // group a step off. Crowded in, a steadier hand holds UP or DOWN with ATTACK to use it anyway.
+  useHeld(w, p, out, live, near) {
+    const kind = p.held.kind
+    if (near < 56) {
+      if (!this.rng.chance(this.s.special * 0.03)) return false
+      const tg = live.reduce((a, b) => (Math.abs(a.x - p.x) < Math.abs(b.x - p.x) ? a : b))
+      out.x = Math.sign(tg.x - p.x) || p.dir
+      out.y = p.y - 6 <= w.floor[0] ? 1 : -1
+      out.a = !this.prev.a
+      return true
+    }
+    const [lo, hi] = kind === 'cracker' ? [40, 130] : kind === 'soju' ? [0, 150] : [0, 240]
+    const lane = kind === 'cracker' || kind === 'soju' ? 14 : 8
+    const tg = live.find((e) => {
+      const d = Math.abs(e.x - p.x)
+      return Math.abs(e.y - p.y) < lane && d > lo && d < hi
+    })
+    if (!tg || !this.rng.chance(this.s.aim * 0.25)) return false
+    out.x = Math.sign(tg.x - p.x)
     out.a = !this.prev.a
     return true
   }

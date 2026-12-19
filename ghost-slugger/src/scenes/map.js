@@ -6,7 +6,9 @@ import { coin } from '../view/coin.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
 import { SCHOOLS } from '../data/charms.js'
-import { NODE, BONUS, MODS, bountyOf } from '../sim/run.js'
+import { NODE, BONUS, MODS, bountyOf, gimmicksOf } from '../sim/run.js'
+import { RULES } from '../sim/boss.js'
+import { GIMMICKS } from '../sim/gimmicks.js'
 import { BOUNTIES } from '../sim/bounty.js'
 import { syncFeats } from '../save.js'
 import { drawBuild } from './build.js'
@@ -196,7 +198,9 @@ const DESC = {
   // the lieutenant is named before you go: a GEUMGAP is not a YEOUBI. Every other ELITE
   // also pays a treasure.
   elite: (n, run) =>
-    `${BOUNTIES[bountyOf(run, n)]?.en || 'BOUNTY'}. 이기면 부적` + (run.eliteWins % 2 ? '.' : '과 보물.'),
+    n.secret
+      ? '현상범 둘. EPIC 부적과 보물.'
+      : `${BOUNTIES[bountyOf(run, n)]?.en || 'BOUNTY'}. 이기면 부적` + (run.eliteWins % 2 ? '.' : '과 보물.'),
   shop: () => '24시 편의점. 엽전도 받는다.',
   rest: () => '한숨 자거나 부적을 손본다.',
   event: () => '모르는 골목.',
@@ -261,6 +265,41 @@ export class MapScene {
       '.##.....##.',
       '...#####...',
     ],
+  }
+  // STAGE 1's map says what each mark is, one line under the header
+  legend() {
+    const items = ['fight', 'elite', 'event', 'shop', 'rest', 'bonus'].map((k) => [k, NODE[k].en])
+    const iw = ([, l]) => 14 + g.measure(l, 's')
+    const total = items.reduce((a, it) => a + iw(it), 0) + (items.length - 1) * 10
+    let x = Math.round(W / 2 - total / 2)
+    const y = 36
+    g.alpha(0.7)
+    g.rect(x - 6, y - 4, total + 12, 15, C.ink)
+    g.alpha(1)
+    for (const it of items) {
+      const [k, label] = it
+      const c = NODE[k].color
+      if (k === 'fight') {
+        g.ellipse(x + 5, y + 4, 5, 5, C.ink)
+        g.ring(x + 5, y + 4, 5, 5, c)
+      } else if (k === 'shop') icon('coin', x + 5, y + 4, 14)
+      else this.mark(k, x + 5, y + 4, c, 1)
+      g.text(label, x + 14, y + 1, { f: 's', c })
+      x += iw(it) + 10
+    }
+  }
+  // the boss line: who, its weakness, and the night's rule in two words and one dry line
+  bossInfo(node, run, dx) {
+    const st = STAGES[run.stage]
+    const def = ENEMIES[st.boss]
+    g.text(def.en + ' — ' + def.title, dx, H - 43, { f: 'm', c: C.cream })
+    const wk = SCHOOLS[st.weak]
+    if (wk) g.text('WEAK ' + wk.kr, W - 20, H - 43, { f: 'm', c: wk.color, align: 'right' })
+    const rl = node.rule && RULES[node.rule]
+    if (rl) {
+      g.text(rl.en, dx, H - 31, { f: 's', c: C.red })
+      g.text(rl.kr, dx + g.measure(rl.en, 's') + 8, H - 31, { f: 's', c: C.cream })
+    }
   }
   mark(kind, x, y, c, a) {
     const rows = MapScene.MARKS[kind]
@@ -344,6 +383,8 @@ export class MapScene {
     g.alpha(0.74)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
+    // the BUILD sheet brings its own footer and backdrop; nothing of the map shows through it
+    if (this.build) return drawBuild(game, run)
     const nodes = run.map.nodes
     const cur = run.pos == null ? null : nodes[run.pos]
     const choiceIds = new Set(this.choices.map((n) => n.id))
@@ -374,7 +415,7 @@ export class MapScene {
       const past = cur && n.col <= cur.col
       const here = cur && n.id === cur.id
       const info = NODE[n.kind]
-      let col = n.kind === 'fight' ? SCHOOLS[n.school].color : info.color
+      let col = n.kind === 'fight' ? SCHOOLS[n.school].color : n.secret ? C.gold : info.color
       if (past && !here) col = '#3a3060'
       const r = n.kind === 'boss' ? 15 : 10
       if (sel) {
@@ -388,6 +429,7 @@ export class MapScene {
       if (n.kind === 'fight') g.text(SCHOOLS[n.school].kr, x, y - 5, { f: 'm', c: fg, align: 'center' })
       else if (n.kind === 'boss')
         g.image(ENEMIES[STAGES[run.stage].boss].face + '_map', x - 12, y - 12, null, null, past ? 0.3 : 1)
+      else if (n.secret) g.text('?', x, y - 7, { f: 'l', c: fg, align: 'center' })
       else {
         const a = isChoice || here ? 1 : past ? 0.3 : 0.6
         if (n.kind === 'shop') icon('coin', x, y, 14, { alpha: a })
@@ -406,13 +448,24 @@ export class MapScene {
         g.rect(mx - 1, my - 1, 3, 3, mod.color)
       }
       if (isChoice || n.kind === 'boss') {
-        const lab = mod ? mod.en : info.en
+        const lab = mod ? mod.en : n.secret ? 'GOLD' : info.en
         g.text(lab, x, y + r + 3, {
           f: 's',
           c: sel ? C.cream : mod ? mod.color : col,
           align: 'center',
           sh: C.ink,
         })
+      }
+      // the boss wears its weakness and the night's rule, so the route can be planned for it
+      if (n.kind === 'boss') {
+        const wk = SCHOOLS[STAGES[run.stage].weak]
+        if (wk) {
+          // the emblem in the body face: at 7 px a hanja is a smudge
+          const ww = g.measure('WEAK ', 's') + g.measure(wk.kr, 'm')
+          g.text('WEAK', x - ww / 2, y + r + 13, { f: 's', c: wk.color, sh: C.ink })
+          g.text(wk.kr, x + ww / 2, y + r + 10, { f: 'm', c: wk.color, align: 'right', sh: C.ink })
+        }
+        if (n.rule) g.text(RULES[n.rule].en, x, y + r + 21, { f: 's', c: C.red, align: 'center', sh: C.ink })
       }
     }
     // header
@@ -438,16 +491,43 @@ export class MapScene {
       panel(10, H - 46, W - 20, 26, {})
       const info = NODE[node.kind]
       const mod = node.mod && MODS[node.mod]
-      const name = mod ? mod.en : node.kind === 'bonus' ? BONUS[node.bonus || 'derby'].en : info.en
+      const name = node.secret
+        ? 'GOLD ?'
+        : mod
+          ? mod.en
+          : node.kind === 'bonus'
+            ? BONUS[node.bonus || 'derby'].en
+            : info.en
       g.text(name, 20, H - 40, {
         f: 'l',
-        c: mod ? mod.color : node.kind === 'fight' ? SCHOOLS[node.school].color : info.color,
+        c: node.secret
+          ? C.gold
+          : mod
+            ? mod.color
+            : node.kind === 'fight'
+              ? SCHOOLS[node.school].color
+              : info.color,
       })
       const dx = Math.max(84, 20 + g.measure(name, 'l') + 10)
-      g.text(DESC[node.kind](node, run), dx, H - 38, { f: 'm', c: C.cream })
+      if (node.kind === 'boss') this.bossInfo(node, run, dx)
+      else g.text(DESC[node.kind](node, run), dx, H - 38, { f: 'm', c: C.cream })
+      // the hazard each area rolled (sim/run.js rollGimmicks), right-aligned: never a surprise
+      const gims = gimmicksOf(run, node)
+      if (gims?.some(Boolean)) {
+        let gx = W - 20
+        for (let i = gims.length - 1; i >= 0; i--) {
+          const gm = GIMMICKS[gims[i]]
+          const t = gm ? gm.short : '-'
+          g.text(t, gx, H - 37, { f: 's', c: gm ? gm.color : C.dim, align: 'right' })
+          gx -= g.measure(t, 's') + (i ? 4 : 0)
+          if (i) {
+            g.text('→', gx, H - 37, { f: 's', c: C.dim, align: 'right' })
+            gx -= g.measure('→', 's') + 4
+          }
+        }
+      }
     }
-    // the BUILD sheet brings its own footer and backdrop
-    if (this.build) return drawBuild(game, run)
+    if (run.stage === 0) this.legend()
     hints(game, [
       ['ok', 'GO'],
       ['d', 'BUILD'],

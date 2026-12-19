@@ -28,10 +28,19 @@ const M = {
   blue: ['#7ab0ff', '#2f6ad8', '#1e4498', '#102660'],
   bamboo: ['#e8d088', '#b89a48', '#86702e', '#544418'],
   iron: ['#b8c2d4', '#76809a', '#4c546a', '#2a2e3a'],
+  ash: ['#fbe2b0', '#dcae6c', '#a8783c', '#6a4620'],
+  cork: ['#e0a870', '#b47844', '#84522a', '#523018'],
+  wood: ['#b8784a', '#86502c', '#5c341a', '#3a1e0c'],
 }
 
 // shapes: each answers "is this point inside" for a point on the 32-unit grid
 const ell = (cx, cy, rx, ry) => (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1
+// an ellipse turned by deg (clockwise on screen)
+const rell = (cx, cy, rx, ry, deg) => {
+  const c = Math.cos((deg * Math.PI) / 180),
+    s = Math.sin((deg * Math.PI) / 180)
+  return (x, y) => ((c * (x - cx) + s * (y - cy)) / rx) ** 2 + ((-s * (x - cx) + c * (y - cy)) / ry) ** 2 <= 1
+}
 const rect = (x0, y0, x1, y1) => (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1
 const cap = (x0, y0, x1, y1, r) => (x, y) => {
   const dx = x1 - x0,
@@ -245,6 +254,84 @@ const ART = {
       [ell(16, 10.5, 4.5, 2.4), M.iron],
     ],
     glint: [[8, 15]],
+  },
+  // BOSS TREASURES (data/relics.js boss)
+  // 코르크 배트: an ash bat, red grip tape, the barrel sawn open on its cork core
+  cork: {
+    layers: [
+      [ell(4.2, 28, 3, 3), M.ash],
+      [cap(5, 27, 12, 20, 1.8), M.ash],
+      [cap(5.4, 26.6, 8.4, 23.6, 2.2), M.red],
+      [cap(10.5, 21.5, 15, 17, 3), M.ash],
+      [cap(14, 18, 22.5, 9.5, 5.2), M.ash],
+      [ell(24.2, 7.8, 5.6, 5.6), M.ash, { flat: true, tone: 0 }],
+      [ell(24.2, 7.8, 3.9, 3.9), M.cork, { flat: true, tone: 1 }],
+      [ell(23.1, 6.6, 1, 1), M.cork, { flat: true, tone: 3, min: 20 }],
+      [ell(25.6, 8.9, 0.9, 0.9), M.cork, { flat: true, tone: 3, min: 20 }],
+      [ell(25.8, 5.9, 0.7, 0.7), M.cork, { flat: true, tone: 0, min: 20 }],
+    ],
+    glint: [[14, 17]],
+  },
+  // 작두: the shaman's broad blade on a dark handle, five-colour cloth tied at the end
+  blade: {
+    layers: [
+      [cap(27, 13, 25.5, 27, 1.1), M.red, { flat: true }],
+      [cap(28.8, 13, 29.4, 28, 1.1), M.yellow, { flat: true }],
+      [cap(30.6, 12.5, 31, 25, 1), M.blue, { flat: true }],
+      [
+        poly([
+          [2, 9],
+          [21, 4.5],
+          [22.5, 17.5],
+          [4, 21],
+        ]),
+        M.steel,
+      ],
+      [
+        poly([
+          [3.6, 18.6],
+          [22.2, 15],
+          [22.5, 17.5],
+          [4, 21],
+        ]),
+        M.steel,
+        { flat: true, tone: 0 },
+      ],
+      [cap(21, 11, 30, 10, 2.6), M.wood],
+      [ell(30, 10, 2.2, 2.6), M.wood, { flat: true, tone: 2 }],
+    ],
+    glint: [[6, 11]],
+  },
+  // 짚신: a straw sandal from the side, woven toe, rope loops, the cord through them to the heel
+  sandals: {
+    layers: [
+      [cap(4.5, 25.5, 27.5, 25.5, 3.2), M.straw, { flat: true, tone: 2 }],
+      [
+        poly([
+          [2, 25],
+          [2.5, 12.5],
+          [7.5, 13],
+          [8.5, 25],
+        ]),
+        M.straw,
+      ],
+      ...[10.5, 15.5].map((x) => [ell(x, 20, 2.8, 2.8), M.straw]),
+      ...[10.5, 15.5].map((x) => [ell(x, 20.4, 1.2, 1.2), null, { cut: true, min: 20 }]),
+      [
+        poly([
+          [17.5, 25],
+          [20.5, 13],
+          [26.5, 12],
+          [31, 18],
+          [31, 25],
+        ]),
+        M.straw,
+      ],
+      ...[15.5, 19, 22.5].map((y) => [rect(20, y, 30.5, y + 0.8), M.straw, { flat: true, tone: 2, min: 20 }]),
+      [cap(4.5, 13.5, 22, 12.6, 1.2), M.wood],
+      [ell(4.6, 13.6, 2, 2), M.wood],
+    ],
+    glint: [[24, 14]],
   },
 }
 

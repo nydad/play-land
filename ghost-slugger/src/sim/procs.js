@@ -2,9 +2,61 @@
 import { clamp, bodyW } from '../core/util.js'
 import { openUp } from './bounty.js'
 import { pitchBack } from './bonus.js'
+import { featById } from '../data/feats.js'
+import { STAGE_SCALE } from '../data/enemies.js'
 
 const has = (w, k) => w.b.has.has(k)
-const val = (w, k) => w.b.v[k] || 0
+// Proc damage grows with the square root of enemy HP (STAGE_SCALE.hp: x1.84 by STAGE 6, where HP
+// is x3.4), so a fire, thunder or soul build keeps up the way batted bodies do without outrunning
+// a bat. A charm's printed number is its STAGE 1 value. Only damage scales: cooldowns, percents
+// and speeds stay as printed.
+export const procScale = (w) => Math.sqrt(STAGE_SCALE[clamp(w.stage || 0, 0, 5)].hp)
+const DMG = new Set(
+  ['fire', 'thunder', 'soul'].flatMap((s) => ['bat', 'swing', 'dodge', 'special'].map((m) => s + '_' + m))
+)
+DMG.delete('soul_special') // the second pass, in percent
+DMG.add('wind_swing') // the twister, per second
+const val = (w, k) => (w.b.v[k] || 0) * (DMG.has(k) ? procScale(w) : 1)
+
+// ---------- damage rules that read the target ----------
+// A boss's school weakness (data/stages.js weak): that school's charms hit it 30% harder. For a
+// proc that is the whole hit; for a charm that multiplies (DIAMOND BAT, STEEL SWING, IRON TIGER,
+// GALE BAT's speed) it is the charm's share of the hit. SHAMAN BLADE: +40% under half HP.
+export const WEAK_MUL = 1.3
+const WEAK_C = { fire: '#ff6a3d', thunder: '#ffe14d', soul: '#5ef0ff', iron: '#ffb54a', wind: '#7dff9a' }
+const BATS = new Set(['bat', 'charge', 'air'])
+function weakShare(w, e, info) {
+  const s = e.weak
+  const b = w.b
+  if (info.school) return info.school === s ? 1 : 0
+  if (s === 'fire') return info.burnTick ? 1 : 0
+  if (s === 'thunder') return info.zap ? 1 : 0
+  let k = 0
+  if (s === 'iron') {
+    if (BATS.has(info.kind) && has(w, 'iron_bat')) k += b.v.iron_bat / 100 / b.batMul
+    if (info.fin && has(w, 'iron_swing')) k += b.v.iron_swing / 100 / b.finMul
+    if ((info.kind === 'fly' || info.kind === 'throw') && has(w, 'iron_swing')) k += 0.5
+    if (info.kind === 'special' && has(w, 'iron_special')) k += b.v.iron_special / 100 / b.specialMul
+  }
+  if (s === 'wind' && BATS.has(info.kind) && has(w, 'wind_bat')) k += b.v.wind_bat / 100 / b.atkSpeed
+  return k
+}
+export function dmgMul(w, e, info) {
+  let m = 1
+  if (e.weak) {
+    const k = weakShare(w, e, info)
+    if (k > 0) {
+      m *= 1 + (WEAK_MUL - 1) * k
+      // said now and then, so the player learns why that number was bigger
+      if (!(e.weakSaid > w.time)) {
+        e.weakSaid = w.time + 3
+        w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 16, 'WEAK', WEAK_C[e.weak])
+      }
+    }
+  }
+  if (has(w, 'blade') && w.player.hp < w.b.maxHp * 0.5) m *= 1.4
+  return m
+}
 
 // ---------- primitives ----------
 export function burn(w, e, dps, dur = 3) {
@@ -17,10 +69,18 @@ export function explode(w, x, y, r, dmg, color = '#ff6a3d', o = {}) {
   w.sfx('burst')
   w.shake = Math.max(w.shake, 4)
   for (const e of w.enemies) {
-    if (e.dead || o.skip === e) continue
+    if (!w.targetable(e) || o.skip === e) continue
     if (Math.abs(e.x - x) < r + bodyW(e) && Math.abs(e.y - y) < r * 0.45 + 6 && (e.z || 0) < r + 20) {
       const d = Math.sign(e.x - x) || 1
-      w.hit(e, { dmg, kind: 'proc', proc: true, dir: d, launch: o.launch ?? [120, 160], color })
+      w.hit(e, {
+        dmg,
+        kind: 'proc',
+        proc: true,
+        dir: d,
+        launch: o.launch ?? [120, 160],
+        color,
+        school: o.school,
+      })
       if (o.burn) burn(w, e, o.burn)
     }
   }
@@ -80,7 +140,7 @@ export function chain(w, from, dmg, jumps) {
 export function zapped(w, e) {
   if (has(w, 'plasma') && e.burn > 0 && !e.plasmaCd) {
     e.plasmaCd = 0.8
-    explode(w, e.x, e.y, 34, 40, '#ff9a3d', { skip: null })
+    explode(w, e.x, e.y, 34, 40 * procScale(w), '#ff9a3d', { skip: null, school: 'fire' })
   }
 }
 export function wisp(w, x, y, z, dmg) {
@@ -89,6 +149,7 @@ export function wisp(w, x, y, z, dmg) {
     w.shots.push({
       owner: 'p',
       kind: 'wisp',
+      school: 'soul',
       x,
       y,
       z,
@@ -108,6 +169,7 @@ export function soulBall(w, x, y, dir, dmg) {
   w.shots.push({
     owner: 'p',
     kind: 'soulball',
+    school: 'soul',
     x: x + dir * 20,
     y,
     z: 30,
@@ -124,12 +186,25 @@ export function soulBall(w, x, y, dir, dmg) {
   w.sfx('shoot')
 }
 function trail(w, x, y, dps, dur, color = '#ff6a3d') {
-  w.hazards.push({ owner: 'p', kind: 'flame', x, y, r: 12, dps, life: dur, t: 0, tick: 0, color })
+  w.hazards.push({
+    owner: 'p',
+    kind: 'flame',
+    school: 'fire',
+    x,
+    y,
+    r: 12,
+    dps,
+    life: dur,
+    t: 0,
+    tick: 0,
+    color,
+  })
 }
 export function tornado(w, x, y, dir, dps) {
   w.hazards.push({
     owner: 'p',
     kind: 'twister',
+    school: 'wind',
     x,
     y,
     vx: dir * 70,
@@ -148,6 +223,7 @@ function decoy(w, x, y, dmg) {
     w.hazards.push({
       owner: 'p',
       kind: 'decoy',
+      school: 'soul',
       x: x + i * 14,
       y,
       dmg,
@@ -221,7 +297,7 @@ export function onHit(w, e, info) {
   }
 }
 export function onKill(w, e, info) {
-  if (has(w, 'willo') && e.burn > 0) for (let i = 0; i < 3; i++) wisp(w, e.x, e.y, 40, 12)
+  if (has(w, 'willo') && e.burn > 0) for (let i = 0; i < 3; i++) wisp(w, e.x, e.y, 40, 12 * procScale(w))
 }
 export function onHurt(w, dmg, src) {
   if (has(w, 'rod')) {
@@ -233,7 +309,7 @@ export function onHurt(w, dmg, src) {
       set.add(e)
       w.addFx({ type: 'bolt', x: p.x, y: p.y, z: 40, x2: e.x, y2: e.y, z2: 40, life: 0.2, color: '#ffe14d' })
       w.hit(e, {
-        dmg: 30,
+        dmg: 30 * procScale(w),
         kind: 'proc',
         proc: true,
         dir: Math.sign(e.x - p.x) || 1,
@@ -253,12 +329,12 @@ export function onCharge(w, lvl) {
 export function onDodge(w) {
   const p = w.player
   if (has(w, 'soul_dodge')) decoy(w, p.x, p.y, val(w, 'soul_dodge'))
-  if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26)
+  if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26 * procScale(w))
   p.flashSet = new Set()
 }
 export function onDodgeEnd(w) {
   const p = w.player
-  if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26)
+  if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26 * procScale(w))
   if (has(w, 'iron_dodge') && p.ironCd <= 0) {
     p.shield = Math.max(p.shield, 1)
     p.ironCd = val(w, 'iron_dodge')
@@ -381,6 +457,26 @@ export function tigerStep(w, h) {
   if (has(w, 'fire_special') && Math.floor(h.t * 60) % 3 === 0)
     trail(w, h.x, h.y, val(w, 'fire_special'), 2.5)
 }
+// TAEJIN's WISP DASH (player.js): cut `i` of `n` meets a foe. The first cuts hop them where they
+// stand for the next one; the last throws them clear. The SPECIAL charms work on it as on the
+// tiger: ECHO adds two cuts at its percent, THUNDER strikes everyone cut, IRON is specialMul.
+export function wispHit(w, p, e, i, n) {
+  const last = i === n - 1
+  const echo = i >= 3 ? val(w, 'soul_special') / 100 : 1
+  w.hit(e, {
+    dmg: (last ? 22 : 17) * echo,
+    kind: 'special',
+    dir: p.dir,
+    launch: last ? [250, 270] : [30, 150],
+    hs: last ? 6 : 3,
+    breaks: true,
+    combo: true,
+    proc: true,
+    color: '#5ef0ff',
+  })
+  if (has(w, 'thunder_special')) bolt(w, e.x, e.y, val(w, 'thunder_special'))
+}
+export const wispCuts = (w) => (has(w, 'soul_special') ? 5 : 3)
 export function fireRing(w, p) {
   for (let i = 0; i < 6; i++)
     trail(w, p.x + Math.cos(i) * 30, p.y + Math.sin(i) * 10, val(w, 'fire_special'), 2)
@@ -468,10 +564,10 @@ export function flyHit(w, flyer, victim) {
   w.shake = Math.max(w.shake, 4)
   const n = flyer.fly.hits.size - 1
   flyer.fly.count = n
-  if (n >= 4) w.run.feat('grandslam')
+  if (n >= featById.grandslam.n) w.run.feat('grandslam')
   if (n >= 2) {
     w.stats.strike++
-    const call = n >= 4 ? 'GRAND SLAM!!' : n >= 3 ? 'TRIPLE!' : 'DOUBLE!'
+    const call = n >= featById.grandslam.n ? 'GRAND SLAM!!' : n >= 3 ? 'TRIPLE!' : 'DOUBLE!'
     w.pop(victim.x, victim.y - 70, call, '#ffcf3f', { big: n >= 3 })
     w.score(250 * n, true)
   }
@@ -479,7 +575,10 @@ export function flyHit(w, flyer, victim) {
   if (!has(w, 'gale')) flyer.vx *= 0.55
   else flyer.vx = Math.sign(flyer.vx) * Math.min(640, Math.abs(flyer.vx) * 1.15)
   if (has(w, 'fire_swing') && flyer.fly.by !== 'blast') {
-    explode(w, victim.x, victim.y, 36, val(w, 'fire_swing'), '#ff6a3d', { burn: has(w, 'wildfire') ? 6 : 0 })
+    explode(w, victim.x, victim.y, 36, val(w, 'fire_swing'), '#ff6a3d', {
+      burn: has(w, 'wildfire') ? 6 : 0,
+      school: 'fire',
+    })
   }
 }
 // batted body lands or hits a wall
@@ -491,6 +590,6 @@ export function flyLand(w, flyer, wall) {
     (flyer.fly.by === 'bat' || flyer.fly.by === 'charge' || flyer.fly.by === 'throw')
   ) {
     flyer.fly.blasted = true
-    explode(w, flyer.x, flyer.y, 36, val(w, 'fire_swing'), '#ff6a3d')
+    explode(w, flyer.x, flyer.y, 36, val(w, 'fire_swing'), '#ff6a3d', { school: 'fire' })
   }
 }

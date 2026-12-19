@@ -1,5 +1,7 @@
 // Base stats are for stage 1. Later stages scale hp/damage/speed (see STAGE_SCALE).
 // sprite: stance frames [idle, walk, windup, strike]; hit: [run, hurt, airborne, down]
+// carry: a floor item (sim/items.js) it has on it. It drops on a finishing blow (the last hit of a
+// string, a CHARGE) one time in three, and always from an elite (world.js kill).
 const sheet = (k, row) => [0, 1, 2, 3].map((i) => k + ':' + (row * 4 + i))
 export const ENEMIES = {
   talgwi: {
@@ -38,6 +40,7 @@ export const ENEMIES = {
     h: 72,
     pts: 260,
     heavy: true,
+    carry: 'manhole',
     sprite: sheet('foes', 2),
     hit: sheet('hitposes', 2),
     atk: {
@@ -75,6 +78,7 @@ export const ENEMIES = {
     w: 10,
     h: 64,
     pts: 180,
+    carry: 'ball',
     sprite: sheet('visitors', 0),
     hit: sheet('reactions', 0),
     atk: { range: 36, depth: 9, tell: 0.38, active: 0.08, rec: 0.55, dmg: 5, kb: 60, hits: 3, gap: 0.13 },
@@ -88,6 +92,7 @@ export const ENEMIES = {
     w: 10,
     h: 62,
     pts: 200,
+    carry: 'cracker',
     sprite: sheet('visitors', 1),
     hit: sheet('reactions', 1),
     shot: { kind: 'petal', tell: 0.82, speed: 122, dmg: 7, near: 100, far: 180, spread: 3 },
@@ -127,6 +132,7 @@ export const ENEMIES = {
     w: 13,
     h: 58,
     pts: 220,
+    carry: 'soju',
     sprite: sheet('visitors', 3),
     hit: sheet('reactions', 3),
     atk: { range: 44, depth: 9, tell: 0.34, active: 0.09, rec: 0.45, dmg: 8, kb: 80 },
@@ -279,6 +285,7 @@ Object.assign(ENEMIES, {
     hue: 232,
     hp: 46,
     pts: 200,
+    carry: 'coal',
     shot: { kind: 'lob', tell: 0.9, speed: 0, dmg: 12, near: 100, far: 190 },
   },
 })

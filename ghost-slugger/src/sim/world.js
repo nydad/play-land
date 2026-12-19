@@ -9,8 +9,8 @@ import * as procs from './procs.js'
 import { updateItems, dropItem } from './items.js'
 import { setupGimmick, updateGimmick, strikeGimmick } from './gimmicks.js'
 import { bountyReact, bountyDeath } from './bounty.js'
-import { comboBank, dropCard, takeTreasure, rankRoom } from './arcade.js'
-import { setupMod, updateMod, modResult, MOD_PTS } from './mods.js'
+import { comboBank, bankOver, dropCard, takeTreasure, rankRoom } from './arcade.js'
+import { setupMod, updateMod, modResult, MOD_PTS, rollStrip, stripDue, doorX } from './mods.js'
 import { setupCage, updateCage, derbyTally } from './bonus.js'
 import { featById } from '../data/feats.js'
 
@@ -102,6 +102,14 @@ export class World {
       enemy.volley = { frame: this.frames, hit: false }
     return enemy.volley
   }
+  // where shots and big bodies may still be, past the walls: the room, or on LAST CAR (whose room
+  // is three screens long) a room's width round the view
+  get roomL() {
+    return this.strip ? this.cam.x - (W - VW) / 2 : 0
+  }
+  get roomR() {
+    return this.strip ? this.cam.x + VW + (W - VW) / 2 : W
+  }
   sfx(name, o) {
     this.sounds.push([name, o])
   }
@@ -165,7 +173,8 @@ export class World {
   }
   setupProps() {
     setupGimmick(this)
-    if (this.room.kind === 'boss' || this.room.kind === 'bonus') return
+    if (this.room.kind === 'boss') return this.bossProps()
+    if (this.room.kind === 'bonus') return
     const n = this.room.kind === 'elite' ? 1 : this.rng.int(1, 2)
     for (let i = 0; i < n; i++) {
       let x = this.rng.range(90, 390)
@@ -192,6 +201,51 @@ export class World {
         vx: 0,
       })
     }
+  }
+  // A boss arena starts with an oil drum to bat into the boss and something of the stage's on the
+  // floor, both on her side of the screen. The boss's own stomps roll more drums in (bossDrum).
+  bossProps() {
+    const p = this.player
+    const s = this.bossLeft ? -1 : 1
+    const mid = (this.floor[0] + this.floor[1]) / 2
+    this.props.push({
+      x: p.x + s * 96,
+      y: clamp(mid + this.rng.range(-16, 16), this.floor[0] + 8, this.floor[1] - 6),
+      hp: 1,
+      kind: 'drum',
+      drop: this.rollDrop(),
+    })
+    const y = this.rng.range(this.floor[0] + 10, this.floor[1] - 8)
+    dropItem(this, p.x + s * 48, y, this.stageItem(), { z: 0, vz: 0, vx: 0 })
+  }
+  // A shock ring or a slam from the boss shakes a fresh drum in from her edge of the screen, one
+  // each 20 s at most and only when none is standing. A boss with no stomp sends one at its RAGE.
+  bossDrum() {
+    const b = this.boss
+    if (this.room.kind !== 'boss' || !b || b.dead || this.phase !== 'fight') return
+    let stomp = false
+    for (const h of this.hazards) {
+      if (h.drumSeen || h.from !== b) continue
+      if (h.kind === 'shock' || (h.kind === 'slam' && h.fired)) stomp = h.drumSeen = true
+    }
+    if (this.drumPhase != null && b.phase !== this.drumPhase) stomp = true
+    this.drumPhase = b.phase
+    if (!stomp || this.time - (this.drumAt ?? -99) < 20) return
+    if (this.props.some((k) => !k.gone && k.kind === 'drum')) return
+    this.drumAt = this.time
+    const s = this.player.x < this.midX ? -1 : 1
+    const y = clamp(this.player.y + this.rng.range(-10, 10), this.floor[0] + 8, this.floor[1] - 6)
+    this.props.push({
+      x: s < 0 ? this.left - 16 : this.right + 16,
+      y,
+      z: 0,
+      spin: 0,
+      hp: 1,
+      kind: 'drum',
+      drop: this.rollDrop(),
+      rollIn: { vx: -s * 230 },
+    })
+    this.sfx('roll')
   }
   stageItem() {
     return this.rng.pick(STAGES[this.room.stage]?.items || ['ball'])
@@ -250,6 +304,7 @@ export class World {
     for (const e of this.enemies) updateEnemy(this, e, edt)
     updateShots(this, edt, dt)
     updateHazards(this, dt)
+    this.bossDrum()
     this.updatePickups(dt)
     updateItems(this, dt)
     updateGimmick(this, dt)
@@ -278,6 +333,8 @@ export class World {
       p = this.player
     tr.t += dt
     p.st = 'walk'
+    p.z=p.vz=0
+    p.atk=null
     p.dir = 1
     p.vx = p.vy = 0
     p.walk += dt * 9
@@ -336,6 +393,8 @@ export class World {
   updateCamera(dt) {
     const p = this.player,
       c = this.cam
+    // LAST CAR rolls by itself (sim/mods.js)
+    if (this.strip) return rollStrip(this, dt)
     // the height never moves: there is no spare room above the HUD or below the floor
     c.y = H - VH
     if (this.arena) {
@@ -391,8 +450,14 @@ export class World {
       const end = this.room.areaEnd?.[this.area] ?? waves.length - 1
       if (!this.queue.length && this.wave < end) {
         const w = waves[this.wave]
-        if (alive <= (w.next ?? 1)) this.nextWave()
-      } else if (!this.queue.length && alive === 0 && this.wave >= end) {
+        // LAST CAR: a wave a car, when the view gets there
+        if (this.strip ? stripDue(this) : alive <= (w.next ?? 1)) this.nextWave()
+      } else if (
+        !this.queue.length &&
+        alive === 0 &&
+        this.wave >= end &&
+        !(this.strip && this.strip.x < this.strip.end)
+      ) {
         if (this.area < this.areas - 1) {
           this.phase = 'go'
           this.phaseT = 0
@@ -449,6 +514,12 @@ export class World {
     // a drop or a door never lands on top of you
     if ((side === 'T' || side === 'B') && Math.abs(x - p.x) < 50)
       x = clamp(p.x + (x < p.x ? -1 : 1) * 60, c.x + 30, c.x + VW - 30)
+    // LAST CAR: the back way in is a car door; with none in view, the rack overhead
+    if (side === 'B' && this.strip) {
+      const d = doorX(this, x)
+      if (d == null) side = 'T'
+      else x = d
+    }
     let y = clamp(q.y ?? this.rng.range(this.floor[0] + 6, this.floor[1] - 4), this.floor[0], this.floor[1])
     if (side === 'B') y = this.floor[0]
     const e = spawnEnemy(this, q.type, x, y, q)
@@ -475,7 +546,8 @@ export class World {
     this.enemies.push(e)
     if (e.def.boss) this.boss = e
     if (e.bounty) {
-      this.say('BOUNTY', '#ff4a5a', e.bounty.kr + '  ' + e.bounty.en, 1.8)
+      // the English name first, as the HUD's bar has it
+      this.say('BOUNTY', '#ff4a5a', e.bounty.en + '  ' + e.bounty.kr, 1.8)
       this.sfx('warn')
     }
     return e
@@ -495,8 +567,10 @@ export class World {
         this.say('TIME UP', '#5ef0ff', d.sub, 2)
         this.score(d.pts, true)
       }
-    } else if (this.room.kind === 'boss') this.say('K.O.', '#fff6e0', null, 1.6)
-    else {
+    } else if (this.room.kind === 'boss') {
+      // bossDown already said it: a second K.O. would restart the band's slide-in
+      if (!this.lastBoss && this.banner?.text !== 'K.O.') this.say('K.O.', '#fff6e0', null, 1.6)
+    } else {
       // the RANK: time against par, damage taken, style (sim/arcade.js)
       const r = (this.rank = rankRoom(this))
       this.run.ranks.push(r.rank)
@@ -539,7 +613,10 @@ export class World {
     }
     if (bank && !lost) {
       const n = Math.round(bank * this.b.scoreMul)
-      this.run.addScore(n)
+      // what a chain banks past 20,000 counts on the table, not toward an EXTEND
+      const over = Math.round(bankOver(this.combo) * this.b.scoreMul)
+      this.run.addScore(n - over)
+      if (over) this.run.addScore(over, { ext: false })
       this.banked = { n, t: this.time }
       this.sfx('coin')
     }
@@ -577,11 +654,15 @@ export class World {
     if (info.fin) dmg *= this.b.finMul
     if (info.kind === 'air') dmg *= this.b.airMul
     if (info.kind === 'special') dmg *= this.b.specialMul
+    // throwMul is the throw itself (and the bodies a GIANT SWING sweeps); what a flying body does
+    // to others and to the wall is flyMul alone (procs.flyHit, enemy.js wall splat)
     if (info.kind === 'throw') dmg *= this.b.throwMul
     if (info.kind === 'item') dmg *= this.b.itemMul
     // STOMP: the pound, the slam, the dive and its shock wave
     if (info.atk?.otg || info.spike || info.drop) dmg *= this.b.poundMul
     if (e.burn > 0 && this.b.has.has('furnace')) dmg *= 1.35
+    // a boss's school weakness, SHAMAN BLADE (procs.js)
+    dmg *= procs.dmgMul(this, e, info)
     let crit = info.crit
     if (direct) {
       if (p.critNext) {
@@ -872,6 +953,11 @@ export class World {
     if (e.elite && this.rng.chance(0.5)) this.drop(e.x, e.y, 'rice')
     // a rimmed elite sometimes carries a card; the bounty always does (bounty.js)
     if (e.elite && !e.bounty && this.rng.chance(0.3)) dropCard(this, e.x, e.y)
+    // what it had on it (data/enemies.js carry): off a finishing blow one time in three, always
+    // off an elite
+    const carry = e.def.carry
+    if (carry && this.room.kind !== 'bonus' && (e.elite || (info.fin && this.rng.chance(0.35))))
+      dropItem(this, e.x, e.y, carry, { z: 24, vz: 170 })
     const last =
       this.room.kind !== 'bonus' &&
       this.phase === 'fight' &&
@@ -892,7 +978,7 @@ export class World {
   }
   homeRun(e, info, last) {
     this.stats.homer++
-    if (this.player.sweet) this.stats.sweetHomer = (this.stats.sweetHomer || 0) + 1
+    if (info.crit && info.kind === 'charge') this.stats.sweetHomer = (this.stats.sweetHomer || 0) + 1
     this.run.tick('homer', 'bigfly')
     this.pop(e.x, e.y - 98, 'HOME RUN!', '#ffcf3f', { big: true, life: 1 })
     this.score(1000, true)
@@ -1003,6 +1089,10 @@ export class World {
     p.t = 0
     p.z = 0
     p.vx = p.vy = p.vz = 0
+    // back on her feet 48 units inside the walls and the view, never half off the screen or
+    // pinned where she fell (the boss is sent to the far side below)
+    p.x = clamp(p.x, Math.max(this.left, this.cam.x) + 48, Math.min(this.right, this.cam.x + VW) - 48)
+    p.y = clamp(p.y, this.floor[0], this.floor[1])
     p.inv = 2.5
     p.poise = 0
     p.sp = Math.max(p.sp, 100)
@@ -1111,6 +1201,7 @@ export class World {
   batProp(k, dir, a) {
     if (k.gim) return strikeGimmick(this, k, dir)
     if (k.kind !== 'drum' || k.fly || !a || a.kind === 'proc') return this.breakProp(k)
+    k.rollIn = null
     const big = a.kind === 'charge' || a.fin
     k.fly = { vx: dir * (big ? 420 : 300), vz: big ? 170 : 130, hits: new Set() }
     k.z = 2
@@ -1130,6 +1221,20 @@ export class World {
   }
   updateProps(dt) {
     for (const k of this.props) {
+      if (k.rollIn && !k.gone) {
+        // rolling in on its side from the edge until it slows, then it stands
+        const r = k.rollIn
+        k.x += r.vx * dt
+        k.spin += dt * 12 * Math.sign(r.vx)
+        r.vx = Math.sign(r.vx) * Math.max(0, Math.abs(r.vx) - 320 * dt)
+        if (Math.abs(r.vx) < 30) {
+          k.rollIn = null
+          k.x = clamp(k.x, this.left + 10, this.right - 10)
+          this.addFx({ type: 'dust', x: k.x, y: k.y, life: 0.3 })
+          this.sfx('land')
+        }
+        continue
+      }
       const f = k.fly
       if (!f || k.gone) continue
       k.x += f.vx * dt

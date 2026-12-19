@@ -2,9 +2,10 @@
 import { clamp, approach, bodyW } from '../core/util.js'
 import { blankFrame } from '../core/input.js'
 import { CHARACTERS } from '../data/characters.js'
+import { STAGE_SCALE } from '../data/enemies.js'
 import { GRAV } from './world.js'
 import * as procs from './procs.js'
-import { FUNGO, HEAVE, tryItem, release, batItems, dropHeld } from './items.js'
+import { FUNGO, HEAVE, TOSS, tryItem, release, batItems, dropHeld } from './items.js'
 
 // pose: [startup, active, recovery] frame indices on the character sheet
 export const ATTACKS = {
@@ -244,6 +245,7 @@ ATTACKS.airswing = {
 }
 ATTACKS.fungo = FUNGO
 ATTACKS.heave = HEAVE
+ATTACKS.toss = TOSS
 const SPEED = 92,
   SPEED_Y = 58,
   RUN = 1.85 // run speed over walk speed
@@ -452,7 +454,7 @@ export function updatePlayer(w, p, dt) {
               delay: i * 0.03,
               ...sm,
               fade: i ? 0.5 : 1,
-              color: a.kind === 'charge' ? '#ffcf3f' : '#ffffff',
+              color: a.smearColor || (a.kind === 'charge' ? '#ffcf3f' : '#ffffff'),
             })
         }
         strike(w, p, a)
@@ -732,11 +734,21 @@ export function updatePlayer(w, p, dt) {
     case 'grab':
       updateGrab(w, p, dt)
       break
+    case 'fungo':
+      updateFungo(w, p, dt)
+      break
+    case 'bslam':
+      updateBossSlam(w, p, dt)
+      break
     case 'special': {
-      p.vx = 0
       p.vy = 0
-      p.frame = 15
       p.inv = Math.max(p.inv, 0.05)
+      if (p.wisp) {
+        updateWisp(w, p, dt)
+        break
+      }
+      p.vx = 0
+      p.frame = 15
       if (!p.tigerOut && p.t > 0.14) {
         p.tigerOut = true
         procs.tiger(w, p)
@@ -959,10 +971,12 @@ function startSpecial(w, p) {
     p.t = 0
     p.tigerOut = false
     p.atk = null
+    // TAEJIN cuts through the lane himself, the way the stick points
+    p.wisp = mv(p, 'special') === 'wisp' ? { i: -1, n: procs.wispCuts(w), dir: p.inp.x || p.dir } : null
     w.flash = 0.6
     w.flashColor = '#5ef0ff'
     w.hitstop = Math.max(w.hitstop, 6)
-    w.sfx('tiger')
+    w.sfx(p.wisp ? 'wisp' : 'tiger')
     return true
   }
   if (p.hp > 9) {
@@ -1057,11 +1071,10 @@ function tryGrab(w, p, dt) {
   const e = w.enemies.find(
     (e) =>
       !e.dead &&
-      !e.def.heavy &&
-      !e.def.boss &&
+      // a boss only while it reels from an OPENING; a heavy never
+      (e.def.boss ? e.st === 'stagger' : !e.def.heavy && (e.st === 'move' || e.st === 'hurt')) &&
       (!e.bounty || e.open) &&
       !e.ally &&
-      (e.st === 'move' || e.st === 'hurt') &&
       !(e.z > 2) &&
       Math.abs(e.y - p.y) < 7 &&
       (e.x - p.x) * inp.x > 0 &&
@@ -1073,14 +1086,21 @@ function tryGrab(w, p, dt) {
   }
   p.grabT += dt
   if (p.grabT < 0.1) return
+  const boss = !!e.def.boss
   p.st = 'grab'
   p.t = 0
-  p.grab = { e, knees: 0, life: 1.6, act: 0 }
+  p.grab = { e, knees: 0, life: boss ? 1.2 : 1.6, act: 0, boss }
   p.dir = Math.sign(e.x - p.x)
   w.releaseToken(e)
   e.st = 'grabbed'
   e.t = 0
-  w.sfx('pickup')
+  if (boss) {
+    // held where it stands; no POISE builds while it is in her hands
+    e.vx = e.vy = 0
+    e.poise = 0
+    e.poiseLock = w.time + 99
+    w.sfx('grab')
+  } else w.sfx('pickup')
 }
 function updateGrab(w, p, dt) {
   const g = p.grab
@@ -1092,9 +1112,12 @@ function updateGrab(w, p, dt) {
     p.st = 'idle'
     return
   }
-  // held out at her hands, clear of her body
-  e.x = p.x + p.dir * 22
-  e.y = p.y
+  // held out at her hands, clear of her body; a boss is too big to move: she holds on to it, a
+  // step into the screen from her so she draws in front
+  if (!g.boss) {
+    e.x = p.x + p.dir * 22
+    e.y = p.y
+  } else e.y = Math.max(w.floor[0], p.y - 1)
   e.z = 0
   g.life -= dt
   g.act = Math.max(0, g.act - dt)
@@ -1102,8 +1125,15 @@ function updateGrab(w, p, dt) {
   const inp = p.inp
   if (g.act > 0) return
   if (wants(w, p, 'c')) return releaseGrab(w, p, true)
-  if (wants(w, p, 'b')) return throwIt(w, p, -p.dir, true)
+  // SPECIAL in a grab with a bar of SPIRIT: the slugger's own super throw, and it costs no HP
+  if (wants(w, p, 'd')) {
+    if (g.boss) return startBossSlam(w, p)
+    if (p.sp >= 100) return superThrow(w, p)
+    w.sfx('deny')
+  }
+  if (wants(w, p, 'b')) return g.boss ? startBossSlam(w, p) : throwIt(w, p, -p.dir, true)
   if (wants(w, p, 'a')) {
+    if (g.boss && (g.knees >= 2 || inp.x)) return startBossSlam(w, p)
     if (inp.x === -p.dir) return throwIt(w, p, -p.dir)
     if (g.knees >= 2 || inp.x === p.dir)
       return mv(p, 'throw') === 'swing' ? startSwing(w, p) : throwIt(w, p, p.dir)
@@ -1121,19 +1151,30 @@ function updateGrab(w, p, dt) {
   if (g.life <= 0) releaseGrab(w, p, true)
 }
 export function releaseGrab(w, p, push) {
-  const e = p.grab?.e
+  const g = p.grab
+  const e = g?.e
   p.grab = null
-  if (p.st === 'grab' || p.st === 'swing') p.st = 'idle'
+  if (p.st === 'grab' || p.st === 'swing' || p.st === 'fungo') p.st = 'idle'
   if (e) e.swung = false
   if (e && !e.dead && e.st === 'grabbed') {
     e.z = 0
+    if (g.boss) return bossFree(w, e)
     e.st = 'hurt'
     e.t = 0
     e.stun = 0.25
     e.vx = p.dir * (push ? 120 : 60)
   }
 }
-function throwIt(w, p, dir, suplex = false, spun = false) {
+// let go of a boss, or it slammed: the OPENING is over and the next one is earned again
+function bossFree(w, e) {
+  e.st = 'move'
+  e.t = 0
+  e.z = 0
+  e.moveCd = 0.6
+  e.poise = 0
+  e.poiseLock = w.time + 3
+}
+function throwIt(w, p, dir, suplex = false, spun = false, sup = false) {
   const e = p.grab.e
   p.grab = null
   p.st = 'atk'
@@ -1156,27 +1197,45 @@ function throwIt(w, p, dir, suplex = false, spun = false) {
   p.dir = dir
   e.st = 'hurt'
   w.hit(e, {
-    dmg: suplex ? 22 : spun ? 20 : 16,
+    dmg: sup ? 36 : suplex ? 22 : spun ? 20 : 16,
     kind: 'throw',
     dir,
-    launch: suplex ? [160, 330] : spun ? [440, 190] : [360, 170],
-    hs: 7,
+    launch: sup ? [520, 210] : suplex ? [160, 330] : spun ? [440, 190] : [360, 170],
+    hs: sup ? 10 : 7,
     noHooks: true,
   })
-  if (e.st === 'air') e.fly = { by: 'throw', hits: new Set([e]), power: 22, owner: 'p' }
+  if (e.st === 'air') e.fly = { by: 'throw', hits: new Set([e]), power: sup ? 46 : 22, owner: 'p' }
   w.sfx('heavy')
-  w.shake = Math.max(w.shake, 4)
+  w.shake = Math.max(w.shake, sup ? 7 : 4)
+}
+// SPECIAL in a grab: a bar of SPIRIT, no HP. DANBI whirls the TIGER SWING, TAEJIN hits a FUNGO.
+function superThrow(w, p) {
+  p.sp -= 100
+  w.flash = 0.5
+  w.flashColor = '#5ef0ff'
+  w.hitstop = Math.max(w.hitstop, 6)
+  p.inv = Math.max(p.inv, 0.1)
+  if (mv(p, 'super') === 'fungo') {
+    w.pop(p.x, p.y - 84, 'FUNGO', '#5ef0ff')
+    w.sfx('wisp')
+    return startFungo(w, p)
+  }
+  w.pop(p.x, p.y - 84, 'TIGER SWING', '#5ef0ff')
+  w.sfx('tiger')
+  startSwing(w, p, true)
 }
 // DANBI's GIANT SWING: two turns with the foe held out at arm's length, everyone it passes is
-// knocked flying, then it goes where she faces at the end.
-const SWING_T = 0.8,
-  SWING_R = 28
-function startSwing(w, p) {
+// knocked flying, then it goes where she faces at the end. The TIGER SWING is three turns, wider,
+// harder, untouchable, with a cyan ring on the floor at every half turn.
+const SWING = { t: 0.8, r: 28, turns: 2, dmg: 12, launch: [250, 210], ring: '#fff6e0' }
+const TSWING = { t: 1.1, r: 34, turns: 3, dmg: 20, launch: [300, 240], ring: '#5ef0ff' }
+function startSwing(w, p, sup = false) {
   const g = p.grab
   p.st = 'swing'
   p.t = 0
   p.hitSet = new Set([g.e])
   g.dir0 = p.dir
+  g.sup = sup
   g.e.swung = true
   w.sfx('bigswing')
 }
@@ -1190,37 +1249,205 @@ function updateSwing(w, p, dt) {
     p.st = 'idle'
     return
   }
-  const k = Math.min(1, p.t / SWING_T)
+  const S = g.sup ? TSWING : SWING
+  if (g.sup) p.inv = Math.max(p.inv, 0.05)
+  const k = Math.min(1, p.t / S.t)
   // easing in: the first half turn is a heave, then it whirls
-  const ang = (k * k * 0.35 + k * 0.65) * Math.PI * 4
+  const ang = (k * k * 0.35 + k * 0.65) * Math.PI * 2 * S.turns
   const cx = Math.cos(ang) * g.dir0,
     sy = Math.sin(ang)
-  e.x = clamp(p.x + cx * SWING_R, w.left, w.right)
+  e.x = clamp(p.x + cx * S.r, w.left, w.right)
   e.y = clamp(p.y + sy * 9, w.floor[0], w.floor[1])
   e.z = 10 + Math.abs(cx) * 6
   e.dir = -Math.sign(cx) || e.dir
   // she faces the foe all the way round: the sprite flips each half turn
   if (Math.abs(cx) > 0.25) p.dir = Math.sign(cx)
   p.frame = 'T3'
+  if (g.sup && Math.floor(p.t * 60) % 2 === 0)
+    w.addFx({ type: 'after', x: e.x, y: e.y, z: e.z, frame: e.frame, dir: e.dir, life: 0.16, color: '#5ef0ff' })
   const half = Math.floor((ang / Math.PI) * 2)
   if (half !== g.half) {
     g.half = half
     if (half % 2) {
       w.sfx('swing')
       // the floor ring sells the turn
-      w.addFx({ type: 'ring', x: p.x, y: p.y, z: 0, life: 0.2, color: '#fff6e0', r: SWING_R + 6, flat: true })
+      w.addFx({ type: 'ring', x: p.x, y: p.y, z: 0, life: 0.2, color: S.ring, r: S.r + 6, flat: true })
     }
   }
   for (const o of w.enemies) {
     if (o === e || o.dead || o.ally || p.hitSet.has(o) || o.st === 'enter') continue
     if (Math.abs(o.x - e.x) < bodyW(o) + 14 && Math.abs(o.y - e.y) < 13 && (o.z || 0) < 40) {
       const d = Math.sign(o.x - p.x) || 1
-      if (w.hit(o, { dmg: 12, kind: 'throw', dir: d, launch: [250, 210], hs: 6, breaks: true })) p.hitSet.add(o)
+      if (w.hit(o, { dmg: S.dmg, kind: 'throw', dir: d, launch: S.launch, hs: 6, breaks: true })) p.hitSet.add(o)
     }
   }
   if (k < 1) return
   // let go: the foe flies on where she faces
   e.swung = false
   p.dir = g.dir0
-  throwIt(w, p, p.dir, false, true)
+  throwIt(w, p, p.dir, false, true, g.sup)
+}
+// TAEJIN's FUNGO: up it goes off his hands, he winds the bat back while it hangs, and as it comes
+// down to bat height he takes it out of the park. Untouchable throughout; the foe rides its own
+// arc (held by the grab, so nothing else moves it).
+const FUNGO_HIT = 0.62
+function startFungo(w, p) {
+  const g = p.grab
+  p.st = 'fungo'
+  p.t = 0
+  g.e.swung = true
+  w.sfx('jump')
+}
+function updateFungo(w, p, dt) {
+  const g = p.grab
+  const e = g?.e
+  p.vx = p.vy = 0
+  p.inv = Math.max(p.inv, 0.05)
+  if (!e || e.dead || e.st !== 'grabbed') {
+    if (e) e.swung = false
+    p.grab = null
+    p.st = 'idle'
+    return
+  }
+  const k = Math.min(1, p.t / 0.75)
+  e.x = clamp(p.x + p.dir * 26, w.left, w.right)
+  e.y = p.y
+  // apex 53 at 0.37 s (its head stays under the HUD); about 33, bat height, at the contact
+  e.z = 6 + 190 * k * (1 - k)
+  p.frame = p.t < 0.14 ? 'T2' : p.t < FUNGO_HIT - 0.07 ? 4 : 5
+  if (p.t < FUNGO_HIT) return
+  e.swung = false
+  p.grab = null
+  p.st = 'atk'
+  p.t = 0
+  // the follow-through of a HOME RUN: the arc and the frames, no hitbox (kind 'throw')
+  p.atk = {
+    pose: [6, 6, 7, 9],
+    start: 0,
+    active: 3,
+    rec: 18,
+    lunge: 20,
+    kind: 'throw',
+    dmg: 0,
+    reach: 0,
+    back: 0,
+    depth: 0,
+    smear: { ...ATTACKS.c2.smear, z: 44 },
+    smearColor: '#ffcf3f',
+  }
+  p.hitSet = new Set([e])
+  p.swung = false
+  e.st = 'hurt'
+  w.hit(e, {
+    dmg: 46,
+    kind: 'throw',
+    dir: p.dir,
+    launch: [600, 230],
+    hs: 14,
+    homer: true,
+    breaks: true,
+    noHooks: true,
+  })
+  if (e.st === 'air') e.fly = { by: 'throw', hits: new Set([e]), power: 46, owner: 'p' }
+  w.sfx('crack')
+  w.kick(p.dir, 7, 10)
+}
+// A boss on its OPENING is grabbed where it stands: two knees, then she hauls it off its feet and
+// drives it into the floor. No flight; the slam ends the OPENING. ~40 x the STAGE's HP scale.
+function startBossSlam(w, p) {
+  const e = p.grab.e
+  p.grab = null
+  p.st = 'bslam'
+  p.t = 0
+  p.bslam = { e, hit: false }
+  w.sfx('bigswing')
+}
+function updateBossSlam(w, p, dt) {
+  const g = p.bslam
+  const e = g.e
+  p.vx = p.vy = 0
+  p.inv = Math.max(p.inv, 0.05)
+  if (!g.hit) {
+    p.frame = 'T2'
+    // up off its feet
+    if (!e.dead && e.st === 'grabbed') e.z = Math.min(18, (e.z || 0) + dt * 80)
+    if (p.t < 0.3) return
+    g.hit = true
+    p.frame = 'T3'
+    if (e.dead || e.st !== 'grabbed') return
+    e.z = 0
+    const dir = p.dir
+    w.hit(e, {
+      dmg: 40 * (STAGE_SCALE[w.stage]?.hp ?? 1),
+      kind: 'throw',
+      dir,
+      hs: 12,
+      breaks: true,
+      noHooks: true,
+      spark: '#ffcf3f',
+    })
+    w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, 'SLAM!', '#ffcf3f', { big: true })
+    w.addFx({ type: 'ring', x: e.x, y: e.y, z: 0, life: 0.4, color: '#ffcf3f', r: 54, flat: true })
+    for (let i = -1; i <= 1; i++) w.addFx({ type: 'dust', x: e.x + i * 22, y: e.y, life: 0.45 })
+    w.kick(dir, 9, 12)
+    w.shake = Math.max(w.shake, 10)
+    w.sfx('stomp')
+    w.sfx('heavy')
+    if (!e.dead && e.st === 'grabbed') bossFree(w, e)
+    return
+  }
+  p.frame = 'T3'
+  if (p.t > 0.62) {
+    p.bslam = null
+    p.st = 'idle'
+    p.inv = Math.max(p.inv, 0.4)
+  }
+}
+// TAEJIN's WISP DASH: three cuts through the lane (there, back, there again), each a fresh pass
+// through everyone it crosses, untouchable throughout; cyan after-images draw the cut
+const WISP = { start: 0.12, cut: 0.1, gap: 0.07, dist: 132, end: 0.18 }
+function updateWisp(w, p, dt) {
+  const k = p.wisp
+  const per = WISP.cut + WISP.gap
+  const t = p.t - WISP.start
+  p.vx = 0
+  if (t < 0) {
+    p.frame = 4
+    return
+  }
+  const i = Math.floor(t / per)
+  if (i >= k.n) {
+    p.frame = 7
+    if (t > k.n * per + WISP.end) {
+      p.wisp = null
+      p.st = 'idle'
+      p.inv = Math.max(p.inv, w.b.has.has('iron_special') ? 2 : 0.3)
+    }
+    return
+  }
+  const d = k.dir * (i % 2 ? -1 : 1)
+  if (i !== k.i) {
+    k.i = i
+    k.hits = new Set()
+    p.dir = d
+    w.sfx('wisp', { gap: 0 })
+    w.addFx({ type: 'ring', x: p.x, y: p.y, z: 0, life: 0.2, color: '#5ef0ff', r: 16, flat: true })
+  }
+  if (t - i * per >= WISP.cut) {
+    p.frame = 7
+    return
+  }
+  p.frame = 6
+  p.vx = (d * WISP.dist) / WISP.cut
+  w.addFx({ type: 'after', x: p.x, y: p.y, z: 0, frame: p.sheet + ':6', dir: d, life: 0.24, color: '#5ef0ff' })
+  procs.tigerStep(w, { t: p.t, x: p.x, y: p.y })
+  for (const e of w.enemies) {
+    if (!w.targetable(e) || k.hits.has(e)) continue
+    if (Math.abs(e.x - p.x) < bodyW(e) + 22 && Math.abs(e.y - p.y) < 20 && (e.z || 0) < 60) {
+      k.hits.add(e)
+      procs.wispHit(w, p, e, i, k.n)
+    }
+  }
+  for (const s of w.shots)
+    if (s.owner !== 'p' && Math.abs(s.x - p.x) < 26 && Math.abs(s.y - p.y) < 20) s.gone = true
 }

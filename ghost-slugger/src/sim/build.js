@@ -128,6 +128,16 @@ export function computeBuild(run) {
   }
   ch.apply?.(s)
   if (h('gloves')) s.flyMul *= 1.3
+  // BOSS TREASURES: the rule they take away stays away, whatever else would give it back
+  if (h('cork')) {
+    s.chargeSpeed *= 2
+    s.sweetWin = 0
+  }
+  if (h('blade')) s.healMul *= 0.5 // its +40% is read per hit (procs.dmgMul)
+  if (h('sandals')) {
+    s.dodges += 2
+    s.perfectWin = 0
+  }
   s.dodgeRefill *= s.dodgeRefillMul
   s.maxHp -= run.maxHpPenalty || 0
   s.maxHp = Math.max(30, Math.round(s.maxHp))

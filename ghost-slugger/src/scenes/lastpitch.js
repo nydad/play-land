@@ -42,8 +42,7 @@ export class LastPitch {
     const swing=inp.pressed.a || inp.pressed.ok || inp.pointer
     if(this.hit){
       this.hit++
-      if(this.hit===43) game.sfx('burst')
-      if(this.hit===60) ending(game,this.run)
+      if(this.hit===32) ending(game,this.run)
       return
     }
     if(this.t<0 && !this.misses && this.f>24 && swing) this.t=-1
@@ -139,13 +138,6 @@ export class LastPitch {
         }
       }
       baseball(x,y,f)
-      if(hit>=42) {
-        g.ring(mx,my,30+(hit-42)*4,30+(hit-42)*4,C.gold,3)
-        for(const d of [-1,1]) for(const a of [-1,1]) {
-          g.line(mx,my,mx+10*d,my+13*a,C.cream,3)
-          g.line(mx+10*d,my+13*a,mx+26*d,my+18*a,C.cream,2)
-        }
-      }
     }
     ink(0,0,W,25)
     ink(0,230,W,H-230)

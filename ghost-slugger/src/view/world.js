@@ -1,10 +1,11 @@
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
 import * as g from '../core/gfx.js'
-import { W, H, VW, ZOOM, clamp } from '../core/util.js'
+import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
 import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
 import { coin } from './coin.js'
 import { toad, card } from './treasure.js'
+import { toastPlate } from './hud.js'
 
 const INK = '#05040e'
 const r = Math.random
@@ -19,10 +20,15 @@ export function drawWorld(w, o = {}) {
   g.shift(sx, sy)
   g.camera(w.cam)
   drawWorld.cam = w.cam
-  if (!g.plate(w.plate || w.room.plate)) g.rect(0, 0, W, H, '#140c26')
+  // LAST CAR: the cars end to end, each plate at its own offset (the view spans one or two)
+  if (w.room.cars)
+    w.room.cars.forEach((car, i) => {
+      if (i * W < w.cam.x + VW + 8 && (i + 1) * W > w.cam.x - 8) g.plate(car, i * W * ZOOM)
+    })
+  else if (!g.plate(w.plate || w.room.plate)) g.rect(0, 0, W, H, '#140c26')
   // a soft dark band where the floor meets the back so sprites read
   g.alpha(0.18)
-  g.rect(0, w.floor[0] - 8, W, 4, INK)
+  g.rect(0, w.floor[0] - 8, w.strip ? w.strip.len : W, 4, INK)
   g.alpha(1)
   if (w.slow > 0) {
     g.alpha(0.22)
@@ -39,7 +45,7 @@ export function drawWorld(w, o = {}) {
       shadow(e.x, e.y, (e.def.w + 6) * (e.scale || 1), e.z)
   }
   const p = w.player
-  if (p.st !== 'out') shadow(p.x, p.y, 13, p.z, true)
+  if (p.st !== 'out') shadow(meX(w, p), p.y, 13, p.z, true)
   for (const k of w.pickups) shadow(k.x, k.y, 5, k.z)
   for (const it of w.items) shadow(it.x, it.y, it.kind === 'manhole' ? 12 : 6, it.z)
   // telegraphs sit on top of the floor and the shadows, under every body
@@ -58,7 +64,9 @@ export function drawWorld(w, o = {}) {
   }
   for (const k of w.pickups) list.push([k.y - 0.5, () => drawPickup(w, k)])
   for (const it of w.items) list.push([it.y - 0.4, () => drawItem(w, it)])
-  for (const e of w.enemies) list.push([e.y, () => drawEnemy(w, e), e])
+  // a body in front of her that is flashing white from a hit goes behind her for those frames, so
+  // the flat flash never stands in for her
+  for (const e of w.enemies) list.push([flashOver(w, e, p) ? p.y : e.y, () => drawEnemy(w, e), e])
   for (const h of w.hazards)
     if (h.kind === 'tiger' || h.kind === 'decoy' || h.kind === 'scrap')
       // the SPECIAL tiger runs behind every body on the floor, so the hits it lands stay in view
@@ -71,13 +79,14 @@ export function drawWorld(w, o = {}) {
   list.sort((a, b) => a[0] - b[0])
   for (const [, fn] of list) fn()
   seeThrough(w, p, list)
+  drawStrikeMarks(w)
   drawFx(w)
   drawWind(w)
   if (w.mod === 'blackout') drawBlackout(w)
   g.camera(null)
   ctx.restore()
   g.shift(0, 0)
-  drawNums(w, drawPops(w))
+  drawNums(w, drawPops(w,o.paused),o.paused)
   drawOffscreen(w)
   drawGo(w)
   if (w.trans) {
@@ -85,15 +94,17 @@ export function drawWorld(w, o = {}) {
     g.ditherFade(t < 0.3 ? t / 0.3 : Math.max(0, 1 - (t - 0.3) / 0.32))
   }
   if (w.flash > 0 && w.flashColor === '#ff3040') {
-    // getting hit reddens the edges of the screen, not the fight in the middle
+    // getting hit reddens the edges of the screen, not the fight in the middle; over her own box
+    // it thins out, so a hit that pins her to a wall never paints her over
     const a = Math.min(0.7, w.flash * 1.2)
+    const me = meScreen(w, p)
     for (let i = 0; i < 6; i++) {
-      g.alpha(a * (1 - i / 6))
+      const al = a * (1 - i / 6)
       const d = i * 5
-      g.rect(0, d, W, 5, w.flashColor)
-      g.rect(0, H - d - 5, W, 5, w.flashColor)
-      g.rect(d, 0, 5, H, w.flashColor)
-      g.rect(W - d - 5, 0, 5, H, w.flashColor)
+      edgeBand(0, d, W, 5, al, me)
+      edgeBand(0, H - d - 5, W, 5, al, me)
+      edgeBand(d, 0, 5, H, al, me)
+      edgeBand(W - d - 5, 0, 5, H, al, me)
     }
     g.alpha(1)
   } else if (w.flash > 0) {
@@ -105,8 +116,10 @@ export function drawWorld(w, o = {}) {
 
 // GO and a fat arrow on the right while the way on is open.
 function drawGo(w) {
-  if (w.phase !== 'go' || w.trans || w.phaseT < 0.4) return
-  if ((w.phaseT - 0.4) % 0.6 > 0.42) return
+  // LAST CAR shows it for a moment when the train starts to roll (sim/mods.js)
+  const roll = w.strip?.cue > 0
+  if (!roll && (w.phase !== 'go' || w.trans || w.phaseT < 0.4)) return
+  if ((roll ? w.time : w.phaseT - 0.4) % 0.6 > 0.42) return
   const x = W - 96,
     y = 104
   g.text('GO', x, y - 14, { f: 'l', s: 2, c: '#ffcf3f', ol: INK })
@@ -154,7 +167,8 @@ function decorFor(w) {
   let s = (w.room.seed ^ 0x5bd1e995) >>> 0
   const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296
   const [top, bot] = w.floor
-  const at = () => ({ x: 8 + rnd() * (W - 16), y: top + 6 + rnd() * (bot - top - 8) })
+  const len = w.strip ? w.strip.len : W
+  const at = () => ({ x: 8 + rnd() * (len - 16), y: top + 6 + rnd() * (bot - top - 8) })
   d = []
   const st = w.room.stage
   const n = (k) => Math.round(k * (0.7 + rnd() * 0.6))
@@ -166,7 +180,8 @@ function decorFor(w) {
     for (let i = 0; i < n(8); i++) d.push({ k: 'ticket', ...at(), r: rnd() })
     for (let i = 0; i < n(5); i++) d.push({ k: 'token', ...at() })
   } else if (st === 2) {
-    d.push({ k: 'tactile', y: top + 3 })
+    // the platform's warning strip; a train car has none
+    if (!w.strip) d.push({ k: 'tactile', y: top + 3 })
     for (let i = 0; i < n(4); i++) d.push({ k: 'paper', ...at(), r: rnd() })
   } else if (st === 3) {
     for (let i = 0; i < n(26); i++) d.push({ k: 'petal', ...at(), r: rnd() })
@@ -254,7 +269,46 @@ function shadow(x, y, rx, z = 0, me = false) {
   if (me) g.ring(x, y + 1, rx * k + 1, 4 * k + 1, 'rgba(255,246,224,0.3)')
 }
 
+// A band of the hurt vignette, in screen pixels, at a fifth of its strength where it crosses `me`.
+function edgeBand(x, y, bw, bh, al, me) {
+  const ix0 = me ? Math.max(x, me.x0) : 0,
+    ix1 = me ? Math.min(x + bw, me.x1) : 0,
+    iy0 = me ? Math.max(y, me.y0) : 0,
+    iy1 = me ? Math.min(y + bh, me.y1) : 0
+  g.alpha(al)
+  if (!me || ix0 >= ix1 || iy0 >= iy1) return g.rect(x, y, bw, bh, '#ff3040')
+  // the band round the crossing, then the crossing itself
+  g.rect(x, y, bw, iy0 - y, '#ff3040')
+  g.rect(x, iy1, bw, y + bh - iy1, '#ff3040')
+  g.rect(x, iy0, ix0 - x, iy1 - iy0, '#ff3040')
+  g.rect(ix1, iy0, x + bw - ix1, iy1 - iy0, '#ff3040')
+  g.alpha(al * 0.2)
+  g.rect(ix0, iy0, ix1 - ix0, iy1 - iy0, '#ff3040')
+}
+// her sprite's box on the screen, a little padded
+function meScreen(w, p) {
+  if (p.st === 'out') return null
+  const b = sprBox(playerKey(p), meX(w, p), p.y - p.z, p.dir < 0)
+  if (!b) return null
+  return { x0: scrX(w, b.x0) - 3, x1: scrX(w, b.x1) + 3, y0: scrY(w, b.y0) - 3, y1: scrY(w, b.y1) + 6 }
+}
+
 // ---------------- actors ----------------
+// Where she is drawn: her feet, held far enough in from the view's edges that the whole sprite
+// shows (the walls let her feet within 22 units of them; her sprite reaches 25-29). The sim's x
+// is untouched; this only moves the picture, by 5 units at most. GO and the walk off into the next
+// area are meant to leave the frame, so they are left alone.
+const ME_EDGE = 27
+const meX = (w, p) =>
+  w.trans || w.phase === 'go' ? p.x : clamp(p.x, w.cam.x + ME_EDGE, w.cam.x + VW - ME_EDGE)
+// a body in front of her, close and flashing from a hit this frame or the last
+const flashOver = (w, e, p) =>
+  e.y > p.y &&
+  e.flash > 0 &&
+  w.frames - (e.flashF ?? -9) < 2 &&
+  Math.abs(e.x - p.x) < bodyW(e) + 24 &&
+  e.y - p.y < 30 &&
+  p.st !== 'out'
 const playerKey = (p) =>
   typeof p.frame === 'string' ? 'throws:' + (p.throwBase + +p.frame.slice(1)) : p.sheet + ':' + p.frame
 // A sprite's box in world units (feet pivot, flip and scale applied).
@@ -273,7 +327,7 @@ const OUTLINE = { danbi: '#fff6e0', taejin: '#5ef0ff' }
 function seeThrough(w, p, list) {
   if (p.st === 'out' || p.st === 'dead') return
   const key = playerKey(p)
-  const me = sprBox(key, p.x, p.y - p.z, p.dir < 0)
+  const me = sprBox(key, meX(w, p), p.y - p.z, p.dir < 0)
   if (!me) return
   const area = (me.x1 - me.x0) * (me.y1 - me.y0)
   let hid = 0
@@ -289,12 +343,12 @@ function seeThrough(w, p, list) {
     if (k.gim && k.y > p.y + 0.1 && Math.abs(k.x - p.x) < 14 && k.y - p.y < 40 && k.kind === 'cabinet')
       hid = area
   if (hid < area * 0.3) return
-  g.sprOutline(key, p.x, p.y - p.z, OUTLINE[w.run.char] || OUTLINE.danbi, { flip: p.dir < 0 })
+  g.sprOutline(key, meX(w, p), p.y - p.z, OUTLINE[w.run.char] || OUTLINE.danbi, { flip: p.dir < 0 })
 }
 function drawPlayer(w, p) {
   if (p.st === 'out') return
   const key = playerKey(p)
-  const x = p.x,
+  const x = meX(w, p),
     y = p.y - p.z
   // the 2P colour bought in DOJO, if she wears one
   const pal = paletteOf(w.run.char, w.run.color)
@@ -322,7 +376,8 @@ function drawPlayer(w, p) {
   g.sprHue(key, x, y, pal, {
     flip: p.dir < 0,
     alpha: blink ? 0.35 : 1,
-    flash: p.st === 'special' ? 0.5 : 0,
+    // the tiger is called in a cyan flare; the WISP DASH leaves him readable among his after-images
+    flash: p.st === 'special' ? (p.wisp ? 0.15 : 0.5) : 0,
     flashColor: '#5ef0ff',
   })
   if (a?.kind === 'item') {
@@ -331,6 +386,9 @@ function drawPlayer(w, p) {
       // tossed up in front of her, coming down into the swing
       const k = f / a.start
       itemPix(p.held.kind, x + p.dir * (10 + k * 8), y - 44 - Math.sin(k * Math.PI) * 26)
+    } else if (a.toss && f < a.start && p.held) {
+      // low in the front hand as she crouches; a firecracker is lit by then
+      itemPix(p.held.kind, x + p.dir * 10, y - 20, { t: w.time, lit: p.held.kind === 'cracker' && f > 3 })
     }
   } else if (p.held && p.st !== 'knock' && p.st !== 'down') {
     // carried at the hip
@@ -352,6 +410,12 @@ const IPAL = {
   i: '#3a4050',
   m: '#6a7486',
   l: '#9aa6b8',
+  p: '#ff7a7a',
+  f: '#cfc2ac', // a fuse's tip: sparks while lit (itemIcon)
+  G: '#3fae6a',
+  H: '#a8f0c8',
+  k: '#1f6a40',
+  b: '#3a6ad8',
 }
 const IART = {
   ball: [
@@ -378,7 +442,42 @@ const IART = {
     'xdgdddgdddx',
     '.xxxxxxxxx.',
   ],
+  // a fat red paper tube, gold bands, a twine fuse
+  cracker: [
+    '.....f.',
+    '....s..',
+    '...s...',
+    '.xxsxx.',
+    'xprrrrx',
+    'xyyyyyx',
+    'xprrrrx',
+    'xpwwrrx',
+    'xprrrrx',
+    'xyyyyyx',
+    'xprrrrx',
+    '.xxxxx.',
+  ],
+  // a green glass bottle, foil cap, white label
+  soju: [
+    '..xx..',
+    '.xllx.',
+    '.xGGx.',
+    '.xGHx.',
+    '.xGGx.',
+    'xGGGHx',
+    'xGGGHx',
+    'xwwwwx',
+    'xwbbwx',
+    'xwwwwx',
+    'xGGGHx',
+    'xkGGHx',
+    'xkGGGx',
+    '.xxxx.',
+  ],
 }
+// the thrown bottle turns end over end: on its side and upside down, from the same rows
+IART.soju_side = IART.soju[0].split('').map((_, i) => IART.soju.map((row) => row[i]).join(''))
+IART.soju_down = [...IART.soju].reverse()
 // Big world pictures, baked once into little canvases (screen pixels, bottom centre pivot).
 const baked = {}
 function bake(key, w, h, paint) {
@@ -455,6 +554,8 @@ export function itemIcon(kind, sx, sy, o = {}) {
       let col = IPAL[c]
       // the briquette's holes flicker
       if (c === 'o' && o.t != null && Math.floor(o.t * 8 + i) % 3 === 0) col = '#ffcf3f'
+      // a lit fuse spits sparks
+      if (c === 'f' && o.lit) col = Math.floor((o.t || 0) * 24) % 2 ? '#ffffff' : '#ffcf3f'
       g.rect(ox + i, oy + j, 1, 1, col)
     }
 }
@@ -479,6 +580,15 @@ function drawItem(w, it) {
       itemPix('manhole_up', x, y + 1, { rot: it.fly.spin * 0.3 * Math.sign(it.vx || 1), ry })
       for (let i = 0; i < 3; i++)
         g.rect(x - Math.sign(it.vx) * (12 + r() * 16), y - 2 - r() * 14, 4, 1, '#c8d0e0')
+    } else if (it.kind === 'soju') {
+      // end over end: upright, on its side, upside down, on its other side
+      const q = Math.floor(it.fly.spin / 1.6) % 4
+      const k = q === 0 ? 'soju' : q === 2 ? 'soju_down' : 'soju_side'
+      itemPix(k, x, y + (q % 2 ? 0 : 6), { flip: q === 3 })
+    } else if (it.kind === 'cracker') {
+      itemPix('cracker', x, y + 4, { t: w.time, lit: true })
+      for (let i = 0; i < 2; i++)
+        g.rect(x - Math.sign(it.vx) * (5 + r() * 9), y - 3 - r() * 6, 1, 1, r() < 0.5 ? '#ffffff' : '#ffcf3f')
     } else {
       itemPix('coal', x, y + 2, { t: w.time })
       for (let i = 0; i < 2; i++)
@@ -493,8 +603,13 @@ function drawItem(w, it) {
     return
   }
   const bob = it.z > 0 ? 0 : Math.round(Math.sin(w.time * 4 + it.x) * 1)
-  itemPix(it.kind, x, y + 1 + (it.kind === 'manhole' ? 2 : 0), { t: w.time })
+  itemPix(it.kind, x, y + 1 + (it.kind === 'manhole' ? 2 : 0), { t: w.time, lit: it.lit != null })
   if (it.kind === 'coal' && r() < 0.3) g.rect(x + (r() - 0.5) * 6, y - 8 - r() * 8, 1, 1, '#ff8a3d')
+  if (it.lit != null) {
+    // the last of the fuse: a ring pulsing round it says stand clear
+    if (it.lit < 0.45 && Math.floor(w.time * 16) % 2) g.ring(x, y - 1, 10, 4, '#ffcf3f')
+    return
+  }
   // a small arrow over anything you can pick up; gold when ATTACK would take it
   if (it.z <= 0 && it.t > 0.3) {
     const p = w.player
@@ -650,14 +765,16 @@ function drawProp(k) {
     g.box(x - 11, y - 17, 22, 18, INK)
     return
   }
-  // an oil drum; batted, it tumbles end over end
-  if (k.fly && Math.floor(Math.abs(k.spin || 0)) % 2) {
+  // an oil drum; batted, it tumbles end over end; one rolling into a boss arena is on its side
+  if (k.rollIn || (k.fly && Math.floor(Math.abs(k.spin || 0)) % 2)) {
     g.rect(x - 10, y - 16, 20, 14, '#a82a2a')
     g.rect(x - 10, y - 16, 20, 3, '#6e1a1e')
-    g.rect(x - 10, y - 10, 20, 2, '#e0524a')
+    // rolling, the shine travels round the barrel
+    const roll = k.rollIn ? (Math.floor(Math.abs(k.spin) * 2) % 3) * 3 - 3 : 0
+    g.rect(x - 10, y - 10 + roll, 20, 2, '#e0524a')
     g.rect(x - 5, y - 16, 2, 14, '#5a1418')
     g.rect(x + 3, y - 16, 2, 14, '#5a1418')
-    g.ellipse(x + 10 * Math.sign(k.fly.vx), y - 9, 2, 7, '#c43a34')
+    g.ellipse(x + 10 * Math.sign((k.fly || k.rollIn).vx), y - 9, 2, 7, '#c43a34')
     g.box(x - 11, y - 17, 22, 16, INK)
     return
   }
@@ -787,9 +904,16 @@ function drawGroundHazards(w) {
         break
       }
       case 'shock':
+        // a boss's ground wave sits in the red ring every floor warning has, so it never reads as
+        // the player's own fire on the floor (which has none)
         for (const d of h.dirs) {
           const fx = h.x + d * h.r
           if (fx < -10 || fx > W + 10) continue
+          g.alpha(0.45)
+          g.ellipse(fx, h.y, 11, 4, DANGER)
+          g.alpha(1)
+          g.oval(fx, h.y + 0.7, 11, 4, INK)
+          g.oval(fx, h.y, 11, 4, EDGE)
           g.rect(fx - 3, h.y - 10, 6, 10, '#ffd0a0')
           g.rect(fx - 1, h.y - 16, 2, 16, '#ffffff')
           g.ellipse(fx, h.y, 9, 4, DANGER)
@@ -820,10 +944,10 @@ function drawGroundHazards(w) {
       }
       case 'flame': {
         const k = 1 - h.t / h.life
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < (h.licks || 3); i++) {
           const fx = h.x + (r() - 0.5) * h.r * 1.6
           const hgt = 4 + r() * 10 * k
-          g.rect(fx, h.y - hgt, 2, hgt, r() < 0.5 ? h.color : '#ffcf3f')
+          g.rect(fx, h.y - hgt, 2, hgt, r() < 0.5 ? h.color : h.tip || '#ffcf3f')
         }
         g.alpha(0.3 * k)
         g.ellipse(h.x, h.y, h.r, 3, h.color)
@@ -1006,6 +1130,23 @@ function drawBolt(w, h) {
   }
   g.ellipse(h.x, h.y, h.r * 1.1, h.r * 0.45, '#dff4ff')
   g.alpha(1)
+}
+// A mark for something coming down from above (the S5 strike, a pillar) shows over the bodies
+// too: its edge at half strength and a thin column of falling dashes from the top of the view, so
+// a crowd standing on the mark never hides it. The red floor spot stays under them.
+function drawStrikeMarks(w) {
+  for (const h of w.hazards) {
+    if (h.kind !== 'pillar' || h.fired) continue
+    const k = clamp(h.t / h.warn, 0, 1)
+    const c = k > 0.75 && Math.floor(w.time * 20) % 2 ? HOT : EDGE
+    g.alpha(0.5)
+    g.oval(h.x, h.y, h.r, h.r * 0.4, c)
+    g.alpha(0.3 + 0.35 * k)
+    const step = 10
+    const off = Math.floor(w.time * 90) % step
+    for (let y = w.cam.y - step + off; y < h.y - h.r * 0.4 - 4; y += step) g.rect(h.x - 1, y, 2, 6, c)
+    g.alpha(1)
+  }
 }
 // S4: the gust. Petals stream across before and during it; arrows on the upwind side warn.
 const PETALS = Array.from({ length: 48 }, (_, i) => ({
@@ -1395,8 +1536,8 @@ const scrY = (w, y) => Math.round((y - w.cam.y) * ZOOM)
 // the newest keeps its place, an older one that would touch it steps up a line, and past five on
 // screen the plain ones wait (a crit always shows).
 const NUM_MAX = 5
-function drawNums(w, words) {
-  const blocked = [...noGo(w), ...words]
+function drawNums(w, words, paused) {
+  const blocked = [...noGo(w,paused), ...words]
   const list = w.fx.filter((f) => f.type === 'num' && f.t < f.life)
   list.sort((a, b) => a.t - b.t || (b.crit ? 1 : 0) - (a.crit ? 1 : 0))
   const placed = []
@@ -1432,12 +1573,14 @@ function drawNums(w, words) {
 // the least important first. Words said at the player stay by her; with no headroom over her
 // (the back of the floor) they sit beside her head instead.
 const POP_RISE = 10 // screen px over a word's life, eased out
-function noGo(w) {
+function noGo(w, paused) {
   const no = [{ x0: -99, x1: W + 99, y0: -99, y1: 32 }]
-  if (w.toastBox) no.push(w.toastBox)
+  // the FEAT plate's box for this frame, from the numbers the HUD draws it with
+  const toast = toastPlate(w, w.run, paused)
+  if (toast) no.push(toast.box)
+  if (w.bannerBox && w.banner) no.push(w.bannerBox)
   if (w.phase==='go' && w.phaseT>=0.4) no.push({x0:W-100,x1:W,y0:86,y1:123})
   if (w.tipBox) no.push(w.tipBox)
-  if (w.banner) no.push({ x0: 0, x1: W, y0: 92, y1: w.banner.sub ? 136 : 124 })
   if (w.mod && w.phase !== 'clear') no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: 58 })
   if (w.room.timer && w.phase === 'fight')
     no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: w.cage ? 84 : 76 })
@@ -1446,11 +1589,11 @@ function noGo(w) {
 }
 // 3px between neighbours side by side, 1px between lines
 const hits = (a, b) => a.x0 < b.x1 + 3 && a.x1 > b.x0 - 3 && a.y0 < b.y1 + 1 && a.y1 > b.y0 - 1
-function drawPops(w) {
+function drawPops(w, paused) {
   const list = w.fx.filter((f) => f.type === 'text' && f.t < f.life)
   if (!list.length) return []
   const p = w.player
-  const no = noGo(w)
+  const no = noGo(w, paused)
   const placed = []
   const clear = (b) => !no.some((n) => hits(b, n)) && !placed.some((q) => hits(b, q)) && b.y1 < H - 2
   // newest first: it keeps its spot; the important ones before the rest when two are born together
@@ -1628,9 +1771,26 @@ function drawTarget(w, t) {
   const x = Math.round(t.x),
     y = Math.round(t.y)
   if (!t.up) {
-    g.rect(x - 8, y - 2, 16, 3, '#c8c0e0')
-    g.rect(x - 4, y - 2, 8, 3, '#ff4a5a')
-    g.box(x - 9, y - 3, 18, 5, INK)
+    // knocked over backward: the post swings down in a few frames and the sign lands flat on the
+    // floor behind its foot, a squashed bullseye; a few splinters jump off the foot as it goes
+    const k = Math.min(1, t.t / 0.16)
+    const a = (k * Math.PI) / 2
+    const tx = x + Math.sin(a) * 22,
+      ty = y - Math.cos(a) * 44 - Math.sin(a) * 9
+    const ry = Math.round(7 - 4 * k)
+    g.ellipse(tx, y - Math.sin(a) * 9 + 1, 9, 3, 'rgba(5,4,14,0.45)')
+    g.ellipse(x, y + 1, 4, 2, 'rgba(5,4,14,0.5)')
+    g.line(x, y, tx, ty + ry, '#6a4220', 2)
+    g.rect(x - 2, y - 3, 4, 3, '#4a2c14')
+    g.ellipse(tx, ty, 8, ry + 1, INK)
+    g.ellipse(tx, ty, 7, ry, '#fff6e0')
+    g.ellipse(tx, ty, 5, Math.max(1, ry - 1), '#ff4a5a')
+    g.ellipse(tx, ty, 3, Math.max(1, ry - 2), '#fff6e0')
+    if (t.t < 0.3)
+      for (let i = 0; i < 3; i++) {
+        const q = t.t / 0.3
+        g.rect(x - 4 + i * 4 + q * (i - 1) * 6, y - 4 - Math.sin(q * Math.PI) * (6 + i * 3), 2, 1, '#c8955a')
+      }
     return
   }
   // rising back up after a SWEEP

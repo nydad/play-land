@@ -1,5 +1,5 @@
 // Regular enemies: shared states plus one small brain per type.
-import { clamp, approach, W, VW, bodyW, bodyH } from '../core/util.js'
+import { clamp, approach, VW, bodyW, bodyH } from '../core/util.js'
 import { ENEMIES, STAGE_SCALE, AFFIXES } from '../data/enemies.js'
 import { GRAV } from './world.js'
 import { updateBoss, bossInit } from './boss.js'
@@ -91,8 +91,8 @@ export const visW = (e) => (VIS[e.def.ai] ?? VIS[e.type] ?? (e.def.w || 10) * 3.
 // A boss arena is one locked screen; a lieutenant keeps to the room walls (the view scrolls).
 export function bigBounds(w, e) {
   const v = visW(e)
-  const e0 = w.arena ? w.cam.x : 0,
-    e1 = w.arena ? w.cam.x + VW : W
+  const e0 = w.arena ? w.cam.x : w.roomL,
+    e1 = w.arena ? w.cam.x + VW : w.roomR
   const lo = Math.max(w.left, e0 + v),
     hi = Math.min(w.right, e1 - v)
   return [lo, Math.max(lo, hi)]
@@ -241,8 +241,9 @@ export function updateEnemy(w, e, dt) {
       }
       break
     case 'grabbed':
-      // held doubled over; whirled round in a giant swing, laid out flat
-      e.frame = e.swung ? e.def.hit[2] : e.def.hit[1]
+      // held doubled over; whirled round in a giant swing, laid out flat; a boss (no hit poses)
+      // keeps the stance it reeled in
+      if (e.def.hit) e.frame = e.swung ? e.def.hit[2] : e.def.hit[1]
       e.vx = 0
       e.vy = 0
       return
@@ -272,7 +273,8 @@ function move(w, e, dt) {
         w.run.tick('splat', 'wallball')
         if (!e.dead)
           w.hit(e, {
-            dmg: 8 + speed * 0.02,
+            // the splat is a collision like any other: FOLLOW THROUGH and WORK GLOVES' flyMul
+            dmg: (8 + speed * 0.02) * w.b.flyMul,
             kind: 'fly',
             proc: true,
             juice: true,
@@ -602,13 +604,16 @@ function brain(w, e, dt) {
       if (dx < e.def.atk.range + 4 && aligned(e, p, 5) && w.takeToken(e, 'melee'))
         return startTell(w, e, 'melee', e.def.atk.tell)
     }
-    const want = e.token ? e.def.atk.range - 2 : 110 + e.hoverOff
+    // A pair holding two different flank lanes could backpedal forever against a walker.
+    // Once the feint has run its course, line up the bite or the long pounce.
+    const commit = e.token || (e.t>1.25 && e.cd<=0 && !playerDown && w.tokens.melee<w.cap.melee)
+    const want = commit ? e.def.atk.range - 2 : 110 + e.hoverOff
     seek(
       w,
       e,
       clamp(p.x + s * want, w.left + 10, w.right - 10),
-      p.y + (e.token ? 0 : e.yOff),
-      e.token ? 1 : 0.8
+      p.y + (commit ? 0 : e.yOff),
+      commit ? 1 : 0.8
     )
     face(e, p)
     return

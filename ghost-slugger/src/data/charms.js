@@ -162,7 +162,7 @@ export const CHARMS = [
     v: [25, 35, 45],
     desc: (v) => `DODGE +1회 · 거리 +${v}%`,
   },
-  // ---- SPECIAL: the white tiger (and the desperation spin) ----
+  // ---- SPECIAL: Danbi's white tiger, Taejin's WISP DASH (and the desperation spin) ----
   {
     id: 'fire_special',
     school: 'fire',
@@ -170,7 +170,7 @@ export const CHARMS = [
     name: '불 백호',
     en: 'FIRE TIGER',
     v: [14, 20, 27],
-    desc: (v) => `백호가 지나간 길이 불탄다. 초당 ${v}`,
+    desc: (v) => `SPECIAL이 지나간 길이 불탄다. 초당 ${v}`,
     mod: '돌려치기에 HP가 들지 않는다',
   },
   {
@@ -180,7 +180,7 @@ export const CHARMS = [
     name: '벼락 백호',
     en: 'THUNDER TIGER',
     v: [22, 30, 40],
-    desc: (v) => `백호에 맞은 적마다 벼락 ${v}`,
+    desc: (v) => `SPECIAL에 맞은 적마다 벼락 ${v}`,
   },
   {
     id: 'soul_special',
@@ -189,7 +189,7 @@ export const CHARMS = [
     name: '메아리 백호',
     en: 'ECHO TIGER',
     v: [60, 80, 100],
-    desc: (v) => `백호가 돌아오며 한 번 더 (${v}%)`,
+    desc: (v) => `SPECIAL이 돌아오며 한 번 더 (${v}%)`,
   },
   {
     id: 'iron_special',
@@ -198,7 +198,7 @@ export const CHARMS = [
     name: '무쇠 백호',
     en: 'IRON TIGER',
     v: [50, 75, 100],
-    desc: (v) => `백호 피해 +${v}% · 부르고 2초 무적`,
+    desc: (v) => `SPECIAL 피해 +${v}% · 쓰고 2초 무적`,
   },
   {
     id: 'wind_special',

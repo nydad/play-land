@@ -567,3 +567,30 @@ Object.assign(SFX, {
     if (o.out) c.tone(d, t + 0.05, r * 2, 0.4, 0.06, { duty: 0.25, slide: r * 8, release: 0.05 })
   },
 })
+
+// TAEJIN's WISP DASH, the floor pickups that came later and the boss arena's rolling drum.
+Object.assign(SFX, {
+  wisp(c, t, o, d) {
+    // a cut of cold air: a thin whistle bent up over a hiss
+    c.noise(d, t, 0.14, 0.32, { filter: 'bandpass', f: 1400, fTo: 5200, q: 1.6 })
+    c.tone(d, t, 880, 0.12, 0.1, { type: 'tri', slide: 2600, vib: 14 })
+  },
+  fuse(c, t, o, d) {
+    for (let i = 0; i < 3; i++) c.noise(d, t + i * 0.05, 0.03, 0.1, { filter: 'highpass', f: 4200 })
+  },
+  bang(c, t, o, d) {
+    // a firecracker: one dry report, the paper snapping after it
+    c.noise(d, t, 0.06, 0.9, { filter: 'highpass', f: 1500 })
+    c.tone(d, t, 140, 0.18, 0.6, { type: 'sine', slide: 45 })
+    for (let i = 1; i < 4; i++) c.noise(d, t + 0.05 + i * 0.04, 0.025, 0.3 / i, { filter: 'highpass', f: 3000 })
+  },
+  glass(c, t, o, d) {
+    c.noise(d, t, 0.2, 0.45, { filter: 'highpass', f: 3800, rate: 1.5 })
+    c.tone(d, t, 3100, 0.09, 0.08, { type: 'tri', slide: 2600 })
+    c.tone(d, t + 0.03, 4200, 0.07, 0.06, { type: 'tri', slide: 3800 })
+  },
+  roll(c, t, o, d) {
+    // an empty drum rolling in: hollow knocks
+    for (let i = 0; i < 4; i++) c.tone(d, t + i * 0.09, 120 - i * 6, 0.07, 0.22 - i * 0.04, { type: 'tri', slide: 80 })
+  },
+})

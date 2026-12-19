@@ -12,14 +12,16 @@ import { syncFeats } from '../save.js'
 const RANK_C = { S: C.gold, A: C.cyan, B: C.cream, C: C.dim }
 
 export class Reward {
-  // kind: fight (school), elite (charm then treasure), boss (treasure then heal)
+  // kind: fight (school), elite (charm then treasure), boss (treasure then heal), secret (the gold
+  // '?': an EPIC charm, then a treasure)
   constructor(run, o) {
     this.run = run
     this.kind = o.kind
     this.school = o.school
     this.step = o.kind === 'boss' ? 'relic' : 'charm'
     // every other ELITE pays a treasure as well (the map says which); the count is kept on the run
-    this.treasure = o.kind === 'boss' || (o.kind === 'elite' && run.eliteWins % 2 === 1)
+    this.treasure =
+      o.kind === 'boss' || o.kind === 'secret' || (o.kind === 'elite' && run.eliteWins % 2 === 1)
     this.t = 0
     this.sel = 1
     this.rects = []
@@ -38,13 +40,14 @@ export class Reward {
     const run = this.run
     this.dry = false
     if (this.step === 'relic') {
-      this.cards = run.relicOffers(3)
+      this.cards = run.relicOffers(3, { boss: this.kind === 'boss' })
       // every treasure taken: a richer charm deal in its place, not pocket money
       if (!this.cards.length) {
         this.dry = true
         this.cards = run.offers(null, 25)
       }
-    } else {
+    } else if (this.kind === 'secret') this.cards = run.secretOffers()
+    else {
       // a room that came with a modifier deals a little richer
       const mod = this.kind === 'fight' && run.map?.nodes[run.pos]?.mod && run.modPaid ? 12 : 0
       this.cards = run.offers(this.kind === 'elite' ? null : this.school, this.kind === 'elite' ? 18 : mod)
@@ -90,7 +93,7 @@ export class Reward {
     const card = this.cards[this.sel]
     this.run.take(card)
     game.sfx(card.type === 'duo' || card.type === 'relic' ? 'power' : 'select')
-    if (this.kind === 'elite' && this.step === 'charm' && this.treasure) {
+    if ((this.kind === 'elite' || this.kind === 'secret') && this.step === 'charm' && this.treasure) {
       this.step = 'relic'
       this.claimed = false
       this.deal()
@@ -109,7 +112,10 @@ export class Reward {
     // the heading promises only one pick, and the school stays as the coloured rule under it
     const relic = this.step === 'relic' && !this.dry
     const title = relic ? 'CHOOSE A TREASURE' : 'CHOOSE ONE'
-    heading(title, relic ? null : this.school ? SCHOOLS[this.school].color : C.red)
+    heading(
+      title,
+      relic ? null : this.kind === 'secret' ? C.gold : this.school ? SCHOOLS[this.school].color : C.red
+    )
     // one line of scene, no rules: the cards say NEW, SWAP or LV UP themselves, and the SLOT rule
     // lives in HOW TO PLAY
     const sub = relic
@@ -118,11 +124,13 @@ export class Reward {
         : '현상범 주머니를 털었다.'
       : this.dry
         ? '보물은 다 가졌다. 대신 부적.'
-        : this.kind === 'elite'
-          ? '현상금은 부적으로 받는다.'
-          : this.school
-            ? SCHOOLS[this.school].kr + ' 칸 몫이다.'
-            : ''
+        : this.kind === 'secret'
+          ? '현상범 둘 몫. 새 부적은 EPIC이다.'
+          : this.kind === 'elite'
+            ? '현상금은 부적으로 받는다.'
+            : this.school
+              ? SCHOOLS[this.school].kr + ' 칸 몫이다.'
+              : ''
     const lost = run.lostDuos(this.cards[this.sel])
     const line = lost.length ? '교체하면 사라집니다  ·  ' + lost.map(d => d.name).join(' / ') : sub
     g.text(line, W / 2, 34, { f: 'm', c: lost.length ? C.red : C.dim, align: 'center' })

@@ -80,9 +80,17 @@ export function roomCleared(game, fight) {
       run.unlockedNow = 'taejin'
     }
     game.persist()
-    return game.go(new StageClear(run, fight.w))
+    const clear = new StageClear(run, fight.w)
+    // the boss's time, and whether the next map hides the gold '?' (run.bossCleared)
+    run.bossCleared(fight.w)
+    return game.go(clear)
   }
   if (node.kind === 'bonus') return toMap(game, run)
+  if (node.secret) {
+    game.save.totals.secrets = (game.save.totals.secrets || 0) + 1
+    game.persist()
+    return game.go(new Reward(run, { kind: 'secret' }))
+  }
   if (node.kind === 'elite') run.eliteWins = (run.eliteWins || 0) + 1
   game.go(new Reward(run, { kind: node.kind, school: node.school }))
 }
@@ -137,7 +145,7 @@ export function gameOver(game, run) {
 }
 export function ending(game, run) {
   finalize(game, run, true)
-  game.go(new Ending(run))
+  game.go(new Ending(run),{cut:!!run.lastPitch})
 }
 export function afterGameOver(game, run) {
   if (!run.daily && rankOf(game.save, run.best) >= 0 && run.best > 0) return game.go(new NameEntry(run))

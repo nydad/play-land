@@ -1,6 +1,7 @@
 // Arcade scoring that is worth chasing: the combo bank, score treasures and the room RANK.
 //   bank      a combo of 5+ is worth hits² × 4 (cap 20,000), paid when the chain runs out and
-//             lost if you are hit first; the HUD shows it under HITS
+//             lost if you are hit first; the HUD shows it under HITS. Past the cap each hit adds
+//             400 more that goes to SCORE only, so a god run keeps climbing without more EXTENDs
 //   treasure  GOLD TOAD 5,000; BASEBALL CARD #1-#5 2,000 each, all five in one credit FULL SET
 //   rank      every FIGHT/ELITE clear is graded on time against the room's par, damage taken
 //             and style (DOUBLE+, JUST DODGE, JUST HIT, HOME RUN)
@@ -8,8 +9,15 @@ import { clamp } from '../core/util.js'
 import { STAGES } from '../data/stages.js'
 
 export const BANK_MIN = 5
+export const BANK_CAP = 20000
+const BANK_CAP_HITS = Math.floor(Math.sqrt(BANK_CAP / 4)) // 70: the last chain under the cap
+export const BANK_OVER = 400
 export function comboBank(combo) {
-  return combo >= BANK_MIN ? Math.min(20000, combo * combo * 4) : 0
+  return combo >= BANK_MIN ? Math.min(BANK_CAP, combo * combo * 4) + bankOver(combo) : 0
+}
+// the part of a bank past the cap: paid with addScore(n, { ext: false })
+export function bankOver(combo) {
+  return Math.max(0, combo - BANK_CAP_HITS) * BANK_OVER
 }
 
 export const TOAD_PTS = 5000

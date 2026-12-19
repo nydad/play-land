@@ -1,5 +1,6 @@
 // Low-res pixel renderer: one 480x270 canvas scaled up with nearest-neighbour by CSS.
 import { W, H, ZOOM } from './util.js'
+import { dye, dyeArea } from '../data/palettes.js'
 import frames from '../../assets/gen/sprites.json'
 import fontMeta from '../../assets/gen/fonts.json'
 
@@ -453,7 +454,7 @@ function huedFrame(key, deg) {
   x.drawImage(img.sprites, sx, sy, w, h, 0, 0, w, h)
   const d = x.getImageData(0, 0, w, h)
   if (deg.key) {
-    dye(d.data, deg)
+    dye(d.data,w,h,deg,dyeArea(key,w))
     x.putImageData(d, 0, 0)
     return (hued[k] = c)
   }
@@ -484,49 +485,6 @@ function huedFrame(key, deg) {
   x.putImageData(d, 0, 0)
   return (hued[k] = c)
 }
-// A 2P colour: pixels whose hue sits in the band (and are saturated enough) get the hue turn and
-// the saturation/lightness scale; skin, hair, whites and the ink outline fall outside and stay.
-function dye(p, pal) {
-  const [lo, hi, smin] = pal.band
-  const turn = pal.turn || 0,
-    ks = pal.s ?? 1,
-    kl = pal.l ?? 1,
-    lift = pal.lift || 0
-  for (let i = 0; i < p.length; i += 4) {
-    if (!p[i + 3]) continue
-    const r = p[i] / 255,
-      gr = p[i + 1] / 255,
-      b = p[i + 2] / 255
-    const mx = Math.max(r, gr, b),
-      mn = Math.min(r, gr, b),
-      dd = mx - mn,
-      l = (mx + mn) / 2
-    if (!dd || l < 0.04) continue
-    const s = dd / (1 - Math.abs(2 * l - 1))
-    if (s < smin) continue
-    let h = mx === r ? ((gr - b) / dd + 6) % 6 : mx === gr ? (b - r) / dd + 2 : (r - gr) / dd + 4
-    h *= 60
-    if (lo > hi ? h < lo && h >= hi : h < lo || h >= hi) continue
-    const h2 = (h + turn + 720) % 360,
-      s2 = Math.min(1, s * ks),
-      l2 = Math.min(1, Math.max(0, l * kl + lift))
-    const C = (1 - Math.abs(2 * l2 - 1)) * s2,
-      X = C * (1 - Math.abs(((h2 / 60) % 2) - 1)),
-      m = l2 - C / 2
-    const q = (h2 / 60) | 0
-    const rgb = [
-      [C, X, 0],
-      [X, C, 0],
-      [0, C, X],
-      [0, X, C],
-      [X, 0, C],
-      [C, 0, X],
-    ][q]
-    p[i] = Math.round((rgb[0] + m) * 255)
-    p[i + 1] = Math.round((rgb[1] + m) * 255)
-    p[i + 2] = Math.round((rgb[2] + m) * 255)
-  }
-}
 // a whole picture (a face portrait) in a 2P colour, made once per picture and colour
 const huedImg = {}
 export function imageHue(name, x, y, pal) {
@@ -538,7 +496,7 @@ export function imageHue(name, x, y, pal) {
     const [c, cx] = offscreen(im.width, im.height)
     cx.drawImage(im, 0, 0)
     const d = cx.getImageData(0, 0, im.width, im.height)
-    dye(d.data, pal)
+    dye(d.data,im.width,im.height,pal,dyeArea(name,im.width))
     cx.putImageData(d, 0, 0)
     huedImg[k] = c
   }

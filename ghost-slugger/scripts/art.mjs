@@ -1208,3 +1208,5 @@ await import('./logo.mjs')
 await import('./fonts.mjs')
 await fs.writeFile(OUT + 'plates.json', JSON.stringify(Object.keys(plates)))
 console.log('done')
+// the pixel key art and the 2P colour layers are cut from these stills: bake them again
+await import('./keyart.mjs')

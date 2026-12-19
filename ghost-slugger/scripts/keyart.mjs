@@ -1,14 +1,16 @@
 // Key art on the sprites' terms: the title poster and the story and ending stills come from the
 // image tool as glossy painted illustration (soft gradients, a couple of hundred colours, airbrushed
 // light), which reads as generated next to the hard-edged sprites. This redraws each one on a whole
-// pixel grid with a small palette of its own: area-averaged down to the grid, flattened into
-// clusters, mapped to 24-48 colours with no error diffusion, stray single pixels folded into their
-// neighbours, and the darkest shapes given a solid ink edge.
+// pixel grid with a small palette of its own: flattened into clusters (thin lines kept), mapped to
+// its own 40 colours with no error diffusion, stray single pixels folded into their neighbours,
+// and the darkest shapes given a solid ink edge. It is still the generated picture underneath:
+// this takes off the gloss, it does not repaint it.
 // Input: the baked stills in assets/gen/ (art.mjs, story.mjs), so every fix made there carries over.
-// Output: assets/gen/kx_<name>.png at the same size as the still it replaces. build.mjs ships these
-// in place of the originals while its KEYART switch is on; the originals stay as they are.
-// KEYART_SHEETS=<dir> also writes original-vs-variant comparison sheets for every still.
-// Run after art.mjs or story.mjs: `node scripts/keyart.mjs`.
+// Output: assets/gen/kx_<name>.png at the same size as the still it replaces, and the ending
+// stills' 2P colour layers (<name>_jk, kx_<name>_jk). build.mjs ships kx_ in place of the originals
+// while its KEYART switch is on; the originals stay as they are.
+// KEYART_SHEETS=<dir> also writes original-vs-variant comparison sheets and 2P colour previews.
+// art.mjs and story.mjs run this at their end; `node scripts/keyart.mjs [still]` runs it alone.
 import sharp from 'sharp'
 import fs from 'node:fs/promises'
 import { bdfGlyphs, fixTalisman } from './glyphs.mjs'
@@ -22,7 +24,7 @@ const lin = (c) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) **
 const LIN = Float32Array.from({ length: 256 }, (_, i) => lin(i))
 // OKLab, with a and b stretched so small saturated accents (horns, embers, the tiger's cyan) win
 // their own palette entries instead of being averaged into the big dull areas
-const CH = +(process.env.KEYART_CH || 1.4)
+const CH = 1.4
 function lab(r, g, b) {
   r = LIN[r]
   g = LIN[g]
@@ -321,54 +323,43 @@ const TAL = [
   { box: [449, 186, 478, 216], text: '', reach: 3 },
 ]
 
-// grid: screen pixels per art pixel; colors: palette size; smooth: Kuwahara radius on the grid;
-// dither: ordered-dither strength on lightness (0 = flat); ink: drawn edges on dark shapes
-export const VARIANTS = process.env.KEYART_VARIANTS
-  ? JSON.parse(process.env.KEYART_VARIANTS)
-  : {
-      A: {
-        grid: 1,
-        colors: 40,
-        smooth: 1,
-        lines: 32,
-        ink: true,
-        label: '1x grid · 40 colours · flat · ink edge',
-      },
-      B: {
-        grid: 1,
-        colors: 24,
-        smooth: 1,
-        lines: 32,
-        dither: 0.07,
-        ink: true,
-        label: '1x grid · 24 colours · ordered dither',
-      },
-      C: {
-        grid: 2,
-        colors: 40,
-        smooth: 1,
-        lines: 32,
-        ink: true,
-        label: '2x grid · 40 colours · flat · ink edge',
-      },
-    }
-
-// experiment: the hi-res source straight to the grid (mitchell), skipping the 480 bake
-async function hires(name, base, n) {
-  const w = Math.ceil(base.w / n),
-    h = Math.ceil(base.h / n)
-  const { data } = await sharp('assets/' + name + '.png')
-    .removeAlpha()
-    .resize(w, h, { kernel: v_kernel, fit: 'fill' })
-    .raw()
-    .toBuffer({ resolveWithObject: true })
-  return { w, h, d: Float32Array.from(data) }
+// The candidates the sheets compare. grid: screen pixels per art pixel; colors: palette size;
+// smooth: Kuwahara radius on the grid; lines: how far (luma) a thin line must stand off the
+// flattened picture to come back; dither: ordered-dither strength on lightness (0 = flat); ink:
+// drawn edges on dark shapes. A ships: B's dither reads as a filter's checkerboard in the skies and
+// 24 colours lose Taejin's teal; on C's 2x grid faces, hands and the talismans turn to mush.
+export const VARIANTS = {
+  A: {
+    grid: 1,
+    colors: 40,
+    smooth: 1,
+    lines: 32,
+    ink: true,
+    label: '1x grid · 40 colours · flat · ink edge',
+  },
+  B: {
+    grid: 1,
+    colors: 24,
+    smooth: 1,
+    lines: 32,
+    dither: 0.07,
+    ink: true,
+    label: '1x grid · 24 colours · ordered dither',
+  },
+  C: {
+    grid: 2,
+    colors: 40,
+    smooth: 1,
+    lines: 32,
+    ink: true,
+    label: '2x grid · 40 colours · flat · ink edge',
+  },
 }
-const v_kernel = process.env.KEYART_KERNEL || 'mitchell'
+
 const glyphs = await bdfGlyphs('Galmuri9', '勅令')
 async function treat(name, v) {
   const base = await load(GEN + name + '.png')
-  let im = v.hi ? await hires(name, base, v.grid) : shrink(base, v.grid)
+  let im = shrink(base, v.grid)
   if (v.smooth) im = keepLines(im, kuwahara(im, v.smooth), v.lines ?? 48)
   if (name === 'poster') {
     // the papers keep real letters: wipe and stamp them at the grid, before the palette is made
@@ -606,7 +597,7 @@ async function sheet(name, outs) {
 }
 
 // the pick: one variant for every still (a per-still override goes here if one ever needs it)
-export const PICK = process.env.KEYART_PICK || 'A'
+export const PICK = 'A'
 const only = process.argv[2]
 for (const name of Object.keys(STILLS)) {
   if (only && only !== name) continue

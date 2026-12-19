@@ -1,0 +1,251 @@
+// Projectiles (both sides) and ground hazards.
+import { W } from '../core/util.js'
+import * as procs from './procs.js'
+
+export function updateShots(w, edt, dt) {
+  const p = w.player
+  for (const s of w.shots) {
+    const step = s.owner === 'p' ? dt : edt
+    s.life -= step
+    if (s.life <= 0) {
+      s.gone = true
+      continue
+    }
+    if (s.homing && s.owner === 'p') {
+      const t = w.nearest(s.x, s.y, s.hits, 260)
+      if (t) {
+        const dx = t.x - s.x,
+          dy = t.y - s.y,
+          dz = (t.z || 0) + t.def.h * 0.5 - s.z
+        const len = Math.hypot(dx, dy * 2, dz) || 1
+        s.vx += (dx / len) * s.homing * step
+        s.vy += (dy / len) * s.homing * 0.5 * step
+        s.vz += (dz / len) * s.homing * step
+        const sp = Math.hypot(s.vx, s.vy, s.vz)
+        if (sp > 220) {
+          s.vx *= 220 / sp
+          s.vy *= 220 / sp
+          s.vz *= 220 / sp
+        }
+      }
+    }
+    if (s.grav) s.vz -= s.grav * step
+    s.x += s.vx * step
+    s.y += s.vy * step
+    s.z += (s.vz || 0) * step
+    if (s.y < w.floor[0] - 4 || s.y > w.floor[1] + 4) s.vy = -s.vy * 0.5
+    if (s.z < 4 && s.grav) s.gone = true
+    if (s.x < -40 || s.x > W + 40) {
+      s.gone = true
+      continue
+    }
+    if (s.owner === 'p') {
+      for (const e of w.enemies) {
+        if (e.dead || e.ally || s.hits.has(e) || e.st === 'enter') continue
+        if (
+          Math.abs(e.x - s.x) < e.def.w + s.r &&
+          Math.abs(e.y - s.y) < 12 &&
+          s.z >= (e.z || 0) - 4 &&
+          s.z <= (e.z || 0) + e.def.h + 4
+        ) {
+          s.hits.add(e)
+          w.hit(e, {
+            dmg: s.dmg,
+            kind: s.reflected ? 'reflect' : 'proc',
+            proc: true,
+            combo: !!s.reflected,
+            dir: Math.sign(s.vx) || 1,
+            launch: s.reflected ? [140, 150] : null,
+            kb: 40,
+            stun: 0.4,
+            color: s.color,
+            breaks: s.reflected,
+          })
+          if (s.reflected) {
+            w.addFx({ type: 'burst', x: s.x, y: s.y, z: s.z, r: 14, life: 0.25, color: s.color })
+            w.hitstop = Math.max(w.hitstop, 3)
+          }
+          if (--s.pierce < 0) {
+            s.gone = true
+            break
+          }
+        }
+      }
+    } else {
+      if (Math.abs(p.x - s.x) < 8 + s.r && Math.abs(p.y - s.y) < 9 && s.z >= p.z - 6 && s.z <= p.z + 62) {
+        const landed = w.hurt(s.dmg, s.from, { shot: true, dir: Math.sign(s.vx) || 1, kb: 90 })
+        if (landed) s.gone = true
+        if (landed) w.addFx({ type: 'burst', x: s.x, y: s.y, z: s.z, r: 10, life: 0.2, color: s.color })
+      }
+    }
+    if (w.fxr.chance(0.5))
+      w.addFx({ type: 'mote', x: s.x - s.vx * 0.02, y: s.y, z: s.z, life: 0.25, color: s.color })
+  }
+}
+
+export function updateHazards(w, dt) {
+  const p = w.player
+  if (p.st === 'dodge') procs.dodgeTick(w, p)
+  for (const h of w.hazards) {
+    h.t += dt
+    if (h.t >= h.life) {
+      if (h.kind === 'decoy') procs.explode(w, h.x, h.y, 34, h.dmg, '#5ef0ff')
+      h.gone = true
+      continue
+    }
+    switch (h.kind) {
+      case 'flame':
+      case 'twister': {
+        if (h.vx) h.x += h.vx * dt
+        h.tick -= dt
+        if (h.kind === 'twister') {
+          for (const e of w.enemies) {
+            if (e.dead || e.def.boss) continue
+            if (Math.abs(e.x - h.x) < 60 && Math.abs(e.y - h.y) < 24) {
+              e.x += Math.sign(h.x - e.x) * 50 * dt
+              e.y += Math.sign(h.y - e.y) * 20 * dt
+            }
+          }
+        }
+        if (h.tick <= 0) {
+          h.tick = 0.25
+          for (const e of w.enemies) {
+            if (e.dead) continue
+            if (Math.abs(e.x - h.x) < h.r + e.def.w && Math.abs(e.y - h.y) < 12 && (e.z || 0) < 40) {
+              w.hit(e, { dmg: h.dps * 0.25, kind: 'proc', proc: true, kb: 0, stun: 0.1, color: h.color })
+              if (h.kind === 'flame') procs.burn(w, e, h.dps * 0.6, 2)
+            }
+          }
+        }
+        break
+      }
+      case 'tiger': {
+        h.x += h.vx * dt
+        procs.tigerStep(w, h)
+        for (const e of w.enemies) {
+          if (e.dead || h.hits.has(e) || e.st === 'enter') continue
+          if (Math.abs(e.x - h.x) < e.def.w + 24 && Math.abs(e.y - h.y) < 28) {
+            h.hits.add(e)
+            procs.tigerHit(w, h, e)
+          }
+        }
+        for (const s of w.shots)
+          if (s.owner !== 'p' && Math.abs(s.x - h.x) < 30 && Math.abs(s.y - h.y) < 30) s.gone = true
+        const out = h.dir > 0 ? h.x > W + 60 : h.x < -60
+        if (out) {
+          if (h.pass < h.passes) {
+            h.pass++
+            h.dir = -h.dir
+            h.vx = -h.vx
+            h.hits = new Set()
+            h.t = 0
+          } else h.gone = true
+        }
+        break
+      }
+      case 'decoy':
+        break
+      // ---- enemy hazards ----
+      case 'shock': {
+        // a ring running along the ground both ways: jump it
+        h.r += h.speed * dt
+        if (h.r > h.max) {
+          h.gone = true
+          break
+        }
+        if (!h.hit && p.z < 10 && Math.abs(p.y - h.y) < 18) {
+          for (const d of h.dirs) {
+            const front = h.x + d * h.r
+            if (Math.abs(p.x - front) < 10) {
+              if (w.hurt(h.dmg, h.from, { dir: d, kb: 120, down: h.down })) h.hit = true
+            }
+          }
+        }
+        break
+      }
+      case 'pillar': {
+        if (h.t >= h.warn && !h.fired) {
+          h.fired = true
+          w.sfx('zap')
+          w.shake = Math.max(w.shake, 3)
+        }
+        if (h.fired && !h.hit && h.t < h.warn + 0.22) {
+          if (Math.abs(p.x - h.x) < h.r && Math.abs(p.y - h.y) < h.r * 0.5 + 4) {
+            if (w.hurt(h.dmg, h.from, { dir: Math.sign(p.x - h.x) || 1, kb: 90 })) h.hit = true
+          }
+        }
+        break
+      }
+      case 'slam': {
+        // a marked circle that hurts when the timer runs out
+        if (h.t >= h.warn && !h.fired) {
+          h.fired = true
+          w.shake = Math.max(w.shake, 8)
+          w.sfx('stomp')
+          if (Math.abs(p.x - h.x) < h.r && Math.abs(p.y - h.y) < h.r * 0.45 + 4 && p.z < 20)
+            w.hurt(h.dmg, h.from, { dir: Math.sign(p.x - h.x) || 1, kb: 160, down: true })
+          h.life = h.t + 0.2
+        }
+        break
+      }
+      case 'lane':
+      case 'mark':
+        if (h.follow && !h.follow.dead) {
+          h.y = h.follow.y
+          h.x = h.follow.x
+        }
+        break
+      case 'scrap':
+        // falls from the sky, then lies there until eaten or smashed
+        if (!h.landed && h.t >= h.drop) {
+          h.landed = true
+          w.sfx('heavy')
+          w.shake = Math.max(w.shake, 3)
+          if (Math.abs(p.x - h.x) < 16 && Math.abs(p.y - h.y) < 10 && p.z < 20)
+            w.hurt(Math.round(10 * (h.from?.dmgMul || 1)), h.from, {
+              dir: Math.sign(p.x - h.x) || 1,
+              kb: 100,
+            })
+        }
+        break
+      case 'rope': {
+        h.len += h.speed * dt
+        const tip = h.x + h.dir * h.len
+        if (
+          !h.caught &&
+          p.st !== 'dodge' &&
+          p.inv <= 0 &&
+          Math.abs(p.y - h.y) < 9 &&
+          p.z < 30 &&
+          (tip - p.x) * h.dir >= 0 &&
+          (p.x - h.x) * h.dir > 0
+        ) {
+          h.caught = true
+          w.hurt(Math.round(h.dmg * 0.5), h.from, { dir: -h.dir, kb: 0 })
+          p.st = 'hurt'
+          p.t = -0.4
+          p.pulled = h
+        } else if (
+          !h.caught &&
+          p.st === 'dodge' &&
+          Math.abs(tip - p.x) < 12 &&
+          Math.abs(p.y - h.y) < 9 &&
+          !p.perfected &&
+          p.t < p.perfectWin
+        )
+          procs.perfectDodge(w, h.from)
+        if (h.caught) {
+          p.x += (h.from.x + h.dir * 26 - p.x) * Math.min(1, dt * 9)
+          p.y += (h.from.y - p.y) * Math.min(1, dt * 9)
+          if (Math.abs(p.x - (h.from.x + h.dir * 26)) < 6) {
+            h.gone = true
+            h.from.pullDone = true
+            p.pulled = null
+          }
+        }
+        if (h.len > h.max && !h.caught) h.gone = true
+        break
+      }
+    }
+  }
+}

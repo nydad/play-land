@@ -1,39 +1,195 @@
 <!doctype html>
 <html lang="ko">
-<head>
-<meta charset="utf-8">
-<title>귀문타자 · 사라진 9회 말</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#06091e">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='ivory'/%3E%3Cpath d='M7 5Q20 16 7 27M25 5Q12 16 25 27' stroke='crimson' fill='none' stroke-width='3' stroke-dasharray='3 1'/%3E%3C/svg%3E">
-<style>
-@font-face{font-family:Head;src:url(data:font/ttf;base64,@@TITLE@@)}
-@font-face{font-family:Dot;src:url(data:font/woff2;base64,@@PIXEL@@)}
-*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}
-body{margin:0;background:#040513;color:#fff;height:100vh;height:100dvh;display:grid;place-items:center;overflow:hidden;font-family:Dot,sans-serif}
-canvas{display:block;width:min(100vw,177.77778vh);width:min(100vw,177.77778dvh);aspect-ratio:16/9;outline:none}
-#boot{position:absolute;letter-spacing:.12em;font-size:clamp(14px,2vw,27px);color:#ffdc79}
-#touch{position:fixed;inset:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:none;pointer-events:none}
-#touch>*{position:absolute;pointer-events:auto;color:white;background:#0c112a99;border:2px solid #fff9;border-radius:50%;font:clamp(12px,2.1vw,19px) Dot,sans-serif;text-shadow:0 2px #100726;padding:0}
-#touch button.on{background:#fc584ae0;border-color:#ffdf7c;transform:scale(.94)}
-#pad{width:28vmin;height:28vmin;left:4vmin;bottom:3vmin;display:grid;place-items:center}
-#knob{width:42%;height:42%;border:2px solid #fff9;background:#7988b3aa;border-radius:50%;pointer-events:none}
-#touch button{width:13vmin;height:13vmin}
-#touch .bat{width:16vmin;height:16vmin;right:18vmin;bottom:3vmin;background:#c02936c9}
-.grab{right:35vmin;bottom:2vmin}.jump{right:3vmin;bottom:8vmin}.dodge{right:17vmin;bottom:21vmin}.ult{right:33vmin;bottom:17vmin}
-#touch[data-mode="chase"] button:not(.bat),#touch[data-mode="derby"] button:not(.bat),#touch[data-mode="derby"] #pad{display:none}
-#touch[data-mode="chase"] #pad{bottom:8vmin}
-#touch[data-mode="chase"] .bat,#touch[data-mode="derby"] .bat{right:4vmin;bottom:8vmin;width:22vmin;height:22vmin;font-size:clamp(13px,4.6vmin,22px)}
-@media(orientation:landscape){#touch[data-mode="chase"] #pad,#touch[data-mode="chase"] .bat{bottom:calc(8vmin + max(0px,50dvh - 28.125vw))}}
-@media(orientation:portrait) and (pointer:coarse){body.play{align-items:start;padding-top:7vh}#touch{bottom:9vh}#pad{width:38vw;height:38vw}#touch button{width:16vw;height:16vw}#touch .bat{width:19vw;height:19vw}.jump{bottom:13vw}.dodge{bottom:25vw}.ult{bottom:21vw;right:37vw}.grab{right:38vw;bottom:3vw}}
-@media(orientation:portrait) and (pointer:coarse){#touch[data-mode="chase"] .bat,#touch[data-mode="derby"] .bat{width:29vw;height:29vw;right:9vw;bottom:12vw}}
-</style></head>
-<body>
-<canvas width="1440" height="810" tabindex="0" aria-label="귀문타자. 방향키로 선택하고 Enter로 결정합니다. J 공격, K 점프, L 회피, U 잡기, I 백호 소환, Esc 일시 정지."></canvas>
-<div id="boot">귀문타자 &nbsp; / &nbsp; 불러오는 중…</div>
-<div id="touch"><div id="pad"><div id="knob"></div></div><button class="bat" data-key="KeyJ">타격</button><button class="jump" data-key="KeyK">점프</button><button class="dodge" data-key="KeyL">회피</button><button class="grab" data-key="KeyU">잡기</button><button class="ult" data-key="KeyI">백호</button></div>
-<!--
-@@LICENSES@@
--->
-<script>@@SCRIPT@@</script>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+    <meta name="theme-color" content="#05040e" />
+    <meta
+      name="description"
+      content="자정, 서울에 귀문이 열렸다. 해 뜰 때까지 배트 한 자루로. 아케이드 벨트스크롤 x 로그라이트."
+    />
+    <title>귀문타자 GHOST SLUGGER</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #05040e;
+        overflow: hidden;
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #wrap {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #05040e;
+      }
+      #c {
+        display: block;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        background: #05040e;
+      }
+      #wrap.crt::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background:
+          repeating-linear-gradient(
+            to bottom,
+            rgba(0, 0, 0, 0) 0,
+            rgba(0, 0, 0, 0) 2px,
+            rgba(0, 0, 0, 0.18) 3px
+          ),
+          radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.45) 100%);
+        mix-blend-mode: multiply;
+      }
+      #pad {
+        position: absolute;
+        inset: 0;
+        display: none;
+        pointer-events: none;
+      }
+      #pad.show {
+        display: block;
+      }
+      #pad .zone {
+        position: absolute;
+        left: 0;
+        top: 15%;
+        bottom: 0;
+        width: 45%;
+        pointer-events: auto;
+      }
+      #pad .base {
+        position: absolute;
+        width: 96px;
+        height: 96px;
+        margin: -48px 0 0 -48px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 246, 224, 0.25);
+        background: rgba(18, 12, 36, 0.25);
+        left: 22%;
+        top: 70%;
+        opacity: 0.55;
+      }
+      #pad .base.on {
+        opacity: 1;
+      }
+      #pad .knob {
+        position: absolute;
+        left: 28px;
+        top: 28px;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: rgba(255, 246, 224, 0.35);
+      }
+      #pad .btns {
+        position: absolute;
+        right: 16px;
+        bottom: 16px;
+        width: 190px;
+        height: 170px;
+        pointer-events: none;
+      }
+      #pad button {
+        position: absolute;
+        pointer-events: auto;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 246, 224, 0.35);
+        color: #fff6e0;
+        font: bold 12px monospace;
+        letter-spacing: 1px;
+        background: rgba(18, 12, 36, 0.45);
+        touch-action: none;
+      }
+      #pad button.on {
+        background: rgba(255, 74, 90, 0.6);
+      }
+      #pad .b-a {
+        width: 78px;
+        height: 78px;
+        right: 4px;
+        bottom: 34px;
+        border-color: rgba(255, 74, 90, 0.8);
+      }
+      #pad .b-b {
+        width: 60px;
+        height: 60px;
+        right: 92px;
+        bottom: 0;
+      }
+      #pad .b-c {
+        width: 60px;
+        height: 60px;
+        right: 98px;
+        bottom: 72px;
+        border-color: rgba(125, 255, 154, 0.7);
+      }
+      #pad .b-d {
+        width: 54px;
+        height: 54px;
+        right: 22px;
+        bottom: 118px;
+        border-color: rgba(94, 240, 255, 0.8);
+      }
+      #pad .pause {
+        right: 12px;
+        top: 10px;
+        width: 40px;
+        height: 32px;
+        border-radius: 8px;
+      }
+      #rotate {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 9;
+        background: #05040e;
+        color: #fff6e0;
+        font: bold 16px monospace;
+        letter-spacing: 2px;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 14px;
+        text-align: center;
+      }
+      #rotate i {
+        width: 34px;
+        height: 58px;
+        border: 3px solid #ffe14d;
+        border-radius: 7px;
+        animation: tilt 1.6s ease-in-out infinite;
+      }
+      @keyframes tilt {
+        50% {
+          transform: rotate(-90deg);
+        }
+      }
+      @media (orientation: portrait) and (pointer: coarse) {
+        #rotate {
+          display: flex;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="wrap"><canvas id="c" width="480" height="270"></canvas></div>
+    <div id="rotate"><i></i>ROTATE<br />YOUR PHONE</div>
+    <script>
+      window.GS_ASSETS = /*ASSETS*/ {}
+    </script>
+    <script>
+      /*JS*/
+    </script>
+  </body>
+</html>

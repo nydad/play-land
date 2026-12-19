@@ -1,0 +1,56 @@
+// 도장 DOJO: permanent upgrades bought with SOUL (혼불) between runs.
+export const UPGRADES = [
+  {
+    id: 'vit',
+    en: 'VITALITY',
+    name: '체력 단련',
+    max: 3,
+    cost: [40, 90, 160],
+    desc: (lv) => `최대 체력 +${lv * 10}`,
+    apply: (s, lv) => (s.maxHp += lv * 10),
+  },
+  {
+    id: 'power',
+    en: 'POWER',
+    name: '타격 수련',
+    max: 3,
+    cost: [50, 110, 190],
+    desc: (lv) => `모든 피해 +${lv * 5}%`,
+    apply: (s, lv) => (s.dmg += lv * 0.05),
+  },
+  {
+    id: 'spirit',
+    en: 'SPIRIT',
+    name: '기합',
+    max: 2,
+    cost: [40, 100],
+    desc: (lv) => `방마다 기력 +${lv * 30}`,
+  },
+  {
+    id: 'luck',
+    en: 'REROLL',
+    name: '안목',
+    max: 2,
+    cost: [60, 140],
+    desc: (lv) => `부적 다시 뽑기 +${lv}회`,
+  },
+  { id: 'wealth', en: 'WEALTH', name: '용돈', max: 2, cost: [40, 90], desc: (lv) => `시작 엽전 +${lv * 60}` },
+  {
+    id: 'rare',
+    en: 'INSIGHT',
+    name: '혜안',
+    max: 2,
+    cost: [80, 170],
+    desc: (lv) => `희귀 부적 확률 +${lv * 8}%`,
+  },
+  {
+    id: 'medic',
+    en: 'FIRST AID',
+    name: '응급 처치',
+    max: 2,
+    cost: [50, 120],
+    desc: (lv) => `보스 격파 후 체력 +${lv * 20}%`,
+  },
+  { id: 'life', en: 'EXTRA LIFE', name: '목숨', max: 1, cost: [300], desc: () => '시작 LIFE +1' },
+]
+export const upgradeById = Object.fromEntries(UPGRADES.map((u) => [u.id, u]))

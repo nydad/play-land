@@ -1,0 +1,132 @@
+// Where each screen goes next. Kept in one place so the run's path reads top to bottom.
+import { Run } from '../sim/run.js'
+import { daySeed } from '../core/util.js'
+import { rankOf, loadRun, clearRun } from '../save.js'
+import { Fight } from './fight.js'
+import { Title } from './title.js'
+import { StageIntro, MapScene } from './map.js'
+import { Reward, StageClear } from './reward.js'
+import { Shop, Rest, EventScene } from './stops.js'
+import { Continue, GameOver, NameEntry, Ending } from './over.js'
+import { Options } from './meta.js'
+
+export function title(game, o) {
+  game.go(new Title(o))
+}
+export function newRun(game, o = {}) {
+  const s = game.save
+  const run = new Run({
+    char: o.char,
+    gate: o.daily ? 0 : o.gate || 0,
+    daily: o.daily,
+    seed: o.daily ? daySeed() * 7 + 1 : undefined,
+    meta: o.daily ? {} : s.dojo,
+    settings: s.settings,
+  })
+  s.runs++
+  game.persist()
+  stageIntro(game, run)
+}
+// pick up the run a closed tab left behind
+export function resumeRun(game) {
+  const d = loadRun()
+  if (!d) return title(game, { menu: true })
+  let run
+  try {
+    run = Run.fromJSON(d.run, game.save.settings)
+  } catch {
+    clearRun()
+    return title(game, { menu: true })
+  }
+  const at = d.at
+  if (at.s === 'intro') return stageIntro(game, run)
+  if (at.s === 'node' && run.map.nodes[at.node]) return enterNode(game, run, run.map.nodes[at.node])
+  if (at.s === 'reward') return game.go(new Reward(run, { kind: at.kind, school: at.school }))
+  return toMap(game, run)
+}
+export function stageIntro(game, run) {
+  game.go(new StageIntro(run))
+}
+export function toMap(game, run) {
+  game.go(new MapScene(run))
+}
+export function enterNode(game, run, node) {
+  run.enter(node)
+  game.suspend(run, { s: 'node', node: node.id })
+  if (node.kind === 'shop') return game.go(new Shop(run))
+  if (node.kind === 'rest') return game.go(new Rest(run))
+  if (node.kind === 'event') return game.go(new EventScene(run))
+  game.go(new Fight(run, node))
+}
+export function roomCleared(game, fight) {
+  const { run, node } = fight
+  if (node.kind === 'boss') {
+    const s = game.save
+    s.totals.bosses++
+    if (run.stage === 0 && !s.unlocked.taejin) {
+      s.unlocked.taejin = true
+      run.unlockedNow = 'taejin'
+    }
+    game.persist()
+    return game.go(new StageClear(run, fight.w))
+  }
+  if (node.kind === 'bonus') return toMap(game, run)
+  game.go(new Reward(run, { kind: node.kind, school: node.school }))
+}
+export function bossReward(game, run) {
+  game.go(new Reward(run, { kind: 'boss' }))
+}
+export function nextStage(game, run) {
+  if (run.stage >= 5) return ending(game, run)
+  run.stage++
+  run.newStage()
+  stageIntro(game, run)
+}
+export function continueScreen(game, fight) {
+  game.go(new Continue(fight), { cut: true })
+}
+export function resume(game, fight) {
+  game.suspend(fight.run, { s: 'node', node: fight.node.id })
+  game.go(fight, { cut: true })
+}
+// tally the run into the profile
+export function finalize(game, run, won) {
+  if (run.final) return
+  run.final = true
+  clearRun()
+  const s = game.save
+  run.soul = run.soulEarned(won)
+  s.soul += run.soul
+  s.totals.kills += run.kills
+  s.totals.homers += run.homers
+  s.totals.perfects += run.perfects
+  s.totals.continues += run.continues
+  s.best.combo = Math.max(s.best.combo, run.bestCombo)
+  s.best.stage = Math.max(s.best.stage, run.stage + (won ? 1 : 0))
+  if (won) {
+    s.clears++
+    if (run.continues === 0) s.oneCredit++
+    if (!run.daily) s.gateMax = Math.max(s.gateMax, Math.min(10, run.gate + 1))
+  }
+  if (run.daily) {
+    const key = String(daySeed())
+    const prev = s.daily[key]
+    if (!prev || run.best > prev.score) s.daily[key] = { score: run.best, stage: run.stage + 1 }
+  }
+  game.persist()
+}
+export function gameOver(game, run) {
+  finalize(game, run, false)
+  game.go(new GameOver(run))
+}
+export function ending(game, run) {
+  finalize(game, run, true)
+  game.go(new Ending(run))
+}
+export function afterGameOver(game, run) {
+  if (!run.daily && rankOf(game.save, run.best) >= 0 && run.best > 0) return game.go(new NameEntry(run))
+  title(game, { menu: true })
+}
+export function options(game, back) {
+  game.go(new Options(back))
+}

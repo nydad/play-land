@@ -1,0 +1,438 @@
+// A tiny 4-voice chip: two pulse leads, a triangle bass, a noise drum. Everything is synthesized.
+import { TRACKS } from '../data/music.js'
+
+const NOTE = {
+  C: 0,
+  'C#': 1,
+  Db: 1,
+  D: 2,
+  'D#': 3,
+  Eb: 3,
+  E: 4,
+  F: 5,
+  'F#': 6,
+  Gb: 6,
+  G: 7,
+  'G#': 8,
+  Ab: 8,
+  A: 9,
+  'A#': 10,
+  Bb: 10,
+  B: 11,
+}
+export const freq = (name) => {
+  const m = /^([A-G][#b]?)(-?\d)$/.exec(name)
+  if (!m) return 0
+  return 440 * Math.pow(2, (NOTE[m[1]] + (+m[2] + 1) * 12 - 69) / 12)
+}
+
+// "A4:2 C5:2 r:4" -> [{f, len}] ; len in 16th steps. "A4" alone = 1 step.
+function parseLine(src) {
+  const out = []
+  for (const tok of src.trim().split(/\s+/)) {
+    if (!tok || tok === '|') continue
+    const [n, l] = tok.split(':')
+    out.push({ f: n === 'r' ? 0 : freq(n), len: l ? +l : 1 })
+  }
+  return out
+}
+// drums: one char per 16th. k kick, s snare, h hat, o open hat, c crash, t tom, . rest
+function parseDrums(src) {
+  return src.replace(/[\s|]/g, '').split('')
+}
+function compile(track) {
+  const ch = {}
+  let steps = 0
+  for (const [name, parts] of Object.entries(track.ch)) {
+    const src = Array.isArray(parts) ? parts.join(' ') : parts
+    if (name === 'drum') {
+      const d = parseDrums(src)
+      ch.drum = d
+      steps = Math.max(steps, d.length)
+    } else {
+      const notes = parseLine(src)
+      let t = 0
+      const ev = []
+      for (const n of notes) {
+        if (n.f) ev.push({ t, f: n.f, len: n.len })
+        t += n.len
+      }
+      ch[name] = { ev, total: t }
+      steps = Math.max(steps, t)
+    }
+  }
+  return { ...track, compiled: ch, steps }
+}
+
+export class Chip {
+  constructor() {
+    this.ac = null
+    this.music = 7
+    this.sfxVol = 8
+    this.track = null
+    this.muted = false
+  }
+  ensure() {
+    if (this.ac) {
+      if (this.ac.state === 'suspended') this.ac.resume()
+      return true
+    }
+    const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)
+    if (!AC) return false
+    const ac = (this.ac = new AC())
+    this.master = ac.createGain()
+    this.master.gain.value = 0.9
+    const comp = ac.createDynamicsCompressor()
+    comp.threshold.value = -14
+    comp.ratio.value = 4
+    this.master.connect(comp)
+    comp.connect(ac.destination)
+    this.mus = ac.createGain()
+    this.fxBus = ac.createGain()
+    this.mus.connect(this.master)
+    this.fxBus.connect(this.master)
+    this.setVolumes(this.music, this.sfxVol)
+    // pulse waves
+    this.waves = {}
+    for (const d of [0.125, 0.25, 0.5]) {
+      const n = 40,
+        re = new Float32Array(n),
+        im = new Float32Array(n)
+      for (let i = 1; i < n; i++) {
+        re[i] = Math.sin(2 * Math.PI * i * d) / (Math.PI * i)
+        im[i] = (1 - Math.cos(2 * Math.PI * i * d)) / (Math.PI * i)
+      }
+      this.waves[d] = ac.createPeriodicWave(re, im)
+    }
+    const len = ac.sampleRate
+    this.noiseBuf = ac.createBuffer(1, len, ac.sampleRate)
+    const data = this.noiseBuf.getChannelData(0)
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1
+    // short periodic "metal" noise
+    this.metalBuf = ac.createBuffer(1, 2048, ac.sampleRate)
+    const md = this.metalBuf.getChannelData(0)
+    let r = 1
+    for (let i = 0; i < 2048; i++) {
+      r = (r * 1103515245 + 12345) & 0x7fffffff
+      md[i] = i % 93 < 46 ? (r % 2 ? 1 : -1) : 0
+    }
+    this.timer = setInterval(() => this.schedule(), 25)
+    return true
+  }
+  setVolumes(music, sfx) {
+    this.music = music
+    this.sfxVol = sfx
+    if (!this.ac) return
+    this.mus.gain.value = (music / 10) ** 1.6 * 0.42
+    this.fxBus.gain.value = (sfx / 10) ** 1.6 * 0.75
+  }
+  // ---------- voices ----------
+  tone(dest, t, f, dur, vol, o = {}) {
+    const ac = this.ac
+    const osc = ac.createOscillator()
+    if (o.type === 'tri') osc.type = 'triangle'
+    else if (o.type === 'saw') osc.type = 'sawtooth'
+    else if (o.type === 'sine') osc.type = 'sine'
+    else osc.setPeriodicWave(this.waves[o.duty || 0.5])
+    osc.frequency.setValueAtTime(f, t)
+    if (o.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.slide), t + dur)
+    if (o.vib) {
+      const lfo = ac.createOscillator(),
+        lg = ac.createGain()
+      lfo.frequency.value = o.vib
+      lg.gain.value = f * 0.012
+      lfo.connect(lg)
+      lg.connect(osc.frequency)
+      lfo.start(t + Math.min(0.12, dur * 0.4))
+      lfo.stop(t + dur + 0.05)
+    }
+    const g = ac.createGain()
+    const a = o.attack ?? 0.004,
+      rel = o.release ?? 0.04
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(vol, t + a)
+    if (o.decay) g.gain.setTargetAtTime(vol * (o.sustain ?? 0.5), t + a, o.decay)
+    g.gain.setValueAtTime(o.decay ? vol * (o.sustain ?? 0.5) : vol, Math.max(t + a, t + dur - rel))
+    g.gain.linearRampToValueAtTime(0, t + dur)
+    osc.connect(g)
+    g.connect(dest)
+    osc.start(t)
+    osc.stop(t + dur + 0.02)
+  }
+  noise(dest, t, dur, vol, o = {}) {
+    const ac = this.ac
+    const src = ac.createBufferSource()
+    src.buffer = o.metal ? this.metalBuf : this.noiseBuf
+    if (o.metal) src.loop = true
+    if (o.rate) src.playbackRate.value = o.rate
+    const filt = ac.createBiquadFilter()
+    filt.type = o.filter || 'lowpass'
+    filt.frequency.setValueAtTime(o.f || 6000, t)
+    if (o.fTo) filt.frequency.exponentialRampToValueAtTime(o.fTo, t + dur)
+    filt.Q.value = o.q || 1
+    const g = ac.createGain()
+    g.gain.setValueAtTime(vol, t)
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur)
+    src.connect(filt)
+    filt.connect(g)
+    g.connect(dest)
+    src.start(t, o.metal ? 0 : Math.random() * 0.5)
+    src.stop(t + dur + 0.02)
+  }
+  // ---------- music ----------
+  play(name, { loop = true } = {}) {
+    if (!this.ensure()) {
+      this.pending = name
+      return
+    }
+    if (this.track && this.track.name === name && this.track.loop) return
+    const def = TRACKS[name]
+    if (!def) return this.stop()
+    if (!def._c) def._c = compile(def)
+    const c = def._c
+    this.track = {
+      name,
+      c,
+      loop: def.loop ?? loop,
+      step: 0,
+      time: this.ac.currentTime + 0.06,
+      dt: 60 / c.bpm / 4,
+    }
+  }
+  stop() {
+    this.track = null
+  }
+  schedule() {
+    const tr = this.track
+    if (!tr || !this.ac) return
+    const ahead = this.ac.currentTime + 0.14
+    while (tr.time < ahead) {
+      this.playStep(tr, tr.step, tr.time)
+      tr.step++
+      tr.time += tr.dt
+      if (tr.step >= tr.c.steps) {
+        if (!tr.loop) {
+          this.track = null
+          return
+        }
+        tr.step = tr.c.loopFrom || 0
+      }
+    }
+  }
+  playStep(tr, s, t) {
+    const c = tr.c.compiled,
+      dt = tr.dt,
+      inst = tr.c.inst || {}
+    const dest = this.mus
+    for (const name of ['lead', 'harm', 'bass', 'arp']) {
+      const line = c[name]
+      if (!line) continue
+      const local = s % line.total
+      for (const e of line.ev) {
+        if (e.t !== local) continue
+        const dur = e.len * dt
+        if (name === 'bass') this.tone(dest, t, e.f, dur * 0.92, 0.5, { type: 'tri', release: 0.02 })
+        else if (name === 'lead')
+          this.tone(dest, t, e.f, dur * 0.94, 0.2, {
+            duty: inst.lead || 0.25,
+            decay: 0.25,
+            sustain: 0.7,
+            vib: dur > 0.3 ? 5.5 : 0,
+          })
+        else if (name === 'harm')
+          this.tone(dest, t, e.f, dur * 0.9, 0.11, { duty: inst.harm || 0.125, decay: 0.2, sustain: 0.6 })
+        else if (name === 'arp') {
+          // quick 3-note chord arpeggio from the root
+          const iv = inst.arpIv || [0, 3, 7]
+          const n = Math.max(1, Math.round(dur / (dt / 2)))
+          for (let i = 0; i < n; i++)
+            this.tone(dest, t + (i * dt) / 2, e.f * Math.pow(2, iv[i % iv.length] / 12), dt / 2, 0.07, {
+              duty: 0.5,
+              release: 0.01,
+            })
+        }
+      }
+    }
+    if (c.drum) {
+      const d = c.drum[s % c.drum.length]
+      if (d === 'k') {
+        this.tone(dest, t, 150, 0.12, 0.55, { type: 'sine', slide: 42, release: 0.04 })
+        this.noise(dest, t, 0.03, 0.15, { f: 1200 })
+      } else if (d === 's') {
+        this.noise(dest, t, 0.13, 0.32, { f: 4200, filter: 'bandpass', q: 0.7 })
+        this.tone(dest, t, 220, 0.06, 0.18, { type: 'tri', slide: 120 })
+      } else if (d === 'h') this.noise(dest, t, 0.03, 0.09, { f: 8000, filter: 'highpass' })
+      else if (d === 'o') this.noise(dest, t, 0.12, 0.08, { f: 7000, filter: 'highpass' })
+      else if (d === 'c') this.noise(dest, t, 0.6, 0.16, { f: 5000, filter: 'highpass' })
+      else if (d === 't') this.tone(dest, t, 180, 0.14, 0.4, { type: 'tri', slide: 70 })
+    }
+  }
+  // ---------- sound effects ----------
+  sfx(name, o = {}) {
+    if (!this.ac || this.muted) return
+    const fn = SFX[name]
+    if (!fn) return
+    // keep the same sound from stacking up within one frame
+    const now = this.ac.currentTime
+    this.last = this.last || {}
+    if (this.last[name] && now - this.last[name] < (o.gap ?? 0.03)) return
+    this.last[name] = now
+    fn(this, now, o, this.fxBus)
+  }
+}
+
+const SFX = {
+  swing(c, t, o, d) {
+    c.noise(d, t, 0.09, 0.22, { filter: 'bandpass', f: 900, fTo: 3200, q: 1.4 })
+  },
+  bigswing(c, t, o, d) {
+    c.noise(d, t, 0.18, 0.32, { filter: 'bandpass', f: 500, fTo: 4000, q: 1.2 })
+  },
+  hit(c, t, o, d) {
+    const p = o.pitch || 1
+    c.noise(d, t, 0.08, 0.5, { f: 2800 * p, fTo: 500 })
+    c.tone(d, t, 300 * p, 0.07, 0.32, { duty: 0.5, slide: 90 })
+  },
+  heavy(c, t, o, d) {
+    c.noise(d, t, 0.2, 0.7, { f: 2200, fTo: 200 })
+    c.tone(d, t, 180, 0.16, 0.5, { duty: 0.25, slide: 45 })
+    c.tone(d, t, 90, 0.2, 0.5, { type: 'sine', slide: 35 })
+  },
+  crack(c, t, o, d) {
+    // the bat: a sharp wooden crack
+    c.noise(d, t, 0.05, 0.8, { filter: 'highpass', f: 2200 })
+    c.tone(d, t, 1250, 0.05, 0.3, { duty: 0.125, slide: 600 })
+    c.noise(d, t + 0.01, 0.18, 0.5, { f: 3000, fTo: 300 })
+    c.tone(d, t, 110, 0.18, 0.5, { type: 'sine', slide: 40 })
+  },
+  homerun(c, t, o, d) {
+    SFX.crack(c, t, o, d)
+    ;[0, 4, 7, 12, 16].forEach((s, i) =>
+      c.tone(d, t + 0.08 + i * 0.045, 523 * Math.pow(2, s / 12), 0.09, 0.16, { duty: 0.25 })
+    )
+  },
+  reflect(c, t, o, d) {
+    c.tone(d, t, 1600, 0.12, 0.22, { duty: 0.125, slide: 2400 })
+    c.noise(d, t, 0.05, 0.3, { filter: 'highpass', f: 3000 })
+  },
+  just(c, t, o, d) {
+    ;[0, 7, 12, 19].forEach((s, i) =>
+      c.tone(d, t + i * 0.03, 880 * Math.pow(2, s / 12), 0.16, 0.13, { duty: 0.125 })
+    )
+  },
+  dodge(c, t, o, d) {
+    c.noise(d, t, 0.12, 0.16, { filter: 'bandpass', f: 2500, fTo: 900, q: 2 })
+  },
+  jump(c, t, o, d) {
+    c.tone(d, t, 220, 0.1, 0.15, { duty: 0.25, slide: 520 })
+  },
+  land(c, t, o, d) {
+    c.noise(d, t, 0.06, 0.18, { f: 900 })
+  },
+  hurt(c, t, o, d) {
+    c.tone(d, t, 420, 0.18, 0.35, { duty: 0.5, slide: 110 })
+    c.noise(d, t, 0.14, 0.4, { f: 1600, fTo: 300 })
+  },
+  enemyhit(c, t, o, d) {
+    c.tone(d, t, 160, 0.06, 0.2, { duty: 0.25, slide: 80 })
+  },
+  die(c, t, o, d) {
+    c.noise(d, t, 0.35, 0.45, { f: 3000, fTo: 150 })
+    c.tone(d, t, 330, 0.3, 0.22, { duty: 0.5, slide: 55 })
+  },
+  burst(c, t, o, d) {
+    c.noise(d, t, 0.45, 0.7, { f: 1800, fTo: 80 })
+    c.tone(d, t, 70, 0.4, 0.6, { type: 'sine', slide: 30 })
+  },
+  fire(c, t, o, d) {
+    c.noise(d, t, 0.22, 0.25, { filter: 'bandpass', f: 700, fTo: 2000, q: 0.8 })
+  },
+  zap(c, t, o, d) {
+    c.noise(d, t, 0.16, 0.35, { metal: 1, filter: 'highpass', f: 1800, rate: 1.4 })
+    c.tone(d, t, 1800, 0.12, 0.12, { type: 'saw', slide: 300 })
+  },
+  shoot(c, t, o, d) {
+    c.tone(d, t, 700, 0.12, 0.16, { duty: 0.25, slide: 280 })
+  },
+  coin(c, t, o, d) {
+    c.tone(d, t, 988, 0.06, 0.16, { duty: 0.5 })
+    c.tone(d, t + 0.06, 1319, 0.14, 0.16, { duty: 0.5 })
+  },
+  heal(c, t, o, d) {
+    ;[0, 4, 7, 12].forEach((s, i) =>
+      c.tone(d, t + i * 0.05, 660 * Math.pow(2, s / 12), 0.1, 0.13, { type: 'tri' })
+    )
+  },
+  power(c, t, o, d) {
+    ;[0, 4, 7, 11, 12, 16, 19, 24].forEach((s, i) =>
+      c.tone(d, t + i * 0.035, 392 * Math.pow(2, s / 12), 0.08, 0.13, { duty: 0.25 })
+    )
+  },
+  extend(c, t, o, d) {
+    ;[0, 4, 7, 12, 7, 12, 16, 24].forEach((s, i) =>
+      c.tone(d, t + i * 0.07, 523 * Math.pow(2, s / 12), 0.1, 0.17, { duty: 0.5 })
+    )
+  },
+  move(c, t, o, d) {
+    c.tone(d, t, 880, 0.03, 0.12, { duty: 0.5, release: 0.01 })
+  },
+  select(c, t, o, d) {
+    c.tone(d, t, 660, 0.05, 0.16, { duty: 0.25 })
+    c.tone(d, t + 0.05, 990, 0.09, 0.16, { duty: 0.25 })
+  },
+  back(c, t, o, d) {
+    c.tone(d, t, 440, 0.07, 0.14, { duty: 0.25, slide: 300 })
+  },
+  deny(c, t, o, d) {
+    c.tone(d, t, 140, 0.16, 0.22, { duty: 0.5 })
+  },
+  charge(c, t, o, d) {
+    c.tone(d, t, 200 + (o.lvl || 0) * 220, 0.12, 0.12, { duty: 0.125, slide: 420 + (o.lvl || 0) * 300 })
+  },
+  ready(c, t, o, d) {
+    c.tone(d, t, 1318, 0.05, 0.15, { duty: 0.125 })
+    c.tone(d, t + 0.05, 1760, 0.12, 0.15, { duty: 0.125 })
+  },
+  tiger(c, t, o, d) {
+    c.noise(d, t, 0.7, 0.6, { filter: 'bandpass', f: 300, fTo: 1400, q: 0.6 })
+    c.tone(d, t, 110, 0.6, 0.4, { type: 'saw', slide: 55 })
+    c.tone(d, t + 0.05, 165, 0.5, 0.25, { duty: 0.25, slide: 80, vib: 9 })
+  },
+  roar(c, t, o, d) {
+    c.noise(d, t, 0.9, 0.7, { filter: 'bandpass', f: 220, fTo: 900, q: 0.5 })
+    c.tone(d, t, 80, 0.8, 0.5, { type: 'saw', slide: 50, vib: 11 })
+  },
+  warn(c, t, o, d) {
+    for (let i = 0; i < 3; i++) {
+      c.tone(d, t + i * 0.32, 660, 0.15, 0.2, { duty: 0.5 })
+      c.tone(d, t + i * 0.32 + 0.15, 520, 0.15, 0.2, { duty: 0.5 })
+    }
+  },
+  tell(c, t, o, d) {
+    c.tone(d, t, 1046, 0.05, 0.12, { duty: 0.125 })
+  },
+  stomp(c, t, o, d) {
+    c.tone(d, t, 60, 0.35, 0.7, { type: 'sine', slide: 28 })
+    c.noise(d, t, 0.3, 0.5, { f: 700, fTo: 90 })
+  },
+  break(c, t, o, d) {
+    c.noise(d, t, 0.25, 0.5, { f: 2600, fTo: 400 })
+    c.tone(d, t, 240, 0.08, 0.2, { duty: 0.125, slide: 90 })
+  },
+  shield(c, t, o, d) {
+    c.tone(d, t, 1200, 0.2, 0.15, { duty: 0.125, slide: 700 })
+  },
+  blip(c, t, o, d) {
+    c.tone(d, t, 1400 + Math.random() * 200, 0.02, 0.05, { duty: 0.5, release: 0.005 })
+  },
+  tally(c, t, o, d) {
+    c.tone(d, t, 1760, 0.025, 0.08, { duty: 0.5, release: 0.005 })
+  },
+  pickup(c, t, o, d) {
+    c.tone(d, t, 784, 0.05, 0.15, { duty: 0.25 })
+    c.tone(d, t + 0.05, 1175, 0.08, 0.15, { duty: 0.25 })
+  },
+  cheer(c, t, o, d) {
+    c.noise(d, t, 1.2, 0.25, { filter: 'bandpass', f: 1500, q: 0.4 })
+  },
+}

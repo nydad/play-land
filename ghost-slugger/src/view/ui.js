@@ -1,0 +1,290 @@
+// Menus, panels, cards and button prompts shared by every screen.
+import * as g from '../core/gfx.js'
+import { W, H } from '../core/util.js'
+import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe } from '../data/charms.js'
+import { relicById } from '../data/relics.js'
+
+export const C = {
+  ink: '#05040e',
+  panel: '#120c24',
+  line: '#3a2a66',
+  cream: '#fff6e0',
+  dim: '#8a80b0',
+  gold: '#ffcf3f',
+  red: '#ff4a5a',
+  cyan: '#5ef0ff',
+  green: '#7dff9a',
+  violet: '#c47bff',
+}
+
+export function panel(x, y, w, h, o = {}) {
+  g.alpha(o.alpha ?? 0.92)
+  g.rect(x, y, w, h, o.fill || C.panel)
+  g.alpha(1)
+  g.box(x, y, w, h, o.line || C.line)
+  g.box(x - 1, y - 1, w + 2, h + 2, C.ink)
+  if (o.title) {
+    const tw = g.measure(o.title, 's') + 10
+    g.rect(x + 8, y - 5, tw, 9, o.line || C.line)
+    g.text(o.title, x + 13, y - 5, { f: 's', c: o.titleColor || C.cream })
+  }
+}
+
+// Button names by device. Keyboard shows the compact ZXCV layout.
+export function btn(game, b) {
+  const pad = game.input.lastDevice === 'pad'
+  const touch = game.touchMode
+  if (touch) return { a: 'ATK', b: 'JUMP', c: 'DODGE', d: 'SP', ok: 'TAP', back: 'BACK', pause: 'II' }[b]
+  if (pad) return { a: '(X)', b: '(A)', c: '(B)', d: '(Y)', ok: '(A)', back: '(B)', pause: 'START' }[b]
+  return { a: 'Z', b: 'X', c: 'C', d: 'V', ok: 'Z', back: 'X', pause: 'ESC' }[b]
+}
+// "Z OK  X BACK" style footer
+export function hints(game, list, y = H - 11) {
+  let s = list.map(([b, label]) => btn(game, b) + ' ' + label).join('   ')
+  g.text(s, W / 2, y, { f: 's', c: C.dim, align: 'center' })
+}
+
+// A vertical menu with a cursor. items: {label, sub, disabled, value(), left(), right(), color}
+export class Menu {
+  constructor(items, o = {}) {
+    this.items = items
+    this.i = o.start || 0
+    this.o = o
+    this.rects = []
+    this.skip()
+    // land on something you can actually pick
+    if (this.items[this.i]?.disabled) {
+      const k = this.items.findIndex((it) => !it.disabled && !it.hidden)
+      if (k >= 0) this.i = k
+    }
+  }
+  skip(d = 1) {
+    let n = 0
+    while (this.items[this.i]?.hidden && n++ < this.items.length)
+      this.i = (this.i + d + this.items.length) % this.items.length
+  }
+  update(game) {
+    const inp = game.input
+    const n = this.items.length
+    if (inp.pressed.up) {
+      this.i = (this.i - 1 + n) % n
+      this.skip(-1)
+      game.sfx('move')
+    }
+    if (inp.pressed.down) {
+      this.i = (this.i + 1) % n
+      this.skip(1)
+      game.sfx('move')
+    }
+    const it = this.items[this.i]
+    if (inp.pressed.left && it.left) {
+      it.left()
+      game.sfx('move')
+    }
+    if (inp.pressed.right && it.right) {
+      it.right()
+      game.sfx('move')
+    }
+    if (inp.pointer) {
+      const hit = this.rects.findIndex(
+        (r) =>
+          r &&
+          inp.pointer.x >= r[0] &&
+          inp.pointer.x < r[0] + r[2] &&
+          inp.pointer.y >= r[1] &&
+          inp.pointer.y < r[1] + r[3]
+      )
+      if (hit >= 0) {
+        if (hit === this.i || this.o.oneTap) {
+          this.i = hit
+          return this.choose(game)
+        }
+        this.i = hit
+        game.sfx('move')
+      }
+    }
+    if (inp.pressed.ok || inp.pressed.a) return this.choose(game)
+    if (inp.pressed.back && this.o.back) {
+      game.sfx('back')
+      return this.o.back()
+    }
+    return null
+  }
+  choose(game) {
+    const it = this.items[this.i]
+    if (it.disabled) {
+      game.sfx('deny')
+      return null
+    }
+    game.sfx('select')
+    if (it.action) it.action()
+    return it
+  }
+  draw(x, y, o = {}) {
+    const lh = o.lh || 16
+    const f = o.f || 'l'
+    const w = o.w || 160
+    this.rects = []
+    let row = 0
+    this.items.forEach((it, i) => {
+      if (it.hidden) return
+      const yy = y + row * lh
+      row++
+      const sel = i === this.i
+      const align = o.align || 'left'
+      const tx = align === 'center' ? x : x + 12
+      const rx = align === 'center' ? x - w / 2 : x
+      this.rects[i] = [rx, yy - 2, w, lh]
+      if (sel) {
+        g.alpha(0.35)
+        g.rect(rx, yy - 2, w, lh - 1, C.line)
+        g.alpha(1)
+        const blink = Math.floor(performance.now() / 160) % 2
+        const cx = align === 'center' ? x - g.measure(it.label, f) / 2 - 10 : x + 2
+        if (blink) g.text('▶', cx, yy, { f: 's', c: C.gold })
+      }
+      const color = it.disabled ? '#4a4470' : sel ? it.color || C.gold : it.color || C.cream
+      g.text(it.label, tx, yy, { f, c: color, align: align === 'center' ? 'center' : 'left', sh: C.ink })
+      if (it.value)
+        g.text(String(it.value()), rx + w - 6, yy + (f === 'l' ? 2 : 0), {
+          f: 'm',
+          c: sel ? C.cream : C.dim,
+          align: 'right',
+        })
+      if (sel && it.sub && o.subY != null)
+        g.para(it.sub, o.subX ?? x, o.subY, o.subW ?? 300, { f: 'm', c: C.dim, align: o.subAlign })
+    })
+  }
+}
+
+// ---------- cards ----------
+export function cardColor(card) {
+  if (card.type === 'duo' || card.type === 'relic') return C.gold
+  if (card.type === 'charm' || card.type === 'up') return SCHOOLS[charmById[card.id].school].color
+  return C.dim
+}
+export function cardInfo(card, run) {
+  if (card.type === 'charm' || card.type === 'up') {
+    const def = charmById[card.id]
+    const lv = card.type === 'up' ? card.lv : 1
+    return {
+      top: SLOTS[def.slot],
+      school: SCHOOLS[def.school],
+      rarity: RARITY[card.r],
+      en: def.en,
+      kr: def.name,
+      desc: describe({ id: card.id, r: card.r, lv }),
+      foot:
+        card.type === 'up'
+          ? 'LV ' + (lv - 1) + ' ▶ ' + lv
+          : card.replace
+            ? 'SWAP ' + charmById[card.replace].en
+            : 'NEW',
+      footColor: card.type === 'up' ? C.green : card.replace ? C.red : C.cyan,
+    }
+  }
+  if (card.type === 'duo') {
+    const d = duoById[card.id]
+    return {
+      top: 'DUO',
+      rarity: RARITY[3],
+      en: d.en,
+      kr: d.name,
+      desc: d.desc,
+      foot: d.need.map((s) => SCHOOLS[s].en).join(' + '),
+      footColor: C.gold,
+      school: null,
+      duo: d,
+    }
+  }
+  if (card.type === 'relic') {
+    const r = relicById[card.id]
+    return {
+      top: 'TREASURE',
+      rarity: RARITY[3],
+      en: r.en,
+      kr: r.name,
+      desc: r.desc,
+      foot: 'PASSIVE',
+      footColor: C.gold,
+      icon: r.icon,
+    }
+  }
+  if (card.type === 'coins')
+    return {
+      top: 'COINS',
+      rarity: RARITY[0],
+      en: '+' + card.n + ' COINS',
+      kr: '엽전',
+      desc: '부적이 바닥났다. 대신 현금.',
+      foot: '',
+      icon: 14,
+    }
+  return { top: '', rarity: RARITY[0], en: '?', kr: '', desc: '' }
+}
+
+export function drawCard(card, run, x, y, w, h, o = {}) {
+  const info = cardInfo(card, run)
+  const col = cardColor(card)
+  const sel = o.sel
+  const lift = sel ? -4 : 0
+  y += lift
+  g.rect(x + 3, y + 3, w, h, 'rgba(5,4,14,0.6)')
+  g.rect(x, y, w, h, sel ? '#1c1238' : C.panel)
+  g.rect(x, y, w, 20, col)
+  g.box(x, y, w, h, sel ? C.cream : col)
+  if (sel) g.box(x - 1, y - 1, w + 2, h + 2, C.ink)
+  // header
+  g.text(info.top, x + 6, y + 5, { f: 's', c: C.ink })
+  g.text(info.rarity.en, x + w - 6, y + 5, { f: 's', c: C.ink, align: 'right' })
+  // emblem
+  const ey = y + 26
+  if (info.school) {
+    g.rect(x + w / 2 - 14, ey, 28, 28, C.ink)
+    g.box(x + w / 2 - 14, ey, 28, 28, col)
+    g.text(info.school.kr, x + w / 2, ey + 6, { f: 'xl', c: col, align: 'center' })
+  } else if (info.icon != null) g.spr('icon26:' + info.icon, x + w / 2, ey + 28)
+  else if (info.duo) {
+    const [a, b] = info.duo.need.map((s) => SCHOOLS[s])
+    g.text(a.kr, x + w / 2 - 9, ey + 6, { f: 'xl', c: a.color, align: 'center' })
+    g.text(b.kr, x + w / 2 + 9, ey + 6, { f: 'xl', c: b.color, align: 'center' })
+  }
+  const sm = o.small
+  g.text(info.en, x + w / 2, y + (sm ? 58 : 60), {
+    f: sm ? 'm' : 'l',
+    c: sel ? C.cream : '#e8e0ff',
+    align: 'center',
+  })
+  g.text(info.kr, x + w / 2, y + (sm ? 71 : 75), { f: sm ? 's' : 'm', c: info.rarity.color, align: 'center' })
+  g.para(info.desc, x + (sm ? 5 : 7), y + (sm ? 84 : 92), w - (sm ? 10 : 14), {
+    f: sm ? 's' : 'm',
+    c: C.cream,
+    lh: sm ? 10 : 12,
+  })
+  if (info.foot)
+    g.text(info.foot, x + w / 2, y + h - 13, { f: 's', c: info.footColor || C.dim, align: 'center' })
+  if (o.cost != null) {
+    const ok = o.afford
+    g.rect(x, y + h, w, 12, C.ink)
+    g.spr('icon14:14', x + w / 2 - 14, y + h + 12)
+    g.text(String(o.cost), x + w / 2 - 4, y + h + 2, { f: 'm', c: ok ? C.gold : C.red })
+  }
+  if (o.sold) {
+    g.alpha(0.7)
+    g.rect(x, y, w, h, C.ink)
+    g.alpha(1)
+    g.text('SOLD', x + w / 2, y + h / 2 - 8, { f: 'xl', c: C.red, align: 'center' })
+  }
+  return [x, y - lift, w, h]
+}
+
+export function hitRect(p, r) {
+  return p && r && p.x >= r[0] && p.x < r[0] + r[2] && p.y >= r[1] && p.y < r[1] + r[3]
+}
+
+// Bottom-of-screen caption box used by events and help.
+export function caption(lines, o = {}) {
+  const h = o.h || 46
+  panel(8, H - h - 8, W - 16, h, { title: o.title })
+  g.para(lines, 18, H - h + 2, W - 36, { f: 'm', c: C.cream, lh: 13 })
+}

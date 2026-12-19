@@ -1,0 +1,919 @@
+// Six bosses. Shared rule: JUST DODGE a rush and the boss is left open (stagger).
+import { clamp, approach, W } from '../core/util.js'
+import { LEFT, RIGHT } from './world.js'
+import { spawnEnemy } from './enemy.js'
+
+export function bossInit(w, e) {
+  e.phase = 1
+  e.moveCd = 1.0
+  e.poise = 0
+  e.poiseMax = Math.max(140, e.max * 0.11)
+  e.grow = 0
+  e.mv = null
+  e.history = []
+  e.st = 'enter'
+  e.scale = 1
+}
+
+const P = (w) => w.player
+const dmg = (e, n) => Math.round(n * e.dmgMul * (1 + 0.1 * (e.grow || 0)) * (e.phase >= 2 ? 1.08 : 1))
+const tellMul = (e, w) =>
+  e.tellMul * (e.phase >= 3 ? 0.78 : e.phase === 2 ? 0.88 : 1) * (w.run.gate >= 4 ? 0.9 : 1)
+
+function warn(w, e, t) {
+  w.addFx({ type: 'warn', x: e.x, y: e.y, z: e.def.h * e.scale + 8, life: t, color: '#ff4a5a' })
+  w.sfx('tell')
+}
+function lane(w, e, t, len = 480) {
+  w.hazards.push({
+    kind: 'lane',
+    x: e.x,
+    y: e.y,
+    dir: e.dir,
+    len,
+    life: t,
+    t: 0,
+    follow: null,
+    color: '#ff4a5a',
+  })
+}
+// one melee hit per move step
+function melee(w, e, range, depth, d, o = {}) {
+  if (e.mv.hit) return
+  const p = P(w)
+  const x0 = e.dir > 0 ? e.x - 6 : e.x - range,
+    x1 = e.dir > 0 ? e.x + range : e.x + 6
+  if (p.x + 9 >= x0 && p.x - 9 <= x1 && Math.abs(p.y - e.y) <= depth && p.z < (o.high ?? 50)) {
+    if (w.hurt(dmg(e, d), e, { dir: e.dir, kb: o.kb ?? 110, down: o.down })) e.mv.hit = true
+  }
+}
+function shock(w, e, o = {}) {
+  w.hazards.push({
+    kind: 'shock',
+    x: e.x,
+    y: e.y,
+    r: o.r0 ?? e.def.w,
+    speed: o.speed ?? 175,
+    max: o.max ?? 300,
+    dirs: [-1, 1],
+    dmg: dmg(e, o.dmg ?? 11),
+    life: 3,
+    t: 0,
+    from: e,
+    down: o.down,
+  })
+  w.sfx('stomp')
+  w.shake = Math.max(w.shake, 7)
+}
+function orb(w, e, x, y, vx, vy, d, o = {}) {
+  w.shots.push({
+    owner: 'e',
+    kind: o.kind || 'ghostfire',
+    x,
+    y,
+    z: o.z ?? 34,
+    vx,
+    vy,
+    vz: 0,
+    r: o.r ?? 6,
+    dmg: dmg(e, d),
+    life: o.life ?? 5,
+    reflect: o.reflect ?? true,
+    from: e,
+    color: o.color || '#7dffb0',
+  })
+}
+function summon(w, e, type, n) {
+  for (let i = 0; i < n; i++) {
+    const m = w.spawn({ type, side: i % 2 ? 'L' : 'R' })
+    m.cd = 1 + i * 0.5
+  }
+  w.sfx('roar')
+}
+function puff(w, x, y, color) {
+  w.addFx({ type: 'puff', x, y, z: 40, life: 0.35, color })
+}
+
+// ------------------------------------------------------------------
+const BOSSES = {
+  jangseung: {
+    pace: 1.15,
+    approach: 52,
+    moves: {
+      punch: { cond: (e, p, dx) => dx < 64, w: 3 },
+      stomp: { w: 2 },
+      charge: { cond: (e, p, dx) => dx > 100, w: 2 },
+      summon: { cond: (e) => e.phase >= 2 && !e.summoned, w: 6 },
+    },
+    run: {
+      punch(w, e, p, m, dt) {
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) warn(w, e, 0.62 * tellMul(e, w))
+          if (m.t > 0.62 * tellMul(e, w)) next(m)
+        } else if (m.step === 1) {
+          e.frame = e.def.sprite[3]
+          e.vx = e.dir * 120
+          melee(w, e, 60, 15, 13, { down: true, kb: 170 })
+          if (m.t > 0.14) next(m)
+        } else return rec(e, m, 0.75)
+      },
+      stomp(w, e, p, m, dt) {
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) warn(w, e, 0.85 * tellMul(e, w))
+          if (m.t > 0.85 * tellMul(e, w)) {
+            next(m)
+            shock(w, e, { dmg: 11 })
+          }
+        } else if (m.step === 1) {
+          e.frame = e.def.sprite[3]
+          if (e.phase >= 2 && m.t > 0.45 && !m.second) {
+            m.second = true
+            shock(w, e, { dmg: 11, speed: 210 })
+          }
+          if (m.t > (e.phase >= 2 ? 0.7 : 0.3)) next(m)
+        } else return rec(e, m, 0.8)
+      },
+      charge(w, e, p, m, dt) {
+        return rush(w, e, p, m, dt, { tell: 0.78, speed: 290, d: 14 })
+      },
+      summon(w, e, p, m) {
+        e.summoned = true
+        e.frame = e.def.sprite[2]
+        if (once(m)) summon(w, e, 'talgwi', 2)
+        if (m.t > 0.8) return true
+      },
+    },
+  },
+  dueok: {
+    pace: 0.95,
+    approach: 56,
+    moves: {
+      club: { cond: (e, p, dx) => dx < 72, w: 3 },
+      tackle: { cond: (e, p, dx) => dx > 80, w: 2 },
+      leap: { w: 1.4 },
+      fire: { cond: (e, p, dx) => e.phase >= 2 && dx > 90, w: 2 },
+    },
+    run: {
+      club(w, e, p, m, dt) {
+        const tells = [0.55, 0.32, 0.42]
+        const i = m.step >> 1
+        if (i > 2) return rec(e, m, 0.7)
+        if (m.step % 2 === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) {
+            face(e, p)
+            warn(w, e, tells[i] * tellMul(e, w))
+            m.hit = false
+          }
+          if (m.t > tells[i] * tellMul(e, w)) next(m)
+        } else {
+          e.frame = e.def.sprite[3]
+          e.vx = e.dir * 90
+          if (m.t < 0.02) w.sfx('bigswing')
+          melee(w, e, 62, 15, i === 2 ? 14 : 9, { down: i === 2, kb: i === 2 ? 180 : 90 })
+          if (m.t > 0.13) next(m)
+        }
+      },
+      tackle(w, e, p, m, dt) {
+        return rush(w, e, p, m, dt, { tell: 0.62, speed: 360, d: 15 })
+      },
+      leap(w, e, p, m, dt) {
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (m.t > 0.35 * tellMul(e, w)) {
+            next(m)
+            e.vz = 640
+            w.sfx('jump')
+          }
+        } else if (m.step === 1) {
+          e.frame = e.def.sprite[1]
+          e.z += e.vz * dt
+          if (e.z > 300) {
+            next(m)
+            m.mark = {
+              kind: 'slam',
+              x: p.x,
+              y: p.y,
+              r: 38,
+              warn: 0.95,
+              dmg: dmg(e, 18),
+              life: 2,
+              t: 0,
+              from: e,
+            }
+            w.hazards.push(m.mark)
+          }
+        } else if (m.step === 2) {
+          // the marker tracks for a while, then locks
+          if (m.t < 0.55) {
+            m.mark.x += clamp(p.x - m.mark.x, -200 * dt, 200 * dt)
+            m.mark.y += clamp(p.y - m.mark.y, -90 * dt, 90 * dt)
+          }
+          e.x = m.mark.x
+          e.y = m.mark.y
+          if (m.t > m.mark.warn - 0.12) {
+            e.z = Math.max(0, e.z - 2600 * dt)
+          }
+          if (m.mark.fired) {
+            e.z = 0
+            next(m)
+            shock(w, e, { max: 130, dmg: 9, speed: 220 })
+          }
+        } else return rec(e, m, 0.9)
+      },
+      fire(w, e, p, m) {
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) warn(w, e, 0.5)
+          if (m.t > 0.5) {
+            face(e, p)
+            for (const dy of [-18, 0, 18])
+              orb(w, e, e.x + e.dir * 20, clamp(p.y + dy, w.floor[0], w.floor[1]), e.dir * 92, 0, 12, {
+                color: '#ff7a3d',
+                r: 7,
+              })
+            w.sfx('fire')
+            next(m)
+          }
+        } else return rec(e, m, 0.8)
+      },
+    },
+  },
+  chasa: {
+    pace: 1.0,
+    keep: 120,
+    moves: {
+      rope: { cond: (e, p, dx, al) => dx > 70 && dx < 280, w: 2.2 },
+      volley: { w: 2 },
+      blink: { w: 1.5 },
+      slash: { cond: (e, p, dx) => dx < 56, w: 3 },
+      summon: { cond: (e) => e.phase >= 2 && !e.summoned, w: 6 },
+    },
+    run: {
+      rope(w, e, p, m, dt) {
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) {
+            face(e, p)
+            e.y = clamp(p.y, w.floor[0], w.floor[1])
+            lane(w, e, 0.7 * tellMul(e, w), 300)
+            warn(w, e, 0.7 * tellMul(e, w))
+          }
+          if (m.t > 0.7 * tellMul(e, w)) {
+            next(m)
+            e.pullDone = false
+            m.rope = {
+              kind: 'rope',
+              x: e.x,
+              y: e.y,
+              dir: e.dir,
+              len: 10,
+              speed: 460,
+              max: 320,
+              dmg: dmg(e, 10),
+              life: 2,
+              t: 0,
+              from: e,
+            }
+            w.hazards.push(m.rope)
+            w.sfx('shoot')
+          }
+        } else if (m.step === 1) {
+          e.frame = e.def.sprite[3]
+          if (e.pullDone) {
+            next(m)
+            m.hit = false
+          } else if (m.rope.gone || m.t > 1.2) return rec(e, m, 0.6)
+        } else if (m.step === 2) {
+          e.frame = e.def.sprite[2]
+          if (m.t > 0.18) next(m)
+        } else if (m.step === 3) {
+          e.frame = e.def.sprite[3]
+          melee(w, e, 50, 14, 14, { down: true, kb: 160 })
+          if (m.t > 0.15) next(m)
+        } else return rec(e, m, 0.7)
+      },
+      volley(w, e, p, m) {
+        const n = e.phase >= 2 ? 5 : 3
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) warn(w, e, 0.55 * tellMul(e, w))
+          if (m.t > 0.55 * tellMul(e, w)) next(m)
+        } else if (m.step <= n) {
+          e.frame = e.def.sprite[3]
+          if (once(m)) {
+            face(e, p)
+            const dy = (m.step - 1 - (n - 1) / 2) * 13
+            orb(w, e, e.x + e.dir * 16, clamp(p.y + dy, w.floor[0], w.floor[1]), e.dir * 120, 0, 10)
+            w.sfx('shoot')
+          }
+          if (m.t > 0.17) next(m)
+        } else return rec(e, m, 0.7)
+      },
+      blink(w, e, p, m) {
+        if (m.step === 0) {
+          if (once(m)) puff(w, e.x, e.y, '#4fb4ff')
+          e.hidden = true
+          if (m.t > 0.35) {
+            e.x = clamp(p.x - p.dir * 40, LEFT + 20, RIGHT - 20)
+            e.y = p.y
+            face(e, p)
+            e.hidden = false
+            puff(w, e.x, e.y, '#4fb4ff')
+            warn(w, e, 0.44 * tellMul(e, w))
+            next(m)
+          }
+        } else if (m.step === 1) {
+          e.frame = e.def.sprite[2]
+          if (m.t > 0.44 * tellMul(e, w)) next(m)
+        } else if (m.step === 2) {
+          e.frame = e.def.sprite[3]
+          e.vx = e.dir * 160
+          melee(w, e, 50, 14, 13, { kb: 140 })
+          if (m.t > 0.15) next(m)
+        } else return rec(e, m, 0.65)
+      },
+      slash(w, e, p, m) {
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) {
+            face(e, p)
+            warn(w, e, 0.45 * tellMul(e, w))
+          }
+          if (m.t > 0.45 * tellMul(e, w)) next(m)
+        } else if (m.step === 1) {
+          e.frame = e.def.sprite[3]
+          melee(w, e, 50, 14, 12, { kb: 130 })
+          if (m.t > 0.14) next(m)
+        } else return rec(e, m, 0.6)
+      },
+      summon(w, e, p, m) {
+        e.summoned = true
+        e.frame = e.def.sprite[2]
+        if (once(m)) summon(w, e, 'jeoseung', 2)
+        if (m.t > 0.8) return true
+      },
+    },
+  },
+  wolha: {
+    pace: 1.15,
+    keep: 112,
+    moves: {
+      fan: { w: 3 },
+      curtain: { w: 1.4 },
+      pillars: { w: 1.6 },
+      blink: { cond: (e, p, dx, al, w) => dx < 80 && w.time > (e.blinkCd || 0), w: 1.6 },
+      slap: { cond: (e, p, dx) => dx < 50, w: 2.4 },
+    },
+    run: {
+      fan(w, e, p, m) {
+        const reps = e.phase >= 2 ? 2 : 1
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) warn(w, e, 0.6 * tellMul(e, w))
+          if (m.t > 0.6 * tellMul(e, w)) next(m)
+        } else if (m.step <= reps) {
+          e.frame = e.def.sprite[3]
+          if (once(m)) {
+            face(e, p)
+            const base = (p.y - e.y) * 0.5
+            const n = e.phase >= 2 ? 2 : 1
+            for (let i = -n; i <= n; i++)
+              orb(w, e, e.x + e.dir * 18, e.y, e.dir * 135, base + i * (n > 1 ? 30 : 36), 9, {
+                kind: 'petal',
+                color: '#ff8ad0',
+                r: 5,
+              })
+            w.sfx('shoot')
+          }
+          if (m.t > 0.42) next(m)
+        } else return rec(e, m, 0.6)
+      },
+      curtain(w, e, p, m) {
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) {
+            warn(w, e, 0.7)
+            e.x = e.x < W / 2 ? LEFT + 30 : RIGHT - 30
+            face(e, p)
+          }
+          if (m.t > 0.7) next(m)
+        } else if (m.step <= (e.phase >= 2 ? 3 : 2)) {
+          e.frame = e.def.sprite[3]
+          if (once(m)) {
+            const lanes = 5
+            const gap = Math.floor(w.rng.next() * lanes)
+            for (let i = 0; i < lanes; i++) {
+              if (i === gap || (e.phase < 2 && i === (gap + 1) % lanes)) continue
+              const y = w.floor[0] + 4 + ((w.floor[1] - w.floor[0] - 8) * i) / (lanes - 1)
+              orb(w, e, e.x + e.dir * 10, y, e.dir * 105, 0, 11, {
+                kind: 'orb',
+                reflect: false,
+                color: '#c47bff',
+                r: 7,
+                z: 26,
+              })
+            }
+            w.sfx('fire')
+          }
+          if (m.t > 1.1) next(m)
+        } else return rec(e, m, 0.5)
+      },
+      pillars(w, e, p, m) {
+        const n = e.phase >= 2 ? 5 : 3
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) warn(w, e, 0.4)
+          if (m.t > 0.4) next(m)
+        } else if (m.step <= n) {
+          e.frame = e.def.sprite[3]
+          if (once(m))
+            w.hazards.push({
+              kind: 'pillar',
+              x: p.x + p.vx * 0.3,
+              y: p.y,
+              r: 18,
+              warn: 0.85,
+              dmg: dmg(e, 13),
+              life: 1.2,
+              t: 0,
+              from: e,
+            })
+          if (m.t > 0.32) next(m)
+        } else return rec(e, m, 0.5)
+      },
+      blink(w, e, p, m) {
+        if (once(m)) {
+          puff(w, e.x, e.y, '#c47bff')
+          e.blinkCd = w.time + 5
+        }
+        e.hidden = m.t < 0.3
+        if (m.t > 0.3 && !m.done) {
+          m.done = true
+          e.x = p.x < W / 2 ? RIGHT - 50 : LEFT + 50
+          e.y = clamp(p.y + w.rng.range(-20, 20), w.floor[0], w.floor[1])
+          puff(w, e.x, e.y, '#c47bff')
+        }
+        // she lands with her guard down for a beat
+        if (m.t > 0.3) e.frame = e.def.sprite[0]
+        if (m.t > 0.85) return true
+      },
+      slap(w, e, p, m) {
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) {
+            face(e, p)
+            warn(w, e, 0.4 * tellMul(e, w))
+          }
+          if (m.t > 0.4 * tellMul(e, w)) next(m)
+        } else if (m.step === 1) {
+          e.frame = e.def.sprite[3]
+          melee(w, e, 46, 13, 10, { kb: 200 })
+          if (m.t > 0.14) next(m)
+        } else return rec(e, m, 0.4)
+      },
+    },
+  },
+  bulgasari: {
+    pace: 1.05,
+    approach: 58,
+    moves: {
+      swipe: { cond: (e, p, dx) => dx < 66, w: 3 },
+      roll: { cond: (e, p, dx) => dx > 90, w: 2 },
+      pound: { w: 1.6 },
+      scrap: { cond: (e, p, dx, al, w) => e.grow < 3 && !w.hazards.some((h) => h.kind === 'scrap'), w: 2.2 },
+      eat: { cond: (e, p, dx, al, w) => w.hazards.some((h) => h.kind === 'scrap' && h.landed), w: 2.6 },
+    },
+    run: {
+      swipe(w, e, p, m) {
+        const i = m.step >> 1
+        if (i > 1) return rec(e, m, 0.6)
+        if (m.step % 2 === 0) {
+          e.frame = e.def.sprite[2]
+          const t = (i ? 0.3 : 0.5) * tellMul(e, w)
+          if (once(m)) {
+            face(e, p)
+            warn(w, e, t)
+            m.hit = false
+          }
+          if (m.t > t) next(m)
+        } else {
+          e.frame = e.def.sprite[3]
+          e.vx = e.dir * 100
+          melee(w, e, 58 * e.scale, 15, 11, { kb: 120, down: i === 1 })
+          if (m.t > 0.14) next(m)
+        }
+      },
+      roll(w, e, p, m, dt) {
+        return rush(w, e, p, m, dt, { tell: 0.66, speed: 320, d: 16 })
+      },
+      pound(w, e, p, m) {
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          const t = 0.8 * tellMul(e, w)
+          if (once(m)) {
+            warn(w, e, t)
+            // the floor shows where the fists land for the whole wind-up
+            w.hazards.push({
+              kind: 'slam',
+              x: e.x,
+              y: e.y,
+              r: 44 * e.scale,
+              warn: t,
+              dmg: dmg(e, 14),
+              life: t + 0.3,
+              t: 0,
+              from: e,
+            })
+          }
+          if (m.t > t) {
+            next(m)
+            shock(w, e, { dmg: 12, speed: 200, r0: 44 * e.scale })
+          }
+        } else if (m.step === 1) {
+          e.frame = e.def.sprite[3]
+          if (m.t > 0.35) next(m)
+        } else return rec(e, m, 0.8)
+      },
+      scrap(w, e, p, m) {
+        e.frame = e.def.sprite[2]
+        if (once(m)) {
+          w.sfx('roar')
+          for (let i = 0; i < 3; i++)
+            w.hazards.push({
+              kind: 'scrap',
+              x: i === 0 ? clamp(p.x, 40, 440) : w.rng.range(50, 430),
+              y: i === 0 ? p.y : w.rng.range(w.floor[0] + 6, w.floor[1] - 6),
+              life: 30,
+              t: 0,
+              drop: 0.6 + i * 0.3,
+              from: e,
+            })
+        }
+        if (m.t > 0.9) return true
+      },
+      eat(w, e, p, m, dt) {
+        const s = w.hazards
+          .filter((h) => h.kind === 'scrap' && h.landed && !h.gone)
+          .sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0]
+        if (!s) return true
+        if (m.step === 0) {
+          const dx = s.x - e.x,
+            dy = s.y - e.y
+          e.vx = Math.sign(dx) * e.speed * 1.6
+          e.vy = Math.sign(dy) * e.speed
+          e.dir = Math.sign(dx) || e.dir
+          walk(e, dt)
+          if (Math.abs(dx) < 10 && Math.abs(dy) < 6) next(m)
+          if (m.t > 4) return true
+        } else {
+          e.vx = 0
+          e.vy = 0
+          e.frame = e.def.sprite[m.t % 0.3 < 0.15 ? 2 : 3]
+          if (m.t > 1.1) {
+            s.gone = true
+            e.grow = Math.min(3, e.grow + 1)
+            e.scale = 1 + e.grow * 0.08
+            e.hp = Math.min(e.max, e.hp + e.max * 0.04)
+            w.pop(e.x, e.y - e.def.h * e.scale - 10, 'POWER UP', '#ff4a5a', { big: true })
+            w.sfx('power')
+            return true
+          }
+        }
+      },
+    },
+  },
+  heukbeom: {
+    pace: 0.8,
+    approach: 54,
+    moves: {
+      claw: { cond: (e, p, dx) => dx < 70, w: 3 },
+      rush: { cond: (e, p, dx) => dx > 70, w: 2.4 },
+      pounce: { w: 1.6 },
+      roar: { cond: (e, p, dx) => dx < 110, w: 1.2 },
+      fire: { cond: (e) => e.phase >= 3, w: 2 },
+      summon: { cond: (e) => e.phase >= 2 && !e.summoned, w: 6 },
+    },
+    run: {
+      claw(w, e, p, m) {
+        const hits = e.phase >= 2 ? 3 : 2
+        const tells = [0.42, 0.24, 0.3]
+        const i = m.step >> 1
+        if (i >= hits) return rec(e, m, 0.55)
+        if (m.step % 2 === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) {
+            face(e, p)
+            warn(w, e, tells[i] * tellMul(e, w))
+            m.hit = false
+          }
+          if (m.t > tells[i] * tellMul(e, w)) next(m)
+        } else {
+          e.frame = e.def.sprite[3]
+          e.vx = e.dir * 150
+          melee(w, e, 56, 14, i === hits - 1 ? 14 : 10, {
+            kb: i === hits - 1 ? 170 : 90,
+            down: i === hits - 1,
+          })
+          if (m.t > 0.12) next(m)
+        }
+      },
+      rush(w, e, p, m, dt) {
+        const r = rush(w, e, p, m, dt, { tell: 0.55, speed: 460, d: 17 })
+        if (r && e.phase >= 3 && !m.again && !e.stagger) {
+          m.again = true
+          m.step = 0
+          m.t = 0
+          m.seen = -1
+          m.hit = false
+          m.tellOverride = 0.35
+          return false
+        }
+        return r
+      },
+      pounce(w, e, p, m, dt) {
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) {
+            face(e, p)
+            m.mark = {
+              kind: 'slam',
+              x: p.x,
+              y: p.y,
+              r: 32,
+              warn: 0.75 * tellMul(e, w) + 0.35,
+              dmg: dmg(e, 16),
+              life: 2,
+              t: 0,
+              from: e,
+            }
+            w.hazards.push(m.mark)
+          }
+          if (m.t > 0.45 * tellMul(e, w)) {
+            next(m)
+            m.sx = e.x
+            m.sy = e.y
+          }
+        } else if (m.step === 1) {
+          e.frame = e.def.sprite[1]
+          const k = Math.min(1, m.t / 0.45)
+          e.x = m.sx + (m.mark.x - m.sx) * k
+          e.y = m.sy + (m.mark.y - m.sy) * k
+          e.z = Math.sin(k * Math.PI) * 90
+          if (m.mark.fired || k >= 1) {
+            e.z = 0
+            next(m)
+          }
+        } else return rec(e, m, 0.7)
+      },
+      roar(w, e, p, m) {
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) warn(w, e, 0.5 * tellMul(e, w))
+          if (m.t > 0.5 * tellMul(e, w)) {
+            next(m)
+            w.sfx('roar')
+            shock(w, e, { max: 110, dmg: 8, speed: 260, r0: 10 })
+            w.shake = 10
+          }
+        } else if (m.step === 1) {
+          e.frame = e.def.sprite[3]
+          if (m.t > 0.4) next(m)
+        } else return rec(e, m, 0.6)
+      },
+      fire(w, e, p, m) {
+        if (m.step === 0) {
+          e.frame = e.def.sprite[2]
+          if (once(m)) warn(w, e, 0.55)
+          if (m.t > 0.55) next(m)
+        } else if (m.step <= 2) {
+          e.frame = e.def.sprite[3]
+          if (once(m)) {
+            face(e, p)
+            const lanes = 5
+            const gap = Math.floor(w.rng.next() * lanes)
+            for (let i = 0; i < lanes; i++) {
+              if (i === gap) continue
+              const y = w.floor[0] + 4 + ((w.floor[1] - w.floor[0] - 8) * i) / (lanes - 1)
+              orb(w, e, e.x + e.dir * 10, y, e.dir * 150, 0, 13, {
+                kind: 'orb',
+                reflect: false,
+                color: '#ff3a5a',
+                r: 7,
+                z: 24,
+              })
+            }
+            w.sfx('fire')
+          }
+          if (m.t > 0.9) next(m)
+        } else return rec(e, m, 0.5)
+      },
+      summon(w, e, p, m) {
+        e.summoned = true
+        e.frame = e.def.sprite[2]
+        if (once(m)) summon(w, e, 'wolf', 2)
+        if (m.t > 0.8) return true
+      },
+    },
+  },
+}
+
+// generic lane rush, used by several bosses
+function rush(w, e, p, m, dt, o) {
+  const tell = (m.tellOverride ?? o.tell) * tellMul(e, w)
+  if (m.step === 0) {
+    e.frame = e.def.sprite[2]
+    if (once(m)) {
+      face(e, p)
+      e.y += clamp(p.y - e.y, -16, 16)
+      lane(w, e, tell)
+      warn(w, e, tell)
+    }
+    if (m.t > tell) {
+      next(m)
+      e.mv.rush = true
+      w.sfx('dodge')
+    }
+  } else if (m.step === 1) {
+    e.frame = e.def.sprite[3]
+    e.vx = e.dir * o.speed
+    e.vy = 0
+    if (Math.floor(m.t * 60) % 2 === 0)
+      w.addFx({
+        type: 'after',
+        x: e.x,
+        y: e.y,
+        z: e.z,
+        frame: e.frame,
+        dir: e.dir,
+        life: 0.16,
+        color: '#ff4a5a',
+        scale: e.scale,
+      })
+    melee(w, e, e.def.w + 16, 14, o.d, { down: true, kb: 200 })
+    const past = (e.x - p.x) * e.dir > 70
+    if (e.x <= LEFT + 4 || e.x >= RIGHT - 4 || (past && m.t > 0.25) || m.t > 1.6) {
+      next(m)
+      e.mv.rush = false
+      if (e.x <= LEFT + 4 || e.x >= RIGHT - 4) {
+        w.shake = Math.max(w.shake, 6)
+        w.sfx('heavy')
+      }
+    }
+  } else {
+    e.vx = approach(e.vx, 0, 900 * dt)
+    return rec(e, m, 0.75)
+  }
+}
+function next(m) {
+  m.step++
+  m.t = 0
+  m.hit = false
+}
+// true on the first frame of each step
+function once(m) {
+  if (m.seen === m.step) return false
+  m.seen = m.step
+  return true
+}
+function rec(e, m, t) {
+  e.frame = e.def.sprite[0]
+  e.vx = 0
+  if (m.t > t) return true
+}
+function face(e, p) {
+  e.dir = Math.sign(p.x - e.x) || e.dir
+}
+function walk(e, dt) {
+  e.walk = (e.walk || 0) + dt * 5
+  e.frame = e.def.sprite[Math.floor(e.walk) % 2 ? 1 : 0]
+}
+
+export function updateBoss(w, e, dt) {
+  const p = P(w)
+  const B = BOSSES[e.def.ai]
+  if (e.dead) {
+    // dying: shudder and burst
+    e.vx = 0
+    e.frame = e.def.sprite[2]
+    e.hidden = false
+    e.z = Math.max(0, e.z - 400 * dt)
+    if (Math.floor(e.t * 8) !== Math.floor((e.t - dt) * 8))
+      w.addFx({
+        type: 'burst',
+        x: e.x + w.fxr.range(-24, 24),
+        y: e.y + w.fxr.range(-4, 4),
+        z: w.fxr.range(10, e.def.h),
+        r: 18,
+        life: 0.3,
+        color: w.fxr.pick(['#ffffff', '#ffcf3f', '#ff6a3d']),
+      })
+    if (e.t > 2.2) e.gone = true
+    return
+  }
+  e.poise = Math.max(0, e.poise - e.poiseMax * 0.1 * dt)
+  // phases
+  const frac = e.hp / e.max
+  const target = e.def.ai === 'heukbeom' ? (frac < 0.3 ? 3 : frac < 0.62 ? 2 : 1) : frac < 0.5 ? 2 : 1
+  if (target > e.phase && e.st !== 'enter') {
+    e.phase = target
+    w.say(target === 3 ? 'FINAL RAGE' : 'RAGE', '#ff4a5a', null, 1.2)
+    w.sfx('roar')
+    w.shake = 10
+    w.flash = 0.5
+    w.flashColor = '#ff2040'
+    e.moveCd = Math.min(e.moveCd, 0.4)
+  }
+  if (e.forceStagger || (e.poise >= e.poiseMax && e.st !== 'stagger' && e.st !== 'enter')) {
+    e.forceStagger = false
+    e.poise = 0
+    e.st = 'stagger'
+    e.t = 0
+    e.mv = null
+    e.hidden = false
+    e.z = 0
+    e.vx = -e.dir * 60
+    w.pop(e.x, e.y - e.def.h * e.scale - 8, 'OPENING!', '#ffe14d', { big: true })
+    w.sfx('break')
+  }
+  switch (e.st) {
+    case 'enter': {
+      const tx = e.x > W / 2 ? 370 : 110
+      e.vx = Math.sign(tx - e.x) * e.speed
+      e.dir = -Math.sign(e.x - W / 2) || -1
+      walk(e, dt)
+      if (Math.abs(tx - e.x) < 4) {
+        e.st = 'move'
+        e.t = 0
+        e.vx = 0
+        e.dir = Math.sign(p.x - e.x) || -1
+      }
+      break
+    }
+    case 'stagger':
+      e.vx = approach(e.vx, 0, 200 * dt)
+      e.frame = e.def.sprite[0]
+      e.flash = Math.max(e.flash, Math.floor(e.t * 10) % 2 ? 0.05 : 0)
+      if (e.t > 1.4) {
+        e.st = 'move'
+        e.t = 0
+        e.moveCd = 0.4
+      }
+      break
+    case 'move': {
+      e.moveCd -= dt
+      face(e, p)
+      const dx = Math.abs(p.x - e.x)
+      // positioning
+      if (B.keep) {
+        const s = e.x < p.x ? -1 : 1
+        let tx = p.x + s * B.keep
+        if (tx < LEFT + 20 || tx > RIGHT - 20) tx = p.x - s * B.keep
+        tx = clamp(tx, LEFT + 20, RIGHT - 20)
+        e.vx = Math.abs(tx - e.x) > 8 ? Math.sign(tx - e.x) * e.speed : 0
+      } else e.vx = dx > B.approach ? Math.sign(p.x - e.x) * e.speed : 0
+      e.vy = Math.abs(p.y - e.y) > 3 ? Math.sign(p.y - e.y) * e.speed * 0.6 : 0
+      if (e.vx || e.vy) walk(e, dt)
+      else e.frame = e.def.sprite[0]
+      const playerDown = p.st === 'down' || p.st === 'knock' || p.st === 'out' || p.st === 'dead'
+      if (e.moveCd <= 0 && !playerDown) {
+        const al = Math.abs(p.y - e.y)
+        const opts = Object.entries(B.moves).filter(([k, mv]) => !mv.cond || mv.cond(e, p, dx, al, w))
+        const recent = e.history.slice(-2)
+        const pick = w.rng.weighted(
+          opts.map(([k, mv]) => [
+            k,
+            mv.w * (recent.filter((r) => r === k).length >= 2 ? 0.1 : recent.includes(k) ? 0.5 : 1),
+          ])
+        )
+        e.history.push(pick)
+        e.mv = { id: pick, step: 0, t: 0, hit: false }
+        e.st = 'mv'
+        e.t = 0
+        e.vx = 0
+        e.vy = 0
+      }
+      break
+    }
+    case 'mv': {
+      const m = e.mv
+      const done = B.run[m.id](w, e, p, m, dt)
+      m.t += dt
+      if (done) {
+        e.st = 'move'
+        e.t = 0
+        e.mv = null
+        e.hidden = false
+        e.moveCd =
+          B.pace *
+          (e.phase >= 3 ? 0.45 : e.phase === 2 ? 0.65 : 1) *
+          (0.7 + w.rng.next() * 0.6) *
+          (w.run.casual ? 1.4 : 1)
+      }
+      break
+    }
+  }
+  e.x = clamp(e.x, LEFT + 6, RIGHT - 6)
+}

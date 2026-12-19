@@ -1,15 +1,17 @@
 {
   "name": "ghost-slugger",
   "private": true,
-  "version": "3.0.0",
+  "version": "4.0.0",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.mjs",
-    "qa": "node tests/browser.mjs",
-    "check": "npm run build && npm test && npm run qa && node tests/input.mjs && node tests/controls.mjs && node tests/journey.mjs && node tests/audio.mjs",
-    "balance": "node tests/human-sim.mjs 48",
-    "preview": "node scripts/preview.mjs"
+    "journey": "node tests/journey.mjs 12 expert",
+    "balance": "node tests/balance.mjs 8",
+    "art": "node scripts/art.mjs",
+    "fonts": "node scripts/fonts.mjs",
+    "serve": "node scripts/serve.mjs",
+    "check": "npm run build && npm test && node tests/journey.mjs 3 expert"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
@@ -17,5 +19,6 @@
     "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "sharp": "^0.35.6"
-  }
+  },
+  "description": "귀문타자 GHOST SLUGGER: retro arcade belt-scroll brawler x roguelite, solo, for the web"
 }

@@ -1,0 +1,99 @@
+// Folds a run's character, charms, duos, relics and dojo upgrades into flat stats.
+import { charmById, charmValue, duoById, DUOS } from '../data/charms.js'
+import { CHARACTERS } from '../data/characters.js'
+import { UPGRADES } from '../data/upgrades.js'
+
+export function computeBuild(run) {
+  const ch = CHARACTERS[run.char]
+  const s = {
+    maxHp: ch.hp,
+    dmg: 1,
+    batMul: 1,
+    finMul: 1,
+    specialMul: 1,
+    airMul: 1,
+    throwMul: 1,
+    flyMul: 1,
+    crit: 0.05,
+    critMul: 1.8,
+    speed: 1,
+    atkSpeed: 1,
+    spiritGain: 1,
+    dodges: 1,
+    dodgeDist: 1,
+    perfectWin: 1,
+    coinMul: 1,
+    scoreMul: 1,
+    dmgTaken: 1,
+    reflectMul: 1,
+    healMul: 1,
+    wave: 1,
+    v: {}, // id -> value
+    has: new Set(),
+    schools: new Set(),
+  }
+  for (const c of run.charms) {
+    const def = charmById[c.id]
+    if (!def) continue
+    s.has.add(c.id)
+    s.schools.add(def.school)
+    s.v[c.id] = charmValue(c)
+  }
+  for (const d of run.duos || []) s.has.add(d)
+  for (const r of run.relics) s.has.add(r)
+  const v = s.v,
+    h = (k) => s.has.has(k)
+  // charms with flat stat effects
+  if (h('iron_bat')) s.batMul += v.iron_bat / 100
+  if (h('wind_bat')) s.atkSpeed += v.wind_bat / 100
+  if (h('iron_swing')) {
+    s.finMul += v.iron_swing / 100
+    s.flyMul *= 2
+  }
+  if (h('wind_dodge')) {
+    s.dodges += 1
+    s.dodgeDist += v.wind_dodge / 100
+  }
+  if (h('iron_special')) s.specialMul += v.iron_special / 100
+  if (h('wind_special')) s.spiritGain += v.wind_special / 100
+  // duos
+  if (h('rod')) s.dmgTaken *= 0.8
+  if (h('guardian')) s.reflectMul += 0.5
+  if (h('gale')) s.flyMul *= 1.5
+  // relics
+  if (h('pouch')) s.maxHp += 25
+  if (h('claw')) s.crit += 0.15
+  if (h('coin')) s.coinMul += 0.4
+  if (h('beads')) {
+    s.airMul += 0.6
+    s.wave *= 2
+  }
+  if (h('soda')) {
+    s.speed += 0.15
+    s.atkSpeed += 0.1
+  }
+  if (h('mask')) s.spiritGain += 0.4
+  if (h('crane')) s.perfectWin += 0.6
+  if (h('star')) s.scoreMul *= 1.5
+  if (h('club')) {
+    s.dmg += 0.25
+    s.maxHp -= 15
+  }
+  if (h('fang')) s.critMul = 2.5
+  // dojo upgrades
+  for (const u of UPGRADES) {
+    const lv = run.meta?.[u.id] || 0
+    if (lv && u.apply) u.apply(s, lv)
+  }
+  ch.apply?.(s)
+  s.maxHp -= run.maxHpPenalty || 0
+  s.maxHp = Math.max(30, Math.round(s.maxHp))
+  return s
+}
+
+// Duos the run can be offered: both schools owned, not taken yet.
+export function availableDuos(run) {
+  const schools = new Set(run.charms.map((c) => charmById[c.id]?.school))
+  return DUOS.filter((d) => d.need.every((n) => schools.has(n)) && !(run.duos || []).includes(d.id))
+}
+export { duoById }

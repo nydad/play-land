@@ -1,122 +1,121 @@
-import { launch } from './capture.mjs'
-import { strict as assert } from 'node:assert'
-import { pathToFileURL } from 'node:url'
+// Plays the real build in Chromium: a bot fights, the script walks every screen.
+// Usage: node tests/journey.mjs [minutes] [skill]   (needs `npm run build` first)
+import { chromium } from 'playwright-core'
+import http from 'node:http'
+import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const { browser, page, errors, key, snap, url } = await launch()
-try {
-  const externals = []
-  page.on('request', (r) => {
-    if (/^https?:/.test(r.url())) externals.push(r.url())
-  })
-  await page.context().setOffline(true)
-  await page.goto(process.argv[2] ? pathToFileURL(path.resolve(process.argv[2])).href : url)
-  await page.waitForFunction(() => window.__game && __game.a.hot.length)
-  const state = () => page.evaluate(() => __game.a.page)
-  await key('Enter')
-  await key('Enter')
-  await key('Escape')
-  await key('KeyG')
-  assert.equal(await state(), 'map')
-  const t = await page.evaluate(() => __game.a.run.time)
-  await key('ArrowRight')
-  assert.equal(await page.evaluate(() => __game.a.cursor), 0)
-  await key('Enter')
-  await key('KeyJ')
-  await key('ArrowLeft')
-  assert.equal(await page.evaluate(() => __game.a.story.index), 0)
-  await key('Escape')
-  assert.equal(await page.evaluate(() => __game.a.run.time), t)
-  await key('KeyG')
-  assert.equal(await state(), 'game')
-  await key('Escape')
-  await key('ArrowDown')
-  await key('KeyG')
-  assert.equal(await state(), 'map')
-  await key('Escape')
-  assert.equal(await page.evaluate(() => __game.a.cursor), 1)
-  await key('Escape')
-  await page.evaluate(() => {
-    const { a, advance } = __game
-    const g = a.run
-    g.enter(8)
-    g.cleared = 9
-    g.phase = 'won'
-    advance()
-  })
-  await key('Escape')
-  assert.equal(await state(), 'finale')
-  await page.evaluate(() => {
-    while (__game.a.page === 'finale') __game.advance()
-  })
-  const normal = await page.evaluate(() => __game.a.story.pages.map((p) => p.scene))
-  assert.deepEqual(normal, [7, 8, 9, 10, 0])
-  await key('Escape')
-  assert.equal(await state(), 'result')
-  await page.reload()
-  await page.waitForFunction(() => window.__game && __game.a.hot.length)
-  assert.equal(await page.evaluate(() => __game.a.data.endings), 1)
-  await key('ArrowUp')
-  await key('Enter')
-  await key('KeyG')
-  assert.equal(await state(), 'map')
-  await snap('archive')
-  const replay = await page.evaluate(() => {
-    const { a, draw, command } = __game
-    const out = []
-    for (let i = 0; i < 9; i++) {
-      a.cursor = i
-      for (let n = 0; n < ([1, 4, 7].includes(i) ? 2 : 1); n++) {
-        if (n) command('swap')
-        draw()
-        command('ok')
-        const frames = a.story.pages.map((p) => p.scene)
-        out.push([i, frames])
-        for (let j = 0; j < frames.length; j++) {
-          a.story.elapsed = 1
-          draw()
-          command('ok')
-        }
-        if (a.page !== 'map' || a.cursor !== i) throw Error('Replay returned to the wrong stage')
-        if (n) command('swap')
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
+const DIST = path.join(ROOT, 'dist')
+const SHOTS = process.env.SHOTS || path.join(ROOT, 'output', 'journey')
+const minutes = +(process.argv[2] || 4)
+const skill = process.argv[3] || 'expert'
+fs.rmSync(SHOTS, { recursive: true, force: true })
+fs.mkdirSync(SHOTS, { recursive: true })
+
+const server = http.createServer((req, res) => {
+  const f = path.join(DIST, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'))
+  if (!f.startsWith(DIST) || !fs.existsSync(f)) return res.writeHead(404).end()
+  res.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html' : 'image/png' })
+  fs.createReadStream(f).pipe(res)
+})
+await new Promise((r) => server.listen(0, r))
+const url = `http://localhost:${server.address().port}/`
+
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium',
+  args: ['--no-sandbox'],
+})
+const page = await browser.newPage({ viewport: { width: 960, height: 540 } })
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message + '\n' + e.stack))
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+await page.goto(url)
+await page.waitForFunction(() => window.__game?.scene)
+await page.evaluate((skill) => {
+  const game = window.__game
+  game.speed = 6
+  window.__seen = {}
+  window.__log = []
+  // the driver: one decision per animation frame
+  const press = (b) => {
+    game.input.queue.push(
+      { ok: 'KeyZ', a: 'KeyZ', back: 'Escape', right: 'ArrowRight', down: 'ArrowDown', c: 'KeyC' }[b]
+    )
+  }
+  window.__drive = () => {
+    const s = game.scene
+    if (!s || game.trans) return
+    const name = s.constructor.name
+    // hold on each new screen until the runner has had a look at it
+    if (s !== window.__cur) {
+      window.__cur = s
+      window.__wait = name !== 'Fight'
+    }
+    if (window.__wait) return
+    window.__seen[name] = (window.__seen[name] || 0) + 1
+    if (name === 'Fight') {
+      if (!s.bot) s.bot = new window.__gs.Bot(skill, 7)
+      if (s.paused) press('ok')
+      return
+    }
+    if (name === 'Title' && s.mode === 'attract') return press('ok')
+    if (name === 'Shop') {
+      // buy whatever is affordable, then leave
+      const it = s.items.findIndex((it) => !it.sold && it.cost <= s.run.coins && it.type !== 'reroll')
+      if (it >= 0 && (window.__shopTries = (window.__shopTries || 0) + 1) < 6) {
+        s.sel = it
+        return press('ok')
       }
+      window.__shopTries = 0
+      return press('back')
     }
-    return out
-  })
-  assert.equal(replay.length, 12)
-  assert.ok(replay.at(-1)[1].includes(9))
-  assert.equal(replay.at(-1)[1].includes(11), false)
-  assert.ok(replay.some((r) => r[1].includes('harbor')))
-  assert.equal(await page.evaluate(() => __game.a.data.wins), 1)
-  // Once the other ending is also unlocked the archive must select the two
-  // versions separately, without a second result screen or a second win.
-  const alternate = await page.evaluate(() => {
-    const { a, command, draw } = __game
-    a.data.endings = 3
-    a.cursor = 8
-    const outcome = () => {
-      command('ok')
-      const scenes = a.story.pages.map((f) => f.scene)
-      a.story.index = a.story.pages.length - 1
-      a.story.elapsed = 0.6
-      draw()
-      command('back')
-      return scenes
+    // a menu sitting on something greyed out: move along
+    const m = s.mode === 'train' ? s.tmenu : s.menu
+    if (m?.items?.[m.i]?.disabled) return press('down')
+    if (name === 'Continue') return press('ok')
+    if (name === 'NameEntry') return press('ok')
+    press('ok')
+  }
+  setInterval(window.__drive, 120)
+}, skill)
+
+const seenShot = new Set()
+const t0 = Date.now()
+let last = ''
+while (Date.now() - t0 < minutes * 60000) {
+  await page.waitForTimeout(500)
+  const st = await page.evaluate(() => {
+    const g = window.__game
+    const s = g.scene
+    const r = s?.run
+    return {
+      scene: s?.constructor.name,
+      stage: r?.stage,
+      score: r?.score,
+      lives: r?.lives,
+      cont: r?.continues,
+      node: s?.node?.kind,
+      hp: r?.hp,
     }
-    const full = outcome()
-    command('reroll')
-    const empty = outcome()
-    return { full, empty, wins: a.data.wins }
   })
-  assert.equal(alternate.wins, 1)
-  assert.ok(alternate.full.includes(11) && !alternate.full.includes(9))
-  assert.ok(alternate.empty.includes(9) && !alternate.empty.includes(11))
-  await key('Escape')
-  await key('Escape')
-  assert.equal(await state(), 'title')
-  assert.deepEqual(errors, [])
-  assert.deepEqual(externals, [])
-  console.log('Offline campaign map, pause/resume, 12 route replays and normal ending save passed.')
-} finally {
-  await browser.close()
+  const key = st.scene + (st.node ? ':' + st.node : '') + (st.scene === 'Fight' ? ':' + st.stage : '')
+  if (!seenShot.has(key)) {
+    seenShot.add(key)
+    await page.screenshot({
+      path: path.join(SHOTS, String(seenShot.size).padStart(2, '0') + '-' + key.replace(/:/g, '_') + '.png'),
+    })
+  }
+  await page.evaluate(() => (window.__wait = false))
+  const line = `${st.scene} st${st.stage} ${st.node || ''} score ${st.score} lives ${st.lives} cont ${st.cont}`
+  if (line !== last) console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', line)
+  last = line
+  if (st.scene === 'Ending' || errors.length) break
 }
+const seen = await page.evaluate(() => window.__seen)
+console.log('screens:', Object.keys(seen).join(', '))
+console.log(errors.length ? 'ERRORS:\n' + errors.slice(0, 5).join('\n') : 'no errors')
+await browser.close()
+server.close()
+process.exit(errors.length ? 1 : 0)

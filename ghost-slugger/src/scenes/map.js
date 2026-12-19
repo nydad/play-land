@@ -11,7 +11,7 @@ import { RULES } from '../sim/boss.js'
 import { GIMMICKS } from '../sim/gimmicks.js'
 import { BOUNTIES } from '../sim/bounty.js'
 import { syncFeats } from '../save.js'
-import { drawBuild } from './build.js'
+import { drawBuild, pageBuild } from './build.js'
 import { lifeIcon } from '../view/hud.js'
 import { drawPanel, night, PANEL } from './night.js'
 import * as flow from './flow.js'
@@ -334,7 +334,9 @@ export class MapScene {
     const inp = game.input
     this.t += 1 / 60
     if (this.build) {
+      if (pageBuild(game,this)) return
       if (inp.pressed.back || inp.pressed.ok || inp.pressed.d || inp.pointer) {
+        this.buildPage=0
         this.build = false
         game.sfx('back')
       }
@@ -384,7 +386,7 @@ export class MapScene {
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
     // the BUILD sheet brings its own footer and backdrop; nothing of the map shows through it
-    if (this.build) return drawBuild(game, run)
+    if (this.build) return drawBuild(game, run, run.hp,this.buildPage)
     const nodes = run.map.nodes
     const cur = run.pos == null ? null : nodes[run.pos]
     const choiceIds = new Set(this.choices.map((n) => n.id))

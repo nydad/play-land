@@ -21,6 +21,15 @@ export const C = {
   violet: '#c47bff',
 }
 
+// Share the same, non-random preview in the shop and on rewards.
+export function duoPreview(run,card) {
+  if(!card || card.sold) return null
+  const lost=run.lostDuos(card), added=run.newDuos(card)
+  if (lost.length) return {text:'교체 시 해제  ·  '+lost.map(d=>d.name).join(' / '),color:C.red}
+  if (added.length) return {text:'DUO 후보 추가  ·  '+added.map(d=>d.name).join(' / '),color:C.gold}
+  return null
+}
+
 export function panel(x, y, w, h, o = {}) {
   g.alpha(o.alpha ?? 0.92)
   g.rect(x, y, w, h, o.fill || C.panel)

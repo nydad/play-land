@@ -285,7 +285,11 @@ export class Run {
   offers(school, rarityBonus = 0) {
     const out = []
     const duos = availableDuos(this).filter((d) => !this.isLocked(d.id))
-    if (duos.length && this.rng.chance(school ? 0.22 : 0.35)) {
+    // A player who deliberately keeps two schools gets a choice by the third eligible
+    // deal. No free power: DUO still consumes one of the three cards and the pick.
+    this.duoWait = duos.length ? (this.duoWait || 0) + 1 : 0
+    if (duos.length && (this.rng.chance(school ? 0.22 : 0.35) || this.duoWait >= 3)) {
+      this.duoWait = 0
       const d = this.rng.pick(duos)
       out.push({ type: 'duo', id: d.id, r: 3 })
     }
@@ -353,12 +357,22 @@ export class Run {
     const b = this.rng.pick(pool)
     return { type: 'boon', id: b.id, r: 0, n: (this.boons[b.id] || 0) + 1 }
   }
-  lostDuos(card) {
-    if (card?.type !== 'charm' || !this.duos.length) return []
-    const next = charmById[card.id]
-    const schools = new Set(this.charms.map(c => charmById[c.id]).filter(c => c.slot !== next.slot).map(c => c.school))
+  schoolsAfter(card) {
+    const next=charmById[card.id]
+    const schools=new Set(this.charms.map(c=>charmById[c.id]).filter(c=>c.slot!==next.slot).map(c=>c.school))
     schools.add(next.school)
-    return DUOS.filter(d => this.duos.includes(d.id) && d.need.some(s => !schools.has(s)))
+    return schools
+  }
+  lostDuos(card) {
+    if(card?.type!=='charm' || !this.duos.length) return []
+    const schools=this.schoolsAfter(card)
+    return DUOS.filter(d=>this.duos.includes(d.id)&&d.need.some(s=>!schools.has(s)))
+  }
+  newDuos(card) {
+    if(card?.type!=='charm') return []
+    const schools=this.schoolsAfter(card)
+    return DUOS.filter(d=>!this.duos.includes(d.id) && !this.isLocked(d.id) &&
+      d.need.every(s=>schools.has(s)) && d.need.some(s=>!this.build.schools.has(s)))
   }
   take(card) {
     if (card.type === 'charm') {

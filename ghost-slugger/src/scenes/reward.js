@@ -1,7 +1,7 @@
 // Card picks after a fight, and the tally after a boss.
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas } from '../core/util.js'
-import { drawCard, hitRect, hints, panel, title as heading, C } from '../view/ui.js'
+import { btn, duoPreview, drawCard, hitRect, hints, panel, title as heading, C } from '../view/ui.js'
 import { SCHOOLS } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
 import * as flow from './flow.js'
@@ -18,7 +18,7 @@ export class Reward {
     this.run = run
     this.kind = o.kind
     this.school = o.school
-    this.step = o.kind === 'boss' ? 'relic' : 'charm'
+    this.step = o.kind === 'boss' || o.step === 'relic' ? 'relic' : 'charm'
     // every other ELITE pays a treasure as well (the map says which); the count is kept on the run
     this.treasure =
       o.kind === 'boss' || o.kind === 'secret' || (o.kind === 'elite' && run.eliteWins % 2 === 1)
@@ -33,8 +33,11 @@ export class Reward {
     if (this.dealt) return
     this.dealt = true
     // saved before the deal: a resumed run sees the same three cards
-    game.suspend(this.run, { s: 'reward', kind: this.kind, school: this.school })
+    this.saveDeal(game)
     this.deal()
+  }
+  saveDeal(game) {
+    game.suspend(this.run,{s:'reward',kind:this.kind,school:this.school,step:this.step})
   }
   deal() {
     const run = this.run
@@ -84,6 +87,7 @@ export class Reward {
   reroll(game) {
     if (this.run.rerolls <= 0 || this.step !== 'charm') return game.sfx('deny')
     this.run.rerolls--
+    this.saveDeal(game)
     game.sfx('blip')
     this.deal()
   }
@@ -96,6 +100,7 @@ export class Reward {
     if ((this.kind === 'elite' || this.kind === 'secret') && this.step === 'charm' && this.treasure) {
       this.step = 'relic'
       this.claimed = false
+      this.saveDeal(game)
       this.deal()
       return
     }
@@ -129,11 +134,10 @@ export class Reward {
           : this.kind === 'elite'
             ? '현상금은 부적으로 받는다.'
             : this.school
-              ? SCHOOLS[this.school].kr + ' 칸 몫이다.'
+              ? SCHOOLS[this.school].en + '  ·  같은 칸의 부적은 교체됩니다.'
               : ''
-    const lost = run.lostDuos(this.cards[this.sel])
-    const line = lost.length ? '교체하면 사라집니다  ·  ' + lost.map(d => d.name).join(' / ') : sub
-    g.text(line, W / 2, 34, { f: 'm', c: lost.length ? C.red : C.dim, align: 'center' })
+    const preview=duoPreview(run,this.cards[this.sel])
+    g.text(preview?.text || sub, W / 2, 34, { f: 'm', c: preview?.color || C.dim, align: 'center' })
     const n = this.cards.length
     const cw = 136,
       ch = 158,
@@ -150,7 +154,7 @@ export class Reward {
     this.rerollRect = null
     if (this.step === 'charm') {
       const can = run.rerolls > 0
-      const label = (game.touchMode ? 'REROLL' : 'V  REROLL') + ' ×' + run.rerolls
+      const label = (game.touchMode ? 'REROLL' : btn(game,'d')+'  REROLL') + ' ×' + run.rerolls
       g.text(label, W / 2, 226, { f: 'm', c: can ? C.cyan : '#4a4470', align: 'center' })
       this.rerollRect = [W / 2 - 50, 222, 100, 16]
     }

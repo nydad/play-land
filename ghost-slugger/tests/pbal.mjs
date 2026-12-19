@@ -38,6 +38,8 @@ if (isMainThread) {
     }
     for (let i = 0; i < Math.min(workers, jobs.length); i++) spawn()
   })
+  if (!res.length || res.length !== jobs.length) throw new Error('Incomplete balance sample: '+res.length+'/'+jobs.length)
+  for(const r of res) if(r.stuck) console.error('ROOM TIMEOUT',r.char,r.skill,r.seed,r.log.filter(l=>!l.cleared))
   const f = (n, d = 1) => n.toFixed(d)
   for (const char of chars)
     for (const skill of skills) {
@@ -106,6 +108,6 @@ if (isMainThread) {
     ext: run.extendsTotal || 0,
     stuck: r.stuck,
     time: run.time,
-    log: r.log.map(({ stage, kind, mod, deaths, s }) => ({ stage, kind, mod, deaths, s })),
+    log: r.log.map(({ stage, kind, mod, deaths, s,cleared }) => ({ stage, kind, mod, deaths, s,cleared })),
   })
 }

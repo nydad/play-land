@@ -1,0 +1,288 @@
+// Exercise the 60 Hz player path, including the frames swallowed by a hit stop.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Run } from '../src/sim/run.js'
+import { World } from '../src/sim/world.js'
+import { spawnEnemy } from '../src/sim/enemy.js'
+import { blankFrame } from '../src/core/input.js'
+import { perfectDodge, reflect, flyHit } from '../src/sim/procs.js'
+import { shotHit } from '../src/sim/items.js'
+import { updateShots } from '../src/sim/shots.js'
+import { bodyW } from '../src/core/util.js'
+import { setProfile } from '../src/data/feats.js'
+
+setProfile({})
+const chars=['danbi','taejin']
+function lab(char='danbi',stage=0){
+  const run=new Run({seed:7, char, stage, locked:[]})
+  const w=new World(run,run.makeRoom(run.choices()[0])), p=w.player
+  Object.assign(p,{x:150,y:222,dir:1,inv:0})
+  Object.assign(w,{queue:[{delay:100,type:'talgwi'}],wave:0,phase:'fight',props:[],items:[],gim:null})
+  function add(x=188,opts={},type='talgwi'){
+    const e=spawnEnemy(w,type,x,p.y)
+    Object.assign(e,{st:'tell',t:0,tell:8,dir:-1,inv:0,frame:e.def.sprite[2]},opts)
+    w.enemies.push(e)
+    return e
+  }
+  const step=(f={},n=1)=>{for(let i=0;i<n;i++) w.step({...blankFrame(),...f})}
+  const tap=()=>step({a:true,pa:true})
+  const charge=()=>{
+    tap()
+    for(let n=0;n<100 && p.chargeLvl!==2;n++) step({a:true})
+    assert.equal(p.chargeLvl,2)
+  }
+  return {run,w,p,add,step,tap,charge}
+}
+
+test('opening line drive works on both routes without forced input or a free hit',()=>{
+ for(const char of chars) for(const row of [0,1]) for(const delay of [0,24,54]) {
+  const run=new Run({seed:7,char}), w=new World(run,run.makeRoom(run.choices()[row]))
+  assert.ok(w.room.opener)
+  let flash
+  for(let i=0;i<70 && w.phase==='intro';i++) w.step(blankFrame())
+  for(let i=0;i<delay+150;i++){
+    if (flash==null && w.player.st==='charge' && w.player.chargeLvl===2) flash=i
+    w.step({...blankFrame(),a:i>=delay&&(flash==null || i<flash+6),pa:i===delay})
+  }
+  assert.equal(w.phase,'go')
+  assert.equal(w.stats.kills,3)
+  assert.ok(w.stats.homer>=1)
+  assert.equal(w.stats.hurt,0)
+ }
+ const r=new Run({gate:1,seed:7})
+ assert.ok(!r.makeRoom(r.choices()[0]).opener)
+})
+
+test('forward threat takes priority over a body just behind the shoulder, stick can override',()=>{
+ for(const dir of [1,-1]) for(const manual of [true,false]){
+  const {p,add,step}=lab()
+  p.dir=dir
+  const front=add(150+dir*34), back=add(150-dir*20)
+  step({a:true,pa:true,x:manual?-dir:0})
+  step({},14)
+  assert.equal(front.hp<front.max,!manual)
+  assert.equal(back.hp<back.max,manual)
+ }
+})
+
+test('a late active frame can connect once when invulnerability expires',()=>{
+ for(const char of chars) {
+  const {p,add,tap,step,w}=lab(char)
+  const e=add(183,{inv:0.09})
+  tap();step({},18)
+  assert.ok(p.hitSet.has(e))
+  assert.equal(w.combo,1)
+  assert.ok(e.hp<42)
+ }
+})
+
+test('hit range includes the end of the bat, rejects distant and off-lane targets',()=>{
+ for(const char of chars) for (const [dx,dy,land] of [[51,0,true],[66,0,false],[35,19,false]]) {
+  const {add,tap,step}=lab(char)
+  const e=add(150+dx,{y:222+dy})
+  tap();step({},12)
+  assert.equal(e.hp<42,land)
+ }
+})
+
+test('chip damage can finish a guard, no zero-HP standing enemy',()=>{
+ const {w,add,tap,step}=lab('danbi',4)
+ const e=add(182,{hp:1,st:'move',cd:0},'guard')
+ tap();step({},30)
+ assert.equal(e.hp,0)
+ assert.equal(w.stats.kills,1)
+ assert.ok(e.dead && !w.liveEnemies().includes(e))
+})
+
+test('desperation spends exactly eight HP on contact, never on a whiff or invulnerable target',()=>{
+ for(const mode of ['empty','hidden','getup','two']){
+  const {p,add,step}=lab()
+  if(mode==='two') {add(175);add(128)}
+  if(mode==='getup') add(185,{st:'getup',t:0.07})
+  if(mode==='hidden') add(185,{hidden:true})
+  step({d:true,pd:true});step({},20)
+  assert.equal(p.hp,mode==='two'?92:100)
+ }
+})
+
+test('a missed sweet swing does not pay out or prime the next attack',()=>{
+ const {w,p,step,charge}=lab()
+ charge();step({},30)
+ assert.ok(!p.critNext)
+ assert.ok(!w.fx.some(f=>f.text==='SWEET SPOT'))
+ assert.equal(w.stats.homer,0)
+})
+
+test('one crack, one homer and a short stop on normal and boss KOs',()=>{
+ for(const char of chars) for(const boss of [false,true]){
+  const {w,p,add,step,charge}=lab(char,boss?5:0)
+  charge()
+  const e=boss?add(p.x+42,{hp:1,st:'stagger',t:0.1},'heukbeom'):add(p.x+42)
+  if(boss) w.boss=e
+  for(let i=0;i<8 && !e.dead;i++)step()
+  assert.equal(w.hitstop,boss?17:12)
+  assert.equal(w.stats.homer,1)
+  assert.equal(w.stats.sweetHomer,1)
+  assert.equal(w.sounds.filter(([s])=>s==='crack'||s==='homerun').length,1)
+ }
+})
+
+test('a live or dead line drive carries through the same three targets',()=>{
+ for(const hp of [51,52,100]){
+  const {add,step,charge}=lab()
+  const [body,...targets]=[410,235,270,305].map(x=>add(x,{hp:100,max:100}))
+  body.hp=hp
+  charge();step({a:true},17)
+  body.x=195
+  step({},110)
+  assert.equal(targets.filter(e=>e.hp<100).length,3)
+ }
+})
+
+test('a single volley cannot drain five hits of life even across adjacent frames',()=>{
+ const {w,p}=lab()
+ const enemy={x:230}, volley=w.volley(enemy)
+ const petal=()=>({x:p.x,y:p.y,z:28,vx:0,vy:0,r:6,dmg:20,life:1,owner:'e',from:enemy,volley})
+ for(let i=0;i<5;i++) {
+  w.frames=i+1
+  w.shots=[petal()]
+  updateShots(w,1/60,1/60)
+ }
+ assert.equal(p.hp,80)
+ assert.notEqual(w.volley(enemy),volley)
+})
+
+test('a double KO is settled before changing area or paying out, save does not invent a life',()=>{
+ const {w,p,step,run}=lab()
+ w.queue=[]
+ w.wave=w.room.waves.length-1
+ w.area=w.areas-1
+ p.hp=1
+ w.hurt(8,null)
+ step({},150)
+ assert.equal(p.st,'dead')
+ assert.equal(w.phase,'fight')
+ assert.equal(w.result,null)
+ run.hp=0
+ run.recompute()
+ assert.equal(Run.fromJSON(JSON.parse(JSON.stringify(run))).hp,0)
+ w.respawn()
+ step()
+ assert.equal(w.phase,'clear')
+})
+
+test('a jump through GO returns to ground on the new plate',()=>{
+ const {w,p,step}=lab()
+ w.phase='go';w.phaseT=1;p.x=w.right-2
+ step({b:true,pb:true});step({},42)
+ assert.equal(w.area,1)
+ assert.equal(p.z,0)
+ assert.equal(p.vz,0)
+})
+
+function bossRoom(n,move){
+ const run=new Run({seed:7,stage:n-1})
+ const w=new World(run,run.makeRoom(run.map.nodes.at(-1)))
+ const step=()=>w.step(blankFrame())
+ for(let i=0;i<45&&!w.boss;i++)step()
+ const b=w.boss,p=w.player
+ Object.assign(p,{x:210,y:220,inv:0,st:'idle'})
+ Object.assign(b,{st:'mv',x:240,y:220,dir:-1,z:0,vz:0,mv:{id:move,step:0,t:0,hit:false}})
+ w.props=[];w.items=[];w.hitstop=0
+ return {w,b,p,step}
+}
+
+test('an interrupted slam cannot fire during the opening, landing matches the damage frame',()=>{
+ for(const n of [5,6]) for(const interrupt of [true,false]) for(const slow of [true,false]){
+  const {w,p,b,step}=bossRoom(n,n===5?'pound':'pounce')
+  step()
+  const mark=w.hazards.find(h=>h.kind==='slam')
+  assert.ok(mark)
+  for(let i=0;i<110;i++){
+    if(i===7 && slow)perfectDodge(w,null)
+    if(i===10 && interrupt)b.poise=b.poiseMax+10
+    step()
+    if(mark.fired)break
+  }
+  assert.equal(!!mark.fired,!interrupt)
+  if(interrupt) {assert.ok(!w.hazards.includes(mark));assert.equal(p.hp,100)}
+  else {assert.ok(b.z<0.01);assert.ok(p.hp<100);if(n===5) assert.equal(b.frame,b.def.sprite[3])}
+ }
+})
+
+test('the charge lane stays visible until the rush, including dodge slow motion',()=>{
+ for(const slow of [true,false]){
+  const {w,b,p,step}=bossRoom(1,'charge')
+  p.x=w.left
+  for(let i=0;i<125;i++) {
+    if(i===7 && slow)perfectDodge(w,null)
+    step()
+    if(b.mv?.rush)break
+    assert.ok(w.hazards.some(h=>h.kind==='lane'))
+  }
+  assert.ok(b.mv?.rush)
+ }
+})
+
+test('both walls give the slugger room to walk out against all six bosses',()=>{
+ for(let n=1;n<=6;n++)for(const side of ['left','right']){
+  const {w,b,p}=bossRoom(n,'')
+  const wall=w[side],d=side==='left'?1:-1
+  Object.assign(b,{st:'stagger',mv:null,x:wall,y:p.y,t:0,vx:0})
+  p.x=wall;p.inv=1
+  for(let i=0;i<30;i++)w.step(blankFrame())
+  assert.ok((b.x-p.x)*d>=bodyW(b)+9-0.01)
+  for(let i=0;i<32;i++)w.step({...blankFrame(),x:d})
+  assert.ok((p.x-wall)*d>30)
+ }
+})
+
+test('gloves, tape and guardian each apply their own multiplier once',()=>{
+ const damage=(id,kind)=>{
+  const {run,w,p,add}=lab('taejin')
+  if(id==='guardian') {run.duos=[id];run.recompute()}
+  else if(id)run.addRelic(id)
+  w.b=run.build
+  const target=add(200,{hp:1000,max:1000},'saseul')
+  if(kind==='fly'){
+    const body=add(185,{st:'air',vx:300})
+    body.fly={by:'bat',power:20,hits:new Set([body])}
+    flyHit(w,body,target)
+  }else if(kind==='reflect'){
+    const s={x:200,y:222,z:30,dmg:10,vx:-140,kind:'orb'}
+    reflect(w,s,p,true)
+    return s.dmg
+  }else shotHit(w,{kind,vx:260,x:200,y:222,dmg:22,pierce:0},target)
+  return 1000-target.hp
+ }
+ for(const [id,k,ratio] of [['gloves','fly',1.3],['guardian','reflect',1.5],['tape','ball',1.4],['tape','coal',1.4]]){
+  assert.ok(Math.abs(damage(id,k)-ratio*damage(null,k))<=1.1,k)
+ }
+})
+
+test('DUO previews do not roll cards, waiting is bounded, and only broken pairs are lost',()=>{
+ const run=new Run({seed:901,locked:[]})
+ const card=id=>({id,type:'charm',r:0})
+ run.take(card('iron_bat'))
+ const before=JSON.stringify(run)
+ assert.deepEqual(run.newDuos(card('wind_dodge')).map(d=>d.id),['gale'])
+ assert.equal(JSON.stringify(run),before)
+ run.take(card('wind_dodge'))
+ run.rng.chance=()=>false
+ for(let n=1;n<=3;n++) assert.equal(run.offers('wind').some(c=>c.id==='gale'),n===3)
+ run.take({type:'duo',id:'gale'})
+ assert.deepEqual(run.lostDuos(card('fire_bat')).map(d=>d.id),['gale'])
+ run.take(card('fire_bat'))
+ assert.ok(!run.build.has.has('gale'))
+})
+
+test('two wolves on offset lanes cannot keep retreating from a stationary player',()=>{
+ const {w,add,step}=lab('danbi',5)
+ const pack=[add(48,{st:'move',yOff:-18,cd:0},'wolf'),add(268,{st:'move',yOff:18,cd:0},'wolf')]
+ const acted=new Set()
+ for(let i=0;i<300;i++){
+  step()
+  for(const e of pack) if(e.st==='tell') acted.add(e)
+ }
+ assert.equal(acted.size,2)
+})

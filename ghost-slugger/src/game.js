@@ -21,7 +21,7 @@ export class Game {
       this.trans = null
       return this.swap(scene)
     }
-    if (this.trans) {
+    if (this.trans && !this.trans.swapped) {
       this.trans.to = scene
       return
     }

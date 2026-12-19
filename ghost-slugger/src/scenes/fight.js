@@ -10,7 +10,7 @@ import { ENEMIES } from '../data/enemies.js'
 import { SCHOOLS } from '../data/charms.js'
 import { RULES } from '../sim/boss.js'
 import { GIMMICKS } from '../sim/gimmicks.js'
-import { drawBuild } from './build.js'
+import { drawBuild,pageBuild } from './build.js'
 import { HowTo } from './meta.js'
 import { kingStill } from './map.js'
 import * as flow from './flow.js'
@@ -126,8 +126,10 @@ export class Fight {
   }
   updatePause(game) {
     const inp = game.input
+    if (this.showBuild && pageBuild(game,this)) return
     if (this.showBuild || this.showHelp) {
       if (inp.pressed.back || inp.pressed.ok || inp.pressed.pause || inp.pointer) {
+        this.buildPage=0
         this.showBuild = this.showHelp = false
         game.sfx('back')
       }
@@ -302,7 +304,7 @@ export class Fight {
     g.alpha(0.7)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
-    if (this.showBuild) return drawBuild(game, this.run,this.w.player.hp)
+    if (this.showBuild) return drawBuild(game, this.run,this.w.player.hp,this.buildPage)
     if (this.showHelp) return new HowTo().draw(game)
     g.text('PAUSE', W / 2, 60, { f: 'l', s: 2, c: C.cream, align: 'center' })
     if (this.confirmQuit && this.qmenu) {

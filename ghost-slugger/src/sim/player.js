@@ -1064,6 +1064,8 @@ function reflectShots(w, p, cx, cz, radius, a) {
 // ---------- grab and throw ----------
 function tryGrab(w, p, dt) {
   const inp = p.inp
+  // A walk out of either corner must never turn into an involuntary boss grapple.
+  const leavingWall=inp.x>0 ? p.x-w.left<=46 : w.right-p.x<=46
   if (!inp.x) {
     p.grabT = 0
     return
@@ -1072,7 +1074,7 @@ function tryGrab(w, p, dt) {
     (e) =>
       !e.dead &&
       // a boss only while it reels from an OPENING; a heavy never
-      (e.def.boss ? e.st === 'stagger' : !e.def.heavy && (e.st === 'move' || e.st === 'hurt')) &&
+      (e.def.boss ? !leavingWall && e.st === 'stagger' : !e.def.heavy && (e.st === 'move' || e.st === 'hurt')) &&
       (!e.bounty || e.open) &&
       !e.ally &&
       !(e.z > 2) &&
@@ -1084,8 +1086,14 @@ function tryGrab(w, p, dt) {
     p.grabT = 0
     return
   }
+  if(p.grabTarget!==e) {
+    p.grabTarget=e
+    p.grabT=0
+  }
   p.grabT += dt
   if (p.grabT < 0.1) return
+  p.grabT=0
+  p.grabTarget=null
   const boss = !!e.def.boss
   p.st = 'grab'
   p.t = 0

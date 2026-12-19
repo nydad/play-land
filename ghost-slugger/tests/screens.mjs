@@ -342,11 +342,11 @@ await shot(
     const game = window.__game
     window.__gs.flow.newRun(game, { char: 'taejin' })
   })
-  await p2.waitForFunction(() => window.__game.scene?.constructor.name === 'StageIntro', null, {
+  await p2.waitForFunction(() => !window.__game.trans && window.__game.scene?.constructor.name === 'StageIntro', null, {
     timeout: 5000,
   })
   await p2.evaluate(() => window.__gs.flow.toMap(window.__game, window.__game.scene.run))
-  await p2.waitForFunction(() => window.__game.scene?.constructor.name === 'MapScene', null, {
+  await p2.waitForFunction(() => !window.__game.trans && window.__game.scene?.constructor.name === 'MapScene', null, {
     timeout: 5000,
   })
   const before = await p2.evaluate(() => JSON.stringify(window.__game.scene.run.map))
@@ -356,7 +356,7 @@ await shot(
   await shot(p2, '33-title-resume', () => window.__game.swap(new window.__gs.scenes.Title({ menu: true })))
   const label = await p2.evaluate(() => window.__game.scene.menu.items[window.__game.scene.menu.i].label)
   await p2.evaluate(() => window.__game.scene.menu.items[window.__game.scene.menu.i].action())
-  await p2.waitForFunction(() => window.__game.scene?.constructor.name === 'MapScene', null, {
+  await p2.waitForFunction(() => !window.__game.trans && window.__game.scene?.constructor.name === 'MapScene', null, {
     timeout: 5000,
   })
   const after = await p2.evaluate(() => JSON.stringify(window.__game.scene.run.map))

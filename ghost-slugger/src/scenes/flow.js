@@ -53,7 +53,7 @@ export function resumeRun(game) {
   if (at.s === 'node' && run.map.nodes[at.node]) return enterNode(game, run, run.map.nodes[at.node])
   if (at.s === 'pitch' || (at.s === 'reward' && at.kind === 'boss' && run.stage === 5))
     return game.go(new LastPitch(run))
-  if (at.s === 'reward') return game.go(new Reward(run, { kind: at.kind, school: at.school }))
+  if (at.s === 'reward') return game.go(new Reward(run, { kind: at.kind, school: at.school, step:at.step }))
   return toMap(game, run)
 }
 export function stageIntro(game, run) {

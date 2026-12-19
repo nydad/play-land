@@ -96,6 +96,32 @@ export function computeBuild(run) {
     s.maxHp -= 15
   }
   if (h('fang')) s.critMul = 2.5
+  if (h('mitt')) {
+    s.sweetWin += 1
+    s.chargeSpeed += 0.25
+  }
+  if (h('gloves')) {
+    s.throwMul += 0.6
+    s.flyMul *= 1.3
+  }
+  if (h('spikes')) {
+    s.poundMul += 0.8
+    s.speed += 0.05
+  }
+  if (h('horn')) s.comboTime += 1.5
+  if (h('tape')) {
+    s.itemUses += 2
+    s.itemMul += 0.4
+  }
+  if (h('honey')) s.healMul += 0.5
+  if (h('fan')) {
+    s.dodges += 1
+    s.dodgeRefillMul *= 0.75
+  }
+  if (h('lid')) {
+    s.dmgTaken *= 0.85
+    s.reflectMul += 0.5
+  }
   // dojo upgrades
   for (const u of UPGRADES) {
     const lv = run.meta?.[u.id] || 0

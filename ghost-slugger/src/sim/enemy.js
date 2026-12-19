@@ -67,6 +67,66 @@ export function spawnEnemy(w, type, x, y, q = {}) {
 const dmg = (e, n) => Math.round(n * e.dmgMul)
 const P = (w) => w.player
 
+// How far the drawn body reaches either side of its feet (world units): the widest of the idle,
+// walk and wind-up frames, measured off sprites.json. The hurtbox (def.w) is much narrower, so a
+// clamp by it alone let a boss stand half off the screen.
+const VIS = {
+  talgwi: 34,
+  jeoseung: 40,
+  saseul: 47,
+  yeou: 36,
+  crow: 39,
+  blossom: 37,
+  guard: 51,
+  wolf: 39,
+  jangseung: 40,
+  chasa: 33,
+  bulgasari: 45,
+  dueok: 67,
+  wolha: 57,
+  heukbeom: 63,
+}
+export const visW = (e) => (VIS[e.def.ai] ?? VIS[e.type] ?? (e.def.w || 10) * 3.4) * (e.scale || 1)
+// Where a boss or a lieutenant may stand: inside the room and, its whole sprite, inside the view.
+// A boss arena is one locked screen; a lieutenant keeps to the room walls (the view scrolls).
+export function bigBounds(w, e) {
+  const v = visW(e)
+  const e0 = w.arena ? w.cam.x : 0,
+    e1 = w.arena ? w.cam.x + VW : W
+  const lo = Math.max(w.left, e0 + v),
+    hi = Math.min(w.right, e1 - v)
+  return [lo, Math.max(lo, hi)]
+}
+// Keep a big body where its sprite shows, and off the player: a boss pressing you into a wall
+// stops at your body (it never walks through you or stands on you); one that lands on you steps
+// back off. Walking into it yourself passes through, as in the arcades.
+function bigStep(w, e, x0) {
+  if (e.st === 'enter') return
+  const [lo, hi] = bigBounds(w, e)
+  e.x = clamp(e.x, lo, hi)
+  const p = P(w)
+  if (e.dead || e.hidden || p.st === 'dead' || p.st === 'grab' || e.st === 'grabbed') return
+  if (e.mv?.rush || e.sig?.rush || (e.z || 0) > 20 || p.z > 20) return
+  const min = bodyW(e) + 9
+  const dx = e.x - p.x
+  if (Math.abs(dx) >= min || Math.abs(e.y - p.y) >= 12) return
+  const moved = e.x - x0
+  const toward = moved && Math.sign(moved) === Math.sign(p.x - x0)
+  if (toward && Math.abs(x0 - p.x) >= min) {
+    // it walked or lunged into you this frame: it stops at your body
+    e.x = p.x + Math.sign(x0 - p.x) * min
+    e.vx = 0
+  } else if (toward || !(p.walked && Math.sign(p.walked) === Math.sign(dx))) {
+    // already on you (it landed, blinked, or you walked in and it pressed on): no further in, and
+    // a quick step back toward open floor
+    if (toward) e.x = x0
+    let side = Math.sign(e.x - p.x) || (p.x < w.midX ? 1 : -1)
+    if (p.x + side * min > hi || p.x + side * min < lo) side = -side
+    e.x += clamp(p.x + side * min - e.x, -3, 3)
+  }
+  e.x = clamp(e.x, lo, hi)
+}
+
 export function updateEnemy(w, e, dt) {
   e.bob = 0
   e.t += dt
@@ -74,13 +134,16 @@ export function updateEnemy(w, e, dt) {
   e.landT = Math.max(0, (e.landT || 0) - dt)
   e.inv = Math.max(0, e.inv - dt)
   if (e.dead) return deadStep(w, e, dt)
+  const x0 = e.x
   if (e.def.boss && !['air', 'grabbed'].includes(e.st)) {
     updateBoss(w, e, dt)
     move(w, e, dt)
+    bigStep(w, e, x0)
     return
   }
   if (e.bounty && bountyStep(w, e, dt)) {
     move(w, e, dt)
+    bigStep(w, e, x0)
     return
   }
   e.cd -= dt
@@ -185,6 +248,7 @@ export function updateEnemy(w, e, dt) {
       return
   }
   move(w, e, dt)
+  if (e.bounty) bigStep(w, e, x0)
 }
 
 function move(w, e, dt) {
@@ -205,7 +269,7 @@ function move(w, e, dt) {
       } else if (Math.abs(e.vx) > 160) {
         // wall splat: the body comes back off the wall toward the fight
         const speed = Math.abs(e.vx)
-        if (w.run.count('splat') >= 40) w.run.feat('wallball')
+        w.run.tick('splat', 'wallball')
         if (!e.dead)
           w.hit(e, {
             dmg: 8 + speed * 0.02,
@@ -379,14 +443,14 @@ function seek(w, e, tx, ty, mul = 1) {
   const sp = e.speed * mul
   e.vx = Math.abs(dx) > 3 ? Math.sign(dx) * sp : 0
   e.vy = Math.abs(dy) > 2 ? Math.sign(dy) * sp * 0.62 : 0
-  // separation
+  // separation: bodies, not points, so two big ones never stand in one spot on one depth line
   for (const o of w.enemies) {
-    if (o === e || o.dead || o.st === 'enter') continue
+    if (o === e || o.dead || o.st === 'enter' || (o.z || 0) > 20) continue
     const ox = e.x - o.x,
       oy = e.y - o.y
-    if (Math.abs(ox) < 20 && Math.abs(oy) < 9) {
-      e.vx += Math.sign(ox || e.seed - 0.5) * 22
-      e.vy += Math.sign(oy || e.seed - 0.5) * 14
+    if (Math.abs(ox) < Math.max(20, (bodyW(e) + bodyW(o)) * 0.8) && Math.abs(oy) < 9) {
+      e.vx += Math.sign(ox || e.seed - 0.5) * 30
+      e.vy += Math.sign(oy || e.seed - 0.5) * 18
     }
   }
   if (e.vx || e.vy) walkFrame(e, w.edt ?? 1 / 60)
@@ -401,7 +465,18 @@ function side(e, p) {
 function aligned(e, p, tol = 6) {
   return Math.abs(e.y - p.y) <= tol
 }
+// At most three regulars wind up or swing at once, so a crowd still reads as separate threats;
+// the rest keep their place and their token and go as soon as one is done.
+const SWINGS = 3
 function startTell(w, e, kind, tell) {
+  if (!e.def.boss && !e.bounty) {
+    let n = 0
+    for (const o of w.enemies) if (o !== e && !o.dead && !o.ally && (o.st === 'tell' || o.st === 'act')) n++
+    if (n >= SWINGS) {
+      e.cd = Math.max(e.cd, 0.2)
+      return
+    }
+  }
   e.st = 'tell'
   e.t = 0
   e.kind = kind
@@ -705,7 +780,8 @@ function actStep(w, e, dt) {
           w.hit(o, { dmg: 14, kind: 'proc', proc: true, juice: true, dir: e.dir, launch: [180, 170], hs: 3 })
         }
       }
-    if (k === 'lunge' && Math.floor(e.t * 60) % 2 === 0)
+    // a trail of two, not five: three lunging at once must not smear the crowd cyan
+    if (k === 'lunge' && Math.floor(e.t * 60) % 4 === 0)
       w.addFx({
         type: 'after',
         x: e.x,

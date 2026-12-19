@@ -4,7 +4,7 @@ export const FLOOR = {
   east0: 186,
   east1: 186,
   cages: 176,
-  switchback1: 204,
+  switchback1: 196, // the painted stairs end at about 195; 204 left the shallowest band in the game
   arcade: 184,
   east2: 184,
   east3: 184,

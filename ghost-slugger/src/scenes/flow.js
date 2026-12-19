@@ -17,6 +17,7 @@ export function newRun(game, o = {}) {
   const s = game.save
   const run = new Run({
     char: o.char,
+    color: o.color,
     gate: o.daily ? 0 : o.gate || 0,
     daily: o.daily,
     seed: o.daily ? daySeed() * 7 + 1 : undefined,

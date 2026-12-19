@@ -81,7 +81,8 @@ export function modResult(w) {
   if (!m) return null
   if (m === 'siege') {
     if (!w.stall || w.stall.hp <= 0) return null
-    w.run.feat('watch')
+    // NIGHT WATCH: a late stall kept without a scratch (data/feats.js)
+    if (w.stall.hp >= w.stall.max && w.room.stage >= 3) w.run.feat('watch')
     for (let i = 0; i < 4; i++) w.drop(w.stall.x + (i - 1.5) * 9, w.stall.y + 6, 'coins')
     w.drop(w.stall.x, w.stall.y + 8, 'rice')
     return 'STALL SAVED'

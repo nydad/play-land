@@ -64,7 +64,7 @@ export const BOONS = [
     name: '숨 고르기',
     seal: '息',
     max: 2,
-    desc: (n) => `DODGE 회복 ${20 * n}% 빠르게`,
+    desc: (n) => `DODGE 회복 시간 -${20 * n}%`,
     apply: (s, n) => (s.dodgeRefillMul *= 1 - 0.2 * n),
   },
   {

@@ -4,7 +4,9 @@ import { W, H } from '../core/util.js'
 import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe, modOn, MOD_LV } from '../data/charms.js'
 import { relicById } from '../data/relics.js'
 import { boonById } from '../data/boons.js'
+import { CHARACTERS } from '../data/characters.js'
 import { coin } from './coin.js'
+import { relicPixels, hasRelicArt } from './relicart.js'
 
 export const C = {
   ink: '#05040e',
@@ -42,6 +44,14 @@ export function title(str, rule, y = 8) {
   }
 }
 
+// The HI-SCORE table has one name and one row wherever it shows (the attract loop, RECORDS, the
+// initials screen): rank as a word, initials, eight digits, stage reached (ALL for a clear), the
+// slugger's full name.
+export const HI_TITLE = 'HI-SCORE'
+export const RANKS = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH', '9TH', '10TH']
+export const hiStage = (h) => (h.stage >= 7 ? 'ALL' : 'ST' + h.stage)
+export const hiChar = (h) => CHARACTERS[h.char]?.en || ''
+
 // Button names by device. Keyboard shows the compact ZXCV layout.
 export function btn(game, b) {
   const pad = game.input.lastDevice === 'pad'
@@ -59,6 +69,91 @@ export function hints(game, list, y = H - 11) {
   g.rect(Math.round(W / 2 - w / 2) - 4, y - 2, w + 8, 11, C.ink)
   g.alpha(1)
   g.text(s, W / 2, y, { f: 's', c: C.dim, align: 'center' })
+}
+
+// Copy wrap for cards and panels. It breaks only between words, keeps a lone mark ('·', ')', ',')
+// on the end of its line so no line starts with one, starts each ' · ' clause on a fresh line once
+// the whole will not fit ('공격 속도' is never split from its number), and never leaves one word
+// alone on the last line. Sentences count as clauses too ('잔상.' / '1초 뒤 폭발 22').
+// measure(str, f) gives a width; the screens pass g.measure.
+export function wrapLines(measure, str, maxW, f = 'm') {
+  const out = []
+  // tokens: a number rides with the word before it ('피해 +60%'), a mark with whatever precedes it
+  const tokens = (s) => {
+    const t = []
+    for (const w of s.split(' ')) {
+      const glue = /^[+\-×x]?[\d.,]+[%초s]?$/.test(w) && w.length <= 5
+      if (t.length && (glue || /^[·,.:;!?~)\]」』…]+$/.test(w))) t[t.length - 1] += ' ' + w
+      else t.push(w)
+    }
+    return t
+  }
+  // one clause by words; a word wider than the box is cut by characters
+  const byWords = (s) => {
+    const lines = [[]]
+    for (const w of tokens(s)) {
+      const cur = lines[lines.length - 1]
+      if (measure([...cur, w].join(' '), f) <= maxW) cur.push(w)
+      else if (measure(w, f) <= maxW) lines.push([w])
+      else {
+        if (cur.length) lines.push([])
+        let part = ''
+        for (const ch of w) {
+          if (part && measure(part + ch, f) > maxW) {
+            lines[lines.length - 1].push(part)
+            lines.push([])
+            part = ''
+          }
+          part += ch
+        }
+        lines[lines.length - 1].push(part)
+      }
+    }
+    return lines.map((l) => l.join(' '))
+  }
+  for (const par of String(str).split('\n')) {
+    if (measure(par, f) <= maxW) {
+      out.push(par)
+      continue
+    }
+    // clauses end at a ' · ' or a full stop; the mark stays on the clause it closes
+    const clauses = par.split(/(?<=[.?!·]) /)
+    const first = out.length
+    let line = ''
+    for (const c of clauses) {
+      const t = line ? line + ' ' + c : c
+      if (line && measure(t, f) <= maxW) {
+        line = t
+        continue
+      }
+      if (line) out.push(line)
+      const ls = byWords(c)
+      out.push(...ls.slice(0, -1))
+      line = ls[ls.length - 1]
+    }
+    out.push(line)
+    // no widow: a last line of one bare word takes the word before it, if that still fits, the
+    // line above keeps two and the two are in the same clause
+    const n = out.length
+    const prev = n - 2 >= first ? tokens(out[n - 2]) : []
+    if (prev.length >= 3 && !/[.?!·]$/.test(out[n - 2]) && !line.includes(' ')) {
+      const moved = prev.pop() + ' ' + line
+      if (measure(moved, f) <= maxW) {
+        out[n - 2] = prev.join(' ')
+        out[n - 1] = moved
+      }
+    }
+  }
+  return out
+}
+export const wrapCopy = (str, maxW, f = 'm') => wrapLines(g.measure, str, maxW, f)
+// g.para with wrapCopy: returns the height used
+export function para(str, x, y, maxW, o = {}) {
+  const f = o.f || 'm'
+  const lines = wrapCopy(str, maxW, f)
+  const lh = o.lh || g.lineH(f) + 1
+  lines.forEach((l, i) => g.text(l, x, y + i * lh, o))
+  return lines.length * lh
 }
 
 // A vertical menu with a cursor. items: {label, sub, disabled, value(), left(), right(), color}
@@ -169,7 +264,7 @@ export class Menu {
           align: 'right',
         })
       if (sel && it.sub && o.subY != null)
-        g.para(it.sub, o.subX ?? x, o.subY, o.subW ?? 300, { f: 'm', c: C.dim, align: o.subAlign })
+        para(it.sub, o.subX ?? x, o.subY, o.subW ?? 300, { f: 'm', c: C.dim, align: o.subAlign })
     })
   }
 }
@@ -202,8 +297,29 @@ export function seal(x, y, ch, o = {}) {
   g.text(ch, x, Math.round(y - g.lineH(f) / 2), { f, c: '#fff0d8', align: 'center' })
 }
 // An item picture centred on (x, y): a cell of the icon atlas at 14 or 26 px, or the 엽전.
+// the treasures drawn as pixels (view/relicart.js), baked once per size; centred like an atlas cell
+const relicCv = {}
+function relicIcon(id, x, y, size, o) {
+  const n = size + 2
+  const key = id + '|' + size
+  if (!relicCv[key]) {
+    const c = document.createElement('canvas')
+    c.width = c.height = n
+    const cx = c.getContext('2d')
+    relicPixels(id, size).forEach((col, p) => {
+      if (!col) return
+      cx.fillStyle = col
+      cx.fillRect(p % n, (p / n) | 0, 1, 1)
+    })
+    relicCv[key] = c
+  }
+  if (o.alpha != null) g.ctx.globalAlpha = o.alpha
+  g.ctx.drawImage(relicCv[key], Math.round(g.toScreenX(x) - n / 2), Math.round(g.toScreenY(y) - n / 2))
+  g.ctx.globalAlpha = 1
+}
 export function icon(id, x, y, size = 26, o = {}) {
   if (id === 'coin') coin(x, y, size >= 26 ? 22 : 12, o)
+  else if (hasRelicArt(id)) relicIcon(id, x, y, size, o)
   else g.spr('icon' + size + ':' + id, x, y, o)
 }
 
@@ -318,9 +434,8 @@ export function drawCard(card, run, x, y, w, h, o = {}) {
   }
   g.text(info.en, x + w / 2, y + 60, { f: 'l', c: sel ? C.cream : '#e8e0ff', align: 'center' })
   g.text(info.kr, x + w / 2, y + 75, { f: 'm', c: info.rarity.color, align: 'center' })
-  const dh = g.para(info.desc, x + 7, y + 92, w - 14, { f: 'm', c: C.cream, lh: 12 })
-  if (info.mod)
-    g.para(info.mod, x + 7, y + 95 + dh, w - 14, { f: 's', c: info.modOn ? C.gold : C.dim, lh: 10 })
+  const dh = para(info.desc, x + 7, y + 92, w - 14, { f: 'm', c: C.cream, lh: 12 })
+  if (info.mod) para(info.mod, x + 7, y + 95 + dh, w - 14, { f: 's', c: info.modOn ? C.gold : C.dim, lh: 10 })
   if (info.foot)
     g.text(info.foot, x + w / 2, y + h - 13, { f: 's', c: info.footColor || C.dim, align: 'center' })
   if (o.cost != null) {
@@ -346,5 +461,5 @@ export function hitRect(p, r) {
 export function caption(lines, o = {}) {
   const h = o.h || 46
   panel(8, H - h - 8, W - 16, h, { title: o.title })
-  g.para(lines, 18, H - h + 2, W - 36, { f: 'm', c: C.cream, lh: 13 })
+  para(lines, 18, H - h + 2, W - 36, { f: 'm', c: C.cream, lh: 13 })
 }

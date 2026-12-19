@@ -1,7 +1,7 @@
 // Non-combat stops on the route: the 24h store, the rest shrine, and ??? events.
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
-import { drawCard, hitRect, hints, panel, title, Menu, C } from '../view/ui.js'
+import { drawCard, hitRect, hints, panel, para, wrapCopy, title, Menu, C } from '../view/ui.js'
 import { NODE } from '../sim/run.js'
 import { charmById, SCHOOLS, RARITY } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
@@ -217,10 +217,17 @@ export class Rest {
     const ch = CHARACTERS[run.char]
     g.spr(ch.sheet + ':8', 128, 238)
     panel(252, 116, 214, 116)
-    if (this.mode === 'choose')
+    // the same footer as the other stops
+    if (this.mode === 'choose') {
       this.menu.draw(262, 126, { f: 'l', lh: 18, w: 194, subX: 262, subY: 172, subW: 194 })
-    else if (this.mode === 'train') this.tmenu.draw(262, 124, { f: 'm', lh: 13, w: 194 })
-    else {
+      hints(game, [['ok', 'CHOOSE']])
+    } else if (this.mode === 'train') {
+      this.tmenu.draw(262, 124, { f: 'm', lh: 13, w: 194 })
+      hints(game, [
+        ['ok', 'CHOOSE'],
+        ['back', 'BACK'],
+      ])
+    } else {
       g.text(this.msg, 359, 164, { f: 'l', c: C.cream, align: 'center' })
       hints(game, [['ok', 'NEXT']])
     }
@@ -338,15 +345,19 @@ export class EventScene {
     wallet(run)
     title(this.ev.en, NODE.event.color)
     panel(40, 44, W - 80, 54)
-    g.para(this.ev.text, 52, 56, W - 104, { f: 'm', c: C.cream, lh: 14 })
+    para(this.ev.text, 52, 56, W - 104, { f: 'm', c: C.cream, lh: 14 })
     if (this.play) this.play.draw(game)
     else if (!this.result) {
       panel(40, 112, W - 80, 16 + this.ev.options.length * 17)
       this.menu.draw(48, 120, { f: 'm', lh: 17, w: W - 96 })
       hints(game, [['ok', 'CHOOSE']])
     } else {
-      const n = Math.min(this.result.length, Math.floor(this.t * 40))
-      g.para(this.result.slice(0, n), W / 2 - 160, 128, 320, { f: 'l', c: C.gold, lh: 16 })
+      // wrapped whole, then typed in: a word never jumps a line as the line fills
+      let n = Math.floor(this.t * 40)
+      wrapCopy(this.result, 320, 'l').forEach((l, i) => {
+        if (n > 0) g.text(l.slice(0, n), W / 2 - 160, 128 + i * 16, { f: 'l', c: C.gold })
+        n -= l.length + 1
+      })
       if (this.t > 0.4) hints(game, [['ok', 'NEXT']])
     }
   }

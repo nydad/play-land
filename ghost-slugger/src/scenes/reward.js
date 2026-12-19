@@ -5,7 +5,7 @@ import { drawCard, hitRect, hints, panel, title as heading, C } from '../view/ui
 import { SCHOOLS } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
 import * as flow from './flow.js'
-import { stageClearTally, bossHeal } from '../sim/arcade.js'
+import { stageClearTally, bossHeal, bossFeats } from '../sim/arcade.js'
 import { featById } from '../data/feats.js'
 import { syncFeats } from '../save.js'
 
@@ -106,13 +106,19 @@ export class Reward {
     const relic = this.step === 'relic' && !this.dry
     const title = relic ? 'CHOOSE A TREASURE' : 'CHOOSE ONE'
     heading(title, relic ? null : this.school ? SCHOOLS[this.school].color : C.red)
+    // one line of scene, no rules: the cards say NEW, SWAP or LV UP themselves, and the SLOT rule
+    // lives in HOW TO PLAY
     const sub = relic
       ? this.kind === 'boss'
-        ? '보스가 남긴 것 중 하나만 고른다.'
-        : '현상범이 떨군 것 중 하나만 고른다.'
+        ? '보스 뒤에 상자가 있었다.'
+        : '현상범 주머니를 털었다.'
       : this.dry
         ? '보물은 다 가졌다. 대신 부적.'
-        : (this.school ? SCHOOLS[this.school].kr + ' 칸. ' : '') + '같은 SLOT이면 SWAP, 같은 부적이면 LV UP.'
+        : this.kind === 'elite'
+          ? '현상금은 부적으로 받는다.'
+          : this.school
+            ? SCHOOLS[this.school].kr + ' 칸 몫이다.'
+            : ''
     g.text(sub, W / 2, 34, { f: 'm', c: C.dim, align: 'center' })
     const n = this.cards.length
     const cw = 136,
@@ -151,14 +157,7 @@ export class StageClear {
     const time = tally.time
     // feats that only a boss can settle
     const was = run.gotFeats.length
-    if (STAGES[run.stage].boss === 'dueok') run.feat('dueok')
-    if (run.stage === 3 && run.continues === 0) run.feat('moonlit')
-    if (w.stats.noHit) run.feat('untouched')
-    if (run.stage >= 5) {
-      run.feat('dawn')
-      if (run.continues === 0) run.feat('onecc')
-      if (run.gate >= 5) run.feat('gate5')
-    }
+    bossFeats(run, w)
     this.feats = run.gotFeats.slice(was)
     this.total = tally.total
     this.applied = false

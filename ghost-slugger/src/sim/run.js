@@ -35,8 +35,8 @@ export const NODE = {
 }
 // BONUS rooms take turns: the night's first is one of them, the second the other
 export const BONUS = {
-  derby: { en: 'HOME RUN DERBY', desc: '25초 동안 오는 대로 친다.' },
-  cage: { en: 'BATTING CAGE', desc: '날아오는 공을 표적판에 꽂는다.' },
+  derby: { en: 'HOME RUN DERBY', desc: '25초 동안 오는 대로 친다. 점수는 HOME RUN.' },
+  cage: { en: 'BATTING CAGE', desc: '날아오는 공을 표적판에 꽂는다. JUST HIT은 두 배.' },
 }
 // FIGHT room modifiers, rolled on some FIGHT nodes from STAGE 2. Each pays when its condition holds.
 export const MODS = {
@@ -49,6 +49,7 @@ export const MODS = {
 export class Run {
   constructor(o = {}) {
     this.char = o.char || 'danbi'
+    this.color = o.color || null // a 2P colour id (data/palettes.js); looks only
     this.gate = o.gate || 0
     this.daily = !!o.daily
     this.seed = (o.seed ?? Math.random() * 2 ** 32) >>> 0
@@ -121,8 +122,8 @@ export class Run {
     this.score += Math.round(n * gateMul)
     // EXTEND counts the points before the GATE bonus: the bonus is for the table, not for lives
     this.extScore = (this.extScore || 0) + n
-    if (this.score >= 300000) this.feat('score300')
-    if (this.score >= 1000000) this.feat('million')
+    if (this.score >= featById.score300.n) this.feat('score300')
+    if (this.score >= featById.million.n) this.feat('million')
     while (this.extScore >= this.extendAt) {
       this.extends++
       this.extendsTotal = (this.extendsTotal || 0) + 1
@@ -148,6 +149,12 @@ export class Run {
   }
   count(k, n = 1) {
     return (this.tally[k] = (this.tally[k] || 0) + n)
+  }
+  // a per-night counter that a feat reads: the feat lands when it reaches the feat's n
+  tick(k, id) {
+    const v = this.count(k)
+    if (v >= featById[id].n) this.feat(id)
+    return v
   }
   // ---------- suspend / resume: a run survives a closed tab, between rooms ----------
   toJSON() {

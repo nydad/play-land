@@ -1,8 +1,8 @@
 // The cabinet's front: the boot gate, the attract loop (story, title slam, demo, roll call,
-// rankings) and the main menu. Every beat is counted in frames in update(); draw() only paints.
+// HI-SCORE) and the main menu. Every beat is counted in frames in update(); draw() only paints.
 import * as g from '../core/gfx.js'
 import { W, H, pad, Rng } from '../core/util.js'
-import { Menu, C } from '../view/ui.js'
+import { Menu, HI_TITLE, RANKS, hiStage, hiChar, C } from '../view/ui.js'
 import { Run } from '../sim/run.js'
 import { Bot } from '../sim/bot.js'
 import { Fight } from './fight.js'
@@ -31,7 +31,8 @@ const STORY = [
     pan: 1,
   },
   { img: 'story_ball', tag: '00:00  을지로 3가', lines: ['공이 날아왔다.', '던진 놈은 안 보인다.'], pan: -1 },
-  { img: 'story_gate', tag: '00:00  잠실', lines: ['하늘이 갈라졌다.', '배트를 들었다.'], pan: 1 },
+  // the gate is seen from where she stands: STAGE 1 starts here at 00:00, Jamsil is STAGE 2
+  { img: 'story_gate', tag: '00:00  을지로 3가', lines: ['잠실 하늘이 갈라졌다.', '배트를 들었다.'], pan: 1 },
 ]
 const BAR_TOP = 16,
   BAR_BOT = 218 // the story window: y 16..218
@@ -551,20 +552,18 @@ export class Title {
     const f = this.f
     g.plate('poster', 0, 0)
     g.fade(0.82)
-    g.text('BEST SLUGGERS', W / 2, 18, { f: 'xl', c: C.gold, align: 'center', ol: C.ink })
-    const hi = game.save.hi
-    const RANK = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH', '9TH', '10TH']
-    hi.slice(0, 10).forEach((h, i) => {
+    g.text(HI_TITLE, W / 2, 18, { f: 'xl', c: C.gold, align: 'center', ol: C.ink })
+    game.save.hi.slice(0, 10).forEach((h, i) => {
       const at = 10 + i * 6
       if (f < at) return
       const y = 44 + i * 19
       const dx = Math.max(0, 6 - (f - at)) * 40
       const c = i === 0 ? C.gold : i < 3 ? C.cream : C.dim
-      g.text(RANK[i], 92 + dx, y, { f: 'l', c })
+      g.text(RANKS[i], 92 + dx, y, { f: 'l', c })
       g.text(h.name, 148 + dx, y, { f: 'l', c })
       g.text(pad(h.score, 8), 198 + dx, y, { f: 'l', c })
-      g.text(h.stage >= 7 ? 'ALL' : 'ST' + h.stage, 296 + dx, y, { f: 'l', c })
-      g.text((CHARACTERS[h.char]?.en || '').slice(0, 6), 336 + dx, y + 2, { f: 's', c: C.dim })
+      g.text(hiStage(h), 296 + dx, y, { f: 'l', c })
+      g.text(hiChar(h), 336 + dx, y + 2, { f: 's', c: C.dim })
       if (h.cc) g.text('1CC', 378 + dx, y + 2, { f: 's', c: C.gold })
     })
     cabinetRows(game)

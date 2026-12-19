@@ -1,6 +1,7 @@
 // 보물 TREASURES: passive relics from elites, bosses, the store and events.
 // icon: a cell of the icon atlas (scripts/art.mjs; 16 and 17 are re-graded copies so no two
-// treasures share a picture), or 'coin' for the 엽전 drawn by src/view/coin.js.
+// treasures share a picture), 'coin' for the 엽전 drawn by src/view/coin.js, or a name drawn as
+// pixels by src/view/relicart.js (the eight that came after the atlas).
 export const RELICS = [
   { id: 'pouch', icon: 4, name: '복주머니', en: 'LUCKY POUCH', desc: '최대 HP +25', price: 150 },
   {
@@ -18,7 +19,7 @@ export const RELICS = [
     icon: 8,
     name: '무당 방울',
     en: 'SHAMAN BELL',
-    desc: '전투마다 방어막 1회로 시작',
+    desc: '전투마다 방어막 1회',
     price: 200,
   },
   { id: 'rebirth', icon: 9, name: '환생 부적', en: 'REBIRTH', desc: 'LIFE +1', price: 260 },
@@ -88,5 +89,64 @@ export const RELICS = [
     price: 160,
   },
   { id: 'fang', icon: 0, name: '불꽃 실밥', en: 'RED STITCH', desc: 'CRIT 피해 ×2.5', price: 160 },
+  // a treasure per style of play the first sixteen left out (charge, throws, POUND, combo,
+  // floor items, healing, dodging, guarding)
+  {
+    id: 'mitt',
+    icon: 'mitt',
+    name: '포수 미트',
+    en: "CATCHER'S MITT",
+    desc: 'SWEET SPOT 판정 2배 · CHARGE 속도 +25%',
+    price: 160,
+  },
+  {
+    id: 'gloves',
+    icon: 'gloves',
+    name: '목장갑',
+    en: 'WORK GLOVES',
+    desc: '던지기 피해 +60% · 날린 적 충돌 피해 +30%',
+    price: 150,
+  },
+  {
+    id: 'spikes',
+    icon: 'spikes',
+    name: '징 박은 스파이크',
+    en: 'SPIKED CLEATS',
+    desc: 'POUND와 내려찍기 피해 +80% · 이동 속도 +5%',
+    price: 150,
+  },
+  {
+    id: 'horn',
+    icon: 'horn',
+    name: '응원 확성기',
+    en: 'MEGAPHONE',
+    desc: 'COMBO 유지 시간 +1.5초',
+    price: 130,
+  },
+  {
+    id: 'tape',
+    icon: 'tape',
+    name: '청테이프',
+    en: 'DUCT TAPE',
+    desc: '주운 물건 사용 횟수 +2 · 물건 피해 +40%',
+    price: 140,
+  },
+  { id: 'honey', icon: 'honey', name: '꿀단지', en: 'HONEY POT', desc: '모든 회복 +50%', price: 170 },
+  {
+    id: 'fan',
+    icon: 'fan',
+    name: '태극선',
+    en: 'TAEGEUK FAN',
+    desc: 'DODGE +1회 · DODGE 회복 시간 -25%',
+    price: 190,
+  },
+  {
+    id: 'lid',
+    icon: 'lid',
+    name: '솥뚜껑',
+    en: 'POT LID',
+    desc: '받는 피해 -15% · 되받아친 탄 피해 +50%',
+    price: 210,
+  },
 ]
 export const relicById = Object.fromEntries(RELICS.map((r) => [r.id, r]))

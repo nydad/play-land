@@ -87,13 +87,16 @@ export class StageIntro {
     const f = this.f
     const last = this.last
     g.rect(0, 0, W, H, C.ink)
-    // the last card shows Heukbeom over the slugger (Danbi's still), or a strip of Heukbeom alone
-    // under the red moon for Taejin
+    // the last card shows Heukbeom over the slugger (Danbi's still), or Heukbeom alone under the
+    // red moon for Taejin (the same panel cut above Danbi's head)
     const bg = last ? kingStill(this.run.char) || st.bossPlate : st.plates[0]
     const a = Math.min(1, f / 20) * (last ? 0.75 : 0.6)
-    if (bg.startsWith('story_'))
-      g.image(bg, 0, Math.round((H - g.img[bg].height) / 2), undefined, undefined, a)
-    else g.plate(bg, 0, 0, a)
+    if (bg.startsWith('story_')) {
+      // Taejin's shorter still stands on the sill (y 204), so its top edge falls behind the clock
+      // case and no line of type straddles it
+      const ih = g.img[bg].height
+      g.image(bg, 0, ih < H - 60 ? 204 - ih : Math.round((H - ih) / 2), undefined, undefined, a)
+    } else g.plate(bg, 0, 0, a)
     // a dark band behind the type so it holds on any plate, and a darker sill under the night strip
     g.alpha(0.55)
     g.rect(0, 30, W, 178, C.ink)
@@ -168,7 +171,8 @@ export class StageIntro {
 }
 
 const DESC = {
-  fight: (n) => (n.mod ? MODS[n.mod].desc + ' ' : '') + `이기면 ${SCHOOLS[n.school].en} 부적.`,
+  // the deal leans on the node's school but a LV UP, a DUO or a MINOR can come from anywhere
+  fight: (n) => (n.mod ? MODS[n.mod].desc + ' ' : '') + `이기면 부적. 주로 ${SCHOOLS[n.school].en}.`,
   // the lieutenant is named before you go: a GEUMGAP is not a YEOUBI. Every other ELITE
   // also pays a treasure.
   elite: (n, run) =>
@@ -182,7 +186,7 @@ const DESC = {
 
 export class MapScene {
   // Node marks, 11×11, drawn in code so the map no longer borrows treasure pictures.
-  // rest = drum fire, elite = horned mask, event = lantern, bonus = ball and bat.
+  // rest = drum fire, elite = horned mask, event = lantern, bonus = a baseball.
   static MARKS = {
     rest: [
       '.....#.....',
@@ -223,18 +227,19 @@ export class MapScene {
       '.....#.....',
       '....#.#....',
     ],
+    // a baseball face-on, the two seams bowing in (a ball beside a bat read as '%')
     bonus: [
-      '.###.....##',
-      '#...#...###',
-      '#...#..###.',
-      '.###..###..',
-      '.....###...',
-      '....###....',
-      '...###.....',
-      '..###......',
-      '.##........',
-      '##.........',
-      '#..........',
+      '...#####...',
+      '.##.....##.',
+      '.#.#...#.#.',
+      '#..#...#..#',
+      '#.#.....#.#',
+      '#.#.....#.#',
+      '#.#.....#.#',
+      '#..#...#..#',
+      '.#.#...#.#.',
+      '.##.....##.',
+      '...#####...',
     ],
   }
   mark(kind, x, y, c, a) {
@@ -421,15 +426,11 @@ export class MapScene {
       const dx = Math.max(84, 20 + g.measure(name, 'l') + 10)
       g.text(DESC[node.kind](node, run), dx, H - 38, { f: 'm', c: C.cream })
     }
+    // the BUILD sheet brings its own footer and backdrop
+    if (this.build) return drawBuild(game, run)
     hints(game, [
       ['ok', 'GO'],
       ['d', 'BUILD'],
     ])
-    if (this.build) {
-      g.alpha(0.6)
-      g.rect(0, 0, W, H, C.ink)
-      g.alpha(1)
-      drawBuild(game, run)
-    }
   }
 }

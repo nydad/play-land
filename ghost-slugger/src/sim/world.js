@@ -3,7 +3,7 @@ import { Rng, clamp, W, H, VW, VH, bodyW, bodyH } from '../core/util.js'
 import { FLOOR, FLOOR_BOTTOM, STAGES } from '../data/stages.js'
 import { GRUNT_CAP } from '../data/enemies.js'
 import { makePlayer, updatePlayer } from './player.js'
-import { spawnEnemy, updateEnemy } from './enemy.js'
+import { spawnEnemy, updateEnemy, bigBounds } from './enemy.js'
 import { updateShots, updateHazards } from './shots.js'
 import * as procs from './procs.js'
 import { updateItems, dropItem } from './items.js'
@@ -11,12 +11,18 @@ import { setupGimmick, updateGimmick, strikeGimmick } from './gimmicks.js'
 import { bountyReact, bountyDeath } from './bounty.js'
 import { comboBank, dropCard, takeTreasure, rankRoom } from './arcade.js'
 import { setupMod, updateMod, modResult, MOD_PTS } from './mods.js'
-import { setupCage, updateCage } from './bonus.js'
+import { setupCage, updateCage, derbyTally } from './bonus.js'
+import { featById } from '../data/feats.js'
 
 export const DT = 1 / 60
+// words that are only ever bookkeeping: the first to go when a third of the screen is busy
+const LOW_POPS = new Set(['GUARD', 'BODY SHOT', 'SPIRIT', 'DENIED', 'CLANG', 'STRIKE', 'TILT', '-8'])
+const POP_CAP = 3
 export const GRAV = 1150
-export const LEFT = 12,
-  RIGHT = W - 12
+// the walls sit 22 units in from the room's (and an arena's screen) edge: her sprite reaches 25-29
+// either side of her feet, so at 12 a third of her stood off the screen
+export const LEFT = 22,
+  RIGHT = W - 22
 
 export class World {
   constructor(run, room) {
@@ -32,8 +38,8 @@ export class World {
     // walkable bounds: the room, or in a boss room one locked screen so the boss is always in frame
     // the batting cage is one screen too: the machine and the signs never leave the frame
     this.arena = room.kind === 'boss' || room.bonus === 'cage'
-    this.left = this.arena ? (W - VW) / 2 + 12 : LEFT
-    this.right = this.arena ? (W + VW) / 2 - 12 : RIGHT
+    this.left = this.arena ? (W - VW) / 2 + LEFT : LEFT
+    this.right = this.arena ? (W + VW) / 2 - LEFT : RIGHT
     this.trans = null
     this.time = 0
     this.hitstop = 0
@@ -66,6 +72,12 @@ export class World {
     this.wave = -1
     this.queue = []
     this.player = makePlayer(this)
+    // every other stage the boss walks in from the left, and she starts on the right facing it
+    this.bossLeft = room.kind === 'boss' && room.stage % 2 === 1
+    if (this.bossLeft) {
+      this.player.x = this.right - (this.player.x - this.left)
+      this.player.dir = -1
+    }
     this.boss = null
     this.lastBoss = null
     // the camera is part of the sim so enemies can tell whether they are on screen
@@ -95,11 +107,47 @@ export class World {
     this.fx.push(f)
     return f
   }
+  // Floating words. The sim only keeps the list honest; view/world.js lays them out (one rise
+  // curve, a ceiling under the HUD, lanes where a new word pushes the older ones up).
+  //   - a word said at the player's own x follows her (JUST DODGE, SWEET SPOT, BLOCK...)
+  //   - a repeat merges: coin '+N's add up into one, the same word just starts over
+  //   - at most POP_CAP words to a third of the view; the least important go first
   pop(x, y, text, color = '#fff6e0', o = {}) {
-    for (const f of this.fx)
-      if (f.type === 'text' && f.t < f.life * 0.7 && Math.abs(f.x - x) < 46 && Math.abs(f.y - y) < 11)
-        y = f.y - 12
-    this.addFx({ type: 'text', x, y, text, color, life: o.life || 0.8, big: o.big, vy: o.vy ?? -26 })
+    const p = this.player
+    const at = x === p.x ? 'p' : null
+    const sum = /^\+\d+$/.test(text) ? +text.slice(1) : 0
+    const prio = o.prio ?? (o.big ? 3 : sum || LOW_POPS.has(text) ? 1 : 2)
+    const zone = (q) => Math.floor(((q - this.cam.x) / VW) * 3)
+    const live = this.fx.filter((f) => f.type === 'text' && f.t < f.life)
+    for (const f of live) {
+      const same = f.text === text || (sum && f.sum && f.color === color)
+      if (!same || f.at !== at || (!at && Math.abs(f.x - x) > 60)) continue
+      if (sum && f.sum) {
+        f.sum += sum
+        f.text = '+' + f.sum
+      }
+      f.t = Math.min(f.t, f.life * 0.25)
+      return f
+    }
+    const crowd = live.filter((f) => zone(f.x) === zone(x))
+    if (crowd.length >= POP_CAP) {
+      const worst = crowd.reduce((a, b) => (b.prio < a.prio || (b.prio === a.prio && b.t > a.t) ? b : a))
+      if (worst.prio > prio) return null
+      worst.t = worst.life
+    }
+    return this.addFx({
+      type: 'text',
+      x,
+      y,
+      at,
+      dy: at ? p.y - y : 0,
+      text,
+      sum,
+      prio,
+      color,
+      life: o.life || 0.8,
+      big: o.big,
+    })
   }
   // screen shake: a kick in the hit direction that rings out, decided here so it is the
   // same on every display and freezes with the game
@@ -180,7 +228,10 @@ export class World {
     }
     if (this.trans) return this.stepTrans(dt)
     this.director(dt)
+    const px0 = p.x
     updatePlayer(this, p, dt)
+    // which way she moved this frame: a big body she walks into lets her pass (enemy.js bigStep)
+    p.walked = p.x - px0
     this.updateCamera(dt)
     for (const e of this.enemies) updateEnemy(this, e, edt)
     updateShots(this, edt, dt)
@@ -372,7 +423,8 @@ export class World {
     w.list.forEach((s, i) => this.queue.push({ ...s, delay: (s.delay ?? i * 0.45) + (w.delay || 0) }))
   }
   spawn(q) {
-    const side = q.side || (this.rng.chance(0.5) ? 'L' : 'R')
+    let side = q.side || (this.rng.chance(0.5) ? 'L' : 'R')
+    if (this.bossLeft && side === 'R' && q.type === STAGES[this.room.stage]?.boss) side = 'L'
     // walk-ins start just outside the view, not the room, so nobody takes three seconds to arrive
     const c = this.cam
     const p = this.player
@@ -414,15 +466,16 @@ export class World {
     if (this.room.kind === 'bonus') {
       if (this.cage) this.say('TIME UP', '#5ef0ff', this.cage.hits + ' TARGETS', 2)
       else {
-        this.say('TIME UP', '#5ef0ff', this.stats.homer + ' HOME RUNS', 2)
-        this.score(this.stats.homer * 2000, true)
+        const d = derbyTally(this)
+        this.say('TIME UP', '#5ef0ff', d.sub, 2)
+        this.score(d.pts, true)
       }
     } else if (this.room.kind === 'boss') this.say('K.O.', '#fff6e0', null, 1.6)
     else {
       // the RANK: time against par, damage taken, style (sim/arcade.js)
       const r = (this.rank = rankRoom(this))
       this.run.ranks.push(r.rank)
-      if (r.rank === 'S' && this.room.stage >= 3) this.run.feat('srank')
+      if (r.rank === 'S' && this.room.stage >= 3) this.run.tick('srank', 'srank')
       this.score(r.bonus, true)
       const sub = 'RANK ' + r.rank + (r.bonus ? '  +' + r.bonus.toLocaleString('en-US') : '')
       this.say(this.stats.noHit ? 'PERFECT' : 'CLEAR', this.stats.noHit ? '#ffe14d' : '#fff6e0', sub, 2)
@@ -443,12 +496,14 @@ export class World {
     this.run.addScore(Math.round(n * mult * this.b.scoreMul))
   }
   addCombo() {
+    // the derby counts HOME RUNS, not HITS (sim/bonus.js)
+    if (this.room.bonus === 'derby') return
     this.combo++
     this.comboT = 2.4 + this.b.comboTime
     this.comboHitT = this.time
     if (this.combo > this.comboPeak) this.comboPeak = this.combo
     if (this.combo > this.run.bestCombo) this.run.bestCombo = this.combo
-    if (this.combo === 100) this.run.feat('fifty')
+    if (this.combo === featById.fifty.n) this.run.feat('fifty')
   }
   // the chain runs out: its bank pays with a chime; a hit first, and it is gone (sim/arcade.js)
   endCombo(lost = false) {
@@ -749,7 +804,11 @@ export class World {
     this.spirit(10)
     if (e.type !== 'twinlet') this.hordeKO++
     if (this.b.has.has('heart')) this.heal(2)
-    if (e.def.boss) return this.bossDown(e)
+    // CLUB SEIZED reads how a boss went down (sim/arcade.js bossFeats)
+    if (e.def.boss) {
+      this.bossHomer = !!info.homer
+      return this.bossDown(e)
+    }
     if (e.bounty) bountyDeath(this, e)
     // TWIN MASK: two halves get up out of it
     if (e.def.split)
@@ -792,7 +851,8 @@ export class World {
     }
     if (info.homer) {
       this.stats.homer++
-      if (this.run.count('homer') >= 25) this.run.feat('bigfly')
+      if (p.sweet) this.stats.sweetHomer = (this.stats.sweetHomer || 0) + 1
+      this.run.tick('homer', 'bigfly')
       this.pop(e.x, e.y - 60, 'HOME RUN!', '#ffcf3f', { big: true, life: 1 })
       this.score(1000, true)
       // the loudest moment in the game: a long freeze, a beat of slow motion, the jingle
@@ -932,7 +992,8 @@ export class World {
       this.boss.hidden = false
       this.boss.moveCd = 1.6
       this.boss.z = this.boss.vz = this.boss.vx = 0
-      this.boss.x = p.x < this.midX ? this.right - 30 : this.left + 30
+      const [lo, hi] = bigBounds(this, this.boss)
+      this.boss.x = p.x < this.midX ? hi : lo
     }
   }
   // ---------- pickups ----------

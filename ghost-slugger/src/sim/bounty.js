@@ -5,6 +5,7 @@ import { clamp } from '../core/util.js'
 import { STAGES } from '../data/stages.js'
 import { dropItem } from './items.js'
 import { dropCard } from './arcade.js'
+import { visW, bigBounds } from './enemy.js'
 
 // Named like the bosses: the romanised Korean name (shortened as GANGNIM is for 강림차사).
 export const BOUNTIES = {
@@ -194,7 +195,10 @@ function sigStep(w, e, p, dt) {
         e.vx = e.dir * (three ? 420 : 360)
         melee(w, e, s, 26 * e.scale, 12, three ? 11 : 15, { down: true, kb: 160 })
         const len = three ? 0.38 : 0.75
-        if (s.t > len || !w.onScreen(e.x + e.dir * 20, 0)) {
+        // it pulls up where its sprite would leave the view or meet the room's wall
+        const [lo, hi] = bigBounds(w, e)
+        const wall = (e.dir < 0 && e.x <= lo + 1) || (e.dir > 0 && e.x >= hi - 1)
+        if (s.t > len || wall || !w.onScreen(e.x + e.dir * visW(e), 0)) {
           e.vx = 0
           s.rush = false
           s.n++
@@ -379,6 +383,6 @@ export function bountyDeath(w, e) {
   // a wanted poster's worth: a baseball card, now and then the gold toad
   dropCard(w, e.x, e.y)
   if (w.rng.chance(0.2)) w.drop(e.x, e.y, 'toad')
-  if (w.run.count('bounty') >= 4) w.run.feat('bounty')
+  w.run.tick('bounty', 'bounty')
   if (w.foe === e) w.foe = null
 }

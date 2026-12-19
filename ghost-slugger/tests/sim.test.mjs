@@ -13,6 +13,12 @@ import { comboBank, rankRoom } from '../src/sim/arcade.js'
 import { RELICS } from '../src/data/relics.js'
 import { blankFrame } from '../src/core/input.js'
 import { playRun, playRoom } from './lib/sim.mjs'
+import { ATTACKS } from '../src/sim/player.js'
+import { derbyTally, DERBY_PTS } from '../src/sim/bonus.js'
+import { computeBuild } from '../src/sim/build.js'
+import { featById } from '../src/data/feats.js'
+import { PALETTES, paletteOf, owned, colorCost, COLOR_COST } from '../src/data/palettes.js'
+import { relicPixels, hasRelicArt } from '../src/view/relicart.js'
 
 const idle = blankFrame()
 const stepN = (w, n, inp = () => idle) => {
@@ -413,4 +419,148 @@ test('scoring: the combo bank grows and caps, rooms get a rank', () => {
   w.stats.perfect = 0
   w.stats.hurt = 999
   assert.equal(rankRoom(w).rank, 'C')
+})
+
+// ---------- bots, BONUS pay, feat thresholds, 2P colours, the later treasures ----------
+
+// the moves a bot starts over one night, by ATTACKS name, plus the states and RUN starts
+function census(skill, seed, char = 'danbi') {
+  const ids = new Map(Object.entries(ATTACKS).map(([k, v]) => [v, k]))
+  const c = {}
+  const add = (k) => (c[k] = (c[k] || 0) + 1)
+  const orig = World.prototype.step
+  World.prototype.step = function (inp) {
+    const p = this.player
+    const atk0 = p.atk,
+      st0 = p.st,
+      run0 = p.running
+    orig.call(this, inp)
+    if (p.atk && p.atk !== atk0) {
+      add(ids.get(p.atk) || (p.atk.kind === 'throw' ? 'throw' : 'other'))
+      if (p.sweet) add('sweet')
+    }
+    if (p.st !== st0 && ['airatk', 'airswing', 'grab'].includes(p.st)) add(p.st)
+    if (p.running && !run0) add('run')
+  }
+  try {
+    playRun({ skill, seed, char })
+  } finally {
+    World.prototype.step = orig
+  }
+  return c
+}
+
+test('bots play the whole moveset, and a better bot charges more and hits the SWEET SPOT more', () => {
+  const nov = census('novice', 4)
+  const exp = census('expert', 4)
+  for (const k of ['c2', 'sweet', 'run', 'slide', 'airatk', 'grab'])
+    assert.ok(exp[k] >= 2, 'expert ' + k + ' ' + exp[k])
+  assert.ok(exp.c2 > nov.c2 * 1.5, `charges ${nov.c2} -> ${exp.c2}`)
+  assert.ok((exp.sweet || 0) > (nov.sweet || 0) * 2, `sweet ${nov.sweet} -> ${exp.sweet}`)
+  // Taejin's own moves: the knee off a run, the second swing in the air
+  const tj = census('expert', 4, 'taejin')
+  assert.ok(tj.knee >= 2 && tj.airswing >= 2, JSON.stringify(tj))
+})
+
+test('DERBY pays for HOME RUNS and SWEET ones; no chain there, so 80 HITS cannot come from it', () => {
+  assert.equal(derbyTally({ stats: { homer: 4, sweetHomer: 1 } }).pts, 4 * DERBY_PTS.homer + DERBY_PTS.sweet)
+  assert.equal(derbyTally({ stats: { homer: 0 } }).pts, 0)
+  const run = new Run({ seed: 5 })
+  run.stage = 1
+  run.newStage()
+  const w = new World(run, run.makeRoom({ kind: 'bonus', bonus: 'derby', col: 2, id: 90 }))
+  for (let i = 0; i < 120; i++) w.addCombo()
+  assert.equal(w.combo, 0)
+  assert.ok(!run.gotFeats.includes('fifty'))
+  // the same hits in a FIGHT room make the chain, and the feat lands on its n
+  const f = new World(run, run.makeRoom(run.map.nodes.find((n) => n.kind === 'fight')))
+  for (let i = 0; i < featById.fifty.n; i++) f.addCombo()
+  assert.ok(run.gotFeats.includes('fifty'))
+})
+
+test('night counters land their feat on the n in data/feats.js, not before', () => {
+  setProfile({})
+  const run = new Run({ seed: 6 })
+  for (let i = 1; i < featById.wallball.n; i++) run.tick('splat', 'wallball')
+  assert.ok(!run.gotFeats.includes('wallball'))
+  run.tick('splat', 'wallball')
+  assert.ok(run.gotFeats.includes('wallball'))
+  for (const f of FEATS) if (f.n != null) assert.ok(f.n > 1, f.id)
+})
+
+test('2P colours: only the band is dyed, saves without them load, prices climb', () => {
+  for (const [char, P] of Object.entries(PALETTES)) {
+    assert.ok(P.swaps.length >= 3 && P.swaps.length <= 4, char)
+    for (const sw of P.swaps) assert.equal(paletteOf(char, sw.id).key, char + '.' + sw.id)
+  }
+  assert.equal(paletteOf('danbi', 'nope'), null)
+  assert.equal(paletteOf('danbi', null), null)
+  assert.deepEqual(owned({ 'danbi.blue': 1, 'taejin.red': 1 }, 'danbi'), [null, 'blue'])
+  assert.equal(colorCost({}), COLOR_COST[0])
+  assert.ok(colorCost({ 'danbi.blue': 1 }) > COLOR_COST[0])
+  // a colour has no say in the fight
+  const a = computeBuild(new Run({ seed: 1, char: 'danbi' }))
+  const b = computeBuild(new Run({ seed: 1, char: 'danbi', color: 'black' }))
+  assert.deepEqual(
+    { ...a, has: [...a.has], mods: [...a.mods], schools: [...a.schools] },
+    {
+      ...b,
+      has: [...b.has],
+      mods: [...b.mods],
+      schools: [...b.schools],
+    }
+  )
+})
+
+test('a save from before 2P colours loads with none bought and none worn', async () => {
+  const mem = { 'ghost-slugger.v3': JSON.stringify({ soul: 900, runs: 30, feats: { watch: 1 } }) }
+  globalThis.localStorage = {
+    getItem: (k) => mem[k] ?? null,
+    setItem: (k, v) => (mem[k] = String(v)),
+    removeItem: (k) => delete mem[k],
+  }
+  const { load } = await import('../src/save.js?colors')
+  const s = load()
+  assert.deepEqual(s.colors, {})
+  assert.deepEqual(s.color, {})
+  assert.equal(s.soul, 900)
+  setProfile({})
+})
+
+test('the later treasures: each moves its stats, and each has a drawn icon at both sizes', () => {
+  const base = computeBuild(new Run({ seed: 1 }))
+  const with_ = (id) => {
+    const r = new Run({ seed: 1 })
+    r.relics = [id]
+    return computeBuild(r)
+  }
+  const want = {
+    mitt: ['sweetWin', 'chargeSpeed'],
+    gloves: ['throwMul', 'flyMul'],
+    spikes: ['poundMul', 'speed'],
+    horn: ['comboTime'],
+    tape: ['itemUses', 'itemMul'],
+    honey: ['healMul'],
+    fan: ['dodges', 'dodgeRefill'],
+    lid: ['dmgTaken', 'reflectMul'],
+  }
+  for (const [id, keys] of Object.entries(want)) {
+    const b = with_(id)
+    for (const k of keys) assert.notEqual(b[k], base[k], id + ' ' + k)
+  }
+  for (const r of RELICS) {
+    if (typeof r.icon === 'number' || r.icon === 'coin') continue
+    assert.ok(hasRelicArt(r.icon), r.id)
+    for (const size of [26, 14]) {
+      const px = relicPixels(r.icon, size)
+      const n = size + 2
+      assert.equal(px.length, n * n)
+      const solid = px.filter(Boolean).length
+      assert.ok(solid > n * n * 0.3, `${r.id} ${size}: ${solid} pixels`)
+      // the border row stays clear or ink: nothing spills past the cell
+      for (let i = 0; i < n; i++)
+        for (const p of [i, (n - 1) * n + i]) assert.ok(!px[p] || px[p] === '#05040e')
+    }
+  }
+  assert.ok(RELICS.length >= 22)
 })

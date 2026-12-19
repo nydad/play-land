@@ -246,7 +246,8 @@ export class Fight {
       g.text(def.en, tx, y + 6, { f: 'l', s: 2, c: C.cream, ol: C.ink })
       g.text(def.title, tx + 2, y + 38, { f: 'l', c: C.gold, ol: C.ink })
       g.text(def.name, tx + 2, y + 56, { f: 'm', c: C.dim })
-      g.text('STAGE ' + (this.run.stage + 1) + '  ' + STAGES[this.run.stage].time, tx + 2, y + 76, {
+      // the same night clock as the HUD's (run.clock), not the stage's opening hour
+      g.text('STAGE ' + (this.run.stage + 1) + '  ' + this.run.clock(), tx + 2, y + 76, {
         f: 's',
         c: last ? C.red : C.dim,
       })

@@ -19,9 +19,9 @@ const PANELS = [
   // the gate over the ballpark; the cap left on a seat (a cut character's) stays below the crop
   ['story_gate', 'story1', 3, [0, 0, 1, 0.8], 480],
   ['story_king', 'story2', 2, [0, 0, 1, 1], 480],
-  // Heukbeom alone, for Taejin's last card and boss splash: the band from his crown to his chin
-  // under the red moon, cut above Danbi's head (a letterbox strip)
-  ['story_king_solo', 'story2', 2, [0.06, 0, 0.94, 0.27], 480],
+  // Heukbeom alone, for Taejin's last card and boss splash: crown to belt under the red moon, with
+  // the claw, the banners and the palace, cut just above Danbi's head (she starts at 0.6)
+  ['story_king_solo', 'story2', 2, [0.06, 0, 0.94, 0.57], 480],
   ['story_homer', 'story2', 3, [0, 0, 1, 1], 480],
   // Taejin's ending: the moon breaking round the ball and the city under it, a tall 1:1 column
   // right of the bat's end and clear of Danbi and her tiger

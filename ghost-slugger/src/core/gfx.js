@@ -125,7 +125,9 @@ export function sprRim(key, x, y, color, o = {}) {
     [0, 1],
   ])
     spr(key, x, y, { ...o, ox: (o.ox || 0) + dx, oy: (o.oy || 0) + dy, sil: color, flash: 0 })
-  spr(key, x, y, o)
+  // o.hue: a hue turn or a 2P colour for the body inside the rim
+  if (o.hue) sprHue(key, x, y, o.hue, o)
+  else spr(key, x, y, o)
 }
 
 // Stage plates are baked at ZOOM density (720x405): under the camera the visible part is
@@ -438,17 +440,23 @@ export function para(str, x, y, maxW, o = {}) {
   return lines.length * lh
 }
 
-// ---------- hue-turned sprite frames (enemy colour variants) ----------
+// ---------- hue-turned sprite frames (enemy colour variants, 2P colours) ----------
 // A frame copied out of the atlas with its hue turned by deg, made once per frame and hue.
 // Greys and whites stay put (the turn keeps luminance), so masks and outlines read the same.
+// deg can also be a 2P colour (data/palettes.js): then only the pixels in its band are dyed.
 const hued = {}
 function huedFrame(key, deg) {
-  const k = key + '|' + deg
+  const k = key + '|' + (deg.key || deg)
   if (hued[k]) return hued[k]
   const [sx, sy, w, h] = frames[key]
   const [c, x] = offscreen(w, h)
   x.drawImage(img.sprites, sx, sy, w, h, 0, 0, w, h)
   const d = x.getImageData(0, 0, w, h)
+  if (deg.key) {
+    dye(d.data, deg)
+    x.putImageData(d, 0, 0)
+    return (hued[k] = c)
+  }
   const a = (deg * Math.PI) / 180,
     cs = Math.cos(a),
     sn = Math.sin(a)
@@ -476,6 +484,66 @@ function huedFrame(key, deg) {
   x.putImageData(d, 0, 0)
   return (hued[k] = c)
 }
+// A 2P colour: pixels whose hue sits in the band (and are saturated enough) get the hue turn and
+// the saturation/lightness scale; skin, hair, whites and the ink outline fall outside and stay.
+function dye(p, pal) {
+  const [lo, hi, smin] = pal.band
+  const turn = pal.turn || 0,
+    ks = pal.s ?? 1,
+    kl = pal.l ?? 1,
+    lift = pal.lift || 0
+  for (let i = 0; i < p.length; i += 4) {
+    if (!p[i + 3]) continue
+    const r = p[i] / 255,
+      gr = p[i + 1] / 255,
+      b = p[i + 2] / 255
+    const mx = Math.max(r, gr, b),
+      mn = Math.min(r, gr, b),
+      dd = mx - mn,
+      l = (mx + mn) / 2
+    if (!dd || l < 0.04) continue
+    const s = dd / (1 - Math.abs(2 * l - 1))
+    if (s < smin) continue
+    let h = mx === r ? ((gr - b) / dd + 6) % 6 : mx === gr ? (b - r) / dd + 2 : (r - gr) / dd + 4
+    h *= 60
+    if (lo > hi ? h < lo && h >= hi : h < lo || h >= hi) continue
+    const h2 = (h + turn + 720) % 360,
+      s2 = Math.min(1, s * ks),
+      l2 = Math.min(1, Math.max(0, l * kl + lift))
+    const C = (1 - Math.abs(2 * l2 - 1)) * s2,
+      X = C * (1 - Math.abs(((h2 / 60) % 2) - 1)),
+      m = l2 - C / 2
+    const q = (h2 / 60) | 0
+    const rgb = [
+      [C, X, 0],
+      [X, C, 0],
+      [0, C, X],
+      [0, X, C],
+      [X, 0, C],
+      [C, 0, X],
+    ][q]
+    p[i] = Math.round((rgb[0] + m) * 255)
+    p[i + 1] = Math.round((rgb[1] + m) * 255)
+    p[i + 2] = Math.round((rgb[2] + m) * 255)
+  }
+}
+// a whole picture (a face portrait) in a 2P colour, made once per picture and colour
+const huedImg = {}
+export function imageHue(name, x, y, pal) {
+  if (!pal) return image(name, x, y)
+  const im = img[name]
+  if (!im) return
+  const k = name + '|' + pal.key
+  if (!huedImg[k]) {
+    const [c, cx] = offscreen(im.width, im.height)
+    cx.drawImage(im, 0, 0)
+    const d = cx.getImageData(0, 0, im.width, im.height)
+    dye(d.data, pal)
+    cx.putImageData(d, 0, 0)
+    huedImg[k] = c
+  }
+  ctx.drawImage(huedImg[k], Math.round(x), Math.round(y))
+}
 // spr() with the frame's hue turned; the same options (flash still uses the atlas silhouette)
 export function sprHue(key, x, y, deg, o = {}) {
   const f = frames[key]
@@ -493,4 +561,61 @@ export function sprHue(key, x, y, deg, o = {}) {
   }
   ctx.globalAlpha = a0
   unplace()
+}
+
+// ---------- an outline alone (the player seen through whatever stands in front of her) ----------
+// A 1px ring of colour round a frame's solid pixels, with the inside left empty, cached per frame
+// and colour. Drawn like spr(): pivot at the feet, world units under the camera.
+const outlined = {}
+function outlineFrame(key, color) {
+  const k = key + '|' + color
+  if (outlined[k]) return outlined[k]
+  const [sx, sy, w, h] = frames[key]
+  const [c, x] = offscreen(w + 2, h + 2)
+  const sil = silhouette('sprites', color)
+  for (const [dx, dy] of [
+    [0, 1],
+    [2, 1],
+    [1, 0],
+    [1, 2],
+  ])
+    x.drawImage(sil, sx, sy, w, h, dx, dy, w, h)
+  x.globalCompositeOperation = 'destination-out'
+  x.drawImage(img.sprites, sx, sy, w, h, 1, 1, w, h)
+  return (outlined[k] = c)
+}
+export function sprOutline(key, x, y, color, o = {}) {
+  const f = frames[key]
+  if (!f || !img.sprites) return
+  const [, , w, h, px, py, dens = 1] = f
+  const sc = (o.scale || 1) * (cam ? ZOOM / dens : 1)
+  if (!place(x, y, o, w, h, sc)) return
+  const a0 = ctx.globalAlpha
+  if (o.alpha != null) ctx.globalAlpha = o.alpha
+  ctx.drawImage(outlineFrame(key, color), 0, 0, w + 2, h + 2, -px - 1, -py - 1, w + 2, h + 2)
+  ctx.globalAlpha = a0
+  unplace()
+}
+
+// ---------- a solid ellipse outline ----------
+// ring() places dots round the curve, which leaves gaps on a wide flat ellipse; this walks the
+// rows instead, so the edge of a floor marking is one unbroken pixel line at any size.
+export function oval(cx, cy, rx, ry, c) {
+  ctx.fillStyle = c
+  rx = Math.max(1, sz_(rx))
+  ry = Math.max(1, Math.round(sz_(ry)))
+  const X = sx_(cx),
+    Y = sy_(cy)
+  const half = (j) => Math.round(rx * Math.sqrt(Math.max(0, 1 - (j * j) / (ry * ry))))
+  for (let j = -ry; j <= ry; j++) {
+    const h = half(j)
+    // the step to the next row inward is filled, so the curve has no gaps at its flat top and bottom
+    const inner = Math.abs(j) === ry ? -1 : half(Math.abs(j) + 1)
+    const run = Math.max(1, h - inner)
+    if (Math.abs(j) === ry) ctx.fillRect(X - h, Y + j, h * 2, 1)
+    else {
+      ctx.fillRect(X - h, Y + j, run, 1)
+      ctx.fillRect(X + h - run, Y + j, run, 1)
+    }
+  }
 }

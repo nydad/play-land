@@ -1,12 +1,79 @@
 // A pretend player. Drives the attract-mode demo and the balance sims.
-// skill: react (seconds of lag), dodge (chance to see a threat), aim (lane discipline), greed (charge use)
+// It plays the whole moveset: the string, CHARGE to a HOME RUN on the SWEET SPOT, RUN and the slide
+// (Taejin's FLYING KNEE), jump attacks (Taejin's AIR x2), POUND/SLAM, GRAB and the throws, DODGE
+// ATTACK, items, props and SPECIAL. A tier is how often it reaches for each of these and how well it
+// does them, not only how fast it reacts. Every choice comes off its own seeded rng.
 import { Rng, bodyW } from '../core/util.js'
 
+// react    seconds of lag before a threat registers
+// dodge    chance to see a threat at all; perfect: it waits for the JUST DODGE
+// aim      lane discipline; special: bothers with items, props and SPECIAL; jump: hops a shock wave
+// charge   takes a CHARGE chance; sweet: spread (s) of its release round the SWEET SPOT flash;
+//          early: lets go before the HOME RUN; safe: looks round before it winds up
+// run, slide, air, pound, grab, dodgeAtk: how often it takes that chance
+// throwEye throws the held foe into the crowd, not wherever it happens to face
 export const SKILLS = {
-  novice: { react: 0.32, dodge: 0.3, perfect: 0.04, aim: 0.55, greed: 0.1, special: 0.35, jump: 0.25 },
-  average: { react: 0.19, dodge: 0.62, perfect: 0.2, aim: 0.8, greed: 0.25, special: 0.7, jump: 0.6 },
-  expert: { react: 0.11, dodge: 0.86, perfect: 0.42, aim: 0.95, greed: 0.4, special: 0.95, jump: 0.9 },
+  novice: {
+    react: 0.32,
+    dodge: 0.3,
+    perfect: 0.04,
+    aim: 0.55,
+    special: 0.35,
+    jump: 0.25,
+    charge: 0.15,
+    sweet: 0.25,
+    early: 0.45,
+    safe: 0,
+    run: 0.2,
+    slide: 0.3,
+    air: 0.12,
+    pound: 0.3,
+    grab: 0.2,
+    throwEye: 0.2,
+    dodgeAtk: 0.12,
+  },
+  average: {
+    react: 0.19,
+    dodge: 0.62,
+    perfect: 0.2,
+    aim: 0.8,
+    special: 0.7,
+    jump: 0.6,
+    charge: 0.4,
+    sweet: 0.12,
+    early: 0.15,
+    safe: 0.5,
+    run: 0.5,
+    slide: 0.55,
+    air: 0.3,
+    pound: 0.65,
+    grab: 0.4,
+    throwEye: 0.6,
+    dodgeAtk: 0.45,
+  },
+  expert: {
+    react: 0.11,
+    dodge: 0.86,
+    perfect: 0.42,
+    aim: 0.95,
+    special: 0.95,
+    jump: 0.9,
+    // charges a little more than average, but far better timed: a CHARGE is a stand-still, and at
+    // 0.7 the expert lost more LIFE to it than it won (BALANCE.md)
+    charge: 0.5,
+    sweet: 0.06,
+    early: 0.03,
+    safe: 0.9,
+    run: 0.85,
+    slide: 0.8,
+    air: 0.45,
+    pound: 0.95,
+    grab: 0.55,
+    throwEye: 0.9,
+    dodgeAtk: 0.8,
+  },
 }
+const AIR = ['jump', 'airswing', 'airatk']
 
 export class Bot {
   constructor(skill = 'average', seed = 1) {
@@ -15,9 +82,12 @@ export class Bot {
     this.prev = { a: false, b: false, c: false, d: false }
     this.seen = new Map() // threat -> time first noticed
     this.minds = new WeakMap() // prop/item -> does this player bother with it at all
-    this.hold = 0
+    this.picks = new WeakMap() // foe -> the chances rolled on it in its current state
+    this.plan = null // a move over several frames: the RUN taps, a jump attack, walking into a grab
+    this.chg = null // the CHARGE being held: when to let go
+    this.parked = false // standing at its spot: no shuffle taps (two taps would start a RUN)
+    this.dodgeAt = -1
     this.cool = 0
-    this.wander = 0
   }
   frame(w) {
     const p = w.player
@@ -43,7 +113,9 @@ export class Bot {
         dx < (e.kind === 'lunge' || e.kind === 'dash' || e.kind === 'bash' ? 220 : 70)
       ) {
         const n = notice(e)
-        if (n) {
+        // DANBI's CHARGE takes a grunt's blow without flinching: a hand that knows it holds on
+        const armored = p.armor && p.st === 'charge' && p.poise < 2 && !e.bounty && !e.def.heavy
+        if (n && !(armored && this.chance(e, 'armor', s.safe))) {
           const left = e.tell - e.t
           if (!n.perfect || left < 0.09)
             threat = { e, dir: Math.sign(p.x - e.x) || 1, rush: e.kind !== 'melee' }
@@ -67,7 +139,13 @@ export class Bot {
         const rushing = m.id === 'charge' || m.id === 'tackle' || m.id === 'roll' || m.id === 'rush'
         if ((near && m.step % 2 === 0) || (rushing && m.step === 0 && dy < 22)) {
           const n = notice(key)
-          if (n && (!n.perfect || m.t > 0.4)) threat = { e, dir: Math.sign(p.x - e.x) || 1, rush: rushing }
+          // waiting for the JUST DODGE means reading how long the wind-up has left: its warning
+          // mark runs for exactly the tell (boss.js warn). A move with none falls back on 0.4 s,
+          // which a short tell never reaches; the old rule waited out every claw that way
+          const wf = n?.perfect && w.fx.findLast((f) => f.type === 'warn' && Math.abs(f.x - e.x) < 60)
+          const left = wf && wf.t < wf.life ? wf.life - wf.t : null
+          const late = left != null ? left < 0.09 : m.t > 0.4
+          if (n && (!n.perfect || late)) threat = { e, dir: Math.sign(p.x - e.x) || 1, rush: rushing }
         }
       }
     }
@@ -120,6 +198,7 @@ export class Bot {
     const free = ['idle', 'walk', 'atk', 'charge'].includes(p.st)
     if (jump && free && p.st !== 'atk') {
       out.b = true
+      this.plan = this.chg = null
     } else if (threat?.shot && free && (threat.ahead > 26 || p.dodges <= 0)) {
       // room to spare: step out of its lane, or hop it
       if (threat.ahead < 30 && this.rng.chance(s.jump * 0.5)) out.b = true
@@ -127,22 +206,32 @@ export class Bot {
       if (p.y - 2 <= w.floor[0]) out.y = 1
       if (p.y + 2 >= w.floor[1]) out.y = -1
     } else if (threat && p.dodges > 0 && (free || p.st === 'jump')) {
-      out.c = true
+      // tapped, not held: inside a swing the DODGE only cancels the recovery, and a press made
+      // during the swing has gone stale by then (player.js buffers 0.12 s). Held, it never fired
+      out.c = !this.prev.c
+      this.plan = this.chg = null
       const away = threat.dir || (this.rng.chance(0.5) ? 1 : -1)
       if (threat.rush) {
         out.y = p.y > (w.floor[0] + w.floor[1]) / 2 ? -1 : 1
         out.x = 0
       } else if (threat.shot) out.y = this.rng.chance(0.5) ? -1 : 1
       else out.x = away
+    } else if (p.st === 'grab') {
+      this.grabStep(w, p, out, threat)
+    } else if (p.st === 'dodge') {
+      this.dodgeStep(w, p, out)
+    } else if (this.plan?.kind === 'air' && AIR.includes(p.st)) {
+      this.airStep(w, p, out)
     } else if (w.phase === 'go') {
       out.x = 1
+      this.plan = this.chg = null
     } else if (w.cage && free && !out.a) {
       this.cageStance(w, p, out)
     } else if (free && !out.a) {
       this.fight(w, p, out)
     }
     // spirit
-    if (p.sp >= 100 && free && this.rng.chance(0.03 * s.special)) {
+    if (p.sp >= 100 && free && p.st !== 'charge' && this.rng.chance(0.03 * s.special)) {
       const near = w.enemies.filter((e) => !e.dead && Math.abs(e.x - p.x) < 140).length
       if (near >= 3 || w.boss) out.d = true
     }
@@ -164,8 +253,27 @@ export class Bot {
     if (this.seen.size > 200) this.seen.clear()
     return f
   }
+  // one roll per chance: the same foe in the same state gives the same answer until it changes
+  // state, so a long walk-in is one decision, not sixty
+  chance(o, what, p) {
+    let m = this.picks.get(o)
+    if (!m || m.st !== o.st) this.picks.set(o, (m = { st: o.st }))
+    if (!(what in m)) m[what] = this.rng.chance(p)
+    return m[what]
+  }
+  // a fresh press: a held button is not a second press
+  press(out) {
+    out.a = !this.prev.a
+  }
   fight(w, p, out) {
     const s = this.s
+    // CHARGE in hand: see it through
+    if (this.chg && this.chargeStep(w, p, out)) return
+    if (p.st === 'charge') {
+      // a CHARGE it never meant (a held ball, the end of a string): let it go
+      out.a = false
+      return
+    }
     // food first when hurt
     if (p.hp < w.b.maxHp * 0.45) {
       const food = w.pickups.find((k) => k.kind !== 'coins' && k.kind !== 'soda')
@@ -177,6 +285,7 @@ export class Bot {
     }
     const live = w.enemies.filter((e) => !e.dead && e.st !== 'enter' && !e.hidden)
     if (!live.length) {
+      this.plan = null
       const k = w.pickups[0] || w.props[0]
       if (k) {
         out.x = Math.abs(k.x - p.x) > 20 ? Math.sign(k.x - p.x) : 0
@@ -186,9 +295,9 @@ export class Bot {
       }
       return
     }
-    if (this.useProps(w, p, out, live) || this.useItems(w, p, out, live)) return
-    // a body already pounded can't be hit again until it stands: pick someone else
-    const hittable = live.filter((e) => e.st !== 'down' || !e.otgN)
+    if (!this.plan && (this.useProps(w, p, out, live) || this.useItems(w, p, out, live))) return
+    // a body on the floor: POUND it (once per knockdown), or a weaker hand leaves it and waits
+    const hittable = live.filter((e) => e.st !== 'down' || (!e.otgN && this.chance(e, 'pound', s.pound)))
     if (!hittable.length) return
     let tg = w.boss && !w.boss.dead ? w.boss : null
     if (!tg || hittable.length > 1)
@@ -197,47 +306,317 @@ export class Bot {
       )
     const dx = tg.x - p.x,
       dy = tg.y - p.y
+    const adx = Math.abs(dx)
     const reach = 22 + (bodyW(tg) || 10)
-    const wantX = tg.x - Math.sign(dx || 1) * (reach - 6)
-    if (Math.abs(wantX - p.x) > 4) out.x = Math.sign(wantX - p.x)
-    if (Math.abs(dy) > 3 && this.rng.chance(s.aim)) out.y = Math.sign(dy)
-    const inRange = Math.abs(dx) < reach + 8 && Math.abs(dy) < 9
-    if (p.st === 'charge') {
-      out.a = this.hold > 0
-      this.hold -= 1 / 60
+    const ground = p.st === 'idle' || p.st === 'walk'
+    if (this.plan?.kind === 'run' && this.runStep(w, p, out, tg, dx, dy, reach)) return
+    if (this.plan?.kind === 'grab' && this.grabWalk(w, p, out, tg, dx, dy)) return
+    if (this.plan?.kind === 'air' && ground && this.plan.f > 0) this.plan = null
+    if (this.plan?.kind === 'air') {
+      // the take-off frame
+      this.plan.f++
+      out.b = true
+      out.x = this.plan.dir
       return
     }
+    if (ground && !this.plan && this.choose(w, p, out, tg, dx, dy, reach, live)) return
+    const wantX = tg.x - Math.sign(dx || 1) * (reach - 6)
+    // step to the spot and stand there: a shuffle of on-off taps would read as a RUN
+    const off = Math.abs(wantX - p.x)
+    if (off > (this.parked ? 10 : 4)) {
+      out.x = Math.sign(wantX - p.x)
+      this.parked = false
+    } else this.parked = true
+    if (Math.abs(dy) > 3 && this.rng.chance(s.aim)) out.y = Math.sign(dy)
+    const inRange = adx < reach + 8 && Math.abs(dy) < 9
     if (inRange) {
-      const open =
-        tg.st === 'hurt' ||
-        tg.st === 'down' ||
-        tg.st === 'stagger' ||
-        (tg.def.boss && tg.st === 'mv' && tg.mv?.step > 0 && tg.frame === tg.def.sprite[0])
-      if (open && this.rng.chance(s.greed * 0.05) && this.cool <= 0) {
-        this.hold = 0.85
-        this.cool = 2
-        out.a = true
-        out.x = Math.sign(dx)
-        return
-      }
-      out.a = !this.prev.a && this.rng.chance(0.55)
-      out.x = this.prev.a ? 0 : Math.sign(dx)
+      this.press(out)
+      if (this.rng.chance(0.45)) out.a = false
+      // face it, but only when turned away: standing still while swinging
+      out.x = Math.sign(dx) !== p.dir && adx > 6 && out.a ? Math.sign(dx) : 0
     }
   }
-  // BATTING CAGE: stand in the lane of a sign still up, facing the machine; the shot code
-  // above swings at the pitch
+  // The chances a fight offers, rolled once per foe per state. True when one was taken.
+  choose(w, p, out, tg, dx, dy, reach, live) {
+    const s = this.s
+    const adx = Math.abs(dx)
+    const derby = w.room.bonus === 'derby'
+    const boss = !!tg.def.boss
+    const open = tg.st === 'stagger' || (tg.bounty && tg.open)
+    // somebody else about to swing at her, or already at her elbow
+    // somebody else on its feet close by, or about to swing (the derby's walk-ins never swing)
+    const crowded =
+      !derby &&
+      live.some(
+        (e) =>
+          e !== tg &&
+          e.st !== 'down' &&
+          Math.abs(e.y - p.y) < 24 &&
+          (Math.abs(e.x - p.x) < 70 || (e.st === 'tell' && Math.abs(e.x - p.x) < 110))
+      )
+    const careful = this.chance(tg, 'look', s.safe)
+    // CHARGE: on an OPENING, on a foe walking in, or while a batted one gets up off the floor; a
+    // boss is only wound up for on its OPENING, it hits back too often otherwise
+    if (Math.abs(dy) < 24 && !(careful && crowded)) {
+      let want = 0
+      // a boss on its last legs is worth a HOME RUN to finish it (CLUB SEIZED on DUEOKSINI)
+      const last = boss && tg.hp < tg.max * 0.08
+      if ((open || last) && adx < (boss ? 90 : 100)) want = s.charge * 1.2
+      else if (!boss && tg.st === 'move' && adx > reach + 6 && adx < reach + 110 && Math.abs(dy) < 16)
+        want = derby ? Math.min(1, s.charge * 1.6 + 0.1) : s.charge * 0.6
+      else if (tg.st === 'air' && tg.fly && adx > 50 && !boss) want = s.charge * 0.5
+      if (want && this.chance(tg, 'charge', Math.min(1, want))) {
+        this.startCharge(w, p, out, tg)
+        return true
+      }
+    }
+    // RUN at a foe a long way off; the slide or the knee comes off the run (runStep)
+    if (adx > 110 && Math.abs(dy) < 60 && !w.cage && this.chance(tg, 'run', s.run)) {
+      this.plan = { kind: 'run', f: 0, dir: Math.sign(dx) }
+      this.runStep(w, p, out, tg, dx, dy, reach)
+      return true
+    }
+    // a jump attack: up into a juggled body, or down on one walking in
+    const juggled = tg.st === 'air' && tg.z > 8 && adx < 56 && Math.abs(dy) < 10
+    const walkIn = tg.st === 'move' && !boss && adx > 40 && adx < 80 && Math.abs(dy) < 8
+    if ((juggled && this.chance(tg, 'air', s.air)) || (walkIn && this.chance(tg, 'air', s.air * 0.35))) {
+      this.plan = { kind: 'air', f: 1, dir: Math.sign(dx), swingAt: this.rng.range(0.03, 0.2) }
+      out.b = true
+      out.x = Math.sign(dx)
+      return true
+    }
+    // GRAB: a light foe close in the lane
+    const grabbable =
+      !tg.def.heavy &&
+      !boss &&
+      (!tg.bounty || tg.open) &&
+      (tg.st === 'move' || tg.st === 'hurt') &&
+      !(tg.z > 2) &&
+      adx < reach + 14 &&
+      Math.abs(dy) < 10
+    if (grabbable && !derby && this.chance(tg, 'grab', s.grab)) {
+      this.plan = { kind: 'grab', f: 0, tg }
+      return this.grabWalk(w, p, out, tg, dx, dy)
+    }
+    return false
+  }
+  // ----- CHARGE -----
+  startCharge(w, p, out, tg) {
+    const s = this.s
+    // a human lets go a beat after the flash; how far off the beat is the skill
+    const g = (this.rng.next() + this.rng.next() + this.rng.next() - 1.5) * 2
+    this.chg = {
+      tg,
+      f: 0,
+      rel: Math.max(0, 0.04 + s.react * 0.3 + g * s.sweet),
+      early: this.rng.chance(s.early) ? this.rng.range(0.34, 0.72) : null,
+      max: this.rng.range(1.6, 2.4),
+    }
+    this.plan = null
+    out.a = true
+    out.x = Math.sign(tg.x - p.x) || p.dir
+  }
+  // Hold it, walk it in at a third of the speed, square up the lane, let go on the flash.
+  chargeStep(w, p, out) {
+    const c = this.chg
+    c.f++
+    // the jab that opens a CHARGE from a standstill: keep the button down through it
+    if (p.st === 'atk' || p.st === 'pick') {
+      out.a = true
+      if (c.f > 50) this.chg = null
+      return true
+    }
+    if (p.st !== 'charge') {
+      if (c.f > 6) this.chg = null
+      out.a = !!this.chg
+      return !!this.chg
+    }
+    let t = c.tg
+    if (!t || t.dead || t.st === 'enter') {
+      t = w.nearest(p.x, p.y, null, 200)
+      c.tg = t
+    }
+    out.a = true
+    const dx = t ? t.x - p.x : 0,
+      dy = t ? t.y - p.y : 0
+    // the swing lunges in: c2 reaches 54 and slides her forward
+    const reach = (p.chargeLvl === 2 ? 54 : 48) + (t ? bodyW(t) : 0) + 16
+    const inReach = t && Math.abs(dx) < reach && Math.abs(dy) < 10
+    if (t && !inReach && Math.abs(dx) > 28) out.x = Math.sign(dx)
+    if (t && Math.abs(dy) > 3 && this.rng.chance(this.s.aim)) out.y = Math.sign(dy)
+    let go = p.charge > c.max
+    if (c.early != null && p.charge >= c.early && inReach) go = true
+    if (p.chargeLvl === 2 && p.sweetT >= c.rel && inReach) go = true
+    if (go) {
+      out.a = false
+      out.x = t ? Math.sign(dx) || p.dir : 0
+      out.y = 0
+      this.chg = null
+    }
+    return true
+  }
+  // ----- RUN, then the slide (Taejin: the FLYING KNEE) -----
+  runStep(w, p, out, tg, dx, dy, reach) {
+    const pl = this.plan
+    const s = this.s
+    pl.f++
+    const d = Math.sign(dx) || pl.dir
+    // two taps: off, on, off, off, on; then hold
+    if (pl.f <= 5) {
+      out.x = [0, 0, d, 0, 0, d][pl.f]
+      return true
+    }
+    if (!p.running || d !== pl.dir || pl.f > 150 || (p.st !== 'idle' && p.st !== 'walk')) {
+      this.plan = null
+      return false
+    }
+    out.x = d
+    if (Math.abs(dy) > 2 && this.rng.chance(s.aim)) out.y = Math.sign(dy)
+    const adx = Math.abs(dx)
+    // a steady hand squares the lane first; a novice slides from wherever it is
+    const lane = Math.abs(dy) < (this.chance(tg, 'square', s.aim) ? 6 : 14)
+    if (adx > 16 && adx < 74 && lane && tg.st !== 'down' && this.chance(tg, 'slide', s.slide)) {
+      this.press(out)
+      this.plan = null
+      return true
+    }
+    if (adx < reach + 10) {
+      // close enough: let go of the stick, the string takes over
+      out.x = 0
+      this.plan = null
+    }
+    return true
+  }
+  // ----- jump attacks -----
+  airStep(w, p, out) {
+    const pl = this.plan
+    const tg = w.nearest(p.x, p.y, null, 160)
+    const dx = tg ? tg.x - p.x : 0
+    if (tg && Math.abs(dx) > 8) out.x = Math.sign(dx)
+    if (tg && Math.abs(tg.y - p.y) > 3) out.y = Math.sign(tg.y - p.y)
+    // a weaker eye presses whenever; a good one when it is over the target
+    const good = this.chance(pl, 'good', this.s.aim * 0.9)
+    if (p.st === 'jump' && !p.airUsed) {
+      if (p.moves.air && !p.airSwung && p.t > pl.swingAt) this.press(out)
+      else if (!p.moves.air || p.airSwung) {
+        const over = tg && Math.abs(dx) < 30
+        if ((good ? over && p.z > 12 : p.t > pl.swingAt + 0.15) || p.vz < -60) this.press(out)
+      }
+    } else if (p.st === 'airswing' && !p.airUsed) {
+      // TAEJIN: the dive once the rising swing is through
+      const f = p.t * 60 * w.b.atkSpeed
+      const over = tg && Math.abs(dx) < 34
+      if (f >= 8 && (good ? over || p.vz < 0 : f >= 12)) this.press(out)
+    }
+  }
+  // ----- GRAB and the throws -----
+  // walk into it without swinging; the grab takes a tenth of a second of pushing
+  grabWalk(w, p, out, tg, dx, dy) {
+    const pl = this.plan
+    pl.f++
+    if (pl.tg !== tg || pl.f > 40 || tg.dead || (tg.st !== 'move' && tg.st !== 'hurt')) {
+      this.plan = null
+      return false
+    }
+    out.x = Math.sign(dx) || p.dir
+    if (Math.abs(dy) > 1) out.y = Math.sign(dy)
+    return true
+  }
+  grabStep(w, p, out, threat) {
+    const g = p.grab
+    this.plan = null
+    if (!g) return
+    if (threat && !threat.shot) {
+      // let go and get clear
+      out.c = !this.prev.c
+      return
+    }
+    if (g.act > 0) return
+    const s = this.s
+    if (!this.chance(g, 'set', 1)) return
+    const m = this.picks.get(g)
+    if (m.knees == null) {
+      m.knees = this.rng.int(this.rng.chance(s.throwEye) ? 2 : 0, 2)
+      // where the others are: in front or behind
+      let front = 0,
+        back = 0
+      for (const e of w.enemies) {
+        if (e.dead || e === g.e || e.st === 'enter' || Math.abs(e.x - p.x) > 150) continue
+        if ((e.x - p.x) * p.dir > 0) front++
+        else back++
+      }
+      const eye = this.rng.chance(s.throwEye)
+      const r = this.rng.next()
+      // the giant swing clears all round; a skilled hand throws the body into the crowd
+      m.how = eye
+        ? p.moves.throw === 'swing' && front + back >= 2
+          ? 'fwd'
+          : back > front
+            ? 'back'
+            : 'fwd'
+        : r < 0.4
+          ? 'fwd'
+          : r < 0.7
+            ? 'back'
+            : r < 0.85
+              ? 'slam'
+              : 'wait'
+    }
+    if (m.how === 'wait') return
+    if (g.knees < m.knees) {
+      this.press(out)
+      return
+    }
+    if (m.how === 'slam') out.b = !this.prev.b
+    else {
+      out.x = m.how === 'back' ? -p.dir : p.dir
+      this.press(out)
+    }
+  }
+  // ----- DODGE ATTACK: the rising swing straight out of a DODGE, mostly after a JUST DODGE -----
+  dodgeStep(w, p, out) {
+    const start = Math.round((w.time - p.t) * 60)
+    if (this.dodgeAt !== start) {
+      this.dodgeAt = start
+      this.dodgeGo = null
+    }
+    if (p.t < 0.06 || p.t > 0.2) return
+    const tg = w.nearest(p.x, p.y, null, 64)
+    if (this.dodgeGo == null) {
+      if (!tg && !p.perfected) return
+      this.dodgeGo = this.rng.chance(this.s.dodgeAtk * (p.perfected ? 1 : 0.5))
+    }
+    if (!this.dodgeGo) return
+    if (tg) out.x = Math.sign(tg.x - p.x) || p.dir
+    this.press(out)
+  }
+  // BATTING CAGE: pick the lane of a sign still up while the machine reloads, then stand still
+  // for the pitch (it locks onto your lane when its lamp lights) and swing on the ball. The swing's
+  // timing is the skill: a weak eye is early or late by more, and misses the barrel (JUST HIT).
   cageStance(w, p, out) {
-    const up = w.cage.targets.filter((t) => t.up)
-    const lane = up.length
-      ? up.reduce((a, b) => (Math.abs(a.y - p.y) < Math.abs(b.y - p.y) ? a : b)).y
-      : (w.floor[0] + w.floor[1]) / 2
-    if (Math.abs(lane - p.y) > 2 && this.rng.chance(this.s.aim)) out.y = Math.sign(lane - p.y)
+    const m = w.cage.m
+    const flying = w.shots.some((s) => s.pitch && !s.gone && s.owner === 'e')
+    // a weak eye does not always think to change lanes between pitches
+    if (this.cageN !== w.cage.pitches) {
+      this.cageN = w.cage.pitches
+      this.cageMove = this.rng.chance(this.s.aim * this.s.aim)
+    }
+    if (!m.kind && !flying && this.cageMove) {
+      const up = w.cage.targets.filter((t) => t.up)
+      const lane = up.length
+        ? up.reduce((a, b) => (Math.abs(a.y - p.y) < Math.abs(b.y - p.y) ? a : b)).y
+        : (w.floor[0] + w.floor[1]) / 2
+      if (Math.abs(lane - p.y) > 2 && this.rng.chance(this.s.aim)) out.y = Math.sign(lane - p.y)
+    }
     if (Math.abs(p.x - 170) > 12) out.x = Math.sign(170 - p.x)
     else if (p.dir < 0) out.x = 1
-    // swing so the ball meets the bat a few frames in; a weaker eye is early or late
     const s = w.shots.find((s) => s.pitch && s.owner === 'e' && s.x > p.x && Math.abs(s.y - p.y) < 9)
     if (!s || this.prev.a) return
-    if (!this.minds.has(s)) this.minds.set(s, this.rng.range(-1, 1) * (1 - this.s.aim) * 0.6 * 30)
+    if (!this.minds.has(s)) {
+      const g = (this.rng.next() + this.rng.next() + this.rng.next() - 1.5) * 2
+      this.minds.set(s, g * this.s.sweet * 0.3 * Math.abs(s.vx))
+    }
+    // the bat meets the ball a few frames into the swing: lead by its startup
     const lead = 26 + (5 * Math.abs(s.vx)) / 60 + this.minds.get(s)
     if (s.x - p.x <= lead) out.a = true
   }

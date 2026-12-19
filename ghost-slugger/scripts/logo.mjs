@@ -12,6 +12,7 @@
 //   icon-16/32/180/192/512, icon-mask-512, og.jpg   web icons and the share card
 import sharp from 'sharp'
 import fs from 'node:fs/promises'
+import { bdfGlyphs, fixTalisman } from './glyphs.mjs'
 
 const SRC = 'assets/'
 const OUT = process.env.LOGO_OUT || 'assets/gen/'
@@ -113,26 +114,6 @@ const save = (m, file) =>
     .toFile(file)
 
 // The seal's hanja come from the game's own bitmap font (Black Han Sans has no hanja).
-async function bdfGlyphs(file, chars) {
-  const bdf = await fs.readFile('node_modules/galmuri/dist/' + file + '.bdf', 'utf8')
-  const out = {}
-  for (const ch of chars) {
-    const code = ch.codePointAt(0)
-    const m = new RegExp(
-      `ENCODING ${code}\\n[\\s\\S]*?BBX (-?\\d+) (-?\\d+) (-?\\d+) (-?\\d+)\\s+BITMAP\\s+([\\s\\S]*?)ENDCHAR`
-    ).exec(bdf)
-    const [bw, bh] = [+m[1], +m[2]]
-    const rows = m[5].trim().split(/\s+/)
-    const bits = []
-    rows.forEach((hex, y) => {
-      const v = parseInt(hex, 16),
-        n = hex.length * 4
-      for (let x = 0; x < bw; x++) if (v & (1 << (n - 1 - x))) bits.push([x, y])
-    })
-    out[ch] = { w: bw, h: bh, bits }
-  }
-  return out
-}
 const HANJA = await bdfGlyphs('Galmuri11', '鬼門打者')
 const TAL = { 9: await bdfGlyphs('Galmuri9', '勅令'), 11: await bdfGlyphs('Galmuri11', '勅令') }
 
@@ -558,110 +539,17 @@ await save(
 await fs.rm(OUT + 'icon-64.png', { force: true })
 
 // The talismans on the poster's bat carry glyph soup from the image tool. On the share card each
-// one is wiped back to its paper and stamped with real hanja from the game's bitmap font (勅令,
-// 'by order'), in talisman red, at a whole-pixel scale, turned to the paper's lean.
+// one is repainted by fixTalisman (glyphs.mjs) at 2x: wiped to its paper, stamped 勅令.
 // box: card pixels around the paper; s: glyph scale; lean: degrees, clockwise
 const TALISMANS = [
-  { box: [1012, 326, 1092, 406], text: '勅令', font: 11, s: 2, lean: -3 }, // on the barrel
+  { box: [1012, 326, 1092, 406], text: '勅令', glyphs: TAL[11], s: 2, lean: -3 }, // on the barrel
   // by the grip, in the red light: its paper runs darker
-  { box: [648, 284, 702, 350], text: '勅令', font: 9, s: 2, lean: 0, paper: [175, 75] },
-  { box: [1118, 358, 1166, 442], text: '勅令', font: 9, s: 2, lean: 12 }, // hanging off the bat
+  { box: [648, 284, 702, 350], text: '勅令', glyphs: TAL[9], s: 2, lean: 0, paper: [175, 75] },
+  { box: [1118, 358, 1166, 442], text: '勅令', glyphs: TAL[9], s: 2, lean: 12 }, // hanging off the bat
   // flying edge-on, top right: too steep for a pixel glyph to survive the turn, so it is only wiped
-  { box: [1128, 272, 1198, 316], text: '', font: 9, s: 2, lean: 0 },
-  { box: [1128, 470, 1190, 534], text: '令', font: 9, s: 2, lean: 36 }, // flying, low right
+  { box: [1128, 272, 1198, 316], text: '', glyphs: TAL[9], s: 2, lean: 0 },
+  { box: [1128, 470, 1190, 534], text: '令', glyphs: TAL[9], s: 2, lean: 36 }, // flying, low right
 ]
-function fixTalisman(d, W, { box: [x0, y0, x1, y1], text, font, s, lean, paper: [pr, pg] = [165, 100] }) {
-  const k = (x, y) => (y * W + x) * 3
-  const paper = (q) => d[q] > pr && d[q + 1] > pg && d[q + 2] < 150 && d[q] - d[q + 2] > 70
-  // red strokes, and the near-black ones the tool laid over them
-  const isInk = (q) =>
-    !paper(q) &&
-    ((d[q] > 80 && d[q] - d[q + 1] > 45) || (d[q] + d[q + 1] + d[q + 2] < 150 && d[q] >= d[q + 2]))
-  // the paper's extent, row by row and column by column; marks are only wiped inside both
-  const rows = {},
-    cols = {}
-  let sx = 0,
-    sy = 0,
-    n = 0
-  for (let y = y0; y < y1; y++)
-    for (let x = x0; x < x1; x++)
-      if (paper(k(x, y))) {
-        const r = (rows[y] ||= [x, x]),
-          c = (cols[x] ||= [y, y])
-        r[0] = Math.min(r[0], x)
-        r[1] = Math.max(r[1], x)
-        c[0] = Math.min(c[0], y)
-        c[1] = Math.max(c[1], y)
-        sx += x
-        sy += y
-        n++
-      }
-  const inside = (x, y) =>
-    rows[y] && cols[x] && x > rows[y][0] && x < rows[y][1] && y > cols[x][0] && y < cols[x][1]
-  let todo = []
-  for (let y = y0; y < y1; y++)
-    for (let x = x0; x < x1; x++) if (inside(x, y) && isInk(k(x, y))) todo.push([x, y])
-  const done = new Set()
-  for (let pass = 0; pass < 12 && todo.length; pass++) {
-    const next = [],
-      fill = []
-    for (const [x, y] of todo) {
-      const m = [0, 0, 0]
-      let c = 0
-      for (let j = -3; j <= 3; j++)
-        for (let i = -3; i <= 3; i++) {
-          const q = k(x + i, y + j)
-          if (!paper(q) && !done.has(q)) continue
-          m[0] += d[q]
-          m[1] += d[q + 1]
-          m[2] += d[q + 2]
-          c++
-        }
-      if (c >= 4) fill.push([k(x, y), m.map((v) => Math.round(v / c))])
-      else next.push([x, y])
-    }
-    for (const [q, m] of fill) {
-      d[q] = m[0]
-      d[q + 1] = m[1]
-      d[q + 2] = m[2]
-      done.add(q)
-    }
-    todo = next
-  }
-  // stamp the glyphs, stacked, centred on the paper, sampled nearest through the lean
-  if (!text) return
-  const gl = [...text].map((ch) => TAL[font][ch])
-  const gw = Math.max(...gl.map((g) => g.w)),
-    gap = 2
-  const th = gl.reduce((a, g) => a + g.h, 0) + gap * (gl.length - 1)
-  const bit = new Uint8Array(gw * th)
-  let oy = 0
-  for (const g of gl) {
-    for (const [x, y] of g.bits) bit[(oy + y) * gw + x + ((gw - g.w) >> 1)] = 1
-    oy += g.h + gap
-  }
-  const cx = sx / n,
-    cy = sy / n
-  const a = (lean * Math.PI) / 180,
-    ca = Math.cos(a),
-    sa = Math.sin(a)
-  const R = Math.ceil(Math.hypot(gw, th) * s)
-  for (let y = Math.floor(cy - R); y <= cy + R; y++)
-    for (let x = Math.floor(cx - R); x <= cx + R; x++) {
-      const dx = x + 0.5 - cx,
-        dy = y + 0.5 - cy
-      const u = (dx * ca + dy * sa) / s + gw / 2,
-        v = (-dx * sa + dy * ca) / s + th / 2
-      const bx = Math.floor(u),
-        by = Math.floor(v)
-      if (bx < 0 || by < 0 || bx >= gw || by >= th || !bit[by * gw + bx]) continue
-      const q = k(x, y)
-      d[q] = 172
-      d[q + 1] = 26
-      d[q + 2] = 30
-    }
-}
-
 // share card 1200x630: the source painting resampled once with lanczos, the logo at exactly 2x
 {
   const raw = await sharp(SRC + 'poster.png')
@@ -669,7 +557,7 @@ function fixTalisman(d, W, { box: [x0, y0, x1, y1], text, font, s, lean, paper: 
     .resize(1200, 675, { kernel: 'lanczos3' })
     .raw()
     .toBuffer()
-  for (const t of TALISMANS) fixTalisman(raw, 1200, t)
+  for (const t of TALISMANS) fixTalisman(raw, 1200, 3, t)
   if (process.env.LOGO_DEBUG)
     await sharp(raw, { raw: { width: 1200, height: 675, channels: 3 } })
       .png()

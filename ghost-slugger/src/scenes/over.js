@@ -1,7 +1,7 @@
 // CONTINUE countdown, GAME OVER, hi-score initials and the dawn ending.
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas, fmtTime } from '../core/util.js'
-import { panel, hints, C } from '../view/ui.js'
+import { panel, hints, HI_TITLE, RANKS, C } from '../view/ui.js'
 import { addHi, rankOf } from '../save.js'
 import { CHARACTERS } from '../data/characters.js'
 import { drawWorld } from '../view/world.js'
@@ -202,15 +202,13 @@ export class NameEntry {
   draw(game) {
     g.rect(0, 0, W, H, C.ink)
     g.plate('nightmap', 0, 0, 0.2)
-    g.text('NEW RECORD', W / 2, 30, { f: 'xl', c: C.gold, align: 'center', ol: C.ink })
-    g.text(
-      ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH', '9TH', '10TH'][this.rank] +
-        '  ' +
-        pad(this.run.best, 8),
-      W / 2,
-      70,
-      { f: 'l', c: C.cream, align: 'center' }
-    )
+    // the table's own name, and the row this score takes in it
+    g.text(HI_TITLE, W / 2, 30, { f: 'xl', c: C.gold, align: 'center', ol: C.ink })
+    g.text(RANKS[this.rank] + '  ' + pad(this.run.best, 8), W / 2, 70, {
+      f: 'l',
+      c: C.cream,
+      align: 'center',
+    })
     const x0 = W / 2 - 45
     for (let i = 0; i < 3; i++) {
       const x = x0 + i * 30
@@ -235,26 +233,23 @@ export class NameEntry {
 // ending's last beats are timed from that stop.
 const E = { dawn: 240, words: 300, results: 600, roll: 900 }
 const HOLD = 180 // frames the stopped roll holds before THE END
-// credits in credit form: the role, then who or what
+// One system all the way down: the role in dim English capitals, then the name as it is written,
+// then (small, cream) how it was made. PLAY LAND made everything, so it is named once; the art
+// line says the art was generated and then pixel-edited, as the README does.
 const ROLL = [
   ['GHOST SLUGGER', 'l', C.gold],
   ['귀문타자', 'm', C.cream],
   [''],
-  ['GAME DESIGN · PROGRAM', 's', C.dim],
+  ['DESIGN · PROGRAM · ART · SOUND', 's', C.dim],
   ['PLAY LAND', 'm', C.cream],
-  [''],
-  ['ART', 's', C.dim],
-  ['PLAY LAND', 'm', C.cream],
-  ['생성 원화 · 픽셀 보정', 's', C.cream],
-  [''],
-  ['MUSIC · SOUND', 's', C.dim],
-  ['PLAY LAND', 'm', C.cream],
-  ['CHIP SYNTH', 's', C.cream],
+  ['GENERATED ART · PIXEL EDIT', 's', C.cream],
+  ['4-CHANNEL CHIP SYNTH', 's', C.cream],
   [''],
   ['FONTS', 's', C.dim],
-  ['Galmuri — Lee Minseo', 'm', C.cream],
+  ['Galmuri', 'm', C.cream],
+  ['Lee Minseo', 's', C.cream],
   ['Black Han Sans', 'm', C.cream],
-  ['— The Black Han Sans Project Authors', 's', C.cream],
+  ['The Black Han Sans Project Authors', 's', C.cream],
   ['SIL Open Font License 1.1', 's', C.dim],
   [''],
   [''],
@@ -324,22 +319,14 @@ export class Ending {
     const f = this.f
     g.rect(0, 0, W, H, C.ink)
     if (f < E.dawn) return this.drawHomer(game)
-    // sunrise: Danbi's still has her on the roof with the tiger; Taejin stands on the same roofs
+    // sunrise: Danbi's still has her on the roof with the tiger; Taejin's is the same dawn with him
+    // on the ridge of that roof, baked into the painting (art.mjs dawn_city), not a sprite on top
     g.plate(run.char === 'danbi' ? 'dawn' : 'dawn_city', 0, 0)
     // the white of the last swing burns off into the morning
     if (f < E.dawn + 40) {
       g.alpha(1 - (f - E.dawn) / 40)
       g.rect(0, 0, W, H, '#ffffff')
       g.alpha(1)
-    }
-    if (run.char !== 'danbi' && f > E.dawn + 30) {
-      // backlit by the sunrise: the long shadow toward us, the figure toned down to the roof's
-      // shade, a gold rim where the sun catches him
-      const a = Math.min(1, (f - E.dawn - 30) / 20)
-      g.alpha(0.55 * a)
-      g.ellipse(426, 259, 40, 4, '#1a0a1a')
-      g.alpha(1)
-      g.sprRim('jin:15', 436, 258, '#ffcf3f', { flip: true, alpha: a, flash: 0.42, flashColor: '#3a1630' })
     }
     const words = f >= E.words && f < E.roll + 40
     if (words) {

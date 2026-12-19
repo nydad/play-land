@@ -37,6 +37,8 @@ export function defaults() {
     best: { combo: 0, stage: 0 },
     totals: { kills: 0, homers: 0, perfects: 0, bosses: 0, continues: 0 },
     feats: {}, // feat id -> when it was earned (ms)
+    colors: {}, // 2P colours bought in DOJO: 'danbi.blue' -> 1 (data/palettes.js)
+    color: {}, // the colour each slugger last wore: char -> swap id, none for the colour as drawn
     seenHelp: false,
     lastName: 'AAA',
     settings: { music: 7, sfx: 8, crt: true, shake: true, numbers: true },
@@ -61,6 +63,8 @@ function read() {
       best: { ...d.best, ...obj(s.best) },
       totals: { ...d.totals, ...obj(s.totals) },
       feats: obj(s.feats),
+      colors: obj(s.colors),
+      color: obj(s.color),
       hi: Array.isArray(s.hi) && s.hi.length ? s.hi : d.hi,
     }
   } catch {

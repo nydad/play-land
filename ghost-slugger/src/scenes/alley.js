@@ -139,7 +139,8 @@ function ball(cx, by) {
 
 // CLAW MACHINE: the claw sweeps the glass; press to drop. Close to a prize grabs it, a little
 // off may slip on the way up. Prizes: 0 GOLD TOAD, 1 BASEBALL CARD, 2 COIN POUCH.
-const BOX = { x0: W / 2 - 110, x1: W / 2 + 110, top: 104, floor: 226 }
+// top 108: the cabinet's ink frame starts at y 100, clear of the event panel's border at 97-98
+const BOX = { x0: W / 2 - 110, x1: W / 2 + 110, top: 108, floor: 226 }
 export class ClawGame {
   constructor(run) {
     this.run = run

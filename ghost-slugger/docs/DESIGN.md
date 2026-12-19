@@ -25,12 +25,14 @@ TITLE → SELECT(캐릭터, GATE) → [STAGE INTRO → MAP → 칸 × 4~5 → BO
 - **해상도와 시간**: 내부 해상도 480×270, 60 Hz 고정 스텝. 전투는 1.5배 확대한 320×180 시야로 본다. 타격마다 히트스톱, JUST DODGE는 슬로 모션.
 - **카메라**: 시야 가운데 36~64% 안에서는 움직이지 않고, 벗어나면 따라간다. 방 하나는 480 폭.
 - **두 구역**: FIGHT와 ELITE 방은 배경 판 두 장을 이어 쓴다. 첫 구역의 웨이브를 정리하면 GO가 뜨고, 오른쪽 끝으로 걸어 나가면 다음 구역으로 넘어간다. 바닥의 엽전과 음식은 넘어가기 전에 빨려 온다. 마지막 웨이브는 둘째 구역에 있다. SIEGE(포장마차를 한자리에서 지킨다)와 TICKET CHECK 매복(짧은 싸움)은 한 구역이다.
-- **경기장**: BOSS와 BATTING CAGE는 한 화면짜리다. 카메라가 가운데에 고정되고 화면 양 끝이 벽이다.
+- **경기장**: BOSS와 BATTING CAGE는 한 화면짜리다. 카메라가 가운데에 고정되고 화면 양 끝이 벽이다. 보스와 현상범은 그림 전체가 화면 안에 머문다. 벽에 몰린 플레이어를 밀고 들어오지 않고 몸 앞에서 멈추며, 큰 그림이 앞을 가리면 플레이어는 1px 윤곽으로 보인다. STAGE 2·4·6 보스는 왼쪽에서 들어오고 플레이어는 오른쪽에서 시작한다.
 - **등장 방식**: 걸어 들어오기, 양쪽 동시(pincer), 위에서 떨어지기, 뒤쪽 문에서 나오기. 뒤의 둘은 STAGE 2부터. 늦은 STAGE일수록 앞 웨이브가 다 끝나기 전에 다음 웨이브가 들어온다.
 
 ## 전투 규칙
 
-- **공격 토큰**: 동시에 덤비는 적의 수를 제한한다. 근접 2명(STAGE 4부터 3명, GATE 8 +1), 원거리 1명(STAGE 3부터 2명). 나머지는 주위를 돌며 틈을 본다.
+- **공격 토큰**: 동시에 덤비는 적의 수를 제한한다. 근접 2명(STAGE 4부터 3명, GATE 8 +1), 원거리 1명(STAGE 3부터 2명). 나머지는 주위를 돌며 틈을 본다. 토큰과 별개로, 예고나 공격 동작 중인 일반 적은 한 번에 3명까지다.
+- **예고**: 바닥을 치는 공격은 무엇이든 빨간 타원 하나로 알린다(돌진 줄은 빨간 띠). 테두리는 첫 프레임부터 다 보이고, 안쪽이 차올라 가장자리에 닿는 순간 맞는다. 바닥과 그림자 위, 몸 아래에 그린다.
+- **떠오르는 글자**: 모두 같은 높이로 떠오르고 HUD 띠, 알림판, HITS 아래로만 다닌다. 새 글자가 제자리를 차지하고 먼저 뜬 글자가 비켜 준다. 화면 3등분마다 3개까지, 넘치면 덜 중요한 것부터 뺀다. 엽전은 +N 하나로 합치고, 피해 숫자는 적마다 하나가 올라간다(한 화면 5개까지).
 - **날린 적으로 치기**: 마무리 타격, SWEET SPOT, HOME RUN에 맞은 적은 날아가며 다른 적을 친다. 벽에 맞으면 튕긴다. 군중을 한 방향으로 모아 쓸어내는 것이 기본이다.
 - **CHARGE → SWEET SPOT → HOME RUN**: 모으는 동안 배트가 빛나는 짧은 구간에 떼면 SWEET SPOT, 끝까지 모으면 HOME RUN(관통, 큰 넉백).
 - **RUN**: 같은 방향을 두 번 누른다. 달리며 ATTACK은 슬라이딩(엽전과 음식을 더 멀리서 쓸어 담는다), JUMP는 멀리뛰기.
@@ -123,7 +125,7 @@ ELITE 방의 마지막 웨이브에는 이름 있는 현상범 하나가 졸개�
 | JANGSEUNG 천하대장군 · THE GENERAL  | 주먹, 충격파 발구르기, 돌진, 탈귀 소환                                                         | 충격파는 점프, 돌진은 JUST DODGE. 입문 보스.                           |
 | DUEOKSINI 두억시니 · CLEANUP HITTER | 3연타 몽둥이, 태클, 추적 점프 내려찍기, 2페이즈 화염구                                         | 내려찍기 원이 따라온다. 마지막 순간 옆으로.                            |
 | GANGNIM 강림차사 · RED ROPE         | 오랏줄 끌어당기기와 베기, 3·5연사 귀불, 등 뒤 순간이동 베기, 저승사자 소환                     | 줄은 회피로 끊는다. 귀불은 되받아쳐서 POISE를 채운다.                  |
-| WOLHA 월하 · FAN DANCER             | 꽃잎 부채(3갈래, 2페이즈 5갈래 2연사), 반사 불가 탄막(빈 줄이 있다), 추적 기둥, 순간이동, 따귀 | 거리를 두려 한다. 순간이동 직후 착지에 빈틈이 있다(쿨다운 5초).        |
+| WOLHA 월하 · FAN DANCER             | 꽃잎 부채(3갈래, 2페이즈 5갈래 2연사), 반사 불가 탄막(빈 줄이 있다), 추적 기둥, 순간이동, 따귀 | 거리를 두려 한다. 순간이동하고 내려선 직후가 기회다(쿨다운 5초).       |
 | BULGASARI 불가사리 · IRON EATER     | 2연 할퀴기, 구르기, 바닥 내려치기, 고철 낙하, 고철 먹기(커지고 강해진다)                       | 떨어진 고철은 부수면 DENIED. 먹게 두면 크기와 피해가 오른다.           |
 | HEUKBEOM 흑범 · MOUNTAIN KING       | 2·3연 할퀴기, 연속 돌진, 덮치기, 포효 충격파, 3페이즈 불길 줄, 늑대 소환                       | 3페이즈(FINAL RAGE)는 예고가 짧다. 돌진을 JUST DODGE로 끊는 것이 핵심. |
 
@@ -155,7 +157,7 @@ STAGE마다 새로 깐다. 열 4개(STAGE 1) 또는 5개, 열마다 2~3칸. 첫 
 
 - 계열 5개(火 FIRE, 雷 THUNDER, 魂 SOUL, 鐵 IRON, 風 WIND) × 슬롯 4개(BAT, SWING, DODGE, SPECIAL) = 20종, 여기에 서로 다른 두 계열이 만나는 DUO 10종.
 - 같은 슬롯은 SWAP, 같은 부적은 LV UP(최대 4). LV3에서 효과가 하나 더 붙는다. 카드에 SWAP, NEW, LV UP이 표시된다.
-- FIGHT 칸은 그 칸의 계열만 나온다. 원하는 빌드로 가려면 길을 골라야 한다.
+- FIGHT 칸의 카드는 주로 그 칸의 계열이다. 가진 부적이 있으면 한 장은 LV UP 카드(그 계열 부적이 없으면 LV가 가장 낮은 부적)로 바뀌고, 조건이 맞으면 22% 확률로 DUO가 끼어든다. 원하는 빌드로 가려면 길을 골라야 한다.
 - 등급은 COMMON, RARE, EPIC. DUO 카드에는 등급 대신 DUO와 두 계열이 적힌다. INSIGHT(DOJO), ELITE, 방 규칙 보너스가 등급을 올린다.
 - 카드 두 장이 SWAP이면 한 장은 MINOR 부적(14종, 슬롯 없이 쌓인다)으로 바뀐다. 빌드가 다 찬 뒤에도 조금씩 자란다.
 
@@ -178,7 +180,7 @@ STAGE마다 새로 깐다. 열 4개(STAGE 1) 또는 5개, 열마다 2~3칸. 첫 
 | DOKKAEBI BAT    | 박힌 방망이를 뽑거나 부러뜨린다. FEATS로 풀린다.                       |
 | LOST KID        | 꼬마 귀신을 데려다주거나 사탕을 뺏는다.                                |
 | TICKET CHECK    | 표를 사거나, 개찰구를 넘어 저승사자 셋과 매복 전투(ELITE 보상)를 한다. |
-| SHELL GAME      | 지갑 절반을 걸고 공이 든 그릇을 맞힌다.                                |
+| SHELL GAME      | 놋그릇 셋 중 공이 든 하나를 맞힌다. 판돈은 지갑 절반.                  |
 | CLAW MACHINE    | 엽전 30으로 인형뽑기. 금두꺼비, 카드, 복주머니가 걸려 있다.            |
 
 ### BONUS
@@ -197,7 +199,7 @@ STAGE마다 새로 깐다. 열 4개(STAGE 1) 또는 5개, 열마다 2~3칸. 첫 
 - **LIFE**: CREDIT 하나에 LIFE 2. DOJO EXTRA LIFE는 첫 CREDIT에만 +1, REBIRTH 보물은 CREDIT마다 +1, GATE 10은 -1.
 - **CONTINUE**: 9초 카운트다운. 이어 가면 점수는 쓴 CREDIT 수로 초기화되고(끝자리 = CREDIT), EXTEND와 야구 카드 모음도 새로 시작한다. HI-SCORE에는 가장 높았던 CREDIT 하나의 점수(BEST CREDIT)가 오른다.
 - **HI-SCORE**: 10위, 이니셜 3글자. RECORDS에는 점수를 낼 때 가졌던 칭호가 함께 남는다.
-- **데모 화면**: 타이틀에서 가만히 두면 STORY → TITLE → DEMO PLAY(봇이 실제로 플레이) → 두 사람 소개 → HI-SCORE를 돈다.
+- **데모 화면**: 타이틀에서 가만히 두면 STORY → TITLE → DEMO PLAY(봇이 실제로 플레이) → STARTING LINEUP(여섯 보스) → HI-SCORE를 돈다.
 
 ## 판 밖
 
@@ -230,7 +232,7 @@ STAGE마다 새로 깐다. 열 4개(STAGE 1) 또는 5개, 열마다 2~3칸. 첫 
   | 9 FASTBALL    | 적 탄속 +20%                    |
   | 10 LAST LIFE  | 시작 LIFE -1                    |
 
-- **FEATS**: 20가지. GRAND SLAM, BIG FLY(HOME RUN 25번), WALL BALL(벽 40번), BACK AT YOU(JUST HIT 25번), MATADOR(JUST DODGE 40번), HUNDRED(100 HITS), CLUB SEIZED, MOONLIT, S RANK(STAGE 4부터), BOUNTY HUNTER, FULL SET, 300K는 부적, DUO, 보물, 이벤트를 하나씩 푼다. GOLD TOAD, NIGHT WATCH, SWEEP, UNTOUCHED, DAWN, GATE 5, MILLION, ONE CREDIT은 칭호를 준다. 판 도중에 따면 화면 위쪽에 잠깐 뜬다(방 규칙이나 BONUS 시계가 있으면 그 아래).
+- **FEATS**: 20가지. GRAND SLAM, BIG FLY(HOME RUN 25번), WALL BALL(벽 40번), BACK AT YOU(JUST HIT 25번), MATADOR(JUST DODGE 40번), HUNDRED(100 HITS), CLUB SEIZED, MOONLIT, RANK S(STAGE 4부터), BOUNTY HUNTER, FULL SET, 300K는 부적, DUO, 보물, 이벤트를 하나씩 푼다. GOLD TOAD, NIGHT WATCH, SWEEP, UNTOUCHED, DAWN, GATE 5, MILLION, ONE CREDIT은 칭호를 준다. 판 도중에 따면 화면 위쪽에 잠깐 뜬다(방 규칙이나 BONUS 시계가 있으면 그 아래).
 - **DAILY RUN**: 날짜 시드, DOJO 미적용, 날짜별 최고 점수 기록. GATE를 열지 않는다.
 
 ## 기술

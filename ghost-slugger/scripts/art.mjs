@@ -4,6 +4,7 @@
 import sharp from 'sharp'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { bdfGlyphs, textBits, fixTalisman } from './glyphs.mjs'
 
 const SRC = 'assets/'
 const OUT = 'assets/gen/'
@@ -703,17 +704,207 @@ const EDITS = {
     hand(img, 665, 118, 19, 0.5, ink)
     hand(img, 665, 118, 12, 1, ink)
   },
-  // 03:00 on the river: the orange sunset band behind the skyline goes to magenta night haze,
-  // and the crescent (the only moon of the night that isn't full) is painted out
+  // 03:00 on the river: the painting had a sunset band behind the skyline. Every warm sky pixel
+  // goes to the violet of the night above it and the hot pink cloud bellies to mauve; the two
+  // lanterns keep a round pool of their own light, and the crescent (the only moon of the night
+  // that isn't full) is painted out
   bridge: (img) => {
-    recolor(img, 225, 170, 1500, 345, (r, g, b, [h, s, v], x, y) => {
-      if (h > 50 && h < 345) return null
-      const edge = Math.min(1, (y - 170) / 20, (345 - y) / 25, (s - 0.28) / 0.12, (0.94 - v) / 0.08)
-      if (edge <= 0) return null
-      const hue = h > 300 ? h : h + 300
-      return mix([r, g, b], rgb(hue, s, v * 0.7), edge)
+    const lamps = [
+      [186, 232],
+      [1533, 232],
+    ]
+    const lampT = (x, y) =>
+      Math.min(...lamps.map(([a, b]) => Math.min(1, Math.max(0, (Math.hypot(x - a, y - b) - 30) / 22))))
+    recolor(img, 0, 60, img.w, 345, (r, g, b, [h, s, v], x, y) => {
+      const t = lampT(x, y) * Math.min(1, (y - 60) / 30, (345 - y) / 14)
+      if (t <= 0) return null
+      const warm = h < 52 || h > 338
+      // cloud bellies are deeper and more saturated than the blossoms, which stay
+      if (!warm && h > 312 && s > 0.66 && v > 0.45 && v < 0.84)
+        return mix([r, g, b], rgb(296, s * 0.72, v * 0.68), t * 0.8)
+      if (!warm || s < 0.18) return null
+      // windows and bridge lights stay warm
+      if (v > 0.9 && s < 0.55 && y > 250) return null
+      return mix([r, g, b], rgb(286 + (h > 338 ? h - 360 : h) * 0.25, Math.min(1, s * 0.78), v * 0.6), t)
     })
     inpaint(img, 1195, 50, 1250, 104, (r, g, b, x, y) => disc(1222, 77, 24)(x, y))
+  },
+  // 02:00 is the last train: the sign named a real station (을지로입구) and the board a real
+  // terminus (성수행). The lettering is wiped here, on the source; POST letters it again at plate
+  // scale: 저승 on the sign, line 4 in the roundel, and the last train on the board.
+  station: (img) => {
+    const ring = disc(82, 206, 15)
+    inpaint(
+      img,
+      110,
+      172,
+      302,
+      238,
+      grow(img, 110, 172, 302, 238, (r, g, b) => luma(r, g, b) < 82, 2)
+    )
+    inpaint(
+      img,
+      62,
+      186,
+      103,
+      227,
+      grow(img, 62, 186, 103, 227, (r, g, b, x, y) => ring(x, y) && luma(r, g, b) > 80, 1)
+    )
+    inpaint(
+      img,
+      875,
+      112,
+      1204,
+      184,
+      grow(
+        img,
+        875,
+        112,
+        1204,
+        184,
+        (r, g, b) => {
+          const [h, s, v] = hsv(r, g, b)
+          return h > 5 && h < 58 && s > 0.28 && v > 0.14
+        },
+        3
+      )
+    )
+  },
+  // STAGE 5's freight elevator: a cyan magic circle hung on the glass. Its strokes (cyan and
+  // brighter than the glass around them) are filled from the glass, its glow goes back to the
+  // rainy blue of the other panes, and the pane gets rain again (seeded streaks, mullions dry).
+  switchback3: (img) => {
+    const CX = 806,
+      CY = 66,
+      R = 70
+    const x0 = CX - R,
+      x1 = img.w,
+      y1 = CY + R
+    const w = x1 - x0
+    const L = new Float32Array(w * y1)
+    for (let y = 0; y < y1; y++) for (let x = 0; x < w; x++) L[y * w + x] = luma(...px(img, x0 + x, y))
+    const inZone = (x, y) => (x - CX) ** 2 + (y - CY) ** 2 <= R * R
+    const stroke = (r, g, b, x, y) => {
+      if (!inZone(x, y)) return false
+      const [h, s] = hsv(r, g, b)
+      if (h <= 155 || h >= 210 || s <= 0.25) return false
+      const near = []
+      for (let j = -3; j <= 3; j++)
+        for (let i = -3; i <= 3; i++)
+          near.push(L[Math.min(y1 - 1, Math.max(0, y + j)) * w + Math.min(w - 1, Math.max(0, x - x0 + i))])
+      return L[y * w + x - x0] - near.sort((p, q) => p - q)[24] > 10
+    }
+    inpaint(img, x0, 0, x1, y1, grow(img, x0, 0, x1, y1, stroke, 1))
+    recolor(img, x0, 0, x1, y1, (r, g, b, [h, s, v], x, y) => {
+      const t = Math.min(1, Math.max(0, (R - Math.hypot(x - CX, y - CY)) / 18))
+      return t > 0 && h >= 150 && h <= 215 && s >= 0.2 ? mix([r, g, b], rgb(222, s * 0.8, v * 0.72), t) : null
+    })
+    let seed = 7
+    const rnd = () => (seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296
+    for (let n = 0; n < 70; n++) {
+      const x = Math.floor(x0 + rnd() * w),
+        top = Math.floor(rnd() * y1),
+        len = 8 + Math.floor(rnd() * 34)
+      for (let y = top; y < Math.min(img.h, top + len); y++) {
+        if (!inZone(x, y) || hsv(...px(img, x, y))[2] < 0.16) continue
+        const k = (y * img.w + x) * 4
+        const o = mix(px(img, x, y), [150, 160, 225], 0.35 * Math.sin((Math.PI * (y - top)) / len))
+        for (let c = 0; c < 3; c++) img.d[k + c] = Math.round(o[c])
+      }
+    }
+  },
+  // Taejin's sunrise: the dawn without Danbi, and Taejin on the ridge of her roof, baked from the
+  // hi-res sheet at the painting's own density (not the 1x sprite pasted on top). He faces the low
+  // sun: his front catches it warm, his back falls into the roof's plum shade, his sun-side edge
+  // gets a gold rim, and a long shadow runs away from the sun along the ridge.
+  dawn_city: async (img) => {
+    const jin = await load(SRC + 'jin.png')
+    const [ys, ye, xs] = cells.jin
+    const { part } = figure(jin, xs[0][0], ys[0], xs[0][1], ye[0]) // idle: bat on the shoulder
+    const flop = { w: part.w, h: part.h, d: Buffer.alloc(part.d.length) }
+    for (let y = 0; y < part.h; y++)
+      for (let x = 0; x < part.w; x++)
+        part.d.copy(flop.d, (y * part.w + part.w - 1 - x) * 4, (y * part.w + x) * 4, (y * part.w + x) * 4 + 4)
+    const fig = await resize(flop, Math.round((flop.w * 276) / flop.h), 276)
+    const A = (x, y) => (x < 0 || y < 0 || x >= fig.w || y >= fig.h ? 0 : fig.d[(y * fig.w + x) * 4 + 3])
+    const feet = []
+    for (let y = fig.h - 6; y < fig.h; y++) for (let x = 0; x < fig.w; x++) if (A(x, y) > 128) feet.push(x)
+    const FX = 772,
+      FY = 442 // the ridge top, in crop pixels
+    const ox = Math.round(FX - feet.reduce((a, v) => a + v, 0) / feet.length),
+      oy = FY - fig.h
+    for (let y = FY - 6; y < FY + 10; y++)
+      for (let x = FX - 40; x < Math.min(img.w, FX + 140); x++) {
+        const u = (x - FX + 10) / 150,
+          v = (y - FY - 2) / 8
+        const d = u * u * (u > 0 ? 1 : 6) + v * v
+        if (d > 1) continue
+        const k = (y * img.w + x) * 4
+        const o = mix(px(img, x, y), [30, 14, 34], 0.55 * (1 - d))
+        for (let c = 0; c < 3; c++) img.d[k + c] = Math.round(o[c])
+      }
+    const WARM = [1.1, 0.84, 0.66],
+      SHADE = [46, 24, 58],
+      RIM = [255, 200, 120]
+    for (let y = 0; y < fig.h; y++) {
+      let first = -1,
+        last = -1
+      for (let x = 0; x < fig.w; x++)
+        if (A(x, y) > 60) {
+          if (first < 0) first = x
+          last = x
+        }
+      for (let x = 0; x < fig.w; x++) {
+        const a = A(x, y)
+        if (a < 8) continue
+        const lit =
+          first < 0 ? 0 : Math.max(0, Math.min(1, 1 - (x - first) / (Math.max(1, last - first) * 0.55)))
+        let c = px(fig, x, y).map((v, i) => Math.min(255, v * WARM[i]))
+        c = mix(c, SHADE, 0.72 * (1 - lit * 0.6))
+        let rim = 0
+        for (let n = 1; n <= 5; n++)
+          if (A(x - n, y) < 60 || A(x - n, y - n) < 60) {
+            rim = 1 - (n - 1) / 5
+            break
+          }
+        c = mix(c, RIM, rim * 0.8)
+        if (ox + x < 0 || oy + y < 0 || ox + x >= img.w || oy + y >= img.h) continue
+        const k = ((oy + y) * img.w + ox + x) * 4
+        for (let i = 0; i < 3; i++)
+          img.d[k + i] = Math.round(img.d[k + i] + (c[i] - img.d[k + i]) * (a / 255))
+      }
+    }
+  },
+  // stage 1's boss wall read as Chinatown: a gold imperial dragon on the shutters under round red
+  // lanterns. The dragon turns azure (청룡, the east guardian, by the red clouds it already has);
+  // the shutter lamps keep their warm pools and the crates either side keep their colour. Each
+  // lantern's lower third goes blue silk, the two-colour 청사초롱.
+  east0: (img) => {
+    const lamps = [
+      [177, 162],
+      [387, 162],
+      [685, 162],
+    ]
+    const lampT = (x, y) =>
+      Math.min(...lamps.map(([a, b]) => Math.min(1, Math.max(0, (Math.hypot(x - a, y - b) - 18) / 20))))
+    recolor(img, 70, 165, 746, 322, (r, g, b, [h, s, v], x, y) => {
+      if (h < 22 || h > 66 || s < 0.35 || (x < 112 && y > 262) || (x > 712 && y > 250)) return null
+      const t = lampT(x, y)
+      return t > 0 ? mix([r, g, b], rgb(205 + (h - 45) * 0.5, s * 0.85, v * 0.92), t) : null
+    })
+    for (const [cx, cy] of [
+      [127, 97],
+      [372, 97],
+      [600, 97],
+      [725, 82],
+      [805, 80],
+    ])
+      recolor(img, cx - 26, cy, cx + 27, cy + 29, (r, g, b, [h, s, v], x, y) => {
+        const u = (x - cx) / 26,
+          w = (y - cy) / 28
+        if (u * u + w * w > 1 || w < 0.42 || !((h < 32 || h > 340) && s > 0.4)) return null
+        return rgb(222, s * 0.85, v * 0.7)
+      })
   },
   // blank boards instead of fake hanja
   temple: (img) => blank(img, 1162, 257, 1223, 272),
@@ -746,6 +937,93 @@ function blank(img, x0, y0, x1, y1) {
   const c = [0, 1, 2].map((i) => base.reduce((s, p) => s + p[i], 0) / base.length)
   recolor(img, x0, y0, x1, y1, () => c)
 }
+// a pixel's rgb
+function px(img, x, y) {
+  const k = (y * img.w + x) * 4
+  return [img.d[k], img.d[k + 1], img.d[k + 2]]
+}
+// test() grown by r pixels, so the soft edge of a painted letter goes with it
+function grow(img, x0, y0, x1, y1, test, r) {
+  const w = x1 - x0,
+    h = y1 - y0
+  const hit = new Uint8Array(w * h),
+    out = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) if (test(...px(img, x0 + x, y0 + y), x0 + x, y0 + y)) hit[y * w + x] = 1
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!hit[y * w + x]) continue
+      for (let j = Math.max(0, y - r); j <= Math.min(h - 1, y + r); j++)
+        for (let i = Math.max(0, x - r); i <= Math.min(w - 1, x + r); i++) out[j * w + i] = 1
+    }
+  return (r_, g_, b_, x, y) => out[(y - y0) * w + x - x0] === 1
+}
+
+// Lettering on the plate after the resize, at plate pixels, in the game's own bitmap font.
+const GLYPHS = {
+  sign: await bdfGlyphs('Galmuri14', '저승'),
+  roman: await bdfGlyphs('Galmuri7', 'Jeoseung'),
+  line: await bdfGlyphs('Galmuri11-Bold', '4'),
+  led: await bdfGlyphs('Galmuri11', '4호선막차0분운행종료'),
+  tal: await bdfGlyphs('Galmuri9', '勅令'),
+}
+const stamp = (img, bits, x, y, c) => {
+  for (const [i, j] of bits.pts) {
+    const k = ((y + j) * img.w + x + i) * 4
+    for (let n = 0; n < 3; n++) img.d[k + n] = c[n]
+  }
+}
+const POST = {
+  // the sign and board of STAGE 3 (wiped in EDITS); colours sampled from the plate's own lettering
+  station: (img) => {
+    const INK = [15, 28, 43],
+      ROUNDEL = [113, 116, 127],
+      LED = [242, 173, 33],
+      GLOW = [110, 47, 18]
+    const name = textBits(GLYPHS.sign, '저승', { size: 14, bold: [1, 1], track: 6 })
+    stamp(img, name, 89 - (name.w >> 1), 76, INK)
+    const roman = textBits(GLYPHS.roman, 'Jeoseung', { size: 7 })
+    stamp(img, roman, 89 - (roman.w >> 1), 92, INK)
+    const line = textBits(GLYPHS.line, '4', { size: 11 })
+    stamp(img, line, 35 - (line.w >> 1), 83, ROUNDEL)
+    // the board: lit LEDs with a 1 px glow, line / train / minutes, then the end of service
+    const led = (text, x, y) => {
+      const t = textBits(GLYPHS.led, text, { size: 11, space: 5 })
+      const on = new Set(t.pts.map(([i, j]) => i + ',' + j))
+      for (const [i, j] of t.pts)
+        for (const [di, dj] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]) {
+          if (on.has(i + di + ',' + (j + dj))) continue
+          const k = ((y + j + dj) * img.w + x + i + di) * 4
+          for (let n = 0; n < 3; n++)
+            img.d[k + n] = Math.round(img.d[k + n] + (GLOW[n] - img.d[k + n]) * 0.55)
+        }
+      stamp(img, t, x, y, LED)
+      return t.w
+    }
+    led('4호선', 387, 51)
+    led('막차', 434, 51)
+    led('0분', 513 - textBits(GLYPHS.led, '0분', { size: 11 }).w, 51)
+    led('운행 종료', 434, 66)
+  },
+  // the title poster at 480: the same 勅令 repaint as the share card (logo.mjs), at 1x. The papers
+  // by the grip and hanging off the bat are too narrow for two glyphs: 令 and a wipe.
+  poster: (img) => {
+    for (const t of [
+      { box: [402, 122, 442, 174], text: '勅令' },
+      { box: [250, 106, 282, 148], text: '令', paper: [175, 75] },
+      { box: [445, 140, 470, 180], text: '', reach: 3 },
+      { box: [449, 106, 480, 128], text: '', reach: 3 },
+      { box: [449, 186, 478, 216], text: '', reach: 3 },
+    ])
+      fixTalisman(img.d, img.w, 4, { glyphs: GLYPHS.tal, s: 1, lean: 0, ...t })
+  },
+}
+
 // Stage 6 is the red-moon hour: its fight plates are graded toward crimson (a dimmed copy blended
 // with a crimson gradient map; a multiply alone leaves teal teal), full above the floor line and a
 // little less on the floor. Bright lights (luma 190-225 and up: lanterns, fire) keep their colour.
@@ -790,12 +1068,13 @@ async function plate(name) {
       hh = img.h >> 1
     img = crop(img, (q[2] % 2) * hw, (q[2] >> 1) * hh, hw, hh)
   } else if (c) img = crop(img, c[1], c[2], c[3], c[4])
-  EDITS[name]?.(img)
+  await EDITS[name]?.(img)
   if (CRIMSON.has(name)) crimson(img, (FLOOR[name] / 270) * img.h)
   // fight rooms (every plate with a floor line) at DENS; title, map and ending stills at 1x
   const room = name in FLOOR
   const out = await resize(img, room ? Math.round(480 * DENS) : 480, room ? Math.round(270 * DENS) : 270)
   for (let i = 0; i < out.w * out.h; i++) out.d[i * 4 + 3] = 255
+  POST[name]?.(out)
   await save(out, OUT + name + '.png', 200)
   plates[name] = true
 }

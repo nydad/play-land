@@ -2,7 +2,7 @@
 // plate: the backdrop, a place where the scene could happen (all of them ship as stage plates).
 // Effects only touch the run; the screen shows the line and moves on.
 // play: the option opens a small game on the event screen (scenes/alley.js); run() stays as the
-// headless roll, settle() pays what the game decided. fight: CONTINUE starts an ELITE room.
+// headless roll, settle() pays what the game decided. fight: NEXT starts an ELITE room.
 import { CHARMS, charmById } from './charms.js'
 import { relicById } from './relics.js'
 import { cardFor, TOAD_PTS, CARD_PTS, SET_PTS } from '../sim/arcade.js'
@@ -49,7 +49,7 @@ export const EVENTS = [
     text: '골목 끝 점집 할매가 손을 내민다. "손금 한 번에 피 한 방울이면 돼."',
     options: [
       {
-        label: '손을 내민다 (HP -12)',
+        label: '손바닥을 편다 (HP -12)',
         cond: (run) => run.charms.length > 0 && run.hp > 12,
         run: (run) => {
           run.hp -= 12
@@ -74,7 +74,7 @@ export const EVENTS = [
     id: 'stall',
     plate: 'market',
     en: 'MIDNIGHT STALL',
-    text: '포장마차에 불이 켜져 있다. 주인은 안 보인다. 국물 냄새는 진짜다.',
+    text: '주인 없는 포장마차에 우동 국물이 끓고 있다. 냄비에 "국물은 공짜"라고 붙어 있다.',
     options: [
       {
         label: '우동 한 그릇 (엽전 40)',
@@ -85,10 +85,10 @@ export const EVENTS = [
         },
       },
       {
-        label: '국물만 얻어 마신다',
+        label: '국물만 떠 마신다',
         run: (run) => {
           const h = run.heal(0.15)
-          return h > 0 ? `국물은 공짜래. HP +${h}.` : '국물은 공짜래.'
+          return h > 0 ? `짜다. 그래도 HP +${h}.` : '짜다.'
         },
       },
     ],
@@ -166,7 +166,7 @@ export const EVENTS = [
     id: 'cursedbat',
     plate: 'cages',
     en: 'DOKKAEBI BAT',
-    text: '벽에 도깨비 방망이가 박혀 있다. 주인은 자리를 비웠다.',
+    text: '벽에 도깨비 방망이가 박혀 있다. "뽑지 마시오" 딱지가 붙었다.',
     options: [
       {
         label: '뽑는다',
@@ -236,10 +236,10 @@ export const EVENTS = [
     id: 'shell',
     plate: 'market',
     en: 'SHELL GAME',
-    text: '돗자리에 놋그릇이 셋 엎어져 있다. 사내가 야구공을 보여 주고 덮는다. "판돈은 지갑 절반."',
+    text: '사내가 놋그릇 셋 중 하나에 야구공을 넣고 엎는다. "공은 하나야. 잘 봐."',
     options: [
       {
-        label: '건다',
+        label: '건다 (지갑 절반)',
         cond: (run) => run.coins >= 20,
         play: 'shell',
         run: (run) => shell(run, run.rng.chance(0.5)),
@@ -281,8 +281,7 @@ export const CLAW_PRIZES = ['toad', 'card', 'pouch']
 function claw(run, prize) {
   if (prize === 0) {
     run.addScore(TOAD_PTS)
-    run.count('toads')
-    run.feat('toad')
+    run.tick('toads', 'toad')
     return `금두꺼비가 걸려 나왔다. +${TOAD_PTS.toLocaleString('en-US')}점.`
   }
   if (prize === 1) {

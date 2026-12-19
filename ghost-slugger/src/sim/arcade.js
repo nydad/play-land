@@ -5,6 +5,7 @@
 //   rank      every FIGHT/ELITE clear is graded on time against the room's par, damage taken
 //             and style (DOUBLE+, JUST DODGE, JUST HIT, HOME RUN)
 import { clamp } from '../core/util.js'
+import { STAGES } from '../data/stages.js'
 
 export const BANK_MIN = 5
 export function comboBank(combo) {
@@ -32,8 +33,7 @@ export function takeTreasure(w, k) {
     w.pop(k.x, k.y - 24, 'GOLD TOAD  +' + TOAD_PTS.toLocaleString('en-US'), '#ffcf3f', { big: true })
     w.sfx('coin')
     w.sfx('power')
-    run.count('toads')
-    run.feat('toad')
+    run.tick('toads', 'toad')
     return true
   }
   if (k.kind !== 'card') return false
@@ -105,3 +105,15 @@ export function stageClearTally(run, w) {
 }
 // HP back after a boss: a quarter, more with HERBAL TONIC
 export const bossHeal = (run) => 0.25 + (run.meta.medic || 0) * 0.2
+
+// The feats only a boss can settle (data/feats.js), shared by StageClear and the balance sims.
+export function bossFeats(run, w) {
+  if (STAGES[run.stage].boss === 'dueok' && w.bossHomer) run.feat('dueok')
+  if (run.stage === 3 && run.continues === 0) run.feat('moonlit')
+  if (w.stats.noHit) run.feat('untouched')
+  if (run.stage >= 5) {
+    if (run.gate >= 1) run.feat('dawn')
+    if (run.continues === 0) run.feat('onecc')
+    if (run.gate >= 5) run.feat('gate5')
+  }
+}

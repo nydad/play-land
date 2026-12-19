@@ -98,6 +98,22 @@ await shot(page, '07-dojo', () => {
   window.__game.save.soul = 1200
   window.__game.swap(new window.__gs.scenes.Dojo())
 })
+// 2P colours: DOJO on the DANBI row, then the select screen with two bought and worn
+await shot(page, '07b-dojo-color', () => {
+  const s = window.__game.save
+  s.soul = 2400
+  s.unlocked.taejin = true
+  s.colors = { 'danbi.blue': 1 }
+  const d = new window.__gs.scenes.Dojo()
+  window.__game.swap(d)
+  d.menu.i = d.menu.items.findIndex((it) => it.paint === 'danbi')
+})
+await shot(page, '03b-select-color', () => {
+  const s = window.__game.save
+  s.colors = { 'danbi.blue': 1, 'danbi.black': 1, 'taejin.red': 1, 'taejin.white': 1 }
+  s.color = { danbi: 'blue', taejin: 'red' }
+  window.__game.swap(new window.__gs.scenes.Select())
+})
 await shot(
   page,
   '08-intro',
@@ -132,6 +148,19 @@ await shot(page, '13-reward-boss', () =>
   window.__game.swap(new window.__gs.scenes.Reward(window.__mkRun(2), { kind: 'boss' }))
 )
 await shot(page, '14-shop', () => window.__game.swap(new window.__gs.scenes.Shop(window.__mkRun(2))))
+// the treasures drawn by view/relicart.js: three on cards, all eight in the build list
+await shot(page, '13b-reward-new-treasures', () => {
+  const r = new window.__gs.scenes.Reward(window.__mkRun(2), { kind: 'boss' })
+  window.__game.swap(r)
+  r.cards = ['mitt', 'lid', 'fan'].map((id) => ({ type: 'relic', id, r: 3 }))
+})
+await shot(page, '10b-build-new-treasures', () => {
+  const run = window.__mkRun(2)
+  for (const id of ['mitt', 'gloves', 'spikes', 'horn', 'tape', 'honey', 'fan', 'lid']) run.addRelic(id)
+  const m = new window.__gs.scenes.MapScene(run)
+  window.__game.swap(m)
+  m.build = true
+})
 await shot(page, '15-rest', () => window.__game.swap(new window.__gs.scenes.Rest(window.__mkRun(2))))
 // events by id (the scene picks from the run's rng otherwise, and every capture would match)
 for (const id of ['ticket', 'shell', 'claw', 'vending', 'kid'])
@@ -184,6 +213,21 @@ await shot(
   },
   null,
   900
+)
+// a fight in a 2P colour: the sprite and the HUD face both dyed
+await shot(
+  page,
+  '22b-fight-2p',
+  () => {
+    const run = window.__mkRun(1)
+    run.color = 'green'
+    const node = run.map.nodes.find((n) => n.kind === 'fight')
+    const f = new window.__gs.scenes.Fight(run, node)
+    f.bot = new window.__gs.Bot('expert', 5)
+    window.__game.swap(f)
+  },
+  null,
+  3000
 )
 await shot(
   page,

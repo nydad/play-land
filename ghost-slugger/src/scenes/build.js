@@ -5,9 +5,13 @@ import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe, modOn } from '../
 import { BOONS } from '../data/boons.js'
 import { relicById } from '../data/relics.js'
 import { CHARACTERS } from '../data/characters.js'
-import { panel, talisman, icon, seal, C } from '../view/ui.js'
+import { panel, para, hints, talisman, icon, seal, C } from '../view/ui.js'
 
 export function drawBuild(game, run) {
+  // near-solid backdrop: the map and fight HUD rows would otherwise show above the panel and under its tab
+  g.alpha(0.9)
+  g.rect(0, 0, W, H, C.ink)
+  g.alpha(1)
   panel(12, 14, W - 24, H - 28, { title: 'BUILD' })
   const ch = CHARACTERS[run.char]
   g.text(ch.en, 24, 24, { f: 'l', c: C.gold })
@@ -87,5 +91,7 @@ export function drawBuild(game, run) {
   }
   // names on a line below the icons
   const names = run.relics.map((id) => relicById[id].en).join(' · ')
-  if (names) g.para(names, 24, y + 22, W - 48, { f: 's', c: C.cream })
+  if (names) para(names, 24, y + 22, W - 48, { f: 's', c: C.cream })
+  // its own footer over the dimmed one of the screen beneath
+  hints(game, [['back', 'BACK']])
 }

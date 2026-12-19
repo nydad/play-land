@@ -1,9 +1,10 @@
 // Pick a slugger and a GATE (heat) level.
 import * as g from '../core/gfx.js'
 import { W, H, daySeed } from '../core/util.js'
-import { panel, hints, C } from '../view/ui.js'
+import { panel, para, hints, btn, C } from '../view/ui.js'
 import { CHARACTERS } from '../data/characters.js'
 import { GATES } from '../sim/run.js'
+import { PALETTES, paletteOf, owned } from '../data/palettes.js'
 import * as flow from './flow.js'
 
 const ORDER = ['danbi', 'taejin']
@@ -27,7 +28,25 @@ export class Select {
   }
   enter(game) {
     this.gate = this.daily ? 0 : Math.min(game.save.lastGate || 0, game.save.gateMax)
+    // the 2P colour each slugger wore last; one no longer owned falls back to the colour as drawn
+    this.color = {}
+    for (const id of ORDER) {
+      const c = game.save.color?.[id]
+      this.color[id] = owned(game.save.colors, id).includes(c) ? c : null
+    }
     game.music('title')
+  }
+  colors(game, id) {
+    return this.locked(game, id) ? [null] : owned(game.save.colors, id)
+  }
+  // SPECIAL steps through the colours this slugger owns
+  recolor(game, id, d = 1) {
+    const list = this.colors(game, id)
+    if (list.length < 2) return false
+    const k = list.indexOf(this.color[id])
+    this.color[id] = list[(k + d + list.length) % list.length]
+    game.sfx('move')
+    return true
   }
   locked(game, id) {
     return id === 'taejin' && !game.save.unlocked.taejin
@@ -38,7 +57,7 @@ export class Select {
     if (this.picked >= 0) {
       if (++this.picked === CONFIRM) {
         const id = ORDER[this.i]
-        flow.newRun(game, { char: id, gate: this.gate, daily: this.daily })
+        flow.newRun(game, { char: id, gate: this.gate, daily: this.daily, color: this.color[id] })
       }
       return
     }
@@ -59,9 +78,16 @@ export class Select {
       else this.gate = Math.max(0, Math.min(game.save.gateMax, this.gate + d))
       game.sfx('move')
     }
+    if (inp.pressed.d && this.row === 0) this.recolor(game, ORDER[this.i])
     if (inp.pointer) {
       const p = inp.pointer
-      if (p.y > PY && p.y < PY + PH) {
+      // a tap on the swatches under the portrait puts that colour on
+      const sw = this.swatchAt(game, p)
+      if (sw) {
+        this.i = sw.i
+        this.color[ORDER[sw.i]] = sw.c
+        game.sfx('move')
+      } else if (p.y > PY && p.y < PY + PH) {
         const i = p.x < W / 2 ? 0 : 1
         if (i === this.i) return this.start(game)
         this.i = i
@@ -81,6 +107,7 @@ export class Select {
     game.sfx('crack')
     game.sfx('ready')
     game.save.lastGate = this.gate
+    game.save.color = { ...game.save.color, [id]: this.color[id] || undefined }
   }
   draw(game) {
     g.rect(0, 0, W, H, '#0a0618')
@@ -97,8 +124,23 @@ export class Select {
     if (this.picked < 0)
       hints(game, [
         ['ok', 'START'],
+        ...(this.colors(game, ORDER[this.i]).length > 1 ? [['d', 'COLOR']] : []),
         ['back', 'BACK'],
       ])
+  }
+  // the swatch row in the gap under a portrait: the colour as drawn, then each one bought in DOJO
+  swatches(game, i) {
+    const id = ORDER[i]
+    const list = this.colors(game, id)
+    if (list.length < 2) return []
+    const x = (i === 0 ? 20 : W / 2 + 6) + 8
+    return list.map((c, k) => ({ i, c, x: x + k * 12, y: PY + 108 }))
+  }
+  swatchAt(game, p) {
+    for (let i = 0; i < ORDER.length; i++)
+      for (const s of this.swatches(game, i))
+        if (p.x >= s.x - 2 && p.x < s.x + 10 && p.y >= s.y - 2 && p.y < s.y + 10) return s
+    return null
   }
   drawSlot(game, id, i) {
     const ch = CHARACTERS[id]
@@ -131,14 +173,33 @@ export class Select {
       g.text('?', sx, PY + 52, { f: 'xl', c: col, align: 'center', ol: C.ink })
       return
     }
-    g.image(ch.face, x + 6, fy)
-    if (pk >= 0 && pk < 2) g.imageFx(ch.face, x + 6, fy, { flash: pk === 0 ? 1 : 0.5 })
+    const pal = paletteOf(id, this.color[id])
+    g.imageHue(ch.face, x + 6, fy, pal)
+    // the portrait is a solid square, so its flash is a white plate over it
+    if (pk >= 0 && pk < 2) {
+      g.alpha(pk === 0 ? 1 : 0.5)
+      g.rect(x + 6, fy, 96, 96, '#ffffff')
+      g.alpha(1)
+    }
     g.box(x + 5, fy - 1, 98, 98, sel ? C.cream : C.line)
     // idle: a one-pixel breath every half second; on the pick, the bat goes up
     const pose = POSE[id][pk >= 0 ? 1 : 0]
     const bob = pk < 0 && sel && Math.floor(this.f / 30) % 2 ? 1 : 0
-    if (sel) g.sprRim(pose, sx, feet + bob, col, { flip, oy: 0 })
-    else g.spr(pose, sx, feet, { flip, alpha: 0.75 })
+    if (sel) g.sprRim(pose, sx, feet + bob, col, { flip, oy: 0, hue: pal })
+    else g.sprHue(pose, sx, feet, pal, { flip, alpha: 0.75 })
+    // 2P colours: a swatch each, the one worn boxed, the button to step through them beside
+    const sws = pk < 0 ? this.swatches(game, i) : []
+    for (const s of sws) {
+      const on = s.c === (this.color[id] || null)
+      const P = PALETTES[id]
+      g.rect(s.x - 1, s.y - 1, 10, 10, C.ink)
+      g.rect(s.x, s.y, 8, 8, s.c ? P.swaps.find((w) => w.id === s.c).chip : P.chip)
+      if (on) g.box(s.x - 2, s.y - 2, 12, 12, sel ? C.cream : C.dim)
+    }
+    if (sws.length && sel) {
+      const last = sws[sws.length - 1]
+      g.text(btn(game, 'd') + ' COLOR', last.x + 14, last.y, { f: 's', c: C.dim })
+    }
     // name, style, stats, what is different
     g.text(ch.en, x + 8, PY + 126, { f: 'xl', c: sel ? col : C.cream })
     g.text(ch.name + ' · ' + ch.style, x + 8 + g.measure(ch.en, 'xl') + 6, PY + 130, { f: 'm', c: C.dim })
@@ -148,7 +209,7 @@ export class Select {
       g.text(k, cx, cy, { f: 's', c: C.dim })
       for (let n = 0; n < 5; n++) g.rect(cx + 40 + n * 9, cy + 1, 7, 6, n < v ? col : '#2a2048')
     })
-    g.para(ch.desc, x + 8, PY + 172, wdt - 16, { f: 'm', c: C.cream })
+    para(ch.desc, x + 8, PY + 172, wdt - 16, { f: 'm', c: C.cream })
     if (sel && pk < 0 && Math.floor(this.f / 20) % 2) g.text('▶', x - 9, PY + 46, { f: 'm', c: C.gold })
     // the pick: the name in chrome slams onto the portrait, the line underneath
     if (pk >= 0) {
@@ -172,7 +233,7 @@ export class Select {
     const y = PY + PH + 5
     if (this.picked >= 0) return
     if (this.daily)
-      return g.text('오늘은 다들 같은 지도로 뛴다. DOJO 강화 없음.', W / 2, y + 6, {
+      return g.text('지도는 날마다 바뀐다. DOJO 강화는 꺼진다.', W / 2, y + 6, {
         f: 'm',
         c: C.dim,
         align: 'center',
@@ -199,7 +260,7 @@ export class Select {
     g.text(
       this.gate
         ? all.slice(-2).join(' · ') + (all.length > 2 ? ' 외 ' + (all.length - 2) : '')
-        : '기본 규칙. 점수 배율 ×1.0',
+        : '추가 규칙 없음.',
       46,
       y + 17,
       { f: 's', c: C.dim }

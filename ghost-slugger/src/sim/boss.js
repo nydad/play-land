@@ -1,7 +1,6 @@
 // Six bosses. Shared rule: JUST DODGE a rush and the boss is left open (stagger).
-import { clamp, approach, W } from '../core/util.js'
-
-import { spawnEnemy } from './enemy.js'
+import { clamp, approach } from '../core/util.js'
+import { spawnEnemy, bigBounds } from './enemy.js'
 
 export function bossInit(w, e) {
   e.phase = 1
@@ -198,7 +197,7 @@ const BOSSES = {
             next(m)
             m.mark = {
               kind: 'slam',
-              x: p.x,
+              x: clamp(p.x, ...bigBounds(w, e)),
               y: p.y,
               r: 38,
               warn: 0.95,
@@ -215,6 +214,8 @@ const BOSSES = {
             m.mark.x += clamp(p.x - m.mark.x, -200 * dt, 200 * dt)
             m.mark.y += clamp(p.y - m.mark.y, -90 * dt, 90 * dt)
           }
+          // it comes down where its whole body fits on the screen, so the ring is where it lands
+          m.mark.x = clamp(m.mark.x, ...bigBounds(w, e))
           e.x = m.mark.x
           e.y = m.mark.y
           if (m.t > m.mark.warn - 0.12) {
@@ -321,7 +322,7 @@ const BOSSES = {
           if (once(m)) puff(w, e.x, e.y, '#4fb4ff')
           e.hidden = true
           if (m.t > 0.35) {
-            e.x = clamp(p.x - p.dir * 40, w.left + 20, w.right - 20)
+            e.x = clamp(p.x - p.dir * 40, ...bigBounds(w, e))
             e.y = p.y
             face(e, p)
             e.hidden = false
@@ -400,7 +401,8 @@ const BOSSES = {
           e.frame = e.def.sprite[2]
           if (once(m)) {
             warn(w, e, 0.7)
-            e.x = e.x < w.midX ? w.left + 30 : w.right - 30
+            const [lo, hi] = bigBounds(w, e)
+            e.x = e.x < w.midX ? lo : hi
             face(e, p)
           }
           if (m.t > 0.7) next(m)
@@ -456,7 +458,8 @@ const BOSSES = {
         e.hidden = m.t < 0.3
         if (m.t > 0.3 && !m.done) {
           m.done = true
-          e.x = p.x < w.midX ? w.right - 50 : w.left + 50
+          const [lo, hi] = bigBounds(w, e)
+          e.x = p.x < w.midX ? Math.max(lo, hi - 20) : Math.min(hi, lo + 20)
           e.y = clamp(p.y + w.rng.range(-20, 20), w.floor[0], w.floor[1])
           puff(w, e.x, e.y, '#c47bff')
         }
@@ -545,10 +548,11 @@ const BOSSES = {
         e.frame = e.def.sprite[2]
         if (once(m)) {
           w.sfx('roar')
+          const [lo, hi] = bigBounds(w, e)
           for (let i = 0; i < 3; i++)
             w.hazards.push({
               kind: 'scrap',
-              x: i === 0 ? clamp(p.x, 40, 440) : w.rng.range(50, 430),
+              x: i === 0 ? clamp(p.x, w.left + 14, w.right - 14) : w.rng.range(lo, hi),
               y: i === 0 ? p.y : w.rng.range(w.floor[0] + 6, w.floor[1] - 6),
               life: 30,
               t: 0,
@@ -564,7 +568,8 @@ const BOSSES = {
           .sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0]
         if (!s) return true
         if (m.step === 0) {
-          const dx = s.x - e.x,
+          // a scrap by the wall is reached for from where its body can stand
+          const dx = clamp(s.x, ...bigBounds(w, e)) - e.x,
             dy = s.y - e.y
           e.vx = Math.sign(dx) * e.speed * 1.6
           e.vy = Math.sign(dy) * e.speed
@@ -644,7 +649,7 @@ const BOSSES = {
             face(e, p)
             m.mark = {
               kind: 'slam',
-              x: p.x,
+              x: clamp(p.x, ...bigBounds(w, e)),
               y: p.y,
               r: 32,
               warn: 0.75 * tellMul(e, w) + 0.35,
@@ -758,10 +763,13 @@ function rush(w, e, p, m, dt, o) {
       })
     melee(w, e, e.def.w + 16, 12, o.d, { down: true, kb: 200 })
     const past = (e.x - p.x) * e.dir > 70
-    if (e.x <= w.left + 4 || e.x >= w.right - 4 || (past && m.t > 0.25) || m.t > 1.6) {
+    // the wall is where its sprite meets the edge of the arena, not where its feet do
+    const [lo, hi] = bigBounds(w, e)
+    const wall = (e.dir < 0 && e.x <= lo + 1) || (e.dir > 0 && e.x >= hi - 1)
+    if (wall || (past && m.t > 0.25) || m.t > 1.6) {
       next(m)
       e.mv.rush = false
-      if (e.x <= w.left + 4 || e.x >= w.right - 4) {
+      if (wall) {
         w.shake = Math.max(w.shake, 6)
         w.sfx('heavy')
       }
@@ -848,7 +856,8 @@ export function updateBoss(w, e, dt) {
   }
   switch (e.st) {
     case 'enter': {
-      const tx = e.x > w.midX ? w.right - 50 : w.left + 50
+      const [lo, hi] = bigBounds(w, e)
+      const tx = e.x > w.midX ? hi : lo
       e.vx = Math.sign(tx - e.x) * e.speed
       e.dir = -Math.sign(e.x - w.midX) || -1
       walk(e, dt)
@@ -887,9 +896,10 @@ export function updateBoss(w, e, dt) {
       // positioning
       if (B.keep) {
         const s = e.x < p.x ? -1 : 1
+        const [lo, hi] = bigBounds(w, e)
         let tx = p.x + s * B.keep
-        if (tx < w.left + 20 || tx > w.right - 20) tx = p.x - s * B.keep
-        tx = clamp(tx, w.left + 20, w.right - 20)
+        if (tx < lo || tx > hi) tx = p.x - s * B.keep
+        tx = clamp(tx, lo, hi)
         e.vx = Math.abs(tx - e.x) > 8 ? Math.sign(tx - e.x) * e.speed : 0
       } else e.vx = dx > B.approach ? Math.sign(p.x - e.x) * e.speed : 0
       e.vy = Math.abs(p.y - e.y) > 3 ? Math.sign(p.y - e.y) * e.speed * 0.6 : 0
@@ -933,5 +943,6 @@ export function updateBoss(w, e, dt) {
       break
     }
   }
-  e.x = clamp(e.x, w.left + 6, w.right - 6)
+  // the whole sprite stays on the screen (enemy.js bigStep also keeps it off the player)
+  if (e.st !== 'enter') e.x = clamp(e.x, ...bigBounds(w, e))
 }

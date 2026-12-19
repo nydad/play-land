@@ -11,6 +11,7 @@ import { cardRow } from './treasure.js'
 import { comboBank } from '../sim/arcade.js'
 import { BONUS, MODS } from '../sim/run.js'
 import { featById, unlockName } from '../data/feats.js'
+import { paletteOf } from '../data/palettes.js'
 
 const INK = '#05040e'
 const CREAM = '#fff6e0'
@@ -65,7 +66,7 @@ export function drawHud(w, run, o = {}) {
   g.alpha(1)
   g.rect(0, 30, W, 1, '#2a1c48')
   const ch = CHARACTERS[run.char]
-  g.image(ch.face + '_hud', 3, 2)
+  g.imageHue(ch.face + '_hud', 3, 2, paletteOf(run.char, run.color))
   g.box(2, 1, 28, 28, CREAM)
   g.text(ch.en, 34, 2, { f: 's', c: GOLD })
   // life bar: red segments with a white lag bar
@@ -213,14 +214,18 @@ export function drawHud(w, run, o = {}) {
       align: 'center',
       ol: INK,
     })
-    if (w.cage) g.text('TARGETS ' + w.cage.hits, W / 2, 74, { f: 's', c: GOLD, align: 'center', ol: INK })
+    // what the room counts: signs knocked down, or HOME RUNS (the derby keeps no HITS)
+    const count = w.cage ? 'TARGETS ' + w.cage.hits : 'HOME RUNS ' + w.stats.homer
+    g.text(count, W / 2, 74, { f: 's', c: GOLD, align: 'center', ol: INK })
   }
   // ---- room modifier: its name, and what it is counting ----
   if (w.mod && w.phase !== 'clear') drawMod(w)
   drawToast(w, run)
   // ---- target: the last foe you hit, name and life under the score ----
   const tg = w.target
-  if (!bossOn && !foe && tg && w.time - w.targetT < 2.2 && (!tg.dead || w.time - w.targetT < 0.5)) {
+  // only while there is a fight on: a name left over from the last wave means nothing on GO or the walk-off
+  const live = w.phase === 'fight' && !w.trans
+  if (live && !bossOn && !foe && tg && w.time - w.targetT < 2.2 && (!tg.dead || w.time - w.targetT < 0.5)) {
     const name =
       (tg.affix?.size
         ? [...tg.affix].map((a) => AFFIXES[a].name).join(' ') + ' '
@@ -311,6 +316,7 @@ function drawToast(w, run) {
     w.featSeen++
   }
   const ts = w.toast
+  w.toastBox = null
   if (!ts) return
   const k = w.time - ts.t
   if (k > 2.6) return (w.toast = null)
@@ -321,6 +327,8 @@ function drawToast(w, run) {
   const y0 = w.room.timer && w.phase === 'fight' ? 86 : w.mod && w.phase !== 'clear' ? 64 : 38
   const y = y0 - Math.round(Math.max(0, 1 - k * 6) * 12)
   const x = Math.round(W / 2 - bw / 2)
+  // floating words keep under the plate (view/world.js drawPops)
+  w.toastBox = { x0: x, x1: x + bw, y0: 0, y1: y0 - 3 + (sub ? 22 : 13) }
   g.alpha(0.8)
   g.rect(x, y - 3, bw, sub ? 22 : 13, INK)
   g.alpha(1)

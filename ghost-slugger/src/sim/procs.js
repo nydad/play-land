@@ -291,7 +291,7 @@ export function perfectDodge(w, src) {
   const p = w.player
   p.perfected = true
   w.stats.perfect++
-  if (w.run.count('dodge') >= 40) w.run.feat('matador')
+  w.run.tick('dodge', 'matador')
   w.slow = 0.75
   p.critNext = true
   w.spirit(25)
@@ -388,7 +388,7 @@ export function fireRing(w, p) {
 // bat meets projectile
 export function reflect(w, s, p, perfect, a) {
   if (s.pitch) return pitchBack(w, s, p)
-  if (perfect && w.run.count('justhit') >= 25) w.run.feat('backatyou')
+  if (perfect) w.run.tick('justhit', 'backatyou')
   s.owner = 'p'
   s.hits = new Set()
   const dir = p.dir

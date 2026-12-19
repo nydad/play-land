@@ -1,10 +1,12 @@
 // Dojo upgrades, records, options and the how-to page.
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas } from '../core/util.js'
-import { Menu, panel, hints, btn, title, C } from '../view/ui.js'
+import { Menu, panel, para, hints, btn, title, HI_TITLE, RANKS, hiStage, hiChar, C } from '../view/ui.js'
 import { UPGRADES } from '../data/upgrades.js'
 import { defaults, register } from '../save.js'
 import { FEATS, earnedIds, bestTitle, unlockName } from '../data/feats.js'
+import { PALETTES, paletteOf, colorCost } from '../data/palettes.js'
+import { CHARACTERS } from '../data/characters.js'
 import * as flow from './flow.js'
 
 export class Dojo {
@@ -14,6 +16,25 @@ export class Dojo {
   enter(game) {
     game.music('calm')
     const s = game.save
+    // 2P colours: one row per slugger, LEFT/RIGHT through the swaps; it opens on one not yet bought
+    this.pick = {}
+    for (const [id, P] of Object.entries(PALETTES))
+      this.pick[id] = Math.max(
+        0,
+        P.swaps.findIndex((sw) => !s.colors[id + '.' + sw.id])
+      )
+    const colors = Object.keys(PALETTES).map((id) => ({
+      label: CHARACTERS[id].en + ' 2P',
+      hidden: id === 'taejin' && !s.unlocked.taejin,
+      paint: id,
+      value: () => {
+        const sw = this.swap(id)
+        return '◀ ' + sw.en + ' ▶  ' + (s.colors[id + '.' + sw.id] ? 'OWNED' : colorCost(s.colors) + ' MERIT')
+      },
+      left: () => this.step(id, -1),
+      right: () => this.step(id, 1),
+      action: () => this.buyColor(game, id),
+    }))
     this.menu = new Menu(
       UPGRADES.map((u) => ({
         label: u.en,
@@ -23,9 +44,37 @@ export class Dojo {
         },
         sub: '',
         action: () => this.buy(game, u),
-      })).concat([{ label: 'BACK', action: () => flow.title(game, { menu: true }) }]),
+      }))
+        .concat(colors)
+        .concat([{ label: 'BACK', action: () => flow.title(game, { menu: true }) }]),
       { back: () => flow.title(game, { menu: true }) }
     )
+  }
+  swap(id) {
+    return PALETTES[id].swaps[this.pick[id]]
+  }
+  step(id, d) {
+    const n = PALETTES[id].swaps.length
+    this.pick[id] = (this.pick[id] + d + n) % n
+  }
+  // a colour bought is worn from the next run on; one already owned is put on again
+  buyColor(game, id) {
+    const s = game.save
+    const sw = this.swap(id)
+    const key = id + '.' + sw.id
+    if (!s.colors[key]) {
+      const cost = colorCost(s.colors)
+      if (s.soul < cost) {
+        this.msg = '공덕이 모자라다.'
+        return game.sfx('deny')
+      }
+      s.soul -= cost
+      s.colors[key] = 1
+      game.sfx('power')
+    } else game.sfx('move')
+    s.color = { ...s.color, [id]: sw.id }
+    game.persist()
+    this.msg = CHARACTERS[id].en + ' ' + sw.en
   }
   buy(game, u) {
     const s = game.save
@@ -54,22 +103,32 @@ export class Dojo {
     title('DOJO')
     g.text(s.soul + ' MERIT', W / 2, 30, { f: 'l', c: C.cyan, align: 'center' })
     panel(30, 50, 250, 182)
-    this.menu.draw(36, 58, { f: 'm', lh: 18, w: 238 })
+    // 16 rows: eight upgrades, a colour row per slugger and BACK inside the panel
+    this.menu.draw(36, 58, { f: 'm', lh: 16, w: 238 })
     const it = UPGRADES[this.menu.i]
-    panel(292, 50, 158, 182, { title: it ? it.en : '' })
+    const paint = this.menu.items[this.menu.i]?.paint
+    panel(292, 50, 158, 182, { title: it ? it.en : paint ? '2P COLOR' : '' })
+    if (paint) {
+      const sw = this.swap(paint)
+      const have = !!s.colors[paint + '.' + sw.id]
+      g.text(sw.en, 302, 60, { f: 'l', c: C.cream })
+      g.text(have ? 'OWNED' : colorCost(s.colors) + ' MERIT', 302, 78, { f: 'm', c: have ? C.cyan : C.gold })
+      // the idle frame in that colour, feet on the panel's lower edge
+      g.ellipse(371, 206, 26, 3, '#0a0618')
+      g.sprHue(paint === 'taejin' ? 'jin:0' : 'hero:0', 371, 206, paletteOf(paint, sw.id))
+    }
     if (it) {
       const lv = s.dojo[it.id] || 0
       g.text(it.name, 302, 60, { f: 'l', c: C.cream })
       for (let i = 0; i < it.max; i++) g.rect(302 + i * 14, 80, 10, 6, i < lv ? C.cyan : '#2a2048')
-      g.para(it.desc(Math.max(1, lv + (lv < it.max ? 1 : 0))), 302, 96, 140, { f: 'm', c: C.cream })
-      if (lv > 0) g.para('NOW: ' + it.desc(lv), 302, 130, 140, { f: 's', c: C.dim })
+      para(it.desc(Math.max(1, lv + (lv < it.max ? 1 : 0))), 302, 96, 140, { f: 'm', c: C.cream })
+      if (lv > 0) para('NOW: ' + it.desc(lv), 302, 130, 140, { f: 's', c: C.dim })
     }
     if (this.msg) g.text(this.msg, 371, 214, { f: 'm', c: C.gold, align: 'center' })
-    g.text('공덕은 판마다 쌓인다. DAILY RUN에선 꺼진다.', W / 2, 238, {
-      f: 's',
-      c: C.dim,
-      align: 'center',
-    })
+    const foot = paint
+      ? '2P 색은 모습만 바꾼다. 선택 화면에서 ' + btn(game, 'd') + '로 고른다.'
+      : '공덕은 판마다 쌓인다. DAILY RUN에선 강화가 꺼진다.'
+    g.text(foot, W / 2, 238, { f: 's', c: C.dim, align: 'center' })
     hints(game, [
       ['ok', 'BUY'],
       ['back', 'BACK'],
@@ -79,7 +138,7 @@ export class Dojo {
 
 // RECORDS: three pages. HI-SCORE (with the title each entry earned), FEATS (the checklist and what
 // each one opens), STATS. LEFT/RIGHT turns; touch taps the arrows.
-const PAGES = ['HI-SCORE', 'FEATS', 'STATS']
+const PAGES = [HI_TITLE, 'FEATS', 'STATS']
 const KIND = { charm: 'CHARM', duo: 'DUO', relic: 'TREASURE', event: 'EVENT' }
 export class Records {
   constructor(page = 0) {
@@ -131,29 +190,30 @@ export class Records {
       ['back', 'BACK'],
     ])
   }
+  // the same row as the attract table, plus the GATE and the title the profile held then
   hiscore(s) {
-    panel(16, 50, W - 32, 196, { title: 'HI-SCORE' })
+    panel(16, 48, W - 32, 200)
     const tier = Object.fromEntries(FEATS.filter((f) => f.title).map((f) => [f.title, f.tier]))
     s.hi.slice(0, 10).forEach((h, i) => {
-      const y = 60 + i * 18
+      const y = 58 + i * 18
       const c = i === 0 ? C.gold : i < 3 ? C.cream : C.dim
-      g.text(String(i + 1).padStart(2, ' '), 28, y, { f: 'm', c })
-      g.text(h.name, 50, y, { f: 'l', c })
-      g.text(pad(h.score, 8), 96, y, { f: 'l', c })
-      g.text(h.stage >= 7 ? 'ALL' : 'ST' + h.stage, 186, y + 1, { f: 'm', c })
-      g.text(h.char === 'taejin' ? 'TJ' : 'DB', 218, y + 1, { f: 's', c: C.dim })
-      if (h.cc) g.text('1CC', 240, y + 1, { f: 's', c: C.gold })
-      if (h.gate) g.text('G' + h.gate, 268, y + 1, { f: 's', c: C.red })
-      // the title the profile held when the score went in
-      if (h.title) g.text(h.title, 300, y + 1, { f: 's', c: (tier[h.title] || 0) >= 5 ? C.gold : C.cyan })
+      g.text(RANKS[i], 28, y + 1, { f: 'm', c })
+      g.text(h.name, 60, y, { f: 'l', c })
+      g.text(pad(h.score, 8), 102, y, { f: 'l', c })
+      g.text(hiStage(h), 178, y + 1, { f: 'm', c })
+      g.text(hiChar(h), 206, y + 1, { f: 's', c: C.dim })
+      if (h.cc) g.text('1CC', 246, y + 1, { f: 's', c: C.gold })
+      if (h.gate) g.text('GATE ' + h.gate, 272, y + 1, { f: 's', c: C.red })
+      if (h.title) g.text(h.title, 318, y + 1, { f: 's', c: (tier[h.title] || 0) >= 5 ? C.gold : C.cyan })
     })
   }
+  // 48..248: the last feat's line clears the border by 4 rows
   feats(s) {
-    panel(16, 50, W - 32, 196, {})
+    panel(16, 48, W - 32, 200)
     FEATS.forEach((f, i) => {
       const col = i < 10 ? 0 : 1
       const x = 24 + col * 224
-      const y = 56 + (i % 10) * 19
+      const y = 55 + (i % 10) * 19
       const have = !!s.feats[f.id]
       g.text(have ? '■' : '□', x, y, { f: 's', c: have ? C.gold : C.line })
       g.text(f.en, x + 10, y - 1, { f: 'm', c: have ? C.cream : C.dim })
@@ -167,7 +227,7 @@ export class Records {
     })
   }
   stats(s) {
-    panel(100, 50, W - 200, 196, { title: 'STATS' })
+    panel(100, 48, W - 200, 200)
     const rows = [
       ['RUNS', s.runs],
       ['ALL CLEAR', s.clears],
@@ -335,7 +395,8 @@ export class HowTo {
     else this.more(b)
     hints(game, this.page === 0 ? [['ok', 'NEXT']] : [['ok', 'GOT IT']])
     if (Math.floor(this.t * 2) % 2)
-      g.text(this.page === 0 ? '▶' : '◀', this.page === 0 ? W - 10 : 10, 128, {
+      // in the 14px margin, clear of the row and column borders
+      g.text(this.page === 0 ? '▶' : '◀', this.page === 0 ? W - 7 : 7, 128, {
         f: 'm',
         c: C.gold,
         align: 'center',
@@ -343,7 +404,7 @@ export class HowTo {
   }
   basics(b) {
     const rows = [
-      [b('a') + ' × 3', 'COMBO', '세 번째가 마무리 타격이다. 날린 놈으로 뒤엣놈을 친다.'],
+      [b('a') + ' × 3', 'COMBO', '마지막 타격이 마무리 타격이다. 날린 놈으로 뒤엣놈을 친다.'],
       ['HOLD ' + b('a'), 'CHARGE', '빛날 때 떼면 SWEET SPOT. 끝까지 모으면 HOME RUN.'],
       ['→ →', 'RUN', '같은 방향을 두 번 누른다. 달리며 ' + b('a') + ' 슬라이딩, ' + b('b') + ' 멀리뛰기.'],
       [b('a') + ' ▶ DOWN', 'POUND', '쓰러진 놈 옆에서 ' + b('a') + '. 바닥째 찍는다. 한 번씩만.'],
@@ -377,6 +438,8 @@ export class HowTo {
       [b('a') + ' ▶ PROP', 'STAGE', '화덕, 오락기, 북은 배트로 친다. 바닥의 빨간 표시는 피한다.'],
       ['ELITE', 'BOUNTY', '현상범이다. POISE를 깨거나 돌진을 JUST DODGE 하면 OPENING.'],
       ['HITS 5+', 'BANK', '콤보가 끊기면 HITS 아래 점수가 들어온다. 먼저 맞으면 없다.'],
+      // the deal's rules live here, not on the reward screen
+      ['REWARD', 'CHARM', 'SLOT은 넷. 같은 SLOT이면 SWAP, 같은 부적이면 LV UP. MINOR는 쌓인다.'],
     ]
     rows.forEach(([k, name, d], i) => {
       const y = 30 + i * 18
@@ -407,14 +470,15 @@ export class HowTo {
         ],
       ],
     ]
+    // every move line fits on one row at 206: 27 a move, so five rule rows fit above
     cols.forEach(([name, col, list], c) => {
       const x = 14 + c * 230,
-        y = 108
-      panel(x, y, 222, 136, { title: name, titleColor: C.ink, line: col })
+        y = 129
+      panel(x, y, 222, 114, { title: name, titleColor: C.ink, line: col })
       list.forEach(([k, d], i) => {
-        const yy = y + 9 + i * 31
+        const yy = y + 9 + i * 27
         g.text(k, x + 8, yy, { f: 'm', c: C.gold })
-        g.para(d, x + 8, yy + 13, 206, { f: 's', c: C.cream, lh: 9 })
+        para(d, x + 8, yy + 13, 206, { f: 's', c: C.cream, lh: 9 })
       })
     })
   }

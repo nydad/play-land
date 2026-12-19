@@ -4,7 +4,7 @@
 import { Run } from '../../src/sim/run.js'
 import { World } from '../../src/sim/world.js'
 import { Bot } from '../../src/sim/bot.js'
-import { stageClearTally, bossHeal } from '../../src/sim/arcade.js'
+import { stageClearTally, bossHeal, bossFeats } from '../../src/sim/arcade.js'
 import { EVENTS } from '../../src/data/events.js'
 import { UPGRADES } from '../../src/data/upgrades.js'
 
@@ -39,7 +39,21 @@ export function playRoom(run, room, bot, o = {}) {
 }
 
 // A sensible but plain treasure taste: survival first, then damage, the rest in pool order.
-const RELIC_TASTE = ['rebirth', 'pouch', 'heart', 'bento', 'bell', 'claw', 'mask', 'soda', 'club', 'crane']
+const RELIC_TASTE = [
+  'rebirth',
+  'pouch',
+  'lid',
+  'heart',
+  'bento',
+  'honey',
+  'bell',
+  'fan',
+  'claw',
+  'mask',
+  'soda',
+  'club',
+  'crane',
+]
 function pickRelic(cards) {
   if (!cards.length) return null
   const rank = (c) => {
@@ -124,6 +138,7 @@ export function playRun(o = {}) {
       if (!r.cleared) stuck++
       if (node.kind === 'boss') {
         run.bossTimes.push(r.seconds)
+        bossFeats(run, r.world)
         run.addScore(stageClearTally(run, r.world).total)
         run.heal(bossHeal(run))
         const rl = pickRelic(run.relicOffers(3))

@@ -4,8 +4,22 @@
 // three down for a SWEEP; they stand again in new lanes. A pitch you let by is a STRIKE: no
 // damage, but the chain goes. A ball off the machine's face jams it for a moment.
 import { clamp } from '../core/util.js'
+import { featById } from '../data/feats.js'
 
-export const CAGE_PTS = { hit: 2000, just: 3000, sweep: 5000, clang: 500 }
+// a JUST HIT is worth twice a plain one: the cage pays for the barrel, not for making contact
+export const CAGE_PTS = { hit: 2000, just: 4000, sweep: 6000, clang: 500 }
+// HOME RUN DERBY keeps no chain (a walk-in never hits back, so HITS and its BANK would be free
+// points). A knock-out pays its own points, a HOME RUN 1,000 on the spot and 2,000 more at TIME UP,
+// and one off the SWEET SPOT 1,000 on top of that.
+export const DERBY_PTS = { homer: 2000, sweet: 1000 }
+export function derbyTally(w) {
+  const n = w.stats.homer,
+    s = w.stats.sweetHomer || 0
+  return {
+    pts: n * DERBY_PTS.homer + s * DERBY_PTS.sweet,
+    sub: n + ' HOME RUNS' + (s ? ' · ' + s + ' SWEET' : ''),
+  }
+}
 const PITCH = {
   straight: { speed: 230, lamp: '#fff6e0' },
   fast: { speed: 340, lamp: '#ff4a5a' },
@@ -115,7 +129,7 @@ export function updateCage(w, dt) {
         w.score(CAGE_PTS.sweep, true)
         w.say('SWEEP', '#ffcf3f', '+' + CAGE_PTS.sweep.toLocaleString('en-US'), 1.2)
         w.sfx('power')
-        w.run.feat('sweep')
+        if (C.sweeps >= featById.sweep.n) w.run.feat('sweep')
       }
       break
     }
@@ -141,7 +155,8 @@ export function pitchBack(w, s, p) {
   s.just = perfect
   const speed = perfect ? 520 : 380
   s.vx = p.dir * speed
-  const reach = perfect ? 30 : 18
+  // only a JUST HIT can be steered into a sign a lane over; a plain one goes back the way it came
+  const reach = perfect ? 30 : 10
   const t = w.cage?.targets
     .filter((t) => t.up && (t.x - s.x) * p.dir > 0 && Math.abs(t.y - s.y) < reach)
     .sort((a, b) => Math.abs(a.y - s.y) - Math.abs(b.y - s.y))[0]

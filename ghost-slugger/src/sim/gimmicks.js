@@ -222,8 +222,23 @@ function updateHaz(w, h, dt) {
       const k = h.gim
       k.gone = true
       w.sfx('boom')
-      w.kick(1, 6, 10)
+      w.kick(1, 7, 12)
+      w.hitstop = Math.max(w.hitstop, 4)
+      const n0 = w.fx.length
       procs.explode(w, h.x, h.y, h.r, 28, '#ff6a3d', { burn: 10, launch: [160, 200] })
+      // the blast draws its own fireball (view 'blast'), not the small burst every explosion has
+      for (const f of w.fx.slice(n0)) if (f.type === 'burst') f.life = 0
+      w.addFx({ type: 'blast', x: h.x, y: h.y, r: h.r, life: 0.8, seed: w.fxr.range(0, 6) })
+      for (let i = 0; i < 16; i++)
+        w.addFx({
+          type: 'ember',
+          x: h.x + w.fxr.range(-22, 22),
+          y: h.y,
+          z: w.fxr.range(4, 34),
+          rise: w.fxr.range(25, 70),
+          seed: w.fxr.range(0, 6),
+          life: w.fxr.range(0.6, 1.2),
+        })
       w.hazards.push({
         kind: 'flame',
         x: h.x,
@@ -236,17 +251,18 @@ function updateHaz(w, h, dt) {
         owner: 'p',
         color: '#ff6a3d',
       })
+      // the can in pieces: iron and a few lumps of burning coal
       for (let i = 0; i < 10; i++)
         w.addFx({
-          type: 'chip',
+          type: 'debris',
           x: h.x,
-          y: h.y,
+          ox: h.x,
+          y: h.y + w.fxr.range(-6, 6),
           z: 10,
-          vx: w.fxr.range(-120, 120),
-          vy: w.fxr.range(-180, -60),
-          grav: 420,
-          life: 0.7,
-          color: i % 2 ? '#2a2630' : '#ff8a3d',
+          dvx: w.fxr.range(-110, 110),
+          vz: w.fxr.range(90, 200),
+          life: 1.1,
+          color: i % 3 ? '#6a6672' : '#ff8a3d',
         })
       dropItem(w, k.x, k.y, 'coal')
     }
@@ -321,7 +337,19 @@ function startRush(w, G) {
   y = clamp(y, w.floor[0] + 10, w.floor[1] - 10)
   const dir = w.rng.chance(0.5) ? 1 : -1
   // the lane stays lit 0.35 s past the chime's 1.4 s, until the crowd's front is on screen
-  const lane = { kind: 'lane', x: rushX(w, dir), y, dir, len: 400, t: 0, life: 1.75, gim: true, rush: true }
+  // at: when the crowd's front gets here, so the lane's fill is full as it hits (view dangerLane)
+  const lane = {
+    kind: 'lane',
+    x: rushX(w, dir),
+    y,
+    dir,
+    len: 400,
+    t: 0,
+    life: 1.75,
+    at: 1.4,
+    gim: true,
+    rush: true,
+  }
   w.hazards.push(lane)
   w.sfx('chime')
   G.pending = { y, dir, t: 1.4 }

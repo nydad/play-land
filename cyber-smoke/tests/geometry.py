@@ -6,6 +6,8 @@ url = os.environ.get('GAME_URL', 'http://127.0.0.1:4178/')
 with sync_playwright() as pw:
     b=pw.chromium.launch(channel='chrome',headless=True)
     p=b.new_page()
+    # Rendering checks must not join a live room before the multiplayer test.
+    p.add_init_script("localStorage.setItem('smokeroom.quiet','1')")
     p.goto(url)
     p.wait_for_function('ready(sprites.hand)')
     for width,height in [(1440,900),(390,844)]:

@@ -1123,7 +1123,10 @@ test('FIRECRACKER: plain ATTACK in a crowd still swings, UP+ATTACK tosses it; fu
   assert.ok(p.atk?.toss, 'UP+ATTACK uses the item')
   stepN(w, 20)
   assert.equal(p.held, null)
-  assert.ok(w.items.some((it) => it.kind === 'cracker' && it.lit > 0), 'lit and on its way')
+  assert.ok(
+    w.items.some((it) => it.kind === 'cracker' && it.lit > 0),
+    'lit and on its way'
+  )
   assert.equal(e.hp, hp, 'nothing before the fuse burns down')
   const seen = new Set()
   for (let i = 0; i < 90; i++) {

@@ -576,7 +576,8 @@ Object.assign(SFX, {
     // a firecracker: one dry report, the paper snapping after it
     c.noise(d, t, 0.06, 0.9, { filter: 'highpass', f: 1500 })
     c.tone(d, t, 140, 0.18, 0.6, { type: 'sine', slide: 45 })
-    for (let i = 1; i < 4; i++) c.noise(d, t + 0.05 + i * 0.04, 0.025, 0.3 / i, { filter: 'highpass', f: 3000 })
+    for (let i = 1; i < 4; i++)
+      c.noise(d, t + 0.05 + i * 0.04, 0.025, 0.3 / i, { filter: 'highpass', f: 3000 })
   },
   glass(c, t, o, d) {
     c.noise(d, t, 0.2, 0.45, { filter: 'highpass', f: 3800, rate: 1.5 })
@@ -585,6 +586,7 @@ Object.assign(SFX, {
   },
   roll(c, t, o, d) {
     // an empty drum rolling in: hollow knocks
-    for (let i = 0; i < 4; i++) c.tone(d, t + i * 0.09, 120 - i * 6, 0.07, 0.22 - i * 0.04, { type: 'tri', slide: 80 })
+    for (let i = 0; i < 4; i++)
+      c.tone(d, t + i * 0.09, 120 - i * 6, 0.07, 0.22 - i * 0.04, { type: 'tri', slide: 80 })
   },
 })

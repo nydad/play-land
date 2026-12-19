@@ -26,8 +26,10 @@ export const PALETTES = {
     ],
   },
 }
-// MERIT for the n-th colour bought, whichever slugger wears it. DOJO is full by run 6-7 and MERIT
-// piles up after that (BALANCE.md); all eight take about 30 more runs, and none makes a run easier.
+// MERIT for the n-th colour bought, whichever slugger wears it. A night pays about 410-520 MERIT
+// (a 2-seed probe, BALANCE.md) and at GATE 0 the DOJO sells only its LV 1 rows and SCOUT (1,030),
+// so colours are where MERIT goes between GATEs. All eight (12,400) take about 25 nights, and none
+// makes a run easier.
 export const COLOR_COST = [500, 800, 1100, 1400, 1700, 2000, 2300, 2600]
 
 // one frozen object per swap: the sprite cache keys on .key

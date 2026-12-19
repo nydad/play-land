@@ -275,9 +275,12 @@ export class Menu {
 const PAPER = '#f2d36b'
 const PAPER_FOLD = '#c99a40'
 const CINNABAR = '#c41e2a'
+// With o.glyph (a slot id) the paper is taller and the slot's mark sits under the hanja, so the
+// five charms of one school read apart on a reward card.
 export function talisman(x, y, school, o = {}) {
+  const mark = o.glyph && SLOT_GLYPH[o.glyph]
   const w = o.w ?? 18,
-    h = o.h ?? 28,
+    h = o.h ?? (mark ? 34 : 28),
     f = o.f ?? 'l'
   const gh = g.lineH(f)
   g.rect(x - 1, y - 1, w + 2, h + 2, C.ink)
@@ -285,7 +288,24 @@ export function talisman(x, y, school, o = {}) {
   g.rect(x, y, w, o.band ?? 3, school.color)
   g.rect(x, y + h - (o.fold ?? 4), w, o.fold ?? 4, PAPER_FOLD)
   if (o.frame !== false) g.box(x + 1, y + 4, w - 2, h - 9, CINNABAR)
-  g.text(school.kr, x + w / 2, Math.round(y + (h - gh) / 2), { f, c: CINNABAR, align: 'center' })
+  g.text(school.kr, x + w / 2, mark ? y + 4 : Math.round(y + (h - gh) / 2), {
+    f,
+    c: CINNABAR,
+    align: 'center',
+  })
+  if (mark) {
+    const gx = Math.round(x + w / 2 - 3.5)
+    mark.forEach((row, j) => {
+      for (let i = 0; i < 7; i++) if (row[i] === '#') g.rect(gx + i, y + 19 + j, 1, 1, CINNABAR)
+    })
+  }
+}
+// 7x7 marks for the four charm slots: a bat, the swing's arc, a dash, a burst
+const SLOT_GLYPH = {
+  bat: ['....##.', '...####', '..####.', '..##...', '.#.....', '#......', '##.....'],
+  swing: ['..###..', '.#...#.', '#.....#', '#.....#', '....#.#', '.....##', '....###'],
+  dodge: ['#..#...', '.#..#..', '..#..#.', '...#..#', '..#..#.', '.#..#..', '#..#...'],
+  special: ['...#...', '.#.#.#.', '..###..', '#######', '..###..', '.#.#.#.', '...#...'],
 }
 // 도장: a MINOR boon's emblem is a round cinnabar seal with its hanja cut in, centred on (x, y).
 export function seal(x, y, ch, o = {}) {
@@ -325,6 +345,8 @@ export function icon(id, x, y, size = 26, o = {}) {
 
 // ---------- cards ----------
 export function cardColor(card) {
+  // a BOSS TREASURE changes a rule: red, so it never reads as one more passive
+  if (card.type === 'relic' && relicById[card.id]?.boss) return C.red
   if (card.type === 'duo' || card.type === 'relic') return C.gold
   if (card.type === 'boon') return C.cream
   if (card.type === 'charm' || card.type === 'up') return SCHOOLS[charmById[card.id].school].color
@@ -340,6 +362,7 @@ export function cardInfo(card, run) {
       mod: def.mod && (on ? '★ ' + def.mod : 'LV' + MOD_LV + ': ' + def.mod),
       modOn: on,
       top: SLOTS[def.slot],
+      slot: def.slot,
       school: SCHOOLS[def.school],
       rarity: RARITY[card.r],
       en: def.en,
@@ -385,13 +408,13 @@ export function cardInfo(card, run) {
   if (card.type === 'relic') {
     const r = relicById[card.id]
     return {
-      top: 'TREASURE',
-      rarity: { en: '', color: RARITY[3].color },
+      top: r.boss ? 'BOSS TREASURE' : 'TREASURE',
+      rarity: { en: '', color: r.boss ? C.red : RARITY[3].color },
       en: r.en,
       kr: r.name,
       desc: r.desc,
-      foot: 'PASSIVE',
-      footColor: C.gold,
+      foot: r.boss ? 'RULE CHANGE' : 'PASSIVE',
+      footColor: r.boss ? C.red : C.gold,
       icon: r.icon,
     }
   }
@@ -424,7 +447,7 @@ export function drawCard(card, run, x, y, w, h, o = {}) {
   g.text(info.rarity.en, x + w - 6, y + 5, { f: 's', c: C.ink, align: 'right' })
   // emblem
   const ey = y + 26
-  if (info.school) talisman(x + w / 2 - 9, ey, info.school)
+  if (info.school) talisman(x + w / 2 - 9, ey - 2, info.school, { glyph: info.slot })
   else if (info.seal) seal(x + w / 2, ey + 14, info.seal)
   else if (info.icon != null) icon(info.icon, x + w / 2, ey + 14)
   else if (info.duo) {

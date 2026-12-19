@@ -75,6 +75,8 @@ ATTACK은 가까이에 적이 없고 날아오는 탄도 없을 때만 발밑 �
 
 STAGE마다 적이 아닌 위험이 하나 있다(BOSS와 BONUS 방에는 없다). 모두 먼저 예고하고, 귀신도 똑같이 다친다. 장치 앞에 적을 세우는 것이 요령이다.
 
+구역(방의 한 화면 묶음)마다 따로 굴린다: 그 STAGE의 장치 55%, STAGE 3부터는 앞 STAGE의 장치 20%, 나머지는 없음. 방마다 시드가 정해져 있어 같은 칸은 늘 같다. 지도 아래 줄 오른쪽에 구역 순서대로(`STOVE → RUSH`), 구역이 시작할 때 FIGHT! 아래 띠로 이름이 뜬다(sim/run.js `rollGimmicks`).
+
 | STAGE | 장치                      | 예고                | 효과                                                                                                      |
 | ----- | ------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------- |
 | 1     | BRIQUETTE STOVE 연탄 화덕 | 빨간 원             | 배트로 치면 넘어가며 터진다.                                                                              |
@@ -131,6 +133,44 @@ ELITE 방의 마지막 웨이브에는 이름 있는 현상범 하나가 졸개�
 
 공통: 체력 50%에서 RAGE(흑범은 62%·30%에 두 번). 페이즈마다 행동 간격이 짧아지고 예고가 빨라진다. 보스전 직전에는 경고 테이프가 화면을 가로지르고 WARNING이 뜬다(마지막 보스는 FINAL WARNING).
 
+### 약점(WEAK)
+
+보스마다 약한 계열이 하나 있다. 그 계열 부적의 피해가 30% 세다. 발동형(불, 번개, 혼불, 회오리)은 그 타격 전체, 배수형(DIAMOND BAT, STEEL SWING, IRON TIGER, GALE BAT의 속도)은 부적이 보탠 몫이 30% 커진다. 지도의 보스 칸, 아래 줄, WARNING 카드에 `WEAK 火`로 나오고, 맞을 때 가끔 WEAK가 뜬다(sim/procs.js `dmgMul`).
+
+| 보스      | WEAK | 이유                   |
+| --------- | ---- | ---------------------- |
+| JANGSEUNG | 火   | 나무 장승              |
+| DUEOKSINI | 鐵   | 몽둥이 대 쇠           |
+| GANGNIM   | 雷   | 저승사자에게 벼락      |
+| WOLHA     | 風   | 꽃잎은 바람에 흩어진다 |
+| BULGASARI | 火   | 불로만 죽는다는 옛말   |
+| HEUKBEOM  | 魂   | 백호의 계열            |
+
+BULGASARI는 불이 붙어 있으면 고철을 못 삼킨다. 씹다가 SPAT 하고 뱉으며(커지지도 낫지도 않는다) 잠깐 멈춰 선다.
+
+### 보스 규칙
+
+보스 칸마다 그 보스의 규칙 2~3개 중 하나가 붙는다(지도를 깔 때, sim/boss.js `RULES`). 새 기술은 없고, 있는 기술 하나를 조금 바꾼다. 지도의 보스 칸과 아래 줄, WARNING 카드에 영어 이름과 한 줄로 나온다.
+
+| 규칙           | 보스                 | 내용                                           |
+| -------------- | -------------------- | ---------------------------------------------- |
+| THICK HIDE     | JANGSEUNG, BULGASARI | POISE ×1.3, OPENING 2초(보통 1.4초)            |
+| SHORT FUSE     | GANGNIM, HEUKBEOM    | RAGE 70%(흑범은 75%·40%)                       |
+| QUICK TEMPO    | DUEOKSINI, WOLHA     | 행동 간격 ×0.8, 피해 -15%                      |
+| MUSTER         | JANGSEUNG, GANGNIM   | 졸개를 75%에서 한 번 더 부른다                 |
+| AFTERSHOCK     | JANGSEUNG            | 발구르기 충격파가 1페이즈부터 두 번            |
+| HOT CORNER     | DUEOKSINI            | 화염구를 1페이즈부터                           |
+| HIGH FLY       | DUEOKSINI            | 내려찍기 원이 0.72초까지 따라온다(보통 0.55초) |
+| FULL VOLLEY    | GANGNIM              | 귀불이 1페이즈부터 5연사                       |
+| HOMING PILLARS | WOLHA                | 기둥 원이 예고의 앞 절반 동안 발을 따라온다    |
+| TIGHT CURTAIN  | WOLHA                | 탄막의 빈 줄이 1페이즈부터 하나                |
+| FED            | BULGASARI            | 고철 하나를 먹은 크기로 시작                   |
+| IRON GUT       | BULGASARI            | 고철을 먹으면 8% 회복(보통 4%)                 |
+| PACK HUNT      | HEUKBEOM             | 늑대를 1페이즈부터, RAGE에 한 번 더            |
+| NO BRAKES      | HEUKBEOM             | 연속 돌진이 2페이즈부터                        |
+
+테스트가 보스 × 규칙 18가지 전부를 expert 봇으로 깬다.
+
 ## 로그라이트
 
 ### 지도
@@ -141,17 +181,21 @@ STAGE마다 새로 깐다. 열 4개(STAGE 1) 또는 5개, 열마다 2~3칸. 첫 
 - 24H는 마지막 열 말고 하나 더 나올 수 있다.
 - BONUS는 셋째 열에만, 한 판에 최대 두 번. 첫 번째는 STAGE 2~4, 두 번째는 STAGE 4~5. STAGE 4까지 BONUS를 한 번도 안 했으면 STAGE 4의 셋째 열이 BONUS 한 칸뿐이라 모든 길이 지나간다. 첫 BONUS가 DERBY면 두 번째는 CAGE, 반대도 마찬가지.
 - FIGHT 칸에는 STAGE 2부터 방 규칙이 붙을 수 있다(STAGE마다 같은 규칙은 한 번).
+- **금빛 ?**: 직전 보스를 기준 시간(60 + 12 × STAGE초)의 0.7 안에 안 맞고 잡았거나, 그 STAGE에서 FULL SET을 맞췄으면 다음 지도의 둘째 열에 금빛 ? 칸이 하나 더 생긴다. 첫 열 두 칸 모두 이어진다. 현상범 둘이 나오는 ELITE이고, 새 부적이 모두 EPIC인 카드(EPIC이 적어도 한 장)와 보물을 준다. ELITE 횟수에는 안 센다. 화면은 조건을 말하지 않는다. 한 번 찾으면 RECORDS에 한 줄 힌트가 생긴다.
 
 ### 방 규칙
 
-| 규칙        | 내용                                                                                                              | 보너스                            |
-| ----------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| HORDE       | STAGE의 모든 적이 HP 0.6배로 두 배쯤 몰려오고 웨이브가 겹친다. 무거운 적은 STAGE 4부터 웨이브마다 하나.           | 3,000                             |
-| SIEGE       | 웨이브 3개. 방 뒤쪽에 포장마차가 서 있고, 휘두르는 적 절반쯤이 나 대신 포장마차를 친다. 한 대 맞으면 나를 노린다. | 끝까지 서 있으면 5,000과 엽전, 밥 |
-| BLACKOUT    | STAGE 3부터. 내 주위와 눈, 공격 예고만 보인다.                                                                    | 3,000                             |
-| TIME ATTACK | 방의 기준 시간보다 10% 빠듯한 제한 시간.                                                                          | 시간 안이면 5,000                 |
+| 규칙        | 내용                                                                                                                                                                                                                                                                                                                | 보너스                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| HORDE       | STAGE의 모든 적이 HP 0.6배로 두 배쯤 몰려오고 웨이브가 겹친다. 무거운 적은 STAGE 4부터 웨이브마다 하나.                                                                                                                                                                                                             | 3,000                               |
+| SIEGE       | 웨이브 3개. 방 뒤쪽에 포장마차가 서 있고, 휘두르는 적 절반쯤이 나 대신 포장마차를 친다. 한 대 맞으면 나를 노린다.                                                                                                                                                                                                   | 끝까지 서 있으면 5,000과 엽전, 밥   |
+| BLACKOUT    | STAGE 3부터. 내 주위와 눈, 공격 예고만 보인다.                                                                                                                                                                                                                                                                      | 3,000                               |
+| TIME ATTACK | 방의 기준 시간보다 10% 빠듯한 제한 시간.                                                                                                                                                                                                                                                                            | 시간 안이면 5,000                   |
+| LAST CAR    | STAGE 3 지도에 늘 하나, 그 밖엔 없다. 열차 세 칸이 이어진 방을 화면이 저절로 민다. 싸우는 동안은 걸음 속도, 서 있는 적이 없으면 빠르게. 벽이 화면과 같이 움직여 나도 적도 화면 밖에 남지 않는다. 적은 칸마다 한 웨이브, 문에서 걸어 나오거나 선반에서 떨어지거나 앞 칸에서 온다. 시작은 문이 닫힙니다 띠, 경적, GO. | 문이 닫히기 전(기준 시간)이면 5,000 |
 
 보너스를 받은 방은 보상 카드의 희귀 확률이 오른다.
+
+시간이 끝날 때 뜨는 말은 일부러 다르다. TIME ATTACK의 제한 시간이 지나면 시계 자리에 TIME OVER(LAST CAR는 DOORS SHUT)가 뜨고 싸움은 계속된다. 보너스만 없다. TIME UP은 BONUS의 시계가 끝나 방이 끝났을 때만 큰 띠로 뜬다.
 
 ### 부적
 
@@ -160,10 +204,19 @@ STAGE마다 새로 깐다. 열 4개(STAGE 1) 또는 5개, 열마다 2~3칸. 첫 
 - FIGHT 칸의 카드는 주로 그 칸의 계열이다. 가진 부적이 있으면 한 장은 LV UP 카드(그 계열 부적이 없으면 LV가 가장 낮은 부적)로 바뀌고, 조건이 맞으면 22% 확률로 DUO가 끼어든다. 원하는 빌드로 가려면 길을 골라야 한다.
 - 등급은 COMMON, RARE, EPIC. DUO 카드에는 등급 대신 DUO와 두 계열이 적힌다. INSIGHT(DOJO), ELITE, 방 규칙 보너스가 등급을 올린다.
 - 카드 두 장이 SWAP이면 한 장은 MINOR 부적(14종, 슬롯 없이 쌓인다)으로 바뀐다. 빌드가 다 찬 뒤에도 조금씩 자란다.
+- 부적이 직접 주는 피해(火·雷·魂의 BAT, SWING, DODGE, SPECIAL과 風 SWING의 회오리, 피해가 적힌 DUO)는 적 체력 배율의 제곱근만큼 커진다. STAGE 1→6에서 ×1 · 1.16 · 1.34 · 1.52 · 1.64 · 1.84. 날린 몸으로 치는 길처럼 불, 번개, 혼 빌드도 후반을 끌고 갈 수 있게 하려는 것이다. 카드의 숫자는 STAGE 1 기준이고, 재사용 시간과 %는 그대로다.
 
 ### 보물
 
-16종 패시브. BOSS 보상(3개 중 하나), ELITE 두 번에 한 번, 24H 선반 하나(값은 1.5배)에서 얻는다. 예: OFF THE WALL(날린 적이 화면 끝에서 튕겨 온다), PAPER CRANE(JUST DODGE 판정 +60%), MVP STAR(점수 ×1.5, EXTEND가 빨라진다), DOKKAEBI BAT(피해 +25%, 최대 HP -15). 일부는 FEATS로 풀린다. 다 가지면 보물 자리에 부적이 나온다.
+24종 패시브에 BOSS TREASURE 3종. BOSS 보상(3개 중 하나), ELITE 두 번에 한 번, 24H 선반 하나(값은 1.5배)에서 얻는다. 예: OFF THE WALL(날린 적이 화면 끝에서 튕겨 온다), PAPER CRANE(JUST DODGE 판정 +60%), MVP STAR(점수 ×1.5, EXTEND가 빨라진다), DOKKAEBI BAT(피해 +25%, 최대 HP -15). 일부는 FEATS로 풀린다. 다 가지면 보물 자리에 부적이 나온다.
+
+**BOSS TREASURE**는 규칙을 하나 바꾸고 값을 받는다. STAGE 2 보스부터 보스 보상 세 장 중 한 장이 BOSS TREASURE다(남은 것이 있으면). ELITE, 24H, 이벤트에는 나오지 않는다. 카드는 빨간 띠에 RULE CHANGE.
+
+| 보물                   | 바뀌는 규칙                               | 값                                       |
+| ---------------------- | ----------------------------------------- | ---------------------------------------- |
+| CORKED BAT 코르크 배트 | CHARGE 속도 ×2: 반만 모아도 HOME RUN 스윙 | SWEET SPOT 없음(MITT로도 안 돌아온다)    |
+| SHAMAN BLADE 작두      | HP 절반 아래에서 주는 피해 +40%           | 모든 회복 -50%                           |
+| STRAW SANDALS 짚신     | DODGE +2                                  | JUST DODGE 없음(CRANE으로도 안 돌아온다) |
 
 ### 이벤트
 
@@ -185,37 +238,41 @@ STAGE마다 새로 깐다. 열 4개(STAGE 1) 또는 5개, 열마다 2~3칸. 첫 
 
 ### BONUS
 
-- **HOME RUN DERBY**: 25초 동안 그 STAGE의 졸개 40마리가 양쪽에서 번갈아 걸어온다. 날린 수와 HOME RUN이 점수다.
-- **BATTING CAGE**: 25초 동안 피칭 머신이 공을 던진다. 쳐서 표적판 셋에 꽂는다. 셋을 다 넘기면 FEATS SWEEP.
+- **HOME RUN DERBY**: 25초 동안 그 STAGE의 졸개 40마리가 양쪽에서 번갈아 걸어온다. HOME RUN 하나에 2,000, SWEET SPOT으로 친 HOME RUN은 1,000 더. 콤보(HITS)는 세지 않으므로 80 HITS는 여기서 나오지 않는다.
+- **BATTING CAGE**: 25초 동안 피칭 머신이 공을 던진다. 쳐서 표적판 셋에 꽂는다. 셋을 다 넘기면 SWEEP, 한 번에 SWEEP 두 번이면 FEATS SWEEP.
 
 ## 오락실
 
 - **점수**: 처치와 타격 점수에 콤보 배율(1 + HITS ÷ 50, 최대 ×3), GATE 배율(GATE당 +10%)이 붙는다.
-- **BANK**: 5 HITS 이상 콤보는 HITS² × 4점(최대 20,000)이 HITS 아래에 쌓이고, 콤보가 끝날 때 들어온다. 먼저 맞으면 없다.
+- **BANK**: 5 HITS 이상 콤보는 HITS² × 4점(최대 20,000)이 HITS 아래에 쌓이고, 콤보가 끝날 때 들어온다. 먼저 맞으면 없다. 71 HITS부터는 HITS마다 400점이 더 쌓인다. 이 몫은 SCORE에만 들어가고 EXTEND는 세지 않는다. 잘 풀린 판의 점수 천장을 열되 LIFE를 늘리지는 않으려는 것이다.
 - **RANK**: FIGHT와 ELITE 방을 끝낼 때마다 시간(기준 시간 대비), 받은 피해, 스타일(DOUBLE 이상 동시 타격, JUST DODGE, JUST HIT, HOME RUN)에 0~2점씩 매겨 S/A/B/C. 보너스 8,000 / 4,000 / 1,500 / 0.
 - **STAGE CLEAR**: BOSS 점수 + (TIME BONUS + NO DAMAGE + HP BONUS + STAGE RANK 보너스) × STAGE 번호. STAGE RANK는 방 RANK의 평균에 보스를 안 맞고 이겼거나 빨리 이겼으면 더해 정한다.
 - **점수 보물**: GOLD TOAD 5,000. BASEBALL CARD #1~#5 장당 2,000, 한 CREDIT에 다섯 장이면 FULL SET 30,000(그다음 판부터 다시 모은다).
-- **EXTEND**: GATE 배율 전 점수로 150,000 / 500,000, 이후 1,000,000마다 LIFE +1. MVP STAR는 110,000 / 380,000, 이후 750,000마다.
+- **EXTEND**: GATE 배율 전 점수로 100,000 / 600,000, 이후 1,000,000마다 LIFE +1. MVP STAR는 75,000 / 450,000, 이후 750,000마다.
 - **LIFE**: CREDIT 하나에 LIFE 2. DOJO EXTRA LIFE는 첫 CREDIT에만 +1, REBIRTH 보물은 CREDIT마다 +1, GATE 10은 -1.
-- **CONTINUE**: 9초 카운트다운. 이어 가면 점수는 쓴 CREDIT 수로 초기화되고(끝자리 = CREDIT), EXTEND와 야구 카드 모음도 새로 시작한다. HI-SCORE에는 가장 높았던 CREDIT 하나의 점수(BEST CREDIT)가 오른다.
+- **CONTINUE**: 9초 카운트다운. 이어 가면 점수는 쓴 CREDIT 수로 초기화되고(끝자리 = CREDIT), EXTEND와 야구 카드 모음도 새로 시작한다. HI-SCORE에는 가장 높았던 CREDIT 하나의 점수(BEST CREDIT)가 오른다. 다음 GATE가 아직 열릴 수 있으면 CONTINUE 화면이 그 값도 보여 준다. `GATE 1  CONTINUE 1/2`, 마지막으로 허용된 CONTINUE는 금색, 그 GATE를 닫는 CONTINUE에는 빨간 `GATE 1 CLOSES`. 이미 열렸거나 이미 닫혔으면 줄이 없다.
 - **HI-SCORE**: 10위, 이니셜 3글자. RECORDS에는 점수를 낼 때 가졌던 칭호가 함께 남는다.
 - **데모 화면**: 타이틀에서 가만히 두면 STORY → TITLE → DEMO PLAY(봇이 실제로 플레이) → STARTING LINEUP(여섯 보스) → HI-SCORE를 돈다.
 
 ## 판 밖
 
-- **MERIT(공덕)**: STAGE × 30 + 처치 ÷ 6 + 점수 ÷ 4,000, 클리어하면 +120, GATE당 +10%. 저장 데이터의 필드 이름은 그대로 `soul`이다.
-- **DOJO**: 8가지 영구 강화. 실력이 먼저고 강화는 보조다.
+- **MERIT(공덕)**: STAGE × 30 + 처치 ÷ 6 + BEST CREDIT ÷ 4,000, 클리어하면 +120, GATE당 +10%. 점수 몫은 HI-SCORE처럼 가장 높았던 CREDIT으로 센다. CONTINUE의 값은 SCORE와 다음 GATE이고, 이미 번 공덕은 깎지 않는다. 저장 데이터의 필드 이름은 그대로 `soul`이다.
+- **DOJO**: 8가지 영구 강화와 SCOUT, 슬러거마다 2P COLOR 한 줄. 실력이 먼저고 강화는 보조다. 강화는 GATE가 요구할 때 들어온다. LV 1은 바로, LV 2는 GATE 1, LV 3은 GATE 3, EXTRA LIFE는 GATE 2가 열려야 산다. 잠긴 단계는 값 자리에 `GATE 3`처럼 뜬다. GATE 0에서 DOJO를 다 사면 CONTINUE가 절반 아래로 줄었기 때문이다. 이 규칙 전에 산 단계는 그대로 남고, 그 위만 GATE를 기다린다.
 
-  | 강화         | 효과(LV당)          | 값(MERIT)      |
-  | ------------ | ------------------- | -------------- |
-  | VITALITY     | 최대 HP +6          | 60 / 130 / 230 |
-  | POWER        | 피해 +3%            | 70 / 160 / 270 |
-  | SPIRIT       | 전투마다 기력 +30   | 60 / 140       |
-  | REROLL       | 보상 REROLL +1      | 90 / 200       |
-  | POCKET MONEY | 시작 엽전 +60       | 60 / 130       |
-  | INSIGHT      | 희귀 부적 확률 +8%  | 120 / 250      |
-  | HERBAL TONIC | 보스 후 회복 +20%   | 70 / 170       |
-  | EXTRA LIFE   | 첫 CREDIT의 LIFE +1 | 450            |
+  | 강화         | 효과(LV당)                                     | 값(MERIT)                   | 필요한 GATE |
+  | ------------ | ---------------------------------------------- | --------------------------- | ----------- |
+  | VITALITY     | 최대 HP +6                                     | 60 / 130 / 230              | 0 / 1 / 3   |
+  | POWER        | 피해 +3%                                       | 70 / 160 / 270              | 0 / 1 / 3   |
+  | SPIRIT       | 전투마다 기력 +30                              | 60 / 140                    | 0 / 1       |
+  | REROLL       | 보상 REROLL +1                                 | 90 / 200                    | 0 / 1       |
+  | POCKET MONEY | 시작 엽전 +60                                  | 60 / 130                    | 0 / 1       |
+  | INSIGHT      | 희귀 부적 확률 +8%                             | 120 / 250                   | 0 / 1       |
+  | HERBAL TONIC | 보스 후 회복 +20%                              | 70 / 170                    | 0 / 1       |
+  | EXTRA LIFE   | 첫 CREDIT의 LIFE +1                            | 450                         | 2           |
+  | SCOUT        | 업적으로 잠긴 부적이나 보물 하나를 먼저 푼다   | 100 / 160 / 240             | 0           |
+  | 2P COLOR     | 슬러거의 색 하나(모습만). 선택 화면에서 고른다 | 500부터 하나 살 때마다 +300 | 0           |
+
+  SCOUT가 푸는 순서는 BIG FLY, WALL BALL, MATADOR, RANK S, 80 HITS, BACK AT YOU가 여는 것 중 아직 잠긴 것이다. 다음에 풀릴 것이 오른쪽 칸에 이름으로 뜬다. 실력을 증명하는 업적(MOONLIT, 600K)과 DUO는 SCOUT로 풀지 않는다. 업적은 따로 남는다.
 
 - **GATE**: 해 뜰 때까지 가면 다음 GATE가 열린다. 단 CONTINUE 2번까지, GATE 8부터는 CONTINUE 없이 가야 한다. 규칙은 쌓인다.
 
@@ -232,7 +289,11 @@ STAGE마다 새로 깐다. 열 4개(STAGE 1) 또는 5개, 열마다 2~3칸. 첫 
   | 9 FASTBALL    | 적 탄속 +20%                    |
   | 10 LAST LIFE  | 시작 LIFE -1                    |
 
-- **FEATS**: 20가지. GRAND SLAM, BIG FLY(HOME RUN 25번), WALL BALL(벽 40번), BACK AT YOU(JUST HIT 25번), MATADOR(JUST DODGE 40번), HUNDRED(100 HITS), CLUB SEIZED, MOONLIT, RANK S(STAGE 4부터), BOUNTY HUNTER, FULL SET, 300K는 부적, DUO, 보물, 이벤트를 하나씩 푼다. GOLD TOAD, NIGHT WATCH, SWEEP, UNTOUCHED, DAWN, GATE 5, MILLION, ONE CREDIT은 칭호를 준다. 판 도중에 따면 화면 위쪽에 잠깐 뜬다(방 규칙이나 BONUS 시계가 있으면 그 아래).
+- **FEATS**: 20가지. 숫자는 `src/data/feats.js`의 n이 정하고, 화면의 조건 문구도 같은 n을 쓴다(테스트가 묶어 둔다).
+  - 부적, DUO, 보물, 이벤트를 하나씩 푸는 12개: GRAND SLAM(날린 몸 하나로 다섯), BIG FLY(한 판에 HOME RUN 20번), WALL BALL(한 판에 벽에 처박기 120번), BACK AT YOU(한 판에 JUST HIT 50번), MATADOR(한 판에 JUST DODGE 25번), 80 HITS(콤보 하나를 80 HITS까지), CLUB SEIZED(두억시니를 HOME RUN으로 끝낸다), MOONLIT(CONTINUE 없이 월하까지), RANK S(STAGE 4부터 RANK S 다섯 번), BOUNTY HUNTER(한 판에 현상범 5명), FULL SET(CREDIT 하나로 야구 카드 다섯 장), 600K(CREDIT 하나로 600,000점).
+  - 칭호를 주는 8개: GOLD TOAD(한 판에 금두꺼비 셋), NIGHT WATCH(STAGE 4부터 SIEGE 포장마차를 흠집 없이), SWEEP(BATTING CAGE 한 번에 SWEEP 두 번), UNTOUCHED(보스를 한 대도 안 맞고), DAWN(GATE 1 이상에서 해 뜰 때까지), GATE 5, MILLION(CREDIT 하나로 1,000,000점), ONE CREDIT(CONTINUE 없이 해 뜰 때까지).
+  - 저장 데이터의 id는 예전 그대로다. 'fifty'는 80 HITS, 'score300'은 600K다.
+  - 판 도중에 따면 화면 위쪽에 잠깐 뜬다(방 규칙이나 BONUS 시계가 있으면 그 아래).
 - **DAILY RUN**: 날짜 시드, DOJO 미적용, 날짜별 최고 점수 기록. GATE를 열지 않는다.
 
 ## 기술

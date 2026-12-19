@@ -1,6 +1,28 @@
 // Six bosses. Shared rule: JUST DODGE a rush and the boss is left open (stagger).
 import { clamp, approach } from '../core/util.js'
 import { spawnEnemy, bigBounds } from './enemy.js'
+import { STAGES } from '../data/stages.js'
+
+// The night's rule for a boss, like a boss blind: one is rolled onto each boss node (sim/run.js
+// makeMap) and named on the map and the WARNING card. Each bends a move the boss already has.
+export const RULES = {
+  hide: { en: 'THICK HIDE', kr: '잘 안 열린다. 열리면 오래 간다.' }, // POISE x1.3, OPENING 2.0 s
+  fuse: { en: 'SHORT FUSE', kr: 'RAGE가 일찍 온다.' }, // 70% (HEUKBEOM 75% and 40%)
+  tempo: { en: 'QUICK TEMPO', kr: '자주 친다. 대신 가볍다.' }, // moves 20% sooner, hits -15%
+  muster: { en: 'MUSTER', kr: '졸개를 두 번 부른다.' }, // at 75% as well as at RAGE
+  aftershock: { en: 'AFTERSHOCK', kr: '발구르기가 처음부터 두 번.' },
+  hotcorner: { en: 'HOT CORNER', kr: '처음부터 불을 던진다.' },
+  highfly: { en: 'HIGH FLY', kr: '내려찍기 원이 더 오래 따라온다.' },
+  volley: { en: 'FULL VOLLEY', kr: '귀불이 처음부터 다섯 발.' },
+  homing: { en: 'HOMING PILLARS', kr: '기둥이 발을 따라온다.' },
+  curtain: { en: 'TIGHT CURTAIN', kr: '탄막에 빈 줄이 하나뿐.' },
+  fed: { en: 'FED', kr: '한 번 먹고 왔다.' }, // starts one size up
+  gut: { en: 'IRON GUT', kr: '고철 한 입에 두 배로 낫는다.' },
+  pack: { en: 'PACK HUNT', kr: '늑대를 처음부터 부른다.' }, // and again at RAGE
+  brakes: { en: 'NO BRAKES', kr: '2페이즈부터 두 번 돌진한다.' },
+}
+export const rulesFor = (type) => BOSSES[type]?.rules || []
+const rule = (e, id) => e.rule === id
 
 export function bossInit(w, e) {
   e.phase = 1
@@ -12,7 +34,21 @@ export function bossInit(w, e) {
   e.history = []
   e.st = 'enter'
   e.scale = 1
+  e.summons = 0
+  e.rule = w.room.rule || null
+  // its school weakness (data/stages.js weak), read by procs.dmgMul
+  e.weak = STAGES.find((s) => s.boss === e.type)?.weak || null
+  if (rule(e, 'hide')) e.poiseMax *= 1.3
+  if (rule(e, 'tempo')) e.dmgMul *= 0.85
+  if (rule(e, 'fed')) {
+    e.grow = 1
+    e.scale = 1.08
+  }
 }
+// a summon is due at RAGE; MUSTER adds one at 75%, PACK HUNT one from the start
+const summonDue = (e) =>
+  (e.phase >= 2 ? 1 : 0) + (rule(e, 'muster') && e.hp < e.max * 0.75 ? 1 : 0) + (rule(e, 'pack') ? 1 : 0) >
+  e.summons
 
 const P = (w) => w.player
 const dmg = (e, n) => Math.round(n * e.dmgMul * (1 + 0.1 * (e.grow || 0)) * (e.phase >= 2 ? 1.08 : 1))
@@ -106,8 +142,9 @@ const BOSSES = {
       punch: { cond: (e, p, dx) => dx < 64, w: 3 },
       stomp: { w: 2 },
       charge: { cond: (e, p, dx) => dx > 100, w: 2 },
-      summon: { cond: (e) => e.phase >= 2 && !e.summoned, w: 6 },
+      summon: { cond: summonDue, w: 6 },
     },
+    rules: ['muster', 'aftershock', 'hide'],
     run: {
       punch(w, e, p, m, dt) {
         if (m.step === 0) {
@@ -131,20 +168,23 @@ const BOSSES = {
           }
         } else if (m.step === 1) {
           e.frame = e.def.sprite[3]
-          if (e.phase >= 2 && m.t > 0.45 && !m.second) {
+          const twice = e.phase >= 2 || rule(e, 'aftershock')
+          if (twice && m.t > 0.45 && !m.second) {
             m.second = true
             shock(w, e, { dmg: 11, speed: 210 })
           }
-          if (m.t > (e.phase >= 2 ? 0.7 : 0.3)) next(m)
+          if (m.t > (twice ? 0.7 : 0.3)) next(m)
         } else return rec(e, m, 0.8)
       },
       charge(w, e, p, m, dt) {
         return rush(w, e, p, m, dt, { tell: 0.78, speed: 290, d: 14 })
       },
       summon(w, e, p, m) {
-        e.summoned = true
+        if (once(m)) {
+          e.summons++
+          summon(w, e, 'talgwi', 2)
+        }
         e.frame = e.def.sprite[2]
-        if (once(m)) summon(w, e, 'talgwi', 2)
         if (m.t > 0.8) return true
       },
     },
@@ -156,8 +196,9 @@ const BOSSES = {
       club: { cond: (e, p, dx) => dx < 72, w: 3 },
       tackle: { cond: (e, p, dx) => dx > 80, w: 2 },
       leap: { w: 1.4 },
-      fire: { cond: (e, p, dx) => e.phase >= 2 && dx > 90, w: 2 },
+      fire: { cond: (e, p, dx) => (e.phase >= 2 || rule(e, 'hotcorner')) && dx > 90, w: 2 },
     },
+    rules: ['hotcorner', 'highfly', 'tempo'],
     run: {
       club(w, e, p, m, dt) {
         const tells = [0.55, 0.32, 0.42]
@@ -209,8 +250,8 @@ const BOSSES = {
             w.hazards.push(m.mark)
           }
         } else if (m.step === 2) {
-          // the marker tracks for a while, then locks
-          if (m.t < 0.55) {
+          // the marker tracks for a while, then locks (HIGH FLY: longer)
+          if (m.t < (rule(e, 'highfly') ? 0.72 : 0.55)) {
             m.mark.x += clamp(p.x - m.mark.x, -200 * dt, 200 * dt)
             m.mark.y += clamp(p.y - m.mark.y, -90 * dt, 90 * dt)
           }
@@ -254,8 +295,9 @@ const BOSSES = {
       volley: { w: 2 },
       blink: { w: 1.5 },
       slash: { cond: (e, p, dx) => dx < 56, w: 3 },
-      summon: { cond: (e) => e.phase >= 2 && !e.summoned, w: 6 },
+      summon: { cond: summonDue, w: 6 },
     },
+    rules: ['muster', 'volley', 'fuse'],
     run: {
       rope(w, e, p, m, dt) {
         if (m.step === 0) {
@@ -301,7 +343,7 @@ const BOSSES = {
         } else return rec(e, m, 0.7)
       },
       volley(w, e, p, m) {
-        const n = e.phase >= 2 ? 5 : 3
+        const n = e.phase >= 2 || rule(e, 'volley') ? 5 : 3
         if (m.step === 0) {
           e.frame = e.def.sprite[2]
           if (once(m)) warn(w, e, 0.55 * tellMul(e, w))
@@ -355,9 +397,11 @@ const BOSSES = {
         } else return rec(e, m, 0.6)
       },
       summon(w, e, p, m) {
-        e.summoned = true
+        if (once(m)) {
+          e.summons++
+          summon(w, e, 'jeoseung', 2)
+        }
         e.frame = e.def.sprite[2]
-        if (once(m)) summon(w, e, 'jeoseung', 2)
         if (m.t > 0.8) return true
       },
     },
@@ -372,6 +416,7 @@ const BOSSES = {
       blink: { cond: (e, p, dx, al, w) => dx < 80 && w.time > (e.blinkCd || 0), w: 1.6 },
       slap: { cond: (e, p, dx) => dx < 50, w: 2.4 },
     },
+    rules: ['homing', 'curtain', 'tempo'],
     run: {
       fan(w, e, p, m) {
         const reps = e.phase >= 2 ? 2 : 1
@@ -412,7 +457,7 @@ const BOSSES = {
             const lanes = 5
             const gap = Math.floor(w.rng.next() * lanes)
             for (let i = 0; i < lanes; i++) {
-              if (i === gap || (e.phase < 2 && i === (gap + 1) % lanes)) continue
+              if (i === gap || (e.phase < 2 && !rule(e, 'curtain') && i === (gap + 1) % lanes)) continue
               const y = w.floor[0] + 4 + ((w.floor[1] - w.floor[0] - 8) * i) / (lanes - 1)
               orb(w, e, e.x + e.dir * 10, y, e.dir * 105, 0, 11, {
                 kind: 'orb',
@@ -427,16 +472,23 @@ const BOSSES = {
           if (m.t > 1.1) next(m)
         } else return rec(e, m, 0.5)
       },
-      pillars(w, e, p, m) {
+      pillars(w, e, p, m, dt) {
         const n = e.phase >= 2 ? 5 : 3
+        // HOMING PILLARS: each ring creeps after her feet for the first half of its wind-up
+        if (rule(e, 'homing'))
+          for (const h of (m.pils ||= []))
+            if (!h.fired && h.t < h.warn * 0.5) {
+              h.x += clamp(p.x - h.x, -110 * dt, 110 * dt)
+              h.y += clamp(p.y - h.y, -50 * dt, 50 * dt)
+            }
         if (m.step === 0) {
           e.frame = e.def.sprite[2]
           if (once(m)) warn(w, e, 0.4)
           if (m.t > 0.4) next(m)
         } else if (m.step <= n) {
           e.frame = e.def.sprite[3]
-          if (once(m))
-            w.hazards.push({
+          if (once(m)) {
+            const h = {
               kind: 'pillar',
               x: p.x + p.vx * 0.3,
               y: p.y,
@@ -446,7 +498,10 @@ const BOSSES = {
               life: 1.2,
               t: 0,
               from: e,
-            })
+            }
+            w.hazards.push(h)
+            ;(m.pils ||= []).push(h)
+          }
           if (m.t > 0.32) next(m)
         } else return rec(e, m, 0.5)
       },
@@ -493,6 +548,7 @@ const BOSSES = {
       scrap: { cond: (e, p, dx, al, w) => e.grow < 3 && !w.hazards.some((h) => h.kind === 'scrap'), w: 2.2 },
       eat: { cond: (e, p, dx, al, w) => w.hazards.some((h) => h.kind === 'scrap' && h.landed), w: 2.6 },
     },
+    rules: ['fed', 'gut', 'hide'],
     run: {
       swipe(w, e, p, m) {
         const i = m.step >> 1
@@ -563,6 +619,7 @@ const BOSSES = {
         if (m.t > 0.9) return true
       },
       eat(w, e, p, m, dt) {
+        if (m.spat) return rec(e, m, 1.0)
         const s = w.hazards
           .filter((h) => h.kind === 'scrap' && h.landed && !h.gone)
           .sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0]
@@ -581,11 +638,31 @@ const BOSSES = {
           e.vx = 0
           e.vy = 0
           e.frame = e.def.sprite[m.t % 0.3 < 0.15 ? 2 : 3]
+          // on fire it cannot keep iron down: the scrap comes back up in pieces, and it stands there
+          if (e.burn > 0 && m.t > 0.35) {
+            s.gone = true
+            w.pop(e.x, e.y - e.def.h * e.scale - 10, 'SPAT', '#ff8a3d', { big: true })
+            w.sfx('break')
+            for (let i = 0; i < 6; i++)
+              w.addFx({
+                type: 'chip',
+                x: e.x + e.dir * 18,
+                y: e.y,
+                z: e.def.h * e.scale * 0.6,
+                vx: e.dir * w.fxr.range(30, 120),
+                vy: w.fxr.range(-140, -40),
+                grav: 400,
+                life: 0.6,
+                color: i % 2 ? '#9aa0a8' : '#ff8a3d',
+              })
+            m.spat = true
+            return
+          }
           if (m.t > 1.1) {
             s.gone = true
             e.grow = Math.min(3, e.grow + 1)
             e.scale = 1 + e.grow * 0.08
-            e.hp = Math.min(e.max, e.hp + e.max * 0.04)
+            e.hp = Math.min(e.max, e.hp + e.max * (rule(e, 'gut') ? 0.08 : 0.04))
             w.pop(e.x, e.y - e.def.h * e.scale - 10, 'POWER UP', '#ff4a5a', { big: true })
             w.sfx('power')
             return true
@@ -603,8 +680,9 @@ const BOSSES = {
       pounce: { w: 1.6 },
       roar: { cond: (e, p, dx) => dx < 110, w: 1.2 },
       fire: { cond: (e) => e.phase >= 3, w: 2 },
-      summon: { cond: (e) => e.phase >= 2 && !e.summoned, w: 6 },
+      summon: { cond: summonDue, w: 6 },
     },
+    rules: ['pack', 'brakes', 'fuse'],
     run: {
       claw(w, e, p, m) {
         const hits = e.phase >= 2 ? 3 : 2
@@ -631,7 +709,7 @@ const BOSSES = {
       },
       rush(w, e, p, m, dt) {
         const r = rush(w, e, p, m, dt, { tell: 0.55, speed: 460, d: 17 })
-        if (r && e.phase >= 3 && !m.again && !e.stagger) {
+        if (r && e.phase >= (rule(e, 'brakes') ? 2 : 3) && !m.again && !e.stagger) {
           m.again = true
           m.step = 0
           m.t = 0
@@ -720,9 +798,11 @@ const BOSSES = {
         } else return rec(e, m, 0.5)
       },
       summon(w, e, p, m) {
-        e.summoned = true
+        if (once(m)) {
+          e.summons++
+          summon(w, e, 'wolf', 2)
+        }
         e.frame = e.def.sprite[2]
-        if (once(m)) summon(w, e, 'wolf', 2)
         if (m.t > 0.8) return true
       },
     },
@@ -832,7 +912,17 @@ export function updateBoss(w, e, dt) {
   e.flinch = Math.max(0, (e.flinch || 0) - dt)
   // phases
   const frac = e.hp / e.max
-  const target = e.def.ai === 'heukbeom' ? (frac < 0.3 ? 3 : frac < 0.62 ? 2 : 1) : frac < 0.5 ? 2 : 1
+  const fuse = rule(e, 'fuse')
+  const target =
+    e.def.ai === 'heukbeom'
+      ? frac < (fuse ? 0.4 : 0.3)
+        ? 3
+        : frac < (fuse ? 0.75 : 0.62)
+          ? 2
+          : 1
+      : frac < (fuse ? 0.7 : 0.5)
+        ? 2
+        : 1
   if (target > e.phase && e.st !== 'enter') {
     e.phase = target
     w.say(target === 3 ? 'FINAL RAGE' : 'RAGE', '#ff4a5a', null, 1.2)
@@ -873,7 +963,7 @@ export function updateBoss(w, e, dt) {
       e.vx = approach(e.vx, 0, 200 * dt)
       e.frame = e.def.sprite[0]
       e.flash = Math.max(e.flash, Math.floor(e.t * 10) % 2 ? 0.05 : 0)
-      if (e.t > 1.4) {
+      if (e.t > (rule(e, 'hide') ? 2.0 : 1.4)) {
         e.st = 'move'
         e.t = 0
         e.moveCd = 0.4
@@ -938,6 +1028,7 @@ export function updateBoss(w, e, dt) {
           B.pace *
           (e.phase >= 3 ? 0.45 : e.phase === 2 ? 0.65 : 1) *
           (0.7 + w.rng.next() * 0.6) *
+          (rule(e, 'tempo') ? 0.8 : 1) *
           (w.run.casual ? 1.4 : 1)
       }
       break

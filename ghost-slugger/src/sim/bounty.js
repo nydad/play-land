@@ -384,5 +384,6 @@ export function bountyDeath(w, e) {
   dropCard(w, e.x, e.y)
   if (w.rng.chance(0.2)) w.drop(e.x, e.y, 'toad')
   w.run.tick('bounty', 'bounty')
-  if (w.foe === e) w.foe = null
+  // the gold '?' has two: the bar goes over to the one still standing
+  if (w.foe === e) w.foe = w.enemies.find((o) => o.bounty && !o.dead && o !== e) || null
 }

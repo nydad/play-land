@@ -2,9 +2,9 @@
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas } from '../core/util.js'
 import { Menu, panel, para, hints, btn, title, HI_TITLE, RANKS, hiStage, hiChar, C } from '../view/ui.js'
-import { UPGRADES } from '../data/upgrades.js'
+import { UPGRADES, canBuy } from '../data/upgrades.js'
 import { defaults, register } from '../save.js'
-import { FEATS, earnedIds, bestTitle, unlockName } from '../data/feats.js'
+import { FEATS, earnedIds, bestTitle, unlockName, scoutNext } from '../data/feats.js'
 import { PALETTES, paletteOf, colorCost } from '../data/palettes.js'
 import { CHARACTERS } from '../data/characters.js'
 import * as flow from './flow.js'
@@ -35,12 +35,23 @@ export class Dojo {
       right: () => this.step(id, 1),
       action: () => this.buyColor(game, id),
     }))
+    // a level the GATEs have not reached shows the GATE it waits for, greyed out
     this.menu = new Menu(
       UPGRADES.map((u) => ({
         label: u.en,
         value: () => {
           const lv = s.dojo[u.id] || 0
-          return lv >= u.max ? 'MAX' : u.cost[lv] + ' MERIT'
+          const ok = canBuy(s, u)
+          if (ok === 'max') return 'MAX'
+          if (ok !== true) return 'GATE ' + ok
+          if (u.id === 'scout' && !scoutNext(s.feats, s.scout)) return 'ALL OPEN'
+          return u.cost[lv] + ' MERIT'
+        },
+        get disabled() {
+          const ok = canBuy(s, u)
+          return (
+            (ok !== true && ok !== 'max') || (u.id === 'scout' && ok === true && !scoutNext(s.feats, s.scout))
+          )
         },
         sub: '',
         action: () => this.buy(game, u),
@@ -79,20 +90,32 @@ export class Dojo {
   buy(game, u) {
     const s = game.save
     const lv = s.dojo[u.id] || 0
-    if (lv >= u.max) return game.sfx('deny')
+    if (canBuy(s, u) !== true) return game.sfx('deny')
+    const scout = u.id === 'scout' && scoutNext(s.feats, s.scout)
+    if (u.id === 'scout' && !scout) return game.sfx('deny')
     if (s.soul < u.cost[lv]) {
       this.msg = '공덕이 모자라다.'
       return game.sfx('deny')
     }
     s.soul -= u.cost[lv]
     s.dojo[u.id] = lv + 1
+    // SCOUT: the unlock joins the pools from the next run on (save.js registers the list)
+    if (scout) {
+      s.scout = [...(s.scout || []), scout[1]]
+      register(s)
+    }
     game.persist()
     game.sfx('power')
-    this.msg = u.en + ' LV ' + (lv + 1)
+    this.msg = scout ? unlockName(scout) + ' OPEN' : u.en + ' LV ' + (lv + 1)
   }
   update(game) {
     this.t += 1 / 60
+    const said = this.msg
     this.menu.update(game)
+    // the caption belongs to the row and colour it was said about: moving on clears it
+    const at = this.menu.i + '|' + Object.values(this.pick).join(',')
+    if (this.msg !== said) this.msgAt = at
+    else if (at !== this.msgAt) this.msg = null
   }
   draw(game) {
     const s = game.save
@@ -103,8 +126,8 @@ export class Dojo {
     title('DOJO')
     g.text(s.soul + ' MERIT', W / 2, 30, { f: 'l', c: C.cyan, align: 'center' })
     panel(30, 50, 250, 182)
-    // 16 rows: eight upgrades, a colour row per slugger and BACK inside the panel
-    this.menu.draw(36, 58, { f: 'm', lh: 16, w: 238 })
+    // 12 rows: nine upgrades, a colour row per slugger and BACK, inside the panel
+    this.menu.draw(36, 56, { f: 'm', lh: 15, w: 238 })
     const it = UPGRADES[this.menu.i]
     const paint = this.menu.items[this.menu.i]?.paint
     panel(292, 50, 158, 182, { title: it ? it.en : paint ? '2P COLOR' : '' })
@@ -120,9 +143,24 @@ export class Dojo {
     if (it) {
       const lv = s.dojo[it.id] || 0
       g.text(it.name, 302, 60, { f: 'l', c: C.cream })
+      const ok = canBuy(s, it)
+      const shut = ok !== true && ok !== 'max'
       for (let i = 0; i < it.max; i++) g.rect(302 + i * 14, 80, 10, 6, i < lv ? C.cyan : '#2a2048')
-      para(it.desc(Math.max(1, lv + (lv < it.max ? 1 : 0))), 302, 96, 140, { f: 'm', c: C.cream })
-      if (lv > 0) para('NOW: ' + it.desc(lv), 302, 130, 140, { f: 's', c: C.dim })
+      // the level the GATEs hold back: a red box and the GATE it waits for
+      if (shut) {
+        g.box(302 + lv * 14 - 1, 79, 12, 8, C.red)
+        g.text('GATE ' + ok, 306 + it.max * 14, 79, { f: 's', c: C.red })
+      }
+      para(it.desc(Math.max(1, lv + (lv < it.max ? 1 : 0))), 302, 96, 140, {
+        f: 'm',
+        c: shut ? C.dim : C.cream,
+      })
+      if (it.id === 'scout') {
+        const next = scoutNext(s.feats, s.scout)
+        if (next)
+          para('NEXT: ' + KIND[next[0]] + ' ' + unlockName(next), 302, 130, 140, { f: 's', c: C.cyan })
+        else if (lv < it.max) g.text('ALL OPEN', 302, 130, { f: 's', c: C.dim })
+      } else if (lv > 0) para('NOW: ' + it.desc(lv), 302, 130, 140, { f: 's', c: C.dim })
     }
     if (this.msg) g.text(this.msg, 371, 214, { f: 'm', c: C.gold, align: 'center' })
     const foot = paint
@@ -242,9 +280,17 @@ export class Records {
       ['CONTINUES', commas(s.totals.continues)],
       ['TITLE', bestTitle(s.feats) || '-'],
     ]
+    // the gold '?' stays unmentioned until it has been found once; then one line of hint
+    if (s.totals.secrets) rows.splice(rows.length - 1, 0, ['GOLD ?', s.totals.secrets])
+    const step = rows.length > 12 ? 14 : 15
     rows.forEach(([k, v], i) => {
-      g.text(k, 114, 60 + i * 15, { f: 'm', c: C.dim })
-      g.text(String(v), W - 114, 60 + i * 15, { f: 'm', c: C.cream, align: 'right' })
+      g.text(k, 114, 60 + i * step, { f: 'm', c: k === 'GOLD ?' ? C.gold : C.dim })
+      g.text(String(v), W - 114, 60 + i * step, { f: 'm', c: C.cream, align: 'right' })
+      if (k === 'GOLD ?')
+        g.text('빠르고 깨끗한 보스, 또는 FULL SET', 114 + g.measure(k, 'm') + 8, 62 + i * step, {
+          f: 's',
+          c: C.dim,
+        })
     })
   }
 }
@@ -411,7 +457,7 @@ export class HowTo {
       [b('c'), 'JUST DODGE', '맞기 직전에 피하면 시간이 느려지고 다음 타격은 CRIT.'],
       [b('c') + ' ▶ ' + b('a'), 'DODGE ATTACK', '피하는 도중에 누르면 곧바로 올려친다.'],
       [b('a') + ' ▶ SHOT', 'JUST HIT', '날아오는 탄은 배트로 되받아친다. 흰 테두리는 못 친다.'],
-      [b('d'), 'SPECIAL', '기력 1칸 = 백호. 기력이 없으면 돌려치기, 맞히면 HP -8.'],
+      [b('d'), 'SPECIAL', '기력 1칸. 잡고 쓰면 필살 던지기. 기력이 없으면 돌려치기, HP -8.'],
       [b('b'), 'JUMP', '땅을 타는 충격파는 넘는다. 공중 ' + b('a') + ' = 내려찍기.'],
       [
         '→ FOE',
@@ -435,6 +481,7 @@ export class HowTo {
   more(b) {
     const rows = [
       [b('a'), 'ITEM', '적도 탄도 없을 때 눌러 줍는다. 공·연탄은 쳐 날리고 맨홀은 굴린다.'],
+      ['↑↓+' + b('a'), 'ITEM', '들고 있으면 붙은 적이 있어도 쓴다. 폭죽은 1초 뒤 터지고, 소주는 불붙는다.'],
       [b('a') + ' ▶ PROP', 'STAGE', '화덕, 오락기, 북은 배트로 친다. 바닥의 빨간 표시는 피한다.'],
       ['ELITE', 'BOUNTY', '현상범이다. POISE를 깨거나 돌진을 JUST DODGE 하면 OPENING.'],
       ['HITS 5+', 'BANK', '콤보가 끊기면 HITS 아래 점수가 들어온다. 먼저 맞으면 없다.'],
@@ -442,11 +489,11 @@ export class HowTo {
       ['REWARD', 'CHARM', 'SLOT은 넷. 같은 SLOT이면 SWAP, 같은 부적이면 LV UP. MINOR는 쌓인다.'],
     ]
     rows.forEach(([k, name, d], i) => {
-      const y = 30 + i * 18
-      panel(14, y, W - 28, 17)
-      g.text(k, 22, y + 5, { f: 'm', c: C.cyan })
-      g.text(name, 96, y + 5, { f: 'm', c: C.gold })
-      g.text(d, 152, y + 6, { f: 's', c: C.cream })
+      const y = 30 + i * 16
+      panel(14, y, W - 28, 15)
+      g.text(k, 22, y + 3, { f: 'm', c: C.cyan })
+      g.text(name, 96, y + 3, { f: 'm', c: C.gold })
+      g.text(d, 152, y + 4, { f: 's', c: C.cream })
     })
     // what each slugger does differently
     const cols = [
@@ -457,6 +504,7 @@ export class HowTo {
           ['SLAM', 'POUND 대신 내려친다. 쓰러진 놈이 다시 뜬다.'],
           ['GIANT SWING', '잡고 앞+' + b('a') + '. 두 바퀴 돌려 주위를 쓸고 던진다.'],
           ['ARMOR', 'CHARGE 중엔 맞아도 안 밀린다. 연달아 맞으면 넘어진다.'],
+          ['백호 · TIGER SWING', 'SPECIAL은 백호. 잡고 ' + b('d') + '면 세 바퀴 돌려 던진다.'],
         ],
       ],
       [
@@ -467,18 +515,19 @@ export class HowTo {
           ['AIR × 2', '공중 ' + b('a') + '는 올려치기, 한 번 더 누르면 내려찍기.'],
           ['FLYING KNEE', '달리며 ' + b('a') + '. 줄을 뚫고 마지막 놈을 띄운다.'],
           ['DODGE', '맞힌 순간 DODGE로 끊고, DODGE 중에 또 DODGE.'],
+          ['WISP DASH · FUNGO', 'SPECIAL은 세 번 긋는다. 잡고 ' + b('d') + '면 띄워서 HOME RUN.'],
         ],
       ],
     ]
-    // every move line fits on one row at 206: 27 a move, so five rule rows fit above
+    // every move line fits on one row at 206: 21 a move, five moves under six rule rows
     cols.forEach(([name, col, list], c) => {
       const x = 14 + c * 230,
-        y = 129
-      panel(x, y, 222, 114, { title: name, titleColor: C.ink, line: col })
+        y = 131
+      panel(x, y, 222, 116, { title: name, titleColor: C.ink, line: col })
       list.forEach(([k, d], i) => {
-        const yy = y + 9 + i * 27
+        const yy = y + 8 + i * 21
         g.text(k, x + 8, yy, { f: 'm', c: C.gold })
-        para(d, x + 8, yy + 13, 206, { f: 's', c: C.cream, lh: 9 })
+        para(d, x + 8, yy + 12, 206, { f: 's', c: C.cream, lh: 9 })
       })
     })
   }

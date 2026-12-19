@@ -4,6 +4,7 @@
 // Fonts are regenerated first because their glyph set follows the text in src/.
 import { build } from 'esbuild'
 import fs from 'node:fs/promises'
+import fsSync from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
@@ -38,12 +39,22 @@ const images = [...LOGO, 'font_s', 'font_m', 'font_l', 'font_xl', 'sprites', ...
 // _hud 26 (the fight's top bar, sluggers) and _map 24 (the boss node on the route map)
 for (const e of Object.values(ENEMIES)) if (e.face) images.push(e.face, e.face + '_map')
 for (const c of Object.values(CHARACTERS)) images.push(c.face, c.face + '_hud')
+// a run in a 2P colour dyes the slugger's jacket in the ending stills through these layers
+// (scripts/keyart.mjs cuts them; over.js draws them with g.imageHue)
+const DYE = ['dawn_jk', 'dawn_city_jk']
+images.push(...DYE)
+// Key art (scripts/keyart.mjs): the title poster and the story and ending stills redrawn on a
+// hard pixel grid with a small palette, so they sit with the sprites. kx_<name> ships in place of
+// <name> wherever one exists. false ships the painted originals (they stay in assets/gen).
+const KEYART = true
+const kx = (name) => KEYART && fsSync.existsSync(`assets/gen/kx_${name}.png`)
 // the story stills are baked by scripts/story.mjs from assets/legacy; bake them if they are missing
 try {
   await Promise.all([...STORY_ATTRACT, ...STORY_LATE].map((n) => fs.access(`assets/gen/${n}.png`)))
 } catch {
   await import('./story.mjs')
 }
+if (KEYART && !fsSync.existsSync('assets/gen/kx_poster.png')) await import('./keyart.mjs')
 
 const js = (
   await build({
@@ -118,13 +129,17 @@ const hashed = {},
   inline = {}
 let bytes = 0
 // backgrounds go out as WebP (about half the bytes, no visible loss on painted plates);
-// sprites, fonts and the logo stay lossless PNG
+// sprites, fonts and the logo stay lossless PNG. Pixel key art goes out as lossless WebP: lossy
+// would smear its flat clusters, and lossless is smaller on them anyway.
 const sharp = (await import('sharp')).default
 for (const name of images) {
-  let buf = await fs.readFile(`assets/gen/${name}.png`)
+  const px = kx(name)
+  let buf = await fs.readFile(`assets/gen/${px ? 'kx_' + name : name}.png`)
   let ext = 'png'
   if (plates.has(name)) {
-    buf = await sharp(buf).webp({ quality: 85, effort: 6 }).toBuffer()
+    buf = await sharp(buf)
+      .webp(px ? { lossless: true, effort: 6 } : { quality: 85, effort: 6 })
+      .toBuffer()
     ext = 'webp'
   }
   bytes += buf.length

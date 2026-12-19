@@ -35,9 +35,10 @@ export function defaults() {
     oneCredit: 0,
     runs: 0,
     best: { combo: 0, stage: 0 },
-    totals: { kills: 0, homers: 0, perfects: 0, bosses: 0, continues: 0 },
+    totals: { kills: 0, homers: 0, perfects: 0, bosses: 0, continues: 0, secrets: 0 },
     feats: {}, // feat id -> when it was earned (ms)
     colors: {}, // 2P colours bought in DOJO: 'danbi.blue' -> 1 (data/palettes.js)
+    scout: [], // charm and treasure ids DOJO SCOUT opened before their feat (data/feats.js)
     color: {}, // the colour each slugger last wore: char -> swap id, none for the colour as drawn
     seenHelp: false,
     lastName: 'AAA',
@@ -65,6 +66,7 @@ function read() {
       feats: obj(s.feats),
       colors: obj(s.colors),
       color: obj(s.color),
+      scout: Array.isArray(s.scout) ? s.scout : [],
       hi: Array.isArray(s.hi) && s.hi.length ? s.hi : d.hi,
     }
   } catch {
@@ -73,7 +75,7 @@ function read() {
 }
 // the sim reads which pools are open from here (data/feats.js); a reset profile registers again
 export function register(save) {
-  setProfile(save.feats)
+  setProfile(save.feats, save.scout)
   return save
 }
 // feats earned in a run: Run.feat already marks the registered profile; this covers a save that

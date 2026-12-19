@@ -1,9 +1,10 @@
 // CONTINUE countdown, GAME OVER, hi-score initials and the dawn ending.
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas, fmtTime } from '../core/util.js'
-import { panel, hints, HI_TITLE, RANKS, C } from '../view/ui.js'
+import { panel, hints, btn, HI_TITLE, RANKS, C } from '../view/ui.js'
 import { addHi, rankOf } from '../save.js'
 import { CHARACTERS } from '../data/characters.js'
+import { paletteOf } from '../data/palettes.js'
 import { drawWorld } from '../view/world.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
@@ -25,19 +26,22 @@ export class Continue {
   update(game) {
     const inp = game.input
     this.t += 1 / 60
-    if (this.t > 0.5 && (inp.pressed.ok || inp.pressed.pause || inp.pointer)) {
+    // a credit goes in only on START/ATTACK or a tap: PAUSE (Esc, Enter's twin) never spends one
+    if (this.t > 0.5 && (inp.pressed.ok || inp.pressed.a || inp.pointer)) {
       game.sfx('coin')
       game.sfx('ready')
       this.fight.revive()
       game.save.totals.continues++
       return flow.resume(game, this.fight)
     }
-    // tapping attack/jump speeds the count down, like the real thing
+    // GIVE UP is held, not tapped, so a stray Esc never ends the run; a key already down when the
+    // screen came up (X is jump) does not count until it is pressed again
+    this.arm = inp.held.back && (this.arm || inp.pressed.back)
+    this.give = this.arm ? (this.give || 0) + 1 / 60 : Math.max(0, (this.give || 0) - 2 / 60)
+    if (this.give >= GIVE_UP) return flow.gameOver(game, this.run)
+    // tapping jump/dodge speeds the count down, like the real thing (not the GIVE UP key: X is jump too)
     this.clock =
-      (this.clock || 0) +
-      1 / 60 +
-      (inp.pressed.a || inp.pressed.b || inp.pressed.c ? 0.25 : 0) +
-      (inp.pressed.back ? 1 : 0)
+      (this.clock || 0) + 1 / 60 + ((inp.pressed.b || inp.pressed.c) && !inp.pressed.back ? 0.25 : 0)
     const n = 9 - Math.floor(this.clock)
     if (n !== this.n) {
       this.n = n
@@ -74,11 +78,37 @@ export class Continue {
       c: C.dim,
       align: 'center',
     })
-    hints(game, [
+    // what this coin costs on the way to the next GATE (flow.js finalize); MERIT reads the best
+    // credit, so it costs none of that
+    const gate = gateLine(this.run, game.save)
+    if (gate) g.text(gate[0], W / 2, 228, { f: 's', c: gate[1], align: 'center' })
+    const list = [
       ['ok', 'CONTINUE'],
-      ['back', 'GIVE UP'],
-    ])
+      ['back', 'HOLD TO GIVE UP'],
+    ]
+    hints(game, list)
+    // the hold fills a red bar under its label
+    if (this.give > 0) {
+      const lab = list.map(([b, l]) => btn(game, b) + ' ' + l)
+      const x0 = Math.round(W / 2 - g.measure(lab.join('   '), 's') / 2) + g.measure(lab[0] + '   ', 's')
+      const bw = g.measure(lab[1], 's')
+      g.rect(x0, H - 3, bw, 2, '#3a1020')
+      g.rect(x0, H - 3, Math.round(bw * Math.min(1, this.give / GIVE_UP)), 2, C.red)
+    }
   }
+}
+const GIVE_UP = 0.6 // seconds the GIVE UP key is held on CONTINUE
+
+// 'GATE 2  CONTINUE 1/2' while the next GATE can still open, 'GATE 2 CLOSES' on the coin that
+// shuts it, nothing once it is shut or already open
+export function gateLine(run, save) {
+  const next = run.gate + 1
+  if (run.daily || next > 10 || (save?.gateMax || 0) >= next) return null
+  const limit = run.gate >= 8 ? 0 : 2
+  const after = run.continues + 1
+  if (after <= limit)
+    return ['GATE ' + next + '  CONTINUE ' + after + '/' + limit, after < limit ? C.dim : C.gold]
+  return after === limit + 1 ? ['GATE ' + next + ' CLOSES', C.red] : null
 }
 
 export class GameOver {
@@ -232,6 +262,21 @@ export class NameEntry {
 // pixel a frame (three while ATTACK is held) and stops with the six faces in the middle; the
 // ending's last beats are timed from that stop.
 const E = { dawn: 240, words: 300, results: 600, roll: 900 }
+// The home-run shot on the S5 roof plate (720x405, drawn 1:1): the frames of the swing and the hit,
+// how far the view starts below the sky, the plate's x at the left edge, the moon (centre, radius)
+// and the ball's curve, all in plate pixels.
+const HOMER = {
+  launch: 18,
+  hit: 140,
+  oy: 110,
+  ox: 50,
+  moon: [263, 48, 49],
+  path: [
+    [80, 380],
+    [110, 110],
+    [263, 50],
+  ],
+}
 const HOLD = 180 // frames the stopped roll holds before THE END
 // One system all the way down: the role in dim English capitals, then the name as it is written,
 // then (small, cream) how it was made. PLAY LAND made everything, so it is named once; the art
@@ -293,7 +338,8 @@ export class Ending {
     const inp = game.input
     const E = this.E
     const f = ++this.f
-    if (f === 18) game.sfx('homerun')
+    if (f === HOMER.launch) game.sfx('homerun')
+    if (f === HOMER.hit) game.sfx('burst')
     // the alarm clock lights a digit at a time, then the bell
     if (f >= E.words && f <= E.words + 18 && (f - E.words) % 6 === 0) game.sfx('seg')
     if (f === E.words + 24) game.sfx('gong')
@@ -321,7 +367,11 @@ export class Ending {
     if (f < E.dawn) return this.drawHomer(game)
     // sunrise: Danbi's still has her on the roof with the tiger; Taejin's is the same dawn with him
     // on the ridge of that roof, baked into the painting (art.mjs dawn_city), not a sprite on top
-    g.plate(run.char === 'danbi' ? 'dawn' : 'dawn_city', 0, 0)
+    const still = run.char === 'danbi' ? 'dawn' : 'dawn_city'
+    g.plate(still, 0, 0)
+    // a run in a 2P colour wears it here too: the still's jacket layer (keyart.mjs), dyed
+    const pal = paletteOf(run.char, run.color)
+    if (pal) g.imageHue(still + '_jk', 0, 0, pal)
     // the white of the last swing burns off into the morning
     if (f < E.dawn + 40) {
       g.alpha(1 - (f - E.dawn) / 40)
@@ -368,34 +418,97 @@ export class Ending {
     }
     if (f > E.next) hints(game, [['ok', 'NEXT']])
   }
-  // the last swing: the ball into the red moon, letterboxed, one white frame on the hit
+  // The last swing, the same shot for either slugger and no one in it: the ball over the skyline
+  // (the S5 roof's night, at the fight's own pixel size) into the red moon, letterboxed. The view
+  // tilts up after the ball; the moon breaks white on the hit and its red drains off. One white
+  // frame on the swing.
   drawHomer(game) {
     const f = this.f
     const E = this.E
-    const name = this.run.char === 'danbi' ? 'story_homer' : 'story_moon'
-    const im = g.img[name]
     const top = 30,
       win = H - 60
-    if (im) {
-      // Danbi: the full panel, panned down to her; Taejin: a 1:1 column of the moon breaking,
-      // tilting up from the city a pixel a frame to the ball
-      const range = Math.max(0, im.height - win)
-      const tilt = im.width < W
-      const y = tilt
-        ? top - range + Math.min(range, f + Math.max(0, range - E.dawn))
-        : top - range + Math.floor((range * f) / E.dawn)
-      const x = Math.round((W - im.width) / 2)
-      g.ctx.save()
-      g.ctx.beginPath()
-      g.ctx.rect(0, top, W, win)
-      g.ctx.clip()
-      g.image(name, x, y)
-      g.ctx.restore()
-      if (tilt) {
-        g.rect(x - 2, top, 1, win, '#6a1020')
-        g.rect(x + im.width + 1, top, 1, win, '#6a1020')
+    const ease = (t) => 1 - (1 - t) ** 2
+    const t = Math.min(1, Math.max(0, (f - HOMER.launch) / (HOMER.hit - HOMER.launch)))
+    // plate rows shown: from the roof's edge up to the sky as the ball climbs
+    const oy = Math.round(HOMER.oy * (1 - (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2)))
+    const sx = (x) => Math.round(x - HOMER.ox),
+      sy = (y) => Math.round(top + y - oy)
+    g.ctx.save()
+    g.ctx.beginPath()
+    g.ctx.rect(0, top, W, win)
+    g.ctx.clip()
+    g.image('roof', -HOMER.ox, top - oy)
+    // the red moon until the hit, draining back to the moon's own colour after it
+    const [mx, my, mr] = HOMER.moon
+    const red = f < HOMER.hit ? 1 : Math.max(0, 1 - (f - HOMER.hit) / 50)
+    if (red > 0) {
+      // the moon's own light and texture, turned red
+      g.ctx.globalCompositeOperation = 'color'
+      g.alpha(red)
+      g.ellipse(sx(mx), sy(my), mr, mr, '#ff2a3a')
+      g.ctx.globalCompositeOperation = 'source-over'
+      g.alpha(0.25 * red)
+      g.ring(sx(mx), sy(my), mr + 3, mr + 3, '#ff3a48', 2)
+      g.alpha(1)
+    }
+    // the ball and its tail: a fixed curve from below the roof into the moon, smaller as it goes
+    const at = (k) => {
+      const u = ease(Math.min(1, Math.max(0, k)))
+      const [[x0, y0], [x1, y1], [x2, y2]] = HOMER.path
+      const a = (1 - u) ** 2,
+        b = 2 * (1 - u) * u,
+        c = u * u
+      return [a * x0 + b * x1 + c * x2, a * y0 + b * y1 + c * y2, u]
+    }
+    if (f >= HOMER.launch && f < HOMER.hit) {
+      // the tail: one unbroken streak through where the ball was, white at the ball, red at the end
+      const span = HOMER.hit - HOMER.launch
+      const N = 24
+      const pts = []
+      for (let i = 0; i <= N && f - i * 0.8 >= HOMER.launch; i++)
+        pts.push(at((f - i * 0.8 - HOMER.launch) / span))
+      for (let i = pts.length - 1; i >= 1; i--) {
+        const [x0, y0, u] = pts[i],
+          [x1, y1] = pts[i - 1]
+        const k = i / N
+        const th = Math.max(1, Math.round((1 + 7 * (1 - u)) * (1 - k)))
+        const c = k < 0.12 ? '#ffffff' : k < 0.3 ? '#ffe14d' : k < 0.55 ? '#ff8a3d' : '#ff3a48'
+        g.line(sx(x0) - th / 2, sy(y0) - th / 2, sx(x1) - th / 2, sy(y1) - th / 2, c, th)
+      }
+      const [x, y, u] = at(t)
+      const br = Math.max(1, Math.round(1 + 6 * (1 - u)))
+      g.ellipse(sx(x), sy(y), br + 1, br + 1, C.ink)
+      g.ellipse(sx(x), sy(y), br, br, '#fff6e0')
+      if (br >= 3) {
+        g.rect(sx(x) - br + 1, sy(y) - 1, 1, 3, '#e8343f')
+        g.rect(sx(x) + br - 2, sy(y) - 1, 1, 3, '#e8343f')
       }
     }
+    // the hit: the moon flashes white, two rings run out from it and a few shards fly
+    if (f >= HOMER.hit && f < HOMER.hit + 48) {
+      const k = (f - HOMER.hit) / 48
+      if (f < HOMER.hit + 6) {
+        g.alpha(0.9 - (f - HOMER.hit) * 0.12)
+        g.ellipse(sx(mx), sy(my), mr, mr, '#ffffff')
+        g.alpha(1)
+      }
+      g.alpha(1 - k)
+      g.ring(sx(mx), sy(my), mr + 6 + k * 70, mr + 6 + k * 70, '#fff6e0', 2)
+      g.ring(sx(mx), sy(my), mr + k * 40, mr + k * 40, '#ff8a3d', 1)
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + 0.3
+        const d = mr + 4 + k * (50 + (i % 3) * 22)
+        g.rect(
+          sx(mx + Math.cos(a) * d),
+          sy(my + Math.sin(a) * d * 0.9 + k * k * 30),
+          2,
+          2,
+          i % 2 ? '#ffe14d' : '#fff6e0'
+        )
+      }
+      g.alpha(1)
+    }
+    g.ctx.restore()
     if (f < 10) g.ditherFade(1 - f / 10)
     if (f === 18 || f === 19) {
       g.alpha(f === 19 ? 0.5 : 0.8)

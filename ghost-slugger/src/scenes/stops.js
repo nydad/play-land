@@ -8,6 +8,7 @@ import { STAGES } from '../data/stages.js'
 import { EVENTS, eventById } from '../data/events.js'
 import { ShellGame, ClawGame } from './alley.js'
 import { CHARACTERS } from '../data/characters.js'
+import { paletteOf } from '../data/palettes.js'
 import { coin } from '../view/coin.js'
 import * as flow from './flow.js'
 
@@ -215,7 +216,8 @@ export class Rest {
     title('REST STOP', NODE.rest.color)
     canFire(186, 236, Math.floor(this.t * 6) % 3)
     const ch = CHARACTERS[run.char]
-    g.spr(ch.sheet + ':8', 128, 238)
+    // in the run's 2P colour, as in the fight
+    g.sprHue(ch.sheet + ':8', 128, 238, paletteOf(run.char, run.color))
     panel(252, 116, 214, 116)
     // the same footer as the other stops
     if (this.mode === 'choose') {
@@ -344,18 +346,22 @@ export class EventScene {
     backdrop(run, this.ev.plate, 0.72)
     wallet(run)
     title(this.ev.en, NODE.event.color)
-    panel(40, 44, W - 80, 54)
-    para(this.ev.text, 52, 56, W - 104, { f: 'm', c: C.cream, lh: 14 })
+    // the text and its choices sit in the middle of the screen, not on its top half; an event
+    // with a game in it keeps them up top, where the game's table goes under them
+    const games = this.ev.options.some((o) => o.play)
+    const dy = games ? 0 : Math.max(0, Math.round((206 - 84 - this.ev.options.length * 17) / 2))
+    panel(40, 44 + dy, W - 80, 54)
+    para(this.ev.text, 52, 56 + dy, W - 104, { f: 'm', c: C.cream, lh: 14 })
     if (this.play) this.play.draw(game)
     else if (!this.result) {
-      panel(40, 112, W - 80, 16 + this.ev.options.length * 17)
-      this.menu.draw(48, 120, { f: 'm', lh: 17, w: W - 96 })
+      panel(40, 112 + dy, W - 80, 16 + this.ev.options.length * 17)
+      this.menu.draw(48, 120 + dy, { f: 'm', lh: 17, w: W - 96 })
       hints(game, [['ok', 'CHOOSE']])
     } else {
       // wrapped whole, then typed in: a word never jumps a line as the line fills
       let n = Math.floor(this.t * 40)
       wrapCopy(this.result, 320, 'l').forEach((l, i) => {
-        if (n > 0) g.text(l.slice(0, n), W / 2 - 160, 128 + i * 16, { f: 'l', c: C.gold })
+        if (n > 0) g.text(l.slice(0, n), W / 2 - 160, 128 + dy + i * 16, { f: 'l', c: C.gold })
         n -= l.length + 1
       })
       if (this.t > 0.4) hints(game, [['ok', 'NEXT']])

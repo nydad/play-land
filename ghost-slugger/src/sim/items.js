@@ -1,9 +1,16 @@
 // Things on the floor you can use. A tap of ATTACK with nobody in reach and no shot coming picks
-// one up, or uses the one held; holding ATTACK is still a CHARGE (see player.js 'atk').
+// one up. One in hand goes on ATTACK unless a swing would land on someone right in front; with UP
+// or DOWN held, ATTACK uses it whoever is there (the way to use one in a crowd). Holding ATTACK is
+// still a CHARGE (see player.js 'atk').
 //   BASEBALL, BRIQUETTE: held; ATTACK tosses it up and bats it as a line drive (the ball goes
 //     through two, the briquette bursts into fire on the first thing it meets).
 //   MANHOLE: too heavy to carry; picking it up heaves it down the lane at once.
-// A briquette lying on the floor can also be batted where it lies.
+//   FIRECRACKER: lit and lobbed a long step ahead; a second later it goes off and floors everyone
+//     round it. Batted while it fizzes, it flies and goes off on the first thing it meets.
+//   SOJU: thrown; the bottle breaks on the first thing it meets, the floor included, and the
+//     spirit burns there as a strip of low blue flame for three seconds.
+// A briquette, or a lit firecracker, lying on the floor can also be batted where it lies.
+// Some ghosts carry one (data/enemies.js carry) and drop it when they fall (world.js kill).
 import { clamp, bodyW } from '../core/util.js'
 import { GRAV } from './world.js'
 import * as procs from './procs.js'
@@ -12,7 +19,11 @@ export const ITEMS = {
   ball: { en: 'BASEBALL', kr: '야구공', uses: 3 },
   coal: { en: 'BRIQUETTE', kr: '연탄', uses: 1 },
   manhole: { en: 'MANHOLE', kr: '맨홀 뚜껑', uses: 2, heavy: true },
+  cracker: { en: 'FIRECRACKER', kr: '폭죽', uses: 1, toss: true },
+  soju: { en: 'SOJU', kr: '소주병', uses: 2, toss: true },
 }
+export const CRACKER = { fuse: 1.0, r: 44, dmg: 30 }
+export const SOJU = { dmg: 12, dps: 10, life: 3, r: 30 }
 
 // toss-and-bat: wind-up while the ball is in the air, contact, follow-through
 export const FUNGO = {
@@ -28,6 +39,21 @@ export const FUNGO = {
   kind: 'item',
   fungo: true,
   smear: { a0: -0.5, a1: 0.6, r: 34, th: 5, z: 36 },
+}
+// no bat: crouch, and the firecracker or the bottle leaves her hand on the rise
+export const TOSS = {
+  pose: [8, 'T3', 'T3'],
+  start: 9,
+  active: 2,
+  rec: 12,
+  dmg: 0,
+  reach: 0,
+  back: 0,
+  depth: 0,
+  lunge: 0,
+  kind: 'item',
+  toss: true,
+  smear: { trail: -1 },
 }
 // lift overhead, heave
 export const HEAVE = {
@@ -77,11 +103,21 @@ function shotIncoming(w, p) {
   }
   return false
 }
+// a swing would land: someone inside the first swing's reach the way she faces (or turns to)
+function swingLands(w, p) {
+  const dir = p.inp.x || p.dir
+  for (const e of w.enemies) {
+    if (e.dead || e.ally || e.st === 'enter' || e.hidden || e.st === 'down') continue
+    const dx = (e.x - p.x) * dir
+    if (dx > -8 - bodyW(e) && dx < 44 + bodyW(e) && Math.abs(e.y - p.y) < 14 && (e.z || 0) < 66) return true
+  }
+  return false
+}
 export function underfoot(w, p) {
   let best = null,
     bd = 22 * w.b.pickReach
   for (const it of w.items) {
-    if (it.gone || it.fly || it.z > 2 || it.t < 0.3) continue
+    if (it.gone || it.fly || it.lit != null || it.z > 2 || it.t < 0.3) continue
     const d = Math.hypot(it.x - p.x, (it.y - p.y) * 2)
     if (d < bd && Math.abs(it.y - p.y) < 10) {
       bd = d
@@ -92,12 +128,15 @@ export function underfoot(w, p) {
 }
 // ATTACK in idle/walk: true if an item took the press
 export function tryItem(w, p, startAttack) {
-  // somebody close, or a shot to send back, gets the bat; the item waits for the next gap
-  if (foeInReach(w, p) || shotIncoming(w, p)) return false
   if (p.held) {
-    startAttack(w, p, 'fungo')
+    // UP or DOWN with ATTACK: the item, whoever is in front. Otherwise a swing that would land, or
+    // a shot to send back, gets the bat
+    if (!p.inp.y && (swingLands(w, p) || shotIncoming(w, p))) return false
+    startAttack(w, p, ITEMS[p.held.kind].toss ? 'toss' : 'fungo')
     return true
   }
+  // empty-handed: stooping for it waits until nobody is close
+  if (foeInReach(w, p) || shotIncoming(w, p)) return false
   const it = underfoot(w, p)
   if (!it) return false
   it.gone = true
@@ -118,9 +157,10 @@ export function tryItem(w, p, startAttack) {
   return true
 }
 
-// called on the contact frame of FUNGO / HEAVE
+// called on the contact frame of FUNGO / HEAVE / TOSS
 export function release(w, p, a) {
   const dir = p.dir
+  if (a.toss) return toss(w, p)
   if (a.heave) {
     w.items.push({
       kind: 'manhole',
@@ -166,6 +206,126 @@ export function release(w, p, a) {
   if (--h.uses <= 0) p.held = null
 }
 
+function toss(w, p) {
+  const h = p.held
+  if (!h) return
+  const dir = p.dir
+  if (h.kind === 'cracker') {
+    // lit as it leaves her hand; it lands a long step ahead and fizzes, or at her feet with
+    // someone at her elbow (she is never hurt by her own)
+    const vx = dir * (swingLands(w, p) ? 60 : 170)
+    const it = dropItem(w, p.x + dir * 14, p.y, 'cracker', { z: 26, vz: 190, vx, uses: 0 })
+    it.lit = CRACKER.fuse
+    w.sfx('fuse')
+  } else {
+    // the bottle goes end over end, about two body lengths
+    w.items.push({
+      kind: h.kind,
+      x: p.x + dir * 16,
+      y: p.y,
+      z: 34,
+      vz: 120,
+      vx: dir * 300,
+      t: 0,
+      uses: 0,
+      fly: { hits: new Set(), dist: 0, spin: 0 },
+    })
+    w.sfx('swing')
+  }
+  w.kick(dir, 2, 5)
+  if (--h.uses <= 0) p.held = null
+}
+// the firecracker goes off: everyone round it is floored (a boss only flinches)
+export function crackerBlast(w, x, y) {
+  for (const e of w.enemies) {
+    if (e.dead || e.ally || e.st === 'enter' || e.hidden) continue
+    if (
+      Math.abs(e.x - x) < CRACKER.r + bodyW(e) &&
+      Math.abs(e.y - y) < CRACKER.r * 0.45 + 6 &&
+      (e.z || 0) < 60
+    ) {
+      w.hit(e, {
+        dmg: CRACKER.dmg,
+        kind: 'item',
+        proc: true,
+        juice: true,
+        combo: true,
+        dir: Math.sign(e.x - x) || 1,
+        launch: e.def.boss ? null : [170, 260],
+        hs: 6,
+        breaks: true,
+        spark: '#ffcf3f',
+      })
+    }
+  }
+  w.addFx({ type: 'burst', x, y, z: 10, r: CRACKER.r * 0.8, life: 0.3, color: '#fff6e0' })
+  w.addFx({ type: 'ring', x, y, z: 0, life: 0.3, color: '#ffcf3f', r: CRACKER.r, flat: true })
+  // sparks every way, then red paper raining down
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + w.fxr.range(-0.3, 0.3)
+    w.addFx({
+      type: 'spark',
+      x: x + Math.cos(a) * 18,
+      y,
+      z: 18 + Math.sin(a) * 14,
+      life: 0.22,
+      color: i % 2 ? '#ffcf3f' : '#ff4a5a',
+      size: 9,
+      dir: Math.cos(a) < 0 ? -1 : 1,
+    })
+  }
+  for (let i = 0; i < 12; i++)
+    w.addFx({
+      type: 'chip',
+      x,
+      y,
+      z: 14,
+      vx: w.fxr.range(-120, 120),
+      vy: w.fxr.range(-170, -60),
+      grav: 380,
+      life: 0.8,
+      color: i % 3 ? '#e8343f' : '#ffcf3f',
+    })
+  w.kick(1, 6, 9)
+  w.shake = Math.max(w.shake, 6)
+  w.hitstop = Math.max(w.hitstop, 5)
+  w.sfx('bang')
+}
+// the bottle breaks: glass, and a strip of low blue flame where the spirit landed
+export function shatter(w, it, x, y) {
+  it.gone = true
+  x = clamp(x, w.left + 8, w.right - 8)
+  y = clamp(y, w.floor[0], w.floor[1])
+  w.hazards.push({
+    owner: 'p',
+    kind: 'flame',
+    x,
+    y,
+    r: SOJU.r,
+    dps: SOJU.dps,
+    life: SOJU.life,
+    t: 0,
+    tick: 0,
+    color: '#4ab8ff',
+    licks: 8,
+  })
+  for (let i = 0; i < 9; i++)
+    w.addFx({
+      type: 'chip',
+      x,
+      y,
+      z: Math.max(6, it.z),
+      vx: w.fxr.range(-100, 100),
+      vy: w.fxr.range(-140, -40),
+      grav: 420,
+      life: 0.5,
+      color: i % 3 ? '#5fc88a' : '#e8fff0',
+    })
+  w.hitstop = Math.max(w.hitstop, 3)
+  w.shake = Math.max(w.shake, 3)
+  w.sfx('glass')
+  w.sfx('fire')
+}
 // an item shot meets an enemy (from shots.js)
 export function shotHit(w, s, e) {
   const dir = Math.sign(s.vx) || 1
@@ -229,6 +389,28 @@ export function updateItems(w, dt) {
   for (const it of w.items) {
     if (it.gone) continue
     it.t += dt
+    // a lit firecracker: the fuse burns down wherever it is, in flight or on the floor
+    if (it.lit != null) {
+      it.lit -= dt
+      if (Math.floor(it.t * 30) % 3 === 0)
+        w.addFx({
+          type: 'chip',
+          x: it.x,
+          y: it.y,
+          z: it.z + 12,
+          vx: w.fxr.range(-40, 40),
+          vy: w.fxr.range(-60, -20),
+          grav: 200,
+          life: 0.2,
+          color: w.fxr.chance(0.5) ? '#ffcf3f' : '#ffffff',
+        })
+      if (Math.floor(it.t * 4) !== Math.floor((it.t - dt) * 4)) w.sfx('fuse')
+      if (it.lit <= 0) {
+        it.gone = true
+        crackerBlast(w, it.x, it.y)
+        continue
+      }
+    }
     if (it.fly) {
       flyStep(w, it, dt)
       continue
@@ -247,6 +429,7 @@ export function updateItems(w, dt) {
   }
 }
 function flyStep(w, it, dt) {
+  if (it.kind === 'soju') return bottleStep(w, it, dt)
   const f = it.fly
   const dir = Math.sign(it.vx) || 1
   it.x += it.vx * dt
@@ -262,6 +445,10 @@ function flyStep(w, it, dt) {
       if (it.kind === 'coal') {
         it.gone = true
         return burst(w, it.x, it.y, dir)
+      }
+      if (it.kind === 'cracker') {
+        it.gone = true
+        return crackerBlast(w, it.x, it.y)
       }
       // the manhole cuts the legs out from everyone in its lane
       w.hit(e, {
@@ -287,6 +474,10 @@ function flyStep(w, it, dt) {
     if (it.kind === 'coal') {
       it.gone = true
       return burst(w, clamp(it.x, w.left, w.right), it.y, dir)
+    }
+    if (it.kind === 'cracker') {
+      it.gone = true
+      return crackerBlast(w, clamp(it.x, w.left, w.right), it.y)
     }
     // the manhole clangs down where it stops, ready for one more heave, or cracks
     it.fly = null
@@ -314,10 +505,43 @@ function flyStep(w, it, dt) {
     }
   }
 }
-// a bat swing over a briquette on the floor drives it like a ball
+// a thrown bottle on its arc: it breaks on the first ghost it meets, or on the floor
+function bottleStep(w, it, dt) {
+  const dir = Math.sign(it.vx) || 1
+  it.x += it.vx * dt
+  it.fly.spin += dt * 24
+  it.vz -= GRAV * dt
+  it.z += it.vz * dt
+  for (const e of w.enemies) {
+    if (e.dead || e.ally || e.st === 'enter' || e.hidden) continue
+    const ez = e.z || 0
+    if (
+      Math.abs(e.x - it.x) < bodyW(e) + 6 &&
+      Math.abs(e.y - it.y) < 12 &&
+      it.z >= ez - 4 &&
+      it.z <= ez + e.def.h * (e.scale || 1)
+    ) {
+      w.hit(e, {
+        dmg: SOJU.dmg,
+        kind: 'item',
+        proc: true,
+        juice: true,
+        combo: true,
+        dir,
+        launch: e.def.boss ? null : [100, 150],
+        hs: 5,
+        spark: '#e8fff0',
+      })
+      return shatter(w, it, e.x, it.y)
+    }
+  }
+  if (it.z <= 0 || it.x < w.left || it.x > w.right) shatter(w, it, it.x, it.y)
+}
+// a bat swing over a briquette (or a lit firecracker) on the floor drives it like a ball
 export function batItems(w, p, x0, x1, a) {
   for (const it of w.items) {
-    if (it.gone || it.fly || it.kind !== 'coal' || it.z > 4) continue
+    if (it.gone || it.fly || it.z > 4) continue
+    if (it.kind !== 'coal' && !(it.kind === 'cracker' && it.lit != null)) continue
     if (it.x > x0 - 6 && it.x < x1 + 6 && Math.abs(it.y - p.y) < a.depth + 4) {
       it.fly = { hits: new Set(), dist: 0, spin: 0 }
       it.vx = p.dir * (a.kind === 'charge' || a.fin ? 480 : 380)

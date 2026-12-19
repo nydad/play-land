@@ -19,6 +19,16 @@ import { computeBuild } from '../src/sim/build.js'
 import { featById } from '../src/data/feats.js'
 import { PALETTES, paletteOf, owned, colorCost, COLOR_COST } from '../src/data/palettes.js'
 import { relicPixels, hasRelicArt } from '../src/view/relicart.js'
+import { UPGRADES, upgradeById, canBuy, gateFor } from '../src/data/upgrades.js'
+import { scoutNext, SCOUT } from '../src/data/feats.js'
+import { bankOver } from '../src/sim/arcade.js'
+import { procScale, onHit, onDodgeEnd } from '../src/sim/procs.js'
+import { spawnEnemy } from '../src/sim/enemy.js'
+import { LASTCAR } from '../src/sim/mods.js'
+import { VW } from '../src/core/util.js'
+import { RULES, rulesFor } from '../src/sim/boss.js'
+import { relicById } from '../src/data/relics.js'
+import { WEAK_MUL } from '../src/sim/procs.js'
 
 const idle = blankFrame()
 const stepN = (w, n, inp = () => idle) => {
@@ -109,11 +119,11 @@ test('every charm and relic folds into the build without errors', () => {
 test('arcade: extends at score thresholds, continue resets score', () => {
   const run = new Run({ seed: 1 })
   const lives = run.lives
-  run.addScore(149999)
+  run.addScore(99999)
   assert.equal(run.lives, lives)
   run.addScore(2)
   assert.equal(run.lives, lives + 1)
-  run.addScore(350000)
+  run.addScore(500000)
   assert.equal(run.lives, lives + 2)
   run.addScore(999998)
   assert.equal(run.lives, lives + 2)
@@ -128,8 +138,8 @@ test('arcade: extends at score thresholds, continue resets score', () => {
 test('arcade: the GATE bonus raises SCORE but not EXTENDs; DOJO EXTRA LIFE is the first credit only', () => {
   const run = new Run({ seed: 1, gate: 5, meta: { life: 1 } })
   assert.equal(run.lives, 2)
-  run.addScore(140000) // 210,000 on the table at GATE 5
-  assert.equal(run.score, 210000)
+  run.addScore(90000) // 135,000 on the table at GATE 5
+  assert.equal(run.score, 135000)
   assert.equal(run.lives, 2)
   run.continueRun()
   assert.equal(run.lives, 1)
@@ -405,7 +415,10 @@ test('room modifiers: on some FIGHT nodes from STAGE 2, never twice in a stage, 
 test('scoring: the combo bank grows and caps, rooms get a rank', () => {
   assert.equal(comboBank(4), 0)
   assert.equal(comboBank(10), 400)
-  assert.equal(comboBank(500), 20000)
+  assert.equal(comboBank(70), 19600)
+  // past the cap each hit adds 400 (for SCORE only, see the bank test below)
+  assert.equal(comboBank(71), 20400)
+  assert.equal(comboBank(500), 20000 + 430 * 400)
   const run = new Run({ seed: 2 })
   run.newStage()
   const room = run.makeRoom(run.map.nodes.find((n) => n.kind === 'fight'))
@@ -563,4 +576,423 @@ test('the later treasures: each moves its stats, and each has a drawn icon at bo
     }
   }
   assert.ok(RELICS.length >= 22)
+})
+
+test('DOJO: levels wait for the GATEs, levels bought before stay, SCOUT opens one locked entry', () => {
+  const vit = upgradeById.vit
+  const save = { dojo: {}, gateMax: 0 }
+  // every LV 1 is there at GATE 0 but EXTRA LIFE
+  for (const u of UPGRADES) assert.equal(gateFor(u, 0) === 0, u.id !== 'life', u.id)
+  assert.equal(canBuy(save, vit), true)
+  save.dojo.vit = 1
+  assert.equal(canBuy(save, vit), 1)
+  save.gateMax = 1
+  assert.equal(canBuy(save, vit), true)
+  save.dojo.vit = 2
+  assert.equal(canBuy(save, vit), 3)
+  save.gateMax = 3
+  assert.equal(canBuy(save, vit), true)
+  assert.equal(canBuy({ dojo: {}, gateMax: 1 }, upgradeById.life), 2)
+  assert.equal(canBuy({ dojo: {}, gateMax: 2 }, upgradeById.life), true)
+  // a save from before the gates: LV 3 at GATE 0 stays bought and still works in a run
+  const old = { dojo: { vit: 3, power: 3 }, gateMax: 0 }
+  assert.equal(canBuy(old, vit), 'max')
+  assert.equal(canBuy(old, upgradeById.spirit), true)
+  assert.equal(new Run({ seed: 1, meta: old.dojo }).build.maxHp, new Run({ seed: 1 }).build.maxHp + 18)
+  // SCOUT: the first style feat's unlock still locked, in order, and out of the pools once scouted
+  assert.deepEqual(scoutNext({}, []), featById[SCOUT[0]].unlock)
+  assert.deepEqual(scoutNext({ [SCOUT[0]]: 1 }, []), featById[SCOUT[1]].unlock)
+  const id = featById[SCOUT[0]].unlock[1]
+  assert.ok(lockedIds({}, []).includes(id))
+  assert.ok(!lockedIds({}, [id]).includes(id))
+  assert.equal(scoutNext(Object.fromEntries(SCOUT.map((f) => [f, 1])), []), null)
+})
+
+test('a save from before the DOJO gates and SCOUT loads with its levels and nothing scouted', async () => {
+  const keep = [profile.feats, profile.scout]
+  const mem = {
+    'ghost-slugger.v3': JSON.stringify({ soul: 300, dojo: { vit: 3, life: 1 }, gateMax: 0, feats: {} }),
+  }
+  globalThis.localStorage = {
+    getItem: (k) => mem[k] ?? null,
+    setItem: (k, v) => (mem[k] = String(v)),
+    removeItem: (k) => delete mem[k],
+  }
+  const { load } = await import('../src/save.js?scout')
+  const s = load()
+  assert.deepEqual(s.dojo, { vit: 3, life: 1 })
+  assert.deepEqual(s.scout, [])
+  assert.deepEqual(profile.scout, [])
+  setProfile(...keep)
+})
+
+test('the bank past 20,000 goes to SCORE only: no EXTEND rides on it', () => {
+  const run = new Run({ seed: 1 })
+  const w = new World(run, run.makeRoom(run.map.nodes.find((n) => n.kind === 'fight')))
+  w.combo = 120
+  const n = Math.round(comboBank(120) * w.b.scoreMul)
+  const over = Math.round(bankOver(120) * w.b.scoreMul)
+  assert.ok(over > 0)
+  const [s0, e0] = [run.score, run.extScore]
+  w.endCombo()
+  assert.equal(run.score - s0, n)
+  assert.equal(run.extScore - e0, n - over)
+  run.addScore(5000, { ext: false })
+  assert.equal(run.extScore - e0, n - over)
+})
+
+test('proc damage grows with the STAGE; cooldowns stay as printed', () => {
+  const drop = (stage) => {
+    const run = new Run({ seed: 3 })
+    run.stage = stage
+    run.newStage()
+    run.take({ type: 'charm', id: 'thunder_swing', r: 1 })
+    run.take({ type: 'charm', id: 'iron_dodge', r: 1 })
+    const w = new World(run, run.makeRoom(run.map.nodes.find((n) => n.kind === 'fight')))
+    const e = spawnEnemy(w, 'talgwi', w.player.x + 40, w.player.y, {})
+    e.st = 'move'
+    e.hp = e.maxHp = 99999
+    w.enemies.push(e)
+    onHit(w, e, { kind: 'bat', fin: true })
+    w.player.ironCd = 0
+    onDodgeEnd(w)
+    return { dmg: 99999 - e.hp, cd: w.player.ironCd, scale: procScale(w) }
+  }
+  const [a, b] = [drop(0), drop(5)]
+  // the square root of the enemy HP curve: x1 at STAGE 1, x1.84 at STAGE 6 (HP x3.4)
+  assert.equal(a.scale, 1)
+  assert.ok(Math.abs(b.scale - Math.sqrt(3.4)) < 0.01)
+  assert.ok(a.dmg > 0)
+  assert.ok(Math.abs(b.dmg / a.dmg - b.scale) < 0.1, b.dmg + ' vs ' + a.dmg)
+  assert.equal(a.cd, b.cd)
+})
+
+test('MERIT reads the best credit, so a CONTINUE costs none of it', () => {
+  const run = new Run({ seed: 1 })
+  run.addScore(400000)
+  const before = run.soulEarned(false)
+  run.continueRun()
+  run.addScore(10000)
+  assert.ok(run.soulEarned(false) >= before)
+})
+
+test('counted feats print their n', () => {
+  const words = { 2: '두', 3: '셋', 5: '다섯' }
+  for (const f of FEATS)
+    if (f.n) assert.ok(f.kr.includes(f.n.toLocaleString('en-US')) || f.kr.includes(words[f.n]), f.id)
+})
+
+test('LAST CAR: on every STAGE 3 map only, rolls to the last car, never leaves her off screen', () => {
+  for (let seed = 1; seed < 30; seed++) {
+    const run = new Run({ seed })
+    for (let st = 0; st < 6; st++) {
+      const n = makeMap(run, st).nodes.filter((k) => k.mod === 'lastcar').length
+      assert.equal(n, st === 2 ? 1 : 0)
+    }
+  }
+  // an expert clears it at the far end; standing still, she is pushed along and stays in view
+  for (const [seed, bot] of [
+    [2, new Bot('expert', 2)],
+    [5, null],
+  ]) {
+    const run = new Run({ seed })
+    run.stage = 2
+    run.newStage()
+    const room = run.makeRoom(run.map.nodes.find((k) => k.mod === 'lastcar'))
+    assert.equal(room.cars.length, LASTCAR.cars)
+    const w = new World(run, room)
+    let x0 = w.player.x
+    for (let f = 0; f < 60 * 100 && w.result !== 'clear'; f++) {
+      w.step(bot ? bot.frame(w) : idle)
+      w.sounds.length = 0
+      const p = w.player
+      assert.ok(p.x >= w.cam.x + 20 && p.x <= w.cam.x + VW - 20, 'in view at ' + f)
+      for (const e of w.enemies)
+        if (!e.dead && e.st !== 'enter') assert.ok(e.x >= w.cam.x && e.x <= w.cam.x + VW, e.type + ' in view')
+      if (p.st === 'dead' && p.t > 1.2) w.respawn()
+      x0 = Math.max(x0, p.x)
+    }
+    if (bot) {
+      assert.equal(w.result, 'clear')
+      assert.equal(w.strip.x, w.strip.end)
+    } else assert.ok(w.strip.x > 200 && x0 > 200, 'pushed along')
+  }
+})
+
+// ---- run variety: area hazards, boss rules and weaknesses, boss treasures, the gold '?' ----
+test('area hazards: the stage its own about half the time, an earlier one from STAGE 3, never in boss or BONUS rooms', () => {
+  for (let st = 0; st < 6; st++) {
+    const run = new Run({ seed: 40 + st })
+    run.stage = st
+    let own = 0,
+      early = 0,
+      n = 0
+    for (let k = 0; k < 40; k++) {
+      run.seed = 1000 + k * 7919
+      run.newStage()
+      for (const node of run.map.nodes) {
+        const room = run.makeRoom(node)
+        if (node.kind === 'boss' || node.kind === 'bonus') {
+          assert.ok(!room.gims, node.kind + ' rolls none')
+          continue
+        }
+        assert.equal(room.gims.length, room.plates?.length || 1)
+        assert.deepEqual(run.makeRoom(node).gims, room.gims, 'the same room rolls the same')
+        for (const g of room.gims) {
+          n++
+          if (g === STAGES[st].gimmick) own++
+          else if (g) {
+            early++
+            assert.ok(
+              STAGES.slice(0, st).some((s) => s.gimmick === g),
+              g + ' is an earlier stage'
+            )
+          }
+        }
+      }
+    }
+    assert.ok(own / n > 0.47 && own / n < 0.63, `STAGE ${st + 1} own ${own}/${n}`)
+    if (st < 2) assert.equal(early, 0)
+    else assert.ok(early / n > 0.13 && early / n < 0.27, `STAGE ${st + 1} earlier ${early}/${n}`)
+  }
+  // the world sets up what the area rolled, and the next area sets up its own
+  const run = new Run({ seed: 2 })
+  run.stage = 4
+  run.newStage()
+  const room = run.makeRoom(run.map.nodes.find((n) => n.kind === 'fight'))
+  room.gims = ['drum', null]
+  const w = new World(run, room)
+  assert.equal(w.gim.kind, 'drum')
+  assert.ok(w.props.some((k) => k.kind === 'buk'))
+  w.area = 1
+  w.props = []
+  w.setupProps()
+  assert.equal(w.gim, null)
+})
+
+test('boss rules: two or three per boss, named, one on each boss node; every boss beats with every rule', () => {
+  for (let st = 0; st < 6; st++) {
+    const run0 = new Run({ seed: 70 + st })
+    run0.stage = st
+    run0.newStage()
+    const type = STAGES[st].boss
+    const rules = rulesFor(type)
+    assert.ok(rules.length >= 2 && rules.length <= 3, type)
+    assert.ok(rules.includes(run0.map.nodes.find((n) => n.kind === 'boss').rule))
+    for (const id of rules) {
+      assert.ok(RULES[id]?.en && RULES[id]?.kr, id)
+      const run = new Run({ seed: 11 + st })
+      for (const c of ['iron_bat', 'thunder_swing', 'wind_dodge', 'iron_special'].slice(
+        0,
+        Math.ceil(st / 1.5)
+      ))
+        run.take({ type: 'charm', id: c, r: 1 })
+      const room = bossRoom(run, st)
+      room.rule = id
+      const r = playRoom(run, room, new Bot('expert', st + 1), { maxSeconds: 400 })
+      assert.ok(r.cleared, `${type} with ${id}: STUCK`)
+    }
+  }
+})
+
+test('boss rules bend the move they name', () => {
+  const boss = (st, rule) => {
+    const run = new Run({ seed: 5 })
+    const room = bossRoom(run, st)
+    room.rule = rule
+    const w = new World(run, room)
+    stepN(w, 60 * 3)
+    return w.boss
+  }
+  assert.ok(Math.abs(boss(0, 'hide').poiseMax - boss(0, null).poiseMax * 1.3) < 1e-6)
+  const fed = boss(4, 'fed')
+  assert.equal(fed.grow, 1)
+  assert.ok(fed.scale > 1)
+  // SHORT FUSE: RAGE at 70%, not 50%; MUSTER: a first call at 75%, before RAGE
+  const world = (st, rule) => {
+    const run = new Run({ seed: 5 })
+    const room = bossRoom(run, st)
+    room.rule = rule
+    const w = new World(run, room)
+    stepN(w, 60 * 3)
+    return w
+  }
+  for (const [rule, phase] of [
+    ['fuse', 2],
+    [null, 1],
+  ]) {
+    const w = world(2, rule)
+    w.boss.hp = w.boss.max * 0.65
+    stepN(w, 2)
+    assert.equal(w.boss.phase, phase, 'SHORT FUSE ' + rule)
+  }
+  for (const [rule, n] of [
+    ['muster', 1],
+    [null, 0],
+  ]) {
+    const w = world(0, rule)
+    w.boss.hp = w.boss.max * 0.7
+    stepN(w, 60 * 12)
+    assert.equal(w.boss.phase, 1)
+    assert.equal(w.boss.summons, n, 'MUSTER ' + rule)
+  }
+})
+
+test('a boss takes 30% more from its weak school; BULGASARI spits scrap while it burns', () => {
+  const run = new Run({ seed: 3 })
+  const room = bossRoom(run, 0)
+  room.rule = null
+  const w = new World(run, room)
+  stepN(w, 60 * 4)
+  const b = w.boss
+  assert.equal(b.weak, STAGES[0].weak)
+  const take = (info) => {
+    b.st = 'move'
+    b.inv = 0
+    b.hidden = false
+    const hp = b.hp
+    w.hit(b, { dmg: 20, kind: 'proc', proc: true, ...info })
+    return hp - b.hp
+  }
+  assert.equal(take({ school: b.weak }), Math.round(20 * WEAK_MUL))
+  assert.equal(take({ school: 'soul' }), 20)
+  assert.equal(take({ burnTick: true }), Math.round(20 * WEAK_MUL))
+  assert.ok(w.fx.some((f) => f.type === 'text' && f.text === 'WEAK'))
+  // the bulgasari: a landed scrap at its feet, and it chews; on fire it cannot keep it down
+  for (const fire of [true, false]) {
+    const r5 = new Run({ seed: 5 })
+    const rm = bossRoom(r5, 4)
+    rm.rule = null
+    const w5 = new World(r5, rm)
+    stepN(w5, 60 * 4)
+    const B = w5.boss
+    w5.hazards.push({ kind: 'scrap', x: B.x, y: B.y, life: 30, t: 0, drop: 0, landed: true, from: B })
+    B.st = 'mv'
+    B.mv = { id: 'eat', step: 0, t: 0, hit: false }
+    if (fire) {
+      B.burn = 3
+      B.burnDps = 4
+    }
+    let spat = false
+    for (let i = 0; i < 100; i++) {
+      w5.step(idle)
+      w5.sounds.length = 0
+      spat ||= w5.fx.some((f) => f.type === 'text' && f.text === 'SPAT')
+    }
+    assert.equal(B.grow, fire ? 0 : 1, 'burning ' + fire)
+    assert.equal(spat, fire)
+  }
+})
+
+test('BOSS TREASURES: one in each boss deal from STAGE 2 and nowhere else; each changes its rule in the sim', () => {
+  const run = new Run({ seed: 9 })
+  for (let i = 0; i < 20; i++)
+    assert.ok(!run.relicOffers(3, { boss: true }).some((c) => relicById[c.id].boss), 'not after STAGE 1')
+  run.stage = 1
+  for (let i = 0; i < 20; i++) {
+    const deal = run.relicOffers(3, { boss: true })
+    assert.equal(deal.length, 3)
+    assert.equal(deal.filter((c) => relicById[c.id].boss).length, 1)
+    assert.ok(!run.relicOffers(3).some((c) => relicById[c.id].boss))
+    assert.ok(!run.shopStock().some((c) => c.type === 'relic' && relicById[c.id].boss))
+  }
+  const boss = RELICS.filter((r) => r.boss)
+  assert.ok(boss.length >= 3 && boss.length <= 4)
+  const base = computeBuild(new Run({ seed: 1 }))
+  const withR = (ids) => {
+    const r = new Run({ seed: 1 })
+    r.relics = ids
+    return computeBuild(r)
+  }
+  // a rule taken away stays away: the MITT's SWEET SPOT and the CRANE's JUST DODGE do not bring it back
+  const cork = withR(['cork', 'mitt'])
+  assert.equal(cork.sweetWin, 0)
+  assert.ok(Math.abs(cork.chargeSpeed - withR(['mitt']).chargeSpeed * 2) < 1e-9)
+  const sandals = withR(['sandals', 'crane'])
+  assert.equal(sandals.perfectWin, 0)
+  assert.equal(sandals.dodges, base.dodges + 2)
+  assert.equal(withR(['blade']).healMul, base.healMul * 0.5)
+  // CORKED BAT: the HOME RUN swing is ready at half the hold
+  const held = (ids) => {
+    const r = new Run({ seed: 1 })
+    r.relics = ids
+    r.recompute()
+    const w = new World(r, { kind: 'fight', stage: 0, seed: 7, waves: [{ list: [] }] })
+    const p = w.player
+    Object.assign(p, { st: 'charge', t: 0, charge: 0, chargeLvl: 0 })
+    stepN(w, 27, () => ({ ...idle, a: true }))
+    return p.chargeLvl
+  }
+  assert.equal(held(['cork']), 2)
+  assert.equal(held([]), 1)
+  // STRAW SANDALS: a dodge never has a JUST window
+  const r2 = new Run({ seed: 1 })
+  r2.relics = ['sandals']
+  r2.recompute()
+  const w2 = new World(r2, { kind: 'fight', stage: 0, seed: 7, waves: [{ list: [] }] })
+  stepN(w2, 30)
+  stepN(w2, 1, () => ({ ...idle, c: true, pc: true }))
+  assert.equal(w2.player.st, 'dodge')
+  assert.equal(w2.player.perfectWin, 0)
+  // SHAMAN BLADE: +40% under half HP
+  const cut = (hpFrac) => {
+    const r = new Run({ seed: 1 })
+    r.relics = ['blade']
+    r.recompute()
+    const w = new World(r, { kind: 'fight', stage: 0, seed: 7, waves: [{ list: [] }] })
+    w.player.hp = Math.round(w.b.maxHp * hpFrac)
+    const e = spawnEnemy(w, 'talgwi', w.player.x + 30, w.player.y)
+    e.st = 'idle'
+    w.enemies.push(e)
+    w.hit(e, { dmg: 10, kind: 'proc', proc: true })
+    return e.max - e.hp
+  }
+  assert.equal(cut(0.3), 14)
+  assert.equal(cut(0.8), 10)
+})
+
+test("the gold '?': a clean quick boss or a FULL SET opens it on the next map, two lieutenants, an EPIC and a treasure", () => {
+  const run = new Run({ seed: 12 })
+  run.stage = 1
+  run.newStage()
+  const done = (t, noHit) => run.bossCleared({ time: t, stats: { noHit } })
+  done(80, true)
+  assert.equal(run.secretDue, false, 'slow')
+  done(40, false)
+  assert.equal(run.secretDue, false, 'hit')
+  done(40, true) // inside 0.7 of STAGE 2 par (72 s), untouched
+  assert.equal(run.secretDue, true)
+  assert.equal(run.bossTimes.length, 3)
+  run.stage = 2
+  run.newStage()
+  assert.equal(run.secretDue, false)
+  const gold = run.map.nodes.filter((n) => n.secret)
+  assert.equal(gold.length, 1)
+  assert.equal(gold[0].col, 1)
+  assert.ok(run.choices().every((n) => n.next.includes(gold[0].id)))
+  assert.equal(run.map.nodes[gold[0].next[0]].col, 2)
+  const room = run.makeRoom(gold[0])
+  const bounties = room.waves.flatMap((w) => w.list).filter((s) => s.bounty)
+  assert.equal(bounties.length, 2)
+  assert.notEqual(bounties[0].type, bounties[1].type)
+  // a FULL SET this stage opens it too; nothing earned, nothing there
+  run.count('sets')
+  done(200, false)
+  run.stage = 3
+  run.newStage()
+  assert.equal(run.map.nodes.filter((n) => n.secret).length, 1)
+  done(200, false)
+  run.stage = 4
+  run.newStage()
+  assert.equal(run.map.nodes.filter((n) => n.secret).length, 0)
+  for (let i = 0; i < 10; i++) {
+    const d = run.secretOffers()
+    assert.equal(d.length, 3)
+    assert.ok(d.some((c) => c.type === 'charm' && c.r === 2))
+    assert.ok(d.every((c) => c.type !== 'charm' || c.r === 2))
+  }
+  // and it can be won
+  run.stage = 2
+  const r = playRoom(run, room, new Bot('expert', 4), { maxSeconds: 300 })
+  assert.ok(r.cleared)
 })

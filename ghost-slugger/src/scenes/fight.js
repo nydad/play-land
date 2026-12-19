@@ -7,6 +7,9 @@ import { drawHud } from '../view/hud.js'
 import { Menu, panel, hints, C } from '../view/ui.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
+import { SCHOOLS } from '../data/charms.js'
+import { RULES } from '../sim/boss.js'
+import { GIMMICKS } from '../sim/gimmicks.js'
 import { drawBuild } from './build.js'
 import { HowTo } from './meta.js'
 import { kingStill } from './map.js'
@@ -151,17 +154,39 @@ export class Fight {
   }
   draw(game) {
     const w = this.w
-    drawWorld(w, { shake: game.settings.shake })
+    drawWorld(w, { shake: game.settings.shake, paused: this.paused })
     if (this.demo) return
-    drawHud(w, this.run, { hi: game.save.hi[0]?.score || 0 })
+    drawHud(w, this.run, { hi: game.save.hi[0]?.score || 0, paused: this.paused })
     if (w.phase === 'intro' && !this.boss) {
       const k = w.phaseT
       const txt = k < 0.6 ? 'READY' : 'FIGHT!'
       if (k < 1.1)
         g.text(txt, W / 2, 104, { f: 'l', s: 2, c: k < 0.6 ? C.cream : C.red, align: 'center', ol: C.ink })
     }
+    if (!this.boss) this.drawGimmick(w)
     if (this.splash >= 0 && this.splash < this.splashEnd) this.drawSplash(game)
     if (this.paused) this.drawPause(game)
+  }
+  // Each area names its hazard as it starts (sim/run.js rollGimmicks; the map's footer showed it
+  // too): a strip under READY / FIGHT! that slides in and out, never over the floor for long.
+  drawGimmick(w) {
+    const gm = w.gim && GIMMICKS[w.gim.kind]
+    if (this.gimArea !== w.area) {
+      this.gimArea = w.area
+      this.gimT = this.t
+    }
+    const k = this.t - this.gimT
+    if (!gm || k > 2.4) return
+    const inT = Math.min(1, k * 6) * Math.min(1, (2.4 - k) * 5)
+    const y = 136
+    g.alpha(0.65 * inT)
+    g.rect(0, y - 3, W, 17, C.ink)
+    g.alpha(1)
+    const x = Math.round(W / 2 - (1 - Math.min(1, k * 6)) * 200)
+    const kw = g.measure(gm.kr, 's') + 8
+    const ew = g.measure(gm.en, 'm')
+    g.text(gm.en, x - kw / 2, y, { f: 'm', c: gm.color, align: 'center', ol: C.ink })
+    g.text(gm.kr, x + ew / 2 + 4, y + 2, { f: 's', c: C.cream, align: 'center' })
   }
   // the splash runs 2.4 s; the last boss's adds the 1 s red-moon hold in front
   get splashEnd() {
@@ -247,10 +272,19 @@ export class Fight {
       g.text(def.title, tx + 2, y + 38, { f: 'l', c: C.gold, ol: C.ink })
       g.text(def.name, tx + 2, y + 56, { f: 'm', c: C.dim })
       // the same night clock as the HUD's (run.clock), not the stage's opening hour
-      g.text('STAGE ' + (this.run.stage + 1) + '  ' + this.run.clock(), tx + 2, y + 76, {
+      const stl = 'STAGE ' + (this.run.stage + 1) + '  ' + this.run.clock()
+      g.text(stl, tx + 2, y + 76, {
         f: 's',
         c: last ? C.red : C.dim,
       })
+      // what the route could have planned for: the school it fears and the night's rule
+      const wk = SCHOOLS[STAGES[this.run.stage].weak]
+      if (wk) g.text('WEAK ' + wk.kr, tx + 2 + g.measure(stl, 's') + 12, y + 74, { f: 'm', c: wk.color })
+      const rl = RULES[this.node.rule]
+      if (rl) {
+        g.text(rl.en, tx + 2, y + 88, { f: 'm', c: C.red, ol: C.ink })
+        g.text(rl.kr, tx + 2 + g.measure(rl.en, 'm') + 8, y + 90, { f: 's', c: C.cream })
+      }
     }
   }
   drawPause(game) {

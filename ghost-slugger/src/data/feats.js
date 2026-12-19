@@ -4,8 +4,9 @@
 // unlock: what the feat opens (absent from the pools until then). title: shown on the HI-SCORE
 // table; the highest tier the profile holds wins. n: the count a counted feat needs (Run.tick).
 // Ids stay as old saves wrote them: 'fifty' is the 80-hit chain, 'score300' the 600K credit.
-// None is meant to fall out of a first night by itself: the numbers come off 30 nights in a row
-// on one profile, played by the bots (docs/BALANCE.md).
+// None is meant to fall out of a first night by itself. The numbers are listed in docs/BALANCE.md
+// (주요 수치, FEATS 숫자); how many nights each one takes has not been measured. The kr line says
+// the same n (a test checks).
 import { charmById, duoById } from './charms.js'
 import { relicById } from './relics.js'
 import { eventById } from './events.js'
@@ -48,14 +49,27 @@ export const featById = Object.fromEntries(FEATS.map((f) => [f.id, f]))
 
 // The profile's earned feats, registered by save.js when it loads. Null means no profile (tests,
 // bots, the balance sims): nothing is locked there.
-export const profile = { feats: null }
-export function setProfile(feats) {
+// scout: ids DOJO SCOUT opened early (save.scout), out of the locked list whatever the feats say.
+export const profile = { feats: null, scout: [] }
+export function setProfile(feats, scout = []) {
   profile.feats = feats
+  profile.scout = scout
 }
 // ids (charm, duo, relic, event) a run with these feats does not see yet
-export function lockedIds(feats = profile.feats) {
+export function lockedIds(feats = profile.feats, scout = profile.scout) {
   if (!feats) return []
-  return FEATS.filter((f) => f.unlock && !feats[f.id]).map((f) => f.unlock[1])
+  return FEATS.filter((f) => f.unlock && !feats[f.id] && !scout?.includes(f.unlock[1])).map(
+    (f) => f.unlock[1]
+  )
+}
+// DOJO SCOUT opens these early, one a level, in this order: the charms and treasures behind feats
+// of play style. The ones that crown a feat of mastery (MOONLIT, 600K) and the duos stay earned.
+export const SCOUT = ['bigfly', 'wallball', 'matador', 'srank', 'fifty', 'backatyou']
+// the unlock the next SCOUT level opens, or null when the feats already gave them all
+export function scoutNext(feats, scout = []) {
+  const locked = lockedIds(feats || {}, scout)
+  const f = SCOUT.map((id) => featById[id]).find((f) => locked.includes(f.unlock[1]))
+  return f ? f.unlock : null
 }
 export function earnedIds(feats = profile.feats) {
   return feats ? Object.keys(feats).filter((k) => featById[k]) : []

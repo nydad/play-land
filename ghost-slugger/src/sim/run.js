@@ -8,6 +8,8 @@ import { CHARACTERS } from '../data/characters.js'
 import { AFFIXES, ENEMIES } from '../data/enemies.js'
 import { computeBuild, availableDuos } from './build.js'
 import { featById, lockedIds, earnedIds, profile } from '../data/feats.js'
+import { rulesFor } from './boss.js'
+import { LASTCAR, lastCarPar } from './mods.js'
 
 export const GATES = [
   null,
@@ -44,6 +46,8 @@ export const MODS = {
   siege: { en: 'SIEGE', color: '#ffcf3f', desc: '포장마차를 지킨다.' },
   blackout: { en: 'BLACKOUT', color: '#8a80b0', desc: '정전이라 가까운 데만 보인다.' },
   timed: { en: 'TIME ATTACK', color: '#5ef0ff', desc: '제한 시간 안에 끝내면 보너스.' },
+  // STAGE 3's set piece, one node on every STAGE 3 map and nowhere else (sim/mods.js)
+  lastcar: { en: 'LAST CAR', color: '#9dff6a', desc: '열차가 달린다. 문이 닫히기 전에 끝내면 보너스.' },
 }
 
 export class Run {
@@ -110,18 +114,20 @@ export class Run {
   // ---------- arcade ----------
   nextExtend() {
     // rare, as in the cabinets: a strong credit with the StageClear tallies scores ~1M by dawn,
-    // which is 2 EXTENDs, not 6 (BALANCE.md)
+    // which is 2 EXTENDs, not 6. The first comes early because every CREDIT counts from zero: a
+    // short credit (the beginner's) earns its third LIFE, a long one barely notices (BALANCE.md)
     const star = this.relics.includes('star')
-    const steps = star ? [110000, 380000] : [150000, 500000]
+    const steps = star ? [75000, 450000] : [100000, 600000]
     const every = star ? 750000 : 1000000
     const n = this.extends
     this.extendAt = n < steps.length ? steps[n] : steps[steps.length - 1] + every * (n - steps.length + 1)
   }
-  addScore(n) {
+  // o.ext false: points for the table only, never toward an EXTEND (the bank past its cap)
+  addScore(n, o = {}) {
     const gateMul = 1 + this.gate * 0.1
     this.score += Math.round(n * gateMul)
     // EXTEND counts the points before the GATE bonus: the bonus is for the table, not for lives
-    this.extScore = (this.extScore || 0) + n
+    if (o.ext !== false) this.extScore = (this.extScore || 0) + n
     if (this.score >= featById.score300.n) this.feat('score300')
     if (this.score >= featById.million.n) this.feat('million')
     while (this.extScore >= this.extendAt) {
@@ -219,9 +225,20 @@ export class Run {
   // ---------- map ----------
   newStage() {
     this.map = makeMap(this, this.stage)
+    this.secretDue = false // spent: the gold '?' (if any) is on this map now
+    this.setsAt = this.tally.sets || 0
     this.pos = null // current node id; null = at the start
     this.cleared = new Set()
     this.ranks = []
+  }
+  // After a boss falls (flow.js after StageClear; the sims the same): its time, and whether the
+  // next map hides the gold '?': a boss down inside 0.7 of par untouched, or a FULL SET this stage.
+  bossCleared(w) {
+    const t = Math.round(w.time * 10) / 10
+    this.bossTimes.push(t)
+    const par = 60 + this.stage * 12
+    const clean = w.stats.noHit && t < par * 0.7
+    this.secretDue = clean || (this.tally.sets || 0) > (this.setsAt || 0)
   }
   choices() {
     if (this.pos == null) return this.map.nodes.filter((n) => n.col === 0)
@@ -321,6 +338,15 @@ export class Run {
       can.reduce((a, b) => (b.lv < a.lv ? b : a))
     return { type: 'up', id: c.id, r: c.r, lv: c.lv + 1 }
   }
+  // the gold '?': an ELITE's deal where every new charm is EPIC, and there is one at least
+  secretOffers() {
+    const out = this.offers(null, 18).map((c) => (c.type === 'charm' ? { ...c, r: 2 } : c))
+    if (!out.some((c) => c.type === 'charm')) {
+      const c = this.rng.pick(CHARMS.filter((c) => !this.owned(c.id) && !this.isLocked(c.id)))
+      if (c) out[out.length - 1] = { type: 'charm', id: c.id, r: 2, replace: this.inSlot(c.slot)?.id }
+    }
+    return out
+  }
   boonCard(out) {
     const pool = BOONS.filter((b) => (this.boons[b.id] || 0) < b.max && !out.some((o) => o.id === b.id))
     if (!pool.length) return null
@@ -357,12 +383,16 @@ export class Run {
     this.recompute()
     if (id === 'pouch') this.hp = clamp(this.build.maxHp - missing, 1, this.build.maxHp)
   }
-  relicOffers(n = 3) {
-    const pool = RELICS.filter((r) => !this.relics.includes(r.id) && !this.isLocked(r.id))
-    return this.rng
-      .shuffle(pool.slice())
-      .slice(0, n)
-      .map((r) => ({ type: 'relic', id: r.id, r: 3 }))
+  // o.boss: a boss's deal. From STAGE 2 one of its cards is a BOSS TREASURE (a rule changed at a
+  // cost, data/relics.js boss), which never turns up anywhere else.
+  relicOffers(n = 3, o = {}) {
+    const open = (r) => !this.relics.includes(r.id) && !this.isLocked(r.id)
+    const pool = RELICS.filter((r) => open(r) && !r.boss)
+    const rule =
+      o.boss && this.stage >= 1 ? this.rng.shuffle(RELICS.filter((r) => open(r) && r.boss))[0] : null
+    const out = this.rng.shuffle(pool.slice()).slice(0, rule ? n - 1 : n)
+    if (rule) out.splice(this.rng.int(0, out.length), 0, rule)
+    return out.map((r) => ({ type: 'relic', id: r.id, r: 3 }))
   }
   price(base) {
     return Math.round(base * (this.gate >= 2 ? 1.25 : 1) * (1 + this.stage * 0.06))
@@ -394,9 +424,10 @@ export class Run {
     this.hp = Math.min(this.build.maxHp, this.hp + Math.round(this.build.maxHp * frac * this.build.healMul))
     return this.hp - before
   }
-  // what a finished run is worth in the dojo
+  // what a finished run is worth in the dojo. The score part reads the best credit, as the
+  // HI-SCORE table does: a CONTINUE costs the SCORE and the next GATE, never MERIT already earned
   soulEarned(won) {
-    let s = this.stage * 30 + Math.floor(this.kills / 6) + Math.floor(this.score / 4000)
+    let s = this.stage * 30 + Math.floor(this.kills / 6) + Math.floor(this.best / 4000)
     if (won) s += 120
     s = Math.round(s * (1 + this.gate * 0.1))
     return Math.max(5, s)
@@ -483,12 +514,35 @@ export function makeMap(run, stage) {
   }
   // room modifiers: some FIGHT nodes from STAGE 2 on, never the same one twice in a stage
   if (stage >= 1) {
-    const mods = rng.shuffle(Object.keys(MODS).filter((m) => m !== 'blackout' || stage >= 2))
+    const mods = rng.shuffle(
+      Object.keys(MODS).filter((m) => m !== 'lastcar' && (m !== 'blackout' || stage >= 2))
+    )
     for (const node of nodes)
       if (node.kind === 'fight' && node.col > 0 && mods.length && rng.chance(0.3 + stage * 0.03))
         node.mod = mods.pop()
   }
+  // LAST CAR: the LAST TRAIN always runs one, on a FIGHT past the first column (a plain one if any)
+  if (stage === 2) {
+    const fights = nodes.filter((n) => n.kind === 'fight' && n.col > 0)
+    const plain = fights.filter((n) => !n.mod)
+    if (fights.length) rng.pick(plain.length ? plain : fights).mod = 'lastcar'
+  }
+  // the gold '?': earned by the last boss (run.bossCleared), an ELITE with two lieutenants in the
+  // second column that both first nodes lead to. The map never says how it got there.
+  if (run.secretDue && cols > 2) {
+    const col = grid[1]
+    const gold = { id: nodes.length, col: 1, row: col.length, rows: col.length + 1, next: [], kind: 'elite' }
+    gold.secret = true
+    nodes.push(gold)
+    for (const n of col) n.rows++
+    col.push(gold)
+    for (const n of grid[0]) n.next.push(gold.id)
+    const to = grid[2][grid[2].length - 1]
+    gold.next.push(to.id)
+  }
+  // the boss's rule for the night (sim/boss.js RULES), named on the map and the WARNING card
   const boss = { id: nodes.length, col: cols, row: 0, rows: 1, next: [], kind: 'boss' }
+  boss.rule = rng.pick(rulesFor(STAGES[stage].boss))
   nodes.push(boss)
   for (const node of grid[cols - 1]) node.next.push(boss.id)
   return { nodes, cols, stage }
@@ -564,6 +618,7 @@ export function makeRoom(run, node) {
   if (node.kind === 'boss') {
     room.waves = [{ list: [{ type: st.boss, side: 'R' }] }]
     room.introTime = 0.4
+    room.rule = node.rule || null
     return room
   }
   if (node.kind === 'bonus') {
@@ -615,9 +670,23 @@ export function makeRoom(run, node) {
   }
   // two areas: the last wave waits behind a GO in the next plate of the stage. A SIEGE holds one
   // spot and an ambush is one short scrap, so those stay in one.
-  if (mod !== 'siege' && !node.ambush) {
+  if (mod !== 'siege' && mod !== 'lastcar' && !node.ambush) {
     room.plates = [room.plate, plates[(node.id + run.stage + 1) % plates.length]]
     room.areaEnd = [waveN - 2, waveN - 1]
+  }
+  // LAST CAR: one long run of train cars the view rolls through by itself (sim/mods.js). Nobody
+  // comes from behind: they step out of the doors, drop from the racks or come down the aisle.
+  if (mod === 'lastcar') {
+    room.plate = LASTCAR.plate
+    room.cars = Array(LASTCAR.cars).fill(LASTCAR.plate)
+    room.introTime = LASTCAR.intro
+    for (const wv of room.waves)
+      for (const s of wv.list)
+        s.side = rng.weighted([
+          ['B', 2],
+          ['T', 1],
+          ['R', 1],
+        ])
   }
   // SIEGE: about half of whoever can swing goes for the stall instead of you
   if (mod === 'siege')
@@ -650,7 +719,19 @@ export function makeRoom(run, node) {
       side: 'R',
       delay: 0.4,
     })
-    if (run.stage >= 3) {
+    // the gold '?': a second lieutenant from the other side, unlike the first where it can be
+    if (node.secret) {
+      const others = base.filter(([t]) => t !== bt)
+      const t2 = rng.weighted(others.length ? others : base)
+      last.list.push({
+        type: t2,
+        elite: true,
+        bounty: true,
+        affix: af(ENEMIES[t2].heavy ? 'heavy' : true),
+        side: 'L',
+        delay: 1.6,
+      })
+    } else if (run.stage >= 3) {
       const strong = pool.filter(([t]) => t !== 'talgwi').map(([t]) => t)
       const t = rng.pick(strong.length ? strong : ['talgwi'])
       last.list.push({ type: t, elite: true, affix: af(), side: 'L', delay: 1.1 })
@@ -661,7 +742,27 @@ export function makeRoom(run, node) {
   for (const wv of room.waves)
     for (const s of wv.list) room.cost += cost(s.type) * (s.bounty ? 4 : s.elite ? 1.8 : s.horde ? 0.6 : 1)
   room.par = Math.round(parOf(room, run.stage) * (mod === 'timed' ? 0.9 : 1))
+  if (mod === 'lastcar') room.par = lastCarPar(room, run.stage)
+  room.gims = rollGimmicks(room, run.stage)
   return room
+}
+// Each area's hazard (sim/gimmicks.js), on its own stream so the waves above never shift: the
+// stage's own 55%, from STAGE 3 an earlier stage's 20%, otherwise none. The map shows them.
+export function rollGimmicks(room, stage) {
+  const rng = new Rng((room.seed ^ 0x6a5d39e1) >>> 0)
+  const earlier = STAGES.slice(0, stage).map((s) => s.gimmick)
+  return Array.from({ length: room.plates?.length || 1 }, () => {
+    const r = rng.next()
+    if (r < 0.55) return STAGES[stage].gimmick
+    if (stage >= 2 && r < 0.75) return rng.pick(earlier)
+    return null
+  })
+}
+// the hazards a FIGHT or ELITE node's areas hold, for the map's footer
+export function gimmicksOf(run, node) {
+  if (node.gims === undefined)
+    node.gims = node.kind === 'fight' || node.kind === 'elite' ? makeRoom(run, node).gims : null
+  return node.gims
 }
 // which lieutenant an ELITE node holds (the map names it before you pick the node)
 export function bountyOf(run, node) {

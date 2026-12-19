@@ -1,5 +1,5 @@
 // Projectiles (both sides) and ground hazards.
-import { W, bodyW } from '../core/util.js'
+import { bodyW } from '../core/util.js'
 import * as procs from './procs.js'
 import { shotHit, burst } from './items.js'
 
@@ -42,7 +42,7 @@ export function updateShots(w, edt, dt) {
     }
     if (s.kind === 'lob' && s.owner === 'e' && s.z < 4) lobLand(w, s)
     if (s.z < 4 && s.grav) s.gone = true
-    if (s.x < -40 || s.x > W + 40) {
+    if (s.x < w.roomL - 40 || s.x > w.roomR + 40) {
       s.gone = true
       continue
     }
@@ -72,6 +72,7 @@ export function updateShots(w, edt, dt) {
             stun: 0.4,
             color: s.color,
             breaks: s.reflected,
+            school: s.reflected ? null : s.school,
           })
           if (s.reflected) {
             w.addFx({ type: 'burst', x: s.x, y: s.y, z: s.z, r: 14, life: 0.25, color: s.color })
@@ -119,7 +120,7 @@ export function updateHazards(w, dt) {
   for (const h of w.hazards) {
     h.t += dt
     if (h.t >= h.life) {
-      if (h.kind === 'decoy') procs.explode(w, h.x, h.y, 34, h.dmg, '#5ef0ff')
+      if (h.kind === 'decoy') procs.explode(w, h.x, h.y, 34, h.dmg, '#5ef0ff', { school: h.school })
       h.gone = true
       continue
     }
@@ -142,7 +143,15 @@ export function updateHazards(w, dt) {
           for (const e of w.enemies) {
             if (e.dead) continue
             if (Math.abs(e.x - h.x) < h.r + bodyW(e) && Math.abs(e.y - h.y) < 12 && (e.z || 0) < 40) {
-              w.hit(e, { dmg: h.dps * 0.25, kind: 'proc', proc: true, kb: 0, stun: 0.1, color: h.color })
+              w.hit(e, {
+                dmg: h.dps * 0.25,
+                kind: 'proc',
+                proc: true,
+                kb: 0,
+                stun: 0.1,
+                color: h.color,
+                school: h.school,
+              })
               if (h.kind === 'flame') procs.burn(w, e, h.dps * 0.6, 2)
             }
           }
@@ -161,7 +170,7 @@ export function updateHazards(w, dt) {
         }
         for (const s of w.shots)
           if (s.owner !== 'p' && Math.abs(s.x - h.x) < 30 && Math.abs(s.y - h.y) < 30) s.gone = true
-        const out = h.dir > 0 ? h.x > W + 60 : h.x < -60
+        const out = h.dir > 0 ? h.x > w.roomR + 60 : h.x < w.roomL - 60
         if (out) {
           if (h.pass < h.passes) {
             h.pass++

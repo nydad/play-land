@@ -137,15 +137,22 @@ export function playRun(o = {}) {
       // a room the bot could not finish in the time cap: noted, and the night goes on past it
       if (!r.cleared) stuck++
       if (node.kind === 'boss') {
-        run.bossTimes.push(r.seconds)
         bossFeats(run, r.world)
         run.addScore(stageClearTally(run, r.world).total)
+        run.bossCleared(r.world)
         run.heal(bossHeal(run))
-        const rl = pickRelic(run.relicOffers(3))
+        const rl = pickRelic(run.relicOffers(3, { boss: true }))
         if (rl) run.take(rl)
         break
       }
       if (node.kind === 'bonus') continue
+      // the gold '?': an EPIC deal and a treasure, outside the ELITE count
+      if (node.secret) {
+        run.take(run.secretOffers()[0])
+        const sr = pickRelic(run.relicOffers(3))
+        if (sr) run.take(sr)
+        continue
+      }
       if (node.kind === 'elite') run.eliteWins++
       const elite = node.kind === 'elite'
       const bonus = elite ? 18 : node.mod && run.modPaid ? 12 : 0

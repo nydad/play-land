@@ -166,10 +166,13 @@ export function drawHud(w, run, o = {}) {
   // ---- the baseball cards this credit holds: five slots, a FULL SET pays ----
   if (run.cards.some(Boolean)) {
     const cy = held ? 50 : 34
+    // named, with the count, so a first look knows what the five slots are
+    const label = 'CARDS ' + run.cards.filter(Boolean).length + '/5'
     g.alpha(0.72)
-    g.rect(2, cy, 39, 12, INK)
+    g.rect(2, cy, 43 + g.measure(label, 's'), 12, INK)
     g.alpha(1)
     cardRow(4, cy + 2, run.cards)
+    g.text(label, 41, cy + 1, { f: 's', c: '#c8c0e0' })
   }
   // ---- combo ----
   if (w.combo >= 3) {
@@ -220,7 +223,10 @@ export function drawHud(w, run, o = {}) {
   }
   // ---- room modifier: its name, and what it is counting ----
   if (w.mod && w.phase !== 'clear') drawMod(w)
-  drawToast(w, run)
+  // a banner said mid-fight takes the strip under the top bar; a FEAT plate goes under it
+  const bn = !o.paused && w.banner
+  const strip = bn && !BIG_BANNERS.has(bn.text)
+  drawToast(toastPlate(w, run, o.paused))
   // ---- target: the last foe you hit, name and life under the score ----
   const tg = w.target
   // only while there is a fight on: a name left over from the last wave means nothing on GO or the walk-off
@@ -275,19 +281,44 @@ export function drawHud(w, run, o = {}) {
       g.rect(bx, by + 4, Math.round((bw2 * Math.min(foe.poise, foe.poiseMax)) / foe.poiseMax), 1, GOLD)
   }
   // ---- banner ----
-  if (w.banner) {
-    const bn = w.banner
+  // The big centre band is the end of a room (CLEAR, PERFECT, K.O., TIME UP). Anything said while
+  // the fight is on (RAGE, BOUNTY, GET UP, HERE WE GO, EXTEND, SWEEP) is a slim strip under the top
+  // bar, so it never crosses a fighter, a lane telegraph or the words over them. Floating words
+  // keep off either (view/world.js noGo); a paused fight shows neither.
+  w.bannerBox = null
+  if (bn) {
     const k = 1 - bn.t / bn.life
     const inT = Math.min(1, k * 8)
-    const y = 96
-    g.alpha(0.6 * inT)
-    g.rect(0, y - 4, W, bn.sub ? 44 : 32, INK)
-    g.alpha(1)
-    const x = W / 2 + (1 - inT) * 240
-    g.text(bn.text, x, y, { f: 'l', c: bn.color, align: 'center', s: 2, ol: INK })
-    if (bn.sub) g.text(bn.sub, x, y + 30, { f: 'm', c: CREAM, align: 'center' })
+    const dx = Math.round((1 - inT) * 240)
+    if (strip) {
+      const tw = g.measure(bn.text, 'l')
+      const bw = tw + (bn.sub ? 8 + g.measure(bn.sub, 'm') : 0) + 16
+      const x = Math.round(W / 2 - bw / 2),
+        y = centreTop(w)
+      w.bannerBox = { x0: x, x1: x + bw, y0: 0, y1: y + STRIP_H }
+      g.alpha(0.8 * inT)
+      g.rect(x + dx, y, bw, STRIP_H, INK)
+      g.alpha(1)
+      g.rect(x + dx, y, bw, 1, bn.color)
+      // the word and its line share a baseline
+      g.text(bn.text, x + dx + 8, y + 1, { f: 'l', c: bn.color, ol: INK })
+      if (bn.sub) g.text(bn.sub, x + dx + 16 + tw, y + 4, { f: 'm', c: CREAM, ol: INK })
+    } else {
+      const y = 96
+      w.bannerBox = { x0: 0, x1: W, y0: y - 4, y1: y - 4 + (bn.sub ? 44 : 32) }
+      g.alpha(0.6 * inT)
+      g.rect(0, y - 4, W, bn.sub ? 44 : 32, INK)
+      g.alpha(1)
+      const x = W / 2 + dx
+      g.text(bn.text, x, y, { f: 'l', c: bn.color, align: 'center', s: 2, ol: INK })
+      if (bn.sub) g.text(bn.sub, x, y + 30, { f: 'm', c: CREAM, align: 'center' })
+    }
   }
 }
+const BIG_BANNERS = new Set(['CLEAR', 'PERFECT', 'K.O.', 'TIME UP'])
+const STRIP_H = 17
+// the top of the plates under the top bar's middle: below the BONUS timer or the room modifier
+const centreTop = (w) => (w.room.timer && w.phase === 'fight' ? 83 : w.mod && w.phase !== 'clear' ? 61 : 35)
 
 function drawMod(w) {
   const m = MODS[w.mod]
@@ -297,40 +328,53 @@ function drawMod(w) {
   else if (w.mod === 'siege' && w.stall)
     ((line = w.stall.hp > 0 ? 'STALL ' + w.stall.hp + '/' + w.stall.max : 'STALL LOST'),
       (col = w.stall.hp > 4 ? CREAM : RED))
-  else if (w.mod === 'timed') {
+  else if (w.mod === 'timed' || w.mod === 'lastcar') {
+    // LAST CAR keeps the same clock: the doors close at the par
+    // TIME OVER, not TIME UP: the bonus is gone but the fight goes on (TIME UP ends a BONUS room)
     const left = Math.max(0, (w.room.par || 0) - w.time)
-    line = left > 0 ? mmss(Math.ceil(left)) : 'TIME OVER'
+    line = left > 0 ? mmss(Math.ceil(left)) : w.mod === 'lastcar' ? 'DOORS SHUT' : 'TIME OVER'
     col = left > 10 ? CREAM : Math.floor(w.time * 4) % 2 ? RED : CREAM
   }
-  g.text(m.en, W / 2, 34, { f: 's', c: m.color, align: 'center', ol: INK })
-  if (line) g.text(line, W / 2, 43, { f: w.mod === 'timed' ? 'l' : 'm', c: col, align: 'center', ol: INK })
+  // which car the view is in: ■■□
+  const car = w.strip ? ' ' + w.room.cars.map((_, i) => (i * W <= w.cam.x + 160 ? '■' : '□')).join('') : ''
+  g.text(m.en + car, W / 2, 34, { f: 's', c: m.color, align: 'center', ol: INK })
+  const big = (w.mod === 'timed' || w.mod === 'lastcar') && line !== 'DOORS SHUT'
+  if (line) g.text(line, W / 2, 43, { f: big ? 'l' : 'm', c: col, align: 'center', ol: INK })
 }
 
 // A feat earned in this room: a short plate under the top bar (below the room modifier or the
-// BONUS timer when they show), never over the floor where telegraphs are drawn.
-function drawToast(w, run) {
+// BONUS timer when they show), never over the floor where telegraphs are drawn. Where it sits this
+// frame, or null: drawHud draws it, and the floating words (view/world.js drawPops, drawn before
+// the HUD) keep out of its box, so both read the same frame. Safe to call twice in one frame.
+export function toastPlate(w, run, paused = false) {
   const got = run.gotFeats
   if (w.featSeen == null) w.featSeen = got.length
+  if (w.toast && w.time - w.toast.t > 2.6) w.toast = null
   if (got.length > w.featSeen && !w.toast) {
     w.toast = { id: got[w.featSeen], t: w.time }
     w.featSeen++
   }
   const ts = w.toast
-  w.toastBox = null
-  if (!ts) return
+  if (!ts) return null
   const k = w.time - ts.t
-  if (k > 2.6) return (w.toast = null)
   const f = featById[ts.id]
   const head = '★ FEAT  ' + f.en
   const sub = f.unlock ? 'NEW: ' + unlockName(f.unlock) : f.title ? 'TITLE: ' + f.title : ''
   const bw = Math.max(g.measure(head, 'm'), sub ? g.measure(sub, 's') : 0) + 16
-  const y0 = w.room.timer && w.phase === 'fight' ? 86 : w.mod && w.phase !== 'clear' ? 64 : 38
+  // under the mid-fight banner strip when one shows (a paused fight shows none)
+  const bn = !paused && w.banner
+  const below = bn && !BIG_BANNERS.has(bn.text) ? STRIP_H + 2 : 0
+  const y0 = centreTop(w) + 3 + below
   const y = y0 - Math.round(Math.max(0, 1 - k * 6) * 12)
   const x = Math.round(W / 2 - bw / 2)
-  // floating words keep under the plate (view/world.js drawPops)
-  w.toastBox = { x0: x, x1: x + bw, y0: 0, y1: y0 - 3 + (sub ? 22 : 13) }
+  const h = sub ? 22 : 13
+  return { head, sub, bw, x, y, h, box: { x0: x, x1: x + bw, y0: 0, y1: y0 - 3 + h } }
+}
+function drawToast(tp) {
+  if (!tp) return
+  const { head, sub, bw, x, y, h } = tp
   g.alpha(0.8)
-  g.rect(x, y - 3, bw, sub ? 22 : 13, INK)
+  g.rect(x, y - 3, bw, h, INK)
   g.alpha(1)
   g.rect(x, y - 3, bw, 1, GOLD)
   g.text(head, W / 2, y, { f: 'm', c: GOLD, align: 'center' })

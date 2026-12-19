@@ -1,7 +1,7 @@
 // 보물 TREASURES: passive relics from elites, bosses, the store and events.
 // icon: a cell of the icon atlas (scripts/art.mjs; 16 and 17 are re-graded copies so no two
 // treasures share a picture), 'coin' for the 엽전 drawn by src/view/coin.js, or a name drawn as
-// pixels by src/view/relicart.js (the eight that came after the atlas).
+// pixels by src/view/relicart.js (the ones that came after the atlas).
 export const RELICS = [
   { id: 'pouch', icon: 4, name: '복주머니', en: 'LUCKY POUCH', desc: '최대 HP +25', price: 150 },
   {
@@ -147,6 +147,35 @@ export const RELICS = [
     en: 'POT LID',
     desc: '받는 피해 -15% · 되받아친 탄 피해 +50%',
     price: 210,
+  },
+  // BOSS TREASURES (boss: true): one in each boss's deal from STAGE 2 (run.relicOffers), never on
+  // a shelf or from an ELITE. Each changes a rule and takes something for it.
+  {
+    id: 'cork',
+    icon: 'cork',
+    boss: true,
+    name: '코르크 배트',
+    en: 'CORKED BAT',
+    desc: '반만 모아도 HOME RUN · SWEET SPOT 없음',
+    price: 200,
+  },
+  {
+    id: 'blade',
+    icon: 'blade',
+    boss: true,
+    name: '작두',
+    en: 'SHAMAN BLADE',
+    desc: 'HP 절반 아래에서 피해 +40% · 회복 -50%',
+    price: 200,
+  },
+  {
+    id: 'sandals',
+    icon: 'sandals',
+    boss: true,
+    name: '짚신',
+    en: 'STRAW SANDALS',
+    desc: 'DODGE +2 · JUST DODGE 없음',
+    price: 200,
   },
 ]
 export const relicById = Object.fromEntries(RELICS.map((r) => [r.id, r]))

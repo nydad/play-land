@@ -1,0 +1,17 @@
+{
+  "name": "cyber-smoke",
+  "version": "1.0.0",
+  "private": true,
+  "description": "여섯 장소에서 함께 쉬어 가는 온라인 픽셀 아트 흡연실",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node serve.mjs",
+    "dev": "node serve.mjs",
+    "build": "node build.mjs && node --check dist/server/index.js",
+    "test": "python tests/smoke.py && python tests/breath.py",
+    "test:online": "python tests/together.py"
+  }
+}

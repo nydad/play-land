@@ -1,0 +1,9 @@
+dist/server/
+node_modules/
+__pycache__/
+*.pyc
+.env
+.env.*
+*.log
+ring.jpg
+winter.jpg

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a1b">
+  <title>사이버 흡연실</title>
+  <meta name="description" content="을지로 옥상부터 태평양 한가운데의 요트까지. 여섯 곳에서 다른 손님과 쉬어 가는 픽셀 아트 흡연 시뮬레이터">
+  <link rel="icon" href="./assets/icon.svg">
+  <link rel="preload" href="./assets/office.png" as="image">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+ <main id="room" aria-label="사이버 흡연실 시뮬레이터">
+  <canvas id="view" aria-label="흡연실에서 바라보는 풍경과 손에 든 담배"></canvas>
+  <div class="hud">
+   <header>
+    <div class="title">
+     <h1>사이버 흡연실</h1>
+     <div class="meta">
+      <button class="location" id="location" aria-haspopup="dialog" title="장소 바꾸기"><i data-icon="pin"></i><span>을지로 옥상</span><i data-icon="down"></i></button>
+      <button id="company" aria-haspopup="dialog" title="접속자와 대화하고 방 링크 복사하기 (C)"><i data-icon="chat"></i><span>연결 중</span></button>
+     </div>
+    </div>
+    <div class="utilities">
+     <div class="time"><i data-icon="rain"></i><time id="time">00:00</time></div>
+     <button class="square" id="sound" aria-label="소리 끄기" title="소리 끄기 (M)"><i data-icon="sound"></i></button>
+     <button class="square" id="help" aria-label="조작법" title="조작법 (?)" aria-haspopup="dialog"><i data-icon="help"></i></button>
+     <button class="square" id="screen" aria-label="전체 화면" title="전체 화면"><i data-icon="expand"></i></button>
+    </div>
+   </header>
+   <div id="notice" role="status"></div>
+   <div id="chatter" aria-live="polite"></div>
+   <footer>
+    <section class="player" aria-label="라디오">
+     <button id="tune" title="라디오 채널 선택" aria-label="라디오 채널 선택" aria-haspopup="dialog">
+      <i data-icon="radio"></i><span class="station"><span class="freq">퇴근 FM <span class="eq"><b></b><b></b><b></b><b></b><b></b></span></span><span id="track">새벽 두 시</span></span>
+     </button>
+     <button class="player-btn" id="play" title="재생 (R)" aria-label="라디오 재생"><i data-icon="play"></i></button>
+     <button class="player-btn" id="next" title="다음 곡" aria-label="다음 곡"><i data-icon="next"></i></button>
+    </section>
+    <div id="actions">
+     <div id="guide" aria-live="polite"></div>
+     <button class="minor" id="flick" title="재 털기 (F)" hidden><i data-icon="flick"></i>재 털기<kbd>F</kbd></button>
+     <button class="primary" id="main" aria-label="불 붙이기" aria-keyshortcuts="Space">
+      <span id="charge"></span><i data-icon="fire"></i><span id="action">불 붙이기</span><kbd>SPACE</kbd>
+     </button>
+     <button class="minor" id="out" title="담배 끄기 (X)" hidden><i data-icon="out"></i>끄기<kbd>X</kbd></button>
+    </div>
+    <section class="meter" aria-label="담배 상태">
+     <button id="grip" title="입에 물기 (G)" aria-keyshortcuts="G"><i data-icon="swap"></i><span>입에 물기</span><kbd>G</kbd></button>
+     <div class="readout"><i data-icon="cig"></i><span>남은 길이</span><output id="percent">100%</output></div>
+     <div class="gauge" id="length" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="남은 길이" aria-valuenow="100"></div>
+    </section>
+   </footer>
+  </div>
+  <button class="square" id="show" hidden aria-label="조작 화면 보이기" title="조작 화면 보이기 (H)"><i data-icon="eye"></i></button>
+  <dialog id="panel" aria-labelledby="heading">
+   <div class="panel-top"><h2 id="heading">조작법</h2><button class="close" aria-label="닫기"><i data-icon="close"></i></button></div>
+   <div id="choices"></div>
+   <section id="lounge" hidden>
+    <div id="people"></div>
+    <div id="connection"></div>
+    <button class="wide" id="share">이 방 링크 복사</button>
+    <input type="text" id="roomUrl" readonly aria-label="방 링크" hidden>
+    <h3>모두에게 한마디</h3>
+    <div id="phrases"></div>
+    <button class="wide" id="quiet"></button>
+   </section>
+   <div id="controls" hidden>
+    <div class="line"><span>불 붙이기 / 새 담배 꺼내기</span><kbd>SPACE</kbd></div>
+    <div class="line"><span>길게 눌러 들이마시고 떼면 내쉬기</span><kbd>SPACE</kbd></div>
+    <div class="line"><span>짧게 톡 눌러 연기 고리 만들기</span><kbd>SPACE</kbd></div>
+    <div class="line"><span>재 털기</span><kbd>F</kbd></div>
+    <div class="line"><span>입에 물기 / 손에 들기</span><kbd>G</kbd></div>
+    <div class="line"><span>담배 끄기</span><kbd>X</kbd></div>
+    <div class="line"><span>접속자, 인사와 방 링크 복사</span><kbd>C</kbd></div>
+    <div class="line"><span>라디오 재생 / 일시 정지</span><kbd>R</kbd></div>
+    <div class="line"><span>전체 소리 켜기 / 끄기</span><kbd>M</kbd></div>
+    <div class="line"><span>조작 화면 숨기기 / 보이기</span><kbd>H</kbd></div>
+    <p>장소를 눌러 방별 접속 인원을 확인하고, 인원수를 눌러 같은 방에 친구를 초대하세요. 내뿜은 연기는 손끝을 따라 흩어집니다.</p>
+    <button class="wide" id="hide">조작 화면 숨기기</button>
+   </div>
+  </dialog>
+ </main>
+ <script src="./icons.js"></script>
+ <script src="./sound.js"></script>
+ <script src="./scene.js"></script>
+ <script src="./company.js"></script>
+ <script src="./game.js"></script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+"""Two separate Chrome contexts against the local Worker. Start node serve.mjs first."""
+from playwright.sync_api import sync_playwright
+import os
+url=os.environ.get('GAME_URL','http://127.0.0.1:4178/')
+errors=[]
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(channel='chrome',headless=True,args=['--mute-audio'])
+    a=browser.new_page()
+    b=browser.new_page()
+    for page in (a,b):
+        page.set_default_timeout(11000)
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.goto(url)
+        page.wait_for_function("company.online&&company.id>0&&ready(sprites.hand)")
+    a.wait_for_function("company.peers.length===1&&company.counts.scene===2")
+    assert a.evaluate('company.id')==b.evaluate('company.peers[0].id')
+    assert not a.evaluate("'session_key' in company.peers[0]")
+    a.locator('#company').click()
+    assert a.locator('.guest-row').count()==2
+    a.context.grant_permissions(["clipboard-read","clipboard-write"])
+    a.locator('#share').click()
+    a.wait_for_function("document.querySelector('#share').textContent.includes('했어요')")
+    assert a.evaluate("navigator.clipboard.readText()").endswith('/?place=scene')
+    a.locator('#phrases button').first.click()
+    b.wait_for_function("company.bubbles.some(b=>b.node.textContent.includes(greetings[0]))")
+    a.keyboard.press('Space')
+    a.wait_for_function("state.phase==='lit'")
+    b.wait_for_function("company.peers[0].active")
+    a.keyboard.press('Space')
+    b.wait_for_function("company.peers[0].action==='ring' && booth.smoke.particles.length>=136")
+    print('Two browsers saw one another, greeted and shared a smoke ring.')
+    for target in ['sea','pacific','vinyl','forest','snow','scene']:
+        a.locator('#location').click()
+        assert a.locator('.choice').count()==6
+        a.locator('.choice').nth(a.evaluate("id=>places.findIndex(p=>p.id===id)",target)).click()
+        a.wait_for_function('id=>company.room===id&&state.place===id&&state.fade===0',arg=target)
+        if target!='scene':
+            b.wait_for_function("company.peers.length===0")
+            a.wait_for_function("company.online&&company.peers.length===0")
+            assert a.evaluate("company.counts[state.place]===1&&company.counts.scene===1")
+            assert a.evaluate("company.bubbles.length===0&&!('guests' in sprites)")
+            a.locator('#company').click()
+            assert a.locator('.guest-row').count()==1 and a.locator('#phrases').is_hidden()
+            a.locator('.close').click()
+    b.wait_for_function('company.peers.length===1')
+    old_id=a.evaluate('company.id')
+    a.reload()
+    a.wait_for_function('company.online')
+    b.wait_for_function('id=>company.peers.length===1&&company.peers[0].id===id',arg=a.evaluate('company.id'))
+    assert not b.evaluate('old=>company.peers.some(p=>p.id===old)',old_id)
+    a.locator('#company').click()
+    a.locator('#quiet').click()
+    assert a.evaluate("company.solo&&company.peers.length===0")
+    b.wait_for_function('company.peers.length===0')
+    a.locator('#company').click()
+    a.locator('#quiet').click()
+    b.wait_for_function('company.peers.length===1')
+    a.close()
+    b.wait_for_function('company.peers.length===0')
+    b.close()
+    browser.close()
+assert not errors,errors
+print('Six rooms, live occupancy, room links, isolation, solo mode, rejoin and leave passed.')

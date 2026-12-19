@@ -28,7 +28,8 @@ import { LASTCAR } from '../src/sim/mods.js'
 import { VW } from '../src/core/util.js'
 import { RULES, rulesFor } from '../src/sim/boss.js'
 import { relicById } from '../src/data/relics.js'
-import { WEAK_MUL } from '../src/sim/procs.js'
+import { WEAK_MUL, flyHit } from '../src/sim/procs.js'
+import { STAGE_SCALE } from '../src/data/enemies.js'
 
 const idle = blankFrame()
 const stepN = (w, n, inp = () => idle) => {
@@ -446,8 +447,15 @@ function census(skill, seed, char = 'danbi') {
     const p = this.player
     const atk0 = p.atk,
       st0 = p.st,
-      run0 = p.running
+      run0 = p.running,
+      grab0 = p.grab,
+      wisp0 = p.wisp
     orig.call(this, inp)
+    // the round-3 verbs: WISP DASH, the super throws, the boss grab, an item tossed
+    if (p.wisp && p.wisp !== wisp0) add('wisp')
+    if (p.st !== st0 && (p.st === 'fungo' || (p.st === 'swing' && p.grab?.sup))) add('super')
+    if (p.grab && p.grab !== grab0 && p.grab.boss) add('bossgrab')
+    if (p.atk && p.atk !== atk0 && p.atk.toss) add('toss')
     if (p.atk && p.atk !== atk0) {
       add(ids.get(p.atk) || (p.atk.kind === 'throw' ? 'throw' : 'other'))
       if (p.sweet) add('sweet')
@@ -473,6 +481,9 @@ test('bots play the whole moveset, and a better bot charges more and hits the SW
   // Taejin's own moves: the knee off a run, the second swing in the air
   const tj = census('expert', 4, 'taejin')
   assert.ok(tj.knee >= 2 && tj.airswing >= 2, JSON.stringify(tj))
+  // and the verbs from round 3: TIGER SWING or FUNGO, a staggered boss held, items thrown, WISP DASH
+  for (const c of [exp, tj]) assert.ok(c.super >= 1 && c.bossgrab >= 1 && c.toss >= 2, JSON.stringify(c))
+  assert.ok(tj.wisp >= 10 && !exp.wisp, `wisp ${exp.wisp} / ${tj.wisp}`)
 })
 
 test('DERBY pays for HOME RUNS and SWEET ones; no chain there, so 80 HITS cannot come from it', () => {
@@ -995,4 +1006,292 @@ test("the gold '?': a clean quick boss or a FULL SET opens it on the next map, t
   run.stage = 2
   const r = playRoom(run, room, new Bot('expert', 4), { maxSeconds: 300 })
   assert.ok(r.cleared)
+})
+
+// ---------- round 3 verbs: SPECIAL per character, super throws, new items, boss arenas ----------
+const press = (k, extra = {}) => ({ ...idle, [k]: true, ['p' + k]: true, ...extra })
+// a FIGHT room with the waves taken out, so a test places its own foes
+function fightRoom(char, stage = 0, seed = 3) {
+  const run = new Run({ seed, char })
+  run.stage = stage
+  run.newStage()
+  const w = new World(run, run.makeRoom(run.map.nodes.find((n) => n.kind === 'fight')))
+  w.phase = 'fight'
+  w.room.waves = [{ list: [] }]
+  w.room.areaEnd = null
+  w.strip = null
+  w.wave = 0
+  w.queue = []
+  w.enemies = []
+  w.items = []
+  w.props = []
+  w.hazards = []
+  w.b.crit = 0
+  return w
+}
+function foe(w, type, x, y) {
+  const e = spawnEnemy(w, type, x, y ?? w.player.y, {})
+  e.st = 'move'
+  e.cd = 9
+  w.enemies.push(e)
+  return e
+}
+// walk into the foe in front until the hands close
+function grabFront(w) {
+  for (let n = 0; n < 60 && w.player.st !== 'grab'; n++) stepN(w, 1, () => ({ ...idle, x: 1 }))
+  assert.equal(w.player.st, 'grab')
+}
+
+test("SPECIAL is the character's: DANBI's tiger runs the lane, TAEJIN's WISP DASH cuts through it", () => {
+  const d = fightRoom('danbi')
+  d.player.sp = 100
+  stepN(d, 1, () => press('d'))
+  stepN(d, 20)
+  assert.ok(d.hazards.some((h) => h.kind === 'tiger'))
+  assert.ok(!d.player.wisp)
+  const w = fightRoom('taejin')
+  const p = w.player
+  p.sp = 100
+  const es = [foe(w, 'talgwi', p.x + 40), foe(w, 'talgwi', p.x + 90)]
+  const hp = es.map((e) => e.hp)
+  const x0 = p.x
+  stepN(w, 1, () => press('d'))
+  assert.equal(p.st, 'special')
+  assert.equal(p.wisp.n, 3)
+  assert.ok(p.sp < 1, 'one bar spent ' + p.sp)
+  let inv = true
+  for (let i = 0; i < 90 && p.st === 'special'; i++) {
+    stepN(w, 1)
+    if (p.st === 'special') inv &&= p.inv > 0
+  }
+  assert.ok(inv, 'untouchable through the cuts')
+  assert.notEqual(p.st, 'special')
+  assert.ok(!w.hazards.some((h) => h.kind === 'tiger'))
+  assert.ok(Math.abs(p.x - x0) > 100, 'it travels ' + (p.x - x0))
+  // three cuts back and forth: each foe in the lane is cut more than once
+  es.forEach((e, i) => assert.ok(hp[i] - e.hp >= 30, 'foe ' + i + ' took ' + (hp[i] - e.hp)))
+})
+
+test('SPECIAL in a grab: refused under 100 SP; with it TIGER SWING or FUNGO, for SP and no HP', () => {
+  for (const char of ['danbi', 'taejin']) {
+    const w = fightRoom(char)
+    const p = w.player
+    const e = foe(w, 'talgwi', p.x + 18)
+    const o = foe(w, 'talgwi', p.x - 30)
+    const full = e.hp
+    grabFront(w)
+    p.sp = 60
+    stepN(w, 1, () => press('d'))
+    assert.equal(p.st, 'grab', char + ' keeps holding with 60 SP')
+    assert.equal(p.sp, 60)
+    stepN(w, 1)
+    p.sp = 100
+    const hp = p.hp
+    stepN(w, 1, () => press('d'))
+    assert.equal(p.sp, 0, char)
+    const seen = new Set()
+    for (let i = 0; i < 150; i++) {
+      stepN(w, 1)
+      seen.add(p.st)
+      if (p.st === 'swing') assert.ok(p.grab.sup)
+    }
+    assert.equal(p.hp, hp, char + ' pays no HP')
+    assert.ok(full - e.hp >= 36 || e.dead, char + ' throw lands ' + (full - e.hp))
+    if (char === 'danbi') {
+      assert.ok(seen.has('swing'), [...seen].join())
+      assert.ok(o.hp < full, 'the swing sweeps the foe behind')
+    } else {
+      assert.ok(seen.has('fungo'), [...seen].join())
+      assert.equal(w.stats.homer, 1, 'FUNGO is a HOME RUN')
+    }
+  }
+})
+
+test('FIRECRACKER: plain ATTACK in a crowd still swings, UP+ATTACK tosses it; fuse, then a knockdown', () => {
+  const a = fightRoom('danbi', 3)
+  a.player.held = { kind: 'cracker', uses: 1 }
+  foe(a, 'talgwi', a.player.x + 20)
+  stepN(a, 1, () => press('a'))
+  assert.notEqual(a.player.atk?.kind, 'item', 'a foe in reach gets the bat')
+  assert.equal(a.player.held?.kind, 'cracker')
+  const w = fightRoom('danbi', 3)
+  const p = w.player
+  p.held = { kind: 'cracker', uses: 1 }
+  const e = foe(w, 'talgwi', p.x + 24)
+  const hp = e.hp
+  stepN(w, 1, () => press('a', { y: -1 }))
+  assert.ok(p.atk?.toss, 'UP+ATTACK uses the item')
+  stepN(w, 20)
+  assert.equal(p.held, null)
+  assert.ok(w.items.some((it) => it.kind === 'cracker' && it.lit > 0), 'lit and on its way')
+  assert.equal(e.hp, hp, 'nothing before the fuse burns down')
+  const seen = new Set()
+  for (let i = 0; i < 90; i++) {
+    stepN(w, 1)
+    seen.add(e.st)
+  }
+  assert.ok(hp - e.hp >= 20, 'blast ' + (hp - e.hp))
+  assert.ok(seen.has('air') || seen.has('down'), 'knocked down: ' + [...seen].join())
+  assert.ok(!w.items.some((it) => it.kind === 'cracker'))
+})
+
+test('SOJU: with no swing to land, ATTACK throws it; it breaks into a short fire on the floor', () => {
+  const w = fightRoom('danbi', 3)
+  const p = w.player
+  p.held = { kind: 'soju', uses: 2 }
+  const e = foe(w, 'talgwi', p.x + 70)
+  const hp = e.hp
+  stepN(w, 1, () => press('a'))
+  assert.ok(p.atk?.toss)
+  stepN(w, 50)
+  assert.equal(p.held?.uses, 1, 'two bottles')
+  const fire = w.hazards.find((h) => h.kind === 'flame' && h.owner === 'p')
+  assert.ok(fire, 'the bottle leaves a fire')
+  assert.ok(hp - e.hp > 0)
+  stepN(w, 60 * 4)
+  assert.ok(!w.hazards.includes(fire), 'and it burns out')
+  assert.ok(hp - e.hp >= 20, 'bottle and fire ' + (hp - e.hp))
+})
+
+test('foes carry their item: an ELITE always drops it, a finished foe about one time in three', () => {
+  const w = fightRoom('danbi', 1)
+  const crows = (fin) => {
+    w.items = []
+    for (let i = 0; i < 60; i++) w.kill(foe(w, 'crow', 200), { fin, dir: 1 })
+    return w.items.filter((it) => it.kind === ENEMIES.crow.carry).length
+  }
+  const n = crows(true)
+  assert.ok(n >= 10 && n <= 32, 'finished crows drop ' + n + '/60')
+  assert.equal(crows(false), 0, 'only a finishing blow shakes it loose')
+  w.items = []
+  const wolf = foe(w, 'wolf', 200)
+  wolf.elite = true
+  w.kill(wolf, { dir: 1 })
+  assert.equal(w.items.filter((it) => it.kind === ENEMIES.wolf.carry).length, 1)
+})
+
+test('boss arenas: a drum and a stage item at the bell; a stomp rolls one more in, 20 s apart at most', () => {
+  for (let st = 0; st < 6; st++) {
+    const run = new Run({ seed: 9 + st })
+    const w = new World(run, bossRoom(run, st))
+    assert.equal(w.props.filter((k) => k.kind === 'drum').length, 1, 'drum ' + st)
+    assert.equal(w.items.length, 1, 'item ' + st)
+    assert.ok(STAGES[st].items.includes(w.items[0].kind))
+  }
+  const run = new Run({ seed: 9 })
+  const w = new World(run, bossRoom(run, 0))
+  const seen = new Set(w.props)
+  const at = []
+  for (let i = 0; i < 64 * 60; i++) {
+    w.player.inv = 1
+    w.player.hp = 100
+    stepN(w, 1)
+    for (const k of w.props)
+      if (!seen.has(k)) {
+        seen.add(k)
+        at.push(w.time)
+        assert.ok(k.rollIn, 'it rolls in')
+      }
+    // knock the standing drum over every 5 s so the next stomp can send one; the last 4 s let it settle
+    if (i % 300 === 0 && i < 60 * 60) for (const k of w.props) if (!k.rollIn) w.breakProp(k)
+  }
+  assert.ok(at.length >= 2, 'drums rolled in ' + at.length)
+  for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] >= 20, 'gap ' + (at[i] - at[i - 1]))
+  for (const k of w.props)
+    assert.ok(!k.rollIn && k.x > w.left && k.x < w.right, 'stopped in the arena ' + k.x)
+})
+
+test('a staggered boss can be grabbed: knees, then a SLAM of 40 x stage damage that ends the stagger', () => {
+  for (const char of ['danbi', 'taejin']) {
+    const run = new Run({ seed: 4, char })
+    const w = new World(run, bossRoom(run, 2))
+    w.b.crit = 0
+    stepN(w, 60 * 4)
+    const b = w.boss
+    const p = w.player
+    const dir = Math.sign(b.x - p.x) || 1
+    // standing boss: no grab
+    p.x = b.x - dir * 28
+    p.y = b.y
+    p.inv = 1
+    b.moveCd = 9
+    stepN(w, 20, () => ({ ...idle, x: dir }))
+    assert.notEqual(p.st, 'grab', char + ': a boss on its feet cannot be held')
+    b.forceStagger = true
+    stepN(w, 2)
+    assert.equal(b.st, 'stagger')
+    p.x = b.x - dir * 28
+    p.y = b.y
+    p.st = 'idle'
+    p.inv = 1
+    for (let n = 0; n < 30 && p.st !== 'grab'; n++) stepN(w, 1, () => ({ ...idle, x: dir }))
+    assert.equal(p.st, 'grab', char)
+    assert.ok(p.grab.boss)
+    const hp = b.hp
+    for (let k = 0; k < 3; k++) {
+      stepN(w, 1, () => press('a'))
+      stepN(w, 14)
+    }
+    let slam = 0
+    for (let i = 0; i < 60; i++) {
+      const h0 = b.hp
+      stepN(w, 1)
+      slam = Math.max(slam, h0 - b.hp)
+    }
+    assert.ok(slam >= 40 * STAGE_SCALE[2].hp - 1, char + ' slam ' + slam)
+    assert.ok(hp - b.hp > slam, 'knees first')
+    assert.notEqual(b.st, 'stagger', 'the slam ends the stagger')
+    assert.ok(!b.fly && b.st !== 'air', 'and nothing flies')
+    assert.equal(p.st, 'idle')
+  }
+})
+
+test('WORK GLOVES: throwMul is the throw alone; a batted body and a wall splat take flyMul alone', () => {
+  const take = (gloves) => {
+    const w = fightRoom('danbi')
+    if (gloves) {
+      w.run.addRelic('gloves')
+      w.b = w.run.build
+      w.b.crit = 0
+    }
+    const dummy = (x) => {
+      const e = foe(w, 'talgwi', x)
+      e.hp = e.max = 999
+      return e
+    }
+    const out = { throwMul: w.b.throwMul, flyMul: w.b.flyMul }
+    // a body batted at 300 u/s into another foe: 10 + 300 * 0.04 = 22 before flyMul
+    const flyer = dummy(200)
+    const victim = dummy(260)
+    flyer.st = 'air'
+    flyer.vx = 300
+    flyer.fly = { by: 'bat', hits: new Set([flyer]), power: 0, owner: 'p' }
+    flyHit(w, flyer, victim)
+    out.fly = 999 - victim.hp
+    // the throw itself
+    const t = dummy(140)
+    w.hit(t, { dmg: 30, kind: 'throw', dir: 1, launch: null })
+    out.throw = 999 - t.hp
+    // a body hitting the screen edge at 400 u/s: 8 + 400 * 0.02 = 16 before flyMul
+    const s = dummy(w.cam.x + VW - 8)
+    s.st = 'air'
+    s.z = 30
+    s.vz = 0
+    s.vx = 400
+    s.fly = { by: 'bat', hits: new Set([s]), power: 0, owner: 'p' }
+    w.hitstop = 0
+    stepN(w, 2)
+    out.wall = 999 - s.hp
+    return out
+  }
+  const a = take(false)
+  const g = take(true)
+  assert.ok(Math.abs(g.flyMul / a.flyMul - 1.3) < 0.1 && Math.abs(g.throwMul / a.throwMul - 1.6) < 0.01)
+  for (const o of [a, g]) {
+    assert.ok(Math.abs(o.fly - 22 * o.flyMul) <= 1, `flyHit ${o.fly} at flyMul ${o.flyMul}`)
+    assert.ok(Math.abs(o.wall - 16 * o.flyMul) <= 1, `wall ${o.wall} at flyMul ${o.flyMul}`)
+    assert.ok(Math.abs(o.throw - 30 * o.throwMul) <= 1, `throw ${o.throw} at throwMul ${o.throwMul}`)
+  }
+  // before the fix a batted body took both: 22 x 1.6 x flyMul
+  assert.ok(g.fly < 22 * g.flyMul * 1.2)
 })

@@ -1,5 +1,7 @@
-// 2P colours: each slugger's jacket, and the trim dyed with it, in other colours. Bought with
-// MERIT in DOJO, picked on the select screen with SPECIAL. Looks only: no fight number reads them.
+// 2P colours: each slugger's jacket, and the trim dyed with it (sneakers, bat tape), in other
+// colours. Bought with MERIT in DOJO, picked on the select screen with SPECIAL. Looks only: no
+// fight number reads them. Horns, face paint, lips, Taejin's hair streak and the portrait's
+// backdrop keep their colours, as in an arcade 2P palette (see dye below).
 // band: which pixels take the dye. Hues from..to in degrees (wrapping past 360) with at least this
 // saturation, so skin, hair and the black kit stay as drawn (measured off hero:0 and jin:0).
 // A swap turns the hue by turn, scales saturation by s and lightness by l, then adds lift. chip is
@@ -53,4 +55,203 @@ export function owned(colors, char) {
 export function colorCost(colors) {
   const n = Object.keys(colors || {}).filter((k) => BY_KEY[k]).length
   return COLOR_COST[Math.min(n, COLOR_COST.length - 1)]
+}
+
+// ---------- the dye ----------
+// The jacket shares its hue with the horns, the face paint and lips (Danbi), the hair streak and
+// headband (Taejin) and the portraits' backdrops, so the band alone would dye them all. On a sprite
+// frame, a small patch of band pixels centred in the frame's head box stays as drawn; so does a
+// speck of skin outline that happens to share the hue, away from any patch that takes the dye. A
+// portrait takes the dye only inside its jacket outline.
+// Head boxes per frame: [x0, y0, x1, y1] in frame pixels (hero and jin sheets, throws 0-3 Danbi,
+// 4-7 Taejin), drawn round hair, horns and face.
+const HEADS = {
+  'hero:0': [30, 0, 64, 25],
+  'hero:1': [30, 0, 66, 25],
+  'hero:2': [48, 0, 88, 27],
+  'hero:3': [30, 0, 70, 25],
+  'hero:4': [31, 15, 66, 42],
+  'hero:5': [38, 0, 72, 22],
+  'hero:6': [40, 0, 80, 26],
+  'hero:7': [24, 6, 60, 32],
+  'hero:8': [42, 0, 78, 24],
+  'hero:9': [16, 10, 54, 36],
+  'hero:10': [22, 12, 48, 42],
+  'hero:11': [36, 2, 74, 34],
+  'hero:12': [66, 0, 102, 26],
+  'hero:13': [4, 0, 40, 22],
+  'hero:14': [0, 0, 32, 13],
+  'hero:15': [26, 16, 54, 44],
+  'throws:0': [48, 0, 102, 34],
+  'throws:1': [4, 6, 50, 40],
+  'throws:2': [36, 18, 58, 42],
+  'throws:3': [52, 0, 106, 40],
+  'jin:0': [26, 0, 60, 26],
+  'jin:1': [24, 0, 60, 27],
+  'jin:2': [50, 0, 86, 27],
+  'jin:3': [32, 0, 68, 27],
+  'jin:4': [30, 12, 64, 40],
+  'jin:5': [34, 0, 68, 28],
+  'jin:6': [42, 0, 80, 28],
+  'jin:7': [18, 6, 58, 36],
+  'jin:8': [36, 0, 72, 30],
+  'jin:9': [12, 12, 52, 40],
+  'jin:10': [40, 14, 58, 44],
+  'jin:11': [36, 0, 72, 30],
+  'jin:12': [56, 0, 96, 32],
+  'jin:13': [4, 0, 40, 30],
+  'jin:14': [0, 2, 22, 32],
+  'jin:15': [30, 18, 60, 46],
+  'throws:4': [64, 0, 102, 32],
+  'throws:5': [12, 2, 52, 34],
+  'throws:6': [36, 20, 60, 46],
+  'throws:7': [66, 0, 104, 36],
+}
+// A portrait's jacket: polygons in the 96px face's pixels (the 26px _hud copy is the same
+// picture, scaled). Traced off the band map so the backdrop, the neck creases and the face stay out.
+const KIT = {
+  face_danbi: [
+    [[0, 96], [0, 80], [8, 74], [12, 71], [16, 67], [26, 64], [30, 62], [38, 61], [46, 63], [52, 64], [57, 65], [60, 72], [62, 80], [64, 88], [64, 96]],
+    [[69, 96], [69, 63], [96, 63], [96, 96]],
+  ],
+  face_taejin: [
+    [[0, 96], [0, 72], [10, 69], [18, 66], [20, 61], [24, 59], [50, 60], [50, 96]],
+    [[70, 96], [70, 84], [80, 83], [96, 83], [96, 96]],
+  ],
+}
+// what dye() may touch on a sprite frame (by key) or a picture (by name, w its width)
+export function dyeArea(name, w) {
+  if (HEADS[name]) return { head: HEADS[name] }
+  const kit = KIT[name.replace(/_hud$/, '')]
+  if (kit) return { kit: kit.map((poly) => poly.map(([x, y]) => [(x * w) / 96, (y * w) / 96])) }
+  return {}
+}
+const inPoly = (poly, x, y) => {
+  let n = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i],
+      [xj, yj] = poly[j]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) n = !n
+  }
+  return n
+}
+// Dye RGBA pixels p (w x h) in a 2P colour, in place. Band pixels (hue in the band, saturated
+// enough) get the hue turn and the saturation/lightness scale; area (dyeArea) says which of them
+// are the jacket.
+export function dye(p, w, h, pal, area = {}) {
+  const [lo, hi, smin] = pal.band
+  const turn = pal.turn || 0,
+    ks = pal.s ?? 1,
+    kl = pal.l ?? 1,
+    lift = pal.lift || 0
+  const n = w * h
+  const hsl = new Float64Array(n * 3)
+  const band = new Uint8Array(n)
+  for (let i = 0; i < n; i++) {
+    const o = i * 4
+    if (!p[o + 3]) continue
+    const r = p[o] / 255,
+      gr = p[o + 1] / 255,
+      b = p[o + 2] / 255
+    const mx = Math.max(r, gr, b),
+      mn = Math.min(r, gr, b),
+      dd = mx - mn,
+      l = (mx + mn) / 2
+    if (!dd || l < 0.04) continue
+    const s = dd / (1 - Math.abs(2 * l - 1))
+    if (s < smin) continue
+    let hh = mx === r ? ((gr - b) / dd + 6) % 6 : mx === gr ? (b - r) / dd + 2 : (r - gr) / dd + 4
+    hh *= 60
+    if (lo > hi ? hh < lo && hh >= hi : hh < lo || hh >= hi) continue
+    band[i] = 1
+    hsl[i * 3] = hh
+    hsl[i * 3 + 1] = s
+    hsl[i * 3 + 2] = l
+  }
+  if (area.kit) {
+    for (let i = 0; i < n; i++)
+      if (band[i] && !area.kit.some((poly) => inPoly(poly, (i % w) + 0.5, ((i / w) | 0) + 0.5))) band[i] = 0
+  } else if (area.head) {
+    // patches of band pixels, 8-connected: size and centre
+    const lab = new Int32Array(n).fill(-1)
+    const size = [],
+      cx = [],
+      cy = []
+    const stack = []
+    for (let i = 0; i < n; i++) {
+      if (!band[i] || lab[i] >= 0) continue
+      const id = size.length
+      let k = 0,
+        sx = 0,
+        sy = 0
+      lab[i] = id
+      stack.push(i)
+      while (stack.length) {
+        const q = stack.pop(),
+          x = q % w,
+          y = (q / w) | 0
+        k++
+        sx += x
+        sy += y
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const X = x + dx,
+              Y = y + dy
+            if (X < 0 || Y < 0 || X >= w || Y >= h) continue
+            const j = Y * w + X
+            if (band[j] && lab[j] < 0) ((lab[j] = id), stack.push(j))
+          }
+      }
+      size.push(k)
+      cx.push(sx / k + 0.5)
+      cy.push(sy / k + 0.5)
+    }
+    const [x0, y0, x1, y1] = area.head
+    // a patch under 150 px centred in the head box is the head's (the jacket's main panels are
+    // bigger, so a box that overlaps them costs nothing)
+    const keep = size.map((k, id) => k < 150 && cx[id] >= x0 && cx[id] < x1 && cy[id] >= y0 && cy[id] < y1)
+    // a speck under 8 px with no dyed patch of 40+ px within 2 px: skin outline, not cloth
+    const near = (q) => {
+      const x = q % w,
+        y = (q / w) | 0
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const X = x + dx,
+            Y = y + dy
+          if (X < 0 || Y < 0 || X >= w || Y >= h) continue
+          const id = lab[Y * w + X]
+          if (id >= 0 && !keep[id] && size[id] >= 40) return true
+        }
+      return false
+    }
+    const cloth = new Uint8Array(size.length)
+    for (let i = 0; i < n; i++) if (band[i] && size[lab[i]] < 8 && !keep[lab[i]] && near(i)) cloth[lab[i]] = 1
+    for (let i = 0; i < n; i++) {
+      if (!band[i]) continue
+      const id = lab[i]
+      if (keep[id] || (size[id] < 8 && !cloth[id])) band[i] = 0
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    if (!band[i]) continue
+    const h2 = (hsl[i * 3] + turn + 720) % 360,
+      s2 = Math.min(1, hsl[i * 3 + 1] * ks),
+      l2 = Math.min(1, Math.max(0, hsl[i * 3 + 2] * kl + lift))
+    const C = (1 - Math.abs(2 * l2 - 1)) * s2,
+      X = C * (1 - Math.abs(((h2 / 60) % 2) - 1)),
+      m = l2 - C / 2
+    const q = (h2 / 60) | 0
+    const rgb = [
+      [C, X, 0],
+      [X, C, 0],
+      [0, C, X],
+      [0, X, C],
+      [X, 0, C],
+      [C, 0, X],
+    ][q]
+    const o = i * 4
+    p[o] = Math.round((rgb[0] + m) * 255)
+    p[o + 1] = Math.round((rgb[1] + m) * 255)
+    p[o + 2] = Math.round((rgb[2] + m) * 255)
+  }
 }

@@ -239,3 +239,5 @@ for (const [name, sh, q, [fx, fy, fw, fh], outW] of PANELS) {
   await img.png({ palette: true, colors: 200, dither: 0.4, effort: 9 }).toFile(OUT + name + '.png')
 }
 console.log('story', PANELS.length, 'panels')
+// the pixel key art and the 2P colour layers are cut from these stills: bake them again
+await import('./keyart.mjs')

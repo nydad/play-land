@@ -79,7 +79,7 @@ export function drawWorld(w, o = {}) {
         f.y - 1,
         () => g.spr(f.chest ? 'prop:15' : 'prop:3', f.x, f.y, { alpha: Math.min(1, (f.life - f.t) * 4) }),
       ])
-  for (const k of w.props) list.push([k.y, () => (k.gim ? drawGimProp(w, k, o.quiet) : drawProp(k))])
+  for (const k of w.props) list.push([k.y, () => (k.gim ? drawGimProp(w, k, o.quiet) : drawProp(w, k))])
   if (w.machine) list.push([w.machine.y, () => drawMachine(w, w.machine)])
   if (w.stall) list.push([w.stall.y, () => drawStall(w, w.stall)])
   if (w.cage) {
@@ -1061,9 +1061,56 @@ function drawEnemy(w, e) {
   }
 }
 
-function drawProp(k) {
+// The same star on every object a swing can send rolling. Anchor
+// the glint to the mark on its art, separate from the pickup outline.
+const SEAL = [
+  [0, 10],
+  [8, 10],
+  [0, 10],
+  [0, 10],
+  [6, 13],
+  [7, 12],
+]
+function parcelSeal(w, frame, x, y) {
+  const [dx, dy] = SEAL[frame >> 1],
+    cx = x + dx,
+    cy = y - dy
+  const light = Math.sin(w.time * 4.7 + x)
+  const c = light > 0.72 ? '#ffffdf' : '#ffde4c'
+  for (let i = -3; i <= 3; i++) {
+    const r = 3 - Math.abs(i)
+    g.rect(cx - r, cy + i, r * 2 + 1, 1, '#b50d11')
+  }
+  g.rect(cx - 1, cy - 1, 3, 3, c)
+  g.rect(cx - 2, cy, 5, 1, c)
+  g.rect(cx, cy - 2, 1, 5, c)
+  if (light > 0.86) {
+    g.rect(cx - 3, cy, 7, 1, c)
+    g.rect(cx, cy - 3, 1, 7, c)
+  }
+}
+function drawProp(w, k) {
   const x = Math.round(k.x),
     y = Math.round(k.y - (k.z || 0))
+  if (w.belt) {
+    if (k.kind === 'box') {
+      const frame =
+        k.drop === 'card' || k.drop === 'toad'
+          ? 15
+          : k.drop === 'item'
+            ? 13
+            : ['rice', 'chicken', 'soda'].includes(k.drop)
+              ? 14
+              : 12
+      g.spr('cargo:' + frame, x, y)
+      return
+    }
+    const rolling = k.rollIn || (k.fly && (k.fly.roll || Math.floor(Math.abs(k.spin || 0)) % 2))
+    const frame = w.stage * 2 + (rolling ? 1 : 0)
+    g.spr('cargo:' + frame, x, y, { flip: !!rolling && (k.fly || k.rollIn).vx < 0 })
+    if (!k.fly && !k.rollIn) parcelSeal(w, frame, x, y)
+    return
+  }
   if (k.kind === 'box') {
     const frame =
       k.drop === 'card' || k.drop === 'toad'

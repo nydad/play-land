@@ -937,9 +937,13 @@ for (const sheet of sheets) {
 }
 // Props are drawn at their actual interaction size in the world. Each
 // silhouette has its own bounds. Anchor them at the foot of the object.
-{
-  const src = await load(SRC + 'street_props.png')
-  const widths = [23, 19, 26, 26, 47, 48, 31, 22, 24, 34, 35, 34, 29, 22, 28, 28]
+for (const [name, source, widths] of [
+  ['prop', 'street_props', [23, 19, 26, 26, 47, 48, 31, 22, 24, 34, 35, 34, 29, 22, 28, 28]],
+  // Two frames per district: upright and rolling. The last row
+  // previews the coins, kit, meal and treasure inside a breakable.
+  ['cargo', 'streetcargo', [23, 26, 23, 27, 25, 26, 26, 27, 20, 27, 24, 27, 24, 25, 28, 29]],
+]) {
+  const src = await load(SRC + source + '.png')
   for (const [i, width] of widths.entries()) {
     const x = i % 4,
       y = i >> 2,
@@ -947,7 +951,7 @@ for (const sheet of sheets) {
     const { box, part } = figure(src, edge(x), edge(y), edge(x + 1), edge(y + 1))
     const w = Math.round(width * DENS)
     const small = pixelate(await resize(part, w, Math.round((w * box.h) / box.w)), 110)
-    pieces.push({ key: 'prop:' + i, img: small, px: w >> 1, py: small.h - 1, dens: DENS })
+    pieces.push({ key: name + ':' + i, img: small, px: w >> 1, py: small.h - 1, dens: DENS })
   }
 }
 // icons: 14 and 26 px for menus, and the same at DENS for pickups lying in the fight

@@ -1465,7 +1465,11 @@ export class World {
   breakProp(k) {
     if (k.gone) return
     k.gone = true
-    this.sfx('break')
+    const cargo = this.belt && k.kind === 'drum'
+    this.sfx('break', cargo ? { district: this.stage } : {})
+    const shard = cargo
+      ? ['#d07248', '#f04c42', '#ffb400', '#ffa5cb', '#d84a3a', '#dba34e'][this.stage]
+      : '#d84a3a'
     if (k.kind === 'box' && ['coins', 'card', 'toad'].includes(k.drop)) {
       this.addFx({ type: 'cache', chest: k.drop !== 'coins', x: k.x, y: k.y, life: 0.7 })
     }
@@ -1479,7 +1483,7 @@ export class World {
         vy: this.fxr.range(-140, -40),
         grav: 400,
         life: 0.6,
-        color: k.kind === 'box' ? '#c98a4a' : '#d84a3a',
+        color: k.kind === 'box' ? '#c98a4a' : shard,
       })
     if (k.drop === 'item') dropItem(this, k.x, k.y, this.stageItem())
     else if (k.drop === 'card') dropCard(this, k.x, k.y)

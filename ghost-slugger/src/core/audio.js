@@ -656,7 +656,21 @@ export const SFX = {
     c.noise(d, t, 0.3, 0.5, { f: 700, fTo: 90 })
   },
   break(c, t, o, d) {
-    c.noise(d, t, 0.25, 0.5, { f: 2600, fTo: 400 })
+    // Clay, leather, wire, paper, sheet steel and bronze.
+    const material = [
+      [1300, 0.095, 0.12, 1200],
+      [194, 0.17, 0.37, 75],
+      [826, 0.17, 0.18, 570],
+      [588, 0.14, 0.16, 918],
+      [282, 0.22, 0.28, 155],
+      [539, 0.4, 0.18, 524],
+    ][o.district]
+    if (material) {
+      const [hz, dur, level, slide] = material
+      c.tone(d, t, hz, dur, level, { type: 'sine', slide })
+      c.tone(d, t + 0.046, hz * 1.53, dur * 0.82, level * 0.67, { type: 'tri', slide: slide * 1.43 })
+    }
+    c.noise(d, t, 0.25, material ? 0.34 : 0.5, { f: 2600, fTo: 400 })
     c.tone(d, t, 240, 0.08, 0.2, { duty: 0.125, slide: 90 })
   },
   shield(c, t, o, d) {

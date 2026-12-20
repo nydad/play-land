@@ -84,22 +84,27 @@ export function playRun(o = {}) {
   const log = []
   let totalDeaths = 0
   let stuck = 0
+  let golds = 0 // maps that hid the gold '?'
   for (let stage = 0; stage < 6; stage++) {
     run.stage = stage
     run.newStage()
+    if (run.map.nodes.some((n) => n.secret)) golds++
     while (true) {
       const ch = run.choices()
       if (!ch.length) break
+      // the gold '?' when it shows: a player who finds one goes in
       const pref = (n) =>
-        ({
-          fight: 3,
-          elite: o.elites ? 4 : 2,
-          shop: 2.5,
-          rest: run.hp < run.build.maxHp * 0.6 ? 5 : 1,
-          event: 1,
-          bonus: 3,
-          boss: 9,
-        })[n.kind]
+        n.secret
+          ? 4
+          : {
+              fight: 3,
+              elite: o.elites ? 4 : 2,
+              shop: 2.5,
+              rest: run.hp < run.build.maxHp * 0.6 ? 5 : 1,
+              event: 1,
+              bonus: 3,
+              boss: 9,
+            }[n.kind]
       const node = ch.slice().sort((a, b) => pref(b) - pref(a))[0]
       run.enter(node)
       if (node.kind === 'rest') {
@@ -129,7 +134,7 @@ export function playRun(o = {}) {
       log.push({
         stage,
         kind: node.kind,
-        mod: node.mod,
+        mod: node.secret ? 'gold' : node.mod,
         deaths: r.deaths,
         s: Math.round(r.seconds),
         hp: run.hp,
@@ -167,5 +172,5 @@ export function playRun(o = {}) {
       }
     }
   }
-  return { run, log, totalDeaths, stuck }
+  return { run, log, totalDeaths, stuck, golds }
 }

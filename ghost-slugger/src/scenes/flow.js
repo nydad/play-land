@@ -49,6 +49,7 @@ export function resumeRun(game) {
     } else run.continueRun()
   }
   const at = d.at
+  if (at.s === 'tally' && at.tally) return game.go(new StageClear(run, null, at.tally))
   if (at.s === 'intro') return stageIntro(game, run)
   if (at.s === 'node' && run.map.nodes[at.node]) return enterNode(game, run, run.map.nodes[at.node])
   if (at.s === 'pitch' || (at.s === 'reward' && at.kind === 'boss' && run.stage === 5))
@@ -75,14 +76,12 @@ export function roomCleared(game, fight) {
   if (node.kind === 'boss') {
     const s = game.save
     s.totals.bosses++
-    if (run.stage === 0 && !s.unlocked.taejin) {
-      s.unlocked.taejin = true
-      run.unlockedNow = 'taejin'
-    }
+    const unlock = run.stage === 0 && !s.unlocked.taejin
+    if (unlock) s.unlocked.taejin = true
     game.persist()
-    const clear = new StageClear(run, fight.w)
-    // the boss's time, and whether the next map hides the gold '?' (run.bossCleared)
+    const clear = new StageClear(run, fight.w, null, unlock)
     run.bossCleared(fight.w)
+    game.suspend(run, { s: 'tally', tally: clear.tally })
     return game.go(clear)
   }
   if (node.kind === 'bonus') return toMap(game, run)

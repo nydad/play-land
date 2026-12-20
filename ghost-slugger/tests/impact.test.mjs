@@ -560,3 +560,31 @@ test('a buffered rising attack and a chained dodge cannot strand the slugger abo
       assert.equal(p.vz, 0)
     }
 })
+
+test('regular hits cap before damage modifiers, boss hits bypass it and one HP remains playable', () => {
+  for (const char of chars) {
+    for (const [risk, guard] of [
+      [1, 1],
+      [1.2, 1],
+      [1.05, 0.85],
+      [1.2, 0.8 * 0.85],
+    ]) {
+      const { run, w, p, add } = lab(char)
+      run.hurtMul = risk
+      w.b.dmgTaken = guard
+      const max = w.b.maxHp
+      assert.equal(w.hurt(999, add(), { dir: -1 }), true)
+      assert.equal(p.hp, max - Math.round(max * 0.35 * risk * guard))
+    }
+    const { w, p, add } = lab(char)
+    const boss = add(193, {}, 'heukbeom')
+    assert.equal(w.hurt(w.b.maxHp - 1, boss, { dir: -1 }), true)
+    assert.equal(p.hp, 1)
+    assert.ok(!p.dying)
+    p.inv = 0
+    w.frames++
+    assert.equal(w.hurt(1, boss, { dir: -1 }), true)
+    assert.equal(p.hp, 0)
+    assert.equal(p.dying, true)
+  }
+})

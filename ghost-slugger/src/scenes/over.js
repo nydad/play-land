@@ -31,7 +31,7 @@ export class Continue {
       game.sfx('coin')
       game.sfx('ready')
       this.fight.revive()
-      game.save.totals.continues++
+      // Profile totals are banked once, alongside kills and homers, by flow.finalize.
       return flow.resume(game, this.fight)
     }
     // GIVE UP is held, not tapped, so a stray Esc never ends the run; a key already down when the

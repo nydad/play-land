@@ -3,24 +3,17 @@ import { clamp, bodyW } from '../core/util.js'
 import { openUp } from './bounty.js'
 import { pitchBack } from './bonus.js'
 import { featById } from '../data/feats.js'
-import { STAGE_SCALE } from '../data/enemies.js'
+import { procMul, PROC_DMG } from '../data/charms.js'
 
 const has = (w, k) => w.b.has.has(k)
-// Proc damage grows with the square root of enemy HP (STAGE_SCALE.hp: x1.84 by STAGE 6, where HP
-// is x3.4), so a fire, thunder or soul build keeps up the way batted bodies do without outrunning
-// a bat. A charm's printed number is its STAGE 1 value. Only damage scales: cooldowns, percents
-// and speeds stay as printed.
-export const procScale = (w) => Math.sqrt(STAGE_SCALE[clamp(w.stage || 0, 0, 5)].hp)
-const DMG = new Set(
-  ['fire', 'thunder', 'soul'].flatMap((s) => ['bat', 'swing', 'dodge', 'special'].map((m) => s + '_' + m))
-)
-DMG.delete('soul_special') // the second pass, in percent
-DMG.add('wind_swing') // the twister, per second
-const val = (w, k) => (w.b.v[k] || 0) * (DMG.has(k) ? procScale(w) : 1)
+// Proc damage grows with the STAGE (data/charms.js procMul, which the cards print from too). Only
+// damage scales: cooldowns, percents and speeds stay as they are.
+export const procScale = (w) => procMul(w.stage)
+const val = (w, k) => (w.b.v[k] || 0) * (PROC_DMG.has(k) ? procScale(w) : 1)
 
 // ---------- damage rules that read the target ----------
 // A boss's school weakness (data/stages.js weak): that school's charms hit it 30% harder. For a
-// proc that is the whole hit; for a charm that multiplies (DIAMOND BAT, STEEL SWING, IRON TIGER,
+// proc that is the whole hit; for a charm that multiplies (DIAMOND BAT, STEEL SWING, IRONCLAD,
 // GALE BAT's speed) it is the charm's share of the hit. SHAMAN BLADE: +40% under half HP.
 export const WEAK_MUL = 1.3
 const WEAK_C = { fire: '#ff6a3d', thunder: '#ffe14d', soul: '#5ef0ff', iron: '#ffb54a', wind: '#7dff9a' }

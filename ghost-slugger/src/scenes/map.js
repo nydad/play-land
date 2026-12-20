@@ -14,6 +14,7 @@ import { syncFeats } from '../save.js'
 import { drawBuild, pageBuild } from './build.js'
 import { lifeIcon } from '../view/hud.js'
 import { drawPanel, night, PANEL } from './night.js'
+import { paletteOf } from '../data/palettes.js'
 import * as flow from './flow.js'
 
 // Seven-segment digits for the stage card's alarm clock, drawn with rects at native size.
@@ -57,6 +58,14 @@ export function segDigit(x, y, d, lit, w = 26, h = 46, t = 4) {
 export function kingStill(char) {
   const name = char === 'danbi' ? 'story_king' : 'story_king_solo'
   return g.img[name] ? name : null
+}
+// Danbi's still in a 2P colour: her jacket layer (scripts/keyart.mjs), dyed as the endings do
+export function kingJacket(run, bg, x, y, a = 1) {
+  const pal = bg === 'story_king' && paletteOf(run.char, run.color)
+  if (!pal) return
+  g.alpha(a)
+  g.imageHue(bg + '_jk', x, y, pal)
+  g.alpha(1)
 }
 
 // The stage card: the stage plate behind letterbox bars, STAGE n, the hour on a red alarm clock,
@@ -117,7 +126,9 @@ export class StageIntro {
       // Taejin's shorter still stands on the sill (y 204), so its top edge falls behind the clock
       // case and no line of type straddles it
       const ih = g.img[bg].height
-      g.image(bg, 0, ih < H - 60 ? 204 - ih : Math.round((H - ih) / 2), undefined, undefined, a)
+      const iy = ih < H - 60 ? 204 - ih : Math.round((H - ih) / 2)
+      g.image(bg, 0, iy, undefined, undefined, a)
+      kingJacket(this.run, bg, 0, iy, a)
     } else g.plate(bg, 0, 0, a)
     // a dark band behind the type so it holds on any plate, and a darker sill under the night strip
     g.alpha(0.55)

@@ -956,6 +956,20 @@ function slamFloor(w, p, a) {
   p.slammed = true
   const x = p.x + p.dir * 26
   w.addFx({ type: 'ring', x, y: p.y, z: 0, life: 0.3, color: '#ffcf3f', r: 26, flat: true })
+  // the floor takes it: a white flash ring out wide, cracks, and grit thrown up
+  w.addFx({ type: 'ring', x, y: p.y, z: 0, life: 0.16, color: '#fff6e0', r: 46, flat: true })
+  w.addFx({ type: 'crack', x, y: p.y, life: 0.6, seed: w.fxr.range(0, 6) })
+  for (let i = 0; i < 6; i++)
+    w.addFx({
+      type: 'chip',
+      x: x + w.fxr.range(-8, 8),
+      y: p.y - 2,
+      vx: w.fxr.range(-70, 70),
+      vy: w.fxr.range(-150, -70),
+      grav: 560,
+      life: 0.32,
+      color: i % 3 ? '#b8a8c8' : '#fff6e0',
+    })
   w.addFx({ type: 'dust', x, y: p.y, life: 0.35 })
   w.kick(p.dir, 3, 7)
   w.shake = Math.max(w.shake, 3)
@@ -1489,6 +1503,18 @@ function updateWisp(w, p, dt) {
     p.dir = d
     w.sfx('wisp', { gap: 0 })
     w.addFx({ type: 'ring', x: p.x, y: p.y, z: 0, life: 0.2, color: '#5ef0ff', r: 16, flat: true })
+    // the cut itself: a hard line at bat height that runs with him and is gone behind him
+    const x1 = clamp(p.x + d * WISP.dist, w.left, w.right)
+    w.addFx({
+      type: 'cut',
+      x: p.x,
+      y: p.y,
+      z: 30,
+      x1,
+      grow: WISP.cut,
+      life: WISP.cut + 0.1,
+      color: '#5ef0ff',
+    })
   }
   if (t - i * per >= WISP.cut) {
     p.frame = 7
@@ -1496,16 +1522,20 @@ function updateWisp(w, p, dt) {
   }
   p.frame = 6
   p.vx = (d * WISP.dist) / WISP.cut
-  w.addFx({
-    type: 'after',
-    x: p.x,
-    y: p.y,
-    z: 0,
-    frame: p.sheet + ':6',
-    dir: d,
-    life: 0.24,
-    color: '#5ef0ff',
-  })
+  // a ghost every third frame, not every frame: two clear copies a cut that are soon gone read as
+  // speed, six overlapping ones as a smear
+  if (Math.round((t - i * per) * 60) % 3 === 0)
+    w.addFx({
+      type: 'after',
+      x: p.x,
+      y: p.y,
+      z: 0,
+      frame: p.sheet + ':6',
+      dir: d,
+      life: 0.16,
+      color: '#5ef0ff',
+      step: true,
+    })
   procs.tigerStep(w, { t: p.t, x: p.x, y: p.y })
   for (const e of w.enemies) {
     if (!w.targetable(e) || k.hits.has(e)) continue

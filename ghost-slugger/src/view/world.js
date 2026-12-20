@@ -5,7 +5,7 @@ import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
 import { coin } from './coin.js'
 import { toad, card } from './treasure.js'
-import { toastPlate } from './hud.js'
+import { hudBoxes } from './hud.js'
 
 const INK = '#05040e'
 const r = Math.random
@@ -50,6 +50,7 @@ export function drawWorld(w, o = {}) {
   for (const it of w.items) shadow(it.x, it.y, it.kind === 'manhole' ? 12 : 6, it.z)
   // telegraphs sit on top of the floor and the shadows, under every body
   drawGroundHazards(w)
+  for (const f of w.fx) if (f.type === 'crack') drawCrack(f)
   // something coming down from above: where it lands fills in as it falls
   for (const e of w.enemies)
     if (e.drop && e.z > 2 && !e.hidden)
@@ -698,25 +699,9 @@ function drawEnemy(w, e) {
           ? AFFIXES[[...e.affix][0]].color
           : '#ff4a5a'
         : null
-  if (rim) {
-    // a dark keyline outside the colour rim keeps it off a red or busy backdrop and apart from
-    // the body behind it
-    for (const [dx, dy] of [
-      [-2, 0],
-      [2, 0],
-      [0, -2],
-      [-1, -1],
-      [1, -1],
-    ])
-      g.spr(key, x, y, { ...o, ox: (o.ox || 0) + dx, oy: (o.oy || 0) + dy, sil: INK, flash: 0 })
-    for (const [dx, dy] of [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1],
-    ])
-      g.spr(key, x, y, { ...o, ox: (o.ox || 0) + dx, oy: (o.oy || 0) + dy, sil: rim, flash: 0 })
-  }
+  // a dark keyline outside the colour rim keeps it off a red or busy backdrop and apart from
+  // the body behind it (one cached picture: gfx.js sprKeyline)
+  if (rim) g.sprKeyline(key, x, y, rim, INK, o)
   // a wind-up also reddens the body in beats, so it never reads as a steady elite rim
   if (telling && !e.dead && !o.flash && Math.floor(w.time * 8) % 2) {
     o.flash = 0.28
@@ -850,6 +835,79 @@ function dangerLane(w, h, k) {
   for (let x = h.dir > 0 ? x0 + off : x1 - off - 6; h.dir > 0 ? x < x1 : x > x0; x += step * h.dir)
     g.rect(x, h.y - 1, 6, 2, HOT)
 }
+// A patch of fire on the floor: tongues that taper in steps (dark edge, the colour, a pale core),
+// each on its own slow flicker and sway, over a glow, with a spark now and then rising off a tip.
+// h.color is the flame, h.tip its core.
+const EDGE_OF = {}
+const darker = (hex) => {
+  if (EDGE_OF[hex]) return EDGE_OF[hex]
+  const n = parseInt(hex.slice(1), 16)
+  const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * 0.55 + 4))
+  return (EDGE_OF[hex] = '#' + c.map((v) => v.toString(16).padStart(2, '0')).join(''))
+}
+function drawFlame(w, h) {
+  const life = clamp(h.t / 0.15, 0, 1) * clamp((h.life - h.t) / (h.life * 0.3), 0, 1)
+  const tip = h.tip || '#ffcf3f'
+  const edge = darker(h.color)
+  const n = h.licks || Math.max(3, Math.round(h.r / 5))
+  const seed = (h.x * 0.37 + h.y * 0.71) % 6.28
+  g.alpha(0.32 * life)
+  g.ellipse(h.x, h.y, h.r, 3.5, h.color)
+  g.alpha(0.3 * life)
+  g.ellipse(h.x, h.y, h.r * 0.55, 2, tip)
+  g.alpha(1)
+  if (life <= 0) return
+  const T = w.time
+  const wb = h.r >= 18 ? 5 : h.r >= 12 ? 4 : 3
+  // every tongue as four steps up, each narrower and leaning further into its sway
+  const steps = []
+  for (let i = 0; i < n; i++) {
+    const rel = (i + 0.5) / n - 0.5
+    const fx = h.x + rel * h.r * 1.5 + Math.sin(T * 4 + i * 2.3 + seed) * 1.2
+    const fy = h.y + ((i % 3) - 1) * 1.5
+    const hgt =
+      (7 + 13 * life) * (1 - Math.abs(rel) * 0.8) * (0.72 + 0.28 * Math.sin(T * 15 + i * 1.9 + seed))
+    const sway = Math.sin(T * 8 + i * 1.3 + seed) * 2
+    for (let j = 0; j < 4; j++) {
+      const u0 = j / 4,
+        u1 = (j + 1) / 4
+      const wd = Math.max(1, Math.round(wb * (1 - u0 * 0.75)))
+      steps.push([fx + sway * u0 * u0, fy - hgt * u1, wd, Math.max(1, hgt * (u1 - u0) + 0.5), j])
+    }
+    // a spark off the tip, rising and drifting, every so often
+    const ph = (T * 0.9 + i * 0.37 + seed) % 1
+    if (ph < 0.45) steps.push([fx + sway + Math.sin(ph * 9 + i) * 2, fy - hgt - ph * 26, 1, 1, -1])
+  }
+  // three passes, so the tongues run together into one fire: the dark edge, the colour, a core low down
+  for (const [cx, y0, wd, hh, j] of steps)
+    if (j >= 0) g.rect(cx - wd / 2 - 0.75, y0 - 0.5, wd + 1.5, hh + 0.5, edge)
+  for (const [cx, y0, wd, hh, j] of steps) if (j >= 0) g.rect(cx - wd / 2, y0, wd, hh, h.color)
+  for (const [cx, y0, wd, hh, j] of steps)
+    if (j === 0 || j === 1) g.rect(cx - wd / 4, y0 + (j ? 1 : 0), Math.max(1, wd / 2), hh, tip)
+    else if (j < 0) g.rect(cx, y0, 1, 1, tip)
+}
+// SLAM's mark: dark cracks out from where the bat met the floor, flat on the ground, a white
+// flash at their middle for the first frames; they blink out
+function drawCrack(f) {
+  const k = f.t / f.life
+  if (k > 0.7 && Math.floor(f.t * 30) % 2) return
+  if (f.t < 0.07) g.ellipse(f.x, f.y, 12, 4, '#fff6e0')
+  for (let i = 0; i < 6; i++) {
+    const a = f.seed + i * 1.05
+    const len = 13 + ((i * 5 + Math.round(f.seed * 7)) % 3) * 5
+    let px = f.x,
+      py = f.y
+    for (let j = 1; j <= 3; j++) {
+      const aa = a + (j % 2 ? 0.22 : -0.18)
+      const nx = f.x + Math.cos(aa) * ((len * j) / 3),
+        ny = f.y + Math.sin(aa) * ((len * j) / 3) * 0.36
+      g.line(px, py + 1, nx, ny + 1, '#a898c8')
+      g.line(px, py, nx, ny, '#0c0818', j === 1 ? 2 : 1)
+      px = nx
+      py = ny
+    }
+  }
+}
 function drawGroundHazards(w) {
   for (const h of w.hazards) {
     switch (h.kind) {
@@ -951,18 +1009,9 @@ function drawGroundHazards(w) {
         g.rect(tip - 3, h.y - 33, 6, 6, '#ffcf3f')
         break
       }
-      case 'flame': {
-        const k = 1 - h.t / h.life
-        for (let i = 0; i < (h.licks || 3); i++) {
-          const fx = h.x + (r() - 0.5) * h.r * 1.6
-          const hgt = 4 + r() * 10 * k
-          g.rect(fx, h.y - hgt, 2, hgt, r() < 0.5 ? h.color : h.tip || '#ffcf3f')
-        }
-        g.alpha(0.3 * k)
-        g.ellipse(h.x, h.y, h.r, 3, h.color)
-        g.alpha(1)
+      case 'flame':
+        drawFlame(w, h)
         break
-      }
       case 'twister': {
         for (let i = 0; i < 6; i++) {
           const yy = h.y - i * 9
@@ -1316,7 +1365,9 @@ const PALS = {
   '#c47bff': ['#2a1050', '#6a3aa8', '#c47bff', '#ead0ff', '#ffffff'],
 }
 const palOf = (c) => PALS[c] || FIRE
+// One step is ~300 rows of pixels, so it goes through g.blobs: drawn once, copied while it holds.
 function fireball(x, cy, R, core, pal, seed) {
+  const list = []
   for (const [sc, c] of [
     [1, pal[0]],
     [0.86, pal[1]],
@@ -1324,16 +1375,19 @@ function fireball(x, cy, R, core, pal, seed) {
     [0.46, pal[3]],
   ]) {
     const rr = R * sc
-    g.ellipse(x, cy, rr, rr * 0.82, c)
+    list.push(x, cy, rr, rr * 0.82, c)
     for (let i = 0; i < 7; i++) {
       const a = seed + i * 0.9
-      g.ellipse(x + Math.cos(a) * rr * 0.72, cy + Math.sin(a) * rr * 0.6, rr * 0.38, rr * 0.34, c)
+      list.push(x + Math.cos(a) * rr * 0.72, cy + Math.sin(a) * rr * 0.6, rr * 0.38, rr * 0.34, c)
     }
   }
-  if (core > 0) g.ellipse(x, cy, R * core, R * core * 0.8, pal[4])
+  if (core > 0) list.push(x, cy, R * core, R * core * 0.8, pal[4])
+  g.blobs('fb|' + R + '|' + core + '|' + pal[0] + '|' + seed, list)
 }
 function drawAfter(f) {
-  g.alpha(0.45 * (1 - f.t / f.life))
+  // step: two hard levels instead of a slow fade, so copies spaced apart read as separate ghosts
+  const k = f.t / f.life
+  g.alpha(f.step ? (k < 0.5 ? 0.6 : 0.28) : 0.45 * (1 - k))
   g.spr(f.frame, f.x, f.y - (f.z || 0), { flip: f.dir < 0, sil: f.color, scale: f.scale })
   g.alpha(1)
 }
@@ -1513,6 +1567,19 @@ function drawFx(w) {
       case 'chip':
         g.rect(x, f.y, 2, 2, f.color)
         break
+      case 'cut': {
+        // WISP DASH's cut: a hard line at bat height whose head runs with him; then it is wiped
+        // away from the tail
+        const head = f.x + (f.x1 - f.x) * Math.min(1, f.t / f.grow)
+        const tail = f.x + (f.x1 - f.x) * clamp((f.t - f.grow * 0.6) / (f.life - f.grow * 0.6), 0, 1)
+        const x0 = Math.min(head, tail),
+          len = Math.abs(head - tail)
+        if (len < 1) break
+        const th = f.t < f.grow ? 3 : 2
+        g.rect(x0, y - th + 1, len, th, f.color)
+        g.rect(x0, y, len, 1, '#ffffff')
+        break
+      }
       case 'ball': {
         const z = Math.max(0, (f.z || 0) + f.vz * f.t - 450 * f.t * f.t)
         itemPix('ball', f.x, f.y - z + 4)
@@ -1584,10 +1651,8 @@ function drawNums(w, words, paused) {
 const POP_RISE = 10 // screen px over a word's life, eased out
 function noGo(w, paused) {
   const no = [{ x0: -99, x1: W + 99, y0: -99, y1: 32 }]
-  // the FEAT plate's box for this frame, from the numbers the HUD draws it with
-  const toast = toastPlate(w, w.run, paused)
-  if (toast) no.push(toast.box)
-  if (w.bannerBox && w.banner) no.push(w.bannerBox)
+  // the banner, hazard and FEAT plates' boxes for this frame, from the numbers the HUD draws them with
+  no.push(...hudBoxes(w, w.run, paused))
   if (w.phase === 'go' && w.phaseT >= 0.4) no.push({ x0: W - 100, x1: W, y0: 86, y1: 123 })
   if (w.tipBox) no.push(w.tipBox)
   if (w.mod && w.phase !== 'clear') no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: 58 })

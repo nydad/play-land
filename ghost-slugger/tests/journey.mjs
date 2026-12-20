@@ -1,5 +1,5 @@
 // Plays the real build in Chromium: a bot fights, the script walks every screen.
-// Usage: node tests/journey.mjs [minutes] [skill]   (needs `npm run build` first)
+// Usage: node tests/journey.mjs [minutes] [skill] [danbi|taejin]   (needs `npm run build` first)
 import { launchBrowser } from './browser.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
@@ -11,6 +11,8 @@ const DIST = path.join(ROOT, 'dist')
 const SHOTS = process.env.SHOTS || path.join(ROOT, 'output', 'journey')
 const minutes = +(process.argv[2] || 4)
 const skill = process.argv[3] || 'expert'
+const char = process.argv[4] || 'danbi'
+if (!['danbi', 'taejin'].includes(char)) throw new Error('Unknown slugger ' + char)
 fs.rmSync(SHOTS, { recursive: true, force: true })
 fs.mkdirSync(SHOTS, { recursive: true })
 
@@ -33,11 +35,25 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 await page.goto(url)
 await page.waitForFunction(() => window.__game?.scene)
 await page.evaluate(
-  ({ skill, speed }) => {
+  ({ skill, speed, char }) => {
     const game = window.__game
     game.speed = speed
+    // A returning player can select Taejin. Give no DOJO upgrades or unlocked rewards.
+    if (char === 'taejin') game.save.unlocked.taejin = true
     window.__seen = {}
-    window.__log = []
+    const startRuns = game.save.runs
+    const startClears = game.save.clears
+    const startCredits = game.save.totals.continues
+    window.__audit = () => ({
+      char: window.__night?.char,
+      seed: window.__night?.seed,
+      runs: game.save.runs - startRuns,
+      clears: game.save.clears - startClears,
+      continues: game.save.totals.continues - startCredits,
+      sameRun: window.__night === game.scene?.run,
+      stages: Array.from(window.__stages),
+    })
+    window.__stages = new Set()
     // the driver: one decision per animation frame
     const press = (b) => {
       game.input.queue.push(
@@ -48,6 +64,14 @@ await page.evaluate(
       const s = game.scene
       if (!s || game.trans) return
       const name = s.constructor.name
+      // At high QA speeds the ten-second coin window could expire while taking its screenshot.
+      game.speed = name === 'Continue' || name === 'LastPitch' ? 1 : speed
+      if (s.run && !window.__night) window.__night = s.run
+      if (name === 'StageClear') window.__stages.add(s.run.stage)
+      if (name === 'GameOver' || game.save.runs > startRuns + 1) {
+        window.__failed = 'Game over or a second run started'
+        return
+      }
       // hold on each new screen until the runner has had a look at it
       if (s !== window.__cur) {
         window.__cur = s
@@ -60,6 +84,7 @@ await page.evaluate(
         if (s.paused) press('ok')
         return
       }
+      if (name === 'Select' && char === 'taejin' && s.i === 0) return press('right')
       if (name === 'Title' && s.mode === 'attract') return press('ok')
       if (name === 'Shop') {
         // buy whatever is affordable, then leave
@@ -81,7 +106,7 @@ await page.evaluate(
     }
     setInterval(window.__drive, 75)
   },
-  { skill, speed: Number(process.env.GS_SPEED) || 12 }
+  { skill, char, speed: Number(process.env.GS_SPEED) || 12 }
 )
 
 const seenShot = new Set()
@@ -102,6 +127,7 @@ while (Date.now() - t0 < minutes * 60000) {
       cont: r?.continues,
       node: s?.node?.kind,
       hp: r?.hp,
+      failed: window.__failed,
     }
   })
   const key = st.scene + (st.node ? ':' + st.node : '') + (st.scene === 'Fight' ? ':' + st.stage : '')
@@ -115,11 +141,19 @@ while (Date.now() - t0 < minutes * 60000) {
   const line = `${st.scene} st${st.stage} ${st.node || ''} score ${st.score} lives ${st.lives} cont ${st.cont}`
   if (line !== last) console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', line)
   last = line
+  if (st.failed) errors.push(st.failed)
   finished = st.scene === 'Ending'
   if (finished || errors.length) break
 }
 const seen = await page.evaluate(() => window.__seen)
+const audit = await page.evaluate(() => window.__audit())
+console.log('run audit', JSON.stringify(audit))
 if (!finished) errors.push('Journey stopped before the ending')
+if (audit.char !== char) errors.push('Expected to play as ' + char)
+if (!audit.sameRun || audit.runs !== 1 || audit.clears !== 1 || audit.stages.join() !== '0,1,2,3,4,5')
+  errors.push('Expected exactly one full night through six bosses')
+if (audit.continues !== (await page.evaluate(() => window.__night?.continues)))
+  errors.push('CONTINUE count on the record sheet differs from the run')
 if (!seen.LastPitch) errors.push('Missing playable final pitch')
 console.log('screens:', Object.keys(seen).join(', '))
 console.log(errors.length ? 'ERRORS:\n' + errors.slice(0, 5).join('\n') : 'no errors')

@@ -6,7 +6,7 @@
 // 1:1 cut of the sheet: nothing is ever blown up.
 import sharp from 'sharp'
 import fs from 'node:fs/promises'
-import { jinFrame, cast } from './figure.mjs'
+import { jinFrame, backlit } from './figure.mjs'
 
 const SRC = 'assets/legacy/'
 const OUT = process.env.STORY_OUT || 'assets/gen/'
@@ -31,18 +31,25 @@ const PANELS = [
 ]
 
 // Figures cast into a cut (scripts/figure.mjs): Taejin's follow-through frame at the column's own
-// density, lit from behind by the streak (a gold rim down his left) under a cold night
+// density, backlit by the sparks behind him (only where they are: an even gold rim down his whole
+// left read as a cut-out's halo) and his face turned into the city's glow
 const CAST = {
   story_jin: async (still) => {
     const fig = await jinFrame(1, 3, 168)
     const FY = 419 // the low roof's ridge, in column pixels
-    return cast(still, 3, fig, 2, FY - fig.h, {
-      warm: [0.86, 0.8, 1.02],
-      shade: [26, 14, 44],
-      shadeK: 0.62,
-      litK: 0.55,
-      rim: [255, 196, 96],
-      rimK: 0.85,
+    return backlit(still, 3, fig, 2, FY - fig.h, {
+      warm: [0.9, 0.86, 1.0],
+      shade: [30, 18, 52],
+      shadeK: 0.45,
+      fill: [36, 18, 42],
+      fillSpan: 0.6,
+      fillK: 0.6,
+      skinKeep: 0.3,
+      rim: [255, 200, 120],
+      rimK: 1,
+      rimW: 3,
+      bgLo: 0.2,
+      bgHi: 0.5,
     })
   },
 }

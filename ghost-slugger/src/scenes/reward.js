@@ -164,22 +164,25 @@ export class Reward {
 
 // After a boss: the arcade tally.
 export class StageClear {
-  constructor(run, w) {
+  constructor(run, w, saved = null, unlock = false) {
     this.run = run
-    this.w = w
     this.t = 0
-    const tally = stageClearTally(run, w)
+    // Keep the tally, not a World. A reload before the last line must neither
+    // replay a defeated boss nor pay out the bonus or heal a second time.
+    let tally = saved
+    if (!tally) {
+      const was = run.gotFeats.length
+      bossFeats(run, w)
+      tally = { ...stageClearTally(run, w), feats: run.gotFeats.slice(was), unlock }
+    }
+    this.tally = tally
     this.ranks = tally.ranks
     this.rank = tally.rank
     this.lines = tally.lines
-    const time = tally.time
-    // feats that only a boss can settle
-    const was = run.gotFeats.length
-    bossFeats(run, w)
-    this.feats = run.gotFeats.slice(was)
+    this.feats = tally.feats
     this.total = tally.total
     this.applied = false
-    this.time = time
+    this.time = tally.time
   }
   enter(game) {
     game.music('bossclear')
@@ -263,7 +266,7 @@ export class StageClear {
       g.text(commas(this.total), W - 120, 176, { f: 'l', c: C.gold, align: 'right' })
       g.text('SCORE ' + pad(run.score, 8), W / 2, 202, { f: 'm', c: C.cream, align: 'center' })
       if (this.healed) g.text('HP +' + this.healed, W / 2, 216, { f: 'm', c: C.green, align: 'center' })
-      if (run.unlockedNow && this.t > 2) {
+      if (this.tally.unlock && this.t > 2) {
         if (Math.floor(this.t * 3) % 2)
           g.text('NEW SLUGGER: TAEJIN', W / 2, 232, { f: 'l', c: C.cyan, align: 'center' })
       }
@@ -271,7 +274,7 @@ export class StageClear {
         g.text(
           this.feats.map((id) => '★ ' + featById[id].en).join('   '),
           W / 2,
-          run.unlockedNow ? 246 : 234,
+          this.tally.unlock ? 246 : 234,
           {
             f: 'm',
             c: C.gold,

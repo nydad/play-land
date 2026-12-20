@@ -147,8 +147,85 @@ try {
   await page.locator('#pad .pause').tap({ timeout: 4000 })
   await tick(1)
   assert.equal(await page.evaluate(() => window.__game.scene.paused), true)
+  console.log('PASS  Touch ATTACK and PAUSE in the live fight')
+
+  // Reload while the boss award is being counted, then once more after the payout.
+  const settle = async (stage) =>
+    page.evaluate((stage) => {
+      const g = window.__game
+      const { Run, flow } = window.__gs
+      const run = stage === 0 ? new Run({ seed: 7 }) : g.scene.run
+      if (!stage) g.save.unlocked.taejin = false
+      run.stage = stage
+      run.hp = 1
+      flow.roomCleared(g, { run, node: { kind: 'boss' }, w: { stats: { noHit: false }, time: 45 } })
+      window.tick(38)
+      g.draw()
+      return g.scene.tally
+    }, stage)
+  const first = await settle(0)
+  assert.equal(first.unlock, true)
+  await start(true)
+  assert.deepEqual(await page.evaluate(() => window.__game.scene.tally), first)
+  assert.deepEqual((await snapshot()).slice(0, 3), ['StageClear', 0, 1])
+  await tick(210)
+  const payout = () =>
+    page.evaluate(() => {
+      const g = window.__game,
+        r = g.scene.run
+      return [g.save.totals.bosses, r.bossTimes.length, r.score, r.hp]
+    })
+  assert.deepEqual(await payout(), [1, 1, first.total, 26])
+  await start(true)
+  assert.equal((await snapshot())[0], 'Reward')
+  assert.deepEqual(await payout(), [1, 1, first.total, 26])
+  assert.equal((await settle(1)).unlock, false)
+  console.log('PASS  Mid-tally resume, one boss bonus, one heal and a single Taejin unlock notice')
+
+  // A credit belongs to the run until the final profile tally. Cover both a
+  // continuous session and one that is reloaded immediately after inserting it.
+  for (const resume of [false, true]) {
+    const previous = await page.evaluate(() => {
+      const g = window.__game
+      const { Run, scenes } = window.__gs
+      const r = new Run({ seed: 3 })
+      const f = new scenes.Fight(r, r.choices()[0])
+      r.lives = r.hp = 0
+      window.show(new scenes.Continue(f))
+      window.tick(40)
+      return g.save.totals.continues
+    })
+    await press()
+    await tick(3)
+    if (resume) await start(true)
+    const record = await page.evaluate(() => {
+      const g = window.__game,
+        r = g.scene.run
+      const result = [g.scene.constructor.name, r.continues, r.hp, g.scene.w.player.hp]
+      window.__gs.flow.finalize(g, r, false)
+      window.__gs.flow.finalize(g, r, false)
+      return [...result, g.save.totals.continues]
+    })
+    assert.deepEqual(record, ['Fight', 1, 100, 100, previous + 1])
+  }
+  console.log('PASS  CONTINUE restores full HP and records one credit, with and without reload')
+
+  const hints = await page.evaluate(() => {
+    const { Run, scenes } = window.__gs
+    const g = window.__game,
+      r = new Run({ seed: 7 })
+    window.show(new scenes.Fight(r, r.choices()[0]))
+    window.tick(84)
+    g.draw()
+    const w = g.scene.w
+    const before = w.tipBox?.y0
+    window.tick(30)
+    g.draw()
+    return [w.gim?.kind, before, w.tipBox?.y0]
+  })
+  assert.deepEqual(hints, ['stove', 51, 51])
   assert.deepEqual(errors, [])
-  console.log('PASS  Touch ATTACK and PAUSE in the live fight, no browser errors')
+  console.log('PASS  Charge lesson stays below the stove warning, no browser errors')
 } finally {
   await browser.close()
 }

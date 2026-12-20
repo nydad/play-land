@@ -378,7 +378,8 @@ export function cardInfo(card, run) {
       rarity: RARITY[card.r],
       en: def.en,
       kr: def.name,
-      desc: describe({ id: card.id, r: card.r, lv }),
+      // proc damage as this STAGE deals it
+      desc: describe({ id: card.id, r: card.r, lv }, run?.stage),
       foot:
         card.type === 'up'
           ? 'LV ' + (lv - 1) + ' ▶ ' + lv
@@ -409,7 +410,7 @@ export function cardInfo(card, run) {
       rarity: { en: '', color: RARITY[3].color },
       en: d.en,
       kr: d.name,
-      desc: d.desc,
+      desc: describe({ id: card.id }, run?.stage),
       foot: d.need.map((s) => SCHOOLS[s].en).join(' + '),
       footColor: C.gold,
       school: null,

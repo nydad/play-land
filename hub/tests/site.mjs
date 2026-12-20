@@ -355,6 +355,8 @@ try {
       && (await page.locator('#menu .hub-back').textContent()) === '← play land');
     // A landscape phone: the menu still fits without scrolling (tuna-land/src/css/menu.css aims at 844×390).
     await page.setViewportSize({ width: 844, height: 390 });
+    // Chromium can report the new viewport before it paints the landscape card.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
     const menuFit = () => page.evaluate(() => {
       const card = document.querySelector('#menu .card'), back = card.querySelector('.hub-back').getBoundingClientRect();
       const title = document.getElementById('menu-title').getBoundingClientRect();
@@ -512,7 +514,10 @@ self.addEventListener('fetch', e => {
   }
   const retired = page => poll(async () => {
     const s = await workers(page);
-    return !s.scopes.includes(base + 'acorn-guard/') && !s.caches.some(name => name.startsWith('acorn-guard-')) && s;
+    // unregister() finishes before the retiring worker navigates its clients.
+    // Start the quiet interval only once this page has lost that controller.
+    return !s.scopes.includes(base + 'acorn-guard/') && !s.controller?.startsWith(base + 'acorn-guard/')
+      && !s.caches.some(name => name.startsWith('acorn-guard-')) && s;
   }, 40000);
   function countLoads(page) {
     const loads = [];

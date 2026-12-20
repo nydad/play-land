@@ -4,6 +4,7 @@ import { contact, resolveAir, vaultStep, onBeat, rallyContact } from './rally.js
 import { focusBat, releaseDrive, launchDrive } from './drive.js'
 import { batReturn } from './backstop.js'
 import { batBrass } from './folk.js'
+import { batPassage } from './procession.js'
 import { batDevice } from './devices.js'
 import { startFall } from './knockdown.js'
 import { clamp, approach, bodyW, VW } from '../core/util.js'
@@ -393,7 +394,7 @@ export function updatePlayer(w, p, dt) {
     }
   }
   if (p.st === 'dodge' || p.st === 'jump') p.webUntil = 0
-  const footing = p.webUntil > w.time ? 0.52 : p.ride ? 1.46 : 1
+  const footing = p.webUntil > w.time ? 0.52 : p.ride ? 1.46 : p.baseRun > w.time ? 1.44 : 1
   const spd = SPEED * b.speed * footing
   const as = b.atkSpeed
   switch (p.st) {
@@ -1247,6 +1248,7 @@ function strike(w, p, a) {
   if (a.airLink) return
   batItems(w, p, x0, x1, a)
   if (w.belt && w.hazards.length) batBrass(w, p, x0, x1)
+  if (w.trial) batPassage(w, p, x0, x1, a)
   if (w.device) batDevice(w, p, x0, x1, a)
   for (const k of w.props) {
     if (k.gone) continue

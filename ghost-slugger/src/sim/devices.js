@@ -39,7 +39,8 @@ export function setupDevice(w) {
     ]
   if (kind === 'idol') d.hp = 3
   if (kind === 'lotus') d.next = 1
-  w.belt.receipt = { text: hint, color: '#9ef3ff', t: w.time }
+  if (!w.room.pass || w.room.pass.first !== w.room.index)
+    w.belt.receipt = { text: hint, color: '#9ef3ff', t: w.time }
 }
 
 const inLane = (d, p, r, depth) => Math.abs(d.y - p.y) <= depth && Math.abs(d.x - p.x) <= r

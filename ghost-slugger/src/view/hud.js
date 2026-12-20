@@ -1,3 +1,4 @@
+import { objective } from '../sim/procession.js'
 import { distance } from '../sim/passage.js'
 // In-fight HUD: arcade top bar (player block), the enemy slot under it, combo counter, banners.
 import { lagOf } from './health.js'
@@ -683,17 +684,18 @@ function drawDuel(w, sl) {
 function drawRoadMeter(w) {
   const b = w.belt,
     p = w.player
-  const loot = b.receipt && w.time - b.receipt.t < 2.8 ? b.receipt : null
+  const loot = b.receipt && w.time - b.receipt.t < (b.receipt.life ?? 2.8) ? b.receipt : null
   const coins = w.time - b.coinAt < 1.4
   const foe = w.boss
   const warning = b.warning > 0 && !foe?.mv && foe?.st !== 'stagger'
+  const mission = objective(w)
   const word = warning
     ? 'WARNING  ' + w.room.name
     : loot
       ? loot.text
       : coins
         ? '엽전  ·  체력 회복'
-        : w.room.name
+        : mission || w.room.name
   const color = warning
     ? Math.floor(w.time * 8) % 2
       ? RED
@@ -702,7 +704,9 @@ function drawRoadMeter(w) {
       ? loot.color
       : coins
         ? GOLD
-        : CREAM
+        : mission
+          ? CYAN
+          : CREAM
   const font = g.measure(word, 'm') < 137 ? 'm' : 's'
   g.text(word, 354, 3, { f: font, c: color, align: 'center' })
   const x = 291,

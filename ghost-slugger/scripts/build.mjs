@@ -38,6 +38,7 @@ for (const s of STAGES) {
   plates.add(s.bossPlate)
   if (s === STAGES[0]) for (const p of STORY_ATTRACT) plates.add(p)
 }
+for (let i = 6; i < 13; i++) plates.add('steps' + i)
 for (const p of SCREEN_PLATES) plates.add(p)
 for (const e of EVENTS) if (e.plate) plates.add(e.plate)
 for (const p of STORY_LATE) plates.add(p)

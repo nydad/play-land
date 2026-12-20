@@ -107,7 +107,7 @@ export const ROUTES = [
     road('연결 통로', 'sideways2', 'raid', 'cE4c yiTt uk4 ce4tN', 'rush', null, 'train'),
     road('막차', 'sideways2', 'pursuit', 'ecr4 e4C짚 trjC ck4T', 'rush', null, 'train'),
     road('협곡 철교', 'sideways2', 'hold', 'io4T attCe Ykc nT4u gs쇠t', 'bolt'),
-    road('폭풍 차창', 'sideways2', 'duel', '4jCe ik4U 3vtC 짚tN', null, 'jeoseung'),
+    road('기관차 지붕', 'sideways2', 'duel', '4jCe ik4U 3vtC 짚tN', null, 'jeoseung'),
     road('선로', 'storm3', 'ride', 'mec cTnkh vT4t mk4U cktC'),
     road('벼랑 끝', 'storm3', 'hold', 'gc4To c4K e4Cu aTyt s짚43', 'rush'),
   ],

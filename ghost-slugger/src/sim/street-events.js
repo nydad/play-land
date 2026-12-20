@@ -1,5 +1,6 @@
 // Field events never own the camera or the input. Missing a bonus doesn't
 // block the route. The batting cage machine is a friendly source of throws.
+import { setupPassage, passageStep } from './procession.js'
 import { setupDevice, stepDevice } from './devices.js'
 import { dropCard } from './arcade.js'
 import { clamp, approach } from '../core/util.js'
@@ -10,6 +11,7 @@ export function startEvent(w) {
   w.machine = null
   setupMod(w)
   setupDevice(w)
+  setupPassage(w)
   if (w.room.event === 'cage') {
     w.machine = { x: w.right - 2, y: w.player.y, next: 1.6, lamp: null, count: 0 }
     w.belt.receipt = { text: '공을 쳐서 적에게', color: '#a3faff', t: w.time }
@@ -28,6 +30,13 @@ export function waveEvent(w) {
   }
 }
 export function finishEvent(w) {
+  // Leave a dead landing safe, including the walk through its exit.
+  // Re-arm at the next landing only after another visible warning.
+  const v = w.trial
+  if (v?.act && v.act.warn && !v.act.vx) {
+    v.act = null
+    v.next = v.t + 1.3
+  }
   if (w.mod) {
     const bonus = modResult(w)
     if (bonus) {
@@ -65,6 +74,7 @@ export function streetEventStep(w, dt) {
     }
   }
   stepDevice(w, dt)
+  passageStep(w, dt)
   const m = w.machine
   if (!m) return
   m.x = w.right + 1

@@ -383,13 +383,15 @@ export class StreetWorld extends World {
     }
     if (this.queue.length) return
     const last = this.wave >= r.waves.length - 1
-    if (!last && live.length <= r.waves[this.wave].next) this.nextWave()
+    const roadOpen = this.trial?.won
+    const ceiling = r.waves[this.wave].next
+    if (!last && live.length <= (roadOpen && ceiling > 1 ? 3 : ceiling)) this.nextWave()
     if (last && !live.length) this.finishBlock()
     // All but a couple of pursuers are down: let the player carry them
     // into the next formation. Boss gates and lieutenants must be cleared.
     else if (
       last &&
-      live.length <= 2 &&
+      live.length <= (roadOpen ? 4 : 2) &&
       !r.leader &&
       r.event !== 'siege' &&
       b.index < this.blocks.length - 2 &&

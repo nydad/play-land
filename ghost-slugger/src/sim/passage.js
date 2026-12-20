@@ -23,7 +23,7 @@ export function enterPass(w) {
   const q = r.pass
   if (q && r.index === q.first) {
     w.sfx('chime')
-    b.receipt = { text: (q.dir < 0 ? '↑  ' : '↓  ') + q.title, color: '#ffdf73', t: w.time }
+    b.receipt = { life: 1.7, text: (q.dir < 0 ? '↑  ' : '↓  ') + q.title, color: '#ffdf73', t: w.time }
   }
 }
 
@@ -48,12 +48,17 @@ export function followPass(w, dt) {
   const catchup = Math.min(132 * dt, Math.max(0, gap - lead) * 8 * dt)
   const drift = !free && gap > -21 ? Math.min(5.8, (gap + 21) * 0.54) * dt : 0
   const moving = q.kind === 'lift' || q.kind === 'train'
-  const belt = moving && (!free || q.kind === 'lift') ? (q.kind === 'lift' ? 22 : 13) * dt : 0
-  const delta = Math.min(remaining, Math.max(belt, Math.min(space, Math.max(catchup, drift))))
+  const lift = q.kind === 'lift'
+  const belt = moving && (!free || lift) ? (lift ? (free || w.trial?.won ? 83 : 26) : 13) * dt : 0
+  const delta = Math.min(remaining, lift ? belt : Math.max(belt, Math.min(space, Math.max(catchup, drift))))
   if (delta <= 0) return
   c.y += delta * dir
   w.floor[0] = c.y + 104
   w.floor[1] = c.y + 172
+  if (lift) {
+    carryDeck(w, delta * dir)
+    return
+  }
   p.y = clamp(p.y, ...w.floor)
   const leftBehind = (a, margin) => a.y < w.floor[0] - margin || a.y > w.floor[1] + margin
   if (w.device && leftBehind(w.device, 3)) {
@@ -71,4 +76,25 @@ export function followPass(w, dt) {
   w.props = w.props.filter((k) => !leftBehind(k, 32) || k.fly)
   w.items = w.items.filter((k) => !leftBehind(k, 13) || k.fly || k.lit != null)
   for (const a of w.mounts) if (leftBehind(a, 22)) a.exit = true
+}
+
+// The freight car is a moving platform, not a floor conveyor. Each
+// actor belongs to one world list. In particular, e.aim and the lane on
+// w.hazards can be the very same object. Never advance the mark twice.
+function carryDeck(w, dy) {
+  const p = w.player
+  p.y = clamp(p.y + dy, ...w.floor)
+  if (p.arc) {
+    p.arc.y += dy
+    p.arc.lane += dy
+  }
+  if (w.drive) w.drive.y += dy
+  if (w.trial?.act) w.trial.act.y += dy
+  for (const list of [w.enemies, w.shots, w.hazards, w.mounts, w.fx, w.items, w.props, w.pickups]) {
+    for (const a of list) {
+      if (a.y != null) a.y += dy
+      if (a.oy != null) a.oy += dy
+      if (a.nextY != null) a.nextY += dy
+    }
+  }
 }

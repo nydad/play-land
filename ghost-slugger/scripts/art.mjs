@@ -968,6 +968,7 @@ for (const sheet of sheets) {
 // its actual canvas size, then anchor to the ground so the shadow always
 // meets the bottom of the dish. Slots in the two sheets are independent.
 for (const [sheet, key, sizes] of [
+  ['jinbeop', 'tale', [60, 60, 45, 45, 60, 60, 60, 60, 72, 72, 72, 72, 30, 54, 51, 58]],
   ['talismans', 'folk', [76, 36, 48, 48, 38, 40, 48, 38, 43, 50, 30, 28, 175, 175, 92, 36]],
   ['setpieces', 'device', [81, 81, 36, 28, 68, 68, 53, 92, 50, 53, 69, 34, 68, 68, 26, 52]],
   ['night_market', 'meal', [30, 39, 30, 34, 34, 41, 35, 42, 33, 39, 33, 41, 34, 47, 33, 33]],
@@ -977,8 +978,17 @@ for (const [sheet, key, sizes] of [
   for (const [i, size] of sizes.entries()) {
     const x = i % 4,
       y = i >> 2
-    const xAt = (n) => Math.round((src.w * n) / 4),
-      yAt = (n) => Math.round((src.h * n) / 4)
+    const cuts =
+      sheet === 'jinbeop'
+        ? [
+            [314, 627, 941],
+            [314, 626, 932],
+            [314, 627, 934],
+            [290, 617, 915],
+          ]
+        : null
+    const xAt = (n) => (cuts ? [0, ...cuts[y], src.w][n] : Math.round((src.w * n) / 4)),
+      yAt = (n) => (cuts ? [0, 314, 626, 933, src.h][n] : Math.round((src.h * n) / 4))
     const { box, part } = figure(src, xAt(x), yAt(y), xAt(x + 1), yAt(y + 1))
     const k = size / Math.max(box.w, box.h)
     const small = pixelate(await resize(part, Math.round(box.w * k), Math.round(box.h * k)), 110)

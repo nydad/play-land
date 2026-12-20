@@ -8,6 +8,7 @@ import { captureStreet, restoreStreet } from '../sim/checkpoint.js'
 import { syncFeats } from '../save.js'
 import { drawWorld } from '../view/world.js'
 import { drawHud, tipPlate, toastPlate, gimPlate } from '../view/hud.js'
+import { ACTS } from '../data/passages.js'
 import { Menu, hints, btn, C } from '../view/ui.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
@@ -342,7 +343,19 @@ export class Fight {
     g.alpha(1)
     if (this.showBuild) return drawBuild(game, this.run, this.w.player.hp, this.buildPage)
     if (this.help) return this.help.draw(game)
-    g.text('PAUSE', W / 2, game.touchMode ? 30 : 60, { f: 'l', s: 2, c: C.cream, align: 'center' })
+    const v = !this.confirmQuit && this.w.trial
+    const top = (game.touchMode ? 30 : 60) - (v ? 21 : 0)
+    g.text('PAUSE', W / 2, top, { f: 'l', s: 2, c: C.cream, align: 'center' })
+    if (v) {
+      const def = ACTS[v.kind]
+      const text = v.won ? def.prize + '  ·  길이 열렸다' : def.note + '  ' + v.tally + '/' + def.goal
+      g.text(text, W / 2, top + 40, {
+        f: g.measure(text, 'm') < W - 28 ? 'm' : 's',
+        c: v.won ? C.gold : C.cyan,
+        align: 'center',
+        ol: C.ink,
+      })
+    }
     if (this.confirmQuit && this.qmenu) {
       g.text('여기서 접는다. 점수는 남는다.', W / 2, 108, { f: 'm', c: C.dim, align: 'center' })
       if (game.touchMode) this.qmenu.touchGrid(150, 132, 1, 180, 34)

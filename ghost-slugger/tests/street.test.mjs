@@ -188,8 +188,8 @@ test('every staircase needs depth input to leave, with seamless landings and a r
       assert.ok(Math.abs(w.player.y - w.cam.y - 138) <= 34.01)
     }
   }
-  assert.equal(bends, 11)
-  assert.equal(blocks, 28)
+  assert.equal(bends, 12)
+  assert.equal(blocks, 30)
   assert.deepEqual([...signs].sort(), [-1, 1])
 })
 

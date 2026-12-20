@@ -9,6 +9,7 @@ import { guardUp, markDepth, pillarLive, tracking, SHOT_DEPTH } from '../sim/mar
 import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
 import { driveActor, focusRings, chargeStrip } from './drive.js'
+import { drawActivity } from './procession.js'
 import { drawDevice } from './devices.js'
 import { drawPassSign } from './passage.js'
 import { drawStreet } from './streetscape.js'
@@ -67,6 +68,7 @@ export function drawWorld(w, o = {}) {
       dangerSpot(w, e.x, e.y + 1, e.def.w + 8, 6, clamp(1 - e.z / 170, 0, 1))
   // y-sorted actors
   const list = []
+  if (w.trial) drawActivity(w, list, dangerSpot)
   if (w.device) drawDevice(w, list, dangerLane, dangerSpot)
   if (w.mounts) for (const a of w.mounts) list.push([a.y - 1, () => drawMount(w, a)])
   for (const f of w.fx)

@@ -3,6 +3,7 @@
 import { clamp } from '../core/util.js'
 
 const push = {
+  rush: true,
   start: 7,
   active: 6,
   rec: 19,

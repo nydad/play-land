@@ -40,6 +40,18 @@ function state(w) {
     w.drive?.age,
     w.mounts.length,
     w.device?.hp,
+    w.trial?.kind,
+    w.trial?.tally,
+    w.trial?.won,
+    w.trial?.t,
+    w.trial?.act?.x,
+    w.trial?.act?.y,
+    w.trial?.act?.t,
+    w.play?.kind,
+    w.play?.n,
+    w.play?.wheel?.x,
+    w.play?.cub?.z,
+    w.play?.posts?.map((a) => a.hp),
     w.result,
   ]
 }

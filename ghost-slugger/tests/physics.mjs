@@ -62,6 +62,15 @@ for (const gate of gates) {
               fail('invalid landing', w)
             if (w.tokens.melee < 0 || w.tokens.ranged < 0) fail('negative token count', w)
             if (w.trans) fail('scene cut', w)
+            for (const a of [
+              w.trial?.act,
+              w.play?.wheel,
+              w.play?.cub,
+              ...(w.play?.posts || []),
+              ...(w.trial?.helpers || []),
+            ])
+              if (a && !Number.isFinite(a.x + a.y))
+                fail('invalid moving objective ' + (w.trial?.kind || w.play?.kind), w)
             for (const a of [...w.shots, ...w.items, ...w.pickups, ...w.props, ...w.mounts])
               if (!Number.isFinite(a.x + a.y)) fail('invalid field object', w)
           }

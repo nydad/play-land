@@ -20,7 +20,8 @@ function repeat(w) {
     const dy = e.y - p.y
     frame.x = Math.abs(dx) > 32 || dx * p.dir < 0 ? Math.sign(dx) : 0
     frame.y = Math.abs(dy) > 7 ? Math.sign(dy) : 0
-  } else frame.x = 1
+  } else if (w.room.pass) frame.y = w.room.pass.dir
+  else frame.x = 1
   const beat = (w.frames || 0) % 9
   frame.pa = beat === 0
   frame.a = beat <= 4

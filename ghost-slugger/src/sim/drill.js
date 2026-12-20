@@ -19,6 +19,8 @@ export const EXAMPLES = [
 export class Drill {
   constructor(char = 'danbi') {
     this.char = char
+    this.practising = false
+    this.cleared = new Set()
     this.reset(0)
   }
   reset(index) {
@@ -27,6 +29,11 @@ export class Drill {
     this.n = 0
     this.last = -1
     this.flash = 0
+    this.message = null
+    this.started = false
+    this.retry = 0
+    this.ok = false
+    this.hits = 0
     const run = new Run({ seed: 113, arcade: true, char: this.char, locked: [] })
     run.demo = true
     const w = (this.w = new StreetWorld(run))
@@ -40,6 +47,7 @@ export class Drill {
     w.belt.gate = 0
     const p = w.player
     p.x = 150
+    p.inv = 0
     for (const dx of index === 0 || index === 2 ? [33, -38] : [31]) {
       const e = spawnEnemy(w, 'talgwi', p.x + dx, p.y)
       Object.assign(e, {
@@ -53,6 +61,81 @@ export class Drill {
       })
       w.enemies.push(e)
     }
+  }
+  start(practising) {
+    this.practising = practising
+    this.reset(this.index)
+  }
+  cue() {
+    const k = EXAMPLES[this.index][1][this.n]
+    const p = this.w.player
+    if (k === '!') return onBeat(p, p.t * 60 * this.w.b.atkSpeed)
+    if (k === '*') return p.bounceAt != null && this.w.time - p.bounceAt < 0.26
+    return true
+  }
+  finish(ok, message) {
+    this.message = message
+    this.ok = ok
+    this.hits = this.w.combo
+    if (ok) this.cleared.add(this.index)
+    this.retry = ok ? 76 : 51
+  }
+  // Score contacts, not key presses. A correct input that whiffs or a
+  // buffered swing during the gold cue can't grant a false clear.
+  tryMove(input) {
+    const w = this.w,
+      p = w.player
+    if (this.retry > 0) {
+      if (--this.retry === 0) return this.reset(this.index)
+      // Leave time to watch the physical result of a hit.
+      if (w.frames - this.last < 48 || this.ok) w.step(blankFrame())
+      return
+    }
+    if (!this.started && !input.x && !input.y && !input.pa && !input.pb && !input.pc && !input.pd) return
+    this.started = true
+    this.age++
+    w.step(input)
+    const seq = EXAMPLES[this.index][1]
+    const a = p.st === 'atk' && p.atk
+    if (a && p.swingFrame !== this.last && p.hitSet?.size) {
+      const k = seq[this.n]
+      const matches =
+        k === 'A'
+          ? this.n
+            ? a.chase
+            : a.branch
+          : k === 'B'
+            ? a.vault
+            : k === '!'
+              ? p.accent && !a.title
+              : k === '*'
+                ? a.line && !a.airLink
+                : k === '<'
+                  ? a.hook
+                  : k === '>'
+                    ? this.index === 0
+                      ? a.rush
+                      : a.line && a.airLink
+                    : k === '^'
+                      ? this.n === 1
+                        ? a.rise && !a.vault
+                        : a.volley
+                      : this.n === 1
+                        ? a.sweep
+                        : a.bound
+      this.last = p.swingFrame
+      if (!matches)
+        return this.finish(
+          false,
+          k === '!' ? '금빛이 번질 때 공격' : k === 'B' ? '첫 타가 맞으면 점프' : '방향과 공격을 함께 누르자'
+        )
+      this.flash = this.age
+      this.n++
+      if (this.n === seq.length) return this.finish(true, '성공')
+    }
+    const waiting = this.age - this.flash
+    if ((this.n && (p.st === 'idle' || p.st === 'walk')) || waiting > (this.n ? 95 : 210))
+      this.finish(false, seq[this.n] === '*' ? '바닥에 튈 때 다시 공격' : '맞는 순간 다음 동작을 잇자')
   }
   tick() {
     this.age++

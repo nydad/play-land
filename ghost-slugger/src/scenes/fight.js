@@ -161,7 +161,7 @@ export class Fight {
     )
   }
   wantsPad() {
-    return !this.demo && !this.paused
+    return !this.demo && (!this.paused || !!this.help?.wantsPad())
   }
   // called by the continue screen
   revive() {
@@ -180,7 +180,7 @@ export class Fight {
     const inp = game.input
     if (this.showBuild && pageBuild(game, this)) return
     if (this.help) {
-      if (inp.pressed.pause && !inp.pressed.ok) {
+      if (inp.pressed.pause && !inp.pressed.ok && !this.help.wantsPad()) {
         this.help = null
         game.sfx('back')
       } else this.help.update(game)

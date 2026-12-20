@@ -1,6 +1,6 @@
 // Dojo upgrades, records, options and the how-to page.
 import { Drill, EXAMPLES } from '../sim/drill.js'
-import { showDrill } from '../view/drill.js'
+import { showDrill, showPractice } from '../view/drill.js'
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas } from '../core/util.js'
 import { Menu, panel, para, hints, btn, title, HI_TITLE, RANKS, hiStage, hiChar, C } from '../view/ui.js'
@@ -415,9 +415,8 @@ function drawControls(game) {
   hints(game, [['back', 'BACK']])
 }
 
-// Three pages: the moves everyone has, then the floor and the bounty, then what each slugger does
-// differently. The last two shared one page and read as a wall of text. LEFT/RIGHT turns the page;
-// OK on the last page leaves.
+// Four pages. The second replay doubles as an optional batting practice.
+// Left/right still turns the page and OK on the last page leaves.
 const HELP_PAGES = 4
 export class HowTo {
   constructor(o = {}) {
@@ -426,12 +425,36 @@ export class HowTo {
     this.page = 0
     this.char = o.char || 'danbi'
   }
+  wantsPad() {
+    return !!this.drill?.practising
+  }
   enter(game) {
     game.music('calm')
   }
   update(game) {
     this.t += 1 / 60
     const inp = game.input
+    if (this.wantsPad()) {
+      const d = this.drill
+      // X doubles as JUMP and menu Back. Only a separate pause or
+      // back button may leave this exercise, even inside a paused run.
+      if (
+        inp.pressed.pause ||
+        (inp.pressed.back && !inp.pressed.b && !inp.pressed.c) ||
+        (inp.pointer && inp.pointer.y < 37 && inp.pointer.x >= 366)
+      ) {
+        d.start(false)
+        this.t = 0.27
+        game.sfx('back')
+        return
+      }
+      const retry = d.retry
+      d.tryMove(inp.frame())
+      for (const [name, o] of d.w.sounds) game.sfx(name, o)
+      d.w.sounds.length = 0
+      if (!retry && d.ok) game.sfx('chime')
+      return
+    }
     if (this.t < 0.4) return
     const turn = (d) => {
       this.page = Math.max(0, Math.min(HELP_PAGES - 1, this.page + d))
@@ -443,6 +466,11 @@ export class HowTo {
     if (this.page === 1) {
       const d = (this.drill ??= new Drill(this.char))
       const i = inp.pointer
+      if (inp.pressed.d || (i && i.x >= 245 && i.x < 432 && i.y >= 42 && i.y < 222)) {
+        d.start(true)
+        game.sfx('select')
+        return
+      }
       if (inp.pressed.up || inp.pressed.down) {
         d.reset((d.index + (inp.pressed.up ? -1 : 1) + EXAMPLES.length) % EXAMPLES.length)
         game.sfx('move')
@@ -468,6 +496,7 @@ export class HowTo {
     }
   }
   draw(game) {
+    if (this.wantsPad()) return showPractice(this.drill, game)
     g.rect(0, 0, W, H, '#0a0618')
     g.plate('ballpark', 0, 0, 0.18)
     title('HOW TO PLAY')

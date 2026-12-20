@@ -524,6 +524,43 @@ try {
   await press('ArrowDown')
   await tick(147)
   assert.equal(await page.evaluate(() => window.__game.scene.help.drill.index), 1)
+  // PRACTICE on the replay runs the same combat clock in a separate
+  // world. JUMP is a vault here and must not turn into menu Back.
+  await press('v')
+  const progress = async (n) =>
+    page.evaluate((n) => {
+      const g = window.__game,
+        d = g.scene.help.drill
+      for (let j = 0; j < 100 && d.n < n && !d.retry; j++) window.tick(1)
+      g.draw()
+      return [d.practising, d.n, d.ok]
+    }, n)
+  for (const [n, key] of ['z', 'x', 'z', 'z'].entries()) {
+    if (n === 3) await page.keyboard.down('ArrowLeft')
+    await press(key)
+    if (n === 3) await page.keyboard.up('ArrowLeft')
+    assert.deepEqual(await progress(n + 1), [true, n + 1, n === 3])
+  }
+  assert.deepEqual(await status(), [true, 1, frame, hp])
+  await press('Escape')
+  await tick(11)
+  assert.deepEqual(await progress(0), [false, 0, false])
+  const openDemo = await page.locator('#c').boundingBox()
+  await page.touchscreen.tap(openDemo.x + openDemo.width * 0.7, openDemo.y + openDemo.height * 0.42)
+  await tick(2)
+  assert.deepEqual(await progress(0), [true, 0, false])
+  await page.locator('#pad .b-a').tap({ timeout: 4000 })
+  await tick(2)
+  assert.deepEqual(await progress(1), [true, 1, false])
+  await page.locator('#pad .b-b').tap({ timeout: 4000 })
+  await tick(2)
+  assert.deepEqual(await progress(2), [true, 2, false])
+  await page.locator('#pad .pause').tap({ timeout: 4000 })
+  await tick(16)
+  assert.deepEqual(await progress(0), [false, 0, false])
+  console.log(
+    'PASS  Keyboard and touch practice run in isolation, jump across a target and return to the paused fight'
+  )
   assert.deepEqual(await status(), [true, 1, frame, hp])
   await press()
   await tick(10)
@@ -581,9 +618,7 @@ try {
   console.log('PASS  A price tap selects, and the lifted header buys only the selected card')
   await playBatControls(page)
   assert.deepEqual(errors, [])
-  console.log(
-    'PASS  Keyboard and two simultaneous touches can launch, chase, spike and release a spirit attack'
-  )
+  console.log('PASS  Keyboard and touch can vault and juggle, climb and descend into the next street')
 } finally {
   await browser.close()
 }

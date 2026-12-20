@@ -25,7 +25,24 @@ try {
     'keep',
     ...Array.from({ length: 6 }, (_, i) => 'showdown' + i),
   ]
-  const blows = ['knuckle', 'knock', 'lift', 'skyhit', 'pile', 'sweep', 'surge', 'comet', 'doublecut']
+  const blows = [
+    'knuckle',
+    'knock',
+    'lift',
+    'skyhit',
+    'pile',
+    'sweep',
+    'surge',
+    'comet',
+    'doublecut',
+    'hook',
+    'rushhit',
+    'liner',
+    'volley',
+    'bounce',
+    'accent',
+    'gong',
+  ]
   for (const name of [...tracks, ...blows, 'crowd']) {
     const music = tracks.includes(name)
     const { peak, rms, quiet, duration } = await page.evaluate(

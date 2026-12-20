@@ -1,7 +1,7 @@
 import * as g from '../core/gfx.js'
-import { C, panel } from './ui.js'
+import { C, panel, btn as label } from './ui.js'
 import { EXAMPLES } from '../sim/drill.js'
-import { playerKey } from './world.js'
+import { playerKey, drawWorld } from './world.js'
 
 export function showDrill(d, btn, touch) {
   const { w, index: i } = d,
@@ -28,7 +28,8 @@ export function showDrill(d, btn, touch) {
       g.rect(17, y + 1, 215, 26, '#252449')
       g.rect(16, y, 3, 28, C.cyan)
     }
-    g.text(title, 26, y + 8, { f: 'm', c: active ? C.gold : C.dim })
+    g.text(title, 26, y + 8, { f: 'm', c: active ? C.gold : d.cleared.has(k) ? C.green : C.dim })
+    if (d.cleared.has(k)) g.rect(21, y + 12, 3, 4, C.green)
     const inputs = [...seq].map((key) => keys[key])
     const pad = 4
     let x = 220 - inputs.reduce((n, t) => n + g.measure(t, 's'), 0) - pad * (inputs.length - 1)
@@ -41,7 +42,9 @@ export function showDrill(d, btn, touch) {
     }
   }
   panel(241, 42, 222, 180)
-  mid('DEMO   ×0.5', 352, 48, C.cyan)
+  mid('DEMO  ×0.5', 289, 48, C.cyan)
+  g.rect(330, 45, 128, 14, '#42253c')
+  mid(touch ? '여길 눌러 직접 연습' : btn('d') + '   직접 연습', 394, 48, C.gold)
   const cx = 352,
     base = 190,
     sc = 0.745
@@ -69,4 +72,69 @@ export function showDrill(d, btn, touch) {
   g.ctx.restore()
   mid(EXAMPLES[i][2], cx, 205, C.cream)
   mid('앞뒤는 캐릭터 기준   ·   금색은 타이밍에 맞춰 새로 누르기', 240, 234, C.gold)
+}
+
+// Same battlefield, controls and framerate as the game. Tips go in
+// the letterbox bands and leave the batting lane unobstructed.
+export function showPractice(d, game) {
+  const w = d.w,
+    p = w.player,
+    [title, seq, note] = EXAMPLES[d.index]
+  drawWorld(w, { shake: game.settings.shake })
+  const mid = (text, x, y, c, f = 'm') => g.text(text, x, y, { f, c, align: 'center', ol: C.ink })
+  g.rect(0, 0, 480, 56, 'rgba(5,4,14,.94)')
+  g.rect(0, 55, 480, 1, C.line)
+  const labelHits = d.ok ? '성공  ' + d.hits + ' HITS' : w.combo > 0 ? w.combo + ' HITS' : 'PRACTICE'
+  g.text(labelHits, 13, 9, { f: 'm', c: d.ok ? C.gold : C.cyan })
+  mid(title, 240, 8, C.cream, 'l')
+  g.text(label(game, 'pause') + '  돌아가기', 466, 9, { f: 'm', c: C.gold, align: 'right' })
+  const hit = label(game, 'a')
+  const names = {
+    A: hit,
+    B: label(game, 'b'),
+    '<': '뒤+' + hit,
+    '>': '앞+' + hit,
+    '^': '↑+' + hit,
+    v: '↓+' + hit,
+    '!': hit,
+    '*': hit,
+  }
+  const unit = game.touchMode ? 77 : 65
+  const first = 240 - 0.5 * (seq.length - 1) * unit
+  const timed = seq[d.n] === '!' || seq[d.n] === '*'
+  const key = seq[d.n]
+  const fire = timed && d.cue()
+  for (const [i, k] of [...seq].entries()) {
+    const now = i === d.n,
+      done = i < d.n
+    const x = first + i * unit
+    const fill = done ? '#1e5a52' : now ? (d.retry ? C.red : fire ? C.gold : C.cyan) : '#24203d'
+    const col = done ? C.green : now ? C.ink : C.dim
+    g.rect(x - unit / 2 + 6, 31, unit - 12, 19, fill)
+    if (i) mid('>', x - unit / 2, 34, done || now ? C.cream : C.line)
+    // "Forward" swaps on the vault. Show the physical input here.
+    const cmd =
+      now && (k === '<' || k === '>') ? ((k === '>') === (p.dir === 1) ? '→' : '←') + '+' + hit : names[k]
+    g.text(cmd, x, 34, { f: 'm', align: 'center', c: col })
+  }
+  const hint = d.message
+    ? d.ok
+      ? note
+      : d.message
+    : !d.n
+      ? '첫 타를 맞히고 밝은 칸 순서로 입력'
+      : timed
+        ? fire
+          ? '지금  ' + hit
+          : key === '*'
+            ? '바닥에 튈 때 다시 공격'
+            : '금빛이 번질 때 다시 공격'
+        : key === 'B'
+          ? '점프로 등을 넘어가자'
+          : key === '>' && p.dir < 0
+            ? '방향이 바뀌었다. 왼쪽으로 날리자'
+            : note
+  g.rect(0, 241, 480, 29, 'rgba(5,4,14,.95)')
+  g.rect(0, 241, 480, 1, C.line)
+  mid(hint, 240, 249, d.ok || fire ? C.gold : d.retry ? C.red : C.cream)
 }

@@ -1,3 +1,13 @@
+import {
+  TROUPE,
+  ownSwing,
+  downbeat,
+  clinchTarget,
+  startHold,
+  throwStep,
+  startRite,
+  riteStep,
+} from './troupe.js'
 import { SP_UNIT, SPELL_GOLD } from '../data/spirit.js'
 // The slugger. Frame counts are at 60 fps; attack speed scales them.
 import { confirmHit, dodgeEdge, beginWeave, canWeave, prepareWeave, weaveStep, weaveHit } from './weave.js'
@@ -23,6 +33,7 @@ import { tryItem, release, batItems, dropHeld } from './items.js'
 export const sweetAtRelease = (p, b, lead = 0) => p.chargeLvl === 2 && p.sweetT + lead < 0.16 * b.sweetWin
 
 export const ATTACKS = {
+  ...TROUPE,
   j1: {
     pose: [4, 6, 5], // wind-up, bat on the target line, pull back into j2's wind-up
     start: 4,
@@ -265,11 +276,11 @@ const SPEED = 92,
   SPEED_Y = 58,
   RUN = 1.85 // run speed over walk speed
 
-export function makePlayer(w) {
+export function makePlayer(w, target = {}) {
   const run = w.run,
     b = w.b
   const ch = CHARACTERS[run.char]
-  const p = {
+  const p = Object.assign(target, {
     x: w.arena ? w.left + 40 : 70,
     y: (w.floor[0] + w.floor[1]) / 2,
     z: 0,
@@ -305,7 +316,7 @@ export function makePlayer(w) {
     grabT: 0,
     perfectWin: 0.14,
     critNext: false,
-  }
+  })
   p.feed = (inp) => {
     // a second tap of the same direction within 0.25 s starts a run
     if (inp.x && !p.inp.x) {
@@ -416,18 +427,26 @@ export function updatePlayer(w, p, dt) {
       p.running =
         (!!p.ride && !!inp.x) ||
         (!!p.runReq && inp.x === p.runReq) ||
-        (w.phase === 'go' && w.phaseT > 0.2 && inp.x > 0)
+        (w.phase === 'go' && (w.belt?.winding || w.phaseT > 0.2) && inp.x > 0)
       if (act(w, p)) break
       p.vx = inp.x * spd * (p.running ? RUN : 1)
       // Steering into or out of the foreground stays responsive during a run.
       p.vy =
-        inp.y * SPEED_Y * b.speed * footing * ((w.room.path || w.room.pass) && w.phase === 'go' ? 1.55 : 1)
+        inp.y *
+        SPEED_Y *
+        b.speed *
+        footing *
+        ((w.room.path || w.room.pass) && w.phase === 'go' ? (w.belt?.winding ? 1.82 : 1.55) : 1)
       if (inp.x) p.dir = inp.x
       p.st = inp.x || inp.y ? 'walk' : 'idle'
       if (p.st === 'walk') p.walk += dt * 9 * b.speed * (p.running ? 1.7 : 1)
       p.frame = p.st === 'walk' ? [1, 2, 3, 2][Math.floor(p.walk) % 4] : 0
       if ((w.room.path || w.room.pass) && inp.y && !inp.x)
-        p.frame = 'Y' + ((p.sheet === 'hero' ? 0 : 8) + (inp.y > 0 ? 4 : 0) + (Math.floor(p.walk) % 4))
+        p.frame =
+          'Y' +
+          ((p.sheet === 'hero' || p.sheet === 'sori' ? 0 : 8) +
+            (inp.y > 0 ? 4 : 0) +
+            (Math.floor(p.walk) % 4))
       if (
         p.running &&
         Math.floor(p.walk) !== Math.floor(p.walk - dt * 15 * b.speed) &&
@@ -520,7 +539,8 @@ export function updatePlayer(w, p, dt) {
       if (f < a.start) {
         if (!a.vault || f < 3) p.frame = a.rise && !a.vault && !a.weave && f >= a.start - 2 ? 'K1' : a.pose[0]
       } else if (f < a.start + a.active) {
-        p.frame = a.sweep && f < a.start + 3 ? 'K9' : a.pose[1]
+        p.frame = a.spin && f < a.start + 5 ? 'R1' : a.sweep && f < a.start + 3 ? 'K9' : a.pose[1]
+        if (a.drive === 'ram') p.inv = Math.max(p.inv, 0.06)
         if (!p.swung) {
           p.swung = true
           if (a.kind === 'item') release(w, p, a)
@@ -604,7 +624,13 @@ export function updatePlayer(w, p, dt) {
         }
         const nx = a.next && mv(p, a.next)
         if (nx && f >= a.start + a.active + 2 && wants(w, p, 'a', 0.3)) {
-          startAttack(w, p, branch(p, nx))
+          const catchable = clinchTarget(w, p, a)
+          if (catchable) {
+            grabBody(w, p, catchable)
+            p.inv = Math.max(p.inv, 0.14)
+            p.call = { title: '샅바잡기', gold: false, t: w.time }
+            w.run.count('clutches')
+          } else startAttack(w, p, branch(p, nx))
           break
         }
       }
@@ -671,7 +697,11 @@ export function updatePlayer(w, p, dt) {
         }
         const sweet = sweetAtRelease(p, b)
         const drive = lvl === 2 && !sweet && releaseDrive(w, p)
-        startAttack(w, p, drive ? (p.armor ? 'comet' : 'doublecut') : lvl === 2 ? 'c2' : 'c1')
+        startAttack(
+          w,
+          p,
+          drive ? (p.moves.drive ?? (p.armor ? 'comet' : 'doublecut')) : lvl === 2 ? 'c2' : 'c1'
+        )
         p.sweet = sweet
         procs.onCharge(w, lvl)
       }
@@ -925,6 +955,10 @@ export function updatePlayer(w, p, dt) {
     case 'special': {
       p.vy = 0
       p.inv = Math.max(p.inv, 0.05)
+      if (p.rite) {
+        riteStep(w, p)
+        break
+      }
       if (p.wisp) {
         updateWisp(w, p, dt)
         break
@@ -1071,7 +1105,7 @@ function returnBlow(w, p) {
 }
 function startAttack(w, p, id) {
   p.setup = p.weave = null
-  const a = (w.belt && !p.ride ? STREET_MOVES : ATTACKS)[id]
+  const a = ownSwing(p, id, (w.belt && !p.ride ? STREET_MOVES : ATTACKS)[id])
   const inp = p.inp
   const accent = p.st === 'atk' && p.timed != null && p.timed === p.swingFrame
   if (w.belt) takeOff(w, p, a)
@@ -1105,7 +1139,7 @@ function startAttack(w, p, id) {
       launch: null,
       kb: 20,
       stun: 0.3,
-      lastLaunch: a.launch,
+      lastLaunch: a.lastLaunch ?? a.launch,
       volt: true,
     }
   p.pass = -1
@@ -1215,9 +1249,11 @@ function startSpecial(w, p) {
         : null
     w.flash = 0.6
     w.flashColor = p.twin ? SPELL_GOLD : '#5ef0ff'
-    if (p.twin) w.pop(p.x, p.y - 78, p.wisp ? '귀화십자' : '쌍호출격', SPELL_GOLD)
+    p.rite = null
+    if (p.moves.special === 'circle' || p.moves.special === 'quake') startRite(w, p)
+    else if (p.twin) w.pop(p.x, p.y - 78, p.wisp ? '귀화십자' : '쌍호출격', SPELL_GOLD)
     w.hitstop = Math.max(w.hitstop, 6)
-    w.sfx(p.wisp ? 'wisp' : 'tiger')
+    if (!p.rite) w.sfx(p.wisp ? 'wisp' : 'tiger')
     return true
   }
   if (p.hp > 9) {
@@ -1270,7 +1306,7 @@ function strike(w, p, a) {
       contactZ: clamp(p.z + (a.sweep ? 12 : (a.smear?.z ?? 34)), e.z || 0, (e.z || 0) + e.def.h),
       dmg: a.dmg * (sweet ? 1.3 : p.accent ? 1.16 : 1),
       kind: a.kind,
-      dir: a.sweep ? Math.sign(e.x - p.x) || p.dir : p.dir,
+      dir: a.sweep || a.spin ? Math.sign(e.x - p.x) || p.dir : p.dir,
       spike: a.spike,
       launch: launch ? (sweet ? [launch[0] * 1.25, launch[1]] : launch) : null,
       kb: a.kb,
@@ -1290,6 +1326,7 @@ function strike(w, p, a) {
     if (landed) {
       if (w.belt && !info.blocked) {
         confirmHit(w, p, e, a)
+        downbeat(w, p, e, a)
         if (a.weave) weaveHit(w, p, e, a)
       }
       if (w.belt) rallyContact(w, p, e, a)
@@ -1369,13 +1406,25 @@ function tryGrab(w, p, dt) {
   }
   p.grabT += dt
   if (p.grabT < 0.1) return
+  grabBody(w, p, e)
+}
+function grabBody(w, p, e) {
+  p.atk = p.setup = p.weave = p.timed = null
+  p.hitSet = null
+  p.chargeArm = false
+  p.running = false
   p.grabT = 0
   p.grabTarget = null
   const boss = !!e.def.boss
   p.st = 'grab'
   p.t = 0
   p.grab = { e, knees: 0, life: boss ? 1.2 : 1.6, act: 0, boss }
-  p.dir = Math.sign(e.x - p.x)
+  p.dir = Math.sign(e.x - p.x) || p.dir
+  if (p.sheet === 'gangsoe' && !boss) {
+    p.x = clamp(e.x - 22 * p.dir, w.left, w.right)
+    p.y = clamp(e.y, ...w.floor)
+    p.frame = 'T0'
+  }
   w.releaseToken(e)
   e.st = 'grabbed'
   e.t = 0
@@ -1397,6 +1446,7 @@ function updateGrab(w, p, dt) {
     p.st = 'idle'
     return
   }
+  if (g.tech) return throwStep(w, p, g, dt)
   // held out at her hands, clear of her body; a boss is too big to move: she holds on to it, a
   // step into the screen from her so she draws in front
   if (!g.boss) {
@@ -1419,6 +1469,7 @@ function updateGrab(w, p, dt) {
   }
   if (wants(w, p, 'b')) return g.boss ? startBossSlam(w, p) : throwIt(w, p, -p.dir, true)
   if (wants(w, p, 'a')) {
+    if (!g.boss && p.moves.super === 'crater' && p.aimY > 0) return startHold(w, p, 'ssireum')
     if (g.boss && (g.knees >= 2 || inp.x)) return startBossSlam(w, p)
     if (inp.x === -p.dir) return throwIt(w, p, -p.dir)
     if (g.knees >= 2 || inp.x === p.dir)
@@ -1507,6 +1558,8 @@ function superThrow(w, p) {
   w.flashColor = color
   w.hitstop = Math.max(w.hitstop, 6)
   p.inv = Math.max(p.inv, 0.1)
+  if (p.moves.super === 'kite' || p.moves.super === 'crater')
+    return startHold(w, p, p.moves.super, twin ? 2 : 1)
   if (mv(p, 'super') === 'fungo') {
     w.pop(p.x, p.y - 84, twin ? 'FUNGO +' : 'FUNGO', color)
     w.sfx('wisp')

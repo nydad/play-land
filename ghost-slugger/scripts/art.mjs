@@ -235,6 +235,91 @@ const cells = {
       [314, 599, 926],
     ]
   ),
+  sori: grid(
+    [0, 311, 619, 936, 1254],
+    [
+      [312, 626, 935],
+      [292, 603, 957],
+      [309, 612, 952],
+      [320, 601, 952],
+    ]
+  ),
+  gangsoe: grid(
+    [0, 311, 624, 932, 1254],
+    [
+      [309, 627, 941],
+      [289, 607, 963],
+      [302, 610, 953],
+      [323, 606, 955],
+    ]
+  ),
+  sori_brawl: grid(
+    [0, 315, 624, 942, 1254],
+    [
+      [313, 626, 954],
+      [306, 635, 949],
+      [313, 636, 884],
+      [321, 612, 922],
+    ]
+  ),
+  gangsoe_brawl: grid(
+    [0, 311, 628, 938, 1254],
+    [
+      [315, 630, 935],
+      [307, 631, 942],
+      [314, 630, 895],
+      [313, 597, 914],
+    ]
+  ),
+  sori_tech: grid(
+    [0, 318, 638, 922, 1254],
+    [
+      [303, 623, 950],
+      [284, 639, 917],
+      [289, 622, 970],
+      [243, 607, 979],
+    ]
+  ),
+  gangsoe_tech: grid(
+    [0, 316, 638, 927, 1254],
+    [
+      [306, 625, 965],
+      [298, 628, 954],
+      [280, 616, 966],
+      [245, 603, 978],
+    ]
+  ),
+  weave2: grid(
+    [0, 299, 623, 924, 1254],
+    [
+      [309, 610, 927],
+      [294, 639, 942],
+      [314, 600, 923],
+      [285, 627, 934],
+    ]
+  ),
+  rally2: grid(
+    [0, 305, 632, 933, 1254],
+    [
+      [289, 621, 932],
+      [292, 603, 949],
+      [289, 615, 926],
+      [295, 602, 947],
+    ]
+  ),
+  climb2: grid(
+    [0, 313, 625, 940, 1254],
+    Array.from({ length: 4 }, () => [314, 625, 939])
+  ),
+  motion: grid(
+    [0, 308, 617, 930, 1254],
+    [
+      [329, 627, 927],
+      [309, 628, 930],
+      [330, 628, 926],
+      [310, 629, 931],
+    ]
+  ),
   weave: grid(
     [0, 307, 624, 928, 1254],
     Array.from({ length: 4 }, () => [305, 633, 935])
@@ -770,6 +855,16 @@ const sheets = [
   { name: 'baekrang', rows: [70, ['baekrang', 0, 1.06], ['baekrang', 0, 1], ['baekrang', 0, 1]] },
   { name: 'sunra', rows: [77, 79, 75, 70] },
   { name: 'sunra_hit', rows: [73, 75, 70, 70] },
+  { name: 'sori', rows: [75, 'r0', 'r0', 'r0'] },
+  { name: 'gangsoe', rows: [85, 'r0', 'r0', 'r0'] },
+  { name: 'sori_brawl', rows: [75, 'r0', 'r0', 'r0'] },
+  { name: 'gangsoe_brawl', rows: [85, 'r0', 'r0', 'r0'] },
+  { name: 'sori_tech', rows: [61, 'r0', 'r0', 'r0'] },
+  { name: 'gangsoe_tech', rows: [66, 'r0', 'r0', 'r0'] },
+  { name: 'weave2', rows: [58, 67, 68, 76] },
+  { name: 'rally2', rows: [57, 63, 63, 71] },
+  { name: 'climb2', rows: [76, 76, 85, 85] },
+  { name: 'motion', rows: [61, 92, 68, 99] },
   { name: 'weave', rows: [55, 68, 56, 69] },
   { name: 'rally', rows: [55, 61, 56, 62] },
   { name: 'gut', rows: [76, 71, 75, 71] },
@@ -909,8 +1004,10 @@ for (const sheet of sheets) {
       // Climbing cycles on the source hold the bat on the same shoulder.
       // Alternate legs on the second half of the stride, keeping the
       // jacket, throwing arm, bat and hair steady above the hips.
-      if (sheet.name === 'climb' && j >= 2) {
-        const cx = Math.round(small.w * [0.46, 0.56, 0.455, 0.55][r])
+      if ((sheet.name === 'climb' || sheet.name === 'climb2') && j >= 2) {
+        const cx = Math.round(
+          small.w * (sheet.name === 'climb' ? [0.46, 0.56, 0.455, 0.55] : [0.49, 0.57, 0.5, 0.52])[r]
+        )
         for (let v = Math.round(small.h * 0.62); v < small.h; v++) {
           const row = Buffer.alloc(small.w * 4)
           for (let u = 0; u < small.w; u++) {
@@ -1039,7 +1136,8 @@ for (const [sheet, key, sizes] of [
 }
 // shelf pack
 pieces.sort((a, b) => b.img.h - a.img.h)
-const AW = 2048
+// Keep both atlas dimensions within the mobile 4096px limit.
+const AW = 2688
 let x = 0,
   y = 0,
   shelf = 0
@@ -1055,6 +1153,7 @@ for (const p of pieces) {
   shelf = Math.max(shelf, p.img.h)
 }
 const AH = y + shelf
+if (AH > 4096) throw new Error('Sprite atlas too tall: ' + AH)
 const atlas = { w: AW, h: AH, d: Buffer.alloc(AW * AH * 4) }
 for (const p of pieces) {
   for (let j = 0; j < p.img.h; j++)
@@ -1507,6 +1606,11 @@ await import('./entries.mjs')
     )
     faces.push({ n, part, sizes: n === 'danbi' || n === 'taejin' ? [96, 26] : [96, 24] })
   }
+  const pair = await load(SRC + 'new_faces.png')
+  const fw = Math.floor(pair.w / 2)
+  for (const [i, n] of ['sori', 'gangsoe'].entries()) {
+    faces.push({ n, part: crop(pair, i * fw, 0, fw, pair.h), sizes: [96, 26] })
+  }
   const wd = await load(SRC + 'wards.png')
   const ww = Math.floor(wd.w / 3),
     cut = Math.round(ww * 0.08),
@@ -1537,86 +1641,91 @@ await import('./entries.mjs')
     f.out = {}
     for (const s of f.sizes) f.out[s] = finish(await resize(f.part, s, s))
   }
-  // the shared palette: median cut over the pixels of every 96px face, then a few k-means passes
-  // (sharp's png palette ignores its colour count, so this is done here)
-  const px = []
-  for (const f of faces) {
-    const d = f.out[96].d
-    for (let k = 0; k < d.length; k += 4) px.push([d[k], d[k + 1], d[k + 2]])
-  }
-  let boxes = [px]
-  while (boxes.length < 48) {
-    let bi = 0,
-      bc = 0,
-      br = -1
-    boxes.forEach((b, i) => {
-      for (let c = 0; c < 3; c++) {
-        let lo = 255,
-          hi = 0
-        for (const p of b) {
-          if (p[c] < lo) lo = p[c]
-          if (p[c] > hi) hi = p[c]
-        }
-        const range = (hi - lo) * Math.sqrt(b.length)
-        if (b.length > 1 && range > br) [bi, bc, br] = [i, c, range]
-      }
-    })
-    if (br <= 0) break
-    const b = boxes[bi].sort((p, q) => p[bc] - q[bc])
-    boxes.splice(bi, 1, b.slice(0, b.length >> 1), b.slice(b.length >> 1))
-  }
-  const mean = (b) => [0, 1, 2].map((c) => b.reduce((s, p) => s + p[c], 0) / b.length)
-  let pal = boxes.map(mean)
-  const nearest = (c) => {
-    let best = 0,
-      bd = Infinity
-    for (let p = 0; p < pal.length; p++) {
-      const dr = c[0] - pal[p][0],
-        dg = c[1] - pal[p][1],
-        db = c[2] - pal[p][2]
-      const dd = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11
-      if (dd < bd) {
-        bd = dd
-        best = p
-      }
+  // Keep the original character and boss palettes stable when adding
+  // new colours to the roster. The two arrivals share their own bank.
+  const newFace = (f) => f.n === 'sori' || f.n === 'gangsoe'
+  for (const bank of [faces.filter((f) => !newFace(f)), faces.filter(newFace)]) {
+    // the shared palette: median cut over the pixels of every 96px face, then a few k-means passes
+    // (sharp's png palette ignores its colour count, so this is done here)
+    const px = []
+    for (const f of bank) {
+      const d = f.out[96].d
+      for (let k = 0; k < d.length; k += 4) px.push([d[k], d[k + 1], d[k + 2]])
     }
-    return best
-  }
-  for (let it = 0; it < 4; it++) {
-    const groups = pal.map(() => [])
-    for (const p of px) groups[nearest(p)].push(p)
-    pal = groups.map((g, i) => (g.length ? mean(g) : pal[i]))
-  }
-  pal = pal.map((c) => c.map(Math.round))
-  // map to the palette; the 96px faces get light error diffusion, the small ones none
-  const quant = (im, dither) => {
-    const { w, h, d } = im
-    const err = new Float32Array(w * h * 3)
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const i = y * w + x,
-          k = i * 4
-        const c = [0, 1, 2].map((j) => d[k + j] + err[i * 3 + j])
-        const best = nearest(c)
-        for (let j = 0; j < 3; j++) {
-          const e = (c[j] - pal[best][j]) * dither
-          d[k + j] = pal[best][j]
-          if (x + 1 < w) err[(i + 1) * 3 + j] += (e * 7) / 16
-          if (y + 1 < h) {
-            if (x > 0) err[(i + w - 1) * 3 + j] += (e * 3) / 16
-            err[(i + w) * 3 + j] += (e * 5) / 16
-            if (x + 1 < w) err[(i + w + 1) * 3 + j] += e / 16
+    let boxes = [px]
+    while (boxes.length < 48) {
+      let bi = 0,
+        bc = 0,
+        br = -1
+      boxes.forEach((b, i) => {
+        for (let c = 0; c < 3; c++) {
+          let lo = 255,
+            hi = 0
+          for (const p of b) {
+            if (p[c] < lo) lo = p[c]
+            if (p[c] > hi) hi = p[c]
+          }
+          const range = (hi - lo) * Math.sqrt(b.length)
+          if (b.length > 1 && range > br) [bi, bc, br] = [i, c, range]
+        }
+      })
+      if (br <= 0) break
+      const b = boxes[bi].sort((p, q) => p[bc] - q[bc])
+      boxes.splice(bi, 1, b.slice(0, b.length >> 1), b.slice(b.length >> 1))
+    }
+    const mean = (b) => [0, 1, 2].map((c) => b.reduce((s, p) => s + p[c], 0) / b.length)
+    let pal = boxes.map(mean)
+    const nearest = (c) => {
+      let best = 0,
+        bd = Infinity
+      for (let p = 0; p < pal.length; p++) {
+        const dr = c[0] - pal[p][0],
+          dg = c[1] - pal[p][1],
+          db = c[2] - pal[p][2]
+        const dd = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11
+        if (dd < bd) {
+          bd = dd
+          best = p
+        }
+      }
+      return best
+    }
+    for (let it = 0; it < 4; it++) {
+      const groups = pal.map(() => [])
+      for (const p of px) groups[nearest(p)].push(p)
+      pal = groups.map((g, i) => (g.length ? mean(g) : pal[i]))
+    }
+    pal = pal.map((c) => c.map(Math.round))
+    // map to the palette; the 96px faces get light error diffusion, the small ones none
+    const quant = (im, dither) => {
+      const { w, h, d } = im
+      const err = new Float32Array(w * h * 3)
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x,
+            k = i * 4
+          const c = [0, 1, 2].map((j) => d[k + j] + err[i * 3 + j])
+          const best = nearest(c)
+          for (let j = 0; j < 3; j++) {
+            const e = (c[j] - pal[best][j]) * dither
+            d[k + j] = pal[best][j]
+            if (x + 1 < w) err[(i + 1) * 3 + j] += (e * 7) / 16
+            if (y + 1 < h) {
+              if (x > 0) err[(i + w - 1) * 3 + j] += (e * 3) / 16
+              err[(i + w) * 3 + j] += (e * 5) / 16
+              if (x + 1 < w) err[(i + w + 1) * 3 + j] += e / 16
+            }
           }
         }
-      }
-    return im
-  }
-  for (const f of faces)
-    for (const s of f.sizes) {
-      const suffix = s === 96 ? '' : s === 26 ? '_hud' : '_map'
-      await save(quant(f.out[s], s === 96 ? 0.5 : 0), OUT + 'face_' + f.n + suffix + '.png', 64)
+      return im
     }
-  console.log('faces', faces.length, 'palette', pal.length)
+    for (const f of bank)
+      for (const s of f.sizes) {
+        const suffix = s === 96 ? '' : s === 26 ? '_hud' : '_map'
+        await save(quant(f.out[s], s === 96 ? 0.5 : 0), OUT + 'face_' + f.n + suffix + '.png', 64)
+      }
+    console.log('faces', bank.length, 'palette', pal.length)
+  }
 }
 
 await import('./guardians.mjs')

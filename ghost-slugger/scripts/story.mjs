@@ -32,6 +32,24 @@ await sharp('assets/taejin_finish.png')
   .png({ palette: true, colors: 224, dither: 0.2, effort: 9 })
   .toFile(OUT + 'story_jin.png')
 
+// Two wide final swings and the corresponding 05:47 rooftops. Leave
+// one row of source pixels either side of the sheet seam outside the crop.
+for (const [source, base] of [
+  ['last_inning', 'story'],
+  ['homecoming', 'dawn'],
+]) {
+  const src = 'assets/' + source + '.png'
+  const { width, height } = await sharp(src).metadata()
+  const half = Math.floor(height / 2)
+  for (const [index, id] of ['sori', 'gangsoe'].entries()) {
+    await sharp(src)
+      .extract({ left: 0, top: index * half + 2, width, height: half - 4 })
+      .resize(480, 270, { fit: 'fill', kernel: 'lanczos3' })
+      .png({ palette: true, colors: 224, dither: 0.22, effort: 9 })
+      .toFile(OUT + base + '_' + id + '.png')
+  }
+}
+
 const INSET = 6 // source pixels: the sheets have a thin gutter line between panels
 
 // The image tool scribbled fake autographs on two of the balls. Before any resample the dark ink
@@ -318,6 +336,6 @@ for (const [name, sh, q, [fx, fy, fw, fh], outW] of PANELS) {
   if (outW) img = img.resize(outW, Math.round((outW * height) / width), { kernel: 'lanczos3' })
   await img.png({ palette: true, colors: 200, dither: 0.4, effort: 9 }).toFile(OUT + name + '.png')
 }
-console.log('story', PANELS.length + 1, 'panels')
+console.log('story', PANELS.length + 5, 'panels')
 // the pixel key art and the 2P colour layers are cut from these stills: bake them again
 await import('./keyart.mjs')

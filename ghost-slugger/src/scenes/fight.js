@@ -165,11 +165,9 @@ export class Fight {
     return !this.demo && (!this.paused || !!this.help?.wantsPad())
   }
   // called by the continue screen
-  revive() {
+  revive(char = this.run.char, color = null) {
     this.done = false
-    this.run.continueRun()
-    this.w.respawn()
-    this.w.player.sp = this.run.sp
+    this.w.continueWith(char, color)
     this.w.say(
       'HERE WE GO',
       C.gold,

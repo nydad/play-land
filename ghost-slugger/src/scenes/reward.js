@@ -313,7 +313,7 @@ export class StageClear {
       if (this.healed) g.text('HP +' + this.healed, W / 2, 216, { f: 'm', c: C.green, align: 'center' })
       if (this.tally.unlock && this.t > 2) {
         if (Math.floor(this.t * 3) % 2)
-          g.text('NEW SLUGGER: TAEJIN', W / 2, 232, { f: 'l', c: C.cyan, align: 'center' })
+          g.text('NEW COLOR · TAEJIN RED', W / 2, 232, { f: 'l', c: C.cyan, align: 'center' })
       }
       if (this.feats.length && this.t > 2.4)
         g.text(

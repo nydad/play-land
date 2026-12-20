@@ -366,7 +366,7 @@ const GAP = {
 export const VOICES = 40
 // never dropped for want of a voice: what the slugger's own bat and body do
 const OWN = new Set(
-  'swing bigswing knuckle knock lift skyhit hook turnhit cutback rushhit volley liner bounce accent pile sweep surge comet doublecut hit crack heavy crit homerun sweetcrack sweetspot reflect just dodge hurt ready'.split(
+  'swing bigswing knuckle knock lift skyhit hook turnhit cutback janggu heft rushhit volley liner bounce accent pile sweep surge comet doublecut hit crack heavy crit homerun sweetcrack sweetspot reflect just dodge hurt ready'.split(
     ' '
   )
 )
@@ -377,12 +377,25 @@ const CUE = new Set(
   )
 )
 const KNOCK = new Set(
-  'knuckle knock lift skyhit hook turnhit cutback rushhit volley liner bounce accent pile sweep comet doublecut hit crack heavy homerun sweetcrack sweetspot'.split(
+  'knuckle knock lift skyhit hook turnhit cutback janggu heft rushhit volley liner bounce accent pile sweep comet doublecut hit crack heavy homerun sweetcrack sweetspot'.split(
     ' '
   )
 )
 
 export const SFX = {
+  janggu(c, t, o, d) {
+    // Two drumheads, dry treble followed by a short, low answering note.
+    c.noise(d, t, 0.044, 0.36, { filter: 'bandpass', f: 1740, fTo: 970, q: 1.9 })
+    c.tone(d, t, 382, 0.08, 0.43, { type: 'sine', slide: 290 })
+    c.tone(d, t + 0.066, 177, 0.154, 0.49, { type: 'sine', slide: 115 })
+    c.noise(d, t + 0.066, 0.052, 0.22, { filter: 'bandpass', f: 2460, fTo: 920 })
+  },
+  heft(c, t, o, d) {
+    c.noise(d, t, 0.144, 0.55, { filter: 'bandpass', f: 1420, fTo: 105, q: 1 })
+    c.tone(d, t, 187, 0.184, 0.6, { type: 'sine', slide: 44 })
+    c.tone(d, t + 0.017, 70, 0.23, 0.32, { type: 'tri', slide: 38 })
+    c.noise(d, t + 0.055, 0.092, 0.19, { filter: 'highpass', f: 3480, fTo: 1970 })
+  },
   twine(c, t, o, d) {
     c.noise(d, t, 0.074, 0.38, { filter: 'bandpass', f: 900, fTo: 3050 })
     c.tone(d, t, 493, 0.076, 0.33, { type: 'tri', slide: 168 })

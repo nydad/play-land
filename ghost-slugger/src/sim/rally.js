@@ -295,7 +295,7 @@ export function rallyContact(w, p, e, a) {
                   : 'rebats'
                 : 'rushes'
     )
-  if (p.accent) {
+  if (p.accent && !(a.rehit && p.pass > 0)) {
     w.spirit(3)
     w.run.count('accents')
     w.sfx('accent')

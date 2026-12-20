@@ -5,7 +5,7 @@ import { WEAVES } from '../src/sim/weave.js'
 
 const tap = { pa: true, a: true }
 const roll = { pc: true, c: true }
-const roster = ['danbi', 'taejin']
+import { ROSTER as roster } from '../src/data/characters.js'
 const landed = (p) => p.hitSet?.size
 for (const hero of roster)
   for (const dir of [-1, 1]) {

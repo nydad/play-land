@@ -4,7 +4,7 @@ import { lab } from './lib/lab.mjs'
 import { spellCost } from '../src/data/spirit.js'
 
 const special = { pd: true, d: true }
-const heroes = ['danbi', 'taejin']
+import { ROSTER as heroes } from '../src/data/characters.js'
 
 test('all five stocks can fill, and only the third full stock changes the price', () => {
   for (const [sp, cost] of [
@@ -79,7 +79,7 @@ for (const hero of heroes) {
           if (e === front && info.kind === 'special') direct += before - e.hp
           return applied
         }
-        const wide = add(hero === 'danbi' ? -67 : 99, 'talgwi', { y: p.y + 33 })
+        const wide = add(hero === 'danbi' ? -67 : hero === 'taejin' ? 99 : 117, 'talgwi', { y: p.y + 33 })
         const old = add(11, 'talgwi', { hp: 1 })
         const hp = p.hp
         step(special)
@@ -89,7 +89,9 @@ for (const hero of heroes) {
           saw ||=
             hero === 'danbi'
               ? w.hazards.some((h) => h.white && h.dir === -dir)
-              : w.fx.some((f) => f.type === 'crossCut')
+              : hero === 'taejin'
+                ? w.fx.some((f) => f.type === 'crossCut')
+                : w.fx.some((f) => (f.type === 'silk' || f.type === 'fault') && f.r > 100)
         }
         assert.ok(old.dead)
         assert.equal(p.hp, hp)

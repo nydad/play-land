@@ -1,3 +1,6 @@
+import { playerKey } from './slugger-key.js'
+export { playerKey }
+import { fault, silkRing } from './troupe.js'
 import { SPELL_GOLD } from '../data/spirit.js'
 import { thread, drawBrass, drawGuardian, drawPot, jewel } from './folk.js'
 import { onBeat } from '../sim/rally.js'
@@ -373,37 +376,6 @@ function drawMount(w, a) {
   const y = a.y - 60 + Math.round(Math.sin(w.time * 8) * 2)
   for (let j = 0; j < 5; j++) g.rect(a.x - 5 + j, y + j, 11 - 2 * j, 1, '#ffe774')
 }
-function rideKey(p) {
-  const base = p.sheet === 'hero' ? 4 : 8
-  const frame =
-    p.st === 'atk'
-      ? p.t * 60 < p.atk?.start
-        ? 2
-        : 3
-      : p.st === 'charge'
-        ? 2
-        : p.st === 'dodge' ||
-            p.st === 'airatk' ||
-            p.st === 'airswing' ||
-            p.st === 'special' ||
-            p.st === 'desp'
-          ? 3
-          : p.st === 'jump' || Math.floor(p.ride.step) % 2
-            ? 1
-            : 0
-  return 'haetae:' + (base + frame)
-}
-export function playerKey(p) {
-  if (p.ride) return rideKey(p)
-  if (typeof p.frame !== 'string') return p.sheet + ':' + p.frame
-  const frame = +p.frame.slice(1)
-  if (p.frame[0] === 'W') return 'weave:' + ((p.sheet === 'hero' ? 0 : 8) + frame)
-  if (p.frame[0] === 'R') return 'rally:' + ((p.sheet === 'hero' ? 0 : 8) + frame)
-  if (p.frame[0] === 'Y') return 'climb:' + frame
-  if (p.frame[0] === 'T') return 'throws:' + (p.throwBase + frame)
-  const id = p.sheet === 'hero' ? 'danbi' : 'taejin'
-  return id + (p.frame[0] === 'K' ? '_tech:' : '_brawl:') + frame
-}
 // A sprite's box in world units (feet pivot, flip and scale applied).
 function sprBox(key, x, y, flip, sc = 1) {
   const f = g.frameOf(key)
@@ -493,8 +465,8 @@ function drawPlayer(w, p) {
     flip: p.dir < 0,
     alpha: blink ? 0.76 : 1,
     // the tiger is called in a cyan flare; the WISP DASH leaves him readable among his after-images
-    flash: p.st === 'special' ? (p.wisp ? 0.15 : 0.5) : 0,
-    flashColor: '#5ef0ff',
+    flash: p.st === 'special' ? (p.wisp || p.rite ? 0.15 : 0.5) : 0,
+    flashColor: p.rite?.silk ? '#ff90e3' : p.rite ? '#ffb033' : '#5ef0ff',
   })
   if (a && w.belt) {
     // One glint on the live recovery frames. The larger gold ring also
@@ -503,7 +475,12 @@ function drawPlayer(w, p) {
     if (bounce || (p.buf.a < 0 && onBeat(p, af))) {
       const dx = x + p.dir * 24,
         dy = y - (bounce ? 16 : 41)
-      const len = bounce ? 8 : 5
+      const len = bounce || p.sheet === 'sori' ? 8 : 5
+      if (p.sheet === 'sori' && !bounce) {
+        const u = clamp((af - a.start - a.active) / 7, 0, 1)
+        g.ring(dx, dy, 15 - 9 * u, 15 - 9 * u, '#fb8cdc', 2)
+        g.ring(dx, dy, 10, 10, '#fff1cb')
+      }
       g.rect(dx - 1, dy - len, 2, len * 2 + 1, '#ffb647')
       g.rect(dx - len, dy - 1, len * 2 + 1, 2, '#ffb647')
       g.rect(dx - 1, dy - 1, 3, 3, '#ffffe4')
@@ -1901,6 +1878,12 @@ function drawFx(w) {
     const x = f.x,
       y = f.y - (f.z || 0)
     switch (f.type) {
+      case 'silk':
+        silkRing(f, k)
+        break
+      case 'fault':
+        fault(f, k)
+        break
       case 'spark': {
         // impact star first (big, sharp, gone fast), then streaks flying off along the hit
         const sz = f.size || 8

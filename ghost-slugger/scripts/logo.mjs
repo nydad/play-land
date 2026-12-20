@@ -457,6 +457,8 @@ await save(small.o, OUT + 'logo_s.png')
 for (const [id, txt] of [
   ['danbi', '단비'],
   ['taejin', '태진'],
+  ['sori', '소리'],
+  ['gangsoe', '강쇠'],
 ]) {
   const n = await lockup(40, { text: txt, bar: false, lift: 0, ring: [2, 1, 1], ex: 2, ey: 4 })
   await save(n.o, OUT + 'name_' + id + '.png')

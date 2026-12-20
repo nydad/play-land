@@ -27,7 +27,6 @@ export class Dojo {
       )
     const colors = Object.keys(PALETTES).map((id) => ({
       label: CHARACTERS[id].en + ' COLOR',
-      hidden: id === 'taejin' && !s.unlocked.taejin,
       paint: id,
       value: () => {
         const sw = this.swap(id)
@@ -128,8 +127,7 @@ export class Dojo {
     title('DOJO')
     g.text(s.soul + ' MERIT', W / 2, 30, { f: 'l', c: C.cyan, align: 'center' })
     panel(30, 50, 250, 182)
-    // 12 rows: nine upgrades, a colour row per slugger and BACK; at 14 BACK clears the border
-    this.menu.draw(36, 58, { f: 'm', lh: 14, w: 238 })
+    this.menu.draw(36, 57, { f: 'm', lh: 12, w: 238 })
     const it = UPGRADES[this.menu.i]
     const paint = this.menu.items[this.menu.i]?.paint
     panel(292, 50, 158, 182, { title: it ? it.en : paint ? 'COLOR' : '' })
@@ -140,7 +138,7 @@ export class Dojo {
       g.text(have ? 'OWNED' : colorCost(s.colors) + ' MERIT', 302, 78, { f: 'm', c: have ? C.cyan : C.gold })
       // the idle frame in that colour, feet on the panel's lower edge
       g.ellipse(371, 206, 26, 3, '#0a0618')
-      g.sprHue(paint === 'taejin' ? 'jin:0' : 'hero:0', 371, 206, paletteOf(paint, sw.id))
+      g.sprHue(CHARACTERS[paint].sheet + ':0', 371, 206, paletteOf(paint, sw.id))
     }
     if (it) {
       const lv = s.dojo[it.id] || 0

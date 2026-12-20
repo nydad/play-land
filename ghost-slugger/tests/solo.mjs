@@ -447,7 +447,7 @@ try {
   assert.equal((await snapshot())[0], 'Reward')
   assert.deepEqual(await payout(), [1, 1, first.total, 26])
   assert.equal((await settle(1)).unlock, false)
-  console.log('PASS  Mid-tally resume, one boss bonus, one heal and a single Taejin unlock notice')
+  console.log('PASS  Mid-tally resume, one boss bonus, one heal and a single first-boss colour unlock notice')
 
   // A credit belongs to the run until the final profile tally. Cover both a
   // continuous session and one that is reloaded immediately after inserting it.

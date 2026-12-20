@@ -27,6 +27,7 @@ export function launchDrive(w, p, a) {
   const comet = a.drive === 'comet'
   w.drive = {
     kind: a.drive,
+    origin: p.x,
     x: p.x + (comet ? 29 : 0) * p.dir,
     y: p.y,
     dir: p.dir,
@@ -36,7 +37,7 @@ export function launchDrive(w, p, a) {
     swingFrame: p.swingFrame,
   }
   w.run.count(a.drive)
-  w.sfx(comet ? 'comet' : 'doublecut')
+  w.sfx(a.drive === 'ribbon' ? 'twine' : a.drive === 'ram' ? 'heft' : comet ? 'comet' : 'doublecut')
   w.kick(p.dir, 5, 9)
   w.addFx({ type: 'ring', x: p.x + p.dir * 29, y: p.y, z: 36, life: 0.18, r: 42, color: '#eab7ff' })
 }
@@ -134,9 +135,51 @@ function twinStep(w, d) {
   })
 }
 
+// The tassel travels out and back along the cast lane. Spare the
+// first swing's targets on the way out and catch them on the return.
+function ribbonStep(w, d) {
+  if (d.age > 0.64) {
+    w.drive = null
+    return
+  }
+  const back = d.age > 0.32
+  if (back && !d.step) {
+    d.step++
+    d.hits = new Set()
+    w.sfx('janggu')
+  }
+  const old = d.x
+  d.x = d.origin + d.dir * 153 * Math.sin((Math.PI * d.age) / 0.64)
+  for (const e of w.enemies) {
+    if (
+      !w.targetable(e) ||
+      d.hits.has(e) ||
+      !w.inBox(e, Math.min(old, d.x) - 15, Math.max(old, d.x) + 15, d.y, 28, 0, 87)
+    )
+      continue
+    const dir = Math.sign(d.origin - e.x) || -d.dir
+    if (pulse(w, e, dir, back ? 29 : 16, back ? [218, 222] : [59, 172], back ? 5 : 3, back)) {
+      d.hits.add(e)
+      if (e.st === 'air' && !e.bounty && !e.def.boss) e.vy = clamp((d.y - e.y) * 3, -84, 84)
+    }
+  }
+}
 export function stepDrive(w, dt) {
   const d = w.drive
   d.age += dt
   if (d.kind === 'comet') cometStep(w, d, dt)
-  else twinStep(w, d)
+  else if (d.kind === 'ribbon') ribbonStep(w, d)
+  else if (d.kind === 'ram') {
+    const p = w.player
+    if (p.st !== 'atk' || p.atk?.drive !== 'ram' || d.age > 0.28) {
+      w.drive = null
+      return
+    }
+    d.x = p.x
+    d.y = p.y
+    if (d.age >= d.step * 0.055) {
+      w.addFx({ type: 'dust', x: d.x, y: d.y, life: 0.27 })
+      d.step++
+    }
+  } else twinStep(w, d)
 }

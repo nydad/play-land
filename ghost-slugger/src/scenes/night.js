@@ -20,7 +20,7 @@ export function night(char = 'danbi') {
       tag: '00:00  을지로 3가',
       lines: ['공이 날아왔다.', '던진 놈은 안 보인다.'],
       pan: -1,
-      crop: char === 'taejin' ? [308, 0, 172, 188] : null,
+      crop: char !== 'danbi' ? [308, 0, 172, 188] : null,
     },
     // the gate opens over the ballpark at 00:00: the still is Jamsil, so the tag says so
     {

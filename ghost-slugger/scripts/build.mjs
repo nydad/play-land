@@ -28,7 +28,16 @@ const { CHARACTERS } = await import('../src/data/characters.js')
 // loop's story stills ride right behind stage 1, the last stage card's and the ending's at the end
 const STORY_ATTRACT = ['story_radio', 'story_ball', 'story_gate']
 // the last stage card (story_king in Danbi's run, story_king_solo in Taejin's) and the endings
-const STORY_LATE = ['story_king', 'story_king_solo', 'story_homer', 'story_jin']
+const STORY_LATE = [
+  'story_king',
+  'story_king_solo',
+  'story_homer',
+  'story_jin',
+  'story_sori',
+  'story_gangsoe',
+  'dawn_sori',
+  'dawn_gangsoe',
+]
 const plates = new Set(['poster', 'nightmap'])
 for (const s of STAGES) {
   plates.add('road' + (STAGES.indexOf(s) < 3 ? 0 : 1))
@@ -55,7 +64,7 @@ const LOGO = [
   'logo_seal',
   'logo_s',
 ]
-const WORDS = ['name_danbi', 'name_taejin', 'warning', 'theend']
+const WORDS = ['name_danbi', 'name_taejin', 'name_sori', 'name_gangsoe', 'warning', 'theend']
 const images = [...LOGO, 'font_s', 'font_m', 'font_l', 'font_xl', 'sprites', 'entries', ...WORDS, ...plates]
 // portraits are baked at the size each screen draws them: 96 (select, boss splash),
 // _hud 26 (the fight's top bar, sluggers) and _map 24 (the boss node on the route map)
@@ -63,7 +72,17 @@ for (const e of Object.values(ENEMIES)) if (e.face) images.push(e.face, e.face +
 for (const c of Object.values(CHARACTERS)) images.push(c.face, c.face + '_hud')
 // a run in a 2P colour dyes the slugger's jacket in the ending stills through these layers
 // and Danbi's last card (scripts/keyart.mjs cuts them; over.js and map.js draw them with g.imageHue)
-const DYE = ['story_homer_jk', 'story_jin_jk', 'story_king_jk', 'dawn_jk', 'dawn_city_jk']
+const DYE = [
+  'story_homer_jk',
+  'story_jin_jk',
+  'story_king_jk',
+  'dawn_jk',
+  'dawn_city_jk',
+  'story_sori_jk',
+  'story_gangsoe_jk',
+  'dawn_sori_jk',
+  'dawn_gangsoe_jk',
+]
 images.push(...DYE)
 // Key art (scripts/keyart.mjs): the title poster and the story and ending stills redrawn on a
 // hard pixel grid with a small palette, so they sit with the sprites. kx_<name> ships in place of

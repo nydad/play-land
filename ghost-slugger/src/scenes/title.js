@@ -11,7 +11,7 @@ import { Dojo, Records, HowTo } from './meta.js'
 import { drawPanel, night } from './night.js'
 import * as flow from './flow.js'
 import { loadRun } from '../save.js'
-import { CHARACTERS } from '../data/characters.js'
+import { CHARACTERS, ROSTER } from '../data/characters.js'
 import { ENEMIES } from '../data/enemies.js'
 import { STAGES } from '../data/stages.js'
 
@@ -296,7 +296,7 @@ export class Title {
       const rng = new Rng(Date.now() >>> 0)
       const run = new Run({
         arcade: true,
-        char: rng.chance(0.5) ? 'danbi' : 'taejin',
+        char: rng.pick(ROSTER),
         seed: rng.int(1, 1e9),
         stage: rng.int(0, 4),
       })

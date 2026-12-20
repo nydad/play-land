@@ -1250,6 +1250,22 @@ export class World {
     else p.stagger(dir, o.kb ?? 70)
     return true
   }
+  // A CONTINUE keeps the same world. Enemy marks and stage devices
+  // can hold a reference to this batter, so keep its object identity.
+  continueWith(char = this.run.char, color = null) {
+    const before = this.run.char
+    this.run.continueRun(char, color)
+    if (before !== this.run.char) {
+      this.b = this.run.build
+      const p = this.player,
+        { x, y, dir } = p
+      for (const k of Object.keys(p)) delete p[k]
+      makePlayer(this, p)
+      Object.assign(p, { x, y, dir })
+    }
+    this.respawn()
+    this.player.sp = this.run.sp
+  }
   // a life lost: back on your feet, and everything near you gets shoved away
   respawn() {
     const p = this.player

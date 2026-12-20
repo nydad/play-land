@@ -4,6 +4,7 @@
 // ATTACK, items, props and SPECIAL. A tier is how often it reaches for each of these and how well it
 // does them, not only how fast it reacts. Every choice comes off its own seeded rng.
 import { ahead } from './path.js'
+import { onBeat } from './rally.js'
 import { followable } from './techniques.js'
 import { Rng, bodyW } from '../core/util.js'
 
@@ -378,12 +379,13 @@ export class Bot {
       const a = p.atk
       // Commit to a branch once per swing. A novice will often notice
       // the launch too late, and a good player can still dodge out.
-      // Reserve a last dodge for defence. Attack from a sidestep in a
+      // Prefer a spare dodge. A single-roll slugger can risk one on a hit. Attack from a sidestep in a
       // crowd, retreat against a tough target or slip behind a loner.
       if (
         p.setup &&
         !p.setup.foe.dead &&
-        p.dodges > 1 &&
+        (p.dodges > 1 ||
+          (p.dodges === 1 && w.b.dodges === 1 && this.chance(p.hitSet, 'commit', s.safe * 0.41))) &&
         !this.prev.c &&
         this.chance(p.hitSet, 'weave', s.dodgeAtk * (p.setup.sky ? 0.18 : 0.23))
       ) {
@@ -422,7 +424,25 @@ export class Bot {
         const lift = [...p.hitSet].some(
           (e) => e.def && !e.def.boss && !e.bounty && !e.dead && e.hp > 23 && e.st === 'hurt'
         )
-        if (!a.hook && rear && this.chance(p.hitSet, 'gather', s.safe * 0.55)) out.x = -p.dir
+        if (
+          p.sheet === 'sori' &&
+          this.chance(p.hitSet, 'tune', 0.12 + 0.55 * s.safe) &&
+          [...p.hitSet].some((e) => e.def && w.targetable(e))
+        ) {
+          const f = p.t * 60 * w.b.atkSpeed
+          if (f < a.start + a.active) return
+          if (onBeat(p, f)) {
+            this.press(out)
+            return
+          }
+        }
+        if (
+          p.sheet === 'gangsoe' &&
+          lift &&
+          this.chance(p.hitSet, 'clutch', 0.13 + s.safe * (rear ? 0.42 : 0.11))
+        )
+          out.x = p.dir
+        else if (!a.hook && rear && this.chance(p.hitSet, 'gather', s.safe * 0.55)) out.x = -p.dir
         else if (rear && this.chance(p.hitSet, 'sweep', s.safe + 0.1)) out.y = 1
         else if (lift && !a.hook && this.chance(p.hitSet, 'cross', s.air * 0.39)) {
           out.b = !this.prev.b
@@ -750,7 +770,7 @@ export class Bot {
   grabStep(w, p, out, threat) {
     const g = p.grab
     this.plan = null
-    if (!g) return
+    if (!g || g.tech) return
     if (threat && !threat.shot) {
       // let go and get clear
       out.c = !this.prev.c
@@ -788,6 +808,10 @@ export class Bot {
               : 'wait'
       // a bar of SPIRIT: the super throw (the TIGER SWING clears all round, a FUNGO sends one out)
       m.super = !g.boss && p.sp >= 100 && this.rng.chance(s.special * (front + back >= 1 ? 0.7 : 0.3))
+      if (p.sheet === 'gangsoe' && !g.boss && back && this.rng.chance(s.throwEye)) {
+        m.how = 'drive'
+        m.knees = 0
+      }
       // a boss on its OPENING: two knees, then the SLAM
       if (g.boss) {
         m.knees = 2
@@ -803,7 +827,10 @@ export class Bot {
       this.press(out)
       return
     }
-    if (m.how === 'slam') out.b = !this.prev.b
+    if (m.how === 'drive') {
+      out.y = 1
+      this.press(out)
+    } else if (m.how === 'slam') out.b = !this.prev.b
     else {
       out.x = m.how === 'back' ? -p.dir : p.dir
       this.press(out)

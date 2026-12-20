@@ -3,7 +3,8 @@ import * as g from '../core/gfx.js'
 import { W, H, pad, commas, fmtTime } from '../core/util.js'
 import { panel, hints, btn, HI_TITLE, RANKS, C } from '../view/ui.js'
 import { addHi, rankOf } from '../save.js'
-import { paletteOf } from '../data/palettes.js'
+import { CHARACTERS, ROSTER } from '../data/characters.js'
+import { paletteOf, owned } from '../data/palettes.js'
 import { drawWorld } from '../view/world.js'
 import { shownClock } from '../view/hud.js'
 import { STAGES } from '../data/stages.js'
@@ -17,6 +18,7 @@ export class Continue {
     this.fight = fight
     this.run = fight.run
     this.n = 9
+    this.i = Math.max(0, ROSTER.indexOf(this.run.char))
     this.t = 0
   }
   enter(game) {
@@ -26,11 +28,31 @@ export class Continue {
   update(game) {
     const inp = game.input
     this.t += 1 / 60
-    // a credit goes in only on START/ATTACK or a tap: PAUSE (Esc, Enter's twin) never spends one
-    if (this.t > 0.5 && (inp.pressed.ok || inp.pressed.a || inp.pointer)) {
+    // Changing the highlighted batter is free and never restarts the clock.
+    // Confirm in place. No return to the title, map or stage entrance.
+    const tap = inp.pointer
+    let clicked = false
+    if (this.t > 0.5) {
+      let next = this.i
+      if (inp.pressed.left || inp.pressed.right)
+        next = (this.i + (inp.pressed.left ? -1 : 1) + ROSTER.length) % ROSTER.length
+      if (tap) {
+        if (tap.y >= 48 && tap.y < 163 && tap.x >= 16 && tap.x < 464) {
+          next = Math.floor((tap.x - 16) / 112)
+          clicked = next === this.i
+        } else if (tap.y >= 163 && tap.y < 216) clicked = true
+      }
+      if (next !== this.i) {
+        this.i = next
+        game.sfx('move')
+      }
+    }
+    if (this.t > 0.5 && (inp.pressed.ok || inp.pressed.a || clicked)) {
       game.sfx('coin')
       game.sfx('ready')
-      this.fight.revive()
+      const id = ROSTER[this.i]
+      const color = game.save.color?.[id]
+      this.fight.revive(id, owned(game.save.colors, id).includes(color) ? color : null)
       // Profile totals are banked once, alongside kills and homers, by flow.finalize.
       return flow.resume(game, this.fight)
     }
@@ -54,50 +76,59 @@ export class Continue {
     g.alpha(0.8)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
-    // a near-solid plate behind the count: STAGE 2's floor has an arcade cabinet with a CONTINUE?
-    // and a counter of its own, and only this one may read
-    g.alpha(0.95)
-    g.rect(W / 2 - 112, 48, 224, 192, C.ink)
-    g.alpha(1)
-    g.box(W / 2 - 112, 48, 224, 192, C.line)
     const next = this.run.continues + 1
     const relief = this.run.relief(next)
     const cheer = this.run.cheerAt(next)
-    if (cheer)
-      g.text('응원  ·  받는 피해 -' + cheer + '%' + (relief ? '  ·  예비 선수 +' + relief : ''), W / 2, 29, {
-        f: 'm',
-        c: C.cyan,
-        align: 'center',
-      })
-    g.text('CONTINUE?', W / 2, 60, { f: 'l', s: 2, c: C.cream, align: 'center', ol: C.ink })
     const n = Math.max(0, this.n)
-    const k = (this.clock || 0) % 1
-    const s = 4 + (k < 0.12 ? 1 : 0)
-    // the tick's pulse grows from the digit's middle (y 132; an xl digit is 15 px tall, 4 down),
-    // so neither size reaches PRESS START
-    g.text(String(n), W / 2, Math.round(132 - 11.5 * s), {
-      f: 'xl',
-      s,
-      c: n <= 3 ? C.red : C.gold,
+    panel(12, 8, 456, 240, { line: C.line })
+    g.text('CONTINUE?', 24, 14, { f: 'l', s: 2, c: C.cream, ol: C.ink })
+    const pulse = (this.clock || 0) % 1 < 0.12
+    g.text('CREDIT ' + pad(next, 2), W - 76, 15, { f: 'm', align: 'right', c: C.dim })
+    g.text('SCORE RESET', W - 76, 29, { f: 'm', align: 'right', c: C.dim })
+    g.text(String(n), W - 45, pulse ? 3 : 6, { f: 'xl', s: 2, c: n <= 3 ? C.red : C.gold, align: 'center' })
+    const pick = CHARACTERS[ROSTER[this.i]]
+    for (const [i, id] of ROSTER.entries()) {
+      const ch = CHARACTERS[id],
+        x = 20 + 112 * i,
+        sel = i === this.i
+      const c = game.save.color?.[id]
+      const pal = paletteOf(
+        id,
+        id === this.run.char ? this.run.color : owned(game.save.colors, id).includes(c) ? c : null
+      )
+      const tint = sel ? ch.tint : C.dim
+      g.rect(x, 48, 104, 114, sel ? '#2b1b3f' : '#130f27')
+      g.box(x, 48, 104, 114, sel ? tint : C.line)
+      g.rect(x + 1, 49, 102, 2, sel ? tint : C.line)
+      g.ellipse(x + 52, 132, 31, 4, '#09061a')
+      const bob = sel ? Math.floor(this.t * 2) % 2 : 0
+      g.sprHue(ch.sheet + ':0', x + 52, 133 + bob, pal, { scale: 0.62, alpha: sel ? 1 : 0.71, flip: i > 1 })
+      if (id === this.run.char) {
+        g.rect(x + 2, 51, 21, 11, tint)
+        g.text('1P', x + 12, 51, { f: 's', c: C.ink, align: 'center' })
+      }
+      g.text(ch.name + ' · ' + ch.role, x + 52, 139, { f: 'l', c: tint, align: 'center' })
+    }
+    g.text((pick.id === this.run.char ? '계속' : '교대') + '  ·  ' + pick.cue, W / 2, 168, {
+      f: 'm',
+      c: pick.tint,
       align: 'center',
-      ol: C.ink,
     })
-    pressStart(game, W / 2, 178, Math.round(this.t * 60))
-    g.text('SCORE RESETS · CREDITS ' + (this.run.continues + 1), W / 2, 202, {
+    pressStart(game, W / 2, 183, Math.round(this.t * 60))
+    const help = cheer ? '  ·  받는 피해 -' + cheer + '%' + (relief ? '  ·  예비 선수 +' + relief : '') : ''
+    g.text('BEST CREDIT ' + commas(this.run.best) + ' KEPT' + help, W / 2, 212, {
       f: 's',
       c: C.dim,
       align: 'center',
     })
-    g.text('BEST CREDIT ' + commas(this.run.best) + ' KEPT', W / 2, 214, {
-      f: 's',
-      c: C.dim,
-      align: 'center',
-    })
-    // what this coin costs on the way to the next GATE (flow.js finalize); MERIT reads the best
-    // credit, so it costs none of that
     const gate = gateLine(this.run, game.save)
-    if (gate) g.text(gate[0], W / 2, 228, { f: 's', c: gate[1], align: 'center' })
+    g.text(gate?.[0] || '진행 위치와 장비 유지', W / 2, 228, {
+      f: 'm',
+      c: gate?.[1] || C.dim,
+      align: 'center',
+    })
     const list = [
+      ['lr', 'SELECT'],
       ['ok', 'CONTINUE'],
       ['back', 'HOLD TO GIVE UP'],
     ]
@@ -105,8 +136,10 @@ export class Continue {
     // the hold fills a red bar under its label
     if (this.give > 0) {
       const lab = list.map(([b, l]) => btn(game, b) + ' ' + l)
-      const x0 = Math.round(W / 2 - g.measure(lab.join('   '), 's') / 2) + g.measure(lab[0] + '   ', 's')
-      const bw = g.measure(lab[1], 's')
+      const x0 =
+        Math.round(W / 2 - g.measure(lab.join('   '), 's') / 2) +
+        g.measure(lab.slice(0, -1).join('   ') + '   ', 's')
+      const bw = g.measure(lab.at(-1), 's')
       g.rect(x0, H - 3, bw, 2, '#3a1020')
       g.rect(x0, H - 3, Math.round(bw * Math.min(1, this.give / GIVE_UP)), 2, C.red)
     }
@@ -399,9 +432,7 @@ export class Ending {
     const f = this.f
     g.rect(0, 0, W, H, C.ink)
     if (f < E.dawn) return this.drawHomer(game)
-    // sunrise: Danbi's still has her on the roof with the tiger; Taejin's is the same dawn with him
-    // on the ridge of that roof, baked into the painting (art.mjs dawn_city), not a sprite on top
-    const still = run.char === 'danbi' ? 'dawn' : 'dawn_city'
+    const still = CHARACTERS[run.char].dawn
     g.plate(still, 0, 0)
     // a run in a 2P colour wears it here too: the still's jacket layer (keyart.mjs), dyed
     const pal = paletteOf(run.char, run.color)
@@ -427,7 +458,7 @@ export class Ending {
       }
       if (f > E.words + 40) g.text('해가 떴다. 중계 끝.', 24, 84, { f: 'l', c: C.cream, ol: C.ink })
       if (f > E.words + 90)
-        g.text('"' + (run.char === 'danbi' ? '첫차 다니네.' : '부적 값은 다 받았다.') + '"', 24, 104, {
+        g.text('"' + CHARACTERS[run.char].after + '"', 24, 104, {
           f: 'm',
           c: C.gold,
           ol: C.ink,
@@ -461,7 +492,7 @@ export class Ending {
     const E = this.E
     const top = 30,
       win = H - 60
-    const name = this.run.char === 'danbi' ? 'story_homer' : 'story_jin'
+    const name = CHARACTERS[this.run.char].finish
     this.still = !!g.img[name]
     if (this.still) this.drawStill(name, top, win)
     else this.drawRoof(top, win)

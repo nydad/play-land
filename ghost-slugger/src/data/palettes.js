@@ -27,11 +27,31 @@ export const PALETTES = {
       { id: 'white', en: 'WHITE', s: 0.1, l: 0.8, lift: 0.3, chip: '#92a2a3' },
     ],
   },
+  sori: {
+    band: [259, 324, 0.35],
+    chip: '#b921c4',
+    swaps: [
+      { id: 'jade', en: 'JADE', turn: -130, chip: '#18c383' },
+      { id: 'red', en: 'RED', turn: 65, chip: '#ea364d' },
+      { id: 'azure', en: 'AZURE', turn: -78, chip: '#338de5' },
+      { id: 'snow', en: 'SNOW', s: 0.12, l: 0.75, lift: 0.3, chip: '#e1ccec' },
+    ],
+  },
+  gangsoe: {
+    band: [32, 58, 0.6],
+    chip: '#f7b833',
+    swaps: [
+      { id: 'blue', en: 'BLUE', turn: 174, chip: '#4288fa' },
+      { id: 'jade', en: 'JADE', turn: 108, chip: '#23b855' },
+      { id: 'red', en: 'RED', turn: -49, chip: '#fa403c' },
+      { id: 'iron', en: 'IRON', s: 0.16, l: 0.7, chip: '#978d85' },
+    ],
+  },
 }
 // MERIT for the n-th colour bought, whichever slugger wears it. A night pays about 410-520 MERIT
 // (a 2-seed probe, BALANCE.md) and at GATE 0 the DOJO sells only its LV 1 rows and SCOUT (1,030),
-// so colours are where MERIT goes between GATEs. All eight (12,400) take about 25 nights, and none
-// makes a run easier.
+// so colours are where MERIT goes between GATEs. The price caps at the eighth purchase
+// even with four playable sluggers. No colour makes a run easier.
 export const COLOR_COST = [500, 800, 1100, 1400, 1700, 2000, 2300, 2600]
 
 // one frozen object per swap: the sprite cache keys on .key
@@ -214,6 +234,31 @@ const STAY = {
 // A portrait's jacket: polygons in the 96px face's pixels (the 26px _hud copy is the same
 // picture, scaled). Traced off the band map so the backdrop, the neck creases and the face stay out.
 const KIT = {
+  face_sori: [
+    [
+      [0, 73],
+      [21, 70],
+      [36, 62],
+      [62, 83],
+      [96, 89],
+      [96, 96],
+      [0, 96],
+    ],
+  ],
+  face_gangsoe: [
+    [
+      [0, 58],
+      [31, 67],
+      [55, 96],
+      [0, 96],
+    ],
+    [
+      [73, 66],
+      [96, 83],
+      [96, 96],
+      [84, 96],
+    ],
+  ],
   face_danbi: [
     [
       [0, 96],
@@ -262,6 +307,26 @@ const KIT = {
 }
 // what dye() may touch on a sprite frame (by key) or a picture (by name, w its width)
 export function dyeArea(name, w) {
+  // Gangsoe's diving jacket starts above his face. On horseback,
+  // preserve the haetae's gold horn, collar and saddle embroidery.
+  if (name === 'gangsoe:11') return { head: [61, 7, 101, 44] }
+  if (/^motion:1[2-5]$/.test(name)) {
+    const [x, y, low] = [
+      [101, 50, 73],
+      [106, 37, 60],
+      [106, 51, 80],
+      [110, 45, 66],
+    ][Number(name.slice(7)) - 12]
+    return {
+      head: [0, 0, w, 19],
+      stay: [
+        [x, y, w, 180],
+        [0, low, w, 180],
+      ],
+    }
+  }
+  if (/^(?:sori|gangsoe)(?:_tech|_brawl)?:/.test(name) || /^(?:weave2|rally2|motion|climb2):/.test(name))
+    return { head: [0, 0, w, 19], stay: [] }
   if (name.startsWith('climb:')) return { head: [0, 0, w, 24], stay: [] }
   if (HEADS[name]) return { head: HEADS[name], stay: STAY[name] || [] }
   const kit = KIT[name.replace(/_hud$/, '')]

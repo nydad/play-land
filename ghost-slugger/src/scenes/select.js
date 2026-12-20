@@ -1,22 +1,23 @@
 // Pick a slugger and a GATE (heat) level.
 import * as g from '../core/gfx.js'
 import { W, H, daySeed } from '../core/util.js'
-import { panel, para, hints, btn, C } from '../view/ui.js'
-import { CHARACTERS } from '../data/characters.js'
+import { panel, hints, C } from '../view/ui.js'
+import { CHARACTERS, ROSTER as ORDER } from '../data/characters.js'
 import { GATES } from '../sim/run.js'
 import { PALETTES, paletteOf, owned } from '../data/palettes.js'
 import * as flow from './flow.js'
 
-const ORDER = ['danbi', 'taejin']
+const PY = 27,
+  PH = 194
+const CARD = 108,
+  STEP = 116
+const CONFIRM = 66
 const STATS = {
-  danbi: { POWER: 4, SPEED: 3, HP: 4, DODGE: 2 },
-  taejin: { POWER: 3, SPEED: 5, HP: 3, DODGE: 4 },
+  danbi: [5, 3, 4],
+  taejin: [3, 5, 3],
+  sori: [2, 4, 5],
+  gangsoe: [5, 2, 2],
 }
-// the in-game sprite: idle, and the bat-raised pose for the confirm beat
-const POSE = { danbi: ['hero:0', 'hero:15'], taejin: ['jin:0', 'jin:15'] }
-const PY = 24,
-  PH = 200 // the two slugger panels
-const CONFIRM = 92 // frames from the pick to the run
 
 export class Select {
   constructor(o = {}) {
@@ -37,7 +38,7 @@ export class Select {
     game.music('title')
   }
   colors(game, id) {
-    return this.locked(game, id) ? [null] : owned(game.save.colors, id)
+    return owned(game.save.colors, id)
   }
   // SPECIAL steps through the colours this slugger owns
   recolor(game, id, d = 1) {
@@ -47,9 +48,6 @@ export class Select {
     this.color[id] = list[(k + d + list.length) % list.length]
     game.sfx('move')
     return true
-  }
-  locked(game, id) {
-    return id === 'taejin' && !game.save.unlocked.taejin
   }
   update(game) {
     const inp = game.input
@@ -88,7 +86,7 @@ export class Select {
         this.color[ORDER[sw.i]] = sw.c
         game.sfx('move')
       } else if (p.y > PY && p.y < PY + PH) {
-        const i = p.x < W / 2 ? 0 : 1
+        const i = p.y < PY + 138 ? Math.max(0, Math.min(3, Math.floor((p.x - 8) / STEP))) : this.i
         if (i === this.i) return this.start(game)
         this.i = i
         game.sfx('move')
@@ -102,7 +100,6 @@ export class Select {
   // the confirm beat: the portrait flashes, the name lands, the slugger raises the bat
   start(game) {
     const id = ORDER[this.i]
-    if (this.locked(game, id)) return game.sfx('deny')
     this.picked = 0
     game.sfx('crack')
     game.sfx('ready')
@@ -120,6 +117,7 @@ export class Select {
       ol: C.ink,
     })
     ORDER.forEach((id, i) => this.drawSlot(game, id, i))
+    this.drawProfile(game, ORDER[this.i])
     this.drawGate(game)
     if (this.picked < 0)
       hints(game, [
@@ -128,106 +126,85 @@ export class Select {
         ['back', 'BACK'],
       ])
   }
-  // the swatch row in the gap under a portrait: the colour as drawn, then each one bought in DOJO
   swatches(game, i) {
-    const id = ORDER[i]
-    const list = this.colors(game, id)
-    if (list.length < 2) return []
-    const x = (i === 0 ? 20 : W / 2 + 6) + 8
-    return list.map((c, k) => ({ i, c, x: x + k * 12, y: PY + 108 }))
+    if (i !== this.i || this.picked >= 0) return []
+    const list = this.colors(game, ORDER[i])
+    return list.length < 2 ? [] : list.map((c, k) => ({ i, c, x: 211 + k * 15, y: 208 }))
   }
   swatchAt(game, p) {
-    for (let i = 0; i < ORDER.length; i++)
-      for (const s of this.swatches(game, i))
-        if (p.x >= s.x - 2 && p.x < s.x + 10 && p.y >= s.y - 2 && p.y < s.y + 10) return s
-    return null
+    return this.swatches(game, this.i).find(
+      (s) => p.x >= s.x - 2 && p.x < s.x + 13 && p.y >= s.y - 3 && p.y < s.y + 11
+    )
   }
   drawSlot(game, id, i) {
     const ch = CHARACTERS[id]
-    const x = i === 0 ? 20 : W / 2 + 6
-    const wdt = W / 2 - 26
+    const x = 12 + STEP * i,
+      y = PY
     const sel = i === this.i
-    const col = i ? C.cyan : C.red
-    const lock = this.locked(game, id)
-    const pk = sel ? this.picked : -1
-    panel(x, PY, wdt, PH, { line: sel ? col : C.line })
-    const fy = PY + 6
-    g.rect(x + 5, fy - 1, 98, 98, C.ink)
-    // the sprite stands to the right of the portrait, facing the middle of the screen
-    const sx = x + 160,
-      feet = PY + 123
-    const flip = i === 1
-    g.ellipse(sx, feet, 30, 4, '#0a0618')
-    if (lock) {
-      // a shape in the dark, rimmed in its colour: the slot is there, the slugger is not yet
-      g.ctx.save()
-      g.ctx.beginPath()
-      g.ctx.rect(x + 6, fy, 96, 96)
-      g.ctx.clip()
-      g.sprRim(POSE[id][0], x + 54, fy + 128, col, { sil: '#1a1030', flip })
-      g.ctx.restore()
-      g.box(x + 5, fy - 1, 98, 98, C.line)
-      g.sprRim(POSE[id][0], sx, feet, '#2a2048', { sil: '#120a24', flip })
-      g.text('LOCKED', x + 8, PY + 128, { f: 'xl', c: C.dim })
-      g.text('첫 보스를 잡으면 열린다.', x + 8, PY + 148, { f: 'm', c: C.dim })
-      g.text('?', sx, PY + 52, { f: 'xl', c: col, align: 'center', ol: C.ink })
-      return
-    }
+    const on = sel && this.picked >= 0
     const pal = paletteOf(id, this.color[id])
-    g.imageHue(ch.face, x + 6, fy, pal)
-    // the portrait is a solid square, so its flash is a white plate over it
-    if (pk >= 0 && pk < 2) {
-      g.alpha(pk === 0 ? 1 : 0.5)
-      g.rect(x + 6, fy, 96, 96, '#ffffff')
+    panel(x, y, CARD, 136, { line: sel ? ch.tint : C.line })
+    g.imageHue(ch.face, x + 6, y + 6, pal)
+    if (!sel || (on && this.picked < 3)) {
+      g.alpha(on ? 0.58 : 0.26)
+      g.rect(x + 6, y + 6, 96, 96, on ? '#fff' : C.ink)
       g.alpha(1)
     }
-    g.box(x + 5, fy - 1, 98, 98, sel ? C.cream : C.line)
-    // idle: a one-pixel breath every half second; on the pick, the bat goes up
-    const pose = POSE[id][pk >= 0 ? 1 : 0]
-    const bob = pk < 0 && sel && Math.floor(this.f / 30) % 2 ? 1 : 0
-    if (sel) g.sprRim(pose, sx, feet + bob, col, { flip, oy: 0, hue: pal })
-    else g.sprHue(pose, sx, feet, pal, { flip, alpha: 0.75 })
-    // 2P colours: a swatch each, the one worn boxed, the button to step through them beside
-    const sws = pk < 0 ? this.swatches(game, i) : []
-    for (const s of sws) {
-      const on = s.c === (this.color[id] || null)
-      const P = PALETTES[id]
-      g.rect(s.x - 1, s.y - 1, 10, 10, C.ink)
-      g.rect(s.x, s.y, 8, 8, s.c ? P.swaps.find((w) => w.id === s.c).chip : P.chip)
-      if (on) g.box(s.x - 2, s.y - 2, 12, 12, sel ? C.cream : C.dim)
+    g.box(x + 5, y + 5, 98, 98, sel ? C.cream : C.ink)
+    if (sel) {
+      g.rect(x + 2, y + 1, CARD - 4, 3, ch.tint)
+      g.rect(x + 2, y + 132, CARD - 4, 3, ch.tint)
+      for (const dx of [x + 3, x + CARD - 6]) g.rect(dx, y + 3, 3, 12, ch.tint)
+      g.rect(x + 6, y + 6, 21, 12, ch.tint)
+      g.text('1P', x + 16, y + 7, { f: 's', c: C.ink, align: 'center' })
     }
-    if (sws.length && sel) {
-      const last = sws[sws.length - 1]
-      g.text(btn(game, 'd') + ' COLOR', last.x + 14, last.y, { f: 's', c: C.dim })
-    }
-    // name, style, stats, what is different
-    g.text(ch.en, x + 8, PY + 126, { f: 'xl', c: sel ? col : C.cream })
-    // the stat bars under it already say POWER and SPEED
-    g.text(ch.name, x + 8 + g.measure(ch.en, 'xl') + 6, PY + 130, { f: 'm', c: C.dim })
-    Object.entries(STATS[id]).forEach(([k, v], j) => {
-      const cx = x + 8 + (j % 2) * 104,
-        cy = PY + 146 + Math.floor(j / 2) * 12
-      g.text(k, cx, cy, { f: 's', c: C.dim })
-      for (let n = 0; n < 5; n++) g.rect(cx + 40 + n * 9, cy + 1, 7, 6, n < v ? col : '#2a2048')
-    })
-    para(ch.desc, x + 8, PY + 172, wdt - 16, { f: 'm', c: C.cream })
-    if (sel && pk < 0 && Math.floor(this.f / 20) % 2) g.text('▶', x - 9, PY + 46, { f: 'm', c: C.gold })
-    // the pick: the name in chrome slams onto the portrait, the line underneath
-    if (pk >= 0) {
-      const name = 'name_' + id
-      const im = g.img[name]
+    if (on) {
+      const name = 'name_' + id,
+        im = g.img[name]
       if (im) {
-        const sc = [1.7, 1.35, 1.1][pk] || 1
-        const cx = x + 54,
-          cy = fy + 74
-        g.imageFx(name, cx - (im.width * sc) / 2, cy - (im.height * sc) / 2, {
-          w: im.width * sc,
-          h: im.height * sc,
-          flash: pk < 3 ? 0.4 : 0,
+        const size = Math.min(1, 93 / im.width)
+        g.imageFx(name, x + CARD / 2 - (im.width * size) / 2, y + 74 - (im.height * size) / 2, {
+          w: im.width * size,
+          h: im.height * size,
+          flash: this.picked < 3 ? 0.55 : 0,
         })
       }
-      if (pk > 6)
-        g.text('"' + ch.line + '"', W / 2, PY + PH + 12, { f: 'm', c: C.gold, align: 'center', ol: C.ink })
+    }
+    g.text(ch.name, x + 9, y + 105, { f: 'l', c: sel ? C.cream : ch.tint })
+    g.text(ch.en, x + CARD - 9, y + 108, { f: 'm', align: 'right', c: sel ? ch.tint : C.cream })
+    g.text(ch.role + '  ·  ' + ch.arcadeHp + ' HP', x + CARD / 2, y + 119, {
+      f: 's',
+      align: 'center',
+      c: sel ? C.cream : C.dim,
+    })
+  }
+  drawProfile(game, id) {
+    const ch = CHARACTERS[id],
+      pal = paletteOf(id, this.color[id])
+    panel(12, 168, 456, 53, { line: ch.tint })
+    g.ellipse(49, 217, 26, 3, C.ink)
+    g.sprHue(ch.sheet + (this.picked >= 0 ? ':15' : ':0'), 48, 217 + (Math.floor(this.f / 30) % 2), pal, {
+      scale: 0.51,
+      flip: false,
+    })
+    for (let i = 0; i < 3; i++) {
+      const y = 175 + 12 * i
+      g.text(['POWER', 'SPEED', 'REACH'][i], 87, y, { f: 's', c: C.cream })
+      for (let j = 0; j < 5; j++) g.rect(128 + 13 * j, y + 3, 11, 6, j < STATS[id][i] ? ch.tint : '#362a55')
+    }
+    g.rect(199, 173, 1, 42, C.line)
+    g.text(ch.style + '  ·  ' + ch.cue, 209, 175, { f: 'm', c: C.cream })
+    g.text(ch.advice, 209, 191, { f: 'm', c: ch.tint })
+    const samples = this.swatches(game, this.i)
+    if (!samples.length) {
+      g.text('“' + ch.line + '”', 209, 205, { f: 'm', c: C.dim })
+    } else {
+      const P = PALETTES[id]
+      for (const v of samples) {
+        g.rect(v.x, v.y, 11, 8, v.c ? P.swaps.find((t) => t.id === v.c).chip : P.chip)
+        if (v.c === this.color[id]) g.box(v.x - 2, v.y - 2, 15, 12, C.cream)
+      }
+      g.text('COLOR', samples.at(-1).x + 17, 206, { f: 's', c: C.dim })
     }
   }
   drawGate(game) {

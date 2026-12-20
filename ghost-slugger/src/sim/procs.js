@@ -481,6 +481,24 @@ export function tiger(w, p, twin = false) {
   })
   w.shake = Math.max(w.shake, 6)
 }
+// The two area spells have no travelling tiger. Trigger each charm
+// at the contact, once per target at the beginning of the sequence.
+export function spellCharm(w, e, info, first) {
+  if (has(w, 'soul_special') && !e.dead)
+    w.hit(e, {
+      kind: 'special',
+      dir: info.dir,
+      dmg: (info.dmg * val(w, 'soul_special')) / 100,
+      proc: true,
+      combo: true,
+      breaks: true,
+      hs: 2,
+      color: '#db9aff',
+    })
+  if (!first) return
+  if (has(w, 'thunder_special')) bolt(w, e.x, e.y, val(w, 'thunder_special'))
+  if (has(w, 'fire_special')) trail(w, e.x, e.y, val(w, 'fire_special'), 2.5)
+}
 export function tigerHit(w, h, e) {
   const mult = h.pass === 2 ? val(w, 'soul_special') / 100 : 1
   w.hit(e, {

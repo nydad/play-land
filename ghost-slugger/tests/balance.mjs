@@ -1,6 +1,7 @@
 // Full new runs, including the time spent in hit-stop. Use balance-v4.mjs
-// for an old save's route. Usage: node tests/balance.mjs 60 0 base both
+// for an old save's route. Usage: node tests/balance.mjs 60 0 base all
 // Optional --jsonl writes a full record per run, with summaries on stderr.
+import { ROSTER } from '../src/data/characters.js'
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads'
 import assert from 'node:assert/strict'
 import { DOJO_MAX } from './lib/sim.mjs'
@@ -62,11 +63,11 @@ if (isMainThread) {
   const [n = '8', g = '0', dojo = 'base', who = 'both'] = process.argv.slice(2).filter((v) => v !== '--jsonl')
   const seeds = Number(n),
     gate = Number(g)
-  const chars = who === 'both' ? ['danbi', 'taejin'] : [who]
+  const chars = who === 'all' ? ROSTER : who === 'both' ? ['danbi', 'taejin'] : [who]
   assert.ok(Number.isSafeInteger(seeds) && seeds > 0)
   assert.ok(Number.isSafeInteger(gate) && gate >= 0 && gate <= 10)
   assert.ok(['max', 'base', 'none', '0'].includes(dojo))
-  assert.ok(chars.every((c) => ['danbi', 'taejin'].includes(c)))
+  assert.ok(chars.every((c) => ROSTER.includes(c)))
   const tasks = skills.map(
     (skill) =>
       new Promise((resolve, reject) => {

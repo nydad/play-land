@@ -98,7 +98,12 @@ export function roomCleared(game, fight) {
     const s = game.save
     s.totals.bosses++
     const unlock = run.stage === 0 && !s.unlocked.taejin
-    if (unlock) s.unlocked.taejin = true
+    // Every player can switch to Taejin from the first credit. The
+    // old Stage 1 unlock now awards his alternate colour instead.
+    if (unlock) {
+      s.unlocked.taejin = true
+      s.colors['taejin.red'] = 1
+    }
     game.persist()
     const clear = new StageClear(run, fight.w, null, unlock)
     run.bossCleared(fight.w)

@@ -31,6 +31,28 @@ const CYAN = '#5ef0ff'
 // LIFE: a 9px head of the slugger you play. The baseball is the held item's icon (and lies on
 // the floor as one), so it no longer stands for a life as well.
 const HEADS = {
+  sori: [
+    '.y.....y.',
+    'xphhhhhpx',
+    'xgghhhhhx',
+    'xgghhhhsx',
+    'xphsssssx',
+    'xhsesesx.',
+    'xpssssx..',
+    '.xssssx..',
+    '..xxxx...',
+  ],
+  gangsoe: [
+    '...hhh...',
+    '.hhyyyhh.',
+    'xyyyyyyyx',
+    'xyyyrbyyx',
+    'xhssssshx',
+    'xhhseshhx',
+    'xhssesshx',
+    '.xhhhhhx.',
+    '..xhhhx..',
+  ],
   danbi: [
     '.r.....r.',
     'xrhhhhhrx',
@@ -55,6 +77,8 @@ const HEADS = {
   ],
 }
 const HEAD_C = {
+  sori: { x: INK, h: '#604674', p: '#ff60cb', g: '#f0a532', y: '#fff0dc', s: '#f2ae95', e: INK },
+  gangsoe: { x: INK, h: '#4e3049', y: '#ffe5cf', b: '#41baff', r: '#ff4343', s: '#eb905e', e: INK },
   danbi: { x: INK, h: '#f4efe6', r: '#e8343f', s: '#f0b48a', e: INK },
   taejin: { x: INK, h: '#3a4672', t: '#5ef0ff', y: '#ffcf3f', s: '#e8a87c', e: INK },
 }

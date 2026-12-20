@@ -75,11 +75,11 @@ export function title(str, rule, y = 8) {
 export const HI_TITLE = 'HI-SCORE'
 export const RANKS = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH', '9TH', '10TH']
 export const hiStage = (h) => (h.stage >= 7 ? 'ALL' : 'ST' + h.stage)
-export const hiChar = (h, profile) =>
-  h.char === 'taejin' && !profile?.unlocked?.taejin ? '?' : CHARACTERS[h.char]?.en || ''
+export const hiChar = (h) => CHARACTERS[h.char]?.en || ''
 
 // Button names by device. Keyboard shows the compact ZXCV layout.
 export function btn(game, b) {
+  if (b === 'lr') return game.touchMode ? 'TAP' : '◀▶'
   const pad = game.input.lastDevice === 'pad'
   const touch = game.touchMode
   if (touch) return { a: 'ATK', b: 'JUMP', c: 'DODGE', d: 'SP', ok: 'TAP', back: 'BACK', pause: 'II' }[b]

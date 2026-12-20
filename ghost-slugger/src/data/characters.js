@@ -1,10 +1,17 @@
-// Playable sluggers. Taejin unlocks after the first boss falls.
+// Playable sluggers. This order is also the arcade continue line-up.
 // moves: a character's own move in place of the shared one (player.js resolves every id through it).
 export const CHARACTERS = {
   danbi: {
+    finish: 'story_homer',
+    dawn: 'dawn',
+    after: '첫차 다니네.',
     id: 'danbi',
     name: '단비',
     en: 'DANBI',
+    tint: '#ff6c68',
+    role: '강타',
+    cue: '모아 치는 동안 버틴다',
+    advice: '정타로 홈런 · 백호 두 마리가 협공',
     sheet: 'hero',
     throwRow: 0,
     face: 'face_danbi',
@@ -30,9 +37,16 @@ export const CHARACTERS = {
     },
   },
   taejin: {
+    finish: 'story_jin',
+    dawn: 'dawn_city',
+    after: '부적 값은 다 받았다.',
     id: 'taejin',
     name: '태진',
     en: 'TAEJIN',
+    tint: '#5ef0ff',
+    role: '속공',
+    cue: '두 번 구르고 공중에서 두 번 친다',
+    advice: '4연타 후 돌진 · 귀화십자',
     sheet: 'jin',
     throwRow: 1,
     face: 'face_taejin',
@@ -60,4 +74,69 @@ export const CHARACTERS = {
       s.spiritGain -= 0.1
     },
   },
+  sori: {
+    finish: 'story_sori',
+    dawn: 'dawn_sori',
+    after: '토끼야, 달은 내가 고쳐 놓을게.',
+    id: 'sori',
+    name: '소리',
+    en: 'SORI',
+    sheet: 'sori',
+    throwRow: 2,
+    face: 'face_sori',
+    tint: '#f8a3ff',
+    role: '장단',
+    cue: '한 박자 쉬고 치면 옆줄까지 울린다',
+    advice: '댕기로 적을 모아 강강술래',
+    hp: 88,
+    arcadeHp: 94,
+    style: 'RHYTHM',
+    line: '한 판 신나게 놀아 볼까?',
+    desc: '장단 · 휘모리 · 강강술래\n박자에 맞춘 타격이 넓게 울린다',
+    moves: { j3: 'round', slide: 'spinStep', special: 'circle', super: 'kite', drive: 'ribbon' },
+    apply: (s) => {
+      s.batMul -= 0.12
+      s.atkSpeed += 0.015
+      s.speed += 0.04
+      s.spiritGain -= 0.16
+      s.comboTime += 0.28
+    },
+  },
+  gangsoe: {
+    finish: 'story_gangsoe',
+    dawn: 'dawn_gangsoe',
+    after: '애썼다. 조금만 자고 가자.',
+    id: 'gangsoe',
+    name: '강쇠',
+    en: 'GANGSOE',
+    sheet: 'gangsoe',
+    throwRow: 3,
+    face: 'face_gangsoe',
+    tint: '#ffb735',
+    role: '씨름',
+    cue: '맞힌 뒤 앞과 공격을 함께 눌러 잡는다',
+    advice: '잡고 아래로 메치기 · 지축을 흔드는 발구름',
+    hp: 112,
+    arcadeHp: 116,
+    style: 'GRAPPLE',
+    line: '씨름판에 올라왔으면 한판 해야지!',
+    desc: '샅바잡기 · 들배지기 · 발구름\n메친 적으로 주위를 쓸어낸다',
+    moves: {
+      j3: 'heaveHit',
+      slide: 'tackle',
+      pound: 'slam',
+      special: 'quake',
+      super: 'crater',
+      drive: 'ram',
+    },
+    apply: (s) => {
+      s.speed -= 0.1
+      s.atkSpeed -= 0.09
+      s.throwMul += 0.26
+      s.poundMul += 0.14
+      s.spiritGain -= 0.19
+      s.dodgeDist -= 0.1
+    },
+  },
 }
+export const ROSTER = Object.keys(CHARACTERS)

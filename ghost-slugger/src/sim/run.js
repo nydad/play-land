@@ -105,7 +105,7 @@ export class Run {
     this.ranks = [] // room ranks this stage
     this.log = []
     const ch = CHARACTERS[this.char]
-    if (ch.start?.charm) this.charms.push({ id: ch.start.charm, r: 0, lv: 1 })
+    if (ch.start?.charm) this.charms.push({ id: ch.start.charm, r: 0, lv: 1, loan: true })
     this.recompute()
     this.hp = this.build.maxHp
     this.sp = 0
@@ -230,7 +230,22 @@ export class Run {
   get cheer() {
     return this.cheerAt(this.continues)
   }
-  continueRun() {
+  continueRun(char = this.char, color = null) {
+    if (char !== this.char && Object.hasOwn(CHARACTERS, char)) {
+      // A borrowed starting bat follows Taejin. An upgraded bat, loot
+      // and every other earned item belong to the run. No stacking or
+      // replacement of an existing weapon on a change of batter.
+      const was = this.char
+      const loan = this.owned(CHARACTERS[was].start?.charm)
+      if (loan?.loan && loan.r === 0 && loan.lv === 1) this.charms.splice(this.charms.indexOf(loan), 1)
+      const start = CHARACTERS[char].start?.charm
+      if (start && !this.inSlot(charmById[start].slot))
+        this.charms.push({ id: start, r: 0, lv: 1, loan: true })
+      this.char = char
+      this.color = color
+      this.count('switches')
+      this.recompute()
+    }
     this.peak = Math.max(this.peak, this.score)
     this.continues++
     this.score = this.continues // arcade tradition: the score remembers the coins

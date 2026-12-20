@@ -1222,6 +1222,10 @@ const png = (im, colors) =>
 // body, so a red moon or a pink sky next to her never takes the dye. Cut from the still as shipped
 // (original or kx_), so it lies exactly on it.
 const DYE = {
+  story_sori: { char: 'sori', box: [19, 122, 231, 126], least: 0.014 },
+  story_gangsoe: { char: 'gangsoe', box: [177, 88, 303, 156], least: 0.02 },
+  dawn_sori: { char: 'sori', box: [299, 81, 106, 92], least: 0.04 },
+  dawn_gangsoe: { char: 'gangsoe', box: [326, 65, 132, 102], least: 0.02 },
   // the sunset lights her skin into the red band: lmax keeps her face and legs out
   // cut: her shin, whose sunset shade joins the sleeve's patch through the redrawn glove, and
   // her red sneaker below it
@@ -1439,5 +1443,14 @@ for (const name of Object.keys(STILLS)) {
     await dyeLayer(name, orig, name + '_jk')
     await dyeLayer(name, pick, 'kx_' + name + '_jk')
   }
+}
+// These four new paintings are already on the 480px grid.
+for (const name of Object.keys(DYE)) {
+  if (STILLS[name] || (only && only !== name)) continue
+  const original = await sharp(GEN + name + '.png')
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  await dyeLayer(name, { w: original.info.width, h: original.info.height, d: original.data }, name + '_jk')
 }
 console.log('keyart', only || Object.keys(STILLS).length + ' stills', 'variant', PICK)

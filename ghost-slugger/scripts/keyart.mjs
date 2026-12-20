@@ -1231,7 +1231,8 @@ const DYE = {
   // shows through her hair by the ear, which would read as a dyed spot in her hair
   story_homer: { char: 'danbi', box: [0, 110, 300, 157], least: 0.03, cut: [0, 110, 60, 35] },
   dawn_city: { char: 'taejin', fig: 'dawn_city_fig' },
-  story_jin: { char: 'taejin', fig: 'story_jin_fig' },
+  // The ball and sky sit well above the cyan embroidery and jacket.
+  story_jin: { char: 'taejin', box: [39, 257, 119, 145], least: 0.014 },
   // Danbi from behind under Heukbeom (the last card and splash in her run): the box starts at her
   // shoulders and stops short of the red robe hanging past her head and her left arm
   story_king: { char: 'danbi', box: [194, 176, 66, 62], least: 0.03 },

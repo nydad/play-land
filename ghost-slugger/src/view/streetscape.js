@@ -9,8 +9,27 @@ import { district } from '../data/districts.js'
 const SKY = 19,
   CURB = 145,
   PARALLAX = 0.63
-const LIGHT = ['#ffad46', '#ff59c5', '#6be5e9', '#ffa6ca', '#ffd750', '#ff6545']
+export const LIGHT = ['#ffad46', '#ff59c5', '#6be5e9', '#ffa6ca', '#ffd750', '#ff6545']
 const DARK = ['#452036', '#221442', '#123044', '#4c263d', '#283354', '#421930']
+// A look down the actual road before a district, then back at the
+// boss arena as the points add up. No actor or simulation required.
+export function panorama(stage, finale, frame = 0) {
+  const row = finale ? 2 : [0, 0, 1, 0, 1, 0][stage]
+  const floor = district(stage, finale ? Infinity : 0).ground
+  const vista = g.img['vista' + stage],
+    road = g.img['road' + (floor >> 2)]
+  if (!vista || !road) return false
+  const x = Math.round(Math.min(120, frame * 0.38))
+  if (finale) {
+    g.ctx.drawImage(vista, 0, 300, 600, 150, 0, 0, W, 154)
+    g.ctx.drawImage(road, 0, (floor % 4) * 128, 512, 128, 0, 154, W, H - 154)
+  } else {
+    g.ctx.drawImage(vista, x, row * 150, 480, 150, 0, 16, W, 150)
+    g.ctx.drawImage(road, x % 32, (floor % 4) * 128, 480, 36, 0, 166, W, 36)
+  }
+  return true
+}
+
 const cache = new WeakMap()
 const px = (x, y, w, h, c) => {
   const ctx = g.ctx

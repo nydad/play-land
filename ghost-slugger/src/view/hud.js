@@ -757,7 +757,7 @@ export function gimPlate(w, paused = false) {
     w.gimT = null
   }
   const gm = w.gim && GIMMICKS[w.gim.kind]
-  if (!gm || paused || w.boss) return null
+  if (!gm || paused || w.boss || (w.belt && w.device)) return null
   if (w.gimT == null) {
     const bn = w.banner
     const busy = (bn && !BIG_BANNERS.has(bn.text)) || w.trans || (w.strip && (!w.strip.on || w.strip.cue > 0))

@@ -61,12 +61,25 @@ export function crewBrain(w, e, dt, down, seek, startTell) {
       if (kind === 'spark') w.sfx('windup', { dur: e.tell })
       if (kind === 'parry') w.sfx('clank')
     }
-    if (kind === 'case') {
+    if (kind === 'knife' || kind === 'spin' || kind === 'mitt') {
+      const a = e.def.atk
+      e.aim = {
+        kind: 'lane',
+        ...meleeBounds(e, kind === 'knife' ? 207 : a.range, a.depth, kind === 'spin' ? 22 : 0),
+        life: e.tell + 0.02,
+        t: 0,
+        source: e,
+        attack: kind,
+      }
+      w.hazards.push(e.aim)
+      w.sfx(kind === 'spin' ? 'whirl' : 'windup', { dur: e.tell })
+    }
+    if (kind === 'case' || kind === 'broth') {
       e.aim = {
         kind: 'mark',
         x: clamp(e.x + e.dir * e.def.atk.range, w.left, w.right),
         y: e.y,
-        r: 33,
+        r: kind === 'broth' ? 48 : 33,
         life: e.tell + 0.02,
         t: 0,
         source: e,
@@ -132,7 +145,29 @@ export function crewBrain(w, e, dt, down, seek, startTell) {
     else if (leaving) e.frame = e.def.sprite[3]
     return
   }
-  if (role === 'boxer' || role === 'porter' || role === 'leaper' || role === 'sentry') {
+  if (role === 'fish') {
+    if (line(119, dx < 66 ? 1.35 : 0.94, 8) && dx < 173) tryAttack('knife', e.def.atk.tell, 'ranged')
+  } else if (role === 'chef') {
+    if (line(52, 1.08, 16) && dx < 91) tryAttack('broth', e.def.atk.tell)
+  } else if (role === 'spinner') {
+    if (line(57, 1.08, 11) && dx < 90) tryAttack('spin', e.def.atk.tell)
+  } else if (role === 'catcher') {
+    // Set up behind a teammate in the batting lane, then close down
+    // the player. Lone fielders never wait for a ball that cannot come.
+    const waiting =
+      e.t < 3.7 &&
+      w.enemies.some(
+        (other) =>
+          other !== e &&
+          !other.dead &&
+          !other.ally &&
+          Math.abs(other.y - p.y) < 16 &&
+          Math.abs(other.x - p.x) < 87
+      )
+    const facing = line(waiting ? 108 : 34, waiting ? 1.3 : 1.14, 11)
+    if (waiting && ready && facing) e.frame = e.def.sprite[2]
+    if (facing && dx < 56) tryAttack('mitt', e.def.atk.tell)
+  } else if (role === 'boxer' || role === 'porter' || role === 'leaper' || role === 'sentry') {
     const a = e.def.atk
     const [attack, standoff, reach] =
       role === 'boxer'
@@ -191,6 +226,48 @@ export function crewStart(w, e) {
   e.t = 0
   e.hitDone = false
   switch (kind) {
+    case 'knife': {
+      const x = e.x + e.dir * 17
+      const end = clamp(w.player.x + e.dir * 43, w.left + 6, w.right - 6)
+      const dist = clamp((end - x) * e.dir, 36, 180)
+      w.shots.push({
+        owner: 'e',
+        kind: 'knife',
+        x,
+        y: e.y,
+        z: 25,
+        vx: e.dir * 208,
+        vy: 0,
+        vz: 0,
+        r: 6,
+        dmg: damage(e, e.def.atk.dmg),
+        life: 2.15,
+        turn: x + e.dir * dist,
+        reflect: true,
+        from: e,
+        color: '#ffc373',
+      })
+      e.act = 0.23
+      w.sfx('cut', { n: 0 })
+      return true
+    }
+    case 'broth':
+      spill(w, e, false)
+      e.act = 0.33
+      return true
+    case 'spin':
+      e.act = 0.92
+      e.vx = e.dir * 157
+      e.switched = false
+      return true
+    case 'mitt':
+      e.act = 0.21
+      e.vx = e.dir * 110
+      w.sfx('heavy')
+      return true
+    case 'return':
+      e.act = 0.31
+      return true
     case 'dive':
     case 'talons':
       e.act = e.aim.travel
@@ -358,6 +435,20 @@ export function crewAct(w, e) {
     if (kick && e.t >= e.act) w.addFx({ type: 'dust', x: e.x, y: e.y, life: 0.26 })
     if (e.dead || e.st !== 'act') return true
   }
+  if (e.kind === 'spin' || e.kind === 'mitt') {
+    const spin = e.kind === 'spin',
+      p = w.player
+    if (spin && e.t > 0.46 && !e.switched) {
+      e.switched = true
+      e.vx = -e.dir * 157
+      w.sfx('cut', { n: 1 })
+    }
+    if (spin && w.frames % 5 === 0) w.addFx({ type: 'dust', x: e.x, y: e.y, z: 2, life: 0.2 })
+    const check = spin ? Math.abs(e.x - p.x) < 28 : (p.x - e.x) * e.dir >= -5 && (p.x - e.x) * e.dir < 34
+    if (!e.hitDone && check && p.z < (spin ? 19 : 32) && inMelee(e.aim, p)) {
+      if (w.hurt(damage(e, a.dmg), e, { dir: Math.sign(p.x - e.x) || e.dir, kb: a.kb })) e.hitDone = true
+    }
+  }
   if (e.kind === 'clinch') {
     const p = w.player
     if (e.t >= 0.14) e.vx = 0
@@ -401,10 +492,45 @@ export function crewAct(w, e) {
     } else {
       e.st = 'rec'
       e.rec = a?.rec ?? 0.65
-      e.recFrame = e.def.rise && e.kind === 'kick' ? e.def.sprite[2] : undefined
+      e.recFrame =
+        e.kind === 'spin' ? e.def.hit[1] : e.def.rise && e.kind === 'kick' ? e.def.sprite[2] : undefined
     }
   }
   return true
+}
+
+// Knock the pot back before the pour. Its contents land behind the
+// cook and the hot patch will now launch pursuers instead of the player.
+export function spill(w, e, friendly) {
+  const x = friendly ? clamp(e.x - e.dir * 26, w.left, w.right) : e.aim.x
+  const y = friendly ? e.y : e.aim.y
+  const r = friendly ? 65 : e.aim.r
+  w.hazards.push({
+    kind: 'soup',
+    x,
+    y,
+    r,
+    t: 0,
+    life: 1.46,
+    from: e,
+    dmg: damage(e, e.def.atk.dmg),
+    friendly,
+    hits: new Set(),
+  })
+  w.sfx('steam')
+  if (friendly) w.run.count('spills')
+  for (let i = 0; i < 12; i++)
+    w.addFx({
+      type: 'chip',
+      x,
+      y,
+      z: 11,
+      life: 0.42,
+      grav: 440,
+      vx: w.fxr.range(-97, 97),
+      vy: w.fxr.range(-97, -42),
+      color: i % 2 ? '#ffa028' : '#ff5030',
+    })
 }
 
 // Two-pass separation after all AIs have moved. Adjust idle feet first,

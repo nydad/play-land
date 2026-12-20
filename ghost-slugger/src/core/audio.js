@@ -54,7 +54,7 @@ function compile(track) {
       let t = 0
       const ev = []
       for (const n of notes) {
-        if (n.f) ev.push({ t, f: n.f, len: n.len })
+        if (n.f) ev[t] = { f: n.f, len: n.len }
         t += n.len
       }
       ch[name] = { ev, total: t }
@@ -262,30 +262,29 @@ export class Chip {
     for (const name of ['lead', 'harm', 'bass', 'arp']) {
       const line = c[name]
       if (!line) continue
-      const local = s % line.total
-      for (const e of line.ev) {
-        if (e.t !== local) continue
-        const dur = e.len * dt
-        if (name === 'bass') this.tone(dest, t, e.f, dur * 0.92, 0.5, { type: 'tri', release: 0.02 })
-        else if (name === 'lead')
-          this.tone(dest, t, e.f, dur * 0.94, 0.2, {
-            duty: inst.lead || 0.25,
-            decay: 0.25,
-            sustain: 0.7,
-            vib: dur > 0.3 ? 5.5 : 0,
+      const e = line.ev[s % line.total]
+      if (!e) continue
+      const dur = e.len * dt
+      if (name === 'bass') this.tone(dest, t, e.f, dur * 0.92, 0.5, { type: 'tri', release: 0.02 })
+      else if (name === 'lead')
+        this.tone(dest, t, e.f, dur * (inst.gate ?? 0.94), inst.pluck ? 0.27 : 0.2, {
+          duty: inst.lead || 0.25,
+          decay: inst.pluck ? 0.068 : 0.25,
+          sustain: inst.pluck ? 0.19 : 0.7,
+          release: inst.gate ? 0.012 : 0.04,
+          vib: dur > 0.3 ? 5.5 : 0,
+        })
+      else if (name === 'harm')
+        this.tone(dest, t, e.f, dur * 0.9, 0.11, { duty: inst.harm || 0.125, decay: 0.2, sustain: 0.6 })
+      else if (name === 'arp') {
+        // quick 3-note chord arpeggio from the root
+        const iv = inst.arpIv || [0, 3, 7]
+        const n = Math.max(1, Math.round(dur / (dt / 2)))
+        for (let i = 0; i < n; i++)
+          this.tone(dest, t + (i * dt) / 2, e.f * Math.pow(2, iv[i % iv.length] / 12), dt / 2, 0.07, {
+            duty: 0.5,
+            release: 0.01,
           })
-        else if (name === 'harm')
-          this.tone(dest, t, e.f, dur * 0.9, 0.11, { duty: inst.harm || 0.125, decay: 0.2, sustain: 0.6 })
-        else if (name === 'arp') {
-          // quick 3-note chord arpeggio from the root
-          const iv = inst.arpIv || [0, 3, 7]
-          const n = Math.max(1, Math.round(dur / (dt / 2)))
-          for (let i = 0; i < n; i++)
-            this.tone(dest, t + (i * dt) / 2, e.f * Math.pow(2, iv[i % iv.length] / 12), dt / 2, 0.07, {
-              duty: 0.5,
-              release: 0.01,
-            })
-        }
       }
     }
     if (c.drum) {

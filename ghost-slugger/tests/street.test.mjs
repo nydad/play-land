@@ -17,7 +17,9 @@ import { spreadCrowd } from '../src/sim/crew.js'
 import { looseChange } from '../src/sim/street-events.js'
 import { saddleHit, updateMounts } from '../src/sim/haetae.js'
 import { DT, LEFT } from '../src/sim/world.js'
-import { spawnEnemy } from '../src/sim/enemy.js'
+import { updateShots, updateHazards } from '../src/sim/shots.js'
+import { crewStart } from '../src/sim/crew.js'
+import { spawnEnemy, updateEnemy } from '../src/sim/enemy.js'
 import { Bot } from '../src/sim/bot.js'
 
 const atlas = JSON.parse(readFileSync(new URL('../assets/gen/sprites.json', import.meta.url)))
@@ -151,14 +153,16 @@ test('a rear pursuer, his projectile, a weapon and a live combo cross a seam tog
   w.player.x = edge + 100
   e.x = edge + 30
   w.shots.push({ from: e, x: e.x, y: e.y })
-  w.items.push({ kind: 'cracker', x: e.x, y: e.y, lit: 0.4 })
+  const cracker = { kind: 'cracker', x: e.x, y: e.y, lit: 0.4 }
+  w.items.push(cracker)
   w.combo = 27
   w.director(DT)
   assert.equal(w.cam.x, edge)
   assert.equal(w.belt.index, 2)
   assert.equal(w.enemies[0], e)
   assert.equal(w.shots[0].from, e)
-  assert.equal(w.items[0].lit, 0.4)
+  assert.ok(w.items.includes(cracker))
+  assert.equal(cracker.lit, 0.4)
   assert.equal(w.combo, 27)
   assert.equal(w.phase, 'fight')
   assert.equal(w.trans, null)
@@ -537,6 +541,7 @@ test('cart telegraph, bat return, prize and crowd launch', () => {
   batFixture(w)
   assert.ok(d.returned && d.vx > 0)
   assert.equal(w.pickups[0].kind, 'rice')
+  assert.equal(w.pickups[0].meal, 10)
   deviceFrames(w, 32)
   assert.equal(p.hp, life)
   assert.ok(mob.hp < mob.max)
@@ -689,4 +694,172 @@ test('uninterrupted and reloaded streets keep identical references, clocks and f
     world.enemies.map((e) => [e.type, e.hp, e.st, e.t, e.x, e.y, e.z]),
   ]
   assert.deepEqual(inspect(w), inspect(v))
+})
+
+test('Danbi braces through a jab and guards only on the flash and the active sweet swing', () => {
+  for (const [st, level, t, sweet, heavy, amount] of [
+    ['charge', 1, 0, false, false, 5],
+    ['charge', 1, 0, false, true, 11],
+    ['charge', 2, 0.08, false, true, 0],
+    ['charge', 2, 0.24, false, false, 5],
+    ['atk', 2, 0.04, true, false, 0],
+    ['atk', 2, 0.04, false, false, 5],
+    ['atk', 2, 0.25, true, false, 5],
+    ['idle', 2, 0.04, true, false, 10],
+  ]) {
+    const w = at(0, 2),
+      p = w.player
+    Object.assign(p, {
+      st,
+      t,
+      inv: 0,
+      sweetT: t,
+      sweet,
+      chargeLvl: level,
+      atk: { kind: 'charge', start: 2, active: 6 },
+    })
+    const hp = p.hp
+    const h = w.hurt(10, null, { down: heavy })
+    assert.equal(hp - p.hp, amount)
+    assert.equal(h === true, amount > 0)
+    assert.equal(w.run.tally.tigerGuard || 0, amount > 0 ? 0 : 1)
+  }
+})
+
+test('the knife crosses the marked lane twice unless batted back on the outward leg', () => {
+  for (const bat of [false, true]) {
+    const w = at(0, 1),
+      p = w.player
+    p.x = w.left + 89
+    const e = foe(w, 'mackerel', { kind: 'knife', x: p.x + 119, st: 'act', cd: 0 })
+    p.inv = 0
+    p.y += 21
+    crewStart(w, e)
+    const s = w.shots[0]
+    assert.equal(s.kind, 'knife')
+    for (let i = 0; i < 23; i++) updateShots(w, DT, DT)
+    assert.ok(s.vx < 0)
+    p.y = e.y
+    if (bat) {
+      p.dir = 1
+      reflect(w, s, p, true)
+      assert.equal(s.owner, 'p')
+      assert.ok(s.vx > 0)
+    } else p.inv = 0.5
+    for (let i = 0; i < 23; i++) updateShots(w, DT, DT)
+    p.inv = 0
+    assert.equal(!!s.curved, !bat)
+    for (let i = 0; i < 30; i++) updateShots(w, DT, DT)
+    assert.equal(p.hp < w.b.maxHp, !bat)
+    assert.equal(e.hp < e.max, bat)
+  }
+})
+
+test('hot pot has one hazard, interrupting the pour tips it back onto the pursuing pack', () => {
+  for (const turn of [false, true]) {
+    const w = at(0, 1),
+      p = w.player
+    const e = foe(w, 'chef', { kind: 'broth', tell: 0.9, st: 'tell', aim: { x: p.x, y: p.y, r: 48 } })
+    const f = foe(w, 'talgwi', { x: e.x + 34 })
+    if (turn) w.hit(e, { kind: 'bat', dmg: 14, dir: 1, stun: 0.17 })
+    else {
+      e.st = 'act'
+      crewStart(w, e)
+    }
+    const h = w.hazards.find((h) => h.kind === 'soup')
+    assert.equal(h.friendly, turn)
+    p.x = h.x
+    p.inv = 0
+    updateHazards(w, DT)
+    assert.equal(f.hp < f.max, turn)
+    assert.equal(p.hp < w.b.maxHp, !turn)
+    const hp = f.hp
+    updateHazards(w, DT)
+    assert.equal(f.hp, hp)
+  }
+})
+
+test('a spinning hat reverses and exposes its recovery, a jump clears both sweeps', () => {
+  for (const jump of [true, false]) {
+    const w = at(0, 1),
+      p = w.player
+    const e = foe(w, 'satgat', {
+      kind: 'spin',
+      aim: { x: p.x + 60, dir: -1, len: 124, depth: 11, y: p.y },
+      st: 'act',
+    })
+    p.z = jump ? 27 : 0
+    p.inv = 0
+    crewStart(w, e)
+    assert.ok(e.vx < 0)
+    for (let t = 0; t < 33; t++) updateEnemy(w, e, DT)
+    assert.ok(e.vx > 0)
+    for (let t = 0; t < 26; t++) updateEnemy(w, e, DT)
+    assert.equal(e.st, 'rec')
+    assert.ok(e.rec > 1)
+    assert.equal(p.hp < w.b.maxHp, !jump)
+  }
+})
+
+function pitchFromCatcher(sweet = false, dead = false) {
+  const w = at(0, 8),
+    p = w.player
+  p.inv = 0
+  p.x = w.left + 50
+  p.dir = 1
+  const f = foe(w, 'talgwi', { x: p.x + 117, z: 26, vz: 50, vx: 285, st: 'air', dead })
+  f.fly = { owner: 'p', by: 'charge', power: 30, hits: new Set([f]), sweet }
+  const c = foe(w, 'catcher', { cd: 0, inv: 0, x: p.x + 132 })
+  updateEnemy(w, f, DT)
+  return { w, c, f, p }
+}
+
+test('a perfect drive pierces a mitt, hitting the catcher releases a held body', () => {
+  const perfect = pitchFromCatcher(true)
+  assert.ok(perfect.c.hp < perfect.c.max)
+  assert.ok(!perfect.f.fly?.catcher)
+  const { w, c, f } = pitchFromCatcher()
+  assert.equal(f.fly.catcher, c)
+  w.hit(c, { kind: 'bat', dmg: 11, dir: 1, stun: 0.2 })
+  updateEnemy(w, f, DT)
+  assert.ok(!f.fly)
+  assert.ok(f.vz < 0)
+})
+
+test('live and KO throws are preserved on resume, the bat can return both', () => {
+  for (const dead of [false, true]) {
+    const { w, c, f } = pitchFromCatcher(false, dead)
+    assert.equal(c.kind, 'return')
+    assert.equal(f.fly.catcher, c)
+    const other = copy(w)
+    for (const world of [w, other]) {
+      const p = world.player,
+        [body, receiver] = world.enemies
+      assert.equal(body.fly.catcher, receiver)
+      assert.equal(receiver.aim, body.fly.aim)
+      for (let t = 0; t < 60 && !body.fly.pitching; t++) {
+        updateEnemy(world, receiver, DT)
+        updateEnemy(world, body, DT)
+      }
+      assert.equal(body.fly.pitching, receiver)
+      assert.ok(body.vx < 0)
+      for (let t = 0; t < 8; t++) updateEnemy(world, body, DT)
+      if (world === other) {
+        for (let t = 0; t < 14; t++) updateEnemy(world, body, DT)
+        assert.ok(p.hp < world.b.maxHp)
+      } else {
+        world.hitstop = 0
+        const a = blankFrame()
+        a.a = a.pa = true
+        for (let t = 0; t < 7; t++) {
+          world.step(a)
+          a.pa = false
+        }
+        assert.ok(body.fly?.sweet)
+        assert.ok(body.vx > 0)
+        assert.equal(world.run.tally.returnBats, 1)
+        assert.equal(p.hp, world.b.maxHp)
+      }
+    }
+  }
 })

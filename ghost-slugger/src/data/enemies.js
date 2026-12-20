@@ -462,14 +462,94 @@ function specialist(file, row, name, en, ai, hp, speed, w, h, pts, extra) {
   }
 }
 // These street gangs have a fourth reaction for getting back up.
-function local(row, name, en, ai, hp, speed, w, h, pts, atk) {
-  const unit = specialist('locals', row, name, en, ai, hp, speed, w, h, pts, { atk })
+function local(row, name, en, ai, hp, speed, w, h, pts, atk, file = 'locals') {
+  const unit = specialist(file, row, name, en, ai, hp, speed, w, h, pts, { atk })
   const [hurt, air, down, rise] = unit.hit
   unit.hit = [unit.sprite[1], hurt, air, down]
   unit.rise = rise
   return unit
 }
 Object.assign(ENEMIES, {
+  mackerel: local(
+    0,
+    '고등어 장수',
+    'MACKEREL',
+    'fish',
+    39,
+    68,
+    11,
+    54,
+    170,
+    {
+      range: 163,
+      depth: 9,
+      tell: 0.76,
+      rec: 1.05,
+      dmg: 8,
+      kb: 90,
+    },
+    'hawkers'
+  ),
+  chef: local(
+    1,
+    '가마솥귀',
+    'HOT POT',
+    'chef',
+    59,
+    48,
+    14,
+    58,
+    220,
+    {
+      range: 52,
+      depth: 12,
+      tell: 0.91,
+      rec: 0.94,
+      dmg: 10,
+      kb: 106,
+    },
+    'hawkers'
+  ),
+  satgat: local(
+    2,
+    '삿갓깨비',
+    'SPIN TOP',
+    'spinner',
+    33,
+    81,
+    11,
+    44,
+    145,
+    {
+      range: 92,
+      depth: 11,
+      tell: 0.6,
+      rec: 1.13,
+      dmg: 7,
+      kb: 88,
+    },
+    'hawkers'
+  ),
+  catcher: local(
+    3,
+    '귀문 포수',
+    'BACKSTOP',
+    'catcher',
+    68,
+    64,
+    14,
+    61,
+    265,
+    {
+      range: 48,
+      depth: 11,
+      tell: 0.51,
+      rec: 0.91,
+      dmg: 9,
+      kb: 166,
+    },
+    'hawkers'
+  ),
   tokenimp: local(0, '전격깨비', 'HIGH VOLT', 'boxer', 41, 63, 11, 51, 165, {
     range: 95,
     depth: 9,

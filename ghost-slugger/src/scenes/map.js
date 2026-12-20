@@ -15,6 +15,7 @@ import { drawBuild, pageBuild } from './build.js'
 import { lifeIcon } from '../view/hud.js'
 import { drawPanel, night, PANEL, stepNight } from './night.js'
 import { paletteOf } from '../data/palettes.js'
+import { panorama, LIGHT } from '../view/streetscape.js'
 import * as flow from './flow.js'
 
 const MID_C = '#ff8a3d'
@@ -128,6 +129,7 @@ export class StageIntro {
     const f = this.f
     const last = this.last
     g.rect(0, 0, W, H, C.ink)
+    if (this.run.arcade && panorama(this.run.stage, false, f)) return this.drawDistrict(st, f)
     // the last card shows Heukbeom over the slugger (Danbi's still), or Heukbeom alone under the
     // red moon for Taejin (the same panel cut above Danbi's head)
     const bg = last ? kingStill(this.run.char) || st.bossPlate : st.plates[0]
@@ -174,6 +176,56 @@ export class StageIntro {
       g.text(st.name, W / 2, 142, { f: 'm', c: C.cream, align: 'center', ol: C.ink })
     }
     if (f > 50) g.text(st.intro, W / 2, 168, { f: 'm', c: C.cream, align: 'center', ol: C.ink })
+    if (f > 60) this.drawNight(f)
+  }
+  drawDistrict(st, f) {
+    const stage = this.run.stage,
+      accent = LIGHT[stage],
+      c = g.ctx
+    const fade = c.createLinearGradient(0, 0, 320, 0)
+    fade.addColorStop(0, 'rgba(7,4,21,.97)')
+    fade.addColorStop(0.55, 'rgba(7,4,21,.86)')
+    fade.addColorStop(1, 'rgba(7,4,21,0)')
+    c.fillStyle = fade
+    c.fillRect(0, 16, 320, 186)
+    const boss = ENEMIES[st.boss]
+    const pose = boss.sprite[[0, 1, 0, 1, 0, 1][stage]]
+    const [, , w, h] = g.frameOf(pose)
+    const scale = Math.min(151 / h, 194 / w)
+    const x = (363 + Math.max(0, 34 - f) ** 2 * 0.14) | 0
+    g.alpha(0.8)
+    g.ellipse(x, 178, 50, 8, C.ink)
+    g.alpha(1)
+    g.sprKeyline(pose, x, 176, accent, C.ink, { flip: true, scale })
+    g.spr(pose, x, 176, { flip: true, scale, flash: Math.max(0, 1 - Math.abs(f - 32) / 6) * 0.9 })
+    g.rect(0, 16, 480, 1, accent)
+    const sx = 24 - Math.max(0, 10 - f) * 22
+    g.text('STAGE ' + (stage + 1), sx, 25, { f: 'xl', c: accent, ol: C.ink })
+    g.text(this.last ? 'FINAL' : st.name, sx + 152, 30, { f: 'm', align: 'right', c: C.cream, ol: C.ink })
+    g.rect(24, 49, 156, 57, C.ink)
+    g.box(24, 49, 156, 57, accent)
+    const digits = st.time.replace(':', '')
+    ;[33, 65, 113, 145].forEach((x, i) => segDigit(x, 54, +digits[i], f >= 12 + i * 5))
+    if (f >= 27 && Math.floor(f / 30) % 2 === 0) {
+      g.rect(100, 66, 4, 4, C.red)
+      g.rect(100, 84, 4, 4, C.red)
+    }
+    if (f > 30) {
+      const progress = Math.min(1, (f - 30) / 12)
+      g.rect(24, 116, 180 * progress, 1, accent)
+      g.text(st.en, 24, 122, { f: 'xl', c: C.gold, ol: C.ink })
+    }
+    if (f > 44) {
+      g.text(this.last ? st.name + '  ' + boss.name : boss.name, 365, 181, {
+        f: 'm',
+        c: C.cream,
+        align: 'center',
+        ol: C.ink,
+      })
+      g.rect(0, 164, g.measure(st.intro, 'm') + 46, 38, 'rgba(7,4,21,.78)')
+      g.rect(24, 176, 3, 12, accent)
+      g.text(st.intro, 34, 175, { f: 'm', c: C.cream, ol: C.ink })
+    }
     if (f > 60) this.drawNight(f)
   }
   // the night so far: an hour mark per stage, the current one pulsing, sunrise at the end

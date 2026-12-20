@@ -876,7 +876,13 @@ function drawEnemy(w, e) {
   if (e.fly && e.st === 'air' && e.z > 4 && Math.abs(e.vx) > 145) {
     const d = Math.sign(e.vx)
     const length = Math.min(54, Math.abs(e.vx) * 0.075)
-    const col = e.fly.sweet ? '#ffcf3f' : e.fly.by === 'charge' ? '#5ef0ff' : '#fff6e0'
+    const col = e.fly.pitching
+      ? '#ff4424'
+      : e.fly.sweet
+        ? '#ffcf3f'
+        : e.fly.by === 'charge'
+          ? '#5ef0ff'
+          : '#fff6e0'
     const h = y - 26
     for (const j of [-1, 0, 1]) {
       const span = length * (j === 0 ? 1 : 0.67)
@@ -894,6 +900,17 @@ function drawEnemy(w, e) {
   }
   const flash = e.flash > 0 && w.frames - (e.flashF ?? -9) < 2 ? 0.7 : 0
   const o = { flip: e.dir < 0 !== !!e.flip, scale: sc, flash, flashColor: e.flashC || '#ffffff' }
+  if (e.st === 'act' && e.kind === 'spin') {
+    o.flip = !!(Math.floor(e.t * 18) % 2)
+    o.squash = 1 + 0.055 * Math.sin(e.t * 33)
+    g.oval(x, y - 15, 29, 6, '#dea551')
+    g.oval(x, y - 12, 24, 5, '#ffe2a1')
+  } else if (e.st === 'rec' && e.kind === 'spin') {
+    for (let i = 0; i < 3; i++) {
+      const a = w.time * 7 + (Math.PI * 2 * i) / 3
+      g.star(x + Math.sin(a) * 13, y - 50 + Math.cos(a) * 3, 3, 1, 4, a, '#ffde54')
+    }
+  }
   if (e.landT > 0) o.squash = 0.86
   // stepping out of the dark at the back of the floor
   if (e.door > 0) {
@@ -1176,10 +1193,28 @@ function drawGroundHazards(w) {
           g.oval(h.x, h.y, h.r + 1, markDepth(h) + 1, color)
           g.line(h.x - 5, h.y, h.x + 5, h.y, color)
           g.line(h.x, h.y - 3, h.x, h.y + 3, color)
-        } else if (h.attack === 'drum') dangerSpot(w, h.x, h.y, h.r, markDepth(h), h.t / h.life)
+        } else if (h.attack === 'drum' || h.attack === 'broth' || h.attack === 'case')
+          dangerSpot(w, h.x, h.y, h.r, markDepth(h), h.t / h.life)
         else if (h.attack === 'prayer')
           g.oval(h.x, h.y, (h.r * h.t) / h.life, (markDepth(h) * h.t) / h.life, '#61ebba')
         break
+      case 'soup': {
+        const f = clamp((h.life - h.t) / 0.26, 0, 1)
+        const c = h.friendly ? '#63ffce' : '#ff6740'
+        g.alpha(0.86 * f)
+        g.ellipse(h.x, h.y, h.r, markDepth(h), '#6e1630')
+        g.ellipse(h.x, h.y - 1, h.r - 4, markDepth(h) - 2, h.friendly ? '#09766f' : '#d4321c')
+        g.oval(h.x, h.y, h.r, markDepth(h), c)
+        for (let i = 0; i < 12; i++) {
+          const x = h.x + Math.cos(i * 1.67) * (h.r - 7) * (0.95 - (i % 3) * 0.27)
+          const y = h.y + Math.sin(i * 1.67) * (markDepth(h) - 6) * (0.95 - (i % 3) * 0.27)
+          const n = (h.t * 2 + i * 0.28) % 1
+          g.ellipse(x, y, 3 + n, 1.5, c)
+          g.ellipse(x, y - 17 * n, 2 - n, 2 - n, h.friendly ? '#b5fffc' : '#ffda80')
+        }
+        g.alpha(1)
+        break
+      }
       case 'reach':
       case 'slam': {
         if (h.fired) {
@@ -1594,6 +1629,21 @@ function drawShot(s) {
       for (const r of [-1, 1])
         for (let j = -1; j <= 1; j++)
           g.line(x + r * (2 + Math.abs(j)), y + j * 3, x + r * (4 + Math.abs(j)), y + j * 3 - 1, '#ed3050')
+      return
+    }
+    case 'knife': {
+      const a = w.time * 19
+      const col = s.owner === 'p' ? '#6ffcff' : '#ff813a'
+      for (let j = -4; j <= 4; j++) {
+        const t = a + j * 0.37
+        const X = x + Math.cos(t) * 9,
+          Y = y + Math.sin(t) * 9
+        g.line(x + Math.cos(t - 0.4) * 9, y + Math.sin(t - 0.4) * 9, X, Y, INK, 6)
+        g.line(x + Math.cos(t - 0.4) * 9, y + Math.sin(t - 0.4) * 9, X, Y, col, 4)
+        g.line(x + Math.cos(t - 0.4) * 7, y + Math.sin(t - 0.4) * 7, X, Y, '#fffdea', 2)
+      }
+      g.line(x - Math.cos(a) * 6, y - Math.sin(a) * 6, x + Math.cos(a) * 7, y + Math.sin(a) * 7, INK, 3)
+      g.ellipse(x, y, 2, 2, col)
       return
     }
     case 'arrow': {

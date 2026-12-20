@@ -1,4 +1,5 @@
 // The slugger. Frame counts are at 60 fps; attack speed scales them.
+import { batReturn } from './backstop.js'
 import { batDevice } from './devices.js'
 import { startFall } from './knockdown.js'
 import { clamp, approach, bodyW, VW } from '../core/util.js'
@@ -1105,7 +1106,13 @@ function strike(w, p, a) {
   const x0 = p.dir > 0 ? p.x - a.back : p.x - a.reach
   const x1 = p.dir > 0 ? p.x + a.reach : p.x + a.back
   for (const e of w.enemies) {
-    if (p.hitSet.has(e) || e.dead || e.ally) continue
+    if (p.hitSet.has(e) || e.ally) continue
+    if (e.fly?.pitching && e.st === 'air' && !a.otg && w.inBox(e, x0, x1, p.y, a.depth, 0, a.z1 ?? 66)) {
+      batReturn(w, p, e)
+      p.hitSet.add(e)
+      continue
+    }
+    if (e.dead) continue
     // swings pass over a body on the floor; only the pound and a charge reach it
     if (e.st === 'down' && !(a.otg && !e.otgN) && a.kind !== 'charge') continue
     if (a.otg && e.st !== 'down') continue

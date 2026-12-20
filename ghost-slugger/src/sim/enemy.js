@@ -1,6 +1,7 @@
 // Regular enemies: shared states plus one small brain per type.
 import { clamp, approach, VW, bodyW, bodyH } from '../core/util.js'
 import { ENEMIES, STAGE_SCALE, AFFIXES } from '../data/enemies.js'
+import { fieldCatch, fieldStep, returnHit } from './backstop.js'
 import { crewBrain, crewStart, crewAct } from './crew.js'
 import { bumper } from './devices.js'
 import { STREET_DAMAGE } from './damage.js'
@@ -426,20 +427,26 @@ function deadStep(w, e, dt) {
 }
 
 function airStep(w, e, dt) {
+  if (e.fly?.catcher && fieldStep(w, e)) return
   e.vz -= GRAV * dt
   e.z += e.vz * dt
   // a jump it chose keeps its running pose; only a body knocked up flails
   e.frame = e.hop ? (e.def.hit?.[0] ?? e.def.sprite[1]) : e.def.hit[2]
-  // a flying body is a weapon
-  if (e.fly && Math.abs(e.vx) > 120) {
+  // Only the first flight is a friendly weapon. A caught ghost
+  // threatens the batter until she returns it or it touches down.
+  if (e.fly?.pitching) returnHit(w, e)
+  if (e.fly && !e.fly.pitching && Math.abs(e.vx) > 120) {
     for (const o of w.enemies) {
       if (o === e || o.dead || o.ally || e.fly.hits.has(o) || o.st === 'enter') continue
       if (
         Math.abs(o.x - e.x) < bodyW(o) + bodyW(e) * 0.7 &&
         Math.abs(o.y - e.y) < 12 &&
         Math.abs(e.z - (o.z || 0)) < bodyH(o)
-      )
+      ) {
+        if (o.def.ai === 'catcher' && fieldCatch(w, o, e, startTell)) return
         procs.flyHit(w, e, o)
+        if (!e.fly) break
+      }
     }
   }
   if (e.z <= 0) {

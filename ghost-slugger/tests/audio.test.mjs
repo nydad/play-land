@@ -4,7 +4,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { Chip, SFX, VOICES } from '../src/core/audio.js'
+import { Chip, SFX, VOICES, freq } from '../src/core/audio.js'
+import { TRACKS } from '../src/data/music.js'
+import { STAGES } from '../src/data/stages.js'
 import { Run } from '../src/sim/run.js'
 import { World } from '../src/sim/world.js'
 import { spawnEnemy } from '../src/sim/enemy.js'
@@ -371,4 +373,38 @@ test('MID BOSS has its own entrance; a BOUNTY keeps the alarm', () => {
     w.sounds.map((s) => s[0]).filter((n) => n === 'midboss' || n === 'warn'),
     ['warn']
   )
+})
+
+test('all six streets have a 64 bar loop and an individual 32 bar boss score', () => {
+  const { c, ac } = chip()
+  const voices = new Set()
+  for (const [i, st] of STAGES.entries()) {
+    for (const [name, bars] of [
+      [st.music, 64],
+      ['showdown' + i, 32],
+    ]) {
+      const track = TRACKS[name]
+      voices.add(track.ch.lead)
+      assert.match(track.ch.drum, /^[khsoct. ]+$/)
+      for (const voice of ['lead', 'harm', 'bass']) {
+        for (const tok of track.ch[voice].split(/\s+/)) {
+          const [note] = tok.split(':')
+          if (note !== 'r') assert.ok(freq(note) > 20 && freq(note) < 2000, name + ' ' + tok)
+        }
+      }
+      c.play(name)
+      const lines = c.track.c.compiled
+      for (const [voice, line] of Object.entries(lines)) {
+        assert.equal(line.total ?? line.length, 16 * bars, name + ' ' + voice)
+      }
+      const step = c.track.dt
+      for (let j = 0; j < bars * 16; j++) c.playStep(c.track, j, j * step)
+      assert.ok(
+        ac.nodes.every((n) => Object.values(n).every((p) => !(p instanceof Param && p.bad))),
+        name
+      )
+      ac.nodes.length = 0
+    }
+  }
+  assert.equal(voices.size, 12)
 })

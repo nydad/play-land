@@ -56,7 +56,11 @@ images.push(...DYE)
 // hard pixel grid with a small palette, so they sit with the sprites. kx_<name> ships in place of
 // <name> wherever one exists. false ships the painted originals (they stay in assets/gen).
 const KEYART = true
-const kx = (name) => KEYART && fsSync.existsSync(`assets/gen/kx_${name}.png`)
+// The 480 px title painting already has a pixel grid. A second colour
+// pass closes the spirit's jaw and erases the small teeth at this size.
+// Keep the highlights on both hands in Taejin's new finishing swing.
+const nativeKey = new Set(['poster', 'story_jin', 'story_jin_jk'])
+const kx = (name) => KEYART && !nativeKey.has(name) && fsSync.existsSync(`assets/gen/kx_${name}.png`)
 // the story stills are baked by scripts/story.mjs from assets/legacy; bake them if they are missing
 try {
   await Promise.all([...STORY_ATTRACT, ...STORY_LATE].map((n) => fs.access(`assets/gen/${n}.png`)))
@@ -148,7 +152,7 @@ for (const name of images) {
   let ext = 'png'
   if (plates.has(name)) {
     buf = await sharp(buf)
-      .webp(px ? { lossless: true, effort: 6 } : { quality: 85, effort: 6 })
+      .webp(px || nativeKey.has(name) ? { lossless: true, effort: 6 } : { quality: 85, effort: 6 })
       .toBuffer()
     ext = 'webp'
   }

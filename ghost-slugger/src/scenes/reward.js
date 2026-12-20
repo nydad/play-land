@@ -4,6 +4,7 @@ import { W, H, pad, commas, fmtTime } from '../core/util.js'
 import { btn, duoPreview, drawCard, hitRect, hints, panel, title as heading, C } from '../view/ui.js'
 import { SCHOOLS } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
+import { panorama } from '../view/streetscape.js'
 import * as flow from './flow.js'
 import { stageClearTally, bossHeal, bossFeats } from '../sim/arcade.js'
 import { featById } from '../data/feats.js'
@@ -245,7 +246,7 @@ export class StageClear {
   draw(game) {
     const run = this.run
     const st = STAGES[run.stage]
-    g.plate(st.bossPlate)
+    if (!run.arcade || !panorama(run.stage, true)) g.plate(st.bossPlate)
     g.alpha(0.7)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)

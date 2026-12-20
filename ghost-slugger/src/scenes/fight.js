@@ -60,7 +60,7 @@ export class Fight {
     game.suspend(this.run, { s: 'street', snapshot: captureStreet(w) })
   }
   track() {
-    if (this.w.belt && this.w.arena) return this.run.stage === 5 ? 'final' : 'boss'
+    if (this.w.belt && this.w.arena) return 'showdown' + this.run.stage
     if (this.boss) return this.splash >= this.splashEnd ? (this.run.stage === 5 ? 'final' : 'boss') : null
     if (this.node.kind === 'bonus') return 'title'
     return STAGES[this.run.stage].music

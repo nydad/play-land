@@ -285,7 +285,10 @@ export function batDevice(w, p, x0, x1, a) {
     d.vx = 331
     d.go = d.t
     d.hits.clear()
-    w.drop(clamp(d.x - 26, w.left, w.right), d.y, d.n === 1 ? 'rice' : 'coins')
+    const x = clamp(d.x - 26, w.left, w.right)
+    if (d.n === 1)
+      w.drop(x, d.y, 'rice', 10) // bamboo steamer of mandu
+    else if (d.n <= 3) w.drop(x, d.y, 'coins')
     w.sfx('heavy')
     w.run.count('carts')
   } else if (d.kind === 'pinball' && d.ball) {
@@ -315,7 +318,9 @@ export function batDevice(w, p, x0, x1, a) {
   } else return
   impact(w, v, '#aafffb')
   p.hitSet.add(v)
-  w.score(120, true)
+  // Keeping one foe alive must not buy endless credits from the scenery.
+  d.batted = (d.batted || 0) + 1
+  if (d.batted <= 3) w.score(120, true)
 }
 
 const steps = { cart, pinball, steam, lotus, crane, idol }

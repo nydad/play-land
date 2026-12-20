@@ -7,7 +7,7 @@ import { guardUp } from './marks.js'
 import { saddleHit } from './haetae.js'
 import { spreadCrowd } from './crew.js'
 import { impactDamage } from './damage.js'
-import { makePlayer, updatePlayer } from './player.js'
+import { makePlayer, updatePlayer, sweetAtRelease } from './player.js'
 import { spawnEnemy, updateEnemy, bigBounds } from './enemy.js'
 import { updateShots, updateHazards } from './shots.js'
 import * as procs from './procs.js'
@@ -1130,6 +1130,23 @@ export class World {
     // Nine simulation frames of impact protection. Hit stop doesn't eat
     // this grace period. A second deliberate combo beat still connects.
     if (this.belt && this.time < this.hitGuardUntil) return 'block'
+    // Danbi braces behind the bat. The white flash is a real guard
+    // window. On a perfect release it lasts until the swing connects.
+    const charging = p.st === 'charge' || (p.st === 'atk' && p.atk?.kind === 'charge')
+    const braced = this.belt && p.armor && charging
+    if (
+      braced &&
+      (p.st === 'charge'
+        ? sweetAtRelease(p, this.b)
+        : p.sweet && p.t * this.b.atkSpeed * 60 < p.atk.start + p.atk.active)
+    ) {
+      this.addFx({ type: 'ring', x: p.x, y: p.y, z: 32, r: 29, life: 0.23, color: '#81fdff' })
+      this.pop(p.x, p.y - 76, 'GUARD', '#9bfcff')
+      this.sfx('clank')
+      this.hitGuardUntil = this.time + 0.1
+      this.run.count('tigerGuard')
+      return 'block'
+    }
     if (this.b.has.has('guardian') && o.shot && p.guardianCd <= 0) {
       p.guardianCd = 3
       this.addFx({ type: 'ring', x: p.x, y: p.y, z: 34, life: 0.3, color: '#5ef0ff', r: 18 })
@@ -1151,7 +1168,8 @@ export class World {
       this.target = src
       this.targetT = this.time
     }
-    const scaled = impactDamage(this, dmg, src, o)
+    let scaled = impactDamage(this, dmg, src, o)
+    if (braced && !o.down) scaled = Math.max(1, Math.round(scaled * 0.5))
     this.lastHurtFrame = this.frames
     const lost = Math.min(p.hp, scaled)
     p.hp -= scaled
@@ -1199,7 +1217,6 @@ export class World {
     }
     // DANBI: a CHARGE and its swing take the hit and keep coming; knockdowns and a third hit in a
     // row still put her down
-    const charging = p.st === 'charge' || (p.st === 'atk' && p.atk?.kind === 'charge')
     if (p.armor && charging && !o.down && p.poise < 3) {
       this.addFx({ type: 'ring', x: p.x, y: p.y, z: 34, life: 0.25, color: '#ffb54a', r: 18 })
       this.pop(p.x, p.y - 84, 'ARMOR', '#ffb54a')
@@ -1260,7 +1277,7 @@ export class World {
     }
   }
   // ---------- pickups ----------
-  drop(x, y, kind) {
+  drop(x, y, kind, meal = serve(this, kind)) {
     this.pickups.push({
       x,
       y,
@@ -1269,7 +1286,7 @@ export class World {
       vx: this.fxr.range(-50, 50),
       kind,
       t: 0,
-      meal: serve(this, kind),
+      meal,
       value: kind === 'coins' ? this.rng.int(6, 12) : 0,
     })
   }

@@ -1,5 +1,6 @@
 // A district is ONE World. Everything, including a thrown body or a lit fuse,
 // keeps its world co-ordinates while the camera rolls into the following pack.
+import { spill } from './crew.js'
 import { dismount, updateMounts } from './haetae.js'
 import { World, LEFT } from './world.js'
 import { VW, Rng, clamp } from '../core/util.js'
@@ -12,8 +13,9 @@ import { startEvent, waveEvent, finishEvent, looseChange, streetEventStep } from
 import { fieldItem, selectLoot } from './street-loot.js'
 
 const DIST = { pursuit: 790, ride: 1020, raid: 460, hold: 495, duel: 560, mid: 585 }
-const RANGED = new Set(['gungsu', 'dokbi', 'jeoseung', 'blossom', 'razorfan', 'stoker', 'mudang'])
+const RANGED = new Set(['mackerel', 'gungsu', 'dokbi', 'jeoseung', 'blossom', 'razorfan', 'stoker', 'mudang'])
 const ROOF = new Set([
+  'satgat',
   'gaeguri',
   'tokenimp',
   'geomi',
@@ -405,6 +407,7 @@ export class StreetWorld extends World {
       this.pop(e.x, e.y - 61, 'PARRY', '#ffd45a')
       return true
     }
+    const tipPot = e.st === 'tell' && e.kind === 'broth' && !info.proc
     const disarm = e.st === 'tell' && e.kind === 'case' && !e.unpacked && !info.proc
     if (counter)
       info = { ...info, counter: true, crit: true, breaks: true, hs: 8, launch: info.launch || [220, 185] }
@@ -413,6 +416,7 @@ export class StreetWorld extends World {
     }
     const landed = super.hit(e, info)
     if (!landed) return false
+    if (tipPot && (e.dead || e.st !== 'tell')) spill(this, e, true)
     looseChange(this, e, info)
     if (disarm && e.st !== 'tell') {
       e.unpacked = true
@@ -448,8 +452,8 @@ export class StreetWorld extends World {
     super.kill(e, info)
     if (b.loot && (e.bounty || (!this.room.leader && b.count >= 8))) this.fieldDrop(e.x, e.y)
   }
-  drop(x, y, kind) {
-    super.drop(x, y, kind)
+  drop(x, y, kind, meal) {
+    super.drop(x, y, kind, meal)
     if (kind === 'coins') return
     // Toss a prize clear of the defeated body. The second prize fans
     // in the opposite direction. Collection stays possible on the run.

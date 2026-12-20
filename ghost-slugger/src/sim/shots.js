@@ -34,6 +34,17 @@ export function updateShots(w, edt, dt) {
         }
       }
     }
+    if (s.kind === 'knife' && s.owner === 'e') {
+      if (!s.curved && (s.x - s.turn) * s.vx >= 0) {
+        s.curved = true
+        s.vx *= -1.17
+        w.sfx('cut', { n: 1 })
+      }
+      if (s.curved && (s.x - s.from.x) * s.vx >= 0) {
+        s.gone = true
+        continue
+      }
+    }
     if (s.grav) s.vz -= s.grav * step
     s.x += s.vx * step
     s.y += s.vy * step
@@ -163,6 +174,28 @@ export function updateHazards(w, dt) {
       continue
     }
     switch (h.kind) {
+      case 'soup': {
+        if (h.friendly) {
+          for (const e of w.enemies) {
+            if (h.hits.has(e) || e === h.from || !w.targetable(e) || e.z >= 17 || !inMark(h, e)) continue
+            h.hits.add(e)
+            w.hit(e, {
+              kind: 'fly',
+              dmg: 33,
+              proc: true,
+              juice: true,
+              breaks: true,
+              combo: true,
+              dir: Math.sign(e.x - h.x) || 1,
+              launch: [116, 215],
+            })
+          }
+        } else if (!h.hit && p.z < 17 && inMark(h, p)) {
+          h.hit = !!w.hurt(h.dmg, h.from, { dir: Math.sign(p.x - h.x) || h.from.dir, kb: 108 })
+          if (h.hit) h.life = Math.min(h.life, h.t + 0.18)
+        }
+        break
+      }
       case 'flame':
       case 'twister': {
         if (h.vx) h.x += h.vx * dt

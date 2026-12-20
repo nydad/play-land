@@ -299,3 +299,205 @@ export const TRACKS = {
     },
   },
 }
+
+// Eight-bar phrases. A trailing + in a bass chart marks a major third.
+// The three new district tunes and the answering sections have their own
+// rhythm sections. Keep the two melodic voices out of the low drum range.
+const grooves = {
+  market: 'k..hs..hk.k.s.h.',
+  neon: 'k.hks.hok..hs.hh',
+  train: 'k.hhs.hhk.hhs.hk',
+  lotus: 'k..h..t.s..h..t.',
+  steel: 'k.hs..k.k.h.s.tk',
+  keep: 'k.t.k.s.tk..s.tt',
+}
+function phrase(style, chart, lead) {
+  const harm = [],
+    bass = []
+  for (const chord of chart.split(' ')) {
+    const r = chord.replace('+', ''),
+      major = chord.endsWith('+')
+    const third = major ? 4 : 3,
+      low = up(r, 7),
+      oct = up(r, 12)
+    const a = up(r, 24 + third),
+      b = up(r, 31),
+      c = up(r, 24)
+    switch (style) {
+      case 'neon':
+        bass.push(`${r}:2 r:1 ${oct}:1 r:1 ${low}:1 ${r}:2 r:2 ${oct}:2 ${low}:1 r:1 ${oct}:2`)
+        harm.push(`r:3 ${a} r:2 ${b}:2 r:2 ${a} r:2 ${c}:2 r`)
+        break
+      case 'lotus':
+        bass.push(`${r}:5 r ${low}:5 r ${oct}:3 r`)
+        harm.push(`r:2 ${c} ${b}:3 r:2 ${a} ${b}:3 ${c}:2 r:2`)
+        break
+      case 'keep':
+        bass.push(`${r}:3 r ${r}:2 ${oct}:2 ${r}:3 r ${low}:2 ${oct}:2`)
+        harm.push(`${c}:6 ${a}:2 ${b}:6 r:2`)
+        break
+      case 'train':
+        bass.push(gallop(r))
+        harm.push(`${a}:6 ${b}:2 ${c}:8`)
+        break
+      case 'steel':
+        bass.push(`${r}:2 ${r} r ${oct}:4 ${r}:2 ${low}:2 ${r}:2 r:2`)
+        harm.push(`${c}:2 r:2 ${a}:3 r ${b}:2 r:2 ${a}:3 r`)
+        break
+      default:
+        bass.push(heavy(r, third))
+        harm.push(stab(a, b))
+    }
+  }
+  return { lead, harm, bass, drum: grooves[style].repeat(7) + grooves[style].slice(0, 8) + 's.hst.tc' }
+}
+const neon = phrase('neon', 'F#2 D2+ E2+ C#2+ F#2 A1+ B1 C#2+', [
+  'F#4:2 r C#5 E5:3 r F#5:2 E5 C#5 r:2 A4:2',
+  'D5:3 A4 F#4:2 A4:2 r D5 E5:2 F#5:2 r:2',
+  'E5:3 B4 r:2 G#4:2 B4:2 C#5:2 E5:3 r',
+  'F5:2 G#5 F5 r C#5:3 r:4 C#4:2 F4:2',
+  'F#4:2 r C#5 E5:3 r A5:2 G#5 F#5 r:2 E5:2',
+  'C#5:3 B4 A4:2 E5:2 r A4 C#5:2 E5:2 r:2',
+  'D5:3 C#5 r:2 B4:2 F#4:2 A4:2 B4:3 r',
+  'C#5:2 D5 C#5 r G#4:3 F4:4 r:4',
+])
+const lotus = phrase('lotus', 'A1 A1 G1+ E2 A1 C2+ D2 E2+', [
+  'A4:5 C5 D5:4 E5:2 A5:3 G5',
+  'E5:6 D5:2 C5:2 D5:2 A4:4',
+  'G4:3 A4:2 C5 D5:6 G5:4',
+  'E5:10 r:4 D5 E5',
+  'A5:5 G5 E5:4 D5:2 E5:3 G5',
+  'C6:6 G5:2 E5:2 D5:2 C5:4',
+  'D5:3 E5:2 G5 A5:6 E5:4',
+  'G#4:4 B4:2 E5:6 r:4',
+])
+const keep = phrase('keep', 'G1 G1 D#2+ D2+ G1 F2+ D#2+ D2+', [
+  'G4:3 G4 D5:2 A#4:2 G4:4 r:2 D4:2',
+  'G4:3 A#4 D5:2 G5:2 F5:4 D5:4',
+  'D#5:6 A#4:2 G4:2 A#4:2 C5:4',
+  'D5:4 A4:4 F#4:6 r:2',
+  'G4:3 G4 D5:2 A#4:2 G4:2 A#4:2 D5:4',
+  'C5:3 D5 F5:2 A5:2 G5:4 F5:4',
+  'D#5:6 G5:2 F5:2 D#5:2 A#4:4',
+  'A4:4 D5:2 C5:2 A4:2 F#4:2 D4:4',
+])
+// Second themes, in order from Euljiro to Inwangsan.
+const answers = [
+  phrase('market', 'G1 A1+ D2 F2+ G1 A#1+ A1+ A1+', [
+    'A#4:3 A4 G4:2 D5:4 A#4:4 G4:2',
+    'E5:3 C#5 A4:2 E5:4 G5:4 E5:2',
+    'F5:6 D5:2 A4:2 D5:2 E5:2 F5:2',
+    'C5:4 A4:2 G4:2 F4:4 r:4',
+    'G4:3 A#4 D5:2 G5:4 F5:4 D5:2',
+    'F5:3 A#5 A5:2 F5:4 D5:4 F5:2',
+    'E5:4 A4:2 C#5:2 E5:2 A5:2 G5:4',
+    'E5:8 C#5:4 r:4',
+  ]),
+  phrase('neon', 'D2+ E2+ A1+ F#2 D2+ E2+ B1 C#2+', [
+    'r:3 F#5:3 E5:2 D5:3 A4:3 F#4:2',
+    'r:3 G#5:3 F#5:2 E5:3 B4:3 G#4:2',
+    'A4:4 E5:2 r C#5:3 B4:4 A4:2',
+    'F#4:4 r:2 C#4:2 F#4:2 A4:2 C#5:4',
+    'D5:2 r F#5:3 A5:2 D6:3 A5:3 F#5:2',
+    'E5:2 r G#5:3 B5:2 E6:3 B5:3 G#5:2',
+    'F#5:4 B4:2 r D5:3 C#5:4 B4:2',
+    'G#4:2 r F4:2 r C#4:6 r:4',
+  ]),
+  phrase('train', 'A1 G1+ C2+ B1+ A1 G1+ F#2 B1+', [
+    'E4:2 A4:2 E5:8 C5:4',
+    'D4:2 G4:2 D5:8 B4:4',
+    'C5:4 E5:2 D5:2 C5:2 B4:2 G4:4',
+    'B4:2 D#5:2 F#5:4 B5:4 r:4',
+    'C5:2 B4:2 A4:2 E5:2 A5:4 E5:4',
+    'B4:2 A4:2 G4:2 D5:2 G5:4 D5:4',
+    'A4:2 C#5:2 E5:4 C#5:2 A4:2 F#4:4',
+    'B4:6 D#5:2 F#5:6 r:2',
+  ]),
+  phrase('lotus', 'D2 G1+ C2+ A1 D2 G1+ E2 E2+', [
+    'r:3 D4:2 A4 D5:6 F5:4',
+    'G5:5 F5 D5:4 C5:2 B4:4',
+    'r:3 C4:2 G4 C5:6 E5:4',
+    'D5:5 E5 C5:6 A4:4',
+    'r:3 D5:2 F5 A5:6 C6:4',
+    'B5:5 D5 G5:4 E5:2 D5:4',
+    'E5:6 B4:6 G4:4',
+    'E4:4 B4:2 G#4:6 r:4',
+  ]),
+  phrase('steel', 'F1 C2 G#1+ A#1+ F1 G#1+ D2 G1+', [
+    'C5:2 G#4:2 F4:4 F4:2 G#4:4 C5:2',
+    'G4:2 D#4:2 C4:4 C5:2 D#5:4 G5:2',
+    'G#5:4 D#5:4 C5:6 A#4:2',
+    'D5:2 C5:2 A#4:2 F4:2 D4:6 r:2',
+    'C5:2 G#4:2 F4:4 F5:2 G#5:4 F5:2',
+    'D#5:2 C5:2 G#4:4 C5:2 D#5:4 G#5:2',
+    'A5:4 F5:4 D5:4 A4:4',
+    'B4:2 C5:2 D5:2 B4:2 G4:4 r:4',
+  ]),
+  phrase('keep', 'C2 D2+ D#2+ G1 C2 F2+ D2+ D2+', [
+    'D#5:4 G5:6 F5:2 D#5:4',
+    'D5:4 A4:6 F#4:2 D4:4',
+    'D#4:2 G4:2 A#4:4 D#5:4 D5:4',
+    'A#4:4 A4:4 G4:6 r:2',
+    'G4:4 C5:2 D#5:4 G5:2 A#5:4',
+    'A5:4 F5:2 C5:4 A4:2 C5:4',
+    'D5:2 D5:2 F#5:2 D5:2 A5:6 C6:2',
+    'A5:4 F#5:4 D5:4 r:4',
+  ]),
+]
+
+// Each passage lasts eight bars. Leave space for the bat and the room
+// during the bass solo and move the melody down for the drum break.
+function tune(line, steps) {
+  const src = Array.isArray(line) ? line.join(' ') : line
+  return src.replace(/[A-G]#?-?\d/g, (note) => up(note, steps))
+}
+const silence = 'r:128'
+function parts(...sections) {
+  const score = {}
+  for (const ch of ['lead', 'harm', 'bass', 'drum'])
+    score[ch] = sections
+      .map((section) => (Array.isArray(section[ch]) ? section[ch].join(' ') : section[ch]))
+      .join(' ')
+  return score
+}
+const districts = [
+  ['act1', TRACKS.act1, 5],
+  ['neon', { ch: neon, bpm: 142, inst: { lead: 0.125, harm: 0.25, gate: 0.72 } }, -3],
+  ['act2', TRACKS.act2, -5],
+  ['lotus', { ch: lotus, bpm: 124, inst: { lead: 0.5, harm: 0.25, pluck: true } }, 0],
+  ['act3', TRACKS.act3, 3],
+  ['keep', { ch: keep, bpm: 136, inst: { lead: 0.25, harm: 0.5 } }, -5],
+]
+for (const [i, [id, theme, key]] of districts.entries()) {
+  const a = theme.ch,
+    b = answers[i]
+  const pulse = { ...a, lead: silence, harm: tune(a.lead, -12), drum: a.drum.replace(/[oh]/g, '.') }
+  const breakbeat = { ...b, lead: tune(b.lead, -12), harm: silence, drum: b.drum.replace(/s/g, 't') }
+  const solo = { ...b, lead: silence, harm: b.harm, drum: a.drum }
+  const returnA = { ...a, lead: tune(a.lead, -12), harm: tune(a.harm, 12), drum: b.drum }
+  const lastB = { ...b, drum: a.drum, harm: tune(b.lead, -12) }
+  const coda = {
+    ...pulse,
+    harm: a.harm,
+    lead: tune(a.lead, -12),
+    drum: b.drum.replace(/h/g, '.').slice(0, 120) + 't.ts.ss.',
+  }
+  TRACKS[id] = { ...theme, ch: parts(a, b, pulse, breakbeat, returnA, solo, lastB, coda) }
+  // Call and response: the boss interrupts a phrase from its own district
+  // with the common challenge motif transposed into that district's key.
+  const boss = i === 5 ? TRACKS.final : TRACKS.boss
+  const trouble = {
+    lead: tune(boss.ch.lead, key > 0 ? key - 12 : key),
+    harm: tune(boss.ch.harm, key),
+    bass: tune(boss.ch.bass, key),
+    drum: boss.ch.drum,
+  }
+  const answer = { ...b, drum: boss.ch.drum }
+  const counter = { ...a, drum: boss.ch.drum, lead: tune(a.lead, -12) }
+  const finish = { ...trouble, lead: tune(trouble.lead, key > 0 ? 12 : -12), drum: a.drum }
+  TRACKS['showdown' + i] = {
+    bpm: [162, 174, 178, 150, 169, 176][i],
+    inst: { ...theme.inst, lead: boss.inst.lead },
+    ch: parts(answer, trouble, counter, finish),
+  }
+}

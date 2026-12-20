@@ -209,6 +209,24 @@ const regions = (img, x0, y0, x1, y1, cut = 60) => {
 // Rows are measured separately because the end poses need more room than a guard stance.
 const grid = (ys, xs) => [ys.slice(0, -1), ys.slice(1), xs.map((row) => [0, ...row])]
 const cells = {
+  hawkers: grid(
+    [0, 310, 634, 933, 1254],
+    [
+      [303, 621, 902],
+      [306, 613, 901],
+      [300, 607, 909],
+      [308, 603, 922],
+    ]
+  ),
+  hawkers_hit: grid(
+    [0, 313, 627, 931, 1254],
+    [
+      [291, 613, 953],
+      [286, 613, 947],
+      [288, 607, 945],
+      [285, 611, 951],
+    ]
+  ),
   locals: grid(
     [0, 305, 634, 915, 1254],
     [
@@ -586,6 +604,8 @@ const sheets = [
       ['vanguard', 3, 0.96],
     ],
   },
+  { name: 'hawkers', rows: [59, 63, 49, 70] },
+  { name: 'hawkers_hit', rows: [59, 63, 49, 70] },
   { name: 'locals', rows: [56, 66, 50, 68] },
   { name: 'locals_hit', rows: [56, 66, 50, 68] },
   { name: 'legion', rows: [78, 75, 78, 48] },

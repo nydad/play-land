@@ -6,6 +6,10 @@
 // slot cuts the bosses from their sprites the same way.
 export const PORTRAIT_S = 24
 export const PORTRAITS = {
+  'hawkers:0': [50, 9],
+  'hawkers:4': [39, 12],
+  'hawkers:8': [32, 13],
+  'hawkers:12': [43, 10],
   'locals:0': [33, 15],
   'locals:4': [56, 8],
   'locals:8': [44, 5],

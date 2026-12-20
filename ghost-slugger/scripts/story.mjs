@@ -6,7 +6,6 @@
 // 1:1 cut of the sheet: nothing is ever blown up.
 import sharp from 'sharp'
 import fs from 'node:fs/promises'
-import { jinFrame, backlit } from './figure.mjs'
 
 const SRC = 'assets/legacy/'
 const OUT = process.env.STORY_OUT || 'assets/gen/'
@@ -24,37 +23,15 @@ const PANELS = [
   // the claw, the banners and the palace, cut just above Danbi's head (she starts at 0.6)
   ['story_king_solo', 'story2', 2, [0.06, 0, 0.94, 0.57], 480],
   ['story_homer', 'story2', 3, [0, 0, 1, 1], 480],
-  // Taejin's last home run: the moon breaking round the ball and the city under it, a tall 1:1
-  // column right of the bat's end and clear of Danbi and her tiger, with Taejin cast in front of
-  // the palace roofs at its foot after the swing, the streak rising out of the sparks behind his bat
-  ['story_jin', 'story2', 3, [0.726, 0, 0.274, 1], 0],
 ]
 
-// Figures cast into a cut (scripts/figure.mjs): Taejin's follow-through frame, backlit by the
-// sparks behind him (only where they are: an even gold rim down his whole left read as a cut-out's
-// halo) and his face turned into the city's glow. He is framed as Danbi's still frames her: as wide
-// as the column (the frame's own 245 px, scaled to 220), head just under the first frame's top
-// edge (the ending opens on rows 240-450 and tilts up) and cut below the knees by the column's foot,
-// so the shot opens on him and not on a small figure on a roof.
-const CAST = {
-  story_jin: async (still) => {
-    const fig = await jinFrame(1, 3, 258)
-    return backlit(still, 3, fig, 3, 246, {
-      warm: [0.9, 0.86, 1.0],
-      shade: [30, 18, 52],
-      shadeK: 0.45,
-      fill: [36, 18, 42],
-      fillSpan: 0.6,
-      fillK: 0.6,
-      skinKeep: 0.3,
-      rim: [255, 200, 120],
-      rimK: 1,
-      rimW: 3,
-      bgLo: 0.2,
-      bgHi: 0.5,
-    })
-  },
-}
+// Taejin's own portrait composition. The first frame of the ending sees
+// his hands on the bat, the last frame sees the breaking moon.
+await sharp('assets/taejin_finish.png')
+  .resize(226, 458, { kernel: 'lanczos3' })
+  .png({ palette: true, colors: 224, dither: 0.2, effort: 9 })
+  .toFile(OUT + 'story_jin.png')
+
 const INSET = 6 // source pixels: the sheets have a thin gutter line between panels
 
 // The image tool scribbled fake autographs on two of the balls. Before any resample the dark ink
@@ -339,20 +316,8 @@ for (const [name, sh, q, [fx, fy, fw, fh], outW] of PANELS) {
     height,
   })
   if (outW) img = img.resize(outW, Math.round((outW * height) / width), { kernel: 'lanczos3' })
-  if (CAST[name]) {
-    const { data, info } = await img.raw().toBuffer({ resolveWithObject: true })
-    const still = { w: info.width, h: info.height, d: data }
-    const foot = await CAST[name](still)
-    // the footprint, for keyart.mjs's dye layer (not shipped)
-    await sharp(Buffer.from(foot.map((v) => v * 255)), {
-      raw: { width: still.w, height: still.h, channels: 1 },
-    })
-      .png()
-      .toFile(OUT + name + '_fig.png')
-    img = sharp(still.d, { raw: { width: still.w, height: still.h, channels: 3 } })
-  }
   await img.png({ palette: true, colors: 200, dither: 0.4, effort: 9 }).toFile(OUT + name + '.png')
 }
-console.log('story', PANELS.length, 'panels')
+console.log('story', PANELS.length + 1, 'panels')
 // the pixel key art and the 2P colour layers are cut from these stills: bake them again
 await import('./keyart.mjs')

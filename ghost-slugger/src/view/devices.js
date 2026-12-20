@@ -52,7 +52,9 @@ function drawPinball(w, d, list) {
   if (!a) return
   glow(a.x, a.y, 10, 3, INK, 0.68)
   list.push([
-    a.y,
+    // The friendly ball moves through feet. Keep its outline visible
+    // even when the brawler in the next lane is in front of the shot.
+    a.y + 44,
     () => {
       for (let i = 3; i > 0; i--)
         sprite(3, a.x - a.vx * 0.034 * i, a.y - a.z + 7, { alpha: 0.42 / i, scale: 1 - i * 0.14 })
@@ -69,6 +71,7 @@ function drawSteam(w, d, list, spot) {
     if (f < -0.72) g.oval(d.x, d.y, d.r - 1, d.r * 0.42 - 1, GOLD)
   } else {
     const high = clamp(1.08 - 3 * Math.max(0, f - 0.25), 0.16, 1)
+    if (f < 0.25) g.oval(d.x, d.y, d.r, d.r * 0.42, '#faf9da')
     list.push([
       d.y - 2,
       () => {
@@ -110,6 +113,8 @@ function drawCrane(w, d, list, lane) {
   // Small links alternate between the wide side and thin edge.
   g.rect(cx - 2, cy - 48, 4, 48, INK)
   g.rect(cx - 1, cy - 48, 1, 48, '#a1907b')
+  g.line(cx, cy, x, y - z - 37, INK, 3)
+  g.line(cx, cy, x, y - z - 37, '#9b8c9d', 1)
   for (let j = 0; j <= 16; j++) {
     const f = j / 16
     const u = cx + (x - cx) * f,
@@ -120,7 +125,9 @@ function drawCrane(w, d, list, lane) {
   }
   sprite(11, cx, cy + 6)
   const start = cx - front * 76
-  if (!safe) lane(w, { x: start, dir: front, y, depth: 11, len: 152, fire: true }, active ? 0.75 : 0.15)
+  const warn = d.angle * d.speed < 0 && d.t >= d.next - 0.55 && z <= 40
+  if (!safe && (active || warn))
+    lane(w, { x: start, dir: front, y, depth: 11, len: 152, fire: true }, active ? 0.83 : 0.22)
   glow(x, y, 19, 7, INK, 0.72)
   g.oval(x, y, 18, 6, safe ? CYAN : active ? '#ff533d' : GOLD)
   list.push([

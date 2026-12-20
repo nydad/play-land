@@ -76,7 +76,7 @@ const HEADS = {
   'hero:7': [24, 6, 60, 32],
   'hero:8': [42, 0, 78, 24],
   'hero:9': [16, 10, 54, 36],
-  'hero:10': [22, 12, 48, 42],
+  'hero:10': [40, 22, 58, 40],
   'hero:11': [36, 2, 74, 34],
   'hero:12': [66, 0, 102, 26],
   'hero:13': [4, 0, 40, 22],
@@ -107,6 +107,14 @@ const HEADS = {
   'throws:6': [36, 20, 60, 46],
   'throws:7': [66, 0, 104, 36],
 }
+// Where the head's patch runs into a jacket patch (hero:10's jaw against the raised sleeve, the
+// hair streak against the hood): every band pixel in these boxes stays.
+const STAY = {
+  'hero:10': [[52, 26, 58, 36]],
+  'jin:11': [[46, 1, 56, 15]],
+  'jin:12': [[64, 1, 78, 14]],
+  'jin:15': [[31, 26, 40, 34]],
+}
 // A portrait's jacket: polygons in the 96px face's pixels (the 26px _hud copy is the same
 // picture, scaled). Traced off the band map so the backdrop, the neck creases and the face stay out.
 const KIT = {
@@ -121,7 +129,7 @@ const KIT = {
 }
 // what dye() may touch on a sprite frame (by key) or a picture (by name, w its width)
 export function dyeArea(name, w) {
-  if (HEADS[name]) return { head: HEADS[name] }
+  if (HEADS[name]) return { head: HEADS[name], stay: STAY[name] || [] }
   const kit = KIT[name.replace(/_hud$/, '')]
   if (kit) return { kit: kit.map((poly) => poly.map(([x, y]) => [(x * w) / 96, (y * w) / 96])) }
   return {}
@@ -226,10 +234,14 @@ export function dye(p, w, h, pal, area = {}) {
     }
     const cloth = new Uint8Array(size.length)
     for (let i = 0; i < n; i++) if (band[i] && size[lab[i]] < 8 && !keep[lab[i]] && near(i)) cloth[lab[i]] = 1
+    const stay = area.stay || []
     for (let i = 0; i < n; i++) {
       if (!band[i]) continue
-      const id = lab[i]
+      const id = lab[i],
+        x = i % w,
+        y = (i / w) | 0
       if (keep[id] || (size[id] < 8 && !cloth[id])) band[i] = 0
+      else if (stay.some((b) => x >= b[0] && x < b[2] && y >= b[1] && y < b[3])) band[i] = 0
     }
   }
   for (let i = 0; i < n; i++) {

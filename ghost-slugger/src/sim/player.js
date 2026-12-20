@@ -1272,7 +1272,16 @@ function updateSwing(w, p, dt) {
   if (Math.abs(cx) > 0.25) p.dir = Math.sign(cx)
   p.frame = 'T3'
   if (g.sup && Math.floor(p.t * 60) % 2 === 0)
-    w.addFx({ type: 'after', x: e.x, y: e.y, z: e.z, frame: e.frame, dir: e.dir, life: 0.16, color: '#5ef0ff' })
+    w.addFx({
+      type: 'after',
+      x: e.x,
+      y: e.y,
+      z: e.z,
+      frame: e.frame,
+      dir: e.dir,
+      life: 0.16,
+      color: '#5ef0ff',
+    })
   const half = Math.floor((ang / Math.PI) * 2)
   if (half !== g.half) {
     g.half = half
@@ -1447,7 +1456,16 @@ function updateWisp(w, p, dt) {
   }
   p.frame = 6
   p.vx = (d * WISP.dist) / WISP.cut
-  w.addFx({ type: 'after', x: p.x, y: p.y, z: 0, frame: p.sheet + ':6', dir: d, life: 0.24, color: '#5ef0ff' })
+  w.addFx({
+    type: 'after',
+    x: p.x,
+    y: p.y,
+    z: 0,
+    frame: p.sheet + ':6',
+    dir: d,
+    life: 0.24,
+    color: '#5ef0ff',
+  })
   procs.tigerStep(w, { t: p.t, x: p.x, y: p.y })
   for (const e of w.enemies) {
     if (!w.targetable(e) || k.hits.has(e)) continue

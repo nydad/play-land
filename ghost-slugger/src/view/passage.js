@@ -185,7 +185,7 @@ function freightCar(w, q, scroll) {
     align: 'center',
   })
 }
-function ripples(w) {
+export function ripples(w) {
   for (const a of [w.player, ...w.enemies]) {
     if (a.z > 2 || a.hidden || a.st === 'enter' || a.dead) continue
     const u = (w.time * 1.45 + Math.abs(a.x) * 0.013) % 1

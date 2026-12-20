@@ -55,6 +55,12 @@ function report(rows) {
         ['launches', 'chases', 'spikes', 'sweeps', 'comet', 'doublecut'].map((k) =>
           average((r) => r.tally[k] || 0)
         )
+      ) +
+      '\n  pivot / reentry / bank / hammer / great SP / echo hit / clinch / slam ' +
+      figures(
+        ['pivot', 'reentry', 'bank', 'hammer', 'greatSpells', 'echoHits', 'clutches', 'ssireum'].map((k) =>
+          average((r) => r.tally[k] || 0)
+        )
       )
   )
 }

@@ -35,12 +35,12 @@ const heaveHit = {
   pose: ['K0', 'K2', 'K3', 'B0'],
   start: 7,
   active: 6,
-  rec: 16,
-  reach: 43,
+  rec: 13,
+  reach: 45,
   back: 9,
   depth: 14,
-  dmg: 23,
-  hs: 10,
+  dmg: 25,
+  hs: 9,
   lunge: 118,
   launch: [156, 303],
   breaks: true,
@@ -114,7 +114,7 @@ export function ownSwing(p, id, a) {
   if (p.sheet === 'gangsoe')
     return {
       ...a,
-      reach: a.reach - 3,
+      reach: a.reach - 1,
       dmg: a.dmg + 1,
       kb: 36,
       stun: 0.44,
@@ -168,7 +168,7 @@ export function clinchTarget(w, p, a) {
   for (const e of p.hitSet) {
     if (!e.def || !w.targetable(e) || e.def.boss || e.bounty || e.st !== 'hurt' || e.z > 2) continue
     const dx = (e.x - p.x) * p.dir
-    if (dx < 0 || dx > bodyW(e) + 40 || Math.abs(e.y - p.y) > 13 || dx >= d) continue
+    if (dx < 0 || dx > bodyW(e) + 45 || Math.abs(e.y - p.y) > 15 || dx >= d) continue
     pick = e
     d = dx
   }
@@ -228,7 +228,7 @@ export function throwStep(w, p, g, dt) {
     kind: 'throw',
     spent: !!cost,
     dir: face,
-    dmg: twin ? 68 : cost ? 39 : 24,
+    dmg: twin ? 68 : cost ? 39 : 28,
     drop: !kite,
     breaks: true,
     launch: kite ? [440, 286] : [32, cost ? 328 : 255],
@@ -238,7 +238,7 @@ export function throwStep(w, p, g, dt) {
   })
   if (e.st === 'air')
     e.fly = { by: 'throw', hits: new Set([e]), power: twin ? 63 : cost ? 39 : 23, owner: 'p' }
-  const r = twin ? 122 : cost ? 84 : 47
+  const r = twin ? 122 : cost ? 84 : 56
   w.shake = Math.max(w.shake, cost ? 8 : 5)
   w.kick(face, 4, 9)
   w.sfx(kite ? 'janggu' : 'heft')
@@ -260,7 +260,7 @@ export function throwStep(w, p, g, dt) {
       spent: true,
       breaks: true,
       dir: kite ? face : sign,
-      dmg: twin ? 63 : cost ? 35 : 14,
+      dmg: twin ? 63 : cost ? 35 : 17,
       launch: kite ? [293, 256] : [141, 217],
       hs: 4,
       spark: color,

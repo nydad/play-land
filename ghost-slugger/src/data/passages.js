@@ -1,7 +1,6 @@
-// A district is one continuous pair of world axes. On a turn, x stops
-// advancing and the player's depth input walks a real length of road.
-// A passage spans several fights with a shared surface and mechanics.
-// y is positive down. Length is the distance between *camera* positions.
+// Long landmarks have their own surface, music and mechanics. The
+// lengths here are for pre-5.2 saves. Current streets use the two-axis
+// geometry in paths.js, with y increasing towards the foreground.
 const STEPS = [
   [
     [2, -1, '옹기 고개', 'jar', [264, 318]],

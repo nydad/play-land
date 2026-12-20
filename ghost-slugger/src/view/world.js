@@ -16,6 +16,7 @@ import { driveActor, focusRings, chargeStrip } from './drive.js'
 import { drawPlay, standard } from './breakthrough.js'
 import { drawActivity } from './procession.js'
 import { drawDevice } from './devices.js'
+import { drawDirection } from './corners.js'
 import { drawPassSign } from './passage.js'
 import { drawStreet } from './streetscape.js'
 import { drawPickup, floorGear } from './pickups.js'
@@ -169,6 +170,7 @@ export function drawWorld(w, o = {}) {
 
 // GO and a fat arrow on the right while the way on is open.
 function drawGo(w) {
+  if (w.belt?.winding) return drawDirection(w, meScreen(w, w.player))
   if (w.room.pass) return drawPassSign(w)
   // LAST CAR shows it for a moment when the train starts to roll (sim/mods.js)
   const roll = w.strip?.cue > 0

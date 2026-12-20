@@ -130,8 +130,8 @@ export const CHARACTERS = {
       drive: 'ram',
     },
     apply: (s) => {
-      s.speed -= 0.1
-      s.atkSpeed -= 0.09
+      s.speed -= 0.065
+      s.atkSpeed -= 0.055
       s.throwMul += 0.26
       s.poundMul += 0.14
       s.spiritGain -= 0.19

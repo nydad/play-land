@@ -5,6 +5,7 @@ import { Run } from '../src/sim/run.js'
 import { makeStreet, StreetWorld } from '../src/sim/street.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { ahead, depthEdge, eastEdge } from '../src/sim/path.js'
+import { crossings, directionCue, routeMap } from '../src/view/wayfinding.js'
 import { distance } from '../src/sim/passage.js'
 import { DT } from '../src/sim/world.js'
 
@@ -117,4 +118,77 @@ test('a 5.1 suspend halfway up the old stairs keeps its player, lane and exit un
   assert.equal(v.cam.x, r.at)
   assert.ok(!v.room.path)
   assert.ok(makeStreet(v.run)[2].path)
+})
+
+test('side streets have ordered openings, with one unbroken surface for a whole landmark', () => {
+  let major = 0,
+    minor = 0
+  for (let stage = 0; stage < 6; stage++) {
+    const w = field(stage, 0)
+    const joins = crossings(w)
+    assert.equal(joins, crossings(w))
+    let last = -1
+    for (const { start, end, spans, q } of joins) {
+      assert.ok(last <= start && start < end)
+      assert.ok(spans.length)
+      if (q) major++
+      else minor++
+      let edge = start
+      for (const [a, b] of spans) {
+        assert.ok(edge <= a && a + 150 <= b && b <= end)
+        edge = b
+      }
+      last = end
+    }
+  }
+  assert.deepEqual([major, minor], [12, 30])
+})
+
+test('touch and keyboard maps track both coordinates of all turns, including old stairs', () => {
+  for (const legacy of [true, false])
+    for (let stage = 0; stage < 6; stage++) {
+      const w = field(stage, 0, legacy)
+      for (const block of w.blocks) {
+        w.room = block
+        for (const t of [0, 0.36, 1]) {
+          w.cam.x = block.at + (block.end - block.at) * t
+          w.cam.y = block.y0 + (block.y1 - block.y0) * t
+          for (const span of [5, 10]) {
+            const { points, cur, marker, across } = routeMap(w, 230, span)
+            assert.equal(cur, distance(w))
+            assert.ok(points.includes(marker), block.name)
+            assert.equal(marker.x, across(w.cam.x))
+            assert.equal(points[0].x, 37)
+            assert.equal(points.at(-1).x, 426)
+            assert.ok(
+              points.every(
+                (v, i) => v.y >= 230 - span && v.y <= 230 + span && (!i || v.dist >= points[i - 1].dist)
+              )
+            )
+          }
+        }
+      }
+    }
+})
+
+test('the direction sign helps finish a turn without covering play with redundant GO prompts', () => {
+  const w = field(0, 2)
+  w.phaseT = 1
+  const p = w.player
+  p.inp = move(0, 0)
+  assert.deepEqual(directionCue(w), { open: true, x: 1, y: -1 })
+  p.inp = move(1, 0)
+  assert.deepEqual(directionCue(w), { open: true, x: 0, y: -1 })
+  p.inp = move(0, -1)
+  assert.deepEqual(directionCue(w), { open: true, x: 1, y: 0 })
+  p.inp = move(1, -1)
+  assert.equal(directionCue(w), null)
+  w.phase = 'fight'
+  p.inp = move(1, 0)
+  assert.deepEqual(directionCue(w), { open: false, x: 0, y: -1 })
+  p.inp = move(0, -1)
+  assert.equal(directionCue(w), null)
+  p.dying = true
+  w.phase = 'go'
+  assert.equal(directionCue(w), null)
 })

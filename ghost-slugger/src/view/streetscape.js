@@ -1,3 +1,5 @@
+import { drawCrossings } from './corners.js'
+import { STREET_Y } from '../sim/passage.js'
 import { drawTurn } from './passage.js'
 // Two independent strips run for the entire length of the district. A
 // horizon join or change in floor material has an absolute coordinate.
@@ -44,7 +46,7 @@ function layout(w) {
   const at = (x) => Math.round(x * ZOOM * PARALLAX)
   const end = at(w.blocks.at(-1).at)
   const spans = w.blocks
-    .filter((b) => !b.pass)
+    .filter((b) => w.belt.winding || !b.pass)
     .map((b) => ({
       ...district(w.stage, b.index, b.kind === 'boss'),
       at: b.at,
@@ -93,7 +95,15 @@ function drawFloor(w, floors, d) {
     for (let t = left; t < right;) {
       const src = (t - start) % tw,
         sw = Math.min(tw - src, right - t)
-      ctx.drawImage(im, src, sy, sw, 128, t, CURB, sw, H - CURB + 4)
+      if (w.belt.winding) {
+        const scroll = Math.round((w.cam.y - STREET_Y) * ZOOM)
+        for (let y = CURB; y < H + 8;) {
+          const v = (((y - CURB + scroll) % 128) + 128) % 128
+          const n = Math.min(128 - v, H + 8 - y)
+          ctx.drawImage(im, src, sy + v, sw, n, t, y, sw, n)
+          y += n
+        }
+      } else ctx.drawImage(im, src, sy, sw, 128, t, CURB, sw, H - CURB + 4)
       t += sw
     }
     if (i && start >= -7) {
@@ -297,7 +307,9 @@ function ambience(w, d) {
   }
 }
 export function drawStreet(w) {
-  drawTurn(w, sideStreet, SKY)
+  if (!w.belt.winding) return drawTurn(w, sideStreet, SKY)
+  sideStreet(w)
+  drawCrossings(w, CURB)
 }
 function sideStreet(w) {
   const d = Math.round(w.cam.x * ZOOM)

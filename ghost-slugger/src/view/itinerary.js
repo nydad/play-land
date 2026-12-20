@@ -1,6 +1,6 @@
 import * as g from '../core/gfx.js'
 import { W, clamp } from '../core/util.js'
-import { distance } from '../sim/passage.js'
+import { routeMap } from './wayfinding.js'
 
 const INK = '#0b0818',
   PALE = '#fff8d2',
@@ -32,43 +32,19 @@ export function markTurns(w, x, y, n, end) {
 // Pause shows the district in world coordinates, before it is
 // straightened into a single progress bar. Don't add a map screen.
 export function drawItinerary(w, touch) {
-  const end = w.blocks.at(-1),
-    cur = distance(w)
   const base = touch ? 237 : 204
   const hb = touch ? 33 : 49
   const top = base + (touch ? 22 : 31),
     span = touch ? 5 : 10
-  const across = (x) => Math.round(37 + (389 * x) / end.at)
-  const bends = w.blocks.filter((r) => r.pass && r.pass.first === r.index)
-  let lo = 0,
-    hi = 0,
-    h = 0
-  for (const { pass: q } of bends) {
-    h += q.dir
-    lo = Math.min(lo, h)
-    hi = Math.max(hi, h)
-  }
-  let x = across(0),
-    y = top - Math.round((lo + hi) * span * 0.5)
-  const begin = y
-  const paths = []
-  for (const r of bends) {
-    const q = r.pass
-    const bx = across(r.at),
-      ny = y + span * q.dir
-    paths.push([x, y, bx, y], [bx, y, bx, ny])
-    x = bx
-    y = ny
-  }
-  paths.push([x, y, across(end.at), y])
+  const { points, cur, marker, across } = routeMap(w, top, span)
+  const { x: atX, y: atY } = marker
+  const begin = points[0].y,
+    y = points.at(-1).y
   g.rect(8, base, W - 16, hb, 'rgba(9,6,25,.94)')
   g.rect(8, base, W - 16, 1, '#45395e')
-  const atX = across(w.cam.x)
-  let atY = begin
-  for (const r of bends) {
+  for (const r of w.blocks) {
     const q = r.pass
-    const f = clamp((cur - r.travel) / (w.blocks[q.last + 1].travel - r.travel), 0, 1)
-    atY += Math.round(q.dir * span * f)
+    if (!q || q.first !== r.index) continue
     const label = (q.dir < 0 ? '↑ ' : '↓ ') + q.title
     const font = touch ? 's' : 'm'
     const hw = g.measure(label, font) / 2 + 14
@@ -79,15 +55,17 @@ export function drawItinerary(w, touch) {
       align: 'center',
     })
   }
-  const leg = (a, b, c, d, col) => {
-    g.rect(a - 1, Math.min(b, d) - 1, 3 + c - a, Math.abs(d - b) + 3, col)
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i]
+    g.line(a.x - 1, a.y - 1, b.x - 1, b.y - 1, b.dist <= cur ? AQUA : MUTED, 3)
   }
-  for (const [a, b, c, d] of paths) {
-    leg(a, b, c, d, MUTED)
-    if (a > atX) continue
-    if (c < atX || (c === atX && a !== c)) leg(a, b, c, d, AQUA)
-    else if (a < c) leg(a, b, atX, b, AQUA)
-    else leg(a, b, c, atY, AQUA)
+  for (const r of w.blocks) {
+    if (!r.pass || r.index !== r.pass.first) continue
+    const here = points.find((p) => p.dist === r.travel)
+    if (!here) continue
+    g.rect(here.x - 2, here.y - 2, 5, 5, INK)
+    g.rect(here.x - 1, here.y - 1, 3, 3, GOLD)
   }
   g.rect(34, begin - 3, 7, 7, AQUA)
   g.rect(36, begin - 1, 3, 3, INK)

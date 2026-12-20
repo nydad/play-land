@@ -1076,6 +1076,11 @@ export class World {
       return 'block'
     }
     if (src?.def && !src.def.boss) dmg = Math.min(dmg, this.b.maxHp * GRUNT_CAP)
+    // the HUD's enemy slot (view/hud.js) also names whoever just hit her, as arcade HUDs did; view-only
+    if (src?.def && !src.def.boss && !src.dead && !src.ally) {
+      this.target = src
+      this.targetT = this.time
+    }
     const scaled = Math.max(1, Math.round(dmg * this.b.dmgTaken * (this.run.hurtMul || 1)))
     this.lastHurtFrame = this.frames
     p.hp -= scaled

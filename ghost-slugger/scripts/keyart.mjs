@@ -309,10 +309,27 @@ const STILLS = {
   poster: { face: [300, 40, 160, 90] },
   dawn: { face: [300, 40, 160, 90], focus: [280, 50, 150, 170] },
   dawn_city: { face: [330, 60, 150, 84], focus: [370, 85, 100, 185] },
-  story_radio: { face: [250, 120, 160, 90] },
+  // the rust on the radio's case came as painterly blotches; flattened wider, it reads as worn paint
+  story_radio: {
+    face: [250, 120, 160, 90],
+    calm: [
+      [68, 72, 52, 172],
+      [92, 44, 230, 46],
+    ],
+    calmR: 3,
+  },
   story_ball: { face: [140, 40, 160, 90] },
   story_gate: { face: [160, 20, 160, 90] },
-  story_king: { face: [100, 0, 160, 90] },
+  // crisp: Heukbeom's claw (talons, knuckles) and the gauntlet bands above it, which the
+  // flattening melted into one dark gold mass; the claw gets palette entries of its own
+  story_king: {
+    face: [100, 0, 160, 90],
+    focus: [
+      [100, 0, 160, 90],
+      [50, 95, 150, 165],
+    ],
+    calm: [[52, 92, 118, 92]],
+  },
   story_king_solo: { face: [80, 0, 160, 90] },
   story_homer: { face: [10, 50, 160, 90] },
   story_jin: { face: [76, 256, 150, 84], focus: [0, 246, 226, 212] },
@@ -348,18 +365,24 @@ const inPoly = (x, y, P) => {
       c = !c
   return c
 }
-// wipe a shape: each pixel inside takes the picture mirrored across the shape's edge, along the
-// normal n (the side nearer the axis point a decides the direction), so stripes and tiles run on
-function wipe(idx, w, h, poly, a, n) {
+// wipe a shape: each pixel inside takes the picture from beyond the shape's edge along n (the side
+// of the axis point a it is on decides which edge): mirrored across it, so stripes run on, or with
+// shift, the strip beyond moved over by the shape's width, so slanted roof lines keep their slope
+// instead of folding into a V
+function wipe(idx, w, h, poly, a, n, shift = false) {
   const src = idx.slice()
   const inside = (x, y) => inPoly(x + 0.5, y + 0.5, poly)
+  const run = (x, y, s) => {
+    let k = 1
+    while (k < 60 && inside(Math.round(x + s * n[0] * k), Math.round(y + s * n[1] * k))) k++
+    return k
+  }
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       if (!inside(x, y)) continue
       const s = (x + 0.5 - a[0]) * n[0] + (y + 0.5 - a[1]) * n[1] >= 0 ? 1 : -1
-      let k = 1
-      while (k < 40 && inside(Math.round(x + s * n[0] * k), Math.round(y + s * n[1] * k))) k++
-      for (const m of [2 * k - 1, k]) {
+      const k = run(x, y, s)
+      for (const m of [shift ? k + run(x, y, -s) - 1 : 2 * k - 1, k]) {
         const X = Math.round(x + s * n[0] * m),
           Y = Math.round(y + s * n[1] * m)
         if (X < 0 || Y < 0 || X >= w || Y >= h || inside(X, Y)) continue
@@ -369,8 +392,8 @@ function wipe(idx, w, h, poly, a, n) {
     }
 }
 // a bat on its grid, from the barrel's end b to the knob's top k: a rounded end, a long even taper
-// from the barrel to a thin taped handle, and a knob wider than the handle. lit: the warm side
-// (-1 left, 1 right); rim(t): the colour on the other edge at t (0 at the end, 1 at the knob).
+// from the barrel to a thin taped handle, and a knob wider than the handle. Lit from the left;
+// rim(t): the colour on its right edge at t (0 at the end, 1 at the knob).
 function bat(idx, w, h, pal, b, k, { hot, lit, body, shade, ink: inkC, tape, tapeD, rim }) {
   const L = Math.hypot(k[0] - b[0], k[1] - b[1])
   const v = [(k[0] - b[0]) / L, (k[1] - b[1]) / L],
@@ -435,6 +458,45 @@ function bat(idx, w, h, pal, b, k, { hot, lit, body, shade, ink: inkC, tape, tap
     }
 }
 
+// a talon: two quadratic curves from the base corners bl, br (where it leaves the finger) to the
+// tip, bowed through cl and cr; ink round it, the lit side gold with a pale stripe, the far side
+// in shadow. The image tool drew them as soft gold blurs that the flattening merged with the
+// knuckles.
+function talon(idx, w, h, pal, { bl, br, tip, cl, cr }, C) {
+  const q = (a, c, b, t) => [0, 1].map((i) => (1 - t) ** 2 * a[i] + 2 * (1 - t) * t * c[i] + t * t * b[i])
+  const poly = []
+  for (let t = 0; t <= 1; t += 0.05) poly.push(q(bl, cl, tip, t))
+  for (let t = 1; t >= 0; t -= 0.05) poly.push(q(br, cr, tip, t))
+  const inT = (x, y) => inPoly(x + 0.5, y + 0.5, poly)
+  const xs = poly.map((p) => p[0]),
+    ys = poly.map((p) => p[1])
+  for (let y = Math.floor(Math.min(...ys)); y <= Math.ceil(Math.max(...ys)); y++) {
+    const row = []
+    for (let x = Math.floor(Math.min(...xs)) - 1; x <= Math.ceil(Math.max(...xs)) + 1; x++)
+      if (inT(x, y)) row.push(x)
+    if (!row.length) continue
+    const xl = row[0],
+      xr = row[row.length - 1]
+    const along = (y - Math.min(bl[1], br[1])) / (tip[1] - Math.min(bl[1], br[1]))
+    for (const x of row) {
+      const s = xr > xl ? (x - xl) / (xr - xl) : 0.5
+      const edge = !inT(x - 1, y) || !inT(x + 1, y) || !inT(x, y + 1)
+      let c
+      if (edge) c = C.ink
+      else if (s > 0.68) c = C.shade
+      else if (s > 0.5) c = C.mid
+      else if (s > 0.22 && s < 0.45 && along < 0.75) c = C.pale
+      else c = C.gold
+      idx[y * w + x] = c
+    }
+  }
+}
+const KING_TALONS = [
+  { bl: [157.5, 196], br: [171.5, 191], tip: [164.5, 231], cl: [156, 216], cr: [176, 221] },
+  { bl: [119.5, 226], br: [133.5, 222], tip: [138.5, 254], cl: [122, 247], cr: [138, 236] },
+  { bl: [80.5, 236], br: [93, 231.5], tip: [108.5, 257.5], cl: [86, 254], cr: [101, 240] },
+]
+
 const DAWN_BAT = {
   // the shape the image tool drew there: a fat dark bottle with a gold label and a cap
   old: [
@@ -456,11 +518,88 @@ const DAWN_BAT = {
   b: [387.5, 222],
   k: [420.5, 128],
 }
+// Danbi's hand over her knee: a fingerless glove the flattening left as a navy blot. Drawn again:
+// the back of the glove with its knuckle ridge, the sunset's rim down its outer edge, and three
+// bare fingertips hanging below it
+const DAWN_GLOVE = [
+  [301, 131],
+  [307, 133],
+  [305, 140],
+  [301, 146],
+  [296, 148.5],
+  [290.5, 147],
+  [290, 141],
+  [294, 135],
+]
+function glove(idx, w, h, pal) {
+  const P = (c) => nearest(pal, c)
+  const C = {
+    ink: P([21, 15, 30]),
+    dark: P([38, 30, 55]),
+    mid: P([55, 43, 84]),
+    lit: P([109, 88, 137]),
+    rim: P([251, 167, 75]),
+    skin: P([225, 123, 111]),
+    skinL: P([246, 141, 120]),
+  }
+  const inG = (x, y) => inPoly(x + 0.5, y + 0.5, DAWN_GLOVE)
+  for (let y = 128; y < 152; y++)
+    for (let x = 286; x < 310; x++) {
+      if (!inG(x, y)) continue
+      const out = (dx, dy) => !inG(x + dx, y + dy)
+      let c = C.dark
+      if (out(-1, 0) || (out(0, -1) && x < 300)) c = C.rim
+      else if (out(1, 0) || out(0, 1)) c = C.ink
+      else if (y === 143 || (y === 142 && x > 298))
+        c = C.mid // the knuckle ridge
+      else if (out(-1, -1) || out(-2, 0)) c = C.lit // the back of the hand takes the sky
+      idx[y * w + x] = c
+    }
+  // fingertips: 2 px wide, a dark line between them, the lit one outermost
+  for (const [x, len] of [
+    [291, 3],
+    [294, 4],
+    [297, 3],
+  ])
+    for (let j = 0; j < len; j++) {
+      const y = 148 + j
+      idx[y * w + x] = j === len - 1 ? C.skin : C.skinL
+      idx[y * w + x + 1] = C.skin
+      if (j < len - 1 && !inG(x + 2, y)) idx[y * w + x + 2] = C.ink
+    }
+}
 const PAINT = {
+  // a jacket sleeve (the cut cast's, left on a seat) in the corner the pan ends on: the field
+  // runs on over it, mirrored from its left
+  story_gate(idx, w, h) {
+    const sleeve = [
+      [416, 185],
+      [443, 184],
+      [453, 191],
+      [463, 202],
+      [466, 214],
+      [393, 214],
+      [397, 205],
+      [407, 193],
+    ]
+    wipe(idx, w, h, sleeve, [470, 200], [1, 0])
+  },
+  story_king(idx, w, h, pal) {
+    const P = (c) => nearest(pal, c)
+    const C = {
+      ink: P([10, 13, 34]),
+      pale: P([241, 230, 214]),
+      gold: P([242, 206, 122]),
+      mid: P([223, 162, 93]),
+      shade: P([174, 119, 73]),
+    }
+    for (const t of KING_TALONS) talon(idx, w, h, pal, t, C)
+  },
   dawn(idx, w, h, pal) {
+    glove(idx, w, h, pal)
     const { old, b, k } = DAWN_BAT
     const L = Math.hypot(k[0] - b[0], k[1] - b[1])
-    wipe(idx, w, h, old, [(b[0] + k[0]) / 2, (b[1] + k[1]) / 2], [-(k[1] - b[1]) / L, (k[0] - b[0]) / L])
+    wipe(idx, w, h, old, [(b[0] + k[0]) / 2, (b[1] + k[1]) / 2], [1, 0], true)
     // a plain ash bat, lit by the sunset on her side: the palette has no dark brown, and a dark bat
     // vanished into the roof tiles
     bat(idx, w, h, pal, b, k, {
@@ -520,10 +659,16 @@ async function treat(name, v) {
     im = keepLines(im, kuwahara(im, v.smooth), v.lines ?? 48)
     // crisp boxes skip the flattening: small hard forms (talons, fingers, a shin) that the
     // Kuwahara windows merge into one dark mass
-    for (const [cx, cy, cw, ch] of st.crisp || [])
-      for (let y = Math.floor(cy / v.grid); y < Math.min(im.h, Math.ceil((cy + ch) / v.grid)); y++)
-        for (let x = Math.floor(cx / v.grid); x < Math.min(im.w, Math.ceil((cx + cw) / v.grid)); x++)
-          for (let q = 0; q < 3; q++) im.d[(y * im.w + x) * 3 + q] = raw.d[(y * im.w + x) * 3 + q]
+    const put = (boxes, from) => {
+      for (const [cx, cy, cw, ch] of boxes || [])
+        for (let y = Math.floor(cy / v.grid); y < Math.min(im.h, Math.ceil((cy + ch) / v.grid)); y++)
+          for (let x = Math.floor(cx / v.grid); x < Math.min(im.w, Math.ceil((cx + cw) / v.grid)); x++)
+            for (let q = 0; q < 3; q++) im.d[(y * im.w + x) * 3 + q] = from.d[(y * im.w + x) * 3 + q]
+    }
+    put(st.crisp, raw)
+    // calm boxes flatten twice as wide: engraving the image tool scribbled over a big plain form
+    // (Heukbeom's gauntlet), which on the plain pass stays a speckle of gold and navy
+    if (st.calm) put(st.calm, keepLines(raw, kuwahara(raw, st.calmR ?? v.smooth + 1), (v.lines ?? 48) * 1.5))
   }
   if (name === 'poster') {
     // the papers keep real letters: wipe and stamp them at the grid, before the palette is made
@@ -571,7 +716,8 @@ const png = (im, colors) =>
 // (original or kx_), so it lies exactly on it.
 const DYE = {
   // the sunset lights her skin into the red band: lmax keeps her face and legs out
-  dawn: { char: 'danbi', box: [270, 70, 160, 165], lmax: 0.55 },
+  // cut: her shin, whose sunset shade joins the sleeve's patch through the redrawn glove
+  dawn: { char: 'danbi', box: [270, 70, 160, 165], lmax: 0.55, cut: [298, 140, 26, 62] },
   // the white stripes cut the jacket into patches: small ones count here; cut: a red lining that
   // shows through her hair by the ear, which would read as a dyed spot in her hair
   story_homer: { char: 'danbi', box: [0, 110, 300, 157], least: 0.03, cut: [0, 110, 60, 35] },

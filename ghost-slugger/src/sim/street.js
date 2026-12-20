@@ -62,7 +62,7 @@ export function makeStreet(run, flat = false, winding = !flat) {
         pass.length = path.height
       }
     } else if (pass) y += pass.dir * pass.length
-    else x += event === 'siege' ? 287 : Math.round(DIST[beat] * (winding && event !== 'roadblock' ? 0.82 : 1))
+    else x += event === 'siege' ? 287 : Math.round(DIST[beat] * (winding && event !== 'roadblock' ? 0.73 : 1))
     trail += x - at + Math.abs(y - y0)
     const waves = formation.split(' ').map((s, i, all) => {
       const close = i === all.length - 1
@@ -83,7 +83,7 @@ export function makeStreet(run, flat = false, winding = !flat) {
         // still flank from both sides or drop in from the rafters.
         if (pass && !rear && type !== 'rider' && (j === 0 || (j === 2 && i % 2))) side = 'B'
         const delay =
-          j * (beat === 'pursuit' ? 0.47 : beat === 'ride' ? 0.4 : 0.29) +
+          j * (beat === 'pursuit' ? 0.47 : beat === 'ride' ? 0.4 : winding && !opener ? 0.25 : 0.29) +
           (rear ? 0.22 : 0) +
           (j >= 4 ? 0.32 : 0)
         const elite = !leader && !opener && close && j === 0 && (gate >= 6 || index % 3 === 1)
@@ -264,7 +264,7 @@ export class StreetWorld extends World {
     const progress = (this.wave + 1) / r.waves.length
     if (r.path) openGround(this, this.wave + 1)
     else {
-      b.gate = Math.max(b.gate, r.at + (r.end - r.at) * progress * (motion ? 0.92 : 0.66))
+      b.gate = Math.max(b.gate, r.at + (r.end - r.at) * progress * (motion ? 0.92 : b.winding ? 0.79 : 0.66))
       if (r.pass) b.rise = Math.max(b.rise, r.pass.length * progress)
     }
     if (r.event === 'siege') b.gate = r.at + 100 * progress
@@ -306,7 +306,8 @@ export class StreetWorld extends World {
     // A soft tether during a fight. Hold the back edge while fighting
     // pursuers, let the street coast forward between swings. The fast
     // track catches up only when sprinting past the centre.
-    const lead = VW * (this.phase === 'go' ? 0.36 : 0.47)
+    const free = b.winding && this.phase === 'go'
+    const lead = VW * (free ? 0.31 : this.phase === 'go' ? 0.36 : 0.47)
     const gap = p.x - c.x
     const spare = Math.max(0, Math.min(eastEdge(this), postLimit(this)) - c.x)
     const ready =
@@ -319,7 +320,8 @@ export class StreetWorld extends World {
     const chasing = this.room.beat === 'ride' || this.room.beat === 'pursuit'
     const room = ready ? Math.min(spare, gap - VW * (front ? 0.247 : 0.39)) : 0
     const target = clamp(gap - lead, 0, spare)
-    const catchup = target < 1.5 ? target : Math.min(target, dt * 188, target * dt * 4.75)
+    const catchup =
+      target < 1.5 ? target : Math.min(target, dt * (free ? 215 : 188), target * dt * (free ? 8 : 4.75))
     const drift =
       room > 0
         ? Math.min(room, dt * (front ? (dash ? 57 : chasing ? 19 : 12) : 9), dt * (room * 0.55 + 3))

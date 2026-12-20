@@ -164,7 +164,7 @@ test('shorter formations keep all the places, flanks and champions of the full s
   }
   assert.deepEqual([...sizes].sort(), [2, 3, 4])
   assert.equal(oldPacks, 417)
-  assert.equal(packs, 287)
+  assert.equal(packs, 283)
 })
 
 test('stairs and their cross streets stay open together, including after a mid-corner save', () => {

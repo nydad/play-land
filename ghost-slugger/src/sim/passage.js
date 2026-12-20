@@ -48,7 +48,8 @@ export function followPass(w, dt) {
   // player has to climb or descend. No auto-navigation through a door.
   const lead = walking ? (free ? -4 : 3) : 12
   const space = Math.max(0, 29 + gap)
-  const catchup = Math.min(132 * dt, Math.max(0, gap - lead) * 8 * dt)
+  const coast = free && b.winding
+  const catchup = Math.min((coast ? 149 : 132) * dt, Math.max(0, gap - lead) * (coast ? 10 : 8) * dt)
   const drift = !free && gap > -21 ? Math.min(5.8, (gap + 21) * 0.54) * dt : 0
   const lift = q?.kind === 'lift'
   const moving = lift || q?.kind === 'train'

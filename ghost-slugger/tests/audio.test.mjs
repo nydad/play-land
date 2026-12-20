@@ -230,27 +230,6 @@ test('her knock dips the enemy cues for a moment and nothing else', () => {
   assert.equal(c.cueBus.gain.cut, 1)
 })
 
-test("a guard's last block and its break in one instant are the guard break, not the crate's", () => {
-  const seen = []
-  const keep = { guardbreak: SFX.guardbreak, break: SFX.break }
-  SFX.guardbreak = () => seen.push('guardbreak')
-  SFX.break = () => seen.push('break')
-  try {
-    const { ac, c } = chip()
-    c.sfx('shield')
-    c.sfx('break')
-    ac.currentTime = 1
-    c.sfx('break')
-    ac.currentTime = 2
-    c.sfx('shield')
-    ac.currentTime = 2.5
-    c.sfx('break')
-    assert.deepEqual(seen, ['guardbreak', 'break', 'break'])
-  } finally {
-    Object.assign(SFX, keep)
-  }
-})
-
 test('every sound the sim and the scenes ask for is in the table', () => {
   const asked = new Set()
   for (const dir of ['src/sim', 'src/scenes', 'src']) {

@@ -21,4 +21,5 @@ export const guardUp = (e, time) =>
   e.st !== 'air' &&
   e.st !== 'down' &&
   e.st !== 'hurt' &&
-  e.st !== 'grabbed'
+  e.st !== 'grabbed' &&
+  e.st !== 'stagger'

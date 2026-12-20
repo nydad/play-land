@@ -2317,8 +2317,15 @@ function drawBlackout(w) {
   for (const e of w.enemies) {
     if (e.dead || e.hidden) continue
     const near = Math.hypot(e.x - p.x, (e.y - p.y) * 1.6) < 50
-    if (!near && (e.st === 'tell' || e.st === 'act' || e.flash > 0 || e.def.boss || e.mid)) drawEnemy(w, e)
-    else if (!near) {
+    if (e.mid || (!near && (e.st === 'tell' || e.st === 'act' || e.flash > 0 || e.def.boss))) {
+      drawEnemy(w, e)
+      // a MID BOSS up close is taller than her pool, so it is drawn over the dark, and so over her:
+      // she goes back in front of it, or her outline does when she stands behind it
+      if (e.mid && near) {
+        if (e.y > p.y + 0.1) seeThrough(w, p, [[e.y, null, e]])
+        else drawPlayer(w, p)
+      }
+    } else if (!near) {
       // two eyes in the dark at head height
       const ex = e.x + e.dir * 3 * (e.scale || 1),
         ey = e.y - (e.z || 0) - e.def.h * (e.scale || 1) * 0.86

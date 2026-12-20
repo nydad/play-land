@@ -306,11 +306,6 @@ export class Chip {
   sfx(name, o = {}) {
     if (!this.ac || this.muted) return
     const now = this.ac.currentTime
-    // A guard's last block and its break arrive together (sim/world.js hit, then breakGuard): that
-    // pair is the guard coming apart, not a crate. The plain 'break' stays the crate's.
-    if (name === 'break' && this.prev === 'shield' && this.prevT === now) name = 'guardbreak'
-    this.prev = name
-    this.prevT = now
     const fn = SFX[name]
     if (!fn) return
     // keep the same sound from stacking up within one frame; the long enemy cues wait longer, so

@@ -637,7 +637,7 @@ const LOOKS = {
       if (FUR(s, v)) {
         if (keep[i >> 2]) return
         const t = (v - 0.3) / 0.7
-        return mix3(p, i, [104 + 70 * t, 96 + 68 * t, 116 + 58 * t], Math.min(1, t * 4))
+        return mix3(p, i, [57 + 161 * t * t, 49 + 150 * t * t, 82 + 138 * t * t], Math.min(1, t * 4))
       }
       if (hh > 150 && hh < 215 && s > 0.3) return fromHsv(34, Math.min(1, s * 1.08), v)
       if (hh >= 215 && hh < 300) return fromHsv(6, s * 0.85, Math.min(1, v * 1.25))

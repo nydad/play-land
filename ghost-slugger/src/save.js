@@ -41,6 +41,7 @@ export function defaults() {
     scout: [], // charm and treasure ids DOJO SCOUT opened before their feat (data/feats.js)
     color: {}, // the colour each slugger last wore: char -> swap id, none for the colour as drawn
     seenHelp: false,
+    seenBatTips: false,
     lastName: 'AAA',
     settings: { music: 7, sfx: 8, crt: true, shake: true, numbers: true },
   }
@@ -107,7 +108,7 @@ export function addHi(save, entry) {
   save.hi.length = Math.min(10, save.hi.length)
 }
 
-// the run in progress, kept between rooms so a closed tab costs at most one room
+// The active street holds a checkpoint. Older runs resume at their original map node.
 const RUN_KEY = KEY + '.run'
 export function saveRun(run, at) {
   try {

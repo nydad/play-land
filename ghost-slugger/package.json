@@ -15,7 +15,10 @@
     "release-input": "node tests/release-input.mjs",
     "physics": "node tests/physics.mjs",
     "web": "npm run build && python3 scripts/package.py",
-    "check": "npm run build && npm test && npm run solo && npm run release-input && node tests/journey.mjs 8 expert"
+    "check": "npm run build && npm test && npm run solo && npm run release-input && node tests/journey.mjs 8 expert",
+    "mix": "node tests/mix.mjs",
+    "spacing": "node tests/spacing.mjs",
+    "checkpoints": "node tests/checkpoints.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

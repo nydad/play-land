@@ -234,7 +234,7 @@ export class Select {
     const y = PY + PH + 5
     if (this.picked >= 0) return
     if (this.daily)
-      return g.text('지도는 날마다 바뀐다. DOJO 강화는 꺼진다.', W / 2, y + 6, {
+      return g.text('적의 등장과 보상이 매일 바뀐다. DOJO 강화는 쉰다.', W / 2, y + 6, {
         f: 'm',
         c: C.dim,
         align: 'center',

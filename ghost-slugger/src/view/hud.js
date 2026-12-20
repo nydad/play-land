@@ -393,7 +393,7 @@ export function drawHud(w, run, o = {}) {
   g.alpha(1)
   g.rect(0, 31, W, 1, '#393155')
   const sl = slotOf(w)
-  const duel = !!(w.belt && sl?.e.def.boss)
+  const duel = !!(w.belt && sl?.big)
   for (const x of duel ? [211, 268] : [211, 282, 424]) g.rect(x, 3, 1, 25, '#363156')
   const ch = CHARACTERS[run.char]
   const maxHp = b.maxHp
@@ -581,6 +581,20 @@ export function drawHud(w, run, o = {}) {
   if (showMod(w)) drawMod(w)
   drawResult(w, o)
 }
+// The same sightline for lieutenants and the six district bosses.
+// Only the cue changes with the current wind-up.
+const replies = {
+  rush: '돌진  ·  옆으로',
+  fan: '탄막  ·  받아치기',
+  spin: '회전  ·  거리 두기',
+  dash: '연속 돌진  ·  회피',
+  flurry: '연타  ·  뒤로',
+  quake: '충격파  ·  점프',
+  howl: '울음  ·  무리 가속',
+  lash: '사슬 2연타  ·  점프',
+  leap: '도약 3회  ·  원 밖으로',
+  wall: '방패  ·  등 뒤로',
+}
 function drawDuel(w, sl) {
   const foe = sl.e
   const warning = w.belt.warning > 0 && !foe.mv && foe.st !== 'stagger'
@@ -619,13 +633,15 @@ function drawDuel(w, sl) {
       ? '반격 기회'
       : move?.signature
         ? PLAYS[foe.type][2]
-        : tips[move?.id]
+        : foe.st === 'sig'
+          ? replies[foe.sig?.id]
+          : tips[move?.id]
 
   const left = 272
   const at = 446
   const hp = Math.max(0, foe.hp)
   const lag = lagOf(foe, hp, foe.max, w.time, sl.rate)
-  const title = move?.signature && !move.punish ? PLAYS[foe.type][1] : foe.def.name
+  const title = move?.signature && !move.punish ? PLAYS[foe.type][1] : foe.bounty?.kr || foe.def.name
   const name = foe.dead ? 'K.O.' : title
   const cue = warning ? 'WARNING' : action || (foe.dead ? '' : sl.name)
   const seconds = foe.st === 'stagger'
@@ -654,7 +670,8 @@ function drawDuel(w, sl) {
   pressure(w, foe, left, 21, HP_W - (seconds ? 26 : 0))
   frame(449, 1, 30)
   g.rect(451, 3, 26, 26, SLOT_BG)
-  g.image(foe.def.face + '_map', 452, 4)
+  if (foe.bounty) headShot(foe, 452, 4, PORTRAIT_S)
+  else g.image(foe.def.face + '_map', 452, 4)
   if (w.time - foe.hpLagT < 0.07) g.box(450, 2, 28, 28, CREAM)
 }
 function drawRoadMeter(w) {
@@ -751,7 +768,7 @@ const slideX = (k) => Math.round((1 - Math.min(1, k * 8)) * 28)
 const centreTop = (w) =>
   w.room.timer && w.phase === 'fight'
     ? 83
-    : showMod(w) || (!(w.belt && w.boss) && slotOf(w)?.big)
+    : showMod(w) || (!w.belt && slotOf(w)?.big)
       ? SLOT_Y + SLOT_H + 2
       : 35
 
@@ -851,8 +868,7 @@ export function hudBoxes(w, run, paused = false) {
     .filter(Boolean)
     .map((p) => p.box)
   const sl = slotOf(w)
-  if (sl && !(w.belt && sl.e.def.boss))
-    boxes.push({ x0: 0, x1: slotRight(w, sl), y0: 0, y1: SLOT_Y + SLOT_H + 1 })
+  if (sl && !(w.belt && sl.big)) boxes.push({ x0: 0, x1: slotRight(w, sl), y0: 0, y1: SLOT_Y + SLOT_H + 1 })
   return boxes
 }
 

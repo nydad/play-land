@@ -60,8 +60,11 @@ export class Continue {
     g.rect(W / 2 - 112, 48, 224, 192, C.ink)
     g.alpha(1)
     g.box(W / 2 - 112, 48, 224, 192, C.line)
-    if (!this.run.gate && !this.run.daily && this.run.continues)
-      g.text('응원  ·  이번 코인부터 받는 피해 -' + Math.min(this.run.continues, 4) * 9 + '%', W / 2, 29, {
+    const next = this.run.continues + 1
+    const relief = this.run.relief(next)
+    const cheer = this.run.cheerAt(next)
+    if (cheer)
+      g.text('응원  ·  받는 피해 -' + cheer + '%' + (relief ? '  ·  예비 선수 +' + relief : ''), W / 2, 29, {
         f: 'm',
         c: C.cyan,
         align: 'center',

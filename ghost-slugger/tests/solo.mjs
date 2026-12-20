@@ -75,6 +75,96 @@ try {
   assert.deepEqual(errors, [])
   console.log('PASS  The idle title plays a street battle without affecting player progress')
   await start()
+  // An old suspend slot must continue along its own route. The first
+  // newly started street also teaches the new moves to a returning player.
+  const returning = await page.evaluate(() => {
+    const { Run, scenes, flow } = window.__gs
+    const g = window.__game
+    const old = new Run({ seed: 37, stage: 3 }).toJSON()
+    delete old.arcade
+    g.suspend(old, { s: 'map' })
+    window.show(new scenes.Title({ menu: true }))
+    g.draw()
+    const hint = g.scene.menu.items[0].sub
+    flow.resumeRun(g)
+    window.tick(32)
+    const scene = g.scene.constructor.name
+    g.save.runs = 12
+    g.save.totals.homers = 71
+    const lessons = []
+    for (const daily of [true, false, false]) {
+      flow.newRun(g, { daily, char: 'danbi' })
+      const r = g.trans.to.run
+      const fight = new scenes.Fight(r, r.map.nodes[0])
+      window.show(fight)
+      const w = fight.w
+      w.enterBlock(2)
+      window.tick(130)
+      g.draw()
+      lessons.push([!!r.arcade, !!r.rookie, !!r.prologue, !!r.batTips, !!w.tipBox])
+    }
+    localStorage.clear()
+    return [hint, scene, lessons]
+  })
+  assert.match(returning[0], /STAGE 4.*GAME START/)
+  assert.equal(returning[1], 'MapScene')
+  assert.deepEqual(returning[2], [
+    [true, false, false, false, false],
+    [true, false, false, true, true],
+    [true, false, false, false, false],
+  ])
+  console.log('PASS  A previous map run resumes and returning players see new move hints once')
+  await start()
+  const rear = await page.evaluate(() => {
+    const { Run, scenes } = window.__gs
+    const g = window.__game
+    const ctx = document.getElementById('c').getContext('2d')
+    const draw = ctx.drawImage
+    const readings = []
+    try {
+      for (const [stage, type] of [
+        [1, 'oksajang'],
+        [3, 'baengnang'],
+        [4, 'geumgang'],
+      ]) {
+        const r = new Run({ seed: 47, stage, arcade: true, settings: g.settings })
+        const fight = new scenes.Fight(r, r.map.nodes[0])
+        window.show(fight)
+        window.tick(105)
+        const w = fight.w
+        w.enemies = []
+        const e = w.spawn({ type, elite: true, bounty: true, side: 'R' })
+        e.st = 'move'
+        e.x = w.cam.x + 78
+        e.y = w.floor[0]
+        e.z = 0
+        e.bob = 0
+        w.sx = w.sy = 0
+        w.banner = null
+        // Read the actual transformed feet and head of the drawn frame.
+        // The old left-hand meter extended 60 pixels down the screen.
+        for (const frame of e.def.sprite) {
+          e.frame = frame
+          let top = Infinity
+          ctx.drawImage = function (...a) {
+            if (a.length === 9 && a[6] < -72) {
+              const m = this.getTransform()
+              if (m.e === 117 && m.f === 156) top = Math.min(top, m.f + m.d * a[6])
+            }
+            return draw.apply(this, a)
+          }
+          g.draw()
+          readings.push([type, frame, top])
+        }
+      }
+    } finally {
+      ctx.drawImage = draw
+    }
+    return readings
+  })
+  assert.equal(rear.length, 12)
+  for (const [type, frame, top] of rear) assert.ok(top >= 32 && top < 80, type + ' ' + frame + ' top ' + top)
+  console.log('PASS  All three mid-bosses stay below the top bar in every back-row stance')
   // Run through every street entrance without leaking the test world onto window.
   // A global named w would conceal a missing argument in a renderer.
   const streets = await page.evaluate(() => {

@@ -876,18 +876,29 @@ function guardWard(w, e, x, y, sc) {
   g.camera(cam)
 }
 
-// In a pounce the king first leaps away from the viewer. Project a tall
-// boss above the ground shadow without losing the face behind the meters.
-// Use the stance height throughout the move so a raised fist cannot cause a pop.
+// All named opponents have the upper row to themselves. Work from
+// the height of the drawing, including the headdress, not the collision
+// box. Use one stance height across poses to avoid a pulse on each hit.
+const stature = new WeakMap()
 function bodyProjection(w, e) {
   const scale = e.scale || 1
-  if (!w.belt || !e.def.boss) return { sc: scale, z: e.z }
-  const space = e.y - w.cam.y - 19
-  const tall = e.def.h + 5
+  if (!w.belt || (!e.def.boss && !e.bounty)) return { sc: scale, z: e.z }
+  if (!stature.has(e.def)) {
+    let height = e.def.h
+    for (const key of e.def.sprite) {
+      const frame = g.frameOf(key)
+      if (frame) height = Math.max(height, frame[5] / (frame[6] || 1))
+    }
+    stature.set(e.def, height)
+  }
+  const space = e.y - w.cam.y - 24
+  const tall = stature.get(e.def) * scale
+  // The king jumps towards the viewer. The wolf leaves the stage
+  // vertically before the falling silhouette takes over the reticle.
   const jump = e.z > 0 && e.st === 'mv'
-  const arc = jump ? e.z * 0.84 : e.z
-  const k = clamp(space / (tall + arc), jump ? 0.54 : 0.84, 1)
-  return { sc: scale * k, z: arc * k }
+  const arc = jump ? e.z * 0.84 : 0
+  const k = clamp(space / (tall + arc), jump ? 0.5 : 0.6, 1)
+  return { sc: scale * k, z: jump ? arc * k : e.z }
 }
 function enemyKey(e) {
   return (e.def.boss && playPose(e)) || e.frame || e.def.sprite[0]

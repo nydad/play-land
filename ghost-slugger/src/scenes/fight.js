@@ -377,26 +377,25 @@ function learn(w) {
     l.jump = true
 }
 
-// Teach in the room, with the real bat, charge clock and device labels: only while the save is
-// new (run.rookie, never a DAILY RUN or the attract demo), and never over the hazard plate, which
-// names the area first; the tip takes its turn after it. STAGE 1 walks the chain one verb at a
-// time, LINE UP, CHARGE, SWEET SPOT, HOME RUN: a tip stays until its verb has been done once, and
-// the first HOME RUN ends the lesson.
+// Threats and moving stage devices keep priority. New moves also reach
+// a player coming back with a v4 profile, once, without a modal lesson.
 function fightTip(game, w) {
   if (w.player.st === 'clinch' && w.player.t < 0.34)
     return { text: btn(game, 'b') + '  점프 탈출!', col: C.cyan, fill: 1 - w.player.t / 0.34 }
-  if (w.phase !== 'fight' || !w.run.rookie || w.run.gate || w.player.dying || gimPlate(w)) return
+  const basic = w.run.rookie && !w.run.gate
+  const moves = w.belt && !w.run.stage && !w.boss && w.run.batTips
+  if (w.phase !== 'fight' || (!basic && !moves) || w.player.dying || gimPlate(w)) return
   const p = w.player,
     a = btn(game, 'a'),
     l = lesson(w.run)
   // a threat on screen goes first
-  if (!l.jump && w.boss && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t))
+  if (basic && !l.jump && w.boss && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t))
     return { text: btn(game, 'b') + '  JUMP!', col: C.cyan }
-  if (!l.reflect && !w.boss && w.shots.some((s) => s.owner !== 'p' && s.reflect && !s.gone))
+  if (basic && !l.reflect && !w.boss && w.shots.some((s) => s.owner !== 'p' && s.reflect && !s.gone))
     return { text: a + '  JUST HIT', col: C.cyan }
   // A single line a few seconds into each early pack. It expires
   // even when the player ignores the suggestion. Never delay a wave.
-  if (w.belt && !w.run.stage && !w.boss) {
+  if (moves) {
     const elapsed = w.time - w.belt.started
     if (elapsed > 1.25 && elapsed < 5.65 && p.st !== 'charge') {
       if (w.belt.index === 1 && !w.run.tally.launches)
@@ -409,7 +408,7 @@ function fightTip(game, w) {
         return { text: a + ' 길게  보랏빛에 떼기  SP -1', col: '#f0b6ff' }
     }
   }
-  if (p.st === 'charge' && p.focus > 0) return
+  if (!basic || (p.st === 'charge' && p.focus > 0)) return
   if (w.run.stage || w.boss || l.homer || (w.belt && (w.belt.index > 0 || w.phaseT > 8))) return
   if (p.st === 'charge') {
     // the bar runs to the flash; the flash is the SWEET SPOT, and a late release still swings big

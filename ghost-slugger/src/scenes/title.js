@@ -185,9 +185,11 @@ export class Title {
         {
           label: 'RESUME RUN',
           hidden: !saved,
-          sub: r
-            ? `STAGE ${r.stage + 1} · ${CHARACTERS[r.char]?.en || ''} · SCORE ${pad(r.score, 8)}${r.daily ? ' · DAILY' : ''}`
-            : '',
+          sub: !r
+            ? ''
+            : r.arcade
+              ? `STAGE ${r.stage + 1} · ${CHARACTERS[r.char]?.en || ''} · SCORE ${pad(r.score, 8)}${r.daily ? ' · DAILY' : ''}`
+              : `이전 판 STAGE ${r.stage + 1}  ·  새 코스는 GAME START`,
           action: () => flow.resumeRun(game),
         },
         {

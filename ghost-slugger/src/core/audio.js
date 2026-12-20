@@ -74,7 +74,8 @@ export class Chip {
   }
   ensure() {
     if (this.ac) {
-      if (this.ac.state === 'suspended') this.ac.resume()
+      // Offline rendering starts explicitly, after all notes are scheduled.
+      if (this.ac.state === 'suspended' && !this.ac.startRendering) this.ac.resume()
       return true
     }
     const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)

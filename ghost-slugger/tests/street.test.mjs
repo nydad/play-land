@@ -966,3 +966,30 @@ test('live and KO throws are preserved on resume, the bat can return both', () =
     }
   }
 })
+
+test('only the third unranked street continue brings three substitutes and keeps the same damage curve', () => {
+  for (const mode of [
+    { arcade: true },
+    { arcade: true, daily: true },
+    { arcade: true, gate: 1 },
+    { arcade: true, gate: 10 },
+    { arcade: false },
+  ]) {
+    const run = new Run({ seed: 120, ...mode })
+    const extra = mode.arcade && !mode.daily && !mode.gate
+    const initial = run.lives
+    for (let i = 1; i <= 6; i++) {
+      const relief = run.relief(i)
+      const cheer = run.cheerAt(i)
+      run.continueRun()
+      assert.equal(relief, extra && i >= 3 ? 3 : 0)
+      assert.equal(run.lives, initial + relief)
+      assert.equal(run.cheer, cheer)
+      assert.equal(cheer, mode.gate || mode.daily ? 0 : Math.min(4, i - 1) * 9)
+      assert.equal(run.score, i)
+      const resumed = Run.fromJSON(JSON.parse(JSON.stringify(run)))
+      assert.equal(resumed.lives, run.lives)
+      assert.equal(resumed.baseLives(), initial + relief)
+    }
+  }
+})

@@ -210,15 +210,25 @@ export class Run {
   get best() {
     return Math.max(this.peak, this.score)
   }
-  // a fresh credit's spare LIFE: one, so a credit is two lives (the CONTINUE count is the measure
-  // of a night, BALANCE.md). REBIRTH and LAST LIFE count; DOJO EXTRA LIFE was the first credit's.
-  baseLives() {
-    return (this.arcade ? 2 : 1) - (this.gate >= 10 ? 1 : 0) + (this.relics.includes('rebirth') ? 1 : 0)
+  // Once a street run has missed the next Gate (third continue), put
+  // three more substitutes on the bench. The cost of getting hit stays
+  // the same. Never change a ranked, daily or first-credit attempt.
+  relief(continues = this.continues) {
+    return this.arcade && !this.gate && !this.daily && continues >= 3 ? 3 : 0
   }
-  // Crowd support is a first-gate comeback, never part of a first credit,
-  // a DAILY score or a higher gate. Both the HUD and combat read this value.
+  baseLives() {
+    return (
+      (this.arcade ? 2 : 1) +
+      this.relief() -
+      (this.gate >= 10 ? 1 : 0) +
+      (this.relics.includes('rebirth') ? 1 : 0)
+    )
+  }
+  cheerAt(continues) {
+    return this.gate || this.daily ? 0 : Math.min(4, Math.max(0, continues - 1)) * 9
+  }
   get cheer() {
-    return this.gate || this.daily ? 0 : Math.min(4, Math.max(0, this.continues - 1)) * 9
+    return this.cheerAt(this.continues)
   }
   continueRun() {
     this.peak = Math.max(this.peak, this.score)

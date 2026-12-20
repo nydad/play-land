@@ -22,10 +22,10 @@ export function night(char = 'danbi') {
       pan: -1,
       crop: char === 'taejin' ? [308, 0, 172, 188] : null,
     },
-    // the gate is seen from where the slugger stands: STAGE 1 starts here at 00:00, Jamsil is STAGE 2
+    // the gate opens over the ballpark at 00:00: the still is Jamsil, so the tag says so
     {
       img: 'story_gate',
-      tag: '00:00  을지로 3가',
+      tag: '00:00  잠실',
       lines: ['잠실 하늘이 갈라졌다.', '배트를 들었다.'],
       pan: 1,
     },

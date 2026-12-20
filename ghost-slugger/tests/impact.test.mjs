@@ -809,3 +809,23 @@ test('a paid redraw offers a new option and cork excludes the unusable sweet spo
       assert.notEqual(run.boonCard([])?.id, 'timing')
     }
 })
+
+test('a wall-side shield steps out from behind Geumgap, then can attack once the lane opens', () => {
+  for (const dir of [1, -1]) {
+    const { w, p, step, add } = lab('taejin', 4)
+    w.cam.x = dir > 0 ? 0 : W - VW
+    p.x = dir > 0 ? w.left + 3 : w.right - 3
+    const cap = spawnEnemy(w, 'guard', p.x + dir * 43, p.y, { elite: true, bounty: true })
+    Object.assign(cap, { st: 'tell', kind: 'melee', tell: 10, t: 0, dir: -dir, inv: 0 })
+    w.enemies.push(cap)
+    const shield = add(p.x + dir * 38, { st: 'move', cd: 0 }, 'guard')
+    step({}, 30)
+    assert.equal(shield.st, 'move')
+    assert.ok(!shield.token)
+    assert.ok(Math.abs(shield.y - cap.y) > 12)
+    w.enemies.splice(w.enemies.indexOf(cap), 1)
+    for (let n = 0; n < 120 && shield.st === 'move'; n++) step()
+    assert.equal(shield.st, 'tell')
+    assert.equal(shield.token, 'melee')
+  }
+})

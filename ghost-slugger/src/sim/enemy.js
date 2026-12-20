@@ -79,6 +79,7 @@ const VIS = {
   blossom: 37,
   guard: 51,
   wolf: 39,
+  blade: 37,
   jangseung: 40,
   chasa: 33,
   bulgasari: 45,
@@ -146,7 +147,27 @@ export function updateEnemy(w, e, dt) {
     bigStep(w, e, x0)
     return
   }
-  e.cd -= dt
+  // PACK LEADER's howl: everyone in it gets their next swing sooner (seek walks them faster)
+  e.cd -= dt * (e.howled > w.time ? 1.6 : 1)
+  if (e.howled > w.time && Math.floor(w.time * 60) % 8 === 0)
+    w.addFx({
+      type: 'after',
+      x: e.x,
+      y: e.y,
+      z: e.z,
+      frame: e.frame,
+      dir: e.dir,
+      life: 0.16,
+      color: '#ffb36b',
+    })
+  // AXE CHAIN knocked out of its wind-up: the ring goes with it
+  if (e.ring && e.st !== 'tell' && e.st !== 'act') {
+    if (!e.ring.fired) {
+      e.ring.fired = true
+      e.ring.life = 0
+    }
+    e.ring = null
+  }
   // nobody starts an attack from off screen
   if (!w.onScreen(e.x, 6) && e.st === 'move') e.cd = Math.max(e.cd, 0.25)
   const p = P(w)
@@ -203,6 +224,18 @@ export function updateEnemy(w, e, dt) {
       e.vx = approach(e.vx, 0, 300 * dt)
       e.vy = 0
       e.frame = e.def.sprite[2]
+      // SHADE FOX: smoke keeps rising off her for the whole wind-up of the blink
+      if (e.kind === 'blink' && Math.floor(e.t * 60) % 4 === 0) {
+        const n = Math.floor(e.t * 15) % 3
+        w.addFx({
+          type: 'puff',
+          x: e.x + (n - 1) * 12,
+          y: e.y + 1,
+          z: 8 + n * 18,
+          life: 0.32,
+          color: '#e0d4ff',
+        })
+      }
       if (e.t >= e.tell) {
         e.st = 'act'
         e.t = 0
@@ -300,7 +333,11 @@ function move(w, e, dt) {
             dir: right ? -1 : 1,
             launch: [Math.min(260, speed * 0.4), 180],
           })
-        else {
+        else if (e.fly?.homer) {
+          // a home run drops at the wall: a full rebound crossed the screen onto the batter
+          e.vx = right ? -20 : 20
+          e.vz = Math.min(e.vz, 40)
+        } else {
           e.vx = (right ? -1 : 1) * Math.min(260, speed * 0.4)
           e.vz = Math.max(e.vz, 140)
         }
@@ -557,7 +594,7 @@ function seek(w, e, tx, ty, mul = 1) {
   tx = clamp(tx, w.cam.x + m, w.cam.x + VW - m)
   const dx = tx - e.x,
     dy = ty - e.y
-  const sp = e.speed * mul
+  const sp = e.speed * mul * (e.howled > w.time ? 1.4 : 1)
   e.vx = Math.abs(dx) > 3 ? Math.sign(dx) * sp : 0
   // Ease into a lane so a small change of target does not twitch the walk cycle.
   e.vy = Math.abs(dy) > 1.5 ? clamp(dy * 6, -sp * 0.68, sp * 0.68) : 0
@@ -603,7 +640,8 @@ function startTell(w, e, kind, tell) {
   e.tell = tell * e.tellMul
   e.sub = 0
   w.sfx('tell')
-  if (e.def.heavy) w.addFx({ type: 'warn', x: e.x, y: e.y, z: e.def.h + 6, life: e.tell, color: '#ff4a5a' })
+  if (e.def.heavy || e.def.warn)
+    w.addFx({ type: 'warn', x: e.x, y: e.y, z: e.def.h + 6, life: e.tell, color: '#ff4a5a' })
   // EXPRESS: the lane it will run lights up first
   if (kind === 'lunge' && e.def.lunge.lane)
     w.hazards.push({
@@ -616,6 +654,26 @@ function startTell(w, e, kind, tell) {
       t: 0,
       follow: null,
     })
+  // AXE CHAIN: the whole reach of the whirl is a red ring on the floor for the wind-up
+  if (kind === 'sweep') {
+    const S = e.def.sweep
+    e.ring = {
+      kind: 'slam',
+      x: e.x,
+      y: e.y,
+      r: S.r,
+      warn: e.tell,
+      t: 0,
+      life: 9,
+      dmg: dmg(e, S.dmg),
+      from: e,
+    }
+    w.hazards.push(e.ring)
+  }
+  // SHADE FOX: smoke gathers where she stands before she goes
+  if (kind === 'blink')
+    for (let i = 0; i < 3; i++)
+      w.addFx({ type: 'puff', x: e.x + (i - 1) * 8, y: e.y, z: 14 + i * 14, life: e.tell, color: '#9a7dff' })
 }
 
 function brain(w, e, dt) {
@@ -696,6 +754,20 @@ function brain(w, e, dt) {
   }
   if (ai === 'ninja') {
     const a = e.def.atk
+    const B = e.def.blink
+    if (
+      B &&
+      e.cd <= 0 &&
+      !playerDown &&
+      w.time >= (e.nextBlink ??= w.time + 1.5) &&
+      dx > 50 &&
+      dx < 170 &&
+      w.onScreen(e.x, 10) &&
+      w.takeToken(e, 'melee')
+    ) {
+      e.nextBlink = w.time + B.every
+      return startTell(w, e, 'blink', B.tell)
+    }
     if (e.cd <= 0 && !playerDown) {
       if (dx > 130 && aligned(e, p, 8) && w.takeToken(e, 'ranged'))
         return startTell(w, e, 'shot', e.def.shot.tell)
@@ -749,6 +821,24 @@ function brain(w, e, dt) {
       seek(w, e, p.x + open * (96 + e.hoverOff), waitY(w, e, p, !wall), 0.9)
       return
     }
+    const H = e.def.howl
+    if (H && w.time >= (e.nextHowl ??= w.time + 1.2) && w.onScreen(e.x, 10)) {
+      let near = 0
+      for (const o of w.enemies)
+        if (
+          o !== e &&
+          !o.dead &&
+          !o.ally &&
+          !o.def.boss &&
+          Math.abs(o.x - e.x) < H.r &&
+          Math.abs(o.y - e.y) < H.r / 2
+        )
+          near++
+      if (near) {
+        e.nextHowl = w.time + H.every
+        return startTell(w, e, 'howl', H.tell)
+      }
+    }
     if (e.cd <= 0 && !playerDown) {
       if (
         dx > 70 &&
@@ -776,7 +866,47 @@ function brain(w, e, dt) {
     face(e, p)
     return
   }
+  // RAZOR FAN: lines up in your lane at a dash's length and cuts through, twice
+  if (ai === 'blade') {
+    const a = e.def.atk
+    if (e.cd <= 0 && !playerDown && dx > 40 && dx < a.range && aligned(e, p, 7) && w.onScreen(e.x, 10))
+      if (w.takeToken(e, 'melee')) return startTell(w, e, 'dash', a.tell)
+    const commit = e.token || (e.cd <= 0 && !playerDown && w.meleeSpace())
+    seek(
+      w,
+      e,
+      clamp(p.x + s * (commit ? 84 : 112 + e.hoverOff), w.left + 10, w.right - 10),
+      commit ? p.y : waitY(w, e, p),
+      0.9
+    )
+    face(e, p)
+    return
+  }
   if (ai === 'guard') {
+    // A shield cannot telegraph a bash through a captain's torso. When a
+    // shield already owns this approach, pivot around the other shoulder.
+    // At a wall there is no room to pass, so fall back to a second depth.
+    const wall = Math.min(p.x - w.left, w.right - p.x) < 62
+    const blocked =
+      !e.bounty &&
+      w.enemies.some(
+        (o) =>
+          o !== e &&
+          !o.dead &&
+          !o.ally &&
+          o.def.ai === 'guard' &&
+          (o.bounty || o.token === 'melee') &&
+          ['tell', 'act', 'sig', 'rec', 'move'].includes(o.st) &&
+          (wall || side(o, p) === s) &&
+          Math.abs(o.x - p.x) < 94 &&
+          Math.abs(o.y - p.y) < 20
+      )
+    if (blocked) {
+      w.releaseToken(e)
+      const open = wall ? (p.x < w.midX ? 1 : -1) : -s
+      seek(w, e, p.x + open * (102 + e.hoverOff), waitY(w, e, p, !wall), 0.98)
+      return
+    }
     if (e.cd <= 0 && !playerDown) {
       if (dx > 50 && dx < 120 && aligned(e, p, 7) && w.takeToken(e, 'melee'))
         return startTell(w, e, 'bash', e.def.bash.tell)
@@ -797,6 +927,12 @@ function brain(w, e, dt) {
   }
   // brawler / sprinter / brute
   const a = e.def.atk
+  // RED MASK: a hit that glanced off the front is answered with a shove
+  const gh = e.guardHits || 0
+  if (e.def.counter && gh !== (e.guardSeen || 0)) {
+    e.guardSeen = gh
+    if (gh && !playerDown && dx < 40 && aligned(e, p, 10)) return startTell(w, e, 'shove', e.def.counter.tell)
+  }
   const close = dx <= a.range + 2 && aligned(e, p, a.depth - 3)
   const had = !!e.token
   if (e.cd <= 0 && !playerDown && (e.token || w.takeToken(e, 'melee'))) {
@@ -807,7 +943,12 @@ function brain(w, e, dt) {
       e.flankAround = e.flank !== s
     }
     // a flanker only swings once it is on its side
-    if (close && (e.flank == null || s === e.flank || e.t > 1.2)) return startTell(w, e, 'melee', a.tell)
+    if (close && (e.flank == null || s === e.flank || e.t > 1.2)) {
+      // AXE CHAIN: every other swing is the whirl
+      if (e.def.sweep && (e.swings = (e.swings || 0) + 1) % 2)
+        return startTell(w, e, 'sweep', e.def.sweep.tell)
+      return startTell(w, e, 'melee', a.tell)
+    }
     let mul = 1
     if (ai === 'sprinter' && dx < 170 && dx > 50 && !e.burst) {
       e.burst = 0.32
@@ -906,6 +1047,50 @@ function actStart(w, e) {
   } else if (k === 'bash') {
     e.vx = e.dir * e.def.bash.dash
     e.act = e.def.bash.active
+  } else if (k === 'blink') {
+    // SHADE FOX: out of the smoke, a step behind you, then a short wind-up for the cut
+    const B = e.def.blink
+    w.addFx({ type: 'puff', x: e.x, y: e.y, z: 30, life: 0.3, color: '#9a7dff' })
+    let bx = p.x - p.dir * 34
+    const lo = Math.max(w.left + 10, w.cam.x + 16),
+      hi = Math.min(w.right - 10, w.cam.x + VW - 16)
+    if (bx < lo || bx > hi) bx = p.x + p.dir * 34
+    e.x = clamp(bx, lo, hi)
+    e.y = p.y
+    e.vx = 0
+    face(e, p)
+    w.addFx({ type: 'puff', x: e.x, y: e.y, z: 30, life: 0.35, color: '#9a7dff' })
+    w.sfx('dodge')
+    e.st = 'tell'
+    e.kind = 'slash'
+    e.t = 0
+    e.tell = B.cut * e.tellMul
+  } else if (k === 'sweep') {
+    w.addFx({
+      type: 'ring',
+      x: e.x,
+      y: e.y,
+      z: 0,
+      flat: true,
+      r: e.def.sweep.r * 1.1,
+      life: 0.3,
+      color: '#ff4a5a',
+    })
+    e.act = 0.24
+  } else if (k === 'howl') {
+    // PACK LEADER: everyone in the ring, itself too, is quicker for a few seconds
+    const H = e.def.howl
+    for (const o of w.enemies)
+      if (!o.dead && !o.ally && !o.def.boss && Math.abs(o.x - e.x) < H.r && Math.abs(o.y - e.y) < H.r / 2)
+        o.howled = w.time + H.time
+    w.addFx({ type: 'ring', x: e.x, y: e.y, z: 0, flat: true, r: H.r, life: 0.5, color: '#ffb36b' })
+    w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 10, 'HOWL', '#ffb36b', { life: 0.8, vy: -14 })
+    w.sfx('roar')
+    e.act = 0.45
+  } else if (k === 'shove') {
+    e.act = e.def.counter.active
+  } else if (k === 'slash') {
+    e.act = 0.1
   } else {
     e.act = e.def.atk.active
     if (e.def.atk.zone) w.sfx('heavy')
@@ -948,8 +1133,9 @@ function actStep(w, e, dt) {
   const p = P(w)
   const k = e.kind
   e.frame = e.def.sprite[3]
-  if (k === 'shot') {
-    if (e.t >= e.act) toRec(w, e, 0.45)
+  if (k === 'shot' || k === 'sweep' || k === 'howl') {
+    // the whirl's ring does the hitting (shots.js slam); a howl hits nobody
+    if (e.t >= e.act) toRec(w, e, k === 'sweep' ? 0.9 : 0.45)
     return
   }
   const a = e.def.atk
@@ -973,8 +1159,9 @@ function actStep(w, e, dt) {
           w.hit(o, { dmg: 14, kind: 'proc', proc: true, juice: true, dir: e.dir, launch: [180, 170], hs: 3 })
         }
       }
-    // a trail of two, not five: three lunging at once must not smear the crowd cyan
-    if (k === 'lunge' && Math.floor(e.t * 60) % 4 === 0)
+    // a trail of two, not five: three lunging at once must not smear the crowd cyan; RAZOR FAN's
+    // cuts leave one too, so the dash reads as a dash
+    if ((k === 'lunge' || (k === 'dash' && a.steps)) && Math.floor(e.t * 60) % 4 === 0)
       w.addFx({
         type: 'after',
         x: e.x,
@@ -983,9 +1170,13 @@ function actStep(w, e, dt) {
         frame: e.frame,
         dir: e.dir,
         life: 0.15,
-        color: '#8fd8ff',
+        color: k === 'dash' ? '#ffffff' : '#8fd8ff',
       })
   }
+  // a raider swings at arm's length, whatever its own reach (RAZOR FAN's is a dash)
+  if (k === 'raid') range = Math.min(range, 44)
+  if (k === 'slash') ({ range, depth, dmg: d, kb } = e.def.blink)
+  if (k === 'shove') ({ range, dmg: d, kb } = e.def.counter)
   // a raider's swing lands on the stall (and on you, if you stand in it)
   if (k === 'raid' && !e.stallHit && stallInReach(w, e, range)) {
     e.stallHit = true
@@ -1001,6 +1192,17 @@ function actStep(w, e, dt) {
     }
   }
   if (e.t >= e.act) {
+    // RAZOR FAN: a beat, then the second cut back toward you
+    if (k === 'dash' && a.steps && e.sub < a.steps - 1) {
+      e.sub++
+      e.st = 'tell'
+      e.t = 0
+      e.tell = a.gap * e.tellMul
+      e.hitDone = false
+      e.vx = 0
+      face(e, p)
+      return
+    }
     if (k === 'melee' && a.hits && e.sub < a.hits - 1) {
       e.sub++
       e.st = 'tell'
@@ -1010,7 +1212,8 @@ function actStep(w, e, dt) {
       return
     }
     e.vx = k === 'dash' || (k === 'lunge' && !e.brake) || k === 'bash' ? e.vx * 0.2 : 0
-    toRec(w, e, k === 'lunge' ? 0.7 : k === 'dash' ? a.rec : k === 'bash' ? e.def.bash.rec : a.rec)
+    const rec = k === 'shove' ? e.def.counter.rec : k === 'bash' ? e.def.bash.rec : a.rec
+    toRec(w, e, k === 'lunge' ? 0.7 : rec)
     if (k === 'dash' && e.def.ai === 'ninja') {
       // hop back after a cut
       e.st = 'air'

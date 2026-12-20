@@ -109,12 +109,18 @@ try {
     window.show(new scenes.LastPitch(r, tally))
     window.tick(130)
   })
+  await press('Escape')
+  await tick(100)
+  assert.deepEqual(await page.evaluate(() => [window.__game.scene.paused, window.__game.scene.t]), [
+    true,
+    130,
+  ])
+  await press('Escape')
   await press() // the ball has only just left the moon
   await tick()
   assert.equal(await page.evaluate(() => window.__game.scene.why), 'EARLY')
-  await tick(90)
-  assert.equal(await page.evaluate(() => window.__game.scene.strikes), 1)
-  await start(true)
+  assert.equal(await page.evaluate(() => window.__game.scene.run.strikes), 1)
+  await start(true) // even before the umpire's call
   assert.deepEqual(await snapshot(), ['LastPitch', 5, 1, 0, 0, null])
   assert.equal(await page.evaluate(() => window.__game.scene.strikes), 1, 'a reload keeps the count')
   await tick(400) // two more go by
@@ -142,6 +148,7 @@ try {
   await tick(240)
   assert.deepEqual(await snapshot(), ['Ending', 5, 100, 0, 2, 'sweet'])
   assert.equal(await page.evaluate(() => window.__game.scene.run.score), 100000)
+  assert.equal(await page.evaluate(() => window.__game.scene.run.homers), 1)
   console.log('PASS  SWEET SPOT with a real held key: 100,000 through the score, one clear')
 
   // The on-screen pad is DOM input over the actual fight, including taps shorter than one tick.

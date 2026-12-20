@@ -65,7 +65,7 @@ export const STAGES = [
     items: ['coal', 'ball', 'manhole'],
     // the stage's own hazard; each area rolls it, an earlier stage's or none (sim/run.js makeRoom)
     gimmick: 'stove',
-    pool: { talgwi: 6, jeoseung: 3, yeou: 1 },
+    pool: { talgwi: 6, jeoseung: 3, yeou: 1, bigmask: 1 },
     intro: '자정, 시장 끝 장승이 눈을 떴다.',
   },
   {
@@ -80,7 +80,9 @@ export const STAGES = [
     fodder: ['talgwi'],
     items: ['ball', 'ball', 'manhole', 'cracker'],
     gimmick: 'cabinet',
-    pool: { talgwi: 5, jeoseung: 3, yeou: 3, saseul: 1.5, twin: 1.5 },
+    pool: { talgwi: 5, jeoseung: 3, yeou: 3, saseul: 1.5, twin: 1.5, bigmask: 1.5 },
+    // the MID BOSS: closes one FIGHT room past the middle of the map (sim/run.js, sim/bounty.js)
+    mid: 'oksajang',
     intro: '기계마다 CONTINUE가 깜빡인다. 동전 넣은 사람은 없다.',
   },
   {
@@ -95,7 +97,7 @@ export const STAGES = [
     fodder: ['talgwi', 'crow'],
     items: ['ball', 'coal', 'manhole', 'cracker'],
     gimmick: 'rush',
-    pool: { talgwi: 3, jeoseung: 3, yeou: 2, saseul: 2, crow: 4, twin: 1.5, express: 1.5 },
+    pool: { talgwi: 3, jeoseung: 3, yeou: 2, saseul: 2, crow: 4, twin: 1.5, express: 1.5, redmask: 2 },
     intro: '이번 역은 저승, 저승역입니다. 내리실 문은 없습니다.',
   },
   {
@@ -120,7 +122,11 @@ export const STAGES = [
       twin: 1,
       express: 1.5,
       stoker: 1.5,
+      redmask: 1,
+      axechain: 1.5,
+      razorfan: 2,
     },
+    mid: 'baengnang',
     intro: '꽃잎이 바람을 거슬러 날아온다.',
   },
   {
@@ -146,7 +152,12 @@ export const STAGES = [
       twin: 1,
       express: 1.5,
       stoker: 1.5,
+      redmask: 1,
+      axechain: 1,
+      razorfan: 1.5,
+      shadefox: 2,
     },
+    mid: 'geumgang',
     intro: '남산타워가 어제보다 낮다.',
   },
   {
@@ -173,6 +184,11 @@ export const STAGES = [
       twin: 1,
       express: 1.5,
       stoker: 2,
+      redmask: 1,
+      axechain: 1,
+      razorfan: 1,
+      shadefox: 1.5,
+      packleader: 2,
     },
     intro: '해 뜨기 47분 전인데 첫차는 아직이다.',
   },

@@ -493,7 +493,7 @@ export class MapScene {
       c: run.hp < run.build.maxHp * 0.35 ? C.red : C.cream,
     })
     lifeIcon(run.char, 154, 18)
-    g.text('×' + run.lives, 160, 14, { f: 's', c: C.cream })
+    g.text('=' + run.lives, 160, 14, { f: 's', c: C.cream })
     coin(228, 9, 9)
     g.text(String(run.coins), 238, 4, { f: 's', c: C.gold })
     g.text(pad(run.score, 8), 290, 4, { f: 'm', c: C.cream })

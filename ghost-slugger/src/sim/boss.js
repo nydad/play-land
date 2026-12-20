@@ -20,7 +20,7 @@ export const RULES = {
   fed: { en: 'FED', kr: '한 번 먹고 왔다.' }, // starts one size up
   gut: { en: 'IRON GUT', kr: '고철 한 입에 두 배로 낫는다.' },
   pack: { en: 'PACK HUNT', kr: '늑대를 처음부터 부른다.' }, // and again at RAGE
-  brakes: { en: 'NO BRAKES', kr: '2페이즈부터 두 번 돌진한다.' },
+  brakes: { en: 'NO BRAKES', kr: 'RAGE부터 두 번 돌진한다.' },
 }
 export const rulesFor = (type) => BOSSES[type]?.rules || []
 const rule = (e, id) => e.rule === id

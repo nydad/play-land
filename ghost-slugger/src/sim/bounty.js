@@ -1,7 +1,7 @@
 // BOUNTY: every ELITE room sends one named lieutenant with its grunts. Bigger, 2.5 times the life
 // (a heavy, 1.6x), and it shrugs off hits until its poise breaks (OPENING!, like a boss); a JUST
 // DODGE on its rush opens it at once. Each type has one move of its own, always announced.
-import { clamp } from '../core/util.js'
+import { clamp, bodyW } from '../core/util.js'
 import { STAGES } from '../data/stages.js'
 import { dropItem } from './items.js'
 import { dropCard } from './arcade.js'
@@ -19,7 +19,30 @@ export const BOUNTIES = {
   wolf: { en: 'EUNGALGI', kr: '은갈기', sig: 'howl' },
 }
 
+// MID-BOSS: the big one a FIGHT room past the middle of the map closes on, once a stage
+// (data/enemies.js, sim/run.js makeRoom). The lieutenant's rules with more of everything: three
+// moves taken in turn, more life and poise, a three-layer bar and a bigger payout.
+export const MID = {
+  oksajang: { en: 'OKSAJANG', kr: '옥사장', sigs: ['spin', 'rush', 'quake'], hp: 3 },
+  baengnang: { en: 'BAENGNANG', kr: '백랑', sigs: ['dash', 'flurry', 'howl'], hp: 4 },
+  geumgang: { en: 'GEUMGANG', kr: '금강역사', sigs: ['quake', 'rush', 'spin'], hp: 3 },
+}
+
 export function makeBounty(w, e) {
+  const mid = MID[e.type]
+  if (mid) {
+    e.bounty = mid
+    e.mid = true
+    e.scale = e.def.scale
+    // on top of the elite x1.6: about a third of the stage boss, never close to it
+    e.hp = e.max = Math.round(e.max * mid.hp)
+    e.poise = 0
+    e.poiseMax = Math.max(120, e.max * 0.14)
+    e.sigCd = 2
+    e.sigI = 0
+    w.foe = e
+    return
+  }
   e.bounty = BOUNTIES[e.type] || BOUNTIES.talgwi
   e.scale = 1.3
   // on top of the elite x1.6: four times a light grunt, two and a half a heavy one, so which
@@ -34,6 +57,16 @@ export function makeBounty(w, e) {
 const P = (w) => w.player
 // MANGNANI's chain: the floor ring and the hit share this radius
 const SPIN_R = 54
+// a mid-boss's round moves reach as far as it is bigger than a lieutenant
+const reach = (e) => (e.mid ? e.scale / 1.3 : 1)
+// which moves it can start from here
+function sigOk(e, id, dx, dy) {
+  if (id === 'rush' || id === 'dash') return dx < 260 && dy < 50
+  if (id === 'spin' || id === 'flurry' || id === 'quake') return dx < 90 * reach(e) && dy < 30
+  // EUNGALGI howls once below 70%; BAENGNANG again below 35%
+  if (id === 'howl') return (e.howls || 0) < (e.mid ? 2 : 1) && e.hp < e.max * (e.howls ? 0.35 : 0.7)
+  return dx > 60 && dx < 240
+}
 const dmg = (e, n) => Math.round(n * e.dmgMul)
 function warn(w, e, t) {
   w.addFx({ type: 'warn', x: e.x, y: e.y, z: e.def.h * e.scale + 8, life: t, color: '#ff4a5a' })
@@ -87,6 +120,11 @@ function shot(w, e, vx, vy, d, kind) {
 // Runs before the type's own brain. True when it took the frame.
 export function bountyStep(w, e, dt) {
   const p = P(w)
+  // its name plate as it walks in (the room's BOUNTY banner is world.js's, said the frame before)
+  if (e.mid && !e.plated) {
+    e.plated = true
+    w.say('MID BOSS', '#ff8a3d', e.bounty.en + '  ' + e.bounty.kr, 2)
+  }
   e.flinch = Math.max(0, (e.flinch || 0) - dt)
   // back on its feet after an opening: armour up again, and a moment before poise builds
   if (e.open && e.st === 'move') {
@@ -113,16 +151,17 @@ export function bountyStep(w, e, dt) {
   const dx = Math.abs(p.x - e.x),
     dy = Math.abs(p.y - e.y)
   if (e.sigCd > 0 || !w.onScreen(e.x, 20) || p.st === 'dead' || p.st === 'out') return false
-  const id = e.bounty.sig
-  const ok =
-    id === 'rush' || id === 'dash'
-      ? dx < 260 && dy < 50
-      : id === 'spin' || id === 'flurry' || id === 'quake'
-        ? dx < 90 && dy < 30
-        : id === 'howl'
-          ? e.hp < e.max * 0.7 && !e.howled
-          : dx > 60 && dx < 240
-  if (!ok) return false
+  // a lieutenant has one move; a mid-boss goes round its three, skipping one it cannot start here
+  const sigs = e.bounty.sigs || [e.bounty.sig]
+  let id = null
+  for (let k = 0; k < sigs.length && !id; k++) {
+    const c = sigs[((e.sigI || 0) + k) % sigs.length]
+    if (sigOk(e, c, dx, dy)) {
+      id = c
+      e.sigI = ((e.sigI || 0) + k + 1) % sigs.length
+    }
+  }
+  if (!id) return false
   w.releaseToken(e)
   e.st = 'sig'
   e.t = 0
@@ -143,7 +182,7 @@ function done(w, e) {
   e.st = 'move'
   e.t = 0
   e.sig = null
-  e.sigCd = w.rng.range(5.5, 8)
+  e.sigCd = e.mid ? w.rng.range(3, 4.5) : w.rng.range(5.5, 8)
   e.cd = Math.max(e.cd, 0.6)
 }
 
@@ -254,7 +293,7 @@ function sigStep(w, e, p, dt) {
               kind: 'reach',
               x: e.x,
               y: e.y,
-              r: SPIN_R,
+              r: SPIN_R * reach(e),
               warn: wind,
               t: 0,
               life: wind + 0.5,
@@ -270,7 +309,7 @@ function sigStep(w, e, p, dt) {
               kind: 'shock',
               x: e.x,
               y: e.y,
-              r: e.def.w,
+              r: e.mid ? bodyW(e) : e.def.w,
               speed: 180,
               max: 260,
               dirs: [-1, 1],
@@ -285,7 +324,7 @@ function sigStep(w, e, p, dt) {
           }
         } else {
           e.flip = Math.floor(s.t * 16) % 2
-          melee(w, e, s, SPIN_R, 0, 14, { round: true, down: true, kb: 150 })
+          melee(w, e, s, SPIN_R * reach(e), 0, 14, { round: true, down: true, kb: 150 })
           if (s.t <= dt + 1e-9) w.sfx('bigswing')
         }
         if (s.t > (quake ? 0.5 : 0.45)) {
@@ -320,7 +359,7 @@ function sigStep(w, e, p, dt) {
       }
       break
     }
-    // EUNGALGI: once, when hurt, it howls and two more come
+    // EUNGALGI: once, when hurt, it howls and two more come. BAENGNANG calls its own pack, twice.
     case 'howl': {
       e.frame = F[2]
       if (s.t <= dt + 1e-9) {
@@ -328,9 +367,9 @@ function sigStep(w, e, p, dt) {
         w.sfx('roar')
       }
       if (s.t > 0.8) {
-        e.howled = true
+        e.howls = (e.howls || 0) + 1
         const fod = STAGES[w.room.stage]?.pool
-        const type = fod && fod.wolf ? 'wolf' : 'talgwi'
+        const type = e.mid || (fod && fod.wolf) ? 'wolf' : 'talgwi'
         for (let i = 0; i < 2; i++) {
           const m = w.spawn({ type, side: i ? 'L' : 'R' })
           m.cd = 1 + i * 0.5
@@ -376,6 +415,7 @@ export function openUp(w, e) {
 
 // paid out where it falls
 export function bountyDeath(w, e) {
+  if (e.mid) return midDeath(w, e)
   w.pop(e.x, e.y - e.def.h * e.scale - 12, 'BOUNTY', '#ffcf3f', { big: true })
   w.score(5000, true)
   dropItem(w, e.x, e.y, w.stageItem())
@@ -387,4 +427,20 @@ export function bountyDeath(w, e) {
   w.run.tick('bounty', 'bounty')
   // the gold '?' has two: the bar goes over to the one still standing
   if (w.foe === e) w.foe = w.enemies.find((o) => o.bounty && !o.dead && o !== e) || null
+}
+
+// a mid-boss pays twice a lieutenant: the score, a stage item, a handful of coins, rice and a card
+function midDeath(w, e) {
+  w.pop(e.x, e.y - e.def.h * e.scale - 12, 'MID BOSS', '#ff8a3d', { big: true })
+  w.score(10000, true)
+  w.shake = Math.max(w.shake, 6)
+  dropItem(w, e.x, e.y, w.stageItem())
+  for (let i = 0; i < 8; i++) w.drop(clamp(e.x + (i - 3.5) * 8, w.left + 8, w.right - 8), e.y, 'coins')
+  w.drop(e.x, e.y, 'rice')
+  dropCard(w, e.x, e.y)
+  if (w.rng.chance(0.35)) w.drop(e.x, e.y, 'toad')
+  // once a stage: the next FIGHT room past the middle is a plain one (sim/run.js makeRoom)
+  const mids = (w.run.mids = w.run.mids || [])
+  if (!mids.includes(w.room.stage)) mids.push(w.room.stage)
+  if (w.foe === e) w.foe = null
 }

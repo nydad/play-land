@@ -83,6 +83,7 @@ export class Run {
     this.extends = 0
     this.extScore = 0 // this credit's points without the GATE bonus: EXTEND reads these
     this.eliteWins = 0 // every other ELITE pays a treasure (reward.js)
+    this.mids = [] // the stages whose MID BOSS is down (sim/bounty.js)
     this.time = 0 // seconds played
     this.bossTimes = []
     this.perfects = 0
@@ -195,6 +196,7 @@ export class Run {
     r.bonusPlayed = r.bonusPlayed ?? 0
     r.extScore = r.extScore ?? Math.round(r.score / (1 + (r.gate || 0) * 0.1))
     r.eliteWins = r.eliteWins ?? 0
+    r.mids = r.mids || []
     const hp = r.hp
     r.build = null
     r.hp = null
@@ -652,8 +654,21 @@ const COST = {
   twinlet: 0.5,
   express: 1.5,
   stoker: 1.6,
+  oksajang: 2.6,
+  baengnang: 1.8,
+  geumgang: 2.2,
 }
 const cost = (t) => COST[t] || 1
+// The MID BOSS closes the first FIGHT room the route takes from the third column on (the second,
+// when the third has none it can be in), once a stage: it is down once run.mids has the stage.
+// Not in a HORDE, a SIEGE, the LAST CAR or an ambush: those rooms have their own point. A resumed
+// room rolls it again until it falls.
+const midOk = (n) => n.kind === 'fight' && !n.ambush && (!n.mod || n.mod === 'blackout' || n.mod === 'timed')
+const midRoom = (run, node) =>
+  !!STAGES[run.stage].mid &&
+  midOk(node) &&
+  (node.col >= 2 || (node.col === 1 && !run.map?.nodes.some((n) => n.col === 2 && midOk(n)))) &&
+  !(run.mids || []).includes(run.stage)
 
 // ------------------------------------------------------------------
 // Waves from the stage pool. Budget grows with stage and column.
@@ -803,10 +818,26 @@ export function makeRoom(run, node) {
       last.list.push({ type: t, elite: true, affix: af(), side: 'L', delay: 1.1 })
     }
   }
+  if (midRoom(run, node)) {
+    // its wave keeps half its grunts, plain ones, and it walks in after them
+    const last = room.waves[room.waves.length - 1]
+    last.list = last.list.slice(0, Math.ceil(last.list.length / 2))
+    for (const s of last.list) delete s.affix
+    last.list.push({
+      type: STAGES[run.stage].mid,
+      elite: true,
+      bounty: true,
+      mid: true,
+      side: 'R',
+      delay: 1.2,
+    })
+    room.mid = STAGES[run.stage].mid
+  }
   // par: what the room should take, from what is in it (the RANK and TIME ATTACK read it)
   room.cost = 0
   for (const wv of room.waves)
-    for (const s of wv.list) room.cost += cost(s.type) * (s.bounty ? 4 : s.elite ? 1.8 : s.horde ? 0.6 : 1)
+    for (const s of wv.list)
+      room.cost += cost(s.type) * (s.mid ? 6 : s.bounty ? 4 : s.elite ? 1.8 : s.horde ? 0.6 : 1)
   room.par = Math.round(parOf(room, run.stage) * (mod === 'timed' ? 0.9 : 1))
   if (mod === 'lastcar') room.par = lastCarPar(room, run.stage)
   room.gims = rollGimmicks(room, run.stage)

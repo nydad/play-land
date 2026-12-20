@@ -7,7 +7,7 @@ import { Title } from './title.js'
 import { StageIntro, MapScene } from './map.js'
 import { Reward, StageClear } from './reward.js'
 import { Shop, Rest, EventScene } from './stops.js'
-import { Continue, GameOver, NameEntry, Ending } from './over.js'
+import { Continue, GameOver, NameEntry, Ending, hiRow } from './over.js'
 import { LastPitch } from './lastpitch.js'
 import { Options } from './meta.js'
 
@@ -147,6 +147,9 @@ export function finalize(game, run, won) {
     if (!run.daily && run.continues <= (run.gate >= 8 ? 0 : 2))
       s.gateMax = Math.max(s.gateMax, Math.min(10, run.gate + 1))
   }
+  // the HI-SCORE row waits here until the initials go in: a tab closed during the ending or
+  // GAME OVER gets NameEntry again from Boot instead of losing the score
+  if (!run.daily && run.best > 0 && rankOf(s, run.best) >= 0) s.pendingHi = hiRow(run, won)
   if (run.daily) {
     const key = String((run.seed - 1) / 7)
     const prev = s.daily[key]
@@ -166,8 +169,13 @@ export function ending(game, run) {
   game.go(end)
 }
 export function afterGameOver(game, run) {
-  if (!run.daily && rankOf(game.save, run.best) >= 0 && run.best > 0) return game.go(new NameEntry(run))
+  if (game.save.pendingHi) return game.go(new NameEntry(game.save.pendingHi))
   title(game, { menu: true })
+}
+// after the boot gate: a HI-SCORE row a closed tab left unnamed comes first
+export function boot(game) {
+  if (game.save.pendingHi) return game.go(new NameEntry(game.save.pendingHi), { cut: true })
+  game.go(new Title({ boot: true }), { cut: true })
 }
 export function options(game, back) {
   game.go(new Options(back))

@@ -612,31 +612,74 @@ function byRed(p, w, h) {
   return m
 }
 const FUR = (s, v) => s < 0.36 && v > 0.3
+const RED = (h, s, v) => (h < 18 || h > 335) && s > 0.5 && v > 0.3
+const mix3 = (p, i, c, k) => [
+  p[i] + (c[0] - p[i]) * k,
+  p[i + 1] + (c[1] - p[i + 1]) * k,
+  p[i + 2] + (c[2] - p[i + 2]) * k,
+]
+// Fur ramps keep their order (a lighter pixel stays lighter) and ease in from the dark end, so a
+// fur pixel never flips against the jacket or outline pixel beside it; dark pixels (eyes, snout,
+// outline, the black clothes) are left alone.
 const LOOKS = {
-  // PACK LEADER: the white fur dyed charcoal, the jacket ember-dark, every cyan glow (trim,
-  // claws, eyes) turned amber. Teeth and soles stay white.
+  // PACK LEADER: the white fur dyed grey (mid grey and up: the face has to hold against STAGE 6's
+  // dark hall), the jacket ember, every cyan glow (trim, claws, eyes) amber. Teeth, soles stay white.
   ink(p, w, h) {
     const keep = byRed(p, w, h)
     tone(p, (hh, s, v, i) => {
       if (FUR(s, v)) {
         if (keep[i >> 2]) return
-        const t = ((v - 0.3) / 0.7) ** 2
-        return [34 + 78 * t, 29 + 66 * t, 40 + 62 * t]
+        const t = (v - 0.3) / 0.7
+        return mix3(p, i, [104 + 70 * t, 96 + 68 * t, 116 + 58 * t], Math.min(1, t * 4))
       }
       if (hh > 150 && hh < 215 && s > 0.3) return fromHsv(34, Math.min(1, s * 1.08), v)
       if (hh >= 215 && hh < 300) return fromHsv(6, s * 0.85, Math.min(1, v * 1.25))
     })
   },
-  // BAENGNANG: still the white wolf, but its fur shades to frost blue and the black jacket is a
-  // pale coat, so it is not one of its own pack enlarged
-  frost(p) {
-    tone(p, (hh, s, v) => {
-      if (FUR(s, v)) {
-        const k = Math.min(1, Math.max(0, (0.97 - v) / 0.45))
-        return k ? fromHsv(210, 0.1 + 0.55 * k, Math.min(1, v + 0.14)) : null
+  // BAENGNANG: still the white wolf; its fur shades to frost blue, the darker the bluer
+  frost(p, w, h) {
+    const keep = byRed(p, w, h)
+    tone(p, (hh, s, v, i) => {
+      if (!FUR(s, v) || keep[i >> 2]) return
+      const t = (v - 0.3) / 0.7
+      return mix3(p, i, fromHsv(210, 0.72 * (1 - t), 0.6 + t * 0.4), Math.min(1, t * 4))
+    })
+  },
+  // RED MASK: the mask itself is red (the whites joined to its red marks, in the upper half of
+  // the body), its marks gold, the hood dark so the mask stands out. Skin keeps its own tone.
+  redmask(p, w, h) {
+    let top = h,
+      bot = 0
+    for (let n = 0; n < w * h; n++)
+      if (p[n * 4 + 3]) {
+        top = Math.min(top, (n / w) | 0)
+        bot = Math.max(bot, (n / w) | 0)
       }
-      if (hh >= 215 && hh < 300 && s >= 0.36 && v < 0.5)
-        return fromHsv(212, 0.2 + (0.5 - v) * 0.45, Math.min(1, 0.5 + v * 1.5))
+    const end = Math.round(top + (bot - top) * 0.5) * w
+    const is = (n, f) => p[n * 4 + 3] && f(...toHsv(p[n * 4], p[n * 4 + 1], p[n * 4 + 2]))
+    const white = (hh, s, v) => s < 0.3 && v > 0.55
+    const m = new Uint8Array(w * h),
+      q = []
+    const spread = (n) => {
+      for (const k of [n - 1, n + 1, n - w, n + w])
+        if (k >= 0 && k < end && !m[k] && is(k, white)) {
+          m[k] = 1
+          q.push(k)
+        }
+    }
+    for (let n = 0; n < end; n++) if (is(n, RED)) spread(n)
+    while (q.length) spread(q.pop())
+    tone(p, (hh, s, v, i) => {
+      if (m[i >> 2]) return fromHsv(2, 0.8, v * 0.95)
+      if (i >> 2 < end && RED(hh, s, v)) return fromHsv(44, 0.6, Math.min(1, v * 1.3))
+      if (hh >= 240 && hh < 325 && s > 0.2) return fromHsv(352, s * 0.6, v * 0.6)
+    })
+  },
+  // OKSAJANG: steel. The skin and rope go grey-blue, the iron on it brighter.
+  steel(p) {
+    tone(p, (hh, s, v) => {
+      if (hh > 5 && hh < 50 && s > 0.2) return fromHsv(214, 0.2, v * 0.96)
+      if (s < 0.2 && v > 0.3) return fromHsv(210, 0.06, Math.min(1, v * 1.3))
     })
   },
 }

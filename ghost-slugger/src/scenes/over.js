@@ -11,7 +11,6 @@ import { ENEMIES } from '../data/enemies.js'
 import { segDigit } from './map.js'
 import { pressStart } from './title.js'
 import * as flow from './flow.js'
-import { BOUND } from '../core/input.js'
 
 export class Continue {
   constructor(fight) {
@@ -199,17 +198,9 @@ export class NameEntry {
     if (inp.pressed.left) this.pos = Math.max(0, this.pos - 1)
     if (inp.pressed.right) this.pos = Math.min(2, this.pos + 1)
     if (inp.pressed.up || inp.pressed.down || inp.pressed.left || inp.pressed.right) game.sfx('move')
-    for (const code of inp.typed) {
-      if (code === 'Backspace') this.pos = Math.max(0, this.pos - 1)
-      // Z is NEXT and WASD move the cursor: a bound key acts as its button, never as a letter
-      if (BOUND.has(code)) continue
-      const m = /^Key([A-Z])$|^Digit(\d)$/.exec(code)
-      if (m) {
-        L[this.pos] = ABC.indexOf(m[1] || m[2])
-        this.pos = Math.min(3, this.pos + 1)
-        game.sfx('blip')
-      }
-    }
+    // The cabinet way: the stick picks the letter, the button takes it. Letters are never typed:
+    // half the keyboard is the pad (Z is NEXT, WASD the stick), so a typed name came out mangled.
+    if (inp.typed.includes('Backspace')) this.pos = Math.max(0, this.pos - 1)
     if (inp.pointer) {
       const p = inp.pointer
       const i = Math.floor((p.x - (W / 2 - 45)) / 30)
@@ -234,6 +225,7 @@ export class NameEntry {
     game.save.lastName = name
     game.persist()
     game.sfx('cheer')
+    game.sfx('entry')
     this.done = true
     this.t = 0
   }
@@ -350,6 +342,7 @@ export class Ending {
     if (f === HOMER.launch && !this.run.lastPitch) game.sfx('homerun')
     // the stand-in shot's moon bursts on screen; the painted stills break it in the picture
     if (f === HOMER.hit && !this.still) game.sfx('burst')
+    if (f === E.dawn) game.sfx('dawn')
     // the alarm clock lights a digit at a time, then the bell
     if (f >= E.words && f <= E.words + 18 && (f - E.words) % 6 === 0) game.sfx('seg')
     if (f === E.words + 24) game.sfx('gong')

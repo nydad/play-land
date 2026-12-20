@@ -451,9 +451,10 @@ export class MapScene {
         else this.mark(n.kind, x, y, fg, a)
       }
       if (here) g.text('▼', x, y - r - 11, { f: 's', c: C.cream, align: 'center' })
-      // the first of these rooms the route enters holds the stage's MID BOSS
-      else if (!past && midRoom(run, n))
-        g.text('MID', x, y - r - 10, { f: 's', c: MID_C, align: 'center', sh: C.ink })
+      // The MID BOSS is in whichever marked room the route enters first, so only the rooms on
+      // offer wear it, beside the node: a caption above would run into the caption of the room over it.
+      if (isChoice && midRoom(run, n))
+        g.text('MID', x - r - 4, y - 3, { f: 's', c: MID_C, align: 'right', sh: C.ink })
       // a modified FIGHT wears a small diamond in the modifier's colour, so the route can be planned
       const mod = n.mod && MODS[n.mod]
       if (mod && !(past && !here)) {

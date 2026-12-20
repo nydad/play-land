@@ -71,8 +71,11 @@ const mid = document.createElement('canvas')
 const midCtx = mid.getContext('2d', { alpha: false })
 let sharpOn = false
 function fit() {
-  const vw = window.innerWidth,
-    vh = window.innerHeight
+  // the room inside the notch and the home bar (#wrap's padding is the safe-area insets)
+  const cs = getComputedStyle(wrap)
+  const pad = (k) => parseFloat(cs[k]) || 0
+  const vw = Math.max(1, window.innerWidth - pad('paddingLeft') - pad('paddingRight')),
+    vh = Math.max(1, window.innerHeight - pad('paddingTop') - pad('paddingBottom'))
   let s = Math.min(vw / W, vh / H)
   const si = Math.floor(s)
   if (si >= 2 && s - si < 0.35) s = si
@@ -80,6 +83,12 @@ function fit() {
     ch = Math.floor(H * s)
   canvas.style.width = cw + 'px'
   canvas.style.height = ch + 'px'
+  // where the picture sits, for the touch pad: its II button stays off the HUD (frame.html)
+  const gx = (vw - cw) / 2,
+    gy = (vh - ch) / 2
+  wrap.style.setProperty('--cright', pad('paddingRight') + gx + 'px')
+  wrap.style.setProperty('--ctop', pad('paddingTop') + gy + 'px')
+  wrap.classList.toggle('roomy', gx >= 60 || gy >= 54)
   const px = ch / H
   const dpr = window.devicePixelRatio || 1
   const dev = px * dpr
@@ -106,8 +115,32 @@ function present() {
   midCtx.drawImage(canvas, 0, 0, mid.width, mid.height)
   outCtx.drawImage(mid, 0, 0, out.width, out.height)
 }
-window.addEventListener('resize', fit)
-window.addEventListener('orientationchange', fit)
+// a phone held upright shows ROTATE (frame.html) over the game: stop the fight under it
+const rotateEl = document.getElementById('rotate')
+const pauseScene = () => {
+  const s = game.scene
+  if (s instanceof Fight && !s.paused && !s.done && !s.demo) s.autoPause = true
+  if (s instanceof LastPitch && !s.paused && !s.res) s.autoPause = true
+}
+let upright = false
+function turned() {
+  fit()
+  const now = !!rotateEl && getComputedStyle(rotateEl).display !== 'none'
+  if (now && !upright) pauseScene()
+  upright = now
+}
+const markTouch = () => {
+  document.documentElement.classList.add('touch')
+  turned()
+}
+if (window.matchMedia?.('(pointer: coarse)').matches) markTouch()
+window.addEventListener('touchstart', markTouch, { once: true, passive: true })
+window.addEventListener('resize', turned)
+window.addEventListener('orientationchange', turned)
+window.visualViewport?.addEventListener('resize', fit)
+// iOS: no pinch zoom, no long-press menu over the game
+for (const ev of ['gesturestart', 'gesturechange', 'contextmenu'])
+  document.addEventListener(ev, (e) => (ev !== 'contextmenu' || game.touchMode) && e.preventDefault())
 game.applyCrt = () => {
   wrap.classList.toggle('crt', !!game.save.settings.crt)
   fit()
@@ -129,11 +162,14 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) chip.ac?.suspend?.()
   else chip.ac?.resume?.()
 })
+// the window lost the keyboard (another app or window in front): pause and go quiet; the sound
+// comes back with the focus, or with the next key or tap (chip.ensure)
 window.addEventListener('blur', () => {
-  const s = game.scene
-  if (s instanceof Fight && !s.paused && !s.done && !s.demo) s.autoPause = true
-  if (s instanceof LastPitch && !s.paused && !s.res) s.autoPause = true
+  pauseScene()
+  chip.ac?.suspend?.()
 })
+window.addEventListener('focus', () => !document.hidden && chip.ac?.resume?.())
+window.addEventListener('pagehide', () => chip.ac?.suspend?.())
 
 // ---------- loading ----------
 // The logo and the small font come first, so the boot screen can show the whole logo charging up
@@ -199,7 +235,6 @@ function start() {
   game.go(new Boot())
   let last = performance.now()
   let acc = 0
-  let padEl = null // the touch pad, once touch.js has built it
   function frame(now) {
     acc += Math.min(0.1, (now - last) / 1000)
     last = now
@@ -217,8 +252,6 @@ function start() {
     }
     if (n >= 5 * steps) acc = 0
     game.updatePad?.()
-    padEl ||= document.getElementById('pad')
-    padEl?.classList.toggle('low', game.scene instanceof LastPitch)
     game.draw()
     present()
     requestAnimationFrame(frame)

@@ -13,3 +13,12 @@ export const markDepth = (h) => h.r * 0.42
 export const inMark = (h, p) => ((p.x - h.x) / h.r) ** 2 + ((p.y - h.y) / markDepth(h)) ** 2 < 1
 export const tracking = (h) => !h.fired && h.t < h.warn * 0.5
 export const pillarLive = (h) => h.fired && !h.hit && h.t < h.warn + 0.22
+
+// The gold arc and the frontal damage reduction must return on the same frame.
+export const guardUp = (e, time) =>
+  !!e.def.shield &&
+  !(e.guardBroken && time < e.guardT) &&
+  e.st !== 'air' &&
+  e.st !== 'down' &&
+  e.st !== 'hurt' &&
+  e.st !== 'grabbed'

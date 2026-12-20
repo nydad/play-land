@@ -317,7 +317,8 @@ Object.assign(ENEMIES, {
     ...ENEMIES.talgwi,
     name: '붉은탈',
     en: 'RED MASK',
-    hue: 60,
+    hue: 'redmask',
+    ward: true, // look only: the guard is drawn as a paper ward (view/world.js guardWard)
     hp: 54,
     pts: 220,
     shield: true,
@@ -401,8 +402,35 @@ export const AFFIXES = {
 // Mid-bosses (sim/bounty.js MID): a known ghost grown big, one per stage from STAGE 2, closing a
 // FIGHT room past the middle of the map (sim/run.js makeRoom). More than a BOUNTY (three moves,
 // a three-layer bar), less than the stage boss. No new art: the same frames, scaled and hued.
+// Look only (view/world.js, core/gfx.js): `hue` is a turn in degrees or a named look, `aura` the
+// spirit fire a mid-boss carries along its back (light, mid, deep), `halo` a nimbus behind the head.
 Object.assign(ENEMIES, {
-  oksajang: { ...ENEMIES.saseul, name: '옥사장', en: 'OKSAJANG', scale: 1.5, hue: 205, pts: 1000 },
-  baengnang: { ...ENEMIES.wolf, name: '백랑', en: 'BAENGNANG', scale: 1.45, hue: 'frost', pts: 1000 },
-  geumgang: { ...ENEMIES.guard, name: '금강역사', en: 'GEUMGANG', scale: 1.4, hue: 320, pts: 1000 },
+  oksajang: {
+    ...ENEMIES.saseul,
+    name: '옥사장',
+    en: 'OKSAJANG',
+    scale: 1.5,
+    hue: 'steel',
+    aura: ['#f4fff0', '#8dffb4', '#2fbf7a'],
+    pts: 1000,
+  },
+  baengnang: {
+    ...ENEMIES.wolf,
+    name: '백랑',
+    en: 'BAENGNANG',
+    scale: 1.45,
+    hue: 'frost',
+    aura: ['#ffffff', '#bfeaff', '#6fc4ff'],
+    pts: 1000,
+  },
+  geumgang: {
+    ...ENEMIES.guard,
+    name: '금강역사',
+    en: 'GEUMGANG',
+    scale: 1.4,
+    hue: 320,
+    aura: ['#fffbe0', '#ffd24a', '#c9741f'],
+    halo: true,
+    pts: 1000,
+  },
 })

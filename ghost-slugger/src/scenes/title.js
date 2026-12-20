@@ -341,8 +341,11 @@ export class Title {
     if (!menu && f >= TAG_IN) {
       const all = TAGLINE.length
       const n = Math.min(all, (f - TAG_IN) * 2)
-      g.text(TAGLINE.slice(0, n), LX + 6, LY + 110, { f: 'm', c: C.cream, sh: C.ink })
-      if (n >= all) g.text(TAGLINE_EN, LX + 6, LY + 124, { f: 's', c: C.gold, sh: C.ink })
+      // two lines: on one, its second sentence ran over the slugger's fist and the bat's knob
+      const cut = TAGLINE.indexOf('. ') + 1
+      g.text(TAGLINE.slice(0, Math.min(n, cut)), LX + 6, LY + 108, { f: 'm', c: C.cream, sh: C.ink })
+      if (n > cut + 1) g.text(TAGLINE.slice(cut + 1, n), LX + 6, LY + 121, { f: 'm', c: C.cream, sh: C.ink })
+      if (n >= all) g.text(TAGLINE_EN, LX + 6, LY + 136, { f: 's', c: C.gold, sh: C.ink })
     }
     if (!menu && f >= PRESS_IN) pressStart(LX + 137, 186, f - PRESS_IN)
     if (menu) {

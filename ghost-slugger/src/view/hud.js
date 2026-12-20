@@ -13,7 +13,7 @@ import { BONUS, MODS } from '../sim/run.js'
 import { GIMMICKS } from '../sim/gimmicks.js'
 import { featById, unlockName } from '../data/feats.js'
 import { paletteOf } from '../data/palettes.js'
-import { PORTRAITS, PORTRAIT_S } from '../data/portraits.js'
+import { PORTRAITS, PORTRAIT_S, SLUGGERS, SLUGGER_S } from '../data/portraits.js'
 
 const INK = '#05040e'
 const CREAM = '#fff6e0'
@@ -178,10 +178,12 @@ function slotOf(w) {
     (tg.dead && w.time - w.targetT >= 0.5)
   )
     return null
-  const name = (tg.affix?.size ? [...tg.affix].map((a) => AFFIXES[a].name).join(' ') + ' ' : '') + tg.def.en
+  // its affixes go under the bar, each in its own colour: on the name line two of them and ELITE
+  // ran the name out under the plates in the middle
   return {
     e: tg,
-    name,
+    name: tg.def.en,
+    tags: tg.affix?.size ? [...tg.affix].map((a) => AFFIXES[a]) : null,
     sub: tg.elite ? 'ELITE' : '',
     subC: RED,
     nameC: tg.elite || tg.affix?.size ? RED : CREAM,
@@ -195,7 +197,8 @@ const slotLen = (w, sl) => (!sl.big ? 110 : w.mod || w.room.timer ? 130 : 230)
 const slotRight = (w, sl) =>
   Math.max(
     31 + slotLen(w, sl) + 4 + (sl.cuts.length > 2 ? 16 : 3),
-    36 + g.measure(sl.name, 'm') + (sl.sub ? 6 + g.measure(sl.sub, 's') : 0)
+    36 + g.measure(sl.name, 'm') + (sl.sub ? 6 + g.measure(sl.sub, 's') : 0),
+    sl.tags ? 34 + sl.tags.reduce((n, a) => n + g.measure(a.name, 's') + 5, 0) : 0
   )
 function drawSlot(w, sl) {
   const e = sl.e
@@ -223,6 +226,11 @@ function drawSlot(w, sl) {
     const pw = Math.round((len * Math.min(e.poise, e.poiseMax)) / e.poiseMax)
     if (pw) g.rect(32, SLOT_Y + 21, pw + 2, 3, INK)
     g.rect(33, SLOT_Y + 22, pw, 1, GOLD)
+  }
+  let tx = 33
+  for (const a of sl.tags || []) {
+    g.text(a.name, tx, SLOT_Y + 21, { f: 's', c: a.color, ol: INK })
+    tx += g.measure(a.name, 's') + 5
   }
 }
 // A grunt's face for the slot: a window on its idle frame at 1:1, in its colour variant. Where
@@ -271,6 +279,23 @@ function headShot(e, x, y, s) {
   ctx.restore()
 }
 
+// the slugger's own head for the player block, in the colour she wears; the painted face stands
+// in where no window is picked
+function sluggerHead(id, ch, x, y, pal) {
+  const key = ch.sheet + ':0'
+  const win = SLUGGERS[id],
+    f = g.frameOf(key)
+  if (!win || !f) return g.imageHue(ch.face + '_hud', x, y, pal)
+  const ctx = g.ctx
+  g.rect(x, y, SLUGGER_S, SLUGGER_S, '#34406e')
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(x, y, SLUGGER_S, SLUGGER_S)
+  ctx.clip()
+  g.sprHue(key, x + f[4] - win[0], y + f[5] - win[1], pal, {})
+  ctx.restore()
+}
+
 export function drawHud(w, run, o = {}) {
   const p = w.player
   const b = w.b
@@ -283,7 +308,7 @@ export function drawHud(w, run, o = {}) {
   // life bar, the LIFE stock as =N by the face ----
   const ch = CHARACTERS[run.char]
   frame(1, 0, 30)
-  g.imageHue(ch.face + '_hud', 3, 2, paletteOf(run.char, run.color))
+  sluggerHead(run.char, ch, 3, 2, paletteOf(run.char, run.color))
   g.text(ch.en, 34, 0, { f: 'm', c: GOLD })
   g.text(pad(run.score, 8), 33 + HP_W + 4, 0, { f: 'm', c: CREAM, align: 'right' })
   const maxHp = b.maxHp
@@ -455,7 +480,8 @@ export function drawHud(w, run, o = {}) {
 }
 const BIG_BANNERS = new Set(['CLEAR', 'PERFECT', 'K.O.', 'TIME UP'])
 const STRIP_H = 17
-const slideX = (k) => Math.round((1 - Math.min(1, k * 8)) * (W / 2))
+// a short slide: from half a screen away a strip crossed the HITS counter on its way in
+const slideX = (k) => Math.round((1 - Math.min(1, k * 8)) * 28)
 // the top of the plates under the top bar's middle: below the BONUS timer or the room modifier
 const centreTop = (w) =>
   w.room.timer && w.phase === 'fight' ? 83 : showMod(w) || slotOf(w)?.big ? SLOT_Y + SLOT_H + 2 : 35
@@ -471,7 +497,9 @@ export function bannerPlate(w, paused = false) {
     return { big: true, box: { x0: 0, x1: W, y0: y - 4, y1: y - 4 + (bn.sub ? 44 : 32) } }
   }
   const bw = g.measure(bn.text, 'l') + (bn.sub ? 8 + g.measure(bn.sub, 'm') : 0) + 16
-  const x = Math.round(W / 2 - bw / 2),
+  // a wide strip keeps clear of a grunt's slot (a boss's or a bounty's pushes the strip under it)
+  const sl = slotOf(w)
+  const x = Math.max(Math.round(W / 2 - bw / 2), sl && !sl.big ? slotRight(w, sl) + 3 : 0),
     y = centreTop(w)
   const left = x + slideX(1 - bn.t / bn.life)
   return { x, y, bw, h: STRIP_H, box: { x0: left, x1: left + bw, y0: 0, y1: y + STRIP_H } }

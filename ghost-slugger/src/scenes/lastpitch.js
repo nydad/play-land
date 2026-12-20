@@ -13,7 +13,7 @@ import * as flow from './flow.js'
 // the batter's feet, the bat's contact point and the palace plate's own red moon. The plate is
 // drawn PLY px down: its art cuts the moon's top 10 px off, so the plate sits low enough for the
 // whole disc to clear the top bar and the missing cap is the plate's first rows mirrored (moon()).
-// That puts the painted moon's centre at 242,60, radius 38. MX/MY/MR are where the ball comes out
+// That puts the painted moon's centre at 242,62, radius 38. MX/MY/MR are where the ball comes out
 // and goes back in: inside the disc, unchanged.
 const BX = 93,
   BY = 218
@@ -24,7 +24,7 @@ const MX = 242,
   MR = 20
 // the painted moon itself: it is brought up to full brightness where it shows, above the top bar's
 // edge and the far pavilion's roof line (SKY), so there is one moon and no bright disc inside it
-const PLY = 32
+const PLY = 34
 const PX = 242,
   PY = PLY + 28,
   PR = 38,
@@ -74,8 +74,10 @@ function pitchAt(k) {
   }
 }
 
-// the palace plate, and above its top edge its own first rows mirrored: sky to the top bar
-function plate(a) {
+// the palace plate, and above its top edge its own first rows mirrored: sky to the top bar.
+// The mirrored rows carry the moon's wider chord, so outside the disc (cap false) sky from
+// further left goes over that part.
+function plate(a, cap = false) {
   g.plate('palace', 0, PLY, a)
   const im = g.img.palace
   if (!im) return
@@ -89,22 +91,37 @@ function plate(a) {
   c.translate(0, PLY)
   c.scale(1, -1)
   c.drawImage(im, 0, 0, W, H)
+  if (!cap) {
+    c.beginPath()
+    c.rect(PX - 38, 0, 76, PLY - 18)
+    c.clip()
+    c.globalAlpha = 1
+    c.fillStyle = C.ink
+    c.fillRect(PX - 38, 0, 76, PLY - 18)
+    c.globalAlpha = a
+    c.drawImage(im, 104, 0, W, H)
+  }
   c.restore()
   c.imageSmoothingEnabled = false
 }
 // a lamp of the count board: lit with a glint, dark with a socket
 function lamp(x, y, on, c) {
-  g.ellipse(x, y, 4, 4, C.ink)
-  g.ellipse(x, y, 3, 3, on ? c : '#2a2440')
-  if (on) g.rect(x - 2, y - 2, 1, 1, C.cream)
-  else g.rect(x - 1, y - 1, 2, 2, '#3a3450')
+  if (on) {
+    g.alpha(0.3)
+    g.ellipse(x, y, 6, 6, c)
+    g.alpha(1)
+  }
+  g.ellipse(x, y, 4, 4, on ? c : '#4a4270')
+  if (on) g.rect(x - 2, y - 2, 2, 1, C.cream)
+  else g.ellipse(x, y, 3, 3, '#1a1430')
 }
 // a floodlight the ghosts could build: a pole and two racks of paper lanterns
 function lights(x, f) {
   g.rect(x - 1, 84, 3, 128, '#1c1426')
   g.rect(x - 1, 84, 1, 128, '#3a2a48')
-  g.alpha(0.13)
-  g.ellipse(x, 78, 27, 19, '#ffb35a')
+  g.alpha(0.07)
+  g.ellipse(x, 78, 25, 18, '#ffb35a')
+  g.ellipse(x, 78, 17, 13, '#ffb35a')
   g.alpha(1)
   for (let r = 0; r < 2; r++) {
     const y = 66 + r * 13
@@ -143,7 +160,8 @@ function backstop() {
     const y0 = 122 + 9 * u
     return [13 + 30 * u, y0 + (226 - 14 * u - y0) * v]
   }
-  const hole = (x, y) => ((x - 29) / 8) ** 2 + ((y - 162) / 15) ** 2 < 1 || (x > 31 && y < 132 + (x - 31) * 1.6)
+  const hole = (x, y) =>
+    ((x - 29) / 8) ** 2 + ((y - 162) / 15) ** 2 < 1 || (x > 31 && y < 132 + (x - 31) * 1.6)
   const col = 'rgba(196,190,222,.42)'
   const strand = (a, b) => !hole(...a) && !hole(...b) && g.line(a[0], a[1], b[0], b[1], col)
   for (let i = 0; i <= 6; i++) for (let j = 0; j < 20; j++) strand(at(i / 6, j / 20), at(i / 6, (j + 1) / 20))
@@ -237,7 +255,7 @@ export class LastPitch {
     // Enter is START as well as PAUSE: only Esc, P and the pad's II stop the pitch
     if (inp.pressed.pause && !inp.pressed.ok) {
       this.paused = !this.paused
-      game.sfx('select')
+      game.sfx('pause')
       return
     }
     if (this.paused) {
@@ -253,8 +271,11 @@ export class LastPitch {
     if (t === rel - PITCH.tell) {
       game.sfx('tell')
       game.sfx('rumble')
+      game.sfx('pitchwind', { dur: PITCH.tell / 60 })
     }
-    if (t === rel) game.sfx('shoot')
+    if (t === rel) game.sfx('pitch', { dur: PITCH.flight / 60 })
+    // NOW! has a tick as the window opens, as the word comes up
+    if (t + 1 + PITCH.lag === beat - PITCH.win && !this.swung && !this.why) game.sfx('now')
     // the bat: press to wind up (the CHARGE builds while held), let go to swing
     const busy = this.swung || (this.sw != null && t - this.sw < 30)
     if (this.sw != null && !this.swung && t - this.sw >= 30) this.sw = null
@@ -277,9 +298,9 @@ export class LastPitch {
       if (!this.struck) this.strike(game)
       this.call = { t, n: this.strikes }
       this.strikes++
-      game.sfx('deny')
+      game.sfx('strike', { n: this.strikes - 1 })
       if (this.strikes >= STRIKES) {
-        game.sfx('stomp')
+        game.sfx('strikeout', { delay: 0.5 })
         return this.finish(game, 'out')
       }
       this.run.strikes = this.strikes
@@ -302,7 +323,7 @@ export class LastPitch {
   pauseNow(game) {
     if (this.res || this.paused) return
     this.paused = true
-    game.sfx('select')
+    game.sfx('pause')
   }
   charge(game) {
     this.hold++
@@ -336,14 +357,12 @@ export class LastPitch {
     this.hs = res === 'sweet' ? 16 : 10
     this.contact = null
     this.why = null
-    game.sfx('homerun')
-    if (res === 'sweet') game.sfx('crit')
+    game.sfx(res === 'sweet' ? 'sweetspot' : 'homerun')
   }
   flight(game) {
     const h = this.hit
     if (++h.f < h.fly) return
-    game.sfx('burst')
-    if (h.res === 'sweet') game.sfx('boom')
+    game.sfx('mooncrack', { sweet: h.res === 'sweet' })
     this.finish(game, h.res)
   }
   // the result is banked at once and the save moves on to the tally, so a reload neither
@@ -490,7 +509,7 @@ export class LastPitch {
       g.alpha(0.6)
       g.rect(0, 18, W, 214, C.ink)
       g.alpha(1)
-      g.text('PAUSE', W / 2, 104, { f: 'l', s: 2, c: C.gold, align: 'center', ol: C.ink })
+      g.text('PAUSE', W / 2, 104, { f: 'l', s: 2, c: C.cream, align: 'center', ol: C.ink })
     }
   }
   // the palace plate's own moon, brought up bright; it swells before a pitch and breaks on a hit
@@ -507,7 +526,7 @@ export class LastPitch {
     g.ctx.beginPath()
     g.ctx.arc(PX, PY, PR, 0, Math.PI * 2)
     g.ctx.clip()
-    plate(1)
+    plate(1, true)
     if (swell) {
       g.alpha(0.25 * swell)
       g.rect(PX - PR, PY - PR, PR * 2, PR * 2, '#ff6a6a')
@@ -556,29 +575,27 @@ export class LastPitch {
     g.text('05:46  인왕산', 10, 4, { f: 'm', c: C.cream })
     g.text('LAST PITCH', W - 10, 4, { f: 'm', c: C.red, align: 'right' })
     // the count board, top left (the touch pad's II is top right): yellow S lamps, a red O
-    g.rect(5, 21, 43, 25, C.ink)
-    g.rect(6, 22, 41, 23, C.panel)
-    g.rect(6, 22, 41, 1, C.line)
-    g.text('S', 10, 24, { f: 'm', c: C.cream })
-    g.text('O', 10, 35, { f: 'm', c: C.cream })
-    for (let i = 0; i < STRIKES - 1; i++) lamp(26 + i * 11, 28, i < this.strikes, C.gold)
-    lamp(26, 39, res === 'out', '#ff3a48')
+    g.rect(5, 21, 50, 29, C.ink)
+    g.rect(6, 22, 48, 27, C.panel)
+    g.rect(6, 22, 48, 1, C.line)
+    g.text('S', 11, 25, { f: 'm', c: C.gold })
+    g.text('O', 11, 37, { f: 'm', c: C.red })
+    for (let i = 0; i < STRIKES - 1; i++) lamp(31 + i * 12, 29, i < this.strikes, C.gold)
+    lamp(31, 41, res === 'out', '#ff3a48')
     const a = btn(game, 'a')
     if (res) {
       if (res === 'out') mid('STRIKE OUT', 92, C.red, 'l', 2)
       else {
-        if (res === 'sweet') mid('SWEET SPOT', 104, C.gold, 'l')
-        mid('HOME RUN', 120, C.gold, 'l', 2)
-        // the bonus rises off the moon
+        // right of centre: the ball's streak from the bat to the moon stays clear of the words
+        const cx = 304
+        const put = (s, y, sc) => g.text(s, cx, y, { f: 'l', s: sc, c: C.gold, align: 'center', ol: C.ink })
+        if (res === 'sweet') put('SWEET SPOT', 106)
+        put('HOME RUN', 122, 2)
+        // the bonus rises onto the stack
         const k = this.resF
         if (k > 12 && this.gain) {
           g.alpha(Math.min(1, (k - 12) / 8))
-          g.text('+' + commas(this.gain), MX, MY + MR + 22 - Math.min(10, (k - 12) * 0.5), {
-            f: 'l',
-            c: C.gold,
-            align: 'center',
-            ol: C.ink,
-          })
+          put('+' + commas(this.gain), (res === 'sweet' ? 97 : 113) - Math.min(10, (k - 12) * 0.5))
           g.alpha(1)
         }
       }
@@ -593,6 +610,8 @@ export class LastPitch {
     if (!this.n && t < 70) mid('BATTER UP', 92, C.gold, 'l', 2)
     const left = beatOf(this.n) - t
     const now = this.ready || (this.hold != null && Math.abs(left + PITCH.lag) <= PITCH.win)
+    // paused (ESC, or the tab lost focus): the bar says how to go on, not how to swing
+    if (this.paused) return mid(btn(game, 'ok') + '  RESUME', 240, C.cream)
     if (this.hit) mid('', 240, C.gold)
     else if (this.why) mid(this.why, 236, C.cyan, 'l')
     else if (now) {
@@ -610,7 +629,13 @@ export class LastPitch {
       g.text('CHARGE', x - 4, y - 2, { f: 's', c: q >= 1 ? C.gold : C.dim, align: 'right' })
       g.rect(x - 1, y - 1, 98, 7, q >= 1 && this.f & 4 ? C.gold : C.line)
       g.rect(x, y, 96, 5, '#16102a')
-      g.rect(x, y, Math.round(96 * q), 5, q >= 1 ? (this.f & 4 ? C.gold : C.cream) : q >= 0.4 ? C.cream : '#8a86a8')
+      g.rect(
+        x,
+        y,
+        Math.round(96 * q),
+        5,
+        q >= 1 ? (this.f & 4 ? C.gold : C.cream) : q >= 0.4 ? C.cream : '#8a86a8'
+      )
       g.rect(x + Math.round(96 * 0.4), y - 1, 1, 7, C.ink)
       if (q >= 1) g.text('MAX', x + 101, y - 2, { f: 's', c: C.gold })
     }

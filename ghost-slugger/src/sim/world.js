@@ -1,6 +1,7 @@
 // One room of combat. Pure logic: no DOM, so tests and bots can run it headless.
 import { Rng, clamp, W, H, VW, VH, bodyW, bodyH } from '../core/util.js'
 import { FLOOR, FLOOR_BOTTOM, STAGES } from '../data/stages.js'
+import { guardUp } from './marks.js'
 import { GRUNT_CAP } from '../data/enemies.js'
 import { makePlayer, updatePlayer } from './player.js'
 import { spawnEnemy, updateEnemy, bigBounds } from './enemy.js'
@@ -578,7 +579,7 @@ export class World {
         e.bounty.en + '  ' + e.bounty.kr,
         e.mid ? 2 : 1.8
       )
-      this.sfx('warn')
+      this.sfx(e.mid ? 'midboss' : 'warn')
     }
     return e
   }
@@ -703,15 +704,7 @@ export class World {
     if (crit) dmg *= this.b.critMul
     // shields: the gold guard blocks from the front unless broken
     const dir = info.dir ?? (Math.sign(e.x - p.x) || p.dir)
-    if (
-      e.def.shield &&
-      !(e.guardBroken && this.time < e.guardT) &&
-      e.st !== 'air' &&
-      e.st !== 'down' &&
-      e.st !== 'hurt' &&
-      !info.breaks &&
-      info.kind !== 'proc'
-    ) {
+    if (guardUp(e, this.time) && !info.breaks && info.kind !== 'proc') {
       // the shield faces one way: what counts is where the hit came from, not where you stand
       const from = info.dir ? -Math.sign(info.dir) : Math.sign(p.x - e.x)
       const front = from === e.dir && info.kind !== 'air' && info.kind !== 'special'
@@ -855,13 +848,18 @@ export class World {
     // a broken shield stays down for 5 seconds, knocked down or not
     e.guardBroken = true
     e.guardT = this.time + 5
+    // when it comes back up it takes four more to break (RED MASK's shove counts from here too)
+    e.guardHits = 0
+    e.guardSeen = 0
+    this.pop(e.x, e.y - e.def.h * (e.scale || 1) - 6, 'BREAK!', '#ffe14d', { big: true })
+    this.sfx('break')
+    this.shake = Math.max(this.shake, 5)
+    // a lieutenant or a MID BOSS loses the shield, not its footing: only an OPENING staggers it
+    if (e.bounty) return
     e.st = 'hurt'
     e.t = 0
     e.stun = 1.4
     e.vx = 0
-    this.pop(e.x, e.y - e.def.h - 6, 'BREAK!', '#ffe14d', { big: true })
-    this.sfx('break')
-    this.shake = Math.max(this.shake, 5)
     this.releaseToken(e)
   }
   react(e, info, dir, dmg) {
@@ -947,6 +945,14 @@ export class World {
     e.dead = true
     e.hp = 0
     this.releaseToken(e)
+    // AXE CHAIN killed in its wind-up: the ring on the floor goes with it
+    if (e.ring) {
+      if (!e.ring.fired) {
+        e.ring.fired = true
+        e.ring.life = 0
+      }
+      e.ring = null
+    }
     this.stats.kills++
     this.run.kills++
     const p = this.player

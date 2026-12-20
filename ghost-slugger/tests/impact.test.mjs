@@ -494,3 +494,69 @@ test('a light midair interruption lands before returning control', () => {
   assert.equal(p.z, 0)
   assert.equal(p.vz, 0)
 })
+
+test('air dodge lands at every point of a jump and restores floor-hit vulnerability', () => {
+  for (const char of chars)
+    for (let delay = 0; delay <= 32; delay++) {
+      const { p, w, step } = lab(char)
+      step({ b: true, pb: true })
+      step({}, delay)
+      step({ c: true, pc: true, x: 1 })
+      assert.equal(p.st, 'dodge')
+      const initial = p.z
+      assert.ok(initial >= 0)
+      for (let i = 0; i < 19; i++) {
+        const old = p.z
+        step()
+        assert.ok(p.z >= 0 && p.z <= old)
+      }
+      assert.equal(p.st, 'idle')
+      assert.equal(p.z, 0)
+      assert.equal(p.vz, 0)
+      assert.equal(p.inv, 0)
+      const hp = p.hp
+      w.hazards.push({
+        kind: 'shock',
+        x: p.x - 1,
+        y: p.y,
+        dirs: [1],
+        speed: 60,
+        max: 100,
+        r: 0,
+        dmg: 5,
+        t: 0,
+        life: 1,
+      })
+      step()
+      assert.equal(p.hp, hp - 5)
+    }
+})
+
+test('a buffered rising attack and a chained dodge cannot strand the slugger above the floor', () => {
+  for (const char of chars)
+    for (const chain of [false, true]) {
+      if (chain && char === 'danbi') continue
+      const { p, step } = lab(char)
+      step({ b: true, pb: true })
+      step({}, 13)
+      assert.ok(p.z > 30)
+      step({ c: true, pc: true, x: 1 })
+      step({}, 3)
+      assert.ok(p.z > 0 && p.z < 35)
+      if (chain) {
+        const before = p.dodges
+        step({ c: true, pc: true, x: -1 })
+        step({}, 4)
+        assert.equal(p.dodges, before - 1)
+      }
+      step({ a: true, pa: true })
+      step({}, 7)
+      assert.equal(p.st, 'atk')
+      assert.equal(p.atk.kind, 'bat')
+      assert.equal(p.z, 0)
+      step({}, 40)
+      assert.equal(p.st, 'idle')
+      assert.equal(p.z, 0)
+      assert.equal(p.vz, 0)
+    }
+})

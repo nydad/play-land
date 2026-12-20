@@ -340,6 +340,18 @@ const wants = (w, p, k, win = 0.16) => {
   return false
 }
 
+// A midair action can replace the jump state. It still owns the same height and
+// vertical velocity until the feet meet the floor.
+function descend(p, dt) {
+  if (p.z <= 0) return
+  p.vz -= GRAV * dt
+  p.z = Math.max(0, p.z + p.vz * dt)
+  if (!p.z) {
+    p.vz = 0
+    p.airUsed = p.airSwung = false
+  }
+}
+
 export function updatePlayer(w, p, dt) {
   const b = w.b,
     inp = p.inp
@@ -651,6 +663,7 @@ export function updatePlayer(w, p, dt) {
       break
     case 'dodge': {
       const dur = 0.24
+      descend(p, dt)
       // AFTERIMAGE at EPIC/LV3: untouchable for the whole of it
       if (p.t < (b.mods.has('soul_dodge') ? dur : 0.18)) p.inv = Math.max(p.inv, 0.02)
       p.frame = 12
@@ -671,7 +684,8 @@ export function updatePlayer(w, p, dt) {
         startDodge(w, p)
         break
       }
-      if (p.t > 0.05 && wants(w, p, 'a', 0.2)) {
+      // Hang on to an early press until the first grounded frame of the rising swing.
+      if (p.t > 0.05 && p.z === 0 && wants(w, p, 'a', 0.2)) {
         procs.onDodgeEnd(w)
         startAttack(w, p, 'up')
         // IRON STEP at EPIC/LV3: the rising swing breaks a guard and sends it high
@@ -691,11 +705,7 @@ export function updatePlayer(w, p, dt) {
     }
     case 'hurt':
       // A light interruption during a jump still needs to land.
-      if (p.z > 0) {
-        p.vz -= GRAV * dt
-        p.z = Math.max(0, p.z + p.vz * dt)
-        if (!p.z) p.vz = 0
-      }
+      descend(p, dt)
       p.frame = 13
       p.vx = approach(p.vx, 0, 400 * dt)
       p.vy = 0
@@ -954,6 +964,11 @@ function slamFloor(w, p, a) {
 function startDodge(w, p) {
   const inp = p.inp,
     b = w.b
+  // Cut the ascent, keep any faster descent. Even an apex dodge lands inside
+  // the existing invulnerability window. A chain never resets the fall.
+  p.z = Math.max(0, p.z)
+  const landing = 0.15
+  p.vz = p.z > 0 ? Math.min(p.vz, 0, (GRAV * landing) / 2 - p.z / landing) : 0
   p.dodges--
   p.dodgeCd = 0
   p.st = 'dodge'

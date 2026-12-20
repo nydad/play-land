@@ -18,6 +18,7 @@ export function playRoom(run, room, bot, o = {}) {
   let f = 0
   for (; f < maxFrames; f++) {
     w.step(bot.frame(w))
+    o.inspectFrame?.(w)
     w.sounds.length = 0
     const p = w.player
     if (p.st === 'dead' && p.t > 1.2) {

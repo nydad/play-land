@@ -172,7 +172,9 @@ npm run serve      # dist/를 http://localhost:5317 에서 띄운다
 ```bash
 npm test           # 시뮬레이션 단위 테스트
 npm run solo       # 단일 HTML의 키보드, 터치, 보상, 저장, 엔딩 검증
-npm run check      # 빌드, 단위 테스트, 단일 파일 검증, 브라우저 완주
+npm run release-input  # 게임 상태를 바꾸지 않고 실제 키 입력과 터치로 첫 전투 점검
+npm run physics    # GATE 0, 5, 10에서 프레임마다 발 위치와 생존 상태 등 점검
+npm run check      # 빌드, 단위 테스트, 단일 파일과 입력 검증, 브라우저 완주
 npm run web        # 빌드 후 배포 ZIP 생성과 내용물 대조 (Python 3 필요)
 ```
 

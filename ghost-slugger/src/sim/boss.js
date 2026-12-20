@@ -1003,7 +1003,18 @@ export function updateBoss(w, e, dt) {
         e.poiseLock = w.time + 3
         // shaking it off pushes you away (no damage), so an opening has an end
         const r = 58 * e.scale
-        if (Math.abs(p.x - e.x) < r && Math.abs(p.y - e.y) < 18 && p.z < 30 && p.st !== 'dead') {
+        // A recovery push is optional. Never turn a lethal knockdown into 'hurt',
+        // pull an airborne slugger to the ground, or cancel an invulnerable dodge.
+        if (
+          !p.dying &&
+          p.hp > 0 &&
+          p.inv <= 0 &&
+          p.z === 0 &&
+          p.st !== 'dead' &&
+          p.st !== 'out' &&
+          Math.abs(p.x - e.x) < r &&
+          Math.abs(p.y - e.y) < 18
+        ) {
           p.stagger(Math.sign(p.x - e.x) || 1, 200)
           p.inv = Math.max(p.inv, 0.3)
         }

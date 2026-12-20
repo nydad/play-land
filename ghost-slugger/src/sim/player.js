@@ -317,6 +317,8 @@ export function makePlayer(w) {
     p.poise = 0
   }
   p.stagger = (dir, kb) => {
+    if (p.dying || p.st === 'dead' || p.st === 'out') return
+    if (p.z > 0) p.vz = Math.min(p.vz, 0)
     if (dir && p.st !== 'grab') p.dir = -Math.sign(dir)
     p.st = 'hurt'
     p.t = 0
@@ -688,10 +690,16 @@ export function updatePlayer(w, p, dt) {
       break
     }
     case 'hurt':
+      // A light interruption during a jump still needs to land.
+      if (p.z > 0) {
+        p.vz -= GRAV * dt
+        p.z = Math.max(0, p.z + p.vz * dt)
+        if (!p.z) p.vz = 0
+      }
       p.frame = 13
       p.vx = approach(p.vx, 0, 400 * dt)
       p.vy = 0
-      if (p.t > 0.3) {
+      if (p.t > 0.3 && p.z <= 0) {
         p.st = 'idle'
         p.inv = Math.max(p.inv, 0.25)
       }

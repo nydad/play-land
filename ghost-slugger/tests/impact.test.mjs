@@ -47,21 +47,22 @@ function lab(char = 'danbi', stage = 0) {
 test('opening line drive works on both routes without forced input or a free hit', () => {
   for (const char of chars)
     for (const row of [0, 1])
-      for (const delay of [0, 24, 54]) {
-        const run = new Run({ seed: 7, char }),
-          w = new World(run, run.makeRoom(run.choices()[row]))
-        assert.ok(w.room.opener)
-        let flash
-        for (let i = 0; i < 70 && w.phase === 'intro'; i++) w.step(blankFrame())
-        for (let i = 0; i < delay + 150; i++) {
-          if (flash == null && w.player.st === 'charge' && w.player.chargeLvl === 2) flash = i
-          w.step({ ...blankFrame(), a: i >= delay && (flash == null || i < flash + 6), pa: i === delay })
+      for (let seed = 1; seed <= 20; seed++)
+        for (const delay of [0, 24, 54]) {
+          const run = new Run({ seed, char }),
+            w = new World(run, run.makeRoom(run.choices()[row]))
+          assert.ok(w.room.opener)
+          let flash
+          for (let i = 0; i < 70 && w.phase === 'intro'; i++) w.step(blankFrame())
+          for (let i = 0; i < delay + 150; i++) {
+            if (flash == null && w.player.st === 'charge' && w.player.chargeLvl === 2) flash = i
+            w.step({ ...blankFrame(), a: i >= delay && (flash == null || i < flash + 6), pa: i === delay })
+          }
+          assert.equal(w.phase, 'go')
+          assert.equal(w.stats.kills, 3)
+          assert.ok(w.stats.homer >= 1)
+          assert.equal(w.stats.hurt, 0)
         }
-        assert.equal(w.phase, 'go')
-        assert.equal(w.stats.kills, 3)
-        assert.ok(w.stats.homer >= 1)
-        assert.equal(w.stats.hurt, 0)
-      }
   const r = new Run({ gate: 1, seed: 7 })
   assert.ok(!r.makeRoom(r.choices()[0]).opener)
 })
@@ -458,4 +459,38 @@ test('diagonal movement bypasses a grab, a straight push still grabs, and runnin
 test('daily challenges roll over at Seoul midnight across calendar years', () => {
   assert.equal(daySeed(new Date('2025-12-31T14:59:59.999Z')), 20251231)
   assert.equal(daySeed(Date.parse('2025-12-31T15:00:00.000Z')), 20260101)
+})
+
+test('a boss shaking off OPENING respects a lethal knockdown, invulnerability and a normal push', () => {
+  for (const state of ['knock', 'invincible', 'idle']) {
+    const { w, b, p, step } = bossRoom(6, 'rush')
+    Object.assign(b, { st: 'stagger', t: 2.1, mv: null })
+    if (state === 'knock') {
+      p.hp = 1
+      w.hurt(9, b, { dir: 1 })
+      w.hitstop = 0
+    } else if (state === 'invincible') p.inv = 0.45
+    step()
+    assert.equal(b.st, 'move')
+    if (state === 'knock') {
+      assert.equal(p.st, 'knock')
+      for (let i = 0; i < 120; i++) step()
+      assert.equal(p.st, 'dead')
+      assert.equal(p.hp, 0)
+      w.respawn()
+      assert.ok(p.hp > 0 && !p.dying)
+    } else assert.equal(p.st, state === 'idle' ? 'hurt' : 'idle')
+  }
+})
+
+test('a light midair interruption lands before returning control', () => {
+  const { w, p, step } = lab()
+  step({ b: true, pb: true })
+  step({}, 5)
+  assert.ok(p.z > 0)
+  assert.equal(w.hurt(3, null), true)
+  step({}, 45)
+  assert.equal(p.st, 'idle')
+  assert.equal(p.z, 0)
+  assert.equal(p.vz, 0)
 })

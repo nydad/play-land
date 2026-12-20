@@ -568,7 +568,354 @@ function glove(idx, w, h, pal) {
       if (j < len - 1 && !inG(x + 2, y)) idx[y * w + x + 2] = C.ink
     }
 }
+// Danbi's legs came out of the flattening as one salmon mass that ran into the jacket, a navy blot
+// for a sock and a red blot for a sneaker. Drawn again as flat clusters with lines between them:
+// the lit shin, the thigh behind it, the far shin in shade, a striped sock and a laced high-top.
+const DAWN_LEGS = {
+  shin: [
+    [304, 137],
+    [310, 146],
+    [312, 160],
+    [313, 170],
+    [306, 177],
+    [303, 180.5],
+    [292, 177.5],
+    [294, 168],
+    [297, 158],
+    [301, 147],
+  ],
+  thigh: [
+    [305, 136],
+    [313, 133],
+    [321, 137],
+    [328, 144],
+    [334, 153],
+    [338, 160],
+    [338, 166],
+    [327, 166],
+    [322, 169],
+    [318, 173],
+    [313, 170],
+    [312, 160],
+    [310, 146],
+  ],
+  far: [
+    [306, 177],
+    [313, 171],
+    [317, 172.5],
+    [319, 186],
+    [319, 199],
+    [306, 199],
+    [303, 193],
+    [303.5, 181],
+  ],
+  sock: [
+    [291.5, 177.5],
+    [304, 181],
+    [303.5, 193],
+    [288, 189.5],
+    [289, 184],
+  ],
+  foot: [
+    [304, 199.5],
+    [319, 199.5],
+    [325, 205],
+    [325, 209],
+    [303, 209],
+    [303, 203],
+  ],
+  shoe: [
+    [287, 188],
+    [301, 192],
+    [303, 198],
+    [302.5, 207],
+    [266, 208],
+    [267, 204],
+    [273, 201],
+    [279, 196.5],
+    [283, 192],
+  ],
+}
+const segD = (x, y, [ax, ay], [bx, by]) => {
+  const dx = bx - ax,
+    dy = by - ay
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)))
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy)
+}
+// distance to a run of a polygon's edges, from point i to point j (wrapping)
+const runD = (x, y, P, i, j) => {
+  let d = Infinity
+  for (let k = i; k !== j; k = (k + 1) % P.length) d = Math.min(d, segD(x, y, P[k], P[(k + 1) % P.length]))
+  return d
+}
+function legs(idx, w, h, pal) {
+  const P = (c) => nearest(pal, c)
+  const C = {
+    ink: P([21, 15, 30]),
+    line: P([99, 22, 37]),
+    lit: P([246, 141, 120]),
+    mid: P([237, 115, 106]),
+    cool: P([219, 109, 130]),
+    shade: P([195, 57, 60]),
+    deep: P([142, 26, 40]),
+    navy: P([38, 30, 55]),
+    navyL: P([87, 61, 106]),
+    pale: P([242, 186, 171]),
+    white: P([234, 221, 196]),
+  }
+  const rim = new Set([P([251, 167, 75]), P([252, 198, 82]), P([253, 235, 119])])
+  const navy = new Set([C.navy, P([55, 43, 84]), P([37, 24, 46])])
+  const { shin, thigh, far, sock, shoe } = DAWN_LEGS
+  const src = idx.slice()
+  for (let y = 130; y < 212; y++)
+    for (let x = 262; x < 342; x++) {
+      const X = x + 0.5,
+        Y = y + 0.5,
+        i = y * w + x
+      const keepRim = rim.has(src[i])
+      if (inPoly(X, Y, shoe)) {
+        // sunset on the instep, shade under the ankle and along the sole
+        const top = runD(X, Y, shoe, 4, 0),
+          low = runD(X, Y, shoe, 1, 4)
+        idx[i] = keepRim && top < 2 ? src[i] : top < 1.6 ? C.mid : low < 2.6 || x > 296 ? C.deep : C.shade
+      } else if (inPoly(X, Y, sock)) {
+        const t = Y - (177.5 + (X - 291.5) * 0.28) // depth below the cuff's top edge
+        const edge = runD(X, Y, sock, 1, 3)
+        idx[i] = edge < 1 ? C.ink : (t > 1.4 && t < 2.6) || (t > 4.2 && t < 5.4) ? (x < 295 ? C.white : C.pale) : C.navy
+      } else if (inPoly(X, Y, shin)) {
+        const front = runD(X, Y, shin, 6, 0),
+          back = runD(X, Y, shin, 1, 5)
+        idx[i] = keepRim && front < 2.5 ? src[i] : back < 1 ? C.line : front < 4.2 ? C.lit : C.mid
+      } else if (inPoly(X, Y, thigh)) {
+        const top = runD(X, Y, thigh, 0, 3),
+          coat = runD(X, Y, thigh, 3, 6),
+          under = runD(X, Y, thigh, 6, 10)
+        idx[i] = coat < 1 ? C.line : under < 1 ? C.line : coat < 4.5 || under < 3 ? C.cool : top < 2.2 ? C.lit : C.mid
+      } else if (inPoly(X, Y, far)) {
+        const left = runD(X, Y, far, 6, 0),
+          right = runD(X, Y, far, 1, 4)
+        // skin in shade, with the near leg's shadow across its top and down its left
+        const cast = runD(X, Y, far, 0, 1)
+        idx[i] = keepRim && right < 3 ? src[i] : left < 1 ? C.line : left < 3 || cast < 3.5 ? C.shade : C.cool
+      } else if (inPoly(X, Y, DAWN_LEGS.foot)) {
+        idx[i] = keepRim && x > 315 ? src[i] : y >= 207 ? C.navyL : runD(X, Y, DAWN_LEGS.foot, 5, 1) < 1 ? C.ink : C.line
+      } else if (y < 198 && x >= 316 && navy.has(src[i])) {
+        // her shorts: one flat navy, the hem catching the sky where it faces left
+        const open = (dx, dy) => !navy.has(src[(y + dy) * w + x + dx]) && src[(y + dy) * w + x + dx] !== C.ink
+        idx[i] = open(-1, 0) || open(-1, -1) ? C.navyL : C.navy
+      }
+    }
+  // laces: three pale bars across the instep, and the tongue under the cuff
+  for (const [x, y] of [
+    [276, 201],
+    [279, 198],
+    [282, 195],
+  ])
+    for (let k = 0; k < 4; k++) idx[(y + k) * w + x + k] = k === 3 ? C.deep : C.pale
+  for (let x = 285; x < 289; x++) idx[190 * w + x] = idx[191 * w + x + 1] = C.pale
+  // the rubber toe cap and the round patch on the ankle
+  for (let y = 203; y < 208; y++)
+    for (let x = 266; x < 273; x++)
+      if (inPoly(x + 0.5, y + 0.5, shoe)) idx[y * w + x] = x === 272 ? C.deep : y < 205 ? C.white : C.pale
+  for (let k = 0; k < 9; k++) idx[(196 + ((k / 3) | 0)) * w + 292 + (k % 3)] = k === 4 ? C.deep : C.pale
+  // the sole: a pale band of its own under a line, and ink where it meets the roof
+  for (let x = 265; x < 303; x++) {
+    idx[208 * w + x] = C.ink
+    idx[209 * w + x] = x < 290 ? C.white : C.pale
+    idx[210 * w + x] = C.pale
+    if (!rim.has(src[211 * w + x])) idx[211 * w + x] = C.ink
+  }
+}
+// The poster's tiger, in still pixels: its body (head, mane and the flames round them, clear of
+// her hair and the bat), the mouth's cavity, the tongue, the four fangs and the eye.
+const POSTER_TIGER = {
+  body: [
+    [400, 0],
+    [480, 0],
+    [480, 104],
+    [442, 104],
+    [426, 64],
+    [408, 46],
+    [400, 26],
+  ],
+  mouth: [
+    [429, 48],
+    [431, 43],
+    [436, 40],
+    [443, 37.5],
+    [452, 37],
+    [460, 40],
+    [466, 44],
+    [469, 49],
+    [468, 56],
+    [465, 63],
+    [462, 70],
+    [458, 76],
+    [452, 79.5],
+    [444, 79],
+    [437, 76],
+    [432, 71],
+    [429, 64],
+    [428, 56],
+  ],
+  tongue: [
+    [438, 62],
+    [442, 57.5],
+    [448, 56.5],
+    [453, 60],
+    [455, 66],
+    [454, 72],
+    [449, 75],
+    [443, 74],
+    [439, 69],
+  ],
+  fangs: [
+    [
+      [446.5, 36],
+      [453, 36],
+      [452.5, 42],
+      [451, 48],
+      [449, 54],
+      [447.5, 54],
+      [447, 47],
+      [446.5, 41],
+    ],
+    [
+      [465, 42.5],
+      [470.5, 45],
+      [470, 51],
+      [467.5, 55.5],
+      [464.5, 59.5],
+      [463.5, 59],
+      [464.5, 53],
+      [465, 47],
+    ],
+    [
+      [440, 61.5],
+      [441.8, 61.5],
+      [442, 68],
+      [441.5, 75.5],
+      [435, 74.5],
+      [436.5, 69.5],
+      [438.5, 65],
+    ],
+    [
+      [456, 67.5],
+      [457.8, 67.5],
+      [457.8, 73],
+      [456.5, 78.8],
+      [450.5, 78],
+      [452.5, 73.5],
+      [454.5, 70],
+    ],
+  ],
+  eye: { x: 441, y: 14, rows: ['.KKKKKKK...', 'ddKWWKWWK..', '..dKWKWWWK.', '....KKWWKd.', '.....dKKd..'] },
+}
 const PAINT = {
+  // The title poster's tiger spirit. The flattening left its head as cyan camouflage: an ink line
+  // round every stripe, confetti between them, a white blob for an eye and a patchwork mouth. The
+  // stripes lose the ink (a spirit is light, not a cut-out) and patches under 6 px join what
+  // surrounds them; the eye, the mouth, the tongue and the four fangs are drawn again on the grid.
+  poster(idx, w, h, pal) {
+    const P = (c) => nearest(pal, c)
+    const C = {
+      ink: P([8, 7, 24]),
+      navy: P([17, 28, 82]),
+      deep: P([6, 74, 107]),
+      teal: P([18, 130, 154]),
+      mid: P([25, 187, 200]),
+      lit: P([49, 242, 242]),
+      white: P([236, 239, 240]),
+    }
+    const inside = (poly, x, y) => inPoly(x + 0.5, y + 0.5, poly)
+    const each = (poly, f) => {
+      const xs = poly.map((p) => p[0]),
+        ys = poly.map((p) => p[1])
+      for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(h - 1, Math.ceil(Math.max(...ys))); y++)
+        for (let x = Math.max(0, Math.floor(Math.min(...xs))); x <= Math.min(w - 1, Math.ceil(Math.max(...xs))); x++)
+          if (inside(poly, x, y)) f(x, y, y * w + x)
+    }
+    const { body, mouth, tongue, fangs, eye } = POSTER_TIGER
+    each(body, (x, y, i) => {
+      if (idx[i] === C.ink) idx[i] = C.deep
+    })
+    for (let pass = 0; pass < 2; pass++) {
+      const seen = new Uint8Array(w * h)
+      each(body, (x, y, i) => {
+        if (seen[i]) return
+        const v = idx[i],
+          run = [i],
+          round = new Map()
+        seen[i] = 1
+        for (let q = 0; q < run.length; q++) {
+          const j = run[q],
+            jx = j % w
+          for (const n of [jx > 0 ? j - 1 : -1, jx < w - 1 ? j + 1 : -1, j - w, j + w]) {
+            if (n < 0 || n >= w * h) continue
+            if (idx[n] !== v) round.set(idx[n], (round.get(idx[n]) || 0) + 1)
+            else if (!seen[n]) {
+              seen[n] = 1
+              run.push(n)
+            }
+          }
+        }
+        if (run.length >= 6) return
+        let b = v,
+          bc = 0
+        for (const [u, c] of round) if (c > bc) [b, bc] = [u, c]
+        for (const j of run) idx[j] = b
+      })
+    }
+    // the mouth: one dark cavity with an ink lip, the tongue lit from the upper left
+    const edge = (poly, x, y) =>
+      !inside(poly, x - 1, y) || !inside(poly, x + 1, y) || !inside(poly, x, y - 1) || !inside(poly, x, y + 1)
+    each(mouth, (x, y, i) => (idx[i] = edge(mouth, x, y) ? C.ink : C.navy))
+    each(tongue, (x, y, i) => {
+      if (!inside(mouth, x, y)) return
+      idx[i] =
+        !inside(tongue, x + 1, y) || !inside(tongue, x, y + 1)
+          ? C.teal
+          : !inside(tongue, x - 1, y) || !inside(tongue, x, y - 1)
+            ? C.lit
+            : C.mid
+    })
+    // a row of small teeth under the upper lip and over the lower one, between the fangs
+    const col = (x) => {
+      const ys = []
+      for (let y = 30; y < 84; y++) if (inside(mouth, x, y) && !edge(mouth, x, y)) ys.push(y)
+      return ys
+    }
+    for (const x of [434, 436, 438, 440, 442, 444, 455, 457, 459, 461]) {
+      const ys = col(x)
+      if (ys.length > 6) idx[ys[0] * w + x] = idx[ys[1] * w + x] = C.white
+    }
+    for (const x of [431, 433, 444, 446, 448]) {
+      const ys = col(x)
+      if (ys.length > 6) idx[ys.at(-1) * w + x] = idx[ys.at(-2) * w + x] = C.white
+    }
+    // fangs: white, the far side in the spirit's own light, ink where they cross the cavity
+    for (const f of fangs) {
+      each(f, (x, y) => {
+        for (const [dx, dy] of [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ]) {
+          const X = x + dx,
+            Y = y + dy
+          if (!inside(f, X, Y)) idx[Y * w + X] = inside(mouth, X, Y) ? C.ink : C.deep
+        }
+      })
+    }
+    for (const f of fangs) each(f, (x, y, i) => (idx[i] = !inside(f, x + 1, y) && inside(f, x - 1, y) ? C.lit : C.white))
+    // the eye: a heavy lid slanting down to the nose, a slit pupil
+    eye.rows.forEach((row, j) =>
+      [...row].forEach((ch, k) => {
+        if (ch !== '.') idx[(eye.y + j) * w + eye.x + k] = { K: C.ink, W: C.white, c: C.lit, d: C.deep }[ch]
+      })
+    )
+  },
   // a jacket sleeve (the cut cast's, left on a seat) in the corner the pan ends on: the field
   // runs on over it, mirrored from its left
   story_gate(idx, w, h) {
@@ -596,6 +943,7 @@ const PAINT = {
     for (const t of KING_TALONS) talon(idx, w, h, pal, t, C)
   },
   dawn(idx, w, h, pal) {
+    legs(idx, w, h, pal)
     glove(idx, w, h, pal)
     const { old, b, k } = DAWN_BAT
     const L = Math.hypot(k[0] - b[0], k[1] - b[1])
@@ -716,8 +1064,9 @@ const png = (im, colors) =>
 // (original or kx_), so it lies exactly on it.
 const DYE = {
   // the sunset lights her skin into the red band: lmax keeps her face and legs out
-  // cut: her shin, whose sunset shade joins the sleeve's patch through the redrawn glove
-  dawn: { char: 'danbi', box: [270, 70, 160, 165], lmax: 0.55, cut: [298, 140, 26, 62] },
+  // cut: her shin, whose sunset shade joins the sleeve's patch through the redrawn glove, and
+  // her red sneaker below it
+  dawn: { char: 'danbi', box: [270, 70, 160, 165], lmax: 0.55, cut: [262, 140, 62, 72] },
   // the white stripes cut the jacket into patches: small ones count here; cut: a red lining that
   // shows through her hair by the ear, which would read as a dyed spot in her hair
   story_homer: { char: 'danbi', box: [0, 110, 300, 157], least: 0.03, cut: [0, 110, 60, 35] },

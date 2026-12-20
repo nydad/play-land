@@ -368,7 +368,7 @@ Object.assign(ENEMIES, {
     ...ENEMIES.wolf,
     name: '우두머리 늑대',
     en: 'PACK LEADER',
-    hue: 90,
+    hue: 'ink',
     hp: 92,
     scale: 1.14,
     pts: 320,
@@ -377,14 +377,16 @@ Object.assign(ENEMIES, {
 })
 // Regular enemies scale per stage. Bosses carry their own numbers: hp, and dmg/tell multipliers
 // for the stage they guard. Damage climbs gently (a late heavy no longer hits twice as hard as
-// the boss); the late threat is in shorter tells, more attack tokens and fuller rooms.
+// the boss); the late threat is in shorter tells, more attack tokens and fuller rooms. The six
+// variants and the mid-bosses made ordinary rooms deadlier, mostly for a beginner: damage came
+// down about a tenth from STAGE 2 to pay for them (BALANCE.md).
 export const STAGE_SCALE = [
   { hp: 1, dmg: 1.15, speed: 1, tell: 0.96 },
-  { hp: 1.34, dmg: 1.5, speed: 1.03, tell: 0.9 },
-  { hp: 1.8, dmg: 2.0, speed: 1.06, tell: 0.84 },
-  { hp: 2.3, dmg: 2.4, speed: 1.09, tell: 0.78 },
-  { hp: 2.7, dmg: 2.7, speed: 1.12, tell: 0.73 },
-  { hp: 3.4, dmg: 3.0, speed: 1.15, tell: 0.7 },
+  { hp: 1.34, dmg: 1.3, speed: 1.03, tell: 0.9 },
+  { hp: 1.8, dmg: 1.72, speed: 1.06, tell: 0.84 },
+  { hp: 2.3, dmg: 2.05, speed: 1.09, tell: 0.78 },
+  { hp: 2.7, dmg: 2.3, speed: 1.12, tell: 0.73 },
+  { hp: 3.4, dmg: 2.52, speed: 1.15, tell: 0.7 },
 ]
 // no single blow from a regular takes more than this share of your HP (bosses are exempt)
 export const GRUNT_CAP = 0.35
@@ -401,6 +403,6 @@ export const AFFIXES = {
 // a three-layer bar), less than the stage boss. No new art: the same frames, scaled and hued.
 Object.assign(ENEMIES, {
   oksajang: { ...ENEMIES.saseul, name: '옥사장', en: 'OKSAJANG', scale: 1.5, hue: 205, pts: 1000 },
-  baengnang: { ...ENEMIES.wolf, name: '백랑', en: 'BAENGNANG', scale: 1.45, hue: 0, pts: 1000 },
+  baengnang: { ...ENEMIES.wolf, name: '백랑', en: 'BAENGNANG', scale: 1.45, hue: 'frost', pts: 1000 },
   geumgang: { ...ENEMIES.guard, name: '금강역사', en: 'GEUMGANG', scale: 1.4, hue: 320, pts: 1000 },
 })

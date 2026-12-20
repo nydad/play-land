@@ -13,6 +13,7 @@ import { BONUS, MODS } from '../sim/run.js'
 import { GIMMICKS } from '../sim/gimmicks.js'
 import { featById, unlockName } from '../data/feats.js'
 import { paletteOf } from '../data/palettes.js'
+import { PORTRAITS, PORTRAIT_S } from '../data/portraits.js'
 
 const INK = '#05040e'
 const CREAM = '#fff6e0'
@@ -144,6 +145,8 @@ function meter(x, y, len, h, hp, lag, max, now, o = {}) {
 const SLOT_Y = 31
 const SLOT_H = 28
 const KIT_Y = SLOT_Y + SLOT_H + 3 // the held item and the cards, under the slot
+// behind the face: a mid tone, so a black crow and a white wolf both keep their outline
+const SLOT_BG = '#4a3d78'
 function slotOf(w) {
   const boss = w.boss
   if (boss && (!boss.dead || boss.t < 1.5) && w.phase !== 'intro') {
@@ -200,9 +203,10 @@ function drawSlot(w, sl) {
   // no panel behind it: outlined words and an ink-rimmed bar over the scene, as the cabinets drew
   // them, so a tall boss at the back of the floor is hidden only where the slot draws
   frame(1, SLOT_Y, 28)
-  g.rect(3, SLOT_Y + 2, 24, 24, '#1a1430')
-  if (e.def.face) g.image(e.def.face + '_map', 3, SLOT_Y + 2)
-  else headShot(e, 3, SLOT_Y + 2, 24)
+  g.rect(3, SLOT_Y + 2, 24, 24, SLOT_BG)
+  // a head cut from the sprite where one is picked; a body with none falls back to its painted face
+  if (e.def.face && !PORTRAITS[e.def.sprite?.[0]]) g.image(e.def.face + '_map', 3, SLOT_Y + 2)
+  else headShot(e, 3, SLOT_Y + 2, PORTRAIT_S)
   // a fresh hit flashes the face, the way the old cabinets did
   if (w.time - (e === w.target ? w.targetT : -9) < 0.05) {
     g.alpha(0.35)
@@ -221,14 +225,18 @@ function drawSlot(w, sl) {
     g.rect(33, SLOT_Y + 22, pw, 1, GOLD)
   }
 }
-// A grunt's face for the slot: its idle frame cut round the head at 1:1, found once per frame
-// key from the sheet (the topmost rows of solid pixels), in its colour variant.
+// A grunt's face for the slot: a window on its idle frame at 1:1, in its colour variant. Where
+// the window sits is picked by eye per body (data/portraits.js): the topmost solid pixels are a
+// plume, a hat brim or a ponytail as often as a face.
 const heads = {}
 function headOf(key) {
   if (key in heads) return heads[key]
   const f = g.frameOf(key),
     im = g.img.sprites
+  if (PORTRAITS[key]) return (heads[key] = PORTRAITS[key])
   if (!f || !im) return null
+  // a body with no entry yet: the first solid row, and the middle of the solid pixels in the 14
+  // rows under it, cut a few rows down so a hat does not fill the window
   const [sx, sy, fw, fh] = f
   const rows = Math.min(fh, 48)
   const c = document.createElement('canvas')
@@ -237,7 +245,6 @@ function headOf(key) {
   const x = c.getContext('2d')
   x.drawImage(im, sx, sy, fw, rows, 0, 0, fw, rows)
   const d = x.getImageData(0, 0, fw, rows).data
-  // the head: the first solid row, and the middle of the solid pixels in the 14 rows under it
   let top = -1,
     sum = 0,
     cnt = 0
@@ -247,7 +254,7 @@ function headOf(key) {
         if (top < 0) top = j
         if (j < top + 14) ((sum += i), cnt++)
       }
-  return (heads[key] = top < 0 ? null : { cx: sum / cnt, top })
+  return (heads[key] = top < 0 ? null : [Math.round(sum / cnt) - PORTRAIT_S / 2, top + 6])
 }
 function headShot(e, x, y, s) {
   const key = e.def.sprite?.[0]
@@ -259,9 +266,8 @@ function headShot(e, x, y, s) {
   ctx.beginPath()
   ctx.rect(x, y, s, s)
   ctx.clip()
-  // pivot so the head's middle is the window's middle; the crown (a hat, a hood, hair) is cut a
-  // few rows off the top so the face, not the hat, fills the window
-  g.sprHue(key, x + s / 2 + f[4] - Math.round(h.cx), y - 6 + f[5] - h.top, e.def.hue || 0, {})
+  // the pivot that puts the window's corner on the slot's
+  g.sprHue(key, x + f[4] - h[0], y + f[5] - h[1], e.def.hue || 0, {})
   ctx.restore()
 }
 

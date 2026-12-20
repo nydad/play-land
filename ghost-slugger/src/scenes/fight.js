@@ -7,8 +7,8 @@ import { StreetWorld } from '../sim/street.js'
 import { captureStreet, restoreStreet } from '../sim/checkpoint.js'
 import { syncFeats } from '../save.js'
 import { drawWorld } from '../view/world.js'
-import { drawHud, tipTop, toastPlate, gimPlate } from '../view/hud.js'
-import { Menu, panel, hints, btn, C } from '../view/ui.js'
+import { drawHud, tipPlate, toastPlate, gimPlate } from '../view/hud.js'
+import { Menu, hints, btn, C } from '../view/ui.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
 import { SCHOOLS } from '../data/charms.js'
@@ -214,17 +214,16 @@ export class Fight {
     const w = this.w
     const tip = !this.paused && !this.demo && !w.banner && !toastPlate(w, this.run) && fightTip(game, w)
     const half = tip && Math.ceil(g.measure(tip.text, 'm') / 2) + 10
-    const ty = tip && tipTop(w)
-    w.tipBox = tip ? { x0: 240 - half, x1: 240 + half, y0: ty, y1: ty + 18 } : null
+    w.tipBox = tip ? tipPlate(w, 2 * half) : null
     drawWorld(w, { shake: game.settings.shake, paused: this.paused })
     if (this.demo) return
     drawHud(w, this.run, { hi: game.save.hi[0]?.score || 0, paused: this.paused })
     if (tip) {
-      const x = 240 - half
+      const { x0: x, y0: ty } = w.tipBox
       g.rect(x, ty, half * 2, 18, C.ink)
       g.rect(x, ty, 2, 18, tip.col)
-      g.rect(480 - x - 2, ty, 2, 18, tip.col)
-      g.text(tip.text, 240, ty + 3, { f: 'm', c: tip.col, align: 'center' })
+      g.rect(x + 2 * half - 2, ty, 2, 18, tip.col)
+      g.text(tip.text, x + half, ty + 3, { f: 'm', c: tip.col, align: 'center' })
       if (tip.fill) g.rect(x, ty + 16, Math.round(half * 2 * tip.fill), 2, tip.col)
     }
     if (w.phase === 'intro' && !this.boss) {
@@ -395,7 +394,23 @@ function fightTip(game, w) {
     return { text: btn(game, 'b') + '  JUMP!', col: C.cyan }
   if (!l.reflect && !w.boss && w.shots.some((s) => s.owner !== 'p' && s.reflect && !s.gone))
     return { text: a + '  JUST HIT', col: C.cyan }
-  if (w.run.stage || w.boss || l.homer) return
+  // A single line a few seconds into each early pack. It expires
+  // even when the player ignores the suggestion. Never delay a wave.
+  if (w.belt && !w.run.stage && !w.boss) {
+    const elapsed = w.time - w.belt.started
+    if (elapsed > 1.25 && elapsed < 5.65 && p.st !== 'charge') {
+      if (w.belt.index === 1 && !w.run.tally.launches)
+        return { text: a + ' 적중 뒤  ↑ + ' + a + '  띄우기', col: C.cyan }
+      if (w.belt.index === 2 && !w.run.tally.spikes)
+        return { text: '적이 뜨면  ' + a + '  두 번  공중 추격', col: C.gold }
+      if (w.belt.index === 3 && !w.run.tally.sweeps)
+        return { text: a + ' 적중 뒤  ↓ + ' + a + '  뒤까지 회전', col: C.cyan }
+      if (w.belt.index === 4 && p.sp >= 100 && !w.run.tally.comet && !w.run.tally.doublecut)
+        return { text: a + ' 길게  보랏빛에 떼기  SP -1', col: '#f0b6ff' }
+    }
+  }
+  if (p.st === 'charge' && p.focus > 0) return
+  if (w.run.stage || w.boss || l.homer || (w.belt && (w.belt.index > 0 || w.phaseT > 8))) return
   if (p.st === 'charge') {
     // the bar runs to the flash; the flash is the SWEET SPOT, and a late release still swings big
     const fill = Math.min(1, p.charge / 0.8)

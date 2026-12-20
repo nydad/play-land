@@ -6,6 +6,7 @@ import { sweetAtRelease } from '../sim/player.js'
 import { guardUp, markDepth, pillarLive, tracking, SHOT_DEPTH } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
+import { driveActor, focusRings, chargeStrip } from './drive.js'
 import { drawDevice } from './devices.js'
 import { drawStreet } from './streetscape.js'
 import { drawPickup, floorGear } from './pickups.js'
@@ -106,6 +107,7 @@ export function drawWorld(w, o = {}) {
           g.line(h.x + 12 * h.dir, h.y - 32, h.x + 24 * h.dir, h.y - 31, '#ff473d', 2)
         },
       ])
+  if (w.drive) list.push([w.drive.y + (w.drive.kind === 'comet' ? 0.3 : -0.08), () => driveActor(w.drive)])
   list.push([p.y + 0.1, () => drawPlayer(w, p)])
   // shots and after-images take their place in depth like everything else on the floor
   for (const s of w.shots) list.push([s.y + 0.05, () => drawShot(w, s)])
@@ -121,6 +123,7 @@ export function drawWorld(w, o = {}) {
   ctx.restore()
   g.shift(0, 0)
   if (!o.quiet) {
+    if (w.belt && p.st === 'charge' && !o.paused) chargeStrip(w, p, sweetAtRelease(p, w.b, 1 / 60))
     const words = drawPops(w, o.paused)
     if (w.phase !== 'clear' && !(w.phase === 'go' && w.phaseT > 0.16)) drawNums(w, words, o.paused)
   }
@@ -379,12 +382,14 @@ function rideKey(p) {
             : 0
   return 'haetae:' + (base + frame)
 }
-const playerKey = (p) =>
-  p.ride
-    ? rideKey(p)
-    : typeof p.frame === 'string'
-      ? 'throws:' + (p.throwBase + +p.frame.slice(1))
-      : p.sheet + ':' + p.frame
+function playerKey(p) {
+  if (p.ride) return rideKey(p)
+  if (typeof p.frame !== 'string') return p.sheet + ':' + p.frame
+  const frame = +p.frame.slice(1)
+  if (p.frame[0] === 'T') return 'throws:' + (p.throwBase + frame)
+  const id = p.sheet === 'hero' ? 'danbi' : 'taejin'
+  return id + (p.frame[0] === 'K' ? '_tech:' : '_brawl:') + frame
+}
 // A sprite's box in world units (feet pivot, flip and scale applied).
 function sprBox(key, x, y, flip, sc = 1) {
   const f = g.frameOf(key)
@@ -448,9 +453,18 @@ function drawPlayer(w, p) {
   if (p.st === 'charge') {
     const lvl = p.chargeLvl
     const sweet = sweetAtRelease(p, w.b, 1 / 60)
-    const c = sweet ? '#ffffff' : lvl === 2 ? '#ffcf3f' : lvl === 1 ? '#fff6e0' : '#8a86a8'
+    const c = sweet
+      ? '#ffffff'
+      : p.focus > 0
+        ? '#e49dff'
+        : lvl === 2
+          ? '#ffcf3f'
+          : lvl === 1
+            ? '#fff6e0'
+            : '#8a86a8'
     g.ring(x, p.y - 2, 16 + Math.sin(w.time * 30) * 2, 5, c)
     if (lvl >= 1) for (let i = 0; i < 3; i++) g.rect(x + (r() - 0.5) * 30, y - r() * 60, 1, 2 + lvl, c)
+    if (p.focus > 0) focusRings(w, p, x, y)
     g.sprRim(key, x, y, c, { flip: p.dir < 0, alpha: blink ? 0.8 : 1, flash: sweet ? 0.6 : 0, hue: pal })
     return
   }
@@ -1903,6 +1917,26 @@ function drawFx(w) {
         }
         g.alpha(1)
         break
+      case 'sweep': {
+        // A curved strip spans the same two sides as the shin-height bat.
+        const angle = k * 6.5 + 2.8
+        g.alpha(1 - k * k)
+        for (let i = 0; i < 24; i++) {
+          const u = i / 24,
+            t = angle + u * 4.98
+          const rad = 36 + k * 15
+          g.line(
+            x + f.dir * Math.cos(t) * rad,
+            y - 12 + Math.sin(t) * 10,
+            x + f.dir * Math.cos(t + 0.21) * rad,
+            y - 12 + Math.sin(t + 0.21) * 10,
+            i > 18 ? '#fff8d9' : f.color,
+            1 + Math.floor(u * 4)
+          )
+        }
+        g.alpha(1)
+        break
+      }
       case 'smear': {
         // each swing has its own arc: j1 high-to-mid, j2 back up, j3 low-to-high, charges flat and wide
         if (f.delay && f.t < f.delay) break

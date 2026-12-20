@@ -436,7 +436,9 @@ export function drawHud(w, run, o = {}) {
     )
     if (lit) {
       const t = Math.floor(w.time * 30 - i * 11) % 48
-      if (t > 0 && t < 22) g.rect(x + t, 24, 2, 5, CREAM)
+      if (p.st === 'charge' && p.focus > 0 && i === Math.floor(sp / 100) - 1) {
+        enamel(x, 24, Math.round(23 * p.focus), 5, ['#fff1ff', '#ffc8ff', '#db77ff', '#8b3fc8'])
+      } else if (t > 0 && t < 22) g.rect(x + t, 24, 2, 5, CREAM)
     }
   }
   for (let i = 0; i < b.dodges; i++) {
@@ -588,7 +590,7 @@ function drawDuel(w, sl) {
     punch: '주먹  ·  뒤로',
     stomp: '발구르기  ·  점프',
     charge: '돌진  ·  회피',
-    club: '방망이 3연타',
+    club: '몽둥이 3연타',
     tackle: '몸통 박치기',
     leap: '내려찍기',
     fire: '불꽃 투구',
@@ -808,14 +810,25 @@ export function gimPlate(w, paused = false) {
   const ew = g.measure(gm.en, 'm'),
     kw = g.measure(gm.kr, 's')
   const bw = ew + 6 + kw + 16
-  const x = Math.round(W / 2 - bw / 2)
+  const sl = slotOf(w)
+  const x = Math.max(Math.round(W / 2 - bw / 2), sl && !sl.big ? slotRight(w, sl) + 3 : 0)
   const y = centreTop(w) + stripBelow(w, paused)
   const left = x + slideX(k)
   return { gm, k, x, y, bw, ew, box: { x0: left, x1: left + bw, y0: 0, y1: y + GIM_H } }
 }
 // The first charge / reflect lesson can be live while an area introduces its hazard.
-export function tipTop(w) {
-  return (gimPlate(w)?.box.y1 ?? centreTop(w)) + 3
+// Keep the enemy's HP digits and the combo timer legible. Only a wide
+// hint needs the second row, short cues still sit at the top.
+export function tipPlate(w, width) {
+  let y = (gimPlate(w)?.box.y1 ?? centreTop(w)) + 3
+  const sl = slotOf(w)
+  const min = sl && !sl.big && y < SLOT_Y + SLOT_H ? slotRight(w, sl) + 4 : 0
+  let x = Math.max(Math.round((W - width) / 2), min)
+  if (x + width > W - 96) {
+    y = Math.max(y, SLOT_Y + SLOT_H + 3)
+    x = Math.round((W - width) / 2)
+  }
+  return { x0: x, x1: x + width, y0: y, y1: y + 18 }
 }
 function drawGim(gp) {
   if (!gp) return
@@ -892,7 +905,11 @@ export function toastPlate(w, run, paused = false) {
   const below = gp ? gp.y - centreTop(w) + GIM_H + 2 : stripBelow(w, paused)
   const y0 = centreTop(w) + 3 + below
   const y = y0
-  const x = Math.round(W / 2 - bw / 2 + Math.max(0, 1 - k * 6) * 12)
+  const sl = slotOf(w)
+  const x = Math.max(
+    Math.round(W / 2 - bw / 2 + Math.max(0, 1 - k * 6) * 12),
+    sl && !sl.big ? slotRight(w, sl) + 3 : 0
+  )
   const h = sub ? 22 : 13
   return { head, sub, bw, x, y, h, box: { x0: x, x1: x + bw, y0: 0, y1: y0 - 3 + h } }
 }
@@ -903,7 +920,7 @@ function drawToast(tp) {
   g.rect(x, y - 3, bw, h, INK)
   g.alpha(1)
   g.rect(x, y - 3, bw, 1, GOLD)
-  g.text(head, W / 2, y, { f: 'm', c: GOLD, align: 'center' })
-  if (sub) g.text(sub, W / 2, y + 10, { f: 's', c: CREAM, align: 'center' })
+  g.text(head, x + Math.round(bw / 2), y, { f: 'm', c: GOLD, align: 'center' })
+  if (sub) g.text(sub, x + Math.round(bw / 2), y + 10, { f: 's', c: CREAM, align: 'center' })
 }
 const mmss = (s) => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')

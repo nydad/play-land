@@ -67,7 +67,6 @@ await page.evaluate(() => {
     return run
   }
 })
-const S = (name) => `window.__gs.scenes.${name}`
 await shot(page, '01-title', () => window.__game.swap(new window.__gs.scenes.Title({ menu: true })))
 await shot(page, '02-attract-scores', () => {
   const t = new window.__gs.scenes.Title()

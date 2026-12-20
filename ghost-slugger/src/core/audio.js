@@ -349,11 +349,17 @@ const GAP = {
 export const VOICES = 40
 // never dropped for want of a voice: what the slugger's own bat and body do
 const OWN = new Set(
-  'swing bigswing hit crack heavy crit homerun sweetcrack sweetspot reflect just dodge hurt ready'.split(' ')
+  'swing bigswing knuckle knock lift skyhit pile sweep surge comet doublecut hit crack heavy crit homerun sweetcrack sweetspot reflect just dodge hurt ready'.split(
+    ' '
+  )
 )
 // the enemies' wind-ups and moves (the cue bus), and the knocks they make room for
 const CUE = new Set('windup slam clank shove whirl chainhit cut smoke blink foxcut howl haste'.split(' '))
-const KNOCK = new Set('hit crack heavy homerun sweetcrack sweetspot'.split(' '))
+const KNOCK = new Set(
+  'knuckle knock lift skyhit pile sweep comet doublecut hit crack heavy homerun sweetcrack sweetspot'.split(
+    ' '
+  )
+)
 
 export const SFX = {
   swing(c, t, o, d) {
@@ -370,6 +376,61 @@ export const SFX = {
     c.noise(d, t, 0.07, 0.42, { f: 2600 * p, fTo: 420 })
     c.tone(d, t, 210 * p, 0.08, 0.3, { duty: 0.5, slide: 70 })
     c.tone(d, t, 150, 0.07, 0.35, { type: 'sine', slide: 50 })
+  },
+  // Each part of the string has its own material and pitch envelope.
+  // Keep the first two short enough for the next hit to come through.
+  knuckle(c, t, o, d) {
+    const p = o.pitch ?? 1
+    c.noise(d, t, 0.036, 0.48, { f: 3300 * p, fTo: 520 })
+    c.tone(d, t, 260 * p, 0.068, 0.48, { type: 'tri', slide: 65 })
+    c.tone(d, t + 0.007, 125, 0.061, 0.29, { type: 'sine', slide: 53 })
+  },
+  knock(c, t, o, d) {
+    const p = o.pitch ?? 1
+    c.noise(d, t, 0.03, 0.49, { filter: 'highpass', f: 1860 })
+    c.tone(d, t, 1040 * p, 0.059, 0.3, { type: 'tri', slide: 590 * p })
+    c.tone(d, t + 0.011, 336 * p, 0.057, 0.27, { duty: 0.25, slide: 95 })
+    c.tone(d, t, 160, 0.097, 0.52, { type: 'sine', slide: 57 })
+  },
+  lift(c, t, o, d) {
+    c.noise(d, t, 0.092, 0.6, { filter: 'bandpass', f: 920, fTo: 4100, q: 1.1 })
+    c.tone(d, t, 198, 0.106, 0.48, { type: 'sine', slide: 58 })
+    c.tone(d, t + 0.009, 444, 0.13, 0.25, { type: 'tri', slide: 1590 })
+    c.tone(d, t + 0.043, 712, 0.1, 0.14, { duty: 0.125, slide: 2020 })
+  },
+  skyhit(c, t, o, d) {
+    c.noise(d, t, 0.05, 0.58, { filter: 'highpass', f: 2300 })
+    c.tone(d, t, 1396, 0.094, 0.23, { type: 'tri', slide: 1100 })
+    c.tone(d, t + 0.014, 2093, 0.1, 0.19, { type: 'sine', slide: 1930 })
+    c.tone(d, t, 230, 0.083, 0.4, { type: 'tri', slide: 82 })
+  },
+  pile(c, t, o, d) {
+    c.noise(d, t, 0.091, 0.58, { f: 3100, fTo: 250 })
+    c.tone(d, t, 579, 0.055, 0.32, { duty: 0.125, slide: 112 })
+    c.tone(d, t, 180, 0.17, 0.55, { type: 'sine', slide: 41 })
+    c.noise(d, t + 0.071, 0.082, 0.24, { filter: 'highpass', f: 3200 })
+  },
+  sweep(c, t, o, d) {
+    c.noise(d, t, 0.165, 0.56, { filter: 'bandpass', f: 2510, fTo: 230, q: 1.4 })
+    c.tone(d, t, 155, 0.091, 0.4, { type: 'tri', slide: 57 })
+    c.tone(d, t + 0.034, 360, 0.106, 0.3, { type: 'sine', slide: 70 })
+  },
+  surge(c, t, o, d) {
+    for (const [i, n] of [659, 988, 1318].entries())
+      c.tone(d, t + i * 0.044, n, 0.155, 0.19, { duty: 0.125, slide: n * 1.026 })
+    c.noise(d, t, 0.2, 0.18, { filter: 'bandpass', f: 390, fTo: 3100 })
+  },
+  comet(c, t, o, d) {
+    c.tone(d, t, 170, 0.22, 0.48, { type: 'sine', slide: 33 })
+    c.noise(d, t, 0.31, 0.41, { filter: 'bandpass', f: 840, fTo: 4110, q: 1.35 })
+    c.tone(d, t + 0.035, 1690, 0.21, 0.22, { type: 'tri', slide: 280 })
+    c.tone(d, t + 0.098, 887, 0.19, 0.16, { duty: 0.125, slide: 220 })
+  },
+  doublecut(c, t, o, d) {
+    for (const [i, n] of [1760, 1320].entries()) {
+      c.noise(d, t + i * 0.08, 0.125, 0.34, { filter: 'highpass', f: 2400 })
+      c.tone(d, t + i * 0.08, n, 0.18, 0.23, { type: 'tri', slide: n * 0.39 })
+    }
   },
   go(c, t, o, d) {
     // two bright beeps: the way is open

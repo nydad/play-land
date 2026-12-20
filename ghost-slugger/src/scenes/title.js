@@ -2,7 +2,7 @@
 // HI-SCORE) and the main menu. Every beat is counted in frames in update(); draw() only paints.
 import * as g from '../core/gfx.js'
 import { W, H, pad, Rng } from '../core/util.js'
-import { Menu, HI_TITLE, RANKS, hiStage, hiChar, C } from '../view/ui.js'
+import { Menu, HI_TITLE, RANKS, hiStage, hiChar, btn, C } from '../view/ui.js'
 import { Run } from '../sim/run.js'
 import { Bot } from '../sim/bot.js'
 import { Fight } from './fight.js'
@@ -236,7 +236,10 @@ export class Title {
       if (b === 'story') this.updateStory(game)
       if (b === 'lineup' && (this.f - 20) % 60 === 0 && this.f >= 20 && this.f < 380)
         game.sfx('hit', { pitch: 0.8 + 0.06 * ((this.f - 20) / 60) })
-      if (this.demo) this.demo.update(game)
+      if (this.demo) {
+        this.demo.update(game)
+        this.demoCue(game)
+      }
       if (this.f >= LEN[b] || (this.demo && this.demo.done && this.f > 240)) this.nextPhase(game)
       if (inp.any) {
         this.mode = 'menu'
@@ -290,18 +293,19 @@ export class Title {
     if (this.beat === 'demo') {
       const rng = new Rng(Date.now() >>> 0)
       const run = new Run({
+        arcade: true,
         char: rng.chance(0.5) ? 'danbi' : 'taejin',
         seed: rng.int(1, 1e9),
         stage: rng.int(0, 4),
       })
       run.demo = true
-      run.charms.push({ id: rng.pick(['fire_bat', 'thunder_bat', 'soul_bat']), r: 1, lv: 2 })
+      run.charms.push({ id: rng.pick(['fire_bat', 'thunder_bat']), r: 1, lv: 2 })
       run.charms.push({ id: rng.pick(['fire_swing', 'iron_swing', 'thunder_swing']), r: 1, lv: 1 })
       run.recompute()
       run.hp = run.build.maxHp
       run.lives = 9
-      const node = run.map.nodes.find((n) => n.col === 2 && n.kind === 'fight') || run.map.nodes[1]
-      this.demo = new Fight(run, node, { demo: true, bot: new Bot('expert', rng.int(1, 999)) })
+      this.demoNote = null
+      this.demo = new Fight(run, run.map.nodes[0], { demo: true, bot: new Bot('expert', rng.int(1, 999)) })
     }
   }
   draw(game) {
@@ -476,6 +480,24 @@ export class Title {
     drawPanel(game, STORY[Math.floor(this.f / 300)], this.f % 300, 300, this.typed)
     cabinetRows(game, { credit: false })
   }
+  // The attract reel is live gameplay. Show the input as the move
+  // starts and keep it readable through the follow-up and hit stop.
+  demoCue(game) {
+    const p = this.demo.w.player
+    const a = p.st === 'atk' ? p.atk : null
+    const hit = btn(game, 'a')
+    let text
+    if (a?.chase || a?.spike) text = hit + ' × 2   공중 추격'
+    else if (a?.rise) text = (a.rollUp ? btn(game, 'c') + ' ▶ ' : '↑ + ') + hit + '   띄우기'
+    else if (a?.sweep) text = '↓ + ' + hit + '   하단 회전'
+    else if (a?.drive) text = 'HOLD ' + hit + '   ' + (p.armor ? '혜성구' : '분신타')
+    else if (p.st === 'charge') text = 'HOLD ' + hit + '   모아치기'
+    else if (p.st === 'special') text = btn(game, 'd') + '   ' + (p.armor ? '백호' : '도깨비불')
+    else if (p.st === 'grab') text = '→   잡기'
+    else if (a?.otg) text = hit + '   추가타'
+    else if (a?.knee || a?.slide) text = '→ → + ' + hit + '   돌진'
+    if (text) this.demoNote = { text, until: this.f + 68 }
+  }
   drawDemo(game) {
     this.demo.draw(game)
     g.alpha(0.55)
@@ -483,6 +505,12 @@ export class Title {
     g.alpha(1)
     if (g.img.logo_s) g.image('logo_s', W - g.img.logo_s.width - 2, 14)
     g.text('DEMO PLAY', 8, 18, { f: 'm', c: C.red, ol: C.ink })
+    if (this.demoNote?.until > this.f) {
+      const { text } = this.demoNote
+      g.rect(6, 32, g.measure(text, 'm') + 10, 16, C.ink)
+      g.rect(6, 32, 2, 16, C.cyan)
+      g.text(text, 11, 34, { f: 'm', c: C.cream })
+    }
     pressStart(game, W / 2, H - 44, this.f)
     cabinetRows(game)
   }

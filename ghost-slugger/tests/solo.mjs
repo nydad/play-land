@@ -1,5 +1,6 @@
 // Exercise the shipped file itself with a real origin, storage, keyboard and touchscreen.
 // Step the normal 60 Hz clock explicitly so even the midpoint of a wipe is reproducible.
+import { playBatControls } from './lib/bat-controls.mjs'
 import { launchBrowser } from './browser.mjs'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
@@ -46,6 +47,33 @@ try {
       g.draw()
       return [s.constructor.name, r.stage, r.hp, r.relics.length, g.save.clears, r.lastPitch || null]
     })
+  await start()
+  const attract = await page.evaluate(() => {
+    const g = window.__game
+    const { Title } = window.__gs.scenes
+    const title = new Title()
+    window.show(title)
+    title.f = 598
+    const before = JSON.stringify(g.save)
+    window.tick(5)
+    const fight = title.demo
+    for (let i = 0; i < 108; i++) {
+      window.tick(6)
+      g.draw()
+    }
+    return [
+      title.beat,
+      !!fight.run.arcade,
+      !!fight.w.belt,
+      fight.w.stats.damage > 0,
+      JSON.stringify(g.save) === before,
+    ]
+  })
+  assert.deepEqual(attract, ['demo', true, true, true, true])
+  await press()
+  assert.equal(await page.evaluate(() => window.__game.scene.mode), 'menu')
+  assert.deepEqual(errors, [])
+  console.log('PASS  The idle title plays a street battle without affecting player progress')
   await start()
   // Run through every street entrance without leaking the test world onto window.
   // A global named w would conceal a missing argument in a renderer.
@@ -456,6 +484,11 @@ try {
   assert.deepEqual(bought[3].slice(0, 3), [false, true, false])
   assert.deepEqual(errors, [])
   console.log('PASS  A price tap selects, and the lifted header buys only the selected card')
+  await playBatControls(page)
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS  Keyboard and two simultaneous touches can launch, chase, spike and release a spirit attack'
+  )
 } finally {
   await browser.close()
 }

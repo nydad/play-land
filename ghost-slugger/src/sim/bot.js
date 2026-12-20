@@ -3,6 +3,7 @@
 // (Taejin's FLYING KNEE), jump attacks (Taejin's AIR x2), POUND/SLAM, GRAB and the throws, DODGE
 // ATTACK, items, props and SPECIAL. A tier is how often it reaches for each of these and how well it
 // does them, not only how fast it reacts. Every choice comes off its own seeded rng.
+import { followable } from './techniques.js'
 import { Rng, bodyW } from '../core/util.js'
 
 // react    seconds of lag before a threat registers
@@ -364,6 +365,30 @@ export class Bot {
       out.a = false
       return
     }
+    if (w.belt && p.st === 'atk' && !p.ride && p.hitSet?.size) {
+      const a = p.atk
+      // Commit to a branch once per swing. A novice will often notice
+      // the launch too late, and a good player can still dodge out.
+      if ((a.rise || a.chase) && followable(p) && this.chance(p.hitSet, 'follow', s.aim)) {
+        this.press(out)
+        return
+      }
+      if (a.branch) {
+        const rear = w.enemies.some(
+          (e) =>
+            w.targetable(e) && (p.x - e.x) * p.dir > 4 && Math.abs(p.x - e.x) < 53 && Math.abs(e.y - p.y) < 20
+        )
+        const lift = [...p.hitSet].some(
+          (e) => e.def && !e.def.boss && !e.bounty && !e.dead && e.hp > 23 && e.st === 'hurt'
+        )
+        if (rear && this.chance(p.hitSet, 'sweep', s.safe + 0.1)) out.y = 1
+        else if (lift && this.chance(p.hitSet, 'rise', s.air * 0.75)) out.y = -1
+        if (out.y) {
+          this.press(out)
+          return
+        }
+      }
+    }
     // food first when hurt
     if (p.hp < w.b.maxHp * 0.45) {
       const food = w.pickups.find((k) => k.kind !== 'coins' && k.kind !== 'soda')
@@ -538,6 +563,13 @@ export class Bot {
       rel: Math.max(0, 0.04 + s.react * 0.3 + g * s.sweet),
       early: this.rng.chance(s.early) ? this.rng.range(0.34, 0.72) : null,
       max: this.rng.range(1.6, 2.4),
+      drive:
+        w.belt &&
+        !p.ride &&
+        p.sp >= 100 &&
+        !w.cage &&
+        (p.armor ? Math.abs(tg.x - p.x) > 57 : tg.st === 'stagger' || tg.def.heavy) &&
+        this.rng.chance(s.special * 0.64),
     }
     this.plan = null
     out.a = true
@@ -574,6 +606,7 @@ export class Bot {
     let go = p.charge > c.max
     if (c.early != null && p.charge >= c.early && inReach) go = true
     if (p.chargeLvl === 2 && p.sweetT >= c.rel && inReach) go = true
+    if (c.drive && p.sp >= 100 && !p.ride) go = p.focus === 1 || c.f > 180
     if (go) {
       out.a = false
       out.x = t ? Math.sign(dx) || p.dir : 0

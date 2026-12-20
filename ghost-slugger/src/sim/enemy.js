@@ -186,7 +186,6 @@ export function updateEnemy(w, e, dt) {
   }
   // nobody starts an attack from off screen
   if (!w.onScreen(e.x, 6) && e.st === 'move') e.cd = Math.max(e.cd, 0.25)
-  const p = P(w)
   switch (e.st) {
     case 'enter': {
       if (e.approach) {
@@ -438,6 +437,9 @@ function airStep(w, e, dt) {
   if (e.fly && !e.fly.pitching && Math.abs(e.vx) > 120) {
     for (const o of w.enemies) {
       if (o === e || o.dead || o.ally || e.fly.hits.has(o) || o.st === 'enter') continue
+      // Bodies exiting the same bat together are a single front. A new
+      // target, a wall rebound or an opposing throw can still collide.
+      if (e.fly.swingFrame && e.fly.swingFrame === o.fly?.swingFrame && e.vx * o.vx > 0) continue
       if (
         Math.abs(o.x - e.x) < bodyW(o) + bodyW(e) * 0.7 &&
         Math.abs(o.y - e.y) < 12 &&

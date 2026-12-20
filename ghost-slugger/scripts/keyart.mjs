@@ -1106,7 +1106,6 @@ const PAINT = {
     legs(idx, w, h, pal)
     glove(idx, w, h, pal)
     const { old, b, k } = DAWN_BAT
-    const L = Math.hypot(k[0] - b[0], k[1] - b[1])
     wipe(idx, w, h, old, [(b[0] + k[0]) / 2, (b[1] + k[1]) / 2], [1, 0], true)
     // a plain ash bat, lit by the sunset on her side: the palette has no dark brown, and a dark bat
     // vanished into the roof tiles

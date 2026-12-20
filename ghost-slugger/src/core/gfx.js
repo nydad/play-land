@@ -162,7 +162,7 @@ const RIMMED_MAX = 160
 export function sprKeyline(key, x, y, rim, ink, o = {}) {
   const f = frames[key]
   if (!f || !img.sprites) return
-  const [sx, sy, w, h, px, py, dens = 1] = f
+  const [, , w, h, px, py, dens = 1] = f
   const sc = (o.scale || 1) * (cam ? ZOOM / dens : 1)
   const fx = (o.flip ? -1 : 1) * sc,
     fy = sc * (o.squash || 1)
@@ -757,7 +757,7 @@ export function sprHue(key, x, y, deg, o = {}) {
   const f = frames[key]
   if (!f || !img.sprites) return
   if (!deg || o.sil) return spr(key, x, y, o)
-  const [sx, sy, w, h, px, py, dens = 1] = f
+  const [, , w, h, px, py, dens = 1] = f
   const sc = (o.scale || 1) * (cam ? ZOOM / dens : 1)
   if (!place(x, y, o, w, h, sc)) return
   const a0 = ctx.globalAlpha

@@ -1,7 +1,7 @@
 // Card picks after a fight, and the tally after a boss.
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas, fmtTime } from '../core/util.js'
-import { btn, duoPreview, drawCard, hitRect, hints, panel, title as heading, C } from '../view/ui.js'
+import { btn, duoPreview, drawCard, hitRect, hints, title as heading, C } from '../view/ui.js'
 import { SCHOOLS } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
 import { panorama } from '../view/streetscape.js'

@@ -3,7 +3,6 @@
 // Run with `npm run art` after changing anything in assets/. The output is committed.
 import sharp from 'sharp'
 import fs from 'node:fs/promises'
-import path from 'node:path'
 import { bdfGlyphs, textBits, fixTalisman } from './glyphs.mjs'
 import { jinFrame, cast } from './figure.mjs'
 
@@ -341,6 +340,48 @@ const cells = {
     ]
   ),
   // row 3 starts at 933: the raised bat of frame 15 reaches up to y 934
+  // Technique sheets. The bat tip in the last row extends into adjacent
+  // cells, so each stance has its own vertical cut.
+  danbi_tech: [
+    [0, 319, 640, 925],
+    [319, 640, 925, 1254],
+    [
+      [0, 300, 634, 957],
+      [0, 290, 640, 930],
+      [0, 290, 621, 971],
+      [0, 241, 615, 983],
+    ],
+  ],
+  taejin_tech: [
+    [0, 311, 650, 926],
+    [322, 650, 926, 1254],
+    [
+      [0, 300, 645, 965],
+      [0, 302, 655, 915],
+      [0, 300, 626, 960],
+      [0, 273, 578, 987],
+    ],
+  ],
+  danbi_brawl: [
+    [0, 317, 628, 948],
+    [317, 628, 948, 1254],
+    [
+      [0, 307, 610, 958],
+      [0, 280, 645, 954],
+      [0, 316, 645, 889],
+      [0, 331, 594, 923],
+    ],
+  ],
+  taejin_brawl: [
+    [0, 311, 627, 938],
+    [311, 627, 938, 1254],
+    [
+      [0, 311, 618, 948],
+      [0, 280, 643, 953],
+      [0, 303, 646, 907],
+      [0, 321, 580, 914],
+    ],
+  ],
   hero: [
     [0, 305, 624, 933],
     [314, 624, 933, 1254],
@@ -598,6 +639,10 @@ const sheets = [
       ['jin', 0, 290 / 348],
     ],
   },
+  { name: 'danbi_tech', rows: [59, 'r0', 'r0', 'r0'] },
+  { name: 'taejin_tech', rows: [60, 'r0', 'r0', 'r0'] },
+  { name: 'danbi_brawl', rows: [76, 'r0', 'r0', 'r0'] },
+  { name: 'taejin_brawl', rows: [78, 'r0', 'r0', 'r0'] },
   { name: 'nightwatch', rows: [56, 68, 55, 85] },
   {
     name: 'nightwatch_hit',

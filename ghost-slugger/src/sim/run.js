@@ -272,7 +272,6 @@ export class Run {
   }
   clock() {
     // the night clock: each stage is an hour, each step on the route a few minutes
-    const st = this.stageDef
     const cols = this.map.cols
     const col = this.arcade ? this.streetProgress : this.pos == null ? 0 : this.map.nodes[this.pos].col + 1
     const h = this.stage

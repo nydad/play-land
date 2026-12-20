@@ -1,4 +1,6 @@
 // The slugger. Frame counts are at 60 fps; attack speed scales them.
+import { streetMoves, followable, takeOff, branch, attackHeight, batKO, spikeFloor } from './techniques.js'
+import { focusBat, releaseDrive, launchDrive } from './drive.js'
 import { batReturn } from './backstop.js'
 import { batDevice } from './devices.js'
 import { startFall } from './knockdown.js'
@@ -8,7 +10,8 @@ import { CHARACTERS } from '../data/characters.js'
 import { STAGE_SCALE } from '../data/enemies.js'
 import { GRAV } from './world.js'
 import * as procs from './procs.js'
-import { FUNGO, HEAVE, TOSS, tryItem, release, batItems, dropHeld } from './items.js'
+import { FUNGO, HEAVE, TOSS } from '../data/item-swings.js'
+import { tryItem, release, batItems, dropHeld } from './items.js'
 
 // pose: [startup, active, recovery] frame indices on the character sheet
 export const sweetAtRelease = (p, b, lead = 0) => p.chargeLvl === 2 && p.sweetT + lead < 0.16 * b.sweetWin
@@ -251,6 +254,7 @@ ATTACKS.airswing = {
 ATTACKS.fungo = FUNGO
 ATTACKS.heave = HEAVE
 ATTACKS.toss = TOSS
+const STREET_MOVES = streetMoves(ATTACKS)
 const SPEED = 92,
   SPEED_Y = 58,
   RUN = 1.85 // run speed over walk speed
@@ -305,6 +309,9 @@ export function makePlayer(w) {
     }
     if (inp.x !== p.runReq) p.runReq = 0
     p.inp = inp
+    // Keep the intended direction through a hit stop, including a brief
+    // touch on the stick which may have ended by the first cancel frame.
+    if (inp.pa) p.aimY = inp.y
     for (const k of ['a', 'b', 'c', 'd']) if (inp['p' + k]) p.buf[k] = w.time
   }
   p.launch = (dir, kb, vz) => {
@@ -414,6 +421,7 @@ export function updatePlayer(w, p, dt) {
         p.charge = 0
         p.chargeArm = false
         p.chargeLvl = 0
+        p.focus = 0
         break
       }
       if (!inp.a) p.chargeArm = false
@@ -430,6 +438,7 @@ export function updatePlayer(w, p, dt) {
         p.t = 0
         p.charge = f / 60
         p.chargeLvl = 0
+        p.focus = 0
         p.chargeArm = false
         p.atk = null
         break
@@ -438,19 +447,18 @@ export function updatePlayer(w, p, dt) {
       else p.vx = approach(p.vx, 0, 600 * dt)
       // Keep walking into the next target during a normal string. Releasing
       // the direction plants the feet, holding back never reverses a swing.
-      if (w.belt && a.kind === 'bat' && !a.rehit && !a.hop && inp.x === p.dir && !a.otg) {
+      if (w.belt && a.kind === 'bat' && !a.rehit && !a.hop && !a.sweep && inp.x === p.dir && !a.otg) {
         const close = p.hitSet.size > 0
         p.vx = p.dir * Math.max(p.vx * p.dir, (f < a.start ? 58 : close ? 16 : 35) * footing)
       }
-      // the flying knee leaves the floor on an arc and lands as the active frames end
-      if (a.hop) p.z = f < a.start + a.active ? Math.sin((f / (a.start + a.active)) * Math.PI) * a.hop : 0
+      attackHeight(p, a, f)
       if (a.knee && f < a.start + a.active && Math.floor(p.t * 60) % 3 === 0)
         w.addFx({
           type: 'after',
           x: p.x,
           y: p.y,
           z: p.z,
-          frame: p.sheet + ':10',
+          frame: w.belt ? w.run.char + '_brawl:10' : p.sheet + ':10',
           dir: p.dir,
           life: 0.16,
           color: '#5ef0ff',
@@ -471,23 +479,33 @@ export function updatePlayer(w, p, dt) {
         p.whooshed = true
         w.sfx(a.fin || a.kind === 'charge' ? 'bigswing' : 'swing')
       }
-      if (f < a.start) p.frame = a.pose[0]
+      if (f < a.start) p.frame = a.rise && f >= a.start - 2 ? 'K1' : a.pose[0]
       else if (f < a.start + a.active) {
-        p.frame = a.pose[1]
+        p.frame = a.sweep && f < a.start + 3 ? 'K9' : a.pose[1]
         if (!p.swung) {
           p.swung = true
           if (a.kind === 'item') release(w, p, a)
+          if (a.drive) launchDrive(w, p, a)
+          if (a.sweep)
+            w.addFx({
+              type: 'sweep',
+              x: p.x,
+              y: p.y,
+              dir: p.dir,
+              life: 0.24,
+              color: p.armor ? '#ffb643' : '#56f6ff',
+            })
           const sm = a.heave ? { trail: -1 } : a.smear || { a0: -1.6, a1: 1.0, r: 24, th: 3, z: 34 }
           for (let i = 0; i <= (sm.trail || 0); i++)
             w.addFx({
               type: 'smear',
               x: p.x - p.dir * i * 5,
               y: p.y,
-              z: sm.z,
               dir: p.dir,
               life: 0.12 + i * 0.03,
               delay: i * 0.03,
               ...sm,
+              z: sm.z + (a.airLink || a.hop ? p.z : 0),
               fade: i ? 0.5 : 1,
               color: a.smearColor || (a.kind === 'charge' ? '#ffcf3f' : '#ffffff'),
             })
@@ -495,22 +513,38 @@ export function updatePlayer(w, p, dt) {
         strike(w, p, a)
         if (a.slam && !p.slammed) slamFloor(w, p, a)
       } else p.frame = a.pose[3] != null && f > a.start + a.active + a.rec * 0.45 ? a.pose[3] : a.pose[2]
+      if (a.spike && f >= a.start + a.active - 1 && !p.slammed) {
+        slamFloor(w, p, a)
+        spikeFloor(w, p)
+      }
       // TAEJIN can DODGE out of a swing the moment it lands
       const canCancel = f >= a.start + a.active || (p.dodgeChain && f >= a.start && p.hitSet.size > 0)
       if (canCancel) {
         if (wants(w, p, 'c', 0.12) && p.dodges > 0) {
-          p.z = 0
+          if (!a.airLink) p.z = 0
           startDodge(w, p)
           break
         }
-        if (w.phase === 'fight' && wants(w, p, 'd', 0.12)) {
+        if (!p.z && w.phase === 'fight' && wants(w, p, 'd', 0.12)) {
           p.z = 0
           startSpecial(w, p)
           break
         }
+        // A launcher needs a real airborne target. Holding attack is
+        // still a charge, never an automatic pursuit.
+        if (
+          (a.rise || a.chase) &&
+          f >= a.start + 3 &&
+          (!a.chase || f < end - 3) &&
+          followable(p) &&
+          wants(w, p, 'a', 0.3)
+        ) {
+          startAttack(w, p, a.rise ? 'chase' : 'spike')
+          break
+        }
         const nx = a.next && mv(p, a.next)
         if (nx && f >= a.start + a.active + 2 && wants(w, p, 'a', 0.3)) {
-          startAttack(w, p, nx)
+          startAttack(w, p, branch(p, nx))
           break
         }
       }
@@ -518,12 +552,15 @@ export function updatePlayer(w, p, dt) {
         p.st = 'idle'
         p.t = 0
         p.lastAtk = a
+        p.links = null
         p.atk = null
-        p.chargeArm = inp.a && (a.kind === 'bat' || a.kind === 'charge') && a.pose !== ATTACKS.up.pose
+        p.chargeArm =
+          inp.a && (a.kind === 'bat' || a.kind === 'charge') && !a.rise && a.pose !== ATTACKS.up.pose
         if (p.chargeArm && w.time - p.buf.a > 0.2) {
           p.st = 'charge'
           p.charge = 0
           p.chargeLvl = 0
+          p.focus = 0
           p.chargeArm = false
         }
       }
@@ -547,6 +584,7 @@ export function updatePlayer(w, p, dt) {
         })
       }
       if (lvl === 2) p.sweetT += dt
+      if (inp.a && w.belt) focusBat(w, p)
       // TWISTER at EPIC/LV3: no slowdown while the bat is back
       const cw = b.mods.has('wind_swing') ? 1 : 0.35
       p.vx = inp.x * spd * cw
@@ -554,7 +592,7 @@ export function updatePlayer(w, p, dt) {
       if (inp.x) p.dir = inp.x
       // shuffling while charged: the bat waggles once per 12 units covered, so the feet don't skate
       p.walk += (Math.hypot(p.vx, p.vy) * dt) / 12
-      p.frame = p.vx || p.vy ? (Math.floor(p.walk) % 2 ? 5 : 4) : 4
+      p.frame = p.focus > 0 ? 'K12' : p.vx || p.vy ? (Math.floor(p.walk) % 2 ? 5 : 4) : 4
       if (wants(w, p, 'c') && p.dodges > 0) {
         startDodge(w, p)
         break
@@ -572,7 +610,8 @@ export function updatePlayer(w, p, dt) {
           break
         }
         const sweet = sweetAtRelease(p, b)
-        startAttack(w, p, lvl === 2 ? 'c2' : 'c1')
+        const drive = lvl === 2 && !sweet && releaseDrive(w, p)
+        startAttack(w, p, drive ? (p.armor ? 'comet' : 'doublecut') : lvl === 2 ? 'c2' : 'c1')
         p.sweet = sweet
         procs.onCharge(w, lvl)
       }
@@ -686,14 +725,14 @@ export function updatePlayer(w, p, dt) {
       descend(p, dt)
       // AFTERIMAGE at EPIC/LV3: untouchable for the whole of it
       if (p.t < (b.mods.has('soul_dodge') ? dur : 0.18)) p.inv = Math.max(p.inv, 0.02)
-      p.frame = 12
+      p.frame = w.belt ? 'B' + Math.min(15, 12 + Math.floor((p.t * 4) / dur)) : 12
       if (Math.floor(p.t * 60) % 2 === 0)
         w.addFx({
           type: 'after',
           x: p.x,
           y: p.y,
           z: p.z,
-          frame: p.sheet + ':12',
+          frame: w.belt ? w.run.char + '_brawl:' + p.frame.slice(1) : p.sheet + ':12',
           dir: p.dir,
           life: 0.18,
           color: '#5ef0ff',
@@ -949,20 +988,25 @@ function aimTarget(w, p, a, dir) {
   return closest
 }
 function startAttack(w, p, id) {
-  const a = ATTACKS[id]
+  const a = (w.belt && !p.ride ? STREET_MOVES : ATTACKS)[id]
   const inp = p.inp
-  if (inp.x) p.dir = inp.x
-  else if (id === 'j1' || id === 'c1' || id === 'c2') {
+  if (w.belt) takeOff(w, p, a)
+  // A chase keeps facing the launched bodies, even if the player is
+  // already steering for the landing.
+  if (!a.airLink && inp.x) p.dir = inp.x
+  else if (id === 'j1' || id === 'c1' || id === 'c2' || a.drive) {
     // Respect the stance when a hittable enemy is in front. An overlapping enemy at the
     // back of the shoulder must not steal a swing aimed down a crowded lane.
-    const ahead = aimTarget(w, p, a, p.dir)
-    if (!ahead && aimTarget(w, p, a, -p.dir)) p.dir *= -1
+    const aim = a.drive === 'comet' ? { ...a, reach: VW, depth: 17 } : a
+    const ahead = aimTarget(w, p, aim, p.dir)
+    if (!ahead && aimTarget(w, p, aim, -p.dir)) p.dir *= -1
   }
-  const t = aimTarget(w, p, a, p.dir)
+  const t = !a.airLink && aimTarget(w, p, a, p.dir)
   if (t && Math.abs(t.y - p.y) > 2) p.y += clamp(t.y - p.y, -4, 4)
   p.st = 'atk'
   p.t = 0
   p.atk = a
+  if (w.belt) p.swingFrame = w.frames
   // VOLT BAT at EPIC/LV3: the finisher lands three times, and only the last one sends them flying
   if (a.fin && a.kind === 'bat' && w.b.mods.has('thunder_bat'))
     p.atk = {
@@ -1107,12 +1151,18 @@ function strike(w, p, a) {
   const x1 = p.dir > 0 ? p.x + a.reach : p.x + a.back
   for (const e of w.enemies) {
     if (p.hitSet.has(e) || e.ally) continue
+    // Contact follows the bat. Cover the back first, then the front.
+    if (a.sweep && (e.x - p.x) * p.dir > 0 && p.frame === 'K9') continue
     if (e.fly?.pitching && e.st === 'air' && !a.otg && w.inBox(e, x0, x1, p.y, a.depth, 0, a.z1 ?? 66)) {
       batReturn(w, p, e)
       p.hitSet.add(e)
       continue
     }
-    if (e.dead) continue
+    if (a.airLink && (e.st !== 'air' || e.z < 1 || e.fly?.catcher)) continue
+    if (e.dead) {
+      if (a.airLink && batKO(w, p, e, a)) p.hitSet.add(e)
+      continue
+    }
     // swings pass over a body on the floor; only the pound and a charge reach it
     if (e.st === 'down' && !(a.otg && !e.otgN) && a.kind !== 'charge') continue
     if (a.otg && e.st !== 'down') continue
@@ -1125,10 +1175,11 @@ function strike(w, p, a) {
     const landed = w.hit(e, {
       crit: sweet,
       contactX: clamp(e.x, x0, x1),
-      contactZ: clamp(a.smear?.z ?? 34, e.z || 0, (e.z || 0) + e.def.h),
+      contactZ: clamp(p.z + (a.sweep ? 12 : (a.smear?.z ?? 34)), e.z || 0, (e.z || 0) + e.def.h),
       dmg: a.dmg * (sweet ? 1.3 : 1),
       kind: a.kind,
-      dir: p.dir,
+      dir: a.sweep ? Math.sign(e.x - p.x) || p.dir : p.dir,
+      spike: a.spike,
       launch: launch ? (sweet ? [launch[0] * 1.25, launch[1]] : launch) : null,
       kb: a.kb,
       stun: a.stun,
@@ -1138,11 +1189,18 @@ function strike(w, p, a) {
       homer: a.homer,
       // DIAMOND BAT at EPIC/LV3: every swing goes through a shield
       breaks: a.breaks || (a.kind === 'bat' && w.b.mods.has('iron_bat')),
-      spark: a.volt ? '#ffe14d' : undefined,
+      spark: a.volt ? '#ffe14d' : a.smearColor,
       atk: a,
+      swingFrame: p.swingFrame,
     })
     // A rejected frame (walk-in, get-up, invulnerability) cannot spend the swing.
     if (landed) {
+      if (w.belt && !p.hitSet.size) {
+        if (a.sweep) w.run.count('sweeps')
+        if (a.rise && e.st === 'air') w.run.count('launches')
+        if (a.chase) w.run.count('chases')
+        if (a.spike) w.run.count('spikes')
+      }
       if (sweet && !p.hitSet.size) {
         w.pop(p.x, p.y - 88, 'SWEET SPOT', '#ffcf3f')
         w.sfx('just')
@@ -1151,6 +1209,7 @@ function strike(w, p, a) {
       if (a.otg) e.otgN = 1
     }
   }
+  if (a.airLink) return
   batItems(w, p, x0, x1, a)
   if (w.device) batDevice(w, p, x0, x1, a)
   for (const k of w.props) {

@@ -561,7 +561,6 @@ export function reflect(w, s, p, perfect, a) {
 }
 // a batted/thrown enemy slams into another
 export function flyHit(w, flyer, victim) {
-  const p = w.player
   const speed = Math.abs(flyer.vx)
   const base = 10 + speed * 0.04 + (flyer.fly.power || 0) * 0.35
   const dmg = base * w.b.flyMul

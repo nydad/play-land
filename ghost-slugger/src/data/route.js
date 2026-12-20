@@ -63,7 +63,7 @@ export const ROUTES = [
     road('용광로 행렬', 'east1', 'ride', 'mt9 t8yUk tYk 9kTbst s7t'),
     road('유니폼 골목', 'east1', 'raid', '7Ytvk ttU 9yTj sT8t', 'stove'),
     road('심야 포차', 'east1', 'hold', 'd9tK b8kt 7Uty sTt9 tk8u', null, null, 'siege'),
-    road('방망이 상점', 'east1', 'duel', '90vT tktU b7kY 8tT', null, 'jeoseung'),
+    road('배트 공방', 'east1', 'duel', '90vT tktU b7kY 8tT', null, 'jeoseung'),
     road('타격 연습장', 'cages', 'pursuit', 'tk9U 0ttYu jbt k0tB', null, null, 'cage'),
     road('외야 그물', 'cages', 'ride', 'mtT k9Yt sT0tt yvt k90uT'),
     road('야간 훈련', 'cages', 'hold', 'utK9Y 0ku bktT yYtj s9Tk'),

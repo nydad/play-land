@@ -273,7 +273,6 @@ async function lockup(height, opt = {}) {
         set(x, y, EXT_RIM, own[y * W0 + x])
   // the bat: knob, taped handle, taper, a long barrel with a round cap; the English name rides
   // the barrel
-  let batProfile = null
   if (bar) {
     const len = batX1 - batX0
     const hHandle = Math.max(2, Math.round(batH * 0.3)),
@@ -297,7 +296,6 @@ async function lockup(height, opt = {}) {
       if (dx < capR) return Math.round(Math.sqrt(Math.max(0, capR * capR - (capR - dx) ** 2)))
       return Math.round(hBarrel / 2)
     }
-    batProfile = half
     const cy = batY + batH / 2
     for (let x = batX0; x <= batX1; x++) {
       const h = half(x)

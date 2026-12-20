@@ -380,7 +380,7 @@ test('DUO previews do not roll cards, waiting is bounded, and only broken pairs 
 })
 
 test('two wolves on offset lanes cannot keep retreating from a stationary player', () => {
-  const { w, add, step } = lab('danbi', 5)
+  const { add, step } = lab('danbi', 5)
   const pack = [
     add(48, { st: 'move', yOff: -18, cd: 0 }, 'wolf'),
     add(268, { st: 'move', yOff: 18, cd: 0 }, 'wolf'),

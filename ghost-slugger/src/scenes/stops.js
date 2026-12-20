@@ -3,7 +3,7 @@ import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
 import { duoPreview, drawCard, hitRect, hints, panel, para, wrapCopy, title, Menu, C } from '../view/ui.js'
 import { NODE } from '../sim/run.js'
-import { charmById, SCHOOLS, RARITY } from '../data/charms.js'
+import { charmById, SCHOOLS } from '../data/charms.js'
 import { relicById } from '../data/relics.js'
 import { STAGES } from '../data/stages.js'
 import { EVENTS, eventById } from '../data/events.js'
@@ -354,7 +354,7 @@ export class EventScene {
         this.play = null
       }
     } else if (!this.result) {
-      const it = this.menu.update(game)
+      this.menu.update(game)
       if (this.result) game.sfx('blip')
     } else if (this.t > 0.4 && (inp.pressed.ok || inp.pressed.a || inp.pointer)) {
       if (this.picked?.fight) {

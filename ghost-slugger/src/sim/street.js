@@ -1,5 +1,6 @@
 // A district is ONE World. Everything, including a thrown body or a lit fuse,
 // keeps its world co-ordinates while the camera rolls into the following pack.
+import { stepDrive } from './drive.js'
 import { spill } from './crew.js'
 import { dismount, updateMounts } from './haetae.js'
 import { World, LEFT } from './world.js'
@@ -268,6 +269,7 @@ export class StreetWorld extends World {
     this.left = c.x + LEFT
     this.right = c.x + VW - LEFT
     p.x = clamp(p.x, this.left, this.right)
+    if (this.drive) stepDrive(this, dt)
     streetEventStep(this, dt)
     this.props = this.props.filter((k) => k.x >= c.x - 45 || k.fly)
     // A stationary item has to remain within pickup distance while visible.

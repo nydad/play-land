@@ -1,0 +1,84 @@
+// At a regular interval, make a second world from the on-disk format.
+// Feed identical buttons until the next save and compare every frame.
+// Deliberately enter even the last district without early-stage gear.
+import { StreetWorld } from '../src/sim/street.js'
+import { Run } from '../src/sim/run.js'
+import { Bot } from '../src/sim/bot.js'
+import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
+import assert from 'node:assert/strict'
+
+function state(w) {
+  const { player: p, run: r } = w
+  return [
+    w.frames,
+    w.time,
+    w.phase,
+    w.belt.index,
+    w.belt.gate,
+    w.rng.s,
+    w.fxr.s,
+    r.score,
+    r.kills,
+    p.hp,
+    p.sp,
+    p.st,
+    p.x,
+    p.y,
+    p.t,
+    p.z,
+    p.frame,
+    p.focus,
+    p.hitSet?.size,
+    w.enemies.map((e) => [e.type, e.hp, e.st, e.t, e.x, e.y, e.z, e.poise, e.mv?.t, e.sig?.t]),
+    w.boss?.mv?.id,
+    w.cam.x,
+    w.queue.length,
+    w.shots.length,
+    w.drive?.age,
+    w.mounts.length,
+    w.device?.hp,
+    w.result,
+  ]
+}
+
+let count = 0,
+  maxBytes = 0
+const actions = new Set()
+for (const char of ['danbi', 'taejin'])
+  for (let stage = 0; stage < 6; stage++) {
+    const w = new StreetWorld(new Run({ stage, arcade: true, seed: 85, char }))
+    const bot = new Bot('average', 1402)
+    let restored,
+      next = 200
+    for (let i = 0; i < 144000 && !w.result; i++) {
+      const inp = bot.frame(w)
+      const action =
+        w.drive?.kind || w.boss?.mv?.id || (w.player.st === 'atk' ? w.player.atk.pose[0] : w.player.st)
+      if ((i >= next || !actions.has(action)) && w.player.hp > 0 && !w.player.dying) {
+        next = i + (w.arena ? 119 : 403)
+        const snap = JSON.stringify({ state: captureStreet(w), run: w.run })
+        const data = JSON.parse(snap)
+        restored = restoreStreet(Run.fromJSON(data.run), data.state)
+        count++
+        maxBytes = Math.max(maxBytes, Buffer.byteLength(snap))
+        actions.add(action)
+        assert.deepEqual(state(w), state(restored))
+      }
+      w.step(inp)
+      w.sounds.length = 0
+      if (restored) {
+        restored.step({ ...inp })
+        restored.sounds.length = 0
+        const live = state(w),
+          loaded = state(restored)
+        if (JSON.stringify(live) !== JSON.stringify(loaded)) assert.deepEqual(loaded, live)
+      }
+      if (w.player.st === 'dead' && w.player.t > 1.3) {
+        w.respawn()
+        restored.respawn()
+      }
+    }
+    assert.equal(w.result, 'clear', char + ' stage ' + (stage + 1) + ' block ' + w.belt.index)
+    console.log(char, stage + 1, w.frames, 'frames verified', count, 'cumulative reloads')
+  }
+console.log('PASS', count, 'checkpoints', maxBytes, 'bytes for largest save', actions.size, 'actions')

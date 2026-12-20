@@ -149,6 +149,7 @@ export function playStreet(o = {}) {
     ct: run.continues,
     s: run.time,
     ko: run.kills,
+    tally: { ...run.tally },
     score: run.best,
     extends: run.extendsTotal || 0,
     homers: run.homers,

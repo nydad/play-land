@@ -865,11 +865,13 @@ export class World {
         this.sfx(
           e.flashC
             ? 'enemyhit'
-            : info.fin || info.kind === 'special'
-              ? 'crack'
-              : info.kind === 'air' || info.kind === 'fly'
-                ? 'heavy'
-                : 'hit',
+            : info.atk?.sound
+              ? info.atk.sound
+              : info.fin || info.kind === 'special'
+                ? 'crack'
+                : info.kind === 'air' || info.kind === 'fly'
+                  ? 'heavy'
+                  : 'hit',
           o
         )
       }
@@ -912,7 +914,15 @@ export class World {
       const gain = (e.st === 'move' || e.st === 'mv') && !(e.poiseLock > this.time)
       if (gain) {
         const heavy = info.kind === 'charge' || info.kind === 'reflect' || info.kind === 'fly' || info.spike
-        const pressure = heavy ? 1.7 : info.fin ? 1.28 : info.kind === 'special' ? 0.75 : 1
+        const pressure = info.atk?.rise
+          ? 1.92
+          : heavy
+            ? 1.7
+            : info.fin
+              ? 1.28
+              : info.kind === 'special'
+                ? 0.75
+                : 1
         const committed = e.mv?.punish ? 1.6 : e.mv?.signature && !heavy ? 0.42 : 1
         e.poise += dmg * (this.belt ? pressure * committed : 1)
       }
@@ -970,7 +980,14 @@ export class World {
       if (info.spike && e.z > 4) e.vz = -320
       e.fly =
         info.fin || info.kind === 'throw' || info.kind === 'special'
-          ? { by: info.kind, hits: new Set([e]), power: dmg, owner: 'p', sweet: info.homer && info.crit }
+          ? {
+              by: info.kind,
+              hits: new Set([e]),
+              swingFrame: info.swingFrame,
+              power: dmg,
+              owner: 'p',
+              sweet: info.homer && info.crit,
+            }
           : e.fly
       // LINE DRIVE: batted bodies leave faster
       if (info.fin && this.b.has.has('gale')) e.vx *= 1.25
@@ -1001,7 +1018,6 @@ export class World {
     }
     this.stats.kills++
     this.run.kills++
-    const p = this.player
     this.score(e.def.pts * (e.elite ? 2 : 1))
     this.spirit(this.belt ? 4 : 10)
     if (e.type !== 'twinlet') this.hordeKO++
@@ -1092,7 +1108,6 @@ export class World {
     for (const o of this.enemies) if (o !== e && !o.dead) this.kill(o, { dir: Math.sign(o.x - e.x) || 1 })
     for (const s of this.shots) if (s.owner !== 'p') s.gone = true
     this.hazards.length = 0
-    const p = this.player
     this.say('K.O.', '#ff4a5a', null, 2.2)
   }
   releaseToken(e) {

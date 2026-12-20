@@ -92,8 +92,7 @@ function fit() {
   canvas.style.width = cw + 'px'
   canvas.style.height = ch + 'px'
   // where the picture sits, for the touch pad: its II button stays off the HUD (frame.html)
-  const gx = (vw - cw) / 2,
-    gy = (vh - ch) / 2
+  const gx = (vw - cw) / 2
   const dx = below ? 0 : Math.min(0, Math.floor(gx - r))
   const dy = below ? -93 : 0
   const rail = below ? 162 : Math.min(162, gx - dx)

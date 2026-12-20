@@ -36,12 +36,6 @@ const M = {
 
 // shapes: each answers "is this point inside" for a point on the 32-unit grid
 const ell = (cx, cy, rx, ry) => (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1
-// an ellipse turned by deg (clockwise on screen)
-const rell = (cx, cy, rx, ry, deg) => {
-  const c = Math.cos((deg * Math.PI) / 180),
-    s = Math.sin((deg * Math.PI) / 180)
-  return (x, y) => ((c * (x - cx) + s * (y - cy)) / rx) ** 2 + ((-s * (x - cx) + c * (y - cy)) / ry) ** 2 <= 1
-}
 const rect = (x0, y0, x1, y1) => (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1
 const cap = (x0, y0, x1, y1, r) => (x, y) => {
   const dx = x1 - x0,

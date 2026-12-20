@@ -302,36 +302,29 @@ const ART = {
     ],
     glint: [[6, 11]],
   },
-  // 짚신: a straw sandal from the side, woven toe, rope loops, the cord through them to the heel
+  // 짚신: a pair from above, a little apart, the weave across each sole and the cord from the toe
+  // post back to the sides (a side view needed its loops and holes to read, and went busy)
   sandals: {
     layers: [
-      [cap(4.5, 25.5, 27.5, 25.5, 3.2), M.straw, { flat: true, tone: 2 }],
-      [
-        poly([
-          [2, 25],
-          [2.5, 12.5],
-          [7.5, 13],
-          [8.5, 25],
+      ...[
+        [9.6, 18],
+        [22.6, 14.4],
+      ].flatMap(([cx, cy]) => [
+        [rell(cx, cy, 5.6, 12.6, 10), M.straw],
+        ...[-3, 2, 7].map((d) => [
+          rect(cx - 4.6, cy + d, cx + 4.6, cy + d + 0.8),
+          M.straw,
+          { flat: true, tone: 2, min: 20 },
         ]),
-        M.straw,
-      ],
-      ...[10.5, 15.5].map((x) => [ell(x, 20, 2.8, 2.8), M.straw]),
-      ...[10.5, 15.5].map((x) => [ell(x, 20.4, 1.2, 1.2), null, { cut: true, min: 20 }]),
-      [
-        poly([
-          [17.5, 25],
-          [20.5, 13],
-          [26.5, 12],
-          [31, 18],
-          [31, 25],
-        ]),
-        M.straw,
-      ],
-      ...[15.5, 19, 22.5].map((y) => [rect(20, y, 30.5, y + 0.8), M.straw, { flat: true, tone: 2, min: 20 }]),
-      [cap(4.5, 13.5, 22, 12.6, 1.2), M.wood],
-      [ell(4.6, 13.6, 2, 2), M.wood],
+        [cap(cx + 1.6, cy - 9.5, cx - 4, cy - 1, 1), M.wood, { min: 20 }],
+        [cap(cx + 1.6, cy - 9.5, cx + 5, cy - 1, 1), M.wood, { min: 20 }],
+        [ell(cx + 1.4, cy - 9.6, 1.9, 1.9), M.wood],
+      ]),
     ],
-    glint: [[24, 14]],
+    glint: [
+      [7, 9],
+      [20, 5.5],
+    ],
   },
 }
 

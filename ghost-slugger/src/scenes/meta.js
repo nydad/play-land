@@ -163,16 +163,27 @@ export class Dojo {
       } else if (lv > 0) para('NOW: ' + it.desc(lv), 302, 130, 140, { f: 's', c: C.dim })
     }
     if (this.msg) g.text(this.msg, 371, 214, { f: 'm', c: C.gold, align: 'center' })
-    const foot = paint
-      ? '2P 색은 모습만 바꾼다. 선택 화면에서 ' + btn(game, 'd') + '로 고른다.'
-      : '공덕은 판마다 쌓인다. DAILY RUN에선 강화가 꺼진다.'
-    g.text(foot, W / 2, 238, { f: 's', c: C.dim, align: 'center' })
+    // on a level the GATEs hold back, the line says how that GATE opens (scenes/flow.js gateMax)
+    const ok = it && canBuy(s, it)
+    const gate = it && ok !== true && ok !== 'max' ? ok : 0
+    const foot = gate
+      ? gateHow(gate)
+      : paint
+        ? '2P 색은 모습만 바꾼다. 선택 화면에서 ' + btn(game, 'd') + '로 고른다.'
+        : '공덕은 판마다 쌓인다. DAILY RUN에선 강화가 꺼진다.'
+    g.text(foot, W / 2, 238, { f: 's', c: gate ? C.red : C.dim, align: 'center' })
     hints(game, [
       ['ok', 'BUY'],
       ['back', 'BACK'],
     ])
   }
 }
+
+// A level waiting for GATE n: n opens on a clear of GATE n-1 with two CONTINUEs at most, none
+// from GATE 8 (flow.js). 을/를 as the number is read (일, 이, 삼...).
+const objOf = (n) => ([2, 4, 5, 9].includes(n % 10) ? '를' : '을')
+const gateHow = (n) =>
+  `GATE ${n - 1}${objOf(n - 1)} ${n - 1 >= 8 ? 'CONTINUE 없이' : 'CONTINUE 2번 안에'} 깨면 열린다.`
 
 // RECORDS: three pages. HI-SCORE (with the title each entry earned), FEATS (the checklist and what
 // each one opens), STATS. LEFT/RIGHT turns; touch taps the arrows.
@@ -253,15 +264,18 @@ export class Records {
       const x = 24 + col * 224
       const y = 55 + (i % 10) * 19
       const have = !!s.feats[f.id]
+      // an unlock DOJO SCOUT opened before its feat: the unlock lit, the feat still to earn
+      const scouted = !have && f.unlock && s.scout?.includes(f.unlock[1])
       g.text(have ? '■' : '□', x, y, { f: 's', c: have ? C.gold : C.line })
       g.text(f.en, x + 10, y - 1, { f: 'm', c: have ? C.cream : C.dim })
       const tag = f.unlock ? KIND[f.unlock[0]] + ' ' + unlockName(f.unlock) : 'TITLE ' + f.title
       g.text(tag, x + 214, y, {
         f: 's',
-        c: !have ? C.line : f.unlock ? C.cyan : C.gold,
+        c: scouted ? C.cyan : !have ? C.line : f.unlock ? C.cyan : C.gold,
         align: 'right',
       })
       g.text(f.kr, x + 10, y + 9, { f: 's', c: have ? C.dim : '#5a5080' })
+      if (scouted) g.text('SCOUT', x + 214, y + 9, { f: 's', c: C.cyan, align: 'right' })
     })
   }
   stats(s) {
@@ -399,8 +413,10 @@ function drawControls(game) {
   hints(game, [['back', 'BACK']])
 }
 
-// Two pages: the moves everyone has, then the floor, the bounty and what each slugger does differently.
-// LEFT/RIGHT turns the page; OK on the last page leaves.
+// Three pages: the moves everyone has, then the floor and the bounty, then what each slugger does
+// differently. The last two shared one page and read as a wall of text. LEFT/RIGHT turns the page;
+// OK on the last page leaves.
+const HELP_PAGES = 3
 export class HowTo {
   constructor(o = {}) {
     this.next = o.next
@@ -415,14 +431,15 @@ export class HowTo {
     const inp = game.input
     if (this.t < 0.4) return
     const turn = (d) => {
-      this.page = Math.max(0, Math.min(1, this.page + d))
+      this.page = Math.max(0, Math.min(HELP_PAGES - 1, this.page + d))
       this.t = 0.3
       game.sfx('move')
     }
-    if (inp.pressed.right && this.page === 0) return turn(1)
-    if (inp.pressed.left && this.page === 1) return turn(-1)
+    const last = this.page === HELP_PAGES - 1
+    if (inp.pressed.right && !last) return turn(1)
+    if (inp.pressed.left && this.page > 0) return turn(-1)
     const next = inp.pressed.ok || inp.pressed.a || inp.pointer
-    if (next && this.page === 0 && !inp.pressed.back) return turn(1)
+    if (next && !last && !inp.pressed.back) return turn(1)
     if (inp.pressed.back || next) {
       game.save.seenHelp = true
       game.persist()
@@ -435,18 +452,19 @@ export class HowTo {
     g.rect(0, 0, W, H, '#0a0618')
     g.plate('ballpark', 0, 0, 0.18)
     title('HOW TO PLAY')
-    g.text(this.page + 1 + '/2', W - 16, 12, { f: 'm', c: C.dim, align: 'right' })
+    g.text(this.page + 1 + '/' + HELP_PAGES, W - 16, 12, { f: 'm', c: C.dim, align: 'right' })
     const b = (k) => btn(game, k)
+    const last = this.page === HELP_PAGES - 1
     if (this.page === 0) this.basics(b)
-    else this.more(b)
-    hints(game, this.page === 0 ? [['ok', 'NEXT']] : [['ok', 'GOT IT']])
-    if (Math.floor(this.t * 2) % 2)
+    else if (this.page === 1) this.floor(b)
+    else this.sluggers(b)
+    hints(game, last ? [['ok', 'GOT IT']] : [['ok', 'NEXT']])
+    if (Math.floor(this.t * 2) % 2) {
       // in the 14px margin, clear of the row and column borders
-      g.text(this.page === 0 ? '▶' : '◀', this.page === 0 ? W - 7 : 7, 128, {
-        f: 'm',
-        c: C.gold,
-        align: 'center',
-      })
+      const o = { f: 'm', c: C.gold, align: 'center' }
+      if (!last) g.text('▶', W - 7, 128, o)
+      if (this.page > 0) g.text('◀', 7, 128, o)
+    }
   }
   basics(b) {
     const rows = [
@@ -478,7 +496,7 @@ export class HowTo {
       align: 'center',
     })
   }
-  more(b) {
+  floor(b) {
     const rows = [
       [b('a'), 'ITEM', '적도 탄도 없을 때 눌러 줍는다. 공·연탄은 쳐 날리고 맨홀은 굴린다.'],
       ['↑↓+' + b('a'), 'ITEM', '들고 있으면 붙은 적이 있어도 쓴다. 폭죽은 1초 뒤 터지고, 소주는 불붙는다.'],
@@ -488,13 +506,16 @@ export class HowTo {
       // the deal's rules live here, not on the reward screen
       ['REWARD', 'CHARM', 'SLOT은 넷. 같은 SLOT이면 SWAP, 같은 부적이면 LV UP. MINOR는 쌓인다.'],
     ]
+    // page 1's row, with air between: six rows have the page to themselves now
     rows.forEach(([k, name, d], i) => {
-      const y = 30 + i * 16
-      panel(14, y, W - 28, 15)
-      g.text(k, 22, y + 3, { f: 'm', c: C.cyan })
-      g.text(name, 96, y + 3, { f: 'm', c: C.gold })
-      g.text(d, 152, y + 4, { f: 's', c: C.cream })
+      const y = 34 + i * 30
+      panel(14, y, W - 28, 23)
+      g.text(k, 22, y + 7, { f: 'm', c: C.cyan })
+      g.text(name, 96, y + 7, { f: 'm', c: C.gold })
+      g.text(d, 152, y + 8, { f: 's', c: C.cream })
     })
+  }
+  sluggers(b) {
     // what each slugger does differently
     const cols = [
       [
@@ -519,15 +540,17 @@ export class HowTo {
         ],
       ],
     ]
-    // every move line fits on one row at 206: 21 a move, five moves under six rule rows
+    // every move line fits on one row at 206; the column has the page, so a move gets 36
     cols.forEach(([name, col, list], c) => {
       const x = 14 + c * 230,
-        y = 131
-      panel(x, y, 222, 116, { title: name, titleColor: C.ink, line: col })
+        y = 34
+      const id = name.toLowerCase()
+      panel(x, y, 222, 200, { title: name, titleColor: C.ink, line: col })
+      g.text(CHARACTERS[id].style, x + 214, y + 8, { f: 'm', c: col, align: 'right' })
       list.forEach(([k, d], i) => {
-        const yy = y + 8 + i * 21
+        const yy = y + 12 + i * 36
         g.text(k, x + 8, yy, { f: 'm', c: C.gold })
-        para(d, x + 8, yy + 12, 206, { f: 's', c: C.cream, lh: 9 })
+        para(d, x + 8, yy + 13, 206, { f: 's', c: C.cream, lh: 9 })
       })
     })
   }

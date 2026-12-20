@@ -794,6 +794,25 @@ function dangerSpot(w, x, y, rx, ry, k) {
   g.oval(x, y + 0.7, rx, ry, INK)
   g.oval(x, y, rx, ry, blink ? HOT : EDGE)
 }
+// HOMING PILLARS (sim/boss.js): corner marks round the ring that pulse while it follows her feet,
+// then close in tight and go white when it stops, so the dodge waits for the lock
+function homingMarks(w, h) {
+  const lock = h.t >= h.warn * 0.5
+  const d = lock ? 1 : 3 + Math.round(Math.sin(w.time * 18) * 1.5)
+  const ax = h.r + d,
+    ay = h.r * 0.4 + d * 0.6
+  for (const [c, o] of [
+    [INK, 1],
+    [lock ? '#ffffff' : '#c47bff', 0],
+  ])
+    for (const sx of [-1, 1])
+      for (const sy of [-1, 1]) {
+        const cx = h.x + sx * ax + o,
+          cy = h.y + sy * ay + o
+        g.rect(sx < 0 ? cx : cx - 4, cy, 5, 1, c)
+        g.rect(cx, sy < 0 ? cy : cy - 3, 1, 4, c)
+      }
+}
 function dangerLane(w, h, k) {
   const half = 12
   const x0 = h.dir > 0 ? h.x : h.x - h.len,
@@ -921,8 +940,10 @@ function drawGroundHazards(w) {
           drawBolt(w, h)
           break
         }
-        if (!h.fired) dangerSpot(w, h.x, h.y, h.r, h.r * 0.4, clamp(h.t / h.warn, 0, 1))
-        else if (h.t < h.warn + 0.3) {
+        if (!h.fired) {
+          dangerSpot(w, h.x, h.y, h.r, h.r * 0.4, clamp(h.t / h.warn, 0, 1))
+          if (h.from?.rule === 'homing') homingMarks(w, h)
+        } else if (h.t < h.warn + 0.3) {
           const a = 1 - (h.t - h.warn) / 0.3
           g.alpha(a)
           g.rect(h.x - h.r * 0.6, 0, h.r * 1.2, h.y, '#c47bff')

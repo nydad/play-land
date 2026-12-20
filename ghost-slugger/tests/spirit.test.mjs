@@ -3,8 +3,21 @@ import assert from 'node:assert/strict'
 import { lab } from './lib/lab.mjs'
 import { spellCost } from '../src/data/spirit.js'
 
-const special = { pd: true, d: true }
 import { ROSTER as heroes } from '../src/data/characters.js'
+import { Run } from '../src/sim/run.js'
+
+const special = { pd: true, d: true }
+
+test('the four-hit bat meters spirit by mode, including after a continue', () => {
+  const old = new Run({ seed: 32, char: 'taejin', arcade: false })
+  const street = new Run({ seed: 32, char: 'taejin', arcade: true })
+  assert.equal(old.build.spiritGain, 0.9)
+  assert.equal(street.build.spiritGain, 0.7)
+  street.continueRun('danbi')
+  assert.equal(street.build.spiritGain, 0.8)
+  street.continueRun('taejin')
+  assert.equal(street.build.spiritGain, 0.7)
+})
 
 test('all five stocks can fill, and only the third full stock changes the price', () => {
   for (const [sp, cost] of [

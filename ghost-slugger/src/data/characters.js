@@ -34,8 +34,7 @@ export const CHARACTERS = {
       s.flyMul += 0.15
       s.speed -= 0.05
       s.atkSpeed -= 0.03
-      // SPIRIT at 0.8 (Taejin 0.9): at full rate a night ran about 95 SPECIALs and the slugger
-      // spent a third of it untouchable (BALANCE.md)
+      // Her heavy finishers and swings can hit an entire pack at once.
       s.spiritGain -= 0.2
     },
   },
@@ -69,15 +68,14 @@ export const CHARACTERS = {
     moves: { j3: 't3', slide: 'knee', air: 'airswing', special: 'wisp', super: 'fungo' },
     // DODGE out of any swing that lands, and DODGE again out of a DODGE
     dodgeChain: true,
-    apply: (s) => {
+    apply: (s, arcade) => {
       s.atkSpeed += 0.06
       s.speed += 0.08
       s.dodges += 1
-      // the third DODGE and the chain stay his; the refill now matches Danbi's (BALANCE.md)
-      s.dodgeRefill = 0.5
       s.batMul -= 0.18
-      // his WISP DASH carries more of his defence than her tiger does hers: SPIRIT at 0.9
-      s.spiritGain -= 0.1
+      // Four jabs, two air attacks and chained dodges build spirit much
+      // faster on crowded streets. Keep the original rate on old maps.
+      s.spiritGain -= arcade ? 0.3 : 0.1
     },
   },
   sori: {

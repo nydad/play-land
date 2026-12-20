@@ -126,7 +126,7 @@ export function computeBuild(run) {
     const lv = run.meta?.[u.id] || 0
     if (lv && u.apply) u.apply(s, lv)
   }
-  ch.apply?.(s)
+  ch.apply?.(s, run.arcade)
   if (h('gloves')) s.flyMul *= 1.3
   // BOSS TREASURES: the rule they take away stays away, whatever else would give it back
   if (h('cork')) {

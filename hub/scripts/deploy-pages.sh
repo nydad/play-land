@@ -10,9 +10,9 @@
 #   PLAY_LAND_APK_DIR=<folder> takes the APKs from there instead of hub/apk/, as hub/build.mjs does.
 #
 #   hub/scripts/deploy-pages.sh [--dry-run] --web-only <version> "<summary>"
-#     귀문타자 (ghost-slugger) and the hub only, without APKs (they are signed on the maintainer's machine).
-#     <version>   귀문타자's version, e.g. 4.1.0; ghost-slugger/package.json must say it.
-#     <summary>   ends the commit subject: "Deploy play land with 귀문타자 <version>: <summary>"
+#     고스트 슬러거 (ghost-slugger) and the hub only, without APKs (they are signed on the maintainer's machine).
+#     <version>   고스트 슬러거's version, e.g. 4.1.0; ghost-slugger/package.json must say it.
+#     <summary>   ends the commit subject: "Deploy play land with 고스트 슬러거 <version>: <summary>"
 #     It skips the APK checks and extracts origin/gh-pages (fetched first; a dry run uses it as it is) into a temp
 #     folder. The site is built from it: PLAY_LAND_APK_DIR=<live>/apk (the live APKs, so the install link and its
 #     size stay) and PLAY_LAND_KEEP=<live> (도토리 수비대 and 참치랜드 stay exactly as live: folder,
@@ -65,7 +65,7 @@ SITE="$ROOT/site-dist"
 PAGES=https://nydad.github.io/play-land
 if [ $WEB = 1 ]; then
   GAME=ghost-slugger
-  SUBJECT="Deploy play land with 귀문타자 $VERSION: $SUMMARY"
+  SUBJECT="Deploy play land with 고스트 슬러거 $VERSION: $SUMMARY"
 else
   GAME=acorn-guard
   SUBJECT="Deploy play land with 도토리 수비대 $VERSION: $SUMMARY"

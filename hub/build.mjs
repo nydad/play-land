@@ -4,9 +4,9 @@
 //   Needs each game's packages first (npm ci in ../acorn-guard, ../tuna-land and ../ghost-slugger).
 //   PLAY_LAND_APK_DIR=<folder>  takes the APK files from there instead of hub/apk/ (neither is committed).
 //   PLAY_LAND_KEEP=<folder>     a copy of the live site (deploy-pages.sh --web-only extracts origin/gh-pages there).
-//                               Site build only: every game but 귀문타자 is taken from it as it is, not rebuilt: its
+//                               Site build only: every game but 고스트 슬러거 is taken from it as it is, not rebuilt: its
 //                               folder, its version (from that copy's sw.js first line) and its hub card (from that
-//                               copy's index.html). So a 귀문타자 deploy never rolls back a game deployed from elsewhere.
+//                               copy's index.html). So a 고스트 슬러거 deploy never rolls back a game deployed from elsewhere.
 //
 // site-dist/
 //   index.html, hub.css, hub.js, manifest.webmanifest, icons   the hub (play land), installs as one app
@@ -19,7 +19,7 @@
 // app-dist/ (--app) is the same hub and games without apk/, the service workers, .nojekyll and the
 // link-preview pictures (og.jpg). Its hub links each game's index.html, because the app's local server
 // answers a folder address ('./acorn-guard/') with the hub's own index.html, and its install section
-// starts hidden. 귀문타자 (ghost-slugger) is site only: the APK is signed on the maintainer's machine and has not been
+// starts hidden. 고스트 슬러거 (ghost-slugger) is site only: the APK is signed on the maintainer's machine and has not been
 // rebuilt with it, so app-dist/ leaves out its folder and its card.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -31,7 +31,7 @@ const hub = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(hub);
 const APP = process.argv.includes('--app');
 const out = APP ? path.join(hub, 'app-dist') : path.join(root, 'site-dist');
-// The Vite games run npx vite build. 귀문타자 is vanilla JS bundled by its own esbuild script, which takes the same
+// The Vite games run npx vite build. 고스트 슬러거 is vanilla JS bundled by its own esbuild script, which takes the same
 // PLAY_LAND_SITE=1 and --outDir (and leaves its own dist/ and release/ alone).
 const OWN_BUILD = { 'ghost-slugger': 'scripts/build.mjs' };
 // Its page links its own manifest and iPhone icon by bare name ('manifest.webmanifest', 'icon-180.png').

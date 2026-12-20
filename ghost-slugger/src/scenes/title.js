@@ -25,9 +25,9 @@ const CYCLE = ['story', 'title', 'demo', 'lineup', 'scores']
 
 const STORY = night()
 
-// the slam, frame by frame. The gate seam opens, the doors part, the four syllables land one by
+// the slam, frame by frame. The gate seam opens, the doors part, the six syllables land one by
 // one (each one faster as it lands), the bat whips in and cracks, the seal stamps, the tiger wakes.
-const SYL = [24, 30, 36, 42] // each syllable falls for 4 frames from here
+const SYL = [20, 25, 30, 35, 39, 43] // each syllable falls for 4 frames from here
 const BAR_IN = 48,
   BAR_SET = 56,
   IMPACT = 57,
@@ -43,7 +43,9 @@ const EVENTS = {
   [SYL[0] + 4]: [['hit', { pitch: 0.8 }]],
   [SYL[1] + 4]: [['hit', { pitch: 0.9 }]],
   [SYL[2] + 4]: [['hit', { pitch: 1.0 }]],
-  [SYL[3] + 4]: [['hit', { pitch: 1.1 }]],
+  [SYL[3] + 4]: [['hit', { pitch: 1.04 }]],
+  [SYL[4] + 4]: [['hit', { pitch: 1.08 }]],
+  [SYL[5] + 4]: [['hit', { pitch: 1.1 }]],
   [BAR_IN]: [['bigswing']],
   [IMPACT]: [['crack'], ['heavy']],
   [SEAL_IN + 2]: [['hit', { pitch: 0.6 }]],
@@ -390,7 +392,7 @@ export class Title {
       return
     }
     // syllables: each falls from 2x for 4 frames, speeding up into the landing, then flashes
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < SYL.length; i++) {
       const name = 'logo_k' + i
       const s0 = SYL[i]
       if (f < s0 || !g.img[name]) continue

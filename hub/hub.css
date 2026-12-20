@@ -84,7 +84,7 @@ main { padding-top: 16px; padding-bottom: 28px; }
     radial-gradient(70% 45% at 50% 108%, #f4f8fb, transparent 72%),
     linear-gradient(#9ad8f6, #2f8fcf);
 }
-/* 귀문타자: its pixel key art fills the banner (logo and poster in one picture, ghost-slugger/card.webp). */
+/* 고스트 슬러거: its pixel key art fills the banner (logo and poster in one picture, ghost-slugger/card.webp). */
 .ghost-slugger .banner { background: #05040e; }
 .ghost-slugger .banner img { inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; }
 

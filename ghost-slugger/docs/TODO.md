@@ -4,7 +4,7 @@
 
 ## 내보내기
 
-- [ ] 안드로이드 APK에는 귀문타자가 없다. 관리자 PC에서 서명해 다시 빌드해야 들어간다.
+- [ ] 안드로이드 APK에는 고스트 슬러거가 없다. 관리자 PC에서 서명해 다시 빌드해야 들어간다.
 - [ ] Firebase 허브는 로그인한 PC에서 따로 올린다.
 - [ ] `hub/scripts/deploy-pages.sh`가 `npm run site`를 빌드 잠금 없이 돌린다. 빌드가 겹칠 때만 문제가 된다.
 - [ ] 허브의 `og:site_name`은 "PLAY LAND"인데 페이지는 "play land"라고 쓴다.

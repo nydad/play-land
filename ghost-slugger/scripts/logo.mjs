@@ -1,11 +1,10 @@
-// The 귀문타자 / GHOST SLUGGER wordmark, built from the font as pixel art (v5).
+// The 고스트 슬러거 / GHOST SLUGGER wordmark, built from the font as pixel art (v5).
 // Chrome Korean lettering with a bevelled face and a deep block extrude, a 2 px ink line, a red
 // outer stroke and an ink rim, so it sits like a sticker on any background. Under it a black bat
-// carries the English name; a red seal at the bat's end stamps 鬼門打者 (打者 = batter), so
-// 타자 reads as the hitter and not as typing.
+// carries the English name, with a baseball at the end.
 // Output (assets/gen/):
 //   logo.png              the title lockup
-//   logo_k0..3, logo_bar, logo_seal   the same canvas split into the four syllables, the bat and
+//   logo_k0..5, logo_bar, logo_seal   the same canvas split into the six syllables, the bat and
 //                         the seal (the title slam lands them one by one)
 //   logo_s.png            the Korean wordmark alone, small (demo header)
 //   name_danbi, name_taejin, warning, theend   chrome words for select, the boss splash, the ending
@@ -113,9 +112,6 @@ const save = (m, file) =>
     .png({ compressionLevel: 9 })
     .toFile(file)
 
-// The seal's hanja come from the game's own bitmap font (Black Han Sans has no hanja).
-const HANJA = await bdfGlyphs('Galmuri11', '鬼門打者')
-
 // ---------- the lockup ----------
 // Layers go into a label map first (with the owner of each pixel: its syllable, then the bat, then
 // the seal), then get coloured, so every edge stays a hard pixel edge.
@@ -136,7 +132,24 @@ const E = 0,
   TXT = 14,
   SEAL = 15,
   SEAL_TXT = 16,
-  KNOB = 17
+  KNOB = 17,
+  LEATHER = 18,
+  RIM_LIGHT = 19,
+  SEAM = 20
+
+// A tilted stitched ball. Sample at the native pixel pitch of each icon.
+function ball(x, y, r) {
+  const d = Math.hypot(x, y)
+  if (d > r) return E
+  const u = (0.94 * x + 0.342 * y) / r,
+    v = (0.94 * y - 0.342 * x) / r
+  const t = Math.abs(u) - (0.36 + 0.78 * v * v)
+  const row = v * 4.8 + t * 1.22
+  if (Math.abs(t) < 0.06 || (Math.abs(t) < 0.17 && Math.abs(row - Math.round(row)) < 0.2))
+    return y - x * 0.25 > r * 0.28 ? SEAM : SEAL
+  if (Math.hypot(x / r + 0.25, y / r + 0.29) > 0.99) return d > r - 0.8 && y < r * 0.7 ? RIM_LIGHT : LEATHER
+  return Math.hypot(x / r + 0.34, y / r + 0.4) < 0.45 ? RIM_LIGHT : SEAL_TXT
+}
 
 const CHROME = {
   hi: [255, 255, 255],
@@ -180,20 +193,21 @@ const RED_CHROME = {
 }
 
 async function lockup(height, opt = {}) {
-  const text = opt.text || '귀문타자'
+  const text = opt.text || '고스트 슬러거'
   const bar = opt.bar !== false
   const seal = opt.seal !== false && bar
   const P = opt.palette || CHROME
   const k = height / 64
   const r = (v) => Math.max(1, Math.round(v * k))
-  const syl = [...text]
+  const syl = [...text.matchAll(/\S/gu)]
   const B = syl.length // owner index of the bat and the seal
   // the face mask, one per syllable: split the flat render at the prefix widths, then slant and
   // scale each part the same way
   const full = await render(text, 1600)
   const cuts = []
-  for (let i = 1; i < syl.length; i++) cuts.push((await render(syl.slice(0, i).join(''), 1600)).w + 2)
-  const slant = opt.slant ?? 0.16
+  for (let i = 1; i < syl.length; i++)
+    cuts.push((await render(text.slice(0, syl[i - 1].index + syl[i - 1][0].length), 1600)).w + 2)
+  const slant = opt.slant ?? (opt.text ? 0.16 : 0.238)
   const lift = syl.length > 1 ? (opt.lift ?? 0.05) : 0
   const fh = opt.faceH || r(56)
   const masks = []
@@ -204,7 +218,7 @@ async function lockup(height, opt = {}) {
     for (let y = 0; y < full.h; y++)
       full.d.copy(part.d, (y * full.w + x0) * 4, (y * full.w + x0) * 4, (y * full.w + x1) * 4)
     const sl = slantArch(part, slant, lift)
-    masks.push(toMask(await scale(sl, Math.round((sl.w * fh) / sl.h), fh)))
+    masks.push(toMask(await scale(sl, opt.faceW ?? Math.round((sl.w * fh) / sl.h), fh)))
   }
   const fw = masks[0].w
   const faceOn = (x, y) => {
@@ -219,9 +233,8 @@ async function lockup(height, opt = {}) {
   // bat geometry, under the letters
   const batH = r(19),
     batGap = -r(5) // overlaps the bottom of the extrude a little: the bat is in front
-  // two 11 px glyph columns, a 1 px gap and a 1 px margin inside a 1 px carved frame
   const sealW = seal ? 29 : 0,
-    sealH = seal ? 31 : 0
+    sealH = seal ? 29 : 0
   const fx = M,
     fy = M
   const batY = fy + fh + ey + batGap
@@ -327,8 +340,6 @@ async function lockup(height, opt = {}) {
         )
           if ([BAT, BAT_HI, BAT_TOP, BAT_LO].includes(at(tx + x, ty + y))) set(tx + x, ty + y, BAT_LO, B)
   }
-  // the seal: 鬼門 down the right column, 打者 down the left, white on vermilion, stamped at
-  // the bat's end
   let sealBox = null
   if (seal) {
     const sx = batX1 + 3,
@@ -336,27 +347,9 @@ async function lockup(height, opt = {}) {
     sealBox = [sx, sy]
     for (let y = 0; y < sealH; y++)
       for (let x = 0; x < sealW; x++) {
-        // worn corners
-        if ((x === 0 || x === sealW - 1) && (y === 0 || y === sealH - 1)) continue
-        set(sx + x, sy + y, SEAL, B + 1)
+        const v = ball(x - 14, y - 14, 14.4)
+        if (v) set(sx + x, sy + y, v, B + 1)
       }
-    const cell = (ch, cx, cy) => {
-      const gl = HANJA[ch]
-      for (const [x, y] of gl.bits) set(sx + cx + x, sy + cy + y, SEAL_TXT, B + 1)
-    }
-    // inner frame line, like a carved border
-    for (let x = 1; x < sealW - 1; x++) {
-      set(sx + x, sy + 1, SEAL_TXT, B + 1)
-      set(sx + x, sy + sealH - 2, SEAL_TXT, B + 1)
-    }
-    for (let y = 1; y < sealH - 1; y++) {
-      set(sx + 1, sy + y, SEAL_TXT, B + 1)
-      set(sx + sealW - 2, sy + y, SEAL_TXT, B + 1)
-    }
-    cell('鬼', 15, 3)
-    cell('門', 15, 16)
-    cell('打', 3, 3)
-    cell('者', 3, 16)
   }
   // rings: ink, stroke, rim; each new pixel takes the owner of the pixel that grew it
   const grow = (v, n) => {
@@ -438,6 +431,9 @@ async function lockup(height, opt = {}) {
       else if (v === TXT) c = CREAM
       else if (v === SEAL) c = [204, 30, 44]
       else if (v === SEAL_TXT) c = [255, 238, 222]
+      else if (v === SEAM) c = [148, 21, 65]
+      else if (v === RIM_LIGHT) c = [255, 255, 255]
+      else if (v === LEATHER) c = [180, 153, 208]
       put(o, x, y, c, a)
       put(layers[own[y * W0 + x]], x, y, c, a)
     }
@@ -445,12 +441,20 @@ async function lockup(height, opt = {}) {
 }
 
 // ---------- the game's lockups ----------
-const big = await lockup(68)
+const big = await lockup(68, { faceW: 256, faceH: 55 })
 await save(big.o, OUT + 'logo.png')
-for (let i = 0; i < 4; i++) await save(big.layers[i], OUT + 'logo_k' + i + '.png')
-await save(big.layers[4], OUT + 'logo_bar.png')
-await save(big.layers[5], OUT + 'logo_seal.png')
-const small = await lockup(28, { bar: false, ring: [1, 1, 1], ex: 1, ey: 3, shadow: 1 })
+for (let i = 0; i < 6; i++) await save(big.layers[i], OUT + 'logo_k' + i + '.png')
+await save(big.layers[6], OUT + 'logo_bar.png')
+await save(big.layers[7], OUT + 'logo_seal.png')
+const small = await lockup(28, {
+  faceW: 108,
+  faceH: 22,
+  bar: false,
+  ring: [1, 1, 1],
+  ex: 1,
+  ey: 3,
+  shadow: 1,
+})
 await save(small.o, OUT + 'logo_s.png')
 for (const [id, txt] of [
   ['danbi', '단비'],
@@ -465,44 +469,31 @@ const end = await lockup(40, { text: 'THE END', bar: false, lift: 0, ring: [2, 2
 await save(end.o, OUT + 'theend.png')
 
 // ---------- web: icons and the share card ----------
-// The icon is 귀 in the same chrome on the night sky with the red moon, full bleed (the platform
-// rounds the corners). Large sizes are an exact integer blow-up of a 64 px master; 32 and 16 are
-// drawn at their own size with a thin line and no extrude so the glyph survives.
-async function iconArt(size, o = {}) {
-  const gl = await lockup(o.glyphH ?? Math.round(size * 0.74), {
-    text: '귀',
-    bar: false,
-    slant: 0.1,
-    ring: o.ring ?? [1, 1, 1],
-    ex: o.ex ?? Math.max(1, Math.round(size / 40)),
-    ey: o.ey ?? Math.max(1, Math.round(size / 18)),
-    shadow: o.shadow ?? 1,
-    faceH: o.faceH,
-  })
-  const g = gl.o
+// A red diamond behind the stitched ball. Keep the mascot inside the
+// inscribed safe circle on Android's round and squircle mask variants.
+async function iconArt(size, mask = false) {
   const im = img(size, size)
-  const mx = size * (o.moonX ?? 0.7),
-    my = size * (o.moonY ?? 0.3),
-    mr = size * (o.moonR ?? 0.24)
+  const r = size * (mask ? 0.34 : 0.397)
+  const shade = {
+    [SEAL]: [232, 36, 55],
+    [SEAM]: [150, 14, 54],
+    [SEAL_TXT]: [255, 241, 208],
+    [LEATHER]: [178, 152, 222],
+    [RIM_LIGHT]: [255, 255, 255],
+  }
   for (let y = 0; y < size; y++)
     for (let x = 0; x < size; x++) {
-      const d = Math.hypot(x + 0.5 - mx, y + 0.5 - my)
-      let c = lerp([34, 18, 66], [8, 5, 20], y / size)
-      if (o.moon !== false && d < mr) c = d > mr - Math.max(1, size / 32) ? [255, 96, 104] : RED
+      const dx = x + 0.5 - size / 2,
+        dy = y + 0.5 - size / 2
+      const d = Math.hypot(dx, dy)
+      const base = Math.abs(dx) + Math.abs(dy)
+      let c = lerp([49, 22, 82], [10, 6, 24], y / size)
+      if (base < size * 0.71) c = RED_D
+      if (base < size * 0.67) c = RED
+      if (d <= r + Math.ceil(size / 24)) c = INK
+      const v = ball(dx, dy, r)
+      if (v) c = shade[v]
       put(im, x, y, c)
-    }
-  const ox = Math.round((size - g.w) / 2) + (o.dx ?? -Math.round(size / 24)),
-    oy = Math.round((size - g.h) / 2) + (o.dy ?? 0)
-  for (let y = 0; y < g.h; y++)
-    for (let x = 0; x < g.w; x++) {
-      const k = (y * g.w + x) * 4
-      const a = g.d[k + 3]
-      const X = ox + x,
-        Y = oy + y
-      if (!a || X < 0 || Y < 0 || X >= size || Y >= size) continue
-      const b = (Y * size + X) * 4,
-        f = a / 255
-      for (let c = 0; c < 3; c++) im.d[b + c] = Math.round(im.d[b + c] * (1 - f) + g.d[k + c] * f)
     }
   return im
 }
@@ -521,20 +512,11 @@ const m60 = await iconArt(60) // 180 = 3 x 60
 await up(m60, 3)
   .png()
   .toFile(OUT + 'icon-180.png')
-// maskable: everything that matters inside the safe circle (radius 40%), the sky runs to the
-// edges; the moon sits whole behind the glyph so no sliver of it peeks out at a mask's edge
-const mask = await iconArt(64, { glyphH: 36, moonR: 0.37, moonX: 0.5, moonY: 0.5, dx: 0 })
-await up(mask, 8)
+await up(await iconArt(64, true), 8)
   .png()
   .toFile(OUT + 'icon-mask-512.png')
-await save(
-  await iconArt(32, { glyphH: 25, ring: [1, 0, 0], ex: 1, ey: 1, shadow: 0, moonR: 0.22 }),
-  OUT + 'icon-32.png'
-)
-await save(
-  await iconArt(16, { glyphH: 14, ring: [1, 0, 0], ex: 0, ey: 1, shadow: 0, moon: false, dy: 0 }),
-  OUT + 'icon-16.png'
-)
+await save(await iconArt(32), OUT + 'icon-32.png')
+await save(await iconArt(16), OUT + 'icon-16.png')
 await fs.rm(OUT + 'icon-64.png', { force: true })
 
 // Share card 1200x630: the title screen as the game shows it, on one pixel grid. The pixel key art

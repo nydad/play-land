@@ -1,4 +1,4 @@
-# 귀문타자 GHOST SLUGGER
+# 고스트 슬러거 GHOST SLUGGER
 
 **자정, 서울에 귀문이 열렸다. 해 뜰 때까지 친다.** SWING TILL SUNRISE
 

@@ -2,7 +2,7 @@
 // headless Chromium: the hub and its cards, the manifest and its icons, the root service worker on
 // localhost, the hub and the three games with the network cut after one online visit, a server error and a
 // missing file, the retirement of Acorn Guard v2.0's own worker (with no reload loop), the back-to-hub
-// buttons in every game (and Tuna Land's menu on a landscape phone, 귀문타자's title menu item) and none in the
+// buttons in every game (and Tuna Land's menu on a landscape phone, 고스트 슬러거's title menu item) and none in the
 // standalone Acorn Guard build, the install steps per phone, and that no page logs an error.
 // Usage (from hub/): npm run site && npm test
 //   PORT=5303           the server's port
@@ -104,7 +104,7 @@ const acornWinter = page => page.getByRole('button', { name: /^지난 이야기 
 const acornTitle = page => acornWinter(page).waitFor({ timeout: 180000 });
 const tunaReady = page => page.waitForFunction(() => document.getElementById('btn-start')?.disabled === false, null, { timeout: 180000 });
 const hubButton = page => page.getByRole('button', { name: '← play land' });
-// 귀문타자 (canvas): its PRESS START gate (Boot) is up once the title's images are in.
+// 고스트 슬러거 (canvas): its PRESS START gate (Boot) is up once the title's images are in.
 const ghostScene = page => page.evaluate(() => window.__game?.scene?.constructor.name ?? null);
 const ghostBoot = page => page.waitForFunction(() => window.__game?.scene?.constructor.name === 'Boot', null, { timeout: 180000 });
 // Distinct colours in the 480×270 canvas (a blank or one-colour screen has one or two).
@@ -169,19 +169,19 @@ try {
       image: card.querySelector('.banner img')?.naturalWidth,
     })));
     check('three game cards', cards.length === 3, JSON.stringify(cards.map(c => c.name)));
-    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['귀문타자', 'ghost-slugger']];
+    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['고스트 슬러거', 'ghost-slugger']];
     want.forEach(([name, game], i) => {
       const card = cards[i] || {};
       check(`${name} card: name, one line, version v${versionOf(game)}, thumbnail`,
         card.name === name && !!card.line && card.version === 'v' + versionOf(game) && card.image > 0, JSON.stringify(card));
       check(`${name} card: 플레이 goes to ./${game}/`, card.play === base + game + '/' && card.playText === '플레이', card.play);
     });
-    check('귀문타자 card: English name GHOST SLUGGER', cards[2]?.en === 'GHOST SLUGGER', String(cards[2]?.en));
+    check('고스트 슬러거 card: English name GHOST SLUGGER', cards[2]?.en === 'GHOST SLUGGER', String(cards[2]?.en));
     const banner = await page.$eval('.ghost-slugger .banner', el => {
       const img = el.querySelector('img').getBoundingClientRect(); // inside the banner's bottom border
       return { w: el.clientWidth, h: el.clientHeight, iw: img.width, ih: img.height };
     });
-    check('귀문타자 card: its key art fills the banner', Math.abs(banner.w / banner.h - 2) < 0.05
+    check('고스트 슬러거 card: its key art fills the banner', Math.abs(banner.w / banner.h - 2) < 0.05
       && Math.abs(banner.iw - banner.w) < 1 && Math.abs(banner.ih - banner.h) < 1, JSON.stringify(banner));
     const install = await page.evaluate(() => ({
       section: document.getElementById('install').checkVisibility(),
@@ -260,7 +260,7 @@ try {
     const sw = readFileSync(path.join(dist, 'sw.js'), 'utf8');
     const ghostListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(url => url.startsWith('./ghost-slugger/'))
       .map(url => BASE + url.slice(2));
-    check('installing stored every listed 귀문타자 file', ghostListed.every(p => have.includes(p)),
+    check('installing stored every listed 고스트 슬러거 file', ghostListed.every(p => have.includes(p)),
       `${ghostListed.filter(p => !have.includes(p)).length} of ${ghostListed.length} missing`);
     check('nothing stored from apk/, no worker script, no og.jpg', !have.some(p => p.startsWith(BASE + 'apk/') || p.endsWith('/sw.js') || p.endsWith('og.jpg')));
   });
@@ -286,7 +286,7 @@ try {
       await page.goto(base + 'ghost-slugger/');
       await ghostBoot(page);
       const ghost = { colours: await ghostColours(page), assets: await ghostAssets(page) };
-      check('귀문타자 opens offline (PRESS START drawn, every picture from the cache)', ghost.colours > 8
+      check('고스트 슬러거 opens offline (PRESS START drawn, every picture from the cache)', ghost.colours > 8
         && ghost.assets.count >= 40 && ghost.assets.missing.length === 0, JSON.stringify(ghost));
     } finally {
       site.down = false;
@@ -376,9 +376,9 @@ try {
     check('the camp is kept: 이어서 장사하기', start.includes('이어서'), start);
   });
 
-  await section('귀문타자: back to the hub', async () => {
+  await section('고스트 슬러거: back to the hub', async () => {
     await page.goto(base);
-    await page.getByRole('link', { name: '귀문타자 플레이' }).click();
+    await page.getByRole('link', { name: '고스트 슬러거 플레이' }).click();
     await page.waitForURL(base + 'ghost-slugger/');
     await ghostBoot(page);
     check('served by the root worker', await byRoot(page));
@@ -401,7 +401,7 @@ try {
     await page.keyboard.press('Enter');
     await page.waitForURL(base);
     check('← play land opens the hub', (await page.title()) === 'play land');
-    await page.getByRole('link', { name: '귀문타자 플레이' }).click();
+    await page.getByRole('link', { name: '고스트 슬러거 플레이' }).click();
     await ghostBoot(page);
     check('the game opens again', (await ghostScene(page)) === 'Boot');
   });

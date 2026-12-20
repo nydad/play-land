@@ -41,7 +41,18 @@ for (const p of SCREEN_PLATES) plates.add(p)
 for (const e of EVENTS) if (e.plate) plates.add(e.plate)
 for (const p of STORY_LATE) plates.add(p)
 // the logo comes whole and in six layers (the title slam lands it syllable by syllable)
-const LOGO = ['logo', 'logo_k0', 'logo_k1', 'logo_k2', 'logo_k3', 'logo_bar', 'logo_seal', 'logo_s']
+const LOGO = [
+  'logo',
+  'logo_k0',
+  'logo_k1',
+  'logo_k2',
+  'logo_k3',
+  'logo_k4',
+  'logo_k5',
+  'logo_bar',
+  'logo_seal',
+  'logo_s',
+]
 const WORDS = ['name_danbi', 'name_taejin', 'warning', 'theend']
 const images = [...LOGO, 'font_s', 'font_m', 'font_l', 'font_xl', 'sprites', ...WORDS, ...plates]
 // portraits are baked at the size each screen draws them: 96 (select, boss splash),
@@ -92,8 +103,8 @@ const frame = await fs.readFile('src/frame.html', 'utf8')
 const SITE_DEFAULT = 'https://nydad.github.io/play-land/ghost-slugger'
 const site = (process.env.SITE_URL ?? SITE_DEFAULT).replace(/\/$/, '')
 const abs = (f) => (site ? site + '/' + f : f)
-const NAME = '귀문타자 GHOST SLUGGER'
-const OG_ALT = '귀문타자 GHOST SLUGGER 로고와 배트를 멘 단비, 붉은 달 아래 서울'
+const NAME = '고스트 슬러거 GHOST SLUGGER'
+const OG_ALT = '고스트 슬러거 GHOST SLUGGER 로고와 배트를 멘 단비, 붉은 달 아래 서울'
 const b64 = async (f, type) => `data:${type};base64,` + (await fs.readFile(f)).toString('base64')
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 const head = (inline, desc) =>
@@ -102,8 +113,8 @@ const head = (inline, desc) =>
     `<link rel="icon" type="image/png" sizes="16x16" href="${inline ? inline.icon16 : 'icon-16.png'}" />`,
     `<link rel="apple-touch-icon" href="${inline ? inline.touch : 'icon-180.png'}" />`,
     inline ? '' : '<link rel="manifest" href="manifest.webmanifest" />',
-    '<meta name="application-name" content="귀문타자" />',
-    '<meta name="apple-mobile-web-app-title" content="귀문타자" />',
+    '<meta name="application-name" content="고스트 슬러거" />',
+    '<meta name="apple-mobile-web-app-title" content="고스트 슬러거" />',
     '<meta name="mobile-web-app-capable" content="yes" />',
     '<meta name="apple-mobile-web-app-capable" content="yes" />',
     '<meta name="color-scheme" content="dark" />',
@@ -179,7 +190,7 @@ await fs.writeFile(
     {
       id: './',
       name: NAME,
-      short_name: '귀문타자',
+      short_name: '고스트 슬러거',
       description: desc,
       lang: 'ko',
       dir: 'ltr',

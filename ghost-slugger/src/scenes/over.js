@@ -310,7 +310,7 @@ const HOLD = 180 // frames the stopped roll holds before THE END
 // line says the art was generated and then pixel-edited, as the README does.
 const ROLL = [
   ['GHOST SLUGGER', 'l', C.gold],
-  ['귀문타자', 'm', C.cream],
+  ['고스트 슬러거', 'm', C.cream],
   [''],
   ['DESIGN · PROGRAM · ART · SOUND', 's', C.dim],
   ['PLAY LAND', 'm', C.cream],

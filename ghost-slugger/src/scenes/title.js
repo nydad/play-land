@@ -25,7 +25,6 @@ const CYCLE = ['story', 'title', 'demo', 'lineup', 'scores']
 
 const STORY = night()
 
-
 // the slam, frame by frame. The gate seam opens, the doors part, the four syllables land one by
 // one (each one faster as it lands), the bat whips in and cracks, the seal stamps, the tiger wakes.
 const SYL = [24, 30, 36, 42] // each syllable falls for 4 frames from here
@@ -458,7 +457,7 @@ export class Title {
     for (const e of this.embers) g.rect(Math.round(e.x), Math.round(e.y), 1, e.v > 0.5 ? 2 : 1, e.c)
   }
   drawStory(game) {
-    drawPanel(game,STORY[Math.floor(this.f / 300)],this.f % 300,300,this.typed)
+    drawPanel(game, STORY[Math.floor(this.f / 300)], this.f % 300, 300, this.typed)
     cabinetRows(game, { credit: false })
   }
   drawDemo(game) {

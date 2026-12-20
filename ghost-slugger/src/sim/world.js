@@ -333,8 +333,8 @@ export class World {
       p = this.player
     tr.t += dt
     p.st = 'walk'
-    p.z=p.vz=0
-    p.atk=null
+    p.z = p.vz = 0
+    p.atk = null
     p.dir = 1
     p.vx = p.vy = 0
     p.walk += dt * 9

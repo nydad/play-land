@@ -259,7 +259,13 @@ export function drawHud(w, run, o = {}) {
     g.rect(bx - 1, by - 1, bw2 + 2, 7, CREAM)
     g.rect(bx, by, bw2, 5, '#2a0a14')
     g.rect(bx, by, Math.round((bw2 * boss.hpLag) / boss.max), 5, '#ffd0d0')
-    g.rect(bx, by, hp > 0 ? Math.max(1, Math.round((bw2 * hp) / boss.max)) : 0, 5, boss.phase >= 2 ? '#ff2040' : '#c0283a')
+    g.rect(
+      bx,
+      by,
+      hp > 0 ? Math.max(1, Math.round((bw2 * hp) / boss.max)) : 0,
+      5,
+      boss.phase >= 2 ? '#ff2040' : '#c0283a'
+    )
     const marks = boss.def.ai === 'heukbeom' ? [0.62, 0.3] : [0.5]
     for (const m of marks) g.rect(bx + Math.round(bw2 * m), by - 2, 1, 9, CREAM)
     // poise: a thin gold line under the bar

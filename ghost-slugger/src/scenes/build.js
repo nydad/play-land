@@ -7,28 +7,33 @@ import { relicById } from '../data/relics.js'
 import { CHARACTERS } from '../data/characters.js'
 import { panel, para, hints, talisman, icon, seal, C } from '../view/ui.js'
 
-export function drawBuild(game, run, hp=run.hp, page=0) {
+export function drawBuild(game, run, hp = run.hp, page = 0) {
   // near-solid backdrop: the map and fight HUD rows would otherwise show above the panel and under its tab
   g.alpha(0.9)
   g.rect(0, 0, W, H, C.ink)
   g.alpha(1)
   panel(12, 14, W - 24, H - 28, { title: 'BUILD' })
-  const entries=details(run)
-  const pages=1+Math.ceil(entries.length/ROWS)
-  if(pages>1) {
-    g.text('<  '+(page+1)+' / '+pages+'  >',W-25,24,{f:'m',c:C.cyan,align:'right'})
-    g.text(game.touchMode ? '양쪽 가장자리로 넘기기  ·  가운데 눌러 닫기' : 'LEFT / RIGHT   상세 효과 보기',W/2,25,{f:'s',c:C.cream,align:'center'})
+  const entries = details(run)
+  const pages = 1 + Math.ceil(entries.length / ROWS)
+  if (pages > 1) {
+    g.text('<  ' + (page + 1) + ' / ' + pages + '  >', W - 25, 24, { f: 'm', c: C.cyan, align: 'right' })
+    g.text(
+      game.touchMode ? '양쪽 가장자리로 넘기기  ·  가운데 눌러 닫기' : 'LEFT / RIGHT   상세 효과 보기',
+      W / 2,
+      25,
+      { f: 's', c: C.cream, align: 'center' }
+    )
   }
   hints(game, [['back', 'BACK']])
-  if(page) {
-    g.text('EFFECTS', 24, 24, {f:'l',c:C.gold})
-    entries.slice((page-1)*ROWS,page*ROWS).forEach(({iconId,label,desc,color,sealId},i)=>{
-      const y=46+i*29
-      if (i%2===0) g.rect(20,y-2,W-40,27,'#1b1234')
-      if(iconId!=null) icon(iconId,36,y+10,18)
-      else seal(36,y+10,sealId,{r:9,f:'m'})
-      g.text(label,54,y+5,{f:'m',c:color})
-      para(desc,180,y+5,272,{f:'s',c:C.cream})
+  if (page) {
+    g.text('EFFECTS', 24, 24, { f: 'l', c: C.gold })
+    entries.slice((page - 1) * ROWS, page * ROWS).forEach(({ iconId, label, desc, color, sealId }, i) => {
+      const y = 46 + i * 29
+      if (i % 2 === 0) g.rect(20, y - 2, W - 40, 27, '#1b1234')
+      if (iconId != null) icon(iconId, 36, y + 10, 18)
+      else seal(36, y + 10, sealId, { r: 9, f: 'm' })
+      g.text(label, 54, y + 5, { f: 'm', c: color })
+      para(desc, 180, y + 5, 272, { f: 's', c: C.cream })
     })
     return
   }
@@ -78,42 +83,45 @@ export function drawBuild(game, run, hp=run.hp, page=0) {
   }
 
   // All six DUO pairs can coexist. Keep the last row for a compact inventory.
-  y=Math.max(y+5,189)
-  const boons=BOONS.filter(b=>run.boons[b.id])
-  g.text('MINOR',24,y+1,{f:'s',c:C.dim})
-  if(!boons.length) g.text('—',98,y+1,{f:'s',c:C.dim})
-  boons.forEach((d,i)=>{
-    const x=101+i*25
-    seal(x,y+5,d.seal,{r:6,f:'s'})
-    g.text(String(run.boons[d.id]),x+8,y+1,{f:'s',c:C.cream})
+  y = Math.max(y + 5, 189)
+  const boons = BOONS.filter((b) => run.boons[b.id])
+  g.text('MINOR', 24, y + 1, { f: 's', c: C.dim })
+  if (!boons.length) g.text('—', 98, y + 1, { f: 's', c: C.dim })
+  boons.forEach((d, i) => {
+    const x = 101 + i * 25
+    seal(x, y + 5, d.seal, { r: 6, f: 's' })
+    g.text(String(run.boons[d.id]), x + 8, y + 1, { f: 's', c: C.cream })
   })
-  y+=20
-  g.text('TREASURES',24,y+2,{f:'s',c:C.dim})
-  if(!run.relics.length) g.text('—',98,y+2,{f:'s',c:C.dim})
-  run.relics.slice(0,20).forEach((id,i)=>icon(relicById[id].icon,105+17*i,y+6,14))
-  if(run.relics.length>20) g.text('+'+(run.relics.length-20),442,y+1,{f:'s',c:C.gold})
+  y += 20
+  g.text('TREASURES', 24, y + 2, { f: 's', c: C.dim })
+  if (!run.relics.length) g.text('—', 98, y + 2, { f: 's', c: C.dim })
+  run.relics.slice(0, 20).forEach((id, i) => icon(relicById[id].icon, 105 + 17 * i, y + 6, 14))
+  if (run.relics.length > 20) g.text('+' + (run.relics.length - 20), 442, y + 1, { f: 's', c: C.gold })
 }
 
-const ROWS=7
+const ROWS = 7
 function details(run) {
   return [
-    ...run.relics.map(id=>{
-      const r=relicById[id]
-      return {iconId:r.icon,label:r.name,desc:r.desc,color:C.gold}
+    ...run.relics.map((id) => {
+      const r = relicById[id]
+      return { iconId: r.icon, label: r.name, desc: r.desc, color: C.gold }
     }),
-    ...BOONS.filter(b=>run.boons[b.id]).map(d=>({
-      sealId:d.seal,label:d.name+' ×'+run.boons[d.id],desc:d.desc(run.boons[d.id]),color:C.green
+    ...BOONS.filter((b) => run.boons[b.id]).map((d) => ({
+      sealId: d.seal,
+      label: d.name + ' ×' + run.boons[d.id],
+      desc: d.desc(run.boons[d.id]),
+      color: C.green,
     })),
   ]
 }
 
 // The map and pause menu share inventory paging. The middle of the panel still closes on tap.
-export function pageBuild(game,scene) {
-  const {pressed,pointer}=game.input
-  const pages=1+Math.ceil(details(scene.run).length/ROWS)
-  const delta=pressed.left || pointer?.x<100 ? -1 : pressed.right || pointer?.x>380 ? 1 : 0
-  if(pages===1 || !delta) return false
-  scene.buildPage=((scene.buildPage||0)+delta+pages)%pages
+export function pageBuild(game, scene) {
+  const { pressed, pointer } = game.input
+  const pages = 1 + Math.ceil(details(scene.run).length / ROWS)
+  const delta = pressed.left || pointer?.x < 100 ? -1 : pressed.right || pointer?.x > 380 ? 1 : 0
+  if (pages === 1 || !delta) return false
+  scene.buildPage = ((scene.buildPage || 0) + delta + pages) % pages
   game.sfx('move')
   return true
 }

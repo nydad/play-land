@@ -395,7 +395,7 @@ export class Ending {
       }
       if (f > E.words + 40) g.text('귀문이 닫혔다. 중계 끝.', 24, 84, { f: 'l', c: C.cream, ol: C.ink })
       if (f > E.words + 90)
-        g.text('"' + (run.char === 'danbi' ? '첫차 다니네.' : '부적 값은 첫차비로 줘.') + '"', 24, 104, {
+        g.text('"' + (run.char === 'danbi' ? '첫차 다니네.' : '부적 값? 첫차비면 돼.') + '"', 24, 104, {
           f: 'm',
           c: C.gold,
           ol: C.ink,

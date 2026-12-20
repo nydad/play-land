@@ -465,7 +465,7 @@ function census(skill, char = 'danbi') {
     if (p.running && !run0) add('run')
   }
   try {
-    for (const seed of [1,2,3,4,5]) playRun({ skill, seed, char })
+    for (const seed of [1, 2, 3, 4, 5]) playRun({ skill, seed, char })
   } finally {
     World.prototype.step = orig
   }

@@ -53,7 +53,7 @@ export function resumeRun(game) {
   if (at.s === 'node' && run.map.nodes[at.node]) return enterNode(game, run, run.map.nodes[at.node])
   if (at.s === 'pitch' || (at.s === 'reward' && at.kind === 'boss' && run.stage === 5))
     return game.go(new LastPitch(run))
-  if (at.s === 'reward') return game.go(new Reward(run, { kind: at.kind, school: at.school, step:at.step }))
+  if (at.s === 'reward') return game.go(new Reward(run, { kind: at.kind, school: at.school, step: at.step }))
   return toMap(game, run)
 }
 export function stageIntro(game, run) {
@@ -145,7 +145,7 @@ export function gameOver(game, run) {
 }
 export function ending(game, run) {
   finalize(game, run, true)
-  game.go(new Ending(run),{cut:!!run.lastPitch})
+  game.go(new Ending(run), { cut: !!run.lastPitch })
 }
 export function afterGameOver(game, run) {
   if (!run.daily && rankOf(game.save, run.best) >= 0 && run.best > 0) return game.go(new NameEntry(run))

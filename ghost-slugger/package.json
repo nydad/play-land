@@ -11,7 +11,8 @@
     "art": "node scripts/art.mjs",
     "fonts": "node scripts/fonts.mjs",
     "serve": "node scripts/serve.mjs",
-    "check": "npm run build && npm test && node tests/journey.mjs 8 expert"
+    "solo": "node tests/solo.mjs",
+    "check": "npm run build && npm test && npm run solo && node tests/journey.mjs 8 expert"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

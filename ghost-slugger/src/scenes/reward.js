@@ -37,7 +37,7 @@ export class Reward {
     this.deal()
   }
   saveDeal(game) {
-    game.suspend(this.run,{s:'reward',kind:this.kind,school:this.school,step:this.step})
+    game.suspend(this.run, { s: 'reward', kind: this.kind, school: this.school, step: this.step })
   }
   deal() {
     const run = this.run
@@ -136,7 +136,7 @@ export class Reward {
             : this.school
               ? SCHOOLS[this.school].en + '  ·  같은 칸의 부적은 교체됩니다.'
               : ''
-    const preview=duoPreview(run,this.cards[this.sel])
+    const preview = duoPreview(run, this.cards[this.sel])
     g.text(preview?.text || sub, W / 2, 34, { f: 'm', c: preview?.color || C.dim, align: 'center' })
     const n = this.cards.length
     const cw = 136,
@@ -154,7 +154,7 @@ export class Reward {
     this.rerollRect = null
     if (this.step === 'charm') {
       const can = run.rerolls > 0
-      const label = (game.touchMode ? 'REROLL' : btn(game,'d')+'  REROLL') + ' ×' + run.rerolls
+      const label = (game.touchMode ? 'REROLL' : btn(game, 'd') + '  REROLL') + ' ×' + run.rerolls
       g.text(label, W / 2, 226, { f: 'm', c: can ? C.cyan : '#4a4470', align: 'center' })
       this.rerollRect = [W / 2 - 50, 222, 100, 16]
     }
@@ -214,8 +214,15 @@ export class StageClear {
     g.alpha(0.7)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
-    const knot = ['첫 매듭이 풀렸다. 실 끝이 잠실로 뻗는다.', '두 번째 매듭이 풀리자 막차 출발음이 울렸다.', '세 번째 매듭이 풀렸다. 문틈으로 꽃잎이 든다.', '네 번째 매듭이 풀렸다. 남산에서 쇳소리가 난다.', '다섯 번째 매듭이 풀렸다. 인왕산에서 범이 운다.', '마지막 매듭이 풀렸다. 공이 다시 떠오른다.']
-    if (this.applied) g.text(knot[run.stage],W/2,9,{f:'m',c:C.cyan,align:'center'})
+    const knot = [
+      '첫 매듭이 풀렸다. 실 끝이 잠실로 뻗는다.',
+      '두 번째 매듭이 풀리자 막차 출발음이 울렸다.',
+      '세 번째 매듭이 풀렸다. 문틈으로 꽃잎이 든다.',
+      '네 번째 매듭이 풀렸다. 남산에서 쇳소리가 난다.',
+      '다섯 번째 매듭이 풀렸다. 인왕산에서 범이 운다.',
+      '마지막 매듭이 풀렸다. 공이 다시 떠오른다.',
+    ]
+    if (this.applied) g.text(knot[run.stage], W / 2, 9, { f: 'm', c: C.cyan, align: 'center' })
     g.text('STAGE ' + (run.stage + 1) + ' CLEAR', W / 2, 30, {
       f: 'l',
       s: 2,

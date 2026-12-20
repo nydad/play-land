@@ -606,7 +606,7 @@ function brain(w, e, dt) {
     }
     // A pair holding two different flank lanes could backpedal forever against a walker.
     // Once the feint has run its course, line up the bite or the long pounce.
-    const commit = e.token || (e.t>1.25 && e.cd<=0 && !playerDown && w.tokens.melee<w.cap.melee)
+    const commit = e.token || (e.t > 1.25 && e.cd <= 0 && !playerDown && w.tokens.melee < w.cap.melee)
     const want = commit ? e.def.atk.range - 2 : 110 + e.hoverOff
     seek(
       w,
@@ -693,7 +693,7 @@ function actStart(w, e) {
     for (let i = 0; i < n; i++) {
       const vy = n > 1 ? (i - (n - 1) / 2) * 34 : (p.y - e.y) * 0.6
       w.shots.push({
-    volley: w.volley(e),
+        volley: w.volley(e),
         owner: 'e',
         kind: sh.kind,
         // from the drawn hand, at the height a jump clears

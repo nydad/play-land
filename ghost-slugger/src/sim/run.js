@@ -109,7 +109,8 @@ export class Run {
     const hpFrac = this.build ? this.hp / this.build.maxHp : 1
     this.build = computeBuild(this)
     if (this.gate >= 3) this.build.healMul *= 0.7
-    if (this.hp != null) this.hp = hpFrac <= 0 ? 0 : clamp(Math.round(hpFrac * this.build.maxHp), 1, this.build.maxHp)
+    if (this.hp != null)
+      this.hp = hpFrac <= 0 ? 0 : clamp(Math.round(hpFrac * this.build.maxHp), 1, this.build.maxHp)
   }
   // ---------- arcade ----------
   nextExtend() {
@@ -358,21 +359,31 @@ export class Run {
     return { type: 'boon', id: b.id, r: 0, n: (this.boons[b.id] || 0) + 1 }
   }
   schoolsAfter(card) {
-    const next=charmById[card.id]
-    const schools=new Set(this.charms.map(c=>charmById[c.id]).filter(c=>c.slot!==next.slot).map(c=>c.school))
+    const next = charmById[card.id]
+    const schools = new Set(
+      this.charms
+        .map((c) => charmById[c.id])
+        .filter((c) => c.slot !== next.slot)
+        .map((c) => c.school)
+    )
     schools.add(next.school)
     return schools
   }
   lostDuos(card) {
-    if(card?.type!=='charm' || !this.duos.length) return []
-    const schools=this.schoolsAfter(card)
-    return DUOS.filter(d=>this.duos.includes(d.id)&&d.need.some(s=>!schools.has(s)))
+    if (card?.type !== 'charm' || !this.duos.length) return []
+    const schools = this.schoolsAfter(card)
+    return DUOS.filter((d) => this.duos.includes(d.id) && d.need.some((s) => !schools.has(s)))
   }
   newDuos(card) {
-    if(card?.type!=='charm') return []
-    const schools=this.schoolsAfter(card)
-    return DUOS.filter(d=>!this.duos.includes(d.id) && !this.isLocked(d.id) &&
-      d.need.every(s=>schools.has(s)) && d.need.some(s=>!this.build.schools.has(s)))
+    if (card?.type !== 'charm') return []
+    const schools = this.schoolsAfter(card)
+    return DUOS.filter(
+      (d) =>
+        !this.duos.includes(d.id) &&
+        !this.isLocked(d.id) &&
+        d.need.every((s) => schools.has(s)) &&
+        d.need.some((s) => !this.build.schools.has(s))
+    )
   }
   take(card) {
     if (card.type === 'charm') {
@@ -380,7 +391,7 @@ export class Run {
       const def = charmById[card.id]
       this.charms = this.charms.filter((c) => charmById[c.id].slot !== def.slot)
       this.charms.push({ id: card.id, r: card.r, lv: 1 })
-      this.duos = this.duos.filter(id => !lost.some(d => d.id === id))
+      this.duos = this.duos.filter((id) => !lost.some((d) => d.id === id))
     } else if (card.type === 'up') {
       const c = this.owned(card.id)
       if (c) c.lv++

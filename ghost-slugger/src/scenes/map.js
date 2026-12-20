@@ -82,9 +82,9 @@ export class StageIntro {
     if (this.panels) {
       const t = ++this.pf
       if (t === 12) game.sfx('blip')
-      if (t === PANEL+12) game.sfx('swing')
-      if (t === PANEL*2+12) game.sfx('rumble')
-      if (t >= PANEL*this.panels.length || (t>16 && (game.input.pressed.ok || game.input.pointer))) {
+      if (t === PANEL + 12) game.sfx('swing')
+      if (t === PANEL * 2 + 12) game.sfx('rumble')
+      if (t >= PANEL * this.panels.length || (t > 16 && (game.input.pressed.ok || game.input.pointer))) {
         this.panels = null
         this.run.prologue = false
       }
@@ -102,8 +102,8 @@ export class StageIntro {
   }
   draw(game) {
     if (this.panels) {
-      const t=this.pf%PANEL
-      return drawPanel(game,this.panels[Math.floor(this.pf/PANEL)],t,PANEL,Math.max(0,t-10),true)
+      const t = this.pf % PANEL
+      return drawPanel(game, this.panels[Math.floor(this.pf / PANEL)], t, PANEL, Math.max(0, t - 10), true)
     }
     const st = STAGES[this.run.stage]
     const f = this.f
@@ -165,13 +165,18 @@ export class StageIntro {
     g.rect(X(0), y, X(now) - X(0), 1, C.red)
     for (let h = 0; h < 6; h++) {
       const x = X(h)
-      if (h < now) g.rect(x - 2, y - 2, 5, 5, C.red)
-      else if (h === now) {
+      // A loose stitch on the thread for each boss already cleared.
+      if (h < now) {
+        g.line(x - 2, y + 2, x + 2, y - 2, C.red, 2)
+      } else if (h === now) {
         const r = Math.floor(f / 10) % 2 ? 3 : 2
-        g.rect(x - r, y - r, r * 2 + 1, r * 2 + 1, C.gold)
+        g.box(x - 2 * r, y - r, 2 * r + 1, r * 2 + 1, C.gold)
+        g.box(x, y - r, 2 * r + 1, r * 2 + 1, C.gold)
+        g.rect(x - 1, y - 1, 3, 3, C.cream)
       } else {
         g.rect(x - 2, y - 2, 5, 5, C.ink)
-        g.box(x - 2, y - 2, 5, 5, C.dim)
+        g.box(x - 4, y - 2, 5, 5, C.dim)
+        g.box(x, y - 2, 5, 5, C.dim)
       }
       g.text('0' + h + ':00', x, y + 6, {
         f: 's',
@@ -334,9 +339,9 @@ export class MapScene {
     const inp = game.input
     this.t += 1 / 60
     if (this.build) {
-      if (pageBuild(game,this)) return
+      if (pageBuild(game, this)) return
       if (inp.pressed.back || inp.pressed.ok || inp.pressed.d || inp.pointer) {
-        this.buildPage=0
+        this.buildPage = 0
         this.build = false
         game.sfx('back')
       }
@@ -386,7 +391,7 @@ export class MapScene {
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
     // the BUILD sheet brings its own footer and backdrop; nothing of the map shows through it
-    if (this.build) return drawBuild(game, run, run.hp,this.buildPage)
+    if (this.build) return drawBuild(game, run, run.hp, this.buildPage)
     const nodes = run.map.nodes
     const cur = run.pos == null ? null : nodes[run.pos]
     const choiceIds = new Set(this.choices.map((n) => n.id))

@@ -38,8 +38,17 @@ if (isMainThread) {
     }
     for (let i = 0; i < Math.min(workers, jobs.length); i++) spawn()
   })
-  if (!res.length || res.length !== jobs.length) throw new Error('Incomplete balance sample: '+res.length+'/'+jobs.length)
-  for(const r of res) if(r.stuck) console.error('ROOM TIMEOUT',r.char,r.skill,r.seed,r.log.filter(l=>!l.cleared))
+  if (!res.length || res.length !== jobs.length)
+    throw new Error('Incomplete balance sample: ' + res.length + '/' + jobs.length)
+  for (const r of res)
+    if (r.stuck)
+      console.error(
+        'ROOM TIMEOUT',
+        r.char,
+        r.skill,
+        r.seed,
+        r.log.filter((l) => !l.cleared)
+      )
   const f = (n, d = 1) => n.toFixed(d)
   for (const char of chars)
     for (const skill of skills) {
@@ -89,6 +98,24 @@ if (isMainThread) {
     for (let i = RELICS.length - 1; i >= 0; i--) if (drop.includes(RELICS[i].id)) RELICS.splice(i, 1)
   }
   const { char, skill, seed, gate } = workerData
+  // FRESH=1 reproduces a first credit with feat locks still in effect.
+  if (process.env.FRESH === '1') {
+    const { setProfile } = await import('../src/data/feats.js')
+    setProfile({})
+  }
+  // A boss may fire a fan of bullets. A single tick may never take HP twice.
+  const { World } = await import('../src/sim/world.js')
+  const hurt = World.prototype.hurt
+  const last = new WeakMap()
+  World.prototype.hurt = function (dmg, src, o) {
+    const result = hurt.call(this, dmg, src, o)
+    if (result === true && o?.shot && src?.def?.boss) {
+      if (last.get(src) === this.frames)
+        throw new Error('Duplicate boss projectile damage at frame ' + this.frames)
+      last.set(src, this.frames)
+    }
+    return result
+  }
   const r = playRun({ char, skill, seed, gate })
   const deaths = [0, 0, 0, 0, 0, 0]
   const bossDeaths = [0, 0, 0, 0, 0, 0]
@@ -108,6 +135,6 @@ if (isMainThread) {
     ext: run.extendsTotal || 0,
     stuck: r.stuck,
     time: run.time,
-    log: r.log.map(({ stage, kind, mod, deaths, s,cleared }) => ({ stage, kind, mod, deaths, s,cleared })),
+    log: r.log.map(({ stage, kind, mod, deaths, s, cleared }) => ({ stage, kind, mod, deaths, s, cleared })),
   })
 }

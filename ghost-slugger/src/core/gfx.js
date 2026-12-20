@@ -454,7 +454,7 @@ function huedFrame(key, deg) {
   x.drawImage(img.sprites, sx, sy, w, h, 0, 0, w, h)
   const d = x.getImageData(0, 0, w, h)
   if (deg.key) {
-    dye(d.data,w,h,deg,dyeArea(key,w))
+    dye(d.data, w, h, deg, dyeArea(key, w))
     x.putImageData(d, 0, 0)
     return (hued[k] = c)
   }
@@ -496,7 +496,7 @@ export function imageHue(name, x, y, pal) {
     const [c, cx] = offscreen(im.width, im.height)
     cx.drawImage(im, 0, 0)
     const d = cx.getImageData(0, 0, im.width, im.height)
-    dye(d.data,im.width,im.height,pal,dyeArea(name,im.width))
+    dye(d.data, im.width, im.height, pal, dyeArea(name, im.width))
     cx.putImageData(d, 0, 0)
     huedImg[k] = c
   }

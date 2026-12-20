@@ -86,7 +86,7 @@ export function drawWorld(w, o = {}) {
   g.camera(null)
   ctx.restore()
   g.shift(0, 0)
-  drawNums(w, drawPops(w,o.paused),o.paused)
+  drawNums(w, drawPops(w, o.paused), o.paused)
   drawOffscreen(w)
   drawGo(w)
   if (w.trans) {
@@ -639,15 +639,22 @@ function drawEnemy(w, e) {
     y = e.y - e.z - (e.bob || 0) / 1.5
   const sc = e.scale || 1
   // Short speed lines converge on the actual batted body. Keep the contact frame clear.
-  if(e.fly && e.st==='air' && e.z>4 && Math.abs(e.vx)>145){
-    const d=Math.sign(e.vx)
-    const length=Math.min(54,Math.abs(e.vx)*0.075)
-    const col=e.fly.sweet ? '#ffcf3f' : e.fly.by === 'charge' ? '#5ef0ff' : '#fff6e0'
-    const h=y-26
-    for(const j of [-1,0,1]) {
-      const span=length*(j===0?1:0.67)
-      g.alpha(j===0?0.9:0.55)
-      g.line(x-d*(18+span),h+j*7+span*e.vz/Math.abs(e.vx),x-d*12,h+j*6,col,j===0?2:1)
+  if (e.fly && e.st === 'air' && e.z > 4 && Math.abs(e.vx) > 145) {
+    const d = Math.sign(e.vx)
+    const length = Math.min(54, Math.abs(e.vx) * 0.075)
+    const col = e.fly.sweet ? '#ffcf3f' : e.fly.by === 'charge' ? '#5ef0ff' : '#fff6e0'
+    const h = y - 26
+    for (const j of [-1, 0, 1]) {
+      const span = length * (j === 0 ? 1 : 0.67)
+      g.alpha(j === 0 ? 0.9 : 0.55)
+      g.line(
+        x - d * (18 + span),
+        h + j * 7 + (span * e.vz) / Math.abs(e.vx),
+        x - d * 12,
+        h + j * 6,
+        col,
+        j === 0 ? 2 : 1
+      )
     }
     g.alpha(1)
   }
@@ -840,7 +847,8 @@ function dangerLane(w, h, k) {
   // the way it runs, ticking along the middle
   const step = 14
   const off = Math.floor(w.time * 80) % step
-  for (let x = h.dir > 0 ? x0 + off : x1 - off - 6; h.dir > 0 ? x < x1 : x > x0; x += step * h.dir) g.rect(x, h.y - 1, 6, 2, HOT)
+  for (let x = h.dir > 0 ? x0 + off : x1 - off - 6; h.dir > 0 ? x < x1 : x > x0; x += step * h.dir)
+    g.rect(x, h.y - 1, 6, 2, HOT)
 }
 function drawGroundHazards(w) {
   for (const h of w.hazards) {
@@ -888,19 +896,20 @@ function drawGroundHazards(w) {
       case 'quakeTell': {
         const k = clamp(h.t / h.life, 0, 1)
         const c = k > 0.72 && Math.floor(w.time * 16) % 2 ? HOT : EDGE
-        const left = w.left, width = w.right - left
+        const left = w.left,
+          width = w.right - left
         g.alpha(0.13 + k * 0.12)
         g.rect(left, h.y - 18, width, 36, DANGER)
         g.alpha(1)
-        for (const dy of [-18,18]) {
-          g.rect(left,h.y+dy,width,1,c)
-          for (let x=left+9;x<w.right-8;x+=24) {
+        for (const dy of [-18, 18]) {
+          g.rect(left, h.y + dy, width, 1, c)
+          for (let x = left + 9; x < w.right - 8; x += 24) {
             const y = h.y + dy
-            g.line(x-4, y-1, x, y-5, c, 1)
-            g.line(x, y-5, x+4, y-1, c, 1)
+            g.line(x - 4, y - 1, x, y - 5, c, 1)
+            g.line(x, y - 5, x + 4, y - 1, c, 1)
           }
         }
-        g.oval(h.from.x,h.from.y,24+12*(1-k),9+5*(1-k),HOT)
+        g.oval(h.from.x, h.from.y, 24 + 12 * (1 - k), 9 + 5 * (1 - k), HOT)
         break
       }
       case 'shock':
@@ -917,7 +926,7 @@ function drawGroundHazards(w) {
           g.rect(fx - 3, h.y - 10, 6, 10, '#ffd0a0')
           g.rect(fx - 1, h.y - 16, 2, 16, '#ffffff')
           g.ellipse(fx, h.y, 9, 4, DANGER)
-          g.oval(fx,h.y,10,18,EDGE)
+          g.oval(fx, h.y, 10, 18, EDGE)
           for (let i = 0; i < 2; i++) g.rect(fx - d * r() * 12, h.y - r() * 8, 2, 2, '#ffcf3f')
         }
         break
@@ -1537,7 +1546,7 @@ const scrY = (w, y) => Math.round((y - w.cam.y) * ZOOM)
 // screen the plain ones wait (a crit always shows).
 const NUM_MAX = 5
 function drawNums(w, words, paused) {
-  const blocked = [...noGo(w,paused), ...words]
+  const blocked = [...noGo(w, paused), ...words]
   const list = w.fx.filter((f) => f.type === 'num' && f.t < f.life)
   list.sort((a, b) => a.t - b.t || (b.crit ? 1 : 0) - (a.crit ? 1 : 0))
   const placed = []
@@ -1548,12 +1557,12 @@ function drawNums(w, words, paused) {
     const tw = g.measure(f.text, font) + 2,
       th = g.lineH(font)
     const x0 = clamp(Math.round(scrX(w, f.x) - tw / 2), 2, W - tw - 2)
-    const y = Math.max(34,scrY(w, f.y - (f.z || 0)) - Math.round(k * 27))
+    const y = Math.max(34, scrY(w, f.y - (f.z || 0)) - Math.round(k * 27))
     let b
     for (const offset of [0, -1, -2, 1, 2, 3]) {
       const y0 = y + offset * (th + 2)
       const q = { x0, x1: x0 + tw, y0, y1: y0 + th }
-      if (q.y1 > H - 2 || blocked.some(n => hits(q,n))) continue
+      if (q.y1 > H - 2 || blocked.some((n) => hits(q, n))) continue
       b = q
       break
     }
@@ -1579,7 +1588,7 @@ function noGo(w, paused) {
   const toast = toastPlate(w, w.run, paused)
   if (toast) no.push(toast.box)
   if (w.bannerBox && w.banner) no.push(w.bannerBox)
-  if (w.phase==='go' && w.phaseT>=0.4) no.push({x0:W-100,x1:W,y0:86,y1:123})
+  if (w.phase === 'go' && w.phaseT >= 0.4) no.push({ x0: W - 100, x1: W, y0: 86, y1: 123 })
   if (w.tipBox) no.push(w.tipBox)
   if (w.mod && w.phase !== 'clear') no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: 58 })
   if (w.room.timer && w.phase === 'fight')
@@ -1612,7 +1621,7 @@ function drawPops(w, paused) {
       const x0 = clamp(Math.round(x - tw / 2), 2, W - 2 - tw)
       return { x0, x1: x0 + tw, y0, y1: y0 + th }
     }
-    let b = box(cx, Math.max(34,y))
+    let b = box(cx, Math.max(34, y))
     if (f.at && no.some((n) => hits(b, n))) {
       // no headroom over her: beside her head, toward the middle of the screen
       const side = scrX(w, p.x) < W / 2 ? 1 : -1
@@ -1633,7 +1642,7 @@ function drawPops(w, paused) {
     for (let i = 0; i < 8 && !ok; i++) {
       const low = Math.max(
         ...[...placed, ...no].filter((q) => hits({ ...b, y0: -999, y1: 999 }, q)).map((q) => q.y1),
-        Math.max(34,scrY(w, wy) - rise)
+        Math.max(34, scrY(w, wy) - rise)
       )
       b = box(cx, low + 1)
       ok = clear(b)

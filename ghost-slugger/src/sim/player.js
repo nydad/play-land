@@ -576,7 +576,8 @@ export function updatePlayer(w, p, dt) {
           for (const e of w.enemies) {
             if (p.hitSet.has(e) || e.dead || e.ally || e.st === 'down') continue
             if (!w.inBox(e, x0, x1, p.y, a.depth, p.z - 10, p.z + 60)) continue
-            if (w.hit(e, { dmg: a.dmg, kind: 'air', dir: p.dir, launch: a.launch, hs: a.hs, atk: a })) p.hitSet.add(e)
+            if (w.hit(e, { dmg: a.dmg, kind: 'air', dir: p.dir, launch: a.launch, hs: a.hs, atk: a }))
+              p.hitSet.add(e)
           }
           reflectShots(w, p, p.x + p.dir * 16, p.z + 30, 26, a)
         }
@@ -593,14 +594,17 @@ export function updatePlayer(w, p, dt) {
             const x0 = p.dir > 0 ? p.x - 8 : p.x - 34,
               x1 = p.dir > 0 ? p.x + 34 : p.x + 8
             if (w.inBox(e, x0, x1, p.y, 13, p.z - 40, p.z + 34)) {
-              if (w.hit(e, {
-                dmg: 13,
-                kind: 'air',
-                dir: p.dir,
-                launch: e.z > 6 ? [60, 0] : [70, 120],
-                spike: true,
-                hs: 4,
-              })) p.hitSet.add(e)
+              if (
+                w.hit(e, {
+                  dmg: 13,
+                  kind: 'air',
+                  dir: p.dir,
+                  launch: e.z > 6 ? [60, 0] : [70, 120],
+                  spike: true,
+                  hs: 4,
+                })
+              )
+                p.hitSet.add(e)
             }
           }
           reflectShots(w, p, p.x + p.dir * 14, p.z - 4, 26)
@@ -771,15 +775,18 @@ export function updatePlayer(w, p, dt) {
           if (p.hitSet.has(e) || e.dead) continue
           if (Math.abs(e.x - p.x) < 44 + bodyW(e) && Math.abs(e.y - p.y) < 15 && (e.z || 0) < 60) {
             const d = Math.sign(e.x - p.x) || 1
-            if (!w.hit(e, {
-              dmg: 14,
-              kind: 'special',
-              dir: d,
-              launch: [210, 200],
-              hs: 4,
-              breaks: true,
-              noHooks: true,
-            })) continue
+            if (
+              !w.hit(e, {
+                dmg: 14,
+                kind: 'special',
+                dir: d,
+                launch: [210, 200],
+                hs: 4,
+                breaks: true,
+                noHooks: true,
+              })
+            )
+              continue
             p.hitSet.add(e)
             if (!p.despPaid && !w.b.mods.has('fire_special')) {
               p.despPaid = true
@@ -849,16 +856,21 @@ function groundTarget(w, p) {
   }
   return down
 }
-function aimTarget(w,p,a,dir) {
+function aimTarget(w, p, a, dir) {
   if (!a.reach) return null
-  let closest=null, best=Infinity
-  for(const e of w.enemies) {
-    if (!w.targetable(e) || (e.z||0) > (a.z1 ?? 66)) continue
+  let closest = null,
+    best = Infinity
+  for (const e of w.enemies) {
+    if (!w.targetable(e) || (e.z || 0) > (a.z1 ?? 66)) continue
     if (a.otg ? e.st !== 'down' : e.st === 'down' && a.kind !== 'charge') continue
-    const dx=(e.x-p.x)*dir, dy=Math.abs(e.y-p.y)
-    if (dx<0 || dx>a.reach + bodyW(e) + 4 || dy>a.depth+4) continue
-    const d=dx+dy*2
-    if (d<best) { best=d; closest=e }
+    const dx = (e.x - p.x) * dir,
+      dy = Math.abs(e.y - p.y)
+    if (dx < 0 || dx > a.reach + bodyW(e) + 4 || dy > a.depth + 4) continue
+    const d = dx + dy * 2
+    if (d < best) {
+      best = d
+      closest = e
+    }
   }
   return closest
 }
@@ -870,10 +882,10 @@ function startAttack(w, p, id) {
     // Respect the stance when a hittable enemy is in front. An overlapping enemy at the
     // back of the shoulder must not steal a swing aimed down a crowded lane.
     const ahead = aimTarget(w, p, a, p.dir)
-    if (!ahead && aimTarget(w,p,a,-p.dir)) p.dir *= -1
+    if (!ahead && aimTarget(w, p, a, -p.dir)) p.dir *= -1
   }
-  const t = aimTarget(w,p,a,p.dir)
-  if (t && Math.abs(t.y-p.y)>2) p.y += clamp(t.y-p.y,-4,4)
+  const t = aimTarget(w, p, a, p.dir)
+  if (t && Math.abs(t.y - p.y) > 2) p.y += clamp(t.y - p.y, -4, 4)
   p.st = 'atk'
   p.t = 0
   p.atk = a
@@ -1031,7 +1043,7 @@ function strike(w, p, a) {
     })
     // A rejected frame (walk-in, get-up, invulnerability) cannot spend the swing.
     if (landed) {
-      if(sweet && !p.hitSet.size){
+      if (sweet && !p.hitSet.size) {
         w.pop(p.x, p.y - 88, 'SWEET SPOT', '#ffcf3f')
         w.sfx('just')
       }
@@ -1065,7 +1077,7 @@ function reflectShots(w, p, cx, cz, radius, a) {
 function tryGrab(w, p, dt) {
   const inp = p.inp
   // A walk out of either corner must never turn into an involuntary boss grapple.
-  const leavingWall=inp.x>0 ? p.x-w.left<=46 : w.right-p.x<=46
+  const leavingWall = inp.x > 0 ? p.x - w.left <= 46 : w.right - p.x <= 46
   if (!inp.x) {
     p.grabT = 0
     return
@@ -1074,7 +1086,9 @@ function tryGrab(w, p, dt) {
     (e) =>
       !e.dead &&
       // a boss only while it reels from an OPENING; a heavy never
-      (e.def.boss ? !leavingWall && e.st === 'stagger' : !e.def.heavy && (e.st === 'move' || e.st === 'hurt')) &&
+      (e.def.boss
+        ? !leavingWall && e.st === 'stagger'
+        : !e.def.heavy && (e.st === 'move' || e.st === 'hurt')) &&
       (!e.bounty || e.open) &&
       !e.ally &&
       !(e.z > 2) &&
@@ -1086,14 +1100,14 @@ function tryGrab(w, p, dt) {
     p.grabT = 0
     return
   }
-  if(p.grabTarget!==e) {
-    p.grabTarget=e
-    p.grabT=0
+  if (p.grabTarget !== e) {
+    p.grabTarget = e
+    p.grabT = 0
   }
   p.grabT += dt
   if (p.grabT < 0.1) return
-  p.grabT=0
-  p.grabTarget=null
+  p.grabT = 0
+  p.grabTarget = null
   const boss = !!e.def.boss
   p.st = 'grab'
   p.t = 0
@@ -1295,7 +1309,8 @@ function updateSwing(w, p, dt) {
     if (o === e || o.dead || o.ally || p.hitSet.has(o) || o.st === 'enter') continue
     if (Math.abs(o.x - e.x) < bodyW(o) + 14 && Math.abs(o.y - e.y) < 13 && (o.z || 0) < 40) {
       const d = Math.sign(o.x - p.x) || 1
-      if (w.hit(o, { dmg: S.dmg, kind: 'throw', dir: d, launch: S.launch, hs: 6, breaks: true })) p.hitSet.add(o)
+      if (w.hit(o, { dmg: S.dmg, kind: 'throw', dir: d, launch: S.launch, hs: 6, breaks: true }))
+        p.hitSet.add(o)
     }
   }
   if (k < 1) return

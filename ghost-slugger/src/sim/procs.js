@@ -558,7 +558,8 @@ export function flyHit(w, flyer, victim) {
   if (!landed) return
   flyer.fly.hits.add(victim)
   // Recoil is damage, not a second launch with zero horizontal velocity.
-  if (!flyer.dead) w.hit(flyer, { dmg: dmg * 0.5, kind: 'proc', proc: true, recoil: true, dir: Math.sign(flyer.vx) })
+  if (!flyer.dead)
+    w.hit(flyer, { dmg: dmg * 0.5, kind: 'proc', proc: true, recoil: true, dir: Math.sign(flyer.vx) })
   w.hitstop = Math.max(w.hitstop, 4)
   w.sfx('heavy')
   w.shake = Math.max(w.shake, 4)

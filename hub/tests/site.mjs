@@ -407,6 +407,30 @@ try {
   });
   await ctx.close();
 
+  await section('고스트 슬러거: direct link on a fresh device', async () => {
+    const direct = await context('ghost-direct');
+    try {
+      const tab = await direct.newPage();
+      await tab.goto(base + 'ghost-slugger/');
+      await ghostBoot(tab);
+      const ready = await poll(() => byRoot(tab));
+      const w = await workers(tab);
+      check('the game installs the shared worker even when the hub was never visited',
+        ready && w.scopes.length === 1 && w.scopes[0] === base, JSON.stringify(w));
+      site.down = true;
+      await direct.setOffline(true);
+      const reply = await tab.reload();
+      await ghostBoot(tab);
+      const assets = await ghostAssets(tab);
+      check('direct link works offline on reload with the same art',
+        reply?.fromServiceWorker() && (await ghostColours(tab)) > 8 && assets.count >= 40 && !assets.missing.length,
+        JSON.stringify(assets));
+    } finally {
+      site.down = false;
+      await direct.close();
+    }
+  });
+
   await section('install section', async () => {
     // Chrome's install prompt, stood in for by an event with the same shape.
     let ctx = await context('install-prompt');

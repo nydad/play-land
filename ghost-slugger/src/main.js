@@ -240,7 +240,20 @@ Promise.all(boot.map((n) => load(n).catch(() => {})))
             .catch(() => {})
             .then(next)
         : null
-    for (let k = 0; k < 4; k++) next()
+    const streams = Array.from({ length: 4 }, next)
+    // A shared link can open this page before the hub has even loaded.
+    // Let the game's own art finish first, then install the hub's single
+    // offline cache. Failure to install must leave the running game alone.
+    if (
+      globalThis.PLAY_LAND_SITE &&
+      globalThis.isSecureContext &&
+      'serviceWorker' in navigator &&
+      !globalThis.Capacitor?.isNativePlatform?.()
+    ) {
+      Promise.all(streams)
+        .then(() => navigator.serviceWorker.register('../sw.js'))
+        .catch(() => {})
+    }
   })
   .catch((err) => {
     document.getElementById('boot')?.remove()

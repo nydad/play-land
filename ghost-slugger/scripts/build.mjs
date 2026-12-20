@@ -91,7 +91,7 @@ const js = (
     format: 'iife',
     legalComments: 'none',
     keepNames: true,
-    define: SITE_MODE ? { 'globalThis.PLAY_LAND_SITE': 'true' } : {},
+    define: { 'globalThis.PLAY_LAND_SITE': String(SITE_MODE) },
   })
 ).outputFiles[0].text
 

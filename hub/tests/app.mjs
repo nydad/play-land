@@ -2,7 +2,7 @@
 // at https://localhost/, every request answered from that folder like Capacitor's local server (a path whose
 // last part has no '.' gets the hub's index.html), and window.Capacitor.isNativePlatform() true before any page
 // script, as the app's bridge sets it. Checks the files (no apk/, no service worker, no og.jpg), the hub (cards
-// link each game's index.html, the install section hidden), the three games from local files with their saves in
+// link each game's index.html, the install section hidden), both games from local files with their saves in
 // localStorage, '← play land' and the back button's JavaScript (ESCAPE_JS and HUB_JS from MainActivity.java),
 // Tuna Land's share link, no service worker (also without the bridge), and that no page logs an error.
 // Usage (from hub/): npm run app && npm run test:app      (AG_CHROMIUM=<path> for a preinstalled Chromium)
@@ -96,7 +96,6 @@ const acornKept = async page => {
 };
 const tunaReady = page => page.waitForFunction(() => document.getElementById('btn-start')?.disabled === false, null, { timeout: 180000 });
 const hubButton = page => page.getByRole('button', { name: '← play land' });
-const swooshTitle = page => page.waitForFunction(() => window.__swoosh?.state === 'title', null, { timeout: 180000 });
 // The back button pressed once (the game's Escape key), or twice within 1.5 s (back to the hub).
 const backOnce = page => page.evaluate(ESCAPE_JS);
 async function backTwice(page) {
@@ -113,7 +112,7 @@ try {
   await section('app files', async () => {
     const files = filesUnder(dist);
     for (const file of ['index.html', 'hub.js', 'hub.css', 'icon.svg', 'acorn-guard/index.html', 'acorn-guard/jua.woff2',
-      'acorn-guard/logo.webp', 'tuna-land/index.html', 'tuna-land/logo.webp', 'swoosh-otter/index.html', 'swoosh-otter/logo.webp'])
+      'acorn-guard/logo.webp', 'tuna-land/index.html', 'tuna-land/logo.webp'])
       check(`app-dist/${file}`, files.includes(file));
     check('no apk/, no service worker, no .nojekyll, no og.jpg',
       !files.some(file => file.startsWith('apk/') || file.endsWith('sw.js') || file === '.nojekyll' || file.endsWith('og.jpg')),
@@ -122,7 +121,7 @@ try {
     check('hub page: the install section starts hidden', /<section id="install" class="install" hidden/.test(html));
     check('hub page: no {{token}} left', !/\{\{\w+\}\}/.test(html));
     check('귀문타자 is site only: no ghost-slugger/ folder, no card (the APK is not rebuilt with it yet)',
-      !files.some(file => file.startsWith('ghost-slugger/')) && !html.includes('ghost-slugger'));
+      !files.some(file => file.startsWith('ghost-slugger/')) && !html.includes('ghost-slugger') && !html.includes('귀문타자'));
   });
 
   const ctx = await context('app');
@@ -133,7 +132,7 @@ try {
     check("the start page is the hub, titled 'play land'", await onHub(page));
     await page.waitForFunction(() => [...document.images].every(img => img.complete && img.naturalWidth > 0));
     const links = await page.$$eval('.game a.play', list => list.map(a => a.href));
-    check('플레이 links each game\'s index.html', links.join() === `${APP}acorn-guard/index.html,${APP}tuna-land/index.html,${APP}swoosh-otter/index.html`, links.join());
+    check('플레이 links each game\'s index.html', links.join() === `${APP}acorn-guard/index.html,${APP}tuna-land/index.html`, links.join());
     check('the install section is hidden', !await page.locator('#install').isVisible());
     check('no service worker', (await workers(page)).length === 0);
   });
@@ -199,28 +198,6 @@ try {
     const link = (await page.evaluate(() => window.__copied)).split('\n')[1] || '';
     check('기록 자랑하기 links the public site, not https://localhost', link.startsWith(PUBLIC_TUNA + '#r='), link.slice(0, 70));
   });
-
-  await section('슝달 썰매', async () => {
-    await page.goto(APP);
-    await openGame(page, '슝달 썰매', `${APP}swoosh-otter/index.html`);
-    await swooshTitle(page);
-    check('opens from local files: title screen with ← play land', await page.locator('#title .hub-back').isVisible());
-    await page.click('#btn-play');
-    await page.locator('#hud').waitFor({ state: 'visible' });
-    await page.keyboard.down('ArrowRight');
-    await delay(400);
-    await page.keyboard.up('ArrowRight');
-    await page.waitForFunction(() => window.__swoosh.run?.rider.state === 'ride');
-    await backOnce(page);
-    await page.locator('#pause').waitFor({ state: 'visible' });
-    check('back once: the pause menu, with ← play land', await page.locator('#pause .hub-back').isVisible());
-    await backTwice(page);
-    check('back twice: the hub', await onHub(page));
-    await openGame(page, '슝달 썰매', `${APP}swoosh-otter/index.html`);
-    await swooshTitle(page);
-    check('the save is kept in localStorage', (await page.evaluate(() => JSON.parse(localStorage.getItem('swoosh-otter-save-v1') || 'null')))?.plays === 1);
-    check('no service worker', (await workers(page)).length === 0);
-  });
   await ctx.close();
 
   // If the bridge ever failed to load, the app copy still has no worker to register and the install section stays hidden.
@@ -233,8 +210,6 @@ try {
     await acornTitle(page);
     await page.goto(`${APP}tuna-land/index.html?nosave`);
     await tunaReady(page);
-    await page.goto(`${APP}swoosh-otter/index.html`);
-    await swooshTitle(page);
     await delay(1000);
     check('no page could register a service worker', (await workers(page)).length === 0);
     await ctx.close();

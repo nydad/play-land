@@ -15,7 +15,7 @@
 #     <summary>   ends the commit subject: "Deploy play land with 귀문타자 <version>: <summary>"
 #     It skips the APK checks and extracts origin/gh-pages (fetched first; a dry run uses it as it is) into a temp
 #     folder. The site is built from it: PLAY_LAND_APK_DIR=<live>/apk (the live APKs, so the install link and its
-#     size stay) and PLAY_LAND_KEEP=<live> (도토리 수비대, 참치랜드 and 슝달 썰매 stay exactly as live: folder,
+#     size stay) and PLAY_LAND_KEEP=<live> (도토리 수비대 and 참치랜드 stay exactly as live: folder,
 #     version and hub card; see hub/build.mjs). The copy leaves apk/ alone and refuses when anything under apk/ or a
 #     kept game's folder would change. It then polls ghost-slugger/ and sw.js for this build.
 #
@@ -95,7 +95,7 @@ KEPT=()
 if [ $WEB = 1 ]; then
   # 0. The live site: APKs and the other games come from it as they are.
   if [ $DRY = 1 ]; then echo '  dry run: no fetch, origin/gh-pages as it is'
-  else git -C "$ROOT" fetch origin gh-pages; fi
+  else git -C "$ROOT" fetch origin refs/heads/gh-pages:refs/remotes/origin/gh-pages; fi
   REV=$(git -C "$ROOT" rev-parse origin/gh-pages)
   mkdir -p "$LIVE"
   git -C "$ROOT" archive --format=tar "$REV" | tar -x -C "$LIVE"
@@ -178,7 +178,7 @@ echo "  site: $HEADER"
 # 2. A temporary gh-pages worktree (--web-only: the commit extracted above).
 if [ $WEB = 0 ]; then
   if [ $DRY = 1 ]; then echo '  dry run: no fetch, origin/gh-pages as it is'
-  else git -C "$ROOT" fetch origin gh-pages; fi
+  else git -C "$ROOT" fetch origin refs/heads/gh-pages:refs/remotes/origin/gh-pages; fi
 fi
 git -C "$ROOT" worktree add --detach "$GHP" "$REV"
 echo "  gh-pages: $(git -C "$GHP" log -1 --format='%h %s')"

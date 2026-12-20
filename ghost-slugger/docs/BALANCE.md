@@ -145,15 +145,15 @@ GATE 0의 DOJO 전부 줄은 인파 줄 수정 전에 잰 값이다(그 수정�
 | 방 예산                        | 3.6 + STAGE × 0.9 + 열 × 0.45(GATE 6 +0.8), 마지막 웨이브 ×1.15                                                                                                                   |
 | 상점 가격                      | STAGE당 +6%, GATE 2부터 ×1.25. 보물은 정가의 1.5배                                                                                                                                |
 | 휴식                           | HP 35%(GATE 3부터 회복량 ×0.7)                                                                                                                                                    |
-| 보스 격파 회복                 | 25% + HERBAL TONIC LV당 20%                                                                                                                                                       |
+| 보스 격파 회복                 | 1~5에서 25% + HERBAL TONIC LV당 20%                                                                                                                                                       |
 | DOJO 값(MERIT)                 | VITALITY 60/130/230, POWER 70/160/270, SPIRIT 60/140, REROLL 90/200, POCKET MONEY 60/130, INSIGHT 120/250, HERBAL TONIC 70/170, EXTRA LIFE 450. 전부 2,660. SCOUT 100/160/240     |
 | DOJO GATE                      | LV 1은 GATE 0, LV 2는 GATE 1, LV 3은 GATE 3, EXTRA LIFE는 GATE 2, SCOUT는 없음. GATE 0에서 살 수 있는 것은 LV 1 일곱 줄(530)과 SCOUT(500)                                         |
-| 2P COLOR                       | 500, 800, 1,100 … 2,600(하나 살 때마다 +300, 여덟 개 12,400). 강화가 아니다                                                                                                       |
+| COLOR                          | 500, 800, 1,100 … 2,600(하나 살 때마다 +300, 여덟 개 12,400). 강화가 아니다                                                                                                       |
 | MERIT                          | STAGE × 30 + 처치 ÷ 6 + BEST CREDIT ÷ 4,000, 클리어 +120, GATE당 +10%. 시드 2개 탐침(GATE 0, DOJO 없음): novice 446·522, average 410·512                                          |
 | BANK                           | HITS² × 4, 20,000에서 멈춘다. 71 HITS부터 HITS마다 +400은 SCORE에만(EXTEND 제외)                                                                                                  |
 | 부적 피해 배율(STAGE 1→6)      | 적 체력 배율의 제곱근: 1 · 1.16 · 1.34 · 1.52 · 1.64 · 1.84. 피해만, 재사용 시간과 %는 그대로                                                                                     |
 | LAST CAR                       | 열차 3칸(1,440), 굴러가는 속도 30(서 있는 적이 있을 때) · 84(없을 때). 기준 시간 = 굴러가는 거리 ÷ 30 × 0.45 + 적 값 × (0.6 + STAGE × 0.05) + 2.8초                               |
-| FEATS 숫자                     | GRAND SLAM 5, BIG FLY 20, WALL BALL 120, BACK AT YOU 50, MATADOR 25, 80 HITS, RANK S 5번(STAGE 4부터), BOUNTY HUNTER 5, 600K, GOLD TOAD 3, SWEEP 2(BATTING CAGE 한 번에), MILLION |
+| FEATS 숫자                     | GRAND SLAM 4, BIG FLY 20, WALL BALL 120, BACK AT YOU 50, MATADOR 25, 80 HITS, RANK S 5번(STAGE 4부터), BOUNTY HUNTER 5, 600K, GOLD TOAD 3, SWEEP 2(BATTING CAGE 한 번에), MILLION |
 
 ## 한계
 

@@ -1,5 +1,7 @@
 // A district is ONE World. Everything, including a thrown body or a lit fuse,
 // keeps its world co-ordinates while the camera rolls into the following pack.
+import { passage } from '../data/passages.js'
+import { enterPass, followPass, STREET_Y } from './passage.js'
 import { stepDrive } from './drive.js'
 import { spill } from './crew.js'
 import { dismount, updateMounts } from './haetae.js'
@@ -31,17 +33,24 @@ const ROOF = new Set([
 const AFFIX = Object.keys(AFFIXES)
 const isLive = (e) => !e.dead && !e.ally && !e.gone && e.def.ai !== 'courier'
 
-export function makeStreet(run) {
+export function makeStreet(run, flat = false) {
   const { stage, seed, gate } = run
   const st = STAGES[stage]
-  let x = 0
+  let x = 0,
+    y = STREET_Y,
+    trail = 0
   const blocks = ROUTES[stage].map((part, index) => {
     const { name, formation, plate, leader, beat, fixture, event } = part
     const mod = event === 'siege' || event === 'blackout' ? event : null
     const rng = new Rng((seed ^ (stage * 104729 + index * 1299709 + 3)) >>> 0)
     const opener = stage === 0 && index === 0
-    const at = x
-    x += event === 'siege' ? 287 : DIST[beat]
+    const at = x,
+      y0 = y,
+      travel = trail
+    const pass = flat ? null : passage(stage, index)
+    if (pass) y += pass.dir * pass.length
+    else x += event === 'siege' ? 287 : DIST[beat]
+    trail += x - at + Math.abs(y - y0)
     const waves = formation.split(' ').map((s, i, all) => {
       const close = i === all.length - 1
       const lanes = rng.shuffle([0, 2, 1, 3])
@@ -50,13 +59,16 @@ export function makeStreet(run) {
         if (opener && !i) return { type, side: 'R', slot: j }
         const rear = code !== code.toLowerCase()
         const lane = lanes[j % lanes.length]
-        const side = rear
+        let side = rear
           ? 'L'
           : j > 0 && ROOF.has(type) && rng.chance(beat === 'raid' ? 0.46 : 0.09)
             ? 'T'
             : j > 0 && type !== 'rider' && rng.chance(beat === 'raid' ? 0.32 : 0.12)
               ? 'B'
               : 'R'
+        // The vanguard walks against the flow of the stairs. The wings
+        // still flank from both sides or drop in from the rafters.
+        if (pass && !rear && type !== 'rider' && (j === 0 || (j === 2 && i % 2))) side = 'B'
         const delay =
           j * (beat === 'pursuit' ? 0.47 : beat === 'ride' ? 0.4 : 0.29) +
           (rear ? 0.22 : 0) +
@@ -90,11 +102,15 @@ export function makeStreet(run) {
       event,
       at,
       end: x,
+      y0,
+      y1: y,
+      travel,
+      pass,
       opener,
       waves,
       par: (leader ? 44 : 32) + stage * 3,
       cost: formation.replaceAll(' ', '').length,
-      gims: [fixture],
+      gims: [pass ? null : fixture],
       limit: opener ? 5 : beat === 'raid' || beat === 'hold' ? 7 : 6,
     }
   })
@@ -107,6 +123,10 @@ export function makeStreet(run) {
     plate: st.bossPlate,
     at: x,
     end: x,
+    y0: y,
+    y1: y,
+    travel: trail,
+    pass: null,
     beat: 'boss',
     seed: rng.s,
     rule: rng.pick(rulesFor(st.boss)),
@@ -122,6 +142,7 @@ export class StreetWorld extends World {
     this.blocks = blocks
     this.mounts = []
     this.belt = {
+      bends: true,
       startKills: run.kills,
       index: 0,
       gate: 0,
@@ -184,6 +205,7 @@ export class StreetWorld extends World {
     this.area = 0
     this.foe = null
     this.target = null
+    enterPass(this)
     startEvent(this)
     this.setupProps()
     b.started = this.time
@@ -223,6 +245,7 @@ export class StreetWorld extends World {
     const motion = r.beat === 'ride' || r.beat === 'pursuit'
     const progress = (this.wave + 1) / r.waves.length
     b.gate = Math.max(b.gate, r.at + (r.end - r.at) * progress * (motion ? 0.92 : 0.66))
+    if (r.pass) b.rise = Math.max(b.rise, r.pass.length * progress)
     if (r.event === 'siege') b.gate = r.at + 100 * progress
     waveEvent(this)
     this.run.streetProgress = b.index + this.wave / r.waves.length
@@ -231,6 +254,21 @@ export class StreetWorld extends World {
     const st = this.room
     if (q.lane != null) q.y = this.floor[0] + 6 + q.lane * 18 + this.rng.range(-2, 2)
     const e = super.spawn(q)
+    if (q.side === 'B' && st.pass) {
+      e.doorDir = -st.pass.dir
+      e.y = this.floor[st.pass.dir === 1 ? 1 : 0]
+      // March down a free column. Avoid a doorway directly on the
+      // slugger or the other half of a two-column vanguard.
+      const slots = [60, 123, 194, 260].map((x) => this.cam.x + x)
+      const space = (x) =>
+        Math.min(
+          Math.abs(x - this.player.x),
+          ...this.enemies.filter((o) => o !== e && !o.dead && o.door > 0).map((o) => Math.abs(x - o.x))
+        )
+      const free = slots.filter((x) => space(x) > 55)
+      e.x = free.length ? free[(q.lane || 0) % free.length] : slots.sort((a, b) => space(b) - space(a))[0]
+      e.dir = Math.sign(this.player.x - e.x) || e.dir
+    }
     if (!e.def.boss) {
       e.speed *= st.beat === 'pursuit' ? 1.24 : 1.14
       e.cd *= 0.64
@@ -266,6 +304,7 @@ export class StreetWorld extends World {
     // enemies, attacks and pickups keep their absolute positions.
     if (this.room.event === 'train' && !p.dying) scroll = Math.max(scroll, Math.min(dt * 26, b.gate - c.x))
     c.x += scroll
+    if (this.room.pass) followPass(this, dt)
     this.left = c.x + LEFT
     this.right = c.x + VW - LEFT
     p.x = clamp(p.x, this.left, this.right)
@@ -298,12 +337,20 @@ export class StreetWorld extends World {
     b.cleared++
     b.open = true
     b.gate = this.room.end
+    if (this.room.pass) b.rise = this.room.pass.length
     if (this.b.has.has('bento') && b.index % 2 === 1) this.heal(6)
     for (const k of this.pickups) k.magnet = true
     if (b.loot) this.fieldDrop(this.player.x + 38, this.player.y)
     if (!carry) this.endCombo()
     this.phase = 'go'
     this.phaseT = 0
+  }
+  atExit() {
+    const r = this.room,
+      c = this.cam
+    if (c.x < r.end - 0.5 || Math.abs(c.y - r.y1) > 0.5) return false
+    c.x = r.end
+    return true
   }
   director(dt) {
     const p = this.player,
@@ -314,10 +361,7 @@ export class StreetWorld extends World {
     if (this.phase === 'go') {
       // A new pack runs in as the road comes into view; no edge trigger,
       // walk script, camera reset, pause, score tally or screen cut.
-      if (this.cam.x >= r.end - 0.5) {
-        this.cam.x = r.end
-        this.enterBlock(b.index + 1)
-      }
+      if (this.atExit()) this.enterBlock(b.index + 1)
       return
     }
     let live = this.enemies.filter(isLive)
@@ -351,7 +395,7 @@ export class StreetWorld extends World {
       !live.some((e) => e.bounty)
     ) {
       b.gate = r.end
-      if (this.cam.x >= r.end - 0.5) {
+      if (this.atExit()) {
         this.finishBlock(true)
         this.enterBlock(b.index + 1)
       }

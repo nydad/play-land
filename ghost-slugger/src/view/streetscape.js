@@ -1,3 +1,4 @@
+import { drawTurn } from './passage.js'
 // Two independent strips run for the entire length of the district. A
 // horizon join or change in floor material has an absolute coordinate.
 // Even the boss vista rolls in from the right without moving an actor.
@@ -42,11 +43,13 @@ function layout(w) {
     floors = []
   const at = (x) => Math.round(x * ZOOM * PARALLAX)
   const end = at(w.blocks.at(-1).at)
-  const spans = w.blocks.map((b) => ({
-    ...district(w.stage, b.index, b.kind === 'boss'),
-    at: b.at,
-    base: b.plate,
-  }))
+  const spans = w.blocks
+    .filter((b) => !b.pass)
+    .map((b) => ({
+      ...district(w.stage, b.index, b.kind === 'boss'),
+      at: b.at,
+      base: b.plate,
+    }))
   for (let i = 0; i < spans.length; i++) {
     const a = spans[i]
     if (i === 0 || a.ground !== spans[i - 1].ground)
@@ -294,6 +297,9 @@ function ambience(w, d) {
   }
 }
 export function drawStreet(w) {
+  drawTurn(w, sideStreet)
+}
+function sideStreet(w) {
   const d = Math.round(w.cam.x * ZOOM)
   const far = Math.round(w.cam.x * ZOOM * PARALLAX)
   const { panels, floors } = layout(w)

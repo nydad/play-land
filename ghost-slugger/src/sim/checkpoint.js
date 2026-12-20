@@ -3,7 +3,7 @@
 // Run and its derived build are stored separately by save.js. Construction
 // restores player methods, class prototypes, the level and both RNGs.
 import { ENEMIES } from '../data/enemies.js'
-import { StreetWorld } from './street.js'
+import { StreetWorld, makeStreet } from './street.js'
 
 const OMIT = new Set(['run', 'b', 'blocks', 'room', 'sounds', 'rng', 'fxr', 'tipBox'])
 export function captureStreet(w) {
@@ -77,6 +77,9 @@ export function restoreStreet(run, snapshot) {
   }
   w.rng.s = snapshot.rng
   w.fxr.s = snapshot.fxr
+  // Pre-turn saves use X for the whole district. Keep its objects and
+  // gate at their original coordinates until the next district loads.
+  if (!w.belt.bends) w.blocks = makeStreet(run, true)
   w.room = w.blocks[w.belt.index]
   if (!w.room || !w.player || !w.enemies.every((e) => e.def)) throw Error('Unknown street')
   return w

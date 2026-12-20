@@ -52,6 +52,14 @@ for (const gate of gates) {
           if (w.belt) {
             if (p.x < w.left - 0.01 || p.x > w.right + 0.01) fail('outside camera', w)
             if (w.cam.x > w.belt.gate + 0.01 || w.cam.x < 0) fail('invalid scroll', w)
+            const rise = (w.cam.y - w.room.y0) * (w.room.pass?.dir || 1)
+            if (
+              rise < -0.01 ||
+              rise > w.belt.rise + 0.01 ||
+              Math.abs(w.floor[0] - w.cam.y - 104) > 0.01 ||
+              Math.abs(w.floor[1] - w.cam.y - 172) > 0.01
+            )
+              fail('invalid landing', w)
             if (w.tokens.melee < 0 || w.tokens.ranged < 0) fail('negative token count', w)
             if (w.trans) fail('scene cut', w)
             for (const a of [...w.shots, ...w.items, ...w.pickups, ...w.props, ...w.mounts])

@@ -5,16 +5,16 @@
 const sheet = (k, row) => [0, 1, 2, 3].map((i) => k + ':' + (row * 4 + i))
 export const ENEMIES = {
   talgwi: {
-    name: '탈귀',
-    en: 'MASK',
+    name: '양반탈',
+    en: 'YANGBAN',
     ai: 'brawler',
     hp: 42,
     speed: 54,
     w: 10,
     h: 60,
     pts: 100,
-    sprite: sheet('foes', 0),
-    hit: sheet('hitposes', 0),
+    sprite: sheet('byeolsin', 0),
+    hit: sheet('byeolsin_hit', 0),
     atk: { range: 30, depth: 9, tell: 0.44, active: 0.09, rec: 0.5, dmg: 7, kb: 70, hits: 2, gap: 0.2 },
   },
   jeoseung: {
@@ -64,8 +64,8 @@ export const ENEMIES = {
     w: 9,
     h: 58,
     pts: 170,
-    sprite: sheet('foes', 3),
-    hit: sheet('hitposes', 3),
+    sprite: sheet('byeolsin', 2),
+    hit: sheet('byeolsin_hit', 2),
     atk: { range: 110, depth: 9, tell: 0.4, active: 0.3, rec: 0.55, dmg: 9, kb: 90, dash: 270 },
     shot: { kind: 'kunai', tell: 0.5, speed: 175, dmg: 6, near: 130, far: 210 },
   },
@@ -84,7 +84,7 @@ export const ENEMIES = {
     atk: { range: 36, depth: 9, tell: 0.38, active: 0.08, rec: 0.55, dmg: 5, kb: 60, hits: 3, gap: 0.13 },
   },
   blossom: {
-    name: '꽃비 자객',
+    name: '꽃부채 귀신',
     en: 'BLOSSOM',
     ai: 'fan',
     hp: 44,
@@ -93,8 +93,8 @@ export const ENEMIES = {
     h: 62,
     pts: 200,
     carry: 'cracker',
-    sprite: sheet('visitors', 1),
-    hit: sheet('reactions', 1),
+    sprite: sheet('gut', 3),
+    hit: sheet('gut_hit', 3),
     shot: { kind: 'petal', tell: 0.82, speed: 122, dmg: 7, near: 100, far: 180, spread: 3 },
   },
   guard: {
@@ -268,6 +268,8 @@ export const ENEMIES = {
 Object.assign(ENEMIES, {
   twin: {
     ...ENEMIES.talgwi,
+    sprite: sheet('foes', 0),
+    hit: sheet('hitposes', 0),
     name: '쌍둥이탈',
     en: 'TWIN MASK',
     hue: 150,
@@ -277,6 +279,8 @@ Object.assign(ENEMIES, {
   },
   twinlet: {
     ...ENEMIES.talgwi,
+    sprite: sheet('foes', 0),
+    hit: sheet('hitposes', 0),
     name: '쌍둥이탈',
     en: 'TWIN MASK',
     hue: 150,
@@ -372,7 +376,9 @@ Object.assign(ENEMIES, {
   },
   shadefox: {
     ...ENEMIES.yeou,
-    name: '그림자 구미호',
+    name: '그림자 여우',
+    sprite: sheet('foes', 3),
+    hit: sheet('hitposes', 3),
     en: 'SHADE FOX',
     hue: 250,
     hp: 44,
@@ -580,13 +586,15 @@ Object.assign(ENEMIES, {
     dmg: 8,
     kb: 138,
   }),
-  geomgwi: local(3, '산성 검귀', 'SENTRY', 'sentry', 48, 62, 10, 65, 210, {
-    range: 58,
-    depth: 9,
-    tell: 0.64,
-    rec: 0.78,
-    dmg: 9,
-    kb: 87,
+  geomgwi: specialist('gut', 0, '산성 검귀', 'SENTRY', 'sentry', 48, 62, 10, 65, 210, {
+    atk: {
+      range: 58,
+      depth: 9,
+      tell: 0.64,
+      rec: 0.78,
+      dmg: 9,
+      kb: 87,
+    },
   }),
   goldbag: specialist('nightwatch', 0, '외눈깨비', 'COIN RUNNER', 'courier', 44, 95, 10, 51, 1100, {}),
   mulgwi: specialist('nightwatch', 1, '물귀신', 'UNDERTOW', 'diver', 70, 74, 13, 59, 360, {
@@ -599,13 +607,13 @@ Object.assign(ENEMIES, {
     heavy: true,
     atk: { range: 44, depth: 13, tell: 0.72, rec: 1.07, dmg: 7, kb: 195 },
   }),
-  chang: specialist('vanguard', 0, '청창귀', 'PIKE', 'pike', 62, 54, 11, 63, 210, {
+  chang: specialist('byeolsin', 1, '청창 포졸', 'PIKE', 'pike', 62, 54, 11, 63, 210, {
     atk: { range: 72, depth: 8, tell: 0.53, active: 0.16, rec: 0.67, dmg: 11, kb: 140 },
   }),
-  gungsu: specialist('vanguard', 1, '저승 궁수', 'ARCHER', 'archer', 44, 57, 9, 63, 240, {
+  gungsu: specialist('byeolsin', 3, '저승 궁수', 'ARCHER', 'archer', 44, 57, 9, 63, 240, {
     shot: { kind: 'arrow', tell: 0.78, speed: 255, dmg: 9, near: 125, far: 235 },
   }),
-  soribuk: specialist('vanguard', 2, '붉은 북귀', 'WAR DRUM', 'drummer', 110, 43, 15, 70, 360, {
+  soribuk: specialist('gut', 2, '고깔 북귀', 'WAR DRUM', 'drummer', 110, 43, 15, 70, 360, {
     heavy: true,
     atk: { range: 64, depth: 22, tell: 0.94, active: 0.12, rec: 0.9, dmg: 11, kb: 180 },
   }),
@@ -618,7 +626,7 @@ Object.assign(ENEMIES, {
     atk: { range: 42, depth: 12, tell: 0.73, active: 0.16, rec: 0.83, dmg: 14, kb: 186, down: true },
     lunge: { dist: 270, speed: 355, dmg: 14, kb: 196, tell: 0.73, down: true, lane: true, bowl: true },
   }),
-  ssanggeom: specialist('legion', 1, '쌍검 나찰', 'TWIN BLADE', 'duelist', 76, 80, 11, 66, 310, {
+  ssanggeom: specialist('gut', 1, '검무 귀신', 'TWIN BLADE', 'duelist', 76, 80, 11, 66, 310, {
     atk: { range: 51, depth: 11, tell: 0.46, active: 0.15, rec: 0.65, dmg: 8, kb: 70 },
   }),
   mudang: specialist('legion', 2, '청등 무당', 'SHAMAN', 'shaman', 65, 53, 11, 70, 380, {

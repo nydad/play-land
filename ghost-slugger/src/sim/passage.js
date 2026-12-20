@@ -1,0 +1,63 @@
+import { clamp, VH, H } from '../core/util.js'
+
+export const STREET_Y = H - VH
+export const streetFloor = (y) => [y + 104, y + 172]
+
+// Distance to the back edge of this view along the entire itinerary.
+// A turn to go down after climbing still contributes positive distance.
+export function distance(w) {
+  const r = w.room
+  return r.travel + (r.pass ? (w.cam.y - r.y0) * r.pass.dir : w.cam.x - r.at)
+}
+
+export function enterPass(w) {
+  const { room: r, belt: b, player: p, cam: c } = w
+  // Normal entry is already aligned. An entrance selected directly from
+  // the lab also needs to place the slugger on its landing.
+  if (c.y !== r.y0) {
+    p.y += r.y0 - c.y
+    c.y = r.y0
+  }
+  w.floor = streetFloor(c.y)
+  b.rise = 0
+  const q = r.pass
+  if (q && r.index === q.first) {
+    w.sfx('chime')
+    b.receipt = { text: (q.dir < 0 ? '↑  ' : '↓  ') + q.title, color: '#ffdf73', t: w.time }
+  }
+}
+
+// When crossing a landing, a pair of pursuers can cross it with you.
+// Keep literal world space for pickups, corpses, airborne targets, and
+// hits in progress. Only the walkable window advances, never the player.
+export function followPass(w, dt) {
+  const { room: r, belt: b, player: p, cam: c } = w
+  const q = r.pass
+  const dir = q.dir
+  const advance = (c.y - r.y0) * dir
+  const remaining = b.rise - advance
+  if (remaining <= 0 || p.hp <= 0 || p.dying) return
+  const free = w.phase === 'go'
+  const forward = p.inp.y * dir > 0
+  const gap = dir * (p.y - c.y - 138)
+  const walking = forward && (p.st === 'walk' || p.st === 'dodge' || p.st === 'jump')
+  // A light pull under a moving fight. To cross the actual exit, the
+  // player has to climb or descend. No auto-navigation through a door.
+  const lead = walking ? (free ? -4 : 3) : 12
+  const space = Math.max(0, 29 + gap)
+  const catchup = Math.min(132 * dt, Math.max(0, gap - lead) * 8 * dt)
+  const drift = !free && gap > -21 ? Math.min(5.8, (gap + 21) * 0.54) * dt : 0
+  const moving = q.kind === 'lift' || q.kind === 'train'
+  const belt = moving && (!free || q.kind === 'lift') ? (q.kind === 'lift' ? 22 : 13) * dt : 0
+  const delta = Math.min(remaining, Math.max(belt, Math.min(space, Math.max(catchup, drift))))
+  if (delta <= 0) return
+  c.y += delta * dir
+  w.floor[0] = c.y + 104
+  w.floor[1] = c.y + 172
+  p.y = clamp(p.y, ...w.floor)
+  const leftBehind = (a, margin) => a.y < w.floor[0] - margin || a.y > w.floor[1] + margin
+  for (const k of w.pickups) if (leftBehind(k, 1)) k.magnet = true
+  w.props = w.props.filter((k) => !leftBehind(k, 32) || k.fly)
+  w.items = w.items.filter((k) => !leftBehind(k, 13) || k.fly || k.lit != null)
+  for (const a of w.mounts) if (leftBehind(a, 22)) a.exit = true
+}

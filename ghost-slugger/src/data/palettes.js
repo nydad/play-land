@@ -230,6 +230,7 @@ const KIT = {
 }
 // what dye() may touch on a sprite frame (by key) or a picture (by name, w its width)
 export function dyeArea(name, w) {
+  if (name.startsWith('climb:')) return { head: [0, 0, w, 24], stay: [] }
   if (HEADS[name]) return { head: HEADS[name], stay: STAY[name] || [] }
   const kit = KIT[name.replace(/_hud$/, '')]
   if (kit) return { kit: kit.map((poly) => poly.map(([x, y]) => [(x * w) / 96, (y * w) / 96])) }

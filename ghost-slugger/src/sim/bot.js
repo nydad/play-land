@@ -307,7 +307,8 @@ export class Bot {
     } else if (this.plan?.kind === 'air' && AIR.includes(p.st)) {
       this.airStep(w, p, out)
     } else if (w.phase === 'go') {
-      out.x = 1
+      if (w.room.pass) out.y = w.room.pass.dir
+      else out.x = 1
       this.plan = this.chg = null
     } else if (w.cage && free && !out.a) {
       this.cageStance(w, p, out)

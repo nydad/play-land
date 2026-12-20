@@ -8,6 +8,7 @@ import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
 import { driveActor, focusRings, chargeStrip } from './drive.js'
 import { drawDevice } from './devices.js'
+import { drawPassSign } from './passage.js'
 import { drawStreet } from './streetscape.js'
 import { drawPickup, floorGear } from './pickups.js'
 import { hudBoxes, showMod } from './hud.js'
@@ -156,6 +157,7 @@ export function drawWorld(w, o = {}) {
 
 // GO and a fat arrow on the right while the way on is open.
 function drawGo(w) {
+  if (w.room.pass) return drawPassSign(w)
   // LAST CAR shows it for a moment when the train starts to roll (sim/mods.js)
   const roll = w.strip?.cue > 0
   if (!roll && (w.phase !== 'go' || w.trans || w.phaseT < 0.4)) return
@@ -386,6 +388,8 @@ function playerKey(p) {
   if (p.ride) return rideKey(p)
   if (typeof p.frame !== 'string') return p.sheet + ':' + p.frame
   const frame = +p.frame.slice(1)
+  if (p.frame[0] === 'R') return 'rally:' + ((p.sheet === 'hero' ? 0 : 8) + frame)
+  if (p.frame[0] === 'Y') return 'climb:' + frame
   if (p.frame[0] === 'T') return 'throws:' + (p.throwBase + frame)
   const id = p.sheet === 'hero' ? 'danbi' : 'taejin'
   return id + (p.frame[0] === 'K' ? '_tech:' : '_brawl:') + frame
@@ -1443,7 +1447,7 @@ function drawRush(w, h) {
     const x = h.x - h.dir * (10 + i * 26)
     const y = h.y + ((i * 7) % 5) - 2
     // running figures, pale and lit through: the same ghosts you fight, late for the train
-    const key = ['foes:1', 'foes:0', 'foes:5', 'foes:4'][(i + step) % 4]
+    const key = ['byeolsin:1', 'byeolsin:0', 'foes:5', 'foes:4'][(i + step) % 4]
     g.spr(key, x, y, { flip: h.dir < 0, alpha: 0.75 - i * 0.07, flash: 0.7, flashColor: '#bfefff' })
   }
   for (let i = 0; i < 4; i++) g.rect(h.x - h.dir * r() * 160, h.y - 10 - r() * 50, 6, 1, '#dff8ff')

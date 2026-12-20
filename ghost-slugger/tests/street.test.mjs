@@ -99,11 +99,17 @@ test('all six streets are contiguous, densely staffed and end with one playable 
   for (let stage = 0; stage < 6; stage++) {
     const w = street(stage)
     let end = 0,
+      bottom = 90,
+      travel = 0,
       amount = 0
     const seen = new Set()
     assert.deepEqual(w.blocks, makeStreet(w.run))
     for (const b of w.blocks) {
       assert.equal(b.at, end)
+      assert.equal(b.y0, bottom)
+      assert.equal(b.travel, travel)
+      travel += b.end - b.at + Math.abs(b.y1 - b.y0)
+      bottom = b.y1
       end = b.end
       if (b.kind === 'boss') {
         assert.equal(b.index, w.blocks.length - 1)
@@ -125,11 +131,87 @@ test('all six streets are contiguous, densely staffed and end with one playable 
       }
       amount += cast.length
     }
-    assert.ok(end > VW * 27 && amount > 240)
+    assert.ok(travel > VW * 27 && end > VW * 23 && amount > 240)
   }
   assert.equal(totals, 96)
   for (const type of Object.values(CAST)) assert.ok(roster.has(type), type)
   assert.ok(roster.size >= 32)
+})
+
+test('every staircase needs depth input to leave, with seamless landings and a real second axis', () => {
+  let bends = 0,
+    blocks = 0
+  const signs = new Set()
+  for (let stage = 0; stage < 6; stage++) {
+    const list = street(stage).blocks
+    assert.ok(list.some((r) => r.pass))
+    for (const room of list) {
+      const pass = room.pass
+      if (!pass) continue
+      if (pass.first === room.index) bends++
+      blocks++
+      signs.add(pass.dir)
+      const w = at(stage, room.index)
+      w.queue = []
+      w.enemies = []
+      w.wave = w.room.waves.length - 1
+      w.finishBlock()
+      assert.equal(w.atExit(), false)
+      const origin = w.cam.x
+      const move = (x, y) => ({ ...blankFrame(), x, y })
+      if (pass.kind !== 'lift') {
+        for (let k = 0; k < 42; k++) w.step(move(1, -pass.dir))
+        assert.equal(w.room.index, room.index)
+        assert.equal(w.cam.y, room.y0)
+      }
+      until(
+        w,
+        () => Math.abs(w.cam.y - room.y0) > 55,
+        230,
+        () => move(0, pass.dir)
+      )
+      assert.equal(w.cam.x, origin)
+      const saved = JSON.parse(JSON.stringify({ snapshot: captureStreet(w), run: w.run }))
+      const copy = restoreStreet(Run.fromJSON(saved.run), saved.snapshot)
+      for (let k = 0; k < 840 && w.room.index === room.index; k++) {
+        const input = move(0, pass.dir)
+        w.step(input)
+        copy.step({ ...input })
+        assert.deepEqual(copy.floor, w.floor)
+        assert.equal(copy.cam.y, w.cam.y)
+        assert.equal(copy.player.y, w.player.y)
+        assert.equal(copy.belt.index, w.belt.index)
+        assert.ok(!w.trans)
+      }
+      assert.equal(w.room.index, room.index + 1, room.name)
+      assert.ok(Math.abs(w.cam.y - room.y1) < 2)
+      assert.ok(Math.abs(w.player.y - w.cam.y - 138) <= 34.01)
+    }
+  }
+  assert.equal(bends, 11)
+  assert.equal(blocks, 28)
+  assert.deepEqual([...signs].sort(), [-1, 1])
+})
+
+test('a pre-stair street keeps its original world coordinates on disk', () => {
+  const w = street(2)
+  w.blocks = makeStreet(w.run, true)
+  const i = 8
+  w.cam.x = w.blocks[i].at
+  w.player.x = w.cam.x + 94
+  w.enterBlock(i)
+  delete w.belt.bends
+  delete w.belt.rise
+  const save = JSON.parse(JSON.stringify({ snapshot: captureStreet(w), run: w.run }))
+  const copy = restoreStreet(Run.fromJSON(save.run), save.snapshot)
+  assert.equal(copy.room.at, w.room.at)
+  assert.equal(copy.player.x, w.player.x)
+  assert.equal(
+    copy.blocks.some((r) => r.pass),
+    false
+  )
+  for (let k = 0; k < 60; k++) copy.step(blankFrame())
+  assert.equal(copy.cam.y, 90)
 })
 
 test('runway on the teaching pack, no score/menu cuts for the first hundred kills', () => {
@@ -198,6 +280,7 @@ test('no skipping a lieutenant or a surviving enemy at the boss gate', () => {
     w.wave = w.room.waves.length - 1
     const e = foe(w, 'guard')
     w.cam.x = w.room.end
+    w.cam.y = w.room.y1
     const current = w.room
     w.director(DT)
     assert.equal(w.room, current)
@@ -408,7 +491,8 @@ for (const [stage, move] of ['ram', 'battery', 'warrant', 'moon', 'magnet', 'hun
               }
               break
             case 'hunt':
-              if (m.step < 4 && m.line && Math.abs(p.y - m.line.y) < 31) f.y = m.line.y <= 226 ? 1 : -1
+              if (m.step < 4 && m.line && Math.abs(p.y - m.line.y) < 31)
+                f.y = m.line.y <= w.cam.y + 136 ? 1 : -1
               if (!dodged && m.mark?.t > 0.84) {
                 dodged = true
                 f.c = f.pc = true

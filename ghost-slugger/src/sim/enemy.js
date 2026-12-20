@@ -211,7 +211,7 @@ export function updateEnemy(w, e, dt) {
         // the back door: a few steps toward the camera out of the back of the floor
         e.door -= dt
         e.vx = 0
-        e.vy = e.speed * 0.7
+        e.vy = e.speed * 0.7 * (e.doorDir || 1)
         tx = e.x
         if (e.door > 0) tx = NaN
       }
@@ -1046,7 +1046,12 @@ function actStart(w, e) {
   if (k === 'shot' && e.def.shot.kind === 'lob') {
     lob(w, e, p)
     if (e.type === 'dokbi')
-      lob(w, e, { x: p.x + (e.x > p.x ? -52 : 52), y: p.y + (p.y > 223 ? -17 : 17) }, 1.17)
+      lob(
+        w,
+        e,
+        { x: p.x + (e.x > p.x ? -52 : 52), y: p.y + (p.y > (w.floor[0] + w.floor[1]) / 2 ? -17 : 17) },
+        1.17
+      )
     e.act = 0.15
   } else if (k === 'shot') {
     const sh = e.def.shot

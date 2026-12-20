@@ -1,3 +1,4 @@
+import { distance } from '../sim/passage.js'
 // In-fight HUD: arcade top bar (player block), the enemy slot under it, combo counter, banners.
 import { lagOf } from './health.js'
 import * as g from '../core/gfx.js'
@@ -704,12 +705,13 @@ function drawRoadMeter(w) {
     n = 126
   g.rect(x - 1, y - 1, n + 2, 6, INK)
   g.rect(x, y, n, 4, '#332449')
-  const f = w.arena ? 1 : w.cam.x / w.blocks.at(-1).at
+  const end = w.blocks.at(-1).travel
+  const f = w.arena ? 1 : distance(w) / end
   g.rect(x, y, Math.round(n * f), 4, CYAN)
   g.rect(x, y, Math.round(n * f), 1, '#c8ffff')
   for (const r of w.blocks)
     if (r.leader) {
-      const dx = x + Math.round((n * r.at) / w.blocks.at(-1).at)
+      const dx = x + Math.round((n * r.travel) / end)
       g.rect(dx, y - 1, 2, 6, b.index > r.index ? CREAM : GOLD)
     }
   g.rect(x + n - 3, y - 1, 4, 6, RED)

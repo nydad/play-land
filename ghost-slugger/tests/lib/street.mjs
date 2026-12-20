@@ -1,6 +1,7 @@
 // Deterministic full campaign. Count real 60 Hz frames (including hit-stop),
 // never count a menu, a loading screen, a continue countdown or a reading pause.
 import { Run } from '../../src/sim/run.js'
+import { distance } from '../../src/sim/passage.js'
 import { StreetWorld } from '../../src/sim/street.js'
 import { lockedIds } from '../../src/data/feats.js'
 import { Bot } from '../../src/sim/bot.js'
@@ -72,8 +73,8 @@ export function playStreet(o = {}) {
       if (w.boss?.st === 'stagger' && !held) openings++
       held = w.boss?.st === 'stagger'
       if (w.trans) throw Error('Street cut')
-      if (w.cam.x < road - 0.01) throw Error('Camera reversed')
-      road = w.cam.x
+      if (distance(w) < road - 0.01) throw Error('Camera reversed')
+      road = distance(w)
       if (w.phase === 'go') walk++
       if (w.phase === 'fight' && !w.arena) {
         let live = 0
@@ -92,7 +93,7 @@ export function playStreet(o = {}) {
         w.respawn()
         if (credit) p.sp = run.sp
       }
-      if (!Number.isFinite(p.x + p.y + p.z + p.hp + p.sp + run.score + w.cam.x))
+      if (!Number.isFinite(p.x + p.y + p.z + p.hp + p.sp + run.score + w.cam.x + w.cam.y + road))
         throw Error('nonfinite player')
     }
     finish()

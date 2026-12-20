@@ -208,6 +208,68 @@ const regions = (img, x0, y0, x1, y1, cut = 60) => {
 // Rows are measured separately because the end poses need more room than a guard stance.
 const grid = (ys, xs) => [ys.slice(0, -1), ys.slice(1), xs.map((row) => [0, ...row])]
 const cells = {
+  rally: grid(
+    [0, 313, 627, 941, 1254],
+    Array.from({ length: 4 }, () => [314, 627, 941])
+  ),
+  gut: grid(
+    [0, 314, 624, 941, 1254],
+    [
+      [314, 627, 941],
+      [314, 627, 941],
+      [314, 627, 941],
+      [314, 610, 935],
+    ]
+  ),
+  gut_hit: grid(
+    [0, 314, 627, 941, 1254],
+    [
+      [314, 627, 941],
+      [314, 627, 941],
+      [314, 625, 941],
+      [314, 619, 941],
+    ]
+  ),
+  climb: grid(
+    [0, 314, 627, 941, 1254],
+    Array.from({ length: 4 }, () => [314, 627, 941])
+  ),
+  byeolsin: grid(
+    [0, 314, 627, 941, 1254],
+    [
+      [314, 627, 941],
+      [314, 627, 920],
+      [314, 627, 941],
+      [314, 627, 929],
+    ]
+  ),
+  byeolsin_hit: grid(
+    [0, 314, 627, 938, 1254],
+    [
+      [314, 627, 938],
+      [314, 614, 931],
+      [314, 604, 928],
+      [314, 605, 910],
+    ]
+  ),
+  nongak: grid(
+    [0, 314, 627, 941, 1254],
+    [
+      [314, 627, 941],
+      [314, 627, 941],
+      [314, 627, 941],
+      [314, 627, 941],
+    ]
+  ),
+  nongak_hit: grid(
+    [0, 314, 627, 941, 1254],
+    [
+      [314, 627, 937],
+      [314, 627, 940],
+      [314, 627, 933],
+      [314, 627, 930],
+    ]
+  ),
   hawkers: grid(
     [0, 310, 634, 933, 1254],
     [
@@ -629,6 +691,14 @@ const sheetEdits = {
 // Target height in world units for each row's first (idle) frame (baked at DENS px per unit). Rows of a pose sheet
 // borrow the scale of the matching row in the stance sheet so sizes always agree.
 const sheets = [
+  { name: 'rally', rows: [55, 61, 56, 62] },
+  { name: 'gut', rows: [76, 71, 75, 71] },
+  { name: 'gut_hit', rows: [71, 67, 69, 68] },
+  { name: 'climb', rows: [76, 76, 78, 78] },
+  { name: 'byeolsin', rows: [69, 75, 69, 74] },
+  { name: 'byeolsin_hit', rows: [66, 70, 65, 70] },
+  { name: 'nongak', rows: [56, 65, 74, 54] },
+  { name: 'nongak_hit', rows: [53, 62, 68, 51] },
   { name: 'hero', rows: [76, 'r0', 'r0', 'r0'] },
   { name: 'jin', rows: [78, 'r0', 'r0', 'r0'] },
   {
@@ -746,6 +816,21 @@ for (const sheet of sheets) {
       if (!figs[j]) continue
       const { box: b, part } = figs[j]
       const small = pixelate(await resize(part, Math.round(b.w * scale), Math.round(b.h * scale)))
+      // Climbing cycles on the source hold the bat on the same shoulder.
+      // Alternate legs on the second half of the stride, keeping the
+      // jacket, throwing arm, bat and hair steady above the hips.
+      if (sheet.name === 'climb' && j >= 2) {
+        const cx = Math.round(small.w * [0.46, 0.56, 0.455, 0.55][r])
+        for (let v = Math.round(small.h * 0.62); v < small.h; v++) {
+          const row = Buffer.alloc(small.w * 4)
+          for (let u = 0; u < small.w; u++) {
+            const from = 2 * cx - u
+            if (from >= 0 && from < small.w)
+              small.d.copy(row, u * 4, (v * small.w + from) * 4, (v * small.w + from + 1) * 4)
+          }
+          row.copy(small.d, v * small.w * 4)
+        }
+      }
       // Pivot x: the torso, the median solid x of the rows at 35-62% of the height, so the body
       // holds still while feet stride and bats swing around it (a feet pivot made walks jump 15-20
       // units and put the dive on the bat tip). The tiger row (fit by width) keeps its feet.
@@ -831,6 +916,7 @@ for (const sheet of sheets) {
 // its actual canvas size, then anchor to the ground so the shadow always
 // meets the bottom of the dish. Slots in the two sheets are independent.
 for (const [sheet, key, sizes] of [
+  ['talismans', 'folk', [76, 36, 48, 48, 38, 40, 48, 38, 43, 50, 30, 28, 175, 175, 92, 36]],
   ['setpieces', 'device', [81, 81, 36, 28, 68, 68, 53, 92, 50, 53, 69, 34, 68, 68, 26, 52]],
   ['night_market', 'meal', [30, 39, 30, 34, 34, 41, 35, 42, 33, 39, 33, 41, 34, 47, 33, 33]],
   ['slugger_loot', 'loot', [21, 24, 27, 30, 17, 25, 33, 32, 33, 33, 32, 33, 34, 28, 32, 36]],
@@ -1286,6 +1372,7 @@ async function plate(name) {
 }
 for (const n of wanted) await plate(n)
 await import('./streets.mjs')
+await import('./steps.mjs')
 
 // ---------- portraits ----------
 // One finish for all eight faces: the slugger and boss sheet (3x2) and the wards (3x1, flopped so

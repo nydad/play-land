@@ -1,5 +1,22 @@
 # 고스트 슬러거 원화 기록
 
+## v5에 추가한 그림
+
+고스트 슬러거의 기존 단비와 태진, 서울의 야시장과 민속 설화를 기준으로 원화를 만들었다. 이미지 생성 도구로 제작한 그림에는 게임 해상도에 맞춰 팔레트, 실루엣과 기준점을 조정했다. 크레딧에 `GENERATED ART · PIXEL EDIT` 표기를 유지했다.
+
+| 구분 | `assets/` 원화와 제작 스크립트 |
+| --- | --- |
+| 타이틀과 엔딩 | `poster.png`, `taejin_finish.png`, `scripts/keyart.mjs`. 여섯 글자 로고와 야구공은 `scripts/logo.mjs`에서 조판한다. |
+| 주인공 | `danbi_brawl`, `danbi_tech`, `taejin_brawl`, `taejin_tech`. 캐릭터마다 기본 공격·회피와 새 연결기 32자세를 추가했다. |
+| 거리의 적 | `hawkers`, `legion`, `locals`, `nightwatch`, `vanguard`와 각각의 `_hit` 시트, 탈것 `haetae`. |
+| 보스 | `lords`와 `wardens`의 `_plays`는 고유 공격, `_fall`은 뜨고 넘어지고 누웠다가 일어나는 자세를 담았다. |
+| 거리 | `avenue_1`부터 `avenue_6`, `floors_a`, `floors_b`, `street_props`, `setpieces`. `scripts/streets.mjs`가 스크롤용 장면을 만든다. |
+| 음식과 물건 | `night_market`, `slugger_loot`. 스테이지별로 나오는 음식은 `src/data/food.js`에서 정한다. |
+
+`scripts/art.mjs`가 읽는 원본은 PNG다. 전투 스프라이트 변경 시 `node scripts/art.mjs --sprites`를 돌리고 발 위치, 배트의 타점, 보스가 넘어지는 방향과 뒤쪽 줄에서의 HUD 간격을 본다. `assets/gen/`도 함께 커밋한다.
+
+## 초기 제작 기록
+
 내장 이미지 생성 도구로 만든 원본 PNG이다. hero는 poster를, jin은 hero를 디자인 자료로 썼다. 배경과 타이틀은 불투명 원화이며 나머지 스프라이트 시트는 투명 원화이다. 게임은 원본을 프레임별로 읽는다.
 
 원화를 게임 그림으로 굽는 과정은 `scripts/art.mjs`에 있다. 스테이지 배경과 화면용 정지 그림은 `src/data/stages.js`의 STAGES, SCREEN_PLATES와 이벤트 배경에 들어 있는 것만 굽고, 2x2 시트도 쓰는 칸만 굽는다. 굽는 단계에서 고친 것도 거기 있다. 구미호, 두억시니 방망이, 장승 치마, 태진 메치기 소매의 색, 배경의 가짜 글씨와 상표 지우기, 6스테이지 붉은 색보정, 초상화 여덟 장의 공통 팔레트이다. 글씨가 있어야 하는 자리는 지운 뒤 Galmuri 비트맵 글꼴로 다시 찍는다(`scripts/glyphs.mjs`). 3스테이지 역 표지판은 ④ 저승, 안내판은 4호선 막차 0분 / 운행 종료, 타이틀 방망이 부적은 勅令이다. 1스테이지 보스 벽의 금룡은 청룡으로, 홍등은 아랫단을 청사로 바꾼다. 4스테이지 강변 하늘의 노을 띠와 5스테이지 창의 마법진도 지운다. 태진 엔딩(dawn_city)은 원화 밀도의 태진을 지붕 용마루에 세워 그림과 함께 굽는다(`scripts/figure.mjs`). 재킷은 빛을 받아도 색상은 그대로 두고 밝기만 바꿔, 2P 색으로 물들일 수 있게 한다. portraits.png의 세 번째 칸은 쓰지 않는다.

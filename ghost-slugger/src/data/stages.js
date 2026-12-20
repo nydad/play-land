@@ -66,7 +66,7 @@ export const STAGES = [
     // the stage's own hazard; each area rolls it, an earlier stage's or none (sim/run.js makeRoom)
     gimmick: 'stove',
     pool: { talgwi: 6, jeoseung: 3, yeou: 1 },
-    intro: '자정, 시장 끝 장승이 눈을 떴다.',
+    intro: '장승의 눈에서 붉은 실이 뻗어 나왔다. 첫 매듭이다.',
   },
   {
     time: '01:00',
@@ -81,7 +81,7 @@ export const STAGES = [
     items: ['ball', 'ball', 'manhole', 'cracker'],
     gimmick: 'cabinet',
     pool: { talgwi: 5, jeoseung: 3, yeou: 3, saseul: 1.5, twin: 1.5 },
-    intro: '기계마다 CONTINUE가 깜빡인다. 동전 넣은 사람은 없다.',
+    intro: '실 끝은 잠실 오락실. 모든 기계에 내 이름이 떴다.',
   },
   {
     time: '02:00',
@@ -96,7 +96,7 @@ export const STAGES = [
     items: ['ball', 'coal', 'manhole', 'cracker'],
     gimmick: 'rush',
     pool: { talgwi: 3, jeoseung: 3, yeou: 2, saseul: 2, crow: 4, twin: 1.5, express: 1.5 },
-    intro: '이번 역은 저승, 저승역입니다. 내리실 문은 없습니다.',
+    intro: '막차에 올라탔다. "이번 역은 저승, 내리실 문은 없습니다."',
   },
   {
     time: '03:00',
@@ -121,7 +121,7 @@ export const STAGES = [
       express: 1.5,
       stoker: 1.5,
     },
-    intro: '꽃잎이 바람을 거슬러 날아온다.',
+    intro: '겨우 내린 한강변. 꽃잎이 붉은 실을 따라 강을 거슬러 간다.',
   },
   {
     time: '04:00',
@@ -147,7 +147,7 @@ export const STAGES = [
       express: 1.5,
       stoker: 1.5,
     },
-    intro: '남산타워가 어제보다 낮다.',
+    intro: '남산타워가 낮아졌다. 불가사리가 철골째 씹고 있다.',
   },
   {
     time: '05:00',
@@ -174,6 +174,6 @@ export const STAGES = [
       express: 1.5,
       stoker: 2,
     },
-    intro: '해 뜨기 47분 전인데 첫차는 아직이다.',
+    intro: '마지막 매듭이 흑범의 발톱에 감겨 있다. 일출까지 47분.',
   },
 ]

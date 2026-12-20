@@ -16,7 +16,7 @@ const STATS = {
 const POSE = { danbi: ['hero:0', 'hero:15'], taejin: ['jin:0', 'jin:15'] }
 const PY = 24,
   PH = 200 // the two slugger panels
-const CONFIRM = 40 // frames from the pick to the run
+const CONFIRM = 92 // frames from the pick to the run
 
 export class Select {
   constructor(o = {}) {
@@ -55,7 +55,7 @@ export class Select {
     const inp = game.input
     this.f++
     if (this.picked >= 0) {
-      if (++this.picked === CONFIRM) {
+      if (++this.picked >= CONFIRM || (this.picked > 28 && (inp.pressed.ok || inp.pointer))) {
         const id = ORDER[this.i]
         flow.newRun(game, { char: id, gate: this.gate, daily: this.daily, color: this.color[id] })
       }
@@ -113,7 +113,7 @@ export class Select {
     g.rect(0, 0, W, H, '#0a0618')
     g.plate('nightmap', 0, 0, 0.25)
     // y 2: xl glyphs reach 19 rows down, clear of the panels' ink edge at PY - 1
-    g.text(this.daily ? 'DAILY RUN · ' + daySeed() : 'SELECT YOUR SLUGGER', W / 2, 2, {
+    g.text(this.daily ? 'DAILY RUN · ' + daySeed() + ' KST' : 'SELECT YOUR SLUGGER', W / 2, 2, {
       f: 'xl',
       c: C.gold,
       align: 'center',

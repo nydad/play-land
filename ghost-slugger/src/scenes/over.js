@@ -31,7 +31,7 @@ export class Continue {
       game.sfx('coin')
       game.sfx('ready')
       this.fight.revive()
-      game.save.totals.continues++
+      // Profile totals are banked once, alongside kills and homers, by flow.finalize.
       return flow.resume(game, this.fight)
     }
     // GIVE UP is held, not tapped, so a stray Esc never ends the run; a key already down when the
@@ -261,6 +261,7 @@ export class NameEntry {
 // staff roll down the left while the slugger keeps the right, THE END. The roll moves one whole
 // pixel a frame (three while ATTACK is held) and stops with the six faces in the middle; the
 // ending's last beats are timed from that stop.
+const MOON_LINE = '붉은 달이 갈라진다.'
 const E = { dawn: 240, words: 300, results: 600, roll: 900 }
 // The home-run shot on the S5 roof plate (720x405, drawn 1:1): the frames of the swing and the hit,
 // how far the view starts below the sky, the plate's x at the left edge, the moon (centre, radius)
@@ -309,7 +310,7 @@ export class Ending {
   constructor(run) {
     this.run = run
     run.won = true
-    this.f = 0
+    this.f = run.lastPitch ? HOMER.launch : 0
     this.typed = 0
     this.rollY = 0
     // the roll stops with the last face row and the GATE line (14 below it, 16 tall) inside the
@@ -338,7 +339,7 @@ export class Ending {
     const inp = game.input
     const E = this.E
     const f = ++this.f
-    if (f === HOMER.launch) game.sfx('homerun')
+    if (f === HOMER.launch && !this.run.lastPitch) game.sfx('homerun')
     // the stand-in shot's moon bursts on screen; the painted stills break it in the picture
     if (f === HOMER.hit && !this.still) game.sfx('burst')
     // the alarm clock lights a digit at a time, then the bell
@@ -347,8 +348,8 @@ export class Ending {
     if (f >= E.results && f < E.results + 8 * 10 && (f - E.results) % 10 === 0) game.sfx('tally')
     if (f === E.end) game.sfx('gong')
     // the caption types itself
-    const cap = '마지막 한 방.'
-    const n = Math.max(0, Math.min(cap.length, Math.floor((f - 40) / 3)))
+    const cap = MOON_LINE
+    const n = Math.max(0, Math.min(cap.length, Math.floor((f - (this.still ? 45 : HOMER.hit)) / 3)))
     if (n > this.typed) game.sfx('blip')
     this.typed = n
     // the roll: one pixel a frame, three while ATTACK is held, then it holds
@@ -392,9 +393,9 @@ export class Ending {
         g.rect(92, 36, 4, 4, '#ff3a48')
         g.rect(92, 54, 4, 4, '#ff3a48')
       }
-      if (f > E.words + 40) g.text('해가 떴다. 귀문이 닫힌다.', 24, 84, { f: 'l', c: C.cream, ol: C.ink })
+      if (f > E.words + 40) g.text('귀문이 닫혔다. 중계 끝.', 24, 84, { f: 'l', c: C.cream, ol: C.ink })
       if (f > E.words + 90)
-        g.text('"' + (run.char === 'danbi' ? '첫차 다니네.' : '부적 값은 다 받았다.') + '"', 24, 104, {
+        g.text('"' + (run.char === 'danbi' ? '첫차 다니네.' : '부적 값? 첫차비면 돼.') + '"', 24, 104, {
           f: 'm',
           c: C.gold,
           ol: C.ink,
@@ -451,7 +452,7 @@ export class Ending {
       ? STAGES[STAGES.length - 1].name
       : STAGES.find((s) => s.bossPlate === 'roof').name
     if (f > 30) g.text('05:46  ' + place, 12, H - top + 5, { f: 's', c: C.red })
-    g.text('마지막 한 방.'.slice(0, this.typed), 12, H - top + 15, { f: 'm', c: C.cream })
+    g.text(MOON_LINE.slice(0, this.typed), 12, H - top + 15, { f: 'm', c: C.cream })
   }
   drawStill(name, top, win) {
     const f = this.f

@@ -20,8 +20,8 @@ const { CHARACTERS } = await import('../src/data/characters.js')
 // only the images the game actually draws
 // stage plates in play order first, so they stream in the order the run needs them; the attract
 // loop's story stills ride right behind stage 1, the last stage card's and the ending's at the end
-const STORY_ATTRACT = ['story_radio', 'story_ball', 'story_gate']
-const STORY_LATE = ['story_king', 'story_king_solo', 'story_homer', 'story_jin']
+const STORY_ATTRACT = ['story_radio', 'story_ball', 'story_king_solo', 'story_gate']
+const STORY_LATE = ['story_king', 'story_homer', 'story_jin']
 const plates = new Set(['poster', 'nightmap'])
 for (const s of STAGES) {
   for (const p of s.plates) plates.add(p)

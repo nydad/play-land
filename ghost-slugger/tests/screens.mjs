@@ -1,6 +1,6 @@
 // Opens every screen of the real build and saves a screenshot of each: a visual checklist.
 // Usage: node tests/screens.mjs   (needs `npm run build` first; writes output/screens/*.png)
-import { chromium } from 'playwright-core'
+import { launchBrowser } from './browser.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -22,10 +22,7 @@ const server = http.createServer((req, res) => {
 })
 await new Promise((r) => server.listen(0, r))
 const url = `http://localhost:${server.address().port}/`
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium',
-  args: ['--no-sandbox'],
-})
+const browser = await launchBrowser()
 const errors = []
 
 async function open(viewport, o = {}) {
@@ -347,13 +344,21 @@ await shot(
     const game = window.__game
     window.__gs.flow.newRun(game, { char: 'taejin' })
   })
-  await p2.waitForFunction(() => window.__game.scene?.constructor.name === 'StageIntro', null, {
-    timeout: 5000,
-  })
+  await p2.waitForFunction(
+    () => !window.__game.trans && window.__game.scene?.constructor.name === 'StageIntro',
+    null,
+    {
+      timeout: 5000,
+    }
+  )
   await p2.evaluate(() => window.__gs.flow.toMap(window.__game, window.__game.scene.run))
-  await p2.waitForFunction(() => window.__game.scene?.constructor.name === 'MapScene', null, {
-    timeout: 5000,
-  })
+  await p2.waitForFunction(
+    () => !window.__game.trans && window.__game.scene?.constructor.name === 'MapScene',
+    null,
+    {
+      timeout: 5000,
+    }
+  )
   const before = await p2.evaluate(() => JSON.stringify(window.__game.scene.run.map))
   await p2.reload()
   await p2.waitForFunction(() => window.__game?.scene)
@@ -361,9 +366,13 @@ await shot(
   await shot(p2, '33-title-resume', () => window.__game.swap(new window.__gs.scenes.Title({ menu: true })))
   const label = await p2.evaluate(() => window.__game.scene.menu.items[window.__game.scene.menu.i].label)
   await p2.evaluate(() => window.__game.scene.menu.items[window.__game.scene.menu.i].action())
-  await p2.waitForFunction(() => window.__game.scene?.constructor.name === 'MapScene', null, {
-    timeout: 5000,
-  })
+  await p2.waitForFunction(
+    () => !window.__game.trans && window.__game.scene?.constructor.name === 'MapScene',
+    null,
+    {
+      timeout: 5000,
+    }
+  )
   const after = await p2.evaluate(() => JSON.stringify(window.__game.scene.run.map))
   if (label !== 'RESUME RUN' || before !== after)
     errors.push(`resume failed: cursor on ${label}, same map ${before === after}`)

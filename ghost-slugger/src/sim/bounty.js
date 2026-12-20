@@ -66,6 +66,7 @@ function melee(w, e, s, range, depth, d, o = {}) {
 }
 function shot(w, e, vx, vy, d, kind) {
   w.shots.push({
+    volley: w.volley(e),
     owner: 'e',
     kind,
     x: e.x + e.dir * 26,

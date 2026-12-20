@@ -8,6 +8,7 @@ import { Bot } from '../sim/bot.js'
 import { Fight } from './fight.js'
 import { Select } from './select.js'
 import { Dojo, Records, HowTo } from './meta.js'
+import { drawPanel, night } from './night.js'
 import * as flow from './flow.js'
 import { loadRun } from '../save.js'
 import { CHARACTERS } from '../data/characters.js'
@@ -22,20 +23,7 @@ const COPYRIGHT = '© 2026 PLAY LAND'
 const LEN = { story: 900, title: 600, demo: 1560, lineup: 540, scores: 480 }
 const CYCLE = ['story', 'title', 'demo', 'lineup', 'scores']
 
-// the story: three stills, panned a pixel at a time inside a letterbox, captions typed in
-const STORY = [
-  {
-    img: 'story_radio',
-    tag: '23:59  을지로 3가',
-    lines: ['꺼 둔 라디오가 켜졌다.', '중계다. 오늘은 경기가 없다.'],
-    pan: 1,
-  },
-  { img: 'story_ball', tag: '00:00  을지로 3가', lines: ['공이 날아왔다.', '던진 놈은 안 보인다.'], pan: -1 },
-  // the gate is seen from where she stands: STAGE 1 starts here at 00:00, Jamsil is STAGE 2
-  { img: 'story_gate', tag: '00:00  을지로 3가', lines: ['잠실 하늘이 갈라졌다.', '배트를 들었다.'], pan: 1 },
-]
-const BAR_TOP = 16,
-  BAR_BOT = 218 // the story window: y 16..218
+const STORY = night()
 
 // the slam, frame by frame. The gate seam opens, the doors part, the four syllables land one by
 // one (each one faster as it lands), the bat whips in and cracks, the seal stamps, the tiger wakes.
@@ -296,6 +284,7 @@ export class Title {
         seed: rng.int(1, 1e9),
         stage: rng.int(0, 4),
       })
+      run.demo = true
       run.charms.push({ id: rng.pick(['fire_bat', 'thunder_bat', 'soul_bat']), r: 1, lv: 2 })
       run.charms.push({ id: rng.pick(['fire_swing', 'iron_swing', 'thunder_swing']), r: 1, lv: 1 })
       run.recompute()
@@ -468,33 +457,7 @@ export class Title {
     for (const e of this.embers) g.rect(Math.round(e.x), Math.round(e.y), 1, e.v > 0.5 ? 2 : 1, e.c)
   }
   drawStory(game) {
-    g.rect(0, 0, W, H, C.ink)
-    const i = Math.floor(this.f / 300),
-      p = STORY[i]
-    if (p && g.img[p.img]) {
-      const lf = this.f % 300
-      const im = g.img[p.img]
-      const win = BAR_BOT - BAR_TOP
-      const range = Math.max(0, im.height - win)
-      // a stepped pan: whole pixels only
-      const k = Math.floor((range * lf) / 300)
-      const y = BAR_TOP - (p.pan > 0 ? k : range - k)
-      g.ctx.save()
-      g.ctx.beginPath()
-      g.ctx.rect(0, BAR_TOP, W, win)
-      g.ctx.clip()
-      g.image(p.img, 0, y)
-      g.ctx.restore()
-      // in and out through ink
-      const fadeIn = Math.max(0, 1 - lf / 12),
-        fadeOut = Math.max(0, (lf - 288) / 12)
-      if (fadeIn > 0 || fadeOut > 0) g.ditherFade(Math.max(fadeIn, fadeOut))
-      g.rect(0, 0, W, BAR_TOP, C.ink)
-      g.rect(0, BAR_BOT, W, H - BAR_BOT, C.ink)
-      if (lf >= 12) g.text(p.tag, 12, BAR_BOT + 5, { f: 's', c: C.red })
-      const text = p.lines.join('\n').slice(0, this.typed)
-      text.split('\n').forEach((line, j) => g.text(line, 12, BAR_BOT + 15 + j * 12, { f: 'm', c: C.cream }))
-    }
+    drawPanel(game, STORY[Math.floor(this.f / 300)], this.f % 300, 300, this.typed)
     cabinetRows(game, { credit: false })
   }
   drawDemo(game) {

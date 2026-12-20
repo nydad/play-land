@@ -1,4 +1,5 @@
 // Projectiles (both sides) and ground hazards.
+import { inMark, pillarLive } from './marks.js'
 import { bodyW } from '../core/util.js'
 import * as procs from './procs.js'
 import { shotHit, burst } from './items.js'
@@ -6,6 +7,7 @@ import { shotHit, burst } from './items.js'
 export function updateShots(w, edt, dt) {
   const p = w.player
   for (const s of w.shots) {
+    if (s.gone) continue
     const step = s.owner === 'p' ? dt : edt
     s.life -= step
     if (s.life <= 0) {
@@ -48,7 +50,7 @@ export function updateShots(w, edt, dt) {
     }
     if (s.owner === 'p') {
       for (const e of w.enemies) {
-        if (e.dead || e.ally || s.hits.has(e) || e.st === 'enter') continue
+        if (!w.targetable(e) || s.hits.has(e)) continue
         if (
           Math.abs(e.x - s.x) < bodyW(e) + s.r &&
           Math.abs(e.y - s.y) < 12 &&
@@ -86,7 +88,12 @@ export function updateShots(w, edt, dt) {
       }
     } else if (s.kind !== 'lob' && !s.pitch) {
       if (Math.abs(p.x - s.x) < 8 + s.r && Math.abs(p.y - s.y) < 9 && s.z >= p.z + 2 && s.z <= p.z + 62) {
+        if (s.volley?.hit) {
+          s.gone = true
+          continue
+        }
         const landed = w.hurt(s.dmg, s.from, { shot: true, dir: Math.sign(s.vx) || 1, kb: 90 })
+        if (landed && s.volley) s.volley.hit = true
         if (landed) s.gone = true
         if (landed) w.addFx({ type: 'burst', x: s.x, y: s.y, z: s.z, r: 10, life: 0.2, color: s.color })
       }
@@ -118,7 +125,15 @@ export function updateHazards(w, dt) {
   const p = w.player
   if (p.st === 'dodge') procs.dodgeTick(w, p)
   for (const h of w.hazards) {
-    h.t += dt
+    if (h.gone) continue
+    // A wind-up belongs to its move. A broken stance cancels it, a dodge slows it.
+    if (h.move && h.from.mv !== h.move && !h.fired) {
+      h.gone = true
+      if (p.pulled === h) p.pulled = null
+      continue
+    }
+    const clock = h.move && !h.fired ? (w.edt ?? dt) : dt
+    h.t += clock
     if (h.t >= h.life) {
       if (h.kind === 'decoy') procs.explode(w, h.x, h.y, 34, h.dmg, '#5ef0ff', { school: h.school })
       h.gone = true
@@ -162,7 +177,7 @@ export function updateHazards(w, dt) {
         h.x += h.vx * dt
         procs.tigerStep(w, h)
         for (const e of w.enemies) {
-          if (e.dead || h.hits.has(e) || e.st === 'enter') continue
+          if (!w.targetable(e) || h.hits.has(e)) continue
           if (Math.abs(e.x - h.x) < bodyW(e) + 24 && Math.abs(e.y - h.y) < 28) {
             h.hits.add(e)
             procs.tigerHit(w, h, e)
@@ -208,8 +223,8 @@ export function updateHazards(w, dt) {
           w.sfx('zap')
           w.shake = Math.max(w.shake, 3)
         }
-        if (h.fired && !h.hit && h.t < h.warn + 0.22) {
-          if (((p.x - h.x) / h.r) ** 2 + ((p.y - h.y) / (h.r * 0.42)) ** 2 < 1) {
+        if (pillarLive(h)) {
+          if (inMark(h, p)) {
             if (w.hurt(h.dmg, h.from, { dir: Math.sign(p.x - h.x) || 1, kb: 90 })) h.hit = true
           }
         }
@@ -221,7 +236,7 @@ export function updateHazards(w, dt) {
           h.fired = true
           w.shake = Math.max(w.shake, h.soft ? 3 : 8)
           w.sfx(h.soft ? 'fire' : 'stomp')
-          if (((p.x - h.x) / h.r) ** 2 + ((p.y - h.y) / (h.r * 0.42)) ** 2 < 1 && p.z < 20)
+          if (inMark(h, p) && p.z < 20)
             w.hurt(h.dmg, h.from, { dir: Math.sign(p.x - h.x) || 1, kb: 160, down: true })
           h.life = h.t + 0.2
         }
@@ -240,7 +255,7 @@ export function updateHazards(w, dt) {
           h.landed = true
           w.sfx('heavy')
           w.shake = Math.max(w.shake, 3)
-          if (Math.abs(p.x - h.x) < 16 && Math.abs(p.y - h.y) < 10 && p.z < 20)
+          if (((p.x - h.x) / h.r) ** 2 + ((p.y - h.y) / h.ry) ** 2 <= 1 && p.z < 20)
             w.hurt(Math.round(10 * (h.from?.dmgMul || 1)), h.from, {
               dir: Math.sign(p.x - h.x) || 1,
               kb: 100,
@@ -248,7 +263,7 @@ export function updateHazards(w, dt) {
         }
         break
       case 'rope': {
-        h.len += h.speed * dt
+        h.len += h.speed * clock
         const tip = h.x + h.dir * h.len
         if (
           !h.caught &&

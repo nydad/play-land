@@ -1,7 +1,7 @@
 // Non-combat stops on the route: the 24h store, the rest shrine, and ??? events.
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
-import { drawCard, hitRect, hints, panel, para, wrapCopy, title, Menu, C } from '../view/ui.js'
+import { duoPreview, drawCard, hitRect, hints, panel, para, wrapCopy, title, Menu, C } from '../view/ui.js'
 import { NODE } from '../sim/run.js'
 import { charmById, SCHOOLS, RARITY } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
@@ -48,6 +48,8 @@ export class Shop {
     // grid: the cards on top, then food, reroll and LEAVE
     const top = this.cards
     const row = this.sel < top ? 0 : 1
+    if (inp.pressed.left || inp.pressed.right || inp.pressed.up || inp.pressed.down || inp.pointer)
+      this.msg = ''
     if (inp.pressed.left) this.sel = (this.sel - 1 + n) % n
     if (inp.pressed.right) this.sel = (this.sel + 1) % n
     if (inp.pressed.down && row === 0)
@@ -94,6 +96,10 @@ export class Shop {
       return
     } else {
       run.take(it)
+      for (const card of this.items) {
+        if (!card.sold && card !== it && card.type === 'charm')
+          card.replace = run.inSlot(charmById[card.id].slot)?.id
+      }
       this.msg = '고맙습니다~ 또 오세요.'
     }
     it.sold = true
@@ -141,7 +147,13 @@ export class Shop {
     panel(320, 206, 120, 30, { line: sel ? C.cream : C.line })
     g.text('LEAVE', 380, 215, { f: 'l', c: sel ? C.gold : C.cream, align: 'center' })
     this.rects[li] = [320, 206, 120, 30]
-    if (this.msg) g.text(this.msg, W / 2, 242, { f: 'm', c: C.cream, align: 'center' })
+    const preview = duoPreview(run, this.items[this.sel])
+    if (this.msg || preview)
+      g.text(this.msg || preview.text, W / 2, 242, {
+        f: 'm',
+        c: this.msg ? C.cream : preview.color,
+        align: 'center',
+      })
     hints(game, [
       ['ok', 'BUY'],
       ['back', 'LEAVE'],

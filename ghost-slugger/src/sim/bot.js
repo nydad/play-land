@@ -132,6 +132,9 @@ export class Bot {
       }
       if (e.def.boss && e.st === 'mv' && e.mv) {
         const m = e.mv
+        // Read the stomp off its own floor tell. Dodging the start of the wind-up
+        // would leave the bot exposed precisely when the wave arrives.
+        if (m.id === 'stomp') continue
         const key = m
         const near = dx < 110 && dy < 26
         const rushing = m.id === 'charge' || m.id === 'tackle' || m.id === 'roll' || m.id === 'rush'
@@ -171,11 +174,19 @@ export class Bot {
       if (gap > 0 && gap < 70 && notice(sg)) jump = this.rng.chance(s.jump) || jump
     }
     for (const h of w.hazards) {
+      if (
+        h.kind === 'quakeTell' &&
+        Math.abs(p.y - h.y) < 18 &&
+        notice(h) &&
+        h.life - h.t < 0.14 &&
+        Math.abs(p.x - h.x) < 62
+      )
+        jump = this.rng.chance(s.jump) || jump
       if (h.kind === 'shock' && Math.abs(p.y - h.y) < 20) {
         for (const d of h.dirs) {
           const front = h.x + d * h.r
           const gap = (p.x - front) * d
-          if (gap > 0 && gap < 26 && notice(h)) jump = this.rng.chance(s.jump) || jump
+          if (gap > 0 && gap < 95 && notice(h) && gap < 40) jump = this.rng.chance(s.jump) || jump
         }
       }
       if (

@@ -62,7 +62,7 @@ export function explode(w, x, y, r, dmg, color = '#ff6a3d', o = {}) {
   w.sfx('burst')
   w.shake = Math.max(w.shake, 4)
   for (const e of w.enemies) {
-    if (e.dead || o.skip === e) continue
+    if (!w.targetable(e) || o.skip === e) continue
     if (Math.abs(e.x - x) < r + bodyW(e) && Math.abs(e.y - y) < r * 0.45 + 6 && (e.z || 0) < r + 20) {
       const d = Math.sign(e.x - x) || 1
       w.hit(e, {
@@ -532,7 +532,6 @@ export function reflect(w, s, p, perfect, a) {
     size: 10,
   })
   if (perfect) w.pop(s.x, s.y - 50, 'JUST HIT', '#ffe14d')
-  if (has(w, 'guardian')) s.dmg = Math.round(s.dmg * 1.5)
 }
 // a batted/thrown enemy slams into another
 export function flyHit(w, flyer, victim) {
@@ -540,8 +539,7 @@ export function flyHit(w, flyer, victim) {
   const speed = Math.abs(flyer.vx)
   const base = 10 + speed * 0.04 + (flyer.fly.power || 0) * 0.35
   const dmg = base * w.b.flyMul
-  flyer.fly.hits.add(victim)
-  w.hit(victim, {
+  const landed = w.hit(victim, {
     dmg,
     kind: 'fly',
     proc: true,
@@ -550,7 +548,11 @@ export function flyHit(w, flyer, victim) {
     launch: [Math.min(320, speed * 0.6), 150],
     hs: 0,
   })
-  w.hit(flyer, { dmg: dmg * 0.5, kind: 'fly', proc: true, dir: Math.sign(flyer.vx), launch: null, kb: 0 })
+  if (!landed) return
+  flyer.fly.hits.add(victim)
+  // Recoil is damage, not a second launch with zero horizontal velocity.
+  if (!flyer.dead)
+    w.hit(flyer, { dmg: dmg * 0.5, kind: 'proc', proc: true, recoil: true, dir: Math.sign(flyer.vx) })
   w.hitstop = Math.max(w.hitstop, 4)
   w.sfx('heavy')
   w.shake = Math.max(w.shake, 4)
@@ -559,7 +561,7 @@ export function flyHit(w, flyer, victim) {
   if (n >= featById.grandslam.n) w.run.feat('grandslam')
   if (n >= 2) {
     w.stats.strike++
-    const call = n >= 4 ? 'GRAND SLAM!!' : n >= 3 ? 'TRIPLE!' : 'DOUBLE!'
+    const call = n >= featById.grandslam.n ? 'GRAND SLAM!!' : n >= 3 ? 'TRIPLE!' : 'DOUBLE!'
     w.pop(victim.x, victim.y - 70, call, '#ffcf3f', { big: n >= 3 })
     w.score(250 * n, true)
   }

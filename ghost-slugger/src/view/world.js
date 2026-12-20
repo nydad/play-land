@@ -1,6 +1,7 @@
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
 import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
+import { markDepth, pillarLive, tracking } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
 import { coin } from './coin.js'
@@ -87,8 +88,7 @@ export function drawWorld(w, o = {}) {
   g.camera(null)
   ctx.restore()
   g.shift(0, 0)
-  drawNums(w)
-  drawPops(w, o.paused)
+  drawNums(w, drawPops(w, o.paused), o.paused)
   drawOffscreen(w)
   drawGo(w)
   if (w.trans) {
@@ -640,6 +640,26 @@ function drawEnemy(w, e) {
   const x = e.x,
     y = e.y - e.z - (e.bob || 0) / 1.5
   const sc = e.scale || 1
+  // Short speed lines converge on the actual batted body. Keep the contact frame clear.
+  if (e.fly && e.st === 'air' && e.z > 4 && Math.abs(e.vx) > 145) {
+    const d = Math.sign(e.vx)
+    const length = Math.min(54, Math.abs(e.vx) * 0.075)
+    const col = e.fly.sweet ? '#ffcf3f' : e.fly.by === 'charge' ? '#5ef0ff' : '#fff6e0'
+    const h = y - 26
+    for (const j of [-1, 0, 1]) {
+      const span = length * (j === 0 ? 1 : 0.67)
+      g.alpha(j === 0 ? 0.9 : 0.55)
+      g.line(
+        x - d * (18 + span),
+        h + j * 7 + (span * e.vz) / Math.abs(e.vx),
+        x - d * 12,
+        h + j * 6,
+        col,
+        j === 0 ? 2 : 1
+      )
+    }
+    g.alpha(1)
+  }
   const flash = e.flash > 0 && w.frames - (e.flashF ?? -9) < 2 ? 0.7 : 0
   const o = { flip: e.dir < 0 !== !!e.flip, scale: sc, flash, flashColor: e.flashC || '#ffffff' }
   if (e.landT > 0) o.squash = 0.86
@@ -797,10 +817,10 @@ function dangerSpot(w, x, y, rx, ry, k) {
 // HOMING PILLARS (sim/boss.js): corner marks round the ring that pulse while it follows her feet,
 // then close in tight and go white when it stops, so the dodge waits for the lock
 function homingMarks(w, h) {
-  const lock = h.t >= h.warn * 0.5
+  const lock = !tracking(h) || !h.from?.mv?.pils?.includes(h)
   const d = lock ? 1 : 3 + Math.round(Math.sin(w.time * 18) * 1.5)
   const ax = h.r + d,
-    ay = h.r * 0.4 + d * 0.6
+    ay = markDepth(h) + d * 0.6
   for (const [c, o] of [
     [INK, 1],
     [lock ? '#ffffff' : '#c47bff', 0],
@@ -832,7 +852,8 @@ function dangerLane(w, h, k) {
   // the way it runs, ticking along the middle
   const step = 14
   const off = Math.floor(w.time * 80) % step
-  for (let x = x0 + off * h.dir; h.dir > 0 ? x < x1 : x > x0; x += step * h.dir) g.rect(x, h.y - 1, 6, 2, HOT)
+  for (let x = h.dir > 0 ? x0 + off : x1 - off - 6; h.dir > 0 ? x < x1 : x > x0; x += step * h.dir)
+    g.rect(x, h.y - 1, 6, 2, HOT)
 }
 // A patch of fire on the floor: tongues that taper in steps (dark edge, the colour, a pale core),
 // each on its own slow flicker and sway, over a glow, with a spark now and then rising off a tip.
@@ -924,16 +945,16 @@ function drawGroundHazards(w) {
           if (h.gim) break
           const a = clamp(1 - (h.t - h.warn) / 0.2, 0, 1)
           g.alpha(0.6 * a)
-          g.ellipse(h.x, h.y, h.r, h.r * 0.42, '#fff6e0')
+          g.ellipse(h.x, h.y, h.r, markDepth(h), '#fff6e0')
           g.alpha(1)
-          g.ring(h.x, h.y, h.r * (1 + 0.15 * (1 - a)), h.r * 0.42 * (1 + 0.15 * (1 - a)), '#ffffff')
+          g.ring(h.x, h.y, h.r * (1 + 0.15 * (1 - a)), markDepth(h) * (1 + 0.15 * (1 - a)), '#ffffff')
           break
         }
-        dangerSpot(w, h.x, h.y, h.r, h.r * 0.42, clamp(h.t / h.warn, 0, 1))
+        dangerSpot(w, h.x, h.y, h.r, markDepth(h), clamp(h.t / h.warn, 0, 1))
         break
       }
       case 'scrap':
-        if (!h.landed) dangerSpot(w, h.x, h.y, 16, 8, clamp(h.t / h.drop, 0, 1))
+        if (!h.landed) dangerSpot(w, h.x, h.y, h.r, h.ry, clamp(h.t / h.drop, 0, 1))
         break
       case 'pillar': {
         if (h.bolt) {
@@ -941,8 +962,7 @@ function drawGroundHazards(w) {
           break
         }
         if (!h.fired) {
-          dangerSpot(w, h.x, h.y, h.r, h.r * 0.4, clamp(h.t / h.warn, 0, 1))
-          if (h.from?.rule === 'homing') homingMarks(w, h)
+          dangerSpot(w, h.x, h.y, h.r, markDepth(h), clamp(h.t / h.warn, 0, 1))
         } else if (h.t < h.warn + 0.3) {
           const a = 1 - (h.t - h.warn) / 0.3
           g.alpha(a)
@@ -950,6 +970,25 @@ function drawGroundHazards(w) {
           g.rect(h.x - h.r * 0.3, 0, h.r * 0.6, h.y, '#ffffff')
           g.alpha(1)
         }
+        break
+      }
+      case 'quakeTell': {
+        const k = clamp(h.t / h.life, 0, 1)
+        const c = k > 0.72 && Math.floor(w.time * 16) % 2 ? HOT : EDGE
+        const left = w.left,
+          width = w.right - left
+        g.alpha(0.13 + k * 0.12)
+        g.rect(left, h.y - 18, width, 36, DANGER)
+        g.alpha(1)
+        for (const dy of [-18, 18]) {
+          g.rect(left, h.y + dy, width, 1, c)
+          for (let x = left + 9; x < w.right - 8; x += 24) {
+            const y = h.y + dy
+            g.line(x - 4, y - 1, x, y - 5, c, 1)
+            g.line(x, y - 5, x + 4, y - 1, c, 1)
+          }
+        }
+        g.oval(h.from.x, h.from.y, 24 + 12 * (1 - k), 9 + 5 * (1 - k), HOT)
         break
       }
       case 'shock':
@@ -965,7 +1004,8 @@ function drawGroundHazards(w) {
           g.oval(fx, h.y, 11, 4, EDGE)
           g.rect(fx - 3, h.y - 10, 6, 10, '#ffd0a0')
           g.rect(fx - 1, h.y - 16, 2, 16, '#ffffff')
-          g.ellipse(fx, h.y, 8, 3, '#ff8a3d')
+          g.ellipse(fx, h.y, 9, 4, DANGER)
+          g.oval(fx, h.y, 10, 18, EDGE)
           for (let i = 0; i < 2; i++) g.rect(fx - d * r() * 12, h.y - r() * 8, 2, 2, '#ffcf3f')
         }
         break
@@ -1149,7 +1189,7 @@ function drawRush(w, h) {
 function drawBolt(w, h) {
   if (!h.fired) {
     // the spot reads like every other one; the white sparks crawling on it say what is coming
-    dangerSpot(w, h.x, h.y, h.r, h.r * 0.4, clamp(h.t / h.warn, 0, 1))
+    dangerSpot(w, h.x, h.y, h.r, markDepth(h), clamp(h.t / h.warn, 0, 1))
     if (Math.floor(h.t * 16) % 3 === 0) g.rect(h.x + (r() - 0.5) * h.r, h.y - 4 - r() * 10, 1, 3, '#ffffff')
     return
   }
@@ -1175,15 +1215,25 @@ function drawBolt(w, h) {
 // a crowd standing on the mark never hides it. The red floor spot stays under them.
 function drawStrikeMarks(w) {
   for (const h of w.hazards) {
-    if (h.kind !== 'pillar' || h.fired) continue
+    if (h.kind !== 'pillar') continue
+    // The column is narrower than its footprint. Keep the actual perimeter
+    // visible over bodies until it hits or the damaging window closes.
+    if (h.fired) {
+      if (pillarLive(h)) {
+        g.oval(h.x, h.y + 0.7, h.r, markDepth(h), INK)
+        g.oval(h.x, h.y, h.r, markDepth(h), EDGE)
+      }
+      continue
+    }
+    if (h.from?.rule === 'homing') homingMarks(w, h)
     const k = clamp(h.t / h.warn, 0, 1)
     const c = k > 0.75 && Math.floor(w.time * 20) % 2 ? HOT : EDGE
     g.alpha(0.5)
-    g.oval(h.x, h.y, h.r, h.r * 0.4, c)
+    g.oval(h.x, h.y, h.r, markDepth(h), c)
     g.alpha(0.3 + 0.35 * k)
     const step = 10
     const off = Math.floor(w.time * 90) % step
-    for (let y = w.cam.y - step + off; y < h.y - h.r * 0.4 - 4; y += step) g.rect(h.x - 1, y, 2, 6, c)
+    for (let y = w.cam.y - step + off; y < h.y - markDepth(h) - 4; y += step) g.rect(h.x - 1, y, 2, 6, c)
     g.alpha(1)
   }
 }
@@ -1593,28 +1643,30 @@ const scrY = (w, y) => Math.round((y - w.cam.y) * ZOOM)
 // the newest keeps its place, an older one that would touch it steps up a line, and past five on
 // screen the plain ones wait (a crit always shows).
 const NUM_MAX = 5
-function drawNums(w) {
+function drawNums(w, words, paused) {
+  const blocked = [...noGo(w, paused), ...words]
   const list = w.fx.filter((f) => f.type === 'num' && f.t < f.life)
   list.sort((a, b) => a.t - b.t || (b.crit ? 1 : 0) - (a.crit ? 1 : 0))
   const placed = []
   for (const f of list) {
-    if (placed.length >= NUM_MAX && !f.crit) continue
+    if (placed.length >= NUM_MAX) break
     const k = f.t / f.life
     const font = f.crit ? 'l' : 's'
     const tw = g.measure(f.text, font) + 2,
       th = g.lineH(font)
-    const x0 = Math.round(scrX(w, f.x) - tw / 2)
-    let b = { x0, x1: x0 + tw, y0: 0, y1: 0 }
-    let y = scrY(w, f.y - (f.z || 0)) - Math.round(k * 27)
-    for (let i = 0; i < 3; i++) {
-      b = { ...b, y0: y, y1: y + th }
-      const q = placed.find((q) => hits(b, q))
-      if (!q) break
-      y = q.y0 - th - 1
-      b = { ...b, y0: y, y1: y + th }
+    const x0 = clamp(Math.round(scrX(w, f.x) - tw / 2), 2, W - tw - 2)
+    const y = Math.max(34, scrY(w, f.y - (f.z || 0)) - Math.round(k * 27))
+    let b
+    for (const offset of [0, -1, -2, 1, 2, 3]) {
+      const y0 = y + offset * (th + 2)
+      const q = { x0, x1: x0 + tw, y0, y1: y0 + th }
+      if (q.y1 > H - 2 || blocked.some((n) => hits(q, n))) continue
+      b = q
+      break
     }
-    if (placed.some((q) => hits(b, q)) || b.y0 < 32) continue
+    if (!b) continue
     placed.push(b)
+    blocked.push(b)
     if (k > 0.8 && Math.floor(f.t * 30) % 2) continue
     g.text(f.text, b.x0 + 1, b.y0, { f: font, c: f.color, ol: INK })
   }
@@ -1632,6 +1684,8 @@ function noGo(w, paused) {
   const no = [{ x0: -99, x1: W + 99, y0: -99, y1: 32 }]
   // the banner, hazard and FEAT plates' boxes for this frame, from the numbers the HUD draws them with
   no.push(...hudBoxes(w, w.run, paused))
+  if (w.phase === 'go' && w.phaseT >= 0.4) no.push({ x0: W - 100, x1: W, y0: 86, y1: 123 })
+  if (w.tipBox) no.push(w.tipBox)
   if (w.mod && w.phase !== 'clear') no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: 58 })
   if (w.room.timer && w.phase === 'fight')
     no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: w.cage ? 84 : 76 })
@@ -1642,7 +1696,7 @@ function noGo(w, paused) {
 const hits = (a, b) => a.x0 < b.x1 + 3 && a.x1 > b.x0 - 3 && a.y0 < b.y1 + 1 && a.y1 > b.y0 - 1
 function drawPops(w, paused) {
   const list = w.fx.filter((f) => f.type === 'text' && f.t < f.life)
-  if (!list.length) return
+  if (!list.length) return []
   const p = w.player
   const no = noGo(w, paused)
   const placed = []
@@ -1663,7 +1717,7 @@ function drawPops(w, paused) {
       const x0 = clamp(Math.round(x - tw / 2), 2, W - 2 - tw)
       return { x0, x1: x0 + tw, y0, y1: y0 + th }
     }
-    let b = box(cx, y)
+    let b = box(cx, Math.max(34, y))
     if (f.at && no.some((n) => hits(b, n))) {
       // no headroom over her: beside her head, toward the middle of the screen
       const side = scrX(w, p.x) < W / 2 ? 1 : -1
@@ -1684,7 +1738,7 @@ function drawPops(w, paused) {
     for (let i = 0; i < 8 && !ok; i++) {
       const low = Math.max(
         ...[...placed, ...no].filter((q) => hits({ ...b, y0: -999, y1: 999 }, q)).map((q) => q.y1),
-        scrY(w, wy) - rise
+        Math.max(34, scrY(w, wy) - rise)
       )
       b = box(cx, low + 1)
       ok = clear(b)
@@ -1695,12 +1749,13 @@ function drawPops(w, paused) {
     if (f.sy == null) f.sy = b.y0
     else f.sy += clamp(b.y0 - f.sy, -4, 4)
     let shown = { ...b, y0: f.sy, y1: f.sy + th }
-    if (placed.some((q) => hits(shown, q))) ((f.sy = b.y0), (shown = b))
-    placed.push(b)
+    if (!clear(shown)) ((f.sy = b.y0), (shown = b))
+    placed.push(shown)
     if (k > 0.8 && Math.floor(f.t * 30) % 2) continue
     if (hits(shown, no[0])) continue
     g.text(f.text, b.x0 + 1, Math.round(f.sy), { f: font, c: f.color, ol: INK })
   }
+  return placed
 }
 
 // ---------------- score treasures ----------------

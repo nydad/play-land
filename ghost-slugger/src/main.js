@@ -12,6 +12,7 @@ import { Run } from './sim/run.js'
 import * as flow from './scenes/flow.js'
 import { Select } from './scenes/select.js'
 import { StageIntro, MapScene } from './scenes/map.js'
+import { LastPitch } from './scenes/lastpitch.js'
 import { Reward, StageClear } from './scenes/reward.js'
 import { Shop, Rest, EventScene } from './scenes/stops.js'
 import { Continue, GameOver, NameEntry, Ending } from './scenes/over.js'
@@ -41,6 +42,7 @@ window.__gs = {
     Fight,
     Reward,
     StageClear,
+    LastPitch,
     Shop,
     Rest,
     EventScene,

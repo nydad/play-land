@@ -139,8 +139,8 @@ export const ENEMIES = {
     lunge: { tell: 0.56, speed: 410, dist: 210, dmg: 12, kb: 180, down: true },
   },
   // ---- bosses of stages 1, 3, 5 ----
-  // Boss HP went up 10% (STAGE 1) to 55% (STAGE 6) after the round-3 content: STAGE-scaled charm
-  // procs did half of a late boss's damage and boss fights had shrunk by 40% (BALANCE.md)
+  // STAGE-scaled charm procs shortened late fights. Keep the first five boss buffs,
+  // but leave room for builds without damage procs against Heukbeom (docs/SOLO-QA.md).
   jangseung: {
     name: '천하대장군',
     en: 'JANGSEUNG',
@@ -233,7 +233,7 @@ export const ENEMIES = {
     title: 'MOUNTAIN KING',
     ai: 'heukbeom',
     boss: true,
-    hp: 7600,
+    hp: 6500,
     dmg: 1.68,
     tell: 0.84,
     speed: 84,

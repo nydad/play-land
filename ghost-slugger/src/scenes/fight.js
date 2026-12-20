@@ -3,13 +3,13 @@ import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
 import { World } from '../sim/world.js'
 import { drawWorld } from '../view/world.js'
-import { drawHud } from '../view/hud.js'
-import { Menu, panel, hints, C } from '../view/ui.js'
+import { drawHud, tipTop, toastPlate } from '../view/hud.js'
+import { Menu, panel, hints, btn, C } from '../view/ui.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
 import { SCHOOLS } from '../data/charms.js'
 import { RULES } from '../sim/boss.js'
-import { drawBuild } from './build.js'
+import { drawBuild, pageBuild } from './build.js'
 import { HowTo } from './meta.js'
 import { kingStill, kingJacket } from './map.js'
 import * as flow from './flow.js'
@@ -105,7 +105,12 @@ export class Fight {
       [
         { label: 'RESUME', action: () => (this.paused = false) },
         { label: 'BUILD', action: () => (this.showBuild = true) },
-        { label: 'HOW TO PLAY', action: () => (this.showHelp = true) },
+        {
+          label: 'HOW TO PLAY',
+          action: () => {
+            this.help = new HowTo({ next: () => (this.help = null) })
+          },
+        },
         { label: 'OPTIONS', action: () => flow.options(game, this) },
         { label: 'GIVE UP', color: C.red, action: () => (this.confirmQuit = true) },
       ],
@@ -125,9 +130,18 @@ export class Fight {
   }
   updatePause(game) {
     const inp = game.input
-    if (this.showBuild || this.showHelp) {
+    if (this.showBuild && pageBuild(game, this)) return
+    if (this.help) {
+      if (inp.pressed.pause && !inp.pressed.ok) {
+        this.help = null
+        game.sfx('back')
+      } else this.help.update(game)
+      return
+    }
+    if (this.showBuild) {
       if (inp.pressed.back || inp.pressed.ok || inp.pressed.pause || inp.pointer) {
-        this.showBuild = this.showHelp = false
+        this.buildPage = 0
+        this.showBuild = false
         game.sfx('back')
       }
       return
@@ -153,9 +167,21 @@ export class Fight {
   }
   draw(game) {
     const w = this.w
+    const tip = !this.paused && !this.demo && !w.banner && !toastPlate(w, this.run) && fightTip(game, w)
+    const half = tip && Math.ceil(g.measure(tip.text, 'm') / 2) + 10
+    const ty = tip && tipTop(w)
+    w.tipBox = tip ? { x0: 240 - half, x1: 240 + half, y0: ty, y1: ty + 18 } : null
     drawWorld(w, { shake: game.settings.shake, paused: this.paused })
     if (this.demo) return
     drawHud(w, this.run, { hi: game.save.hi[0]?.score || 0, paused: this.paused })
+    if (tip) {
+      const x = 240 - half
+      g.rect(x, ty, half * 2, 18, C.ink)
+      g.rect(x, ty, 2, 18, tip.col)
+      g.rect(480 - x - 2, ty, 2, 18, tip.col)
+      g.text(tip.text, 240, ty + 3, { f: 'm', c: tip.col, align: 'center' })
+      if (tip.fill) g.rect(x, ty + 16, Math.round(half * 2 * tip.fill), 2, tip.col)
+    }
     if (w.phase === 'intro' && !this.boss) {
       const k = w.phaseT
       const txt = k < 0.6 ? 'READY' : 'FIGHT!'
@@ -270,8 +296,8 @@ export class Fight {
     g.alpha(0.7)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
-    if (this.showBuild) return drawBuild(game, this.run)
-    if (this.showHelp) return new HowTo().draw(game)
+    if (this.showBuild) return drawBuild(game, this.run, this.w.player.hp, this.buildPage)
+    if (this.help) return this.help.draw(game)
     g.text('PAUSE', W / 2, 60, { f: 'l', s: 2, c: C.cream, align: 'center' })
     if (this.confirmQuit && this.qmenu) {
       g.text('여기서 접는다. 점수는 남는다.', W / 2, 108, { f: 'm', c: C.dim, align: 'center' })
@@ -282,4 +308,28 @@ export class Fight {
       ['back', 'BACK'],
     ])
   }
+}
+
+// Teach in the room, with the real bat, charge clock and device labels.
+function fightTip(game, w) {
+  if (w.phase !== 'fight' || w.stage || w.run.gate || w.player.dying) return
+  const p = w.player,
+    a = btn(game, 'a')
+  if (w.room.opener && !w.area && !w.stats.homer && w.phaseT < 7 && !w.stats.hurt) {
+    if (p.st === 'charge') {
+      const ready = p.chargeLvl === 2
+      return {
+        text: ready ? '지금 ' + a + ' 떼기!' : '하얗게 빛나면 ' + a + ' 떼기',
+        col: ready ? C.gold : C.cream,
+        fill: Math.min(1, p.charge / 0.8),
+      }
+    }
+    if (w.phaseT > 2.35 && !p.atk && !w.combo)
+      return { text: '위아래로 피하고  ·  발이 겹칠 때 ' + a, col: C.cyan }
+    if (!p.atk?.homer && !w.combo) return { text: a + ' 꾹 누르기   ·   한 번에 날리기!', col: C.gold }
+  }
+  if (w.boss && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t))
+    return { text: btn(game, 'b') + ' 점프로 충격파 넘기', col: C.cyan }
+  if (!w.stats.reflect && !w.boss && w.shots.some((s) => s.owner !== 'p' && s.reflect && !s.gone))
+    return { text: '탄이 닿기 직전  ' + a + '  쳐내기', col: C.cyan }
 }

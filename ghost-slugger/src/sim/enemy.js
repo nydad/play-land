@@ -432,9 +432,39 @@ function hoverSide(w, e, p) {
   if (mine - other >= 2) e.hover = -e.hover
   return e.hover
 }
-// crossing to the far side passes above or below the player rather than through them
-function passY(e, p, s) {
-  return side(e, p) !== s && Math.abs(e.x - p.x) < 44 ? (e.yOff >= 0 ? 20 : -20) : 0
+// Give each walker a preferred side of the floor. Match the entry when possible;
+// a partner on the same side takes the free arc. Never pick a fresh side each tick.
+function arc(w, e, p, width, crossing = false) {
+  if (!e.depthSign) {
+    let score = 0
+    for (const o of w.enemies) {
+      if (o === e || o.dead || o.ally || !o.depthSign || side(o, p) !== side(e, p)) continue
+      score += o.depthSign
+    }
+    e.depthSign = score ? -Math.sign(score) : Math.sign(e.y - p.y) || (e.seed < 0.5 ? -1 : 1)
+  }
+  const [lo, hi] = w.floor
+  // Near an edge, only a crossing opponent needs to change sides. If the whole
+  // crowd flips together it reforms a single file against the opposite wall.
+  const room = e.depthSign < 0 ? p.y - lo : hi - p.y
+  const sign = crossing && room < 14 ? -e.depthSign : e.depthSign
+  return clamp(p.y + sign * width, lo + 2, hi - 2)
+}
+
+// Approach on a curve. A flanker keeps clear until past the shoulder. A direct
+// attacker cuts in over its last few steps, then winds up on a fixed line.
+function closeY(w, e, p, destination, reach) {
+  const dx = (e.x - p.x) * destination
+  const passing = dx < 0
+  const turn = passing ? 1 : clamp((dx - reach - 5) / 70, 0, 1)
+  const offset = arc(w, e, p, passing ? 24 : 15 + e.seed * 7, passing || e.flankAround) - p.y
+  if (passing) return p.y + offset
+  if (e.flankAround && dx < reach) return p.y + offset * clamp(1 - dx / reach, 0, 1)
+  return p.y + offset * turn
+}
+function waitY(w, e, p, passing = false) {
+  const span = 20 + 6 * Math.sin(e.t * 2.7 + e.seed * 6) + Math.abs(e.yOff) * 0.43
+  return arc(w, e, p, span, passing)
 }
 function seek(w, e, tx, ty, mul = 1) {
   // stay where the player can see you: the whole body, not just the feet
@@ -444,7 +474,8 @@ function seek(w, e, tx, ty, mul = 1) {
     dy = ty - e.y
   const sp = e.speed * mul
   e.vx = Math.abs(dx) > 3 ? Math.sign(dx) * sp : 0
-  e.vy = Math.abs(dy) > 2 ? Math.sign(dy) * sp * 0.62 : 0
+  // Ease into a lane so a small change of target does not twitch the walk cycle.
+  e.vy = Math.abs(dy) > 1.5 ? clamp(dy * 6, -sp * 0.68, sp * 0.68) : 0
   // separation: bodies, not points, so two big ones never stand in one spot on one depth line
   for (const o of w.enemies) {
     if (o === e || o.dead || o.st === 'enter' || (o.z || 0) > 20) continue
@@ -480,6 +511,7 @@ function startTell(w, e, kind, tell) {
     }
   }
   e.st = 'tell'
+  e.vy = 0
   e.t = 0
   e.kind = kind
   e.tell = tell * e.tellMul
@@ -508,6 +540,26 @@ function brain(w, e, dt) {
   const s = side(e, p)
   const playerDown =
     p.st === 'down' || p.st === 'knock' || p.st === 'dead' || p.st === 'out' || p.st === 'getup'
+  if (e.approach) {
+    const a = e.approach
+    // The point comes straight in. One wing cuts across the back and the other
+    // sweeps up the foreground. Sidestepping breaks the initial pincer.
+    if (
+      e.cd > 0 &&
+      w.phaseT < 2.32 &&
+      dx > 18 &&
+      !playerDown &&
+      Math.abs(p.y - a.y) < 13 &&
+      Math.abs(p.x - a.x) < 38
+    ) {
+      const span = a.slot === 1 ? 29 : 23
+      const t = clamp(w.phaseT / (a.slot === 1 ? 1.41 : 1.54), 0, 1)
+      const ty = a.y + a.wing * (span - (span - 4) * t)
+      seek(w, e, a.x + 28, ty, [1, 0.93, 1.08][a.slot])
+      return
+    }
+    e.approach = null
+  }
   if (e.bonus) {
     // derby pitch: they just walk into the strike zone
     seek(w, e, p.x + s * 22, p.y, 1)
@@ -543,7 +595,7 @@ function brain(w, e, dt) {
       w,
       e,
       clamp(tx, w.left + 14, w.right - 14),
-      p.y + (e.cd > 0 ? e.yOff * 0.6 : 0),
+      e.cd > 0 || (!e.token && w.tokens.ranged >= w.cap.ranged) ? waitY(w, e, p) : p.y,
       dx < sh.near * 0.7 ? 1.2 : 0.85
     )
     face(e, p)
@@ -568,7 +620,13 @@ function brain(w, e, dt) {
     }
     // dance around at mid range
     const want = 80 + e.hoverOff
-    seek(w, e, clamp(p.x + s * want, w.left + 10, w.right - 10), p.y + e.yOff * 0.5, 0.9)
+    seek(
+      w,
+      e,
+      clamp(p.x + s * want, w.left + 10, w.right - 10),
+      e.cd > 0 || e.t < 0.58 ? waitY(w, e, p) : p.y,
+      0.9
+    )
     face(e, p)
     // evade an incoming swing
     if (p.st === 'atk' && dx < 46 && !e.evaded && w.rng.chance(0.03)) {
@@ -597,13 +655,16 @@ function brain(w, e, dt) {
       if (dx < e.def.atk.range + 4 && aligned(e, p, 5) && w.takeToken(e, 'melee'))
         return startTell(w, e, 'melee', e.def.atk.tell)
     }
-    const want = e.token ? e.def.atk.range - 2 : 110 + e.hoverOff
+    // A pair holding two different flank lanes could backpedal forever against a walker.
+    // Once the feint has run its course, line up the bite or the long pounce.
+    const commit = e.token || (e.t > 1.25 && e.cd <= 0 && !playerDown && w.tokens.melee < w.cap.melee)
+    const want = commit ? e.def.atk.range - 2 : 110 + e.hoverOff
     seek(
       w,
       e,
       clamp(p.x + s * want, w.left + 10, w.right - 10),
-      p.y + (e.token ? 0 : e.yOff),
-      e.token ? 1 : 0.8
+      commit ? p.y : waitY(w, e, p),
+      commit ? 1 : 0.8
     )
     face(e, p)
     return
@@ -615,8 +676,15 @@ function brain(w, e, dt) {
       if (dx < e.def.atk.range + 2 && aligned(e, p, 6) && w.takeToken(e, 'melee'))
         return startTell(w, e, 'melee', e.def.atk.tell)
     }
-    const want = e.token || w.tokens.melee < w.cap.melee ? e.def.atk.range - 4 : 76 + e.hoverOff
-    seek(w, e, clamp(p.x + s * want, w.left + 10, w.right - 10), p.y, 0.9)
+    const advance = e.cd <= 0 && !playerDown && (e.token || w.tokens.melee < w.cap.melee)
+    const want = advance ? e.def.atk.range - 4 : 76 + e.hoverOff
+    seek(
+      w,
+      e,
+      clamp(p.x + s * want, w.left + 10, w.right - 10),
+      advance ? closeY(w, e, p, s, 90) : waitY(w, e, p),
+      0.9
+    )
     face(e, p)
     return
   }
@@ -625,7 +693,12 @@ function brain(w, e, dt) {
   const close = dx <= a.range + 2 && aligned(e, p, a.depth - 3)
   const had = !!e.token
   if (e.cd <= 0 && !playerDown && (e.token || w.takeToken(e, 'melee'))) {
-    if (!had) e.flank = flankSide(w, e, p)
+    if (!had) {
+      e.flank = flankSide(w, e, p)
+      const target = p.x + e.flank * (a.range - 3)
+      if (target < w.left + 12 || target > w.right - 12) e.flank = s
+      e.flankAround = e.flank !== s
+    }
     // a flanker only swings once it is on its side
     if (close && (e.flank == null || s === e.flank || e.t > 1.2)) return startTell(w, e, 'melee', a.tell)
     let mul = 1
@@ -638,7 +711,7 @@ function brain(w, e, dt) {
       mul = 2.4
     }
     const fs = e.flank ?? s
-    seek(w, e, p.x + fs * (a.range - 3), p.y + passY(e, p, fs), mul)
+    seek(w, e, p.x + fs * (a.range - 3), closeY(w, e, p, fs, a.range), mul)
     face(e, p)
     if (e.t > 4) {
       // give the slot up if we cannot get there
@@ -654,7 +727,7 @@ function brain(w, e, dt) {
   const hs = hoverSide(w, e, p)
   let tx = p.x + hs * want
   if (tx < w.left + 8 || tx > w.right - 8) tx = p.x - hs * want
-  seek(w, e, clamp(tx, w.left + 8, w.right - 8), p.y + e.yOff + passY(e, p, hs), 0.62)
+  seek(w, e, clamp(tx, w.left + 8, w.right - 8), waitY(w, e, p, (tx - p.x) * s < 0), 0.72)
   face(e, p)
   if (w.rng.chance(dt * 0.4)) {
     e.yOff = w.rng.range(-20, 20)
@@ -683,6 +756,7 @@ function actStart(w, e) {
     for (let i = 0; i < n; i++) {
       const vy = n > 1 ? (i - (n - 1) / 2) * 34 : (p.y - e.y) * 0.6
       w.shots.push({
+        volley: w.volley(e),
         owner: 'e',
         kind: sh.kind,
         // from the drawn hand, at the height a jump clears

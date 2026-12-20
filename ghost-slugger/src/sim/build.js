@@ -102,7 +102,6 @@ export function computeBuild(run) {
   }
   if (h('gloves')) {
     s.throwMul += 0.6
-    s.flyMul *= 1.3
   }
   if (h('spikes')) {
     s.poundMul += 0.8
@@ -128,6 +127,7 @@ export function computeBuild(run) {
     if (lv && u.apply) u.apply(s, lv)
   }
   ch.apply?.(s)
+  if (h('gloves')) s.flyMul *= 1.3
   // BOSS TREASURES: the rule they take away stays away, whatever else would give it back
   if (h('cork')) {
     s.chargeSpeed *= 2

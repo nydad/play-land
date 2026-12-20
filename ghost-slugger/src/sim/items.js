@@ -355,14 +355,14 @@ export function shotHit(w, s, e) {
 }
 // a briquette goes up: fire on every enemy near it and a patch of flame that keeps burning
 export function burst(w, x, y, dir = 1) {
-  procs.explode(w, x, y, 40, 24, '#ff6a3d', { burn: 10, launch: [150, 190] })
+  procs.explode(w, x, y, 40, 24 * w.b.itemMul, '#ff6a3d', { burn: 10 * w.b.itemMul, launch: [150, 190] })
   w.hazards.push({
     owner: 'p',
     kind: 'flame',
     x,
     y,
     r: 16,
-    dps: 8,
+    dps: 8 * w.b.itemMul,
     life: 2.4,
     t: 0,
     tick: 0,
@@ -440,7 +440,7 @@ function flyStep(w, it, dt) {
   it.z = Math.max(it.kind === 'manhole' ? 6 : 0, it.z + it.vz * dt)
   if (it.kind === 'manhole' && it.z <= 6) it.vz = 0
   for (const e of w.enemies) {
-    if (e.dead || e.ally || e.st === 'enter' || f.hits.has(e)) continue
+    if (!w.targetable(e) || f.hits.has(e)) continue
     if (Math.abs(e.x - it.x) < bodyW(e) + 12 && Math.abs(e.y - it.y) < 13 && (e.z || 0) < 40) {
       f.hits.add(e)
       if (it.kind === 'coal') {

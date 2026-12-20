@@ -1,0 +1,153 @@
+// Exercise the public builds at normal speed. Each page starts with empty storage.
+// The game is only observed. No scene jumps, state edits, clock control or bot inputs.
+// Optional arguments point at an extracted web archive and the downloaded HTML file.
+import { launchBrowser } from './browser.mjs'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import http from 'node:http'
+import { fileURLToPath } from 'node:url'
+
+const root = fileURLToPath(new URL('..', import.meta.url))
+const web = path.resolve(process.argv[2] || path.join(root, 'dist'))
+const standalone = path.resolve(process.argv[3] || path.join(root, 'release/GhostSlugger.html'))
+const files = new Map([['/GhostSlugger.html', standalone]])
+for (const name of fs.readdirSync(web, { recursive: true })) {
+  const file = path.join(web, name)
+  if (fs.statSync(file).isFile()) files.set('/cabinet/' + name.split(path.sep).join('/'), file)
+}
+files.set('/cabinet/', path.join(web, 'index.html'))
+const types = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.webmanifest': 'application/manifest+json',
+  '.html': 'text/html',
+}
+const server = http.createServer((req, res) => {
+  const f = files.get(req.url.split('?')[0])
+  if (!f) return res.writeHead(404).end()
+  res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' })
+  fs.createReadStream(f).pipe(res)
+})
+const browser = await launchBrowser()
+try {
+  await new Promise((next) => server.listen(0, '127.0.0.1', next))
+  for (const touch of [false, true]) {
+    const label = touch ? 'standalone touch' : 'web keyboard'
+    const page = await browser.newPage({
+      viewport: touch ? { width: 844, height: 390 } : { width: 960, height: 540 },
+      hasTouch: touch,
+      isMobile: touch,
+    })
+    page.setDefaultTimeout(15000)
+    const errors = [],
+      urls = new Set()
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('response', (r) => (r.status() >= 400 ? errors.push(r.url()) : urls.add(r.url())))
+    const scene = (n) =>
+      page.waitForFunction(
+        (name) => window.__game?.scene?.constructor.name === name && !window.__game.trans,
+        n
+      )
+    const wait = (fn) => page.waitForFunction(fn)
+    const tap = async (x = 240, y = 135) => {
+      const r = await page.locator('#c').boundingBox()
+      await page.touchscreen.tap(r.x + (r.width * x) / 480, r.y + (r.height * y) / 270)
+    }
+    const key = (k = 'z') => page.keyboard.press(k)
+    const ok = (...coords) => (touch ? tap(...coords) : key())
+    const openMenu = async () => {
+      await scene('Boot')
+      await ok()
+      await scene('Title')
+      await wait(() => !window.__game.input.held.ok)
+      await ok()
+      await wait(
+        () =>
+          window.__game.scene.mode === 'menu' &&
+          window.__game.scene.menu.rects.some(Boolean) &&
+          !window.__game.input.held.ok
+      )
+      const at = await page.evaluate(() => {
+        const m = window.__game.scene.menu
+        const [x, y, w, h] = m.rects[m.i]
+        return [x + w / 2, y + h / 2]
+      })
+      await ok(...at)
+    }
+    try {
+      await page.goto(
+        'http://127.0.0.1:' + server.address().port + (touch ? '/GhostSlugger.html' : '/cabinet/')
+      )
+      await openMenu()
+      await scene('Select')
+      await ok(120, 104)
+      await scene('StageIntro')
+      await wait(() => window.__game.scene.pf > 22)
+      await ok()
+      await wait(() => window.__game.scene.f > 40)
+      await ok()
+      await scene('MapScene')
+      await ok(46, 106)
+      await scene('Fight')
+      const seed = await page.evaluate(() => window.__game.scene.run.seed)
+      await wait(() => window.__game.scene.w.phase === 'fight')
+      if (touch) await page.locator('#pad .b-b').tap()
+      else await key('x')
+      await wait(() => window.__game.scene.w.player.z > 18)
+      if (touch) await page.locator('#pad .b-c').tap()
+      else await key('c')
+      await wait(() => window.__game.scene.w.player.st === 'dodge')
+      await wait(() => window.__game.scene.w.player.st === 'idle')
+      const landed = await page.evaluate(() => {
+        const p = window.__game.scene.w.player
+        return [p.z, p.vz]
+      })
+      assert.deepEqual(landed, [0, 0], label + ' suspended after jump + dodge')
+      if (touch) await page.locator('#pad .pause').tap()
+      else await key('Escape')
+      await wait(() => window.__game.scene.paused)
+      const frozen = await page.evaluate(() => window.__game.scene.w.frames)
+      await page.waitForTimeout(320)
+      assert.equal(await page.evaluate(() => window.__game.scene.w.frames), frozen)
+      await page.reload()
+      await openMenu()
+      await scene('Fight')
+      assert.equal(await page.evaluate(() => window.__game.scene.run.seed), seed)
+      await wait(() => window.__game.scene.w.phase === 'fight')
+      if (touch) {
+        await page.locator('#pad .b-a').tap()
+        await wait(() => window.__game.scene.w.player.st === 'atk')
+        assert.equal(urls.size, 1, 'standalone must not fetch separate assets')
+      } else {
+        await page.keyboard.down('z')
+        await wait(() => window.__game.scene.w.player.chargeLvl === 2)
+        await page.keyboard.up('z')
+        await wait(() => window.__game.scene.w.phase === 'go')
+        assert.equal(await page.evaluate(() => window.__game.scene.w.stats.kills), 3)
+        await page.keyboard.down('ArrowRight')
+        await wait(() => window.__game.scene.w.area === 1 && !window.__game.scene.w.trans)
+        await page.keyboard.up('ArrowRight')
+        assert.ok(urls.size > 20)
+      }
+      assert.deepEqual(errors, [])
+      console.log('PASS', label, 'jump, dodge, landing, pause, reload, resume, attack. URLs', urls.size)
+    } catch (e) {
+      console.error(
+        label,
+        await page.evaluate(() => {
+          const s = window.__game?.scene
+          return [s?.constructor.name, s?.mode, s?.w?.player.st, s?.paused, s?.w?.phase]
+        }),
+        errors
+      )
+      throw e
+    } finally {
+      await page.close()
+    }
+  }
+} finally {
+  await browser.close()
+  server.close()
+}

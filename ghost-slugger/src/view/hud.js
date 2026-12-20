@@ -82,11 +82,11 @@ export function drawHud(w, run, o = {}) {
   g.rect(
     34,
     12,
-    Math.round((bw * Math.max(0, p.hp)) / maxHp),
+    p.hp > 0 ? Math.max(1, Math.round((bw * Math.max(0, p.hp)) / maxHp)) : 0,
     5,
     low && Math.floor(w.time * 6) % 2 ? '#ff8a3d' : RED
   )
-  g.rect(34, 12, Math.round((bw * Math.max(0, p.hp)) / maxHp), 1, '#ff9aa4')
+  g.rect(34, 12, p.hp > 0 ? Math.max(1, Math.round((bw * Math.max(0, p.hp)) / maxHp)) : 0, 1, '#ff9aa4')
   for (let i = 1; i < 10; i++) g.rect(34 + Math.round((bw * i) / 10), 12, 1, 5, 'rgba(5,4,14,0.5)')
   g.text(String(Math.ceil(Math.max(0, p.hp))), 34 + bw + 4, 9, { f: 's', c: low ? RED : CREAM })
   // spirit: three stocks
@@ -248,7 +248,7 @@ export function drawHud(w, run, o = {}) {
     const hp = Math.max(0, tg.hp)
     g.rect(bx - 1, by - 1, bw2 + 2, 5, INK)
     g.rect(bx, by, bw2, 3, '#2a0a14')
-    g.rect(bx, by, Math.round((bw2 * hp) / tg.max), 3, '#e8c050')
+    g.rect(bx, by, hp > 0 ? Math.max(1, Math.round((bw2 * hp) / tg.max)) : 0, 3, '#e8c050')
   }
   // ---- boss bar ----
   if (bossOn) {
@@ -262,7 +262,13 @@ export function drawHud(w, run, o = {}) {
     g.rect(bx - 1, by - 1, bw2 + 2, 7, CREAM)
     g.rect(bx, by, bw2, 5, '#2a0a14')
     g.rect(bx, by, Math.round((bw2 * boss.hpLag) / boss.max), 5, '#ffd0d0')
-    g.rect(bx, by, Math.round((bw2 * hp) / boss.max), 5, boss.phase >= 2 ? '#ff2040' : '#c0283a')
+    g.rect(
+      bx,
+      by,
+      hp > 0 ? Math.max(1, Math.round((bw2 * hp) / boss.max)) : 0,
+      5,
+      boss.phase >= 2 ? '#ff2040' : '#c0283a'
+    )
     const marks = boss.def.ai === 'heukbeom' ? [0.62, 0.3] : [0.5]
     for (const m of marks) g.rect(bx + Math.round(bw2 * m), by - 2, 1, 9, CREAM)
     // poise: a thin gold line under the bar
@@ -279,7 +285,7 @@ export function drawHud(w, run, o = {}) {
     g.rect(bx - 1, by - 1, bw2 + 2, 7, CREAM)
     g.rect(bx, by, bw2, 5, '#2a0a14')
     g.rect(bx, by, Math.round((bw2 * foe.hpLag) / foe.max), 5, '#ffd0d0')
-    g.rect(bx, by, Math.round((bw2 * hp) / foe.max), 5, '#c0283a')
+    g.rect(bx, by, hp > 0 ? Math.max(1, Math.round((bw2 * hp) / foe.max)) : 0, 5, '#c0283a')
     if (!foe.open)
       g.rect(bx, by + 4, Math.round((bw2 * Math.min(foe.poise, foe.poiseMax)) / foe.poiseMax), 1, GOLD)
   }
@@ -291,7 +297,7 @@ export function drawHud(w, run, o = {}) {
   if (bn) {
     const k = 1 - bn.t / bn.life
     const inT = Math.min(1, k * 8)
-    const dx = Math.round((1 - inT) * 240)
+    const dx = slideX(k)
     if (strip) {
       const tw = g.measure(bn.text, 'l')
       const { x, y, bw } = bannerPlate(w, o.paused)
@@ -315,6 +321,7 @@ export function drawHud(w, run, o = {}) {
 }
 const BIG_BANNERS = new Set(['CLEAR', 'PERFECT', 'K.O.', 'TIME UP'])
 const STRIP_H = 17
+const slideX = (k) => Math.round((1 - Math.min(1, k * 8)) * (W / 2))
 // the top of the plates under the top bar's middle: below the BONUS timer or the room modifier
 const centreTop = (w) => (w.room.timer && w.phase === 'fight' ? 83 : w.mod && w.phase !== 'clear' ? 61 : 35)
 
@@ -331,7 +338,8 @@ export function bannerPlate(w, paused = false) {
   const bw = g.measure(bn.text, 'l') + (bn.sub ? 8 + g.measure(bn.sub, 'm') : 0) + 16
   const x = Math.round(W / 2 - bw / 2),
     y = centreTop(w)
-  return { x, y, bw, h: STRIP_H, box: { x0: x, x1: x + bw, y0: 0, y1: y + STRIP_H } }
+  const left = x + slideX(1 - bn.t / bn.life)
+  return { x, y, bw, h: STRIP_H, box: { x0: left, x1: left + bw, y0: 0, y1: y + STRIP_H } }
 }
 // below the banner strip when one shows
 const stripBelow = (w, paused) => {
@@ -364,7 +372,12 @@ export function gimPlate(w, paused = false) {
   const bw = ew + 6 + kw + 16
   const x = Math.round(W / 2 - bw / 2)
   const y = centreTop(w) + stripBelow(w, paused)
-  return { gm, k, x, y, bw, ew, box: { x0: x, x1: x + bw, y0: 0, y1: y + GIM_H } }
+  const left = x + slideX(k)
+  return { gm, k, x, y, bw, ew, box: { x0: left, x1: left + bw, y0: 0, y1: y + GIM_H } }
+}
+// The first charge / reflect lesson can be live while an area introduces its hazard.
+export function tipTop(w) {
+  return (gimPlate(w)?.box.y1 ?? centreTop(w)) + 3
 }
 function drawGim(gp) {
   if (!gp) return
@@ -372,7 +385,7 @@ function drawGim(gp) {
   // slides in as a banner does, fades on the way out
   const inT = Math.min(1, k * 8)
   const out = Math.min(1, (GIM_LIFE - k) * 5)
-  const dx = Math.round((1 - inT) * 240)
+  const dx = slideX(k)
   g.alpha(0.8 * inT * out)
   g.rect(x + dx, y, bw, GIM_H, INK)
   g.alpha(out)
@@ -433,8 +446,8 @@ export function toastPlate(w, run, paused = false) {
   const gp = gimPlate(w, paused)
   const below = gp ? gp.y - centreTop(w) + GIM_H + 2 : stripBelow(w, paused)
   const y0 = centreTop(w) + 3 + below
-  const y = y0 - Math.round(Math.max(0, 1 - k * 6) * 12)
-  const x = Math.round(W / 2 - bw / 2)
+  const y = y0
+  const x = Math.round(W / 2 - bw / 2 + Math.max(0, 1 - k * 6) * 12)
   const h = sub ? 22 : 13
   return { head, sub, bw, x, y, h, box: { x0: x, x1: x + bw, y0: 0, y1: y0 - 3 + h } }
 }

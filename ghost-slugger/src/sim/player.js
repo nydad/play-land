@@ -15,7 +15,7 @@ export const ATTACKS = {
     active: 4,
     rec: 9,
     dmg: 10,
-    reach: 36,
+    reach: 43,
     back: 6,
     depth: 11,
     kb: 60,
@@ -32,7 +32,7 @@ export const ATTACKS = {
     active: 4,
     rec: 10,
     dmg: 11,
-    reach: 38,
+    reach: 41,
     back: 6,
     depth: 11,
     kb: 70,
@@ -53,7 +53,7 @@ export const ATTACKS = {
     back: 8,
     depth: 13,
     launch: [240, 210],
-    hs: 10,
+    hs: 8,
     lunge: 90,
     fin: true,
     kind: 'bat',
@@ -85,7 +85,7 @@ export const ATTACKS = {
     back: 8,
     depth: 14,
     launch: [380, 170],
-    hs: 11,
+    hs: 8,
     lunge: 60,
     fin: true,
     kind: 'charge',
@@ -103,7 +103,7 @@ export const ATTACKS = {
     back: 10,
     depth: 15,
     launch: [580, 230],
-    hs: 14,
+    hs: 9,
     lunge: 80,
     fin: true,
     kind: 'charge',
@@ -317,6 +317,8 @@ export function makePlayer(w) {
     p.poise = 0
   }
   p.stagger = (dir, kb) => {
+    if (p.dying || p.st === 'dead' || p.st === 'out') return
+    if (p.z > 0) p.vz = Math.min(p.vz, 0)
     if (dir && p.st !== 'grab') p.dir = -Math.sign(dir)
     p.st = 'hurt'
     p.t = 0
@@ -336,6 +338,18 @@ const wants = (w, p, k, win = 0.16) => {
     return true
   }
   return false
+}
+
+// A midair action can replace the jump state. It still owns the same height and
+// vertical velocity until the feet meet the floor.
+function descend(p, dt) {
+  if (p.z <= 0) return
+  p.vz -= GRAV * dt
+  p.z = Math.max(0, p.z + p.vz * dt)
+  if (!p.z) {
+    p.vz = 0
+    p.airUsed = p.airSwung = false
+  }
 }
 
 export function updatePlayer(w, p, dt) {
@@ -365,10 +379,11 @@ export function updatePlayer(w, p, dt) {
         p.frame = 15
         break
       }
-      p.running = !!p.runReq && inp.x === p.runReq
+      p.running = (!!p.runReq && inp.x === p.runReq) || (w.phase === 'go' && w.phaseT > 0.2 && inp.x > 0)
       if (act(w, p)) break
       p.vx = inp.x * spd * (p.running ? RUN : 1)
-      p.vy = inp.y * SPEED_Y * b.speed * (p.running ? 0.6 : 1)
+      // Steering into or out of the foreground stays responsive during a run.
+      p.vy = inp.y * SPEED_Y * b.speed
       if (inp.x) p.dir = inp.x
       p.st = inp.x || inp.y ? 'walk' : 'idle'
       if (p.st === 'walk') p.walk += dt * 9 * b.speed * (p.running ? 1.7 : 1)
@@ -539,11 +554,6 @@ export function updatePlayer(w, p, dt) {
         const sweet = lvl === 2 && p.sweetT < 0.16 * b.sweetWin
         startAttack(w, p, lvl === 2 ? 'c2' : 'c1')
         p.sweet = sweet
-        if (sweet) {
-          p.critNext = true
-          w.pop(p.x, p.y - 84, 'SWEET SPOT', '#ffcf3f')
-          w.sfx('just')
-        }
         procs.onCharge(w, lvl)
       }
       break
@@ -581,8 +591,8 @@ export function updatePlayer(w, p, dt) {
           for (const e of w.enemies) {
             if (p.hitSet.has(e) || e.dead || e.ally || e.st === 'down') continue
             if (!w.inBox(e, x0, x1, p.y, a.depth, p.z - 10, p.z + 60)) continue
-            p.hitSet.add(e)
-            w.hit(e, { dmg: a.dmg, kind: 'air', dir: p.dir, launch: a.launch, hs: a.hs, atk: a })
+            if (w.hit(e, { dmg: a.dmg, kind: 'air', dir: p.dir, launch: a.launch, hs: a.hs, atk: a }))
+              p.hitSet.add(e)
           }
           reflectShots(w, p, p.x + p.dir * 16, p.z + 30, 26, a)
         }
@@ -599,15 +609,17 @@ export function updatePlayer(w, p, dt) {
             const x0 = p.dir > 0 ? p.x - 8 : p.x - 34,
               x1 = p.dir > 0 ? p.x + 34 : p.x + 8
             if (w.inBox(e, x0, x1, p.y, 13, p.z - 40, p.z + 34)) {
-              p.hitSet.add(e)
-              w.hit(e, {
-                dmg: 13,
-                kind: 'air',
-                dir: p.dir,
-                launch: e.z > 6 ? [60, 0] : [70, 120],
-                spike: true,
-                hs: 4,
-              })
+              if (
+                w.hit(e, {
+                  dmg: 13,
+                  kind: 'air',
+                  dir: p.dir,
+                  launch: e.z > 6 ? [60, 0] : [70, 120],
+                  spike: true,
+                  hs: 4,
+                })
+              )
+                p.hitSet.add(e)
             }
           }
           reflectShots(w, p, p.x + p.dir * 14, p.z - 4, 26)
@@ -651,6 +663,7 @@ export function updatePlayer(w, p, dt) {
       break
     case 'dodge': {
       const dur = 0.24
+      descend(p, dt)
       // AFTERIMAGE at EPIC/LV3: untouchable for the whole of it
       if (p.t < (b.mods.has('soul_dodge') ? dur : 0.18)) p.inv = Math.max(p.inv, 0.02)
       p.frame = 12
@@ -671,7 +684,8 @@ export function updatePlayer(w, p, dt) {
         startDodge(w, p)
         break
       }
-      if (p.t > 0.05 && wants(w, p, 'a', 0.2)) {
+      // Hang on to an early press until the first grounded frame of the rising swing.
+      if (p.t > 0.05 && p.z === 0 && wants(w, p, 'a', 0.2)) {
         procs.onDodgeEnd(w)
         startAttack(w, p, 'up')
         // IRON STEP at EPIC/LV3: the rising swing breaks a guard and sends it high
@@ -690,10 +704,12 @@ export function updatePlayer(w, p, dt) {
       break
     }
     case 'hurt':
+      // A light interruption during a jump still needs to land.
+      descend(p, dt)
       p.frame = 13
       p.vx = approach(p.vx, 0, 400 * dt)
       p.vy = 0
-      if (p.t > 0.3) {
+      if (p.t > 0.3 && p.z <= 0) {
         p.st = 'idle'
         p.inv = Math.max(p.inv, 0.25)
       }
@@ -777,23 +793,25 @@ export function updatePlayer(w, p, dt) {
         for (const e of w.enemies) {
           if (p.hitSet.has(e) || e.dead) continue
           if (Math.abs(e.x - p.x) < 44 + bodyW(e) && Math.abs(e.y - p.y) < 15 && (e.z || 0) < 60) {
+            const d = Math.sign(e.x - p.x) || 1
+            if (
+              !w.hit(e, {
+                dmg: 14,
+                kind: 'special',
+                dir: d,
+                launch: [210, 200],
+                hs: 4,
+                breaks: true,
+                noHooks: true,
+              })
+            )
+              continue
             p.hitSet.add(e)
-            // the spin costs HP only when it connects (Final Fight rule), never below 1
             if (!p.despPaid && !w.b.mods.has('fire_special')) {
               p.despPaid = true
               p.hp = Math.max(1, p.hp - 8)
               w.pop(p.x, p.y - 80, '-8', '#ff4a5a')
             }
-            const d = Math.sign(e.x - p.x) || 1
-            w.hit(e, {
-              dmg: 14,
-              kind: 'special',
-              dir: d,
-              launch: [210, 200],
-              hs: 4,
-              breaks: true,
-              noHooks: true,
-            })
           }
         }
         reflectShots(w, p, p.x, 30, 46)
@@ -857,18 +875,36 @@ function groundTarget(w, p) {
   }
   return down
 }
+function aimTarget(w, p, a, dir) {
+  if (!a.reach) return null
+  let closest = null,
+    best = Infinity
+  for (const e of w.enemies) {
+    if (!w.targetable(e) || (e.z || 0) > (a.z1 ?? 66)) continue
+    if (a.otg ? e.st !== 'down' : e.st === 'down' && a.kind !== 'charge') continue
+    const dx = (e.x - p.x) * dir,
+      dy = Math.abs(e.y - p.y)
+    if (dx < 0 || dx > a.reach + bodyW(e) + 4 || dy > a.depth + 4) continue
+    const d = dx + dy * 2
+    if (d < best) {
+      best = d
+      closest = e
+    }
+  }
+  return closest
+}
 function startAttack(w, p, id) {
   const a = ATTACKS[id]
   const inp = p.inp
   if (inp.x) p.dir = inp.x
   else if (id === 'j1' || id === 'c1' || id === 'c2') {
-    // aim assist: turn to a target that is close behind
-    const t = w.nearest(p.x, p.y, null, 70)
-    if (t && Math.abs(t.y - p.y) < 16) p.dir = Math.sign(t.x - p.x) || p.dir
+    // Respect the stance when a hittable enemy is in front. An overlapping enemy at the
+    // back of the shoulder must not steal a swing aimed down a crowded lane.
+    const ahead = aimTarget(w, p, a, p.dir)
+    if (!ahead && aimTarget(w, p, a, -p.dir)) p.dir *= -1
   }
-  // depth assist: lean a few pixels toward the closest target in the lane
-  const t = w.nearest(p.x + p.dir * 24, p.y, null, 60)
-  if (t && Math.abs(t.y - p.y) < 14 && Math.abs(t.y - p.y) > 2) p.y += clamp(t.y - p.y, -4, 4)
+  const t = aimTarget(w, p, a, p.dir)
+  if (t && Math.abs(t.y - p.y) > 2) p.y += clamp(t.y - p.y, -4, 4)
   p.st = 'atk'
   p.t = 0
   p.atk = a
@@ -942,6 +978,11 @@ function slamFloor(w, p, a) {
 function startDodge(w, p) {
   const inp = p.inp,
     b = w.b
+  // Cut the ascent, keep any faster descent. Even an apex dodge lands inside
+  // the existing invulnerability window. A chain never resets the fall.
+  p.z = Math.max(0, p.z)
+  const landing = 0.15
+  p.vz = p.z > 0 ? Math.min(p.vz, 0, (GRAV * landing) / 2 - p.z / landing) : 0
   p.dodges--
   p.dodgeCd = 0
   p.st = 'dodge'
@@ -1015,21 +1056,22 @@ function strike(w, p, a) {
     if (e.st === 'down' && !(a.otg && !e.otgN) && a.kind !== 'charge') continue
     if (a.otg && e.st !== 'down') continue
     if (!w.inBox(e, x0, x1, p.y, a.depth, 0, a.z1 ?? 66)) continue
-    p.hitSet.add(e)
-    if (a.otg) e.otgN = 1
     const sweet = p.sweet
     const lastPass = a.rehit && p.pass >= Math.floor((a.active - 1) / a.rehit)
     const launch = lastPass && a.lastLaunch ? a.lastLaunch : a.launch
     // a multi-pass finisher is only a finisher on its last pass
     const fin = a.fin && (!a.rehit || lastPass)
-    w.hit(e, {
+    const landed = w.hit(e, {
+      crit: sweet,
+      contactX: clamp(e.x, x0, x1),
+      contactZ: clamp(a.smear?.z ?? 34, e.z || 0, (e.z || 0) + e.def.h),
       dmg: a.dmg * (sweet ? 1.3 : 1),
       kind: a.kind,
       dir: p.dir,
       launch: launch ? (sweet ? [launch[0] * 1.25, launch[1]] : launch) : null,
       kb: a.kb,
       stun: a.stun,
-      hs: a.volt && !lastPass ? 3 : a.hs + (sweet ? 4 : 0),
+      hs: a.volt && !lastPass ? 3 : a.hs + (sweet ? 1 : 0),
       fin,
       homer: a.homer,
       // DIAMOND BAT at EPIC/LV3: every swing goes through a shield
@@ -1037,6 +1079,15 @@ function strike(w, p, a) {
       spark: a.volt ? '#ffe14d' : undefined,
       atk: a,
     })
+    // A rejected frame (walk-in, get-up, invulnerability) cannot spend the swing.
+    if (landed) {
+      if (sweet && !p.hitSet.size) {
+        w.pop(p.x, p.y - 88, 'SWEET SPOT', '#ffcf3f')
+        w.sfx('just')
+      }
+      p.hitSet.add(e)
+      if (a.otg) e.otgN = 1
+    }
   }
   batItems(w, p, x0, x1, a)
   for (const k of w.props) {
@@ -1063,7 +1114,10 @@ function reflectShots(w, p, cx, cz, radius, a) {
 // ---------- grab and throw ----------
 function tryGrab(w, p, dt) {
   const inp = p.inp
-  if (!inp.x) {
+  // A walk out of either corner must never turn into an involuntary boss grapple.
+  const leavingWall = inp.x > 0 ? p.x - w.left <= 46 : w.right - p.x <= 46
+  // A diagonal step is a pass. Keep pushing horizontally for a deliberate grab.
+  if (!inp.x || inp.y) {
     p.grabT = 0
     return
   }
@@ -1071,7 +1125,9 @@ function tryGrab(w, p, dt) {
     (e) =>
       !e.dead &&
       // a boss only while it reels from an OPENING; a heavy never
-      (e.def.boss ? e.st === 'stagger' : !e.def.heavy && (e.st === 'move' || e.st === 'hurt')) &&
+      (e.def.boss
+        ? !leavingWall && e.st === 'stagger'
+        : !e.def.heavy && (e.st === 'move' || e.st === 'hurt')) &&
       (!e.bounty || e.open) &&
       !e.ally &&
       !(e.z > 2) &&
@@ -1083,8 +1139,14 @@ function tryGrab(w, p, dt) {
     p.grabT = 0
     return
   }
+  if (p.grabTarget !== e) {
+    p.grabTarget = e
+    p.grabT = 0
+  }
   p.grabT += dt
   if (p.grabT < 0.1) return
+  p.grabT = 0
+  p.grabTarget = null
   const boss = !!e.def.boss
   p.st = 'grab'
   p.t = 0
@@ -1285,9 +1347,9 @@ function updateSwing(w, p, dt) {
   for (const o of w.enemies) {
     if (o === e || o.dead || o.ally || p.hitSet.has(o) || o.st === 'enter') continue
     if (Math.abs(o.x - e.x) < bodyW(o) + 14 && Math.abs(o.y - e.y) < 13 && (o.z || 0) < 40) {
-      p.hitSet.add(o)
       const d = Math.sign(o.x - p.x) || 1
-      w.hit(o, { dmg: S.dmg, kind: 'throw', dir: d, launch: S.launch, hs: 6, breaks: true })
+      if (w.hit(o, { dmg: S.dmg, kind: 'throw', dir: d, launch: S.launch, hs: 6, breaks: true }))
+        p.hitSet.add(o)
     }
   }
   if (k < 1) return
@@ -1476,7 +1538,7 @@ function updateWisp(w, p, dt) {
     })
   procs.tigerStep(w, { t: p.t, x: p.x, y: p.y })
   for (const e of w.enemies) {
-    if (e.dead || e.ally || k.hits.has(e) || e.st === 'enter' || e.hidden) continue
+    if (!w.targetable(e) || k.hits.has(e)) continue
     if (Math.abs(e.x - p.x) < bodyW(e) + 22 && Math.abs(e.y - p.y) < 20 && (e.z || 0) < 60) {
       k.hits.add(e)
       procs.wispHit(w, p, e, i, k.n)

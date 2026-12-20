@@ -1,6 +1,7 @@
 // Six bosses. Shared rule: JUST DODGE a rush and the boss is left open (stagger).
 import { clamp, approach } from '../core/util.js'
 import { spawnEnemy, bigBounds } from './enemy.js'
+import { tracking } from './marks.js'
 import { STAGES } from '../data/stages.js'
 
 // The night's rule for a boss, like a boss blind: one is rolled onto each boss node (sim/run.js
@@ -55,17 +56,28 @@ const dmg = (e, n) => Math.round(n * e.dmgMul * (1 + 0.1 * (e.grow || 0)) * (e.p
 const tellMul = (e, w) => e.tellMul * (e.phase >= 3 ? 0.78 : e.phase === 2 ? 0.88 : 1)
 
 function warn(w, e, t) {
-  w.addFx({ type: 'warn', x: e.x, y: e.y, z: e.def.h * e.scale + 8, life: t, color: '#ff4a5a' })
+  w.addFx({
+    type: 'warn',
+    from: e,
+    move: e.mv,
+    x: e.x,
+    y: e.y,
+    z: e.def.h * e.scale + 8,
+    life: t,
+    color: '#ff4a5a',
+  })
   w.sfx('tell')
 }
 function lane(w, e, t, len = 480) {
   w.hazards.push({
     kind: 'lane',
+    from: e,
+    move: e.mv,
     x: e.x,
     y: e.y,
     dir: e.dir,
     len,
-    life: t,
+    life: t + 1 / 60,
     t: 0,
     follow: null,
     color: '#ff4a5a',
@@ -106,6 +118,7 @@ function shock(w, e, o = {}) {
 }
 function orb(w, e, x, y, vx, vy, d, o = {}) {
   w.shots.push({
+    volley: w.volley(e),
     owner: 'e',
     kind: o.kind || 'ghostfire',
     x,
@@ -161,14 +174,27 @@ const BOSSES = {
       stomp(w, e, p, m, dt) {
         if (m.step === 0) {
           e.frame = e.def.sprite[2]
-          if (once(m)) warn(w, e, 0.85 * tellMul(e, w))
-          if (m.t > 0.85 * tellMul(e, w)) {
+          const wind = 0.85 * tellMul(e, w)
+          if (once(m)) {
+            warn(w, e, wind)
+            w.sfx('quakeTell')
+            w.hazards.push({ kind: 'quakeTell', from: e, move: m, x: e.x, y: e.y, t: 0, life: wind + 1 / 60 })
+          }
+          e.bob = 10 * Math.sin(Math.PI * Math.min(1, m.t / wind))
+          if (m.t >= wind) {
             next(m)
+            e.frame = e.def.sprite[3]
+            e.landT = 0.13
             shock(w, e, { dmg: 11 })
           }
         } else if (m.step === 1) {
           e.frame = e.def.sprite[3]
           const twice = e.phase >= 2 || rule(e, 'aftershock')
+          if (twice && !m.echo) {
+            m.echo = true
+            w.hazards.push({ kind: 'quakeTell', from: e, move: m, x: e.x, y: e.y, t: 0, life: 0.45 + 1 / 60 })
+            w.sfx('quakeTell')
+          }
           if (twice && m.t > 0.45 && !m.second) {
             m.second = true
             shock(w, e, { dmg: 11, speed: 210 })
@@ -238,6 +264,7 @@ const BOSSES = {
             next(m)
             m.mark = {
               kind: 'slam',
+              move: m,
               x: clamp(p.x, ...bigBounds(w, e)),
               y: p.y,
               r: 38,
@@ -313,6 +340,7 @@ const BOSSES = {
             e.pullDone = false
             m.rope = {
               kind: 'rope',
+              move: m,
               x: e.x,
               y: e.y,
               dir: e.dir,
@@ -477,7 +505,7 @@ const BOSSES = {
         // HOMING PILLARS: each ring creeps after her feet for the first half of its wind-up
         if (rule(e, 'homing'))
           for (const h of (m.pils ||= []))
-            if (!h.fired && h.t < h.warn * 0.5) {
+            if (tracking(h)) {
               h.x += clamp(p.x - h.x, -110 * dt, 110 * dt)
               h.y += clamp(p.y - h.y, -50 * dt, 50 * dt)
             }
@@ -572,7 +600,7 @@ const BOSSES = {
       roll(w, e, p, m, dt) {
         return rush(w, e, p, m, dt, { tell: 0.66, speed: 320, d: 16 })
       },
-      pound(w, e, p, m) {
+      pound(w, e, p, m, dt) {
         if (m.step === 0) {
           e.frame = e.def.sprite[2]
           const t = 0.8 * tellMul(e, w)
@@ -581,6 +609,7 @@ const BOSSES = {
             // the floor shows where the fists land for the whole wind-up
             w.hazards.push({
               kind: 'slam',
+              move: m,
               x: e.x,
               y: e.y,
               r: 44 * e.scale,
@@ -591,7 +620,8 @@ const BOSSES = {
               from: e,
             })
           }
-          if (m.t > t) {
+          if (m.t + dt >= t) {
+            e.frame = e.def.sprite[3]
             next(m)
             shock(w, e, { dmg: 12, speed: 200, r0: 44 * e.scale })
           }
@@ -608,6 +638,8 @@ const BOSSES = {
           for (let i = 0; i < 3; i++)
             w.hazards.push({
               kind: 'scrap',
+              r: 16,
+              ry: 8,
               x: i === 0 ? clamp(p.x, w.left + 14, w.right - 14) : w.rng.range(lo, hi),
               y: i === 0 ? p.y : w.rng.range(w.floor[0] + 6, w.floor[1] - 6),
               life: 30,
@@ -727,10 +759,11 @@ const BOSSES = {
             face(e, p)
             m.mark = {
               kind: 'slam',
+              move: m,
               x: clamp(p.x, ...bigBounds(w, e)),
               y: p.y,
               r: 32,
-              warn: 0.75 * tellMul(e, w) + 0.35,
+              warn: 0.45 * tellMul(e, w) + 0.45 + 1 / 60,
               dmg: dmg(e, 16),
               life: 2,
               t: 0,
@@ -971,7 +1004,18 @@ export function updateBoss(w, e, dt) {
         e.poiseLock = w.time + 3
         // shaking it off pushes you away (no damage), so an opening has an end
         const r = 58 * e.scale
-        if (Math.abs(p.x - e.x) < r && Math.abs(p.y - e.y) < 18 && p.z < 30 && p.st !== 'dead') {
+        // A recovery push is optional. Never turn a lethal knockdown into 'hurt',
+        // pull an airborne slugger to the ground, or cancel an invulnerable dodge.
+        if (
+          !p.dying &&
+          p.hp > 0 &&
+          p.inv <= 0 &&
+          p.z === 0 &&
+          p.st !== 'dead' &&
+          p.st !== 'out' &&
+          Math.abs(p.x - e.x) < r &&
+          Math.abs(p.y - e.y) < 18
+        ) {
           p.stagger(Math.sign(p.x - e.x) || 1, 200)
           p.inv = Math.max(p.inv, 0.3)
         }

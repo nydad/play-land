@@ -3,3 +3,4 @@ output/
 .cache/
 *.log
 dist/
+release/*.zip

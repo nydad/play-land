@@ -1,7 +1,7 @@
 // Card picks after a fight, and the tally after a boss.
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas } from '../core/util.js'
-import { drawCard, hitRect, hints, panel, title as heading, C } from '../view/ui.js'
+import { btn, duoPreview, drawCard, hitRect, hints, panel, title as heading, C } from '../view/ui.js'
 import { SCHOOLS } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
 import * as flow from './flow.js'
@@ -18,7 +18,7 @@ export class Reward {
     this.run = run
     this.kind = o.kind
     this.school = o.school
-    this.step = o.kind === 'boss' ? 'relic' : 'charm'
+    this.step = o.kind === 'boss' || o.step === 'relic' ? 'relic' : 'charm'
     // every other ELITE pays a treasure as well (the map says which); the count is kept on the run
     this.treasure =
       o.kind === 'boss' || o.kind === 'secret' || (o.kind === 'elite' && run.eliteWins % 2 === 1)
@@ -33,8 +33,11 @@ export class Reward {
     if (this.dealt) return
     this.dealt = true
     // saved before the deal: a resumed run sees the same three cards
-    game.suspend(this.run, { s: 'reward', kind: this.kind, school: this.school })
+    this.saveDeal(game)
     this.deal()
+  }
+  saveDeal(game) {
+    game.suspend(this.run, { s: 'reward', kind: this.kind, school: this.school, step: this.step })
   }
   deal() {
     const run = this.run
@@ -60,6 +63,7 @@ export class Reward {
     const inp = game.input
     this.t += 1 / 60
     this.flip += 1 / 60
+    if (this.claimed || this.flip < 0.35) return
     const n = this.cards.length
     if (inp.pressed.left) {
       this.sel = (this.sel - 1 + n) % n
@@ -78,20 +82,25 @@ export class Reward {
       } else if (this.rerollRect && hitRect(inp.pointer, this.rerollRect)) return this.reroll(game)
     }
     if ((inp.pressed.d || inp.pressed.c) && this.step === 'charm') return this.reroll(game)
-    if ((inp.pressed.ok || inp.pressed.a) && this.flip > 0.35) this.pick(game)
+    if (inp.pressed.ok || inp.pressed.a) this.pick(game)
   }
   reroll(game) {
     if (this.run.rerolls <= 0 || this.step !== 'charm') return game.sfx('deny')
     this.run.rerolls--
+    this.saveDeal(game)
     game.sfx('blip')
     this.deal()
   }
   pick(game) {
+    if (this.claimed || this.flip < 0.35 || game.trans) return
+    this.claimed = true
     const card = this.cards[this.sel]
     this.run.take(card)
     game.sfx(card.type === 'duo' || card.type === 'relic' ? 'power' : 'select')
     if ((this.kind === 'elite' || this.kind === 'secret') && this.step === 'charm' && this.treasure) {
       this.step = 'relic'
+      this.claimed = false
+      this.saveDeal(game)
       this.deal()
       return
     }
@@ -125,9 +134,10 @@ export class Reward {
           : this.kind === 'elite'
             ? '현상금은 부적으로 받는다.'
             : this.school
-              ? SCHOOLS[this.school].kr + ' 칸 몫이다.'
+              ? SCHOOLS[this.school].en + '  ·  같은 칸의 부적은 교체됩니다.'
               : ''
-    g.text(sub, W / 2, 34, { f: 'm', c: C.dim, align: 'center' })
+    const preview = duoPreview(run, this.cards[this.sel])
+    g.text(preview?.text || sub, W / 2, 34, { f: 'm', c: preview?.color || C.dim, align: 'center' })
     const n = this.cards.length
     const cw = 136,
       ch = 158,
@@ -144,7 +154,7 @@ export class Reward {
     this.rerollRect = null
     if (this.step === 'charm') {
       const can = run.rerolls > 0
-      const label = (game.touchMode ? 'REROLL' : 'V  REROLL') + ' ×' + run.rerolls
+      const label = (game.touchMode ? 'REROLL' : btn(game, 'd') + '  REROLL') + ' ×' + run.rerolls
       g.text(label, W / 2, 226, { f: 'm', c: can ? C.cyan : '#4a4470', align: 'center' })
       this.rerollRect = [W / 2 - 50, 222, 100, 16]
     }
@@ -154,22 +164,25 @@ export class Reward {
 
 // After a boss: the arcade tally.
 export class StageClear {
-  constructor(run, w) {
+  constructor(run, w, saved = null, unlock = false) {
     this.run = run
-    this.w = w
     this.t = 0
-    const tally = stageClearTally(run, w)
+    // Keep the tally, not a World. A reload before the last line must neither
+    // replay a defeated boss nor pay out the bonus or heal a second time.
+    let tally = saved
+    if (!tally) {
+      const was = run.gotFeats.length
+      bossFeats(run, w)
+      tally = { ...stageClearTally(run, w), feats: run.gotFeats.slice(was), unlock }
+    }
+    this.tally = tally
     this.ranks = tally.ranks
     this.rank = tally.rank
     this.lines = tally.lines
-    const time = tally.time
-    // feats that only a boss can settle
-    const was = run.gotFeats.length
-    bossFeats(run, w)
-    this.feats = run.gotFeats.slice(was)
+    this.feats = tally.feats
     this.total = tally.total
     this.applied = false
-    this.time = time
+    this.time = tally.time
   }
   enter(game) {
     game.music('bossclear')
@@ -186,8 +199,11 @@ export class StageClear {
       this.run.addScore(this.total)
       game.sfx('coin')
       // heal between stages
-      this.healed = this.run.heal(bossHeal(this.run))
-      game.suspend(this.run, { s: 'reward', kind: 'boss' })
+      if (this.run.stage === 5) game.suspend(this.run, { s: 'pitch' })
+      else {
+        this.healed = this.run.heal(bossHeal(this.run))
+        game.suspend(this.run, { s: 'reward', kind: 'boss' })
+      }
     }
     if (this.applied && this.t > 3 && (inp.pressed.ok || inp.pressed.a || inp.pointer))
       flow.bossReward(game, this.run)
@@ -201,6 +217,15 @@ export class StageClear {
     g.alpha(0.7)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
+    const knot = [
+      '첫 매듭이 풀렸다. 실 끝이 잠실로 뻗는다.',
+      '두 번째 매듭이 풀리자 막차 출발음이 울렸다.',
+      '세 번째 매듭이 풀렸다. 문틈으로 꽃잎이 든다.',
+      '네 번째 매듭이 풀렸다. 남산에서 쇳소리가 난다.',
+      '다섯 번째 매듭이 풀렸다. 인왕산에서 범이 운다.',
+      '마지막 매듭이 풀렸다. 공이 다시 떠오른다.',
+    ]
+    if (this.applied) g.text(knot[run.stage], W / 2, 9, { f: 'm', c: C.cyan, align: 'center' })
     g.text('STAGE ' + (run.stage + 1) + ' CLEAR', W / 2, 30, {
       f: 'l',
       s: 2,
@@ -241,7 +266,7 @@ export class StageClear {
       g.text(commas(this.total), W - 120, 176, { f: 'l', c: C.gold, align: 'right' })
       g.text('SCORE ' + pad(run.score, 8), W / 2, 202, { f: 'm', c: C.cream, align: 'center' })
       if (this.healed) g.text('HP +' + this.healed, W / 2, 216, { f: 'm', c: C.green, align: 'center' })
-      if (run.unlockedNow && this.t > 2) {
+      if (this.tally.unlock && this.t > 2) {
         if (Math.floor(this.t * 3) % 2)
           g.text('NEW SLUGGER: TAEJIN', W / 2, 232, { f: 'l', c: C.cyan, align: 'center' })
       }
@@ -249,14 +274,14 @@ export class StageClear {
         g.text(
           this.feats.map((id) => '★ ' + featById[id].en).join('   '),
           W / 2,
-          run.unlockedNow ? 246 : 234,
+          this.tally.unlock ? 246 : 234,
           {
             f: 'm',
             c: C.gold,
             align: 'center',
           }
         )
-      if (this.t > 3) hints(game, [['ok', 'NEXT']])
+      if (this.t > 3) hints(game, [['ok', run.stage === 5 ? 'LAST PITCH' : 'NEXT']])
     }
   }
 }

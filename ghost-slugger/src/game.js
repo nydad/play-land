@@ -17,8 +17,11 @@ export class Game {
     chip.setVolumes(this.save.settings.music, this.save.settings.sfx)
   }
   go(scene, o = {}) {
-    if (o.cut || !this.scene) return this.swap(scene)
-    if (this.trans) {
+    if (o.cut || !this.scene) {
+      this.trans = null
+      return this.swap(scene)
+    }
+    if (this.trans && !this.trans.swapped) {
       this.trans.to = scene
       return
     }
@@ -43,7 +46,8 @@ export class Game {
         this.swap(tr.to)
       }
       if (tr.t >= tr.dur * 2) this.trans = null
-      if (!tr.swapped) return
+      // Poll through the whole wipe, but do not feed a tap to either scene mid-swap.
+      if (this.trans) return
     }
     this.scene?.update(this)
   }

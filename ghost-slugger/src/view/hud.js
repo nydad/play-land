@@ -148,16 +148,16 @@ function slotOf(w) {
       boss.def.ai === 'heukbeom' ? [1, fuse ? 0.75 : 0.62, fuse ? 0.4 : 0.3, 0] : [1, fuse ? 0.7 : 0.5, 0]
     return { e: boss, big: true, name: boss.def.en, sub: boss.def.title, subC: '#c8c0e0', cuts, rate: 0.005 }
   }
-  // an ELITE room's bounty, while it stands
+  // an ELITE room's bounty or the stage's MID BOSS, while it stands (a mid-boss has three layers)
   const foe = w.foe
   if (foe && !foe.dead && foe.st !== 'enter')
     return {
       e: foe,
       big: true,
       name: foe.bounty.en,
-      sub: 'BOUNTY  ' + foe.bounty.kr,
-      subC: GOLD,
-      cuts: [1, 0.5, 0],
+      sub: (foe.mid ? 'MID BOSS  ' : 'BOUNTY  ') + foe.bounty.kr,
+      subC: foe.mid ? '#ff8a3d' : GOLD,
+      cuts: foe.mid ? [1, 0.67, 0.34, 0] : [1, 0.5, 0],
       rate: 0.007,
     }
   const tg = w.target

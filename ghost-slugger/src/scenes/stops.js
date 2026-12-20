@@ -100,7 +100,10 @@ export class Shop {
         if (!card.sold && card !== it && card.type === 'charm')
           card.replace = run.inSlot(charmById[card.id].slot)?.id
       }
-      this.msg = '고맙습니다~ 또 오세요.'
+      // dry: what went into the bag, and a charm's level now
+      const c = it.type === 'charm' || it.type === 'up' ? charmById[it.id] : null
+      const lv = c && run.owned(it.id)?.lv
+      this.msg = c ? c.en + (lv ? ' LV' + lv : '') + '.' : '샀다.'
     }
     it.sold = true
     game.sfx('coin')

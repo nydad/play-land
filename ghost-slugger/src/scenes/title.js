@@ -132,7 +132,7 @@ export class Boot {
       game.sfx('coin')
       game.sfx('poweron')
     }
-    if (this.on >= 0 && ++this.on > 10) game.go(new Title({ boot: true }), { cut: true })
+    if (this.on >= 0 && ++this.on > 10) flow.boot(game)
   }
   draw(game) {
     if (this.on < 0) return drawBoot(game, null, this.f)

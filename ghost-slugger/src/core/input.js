@@ -27,6 +27,8 @@ const KEYS = {
   Backspace: ['back'],
   KeyP: ['pause'],
 }
+// codes that already mean a button: initials entry must not also type them as letters
+export const BOUND = new Set(Object.keys(KEYS))
 // Standard mapping: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 9 Start, 12-15 dpad
 const PAD = {
   0: ['b', 'ok'],

@@ -293,6 +293,90 @@ Object.assign(ENEMIES, {
     shot: { kind: 'lob', tell: 0.9, speed: 0, dmg: 12, near: 100, far: 190 },
   },
 })
+// More variants, one rule each (sim/enemy.js):
+//   BIG MASK     a head taller and slow: one overhead that knocks you down, no string
+//   RED MASK     hits from the front glance off (GUARD) and it shoves back; open from behind,
+//                to a grab, a throw or a CHARGE, and four glancing hits break the guard
+//   AXE CHAIN    whirls the chain all the way round; the red ring on the floor is its reach
+//   RAZOR FAN    no petals: two dash cuts with the steel-edged fans, a beat between, the second
+//                re-aimed
+//   SHADE FOX    smoke where she stands, then she is behind you and cuts
+//   PACK LEADER  howls: every ghost near it moves and swings faster for a few seconds
+Object.assign(ENEMIES, {
+  bigmask: {
+    ...ENEMIES.talgwi,
+    name: '왕탈',
+    en: 'BIG MASK',
+    hue: 280,
+    hp: 80,
+    speed: 40,
+    scale: 1.24,
+    pts: 180,
+    warn: true,
+    atk: { range: 38, depth: 11, tell: 0.72, active: 0.1, rec: 0.85, dmg: 11, kb: 170, down: true },
+  },
+  redmask: {
+    ...ENEMIES.talgwi,
+    name: '붉은탈',
+    en: 'RED MASK',
+    hue: 60,
+    hp: 54,
+    pts: 220,
+    shield: true,
+    counter: { tell: 0.26, active: 0.08, rec: 0.5, range: 32, dmg: 4, kb: 170 },
+  },
+  axechain: {
+    ...ENEMIES.saseul,
+    name: '도끼사슬귀',
+    en: 'AXE CHAIN',
+    hue: 215,
+    hp: 140,
+    pts: 340,
+    sweep: { tell: 1.0, r: 56, dmg: 14 },
+  },
+  razorfan: {
+    ...ENEMIES.blossom,
+    name: '칼부채 자객',
+    en: 'RAZOR FAN',
+    ai: 'blade',
+    hue: 280,
+    hp: 52,
+    speed: 64,
+    pts: 240,
+    shot: undefined,
+    atk: {
+      range: 120,
+      depth: 9,
+      tell: 0.52,
+      active: 0.26,
+      rec: 0.65,
+      dmg: 8,
+      kb: 110,
+      dash: 300,
+      steps: 2,
+      gap: 0.3,
+    },
+  },
+  shadefox: {
+    ...ENEMIES.yeou,
+    name: '그림자 구미호',
+    en: 'SHADE FOX',
+    hue: 250,
+    hp: 44,
+    pts: 260,
+    blink: { tell: 0.6, cut: 0.36, range: 34, depth: 10, dmg: 10, kb: 120, every: 3.4 },
+  },
+  packleader: {
+    ...ENEMIES.wolf,
+    name: '우두머리 늑대',
+    en: 'PACK LEADER',
+    hue: 90,
+    hp: 92,
+    scale: 1.14,
+    pts: 320,
+    howl: { tell: 0.7, r: 140, time: 4, every: 7.5 },
+  },
+})
 // Regular enemies scale per stage. Bosses carry their own numbers: hp, and dmg/tell multipliers
 // for the stage they guard. Damage climbs gently (a late heavy no longer hits twice as hard as
 // the boss); the late threat is in shorter tells, more attack tokens and fuller rooms.
@@ -314,3 +398,11 @@ export const AFFIXES = {
   ghost: { name: 'PHANTOM', kr: '흐릿한', color: '#8fe8ff' },
   vamp: { name: 'LEECH', kr: '피 빠는', color: '#ff3f7a' },
 }
+// Mid-bosses (sim/bounty.js MID): a known ghost grown big, one per stage from STAGE 2, closing a
+// FIGHT room past the middle of the map (sim/run.js makeRoom). More than a BOUNTY (three moves,
+// a three-layer bar), less than the stage boss. No new art: the same frames, scaled and hued.
+Object.assign(ENEMIES, {
+  oksajang: { ...ENEMIES.saseul, name: '옥사장', en: 'OKSAJANG', scale: 1.5, hue: 205, pts: 1000 },
+  baengnang: { ...ENEMIES.wolf, name: '백랑', en: 'BAENGNANG', scale: 1.45, hue: 0, pts: 1000 },
+  geumgang: { ...ENEMIES.guard, name: '금강역사', en: 'GEUMGANG', scale: 1.4, hue: 320, pts: 1000 },
+})

@@ -122,15 +122,17 @@ game.toggleFullscreen = () => {
       () => {}
     )
 }
-// a fight pauses itself when the tab goes away
+// a fight and the LAST PITCH pause themselves when the tab goes away
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && game.scene instanceof Fight) game.scene.autoPause = true
+  if (document.hidden && (game.scene instanceof Fight || game.scene instanceof LastPitch))
+    game.scene.autoPause = true
   if (document.hidden) chip.ac?.suspend?.()
   else chip.ac?.resume?.()
 })
 window.addEventListener('blur', () => {
   const s = game.scene
   if (s instanceof Fight && !s.paused && !s.done && !s.demo) s.autoPause = true
+  if (s instanceof LastPitch && !s.paused && !s.res) s.autoPause = true
 })
 
 // ---------- loading ----------
@@ -197,6 +199,7 @@ function start() {
   game.go(new Boot())
   let last = performance.now()
   let acc = 0
+  let padEl = null // the touch pad, once touch.js has built it
   function frame(now) {
     acc += Math.min(0.1, (now - last) / 1000)
     last = now
@@ -214,6 +217,8 @@ function start() {
     }
     if (n >= 5 * steps) acc = 0
     game.updatePad?.()
+    padEl ||= document.getElementById('pad')
+    padEl?.classList.toggle('low', game.scene instanceof LastPitch)
     game.draw()
     present()
     requestAnimationFrame(frame)

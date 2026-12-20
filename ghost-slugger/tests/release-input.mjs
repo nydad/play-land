@@ -1,5 +1,6 @@
 // Exercise the public builds at normal speed. Each page starts with empty storage.
-// The game is only observed. No scene jumps, state edits, clock control or bot inputs.
+// The game is only observed. No scene jumps, state edits, clock control or bot inputs, except
+// the HI-SCORE check at the end, which starts from a finished run (see there).
 // Optional arguments point at an extracted web archive and the downloaded HTML file.
 import { launchBrowser } from './browser.mjs'
 import assert from 'node:assert/strict'
@@ -129,8 +130,36 @@ try {
         await wait(() => window.__game.scene.w.player.atk?.homer)
         assert.ok(urls.size > 20)
       }
+      if (!touch) {
+        // HI-SCORE initials. Z is NEXT and the arrows and WASD move, so a bound key must act as its
+        // button and never also type its letter. A whole run is too long to play here, so this
+        // one check starts from the end of a run: flow.ending leaves the row pending, a reload
+        // (the tab closed during the ending) must still bring up NameEntry for it.
+        await page.evaluate(() => {
+          const { Run, flow } = window.__gs
+          const g = window.__game
+          const run = new Run({ char: 'danbi', seed: 3, meta: {}, settings: g.save.settings })
+          run.stage = 5
+          run.best = run.score = 456789
+          flow.ending(g, run)
+        })
+        await scene('Ending')
+        await page.reload()
+        await scene('Boot')
+        await key('ArrowDown')
+        await scene('NameEntry')
+        await wait(() => !window.__game.input.held.down)
+        for (const k of ['ArrowUp', 'z', 'ArrowUp', 'ArrowUp', 'z', 'z']) {
+          await key(k)
+          await page.waitForTimeout(60)
+        }
+        await wait(() => !window.__game.save.pendingHi)
+        const row = await page.evaluate(() => window.__game.save.hi.find((r) => r.score === 456789))
+        assert.equal(row?.name, 'BCA', 'initials: Up Z Up Up Z Z')
+        assert.equal(row.stage, 7)
+      }
       assert.deepEqual(errors, [])
-      console.log('PASS', label, 'jump, dodge, landing, pause, reload, resume, attack. URLs', urls.size)
+      console.log('PASS', label, 'jump, dodge, landing, pause, reload, resume, attack, initials. URLs', urls.size)
     } catch (e) {
       console.error(
         label,

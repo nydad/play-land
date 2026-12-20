@@ -11,10 +11,8 @@ import { PITCH, PITCH_PTS, STRIKES, beatOf, releaseOf, judge, chargeFrames } fro
 import * as flow from './flow.js'
 
 // the batter's feet, the bat's contact point and the palace plate's own red moon (the plate is drawn
-// 20 px down, which puts the painted moon's centre at 242,48). The plate cuts the painted moon's
-// top off, so the bright disc is its core, small enough that the disc and its ring, swell
-// included, stay whole below the top bar, and high enough that the bonus rising off it clears
-// SWEET SPOT: one moon, the painted one.
+// 20 px down, which puts the painted moon's centre at 242,48, radius 38). MX/MY/MR are where the
+// ball goes in and the bonus rises from, high enough to clear SWEET SPOT.
 const BX = 93,
   BY = 218
 const ZX = 155,
@@ -22,6 +20,12 @@ const ZX = 155,
 const MX = 242,
   MY = 45,
   MR = 20
+// the painted moon itself: it is brought up to full brightness where it shows, above the top bar's
+// edge and the far pavilion's roof line (SKY), so there is one moon and no bright disc inside it
+const PX = 242,
+  PY = 48,
+  PR = 38,
+  SKY = 57
 const GROUND = 228 // the dirt in front of her feet: a missed ball skips along it, under her
 const CALL = ['STRIKE ONE', 'STRIKE TWO', 'STRIKE OUT']
 const commas = (n) => n.toLocaleString('en-US')
@@ -81,6 +85,7 @@ export class LastPitch {
     this.sw = null // the frame the bat was let go this pitch
     this.swung = false // a real swing at a thrown ball: one per pitch
     this.why = null // EARLY / LATE / NO SWING
+    this.struck = false // this pitch's strike is already in the save
     this.call = null
     this.contact = null
   }
@@ -102,6 +107,16 @@ export class LastPitch {
     this.f++
     const inp = game.input
     if (this.res) return this.after(game)
+    // Enter is START as well as PAUSE: only Esc, P and the pad's II stop the pitch
+    if (inp.pressed.pause && !inp.pressed.ok) {
+      this.paused = !this.paused
+      game.sfx('select')
+      return
+    }
+    if (this.paused) {
+      if (inp.pressed.a || inp.pressed.ok || inp.pointer) this.paused = false
+      return
+    }
     if (this.hs > 0) return void this.hs--
     if (this.hit) return this.flight(game)
     const t = ++this.t,
@@ -129,8 +144,10 @@ export class LastPitch {
     if (this.contact && t >= this.contact.at) return this.connect(game)
     // let it go by: the window is gone
     if (!this.swung && !this.why && t + PITCH.lag > beat + PITCH.win) this.why = 'NO SWING'
+    if (this.why && !this.struck) this.strike(game)
     // the ball in the dirt: the call
     if (!this.call && t === beat + 30) {
+      if (!this.struck) this.strike(game)
       this.call = { t, n: this.strikes }
       this.strikes++
       game.sfx('deny')
@@ -146,6 +163,19 @@ export class LastPitch {
       this.n++
       this.reset()
     }
+  }
+  // the strike goes into the save the moment it is decided, not at the call about 55 frames
+  // later: a reload in between was a free do-over. The call still shows when the ball lands.
+  strike(game) {
+    this.struck = true
+    if (this.strikes + 1 >= STRIKES) return this.bank(game, 'out')
+    this.run.strikes = this.strikes + 1
+    game.suspend(this.run, { s: 'pitch', tally: this.tally })
+  }
+  pauseNow(game) {
+    if (this.res || this.paused) return
+    this.paused = true
+    game.sfx('select')
   }
   charge(game) {
     this.hold++
@@ -191,17 +221,24 @@ export class LastPitch {
   }
   // the result is banked at once and the save moves on to the tally, so a reload neither
   // replays the at-bat nor pays it twice
-  finish(game, res) {
+  bank(game, res) {
+    if (this.banked) return
+    this.banked = res
     const run = this.run
     const before = run.score
     run.addScore(PITCH_PTS[res], { ext: false })
     this.gain = run.score - before
     run.lastPitch = res
+    // the moon shot is a home run like any other on the run's record
+    if (res === 'sweet' || res === 'homer') run.homers++
     delete run.strikes
-    this.res = res
-    this.resF = 0
     this.next = this.tally && { ...this.tally, pitch: { res, pts: this.gain } }
     game.suspend(run, this.next ? { s: 'tally', tally: this.next } : { s: 'pitch' })
+  }
+  finish(game, res) {
+    this.bank(game, res)
+    this.res = res
+    this.resF = 0
   }
   after(game) {
     const k = ++this.resF
@@ -316,6 +353,12 @@ export class LastPitch {
       g.ellipse(MX - 6, MY + MR - 6, s, s, C.cream)
     }
     this.drawText(game, res)
+    if (this.paused) {
+      g.alpha(0.6)
+      g.rect(0, 18, W, 214, C.ink)
+      g.alpha(1)
+      g.text('PAUSE', W / 2, 104, { f: 'l', s: 2, c: C.gold, align: 'center', ol: C.ink })
+    }
   }
   // the palace plate's own moon, brought up bright; it swells before a pitch and breaks on a hit
   drawMoon(res) {
@@ -325,12 +368,16 @@ export class LastPitch {
       !res && !this.hit && t >= rel - PITCH.tell && t < rel ? (t - rel + PITCH.tell) / PITCH.tell : 0
     g.ctx.save()
     g.ctx.beginPath()
-    g.ctx.arc(MX, MY, MR + 1, 0, Math.PI * 2)
+    g.ctx.rect(0, 18, W, SKY - 18)
+    g.ctx.clip()
+    g.ctx.save()
+    g.ctx.beginPath()
+    g.ctx.arc(PX, PY, PR, 0, Math.PI * 2)
     g.ctx.clip()
     g.plate('palace', 0, 20, 1)
     if (swell) {
       g.alpha(0.25 * swell)
-      g.rect(MX - MR, MY - MR, MR * 2, MR * 2, '#ff6a6a')
+      g.rect(PX - PR, PY - PR, PR * 2, PR * 2, '#ff6a6a')
       g.alpha(1)
     }
     if (res && res !== 'out') {
@@ -342,7 +389,7 @@ export class LastPitch {
         let x = MX,
           y = MY + 8
         for (let s = 1; s <= 4; s++) {
-          const r = (MR / 4) * s * k
+          const r = (PR / 4) * s * k
           const nx = MX + Math.cos(a + Math.sin(i * 7 + s) * 0.35) * r,
             ny = MY + 8 + Math.sin(a + Math.sin(i * 7 + s) * 0.35) * r
           g.line(x, y, nx, ny, '#fff6e0', res === 'sweet' ? 2 : 1)
@@ -352,13 +399,15 @@ export class LastPitch {
       }
       if (res === 'sweet') {
         g.alpha(Math.min(0.55, this.resF / 60))
-        g.rect(MX - MR, MY - MR, MR * 2, MR * 2, '#d8d0e8')
+        g.rect(PX - PR, PY - PR, PR * 2, PR * 2, '#d8d0e8')
         g.alpha(1)
       }
     }
     g.ctx.restore()
+    // the ring keeps to the sky: below SKY the moon is behind the roofs
     const pulse = Math.sin(this.f / 7)
-    g.ring(MX, MY, MR + 2 + pulse + swell * 4, MR + 2 + pulse + swell * 4, swell ? '#ff6a6a' : '#8d1234')
+    g.ring(PX, PY, PR + 2 + pulse + swell * 4, PR + 2 + pulse + swell * 4, swell ? '#ff6a6a' : '#8d1234')
+    g.ctx.restore()
     if (res && res !== 'out' && this.resF < 24) {
       const r = MR + this.resF * 4
       g.ring(MX, MY + 8, r, r, '#fff6e0', 2)

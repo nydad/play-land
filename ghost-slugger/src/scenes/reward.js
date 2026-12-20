@@ -136,6 +136,13 @@ export class Reward {
             : this.school
               ? SCHOOLS[this.school].kr + ' 칸 몫이다.'
               : ''
+    // an ink plate under it: the station board painted behind is text too and fought it
+    if (sub) {
+      const sw = g.measure(sub, 'm') + 12
+      g.alpha(0.75)
+      g.rect(Math.round(W / 2 - sw / 2), 32, Math.round(sw), g.lineH('m') + 3, C.ink)
+      g.alpha(1)
+    }
     g.text(sub, W / 2, 34, { f: 'm', c: C.dim, align: 'center' })
     const n = this.cards.length
     const cw = 136,

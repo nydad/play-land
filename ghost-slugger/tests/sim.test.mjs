@@ -90,7 +90,12 @@ test('rooms: waves come from the stage pool, elites carry affixes', () => {
       const room = run.makeRoom(n)
       assert.ok(room.waves.length >= 2)
       const types = room.waves.flatMap((w) => w.list.map((s) => s.type))
-      for (const t of types) assert.ok(STAGES[st].pool[t], `${t} not in stage ${st}`)
+      // the one exception: the stage's own MID BOSS, in a FIGHT room
+      for (const t of types)
+        assert.ok(
+          STAGES[st].pool[t] || (t === STAGES[st].mid && n.kind === 'fight'),
+          `${t} not in stage ${st}`
+        )
       if (n.kind === 'elite') assert.ok(room.waves.at(-1).list.some((s) => s.elite && s.affix.length))
     }
   }
@@ -1645,4 +1650,205 @@ test('shooters take separate firing marks, then step into her lane to shoot', ()
     // every one of them still puts shots down the line she stands on
     for (const e of es) assert.ok(threat.has(e), `seed ${seed}: ${e.def.en} never reached her lane`)
   }
+})
+
+// ---------- MID BOSS (sim/bounty.js MID, sim/run.js makeRoom) ----------
+test('MID BOSS: one FIGHT room past the middle closes on it, once a stage, and the save keeps it', () => {
+  const mids = STAGES.map((s) => s.mid).filter(Boolean)
+  assert.ok(mids.length >= 2)
+  for (const t of mids) assert.ok(ENEMIES[t] && ENEMIES[t].scale > 1.3, t)
+  let seen = 0
+  for (let seed = 1; seed <= 6; seed++)
+    for (const [stage, st] of STAGES.entries()) {
+      const run = new Run({ seed, char: 'danbi' })
+      run.stage = stage
+      run.newStage()
+      for (const node of run.map.nodes) {
+        const room = run.makeRoom(node)
+        const list = room.waves.flatMap((w) => w.list).filter((s) => s.mid)
+        // never in STAGE 1, an ELITE, a BONUS, the boss room or the first column; in the second
+        // only when the third has no plain FIGHT room for it
+        if (!st.mid || node.kind !== 'fight' || node.col < 1) assert.equal(list.length, 0)
+        if (list.length && node.col === 1)
+          assert.ok(!run.map.nodes.some((n) => n.col === 2 && n.kind === 'fight' && run.makeRoom(n).mid))
+        if (!list.length) continue
+        seen++
+        assert.equal(list.length, 1)
+        assert.equal(list[0].type, st.mid)
+        assert.ok(room.waves.at(-1).list.includes(list[0]), 'the last wave')
+        assert.ok(!['horde', 'siege', 'lastcar'].includes(room.mod))
+      }
+      // once it is down, no room of the stage rolls it again; a resumed run remembers that
+      if (!st.mid) continue
+      run.mids.push(stage)
+      const back = Run.fromJSON(JSON.parse(JSON.stringify(run)))
+      assert.deepEqual(back.mids, [stage])
+      for (const node of back.map.nodes)
+        assert.ok(!back.makeRoom(node).waves.some((w) => w.list.some((s) => s.mid)))
+    }
+  assert.ok(seen > 10)
+  // a save from before the mid-bosses resumes with none down
+  const old = JSON.parse(JSON.stringify(new Run({ seed: 1, char: 'danbi' })))
+  delete old.mids
+  assert.deepEqual(Run.fromJSON(old).mids, [])
+})
+
+test('MID BOSS: takes the HUD slot, goes round its three moves with a floor telegraph, pays out and is down for the stage', () => {
+  for (const [stage, st] of STAGES.entries()) {
+    if (!st.mid) continue
+    const w = fightRoom('danbi', stage)
+    const p = w.player
+    p.x = w.cam.x + 100
+    const m = w.spawn({ type: st.mid, elite: true, bounty: true, mid: true, side: 'R', y: p.y })
+    assert.ok(m.mid && w.foe === m)
+    assert.ok(bodyW(m) > ENEMIES[st.mid].w * 1.3, 'its body is as big as it is drawn')
+    const boss = ENEMIES[STAGES[stage].boss]
+    assert.ok(m.max < boss.hp * 0.75, `${st.mid} ${m.max} < ${boss.hp}`)
+    const ids = new Set(),
+      tells = new Set()
+    let lowered = false
+    for (let n = 0; n < 60 * 40 && ids.size < 3; n++) {
+      p.hp = p.max = 999
+      if (m.sig) ids.add(m.sig.id)
+      for (const h of w.hazards) if (h.from === m || h.kind === 'lane') tells.add(h.kind)
+      // the howl waits for it to be hurt
+      if (!lowered && n > 60 * 8) {
+        m.hp = Math.round(m.max * 0.6)
+        lowered = true
+      }
+      stepN(w, 1)
+    }
+    assert.equal(ids.size, 3, `${st.mid}: ${[...ids]}`)
+    assert.ok(tells.size >= 1, `${st.mid} telegraphs on the floor: ${[...tells]}`)
+    const before = w.run.score
+    w.kill(m, { dir: 1 })
+    assert.ok(w.run.score - before >= 10000)
+    assert.ok(w.run.mids.includes(stage))
+    assert.equal(w.foe, null)
+  }
+})
+
+test('MID BOSS: the expert bot clears a mid-boss room', () => {
+  const run = new Run({ seed: 3, char: 'taejin' })
+  run.stage = 1
+  run.newStage()
+  const node = run.map.nodes.find((n) => n.kind === 'fight' && run.makeRoom(n).mid)
+  assert.ok(node)
+  const r = playRoom(run, run.makeRoom(node), new Bot('expert', 3), { maxSeconds: 300 })
+  assert.ok(r.cleared)
+  assert.deepEqual(run.mids, [1])
+})
+
+// ---- the six newer variants: one rule each (data/enemies.js, sim/enemy.js) ----
+const variantArena = (type, dx, stage = 3, extra = []) => {
+  const run = new Run({ seed: 5 })
+  run.stage = stage
+  const w = new World(run, { kind: 'fight', stage, seed: 7, waves: [{ list: [] }] })
+  w.enemies = []
+  const p = w.player
+  p.inv = 0
+  const add = (t, ox, oy = 0) => {
+    const o = spawnEnemy(w, t, p.x + ox, p.y + oy)
+    o.st = 'move'
+    o.cd = 0
+    w.enemies.push(o)
+    return o
+  }
+  const e = add(type, dx)
+  for (const [t, ox, oy] of extra) add(t, ox, oy).cd = 9
+  return { w, e, p }
+}
+const kinds = (w, e, n, inp = () => idle) => {
+  const seen = []
+  for (let i = 0; i < n; i++) {
+    w.step(inp(w, i))
+    w.sounds.length = 0
+    const k = e.st + ':' + e.kind
+    if (seen.at(-1) !== k) seen.push(k)
+  }
+  return seen
+}
+
+test('BIG MASK: one slow overhead that knocks you down, no string', () => {
+  const { w, e, p } = variantArena('bigmask', 36, 0)
+  let down = false
+  const seen = kinds(w, e, 110, () => ((down ||= ['down', 'knock'].includes(p.st)), idle))
+  assert.equal(seen.filter((k) => k === 'act:melee').length, 1, seen.join(' '))
+  assert.ok(down && p.hp < w.b.maxHp)
+  assert.ok(ENEMIES.bigmask.atk.tell > ENEMIES.talgwi.atk.tell)
+})
+
+test('RED MASK: a hit from the front glances off and is answered with a shove; from behind it lands', () => {
+  const front = variantArena('redmask', 30, 2)
+  front.e.cd = 9
+  front.e.dir = -1 // facing the player
+  const hp0 = front.e.hp
+  assert.ok(front.w.hit(front.e, { dmg: 20, kind: 'bat' }))
+  assert.ok(hp0 - front.e.hp <= 4, 'the jab glanced off')
+  assert.ok(kinds(front.w, front.e, 30).includes('tell:shove'))
+  const back = variantArena('redmask', 30, 2)
+  back.e.dir = 1 // facing away from the player
+  back.e.cd = 9
+  const b0 = back.e.hp
+  back.w.hit(back.e, { dmg: 20, kind: 'bat', dir: 1 })
+  assert.ok(b0 - back.e.hp >= 15, 'from behind the hit lands in full')
+})
+
+test('AXE CHAIN: the whirl marks its whole reach on the floor first; knocked out of it, the ring goes', () => {
+  const { w, e, p } = variantArena('axechain', 40)
+  const seen = kinds(w, e, 70)
+  assert.ok(seen.includes('tell:sweep') && seen.includes('act:sweep'), seen.join(' '))
+  assert.ok(p.hp < w.b.maxHp, 'inside the ring when it fired')
+  const out = variantArena('axechain', 40)
+  out.p.y = out.e.y + 40 // well outside the ring's depth
+  kinds(out.w, out.e, 70)
+  assert.equal(out.p.hp, out.w.b.maxHp)
+  const cut = variantArena('axechain', 40)
+  kinds(cut.w, cut.e, 10)
+  const ring = cut.w.hazards.find((h) => h.from === cut.e)
+  assert.ok(ring && !ring.fired)
+  cut.w.hit(cut.e, { dmg: 1, kind: 'charge', breaks: true, launch: [120, 200] })
+  kinds(cut.w, cut.e, 5)
+  assert.ok(!cut.w.hazards.includes(ring) || ring.life === 0)
+})
+
+test('RAZOR FAN: two dash cuts down her lane, the second aimed at you again', () => {
+  const { w, e, p } = variantArena('razorfan', 100)
+  let end = null
+  const seen = kinds(w, e, 90, () => ((end ??= e.st === 'rec' ? Math.sign(e.x - p.x) : null), idle))
+  assert.equal(seen.filter((k) => k === 'act:dash').length, 2, seen.join(' '))
+  assert.equal(ENEMIES.razorfan.shot, undefined)
+  // from a dash's length out the first cut stops short of you; the second runs through
+  assert.equal(end, -1, 'she ended past you')
+})
+
+test('SHADE FOX: smoke, then she stands behind you and winds up before the cut', () => {
+  const { w, e, p } = variantArena('shadefox', 80)
+  e.nextBlink = 0
+  let behind = null
+  kinds(w, e, 120, () => {
+    if (behind == null && e.st === 'tell' && e.kind === 'slash')
+      behind = { side: Math.sign(e.x - p.x), back: -p.dir, tell: e.tell }
+    return idle
+  })
+  assert.ok(behind, 'she blinked')
+  assert.equal(behind.side, behind.back, 'behind the slugger')
+  assert.ok(behind.tell >= 0.2, 'a wind-up to read before the cut')
+})
+
+test('PACK LEADER: the howl speeds up the ghosts near it, not the ones across the room', () => {
+  const { w, e } = variantArena('packleader', 40, 5, [
+    ['wolf', 100, 6],
+    ['talgwi', 240, 0],
+  ])
+  const [, near, far] = w.enemies
+  e.nextHowl = 0
+  for (let i = 0; i < 90 && !(e.st === 'act' && e.kind === 'howl'); i++) stepN(w, 1)
+  assert.equal(e.kind, 'howl')
+  assert.ok(near.howled > w.time && e.howled > w.time)
+  assert.ok(!(far.howled > w.time))
+  // hasted: the cooldown runs faster
+  near.cd = 1
+  stepN(w, 30)
+  assert.ok(near.cd < 0.3, String(near.cd))
 })

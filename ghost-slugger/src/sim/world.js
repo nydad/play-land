@@ -599,8 +599,8 @@ export class World {
   // the chain runs out: its bank pays with a chime; a hit first, and it is gone (sim/arcade.js)
   endCombo(lost = false) {
     const bank = comboBank(this.combo)
+    // the HUD corner says LOST n (view/hud.js); a second word over her head said it twice
     if (bank && lost) {
-      this.pop(this.player.x, this.player.y - 86, 'COMBO LOST', '#8a80a8')
       this.banked = { n: Math.round(bank * this.b.scoreMul), lost: true, t: this.time }
     }
     if (bank && !lost) {
@@ -973,6 +973,8 @@ export class World {
   }
   homeRun(e, info, last) {
     this.stats.homer++
+    // the wall stops a home run dead (sim/enemy.js move): it must not rebound onto the batter
+    if (e.fly) e.fly.homer = true
     if (info.crit && info.kind === 'charge') this.stats.sweetHomer = (this.stats.sweetHomer || 0) + 1
     this.run.tick('homer', 'bigfly')
     this.pop(e.x, e.y - 98, 'HOME RUN!', '#ffcf3f', { big: true, life: 1 })

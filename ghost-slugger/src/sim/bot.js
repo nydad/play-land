@@ -107,6 +107,7 @@ export class Bot {
         dy = Math.abs(e.y - p.y)
       if (
         e.st === 'tell' &&
+        e.kind !== 'howl' &&
         dy < 18 &&
         dx < (e.kind === 'lunge' || e.kind === 'dash' || e.kind === 'bash' ? 220 : 70)
       ) {

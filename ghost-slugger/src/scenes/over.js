@@ -11,6 +11,7 @@ import { ENEMIES } from '../data/enemies.js'
 import { segDigit } from './map.js'
 import { pressStart } from './title.js'
 import * as flow from './flow.js'
+import { BOUND } from '../core/input.js'
 
 export class Continue {
   constructor(fight) {
@@ -158,10 +159,22 @@ function untilDawn(clock) {
   return '해 뜨기 ' + (hh ? hh + '시간' + (mm ? ' ' : '') : '') + (mm ? mm + '분' : '') + ' 전.'
 }
 
+// the row a run puts in the HI-SCORE table; flow.finalize keeps it as save.pendingHi until named
+export function hiRow(run, won = !!run.won) {
+  return {
+    score: run.best,
+    stage: won ? 7 : run.stage + 1,
+    char: run.char,
+    cc: won && run.continues === 0,
+    gate: run.gate,
+  }
+}
+
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.!?♥ '
 export class NameEntry {
-  constructor(run) {
-    this.run = run
+  constructor(row) {
+    // a Run still works (dev tools open this scene with one)
+    this.row = typeof row.clock === 'function' ? hiRow(row) : row
     this.letters = null
     this.pos = 0
     this.t = 0
@@ -171,7 +184,7 @@ export class NameEntry {
     game.music('ending')
     const last = (game.save.lastName || 'AAA').padEnd(3, 'A').slice(0, 3)
     this.letters = [...last].map((ch) => Math.max(0, ABC.indexOf(ch)))
-    this.rank = rankOf(game.save, this.run.best)
+    this.rank = rankOf(game.save, this.row.score)
   }
   update(game) {
     const inp = game.input
@@ -187,13 +200,15 @@ export class NameEntry {
     if (inp.pressed.right) this.pos = Math.min(2, this.pos + 1)
     if (inp.pressed.up || inp.pressed.down || inp.pressed.left || inp.pressed.right) game.sfx('move')
     for (const code of inp.typed) {
+      if (code === 'Backspace') this.pos = Math.max(0, this.pos - 1)
+      // Z is NEXT and WASD move the cursor: a bound key acts as its button, never as a letter
+      if (BOUND.has(code)) continue
       const m = /^Key([A-Z])$|^Digit(\d)$/.exec(code)
       if (m) {
         L[this.pos] = ABC.indexOf(m[1] || m[2])
         this.pos = Math.min(3, this.pos + 1)
         game.sfx('blip')
       }
-      if (code === 'Backspace') this.pos = Math.max(0, this.pos - 1)
     }
     if (inp.pointer) {
       const p = inp.pointer
@@ -214,15 +229,8 @@ export class NameEntry {
   }
   submit(game) {
     const name = this.letters.map((i) => ABC[i]).join('')
-    const run = this.run
-    addHi(game.save, {
-      name,
-      score: run.best,
-      stage: run.won ? 7 : run.stage + 1,
-      char: run.char,
-      cc: !!run.won && run.continues === 0,
-      gate: run.gate,
-    })
+    addHi(game.save, { name, ...this.row })
+    delete game.save.pendingHi
     game.save.lastName = name
     game.persist()
     game.sfx('cheer')
@@ -234,7 +242,7 @@ export class NameEntry {
     g.plate('nightmap', 0, 0, 0.2)
     // the table's own name, and the row this score takes in it
     g.text(HI_TITLE, W / 2, 30, { f: 'xl', c: C.gold, align: 'center', ol: C.ink })
-    g.text(RANKS[this.rank] + '  ' + pad(this.run.best, 8), W / 2, 70, {
+    g.text(RANKS[this.rank] + '  ' + pad(this.row.score, 8), W / 2, 70, {
       f: 'l',
       c: C.cream,
       align: 'center',

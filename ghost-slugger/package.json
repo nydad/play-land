@@ -12,6 +12,7 @@
     "fonts": "node scripts/fonts.mjs",
     "serve": "node scripts/serve.mjs",
     "solo": "node tests/solo.mjs",
+    "web": "npm run build && python3 scripts/package.py",
     "check": "npm run build && npm test && npm run solo && node tests/journey.mjs 8 expert"
   },
   "devDependencies": {

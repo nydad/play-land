@@ -130,8 +130,25 @@ try {
   await press()
   await tick(50)
   assert.deepEqual(await snapshot(), ['Ending', 5, 100, 0, 2, 'sweet'])
+  console.log('PASS  SWEET SPOT with real keyboard input and no duplicate tally')
+
+  // The on-screen pad is DOM input over the actual fight, including taps shorter than one tick.
+  await page.evaluate(() => {
+    const { Run, scenes } = window.__gs
+    const r = new Run({ seed: 7 })
+    window.show(new scenes.Fight(r, r.choices()[0]))
+    window.tick(78)
+    window.__game.touchMode = true
+    window.__game.updatePad()
+  })
+  await page.locator('#pad .b-a').tap({ timeout: 4000 })
+  await tick(2)
+  assert.equal(await page.evaluate(() => window.__game.scene.w.player.st), 'atk')
+  await page.locator('#pad .pause').tap({ timeout: 4000 })
+  await tick(1)
+  assert.equal(await page.evaluate(() => window.__game.scene.paused), true)
   assert.deepEqual(errors, [])
-  console.log('PASS  SWEET SPOT with real keyboard input, no duplicate tally or browser errors')
+  console.log('PASS  Touch ATTACK and PAUSE in the live fight, no browser errors')
 } finally {
   await browser.close()
 }

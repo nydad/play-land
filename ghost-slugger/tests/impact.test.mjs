@@ -8,7 +8,7 @@ import { blankFrame } from '../src/core/input.js'
 import { perfectDodge, reflect, flyHit } from '../src/sim/procs.js'
 import { shotHit } from '../src/sim/items.js'
 import { updateShots } from '../src/sim/shots.js'
-import { bodyW } from '../src/core/util.js'
+import { bodyW, daySeed } from '../src/core/util.js'
 import { setProfile } from '../src/data/feats.js'
 
 setProfile({})
@@ -453,4 +453,9 @@ test('diagonal movement bypasses a grab, a straight push still grabs, and runnin
     assert.ok(p.running)
     assert.ok(p.y > 232)
   }
+})
+
+test('daily challenges roll over at Seoul midnight across calendar years', () => {
+  assert.equal(daySeed(new Date('2025-12-31T14:59:59.999Z')), 20251231)
+  assert.equal(daySeed(Date.parse('2025-12-31T15:00:00.000Z')), 20260101)
 })

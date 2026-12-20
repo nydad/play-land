@@ -60,4 +60,8 @@ export class Rng {
     return entries[entries.length - 1][0]
   }
 }
-export const daySeed = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()
+// The daily board changes at midnight in Seoul on every client.
+export function daySeed(now = Date.now()) {
+  const seoul = new Date(Number(now) + 9 * 3600000)
+  return seoul.getUTCFullYear() * 10000 + (seoul.getUTCMonth() + 1) * 100 + seoul.getUTCDate()
+}

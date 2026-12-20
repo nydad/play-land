@@ -1,7 +1,7 @@
 // Builds the play land site (GitHub Pages) into ../site-dist, or with --app the Android app's web files into
 // app-dist/ (capacitor.config.json's webDir; npm run apk runs it).
 // Usage (from hub/): npm run site   |   npm run app
-//   Needs each game's packages first (npm ci in ../acorn-guard, ../tuna-land, ../swoosh-otter and ../ghost-slugger).
+//   Needs each game's packages first (npm ci in ../acorn-guard, ../tuna-land and ../ghost-slugger).
 //   PLAY_LAND_APK_DIR=<folder>  takes the APK files from there instead of hub/apk/ (neither is committed).
 //   PLAY_LAND_KEEP=<folder>     a copy of the live site (deploy-pages.sh --web-only extracts origin/gh-pages there).
 //                               Site build only: every game but 귀문타자 is taken from it as it is, not rebuilt: its
@@ -11,7 +11,7 @@
 // site-dist/
 //   index.html, hub.css, hub.js, manifest.webmanifest, icons   the hub (play land), installs as one app
 //   sw.js                                                       the one service worker (scope ./)
-//   acorn-guard/, tuna-land/, swoosh-otter/, ghost-slugger/      the games, built with PLAY_LAND_SITE=1
+//   acorn-guard/, tuna-land/, ghost-slugger/                    the games, built with PLAY_LAND_SITE=1
 //   acorn-guard/sw.js                                           retires Acorn Guard v2.0's own worker
 //   apk/                                                        APK files, when present
 //   .nojekyll
@@ -37,7 +37,7 @@ const OWN_BUILD = { 'ghost-slugger': 'scripts/build.mjs' };
 // Its page links its own manifest and iPhone icon by bare name ('manifest.webmanifest', 'icon-180.png').
 const OWN_LINKS = { 'ghost-slugger': { manifest: 'href="manifest.webmanifest"', touch: 'href="icon-180.png"' } };
 const SITE_ONLY = ['ghost-slugger'];
-const GAMES = ['acorn-guard', 'tuna-land', 'swoosh-otter', 'ghost-slugger'].filter(game => !APP || !SITE_ONLY.includes(game));
+const GAMES = ['acorn-guard', 'tuna-land', 'ghost-slugger'].filter(game => !APP || !SITE_ONLY.includes(game));
 // PLAY_LAND_KEEP: the games built anyway (the rest come from the live copy).
 const BUILT_WHEN_KEPT = ['ghost-slugger'];
 const HUB_FILES = ['hub.css', 'hub.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
@@ -139,7 +139,6 @@ if (!APP && !apkSize) console.warn(`\n! No ${HUB_APK} in ${apkDir}: the hub link
 const tokens = {
   ACORN_GUARD_VERSION: versions['acorn-guard'],
   TUNA_LAND_VERSION: versions['tuna-land'],
-  SWOOSH_OTTER_VERSION: versions['swoosh-otter'],
   GHOST_SLUGGER_VERSION: versionOf(path.join(root, 'ghost-slugger')),
   APK_SIZE: apkSize,
 };

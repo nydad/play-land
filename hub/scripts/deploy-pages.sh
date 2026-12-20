@@ -15,7 +15,7 @@
 #     <summary>   ends the commit subject: "Deploy play land with 귀문타자 <version>: <summary>"
 #     It skips the APK checks and extracts origin/gh-pages (fetched first; a dry run uses it as it is) into a temp
 #     folder. The site is built from it: PLAY_LAND_APK_DIR=<live>/apk (the live APKs, so the install link and its
-#     size stay) and PLAY_LAND_KEEP=<live> (도토리 수비대, 참치랜드 and 슝달 썰매 stay exactly as live: folder,
+#     size stay) and PLAY_LAND_KEEP=<live> (도토리 수비대 and 참치랜드 stay exactly as live: folder,
 #     version and hub card; see hub/build.mjs). The copy leaves apk/ alone and refuses when anything under apk/ or a
 #     kept game's folder would change. It then polls ghost-slugger/ and sw.js for this build.
 #

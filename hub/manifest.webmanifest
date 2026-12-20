@@ -2,7 +2,7 @@
   "id": "./",
   "name": "play land",
   "short_name": "play land",
-  "description": "도토리 수비대와 참치랜드를 앱 하나로 해요",
+  "description": "도토리 수비대, 참치랜드, 귀문타자를 앱 하나로 해요",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

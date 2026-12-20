@@ -1,6 +1,6 @@
 // play land site check. Serves ../site-dist (npm run site) under /play-land/ on port 5303 and checks, in
 // headless Chromium: the hub and its cards, the manifest and its icons, the root service worker on
-// localhost, the hub and the four games with the network cut after one online visit, a server error and a
+// localhost, the hub and the three games with the network cut after one online visit, a server error and a
 // missing file, the retirement of Acorn Guard v2.0's own worker (with no reload loop), the back-to-hub
 // buttons in every game (and Tuna Land's menu on a landscape phone, 귀문타자's title menu item) and none in the
 // standalone Acorn Guard build, the install steps per phone, and that no page logs an error.
@@ -104,7 +104,6 @@ const acornWinter = page => page.getByRole('button', { name: /^지난 이야기 
 const acornTitle = page => acornWinter(page).waitFor({ timeout: 180000 });
 const tunaReady = page => page.waitForFunction(() => document.getElementById('btn-start')?.disabled === false, null, { timeout: 180000 });
 const hubButton = page => page.getByRole('button', { name: '← play land' });
-const swooshTitle = page => page.waitForFunction(() => window.__swoosh?.state === 'title', null, { timeout: 180000 });
 // 귀문타자 (canvas): its PRESS START gate (Boot) is up once the title's images are in.
 const ghostScene = page => page.evaluate(() => window.__game?.scene?.constructor.name ?? null);
 const ghostBoot = page => page.waitForFunction(() => window.__game?.scene?.constructor.name === 'Boot', null, { timeout: 180000 });
@@ -125,7 +124,7 @@ const ghostAssets = page => page.evaluate(async () => {
 
 try {
   await section('site files', async () => {
-    for (const game of ['acorn-guard', 'tuna-land', 'swoosh-otter', 'ghost-slugger']) {
+    for (const game of ['acorn-guard', 'tuna-land', 'ghost-slugger']) {
       const html = readFileSync(path.join(dist, game, 'index.html'), 'utf8');
       check(`${game} page: the hub's manifest, iPhone icon and name`, html.includes('rel="manifest" href="../manifest.webmanifest"')
         && html.includes('rel="apple-touch-icon" href="../apple-touch-icon.png"') && html.includes('name="apple-mobile-web-app-title" content="play land"'));
@@ -169,8 +168,8 @@ try {
       playText: card.querySelector('a.play')?.textContent,
       image: card.querySelector('.banner img')?.naturalWidth,
     })));
-    check('four game cards', cards.length === 4, JSON.stringify(cards.map(c => c.name)));
-    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['슝달 썰매', 'swoosh-otter'], ['귀문타자', 'ghost-slugger']];
+    check('three game cards', cards.length === 3, JSON.stringify(cards.map(c => c.name)));
+    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['귀문타자', 'ghost-slugger']];
     want.forEach(([name, game], i) => {
       const card = cards[i] || {};
       check(`${name} card: name, one line, version v${versionOf(game)}, thumbnail`,
@@ -242,9 +241,9 @@ try {
     const hubFiles = (await page.$$eval('link[rel="stylesheet"], script[src]', list => list.map(n => n.href || n.src)))
       .map(url => new URL(url).pathname + new URL(url).search);
     const need = ['', 'manifest.webmanifest', 'icon-192.png', 'acorn-guard/', 'acorn-guard/jua.woff2', 'acorn-guard/logo.webp',
-      'tuna-land/', 'tuna-land/logo.webp', 'swoosh-otter/', 'swoosh-otter/logo.webp', 'ghost-slugger/', 'ghost-slugger/card.webp']
+      'tuna-land/', 'tuna-land/logo.webp', 'ghost-slugger/', 'ghost-slugger/card.webp']
       .map(p => BASE + p).concat(hubFiles);
-    check('installing stored the hub (its hub.css?v= and hub.js?v=) and the four games', hubFiles.length === 2
+    check('installing stored the hub (its hub.css?v= and hub.js?v=) and the three games', hubFiles.length === 2
       && need.every(p => have.includes(p)), need.filter(p => !have.includes(p)).join());
     const sw = readFileSync(path.join(dist, 'sw.js'), 'utf8');
     const ghostListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(url => url.startsWith('./ghost-slugger/'))
@@ -261,7 +260,7 @@ try {
     try {
       await page.goto(base);
       await imagesLoaded(page);
-      check('hub opens offline with its cards', (await page.locator('.game').count()) === 4);
+      check('hub opens offline with its cards', (await page.locator('.game').count()) === 3);
       await page.goto(base + 'acorn-guard/');
       await acornTitle(page);
       const acorn = await page.evaluate(async () => {
@@ -272,13 +271,6 @@ try {
       await page.goto(base + 'tuna-land/');
       await tunaReady(page);
       check('참치랜드 opens offline (start button, logo)', await page.evaluate(() => document.body.classList.contains('has-logo')));
-      await page.goto(base + 'swoosh-otter/');
-      await swooshTitle(page);
-      const swoosh = await page.evaluate(async () => {
-        await document.fonts.ready;
-        return { title: !document.getElementById('title').hidden, font: document.fonts.check('20px Jua') };
-      });
-      check('슝달 썰매 opens offline (title screen, font)', swoosh.title && swoosh.font, JSON.stringify(swoosh));
       await page.goto(base + 'ghost-slugger/');
       await ghostBoot(page);
       const ghost = { colours: await ghostColours(page), assets: await ghostAssets(page) };
@@ -296,7 +288,7 @@ try {
     try {
       const res = await page.goto(base);
       await imagesLoaded(page);
-      check('a 503 for the hub opens the stored hub', res.status() === 200 && (await page.locator('.game').count()) === 4, String(res.status()));
+      check('a 503 for the hub opens the stored hub', res.status() === 200 && (await page.locator('.game').count()) === 3, String(res.status()));
     } finally {
       site.clearOverrides();
     }
@@ -372,35 +364,6 @@ try {
     check('the camp is kept: 이어서 장사하기', start.includes('이어서'), start);
   });
 
-  await section('슝달 썰매: back to the hub', async () => {
-    await page.goto(base);
-    await page.getByRole('link', { name: '슝달 썰매 플레이' }).click();
-    await page.waitForURL(base + 'swoosh-otter/');
-    await swooshTitle(page);
-    check('served by the root worker', await byRoot(page));
-    check('title screen: ← play land', await page.locator('#title .hub-back').isVisible());
-    await page.locator('#title .hub-back').click();
-    await page.waitForURL(base);
-    await page.getByRole('link', { name: '슝달 썰매 플레이' }).click();
-    await swooshTitle(page);
-    await page.click('#btn-play');
-    await page.locator('#hud').waitFor({ state: 'visible' });
-    await page.keyboard.down('ArrowRight');
-    await delay(400);
-    await page.keyboard.up('ArrowRight');
-    await page.waitForFunction(() => window.__swoosh.run?.rider.state === 'ride');
-    await page.keyboard.press('Escape');
-    await page.locator('#pause').waitFor({ state: 'visible' });
-    check('pause menu: ← play land', await page.locator('#pause .hub-back').isVisible()
-      && (await page.locator('#pause .hub-back').textContent()) === '← play land');
-    await page.locator('#pause .hub-back').click();
-    await page.waitForURL(base);
-    check('← play land opens the hub', (await page.title()) === 'play land');
-    await page.getByRole('link', { name: '슝달 썰매 플레이' }).click();
-    await swooshTitle(page);
-    const save = await page.evaluate(() => JSON.parse(localStorage.getItem('swoosh-otter-save-v1') || 'null'));
-    check('the save is kept (one run played)', save?.plays === 1, JSON.stringify(save && { plays: save.plays }));
-  });
   await section('귀문타자: back to the hub', async () => {
     await page.goto(base);
     await page.getByRole('link', { name: '귀문타자 플레이' }).click();
@@ -486,8 +449,6 @@ try {
     await acornTitle(page);
     await page.goto(base + 'tuna-land/');
     await tunaReady(page);
-    await page.goto(base + 'swoosh-otter/');
-    await swooshTitle(page);
     await delay(1000);
     check('Android app: neither the hub nor the games register a worker', (await workers(page)).scopes.length === 0);
     await ctx.close();
@@ -581,8 +542,8 @@ self.addEventListener('fetch', e => {
       await page.goto(base);
       check('the root worker installs and takes the hub anyway', !!await poll(() => byRoot(page)));
       const have = await stored(page);
-      check('the hub and the four games are stored, the missing file is not',
-        [BASE, BASE + 'acorn-guard/', BASE + 'tuna-land/', BASE + 'swoosh-otter/', BASE + 'ghost-slugger/'].every(p => have.includes(p)) && !have.includes(missing), `${have.length} files`);
+      check('the hub and the three games are stored, the missing file is not',
+        [BASE, BASE + 'acorn-guard/', BASE + 'tuna-land/', BASE + 'ghost-slugger/'].every(p => have.includes(p)) && !have.includes(missing), `${have.length} files`);
     } finally {
       site.clearOverrides();
     }

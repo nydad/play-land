@@ -1,6 +1,6 @@
 // Dojo upgrades, records, options and the how-to page.
 import { Drill, EXAMPLES } from '../sim/drill.js'
-import { showDrill, showPractice } from '../view/drill.js'
+import { drillTarget, showDrill, showPractice } from '../view/drill.js'
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas } from '../core/util.js'
 import { Menu, panel, para, hints, btn, title, HI_TITLE, RANKS, hiStage, hiChar, C } from '../view/ui.js'
@@ -465,8 +465,8 @@ export class HowTo {
     if (inp.pressed.right && !last) return turn(1)
     if (this.page === 1) {
       const d = (this.drill ??= new Drill(this.char))
-      const i = inp.pointer
-      if (inp.pressed.d || (i && i.x >= 245 && i.x < 432 && i.y >= 42 && i.y < 222)) {
+      const target = drillTarget(inp.pointer)
+      if (inp.pressed.d || target === 'practice') {
         d.start(true)
         game.sfx('select')
         return
@@ -476,8 +476,8 @@ export class HowTo {
         game.sfx('move')
         return
       }
-      if (i && i.x >= 56 && i.x < 234 && i.y >= 43 && i.y < 43 + EXAMPLES.length * 30) {
-        d.reset(Math.floor((i.y - 43) / 30))
+      if (typeof target === 'number') {
+        d.reset(target)
         game.sfx('move')
         return
       }
@@ -514,7 +514,7 @@ export class HowTo {
       ['ok', last ? 'GOT IT' : 'NEXT'],
       ['back', 'BACK'],
     ])
-    if (Math.floor(this.t * 2) % 2) {
+    if (this.page !== 1 && Math.floor(this.t * 2) % 2) {
       // in the 14px margin, clear of the row and column borders
       const o = { f: 'm', c: C.gold, align: 'center' }
       if (!last) g.text('▶', W - 7, 128, o)

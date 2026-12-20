@@ -546,8 +546,21 @@ try {
   await tick(11)
   assert.deepEqual(await progress(0), [false, 0, false])
   const openDemo = await page.locator('#c').boundingBox()
-  await page.touchscreen.tap(openDemo.x + openDemo.width * 0.7, openDemo.y + openDemo.height * 0.42)
-  await tick(2)
+  // Touch the leftmost syllable and the far right of the practice
+  // button. The page arrows have independent hit boxes on either side.
+  const lessonTap = async (x, y) => {
+    await page.touchscreen.tap(
+      openDemo.x + (openDemo.width * x) / 480,
+      openDemo.y + (openDemo.height * y) / 270
+    )
+    await tick(2)
+  }
+  for (const n of [3, 1]) {
+    await lessonTap(36, 56 + n * 30)
+    assert.deepEqual(await status(), [true, 1, frame, hp])
+    assert.equal(await page.evaluate(() => window.__game.scene.help.drill.index), n)
+  }
+  await lessonTap(437, 52)
   assert.deepEqual(await progress(0), [true, 0, false])
   await page.locator('#pad .b-a').tap({ timeout: 4000 })
   await tick(2)

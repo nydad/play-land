@@ -3,6 +3,19 @@ import { C, panel, btn as label } from './ui.js'
 import { EXAMPLES } from '../sim/drill.js'
 import { playerKey, drawWorld } from './world.js'
 
+// Share the visible edges with pointer navigation. A tap on the first
+// syllable of a name must always pick the move, including on a phone.
+const LEFT = 28,
+  RIGHT = 444,
+  DEMO = 242,
+  TOP = 42,
+  ROW = 30,
+  END = TOP + ROW * EXAMPLES.length
+export function drillTarget(i) {
+  if (!i || i.y < TOP || i.y >= END) return
+  if (i.x >= LEFT && i.x < DEMO - 4) return Math.floor((i.y - TOP) / ROW)
+  if (i.x >= DEMO && i.x < RIGHT) return 'practice'
+}
 export function showDrill(d, btn, touch) {
   const { w, index: i } = d,
     p = w.player
@@ -19,20 +32,20 @@ export function showDrill(d, btn, touch) {
     '!': hit,
   }
   const mid = (text, x, y, c, f = 's') => g.text(text, x, y, { c, f, align: 'center' })
-  mid(touch ? '기술 이름을 눌러 다시 보기' : '↑↓  기술 시범', 124, 31, C.cyan)
+  mid(touch ? '기술 이름을 눌러 다시 보기' : '↑↓  기술 시범', 132, 31, C.cyan)
   for (const [k, [title, seq]] of EXAMPLES.entries()) {
-    const y = 43 + 30 * k,
+    const y = TOP + 1 + ROW * k,
       active = k === i
-    panel(16, y, 217, 28)
+    panel(LEFT, y, DEMO - LEFT - 4, 28)
     if (active) {
-      g.rect(17, y + 1, 215, 26, '#252449')
-      g.rect(16, y, 3, 28, C.cyan)
+      g.rect(LEFT + 1, y + 1, DEMO - LEFT - 6, 26, '#252449')
+      g.rect(LEFT, y, 3, 28, C.cyan)
     }
-    g.text(title, 26, y + 8, { f: 'm', c: active ? C.gold : d.cleared.has(k) ? C.green : C.dim })
-    if (d.cleared.has(k)) g.rect(21, y + 12, 3, 4, C.green)
+    g.text(title, LEFT + 7, y + 8, { f: 'm', c: active ? C.gold : d.cleared.has(k) ? C.green : C.dim })
+    if (d.cleared.has(k)) g.rect(LEFT + 2, y + 12, 3, 4, C.green)
     const inputs = [...seq].map((key) => keys[key])
     const pad = 4
-    let x = 220 - inputs.reduce((n, t) => n + g.measure(t, 's'), 0) - pad * (inputs.length - 1)
+    let x = DEMO - 11 - inputs.reduce((n, t) => n + g.measure(t, 's'), 0) - pad * (inputs.length - 1)
     for (const [n, key] of inputs.entries()) {
       const hi = active && n === d.n - 1
       const size = g.measure(key, 's')
@@ -41,19 +54,26 @@ export function showDrill(d, btn, touch) {
       x += size + pad
     }
   }
-  panel(241, 42, 222, 180)
-  mid('DEMO  ×0.5', 289, 48, C.cyan)
-  g.rect(330, 45, 128, 14, '#42253c')
-  mid(touch ? '여길 눌러 직접 연습' : btn('d') + '   직접 연습', 394, 48, C.gold)
-  const cx = 352,
+  for (const [x, dir] of [
+    [13, -1],
+    [462, 1],
+  ]) {
+    panel(x - 11, 109, 22, 48)
+    mid(dir < 0 ? '◀' : '▶', x, 127, C.gold, 'm')
+  }
+  panel(DEMO, TOP, RIGHT - DEMO, END - TOP)
+  mid('DEMO  ×0.5', 282, 48, C.cyan)
+  g.rect(319, 45, 121, 14, '#42253c')
+  mid(touch ? '여길 눌러 직접 연습' : btn('d') + '   직접 연습', 380, 48, C.gold)
+  const cx = (DEMO + RIGHT) / 2,
     base = 190,
     sc = 0.745
   g.ctx.save()
   g.ctx.beginPath()
-  g.ctx.rect(244, 60, 216, 136)
+  g.ctx.rect(DEMO + 3, 60, RIGHT - DEMO - 6, 136)
   g.ctx.clip()
-  g.rect(245, 166, 214, 32, '#221a33')
-  for (const y of [168, 174, 183, 195]) g.rect(245, y, 214, 1, '#392847')
+  g.rect(DEMO + 4, 166, RIGHT - DEMO - 8, 32, '#221a33')
+  for (const y of [168, 174, 183, 195]) g.rect(DEMO + 4, y, RIGHT - DEMO - 8, 1, '#392847')
   const center = Math.min(184, Math.max(134, p.x + 15 * p.dir))
   const px = (e) => cx + Math.round((e.x - center) * 1.1)
   for (const a of [...w.enemies, p]) g.oval(px(a), base + 1, 19, 3, '#100d20')

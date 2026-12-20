@@ -79,18 +79,44 @@ export class Chip {
     }
     const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)
     if (!AC) return false
-    const ac = (this.ac = new AC())
+    this.attach(new AC())
+    this.timer = setInterval(() => this.schedule(), 25)
+    return true
+  }
+  // The voices on a context: the live one, or an OfflineAudioContext that renders a sound to a
+  // buffer (tests/audio.test.mjs and the level check; no clock is started for those).
+  attach(ac) {
+    this.ac = ac
+    this.live = []
     this.master = ac.createGain()
     this.master.gain.value = 0.9
     const comp = ac.createDynamicsCompressor()
     comp.threshold.value = -14
     comp.ratio.value = 4
     this.master.connect(comp)
-    comp.connect(ac.destination)
+    // The compressor is slow to a transient, so a crack on top of a full room went over 1.0 for a
+    // few samples. A soft ceiling after it: untouched below 0.8, bent into 1.0 above.
+    const lim = ac.createWaveShaper()
+    const curve = new Float32Array(2049)
+    for (let i = 0; i < 2049; i++) {
+      const x = (i - 1024) / 512,
+        a = Math.abs(x)
+      curve[i] = Math.sign(x) * (a <= 0.8 ? a : 0.8 + 0.2 * Math.tanh((a - 0.8) / 0.2))
+    }
+    lim.curve = curve
+    // a shaper reads its curve over -1..1: halve the signal so the curve's -2..2 is what it sees
+    const half = ac.createGain()
+    half.gain.value = 0.5
+    comp.connect(half)
+    half.connect(lim)
+    lim.connect(ac.destination)
     this.mus = ac.createGain()
     this.fxBus = ac.createGain()
     this.mus.connect(this.master)
     this.fxBus.connect(this.master)
+    // the enemies' long cues go through their own gain, which dips under each of her knocks
+    this.cueBus = ac.createGain()
+    this.cueBus.connect(this.fxBus)
     this.setVolumes(this.music, this.sfxVol)
     // pulse waves
     this.waves = {}
@@ -116,8 +142,7 @@ export class Chip {
       r = (r * 1103515245 + 12345) & 0x7fffffff
       md[i] = i % 93 < 46 ? (r % 2 ? 1 : -1) : 0
     }
-    this.timer = setInterval(() => this.schedule(), 25)
-    return true
+    return this
   }
   setVolumes(music, sfx) {
     this.music = music
@@ -136,6 +161,9 @@ export class Chip {
     else osc.setPeriodicWave(this.waves[o.duty || 0.5])
     osc.frequency.setValueAtTime(f, t)
     if (o.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.slide), t + dur)
+    // a pitch line through several points: [seconds in, Hz]
+    if (o.bend) for (const [at, hz] of o.bend) osc.frequency.exponentialRampToValueAtTime(hz, t + at)
+    if (dest !== this.mus) this.live.push(t + dur)
     if (o.vib) {
       const lfo = ac.createOscillator(),
         lg = ac.createGain()
@@ -163,7 +191,10 @@ export class Chip {
     const ac = this.ac
     const src = ac.createBufferSource()
     src.buffer = o.metal ? this.metalBuf : this.noiseBuf
-    if (o.metal) src.loop = true
+    // looped: the buffer is one second and starts anywhere in its first half, so a long gust or
+    // roar used to run out early
+    src.loop = true
+    if (dest !== this.mus) this.live.push(t + dur)
     if (o.rate) src.playbackRate.value = o.rate
     const filt = ac.createBiquadFilter()
     filt.type = o.filter || 'lowpass'
@@ -171,7 +202,11 @@ export class Chip {
     if (o.fTo) filt.frequency.exponentialRampToValueAtTime(o.fTo, t + dur)
     filt.Q.value = o.q || 1
     const g = ac.createGain()
-    g.gain.setValueAtTime(vol, t)
+    if (o.swell) {
+      // a whoosh that grows: up to full at this share of its length, then gone
+      g.gain.setValueAtTime(0.001, t)
+      g.gain.exponentialRampToValueAtTime(vol, t + dur * o.swell)
+    } else g.gain.setValueAtTime(vol, t)
     g.gain.exponentialRampToValueAtTime(0.001, t + dur)
     src.connect(filt)
     filt.connect(g)
@@ -270,18 +305,63 @@ export class Chip {
   // ---------- sound effects ----------
   sfx(name, o = {}) {
     if (!this.ac || this.muted) return
+    const now = this.ac.currentTime
+    // A guard's last block and its break arrive together (sim/world.js hit, then breakGuard): that
+    // pair is the guard coming apart, not a crate. The plain 'break' stays the crate's.
+    if (name === 'break' && this.prev === 'shield' && this.prevT === now) name = 'guardbreak'
+    this.prev = name
+    this.prevT = now
     const fn = SFX[name]
     if (!fn) return
-    // keep the same sound from stacking up within one frame
-    const now = this.ac.currentTime
+    // keep the same sound from stacking up within one frame; the long enemy cues wait longer, so
+    // two PACK LEADERs or three AXE CHAINs winding up together are one howl, one whirl
     this.last = this.last || {}
-    if (this.last[name] && now - this.last[name] < (o.gap ?? 0.03)) return
+    if (this.last[name] != null && now - this.last[name] < (o.gap ?? GAP[name] ?? 0.03)) return
+    // a voice limit: past it only the slugger's own sounds still start
+    this.live = this.live.filter((end) => end > now)
+    if (this.live.length >= VOICES && !OWN.has(name)) return
     this.last[name] = now
-    fn(this, now + (o.delay || 0), o, this.fxBus)
+    if (KNOCK.has(name)) {
+      // her bat on a body: whatever the room is winding up steps back for a moment
+      const g = this.cueBus.gain,
+        at = now + (o.delay || 0)
+      g.cancelScheduledValues(at)
+      g.setValueAtTime(0.5, at)
+      g.linearRampToValueAtTime(1, at + 0.2)
+    }
+    fn(this, now + (o.delay || 0), o, CUE.has(name) ? this.cueBus : this.fxBus)
   }
 }
 
-const SFX = {
+// seconds before the same cue may start again (default 0.03)
+const GAP = {
+  howl: 0.9,
+  whirl: 0.45,
+  windup: 0.3,
+  smoke: 0.25,
+  haste: 0.3,
+  midboss: 1,
+  middown: 1,
+  slam: 0.08,
+  chainhit: 0.08,
+  cut: 0.06,
+  foxcut: 0.06,
+  blink: 0.06,
+  clank: 0.05,
+  pitchwind: 0.3,
+  pitch: 0.3,
+}
+// oscillators and noise sources sounding at once on the effects bus
+export const VOICES = 40
+// never dropped for want of a voice: what the slugger's own bat and body do
+const OWN = new Set(
+  'swing bigswing hit crack heavy crit homerun sweetcrack sweetspot reflect just dodge hurt ready'.split(' ')
+)
+// the enemies' wind-ups and moves (the cue bus), and the knocks they make room for
+const CUE = new Set('windup slam clank shove whirl chainhit cut smoke blink foxcut howl haste'.split(' '))
+const KNOCK = new Set('hit crack heavy homerun sweetcrack sweetspot'.split(' '))
+
+export const SFX = {
   swing(c, t, o, d) {
     c.noise(d, t, 0.09, 0.22, { filter: 'bandpass', f: 900, fTo: 3200, q: 1.4 })
   },
@@ -594,5 +674,278 @@ Object.assign(SFX, {
     // an empty drum rolling in: hollow knocks
     for (let i = 0; i < 4; i++)
       c.tone(d, t + i * 0.09, 120 - i * 6, 0.07, 0.22 - i * 0.04, { type: 'tri', slide: 80 })
+  },
+})
+
+// The six variants and the MID BOSS. Enemy cues live in the low and middle of the band and peak
+// under the slugger's own knock, so a full room still reads the bat first.
+Object.assign(SFX, {
+  windup(c, t, o, d) {
+    // BIG MASK lifting the club over its head: a groan climbing for the whole wind-up
+    const L = o.dur || 0.7
+    c.tone(d, t, 70, L, 0.26, { type: 'saw', slide: 150, attack: L * 0.5, release: 0.03 })
+    c.tone(d, t, 105, L, 0.1, { duty: 0.25, slide: 228, attack: L * 0.6, release: 0.03, vib: 7 })
+    c.noise(d, t, L, 0.14, { filter: 'bandpass', f: 240, fTo: 1100, q: 1.2, swell: 0.9 })
+  },
+  slam(c, t, o, d) {
+    // and bringing it down: wood on stone, the floor under it
+    c.noise(d, t, 0.03, 0.4, { filter: 'highpass', f: 1800 })
+    c.noise(d, t, 0.28, 0.42, { f: 1400, fTo: 110 })
+    c.tone(d, t, 120, 0.3, 0.5, { type: 'sine', slide: 36 })
+    c.tone(d, t, 300, 0.09, 0.18, { duty: 0.5, slide: 90 })
+  },
+  clank(c, t, o, d) {
+    // RED MASK's guard: lacquered wood with an iron rim, a dull knock and a short ring
+    c.noise(d, t, 0.012, 0.45, { filter: 'highpass', f: 2600 })
+    c.noise(d, t, 0.11, 0.6, { metal: 1, filter: 'bandpass', f: 1500, q: 3, rate: 1.1 })
+    c.tone(d, t, 620, 0.1, 0.24, { duty: 0.5, slide: 540, release: 0.06 })
+    c.tone(d, t, 175, 0.07, 0.3, { type: 'tri', slide: 110 })
+  },
+  guardbreak(c, t, o, d) {
+    // a guard coming apart: the rim rings off, the wood splits after it
+    c.noise(d, t, 0.03, 0.45, { filter: 'highpass', f: 2000 })
+    c.noise(d, t, 0.34, 0.3, { metal: 1, filter: 'bandpass', f: 2200, fTo: 600, q: 2, rate: 1.5 })
+    c.noise(d, t + 0.02, 0.26, 0.36, { f: 2800, fTo: 300 })
+    c.tone(d, t, 880, 0.3, 0.14, { duty: 0.125, slide: 196 })
+    c.tone(d, t + 0.06, 660, 0.24, 0.09, { duty: 0.25, slide: 147 })
+    c.tone(d, t, 130, 0.2, 0.36, { type: 'sine', slide: 48 })
+  },
+  shove(c, t, o, d) {
+    c.noise(d, t, 0.08, 0.36, { filter: 'bandpass', f: 500, fTo: 1600, q: 1 })
+    c.tone(d, t, 190, 0.09, 0.3, { duty: 0.5, slide: 95 })
+  },
+  whirl(c, t, o, d) {
+    // AXE CHAIN: the chain coming round faster and higher for the whole wind-up
+    const L = o.dur || 1
+    c.noise(d, t, L, 0.55, { filter: 'bandpass', f: 220, fTo: 2400, q: 2.2, swell: 0.93 })
+    c.tone(d, t, 62, L, 0.2, { type: 'saw', slide: 250, attack: L * 0.7, release: 0.02 })
+    // each pass of the axe head; the passes close up as it speeds
+    let at = 0
+    for (let i = 0; at < L - 0.05 && i < 10; i++) {
+      c.noise(d, t + at, 0.06, 0.16 + i * 0.035, {
+        metal: 1,
+        filter: 'bandpass',
+        f: 700 + i * 160,
+        q: 3,
+        rate: 0.8 + i * 0.07,
+      })
+      at += Math.max(0.055, L * 0.2 * Math.pow(0.8, i))
+    }
+  },
+  chainhit(c, t, o, d) {
+    // and let go: iron dragged through a full circle
+    c.noise(d, t, 0.26, 0.36, { filter: 'bandpass', f: 2600, fTo: 380, q: 1.2 })
+    c.noise(d, t, 0.2, 0.26, { metal: 1, filter: 'bandpass', f: 1100, q: 2.5, rate: 0.6 })
+    c.tone(d, t, 240, 0.22, 0.2, { type: 'saw', slide: 60 })
+    c.tone(d, t, 95, 0.24, 0.36, { type: 'sine', slide: 40 })
+  },
+  cut(c, t, o, d) {
+    // RAZOR FAN: steel opening the air; the second cut comes back a fourth higher
+    const p = o.n ? 1.34 : 1
+    c.noise(d, t, 0.1, 0.9, { filter: 'bandpass', f: 5200 * p, fTo: 1500 * p, q: 2 })
+    c.tone(d, t, 2400 * p, 0.09, 0.16, { type: 'tri', slide: 900 * p })
+    c.noise(d, t + 0.015, 0.05, 0.26, { metal: 1, filter: 'highpass', f: 3600, rate: 2 * p })
+  },
+  smoke(c, t, o, d) {
+    // SHADE FOX gathering smoke: a breath drawn in, a thin tone sinking under it
+    const L = o.dur || 0.6
+    c.noise(d, t, L, 0.42, { filter: 'bandpass', f: 3200, fTo: 520, q: 1.6, swell: 0.8 })
+    c.tone(d, t, 1320, L, 0.1, { type: 'tri', slide: 440, vib: 11, attack: L * 0.3 })
+    c.tone(d, t, 990, L, 0.07, { type: 'sine', slide: 330, attack: L * 0.3 })
+  },
+  blink(c, t, o, d) {
+    // gone, and there: air pulled out, a hollow pop in behind you
+    c.noise(d, t, 0.05, 0.45, { filter: 'bandpass', f: 900, fTo: 3000, q: 2 })
+    c.tone(d, t, 520, 0.05, 0.18, { type: 'sine', slide: 1500 })
+    c.tone(d, t + 0.07, 1400, 0.09, 0.26, { type: 'sine', slide: 300 })
+    c.noise(d, t + 0.07, 0.08, 0.42, { filter: 'bandpass', f: 2400, fTo: 600, q: 1.5 })
+  },
+  foxcut(c, t, o, d) {
+    // her cut from behind: shorter and drier than RAZOR FAN's, with a low snap
+    c.noise(d, t, 0.07, 0.8, { filter: 'bandpass', f: 3400, fTo: 1100, q: 2.2 })
+    c.tone(d, t, 1500, 0.06, 0.14, { duty: 0.125, slide: 500 })
+    c.tone(d, t, 230, 0.06, 0.28, { type: 'tri', slide: 110 })
+  },
+  howl(c, t, o, d) {
+    // PACK LEADER: a low voice climbing through the wind-up and held over the pack. Two voices a
+    // hair apart so it beats, an octave under them, breath round it
+    const up = Math.max(0.3, o.dur || 0.6)
+    const L = up + 0.6
+    const line = (k) => [
+      [up * 0.85, 247 * k],
+      [up + 0.25, 262 * k],
+      [L, 185 * k],
+    ]
+    const env = { attack: up * 0.5, release: 0.3 }
+    c.tone(d, t, 98, L, 0.24, { type: 'saw', bend: line(1), vib: 5, ...env })
+    c.tone(d, t, 99.6, L, 0.16, { type: 'saw', bend: line(1.012), ...env })
+    c.tone(d, t, 49, L, 0.3, { type: 'tri', bend: line(0.5), ...env })
+    c.tone(d, t + up * 0.5, 392, L - up * 0.5, 0.045, {
+      duty: 0.125,
+      bend: [
+        [up * 0.5 + 0.25, 524],
+        [L - up * 0.5, 370],
+      ],
+      vib: 6,
+      ...env,
+    })
+    c.noise(d, t, L, 0.14, { filter: 'bandpass', f: 260, fTo: 900, q: 1.4, swell: 0.6 })
+  },
+  haste(c, t, o, d) {
+    // the pack answers: three barks, each quicker and higher
+    ;[0, 0.09, 0.16].forEach((at, i) => {
+      const k = Math.pow(1.19, i)
+      c.tone(d, t + at, 196 * k, 0.07, 0.28, { type: 'saw', slide: 330 * k })
+      c.noise(d, t + at, 0.05, 0.3, { filter: 'bandpass', f: 900 + i * 300, q: 1.5 })
+    })
+  },
+  midboss(c, t, o, d) {
+    // MID BOSS: two strokes of a war drum, then low horns a tritone apart. Smaller than the boss
+    // alarm, nothing like the BOUNTY's beeps
+    for (const at of [0, 0.18]) {
+      c.tone(d, t + at, 88, 0.2, 0.42, { type: 'sine', slide: 40 })
+      c.noise(d, t + at, 0.07, 0.26, { f: 900, fTo: 200 })
+    }
+    const horn = { type: 'saw', decay: 0.3, sustain: 0.6, release: 0.25, vib: 5 }
+    c.tone(d, t + 0.36, 110, 0.95, 0.2, { ...horn, attack: 0.03 })
+    c.tone(d, t + 0.36, 155.6, 0.95, 0.13, { ...horn, attack: 0.05 })
+    c.tone(d, t + 0.36, 55, 0.95, 0.26, { type: 'tri', release: 0.2 })
+    c.tone(d, t + 0.36, 70, 0.4, 0.36, { type: 'sine', slide: 34 })
+    c.noise(d, t + 0.36, 0.7, 0.12, { filter: 'highpass', f: 5200 })
+  },
+  middown(c, t, o, d) {
+    // and going down: the horn falls away, the floor takes the weight
+    c.tone(d, t, 165, 0.8, 0.2, { type: 'saw', slide: 49, release: 0.2, vib: 4 })
+    c.tone(d, t, 233, 0.8, 0.12, { type: 'saw', slide: 69, release: 0.2 })
+    c.tone(d, t + 0.25, 66, 0.5, 0.5, { type: 'sine', slide: 30 })
+    c.noise(d, t + 0.25, 0.45, 0.4, { f: 1200, fTo: 90 })
+  },
+  midpick(c, t, o, d) {
+    // the map: stepping onto the room that holds it
+    c.tone(d, t, 147, 0.09, 0.2, { duty: 0.5 })
+    c.tone(d, t + 0.1, 104, 0.22, 0.22, { duty: 0.5, vib: 6 })
+    c.tone(d, t + 0.1, 52, 0.22, 0.26, { type: 'tri' })
+  },
+})
+
+// LAST PITCH, the SWEET SPOT, and the screens round them.
+Object.assign(SFX, {
+  sweetcrack(c, t, o, d) {
+    // SWEET SPOT: the cleanest wood in the game. A click with nothing in front of it, the
+    // barrel's own note, a low end a beat wide, the ring a good bat leaves in the hands, and the
+    // park giving the crack back twice
+    c.noise(d, t, 0.008, 0.85, { filter: 'highpass', f: 5000 })
+    c.noise(d, t, 0.045, 0.7, { filter: 'bandpass', f: 2100, q: 0.9 })
+    c.tone(d, t, 1480, 0.06, 0.32, { type: 'tri', slide: 620 })
+    c.tone(d, t, 196, 0.1, 0.22, { duty: 0.5, slide: 82 })
+    c.tone(d, t, 150, 0.32, 0.55, { type: 'sine', slide: 38 })
+    c.noise(d, t + 0.012, 0.22, 0.32, { f: 3400, fTo: 260 })
+    c.tone(d, t + 0.01, 2637, 0.5, 0.09, { type: 'tri', decay: 0.12, sustain: 0.15, release: 0.3 })
+    c.tone(d, t + 0.01, 3951, 0.3, 0.045, { type: 'sine', decay: 0.08, sustain: 0.1, release: 0.2 })
+    for (const [at, v] of [
+      [0.13, 0.2],
+      [0.27, 0.09],
+    ]) {
+      c.noise(d, t + at, 0.05, v, { filter: 'bandpass', f: 1500, q: 0.8 })
+      c.tone(d, t + at, 140, 0.1, v * 0.8, { type: 'sine', slide: 50 })
+    }
+  },
+  sweetspot(c, t, o, d) {
+    // LAST PITCH's: the crack, then a run past the HOME RUN's with the top note held
+    SFX.sweetcrack(c, t, o, d)
+    ;[0, 4, 7, 12, 16, 19, 24].forEach((s, i) =>
+      c.tone(d, t + 0.1 + i * 0.04, 659 * Math.pow(2, s / 12), i < 6 ? 0.08 : 0.5, 0.12, {
+        duty: 0.25,
+        decay: i < 6 ? 0 : 0.2,
+        sustain: 0.5,
+        vib: i < 6 ? 0 : 6,
+        release: i < 6 ? 0.04 : 0.15,
+      })
+    )
+  },
+  pitchwind(c, t, o, d) {
+    // the moon swelling before it lets go: a tone drawn up tight over a held breath
+    const L = o.dur || 0.6
+    c.tone(d, t, 110, L, 0.2, { type: 'saw', slide: 330, attack: L * 0.8, release: 0.02 })
+    c.tone(d, t, 880, L, 0.06, { duty: 0.125, slide: 1760, attack: L * 0.6, vib: 9 })
+    c.noise(d, t, L, 0.3, { filter: 'bandpass', f: 300, fTo: 1800, q: 2, swell: 0.95 })
+  },
+  pitch(c, t, o, d) {
+    // the ball let go: a snap off the moon, then its whistle growing all the way to the plate
+    const L = o.dur || 0.93
+    c.noise(d, t, 0.04, 0.34, { filter: 'highpass', f: 2600 })
+    c.tone(d, t, 300, 0.08, 0.2, { type: 'tri', slide: 90 })
+    c.tone(d, t + 0.03, 2600, L - 0.03, 0.11, { type: 'sine', slide: 900, attack: L * 0.6, release: 0.01 })
+    c.noise(d, t + 0.03, L - 0.03, 0.4, { filter: 'bandpass', f: 4200, fTo: 1200, q: 4, swell: 0.97 })
+  },
+  now(c, t, o, d) {
+    c.tone(d, t, 2093, 0.03, 0.13, { duty: 0.5, release: 0.01 })
+  },
+  strike(c, t, o, d) {
+    // the call: a flat bark, a step lower for each strike already on her, and the count knocked
+    // out after it
+    const n = o.n || 0
+    const f = 233 * Math.pow(2, (-n * 2) / 12)
+    c.tone(d, t, f, 0.16, 0.2, { type: 'saw', slide: f * 0.8, release: 0.03 })
+    c.tone(d, t, f / 2, 0.2, 0.24, { duty: 0.5, slide: f * 0.4 })
+    c.noise(d, t, 0.1, 0.2, { filter: 'bandpass', f: 1200, q: 1 })
+    for (let i = 0; i <= n; i++)
+      c.tone(d, t + 0.24 + i * 0.09, 392, 0.05, 0.13, { duty: 0.25, release: 0.02 })
+  },
+  strikeout(c, t, o, d) {
+    // three falling notes, and the moon still up there
+    ;[0, -3, -8].forEach((s, i) =>
+      c.tone(d, t + i * 0.2, 311 * Math.pow(2, s / 12), i < 2 ? 0.18 : 0.7, 0.18, {
+        duty: 0.5,
+        decay: 0.25,
+        sustain: 0.5,
+        vib: i < 2 ? 0 : 4,
+        release: i < 2 ? 0.04 : 0.2,
+      })
+    )
+    c.tone(d, t + 0.4, 62, 0.7, 0.4, { type: 'sine', slide: 36 })
+    c.noise(d, t + 0.4, 0.4, 0.26, { f: 700, fTo: 90 })
+  },
+  mooncrack(c, t, o, d) {
+    // the ball going into the moon: glass first, then the sky behind it; a SWEET SPOT splits it,
+    // so more shards and a long toll under them
+    c.noise(d, t, 0.04, 0.5, { filter: 'highpass', f: 2400 })
+    c.noise(d, t + 0.02, 0.5, 0.3, { filter: 'highpass', f: 3400, rate: 1.3 })
+    c.tone(d, t, 80, 0.6, 0.5, { type: 'sine', slide: 30 })
+    c.noise(d, t, 0.7, 0.36, { f: 1500, fTo: 70 })
+    const n = o.sweet ? 9 : 4
+    for (let i = 0; i < n; i++) {
+      const f = 2093 * Math.pow(2, ((i * 7) % 12) / 12)
+      c.tone(d, t + 0.05 + i * 0.045, f, 0.1, 0.06, { type: 'tri', slide: f * 0.8 })
+    }
+    if (o.sweet) c.tone(d, t + 0.05, 65, 1.4, 0.3, { type: 'sine', decay: 0.5, sustain: 0.3, release: 0.5 })
+  },
+  dawn(c, t, o, d) {
+    // first light: a fifth opening out, quiet under the ending's tune
+    ;[0, 7, 12, 16].forEach((s, i) =>
+      c.tone(d, t + i * 0.22, 196 * Math.pow(2, s / 12), 2 - i * 0.22, 0.05, {
+        type: 'tri',
+        attack: 0.5,
+        release: 0.8,
+      })
+    )
+    c.noise(d, t, 1.8, 0.05, { filter: 'bandpass', f: 600, fTo: 3000, q: 0.6, swell: 0.7 })
+  },
+  entry(c, t, o, d) {
+    // initials on the table
+    ;[0, 7, 12, 7, 12, 19].forEach((s, i) =>
+      c.tone(d, t + i * 0.08, 523 * Math.pow(2, s / 12), i < 5 ? 0.07 : 0.4, 0.14, {
+        duty: 0.5,
+        decay: i < 5 ? 0 : 0.15,
+        sustain: 0.5,
+        vib: i < 5 ? 0 : 6,
+        release: i < 5 ? 0.03 : 0.15,
+      })
+    )
+  },
+  pause(c, t, o, d) {
+    // the game stopping: two notes down, not the menu's two up
+    c.tone(d, t, 784, 0.06, 0.14, { duty: 0.5 })
+    c.tone(d, t + 0.07, 523, 0.1, 0.14, { duty: 0.5 })
   },
 })

@@ -539,8 +539,13 @@ export class World {
     if (e.def.boss) this.boss = e
     if (e.bounty) {
       // the English name first, as the HUD's bar has it
-      this.say(e.mid ? 'MID BOSS' : 'BOUNTY', e.mid ? '#ff8a3d' : '#ff4a5a', e.bounty.en + '  ' + e.bounty.kr, e.mid ? 2 : 1.8)
-      this.sfx('warn')
+      this.say(
+        e.mid ? 'MID BOSS' : 'BOUNTY',
+        e.mid ? '#ff8a3d' : '#ff4a5a',
+        e.bounty.en + '  ' + e.bounty.kr,
+        e.mid ? 2 : 1.8
+      )
+      this.sfx(e.mid ? 'midboss' : 'warn')
     }
     return e
   }
@@ -671,6 +676,7 @@ export class World {
       e.st !== 'air' &&
       e.st !== 'down' &&
       e.st !== 'hurt' &&
+      e.st !== 'grabbed' &&
       !info.breaks &&
       info.kind !== 'proc'
     ) {
@@ -817,13 +823,18 @@ export class World {
     // a broken shield stays down for 5 seconds, knocked down or not
     e.guardBroken = true
     e.guardT = this.time + 5
+    // when it comes back up it takes four more to break (RED MASK's shove counts from here too)
+    e.guardHits = 0
+    e.guardSeen = 0
+    this.pop(e.x, e.y - e.def.h * (e.scale || 1) - 6, 'BREAK!', '#ffe14d', { big: true })
+    this.sfx('break')
+    this.shake = Math.max(this.shake, 5)
+    // a lieutenant or a MID BOSS loses the shield, not its footing: only an OPENING staggers it
+    if (e.bounty) return
     e.st = 'hurt'
     e.t = 0
     e.stun = 1.4
     e.vx = 0
-    this.pop(e.x, e.y - e.def.h - 6, 'BREAK!', '#ffe14d', { big: true })
-    this.sfx('break')
-    this.shake = Math.max(this.shake, 5)
     this.releaseToken(e)
   }
   react(e, info, dir, dmg) {
@@ -909,6 +920,14 @@ export class World {
     e.dead = true
     e.hp = 0
     this.releaseToken(e)
+    // AXE CHAIN killed in its wind-up: the ring on the floor goes with it
+    if (e.ring) {
+      if (!e.ring.fired) {
+        e.ring.fired = true
+        e.ring.life = 0
+      }
+      e.ring = null
+    }
     this.stats.kills++
     this.run.kills++
     const p = this.player

@@ -38,6 +38,7 @@ export function attachTouch(game, canvas, root) {
     oy = 0
   zone.addEventListener('pointerdown', (e) => {
     e.preventDefault()
+    if (stickId !== null) return // a second finger in the zone must not take the stick over
     stickId = e.pointerId
     zone.setPointerCapture(e.pointerId)
     const r = zone.getBoundingClientRect()
@@ -71,36 +72,71 @@ export function attachTouch(game, canvas, root) {
   }
   zone.addEventListener('pointerup', endStick)
   zone.addEventListener('pointercancel', endStick)
+  zone.addEventListener('lostpointercapture', endStick)
+  const SLOP = 20 // CSS px a held finger may drift past the button's edge before it lets go
+  const drops = []
   for (const b of pad.querySelectorAll('button')) {
     const k = b.dataset.b
+    // the fingers on this button: each button counts its own, so letting go of one button never
+    // drops another, and two thumbs overlapping on one keep it held until the last lifts
+    const ids = new Set()
+    const sync = () => {
+      input.touch[k] = ids.size > 0
+      b.classList.toggle('on', ids.size > 0)
+    }
     const down = (e) => {
       e.preventDefault()
       b.setPointerCapture?.(e.pointerId)
-      input.touch[k] = true
+      ids.add(e.pointerId)
       // a tap shorter than a frame still counts
       input.queue.push('Touch_' + k)
-      b.classList.add('on')
+      sync()
       game.chip.ensure()
     }
     const up = (e) => {
       e.preventDefault()
-      input.touch[k] = false
-      b.classList.remove('on')
+      if (ids.delete(e.pointerId)) sync()
+    }
+    // the capture keeps the moves coming here: a finger that slides off the button releases it
+    const move = (e) => {
+      if (!ids.has(e.pointerId)) return
+      const r = b.getBoundingClientRect()
+      if (
+        e.clientX < r.left - SLOP ||
+        e.clientX > r.right + SLOP ||
+        e.clientY < r.top - SLOP ||
+        e.clientY > r.bottom + SLOP
+      )
+        up(e)
     }
     b.addEventListener('pointerdown', down)
+    b.addEventListener('pointermove', move)
     b.addEventListener('pointerup', up)
     b.addEventListener('pointercancel', up)
+    b.addEventListener('lostpointercapture', up)
     b.addEventListener('contextmenu', (e) => e.preventDefault())
+    drops.push(() => {
+      ids.clear()
+      sync()
+    })
   }
+  // everything let go: the pad went away, or the page lost the screen with fingers still down
+  const dropAll = () => {
+    for (const d of drops) d()
+    input.touch = {}
+    stickId = null
+    input.stick.x = input.stick.y = 0
+    knob.style.transform = ''
+    base.classList.remove('on')
+  }
+  window.addEventListener('blur', dropAll)
+  document.addEventListener('visibilitychange', () => document.hidden && dropAll())
   game.updatePad = () => {
     const want = game.touchMode && !!game.scene?.wantsPad?.()
     if (want !== padOn) {
       padOn = want
       pad.classList.toggle('show', want)
-      if (!want) {
-        input.touch = {}
-        input.stick.x = input.stick.y = 0
-      }
+      if (!want) dropAll()
     }
   }
 }

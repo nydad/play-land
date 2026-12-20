@@ -617,8 +617,14 @@ function startTell(w, e, kind, tell) {
   e.tell = tell * e.tellMul
   e.sub = 0
   w.sfx('tell')
+  // the variants' wind-ups have their own sound over the shared tick, as long as the tell
+  if (e.type === 'bigmask') w.sfx('windup', { dur: e.tell })
+  if (kind === 'sweep') w.sfx('whirl', { dur: e.tell })
+  if (kind === 'blink') w.sfx('smoke', { dur: e.tell })
+  if (kind === 'howl') w.sfx('howl', { dur: e.tell })
+  if (kind === 'shove') w.sfx('clank')
   if (e.def.heavy || e.def.warn)
-    w.addFx({ type: 'warn', x: e.x, y: e.y, z: e.def.h + 6, life: e.tell, color: '#ff4a5a' })
+    w.addFx({ type: 'warn', x: e.x, y: e.y, z: e.def.h * (e.scale || 1) + 6, life: e.tell, color: '#ff4a5a' })
   // EXPRESS: the lane it will run lights up first
   if (kind === 'lunge' && e.def.lunge.lane)
     w.hazards.push({
@@ -941,6 +947,7 @@ function actStart(w, e) {
   } else if (k === 'dash') {
     e.vx = e.dir * e.def.atk.dash
     e.act = e.def.atk.active
+    if (e.def.atk.steps) w.sfx('cut', { n: e.sub })
   } else if (k === 'lunge') {
     const L = e.def.lunge
     e.bowled = null
@@ -964,7 +971,7 @@ function actStart(w, e) {
     e.vx = 0
     face(e, p)
     w.addFx({ type: 'puff', x: e.x, y: e.y, z: 30, life: 0.35, color: '#9a7dff' })
-    w.sfx('dodge')
+    w.sfx('blink')
     e.st = 'tell'
     e.kind = 'slash'
     e.t = 0
@@ -980,6 +987,7 @@ function actStart(w, e) {
       life: 0.3,
       color: '#ff4a5a',
     })
+    w.sfx('chainhit')
     e.act = 0.24
   } else if (k === 'howl') {
     // PACK LEADER: everyone in the ring, itself too, is quicker for a few seconds
@@ -989,15 +997,18 @@ function actStart(w, e) {
         o.howled = w.time + H.time
     w.addFx({ type: 'ring', x: e.x, y: e.y, z: 0, flat: true, r: H.r, life: 0.5, color: '#ffb36b' })
     w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 10, 'HOWL', '#ffb36b', { life: 0.8, vy: -14 })
-    w.sfx('roar')
+    w.sfx('haste')
     e.act = 0.45
   } else if (k === 'shove') {
     e.act = e.def.counter.active
+    w.sfx('shove')
   } else if (k === 'slash') {
     e.act = 0.1
+    w.sfx('foxcut')
   } else {
     e.act = e.def.atk.active
     if (e.def.atk.zone) w.sfx('heavy')
+    if (e.type === 'bigmask') w.sfx('slam')
   }
 }
 

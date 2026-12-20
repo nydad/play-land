@@ -681,7 +681,14 @@ function legs(idx, w, h, pal) {
       } else if (inPoly(X, Y, sock)) {
         const t = Y - (177.5 + (X - 291.5) * 0.28) // depth below the cuff's top edge
         const edge = runD(X, Y, sock, 1, 3)
-        idx[i] = edge < 1 ? C.ink : (t > 1.4 && t < 2.6) || (t > 4.2 && t < 5.4) ? (x < 295 ? C.white : C.pale) : C.navy
+        idx[i] =
+          edge < 1
+            ? C.ink
+            : (t > 1.4 && t < 2.6) || (t > 4.2 && t < 5.4)
+              ? x < 295
+                ? C.white
+                : C.pale
+              : C.navy
       } else if (inPoly(X, Y, shin)) {
         const front = runD(X, Y, shin, 6, 0),
           back = runD(X, Y, shin, 1, 5)
@@ -690,7 +697,16 @@ function legs(idx, w, h, pal) {
         const top = runD(X, Y, thigh, 0, 3),
           coat = runD(X, Y, thigh, 3, 6),
           under = runD(X, Y, thigh, 6, 10)
-        idx[i] = coat < 1 ? C.line : under < 1 ? C.line : coat < 4.5 || under < 3 ? C.cool : top < 2.2 ? C.lit : C.mid
+        idx[i] =
+          coat < 1
+            ? C.line
+            : under < 1
+              ? C.line
+              : coat < 4.5 || under < 3
+                ? C.cool
+                : top < 2.2
+                  ? C.lit
+                  : C.mid
       } else if (inPoly(X, Y, far)) {
         const left = runD(X, Y, far, 6, 0),
           right = runD(X, Y, far, 1, 4)
@@ -698,7 +714,14 @@ function legs(idx, w, h, pal) {
         const cast = runD(X, Y, far, 0, 1)
         idx[i] = keepRim && right < 3 ? src[i] : left < 1 ? C.line : left < 3 || cast < 3.5 ? C.shade : C.cool
       } else if (inPoly(X, Y, DAWN_LEGS.foot)) {
-        idx[i] = keepRim && x > 315 ? src[i] : y >= 207 ? C.navyL : runD(X, Y, DAWN_LEGS.foot, 5, 1) < 1 ? C.ink : C.line
+        idx[i] =
+          keepRim && x > 315
+            ? src[i]
+            : y >= 207
+              ? C.navyL
+              : runD(X, Y, DAWN_LEGS.foot, 5, 1) < 1
+                ? C.ink
+                : C.line
       } else if (y < 198 && x >= 316 && navy.has(src[i])) {
         // her shorts: one flat navy, the hem catching the sky where it faces left
         const open = (dx, dy) => !navy.has(src[(y + dy) * w + x + dx]) && src[(y + dy) * w + x + dx] !== C.ink
@@ -738,6 +761,19 @@ const POSTER_TIGER = {
     [408, 46],
     [400, 26],
   ],
+  hair: [
+    [349, 50],
+    [372, 52],
+    [398, 55],
+    [418, 68],
+    [424, 95],
+    [418, 112],
+    [396, 113],
+    [388, 100],
+    [381, 84],
+    [366, 76],
+    [354, 62],
+  ],
   mouth: [
     [429, 48],
     [431, 43],
@@ -759,15 +795,15 @@ const POSTER_TIGER = {
     [428, 56],
   ],
   tongue: [
-    [438, 62],
+    [437, 63],
     [442, 57.5],
-    [448, 56.5],
-    [453, 60],
-    [455, 66],
-    [454, 72],
-    [449, 75],
-    [443, 74],
-    [439, 69],
+    [449, 56.5],
+    [454, 60],
+    [456, 66],
+    [455, 72],
+    [450, 76.5],
+    [443, 76.5],
+    [438, 70],
   ],
   fangs: [
     [
@@ -809,7 +845,89 @@ const POSTER_TIGER = {
       [454.5, 70],
     ],
   ],
-  eye: { x: 441, y: 14, rows: ['.KKKKKKK...', 'ddKWWKWWK..', '..dKWKWWWK.', '....KKWWKd.', '.....dKKd..'] },
+  nose: [
+    [464, 29],
+    [473, 28],
+    [474.5, 32],
+    [471, 37],
+    [466, 35.5],
+  ],
+  // K ink, W white, d the stripes' dark
+  eye: {
+    x: 439,
+    y: 13,
+    rows: [
+      '..dddddddd....',
+      '.dKKKKKKKKKd..',
+      'dKKWWWWKKWWKd.',
+      '.dKWWWWKKWWWKd',
+      '..dKKWWWWWWKd.',
+      '....dKKKKKKd..',
+      '.....dddddd...',
+    ],
+  },
+}
+// The radio's red case: the image tool's rust came through the flattening as ragged dark smears
+// with stray sparks in them. Inside the side panel the grid is sorted into paint and bare metal, a
+// 5x5 mode filter gathers the chips into clusters, the paint takes three flat reds by where it is
+// on the case, and every chip gets a lit lip of paint along its lower edge.
+const RADIO_SIDE = [
+  [63, 124],
+  [72, 114],
+  [84, 112],
+  [84, 120],
+  [102, 120],
+  [104, 110],
+  [113, 104],
+  [119, 106],
+  [119, 236],
+  [104, 240],
+  [86, 238],
+  [83, 208],
+  [63, 205],
+]
+function chippedPaint(idx, w, h, pal, poly, bevel) {
+  const P = (c) => nearest(pal, c)
+  const T = [P([192, 21, 29]), P([150, 13, 29]), P([112, 18, 27]), P([23, 11, 19])]
+  const lip = P([235, 47, 22])
+  const L = pal.rgb.map(([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b)
+  // only the paint and the chips: brass, the bracket and the bowls keep their pixels
+  const cls = new Int8Array(w * h).fill(-1)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!inPoly(x + 0.5, y + 0.5, poly)) continue
+      const [r, g, b] = pal.rgb[idx[y * w + x]]
+      const l = L[idx[y * w + x]]
+      if (r > 1.9 * g && r > 1.9 * b) cls[y * w + x] = l > 68 ? 0 : l > 52 ? 1 : 2
+      else if (l < 45) cls[y * w + x] = 3
+      else if (r > 1.25 * g && l < 150) cls[y * w + x] = 1 // rust sparks: back to paint
+    }
+  for (let pass = 0; pass < 2; pass++) {
+    const src = cls.slice()
+    for (let y = 2; y < h - 2; y++)
+      for (let x = 2; x < w - 2; x++) {
+        if (src[y * w + x] < 0) continue
+        const n = [0, 0, 0, 0]
+        for (let dy = -2; dy <= 2; dy++)
+          for (let dx = -2; dx <= 2; dx++) {
+            const c = src[(y + dy) * w + x + dx]
+            if (c >= 0) n[c] += c === 3 ? 1 : 1.6 // a chip needs a clear majority: the case stays red
+          }
+        let b = src[y * w + x]
+        for (let c = 0; c < 4; c++) if (n[c] > n[b]) b = c
+        cls[y * w + x] = b
+      }
+  }
+  // the paint's tone follows the case, not the blotches: the lit bevel by the grille, the flat
+  // side, and the foot of it in the table's shade
+  for (let i = 0; i < cls.length; i++) {
+    if (cls[i] < 0) continue
+    const x = i % w,
+      y = (i / w) | 0
+    if (cls[i] === 3) idx[i] = T[3]
+    else if (cls[i - w] === 3) idx[i] = lip
+    else idx[i] = T[x >= bevel ? 0 : y > 204 - (x - poly[0][0]) * 0.15 ? 2 : 1]
+  }
 }
 const PAINT = {
   // The title poster's tiger spirit. The flattening left its head as cyan camouflage: an ink line
@@ -831,17 +949,26 @@ const PAINT = {
     const each = (poly, f) => {
       const xs = poly.map((p) => p[0]),
         ys = poly.map((p) => p[1])
-      for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(h - 1, Math.ceil(Math.max(...ys))); y++)
-        for (let x = Math.max(0, Math.floor(Math.min(...xs))); x <= Math.min(w - 1, Math.ceil(Math.max(...xs))); x++)
+      for (
+        let y = Math.max(0, Math.floor(Math.min(...ys)));
+        y <= Math.min(h - 1, Math.ceil(Math.max(...ys)));
+        y++
+      )
+        for (
+          let x = Math.max(0, Math.floor(Math.min(...xs)));
+          x <= Math.min(w - 1, Math.ceil(Math.max(...xs)));
+          x++
+        )
           if (inside(poly, x, y)) f(x, y, y * w + x)
     }
-    const { body, mouth, tongue, fangs, eye } = POSTER_TIGER
+    const { body, hair, mouth, tongue, fangs, eye, nose } = POSTER_TIGER
     each(body, (x, y, i) => {
       if (idx[i] === C.ink) idx[i] = C.deep
     })
-    for (let pass = 0; pass < 2; pass++) {
+    // patches under `min` pixels join whatever surrounds them most
+    const settle = (poly, min) => {
       const seen = new Uint8Array(w * h)
-      each(body, (x, y, i) => {
+      each(poly, (x, y, i) => {
         if (seen[i]) return
         const v = idx[i],
           run = [i],
@@ -859,17 +986,46 @@ const PAINT = {
             }
           }
         }
-        if (run.length >= 6) return
+        if (run.length >= min) return
         let b = v,
           bc = 0
         for (const [u, c] of round) if (c > bc) [b, bc] = [u, c]
         for (const j of run) idx[j] = b
       })
     }
+    for (let pass = 0; pass < 2; pass++) settle(body, 6)
+    // her hair on the tiger's side: brown and violet confetti in the pale mass, and one magenta
+    // blot the image tool left in its shadow
+    const blot = P([150, 50, 150])
+    if (pal.rgb[blot][0] > 110 && pal.rgb[blot][1] < 100)
+      each(hair, (x, y, i) => {
+        if (idx[i] === blot) idx[i] = P([88, 66, 110])
+      })
+    for (let pass = 0; pass < 2; pass++) settle(hair, 5)
     // the mouth: one dark cavity with an ink lip, the tongue lit from the upper left
     const edge = (poly, x, y) =>
       !inside(poly, x - 1, y) || !inside(poly, x + 1, y) || !inside(poly, x, y - 1) || !inside(poly, x, y + 1)
-    each(mouth, (x, y, i) => (idx[i] = edge(mouth, x, y) ? C.ink : C.navy))
+    // lips: two pixels of the stripes' dark round the cavity, so it sits in the muzzle; gums: the
+    // same dark two pixels deep under the upper lip and over the lower one
+    for (let y = 32; y < 86; y++)
+      for (let x = 422; x < 476; x++) {
+        if (inside(mouth, x, y)) continue
+        let near = false
+        for (let j = -2; j <= 2 && !near; j++)
+          for (let k = -2; k <= 2 && !near; k++) near = inside(mouth, x + k, y + j)
+        if (near) idx[y * w + x] = C.deep
+      }
+    each(mouth, (x, y, i) => {
+      const gum =
+        !inside(mouth, x, y - 2) ||
+        !inside(mouth, x, y + 2) ||
+        !inside(mouth, x, y - 3) ||
+        !inside(mouth, x, y + 3)
+      // the throat is the dark; the lower jaw catches the spirit's own light
+      idx[i] = edge(mouth, x, y) ? C.ink : gum || y > 59 + (x - 430) * 0.12 ? C.deep : C.navy
+    })
+    // the nose: a dark pad at the front of the muzzle
+    each(nose, (x, y, i) => (idx[i] = edge(nose, x, y) ? C.ink : C.navy))
     each(tongue, (x, y, i) => {
       if (!inside(mouth, x, y)) return
       idx[i] =
@@ -908,7 +1064,8 @@ const PAINT = {
         }
       })
     }
-    for (const f of fangs) each(f, (x, y, i) => (idx[i] = !inside(f, x + 1, y) && inside(f, x - 1, y) ? C.lit : C.white))
+    for (const f of fangs)
+      each(f, (x, y, i) => (idx[i] = !inside(f, x + 1, y) && inside(f, x - 1, y) ? C.lit : C.white))
     // the eye: a heavy lid slanting down to the nose, a slit pupil
     eye.rows.forEach((row, j) =>
       [...row].forEach((ch, k) => {
@@ -930,6 +1087,9 @@ const PAINT = {
       [407, 193],
     ]
     wipe(idx, w, h, sleeve, [470, 200], [1, 0])
+  },
+  story_radio(idx, w, h, pal) {
+    chippedPaint(idx, w, h, pal, RADIO_SIDE, 109)
   },
   story_king(idx, w, h, pal) {
     const P = (c) => nearest(pal, c)

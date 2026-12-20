@@ -21,3 +21,10 @@ export const PORTRAITS = {
   'lords:4': [64, 24], // WOLHA: the face under the crown
   'lords:8': [90, 24], // HEUKBEOM: the eye and the snarl
 }
+// The player block's face, cut the same way from the slugger's own idle frame (26px window): the
+// painted face shrunk to 26 lost its eyes, and this one wears the 2P colour she fights in.
+export const SLUGGER_S = 26
+export const SLUGGERS = {
+  danbi: [33, 4],
+  taejin: [31, 6],
+}

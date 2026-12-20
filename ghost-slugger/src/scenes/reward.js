@@ -134,7 +134,7 @@ export class Reward {
           : this.kind === 'elite'
             ? '현상금은 부적으로 받는다.'
             : this.school
-              ? SCHOOLS[this.school].kr + ' 칸 몫이다.'
+              ? '주로 ' + SCHOOLS[this.school].en + '.'
               : ''
     // an ink plate under it: the station board painted behind is text too and fought it
     if (sub) {

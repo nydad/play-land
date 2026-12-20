@@ -151,7 +151,8 @@ export function stallInReach(w, e, range) {
 export function raidSpot(w, e) {
   const k = w.stall
   const s = e.x < k.x ? -1 : 1
-  return [clamp(k.x + s * (k.w + e.def.atk.range * 0.6), w.left + 10, w.right - 10), k.y]
+  // a raider's swing reaches 44 at most (enemy.js actStep), so a long-armed one still walks up
+  return [clamp(k.x + s * (k.w + Math.min(e.def.atk.range, 44) * 0.6), w.left + 10, w.right - 10), k.y]
 }
 
 // on CLEAR: what the modifier paid, as a line for the pop (null if it did not hold)

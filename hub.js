@@ -49,7 +49,7 @@ button.addEventListener('click', async () => {
 });
 window.addEventListener('appinstalled', installedNow);
 
-// One worker for the hub and both games (scope ./). On https, and on localhost for the site tests;
+// One worker for the hub and the games (scope ./). On https, and on localhost for the site tests;
 // never inside the Android app, whose files are on the phone.
 const secure = location.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 if ('serviceWorker' in navigator && secure && !native) {

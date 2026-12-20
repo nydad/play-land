@@ -1614,3 +1614,35 @@ test('a save is new until its first HOME RUN, for three nights at most', async (
   // the flag rides the suspend
   assert.equal(Run.fromJSON(JSON.parse(JSON.stringify(run))).rookie, true)
 })
+
+test('shooters take separate firing marks, then step into her lane to shoot', () => {
+  for (const seed of [3, 5, 8]) {
+    const w = fightRoom('danbi', 3, seed)
+    const p = w.player
+    p.x = w.cam.x + 90
+    // three shooters walk in on one side, nearly on one spot: they used to plant on a single mark
+    const es = [
+      foe(w, 'jeoseung', p.x + 200, p.y),
+      foe(w, 'jeoseung', p.x + 204, p.y + 3),
+      foe(w, 'blossom', p.x + 198, p.y - 3),
+    ]
+    for (const e of es) e.cd = 0.4
+    let frames = 0,
+      stacked = 0
+    const threat = new Set()
+    for (let i = 0; i < 60 * 14; i++) {
+      p.hp = 999
+      stepN(w, 1)
+      for (const s of w.shots)
+        if (s.owner === 'e' && Math.abs(s.x - p.x) < 16 && Math.abs(s.y - p.y) < 9) threat.add(s.from)
+      if (i < 60 * 3) continue
+      const on = es.filter((e) => !e.dead && ['move', 'tell', 'act', 'rec'].includes(e.st))
+      frames++
+      if (on.some((a, j) => on.some((b, k) => k > j && Math.abs(a.x - b.x) < 18 && Math.abs(a.y - b.y) < 24)))
+        stacked++
+    }
+    assert.ok(stacked / frames < 0.2, `seed ${seed}: shooters on one spot ${stacked}/${frames}`)
+    // every one of them still puts shots down the line she stands on
+    for (const e of es) assert.ok(threat.has(e), `seed ${seed}: ${e.def.en} never reached her lane`)
+  }
+})

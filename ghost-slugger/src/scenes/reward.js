@@ -231,7 +231,21 @@ export class StageClear {
       align: 'center',
       ol: C.ink,
     })
-    g.text(st.en, W / 2, 62, { f: 'm', c: C.dim, align: 'center' })
+    // STAGE 6: the LAST PITCH result takes the subtitle (scenes/lastpitch.js banks it before this tally)
+    const lp = this.tally.pitch
+    if (lp)
+      g.text(
+        lp.res === 'out'
+          ? 'LAST PITCH  ·  STRIKE OUT'
+          : 'LAST PITCH  ·  ' +
+              (lp.res === 'sweet' ? 'SWEET SPOT' : 'HOME RUN') +
+              '  +' +
+              lp.pts.toLocaleString('en-US'),
+        W / 2,
+        62,
+        { f: 'm', c: lp.res === 'out' ? C.red : C.gold, align: 'center' }
+      )
+    else g.text(st.en, W / 2, 62, { f: 'm', c: C.dim, align: 'center' })
     // one letter per room, in the order they were played
     if (this.ranks.length) {
       const gap = 12,

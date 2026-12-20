@@ -23,6 +23,7 @@ export const CHARACTERS = {
       s.flyMul += 0.15
       s.speed -= 0.05
       s.atkSpeed -= 0.03
+      s.spiritGain -= 0.2
     },
   },
   taejin: {
@@ -48,8 +49,9 @@ export const CHARACTERS = {
       s.atkSpeed += 0.06
       s.speed += 0.08
       s.dodges += 1
-      s.dodgeRefill = 0.42
+      s.dodgeRefill = 0.5
       s.batMul -= 0.18
+      s.spiritGain -= 0.2
     },
   },
 }

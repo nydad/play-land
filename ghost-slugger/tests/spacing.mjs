@@ -1,9 +1,17 @@
 // Measure crowding in eight repeatable nights. Count active grounded opponents in view.
 // Ignore hit stops, bosses, bonus targets, knockdowns and entry animation.
 import { World } from '../src/sim/world.js'
+import { Run } from '../src/sim/run.js'
 import { playRun } from './lib/sim.mjs'
 
-const groups = ['opening group', 'other fights S1–3', 'fights S4–6'].map((name) => ({
+// round 4: the gentle walk-in opener runs only on a new save (run.rookie), so odd seeds play as a
+// new save and even ones as a used save; the first group is the night's first STAGE 1 room either way
+const makeRoom = Run.prototype.makeRoom
+Run.prototype.makeRoom = function (node) {
+  if (this.seed % 2) this.rookie = true
+  return makeRoom.call(this, node)
+}
+const groups = ['first STAGE 1 room', 'other fights S1–3', 'fights S4–6'].map((name) => ({
   name,
   ticks: 0,
   narrow: 0,
@@ -20,7 +28,8 @@ World.prototype.step = function (input) {
     (e) => !e.dead && !e.ally && ['move', 'tell', 'act', 'rec'].includes(e.st) && this.onScreen(e.x, 4)
   )
   if (active.length < 3) return result
-  const group = groups[this.room.opener && !this.area ? 0 : this.stage < 3 ? 1 : 2]
+  const first = !this.stage && !this.area && this.run.map.nodes[this.room.node]?.col === 0
+  const group = groups[first ? 0 : this.stage < 3 ? 1 : 2]
   const ys = active.map((e) => e.y)
   const spread = Math.max(...ys) - Math.min(...ys)
   group.ticks++
@@ -41,6 +50,7 @@ try {
   }
 } finally {
   World.prototype.step = step
+  Run.prototype.makeRoom = makeRoom
 }
 for (const g of groups) {
   if (!g.ticks || !g.walking) throw new Error('No samples for ' + g.name)

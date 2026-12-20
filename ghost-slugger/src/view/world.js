@@ -714,15 +714,8 @@ function drawEnemy(w, e) {
     g.spr(key, x + Math.sin(w.time * 6) * 3, y, { ...o, sil: '#8fe8ff' })
     g.alpha(1)
   }
-  // small health bar for regulars once hurt
-  if (!e.def.boss && !e.dead && e.hp < e.max) {
-    const bw = 22
-    const bx = Math.round(x - bw / 2),
-      by = Math.round(e.y + 4)
-    g.rect(bx - 1, by - 1, bw + 2, 4, INK)
-    g.rect(bx, by, bw, 2, '#3a1020')
-    g.rect(bx, by, Math.max(1, Math.round((bw * e.hp) / e.max)), 2, e.elite ? '#ffcf3f' : '#ff4a5a')
-  }
+  // no bar on the floor: the foe you hit shows its face, name and life in the HUD's enemy slot
+  // (view/hud.js), the way the old cabinets did
   if (e.burn > 0 && !e.dead && r() < 0.5)
     g.rect(x + (r() - 0.5) * 16, y - r() * e.def.h, 2, 2, r() < 0.5 ? '#ff6a3d' : '#ffcf3f')
   const dizzy =

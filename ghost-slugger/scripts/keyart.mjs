@@ -190,16 +190,18 @@ function palette(im, n, focus, own = 0) {
     P[i * 3 + 2] = c[2]
   }
   const all = Array.from({ length: N }, (_, i) => i)
-  let rgb = kmeans(im, P, all, n - (focus ? own : 0))
-  if (focus && own) {
-    const [fx, fy, fw, fh] = focus
-    const ids = all.filter((i) => {
-      const x = i % im.w,
-        y = (i / im.w) | 0
-      return x >= fx && y >= fy && x < fx + fw && y < fy + fh
-    })
-    rgb = rgb.concat(kmeans(im, P, ids, own))
-  }
+  // focus: one box or a list of them, each with `own` entries of its own
+  const boxes = !focus ? [] : Array.isArray(focus[0]) ? focus : [focus]
+  let rgb = kmeans(im, P, all, n - (own ? boxes.length * own : 0))
+  if (own)
+    for (const [fx, fy, fw, fh] of boxes) {
+      const ids = all.filter((i) => {
+        const x = i % im.w,
+          y = (i / im.w) | 0
+        return x >= fx && y >= fy && x < fx + fw && y < fy + fh
+      })
+      rgb = rgb.concat(kmeans(im, P, ids, own))
+    }
   return { rgb, lab: rgb.map((c) => lab(...c)) }
 }
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16 - 0.5)
@@ -323,6 +325,158 @@ const TAL = [
   { box: [449, 186, 478, 216], text: '', reach: 3 },
 ]
 
+// ---------- hand fixes ----------
+// Where the generated picture itself is mush, the grid is repainted by hand after the palette, in
+// the still's own entries (the nearest one to each target colour), so the grid and the palette hold.
+const nearest = (pal, c) => {
+  const q = lab(...c)
+  let b = 0,
+    bd = Infinity
+  pal.lab.forEach((p, i) => {
+    const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2
+    if (d < bd) [b, bd] = [i, d]
+  })
+  return b
+}
+const inPoly = (x, y, P) => {
+  let c = false
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++)
+    if (
+      P[i][1] > y !== P[j][1] > y &&
+      x < ((P[j][0] - P[i][0]) * (y - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]
+    )
+      c = !c
+  return c
+}
+// wipe a shape: each pixel inside takes the picture mirrored across the shape's edge, along the
+// normal n (the side nearer the axis point a decides the direction), so stripes and tiles run on
+function wipe(idx, w, h, poly, a, n) {
+  const src = idx.slice()
+  const inside = (x, y) => inPoly(x + 0.5, y + 0.5, poly)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!inside(x, y)) continue
+      const s = (x + 0.5 - a[0]) * n[0] + (y + 0.5 - a[1]) * n[1] >= 0 ? 1 : -1
+      let k = 1
+      while (k < 40 && inside(Math.round(x + s * n[0] * k), Math.round(y + s * n[1] * k))) k++
+      for (const m of [2 * k - 1, k]) {
+        const X = Math.round(x + s * n[0] * m),
+          Y = Math.round(y + s * n[1] * m)
+        if (X < 0 || Y < 0 || X >= w || Y >= h || inside(X, Y)) continue
+        idx[y * w + x] = src[Y * w + X]
+        break
+      }
+    }
+}
+// a bat on its grid, from the barrel's end b to the knob's top k: a rounded end, a long even taper
+// from the barrel to a thin taped handle, and a knob wider than the handle. lit: the warm side
+// (-1 left, 1 right); rim(t): the colour on the other edge at t (0 at the end, 1 at the knob).
+function bat(idx, w, h, pal, b, k, { hot, lit, body, shade, ink: inkC, tape, tapeD, rim }) {
+  const L = Math.hypot(k[0] - b[0], k[1] - b[1])
+  const v = [(k[0] - b[0]) / L, (k[1] - b[1]) / L],
+    n = [-v[1], v[0]]
+  // half-width along the bat, in pixels
+  const hw = (t) =>
+    t < 0 || t > L
+      ? -1
+      : t < 1.2
+        ? 3.6
+        : t < 0.3 * L
+          ? 4.7
+          : t < 0.68 * L
+            ? 4.7 - (3 * (t - 0.3 * L)) / (0.38 * L)
+            : t < L - 4.2
+              ? 1.7
+              : 3.7
+  const P = (c) => nearest(pal, c)
+  const C = {
+    hot: P(hot),
+    lit: P(lit),
+    body: P(body),
+    shade: P(shade),
+    ink: P(inkC),
+    tape: P(tape),
+    tapeD: P(tapeD),
+  }
+  const inB = (x, y) => {
+    const dx = x + 0.5 - b[0],
+      dy = y + 0.5 - b[1]
+    const t = dx * v[0] + dy * v[1],
+      u = dx * n[0] + dy * n[1]
+    return Math.abs(u) <= hw(t)
+  }
+  const x0 = Math.floor(Math.min(b[0], k[0]) - 6),
+    x1 = Math.ceil(Math.max(b[0], k[0]) + 6),
+    y0 = Math.floor(Math.min(b[1], k[1]) - 6),
+    y1 = Math.ceil(Math.max(b[1], k[1]) + 6)
+  for (let y = Math.max(0, y0); y < Math.min(h, y1); y++)
+    for (let x = Math.max(0, x0); x < Math.min(w, x1); x++) {
+      if (!inB(x, y)) continue
+      const dx = x + 0.5 - b[0],
+        dy = y + 0.5 - b[1]
+      const t = dx * v[0] + dy * v[1],
+        u = dx * n[0] + dy * n[1]
+      const r = u / Math.max(1, hw(t)) // -1 left edge .. 1 right edge (n points right of b->k)
+      const edge = !inB(x - 1, y) || !inB(x + 1, y) || !inB(x, y - 1) || !inB(x, y + 1)
+      const knob = t > L - 4.2,
+        grip = t > 0.68 * L && !knob
+      let c
+      if (knob) c = edge ? C.ink : r < -0.2 ? C.hot : r < 0.4 ? C.lit : C.shade
+      else if (grip) {
+        // tape wound on a slant: a dark turn every third row
+        const turn = Math.round(t + r * 1.2) % 3 === 0
+        c = r > 0.55 ? P(rim(t / L)) : turn ? C.tapeD : C.tape
+      } else if (edge) c = r < 0 ? C.ink : P(rim(t / L))
+      else if (r < -0.45) c = C.hot
+      else if (r < 0.25) c = C.lit
+      else if (r < 0.65) c = C.body
+      else c = C.shade
+      idx[y * w + x] = c
+    }
+}
+
+const DAWN_BAT = {
+  // the shape the image tool drew there: a fat dark bottle with a gold label and a cap
+  old: [
+    [413, 127],
+    [425, 127],
+    [427, 146],
+    [429, 170],
+    [427, 190],
+    [422, 207],
+    [411, 219],
+    [399, 227],
+    [382, 228],
+    [377, 218],
+    [382, 199],
+    [390, 178],
+    [398, 157],
+    [406, 141],
+  ],
+  b: [387.5, 222],
+  k: [420.5, 128],
+}
+const PAINT = {
+  dawn(idx, w, h, pal) {
+    const { old, b, k } = DAWN_BAT
+    const L = Math.hypot(k[0] - b[0], k[1] - b[1])
+    wipe(idx, w, h, old, [(b[0] + k[0]) / 2, (b[1] + k[1]) / 2], [-(k[1] - b[1]) / L, (k[0] - b[0]) / L])
+    // a plain ash bat, lit by the sunset on her side: the palette has no dark brown, and a dark bat
+    // vanished into the roof tiles
+    bat(idx, w, h, pal, b, k, {
+      hot: [251, 167, 75],
+      lit: [198, 115, 68],
+      body: [157, 90, 66],
+      shade: [112, 69, 63],
+      ink: [21, 15, 30],
+      tape: [252, 198, 82],
+      tapeD: [157, 90, 66],
+      // the tiger's light on the far edge where it stands behind; ink below, on the roof
+      rim: (t) => (t > 0.45 ? [71, 218, 220] : [21, 15, 30]),
+    })
+  },
+}
+
 // The candidates the sheets compare. grid: screen pixels per art pixel; colors: palette size;
 // smooth: Kuwahara radius on the grid; lines: how far (luma) a thin line must stand off the
 // flattened picture to come back; dither: ordered-dither strength on lightness (0 = flat); ink:
@@ -360,7 +514,17 @@ const glyphs = await bdfGlyphs('Galmuri9', '勅令')
 async function treat(name, v) {
   const base = await load(GEN + name + '.png')
   let im = shrink(base, v.grid)
-  if (v.smooth) im = keepLines(im, kuwahara(im, v.smooth), v.lines ?? 48)
+  const st = STILLS[name]
+  if (v.smooth) {
+    const raw = im
+    im = keepLines(im, kuwahara(im, v.smooth), v.lines ?? 48)
+    // crisp boxes skip the flattening: small hard forms (talons, fingers, a shin) that the
+    // Kuwahara windows merge into one dark mass
+    for (const [cx, cy, cw, ch] of st.crisp || [])
+      for (let y = Math.floor(cy / v.grid); y < Math.min(im.h, Math.ceil((cy + ch) / v.grid)); y++)
+        for (let x = Math.floor(cx / v.grid); x < Math.min(im.w, Math.ceil((cx + cw) / v.grid)); x++)
+          for (let q = 0; q < 3; q++) im.d[(y * im.w + x) * 3 + q] = raw.d[(y * im.w + x) * 3 + q]
+  }
   if (name === 'poster') {
     // the papers keep real letters: wipe and stamp them at the grid, before the palette is made
     const u8 = Uint8ClampedArray.from(im.d)
@@ -376,12 +540,14 @@ async function treat(name, v) {
       })
     im.d = Float32Array.from(u8)
   }
-  const st = STILLS[name]
-  const focus = (st.focus || st.face).map((q) => Math.floor(q / v.grid))
+  const f = st.focus || st.face
+  const focus = (Array.isArray(f[0]) ? f : [f]).map((b) => b.map((q) => Math.floor(q / v.grid)))
   const pal = palette(im, v.colors, focus, v.own ?? 8)
   const idx = index(im, pal, v.dither)
   tidy(idx, im.w, im.h, pal)
   if (v.ink) ink(idx, im.w, im.h, pal)
+  // hand fixes on the finished grid (still pixels, so only on the 1x grid that ships)
+  if (v.grid === 1) PAINT[name]?.(idx, im.w, im.h, pal)
   // back up to the still's own size, nearest neighbour
   const out = Buffer.alloc(base.w * base.h * 3)
   for (let y = 0; y < base.h; y++)

@@ -672,7 +672,7 @@ const cost = (t) => COST[t] || 1
 // Not in a HORDE, a SIEGE, the LAST CAR or an ambush: those rooms have their own point. A resumed
 // room rolls it again until it falls.
 const midOk = (n) => n.kind === 'fight' && !n.ambush && (!n.mod || n.mod === 'blackout' || n.mod === 'timed')
-const midRoom = (run, node) =>
+export const midRoom = (run, node) =>
   !!STAGES[run.stage].mid &&
   midOk(node) &&
   (node.col >= 2 || (node.col === 1 && !run.map?.nodes.some((n) => n.col === 2 && midOk(n)))) &&

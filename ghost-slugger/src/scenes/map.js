@@ -6,7 +6,7 @@ import { coin } from '../view/coin.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
 import { SCHOOLS } from '../data/charms.js'
-import { NODE, BONUS, MODS, bountyOf, gimmicksOf } from '../sim/run.js'
+import { NODE, BONUS, MODS, bountyOf, gimmicksOf, midRoom } from '../sim/run.js'
 import { RULES } from '../sim/boss.js'
 import { GIMMICKS } from '../sim/gimmicks.js'
 import { BOUNTIES } from '../sim/bounty.js'
@@ -16,6 +16,8 @@ import { lifeIcon } from '../view/hud.js'
 import { drawPanel, night, PANEL } from './night.js'
 import { paletteOf } from '../data/palettes.js'
 import * as flow from './flow.js'
+
+const MID_C = '#ff8a3d'
 
 // Seven-segment digits for the stage card's alarm clock, drawn with rects at native size.
 const SEG = {
@@ -449,6 +451,9 @@ export class MapScene {
         else this.mark(n.kind, x, y, fg, a)
       }
       if (here) g.text('▼', x, y - r - 11, { f: 's', c: C.cream, align: 'center' })
+      // the first of these rooms the route enters holds the stage's MID BOSS
+      else if (!past && midRoom(run, n))
+        g.text('MID', x, y - r - 10, { f: 's', c: MID_C, align: 'center', sh: C.ink })
       // a modified FIGHT wears a small diamond in the modifier's colour, so the route can be planned
       const mod = n.mod && MODS[n.mod]
       if (mod && !(past && !here)) {
@@ -502,6 +507,11 @@ export class MapScene {
     const node = this.choices[this.sel]
     if (node) {
       panel(10, H - 46, W - 20, 26, {})
+      // the first of the marked rooms the route enters holds the stage's MID BOSS
+      if (midRoom(run, node)) {
+        const mid = ENEMIES[STAGES[run.stage].mid]
+        g.text('MID BOSS  ' + mid.en + '  ' + mid.name, 14, H - 58, { f: 'm', c: MID_C, sh: C.ink })
+      }
       const info = NODE[node.kind]
       const mod = node.mod && MODS[node.mod]
       const name = node.secret

@@ -1705,7 +1705,7 @@ test('MID BOSS: takes the HUD slot, goes round its three moves with a floor tele
     assert.ok(m.mid && w.foe === m)
     assert.ok(bodyW(m) > ENEMIES[st.mid].w * 1.3, 'its body is as big as it is drawn')
     const boss = ENEMIES[STAGES[stage].boss]
-    assert.ok(m.max < boss.hp * 0.75, `${st.mid} ${m.max} < ${boss.hp}`)
+    assert.ok(m.max < boss.hp * 0.35, `${st.mid} ${m.max} < ${boss.hp}`)
     const ids = new Set(),
       tells = new Set()
     let lowered = false

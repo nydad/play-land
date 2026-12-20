@@ -130,7 +130,8 @@ const page = (assets, inline) =>
     .replace('/*ASSETS*/ {}', JSON.stringify(assets))
     .replace('/*JS*/', () => js.replace(/<\/script/gi, '<\\/script'))
 
-await fs.rm(DIST, { recursive: true, force: true })
+// Only the project's own generated dist/ is disposable. The hub owns its destination.
+if (outAt < 0) await fs.rm(DIST, { recursive: true, force: true })
 await fs.mkdir(path.join(DIST, 'assets'), { recursive: true })
 await fs.mkdir('release', { recursive: true })
 const hashed = {},

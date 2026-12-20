@@ -18,6 +18,7 @@ export class Reward {
     this.run = run
     this.kind = o.kind
     this.school = o.school
+    this.skip = Array.isArray(o.skip) ? o.skip : []
     this.step = o.kind === 'boss' || o.step === 'relic' ? 'relic' : 'charm'
     // every other ELITE pays a treasure as well (the map says which); the count is kept on the run
     this.treasure =
@@ -37,7 +38,7 @@ export class Reward {
     this.deal()
   }
   saveDeal(game) {
-    game.suspend(this.run, { s: 'reward', kind: this.kind, school: this.school, step: this.step })
+    game.suspend(this.run, { s: 'reward', kind: this.kind, school: this.school, step: this.step, skip: this.skip })
   }
   deal() {
     const run = this.run
@@ -49,11 +50,11 @@ export class Reward {
         this.dry = true
         this.cards = run.offers(null, 25)
       }
-    } else if (this.kind === 'secret') this.cards = run.secretOffers()
+    } else if (this.kind === 'secret') this.cards = run.secretOffers(this.skip)
     else {
       // a room that came with a modifier deals a little richer
       const mod = this.kind === 'fight' && run.map?.nodes[run.pos]?.mod && run.modPaid ? 12 : 0
-      this.cards = run.offers(this.kind === 'elite' ? null : this.school, this.kind === 'elite' ? 18 : mod)
+      this.cards = run.offers(this.kind === 'elite' ? null : this.school, this.kind === 'elite' ? 18 : mod, this.skip)
     }
     if (!this.cards.length) this.cards = [{ type: 'coins', n: 80, r: 0 }]
     this.sel = Math.min(this.sel, this.cards.length - 1)
@@ -86,6 +87,7 @@ export class Reward {
   }
   reroll(game) {
     if (this.run.rerolls <= 0 || this.step !== 'charm') return game.sfx('deny')
+    this.skip = this.cards.map(c => c.id).filter(Boolean)
     this.run.rerolls--
     this.saveDeal(game)
     game.sfx('blip')
@@ -99,6 +101,7 @@ export class Reward {
     game.sfx(card.type === 'duo' || card.type === 'relic' ? 'power' : 'select')
     if ((this.kind === 'elite' || this.kind === 'secret') && this.step === 'charm' && this.treasure) {
       this.step = 'relic'
+      this.skip = []
       this.claimed = false
       this.saveDeal(game)
       this.deal()

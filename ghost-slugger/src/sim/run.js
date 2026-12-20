@@ -286,7 +286,7 @@ export class Run {
   // Three cards. A school-locked fight offers that school; elites offer anything, richer.
   // Every deal carries one growth card (a LV UP for a slotted charm) when there is anything to grow,
   // and a deal that would show two SWAPs shows a MINOR boon in place of one.
-  offers(school, rarityBonus = 0) {
+  offers(school, rarityBonus = 0, skip = []) {
     const out = []
     const duos = availableDuos(this).filter((d) => !this.isLocked(d.id))
     // A player who deliberately keeps two schools gets a choice by the third eligible
@@ -294,10 +294,13 @@ export class Run {
     this.duoWait = duos.length ? (this.duoWait || 0) + 1 : 0
     if (duos.length && (this.rng.chance(school ? 0.22 : 0.35) || this.duoWait >= 3)) {
       this.duoWait = 0
-      const d = this.rng.pick(duos)
+      const fresh = duos.filter(d => !skip.includes(d.id))
+      const d = this.rng.pick(fresh.length ? fresh : duos)
       out.push({ type: 'duo', id: d.id, r: 3 })
     }
-    let pool = CHARMS.filter((c) => (!school || c.school === school) && !this.isLocked(c.id))
+    // On a paid redraw, retire the visible cards for this hand. Preserve the
+    // school and the upgrade guarantee below, even if only one charm can grow.
+    let pool = CHARMS.filter((c) => (!school || c.school === school) && !this.isLocked(c.id) && !skip.includes(c.id))
     pool = this.rng.shuffle(pool.slice())
     // an owned charm in the pool becomes a level-up card
     for (const c of pool) {
@@ -312,7 +315,7 @@ export class Run {
       out.push({ type: 'charm', id: c.id, r, replace: slotted?.id })
     }
     while (out.length < 3) {
-      const b = this.boonCard(out)
+      const b = this.boonCard(out, skip)
       if (!b) break
       out.push(b)
     }
@@ -325,21 +328,23 @@ export class Run {
       out.find((c) => c.type === 'boon') ||
       (out.filter((c) => c.type === 'charm').length >= 2 ? out.filter((c) => c.type === 'charm').pop() : null)
     if (!out.some((c) => c.type === 'up')) {
-      const up = this.growthCard(school, out)
+      const up = this.growthCard(school, out, skip)
       const k = up && giveWay()
       if (k) out[out.indexOf(k)] = up
     }
     // never two SWAPs side by side: boons take their places until one is left
     while (swaps().length >= 2) {
-      const b = this.boonCard(out)
+      const b = this.boonCard(out, skip)
       if (!b) break
       out[out.indexOf(swaps()[0])] = b
     }
     return out.slice(0, 3)
   }
   // LV UP for a slotted charm: the node's school if one is slotted, else the lowest level
-  growthCard(school, out) {
-    const can = this.charms.filter((c) => c.lv < 4 && !out.some((o) => o.id === c.id))
+  growthCard(school, out, skip = []) {
+    const eligible = this.charms.filter((c) => c.lv < 4 && !out.some((o) => o.id === c.id))
+    const fresh = eligible.filter(c => !skip.includes(c.id))
+    const can = fresh.length ? fresh : eligible
     if (!can.length) return null
     const c =
       can.find((c) => school && charmById[c.id].school === school) ||
@@ -347,16 +352,22 @@ export class Run {
     return { type: 'up', id: c.id, r: c.r, lv: c.lv + 1 }
   }
   // the gold '?': an ELITE's deal where every new charm is EPIC, and there is one at least
-  secretOffers() {
-    const out = this.offers(null, 18).map((c) => (c.type === 'charm' ? { ...c, r: 2 } : c))
+  secretOffers(skip = []) {
+    const out = this.offers(null, 18, skip).map((c) => (c.type === 'charm' ? { ...c, r: 2 } : c))
     if (!out.some((c) => c.type === 'charm')) {
-      const c = this.rng.pick(CHARMS.filter((c) => !this.owned(c.id) && !this.isLocked(c.id)))
+      const all = CHARMS.filter((c) => !this.owned(c.id) && !this.isLocked(c.id))
+      const fresh = all.filter(c => !skip.includes(c.id))
+      const c = this.rng.pick(fresh.length ? fresh : all)
       if (c) out[out.length - 1] = { type: 'charm', id: c.id, r: 2, replace: this.inSlot(c.slot)?.id }
     }
     return out
   }
-  boonCard(out) {
-    const pool = BOONS.filter((b) => (this.boons[b.id] || 0) < b.max && !out.some((o) => o.id === b.id))
+  boonCard(out, skip = []) {
+    const eligible = BOONS.filter((b) =>
+      !(b.id === 'timing' && this.relics.includes('cork')) &&
+      (this.boons[b.id] || 0) < b.max && !out.some((o) => o.id === b.id))
+    const fresh = eligible.filter(b => !skip.includes(b.id))
+    const pool = fresh.length ? fresh : eligible
     if (!pool.length) return null
     const b = this.rng.pick(pool)
     return { type: 'boon', id: b.id, r: 0, n: (this.boons[b.id] || 0) + 1 }
@@ -698,15 +709,11 @@ export function makeRoom(run, node) {
     spawnPattern(rng, list, run.stage, wv)
     room.waves.push({ list, next })
   }
-  // A new save's first room opens on three talgwi walking in from both edges, one at a time, so
-  // the first CHARGE has room. The other waves roll as usual; past the new save it is all normal.
-  if (run.rookie && !run.demo && !run.gate && !run.stage && !col && !elite && !mod) {
+  // Give a new player one readable chance at a line drive. A used save,
+  // an ambush and seeded challenges get their regular waves.
+  if (run.rookie && !node.ambush && !run.demo && !run.daily && !run.gate && !run.stage && !col && !elite && !mod) {
     room.opener = true
-    room.waves[0].list = [
-      { type: 'talgwi', side: 'R', delay: 0.3 },
-      { type: 'talgwi', side: 'L', delay: 1.9 },
-      { type: 'talgwi', side: 'R', delay: 3.3 },
-    ]
+    room.waves[0].list = [0,1,2].map(slot => ({ type: 'talgwi', side: 'R', slot }))
   }
   if (node.ambush) {
     // TICKET CHECK: three reapers at the gate open the fight, from both sides

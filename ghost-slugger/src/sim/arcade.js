@@ -87,7 +87,9 @@ export function rankStage(ranks, boss) {
   const n = ranks.length
   let avg = n ? ranks.reduce((a, r) => a + RANK_PTS[r], 0) / n : 1
   if (boss?.noHit) avg += 0.5
-  if (boss?.fast) avg += 0.25
+  if (boss?.fast && !boss.deaths) avg += 0.25
+  // Keep the points earned in the rooms. An S also requires surviving the boss.
+  if (boss?.deaths && avg >= 2.5) return 'A'
   return avg >= 2.5 ? 'S' : avg >= 1.75 ? 'A' : avg >= 1 ? 'B' : 'C'
 }
 
@@ -100,7 +102,7 @@ export function stageClearTally(run, w) {
   const par = 60 + run.stage * 12
   // the stage grade: the rooms' ranks, nudged up by a clean or quick boss
   const ranks = run.ranks.slice()
-  const rank = rankStage(ranks, { noHit: w.stats.noHit, fast: time <= par * 0.75 })
+  const rank = rankStage(ranks, { noHit: w.stats.noHit, fast: time <= par * 0.75, deaths: w.stats.deaths })
   const k = run.stage + 1
   const lines = [
     ['BOSS', boss ? boss.def.pts : 0],

@@ -45,10 +45,7 @@ function lab(char = 'danbi', stage = 0) {
   return { run, w, p, add, step, tap, charge }
 }
 
-// Rewritten (round 4): the scripted three-talgwi pincer that popped in mid-screen on every GATE 0
-// night is gone. A new save's first room has three talgwi walk in from both edges, one at a time;
-// any other save gets the normal STAGE 1 waves.
-test('a new save opens on three walk-ins from both edges; a used save rolls a normal room', () => {
+test('a new save opens on three staggered walk-ins; a used save rolls a normal room', () => {
   for (const char of chars)
     for (const row of [0, 1])
       for (let seed = 1; seed <= 12; seed++) {
@@ -61,7 +58,7 @@ test('a new save opens on three walk-ins from both edges; a used save rolls a no
           first.map((q) => q.type),
           ['talgwi', 'talgwi', 'talgwi']
         )
-        assert.ok(first.some((q) => q.side === 'L') && first.some((q) => q.side === 'R'))
+        assert.deepEqual(first.map(q => q.slot),[0,1,2])
         const used = new Run({ seed, char })
         assert.ok(!used.makeRoom(used.choices()[row]).opener)
       }
@@ -392,29 +389,48 @@ test('two wolves on offset lanes cannot keep retreating from a stationary player
   assert.equal(acted.size, 2)
 })
 
-// Rewritten (round 4): no enemy appears inside the view on the first FIGHT frame any more. Each
-// of the first group steps in from outside the screen, from both sides, a second or more apart.
-test('the first group walks in from outside the screen, both sides, one at a time', () => {
-  for (const char of chars)
-    for (const seed of [6, 7, 8]) {
-      const run = new Run({ seed, char })
-      run.rookie = true
-      const w = new World(run, run.makeRoom(run.choices()[0]))
-      const seen = new Map()
-      for (let i = 0; i < 360 && seen.size < 3; i++) {
-        w.step(blankFrame())
-        for (const e of w.enemies)
-          if (!seen.has(e)) {
-            seen.set(e, i)
-            assert.ok(e.x < w.cam.x || e.x > w.cam.x + 320, `${char} ${seed}: in view at ${e.x}`)
-          }
-      }
-      assert.equal(seen.size, 3)
-      const sides = [...seen.keys()].map((e) => Math.sign(e.x - w.player.x))
-      assert.ok(sides.includes(1) && sides.includes(-1))
-      const at = [...seen.values()]
-      assert.ok(at[1] - at[0] >= 60 && at[2] - at[1] >= 60, JSON.stringify(at))
+test('teaching wave enters from offscreen, fans out and waits for the go signal', () => {
+  for(const char of chars){
+    const run = new Run({char, seed: 8})
+    run.rookie=true
+    const w = new World(run,run.makeRoom(run.choices()[0]))
+    w.step(blankFrame())
+    assert.equal(w.enemies.length,3)
+    for(const e of w.enemies) assert.ok(e.x>w.cam.x+320)
+    const times = new Map()
+    for(let i=0;i<80 && w.phase==='intro';i++){
+      w.step(blankFrame())
+      for(const e of w.enemies) if(e.x<320 && !times.has(e)) times.set(e,i)
     }
+    assert.equal(new Set(times.values()).size,3)
+    assert.equal(w.stats.hurt,0)
+    const ys = w.enemies.map(e=>e.y)
+    assert.ok(Math.max(...ys)-Math.min(...ys)>35)
+  }
+})
+
+test('opening line drive works on both routes without forced input or a free hit', () => {
+  for (const char of chars)
+    for (const row of [0, 1])
+      for (let seed = 1; seed <= 20; seed++)
+        for (const delay of [0, 24, 54]) {
+          const run = new Run({ seed, char })
+          run.rookie = true
+          const w = new World(run, run.makeRoom(run.choices()[row]))
+          assert.ok(w.room.opener)
+          let flash
+          for (let i = 0; i < 70 && w.phase === 'intro'; i++) w.step(blankFrame())
+          for (let i = 0; i < delay + 150; i++) {
+            if (flash == null && w.player.st === 'charge' && w.player.chargeLvl === 2) flash = i
+            w.step({ ...blankFrame(), a: i >= delay && (flash == null || i < flash + 6), pa: i === delay })
+          }
+          assert.equal(w.phase, 'go')
+          assert.equal(w.stats.kills, 3)
+          assert.ok(w.stats.homer >= 1)
+          assert.equal(w.stats.hurt, 0)
+        }
+  const r = new Run({ gate: 1, seed: 7 })
+  assert.ok(!r.makeRoom(r.choices()[0]).opener)
 })
 
 test('crowds leave the striking lane to circle behind, including on both floor edges', () => {

@@ -3,9 +3,12 @@
 import { World } from '../src/sim/world.js'
 import { playRun } from './lib/sim.mjs'
 
-const groups = ['opening group', 'other fights S1–3', 'fights S4–6'].map((name) => ({
+const groups = ['fights S1–3', 'fights S4–6'].map((name) => ({
   name,
   ticks: 0,
+  crowded: 0,
+  crowdedWall: 0,
+  walls: 0,
   narrow: 0,
   wide: 0,
   spread: 0,
@@ -20,10 +23,17 @@ World.prototype.step = function (input) {
     (e) => !e.dead && !e.ally && ['move', 'tell', 'act', 'rec'].includes(e.st) && this.onScreen(e.x, 4)
   )
   if (active.length < 3) return result
-  const group = groups[this.room.opener && !this.area ? 0 : this.stage < 3 ? 1 : 2]
+  const group = groups[this.stage < 3 ? 0 : 1]
   const ys = active.map((e) => e.y)
   const spread = Math.max(...ys) - Math.min(...ys)
   group.ticks++
+  const p = this.player
+  const crowded = active.filter(e => Math.abs(e.x - p.x) < 60 && Math.abs(e.y - p.y) < 18).length >= 3
+  group.crowded += Number(crowded)
+  if (Math.min(p.x - this.left, this.right - p.x) < 50) {
+    group.walls++
+    group.crowdedWall += Number(crowded)
+  }
   group.narrow += Number(spread < 12)
   group.wide += Number(spread > 25)
   group.spread += spread
@@ -55,6 +65,8 @@ for (const g of groups) {
     'mean spread',
     (g.spread / g.ticks).toFixed(1),
     'diagonal',
-    percent(g.diagonal, g.walking)
+    percent(g.diagonal, g.walking),
+    '3+ within 60×18', ((100*g.crowded)/g.ticks).toFixed(2)+'%',
+    'at wall', g.crowdedWall + '/' + g.walls, ((100*g.crowdedWall)/g.walls).toFixed(2)+'%' 
   )
 }

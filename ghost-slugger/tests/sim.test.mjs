@@ -1051,6 +1051,8 @@ function grabFront(w) {
 
 test("SPECIAL is the character's: DANBI's tiger runs the lane, TAEJIN's WISP DASH cuts through it", () => {
   const d = fightRoom('danbi')
+  // Keep the room live. Once GO or CLEAR starts, SPECIAL preserves the next room's meter.
+  d.queue.push({type: 'talgwi', delay: 3})
   d.player.sp = 100
   stepN(d, 1, () => press('d'))
   stepN(d, 20)

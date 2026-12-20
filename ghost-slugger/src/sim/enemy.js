@@ -152,6 +152,22 @@ export function updateEnemy(w, e, dt) {
   const p = P(w)
   switch (e.st) {
     case 'enter': {
+      if (e.approach) {
+        const a = e.approach
+        if (w.phase === 'intro') {
+          const delay = a.slot * 0.2
+          const f = clamp((w.phaseT - delay) / ((w.room.introTime ?? 1.1) - delay), 0, 1)
+          const end = a.x + [105, 151, 200][a.slot]
+          e.x = a.start + (end - a.start) * f
+          e.vx = e.vy = 0
+          walkFrame(e, dt)
+          return
+        }
+        e.st = 'move'
+        e.t = 0
+        e.cd = 2.1 + a.slot * 0.25
+        break
+      }
       let tx = clamp(clamp(e.x, w.cam.x + 28, w.cam.x + VW - 28), w.left + 28, w.right - 28)
       e.vx = Math.sign(tx - e.x) * e.speed * 1.2
       e.vy = 0
@@ -464,7 +480,14 @@ function closeY(w, e, p, destination, reach) {
 }
 function waitY(w, e, p, passing = false) {
   const span = 20 + 6 * Math.sin(e.t * 2.7 + e.seed * 6) + Math.abs(e.yOff) * 0.43
-  return arc(w, e, p, span, passing)
+  const y = arc(w, e, p, span, passing)
+  // At the top and bottom of the floor, don't wait in the striking lane.
+  // Keep a second depth for the walkers on the clipped side.
+  if (Math.abs(y - p.y) < 12 && !passing) {
+    const sign = p.y < (w.floor[0] + w.floor[1]) / 2 ? 1 : -1
+    return clamp(p.y + sign * (39 + 7 * e.seed), w.floor[0] + 2, w.floor[1] - 2)
+  }
+  return y
 }
 function seek(w, e, tx, ty, mul = 1) {
   // stay where the player can see you: the whole body, not just the feet
@@ -657,7 +680,7 @@ function brain(w, e, dt) {
     }
     // A pair holding two different flank lanes could backpedal forever against a walker.
     // Once the feint has run its course, line up the bite or the long pounce.
-    const commit = e.token || (e.t > 1.25 && e.cd <= 0 && !playerDown && w.tokens.melee < w.cap.melee)
+    const commit = e.token || (e.t > 1.25 && e.cd <= 0 && !playerDown && w.meleeSpace())
     const want = commit ? e.def.atk.range - 2 : 110 + e.hoverOff
     seek(
       w,
@@ -676,7 +699,7 @@ function brain(w, e, dt) {
       if (dx < e.def.atk.range + 2 && aligned(e, p, 6) && w.takeToken(e, 'melee'))
         return startTell(w, e, 'melee', e.def.atk.tell)
     }
-    const advance = e.cd <= 0 && !playerDown && (e.token || w.tokens.melee < w.cap.melee)
+    const advance = e.cd <= 0 && !playerDown && (e.token || w.meleeSpace())
     const want = advance ? e.def.atk.range - 4 : 76 + e.hoverOff
     seek(
       w,
@@ -723,7 +746,8 @@ function brain(w, e, dt) {
   }
   if (ai === 'sprinter' && e.burst <= 0) e.burst = 0
   e.flank = null
-  const want = 64 + e.hoverOff + (ai === 'brute' ? 10 : 0)
+  const boxed = Math.min(p.x - w.left, w.right - p.x) < 62
+  const want = (boxed ? 98 : 70) + e.hoverOff + (ai === 'brute' ? 18 : 0)
   const hs = hoverSide(w, e, p)
   let tx = p.x + hs * want
   if (tx < w.left + 8 || tx > w.right - 8) tx = p.x - hs * want

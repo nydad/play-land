@@ -6,7 +6,7 @@ import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
 import { coin } from './coin.js'
 import { toad, card } from './treasure.js'
-import { hudBoxes } from './hud.js'
+import { hudBoxes, showMod } from './hud.js'
 
 const INK = '#05040e'
 const r = Math.random
@@ -834,7 +834,7 @@ function homingMarks(w, h) {
       }
 }
 function dangerLane(w, h, k) {
-  const half = 12
+  const half = h.depth ?? 12
   const x0 = h.dir > 0 ? h.x : h.x - h.len,
     x1 = h.dir > 0 ? h.x + h.len : h.x
   const blink = k > 0.75 && Math.floor(w.time * 20) % 2
@@ -929,6 +929,8 @@ function drawCrack(f) {
   }
 }
 function drawGroundHazards(w) {
+  const mv = w.boss?.mv
+  if (mv?.strike && !mv.hit && !w.boss.dead) dangerLane(w, mv.strike, mv.step % 2 ? 1 : clamp(mv.t / mv.windup, 0, 1))
   for (const h of w.hazards) {
     switch (h.kind) {
       case 'lane': {
@@ -1214,6 +1216,17 @@ function drawBolt(w, h) {
 // too: its edge at half strength and a thin column of falling dashes from the top of the view, so
 // a crowd standing on the mark never hides it. The red floor spot stays under them.
 function drawStrikeMarks(w) {
+  // Retain the facing edge over feet, including when a corner hides most of the strip.
+  const mv = w.boss?.mv
+  if (mv?.strike && !mv.hit && !w.boss.dead) {
+    const b = mv.strike, color = mv.step % 2 ? HOT : EDGE
+    const x = clamp(b.x + b.dir * b.len, w.cam.x + 3, w.cam.x + VW - 3)
+    for (const side of [-1,1]) {
+      const y = b.y + side * b.depth
+      g.rect(x - (b.dir > 0 ? 8 : 0), y, 9, 1, color)
+      g.rect(x, y - (side > 0 ? 4 : 0), 1, 5, color)
+    }
+  }
   for (const h of w.hazards) {
     if (h.kind !== 'pillar') continue
     // The column is narrower than its footprint. Keep the actual perimeter
@@ -1686,7 +1699,7 @@ function noGo(w, paused) {
   no.push(...hudBoxes(w, w.run, paused))
   if (w.phase === 'go' && w.phaseT >= 0.4) no.push({ x0: W - 100, x1: W, y0: 86, y1: 123 })
   if (w.tipBox) no.push(w.tipBox)
-  if (w.mod && w.phase !== 'clear') no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: 58 })
+  if (showMod(w)) no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: 58 })
   if (w.room.timer && w.phase === 'fight')
     no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: w.cage ? 84 : 76 })
   if (w.combo >= 3 || (w.banked && w.time - w.banked.t < 1.2)) no.push({ x0: W - 96, x1: W, y0: 0, y1: 72 })
@@ -1947,6 +1960,14 @@ function drawBlackout(w) {
   const p = w.player
   const m = lightMask(84)
   d.drawImage(m, Math.round(g.toScreenX(p.x) - m.width / 2), Math.round(g.toScreenY(p.y - 18) - m.height / 2))
+  // Keep the circle at her feet for lane reads. A second, smaller pool follows
+  // the actual pose and the height of a jump, including the tip of a raised bat.
+  const box = meScreen(w, p)
+  if (box) {
+    const x = (box.x0 + box.x1) / 2, y = (box.y0 + box.y1) / 2
+    const upper = lightMask(78)
+    for (const cy of [y, box.y0 + 28]) d.drawImage(upper, Math.round(x - upper.width/2), Math.round(cy - upper.height/2))
+  }
   // lightning and a hit flash light the whole floor for a moment
   if (w.flash > 0.3) d.fillRect(0, 0, W, H)
   const cam = drawWorld.cam

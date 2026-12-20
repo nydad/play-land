@@ -483,7 +483,7 @@ export function updatePlayer(w, p, dt) {
           startDodge(w, p)
           break
         }
-        if (wants(w, p, 'd', 0.12)) {
+        if (w.phase === 'fight' && wants(w, p, 'd', 0.12)) {
           p.z = 0
           startSpecial(w, p)
           break
@@ -837,7 +837,7 @@ export function updatePlayer(w, p, dt) {
 
 // Shared button handling for idle/walk.
 function act(w, p) {
-  if (wants(w, p, 'd')) return startSpecial(w, p)
+  if (w.phase === 'fight' && wants(w, p, 'd')) return startSpecial(w, p)
   if (p.running && wants(w, p, 'a')) {
     startAttack(w, p, mv(p, 'slide'))
     w.sfx('dodge')
@@ -1190,7 +1190,7 @@ function updateGrab(w, p, dt) {
   if (g.act > 0) return
   if (wants(w, p, 'c')) return releaseGrab(w, p, true)
   // SPECIAL in a grab with a bar of SPIRIT: the slugger's own super throw, and it costs no HP
-  if (wants(w, p, 'd')) {
+  if (w.phase === 'fight' && wants(w, p, 'd')) {
     if (g.boss) return startBossSlam(w, p)
     if (p.sp >= 100) return superThrow(w, p)
     w.sfx('deny')

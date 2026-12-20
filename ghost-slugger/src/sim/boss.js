@@ -1,7 +1,7 @@
 // Six bosses. Shared rule: JUST DODGE a rush and the boss is left open (stagger).
 import { clamp, approach } from '../core/util.js'
 import { spawnEnemy, bigBounds } from './enemy.js'
-import { tracking } from './marks.js'
+import { tracking, meleeBounds, inMelee } from './marks.js'
 import { STAGES } from '../data/stages.js'
 
 // The night's rule for a boss, like a boss blind: one is rolled onto each boss node (sim/run.js
@@ -87,12 +87,8 @@ function lane(w, e, t, len = 480) {
 function melee(w, e, range, depth, d, o = {}) {
   if (e.mv.hit) return
   const p = P(w)
-  const x0 = e.dir > 0 ? e.x - 6 : e.x - range,
-    x1 = e.dir > 0 ? e.x + range : e.x + 6
   if (
-    p.x + 9 >= x0 &&
-    p.x - 9 <= x1 &&
-    Math.abs(p.y - e.y) <= depth &&
+    inMelee(o.bounds || meleeBounds(e, range, depth), p) &&
     p.z < (o.high ?? 26 + 12 * (e.scale || 1))
   ) {
     if (w.hurt(dmg(e, d), e, { dir: e.dir, kb: o.kb ?? 110, down: o.down })) e.mv.hit = true
@@ -227,23 +223,30 @@ const BOSSES = {
     rules: ['hotcorner', 'highfly', 'tempo'],
     run: {
       club(w, e, p, m, dt) {
-        const tells = [0.55, 0.32, 0.42]
+        // Plant the feet on every tell. Momentum from the last club swing used to carry
+        // him sideways throughout the next wind-up, even after he turned around.
+        e.vx = e.vy = 0
+        const tells = [0.55, 0.36, 0.44]
         const i = m.step >> 1
         if (i > 2) return rec(e, m, 0.7)
         if (m.step % 2 === 0) {
           e.frame = e.def.sprite[2]
           if (once(m)) {
             face(e, p)
-            warn(w, e, tells[i] * tellMul(e, w))
+            m.windup = tells[i] * tellMul(e, w)
+            m.strike = meleeBounds(e, 62, 15, 0)
+            warn(w, e, m.windup)
             m.hit = false
           }
-          if (m.t > tells[i] * tellMul(e, w)) next(m)
+          if (m.t > m.windup) next(m)
         } else {
           e.frame = e.def.sprite[3]
-          e.vx = e.dir * 90
           if (m.t < 0.02) w.sfx('bigswing')
-          melee(w, e, 62, 15, i === 2 ? 14 : 9, { down: i === 2, kb: i === 2 ? 180 : 90 })
-          if (m.t > 0.13) next(m)
+          melee(w, e, 62, 15, i === 2 ? 14 : 9, { bounds: m.strike, down: i === 2, kb: i === 2 ? 180 : 90 })
+          if (m.t > 0.13) {
+            m.strike = null
+            next(m)
+          }
         }
       },
       tackle(w, e, p, m, dt) {
@@ -717,6 +720,7 @@ const BOSSES = {
     rules: ['pack', 'brakes', 'fuse'],
     run: {
       claw(w, e, p, m) {
+        e.vx = e.vy = 0
         const hits = e.phase >= 2 ? 3 : 2
         const tells = [0.42, 0.24, 0.3]
         const i = m.step >> 1
@@ -725,18 +729,23 @@ const BOSSES = {
           e.frame = e.def.sprite[2]
           if (once(m)) {
             face(e, p)
-            warn(w, e, tells[i] * tellMul(e, w))
+            m.windup = tells[i] * tellMul(e, w)
+            m.strike = meleeBounds(e, 56, 14, 0)
+            warn(w, e, m.windup)
             m.hit = false
           }
-          if (m.t > tells[i] * tellMul(e, w)) next(m)
+          if (m.t > m.windup) next(m)
         } else {
           e.frame = e.def.sprite[3]
-          e.vx = e.dir * 150
           melee(w, e, 56, 14, i === hits - 1 ? 14 : 10, {
+            bounds: m.strike,
             kb: i === hits - 1 ? 170 : 90,
             down: i === hits - 1,
           })
-          if (m.t > 0.12) next(m)
+          if (m.t > 0.12) {
+            m.strike = null
+            next(m)
+          }
         }
       },
       rush(w, e, p, m, dt) {

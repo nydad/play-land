@@ -223,7 +223,7 @@ export function drawHud(w, run, o = {}) {
     g.text(count, W / 2, 74, { f: 's', c: GOLD, align: 'center', ol: INK })
   }
   // ---- room modifier: its name, and what it is counting ----
-  if (w.mod && w.phase !== 'clear') drawMod(w)
+  if (showMod(w)) drawMod(w)
   // a banner said mid-fight takes the strip under the top bar; the area's hazard and a FEAT plate
   // stack under it
   const bn = !o.paused && w.banner
@@ -323,7 +323,7 @@ const BIG_BANNERS = new Set(['CLEAR', 'PERFECT', 'K.O.', 'TIME UP'])
 const STRIP_H = 17
 const slideX = (k) => Math.round((1 - Math.min(1, k * 8)) * (W / 2))
 // the top of the plates under the top bar's middle: below the BONUS timer or the room modifier
-const centreTop = (w) => (w.room.timer && w.phase === 'fight' ? 83 : w.mod && w.phase !== 'clear' ? 61 : 35)
+const centreTop = (w) => (w.room.timer && w.phase === 'fight' ? 83 : showMod(w) ? 61 : 35)
 
 // The strip under the top bar holds a column, top down: a banner said mid-fight, the area's
 // hazard, a FEAT plate. Each is worked out from w alone, so the HUD and the floating words
@@ -401,6 +401,11 @@ export function hudBoxes(w, run, paused = false) {
     .map((p) => p.box)
 }
 
+// The clock is for the extra points only. After a short notice, give the HUD its space back.
+const parClock = w => w.mod === 'timed' || w.mod === 'lastcar'
+export function showMod(w) {
+  return !!w.mod && w.phase !== 'clear' && (!parClock(w) || w.time <= (w.room.par || 0) + 1.6)
+}
 function drawMod(w) {
   const m = MODS[w.mod]
   let line = null,
@@ -409,17 +414,15 @@ function drawMod(w) {
   else if (w.mod === 'siege' && w.stall)
     ((line = w.stall.hp > 0 ? 'STALL ' + w.stall.hp + '/' + w.stall.max : 'STALL LOST'),
       (col = w.stall.hp > 4 ? CREAM : RED))
-  else if (w.mod === 'timed' || w.mod === 'lastcar') {
-    // LAST CAR keeps the same clock: the doors close at the par
-    // TIME OVER, not TIME UP: the bonus is gone but the fight goes on (TIME UP ends a BONUS room)
-    const left = Math.max(0, (w.room.par || 0) - w.time)
-    line = left > 0 ? mmss(Math.ceil(left)) : w.mod === 'lastcar' ? 'DOORS SHUT' : 'TIME OVER'
-    col = left > 10 ? CREAM : Math.floor(w.time * 4) % 2 ? RED : CREAM
+  else if (parClock(w)) {
+    const left = (w.room.par || 0) - w.time
+    line = left >= 0 ? mmss(Math.ceil(left)) : '보너스 종료'
+    col = left < 0 ? '#aeb7cd' : left > 10 ? CREAM : Math.floor(w.time * 4) % 2 ? RED : CREAM
   }
   // which car the view is in: ■■□
   const car = w.strip ? ' ' + w.room.cars.map((_, i) => (i * W <= w.cam.x + 160 ? '■' : '□')).join('') : ''
   g.text(m.en + car, W / 2, 34, { f: 's', c: m.color, align: 'center', ol: INK })
-  const big = (w.mod === 'timed' || w.mod === 'lastcar') && line !== 'DOORS SHUT'
+  const big = parClock(w) && w.time <= (w.room.par || 0)
   if (line) g.text(line, W / 2, 43, { f: big ? 'l' : 'm', c: col, align: 'center', ol: INK })
 }
 

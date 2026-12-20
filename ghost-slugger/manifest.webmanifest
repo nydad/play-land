@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "귀문타자 GHOST SLUGGER",
-  "short_name": "귀문타자",
-  "description": "자정, 서울에 귀문이 열렸다. 해 뜰 때까지 친다. 오락실 벨트스크롤에 로그라이트를 얹은 1인용 웹 게임.",
+  "name": "고스트 슬러거 GHOST SLUGGER",
+  "short_name": "고스트 슬러거",
+  "description": "자정, 서울에 귀문이 열렸다. 해 뜰 때까지 친다. 배트로 귀신을 날리며 서울 여섯 거리를 돌파하는 1인용 벨트스크롤 액션.",
   "lang": "ko",
   "dir": "ltr",
   "categories": [

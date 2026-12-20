@@ -53,6 +53,8 @@ await page.evaluate(
       sameRun: window.__night === game.scene?.run,
       stages: Array.from(window.__stages),
       legs: [...streets.values()].map((w) => w.belt?.cleared),
+      traversed: [...traversed],
+      turns: [...turns],
       kills: window.__night?.kills,
       clock: Math.round((window.__night?.playFrames || 0) / 3600),
     })
@@ -60,6 +62,8 @@ await page.evaluate(
     // Sample every simulation tick so a forbidden intermission cannot
     // pass between observations at high speed.
     const streets = new Map()
+    const traversed = new Set(),
+      turns = new Set()
     const tick = game.step.bind(game)
     game.step = () => {
       const s = game.scene
@@ -71,6 +75,17 @@ await page.evaluate(
         if (!streets.has(id)) streets.set(id, s.w)
         if (streets.get(id) !== s.w || s.w.trans || !s.w.belt)
           window.__failed = 'New world or cut in a street'
+        const { room, cam } = s.w
+        if (room.pass) {
+          const distance = (cam.y - room.y0) * room.pass.dir
+          if (Math.abs(cam.x - room.at) > 0.1 || !(distance >= -0.1 && distance <= room.pass.length + 0.1))
+            window.__failed = 'Camera left ' + room.pass.title
+          // See the end of each climb in the actual scrolling world.
+          if (distance >= room.pass.length - 1) {
+            traversed.add(id + '-' + room.index)
+            turns.add(room.pass.kind)
+          }
+        }
         if (!s.bot) s.bot = new window.__gs.Bot(skill, 7)
       }
       if (name === 'StageClear') window.__stages.add(s.run.stage)
@@ -179,6 +194,8 @@ if (audit.continues !== (await page.evaluate(() => window.__night?.continues)))
   errors.push('CONTINUE count on the record sheet differs from the run')
 if (audit.legs.join() !== '15,16,16,16,16,17' || audit.kills < 1600)
   errors.push('Incomplete road or missing encounters')
+if (audit.traversed.length !== 30 || audit.turns.length !== 12)
+  errors.push('Expected 30 vertical encounters on 12 distinct passages')
 if (!seen.LastPitch) errors.push('Missing playable final pitch')
 console.log('screens:', Object.keys(seen).join(', '))
 console.log(errors.length ? 'ERRORS:\n' + errors.slice(0, 5).join('\n') : 'no errors')

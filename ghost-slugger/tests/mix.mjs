@@ -2,6 +2,8 @@
 // events alone cannot catch a silent connection or clipped output.
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
+import { STAGES } from '../src/data/stages.js'
+import { passage } from '../src/data/passages.js'
 import { launchBrowser } from './browser.mjs'
 const browser = await launchBrowser()
 try {
@@ -43,23 +45,33 @@ try {
     'accent',
     'gong',
   ]
-  for (const name of [...tracks, ...blows, 'crowd']) {
+  const variations = new Map()
+  for (const [i, stage] of STAGES.entries()) {
+    for (let j = 0; j < 18; j++) {
+      const path = passage(i, j)
+      if (path) variations.set(path.kind, stage.music)
+    }
+  }
+  assert.equal(variations.size, 12)
+  for (const key of [...tracks, ...variations.keys(), ...blows, 'crowd']) {
+    const pass = variations.has(key) ? key : null
+    const name = variations.get(key) ?? key
     const music = tracks.includes(name)
     const { peak, rms, quiet, duration } = await page.evaluate(
-      async ({ name, music }) => {
+      async ({ name, music, pass }) => {
         const Chip = window.__game.chip.constructor
         const rate = 44100
         let duration = 1
         if (music) {
           const preview = new Chip().attach(new OfflineAudioContext(1, 2048, rate))
           preview.play(name)
-          duration = preview.track.c.steps * preview.track.dt
+          duration = (pass ? 128 : preview.track.c.steps) * preview.track.dt
         }
         const ac = new OfflineAudioContext(1, Math.ceil(rate * duration), rate)
         const c = new Chip().attach(ac)
         const jobs = []
         if (music || name === 'crowd') {
-          c.play(music ? name : 'showdown5')
+          c.play(music ? name : 'showdown5', { passage: pass })
           const t = c.track
           // A full song can contain several thousand nodes. Schedule a
           // rolling horizon as in the cabinet, preserving all note tails.
@@ -110,10 +122,10 @@ try {
         }
         return { peak, rms: Math.sqrt(energy / data.length), quiet: quiet / rate, duration }
       },
-      { name, music }
+      { name, music, pass }
     )
     console.log(
-      name,
+      key,
       'peak',
       peak.toFixed(3),
       'rms',

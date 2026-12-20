@@ -1,4 +1,5 @@
 // A tiny 4-voice chip: two pulse leads, a triangle bass, a noise drum. Everything is synthesized.
+import { ARRANGEMENTS, playRoadBeat } from './road-music.js'
 import { TRACKS } from '../data/music.js'
 
 const NOTE = {
@@ -216,12 +217,15 @@ export class Chip {
     src.stop(t + dur + 0.02)
   }
   // ---------- music ----------
-  play(name, { loop = true } = {}) {
+  play(name, { loop = true, passage = null } = {}) {
     if (!this.ensure()) {
       this.pending = name
       return
     }
-    if (this.track && this.track.name === name && this.track.loop) return
+    if (this.track && this.track.name === name && this.track.loop) {
+      this.track.passage = passage
+      return
+    }
     const def = TRACKS[name]
     if (!def) return this.stop()
     if (!def._c) def._c = compile(def)
@@ -230,6 +234,7 @@ export class Chip {
       name,
       c,
       loop: def.loop ?? loop,
+      passage,
       step: 0,
       time: this.ac.currentTime + 0.06,
       dt: 60 / c.bpm / 4,
@@ -260,6 +265,11 @@ export class Chip {
       dt = tr.dt,
       inst = tr.c.inst || {}
     const dest = this.mus
+    // Swap only at the next beat. Never reset or retroactively cut off
+    // the last syllable when the player changes direction mid-phrase.
+    if (s % 4 === 0) tr.part = ARRANGEMENTS[tr.passage]
+    const part = tr.part
+    const pluck = part ? part.pluck : inst.pluck
     for (const name of ['lead', 'harm', 'bass', 'arp']) {
       const line = c[name]
       if (!line) continue
@@ -268,15 +278,19 @@ export class Chip {
       const dur = e.len * dt
       if (name === 'bass') this.tone(dest, t, e.f, dur * 0.92, 0.5, { type: 'tri', release: 0.02 })
       else if (name === 'lead')
-        this.tone(dest, t, e.f, dur * (inst.gate ?? 0.94), inst.pluck ? 0.27 : 0.2, {
-          duty: inst.lead || 0.25,
-          decay: inst.pluck ? 0.068 : 0.25,
-          sustain: inst.pluck ? 0.19 : 0.7,
+        this.tone(dest, t, e.f, dur * (pluck ? 0.88 : (inst.gate ?? 0.94)), pluck ? 0.27 : 0.2, {
+          duty: part?.duty || inst.lead || 0.25,
+          decay: pluck ? 0.068 : 0.25,
+          sustain: pluck ? 0.19 : 0.7,
           release: inst.gate ? 0.012 : 0.04,
           vib: dur > 0.3 ? 5.5 : 0,
         })
       else if (name === 'harm')
-        this.tone(dest, t, e.f, dur * 0.9, 0.11, { duty: inst.harm || 0.125, decay: 0.2, sustain: 0.6 })
+        this.tone(dest, t, e.f, dur * 0.9, part ? 0.076 : 0.11, {
+          duty: inst.harm || 0.125,
+          decay: 0.2,
+          sustain: 0.6,
+        })
       else if (name === 'arp') {
         // quick 3-note chord arpeggio from the root
         const iv = inst.arpIv || [0, 3, 7]
@@ -288,7 +302,9 @@ export class Chip {
           })
       }
     }
-    if (c.drum) {
+    if (part) {
+      if (s % 4 === 0) playRoadBeat(this, part, s, t, dt)
+    } else if (c.drum) {
       const d = c.drum[s % c.drum.length]
       if (d === 'k') {
         this.tone(dest, t, 150, 0.12, 0.55, { type: 'sine', slide: 42, release: 0.04 })

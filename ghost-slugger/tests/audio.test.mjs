@@ -5,6 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { Chip, SFX, VOICES, freq } from '../src/core/audio.js'
+import { ARRANGEMENTS } from '../src/core/road-music.js'
+import { ACTS } from '../src/data/passages.js'
 import { TRACKS } from '../src/data/music.js'
 import { STAGES } from '../src/data/stages.js'
 import { Run } from '../src/sim/run.js'
@@ -407,4 +409,34 @@ test('all six streets have a 64 bar loop and an individual 32 bar boss score', (
     }
   }
   assert.equal(voices.size, 12)
+})
+
+test('all twelve turns change drums on a beat and keep the same live score', () => {
+  const { c, ac } = chip()
+  assert.deepEqual(Object.keys(ARRANGEMENTS).sort(), Object.keys(ACTS).sort())
+  const fingerprints = new Set()
+  c.play('neon')
+  const t = c.track
+  for (const [passage, part] of Object.entries(ARRANGEMENTS)) {
+    assert.equal(part.strokes.length, 4)
+    for (const line of [...part.strokes, part.answer]) assert.match(line, /^[Dgtrbpwmks.]{3,4}$/)
+    fingerprints.add(part.strokes.join('/'))
+    t.step = 37
+    c.play('neon', { passage })
+    assert.equal(c.track, t)
+    assert.equal(t.step, 37)
+    c.playStep(t, 37, 37 * t.dt)
+    assert.equal(t.part, undefined)
+    for (let i = 40; i < 104; i++) c.playStep(t, i, t.dt * i)
+    assert.equal(t.part, part)
+    assert.ok(
+      ac.nodes.every((n) => Object.values(n).every((p) => !(p instanceof Param && p.bad))),
+      passage
+    )
+    ac.nodes.length = 0
+    c.play('neon')
+    c.playStep(t, 104, 104 * t.dt)
+    assert.equal(t.part, undefined)
+  }
+  assert.equal(fingerprints.size, 12)
 })

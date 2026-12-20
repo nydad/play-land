@@ -69,8 +69,8 @@ export class Game {
   suspend(run, at) {
     if (run && !run.final && !run.demo) saveRun(run, at)
   }
-  music(name) {
-    if (name) this.chip.play(name)
+  music(name, passage) {
+    if (name) this.chip.play(name, { passage })
     else this.chip.stop()
   }
   sfx(name, o) {

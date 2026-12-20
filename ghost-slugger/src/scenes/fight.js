@@ -74,7 +74,7 @@ export class Fight {
       game.sfx('extend')
       this.w.say('EXTEND', '#7dff9a', '1UP', 1.4)
     }
-    game.music(this.track())
+    game.music(this.track(), this.w.room.pass?.kind)
     if (this.entered) return
     this.entered = true
     this.checkpoint(game)
@@ -104,8 +104,9 @@ export class Fight {
     learn(w)
     if (w.belt && !this.demo) {
       if (this.room !== w.room) {
+        const changed = this.room.pass?.kind !== w.room.pass?.kind
         this.room = w.room
-        if (w.arena) game.music(this.track())
+        if (w.arena || changed) game.music(this.track(), w.room.pass?.kind)
       }
       if (this.savedBlock !== w.belt.checkpoint || w.frames - this.savedAt > 60 * 25) this.checkpoint(game)
     }

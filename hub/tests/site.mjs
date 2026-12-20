@@ -176,7 +176,7 @@ try {
         card.name === name && !!card.line && card.version === 'v' + versionOf(game) && card.image > 0, JSON.stringify(card));
       check(`${name} card: 플레이 goes to ./${game}/`, card.play === base + game + '/' && card.playText === '플레이', card.play);
     });
-    check('귀문타자 card: English name GHOST SLUGGER', cards[3]?.en === 'GHOST SLUGGER', String(cards[3]?.en));
+    check('귀문타자 card: English name GHOST SLUGGER', cards[2]?.en === 'GHOST SLUGGER', String(cards[2]?.en));
     const banner = await page.$eval('.ghost-slugger .banner', el => {
       const img = el.querySelector('img').getBoundingClientRect(); // inside the banner's bottom border
       return { w: el.clientWidth, h: el.clientHeight, iw: img.width, ih: img.height };

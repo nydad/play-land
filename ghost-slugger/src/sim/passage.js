@@ -40,7 +40,9 @@ export function followPass(w, dt) {
   const free = w.phase === 'go'
   const forward = p.inp.y * dir > 0
   const gap = dir * (p.y - c.y - 138)
-  const walking = forward && (p.st === 'walk' || p.st === 'dodge' || p.st === 'jump')
+  const walking =
+    forward &&
+    (p.st === 'walk' || p.st === 'dodge' || p.st === 'jump' || (free && p.st === 'atk' && p.vy * dir > 0))
   // A light pull under a moving fight. To cross the actual exit, the
   // player has to climb or descend. No auto-navigation through a door.
   const lead = walking ? (free ? -4 : 3) : 12

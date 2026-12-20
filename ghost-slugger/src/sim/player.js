@@ -485,6 +485,23 @@ export function updatePlayer(w, p, dt) {
         }
       }
       p.vy = 0
+      // Walk through an empty landing while swinging, just as on a
+      // horizontal street. A connected swing keeps its combat footing.
+      if (
+        w.room.pass &&
+        w.phase === 'go' &&
+        inp.y === w.room.pass.dir &&
+        a.kind === 'bat' &&
+        !p.hitSet.size &&
+        !a.rise &&
+        !a.otg &&
+        !a.sweep &&
+        !a.rush &&
+        !a.slide
+      ) {
+        p.vy = inp.y * SPEED_Y * b.speed * footing
+        if (!inp.x) p.vx = 0
+      }
       // the whoosh leads the contact by two frames so the hit lands on its own beat
       if (!p.whooshed && f >= a.start - 2) {
         p.whooshed = true

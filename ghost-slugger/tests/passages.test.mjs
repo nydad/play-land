@@ -17,9 +17,9 @@ for (let stage = 0; stage < 6; stage++) {
   for (const r of w.blocks) if (r.pass) find[r.pass.kind] = [stage, r.pass.first]
 }
 
-function lane(k) {
+function lane(k, char = 'danbi') {
   const [stage, i] = find[k]
-  const w = new StreetWorld(new Run({ arcade: true, seed: 192, stage }))
+  const w = new StreetWorld(new Run({ arcade: true, seed: 192, stage, char }))
   w.cam.x = w.blocks[i].at
   w.left = w.cam.x + LEFT
   w.right = w.cam.x + VW - LEFT
@@ -265,3 +265,25 @@ test('a brake press on the train roof slows the hostile crew and reverses hostil
   tick(c, 54)
   assert.equal(c.trial.act, null)
 })
+
+for (const char of ['danbi', 'taejin'])
+  for (const key of ['jar', 'light']) {
+    test(char + ' can keep batting on the open ' + key + ' road without stalling or auto-walking', () => {
+      const w = lane(key, char)
+      const index = w.room.index,
+        dir = w.room.pass.dir
+      w.queue = []
+      w.wave = w.room.waves.length - 1
+      w.director(DT)
+      assert.equal(w.phase, 'go')
+      const y = w.cam.y
+      const tap = (i, step) => w.step({ ...blankFrame(), y: step, pa: i % 9 === 0, a: i % 9 < 5 })
+      for (let i = 0; i < 180; i++) tap(i, 0)
+      assert.equal(w.cam.y, y)
+      for (let i = 0; i < 480 && w.room.index === index; i++) tap(i, dir)
+      assert.equal(w.room.index, index + 1)
+      // The director hands off before this tick's camera follow.
+      const travelled = (w.cam.y - w.blocks[index].y1) * dir
+      assert.ok(travelled >= 0 && travelled <= 132 * DT)
+    })
+  }

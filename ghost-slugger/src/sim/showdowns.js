@@ -6,12 +6,12 @@ import { bigBounds } from './enemy.js'
 import { SHOT_DEPTH } from './marks.js'
 
 export const PLAYS = {
-  jangseung: ['ram', '성문 돌파', '옆으로 피하기'],
+  jangseung: ['ram', '성문 돌파', '위아래로 피하기'],
   dueok: ['battery', '불꽃 강속구', '배트로 받아치기'],
-  chasa: ['warrant', '붉은 명부', '차사에게 유도'],
+  chasa: ['warrant', '붉은 명부', '달려서 차사에 유도'],
   wolha: ['moon', '달빛 병풍', '빈 줄로 이동'],
   bulgasari: ['magnet', '자력 폭주', '빛나는 고철 치기'],
-  heukbeom: ['hunt', '그림자 사냥', '돌진 후 착지 주의'],
+  heukbeom: ['hunt', '그림자 사냥', '착지 직전 회피'],
 }
 
 const ANSWERS = {
@@ -55,6 +55,46 @@ export function callPlay(e, choices) {
   const order = plan[e.turn++]
   const last = e.history[e.history.length - 1]
   return order.find((k) => choices.has(k) && k !== last) || order.find((k) => choices.has(k))
+}
+
+// The collision/telegraph frame remains shared with the regular moves.
+// The painting follows the same move clock, including on hit-stop and reload.
+export function playPose(e) {
+  const m = e.mv,
+    a = e.def.play
+  if (!m || !a || e.st !== 'mv' || e.dead) return
+  const { step: i, t } = m
+  if (m.punish) {
+    if (['magnet', 'hunt', 'pounce'].includes(m.id) && t < 0.25) return a[3]
+    return
+  }
+  switch (m.id) {
+    case 'ram':
+      if (i === 1) return a[t < 0.21 ? 0 : 1]
+      if (i === 2) return a[2 + (Math.floor(t * 10) % 2)]
+      return
+    case 'battery':
+      if (!i) return
+      return a[i % 2 ? (t < 0.25 ? 0 : 1) : t < 0.14 ? 2 : 3]
+    case 'warrant':
+      if (i >= (e.phase >= 2 ? 4 : 3)) return a[3]
+      return a[t < 0.11 ? 0 : t < 0.35 ? 1 : t < 0.47 ? 2 : 3]
+    case 'moon':
+      if (!(i % 2)) return a[t < 0.22 ? 0 : 1]
+      return a[t < 0.12 ? 2 : 3]
+    case 'magnet':
+      return a[!i ? (t < 0.33 ? 0 : 1) : i === 1 ? 2 : 3]
+    case 'pound':
+      if (i < 2) return a[i === 0 ? 1 : 3]
+      return
+    case 'pounce':
+      return a[!i ? 0 : i === 1 ? (t < 0.2 ? 1 : 2) : 3]
+    case 'hunt': {
+      const leap = (e.phase + 1) * 2
+      if (i < leap) return
+      return a[i > leap ? 3 : t < 0.38 ? 0 : t < 0.59 ? 1 : 2]
+    }
+  }
 }
 
 function begin(m) {
@@ -148,7 +188,7 @@ function ram(w, e, p, m, dt) {
   } else if (m.step === 2) {
     e.frame = e.def.sprite[3]
     e.x = clamp(e.x + e.dir * dt * (e.phase >= 2 ? 380 : 310), lo, hi)
-    dashTrail(w, e, e.frame, e.dir, '#ff6254')
+    dashTrail(w, e, playPose(e) || e.frame, e.dir, '#ff6254')
     if (
       !m.hit &&
       Math.abs(p.y - e.y) <= 13 &&
@@ -270,6 +310,7 @@ function warrant(w, e, p, m) {
 
 // 4. Alternate banks of petals leave exactly one lit escape lane. The
 // opening walks ONE row per volley, so there is always time to get there.
+const CURTAIN_SPEED = 294
 function moon(w, e, p, m, dt) {
   const n = e.phase >= 2 ? 4 : 3
   if (m.step >= n * 2) return recoil(e, m, 0.78)
@@ -296,7 +337,9 @@ function moon(w, e, p, m, dt) {
       e.hidden = false
       for (let i = 0; i < 5; i++)
         if (i !== m.gap)
-          m.lines.push(lane(w, e, e.x - e.dir * 14, y0 + delta * i, e.dir, SHOT_DEPTH, t, true))
+          m.lines.push(
+            lane(w, e, e.dir > 0 ? w.roomL + 5 : w.roomR - 5, y0 + delta * i, e.dir, SHOT_DEPTH, t, true)
+          )
       w.sfx('tell')
     }
     e.y = approach(e.y, m.safe, dt * 105)
@@ -304,17 +347,18 @@ function moon(w, e, p, m, dt) {
   } else {
     e.frame = e.def.sprite[3]
     if (begin(m)) {
+      m.wall = w.volley(e)
       for (const h of m.lines)
         w.shots.push({
           kind: 'orb',
           from: e,
-          volley: w.volley(e),
+          volley: m.wall,
           owner: 'e',
           x: h.x,
           y: h.y,
           z: 22,
           r: 6,
-          vx: h.dir * 212,
+          vx: h.dir * CURTAIN_SPEED,
           vy: 0,
           vz: 0,
           life: 1.64,
@@ -324,8 +368,22 @@ function moon(w, e, p, m, dt) {
         })
       w.sfx('fire')
     }
-    // Never cross a second volley through the first at the escape lane.
-    if (m.t > 0.82) next(m)
+    // A front and its horizontal gap travel on the same clock as the
+    // orbs. Never ask someone near the far wall to change lanes early.
+    const h = m.lines[0]
+    const front = h.x + h.dir * m.t * CURTAIN_SPEED
+    if (!m.wall.passed && (front - p.x) * h.dir >= 0) {
+      m.wall.passed = true
+      m.wall.threaded = Math.abs(m.safe - p.y) <= 6 && p.z === 0 && !p.dying && p.inv <= 0
+    }
+    if (m.t * CURTAIN_SPEED > w.roomR - w.roomL + 6) {
+      if (!m.wall.hit && m.wall.threaded) {
+        m.clean = (m.clean || 0) + 1
+        w.addFx({ type: 'ring', x: p.x, y: p.y, r: 18, flat: true, life: 0.23, color: '#7dfcf0' })
+        if (m.clean === n) e.forceStagger = true
+      }
+      next(m)
+    }
   }
 }
 
@@ -358,6 +416,10 @@ function magnet(w, e, p, m, dt) {
     const t = e.phase >= 2 ? 1.42 : 1.75
     if (begin(m)) {
       warn(w, e, t)
+      // The exposed lane is not safe just because the boss started
+      // on the opposite edge. Give a stationary target the same margin
+      // inside the ring. Running, jumping and breaking the link all work.
+      m.tug = Math.max(52, (Math.abs(e.x - p.x) - 37) / t - 24)
       m.crush = {
         kind: 'slam',
         move: m,
@@ -382,7 +444,7 @@ function magnet(w, e, p, m, dt) {
     m.core.x = approach(m.core.x, e.x, dt * 56)
     m.core.y = approach(m.core.y, e.y, dt * 35)
     if (p.inv <= 0 && !p.dying && p.z === 0) {
-      p.x = approach(p.x, e.x, dt * (37 + pull * 48))
+      p.x = approach(p.x, e.x, dt * (m.tug + pull * 48))
       p.y = approach(p.y, e.y, dt * 19)
     }
     if (m.crush.fired || m.t > t + 0.15) {
@@ -451,12 +513,13 @@ function hunt(w, e, p, m, dt) {
       w.hazards.push(m.mark)
     }
     const k = clamp((m.t - 0.38) / 0.51, 0, 1)
+    // Resolve the slam before disarming the rush. Hazards run after the boss.
     m.rush = k > 0.6
     e.frame = e.def.sprite[k > 0 ? 1 : 2]
     e.x = m.sx + (m.mark.x - m.sx) * k
     e.y = m.sy + (m.mark.y - m.sy) * k
     e.z = 4 * k * (1 - k) * 84
-    if (m.mark.fired || k === 1) {
+    if (m.mark.fired || m.t > m.mark.warn + 0.1) {
       e.z = 0
       e.frame = e.def.sprite[3]
       m.rush = false

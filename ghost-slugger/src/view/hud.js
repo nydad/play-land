@@ -1,7 +1,7 @@
 // In-fight HUD: arcade top bar (player block), the enemy slot under it, combo counter, banners.
 import { lagOf } from './health.js'
 import * as g from '../core/gfx.js'
-import { W, H, pad, clamp, commas } from '../core/util.js'
+import { W, pad, clamp, commas } from '../core/util.js'
 import { openingTime } from '../sim/knockdown.js'
 import { PLAYS } from '../sim/showdowns.js'
 import { CHARACTERS } from '../data/characters.js'
@@ -188,6 +188,33 @@ const slotRight = (w, sl) =>
     36 + g.measure(sl.name, 'm') + (sl.sub ? 6 + g.measure(sl.sub, 's') : 0),
     sl.tags ? 34 + sl.tags.reduce((n, a) => n + g.measure(a.name, 's') + 5, 0) : 0
   )
+function pressure(w, e, x, y, len) {
+  // BREAK measures pressure dealt. On the ground it switches to a
+  // shrinking clock. Never imply that a locked boss can take pressure.
+  if (e.poiseMax && !e.dead) {
+    const down = e.st === 'stagger'
+    const locked = !down && (e.poiseLock > w.time || e.open)
+    const n = len - 31
+    const label = down ? 'DOWN' : locked ? 'GUARD' : 'BREAK'
+    const c = down ? CYAN : locked ? '#aaafc9' : GOLD
+    const v = down ? 1 - e.t / openingTime(e) : locked ? 0 : e.poise / e.poiseMax
+    g.text(label, x, y, { f: 's', c, ol: INK })
+    g.rect(x + 30, y + 2, n + 2, 6, INK)
+    g.rect(x + 31, y + 3, n, 4, '#413350')
+    const a = Math.round(n * clamp(v, 0, 1))
+    if (a > 0) {
+      g.rect(x + 31, y + 3, a, 4, c)
+      g.rect(x + 31, y + 3, a, 1, CREAM)
+    }
+    if (!down) for (let j = 1; j < 5; j++) g.rect(x + 31 + Math.round((n * j) / 5), y + 3, 1, 4, INK)
+    if (down)
+      g.text(Math.max(0, openingTime(e) - e.t).toFixed(1) + 's', x + len + 4, y, {
+        f: 's',
+        ol: INK,
+        c,
+      })
+  }
+}
 function drawSlot(w, sl) {
   const e = sl.e
   const len = slotLen(w, sl)
@@ -217,31 +244,7 @@ function drawSlot(w, sl) {
   })
   const left = sl.big ? Math.ceil((100 * hp) / e.max) + '%' : String(Math.ceil(hp))
   g.text(left, 33 + len + 4, SLOT_Y + 10, { f: 's', c: CREAM, ol: INK })
-  // BREAK measures pressure dealt. On the ground it switches to a
-  // shrinking clock. Never imply that a locked boss can take pressure.
-  if (e.poiseMax && !e.dead) {
-    const down = e.st === 'stagger'
-    const locked = !down && (e.poiseLock > w.time || e.open)
-    const n = len - 31
-    const label = down ? 'DOWN' : locked ? 'GUARD' : 'BREAK'
-    const c = down ? CYAN : locked ? '#aaafc9' : GOLD
-    const v = down ? 1 - e.t / openingTime(e) : locked ? 0 : e.poise / e.poiseMax
-    g.text(label, 33, SLOT_Y + 20, { f: 's', c, ol: INK })
-    g.rect(63, SLOT_Y + 22, n + 2, 6, INK)
-    g.rect(64, SLOT_Y + 23, n, 4, '#413350')
-    const a = Math.round(n * clamp(v, 0, 1))
-    if (a > 0) {
-      g.rect(64, SLOT_Y + 23, a, 4, c)
-      g.rect(64, SLOT_Y + 23, a, 1, CREAM)
-    }
-    if (!down) for (let j = 1; j < 5; j++) g.rect(64 + Math.round((n * j) / 5), SLOT_Y + 23, 1, 4, INK)
-    if (down)
-      g.text(Math.max(0, openingTime(e) - e.t).toFixed(1) + 's', 33 + len + 4, SLOT_Y + 20, {
-        f: 's',
-        ol: INK,
-        c,
-      })
-  }
+  pressure(w, e, 33, SLOT_Y + 20, len)
   let tx = 33
   for (const a of sl.tags || []) {
     g.text(a.name, tx, SLOT_Y + 21, { f: 's', c: a.color, ol: INK })
@@ -389,7 +392,9 @@ export function drawHud(w, run, o = {}) {
   g.rect(0, 0, W, 31, '#070720')
   g.alpha(1)
   g.rect(0, 31, W, 1, '#393155')
-  for (const x of [211, 282, 424]) g.rect(x, 3, 1, 25, '#363156')
+  const sl = slotOf(w)
+  const duel = !!(w.belt && sl?.e.def.boss)
+  for (const x of duel ? [211, 268] : [211, 282, 424]) g.rect(x, 3, 1, 25, '#363156')
   const ch = CHARACTERS[run.char]
   const maxHp = b.maxHp
   const hp = Math.max(0, p.hp)
@@ -452,44 +457,46 @@ export function drawHud(w, run, o = {}) {
     }
   }
   if (claim > 0 && !p.ride) g.text('+' + claim, 207, 21, { f: 's', c: GOLD, align: 'right' })
-  // charms: four slots, each a small talisman (font m: the 7px hanja of font s don't read);
-  // an empty slot shows a dim dot
-  let cx = 214
-  for (const slot of Object.keys(SLOTS)) {
-    const c = run.charms.find((c) => charmById[c.id].slot === slot)
-    if (c)
-      talisman(cx + 1, 2, SCHOOLS[charmById[c.id].school], {
-        w: 11,
-        h: 15,
-        f: 'm',
-        band: 2,
-        fold: 1,
-        frame: false,
-      })
-    else {
-      g.rect(cx, 1, 13, 17, INK)
-      g.rect(cx + 1, 2, 11, 15, '#1a1430')
-      g.rect(cx + 5, 8, 2, 2, '#4a4078')
-    }
-    cx += 13
-  }
-  if (run.duos.length) g.text('+' + run.duos.length, cx + 1, 5, { f: 's', c: GOLD })
-  coin(219, 23, 9)
-  g.text(String(run.coins), 229, 18, { f: 's', c: GOLD })
-  // the high score: the boss and the bounty now sit in the enemy slot, so it always shows
-  if (w.belt) drawRoadMeter(w)
+  if (duel) drawDuel(w, sl)
   else {
-    g.text('HI', 300, 2, { f: 's', c: GOLD })
-    g.text(pad(Math.max(o.hi || 0, run.score), 8), 300, 10, { f: 'm', c: '#c8c0e0' })
+    // charms: four slots, each a small talisman (font m: the 7px hanja of font s don't read);
+    // an empty slot shows a dim dot
+    let cx = 214
+    for (const slot of Object.keys(SLOTS)) {
+      const c = run.charms.find((c) => charmById[c.id].slot === slot)
+      if (c)
+        talisman(cx + 1, 2, SCHOOLS[charmById[c.id].school], {
+          w: 11,
+          h: 15,
+          f: 'm',
+          band: 2,
+          fold: 1,
+          frame: false,
+        })
+      else {
+        g.rect(cx, 1, 13, 17, INK)
+        g.rect(cx + 1, 2, 11, 15, '#1a1430')
+        g.rect(cx + 5, 8, 2, 2, '#4a4078')
+      }
+      cx += 13
+    }
+    if (run.duos.length) g.text('+' + run.duos.length, cx + 1, 5, { f: 's', c: GOLD })
+    coin(219, 23, 9)
+    g.text(String(run.coins), 229, 18, { f: 's', c: GOLD })
+    // the high score: the boss and the bounty now sit in the enemy slot, so it always shows
+    if (w.belt) drawRoadMeter(w)
+    else {
+      g.text('HI', 300, 2, { f: 's', c: GOLD })
+      g.text(pad(Math.max(o.hi || 0, run.score), 8), 300, 10, { f: 'm', c: '#c8c0e0' })
+    }
   }
-  // stage / clock
-  g.text('STAGE ' + (run.stage + 1), W - 4, 2, { f: 's', c: CYAN, align: 'right' })
   const clock = nightClock(w, run)
   SHOWN.set(run, { clock, pos: run.pos, stage: run.stage })
-  g.text(clock, W - 4, 12, { f: 'l', c: CREAM, align: 'right' })
-  // ---- the enemy slot ----
-  const sl = slotOf(w)
-  if (sl && w.phase !== 'clear') drawSlot(w, sl)
+  const edge = duel ? 240 : W - 4
+  const align = duel ? 'center' : 'right'
+  g.text('STAGE ' + (run.stage + 1), edge, 2, { f: 's', c: CYAN, align })
+  g.text(clock, edge, 12, { f: 'l', c: CREAM, align })
+  if (!duel && sl && w.phase !== 'clear') drawSlot(w, sl)
   // ---- what you are holding, and the baseball cards: under the enemy slot, which keeps its
   // place whether or not anyone is in it, so these never jump ----
   const held = p.held
@@ -501,7 +508,7 @@ export function drawHud(w, run, o = {}) {
     g.text('×' + held.uses, 20, KIT_Y + 4, { f: 's', c: CREAM })
   }
   // ---- the baseball cards this credit holds: five slots, a FULL SET pays ----
-  if (run.cards.some(Boolean)) {
+  if (!duel && run.cards.some(Boolean)) {
     const cy = held ? KIT_Y + 18 : KIT_Y
     // named, with the count, so a first look knows what the five slots are
     const label = 'CARDS ' + run.cards.filter(Boolean).length + '/5'
@@ -572,6 +579,82 @@ export function drawHud(w, run, o = {}) {
   if (showMod(w)) drawMod(w)
   drawResult(w, o)
 }
+function drawDuel(w, sl) {
+  const foe = sl.e
+  const warning = w.belt.warning > 0 && !foe.mv && foe.st !== 'stagger'
+  const move = foe.mv
+  const open = foe.st === 'stagger'
+  const tips = {
+    punch: '주먹  ·  뒤로',
+    stomp: '발구르기  ·  점프',
+    charge: '돌진  ·  회피',
+    club: '방망이 3연타',
+    tackle: '몸통 박치기',
+    leap: '내려찍기',
+    fire: '불꽃 투구',
+    rope: '포박  ·  옆으로',
+    volley: '귀불  ·  받아치기',
+    blink: '순간 이동',
+    slash: '그림자 베기',
+    fan: '꽃잎  ·  받아치기',
+    curtain: '장막  ·  빈 줄로',
+    pillars: '불기둥',
+    slap: '부채치기',
+    swipe: '강철 손톱',
+    roll: '구르기',
+    pound: '철퇴  ·  점프',
+    eat: '먹이 깨기',
+    scrap: '낙하 주의',
+    claw: '연속 할퀴기',
+    rush: '맹호 돌진',
+    pounce: '덮치기',
+    roar: '포효  ·  점프',
+    summon: '지원군',
+  }
+  const action = open
+    ? '다운  ·  잡기 / 강타'
+    : move?.punish
+      ? '반격 기회'
+      : move?.signature
+        ? PLAYS[foe.type][2]
+        : tips[move?.id]
+
+  const left = 272
+  const at = 446
+  const hp = Math.max(0, foe.hp)
+  const lag = lagOf(foe, hp, foe.max, w.time, sl.rate)
+  const title = move?.signature && !move.punish ? PLAYS[foe.type][1] : foe.def.name
+  const name = foe.dead ? 'K.O.' : title
+  const cue = warning ? 'WARNING' : action || (foe.dead ? '' : sl.name)
+  const seconds = foe.st === 'stagger'
+  const value = Math.ceil((100 * hp) / foe.max) + '%'
+  const start = left + g.measure(name, 'm') + 7
+  const available = at - start - g.measure(value, 's') - 4
+  const f = g.measure(cue, 'm') <= available ? 'm' : 's'
+  g.text(name, left, 0, { f: 'm', c: '#ff8870' })
+  g.text(cue, start, f === 'm' ? 0 : 1, {
+    f,
+    c: warning
+      ? Math.floor(w.time * 8) % 2
+        ? RED
+        : CREAM
+      : open || move?.punish
+        ? CYAN
+        : action
+          ? GOLD
+          : '#c8c0e0',
+  })
+  g.text(value, at, 0, { f: 's', c: CREAM, align: 'right' })
+  meter(left, 12, HP_W, 8, hp, lag, foe.max, CRIMSON, {
+    phases: sl.phases,
+    fresh: w.time - foe.hpLagT < 0.1,
+  })
+  pressure(w, foe, left, 21, HP_W - (seconds ? 26 : 0))
+  frame(449, 1, 30)
+  g.rect(451, 3, 26, 26, SLOT_BG)
+  g.image(foe.def.face + '_map', 452, 4)
+  if (w.time - foe.hpLagT < 0.07) g.box(450, 2, 28, 28, CREAM)
+}
 function drawRoadMeter(w) {
   const b = w.belt,
     p = w.player
@@ -579,56 +662,6 @@ function drawRoadMeter(w) {
   const coins = w.time - b.coinAt < 1.4
   const foe = w.boss
   const warning = b.warning > 0 && !foe?.mv && foe?.st !== 'stagger'
-  if (foe && !foe.dead && !warning) {
-    const move = foe.mv
-    const open = foe.st === 'stagger'
-    const tips = {
-      punch: '주먹  ·  뒤로',
-      stomp: '발구르기  ·  점프',
-      charge: '돌진  ·  회피',
-      club: '방망이 3연타',
-      tackle: '몸통 박치기',
-      leap: '내려찍기',
-      fire: '불꽃 투구',
-      rope: '포박  ·  옆으로',
-      volley: '귀불  ·  받아치기',
-      blink: '순간 이동',
-      slash: '그림자 베기',
-      fan: '꽃잎  ·  받아치기',
-      curtain: '장막  ·  빈 줄로',
-      pillars: '불기둥',
-      slap: '부채치기',
-      swipe: '강철 손톱',
-      roll: '구르기',
-      pound: '철퇴  ·  점프',
-      eat: '먹이 깨기',
-      scrap: '낙하 주의',
-      claw: '연속 할퀴기',
-      rush: '맹호 돌진',
-      pounce: '덮치기',
-      roar: '포효  ·  점프',
-      summon: '지원군',
-    }
-    const action = open
-      ? '다운  ·  잡기 / 강타'
-      : move?.punish
-        ? '반격 기회'
-        : move?.signature
-          ? PLAYS[foe.type][2]
-          : tips[move?.id]
-    const label = action || w.room.name
-    g.text(label, 354, 2, {
-      f: g.measure(label, 'm') > 138 ? 's' : 'm',
-      c: open || move?.punish ? CYAN : action ? GOLD : CREAM,
-      align: 'center',
-    })
-    const stage = foe.type === 'heukbeom' ? 3 : 2
-    for (let i = 0; i < stage; i++) {
-      const len = Math.floor(126 / stage)
-      g.rect(291 + i * len, 21, len - 3, 4, foe.phase >= i + 1 ? (action ? RED : GOLD) : '#503852')
-    }
-    return
-  }
   const word = warning
     ? 'WARNING  ' + w.room.name
     : loot
@@ -714,7 +747,11 @@ const STRIP_H = 17
 const slideX = (k) => Math.round((1 - Math.min(1, k * 8)) * 28)
 // the top of the plates under the top bar's middle: below the BONUS timer or the room modifier
 const centreTop = (w) =>
-  w.room.timer && w.phase === 'fight' ? 83 : showMod(w) || slotOf(w)?.big ? SLOT_Y + SLOT_H + 2 : 35
+  w.room.timer && w.phase === 'fight'
+    ? 83
+    : showMod(w) || (!(w.belt && w.boss) && slotOf(w)?.big)
+      ? SLOT_Y + SLOT_H + 2
+      : 35
 
 // The strip under the top bar holds a column, top down: a banner said mid-fight, the area's
 // hazard, a FEAT plate. Each is worked out from w alone, so the HUD and the floating words
@@ -801,7 +838,8 @@ export function hudBoxes(w, run, paused = false) {
     .filter(Boolean)
     .map((p) => p.box)
   const sl = slotOf(w)
-  if (sl) boxes.push({ x0: 0, x1: slotRight(w, sl), y0: 0, y1: SLOT_Y + SLOT_H + 1 })
+  if (sl && !(w.belt && sl.e.def.boss))
+    boxes.push({ x0: 0, x1: slotRight(w, sl), y0: 0, y1: SLOT_Y + SLOT_H + 1 })
   return boxes
 }
 

@@ -47,6 +47,54 @@ try {
       return [s.constructor.name, r.stage, r.hp, r.relics.length, g.save.clears, r.lastPitch || null]
     })
   await start()
+  // Run through every street entrance without leaking the test world onto window.
+  // A global named w would conceal a missing argument in a renderer.
+  const streets = await page.evaluate(() => {
+    const { Run, scenes, Bot } = window.__gs
+    const g = window.__game
+    let blocks = 0,
+      pitches = 0,
+      openers = 0
+    for (let stage = 0; stage < 6; stage++)
+      for (let index = 0; ; index++) {
+        const r = new Run({ seed: 37, stage, arcade: true, settings: g.settings })
+        const scene = new scenes.Fight(r, r.map.nodes[0])
+        window.show(scene)
+        const arena = scene.w
+        const block = arena.blocks[index]
+        if (index) {
+          arena.cam.x = block.at
+          arena.left = block.at + 22
+          arena.right = block.at + 298
+          arena.player.x = block.at + 78
+          arena.props.length = arena.items.length = 0
+          arena.enterBlock(index)
+        }
+        const boss = arena.arena
+        if (!boss) scene.bot = new Bot('average', 136)
+        arena.player.inv = boss ? 20 : 2
+        const frames = boss ? 540 : index ? 160 : 600
+        let seen = false
+        for (let i = 0; i < frames; i += 9) {
+          window.tick(9)
+          if (arena.boss?.mv?.signature) seen = true
+          if (arena.shots.some((shot) => shot.kind === 'knife')) pitches++
+          g.draw()
+        }
+        if (seen) openers++
+        else blocks++
+        if (boss) break
+      }
+    return { blocks, openers, pitches }
+  })
+  assert.equal(streets.blocks, 96)
+  assert.equal(streets.openers, 6)
+  assert.ok(streets.pitches > 0)
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS  All street entrances, thrown knives and six full boss openers render from the shipped file'
+  )
+  await start()
   await page.evaluate(() => {
     const { Run, scenes } = window.__gs
     const r = new Run({ seed: 7 })

@@ -263,6 +263,22 @@ const cells = {
       [315, 600, 922],
     ]
   ),
+  wardens_plays: grid(
+    [0, 398, 815, 1254],
+    [
+      [302, 615, 919],
+      [306, 600, 904],
+      [289, 579, 919],
+    ]
+  ),
+  lords_plays: grid(
+    [0, 398, 808, 1254],
+    [
+      [273, 620, 923],
+      [287, 593, 932],
+      [308, 573, 927],
+    ]
+  ),
   wardens_fall: grid(
     [0, 405, 814, 1254],
     [
@@ -592,6 +608,8 @@ const sheets = [
       ['nightwatch', 3, 1],
     ],
   },
+  { name: 'wardens_plays', rows: [76, 94, 96] },
+  { name: 'lords_plays', rows: [113, 107, 81] },
   { name: 'wardens_fall', rows: [100, 91, 102] },
   { name: 'lords_fall', rows: [110, 103, 117] },
   { name: 'vanguard', rows: [74, 72, 81, 59] },

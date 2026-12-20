@@ -11,7 +11,7 @@ import { serve } from '../src/data/food.js'
 import { Run } from '../src/sim/run.js'
 import { StreetWorld, makeStreet } from '../src/sim/street.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
-import { PLAYS } from '../src/sim/showdowns.js'
+import { PLAYS, playPose } from '../src/sim/showdowns.js'
 import { onDodgeEnd, reflect } from '../src/sim/procs.js'
 import { spreadCrowd } from '../src/sim/crew.js'
 import { looseChange } from '../src/sim/street-events.js'
@@ -335,6 +335,87 @@ test('the six boss openers have distinct moves and cannot change the phase mid-t
   }
   assert.equal(moves.size, 6)
 })
+
+// No invulnerability, scripted damage, or teleport. Let each opener
+// resolve once unopposed, then beat it with movement and button presses.
+for (const [stage, move] of ['ram', 'battery', 'warrant', 'moon', 'magnet', 'hunt'].entries()) {
+  test('a readable, playable answer to ' + move + ' topples the boss without taking damage', () => {
+    const poses = new Set()
+    for (const answer of [false, true]) {
+      const w = opening(stage),
+        p = w.player,
+        e = w.boss,
+        m = e.mv,
+        hp = p.hp
+      let bat = -60,
+        dodged = false
+      assert.equal(m.id, move)
+      for (let i = 0; i < 500 && e.mv === m; i++) {
+        const f = blankFrame()
+        if (i === bat + 1) f.ra = true
+        if (answer)
+          switch (move) {
+            case 'ram':
+              if (m.step === 1 && m.t > 0.08) f.y = -1
+              break
+            case 'battery': {
+              const pitch = w.shots.find((s) => s.owner === 'e')
+              if (pitch && Math.abs(pitch.x - p.x) < 62 && i - bat > 27) {
+                bat = i
+                f.a = f.pa = true
+              }
+              break
+            }
+            case 'warrant':
+              if (m.step < 2) {
+                // Tap right twice, carry the last seal onto the reaper.
+                f.x = i === 2 ? 0 : Math.sign(e.x - p.x)
+                if (Math.abs(p.y - e.y) > 2) f.y = Math.sign(e.y - p.y)
+              } else {
+                f.y = 1
+                f.x = -1
+              }
+              break
+            case 'moon':
+              if (m.safe && Math.abs(m.safe - p.y) > 1.5) f.y = Math.sign(m.safe - p.y)
+              break
+            case 'magnet':
+              if (m.core?.landed && bat < 0) {
+                bat = i
+                f.a = f.pa = true
+              }
+              break
+            case 'hunt':
+              if (m.step < 4 && m.line && Math.abs(p.y - m.line.y) < 31) f.y = m.line.y <= 226 ? 1 : -1
+              if (!dodged && m.mark?.t > 0.84) {
+                dodged = true
+                f.c = f.pc = true
+              }
+              break
+          }
+        w.step(f)
+        const key = playPose(e)
+        if (key) poses.add(key)
+      }
+      assert.notEqual(e.mv, m)
+      if (answer) {
+        assert.equal(p.hp, hp)
+        assert.equal(w.stats.hurt, 0)
+        assert.equal(e.st, 'stagger')
+        assert.equal(e.frame, e.def.fall[0])
+        if (move === 'hunt') assert.equal(w.stats.perfect, 1)
+        if (move === 'moon') assert.equal(m.clean, 3)
+      } else {
+        assert.ok(p.hp < hp)
+        assert.notEqual(e.st, 'stagger')
+      }
+      for (const key of e.def.play) {
+        assert.ok(atlas[key], key)
+        assert.ok(poses.has(key), key)
+      }
+    }
+  })
+}
 
 test('every boss has a full break, landing, punish, get-up and lockout', () => {
   for (let i = 0; i < 6; i++) {

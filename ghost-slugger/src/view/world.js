@@ -1,6 +1,7 @@
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
 import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
+import { playPose } from '../sim/showdowns.js'
 import { sweetAtRelease } from '../sim/player.js'
 import { guardUp, markDepth, pillarLive, tracking, SHOT_DEPTH } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
@@ -107,7 +108,7 @@ export function drawWorld(w, o = {}) {
       ])
   list.push([p.y + 0.1, () => drawPlayer(w, p)])
   // shots and after-images take their place in depth like everything else on the floor
-  for (const s of w.shots) list.push([s.y + 0.05, () => drawShot(s)])
+  for (const s of w.shots) list.push([s.y + 0.05, () => drawShot(w, s)])
   for (const f of w.fx) if (f.type === 'after') list.push([f.y - 0.05, () => drawAfter(f)])
   list.sort((a, b) => a[0] - b[0])
   for (const [, fn] of list) fn()
@@ -406,7 +407,8 @@ function seeThrough(w, p, list) {
   let hid = 0
   for (const [y, , e] of list) {
     if (!e || y <= p.y + 0.1 || e.hidden || (e.dead && !e.def.boss)) continue
-    const b = sprBox(enemyKey(e), e.x, e.y - e.z, e.dir < 0 !== !!e.flip, e.scale || 1)
+    const { sc, z } = bodyProjection(w, e)
+    const b = sprBox(enemyKey(e), e.x, e.y - z, e.dir < 0 !== !!e.flip, sc)
     if (!b) continue
     const ix = Math.min(me.x1, b.x1) - Math.max(me.x0, b.x0),
       iy = Math.min(me.y1, b.y1) - Math.max(me.y0, b.y0)
@@ -860,8 +862,21 @@ function guardWard(w, e, x, y, sc) {
   g.camera(cam)
 }
 
+// In a pounce the king first leaps away from the viewer. Project a tall
+// boss above the ground shadow without losing the face behind the meters.
+// Use the stance height throughout the move so a raised fist cannot cause a pop.
+function bodyProjection(w, e) {
+  const scale = e.scale || 1
+  if (!w.belt || !e.def.boss) return { sc: scale, z: e.z }
+  const space = e.y - w.cam.y - 19
+  const tall = e.def.h + 5
+  const jump = e.z > 0 && e.st === 'mv'
+  const arc = jump ? e.z * 0.84 : e.z
+  const k = clamp(space / (tall + arc), jump ? 0.54 : 0.84, 1)
+  return { sc: scale * k, z: arc * k }
+}
 function enemyKey(e) {
-  return e.frame || e.def.sprite[0]
+  return (e.def.boss && playPose(e)) || e.frame || e.def.sprite[0]
 }
 function drawEnemy(w, e) {
   if (e.hidden) return
@@ -869,9 +884,9 @@ function drawEnemy(w, e) {
     if (e.st === 'dead' && e.deathT > 0.4 && Math.floor(e.deathT * 20) % 2 === 0) return
   }
   const key = enemyKey(e)
+  const { sc, z } = bodyProjection(w, e)
   const x = e.x,
-    y = e.y - e.z - (e.bob || 0) / 1.5
-  const sc = e.scale || 1
+    y = e.y - z - (e.bob || 0) / 1.5
   // Short speed lines converge on the actual batted body. Keep the contact frame clear.
   if (e.fly && e.st === 'air' && e.z > 4 && Math.abs(e.vx) > 145) {
     const d = Math.sign(e.vx)
@@ -1607,7 +1622,7 @@ function drawScrap(x, y, h, glint) {
 }
 
 // ---------------- shots ----------------
-function drawShot(s) {
+function drawShot(w, s) {
   const x = Math.round(s.x),
     y = Math.round(s.y - s.z)
   g.ellipse(s.x, s.y, s.r * 0.8, 2, 'rgba(5,4,14,0.4)')
@@ -2314,6 +2329,6 @@ function drawBlackout(w) {
       g.rect(ex + 1, ey, 1, 1, col)
     }
   }
-  for (const s of w.shots) drawShot(s)
+  for (const s of w.shots) drawShot(w, s)
   for (const k of w.pickups) if (k.kind !== 'coins') drawPickup(w, k)
 }

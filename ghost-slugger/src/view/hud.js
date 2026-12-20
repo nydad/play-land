@@ -10,6 +10,7 @@ import { itemIcon } from './world.js'
 import { cardRow } from './treasure.js'
 import { comboBank } from '../sim/arcade.js'
 import { BONUS, MODS } from '../sim/run.js'
+import { GIMMICKS } from '../sim/gimmicks.js'
 import { featById, unlockName } from '../data/feats.js'
 import { paletteOf } from '../data/palettes.js'
 
@@ -223,9 +224,11 @@ export function drawHud(w, run, o = {}) {
   }
   // ---- room modifier: its name, and what it is counting ----
   if (w.mod && w.phase !== 'clear') drawMod(w)
-  // a banner said mid-fight takes the strip under the top bar; a FEAT plate goes under it
+  // a banner said mid-fight takes the strip under the top bar; the area's hazard and a FEAT plate
+  // stack under it
   const bn = !o.paused && w.banner
   const strip = bn && !BIG_BANNERS.has(bn.text)
+  drawGim(gimPlate(w, o.paused))
   drawToast(toastPlate(w, run, o.paused))
   // ---- target: the last foe you hit, name and life under the score ----
   const tg = w.target
@@ -285,17 +288,13 @@ export function drawHud(w, run, o = {}) {
   // the fight is on (RAGE, BOUNTY, GET UP, HERE WE GO, EXTEND, SWEEP) is a slim strip under the top
   // bar, so it never crosses a fighter, a lane telegraph or the words over them. Floating words
   // keep off either (view/world.js noGo); a paused fight shows neither.
-  w.bannerBox = null
   if (bn) {
     const k = 1 - bn.t / bn.life
     const inT = Math.min(1, k * 8)
     const dx = Math.round((1 - inT) * 240)
     if (strip) {
       const tw = g.measure(bn.text, 'l')
-      const bw = tw + (bn.sub ? 8 + g.measure(bn.sub, 'm') : 0) + 16
-      const x = Math.round(W / 2 - bw / 2),
-        y = centreTop(w)
-      w.bannerBox = { x0: x, x1: x + bw, y0: 0, y1: y + STRIP_H }
+      const { x, y, bw } = bannerPlate(w, o.paused)
       g.alpha(0.8 * inT)
       g.rect(x + dx, y, bw, STRIP_H, INK)
       g.alpha(1)
@@ -305,7 +304,6 @@ export function drawHud(w, run, o = {}) {
       if (bn.sub) g.text(bn.sub, x + dx + 16 + tw, y + 4, { f: 'm', c: CREAM, ol: INK })
     } else {
       const y = 96
-      w.bannerBox = { x0: 0, x1: W, y0: y - 4, y1: y - 4 + (bn.sub ? 44 : 32) }
       g.alpha(0.6 * inT)
       g.rect(0, y - 4, W, bn.sub ? 44 : 32, INK)
       g.alpha(1)
@@ -319,6 +317,76 @@ const BIG_BANNERS = new Set(['CLEAR', 'PERFECT', 'K.O.', 'TIME UP'])
 const STRIP_H = 17
 // the top of the plates under the top bar's middle: below the BONUS timer or the room modifier
 const centreTop = (w) => (w.room.timer && w.phase === 'fight' ? 83 : w.mod && w.phase !== 'clear' ? 61 : 35)
+
+// The strip under the top bar holds a column, top down: a banner said mid-fight, the area's
+// hazard, a FEAT plate. Each is worked out from w alone, so the HUD and the floating words
+// (view/world.js noGo, drawn first) read the same boxes in the same frame.
+export function bannerPlate(w, paused = false) {
+  const bn = !paused && w.banner
+  if (!bn) return null
+  if (BIG_BANNERS.has(bn.text)) {
+    const y = 96
+    return { big: true, box: { x0: 0, x1: W, y0: y - 4, y1: y - 4 + (bn.sub ? 44 : 32) } }
+  }
+  const bw = g.measure(bn.text, 'l') + (bn.sub ? 8 + g.measure(bn.sub, 'm') : 0) + 16
+  const x = Math.round(W / 2 - bw / 2),
+    y = centreTop(w)
+  return { x, y, bw, h: STRIP_H, box: { x0: x, x1: x + bw, y0: 0, y1: y + STRIP_H } }
+}
+// below the banner strip when one shows
+const stripBelow = (w, paused) => {
+  const b = bannerPlate(w, paused)
+  return b && !b.big ? STRIP_H + 2 : 0
+}
+
+// Each area names its hazard (sim/gimmicks.js) as it starts: a plate in the strip, never over the
+// floor. It waits for the strip to be free: a banner there, the fade between areas, and LAST
+// CAR's own banner and GO arrow all go first, so the start of a room says one thing at a time.
+const GIM_LIFE = 2.4
+const GIM_H = 13
+export function gimPlate(w, paused = false) {
+  if (w.gimArea !== w.area) {
+    w.gimArea = w.area
+    w.gimT = null
+  }
+  const gm = w.gim && GIMMICKS[w.gim.kind]
+  if (!gm || paused || w.boss) return null
+  if (w.gimT == null) {
+    const bn = w.banner
+    const busy = (bn && !BIG_BANNERS.has(bn.text)) || w.trans || (w.strip && (!w.strip.on || w.strip.cue > 0))
+    if (busy) return null
+    w.gimT = w.time
+  }
+  const k = w.time - w.gimT
+  if (k > GIM_LIFE) return null
+  const ew = g.measure(gm.en, 'm'),
+    kw = g.measure(gm.kr, 's')
+  const bw = ew + 6 + kw + 16
+  const x = Math.round(W / 2 - bw / 2)
+  const y = centreTop(w) + stripBelow(w, paused)
+  return { gm, k, x, y, bw, ew, box: { x0: x, x1: x + bw, y0: 0, y1: y + GIM_H } }
+}
+function drawGim(gp) {
+  if (!gp) return
+  const { gm, k, x, y, bw, ew } = gp
+  // slides in as a banner does, fades on the way out
+  const inT = Math.min(1, k * 8)
+  const out = Math.min(1, (GIM_LIFE - k) * 5)
+  const dx = Math.round((1 - inT) * 240)
+  g.alpha(0.8 * inT * out)
+  g.rect(x + dx, y, bw, GIM_H, INK)
+  g.alpha(out)
+  g.rect(x + dx, y, bw, 1, gm.color)
+  g.text(gm.en, x + dx + 8, y + 3, { f: 'm', c: gm.color })
+  g.text(gm.kr, x + dx + 14 + ew, y + 4, { f: 's', c: CREAM })
+  g.alpha(1)
+}
+// every box the HUD keeps under the top bar this frame, for the floating words to keep out of
+export function hudBoxes(w, run, paused = false) {
+  return [bannerPlate(w, paused), gimPlate(w, paused), toastPlate(w, run, paused)]
+    .filter(Boolean)
+    .map((p) => p.box)
+}
 
 function drawMod(w) {
   const m = MODS[w.mod]
@@ -361,9 +429,9 @@ export function toastPlate(w, run, paused = false) {
   const head = '★ FEAT  ' + f.en
   const sub = f.unlock ? 'NEW: ' + unlockName(f.unlock) : f.title ? 'TITLE: ' + f.title : ''
   const bw = Math.max(g.measure(head, 'm'), sub ? g.measure(sub, 's') : 0) + 16
-  // under the mid-fight banner strip when one shows (a paused fight shows none)
-  const bn = !paused && w.banner
-  const below = bn && !BIG_BANNERS.has(bn.text) ? STRIP_H + 2 : 0
+  // under the mid-fight banner strip and the hazard plate when they show (a paused fight shows none)
+  const gp = gimPlate(w, paused)
+  const below = gp ? gp.y - centreTop(w) + GIM_H + 2 : stripBelow(w, paused)
   const y0 = centreTop(w) + 3 + below
   const y = y0 - Math.round(Math.max(0, 1 - k * 6) * 12)
   const x = Math.round(W / 2 - bw / 2)

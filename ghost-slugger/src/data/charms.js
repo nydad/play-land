@@ -1,6 +1,8 @@
 // 부적 CHARMS: slotted boons from five schools, plus DUO charms when two schools meet.
 // v: [COMMON, RARE, EPIC] base values. Each level above 1 adds 25% (rounded).
 // mod: how the charm changes a move once it is EPIC or LV3 (modOn), on top of its effect.
+import { STAGE_SCALE } from './enemies.js'
+
 export const SCHOOLS = {
   fire: { kr: '火', en: 'FIRE', color: '#ff6a3d', icon: 0 },
   thunder: { kr: '雷', en: 'THUNDER', color: '#ffe14d', icon: 2 },
@@ -9,6 +11,18 @@ export const SCHOOLS = {
   wind: { kr: '風', en: 'WIND', color: '#7dff9a', icon: 5 },
 }
 export const SCHOOL_IDS = Object.keys(SCHOOLS)
+
+// Proc damage grows with the square root of enemy HP (STAGE_SCALE.hp: x1.84 by STAGE 6, where HP
+// is x3.4), so a fire, thunder or soul build keeps up the way batted bodies do without outrunning
+// a bat. sim/procs.js deals it; a card and the BUILD sheet print this STAGE's number (describe).
+export const procMul = (stage = 0) => Math.sqrt(STAGE_SCALE[Math.min(5, Math.max(0, stage || 0))].hp)
+// the charms whose number is damage: fire, thunder and soul procs, and WIND's twister (per second)
+export const PROC_DMG = new Set(
+  ['fire', 'thunder', 'soul'].flatMap((s) => ['bat', 'swing', 'dodge', 'special'].map((m) => s + '_' + m))
+)
+PROC_DMG.delete('soul_special') // the second pass, in percent
+PROC_DMG.add('wind_swing')
+
 export const SLOTS = { bat: 'BAT', swing: 'SWING', dodge: 'DODGE', special: 'SPECIAL' }
 export const RARITY = [
   { en: 'COMMON', color: '#cfd6e6' },
@@ -162,13 +176,14 @@ export const CHARMS = [
     v: [25, 35, 45],
     desc: (v) => `DODGE +1회 · 거리 +${v}%`,
   },
-  // ---- SPECIAL: Danbi's white tiger, Taejin's WISP DASH (and the desperation spin) ----
+  // ---- SPECIAL: Danbi's white tiger, Taejin's WISP DASH (and the desperation spin). The names
+  // stay off either, so a card reads true for both sluggers ----
   {
     id: 'fire_special',
     school: 'fire',
     slot: 'special',
-    name: '불 백호',
-    en: 'FIRE TIGER',
+    name: '불길',
+    en: 'FIRE TRAIL',
     v: [14, 20, 27],
     desc: (v) => `SPECIAL이 지나간 길이 불탄다. 초당 ${v}`,
     mod: '돌려치기에 HP가 들지 않는다',
@@ -177,8 +192,8 @@ export const CHARMS = [
     id: 'thunder_special',
     school: 'thunder',
     slot: 'special',
-    name: '벼락 백호',
-    en: 'THUNDER TIGER',
+    name: '벽력',
+    en: 'THUNDERCLAP',
     v: [22, 30, 40],
     desc: (v) => `SPECIAL에 맞은 적마다 벼락 ${v}`,
   },
@@ -186,17 +201,17 @@ export const CHARMS = [
     id: 'soul_special',
     school: 'soul',
     slot: 'special',
-    name: '메아리 백호',
-    en: 'ECHO TIGER',
+    name: '메아리',
+    en: 'SOUL ECHO',
     v: [60, 80, 100],
-    desc: (v) => `SPECIAL이 돌아오며 한 번 더 (${v}%)`,
+    desc: (v) => `SPECIAL이 한 번 더 지나간다 (${v}%)`,
   },
   {
     id: 'iron_special',
     school: 'iron',
     slot: 'special',
-    name: '무쇠 백호',
-    en: 'IRON TIGER',
+    name: '철갑',
+    en: 'IRONCLAD',
     v: [50, 75, 100],
     desc: (v) => `SPECIAL 피해 +${v}% · 쓰고 2초 무적`,
   },
@@ -211,13 +226,15 @@ export const CHARMS = [
   },
 ]
 
+// dmg: a DUO's STAGE 1 damage (sim/procs.js deals it), printed where its desc has #
 export const DUOS = [
   {
     id: 'plasma',
     need: ['fire', 'thunder'],
     name: '날벼락',
     en: 'FLASHFIRE',
-    desc: '불붙은 적이 번개에 맞으면 폭발 40',
+    dmg: 40,
+    desc: '불붙은 적이 번개에 맞으면 폭발 #',
   },
   {
     id: 'willo',
@@ -252,14 +269,16 @@ export const DUOS = [
     need: ['thunder', 'iron'],
     name: '피뢰침',
     en: 'LIGHTNING ROD',
-    desc: '맞으면 주변 적 넷에게 번개 30 · 받는 피해 -20%',
+    dmg: 30,
+    desc: '맞으면 주변 적 넷에게 번개 # · 받는 피해 -20%',
   },
   {
     id: 'thunderrun',
     need: ['thunder', 'wind'],
     name: '천둥벌거숭이',
     en: 'THUNDER RUN',
-    desc: 'DODGE 시작과 끝에 벼락 26',
+    dmg: 26,
+    desc: 'DODGE 시작과 끝에 벼락 #',
   },
   {
     id: 'guardian',
@@ -299,7 +318,10 @@ export function modOn(owned) {
   const def = charmById[owned.id]
   return !!def?.mod && (owned.r >= 2 || owned.lv >= MOD_LV)
 }
-export function describe(owned) {
-  if (duoById[owned.id]) return duoById[owned.id].desc
-  return charmById[owned.id].desc(charmValue(owned))
+// What a card prints at a STAGE (0-5): damage numbers as that STAGE deals them
+export function describe(owned, stage = 0) {
+  const duo = duoById[owned.id]
+  if (duo) return duo.dmg ? duo.desc.replace('#', Math.round(duo.dmg * procMul(stage))) : duo.desc
+  const v = charmValue(owned)
+  return charmById[owned.id].desc(PROC_DMG.has(owned.id) ? Math.round(v * procMul(stage)) : v)
 }

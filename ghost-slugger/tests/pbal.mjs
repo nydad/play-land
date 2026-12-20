@@ -4,7 +4,10 @@
 //   OVR='{"expert":{"charge":0.4}}'                 bot SKILLS overrides
 //   PATCH='{"characters.js:CHARACTERS.danbi.hp":108}' src/data/<file> object fields
 //   DROP=mitt,fan                                   treasures taken out of the pool
-// Exits non-zero when any room hit the time cap (a soft-lock).
+//   META=max                                        every DOJO level bought (META=full: every level
+//                                                   the night's GATE lets a profile buy)
+// Exits non-zero when any room hit the time cap (a soft-lock). 'gold' counts the maps (STAGE 2-6) that
+// hid the gold '?'; the bot goes in, and the room table lists it as elite:gold.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
 import { fileURLToPath } from 'node:url'
 
@@ -51,7 +54,7 @@ if (isMainThread) {
         `${char.padEnd(6)} ${skill.padEnd(7)} cont ${f(
           avg((r) => r.cont),
           2
-        )}±${f(Math.sqrt(avg((r) => (r.cont - avg((q) => q.cont)) ** 2) / n), 2)} 1CC ${one}/${n} d/st ${per} (boss ${[0, 1, 2, 3, 4, 5].map((i) => f(avg((r) => r.bossDeaths[i]))).join(' ')}) boss sec ${boss} ext ${f(avg((r) => r.ext))} stuck ${rs.reduce((a, r) => a + r.stuck, 0)} min ${f(avg((r) => r.time / 60))}`
+        )}±${f(Math.sqrt(avg((r) => (r.cont - avg((q) => q.cont)) ** 2) / n), 2)} 1CC ${one}/${n} d/st ${per} (boss ${[0, 1, 2, 3, 4, 5].map((i) => f(avg((r) => r.bossDeaths[i]))).join(' ')}) boss sec ${boss} ext ${f(avg((r) => r.ext))} stuck ${rs.reduce((a, r) => a + r.stuck, 0)} gold ${rs.reduce((a, r) => a + r.golds, 0)}/${n * 5} min ${f(avg((r) => r.time / 60))}`
       )
     }
   // deaths per room kind: no kind should be a trap
@@ -71,7 +74,7 @@ if (isMainThread) {
     )
   if (res.some((r) => r.stuck)) process.exit(1)
 } else {
-  const { playRun } = await import('./lib/sim.mjs')
+  const { playRun, DOJO_MAX } = await import('./lib/sim.mjs')
   const { SKILLS } = await import('../src/sim/bot.js')
   for (const [k, v] of Object.entries(JSON.parse(process.env.OVR || '{}'))) Object.assign(SKILLS[k], v)
   for (const [key, v] of Object.entries(JSON.parse(process.env.PATCH || '{}'))) {
@@ -87,7 +90,16 @@ if (isMainThread) {
     for (let i = RELICS.length - 1; i >= 0; i--) if (drop.includes(RELICS[i].id)) RELICS.splice(i, 1)
   }
   const { char, skill, seed, gate } = workerData
-  const r = playRun({ char, skill, seed, gate })
+  const { UPGRADES, gateFor } = await import('../src/data/upgrades.js')
+  const M = process.env.META
+  const buyable = (u) => {
+    let lv = 0
+    while (lv < u.max && gateFor(u, lv) <= gate) lv++
+    return lv
+  }
+  const meta =
+    M === 'max' ? DOJO_MAX : M === 'full' ? Object.fromEntries(UPGRADES.map((u) => [u.id, buyable(u)])) : {}
+  const r = playRun({ char, skill, seed, gate, meta })
   const deaths = [0, 0, 0, 0, 0, 0]
   const bossDeaths = [0, 0, 0, 0, 0, 0]
   for (const l of r.log) {
@@ -105,6 +117,7 @@ if (isMainThread) {
     boss: run.bossTimes,
     ext: run.extendsTotal || 0,
     stuck: r.stuck,
+    golds: r.golds,
     time: run.time,
     log: r.log.map(({ stage, kind, mod, deaths, s }) => ({ stage, kind, mod, deaths, s })),
   })

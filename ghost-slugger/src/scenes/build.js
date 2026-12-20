@@ -42,9 +42,9 @@ export function drawBuild(game, run) {
       // a charm whose move change is on gets a star and its line under the numbers
       if (modOn(c)) {
         g.text('★', lx + g.measure('LV' + c.lv, 's') + 3, y + 1, { f: 's', c: C.gold })
-        g.text(describe(c), 200, y - 3, { f: 's', c: C.cream })
+        g.text(describe(c, run.stage), 200, y - 3, { f: 's', c: C.cream })
         g.text(def.mod, 200, y + 7, { f: 's', c: C.gold })
-      } else g.text(describe(c), 200, y + 1, { f: 's', c: C.cream })
+      } else g.text(describe(c, run.stage), 200, y + 1, { f: 's', c: C.cream })
     } else g.text('—', 98, y, { f: 'm', c: '#4a4470' })
     y += 18
   }
@@ -53,7 +53,7 @@ export function drawBuild(game, run) {
     for (const id of run.duos) {
       const d = duoById[id]
       g.text(d.en, 98, y, { f: 'm', c: C.gold })
-      g.text(d.desc, 200, y + 1, { f: 's', c: C.cream })
+      g.text(describe({ id }, run.stage), 200, y + 1, { f: 's', c: C.cream })
       y += 14
     }
   }

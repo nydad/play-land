@@ -30,6 +30,11 @@ import { RULES, rulesFor } from '../src/sim/boss.js'
 import { relicById } from '../src/data/relics.js'
 import { WEAK_MUL, flyHit } from '../src/sim/procs.js'
 import { STAGE_SCALE } from '../src/data/enemies.js'
+import { dye, dyeArea } from '../src/data/palettes.js'
+import { bigBounds } from '../src/sim/enemy.js'
+import { bossFeats } from '../src/sim/arcade.js'
+import { CAGE_PTS } from '../src/sim/bonus.js'
+import { bodyW } from '../src/core/util.js'
 
 const idle = blankFrame()
 const stepN = (w, n, inp = () => idle) => {
@@ -512,7 +517,8 @@ test('night counters land their feat on the n in data/feats.js, not before', () 
   for (const f of FEATS) if (f.n != null) assert.ok(f.n > 1, f.id)
 })
 
-test('2P colours: only the band is dyed, saves without them load, prices climb', () => {
+// the pixels themselves: '2P dye: the jacket and its trim change...' below
+test('2P colours: ids, ownership and prices; a colour changes no fight number', () => {
   for (const [char, P] of Object.entries(PALETTES)) {
     assert.ok(P.swaps.length >= 3 && P.swaps.length <= 4, char)
     for (const sw of P.swaps) assert.equal(paletteOf(char, sw.id).key, char + '.' + sw.id)
@@ -1297,4 +1303,245 @@ test('WORK GLOVES: throwMul is the throw alone; a batted body and a wall splat t
   }
   // before the fix a batted body took both: 22 x 1.6 x flyMul
   assert.ok(g.fly < 22 * g.flyMul * 1.2)
+})
+
+// ---------- round 3 review: rules that had no test ----------
+test('a boss stays inside its arena; pressing her into a wall, it stops at her body', () => {
+  let stops = 0
+  for (let st = 0; st < 6; st++)
+    for (const wall of ['L', 'R']) {
+      const run = new Run({ seed: 5 + st, known: [] })
+      const w = new World(run, bossRoom(run, st))
+      const p = w.player
+      for (let f = 0; f < 60 * 14; f++) {
+        p.x = wall === 'L' ? w.left : w.right
+        p.hp = Math.max(p.hp, 50)
+        const x0 = w.boss?.x
+        stepN(w, 1)
+        const e = w.boss
+        if (!e || e.st === 'enter') continue
+        const [lo, hi] = bigBounds(w, e)
+        assert.ok(e.x >= lo && e.x <= hi, `${e.type} at ${e.x.toFixed(1)}, bounds ${lo}-${hi}`)
+        // bigStep's own exceptions: rushes, jumps, a grab, and anything that moved her this frame
+        if (p.x !== (wall === 'L' ? w.left : w.right) || p.z > 0 || p.st === 'grab') continue
+        if (e.dead || e.hidden || e.st === 'grabbed' || e.mv?.rush || e.sig?.rush || (e.z || 0) > 20) continue
+        if (Math.abs(e.y - p.y) >= 12) continue
+        const min = bodyW(e) + 9
+        const toward = e.x !== x0 && Math.sign(e.x - x0) === Math.sign(p.x - x0)
+        if (!toward || Math.abs(x0 - p.x) < min) continue
+        assert.ok(
+          Math.abs(e.x - p.x) >= min - 1e-6,
+          `${e.type} walked ${(min - Math.abs(e.x - p.x)).toFixed(1)} into her`
+        )
+        if (Math.abs(Math.abs(e.x - p.x) - min) < 1e-6) stops++
+      }
+    }
+  assert.ok(stops > 0, 'no boss ever reached her, so the body stop went untested')
+})
+
+test('STAGE 2, 4 and 6 bosses walk in from the left; she starts on the right, facing them', () => {
+  for (let st = 0; st < 6; st++) {
+    const run = new Run({ seed: 4, known: [] })
+    const w = new World(run, bossRoom(run, st))
+    const left = st % 2 === 1
+    assert.equal(w.bossLeft, left, 'stage ' + st)
+    assert.equal(w.player.dir, left ? -1 : 1)
+    assert.ok(left ? w.player.x > w.midX : w.player.x < w.midX)
+    for (let n = 0; n < 60 * 6 && !w.boss; n++) stepN(w, 1)
+    assert.ok(w.boss, 'stage ' + st + ' boss shows up')
+    assert.ok(
+      left ? w.boss.x < w.player.x : w.boss.x > w.player.x,
+      `stage ${st}: ${w.boss.type} from the wrong side`
+    )
+  }
+})
+
+test('SWINGS: with tokens for all six, no more than three regulars wind up or swing at once', () => {
+  const w = fightRoom('danbi')
+  const p = w.player
+  w.cap.melee = 9
+  for (let i = 0; i < 6; i++) foe(w, 'talgwi', p.x + (i % 2 ? 1 : -1) * (22 + i * 2)).cd = 0
+  let most = 0
+  for (let f = 0; f < 600; f++) {
+    stepN(w, 1)
+    p.hp = Math.max(p.hp, 50)
+    const n = w.enemies.filter((e) => !e.dead && (e.st === 'tell' || e.st === 'act')).length
+    most = Math.max(most, n)
+  }
+  assert.equal(most, 3)
+})
+
+test('pops: +5 and +7 add up to +12; a full third drops its least important word, or refuses a lesser one', () => {
+  const w = fightRoom('danbi')
+  const x = w.cam.x + 12
+  const words = () => w.fx.filter((f) => f.type === 'text' && f.t < f.life)
+  w.fx = []
+  w.pop(x, 100, '+5', '#ffcf3f')
+  assert.equal(w.pop(x + 20, 100, '+7', '#ffcf3f').text, '+12')
+  assert.equal(words().length, 1)
+  w.fx = []
+  const low = w.pop(x, 100, 'GUARD')
+  w.pop(x + 10, 100, 'NICE')
+  w.pop(x + 20, 100, 'SMASH', '#fff6e0', { big: true })
+  assert.deepEqual(
+    [
+      low.prio,
+      ...words()
+        .slice(1)
+        .map((f) => f.prio),
+    ],
+    [1, 2, 3]
+  )
+  assert.ok(w.pop(x + 30, 100, 'WOW'), 'a plain word pushes GUARD out')
+  assert.ok(low.t >= low.life)
+  assert.deepEqual(
+    words().map((f) => f.text),
+    ['NICE', 'SMASH', 'WOW']
+  )
+  assert.equal(w.pop(x + 40, 100, 'CLANG'), null, 'a low word waits its turn')
+  assert.ok(w.pop(w.cam.x + VW - 12, 100, 'CLANG'), 'another third has room')
+})
+
+test('boss feats: CLUB SEIZED only on a HOME RUN finish; DAWN wants GATE 1', () => {
+  const keep = [profile.feats, profile.scout]
+  setProfile(null)
+  const got = (stage, gate, homer) => {
+    const run = new Run({ seed: 1, gate, known: [] })
+    run.stage = stage
+    bossFeats(run, { bossHomer: homer, stats: { noHit: false } })
+    return run.gotFeats
+  }
+  assert.ok(got(1, 0, true).includes('dueok'))
+  assert.ok(!got(1, 0, false).includes('dueok'))
+  assert.ok(!got(0, 0, true).includes('dueok'), 'a homer on another boss is not CLUB SEIZED')
+  assert.deepEqual(got(5, 0, false), ['onecc'])
+  assert.deepEqual(got(5, 1, false), ['dawn', 'onecc'])
+  setProfile(...keep)
+})
+
+test('BATTING CAGE: JUST HIT pays 4,000, a plain one 2,000; SWEEP is a feat on the second sweep, not the first', () => {
+  const keep = [profile.feats, profile.scout]
+  setProfile(null)
+  const run = new Run({ seed: 9, known: [] })
+  run.stage = 0
+  run.newStage()
+  const w = new World(run, run.makeRoom({ kind: 'bonus', bonus: 'cage', col: 2, id: 91 }))
+  w.phase = 'fight'
+  const C = w.cage
+  C.m.next = 999 // no pitches: the test bats its own balls
+  const bat = (t, just) => {
+    const s0 = run.score
+    w.shots.push({
+      owner: 'p',
+      pitch: 'straight',
+      x: t.x,
+      y: t.y,
+      z: 30,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      r: 4,
+      life: 3,
+      just,
+    })
+    for (let n = 0; n < 20 && w.shots.some((s) => s.owner === 'p' && !s.gone); n++) stepN(w, 1)
+    return run.score - s0
+  }
+  assert.equal(bat(C.targets[0], true), CAGE_PTS.just)
+  assert.equal(bat(C.targets[1], false), CAGE_PTS.hit)
+  assert.deepEqual([CAGE_PTS.just, CAGE_PTS.hit], [4000, 2000])
+  assert.equal(bat(C.targets[2], false), CAGE_PTS.hit + CAGE_PTS.sweep)
+  assert.equal(C.sweeps, 1)
+  assert.ok(!run.gotFeats.includes('sweep'))
+  for (let n = 0; n < 120 && !C.targets.every((t) => t.up); n++) stepN(w, 1)
+  for (const t of C.targets) bat(t, false)
+  assert.equal(C.sweeps, 2)
+  assert.ok(run.gotFeats.includes('sweep'))
+  setProfile(...keep)
+})
+
+test('2P dye: the jacket and its trim change; horns, face paint, lips, the hair streak and portrait backdrops stay', async () => {
+  const sharp = (await import('sharp')).default
+  const gen = new URL('../assets/gen/', import.meta.url)
+  const frames = (await import(new URL('sprites.json', gen), { with: { type: 'json' } })).default
+  const atlas = await sharp(new URL('sprites.png', gen).pathname)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const AW = atlas.info.width
+  const cut = (key) => {
+    const [sx, sy, w, h] = frames[key]
+    const d = Buffer.alloc(w * h * 4)
+    for (let j = 0; j < h; j++)
+      atlas.data.copy(d, j * w * 4, ((sy + j) * AW + sx) * 4, ((sy + j) * AW + sx + w) * 4)
+    return { d, w, h }
+  }
+  const load = async (name) => {
+    const r = await sharp(new URL(name + '.png', gen).pathname)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    return { d: r.data, w: r.info.width, h: r.info.height }
+  }
+  const hex = (d, w, [x, y]) =>
+    '#' + [0, 1, 2].map((c) => d[(y * w + x) * 4 + c].toString(16).padStart(2, '0')).join('')
+  // [x, y], drawn colour, colour in the 2P palette (the same as drawn: it stays)
+  const probe = ({ d, w, h }, name, char, swap, pts) => {
+    const e = Buffer.from(d)
+    dye(e, w, h, paletteOf(char, swap), dyeArea(name, w))
+    for (const [xy, was, now] of pts) {
+      assert.equal(hex(d, w, xy), was, `${name} ${xy}: the art moved, pick a new probe`)
+      assert.equal(hex(e, w, xy), now, `${name} ${xy} in ${swap}`)
+    }
+  }
+  // DANBI's horns are the very red of her sneakers, her face paint and lips the jacket's hue
+  probe(cut('hero:0'), 'hero:0', 'danbi', 'blue', [
+    [[56, 6], '#7f0d14', '#7f0d14'], // horn
+    [[50, 15], '#e74146', '#e74146'], // face paint
+    [[54, 23], '#491d1f', '#491d1f'], // lips
+    [[30, 40], '#b10f1b', '#0f51b1'], // jacket
+    [[65, 104], '#7f0d14', '#0d3a7f'], // sneaker
+  ])
+  // TAEJIN's cyan hair streak is the jacket's hue
+  probe(cut('jin:0'), 'jin:0', 'taejin', 'red', [
+    [[38, 12], '#5ee2ed', '#5ee2ed'], // streak
+    [[46, 42], '#0ea3b6', '#b60e25'], // jacket
+    [[68, 101], '#194b54', '#54191f'], // sneaker
+  ])
+  // the portraits: the backdrop stays, the collar turns
+  probe(await load('face_danbi'), 'face_danbi', 'danbi', 'blue', [
+    [[5, 5], '#81071e', '#81071e'],
+    [[20, 90], '#46040c', '#042246'],
+    [[40, 70], '#a22027', '#2052a2'],
+  ])
+  probe(await load('face_taejin'), 'face_taejin', 'taejin', 'red', [
+    [[16, 30], '#043d4f', '#043d4f'],
+    [[10, 80], '#043d4f', '#4f0405'],
+  ])
+  assert.ok(dyeArea('face_danbi_hud', 26).kit && dyeArea('face_taejin_hud', 26).kit)
+  // every frame of both in every colour: a head box, and only band pixels change, each to the
+  // band's own 2P colour; the jacket is most of the band, so most of it still turns
+  const own = { danbi: (k) => /^hero:|^throws:[0-3]$/.test(k), taejin: (k) => /^jin:|^throws:[4-7]$/.test(k) }
+  for (const [char, P] of Object.entries(PALETTES))
+    for (const key of Object.keys(frames).filter(own[char])) {
+      assert.ok(dyeArea(key, frames[key][2]).head, key + ' has no head box')
+      const { d, w, h } = cut(key)
+      for (const sw of P.swaps) {
+        const all = Buffer.from(d),
+          kit = Buffer.from(d)
+        dye(all, w, h, paletteOf(char, sw.id), {})
+        dye(kit, w, h, paletteOf(char, sw.id), dyeArea(key, w))
+        let band = 0,
+          dyed = 0
+        for (let i = 0; i < d.length; i += 4) {
+          const b = all[i] !== d[i] || all[i + 1] !== d[i + 1] || all[i + 2] !== d[i + 2]
+          const k = kit[i] !== d[i] || kit[i + 1] !== d[i + 1] || kit[i + 2] !== d[i + 2]
+          band += b
+          dyed += k
+          if (k)
+            assert.ok(b && kit.readUInt32BE(i) === all.readUInt32BE(i), `${key} ${sw.id}: pixel ${i / 4}`)
+        }
+        assert.ok(dyed / band > 0.75, `${key} ${sw.id}: only ${dyed} of ${band} band pixels dyed`)
+      }
+    }
 })

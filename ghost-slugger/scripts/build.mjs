@@ -40,8 +40,8 @@ const images = [...LOGO, 'font_s', 'font_m', 'font_l', 'font_xl', 'sprites', ...
 for (const e of Object.values(ENEMIES)) if (e.face) images.push(e.face, e.face + '_map')
 for (const c of Object.values(CHARACTERS)) images.push(c.face, c.face + '_hud')
 // a run in a 2P colour dyes the slugger's jacket in the ending stills through these layers
-// (scripts/keyart.mjs cuts them; over.js draws them with g.imageHue)
-const DYE = ['story_homer_jk', 'story_jin_jk', 'dawn_jk', 'dawn_city_jk']
+// and Danbi's last card (scripts/keyart.mjs cuts them; over.js and map.js draw them with g.imageHue)
+const DYE = ['story_homer_jk', 'story_jin_jk', 'story_king_jk', 'dawn_jk', 'dawn_city_jk']
 images.push(...DYE)
 // Key art (scripts/keyart.mjs): the title poster and the story and ending stills redrawn on a
 // hard pixel grid with a small palette, so they sit with the sprites. kx_<name> ships in place of

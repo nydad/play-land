@@ -2,6 +2,7 @@
 import { W, H, ZOOM } from './util.js'
 import frames from '../../assets/gen/sprites.json'
 import fontMeta from '../../assets/gen/fonts.json'
+import { dye, dyeArea } from '../data/palettes.js'
 
 export let ctx = null
 export let canvas = null
@@ -129,6 +130,74 @@ export function sprRim(key, x, y, color, o = {}) {
   if (o.hue) sprHue(key, x, y, o.hue, o)
   else spr(key, x, y, o)
 }
+// The elite and wind-up rim: a dark keyline two pixels out under a colour rim one pixel out, the
+// body not included. That is nine silhouettes, and a crowd of rimmed bodies drew nine sprites
+// each every frame, so the nine are drawn once into a canvas and copied. The offsets are screen
+// pixels, so the canvas is made in screen space with the sprite's flip; copied at a whole-pixel
+// offset it is the same pixels as the nine draws. Only at a whole-number scale, though: a squashed
+// or scaled body has edges between pixels, where a small canvas and the screen can round apart,
+// so it still draws the nine, as does one fading in or out (o.alpha) or turned (o.rot).
+const KEYLINE = [
+  [-2, 0],
+  [2, 0],
+  [0, -2],
+  [-1, -1],
+  [1, -1],
+]
+const RIM = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+]
+const rimmed = new Map() // frame|rim|ink|x scale|y scale -> { c, l, t }, least recently used first
+const RIMMED_MAX = 160
+export function sprKeyline(key, x, y, rim, ink, o = {}) {
+  const f = frames[key]
+  if (!f || !img.sprites) return
+  const [sx, sy, w, h, px, py, dens = 1] = f
+  const sc = (o.scale || 1) * (cam ? ZOOM / dens : 1)
+  const fx = (o.flip ? -1 : 1) * sc,
+    fy = sc * (o.squash || 1)
+  if (o.alpha != null || o.rot || !Number.isInteger(fx) || !Number.isInteger(fy)) {
+    for (const [dx, dy] of KEYLINE)
+      spr(key, x, y, { ...o, ox: (o.ox || 0) + dx, oy: (o.oy || 0) + dy, sil: ink, flash: 0 })
+    for (const [dx, dy] of RIM)
+      spr(key, x, y, { ...o, ox: (o.ox || 0) + dx, oy: (o.oy || 0) + dy, sil: rim, flash: 0 })
+    return
+  }
+  // the pivot on the screen, as place() works it out
+  const tx = sx_(x) + (o.ox || 0),
+    ty = sy_(y) + (o.oy || 0)
+  const ext = (w > h ? w : h) * sc + 42
+  if (tx + baseX < -ext || tx + baseX > W + ext || ty + baseY < -ext || ty + baseY > H + ext) return
+  const k = key + '|' + rim + '|' + ink + '|' + fx + '|' + fy
+  let e = rimmed.get(k)
+  if (e) rimmed.delete(k)
+  else {
+    // the frame's box round the pivot in screen pixels, plus the offsets
+    const l = Math.floor(Math.min(-px * fx, (w - px) * fx)) - 2,
+      t = Math.floor(-py * fy) - 2
+    const r = Math.ceil(Math.max(-px * fx, (w - px) * fx)) + 2,
+      b = Math.ceil((h - py) * fy) + 2
+    const [c, cx] = offscreen(r - l, b - t)
+    for (const [list, color] of [
+      [KEYLINE, ink],
+      [RIM, rim],
+    ]) {
+      const sil = silhouette('sprites', color)
+      for (const [dx, dy] of list) {
+        cx.setTransform(fx, 0, 0, fy, dx - l, dy - t)
+        cx.drawImage(sil, sx, sy, w, h, -px, -py, w, h)
+      }
+    }
+    e = { c, l, t }
+    if (rimmed.size >= RIMMED_MAX) rimmed.delete(rimmed.keys().next().value)
+  }
+  rimmed.set(k, e)
+  unplace()
+  ctx.drawImage(e.c, tx + e.l, ty + e.t)
+}
 
 // Stage plates are baked at ZOOM density (720x405): under the camera the visible part is
 // copied 1:1; in screen space (map, reward screens) the whole plate is fitted to the screen.
@@ -241,6 +310,61 @@ export function ellipse(cx, cy, rx, ry, c) {
     const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j * j) / (ry * ry))))
     ctx.fillRect(X - half, Y + j, half * 2, 1)
   }
+}
+// A pile of solid ellipses (a stepped fireball: 33 of them, some 300 rows) drawn once into a
+// canvas and copied while the same picture is asked for again. list is flat: cx, cy, rx, ry,
+// colour, ... as ellipse() takes them, drawn in order. id must name everything that sets the
+// sizes and colours. Each ellipse rounds its own centre to a screen pixel, so where the first
+// centre falls inside a pixel moves the others by a pixel or not: their whole-pixel offsets from
+// it are part of the key, and a copy is the same pixels as the ellipse() calls.
+const blobbed = new Map() // key -> { c, l, t, w, h }, least recently used first
+const BLOBS_MAX = 48
+export function blobs(id, list) {
+  const X0 = sx_(list[0]),
+    Y0 = sy_(list[1])
+  let k = id
+  for (let i = 5; i < list.length; i += 5) k += ',' + (sx_(list[i]) - X0) + ',' + (sy_(list[i + 1]) - Y0)
+  let e = blobbed.get(k)
+  if (e) blobbed.delete(k)
+  else {
+    const rows = []
+    let l = 0,
+      t = 0,
+      r = 1,
+      b = 1
+    for (let i = 0; i < list.length; i += 5) {
+      const rx = Math.max(1, sz_(list[i + 2])),
+        ry = Math.max(1, sz_(list[i + 3]))
+      const X = sx_(list[i]) - X0,
+        Y = sy_(list[i + 1]) - Y0
+      for (let j = -Math.floor(ry); j <= Math.floor(ry); j++) {
+        const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j * j) / (ry * ry))))
+        if (!half) continue
+        rows.push(X - half, Y + j, half * 2, list[i + 4])
+        if (X - half < l) l = X - half
+        if (X + half > r) r = X + half
+        if (Y + j < t) t = Y + j
+        if (Y + j + 1 > b) b = Y + j + 1
+      }
+    }
+    // an old canvas big enough is cleared and used again rather than a new one made
+    let c = null
+    if (blobbed.size >= BLOBS_MAX) {
+      const old = blobbed.keys().next().value
+      c = blobbed.get(old).c
+      blobbed.delete(old)
+    }
+    if (!c || c.width < r - l || c.height < b - t) c = offscreen(Math.max(r - l, 16), Math.max(b - t, 16))[0]
+    const cx = c.getContext('2d')
+    cx.clearRect(0, 0, c.width, c.height)
+    for (let i = 0; i < rows.length; i += 4) {
+      cx.fillStyle = rows[i + 3]
+      cx.fillRect(rows[i] - l, rows[i + 1] - t, rows[i + 2], 1)
+    }
+    e = { c, l, t, w: r - l, h: b - t }
+  }
+  blobbed.set(k, e)
+  ctx.drawImage(e.c, 0, 0, e.w, e.h, X0 + e.l, Y0 + e.t, e.w, e.h)
 }
 export function ring(cx, cy, rx, ry, c, thick = 1) {
   ctx.fillStyle = c
@@ -443,7 +567,7 @@ export function para(str, x, y, maxW, o = {}) {
 // ---------- hue-turned sprite frames (enemy colour variants, 2P colours) ----------
 // A frame copied out of the atlas with its hue turned by deg, made once per frame and hue.
 // Greys and whites stay put (the turn keeps luminance), so masks and outlines read the same.
-// deg can also be a 2P colour (data/palettes.js): then only the pixels in its band are dyed.
+// deg can also be a 2P colour (data/palettes.js): then only the jacket is dyed (dye there).
 const hued = {}
 function huedFrame(key, deg) {
   const k = key + '|' + (deg.key || deg)
@@ -453,7 +577,7 @@ function huedFrame(key, deg) {
   x.drawImage(img.sprites, sx, sy, w, h, 0, 0, w, h)
   const d = x.getImageData(0, 0, w, h)
   if (deg.key) {
-    dye(d.data, deg)
+    dye(d.data, w, h, deg, dyeArea(key, w))
     x.putImageData(d, 0, 0)
     return (hued[k] = c)
   }
@@ -484,49 +608,6 @@ function huedFrame(key, deg) {
   x.putImageData(d, 0, 0)
   return (hued[k] = c)
 }
-// A 2P colour: pixels whose hue sits in the band (and are saturated enough) get the hue turn and
-// the saturation/lightness scale; skin, hair, whites and the ink outline fall outside and stay.
-function dye(p, pal) {
-  const [lo, hi, smin] = pal.band
-  const turn = pal.turn || 0,
-    ks = pal.s ?? 1,
-    kl = pal.l ?? 1,
-    lift = pal.lift || 0
-  for (let i = 0; i < p.length; i += 4) {
-    if (!p[i + 3]) continue
-    const r = p[i] / 255,
-      gr = p[i + 1] / 255,
-      b = p[i + 2] / 255
-    const mx = Math.max(r, gr, b),
-      mn = Math.min(r, gr, b),
-      dd = mx - mn,
-      l = (mx + mn) / 2
-    if (!dd || l < 0.04) continue
-    const s = dd / (1 - Math.abs(2 * l - 1))
-    if (s < smin) continue
-    let h = mx === r ? ((gr - b) / dd + 6) % 6 : mx === gr ? (b - r) / dd + 2 : (r - gr) / dd + 4
-    h *= 60
-    if (lo > hi ? h < lo && h >= hi : h < lo || h >= hi) continue
-    const h2 = (h + turn + 720) % 360,
-      s2 = Math.min(1, s * ks),
-      l2 = Math.min(1, Math.max(0, l * kl + lift))
-    const C = (1 - Math.abs(2 * l2 - 1)) * s2,
-      X = C * (1 - Math.abs(((h2 / 60) % 2) - 1)),
-      m = l2 - C / 2
-    const q = (h2 / 60) | 0
-    const rgb = [
-      [C, X, 0],
-      [X, C, 0],
-      [0, C, X],
-      [0, X, C],
-      [X, 0, C],
-      [C, 0, X],
-    ][q]
-    p[i] = Math.round((rgb[0] + m) * 255)
-    p[i + 1] = Math.round((rgb[1] + m) * 255)
-    p[i + 2] = Math.round((rgb[2] + m) * 255)
-  }
-}
 // a whole picture (a face portrait) in a 2P colour, made once per picture and colour
 const huedImg = {}
 export function imageHue(name, x, y, pal) {
@@ -538,7 +619,7 @@ export function imageHue(name, x, y, pal) {
     const [c, cx] = offscreen(im.width, im.height)
     cx.drawImage(im, 0, 0)
     const d = cx.getImageData(0, 0, im.width, im.height)
-    dye(d.data, pal)
+    dye(d.data, im.width, im.height, pal, dyeArea(name, im.width))
     cx.putImageData(d, 0, 0)
     huedImg[k] = c
   }

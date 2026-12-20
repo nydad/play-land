@@ -9,10 +9,9 @@ import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
 import { SCHOOLS } from '../data/charms.js'
 import { RULES } from '../sim/boss.js'
-import { GIMMICKS } from '../sim/gimmicks.js'
 import { drawBuild } from './build.js'
 import { HowTo } from './meta.js'
-import { kingStill } from './map.js'
+import { kingStill, kingJacket } from './map.js'
 import * as flow from './flow.js'
 
 export class Fight {
@@ -163,30 +162,8 @@ export class Fight {
       if (k < 1.1)
         g.text(txt, W / 2, 104, { f: 'l', s: 2, c: k < 0.6 ? C.cream : C.red, align: 'center', ol: C.ink })
     }
-    if (!this.boss) this.drawGimmick(w)
     if (this.splash >= 0 && this.splash < this.splashEnd) this.drawSplash(game)
     if (this.paused) this.drawPause(game)
-  }
-  // Each area names its hazard as it starts (sim/run.js rollGimmicks; the map's footer showed it
-  // too): a strip under READY / FIGHT! that slides in and out, never over the floor for long.
-  drawGimmick(w) {
-    const gm = w.gim && GIMMICKS[w.gim.kind]
-    if (this.gimArea !== w.area) {
-      this.gimArea = w.area
-      this.gimT = this.t
-    }
-    const k = this.t - this.gimT
-    if (!gm || k > 2.4) return
-    const inT = Math.min(1, k * 6) * Math.min(1, (2.4 - k) * 5)
-    const y = 136
-    g.alpha(0.65 * inT)
-    g.rect(0, y - 3, W, 17, C.ink)
-    g.alpha(1)
-    const x = Math.round(W / 2 - (1 - Math.min(1, k * 6)) * 200)
-    const kw = g.measure(gm.kr, 's') + 8
-    const ew = g.measure(gm.en, 'm')
-    g.text(gm.en, x - kw / 2, y, { f: 'm', c: gm.color, align: 'center', ol: C.ink })
-    g.text(gm.kr, x + ew / 2 + 4, y + 2, { f: 's', c: C.cream, align: 'center' })
   }
   // the splash runs 2.4 s; the last boss's adds the 1 s red-moon hold in front
   get splashEnd() {
@@ -222,9 +199,11 @@ export class Fight {
         g.rect(0, 0, W, H, C.ink)
         g.alpha(1)
       }
-      if (bg.startsWith('story_'))
-        g.image(bg, 0, Math.round((H - g.img[bg].height) / 2), undefined, undefined, a)
-      else g.plate(bg, 0, 0, a)
+      if (bg.startsWith('story_')) {
+        const iy = Math.round((H - g.img[bg].height) / 2)
+        g.image(bg, 0, iy, undefined, undefined, a)
+        kingJacket(this.run, bg, 0, iy, a)
+      } else g.plate(bg, 0, 0, a)
       g.alpha(0.35 * a)
       g.rect(0, 0, W, H, '#3a0010')
       g.alpha(1)

@@ -506,21 +506,26 @@ export class HowTo {
   floor(b) {
     const rows = [
       [b('a'), 'ITEM', '적도 탄도 없을 때 눌러 줍는다. 공·연탄은 쳐 날리고 맨홀은 굴린다.'],
-      ['↑↓+' + b('a'), 'ITEM', '들고 있으면 붙은 적이 있어도 쓴다. 폭죽은 1초 뒤 터지고, 소주는 불붙는다.'],
+      ['↑↓+' + b('a'), 'ITEM', '아이템을 우선 쓴다. 폭죽은 1초 뒤 터지고, 소주에는 불이 붙는다.'],
       [b('a') + ' ▶ PROP', 'STAGE', '화덕, 오락기, 북은 배트로 친다. 바닥의 빨간 표시는 피한다.'],
-      ['ELITE', 'BOUNTY', '현상범이다. POISE를 깨거나 돌진을 JUST DODGE 하면 OPENING.'],
+      ['BOSS', 'DOWN', '자세를 무너뜨리면 쓰러진다. 이때 잡거나 강타하면 큰 피해를 준다.'],
       ['HITS 5+', 'BANK', 'COMBO가 끊기면 HITS 아래 점수가 들어온다. 먼저 맞으면 없다.'],
-      // the deal's rules live here, not on the reward screen
-      ['REWARD', 'CHARM', 'SLOT은 넷. 같은 SLOT이면 SWAP, 같은 부적이면 LV UP. MINOR는 쌓인다.'],
-      ['MAP', 'MID', 'MID 칸에 처음 들어가면 MID BOSS가 나온다. 한 STAGE에 하나뿐.'],
+      ['SEAL', 'CHARM', '부적과 보물은 닿으면 장착된다. 엽전 120개로 체력을 자동 회복한다.'],
+      ['HAETAE', 'RIDE', '기수를 날리고 해태에 올라타면 달리거나 착지할 때 적을 친다.'],
       [
         'LAST PITCH',
         'CHARGE',
         b('a') + '를 누르고 있다가 공이 닿을 때 뗀다. EARLY, LATE, NO SWING은 STRIKE.',
       ],
-      ['HI-SCORE', 'INITIALS', '↑↓로 글자, ←→로 자리를 고르고 ' + b('a') + '로 넣는다.'],
+      ['WOUND', 'COUNTER', '노란 체력은 6초 안에 반격·던지기·JUST DODGE로 되찾는다.'],
       [b('pause'), 'PAUSE', '멈추고 BUILD, OPTIONS를 본다. ENTER, P, 패드 START도 같다.'],
     ]
+    g.text(
+      '상단 노란 표시는 현상범, 빨간 표시는 보스. 우두역사에게 잡히면 ' + b('b') + '로 탈출.',
+      W / 2,
+      236,
+      { f: 's', c: C.cyan, align: 'center' }
+    )
     // ten rows, page 1's pitch
     rows.forEach(([k, name, d], i) => {
       const y = 30 + i * 20

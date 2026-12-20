@@ -38,7 +38,7 @@ export const FEATS = [
     title: 'WATCHMAN',
     tier: 2,
   },
-  { id: 'sweep', en: 'SWEEP', kr: 'BATTING CAGE 한 번에 SWEEP 두 번', n: 2, title: 'SWEEPER', tier: 3 },
+  { id: 'sweep', en: 'SWEEP', kr: '한 판에 연습구로 적 둘 쓸기 2번', n: 2, title: 'SWEEPER', tier: 3 },
   { id: 'untouched', en: 'UNTOUCHED', kr: '보스를 한 대도 안 맞고 이긴다', title: 'UNTOUCHED', tier: 4 },
   { id: 'dawn', en: 'DAWN', kr: 'GATE 1 이상에서 해 뜰 때까지', title: 'DAWN', tier: 5 },
   { id: 'gate5', en: 'GATE 5', kr: 'GATE 5 이상에서 해 뜰 때까지', title: 'GATE 5', tier: 6 },

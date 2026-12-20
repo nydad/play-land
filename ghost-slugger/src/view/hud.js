@@ -1,4 +1,5 @@
 // In-fight HUD: arcade top bar (player block), the enemy slot under it, combo counter, banners.
+import { lagOf } from './health.js'
 import * as g from '../core/gfx.js'
 import { W, H, pad, clamp, commas } from '../core/util.js'
 import { openingTime } from '../sim/knockdown.js'
@@ -62,90 +63,67 @@ export function lifeIcon(char, x, y) {
 }
 
 // ---------- arcade meters ----------
-// The bars the old cabinets drew: a hard ink outline, a 1px bevel, the fill shaded light on top
-// and dark below. The chunk a hit takes stays white for a beat, then drains, so a big hit reads as
-// big. A long bar is cut into layers: the next layer's colour waits under the fill and ×N counts
-// what is left (a boss's layers end where it goes into RAGE).
-const HP_W = 150 // the player's bar
-const TROUGH = '#2a0a14'
-const LAYER_C = { 1: [GOLD], 2: [GOLD, RED], 3: [GOLD, '#ff8a3d', RED] }
-const SHADE = {
-  [GOLD]: ['#fff3a0', '#c8871a'],
-  '#ff8a3d': ['#ffc08a', '#b85418'],
-  [RED]: ['#ff9aa4', '#a81830'],
-}
-const LAG_HOLD = 0.4
+// A hit always takes its true fraction of one gauge. White is the hit
+// being counted, amber hatching is the part that can still be won back.
+const HP_W = 174
+const STEEL = ['#42658c', '#2a3758', '#17203e', '#070f24']
+const JADE = ['#d5fff2', '#50f2ab', '#21cca3', '#128382']
+const HURT = ['#ffcc94', '#ff7659', '#ec3549', '#a31949']
+const CRIMSON = ['#ffd0ac', '#ff8774', '#ff435a', '#b41d48']
+const BRASS = ['#ffffbb', '#ffda68', '#ffa62e', '#c35923']
+const RALLY = ['#ffe5a1', '#ffbb48', '#ed872d', '#b33c1d']
 // a chunky portrait frame: an ink rim round a cream line, s pixels square on the outside
 function frame(x, y, s) {
   g.rect(x, y, s, s, INK)
   g.box(x + 1, y + 1, s - 2, s - 2, CREAM)
 }
-// the trailing value behind a bar: where the last hit left it for LAG_HOLD seconds, then
-// draining to the live value. Kept on the thing the bar measures (view state only).
-export function lagOf(o, hp, max, now, rate = 0.012) {
-  if (o.hpLag == null || hp >= o.hpLag) {
-    o.hpLag = o.hpLagHp = hp
-    o.hpLagT = undefined
-    return hp
-  }
-  // every new hit restarts the hold
-  if (o.hpLagHp !== hp) {
-    o.hpLagHp = hp
-    o.hpLagBase = o.hpLag
-    o.hpLagT = now
-  }
-  // Draws are not simulation steps. A paused game, hit stop and a 144 Hz
-  // screen must all show the same remaining chunk at this instant.
-  const drain = Math.max(0, now - o.hpLagT - LAG_HOLD)
-  o.hpLag = Math.max(hp, o.hpLagBase - max * rate * 60 * drain)
-  return o.hpLag
+// The bevel sits outside the actual fill. Even when a bar is down to a
+// single pixel the player can still distinguish it from an empty gauge.
+function enamel(x, y, n, h, colors) {
+  if (n <= 0) return
+  const a = Math.floor(h * 0.48)
+  g.rect(x, y, n, h, colors[2])
+  g.rect(x, y, n, a, colors[1])
+  g.rect(x, y, n, 1, colors[0])
+  g.rect(x, y + h - 1, n, 1, colors[3])
 }
-// x, y: the outline's corner; len x h: the fill. cuts: where each layer starts, as fractions of
-// max from the top (one layer: [1, 0]).
-function meter(x, y, len, h, hp, lag, max, now, o = {}) {
-  const cuts = o.cuts || [1, 0]
-  const n = cuts.length - 1
-  const cols = LAYER_C[n] || LAYER_C[3]
-  let li = 0
-  while (li < n - 1 && hp <= cuts[li + 1] * max) li++
-  const lo = cuts[li + 1] * max,
-    hi = cuts[li] * max
-  const fw = hp > 0 ? Math.max(1, Math.round(len * clamp((hp - lo) / (hi - lo), 0, 1))) : 0
-  // a layer just broken leaves its whole width as the white chunk
-  const lw = lag > hi ? len : Math.round(len * clamp((lag - lo) / (hi - lo), 0, 1))
-  const lowBlink = o.low && Math.floor(now * 6) % 2
-  g.rect(x, y, len + 4, h + 4, lowBlink ? RED : INK)
-  g.rect(x + 1, y + 1, len + 2, 1, '#6a5a9a')
-  g.rect(x + 1, y + 1, 1, h + 2, '#6a5a9a')
-  g.rect(x + 1, y + h + 2, len + 2, 1, '#1a1430')
-  g.rect(x + len + 2, y + 1, 1, h + 2, '#1a1430')
-  const fx = x + 2,
-    fy = y + 2
-  // the next layer waits under this one
-  const under = li < n - 1 ? cols[li + 1] : TROUGH
-  g.rect(fx, fy, len, h, under)
-  if (under !== TROUGH) g.rect(fx, fy + h - 1, len, 1, SHADE[under][1])
-  if (lw > fw) {
-    const fresh = now - (o.lagT ?? -9) < 0.12
-    g.rect(fx + fw, fy, lw - fw, h, fresh && Math.floor(now * 30) % 2 ? RED : '#fff6e0')
+function meter(x, y, n, h, hp, lag, max, colors, opts = {}) {
+  const pixels = (v) => (v > 0 ? clamp(Math.round((n * v) / max), 1, n) : 0)
+  const current = pixels(hp),
+    white = pixels(lag)
+  g.rect(x - 2, y - 2, n + 4, h + 4, INK)
+  g.rect(x - 1, y - 1, n + 2, h + 2, opts.alert ? RED : '#7781a3')
+  g.rect(x - 1, y + h, n + 2, 1, opts.alert ? '#790d2e' : '#39425e')
+  enamel(x, y, n, h, STEEL)
+  if (white > current) g.rect(x + current, y, white - current, h, opts.fresh ? '#ffbdac' : CREAM)
+  if (opts.claim > 0) {
+    const recoverable = pixels(hp + opts.claim) - current
+    enamel(x + current, y, recoverable, h, opts.fading ? HURT : RALLY)
+    // The diagonal hatch also reads without colour.
+    for (let j = 4; j < recoverable; j += 5)
+      for (let i = 1; i < h - 1; i++) g.rect(x + current + j - (i >> 1), y + i, 1, 1, '#8c3821')
   }
-  let c = cols[li]
-  if (o.low) c = Math.floor(now * 6) % 2 ? '#ff8a3d' : RED
-  if (fw) {
-    g.rect(fx, fy, fw, h, c)
-    g.rect(fx, fy, fw, 1, SHADE[c][0])
-    if (h > 2) g.rect(fx, fy + h - 1, fw, 1, SHADE[c][1])
+  enamel(x, y, current, h, colors)
+  if (current > 0 && current < n) g.rect(x + current - 1, y, 1, h, colors[0])
+  for (let i = 1; i < opts.marks; i++) {
+    const a = x + Math.round((n * i) / opts.marks)
+    g.rect(a, y + h - (i === 5 ? 4 : 2), 1, i === 5 ? 4 : 2, INK)
+    g.rect(a, y, 1, 1, INK)
   }
-  // the last layer shows no count
-  if (n - li > 1) g.text('×' + (n - li), x + len + 7, y - 2, { f: 's', c: cols[li], ol: INK })
+  for (const t of opts.phases || []) {
+    const a = x + Math.round(n * t)
+    g.rect(a, y - 1, 1, h + 2, INK)
+    g.rect(a - 2, y - 1, 5, 1, INK)
+    g.rect(a - 1, y, 3, 1, CREAM)
+    g.rect(a, y + 1, 1, 1, CREAM)
+  }
 }
-
 // ---------- the enemy slot ----------
 // Under the player block: the face, NAME and bar of whoever you are fighting. A boss or a
 // bounty holds it for the whole fight; otherwise it is the last foe you hit, for a moment.
 // Worked out from w alone, so the HUD and the floating words read the same slot in one frame.
-const SLOT_Y = 31
-const SLOT_H = 28
+const SLOT_Y = 33
+const SLOT_H = 30
 const KIT_Y = SLOT_Y + SLOT_H + 3 // the held item and the cards, under the slot
 // behind the face: a mid tone, so a black crow and a white wolf both keep their outline
 const SLOT_BG = '#4a3d78'
@@ -153,13 +131,20 @@ function slotOf(w) {
   const boss = w.boss
   if (boss && (!boss.dead || boss.t < 1.5) && w.phase !== 'intro') {
     const fuse = boss.rule === 'fuse'
-    // the layers end where it goes into RAGE (sim/boss.js phases)
-    const cuts =
-      boss.def.ai === 'heukbeom' ? [1, fuse ? 0.75 : 0.62, fuse ? 0.4 : 0.3, 0] : [1, fuse ? 0.7 : 0.5, 0]
-    const sig=!!(w.belt && boss.mv?.signature && !boss.mv.punish)
-    return { e: boss, big: true, name: boss.def.en, sub: sig ? PLAYS[boss.type][1] : boss.def.title, subC:sig?GOLD:'#c8c0e0', cuts, rate: 0.005 }
+    // The notches are the actual enrage thresholds (sim/boss.js).
+    const phases = boss.def.ai === 'heukbeom' ? [fuse ? 0.75 : 0.62, fuse ? 0.4 : 0.3] : [fuse ? 0.7 : 0.5]
+    const sig = !!(w.belt && boss.mv?.signature && !boss.mv.punish)
+    return {
+      e: boss,
+      big: true,
+      name: boss.def.en,
+      sub: sig ? PLAYS[boss.type][1] : boss.def.title,
+      subC: sig ? GOLD : '#c8c0e0',
+      phases,
+      rate: 0.005,
+    }
   }
-  // an ELITE room's bounty or the stage's MID BOSS, while it stands (a mid-boss has three layers)
+  // an ELITE room's bounty or the stage's MID BOSS, while it stands
   const foe = w.foe
   if (foe && !foe.dead && foe.st !== 'enter')
     return {
@@ -168,7 +153,7 @@ function slotOf(w) {
       name: foe.bounty.en,
       sub: (foe.mid ? 'MID BOSS  ' : 'BOUNTY  ') + foe.bounty.kr,
       subC: foe.mid ? '#ff8a3d' : GOLD,
-      cuts: foe.mid ? [1, 0.67, 0.34, 0] : [1, 0.5, 0],
+
       rate: 0.007,
     }
   const tg = w.target
@@ -190,16 +175,16 @@ function slotOf(w) {
     sub: tg.elite ? 'ELITE' : '',
     subC: RED,
     nameC: tg.elite || tg.affix?.size ? RED : CREAM,
-    cuts: tg.elite ? [1, 0.5, 0] : [1, 0],
+
     rate: 0.012,
   }
 }
 // the bar is long for a boss or a bounty, shorter when the room's own lines take the middle
-const slotLen = (w, sl) => (!sl.big ? 110 : w.mod || w.room.timer ? 130 : 230)
+const slotLen = (w, sl) => (!sl.big ? 108 : w.mod || w.room.timer ? 126 : 216)
 // the panel reaches past the bar when a long name (two affixes and ELITE) needs it
 const slotRight = (w, sl) =>
   Math.max(
-    31 + slotLen(w, sl) + 4 + (sl.cuts.length > 2 ? 16 : 3),
+    33 + slotLen(w, sl) + 28,
     36 + g.measure(sl.name, 'm') + (sl.sub ? 6 + g.measure(sl.sub, 's') : 0),
     sl.tags ? 34 + sl.tags.reduce((n, a) => n + g.measure(a.name, 's') + 5, 0) : 0
   )
@@ -219,20 +204,43 @@ function drawSlot(w, sl) {
     g.rect(3, SLOT_Y + 2, 24, 24, '#ffffff')
     g.alpha(1)
   }
-  g.text(sl.name, 33, SLOT_Y - 1, { f: 'm', c: sl.nameC || RED, ol: INK })
+  const nameColor = sl.nameC || (e.bounty ? GOLD : '#ff8870')
+  g.text(sl.name, 33, SLOT_Y - 1, { f: 'm', c: nameColor, ol: INK })
   if (sl.sub) g.text(sl.sub, 33 + g.measure(sl.name, 'm') + 6, SLOT_Y + 1, { f: 's', c: sl.subC, ol: INK })
   const hp = Math.max(0, e.hp)
   const lag = lagOf(e, hp, e.max, w.time, sl.rate)
-  meter(31, SLOT_Y + 13, len, 4, hp, lag, e.max, w.time, { cuts: sl.cuts, lagT: e.hpLagT })
-  // poise: a thin gold line under the bar (a bounty's is gone once it is open)
-  if(w.belt && e.st==='stagger') {
-    const remain=1-e.t/openingTime(e)
-    g.rect(31,SLOT_Y+21,len,5,INK)
-    g.rect(32,SLOT_Y+22,Math.floor((len-2)*clamp(remain,0,1)),3,CYAN)
-  } else if (e.poiseMax && !e.open) {
-    const pw = Math.round((len * Math.min(e.poise, e.poiseMax)) / e.poiseMax)
-    if (pw) g.rect(32, SLOT_Y + 21, pw + 2, 3, INK)
-    g.rect(33, SLOT_Y + 22, pw, 1, GOLD)
+
+  const color = sl.big || e.elite ? CRIMSON : BRASS
+  meter(33, SLOT_Y + 12, len, sl.big ? 7 : 6, hp, lag, e.max, color, {
+    phases: sl.phases,
+    fresh: w.time - e.hpLagT < 0.1,
+  })
+  const left = sl.big ? Math.ceil((100 * hp) / e.max) + '%' : String(Math.ceil(hp))
+  g.text(left, 33 + len + 4, SLOT_Y + 10, { f: 's', c: CREAM, ol: INK })
+  // BREAK measures pressure dealt. On the ground it switches to a
+  // shrinking clock. Never imply that a locked boss can take pressure.
+  if (e.poiseMax && !e.dead) {
+    const down = e.st === 'stagger'
+    const locked = !down && (e.poiseLock > w.time || e.open)
+    const n = len - 31
+    const label = down ? 'DOWN' : locked ? 'GUARD' : 'BREAK'
+    const c = down ? CYAN : locked ? '#aaafc9' : GOLD
+    const v = down ? 1 - e.t / openingTime(e) : locked ? 0 : e.poise / e.poiseMax
+    g.text(label, 33, SLOT_Y + 20, { f: 's', c, ol: INK })
+    g.rect(63, SLOT_Y + 22, n + 2, 6, INK)
+    g.rect(64, SLOT_Y + 23, n, 4, '#413350')
+    const a = Math.round(n * clamp(v, 0, 1))
+    if (a > 0) {
+      g.rect(64, SLOT_Y + 23, a, 4, c)
+      g.rect(64, SLOT_Y + 23, a, 1, CREAM)
+    }
+    if (!down) for (let j = 1; j < 5; j++) g.rect(64 + Math.round((n * j) / 5), SLOT_Y + 23, 1, 4, INK)
+    if (down)
+      g.text(Math.max(0, openingTime(e) - e.t).toFixed(1) + 's', 33 + len + 4, SLOT_Y + 20, {
+        f: 's',
+        ol: INK,
+        c,
+      })
   }
   let tx = 33
   for (const a of sl.tags || []) {
@@ -376,45 +384,74 @@ export function drawHud(w, run, o = {}) {
   const p = w.player
   const b = w.b
   // ---- top bar ----
-  g.alpha(0.72)
-  g.rect(0, 0, W, 30, INK)
+
+  g.alpha(0.91)
+  g.rect(0, 0, W, 31, '#070720')
   g.alpha(1)
-  g.rect(0, 30, W, 1, '#2a1c48')
-  // ---- the player block, as the old cabinets laid it out: face, NAME and SCORE, a long thin
-  // life bar, the LIFE stock as =N by the face ----
+  g.rect(0, 31, W, 1, '#393155')
+  for (const x of [211, 282, 424]) g.rect(x, 3, 1, 25, '#363156')
   const ch = CHARACTERS[run.char]
-  frame(1, 0, 30)
-  sluggerHead(run.char, ch, 3, 2, paletteOf(run.char, run.color))
-  g.text(ch.en, 34, 0, { f: 'm', c: GOLD })
-  g.text(pad(run.score, 8), 33 + HP_W + 4, 0, { f: 'm', c: CREAM, align: 'right' })
   const maxHp = b.maxHp
   const hp = Math.max(0, p.hp)
   const low = hp / maxHp < 0.3
-  meter(33, 11, HP_W, 4, hp, lagOf(p, hp, maxHp, w.time), maxHp, w.time, { low, lagT: p.hpLagT })
-  g.text(String(Math.ceil(hp)), 33 + HP_W + 7, 9, { f: 's', c: low ? RED : CREAM })
-  g.text('=' + run.lives, 34, 18, { f: 'm', c: CREAM })
-  // spirit: three stocks
+  const blink = low && Math.floor(w.time * 4) % 2
+  frame(1, 1, 30)
+  sluggerHead(run.char, ch, 3, 3, paletteOf(run.char, run.color))
+  if (blink) g.box(2, 2, 28, 28, RED)
+  g.text(ch.en, 34, 0, { f: 'm', c: GOLD })
+  lifeIcon(run.char, 81, 5)
+  g.text('×' + run.lives, 88, 0, { f: 's', c: CREAM })
+  g.text(pad(run.score, 8), 208, 0, { f: 'm', c: CREAM, align: 'right' })
+  const claim = w.belt && p.claimUntil > w.time && hp > 0 ? Math.min(p.claim, maxHp - hp) : 0
+  const lag = lagOf(p, hp, maxHp, w.time)
+  meter(34, 12, HP_W, 8, hp, lag, maxHp, low ? HURT : JADE, {
+    alert: blink,
+    marks: 10,
+    fresh: w.time - p.hpLagT < 0.1,
+    claim,
+    fading: p.claimUntil - w.time < 1.2 && Math.floor(w.time * 8) % 2,
+  })
+  g.text(hp + '/' + maxHp, 128, 0, { f: 's', align: 'center', c: low ? '#ff9075' : '#8fffdc' })
+  // Three stocks of spirit, a lightning pip for each available dodge
+  // and a separate refill strip for the next pip.
   const sp = p.sp
+  g.text('SP', 34, 21, { f: 's', c: sp >= 100 ? CYAN : '#86b4dc' })
   for (let i = 0; i < 3; i++) {
-    const x = 52 + i * 25
-    const fill = clamp(sp - i * 100, 0, 100) / 100
-    g.rect(x, 21, 23, 6, INK)
-    g.rect(x + 1, 22, 21, 4, '#10303a')
-    g.rect(
-      x + 1,
-      22,
-      Math.round(21 * fill),
-      4,
-      fill >= 1 ? (Math.floor(w.time * 8) % 2 ? CYAN : '#c8ffff') : '#2a8a9a'
+    const x = 48 + i * 25
+    const fill = clamp((sp - i * 100) / 100, 0, 1)
+    g.rect(x - 1, 23, 25, 7, INK)
+    enamel(x, 24, 23, 5, STEEL)
+    const lit = fill === 1
+    enamel(
+      x,
+      24,
+      Math.round(23 * fill),
+      5,
+      lit ? ['#ffffff', '#b0ffff', CYAN, '#138bcd'] : ['#9fc3ff', '#5ea7eb', '#358ad6', '#385194']
     )
-    if (fill > 0) g.rect(x + 1, 22, Math.round(21 * fill), 1, '#c8ffff')
+    if (lit) {
+      const t = Math.floor(w.time * 30 - i * 11) % 48
+      if (t > 0 && t < 22) g.rect(x + t, 24, 2, 5, CREAM)
+    }
   }
-  // dodges
   for (let i = 0; i < b.dodges; i++) {
-    const on = i < p.dodges
-    g.rect(129 + i * 7, 21, 6, 6, INK)
-    g.rect(130 + i * 7, 22, 4, 4, on ? '#7dff9a' : '#1c3a2a')
+    const x = 128 + i * 8
+    const ready = i < p.dodges
+    for (let dy = 0; dy < 7; dy++) {
+      const a = x + (3 - Math.abs(dy - 3))
+      g.rect(a, 23 + dy, 3, 1, ready ? '#d6c4ff' : '#473d70')
+    }
+    if (i === p.dodges) g.rect(x, 29, Math.round((7 * p.dodgeCd) / b.dodgeRefill), 1, '#cba9ff')
   }
+  if (p.shield > 0) {
+    const x = 164
+    for (let dy = 0; dy < 7; dy++) {
+      const a = Math.max(0, dy - 3)
+      g.rect(x + a, 23 + dy, 7 - 2 * a, 1, GOLD)
+      if (dy > 0 && dy < 5) g.rect(x + 1 + a, 23 + dy, 5 - 2 * a, 1, '#8a573b')
+    }
+  }
+  if (claim > 0 && !p.ride) g.text('+' + claim, 207, 21, { f: 's', c: GOLD, align: 'right' })
   // charms: four slots, each a small talisman (font m: the 7px hanja of font s don't read);
   // an empty slot shows a dim dot
   let cx = 214
@@ -440,7 +477,7 @@ export function drawHud(w, run, o = {}) {
   coin(219, 23, 9)
   g.text(String(run.coins), 229, 18, { f: 's', c: GOLD })
   // the high score: the boss and the bounty now sit in the enemy slot, so it always shows
-  if(w.belt)drawRoadMeter(w)
+  if (w.belt) drawRoadMeter(w)
   else {
     g.text('HI', 300, 2, { f: 's', c: GOLD })
     g.text(pad(Math.max(o.hi || 0, run.score), 8), 300, 10, { f: 'm', c: '#c8c0e0' })
@@ -452,7 +489,7 @@ export function drawHud(w, run, o = {}) {
   g.text(clock, W - 4, 12, { f: 'l', c: CREAM, align: 'right' })
   // ---- the enemy slot ----
   const sl = slotOf(w)
-  if (sl && w.phase!=='clear') drawSlot(w, sl)
+  if (sl && w.phase !== 'clear') drawSlot(w, sl)
   // ---- what you are holding, and the baseball cards: under the enemy slot, which keeps its
   // place whether or not anyone is in it, so these never jump ----
   const held = p.held
@@ -475,7 +512,7 @@ export function drawHud(w, run, o = {}) {
     g.text(label, 41, cy + 1, { f: 's', c: '#c8c0e0' })
   }
   // ---- combo ----
-  if (w.phase==='clear') return drawResult(w,o)
+  if (w.phase === 'clear') return drawResult(w, o)
   if (w.combo >= 3) {
     const k = w.comboT / (2.4 + w.b.comboTime)
     const big = w.combo >= 50 ? GOLD : w.combo >= 20 ? '#ff8a3d' : CREAM
@@ -533,60 +570,109 @@ export function drawHud(w, run, o = {}) {
   }
   // ---- room modifier: its name, and what it is counting ----
   if (showMod(w)) drawMod(w)
-  drawResult(w,o)
+  drawResult(w, o)
 }
-function drawRoadMeter(w){
-  const b=w.belt, p=w.player
-  const loot=b.receipt && w.time-b.receipt.t<2.8 ? b.receipt : null
-  const coins=w.time-b.coinAt<1.4
-  const foe=w.boss
-  const warning=b.warning>0 && !foe?.mv && foe?.st!=='stagger'
-  if(foe && !foe.dead && !warning){
-    const move=foe.mv
-    const open=foe.st==='stagger'
-    const tips={punch:'주먹  ·  뒤로',stomp:'발구르기  ·  점프',charge:'돌진  ·  회피',
-      club:'방망이 3연타',tackle:'몸통 박치기',leap:'내려찍기',fire:'불꽃 투구',rope:'포박  ·  옆으로',
-      volley:'귀불  ·  받아치기',blink:'순간 이동',slash:'그림자 베기',fan:'꽃잎  ·  받아치기',
-      curtain:'장막  ·  빈 줄로',pillars:'불기둥',slap:'부채치기',swipe:'강철 손톱',roll:'구르기',
-      pound:'철퇴  ·  점프',eat:'먹이 깨기',scrap:'낙하 주의',claw:'연속 할퀴기',rush:'맹호 돌진',
-      pounce:'덮치기',roar:'포효  ·  점프',summon:'지원군'}
-    const action=open?'다운  ·  잡기 / 강타':move?.punish?'반격 기회':move?.signature ? PLAYS[foe.type][2]:tips[move?.id]
-    const label=action || w.room.name
-    g.text(label,354,2,{f:g.measure(label,'m')>138?'s':'m',c:open||move?.punish?CYAN:action?GOLD:CREAM,align:'center'})
-    const stage=foe.type==='heukbeom'?3:2
-    for(let i=0;i<stage;i++){
-      const len=Math.floor(126/stage)
-      g.rect(291+i*len,21,len-3,4,foe.phase>=i+1 ? (action?RED:GOLD) : '#503852')
+function drawRoadMeter(w) {
+  const b = w.belt,
+    p = w.player
+  const loot = b.receipt && w.time - b.receipt.t < 2.8 ? b.receipt : null
+  const coins = w.time - b.coinAt < 1.4
+  const foe = w.boss
+  const warning = b.warning > 0 && !foe?.mv && foe?.st !== 'stagger'
+  if (foe && !foe.dead && !warning) {
+    const move = foe.mv
+    const open = foe.st === 'stagger'
+    const tips = {
+      punch: '주먹  ·  뒤로',
+      stomp: '발구르기  ·  점프',
+      charge: '돌진  ·  회피',
+      club: '방망이 3연타',
+      tackle: '몸통 박치기',
+      leap: '내려찍기',
+      fire: '불꽃 투구',
+      rope: '포박  ·  옆으로',
+      volley: '귀불  ·  받아치기',
+      blink: '순간 이동',
+      slash: '그림자 베기',
+      fan: '꽃잎  ·  받아치기',
+      curtain: '장막  ·  빈 줄로',
+      pillars: '불기둥',
+      slap: '부채치기',
+      swipe: '강철 손톱',
+      roll: '구르기',
+      pound: '철퇴  ·  점프',
+      eat: '먹이 깨기',
+      scrap: '낙하 주의',
+      claw: '연속 할퀴기',
+      rush: '맹호 돌진',
+      pounce: '덮치기',
+      roar: '포효  ·  점프',
+      summon: '지원군',
+    }
+    const action = open
+      ? '다운  ·  잡기 / 강타'
+      : move?.punish
+        ? '반격 기회'
+        : move?.signature
+          ? PLAYS[foe.type][2]
+          : tips[move?.id]
+    const label = action || w.room.name
+    g.text(label, 354, 2, {
+      f: g.measure(label, 'm') > 138 ? 's' : 'm',
+      c: open || move?.punish ? CYAN : action ? GOLD : CREAM,
+      align: 'center',
+    })
+    const stage = foe.type === 'heukbeom' ? 3 : 2
+    for (let i = 0; i < stage; i++) {
+      const len = Math.floor(126 / stage)
+      g.rect(291 + i * len, 21, len - 3, 4, foe.phase >= i + 1 ? (action ? RED : GOLD) : '#503852')
     }
     return
   }
-  const word=warning?'WARNING  '+w.room.name:loot?loot.text:coins?'엽전  ·  기력 충전':w.room.name
-  const color=warning?(Math.floor(w.time*8)%2?RED:CREAM):loot?loot.color:coins?GOLD:CREAM
-  const font=g.measure(word,'m')<137?'m':'s'
-  g.text(word,354,3,{f:font,c:color,align:'center'})
-  const x=291,y=21,n=126
-  g.rect(x-1,y-1,n+2,6,INK)
-  g.rect(x,y,n,4,'#332449')
-  const f=w.arena?1:w.cam.x/w.blocks.at(-1).at
-  g.rect(x,y,Math.round(n*f),4,CYAN)
-  g.rect(x,y,Math.round(n*f),1,'#c8ffff')
-  for(const r of w.blocks)if(r.leader){
-    const dx=x+Math.round(n*r.at/w.blocks.at(-1).at)
-    g.rect(dx,y-1,2,6,b.index>r.index?CREAM:GOLD)
-  }
-  g.rect(x+n-3,y-1,4,6,RED)
-  g.rect(x+Math.round((n-3)*f),y-1,3,6,CREAM)
-  if(p.ride) {
-    g.rect(162,22,24,4,'#105551')
-    g.rect(162,22,Math.ceil(24*(p.ride.until-w.time)/19),4,'#68ffce')
-    for(let i=0;i<p.ride.uses;i++)g.rect(190+5*i,22,3,4,GOLD)
+  const word = warning
+    ? 'WARNING  ' + w.room.name
+    : loot
+      ? loot.text
+      : coins
+        ? '엽전  ·  체력 회복'
+        : w.room.name
+  const color = warning
+    ? Math.floor(w.time * 8) % 2
+      ? RED
+      : CREAM
+    : loot
+      ? loot.color
+      : coins
+        ? GOLD
+        : CREAM
+  const font = g.measure(word, 'm') < 137 ? 'm' : 's'
+  g.text(word, 354, 3, { f: font, c: color, align: 'center' })
+  const x = 291,
+    y = 21,
+    n = 126
+  g.rect(x - 1, y - 1, n + 2, 6, INK)
+  g.rect(x, y, n, 4, '#332449')
+  const f = w.arena ? 1 : w.cam.x / w.blocks.at(-1).at
+  g.rect(x, y, Math.round(n * f), 4, CYAN)
+  g.rect(x, y, Math.round(n * f), 1, '#c8ffff')
+  for (const r of w.blocks)
+    if (r.leader) {
+      const dx = x + Math.round((n * r.at) / w.blocks.at(-1).at)
+      g.rect(dx, y - 1, 2, 6, b.index > r.index ? CREAM : GOLD)
+    }
+  g.rect(x + n - 3, y - 1, 4, 6, RED)
+  g.rect(x + Math.round((n - 3) * f), y - 1, 3, 6, CREAM)
+  if (p.ride) {
+    g.rect(177, 24, 30, 5, '#105551')
+    g.rect(177, 24, Math.ceil((30 * (p.ride.until - w.time)) / 19), 5, '#68ffce')
+    for (let i = 0; i < p.ride.uses; i++) g.rect(178 + 5 * i, 24, 3, 4, GOLD)
   }
 }
-function drawResult(w,o) {
-  const run=w.run
+function drawResult(w, o) {
+  const run = w.run
   // a banner said mid-fight takes the strip under the top bar; the area's hazard and a FEAT plate
   // stack under it
-  const bn = liveBanner(w,o.paused)
+  const bn = liveBanner(w, o.paused)
   const strip = bn && !BIG_BANNERS.has(bn.text)
   if (w.phase !== 'clear') {
     drawGim(gimPlate(w, o.paused))
@@ -598,7 +684,7 @@ function drawResult(w,o) {
   // bar, so it never crosses a fighter, a lane telegraph or the words over them. Floating words
   // keep off either (view/world.js noGo); a paused fight shows neither.
   if (bn) {
-    const k = Math.max(0,1 - bn.t / bn.life - clearDelay(w)/bn.life)
+    const k = Math.max(0, 1 - bn.t / bn.life - clearDelay(w) / bn.life)
     const inT = Math.min(1, k * 8)
     const dx = slideX(k)
     if (strip) {
@@ -635,11 +721,12 @@ const centreTop = (w) =>
 // (view/world.js noGo, drawn first) read the same boxes in the same frame.
 // Let the last swing read before showing the grade. Keep the result above
 // the batter, or move it to the opposite half if she is airborne.
-const clearDelay = w => w.phase==='clear' && BIG_BANNERS.has(w.banner?.text) ? (w.room.kind==='boss' ? 0.38 : 0.52) : 0
-const liveBanner = (w,paused) => !paused && !(w.phaseT<clearDelay(w)) && w.banner
-const clearY = w => w.phase==='clear' ? 42 : 96
+const clearDelay = (w) =>
+  w.phase === 'clear' && BIG_BANNERS.has(w.banner?.text) ? (w.room.kind === 'boss' ? 0.38 : 0.52) : 0
+const liveBanner = (w, paused) => !paused && !(w.phaseT < clearDelay(w)) && w.banner
+const clearY = (w) => (w.phase === 'clear' ? 42 : 96)
 export function bannerPlate(w, paused = false) {
-  const bn = liveBanner(w,paused)
+  const bn = liveBanner(w, paused)
   if (!bn) return null
   if (BIG_BANNERS.has(bn.text)) {
     const y = clearY(w)

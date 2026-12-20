@@ -71,7 +71,8 @@ export function drawPanel(game, p, frame, len, typed, live = false) {
   }
   if (live)
     g.text(
-      game.touchMode ? 'TAP SKIP'
+      game.touchMode
+        ? 'TAP SKIP'
         : live === 'page'
           ? btn(game, 'ok') + ' NEXT   ' + btn(game, 'back') + ' SKIP'
           : btn(game, 'ok') + ' SKIP',

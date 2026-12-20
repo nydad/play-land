@@ -1,7 +1,9 @@
 // Regular enemies: shared states plus one small brain per type.
 import { clamp, approach, VW, bodyW, bodyH } from '../core/util.js'
 import { ENEMIES, STAGE_SCALE, AFFIXES } from '../data/enemies.js'
-import {crewBrain, crewStart, crewAct} from './crew.js'
+import { crewBrain, crewStart, crewAct } from './crew.js'
+import { bumper } from './devices.js'
+import { STREET_DAMAGE } from './damage.js'
 import { GRAV } from './world.js'
 import { updateBoss, bossInit } from './boss.js'
 import { makeBounty, bountyStep } from './bounty.js'
@@ -35,7 +37,10 @@ export function spawnEnemy(w, type, x, y, q = {}) {
     hp,
     max: hp,
     speed: def.speed * sc.speed * (affix.has('swift') ? 1.35 : 1),
-    dmgMul: sc.dmg * (q.elite ? 1.2 : 1) * (w.run.casual ? 0.6 : 1),
+    dmgMul:
+      (w.belt && !def.boss ? STREET_DAMAGE[w.stage] : sc.dmg) *
+      (q.elite ? 1.2 : 1) *
+      (w.run.casual ? 0.6 : 1),
     tellMul: sc.tell * (affix.has('swift') ? 0.85 : 1) * (gate >= 4 ? 0.87 : 1),
     cd: 0.5 + w.rng.next() * 1.1,
     elite: !!q.elite,
@@ -107,7 +112,16 @@ function bigStep(w, e, x0) {
   const [lo, hi] = bigBounds(w, e)
   e.x = clamp(e.x, lo, hi)
   const p = P(w)
-  if (e.dead || e.hidden || e.st === 'slammed' || (e.st==='stagger' && e.t>0.12) || p.st === 'dead' || p.st === 'grab' || e.st === 'grabbed') return
+  if (
+    e.dead ||
+    e.hidden ||
+    e.st === 'slammed' ||
+    (e.st === 'stagger' && e.t > 0.12) ||
+    p.st === 'dead' ||
+    p.st === 'grab' ||
+    e.st === 'grabbed'
+  )
+    return
   if (e.mv?.rush || e.sig?.rush || (e.z || 0) > 20 || p.z > 20) return
   const min = bodyW(e) + 9
   const dx = e.x - p.x
@@ -225,6 +239,7 @@ export function updateEnemy(w, e, dt) {
       e.vx = approach(e.vx, 0, 300 * dt)
       e.vy = 0
       e.frame = e.def.sprite[2]
+      if (e.kind === 'talons') e.z = approach(e.z, 48, dt * 110)
       // SHADE FOX: smoke keeps rising off her for the whole wind-up of the blink
       if (e.kind === 'blink' && Math.floor(e.t * 60) % 4 === 0) {
         const n = Math.floor(e.t * 15) % 3
@@ -254,7 +269,8 @@ export function updateEnemy(w, e, dt) {
       if (e.t >= e.rec) {
         e.st = 'move'
         e.t = 0
-        e.cd = (w.belt ? 0.37+w.rng.next()*0.65 : 0.6 + w.rng.next() * 0.9) * (e.affix.has('swift') ? 0.7 : 1)
+        e.cd =
+          (w.belt ? 0.37 + w.rng.next() * 0.65 : 0.6 + w.rng.next() * 0.9) * (e.affix.has('swift') ? 0.7 : 1)
         w.releaseToken(e)
       }
       break
@@ -280,7 +296,7 @@ export function updateEnemy(w, e, dt) {
       }
       break
     case 'getup':
-      e.frame = e.def.hit[1]
+      e.frame = e.def.rise || e.def.hit[1]
       e.vx = 0
       if (e.t > 0.28) {
         e.st = 'move'
@@ -292,7 +308,7 @@ export function updateEnemy(w, e, dt) {
       break
     case 'grabbed':
       // Held doubled over, or laid out flat in a giant swing.
-      if (e.def.fall) e.frame = e.def.fall[e.z>0 ? 1 : 3]
+      if (e.def.fall) e.frame = e.def.fall[e.z > 0 ? 1 : 3]
       else if (e.def.hit) e.frame = e.swung ? e.def.hit[2] : e.def.hit[1]
       e.vx = 0
       e.vy = 0
@@ -313,6 +329,7 @@ function move(w, e, dt) {
       // wall splat / grand slam bounce
       const right = e.x > wr
       e.x = right ? wr : wl
+      if (w.device) bumper(w, e, right)
       if (w.b.has.has('ball') && !e.fly.bounced) {
         e.fly.bounced = true
         e.vx = -e.vx * 0.85
@@ -372,7 +389,12 @@ function walkFrame(e, dt) {
   // the feet follow the ground covered, one beat per 12 units, so nobody skates
   e.walk += (Math.hypot(e.vx, e.vy) * dt) / 12
   const beat = Math.floor(e.walk) % 4
-  const push = e.type==='rider'?e.def.sprite[1]: e.def.hit?.[0] != null && e.def.ai !== 'caster' ? e.def.hit[0] : e.def.sprite[1]
+  const push =
+    e.type === 'rider'
+      ? e.def.sprite[1]
+      : e.def.hit?.[0] != null && e.def.ai !== 'caster'
+        ? e.def.hit[0]
+        : e.def.sprite[1]
   e.frame = beat === 0 ? e.def.sprite[1] : beat === 2 ? push : e.def.sprite[0]
   e.bob = beat % 2 ? 1 : 0
 }
@@ -628,7 +650,8 @@ function startTell(w, e, kind, tell) {
   if (!e.def.boss && !e.bounty) {
     let n = 0
     for (const o of w.enemies) if (o !== e && !o.dead && !o.ally && (o.st === 'tell' || o.st === 'act')) n++
-    if (n >= SWINGS) {
+    if (n >= SWINGS + (w.belt && w.run.gate >= 8 ? 1 : 0)) {
+      w.releaseToken(e)
       e.cd = Math.max(e.cd, 0.2)
       return
     }
@@ -726,7 +749,7 @@ function brain(w, e, dt) {
     e.t = 0
     w.addFx({ type: 'puff', x: e.x, y: e.y, z: 30, life: 0.3, color: '#8fe8ff' })
   }
-  if(e.def.crew)return crewBrain(w,e,dt,playerDown,seek,startTell)
+  if (e.def.crew) return crewBrain(w, e, dt, playerDown, seek, startTell)
   if (ai === 'caster' || ai === 'fan') {
     const sh = e.def.shot
     // shooters keep their distance inside half a screen, so they stay in shot
@@ -1008,10 +1031,11 @@ function raidBrain(w, e) {
 function actStart(w, e) {
   const p = P(w)
   const k = e.kind
-  if(e.def.crew && crewStart(w,e))return
+  if (e.def.crew && crewStart(w, e)) return
   if (k === 'shot' && e.def.shot.kind === 'lob') {
     lob(w, e, p)
-    if(e.type==='dokbi')lob(w,e,{x:p.x+(e.x>p.x?-52:52),y:p.y+(p.y>223?-17:17)},1.17)
+    if (e.type === 'dokbi')
+      lob(w, e, { x: p.x + (e.x > p.x ? -52 : 52), y: p.y + (p.y > 223 ? -17 : 17) }, 1.17)
     e.act = 0.15
   } else if (k === 'shot') {
     const sh = e.def.shot
@@ -1147,7 +1171,7 @@ function actStep(w, e, dt) {
   const p = P(w)
   const k = e.kind
   e.frame = e.def.sprite[3]
-  if(e.def.crew && crewAct(w,e))return true
+  if (e.def.crew && crewAct(w, e)) return true
   if (k === 'shot' || k === 'sweep' || k === 'howl') {
     // the whirl's ring does the hitting (shots.js slam); a howl hits nobody
     if (e.t >= e.act) toRec(w, e, k === 'sweep' ? 0.9 : 0.45)

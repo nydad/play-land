@@ -6,14 +6,22 @@
 // slot cuts the bosses from their sprites the same way.
 export const PORTRAIT_S = 24
 export const PORTRAITS = {
-  'vanguard:0': [55,17],
-  'vanguard:4': [58,11],
-  'vanguard:8': [49,10],
-  'vanguard:12': [51,15],
-  'legion:0': [52,10],
-  'legion:4': [68,13],
-  'legion:8': [52,11],
-  'legion:12': [45,39],
+  'locals:0': [33, 15],
+  'locals:4': [56, 8],
+  'locals:8': [44, 5],
+  'locals:12': [46, 20],
+  'nightwatch:0': [50, 20],
+  'nightwatch:4': [50, 12],
+  'nightwatch:8': [42, 9],
+  'nightwatch:12': [67, 20],
+  'vanguard:0': [55, 17],
+  'vanguard:4': [58, 11],
+  'vanguard:8': [49, 10],
+  'vanguard:12': [51, 15],
+  'legion:0': [52, 10],
+  'legion:4': [68, 13],
+  'legion:8': [52, 11],
+  'legion:12': [45, 39],
   'foes:0': [34, 4], // MASK: the horned mask inside the hood
   'foes:4': [34, 11], // REAPER: the brim and the blue face under it
   'foes:8': [58, 13], // CHAIN: the tiger mask, the topknot's root

@@ -446,33 +446,100 @@ Object.assign(ENEMIES, {
 // Street specialists. These have their own wind-up, attack and reaction rows;
 // ordinary attacks share the timing and hit rules with the rest of the cast.
 function specialist(file, row, name, en, ai, hp, speed, w, h, pts, extra) {
-  return {name,en,ai,hp,speed,w,h,pts,sprite:sheet(file,row),hit:sheet(file+'_hit',row),crew:true,...extra}
+  return {
+    name,
+    en,
+    ai,
+    hp,
+    speed,
+    w,
+    h,
+    pts,
+    sprite: sheet(file, row),
+    hit: sheet(file + '_hit', row),
+    crew: true,
+    ...extra,
+  }
 }
-Object.assign(ENEMIES,{
-  chang:specialist('vanguard',0,'청창귀','PIKE','pike',62,54,11,63,210,{
-    atk:{range:72,depth:8,tell:0.53,active:0.16,rec:0.67,dmg:11,kb:140},
+// These street gangs have a fourth reaction for getting back up.
+function local(row, name, en, ai, hp, speed, w, h, pts, atk) {
+  const unit = specialist('locals', row, name, en, ai, hp, speed, w, h, pts, { atk })
+  const [hurt, air, down, rise] = unit.hit
+  unit.hit = [unit.sprite[1], hurt, air, down]
+  unit.rise = rise
+  return unit
+}
+Object.assign(ENEMIES, {
+  tokenimp: local(0, '전격깨비', 'HIGH VOLT', 'boxer', 41, 63, 11, 51, 165, {
+    range: 95,
+    depth: 9,
+    tell: 0.68,
+    rec: 0.76,
+    dmg: 9,
+    kb: 150,
   }),
-  gungsu:specialist('vanguard',1,'저승 궁수','ARCHER','archer',44,57,9,63,240,{
-    shot:{kind:'arrow',tell:0.78,speed:255,dmg:9,near:125,far:235},
+  porter: local(1, '망자 짐꾼', 'PORTER', 'porter', 53, 51, 12, 62, 180, {
+    range: 37,
+    depth: 13,
+    tell: 0.76,
+    rec: 0.88,
+    dmg: 11,
+    kb: 128,
   }),
-  soribuk:specialist('vanguard',2,'붉은 북귀','WAR DRUM','drummer',110,43,15,70,360,{
-    heavy:true,atk:{range:64,depth:22,tell:0.94,active:0.12,rec:0.9,dmg:11,kb:180}
+  gaeguri: local(2, '강변 청개구리', 'RIVER KICK', 'leaper', 36, 74, 11, 46, 185, {
+    range: 118,
+    depth: 10,
+    tell: 0.64,
+    rec: 0.7,
+    dmg: 8,
+    kb: 138,
   }),
-  dokbi:specialist('vanguard',3,'폭죽깨비','ROCKET','rocketeer',40,75,10,48,220,{
-    carry:'cracker',shot:{kind:'lob',tell:0.68,dmg:12,near:105,far:205}
+  geomgwi: local(3, '산성 검귀', 'SENTRY', 'sentry', 48, 62, 10, 65, 210, {
+    range: 58,
+    depth: 9,
+    tell: 0.64,
+    rec: 0.78,
+    dmg: 9,
+    kb: 87,
   }),
-  rider:specialist('legion',0,'해태 기병','RIDER','cavalry',98,88,20,65,400,{
-    heavy:true,atk:{range:42,depth:12,tell:0.73,active:0.16,rec:0.83,dmg:14,kb:186,down:true},
-    lunge:{dist:270,speed:355,dmg:14,kb:196,tell:0.73,down:true,lane:true,bowl:true}
+  goldbag: specialist('nightwatch', 0, '외눈깨비', 'COIN RUNNER', 'courier', 44, 95, 10, 51, 1100, {}),
+  mulgwi: specialist('nightwatch', 1, '물귀신', 'UNDERTOW', 'diver', 70, 74, 13, 59, 360, {
+    atk: { range: 29, depth: 12, tell: 0.62, rec: 0.85, dmg: 13, kb: 145 },
   }),
-  ssanggeom:specialist('legion',1,'쌍검 나찰','TWIN BLADE','duelist',76,80,11,66,310,{
-    atk:{range:51,depth:11,tell:0.46,active:0.15,rec:0.65,dmg:8,kb:70},
+  noejo: specialist('nightwatch', 2, '뇌조', 'THUNDERBIRD', 'swoop', 50, 92, 10, 54, 330, {
+    atk: { range: 175, depth: 12, tell: 0.75, rec: 0.82, dmg: 12, kb: 140 },
   }),
-  mudang:specialist('legion',2,'청등 무당','SHAMAN','shaman',65,53,11,70,380,{
-    shot:{kind:'ghostfire',tell:0.7,speed:139,dmg:9,near:100,far:215,spread:2},
+  udu: specialist('nightwatch', 3, '우두역사', 'OX WRESTLER', 'grappler', 134, 55, 17, 74, 520, {
+    heavy: true,
+    atk: { range: 44, depth: 13, tell: 0.72, rec: 1.07, dmg: 7, kb: 195 },
   }),
-  geomi:specialist('legion',3,'해골 거미','WEAVER','spider',46,97,13,35,235,{
-    atk:{range:32,depth:12,tell:0.52,active:0.25,rec:0.65,dmg:8,kb:100},
-    shot:{kind:'web',tell:0.67,speed:163,dmg:5,near:100,far:185}
+  chang: specialist('vanguard', 0, '청창귀', 'PIKE', 'pike', 62, 54, 11, 63, 210, {
+    atk: { range: 72, depth: 8, tell: 0.53, active: 0.16, rec: 0.67, dmg: 11, kb: 140 },
+  }),
+  gungsu: specialist('vanguard', 1, '저승 궁수', 'ARCHER', 'archer', 44, 57, 9, 63, 240, {
+    shot: { kind: 'arrow', tell: 0.78, speed: 255, dmg: 9, near: 125, far: 235 },
+  }),
+  soribuk: specialist('vanguard', 2, '붉은 북귀', 'WAR DRUM', 'drummer', 110, 43, 15, 70, 360, {
+    heavy: true,
+    atk: { range: 64, depth: 22, tell: 0.94, active: 0.12, rec: 0.9, dmg: 11, kb: 180 },
+  }),
+  dokbi: specialist('vanguard', 3, '폭죽깨비', 'ROCKET', 'rocketeer', 40, 75, 10, 48, 220, {
+    carry: 'cracker',
+    shot: { kind: 'lob', tell: 0.68, dmg: 12, near: 105, far: 205 },
+  }),
+  rider: specialist('legion', 0, '해태 기병', 'RIDER', 'cavalry', 98, 88, 20, 65, 400, {
+    heavy: true,
+    atk: { range: 42, depth: 12, tell: 0.73, active: 0.16, rec: 0.83, dmg: 14, kb: 186, down: true },
+    lunge: { dist: 270, speed: 355, dmg: 14, kb: 196, tell: 0.73, down: true, lane: true, bowl: true },
+  }),
+  ssanggeom: specialist('legion', 1, '쌍검 나찰', 'TWIN BLADE', 'duelist', 76, 80, 11, 66, 310, {
+    atk: { range: 51, depth: 11, tell: 0.46, active: 0.15, rec: 0.65, dmg: 8, kb: 70 },
+  }),
+  mudang: specialist('legion', 2, '청등 무당', 'SHAMAN', 'shaman', 65, 53, 11, 70, 380, {
+    shot: { kind: 'ghostfire', tell: 0.7, speed: 139, dmg: 9, near: 100, far: 215, spread: 2 },
+  }),
+  geomi: specialist('legion', 3, '해골 거미', 'WEAVER', 'spider', 46, 97, 13, 35, 235, {
+    atk: { range: 32, depth: 12, tell: 0.52, active: 0.25, rec: 0.65, dmg: 8, kb: 100 },
+    shot: { kind: 'web', tell: 0.67, speed: 163, dmg: 5, near: 100, far: 185 },
   }),
 })

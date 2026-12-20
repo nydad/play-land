@@ -89,9 +89,12 @@ try {
       await ok()
       await wait(() => window.__game.scene.f > 40)
       await ok()
-      await scene('MapScene')
-      await ok(46, 106)
       await scene('Fight')
+      assert.equal(
+        await page.evaluate(() => window.__game.scene.node.kind),
+        'street',
+        label + ' did not enter the road directly'
+      )
       const seed = await page.evaluate(() => window.__game.scene.run.seed)
       await wait(() => window.__game.scene.w.phase === 'fight')
       if (touch) await page.locator('#pad .b-b').tap()
@@ -125,11 +128,26 @@ try {
         await page.keyboard.down('z')
         await wait(() => window.__game.scene.w.player.chargeLvl === 2)
         await page.keyboard.up('z')
-        await wait(() => window.__game.scene.w.phase === 'go')
-        assert.equal(await page.evaluate(() => window.__game.scene.w.stats.kills), 3)
+        await wait(() => window.__game.scene.w.wave >= 1)
+        const first = await page.evaluate(() => {
+          const { w } = window.__game.scene
+          return [w.stats.kills, w.phase, !!w.trans, w.cam.x, w.belt.index, w.frames]
+        })
+        assert.ok(first[0] >= 2, 'opening hit should scatter the first pack')
+        assert.equal(first[1], 'fight')
+        assert.equal(first[2], false)
         await page.keyboard.down('ArrowRight')
-        await wait(() => window.__game.scene.w.area === 1 && !window.__game.scene.w.trans)
+        await page.waitForFunction((x) => window.__game.scene.w.cam.x > x + 30, first[3])
         await page.keyboard.up('ArrowRight')
+        const next = await page.evaluate(() => {
+          const { w } = window.__game.scene
+          return [w.belt.index, w.frames, w.trans, w.room.name, w.queue.length + w.enemies.length]
+        })
+        assert.equal(next[0], first[4])
+        assert.ok(
+          next[1] > first[5] && next[4] >= 3 && !next[2],
+          'second squad must overlap first on the same street'
+        )
         assert.ok(urls.size > 20)
       }
       if (!touch) {

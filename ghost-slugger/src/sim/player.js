@@ -1,4 +1,5 @@
 // The slugger. Frame counts are at 60 fps; attack speed scales them.
+import { batDevice } from './devices.js'
 import { startFall } from './knockdown.js'
 import { clamp, approach, bodyW, VW } from '../core/util.js'
 import { blankFrame } from '../core/input.js'
@@ -362,6 +363,10 @@ export function updatePlayer(w, p, dt) {
   p.inv = Math.max(0, p.inv - dt)
   p.guardianCd = Math.max(0, p.guardianCd - dt)
   p.ironCd = Math.max(0, p.ironCd - dt)
+  if (p.ironUntil && w.time >= p.ironUntil) {
+    p.shield = 0
+    p.ironUntil = 0
+  }
   if (p.poiseT > 0) {
     p.poiseT -= dt
     if (p.poiseT <= 0) p.poise = 0
@@ -373,8 +378,8 @@ export function updatePlayer(w, p, dt) {
       p.dodges++
     }
   }
-  if (p.st==='dodge'||p.st==='jump') p.webUntil=0
-  const footing=p.webUntil>w.time?0.52:p.ride?1.46:1
+  if (p.st === 'dodge' || p.st === 'jump') p.webUntil = 0
+  const footing = p.webUntil > w.time ? 0.52 : p.ride ? 1.46 : 1
   const spd = SPEED * b.speed * footing
   const as = b.atkSpeed
   switch (p.st) {
@@ -384,7 +389,10 @@ export function updatePlayer(w, p, dt) {
         p.frame = 15
         break
       }
-      p.running = (!!p.ride && !!inp.x) || (!!p.runReq && inp.x === p.runReq) || (w.phase === 'go' && w.phaseT > 0.2 && inp.x > 0)
+      p.running =
+        (!!p.ride && !!inp.x) ||
+        (!!p.runReq && inp.x === p.runReq) ||
+        (w.phase === 'go' && w.phaseT > 0.2 && inp.x > 0)
       if (act(w, p)) break
       p.vx = inp.x * spd * (p.running ? RUN : 1)
       // Steering into or out of the foreground stays responsive during a run.
@@ -427,6 +435,12 @@ export function updatePlayer(w, p, dt) {
       }
       if (f < a.start + a.active) p.vx = p.dir * a.lunge * (1 - f / (a.start + a.active))
       else p.vx = approach(p.vx, 0, 600 * dt)
+      // Keep walking into the next target during a normal string. Releasing
+      // the direction plants the feet, holding back never reverses a swing.
+      if (w.belt && a.kind === 'bat' && !a.rehit && !a.hop && inp.x === p.dir && !a.otg) {
+        const close = p.hitSet.size > 0
+        p.vx = p.dir * Math.max(p.vx * p.dir, (f < a.start ? 58 : close ? 16 : 35) * footing)
+      }
       // the flying knee leaves the floor on an arc and lands as the active frames end
       if (a.hop) p.z = f < a.start + a.active ? Math.sin((f / (a.start + a.active)) * Math.PI) * a.hop : 0
       if (a.knee && f < a.start + a.active && Math.floor(p.t * 60) % 3 === 0)
@@ -759,6 +773,41 @@ export function updatePlayer(w, p, dt) {
         p.poise = 0
       }
       break
+    case 'clinch': {
+      // The ox throws over its shoulder. Jump before it turns, or have a
+      // flying bat or a ghost break the hold. All exits release the player.
+      const e = p.captor
+      p.vx = p.vy = 0
+      p.inv = Math.max(p.inv, 0.06)
+      p.frame = 13
+      if (!e || e.dead || e.st !== 'act' || e.kind !== 'clinch' || e.gone || p.t > 0.7) {
+        p.captor = null
+        p.st = 'idle'
+        p.z = 0
+        p.inv = 0.4
+        break
+      }
+      if (p.t < 0.34 && wants(w, p, 'b', 0.12)) {
+        p.captor = null
+        p.inv = 0.4
+        startJump(w, p)
+        break
+      }
+      const k = clamp(p.t / 0.46, 0, 1)
+      p.x = e.x + e.dir * 24 * Math.cos(k * Math.PI)
+      p.y = e.y
+      p.z = 48 * Math.sin(k * Math.PI)
+      if (k === 1) {
+        p.captor = null
+        p.z = 0
+        p.inv = 0
+        p.st = 'idle'
+        w.sfx('stomp')
+        w.hurt(Math.round(8 * e.dmgMul), e, { dir: -e.dir, kb: 245, down: true })
+        e.dir = -e.dir
+      }
+      break
+    }
     case 'grab':
       updateGrab(w, p, dt)
       break
@@ -1096,6 +1145,7 @@ function strike(w, p, a) {
     }
   }
   batItems(w, p, x0, x1, a)
+  if (w.device) batDevice(w, p, x0, x1, a)
   for (const k of w.props) {
     if (k.gone) continue
     if (!k.fly && k.x > x0 - 8 && k.x < x1 + 8 && Math.abs(k.y - p.y) < a.depth + 4) w.batProp(k, p.dir, a)
@@ -1473,8 +1523,8 @@ function updateBossSlam(w, p, dt) {
     w.sfx('stomp')
     w.sfx('heavy')
     if (!e.dead && e.st === 'grabbed') {
-      bossFree(w,e)
-      e.st='slammed'
+      bossFree(w, e)
+      e.st = 'slammed'
       startFall(e, dir, true)
     }
     return

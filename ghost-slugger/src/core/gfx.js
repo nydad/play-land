@@ -7,7 +7,7 @@ import { dye, dyeArea } from '../data/palettes.js'
 export let ctx = null
 export let canvas = null
 export const img = {}
-const tinted = {} // `${atlas}|${color}` -> canvas
+const tinted = new Map() // recently used frame and colour -> canvas
 const fontTint = {}
 
 // World camera. While one is set, every call below takes world units and draws at ZOOM
@@ -51,17 +51,24 @@ const offscreen = (w, h) => {
   x.imageSmoothingEnabled = false
   return [c, x]
 }
-// A copy of an image where every solid pixel is one colour (hit flash, outlines, tints).
-function silhouette(name, color) {
-  const k = name + '|' + color
-  if (tinted[k]) return tinted[k]
-  const src = img[name]
-  const [c, x] = offscreen(src.width, src.height)
-  x.drawImage(src, 0, 0)
-  x.globalCompositeOperation = 'source-in'
-  x.fillStyle = color
-  x.fillRect(0, 0, c.width, c.height)
-  return (tinted[k] = c)
+// An atlas is more than 16 MiB decoded. Cache only visible silhouettes,
+// never a full copy per flash, treasure colour or enemy outline.
+function silhouette(key, color) {
+  const k = key + '|' + color
+  let c = tinted.get(k)
+  if (c) tinted.delete(k)
+  else {
+    const [sx, sy, w, h] = frames[key]
+    const [frame, x] = offscreen(w, h)
+    x.drawImage(img.sprites, sx, sy, w, h, 0, 0, w, h)
+    x.globalCompositeOperation = 'source-in'
+    x.fillStyle = color
+    x.fillRect(0, 0, w, h)
+    c = frame
+    if (tinted.size >= 192) tinted.delete(tinted.keys().next().value)
+  }
+  tinted.set(k, c)
+  return c
 }
 
 export function has(key) {
@@ -105,14 +112,14 @@ export function spr(key, x, y, o = {}) {
   if (!f) return
   const [sx, sy, w, h, px, py, dens = 1] = f
   const sc = (o.scale || 1) * (cam ? ZOOM / dens : 1)
-  const src = o.sil ? silhouette('sprites', o.sil) : img.sprites
+  const src = o.sil ? silhouette(key, o.sil) : img.sprites
   if (!src || !place(x, y, o, w, h, sc)) return
   const a0 = ctx.globalAlpha
   if (o.alpha != null) ctx.globalAlpha = o.alpha
-  ctx.drawImage(src, sx, sy, w, h, -px, -py, w, h)
+  ctx.drawImage(src, o.sil ? 0 : sx, o.sil ? 0 : sy, w, h, -px, -py, w, h)
   if (o.flash) {
     ctx.globalAlpha = (o.alpha ?? 1) * o.flash
-    ctx.drawImage(silhouette('sprites', o.flashColor || '#ffffff'), sx, sy, w, h, -px, -py, w, h)
+    ctx.drawImage(silhouette(key, o.flashColor || '#ffffff'), 0, 0, w, h, -px, -py, w, h)
   }
   ctx.globalAlpha = a0
   unplace()
@@ -185,10 +192,10 @@ export function sprKeyline(key, x, y, rim, ink, o = {}) {
       [KEYLINE, ink],
       [RIM, rim],
     ]) {
-      const sil = silhouette('sprites', color)
+      const sil = silhouette(key, color)
       for (const [dx, dy] of list) {
         cx.setTransform(fx, 0, 0, fy, dx - l, dy - t)
-        cx.drawImage(sil, sx, sy, w, h, -px, -py, w, h)
+        cx.drawImage(sil, 0, 0, w, h, -px, -py, w, h)
       }
     }
     e = { c, l, t }
@@ -758,7 +765,7 @@ export function sprHue(key, x, y, deg, o = {}) {
   ctx.drawImage(huedFrame(key, deg), 0, 0, w, h, -px, -py, w, h)
   if (o.flash) {
     ctx.globalAlpha = (o.alpha ?? 1) * o.flash
-    ctx.drawImage(silhouette('sprites', o.flashColor || '#ffffff'), sx, sy, w, h, -px, -py, w, h)
+    ctx.drawImage(silhouette(key, o.flashColor || '#ffffff'), 0, 0, w, h, -px, -py, w, h)
   }
   ctx.globalAlpha = a0
   unplace()
@@ -773,14 +780,14 @@ function outlineFrame(key, color) {
   if (outlined[k]) return outlined[k]
   const [sx, sy, w, h] = frames[key]
   const [c, x] = offscreen(w + 2, h + 2)
-  const sil = silhouette('sprites', color)
+  const sil = silhouette(key, color)
   for (const [dx, dy] of [
     [0, 1],
     [2, 1],
     [1, 0],
     [1, 2],
   ])
-    x.drawImage(sil, sx, sy, w, h, dx, dy, w, h)
+    x.drawImage(sil, 0, 0, w, h, dx, dy, w, h)
   x.globalCompositeOperation = 'destination-out'
   x.drawImage(img.sprites, sx, sy, w, h, 1, 1, w, h)
   return (outlined[k] = c)

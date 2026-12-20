@@ -1,10 +1,12 @@
 // A completed room can still contain broken frames. Check each simulated tick,
 // before life/continue handling can mask an invalid state. Prefer ELITE routes.
 // Usage: node tests/physics.mjs [gate=all] [firstSeed=101] [count=10]
+import { playStreet } from './lib/street.mjs'
 import { playRun, DOJO_MAX } from './lib/sim.mjs'
 import { setProfile } from '../src/data/feats.js'
 import assert from 'node:assert/strict'
 
+const legacy = process.argv.includes('--legacy')
 const gates = process.argv[2] && process.argv[2] !== 'all' ? [Number(process.argv[2])] : [0, 5, 10]
 const first = Number(process.argv[3] ?? 101)
 const count = Number(process.argv[4] ?? 10)
@@ -30,7 +32,7 @@ for (const gate of gates) {
             z: w.player.z,
           })
       }
-      const result = playRun({
+      const result = (legacy ? playRun : playStreet)({
         char,
         seed,
         gate,
@@ -47,19 +49,30 @@ for (const gate of gates) {
           if ((p.st === 'walk' || p.st === 'idle') && p.z !== 0) fail('feet off the floor', w)
           if (w.phase === 'fight' && (p.y < w.floor[0] - 0.01 || p.y > w.floor[1] + 0.01))
             fail('outside playable floor', w)
+          if (w.belt) {
+            if (p.x < w.left - 0.01 || p.x > w.right + 0.01) fail('outside camera', w)
+            if (w.cam.x > w.belt.gate + 0.01 || w.cam.x < 0) fail('invalid scroll', w)
+            if (w.tokens.melee < 0 || w.tokens.ranged < 0) fail('negative token count', w)
+            if (w.trans) fail('scene cut', w)
+            for (const a of [...w.shots, ...w.items, ...w.pickups, ...w.props, ...w.mounts])
+              if (!Number.isFinite(a.x + a.y)) fail('invalid field object', w)
+          }
           for (const e of w.enemies) {
             if (!Number.isFinite(e.x + e.y + e.hp + e.z)) fail('invalid enemy value', w)
+            if (w.belt && e.st === 'move' && e.z > 0.01 && e.def.ai !== 'swoop')
+              fail('floating walker ' + e.type, w)
             if (e.hp <= 0 && !e.dead && !e.gone && !e.ally) fail('active enemy at zero HP', w)
           }
         },
       })
-      rooms += result.log.length
-      const unfinished = result.log.filter((f) => !f.cleared)
-      if (
-        errors.size ||
-        unfinished.length ||
-        result.log.filter((f) => f.cleared && f.kind === 'boss').length !== 6
-      ) {
+      rooms += (legacy ? result.log : result.legs).length
+      const unfinished = legacy
+        ? result.log.filter((f) => !f.cleared)
+        : result.districts.filter((f) => f.timeout)
+      const bosses = legacy
+        ? result.log.filter((f) => f.cleared && f.kind === 'boss').length
+        : result.districts.length
+      if (errors.size || unfinished.length || bosses !== 6) {
         failed++
         console.error(
           JSON.stringify({ gate, char, seed, skill, errors: Object.fromEntries(errors), unfinished })

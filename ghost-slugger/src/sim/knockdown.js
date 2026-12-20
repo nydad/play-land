@@ -31,8 +31,17 @@ export function fallStep(w, e, dt) {
     e.landT = 0.095
     w.shake = Math.max(w.shake, e.dead ? 10 : 6)
     w.sfx('heavy')
-    for (const i of [-2, -1, 1, 2]) w.addFx({type:'dust',x:e.x + i * 19,y:e.y,life:0.32})
-    w.addFx({type:'ring',x:e.x,y:e.y,z:0,life:0.26,r:e.dead ? 66 : 48,flat:true,color:'#ffcf3f'})
+    for (const i of [-2, -1, 1, 2]) w.addFx({ type: 'dust', x: e.x + i * 19, y: e.y, life: 0.32 })
+    w.addFx({
+      type: 'ring',
+      x: e.x,
+      y: e.y,
+      z: 0,
+      life: 0.26,
+      r: e.dead ? 66 : 48,
+      flat: true,
+      color: '#ffcf3f',
+    })
   }
   if (!slammed && t > landing && t < landing + 0.15) {
     const b = (t - landing) / 0.15

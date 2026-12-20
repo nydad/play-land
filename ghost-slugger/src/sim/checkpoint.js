@@ -5,62 +5,79 @@
 import { ENEMIES } from '../data/enemies.js'
 import { StreetWorld } from './street.js'
 
-const OMIT=new Set(['run','b','blocks','room','sounds','rng','fxr','tipBox'])
+const OMIT = new Set(['run', 'b', 'blocks', 'room', 'sounds', 'rng', 'fxr', 'tipBox'])
 export function captureStreet(w) {
-  const records=[]
-  const index=new Map()
-  function encode(x){
-    if (x===undefined) return ['u']
-    if (typeof x==='number'&&!Number.isFinite(x))return [String(x)]
-    if (!x||typeof x!=='object')return x
-    if(index.has(x))return [index.get(x)]
-    const id=records.length
-    index.set(x,id)
-    const values=[]
-    const kind=x instanceof Set?'s': Array.isArray(x)?'a':x===w.player?'p':x===w?'w':'o'
-    records.push([kind,values])
-    if(kind==='s'||kind==='a'){
-      for(const v of x)values.push(encode(v))
+  const records = []
+  const index = new Map()
+  function encode(x) {
+    if (x === undefined) return ['u']
+    if (typeof x === 'number' && !Number.isFinite(x)) return [String(x)]
+    if (!x || typeof x !== 'object') return x
+    if (index.has(x)) return [index.get(x)]
+    const id = records.length
+    index.set(x, id)
+    const values = []
+    const kind = x instanceof Set ? 's' : Array.isArray(x) ? 'a' : x === w.player ? 'p' : x === w ? 'w' : 'o'
+    records.push([kind, values])
+    if (kind === 's' || kind === 'a') {
+      for (const v of x) values.push(encode(v))
     } else {
-      for(const [k,v] of Object.entries(x)){
-        if(typeof v==='function'||(x===w && OMIT.has(k))||(k==='def'&&v===ENEMIES[x.type])) continue
-        values.push([k,encode(v)])
+      for (const [k, v] of Object.entries(x)) {
+        if (typeof v === 'function' || (x === w && OMIT.has(k)) || (k === 'def' && v === ENEMIES[x.type]))
+          continue
+        values.push([k, encode(v)])
       }
     }
     return [id]
   }
   encode(w)
-  return {v:1,rng:w.rng.s,fxr:w.fxr.s,records}
+  return { v: 1, rng: w.rng.s, fxr: w.fxr.s, records }
 }
 
-export function restoreStreet(run,snapshot) {
+export function restoreStreet(run, snapshot) {
   // Initialisation builds the deterministic road and may roll a field drop.
-  const state=run.rng.s, pos=run.pos
-  const w=new StreetWorld(run)
-  run.rng.s=state
-  run.pos=pos
-  if(!snapshot||snapshot.v!==1) return w
-  const {records}=snapshot
-  if(!Array.isArray(records)||records[0]?.[0]!=='w'||records.length>20000) throw Error('Invalid checkpoint')
-  const objs=records.map(([t])=>t==='s'?new Set():t==='a'?[]:t==='w'?w:t==='p'?w.player:{})
-  const scalars=new Map([['u',undefined],['Infinity',Infinity],['-Infinity',-Infinity],['NaN',NaN]])
-  const read=x=>Array.isArray(x)?(typeof x[0]==='number'?objs[x[0]]:scalars.get(x[0])):x
-  for(let i=0;i<records.length;i++){
-    const [t,values]=records[i]
-    const o=objs[i]
-    if(t==='s') for(const v of values)o.add(read(v))
-    else if(t==='a') for(const v of values)o.push(read(v))
+  const state = run.rng.s,
+    pos = run.pos
+  const w = new StreetWorld(run)
+  run.rng.s = state
+  run.pos = pos
+  if (!snapshot || snapshot.v !== 1) return w
+  const { records } = snapshot
+  if (!Array.isArray(records) || records[0]?.[0] !== 'w' || records.length > 20000)
+    throw Error('Invalid checkpoint')
+  const objs = records.map(([t]) =>
+    t === 's' ? new Set() : t === 'a' ? [] : t === 'w' ? w : t === 'p' ? w.player : {}
+  )
+  const scalars = new Map([
+    ['u', undefined],
+    ['Infinity', Infinity],
+    ['-Infinity', -Infinity],
+    ['NaN', NaN],
+  ])
+  const read = (x) => (Array.isArray(x) ? (typeof x[0] === 'number' ? objs[x[0]] : scalars.get(x[0])) : x)
+  for (let i = 0; i < records.length; i++) {
+    const [t, values] = records[i]
+    const o = objs[i]
+    if (t === 's') for (const v of values) o.add(read(v))
+    else if (t === 'a') for (const v of values) o.push(read(v))
     else {
-      for(const [key,val] of values){
-        if(typeof key!=='string'||key==='__proto__'||key==='prototype'||key==='constructor'||typeof o[key]==='function') continue
-        o[key]=read(val)
+      for (const [key, val] of values) {
+        if (
+          typeof key !== 'string' ||
+          key === '__proto__' ||
+          key === 'prototype' ||
+          key === 'constructor' ||
+          typeof o[key] === 'function'
+        )
+          continue
+        o[key] = read(val)
       }
-      if (o.type && o.affix instanceof Set && Object.hasOwn(ENEMIES,o.type))o.def=ENEMIES[o.type]
+      if (o.type && o.affix instanceof Set && Object.hasOwn(ENEMIES, o.type)) o.def = ENEMIES[o.type]
     }
   }
-  w.rng.s=snapshot.rng
-  w.fxr.s=snapshot.fxr
-  w.room=w.blocks[w.belt.index]
-  if(!w.room || !w.player || !w.enemies.every(e=>e.def))throw Error('Unknown street')
+  w.rng.s = snapshot.rng
+  w.fxr.s = snapshot.fxr
+  w.room = w.blocks[w.belt.index]
+  if (!w.room || !w.player || !w.enemies.every((e) => e.def)) throw Error('Unknown street')
   return w
 }

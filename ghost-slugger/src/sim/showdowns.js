@@ -15,296 +15,454 @@ export const PLAYS = {
 }
 
 const ANSWERS = {
-  jangseung: [['punch','stomp'],['charge','punch','stomp'],['stomp','charge']],
-  dueok: [['club','tackle','leap'],['leap','fire'],['fire','club','tackle']],
-  chasa: [['rope','slash','volley'],['blink','volley'],['volley','slash']],
-  wolha: [['fan','slap'],['blink','pillars'],['pillars','curtain'],['curtain','fan']],
-  bulgasari: [['roll','swipe','pound'],['scrap','pound'],['eat','swipe','roll']],
-  heukbeom: [['claw','rush','roar'],['fire','pounce'],['rush','roar','claw'],['pounce']],
+  jangseung: [
+    ['punch', 'stomp'],
+    ['charge', 'punch', 'stomp'],
+    ['stomp', 'charge'],
+  ],
+  dueok: [
+    ['club', 'tackle', 'leap'],
+    ['leap', 'fire'],
+    ['fire', 'club', 'tackle'],
+  ],
+  chasa: [
+    ['rope', 'slash', 'volley'],
+    ['blink', 'volley'],
+    ['volley', 'slash'],
+  ],
+  wolha: [
+    ['fan', 'slap'],
+    ['blink', 'pillars'],
+    ['pillars', 'curtain'],
+    ['curtain', 'fan'],
+  ],
+  bulgasari: [
+    ['roll', 'swipe', 'pound'],
+    ['scrap', 'pound'],
+    ['eat', 'swipe', 'roll'],
+  ],
+  heukbeom: [['claw', 'rush', 'roar'], ['fire', 'pounce'], ['rush', 'roar', 'claw'], ['pounce']],
 }
 
 export function callPlay(e, choices) {
-  const plan=ANSWERS[e.type]
-  if(e.lastForm!==e.phase || e.turn>=plan.length) {
-    e.lastForm=e.phase
-    e.turn=0
+  const plan = ANSWERS[e.type]
+  if (e.lastForm !== e.phase || e.turn >= plan.length) {
+    e.lastForm = e.phase
+    e.turn = 0
     return PLAYS[e.type][0]
   }
-  if (choices.has('summon') && e.turn===1) return 'summon'
-  const order=plan[e.turn++]
-  const last=e.history[e.history.length-1]
-  return order.find(k=>choices.has(k)&&k!==last) || order.find(k=>choices.has(k))
+  if (choices.has('summon') && e.turn === 1) return 'summon'
+  const order = plan[e.turn++]
+  const last = e.history[e.history.length - 1]
+  return order.find((k) => choices.has(k) && k !== last) || order.find((k) => choices.has(k))
 }
 
 function begin(m) {
-  if(m.seen===m.step)return false
-  m.seen=m.step
+  if (m.seen === m.step) return false
+  m.seen = m.step
   return true
 }
 function next(m) {
-  m.t=0
+  m.t = 0
   m.step++
-  m.hit=false
+  m.hit = false
 }
-function warn(w,e,t) {
+function warn(w, e, t) {
   w.sfx('tell')
-  w.addFx({type:'warn',from:e,move:e.mv,x:e.x,y:e.y,z:e.def.h*e.scale+6,life:t,color:'#ff4a5a'})
+  w.addFx({
+    type: 'warn',
+    from: e,
+    move: e.mv,
+    x: e.x,
+    y: e.y,
+    z: e.def.h * e.scale + 6,
+    life: t,
+    color: '#ff4a5a',
+  })
 }
-function lane(w,e,x,y,dir,depth,t,fire=false) {
-  const end=dir>0?w.roomR:w.roomL
-  const line={kind:'lane',from:e,move:e.mv,x,y,dir,len:Math.abs(end-x),depth,t:0,life:t+1/60,fire}
+function lane(w, e, x, y, dir, depth, t, fire = false) {
+  const end = dir > 0 ? w.roomR : w.roomL
+  const line = {
+    kind: 'lane',
+    from: e,
+    move: e.mv,
+    x,
+    y,
+    dir,
+    len: Math.abs(end - x),
+    depth,
+    t: 0,
+    life: t + 1 / 60,
+    fire,
+  }
   w.hazards.push(line)
   return line
 }
-function dmg(e,n) {
-  return Math.round(n*e.dmgMul*(1+0.07*e.grow)*(e.phase>=2?1.08:1))
+function dmg(e, n) {
+  return Math.round(n * e.dmgMul * (1 + 0.07 * e.grow) * (e.phase >= 2 ? 1.08 : 1))
 }
-function recoil(e,m,t) {
-  e.frame=e.def.fall[0]
-  e.vx=e.vy=0
-  m.punish=true
-  return m.t>=t
+function recoil(e, m, t) {
+  e.frame = e.def.fall[0]
+  e.vx = e.vy = 0
+  m.punish = true
+  return m.t >= t
 }
-function dashTrail(w,e,frame,dir,color) {
-  if(w.frames%3===0)w.addFx({type:'after',x:e.x,y:e.y,z:e.z,dir,life:0.14,scale:e.scale,frame,color})
+function dashTrail(w, e, frame, dir, color) {
+  if (w.frames % 3 === 0)
+    w.addFx({ type: 'after', x: e.x, y: e.y, z: e.z, dir, life: 0.14, scale: e.scale, frame, color })
 }
-function face(e,p) { e.dir=Math.sign(p.x-e.x)||e.dir }
-function rangeTarget(w,e,p) {
-  return bigBounds(w,e)[p.x<w.midX?1:0]
+function face(e, p) {
+  e.dir = Math.sign(p.x - e.x) || e.dir
+}
+function rangeTarget(w, e, p) {
+  return bigBounds(w, e)[p.x < w.midX ? 1 : 0]
 }
 
 // 1. The general is too heavy to turn. Lure him into the wall. At RAGE
 // there is a low wave along the crushed lane on impact.
-function ram(w,e,p,m,dt) {
-  const [lo,hi]=bigBounds(w,e)
-  if(m.step===0) {
-    if(begin(m))m.back=rangeTarget(w,e,p)
-    const dir=Math.sign(m.back-e.x)
-    e.frame=e.def.sprite[1]
-    e.x=approach(e.x,m.back,dt*315)
-    e.y=approach(e.y,p.y,dt*120)
-    face(e,p)
-    dashTrail(w,e,e.frame,-dir,'#ffcf3f')
-    if(m.t>0.3 && (m.back===e.x || m.t>0.95))next(m)
-  } else if(m.step===1) {
-    const delay=e.phase>=2?0.57:0.81
-    e.frame=e.def.sprite[2]
-    if(begin(m)) {
-      e.dir=e.x<w.midX?1:-1
-      e.y=p.y
-      warn(w,e,delay)
-      lane(w,e,e.x-e.dir*24,e.y,e.dir,13,delay)
+function ram(w, e, p, m, dt) {
+  const [lo, hi] = bigBounds(w, e)
+  if (m.step === 0) {
+    if (begin(m)) m.back = rangeTarget(w, e, p)
+    const dir = Math.sign(m.back - e.x)
+    e.frame = e.def.sprite[1]
+    e.x = approach(e.x, m.back, dt * 315)
+    e.y = approach(e.y, p.y, dt * 120)
+    face(e, p)
+    dashTrail(w, e, e.frame, -dir, '#ffcf3f')
+    if (m.t > 0.3 && (m.back === e.x || m.t > 0.95)) next(m)
+  } else if (m.step === 1) {
+    const delay = e.phase >= 2 ? 0.57 : 0.81
+    e.frame = e.def.sprite[2]
+    if (begin(m)) {
+      e.dir = e.x < w.midX ? 1 : -1
+      e.y = p.y
+      warn(w, e, delay)
+      lane(w, e, e.x - e.dir * 24, e.y, e.dir, 13, delay)
     }
-    if(m.t>=delay){next(m);m.rush=true;w.sfx('dodge')}
-  } else if(m.step===2) {
-    e.frame=e.def.sprite[3]
-    e.x=clamp(e.x+e.dir*dt*(e.phase>=2?380:310),lo,hi)
-    dashTrail(w,e,e.frame,e.dir,'#ff6254')
-    if(!m.hit && Math.abs(p.y-e.y)<=13 && (p.x-e.x)*e.dir>=-24 && (p.x-e.x)*e.dir<=38 && p.z<34)
-      m.hit=!!w.hurt(dmg(e,16),e,{down:true,kb:220,dir:e.dir})
-    if(e.x===(e.dir>0?hi:lo)){
-      w.shake=9
+    if (m.t >= delay) {
+      next(m)
+      m.rush = true
+      w.sfx('dodge')
+    }
+  } else if (m.step === 2) {
+    e.frame = e.def.sprite[3]
+    e.x = clamp(e.x + e.dir * dt * (e.phase >= 2 ? 380 : 310), lo, hi)
+    dashTrail(w, e, e.frame, e.dir, '#ff6254')
+    if (
+      !m.hit &&
+      Math.abs(p.y - e.y) <= 13 &&
+      (p.x - e.x) * e.dir >= -24 &&
+      (p.x - e.x) * e.dir <= 38 &&
+      p.z < 34
+    )
+      m.hit = !!w.hurt(dmg(e, 16), e, { down: true, kb: 220, dir: e.dir })
+    if (e.x === (e.dir > 0 ? hi : lo)) {
+      w.shake = 9
       w.sfx('stomp')
-      m.rush=false
-      if(e.phase>=2)w.hazards.push({kind:'shock',from:e,x:e.x,y:e.y,r:8,speed:176,max:280,dirs:[-e.dir],dmg:dmg(e,9),t:0,life:2})
-      if(!m.hit)e.forceStagger=true
+      m.rush = false
+      if (e.phase >= 2)
+        w.hazards.push({
+          kind: 'shock',
+          from: e,
+          x: e.x,
+          y: e.y,
+          r: 8,
+          speed: 176,
+          max: 280,
+          dirs: [-e.dir],
+          dmg: dmg(e, 9),
+          t: 0,
+          life: 2,
+        })
+      if (!m.hit) e.forceStagger = true
       next(m)
     }
-  } else return recoil(e,m,0.74)
+  } else return recoil(e, m, 0.74)
 }
 
 // 2. Back to the mound. Each pitch fixes its line before release. A
 // returned strike can only knock him over if it actually reaches him.
-function battery(w,e,p,m,dt) {
-  const n=e.phase>=2?3:2
-  if(m.step===0){
-    if(begin(m))m.back=rangeTarget(w,e,p)
-    face(e,p)
-    e.frame=e.def.sprite[1]
-    e.x=approach(e.x,m.back,dt*345)
-    e.y=approach(e.y,p.y,dt*135)
-    if(m.t>0.26 && (m.back===e.x || m.t>0.95))next(m)
-  } else if(m.step<=n*2) {
-    const wind=m.step%2
-    const i=Math.floor((m.step-1)/2)
-    if(wind){
-      const delay=[0.74,0.54,0.67][i]
-      e.frame=e.def.sprite[2]
-      if(begin(m)) {
-        e.dir=e.x<w.midX?1:-1
-        m.aim=p.y
-        lane(w,e,e.x,m.aim,e.dir,SHOT_DEPTH,delay,true)
-        warn(w,e,delay)
-        w.sfx('windup',{dur:delay})
+function battery(w, e, p, m, dt) {
+  const n = e.phase >= 2 ? 3 : 2
+  if (m.step === 0) {
+    if (begin(m)) m.back = rangeTarget(w, e, p)
+    face(e, p)
+    e.frame = e.def.sprite[1]
+    e.x = approach(e.x, m.back, dt * 345)
+    e.y = approach(e.y, p.y, dt * 135)
+    if (m.t > 0.26 && (m.back === e.x || m.t > 0.95)) next(m)
+  } else if (m.step <= n * 2) {
+    const wind = m.step % 2
+    const i = Math.floor((m.step - 1) / 2)
+    if (wind) {
+      const delay = [0.74, 0.54, 0.67][i]
+      e.frame = e.def.sprite[2]
+      if (begin(m)) {
+        e.dir = e.x < w.midX ? 1 : -1
+        m.aim = p.y
+        lane(w, e, e.x, m.aim, e.dir, SHOT_DEPTH, delay, true)
+        warn(w, e, delay)
+        w.sfx('windup', { dur: delay })
       }
-      e.y=approach(e.y,m.aim,dt*160)
-      if(m.t>=delay)next(m)
+      e.y = approach(e.y, m.aim, dt * 160)
+      if (m.t >= delay) next(m)
     } else {
-      e.frame=e.def.sprite[3]
-      if(begin(m)) {
-        const x=e.x+e.dir*16
-        w.shots.push({kind:'fastball',from:e,backfire:true,owner:'e',x,y:m.aim,z:34,r:6,
-          vx:e.dir*[184,239,286][i],vy:0,vz:0,life:2,reflect:true,color:'#ffa23a',dmg:dmg(e,14+i*2)})
+      e.frame = e.def.sprite[3]
+      if (begin(m)) {
+        const x = e.x + e.dir * 16
+        w.shots.push({
+          kind: 'fastball',
+          from: e,
+          backfire: true,
+          owner: 'e',
+          x,
+          y: m.aim,
+          z: 34,
+          r: 6,
+          vx: e.dir * [184, 239, 286][i],
+          vy: 0,
+          vz: 0,
+          life: 2,
+          reflect: true,
+          color: '#ffa23a',
+          dmg: dmg(e, 14 + i * 2),
+        })
         w.sfx('crack')
       }
-      if(m.t>0.34)next(m)
+      if (m.t > 0.34) next(m)
     }
-  } else return recoil(e,m,0.76)
+  } else return recoil(e, m, 0.76)
 }
 
 // 3. The reaper signs the exact spot under the player. Lead the last
 // stamp back underneath him and leave before the seal closes.
-function warrant(w,e,p,m) {
-  const n=e.phase>=2?4:3
-  e.frame=e.def.sprite[2]
-  if(m.step<n) {
-    if(begin(m)){
-      face(e,p)
-      const warn=m.step===n-1?0.94:0.78
-      const mark={kind:'pillar',seal:true,from:e,move:m,x:p.x,y:p.y,r:32,warn,
-        life:warn+0.3,t:0,dmg:dmg(e,14)}
+function warrant(w, e, p, m) {
+  const n = e.phase >= 2 ? 4 : 3
+  e.frame = e.def.sprite[2]
+  if (m.step < n) {
+    if (begin(m)) {
+      face(e, p)
+      const warn = m.step === n - 1 ? 0.94 : 0.78
+      const mark = {
+        kind: 'pillar',
+        seal: true,
+        from: e,
+        move: m,
+        x: p.x,
+        y: p.y,
+        r: 32,
+        warn,
+        life: warn + 0.3,
+        t: 0,
+        dmg: dmg(e, 14),
+      }
       w.hazards.push(mark)
-      m.latest=mark
+      m.latest = mark
       w.sfx('tell')
     }
-    if (m.t>0.54)next(m)
-  } else if (m.step===n) {
-    e.frame=e.def.sprite[3]
-    if(m.latest?.fired || m.t>0.85)next(m)
-  } else return recoil(e,m,0.72)
+    if (m.t > 0.54) next(m)
+  } else if (m.step === n) {
+    e.frame = e.def.sprite[3]
+    if (m.latest?.fired || m.t > 0.85) next(m)
+  } else return recoil(e, m, 0.72)
 }
 
 // 4. Alternate banks of petals leave exactly one lit escape lane. The
 // opening walks ONE row per volley, so there is always time to get there.
-function moon(w,e,p,m,dt) {
-  const n=e.phase>=2?4:3
-  if(m.step>=n*2)return recoil(e,m,0.78)
-  if(m.step%2===0) {
-    const t=e.phase>=2?0.66:0.77
-    e.frame=e.def.sprite[2]
-    if(begin(m)) {
-      const [lo,hi]=bigBounds(w,e)
-      const y0=w.floor[0]+4,delta=(w.floor[1]-w.floor[0]-8)/4
-      m.edge=m.step===0?rangeTarget(w,e,p):m.edge===lo?hi:lo
-      if(m.step===0) {
-        m.gap=clamp(Math.round((p.y-y0)/delta),1,3)
-        m.walk=m.gap>2?-1:1
+function moon(w, e, p, m, dt) {
+  const n = e.phase >= 2 ? 4 : 3
+  if (m.step >= n * 2) return recoil(e, m, 0.78)
+  if (m.step % 2 === 0) {
+    const t = e.phase >= 2 ? 0.66 : 0.77
+    e.frame = e.def.sprite[2]
+    if (begin(m)) {
+      const [lo, hi] = bigBounds(w, e)
+      const y0 = w.floor[0] + 4,
+        delta = (w.floor[1] - w.floor[0] - 8) / 4
+      m.edge = m.step === 0 ? rangeTarget(w, e, p) : m.edge === lo ? hi : lo
+      if (m.step === 0) {
+        m.gap = clamp(Math.round((p.y - y0) / delta), 1, 3)
+        m.walk = m.gap > 2 ? -1 : 1
       } else {
-        if (m.gap===4||m.gap===0)m.walk*=-1
-        m.gap+=m.walk
+        if (m.gap === 4 || m.gap === 0) m.walk *= -1
+        m.gap += m.walk
       }
-      m.safe=y0+m.gap*delta
-      m.lines=[]
-      e.dir=m.edge===lo?1:-1
-      w.addFx({type:'puff',x:e.x,y:e.y,z:40,color:'#ff8ad0',life:0.26})
-      e.x=m.edge
-      e.hidden=false
-      for(let i=0;i<5;i++)if(i!==m.gap)m.lines.push(lane(w,e,e.x-e.dir*14,y0+delta*i,e.dir,SHOT_DEPTH,t,true))
+      m.safe = y0 + m.gap * delta
+      m.lines = []
+      e.dir = m.edge === lo ? 1 : -1
+      w.addFx({ type: 'puff', x: e.x, y: e.y, z: 40, color: '#ff8ad0', life: 0.26 })
+      e.x = m.edge
+      e.hidden = false
+      for (let i = 0; i < 5; i++)
+        if (i !== m.gap)
+          m.lines.push(lane(w, e, e.x - e.dir * 14, y0 + delta * i, e.dir, SHOT_DEPTH, t, true))
       w.sfx('tell')
     }
-    e.y=approach(e.y,m.safe,dt*105)
-    if(m.t>=t)next(m)
+    e.y = approach(e.y, m.safe, dt * 105)
+    if (m.t >= t) next(m)
   } else {
-    e.frame=e.def.sprite[3]
-    if(begin(m)){
-      for(const h of m.lines)
-        w.shots.push({kind:'orb',from:e,volley:w.volley(e),owner:'e',x:h.x,y:h.y,z:22,r:6,
-          vx:h.dir*212,vy:0,vz:0,life:1.64,dmg:dmg(e,10),reflect:false,color:'#ff77c0'})
+    e.frame = e.def.sprite[3]
+    if (begin(m)) {
+      for (const h of m.lines)
+        w.shots.push({
+          kind: 'orb',
+          from: e,
+          volley: w.volley(e),
+          owner: 'e',
+          x: h.x,
+          y: h.y,
+          z: 22,
+          r: 6,
+          vx: h.dir * 212,
+          vy: 0,
+          vz: 0,
+          life: 1.64,
+          dmg: dmg(e, 10),
+          reflect: false,
+          color: '#ff77c0',
+        })
       w.sfx('fire')
     }
     // Never cross a second volley through the first at the escape lane.
-    if(m.t>0.82)next(m)
+    if (m.t > 0.82) next(m)
   }
 }
 
 // 5. The flashing scrap is connected to the iron eater. Break the link
 // during the draw or jump the slam. Old scrap can still be eaten later.
-function magnet(w,e,p,m,dt){
-  if(m.step===0) {
-    e.frame=e.def.sprite[2]
-    if(begin(m)){
-      face(e,p)
+function magnet(w, e, p, m, dt) {
+  if (m.step === 0) {
+    e.frame = e.def.sprite[2]
+    if (begin(m)) {
+      face(e, p)
       w.sfx('roar')
-      const x=clamp(p.x-e.dir*24,w.left+9,w.right-9)
-      m.core={kind:'scrap',from:e,move:m,core:true,x,y:p.y,r:17,ry:8,life:5,t:0,drop:0.7}
+      const x = clamp(p.x - e.dir * 24, w.left + 9, w.right - 9)
+      m.core = {
+        kind: 'scrap',
+        from: e,
+        move: m,
+        core: true,
+        x,
+        y: p.y,
+        r: 17,
+        ry: 8,
+        life: 5,
+        t: 0,
+        drop: 0.7,
+      }
       w.hazards.push(m.core)
     }
-    if(m.core.landed)next(m)
-  } else if (m.step===1){
-    const t=e.phase>=2?1.42:1.75
-    if(begin(m)){
-      warn(w,e,t)
-      m.crush={kind:'slam',move:m,from:e,x:e.x,y:e.y,r:61*e.scale,t:0,warn:t,life:t+0.4,dmg:dmg(e,18)}
+    if (m.core.landed) next(m)
+  } else if (m.step === 1) {
+    const t = e.phase >= 2 ? 1.42 : 1.75
+    if (begin(m)) {
+      warn(w, e, t)
+      m.crush = {
+        kind: 'slam',
+        move: m,
+        from: e,
+        x: e.x,
+        y: e.y,
+        r: 61 * e.scale,
+        t: 0,
+        warn: t,
+        life: t + 0.4,
+        dmg: dmg(e, 18),
+      }
       w.hazards.push(m.crush)
     }
-    if(m.core.batted || e.burn>0 && m.t>0.55) {
-      m.core.gone=true
-      m.crush.gone=true
-      e.forceStagger=true
+    if (m.core.batted || (e.burn > 0 && m.t > 0.55)) {
+      m.core.gone = true
+      m.crush.gone = true
+      e.forceStagger = true
       return
     }
-    const pull=m.t/t
-    m.core.x=approach(m.core.x,e.x,dt*56)
-    m.core.y=approach(m.core.y,e.y,dt*35)
-    if(p.inv<=0 && !p.dying && p.z===0){
-      p.x=approach(p.x,e.x,dt*(37+pull*48))
-      p.y=approach(p.y,e.y,dt*19)
+    const pull = m.t / t
+    m.core.x = approach(m.core.x, e.x, dt * 56)
+    m.core.y = approach(m.core.y, e.y, dt * 35)
+    if (p.inv <= 0 && !p.dying && p.z === 0) {
+      p.x = approach(p.x, e.x, dt * (37 + pull * 48))
+      p.y = approach(p.y, e.y, dt * 19)
     }
-    if(m.crush.fired || m.t>t+0.15) {
-      e.frame=e.def.sprite[3]
-      m.core.gone=true
+    if (m.crush.fired || m.t > t + 0.15) {
+      e.frame = e.def.sprite[3]
+      m.core.gone = true
       w.sfx('stomp')
       next(m)
     }
-  } else return recoil(e,m,0.8)
+  } else return recoil(e, m, 0.8)
 }
 
 // 6. The shadows run from opposite sides. The king himself leaps last,
 // committing to the ring at take-off. A last-beat dodge topples him.
-function hunt(w,e,p,m,dt){
-  const n=e.phase+1
-  if(m.step<n*2) {
-    const wait=[0,0.66,0.56,0.48][e.phase]
-    e.frame=e.def.sprite[2]
-    if(m.step%2===0) {
-      if(begin(m)){
-        const dir=m.step%4===0?-1:1
-        const x=dir>0?w.roomL:w.roomR
-        m.line=lane(w,e,x,p.y,dir,10,wait)
+function hunt(w, e, p, m, dt) {
+  const n = e.phase + 1
+  if (m.step < n * 2) {
+    const wait = [0, 0.66, 0.56, 0.48][e.phase]
+    e.frame = e.def.sprite[2]
+    if (m.step % 2 === 0) {
+      if (begin(m)) {
+        const dir = m.step % 4 === 0 ? -1 : 1
+        const x = dir > 0 ? w.roomL : w.roomR
+        m.line = lane(w, e, x, p.y, dir, 10, wait)
         w.sfx('tell')
       }
-      if(m.t>=wait)next(m)
-    }else{
-      if(begin(m)){
-        const {x,y,dir}=m.line
-        w.hazards.push({kind:'shade',from:e,move:m,x,y,dir,speed:425,life:0.87,t:0,dmg:dmg(e,11),depth:10})
+      if (m.t >= wait) next(m)
+    } else {
+      if (begin(m)) {
+        const { x, y, dir } = m.line
+        w.hazards.push({
+          kind: 'shade',
+          from: e,
+          move: m,
+          x,
+          y,
+          dir,
+          speed: 425,
+          life: 0.87,
+          t: 0,
+          dmg: dmg(e, 11),
+          depth: 10,
+        })
         w.sfx('foxcut')
       }
-      if(m.t>=0.26)next(m)
+      if (m.t >= 0.26) next(m)
     }
-  } else if (m.step===n*2) {
-    if(begin(m)) {
-      face(e,p)
+  } else if (m.step === n * 2) {
+    if (begin(m)) {
+      face(e, p)
       w.sfx('roar')
-      const x=clamp(p.x,...bigBounds(w,e))
-      m.sx=e.x
-      m.sy=e.y
-      m.mark={kind:'slam',move:m,from:e,x,y:p.y,r:46,t:0,warn:0.89,dmg:dmg(e,18),life:1.4}
+      const x = clamp(p.x, ...bigBounds(w, e))
+      m.sx = e.x
+      m.sy = e.y
+      m.mark = {
+        kind: 'slam',
+        move: m,
+        from: e,
+        x,
+        y: p.y,
+        r: 46,
+        t: 0,
+        warn: 0.89,
+        dmg: dmg(e, 18),
+        life: 1.4,
+      }
       w.hazards.push(m.mark)
     }
-    const k=clamp((m.t-0.38)/0.51,0,1)
-    m.rush=k>0.6
-    e.frame=e.def.sprite[k>0?1:2]
-    e.x=m.sx+(m.mark.x-m.sx)*k
-    e.y=m.sy+(m.mark.y-m.sy)*k
-    e.z=4*k*(1-k)*84
-    if(m.mark.fired || k===1) {
-      e.z=0
-      e.frame=e.def.sprite[3]
-      m.rush=false
+    const k = clamp((m.t - 0.38) / 0.51, 0, 1)
+    m.rush = k > 0.6
+    e.frame = e.def.sprite[k > 0 ? 1 : 2]
+    e.x = m.sx + (m.mark.x - m.sx) * k
+    e.y = m.sy + (m.mark.y - m.sy) * k
+    e.z = 4 * k * (1 - k) * 84
+    if (m.mark.fired || k === 1) {
+      e.z = 0
+      e.frame = e.def.sprite[3]
+      m.rush = false
       next(m)
     }
-  } else return recoil(e,m,0.78)
+  } else return recoil(e, m, 0.78)
 }
 
-export const SIGNATURE={ram,battery,warrant,moon,magnet,hunt}
+export const SIGNATURE = { ram, battery, warrant, moon, magnet, hunt }

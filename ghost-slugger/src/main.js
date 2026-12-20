@@ -170,7 +170,7 @@ window.addEventListener('blur', () => {
 })
 window.addEventListener('focus', () => !document.hidden && chip.ac?.resume?.())
 window.addEventListener('pagehide', () => {
-  if(game.scene instanceof Fight) game.scene.checkpoint(game)
+  if (game.scene instanceof Fight) game.scene.checkpoint(game)
   chip.ac?.suspend?.()
 })
 

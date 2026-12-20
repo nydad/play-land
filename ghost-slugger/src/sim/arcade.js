@@ -111,7 +111,10 @@ export function stageClearTally(run, w) {
     ['HP BONUS', Math.round((run.hp / run.build.maxHp) * 500) * 10 * k],
     ['RANK ' + rank + ' BONUS', STAGE_RANK[rank] * k],
   ]
-  return { ranks, rank, lines, time, total: lines.reduce((a, b) => a + b[1], 0) }
+  const street = w.belt
+    ? { ko: run.kills - w.belt.startKills, seconds: w.frames / 60, combo: w.comboPeak }
+    : null
+  return { ranks, rank, lines, time, street, total: lines.reduce((a, b) => a + b[1], 0) }
 }
 // HP back after a boss: a quarter, more with HERBAL TONIC
 export const bossHeal = (run) => 0.25 + (run.meta.medic || 0) * 0.2

@@ -88,7 +88,7 @@ function lane(w, e, t, len = 480) {
 // one melee hit per move step
 function melee(w, e, range, depth, d, o = {}) {
   // A reflected counter can kill the boss during hurt(), clearing e.mv.
-  const move=e.mv
+  const move = e.mv
   if (!move || move.hit) return
   const p = P(w)
   if (inMelee(o.bounds || meleeBounds(e, range, depth), p) && p.z < (o.high ?? 26 + 12 * (e.scale || 1))) {
@@ -930,7 +930,7 @@ function once(m) {
 function rec(e, m, t) {
   e.frame = e.def.sprite[0]
   e.vx = 0
-  m.punish=true
+  m.punish = true
   if (m.t > t) return true
 }
 function face(e, p) {
@@ -948,8 +948,8 @@ export function updateBoss(w, e, dt) {
   const p = P(w)
   const B = BOSSES[e.def.ai]
   if (e.dead) {
-    fallStep(w,e,dt)
-    e.x = clamp(e.x + e.vx*dt,...bigBounds(w,e))
+    fallStep(w, e, dt)
+    e.x = clamp(e.x + e.vx * dt, ...bigBounds(w, e))
     if (e.t > 0.78 && Math.floor(e.t * 8) !== Math.floor((e.t - dt) * 8))
       w.addFx({
         type: 'burst',
@@ -978,7 +978,10 @@ export function updateBoss(w, e, dt) {
       : frac < (fuse ? 0.7 : 0.5)
         ? 2
         : 1
-  if (target > e.phase && (e.st === 'move' || e.st === 'mv')) {
+  // A scripted sequence owns its count, speed and escape lane until
+  // it ends. Crossing a health threshold must never shorten a live tell
+  // or reinterpret a pounce as the beginning of another shadow rush.
+  if (target > e.phase && (e.st === 'move' || (e.st === 'mv' && !e.mv?.signature))) {
     e.phase = target
     w.say(target === 3 ? 'FINAL RAGE' : 'RAGE', '#ff4a5a', null, 1.2)
     w.sfx('roar')
@@ -1012,15 +1015,15 @@ export function updateBoss(w, e, dt) {
       break
     }
     case 'slammed':
-      fallStep(w,e,dt)
-      if(e.t > 0.56) {
-        e.st='move'
-        e.t=0
-        e.moveCd=0.22
+      fallStep(w, e, dt)
+      if (e.t > 0.56) {
+        e.st = 'move'
+        e.t = 0
+        e.moveCd = 0.22
       }
       break
     case 'stagger':
-      fallStep(w,e,dt)
+      fallStep(w, e, dt)
       if (e.t > openingTime(e)) {
         e.st = 'move'
         e.t = 0
@@ -1069,15 +1072,17 @@ export function updateBoss(w, e, dt) {
         const al = Math.abs(p.y - e.y)
         const opts = Object.entries(B.moves).filter(([k, mv]) => !mv.cond || mv.cond(e, p, dx, al, w))
         const recent = e.history.slice(-2)
-        const script = w.belt && callPlay(e, new Set(opts.map(([k])=>k)))
-        const pick = script || w.rng.weighted(
-          opts.map(([k, mv]) => [
-            k,
-            mv.w * (recent.filter((r) => r === k).length >= 2 ? 0.1 : recent.includes(k) ? 0.5 : 1),
-          ])
-        )
+        const script = w.belt && callPlay(e, new Set(opts.map(([k]) => k)))
+        const pick =
+          script ||
+          w.rng.weighted(
+            opts.map(([k, mv]) => [
+              k,
+              mv.w * (recent.filter((r) => r === k).length >= 2 ? 0.1 : recent.includes(k) ? 0.5 : 1),
+            ])
+          )
         e.history.push(pick)
-        e.mv = { id: pick, step: 0, t: 0, hit: false, signature:!!SIGNATURE[pick] }
+        e.mv = { id: pick, step: 0, t: 0, hit: false, signature: !!SIGNATURE[pick] }
         e.st = 'mv'
         e.t = 0
         e.vx = 0
@@ -1088,7 +1093,7 @@ export function updateBoss(w, e, dt) {
     case 'mv': {
       const m = e.mv
       const done = (SIGNATURE[m.id] || B.run[m.id])(w, e, p, m, dt)
-      if (e.dead || e.mv!==m) return
+      if (e.dead || e.mv !== m) return
       m.t += dt
       if (done) {
         e.st = 'move'

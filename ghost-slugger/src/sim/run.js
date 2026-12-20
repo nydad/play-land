@@ -15,7 +15,7 @@ import { LASTCAR, lastCarPar } from './mods.js'
 export const GATES = [
   null,
   { en: 'THICK SKIN', desc: '적 HP +15%' },
-  { en: 'INFLATION', desc: '상점 가격 +25%' },
+  { en: 'INFLATION', desc: '자동 회복 비용 +25%' },
   { en: 'COLD RICE', desc: '회복량 -30%' },
   { en: 'QUICK HANDS', desc: '적 공격 예고가 짧아진다' },
   { en: 'BIG BOSS', desc: '보스 HP +20%' },
@@ -213,7 +213,7 @@ export class Run {
   // a fresh credit's spare LIFE: one, so a credit is two lives (the CONTINUE count is the measure
   // of a night, BALANCE.md). REBIRTH and LAST LIFE count; DOJO EXTRA LIFE was the first credit's.
   baseLives() {
-    return 1 - (this.gate >= 10 ? 1 : 0) + (this.relics.includes('rebirth') ? 1 : 0)
+    return (this.arcade ? 2 : 1) - (this.gate >= 10 ? 1 : 0) + (this.relics.includes('rebirth') ? 1 : 0)
   }
   // Crowd support is a first-gate comeback, never part of a first credit,
   // a DAILY score or a higher gate. Both the HUD and combat read this value.
@@ -239,8 +239,8 @@ export class Run {
   newStage() {
     if (this.arcade) {
       const cols = ROUTES[this.stage].length
-      const nodes = Array.from({length: cols + 1}, (_,id) => ({id,col:id,kind:'street'}))
-      this.map = {nodes,cols}
+      const nodes = Array.from({ length: cols + 1 }, (_, id) => ({ id, col: id, kind: 'street' }))
+      this.map = { nodes, cols }
       this.streetProgress = 0
     } else this.map = makeMap(this, this.stage)
     this.secretDue = false // spent: the gold '?' (if any) is on this map now
@@ -261,6 +261,7 @@ export class Run {
   choices() {
     if (this.pos == null) return this.map.nodes.filter((n) => n.col === 0)
     const cur = this.map.nodes[this.pos]
+    if (this.arcade) return this.map.nodes.slice(this.pos + 1, this.pos + 2)
     return cur.next.map((i) => this.map.nodes[i])
   }
   enter(node) {
@@ -275,6 +276,10 @@ export class Run {
     const cols = this.map.cols
     const col = this.arcade ? this.streetProgress : this.pos == null ? 0 : this.map.nodes[this.pos].col + 1
     const h = this.stage
+    if (this.arcade) {
+      const m = clamp(Math.floor((col / (cols + 1)) * (h === 5 ? 46 : 60)), 0, h === 5 ? 46 : 59)
+      return '0' + h + ':' + String(m).padStart(2, '0')
+    }
     const m = Math.min(59, Math.round((col / (cols + 1)) * 55))
     return h === 5
       ? `05:${String(Math.min(47, Math.round(m * 0.8))).padStart(2, '0')}`
@@ -320,9 +325,12 @@ export class Run {
     pool = this.rng.shuffle(pool.slice())
     // If the school has no new charm left, a paid redraw crosses over. Prefer
     // an empty slot. Never spend a reroll on a hand of three MINORs at the start.
-    if (school && skip.length && !pool.some(c => !this.owned(c.id))) {
-      const extra = this.rng.shuffle(CHARMS.filter(c => c.school !== school && !this.isLocked(c.id) &&
-        !skip.includes(c.id) && !this.owned(c.id)))
+    if (school && skip.length && !pool.some((c) => !this.owned(c.id))) {
+      const extra = this.rng.shuffle(
+        CHARMS.filter(
+          (c) => c.school !== school && !this.isLocked(c.id) && !skip.includes(c.id) && !this.owned(c.id)
+        )
+      )
       extra.sort((a, b) => Number(!!this.inSlot(a.slot)) - Number(!!this.inSlot(b.slot)))
       pool.unshift(...extra.slice(0, 2))
     }
@@ -347,7 +355,7 @@ export class Run {
     // the card that gives way: the weakest SWAP, then cash, then a boon, then one of several NEWs
     const swaps = () => out.filter((c) => c.type === 'charm' && c.replace).sort((a, b) => a.r - b.r)
     const giveWay = () =>
-      (skip.length && out.find(c => c.type === 'boon')) ||
+      (skip.length && out.find((c) => c.type === 'boon')) ||
       swaps()[0] ||
       out.find((c) => c.type === 'coins') ||
       out.find((c) => c.type === 'boon') ||

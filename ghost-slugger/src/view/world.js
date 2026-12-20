@@ -5,10 +5,9 @@ import { sweetAtRelease } from '../sim/player.js'
 import { guardUp, markDepth, pillarLive, tracking, SHOT_DEPTH } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
+import { drawDevice } from './devices.js'
 import { drawStreet } from './streetscape.js'
-import { charmById,SCHOOLS } from '../data/charms.js'
-import { coin } from './coin.js'
-import { toad, card } from './treasure.js'
+import { drawPickup, floorGear } from './pickups.js'
 import { hudBoxes, showMod } from './hud.js'
 
 const INK = '#05040e'
@@ -25,7 +24,7 @@ export function drawWorld(w, o = {}) {
   g.camera(w.cam)
   drawWorld.cam = w.cam
   // LAST CAR: the cars end to end, each plate at its own offset (the view spans one or two)
-  if(w.belt) drawStreet(w)
+  if (w.belt) drawStreet(w)
   else if (w.room.cars)
     w.room.cars.forEach((car, i) => {
       if (i * W < w.cam.x + VW + 8 && (i + 1) * W > w.cam.x - 8) g.plate(car, i * W * ZOOM)
@@ -33,21 +32,17 @@ export function drawWorld(w, o = {}) {
   else if (!g.plate(w.plate || w.room.plate)) g.rect(0, 0, W, H, '#140c26')
   // a soft dark band where the floor meets the back so sprites read
   g.alpha(0.18)
-  g.rect(w.belt?w.cam.x:0, w.floor[0] - 8, w.strip ? w.strip.len : W, 4, INK)
+  g.rect(w.belt ? w.cam.x : 0, w.floor[0] - 8, w.strip ? w.strip.len : W, 4, INK)
   g.alpha(1)
   if (w.slow > 0) {
     g.alpha(0.22)
     g.rect(w.cam.x, w.cam.y, W, H, '#1a3a6a')
     g.alpha(1)
   }
-  if(w.belt){
-    const start=Math.floor((w.cam.x-30)/W)*W
-    drawDecor(w,start)
-    drawDecor(w,start+W)
-  } else drawDecor(w)
+  if (!w.belt) drawDecor(w)
   if (w.cage) drawCageFloor(w)
   // shadows
-  if(w.mounts)for(const a of w.mounts) shadow(a.x,a.y,26)
+  if (w.mounts) for (const a of w.mounts) shadow(a.x, a.y, 26)
   for (const k of w.props) g.ellipse(k.x, k.y + 1, 11, 3, 'rgba(5,4,14,0.5)')
   if (w.stall) g.ellipse(w.stall.x, w.stall.y + 1, 26, 4, 'rgba(5,4,14,0.5)')
   for (const e of w.enemies) {
@@ -55,8 +50,8 @@ export function drawWorld(w, o = {}) {
       shadow(e.x, e.y, (e.def.w + 6) * (e.scale || 1), e.z)
   }
   const p = w.player
-  if (p.st !== 'out') shadow(meX(w, p), p.y, p.ride?26:13, p.z, true)
-  for (const k of w.pickups) shadow(k.x, k.y, 5, k.z)
+  if (p.st !== 'out') shadow(meX(w, p), p.y, p.ride ? 26 : 13, p.z, true)
+  for (const k of w.pickups) shadow(k.x, k.y, k.kind === 'coins' ? 5 : k.kind === 'chicken' ? 12 : 9, k.z)
   for (const it of w.items) shadow(it.x, it.y, it.kind === 'manhole' ? 12 : 6, it.z)
   // telegraphs sit on top of the floor and the shadows, under every body
   drawGroundHazards(w)
@@ -67,14 +62,27 @@ export function drawWorld(w, o = {}) {
       dangerSpot(w, e.x, e.y + 1, e.def.w + 8, 6, clamp(1 - e.z / 170, 0, 1))
   // y-sorted actors
   const list = []
-  if(w.mounts) for (const a of w.mounts)list.push([a.y-1,()=>drawMount(w,a)])
+  if (w.device) drawDevice(w, list, dangerLane, dangerSpot)
+  if (w.mounts) for (const a of w.mounts) list.push([a.y - 1, () => drawMount(w, a)])
+  for (const f of w.fx)
+    if (f.type === 'cache')
+      list.push([
+        f.y - 1,
+        () => g.spr(f.chest ? 'prop:15' : 'prop:3', f.x, f.y, { alpha: Math.min(1, (f.life - f.t) * 4) }),
+      ])
   for (const k of w.props) list.push([k.y, () => (k.gim ? drawGimProp(w, k, o.quiet) : drawProp(k))])
+  if (w.machine) list.push([w.machine.y, () => drawMachine(w, w.machine)])
   if (w.stall) list.push([w.stall.y, () => drawStall(w, w.stall)])
   if (w.cage) {
     list.push([w.cage.m.y, () => drawMachine(w, w.cage.m)])
     for (const t of w.cage.targets) list.push([t.y, () => drawTarget(w, t)])
   }
-  for (const k of w.pickups) list.push([k.y - 0.5, () => drawPickup(w, k)])
+  for (const k of w.pickups) {
+    // Give the drop a short, unoccluded arc. Once it lands it sits
+    // behind feet in its row so the player silhouette stays intact.
+    const rising = k.kind !== 'coins' && k.t < 0.49 && k.z > 5
+    list.push([rising ? w.floor[1] + 2 : k.y - 0.5, () => drawPickup(w, k)])
+  }
   for (const it of w.items) list.push([it.y - 0.4, () => drawItem(w, it)])
   // a body in front of her that is flashing white from a hit goes behind her for those frames, so
   // the flat flash never stands in for her
@@ -84,14 +92,19 @@ export function drawWorld(w, o = {}) {
       // the SPECIAL tiger runs behind every body on the floor, so the hits it lands stay in view
       list.push([h.kind === 'tiger' ? -1e9 : h.y + 0.2, () => drawHazardActor(w, h)])
     else if (h.kind === 'rush') list.push([h.y, () => drawRush(w, h)])
-    else if(h.kind==='shade')list.push([h.y-1,()=>{
-      const frame='lords:'+(Math.floor(h.t*14)%2 ? 13:15)
-      const flip=h.dir<0
-      for(let i=2;i>0;i--)g.spr(frame,h.x-h.dir*15*i,h.y,{flip,scale:0.82,sil:'#ea3164',alpha:0.32/i})
-      g.sprKeyline(frame,h.x,h.y,'#ffa277',INK,{flip,scale:0.82})
-      g.spr(frame,h.x,h.y,{flip,scale:0.82,sil:'#38153d',alpha:0.82})
-      g.line(h.x+12*h.dir,h.y-32,h.x+24*h.dir,h.y-31,'#ff473d',2)
-    }])
+    else if (h.kind === 'shade')
+      list.push([
+        h.y - 1,
+        () => {
+          const frame = 'lords:' + (Math.floor(h.t * 14) % 2 ? 13 : 15)
+          const flip = h.dir < 0
+          for (let i = 2; i > 0; i--)
+            g.spr(frame, h.x - h.dir * 15 * i, h.y, { flip, scale: 0.82, sil: '#ea3164', alpha: 0.32 / i })
+          g.sprKeyline(frame, h.x, h.y, '#ffa277', INK, { flip, scale: 0.82 })
+          g.spr(frame, h.x, h.y, { flip, scale: 0.82, flashColor: '#54183a', flash: 0.43 })
+          g.line(h.x + 12 * h.dir, h.y - 32, h.x + 24 * h.dir, h.y - 31, '#ff473d', 2)
+        },
+      ])
   list.push([p.y + 0.1, () => drawPlayer(w, p)])
   // shots and after-images take their place in depth like everything else on the floor
   for (const s of w.shots) list.push([s.y + 0.05, () => drawShot(s)])
@@ -107,8 +120,8 @@ export function drawWorld(w, o = {}) {
   ctx.restore()
   g.shift(0, 0)
   if (!o.quiet) {
-    const words=drawPops(w, o.paused)
-    if(w.phase!=='clear' && !(w.phase==='go' && w.phaseT>0.16)) drawNums(w,words,o.paused)
+    const words = drawPops(w, o.paused)
+    if (w.phase !== 'clear' && !(w.phase === 'go' && w.phaseT > 0.16)) drawNums(w, words, o.paused)
   }
   drawOffscreen(w)
   drawGo(w)
@@ -143,11 +156,11 @@ function drawGo(w) {
   const roll = w.strip?.cue > 0
   if (!roll && (w.phase !== 'go' || w.trans || w.phaseT < 0.4)) return
   if ((roll ? w.time : w.phaseT - 0.4) % 0.6 > 0.42) return
-  if(w.belt && w.player.inp.x>0) return
+  if (w.belt && w.player.inp.x > 0) return
   const x = W - 96
-  const me=meScreen(w,w.player)
-  const y = me && me.x1>=x-6 ? Math.min(104,Math.round(me.y0-22)):104
-  if (y<54 || (w.combo && y<91)) return
+  const me = meScreen(w, w.player)
+  const y = me && me.x1 >= x - 6 ? Math.min(104, Math.round(me.y0 - 22)) : 104
+  if (y < 54 || (w.combo && y < 91)) return
   g.text('GO', x, y - 14, { f: 'l', s: 2, c: '#ffcf3f', ol: INK })
   const ax = x + 58 + (Math.floor(w.phaseT * 8) % 2)
   for (let i = 0; i < 12; i++) g.rect(ax + i, y - 12 + i, 1, (12 - i) * 2, INK)
@@ -221,9 +234,9 @@ function decorFor(w) {
   decorCache.set(w, d)
   return d
 }
-function drawDecor(w,offset=0) {
+function drawDecor(w, offset = 0) {
   for (const o of decorFor(w)) {
-    const x = Math.round(o.x)+offset,
+    const x = Math.round(o.x) + offset,
       y = Math.round(o.y)
     switch (o.k) {
       case 'manhole':
@@ -257,7 +270,7 @@ function drawDecor(w,offset=0) {
         g.alpha(0.5)
         g.rect(offset, o.y, W, 4, '#c8a020')
         g.alpha(0.45)
-        for (let xx = 2; xx < W; xx += 4) g.rect(offset+xx, o.y + 1, 2, 2, '#ffe060')
+        for (let xx = 2; xx < W; xx += 4) g.rect(offset + xx, o.y + 1, 2, 2, '#ffe060')
         g.alpha(1)
         break
       case 'petal':
@@ -335,22 +348,42 @@ const flashOver = (w, e, p) =>
   Math.abs(e.x - p.x) < bodyW(e) + 24 &&
   e.y - p.y < 30 &&
   p.st !== 'out'
-function drawMount(w,a){
-  const key='haetae:'+(a.exit?(Math.floor(a.t*8)%2?13:14):a.t<0.65?0:1)
-  g.sprRim(key,a.x,a.y,'#6bf0d3',{flip:a.dir<0,alpha:a.t>8&&!a.exit&&Math.floor(a.t*10)%2?0.5:1})
-  if(a.exit || a.t<0.42)return
-  const y=a.y-60+Math.round(Math.sin(w.time*8)*2)
-  for(let j=0;j<5;j++)g.rect(a.x-5+j,y+j,11-2*j,1,'#ffe774')
+function drawMount(w, a) {
+  const key = 'haetae:' + (a.exit ? (Math.floor(a.t * 8) % 2 ? 13 : 14) : a.t < 0.65 ? 0 : 1)
+  g.sprRim(key, a.x, a.y, '#6bf0d3', {
+    flip: a.dir < 0,
+    alpha: a.t > 8 && !a.exit && Math.floor(a.t * 10) % 2 ? 0.5 : 1,
+  })
+  if (a.exit || a.t < 0.42) return
+  const y = a.y - 60 + Math.round(Math.sin(w.time * 8) * 2)
+  for (let j = 0; j < 5; j++) g.rect(a.x - 5 + j, y + j, 11 - 2 * j, 1, '#ffe774')
 }
-function rideKey(p){
-  const base=p.sheet==='hero'?4:8
-  const frame=p.st==='atk'? (p.t*60<p.atk?.start?2:3):p.st==='charge'?2:
-      p.st==='dodge'||p.st==='airatk'||p.st==='airswing'||p.st==='special'||p.st==='desp'?3:
-        p.st==='jump'||(Math.floor(p.ride.step)%2)?1:0
-  return 'haetae:'+(base+frame)
+function rideKey(p) {
+  const base = p.sheet === 'hero' ? 4 : 8
+  const frame =
+    p.st === 'atk'
+      ? p.t * 60 < p.atk?.start
+        ? 2
+        : 3
+      : p.st === 'charge'
+        ? 2
+        : p.st === 'dodge' ||
+            p.st === 'airatk' ||
+            p.st === 'airswing' ||
+            p.st === 'special' ||
+            p.st === 'desp'
+          ? 3
+          : p.st === 'jump' || Math.floor(p.ride.step) % 2
+            ? 1
+            : 0
+  return 'haetae:' + (base + frame)
 }
-const playerKey = (p) => p.ride ? rideKey(p) :
-  typeof p.frame === 'string' ? 'throws:' + (p.throwBase + +p.frame.slice(1)) : p.sheet + ':' + p.frame
+const playerKey = (p) =>
+  p.ride
+    ? rideKey(p)
+    : typeof p.frame === 'string'
+      ? 'throws:' + (p.throwBase + +p.frame.slice(1))
+      : p.sheet + ':' + p.frame
 // A sprite's box in world units (feet pivot, flip and scale applied).
 function sprBox(key, x, y, flip, sc = 1) {
   const f = g.frameOf(key)
@@ -382,13 +415,13 @@ function seeThrough(w, p, list) {
   for (const k of w.props)
     if (k.gim && k.y > p.y + 0.1 && Math.abs(k.x - p.x) < 14 && k.y - p.y < 40 && k.kind === 'cabinet')
       hid = area
-  if (hid < area * 0.3) return
+  if (hid < area * 0.27) return
   // Restore enough of the real pose to read which way the bat is facing.
   // Keep the foreground enemy visible through the player.
-  if (hid >= area * 0.52)
+  if (hid >= area * 0.41)
     g.sprHue(key, meX(w, p), p.y - p.z, paletteOf(w.run.char, w.run.color), {
       flip: p.dir < 0,
-      alpha: 0.6,
+      alpha: 0.85,
     })
   g.sprOutline(key, meX(w, p), p.y - p.z, OUTLINE[w.run.char] || OUTLINE.danbi, { flip: p.dir < 0 })
 }
@@ -405,10 +438,10 @@ function drawPlayer(w, p) {
     p.st !== 'special' &&
     w.phase !== 'clear' &&
     Math.floor(w.time * 20) % 2 === 0
-  if(p.webUntil>w.time) {
-    g.oval(x,p.y,18,6,'#cca7ff')
-    g.oval(x,p.y,10,3,'#cca7ff')
-    for(let i=-1;i<=1;i++)g.line(x+i*12,p.y-5,x-i*12,p.y+5,'#cca7ff')
+  if (p.webUntil > w.time) {
+    g.oval(x, p.y, 18, 6, '#cca7ff')
+    g.oval(x, p.y, 10, 3, '#cca7ff')
+    for (let i = -1; i <= 1; i++) g.line(x + i * 12, p.y - 5, x - i * 12, p.y + 5, '#cca7ff')
   }
   if (p.st === 'charge') {
     const lvl = p.chargeLvl
@@ -416,10 +449,11 @@ function drawPlayer(w, p) {
     const c = sweet ? '#ffffff' : lvl === 2 ? '#ffcf3f' : lvl === 1 ? '#fff6e0' : '#8a86a8'
     g.ring(x, p.y - 2, 16 + Math.sin(w.time * 30) * 2, 5, c)
     if (lvl >= 1) for (let i = 0; i < 3; i++) g.rect(x + (r() - 0.5) * 30, y - r() * 60, 1, 2 + lvl, c)
-    g.sprRim(key, x, y, c, { flip: p.dir < 0, alpha: blink ? 0.4 : 1, flash: sweet ? 0.6 : 0, hue: pal })
+    g.sprRim(key, x, y, c, { flip: p.dir < 0, alpha: blink ? 0.8 : 1, flash: sweet ? 0.6 : 0, hue: pal })
     return
   }
-  if (p.shield > 0) g.ring(x, y - 32, 18, 34, 'rgba(255,225,77,0.5)')
+  if (p.shield > 0 && (!p.ironUntil || p.ironUntil - w.time > 0.45 || w.frames % 6 < 4))
+    g.ring(x, y - 32, 18, 34, 'rgba(255,225,77,0.5)')
   const a = p.st === 'atk' ? p.atk : null
   const af = a ? p.t * 60 * w.b.atkSpeed : 0
   // the manhole overhead: shoulder-wide, behind her head, its rim in her open hands (the T2
@@ -427,7 +461,7 @@ function drawPlayer(w, p) {
   if (a?.heave && af < a.start) itemPix('manhole_up', x, y - 109 / ZOOM + (Math.floor(af / 6) % 2), { r: 24 })
   g.sprHue(key, x, y, pal, {
     flip: p.dir < 0,
-    alpha: blink ? 0.35 : 1,
+    alpha: blink ? 0.76 : 1,
     // the tiger is called in a cyan flare; the WISP DASH leaves him readable among his after-images
     flash: p.st === 'special' ? (p.wisp ? 0.15 : 0.5) : 0,
     flashColor: '#5ef0ff',
@@ -655,8 +689,9 @@ function drawItem(w, it) {
     return
   }
   const bob = it.z > 0 ? 0 : Math.round(Math.sin(w.time * 4 + it.x) * 1)
-  itemPix(it.kind, x, y + 1 + (it.kind === 'manhole' ? 2 : 0), { t: w.time, lit: it.lit != null })
-  if (it.kind === 'coal' && r() < 0.3) g.rect(x + (r() - 0.5) * 6, y - 8 - r() * 8, 1, 1, '#ff8a3d')
+  const lid = it.kind === 'manhole'
+  if (lid) itemPix('manhole', x, y + 3)
+  const height = lid ? 8 : floorGear(w, it, y)
   if (it.lit != null) {
     // the last of the fuse: a ring pulsing round it says stand clear
     if (it.lit < 0.45 && Math.floor(w.time * 16) % 2) g.ring(x, y - 1, 10, 4, '#ffcf3f')
@@ -666,8 +701,8 @@ function drawItem(w, it) {
   if (it.z <= 0 && it.t > 0.3) {
     const p = w.player
     const near = Math.abs(p.x - it.x) < 22 * w.b.pickReach && Math.abs(p.y - it.y) < 10
-    if (near || Math.floor(w.time * 3) % 2) {
-      const ay = y - (it.kind === 'manhole' ? 12 : 16) + bob
+    if (near || (it.t < 1.5 && Math.floor(w.time * 4) % 2)) {
+      const ay = y - height - 4 + bob
       const c = near ? '#ffcf3f' : '#fff6e0'
       g.rect(x - 3, ay - 3, 7, 2, INK)
       g.rect(x - 2, ay - 1, 5, 2, INK)
@@ -867,10 +902,10 @@ function drawEnemy(w, e) {
     o.alpha = clamp(1.2 - e.door / 0.5, 0.3, 1)
   }
   if (e.def.boss && e.dead) {
-    if(e.t>0.8) {
+    if (e.t > 0.8) {
       o.flash = Math.floor(e.t * 12) % 2 ? 0.45 : 0
       o.flashColor = '#ff4a5a'
-      o.alpha = clamp((2.12 - e.t)*1.35, 0, 1)
+      o.alpha = clamp((2.12 - e.t) * 1.35, 0, 1)
     }
   }
   // the victim shudders in place while the freeze holds
@@ -895,9 +930,9 @@ function drawEnemy(w, e) {
         : null
   // PACK LEADER's howl: an amber ring turning under every hasted ghost, drawn under the body
   if (e.howled > w.time && !e.dead && !(e.door > 0)) hasteMark(w, e, sc)
-  if(e.blessed>w.time && !e.dead) {
-    g.oval(x,y-26,23,34,'#64e5ab')
-    g.oval(x,y-27,24,33,'#196975')
+  if (e.blessed > w.time && !e.dead) {
+    g.oval(x, y - 26, 23, 34, '#64e5ab')
+    g.oval(x, y - 27, 24, 33, '#196975')
   }
   if (e.def.halo && !e.dead && !(e.door > 0)) nimbus(w, e, x, y, sc)
   // a dark keyline outside the colour rim keeps it off a red or busy backdrop and apart from
@@ -928,7 +963,7 @@ function drawEnemy(w, e) {
     (e.stun > 0.5 && e.st === 'hurt' && e.guardBroken)
   if (dizzy) {
     // three baseballs circling the head
-    const top = (sprBox(key,x,y,o.flip,sc)?.y0 ?? y - e.def.h * sc) - 6
+    const top = (sprBox(key, x, y, o.flip, sc)?.y0 ?? y - e.def.h * sc) - 6
     const rad = 10 * sc
     for (let i = 0; i < 3; i++) {
       const a = w.time * 7 + (i * Math.PI * 2) / 3
@@ -945,59 +980,26 @@ function drawProp(k) {
   const x = Math.round(k.x),
     y = Math.round(k.y - (k.z || 0))
   if (k.kind === 'box') {
-    // a slatted wooden crate with a cross brace
-    g.rect(x - 10, y - 16, 20, 16, '#5a3418')
-    g.rect(x - 8, y - 14, 16, 12, '#8a5a2e')
-    g.rect(x - 8, y - 10, 16, 1, '#6a4220')
-    g.rect(x - 8, y - 6, 16, 1, '#6a4220')
-    g.line(x - 7, y - 3, x + 7, y - 13, '#b07a40', 2)
-    g.rect(x - 10, y - 16, 20, 1, '#c98a4a')
-    g.box(x - 11, y - 17, 22, 18, INK)
+    const frame =
+      k.drop === 'card' || k.drop === 'toad'
+        ? 14
+        : k.drop === 'item'
+          ? 12
+          : k.drop === 'rice' || k.drop === 'chicken'
+            ? 13
+            : 0
+    g.spr('prop:' + frame, x, y)
     return
   }
-  // an oil drum; batted, it tumbles end over end; one rolling into a boss arena is on its side
-  if (k.rollIn || (k.fly && Math.floor(Math.abs(k.spin || 0)) % 2)) {
-    g.rect(x - 10, y - 16, 20, 14, '#a82a2a')
-    g.rect(x - 10, y - 16, 20, 3, '#6e1a1e')
-    // rolling, the shine travels round the barrel
-    const roll = k.rollIn ? (Math.floor(Math.abs(k.spin) * 2) % 3) * 3 - 3 : 0
-    g.rect(x - 10, y - 10 + roll, 20, 2, '#e0524a')
-    g.rect(x - 5, y - 16, 2, 14, '#5a1418')
-    g.rect(x + 3, y - 16, 2, 14, '#5a1418')
-    g.ellipse(x + 10 * Math.sign((k.fly || k.rollIn).vx), y - 9, 2, 7, '#c43a34')
-    g.box(x - 11, y - 17, 22, 16, INK)
-    return
-  }
-  g.rect(x - 8, y - 20, 16, 20, '#a82a2a')
-  g.rect(x - 8, y - 20, 3, 20, '#6e1a1e')
-  g.rect(x - 4, y - 20, 2, 20, '#e0524a')
-  g.rect(x + 6, y - 20, 2, 20, '#741c20')
-  g.rect(x - 8, y - 14, 16, 2, '#5a1418')
-  g.rect(x - 8, y - 15, 16, 1, '#d84a3a')
-  g.rect(x - 8, y - 7, 16, 2, '#5a1418')
-  g.rect(x - 8, y - 8, 16, 1, '#d84a3a')
-  g.box(x - 9, y - 21, 18, 22, INK)
-  g.ellipse(x, y - 20, 8, 2, '#c43a34')
-  g.ellipse(x, y - 20, 5, 1, '#4a1014')
+  // The upright and rolling drums have different pivots and highlights.
+  const rolling = k.rollIn || (k.fly && (k.fly.roll || Math.floor(Math.abs(k.spin || 0)) % 2))
+  if (rolling) {
+    const direction = (k.fly || k.rollIn).vx
+    g.spr('prop:2', x, y, { flip: direction < 0 })
+    const glint = Math.sin(k.spin || 0)
+    g.line(x - 10, y - 10 + glint * 6, x + 5, y - 10 + glint * 6, 'rgba(255,199,100,0.4)')
+  } else g.spr('prop:1', x, y)
 }
-const PICK = { rice: 'icon21:12', soda: 'icon21:13', chicken: 'pick:feast' }
-function drawPickup(w, k) {
-  const bob = k.z > 0 ? 0 : Math.round(Math.sin(w.time * 5 + k.x) * 1.5)
-  const blink = k.kind === 'coins' && k.t > 10 && Math.floor(k.t * 10) % 2
-  if (blink) return
-  if(k.kind==='seal'){
-    const sc=SCHOOLS[charmById[k.loot.id]?.school]
-    const y=k.y-k.z+bob
-    g.ellipse(k.x,y-1,11,3,'#16122f')
-    g.oval(k.x,y-1,11,3,sc?.color||'#ffe14d')
-    g.sprRim('icon21:'+(sc?.icon??4),k.x,y-4,sc?.color||'#ffe14d')
-    return
-  }
-  if (k.kind === 'coins') return coin(k.x, k.y - k.z - 6 + bob, 8, { world: true })
-  if (k.kind === 'toad' || k.kind === 'card') return treasurePix(w, k, bob)
-  g.spr(PICK[k.kind], k.x, k.y - k.z - 2 + bob)
-}
-
 // ---------------- hazards ----------------
 // ---------------- telegraphs ----------------
 // One look for every patch of floor about to be hit, whoever or whatever does it: a red ellipse
@@ -1140,13 +1142,13 @@ function drawCrack(f) {
 }
 function drawGroundHazards(w) {
   const mv = w.boss?.mv
-  if(mv?.id==='moon' && mv.safe && !mv.punish) {
+  if (mv?.id === 'moon' && mv.safe && !mv.punish) {
     // A moving glint on the one safe line, drawn underneath the projectiles.
-    const y=mv.safe
-    for(let dx=0;dx<VW;dx+=18) {
-      const x=w.cam.x+dx
-      g.rect(x,y-1,9,3,'#003746')
-      g.rect(x+1,y,7,1,'#79ffec')
+    const y = mv.safe
+    for (let dx = 0; dx < VW; dx += 18) {
+      const x = w.cam.x + dx
+      g.rect(x, y - 1, 9, 3, '#003746')
+      g.rect(x + 1, y, 7, 1, '#79ffec')
     }
   }
   if (mv?.strike && !mv.hit && !w.boss.dead)
@@ -1168,8 +1170,15 @@ function drawGroundHazards(w) {
         break
       }
       case 'mark':
-        if(h.attack==='drum')dangerSpot(w,h.x,h.y,h.r,markDepth(h),h.t/h.life)
-        else if(h.attack==='prayer')g.oval(h.x,h.y,h.r*h.t/h.life,markDepth(h)*h.t/h.life,'#61ebba')
+        if (h.landing) {
+          const color = h.attack === 'dive' ? '#68f5ff' : '#ffe34b'
+          dangerSpot(w, h.x, h.y, h.r, markDepth(h), h.t / h.life)
+          g.oval(h.x, h.y, h.r + 1, markDepth(h) + 1, color)
+          g.line(h.x - 5, h.y, h.x + 5, h.y, color)
+          g.line(h.x, h.y - 3, h.x, h.y + 3, color)
+        } else if (h.attack === 'drum') dangerSpot(w, h.x, h.y, h.r, markDepth(h), h.t / h.life)
+        else if (h.attack === 'prayer')
+          g.oval(h.x, h.y, (h.r * h.t) / h.life, (markDepth(h) * h.t) / h.life, '#61ebba')
         break
       case 'reach':
       case 'slam': {
@@ -1293,30 +1302,10 @@ function drawStove(w, k, x, y) {
   const lit = k.lit
   const hot = lit && Math.floor(w.time * 12) % 2
   const t = lit ? (k.tip || 1) * 2 : 0
-  // legs and body
-  g.rect(x - 7, y - 3, 2, 3, INK)
-  g.rect(x + 5, y - 3, 2, 3, INK)
-  g.rect(x - 9, y - 19, 18, 17, INK)
-  g.rect(x - 8, y - 18, 16, 15, hot ? '#6a2a22' : '#3e3a46')
-  g.rect(x - 8, y - 18, 3, 15, hot ? '#9a3a2a' : '#6a6672')
-  g.rect(x + 5, y - 18, 3, 15, '#28242e')
-  g.rect(x - 8, y - 11, 16, 1, '#55505e')
-  // the draught door, glowing
-  g.rect(x - 3, y - 8, 6, 4, INK)
-  g.rect(x - 2, y - 7, 4, 2, hot ? '#ffcf3f' : '#ff6a3d')
-  // the top: a hot rim round a briquette face
-  g.alpha(lit ? 0.5 : 0.22)
-  g.ellipse(x + t, y - 19, 13, 6, '#ff6a3d')
+  g.spr('prop:8', x, y, { rot: lit ? t * 0.16 : 0, flash: hot ? 0.55 : 0, flashColor: '#ff9922' })
+  g.alpha(lit ? 0.3 : 0.13)
+  g.ellipse(x + t, y - 19, 13, 5, '#ff7427')
   g.alpha(1)
-  g.ellipse(x + t, y - 19, 10, 4, INK)
-  g.ellipse(x + t, y - 19, 9, 3, '#9a5a3a')
-  g.ellipse(x + t, y - 19, 7, 2, '#2a1a14')
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2
-    const c = Math.floor(w.time * (lit ? 14 : 5) + i) % 3 ? '#ff6a3d' : '#ffcf3f'
-    g.rect(x + t + Math.cos(a) * 5, y - 19 + Math.sin(a) * 1.4, 1, 1, c)
-  }
-  g.rect(x + t, y - 19, 1, 1, '#ffcf3f')
   // heat over it; flames once it is going to go
   if (lit)
     for (let i = 0; i < 4; i++) {
@@ -1337,42 +1326,18 @@ function drawCabinet(w, k, x, y, quiet) {
     g.ellipse(x, y + 2, 18, 5, blink ? '#ff4a5a' : '#5ef0ff')
     g.alpha(1)
   }
-  g.rect(x - 13, y - 56, 26, 56, INK)
-  g.rect(x - 12, y - 55, 24, 54, '#1c1a22')
-  g.rect(x - 12, y - 55, 2, 54, '#ffcf3f')
-  g.rect(x + 10, y - 55, 2, 54, '#b88a1a')
-  // marquee
-  g.rect(x - 10, y - 54, 20, 6, dead ? '#3a3440' : Math.floor(w.time * 3) % 2 ? '#ffcf3f' : '#ffe48a')
-  g.rect(x - 7, y - 52, 14, 2, dead ? '#2a2630' : '#e8343f')
-  // screen, bezel tipped back
-  g.rect(x - 10, y - 46, 20, 17, INK)
-  g.rect(x - 9, y - 45, 18, 15, dead ? '#0c0c12' : blink ? '#4a0a1a' : '#0a2440')
-  if (!dead) g.rect(x - 9, y - 45, 18, 1, '#5ef0ff')
-  // control panel, stick and buttons
-  g.rect(x - 12, y - 28, 24, 6, '#2e2a38')
-  g.rect(x - 12, y - 28, 24, 1, '#6a6476')
-  g.rect(x - 7, y - 32, 1, 4, '#c8c8d8')
-  g.rect(x - 8, y - 33, 3, 2, '#e8343f')
-  g.rect(x + 1, y - 27, 2, 2, '#ffcf3f')
-  g.rect(x + 5, y - 27, 2, 2, '#5ef0ff')
-  // coin door
-  g.rect(x - 4, y - 17, 8, 9, '#141218')
-  g.rect(x - 1, y - 15, 2, 3, dead ? '#3a3440' : '#ff4a5a')
-  if(quiet) return
+  g.spr(dead ? 'prop:11' : 'prop:9', x, y, { flash: k.shake > 0 ? 0.45 : 0 })
+  if (quiet || dead) return
   // what the screen says, in screen pixels so the digits stay sharp
   const cam = drawWorld.cam
   const sx = g.toScreenX(x),
-    sy = g.toScreenY(y - 45)
+    sy = g.toScreenY(y - 33)
   g.camera(null)
-  if (dead) g.text('GAME OVER', sx, sy - 24, { f: 's', c: '#8a86a8', align: 'center' })
-  else {
-    g.text('CONTINUE?', sx, sy - 24, { f: 's', c: blink ? '#ff4a5a' : '#5ef0ff', align: 'center' })
-    g.text(String(Math.max(0, Math.ceil(k.count) - 1)), sx, sy + 4, {
-      f: 'l',
-      c: blink ? '#ff4a5a' : '#ffcf3f',
-      align: 'center',
-    })
-  }
+  g.text(String(Math.max(0, Math.ceil(k.count) - 1)), sx, sy - 6, {
+    f: 'm',
+    c: blink ? '#ff312e' : INK,
+    align: 'center',
+  })
   g.camera(cam)
 }
 // A shaman's drum stood up on its frame, face to us like the great drums on the altar,
@@ -1385,19 +1350,7 @@ function drawBuk(w, k, x, y) {
     g.ellipse(x, cy, 19, 18, '#ffcf3f')
     g.alpha(1)
   }
-  // the frame: two splayed legs and a crossbar
-  g.line(x - 10, cy + 4, x - 14, y, '#3a1e12', 3)
-  g.line(x + 10, cy + 4, x + 14, y, '#3a1e12', 3)
-  g.rect(x - 13, y - 6, 26, 2, '#4a2a18')
-  // shell rim, red lacquer with brass studs
-  g.ellipse(x, cy, 14, 14, INK)
-  g.ellipse(x, cy, 13, 13, '#a82a2a')
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2
-    g.rect(x + Math.cos(a) * 11.5, cy + Math.sin(a) * 11.5, 1, 1, '#ffcf3f')
-  }
-  g.ellipse(x, cy, 10, 10, INK)
-  g.ellipse(x, cy, 9.5, 9.5, ready ? '#f4e8cc' : '#a89c86')
+  g.spr('prop:10', x, y, { flash: ready ? 0 : 0.35, flashColor: INK })
   // samtaegeuk: three commas round the middle, spinning a moment after a strike
   const cols = ['#e8343f', '#3a6ad8', '#ffcf3f']
   const spin = k.cd > 5.4 ? w.time * 24 : 0
@@ -1475,19 +1428,26 @@ function drawStrikeMarks(w) {
     if (h.leap && h.from?.hidden && !h.fired && !h.gone) {
       // A descending silhouette follows the exact sim mark. Losing height
       // and a solid white rim tell when the last half-second locks.
-      const k=clamp(1-(h.warn-h.t)/0.5,0,1)
-      const e=h.from, x=h.x, y=h.y
-      g.ellipse(x,y,10+18*k,3+5*k,'rgba(12,5,25,.82)')
-      g.oval(x,y,h.r,markDepth(h),k>0?'#ffed8a':'#fd5b83')
-      const key=e.def.sprite[k>0.8?3:1]
-      const dy=Math.min(y-w.cam.y-74,82)*(1-k*k)
-      const size=e.scale*(0.42+0.58*k)
-      const flip=w.player.x<x
-      for (let j=-1;j<=1;j+=2) {
-        g.line(x+j*14,y-dy-10,x+j*21,y-dy-30,'#94aeec',1)
-        g.line(x+j*18,y-dy-4,x+j*24,y-dy-18,'#ffffff',1)
+      const k = clamp(1 - (h.warn - h.t) / 0.5, 0, 1)
+      const e = h.from,
+        x = h.x,
+        y = h.y
+      g.ellipse(x, y, 10 + 18 * k, 3 + 5 * k, 'rgba(12,5,25,.82)')
+      g.oval(x, y, h.r, markDepth(h), k > 0 ? '#ffed8a' : '#fd5b83')
+      const key = e.def.sprite[k > 0.8 ? 3 : 1]
+      const dy = Math.min(y - w.cam.y - 74, 82) * (1 - k * k)
+      const size = e.scale * (0.42 + 0.58 * k)
+      const flip = w.player.x < x
+      for (let j = -1; j <= 1; j += 2) {
+        g.line(x + j * 14, y - dy - 10, x + j * 21, y - dy - 30, '#94aeec', 1)
+        g.line(x + j * 18, y - dy - 4, x + j * 24, y - dy - 18, '#ffffff', 1)
       }
-      g.sprRim(key,x,y-dy,k?'#fff2a6':'#adcfff',{flip,scale:size,alpha:0.7+0.3*k,hue:e.def.hue})
+      g.sprRim(key, x, y - dy, k ? '#fff2a6' : '#adcfff', {
+        flip,
+        scale: size,
+        alpha: 0.7 + 0.3 * k,
+        hue: e.def.hue,
+      })
     }
     if (h.kind !== 'pillar') continue
     // The column is narrower than its footprint. Keep the actual perimeter
@@ -1584,16 +1544,17 @@ function drawHazardActor(w, h) {
   } else if (h.kind === 'scrap') {
     if (!h.landed) drawScrap(h.x, h.y - (1 - clamp(h.t / h.drop, 0, 1)) * 220, h)
     else {
-      if(h.core){
-        const tx=h.from.x, ty=h.from.y-37
-        g.line(h.x,h.y-9,tx,ty,'#402a13',3)
-        g.line(h.x,h.y-9,tx,ty,'#ffcf3f')
-        for(let j=0;j<3;j++) {
-          const k=(w.time*1.25+j/3)%1
-          g.rect(h.x+(tx-h.x)*k-1,h.y-10+(ty-h.y+9)*k,3,3,'#fff4ae')
+      if (h.core) {
+        const tx = h.from.x,
+          ty = h.from.y - 37
+        g.line(h.x, h.y - 9, tx, ty, '#402a13', 3)
+        g.line(h.x, h.y - 9, tx, ty, '#ffcf3f')
+        for (let j = 0; j < 3; j++) {
+          const k = (w.time * 1.25 + j / 3) % 1
+          g.rect(h.x + (tx - h.x) * k - 1, h.y - 10 + (ty - h.y + 9) * k, 3, 3, '#fff4ae')
         }
-        g.oval(h.x,h.y,17,7,'#ffcf3f')
-        g.oval(h.x,h.y-9,15,12,Math.floor(8*w.time)%2?'#ffcf3f':'#ff8a3d')
+        g.oval(h.x, h.y, 17, 7, '#ffcf3f')
+        g.oval(h.x, h.y - 9, 15, 12, Math.floor(8 * w.time) % 2 ? '#ffcf3f' : '#ff8a3d')
       }
       drawScrap(h.x, h.y, h, Math.floor(w.time * 4) % 2)
     }
@@ -1623,32 +1584,34 @@ function drawShot(s) {
   }
   switch (s.kind) {
     case 'fastball': {
-      const d=Math.sign(s.vx)
-      const color=s.owner==='p'?'#72fbff':'#ff6738'
-      for(let j=-2;j<=2;j++)g.line(x-d*4,y+j*2,x-d*(24-Math.abs(j)*5),y+j*1.5,color,2)
-      g.ellipse(x,y,9,9,INK)
-      g.ellipse(x,y,8,8,color)
-      g.ellipse(x,y,6,6,'#fff6d8')
-      for(const r of [-1,1]) for(let j=-1;j<=1;j++)
-        g.line(x+r*(2+Math.abs(j)),y+j*3,x+r*(4+Math.abs(j)),y+j*3-1,'#ed3050')
+      const d = Math.sign(s.vx)
+      const color = s.owner === 'p' || s.practice ? '#72fbff' : '#ff6738'
+      for (let j = -2; j <= 2; j++)
+        g.line(x - d * 4, y + j * 2, x - d * (24 - Math.abs(j) * 5), y + j * 1.5, color, 2)
+      g.ellipse(x, y, 9, 9, INK)
+      g.ellipse(x, y, 8, 8, color)
+      g.ellipse(x, y, 6, 6, '#fff6d8')
+      for (const r of [-1, 1])
+        for (let j = -1; j <= 1; j++)
+          g.line(x + r * (2 + Math.abs(j)), y + j * 3, x + r * (4 + Math.abs(j)), y + j * 3 - 1, '#ed3050')
       return
     }
     case 'arrow': {
-      const d=Math.sign(s.vx)||1
-      const c=s.owner==='p'?'#7fffff':'#fff1ae'
-      g.line(x-25*d,y,x+4*d,y,INK,3)
-      g.line(x-26*d,y,x+4*d,y,c,1)
-      for(const side of [-1,1]){
-        g.line(x+4*d,y,x-3*d,y+3*side,c,2)
-        g.line(x-19*d,y,x-24*d,y+3*side,'#ff493f',2)
+      const d = Math.sign(s.vx) || 1
+      const c = s.owner === 'p' ? '#7fffff' : '#fff1ae'
+      g.line(x - 25 * d, y, x + 4 * d, y, INK, 3)
+      g.line(x - 26 * d, y, x + 4 * d, y, c, 1)
+      for (const side of [-1, 1]) {
+        g.line(x + 4 * d, y, x - 3 * d, y + 3 * side, c, 2)
+        g.line(x - 19 * d, y, x - 24 * d, y + 3 * side, '#ff493f', 2)
       }
       return
     }
     case 'web':
-      g.ellipse(x,y,8,7,'#412660')
-      g.oval(x,y,8,7,'#daabff')
-      g.oval(x,y,4,4,'#ddaaff')
-      for(let i=-1;i<=1;i++)g.line(x+i*6,y-5,x-i*6,y+5,'#fff6e0')
+      g.ellipse(x, y, 8, 7, '#412660')
+      g.oval(x, y, 8, 7, '#daabff')
+      g.oval(x, y, 4, 4, '#ddaaff')
+      for (let i = -1; i <= 1; i++) g.line(x + i * 6, y - 5, x - i * 6, y + 5, '#fff6e0')
       return
     case 'pitch':
       // a cage ball: a fastball drags a red streak, a batted one a white one
@@ -1920,22 +1883,23 @@ function drawFx(w) {
         g.rect(x, f.y, 2, 2, f.color)
         break
       case 'chain': {
-        const reach = clamp(Math.min(f.t / f.grow,(f.life-f.t)/(f.life-f.grow)),0,1)
-        const dir=Math.sign(f.x1-f.x)
-        const len=Math.abs(f.x1-f.x)*reach
-        const at=dx=>y+Math.round(Math.sin(dx*0.052-f.t*24)*3*(1-reach))
-        for(let j=0;j<len;j+=6){
-          const x0=f.x+j*dir,y0=at(j)
-          const side=(j/6)%2
-          g.ellipse(x0,y0,5,side?2:4,INK)
-          g.ellipse(x0,y0,4,side?1:3,side?'#989bb9':'#d1d8ea')
-          if(!side) g.ellipse(x0,y0,2,1,INK)
-          g.rect(x0-2,y0-(side?1:3),4,1,'#ffffff')
+        const reach = clamp(Math.min(f.t / f.grow, (f.life - f.t) / (f.life - f.grow)), 0, 1)
+        const dir = Math.sign(f.x1 - f.x)
+        const len = Math.abs(f.x1 - f.x) * reach
+        const at = (dx) => y + Math.round(Math.sin(dx * 0.052 - f.t * 24) * 3 * (1 - reach))
+        for (let j = 0; j < len; j += 6) {
+          const x0 = f.x + j * dir,
+            y0 = at(j)
+          const side = (j / 6) % 2
+          g.ellipse(x0, y0, 5, side ? 2 : 4, INK)
+          g.ellipse(x0, y0, 4, side ? 1 : 3, side ? '#989bb9' : '#d1d8ea')
+          if (!side) g.ellipse(x0, y0, 2, 1, INK)
+          g.rect(x0 - 2, y0 - (side ? 1 : 3), 4, 1, '#ffffff')
         }
-        const tip=f.x+dir*len
-        g.star(tip,at(len),9,5,6,f.t*14,INK)
-        g.star(tip,at(len),7,4,6,f.t*14,'#bccce6')
-        g.ellipse(tip,at(len),3,3,'#ff5c41')
+        const tip = f.x + dir * len
+        g.star(tip, at(len), 9, 5, 6, f.t * 14, INK)
+        g.star(tip, at(len), 7, 4, 6, f.t * 14, '#bccce6')
+        g.ellipse(tip, at(len), 3, 3, '#ff5c41')
         break
       }
       case 'cut': {
@@ -1988,12 +1952,14 @@ const NUM_MAX = 5
 function drawNums(w, words, paused) {
   const blocked = [...noGo(w, paused), ...words]
   const list = w.fx.filter((f) => f.type === 'num' && f.t < f.life)
-  list.sort((a, b) => a.t - b.t || (b.crit ? 1 : 0) - (a.crit ? 1 : 0))
+  list.sort(
+    (a, b) => (b.incoming ? 1 : 0) - (a.incoming ? 1 : 0) || a.t - b.t || (b.crit ? 1 : 0) - (a.crit ? 1 : 0)
+  )
   const placed = []
   for (const f of list) {
     if (placed.length >= NUM_MAX) break
     const k = f.t / f.life
-    const font = f.crit ? 'l' : 's'
+    const font = f.crit || (f.incoming && f.heavy) ? 'l' : f.incoming || f.heavy ? 'm' : 's'
     const tw = g.measure(f.text, font) + 2,
       th = g.lineH(font)
     const x0 = clamp(Math.round(scrX(w, f.x) - tw / 2), 2, W - tw - 2)
@@ -2010,7 +1976,13 @@ function drawNums(w, words, paused) {
     placed.push(b)
     blocked.push(b)
     if (k > 0.8 && Math.floor(f.t * 30) % 2) continue
-    g.text(f.text, b.x0 + 1, b.y0, { f: font, c: f.color, ol: INK })
+    if (f.incoming) {
+      // The minus sign, colour and dark red backplate distinguish
+      // damage taken even during a multi-target home run.
+      g.rect(b.x0 - 1, b.y0 + 1, tw + 2, th - 1, '#540d25')
+      g.rect(b.x0, b.y0 + th - 1, tw, 1, '#ff4455')
+    }
+    g.text(f.text, b.x0 + 1, b.y0, { f: font, c: f.incoming && f.t < 0.095 ? '#ffe6d2' : f.color, ol: INK })
   }
 }
 
@@ -2026,6 +1998,12 @@ function noGo(w, paused) {
   const no = [{ x0: -99, x1: W + 99, y0: -99, y1: 32 }]
   // the banner, hazard and FEAT plates' boxes for this frame, from the numbers the HUD draws them with
   no.push(...hudBoxes(w, w.run, paused))
+  const p = w.player
+  if (!p.dying && p.st !== 'out' && p.st !== 'down') {
+    const x = scrX(w, p.x)
+    const feet = scrY(w, p.y - p.z) - (p.ride ? 35 : 0)
+    no.push({ x0: x - 30, x1: x + 30, y0: feet - 123, y1: feet - 64 })
+  }
   if (w.phase === 'go' && w.phaseT >= 0.4) no.push({ x0: W - 100, x1: W, y0: 86, y1: 123 })
   if (w.tipBox) no.push(w.tipBox)
   if (showMod(w)) no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: 58 })
@@ -2038,11 +2016,13 @@ function noGo(w, paused) {
 const hits = (a, b) => a.x0 < b.x1 + 3 && a.x1 > b.x0 - 3 && a.y0 < b.y1 + 1 && a.y1 > b.y0 - 1
 function drawPops(w, paused) {
   let list = w.fx.filter((f) => f.type === 'text' && f.t < f.life)
-  if(w.phase==='clear' || w.phase==='go') {
-    const hero=list.find(f=>f.text.startsWith('MID BOSS')||f.text.startsWith('BOUNTY')) ||
-      list.find(f=>f.text==='HOME RUN!') || list.find(f=>f.big)
-    if(w.phase==='clear' && w.phaseT>=0.52) return []
-    if(hero) list=[hero]
+  if (w.phase === 'clear' || w.phase === 'go') {
+    const hero =
+      list.find((f) => f.text.startsWith('MID BOSS') || f.text.startsWith('BOUNTY')) ||
+      list.find((f) => f.text === 'HOME RUN!') ||
+      list.find((f) => f.big)
+    if (w.phase === 'clear' && w.phaseT >= 0.52) return []
+    if (hero) list = [hero]
   }
   if (!list.length) return []
   const p = w.player
@@ -2053,14 +2033,15 @@ function drawPops(w, paused) {
   list.sort((a, b) => a.t - b.t || b.prio - a.prio)
   for (const f of list) {
     const font = f.big ? 'l' : 'm'
-    const tw = g.measure(f.text, font) + 2,
-      th = g.lineH(font) + 1
+    const icon = f.meal == null ? 0 : 18
+    const tw = g.measure(f.text, font) + 2 + icon,
+      th = Math.max(icon, g.lineH(font) + 1)
     const k = f.t / f.life
     const rise = Math.round(POP_RISE * (1 - (1 - k) * (1 - k)))
     const wx = f.at ? p.x : f.x,
       wy = f.at ? p.y - p.z - f.dy : f.y
     let cx = scrX(w, wx)
-    const y = scrY(w, wy) - rise
+    const y = scrY(w, wy) - rise - (f.at ? 36 + (p.ride ? 35 : 0) : 0)
     const box = (x, y0) => {
       const x0 = clamp(Math.round(x - tw / 2), 2, W - 2 - tw)
       return { x0, x1: x0 + tw, y0, y1: y0 + th }
@@ -2069,7 +2050,7 @@ function drawPops(w, paused) {
     if (f.at && no.some((n) => hits(b, n))) {
       // no headroom over her: beside her head, toward the middle of the screen
       const side = scrX(w, p.x) < W / 2 ? 1 : -1
-      cx = scrX(w, p.x) + side * (tw / 2 + 20)
+      cx = scrX(w, p.x) + side * (tw / 2 + 38)
       b = box(cx, scrY(w, p.y - p.z) - 96 - rise)
     }
     // make way: up a line at a time past whatever is there, then down if the ceiling stops it
@@ -2101,20 +2082,14 @@ function drawPops(w, paused) {
     placed.push(shown)
     if (k > 0.8 && Math.floor(f.t * 30) % 2) continue
     if (hits(shown, no[0])) continue
-    g.text(f.text, b.x0 + 1, Math.round(f.sy), { f: font, c: f.color, ol: INK })
+    if (icon) {
+      const key = 'meal:' + f.meal
+      const [, , sw, sh] = g.frameOf(key)
+      g.spr(key, b.x0 + 8, Math.round(f.sy) + 16, { scale: 16 / Math.max(sw, sh) })
+    }
+    g.text(f.text, b.x0 + 1 + icon, Math.round(f.sy) + (icon ? 3 : 0), { f: font, c: f.color, ol: INK })
   }
   return placed
-}
-
-// ---------------- score treasures ----------------
-function treasurePix(w, k, bob) {
-  const sx = g.toScreenX(k.x),
-    sy = g.toScreenY(k.y - k.z + bob)
-  const cam = drawWorld.cam
-  g.camera(null)
-  if (k.kind === 'toad') toad(sx, sy, { t: w.time + k.x })
-  else card(sx, sy, k.value | 0, { t: w.time })
-  g.camera(cam)
 }
 
 // ---------------- SIEGE: the street stall ----------------
@@ -2124,54 +2099,20 @@ function drawStall(w, k) {
   const sh = k.shake > 0 ? (Math.floor(w.time * 40) % 2 ? 1 : -1) : 0
   const x = Math.round(k.x) + sh,
     y = Math.round(k.y)
-  if (k.hp <= 0) {
-    g.rect(x - 22, y - 7, 44, 7, '#3a2418')
-    g.rect(x - 20, y - 11, 18, 5, '#c8501e')
-    g.rect(x + 2, y - 9, 16, 4, '#ff8a3d')
-    g.line(x - 18, y - 4, x + 14, y - 12, '#6a4220', 2)
-    g.box(x - 23, y - 12, 46, 13, INK)
-    return
+  if (k.hp <= 0) return g.spr('prop:5', x, y)
+  g.spr('prop:4', x, y, { flash: w.time - k.hitT < 0.08 ? 0.75 : 0 })
+  for (let i = 0; i < 3; i++) {
+    const cycle = (w.time * 1.3 + i / 3) % 1
+    const sy = y - 23 - cycle * 12
+    g.ellipse(x - 12 + Math.sin(cycle * 7 + i), sy, 1.4, 2, 'rgba(255,220,170,0.5)')
   }
-  const hurt = 1 - k.hp / k.max
-  const lit = w.time - k.hitT < 0.08
-  // inside glow, curtains, counter
-  g.rect(x - 21, y - 27, 42, 17, '#3a1a0c')
-  g.alpha(0.55)
-  g.rect(x - 19, y - 26, 38, 15, '#ffcf3f')
-  g.alpha(1)
-  g.alpha(0.6)
-  g.rect(x - 21, y - 27, 9, 17, '#ff8a3d')
-  g.rect(x + 12, y - 27, 9, 17, '#ff8a3d')
-  g.alpha(1)
-  g.rect(x - 21, y - 11, 42, 9, '#6a4220')
-  g.rect(x - 21, y - 11, 42, 2, '#b07a40')
-  g.rect(x - 21, y - 6, 42, 1, '#4a2a14')
-  g.rect(x - 19, y - 2, 3, 2, INK)
-  g.rect(x + 16, y - 2, 3, 2, INK)
-  // a pot steaming on the counter
-  g.rect(x - 6, y - 15, 10, 4, '#9aa0a8')
-  g.rect(x - 6, y - 15, 10, 1, '#d8dce2')
-  if (Math.floor(w.time * 3) % 2) g.rect(x - 2, y - 19, 1, 3, 'rgba(255,246,224,0.5)')
-  // the striped tarp roof
-  for (let i = 0; i < 6; i++)
-    g.rect(x - 24 + i * 8, y - 33, 8, 6, i % 2 ? '#fff6e0' : lit ? '#ffffff' : '#ff6a3d')
-  g.rect(x - 24, y - 27, 48, 1, '#a83a14')
-  g.box(x - 25, y - 34, 50, 8, INK)
-  g.box(x - 22, y - 28, 44, 27, INK)
-  // a red lantern at the front corner
-  g.rect(x + 16, y - 26, 4, 5, '#ff4a5a')
-  g.rect(x + 17, y - 25, 2, 1, '#ffb0b0')
-  // tears in the tarp as it takes hits
-  if (hurt > 0.3) g.rect(x - 14, y - 31, 4, 3, INK)
-  if (hurt > 0.55) g.rect(x + 6, y - 32, 5, 3, INK)
-  if (hurt > 0.75) g.rect(x - 4, y - 30, 3, 2, INK)
   // HP: one pip per hit it can take
   const pw = 3,
     total = k.max * pw
   for (let i = 0; i < k.max; i++)
     g.rect(
       x - total / 2 + i * pw,
-      y - 39,
+      y - 49,
       pw - 1,
       2,
       i < k.hp ? (k.hp <= 4 ? '#ff4a5a' : '#ffcf3f') : '#2a2048'
@@ -2197,18 +2138,7 @@ function drawMachine(w, m) {
     y = Math.round(m.y)
   const jam = m.jam > 0 && Math.floor(w.time * 12) % 2
   g.ellipse(x, y + 1, 12, 3, 'rgba(5,4,14,0.5)')
-  // legs and the body, the two wheels facing the batter
-  g.line(x - 6, y, x - 3, y - 12, '#4a4078', 2)
-  g.line(x + 6, y, x + 3, y - 12, '#4a4078', 2)
-  g.rect(x - 9, y - 26, 18, 14, jam ? '#5a2030' : '#3a3a5a')
-  g.rect(x - 9, y - 26, 18, 2, '#6a6a8a')
-  g.ellipse(x - 9, y - 20, 4, 5, '#1a1a2a')
-  g.ellipse(x - 9, y - 20, 2, 3, '#9aa0a8')
-  g.box(x - 10, y - 27, 20, 16, INK)
-  // the hopper of balls on top
-  g.rect(x - 6, y - 33, 12, 7, '#8a7ac8')
-  for (let i = 0; i < 3; i++) g.rect(x - 5 + i * 4, y - 35, 3, 3, '#fff6e0')
-  g.box(x - 7, y - 34, 14, 8, INK)
+  g.spr('prop:6', x, y, { flash: jam ? 0.7 : 0, flashColor: '#ff4a53' })
   // the lamp: what is coming
   const on = m.lamp && Math.floor(w.time * 16) % 2
   g.rect(x + 2, y - 39, 5, 4, INK)
@@ -2289,11 +2219,11 @@ function drawBlackout(w) {
   const d = darkC.getContext('2d')
   d.globalCompositeOperation = 'source-over'
   d.clearRect(0, 0, W, H)
-  d.fillStyle = 'rgba(5,4,14,0.93)'
+  d.fillStyle = w.belt ? 'rgba(5,4,14,0.77)' : 'rgba(5,4,14,0.93)'
   d.fillRect(0, 0, W, H)
   d.globalCompositeOperation = 'destination-out'
   const p = w.player
-  const m = lightMask(84)
+  const m = lightMask(w.belt ? 103 : 84)
   d.drawImage(m, Math.round(g.toScreenX(p.x) - m.width / 2), Math.round(g.toScreenY(p.y - 18) - m.height / 2))
   // Keep the circle at her feet for lane reads. A second, smaller pool follows
   // the actual pose and the height of a jump, including the tip of a raised bat.

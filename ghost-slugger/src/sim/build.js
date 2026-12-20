@@ -7,7 +7,7 @@ import { UPGRADES } from '../data/upgrades.js'
 export function computeBuild(run) {
   const ch = CHARACTERS[run.char]
   const s = {
-    maxHp: ch.hp,
+    maxHp: run.arcade ? ch.arcadeHp : ch.hp,
     dmg: 1,
     batMul: 1,
     finMul: 1,
@@ -92,8 +92,8 @@ export function computeBuild(run) {
   if (h('crane')) s.perfectWin += 0.6
   if (h('star')) s.scoreMul *= 1.5
   if (h('club')) {
-    s.dmg += 0.25
-    s.maxHp -= 15
+    s.dmg += run.arcade ? 0.1 : 0.25
+    if (!run.arcade) s.maxHp -= 15
   }
   if (h('fang')) s.critMul = 2.5
   if (h('mitt')) {

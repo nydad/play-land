@@ -53,7 +53,7 @@ export function drawBuild(game, run, hp = run.hp, page = 0) {
     ['CRIT', Math.round(b.crit * 100) + '%'],
     ['DODGE', String(b.dodges)],
     ['LIFE', String(run.lives)],
-    ['REROLL', String(run.rerolls)],
+    run.arcade ? ['K.O.', String(run.kills)] : ['REROLL', String(run.rerolls)],
   ]
   stats.forEach(([k, v], i) => {
     g.text(k, 24 + i * 72, 42, { f: 's', c: C.dim })
@@ -115,7 +115,10 @@ function details(run) {
         iconId: r.icon,
         label: r.en,
         kr: r.name,
-        desc: id === 'mitt' && run.relics.includes('cork') ? 'CHARGE 속도 +25% · SWEET SPOT 없음' : r.desc,
+        desc:
+          id === 'mitt' && run.relics.includes('cork')
+            ? 'CHARGE 속도 +25% · SWEET SPOT 없음'
+            : (run.arcade && r.street) || r.desc,
         color: C.gold,
       }
     }),

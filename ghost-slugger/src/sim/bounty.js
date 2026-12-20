@@ -1,4 +1,4 @@
-import { startFall,fallStep } from './knockdown.js'
+import { startFall, fallStep } from './knockdown.js'
 // BOUNTY: every ELITE room sends one named lieutenant with its grunts. Bigger, 2.5 times the life
 // (a heavy, 1.6x), and it shrugs off hits until its poise breaks (OPENING!, like a boss); a JUST
 // DODGE on its rush opens it at once. Each type has one move of its own, always announced.
@@ -172,7 +172,7 @@ export function bountyStep(w, e, dt) {
     e.poiseLock = w.time + 2
   }
   if (e.st === 'stagger') {
-    fallStep(w,e,dt)
+    fallStep(w, e, dt)
     if (e.t > 1.4) {
       e.st = 'move'
       e.t = 0
@@ -611,6 +611,10 @@ function sigStep(w, e, p, dt) {
 
 // A hit on the lieutenant. True when its armour took it (no knockback, poise instead).
 export function bountyReact(w, e, info, dir, d) {
+  // Keep the fall controller alive through a jab. Switching to a
+  // standing flinch mid-arc used to strand a lieutenant above the road.
+  // Launchers still pass to the full air/juggle physics below.
+  if (e.st === 'stagger' && !info.launch) return true
   if (e.open || e.st === 'stagger') return false
   // SHIELD WALL has no back: a hit from behind while he walks opens him at once
   if (e.sig?.id === 'wall' && e.sig.step === 1 && dir === e.dir) {
@@ -635,7 +639,7 @@ export function openUp(w, e) {
   e.t = 0
   e.sig = null
   e.flip = 0
-  startFall(e,-e.dir)
+  startFall(e, -e.dir)
   w.releaseToken(e)
   for (const h of w.hazards)
     if (h.from === e && (h.kind === 'reach' || h.kind === 'lane' || (h.leap && !h.fired))) h.gone = true
@@ -649,7 +653,7 @@ export function bountyDeath(w, e) {
   for (const h of w.hazards)
     if (h.from === e && (h.kind === 'reach' || h.kind === 'lane' || (h.leap && !h.fired))) h.gone = true
   if (e.mid) return midDeath(w, e)
-  w.localPayout=w.time
+  w.localPayout = w.time
   w.pop(e.x, e.y - e.def.h * e.scale - 12, 'BOUNTY  +5,000', '#ffcf3f', { big: true })
   w.score(5000, true)
   dropItem(w, e.x, e.y, w.stageItem())
@@ -667,7 +671,7 @@ export function bountyDeath(w, e) {
 function midDeath(w, e) {
   // a burn can finish BAENGNANG in the air: it falls where its ring was
   e.hidden = false
-  w.localPayout=w.time
+  w.localPayout = w.time
   w.pop(e.x, e.y - e.def.h * e.scale - 12, 'MID BOSS  +10,000', '#ff8a3d', { big: true })
   w.score(10000, true)
   w.shake = Math.max(w.shake, 6)

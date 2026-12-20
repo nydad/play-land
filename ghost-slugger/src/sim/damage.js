@@ -1,0 +1,23 @@
+// Stage curves are for the base attack. A visible wind-up should be
+// more dangerous than a stray shot, and a boss finisher more than either.
+// The limit is applied before guard/assists, so defence always pays off.
+import { GRUNT_CAP } from '../data/enemies.js'
+
+export const STREET_DAMAGE = [1.32, 1.48, 1.74, 1.99, 2.14, 2.28]
+export function impactDamage(w, raw, src, o) {
+  const cap = w.b.maxHp
+  const guard = w.b.dmgTaken * (w.run.hurtMul || 1) * (1 - (w.run.cheer || 0) / 100)
+  let n = raw
+  if (w.belt) {
+    const boss = src?.def?.boss
+    const heavy = o.down || (!o.shot && raw / (src?.dmgMul || 1) >= 11)
+    if (boss) {
+      n *= heavy ? 1.32 : o.shot ? 1.06 : 1.14
+      n = Math.min(n, cap * (heavy ? 0.44 : 0.32))
+    } else {
+      n *= o.shot ? 0.89 : heavy ? 1.1 : 1
+      n = Math.min(n, cap * (src?.bounty ? 0.34 : heavy ? 0.3 : 0.23))
+    }
+  } else if (src?.def && !src.def.boss) n = Math.min(n, cap * GRUNT_CAP)
+  return Math.max(1, Math.round(n * guard))
+}

@@ -1,11 +1,12 @@
 // One room of combat. Pure logic: no DOM, so tests and bots can run it headless.
 import { Rng, clamp, W, H, VW, VH, bodyW, bodyH } from '../core/util.js'
 import { FLOOR, FLOOR_BOTTOM, STAGES } from '../data/stages.js'
+import { serve } from '../data/food.js'
 import { startFall } from './knockdown.js'
 import { guardUp } from './marks.js'
 import { saddleHit } from './haetae.js'
 import { spreadCrowd } from './crew.js'
-import { GRUNT_CAP } from '../data/enemies.js'
+import { impactDamage } from './damage.js'
 import { makePlayer, updatePlayer } from './player.js'
 import { spawnEnemy, updateEnemy, bigBounds } from './enemy.js'
 import { updateShots, updateHazards } from './shots.js'
@@ -155,6 +156,7 @@ export class World {
         f.sum += sum
         f.text = '+' + f.sum
       }
+      if (o.meal != null) f.meal = o.meal
       f.t = Math.min(f.t, f.life * 0.25)
       return f
     }
@@ -176,6 +178,7 @@ export class World {
       color,
       life: o.life || 0.8,
       big: o.big,
+      meal: o.meal,
     })
   }
   // screen shake: a kick in the hit direction that rings out, decided here so it is the
@@ -224,14 +227,18 @@ export class World {
     const s = this.bossLeft ? -1 : 1
     const mid = (this.floor[0] + this.floor[1]) / 2
     this.props.push({
-      x: p.x + s * 96,
+      x: clamp(p.x + s * 96, this.left + 12, this.right - 12),
       y: clamp(mid + this.rng.range(-16, 16), this.floor[0] + 8, this.floor[1] - 6),
       hp: 1,
       kind: 'drum',
       drop: this.rollDrop(),
     })
     const y = this.rng.range(this.floor[0] + 10, this.floor[1] - 8)
-    dropItem(this, p.x + s * 48, y, this.stageItem(), { z: 0, vz: 0, vx: 0 })
+    dropItem(this, clamp(p.x + s * 48, this.left + 8, this.right - 8), y, this.stageItem(), {
+      z: 0,
+      vz: 0,
+      vx: 0,
+    })
   }
   // A shock ring or a slam from the boss shakes a fresh drum in from her edge of the screen, one
   // each 20 s at most and only when none is standing. A boss with no stomp sends one at its RAGE.
@@ -317,7 +324,7 @@ export class World {
     p.walked = p.x - px0
     this.updateCamera(dt)
     for (const e of this.enemies) updateEnemy(this, e, edt)
-    if(this.belt) spreadCrowd(this)
+    if (this.belt) spreadCrowd(this)
     updateShots(this, edt, dt)
     updateHazards(this, dt)
     this.bossDrum()
@@ -659,13 +666,13 @@ export class World {
     this.combo = 0
     this.comboT = 0
   }
-  heal(n) {
+  heal(n, meal) {
     if (this.player.dying) return
     const p = this.player
     const amt = Math.round(n * this.b.healMul)
     const before = p.hp
     p.hp = Math.min(this.b.maxHp, p.hp + amt)
-    if (p.hp > before) this.pop(p.x, p.y - 70, '+' + (p.hp - before), '#7dff9a')
+    if (p.hp > before) this.pop(p.x, p.y - 70, '+' + (p.hp - before), '#7dff9a', { meal })
   }
   spirit(n) {
     const p = this.player
@@ -687,8 +694,8 @@ export class World {
     let dmg = info.dmg * this.b.dmg
     // every swing of the bat: the combo, the CHARGE and the air swing
     if (info.kind === 'bat' || info.kind === 'charge' || info.kind === 'air') dmg *= this.b.batMul
-    if(p.ride && direct)dmg*=1.25
-    if(this.belt && e.def.boss && (e.st==='stagger' || e.st==='grabbed') && direct) dmg*=1.4
+    if (p.ride && direct) dmg *= 1.25
+    if (this.belt && e.def.boss && (e.st === 'stagger' || e.st === 'grabbed') && direct) dmg *= 1.4
     if (info.fin) dmg *= this.b.finMul
     if (info.kind === 'air') dmg *= this.b.airMul
     if (info.kind === 'special') dmg *= this.b.specialMul
@@ -709,10 +716,10 @@ export class World {
       } else if (!crit) crit = this.rng.chance(this.b.crit)
     }
     if (crit) dmg *= this.b.critMul
-    if(e.blessed>this.time && juice){
-      e.blessed=0
-      if(!info.breaks && !info.launch && info.kind!=='special' && info.kind!=='fly')dmg*=0.25
-      this.addFx({type:'ring',color:'#7dffbf',x:e.x,y:e.y,z:28,life:0.25,r:30})
+    if (e.blessed > this.time && juice) {
+      e.blessed = 0
+      if (!info.breaks && !info.launch && info.kind !== 'special' && info.kind !== 'fly') dmg *= 0.25
+      this.addFx({ type: 'ring', color: '#7dffbf', x: e.x, y: e.y, z: 28, life: 0.25, r: 30 })
       this.sfx('shield')
     }
     // shields: the gold guard blocks from the front unless broken
@@ -765,6 +772,20 @@ export class World {
     if (this.run.settings?.numbers !== false) {
       // one running total per enemy, so a string reads as one number climbing, not a pile
       const n = e.numFx
+      const strong =
+        info.fin ||
+        info.kind === 'charge' ||
+        info.kind === 'reflect' ||
+        info.kind === 'throw' ||
+        info.kind === 'fly' ||
+        info.spike
+      const impact = info.counter
+        ? '#69ffef'
+        : crit
+          ? '#ffe14d'
+          : strong
+            ? '#ffc083'
+            : info.color || '#ffffff'
       if (n && n.t < 0.45 && this.fx.includes(n)) {
         n.value += dmg
         n.text = String(n.value)
@@ -773,7 +794,8 @@ export class World {
         n.y = e.y
         n.z = (e.z || 0) + Math.min(bodyH(e), 68) + 12
         n.crit = n.crit || crit
-        if (crit) n.color = '#ffe14d'
+        n.heavy ||= strong
+        if (crit || (strong && !n.crit)) n.color = impact
       } else
         e.numFx = this.addFx({
           type: 'num',
@@ -782,7 +804,8 @@ export class World {
           z: (e.z || 0) + Math.min(bodyH(e), 68) + 12,
           value: dmg,
           text: String(dmg),
-          color: crit ? '#ffe14d' : info.color || '#ffffff',
+          color: impact,
+          heavy: strong,
           crit,
           life: 0.62,
           vz: 60,
@@ -797,7 +820,9 @@ export class World {
     if (direct || info.combo) {
       this.addCombo()
       this.score(10 + dmg)
-      this.spirit(info.kind === 'special' ? 0 : 4)
+      const mastery =
+        info.kind === 'charge' || info.kind === 'throw' || info.kind === 'air' || info.kind === 'reflect'
+      this.spirit(info.kind === 'special' ? 0 : this.belt ? (mastery ? 6 : 2) : 4)
     }
     if (juice) {
       const lethal = direct && e.hp <= 0
@@ -884,12 +909,12 @@ export class World {
     if (boss) {
       // Reward a deliberate swing, projectile return or thrown body.
       // A recovery cannot be chained directly into the next knockdown.
-      const gain = (e.st === 'move'||e.st === 'mv') && !(e.poiseLock > this.time)
+      const gain = (e.st === 'move' || e.st === 'mv') && !(e.poiseLock > this.time)
       if (gain) {
         const heavy = info.kind === 'charge' || info.kind === 'reflect' || info.kind === 'fly' || info.spike
         const pressure = heavy ? 1.7 : info.fin ? 1.28 : info.kind === 'special' ? 0.75 : 1
         const committed = e.mv?.punish ? 1.6 : e.mv?.signature && !heavy ? 0.42 : 1
-        e.poise += dmg * (this.belt ? pressure*committed : 1)
+        e.poise += dmg * (this.belt ? pressure * committed : 1)
       }
       // a batted body is the best way to open a boss
       if (info.kind === 'fly') {
@@ -931,7 +956,7 @@ export class World {
       }
       return
     }
-    if (info.launch || e.st === 'air') {
+    if (info.launch || e.st === 'air' || ((e.def.ai === 'swoop' || e.def.ai === 'leaper') && e.z > 0)) {
       const [lvx, lvz] = info.launch || [info.kb ?? 60, 120]
       e.juggle = (e.juggle || 0) + (e.st === 'air' ? 1 : 0)
       const cap = 5 + this.b.juggleCap
@@ -963,6 +988,7 @@ export class World {
   kill(e, info) {
     if (e.dead) return
     e.dead = true
+    e.hidden = false
     e.hp = 0
     this.releaseToken(e)
     // AXE CHAIN killed in its wind-up: the ring on the floor goes with it
@@ -977,7 +1003,7 @@ export class World {
     this.run.kills++
     const p = this.player
     this.score(e.def.pts * (e.elite ? 2 : 1))
-    this.spirit(10)
+    this.spirit(this.belt ? 4 : 10)
     if (e.type !== 'twinlet') this.hordeKO++
     if (this.b.has.has('heart')) this.heal(1)
     // CLUB SEIZED reads how a boss went down (sim/arcade.js bossFeats)
@@ -1056,7 +1082,7 @@ export class World {
   bossDown(e) {
     e.st = 'dying'
     e.t = 0
-    startFall(e,Math.sign(e.x-this.player.x)||-e.dir)
+    startFall(e, Math.sign(e.x - this.player.x) || -e.dir)
     this.lastBoss = e
     this.slow = 1.6
     this.flash = 1
@@ -1095,11 +1121,15 @@ export class World {
     const p = this.player
     if (this.phase === 'clear' || p.dying || p.st === 'dead' || p.st === 'out') return false
     if (p.inv > 0) {
-      if (p.st === 'dodge' && p.t < p.perfectWin && !p.perfected) procs.perfectDodge(this, src)
+      if (p.st === 'dodge' && p.t < p.perfectWin && !p.perfected)
+        procs.perfectDodge(this, src, !o.shot && !o.indirect)
       return false
     }
     // A simultaneous pile-up is a single impact, even with charge armour.
     if (this.frames && this.lastHurtFrame === this.frames) return 'block'
+    // Nine simulation frames of impact protection. Hit stop doesn't eat
+    // this grace period. A second deliberate combo beat still connects.
+    if (this.belt && this.time < this.hitGuardUntil) return 'block'
     if (this.b.has.has('guardian') && o.shot && p.guardianCd <= 0) {
       p.guardianCd = 3
       this.addFx({ type: 'ring', x: p.x, y: p.y, z: 34, life: 0.3, color: '#5ef0ff', r: 18 })
@@ -1108,23 +1138,42 @@ export class World {
     }
     if (p.shield > 0) {
       p.shield--
+      p.ironUntil = 0
       p.inv = 0.4
       this.addFx({ type: 'ring', x: p.x, y: p.y, z: 34, life: 0.35, color: '#ffe14d', r: 20 })
       this.pop(p.x, p.y - 74, 'BLOCK', '#ffe14d')
       this.sfx('shield')
       return 'block'
     }
-    if(saddleHit(this,p))return 'block'
-    if (src?.def && !src.def.boss) dmg = Math.min(dmg, this.b.maxHp * GRUNT_CAP)
+    if (saddleHit(this, p)) return 'block'
     // the HUD's enemy slot (view/hud.js) also names whoever just hit her, as arcade HUDs did; view-only
     if (src?.def && !src.def.boss && !src.dead && !src.ally) {
       this.target = src
       this.targetT = this.time
     }
-    const scaled = Math.max(1, Math.round(dmg * this.b.dmgTaken * (this.run.hurtMul || 1) * (1 - (this.run.cheer || 0) / 100)))
+    const scaled = impactDamage(this, dmg, src, o)
     this.lastHurtFrame = this.frames
+    const lost = Math.min(p.hp, scaled)
     p.hp -= scaled
-    this.stats.hurt += scaled
+    if (this.belt) {
+      this.hitGuardUntil = this.time + 0.15
+      if (this.run.settings?.numbers !== false)
+        this.addFx({
+          type: 'num',
+          incoming: true,
+          x: p.x - (-o.dir || p.dir) * 31,
+          y: p.y,
+          z: p.z + 62,
+          text: '-' + lost,
+          color: '#ff6673',
+          heavy: o.down || scaled >= this.b.maxHp * 0.2,
+          life: 0.78,
+          vz: 25,
+        })
+      p.claim = p.hp <= 0 ? 0 : Math.round(scaled * 0.68)
+      p.claimUntil = this.time + 6
+    }
+    this.stats.hurt += this.belt ? lost : scaled
     this.stats.noHit = false
     // getting hit drops the chain and its bonus with it
     this.endCombo(true)
@@ -1166,6 +1215,8 @@ export class World {
   respawn() {
     const p = this.player
     p.hp = this.b.maxHp
+    p.claim = 0
+    this.hitGuardUntil = 0
     p.dying = false
     p.st = 'idle'
     p.t = 0
@@ -1218,6 +1269,7 @@ export class World {
       vx: this.fxr.range(-50, 50),
       kind,
       t: 0,
+      meal: serve(this, kind),
       value: kind === 'coins' ? this.rng.int(6, 12) : 0,
     })
   }
@@ -1240,6 +1292,7 @@ export class World {
           k.vx *= 0.5
         }
       }
+      if (k.t < k.catchAt) continue
       const d = Math.hypot(k.x - p.x, (k.y - p.y) * 1.8)
       if (k.magnet || (k.kind === 'coins' && d < 40 * this.b.pickReach)) {
         const s = k.magnet ? 360 : 200
@@ -1251,11 +1304,25 @@ export class World {
       if (k.t > 0.25 && d < reach && !p.dying && p.st !== 'dead') {
         k.gone = true
         if (this.takeFieldItem?.(k) || takeTreasure(this, k)) continue
+        if (k.meal != null) {
+          const drink = k.kind === 'soda'
+          this.addFx({
+            type: 'ring',
+            x: p.x,
+            y: p.y,
+            z: 9,
+            r: k.kind === 'chicken' ? 29 : 19,
+            flat: true,
+            life: 0.3,
+            color: drink ? '#5ef0ff' : '#90ff7c',
+          })
+          this.sfx(drink ? 'fizz' : 'bite')
+        }
         // food at full HP is paid in points instead of wasted
         if ((k.kind === 'rice' || k.kind === 'chicken') && p.hp >= this.b.maxHp) {
           const pts = k.kind === 'rice' ? 1000 : 2500
           this.score(pts, true)
-          this.pop(k.x, k.y - 20, 'FULL +' + pts.toLocaleString('en-US'), '#ffcf3f')
+          this.pop(p.x, p.y - 70, '+' + pts.toLocaleString('en-US'), '#ffcf3f', { meal: k.meal })
           this.sfx('coin')
           continue
         }
@@ -1266,15 +1333,13 @@ export class World {
           this.pop(k.x, k.y - 20, '+' + n, '#ffcf3f')
           this.sfx('coin')
         } else if (k.kind === 'rice') {
-          this.heal(15)
-          this.sfx('heal')
+          this.heal(15, k.meal)
         } else if (k.kind === 'chicken') {
-          this.heal(40)
+          this.heal(40, k.meal)
           this.sfx('heal')
         } else if (k.kind === 'soda') {
           this.spirit(60)
-          this.pop(k.x, k.y - 20, 'SPIRIT', '#5ef0ff')
-          this.sfx('pickup')
+          this.pop(p.x, p.y - 70, 'SPIRIT', '#5ef0ff', { meal: k.meal })
         }
         this.score(100, true)
       }
@@ -1364,6 +1429,9 @@ export class World {
     if (k.gone) return
     k.gone = true
     this.sfx('break')
+    if (k.kind === 'box' && ['coins', 'card', 'toad'].includes(k.drop)) {
+      this.addFx({ type: 'cache', chest: k.drop !== 'coins', x: k.x, y: k.y, life: 0.7 })
+    }
     for (let i = 0; i < 8; i++)
       this.addFx({
         type: 'chip',

@@ -1,6 +1,7 @@
 // Measure crowding in eight repeatable nights. Count active grounded opponents in view.
 // Ignore hit stops, bosses, bonus targets, knockdowns and entry animation.
 import { World } from '../src/sim/world.js'
+import { playStreet } from './lib/street.mjs'
 import { playRun } from './lib/sim.mjs'
 
 const groups = ['fights S1–3', 'fights S4–6'].map((name) => ({
@@ -14,6 +15,7 @@ const groups = ['fights S1–3', 'fights S4–6'].map((name) => ({
   spread: 0,
   walking: 0,
   diagonal: 0,
+  overlapping: 0,
 }))
 const step = World.prototype.step
 World.prototype.step = function (input) {
@@ -40,14 +42,20 @@ World.prototype.step = function (input) {
   for (const e of active)
     if (e.st === 'move') {
       group.walking++
+      if (active.some((o) => o !== e && Math.abs(e.x - o.x) < 15 && Math.abs(e.y - o.y) < 10))
+        group.overlapping++
       if (Math.abs(e.vy) > 8 && Math.abs(e.vx) > 12) group.diagonal++
     }
   return result
 }
 try {
   for (let seed = 1; seed <= 8; seed++) {
-    const r = playRun({ seed, skill: seed % 2 ? 'average' : 'novice', char: seed % 3 ? 'danbi' : 'taejin' })
-    if (r.stuck) throw new Error('Room timeout on seed ' + seed)
+    const r = (process.argv.includes('--legacy') ? playRun : playStreet)({
+      seed,
+      skill: seed % 2 ? 'average' : 'novice',
+      char: seed % 3 ? 'danbi' : 'taejin',
+    })
+    if (r.stuck || r.districts?.at(-1).timeout) throw new Error('Room timeout on seed ' + seed)
   }
 } finally {
   World.prototype.step = step
@@ -64,6 +72,8 @@ for (const g of groups) {
     percent(g.wide),
     'mean spread',
     (g.spread / g.ticks).toFixed(1),
+    'overlap',
+    ((100 * g.overlapping) / g.walking).toFixed(2) + '%',
     'diagonal',
     percent(g.diagonal, g.walking),
     '3+ within 60×18',

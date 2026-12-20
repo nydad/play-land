@@ -234,6 +234,40 @@ export class Bot {
       }
       if (h.kind === 'lane' && Math.abs(p.y - h.y) < 16 && notice(h)) out.y = p.y < h.y ? -1 : 1
     }
+    // Read the public floor signals. A novice ducks away from a
+    // handcart. A better player tries to send it back with the bat.
+    const d = w.phase === 'fight' && w.device
+    let swing = 0
+    if (d) {
+      const dx = d.x - p.x,
+        dy = Math.abs(d.y - p.y)
+      if (
+        d.kind === 'steam' &&
+        d.active &&
+        !d.fired &&
+        Math.abs(dx) < 34 &&
+        dy < 16 &&
+        notice(d) &&
+        d.go - d.t < 0.2
+      )
+        jump = this.chance(d, 'steam' + d.n, s.jump) || jump
+      if (d.kind === 'cart' && d.active && !d.returned && dy < 14 && dx > 0 && dx < 95 && notice(d)) {
+        if (dx < 68 && this.chance(d, 'cart' + d.n, s.special)) swing = 1
+        else if (dx < 48 && this.chance(d, 'skip' + d.n, s.jump)) jump = true
+      }
+      if (
+        d.kind === 'crane' &&
+        dy < 12 &&
+        !(d.safe > d.t) &&
+        d.z < 38 &&
+        Math.abs(dx) < 75 &&
+        dx * d.speed < 0 &&
+        notice(d)
+      ) {
+        if (Math.abs(dx) < 65 && s.special > 0.5) swing = Math.sign(dx)
+        else if (Math.abs(dx) < 44) threat = { e: d, rush: true }
+      }
+    }
     // ----- respond -----
     const free = ['idle', 'walk', 'atk', 'charge'].includes(p.st)
     if (jump && free && p.st !== 'atk') {
@@ -256,6 +290,10 @@ export class Bot {
         out.x = 0
       } else if (threat.shot) out.y = this.rng.chance(0.5) ? -1 : 1
       else out.x = away
+    } else if (swing && free && p.st !== 'atk') {
+      out.x = swing
+      this.press(out)
+      this.plan = this.chg = null
     } else if (evade != null && free) {
       out.x = 0
       out.y = evade
@@ -332,6 +370,31 @@ export class Bot {
       if (food) {
         out.x = Math.sign(food.x - p.x)
         out.y = Math.abs(food.y - p.y) > 3 ? Math.sign(food.y - p.y) : 0
+        return
+      }
+    }
+    const d = w.device
+    if (d && w.phase === 'fight' && this.chance(d, 'use', s.special)) {
+      const dx = d.x - p.x,
+        dy = d.y - p.y
+      if (d.kind === 'idol' && d.hp > 0 && d.x >= w.left && Math.abs(dx) < 82) {
+        out.x = Math.abs(dx) > 34 || dx * p.dir < 0 ? Math.sign(dx) : 0
+        out.y = Math.abs(dy) < 8 ? 0 : Math.sign(dy)
+        if (Math.abs(dx) < 46 && Math.abs(dy) < 13) this.press(out)
+        return
+      }
+      if (
+        d.kind === 'lotus' &&
+        d.active &&
+        d.open &&
+        d.x >= w.left &&
+        p.hp < w.b.maxHp - 15 &&
+        Math.abs(dx) < 59 &&
+        Math.abs(dy) < 30 &&
+        Math.abs(dx) + Math.abs(dy) * 2 > 32
+      ) {
+        out.x = Math.sign(dx)
+        out.y = Math.abs(dy) > 7 ? Math.sign(dy) : 0
         return
       }
     }
@@ -735,7 +798,8 @@ export class Bot {
       (i) =>
         !i.gone &&
         !i.fly &&
-        i.x>=w.left-5 && i.x<=w.right+5 &&
+        i.x >= w.left - 5 &&
+        i.x <= w.right + 5 &&
         i.lit == null &&
         i.z <= 2 &&
         i.t > 0.3 &&

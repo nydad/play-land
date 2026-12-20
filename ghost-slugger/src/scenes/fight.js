@@ -22,7 +22,12 @@ export class Fight {
   constructor(run, node, o = {}) {
     this.run = run
     this.node = node
-    this.w = node.kind==='street' ? (o.snapshot?restoreStreet(run,o.snapshot):new StreetWorld(run)) : new World(run, run.makeRoom(node))
+    this.w =
+      node.kind === 'street'
+        ? o.snapshot
+          ? restoreStreet(run, o.snapshot)
+          : new StreetWorld(run)
+        : new World(run, run.makeRoom(node))
     this.room = this.w.room
     this.paused = false
     this.pmenu = null
@@ -36,17 +41,26 @@ export class Fight {
     this.demo = !!o.demo
   }
   checkpoint(game) {
-    const w=this.w
-    if (!w.belt || this.demo || this.done || w.player.dying || !w.player.hp || w.result || w.phase==='clear') return
-    this.run.hp=w.player.hp
-    this.run.sp=w.player.sp
-    if(syncFeats(game.save,this.run))game.persist()
-    this.savedBlock=w.belt.checkpoint
-    this.savedAt=w.frames||0
-    game.suspend(this.run,{s:'street',snapshot:captureStreet(w)})
+    const w = this.w
+    if (
+      !w.belt ||
+      this.demo ||
+      this.done ||
+      w.player.dying ||
+      !w.player.hp ||
+      w.result ||
+      w.phase === 'clear'
+    )
+      return
+    this.run.hp = w.player.hp
+    this.run.sp = w.player.sp
+    if (syncFeats(game.save, this.run)) game.persist()
+    this.savedBlock = w.belt.checkpoint
+    this.savedAt = w.frames || 0
+    game.suspend(this.run, { s: 'street', snapshot: captureStreet(w) })
   }
   track() {
-    if(this.w.belt && this.w.arena) return this.run.stage===5?'final':'boss'
+    if (this.w.belt && this.w.arena) return this.run.stage === 5 ? 'final' : 'boss'
     if (this.boss) return this.splash >= this.splashEnd ? (this.run.stage === 5 ? 'final' : 'boss') : null
     if (this.node.kind === 'bonus') return 'title'
     return STAGES[this.run.stage].music
@@ -85,12 +99,12 @@ export class Fight {
     for (const [name, o] of w.sounds) game.sfx(name, o)
     w.sounds.length = 0
     learn(w)
-    if(w.belt && !this.demo) {
-      if(this.room!==w.room) {
-        this.room=w.room
-        if(w.arena)game.music(this.track())
+    if (w.belt && !this.demo) {
+      if (this.room !== w.room) {
+        this.room = w.room
+        if (w.arena) game.music(this.track())
       }
-      if(this.savedBlock!==w.belt.checkpoint || w.frames-this.savedAt>60*25) this.checkpoint(game)
+      if (this.savedBlock !== w.belt.checkpoint || w.frames - this.savedAt > 60 * 25) this.checkpoint(game)
     }
     if (this.demo) {
       if (w.result || w.player.st === 'dead') this.done = true
@@ -152,7 +166,12 @@ export class Fight {
     this.run.continueRun()
     this.w.respawn()
     this.w.player.sp = this.run.sp
-    this.w.say('HERE WE GO', C.gold, this.run.cheer ? '응원  ·  받는 피해 -'+this.run.cheer+'%' : 'SCORE RESET', 1.6)
+    this.w.say(
+      'HERE WE GO',
+      C.gold,
+      this.run.cheer ? '응원  ·  받는 피해 -' + this.run.cheer + '%' : 'SCORE RESET',
+      1.6
+    )
   }
   updatePause(game) {
     const inp = game.input
@@ -363,6 +382,8 @@ function learn(w) {
 // time, LINE UP, CHARGE, SWEET SPOT, HOME RUN: a tip stays until its verb has been done once, and
 // the first HOME RUN ends the lesson.
 function fightTip(game, w) {
+  if (w.player.st === 'clinch' && w.player.t < 0.34)
+    return { text: btn(game, 'b') + '  점프 탈출!', col: C.cyan, fill: 1 - w.player.t / 0.34 }
   if (w.phase !== 'fight' || !w.run.rookie || w.run.gate || w.player.dying || gimPlate(w)) return
   const p = w.player,
     a = btn(game, 'a'),
@@ -379,7 +400,11 @@ function fightTip(game, w) {
     if (p.chargeLvl < 2)
       return { text: l.full ? 'RELEASE ON FLASH' : a + ' HOLD  CHARGE', col: C.cream, fill }
     const sweet = sweetAtRelease(p, w.b, 1 / 60)
-    return { text: sweet ? 'RELEASE!  SWEET SPOT' : '완충  ·  ' + a + ' 떼기', col: sweet ? C.gold : C.cyan, fill }
+    return {
+      text: sweet ? 'RELEASE!  SWEET SPOT' : '완충  ·  ' + a + ' 떼기',
+      col: sweet ? C.gold : C.cyan,
+      fill,
+    }
   }
   if (w.room.opener && !w.area && w.phaseT < 3 && !l.line && !p.atk)
     return { text: a + ' HOLD  CHARGE', col: C.gold }

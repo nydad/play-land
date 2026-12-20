@@ -166,7 +166,7 @@ export const EVENTS = [
     id: 'cursedbat',
     plate: 'cages',
     en: 'DOKKAEBI BAT',
-    text: '벽에 도깨비 방망이가 박혀 있다. "뽑지 마시오" 딱지가 붙었다.',
+    text: '벽에 도깨비 배트가 박혀 있다. "뽑지 마시오" 딱지가 붙었다.',
     options: [
       {
         label: '뽑는다',

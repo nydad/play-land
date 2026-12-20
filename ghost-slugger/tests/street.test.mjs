@@ -1,0 +1,692 @@
+// Regression checks for the continuous campaign. The pre-v5 route tests
+// deliberately still create legacy Run objects, to keep old saves playable.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { blankFrame } from '../src/core/input.js'
+import { VW } from '../src/core/util.js'
+import { ENEMIES } from '../src/data/enemies.js'
+import { ROUTES, CAST } from '../src/data/route.js'
+import { serve } from '../src/data/food.js'
+import { Run } from '../src/sim/run.js'
+import { StreetWorld, makeStreet } from '../src/sim/street.js'
+import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
+import { PLAYS } from '../src/sim/showdowns.js'
+import { onDodgeEnd, reflect } from '../src/sim/procs.js'
+import { spreadCrowd } from '../src/sim/crew.js'
+import { looseChange } from '../src/sim/street-events.js'
+import { saddleHit, updateMounts } from '../src/sim/haetae.js'
+import { DT, LEFT } from '../src/sim/world.js'
+import { spawnEnemy } from '../src/sim/enemy.js'
+import { Bot } from '../src/sim/bot.js'
+
+const atlas = JSON.parse(readFileSync(new URL('../assets/gen/sprites.json', import.meta.url)))
+function street(stage = 0, seed = 37) {
+  return new StreetWorld(new Run({ seed, stage, arcade: true, locked: [], known: [] }))
+}
+function at(stage, i) {
+  const w = street(stage)
+  if (i === 0) return w
+  const block = w.blocks.at(i)
+  w.cam.x = block.at
+  w.left = w.cam.x + LEFT
+  w.right = w.cam.x + VW - LEFT
+  w.player.x = w.left + 57
+  w.props = []
+  w.enterBlock(block.index)
+  return w
+}
+function until(w, done, count = 480, frame = blankFrame) {
+  for (let i = 0; i < count && !done(); i++) w.step(frame(w))
+  assert.ok(
+    done(),
+    'stage ' +
+      (w.stage + 1) +
+      ' frame ' +
+      w.frames +
+      ' ' +
+      w.phase +
+      ' ' +
+      w.player.st +
+      ' ' +
+      w.boss?.st +
+      ' ' +
+      w.boss?.mv?.id
+  )
+}
+function foe(w, type, props = {}) {
+  const e = spawnEnemy(w, type, w.player.x + 25, w.player.y)
+  w.enemies.push(Object.assign(e, { dir: -1, st: 'move' }, props))
+  return e
+}
+function opening(stage) {
+  const w = at(stage, -1)
+  until(w, () => w.boss?.mv)
+  return w
+}
+function copy(w) {
+  const { run, state } = JSON.parse(JSON.stringify({ run: w.run, state: captureStreet(w) }))
+  return restoreStreet(Run.fromJSON(run), state)
+}
+
+test('all six streets are contiguous, densely staffed and end with one playable boss', () => {
+  const roster = new Set()
+  let totals = 0
+  for (let stage = 0; stage < 6; stage++) {
+    const w = street(stage)
+    let end = 0,
+      amount = 0
+    const seen = new Set()
+    assert.deepEqual(w.blocks, makeStreet(w.run))
+    for (const b of w.blocks) {
+      assert.equal(b.at, end)
+      end = b.end
+      if (b.kind === 'boss') {
+        assert.equal(b.index, w.blocks.length - 1)
+        assert.equal(b.waves[0].list[0].type, w.run.stageDef.boss)
+        break
+      }
+      totals++
+      assert.ok(b.waves.length >= 3 && b.waves.length <= 6, b.name)
+      assert.ok(!seen.has(b.name))
+      seen.add(b.name)
+      const cast = b.waves.flatMap((a) => a.list)
+      assert.ok(cast.length >= 12, b.name)
+      assert.ok(cast.some((a) => a.side === 'L'))
+      for (const a of cast) {
+        const def = ENEMIES[a.type]
+        assert.ok(def && !def.boss, b.name + ' ' + a.type)
+        for (const k of def.sprite) assert.ok(atlas[k], k)
+        roster.add(a.type)
+      }
+      amount += cast.length
+    }
+    assert.ok(end > VW * 27 && amount > 240)
+  }
+  assert.equal(totals, 96)
+  for (const type of Object.values(CAST)) assert.ok(roster.has(type), type)
+  assert.ok(roster.size >= 32)
+})
+
+test('runway on the teaching pack, no score/menu cuts for the first hundred kills', () => {
+  const w = street()
+  const bot = new Bot('average', 239)
+  const player = w.player,
+    run = w.run
+  let prior = 0,
+    combatScroll = 0
+  until(w, () => w.phase === 'fight')
+  assert.ok(w.belt.gate > 0)
+  assert.equal(w.enemies.length, 3)
+  assert.equal(w.queue.length, 0)
+  until(
+    w,
+    () => run.kills >= 100,
+    16500,
+    () => {
+      assert.equal(w.player, player)
+      assert.equal(w.trans, null)
+      assert.ok(w.phase === 'fight' || w.phase === 'go')
+      assert.ok(w.cam.x >= prior)
+      if (w.phase === 'fight' && prior < w.cam.x) combatScroll++
+      prior = w.cam.x
+      if (w.player.st === 'dead' && w.player.t > 1.3) w.respawn()
+      return bot.frame(w)
+    }
+  )
+  assert.ok(combatScroll > 1000)
+  assert.ok(w.cam.x > VW * 7)
+  assert.ok(w.belt.index >= 5)
+})
+
+test('a rear pursuer, his projectile, a weapon and a live combo cross a seam together', () => {
+  const w = at(0, 1)
+  w.queue = []
+  w.wave = w.room.waves.length - 1
+  const e = foe(w, 'gungsu')
+  const edge = w.room.end
+  w.cam.x = edge
+  w.left = edge + LEFT
+  w.right = edge + VW - LEFT
+  w.player.x = edge + 100
+  e.x = edge + 30
+  w.shots.push({ from: e, x: e.x, y: e.y })
+  w.items.push({ kind: 'cracker', x: e.x, y: e.y, lit: 0.4 })
+  w.combo = 27
+  w.director(DT)
+  assert.equal(w.cam.x, edge)
+  assert.equal(w.belt.index, 2)
+  assert.equal(w.enemies[0], e)
+  assert.equal(w.shots[0].from, e)
+  assert.equal(w.items[0].lit, 0.4)
+  assert.equal(w.combo, 27)
+  assert.equal(w.phase, 'fight')
+  assert.equal(w.trans, null)
+  assert.ok(w.queue.length > 0)
+})
+
+test('no skipping a lieutenant or a surviving enemy at the boss gate', () => {
+  for (const i of [3, -2]) {
+    const w = at(0, i)
+    w.queue = []
+    w.wave = w.room.waves.length - 1
+    const e = foe(w, 'guard')
+    w.cam.x = w.room.end
+    const current = w.room
+    w.director(DT)
+    assert.equal(w.room, current)
+    e.dead = true
+    w.director(DT)
+    assert.equal(w.phase, 'go')
+    w.director(DT)
+    assert.equal(w.room.index, current.index + 1)
+  }
+})
+
+test('every locality has its own menu, without consuming the next combat roll', () => {
+  const dishes = new Set()
+  for (let stage = 0; stage < 6; stage++) {
+    const w = street(stage)
+    const rng = w.rng.s
+    for (const k of ['rice', 'chicken', 'soda'])
+      for (let n = 0; n < 5; n++) {
+        const id = serve(w, k)
+        assert.ok(atlas['meal:' + id])
+        dishes.add(id)
+      }
+    assert.equal(w.rng.s, rng)
+  }
+  assert.equal(dishes.size, 16)
+  for (let n = 0; n < 16; n++) assert.ok(atlas['loot:' + n])
+})
+
+test('two simultaneous prizes fan out before a single bite pays HP or full-health score', () => {
+  const w = street()
+  const p = w.player
+  p.hp = w.b.maxHp - 55
+  w.drop(p.x, p.y, 'rice')
+  w.drop(p.x, p.y, 'chicken')
+  const [a, b] = w.pickups
+  assert.ok(a.vx * b.vx < 0)
+  for (const k of w.pickups) k.magnet = true
+  for (let j = 0; j < 18; j++) w.updatePickups(DT)
+  assert.equal(p.hp, w.b.maxHp - 55)
+  for (let j = 0; j < 75; j++) {
+    w.updatePickups(DT)
+    w.pickups = w.pickups.filter((k) => !k.gone)
+  }
+  assert.equal(p.hp, w.b.maxHp)
+  assert.equal(w.pickups.length, 0)
+  assert.ok(w.fx.some((f) => f.type === 'text' && f.meal != null))
+  const before = w.run.score
+  w.drop(p.x, p.y, 'chicken')
+  const k = w.pickups[0]
+  k.t = 1
+  k.z = k.vx = k.vz = 0
+  w.updatePickups(DT)
+  assert.equal(w.run.score - before, 2500)
+})
+
+test('gold is banked at full health, first aid spends once, inflation charges 150', () => {
+  for (const gate of [0, 2]) {
+    const w = new StreetWorld(new Run({ seed: 5, arcade: true, gate }))
+    const cost = gate ? 150 : 120
+    w.run.coins = cost
+    w.spendCoins()
+    assert.equal(w.run.coins, cost)
+    w.player.hp -= 12
+    w.spendCoins()
+    assert.equal(w.run.coins, 0)
+    assert.equal(w.player.hp, w.b.maxHp)
+  }
+})
+
+test('a seal changes the equipped build on the street and still works after a save', () => {
+  const w = at(0, 1)
+  const gift = w.belt.loot
+  w.fieldDrop(w.player.x, w.player.y)
+  const v = copy(w)
+  const k = v.pickups.find((k) => k.kind === 'seal')
+  assert.deepEqual(k.loot, gift)
+  k.magnet = true
+  for (let n = 0; n < 100 && !k.gone; n++) v.updatePickups(DT)
+  assert.ok(v.run.owned(gift.id))
+  assert.equal(v.b, v.run.build)
+  assert.equal(v.belt.loot, null)
+  assert.equal(v.phase, 'fight')
+})
+
+test('the bonus courier pays three times and escaping never holds a street hostage', () => {
+  const cards = new Set()
+  for (let seed = 1; seed <= 16; seed++) {
+    const w = street(0, seed)
+    const e = foe(w, 'goldbag')
+    for (let i = 0; i < 5; i++) looseChange(w, e, { kind: 'bat' })
+    assert.deepEqual(
+      w.pickups.map((k) => k.kind),
+      ['coins', 'rice', 'card']
+    )
+    cards.add(w.pickups[2].value)
+    w.phase = 'fight'
+    w.wave = w.room.waves.length - 1
+    w.director(DT)
+    assert.equal(w.phase, 'go')
+    assert.equal(w.run.kills, 0)
+  }
+  assert.ok(cards.size >= 3)
+})
+
+test('failed street defence loses the bonus, never the road', () => {
+  for (const saved of [true, false]) {
+    const w = at(0, 7)
+    assert.equal(w.mod, 'siege')
+    if (!saved) w.stall.hp = 0
+    const before = w.run.score
+    w.finishBlock()
+    assert.equal(w.phase, 'go')
+    assert.equal(w.mod, null)
+    assert.equal(w.belt.receipt?.text === '포차를 지켰다', saved)
+    if (saved) assert.ok(w.run.score - before >= 5000)
+  }
+})
+
+test('a field machine gives a harmless pitch, perfect return turns it into a line drive', () => {
+  const w = at(0, 9)
+  for (let i = 0; i < 101; i++) w.updateCamera(DT)
+  const pitch = w.shots[0]
+  assert.ok(pitch.practice && pitch.reflect)
+  assert.equal(pitch.dmg, 0)
+  reflect(w, pitch, w.player, true, {})
+  assert.equal(pitch.owner, 'p')
+  assert.equal(pitch.dmg, 120)
+  assert.ok(pitch.pierce >= 5)
+})
+
+import { openUp } from '../src/sim/bounty.js'
+import { impactDamage } from '../src/sim/damage.js'
+import { batDevice, bumper, stepDevice } from '../src/sim/devices.js'
+import { openingTime } from '../src/sim/knockdown.js'
+import { lagOf } from '../src/view/health.js'
+
+test('the six boss openers have distinct moves and cannot change the phase mid-tell', () => {
+  const moves = new Set()
+  for (let i = 0; i < 6; i++) {
+    const w = opening(i)
+    const b = w.boss,
+      m = b.mv
+    assert.equal(m.id, PLAYS[b.type][0])
+    assert.ok(m.signature)
+    moves.add(m.id)
+    b.hp = Math.round(b.max * 0.22)
+    w.player.inv = 40
+    for (let j = 0; j < 450 && m === b.mv; j++) {
+      assert.equal(b.phase, 1)
+      w.step(blankFrame())
+    }
+    assert.notEqual(b.mv, m)
+    until(w, () => b.phase > 1, 180)
+    assert.equal(b.phase, i === 5 ? 3 : 2)
+    until(w, () => b.mv, 240)
+    assert.equal(b.mv.id, m.id)
+  }
+  assert.equal(moves.size, 6)
+})
+
+test('every boss has a full break, landing, punish, get-up and lockout', () => {
+  for (let i = 0; i < 6; i++) {
+    const w = opening(i)
+    const e = w.boss,
+      p = w.player
+    p.inv = 50
+    assert.equal(e.def.fall.length, 4)
+    for (const k of e.def.fall) assert.ok(atlas[k], k)
+    e.poise = e.poiseMax + 2
+    until(w, () => e.st === 'stagger', 10)
+    assert.equal(e.mv, null)
+    assert.equal(e.frame, e.def.fall[0])
+    until(w, () => e.t > 0.24)
+    assert.ok(e.z > 12)
+    assert.equal(e.frame, e.def.fall[1])
+    until(w, () => e.t > 0.68)
+    assert.equal(e.z, 0)
+    assert.equal(e.frame, e.def.fall[2])
+    assert.ok(e.fallHit)
+    const hp = e.hp
+    w.b.crit = 0
+    assert.ok(w.hit(e, { kind: 'bat', dmg: 10, dir: 1 }))
+    assert.equal(hp - e.hp, 14)
+    assert.equal(e.st, 'stagger')
+    assert.equal(e.poise, 0)
+    until(w, () => e.t >= openingTime(e) - 0.2)
+    assert.equal(e.frame, e.def.fall[3])
+    until(w, () => e.st === 'move')
+    assert.equal(e.z, 0)
+    assert.ok(e.poiseLock > w.time + 2.9)
+    w.hit(e, { dmg: 10, kind: 'charge', dir: 1 })
+    assert.equal(e.poise, 0)
+  }
+})
+
+test('a jab during a falling bounty never leaves it walking above the floor', () => {
+  const w = at(0, 2)
+  const e = spawnEnemy(w, 'talgwi', w.left + 120, w.player.y, { elite: true, bounty: true })
+  e.st = 'move'
+  w.enemies.push(e)
+  openUp(w, e)
+  until(w, () => e.t > 0.23)
+  assert.ok(e.z > 8)
+  w.hit(e, { kind: 'bat', dmg: 12 })
+  assert.equal(e.st, 'stagger')
+  until(w, () => e.st === 'move', 155)
+  assert.equal(e.z, 0)
+})
+
+test('hit tiers, single-impact guard and recovery only for the latest wound', () => {
+  for (const char of ['danbi', 'taejin']) {
+    const w = new StreetWorld(new Run({ char, seed: 3, arcade: true }))
+    const p = w.player
+    assert.equal(p.hp, char === 'danbi' ? 108 : 88)
+    const e = foe(w, 'talgwi')
+    const b = { def: { boss: true }, dmgMul: 1.25 }
+    assert.ok(impactDamage(w, 10, e, { shot: true }) < impactDamage(w, 10, e, {}))
+    assert.ok(impactDamage(w, 16, b, { down: true }) > impactDamage(w, 16, e, { down: true }))
+    assert.ok(impactDamage(w, 500, e, { down: true }) < p.hp / 3)
+    assert.ok(impactDamage(w, 500, b, { down: true }) < p.hp / 2)
+    p.inv = 0
+    w.frames = 11
+    assert.equal(w.hurt(10, e), true)
+    assert.equal(w.fx.findLast((f) => f.incoming).text, '-10')
+    const hp = p.hp
+    assert.equal(p.claim, 7)
+    w.time += 0.14
+    w.frames += 8
+    assert.equal(w.hurt(10, e), 'block')
+    assert.equal(p.hp, hp)
+    w.time += 0.08
+    w.frames += 3
+    assert.equal(w.hurt(5, e), true)
+    const n = p.claim
+    assert.equal(n, 3)
+    w.recover()
+    assert.equal(p.hp, hp - 5 + n)
+    w.recover()
+    assert.equal(p.hp, hp - 5 + n)
+    w.time += 1
+    w.frames += 60
+    p.inv = 0
+    w.hurt(8, e)
+    w.time += 6.1
+    const left = p.hp
+    w.recover()
+    assert.equal(p.hp, left)
+    assert.equal(w.run.tally.rallies, 1)
+  }
+})
+
+test('readable hit trail is invariant to draw frequency', () => {
+  for (const rate of [30, 60, 144]) {
+    const p = {}
+    lagOf(p, 100, 100, 0)
+    lagOf(p, 75, 100, 1)
+    for (let j = 1; j < rate * 0.4; j++) lagOf(p, 75, 100, 1 + j / rate)
+    assert.equal(lagOf(p, 75, 100, 1.4).toFixed(2), '94.24')
+    assert.equal(lagOf(p, 75, 100, 1.9), 75)
+    assert.equal(lagOf(p, 85, 100, 2), 85)
+  }
+})
+
+test('counter at contact interrupts a parry, hits hard and reclaims amber', () => {
+  for (const late of [false, true]) {
+    const w = at(4, 3),
+      p = w.player
+    p.dir = 1
+    p.hp = 80
+    p.claim = 12
+    p.claimUntil = 6
+    const e = foe(w, 'geomgwi', { st: 'tell', kind: 'parry', tell: 0.6, t: late ? 0.52 : 0.2 })
+    w.hit(e, { kind: 'bat', dmg: 9, dir: 1 })
+    if (late) {
+      assert.ok(e.hp < e.max)
+      assert.equal(p.hp, 92)
+      assert.equal(p.claim, 0)
+      assert.equal(w.run.tally.counters, 1)
+      assert.ok(w.fx.some((f) => f.crit))
+    } else {
+      assert.equal(e.hp, e.max)
+      assert.equal(p.hp, 80)
+      assert.ok(e.parried)
+    }
+  }
+})
+
+test('steel dodge expires after two seconds and never shortens the bell', () => {
+  for (const bell of [true, false]) {
+    const w = street()
+    const p = w.player
+    p.inv = 10
+    p.shield = bell ? 1 : 0
+    w.b.has.add('iron_dodge')
+    w.b.v.iron_dodge = 6
+    onDodgeEnd(w)
+    assert.equal(p.shield, 1)
+    until(w, () => w.time >= 2.1)
+    assert.equal(p.shield, bell ? 1 : 0)
+    onDodgeEnd(w)
+    assert.equal(p.shield, bell ? 1 : 0)
+  }
+})
+
+test('a dismounted haetae can be ridden, broken by two blows or reclaimed by a mask', () => {
+  for (const steal of [false, true]) {
+    const w = at(0, 5),
+      p = w.player
+    const e = foe(w, 'rider')
+    w.hit(e, { kind: 'charge', dir: 1, dmg: 12, launch: [200, 260] })
+    assert.equal(w.mounts.length, 1)
+    const a = w.mounts[0]
+    if (steal) {
+      const thief = foe(w, 'talgwi', { x: a.x, y: a.y })
+      p.x = w.left
+      a.t = 4
+      updateMounts(w, DT)
+      assert.ok(!w.enemies.includes(thief))
+      assert.ok(w.enemies.some((r) => r.type === 'rider' && r.reclaimed))
+    } else {
+      a.t = 0.5
+      p.x = a.x
+      p.y = a.y
+      p.st = 'walk'
+      p.z = 0
+      updateMounts(w, DT)
+      assert.equal(p.ride.uses, 2)
+      assert.ok(saddleHit(w, p))
+      assert.equal(p.ride.uses, 1)
+      assert.ok(saddleHit(w, p))
+      assert.equal(p.ride, null)
+      assert.ok(w.mounts.some((r) => r.exit))
+    }
+  }
+})
+
+function deviceFrames(w, n = 1) {
+  for (let i = 0; i < n; i++) {
+    w.time += DT
+    stepDevice(w, DT)
+  }
+}
+function batFixture(w, a = { kind: 'bat' }) {
+  const p = w.player
+  p.hitSet = new Set()
+  p.dir = 1
+  batDevice(w, p, p.x - 6, p.x + 43, { ...a, depth: 11 })
+}
+
+test('cart telegraph, bat return, prize and crowd launch', () => {
+  const w = at(0, 1)
+  const d = w.device,
+    p = w.player
+  deviceFrames(w, 111)
+  assert.equal(d.kind, 'cart')
+  assert.ok(d.active && d.go > d.t)
+  const y = d.y,
+    life = p.hp
+  p.x = w.right - 78
+  deviceFrames(w, 72)
+  assert.ok(d.x > p.x && d.x < p.x + 55)
+  const mob = foe(w, 'saseul', { x: w.right - 7, y })
+  batFixture(w)
+  assert.ok(d.returned && d.vx > 0)
+  assert.equal(w.pickups[0].kind, 'rice')
+  deviceFrames(w, 32)
+  assert.equal(p.hp, life)
+  assert.ok(mob.hp < mob.max)
+  assert.ok(!d.active)
+})
+
+test('wall bumper returns a real pinball without spawning recursive balls', () => {
+  const w = at(1, 2)
+  const d = w.device
+  deviceFrames(w, 120)
+  const e = foe(w, 'saseul', { vx: 200, x: w.right })
+  const mob = foe(w, 'guard', { x: w.right - 72 })
+  bumper(w, e, true)
+  const a = d.ball
+  assert.ok(a.vx < 0)
+  deviceFrames(w, 18)
+  assert.ok(mob.hp < mob.max)
+  bumper(w, e, true)
+  assert.equal(d.ball, a)
+  deviceFrames(w, 165)
+  assert.equal(d.ball, null)
+  assert.equal(w.run.tally.pinballs, 1)
+})
+
+test('marked train vent launches grunts and spares a jump or step out', () => {
+  for (const avoid of ['jump', 'step', 'stay']) {
+    const w = at(2, 9)
+    const p = w.player,
+      d = w.device
+    p.inv = 0
+    const e = foe(w, 'talgwi', { x: p.x, y: p.y })
+    deviceFrames(w, 120)
+    assert.ok(d.active && !d.fired)
+    if (avoid === 'jump') p.z = 21
+    if (avoid === 'step') p.y += 19
+    deviceFrames(w, 67)
+    assert.equal(p.hp < w.b.maxHp, avoid === 'stay')
+    assert.ok(e.vz > 120)
+    assert.equal(e.st, 'air')
+  }
+})
+
+test('the moving lotus pays three pulses, including on a resumed frame', () => {
+  const w = at(3, 4)
+  w.player.hp = 20
+  deviceFrames(w, 170)
+  const v = copy(w)
+  for (const world of [v, w]) {
+    const d = world.device,
+      p = world.player
+    assert.ok(d.open)
+    p.x = d.x
+    p.y = d.y
+    for (let j = 0; j < 99; j++) {
+      p.x = d.x
+      deviceFrames(world)
+    }
+    assert.ok(!d.active)
+    assert.equal(p.hp, 29)
+    assert.equal(world.run.tally.blooms, 1)
+  }
+})
+
+test('wrecking ball can be returned out of a low pass and the next pass is dangerous again', () => {
+  const w = at(4, 7)
+  const d = w.device,
+    p = w.player
+  p.inv = 0
+  deviceFrames(w, 118)
+  while (d.z > 17 || d.t < 2.1) deviceFrames(w)
+  p.x = d.x - 13
+  p.y = d.y
+  batFixture(w)
+  assert.ok(d.speed > 0 && d.safe > d.t)
+  const hp = p.hp
+  deviceFrames(w, 25)
+  assert.equal(p.hp, hp)
+  let peak = 0
+  for (let i = 0; i < 250; i++) {
+    p.x = d.x
+    peak = Math.max(d.z, peak)
+    deviceFrames(w)
+  }
+  assert.ok(peak > 24)
+  assert.ok(p.hp < hp)
+})
+
+test('fortress idol wards real enemies, then breaks into a blast and a drink', () => {
+  const w = at(5, 4)
+  const d = w.device,
+    p = w.player
+  const e = foe(w, 'talgwi', { x: d.x + 20, y: d.y })
+  deviceFrames(w, 100)
+  assert.ok(e.blessed > w.time)
+  p.x = d.x - 23
+  p.y = d.y
+  batFixture(w)
+  assert.equal(d.hp, 2)
+  batFixture(w, { kind: 'charge' })
+  assert.ok(d.hp <= 0)
+  assert.equal(e.blessed, 0)
+  assert.ok(e.hp < e.max)
+  assert.ok(w.pickups.some((k) => k.kind === 'soda'))
+})
+
+test('uninterrupted and reloaded streets keep identical references, clocks and futures', () => {
+  const w = at(1, 2)
+  const bot = new Bot('average', 294)
+  const e = foe(w, 'gungsu', { x: w.right - 22 })
+  w.target = e
+  w.targetT = 0
+  w.player.hitSet = new Set([e])
+  w.shots.push({
+    from: e,
+    owner: 'e',
+    x: e.x,
+    y: e.y,
+    z: 20,
+    vx: -140,
+    vy: 0,
+    vz: 0,
+    r: 3,
+    dmg: 7,
+    life: 2,
+    reflect: true,
+  })
+  const v = copy(w)
+  assert.equal(v.target, v.enemies[0])
+  assert.ok(v.player.hitSet.has(v.target))
+  assert.equal(v.shots[0].from, v.target)
+  for (let j = 0; j < 1400; j++) {
+    const f = bot.frame(w)
+    w.step(f)
+    v.step({ ...f })
+    w.sounds.length = v.sounds.length = 0
+  }
+  const inspect = (world) => [
+    world.time,
+    world.frames,
+    world.player.hp,
+    world.player.x,
+    world.player.sp,
+    world.stage,
+    world.cam.x,
+    world.wave,
+    world.rng.s,
+    world.fxr.s,
+    world.run.score,
+    world.run.kills,
+    world.enemies.map((e) => [e.type, e.hp, e.st, e.t, e.x, e.y, e.z]),
+  ]
+  assert.deepEqual(inspect(w), inspect(v))
+})

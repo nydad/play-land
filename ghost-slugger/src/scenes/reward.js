@@ -1,6 +1,6 @@
 // Card picks after a fight, and the tally after a boss.
 import * as g from '../core/gfx.js'
-import { W, H, pad, commas } from '../core/util.js'
+import { W, H, pad, commas, fmtTime } from '../core/util.js'
 import { btn, duoPreview, drawCard, hitRect, hints, panel, title as heading, C } from '../view/ui.js'
 import { SCHOOLS } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
@@ -233,7 +233,11 @@ export class StageClear {
         game.suspend(this.run, this.run.arcade ? { s: 'next' } : { s: 'reward', kind: 'boss' })
       }
     }
-    if (this.applied && this.t > 3 && (inp.pressed.ok || inp.pressed.a || inp.pointer || (this.run.arcade && this.t > 5.2)))
+    if (
+      this.applied &&
+      this.t > 3 &&
+      (inp.pressed.ok || inp.pressed.a || inp.pointer || (this.run.arcade && this.t > 5.2))
+    )
       flow.bossReward(game, this.run)
     if (this.t > 1 && !this.applied && (inp.pressed.ok || inp.pointer))
       this.t = 0.8 + this.lines.length * 0.45
@@ -267,8 +271,15 @@ export class StageClear {
         { f: 'm', c: lp.res === 'out' ? C.red : C.gold, align: 'center' }
       )
     else g.text(st.en, W / 2, 62, { f: 'm', c: C.dim, align: 'center' })
-    // one letter per room, in the order they were played
-    if (this.ranks.length) {
+    if (this.tally.street) {
+      const { ko, seconds, combo } = this.tally.street
+      g.text('TIME ' + fmtTime(seconds) + '    K.O. ' + ko + '    BEST ' + combo + ' HITS', W / 2, 76, {
+        f: 'm',
+        c: C.cyan,
+        align: 'center',
+        ol: C.ink,
+      })
+    } else if (this.ranks.length) {
       const gap = 12,
         x0 = W / 2 - ((this.ranks.length - 1) * gap) / 2
       g.text('ROOMS', x0 - 12, 76, { f: 's', c: C.dim, align: 'right' })

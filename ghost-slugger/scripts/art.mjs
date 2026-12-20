@@ -207,15 +207,105 @@ const regions = (img, x0, y0, x1, y1, cut = 60) => {
 // ---------- sprite sheets ----------
 // [row y starts], [row y ends], [per-row x boundaries]; measured on the source sheets.
 // Rows are measured separately because the end poses need more room than a guard stance.
-const grid=(ys,xs)=>[ys.slice(0,-1),ys.slice(1),xs.map(row=>[0,...row])]
+const grid = (ys, xs) => [ys.slice(0, -1), ys.slice(1), xs.map((row) => [0, ...row])]
 const cells = {
-  wardens_fall:grid([0,405,814,1254],[[283,590,959],[278,584,956],[267,571,962]]),
-  lords_fall:grid([0,344,661,1024],[[362,746,1165],[356,722,1163],[351,721,1170]]),
-  vanguard:grid([0,312,623,955,1254],[[321,625,929],[294,595,908],[288,593,901],[301,597,913]]),
-  vanguard_hit:grid([0,313,618,948,1254],[[325,613,911],[296,605,906],[304,601,916],[300,599,897]]),
-  legion:grid([0,302,610,932,1254],[[283,602,902],[302,590,879],[274,573,906],[275,581,885]]),
-  legion_hit:grid([0,295,609,917,1254],[[305,593,909],[306,583,891],[299,580,900],[286,597,917]]),
-  haetae:grid([0,301,617,934,1254],[[305,606,908],[309,615,905],[307,609,907],[292,603,924]]),
+  locals: grid(
+    [0, 305, 634, 915, 1254],
+    [
+      [310, 609, 890],
+      [282, 622, 906],
+      [300, 605, 888],
+      [284, 588, 853],
+    ]
+  ),
+  locals_hit: grid(
+    [0, 307, 622, 921, 1254],
+    [
+      [299, 609, 944],
+      [302, 608, 945],
+      [297, 602, 945],
+      [300, 594, 944],
+    ]
+  ),
+  nightwatch: grid(
+    [0, 301, 626, 928, 1254],
+    [
+      [305, 613, 922],
+      [303, 626, 935],
+      [303, 626, 928],
+      [298, 605, 932],
+    ]
+  ),
+  nightwatch_hit: grid(
+    [0, 312, 620, 936, 1254],
+    [
+      [300, 603, 926],
+      [321, 604, 930],
+      [313, 606, 923],
+      [315, 600, 922],
+    ]
+  ),
+  wardens_fall: grid(
+    [0, 405, 814, 1254],
+    [
+      [283, 590, 959],
+      [278, 584, 956],
+      [267, 571, 962],
+    ]
+  ),
+  lords_fall: grid(
+    [0, 344, 661, 1024],
+    [
+      [362, 746, 1165],
+      [356, 722, 1163],
+      [351, 721, 1170],
+    ]
+  ),
+  vanguard: grid(
+    [0, 312, 623, 955, 1254],
+    [
+      [321, 625, 929],
+      [294, 595, 908],
+      [288, 593, 901],
+      [301, 597, 913],
+    ]
+  ),
+  vanguard_hit: grid(
+    [0, 313, 618, 948, 1254],
+    [
+      [325, 613, 911],
+      [296, 605, 906],
+      [304, 601, 916],
+      [300, 599, 897],
+    ]
+  ),
+  legion: grid(
+    [0, 302, 610, 932, 1254],
+    [
+      [283, 602, 902],
+      [302, 590, 879],
+      [274, 573, 906],
+      [275, 581, 885],
+    ]
+  ),
+  legion_hit: grid(
+    [0, 295, 609, 917, 1254],
+    [
+      [305, 593, 909],
+      [306, 583, 891],
+      [299, 580, 900],
+      [286, 597, 917],
+    ]
+  ),
+  haetae: grid(
+    [0, 301, 617, 934, 1254],
+    [
+      [305, 606, 908],
+      [309, 615, 905],
+      [307, 609, 907],
+      [292, 603, 924],
+    ]
+  ),
   // row 3 starts at 933: the raised bat of frame 15 reaches up to y 934
   hero: [
     [0, 305, 624, 933],
@@ -474,13 +564,33 @@ const sheets = [
       ['jin', 0, 290 / 348],
     ],
   },
-  { name:'wardens_fall', rows:[100,91,102] },
-  { name:'lords_fall', rows:[110,103,117] },
-  { name:'vanguard',rows:[74,72,81,59] },
-  { name:'vanguard_hit',rows:[['vanguard',0,0.98],['vanguard',1,1.04],['vanguard',2,1.02],['vanguard',3,0.96]] },
-  { name:'legion',rows:[78,75,78,48] },
-  { name:'legion_hit',rows:[53,['legion',1,1],['legion',2,1],['legion',3,1]] },
-  { name:'haetae',rows:[-88,91,91,-79] },
+  { name: 'nightwatch', rows: [56, 68, 55, 85] },
+  {
+    name: 'nightwatch_hit',
+    rows: [
+      ['nightwatch', 0, 1.06],
+      ['nightwatch', 1, 1.02],
+      ['nightwatch', 2, 1],
+      ['nightwatch', 3, 1],
+    ],
+  },
+  { name: 'wardens_fall', rows: [100, 91, 102] },
+  { name: 'lords_fall', rows: [110, 103, 117] },
+  { name: 'vanguard', rows: [74, 72, 81, 59] },
+  {
+    name: 'vanguard_hit',
+    rows: [
+      ['vanguard', 0, 0.98],
+      ['vanguard', 1, 1.04],
+      ['vanguard', 2, 1.02],
+      ['vanguard', 3, 0.96],
+    ],
+  },
+  { name: 'locals', rows: [56, 66, 50, 68] },
+  { name: 'locals_hit', rows: [56, 66, 50, 68] },
+  { name: 'legion', rows: [78, 75, 78, 48] },
+  { name: 'legion_hit', rows: [53, ['legion', 1, 1], ['legion', 2, 1], ['legion', 3, 1]] },
+  { name: 'haetae', rows: [-88, 91, 91, -79] },
   { name: 'foes', rows: [70, 76, 84, 68] },
   {
     name: 'hitposes',
@@ -572,6 +682,21 @@ for (const sheet of sheets) {
     }
   }
 }
+// Props are drawn at their actual interaction size in the world. Each
+// silhouette has its own bounds. Anchor them at the foot of the object.
+{
+  const src = await load(SRC + 'street_props.png')
+  const widths = [23, 19, 26, 26, 47, 48, 31, 22, 24, 34, 35, 34, 29, 22, 28, 28]
+  for (const [i, width] of widths.entries()) {
+    const x = i % 4,
+      y = i >> 2,
+      edge = (n) => Math.round((src.w * n) / 4)
+    const { box, part } = figure(src, edge(x), edge(y), edge(x + 1), edge(y + 1))
+    const w = Math.round(width * DENS)
+    const small = pixelate(await resize(part, w, Math.round((w * box.h) / box.w)), 110)
+    pieces.push({ key: 'prop:' + i, img: small, px: w >> 1, py: small.h - 1, dens: DENS })
+  }
+}
 // icons: 14 and 26 px for menus, and the same at DENS for pickups lying in the fight
 // 0-15 are the cells of items.png; 16 and up are re-graded copies, so no two items share a picture:
 //   16 염주 (PRAYER BEADS): the bead ring of icon 3 without its claw, the beads turned to wood
@@ -618,26 +743,25 @@ for (const sheet of sheets) {
       pieces.push({ key: 'icon' + size + ':' + i, img: small, px: small.w >> 1, py: small.h >> 1, dens })
     }
   }
-  // the chicken pickup: a plate of two rice balls at the fight's density, not one giant rice ball
-  {
-    const [x0, y0, x1, y1] = cellOf(12)
-    const cell = crop(img, x0, y0, x1 - x0, y1 - y0)
-    const b = bbox(cell, 0, 0, cell.w, cell.h)
-    const one = pixelate(await resize(crop(cell, b.x, b.y, b.w, b.h), 20, Math.round((b.h * 20) / b.w)), 110)
-    const dx = 13,
-      dy = 4
-    const two = { w: one.w + dx, h: one.h + dy, d: Buffer.alloc((one.w + dx) * (one.h + dy) * 4) }
-    for (const [ox, oy] of [
-      [dx, 0],
-      [0, dy],
-    ])
-      for (let y = 0; y < one.h; y++)
-        for (let x = 0; x < one.w; x++) {
-          const s = (y * one.w + x) * 4
-          if (!one.d[s + 3]) continue
-          one.d.copy(two.d, ((y + oy) * two.w + x + ox) * 4, s, s + 4)
-        }
-    pieces.push({ key: 'pick:feast', img: two, px: two.w >> 1, py: two.h >> 1, dens: DENS })
+}
+// Full-size street food, equipment and treasures. Fit the longer edge at
+// its actual canvas size, then anchor to the ground so the shadow always
+// meets the bottom of the dish. Slots in the two sheets are independent.
+for (const [sheet, key, sizes] of [
+  ['setpieces', 'device', [81, 81, 36, 28, 68, 68, 53, 92, 50, 53, 69, 34, 68, 68, 26, 52]],
+  ['night_market', 'meal', [30, 39, 30, 34, 34, 41, 35, 42, 33, 39, 33, 41, 34, 47, 33, 33]],
+  ['slugger_loot', 'loot', [21, 24, 27, 30, 17, 25, 33, 32, 33, 33, 32, 33, 34, 28, 32, 36]],
+]) {
+  const src = await load(SRC + sheet + '.png')
+  for (const [i, size] of sizes.entries()) {
+    const x = i % 4,
+      y = i >> 2
+    const xAt = (n) => Math.round((src.w * n) / 4),
+      yAt = (n) => Math.round((src.h * n) / 4)
+    const { box, part } = figure(src, xAt(x), yAt(y), xAt(x + 1), yAt(y + 1))
+    const k = size / Math.max(box.w, box.h)
+    const small = pixelate(await resize(part, Math.round(box.w * k), Math.round(box.h * k)), 110)
+    pieces.push({ key: key + ':' + i, img: small, px: small.w >> 1, py: small.h - 1, dens: DENS })
   }
 }
 // shelf pack
@@ -1078,6 +1202,7 @@ async function plate(name) {
   plates[name] = true
 }
 for (const n of wanted) await plate(n)
+await import('./streets.mjs')
 
 // ---------- portraits ----------
 // One finish for all eight faces: the slugger and boss sheet (3x2) and the wards (3x1, flopped so

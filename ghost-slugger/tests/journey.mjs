@@ -52,8 +52,31 @@ await page.evaluate(
       continues: game.save.totals.continues - startCredits,
       sameRun: window.__night === game.scene?.run,
       stages: Array.from(window.__stages),
+      legs: [...streets.values()].map((w) => w.belt?.cleared),
+      kills: window.__night?.kills,
+      clock: Math.round((window.__night?.playFrames || 0) / 3600),
     })
     window.__stages = new Set()
+    // Sample every simulation tick so a forbidden intermission cannot
+    // pass between observations at high speed.
+    const streets = new Map()
+    const tick = game.step.bind(game)
+    game.step = () => {
+      const s = game.scene
+      const name = s?.constructor.name
+      if (['Reward', 'Shop', 'Rest', 'EventScene', 'MapScene'].includes(name))
+        window.__failed = 'Interrupted by ' + name
+      if (name === 'Fight' && !s.demo) {
+        const id = s.run.stage
+        if (!streets.has(id)) streets.set(id, s.w)
+        if (streets.get(id) !== s.w || s.w.trans || !s.w.belt)
+          window.__failed = 'New world or cut in a street'
+        if (!s.bot) s.bot = new window.__gs.Bot(skill, 7)
+      }
+      if (name === 'StageClear') window.__stages.add(s.run.stage)
+      if (name === 'Continue' || name === 'LastPitch') game.speed = 1
+      tick()
+    }
     // the driver: one decision per animation frame
     const press = (b) => {
       game.input.queue.push(
@@ -106,7 +129,7 @@ await page.evaluate(
     }
     setInterval(window.__drive, 75)
   },
-  { skill, char, speed: Number(process.env.GS_SPEED) || 12 }
+  { skill, char, speed: Number(process.env.GS_SPEED) || 36 }
 )
 
 const seenShot = new Set()
@@ -154,6 +177,8 @@ if (!audit.sameRun || audit.runs !== 1 || audit.clears !== 1 || audit.stages.joi
   errors.push('Expected exactly one full night through six bosses')
 if (audit.continues !== (await page.evaluate(() => window.__night?.continues)))
   errors.push('CONTINUE count on the record sheet differs from the run')
+if (audit.legs.join() !== '15,16,16,16,16,17' || audit.kills < 1600)
+  errors.push('Incomplete road or missing encounters')
 if (!seen.LastPitch) errors.push('Missing playable final pitch')
 console.log('screens:', Object.keys(seen).join(', '))
 console.log(errors.length ? 'ERRORS:\n' + errors.slice(0, 5).join('\n') : 'no errors')

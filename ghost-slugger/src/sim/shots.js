@@ -77,7 +77,13 @@ export function updateShots(w, edt, dt) {
             school: s.reflected ? null : s.school,
           })
           if (s.reflected) {
-            if(s.backfire && s.from===e && !e.dead && e.st==='mv' && e.mv?.id==='battery')e.forceStagger=true
+            if (s.practice && ++s.struck === 2) {
+              w.pop(e.x, e.y - 45, 'SWEEP', '#ffcf3f')
+              w.score(6000, true)
+              w.run.tick('sweeps', 'sweep')
+            }
+            if (s.backfire && s.from === e && !e.dead && e.st === 'mv' && e.mv?.id === 'battery')
+              e.forceStagger = true
             w.addFx({ type: 'burst', x: s.x, y: s.y, z: s.z, r: 14, life: 0.25, color: s.color })
             w.hitstop = Math.max(w.hitstop, 3)
           }
@@ -87,7 +93,7 @@ export function updateShots(w, edt, dt) {
           }
         }
       }
-    } else if (s.kind !== 'lob' && !s.pitch) {
+    } else if (s.kind !== 'lob' && !s.pitch && !s.practice) {
       if (
         Math.abs(p.x - s.x) < 8 + s.r &&
         Math.abs(p.y - s.y) < SHOT_DEPTH &&
@@ -99,7 +105,7 @@ export function updateShots(w, edt, dt) {
           continue
         }
         const landed = w.hurt(s.dmg, s.from, { shot: true, dir: Math.sign(s.vx) || 1, kb: 90 })
-        if(landed===true && s.kind==='web')p.webUntil=w.time+1.6
+        if (landed === true && s.kind === 'web') p.webUntil = w.time + 1.6
         if (landed && s.volley) s.volley.hit = true
         if (landed) s.gone = true
         if (landed) w.addFx({ type: 'burst', x: s.x, y: s.y, z: s.z, r: 10, life: 0.2, color: s.color })
@@ -133,8 +139,13 @@ export function updateHazards(w, dt) {
   if (p.st === 'dodge') procs.dodgeTick(w, p)
   for (const h of w.hazards) {
     if (h.gone) continue
-    if(h.source && (h.source.st!=='tell'||h.source.aim!==h)){
-      h.gone=true
+    if (
+      h.source &&
+      (h.source.dead ||
+        (h.source.st !== 'tell' && !(h.landing && h.source.st === 'act')) ||
+        h.source.aim !== h)
+    ) {
+      h.gone = true
       continue
     }
     // A wind-up belongs to its move. A broken stance cancels it, a dodge slows it.
@@ -214,9 +225,9 @@ export function updateHazards(w, dt) {
         break
       // ---- enemy hazards ----
       case 'shade': {
-        h.x+=h.dir*h.speed*clock
-        if(!h.hit && p.z<26 && Math.abs(p.x-h.x)<25 && Math.abs(p.y-h.y)<=h.depth) {
-          h.hit=!!w.hurt(h.dmg,h.from,{dir:h.dir,kb:120})
+        h.x += h.dir * h.speed * clock
+        if (!h.hit && p.z < 26 && Math.abs(p.x - h.x) < 25 && Math.abs(p.y - h.y) <= h.depth) {
+          h.hit = !!w.hurt(h.dmg, h.from, { dir: h.dir, kb: 120, indirect: true })
         }
         break
       }
@@ -231,7 +242,7 @@ export function updateHazards(w, dt) {
           for (const d of h.dirs) {
             const front = h.x + d * h.r
             if (Math.abs(p.x - front) < 10) {
-              if (w.hurt(h.dmg, h.from, { dir: d, kb: 120, down: h.down })) h.hit = true
+              if (w.hurt(h.dmg, h.from, { dir: d, kb: 120, down: h.down, indirect: true })) h.hit = true
             }
           }
         }
@@ -240,7 +251,7 @@ export function updateHazards(w, dt) {
       case 'pillar': {
         if (h.t >= h.warn && !h.fired) {
           h.fired = true
-          if(h.seal && h.from.mv===h.move && inMark(h,h.from))h.from.forceStagger=true
+          if (h.seal && h.from.mv === h.move && inMark(h, h.from)) h.from.forceStagger = true
           w.sfx('zap')
           w.shake = Math.max(w.shake, 3)
         }

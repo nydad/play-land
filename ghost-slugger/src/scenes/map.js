@@ -94,7 +94,9 @@ export class StageIntro {
       // Enter and pad START are also mapped to OK. Only the dedicated skip drops the story.
       const inp = game.input
       const was = this.pf
-      const skip = (inp.pressed.pause && !inp.pressed.ok) || inp.pressed.back ||
+      const skip =
+        (inp.pressed.pause && !inp.pressed.ok) ||
+        inp.pressed.back ||
         (inp.pointer && inp.pointer.x >= W - 76 && inp.pointer.y < 32)
       const on = stepNight(this, this.panels, !skip && (inp.pressed.ok || !!inp.pointer), skip)
       // each panel's cue rides its 12th frame; a press that jumps past it still plays it

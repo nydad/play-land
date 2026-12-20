@@ -31,6 +31,8 @@ const STORY_ATTRACT = ['story_radio', 'story_ball', 'story_gate']
 const STORY_LATE = ['story_king', 'story_king_solo', 'story_homer', 'story_jin']
 const plates = new Set(['poster', 'nightmap'])
 for (const s of STAGES) {
+  plates.add('road' + (STAGES.indexOf(s) < 3 ? 0 : 1))
+  plates.add('vista' + STAGES.indexOf(s))
   for (const p of s.plates) plates.add(p)
   plates.add(s.bossPlate)
   if (s === STAGES[0]) for (const p of STORY_ATTRACT) plates.add(p)

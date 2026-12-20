@@ -336,7 +336,12 @@ export function onDodgeEnd(w) {
   const p = w.player
   if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26 * procScale(w))
   if (has(w, 'iron_dodge') && p.ironCd <= 0) {
-    p.shield = Math.max(p.shield, 1)
+    // A well-timed steel step covers the counterattack. A permanent
+    // bell charge must never be shortened by stepping.
+    if (!p.shield || p.ironUntil) {
+      p.shield = 1
+      p.ironUntil = w.time + 2
+    }
     p.ironCd = val(w, 'iron_dodge')
     w.addFx({ type: 'ring', x: p.x, y: p.y, z: 34, life: 0.3, color: '#ffb54a', r: 16 })
   }
@@ -363,9 +368,10 @@ export function dodgeTick(w, p) {
     }
   }
 }
-export function perfectDodge(w, src) {
+export function perfectDodge(w, src, direct = true) {
   const p = w.player
   p.perfected = true
+  w.recover?.()
   w.stats.perfect++
   w.run.tick('dodge', 'matador')
   w.slow = 0.75
@@ -377,9 +383,9 @@ export function perfectDodge(w, src) {
   w.addFx({ type: 'ring', x: p.x, y: p.y, z: 30, life: 0.4, color: '#5ef0ff', r: 30 })
   p.dodges = Math.min(w.b.dodges, p.dodges + 1)
   // bosses: a just dodge chips their poise; on a rush it leaves them wide open
-  if (src?.bounty && (src.sig?.rush || src.sig?.id === 'lash') && !src.dead) openUp(w, src)
+  if (direct && src?.bounty && (src.sig?.rush || src.sig?.id === 'lash') && !src.dead) openUp(w, src)
   if (src?.def?.boss && !src.dead) {
-    if (src.mv?.rush) src.forceStagger = true
+    if (direct && src.mv?.rush) src.forceStagger = true
     else src.poise = (src.poise || 0) + src.poiseMax * 0.3
   }
 }
@@ -484,6 +490,7 @@ export function fireRing(w, p) {
 // bat meets projectile
 export function reflect(w, s, p, perfect, a) {
   if (s.pitch) return pitchBack(w, s, p)
+  w.recover?.()
   if (perfect) w.run.tick('justhit', 'backatyou')
   s.owner = 'p'
   s.hits = new Set()
@@ -516,10 +523,10 @@ export function reflect(w, s, p, perfect, a) {
   // aim at the shooter if it is roughly in line, else straight
   const target = s.from && !s.from.dead ? s.from : w.nearest(p.x + dir * 60, p.y, null, 300)
   if (s.backfire && target) {
-    const d=Math.max(16, Math.abs(target.x-s.x))
-    s.vx=(Math.sign(target.x-s.x)||dir)*360
-    s.vy=clamp((target.y-s.y)*360/d,-210,210)
-    s.homing=700
+    const d = Math.max(16, Math.abs(target.x - s.x))
+    s.vx = (Math.sign(target.x - s.x) || dir) * 360
+    s.vy = clamp(((target.y - s.y) * 360) / d, -210, 210)
+    s.homing = 700
   } else s.vy = target ? clamp((target.y - s.y) * 1.2, -60, 60) : 0
   s.vz = 0
   s.z = Math.max(s.z, 26)
@@ -527,6 +534,13 @@ export function reflect(w, s, p, perfect, a) {
   s.pierce = perfect ? 3 : 1
   s.life = 2
   s.reflected = true
+  if (s.practice) {
+    s.dmg = perfect ? 120 : 78
+    s.vx = dir * 425
+    s.pierce = 6
+    s.volley = null
+    s.struck = 0
+  }
   s.color = perfect ? '#ffe14d' : '#fff6e0'
   w.stats.reflect++
   w.addCombo()

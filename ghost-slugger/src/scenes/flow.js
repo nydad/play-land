@@ -26,7 +26,7 @@ export function newRun(game, o = {}) {
     meta: o.daily ? {} : s.dojo,
     settings: s.settings,
   })
-  run.prologue = !o.daily && !run.gate
+  run.prologue = !o.daily && !run.gate && !s.runs
   // a new save gets the gentle first group and the fight tips (sim/run.js rookie)
   run.rookie = !o.daily && rookie(s)
   s.runs++

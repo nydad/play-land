@@ -29,15 +29,15 @@ export const UPGRADES = [
     name: '기력 수련',
     max: 2,
     cost: [60, 140],
-    desc: (lv) => `전투마다 기력 +${lv * 30}`,
+    desc: (lv) => `STAGE 시작 기력 +${lv * 30}`,
   },
   {
     id: 'luck',
-    en: 'REROLL',
-    name: '한 번 더',
+    en: 'GOOD FORTUNE',
+    name: '길운',
     max: 2,
     cost: [90, 200],
-    desc: (lv) => `보상 REROLL +${lv}회`,
+    desc: (lv) => `RARE 부적 확률 +${lv * 13}%`,
   },
   {
     id: 'wealth',
@@ -53,7 +53,7 @@ export const UPGRADES = [
     name: '안목',
     max: 2,
     cost: [120, 250],
-    desc: (lv) => `희귀 부적 확률 +${lv * 8}%`,
+    desc: (lv) => `EPIC 부적 확률 +${lv * 8}%`,
   },
   {
     id: 'medic',

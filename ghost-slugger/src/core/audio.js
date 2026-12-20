@@ -447,6 +447,17 @@ export const SFX = {
     c.tone(d, t, 988, 0.06, 0.16, { duty: 0.5 })
     c.tone(d, t + 0.06, 1319, 0.14, 0.16, { duty: 0.5 })
   },
+  bite(c, t, o, d) {
+    c.noise(d, t, 0.047, 0.14, { filter: 'bandpass', f: 1850, q: 0.6, rate: 1.2 })
+    c.noise(d, t + 0.058, 0.038, 0.1, { filter: 'bandpass', f: 940, q: 0.7 })
+    c.tone(d, t + 0.05, 314, 0.087, 0.16, { type: 'tri', slide: 690 })
+    c.tone(d, t + 0.12, 1046, 0.09, 0.11, { type: 'tri' })
+  },
+  fizz(c, t, o, d) {
+    c.noise(d, t, 0.22, 0.18, { filter: 'highpass', f: 4400, rate: 1.7 })
+    for (const i of [0, 1, 2])
+      c.tone(d, t + 0.053 * i, 445 + i * 140, 0.075, 0.13, { type: 'tri', slide: 800 + i * 215 })
+  },
   heal(c, t, o, d) {
     ;[0, 4, 7, 12].forEach((s, i) =>
       c.tone(d, t + i * 0.05, 660 * Math.pow(2, s / 12), 0.1, 0.13, { type: 'tri' })
@@ -548,6 +559,16 @@ Object.assign(SFX, {
     // two-tone train horn, a little out of tune
     c.tone(d, t, 311, 0.75, 0.16, { type: 'saw', vib: 5 })
     c.tone(d, t, 392, 0.75, 0.12, { type: 'saw', vib: 5 })
+  },
+  steam(c, t, o, d) {
+    c.noise(d, t, 0.46, 0.28, { filter: 'bandpass', f: 2200, fTo: 8200, q: 0.71 })
+    c.tone(d, t, 156, 0.16, 0.075, { type: 'tri', slide: 62 })
+  },
+  clack(c, t, o, d) {
+    for (const gap of [0, 0.125]) {
+      c.noise(d, t + gap, 0.09, 0.09, { metal: 1, filter: 'bandpass', f: 780, q: 1.4, rate: 0.72 })
+      c.tone(d, t + gap, 86, 0.1, 0.095, { type: 'tri', slide: 40 })
+    }
   },
   chime(c, t, o, d) {
     ;[0, -4, -7].forEach((s, i) =>

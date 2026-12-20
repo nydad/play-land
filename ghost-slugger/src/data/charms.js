@@ -163,7 +163,7 @@ export const CHARMS = [
     name: '쇠 걸음',
     en: 'IRON STEP',
     v: [4, 3, 2],
-    desc: (v) => `DODGE 뒤 방어막 1회 (재사용 ${v}초)`,
+    desc: (v) => `DODGE 뒤 2초간 방어막 1회 (재사용 ${v}초)`,
     mod: 'DODGE ATTACK이 방패를 깨고 높이 띄운다',
     low: true,
   },

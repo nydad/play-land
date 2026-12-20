@@ -34,8 +34,11 @@ const server = http.createServer((req, res) => {
 const browser = await launchBrowser()
 try {
   await new Promise((next) => server.listen(0, '127.0.0.1', next))
-  for (const touch of [false, true]) {
-    const label = touch ? 'standalone touch' : 'web keyboard'
+  // Each newPage has its own empty profile, including on the fourth
+  // batter. Nothing here clears a boss or seeds an unlock flag.
+  const roster = ['danbi', 'taejin', 'sori', 'gangsoe']
+  for (const [touch, pick] of [false, true].flatMap((touch) => roster.map((_, i) => [touch, i]))) {
+    const label = (touch ? 'standalone touch ' : 'web keyboard ') + roster[pick]
     const page = await browser.newPage({
       viewport: touch ? { width: 844, height: 390 } : { width: 960, height: 540 },
       hasTouch: touch,
@@ -83,7 +86,29 @@ try {
       )
       await openMenu()
       await scene('Select')
-      await ok(120, 104)
+      assert.deepEqual(
+        await page.evaluate(() => {
+          const s = window.__game.save
+          return [s.runs, s.clears, s.totals.bosses, s.soul, window.__game.scene.i]
+        }),
+        [0, 0, 0, 0, 0]
+      )
+      const cardX = 66 + 116 * pick
+      if (touch) {
+        if (pick) {
+          await tap(cardX, 104)
+          await page.waitForFunction((index) => window.__game.scene.i === index, pick)
+        }
+      } else {
+        for (let i = 1; i <= pick; i++) {
+          await key('ArrowRight')
+          await page.waitForFunction(
+            (index) => window.__game.scene.i === index && !window.__game.input.held.right,
+            i
+          )
+        }
+      }
+      await ok(cardX, 104)
       await scene('StageIntro')
       await wait(() => window.__game.scene.pf > 22)
       await ok()
@@ -97,6 +122,18 @@ try {
       )
       const seed = await page.evaluate(() => window.__game.scene.run.seed)
       await wait(() => window.__game.scene.w.phase === 'fight')
+      assert.deepEqual(
+        await page.evaluate(() => {
+          const game = window.__game
+          return [game.scene.run.char, game.scene.w.player.sheet, game.save.runs, game.save.totals.bosses]
+        }),
+        [roster[pick], ['hero', 'jin', 'sori', 'gangsoe'][pick], 1, 0]
+      )
+      if (pick) {
+        assert.deepEqual(errors, [])
+        console.log('PASS', label, 'entered the first fight on a fresh profile')
+        continue
+      }
       if (touch) await page.locator('#pad .b-b').tap()
       else await key('x')
       await wait(() => window.__game.scene.w.player.z > 18)

@@ -1,5 +1,6 @@
 // localStorage profile: hi-scores, dojo, unlocks, feats, settings. Survives bad JSON and private mode.
 // New fields always arrive through defaults(), so a save from an older build loads as it was.
+import { ROSTER } from './data/characters.js'
 import { setProfile, bestTitle } from './data/feats.js'
 
 const KEY = 'ghost-slugger.v3'
@@ -29,7 +30,8 @@ export function defaults() {
     daily: {}, // seed -> {name, score}
     soul: 0,
     dojo: {},
-    unlocked: { taejin: false },
+    // Keep the legacy profile field in sync with the first-credit roster.
+    unlocked: Object.fromEntries(ROSTER.map((id) => [id, true])),
     gateMax: 0, // highest gate unlocked
     clears: 0,
     oneCredit: 0,
@@ -64,7 +66,8 @@ function read() {
       ...d,
       ...s,
       settings: { ...d.settings, ...obj(s.settings) },
-      unlocked: { ...d.unlocked, ...obj(s.unlocked) },
+      // Earlier versions could store an explicit false for Taejin.
+      unlocked: { ...obj(s.unlocked), ...d.unlocked },
       best: { ...d.best, ...obj(s.best) },
       totals: { ...d.totals, ...obj(s.totals) },
       feats: obj(s.feats),

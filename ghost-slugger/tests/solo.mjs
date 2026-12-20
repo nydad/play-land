@@ -455,7 +455,6 @@ try {
       const g = window.__game
       const { Run, flow } = window.__gs
       const run = stage === 0 ? new Run({ seed: 7 }) : g.scene.run
-      if (!stage) g.save.unlocked.taejin = false
       run.stage = stage
       run.hp = 1
       flow.roomCleared(g, { run, node: { kind: 'boss' }, w: { stats: { noHit: false }, time: 45 } })
@@ -465,6 +464,7 @@ try {
     }, stage)
   const first = await settle(0)
   assert.equal(first.unlock, true)
+  assert.equal(await page.evaluate(() => window.__game.save.colors['taejin.red']), 1)
   await start(true)
   assert.deepEqual(await page.evaluate(() => window.__game.scene.tally), first)
   assert.deepEqual((await snapshot()).slice(0, 3), ['StageClear', 0, 1])
@@ -480,6 +480,7 @@ try {
   assert.equal((await snapshot())[0], 'Reward')
   assert.deepEqual(await payout(), [1, 1, first.total, 26])
   assert.equal((await settle(1)).unlock, false)
+  assert.equal((await settle(0)).unlock, false)
   console.log('PASS  Mid-tally resume, one boss bonus, one heal and a single first-boss colour unlock notice')
 
   // A credit belongs to the run until the final profile tally. Cover both a

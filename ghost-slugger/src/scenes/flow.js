@@ -104,15 +104,12 @@ export function roomCleared(game, fight) {
   if (node.kind === 'boss' || node.kind === 'street') {
     const s = game.save
     s.totals.bosses++
-    const unlock = run.stage === 0 && !s.unlocked.taejin
-    // Every player can switch to Taejin from the first credit. The
-    // old Stage 1 unlock now awards his alternate colour instead.
-    if (unlock) {
-      s.unlocked.taejin = true
-      s.colors['taejin.red'] = 1
-    }
+    // Only the alternate colour is a reward. A player who already
+    // bought it in DOJO must not get a second unlock announcement.
+    const newColor = run.stage === 0 && !s.colors['taejin.red']
+    if (newColor) s.colors['taejin.red'] = 1
     game.persist()
-    const clear = new StageClear(run, fight.w, null, unlock)
+    const clear = new StageClear(run, fight.w, null, newColor)
     run.bossCleared(fight.w)
     // the last boss's K.O. goes straight to the plate; its tally waits behind the swing
     if (run.stage === 5) {

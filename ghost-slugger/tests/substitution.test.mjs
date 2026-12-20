@@ -6,6 +6,27 @@ import { StreetWorld } from '../src/sim/street.js'
 import { blankFrame } from '../src/core/input.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { lab } from './lib/lab.mjs'
+import { defaults, load } from '../src/save.js'
+
+test('all four sluggers are available before the first credit on both new and migrated profiles', () => {
+  const expected = { danbi: true, taejin: true, sori: true, gangsoe: true }
+  const initial = defaults()
+  assert.deepEqual(initial.unlocked, expected)
+  assert.deepEqual(initial.colors, {})
+  const storage = globalThis.localStorage
+  try {
+    const old = { unlocked: { taejin: false }, colors: { 'danbi.blue': 1 }, soul: 77 }
+    globalThis.localStorage = { getItem: () => JSON.stringify(old) }
+    const current = load()
+    assert.deepEqual(current.unlocked, expected)
+    assert.deepEqual(current.colors, old.colors)
+    assert.equal(current.soul, old.soul)
+    assert.equal(current.runs, 0)
+  } finally {
+    if (storage === undefined) delete globalThis.localStorage
+    else globalThis.localStorage = storage
+  }
+})
 
 test('four sluggers have distinct equipment and fighting identities', () => {
   assert.equal(ROSTER.length, 4)

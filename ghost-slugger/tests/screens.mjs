@@ -108,7 +108,6 @@ await shot(page, '07-dojo', () => {
 await shot(page, '07b-dojo-color', () => {
   const s = window.__game.save
   s.soul = 2400
-  s.unlocked.taejin = true
   s.colors = { 'danbi.blue': 1 }
   const d = new window.__gs.scenes.Dojo()
   window.__game.swap(d)

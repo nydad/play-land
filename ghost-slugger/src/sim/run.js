@@ -50,6 +50,9 @@ export const MODS = {
   lastcar: { en: 'LAST CAR', color: '#9dff6a', desc: '열차가 달린다. 문이 닫히기 전에 끝내면 보너스.' },
 }
 
+// A save is new until it has a HOME RUN on its record, for its first three nights at most: the
+// first STAGE 1 room opens gently and the fight shows its tips (scenes/flow.js newRun).
+export const rookie = (save) => !save.totals?.homers && (save.runs || 0) < 3
 export class Run {
   constructor(o = {}) {
     this.char = o.char || 'danbi'
@@ -695,11 +698,15 @@ export function makeRoom(run, node) {
     spawnPattern(rng, list, run.stage, wv)
     room.waves.push({ list, next })
   }
-  // Three converging paths give either opening route a chance at a line drive.
-  // Roll the other waves normally so the route, drops and follow-up still depend on the seed.
-  if (!run.demo && !run.gate && !run.stage && !col && !elite && !mod) {
+  // A new save's first room opens on three talgwi walking in from both edges, one at a time, so
+  // the first CHARGE has room. The other waves roll as usual; past the new save it is all normal.
+  if (run.rookie && !run.demo && !run.gate && !run.stage && !col && !elite && !mod) {
     room.opener = true
-    room.waves[0].list = [0, 1, 2].map((slot) => ({ type: 'talgwi', side: 'R', delay: 0, slot }))
+    room.waves[0].list = [
+      { type: 'talgwi', side: 'R', delay: 0.3 },
+      { type: 'talgwi', side: 'L', delay: 1.9 },
+      { type: 'talgwi', side: 'R', delay: 3.3 },
+    ]
   }
   if (node.ambush) {
     // TICKET CHECK: three reapers at the gate open the fight, from both sides

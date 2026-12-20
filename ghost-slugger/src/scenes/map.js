@@ -176,18 +176,13 @@ export class StageIntro {
     g.rect(X(0), y, X(now) - X(0), 1, C.red)
     for (let h = 0; h < 6; h++) {
       const x = X(h)
-      // A loose stitch on the thread for each boss already cleared.
-      if (h < now) {
-        g.line(x - 2, y + 2, x + 2, y - 2, C.red, 2)
-      } else if (h === now) {
+      if (h < now) g.rect(x - 2, y - 2, 5, 5, C.red)
+      else if (h === now) {
         const r = Math.floor(f / 10) % 2 ? 3 : 2
-        g.box(x - 2 * r, y - r, 2 * r + 1, r * 2 + 1, C.gold)
-        g.box(x, y - r, 2 * r + 1, r * 2 + 1, C.gold)
-        g.rect(x - 1, y - 1, 3, 3, C.cream)
+        g.rect(x - r, y - r, r * 2 + 1, r * 2 + 1, C.gold)
       } else {
         g.rect(x - 2, y - 2, 5, 5, C.ink)
-        g.box(x - 4, y - 2, 5, 5, C.dim)
-        g.box(x, y - 2, 5, 5, C.dim)
+        g.box(x - 2, y - 2, 5, 5, C.dim)
       }
       g.text('0' + h + ':00', x, y + 6, {
         f: 's',

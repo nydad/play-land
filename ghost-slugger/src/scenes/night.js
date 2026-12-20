@@ -1,8 +1,8 @@
-// One set of panels for the attract loop and the selected slugger's first at-bat.
+// The story: three stills, panned a pixel at a time inside a letterbox, captions typed in. The
+// attract loop plays it, and so does a GATE 0 run before its first stage card.
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
 import { C, btn } from '../view/ui.js'
-import { CHARACTERS } from '../data/characters.js'
 
 export const PANEL = 165
 export function night(char = 'danbi') {
@@ -10,26 +10,24 @@ export function night(char = 'danbi') {
     {
       img: 'story_radio',
       tag: '23:59  을지로 3가',
+      lines: ['꺼 둔 라디오가 켜졌다.', '중계다. 오늘은 경기가 없다.'],
       pan: 1,
-      lines: ['꺼 둔 라디오에서 내 이름이 들렸다.', '"서울의 마지막 타자, ' + CHARACTERS[char].name + '!"'],
     },
+    // the first pitch; the LAST PITCH at 05:46 is the second. The still is Danbi's face, so
+    // Taejin's night shows only the ball: the still's right edge, framed as an inset
     {
-      img: char === 'taejin' ? 'story_king_solo' : 'story_ball',
-      tag: '00:00  초구',
+      img: 'story_ball',
+      tag: '00:00  을지로 3가',
+      lines: ['공이 날아왔다.', '던진 놈은 안 보인다.'],
       pan: -1,
-      lines:
-        char === 'taejin'
-          ? ['공을 집자 흑범의 목소리가 울렸다.', '"매듭은 여섯. 마지막 하나는 내 발톱에 걸어 뒀지."']
-          : ['라디오 옆에 있던 공이 눈앞으로 떠올랐다.', '붉은 실밥에 매듭이 여섯 개.'],
+      crop: char === 'taejin' ? [308, 0, 172, 188] : null,
     },
+    // the gate is seen from where the slugger stands: STAGE 1 starts here at 00:00, Jamsil is STAGE 2
     {
       img: 'story_gate',
-      tag: '00:00  잠실 야구장 상공',
+      tag: '00:00  을지로 3가',
+      lines: ['잠실 하늘이 갈라졌다.', '배트를 들었다.'],
       pan: 1,
-      lines: [
-        '다시 라디오가 울렸다. "매듭을 풀고 이 공으로 붉은 달을 깨라."',
-        '"해가 먼저 뜨면 서울은 영영 저승이 된다."',
-      ],
     },
   ]
 }
@@ -41,7 +39,13 @@ export function drawPanel(game, p, frame, len, typed, live = false) {
   g.rect(0, 0, W, H, C.ink)
   if (!p) return
   const im = g.img[p.img]
-  if (im) {
+  if (im && p.crop) {
+    const [sx, sy, sw, sh] = p.crop
+    const x = Math.round((W - sw) / 2),
+      y = top + Math.round((win - sh) / 2)
+    g.ctx.drawImage(im, sx, sy, sw, sh, x, y, sw, sh)
+    g.box(x - 2, y - 2, sw + 4, sh + 4, C.line)
+  } else if (im) {
     const range = Math.max(0, im.height - win),
       k = Math.floor((range * frame) / len)
     const y = top + Math.max(0, (win - im.height) / 2) - (p.pan > 0 ? k : range - k)

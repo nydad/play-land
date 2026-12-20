@@ -12,7 +12,7 @@
 //   icon-16/32/180/192/512, icon-mask-512, og.jpg   web icons and the share card
 import sharp from 'sharp'
 import fs from 'node:fs/promises'
-import { bdfGlyphs, fixTalisman } from './glyphs.mjs'
+import { bdfGlyphs, textBits } from './glyphs.mjs'
 
 const SRC = 'assets/'
 const OUT = process.env.LOGO_OUT || 'assets/gen/'
@@ -115,7 +115,6 @@ const save = (m, file) =>
 
 // The seal's hanja come from the game's own bitmap font (Black Han Sans has no hanja).
 const HANJA = await bdfGlyphs('Galmuri11', '鬼門打者')
-const TAL = { 9: await bdfGlyphs('Galmuri9', '勅令'), 11: await bdfGlyphs('Galmuri11', '勅令') }
 
 // ---------- the lockup ----------
 // Layers go into a label map first (with the owner of each pixel: its syllable, then the bat, then
@@ -538,86 +537,88 @@ await save(
 )
 await fs.rm(OUT + 'icon-64.png', { force: true })
 
-// The talismans on the poster's bat carry glyph soup from the image tool. On the share card each
-// one is repainted by fixTalisman (glyphs.mjs) at 2x: wiped to its paper, stamped 勅令.
-// box: card pixels around the paper; s: glyph scale; lean: degrees, clockwise
-const TALISMANS = [
-  { box: [1012, 326, 1092, 406], text: '勅令', glyphs: TAL[11], s: 2, lean: -3 }, // on the barrel
-  // by the grip, in the red light: its paper runs darker
-  { box: [648, 284, 702, 350], text: '勅令', glyphs: TAL[9], s: 2, lean: 0, paper: [175, 75] },
-  { box: [1118, 358, 1166, 442], text: '勅令', glyphs: TAL[9], s: 2, lean: 12 }, // hanging off the bat
-  // flying edge-on, top right: too steep for a pixel glyph to survive the turn, so it is only wiped
-  { box: [1128, 272, 1198, 316], text: '', glyphs: TAL[9], s: 2, lean: 0 },
-  { box: [1128, 470, 1190, 534], text: '令', glyphs: TAL[9], s: 2, lean: 36 }, // flying, low right
-]
-// share card 1200x630: the source painting resampled once with lanczos, the logo at exactly 2x
+// Share card 1200x630: the title screen as the game shows it, on one pixel grid. The pixel key art
+// (kx_poster, scripts/keyart.mjs) with the title's ink shade down the left, the lockup at 1x and
+// the tagline in the game's own bitmap font are laid out on a 480x252 canvas, then blown up 5x
+// with nearest neighbour and halved by 2x2 averaging: 2.5x, with every art pixel the same size
+// (a plain 2.5x nearest would alternate 2 and 3 px wide columns). The painted poster is the
+// fallback when the key art has not been baked.
 {
-  const raw = await sharp(SRC + 'poster.png')
+  const CW = 480,
+    CH = 252
+  const posterFile = (await fs
+    .access(OUT + 'kx_poster.png')
+    .then(() => true)
+    .catch(() => false))
+    ? OUT + 'kx_poster.png'
+    : OUT + 'poster.png'
+  const card = img(CW, CH)
+  const base = await sharp(posterFile)
     .removeAlpha()
-    .resize(1200, 675, { kernel: 'lanczos3' })
+    .resize(480, 270, { kernel: 'nearest' })
+    .extract({ left: 0, top: 0, width: CW, height: CH })
     .raw()
     .toBuffer()
-  for (const t of TALISMANS) fixTalisman(raw, 1200, 3, t)
-  if (process.env.LOGO_DEBUG)
-    await sharp(raw, { raw: { width: 1200, height: 675, channels: 3 } })
-      .png()
-      .toFile(OUT + 'og_poster.png')
-  const poster = await sharp(raw, { raw: { width: 1200, height: 675, channels: 3 } })
-    .extract({ left: 0, top: 0, width: 1200, height: 630 })
-    .modulate({ brightness: 0.92 })
-    .png()
-    .toBuffer()
-  // darken the left so the logo holds, as the title screen does
-  const shade = img(1200, 630)
+  for (let i = 0; i < CW * CH; i++) {
+    card.d.set(base.subarray(i * 3, i * 3 + 3), i * 4)
+    card.d[i * 4 + 3] = 255
+  }
+  // the title's shade: ink in 4 px bands, 0.55 at the left edge to nothing at x 286; a touch deeper
+  // here, since a feed thumbnail shows the card at a third of its size
+  const SHADE = [5, 4, 14]
+  for (let x = 0; x < CW; x++) {
+    const f = Math.max(0, 0.62 - (x - (x % 4)) / 460)
+    for (let y = 0; y < CH; y++) {
+      const k = (y * CW + x) * 4
+      for (let c = 0; c < 3; c++) card.d[k + c] = Math.round(card.d[k + c] * (1 - f) + SHADE[c] * f)
+    }
+  }
+  const over = (src, ox, oy) => {
+    for (let y = 0; y < src.h; y++)
+      for (let x = 0; x < src.w; x++) {
+        const a = src.d[(y * src.w + x) * 4 + 3]
+        if (!a) continue
+        const k = ((oy + y) * CW + ox + x) * 4
+        const f = a / 255
+        for (let c = 0; c < 3; c++)
+          card.d[k + c] = Math.round(card.d[k + c] * (1 - f) + src.d[(y * src.w + x) * 4 + c] * f)
+      }
+  }
+  // the lockup where the title puts it, clear of Danbi's grip on the bat; the tagline under it
+  const lx = 12,
+    ly = 14
+  over(big.o, lx, ly)
+  const TAG = 'SWING TILL SUNRISE'
+  const tg = await bdfGlyphs('Galmuri11-Bold', TAG)
+  const { pts, w } = textBits(tg, TAG, { size: 11, track: 1, space: 4 })
+  const tag = img(w + 2, 14)
+  for (const [x, y] of pts)
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) if (alphaAt(tag, x + 1 + dx, y + 1 + dy) === 0) put(tag, x + 1 + dx, y + 1 + dy, [5, 4, 14])
+  for (const [x, y] of pts) put(tag, x + 1, y + 1, [255, 207, 63])
+  over(tag, lx + 8, ly + big.H + 6)
+  // 5x nearest, then 2x2 averages
+  const X5 = CW * 5,
+    Y5 = CH * 5
+  const out = Buffer.alloc(1200 * 630 * 3)
   for (let y = 0; y < 630; y++)
-    for (let x = 0; x < 1200; x++) put(shade, x, y, [5, 4, 14], Math.round(255 * Math.max(0, 0.6 - x / 1100)))
-  const n = 2
-  const lg = await up(big.o, n).png().toBuffer()
-  const tag = await sharp({
-    text: {
-      text: '<span foreground="#fff6e0" letter_spacing="2048">SWING TILL SUNRISE</span>',
-      fontfile: FONT,
-      font: 'Black Han Sans',
-      dpi: 220,
-      rgba: true,
-    },
-  })
-    .png()
-    .toBuffer()
-  const tagMeta = await sharp(tag).metadata()
-  // a hard ink outline for the tagline: the same text in ink, offset in 8 directions
-  const tagInk = await sharp(tag).linear([0, 0, 0, 1], [16, 8, 30, 0]).png().toBuffer()
-  const lx = 60,
-    ly = 70
-  const ty = ly + big.H * n + 18
-  const comps = [
-    {
-      input: await sharp(shade.d, { raw: { width: 1200, height: 630, channels: 4 } })
-        .png()
-        .toBuffer(),
-      left: 0,
-      top: 0,
-    },
-  ]
-  for (const [dx, dy] of [
-    [-3, 0],
-    [3, 0],
-    [0, -3],
-    [0, 3],
-    [-3, -3],
-    [3, 3],
-    [-3, 3],
-    [3, -3],
-  ])
-    comps.push({ input: tagInk, left: lx + 30 + dx, top: ty + dy })
-  comps.push({ input: tag, left: lx + 30, top: ty })
-  comps.push({ input: lg, left: lx, top: ly })
-  await sharp(poster)
-    .composite(comps)
-    // 4:4:4 keeps the red edges from bleeding; a PNG of a painting is five times the bytes
-    .jpeg({ quality: 90, chromaSubsampling: '4:4:4', mozjpeg: true })
+    for (let x = 0; x < 1200; x++)
+      for (let c = 0; c < 3; c++) {
+        let s = 0
+        for (let j = 0; j < 2; j++)
+          for (let i = 0; i < 2; i++) {
+            const sx = Math.floor((x * 2 + i) / 5),
+              sy = Math.floor((y * 2 + j) / 5)
+            s += card.d[(sy * CW + sx) * 4 + c]
+          }
+        out[(y * 1200 + x) * 3 + c] = Math.round(s / 4)
+      }
+  if (X5 / 2 !== 1200 || Y5 / 2 !== 630) throw new Error('og: card size')
+  await sharp(out, { raw: { width: 1200, height: 630, channels: 3 } })
+    // 4:4:4 keeps the red edges from bleeding; under q88 the flat clusters start to ripple, and
+    // above it the card passes 400 KB, more than some messengers fetch for a preview
+    .jpeg({ quality: 88, chromaSubsampling: '4:4:4', mozjpeg: true })
     .toFile(OUT + 'og.jpg')
-  if (tagMeta.width > 900) console.log('og: tagline too wide', tagMeta.width)
 }
 await fs.rm(OUT + 'og.png', { force: true })
 console.log('logo', big.W + 'x' + big.H, 'small', small.W + 'x' + small.H, 'names, warning, icons, og.jpg')

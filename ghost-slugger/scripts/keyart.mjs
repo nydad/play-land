@@ -313,7 +313,7 @@ const STILLS = {
   story_king: { face: [100, 0, 160, 90] },
   story_king_solo: { face: [80, 0, 160, 90] },
   story_homer: { face: [10, 50, 160, 90] },
-  story_jin: { face: [0, 230, 150, 84], focus: [0, 250, 150, 175] },
+  story_jin: { face: [76, 256, 150, 84], focus: [0, 246, 226, 212] },
 }
 const TAL = [
   { box: [402, 122, 442, 174], text: '勅令' },

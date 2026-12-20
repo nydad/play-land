@@ -1,5 +1,5 @@
 // Where each screen goes next. Kept in one place so the run's path reads top to bottom.
-import { Run } from '../sim/run.js'
+import { Run, rookie } from '../sim/run.js'
 import { daySeed } from '../core/util.js'
 import { rankOf, loadRun, clearRun } from '../save.js'
 import { Fight } from './fight.js'
@@ -26,6 +26,8 @@ export function newRun(game, o = {}) {
     settings: s.settings,
   })
   run.prologue = !o.daily && !run.gate
+  // a new save gets the gentle first group and the fight tips (sim/run.js rookie)
+  run.rookie = !o.daily && rookie(s)
   s.runs++
   game.persist()
   stageIntro(game, run)
@@ -52,8 +54,9 @@ export function resumeRun(game) {
   if (at.s === 'tally' && at.tally) return game.go(new StageClear(run, null, at.tally))
   if (at.s === 'intro') return stageIntro(game, run)
   if (at.s === 'node' && run.map.nodes[at.node]) return enterNode(game, run, run.map.nodes[at.node])
+  // at the plate, or past it: once the swing is in, only the tally (above) and the ending are left
   if (at.s === 'pitch' || (at.s === 'reward' && at.kind === 'boss' && run.stage === 5))
-    return game.go(new LastPitch(run))
+    return run.lastPitch ? ending(game, run) : game.go(new LastPitch(run, at.tally))
   if (at.s === 'reward') return game.go(new Reward(run, { kind: at.kind, school: at.school, step: at.step }))
   return toMap(game, run)
 }
@@ -81,6 +84,11 @@ export function roomCleared(game, fight) {
     game.persist()
     const clear = new StageClear(run, fight.w, null, unlock)
     run.bossCleared(fight.w)
+    // the last boss's K.O. goes straight to the plate; its tally waits behind the swing
+    if (run.stage === 5) {
+      game.suspend(run, { s: 'pitch', tally: clear.tally })
+      return game.go(new LastPitch(run, clear.tally))
+    }
     game.suspend(run, { s: 'tally', tally: clear.tally })
     return game.go(clear)
   }
@@ -94,8 +102,15 @@ export function roomCleared(game, fight) {
   game.go(new Reward(run, { kind: node.kind, school: node.school }))
 }
 export function bossReward(game, run) {
-  if (run.stage === 5) return game.go(new LastPitch(run))
+  if (run.stage === 5) return run.lastPitch ? ending(game, run) : game.go(new LastPitch(run))
   game.go(new Reward(run, { kind: 'boss' }))
+}
+// after the at-bat: the STAGE 6 tally, or straight to the ending for a run whose tally was paid
+// before the swing (suspended at the plate by an older build)
+export function afterPitch(game, run, tally) {
+  if (!tally) return ending(game, run)
+  game.suspend(run, { s: 'tally', tally })
+  game.go(new StageClear(run, null, tally))
 }
 export function nextStage(game, run) {
   if (run.stage >= 5) return ending(game, run)
@@ -144,7 +159,10 @@ export function gameOver(game, run) {
 }
 export function ending(game, run) {
   finalize(game, run, true)
-  game.go(new Ending(run), { cut: !!run.lastPitch })
+  const end = new Ending(run)
+  // struck out: the night is won but the moon was never hit, so the ending opens on the morning
+  if (run.lastPitch === 'out') Object.assign(end, { f: end.E.dawn + 40, typed: Infinity })
+  game.go(end)
 }
 export function afterGameOver(game, run) {
   if (!run.daily && rankOf(game.save, run.best) >= 0 && run.best > 0) return game.go(new NameEntry(run))

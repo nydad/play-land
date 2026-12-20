@@ -17,22 +17,24 @@ export function drawBuild(game, run, hp = run.hp, page = 0) {
   const pages = 1 + Math.ceil(entries.length / ROWS)
   if (pages > 1) {
     g.text('<  ' + (page + 1) + ' / ' + pages + '  >', W - 25, 24, { f: 'm', c: C.cyan, align: 'right' })
-    g.text(
-      game.touchMode ? '양쪽 가장자리로 넘기기  ·  가운데 눌러 닫기' : 'LEFT / RIGHT   상세 효과 보기',
-      W / 2,
-      25,
-      { f: 's', c: C.cream, align: 'center' }
-    )
+    g.text(game.touchMode ? 'EDGE TAP  PAGE  ·  CENTER TAP  BACK' : '◀ ▶  EFFECTS', W / 2, 25, {
+      f: 's',
+      c: C.cream,
+      align: 'center',
+    })
   }
   hints(game, [['back', 'BACK']])
   if (page) {
     g.text('EFFECTS', 24, 24, { f: 'l', c: C.gold })
-    entries.slice((page - 1) * ROWS, page * ROWS).forEach(({ iconId, label, desc, color, sealId }, i) => {
+    entries.slice((page - 1) * ROWS, page * ROWS).forEach(({ iconId, label, kr, desc, color, sealId }, i) => {
       const y = 46 + i * 29
       if (i % 2 === 0) g.rect(20, y - 2, W - 40, 27, '#1b1234')
-      if (iconId != null) icon(iconId, 36, y + 10, 18)
-      else seal(36, y + 10, sealId, { r: 9, f: 'm' })
-      g.text(label, 54, y + 5, { f: 'm', c: color })
+      // the atlas holds 14, 21, 26 and 39 px icons; the coin is drawn, at 22 px from 26 up
+      if (iconId != null) icon(iconId, 36, y + 11, iconId === 'coin' ? 26 : 21)
+      else seal(36, y + 11, sealId, { r: 9, f: 'm' })
+      // English first, as on the cards
+      g.text(label, 54, y + 2, { f: 'm', c: color })
+      g.text(kr, 54, y + 14, { f: 's', c: C.dim })
       para(desc, 180, y + 5, 272, { f: 's', c: C.cream })
     })
     return
@@ -104,11 +106,12 @@ function details(run) {
   return [
     ...run.relics.map((id) => {
       const r = relicById[id]
-      return { iconId: r.icon, label: r.name, desc: r.desc, color: C.gold }
+      return { iconId: r.icon, label: r.en, kr: r.name, desc: r.desc, color: C.gold }
     }),
     ...BOONS.filter((b) => run.boons[b.id]).map((d) => ({
       sealId: d.seal,
-      label: d.name + ' ×' + run.boons[d.id],
+      label: d.en + ' ×' + run.boons[d.id],
+      kr: d.name,
       desc: d.desc(run.boons[d.id]),
       color: C.green,
     })),

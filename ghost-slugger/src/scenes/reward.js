@@ -134,10 +134,9 @@ export class Reward {
           : this.kind === 'elite'
             ? '현상금은 부적으로 받는다.'
             : this.school
-              ? SCHOOLS[this.school].en + '  ·  같은 칸의 부적은 교체됩니다.'
+              ? SCHOOLS[this.school].kr + ' 칸 몫이다.'
               : ''
-    const preview = duoPreview(run, this.cards[this.sel])
-    g.text(preview?.text || sub, W / 2, 34, { f: 'm', c: preview?.color || C.dim, align: 'center' })
+    g.text(sub, W / 2, 34, { f: 'm', c: C.dim, align: 'center' })
     const n = this.cards.length
     const cw = 136,
       ch = 158,
@@ -151,6 +150,14 @@ export class Reward {
       const y = 54 + (1 - k) * 30
       this.rects[i] = drawCard(card, run, x, y, cw, ch, { sel: i === this.sel })
     })
+    // what the picked charm does to the DUOs, under its own card
+    const preview = this.rects[this.sel] && duoPreview(run, this.cards[this.sel], cw + gap)
+    if (preview)
+      g.text(preview.text, x0 + this.sel * (cw + gap) + cw / 2, 54 + ch + 2, {
+        f: 's',
+        c: preview.color,
+        align: 'center',
+      })
     this.rerollRect = null
     if (this.step === 'charm') {
       const can = run.rerolls > 0
@@ -217,15 +224,6 @@ export class StageClear {
     g.alpha(0.7)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
-    const knot = [
-      '첫 매듭이 풀렸다. 실 끝이 잠실로 뻗는다.',
-      '두 번째 매듭이 풀리자 막차 출발음이 울렸다.',
-      '세 번째 매듭이 풀렸다. 문틈으로 꽃잎이 든다.',
-      '네 번째 매듭이 풀렸다. 남산에서 쇳소리가 난다.',
-      '다섯 번째 매듭이 풀렸다. 인왕산에서 범이 운다.',
-      '마지막 매듭이 풀렸다. 공이 다시 떠오른다.',
-    ]
-    if (this.applied) g.text(knot[run.stage], W / 2, 9, { f: 'm', c: C.cyan, align: 'center' })
     g.text('STAGE ' + (run.stage + 1) + ' CLEAR', W / 2, 30, {
       f: 'l',
       s: 2,
@@ -281,7 +279,7 @@ export class StageClear {
             align: 'center',
           }
         )
-      if (this.t > 3) hints(game, [['ok', run.stage === 5 ? 'LAST PITCH' : 'NEXT']])
+      if (this.t > 3) hints(game, [['ok', run.stage === 5 && !run.lastPitch ? 'LAST PITCH' : 'NEXT']])
     }
   }
 }

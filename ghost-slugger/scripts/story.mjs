@@ -25,19 +25,21 @@ const PANELS = [
   ['story_king_solo', 'story2', 2, [0.06, 0, 0.94, 0.57], 480],
   ['story_homer', 'story2', 3, [0, 0, 1, 1], 480],
   // Taejin's last home run: the moon breaking round the ball and the city under it, a tall 1:1
-  // column right of the bat's end and clear of Danbi and her tiger, with Taejin cast on the low
-  // palace roof at its foot after the swing, the streak rising out of the sparks behind his bat
+  // column right of the bat's end and clear of Danbi and her tiger, with Taejin cast in front of
+  // the palace roofs at its foot after the swing, the streak rising out of the sparks behind his bat
   ['story_jin', 'story2', 3, [0.726, 0, 0.274, 1], 0],
 ]
 
-// Figures cast into a cut (scripts/figure.mjs): Taejin's follow-through frame at the column's own
-// density, backlit by the sparks behind him (only where they are: an even gold rim down his whole
-// left read as a cut-out's halo) and his face turned into the city's glow
+// Figures cast into a cut (scripts/figure.mjs): Taejin's follow-through frame, backlit by the
+// sparks behind him (only where they are: an even gold rim down his whole left read as a cut-out's
+// halo) and his face turned into the city's glow. He is framed as Danbi's still frames her: as wide
+// as the column (the frame's own 245 px, scaled to 220), head just under the first frame's top
+// edge (the ending opens on rows 240-450 and tilts up) and cut below the knees by the column's foot,
+// so the shot opens on him and not on a small figure on a roof.
 const CAST = {
   story_jin: async (still) => {
-    const fig = await jinFrame(1, 3, 168)
-    const FY = 419 // the low roof's ridge, in column pixels
-    return backlit(still, 3, fig, 2, FY - fig.h, {
+    const fig = await jinFrame(1, 3, 258)
+    return backlit(still, 3, fig, 3, 246, {
       warm: [0.9, 0.86, 1.0],
       shade: [30, 18, 52],
       shadeK: 0.45,

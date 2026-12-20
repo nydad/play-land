@@ -3,7 +3,7 @@ import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
 import { World } from '../sim/world.js'
 import { drawWorld } from '../view/world.js'
-import { drawHud, tipTop, toastPlate } from '../view/hud.js'
+import { drawHud, tipTop, toastPlate, gimPlate } from '../view/hud.js'
 import { Menu, panel, hints, btn, C } from '../view/ui.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
@@ -310,26 +310,27 @@ export class Fight {
   }
 }
 
-// Teach in the room, with the real bat, charge clock and device labels.
+// Teach in the room, with the real bat, charge clock and device labels: only while the save is
+// new (run.rookie, never a DAILY RUN or the attract demo), and never over the hazard plate, which
+// names the area first; the tip takes its turn after it.
 function fightTip(game, w) {
-  if (w.phase !== 'fight' || w.stage || w.run.gate || w.player.dying) return
+  if (w.phase !== 'fight' || !w.run.rookie || w.run.gate || w.player.dying || gimPlate(w)) return
   const p = w.player,
     a = btn(game, 'a')
-  if (w.room.opener && !w.area && !w.stats.homer && w.phaseT < 7 && !w.stats.hurt) {
+  if (!w.stage && w.room.opener && !w.area && !w.stats.homer && w.phaseT < 9 && !w.stats.hurt) {
     if (p.st === 'charge') {
       const ready = p.chargeLvl === 2
       return {
-        text: ready ? '지금 ' + a + ' 떼기!' : '하얗게 빛나면 ' + a + ' 떼기',
+        text: ready ? 'RELEASE  NOW!' : a + ' HOLD  CHARGE',
         col: ready ? C.gold : C.cream,
         fill: Math.min(1, p.charge / 0.8),
       }
     }
-    if (w.phaseT > 2.35 && !p.atk && !w.combo)
-      return { text: '위아래로 피하고  ·  발이 겹칠 때 ' + a, col: C.cyan }
-    if (!p.atk?.homer && !w.combo) return { text: a + ' 꾹 누르기   ·   한 번에 날리기!', col: C.gold }
+    if (w.phaseT > 3 && !p.atk && !w.combo) return { text: '↑↓ LINE UP  ' + a, col: C.cyan }
+    if (!p.atk?.homer && !w.combo) return { text: a + ' HOLD  CHARGE', col: C.gold }
   }
   if (w.boss && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t))
-    return { text: btn(game, 'b') + ' 점프로 충격파 넘기', col: C.cyan }
+    return { text: btn(game, 'b') + '  JUMP!', col: C.cyan }
   if (!w.stats.reflect && !w.boss && w.shots.some((s) => s.owner !== 'p' && s.reflect && !s.gone))
-    return { text: '탄이 닿기 직전  ' + a + '  쳐내기', col: C.cyan }
+    return { text: a + '  JUST HIT', col: C.cyan }
 }

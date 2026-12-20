@@ -1640,8 +1640,8 @@ const scrY = (w, y) => Math.round((y - w.cam.y) * ZOOM)
 
 // ---------------- damage numbers ----------------
 // One running number per enemy (sim World.hit). In a crowd they pile up, so they get lanes too:
-// the newest keeps its place, an older one that would touch it steps up a line, and past five on
-// screen the plain ones wait (a crit always shows).
+// newest first (a crit first among numbers of the same age), an older one that would touch a
+// placed one steps a line up or down or is skipped, and only the five newest show, crits included.
 const NUM_MAX = 5
 function drawNums(w, words, paused) {
   const blocked = [...noGo(w, paused), ...words]

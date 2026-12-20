@@ -695,7 +695,7 @@ test('MERIT reads the best credit, so a CONTINUE costs none of it', () => {
 })
 
 test('counted feats print their n', () => {
-  const words = { 2: '두', 3: '셋', 5: '다섯' }
+  const words = { 2: '두', 3: '셋', 4: '넷', 5: '다섯' }
   for (const f of FEATS)
     if (f.n) assert.ok(f.kr.includes(f.n.toLocaleString('en-US')) || f.kr.includes(words[f.n]), f.id)
 })
@@ -1306,6 +1306,32 @@ test('WORK GLOVES: throwMul is the throw alone; a batted body and a wall splat t
   assert.ok(g.fly < 22 * g.flyMul * 1.2)
 })
 
+// round 4: Codex's corner rule skipped the OPENING grab whenever she walked away from a wall, so 12
+// of these 18 never grabbed or grabbed only at frame 32 after walking through the boss.
+test('a reeling boss 28 in front is grabbed by frame 9, from either corner or mid-floor', () => {
+  for (let stage = 0; stage < 6; stage++)
+    for (const side of ['left', 'right', 'mid']) {
+      const run = new Run({ seed: 4, char: 'danbi' })
+      const w = new World(run, bossRoom(run, stage))
+      stepN(w, 60 * 4)
+      const b = w.boss,
+        p = w.player
+      const d = side === 'right' ? -1 : 1
+      const px = side === 'left' ? w.left + 10 : side === 'right' ? w.right - 10 : (w.left + w.right) / 2
+      b.forceStagger = true
+      stepN(w, 2)
+      b.moveCd = 9
+      Object.assign(p, { x: px, y: b.y, st: 'idle', inv: 1 })
+      b.x = px + d * 28
+      let grabbed = 0
+      for (let n = 0; n < 40 && !grabbed; n++) {
+        stepN(w, 1, () => ({ ...idle, x: d }))
+        if (p.st === 'grab') grabbed = n + 1
+      }
+      assert.ok(grabbed && grabbed <= 9, `STAGE ${stage + 1} ${side}: grabbed at ${grabbed}`)
+    }
+})
+
 // ---------- round 3 review: rules that had no test ----------
 test('a boss stays inside its arena; pressing her into a wall, it stops at her body', () => {
   let stops = 0
@@ -1545,4 +1571,46 @@ test('2P dye: the jacket and its trim change; horns, face paint, lips, the hair 
         assert.ok(dyed / band > 0.75, `${key} ${sw.id}: only ${dyed} of ${band} band pixels dyed`)
       }
     }
+})
+
+test('LAST PITCH: early and late whiff, a full CHARGE on the beat is the SWEET SPOT, three strikes', async () => {
+  const { PITCH, PITCH_PTS, STRIKES, judge, beatOf, releaseOf, chargeFrames } =
+    await import('../src/sim/pitch.js')
+  const beat = beatOf(0)
+  const at = (d) => beat + d - PITCH.lag // the frame to let go for contact d frames off the ball
+  assert.equal(judge(at(-PITCH.win - 1), beat, true), 'early')
+  assert.equal(judge(at(PITCH.win + 1), beat, true), 'late')
+  // a press long after the ball is still judged: a swing, LATE
+  assert.equal(judge(beat + 40, beat, false), 'late')
+  assert.equal(judge(at(0), beat, true), 'sweet')
+  assert.equal(judge(at(0), beat, false), 'homer', 'no CHARGE, no SWEET SPOT')
+  assert.equal(judge(at(PITCH.win), beat, true), 'homer')
+  assert.equal(judge(at(0), beat, true, 0), 'homer', 'CORKED BAT takes the SWEET SPOT away here too')
+  // a hold started as the ball leaves the moon is a full CHARGE before it reaches the plate
+  assert.ok(chargeFrames({ chargeSpeed: 1 }) < beat - releaseOf(0))
+  assert.ok(beatOf(1) < beatOf(0))
+  assert.equal(STRIKES, 3)
+  assert.ok(PITCH_PTS.sweet > PITCH_PTS.homer && PITCH_PTS.homer > PITCH_PTS.out && PITCH_PTS.out === 0)
+  // the bonus goes through addScore: it counts for the table, not for an EXTEND
+  const run = new Run({ seed: 3, gate: 2 })
+  const ext = run.extScore || 0
+  run.addScore(PITCH_PTS.sweet, { ext: false })
+  assert.equal(run.score, Math.round(PITCH_PTS.sweet * 1.2))
+  assert.equal(run.extScore || 0, ext)
+  assert.equal(run.best, run.score)
+})
+
+test('a save is new until its first HOME RUN, for three nights at most', async () => {
+  const { rookie } = await import('../src/sim/run.js')
+  assert.ok(rookie({ runs: 0, totals: { homers: 0 } }))
+  assert.ok(rookie({ runs: 2, totals: { homers: 0 } }))
+  assert.ok(!rookie({ runs: 3, totals: { homers: 0 } }))
+  assert.ok(!rookie({ runs: 0, totals: { homers: 1 } }))
+  // only a new save's run opens on the walk-in group
+  const run = new Run({ seed: 4 })
+  assert.ok(!run.makeRoom(run.choices()[0]).opener)
+  run.rookie = true
+  assert.ok(run.makeRoom(run.choices()[0]).opener)
+  // the flag rides the suspend
+  assert.equal(Run.fromJSON(JSON.parse(JSON.stringify(run))).rookie, true)
 })

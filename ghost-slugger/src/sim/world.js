@@ -523,18 +523,6 @@ export class World {
     let y = clamp(q.y ?? this.rng.range(this.floor[0] + 6, this.floor[1] - 4), this.floor[0], this.floor[1])
     if (side === 'B') y = this.floor[0]
     const e = spawnEnemy(this, q.type, x, y, q)
-    if (q.slot != null) {
-      // A point and two wings start in open space. They aim for the spot where they
-      // saw the batter, not a rail that moves up and down with the stick.
-      const wing = [0, -1, 1][q.slot] * (this.run.seed & 1 ? 1 : -1)
-      e.x = clamp(p.x + [105, 151, 200][q.slot], this.left, this.right - 10)
-      e.y = clamp(p.y + wing * (q.slot === 1 ? 29 : 23), this.floor[0], this.floor[1])
-      e.dir = -1
-      e.st = 'move'
-      e.cd = 2.1 + q.slot * 0.25
-      e.approach = { x: p.x, y: p.y, wing, slot: q.slot }
-      if (wing) e.depthSign = wing
-    }
     if (side === 'T') {
       // falls from above the view: its shadow on the floor says where
       e.z = 170
@@ -771,19 +759,22 @@ export class World {
       const lethal = direct && e.hp <= 0
       let hs =
         (info.hs ?? (info.kind === 'special' ? 6 : info.kind === 'fly' ? 5 : 4)) +
-        (crit ? 1 : 0) +
-        (lethal ? 1 : 0)
+        (crit ? 2 : 0) +
+        (lethal ? 2 : 0)
       if (e.flashC) hs = Math.max(1, hs - 1)
       // a body or the tiger ploughing through a crowd freezes at most every fourth frame
       if (!direct && this.frames - (this.juiceF ?? -9) < 4) hs = 0
       if (!direct && hs) this.juiceF = this.frames
       this.hitstop = Math.max(this.hitstop, hs)
+      // A jab's spark is short and crisp. A SWEET SPOT or a HOME RUN's plays out for 0.4 s after
+      // the freeze (fx clocks stop during hit stop), as long as before round 4.
+      const big = (lethal && info.homer) || (info.crit && info.kind === 'charge')
       this.addFx({
         type: 'spark',
         x: info.contactX ?? e.x - dir * 4,
         y: e.y,
         z: info.contactZ ?? (e.z || 0) + e.def.h * 0.55,
-        life: 0.105 + hs * 0.004,
+        life: big ? 0.4 : 0.105 + hs * 0.004,
         color: crit ? '#ffe14d' : info.spark || (info.kind === 'special' ? '#5ef0ff' : '#ffd84a'),
         size: 6 + Math.max(hs, info.hs ?? 4),
         dir,
@@ -969,8 +960,8 @@ export class World {
       this.wave >= this.room.waves.length - 1 &&
       !this.enemies.some((o) => o !== e && !o.dead && !o.ally)
     if (last) {
-      this.hitstop = Math.max(this.hitstop, 10)
-      this.slow = Math.max(this.slow, 0.38)
+      this.hitstop = Math.max(this.hitstop, 16)
+      this.slow = Math.max(this.slow, 0.6)
       this.flash = Math.max(this.flash, 0.25)
       this.flashColor = '#ffffff'
       this.kick(info.dir ?? 1, 6, 10)
@@ -986,8 +977,11 @@ export class World {
     this.run.tick('homer', 'bigfly')
     this.pop(e.x, e.y - 98, 'HOME RUN!', '#ffcf3f', { big: true, life: 1 })
     this.score(1000, true)
-    this.hitstop = Math.max(this.hitstop, e.def.boss ? 17 : last ? 13 : 11)
-    this.slow = Math.max(this.slow, 0.2)
+    // the loudest moment in the game: a long freeze, then a beat of slow motion. SWEET SPOT and a
+    // boss get the full 24 frames; the room's last kill keeps its own 0.6 s hang (kill above).
+    const sweet = info.crit && info.kind === 'charge'
+    this.hitstop = Math.max(this.hitstop, sweet || e.def.boss ? 24 : last ? 20 : 18)
+    this.slow = Math.max(this.slow, sweet ? 0.4 : 0.35)
     this.kick(info.dir ?? 1, 8, 10)
     this.sfx('homerun')
   }

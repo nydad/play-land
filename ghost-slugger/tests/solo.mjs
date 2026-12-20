@@ -97,40 +97,50 @@ try {
   assert.equal((await snapshot())[3], 1)
   console.log('PASS  Reload preserves rerolls, the hand, a claimed charm and the treasure phase')
 
+  // Rewritten (round 4): LAST PITCH comes before the STAGE 6 tally, a press always swings, there
+  // is no assisted ball, and three strikes is a STRIKE OUT that still ends in the ending.
   await page.evaluate(() => {
     const { Run, scenes } = window.__gs
     const r = new Run({ seed: 4, stage: 5, char: 'taejin', color: 'red' })
     r.hp = 1
-    window.show(new scenes.StageClear(r, { stats: { noHit: false }, time: 30 }))
-    window.tick(220)
+    const tally = new scenes.StageClear(r, { stats: { noHit: false }, time: 30 }).tally
+    window.show(new scenes.LastPitch(r, tally))
+    window.tick(130)
   })
-  assert.deepEqual(await snapshot(), ['StageClear', 5, 1, 0, 0, null])
+  await press() // the ball has only just left the moon
+  await tick()
+  assert.equal(await page.evaluate(() => window.__game.scene.why), 'EARLY')
+  await tick(90)
+  assert.equal(await page.evaluate(() => window.__game.scene.strikes), 1)
+  await start(true)
+  assert.deepEqual(await snapshot(), ['LastPitch', 5, 1, 0, 0, null])
+  assert.equal(await page.evaluate(() => window.__game.scene.strikes), 1, 'a reload keeps the count')
+  await tick(400) // two more go by
+  assert.equal(await page.evaluate(() => window.__game.scene.res), 'out')
+  await tick(200)
+  assert.deepEqual(await snapshot(), ['StageClear', 5, 1, 0, 0, 'out'])
+  assert.equal(await page.evaluate(() => window.__game.scene.tally.pitch.res), 'out')
+  await start(true) // a reload in the tally neither replays the at-bat nor pays twice
+  assert.deepEqual(await snapshot(), ['StageClear', 5, 1, 0, 0, 'out'])
+  await tick(220)
   await press()
   await tick(32)
-  assert.deepEqual(await snapshot(), ['LastPitch', 5, 1, 0, 0, null])
-  await start(true)
-  await tick(114)
-  await press() // well before the plate
-  assert.equal(await page.evaluate(() => window.__game.scene.early), true)
-  await tick(460) // let the second pitch pass: now the ball must wait
-  assert.equal(await page.evaluate(() => window.__game.scene.misses), 2)
-  assert.deepEqual(await snapshot(), ['LastPitch', 5, 1, 0, 0, null])
-  await page.touchscreen.tap(480, 310)
-  await tick(45)
-  assert.deepEqual(await snapshot(), ['Ending', 5, 1, 0, 1, 'homer'])
+  assert.deepEqual(await snapshot(), ['Ending', 5, 1, 0, 1, 'out'])
   assert.equal(await page.evaluate(() => localStorage.getItem('ghost-slugger.v3.run')), null)
-  console.log('PASS  1 HP at the last bell, reload, two misses, assisted touch hit and one clear')
+  console.log('PASS  1 HP at the last bell, reload at the plate, STRIKE OUT, tally, one clear')
 
   await page.evaluate(() => {
     const { Run, scenes } = window.__gs
     window.show(new scenes.LastPitch(new Run({ seed: 1, stage: 5 })))
-    window.tick(180)
+    window.tick(126)
   })
-  await press()
-  await press()
-  await tick(50)
+  await page.keyboard.down('z') // CHARGE as the ball leaves the moon
+  await tick(53)
+  await page.keyboard.up('z') // let go on the ball
+  await tick(240)
   assert.deepEqual(await snapshot(), ['Ending', 5, 100, 0, 2, 'sweet'])
-  console.log('PASS  SWEET SPOT with real keyboard input and no duplicate tally')
+  assert.equal(await page.evaluate(() => window.__game.scene.run.score), 100000)
+  console.log('PASS  SWEET SPOT with a real held key: 100,000 through the score, one clear')
 
   // The on-screen pad is DOM input over the actual fight, including taps shorter than one tick.
   await page.evaluate(() => {

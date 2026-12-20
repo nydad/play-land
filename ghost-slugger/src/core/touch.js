@@ -1,7 +1,7 @@
 // Mouse/touch: clicks become menu taps; in a fight, a floating stick and four buttons appear.
 import { W, H } from './util.js'
 
-export function attachTouch(game, canvas, root) {
+export function attachTouch(game, canvas, root, fit) {
   const input = game.input
   const toGame = (e) => {
     const r = canvas.getBoundingClientRect()
@@ -69,6 +69,7 @@ export function attachTouch(game, canvas, root) {
     input.stick.x = input.stick.y = 0
     knob.style.transform = ''
     base.classList.remove('on')
+    base.style.left = base.style.top = ''
   }
   zone.addEventListener('pointerup', endStick)
   zone.addEventListener('pointercancel', endStick)
@@ -128,6 +129,7 @@ export function attachTouch(game, canvas, root) {
     input.stick.x = input.stick.y = 0
     knob.style.transform = ''
     base.classList.remove('on')
+    base.style.left = base.style.top = ''
   }
   window.addEventListener('blur', dropAll)
   document.addEventListener('visibilitychange', () => document.hidden && dropAll())
@@ -138,6 +140,8 @@ export function attachTouch(game, canvas, root) {
       padOn = want
       pad.classList.toggle('show', want)
       if (!want) dropAll()
+      root.classList.toggle('playing-pad', want)
+      fit()
     }
   }
 }

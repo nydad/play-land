@@ -71,6 +71,29 @@ function copy(w) {
   return restoreStreet(Run.fromJSON(run), state)
 }
 
+test('the charging lane survives a jump, forward dodge and a cold reload', () => {
+  for (const seed of [1, 29, 6403]) {
+    let w = street(0, seed)
+    until(w, () => w.phase === 'fight')
+    w.step({ ...blankFrame(), b: true, pb: true })
+    until(w, () => w.player.z > 18)
+    w.step({ ...blankFrame(), c: true, pc: true })
+    until(w, () => w.player.st === 'dodge')
+    until(w, () => w.player.st === 'idle')
+    w = copy(w)
+    for (let i = 0; i < 20; i++) w.step(blankFrame())
+    w.step({ ...blankFrame(), pa: true, a: true })
+    until(
+      w,
+      () => w.player.chargeLvl === 2,
+      100,
+      () => ({ ...blankFrame(), a: true })
+    )
+    w.step({ ...blankFrame(), ra: true })
+    until(w, () => w.stats.kills === 3, 70)
+  }
+})
+
 test('all six streets are contiguous, densely staffed and end with one playable boss', () => {
   const roster = new Set()
   let totals = 0

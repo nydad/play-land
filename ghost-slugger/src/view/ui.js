@@ -75,7 +75,8 @@ export function title(str, rule, y = 8) {
 export const HI_TITLE = 'HI-SCORE'
 export const RANKS = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH', '9TH', '10TH']
 export const hiStage = (h) => (h.stage >= 7 ? 'ALL' : 'ST' + h.stage)
-export const hiChar = (h) => CHARACTERS[h.char]?.en || ''
+export const hiChar = (h, profile) =>
+  h.char === 'taejin' && !profile?.unlocked?.taejin ? '?' : CHARACTERS[h.char]?.en || ''
 
 // Button names by device. Keyboard shows the compact ZXCV layout.
 export function btn(game, b) {
@@ -238,7 +239,11 @@ export class Menu {
           inp.pointer.y < r[1] + r[3]
       )
       if (hit >= 0) {
-        if (hit === this.i || this.o.oneTap) {
+        if (
+          hit === this.i ||
+          this.o.oneTap ||
+          (game.touchMode && this.o.tapGrid && !this.items[hit].confirmTap)
+        ) {
           this.i = hit
           return this.choose(game)
         }
@@ -262,6 +267,34 @@ export class Menu {
     game.sfx('select')
     if (it.action) it.action()
     return it
+  }
+  // Only the front and pause menus need cards. Keep the same hit
+  // rectangles for drawing and tapping, even with hidden actions.
+  touchGrid(x, y, cols, w, h) {
+    this.rects = []
+    let j = 0
+    this.items.forEach((it, i) => {
+      if (it.hidden) return
+      const l = x + (j % cols) * w,
+        t = y + Math.floor(j / cols) * h
+      j++
+      this.rects[i] = [l, t, w, h]
+      const focus = i === this.i
+      const edge = focus ? C.gold : it.color || '#695a82'
+      g.alpha(0.94)
+      g.rect(l, t, w - 2, h - 2, C.ink)
+      g.rect(l + 1, t + 1, w - 4, h - 4, focus ? '#633129' : '#19142f')
+      g.alpha(1)
+      g.box(l, t, w - 2, h - 2, edge)
+      if (focus) g.rect(l + 2, t + 3, 2, h - 8, C.gold)
+      g.text(it.label, l + Math.floor(w / 2), t + Math.floor((h - 16) / 2), {
+        f: 'l',
+        align: 'center',
+        c: focus ? C.gold : it.color || C.cream,
+        sh: C.ink,
+      })
+    })
+    return this.items[this.i]?.sub
   }
   draw(x, y, o = {}) {
     const lh = o.lh || 16

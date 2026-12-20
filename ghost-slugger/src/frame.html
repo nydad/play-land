@@ -48,6 +48,8 @@
       }
       #screen {
         position: relative;
+        left: var(--screen-x, 0);
+        top: var(--screen-y, 0);
         line-height: 0;
       }
       #c {
@@ -134,16 +136,19 @@
         position: absolute;
         width: 96px;
         height: 96px;
-        margin: -48px 0 0 -48px;
+        margin: -50px 0 0 -50px;
         border-radius: 50%;
         border: 2px solid rgba(255, 246, 224, 0.25);
         background: rgba(18, 12, 36, 0.25);
-        left: 22%;
+        left: var(--stick-x, 50px);
         top: 70%;
-        opacity: 0.55;
+        transform: scale(var(--stick-scale,1));
+        background: radial-gradient(circle,#242642 0 42%,#151831 43% 65%,#353550 66%);
+        border-color: #53546c;
       }
       #pad .base.on {
-        opacity: 1;
+        transform: none;
+        opacity: 0.54;
       }
       #pad .knob {
         position: absolute;
@@ -156,10 +161,12 @@
       }
       #pad .btns {
         position: absolute;
-        right: calc(16px + var(--sar));
-        bottom: calc(16px + var(--sab));
-        width: 190px;
-        height: 170px;
+        right: calc(var(--button-edge, 5px) + var(--sar));
+        bottom: calc(min(7vh, 24px) + var(--sab));
+        width: 146px;
+        height: 182px;
+        transform-origin: bottom right;
+        transform: scale(var(--button-scale, 1));
         pointer-events: none;
       }
       #pad button {
@@ -175,54 +182,72 @@
         -webkit-touch-callout: none;
         padding: 0;
       }
-      #pad button.on {
-        background: rgba(255, 74, 90, 0.6);
+      #pad .btns button {
+        font: bold 13px monospace;
+        letter-spacing: 0;
+        border-color: var(--rim, #797897);
+        background: radial-gradient(ellipse at 50% 26%,var(--cap,#3f4163),#171931);
+        box-shadow: inset 0 3px 0 #fff2, inset 0 -6px 0 #090a1d66, 0 3px 0 #14152b;
+        text-shadow: 0 1px #080611;
       }
       #pad .b-a {
-        width: 78px;
-        height: 78px;
-        right: 4px;
-        bottom: 34px;
-        border-color: rgba(255, 74, 90, 0.8);
+        width: 76px;
+        height: 76px;
+        right: 0;
+        bottom: 36px;
+        --rim: #ff7d6d;
+        --cap: #e14243;
       }
+      #pad .btns .b-a { font-size: 17px; }
       #pad .b-b {
-        width: 60px;
-        height: 60px;
-        right: 92px;
+        width: 62px;
+        height: 62px;
+        right: 82px;
         bottom: 0;
+        --rim: #b498ff;
+        --cap: #6549a4;
       }
       #pad .b-c {
-        width: 60px;
-        height: 60px;
-        right: 98px;
-        bottom: 72px;
-        border-color: rgba(125, 255, 154, 0.7);
+        width: 62px;
+        height: 62px;
+        right: 82px;
+        bottom: 73px;
+        --rim: #7dff9a;
+        --cap: #227055;
       }
       #pad .b-d {
-        width: 54px;
-        height: 54px;
-        right: 22px;
-        bottom: 118px;
-        border-color: rgba(94, 240, 255, 0.8);
+        width: 60px;
+        height: 60px;
+        right: 10px;
+        bottom: 120px;
+        --rim: #5ef0ff;
+        --cap: #136a94;
       }
-      /* II: when the picture fills the screen it sits under the HUD band (36 game px down: below
-         the timer in a fight and the strike lamps on LAST PITCH), at the picture's right edge.
-         main.js sets --ctop / --cright / --px and marks #wrap.roomy when there is a bare margin
-         beside or above the picture; then the II goes out into that margin. */
+      #pad .btns button.on, #pad .pause.on {
+        background: var(--rim,#ffe278);
+        color: #110727;
+        text-shadow: none;
+        box-shadow: inset 0 3px 0 #08061e55;
+        transform: translateY(2px);
+      }
       #pad.bat-only .zone, #pad.bat-only .btns button:not(.b-a) {
         display: none;
       }
       #pad .pause {
-        right: calc(var(--cright, 0px) + 8px);
-        top: calc(var(--ctop, 0px) + var(--px, 1.4px) * 36);
         width: 48px;
         height: 44px;
-        border-radius: 8px;
-      }
-      #wrap.roomy #pad .pause {
+        border-radius: 10px;
         right: calc(var(--sar) + 10px);
         top: calc(var(--sat) + 8px);
+        background: #171931;
       }
+      #wrap.deck #pad .pause {
+        top: auto;
+        bottom: calc(var(--sab) + 18px);
+        right: calc(50% - 24px);
+      }
+      #wrap.deck #pad .btns { bottom: calc(var(--sab) + 2px); }
+      #wrap.deck #pad .base:not(.on) { top: auto; bottom: 25px; }
       #rotate {
         display: none;
         position: fixed;

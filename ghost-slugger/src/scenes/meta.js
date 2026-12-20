@@ -250,7 +250,7 @@ export class Records {
       g.text(h.name, 60, y, { f: 'l', c })
       g.text(pad(h.score, 8), 102, y, { f: 'l', c })
       g.text(hiStage(h), 178, y + 1, { f: 'm', c })
-      g.text(hiChar(h), 206, y + 1, { f: 's', c: C.dim })
+      g.text(hiChar(h, s), 206, y + 1, { f: 's', c: C.dim })
       if (h.cc) g.text('1CC', 246, y + 1, { f: 's', c: C.gold })
       if (h.gate) g.text('GATE ' + h.gate, 272, y + 1, { f: 's', c: C.red })
       if (h.title) g.text(h.title, 318, y + 1, { f: 's', c: (tier[h.title] || 0) >= 5 ? C.gold : C.cyan })
@@ -459,7 +459,7 @@ export class HowTo {
     // TAEJIN stays a '?' here until SELECT shows him
     const jin = !!game.save.unlocked.taejin
     if (this.page === 0) this.basics(b, jin)
-    else if (this.page === 1) this.floor(b)
+    else if (this.page === 1) this.floor(b, game.touchMode)
     else this.sluggers(b, jin)
     // BACK leaves from any page
     hints(game, [
@@ -503,37 +503,36 @@ export class HowTo {
       align: 'center',
     })
   }
-  floor(b) {
+  floor(b, touch) {
     const rows = [
-      [b('a'), 'ITEM', '적도 탄도 없을 때 눌러 줍는다. 공·연탄은 쳐 날리고 맨홀은 굴린다.'],
-      ['↑↓+' + b('a'), 'ITEM', '아이템을 우선 쓴다. 폭죽은 1초 뒤 터지고, 소주에는 불이 붙는다.'],
-      [b('a') + ' ▶ PROP', 'STAGE', '화덕, 오락기, 북은 배트로 친다. 바닥의 빨간 표시는 피한다.'],
-      ['BOSS', 'DOWN', '자세를 무너뜨리면 쓰러진다. 이때 잡거나 강타하면 큰 피해를 준다.'],
-      ['HITS 5+', 'BANK', 'COMBO가 끊기면 HITS 아래 점수가 들어온다. 먼저 맞으면 없다.'],
-      ['SEAL', 'CHARM', '부적과 보물은 닿으면 장착된다. 엽전 120개로 체력을 자동 회복한다.'],
-      ['HAETAE', 'RIDE', '기수를 날리고 해태에 올라타면 달리거나 착지할 때 적을 친다.'],
+      [b('a'), 'PICK UP', '음식은 다가가면 먹는다. 무기는 적이나 날아오는 탄이 멀 때 줍는다.'],
+      ['↑↓ + ' + b('a'), 'THROW', '들고 있는 물건을 먼저 쓴다. 공과 연탄은 쳐 날리고 맨홀은 굴린다.'],
+      ['BREAK', 'DOWN', '보스의 노란 게이지를 채우거나 큰 기술을 받아친다. 쓰러지면 잡기나 강타.'],
+      ['HP', 'COUNTER', '노란 체력은 6초 안에 반격, 던지기, 정확한 회피로 되찾는다.'],
+      ['SEAL', 'CHARM', '부적은 닿으면 장착한다. 엽전 120개로 체력을 자동 회복한다. GATE 2부터 150개.'],
+      ['HAETAE', 'RIDE', '기수를 날리고 해태에 올라탄다. 달리거나 착지해 적을 친다.'],
+      ['LAST PITCH', 'SWING', b('a') + '를 누르고 있다가 공이 배트에 닿을 때 뗀다.'],
       [
-        'LAST PITCH',
-        'CHARGE',
-        b('a') + '를 누르고 있다가 공이 닿을 때 뗀다. EARLY, LATE, NO SWING은 STRIKE.',
+        b('pause'),
+        'PAUSE',
+        touch
+          ? '오른쪽 위나 화면 아래의 II를 눌러 장비와 설정을 본다.'
+          : '장비와 설정을 본다. ENTER, P, 패드 START로도 멈춘다.',
       ],
-      ['WOUND', 'COUNTER', '노란 체력은 6초 안에 반격·던지기·JUST DODGE로 되찾는다.'],
-      [b('pause'), 'PAUSE', '멈추고 BUILD, OPTIONS를 본다. ENTER, P, 패드 START도 같다.'],
     ]
+    rows.forEach(([k, name, d], i) => {
+      const y = 32 + i * 25
+      panel(14, y, W - 28, 23)
+      g.text(k, 22, y + 7, { f: 'm', c: C.cyan })
+      g.text(name, 94, y + 7, { f: 'm', c: C.gold })
+      g.text(d, 158, y + 8, { f: 's', c: C.cream })
+    })
     g.text(
-      '상단 노란 표시는 현상범, 빨간 표시는 보스. 우두역사에게 잡히면 ' + b('b') + '로 탈출.',
+      '연속 5타부터 추가 점수. 맞으면 잃는다.   우두역사에게 잡히면 ' + b('b') + '로 탈출.',
       W / 2,
       236,
       { f: 's', c: C.cyan, align: 'center' }
     )
-    // ten rows, page 1's pitch
-    rows.forEach(([k, name, d], i) => {
-      const y = 30 + i * 20
-      panel(14, y, W - 28, 19)
-      g.text(k, 22, y + 5, { f: 'm', c: C.cyan })
-      g.text(name, 96, y + 5, { f: 'm', c: C.gold })
-      g.text(d, 152, y + 6, { f: 's', c: C.cream })
-    })
   }
   sluggers(b, jin) {
     // what each slugger does differently

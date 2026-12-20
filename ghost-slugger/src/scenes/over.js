@@ -80,7 +80,7 @@ export class Continue {
       align: 'center',
       ol: C.ink,
     })
-    pressStart(W / 2, 178, Math.round(this.t * 60))
+    pressStart(game, W / 2, 178, Math.round(this.t * 60))
     g.text('SCORE RESETS · CREDITS ' + (this.run.continues + 1), W / 2, 202, {
       f: 's',
       c: C.dim,

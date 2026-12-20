@@ -82,9 +82,9 @@ const blink = (f, on = 40, off = 20) => f % (on + off) < on
 
 // PRESS START looks the same wherever the cabinet asks for it: the bold heading face in gold on
 // an ink edge, 40 frames on and 20 off
-export function pressStart(x, y, f) {
+export function pressStart(game, x, y, f) {
   if (!blink(f)) return
-  const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
+  const touch = game.touchMode
   g.text(touch ? 'TAP TO START' : 'PRESS START', x, y, { f: 'xl', c: C.gold, align: 'center', ol: C.ink })
 }
 
@@ -112,7 +112,7 @@ export function drawBoot(game, k, f = 0) {
     g.rect(W / 2 - 80, 186, 160, 3, '#2a1c48')
     g.rect(W / 2 - 80, 186, Math.round(160 * k), 3, C.red)
     g.text('LOADING ' + Math.floor(k * 100) + '%', W / 2, 194, { f: 's', c: C.dim, align: 'center' })
-  } else pressStart(W / 2, 184, f)
+  } else pressStart(game, W / 2, 184, f)
   g.text(COPYRIGHT, W / 2, H - 11, { f: 's', c: C.cream, align: 'center' })
 }
 
@@ -178,36 +178,43 @@ export class Title {
     const s = game.save
     const saved = loadRun()
     const r = saved?.run
-    this.menu = new Menu([
-      {
-        label: 'RESUME RUN',
-        hidden: !saved,
-        sub: r
-          ? `STAGE ${r.stage + 1} · ${CHARACTERS[r.char]?.en || ''} · SCORE ${pad(r.score, 8)}${r.daily ? ' · DAILY' : ''}`
-          : '',
-        action: () => flow.resumeRun(game),
-      },
-      {
-        label: 'GAME START',
-        sub: saved ? '새로 시작하면 진행 중인 판은 사라진다.' : '00:00 → 05:47',
-        action: () => game.go(new Select()),
-      },
-      {
-        label: 'DAILY RUN',
-        sub: '오늘은 다들 같은 지도로 뛴다.',
-        action: () => game.go(new Select({ daily: true })),
-      },
-      {
-        label: 'DOJO',
-        sub: '보유 ' + s.soul + ' MERIT',
-        action: () => game.go(new Dojo()),
-      },
-      { label: 'RECORDS', action: () => game.go(new Records()) },
-      { label: 'HOW TO PLAY', action: () => game.go(new HowTo()) },
-      { label: 'OPTIONS', action: () => flow.options(game, this) },
-      // play land site build only (hub/build.mjs sets PLAY_LAND_SITE): back to the game list
-      ...(globalThis.PLAY_LAND_SITE ? [{ label: '← play land', action: () => location.assign('../') }] : []),
-    ])
+    this.menu = new Menu(
+      [
+        {
+          label: 'RESUME RUN',
+          hidden: !saved,
+          sub: r
+            ? `STAGE ${r.stage + 1} · ${CHARACTERS[r.char]?.en || ''} · SCORE ${pad(r.score, 8)}${r.daily ? ' · DAILY' : ''}`
+            : '',
+          action: () => flow.resumeRun(game),
+        },
+        {
+          label: 'GAME START',
+          confirmTap: !!saved,
+          sub: saved ? '새로 시작하면 진행 중인 판은 사라진다.' : '00:00 → 05:47',
+          action: () => game.go(new Select()),
+        },
+        {
+          label: 'DAILY RUN',
+          confirmTap: !!saved,
+          sub: '오늘은 모두 같은 적과 아이템으로 겨룬다.',
+          action: () => game.go(new Select({ daily: true })),
+        },
+        {
+          label: 'DOJO',
+          sub: '보유 ' + s.soul + ' MERIT',
+          action: () => game.go(new Dojo()),
+        },
+        { label: 'RECORDS', action: () => game.go(new Records()) },
+        { label: 'HOW TO PLAY', action: () => game.go(new HowTo()) },
+        { label: 'OPTIONS', action: () => flow.options(game, this) },
+        // play land site build only (hub/build.mjs sets PLAY_LAND_SITE): back to the game list
+        ...(globalThis.PLAY_LAND_SITE
+          ? [{ label: '← play land', action: () => location.assign('../') }]
+          : []),
+      ],
+      { tapGrid: true }
+    )
   }
   get beat() {
     return CYCLE[this.phase]
@@ -346,8 +353,11 @@ export class Title {
       if (n > cut + 1) g.text(TAGLINE.slice(cut + 1, n), LX + 6, LY + 121, { f: 'm', c: C.cream, sh: C.ink })
       if (n >= all) g.text(TAGLINE_EN, LX + 6, LY + 136, { f: 's', c: C.gold, sh: C.ink })
     }
-    if (!menu && f >= PRESS_IN) pressStart(LX + 137, 186, f - PRESS_IN)
-    if (menu) {
+    if (!menu && f >= PRESS_IN) pressStart(game, LX + 137, 186, f - PRESS_IN)
+    if (menu && game.touchMode) {
+      const sub = this.menu.touchGrid(17, 116, 2, 112, 30)
+      if (sub) g.text(sub, 20, 239, { f: 'm', c: C.cream, ol: C.ink })
+    } else if (menu) {
       const rows = this.menu.items.filter((it) => !it.hidden).length
       this.menu.draw(LX + 14, rows > 7 ? 122 : rows > 6 ? 126 : 130, {
         f: 'l',
@@ -471,7 +481,7 @@ export class Title {
     g.alpha(1)
     if (g.img.logo_s) g.image('logo_s', W - g.img.logo_s.width - 2, 14)
     g.text('DEMO PLAY', 8, 18, { f: 'm', c: C.red, ol: C.ink })
-    pressStart(W / 2, H - 44, this.f)
+    pressStart(game, W / 2, H - 44, this.f)
     cabinetRows(game)
   }
   // the roll call: tonight's six, in batting order
@@ -530,7 +540,7 @@ export class Title {
       g.text(h.name, 148 + dx, y, { f: 'l', c })
       g.text(pad(h.score, 8), 198 + dx, y, { f: 'l', c })
       g.text(hiStage(h), 296 + dx, y, { f: 'l', c })
-      g.text(hiChar(h), 336 + dx, y + 2, { f: 's', c: C.dim })
+      g.text(hiChar(h, game.save), 336 + dx, y + 2, { f: 's', c: C.dim })
       if (h.cc) g.text('1CC', 378 + dx, y + 2, { f: 's', c: C.gold })
     })
     cabinetRows(game)

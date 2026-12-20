@@ -154,7 +154,7 @@ export class Fight {
         { label: 'OPTIONS', action: () => flow.options(game, this) },
         { label: 'GIVE UP', color: C.red, action: () => (this.confirmQuit = true) },
       ],
-      { back: () => (this.paused = false) }
+      { tapGrid: true, back: () => (this.paused = false) }
     )
   }
   wantsPad() {
@@ -343,11 +343,13 @@ export class Fight {
     g.alpha(1)
     if (this.showBuild) return drawBuild(game, this.run, this.w.player.hp, this.buildPage)
     if (this.help) return this.help.draw(game)
-    g.text('PAUSE', W / 2, 60, { f: 'l', s: 2, c: C.cream, align: 'center' })
+    g.text('PAUSE', W / 2, game.touchMode ? 30 : 60, { f: 'l', s: 2, c: C.cream, align: 'center' })
     if (this.confirmQuit && this.qmenu) {
       g.text('여기서 접는다. 점수는 남는다.', W / 2, 108, { f: 'm', c: C.dim, align: 'center' })
-      this.qmenu.draw(W / 2, 132, { align: 'center', w: 180 })
-    } else this.pmenu.draw(W / 2, 112, { align: 'center', w: 160 })
+      if (game.touchMode) this.qmenu.touchGrid(150, 132, 1, 180, 34)
+      else this.qmenu.draw(W / 2, 132, { align: 'center', w: 180 })
+    } else if (game.touchMode) this.pmenu.touchGrid(146, 73, 1, 188, 33)
+    else this.pmenu.draw(W / 2, 112, { align: 'center', w: 160 })
     hints(game, [
       ['ok', 'SELECT'],
       ['back', 'BACK'],

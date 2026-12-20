@@ -56,7 +56,7 @@ window.__gs = {
     HowTo,
   },
 }
-attachTouch(game, canvas, wrap)
+attachTouch(game, canvas, wrap, fit)
 
 // Fit the 480x270 canvas to the window, at a whole scale when it is close enough. When a game
 // pixel is a whole number of device pixels the canvas shows as it is, nearest-neighbour. At any
@@ -76,7 +76,15 @@ function fit() {
   const pad = (k) => parseFloat(cs[k]) || 0
   const vw = Math.max(1, window.innerWidth - pad('paddingLeft') - pad('paddingRight')),
     vh = Math.max(1, window.innerHeight - pad('paddingTop') - pad('paddingBottom'))
-  let s = Math.min(vw / W, vh / H)
+  // Side controls on a phone, a lower deck on a squarer screen.
+  // Compare both fits AFTER safe area insets. Menus keep the full viewport.
+  const padOn = wrap.classList.contains('playing-pad') && vw >= vh
+  const l = padOn ? Math.min(105, Math.max(64, Math.round(vw * 0.103))) : 0
+  const r = padOn ? Math.min(162, Math.max(114, Math.round(vw * 0.163))) : 0
+  const side = Math.min(Math.max(1, vw - l - r) / W, vh / H)
+  const deck = padOn ? Math.min(vw / W, (vh - 186) / H) : 0
+  const below = deck > side
+  let s = Math.max(side, deck)
   const si = Math.floor(s)
   if (si >= 2 && s - si < 0.35) s = si
   const cw = Math.floor(W * s),
@@ -86,9 +94,17 @@ function fit() {
   // where the picture sits, for the touch pad: its II button stays off the HUD (frame.html)
   const gx = (vw - cw) / 2,
     gy = (vh - ch) / 2
-  wrap.style.setProperty('--cright', pad('paddingRight') + gx + 'px')
-  wrap.style.setProperty('--ctop', pad('paddingTop') + gy + 'px')
-  wrap.classList.toggle('roomy', gx >= 60 || gy >= 54)
+  const dx = below ? 0 : Math.min(0, Math.floor(gx - r))
+  const dy = below ? -93 : 0
+  const rail = below ? 162 : Math.min(162, gx - dx)
+  const right = below ? 10 : Math.max(0, Math.floor((rail - 146 * Math.min(1, rail / 154)) / 2))
+  wrap.style.setProperty('--screen-x', dx + 'px')
+  wrap.style.setProperty('--screen-y', dy + 'px')
+  wrap.style.setProperty('--button-edge', right + 'px')
+  wrap.style.setProperty('--button-scale', Math.min(1, rail / 154, Math.max(0.74, (vh - 72) / 182)) + '')
+  wrap.style.setProperty('--stick-x', (below ? 88 : Math.min(84, (gx + dx) / 2)) + 'px')
+  wrap.style.setProperty('--stick-scale', (below ? 1 : Math.min(1, (gx + dx) / 104)) + '')
+  wrap.classList.toggle('deck', below)
   const px = ch / H
   const dpr = window.devicePixelRatio || 1
   const dev = px * dpr
@@ -130,6 +146,7 @@ function turned() {
   upright = now
 }
 const markTouch = () => {
+  game.touchMode = true
   document.documentElement.classList.add('touch')
   turned()
 }

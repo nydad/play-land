@@ -251,6 +251,45 @@ try {
     window.__game.touchMode = true
     window.__game.updatePad()
   })
+  for (const [width, height] of [
+    [844, 390],
+    [915, 412],
+    [667, 375],
+    [568, 320],
+    [640, 265],
+    [740, 304],
+    [1024, 768],
+    [1366, 1024],
+    [1170, 532],
+    [960, 540],
+  ]) {
+    await page.setViewportSize({ width, height })
+    const failures = await page.evaluate(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      const rect = (q) => document.querySelector(q).getBoundingClientRect()
+      const c = rect('#c')
+      const bad = []
+      const lumps = []
+      const overlap = (u, v) => u.left < v.right && u.top < v.bottom && v.left < u.right && v.top < u.bottom
+      for (const id of ['.b-a', '.b-b', '.b-c', '.b-d', '.pause', '.base']) {
+        const d = rect('#pad ' + id)
+        if (
+          overlap(c, d) ||
+          lumps.some((a) => overlap(d, a)) ||
+          d.left < 0 ||
+          d.top < 0 ||
+          d.bottom > innerHeight ||
+          d.right > innerWidth ||
+          Math.min(d.width, d.height) < 44
+        )
+          bad.push(id)
+        lumps.push(d)
+      }
+      return bad
+    })
+    assert.deepEqual(failures, [], 'virtual controls ' + width + 'x' + height)
+  }
+  console.log('PASS  Ten phone and tablet sizes, every button at least 44 px and outside the fight')
   await page.locator('#pad .b-a').tap({ timeout: 4000 })
   await tick(2)
   assert.equal(await page.evaluate(() => window.__game.scene.w.player.st), 'atk')

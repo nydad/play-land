@@ -12,7 +12,7 @@ import { rulesFor } from './boss.js'
 import { startEvent, waveEvent, finishEvent, looseChange, streetEventStep } from './street-events.js'
 import { fieldItem, selectLoot } from './street-loot.js'
 
-const DIST = { pursuit: 790, ride: 1020, raid: 460, hold: 495, duel: 560, mid: 585 }
+const DIST = { pursuit: 790, ride: 1020, raid: 517, hold: 540, duel: 648, mid: 678 }
 const RANGED = new Set(['mackerel', 'gungsu', 'dokbi', 'jeoseung', 'blossom', 'razorfan', 'stoker', 'mudang'])
 const ROOF = new Set([
   'satgat',
@@ -221,7 +221,7 @@ export class StreetWorld extends World {
       r = this.room
     const motion = r.beat === 'ride' || r.beat === 'pursuit'
     const progress = (this.wave + 1) / r.waves.length
-    b.gate = r.at + (r.end - r.at) * progress * (motion ? 0.94 : 0.72)
+    b.gate = Math.max(b.gate, r.at + (r.end - r.at) * progress * (motion ? 0.92 : 0.66))
     if (r.event === 'siege') b.gate = r.at + 100 * progress
     waveEvent(this)
     this.run.streetProgress = b.index + this.wave / r.waves.length
@@ -242,23 +242,25 @@ export class StreetWorld extends World {
     const c = this.cam,
       b = this.belt,
       p = this.player
-    // Follow the slugger at 39% of the screen. Never rewind or push the
-    // player out of the frame, even on a back throw or a knock-down.
-    const lead = VW * 0.39
-    const tx = clamp(p.x - lead, c.x, b.gate)
-    // Ease into the remaining space while the bat is moving forward.
-    // Release the lead when the player turns to face a rear ambush.
-    const rolling =
+    // A soft tether during a fight. Hold the back edge while fighting
+    // pursuers, let the street coast forward between swings. The fast
+    // track catches up only when sprinting past the centre.
+    const lead = VW * (this.phase === 'go' ? 0.36 : 0.47)
+    const gap = p.x - c.x
+    const spare = b.gate - c.x
+    const ready =
       !this.arena &&
       this.phase === 'fight' &&
       !p.dying &&
-      p.dir > 0 &&
-      p.inp?.x >= 0 &&
       !['hurt', 'knock', 'down', 'dead', 'clinch'].includes(p.st)
-    const leadRoom = rolling ? Math.min(b.gate - c.x, p.x - VW * 0.29 - c.x) : 0
-    const target = tx - c.x
-    const ease = target < 1.5 ? target : Math.min(target, dt * 188, target * dt * 4.5)
-    let scroll = Math.max(ease, Math.min(leadRoom, dt * (this.room.beat === 'hold' ? 9 : 17)))
+    const front = p.dir > 0 && p.inp?.x >= 0
+    const chasing = this.room.beat === 'ride' || this.room.beat === 'pursuit'
+    const room = ready ? Math.min(spare, gap - VW * (front ? 0.247 : 0.39)) : 0
+    const target = clamp(gap - lead, 0, spare)
+    const catchup = target < 1.5 ? target : Math.min(target, dt * 188, target * dt * 4.75)
+    const drift =
+      room > 0 ? Math.min(room, dt * (front ? (chasing ? 19 : 12) : 9), dt * (room * 0.55 + 3)) : 0
+    let scroll = Math.max(catchup, drift)
     // In the last two cars the train pulls into the station. Existing
     // enemies, attacks and pickups keep their absolute positions.
     if (this.room.event === 'train' && !p.dying) scroll = Math.max(scroll, Math.min(dt * 26, b.gate - c.x))
@@ -447,7 +449,16 @@ export class StreetWorld extends World {
     if (e.type === 'goldbag') {
       this.drop(e.x, e.y, 'toad')
       this.drop(e.x, e.y, 'soda')
-    } else b.count++
+    } else {
+      b.count++
+      // Each knockout frees ground, even when the current squad is
+      // still alive. The siege is the one fixed line in the street.
+      const r = this.room
+      if (!this.arena && r.event !== 'siege' && !b.open) {
+        const part = Math.min(0.96, (1.65 + b.count) / (r.cost + 2))
+        b.gate = Math.max(b.gate, r.at + (r.end - r.at) * part)
+      }
+    }
     dismount(this, e)
     super.kill(e, info)
     if (b.loot && (e.bounty || (!this.room.leader && b.count >= 8))) this.fieldDrop(e.x, e.y)

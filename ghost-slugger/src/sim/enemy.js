@@ -727,16 +727,18 @@ function brain(w, e, dt) {
     // sweeps up the foreground. Sidestepping breaks the initial pincer.
     if (
       e.cd > 0 &&
-      w.phaseT < 2.32 &&
-      dx > 18 &&
+      w.phaseT < (w.belt ? 2.86 : 2.32) &&
+      (w.belt || dx > 18) &&
       !playerDown &&
       Math.abs(p.y - a.y) < 13 &&
-      Math.abs(p.x - a.x) < 38
+      Math.abs(p.x - a.x) < (w.belt ? 96 : 38)
     ) {
       const span = a.slot === 1 ? 29 : 23
       const t = clamp(w.phaseT / (a.slot === 1 ? 1.41 : 1.54), 0, 1)
       const ty = a.y + a.wing * (span - (span - 4) * t)
-      seek(w, e, a.x + 28, ty, [1, 0.93, 1.08][a.slot])
+      // Follow the first forward roll. A lane change still splits the three masks.
+      const lead = w.belt ? clamp(p.x - a.x, -14, 84) : 0
+      seek(w, e, a.x + 28 + lead, ty, [1, 0.93, 1.08][a.slot])
       return
     }
     e.approach = null

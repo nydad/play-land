@@ -677,6 +677,7 @@ export class World {
       e.st !== 'down' &&
       e.st !== 'hurt' &&
       e.st !== 'grabbed' &&
+      e.st !== 'stagger' &&
       !info.breaks &&
       info.kind !== 'proc'
     ) {
@@ -831,6 +832,8 @@ export class World {
     this.shake = Math.max(this.shake, 5)
     // a lieutenant or a MID BOSS loses the shield, not its footing: only an OPENING staggers it
     if (e.bounty) return
+    // one in the air or on the floor keeps falling or lying there: only a ghost on its feet reels
+    if (e.st === 'air' || e.st === 'down') return
     e.st = 'hurt'
     e.t = 0
     e.stun = 1.4

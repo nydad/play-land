@@ -182,7 +182,6 @@ export class Title {
       {
         label: 'RESUME RUN',
         hidden: !saved,
-        color: C.gold,
         sub: r
           ? `STAGE ${r.stage + 1} · ${CHARACTERS[r.char]?.en || ''} · SCORE ${pad(r.score, 8)}${r.daily ? ' · DAILY' : ''}`
           : '',

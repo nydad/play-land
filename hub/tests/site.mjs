@@ -200,6 +200,18 @@ try {
       const res = await page.request.head(base + 'apk/play-land.apk');
       check('the APK in the build: its size on the hub, the link answers 200', /^\d+(\.\d)?MB$/.test(size) && res.status() === 200, `${size} ${res.status()}`);
     } else check('no APK in the build: the link has no size', (await page.textContent('.ways .apk .size')) === '');
+    // every card keeps its 플레이 button whole at any width (720-723 px once cut the third card's off)
+    const cut = [];
+    for (const width of [360, 600, 719, 720, 721, 722, 723, 724, 800, 1000, 1179, 1180, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      const bad = await page.$$eval('.game', list => list.filter(card => {
+        const box = card.getBoundingClientRect(), play = card.querySelector('a.play').getBoundingClientRect();
+        return play.bottom > box.bottom - 2 || play.right > box.right - 2;
+      }).map(card => card.className));
+      if (bad.length) cut.push(`${width}: ${bad.join(', ')}`);
+    }
+    await page.setViewportSize({ width: 360, height: 740 });
+    check('every card shows its whole 플레이 button from 360 to 1280 px', !cut.length, cut.join(' | '));
   });
 
   await section('manifest and icons', async () => {

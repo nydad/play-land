@@ -268,6 +268,7 @@ function sigStep(w, e, p, dt) {
         e.frame = F[3]
         e.vx = e.dir * (three ? 420 : 360)
         melee(w, e, s, 26 * e.scale, 12, three ? 11 : 15, { down: true, kb: 160 })
+        if (e.sig !== s) break
         const len = three ? 0.38 : 0.75
         // it pulls up where its sprite would leave the view or meet the room's wall
         const [lo, hi] = bigBounds(w, e)
@@ -560,7 +561,14 @@ function sigStep(w, e, p, dt) {
           const safeY = s.top ? (f0 + s.lo) / 2 : (s.hi + f1) / 2
           s.lanes = []
           for (let y = s.lo + LANE; y < s.hi; y += LANE * 2)
-            s.lanes.push(laneTell(w, e, y, s.len, wind + s.len / WALL_V + 0.1, { at: wind, safeY, sig: s }))
+            // lit as far as the shield's front reaches, which is ahead of his feet
+            s.lanes.push(
+              laneTell(w, e, y, s.len + bodyW(e) + 18, wind + s.len / WALL_V + 0.1, {
+                at: wind,
+                safeY,
+                sig: s,
+              })
+            )
         }
         if (s.t > wind) {
           next(s)
@@ -574,13 +582,15 @@ function sigStep(w, e, p, dt) {
         // the lit lanes shrink to what is still ahead of him
         for (const h of s.lanes) {
           h.x = e.x
-          h.len = Math.max(0, s.len - gone)
+          h.len = Math.max(0, s.len - gone) + bodyW(e) + 18
         }
         if (!s.hit && p.z < 20 && p.y > s.lo && p.y < s.hi) {
           const front = e.x + e.dir * (bodyW(e) + 6)
           if (Math.abs(p.x - front) < 12)
             if (w.hurt(dmg(e, 14), e, { dir: e.dir, kb: 170, down: true })) s.hit = true
         }
+        // a JUST DODGE on the shield opened him (procs perfectDodge): the walk is over
+        if (e.sig !== s) break
         const [lo, hi] = bigBounds(w, e)
         const wall = (e.dir < 0 && e.x <= lo + 1) || (e.dir > 0 && e.x >= hi - 1)
         if (gone >= s.len || wall || s.t > s.len / WALL_V + 0.2) {
@@ -637,6 +647,9 @@ export function openUp(w, e) {
 
 // paid out where it falls
 export function bountyDeath(w, e) {
+  // what it was still winding up goes with it, as in an OPENING: the lit lanes, the reach ring
+  for (const h of w.hazards)
+    if (h.from === e && (h.kind === 'reach' || h.kind === 'lane' || (h.leap && !h.fired))) h.gone = true
   if (e.mid) return midDeath(w, e)
   w.pop(e.x, e.y - e.def.h * e.scale - 12, 'BOUNTY', '#ffcf3f', { big: true })
   w.score(5000, true)

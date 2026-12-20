@@ -132,7 +132,8 @@ export function updateHazards(w, dt) {
       if (p.pulled === h) p.pulled = null
       continue
     }
-    const clock = h.move && !h.fired ? (w.edt ?? dt) : dt
+    // a move's own clock runs slow with the slow motion: so do its lit lanes (bounty.js laneTell)
+    const clock = (h.move && !h.fired) || h.sig ? (w.edt ?? dt) : dt
     h.t += clock
     if (h.t >= h.life) {
       if (h.kind === 'decoy') procs.explode(w, h.x, h.y, 34, h.dmg, '#5ef0ff', { school: h.school })
@@ -146,7 +147,8 @@ export function updateHazards(w, dt) {
         h.tick -= dt
         if (h.kind === 'twister') {
           for (const e of w.enemies) {
-            if (e.dead || e.def.boss) continue
+            // a lieutenant in its own move is not dragged off the lanes it lit
+            if (e.dead || e.def.boss || e.st === 'sig') continue
             if (Math.abs(e.x - h.x) < 60 && Math.abs(e.y - h.y) < 24) {
               e.x += Math.sign(h.x - e.x) * 50 * dt
               e.y += Math.sign(h.y - e.y) * 20 * dt

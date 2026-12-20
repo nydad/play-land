@@ -1,22 +1,17 @@
 # 남은 일
 
-2026-12-20 03:10 UTC 기준. 브랜치 `claude/brave-johnson-majfk5`에 있는 판(4.1.0)을 기준으로 적었다. 끝낸 일은 지운다.
+2026-12-20 기준. main과 GitHub Pages에 올라간 판(4.1.0, gh-pages 2d80637)을 기준으로 적었다. 끝낸 일은 지운다.
 
 ## 내보내기
 
-- [ ] main 푸시와 GitHub Pages 배포. 아직 브랜치에만 있다. 허브는 세 게임(도토리 수비대 2, 참치랜드, 귀문타자)으로 맞춰 두었고 허브 검사(site 85, app)는 통과했다. 순서는 아래와 같다.
-  1. `hub/scripts/deploy-pages.sh --dry-run --web-only 4.1.0 "<요약>"`
-  2. 같은 명령에서 `--dry-run`을 빼고 실행
-  3. `git push origin HEAD:main`
-  4. 라이브 확인: 허브 카드 세 장, 귀문타자 첫 방
 - [ ] 안드로이드 APK에는 귀문타자가 없다. 관리자 PC에서 서명해 다시 빌드해야 들어간다.
 - [ ] Firebase 허브는 로그인한 PC에서 따로 올린다.
 - [ ] `hub/scripts/deploy-pages.sh`가 `npm run site`를 빌드 잠금 없이 돌린다. 빌드가 겹칠 때만 문제가 된다.
 - [ ] 허브의 `og:site_name`은 "PLAY LAND"인데 페이지는 "play land"라고 쓴다.
+- [ ] 썰매 게임 시절의 캐시가 남은 재방문자는 탭을 모두 닫을 때까지 `/swoosh-otter/` 주소로 썰매 게임을 열 수 있다. 허브의 `sw.js`가 `skipWaiting`을 하지 않아서 새 워커가 옛 워커 뒤에서 기다리고, 그동안 옛 캐시가 404 대신 답한다. 이번 배포 전부터 그랬다.
 
 ## 검사
 
-- [ ] 마지막 빌드에서 `npm run check`(solo, release-input, journey), `tests/physics.mjs`, `tests/spacing.mjs`. 단위 테스트 129개와 빌드는 통과했다.
 - [ ] 실제 폰에서 터치 플레이와 소리를 귀로 확인. 지금까지는 헤드리스 브라우저와 파형 테스트로만 확인했다.
 
 ## 밸런스
@@ -32,7 +27,7 @@
 - [ ] 태진 novice 시드 20이 STAGE 6 보스 방에서 240초 안에 못 깼다(9번 죽음). 막힌 것이 아니라 봇이 못 이긴 경우지만 목표는 0건이다.
 - [ ] expert 1CC가 25%로 상한 20%를 넘는다(설정 c에서는 33%, 28%). LIFE·EXTEND·REBIRTH 구조를 바꿔야 잡힌다. 숫자만으로는 expert 평균 목표와 함께 맞출 수 없었다(BALANCE.md "지금: 마지막 조정").
 - [ ] average(2.8±0.4)는 맞고 expert(1.5~1.8)는 위쪽 끝이다.
-- [ ] 다시 불러오기가 방 하나를 공짜로 다시 하게 해 준다(M4).
+- [ ] 다시 불러오기가 방 하나를 공짜로 다시 하게 해 준다(M4). 라이브에서 재현: 방 안에서 SCORE 4,308·HP 90이던 판이 RESUME RUN 뒤 방 시작(SCORE 3,603·HP 100)으로 돌아갔다.
 
 ## 화면과 손맛
 
@@ -55,6 +50,7 @@
 - [ ] 터치에서는 메뉴 줄이 손가락에 비해 작다(`src/view/ui.js`).
 - [ ] 타이틀의 TAP TO START는 `matchMedia`를 본다. 다른 화면처럼 `game.touchMode`를 보게 맞춘다(`src/scenes/title.js`).
 - [ ] HOW TO PLAY의 PAUSE 줄은 터치에서도 키 이름을 쓴다.
+- [ ] 폰 가로 화면에서 DODGE·JUMP 버튼이 게임 그림의 오른쪽 끝 안쪽에 겹친다(Pixel 7 기준 x 689~749, 그림 끝 752). 비치는 외곽선이지만 적이 걸어 들어오는 자리를 가린다.
 
 ## 그림
 

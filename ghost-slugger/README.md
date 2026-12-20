@@ -5,7 +5,7 @@
 오락실 벨트스크롤 액션에 로그라이트를 얹은 1인용 웹 게임이다. 00:00 을지로 3가에서 시작해 STAGE 6개를 지나 05:47 해 뜰 때까지 버틴다. 한 판은 30~40분. 판마다 지도와 부적 조합이 달라진다. CREDIT은 FREE PLAY라 얼마든지 넣을 수 있지만, CONTINUE하면 점수가 0으로 돌아간다.
 
 - 바로 하기: [release/GhostSlugger.html](release/GhostSlugger.html)을 내려받아 Chrome, Edge, Safari 같은 브라우저로 연다. 설치나 인터넷 연결이 필요 없다.
-- 웹에 올리기: `npm run web`이 만든 `release/GhostSlugger-Web.zip`을 풀어 내용물 전체를 정적 호스팅에 올린다.
+- 웹에 올리기: `npm run web`이 만든 [release/GhostSlugger-Web.zip](release/GhostSlugger-Web.zip)을 풀어 내용물 전체를 정적 호스팅에 올린다.
 
 ## 조작
 
@@ -105,8 +105,8 @@ STAGE마다 적이 아닌 위험이 하나씩 있다. 모두 먼저 예고하고
    | BOSS  | 1~5는 정산 후 HP 25% 회복과 보물 하나. 6은 LAST PITCH로 이어진다.                                       |
 
 2. **방 규칙**: HORDE(떼로 오지만 HP 0.6배), SIEGE(포장마차를 지킨다. 적 절반이 포장마차를 노린다), BLACKOUT(STAGE 3부터. 내 주위만 보인다), TIME ATTACK(제한 시간 안에 끝내면 보너스), LAST CAR(STAGE 3에만 하나. 열차 세 칸을 화면이 저절로 밀고 간다. 적은 문과 선반, 앞 칸에서 나온다). 지도에서 미리 보인다.
-3. **ELITE와 현상범**: 마지막 웨이브에 이름 있는 현상범이 하나 나온다. 1.3배 크기, 체력 2.5배(무거운 놈은 1.6배), 변종 표식 1~2개, 고유 기술(돌진, 부채, 회전, 질주, 연타, 지진, 포효). POISE를 다 채우거나 돌진을 JUST DODGE하면 OPENING. 쓰러뜨리면 5,000점과 야구 카드. STAGE 4부터는 변종 ELITE가 하나 더 따라 나온다.
-4. **변종**: 일반 적에도 표식이 붙는다. SWIFT 날쌘, ARMORED 질긴, BLAZE 불붙은, PHANTOM 흐릿한, LEECH 피 빠는. 색이 다른 친척도 있다. TWIN MASK(쓰러지면 둘로 갈라진다), EXPRESS(불 들어온 줄을 달려와 다른 귀신까지 쓸어 버린다), STOKER(서 있는 자리에 연탄을 던진다. 쳐서 돌려보낼 수 있다).
+3. **ELITE와 현상범**: 마지막 웨이브에 이름 있는 현상범이 하나 나온다. 1.3배 크기, 체력 2.5배(무거운 놈은 1.6배), 변종 표식 1~2개, 고유 기술(돌진, 부채, 회전, 질주, 연타, 지진, 포효). POISE를 다 채우거나 돌진을 JUST DODGE하면 OPENING. 쓰러뜨리면 5,000점과 야구 카드. STAGE 4부터는 변종 ELITE가 하나 더 따라 나온다. STAGE 2, 4, 5에는 MID BOSS가 하나씩 있다(OKSAJANG 옥사장, BAENGNANG 백랑, GEUMGANG 금강역사). 지도에 MID가 붙은 방 중 처음 들어간 곳에 나온다.
+4. **변종**: 일반 적에도 표식이 붙는다. SWIFT 날쌘, ARMORED 질긴, BLAZE 불붙은, PHANTOM 흐릿한, LEECH 피 빠는. 색이 다른 친척도 있다. TWIN MASK(쓰러지면 둘로 갈라진다), EXPRESS(불 들어온 줄을 달려와 다른 귀신까지 쓸어 버린다), STOKER(서 있는 자리에 연탄을 던진다. 쳐서 돌려보낼 수 있다), BIG MASK(크고 느리다. 한 방에 넘어뜨린다), RED MASK(앞에서 친 건 막고 밀쳐 낸다), AXE CHAIN(바닥의 붉은 원만큼 사슬을 돌린다), RAZOR FAN(줄을 맞춰 두 번 돌진해 벤다), SHADE FOX(연기가 피면 등 뒤에서 벤다), PACK LEADER(울부짖으면 주위 귀신이 빨라진다).
 5. **부적(CHARM)**: 슬롯은 BAT, SWING, DODGE, SPECIAL 네 개다. 같은 슬롯에 새 부적을 넣으면 SWAP, 같은 부적을 또 얻으면 LV UP(최대 4, LV3에서 효과가 하나 더 붙는다). 계열 5개 × 슬롯 4개 = 20종. 서로 다른 두 계열이 맞으면 DUO 부적 10종이 열린다. 카드 아래에 그 부적으로 열리는 DUO(DUO OPEN)와 SWAP으로 잃는 DUO(DUO LOST)가 뜬다. 받을 수 있는 DUO가 있으면 부적 보상 세 번 안에 한 번은 나온다. 등급은 COMMON, RARE, EPIC이고 DUO 카드에는 DUO라고 적힌다. 가진 부적이 있으면 카드 한 장은 LV UP이다. 카드 두 장이 SWAP이면 한 장은 쌓이는 작은 부적(MINOR)으로 바뀐다. 부적이 직접 주는 피해(불, 번개, 혼불, 잔상, 회오리)는 STAGE를 따라 커진다(STAGE 6에서 ×1.84). 카드와 BUILD 화면에서 현재 스테이지의 피해량을 확인할 수 있다.
 6. **보물(TREASURE)**: 24종 패시브. BOSS 보상, 두 번에 한 번 ELITE 보상, 24H에서 얻는다. 다 가지면 보물 대신 부적이 나온다. STAGE 2 보스부터 보스 보상에는 BOSS TREASURE(코르크 배트, 작두, 짚신)가 한 장 섞인다. 규칙 하나를 바꾸고 값을 받아 간다.
 7. **LIFE와 CREDIT**: CREDIT 하나에 LIFE 2(HUD에는 남은 여분이 =1로 보인다). HP가 바닥나도 LIFE가 남아 있으면 그 자리에서 다시 일어난다. LIFE를 다 잃으면 CONTINUE 화면이 뜨고, 이어 가면 같은 전투에서 새 CREDIT으로 시작한다. 점수는 0으로 돌아가고(끝자리는 쓴 CREDIT 수), HI-SCORE에는 가장 높았던 CREDIT 하나의 점수가 오른다.
@@ -117,7 +117,7 @@ STAGE마다 적이 아닌 위험이 하나씩 있다. 모두 먼저 예고하고
 - 처치와 타격 점수에 콤보 배율(최대 ×3)과 GATE 배율(GATE당 +10%)이 붙는다.
 - **BANK**: 5 HITS 이상 콤보는 HITS² × 4점(최대 20,000)이 HITS 아래에 쌓이고, 콤보가 끝나면 들어온다. 먼저 맞으면 날아간다. 20,000을 넘긴 뒤에는 HITS마다 400점씩 더 쌓인다. 이 몫은 SCORE에만 들어가고 EXTEND에는 세지 않는다.
 - **RANK**: FIGHT와 ELITE 방마다 시간, 받은 피해, 스타일(DOUBLE 이상 동시 타격, JUST DODGE, JUST HIT, HOME RUN)로 S/A/B/C를 매긴다. 보너스 8,000 / 4,000 / 1,500 / 0.
-- **STAGE CLEAR**: BOSS 점수에 TIME BONUS, NO DAMAGE, HP BONUS, STAGE RANK 보너스를 더한다. 뒤의 넷은 STAGE 번호만큼 곱한다.
+- **STAGE CLEAR**: BOSS 점수에 TIME BONUS, NO DAMAGE, HP BONUS, STAGE RANK 보너스를 더한다. 뒤의 넷은 STAGE 번호만큼 곱한다. 보스전에서 LIFE를 잃으면 STAGE RANK는 A까지 받을 수 있다.
 - **방 규칙 보너스**: HORDE 3,000, SIEGE 5,000(포장마차가 서 있으면), BLACKOUT 3,000, TIME ATTACK 5,000(시간 안에), LAST CAR 5,000(문이 닫히기 전에).
 - **BONUS**: HOME RUN DERBY는 25초 동안 몰려오는 적을 날린다. HOME RUN 하나에 2,000, SWEET SPOT으로 치면 1,000 더. 콤보(HITS)는 없다. BATTING CAGE는 피칭 머신이 던지는 공을 표적판 셋에 꽂는다. 셋을 다 넘기면 SWEEP.
 - **LAST PITCH**: CHARGE를 다 채우고 NOW!에 맞춰 떼면 SWEET SPOT 100,000, 맞히기만 하면 HOME RUN 30,000. GATE 배율은 붙고 EXTEND에는 세지 않는다. 결과는 STAGE 6 정산에 한 줄로 남는다.

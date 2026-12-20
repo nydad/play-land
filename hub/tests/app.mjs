@@ -121,6 +121,8 @@ try {
     const html = readFileSync(path.join(dist, 'index.html'), 'utf8');
     check('hub page: the install section starts hidden', /<section id="install" class="install" hidden/.test(html));
     check('hub page: no {{token}} left', !/\{\{\w+\}\}/.test(html));
+    check('귀문타자 is site only: no ghost-slugger/ folder, no card (the APK is not rebuilt with it yet)',
+      !files.some(file => file.startsWith('ghost-slugger/')) && !html.includes('ghost-slugger'));
   });
 
   const ctx = await context('app');

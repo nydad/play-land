@@ -407,7 +407,17 @@ export class Bot {
     }
     // food first when hurt
     if (p.hp < w.b.maxHp * 0.45) {
-      const food = w.pickups.find((k) => k.kind !== 'coins' && k.kind !== 'soda')
+      const food = w.pickups.find(
+        (k) =>
+          !k.gone &&
+          !k.magnet &&
+          k.x >= w.left - 8 &&
+          k.x <= w.right + 8 &&
+          k.y >= w.floor[0] - 1 &&
+          k.y <= w.floor[1] + 1 &&
+          k.kind !== 'coins' &&
+          k.kind !== 'soda'
+      )
       if (food) {
         out.x = Math.sign(food.x - p.x)
         out.y = Math.abs(food.y - p.y) > 3 ? Math.sign(food.y - p.y) : 0

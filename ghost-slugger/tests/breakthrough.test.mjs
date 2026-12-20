@@ -177,3 +177,20 @@ test('the last step does not leave a bot running against a wall for a dropped it
   i.y = p.y - 3
   assert.ok(bot.useItems(w, p, {}, [e]))
 })
+
+test('a meal stranded behind a stopped camera or above the last step is still collected', () => {
+  for (const axis of ['x', 'y']) {
+    const w = lane('cub', 2),
+      p = w.player
+    p.hp = 1
+    w.drop(w.left + 8, p.y, 'rice')
+    const k = w.pickups.at(-1)
+    Object.assign(k, { z: 0, vz: 0, vx: 0 })
+    if (axis === 'x') k.x = w.cam.x - 9.7
+    else k.y = w.floor[0] - 9
+    w.step(blankFrame())
+    assert.equal(k.magnet, true)
+    for (let i = 0; i < 78; i++) w.step(blankFrame())
+    assert.ok(k.gone && p.hp > 1)
+  }
+})

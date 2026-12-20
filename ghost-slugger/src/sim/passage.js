@@ -72,7 +72,6 @@ export function followPass(w, dt) {
         }
     w.device = null
   }
-  for (const k of w.pickups) if (leftBehind(k, 1)) k.magnet = true
   w.props = w.props.filter((k) => !leftBehind(k, 32) || k.fly)
   for (const a of w.mounts) if (leftBehind(a, 22)) a.exit = true
 }

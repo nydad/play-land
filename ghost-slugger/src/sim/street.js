@@ -326,7 +326,11 @@ export class StreetWorld extends World {
         (k.x >= this.left - 7 && k.y >= this.floor[0] - 8 && k.y <= this.floor[1] + 8)
     )
     if (this.mounts.length || p.ride) updateMounts(this, dt)
-    for (const k of this.pickups) if (k.x < c.x - 10) k.magnet = true
+    // A steaming meal can leave the walkable lane long before its
+    // sprite leaves the screen. Use the same rule around a bend, even
+    // for a drop that was still in flight when the camera stopped.
+    for (const k of this.pickups)
+      if (k.x < this.left - 8 || k.y < this.floor[0] - 1 || k.y > this.floor[1] + 1) k.magnet = true
     if (b.warning > 0) b.warning -= dt
     if (this.arena && this.boss)
       this.run.streetProgress = Math.max(this.run.streetProgress, b.index + 1 - this.boss.hp / this.boss.max)

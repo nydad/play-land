@@ -159,7 +159,12 @@ try {
         assert.equal(row.stage, 7)
       }
       assert.deepEqual(errors, [])
-      console.log('PASS', label, 'jump, dodge, landing, pause, reload, resume, attack, initials. URLs', urls.size)
+      console.log(
+        'PASS',
+        label,
+        'jump, dodge, landing, pause, reload, resume, attack, initials. URLs',
+        urls.size
+      )
     } catch (e) {
       console.error(
         label,

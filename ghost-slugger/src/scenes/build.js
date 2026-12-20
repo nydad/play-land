@@ -17,11 +17,16 @@ export function drawBuild(game, run, hp = run.hp, page = 0) {
   const pages = 1 + Math.ceil(entries.length / ROWS)
   if (pages > 1) {
     g.text('<  ' + (page + 1) + ' / ' + pages + '  >', W - 25, 24, { f: 'm', c: C.cyan, align: 'right' })
-    g.text(game.touchMode ? 'EDGE TAP  PAGE  ·  CENTER TAP  BACK' : page > 0 ? '◀ ▶  PAGE' : '◀ ▶  EFFECTS', W / 2, 25, {
-      f: 's',
-      c: C.cream,
-      align: 'center',
-    })
+    g.text(
+      game.touchMode ? 'EDGE TAP  PAGE  ·  CENTER TAP  BACK' : page > 0 ? '◀ ▶  PAGE' : '◀ ▶  EFFECTS',
+      W / 2,
+      25,
+      {
+        f: 's',
+        c: C.cream,
+        align: 'center',
+      }
+    )
   }
   hints(game, [['back', 'BACK']])
   if (page) {

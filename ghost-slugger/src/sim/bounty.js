@@ -120,11 +120,6 @@ function shot(w, e, vx, vy, d, kind) {
 // Runs before the type's own brain. True when it took the frame.
 export function bountyStep(w, e, dt) {
   const p = P(w)
-  // its name plate as it walks in (the room's BOUNTY banner is world.js's, said the frame before)
-  if (e.mid && !e.plated) {
-    e.plated = true
-    w.say('MID BOSS', '#ff8a3d', e.bounty.en + '  ' + e.bounty.kr, 2)
-  }
   e.flinch = Math.max(0, (e.flinch || 0) - dt)
   // back on its feet after an opening: armour up again, and a moment before poise builds
   if (e.open && e.st === 'move') {

@@ -138,6 +138,81 @@ export async function playBatControls(page) {
       assert.equal(spent.drive, touch ? 'doublecut' : 'comet')
       assert.ok(spent.sp < stock - 85)
       await tick(60)
+      // Clear the pack in the fixture, then leave each landing with
+      // continuous physical input. A turn must not restart the scene
+      // or ask for an extra tap. Test both the ascent and descent.
+      for (const i of [2, 11]) {
+        const { stick } = await setup(touch, char)
+        const input = async (x, y) => {
+          const key = y === -1 ? 'ArrowUp' : y === 1 ? 'ArrowDown' : 'ArrowRight'
+          if (touch) {
+            await touchEvent('touchStart', stick)
+            await touchEvent('touchMove', { ...stick, x: stick.x + 37 * x, y: stick.y + 37 * y })
+          } else await page.keyboard.down(key)
+          return async () => {
+            if (touch) await touchEvent('touchEnd')
+            else await page.keyboard.up(key)
+            await tick()
+          }
+        }
+        const q = await page.evaluate((i) => {
+          const w = window.__game.scene.w
+          w.queue = []
+          w.enemies = []
+          w.props = []
+          w.items = []
+          w.cam.x = w.blocks[i - 1].end - 78
+          w.left = w.cam.x + 22
+          w.right = w.cam.x + 298
+          w.player.x = w.cam.x + 141
+          w.enterBlock(i - 1)
+          const open = () => {
+            w.enemies = []
+            w.queue = []
+            w.wave = w.room.waves.length - 1
+            w.director(1 / 60)
+          }
+          open()
+          window.stepBend = (k) => {
+            for (let j = 0; j < 420 && w.belt.index < k; j++) window.tick(1)
+            window.__game.draw()
+            if (window.__game.trans || window.__game.scene.w !== w || w.belt.index !== k)
+              throw Error('Lost street at ' + w.belt.index + ' ' + JSON.stringify(w.cam))
+            if (w.room.pass) open()
+            return w.cam.y
+          }
+          return w.blocks[i].pass
+        }, i)
+        let release = await input(1, 0)
+        const landing = await page.evaluate((i) => window.stepBend(i), i)
+        await tick(15)
+        const lateral = await page.evaluate(() => {
+          const w = window.__game.scene.w
+          return w.cam.y
+        })
+        assert.equal(lateral, landing)
+        await release()
+        release = await input(0, q.dir)
+        await tick(64)
+        const walk = await page.evaluate(() => {
+          const w = window.__game.scene.w
+          return [w.cam.x - w.room.at, w.cam.y - w.room.y0, w.player.frame]
+        })
+        assert.equal(walk[0], 0)
+        assert.ok(walk[1] * q.dir > 40)
+        assert.equal(Math.floor((Number(walk[2].slice(1)) - (touch ? 8 : 0)) / 4), q.dir < 0 ? 0 : 1)
+        for (let k = i + 1; k <= q.last + 1; k++) await page.evaluate((n) => window.stepBend(n), k)
+        await release()
+        release = await input(1, 0)
+        await tick(46)
+        assert.ok(
+          await page.evaluate(() => {
+            const w = window.__game.scene.w
+            return w.cam.x > w.room.at + 3 && !w.room.pass
+          })
+        )
+        await release()
+      }
     }
   } finally {
     await session.detach()

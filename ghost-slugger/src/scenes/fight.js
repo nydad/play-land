@@ -6,6 +6,7 @@ import { World } from '../sim/world.js'
 import { StreetWorld } from '../sim/street.js'
 import { captureStreet, restoreStreet } from '../sim/checkpoint.js'
 import { syncFeats } from '../save.js'
+import { drawItinerary } from '../view/itinerary.js'
 import { drawWorld } from '../view/world.js'
 import { drawHud, tipPlate, toastPlate, gimPlate } from '../view/hud.js'
 import { PLAYS as STREET_PLAYS } from '../sim/breakthrough.js'
@@ -367,6 +368,10 @@ export class Fight {
       else this.qmenu.draw(W / 2, 132, { align: 'center', w: 180 })
     } else if (game.touchMode) this.pmenu.touchGrid(146, 73, 1, 188, 33)
     else this.pmenu.draw(W / 2, 112, { align: 'center', w: 160 })
+    if (!this.confirmQuit && this.w.belt?.bends) {
+      drawItinerary(this.w, game.touchMode)
+      if (game.touchMode) return
+    }
     hints(game, [
       ['ok', 'SELECT'],
       ['back', 'BACK'],

@@ -1,4 +1,5 @@
 import { objective } from '../sim/procession.js'
+import { markTurns } from './itinerary.js'
 import { distance } from '../sim/passage.js'
 // In-fight HUD: arcade top bar (player block), the enemy slot under it, combo counter, banners.
 import { lagOf } from './health.js'
@@ -723,6 +724,7 @@ function drawRoadMeter(w) {
       const dx = x + Math.round((n * r.travel) / end)
       g.rect(dx, y - 1, 2, 6, b.index > r.index ? CREAM : GOLD)
     }
+  if (w.belt.bends) markTurns(w, x, y, n, end)
   g.rect(x + n - 3, y - 1, 4, 6, RED)
   g.rect(x + Math.round((n - 3) * f), y - 1, 3, 6, CREAM)
   if (p.ride) {

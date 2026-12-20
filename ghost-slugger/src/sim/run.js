@@ -548,6 +548,16 @@ export function makeMap(run, stage) {
         )
     for (const node of a) node.next.sort((x, y) => nodes[x].row - nodes[y].row)
   }
+  // STAGE 1 never forces an ELITE as the second room: when every way on from a first room is one,
+  // the upper becomes a plain FIGHT (no draw from rng, so every other map stays as it was)
+  if (stage === 0)
+    for (const a of grid[0]) {
+      const to = a.next.map((id) => nodes[id])
+      if (to.length && to.every((n) => n.kind === 'elite')) {
+        to[0].kind = 'fight'
+        to[0].school = nextSchool()
+      }
+    }
   // room modifiers: some FIGHT nodes from STAGE 2 on, never the same one twice in a stage
   if (stage >= 1) {
     const mods = rng.shuffle(

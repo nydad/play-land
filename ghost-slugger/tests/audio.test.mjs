@@ -322,7 +322,7 @@ test('RED MASK: the guard clanks as it answers, the shove has its own sound, the
   const got = names(cues(w, e, 40))
   assert.ok(got.includes('clank') && got.includes('shove'), got.join(' '))
   assert.ok(got.indexOf('clank') < got.indexOf('shove'))
-  // sim side of the guard break: 'shield' then 'break', one after the other (the chip pairs them)
+  // sim side of the guard break: its last 'clank', then 'guardbreak', one after the other
   const b = arena('redmask', 30, 2)
   b.e.cd = 9
   b.e.dir = -1
@@ -330,7 +330,7 @@ test('RED MASK: the guard clanks as it answers, the shove has its own sound, the
   for (let i = 0; i < 4; i++) b.w.hit(b.e, { dmg: 5, kind: 'bat' })
   const s = b.w.sounds.map((x) => x[0])
   assert.ok(b.e.guardBroken)
-  assert.equal(s[s.lastIndexOf('break') - 1], 'shield', s.join(' '))
+  assert.equal(s[s.lastIndexOf('guardbreak') - 1], 'clank', s.join(' '))
 })
 
 test('AXE CHAIN: the whirl rises for the whole wind-up and the hit sounds when the ring fires', () => {

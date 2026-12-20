@@ -325,7 +325,7 @@ export class Title {
       const a = 0.35 * (1 - (f - TIGER) / 12)
       for (let r = 0; r < 4; r++) {
         g.alpha(a / (r + 1))
-        g.ellipse(404, 70, 40 + r * 18, 34 + r * 15, '#3ab8d0')
+        g.ellipse(444, 48, 40 + r * 18, 34 + r * 15, '#3ab8d0')
       }
       g.alpha(1)
       g.blend()

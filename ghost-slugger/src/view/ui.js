@@ -87,7 +87,13 @@ export function btn(game, b) {
 }
 // "Z OK  X BACK" style footer
 export function hints(game, list, y = H - 11) {
-  let s = list.map(([b, label]) => btn(game, b) + ' ' + label).join('   ')
+  // on touch the BACK key is named BACK: once is enough
+  const s = list
+    .map(([b, label]) => {
+      const k = btn(game, b)
+      return k === label ? k : k + ' ' + label
+    })
+    .join('   ')
   // an ink plate behind, so the line reads over a bright picture (the dawn of the ending)
   const w = g.measure(s, 's')
   g.alpha(0.7)

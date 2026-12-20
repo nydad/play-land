@@ -1769,7 +1769,9 @@ function drawFx(w) {
         break
       case 'warn': {
         if (Math.floor(f.t * 14) % 2) break
-        const yy = y - 6
+        // a tall one's mark would sit under the HUD (the top band is 30 px of screen, 54 with the
+        // boss's or the bounty's slot under it): keep it just below
+        const yy = Math.max(y - 6, w.cam.y + (w.foe ? 54 : 30) / ZOOM + 13)
         g.rect(x - 4, yy - 12, 8, 16, INK)
         g.rect(x - 3, yy - 11, 6, 9, f.color)
         g.rect(x - 3, yy, 6, 3, f.color)
@@ -2105,7 +2107,7 @@ function drawBlackout(w) {
   for (const e of w.enemies) {
     if (e.dead || e.hidden) continue
     const near = Math.hypot(e.x - p.x, (e.y - p.y) * 1.6) < 50
-    if (!near && (e.st === 'tell' || e.st === 'act' || e.flash > 0 || e.def.boss)) drawEnemy(w, e)
+    if (!near && (e.st === 'tell' || e.st === 'act' || e.flash > 0 || e.def.boss || e.mid)) drawEnemy(w, e)
     else if (!near) {
       // two eyes in the dark at head height
       const ex = e.x + e.dir * 3 * (e.scale || 1),

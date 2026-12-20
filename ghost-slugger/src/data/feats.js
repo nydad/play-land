@@ -12,7 +12,7 @@ import { relicById } from './relics.js'
 import { eventById } from './events.js'
 
 export const FEATS = [
-  { id: 'grandslam', en: 'GRAND SLAM', kr: '날린 몸 하나로 넷을 친다', n: 4, unlock: ['duo', 'gale'] },
+  { id: 'grandslam', en: 'GRAND SLAM', kr: '날린 적 하나로 넷을 친다', n: 4, unlock: ['duo', 'gale'] },
   { id: 'bigfly', en: 'BIG FLY', kr: '한 판에 HOME RUN 20번', n: 20, unlock: ['charm', 'fire_swing'] },
   { id: 'wallball', en: 'WALL BALL', kr: '한 판에 벽에 처박기 120번', n: 120, unlock: ['relic', 'ball'] },
   {
@@ -23,7 +23,7 @@ export const FEATS = [
     unlock: ['charm', 'soul_special'],
   },
   { id: 'matador', en: 'MATADOR', kr: '한 판에 JUST DODGE 25번', n: 25, unlock: ['charm', 'thunder_dodge'] },
-  { id: 'fifty', en: '80 HITS', kr: '콤보 하나를 80 HITS까지', n: 80, unlock: ['charm', 'wind_bat'] },
+  { id: 'fifty', en: '80 HITS', kr: 'COMBO 하나를 80 HITS까지', n: 80, unlock: ['charm', 'wind_bat'] },
   { id: 'dueok', en: 'CLUB SEIZED', kr: '두억시니를 HOME RUN으로 끝낸다', unlock: ['event', 'cursedbat'] },
   { id: 'moonlit', en: 'MOONLIT', kr: 'CONTINUE 없이 월하까지 이긴다', unlock: ['relic', 'crane'] },
   { id: 'srank', en: 'RANK S', kr: 'STAGE 4부터 RANK S 다섯 번', n: 5, unlock: ['relic', 'fang'] },

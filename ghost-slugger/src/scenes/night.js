@@ -60,10 +60,17 @@ export function drawPanel(game, p, frame, len, typed, live = false) {
     const words = p.lines.join('\n').slice(0, typed)
     words.split('\n').forEach((line, j) => g.text(line, 12, bottom + 15 + j * 12, { f: 'm', c: C.cream }))
   }
-  // a press turns one page; the whole story goes only on the pause key, and the hint says so
+  // live === 'page': the caller steps with stepNight (a press turns one page, the pause key skips
+  // the story), and the hint says so; any other live caller still drops the story on one press
   if (live)
     g.text(
-      game.touchMode ? 'TAP NEXT' : btn(game, 'ok') + ' NEXT   ' + btn(game, 'pause') + ' SKIP',
+      game.touchMode
+        ? live === 'page'
+          ? 'TAP NEXT'
+          : 'TAP SKIP'
+        : live === 'page'
+          ? btn(game, 'ok') + ' NEXT   ' + btn(game, 'pause') + ' SKIP'
+          : btn(game, 'ok') + ' SKIP',
       W - 12,
       4,
       { f: 's', c: C.cream, align: 'right' }
@@ -76,7 +83,7 @@ export function drawPanel(game, p, frame, len, typed, live = false) {
 // that panel, and the next one goes on. No panel can be left before it has been up HOLD frames,
 // so a held or repeated press cannot wipe the story. skip (the pause key) ends it at once.
 // Returns false when the story is over.
-export const HOLD = 18
+export const HOLD = 24
 export function stepNight(s, panels, press, skip) {
   const end = PANEL * panels.length
   if (skip || s.pf >= end) return false

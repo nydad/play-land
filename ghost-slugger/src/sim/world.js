@@ -695,7 +695,7 @@ export class World {
           color: '#ffd24a',
           size: 8,
         })
-        this.sfx('shield')
+        this.sfx(e.def.counter ? 'clank' : 'shield')
         if (e.guardHits >= 4) this.breakGuard(e)
         else {
           e.vx = -e.dir * 60 // the hit shoves the guard back behind its shield
@@ -827,7 +827,7 @@ export class World {
     e.guardHits = 0
     e.guardSeen = 0
     this.pop(e.x, e.y - e.def.h * (e.scale || 1) - 6, 'BREAK!', '#ffe14d', { big: true })
-    this.sfx('break')
+    this.sfx('guardbreak')
     this.shake = Math.max(this.shake, 5)
     // a lieutenant or a MID BOSS loses the shield, not its footing: only an OPENING staggers it
     if (e.bounty) return
@@ -1005,6 +1005,7 @@ export class World {
     this.slow = Math.max(this.slow, sweet ? 0.4 : 0.35)
     this.kick(info.dir ?? 1, 8, 10)
     this.sfx('homerun')
+    if (sweet) this.sfx('sweetcrack')
   }
   bossDown(e) {
     e.st = 'dying'

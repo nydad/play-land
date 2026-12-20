@@ -398,7 +398,7 @@ function sigStep(w, e, p, dt) {
       e.frame = F[2]
       if (s.t <= dt + 1e-9) {
         warn(w, e, 0.8)
-        w.sfx('roar')
+        w.sfx(e.mid ? 'howl' : 'roar')
       }
       if (s.t > 0.8) {
         e.howls = (e.howls || 0) + 1
@@ -632,7 +632,7 @@ export function openUp(w, e) {
   for (const h of w.hazards)
     if (h.from === e && (h.kind === 'reach' || h.kind === 'lane' || (h.leap && !h.fired))) h.gone = true
   w.pop(e.x, e.y - e.def.h * e.scale - 8, 'OPENING!', '#ffe14d', { big: true })
-  w.sfx('break')
+  w.sfx('guardbreak')
 }
 
 // paid out where it falls
@@ -658,6 +658,7 @@ function midDeath(w, e) {
   w.pop(e.x, e.y - e.def.h * e.scale - 12, 'MID BOSS', '#ff8a3d', { big: true })
   w.score(10000, true)
   w.shake = Math.max(w.shake, 6)
+  w.sfx('middown')
   dropItem(w, e.x, e.y, w.stageItem())
   for (let i = 0; i < 8; i++) w.drop(clamp(e.x + (i - 3.5) * 8, w.left + 8, w.right - 8), e.y, 'coins')
   w.drop(e.x, e.y, 'rice')

@@ -252,7 +252,7 @@ export class Select {
     const gd = GATES[this.gate]
     g.text('◀', 30, y + 9, { f: 'm', c: sel ? C.gold : C.dim })
     g.text('▶', W - 40, y + 9, { f: 'm', c: sel ? C.gold : C.dim })
-    g.text(this.gate === 0 ? 'GATE 0 — STANDARD' : `GATE ${this.gate}  ${gd.en}`, 46, y + 3, {
+    g.text(this.gate === 0 ? 'GATE 0  STANDARD' : `GATE ${this.gate}  ${gd.en}`, 46, y + 3, {
       f: 'l',
       c: this.gate ? C.red : C.cream,
     })

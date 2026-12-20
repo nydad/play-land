@@ -13,7 +13,7 @@ import { BOUNTIES } from '../sim/bounty.js'
 import { syncFeats } from '../save.js'
 import { drawBuild, pageBuild } from './build.js'
 import { lifeIcon } from '../view/hud.js'
-import { drawPanel, night, PANEL } from './night.js'
+import { drawPanel, night, PANEL, stepNight } from './night.js'
 import { paletteOf } from '../data/palettes.js'
 import * as flow from './flow.js'
 
@@ -91,11 +91,16 @@ export class StageIntro {
   }
   update(game) {
     if (this.panels) {
-      const t = ++this.pf
-      if (t === 12) game.sfx('blip')
-      if (t === PANEL + 12) game.sfx('swing')
-      if (t === PANEL * 2 + 12) game.sfx('rumble')
-      if (t >= PANEL * this.panels.length || (t > 16 && (game.input.pressed.ok || game.input.pointer))) {
+      // one press, one page; the pause key (START / ESC / ENTER) drops the story (scenes/night.js)
+      const inp = game.input
+      const was = this.pf
+      const skip = inp.pressed.pause
+      const on = stepNight(this, this.panels, !skip && (inp.pressed.ok || !!inp.pointer), skip)
+      // each panel's cue rides its 12th frame; a press that jumps past it still plays it
+      const cue = ['blip', 'swing', 'rumble']
+      for (let i = 0; on && i < cue.length; i++)
+        if (was < i * PANEL + 12 && this.pf >= i * PANEL + 12) game.sfx(cue[i])
+      if (!on) {
         this.panels = null
         this.run.prologue = false
       }
@@ -114,7 +119,7 @@ export class StageIntro {
   draw(game) {
     if (this.panels) {
       const t = this.pf % PANEL
-      return drawPanel(game, this.panels[Math.floor(this.pf / PANEL)], t, PANEL, Math.max(0, t - 10), true)
+      return drawPanel(game, this.panels[Math.floor(this.pf / PANEL)], t, PANEL, Math.max(0, t - 10), 'page')
     }
     const st = STAGES[this.run.stage]
     const f = this.f
@@ -389,7 +394,7 @@ export class MapScene {
   }
   go(game) {
     const node = this.choices[this.sel]
-    game.sfx('select')
+    game.sfx(midRoom(this.run, node) ? 'midpick' : 'select')
     flow.enterNode(game, this.run, node)
   }
   draw(game) {

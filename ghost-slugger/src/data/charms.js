@@ -241,7 +241,7 @@ export const DUOS = [
     need: ['fire', 'soul'],
     name: '도깨비불',
     en: 'FOXFIRE',
-    desc: '불붙은 적을 쓰러뜨리면 혼불 3발',
+    desc: '불붙은 적을 처치하면 혼불 3발',
   },
   {
     id: 'furnace',
@@ -255,7 +255,7 @@ export const DUOS = [
     need: ['fire', 'wind'],
     name: '들불',
     en: 'WILDFIRE',
-    desc: '화상이 옆의 적에게 번진다',
+    desc: '불이 옆의 적에게 번진다',
   },
   {
     id: 'stormsoul',
@@ -285,7 +285,7 @@ export const DUOS = [
     need: ['soul', 'iron'],
     name: '조상님',
     en: 'ANCESTORS',
-    desc: '조상님이 3초마다 탄 하나를 막아 준다 · 반사 피해 +50%',
+    desc: '조상님이 3초마다 탄 하나를 막아 준다 · 되받아친 탄 피해 +50%',
   },
   {
     id: 'legion',

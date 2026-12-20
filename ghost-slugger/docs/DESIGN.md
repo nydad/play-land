@@ -19,7 +19,7 @@ STAGE 6:   STAGE INTRO → MAP → 칸 × 4~5 → BOSS → LAST PITCH → STAGE 
 ```
 
 - STAGE 6개, 한 STAGE는 5~7분, 한 판은 30~40분.
-- 밤 시계가 화면 오른쪽 위에서 흐른다. STAGE 1은 00:00, 마지막 보스는 05:00, 엔딩은 05:47.
+- 밤 시계가 화면 오른쪽 위에서 흐른다. STAGE 1은 00:00에 시작하고 STAGE마다 한 시간이다. 방 안에서도 웨이브를 넘길 때마다 조금씩 간다. STAGE 6은 05:00, 마지막 보스 카드는 05:44, LAST PITCH는 05:46, 엔딩은 05:47.
 - **PROLOGUE**: GATE 0 판(DAILY RUN 제외)은 첫 STAGE 카드 앞에 데모 화면과 같은 세 장면을 보여 준다. 23:59 라디오, 00:00 날아온 공, 잠실 하늘의 귀문. 버튼 하나로 넘긴다.
 - **LAST PITCH**: 흑범 다음, 05:46에 공이 하나 더 온다. 첫 공은 PROLOGUE의 00:00에 왔다. 조작은 전투와 같다: Z를 누르고 있으면 CHARGE, 떼면 스윙. 공이 닿는 앞뒤 ±8프레임이 맞는 때이고, CHARGE를 다 채운 채 ±3프레임(CORKED BAT이면 없음)이면 SWEET SPOT. SWEET SPOT 100,000, HOME RUN 30,000, STRIKE OUT 0(GATE 배율 적용, EXTEND 제외). 누르면 언제든 스윙하고, 빠르면 EARLY, 늦으면 LATE, 안 치면 NO SWING으로 STRIKE. 놓친 공은 발 앞 땅에 튀어 왼쪽으로 빠진다. 세 번이면 STRIKE OUT, 엔딩은 홈런 그림 대신 새벽으로 열린다. 순서는 보스 K.O. → LAST PITCH → STAGE 6 정산(결과 한 줄) → 엔딩이고, STRIKE는 정해지는 즉시 저장된다.
 - **첫 판들**: HOME RUN 기록이 없는 저장은 세 판까지 STAGE 1 첫 방이 화면 밖에서 걸어 들어오는 탈귀 셋으로 열리고, 전투 중 짧은 영어 팁(Z HOLD CHARGE, RELEASE NOW!, ↑↓ LINE UP Z, X JUMP!, Z JUST HIT)이 뜬다. 팁과 위험 요소 알림판은 번갈아 뜬다. DAILY RUN과 데모에는 없다.
@@ -52,10 +52,10 @@ STAGE 6:   STAGE INTRO → MAP → 칸 × 4~5 → BOSS → LAST PITCH → STAGE 
 - **POUND**: 쓰러진 적 옆에서 ATTACK. 쓰러질 때마다 한 번만 찍힌다.
 - **DODGE ATTACK**: 회피 도중 ATTACK을 누르면 회피를 끊고 곧바로 올려친다.
 - **JUST DODGE**: 회피 시작 직후의 판정 구간에 공격이 닿으면 발동한다. 슬로 모션, 다음 타격 CRIT, 회피 횟수 회복. 보스나 현상범의 돌진에 성공하면 즉시 OPENING, 그 밖의 보스 공격은 POISE를 30% 채운다.
-- **JUST HIT**: 적의 탄에 타격을 맞히면 되받아친다. 반사된 탄은 적을 뚫고 콤보로 이어진다.
+- **JUST HIT**: 적의 탄에 타격을 맞히면 되받아친다. 되받아친 탄은 적을 뚫고 COMBO로 이어진다.
 - **GRAB**: 적에게 붙어 좌우로 0.1초 밀면 잡는다. 대각선으로 밀면 잡지 않고 지나간다. ATTACK은 무릎, 방향+ATTACK은 던지기, JUMP는 메치기. OPENING 중인 보스도 잡힌다. ATTACK은 무릎 두 번까지, 그다음 ATTACK이나 방향+ATTACK, JUMP, SPECIAL은 SLAM: STAGE 체력 배율 × 40의 피해(STAGE 1에서 40, STAGE 6에서 136), 보스는 날아가지 않고 OPENING이 끝난다. 놓아 준 뒤 3초는 POISE가 쌓이지 않는다.
 - **SPECIAL**: 기력 1칸(100)당 한 번. 단비는 백호, 태진은 WISP DASH. 잡은 채로 쓰면 필살 던지기(HP는 들지 않는다). 기력이 없으면 돌려치기(맞히면 HP -8, 위기 탈출). 잡은 채로 기력이 없으면 아무 일도 없다.
-- **던지기와 날린 몸의 배율**: 던지기 배율(WORK GLOVES ×1.6)은 던지기, 필살 던지기, SLAM에만 붙는다. 날린 몸이 다른 적이나 화면 끝에 부딪는 피해는 날린 몸 배율(WORK GLOVES ×1.3, 鐵 SWING ×2, 단비 +0.15)만 받는다. 하나의 배율에 하나의 뜻.
+- **던지기와 날린 적의 배율**: 던지기 배율(WORK GLOVES ×1.6)은 던지기, 필살 던지기, SLAM에만 붙는다. 날린 적이 다른 적이나 화면 끝에 부딪는 피해는 날린 적 배율(WORK GLOVES ×1.3, 鐵 SWING ×2, 단비 +0.15)만 받는다. 하나의 배율에 하나의 뜻.
 - **POISE**: 보스와 현상범은 맞을 때마다 POISE가 쌓이고, 가득 차면 OPENING(경직, 머리 위에 공 세 개가 돈다). 패턴만 피하지 말고 때려서 여는 구조다.
 - **한 방 상한**: 일반 적의 기본 피해는 한 번에 최대 HP의 35%까지다. 방어 효과와 GATE 7 이상, 이벤트의 피해 배율은 그다음에 곱한다. 보스는 예외다.
 
@@ -158,7 +158,7 @@ STAGE 2, 4, 5에는 중간 보스가 하나씩 있다. 셋째 칸부터 경로�
 
 - 현상범 규칙(POISE, OPENING, 돌진 JUST DODGE)을 그대로 따른다. 체력은 ELITE의 2.5배(백랑은 3배), 기술 사이는 3.5~5초. 고유 기술(표의 굵은 글씨)을 먼저 쓰고 나머지 셋을 차례로 돈다.
 - 그 웨이브의 졸개는 절반으로 줄고 표식이 없다. HUD 적 칸에는 MID BOSS와 세 겹 막대가 뜬다.
-- 쓰러뜨리면 12,000점, STAGE 물건, 엽전 8개, 밥, 야구 카드. 가끔 금두꺼비.
+- 쓰러뜨리면 처치 점수에 더해 10,000점, STAGE 물건, 엽전 8개, 밥, 야구 카드. 가끔 금두꺼비.
 
 ## 보스
 
@@ -247,7 +247,7 @@ STAGE마다 새로 깐다. 열 4개(STAGE 1) 또는 5개, 열마다 2~3칸. 첫 
 - 등급은 COMMON, RARE, EPIC. DUO 카드에는 등급 대신 DUO와 두 계열이 적힌다. INSIGHT(DOJO), ELITE, 방 규칙 보너스가 등급을 올린다.
 - 카드 두 장이 SWAP이면 한 장은 MINOR 부적(14종, 슬롯 없이 쌓인다)으로 바뀐다. 빌드가 다 찬 뒤에도 조금씩 자란다.
 - 카드 아래에 그 부적으로 열리는 DUO(DUO OPEN)나 SWAP으로 잃는 DUO(DUO LOST)가 뜬다. 받을 수 있는 DUO가 있으면 부적 보상 세 번 안에 한 번은 DUO 카드가 나온다.
-- 부적이 직접 주는 피해(火·雷·魂의 BAT, SWING, DODGE, SPECIAL과 風 SWING의 회오리, 피해가 적힌 DUO)는 적 체력 배율의 제곱근만큼 커진다. STAGE 1→6에서 ×1 · 1.16 · 1.34 · 1.52 · 1.64 · 1.84. 날린 몸으로 치는 길처럼 불, 번개, 혼 빌드도 후반을 끌고 갈 수 있게 하려는 것이다. 카드와 BUILD의 숫자는 지금 STAGE 기준이고, 재사용 시간과 %는 그대로다.
+- 부적이 직접 주는 피해(火·雷·魂의 BAT, SWING, DODGE, SPECIAL과 風 SWING의 회오리, 피해가 적힌 DUO)는 적 체력 배율의 제곱근만큼 커진다. STAGE 1→6에서 ×1 · 1.16 · 1.34 · 1.52 · 1.64 · 1.84. 날린 적으로 치는 길처럼 불, 번개, 혼 빌드도 후반을 끌고 갈 수 있게 하려는 것이다. 카드와 BUILD의 숫자는 지금 STAGE 기준이고, 재사용 시간과 %는 그대로다.
 
 ### 보물
 
@@ -281,13 +281,13 @@ STAGE마다 새로 깐다. 열 4개(STAGE 1) 또는 5개, 열마다 2~3칸. 첫 
 
 ### BONUS
 
-- **HOME RUN DERBY**: 25초 동안 그 STAGE의 졸개 40마리가 양쪽에서 번갈아 걸어온다. HOME RUN 하나에 2,000, SWEET SPOT으로 친 HOME RUN은 1,000 더. 콤보(HITS)는 세지 않으므로 80 HITS는 여기서 나오지 않는다.
+- **HOME RUN DERBY**: 25초 동안 그 STAGE의 졸개 40마리가 양쪽에서 번갈아 걸어온다. HOME RUN 하나에 2,000, SWEET SPOT으로 친 HOME RUN은 1,000 더. COMBO(HITS)는 세지 않으므로 80 HITS는 여기서 나오지 않는다.
 - **BATTING CAGE**: 25초 동안 피칭 머신이 공을 던진다. 쳐서 표적판 셋에 꽂는다. 셋을 다 넘기면 SWEEP, 한 번에 SWEEP 두 번이면 FEATS SWEEP.
 
 ## 오락실
 
-- **점수**: 처치와 타격 점수에 콤보 배율(1 + HITS ÷ 50, 최대 ×3), GATE 배율(GATE당 +10%)이 붙는다.
-- **BANK**: 5 HITS 이상 콤보는 HITS² × 4점(최대 20,000)이 HITS 아래에 쌓이고, 콤보가 끝날 때 들어온다. 먼저 맞으면 없다. 71 HITS부터는 HITS마다 400점이 더 쌓인다. 이 몫은 SCORE에만 들어가고 EXTEND는 세지 않는다. 잘 풀린 판의 점수 천장을 열되 LIFE를 늘리지는 않으려는 것이다.
+- **점수**: 처치와 타격 점수에 COMBO 배율(1 + HITS ÷ 50, 최대 ×3), GATE 배율(GATE당 +10%)이 붙는다.
+- **BANK**: 5 HITS 이상 COMBO는 HITS² × 4점(최대 20,000)이 HITS 아래에 쌓이고, COMBO가 끝날 때 들어온다. 먼저 맞으면 없다. 71 HITS부터는 HITS마다 400점이 더 쌓인다. 이 몫은 SCORE에만 들어가고 EXTEND는 세지 않는다. 잘 풀린 판의 점수 천장을 열되 LIFE를 늘리지는 않으려는 것이다.
 - **RANK**: FIGHT와 ELITE 방을 끝낼 때마다 시간(기준 시간 대비), 받은 피해, 스타일(DOUBLE 이상 동시 타격, JUST DODGE, JUST HIT, HOME RUN)에 0~2점씩 매겨 S/A/B/C. 보너스 8,000 / 4,000 / 1,500 / 0.
 - **STAGE CLEAR**: BOSS 점수 + (TIME BONUS + NO DAMAGE + HP BONUS + STAGE RANK 보너스) × STAGE 번호. STAGE RANK는 방 RANK의 평균에 보스를 안 맞고 이겼거나 빨리 이겼으면 더해 정한다.
 - **점수 보물**: GOLD TOAD 5,000. BASEBALL CARD #1~#5 장당 2,000, 한 CREDIT에 다섯 장이면 FULL SET 30,000(그다음 판부터 다시 모은다).
@@ -302,18 +302,18 @@ STAGE마다 새로 깐다. 열 4개(STAGE 1) 또는 5개, 열마다 2~3칸. 첫 
 - **MERIT(공덕)**: STAGE × 30 + 처치 ÷ 6 + BEST CREDIT ÷ 4,000, 클리어하면 +120, GATE당 +10%. 점수 몫은 HI-SCORE처럼 가장 높았던 CREDIT으로 센다. CONTINUE의 값은 SCORE와 다음 GATE이고, 이미 번 공덕은 깎지 않는다. 저장 데이터의 필드 이름은 그대로 `soul`이다.
 - **DOJO**: 8가지 영구 강화와 SCOUT, 슬러거마다 COLOR 한 줄. 실력이 먼저고 강화는 보조다. 강화는 GATE가 요구할 때 들어온다. LV 1은 바로, LV 2는 GATE 1, LV 3은 GATE 3, EXTRA LIFE는 GATE 2가 열려야 산다. 잠긴 단계는 값 자리에 `GATE 3`처럼 뜬다. GATE 0에서 DOJO를 다 사면 CONTINUE가 절반 아래로 줄었기 때문이다. 이 규칙 전에 산 단계는 그대로 남고, 그 위만 GATE를 기다린다.
 
-  | 강화         | 효과(LV당)                                     | 값(MERIT)                   | 필요한 GATE |
-  | ------------ | ---------------------------------------------- | --------------------------- | ----------- |
-  | VITALITY     | 최대 HP +6                                     | 60 / 130 / 230              | 0 / 1 / 3   |
-  | POWER        | 피해 +3%                                       | 70 / 160 / 270              | 0 / 1 / 3   |
-  | SPIRIT       | 전투마다 기력 +30                              | 60 / 140                    | 0 / 1       |
-  | REROLL       | 보상 REROLL +1                                 | 90 / 200                    | 0 / 1       |
-  | POCKET MONEY | 시작 엽전 +60                                  | 60 / 130                    | 0 / 1       |
-  | INSIGHT      | 희귀 부적 확률 +8%                             | 120 / 250                   | 0 / 1       |
-  | HERBAL TONIC | 보스 후 회복 +20%                              | 70 / 170                    | 0 / 1       |
-  | EXTRA LIFE   | 첫 CREDIT의 LIFE +1                            | 450                         | 2           |
-  | SCOUT        | 업적으로 잠긴 부적이나 보물 하나를 먼저 푼다   | 100 / 160 / 240             | 0           |
-  | COLOR        | 슬러거의 색 하나(모습만). 선택 화면에서 고른다 | 500부터 하나 살 때마다 +300 | 0           |
+  | 강화         | 효과(LV당)                                   | 값(MERIT)                   | 필요한 GATE |
+  | ------------ | -------------------------------------------- | --------------------------- | ----------- |
+  | VITALITY     | 최대 HP +6                                   | 60 / 130 / 230              | 0 / 1 / 3   |
+  | POWER        | 피해 +3%                                     | 70 / 160 / 270              | 0 / 1 / 3   |
+  | SPIRIT       | 전투마다 기력 +30                            | 60 / 140                    | 0 / 1       |
+  | REROLL       | 보상 REROLL +1                               | 90 / 200                    | 0 / 1       |
+  | POCKET MONEY | 시작 엽전 +60                                | 60 / 130                    | 0 / 1       |
+  | INSIGHT      | 희귀 부적 확률 +8%                           | 120 / 250                   | 0 / 1       |
+  | HERBAL TONIC | 보스 후 회복 +20%                            | 70 / 170                    | 0 / 1       |
+  | EXTRA LIFE   | 첫 CREDIT의 LIFE +1                          | 450                         | 2           |
+  | SCOUT        | 업적으로 잠긴 부적이나 보물 하나를 먼저 푼다 | 100 / 160 / 240             | 0           |
+  | COLOR        | 슬러거의 색 하나(모습만). SELECT에서 고른다  | 500부터 하나 살 때마다 +300 | 0           |
 
   SCOUT가 푸는 순서는 BIG FLY, WALL BALL, MATADOR, RANK S, 80 HITS, BACK AT YOU가 여는 것 중 아직 잠긴 것이다. 다음에 풀릴 것이 오른쪽 칸에 이름으로 뜬다. 실력을 증명하는 업적(MOONLIT, 600K)과 DUO는 SCOUT로 풀지 않는다. 업적은 따로 남는다.
 
@@ -333,7 +333,7 @@ STAGE마다 새로 깐다. 열 4개(STAGE 1) 또는 5개, 열마다 2~3칸. 첫 
   | 10 LAST LIFE  | 시작 LIFE -1                    |
 
 - **FEATS**: 20가지. 숫자는 `src/data/feats.js`의 n이 정하고, 화면의 조건 문구도 같은 n을 쓴다(테스트가 묶어 둔다).
-  - 부적, DUO, 보물, 이벤트를 하나씩 푸는 12개: GRAND SLAM(날린 몸 하나로 넷), BIG FLY(한 판에 HOME RUN 20번), WALL BALL(한 판에 벽에 처박기 120번), BACK AT YOU(한 판에 JUST HIT 50번), MATADOR(한 판에 JUST DODGE 25번), 80 HITS(콤보 하나를 80 HITS까지), CLUB SEIZED(두억시니를 HOME RUN으로 끝낸다), MOONLIT(CONTINUE 없이 월하까지), RANK S(STAGE 4부터 RANK S 다섯 번), BOUNTY HUNTER(한 판에 현상범 5명), FULL SET(CREDIT 하나로 야구 카드 다섯 장), 600K(CREDIT 하나로 600,000점).
+  - 부적, DUO, 보물, 이벤트를 하나씩 푸는 12개: GRAND SLAM(날린 적 하나로 넷), BIG FLY(한 판에 HOME RUN 20번), WALL BALL(한 판에 벽에 처박기 120번), BACK AT YOU(한 판에 JUST HIT 50번), MATADOR(한 판에 JUST DODGE 25번), 80 HITS(COMBO 하나를 80 HITS까지), CLUB SEIZED(두억시니를 HOME RUN으로 끝낸다), MOONLIT(CONTINUE 없이 월하까지), RANK S(STAGE 4부터 RANK S 다섯 번), BOUNTY HUNTER(한 판에 현상범 5명), FULL SET(CREDIT 하나로 야구 카드 다섯 장), 600K(CREDIT 하나로 600,000점).
   - 칭호를 주는 8개: GOLD TOAD(한 판에 금두꺼비 셋), NIGHT WATCH(STAGE 4부터 SIEGE 포장마차를 흠집 없이), SWEEP(BATTING CAGE 한 번에 SWEEP 두 번), UNTOUCHED(보스를 한 대도 안 맞고), DAWN(GATE 1 이상에서 해 뜰 때까지), GATE 5, MILLION(CREDIT 하나로 1,000,000점), ONE CREDIT(CONTINUE 없이 해 뜰 때까지).
   - 저장 데이터의 id는 예전 그대로다. 'fifty'는 80 HITS, 'score300'은 600K다.
   - 판 도중에 따면 화면 위쪽에 잠깐 뜬다(방 규칙이나 BONUS 시계가 있으면 그 아래).

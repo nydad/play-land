@@ -325,7 +325,10 @@ function nightClock(w, run) {
     : Math.max(0, w.wave) / (w.room.waves?.length || 1)
   const k = cleared ? 1 : Math.min(0.999, Math.max(done, Math.min(0.8, w.time / 90)))
   const now = cleared && !boss ? z : Math.min(z - 1, a + Math.floor((z - a) * k))
-  const m = Math.max(CLOCKS.get(w) ?? a, now)
+  // a second fight on the same spot (a SECRET room) picks up where the first one stopped
+  const s = SHOWN.get(run)
+  const held = s && s.pos === run.pos && s.stage === run.stage ? mins(s.clock) : a
+  const m = Math.max(CLOCKS.get(w) ?? a, now, held)
   CLOCKS.set(w, m)
   return hhmm(m)
 }
@@ -338,16 +341,18 @@ export function shownClock(run) {
 
 // A payout lands in one frame (BOUNTY 5,000, MID BOSS 10,000, the gold toad) and its pop may be a
 // word with no number: the HUD names the sum under the HITS block for a moment. View only: it
-// reads the score's own jump.
-const GAINS = new WeakMap() // world -> { score, n, t }
+// reads the score's own jump between two drawn frames (a gap in drawing, a hidden tab, is not one).
+const GAINS = new WeakMap() // world -> { score, at, n, t }
 const GAIN_MIN = 4000
 const GAIN_LIFE = 1.6
 function payout(w, run) {
   let s = GAINS.get(w)
-  if (!s) GAINS.set(w, (s = { score: run.score, n: 0, t: -9 }))
+  if (!s) GAINS.set(w, (s = { score: run.score, at: w.time, n: 0, t: -9 }))
   const d = run.score - s.score
+  const dt = w.time - s.at
   s.score = run.score
-  if (d >= GAIN_MIN) {
+  s.at = w.time
+  if (d >= GAIN_MIN && dt <= 0.1) {
     s.n = w.time - s.t < GAIN_LIFE ? s.n + d : d
     s.t = w.time
   }

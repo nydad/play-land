@@ -475,7 +475,7 @@ export class HowTo {
   }
   basics(b, jin) {
     const rows = [
-      [b('a') + ' × 3', 'COMBO', '마무리 타격으로 날린 적이 뒤의 적을 친다.' + (jin ? ' 태진은 4타.' : '')],
+      [b('a') + ' × 3', 'COMBO', '마무리 타격으로 날린 적이 뒤의 적을 친다.' + (jin ? ' 태진은 4연타.' : '')],
       ['HOLD ' + b('a'), 'CHARGE', '빛날 때 떼면 SWEET SPOT. 끝까지 모으면 HOME RUN.'],
       ['→ →', 'RUN', '같은 방향을 두 번 누른다. 달리며 ' + b('a') + ' 돌진, ' + b('b') + ' 멀리뛰기.'],
       [b('a') + ' ▶ DOWN', 'POUND', '쓰러진 적 옆에서 ' + b('a') + '. 바닥째 찍는다. 한 번씩만.'],
@@ -509,17 +509,17 @@ export class HowTo {
       ['↑↓+' + b('a'), 'ITEM', '들고 있으면 붙은 적이 있어도 쓴다. 폭죽은 1초 뒤 터지고, 소주는 불붙는다.'],
       [b('a') + ' ▶ PROP', 'STAGE', '화덕, 오락기, 북은 배트로 친다. 바닥의 빨간 표시는 피한다.'],
       ['ELITE', 'BOUNTY', '현상범이다. POISE를 깨거나 돌진을 JUST DODGE 하면 OPENING.'],
-      ['HITS 5+', 'BANK', '콤보가 끊기면 HITS 아래 점수가 들어온다. 먼저 맞으면 없다.'],
+      ['HITS 5+', 'BANK', 'COMBO가 끊기면 HITS 아래 점수가 들어온다. 먼저 맞으면 없다.'],
       // the deal's rules live here, not on the reward screen
       ['REWARD', 'CHARM', 'SLOT은 넷. 같은 SLOT이면 SWAP, 같은 부적이면 LV UP. MINOR는 쌓인다.'],
       ['MAP', 'MID', 'MID 칸에 처음 들어가면 MID BOSS가 나온다. 한 STAGE에 하나뿐.'],
       [
         'LAST PITCH',
         'CHARGE',
-        b('a') + '를 누르고 있다가 공이 배트에 닿을 때 뗀다. EARLY, LATE, NO SWING은 STRIKE.',
+        b('a') + '를 누르고 있다가 공이 닿을 때 뗀다. EARLY, LATE, NO SWING은 STRIKE.',
       ],
-      ['HI-SCORE', 'NAME', '↑↓로 글자, ←→로 자리를 고르고 ' + b('a') + '로 넣는다.'],
-      [b('pause'), 'PAUSE', '멈춘다. 키보드는 ESC, ENTER, P. 패드는 START.'],
+      ['HI-SCORE', 'INITIALS', '↑↓로 글자, ←→로 자리를 고르고 ' + b('a') + '로 넣는다.'],
+      [b('pause'), 'PAUSE', '멈추고 BUILD, OPTIONS를 본다. ENTER, P, 패드 START도 같다.'],
     ]
     // ten rows, page 1's pitch
     rows.forEach(([k, name, d], i) => {

@@ -114,12 +114,12 @@ STAGE마다 적이 아닌 위험이 하나씩 있다. 모두 먼저 예고하고
 
 ## 점수
 
-- 처치와 타격 점수에 콤보 배율(최대 ×3)과 GATE 배율(GATE당 +10%)이 붙는다.
-- **BANK**: 5 HITS 이상 콤보는 HITS² × 4점(최대 20,000)이 HITS 아래에 쌓이고, 콤보가 끝나면 들어온다. 먼저 맞으면 날아간다. 20,000을 넘긴 뒤에는 HITS마다 400점씩 더 쌓인다. 이 몫은 SCORE에만 들어가고 EXTEND에는 세지 않는다.
+- 처치와 타격 점수에 COMBO 배율(최대 ×3)과 GATE 배율(GATE당 +10%)이 붙는다.
+- **BANK**: 5 HITS 이상 COMBO는 HITS² × 4점(최대 20,000)이 HITS 아래에 쌓이고, COMBO가 끝나면 들어온다. 먼저 맞으면 날아간다. 20,000을 넘긴 뒤에는 HITS마다 400점씩 더 쌓인다. 이 몫은 SCORE에만 들어가고 EXTEND에는 세지 않는다.
 - **RANK**: FIGHT와 ELITE 방마다 시간, 받은 피해, 스타일(DOUBLE 이상 동시 타격, JUST DODGE, JUST HIT, HOME RUN)로 S/A/B/C를 매긴다. 보너스 8,000 / 4,000 / 1,500 / 0.
 - **STAGE CLEAR**: BOSS 점수에 TIME BONUS, NO DAMAGE, HP BONUS, STAGE RANK 보너스를 더한다. 뒤의 넷은 STAGE 번호만큼 곱한다.
 - **방 규칙 보너스**: HORDE 3,000, SIEGE 5,000(포장마차가 서 있으면), BLACKOUT 3,000, TIME ATTACK 5,000(시간 안에), LAST CAR 5,000(문이 닫히기 전에).
-- **BONUS**: HOME RUN DERBY는 25초 동안 몰려오는 적을 날린다. HOME RUN 하나에 2,000, SWEET SPOT으로 치면 1,000 더. 콤보(HITS)는 없다. BATTING CAGE는 피칭 머신이 던지는 공을 표적판 셋에 꽂는다. 셋을 다 넘기면 SWEEP.
+- **BONUS**: HOME RUN DERBY는 25초 동안 몰려오는 적을 날린다. HOME RUN 하나에 2,000, SWEET SPOT으로 치면 1,000 더. COMBO(HITS)는 없다. BATTING CAGE는 피칭 머신이 던지는 공을 표적판 셋에 꽂는다. 셋을 다 넘기면 SWEEP.
 - **LAST PITCH**: CHARGE를 다 채우고 NOW!에 맞춰 떼면 SWEET SPOT 100,000, 맞히기만 하면 HOME RUN 30,000. GATE 배율은 붙고 EXTEND에는 세지 않는다. 결과는 STAGE 6 정산에 한 줄로 남는다.
 - **EXTEND**: 100,000 / 600,000점, 이후 1,000,000점마다 LIFE +1. GATE 배율은 세지 않는다. MVP STAR가 있으면 75,000 / 450,000, 이후 750,000마다.
 

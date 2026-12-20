@@ -300,6 +300,15 @@ export class Bot {
       }
     }
     const live = w.enemies.filter((e) => !e.dead && e.st !== 'enter' && !e.hidden)
+    // A fight going nowhere: two GUMIHO dashing in and hopping off, every CHARGE cut short by a
+    // DODGE, ran one room to the 240 s cap. Five seconds without landing a thing, a player stops
+    // winding up and runs in instead.
+    if (!live.length || w !== this.dmgW || w.stats.damage !== this.dmgSeen) {
+      this.dmgW = w
+      this.dmgSeen = w.stats.damage
+      this.dmgAt = w.time
+    }
+    this.stale = w.time - this.dmgAt > 5
     if (!live.length) {
       this.plan = null
       const k = w.pickups[0] || w.props[0]
@@ -372,7 +381,7 @@ export class Bot {
     const careful = this.chance(tg, 'look', s.safe)
     // CHARGE: on an OPENING, on a foe walking in, or while a batted one gets up off the floor; a
     // boss is only wound up for on its OPENING, it hits back too often otherwise
-    if (Math.abs(dy) < 24 && !(careful && crowded)) {
+    if (Math.abs(dy) < 24 && !(careful && crowded) && !this.stale) {
       let want = 0
       // a boss on its last legs is worth a HOME RUN to finish it (CLUB SEIZED on DUEOKSINI)
       const last = boss && tg.hp < tg.max * 0.08
@@ -386,7 +395,12 @@ export class Bot {
       }
     }
     // RUN at a foe a long way off; the slide or the knee comes off the run (runStep)
-    if (adx > 110 && Math.abs(dy) < 60 && !w.cage && this.chance(tg, 'run', s.run)) {
+    if (
+      adx > (this.stale ? 60 : 110) &&
+      Math.abs(dy) < 60 &&
+      !w.cage &&
+      (this.stale || this.chance(tg, 'run', s.run))
+    ) {
       this.plan = { kind: 'run', f: 0, dir: Math.sign(dx) }
       this.runStep(w, p, out, tg, dx, dy, reach)
       return true

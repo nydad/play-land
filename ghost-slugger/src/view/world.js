@@ -714,15 +714,8 @@ function drawEnemy(w, e) {
     g.spr(key, x + Math.sin(w.time * 6) * 3, y, { ...o, sil: '#8fe8ff' })
     g.alpha(1)
   }
-  // small health bar for regulars once hurt
-  if (!e.def.boss && !e.dead && e.hp < e.max) {
-    const bw = 22
-    const bx = Math.round(x - bw / 2),
-      by = Math.round(e.y + 4)
-    g.rect(bx - 1, by - 1, bw + 2, 4, INK)
-    g.rect(bx, by, bw, 2, '#3a1020')
-    g.rect(bx, by, Math.max(1, Math.round((bw * e.hp) / e.max)), 2, e.elite ? '#ffcf3f' : '#ff4a5a')
-  }
+  // no bar on the floor: the foe you hit shows its face, name and life in the HUD's enemy slot
+  // (view/hud.js), the way the old cabinets did
   if (e.burn > 0 && !e.dead && r() < 0.5)
     g.rect(x + (r() - 0.5) * 16, y - r() * e.def.h, 2, 2, r() < 0.5 ? '#ff6a3d' : '#ffcf3f')
   const dizzy =
@@ -930,7 +923,8 @@ function drawCrack(f) {
 }
 function drawGroundHazards(w) {
   const mv = w.boss?.mv
-  if (mv?.strike && !mv.hit && !w.boss.dead) dangerLane(w, mv.strike, mv.step % 2 ? 1 : clamp(mv.t / mv.windup, 0, 1))
+  if (mv?.strike && !mv.hit && !w.boss.dead)
+    dangerLane(w, mv.strike, mv.step % 2 ? 1 : clamp(mv.t / mv.windup, 0, 1))
   for (const h of w.hazards) {
     switch (h.kind) {
       case 'lane': {
@@ -1219,9 +1213,10 @@ function drawStrikeMarks(w) {
   // Retain the facing edge over feet, including when a corner hides most of the strip.
   const mv = w.boss?.mv
   if (mv?.strike && !mv.hit && !w.boss.dead) {
-    const b = mv.strike, color = mv.step % 2 ? HOT : EDGE
+    const b = mv.strike,
+      color = mv.step % 2 ? HOT : EDGE
     const x = clamp(b.x + b.dir * b.len, w.cam.x + 3, w.cam.x + VW - 3)
-    for (const side of [-1,1]) {
+    for (const side of [-1, 1]) {
       const y = b.y + side * b.depth
       g.rect(x - (b.dir > 0 ? 8 : 0), y, 9, 1, color)
       g.rect(x, y - (side > 0 ? 4 : 0), 1, 5, color)
@@ -1964,9 +1959,11 @@ function drawBlackout(w) {
   // the actual pose and the height of a jump, including the tip of a raised bat.
   const box = meScreen(w, p)
   if (box) {
-    const x = (box.x0 + box.x1) / 2, y = (box.y0 + box.y1) / 2
+    const x = (box.x0 + box.x1) / 2,
+      y = (box.y0 + box.y1) / 2
     const upper = lightMask(78)
-    for (const cy of [y, box.y0 + 28]) d.drawImage(upper, Math.round(x - upper.width/2), Math.round(cy - upper.height/2))
+    for (const cy of [y, box.y0 + 28])
+      d.drawImage(upper, Math.round(x - upper.width / 2), Math.round(cy - upper.height / 2))
   }
   // lightning and a hit flash light the whole floor for a moment
   if (w.flash > 0.3) d.fillRect(0, 0, W, H)

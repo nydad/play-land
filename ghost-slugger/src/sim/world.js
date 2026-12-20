@@ -65,7 +65,17 @@ export class World {
       melee: 2 + (room.stage >= 3 ? 1 : 0) + (gate >= 8 ? 1 : 0),
       ranged: 1 + (room.stage >= 2 ? 1 : 0),
     }
-    this.stats = { deaths: 0, kills: 0, hurt: 0, perfect: 0, reflect: 0, homer: 0, strike: 0, damage: 0, noHit: true }
+    this.stats = {
+      deaths: 0,
+      kills: 0,
+      hurt: 0,
+      perfect: 0,
+      reflect: 0,
+      homer: 0,
+      strike: 0,
+      damage: 0,
+      noHit: true,
+    }
     this.phase = 'intro'
     this.phaseT = 0
     this.result = null
@@ -448,7 +458,7 @@ export class World {
       // Stagger reinforcements instead of deleting enemies or stacking a whole
       // second wave on a wall. Horde, scrolling cars and batting games keep their clocks.
       const limit = this.stage >= 3 && !this.strip && !this.room.timer && this.mod !== 'horde' ? 6 : Infinity
-      let places = limit - this.enemies.filter(e => !e.dead && !e.ally).length
+      let places = limit - this.enemies.filter((e) => !e.dead && !e.ally).length
       if (places > 0) for (const q of this.queue) q.delay -= dt
       const ready = this.queue.filter((q) => q.delay <= 0)
       for (const q of ready) {

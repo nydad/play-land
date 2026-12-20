@@ -438,8 +438,12 @@ export function cardInfo(card, run) {
       rarity: { en: '', color: r.boss ? C.red : RARITY[3].color },
       en: r.en,
       kr: r.name,
-      desc: card.id === 'cork' && run?.boons?.timing ? '반 차지로 HOME RUN · 타이밍 무효 · SWEET SPOT 없음' :
-        card.id === 'mitt' && run?.relics.includes('cork') ? 'CHARGE 속도 +25% · 코르크 배트로 판정 효과 없음' : r.desc,
+      desc:
+        card.id === 'cork' && run?.boons?.timing
+          ? '반 차지로 HOME RUN · 타이밍 무효 · SWEET SPOT 없음'
+          : card.id === 'mitt' && run?.relics.includes('cork')
+            ? 'CHARGE 속도 +25% · 코르크 배트로 판정 효과 없음'
+            : r.desc,
       foot: r.boss ? 'RULE CHANGE' : 'PASSIVE',
       footColor: r.boss ? C.red : C.gold,
       icon: r.icon,

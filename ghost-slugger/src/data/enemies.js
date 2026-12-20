@@ -140,7 +140,7 @@ export const ENEMIES = {
   },
   // ---- bosses of stages 1, 3, 5 ----
   // STAGE-scaled charm procs shortened late fights. Keep the first five boss buffs,
-  // but leave room for builds without damage procs against Heukbeom (docs/SOLO-QA.md).
+  // but leave room for builds without damage procs against Heukbeom (docs/dev/SOLO-QA.md).
   jangseung: {
     name: '천하대장군',
     en: 'JANGSEUNG',

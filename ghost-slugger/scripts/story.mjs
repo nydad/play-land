@@ -202,6 +202,111 @@ function cleanInk(d, W, H, { box: [x0, y0, x1, y1], ink, edge, pad = 1, from }) 
     }
 }
 
+// The home-run ball (story2, the last panel: both homer stills) came from the image tool with its
+// seams as red scribbles that read as writing. Inside the ball the red and the dark are wiped and
+// filled in from the leather around them, then two seams are drawn as a ball has them: two arcs
+// bowed toward each other across the face, each with a dark thread and red V stitches, shaded with
+// the leather under them. c: centre, r: radius (sheet pixels), axis: the seams' axis in degrees.
+const BALL = { story2: { c: [1559, 594.5], r: 21.5, axis: 100 } }
+function reseam(d, W, { c: [cx, cy], r, axis }) {
+  const idx = (x, y) => (y * W + x) * 3
+  const x0 = Math.floor(cx - r),
+    y0 = Math.floor(cy - r),
+    n = Math.ceil(2 * r) + 1
+  const inBall = (x, y) => (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= (r - 1) ** 2
+  const mask = new Uint8Array(n * n)
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const x = x0 + i,
+        y = y0 + j
+      if (!inBall(x, y)) continue
+      const k = idx(x, y)
+      if (d[k] - Math.max(d[k + 1], d[k + 2]) > 40 || lum(d, k) < 150) mask[j * n + i] = 1
+    }
+  // one pixel more round each scribble, for its soft edge
+  const grown = Uint8Array.from(mask)
+  for (let j = 1; j < n - 1; j++)
+    for (let i = 1; i < n - 1; i++)
+      if (
+        !mask[j * n + i] &&
+        inBall(x0 + i, y0 + j) &&
+        (mask[j * n + i - 1] || mask[j * n + i + 1] || mask[(j - 1) * n + i] || mask[(j + 1) * n + i])
+      )
+        grown[j * n + i] = 1
+  // fill: start from the mean leather, then relax each wiped pixel toward its neighbours
+  const mean = [0, 0, 0]
+  let m = 0
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++)
+      if (inBall(x0 + i, y0 + j) && !grown[j * n + i]) {
+        const k = idx(x0 + i, y0 + j)
+        for (let q = 0; q < 3; q++) mean[q] += d[k + q]
+        m++
+      }
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++)
+      if (grown[j * n + i]) for (let q = 0; q < 3; q++) d[idx(x0 + i, y0 + j) + q] = Math.round(mean[q] / m)
+  for (let it = 0; it < 80; it++)
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        if (!grown[j * n + i]) continue
+        const k = idx(x0 + i, y0 + j)
+        for (let q = 0; q < 3; q++)
+          d[k + q] = Math.round(
+            (d[idx(x0 + i - 1, y0 + j) + q] +
+              d[idx(x0 + i + 1, y0 + j) + q] +
+              d[idx(x0 + i, y0 + j - 1) + q] +
+              d[idx(x0 + i, y0 + j + 1) + q]) /
+              4
+          )
+      }
+  // the seams: arcs of circles 1.5 r out along the axis, radius 1.08 r, stitched every 3.4 px
+  const ux = Math.cos((axis * Math.PI) / 180),
+    uy = Math.sin((axis * Math.PI) / 180)
+  const ink = []
+  for (const sgn of [-1, 1]) {
+    const ox = cx + sgn * 1.5 * r * ux,
+      oy = cy + sgn * 1.5 * r * uy,
+      rr = 1.08 * r
+    for (let a = 0; a < Math.PI * 2; a += 0.004) {
+      const px = ox + Math.cos(a) * rr,
+        py = oy + Math.sin(a) * rr
+      if ((px - cx) ** 2 + (py - cy) ** 2 > (r - 2.2) ** 2) continue
+      ink.push([px, py, 0, a, ox, oy])
+    }
+    for (let a = 0; a < Math.PI * 2; a += 3.4 / rr) {
+      const px = ox + Math.cos(a) * rr,
+        py = oy + Math.sin(a) * rr
+      if ((px - cx) ** 2 + (py - cy) ** 2 > (r - 3.2) ** 2) continue
+      // a V: two short strokes from the thread, opening toward the ball's middle
+      const nx = Math.cos(a),
+        ny = Math.sin(a),
+        tx = -ny,
+        ty = nx
+      for (const side of [-1, 1])
+        for (let t = 0.6; t <= 2.4; t += 0.2) {
+          const s2 = -t * 0.8
+          ink.push([px + nx * s2 + tx * side * t * 0.55, py + ny * s2 + ty * side * t * 0.55, 1])
+        }
+    }
+  }
+  const THREAD = [120, 24, 34],
+    STITCH = [226, 52, 64]
+  const done = new Set()
+  for (const [px, py, kind] of ink) {
+    const x = Math.round(px - 0.5),
+      y = Math.round(py - 0.5)
+    const key = x + ',' + y + ',' + kind
+    if (done.has(key) || !inBall(x, y)) continue
+    done.add(key)
+    const k = idx(x, y)
+    const shade = Math.min(1.1, lum(d, k) / 215)
+    const col = kind ? STITCH : THREAD
+    const a = kind ? 0.9 : 0.75
+    for (let q = 0; q < 3; q++) d[k + q] = Math.round(d[k + q] * (1 - a) + Math.min(255, col[q] * shade) * a)
+  }
+}
+
 const sheets = {}
 async function sheet(name) {
   if (sheets[name]) return sheets[name]
@@ -210,6 +315,7 @@ async function sheet(name) {
     .raw()
     .toBuffer({ resolveWithObject: true })
   for (const c of CLEAN[name] || []) cleanInk(data, info.width, info.height, c)
+  if (BALL[name]) reseam(data, info.width, BALL[name])
   return (sheets[name] = { data, w: info.width, h: info.height })
 }
 

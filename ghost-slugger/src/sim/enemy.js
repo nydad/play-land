@@ -480,7 +480,7 @@ function closeY(w, e, p, destination, reach) {
 }
 function waitY(w, e, p, passing = false) {
   const span = 20 + 6 * Math.sin(e.t * 2.7 + e.seed * 6) + Math.abs(e.yOff) * 0.43
-  const y = arc(w, e, p, span, passing)
+  const y = arc(w, e, p, passing ? Math.max(span, 28) : span, passing)
   // At the top and bottom of the floor, don't wait in the striking lane.
   // Keep a second depth for the walkers on the clipped side.
   if (Math.abs(y - p.y) < 12 && !passing) {
@@ -488,6 +488,68 @@ function waitY(w, e, p, passing = false) {
     return clamp(p.y + sign * (39 + 7 * e.seed), w.floor[0] + 2, w.floor[1] - 2)
   }
   return y
+}
+// Firing slots. Every shooter used to pick the same mark (half a screen out on her line), so a
+// pair of casters or fans stacked into one sprite. Shooters on one side now take marks a
+// body-and-a-half apart, nearest to her on the nearest mark so none walks through another:
+// a lone one keeps the far mark, a second stands one nearer, a third further out when the screen
+// has room. One with no mark left shares the outermost on the other depth lane and steps in only
+// while its partner there is out of her lane.
+const SLOT_GAP = 40
+function fireSlot(w, e, p, s, want) {
+  const m = Math.min(40, (e.def.w || 12) * (e.scale || 1) * 2.2 + 4)
+  const lo = Math.max(w.cam.x + m, w.left + 14),
+    hi = Math.min(w.cam.x + VW - m, w.right - 14)
+  const key = (o) => Math.abs(o.x - p.x) + o.seed * 4
+  const mates = []
+  let rank = 0
+  for (const o of w.enemies)
+    if (o !== e && !o.dead && !o.ally && o.st !== 'enter' && (o.def.ai === 'caster' || o.def.ai === 'fan'))
+      if (side(o, p) === s) {
+        mates.push(o)
+        if (key(o) < key(e)) rank++
+      }
+  const room = (dir) => (dir > 0 ? hi - p.x : p.x - lo)
+  // squeezed against a wall or the screen edge: the far side has the room
+  const dir = room(s) < want - SLOT_GAP - 6 && room(-s) > room(s) ? -s : s
+  const far = Math.min(want, room(dir))
+  const marks = mates.length ? [far - SLOT_GAP, far] : [far]
+  if (mates.length >= 2 && room(dir) >= want + SLOT_GAP) marks.push(want + SLOT_GAP)
+  let blocked = false
+  let d = marks[rank]
+  if (d == null) {
+    // the outermost mark, so the order out from her never flips and no two swap places forever
+    mates.sort((a, b) => key(a) - key(b))
+    const partner = mates[marks.length - 1]
+    d = marks[marks.length - 1]
+    if (partner.depthSign) e.depthSign = -partner.depthSign
+    blocked = partner.cd <= 0 || partner.st === 'tell' || partner.st === 'act'
+  }
+  return { x: clamp(p.x + dir * d, lo, hi), blocked }
+}
+// A shooter on its way to its mark does not plant for its wind-up and recovery on top of another.
+function shooterBeside(w, e) {
+  for (const o of w.enemies)
+    if (o !== e && !o.dead && !o.ally && (o.def.ai === 'caster' || o.def.ai === 'fan'))
+      if (Math.abs(o.x - e.x) < 20 && Math.abs(o.y - e.y) < 24) return true
+  return false
+}
+// On the way to its mark, a shooter walks round another one planted for a shot in its path
+// instead of through it.
+function passBy(w, e, tx, ty) {
+  if (Math.abs(tx - e.x) < 20) return ty
+  const a = Math.min(e.x, tx) - 10,
+    b = Math.max(e.x, tx) + 10
+  for (const o of w.enemies) {
+    if (o === e || o.dead || o.ally || !(o.def.ai === 'caster' || o.def.ai === 'fan')) continue
+    if (o.st !== 'tell' && o.st !== 'act' && o.st !== 'rec') continue
+    if (o.x < a || o.x > b || Math.abs(o.y - ty) >= 28) continue
+    const [lo, hi] = w.floor
+    let dir = Math.sign(e.y - o.y) || (e.seed < 0.5 ? -1 : 1)
+    if ((dir < 0 ? o.y - lo : hi - o.y) < 32) dir = -dir
+    return clamp(o.y + dir * 30, lo + 2, hi - 2)
+  }
+  return ty
 }
 function seek(w, e, tx, ty, mul = 1) {
   // stay where the player can see you: the whole body, not just the feet
@@ -602,8 +664,8 @@ function brain(w, e, dt) {
     const sh = e.def.shot
     // shooters keep their distance inside half a screen, so they stay in shot
     const want = Math.min(VW / 2 - 24, (sh.near + sh.far) / 2 + e.hoverOff)
-    let tx = p.x + s * want
-    if (tx < w.left + 16 || tx > w.right - 16) tx = p.x - s * want
+    const slot = fireSlot(w, e, p, s, want)
+    const tx = slot.x
     if (dx < 50 && e.blinkCd === undefined) e.blinkCd = 0
     e.blinkCd = Math.max(0, (e.blinkCd ?? 2) - dt)
     if (dx < 46 && e.blinkCd <= 0 && !playerDown) {
@@ -614,17 +676,15 @@ function brain(w, e, dt) {
       w.addFx({ type: 'puff', x: e.x, y: e.y, z: 30, life: 0.3, color: ai === 'fan' ? '#ff8ad0' : '#7dffb0' })
       return
     }
-    seek(
-      w,
-      e,
-      clamp(tx, w.left + 14, w.right - 14),
-      e.cd > 0 || (!e.token && w.tokens.ranged >= w.cap.ranged) ? waitY(w, e, p) : p.y,
-      dx < sh.near * 0.7 ? 1.2 : 0.85
-    )
+    // Step into her lane only to shoot, and only when the slot partner on the same mark is not
+    // already standing there; then back out to the wait lane.
+    const stepIn = e.cd <= 0 && (e.token || w.tokens.ranged < w.cap.ranged) && !slot.blocked
+    seek(w, e, tx, passBy(w, e, tx, stepIn ? p.y : waitY(w, e, p)), dx < sh.near * 0.7 ? 1.2 : 0.85)
     face(e, p)
     if (
       e.cd <= 0 &&
       aligned(e, p, ai === 'fan' ? 14 : 7) &&
+      (Math.abs(e.x - tx) < 14 || !shooterBeside(w, e)) &&
       dx > 60 &&
       dx < sh.far + 50 &&
       !playerDown &&
@@ -751,7 +811,11 @@ function brain(w, e, dt) {
   const hs = hoverSide(w, e, p)
   let tx = p.x + hs * want
   if (tx < w.left + 8 || tx > w.right - 8) tx = p.x - hs * want
-  seek(w, e, clamp(tx, w.left + 8, w.right - 8), waitY(w, e, p, (tx - p.x) * s < 0), 0.72)
+  const passing = (tx - p.x) * s < 0
+  const ty = waitY(w, e, p, passing)
+  // changing sides: step off her line before walking past her, not through her
+  if (passing && Math.abs(e.x - p.x) < 34 && Math.abs(e.y - p.y) < 20 && Math.abs(ty - p.y) >= 20) tx = e.x
+  seek(w, e, clamp(tx, w.left + 8, w.right - 8), ty, 0.72)
   face(e, p)
   if (w.rng.chance(dt * 0.4)) {
     e.yOff = w.rng.range(-20, 20)

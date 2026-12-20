@@ -1,4 +1,4 @@
-// In-fight HUD: arcade top bar, combo counter, boss bar, banners.
+// In-fight HUD: arcade top bar (player block), the enemy slot under it, combo counter, banners.
 import * as g from '../core/gfx.js'
 import { W, H, pad, clamp, commas } from '../core/util.js'
 import { CHARACTERS } from '../data/characters.js'
@@ -58,6 +58,208 @@ export function lifeIcon(char, x, y) {
   })
 }
 
+// ---------- arcade meters ----------
+// The bars the old cabinets drew: a hard ink outline, a 1px bevel, the fill shaded light on top
+// and dark below. The chunk a hit takes stays white for a beat, then drains, so a big hit reads as
+// big. A long bar is cut into layers: the next layer's colour waits under the fill and ×N counts
+// what is left (a boss's layers end where it goes into RAGE).
+const HP_W = 150 // the player's bar
+const TROUGH = '#2a0a14'
+const LAYER_C = { 1: [GOLD], 2: [GOLD, RED], 3: [GOLD, '#ff8a3d', RED] }
+const SHADE = {
+  [GOLD]: ['#fff3a0', '#c8871a'],
+  '#ff8a3d': ['#ffc08a', '#b85418'],
+  [RED]: ['#ff9aa4', '#a81830'],
+}
+const LAG_HOLD = 0.4
+// a chunky portrait frame: an ink rim round a cream line, s pixels square on the outside
+function frame(x, y, s) {
+  g.rect(x, y, s, s, INK)
+  g.box(x + 1, y + 1, s - 2, s - 2, CREAM)
+}
+// the trailing value behind a bar: where the last hit left it for LAG_HOLD seconds, then
+// draining to the live value. Kept on the thing the bar measures (view state only).
+function lagOf(o, hp, max, now, rate = 0.012) {
+  if (o.hpLag == null || hp >= o.hpLag) {
+    o.hpLag = o.hpLagHp = hp
+    return hp
+  }
+  // every new hit restarts the hold
+  if (o.hpLagHp !== hp) {
+    o.hpLagHp = hp
+    o.hpLagT = now
+  }
+  if (now - (o.hpLagT ?? now) > LAG_HOLD) o.hpLag = Math.max(hp, o.hpLag - max * rate)
+  return o.hpLag
+}
+// x, y: the outline's corner; len x h: the fill. cuts: where each layer starts, as fractions of
+// max from the top (one layer: [1, 0]).
+function meter(x, y, len, h, hp, lag, max, now, o = {}) {
+  const cuts = o.cuts || [1, 0]
+  const n = cuts.length - 1
+  const cols = LAYER_C[n] || LAYER_C[3]
+  let li = 0
+  while (li < n - 1 && hp <= cuts[li + 1] * max) li++
+  const lo = cuts[li + 1] * max,
+    hi = cuts[li] * max
+  const fw = hp > 0 ? Math.max(1, Math.round(len * clamp((hp - lo) / (hi - lo), 0, 1))) : 0
+  // a layer just broken leaves its whole width as the white chunk
+  const lw = lag > hi ? len : Math.round(len * clamp((lag - lo) / (hi - lo), 0, 1))
+  const lowBlink = o.low && Math.floor(now * 6) % 2
+  g.rect(x, y, len + 4, h + 4, lowBlink ? RED : INK)
+  g.rect(x + 1, y + 1, len + 2, 1, '#6a5a9a')
+  g.rect(x + 1, y + 1, 1, h + 2, '#6a5a9a')
+  g.rect(x + 1, y + h + 2, len + 2, 1, '#1a1430')
+  g.rect(x + len + 2, y + 1, 1, h + 2, '#1a1430')
+  const fx = x + 2,
+    fy = y + 2
+  // the next layer waits under this one
+  const under = li < n - 1 ? cols[li + 1] : TROUGH
+  g.rect(fx, fy, len, h, under)
+  if (under !== TROUGH) g.rect(fx, fy + h - 1, len, 1, SHADE[under][1])
+  if (lw > fw) {
+    const fresh = now - (o.lagT ?? -9) < 0.12
+    g.rect(fx + fw, fy, lw - fw, h, fresh && Math.floor(now * 30) % 2 ? RED : '#fff6e0')
+  }
+  let c = cols[li]
+  if (o.low) c = Math.floor(now * 6) % 2 ? '#ff8a3d' : RED
+  if (fw) {
+    g.rect(fx, fy, fw, h, c)
+    g.rect(fx, fy, fw, 1, SHADE[c][0])
+    if (h > 2) g.rect(fx, fy + h - 1, fw, 1, SHADE[c][1])
+  }
+  // the last layer shows no count
+  if (n - li > 1) g.text('×' + (n - li), x + len + 7, y - 2, { f: 's', c: cols[li], ol: INK })
+}
+
+// ---------- the enemy slot ----------
+// Under the player block: the face, NAME and bar of whoever you are fighting. A boss or a
+// bounty holds it for the whole fight; otherwise it is the last foe you hit, for a moment.
+// Worked out from w alone, so the HUD and the floating words read the same slot in one frame.
+const SLOT_Y = 31
+const SLOT_H = 28
+const KIT_Y = SLOT_Y + SLOT_H + 3 // the held item and the cards, under the slot
+function slotOf(w) {
+  const boss = w.boss
+  if (boss && (!boss.dead || boss.t < 1.5) && w.phase !== 'intro') {
+    const fuse = boss.rule === 'fuse'
+    // the layers end where it goes into RAGE (sim/boss.js phases)
+    const cuts =
+      boss.def.ai === 'heukbeom' ? [1, fuse ? 0.75 : 0.62, fuse ? 0.4 : 0.3, 0] : [1, fuse ? 0.7 : 0.5, 0]
+    return { e: boss, big: true, name: boss.def.en, sub: boss.def.title, subC: '#c8c0e0', cuts, rate: 0.005 }
+  }
+  // an ELITE room's bounty, while it stands
+  const foe = w.foe
+  if (foe && !foe.dead && foe.st !== 'enter')
+    return {
+      e: foe,
+      big: true,
+      name: foe.bounty.en,
+      sub: 'BOUNTY  ' + foe.bounty.kr,
+      subC: GOLD,
+      cuts: [1, 0.5, 0],
+      rate: 0.007,
+    }
+  const tg = w.target
+  // only while there is a fight on: a name left over from the last wave means nothing on GO or the walk-off
+  if (
+    w.phase !== 'fight' ||
+    w.trans ||
+    !tg ||
+    w.time - w.targetT >= 2.2 ||
+    (tg.dead && w.time - w.targetT >= 0.5)
+  )
+    return null
+  const name = (tg.affix?.size ? [...tg.affix].map((a) => AFFIXES[a].name).join(' ') + ' ' : '') + tg.def.en
+  return {
+    e: tg,
+    name,
+    sub: tg.elite ? 'ELITE' : '',
+    subC: RED,
+    nameC: tg.elite || tg.affix?.size ? RED : CREAM,
+    cuts: tg.elite ? [1, 0.5, 0] : [1, 0],
+    rate: 0.012,
+  }
+}
+// the bar is long for a boss or a bounty, shorter when the room's own lines take the middle
+const slotLen = (w, sl) => (!sl.big ? 110 : w.mod || w.room.timer ? 130 : 230)
+// the panel reaches past the bar when a long name (two affixes and ELITE) needs it
+const slotRight = (w, sl) =>
+  Math.max(
+    31 + slotLen(w, sl) + 4 + (sl.cuts.length > 2 ? 16 : 3),
+    36 + g.measure(sl.name, 'm') + (sl.sub ? 6 + g.measure(sl.sub, 's') : 0)
+  )
+function drawSlot(w, sl) {
+  const e = sl.e
+  const len = slotLen(w, sl)
+  // no panel behind it: outlined words and an ink-rimmed bar over the scene, as the cabinets drew
+  // them, so a tall boss at the back of the floor is hidden only where the slot draws
+  frame(1, SLOT_Y, 28)
+  g.rect(3, SLOT_Y + 2, 24, 24, '#1a1430')
+  if (e.def.face) g.image(e.def.face + '_map', 3, SLOT_Y + 2)
+  else headShot(e, 3, SLOT_Y + 2, 24)
+  // a fresh hit flashes the face, the way the old cabinets did
+  if (w.time - (e === w.target ? w.targetT : -9) < 0.05) {
+    g.alpha(0.35)
+    g.rect(3, SLOT_Y + 2, 24, 24, '#ffffff')
+    g.alpha(1)
+  }
+  g.text(sl.name, 33, SLOT_Y - 1, { f: 'm', c: sl.nameC || RED, ol: INK })
+  if (sl.sub) g.text(sl.sub, 33 + g.measure(sl.name, 'm') + 6, SLOT_Y + 1, { f: 's', c: sl.subC, ol: INK })
+  const hp = Math.max(0, e.hp)
+  const lag = lagOf(e, hp, e.max, w.time, sl.rate)
+  meter(31, SLOT_Y + 13, len, 4, hp, lag, e.max, w.time, { cuts: sl.cuts, lagT: e.hpLagT })
+  // poise: a thin gold line under the bar (a bounty's is gone once it is open)
+  if (e.poiseMax && !e.open) {
+    const pw = Math.round((len * Math.min(e.poise, e.poiseMax)) / e.poiseMax)
+    if (pw) g.rect(32, SLOT_Y + 21, pw + 2, 3, INK)
+    g.rect(33, SLOT_Y + 22, pw, 1, GOLD)
+  }
+}
+// A grunt's face for the slot: its idle frame cut round the head at 1:1, found once per frame
+// key from the sheet (the topmost rows of solid pixels), in its colour variant.
+const heads = {}
+function headOf(key) {
+  if (key in heads) return heads[key]
+  const f = g.frameOf(key),
+    im = g.img.sprites
+  if (!f || !im) return null
+  const [sx, sy, fw, fh] = f
+  const rows = Math.min(fh, 48)
+  const c = document.createElement('canvas')
+  c.width = fw
+  c.height = rows
+  const x = c.getContext('2d')
+  x.drawImage(im, sx, sy, fw, rows, 0, 0, fw, rows)
+  const d = x.getImageData(0, 0, fw, rows).data
+  // the head: the first solid row, and the middle of the solid pixels in the 14 rows under it
+  let top = -1,
+    sum = 0,
+    cnt = 0
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < fw; i++)
+      if (d[(j * fw + i) * 4 + 3] > 128) {
+        if (top < 0) top = j
+        if (j < top + 14) ((sum += i), cnt++)
+      }
+  return (heads[key] = top < 0 ? null : { cx: sum / cnt, top })
+}
+function headShot(e, x, y, s) {
+  const key = e.def.sprite[0]
+  const h = headOf(key)
+  const f = g.frameOf(key)
+  if (!h || !f) return
+  const ctx = g.ctx
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(x, y, s, s)
+  ctx.clip()
+  // pivot so the head's middle is the window's middle; the crown (a hat, a hood, hair) is cut a
+  // few rows off the top so the face, not the hat, fills the window
+  g.sprHue(key, x + s / 2 + f[4] - Math.round(h.cx), y - 6 + f[5] - h.top, e.def.hue || 0, {})
+  ctx.restore()
+}
+
 export function drawHud(w, run, o = {}) {
   const p = w.player
   const b = w.b
@@ -66,56 +268,44 @@ export function drawHud(w, run, o = {}) {
   g.rect(0, 0, W, 30, INK)
   g.alpha(1)
   g.rect(0, 30, W, 1, '#2a1c48')
+  // ---- the player block, as the old cabinets laid it out: face, NAME and SCORE, a long thin
+  // life bar, the LIFE stock as =N by the face ----
   const ch = CHARACTERS[run.char]
+  frame(1, 0, 30)
   g.imageHue(ch.face + '_hud', 3, 2, paletteOf(run.char, run.color))
-  g.box(2, 1, 28, 28, CREAM)
-  g.text(ch.en, 34, 2, { f: 's', c: GOLD })
-  // life bar: red segments with a white lag bar
+  g.text(ch.en, 34, 0, { f: 'm', c: GOLD })
+  g.text(pad(run.score, 8), 33 + HP_W + 4, 0, { f: 'm', c: CREAM, align: 'right' })
   const maxHp = b.maxHp
-  const bw = 110
-  const lag = (p.hpLag =
-    p.hpLag == null ? p.hp : p.hpLag > p.hp ? Math.max(p.hp, p.hpLag - maxHp * 0.01) : p.hp)
-  g.rect(33, 11, bw + 2, 7, INK)
-  g.rect(34, 12, bw, 5, '#3a1020')
-  g.rect(34, 12, Math.round((bw * lag) / maxHp), 5, '#ffe0e0')
-  const low = p.hp / maxHp < 0.3
-  g.rect(
-    34,
-    12,
-    p.hp > 0 ? Math.max(1, Math.round((bw * Math.max(0, p.hp)) / maxHp)) : 0,
-    5,
-    low && Math.floor(w.time * 6) % 2 ? '#ff8a3d' : RED
-  )
-  g.rect(34, 12, p.hp > 0 ? Math.max(1, Math.round((bw * Math.max(0, p.hp)) / maxHp)) : 0, 1, '#ff9aa4')
-  for (let i = 1; i < 10; i++) g.rect(34 + Math.round((bw * i) / 10), 12, 1, 5, 'rgba(5,4,14,0.5)')
-  g.text(String(Math.ceil(Math.max(0, p.hp))), 34 + bw + 4, 9, { f: 's', c: low ? RED : CREAM })
+  const hp = Math.max(0, p.hp)
+  const low = hp / maxHp < 0.3
+  meter(33, 11, HP_W, 4, hp, lagOf(p, hp, maxHp, w.time), maxHp, w.time, { low, lagT: p.hpLagT })
+  g.text(String(Math.ceil(hp)), 33 + HP_W + 7, 9, { f: 's', c: low ? RED : CREAM })
+  g.text('=' + run.lives, 34, 18, { f: 'm', c: CREAM })
   // spirit: three stocks
   const sp = p.sp
   for (let i = 0; i < 3; i++) {
-    const x = 34 + i * 25
+    const x = 52 + i * 25
     const fill = clamp(sp - i * 100, 0, 100) / 100
-    g.rect(x, 20, 23, 5, INK)
-    g.rect(x + 1, 21, 21, 3, '#10303a')
+    g.rect(x, 21, 23, 6, INK)
+    g.rect(x + 1, 22, 21, 4, '#10303a')
     g.rect(
       x + 1,
-      21,
+      22,
       Math.round(21 * fill),
-      3,
+      4,
       fill >= 1 ? (Math.floor(w.time * 8) % 2 ? CYAN : '#c8ffff') : '#2a8a9a'
     )
+    if (fill > 0) g.rect(x + 1, 22, Math.round(21 * fill), 1, '#c8ffff')
   }
   // dodges
   for (let i = 0; i < b.dodges; i++) {
     const on = i < p.dodges
-    g.rect(112 + i * 7, 20, 5, 5, on ? '#7dff9a' : '#1c3a2a')
+    g.rect(129 + i * 7, 21, 6, 6, INK)
+    g.rect(130 + i * 7, 22, 4, 4, on ? '#7dff9a' : '#1c3a2a')
   }
-  // lives: a 9px head, the size of the 엽전 by the coin count; both icons are centred on the
-  // digits beside them (font s digits sit on rows 20-26)
-  lifeIcon(run.char, 150, 23)
-  g.text('×' + run.lives, 158, 18, { f: 's', c: CREAM })
   // charms: four slots, each a small talisman (font m: the 7px hanja of font s don't read);
   // an empty slot shows a dim dot
-  let cx = 176
+  let cx = 214
   for (const slot of Object.keys(SLOTS)) {
     const c = run.charms.find((c) => charmById[c.id].slot === slot)
     if (c)
@@ -135,38 +325,30 @@ export function drawHud(w, run, o = {}) {
     cx += 13
   }
   if (run.duos.length) g.text('+' + run.duos.length, cx + 1, 5, { f: 's', c: GOLD })
-  coin(182, 23, 9)
-  g.text(String(run.coins), 192, 18, { f: 's', c: GOLD })
-  // score
-  g.text('SCORE', 262, 2, { f: 's', c: RED })
-  g.text(pad(run.score, 8), 262, 10, { f: 'l', c: CREAM })
-  // a live boss takes the HI slot: name up top, its bar under the score (the floor stays clear)
-  const boss = w.boss
-  const bossOn = boss && (!boss.dead || boss.t < 1.5) && w.phase !== 'intro'
-  // an ELITE room's bounty gets the same bar while it stands
-  const foe = !bossOn && w.foe && !w.foe.dead && w.foe.st !== 'enter' ? w.foe : null
-  if (!bossOn && !foe) {
-    g.text('HI', 346, 2, { f: 's', c: GOLD })
-    g.text(pad(Math.max(o.hi || 0, run.score), 8), 346, 10, { f: 'm', c: '#c8c0e0' })
-  }
+  coin(219, 23, 9)
+  g.text(String(run.coins), 229, 18, { f: 's', c: GOLD })
+  // the high score: the boss and the bounty now sit in the enemy slot, so it always shows
+  g.text('HI', 300, 2, { f: 's', c: GOLD })
+  g.text(pad(Math.max(o.hi || 0, run.score), 8), 300, 10, { f: 'm', c: '#c8c0e0' })
   // stage / clock
   g.text('STAGE ' + (run.stage + 1), W - 4, 2, { f: 's', c: CYAN, align: 'right' })
-  const clock = run.clock()
-  g.text(clock, W - 4, 12, { f: 'l', c: CREAM, align: 'right' })
-  // the target and boss bars under the score stop short of the clock (font l digits reach row 26)
-  const barEnd = W - 8 - g.measure(clock, 'l')
-  // ---- what you are holding: under the portrait, with its uses ----
+  g.text(run.clock(), W - 4, 12, { f: 'l', c: CREAM, align: 'right' })
+  // ---- the enemy slot ----
+  const sl = slotOf(w)
+  if (sl) drawSlot(w, sl)
+  // ---- what you are holding, and the baseball cards: under the enemy slot, which keeps its
+  // place whether or not anyone is in it, so these never jump ----
   const held = p.held
   if (held) {
     g.alpha(0.72)
-    g.rect(2, 32, 34, 15, INK)
+    g.rect(2, KIT_Y, 34, 15, INK)
     g.alpha(1)
-    itemIcon(held.kind, 11, 45, { t: w.time })
-    g.text('×' + held.uses, 20, 36, { f: 's', c: CREAM })
+    itemIcon(held.kind, 11, KIT_Y + 13, { t: w.time })
+    g.text('×' + held.uses, 20, KIT_Y + 4, { f: 's', c: CREAM })
   }
   // ---- the baseball cards this credit holds: five slots, a FULL SET pays ----
   if (run.cards.some(Boolean)) {
-    const cy = held ? 50 : 34
+    const cy = held ? KIT_Y + 18 : KIT_Y
     // named, with the count, so a first look knows what the five slots are
     const label = 'CARDS ' + run.cards.filter(Boolean).length + '/5'
     g.alpha(0.72)
@@ -230,65 +412,6 @@ export function drawHud(w, run, o = {}) {
   const strip = bn && !BIG_BANNERS.has(bn.text)
   drawGim(gimPlate(w, o.paused))
   drawToast(toastPlate(w, run, o.paused))
-  // ---- target: the last foe you hit, name and life under the score ----
-  const tg = w.target
-  // only while there is a fight on: a name left over from the last wave means nothing on GO or the walk-off
-  const live = w.phase === 'fight' && !w.trans
-  if (live && !bossOn && !foe && tg && w.time - w.targetT < 2.2 && (!tg.dead || w.time - w.targetT < 0.5)) {
-    const name =
-      (tg.affix?.size
-        ? [...tg.affix].map((a) => AFFIXES[a].name).join(' ') + ' '
-        : tg.elite
-          ? 'ELITE '
-          : '') + tg.def.en
-    g.text(name, 222, 22, { f: 's', c: tg.elite ? RED : GOLD })
-    const bx = 222 + g.measure(name, 's') + 5,
-      by = 24,
-      bw2 = barEnd - bx
-    const hp = Math.max(0, tg.hp)
-    g.rect(bx - 1, by - 1, bw2 + 2, 5, INK)
-    g.rect(bx, by, bw2, 3, '#2a0a14')
-    g.rect(bx, by, hp > 0 ? Math.max(1, Math.round((bw2 * hp) / tg.max)) : 0, 3, '#e8c050')
-  }
-  // ---- boss bar ----
-  if (bossOn) {
-    g.text(boss.def.en, 346, 1, { f: 'm', c: RED })
-    g.text(boss.def.title, 346, 12, { f: 's', c: '#c8c0e0' })
-    const bx = 222,
-      by = 25,
-      bw2 = barEnd - bx
-    const hp = Math.max(0, boss.hp)
-    boss.hpLag = boss.hpLag == null ? hp : boss.hpLag > hp ? Math.max(hp, boss.hpLag - boss.max * 0.004) : hp
-    g.rect(bx - 1, by - 1, bw2 + 2, 7, CREAM)
-    g.rect(bx, by, bw2, 5, '#2a0a14')
-    g.rect(bx, by, Math.round((bw2 * boss.hpLag) / boss.max), 5, '#ffd0d0')
-    g.rect(
-      bx,
-      by,
-      hp > 0 ? Math.max(1, Math.round((bw2 * hp) / boss.max)) : 0,
-      5,
-      boss.phase >= 2 ? '#ff2040' : '#c0283a'
-    )
-    const marks = boss.def.ai === 'heukbeom' ? [0.62, 0.3] : [0.5]
-    for (const m of marks) g.rect(bx + Math.round(bw2 * m), by - 2, 1, 9, CREAM)
-    // poise: a thin gold line under the bar
-    if (boss.poiseMax) g.rect(bx, by + 4, Math.round((bw2 * boss.poise) / boss.poiseMax), 1, GOLD)
-  }
-  if (foe) {
-    g.text(foe.bounty.en, 346, 1, { f: 'm', c: RED })
-    g.text('BOUNTY  ' + foe.bounty.kr, 346, 12, { f: 's', c: GOLD })
-    const bx = 222,
-      by = 25,
-      bw2 = barEnd - bx
-    const hp = Math.max(0, foe.hp)
-    foe.hpLag = foe.hpLag == null ? hp : foe.hpLag > hp ? Math.max(hp, foe.hpLag - foe.max * 0.006) : hp
-    g.rect(bx - 1, by - 1, bw2 + 2, 7, CREAM)
-    g.rect(bx, by, bw2, 5, '#2a0a14')
-    g.rect(bx, by, Math.round((bw2 * foe.hpLag) / foe.max), 5, '#ffd0d0')
-    g.rect(bx, by, hp > 0 ? Math.max(1, Math.round((bw2 * hp) / foe.max)) : 0, 5, '#c0283a')
-    if (!foe.open)
-      g.rect(bx, by + 4, Math.round((bw2 * Math.min(foe.poise, foe.poiseMax)) / foe.poiseMax), 1, GOLD)
-  }
   // ---- banner ----
   // The big centre band is the end of a room (CLEAR, PERFECT, K.O., TIME UP). Anything said while
   // the fight is on (RAGE, BOUNTY, GET UP, HERE WE GO, EXTEND, SWEEP) is a slim strip under the top
@@ -323,7 +446,8 @@ const BIG_BANNERS = new Set(['CLEAR', 'PERFECT', 'K.O.', 'TIME UP'])
 const STRIP_H = 17
 const slideX = (k) => Math.round((1 - Math.min(1, k * 8)) * (W / 2))
 // the top of the plates under the top bar's middle: below the BONUS timer or the room modifier
-const centreTop = (w) => (w.room.timer && w.phase === 'fight' ? 83 : showMod(w) ? 61 : 35)
+const centreTop = (w) =>
+  w.room.timer && w.phase === 'fight' ? 83 : showMod(w) || slotOf(w)?.big ? SLOT_Y + SLOT_H + 2 : 35
 
 // The strip under the top bar holds a column, top down: a banner said mid-fight, the area's
 // hazard, a FEAT plate. Each is worked out from w alone, so the HUD and the floating words
@@ -396,13 +520,16 @@ function drawGim(gp) {
 }
 // every box the HUD keeps under the top bar this frame, for the floating words to keep out of
 export function hudBoxes(w, run, paused = false) {
-  return [bannerPlate(w, paused), gimPlate(w, paused), toastPlate(w, run, paused)]
+  const boxes = [bannerPlate(w, paused), gimPlate(w, paused), toastPlate(w, run, paused)]
     .filter(Boolean)
     .map((p) => p.box)
+  const sl = slotOf(w)
+  if (sl) boxes.push({ x0: 0, x1: slotRight(w, sl), y0: 0, y1: SLOT_Y + SLOT_H + 1 })
+  return boxes
 }
 
 // The clock is for the extra points only. After a short notice, give the HUD its space back.
-const parClock = w => w.mod === 'timed' || w.mod === 'lastcar'
+const parClock = (w) => w.mod === 'timed' || w.mod === 'lastcar'
 export function showMod(w) {
   return !!w.mod && w.phase !== 'clear' && (!parClock(w) || w.time <= (w.room.par || 0) + 1.6)
 }

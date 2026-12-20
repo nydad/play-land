@@ -87,10 +87,7 @@ function lane(w, e, t, len = 480) {
 function melee(w, e, range, depth, d, o = {}) {
   if (e.mv.hit) return
   const p = P(w)
-  if (
-    inMelee(o.bounds || meleeBounds(e, range, depth), p) &&
-    p.z < (o.high ?? 26 + 12 * (e.scale || 1))
-  ) {
+  if (inMelee(o.bounds || meleeBounds(e, range, depth), p) && p.z < (o.high ?? 26 + 12 * (e.scale || 1))) {
     if (w.hurt(dmg(e, d), e, { dir: e.dir, kb: o.kb ?? 110, down: o.down })) e.mv.hit = true
   }
 }

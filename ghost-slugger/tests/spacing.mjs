@@ -28,7 +28,7 @@ World.prototype.step = function (input) {
   const spread = Math.max(...ys) - Math.min(...ys)
   group.ticks++
   const p = this.player
-  const crowded = active.filter(e => Math.abs(e.x - p.x) < 60 && Math.abs(e.y - p.y) < 18).length >= 3
+  const crowded = active.filter((e) => Math.abs(e.x - p.x) < 60 && Math.abs(e.y - p.y) < 18).length >= 3
   group.crowded += Number(crowded)
   if (Math.min(p.x - this.left, this.right - p.x) < 50) {
     group.walls++
@@ -66,7 +66,10 @@ for (const g of groups) {
     (g.spread / g.ticks).toFixed(1),
     'diagonal',
     percent(g.diagonal, g.walking),
-    '3+ within 60×18', ((100*g.crowded)/g.ticks).toFixed(2)+'%',
-    'at wall', g.crowdedWall + '/' + g.walls, ((100*g.crowdedWall)/g.walls).toFixed(2)+'%' 
+    '3+ within 60×18',
+    ((100 * g.crowded) / g.ticks).toFixed(2) + '%',
+    'at wall',
+    g.crowdedWall + '/' + g.walls,
+    ((100 * g.crowdedWall) / g.walls).toFixed(2) + '%'
   )
 }

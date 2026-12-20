@@ -58,7 +58,10 @@ test('a new save opens on three staggered walk-ins; a used save rolls a normal r
           first.map((q) => q.type),
           ['talgwi', 'talgwi', 'talgwi']
         )
-        assert.deepEqual(first.map(q => q.slot),[0,1,2])
+        assert.deepEqual(
+          first.map((q) => q.slot),
+          [0, 1, 2]
+        )
         const used = new Run({ seed, char })
         assert.ok(!used.makeRoom(used.choices()[row]).opener)
       }
@@ -390,22 +393,22 @@ test('two wolves on offset lanes cannot keep retreating from a stationary player
 })
 
 test('teaching wave enters from offscreen, fans out and waits for the go signal', () => {
-  for(const char of chars){
-    const run = new Run({char, seed: 8})
-    run.rookie=true
-    const w = new World(run,run.makeRoom(run.choices()[0]))
+  for (const char of chars) {
+    const run = new Run({ char, seed: 8 })
+    run.rookie = true
+    const w = new World(run, run.makeRoom(run.choices()[0]))
     w.step(blankFrame())
-    assert.equal(w.enemies.length,3)
-    for(const e of w.enemies) assert.ok(e.x>w.cam.x+320)
+    assert.equal(w.enemies.length, 3)
+    for (const e of w.enemies) assert.ok(e.x > w.cam.x + 320)
     const times = new Map()
-    for(let i=0;i<80 && w.phase==='intro';i++){
+    for (let i = 0; i < 80 && w.phase === 'intro'; i++) {
       w.step(blankFrame())
-      for(const e of w.enemies) if(e.x<320 && !times.has(e)) times.set(e,i)
+      for (const e of w.enemies) if (e.x < 320 && !times.has(e)) times.set(e, i)
     }
-    assert.equal(new Set(times.values()).size,3)
-    assert.equal(w.stats.hurt,0)
-    const ys = w.enemies.map(e=>e.y)
-    assert.ok(Math.max(...ys)-Math.min(...ys)>35)
+    assert.equal(new Set(times.values()).size, 3)
+    assert.equal(w.stats.hurt, 0)
+    const ys = w.enemies.map((e) => e.y)
+    assert.ok(Math.max(...ys) - Math.min(...ys) > 35)
   }
 })
 

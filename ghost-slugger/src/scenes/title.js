@@ -206,6 +206,8 @@ export class Title {
       { label: 'RECORDS', action: () => game.go(new Records()) },
       { label: 'HOW TO PLAY', action: () => game.go(new HowTo()) },
       { label: 'OPTIONS', action: () => flow.options(game, this) },
+      // play land site build only (hub/build.mjs sets PLAY_LAND_SITE): back to the game list
+      ...(globalThis.PLAY_LAND_SITE ? [{ label: '← play land', action: () => location.assign('../') }] : []),
     ])
   }
   get beat() {
@@ -345,9 +347,9 @@ export class Title {
     if (!menu && f >= PRESS_IN) pressStart(LX + 137, 186, f - PRESS_IN)
     if (menu) {
       const rows = this.menu.items.filter((it) => !it.hidden).length
-      this.menu.draw(LX + 14, rows > 6 ? 126 : 130, {
+      this.menu.draw(LX + 14, rows > 7 ? 122 : rows > 6 ? 126 : 130, {
         f: 'l',
-        lh: rows > 6 ? 15 : 16,
+        lh: rows > 7 ? 14 : rows > 6 ? 15 : 16,
         w: 200,
         subX: LX + 16,
         subY: 240,

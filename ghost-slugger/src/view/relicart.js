@@ -24,6 +24,7 @@ const M = {
   onggi: ['#d88a54', '#a45a32', '#74381c', '#48200e'],
   honey: ['#fff4a8', '#ffcf3f', '#d8981c', '#9a6410'],
   straw: ['#f0dc98', '#c8a85a', '#94783a', '#5c4820'],
+  strawFar: ['#c8a85a', '#a08646', '#74602c', '#463616'],
   yellow: ['#fff0a0', '#ffcf3f', '#d89a20', '#9a6410'],
   blue: ['#7ab0ff', '#2f6ad8', '#1e4498', '#102660'],
   bamboo: ['#e8d088', '#b89a48', '#86702e', '#544418'],
@@ -64,8 +65,47 @@ const pie = (cx, cy, r, a0, a1) => (x, y) => {
   return a0 <= a1 ? a >= a0 && a <= a1 : a >= a0 || a <= a1
 }
 
+// 짚신 (see ART.sandals): one shoe's outline, and its layers moved by dx, dy in material mat and
+// stretched sy times taller about the middle of the shoe
+const shoeBody = poly([
+  [2.4, 18],
+  [3.6, 15.6],
+  [8, 15.4],
+  [20, 16.6],
+  [25.4, 15.4],
+  [29, 12.6],
+  [31, 13],
+  [30.8, 16.4],
+  [28.4, 21],
+  [25, 24.4],
+  [5, 24.4],
+  [2.4, 22],
+])
+const shoeRim = ell(12.4, 16.4, 10, 3)
+// at list size the opening is seen from higher up: deeper, so it still shows as a dark hollow
+const shoeRimHi = ell(12.4, 16.2, 10.4, 3.8)
+const grow = (f, r) => (x, y) => [-r, 0, r].some((dx) => [-r, 0, r].some((dy) => f(x + dx, y + dy)))
+function shoe(dx, dy, mat, size, sy = 1) {
+  const at = (f) => (x, y) => f(x - dx, 18 + (y - dy - 18) / sy)
+  const parts = [
+    [at(shoeBody), mat],
+    [at(sy > 1 ? shoeRimHi : shoeRim), mat],
+    // the opening, then the sole: the body's bottom rows
+    [at(ell(12, 16.6, 8, sy > 1 ? 2.8 : 2)), mat, { flat: true, tone: 3 }],
+    [at((x, y) => y >= 22.6 && shoeBody(x, y)), mat, { flat: true, tone: 3 }],
+    ...[5.6, 9.6, 13.6, 17.6].map((x) => [
+      at(cap(x, 19.6, x - 0.3, 22, 0.55)),
+      mat,
+      { flat: true, tone: 2, min: 20 },
+    ]),
+    [at(cap(22.4, 17.4, 25.4, 15.8, 0.55)), mat, { flat: true, tone: 2, min: 20 }],
+    [at(cap(23.6, 20.4, 27.4, 17.6, 0.55)), mat, { flat: true, tone: 2, min: 20 }],
+  ]
+  return parts.map(([f, m, o = {}]) => [f, m, { ...o, ...size }])
+}
+
 // layers bottom to top: [shape, material, options]. o.flat: one tone (o.tone, default base);
-// o.cut: clears what is under it; o.min: drawn only at this size and up
+// o.cut: clears what is under it; o.min: drawn only at this size and up; o.max: only up to it
 const ART = {
   // 포수 미트: the mitt, a ball in the pocket
   mitt: {
@@ -302,28 +342,23 @@ const ART = {
     ],
     glint: [[6, 11]],
   },
-  // 짚신: a pair from above, a little apart, the weave across each sole and the cord from the toe
-  // post back to the sides (a side view needed its loops and holes to read, and went busy)
+  // 짚신: a pair in three-quarter view, one behind the other, drawn the way a 고무신 is: long and
+  // low, flat under the sole, the toe turned up, a dark opening over the back two thirds. That
+  // shape reads as shoes at 14 px, where a pair from above was two blobs. The far one is a tone
+  // darker, with a pixel of ink between them. From 20 px up, the rope ribs down each side and the
+  // weave over the toe.
   sandals: {
     layers: [
-      ...[
-        [9.6, 18],
-        [22.6, 14.4],
-      ].flatMap(([cx, cy]) => [
-        [rell(cx, cy, 5.6, 12.6, 10), M.straw],
-        ...[-3, 2, 7].map((d) => [
-          rect(cx - 4.6, cy + d, cx + 4.6, cy + d + 0.8),
-          M.straw,
-          { flat: true, tone: 2, min: 20 },
-        ]),
-        [cap(cx + 1.6, cy - 9.5, cx - 4, cy - 1, 1), M.wood, { min: 20 }],
-        [cap(cx + 1.6, cy - 9.5, cx + 5, cy - 1, 1), M.wood, { min: 20 }],
-        [ell(cx + 1.4, cy - 9.6, 1.9, 1.9), M.wood],
-      ]),
+      ...shoe(-3, -8.6, M.strawFar, { min: 20 }),
+      [grow((x, y) => shoeBody(x, y) || shoeRim(x, y), 1.8), M.straw, { cut: true, min: 20 }],
+      ...shoe(0, 0, M.straw, { min: 20 }),
+      // at list size one shoe, centred and drawn 1.7x taller: two stacked there read as a striped
+      // bar, and one at true proportions as a canoe
+      ...shoe(0, -2, M.straw, { max: 19 }, 1.7),
     ],
     glint: [
-      [7, 9],
-      [20, 5.5],
+      [26.4, 14],
+      [23.4, 5.4],
     ],
   },
 }
@@ -337,7 +372,7 @@ export function relicPixels(id, size) {
   const own = new Array(n * n).fill(-1)
   const masks = art.layers.map(() => new Uint8Array(n * n))
   art.layers.forEach(([inside, , o = {}], li) => {
-    if (o.min && n < o.min) return
+    if ((o.min && n < o.min) || (o.max && n > o.max)) return
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
         let c = 0

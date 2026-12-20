@@ -38,7 +38,13 @@ export class Reward {
     this.deal()
   }
   saveDeal(game) {
-    game.suspend(this.run, { s: 'reward', kind: this.kind, school: this.school, step: this.step, skip: this.skip })
+    game.suspend(this.run, {
+      s: 'reward',
+      kind: this.kind,
+      school: this.school,
+      step: this.step,
+      skip: this.skip,
+    })
   }
   deal() {
     const run = this.run
@@ -54,7 +60,11 @@ export class Reward {
     else {
       // a room that came with a modifier deals a little richer
       const mod = this.kind === 'fight' && run.map?.nodes[run.pos]?.mod && run.modPaid ? 12 : 0
-      this.cards = run.offers(this.kind === 'elite' ? null : this.school, this.kind === 'elite' ? 18 : mod, this.skip)
+      this.cards = run.offers(
+        this.kind === 'elite' ? null : this.school,
+        this.kind === 'elite' ? 18 : mod,
+        this.skip
+      )
     }
     if (!this.cards.length) this.cards = [{ type: 'coins', n: 80, r: 0 }]
     this.sel = Math.min(this.sel, this.cards.length - 1)
@@ -87,7 +97,7 @@ export class Reward {
   }
   reroll(game) {
     if (this.run.rerolls <= 0 || this.step !== 'charm') return game.sfx('deny')
-    this.skip = this.cards.map(c => c.id).filter(Boolean)
+    this.skip = this.cards.map((c) => c.id).filter(Boolean)
     this.run.rerolls--
     this.saveDeal(game)
     game.sfx('blip')
@@ -234,7 +244,21 @@ export class StageClear {
       align: 'center',
       ol: C.ink,
     })
-    g.text(st.en, W / 2, 62, { f: 'm', c: C.dim, align: 'center' })
+    // STAGE 6: the LAST PITCH result takes the subtitle (scenes/lastpitch.js banks it before this tally)
+    const lp = this.tally.pitch
+    if (lp)
+      g.text(
+        lp.res === 'out'
+          ? 'LAST PITCH  ·  STRIKE OUT'
+          : 'LAST PITCH  ·  ' +
+              (lp.res === 'sweet' ? 'SWEET SPOT' : 'HOME RUN') +
+              '  +' +
+              lp.pts.toLocaleString('en-US'),
+        W / 2,
+        62,
+        { f: 'm', c: lp.res === 'out' ? C.red : C.gold, align: 'center' }
+      )
+    else g.text(st.en, W / 2, 62, { f: 'm', c: C.dim, align: 'center' })
     // one letter per room, in the order they were played
     if (this.ranks.length) {
       const gap = 12,

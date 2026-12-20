@@ -220,21 +220,30 @@ try {
   }
   console.log('PASS  CONTINUE restores full HP and records one credit, with and without reload')
 
+  // Rewritten (round 4): the tips are for a new save only, and the tip and the hazard plate take
+  // turns: the plate names the area first, the CHARGE tip follows once it is gone.
   const hints = await page.evaluate(() => {
     const { Run, scenes } = window.__gs
-    const g = window.__game,
-      r = new Run({ seed: 7 })
-    window.show(new scenes.Fight(r, r.choices()[0]))
-    window.tick(84)
-    g.draw()
-    const w = g.scene.w
-    const before = w.tipBox?.y0
-    window.tick(30)
-    g.draw()
-    return [w.gim?.kind, before, w.tipBox?.y0]
+    const g = window.__game
+    const out = []
+    for (const rookie of [true, false]) {
+      const r = new Run({ seed: 7 })
+      r.rookie = rookie
+      window.show(new scenes.Fight(r, r.choices()[0]))
+      window.tick(84)
+      g.draw()
+      const w = g.scene.w
+      const during = w.tipBox?.y0 ?? null
+      window.tick(150)
+      g.draw()
+      out.push(w.gim?.kind, during, w.tipBox?.y0 ?? null)
+    }
+    return out
   })
-  assert.deepEqual(hints, ['stove', 51, 51])
-  console.log('PASS  Charge lesson stays below the stove warning')
+  assert.deepEqual(hints.slice(0, 2), ['stove', null])
+  assert.equal(typeof hints[2], 'number')
+  assert.deepEqual(hints.slice(3), ['stove', null, null])
+  console.log('PASS  The CHARGE tip waits for the stove plate, and only a new save gets it')
 
   await press('Escape')
   const status = async () =>

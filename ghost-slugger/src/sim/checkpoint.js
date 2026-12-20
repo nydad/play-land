@@ -2,7 +2,7 @@
 // can all point at the SAME object. Store the references (not four copies).
 // Run and its derived build are stored separately by save.js. Construction
 // restores player methods, class prototypes, the level and both RNGs.
-import { ENEMIES } from '../data/enemies.js'
+import { ENEMIES, enemyDef } from '../data/enemies.js'
 import { StreetWorld, makeStreet } from './street.js'
 
 const OMIT = new Set(['run', 'b', 'blocks', 'room', 'sounds', 'rng', 'fxr', 'tipBox'])
@@ -23,7 +23,11 @@ export function captureStreet(w) {
       for (const v of x) values.push(encode(v))
     } else {
       for (const [k, v] of Object.entries(x)) {
-        if (typeof v === 'function' || (x === w && OMIT.has(k)) || (k === 'def' && v === ENEMIES[x.type]))
+        if (
+          typeof v === 'function' ||
+          (x === w && OMIT.has(k)) ||
+          (k === 'def' && v === enemyDef(x.type, x.bounty))
+        )
           continue
         values.push([k, encode(v)])
       }
@@ -72,7 +76,11 @@ export function restoreStreet(run, snapshot) {
           continue
         o[key] = read(val)
       }
-      if (o.type && o.affix instanceof Set && Object.hasOwn(ENEMIES, o.type)) o.def = ENEMIES[o.type]
+      if (o.type && o.affix instanceof Set && Object.hasOwn(ENEMIES, o.type)) {
+        o.def = enemyDef(o.type, o.bounty)
+        if ((o.type === 'dueok' || o.type === 'wolha') && o.frame?.startsWith('lords'))
+          o.frame = o.frame.replace('lords', 'dohwa')
+      }
     }
   }
   w.rng.s = snapshot.rng

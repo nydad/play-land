@@ -215,9 +215,9 @@ export const ENEMIES = {
     h: 108,
     pts: 8000,
     heavy: true,
-    sprite: sheet('lords', 0),
-    play: sheet('lords_plays', 0),
-    fall: sheet('lords_fall', 0),
+    sprite: sheet('dohwa', 0),
+    play: sheet('dohwa_plays', 0),
+    fall: sheet('dohwa_fall', 0),
     face: 'face_dueok',
   },
   wolha: {
@@ -234,9 +234,9 @@ export const ENEMIES = {
     h: 104,
     pts: 14000,
     heavy: true,
-    sprite: sheet('lords', 1),
-    play: sheet('lords_plays', 1),
-    fall: sheet('lords_fall', 1),
+    sprite: sheet('dohwa', 1),
+    play: sheet('dohwa_plays', 1),
+    fall: sheet('dohwa_fall', 1),
     face: 'face_wolha',
   },
   heukbeom: {
@@ -291,10 +291,11 @@ Object.assign(ENEMIES, {
   },
   express: {
     ...ENEMIES.crow,
-    name: '급행 까마귀',
+    name: '급행 까치',
     en: 'EXPRESS',
     ai: 'wolf',
-    hue: 165,
+    sprite: sheet('nori', 3),
+    hit: sheet('nori_hit', 3),
     atk: { range: 36, depth: 9, tell: 0.38, active: 0.08, rec: 0.55, dmg: 6, kb: 60 },
     lunge: { tell: 0.62, speed: 440, dist: 300, dmg: 11, kb: 170, down: true, lane: true, bowl: true },
   },
@@ -321,9 +322,10 @@ Object.assign(ENEMIES, {
 Object.assign(ENEMIES, {
   bigmask: {
     ...ENEMIES.talgwi,
-    name: '왕탈',
+    name: '거드름탈',
     en: 'BIG MASK',
-    hue: 280,
+    sprite: sheet('nori', 0),
+    hit: sheet('nori_hit', 0),
     hp: 80,
     speed: 40,
     scale: 1.24,
@@ -335,7 +337,8 @@ Object.assign(ENEMIES, {
     ...ENEMIES.talgwi,
     name: '붉은탈',
     en: 'RED MASK',
-    hue: 'redmask',
+    sprite: sheet('nori', 1),
+    hit: sheet('nori_hit', 1),
     ward: true, // look only: the guard is drawn as a paper ward (view/world.js guardWard)
     hp: 54,
     pts: 220,
@@ -422,7 +425,7 @@ export const AFFIXES = {
 }
 // Mid-bosses (sim/bounty.js MID): a known ghost grown big, one per stage from STAGE 2, closing a
 // FIGHT room past the middle of the map (sim/run.js makeRoom). More than a BOUNTY (three moves,
-// a three-layer bar), less than the stage boss. No new art: the same frames, scaled and hued.
+// a three-layer bar), less than the stage boss. The wolf shares its base frames with the pack.
 // Look only (view/world.js, core/gfx.js): `hue` is a turn in degrees or a named look, `aura` the
 // spirit fire a mid-boss carries along its back (light, mid, deep), `halo` a nimbus behind the head.
 Object.assign(ENEMIES, {
@@ -431,7 +434,11 @@ Object.assign(ENEMIES, {
     name: '옥사장',
     en: 'OKSAJANG',
     scale: 1.5,
-    hue: 'steel',
+    sprite: sheet('dohwa', 3),
+    play: sheet('dohwa_plays', 3),
+    fall: sheet('dohwa_fall', 3),
+    hit: [sheet('dohwa', 3)[1], ...sheet('dohwa_fall', 3).slice(0, 3)],
+    face: 'face_oksajang',
     aura: ['#f4fff0', '#8dffb4', '#2fbf7a'],
     pts: 1000,
   },
@@ -449,7 +456,11 @@ Object.assign(ENEMIES, {
     name: '금강역사',
     en: 'GEUMGANG',
     scale: 1.4,
-    hue: 320,
+    sprite: sheet('dohwa', 2),
+    play: sheet('dohwa_plays', 2),
+    fall: sheet('dohwa_fall', 2),
+    hit: [sheet('dohwa', 2)[1], ...sheet('dohwa_fall', 2).slice(0, 3)],
+    face: 'face_geumgang',
     aura: ['#fffbe0', '#ffd24a', '#c9741f'],
     halo: true,
     pts: 1000,
@@ -647,7 +658,7 @@ Object.assign(ENEMIES, {
   ssanggeom: specialist('gut', 1, '검무 귀신', 'TWIN BLADE', 'duelist', 76, 80, 11, 66, 310, {
     atk: { range: 51, depth: 11, tell: 0.46, active: 0.15, rec: 0.65, dmg: 8, kb: 70 },
   }),
-  mudang: specialist('legion', 2, '청등 무당', 'SHAMAN', 'shaman', 65, 53, 11, 70, 380, {
+  mudang: specialist('nori', 2, '방울 무당', 'SHAMAN', 'shaman', 65, 53, 11, 70, 380, {
     shot: { kind: 'ghostfire', tell: 0.7, speed: 139, dmg: 9, near: 100, far: 215, spread: 2 },
   }),
   geomi: specialist('legion', 3, '해골 거미', 'WEAVER', 'spider', 46, 97, 13, 35, 235, {
@@ -655,3 +666,8 @@ Object.assign(ENEMIES, {
     shot: { kind: 'web', tell: 0.67, speed: 163, dmg: 5, near: 100, far: 185 },
   }),
 })
+
+// The servant in the satgat leads the masked procession. He keeps
+// the same rush, hit boxes and stats in both old and new saves.
+const servant = { ...ENEMIES.talgwi, sprite: sheet('nori', 0), hit: sheet('nori_hit', 0) }
+export const enemyDef = (type, bounty) => (type === 'talgwi' && bounty ? servant : ENEMIES[type])

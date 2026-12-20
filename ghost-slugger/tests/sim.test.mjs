@@ -1530,17 +1530,17 @@ test('2P dye: the jacket and its trim change; horns, face paint, lips, the hair 
   }
   // DANBI's horns are the very red of her sneakers, her face paint and lips the jacket's hue
   probe(cut('hero:0'), 'hero:0', 'danbi', 'blue', [
-    [[56, 6], '#8d2026', '#8d2026'], // horn
-    [[50, 15], '#ee4746', '#ee4746'], // face paint
-    [[54, 23], '#481b25', '#481b25'], // lips
-    [[30, 40], '#bb151a', '#1551bb'], // jacket
-    [[65, 104], '#7a1520', '#15427a'], // sneaker
+    [[56, 6], '#891119', '#891119'], // horn
+    [[50, 15], '#ed4848', '#ed4848'], // face paint
+    [[54, 23], '#442d1d', '#442d1d'], // lips
+    [[30, 40], '#c1151b', '#1554c1'], // jacket
+    [[65, 104], '#760e16', '#0e3976'], // sneaker
   ])
   // TAEJIN's cyan hair streak is the jacket's hue
   probe(cut('jin:0'), 'jin:0', 'taejin', 'red', [
-    [[38, 12], '#4cf1f4', '#4cf1f4'], // streak
-    [[46, 42], '#0faec1', '#c10f29'], // jacket
-    [[68, 101], '#255053', '#53252d'], // sneaker
+    [[38, 12], '#52edf2', '#52edf2'], // streak
+    [[46, 42], '#0abdb5', '#bd0a3f'], // jacket
+    [[68, 101], '#204645', '#46202b'], // sneaker
   ])
   // the portraits: the backdrop stays, the collar turns
   probe(await load('face_danbi'), 'face_danbi', 'danbi', 'blue', [

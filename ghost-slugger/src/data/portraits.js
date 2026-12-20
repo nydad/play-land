@@ -1,11 +1,25 @@
 // The enemy slot's head shots (view/hud.js). One window per grunt body, picked by eye on its idle
 // frame: [x, y] is the window's top-left inside the frame, in sheet pixels, drawn 1:1 so the
-// pixels stay as they were painted. Colour variants, the bounty lieutenants and the three
-// mid-bosses wear the same bodies, so they share these and differ by their look alone.
-// A boss's painted face (def.face) is 96px art: shrunk to 24 it turns to mud beside these, so the
-// slot cuts the bosses from their sprites the same way.
+// pixels stay as they were painted. Characters with a separate face token
+// can use the hand-framed 24px portrait in place of a sprite crop.
 export const PORTRAIT_S = 24
 export const PORTRAITS = {
+  'byeolsin:0': [48, 12],
+  'byeolsin:4': [39, 14],
+  'byeolsin:8': [48, 13],
+  'byeolsin:12': [39, 14],
+  'gut:0': [45, 19],
+  'gut:4': [43, 14],
+  'gut:8': [39, 17],
+  'gut:12': [43, 10],
+  'nongak:0': [40, 19],
+  'nongak:4': [48, 21],
+  'nongak:8': [49, 13],
+  'nongak:12': [66, 19],
+  'nori:0': [44, 13],
+  'nori:4': [47, 12],
+  'nori:8': [54, 14],
+  'nori:12': [56, 12],
   'hawkers:0': [50, 9],
   'hawkers:4': [39, 12],
   'hawkers:8': [32, 13],
@@ -37,8 +51,6 @@ export const PORTRAITS = {
   'wardens:0': [54, 30], // JANGSEUNG: the eye and the teeth
   'wardens:4': [48, 18], // GANGNIM: the pale face between the tassels
   'wardens:8': [77, 23], // BULGASARI: the eye, the horn's root, a tusk
-  'lords:0': [70, 22], // DUEOKSINI: the brow, the fangs
-  'lords:4': [64, 24], // WOLHA: the face under the crown
   'lords:8': [90, 24], // HEUKBEOM: the eye and the snarl
 }
 // The player block's face, cut the same way from the slugger's own idle frame (26px window): the

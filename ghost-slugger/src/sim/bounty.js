@@ -420,7 +420,7 @@ function sigStep(w, e, p, dt) {
       // each beat's lanes are lit for 0.6 s at the least, however fast the stage runs its tells
       const wind = Math.max(0.6, (side ? 0.65 : 0.75) * tell)
       if (s.step % 2 === 0) {
-        e.frame = F[2]
+        e.frame = e.def.play[s.t < wind * 0.32 ? 0 : 1]
         if (!s.warned) {
           s.warned = true
           if (!side) e.dir = Math.sign(p.x - e.x) || e.dir
@@ -451,7 +451,7 @@ function sigStep(w, e, p, dt) {
             })
         }
       } else {
-        e.frame = F[3]
+        e.frame = e.def.play[s.t < 0.14 ? 2 : 3]
         // one crack, on the frame the lanes fill: a DODGE that is under way then has gone through it
         if (s.t <= dt + 1e-9) lash(w, e, s, side ? 1 : 0, side ? 12 : 10, { down: side, kb: side ? 140 : 90 })
         if (s.t > (side ? 0.5 : 0.22)) {
@@ -543,7 +543,7 @@ function sigStep(w, e, p, dt) {
           s.t = 0
         }
       } else if (s.step === 0) {
-        e.frame = F[2]
+        e.frame = e.def.play[s.t < wind * 0.4 ? 0 : 2]
         if (!s.warned) {
           s.warned = true
           e.dir = Math.sign(p.x - e.x) || e.dir
@@ -576,7 +576,7 @@ function sigStep(w, e, p, dt) {
           w.sfx('heavy')
         }
       } else {
-        e.frame = Math.floor(s.t * 8) % 2 ? F[3] : F[2]
+        e.frame = e.def.play[Math.floor(s.t * 8) % 2 ? 3 : 1]
         e.vx = e.dir * WALL_V
         const gone = Math.abs(e.x - s.x0)
         // the lit lanes shrink to what is still ahead of him

@@ -1,7 +1,7 @@
 // Regular enemies: shared states plus one small brain per type.
 import { groundBounce } from './rally.js'
 import { clamp, approach, VW, bodyW, bodyH } from '../core/util.js'
-import { ENEMIES, STAGE_SCALE, AFFIXES } from '../data/enemies.js'
+import { enemyDef, STAGE_SCALE, AFFIXES } from '../data/enemies.js'
 import { fieldCatch, fieldStep, returnHit } from './backstop.js'
 import { crewBrain, crewStart, crewAct } from './crew.js'
 import { bumper } from './devices.js'
@@ -13,7 +13,7 @@ import * as procs from './procs.js'
 import { hitStall, stallInReach, raidSpot } from './mods.js'
 
 export function spawnEnemy(w, type, x, y, q = {}) {
-  const def = ENEMIES[type]
+  const def = enemyDef(type, q.bounty)
   // bosses carry the numbers of the stage they guard; everyone else scales with the stage
   const sc = def.boss ? { hp: 1, dmg: def.dmg, speed: 1, tell: def.tell } : STAGE_SCALE[Math.min(5, w.stage)]
   const gate = w.run.gate || 0

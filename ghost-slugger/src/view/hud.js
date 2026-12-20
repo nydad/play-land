@@ -676,7 +676,7 @@ function drawDuel(w, sl) {
   pressure(w, foe, left, 21, HP_W - (seconds ? 26 : 0))
   frame(449, 1, 30)
   g.rect(451, 3, 26, 26, SLOT_BG)
-  if (foe.bounty) headShot(foe, 452, 4, PORTRAIT_S)
+  if (!foe.def.face) headShot(foe, 452, 4, PORTRAIT_S)
   else g.image(foe.def.face + '_map', 452, 4)
   if (w.time - foe.hpLagT < 0.07) g.box(450, 2, 28, 28, CREAM)
 }

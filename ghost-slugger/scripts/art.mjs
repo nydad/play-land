@@ -252,6 +252,51 @@ const cells = {
       [314, 605, 910],
     ]
   ),
+  dohwa: grid(
+    [0, 314, 623, 941, 1254],
+    [
+      [314, 626, 907],
+      [314, 608, 918],
+      [314, 600, 899],
+      [314, 571, 859],
+    ]
+  ),
+  dohwa_plays: grid(
+    [0, 313, 627, 941, 1254],
+    [
+      [314, 624, 941],
+      [314, 626, 941],
+      [314, 627, 941],
+      [314, 611, 941],
+    ]
+  ),
+  dohwa_fall: grid(
+    [0, 314, 627, 941, 1254],
+    [
+      [310, 624, 941],
+      [314, 626, 942],
+      [309, 618, 947],
+      [301, 610, 946],
+    ]
+  ),
+  nori: grid(
+    [0, 314, 627, 941, 1254],
+    [
+      [314, 627, 941],
+      [314, 627, 941],
+      [314, 621, 935],
+      [314, 627, 934],
+    ]
+  ),
+  nori_hit: grid(
+    [0, 314, 627, 941, 1254],
+    [
+      [314, 616, 925],
+      [314, 619, 920],
+      [314, 611, 920],
+      [314, 594, 914],
+    ]
+  ),
   nongak: grid(
     [0, 314, 627, 941, 1254],
     [
@@ -697,6 +742,11 @@ const sheets = [
   { name: 'climb', rows: [76, 76, 78, 78] },
   { name: 'byeolsin', rows: [69, 75, 69, 74] },
   { name: 'byeolsin_hit', rows: [66, 70, 65, 70] },
+  { name: 'dohwa', rows: [108, 104, 77, 77] },
+  { name: 'dohwa_plays', rows: [108, 102, 74, 76] },
+  { name: 'dohwa_fall', rows: [102, 98, 73, 73] },
+  { name: 'nori', rows: [69, 68, 73, 70] },
+  { name: 'nori_hit', rows: [64, 65, 68, 65] },
   { name: 'nongak', rows: [56, 65, 74, 54] },
   { name: 'nongak_hit', rows: [53, 62, 68, 51] },
   { name: 'hero', rows: [76, 'r0', 'r0', 'r0'] },
@@ -797,6 +847,8 @@ for (const sheet of sheets) {
   const [ys, ye, xs] = cells[sheet.name]
   scales[sheet.name] = []
   for (let r = 0; r < ys.length; r++) {
+    // Keep the mountain king and his spirit. Two new boss rows live on dohwa.
+    if (sheet.name.startsWith('lords') && r < 2) continue
     const cols = xs[r].length
     const figs = []
     for (let j = 0; j < cols; j++) {
@@ -1514,6 +1566,7 @@ await import('./steps.mjs')
   console.log('faces', faces.length, 'palette', pal.length)
 }
 
+await import('./guardians.mjs')
 // ---------- logo, icons, share card ----------
 await import('./logo.mjs')
 

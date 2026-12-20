@@ -67,6 +67,49 @@ try {
   assert.equal(stage[3], 1)
   console.log('PASS  One boss reward and one stage change through repeated ATTACK')
 
+  // A combat combo runs over CLEAR and into the first choice. Neither the
+  // reward, a reroll, the route nor a purchase should be decided by mashing.
+  const openChoices = async (kind) =>
+    page.evaluate((kind) => {
+      const { Run, scenes } = window.__gs
+      const r = new Run({ seed: 11 })
+      r.coins = 999
+      window.show(new scenes.MapScene(r))
+      const next = kind === 'Reward' ? new scenes.Reward(r, { kind: 'fight' }) : new scenes[kind](r)
+      window.__game.go(next)
+    }, kind)
+  const mash = async (key) => {
+    for (let i = 0; i < 9; i++) {
+      await page.keyboard.down(key)
+      await tick(4)
+      await page.keyboard.up(key)
+      await tick(8)
+    }
+  }
+  const choiceState = () =>
+    page.evaluate(() => {
+      const { scene, trans } = window.__game
+      return [scene.constructor.name, !!trans, scene.run?.coins, scene.run?.rerolls, scene.run?.charms.length]
+    })
+  for (const [scene, key] of [
+    ['Reward', 'z'],
+    ['Reward', 'v'],
+    ['MapScene', 'z'],
+    ['Shop', 'z'],
+  ]) {
+    await openChoices(scene)
+    await mash(key)
+    assert.deepEqual(await choiceState(), [scene, false, 999, 1, 0], scene + ' consumed repeated ' + key)
+    await tick(8)
+    await press(key)
+    const [, moving, money, rerolls] = await choiceState()
+    if (scene === 'Shop') assert.ok(money < 999)
+    else if (key === 'v') assert.equal(rerolls, 0)
+    else assert.equal(moving, true)
+    await tick(30)
+  }
+  console.log('PASS  Combat taps across a wipe cannot pick, reroll, travel or buy until the buttons settle')
+
   await page.evaluate(() => {
     const { Run, scenes } = window.__gs
     const r = new Run({ seed: 9 })

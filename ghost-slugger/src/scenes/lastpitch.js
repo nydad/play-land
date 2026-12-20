@@ -30,6 +30,8 @@ const PX = 242,
   PR = 38,
   SKY = PLY + 37
 const GROUND = 228 // the dirt in front of her feet: a missed ball skips along it, under her
+const SCORE_START = 40
+const NEXT_AT = 70
 const CALL = ['STRIKE ONE', 'STRIKE TWO', 'STRIKE OUT']
 const commas = (n) => n.toLocaleString('en-US')
 
@@ -367,9 +369,9 @@ export class LastPitch {
   }
   after(game) {
     const k = ++this.resF
-    if (k === 40 && this.gain) game.sfx('coin')
+    if (k === SCORE_START && this.gain) game.sfx('coin')
     const inp = game.input
-    if (k > 170 || (k > 70 && (inp.pressed.a || inp.pressed.ok || inp.pointer))) {
+    if (k > 170 || (k > NEXT_AT && (inp.pressed.a || inp.pressed.ok || inp.pointer))) {
       this.res = this.res + '!' // once
       flow.afterPitch(game, this.run, this.next)
     }
@@ -394,7 +396,8 @@ export class LastPitch {
     const k = this.sw != null ? t - this.sw : -1
     const out = res === 'out'
     let pose = this.hold != null ? 4 : 0
-    if (hit || (res && !out)) pose = hit && hit.f < 3 && this.hs > 0 ? 6 : hit && hit.f < 10 ? 7 : 9
+    // On the last frozen frame hs is zero but the ball is still on the bat.
+    if (hit || (res && !out)) pose = hit?.f === 0 ? 6 : hit && hit.f < 10 ? 7 : 9
     else if (k >= 0 && (this.swung || k < 30))
       pose = k < PITCH.lag ? 4 : k < PITCH.lag + 6 ? 6 : k < PITCH.lag + 14 ? 7 : 9
     if (out) pose = 0
@@ -580,9 +583,10 @@ export class LastPitch {
         }
       }
       // the score counts the bonus in
-      const shown = run.score - Math.round(this.gain * Math.max(0, 1 - Math.max(0, this.resF - 40) / 40))
+      const counted = clamp((this.resF - SCORE_START) / (NEXT_AT - SCORE_START), 0, 1)
+      const shown = run.score - Math.round(this.gain * (1 - counted))
       mid('SCORE ' + String(shown).padStart(8, '0'), 236, C.cream)
-      if (this.resF > 70) mid(a + ' NEXT', 252, C.dim, 's')
+      if (this.resF > NEXT_AT) mid(a + ' NEXT', 252, C.dim, 's')
       return
     }
     if (this.call && t - this.call.t < 50) mid(CALL[this.call.n], 92, C.red, 'l', 2)

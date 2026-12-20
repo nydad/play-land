@@ -92,6 +92,7 @@ export class Reward {
         game.sfx('move')
       } else if (this.rerollRect && hitRect(inp.pointer, this.rerollRect)) return this.reroll(game)
     }
+    if (!inp.choiceReady) return
     if ((inp.pressed.d || inp.pressed.c) && this.step === 'charm') return this.reroll(game)
     if (inp.pressed.ok || inp.pressed.a) this.pick(game)
   }

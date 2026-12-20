@@ -385,7 +385,7 @@ export class MapScene {
         return
       }
     }
-    if (inp.pressed.ok || inp.pressed.a) this.go(game)
+    if (inp.choiceReady && (inp.pressed.ok || inp.pressed.a)) this.go(game)
   }
   go(game) {
     const node = this.choices[this.sel]

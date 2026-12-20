@@ -56,6 +56,17 @@ export function followPass(w, dt) {
   w.floor[1] = c.y + 172
   p.y = clamp(p.y, ...w.floor)
   const leftBehind = (a, margin) => a.y < w.floor[0] - margin || a.y > w.floor[1] + margin
+  if (w.device && leftBehind(w.device, 3)) {
+    // Fixed ward blessings end when their stone leaves the floor.
+    // Don't re-arm a device out of reach under a moving staircase.
+    if (w.device.kind === 'idol')
+      for (const e of w.enemies)
+        if (e.idolMark > w.time) {
+          if (e.blessed === e.idolMark) e.blessed = 0
+          e.idolMark = 0
+        }
+    w.device = null
+  }
   for (const k of w.pickups) if (leftBehind(k, 1)) k.magnet = true
   w.props = w.props.filter((k) => !leftBehind(k, 32) || k.fly)
   w.items = w.items.filter((k) => !leftBehind(k, 13) || k.fly || k.lit != null)

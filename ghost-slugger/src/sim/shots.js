@@ -1,4 +1,5 @@
 // Projectiles (both sides) and ground hazards.
+import { beadStep, brassStep, guardStep } from './folk.js'
 import { inMark, pillarLive, SHOT_DEPTH } from './marks.js'
 import { bodyW } from '../core/util.js'
 import * as procs from './procs.js'
@@ -33,6 +34,10 @@ export function updateShots(w, edt, dt) {
           s.vz *= 220 / sp
         }
       }
+    }
+    if (s.kind === 'bead') {
+      beadStep(w, s, step)
+      if (s.gone) continue
     }
     if (s.kind === 'knife' && s.owner === 'e') {
       if (!s.curved && (s.x - s.turn) * s.vx >= 0) {
@@ -88,6 +93,12 @@ export function updateShots(w, edt, dt) {
             school: s.reflected ? null : s.school,
           })
           if (s.reflected) {
+            if (s.kind === 'bead' && e === s.from) {
+              w.run.count('foxBeads')
+              w.spirit(12)
+              w.sfx('chime')
+              if (!e.dead) e.cd = 1.8
+            }
             if (s.practice && ++s.struck === 2) {
               w.pop(e.x, e.y - 45, 'SWEEP', '#ffcf3f')
               w.score(6000, true)
@@ -174,6 +185,12 @@ export function updateHazards(w, dt) {
       continue
     }
     switch (h.kind) {
+      case 'guardian':
+        guardStep(w, h, dt)
+        break
+      case 'brass':
+        brassStep(w, h)
+        break
       case 'soup': {
         if (h.friendly) {
           for (const e of w.enemies) {

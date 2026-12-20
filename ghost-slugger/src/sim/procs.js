@@ -522,7 +522,7 @@ export function reflect(w, s, p, perfect, a) {
   s.vx = dir * Math.max(240, Math.abs(s.vx) * (perfect ? 2.4 : 1.7))
   // aim at the shooter if it is roughly in line, else straight
   const target = s.from && !s.from.dead ? s.from : w.nearest(p.x + dir * 60, p.y, null, 300)
-  if (s.backfire && target) {
+  if ((s.backfire || s.kind === 'bead') && target) {
     const d = Math.max(16, Math.abs(target.x - s.x))
     s.vx = (Math.sign(target.x - s.x) || dir) * 360
     s.vy = clamp(((target.y - s.y) * 360) / d, -210, 210)

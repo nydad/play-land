@@ -492,6 +492,7 @@ function airStep(w, e, dt) {
     } else {
       e.vz = 0
       e.vx *= 0.35
+      e.vy = 0
       e.fly = null
       e.juggle = 0
       e.st = e.dead ? 'dead' : 'down'
@@ -819,7 +820,7 @@ function brain(w, e, dt) {
       return startTell(w, e, 'blink', B.tell)
     }
     if (e.cd <= 0 && !playerDown) {
-      if (dx > 130 && aligned(e, p, 8) && w.takeToken(e, 'ranged'))
+      if (dx > e.def.shot.near && aligned(e, p, 8) && w.takeToken(e, 'ranged'))
         return startTell(w, e, 'shot', e.def.shot.tell)
       if (dx > 40 && dx < a.range && aligned(e, p, 6) && w.takeToken(e, 'melee'))
         return startTell(w, e, 'dash', a.tell)
@@ -1077,12 +1078,19 @@ function actStart(w, e) {
         vx: e.dir * sh.speed * (w.run.gate >= 9 ? 1.2 : 1),
         vy,
         vz: 0,
-        r: sh.kind === 'ghostfire' ? 6 : 5,
+        r: sh.kind === 'ghostfire' || sh.kind === 'bead' ? 6 : 5,
         dmg: dmg(e, sh.dmg),
         life: 4,
         reflect: true,
         from: e,
-        color: sh.kind === 'ghostfire' ? '#7dffb0' : sh.kind === 'petal' ? '#ff8ad0' : '#d8d8ff',
+        color:
+          sh.kind === 'bead'
+            ? '#66ffd8'
+            : sh.kind === 'ghostfire'
+              ? '#7dffb0'
+              : sh.kind === 'petal'
+                ? '#ff8ad0'
+                : '#d8d8ff',
       })
     }
     w.sfx('shoot')

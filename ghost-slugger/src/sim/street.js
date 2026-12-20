@@ -1,5 +1,6 @@
 // A district is ONE World. Everything, including a thrown body or a lit fuse,
 // keeps its world co-ordinates while the camera rolls into the following pack.
+import { substitute, crackPot, summon } from './folk.js'
 import { passage } from '../data/passages.js'
 import { enterPass, followPass, STREET_Y } from './passage.js'
 import { stepDrive } from './drive.js'
@@ -455,6 +456,21 @@ export class StreetWorld extends World {
       this.pop(e.x, e.y - 61, 'PARRY', '#ffd45a')
       return true
     }
+    if (this.targetable(e)) {
+      if (!counter && substitute(this, e, info)) return true
+      if (e.type === 'onggi') info = crackPot(this, e, info)
+      if (
+        e.type === 'saja' &&
+        e.st === 'act' &&
+        e.kind === 'lion' &&
+        e.z > 10 &&
+        (info.atk?.rise || info.kind === 'charge' || info.kind === 'reflect')
+      ) {
+        // Catch the leaping mask with an uppercut to turn the dance.
+        info = { ...info, breaks: true, dmg: Math.max(info.dmg, e.max * 1.65) }
+        e.freed = true
+      }
+    }
     const tipPot = e.st === 'tell' && e.kind === 'broth' && !info.proc
     const disarm = e.st === 'tell' && e.kind === 'case' && !e.unpacked && !info.proc
     if (counter)
@@ -504,6 +520,11 @@ export class StreetWorld extends World {
         const part = Math.min(0.96, (1.65 + b.count) / (r.cost + 2))
         b.gate = Math.max(b.gate, r.at + (r.end - r.at) * part)
       }
+    }
+    if (e.type === 'saja' && (e.freed || info.counter || info.kind === 'throw') && !info.guardian) {
+      const dir = this.player.dir
+      summon(this, 'lion', this.player.x - dir * 30, this.player.y, dir)
+      this.run.count('lions')
     }
     dismount(this, e)
     super.kill(e, info)

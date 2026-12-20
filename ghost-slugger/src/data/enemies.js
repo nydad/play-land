@@ -67,7 +67,7 @@ export const ENEMIES = {
     sprite: sheet('byeolsin', 2),
     hit: sheet('byeolsin_hit', 2),
     atk: { range: 110, depth: 9, tell: 0.4, active: 0.3, rec: 0.55, dmg: 9, kb: 90, dash: 270 },
-    shot: { kind: 'kunai', tell: 0.5, speed: 175, dmg: 6, near: 130, far: 210 },
+    shot: { kind: 'bead', tell: 0.61, speed: 176, dmg: 6, near: 105, far: 231 },
   },
   crow: {
     name: '역무 까마귀',
@@ -380,6 +380,7 @@ Object.assign(ENEMIES, {
     sprite: sheet('foes', 3),
     hit: sheet('hitposes', 3),
     en: 'SHADE FOX',
+    shot: { kind: 'kunai', tell: 0.5, speed: 175, dmg: 6, near: 130, far: 210 },
     hue: 250,
     hp: 44,
     pts: 260,
@@ -606,6 +607,23 @@ Object.assign(ENEMIES, {
   udu: specialist('nightwatch', 3, '우두역사', 'OX WRESTLER', 'grappler', 134, 55, 17, 74, 520, {
     heavy: true,
     atk: { range: 44, depth: 13, tell: 0.72, rec: 1.07, dmg: 7, kb: 195 },
+  }),
+  jeung: specialist('nongak', 0, '제웅', 'STRAW DOLL', 'straw', 33, 54, 9, 51, 160, {
+    folk: true,
+    atk: { range: 39, depth: 10, tell: 0.5, rec: 0.64, dmg: 7, kb: 95 },
+  }),
+  onggi: specialist('nongak', 1, '옹기깨비', 'ONGGI', 'pot', 76, 55, 14, 58, 260, {
+    folk: true,
+    heavy: true,
+    atk: { range: 171, depth: 12, tell: 0.79, rec: 0.96, dmg: 10, kb: 158 },
+  }),
+  sangmo: specialist('nongak', 2, '상모꾼', 'KKWAENG', 'brass', 52, 69, 10, 59, 240, {
+    folk: true,
+    atk: { range: 110, depth: 38, tell: 0.82, rec: 0.87, dmg: 9, kb: 154 },
+  }),
+  saja: specialist('nongak', 3, '사자탈', 'LION MASK', 'lion', 80, 77, 16, 51, 380, {
+    folk: true,
+    atk: { range: 146, depth: 15, tell: 0.71, rec: 0.95, dmg: 10, kb: 155 },
   }),
   chang: specialist('byeolsin', 1, '청창 포졸', 'PIKE', 'pike', 62, 54, 11, 63, 210, {
     atk: { range: 72, depth: 8, tell: 0.53, active: 0.16, rec: 0.67, dmg: 11, kb: 140 },

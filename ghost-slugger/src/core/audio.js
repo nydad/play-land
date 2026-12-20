@@ -355,7 +355,11 @@ const OWN = new Set(
   )
 )
 // the enemies' wind-ups and moves (the cue bus), and the knocks they make room for
-const CUE = new Set('windup slam clank shove whirl chainhit cut smoke blink foxcut howl haste'.split(' '))
+const CUE = new Set(
+  'windup brassTell kkwaeng rollpot slam clank shove whirl chainhit cut smoke blink foxcut howl haste'.split(
+    ' '
+  )
+)
 const KNOCK = new Set(
   'knuckle knock lift skyhit hook rushhit volley liner bounce accent pile sweep comet doublecut hit crack heavy homerun sweetcrack sweetspot'.split(
     ' '
@@ -363,6 +367,30 @@ const KNOCK = new Set(
 )
 
 export const SFX = {
+  twine(c, t, o, d) {
+    c.noise(d, t, 0.074, 0.38, { filter: 'bandpass', f: 900, fTo: 3050 })
+    c.tone(d, t, 493, 0.076, 0.33, { type: 'tri', slide: 168 })
+  },
+  rollpot(c, t, o, d) {
+    for (let i = 0; i < 3; i++) {
+      c.noise(d, t + 0.09 * i, 0.066, 0.21, { f: 660, fTo: 165 })
+      c.tone(d, t + 0.09 * i, 175 - i * 12, 0.088, 0.32, { type: 'sine', slide: 110 })
+    }
+  },
+  shatterPot(c, t, o, d) {
+    c.noise(d, t, 0.13, 0.47, { f: 2800, fTo: 730 })
+    for (let i = 0; i < 5; i++)
+      c.tone(d, t + i * 0.027, 1250 / (1 + 0.7 * i), 0.088, 0.23, { type: 'tri', slide: 310 })
+  },
+  brassTell(c, t, o, d) {
+    for (let i = 0; i < 2; i++)
+      c.tone(d, t + (o.dur || 0.76) * 0.47 * i, 1175 + i * 297, 0.12, 0.22, { type: 'tri' })
+  },
+  kkwaeng(c, t, o, d) {
+    c.noise(d, t, 0.13, 0.41, { filter: 'highpass', f: 3000 })
+    for (const [i, n] of [640, 987, 1515, 2274].entries())
+      c.tone(d, t + i * 0.002, n, 0.51 - i * 0.06, 0.16, { type: 'sine', slide: n * 0.993 })
+  },
   swing(c, t, o, d) {
     c.noise(d, t, 0.09, 0.22, { filter: 'bandpass', f: 900, fTo: 3200, q: 1.4 })
   },

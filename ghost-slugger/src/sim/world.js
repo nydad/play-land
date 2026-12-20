@@ -967,7 +967,11 @@ export class World {
       }
       return
     }
-    if (info.launch || e.st === 'air' || ((e.def.ai === 'swoop' || e.def.ai === 'leaper') && e.z > 0)) {
+    if (
+      info.launch ||
+      e.st === 'air' ||
+      ((e.def.ai === 'swoop' || e.def.ai === 'leaper' || e.def.ai === 'lion') && e.z > 0)
+    ) {
       const [lvx, lvz] = info.launch || [info.kb ?? 60, 120]
       e.juggle = (e.juggle || 0) + (e.st === 'air' ? 1 : 0)
       const cap = 5 + this.b.juggleCap

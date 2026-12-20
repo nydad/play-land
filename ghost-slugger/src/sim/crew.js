@@ -1,5 +1,6 @@
 // Specialists occupy different lanes from the brawlers. All attacks reserve
 // the normal crowd tokens. Interrupting a wind-up cancels its projection.
+import { folkTell, folkStart, folkBrain, folkAct } from './folk.js'
 import { clamp, bodyW } from '../core/util.js'
 import { inMelee, meleeBounds, inMark } from './marks.js'
 
@@ -20,6 +21,7 @@ export function crewBrain(w, e, dt, down, seek, startTell) {
     }
     e.vx = e.vy = 0
     e.hitDone = false
+    if (e.def.folk) return folkTell(w, e)
     if (kind === 'pike' || kind === 'blades' || kind === 'arrow' || kind === 'bite') {
       const len = kind === 'arrow' ? 280 : kind === 'blades' ? 76 : kind === 'pike' ? 96 : 56
       const lane = meleeBounds(e, len, kind === 'blades' ? 11 : kind === 'bite' ? 12 : 8, 0)
@@ -117,6 +119,7 @@ export function crewBrain(w, e, dt, down, seek, startTell) {
     seek(w, e, tx, ty, pace)
     return ready && dy <= reach
   }
+  if (e.def.folk) return folkBrain(w, e, ready, dx, dy, line, seek, tryAttack)
   if (role === 'courier') {
     if (!e.escape) {
       e.escape = w.time + 7.5
@@ -225,6 +228,7 @@ export function crewStart(w, e) {
   const kind = e.kind
   e.t = 0
   e.hitDone = false
+  if (e.def.folk) return folkStart(w, e)
   switch (kind) {
     case 'knife': {
       const x = e.x + e.dir * 17
@@ -359,6 +363,7 @@ export function crewStart(w, e) {
   return true
 }
 export function crewAct(w, e) {
+  if (e.def.folk) return folkAct(w, e)
   if (e.kind === 'shot' || e.kind === 'lunge') return false
   const a = e.def.atk,
     sword = e.kind === 'blades'

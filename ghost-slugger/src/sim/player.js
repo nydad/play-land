@@ -3,6 +3,7 @@ import { streetMoves, followable, takeOff, branch, attackHeight, batKO, spikeFlo
 import { contact, resolveAir, vaultStep, onBeat, rallyContact } from './rally.js'
 import { focusBat, releaseDrive, launchDrive } from './drive.js'
 import { batReturn } from './backstop.js'
+import { batBrass } from './folk.js'
 import { batDevice } from './devices.js'
 import { startFall } from './knockdown.js'
 import { clamp, approach, bodyW, VW } from '../core/util.js'
@@ -1245,6 +1246,7 @@ function strike(w, p, a) {
   }
   if (a.airLink) return
   batItems(w, p, x0, x1, a)
+  if (w.belt && w.hazards.length) batBrass(w, p, x0, x1)
   if (w.device) batDevice(w, p, x0, x1, a)
   for (const k of w.props) {
     if (k.gone) continue

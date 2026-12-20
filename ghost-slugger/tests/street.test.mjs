@@ -816,6 +816,17 @@ test('wrecking ball can be returned out of a low pass and the next pass is dange
   assert.ok(p.hp < hp)
 })
 
+test('scrolling beyond a guardian stone retires the target and ends its blessing', () => {
+  const w = at(5, 4)
+  const d = w.device
+  const e = foe(w, 'talgwi', { x: d.x + 10, y: d.y, cd: 5 })
+  deviceFrames(w, 100)
+  assert.ok(e.blessed > w.time)
+  for (let i = 0; i < 90 && w.device; i++) w.step({ ...blankFrame(), y: -1 })
+  assert.equal(w.device, null)
+  assert.ok(!e.blessed)
+})
+
 test('fortress idol wards real enemies, then breaks into a blast and a drink', () => {
   const w = at(5, 4)
   const d = w.device,

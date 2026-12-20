@@ -418,7 +418,14 @@ export class Bot {
     if (d && w.phase === 'fight' && this.chance(d, 'use', s.special)) {
       const dx = d.x - p.x,
         dy = d.y - p.y
-      if (d.kind === 'idol' && d.hp > 0 && d.x >= w.left && Math.abs(dx) < 82) {
+      if (
+        d.kind === 'idol' &&
+        d.hp > 0 &&
+        d.x >= w.left &&
+        d.y >= w.floor[0] - 3 &&
+        d.y <= w.floor[1] + 3 &&
+        Math.abs(dx) < 82
+      ) {
         out.x = Math.abs(dx) > 34 || dx * p.dir < 0 ? Math.sign(dx) : 0
         out.y = Math.abs(dy) < 8 ? 0 : Math.sign(dy)
         if (Math.abs(dx) < 46 && Math.abs(dy) < 13) this.press(out)

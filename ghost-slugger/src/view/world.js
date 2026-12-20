@@ -1,3 +1,4 @@
+import { thread, drawBrass, drawGuardian, drawPot, jewel } from './folk.js'
 import { onBeat } from '../sim/rally.js'
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
 import * as g from '../core/gfx.js'
@@ -92,7 +93,8 @@ export function drawWorld(w, o = {}) {
   // the flat flash never stands in for her
   for (const e of w.enemies) list.push([flashOver(w, e, p) ? p.y : e.y, () => drawEnemy(w, e), e])
   for (const h of w.hazards)
-    if (h.kind === 'tiger' || h.kind === 'decoy' || h.kind === 'scrap')
+    if (h.kind === 'guardian') list.push([h.y - 0.4, () => drawGuardian(h)])
+    else if (h.kind === 'tiger' || h.kind === 'decoy' || h.kind === 'scrap')
       // the SPECIAL tiger runs behind every body on the floor, so the hits it lands stay in view
       list.push([h.kind === 'tiger' ? -1e9 : h.y + 0.2, () => drawHazardActor(w, h)])
     else if (h.kind === 'rush') list.push([h.y, () => drawRush(w, h)])
@@ -116,6 +118,7 @@ export function drawWorld(w, o = {}) {
   for (const f of w.fx) if (f.type === 'after') list.push([f.y - 0.05, () => drawAfter(f)])
   list.sort((a, b) => a[0] - b[0])
   for (const [, fn] of list) fn()
+  for (const e of w.enemies) if (e.type === 'jeung' && e.friend) thread(w, e)
   seeThrough(w, p, list)
   drawStrikeMarks(w)
   drawFx(w)
@@ -924,6 +927,7 @@ function enemyKey(e) {
 }
 function drawEnemy(w, e) {
   if (e.hidden) return
+  if (e.st === 'act' && e.kind === 'potroll') return drawPot(w, e)
   if (e.dead && !e.def.boss) {
     if (e.st === 'dead' && e.deathT > 0.4 && Math.floor(e.deathT * 20) % 2 === 0) return
   }
@@ -1239,6 +1243,9 @@ function drawGroundHazards(w) {
   }
   for (const h of w.hazards) {
     switch (h.kind) {
+      case 'brass':
+        drawBrass(h)
+        break
       case 'lane': {
         if (h.rush) laneArrow(w, h)
         // a lane that outlives its impact (the S3 crowd's) says when with h.at
@@ -1252,6 +1259,10 @@ function drawGroundHazards(w) {
           g.oval(h.x, h.y, h.r + 1, markDepth(h) + 1, color)
           g.line(h.x - 5, h.y, h.x + 5, h.y, color)
           g.line(h.x, h.y - 3, h.x, h.y + 3, color)
+        } else if (h.attack === 'brass') {
+          const r = (h.t / h.life) * 53
+          g.oval(h.x, h.y, 110, 46, '#ff9b44')
+          g.oval(h.x, h.y, r, r * 0.42, '#ffde8b')
         } else if (h.attack === 'drum' || h.attack === 'broth' || h.attack === 'case')
           dangerSpot(w, h.x, h.y, h.r, markDepth(h), h.t / h.life)
         else if (h.attack === 'prayer')
@@ -1757,6 +1768,8 @@ function drawShot(w, s) {
         g.rect(x - Math.sign(s.vx) * (4 + r() * 12), y - 4 + r() * 6, 2, 2, r() < 0.5 ? '#ff6a3d' : '#ffcf3f')
       itemPix('coal', s.x, s.y - s.z + 5, { t: s.life })
       return
+    case 'bead':
+      return jewel(s, x, y)
     case 'kunai':
       g.rect(x - 5, y - 1, 10, 2, s.owner === 'p' ? '#e8d0ff' : '#d8d8ff')
       g.rect(x + (s.vx > 0 ? 4 : -6), y - 2, 2, 4, '#ffffff')

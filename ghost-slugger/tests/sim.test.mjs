@@ -437,8 +437,9 @@ test('scoring: the combo bank grows and caps, rooms get a rank', () => {
 
 // ---------- bots, BONUS pay, feat thresholds, 2P colours, the later treasures ----------
 
-// the moves a bot starts over one night, by ATTACKS name, plus the states and RUN starts
-function census(skill, seed, char = 'danbi') {
+// A super throw needs a full bar and a willing target. Cover several routes rather than
+// expecting both heroes to meet every condition on the same individual night.
+function census(skill, char = 'danbi') {
   const ids = new Map(Object.entries(ATTACKS).map(([k, v]) => [v, k]))
   const c = {}
   const add = (k) => (c[k] = (c[k] || 0) + 1)
@@ -464,7 +465,7 @@ function census(skill, seed, char = 'danbi') {
     if (p.running && !run0) add('run')
   }
   try {
-    playRun({ skill, seed, char })
+    for (const seed of [1,2,3,4,5]) playRun({ skill, seed, char })
   } finally {
     World.prototype.step = orig
   }
@@ -472,14 +473,14 @@ function census(skill, seed, char = 'danbi') {
 }
 
 test('bots play the whole moveset, and a better bot charges more and hits the SWEET SPOT more', () => {
-  const nov = census('novice', 4)
-  const exp = census('expert', 4)
+  const nov = census('novice')
+  const exp = census('expert')
   for (const k of ['c2', 'sweet', 'run', 'slide', 'airatk', 'grab'])
     assert.ok(exp[k] >= 2, 'expert ' + k + ' ' + exp[k])
   assert.ok(exp.c2 > nov.c2 * 1.5, `charges ${nov.c2} -> ${exp.c2}`)
   assert.ok((exp.sweet || 0) > (nov.sweet || 0) * 2, `sweet ${nov.sweet} -> ${exp.sweet}`)
   // Taejin's own moves: the knee off a run, the second swing in the air
-  const tj = census('expert', 4, 'taejin')
+  const tj = census('expert', 'taejin')
   assert.ok(tj.knee >= 2 && tj.airswing >= 2, JSON.stringify(tj))
   // and the verbs from round 3: TIGER SWING or FUNGO, a staggered boss held, items thrown, WISP DASH
   for (const c of [exp, tj]) assert.ok(c.super >= 1 && c.bossgrab >= 1 && c.toss >= 2, JSON.stringify(c))

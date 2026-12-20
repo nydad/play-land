@@ -213,7 +213,7 @@ if (!audit.sameRun || audit.runs !== 1 || audit.clears !== 1 || audit.stages.joi
   errors.push('Expected exactly one full night through six bosses')
 if (audit.continues !== (await page.evaluate(() => window.__night?.continues)))
   errors.push('CONTINUE count on the record sheet differs from the run')
-if (audit.legs.join() !== '15,16,16,16,16,17' || audit.kills < 1600)
+if (audit.legs.join() !== '15,16,16,16,16,17' || audit.kills < 1120)
   errors.push('Incomplete road or missing encounters')
 if (audit.traversed.length !== 30 || audit.turns.length !== 12)
   errors.push('Expected 30 vertical encounters on 12 distinct passages')

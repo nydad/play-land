@@ -44,7 +44,8 @@ export function makeStreet(run, flat = false, winding = !flat) {
     y = STREET_Y,
     trail = 0
   const blocks = ROUTES[stage].map((part, index) => {
-    const { name, formation, plate, leader, beat, fixture, event } = part
+    const { name, plate, leader, beat, fixture, event } = part
+    const formation = winding ? part.formation : part.full
     const mod = event === 'siege' || event === 'blackout' ? event : null
     const rng = new Rng((seed ^ (stage * 104729 + index * 1299709 + 3)) >>> 0)
     const opener = stage === 0 && index === 0
@@ -61,7 +62,7 @@ export function makeStreet(run, flat = false, winding = !flat) {
         pass.length = path.height
       }
     } else if (pass) y += pass.dir * pass.length
-    else x += event === 'siege' ? 287 : DIST[beat]
+    else x += event === 'siege' ? 287 : Math.round(DIST[beat] * (winding && event !== 'roadblock' ? 0.82 : 1))
     trail += x - at + Math.abs(y - y0)
     const waves = formation.split(' ').map((s, i, all) => {
       const close = i === all.length - 1
@@ -121,7 +122,9 @@ export function makeStreet(run, flat = false, winding = !flat) {
       path,
       opener,
       waves,
-      par: (leader ? 44 : 32) + stage * 3,
+      par: winding
+        ? 5 + waves.length * (6 + stage * 0.7) + (leader ? 11 : 0)
+        : (leader ? 44 : 32) + stage * 3,
       cost: formation.replaceAll(' ', '').length,
       gims: [pass ? null : fixture],
       limit: opener ? 5 : beat === 'raid' || beat === 'hold' ? 7 : 6,

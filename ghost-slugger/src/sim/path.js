@@ -7,7 +7,15 @@ import { clamp } from '../core/util.js'
 export function openGround(w, pack) {
   const r = w.room
   const points = r.path.points
-  const at = clamp(pack, 0, points.length - 1)
+  // Each terrace is independent of how many groups defend it. Keep the
+  // opening pair of flat sections for the first batting lesson, then
+  // distribute the remaining terrain over the rest of the encounter.
+  const flat = r.opener ? Math.min(pack, 2) : 0
+  const at = clamp(
+    flat + ((pack - flat) * (points.length - 1 - flat)) / (r.waves.length - flat),
+    0,
+    points.length - 1
+  )
   const a = points[Math.floor(at)],
     b = points[Math.ceil(at)]
   const u = at - Math.floor(at)

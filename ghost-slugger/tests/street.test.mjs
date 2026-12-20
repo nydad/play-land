@@ -117,11 +117,11 @@ test('all six streets are contiguous, densely staffed and end with one playable 
         break
       }
       totals++
-      assert.ok(b.waves.length >= 3 && b.waves.length <= 6, b.name)
+      assert.ok(b.waves.length >= (b.event === 'roadblock' ? 3 : 2) && b.waves.length <= 4, b.name)
       assert.ok(!seen.has(b.name))
       seen.add(b.name)
       const cast = b.waves.flatMap((a) => a.list)
-      assert.ok(cast.length >= 12, b.name)
+      assert.ok(cast.length >= 8, b.name)
       assert.ok(cast.some((a) => a.side === 'L'))
       for (const a of cast) {
         const def = ENEMIES[a.type]
@@ -131,11 +131,40 @@ test('all six streets are contiguous, densely staffed and end with one playable 
       }
       amount += cast.length
     }
-    assert.ok(travel > VW * 27 && end > VW * 23 && amount > 240)
+    assert.ok(travel > VW * 27 && end > VW * 23 && amount >= 180)
   }
   assert.equal(totals, 96)
   for (const type of Object.values(CAST)) assert.ok(roster.has(type), type)
-  assert.ok(roster.size >= 32)
+  assert.equal(roster.size, 43)
+})
+
+test('shorter formations keep all the places, flanks and champions of the full streets', () => {
+  const count = (list) => list.reduce((n, r) => n + r.waves.length, 0)
+  const foes = (list) => list.flatMap((r) => r.waves.flatMap((w) => w.list)).map((e) => e.type)
+  const sizes = new Set()
+  let oldPacks = 0,
+    packs = 0
+  for (let i = 0; i < 6; i++) {
+    const run = street(i).run
+    const full = makeStreet(run, false, false).slice(0, -1)
+    const paced = makeStreet(run).slice(0, -1)
+    oldPacks += count(full)
+    packs += count(paced)
+    const fraction = foes(paced).length / foes(full).length
+    assert.ok(fraction >= 0.65 && fraction <= 0.8)
+    for (const [j, r] of paced.entries()) {
+      sizes.add(r.waves.length)
+      for (const field of ['name', 'leader', 'event', 'beat']) assert.equal(r[field], full[j][field])
+      assert.equal(r.waves.at(-1).list[0].bounty, r.leader ? true : undefined)
+      assert.deepEqual(
+        foes([r]).slice(-full[j].waves.at(-1).list.length),
+        full[j].waves.at(-1).list.map((e) => e.type)
+      )
+    }
+  }
+  assert.deepEqual([...sizes].sort(), [2, 3, 4])
+  assert.equal(oldPacks, 417)
+  assert.equal(packs, 287)
 })
 
 test('stairs and their cross streets stay open together, including after a mid-corner save', () => {

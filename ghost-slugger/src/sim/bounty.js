@@ -23,9 +23,9 @@ export const BOUNTIES = {
 // (data/enemies.js, sim/run.js makeRoom). The lieutenant's rules with more of everything: three
 // moves taken in turn, more life and poise, a three-layer bar and a bigger payout.
 export const MID = {
-  oksajang: { en: 'OKSAJANG', kr: '옥사장', sigs: ['spin', 'rush', 'quake'], hp: 3 },
-  baengnang: { en: 'BAENGNANG', kr: '백랑', sigs: ['dash', 'flurry', 'howl'], hp: 4 },
-  geumgang: { en: 'GEUMGANG', kr: '금강역사', sigs: ['quake', 'rush', 'spin'], hp: 3 },
+  oksajang: { en: 'OKSAJANG', kr: '옥사장', sigs: ['spin', 'rush', 'quake'], hp: 2.5 },
+  baengnang: { en: 'BAENGNANG', kr: '백랑', sigs: ['dash', 'flurry', 'howl'], hp: 3 },
+  geumgang: { en: 'GEUMGANG', kr: '금강역사', sigs: ['quake', 'rush', 'spin'], hp: 2.5 },
 }
 
 export function makeBounty(w, e) {
@@ -177,7 +177,7 @@ function done(w, e) {
   e.st = 'move'
   e.t = 0
   e.sig = null
-  e.sigCd = e.mid ? w.rng.range(3, 4.5) : w.rng.range(5.5, 8)
+  e.sigCd = e.mid ? w.rng.range(3.5, 5) : w.rng.range(5.5, 8)
   e.cd = Math.max(e.cd, 0.6)
 }
 

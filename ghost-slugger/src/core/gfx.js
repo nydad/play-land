@@ -568,7 +568,78 @@ export function para(str, x, y, maxW, o = {}) {
 // A frame copied out of the atlas with its hue turned by deg, made once per frame and hue.
 // Greys and whites stay put (the turn keeps luminance), so masks and outlines read the same.
 // deg can also be a 2P colour (data/palettes.js): then only the jacket is dyed (dye there).
+// deg can also name a look (LOOKS below): a recolour a hue turn cannot do, such as white fur
+// dyed dark. data/enemies.js puts the name in `hue`, so every sprHue() caller gets it.
 const hued = {}
+function toHsv(r, g, b) {
+  const mx = Math.max(r, g, b),
+    d = mx - Math.min(r, g, b)
+  let h = 0
+  if (d) {
+    h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+    h = (h * 60 + 360) % 360
+  }
+  return [h, mx ? d / mx : 0, mx / 255]
+}
+function fromHsv(h, s, v) {
+  const f = (n) => {
+    const k = (n + h / 60) % 6
+    return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))
+  }
+  return [f(5), f(3), f(1)]
+}
+// every solid pixel through fn(hue, sat, val, index): a new [r, g, b], or nothing to keep it
+function tone(p, fn) {
+  for (let i = 0; i < p.length; i += 4) {
+    if (!p[i + 3]) continue
+    const [h, s, v] = toHsv(p[i], p[i + 1], p[i + 2])
+    const c = fn(h, s, v, i)
+    if (c) [p[i], p[i + 1], p[i + 2]] = c
+  }
+}
+// the pixels within two of a clear red (a mouth, a shoe): the whites there are teeth and soles
+function byRed(p, w, h) {
+  const m = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4
+      if (!p[i + 3]) continue
+      const [hh, s, v] = toHsv(p[i], p[i + 1], p[i + 2])
+      if ((hh < 18 || hh > 335) && s > 0.5 && v > 0.3)
+        for (let b = Math.max(0, y - 2); b <= Math.min(h - 1, y + 2); b++)
+          for (let a = Math.max(0, x - 2); a <= Math.min(w - 1, x + 2); a++) m[b * w + a] = 1
+    }
+  return m
+}
+const FUR = (s, v) => s < 0.36 && v > 0.3
+const LOOKS = {
+  // PACK LEADER: the white fur dyed charcoal, the jacket ember-dark, every cyan glow (trim,
+  // claws, eyes) turned amber. Teeth and soles stay white.
+  ink(p, w, h) {
+    const keep = byRed(p, w, h)
+    tone(p, (hh, s, v, i) => {
+      if (FUR(s, v)) {
+        if (keep[i >> 2]) return
+        const t = ((v - 0.3) / 0.7) ** 2
+        return [34 + 78 * t, 29 + 66 * t, 40 + 62 * t]
+      }
+      if (hh > 150 && hh < 215 && s > 0.3) return fromHsv(34, Math.min(1, s * 1.08), v)
+      if (hh >= 215 && hh < 300) return fromHsv(6, s * 0.85, Math.min(1, v * 1.25))
+    })
+  },
+  // BAENGNANG: still the white wolf, but its fur shades to frost blue and the black jacket is a
+  // pale coat, so it is not one of its own pack enlarged
+  frost(p) {
+    tone(p, (hh, s, v) => {
+      if (FUR(s, v)) {
+        const k = Math.min(1, Math.max(0, (0.97 - v) / 0.45))
+        return k ? fromHsv(210, 0.1 + 0.55 * k, Math.min(1, v + 0.14)) : null
+      }
+      if (hh >= 215 && hh < 300 && s >= 0.36 && v < 0.5)
+        return fromHsv(212, 0.2 + (0.5 - v) * 0.45, Math.min(1, 0.5 + v * 1.5))
+    })
+  },
+}
 function huedFrame(key, deg) {
   const k = key + '|' + (deg.key || deg)
   if (hued[k]) return hued[k]
@@ -578,6 +649,12 @@ function huedFrame(key, deg) {
   const d = x.getImageData(0, 0, w, h)
   if (deg.key) {
     dye(d.data, w, h, deg, dyeArea(key, w))
+    x.putImageData(d, 0, 0)
+    return (hued[k] = c)
+  }
+  if (typeof deg === 'string') {
+    // an unknown name leaves the frame as it is
+    if (LOOKS[deg]) LOOKS[deg](d.data, w, h)
     x.putImageData(d, 0, 0)
     return (hued[k] = c)
   }

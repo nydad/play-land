@@ -628,6 +628,116 @@ function drawItem(w, it) {
   }
 }
 
+// ---------------- look details of the variants (view only; the sim keeps the state) ----------------
+// Hasted by a howl (sim/enemy.js e.howled): a ring on the floor with lights running round it and
+// sparks climbing off it. It sits at the feet, thin, so a red wind-up rim still reads over it.
+function hasteMark(w, e, sc) {
+  // the last second blinks out
+  if (e.howled - w.time < 1 && Math.floor(w.time * 12) % 2) return
+  const rx = e.def.w * sc + 8,
+    ry = 4,
+    k = (w.time * 2.5) % 1
+  g.alpha(0.95)
+  g.ring(e.x, e.y + 1, rx, ry, '#ffb36b')
+  g.alpha(0.8 * (1 - k))
+  g.ring(e.x, e.y + 1, rx + 6 * k, ry + 2 * k, '#ffcf3f')
+  g.alpha(1)
+  for (let i = 0; i < 4; i++) {
+    const a = w.time * 9 + (i * Math.PI) / 2
+    g.rect(e.x + Math.cos(a) * rx - 1, e.y + Math.sin(a) * ry, 2, 2, '#fff6e0')
+  }
+  for (let i = 0; i < 4; i++) {
+    const t = (w.time * 1.8 + i / 4 + e.x * 0.013) % 1
+    g.alpha(1 - t)
+    g.rect(e.x + (i - 1.5) * rx * 0.55, e.y - 2 - t * 18, 1, 3, i % 2 ? '#ffcf3f' : '#ffb36b')
+  }
+  g.alpha(1)
+}
+// BAENGNANG: a pale spirit flame along its back, away from the face. Its pack has none.
+function frostFlame(w, e, x, y, sc) {
+  const f = g.frameOf(enemyKey(e))
+  const top = f ? (f[5] / (f[6] || 1)) * sc : e.def.h * sc
+  for (let i = 0; i < 7; i++) {
+    const t = (w.time * 1.5 + i * 0.37) % 1
+    const bx = x - e.dir * (1 + i * 3.4) * sc + Math.sin(w.time * 7 + i * 2.1) * 1.5
+    const by = y - top * (0.9 - i * 0.05) - t * 13
+    const n = t < 0.35 ? 3 : t < 0.7 ? 2 : 1
+    g.alpha(0.9 * (1 - t))
+    g.rect(bx - n / 2, by, n, n + 1, t < 0.3 ? '#ffffff' : t < 0.65 ? '#bfeaff' : '#6fc4ff')
+  }
+  g.alpha(1)
+}
+// RED MASK's guard, drawn while the sim would block (sim/world.js hit: not broken, on its feet,
+// not reeling): a paper ward held out on the side it faces, torn once for each blow that glanced
+// off it. A break tears it in two; it blinks back in before the guard returns.
+const WARD = [
+  '.......',
+  '.rrrrr.',
+  '...r...',
+  '.rrrrr.',
+  '.r.r.r.',
+  '.rrrrr.',
+  '...r...',
+  '..rrr..',
+  '.r.r.r.',
+  '...r...',
+  '.......',
+]
+const TEARS = [
+  [0, 2, 1, 2, 1, 3],
+  [6, 7, 5, 7, 5, 8, 4, 8],
+  [0, 5, 1, 5, 2, 6, 3, 6, 4, 5, 5, 5, 6, 4],
+]
+function wardSlip(x, y, hits, from = 0, to = WARD.length) {
+  x = Math.round(x)
+  y = Math.round(y)
+  g.rect(x - 5, y - 6 + from - 1, 9, to - from + 2, INK)
+  g.rect(x - 4, y - 6 + from, 7, to - from, '#ffe9a8')
+  if (!from) g.rect(x - 4, y - 6, 7, 1, '#d8a94a')
+  for (let j = from; j < to; j++)
+    for (let i = 0; i < 7; i++) if (WARD[j][i] === 'r') g.rect(x - 4 + i, y - 6 + j, 1, 1, '#d8342c')
+  for (let n = 0; n < Math.min(hits, TEARS.length); n++)
+    for (let i = 0; i < TEARS[n].length; i += 2) {
+      const tx = TEARS[n][i],
+        ty = TEARS[n][i + 1]
+      if (ty >= from && ty < to) g.rect(x - 4 + tx, y - 6 + ty, 1, 1, INK)
+    }
+}
+function guardWard(w, e, x, y, sc) {
+  const d = e.dir
+  const wx = x + d * (e.def.w + 7) * sc,
+    wy = y - e.def.h * sc * 0.55
+  const hits = e.guardHits || 0
+  if (e.guardBroken && w.time < e.guardT) {
+    const t = w.time - (e.guardT - 5)
+    if (t < 0.7) {
+      if (t > 0.5 && Math.floor(w.time * 20) % 2) return
+      // torn in two: one half thrown up and back, the other dropped, scraps flying
+      wardSlip(wx - d * t * 22, wy - t * 34 + t * t * 70, 3, 0, 5)
+      wardSlip(wx + d * t * 12, wy + t * t * 80, 3, 5)
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05 + 0.4
+        g.rect(
+          wx + Math.cos(a) * t * 46,
+          wy + Math.sin(a) * t * 30 + t * t * 40,
+          2,
+          1,
+          i % 2 ? '#ffe9a8' : '#d8342c'
+        )
+      }
+    } else if (e.guardT - w.time < 0.8 && Math.floor(w.time * 10) % 2) wardSlip(wx, wy, 3)
+    return
+  }
+  if (e.st === 'air' || e.st === 'down' || e.st === 'hurt') return
+  const bob = Math.round(Math.sin(w.time * 5 + e.x * 0.1))
+  // the guard itself: a gold arc bowed toward whoever is in front
+  g.alpha(0.45 + 0.25 * Math.sin(w.time * 9))
+  for (let j = -9; j <= 9; j++)
+    g.rect(Math.round(wx + d * (7 - (j * j) / 14)), Math.round(wy + bob + j), 1, 1, '#ffd24a')
+  g.alpha(1)
+  wardSlip(wx, wy + bob, hits)
+}
+
 function enemyKey(e) {
   return e.frame || e.def.sprite[0]
 }
@@ -700,6 +810,8 @@ function drawEnemy(w, e) {
           ? AFFIXES[[...e.affix][0]].color
           : '#ff4a5a'
         : null
+  // PACK LEADER's howl: an amber ring turning under every hasted ghost, drawn under the body
+  if (e.howled > w.time && !e.dead && !(e.door > 0)) hasteMark(w, e, sc)
   // a dark keyline outside the colour rim keeps it off a red or busy backdrop and apart from
   // the body behind it (one cached picture: gfx.js sprKeyline)
   if (rim) g.sprKeyline(key, x, y, rim, INK, o)
@@ -709,6 +821,10 @@ function drawEnemy(w, e) {
     o.flashColor = '#ff4a5a'
   }
   g.sprHue(key, x, y, hue, o)
+  if (!e.dead && !(e.door > 0)) {
+    if (hue === 'frost') frostFlame(w, e, x, y, sc)
+    if (e.def.shield) guardWard(w, e, x, y, sc)
+  }
   if (e.affix?.has('ghost')) {
     g.alpha(0.35)
     g.spr(key, x + Math.sin(w.time * 6) * 3, y, { ...o, sil: '#8fe8ff' })

@@ -10,9 +10,11 @@ import { CHARACTERS } from '../data/characters.js'
 import { PITCH, PITCH_PTS, STRIKES, beatOf, releaseOf, judge, chargeFrames } from '../sim/pitch.js'
 import * as flow from './flow.js'
 
-// the batter's feet, the bat's contact point and the palace plate's own red moon (the plate is drawn
-// 20 px down, which puts the painted moon's centre at 242,48, radius 38). MX/MY/MR are where the
-// ball goes in and the bonus rises from, high enough to clear SWEET SPOT.
+// the batter's feet, the bat's contact point and the palace plate's own red moon. The plate is
+// drawn PLY px down: its art cuts the moon's top 10 px off, so the plate sits low enough for the
+// whole disc to clear the top bar and the missing cap is the plate's first rows mirrored (moon()).
+// That puts the painted moon's centre at 242,60, radius 38. MX/MY/MR are where the ball comes out
+// and goes back in: inside the disc, unchanged.
 const BX = 93,
   BY = 218
 const ZX = 155,
@@ -22,10 +24,11 @@ const MX = 242,
   MR = 20
 // the painted moon itself: it is brought up to full brightness where it shows, above the top bar's
 // edge and the far pavilion's roof line (SKY), so there is one moon and no bright disc inside it
+const PLY = 32
 const PX = 242,
-  PY = 48,
+  PY = PLY + 28,
   PR = 38,
-  SKY = 57
+  SKY = PLY + 37
 const GROUND = 228 // the dirt in front of her feet: a missed ball skips along it, under her
 const CALL = ['STRIKE ONE', 'STRIKE TWO', 'STRIKE OUT']
 const commas = (n) => n.toLocaleString('en-US')
@@ -51,7 +54,7 @@ function pitchAt(k) {
       x: x0 + (ZX - x0) * u,
       y: y0 + (ZY - y0) * u ** 1.25,
       r: 3 + 3 * u,
-      gy: 196 + (GROUND - 2 - 196) * u,
+      gy: 208 + (GROUND - 2 - 208) * u,
     }
   }
   const j = k - PITCH.flight
@@ -67,6 +70,128 @@ function pitchAt(k) {
     gy: GROUND,
     down: true,
   }
+}
+
+// the palace plate, and above its top edge its own first rows mirrored: sky to the top bar
+function plate(a) {
+  g.plate('palace', 0, PLY, a)
+  const im = g.img.palace
+  if (!im) return
+  const c = g.ctx
+  c.save()
+  c.beginPath()
+  c.rect(0, 18, W, PLY - 18)
+  c.clip()
+  c.globalAlpha = a
+  c.imageSmoothingEnabled = true
+  c.translate(0, PLY)
+  c.scale(1, -1)
+  c.drawImage(im, 0, 0, W, H)
+  c.restore()
+  c.imageSmoothingEnabled = false
+}
+// a lamp of the count board: lit with a glint, dark with a socket
+function lamp(x, y, on, c) {
+  g.ellipse(x, y, 4, 4, C.ink)
+  g.ellipse(x, y, 3, 3, on ? c : '#2a2440')
+  if (on) g.rect(x - 2, y - 2, 1, 1, C.cream)
+  else g.rect(x - 1, y - 1, 2, 2, '#3a3450')
+}
+// a floodlight the ghosts could build: a pole and two racks of paper lanterns
+function lights(x, f) {
+  g.rect(x - 1, 84, 3, 128, '#1c1426')
+  g.rect(x - 1, 84, 1, 128, '#3a2a48')
+  g.alpha(0.13)
+  g.ellipse(x, 78, 27, 19, '#ffb35a')
+  g.alpha(1)
+  for (let r = 0; r < 2; r++) {
+    const y = 66 + r * 13
+    g.rect(x - 15, y, 31, 2, '#1c1426')
+    for (let i = -1; i <= 1; i++) {
+      const lx = x + i * 10
+      // now and then one gutters
+      const low = Math.sin(f * 0.13 + i * 2.1 + r * 4.3 + x) > 0.94
+      g.rect(lx - 3, y + 2, 6, 8, '#c02a3a')
+      g.rect(lx - 3, y + 3, 6, 6, low ? '#c8782a' : '#ffb35a')
+      g.rect(lx - 2, y + 4, 4, 4, low ? '#ffb35a' : '#fff0c0')
+    }
+  }
+}
+// a jangseung for a backstop post: a carved face under a hat, staring at the plate
+function post(x, top, base, w) {
+  const l = x - (w >> 1)
+  g.rect(l - 1, top - 1, w + 2, base - top + 2, C.ink)
+  g.rect(l, top, w, base - top, '#6a4630')
+  g.rect(l + w - 2, top, 2, base - top, '#3e2618')
+  g.rect(l, top, 1, base - top, '#8a6040')
+  g.rect(l - 2, top + 4, w + 4, 2, '#3e2618')
+  g.rect(l + 1, top + 9, 2, 2, C.cream)
+  g.rect(l + w - 4, top + 9, 2, 2, C.cream)
+  g.rect(l + 2, top + 10, 1, 1, C.ink)
+  g.rect(l + w - 3, top + 10, 1, 1, C.ink)
+  g.rect(l + 1, top + 15, w - 3, 2, '#c02a3a')
+  g.rect(l + 2, top + 15, 1, 1, C.cream)
+  g.rect(l + 4, top + 15, 1, 1, C.cream)
+  for (let y = top + 24; y < base - 6; y += 9) g.rect(l + 2, y, w - 5, 1, '#3e2618')
+}
+// behind the batter: the net between two posts, torn where something went through it
+function backstop() {
+  post(46, 128, 213, 7)
+  const at = (u, v) => {
+    const y0 = 122 + 9 * u
+    return [13 + 30 * u, y0 + (226 - 14 * u - y0) * v]
+  }
+  const hole = (x, y) => ((x - 29) / 8) ** 2 + ((y - 162) / 15) ** 2 < 1 || (x > 31 && y < 132 + (x - 31) * 1.6)
+  const col = 'rgba(196,190,222,.42)'
+  const strand = (a, b) => !hole(...a) && !hole(...b) && g.line(a[0], a[1], b[0], b[1], col)
+  for (let i = 0; i <= 6; i++) for (let j = 0; j < 20; j++) strand(at(i / 6, j / 20), at(i / 6, (j + 1) / 20))
+  for (let j = 0; j <= 20; j++) for (let i = 0; i < 6; i++) strand(at(i / 6, j / 20), at((i + 1) / 6, j / 20))
+  // the frayed ends
+  g.line(26, 147, 25, 153, col)
+  g.line(33, 150, 34, 157, col)
+  g.line(36, 136, 35, 143, col)
+  post(9, 118, 229, 9)
+}
+// the crowd on the far side of the yard: masks in the dark, faint so the ball reads first
+function crowd(f) {
+  for (let i = 0; i < 25; i++) {
+    const x = 144 + i * 13.4 + Math.sin(i * 5.3) * 3
+    const y = 201 + Math.round(Math.sin(i * 2.1) * 2 + Math.sin(f * 0.045 + i * 1.7) * 0.8)
+    g.alpha(0.55)
+    g.ellipse(x, y + 6, 5, 6, '#150f28')
+    g.alpha(0.5)
+    g.ellipse(x, y, 3, 4, i % 5 === 2 ? '#e0a8a0' : '#d8d0e8')
+    g.alpha(0.8)
+    g.rect(x - 2, y - 1, 1, 1, C.ink)
+    g.rect(x + 1, y - 1, 1, 1, C.ink)
+    if (i % 3 === 0) g.rect(x - 1, y + 2, 2, 1, '#b02a3a')
+  }
+  g.alpha(1)
+}
+// the dirt, the chalk box round her feet and the plate under the ball's line
+function box() {
+  g.alpha(0.34)
+  g.ellipse(112, 220, 78, 10, '#6a4a40')
+  g.alpha(1)
+  const chalk = 'rgba(255,246,224,.62)'
+  for (const [a, b] of [
+    [70, 97],
+    [100, 119],
+    [122, 133],
+  ])
+    g.rect(a, 211, b - a, 1, chalk)
+  for (const [a, b] of [
+    [57, 80],
+    [84, 110],
+    [113, 125],
+  ])
+    g.rect(a, 229, b - a, 2, chalk)
+  g.line(69, 212, 58, 228, chalk)
+  g.line(133, 212, 125, 228, chalk)
+  g.rect(147, 219, 17, 1, C.cream)
+  g.rect(145, 220, 21, 2, C.cream)
+  g.rect(148, 222, 15, 1, '#b8b0c8')
+  g.rect(145, 223, 21, 1, 'rgba(5,4,14,.6)')
 }
 
 export class LastPitch {
@@ -255,8 +380,13 @@ export class LastPitch {
     const hit = this.hit
     g.camera(null)
     g.rect(0, 0, W, H, C.ink)
-    g.plate('palace', 0, 20, 0.62)
+    plate(0.62)
     this.drawMoon(res)
+    crowd(f)
+    lights(30, f)
+    lights(454, f)
+    backstop()
+    box()
     const t = this.t,
       rel = releaseOf(this.n),
       beat = beatOf(this.n)
@@ -374,7 +504,7 @@ export class LastPitch {
     g.ctx.beginPath()
     g.ctx.arc(PX, PY, PR, 0, Math.PI * 2)
     g.ctx.clip()
-    g.plate('palace', 0, 20, 1)
+    plate(1)
     if (swell) {
       g.alpha(0.25 * swell)
       g.rect(PX - PR, PY - PR, PR * 2, PR * 2, '#ff6a6a')
@@ -422,16 +552,20 @@ export class LastPitch {
     g.rect(0, 232, W, H - 232, C.ink)
     g.text('05:46  인왕산', 10, 4, { f: 'm', c: C.cream })
     g.text('LAST PITCH', W - 10, 4, { f: 'm', c: C.red, align: 'right' })
-    // the strike lamps, as on a scoreboard
-    g.text('S', W - 52, 24, { f: 's', c: C.dim, ol: C.ink })
-    for (let i = 0; i < STRIKES - 1; i++)
-      g.ellipse(W - 40 + i * 10, 28, 3, 3, i < Math.min(this.strikes, STRIKES - 1) ? '#ff3a48' : '#3a3450')
+    // the count board, top left (the touch pad's II is top right): yellow S lamps, a red O
+    g.rect(5, 21, 43, 25, C.ink)
+    g.rect(6, 22, 41, 23, C.panel)
+    g.rect(6, 22, 41, 1, C.line)
+    g.text('S', 10, 24, { f: 'm', c: C.cream })
+    g.text('O', 10, 35, { f: 'm', c: C.cream })
+    for (let i = 0; i < STRIKES - 1; i++) lamp(26 + i * 11, 28, i < this.strikes, C.gold)
+    lamp(26, 39, res === 'out', '#ff3a48')
     const a = btn(game, 'a')
     if (res) {
       if (res === 'out') mid('STRIKE OUT', 92, C.red, 'l', 2)
       else {
-        if (res === 'sweet') mid('SWEET SPOT', 98, C.gold, 'l')
-        mid('HOME RUN', 114, C.gold, 'l', 2)
+        if (res === 'sweet') mid('SWEET SPOT', 104, C.gold, 'l')
+        mid('HOME RUN', 120, C.gold, 'l', 2)
         // the bonus rises off the moon
         const k = this.resF
         if (k > 12 && this.gain) {
@@ -454,11 +588,27 @@ export class LastPitch {
     if (this.call && t - this.call.t < 50) mid(CALL[this.call.n], 92, C.red, 'l', 2)
     if (!this.n && t < 70) mid('BATTER UP', 92, C.gold, 'l', 2)
     const left = beatOf(this.n) - t
+    const now = this.ready || (this.hold != null && Math.abs(left + PITCH.lag) <= PITCH.win)
     if (this.hit) mid('', 240, C.gold)
-    else if (this.why) mid(this.why, 238, C.cyan, 'l')
-    else if (this.ready || (this.hold != null && Math.abs(left + PITCH.lag) <= PITCH.win))
-      mid('NOW!', 238, C.gold, 'l')
-    else if (this.hold != null && this.lvl === 2) mid('RELEASE ON THE BALL', 240, C.gold)
-    else mid(a + ' HOLD  CHARGE    RELEASE  SWING', 240, C.cream)
+    else if (this.why) mid(this.why, 236, C.cyan, 'l')
+    else if (now) {
+      mid('NOW!', 236, C.gold, 'l')
+      // and where the eyes are: under the ring the ball is closing on
+      g.text('NOW!', ZX, ZY + 15, { f: 'm', c: this.f & 2 ? C.gold : C.cream, align: 'center', ol: C.ink })
+    } else if (this.hold != null && this.lvl === 2) mid('RELEASE ON THE BALL', 238, C.gold)
+    else mid(a + ' HOLD  CHARGE    RELEASE  SWING', 238, C.cream)
+    // the CHARGE meter: a notch where the bat starts to glow, gold when it is full
+    if (!this.hit) {
+      const full = chargeFrames(run.build)
+      const q = this.hold != null ? clamp(this.hold / full, 0, 1) : 0
+      const x = W / 2 - 48,
+        y = 255
+      g.text('CHARGE', x - 4, y - 2, { f: 's', c: q >= 1 ? C.gold : C.dim, align: 'right' })
+      g.rect(x - 1, y - 1, 98, 7, q >= 1 && this.f & 4 ? C.gold : C.line)
+      g.rect(x, y, 96, 5, '#16102a')
+      g.rect(x, y, Math.round(96 * q), 5, q >= 1 ? (this.f & 4 ? C.gold : C.cream) : q >= 0.4 ? C.cream : '#8a86a8')
+      g.rect(x + Math.round(96 * 0.4), y - 1, 1, 7, C.ink)
+      if (q >= 1) g.text('MAX', x + 101, y - 2, { f: 's', c: C.gold })
+    }
   }
 }

@@ -248,17 +248,19 @@ export function updateHazards(w, dt) {
         break
       }
       case 'tiger': {
+        if (h.t < h.delay) break
         h.x += h.vx * dt
         procs.tigerStep(w, h)
         for (const e of w.enemies) {
           if (!w.targetable(e) || h.hits.has(e)) continue
-          if (Math.abs(e.x - h.x) < bodyW(e) + 24 && Math.abs(e.y - h.y) < 28) {
+          if (Math.abs(e.x - h.x) < bodyW(e) + 24 && Math.abs(e.y - h.y) < (h.twin ? 40 : 28)) {
             h.hits.add(e)
             procs.tigerHit(w, h, e)
           }
         }
         for (const s of w.shots)
-          if (s.owner !== 'p' && Math.abs(s.x - h.x) < 30 && Math.abs(s.y - h.y) < 30) s.gone = true
+          if (s.owner !== 'p' && Math.abs(s.x - h.x) < 30 && Math.abs(s.y - h.y) < (h.twin ? 40 : 30))
+            s.gone = true
         const out = h.dir > 0 ? h.x > w.roomR + 60 : h.x < w.roomL - 60
         if (out) {
           if (h.pass < h.passes) {

@@ -1,3 +1,4 @@
+import { SP_UNIT, SP_STOCKS, spellCost, SPELL_GOLD } from '../data/spirit.js'
 import { objective } from '../sim/procession.js'
 import { markTurns } from './itinerary.js'
 import { distance } from '../sim/passage.js'
@@ -420,28 +421,34 @@ export function drawHud(w, run, o = {}) {
     fading: p.claimUntil - w.time < 1.2 && Math.floor(w.time * 8) % 2,
   })
   g.text(hp + '/' + maxHp, 128, 0, { f: 's', align: 'center', c: low ? '#ff9075' : '#8fffdc' })
-  // Three stocks of spirit, a lightning pip for each available dodge
-  // and a separate refill strip for the next pip.
+  // Gold always marks exactly the two stocks the next SPECIAL will take.
   const sp = p.sp
-  g.text('SP', 34, 21, { f: 's', c: sp >= 100 ? CYAN : '#86b4dc' })
-  for (let i = 0; i < 3; i++) {
-    const x = 48 + i * 25
-    const fill = clamp((sp - i * 100) / 100, 0, 1)
-    g.rect(x - 1, 23, 25, 7, INK)
-    enamel(x, 24, 23, 5, STEEL)
-    const lit = fill === 1
+  const n = Math.floor(sp / SP_UNIT)
+  const twin = spellCost(sp) === 2
+  g.text(twin ? 'SP×2' : 'SP', 34, 21, { f: 's', c: twin ? SPELL_GOLD : n ? CYAN : '#86b4dc' })
+  for (let i = 0; i < SP_STOCKS; i++) {
+    const x = 59 + i * 13
+    const fill = clamp(sp / SP_UNIT - i, 0, 1)
+    g.rect(x - 1, 23, 13, 7, INK)
+    enamel(x, 24, 11, 5, STEEL)
+    const lit = i < n
+    const hot = twin && lit && i >= n - 2
     enamel(
       x,
       24,
-      Math.round(23 * fill),
+      lit ? 11 : Math.floor(11 * fill),
       5,
-      lit ? ['#ffffff', '#b0ffff', CYAN, '#138bcd'] : ['#9fc3ff', '#5ea7eb', '#358ad6', '#385194']
+      hot
+        ? ['#ffffdc', '#ffe897', SPELL_GOLD, '#df6a24']
+        : lit
+          ? ['#ffffff', '#b0ffff', CYAN, '#138bcd']
+          : ['#9fc3ff', '#5ea7eb', '#358ad6', '#385194']
     )
     if (lit) {
-      const t = Math.floor(w.time * 30 - i * 11) % 48
-      if (p.st === 'charge' && p.focus > 0 && i === Math.floor(sp / 100) - 1) {
-        enamel(x, 24, Math.round(23 * p.focus), 5, ['#fff1ff', '#ffc8ff', '#db77ff', '#8b3fc8'])
-      } else if (t > 0 && t < 22) g.rect(x + t, 24, 2, 5, CREAM)
+      const t = Math.floor(w.time * 30 - i * 6) % 48
+      if (p.st === 'charge' && p.focus > 0 && i === n - 1) {
+        enamel(x, 24, Math.round(11 * p.focus), 5, ['#fff1ff', '#ffc8ff', '#db77ff', '#8b3fc8'])
+      } else if (t > 0 && t < 10) g.rect(x + t, 24, 2, 5, CREAM)
     }
   }
   for (let i = 0; i < b.dodges; i++) {

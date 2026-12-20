@@ -647,6 +647,21 @@ const mix3 = (p, i, c, k) => [
 // fur pixel never flips against the jacket or outline pixel beside it; dark pixels (eyes, snout,
 // outline, the black clothes) are left alone.
 const LOOKS = {
+  // Ink stays dark even in a flare. Muzzle and paws stay ivory.
+  goldTiger(p) {
+    tone(p, (h, s, v) => {
+      if (v < 0.23) return fromHsv(337, 0.52, v)
+      if (s < 0.22) return fromHsv(43, 0.17, Math.min(1, v * 1.07))
+      return fromHsv(17 + v * 26, 0.95 - v * 0.15, Math.min(1, v * 1.09))
+    })
+  },
+  snowTiger(p) {
+    tone(p, (h, s, v) => {
+      if (v < 0.32) return fromHsv(228, 0.66, v)
+      if (h > 158 && h < 288 && s > 0.5) return fromHsv(194, 0.77, Math.min(1, v * 1.18))
+      return fromHsv(196, 0.45 * (1 - v) + 0.05, Math.min(1, v * 1.11))
+    })
+  },
   // PACK LEADER: the white fur dyed grey (mid grey and up: the face has to hold against STAGE 6's
   // dark hall), the jacket ember, every cyan glow (trim, claws, eyes) amber. Teeth, soles stay white.
   ink(p, w, h) {

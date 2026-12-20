@@ -1,3 +1,4 @@
+import { SP_CAP, SP_UNIT } from '../data/spirit.js'
 // One room of combat. Pure logic: no DOM, so tests and bots can run it headless.
 import { Rng, clamp, W, H, VW, VH, bodyW, bodyH } from '../core/util.js'
 import { FLOOR, FLOOR_BOTTOM, STAGES } from '../data/stages.js'
@@ -677,8 +678,8 @@ export class World {
   spirit(n) {
     const p = this.player
     const before = p.sp
-    p.sp = Math.min(300, p.sp + n * this.b.spiritGain)
-    if (Math.floor(before / 100) < Math.floor(p.sp / 100)) this.sfx('ready')
+    p.sp = Math.min(SP_CAP, p.sp + n * this.b.spiritGain)
+    if (Math.floor(before / SP_UNIT) < Math.floor(p.sp / SP_UNIT)) this.sfx('ready')
   }
   // ---------- damage: player -> enemy ----------
   // info: {dmg, kind, dir, launch:[vx,vz], kb, stun, hs, proc, crit, breaks, color, spark}
@@ -822,7 +823,7 @@ export class World {
       this.score(10 + dmg)
       const mastery =
         info.kind === 'charge' || info.kind === 'throw' || info.kind === 'air' || info.kind === 'reflect'
-      this.spirit(info.kind === 'special' ? 0 : this.belt ? (mastery ? 6 : 2) : 4)
+      this.spirit(info.kind === 'special' || info.spent ? 0 : this.belt ? (mastery ? 6 : 2) : 4)
     }
     if (juice) {
       const lethal = direct && e.hp <= 0
@@ -1024,7 +1025,7 @@ export class World {
     this.stats.kills++
     this.run.kills++
     this.score(e.def.pts * (e.elite ? 2 : 1))
-    this.spirit(this.belt ? 4 : 10)
+    if (info.kind !== 'special' && !info.spent) this.spirit(this.belt ? 4 : 10)
     if (e.type !== 'twinlet') this.hordeKO++
     if (this.b.has.has('heart')) this.heal(1)
     // CLUB SEIZED reads how a boss went down (sim/arcade.js bossFeats)

@@ -1,3 +1,4 @@
+import { SP_UNIT, SPELL_GOLD } from '../data/spirit.js'
 // The slugger. Frame counts are at 60 fps; attack speed scales them.
 import { streetMoves, followable, takeOff, branch, attackHeight, batKO, spikeFloor } from './techniques.js'
 import { contact, resolveAir, vaultStep, onBeat, rallyContact } from './rally.js'
@@ -917,7 +918,7 @@ export function updatePlayer(w, p, dt) {
       p.frame = 15
       if (!p.tigerOut && p.t > 0.14) {
         p.tigerOut = true
-        procs.tiger(w, p)
+        procs.tiger(w, p, p.twin)
       }
       if (p.t > 0.5) {
         p.st = 'idle'
@@ -1168,16 +1169,20 @@ function startJump(w, p) {
   return true
 }
 function startSpecial(w, p) {
-  if (p.sp >= 100) {
-    p.sp -= 100
+  if (p.sp >= SP_UNIT) {
+    p.twin = procs.cast(w, p) === 2
     p.st = 'special'
     p.t = 0
     p.tigerOut = false
     p.atk = null
     // TAEJIN cuts through the lane himself, the way the stick points
-    p.wisp = mv(p, 'special') === 'wisp' ? { i: -1, n: procs.wispCuts(w), dir: p.inp.x || p.dir } : null
+    p.wisp =
+      mv(p, 'special') === 'wisp'
+        ? { i: -1, n: procs.wispCuts(w), dir: p.inp.x || p.dir, twin: p.twin, left: p.x, right: p.x }
+        : null
     w.flash = 0.6
-    w.flashColor = '#5ef0ff'
+    w.flashColor = p.twin ? SPELL_GOLD : '#5ef0ff'
+    if (p.twin) w.pop(p.x, p.y - 78, p.wisp ? '귀화십자' : '쌍호출격', SPELL_GOLD)
     w.hitstop = Math.max(w.hitstop, 6)
     w.sfx(p.wisp ? 'wisp' : 'tiger')
     return true
@@ -1370,8 +1375,8 @@ function updateGrab(w, p, dt) {
   if (wants(w, p, 'c')) return releaseGrab(w, p, true)
   // SPECIAL in a grab with a bar of SPIRIT: the slugger's own super throw, and it costs no HP
   if (w.phase === 'fight' && wants(w, p, 'd')) {
-    if (g.boss) return startBossSlam(w, p)
-    if (p.sp >= 100) return superThrow(w, p)
+    if (g.boss) return startBossSlam(w, p, procs.cast(w, p))
+    if (p.sp >= SP_UNIT) return superThrow(w, p)
     w.sfx('deny')
   }
   if (wants(w, p, 'b')) return g.boss ? startBossSlam(w, p) : throwIt(w, p, -p.dir, true)
@@ -1419,6 +1424,7 @@ function bossFree(w, e) {
 }
 function throwIt(w, p, dir, suplex = false, spun = false, sup = false) {
   const e = p.grab.e
+  const twin = sup && p.grab.twin
   p.grab = null
   p.st = 'atk'
   p.t = 0
@@ -1440,30 +1446,35 @@ function throwIt(w, p, dir, suplex = false, spun = false, sup = false) {
   p.dir = dir
   e.st = 'hurt'
   w.hit(e, {
-    dmg: sup ? 36 : suplex ? 22 : spun ? 20 : 16,
+    spent: sup,
+    dmg: twin ? 72 : sup ? 36 : suplex ? 22 : spun ? 20 : 16,
     kind: 'throw',
     dir,
     launch: sup ? [520, 210] : suplex ? [160, 330] : spun ? [440, 190] : [360, 170],
     hs: sup ? 10 : 7,
     noHooks: true,
   })
-  if (e.st === 'air') e.fly = { by: 'throw', hits: new Set([e]), power: sup ? 46 : 22, owner: 'p' }
+  if (e.st === 'air')
+    e.fly = { by: 'throw', hits: new Set([e]), power: twin ? 68 : sup ? 46 : 22, owner: 'p' }
+  if (twin) procs.tiger(w, p)
   w.sfx('heavy')
   w.shake = Math.max(w.shake, sup ? 7 : 4)
 }
-// SPECIAL in a grab: a bar of SPIRIT, no HP. DANBI whirls the TIGER SWING, TAEJIN hits a FUNGO.
+// SPECIAL in a grab uses the same tier as on the ground. DANBI whirls the TIGER SWING, TAEJIN hits a FUNGO.
 function superThrow(w, p) {
-  p.sp -= 100
+  const twin = procs.cast(w, p) === 2
+  p.grab.twin = twin
+  const color = twin ? SPELL_GOLD : '#5ef0ff'
   w.flash = 0.5
-  w.flashColor = '#5ef0ff'
+  w.flashColor = color
   w.hitstop = Math.max(w.hitstop, 6)
   p.inv = Math.max(p.inv, 0.1)
   if (mv(p, 'super') === 'fungo') {
-    w.pop(p.x, p.y - 84, 'FUNGO', '#5ef0ff')
+    w.pop(p.x, p.y - 84, twin ? 'FUNGO +' : 'FUNGO', color)
     w.sfx('wisp')
     return startFungo(w, p)
   }
-  w.pop(p.x, p.y - 84, 'TIGER SWING', '#5ef0ff')
+  w.pop(p.x, p.y - 84, twin ? 'TIGER SWING +' : 'TIGER SWING', color)
   w.sfx('tiger')
   startSwing(w, p, true)
 }
@@ -1472,6 +1483,7 @@ function superThrow(w, p) {
 // harder, untouchable, with a cyan ring on the floor at every half turn.
 const SWING = { t: 0.8, r: 28, turns: 2, dmg: 12, launch: [250, 210], ring: '#fff6e0' }
 const TSWING = { t: 1.1, r: 34, turns: 3, dmg: 20, launch: [300, 240], ring: '#5ef0ff' }
+const DOUBLE_SWING = { ...TSWING, dmg: 38, r: 44, ring: SPELL_GOLD }
 function startSwing(w, p, sup = false) {
   const g = p.grab
   p.st = 'swing'
@@ -1492,7 +1504,7 @@ function updateSwing(w, p, dt) {
     p.st = 'idle'
     return
   }
-  const S = g.sup ? TSWING : SWING
+  const S = g.twin ? DOUBLE_SWING : g.sup ? TSWING : SWING
   if (g.sup) p.inv = Math.max(p.inv, 0.05)
   const k = Math.min(1, p.t / S.t)
   // easing in: the first half turn is a heave, then it whirls
@@ -1530,7 +1542,9 @@ function updateSwing(w, p, dt) {
     if (o === e || o.dead || o.ally || p.hitSet.has(o) || o.st === 'enter') continue
     if (Math.abs(o.x - e.x) < bodyW(o) + 14 && Math.abs(o.y - e.y) < 13 && (o.z || 0) < 40) {
       const d = Math.sign(o.x - p.x) || 1
-      if (w.hit(o, { dmg: S.dmg, kind: 'throw', dir: d, launch: S.launch, hs: 6, breaks: true }))
+      if (
+        w.hit(o, { spent: g.sup, dmg: S.dmg, kind: 'throw', dir: d, launch: S.launch, hs: 6, breaks: true })
+      )
         p.hitSet.add(o)
     }
   }
@@ -1592,7 +1606,8 @@ function updateFungo(w, p, dt) {
   p.swung = false
   e.st = 'hurt'
   w.hit(e, {
-    dmg: 46,
+    spent: true,
+    dmg: g.twin ? 92 : 46,
     kind: 'throw',
     dir: p.dir,
     launch: [600, 230],
@@ -1601,18 +1616,19 @@ function updateFungo(w, p, dt) {
     breaks: true,
     noHooks: true,
   })
-  if (e.st === 'air') e.fly = { by: 'throw', hits: new Set([e]), power: 46, owner: 'p' }
+  if (e.st === 'air') e.fly = { by: 'throw', hits: new Set([e]), power: g.twin ? 68 : 46, owner: 'p' }
+  if (g.twin) procs.crossCut(w, p, p.x, p.x + p.dir * 150, p.dir, e)
   w.sfx('crack')
   w.kick(p.dir, 7, 10)
 }
 // A boss on its OPENING is grabbed where it stands: two knees, then she hauls it off its feet and
 // drives it into the floor. No flight; the slam ends the OPENING. ~40 x the STAGE's HP scale.
-function startBossSlam(w, p) {
+function startBossSlam(w, p, cost = 0) {
   const e = p.grab.e
   p.grab = null
   p.st = 'bslam'
   p.t = 0
-  p.bslam = { e, hit: false }
+  p.bslam = { e, hit: false, cost }
   w.sfx('bigswing')
 }
 function updateBossSlam(w, p, dt) {
@@ -1631,7 +1647,8 @@ function updateBossSlam(w, p, dt) {
     e.z = 0
     const dir = p.dir
     w.hit(e, {
-      dmg: 40 * (STAGE_SCALE[w.stage]?.hp ?? 1),
+      spent: g.cost,
+      dmg: (40 + 26 * (g.cost || 0)) * (STAGE_SCALE[w.stage]?.hp ?? 1),
       kind: 'throw',
       dir,
       hs: 12,
@@ -1639,7 +1656,9 @@ function updateBossSlam(w, p, dt) {
       noHooks: true,
       spark: '#ffcf3f',
     })
-    w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, 'SLAM!', '#ffcf3f', { big: true })
+    w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, g.cost === 2 ? 'SLAM!!' : 'SLAM!', '#ffcf3f', {
+      big: true,
+    })
     w.addFx({ type: 'ring', x: e.x, y: e.y, z: 0, life: 0.4, color: '#ffcf3f', r: 54, flat: true })
     for (let i = -1; i <= 1; i++) w.addFx({ type: 'dust', x: e.x + i * 22, y: e.y, life: 0.45 })
     w.kick(dir, 9, 12)
@@ -1667,6 +1686,8 @@ function updateWisp(w, p, dt) {
   const k = p.wisp
   const per = WISP.cut + WISP.gap
   const t = p.t - WISP.start
+  k.left = Math.min(k.left ?? p.x, p.x)
+  k.right = Math.max(k.right ?? p.x, p.x)
   p.vx = 0
   if (t < 0) {
     p.frame = 4
@@ -1675,6 +1696,10 @@ function updateWisp(w, p, dt) {
   const i = Math.floor(t / per)
   if (i >= k.n) {
     p.frame = 7
+    if (k.twin && !k.closed) {
+      k.closed = true
+      procs.crossCut(w, p, k.left, k.right, k.dir)
+    }
     if (t > k.n * per + WISP.end) {
       p.wisp = null
       p.st = 'idle'
@@ -1725,7 +1750,7 @@ function updateWisp(w, p, dt) {
   procs.tigerStep(w, { t: p.t, x: p.x, y: p.y })
   for (const e of w.enemies) {
     if (!w.targetable(e) || k.hits.has(e)) continue
-    if (Math.abs(e.x - p.x) < bodyW(e) + 22 && Math.abs(e.y - p.y) < 20 && (e.z || 0) < 60) {
+    if (Math.abs(e.x - p.x) < bodyW(e) + 22 && Math.abs(e.y - p.y) < (k.twin ? 29 : 20) && (e.z || 0) < 60) {
       k.hits.add(e)
       procs.wispHit(w, p, e, i, k.n)
     }

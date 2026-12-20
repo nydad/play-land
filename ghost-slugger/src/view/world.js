@@ -1,3 +1,4 @@
+import { SPELL_GOLD } from '../data/spirit.js'
 import { thread, drawBrass, drawGuardian, drawPot, jewel } from './folk.js'
 import { onBeat } from '../sim/rally.js'
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
@@ -1684,17 +1685,30 @@ function drawHazardActor(w, h) {
   if (h.kind === 'tiger') {
     // SPECIAL: a solid cyan beast behind everyone on the floor, shown for its dash across the
     // view only (the hits it lands stay in front), two hard speed lines at its back
-    if (h.t > 0.55 || (h.t > 0.4 && Math.floor(h.t * 30) % 2)) return
+    if (h.t < h.delay) return
+    if (!h.twin && (h.t > 0.55 || (h.t > 0.4 && Math.floor(h.t * 30) % 2))) return
+    const plumes = h.white ? '#c2fffa' : h.twin ? SPELL_GOLD : '#5ef0ff'
     const f = 'lords:' + (12 + (Math.floor(h.t * 14) % 2 ? 1 : 3))
     for (let i = 0; i < 2; i++)
-      g.rect(
-        Math.min(h.x - h.dir * 20, h.x - h.dir * 56),
-        h.y - 30 - i * 16,
-        36,
-        1,
-        i ? '#ffffff' : '#5ef0ff'
-      )
-    g.spr(f, h.x, h.y, { flip: h.dir < 0, flash: 0.5, flashColor: '#5ef0ff' })
+      g.rect(Math.min(h.x - h.dir * 20, h.x - h.dir * 56), h.y - 30 - i * 16, 36, 1, i ? '#ffffff' : plumes)
+    if (h.twin) {
+      const step = Math.floor(h.t * 180)
+      for (let i = 0; i < 8; i++) {
+        const n = (step + i * 17) % 68
+        const a = h.x - h.dir * (n + 10),
+          b = h.y - 3 - ((i * 7 + n * 0.32) % 32)
+        g.line(a, b, a - h.dir * (3 + (i % 4)), b - 1, i % 2 ? plumes : '#fff3d4')
+      }
+      g.ellipse(h.x, h.y, 34, 4, '#110e29')
+      g.line(h.x - 32, h.y, h.x + 32, h.y, plumes, 2)
+    }
+    g.sprHue(f, h.x, h.y, h.white ? 'snowTiger' : h.twin ? 'goldTiger' : null, {
+      flip: h.dir < 0,
+      scale: h.twin ? 1.02 : 1,
+      alpha: h.twin ? 0.93 : 1,
+      flash: h.twin ? 0.08 : 0.5,
+      flashColor: plumes,
+    })
   } else if (h.kind === 'decoy') {
     const a = 0.5 + 0.3 * Math.sin(w.time * 30)
     g.spr(h.frame, h.x, h.y, { flip: h.dir < 0, sil: '#5ef0ff', alpha: a })
@@ -2094,6 +2108,32 @@ function drawFx(w) {
         g.star(tip, at(len), 9, 5, 6, f.t * 14, INK)
         g.star(tip, at(len), 7, 4, 6, f.t * 14, '#bccce6')
         g.ellipse(tip, at(len), 3, 3, '#ff5c41')
+        break
+      }
+      case 'crossCut': {
+        const v = f.dir > 0 ? f.x : f.x1
+        const dx = (f.x1 - f.x) * f.dir
+        const r = Math.min(37, Math.abs(dx) * 0.29)
+        for (let i = 0; i < 2; i++) {
+          const u = k - i * 0.11
+          if (u <= 0 || u >= 0.89) continue
+          const a = clamp((u - 0.38) / 0.51, 0, 1)
+          const b = clamp(u / 0.22, 0, 1)
+          const x0 = v + a * dx,
+            x1 = v + b * dx
+          const dy = i ? -r : r
+          const y0 = y + (2 * a - 1) * dy,
+            y1 = y + (2 * b - 1) * dy
+          const color = i ? '#7affff' : SPELL_GOLD
+          g.line(x0, y0, x1, y1, i ? '#145994' : '#994221', u < 0.5 ? 6 : 4)
+          g.line(x0, y0, x1, y1, color, u < 0.5 ? 4 : 2)
+          g.line(x0, y0, x1, y1, '#ffffed')
+        }
+        if (k > 0.16 && k < 0.68) {
+          const sz = (16 * (0.68 - k)) / 0.52
+          g.star(v + dx / 2, y, sz, 2, 4, 0, SPELL_GOLD)
+          g.star(v + dx / 2, y, sz * 0.73, 2, 4, 0, '#ffffff')
+        }
         break
       }
       case 'cut': {

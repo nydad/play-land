@@ -1,3 +1,4 @@
+import { SP_CAP } from '../data/spirit.js'
 // ??? nodes: one short scene, two or three choices. run() returns the result line.
 // plate: the backdrop, a place where the scene could happen (all of them ship as stage plates).
 // Effects only touch the run; the screen shows the line and moves on.
@@ -131,7 +132,7 @@ export const EVENTS = [
       {
         label: '절만 하고 간다',
         run: (run) => {
-          run.sp = Math.min(300, (run.sp || 0) + 100)
+          run.sp = Math.min(SP_CAP, (run.sp || 0) + 100)
           return '절을 두 번 했다. 기력 +100.'
         },
       },

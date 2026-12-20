@@ -315,8 +315,16 @@ export class Bot {
     } else if (free && !out.a) {
       this.fight(w, p, out)
     }
-    // spirit
-    if (p.sp >= 100 && free && p.st !== 'charge' && this.rng.chance(0.03 * s.special)) {
+    // Bank the next twin spell through a few exchanges. Still spend
+    // singles under pressure, at low health or against a boss.
+    const bank =
+      w.belt &&
+      p.sp < 300 &&
+      !w.boss &&
+      !threat &&
+      p.hp > w.b.maxHp * 0.3 &&
+      w.belt.index % 4 < (s.special < 0.5 ? 1 : s.special < 0.8 ? 2 : 3)
+    if (!bank && p.sp >= 100 && free && p.st !== 'charge' && this.rng.chance(0.03 * s.special)) {
       const near = w.enemies.filter((e) => !e.dead && !e.ally && Math.abs(e.x - p.x) < 140)
       if (near.length >= 3 || w.boss) {
         out.d = true

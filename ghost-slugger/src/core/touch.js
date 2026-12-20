@@ -1,4 +1,5 @@
 // Mouse/touch: clicks become menu taps; in a fight, a floating stick and four buttons appear.
+import { spellCost } from '../data/spirit.js'
 import { W, H } from './util.js'
 
 export function attachTouch(game, canvas, root, fit) {
@@ -30,6 +31,8 @@ export function attachTouch(game, canvas, root, fit) {
     </div>
     <button class="pause" data-b="pause">II</button>`
   root.appendChild(pad)
+  const special = pad.querySelector('.b-d')
+  let twin = false
   const zone = pad.querySelector('#stickzone')
   const base = pad.querySelector('.base')
   const knob = pad.querySelector('.knob')
@@ -135,6 +138,13 @@ export function attachTouch(game, canvas, root, fit) {
   document.addEventListener('visibilitychange', () => document.hidden && dropAll())
   game.updatePad = () => {
     const want = game.touchMode && !!game.scene?.wantsPad?.()
+    const powered = want && spellCost(game.scene.w?.player?.sp) === 2
+    if (powered !== twin) {
+      twin = powered
+      special.classList.toggle('charged', twin)
+      special.textContent = twin ? 'SP×2' : 'SP'
+      special.setAttribute('aria-label', twin ? '강화 스펠 2칸' : '스펠')
+    }
     pad.classList.toggle('bat-only', want && !!game.scene.batOnly)
     if (want !== padOn) {
       padOn = want

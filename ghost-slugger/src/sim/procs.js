@@ -1,3 +1,4 @@
+import { SP_CAP, spellCost, SP_UNIT, SPELL_GOLD } from '../data/spirit.js'
 // Charm effects and the shared special-move effects. Called from world/player.
 import { clamp, bodyW } from '../core/util.js'
 import { openUp } from './bounty.js'
@@ -231,9 +232,9 @@ function decoy(w, x, y, dmg) {
 export function roomStart(w) {
   const p = w.player
   if (!p) return
-  if (has(w, 'mask')) p.sp = Math.min(300, p.sp + 50)
+  if (has(w, 'mask')) p.sp = Math.min(SP_CAP, p.sp + 50)
   const sp = (w.run.meta?.spirit || 0) * 30 + w.b.roomSp
-  if (sp) p.sp = Math.min(300, p.sp + sp)
+  if (sp) p.sp = Math.min(SP_CAP, p.sp + sp)
 }
 export function tick(w, dt) {
   const burnTick = (e) => {
@@ -426,11 +427,47 @@ export function kunai(w, p) {
       color: '#c47bff',
     })
 }
-export function tiger(w, p) {
+// Read the tier once, at the accepted button press. Grabs and delayed
+// attacks carry this decision through hit stop, a pick-up and a resume.
+export function cast(w, p) {
+  const cost = spellCost(p.sp)
+  if (!cost) return 0
+  p.sp -= cost * SP_UNIT
+  w.run.count(cost === 2 ? 'greatSpells' : 'spells')
+  if (cost === 2) {
+    w.sfx('surge')
+    w.addFx({ type: 'ring', x: p.x, y: p.y, z: 2, life: 0.34, color: SPELL_GOLD, r: 62, flat: true })
+  }
+  return cost
+}
+
+export function tiger(w, p, twin = false) {
   const n = has(w, 'soul_special') ? 2 : 1
+  // The first catches a line of targets. A white tiger from the far
+  // side cuts off their escape and sweeps the back of the player.
+  if (twin) {
+    w.hazards.push({
+      owner: 'p',
+      kind: 'tiger',
+      twin: true,
+      white: true,
+      delay: 0.23,
+      x: p.dir > 0 ? w.roomR + 54 : w.roomL - 54,
+      y: clamp(p.y + (p.y <= (w.floor[0] + w.floor[1]) / 2 ? 18 : -18), w.floor[0], w.floor[1]),
+      dir: -p.dir,
+      vx: -p.dir * 472,
+      life: 1.4,
+      t: 0,
+      hits: new Set(),
+      dmg: 54,
+      passes: 1,
+      pass: 1,
+    })
+  }
   w.hazards.push({
     owner: 'p',
     kind: 'tiger',
+    twin,
     x: p.x - p.dir * 50,
     y: p.y,
     dir: p.dir,
@@ -438,7 +475,7 @@ export function tiger(w, p) {
     life: 1.4,
     t: 0,
     hits: new Set(),
-    dmg: 48,
+    dmg: twin ? 62 : 48,
     passes: n,
     pass: 1,
   })
@@ -450,12 +487,12 @@ export function tigerHit(w, h, e) {
     dmg: h.dmg * mult,
     kind: 'special',
     dir: h.dir,
-    launch: [220, 270],
-    hs: 6,
+    launch: h.white ? [305, 265] : h.twin ? [95, 240] : [220, 270],
+    hs: h.white ? 8 : 6,
     breaks: true,
     combo: true,
     proc: true,
-    color: '#5ef0ff',
+    color: h.twin ? SPELL_GOLD : '#5ef0ff',
   })
   if (has(w, 'thunder_special')) bolt(w, e.x, e.y, val(w, 'thunder_special'))
 }
@@ -470,10 +507,10 @@ export function wispHit(w, p, e, i, n) {
   const last = i === n - 1
   const echo = i >= 3 ? val(w, 'soul_special') / 100 : 1
   w.hit(e, {
-    dmg: (last ? 22 : 17) * echo,
+    dmg: (last ? 22 : 17) * echo * (p.wisp?.twin ? 1.16 : 1),
     kind: 'special',
     dir: p.dir,
-    launch: last ? [250, 270] : [30, 150],
+    launch: last && !p.wisp?.twin ? [250, 270] : [30, 150],
     hs: last ? 6 : 3,
     breaks: true,
     combo: true,
@@ -483,6 +520,33 @@ export function wispHit(w, p, e, i, n) {
   if (has(w, 'thunder_special')) bolt(w, e.x, e.y, val(w, 'thunder_special'))
 }
 export const wispCuts = (w) => (has(w, 'soul_special') ? 5 : 3)
+// Two strokes close over the ground the player actually crossed. Never
+// choose an off-screen target or jump the slugger to the centre of the cut.
+export function crossCut(w, p, x0, x1, dir, thrown = null) {
+  const left = Math.max(w.roomL, Math.min(x0, x1) - 33)
+  const right = Math.min(w.roomR, Math.max(x0, x1) + 33)
+  const y = p.y
+  w.addFx({ type: 'crossCut', x: left, x1: right, y, z: 28, dir, life: 0.32 })
+  w.sfx('doublecut')
+  w.kick(dir, 5, 9)
+  for (const s of w.shots) {
+    if (s.owner !== 'p' && s.x >= left && s.x <= right && Math.abs(s.y - y) <= 42) s.gone = true
+  }
+  for (const e of w.enemies) {
+    if (e === thrown || e.x < left - bodyW(e) || e.x > right + bodyW(e) || Math.abs(e.y - y) > 42) continue
+    w.hit(e, {
+      dmg: 54,
+      kind: 'special',
+      dir,
+      launch: [300, 245],
+      hs: 8,
+      breaks: true,
+      combo: true,
+      proc: true,
+      color: SPELL_GOLD,
+    })
+  }
+}
 export function fireRing(w, p) {
   for (let i = 0; i < 6; i++)
     trail(w, p.x + Math.cos(i) * 30, p.y + Math.sin(i) * 10, val(w, 'fire_special'), 2)

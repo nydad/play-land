@@ -1,9 +1,10 @@
 // Charge beyond the white release window to spend a single spirit stock.
 // No auto-cast, no drain during the wind-up and no cost for a dodge or jump.
+import { SP_UNIT } from '../data/spirit.js'
 import { VW, clamp } from '../core/util.js'
 import { reflect } from './procs.js'
 
-const possible = (w, p) => w.belt && w.phase === 'fight' && !p.ride && !w.cage && p.sp >= 100
+const possible = (w, p) => w.belt && w.phase === 'fight' && !p.ride && !w.cage && p.sp >= SP_UNIT
 export function focusBat(w, p) {
   const was = p.focus
   const lead = 0.16 * w.b.sweetWin
@@ -16,7 +17,7 @@ export function focusBat(w, p) {
 export function releaseDrive(w, p) {
   // Only a charge shown as ready on a held frame may spend spirit.
   if (p.focus !== 1 || !possible(w, p)) return false
-  p.sp -= 100
+  p.sp -= SP_UNIT
   p.inv = Math.max(p.inv, 0.13)
   p.focus = 0
   return true

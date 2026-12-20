@@ -1,5 +1,6 @@
 // Field events never own the camera or the input. Missing a bonus doesn't
 // block the route. The batting cage machine is a friendly source of throws.
+import { setupPlay, playWave, stepPlay } from './breakthrough.js'
 import { setupPassage, passageStep } from './procession.js'
 import { setupDevice, stepDevice } from './devices.js'
 import { dropCard } from './arcade.js'
@@ -12,6 +13,7 @@ export function startEvent(w) {
   setupMod(w)
   setupDevice(w)
   setupPassage(w)
+  setupPlay(w)
   if (w.room.event === 'cage') {
     w.machine = { x: w.right - 2, y: w.player.y, next: 1.6, lamp: null, count: 0 }
     w.belt.receipt = { text: '공을 쳐서 적에게', color: '#a3faff', t: w.time }
@@ -23,6 +25,7 @@ export function startEvent(w) {
 }
 
 export function waveEvent(w) {
+  playWave(w)
   if (w.room.event === 'courier' && w.wave === 1) {
     w.spawn({ type: 'goldbag', side: 'L', lane: 2 })
     w.belt.receipt = { text: '외눈깨비를 쫓아라', color: '#ffcf3f', t: w.time }
@@ -30,6 +33,15 @@ export function waveEvent(w) {
   }
 }
 export function finishEvent(w) {
+  // Intact timbers collapse when the last guard falls. A missed
+  // rescue or a live fire can must never linger at the turn.
+  if (w.play?.kind === 'roadblock') {
+    for (const a of w.play.posts)
+      if (a.hp > 0) {
+        for (const dx of [-11, 0, 11]) w.addFx({ type: 'dust', x: a.x + dx, y: a.y, life: 0.36 })
+      }
+  }
+  w.play = null
   // Leave a dead landing safe, including the walk through its exit.
   // Re-arm at the next landing only after another visible warning.
   const v = w.trial
@@ -75,6 +87,7 @@ export function streetEventStep(w, dt) {
   }
   stepDevice(w, dt)
   passageStep(w, dt)
+  stepPlay(w, dt)
   const m = w.machine
   if (!m) return
   m.x = w.right + 1

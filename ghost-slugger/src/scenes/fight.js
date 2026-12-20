@@ -8,6 +8,7 @@ import { captureStreet, restoreStreet } from '../sim/checkpoint.js'
 import { syncFeats } from '../save.js'
 import { drawWorld } from '../view/world.js'
 import { drawHud, tipPlate, toastPlate, gimPlate } from '../view/hud.js'
+import { PLAYS as STREET_PLAYS } from '../sim/breakthrough.js'
 import { ACTS } from '../data/passages.js'
 import { Menu, hints, btn, C } from '../view/ui.js'
 import { STAGES } from '../data/stages.js'
@@ -343,12 +344,16 @@ export class Fight {
     g.alpha(1)
     if (this.showBuild) return drawBuild(game, this.run, this.w.player.hp, this.buildPage)
     if (this.help) return this.help.draw(game)
-    const v = !this.confirmQuit && this.w.trial
+    const v = !this.confirmQuit && (this.w.trial || this.w.play)
     const top = (game.touchMode ? 30 : 60) - (v ? 21 : 0)
     g.text('PAUSE', W / 2, top, { f: 'l', s: 2, c: C.cream, align: 'center' })
     if (v) {
-      const def = ACTS[v.kind]
-      const text = v.won ? def.prize + '  ·  길이 열렸다' : def.note + '  ' + v.tally + '/' + def.goal
+      const def = ACTS[v.kind] || STREET_PLAYS[v.kind]
+      const text = v.won
+        ? def.prize + '  ·  길이 열렸다'
+        : def.goal
+          ? def.note + '  ' + v.tally + '/' + def.goal
+          : def.note
       g.text(text, W / 2, top + 40, {
         f: g.measure(text, 'm') < W - 28 ? 'm' : 's',
         c: v.won ? C.gold : C.cyan,

@@ -467,7 +467,8 @@ export class Bot {
       }
       return
     }
-    if (!this.plan && (this.useProps(w, p, out, live) || this.useItems(w, p, out, live))) return
+    if (!this.stale && !this.plan && (this.useProps(w, p, out, live) || this.useItems(w, p, out, live)))
+      return
     // a body on the floor: POUND it (once per knockdown), or a weaker hand leaves it and waits
     const hittable = live.filter((e) => e.st !== 'down' || (!e.otgN && this.chance(e, 'pound', s.pound)))
     if (!hittable.length) return
@@ -824,7 +825,15 @@ export class Bot {
   }
   useProps(w, p, out, live) {
     const k = w.props.find((k) => {
-      if (!k.gim || k.gone || Math.abs(k.x - p.x) > 110 || !this.bothers(k)) return false
+      if (
+        !k.gim ||
+        k.gone ||
+        k.y < w.floor[0] - 3 ||
+        k.y > w.floor[1] + 3 ||
+        Math.abs(k.x - p.x) > 110 ||
+        !this.bothers(k)
+      )
+        return false
       const crowd = live.filter(
         (e) => Math.abs(e.x - k.x) < (k.kind === 'buk' ? 130 : 46) && Math.abs(e.y - k.y) < 20
       ).length
@@ -856,6 +865,8 @@ export class Bot {
         !i.fly &&
         i.x >= w.left - 5 &&
         i.x <= w.right + 5 &&
+        i.y >= w.floor[0] - 5 &&
+        i.y <= w.floor[1] + 5 &&
         i.lit == null &&
         i.z <= 2 &&
         i.t > 0.3 &&

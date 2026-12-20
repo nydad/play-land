@@ -83,6 +83,22 @@ export function playStreet(o = {}) {
         framesBusy++
         peak = Math.max(peak, live)
       }
+      for (const e of w.enemies) {
+        if (!Number.isFinite(e.hp + e.x + e.y + e.z) || (e.burn > 0 && !Number.isFinite(e.burnDps)))
+          throw Error(
+            'Invalid ' +
+              e.type +
+              ' on ' +
+              run.stage +
+              '/' +
+              index +
+              ' at frame ' +
+              w.frames +
+              ' (seed ' +
+              seed +
+              ')'
+          )
+      }
       o.inspectFrame?.(w)
       if (p.st === 'dead' && p.t > 1.3) {
         localDeaths++

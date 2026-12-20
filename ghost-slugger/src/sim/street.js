@@ -1,5 +1,6 @@
 // A district is ONE World. Everything, including a thrown body or a lit fuse,
 // keeps its world co-ordinates while the camera rolls into the following pack.
+import { seize, pressing, postLimit } from './breakthrough.js'
 import { substitute, crackPot, summon } from './folk.js'
 import { passage } from '../data/passages.js'
 import { enterPass, followPass, STREET_Y } from './passage.js'
@@ -255,6 +256,7 @@ export class StreetWorld extends World {
     const st = this.room
     if (q.lane != null) q.y = this.floor[0] + 6 + q.lane * 18 + this.rng.range(-2, 2)
     const e = super.spawn(q)
+    if (q.standard) e.standard = q.standard
     if (q.side === 'B' && st.pass) {
       e.doorDir = -st.pass.dir
       e.y = this.floor[st.pass.dir === 1 ? 1 : 0]
@@ -287,19 +289,22 @@ export class StreetWorld extends World {
     // track catches up only when sprinting past the centre.
     const lead = VW * (this.phase === 'go' ? 0.36 : 0.47)
     const gap = p.x - c.x
-    const spare = b.gate - c.x
+    const spare = Math.max(0, Math.min(b.gate, postLimit(this)) - c.x)
     const ready =
       !this.arena &&
       this.phase === 'fight' &&
       !p.dying &&
       !['hurt', 'knock', 'down', 'dead', 'clinch'].includes(p.st)
     const front = p.dir > 0 && p.inp?.x >= 0
+    const dash = this.play?.until > this.time
     const chasing = this.room.beat === 'ride' || this.room.beat === 'pursuit'
     const room = ready ? Math.min(spare, gap - VW * (front ? 0.247 : 0.39)) : 0
     const target = clamp(gap - lead, 0, spare)
     const catchup = target < 1.5 ? target : Math.min(target, dt * 188, target * dt * 4.75)
     const drift =
-      room > 0 ? Math.min(room, dt * (front ? (chasing ? 19 : 12) : 9), dt * (room * 0.55 + 3)) : 0
+      room > 0
+        ? Math.min(room, dt * (front ? (dash ? 57 : chasing ? 19 : 12) : 9), dt * (room * 0.55 + 3))
+        : 0
     let scroll = Math.max(catchup, drift)
     // In the last two cars the train pulls into the station. Existing
     // enemies, attacks and pickups keep their absolute positions.
@@ -314,7 +319,12 @@ export class StreetWorld extends World {
     this.props = this.props.filter((k) => k.x >= c.x - 45 || k.fly)
     // A stationary item has to remain within pickup distance while visible.
     // Leave abandoned equipment behind instead of towing it along with us.
-    this.items = this.items.filter((k) => k.x >= this.left - 7 || k.fly || k.lit != null)
+    this.items = this.items.filter(
+      (k) =>
+        k.fly ||
+        k.lit != null ||
+        (k.x >= this.left - 7 && k.y >= this.floor[0] - 8 && k.y <= this.floor[1] + 8)
+    )
     if (this.mounts.length || p.ride) updateMounts(this, dt)
     for (const k of this.pickups) if (k.x < c.x - 10) k.magnet = true
     if (b.warning > 0) b.warning -= dt
@@ -383,9 +393,10 @@ export class StreetWorld extends World {
     }
     if (this.queue.length) return
     const last = this.wave >= r.waves.length - 1
-    const roadOpen = this.trial?.won
+    const quick = pressing(this)
+    const roadOpen = this.trial?.won || quick
     const ceiling = r.waves[this.wave].next
-    if (!last && live.length <= (roadOpen && ceiling > 1 ? 3 : ceiling)) this.nextWave()
+    if (!last && live.length <= (quick ? r.limit - 1 : roadOpen && ceiling > 1 ? 3 : ceiling)) this.nextWave()
     if (last && !live.length) this.finishBlock()
     // All but a couple of pursuers are down: let the player carry them
     // into the next formation. Boss gates and lieutenants must be cleared.
@@ -482,6 +493,7 @@ export class StreetWorld extends World {
     }
     const landed = super.hit(e, info)
     if (!landed) return false
+    if (e.standard && e.st === 'air') seize(this, e, info)
     if (tipPot && (e.dead || e.st !== 'tell')) spill(this, e, true)
     looseChange(this, e, info)
     if (disarm && e.st !== 'tell') {
@@ -530,6 +542,7 @@ export class StreetWorld extends World {
     }
     dismount(this, e)
     super.kill(e, info)
+    if (e.standard) seize(this, e, info)
     if (b.loot && (e.bounty || (!this.room.leader && b.count >= 8))) this.fieldDrop(e.x, e.y)
   }
   drop(x, y, kind, meal) {

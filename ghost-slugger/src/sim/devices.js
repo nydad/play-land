@@ -8,7 +8,7 @@ import { inMark } from './marks.js'
 export function setupDevice(w) {
   const preset = deviceAt(w.stage, w.room.index)
   w.device = null
-  if (!preset || w.arena) return
+  if (!preset || w.arena || (w.belt.bends && ['roadblock', 'banner'].includes(w.room.event))) return
   // Floor devices occupy a fixed spot on side streets. On a landing
   // only the floating bloom and the guardian stone have a foothold.
   if (w.room.pass && !['lotus', 'idol'].includes(preset.kind)) return

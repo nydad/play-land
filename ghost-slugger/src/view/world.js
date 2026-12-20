@@ -9,6 +9,7 @@ import { guardUp, markDepth, pillarLive, tracking, SHOT_DEPTH } from '../sim/mar
 import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
 import { driveActor, focusRings, chargeStrip } from './drive.js'
+import { drawPlay, standard } from './breakthrough.js'
 import { drawActivity } from './procession.js'
 import { drawDevice } from './devices.js'
 import { drawPassSign } from './passage.js'
@@ -68,6 +69,7 @@ export function drawWorld(w, o = {}) {
       dangerSpot(w, e.x, e.y + 1, e.def.w + 8, 6, clamp(1 - e.z / 170, 0, 1))
   // y-sorted actors
   const list = []
+  if (w.play) drawPlay(w, list)
   if (w.trial) drawActivity(w, list, dangerSpot)
   if (w.device) drawDevice(w, list, dangerLane, dangerSpot)
   if (w.mounts) for (const a of w.mounts) list.push([a.y - 1, () => drawMount(w, a)])
@@ -937,6 +939,7 @@ function drawEnemy(w, e) {
   const { sc, z } = bodyProjection(w, e)
   const x = e.x,
     y = e.y - z - (e.bob || 0) / 1.5
+  if (w.play?.kind === 'banner' && e.standard) standard(w, e, sc)
   // Short speed lines converge on the actual batted body. Keep the contact frame clear.
   if (e.fly && e.st === 'air' && e.z > 4 && Math.abs(e.vx) > 145) {
     const d = Math.sign(e.vx)

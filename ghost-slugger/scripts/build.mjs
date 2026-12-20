@@ -56,7 +56,7 @@ const LOGO = [
   'logo_s',
 ]
 const WORDS = ['name_danbi', 'name_taejin', 'warning', 'theend']
-const images = [...LOGO, 'font_s', 'font_m', 'font_l', 'font_xl', 'sprites', ...WORDS, ...plates]
+const images = [...LOGO, 'font_s', 'font_m', 'font_l', 'font_xl', 'sprites', 'entries', ...WORDS, ...plates]
 // portraits are baked at the size each screen draws them: 96 (select, boss splash),
 // _hud 26 (the fight's top bar, sluggers) and _map 24 (the boss node on the route map)
 for (const e of Object.values(ENEMIES)) if (e.face) images.push(e.face, e.face + '_map')

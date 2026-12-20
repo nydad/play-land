@@ -60,41 +60,38 @@ function surface(w, q, y) {
   }
 }
 
-export function door(w) {
-  const q = w.blocks[w.belt.index + 1]?.pass
-  if (!q || w.room.pass) return
-  const d = w.room.end - w.cam.x
-  if (d > 230) return
-  const x = w.room.end + 194,
-    y = w.floor[0] - 4
-  // A backdrop entrance, entirely behind the fighters. Its gate and the
-  // sotdae scroll out of view with the facade. No overlap-based trigger.
-  g.rect(x - 36, y - 62, 72, 59, '#120e22')
-  const glow = w.stage === 3 || w.stage === 2 ? '#458abb' : '#dd692a'
-  const angle = q.dir === -1 ? 1 : -1
-  for (let j = 0; j < 9; j++) {
-    const dx = 16 + j * 2,
-      sy = y - 45 + j * 5
-    g.rect(x - dx, sy, dx * 2, 1.4, j === 8 ? glow : '#735451')
-  }
+function door(w, q = w.blocks[w.belt.index + 1]?.pass, d = w.room.end - w.cam.x) {
+  if (!q || d > 184) return
+  const x = w.cam.x + 194 + d,
+    y = w.cam.y + 100
+  const i = q.arch
+  const sx = g.toScreenX(x),
+    sy = g.toScreenY(y)
+  const plate = g.img.entries
+  g.ellipse(x, y - 2, 47, 6, 'rgba(7,2,24,.62)')
+  if (plate)
+    g.ctx.drawImage(plate, (i % 4) * 144, Math.floor(i / 4) * 118, 144, 118, sx - 72, sy - 118, 144, 118)
+  else g.spr('folk:12', x, y, { scale: 1.03 })
+  // A paired white-and-amber arrow moves inside the dark opening.
+  const a = -q.dir,
+    f = Math.floor(w.time * 5) % 5
   for (let k = 0; k < 2; k++) {
-    const yy = y - 22 + angle * (k * 8 + (Math.floor(w.time * 4) % 3))
-    for (let j = -6; j <= 6; j++) g.rect(x + j, yy + Math.abs(j) * angle, 1, 2.4, GOLD)
+    const yy = y - 21 + a * (k * 7 - f)
+    for (let j = -6; j <= 6; j++) g.rect(x + j, yy + Math.abs(j) * a, 1, 2, k ? GOLD : '#fffcdb')
   }
-  g.spr(w.stage === 1 ? 'folk:13' : 'folk:12', x, y, { scale: 1.03 })
-  g.spr('folk:0', x - 67, y - 2, { flip: true })
+  if (w.stage === 0 || w.stage === 3 || w.stage === 5)
+    g.spr('folk:0', x - 62, y - 1, { flip: true, scale: 0.88 })
 }
 
-// Short directional background wipe. The world and input never stop;
-// projectiles, drops and pursuers remain on top throughout.
-export function drawTurn(w, sideStreet) {
+// The outgoing scenery rolls off on the same axis the new room enters.
+// Keep the player, pursuers, impacts and drops in camera coordinates.
+export function drawTurn(w, sideStreet, sky) {
   const r = w.room,
     q = r.pass,
     prev = w.blocks[r.index - 1]?.pass
-  const u = clamp((w.time - w.belt.started) / 0.32, 0, 1)
+  const u = clamp((w.time - w.belt.started) / 0.42, 0, 1)
   const entering = q && q.first === r.index
-  const crossing = (entering || (!q && prev)) && u < 1
-  if (!crossing) {
+  if (u >= 1 || !(entering || (!q && prev))) {
     if (q) surface(w, q, w.cam.y)
     else {
       sideStreet(w)
@@ -102,30 +99,32 @@ export function drawTurn(w, sideStreet) {
     }
     return
   }
-  if (entering) sideStreet(w)
-  else surface(w, prev, r.y0)
-  const ctx = g.ctx
-  const s = u * u * (3 - 2 * u)
-  const h = Math.round(s * (H + 24)),
-    n = Math.round(s * (W + 24))
-  ctx.save()
-  ctx.beginPath()
-  if (entering) ctx.rect(-12, q.dir < 0 ? -12 : H + 12 - h, W + 24, h)
-  else ctx.rect(W + 12 - n, -12, n, H + 24)
-  ctx.clip()
-  if (entering) surface(w, q, w.cam.y)
-  else sideStreet(w)
-  ctx.restore()
-  const y = entering && q.dir < 0 ? h - 12 : H + 12 - h
+  const t = u * u * (3 - 2 * u)
   if (entering) {
-    line(-12, y - 3, W + 24, 6, INK)
-    line(-12, y - 1, W + 24, 1, GOLD)
+    // The street art starts below the fixed HUD, while the stairs bleed
+    // above and below the viewport. Join their painted edges directly.
+    const seam = q.dir < 0 ? sky : H + 4
+    const incoming = q.dir < 0 ? H + 12 : -12
+    const y = Math.round(seam + (incoming - seam) * t)
+    g.offset(0, y - seam, () => {
+      sideStreet(w)
+      door(w, q, 0)
+    })
+    g.offset(0, y - incoming, () => surface(w, q, w.cam.y))
+    line(-12, y - 4, W + 24, 8, INK)
+    line(-12, y - 2, W + 24, 2, '#67434b')
+    for (let x = 8; x < W; x += 24) line(x, y - 2, 3, 2, '#ffc677')
   } else {
-    line(W + 9 - n, -12, 6, H + 24, INK)
-    line(W + 11 - n, -12, 1, H + 24, GOLD)
+    const step = Math.round(t * (W + 24)),
+      rest = W + 24 - step
+    g.offset(-step, 0, () => surface(w, prev, r.y0))
+    g.offset(rest, 0, () => sideStreet(w))
+    const x = rest - 12
+    line(x - 5, -12, 10, H + 24, INK)
+    line(x - 2, -12, 3, H + 24, '#584456')
+    for (let y = 8; y < H; y += 24) line(x - 2, y, 3, 2, '#ddc797')
   }
 }
-
 // The rails are clear of the player's head and feet. Hold a quiet mark
 // there even while moving, with a stronger pulse once the exit opens.
 export function drawPassSign(w) {

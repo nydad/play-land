@@ -1468,6 +1468,7 @@ async function plate(name) {
 for (const n of wanted) await plate(n)
 await import('./streets.mjs')
 await import('./steps.mjs')
+await import('./entries.mjs')
 
 // ---------- portraits ----------
 // One finish for all eight faces: the slugger and boss sheet (3x2) and the wards (3x1, flopped so

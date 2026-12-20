@@ -78,7 +78,7 @@ export function frameOf(key) {
   return frames[key]
 }
 
-// The screen shake offset (the only translation anyone puts on the context). Sprites set their
+// Camera shake and scene offset. Sprites set their
 // whole transform from it directly: a crowd is hundreds of drawImage calls a frame, and a
 // save/restore pair around each one cost more than the drawing.
 let baseX = 0,
@@ -87,6 +87,24 @@ export function shift(x, y) {
   baseX = x
   baseY = y
   ctx.setTransform(1, 0, 0, 1, x, y)
+}
+// Clip the scrolling scenery to its side of a corner. Preserve the
+// camera shake, including sprites that set their own transform.
+export function offset(x, y, draw) {
+  const ox = baseX,
+    oy = baseY
+  ctx.save()
+  shift(ox + x, oy + y)
+  try {
+    ctx.beginPath()
+    ctx.rect(-12, -12, W + 24, H + 24)
+    ctx.clip()
+    draw()
+  } finally {
+    baseX = ox
+    baseY = oy
+    ctx.restore()
+  }
 }
 // Point the context at a sprite's pivot; false when it is well off the screen (nothing to draw).
 function place(x, y, o, w, h, sc) {

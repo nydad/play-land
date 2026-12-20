@@ -30,11 +30,12 @@ const STEPS = [
 ]
 
 export function passage(stage, index) {
-  for (const [first, dir, title, kind, lengths] of STEPS[stage]) {
+  for (const [door, [first, dir, title, kind, lengths]] of STEPS[stage].entries()) {
     const n = index - first
     if (n >= 0 && n < lengths.length)
       return {
         title,
+        arch: stage * 2 + door,
         kind,
         dir,
         first,

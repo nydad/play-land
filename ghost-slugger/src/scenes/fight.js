@@ -424,10 +424,11 @@ function fightTip(game, w) {
       const n = w.belt.index
       if (w.run.rallyTips) {
         if (n === 1 && !w.run.batTips && !w.run.tally.hooks)
-          return { text: '적중 뒤  뒤 + ' + a + '  적 모으기', col: C.cyan }
+          return { text: '첫 타 적중  ·  뒤 + ' + a + '  적 모으기', col: C.cyan }
         if (n === 2 && !w.run.batTips && !w.run.tally.vaults)
           return { text: '적중 뒤  ' + btn(game, 'b') + '  넘어차기', col: C.gold }
-        if (n === 5 && !w.run.tally.hooks) return { text: '적중 뒤  뒤 + ' + a + '  적 모으기', col: C.cyan }
+        if (n === 5 && !w.run.tally.hooks)
+          return { text: '첫 타 적중  ·  뒤 + ' + a + '  적 모으기', col: C.cyan }
         if (n === 6 && !w.run.tally.vaults)
           return { text: '적중 뒤  ' + btn(game, 'b') + '  넘어차기', col: C.gold }
         if (n === 9 && !w.run.tally.volleys)

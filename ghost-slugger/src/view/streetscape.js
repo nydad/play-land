@@ -297,7 +297,7 @@ function ambience(w, d) {
   }
 }
 export function drawStreet(w) {
-  drawTurn(w, sideStreet)
+  drawTurn(w, sideStreet, SKY)
 }
 function sideStreet(w) {
   const d = Math.round(w.cam.x * ZOOM)

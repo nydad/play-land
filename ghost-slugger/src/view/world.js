@@ -1,6 +1,7 @@
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
 import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
+import { markDepth, pillarLive, tracking } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
 import { coin } from './coin.js'
@@ -813,6 +814,25 @@ function dangerSpot(w, x, y, rx, ry, k) {
   g.oval(x, y + 0.7, rx, ry, INK)
   g.oval(x, y, rx, ry, blink ? HOT : EDGE)
 }
+// HOMING PILLARS (sim/boss.js): corner marks round the ring that pulse while it follows her feet,
+// then close in tight and go white when it stops, so the dodge waits for the lock
+function homingMarks(w, h) {
+  const lock = !tracking(h) || !h.from?.mv?.pils?.includes(h)
+  const d = lock ? 1 : 3 + Math.round(Math.sin(w.time * 18) * 1.5)
+  const ax = h.r + d,
+    ay = markDepth(h) + d * 0.6
+  for (const [c, o] of [
+    [INK, 1],
+    [lock ? '#ffffff' : '#c47bff', 0],
+  ])
+    for (const sx of [-1, 1])
+      for (const sy of [-1, 1]) {
+        const cx = h.x + sx * ax + o,
+          cy = h.y + sy * ay + o
+        g.rect(sx < 0 ? cx : cx - 4, cy, 5, 1, c)
+        g.rect(cx, sy < 0 ? cy : cy - 3, 1, 4, c)
+      }
+}
 function dangerLane(w, h, k) {
   const half = 12
   const x0 = h.dir > 0 ? h.x : h.x - h.len,
@@ -925,12 +945,12 @@ function drawGroundHazards(w) {
           if (h.gim) break
           const a = clamp(1 - (h.t - h.warn) / 0.2, 0, 1)
           g.alpha(0.6 * a)
-          g.ellipse(h.x, h.y, h.r, h.r * 0.42, '#fff6e0')
+          g.ellipse(h.x, h.y, h.r, markDepth(h), '#fff6e0')
           g.alpha(1)
-          g.ring(h.x, h.y, h.r * (1 + 0.15 * (1 - a)), h.r * 0.42 * (1 + 0.15 * (1 - a)), '#ffffff')
+          g.ring(h.x, h.y, h.r * (1 + 0.15 * (1 - a)), markDepth(h) * (1 + 0.15 * (1 - a)), '#ffffff')
           break
         }
-        dangerSpot(w, h.x, h.y, h.r, h.r * 0.42, clamp(h.t / h.warn, 0, 1))
+        dangerSpot(w, h.x, h.y, h.r, markDepth(h), clamp(h.t / h.warn, 0, 1))
         break
       }
       case 'scrap':
@@ -941,8 +961,9 @@ function drawGroundHazards(w) {
           drawBolt(w, h)
           break
         }
-        if (!h.fired) dangerSpot(w, h.x, h.y, h.r, h.r * 0.4, clamp(h.t / h.warn, 0, 1))
-        else if (h.t < h.warn + 0.3) {
+        if (!h.fired) {
+          dangerSpot(w, h.x, h.y, h.r, markDepth(h), clamp(h.t / h.warn, 0, 1))
+        } else if (h.t < h.warn + 0.3) {
           const a = 1 - (h.t - h.warn) / 0.3
           g.alpha(a)
           g.rect(h.x - h.r * 0.6, 0, h.r * 1.2, h.y, '#c47bff')
@@ -1168,7 +1189,7 @@ function drawRush(w, h) {
 function drawBolt(w, h) {
   if (!h.fired) {
     // the spot reads like every other one; the white sparks crawling on it say what is coming
-    dangerSpot(w, h.x, h.y, h.r, h.r * 0.4, clamp(h.t / h.warn, 0, 1))
+    dangerSpot(w, h.x, h.y, h.r, markDepth(h), clamp(h.t / h.warn, 0, 1))
     if (Math.floor(h.t * 16) % 3 === 0) g.rect(h.x + (r() - 0.5) * h.r, h.y - 4 - r() * 10, 1, 3, '#ffffff')
     return
   }
@@ -1194,15 +1215,25 @@ function drawBolt(w, h) {
 // a crowd standing on the mark never hides it. The red floor spot stays under them.
 function drawStrikeMarks(w) {
   for (const h of w.hazards) {
-    if (h.kind !== 'pillar' || h.fired) continue
+    if (h.kind !== 'pillar') continue
+    // The column is narrower than its footprint. Keep the actual perimeter
+    // visible over bodies until it hits or the damaging window closes.
+    if (h.fired) {
+      if (pillarLive(h)) {
+        g.oval(h.x, h.y + 0.7, h.r, markDepth(h), INK)
+        g.oval(h.x, h.y, h.r, markDepth(h), EDGE)
+      }
+      continue
+    }
+    if (h.from?.rule === 'homing') homingMarks(w, h)
     const k = clamp(h.t / h.warn, 0, 1)
     const c = k > 0.75 && Math.floor(w.time * 20) % 2 ? HOT : EDGE
     g.alpha(0.5)
-    g.oval(h.x, h.y, h.r, h.r * 0.4, c)
+    g.oval(h.x, h.y, h.r, markDepth(h), c)
     g.alpha(0.3 + 0.35 * k)
     const step = 10
     const off = Math.floor(w.time * 90) % step
-    for (let y = w.cam.y - step + off; y < h.y - h.r * 0.4 - 4; y += step) g.rect(h.x - 1, y, 2, 6, c)
+    for (let y = w.cam.y - step + off; y < h.y - markDepth(h) - 4; y += step) g.rect(h.x - 1, y, 2, 6, c)
     g.alpha(1)
   }
 }

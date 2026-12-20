@@ -1,6 +1,7 @@
 // Six bosses. Shared rule: JUST DODGE a rush and the boss is left open (stagger).
 import { clamp, approach } from '../core/util.js'
 import { spawnEnemy, bigBounds } from './enemy.js'
+import { tracking } from './marks.js'
 import { STAGES } from '../data/stages.js'
 
 // The night's rule for a boss, like a boss blind: one is rolled onto each boss node (sim/run.js
@@ -504,7 +505,7 @@ const BOSSES = {
         // HOMING PILLARS: each ring creeps after her feet for the first half of its wind-up
         if (rule(e, 'homing'))
           for (const h of (m.pils ||= []))
-            if (!h.fired && h.t < h.warn * 0.5) {
+            if (tracking(h)) {
               h.x += clamp(p.x - h.x, -110 * dt, 110 * dt)
               h.y += clamp(p.y - h.y, -50 * dt, 50 * dt)
             }

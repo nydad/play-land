@@ -1,4 +1,5 @@
 // Projectiles (both sides) and ground hazards.
+import { inMark, pillarLive } from './marks.js'
 import { bodyW } from '../core/util.js'
 import * as procs from './procs.js'
 import { shotHit, burst } from './items.js'
@@ -222,8 +223,8 @@ export function updateHazards(w, dt) {
           w.sfx('zap')
           w.shake = Math.max(w.shake, 3)
         }
-        if (h.fired && !h.hit && h.t < h.warn + 0.22) {
-          if (((p.x - h.x) / h.r) ** 2 + ((p.y - h.y) / (h.r * 0.42)) ** 2 < 1) {
+        if (pillarLive(h)) {
+          if (inMark(h, p)) {
             if (w.hurt(h.dmg, h.from, { dir: Math.sign(p.x - h.x) || 1, kb: 90 })) h.hit = true
           }
         }
@@ -235,7 +236,7 @@ export function updateHazards(w, dt) {
           h.fired = true
           w.shake = Math.max(w.shake, h.soft ? 3 : 8)
           w.sfx(h.soft ? 'fire' : 'stomp')
-          if (((p.x - h.x) / h.r) ** 2 + ((p.y - h.y) / (h.r * 0.42)) ** 2 < 1 && p.z < 20)
+          if (inMark(h, p) && p.z < 20)
             w.hurt(h.dmg, h.from, { dir: Math.sign(p.x - h.x) || 1, kb: 160, down: true })
           h.life = h.t + 0.2
         }

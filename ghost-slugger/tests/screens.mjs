@@ -82,6 +82,11 @@ await shot(page, '04b-howto-more', () => {
   window.__game.swap(h)
   h.page = 1
 })
+await shot(page, '04c-howto-sluggers', () => {
+  const h = new window.__gs.scenes.HowTo()
+  window.__game.swap(h)
+  h.page = 2
+})
 await shot(page, '05-options', () => window.__game.swap(new window.__gs.scenes.Options(() => {})))
 await shot(page, '06-records', () => window.__game.swap(new window.__gs.scenes.Records()))
 await shot(page, '06b-records-feats', () => {

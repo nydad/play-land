@@ -224,8 +224,46 @@ try {
     return [w.gim?.kind, before, w.tipBox?.y0]
   })
   assert.deepEqual(hints, ['stove', 51, 51])
+  console.log('PASS  Charge lesson stays below the stove warning')
+
+  await press('Escape')
+  const status = async () =>
+    page.evaluate(() => {
+      const g = window.__game
+      g.draw()
+      const s = g.scene
+      return [s.paused, s.help?.page ?? -1, s.w.frames, s.w.player.hp]
+    })
+  const [, , frame, hp] = await status()
+  for (let i = 0; i < 2; i++) {
+    await press('ArrowDown')
+    await tick(2)
+  }
+  await press()
+  await tick(35)
+  assert.deepEqual(await status(), [true, 0, frame, hp])
+  await press('ArrowRight')
+  await tick(10)
+  assert.deepEqual(await status(), [true, 1, frame, hp])
+  await press()
+  await tick(10)
+  assert.deepEqual(await status(), [true, 2, frame, hp])
+  for (const [x, pageIndex] of [
+    [38, 1],
+    [890, 2],
+    [480, -1],
+  ]) {
+    await page.touchscreen.tap(x, 270)
+    await tick(10)
+    assert.deepEqual(await status(), [true, pageIndex, frame, hp])
+  }
+  await press('Escape')
+  await tick(3)
+  const resumed = await status()
+  assert.equal(resumed[0], false)
+  assert.ok(resumed[2] > frame)
   assert.deepEqual(errors, [])
-  console.log('PASS  Charge lesson stays below the stove warning, no browser errors')
+  console.log('PASS  Pause help opens all three pages with keys and touch, then resumes the same fight')
 } finally {
   await browser.close()
 }

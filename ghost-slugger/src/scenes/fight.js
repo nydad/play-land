@@ -105,7 +105,12 @@ export class Fight {
       [
         { label: 'RESUME', action: () => (this.paused = false) },
         { label: 'BUILD', action: () => (this.showBuild = true) },
-        { label: 'HOW TO PLAY', action: () => (this.showHelp = true) },
+        {
+          label: 'HOW TO PLAY',
+          action: () => {
+            this.help = new HowTo({ next: () => (this.help = null) })
+          },
+        },
         { label: 'OPTIONS', action: () => flow.options(game, this) },
         { label: 'GIVE UP', color: C.red, action: () => (this.confirmQuit = true) },
       ],
@@ -126,10 +131,17 @@ export class Fight {
   updatePause(game) {
     const inp = game.input
     if (this.showBuild && pageBuild(game, this)) return
-    if (this.showBuild || this.showHelp) {
+    if (this.help) {
+      if (inp.pressed.pause && !inp.pressed.ok) {
+        this.help = null
+        game.sfx('back')
+      } else this.help.update(game)
+      return
+    }
+    if (this.showBuild) {
       if (inp.pressed.back || inp.pressed.ok || inp.pressed.pause || inp.pointer) {
         this.buildPage = 0
-        this.showBuild = this.showHelp = false
+        this.showBuild = false
         game.sfx('back')
       }
       return
@@ -285,7 +297,7 @@ export class Fight {
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
     if (this.showBuild) return drawBuild(game, this.run, this.w.player.hp, this.buildPage)
-    if (this.showHelp) return new HowTo().draw(game)
+    if (this.help) return this.help.draw(game)
     g.text('PAUSE', W / 2, 60, { f: 'l', s: 2, c: C.cream, align: 'center' })
     if (this.confirmQuit && this.qmenu) {
       g.text('여기서 접는다. 점수는 남는다.', W / 2, 108, { f: 'm', c: C.dim, align: 'center' })

@@ -7,7 +7,8 @@ import { spawnEnemy } from '../src/sim/enemy.js'
 import { blankFrame } from '../src/core/input.js'
 import { perfectDodge, reflect, flyHit } from '../src/sim/procs.js'
 import { shotHit } from '../src/sim/items.js'
-import { updateShots } from '../src/sim/shots.js'
+import { updateHazards, updateShots } from '../src/sim/shots.js'
+import { markDepth, pillarLive, tracking } from '../src/sim/marks.js'
 import { bodyW, daySeed } from '../src/core/util.js'
 import { setProfile } from '../src/data/feats.js'
 
@@ -587,4 +588,56 @@ test('regular hits cap before damage modifiers, boss hits bypass it and one HP r
     assert.equal(p.hp, 0)
     assert.equal(p.dying, true)
   }
+})
+
+test('the red edge matches actual feet at either side of a pillar, bolt and slam', () => {
+  for (const kind of ['pillar', 'bolt', 'slam'])
+    for (const axis of ['x', 'y'])
+      for (const sign of [-1, 1])
+        for (const inside of [false, true]) {
+          const { w, p } = lab()
+          const h = {
+            kind: kind === 'slam' ? 'slam' : 'pillar',
+            bolt: kind === 'bolt',
+            x: p.x,
+            y: p.y,
+            r: 18,
+            warn: 0.85,
+            t: 0.84,
+            life: 1.2,
+            dmg: 12,
+          }
+          w.hazards = [h]
+          const limit = axis === 'x' ? 18 : 7.56
+          if (axis === 'y') assert.equal(markDepth(h), limit)
+          p[axis] += sign * (limit + (inside ? -0.05 : 0.05))
+          updateHazards(w, 1 / 60)
+          assert.ok(h.fired)
+          assert.equal(p.hp, inside ? 88 : 100)
+          if (kind !== 'slam') {
+            assert.equal(pillarLive(h), !inside)
+            updateHazards(w, 0.23)
+            assert.equal(pillarLive(h), false)
+          }
+        }
+})
+
+test('Wolha tracks the feet until halfway through the warning, then the spot stays put', () => {
+  const { w, b, p, step } = bossRoom(4, 'pillars')
+  b.rule = 'homing'
+  for (let f = 0; f < 70 && !b.mv?.pils?.length; f++) step()
+  const h = w.hazards.find((a) => a.kind === 'pillar')
+  assert.ok(h && tracking(h))
+  const start = h.x
+  p.x -= 50
+  for (let f = 0; f < 50 && tracking(h); f++) step()
+  assert.ok(!h.fired && h.x < start && h.t >= 0.425 && !tracking(h))
+  const point = [h.x, h.y]
+  p.x += 80
+  for (let f = 0; f < 50 && !h.fired; f++) {
+    step()
+    assert.deepEqual([h.x, h.y], point)
+  }
+  assert.ok(h.fired)
+  assert.equal(p.hp, 100)
 })

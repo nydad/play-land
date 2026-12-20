@@ -265,7 +265,7 @@ function sigStep(w, e, p, dt) {
           w.sfx('dodge')
         }
       } else {
-        e.frame = F[3]
+        e.frame = e.def.leap ? e.def.play[2] : F[3]
         e.vx = e.dir * (three ? 420 : 360)
         melee(w, e, s, 26 * e.scale, 12, three ? 11 : 15, { down: true, kb: 160 })
         if (e.sig !== s) break
@@ -378,7 +378,8 @@ function sigStep(w, e, p, dt) {
         if (s.t > wind) next(s)
       } else {
         const beat = 0.15
-        e.frame = Math.floor(s.t / (beat / 2)) % 2 ? F[3] : F[2]
+        const slice = Math.floor(s.t / (beat / 2))
+        e.frame = slice % 2 ? (e.def.leap && slice % 4 === 3 ? e.def.play[3] : F[3]) : F[2]
         e.vx = e.dir * 70
         const k = Math.floor(s.t / beat)
         if (k !== s.n) {
@@ -396,7 +397,7 @@ function sigStep(w, e, p, dt) {
     }
     // EUNGALGI: once, when hurt, it howls and two more come. BAENGNANG calls its own pack, twice.
     case 'howl': {
-      e.frame = F[2]
+      e.frame = e.def.leap ? e.def.play[1] : F[2]
       if (s.t <= dt + 1e-9) {
         warn(w, e, 0.8)
         w.sfx(e.mid ? 'howl' : 'roar')
@@ -465,7 +466,7 @@ function sigStep(w, e, p, dt) {
     // on it; three landings, each ring smaller. Walk out once the ring stops, or DODGE the landing.
     case 'leap': {
       if (s.step === 0) {
-        e.frame = F[2]
+        e.frame = e.def.leap[0]
         if (s.t <= dt + 1e-9) {
           warn(w, e, 0.35 * tell)
           w.sfx('roar')
@@ -476,7 +477,7 @@ function sigStep(w, e, p, dt) {
         }
       } else if (s.step === 1) {
         // off the floor and gone
-        e.frame = F[1]
+        e.frame = e.def.leap[s.t < 0.19 ? 1 : 2]
         e.z += 760 * dt
         if (s.t > 0.26) {
           e.hidden = true
@@ -508,6 +509,7 @@ function sigStep(w, e, p, dt) {
         }
         if (m.fired || m.gone) {
           e.hidden = false
+          e.frame = e.def.play[0]
           e.x = m.x
           e.y = m.y
           e.z = 0
@@ -518,7 +520,7 @@ function sigStep(w, e, p, dt) {
         }
       } else {
         // down: a beat on the floor, longest after the last
-        e.frame = F[3]
+        e.frame = e.def.play[0]
         if (s.t > (s.n < 3 ? 0.28 : 0.55)) {
           if (s.n < 3) {
             s.step = 1

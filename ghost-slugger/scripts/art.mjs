@@ -208,6 +208,33 @@ const regions = (img, x0, y0, x1, y1, cut = 60) => {
 // Rows are measured separately because the end poses need more room than a guard stance.
 const grid = (ys, xs) => [ys.slice(0, -1), ys.slice(1), xs.map((row) => [0, ...row])]
 const cells = {
+  baekrang: grid(
+    [0, 314, 604, 941, 1254],
+    [
+      [314, 609, 912],
+      [314, 603, 907],
+      [314, 627, 941],
+      [298, 584, 941],
+    ]
+  ),
+  sunra: grid(
+    [0, 314, 627, 941, 1254],
+    [
+      [314, 627, 941],
+      [314, 627, 941],
+      [314, 598, 933],
+      [314, 618, 915],
+    ]
+  ),
+  sunra_hit: grid(
+    [0, 314, 627, 941, 1254],
+    [
+      [314, 609, 932],
+      [314, 598, 928],
+      [314, 606, 931],
+      [314, 599, 926],
+    ]
+  ),
   rally: grid(
     [0, 313, 627, 941, 1254],
     Array.from({ length: 4 }, () => [314, 627, 941])
@@ -736,6 +763,9 @@ const sheetEdits = {
 // Target height in world units for each row's first (idle) frame (baked at DENS px per unit). Rows of a pose sheet
 // borrow the scale of the matching row in the stance sheet so sizes always agree.
 const sheets = [
+  { name: 'baekrang', rows: [70, ['baekrang', 0, 1.06], ['baekrang', 0, 1], ['baekrang', 0, 1]] },
+  { name: 'sunra', rows: [77, 79, 75, 70] },
+  { name: 'sunra_hit', rows: [73, 75, 70, 70] },
   { name: 'rally', rows: [55, 61, 56, 62] },
   { name: 'gut', rows: [76, 71, 75, 71] },
   { name: 'gut_hit', rows: [71, 67, 69, 68] },
@@ -854,7 +884,10 @@ for (const sheet of sheets) {
     for (let j = 0; j < cols; j++) {
       const x0 = xs[r][j],
         x1 = xs[r][j + 1] || img.w
-      figs.push(figure(img, x0, ys[r], Math.min(x1, img.w), Math.min(ye[r], img.h)))
+      // The bear's walking axe and raised axe overlap horizontally,
+      // on separate islands. Extract both with their whole blades.
+      const overlap = sheet.name === 'sunra' && r === 2 && j === 1 ? 26 : 0
+      figs.push(figure(img, x0, ys[r], Math.min(x1 + overlap, img.w), Math.min(ye[r], img.h)))
     }
     const boxes = figs.map((f) => f && f.box)
     const t = sheet.rows[r]

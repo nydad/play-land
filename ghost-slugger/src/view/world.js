@@ -1544,7 +1544,7 @@ function drawStrikeMarks(w) {
         y = h.y
       g.ellipse(x, y, 10 + 18 * k, 3 + 5 * k, 'rgba(12,5,25,.82)')
       g.oval(x, y, h.r, markDepth(h), k > 0 ? '#ffed8a' : '#fd5b83')
-      const key = e.def.sprite[k > 0.8 ? 3 : 1]
+      const key = e.def.leap[k > 0.4 ? 3 : 2]
       const dy = Math.min(y - w.cam.y - 74, 82) * (1 - k * k)
       const size = e.scale * (0.42 + 0.58 * k)
       const flip = w.player.x < x

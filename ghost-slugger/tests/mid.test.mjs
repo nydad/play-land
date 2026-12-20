@@ -131,6 +131,17 @@ test('CHAIN LASH: a jump clears it, and a DODGE goes through it', () => {
 })
 
 // ---------- BAENGNANG: MOON LEAP ----------
+test('MOON LEAP: a separate crouch, take-off, apex and landing are visible in the actual move', () => {
+  const seen = new Set()
+  const r = play(
+    'baengnang',
+    (_w, m) => {
+      if (!m.hidden) seen.add(m.frame)
+    },
+    { keepUp: true }
+  )
+  for (const k of [...r.m.def.leap.slice(0, 3), r.m.def.play[0]]) assert.ok(seen.has(k), k)
+})
 test('MOON LEAP: three rings, each smaller, each follows her then holds 0.5 s before it lands', () => {
   const r = play('baengnang', () => null, { keepUp: true })
   assert.equal(r.marks.length, 3)

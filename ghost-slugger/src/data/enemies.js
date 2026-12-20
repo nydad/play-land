@@ -41,8 +41,8 @@ export const ENEMIES = {
     pts: 260,
     heavy: true,
     carry: 'manhole',
-    sprite: sheet('foes', 2),
-    hit: sheet('hitposes', 2),
+    sprite: sheet('sunra', 0),
+    hit: sheet('sunra_hit', 0),
     atk: {
       range: 38,
       depth: 12,
@@ -108,8 +108,8 @@ export const ENEMIES = {
     pts: 320,
     heavy: true,
     shield: true,
-    sprite: sheet('visitors', 2),
-    hit: sheet('reactions', 2),
+    sprite: sheet('sunra', 1),
+    hit: sheet('sunra_hit', 1),
     atk: {
       range: 42,
       depth: 12,
@@ -303,7 +303,8 @@ Object.assign(ENEMIES, {
     ...ENEMIES.jeoseung,
     name: '화부',
     en: 'STOKER',
-    hue: 232,
+    sprite: sheet('sunra', 3),
+    hit: sheet('sunra_hit', 3),
     hp: 46,
     pts: 200,
     carry: 'coal',
@@ -347,9 +348,10 @@ Object.assign(ENEMIES, {
   },
   axechain: {
     ...ENEMIES.saseul,
-    name: '도끼사슬귀',
-    en: 'AXE CHAIN',
-    hue: 215,
+    name: '도끼 반달곰',
+    en: 'AXE BEAR',
+    sprite: sheet('sunra', 2),
+    hit: sheet('sunra_hit', 2),
     hp: 140,
     pts: 340,
     sweep: { tell: 1.0, r: 56, dmg: 14 },
@@ -425,7 +427,7 @@ export const AFFIXES = {
 }
 // Mid-bosses (sim/bounty.js MID): a known ghost grown big, one per stage from STAGE 2, closing a
 // FIGHT room past the middle of the map (sim/run.js makeRoom). More than a BOUNTY (three moves,
-// a three-layer bar), less than the stage boss. The wolf shares its base frames with the pack.
+// a three-layer bar), less than the stage boss. Each has its own stance and special attacks.
 // Look only (view/world.js, core/gfx.js): `hue` is a turn in degrees or a named look, `aura` the
 // spirit fire a mid-boss carries along its back (light, mid, deep), `halo` a nimbus behind the head.
 Object.assign(ENEMIES, {
@@ -447,7 +449,10 @@ Object.assign(ENEMIES, {
     name: '백랑',
     en: 'BAENGNANG',
     scale: 1.45,
-    hue: 'frost',
+    sprite: sheet('baekrang', 0),
+    hit: sheet('baekrang', 1),
+    leap: sheet('baekrang', 2),
+    play: sheet('baekrang', 3),
     aura: ['#ffffff', '#bfeaff', '#6fc4ff'],
     pts: 1000,
   },

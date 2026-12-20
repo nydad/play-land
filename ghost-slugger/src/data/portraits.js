@@ -4,6 +4,11 @@
 // can use the hand-framed 24px portrait in place of a sprite crop.
 export const PORTRAIT_S = 24
 export const PORTRAITS = {
+  'sunra:0': [55, 14],
+  'sunra:4': [44, 18],
+  'sunra:8': [58, 7],
+  'sunra:12': [48, 9],
+  'baekrang:0': [53, 5],
   'byeolsin:0': [48, 12],
   'byeolsin:4': [39, 14],
   'byeolsin:8': [48, 13],

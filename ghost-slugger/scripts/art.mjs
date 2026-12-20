@@ -235,6 +235,10 @@ const cells = {
       [314, 599, 926],
     ]
   ),
+  weave: grid(
+    [0, 307, 624, 928, 1254],
+    Array.from({ length: 4 }, () => [305, 633, 935])
+  ),
   rally: grid(
     [0, 313, 627, 941, 1254],
     Array.from({ length: 4 }, () => [314, 627, 941])
@@ -766,6 +770,7 @@ const sheets = [
   { name: 'baekrang', rows: [70, ['baekrang', 0, 1.06], ['baekrang', 0, 1], ['baekrang', 0, 1]] },
   { name: 'sunra', rows: [77, 79, 75, 70] },
   { name: 'sunra_hit', rows: [73, 75, 70, 70] },
+  { name: 'weave', rows: [55, 68, 56, 69] },
   { name: 'rally', rows: [55, 61, 56, 62] },
   { name: 'gut', rows: [76, 71, 75, 71] },
   { name: 'gut_hit', rows: [71, 67, 69, 68] },

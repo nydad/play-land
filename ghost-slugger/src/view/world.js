@@ -397,6 +397,7 @@ export function playerKey(p) {
   if (p.ride) return rideKey(p)
   if (typeof p.frame !== 'string') return p.sheet + ':' + p.frame
   const frame = +p.frame.slice(1)
+  if (p.frame[0] === 'W') return 'weave:' + ((p.sheet === 'hero' ? 0 : 8) + frame)
   if (p.frame[0] === 'R') return 'rally:' + ((p.sheet === 'hero' ? 0 : 8) + frame)
   if (p.frame[0] === 'Y') return 'climb:' + frame
   if (p.frame[0] === 'T') return 'throws:' + (p.throwBase + frame)

@@ -744,6 +744,7 @@ export class World {
         this.sfx(e.def.counter ? 'clank' : 'shield')
         if (e.guardHits >= 4) this.breakGuard(e)
         else {
+          info.blocked = true
           e.vx = -e.dir * 60 // the hit shoves the guard back behind its shield
           const chip = Math.max(1, Math.round(dmg))
           e.hp -= chip

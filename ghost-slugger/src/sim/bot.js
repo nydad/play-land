@@ -378,6 +378,28 @@ export class Bot {
       const a = p.atk
       // Commit to a branch once per swing. A novice will often notice
       // the launch too late, and a good player can still dodge out.
+      // Reserve a last dodge for defence. Attack from a sidestep in a
+      // crowd, retreat against a tough target or slip behind a loner.
+      if (
+        p.setup &&
+        !p.setup.foe.dead &&
+        p.dodges > 1 &&
+        !this.prev.c &&
+        this.chance(p.hitSet, 'weave', s.dodgeAtk * (p.setup.sky ? 0.18 : 0.23))
+      ) {
+        const more = w.enemies.some((o) => o !== p.setup.foe && w.targetable(o) && (o.x - p.x) * p.dir > 53)
+        if (!p.setup.sky && more && this.chance(p.hitSet, 'bank', w.room.path ? 0.8 : 0.33))
+          out.y = p.y - w.floor[0] > 34 ? -1 : 1
+        else if (
+          !p.setup.sky &&
+          (p.setup.foe.def.heavy || p.setup.foe.bounty || this.chance(p.hitSet, 'reentry', 0.32))
+        )
+          out.x = -p.dir
+        else out.x = p.dir
+        out.c = true
+        this.plan = this.chg = null
+        return
+      }
       if (a.bound) {
         if (p.bounceAt != null && this.chance(p.hitSet, 'rebat', s.aim)) this.press(out)
         return
@@ -795,6 +817,10 @@ export class Bot {
       this.dodgeGo = null
     }
     if (p.t < 0.06 || p.t > 0.2) return
+    if (p.weave && this.chance(p.weave, 'return', 0.64 + this.s.safe * 0.32)) {
+      if (p.buf.a < 0) this.press(out)
+      return
+    }
     const tg = w.nearest(p.x, p.y, null, 64)
     if (this.dodgeGo == null) {
       if (!tg && !p.perfected) return

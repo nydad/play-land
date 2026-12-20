@@ -1,4 +1,5 @@
 // Regular enemies: shared states plus one small brain per type.
+import { bankOffCorner } from './weave.js'
 import { groundBounce } from './rally.js'
 import { clamp, approach, VW, bodyW, bodyH } from '../core/util.js'
 import { enemyDef, STAGE_SCALE, AFFIXES } from '../data/enemies.js'
@@ -388,6 +389,7 @@ function move(w, e, dt) {
     }
     e.x = clamp(e.x, w.left, w.right)
   }
+  if (e.fly?.cut) bankOffCorner(w, e)
   e.y = clamp(e.y, w.floor[0], w.floor[1])
 }
 

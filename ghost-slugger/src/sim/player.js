@@ -1,5 +1,6 @@
 import { SP_UNIT, SPELL_GOLD } from '../data/spirit.js'
 // The slugger. Frame counts are at 60 fps; attack speed scales them.
+import { confirmHit, dodgeEdge, beginWeave, canWeave, prepareWeave, weaveStep, weaveHit } from './weave.js'
 import { streetMoves, followable, takeOff, branch, attackHeight, batKO, spikeFloor } from './techniques.js'
 import { contact, resolveAir, vaultStep, onBeat, rallyContact } from './rally.js'
 import { focusBat, releaseDrive, launchDrive } from './drive.js'
@@ -314,6 +315,7 @@ export function makePlayer(w) {
     }
     if (inp.x !== p.runReq) p.runReq = 0
     p.inp = inp
+    if (w.belt) dodgeEdge(w, p, inp)
     // Keep the intended direction through a hit stop, including a brief
     // touch on the stick which may have ended by the first cancel frame.
     if (inp.pa) {
@@ -328,6 +330,7 @@ export function makePlayer(w) {
     dropHeld(w, p)
     // a hit turns you to face it: the knockback always reads as being driven back
     if (dir) p.dir = -Math.sign(dir)
+    p.setup = p.weave = null
     p.st = 'knock'
     p.t = 0
     p.vx = dir * kb
@@ -341,6 +344,7 @@ export function makePlayer(w) {
     if (p.dying || p.st === 'dead' || p.st === 'out') return
     if (p.z > 0) p.vz = Math.min(p.vz, 0)
     if (dir && p.st !== 'grab') p.dir = -Math.sign(dir)
+    p.setup = p.weave = null
     p.st = 'hurt'
     p.t = 0
     p.vx = dir * kb
@@ -396,6 +400,9 @@ export function updatePlayer(w, p, dt) {
     }
   }
   if (p.st === 'dodge' || p.st === 'jump') p.webUntil = 0
+  if (p.setup && (p.setup.until < w.time || w.phase !== 'fight' || !['atk', 'walk', 'idle'].includes(p.st)))
+    p.setup = null
+  if (p.weave && !['idle', 'walk', 'dodge'].includes(p.st)) p.weave = null
   const footing = p.webUntil > w.time ? 0.52 : p.ride ? 1.46 : p.baseRun > w.time ? 1.44 : 1
   const spd = SPEED * b.speed * footing
   const as = b.atkSpeed
@@ -487,6 +494,7 @@ export function updatePlayer(w, p, dt) {
         }
       }
       p.vy = 0
+      if (a.weave) weaveStep(w, p, a, f, dt)
       // Walk through an empty landing while swinging, just as on a
       // horizontal street. GO starts a run, so the slide and flying
       // knee must also steer here. A hit keeps its combat footing.
@@ -510,7 +518,7 @@ export function updatePlayer(w, p, dt) {
         w.sfx(a.fin || a.kind === 'charge' ? 'bigswing' : 'swing')
       }
       if (f < a.start) {
-        if (!a.vault || f < 3) p.frame = a.rise && !a.vault && f >= a.start - 2 ? 'K1' : a.pose[0]
+        if (!a.vault || f < 3) p.frame = a.rise && !a.vault && !a.weave && f >= a.start - 2 ? 'K1' : a.pose[0]
       } else if (f < a.start + a.active) {
         p.frame = a.sweep && f < a.start + 3 ? 'K9' : a.pose[1]
         if (!p.swung) {
@@ -550,12 +558,14 @@ export function updatePlayer(w, p, dt) {
       }
       // TAEJIN can DODGE out of a swing the moment it lands
       const canCancel = f >= a.start + a.active || (p.dodgeChain && f >= a.start && p.hitSet.size > 0)
+      // A hit-confirm dodge may interrupt a live swing without opening
+      // every other cancel early. It always consumes a normal dodge.
+      if ((canCancel || p.setup) && p.dodges > 0 && wants(w, p, 'c', 0.12)) {
+        if (!a.airLink) p.z = 0
+        startDodge(w, p)
+        break
+      }
       if (canCancel) {
-        if (wants(w, p, 'c', 0.12) && p.dodges > 0) {
-          if (!a.airLink) p.z = 0
-          startDodge(w, p)
-          break
-        }
         if (!p.z && w.phase === 'fight' && wants(w, p, 'd', 0.12)) {
           p.z = 0
           startSpecial(w, p)
@@ -793,8 +803,13 @@ export function updatePlayer(w, p, dt) {
         startDodge(w, p)
         break
       }
+      if (p.weave && canWeave(w, p) && !p.z && wants(w, p, 'a', 0.34)) {
+        procs.onDodgeEnd(w)
+        returnBlow(w, p)
+        break
+      }
       // Hang on to an early press until the first grounded frame of the rising swing.
-      if (p.t > 0.05 && p.z === 0 && wants(w, p, 'a', 0.2)) {
+      if (!p.weave && p.t > 0.05 && p.z === 0 && wants(w, p, 'a', 0.2)) {
         procs.onDodgeEnd(w)
         startAttack(w, p, 'up')
         // IRON STEP at EPIC/LV3: the rising swing breaks a guard and sends it high
@@ -982,6 +997,7 @@ export function updatePlayer(w, p, dt) {
 // Shared button handling for idle/walk.
 function act(w, p) {
   if (w.phase === 'fight' && wants(w, p, 'd')) return startSpecial(w, p)
+  if (p.weave && canWeave(w, p) && wants(w, p, 'a')) return returnBlow(w, p)
   if (!p.ride && p.running && wants(w, p, 'a')) {
     startAttack(w, p, mv(p, 'slide'))
     w.sfx('dodge')
@@ -1037,7 +1053,24 @@ function aimTarget(w, p, a, dir) {
   }
   return closest
 }
+function returnBlow(w, p) {
+  const id = prepareWeave(w, p)
+  p.vx = p.vy = p.linkZ = 0
+  startAttack(w, p, id)
+  const iron = w.b.mods.has('iron_dodge')
+  if (iron || p.returnStep.perfect) {
+    p.atk = {
+      ...p.atk,
+      breaks: true,
+      dmg: p.atk.dmg + (iron ? 4 : 0) + (p.returnStep.perfect ? 7 : 0),
+      smearColor: '#ffe986',
+    }
+  }
+  if (w.b.has.has('kunai')) procs.kunai(w, p)
+  return true
+}
 function startAttack(w, p, id) {
+  p.setup = p.weave = null
   const a = (w.belt && !p.ride ? STREET_MOVES : ATTACKS)[id]
   const inp = p.inp
   const accent = p.st === 'atk' && p.timed != null && p.timed === p.swingFrame
@@ -1053,7 +1086,7 @@ function startAttack(w, p, id) {
     if (!ahead && aimTarget(w, p, aim, -p.dir)) p.dir *= -1
   }
   const t = !a.airLink && aimTarget(w, p, a, p.dir)
-  if (t && Math.abs(t.y - p.y) > 2) p.y += clamp(t.y - p.y, -4, 4)
+  if (t && !a.weave && Math.abs(t.y - p.y) > 2) p.y += clamp(t.y - p.y, -4, 4)
   p.st = 'atk'
   p.t = 0
   p.atk = a
@@ -1130,7 +1163,7 @@ function slamFloor(w, p, a) {
   w.sfx('heavy')
 }
 function startDodge(w, p) {
-  const inp = p.inp,
+  const inp = beginWeave(w, p),
     b = w.b
   // Cut the ascent, keep any faster descent. Even an apex dodge lands inside
   // the existing invulnerability window. A chain never resets the fall.
@@ -1231,7 +1264,7 @@ function strike(w, p, a) {
     const launch = lastPass && a.lastLaunch ? a.lastLaunch : a.launch
     // a multi-pass finisher is only a finisher on its last pass
     const fin = a.fin && (!a.rehit || lastPass)
-    const landed = w.hit(e, {
+    const info = {
       crit: sweet,
       contactX: clamp(e.x, x0, x1),
       contactZ: clamp(p.z + (a.sweep ? 12 : (a.smear?.z ?? 34)), e.z || 0, (e.z || 0) + e.def.h),
@@ -1251,9 +1284,14 @@ function strike(w, p, a) {
       spark: a.volt || p.accent ? '#ffe14d' : a.smearColor,
       atk: a,
       swingFrame: p.swingFrame,
-    })
+    }
+    const landed = w.hit(e, info)
     // A rejected frame (walk-in, get-up, invulnerability) cannot spend the swing.
     if (landed) {
+      if (w.belt && !info.blocked) {
+        confirmHit(w, p, e, a)
+        if (a.weave) weaveHit(w, p, e, a)
+      }
       if (w.belt) rallyContact(w, p, e, a)
       if (w.belt && !p.hitSet.size) {
         if (a.sweep) w.run.count('sweeps')

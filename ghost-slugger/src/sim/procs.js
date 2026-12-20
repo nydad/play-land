@@ -639,6 +639,14 @@ export function flyHit(w, flyer, victim) {
   })
   if (!landed) return
   w.stats.drives++
+  if (flyer.fly.banked) {
+    flyer.fly.banked = false
+    w.run.count('bankHits')
+    w.spirit(12)
+    w.score(350, true)
+    w.player.call = { title: '벽치기', gold: true, t: w.time }
+    w.sfx('accent')
+  }
   flyer.fly.hits.add(victim)
   // Recoil is damage, not a second launch with zero horizontal velocity.
   if (!flyer.dead)

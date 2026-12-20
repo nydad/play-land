@@ -1,5 +1,6 @@
 // The stick only branches a connected string. A miss keeps the ordinary
 // swings, and the initial press is always a jab (even while lining up).
+import { WEAVES } from './weave.js'
 import { RALLIES, prepareVault } from './rally.js'
 import { clamp } from '../core/util.js'
 
@@ -7,6 +8,7 @@ export function streetMoves(base) {
   return {
     ...base,
     ...RALLIES,
+    ...WEAVES,
     j1: {
       ...base.j1,
       branch: true,

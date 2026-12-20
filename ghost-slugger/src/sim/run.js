@@ -638,6 +638,12 @@ const COST = {
   twinlet: 0.5,
   express: 1.5,
   stoker: 1.6,
+  bigmask: 1.5,
+  redmask: 1.4,
+  axechain: 2.8,
+  razorfan: 1.7,
+  shadefox: 1.7,
+  packleader: 2.2,
   oksajang: 2.6,
   baengnang: 1.8,
   geumgang: 2.2,
@@ -648,7 +654,7 @@ const cost = (t) => COST[t] || 1
 // Not in a HORDE, a SIEGE, the LAST CAR or an ambush: those rooms have their own point. A resumed
 // room rolls it again until it falls.
 const midOk = (n) => n.kind === 'fight' && !n.ambush && (!n.mod || n.mod === 'blackout' || n.mod === 'timed')
-const midRoom = (run, node) =>
+export const midRoom = (run, node) =>
   !!STAGES[run.stage].mid &&
   midOk(node) &&
   (node.col >= 2 || (node.col === 1 && !run.map?.nodes.some((n) => n.col === 2 && midOk(n)))) &&

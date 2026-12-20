@@ -2,6 +2,7 @@
 // trade the rest of his string for control of one particular opponent.
 // These act on confirmed hits, so a whiff never attracts a distant enemy.
 import { bodyW, clamp, VW } from '../core/util.js'
+import { CHARACTERS } from '../data/characters.js'
 import { SPELL_GOLD } from '../data/spirit.js'
 import { spellCharm } from './procs.js'
 
@@ -278,7 +279,8 @@ export function startRite(w, p) {
   const silk = p.moves.special === 'circle'
   p.rite = { silk, step: 0, dir: p.dir }
   w.sfx(silk ? 'janggu' : 'heft')
-  const name = silk ? (p.twin ? '대강강술래' : '강강술래') : p.twin ? '산울림' : '발구름'
+  const ch = CHARACTERS[w.run.char]
+  const name = p.twin ? ch.greatName : ch.spellName
   w.pop(p.x, p.y - 78, name, p.twin ? SPELL_GOLD : silk ? PINK : GOLD)
   w.run.count(p.moves.special)
 }

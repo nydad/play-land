@@ -66,15 +66,47 @@ try {
       title.beat,
       !!fight.run.arcade,
       !!fight.w.belt,
+      fight.run.charms.filter((c) => c.id.endsWith('_bat')).length,
       fight.w.stats.damage > 0,
       JSON.stringify(g.save) === before,
     ]
   })
-  assert.deepEqual(attract, ['demo', true, true, true, true])
+  assert.deepEqual(attract, ['demo', true, true, 1, true, true])
   await press()
   assert.equal(await page.evaluate(() => window.__game.scene.mode), 'menu')
   assert.deepEqual(errors, [])
   console.log('PASS  The idle title plays a street battle without affecting player progress')
+  const moveNames = await page.evaluate(() => {
+    const game = { input: {}, touchMode: true }
+    const sample = new window.__gs.scenes.Title()
+    const cue = (char, player) => {
+      sample.demoNote = null
+      sample.demo = { run: { char }, w: { player } }
+      sample.demoCue(game)
+      return sample.demoNote.text
+    }
+    return ['danbi', 'taejin', 'sori', 'gangsoe'].map((char) => [
+      cue(char, { st: 'atk', atk: { drive: true } }),
+      cue(char, { st: 'special', twin: false }),
+      cue(char, { st: 'special', twin: true }),
+      cue(char, { st: 'atk', atk: { rise: true, weave: 'pivot', label: '뒤집기' } }),
+    ])
+  })
+  assert.deepEqual(
+    moveNames,
+    [
+      ['혜성구', '백호', '쌍호출격'],
+      ['분신타', '도깨비불', '귀화십자'],
+      ['댕기치기', '강강술래', '대강강술래'],
+      ['황소몰이', '발구름', '산울림'],
+    ].map(([drive, basic, great]) => [
+      'HOLD ATK   ' + drive,
+      'SP   ' + basic,
+      'SP   ' + great,
+      'ATK ▶ DODGE ▶ ATK   뒤집기',
+    ])
+  )
+  console.log('PASS  Attract prompts distinguish all four power swings, spell tiers and dodge follow-ups')
   await start()
   // An old suspend slot must continue along its own route. The first
   // newly started street also teaches the new moves to a returning player.

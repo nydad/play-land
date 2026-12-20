@@ -390,7 +390,7 @@ function sprBox(key, x, y, flip, sc = 1) {
 }
 // The player stands behind something big (a boss, a crowd, a cabinet): her outline is drawn over
 // it in her own colour, 1px, so you never lose yourself.
-const OUTLINE = { danbi: '#fff6e0', taejin: '#5ef0ff' }
+const OUTLINE = { danbi: '#fff6e0', taejin: '#5ef0ff', sori: '#ffb4ef', gangsoe: '#ffcd70' }
 function seeThrough(w, p, list) {
   if (p.st === 'out' || p.st === 'dead') return
   const key = playerKey(p)

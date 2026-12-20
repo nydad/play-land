@@ -1,6 +1,7 @@
 // Spirit attacks use the same absolute positions as the bat and the shots
 // they return, even while the camera follows a new group down the street.
 import * as g from '../core/gfx.js'
+import { CHARACTERS } from '../data/characters.js'
 import { W, H, clamp, ZOOM } from '../core/util.js'
 
 import { castSilk, rush } from './troupe.js'
@@ -79,13 +80,7 @@ export function chargeStrip(w, p, sweet) {
   const ready = p.focus === 1
   const value = drive ? p.focus : Math.min(1, p.charge / 0.8)
   const color = sweet ? '#ffffff' : drive ? VIOLET : '#ffcc54'
-  const label = ready
-    ? { hero: '혜성구', jin: '분신타', sori: '댕기치기', gangsoe: '황소몰이' }[p.sheet] + '  SP -1'
-    : sweet
-      ? '떼기!'
-      : drive
-        ? 'SP 1'
-        : ''
+  const label = ready ? CHARACTERS[w.run.char].driveName + '  SP -1' : sweet ? '떼기!' : drive ? 'SP 1' : ''
   const width = Math.max(40, g.measure(label, 's') + 10)
   const x = clamp(Math.round((p.x - w.cam.x) * ZOOM - width / 2), 2, W - width - 2)
   const y = clamp(Math.round((p.y - w.cam.y) * ZOOM + 3), 48, H - 18)

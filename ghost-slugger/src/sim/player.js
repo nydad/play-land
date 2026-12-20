@@ -1251,7 +1251,7 @@ function startSpecial(w, p) {
     w.flashColor = p.twin ? SPELL_GOLD : '#5ef0ff'
     p.rite = null
     if (p.moves.special === 'circle' || p.moves.special === 'quake') startRite(w, p)
-    else if (p.twin) w.pop(p.x, p.y - 78, p.wisp ? '귀화십자' : '쌍호출격', SPELL_GOLD)
+    else if (p.twin) w.pop(p.x, p.y - 78, CHARACTERS[w.run.char].greatName, SPELL_GOLD)
     w.hitstop = Math.max(w.hitstop, 6)
     if (!p.rite) w.sfx(p.wisp ? 'wisp' : 'tiger')
     return true

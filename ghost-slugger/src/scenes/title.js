@@ -301,7 +301,7 @@ export class Title {
         stage: rng.int(0, 4),
       })
       run.demo = true
-      run.charms.push({ id: rng.pick(['fire_bat', 'thunder_bat']), r: 1, lv: 2 })
+      if (!run.inSlot('bat')) run.charms.push({ id: rng.pick(['fire_bat', 'thunder_bat']), r: 1, lv: 2 })
       run.charms.push({ id: rng.pick(['fire_swing', 'iron_swing', 'thunder_swing']), r: 1, lv: 1 })
       run.recompute()
       run.hp = run.build.maxHp
@@ -485,16 +485,21 @@ export class Title {
   // The attract reel is live gameplay. Show the input as the move
   // starts and keep it readable through the follow-up and hit stop.
   demoCue(game) {
+    const ch = CHARACTERS[this.demo.run.char]
     const p = this.demo.w.player
     const a = p.st === 'atk' ? p.atk : null
     const hit = btn(game, 'a')
     let text
-    if (a?.chase || a?.spike) text = hit + ' × 2   공중 추격'
+    if (a?.weave) {
+      const start = a.weave === 'hammer' ? '공중 추격' : hit
+      const dir = a.weave === 'bank' ? '↑↓+' : a.weave === 'reentry' ? '뒤+' : ''
+      text = start + ' ▶ ' + dir + btn(game, 'c') + ' ▶ ' + hit + '   ' + a.label
+    } else if (a?.chase || a?.spike) text = hit + ' × 2   공중 추격'
     else if (a?.rise) text = (a.rollUp ? btn(game, 'c') + ' ▶ ' : '↑ + ') + hit + '   띄우기'
     else if (a?.sweep) text = '↓ + ' + hit + '   하단 회전'
-    else if (a?.drive) text = 'HOLD ' + hit + '   ' + (p.armor ? '혜성구' : '분신타')
+    else if (a?.drive) text = 'HOLD ' + hit + '   ' + ch.driveName
     else if (p.st === 'charge') text = 'HOLD ' + hit + '   모아치기'
-    else if (p.st === 'special') text = btn(game, 'd') + '   ' + (p.armor ? '백호' : '도깨비불')
+    else if (p.st === 'special') text = btn(game, 'd') + '   ' + (p.twin ? ch.greatName : ch.spellName)
     else if (p.st === 'grab') text = '→   잡기'
     else if (a?.otg) text = hit + '   추가타'
     else if (a?.knee || a?.slide) text = '→ → + ' + hit + '   돌진'

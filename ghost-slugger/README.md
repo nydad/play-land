@@ -6,6 +6,7 @@
 
 - 바로 하기: [release/GhostSlugger.html](release/GhostSlugger.html)을 내려받아 Chrome, Edge, Safari 같은 브라우저로 연다. 설치나 인터넷 연결이 필요 없다.
 - 웹에 올리기: `npm run web`이 만든 [release/GhostSlugger-Web.zip](release/GhostSlugger-Web.zip)을 풀어 내용물 전체를 정적 호스팅에 올린다.
+- [두 캐릭터의 플레이 기록과 검증](docs/dev/PLAYTEST.md)에서 각 빌드의 전투 결과와 남은 확인 항목을 볼 수 있다.
 
 ## 조작
 

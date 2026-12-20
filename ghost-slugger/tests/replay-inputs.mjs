@@ -1,4 +1,4 @@
-// Verify a keyboard trace on their recorded build. Changes to physics or RNG
+// Verify a keyboard trace on its recorded build. Changes to physics or RNG
 // should diverge on a later build. The only input is the saved keyboard trace.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -8,15 +8,21 @@ import { createHash } from 'node:crypto'
 
 const html = readFileSync(resolve(process.argv[2] || 'release/GhostSlugger.html'))
 const profile = process.argv[3] || 'first'
-assert.ok(['first', 'danbi', 'taejin'].includes(profile))
+const paused = { 'paused-danbi': [60448, 5], 'paused-taejin': [62956, 4] }
+assert.ok(['first', 'danbi', 'taejin', ...Object.keys(paused)].includes(profile))
 const baseline = profile === 'first'
-const file = baseline ? 'play-inputs' : 'play-' + profile
+const partial = paused[profile]
+const file = baseline ? 'play-inputs' : partial ? profile : 'play-' + profile
+const hashes = {
+  '406ef60': '3f5407d7ad8ac4865468166eb12b92cac7b9ef5f3ff2d826b7cbff486f76605c',
+  d344d1f: '90d214dd5d7749f0ff9cea790e1ea70c68c7c9ea185d18a4953c9eb30eea3d1d',
+  '1480a93': '16d3dff8287037879ae0c150cc575860d92830d99c5f92bf35b079a67fbc4eac',
+}
+const recorded = baseline ? '406ef60' : partial ? '1480a93' : 'd344d1f'
 assert.equal(
   createHash('sha256').update(html).digest('hex'),
-  baseline
-    ? '3f5407d7ad8ac4865468166eb12b92cac7b9ef5f3ff2d826b7cbff486f76605c'
-    : '90d214dd5d7749f0ff9cea790e1ea70c68c7c9ea185d18a4953c9eb30eea3d1d',
-  'Use the recorded build at ' + (baseline ? '406ef60' : 'd344d1f') + '. See docs/dev/PLAYTEST.md'
+  hashes[recorded],
+  'Use the recorded build at ' + recorded + '. See docs/dev/PLAYTEST.md'
 )
 const records = readFileSync(new URL('../docs/dev/' + file + '.ndjson', import.meta.url), 'utf8')
   .trim()
@@ -151,9 +157,15 @@ try {
   assert.deepEqual(errors, [])
   assert.deepEqual(
     result.clears.map((r) => r.char),
-    baseline ? ['danbi', 'taejin'] : [profile]
+    baseline ? ['danbi', 'taejin'] : partial ? [] : [profile]
   )
   const { snapshots, ...proof } = result
+  if (partial) {
+    assert.equal(result.f, partial[0])
+    assert.equal(records.at(-1).run[0], profile.slice(7))
+    assert.equal(records.at(-1).run[2], partial[1])
+    proof.paused = records.at(-1).label
+  }
   for (const char of result.clears.map((c) => c.char))
     for (let i = 1; i <= 6; i++) assert.ok(snapshots[char + i])
   console.log(JSON.stringify(proof))

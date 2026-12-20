@@ -4,6 +4,7 @@ import { W, H } from '../core/util.js'
 import { duoPreview, drawCard, hitRect, hints, panel, para, wrapCopy, title, Menu, C } from '../view/ui.js'
 import { NODE } from '../sim/run.js'
 import { charmById, SCHOOLS, RARITY } from '../data/charms.js'
+import { relicById } from '../data/relics.js'
 import { STAGES } from '../data/stages.js'
 import { EVENTS, eventById } from '../data/events.js'
 import { ShellGame, ClawGame } from './alley.js'
@@ -101,9 +102,9 @@ export class Shop {
           card.replace = run.inSlot(charmById[card.id].slot)?.id
       }
       // dry: what went into the bag, and a charm's level now
-      const c = it.type === 'charm' || it.type === 'up' ? charmById[it.id] : null
+      const c = it.type === 'charm' || it.type === 'up' ? charmById[it.id] : relicById[it.id]
       const lv = c && run.owned(it.id)?.lv
-      this.msg = c ? c.en + (lv ? ' LV' + lv : '') + '.' : '샀다.'
+      this.msg = c?.en ? c.en + (lv ? ' LV' + lv : '') + '.' : '샀다.'
     }
     it.sold = true
     game.sfx('coin')

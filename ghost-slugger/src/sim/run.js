@@ -654,6 +654,14 @@ const COST = {
   twinlet: 0.5,
   express: 1.5,
   stoker: 1.6,
+  // These variants share sprites with common enemies but not their time to kill.
+  // Count a shield, a two-pass rush or a pack buff in both waves and time targets.
+  bigmask: 1.7,
+  redmask: 1.5,
+  axechain: 2.8,
+  razorfan: 1.8,
+  shadefox: 1.6,
+  packleader: 2.3,
   oksajang: 2.6,
   baengnang: 1.8,
   geumgang: 2.2,
@@ -813,7 +821,7 @@ export function makeRoom(run, node) {
         delay: 1.6,
       })
     } else if (run.stage >= 3) {
-      const strong = pool.filter(([t]) => t !== 'talgwi').map(([t]) => t)
+      const strong = pool.filter(([t]) => t !== 'talgwi' && t !== bt).map(([t]) => t)
       const t = rng.pick(strong.length ? strong : ['talgwi'])
       last.list.push({ type: t, elite: true, affix: af(), side: 'L', delay: 1.1 })
     }

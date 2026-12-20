@@ -569,7 +569,12 @@ export class World {
     if (e.def.boss) this.boss = e
     if (e.bounty) {
       // the English name first, as the HUD's bar has it
-      this.say('BOUNTY', '#ff4a5a', e.bounty.en + '  ' + e.bounty.kr, 1.8)
+      this.say(
+        e.mid ? 'MID BOSS' : 'BOUNTY',
+        e.mid ? '#ff8a3d' : '#ff4a5a',
+        e.bounty.en + '  ' + e.bounty.kr,
+        e.mid ? 2 : 1.8
+      )
       this.sfx('warn')
     }
     return e

@@ -1,3 +1,4 @@
+import { depthEdge } from './path.js'
 import { clamp, VH, H } from '../core/util.js'
 
 export const STREET_Y = H - VH
@@ -7,7 +8,7 @@ export const streetFloor = (y) => [y + 104, y + 172]
 // A turn to go down after climbing still contributes positive distance.
 export function distance(w) {
   const r = w.room
-  return r.travel + (r.pass ? (w.cam.y - r.y0) * r.pass.dir : w.cam.x - r.at)
+  return r.travel + (w.cam.x - r.at) + (w.cam.y - r.y0) * (r.path?.dir ?? r.pass?.dir ?? 0)
 }
 
 export function enterPass(w) {
@@ -33,9 +34,9 @@ export function enterPass(w) {
 export function followPass(w, dt) {
   const { room: r, belt: b, player: p, cam: c } = w
   const q = r.pass
-  const dir = q.dir
+  const dir = r.path?.dir ?? q.dir
   const advance = (c.y - r.y0) * dir
-  const remaining = b.rise - advance
+  const remaining = depthEdge(w) - advance
   if (remaining <= 0 || p.hp <= 0 || p.dying) return
   const free = w.phase === 'go'
   const forward = p.inp.y * dir > 0
@@ -49,8 +50,8 @@ export function followPass(w, dt) {
   const space = Math.max(0, 29 + gap)
   const catchup = Math.min(132 * dt, Math.max(0, gap - lead) * 8 * dt)
   const drift = !free && gap > -21 ? Math.min(5.8, (gap + 21) * 0.54) * dt : 0
-  const moving = q.kind === 'lift' || q.kind === 'train'
-  const lift = q.kind === 'lift'
+  const lift = q?.kind === 'lift'
+  const moving = lift || q?.kind === 'train'
   const belt = moving && (!free || lift) ? (lift ? (free || w.trial?.won ? 83 : 26) : 13) * dt : 0
   const delta = Math.min(remaining, lift ? belt : Math.max(belt, Math.min(space, Math.max(catchup, drift))))
   if (delta <= 0) return

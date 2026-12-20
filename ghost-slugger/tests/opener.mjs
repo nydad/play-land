@@ -1,6 +1,7 @@
 // Compare two input policies under identical first-life conditions.
 // Stop on the first lethal hit or after three minutes of real 60 Hz steps.
 import assert from 'node:assert/strict'
+import { ahead } from '../src/sim/path.js'
 import { blankFrame } from '../src/core/input.js'
 import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
@@ -20,8 +21,7 @@ function repeat(w) {
     const dy = e.y - p.y
     frame.x = Math.abs(dx) > 32 || dx * p.dir < 0 ? Math.sign(dx) : 0
     frame.y = Math.abs(dy) > 7 ? Math.sign(dy) : 0
-  } else if (w.room.pass) frame.y = w.room.pass.dir
-  else frame.x = 1
+  } else Object.assign(frame, ahead(w))
   const beat = (w.frames || 0) % 9
   frame.pa = beat === 0
   frame.a = beat <= 4

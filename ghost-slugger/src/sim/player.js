@@ -412,12 +412,13 @@ export function updatePlayer(w, p, dt) {
       if (act(w, p)) break
       p.vx = inp.x * spd * (p.running ? RUN : 1)
       // Steering into or out of the foreground stays responsive during a run.
-      p.vy = inp.y * SPEED_Y * b.speed * footing * (w.room.pass && w.phase === 'go' ? 1.55 : 1)
+      p.vy =
+        inp.y * SPEED_Y * b.speed * footing * ((w.room.path || w.room.pass) && w.phase === 'go' ? 1.55 : 1)
       if (inp.x) p.dir = inp.x
       p.st = inp.x || inp.y ? 'walk' : 'idle'
       if (p.st === 'walk') p.walk += dt * 9 * b.speed * (p.running ? 1.7 : 1)
       p.frame = p.st === 'walk' ? [1, 2, 3, 2][Math.floor(p.walk) % 4] : 0
-      if (w.room.pass && inp.y && !inp.x)
+      if ((w.room.path || w.room.pass) && inp.y && !inp.x)
         p.frame = 'Y' + ((p.sheet === 'hero' ? 0 : 8) + (inp.y > 0 ? 4 : 0) + (Math.floor(p.walk) % 4))
       if (
         p.running &&
@@ -486,18 +487,18 @@ export function updatePlayer(w, p, dt) {
       }
       p.vy = 0
       // Walk through an empty landing while swinging, just as on a
-      // horizontal street. A connected swing keeps its combat footing.
+      // horizontal street. GO starts a run, so the slide and flying
+      // knee must also steer here. A hit keeps its combat footing.
       if (
-        w.room.pass &&
+        (w.room.path || w.room.pass) &&
         w.phase === 'go' &&
-        inp.y === w.room.pass.dir &&
-        a.kind === 'bat' &&
+        inp.y === (w.room.path?.dir ?? w.room.pass.dir) &&
+        ((a.kind === 'bat' && !a.slide) || (w.room.path && (a.slide || a.knee))) &&
         !p.hitSet.size &&
         !a.rise &&
         !a.otg &&
         !a.sweep &&
-        !a.rush &&
-        !a.slide
+        !a.rush
       ) {
         p.vy = inp.y * SPEED_Y * b.speed * footing
         if (!inp.x) p.vx = 0

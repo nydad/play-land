@@ -224,6 +224,10 @@ for (const k of ['pin', 'light', 'peak']) {
       if (i === 1) {
         const r = w.room
         w.cam.y = r.y1
+        w.player.x += r.end - w.cam.x
+        w.left = r.end + LEFT
+        w.right = r.end + VW - LEFT
+        w.cam.x = r.end
         w.enterBlock(r.index + 1)
         assert.equal(w.trial, v)
       }
@@ -234,6 +238,7 @@ for (const k of ['pin', 'light', 'peak']) {
     if (k === 'peak') assert.ok(w.hazards.some((h) => h.animal === 'tiger'))
     if (k === 'pin') assert.ok(w.player.baseRun > w.time)
     w.cam.y = w.room.y1
+    w.cam.x = w.room.end
     w.wave = w.room.waves.length - 1
     const index = w.belt.index
     w.queue = [{ type: 'talgwi', delay: 42 }]
@@ -277,13 +282,16 @@ for (const char of ['danbi', 'taejin'])
       w.director(DT)
       assert.equal(w.phase, 'go')
       const y = w.cam.y
-      const tap = (i, step) => w.step({ ...blankFrame(), y: step, pa: i % 9 === 0, a: i % 9 < 5 })
+      const tap = (i, step, x = 0) => w.step({ ...blankFrame(), x, y: step, pa: i % 9 === 0, a: i % 9 < 5 })
       for (let i = 0; i < 180; i++) tap(i, 0)
       assert.equal(w.cam.y, y)
-      for (let i = 0; i < 480 && w.room.index === index; i++) tap(i, dir)
+      for (let i = 0; i < 80; i++) tap(i, dir)
+      assert.ok((w.cam.y - y) * dir > 15)
+      assert.equal(w.room.index, index)
+      for (let i = 0; i < 760 && w.room.index === index; i++) tap(i, dir, 1)
       assert.equal(w.room.index, index + 1)
       // The director hands off before this tick's camera follow.
       const travelled = (w.cam.y - w.blocks[index].y1) * dir
-      assert.ok(travelled >= 0 && travelled <= 132 * DT)
+      assert.ok(Math.abs(travelled) <= 132 * DT + 1e-6)
     })
   }

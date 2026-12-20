@@ -2,6 +2,8 @@
 // keeps its world co-ordinates while the camera rolls into the following pack.
 import { seize, pressing, postLimit } from './breakthrough.js'
 import { substitute, crackPot, summon } from './folk.js'
+import { eastEdge, openGround } from './path.js'
+import { road } from '../data/paths.js'
 import { passage } from '../data/passages.js'
 import { enterPass, followPass, STREET_Y } from './passage.js'
 import { stepDrive } from './drive.js'
@@ -35,7 +37,7 @@ const ROOF = new Set([
 const AFFIX = Object.keys(AFFIXES)
 const isLive = (e) => !e.dead && !e.ally && !e.gone && e.def.ai !== 'courier'
 
-export function makeStreet(run, flat = false) {
+export function makeStreet(run, flat = false, winding = !flat) {
   const { stage, seed, gate } = run
   const st = STAGES[stage]
   let x = 0,
@@ -50,7 +52,15 @@ export function makeStreet(run, flat = false) {
       y0 = y,
       travel = trail
     const pass = flat ? null : passage(stage, index)
-    if (pass) y += pass.dir * pass.length
+    const path = winding && !flat ? road(stage, index) : null
+    if (path) {
+      x += path.width
+      y += path.dir * path.height
+      if (pass) {
+        pass.dir = path.dir
+        pass.length = path.height
+      }
+    } else if (pass) y += pass.dir * pass.length
     else x += event === 'siege' ? 287 : DIST[beat]
     trail += x - at + Math.abs(y - y0)
     const waves = formation.split(' ').map((s, i, all) => {
@@ -108,6 +118,7 @@ export function makeStreet(run, flat = false) {
       y1: y,
       travel,
       pass,
+      path,
       opener,
       waves,
       par: (leader ? 44 : 32) + stage * 3,
@@ -145,6 +156,7 @@ export class StreetWorld extends World {
     this.mounts = []
     this.belt = {
       bends: true,
+      winding: true,
       startKills: run.kills,
       index: 0,
       gate: 0,
@@ -215,6 +227,7 @@ export class StreetWorld extends World {
     // The teaching pack walks in during the title beat and bypasses
     // nextWave. Give it its own runway from the first playable frame.
     b.gate = room.opener ? room.at + ((room.end - room.at) * 0.72) / room.waves.length : room.at
+    if (room.path && room.opener) openGround(this, 1)
     b.checkpoint++
     b.loot = selectLoot(this)
     b.count = 0
@@ -246,8 +259,11 @@ export class StreetWorld extends World {
       r = this.room
     const motion = r.beat === 'ride' || r.beat === 'pursuit'
     const progress = (this.wave + 1) / r.waves.length
-    b.gate = Math.max(b.gate, r.at + (r.end - r.at) * progress * (motion ? 0.92 : 0.66))
-    if (r.pass) b.rise = Math.max(b.rise, r.pass.length * progress)
+    if (r.path) openGround(this, this.wave + 1)
+    else {
+      b.gate = Math.max(b.gate, r.at + (r.end - r.at) * progress * (motion ? 0.92 : 0.66))
+      if (r.pass) b.rise = Math.max(b.rise, r.pass.length * progress)
+    }
     if (r.event === 'siege') b.gate = r.at + 100 * progress
     waveEvent(this)
     this.run.streetProgress = b.index + this.wave / r.waves.length
@@ -289,7 +305,7 @@ export class StreetWorld extends World {
     // track catches up only when sprinting past the centre.
     const lead = VW * (this.phase === 'go' ? 0.36 : 0.47)
     const gap = p.x - c.x
-    const spare = Math.max(0, Math.min(b.gate, postLimit(this)) - c.x)
+    const spare = Math.max(0, Math.min(eastEdge(this), postLimit(this)) - c.x)
     const ready =
       !this.arena &&
       this.phase === 'fight' &&
@@ -310,7 +326,7 @@ export class StreetWorld extends World {
     // enemies, attacks and pickups keep their absolute positions.
     if (this.room.event === 'train' && !p.dying) scroll = Math.max(scroll, Math.min(dt * 26, b.gate - c.x))
     c.x += scroll
-    if (this.room.pass) followPass(this, dt)
+    if (this.room.path || this.room.pass) followPass(this, dt)
     this.left = c.x + LEFT
     this.right = c.x + VW - LEFT
     p.x = clamp(p.x, this.left, this.right)
@@ -352,7 +368,8 @@ export class StreetWorld extends World {
     b.cleared++
     b.open = true
     b.gate = this.room.end
-    if (this.room.pass) b.rise = this.room.pass.length
+    if (this.room.path) b.rise = this.room.path.height
+    else if (this.room.pass) b.rise = this.room.pass.length
     if (this.b.has.has('bento') && b.index % 2 === 1) this.heal(6)
     for (const k of this.pickups) k.magnet = true
     if (b.loot) this.fieldDrop(this.player.x + 38, this.player.y)
@@ -365,6 +382,7 @@ export class StreetWorld extends World {
       c = this.cam
     if (c.x < r.end - 0.5 || Math.abs(c.y - r.y1) > 0.5) return false
     c.x = r.end
+    c.y = r.y1
     return true
   }
   director(dt) {
@@ -536,7 +554,8 @@ export class StreetWorld extends World {
       const r = this.room
       if (!this.arena && r.event !== 'siege' && !b.open) {
         const part = Math.min(0.96, (1.65 + b.count) / (r.cost + 2))
-        b.gate = Math.max(b.gate, r.at + (r.end - r.at) * part)
+        if (r.path) openGround(this, r.waves.length * part)
+        else b.gate = Math.max(b.gate, r.at + (r.end - r.at) * part)
       }
     }
     if (e.type === 'saja' && (e.freed || info.counter || info.kind === 'throw') && !info.guardian) {

@@ -52,7 +52,7 @@ for (const gate of gates) {
           if (w.belt) {
             if (p.x < w.left - 0.01 || p.x > w.right + 0.01) fail('outside camera', w)
             if (w.cam.x > w.belt.gate + 0.01 || w.cam.x < 0) fail('invalid scroll', w)
-            const rise = (w.cam.y - w.room.y0) * (w.room.pass?.dir || 1)
+            const rise = (w.cam.y - w.room.y0) * (w.room.path?.dir ?? w.room.pass?.dir ?? 1)
             if (
               rise < -0.01 ||
               rise > w.belt.rise + 0.01 ||

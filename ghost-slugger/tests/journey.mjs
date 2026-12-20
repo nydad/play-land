@@ -54,6 +54,8 @@ await page.evaluate(
       stages: Array.from(window.__stages),
       legs: [...streets.values()].map((w) => w.belt?.cleared),
       traversed: [...traversed],
+      crossed: [...crossed],
+      diagonal: [...diagonal],
       turns: [...turns],
       kills: window.__night?.kills,
       clock: Math.round((window.__night?.playFrames || 0) / 3600),
@@ -62,6 +64,9 @@ await page.evaluate(
     // Sample every simulation tick so a forbidden intermission cannot
     // pass between observations at high speed.
     const streets = new Map()
+    const crossed = new Set(),
+      diagonal = new Set()
+    let before
     const traversed = new Set(),
       turns = new Set()
     const tick = game.step.bind(game)
@@ -76,14 +81,30 @@ await page.evaluate(
         if (streets.get(id) !== s.w || s.w.trans || !s.w.belt)
           window.__failed = 'New world or cut in a street'
         const { room, cam } = s.w
-        if (room.pass) {
-          const distance = (cam.y - room.y0) * room.pass.dir
-          if (Math.abs(cam.x - room.at) > 0.1 || !(distance >= -0.1 && distance <= room.pass.length + 0.1))
-            window.__failed = 'Camera left ' + room.pass.title
-          // See the end of each climb in the actual scrolling world.
-          if (distance >= room.pass.length - 1) {
-            traversed.add(id + '-' + room.index)
-            turns.add(room.pass.kind)
+        if (room.path) {
+          const key = id + '-' + room.index
+          const distance = (cam.y - room.y0) * room.path.dir
+          if (
+            cam.x < room.at - 0.1 ||
+            cam.x > room.end + 0.1 ||
+            !(distance >= -0.1 && distance <= room.path.height + 0.1)
+          )
+            window.__failed = 'Camera left ' + room.name
+          if (
+            before?.key === key &&
+            cam.x > before.x + 0.02 &&
+            Math.abs(cam.y - before.y) > 0.02 &&
+            s.w.phase === 'fight'
+          )
+            diagonal.add(key)
+          before = { x: cam.x, y: cam.y, key }
+          // Both end coordinates must be reached in one uninterrupted fight world.
+          if (distance >= room.path.height - 1 && cam.x >= room.end - 1) {
+            crossed.add(key)
+            if (room.pass) {
+              traversed.add(key)
+              turns.add(room.pass.kind)
+            }
           }
         }
         if (!s.bot) s.bot = new window.__gs.Bot(skill, 7)
@@ -196,6 +217,8 @@ if (audit.legs.join() !== '15,16,16,16,16,17' || audit.kills < 1600)
   errors.push('Incomplete road or missing encounters')
 if (audit.traversed.length !== 30 || audit.turns.length !== 12)
   errors.push('Expected 30 vertical encounters on 12 distinct passages')
+if (audit.crossed.length !== 60 || audit.diagonal.length < 40)
+  errors.push('Missing two-axis combat on the street')
 if (!seen.LastPitch) errors.push('Missing playable final pitch')
 console.log('screens:', Object.keys(seen).join(', '))
 console.log(errors.length ? 'ERRORS:\n' + errors.slice(0, 5).join('\n') : 'no errors')

@@ -138,7 +138,7 @@ test('all six streets are contiguous, densely staffed and end with one playable 
   assert.ok(roster.size >= 32)
 })
 
-test('every staircase needs depth input to leave, with seamless landings and a real second axis', () => {
+test('stairs and their cross streets stay open together, including after a mid-corner save', () => {
   let bends = 0,
     blocks = 0
   const signs = new Set()
@@ -170,21 +170,26 @@ test('every staircase needs depth input to leave, with seamless landings and a r
         230,
         () => move(0, pass.dir)
       )
-      assert.equal(w.cam.x, origin)
+      if (pass.kind !== 'lift') assert.ok(w.cam.x > origin + 16)
+      assert.ok(w.cam.x < room.end)
+      assert.equal(w.room.index, room.index)
       const saved = JSON.parse(JSON.stringify({ snapshot: captureStreet(w), run: w.run }))
       const copy = restoreStreet(Run.fromJSON(saved.run), saved.snapshot)
       for (let k = 0; k < 840 && w.room.index === room.index; k++) {
-        const input = move(0, pass.dir)
+        const input = move(1, pass.dir)
         w.step(input)
         copy.step({ ...input })
         assert.deepEqual(copy.floor, w.floor)
+        assert.equal(copy.cam.x, w.cam.x)
         assert.equal(copy.cam.y, w.cam.y)
         assert.equal(copy.player.y, w.player.y)
         assert.equal(copy.belt.index, w.belt.index)
         assert.ok(!w.trans)
       }
       assert.equal(w.room.index, room.index + 1, room.name)
-      assert.ok(Math.abs(w.cam.y - room.y1) < 2)
+      // The new opening may move immediately by at most one tick.
+      assert.ok(Math.abs(w.cam.y - room.y1) <= 132 * DT + 1e-6)
+      assert.ok(Math.abs(w.cam.x - room.end) <= 188 * DT + 1e-6)
       assert.ok(Math.abs(w.player.y - w.cam.y - 138) <= 34.01)
     }
   }
@@ -252,6 +257,11 @@ test('a rear pursuer, his projectile, a weapon and a live combo cross a seam tog
   const e = foe(w, 'gungsu')
   const edge = w.room.end
   w.cam.x = edge
+  const dy = w.room.y1 - w.cam.y
+  w.cam.y = w.room.y1
+  w.floor = w.floor.map((v) => v + dy)
+  w.player.y += dy
+  e.y += dy
   w.left = edge + LEFT
   w.right = edge + VW - LEFT
   w.player.x = edge + 100

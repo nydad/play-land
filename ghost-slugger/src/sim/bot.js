@@ -3,6 +3,7 @@
 // (Taejin's FLYING KNEE), jump attacks (Taejin's AIR x2), POUND/SLAM, GRAB and the throws, DODGE
 // ATTACK, items, props and SPECIAL. A tier is how often it reaches for each of these and how well it
 // does them, not only how fast it reacts. Every choice comes off its own seeded rng.
+import { ahead } from './path.js'
 import { followable } from './techniques.js'
 import { Rng, bodyW } from '../core/util.js'
 
@@ -307,8 +308,7 @@ export class Bot {
     } else if (this.plan?.kind === 'air' && AIR.includes(p.st)) {
       this.airStep(w, p, out)
     } else if (w.phase === 'go') {
-      if (w.room.pass) out.y = w.room.pass.dir
-      else out.x = 1
+      Object.assign(out, ahead(w))
       this.plan = this.chg = null
     } else if (w.cage && free && !out.a) {
       this.cageStance(w, p, out)

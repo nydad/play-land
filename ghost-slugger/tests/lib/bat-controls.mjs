@@ -143,16 +143,36 @@ export async function playBatControls(page) {
       // or ask for an extra tap. Test both the ascent and descent.
       for (const i of [2, 11]) {
         const { stick } = await setup(touch, char)
-        const input = async (x, y) => {
-          const key = y === -1 ? 'ArrowUp' : y === 1 ? 'ArrowDown' : 'ArrowRight'
+        const held = new Set()
+        const steer = async (x, y) => {
           if (touch) {
-            await touchEvent('touchStart', stick)
             await touchEvent('touchMove', { ...stick, x: stick.x + 37 * x, y: stick.y + 37 * y })
-          } else await page.keyboard.down(key)
-          return async () => {
-            if (touch) await touchEvent('touchEnd')
-            else await page.keyboard.up(key)
-            await tick()
+            // Pointer moves are coalesced until the next display refresh.
+            // Wait for the real stick before advancing the frozen simulation.
+            await page.waitForFunction(
+              ([x, y]) => {
+                const stick = window.__game.input.stick
+                const axis = (v) => (Math.abs(v) > 0.35 ? Math.sign(v) : 0)
+                return axis(stick.x) === x && axis(stick.y) === y
+              },
+              [x, y],
+              { timeout: 4000 }
+            )
+          } else {
+            for (const [key, on] of [
+              ['ArrowUp', y < 0],
+              ['ArrowDown', y > 0],
+              ['ArrowRight', x > 0],
+            ]) {
+              if (on === held.has(key)) continue
+              if (on) {
+                await page.keyboard.down(key)
+                held.add(key)
+              } else {
+                await page.keyboard.up(key)
+                held.delete(key)
+              }
+            }
           }
         }
         const q = await page.evaluate((i) => {
@@ -166,6 +186,11 @@ export async function playBatControls(page) {
           w.right = w.cam.x + 298
           w.player.x = w.cam.x + 141
           w.enterBlock(i - 1)
+          const dy = w.room.y1 - w.cam.y
+          w.cam.y += dy
+          w.player.y += dy
+          w.floor = w.floor.map((y) => y + dy)
+          w.device = null
           const open = () => {
             w.enemies = []
             w.queue = []
@@ -183,7 +208,8 @@ export async function playBatControls(page) {
           }
           return w.blocks[i].pass
         }, i)
-        let release = await input(1, 0)
+        if (touch) await touchEvent('touchStart', stick)
+        await steer(1, 0)
         const landing = await page.evaluate((i) => window.stepBend(i), i)
         await tick(15)
         const lateral = await page.evaluate(() => {
@@ -191,19 +217,37 @@ export async function playBatControls(page) {
           return w.cam.y
         })
         assert.equal(lateral, landing)
-        await release()
-        release = await input(0, q.dir)
-        await tick(64)
+        await steer(0, q.dir)
+        await tick(45)
         const walk = await page.evaluate(() => {
           const w = window.__game.scene.w
           return [w.cam.x - w.room.at, w.cam.y - w.room.y0, w.player.frame]
         })
-        assert.equal(walk[0], 0)
-        assert.ok(walk[1] * q.dir > 40)
+        assert.ok(walk[0] > 20)
+        assert.ok(walk[1] * q.dir > 27, JSON.stringify({ walk, touch, i }))
         assert.equal(Math.floor((Number(walk[2].slice(1)) - (touch ? 8 : 0)) / 4), q.dir < 0 ? 0 : 1)
+        // Cross the landing without releasing the thumb or ending the encounter.
+        await steer(1, 0)
+        await tick(47)
+        const across = await page.evaluate(() => {
+          const w = window.__game.scene.w
+          return [w.cam.x - w.room.at, w.cam.y - w.room.y0, w.room.index]
+        })
+        assert.equal(across[2], i)
+        assert.ok(across[0] > walk[0] + 45)
+        await steer(1, q.dir)
+        await tick(48)
+        const diagonal = await page.evaluate(() => {
+          const w = window.__game.scene.w
+          return [w.cam.x - w.room.at, w.cam.y - w.room.y0, w.room.index]
+        })
+        assert.equal(diagonal[2], i)
+        assert.ok(
+          diagonal[0] > across[0] + 28 && (diagonal[1] - across[1]) * q.dir > 10,
+          JSON.stringify({ touch, i, across, diagonal })
+        )
         for (let k = i + 1; k <= q.last + 1; k++) await page.evaluate((n) => window.stepBend(n), k)
-        await release()
-        release = await input(1, 0)
+        await steer(1, 0)
         await tick(46)
         assert.ok(
           await page.evaluate(() => {
@@ -211,7 +255,9 @@ export async function playBatControls(page) {
             return w.cam.x > w.room.at + 3 && !w.room.pass
           })
         )
-        await release()
+        if (touch) await touchEvent('touchEnd')
+        else await steer(0, 0)
+        await tick()
       }
     }
   } finally {

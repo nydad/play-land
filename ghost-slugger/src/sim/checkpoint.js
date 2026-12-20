@@ -88,6 +88,9 @@ export function restoreStreet(run, snapshot) {
   // Pre-turn saves use X for the whole district. Keep its objects and
   // gate at their original coordinates until the next district loads.
   if (!w.belt.bends) w.blocks = makeStreet(run, true)
+  // 5.1 had single-axis stairs. Preserve its exact object coordinates
+  // and checkpoint until the next district starts on the new roads.
+  else if (!w.belt.winding) w.blocks = makeStreet(run, false, false)
   w.room = w.blocks[w.belt.index]
   if (!w.room || !w.player || !w.enemies.every((e) => e.def)) throw Error('Unknown street')
   return w

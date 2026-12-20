@@ -230,10 +230,10 @@ export class StageClear {
       if (this.run.stage === 5) game.suspend(this.run, { s: 'pitch' })
       else {
         this.healed = this.run.heal(bossHeal(this.run))
-        game.suspend(this.run, { s: 'reward', kind: 'boss' })
+        game.suspend(this.run, this.run.arcade ? { s: 'next' } : { s: 'reward', kind: 'boss' })
       }
     }
-    if (this.applied && this.t > 3 && (inp.pressed.ok || inp.pressed.a || inp.pointer))
+    if (this.applied && this.t > 3 && (inp.pressed.ok || inp.pressed.a || inp.pointer || (this.run.arcade && this.t > 5.2)))
       flow.bossReward(game, this.run)
     if (this.t > 1 && !this.applied && (inp.pressed.ok || inp.pointer))
       this.t = 0.8 + this.lines.length * 0.45

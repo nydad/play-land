@@ -38,6 +38,12 @@ export class Game {
     if (this.input.any) this.chip.ensure()
     this.t += STEP
     this.frames++
+    // A real cabinet minute includes hit stop, intros and decisions. Leave
+    // pauses, the build sheet, hidden tabs and the ending off the clock.
+    const scene = this.scene
+    const run = scene?.run
+    if (run && !run.final && !scene.demo && !scene.paused && !scene.build && !globalThis.document?.hidden)
+      run.playFrames = (run.playFrames || 0) + 1
     const tr = this.trans
     if (tr) {
       tr.t += STEP

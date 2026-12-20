@@ -158,6 +158,7 @@ export const ENEMIES = {
     pts: 5000,
     heavy: true,
     sprite: sheet('wardens', 0),
+    fall: sheet('wardens_fall', 0),
     face: 'face_jangseung',
   },
   chasa: {
@@ -175,6 +176,7 @@ export const ENEMIES = {
     pts: 11000,
     heavy: true,
     sprite: sheet('wardens', 1),
+    fall: sheet('wardens_fall', 1),
     face: 'face_chasa',
   },
   bulgasari: {
@@ -192,6 +194,7 @@ export const ENEMIES = {
     pts: 18000,
     heavy: true,
     sprite: sheet('wardens', 2),
+    fall: sheet('wardens_fall', 2),
     face: 'face_bulgasari',
   },
   // ---- bosses ----
@@ -210,6 +213,7 @@ export const ENEMIES = {
     pts: 8000,
     heavy: true,
     sprite: sheet('lords', 0),
+    fall: sheet('lords_fall', 0),
     face: 'face_dueok',
   },
   wolha: {
@@ -227,6 +231,7 @@ export const ENEMIES = {
     pts: 14000,
     heavy: true,
     sprite: sheet('lords', 1),
+    fall: sheet('lords_fall', 1),
     face: 'face_wolha',
   },
   heukbeom: {
@@ -244,6 +249,7 @@ export const ENEMIES = {
     pts: 25000,
     heavy: true,
     sprite: sheet('lords', 2),
+    fall: sheet('lords_fall', 2),
     face: 'face_heukbeom',
   },
 }
@@ -435,4 +441,38 @@ Object.assign(ENEMIES, {
     halo: true,
     pts: 1000,
   },
+})
+
+// Street specialists. These have their own wind-up, attack and reaction rows;
+// ordinary attacks share the timing and hit rules with the rest of the cast.
+function specialist(file, row, name, en, ai, hp, speed, w, h, pts, extra) {
+  return {name,en,ai,hp,speed,w,h,pts,sprite:sheet(file,row),hit:sheet(file+'_hit',row),crew:true,...extra}
+}
+Object.assign(ENEMIES,{
+  chang:specialist('vanguard',0,'청창귀','PIKE','pike',62,54,11,63,210,{
+    atk:{range:72,depth:8,tell:0.53,active:0.16,rec:0.67,dmg:11,kb:140},
+  }),
+  gungsu:specialist('vanguard',1,'저승 궁수','ARCHER','archer',44,57,9,63,240,{
+    shot:{kind:'arrow',tell:0.78,speed:255,dmg:9,near:125,far:235},
+  }),
+  soribuk:specialist('vanguard',2,'붉은 북귀','WAR DRUM','drummer',110,43,15,70,360,{
+    heavy:true,atk:{range:64,depth:22,tell:0.94,active:0.12,rec:0.9,dmg:11,kb:180}
+  }),
+  dokbi:specialist('vanguard',3,'폭죽깨비','ROCKET','rocketeer',40,75,10,48,220,{
+    carry:'cracker',shot:{kind:'lob',tell:0.68,dmg:12,near:105,far:205}
+  }),
+  rider:specialist('legion',0,'해태 기병','RIDER','cavalry',98,88,20,65,400,{
+    heavy:true,atk:{range:42,depth:12,tell:0.73,active:0.16,rec:0.83,dmg:14,kb:186,down:true},
+    lunge:{dist:270,speed:355,dmg:14,kb:196,tell:0.73,down:true,lane:true,bowl:true}
+  }),
+  ssanggeom:specialist('legion',1,'쌍검 나찰','TWIN BLADE','duelist',76,80,11,66,310,{
+    atk:{range:51,depth:11,tell:0.46,active:0.15,rec:0.65,dmg:8,kb:70},
+  }),
+  mudang:specialist('legion',2,'청등 무당','SHAMAN','shaman',65,53,11,70,380,{
+    shot:{kind:'ghostfire',tell:0.7,speed:139,dmg:9,near:100,far:215,spread:2},
+  }),
+  geomi:specialist('legion',3,'해골 거미','WEAVER','spider',46,97,13,35,235,{
+    atk:{range:32,depth:12,tell:0.52,active:0.25,rec:0.65,dmg:8,kb:100},
+    shot:{kind:'web',tell:0.67,speed:163,dmg:5,near:100,far:185}
+  }),
 })

@@ -1,7 +1,10 @@
 // One room of combat. Pure logic: no DOM, so tests and bots can run it headless.
 import { Rng, clamp, W, H, VW, VH, bodyW, bodyH } from '../core/util.js'
 import { FLOOR, FLOOR_BOTTOM, STAGES } from '../data/stages.js'
+import { startFall } from './knockdown.js'
 import { guardUp } from './marks.js'
+import { saddleHit } from './haetae.js'
+import { spreadCrowd } from './crew.js'
 import { GRUNT_CAP } from '../data/enemies.js'
 import { makePlayer, updatePlayer } from './player.js'
 import { spawnEnemy, updateEnemy, bigBounds } from './enemy.js'
@@ -72,6 +75,7 @@ export class World {
       hurt: 0,
       perfect: 0,
       reflect: 0,
+      drives: 0,
       homer: 0,
       strike: 0,
       damage: 0,
@@ -313,6 +317,7 @@ export class World {
     p.walked = p.x - px0
     this.updateCamera(dt)
     for (const e of this.enemies) updateEnemy(this, e, edt)
+    if(this.belt) spreadCrowd(this)
     updateShots(this, edt, dt)
     updateHazards(this, dt)
     this.bossDrum()
@@ -515,7 +520,7 @@ export class World {
     if (this.room.kind !== 'boss' || !b || b.dead || b.st === 'enter' || b.st === 'stagger') return
     // FINAL RAGE doubles the rush and adds fire volleys. Let the player
     // read those lanes. Existing enemies and the scripted pack still fight.
-    if (b.type === 'heukbeom' && b.phase >= 3) return
+    if (b.mv?.signature || (b.type === 'heukbeom' && b.phase >= 3)) return
     this.trickleT = (this.trickleT ?? 6) - dt
     if (this.trickleT > 0) return
     this.trickleT = 8
@@ -682,6 +687,8 @@ export class World {
     let dmg = info.dmg * this.b.dmg
     // every swing of the bat: the combo, the CHARGE and the air swing
     if (info.kind === 'bat' || info.kind === 'charge' || info.kind === 'air') dmg *= this.b.batMul
+    if(p.ride && direct)dmg*=1.25
+    if(this.belt && e.def.boss && (e.st==='stagger' || e.st==='grabbed') && direct) dmg*=1.4
     if (info.fin) dmg *= this.b.finMul
     if (info.kind === 'air') dmg *= this.b.airMul
     if (info.kind === 'special') dmg *= this.b.specialMul
@@ -702,6 +709,12 @@ export class World {
       } else if (!crit) crit = this.rng.chance(this.b.crit)
     }
     if (crit) dmg *= this.b.critMul
+    if(e.blessed>this.time && juice){
+      e.blessed=0
+      if(!info.breaks && !info.launch && info.kind!=='special' && info.kind!=='fly')dmg*=0.25
+      this.addFx({type:'ring',color:'#7dffbf',x:e.x,y:e.y,z:28,life:0.25,r:30})
+      this.sfx('shield')
+    }
     // shields: the gold guard blocks from the front unless broken
     const dir = info.dir ?? (Math.sign(e.x - p.x) || p.dir)
     if (guardUp(e, this.time) && !info.breaks && info.kind !== 'proc') {
@@ -867,10 +880,15 @@ export class World {
     e.hop = false
     if (e.bounty && bountyReact(this, e, info, dir, dmg)) return
     if (boss) {
-      // bosses stagger only on big hits, and only when not mid-pattern armor;
-      // a fresh opening has to be earned again, so no poise while staggered or just after
-      const gain = e.st !== 'stagger' && !(e.poiseLock > this.time)
-      if (gain) e.poise = (e.poise || 0) + dmg
+      // Reward a deliberate swing, projectile return or thrown body.
+      // A recovery cannot be chained directly into the next knockdown.
+      const gain = (e.st === 'move'||e.st === 'mv') && !(e.poiseLock > this.time)
+      if (gain) {
+        const heavy = info.kind === 'charge' || info.kind === 'reflect' || info.kind === 'fly' || info.spike
+        const pressure = heavy ? 1.7 : info.fin ? 1.28 : info.kind === 'special' ? 0.75 : 1
+        const committed = e.mv?.punish ? 1.6 : e.mv?.signature && !heavy ? 0.42 : 1
+        e.poise += dmg * (this.belt ? pressure*committed : 1)
+      }
       // a batted body is the best way to open a boss
       if (info.kind === 'fly') {
         if (gain) e.poise += dmg
@@ -959,7 +977,7 @@ export class World {
     this.score(e.def.pts * (e.elite ? 2 : 1))
     this.spirit(10)
     if (e.type !== 'twinlet') this.hordeKO++
-    if (this.b.has.has('heart')) this.heal(2)
+    if (this.b.has.has('heart')) this.heal(1)
     // CLUB SEIZED reads how a boss went down (sim/arcade.js bossFeats)
     if (e.def.boss) {
       this.bossHomer = !!info.homer
@@ -998,6 +1016,7 @@ export class World {
     if (carry && this.room.kind !== 'bonus' && (e.elite || (info.fin && this.rng.chance(0.35))))
       dropItem(this, e.x, e.y, carry, { z: 24, vz: 170 })
     const last =
+      !this.belt &&
       this.room.kind !== 'bonus' &&
       this.phase === 'fight' &&
       !this.queue.length &&
@@ -1035,6 +1054,7 @@ export class World {
   bossDown(e) {
     e.st = 'dying'
     e.t = 0
+    startFall(e,Math.sign(e.x-this.player.x)||-e.dir)
     this.lastBoss = e
     this.slow = 1.6
     this.flash = 1
@@ -1092,13 +1112,14 @@ export class World {
       this.sfx('shield')
       return 'block'
     }
+    if(saddleHit(this,p))return 'block'
     if (src?.def && !src.def.boss) dmg = Math.min(dmg, this.b.maxHp * GRUNT_CAP)
     // the HUD's enemy slot (view/hud.js) also names whoever just hit her, as arcade HUDs did; view-only
     if (src?.def && !src.def.boss && !src.dead && !src.ally) {
       this.target = src
       this.targetT = this.time
     }
-    const scaled = Math.max(1, Math.round(dmg * this.b.dmgTaken * (this.run.hurtMul || 1)))
+    const scaled = Math.max(1, Math.round(dmg * this.b.dmgTaken * (this.run.hurtMul || 1) * (1 - (this.run.cheer || 0) / 100)))
     this.lastHurtFrame = this.frames
     p.hp -= scaled
     this.stats.hurt += scaled
@@ -1227,7 +1248,7 @@ export class World {
       const reach = (p.st === 'dodge' || (p.st === 'atk' && p.atk?.slide) ? 30 : 14) * this.b.pickReach
       if (k.t > 0.25 && d < reach && !p.dying && p.st !== 'dead') {
         k.gone = true
-        if (takeTreasure(this, k)) continue
+        if (this.takeFieldItem?.(k) || takeTreasure(this, k)) continue
         // food at full HP is paid in points instead of wasted
         if ((k.kind === 'rice' || k.kind === 'chicken') && p.hp >= this.b.maxHp) {
           const pts = k.kind === 'rice' ? 1000 : 2500
@@ -1239,6 +1260,7 @@ export class World {
         if (k.kind === 'coins') {
           const n = Math.round(k.value * this.b.coinMul)
           this.run.coins += n
+          this.spendCoins?.()
           this.pop(k.x, k.y - 20, '+' + n, '#ffcf3f')
           this.sfx('coin')
         } else if (k.kind === 'rice') {
@@ -1337,6 +1359,7 @@ export class World {
     }
   }
   breakProp(k) {
+    if (k.gone) return
     k.gone = true
     this.sfx('break')
     for (let i = 0; i < 8; i++)

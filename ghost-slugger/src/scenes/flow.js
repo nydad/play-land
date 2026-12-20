@@ -17,6 +17,7 @@ export function title(game, o) {
 export function newRun(game, o = {}) {
   const s = game.save
   const run = new Run({
+    arcade: true,
     char: o.char,
     color: o.color,
     gate: o.daily ? 0 : o.gate || 0,
@@ -52,6 +53,15 @@ export function resumeRun(game) {
   }
   const at = d.at
   if (at.s === 'tally' && at.tally) return game.go(new StageClear(run, null, at.tally))
+  if (run.arcade && at.s === 'street') {
+    try {
+      return game.go(new Fight(run, run.map.nodes[0], { snapshot: at.snapshot }))
+    } catch {
+      // The stage can still be played if a local checkpoint was damaged.
+      return game.go(new Fight(run, run.map.nodes[0]))
+    }
+  }
+  if (run.arcade && at.s === 'next') return nextStage(game, run)
   if (at.s === 'intro') return stageIntro(game, run)
   if (at.s === 'node' && run.map.nodes[at.node]) return enterNode(game, run, run.map.nodes[at.node])
   // at the plate, or past it: once the swing is in, only the tally (above) and the ending are left
@@ -65,6 +75,7 @@ export function stageIntro(game, run) {
   game.go(new StageIntro(run))
 }
 export function toMap(game, run) {
+  if (run.arcade) return game.go(new Fight(run, run.map.nodes[0]))
   game.go(new MapScene(run))
 }
 export function enterNode(game, run, node) {
@@ -77,7 +88,7 @@ export function enterNode(game, run, node) {
 }
 export function roomCleared(game, fight) {
   const { run, node } = fight
-  if (node.kind === 'boss') {
+  if (node.kind === 'boss' || node.kind === 'street') {
     const s = game.save
     s.totals.bosses++
     const unlock = run.stage === 0 && !s.unlocked.taejin
@@ -104,6 +115,7 @@ export function roomCleared(game, fight) {
 }
 export function bossReward(game, run) {
   if (run.stage === 5) return run.lastPitch ? ending(game, run) : game.go(new LastPitch(run))
+  if (run.arcade) return nextStage(game, run)
   game.go(new Reward(run, { kind: 'boss' }))
 }
 // after the at-bat: the STAGE 6 tally, or straight to the ending for a run whose tally was paid
@@ -123,7 +135,8 @@ export function continueScreen(game, fight) {
   game.go(new Continue(fight), { cut: true })
 }
 export function resume(game, fight) {
-  game.suspend(fight.run, { s: 'node', node: fight.node.id })
+  if (fight.w.belt) fight.checkpoint(game)
+  else game.suspend(fight.run, { s: 'node', node: fight.node.id })
   game.go(fight, { cut: true })
 }
 // tally the run into the profile

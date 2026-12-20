@@ -1,6 +1,7 @@
 // Regular enemies: shared states plus one small brain per type.
 import { clamp, approach, VW, bodyW, bodyH } from '../core/util.js'
 import { ENEMIES, STAGE_SCALE, AFFIXES } from '../data/enemies.js'
+import {crewBrain, crewStart, crewAct} from './crew.js'
 import { GRAV } from './world.js'
 import { updateBoss, bossInit } from './boss.js'
 import { makeBounty, bountyStep } from './bounty.js'
@@ -106,7 +107,7 @@ function bigStep(w, e, x0) {
   const [lo, hi] = bigBounds(w, e)
   e.x = clamp(e.x, lo, hi)
   const p = P(w)
-  if (e.dead || e.hidden || p.st === 'dead' || p.st === 'grab' || e.st === 'grabbed') return
+  if (e.dead || e.hidden || e.st === 'slammed' || (e.st==='stagger' && e.t>0.12) || p.st === 'dead' || p.st === 'grab' || e.st === 'grabbed') return
   if (e.mv?.rush || e.sig?.rush || (e.z || 0) > 20 || p.z > 20) return
   const min = bodyW(e) + 9
   const dx = e.x - p.x
@@ -253,7 +254,7 @@ export function updateEnemy(w, e, dt) {
       if (e.t >= e.rec) {
         e.st = 'move'
         e.t = 0
-        e.cd = (0.6 + w.rng.next() * 0.9) * (e.affix.has('swift') ? 0.7 : 1)
+        e.cd = (w.belt ? 0.37+w.rng.next()*0.65 : 0.6 + w.rng.next() * 0.9) * (e.affix.has('swift') ? 0.7 : 1)
         w.releaseToken(e)
       }
       break
@@ -290,9 +291,9 @@ export function updateEnemy(w, e, dt) {
       }
       break
     case 'grabbed':
-      // held doubled over; whirled round in a giant swing, laid out flat; a boss (no hit poses)
-      // keeps the stance it reeled in
-      if (e.def.hit) e.frame = e.swung ? e.def.hit[2] : e.def.hit[1]
+      // Held doubled over, or laid out flat in a giant swing.
+      if (e.def.fall) e.frame = e.def.fall[e.z>0 ? 1 : 3]
+      else if (e.def.hit) e.frame = e.swung ? e.def.hit[2] : e.def.hit[1]
       e.vx = 0
       e.vy = 0
       return
@@ -371,7 +372,7 @@ function walkFrame(e, dt) {
   // the feet follow the ground covered, one beat per 12 units, so nobody skates
   e.walk += (Math.hypot(e.vx, e.vy) * dt) / 12
   const beat = Math.floor(e.walk) % 4
-  const push = e.def.hit?.[0] != null && e.def.ai !== 'caster' ? e.def.hit[0] : e.def.sprite[1]
+  const push = e.type==='rider'?e.def.sprite[1]: e.def.hit?.[0] != null && e.def.ai !== 'caster' ? e.def.hit[0] : e.def.sprite[1]
   e.frame = beat === 0 ? e.def.sprite[1] : beat === 2 ? push : e.def.sprite[0]
   e.bob = beat % 2 ? 1 : 0
 }
@@ -725,6 +726,7 @@ function brain(w, e, dt) {
     e.t = 0
     w.addFx({ type: 'puff', x: e.x, y: e.y, z: 30, life: 0.3, color: '#8fe8ff' })
   }
+  if(e.def.crew)return crewBrain(w,e,dt,playerDown,seek,startTell)
   if (ai === 'caster' || ai === 'fan') {
     const sh = e.def.shot
     // shooters keep their distance inside half a screen, so they stay in shot
@@ -1006,8 +1008,10 @@ function raidBrain(w, e) {
 function actStart(w, e) {
   const p = P(w)
   const k = e.kind
+  if(e.def.crew && crewStart(w,e))return
   if (k === 'shot' && e.def.shot.kind === 'lob') {
     lob(w, e, p)
+    if(e.type==='dokbi')lob(w,e,{x:p.x+(e.x>p.x?-52:52),y:p.y+(p.y>223?-17:17)},1.17)
     e.act = 0.15
   } else if (k === 'shot') {
     const sh = e.def.shot
@@ -1110,8 +1114,7 @@ function actStart(w, e) {
 
 // STOKER: a lit briquette lobbed onto where you stand. Its landing ring is a slam like any
 // other (that is what hurts you); the burst itself is for the ghosts round it.
-function lob(w, e, p) {
-  const T = 0.95
+function lob(w, e, p, T = 0.95) {
   const tx = clamp(p.x, w.cam.x + 16, w.cam.x + VW - 16),
     ty = clamp(p.y, w.floor[0] + 2, w.floor[1] - 2)
   const x0 = e.x + e.dir * 20,
@@ -1144,6 +1147,7 @@ function actStep(w, e, dt) {
   const p = P(w)
   const k = e.kind
   e.frame = e.def.sprite[3]
+  if(e.def.crew && crewAct(w,e))return true
   if (k === 'shot' || k === 'sweep' || k === 'howl') {
     // the whirl's ring does the hitting (shots.js slam); a howl hits nobody
     if (e.t >= e.act) toRec(w, e, k === 'sweep' ? 0.9 : 0.45)

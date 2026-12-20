@@ -206,7 +206,16 @@ const regions = (img, x0, y0, x1, y1, cut = 60) => {
 
 // ---------- sprite sheets ----------
 // [row y starts], [row y ends], [per-row x boundaries]; measured on the source sheets.
+// Rows are measured separately because the end poses need more room than a guard stance.
+const grid=(ys,xs)=>[ys.slice(0,-1),ys.slice(1),xs.map(row=>[0,...row])]
 const cells = {
+  wardens_fall:grid([0,405,814,1254],[[283,590,959],[278,584,956],[267,571,962]]),
+  lords_fall:grid([0,344,661,1024],[[362,746,1165],[356,722,1163],[351,721,1170]]),
+  vanguard:grid([0,312,623,955,1254],[[321,625,929],[294,595,908],[288,593,901],[301,597,913]]),
+  vanguard_hit:grid([0,313,618,948,1254],[[325,613,911],[296,605,906],[304,601,916],[300,599,897]]),
+  legion:grid([0,302,610,932,1254],[[283,602,902],[302,590,879],[274,573,906],[275,581,885]]),
+  legion_hit:grid([0,295,609,917,1254],[[305,593,909],[306,583,891],[299,580,900],[286,597,917]]),
+  haetae:grid([0,301,617,934,1254],[[305,606,908],[309,615,905],[307,609,907],[292,603,924]]),
   // row 3 starts at 933: the raised bat of frame 15 reaches up to y 934
   hero: [
     [0, 305, 624, 933],
@@ -465,6 +474,13 @@ const sheets = [
       ['jin', 0, 290 / 348],
     ],
   },
+  { name:'wardens_fall', rows:[100,91,102] },
+  { name:'lords_fall', rows:[110,103,117] },
+  { name:'vanguard',rows:[74,72,81,59] },
+  { name:'vanguard_hit',rows:[['vanguard',0,0.98],['vanguard',1,1.04],['vanguard',2,1.02],['vanguard',3,0.96]] },
+  { name:'legion',rows:[78,75,78,48] },
+  { name:'legion_hit',rows:[53,['legion',1,1],['legion',2,1],['legion',3,1]] },
+  { name:'haetae',rows:[-88,91,91,-79] },
   { name: 'foes', rows: [70, 76, 84, 68] },
   {
     name: 'hitposes',
@@ -654,6 +670,7 @@ await sharp(atlas.d, { raw: { width: AW, height: AH, channels: 4 } })
   .toFile(OUT + 'sprites.png')
 await fs.writeFile(OUT + 'sprites.json', JSON.stringify(frames))
 console.log('sprites', AW + 'x' + AH, pieces.length, 'frames')
+if (process.argv.includes('--sprites')) process.exit(0)
 
 // ---------- backgrounds and stills ----------
 // Only what the game draws: every stage plate, the plates the screens use, and the event backdrops

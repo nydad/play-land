@@ -1,6 +1,8 @@
 // Six bosses. Shared rule: JUST DODGE a rush and the boss is left open (stagger).
+import { callPlay, SIGNATURE } from './showdowns.js'
 import { clamp, approach } from '../core/util.js'
-import { spawnEnemy, bigBounds } from './enemy.js'
+import { startFall, fallStep, openingTime } from './knockdown.js'
+import { bigBounds } from './enemy.js'
 import { tracking, meleeBounds, inMelee } from './marks.js'
 import { STAGES } from '../data/stages.js'
 
@@ -27,7 +29,7 @@ const rule = (e, id) => e.rule === id
 
 export function bossInit(w, e) {
   e.phase = 1
-  e.moveCd = 1.0
+  e.moveCd = w.belt ? 0.65 : 1.0
   e.poise = 0
   e.poiseMax = Math.max(140, e.max * 0.11)
   e.grow = 0
@@ -85,10 +87,12 @@ function lane(w, e, t, len = 480) {
 }
 // one melee hit per move step
 function melee(w, e, range, depth, d, o = {}) {
-  if (e.mv.hit) return
+  // A reflected counter can kill the boss during hurt(), clearing e.mv.
+  const move=e.mv
+  if (!move || move.hit) return
   const p = P(w)
   if (inMelee(o.bounds || meleeBounds(e, range, depth), p) && p.z < (o.high ?? 26 + 12 * (e.scale || 1))) {
-    if (w.hurt(dmg(e, d), e, { dir: e.dir, kb: o.kb ?? 110, down: o.down })) e.mv.hit = true
+    if (w.hurt(dmg(e, d), e, { dir: e.dir, kb: o.kb ?? 110, down: o.down })) move.hit = true
   }
 }
 // A chain can turn between swings. The direction, reach and floor mark of a
@@ -901,7 +905,7 @@ function rush(w, e, p, m, dt, o) {
     const wall = (e.dir < 0 && e.x <= lo + 1) || (e.dir > 0 && e.x >= hi - 1)
     if (wall || (past && m.t > 0.25) || m.t > 1.6) {
       next(m)
-      e.mv.rush = false
+      m.rush = false
       if (wall) {
         w.shake = Math.max(w.shake, 6)
         w.sfx('heavy')
@@ -926,6 +930,7 @@ function once(m) {
 function rec(e, m, t) {
   e.frame = e.def.sprite[0]
   e.vx = 0
+  m.punish=true
   if (m.t > t) return true
 }
 function face(e, p) {
@@ -943,17 +948,14 @@ export function updateBoss(w, e, dt) {
   const p = P(w)
   const B = BOSSES[e.def.ai]
   if (e.dead) {
-    // dying: shudder and burst
-    e.vx = 0
-    e.frame = e.def.sprite[2]
-    e.hidden = false
-    e.z = Math.max(0, e.z - 400 * dt)
-    if (Math.floor(e.t * 8) !== Math.floor((e.t - dt) * 8))
+    fallStep(w,e,dt)
+    e.x = clamp(e.x + e.vx*dt,...bigBounds(w,e))
+    if (e.t > 0.78 && Math.floor(e.t * 8) !== Math.floor((e.t - dt) * 8))
       w.addFx({
         type: 'burst',
         x: e.x + w.fxr.range(-24, 24),
         y: e.y + w.fxr.range(-4, 4),
-        z: w.fxr.range(10, e.def.h),
+        z: w.fxr.range(4, e.def.h * 0.4),
         r: 18,
         life: 0.3,
         color: w.fxr.pick(['#ffffff', '#ffcf3f', '#ff6a3d']),
@@ -961,7 +963,7 @@ export function updateBoss(w, e, dt) {
     if (e.t > 2.2) e.gone = true
     return
   }
-  e.poise = Math.max(0, e.poise - e.poiseMax * 0.1 * dt)
+  e.poise = Math.max(0, e.poise - e.poiseMax * (w.belt ? 0.064 : 0.1) * dt)
   e.flinch = Math.max(0, (e.flinch || 0) - dt)
   // phases
   const frac = e.hp / e.max
@@ -976,7 +978,7 @@ export function updateBoss(w, e, dt) {
       : frac < (fuse ? 0.7 : 0.5)
         ? 2
         : 1
-  if (target > e.phase && e.st !== 'enter') {
+  if (target > e.phase && (e.st === 'move' || e.st === 'mv')) {
     e.phase = target
     w.say(target === 3 ? 'FINAL RAGE' : 'RAGE', '#ff4a5a', null, 1.2)
     w.sfx('roar')
@@ -990,11 +992,8 @@ export function updateBoss(w, e, dt) {
     e.poise = 0
     e.st = 'stagger'
     e.t = 0
-    e.mv = null
-    e.hidden = false
-    e.z = 0
-    e.vx = -e.dir * 60
-    w.pop(e.x, e.y - e.def.h * e.scale - 8, 'OPENING!', '#ffe14d', { big: true })
+    startFall(e, Math.sign(e.x - p.x) || -e.dir)
+    if (!w.belt) w.pop(e.x, e.y - e.def.h * e.scale - 8, 'OPENING!', '#ffe14d', { big: true })
     w.sfx('break')
   }
   switch (e.st) {
@@ -1012,11 +1011,17 @@ export function updateBoss(w, e, dt) {
       }
       break
     }
+    case 'slammed':
+      fallStep(w,e,dt)
+      if(e.t > 0.56) {
+        e.st='move'
+        e.t=0
+        e.moveCd=0.22
+      }
+      break
     case 'stagger':
-      e.vx = approach(e.vx, 0, 200 * dt)
-      e.frame = e.def.sprite[0]
-      e.flash = Math.max(e.flash, Math.floor(e.t * 10) % 2 ? 0.05 : 0)
-      if (e.t > (rule(e, 'hide') ? 2.0 : 1.4)) {
+      fallStep(w,e,dt)
+      if (e.t > openingTime(e)) {
         e.st = 'move'
         e.t = 0
         e.moveCd = 0.4
@@ -1064,14 +1069,15 @@ export function updateBoss(w, e, dt) {
         const al = Math.abs(p.y - e.y)
         const opts = Object.entries(B.moves).filter(([k, mv]) => !mv.cond || mv.cond(e, p, dx, al, w))
         const recent = e.history.slice(-2)
-        const pick = w.rng.weighted(
+        const script = w.belt && callPlay(e, new Set(opts.map(([k])=>k)))
+        const pick = script || w.rng.weighted(
           opts.map(([k, mv]) => [
             k,
             mv.w * (recent.filter((r) => r === k).length >= 2 ? 0.1 : recent.includes(k) ? 0.5 : 1),
           ])
         )
         e.history.push(pick)
-        e.mv = { id: pick, step: 0, t: 0, hit: false }
+        e.mv = { id: pick, step: 0, t: 0, hit: false, signature:!!SIGNATURE[pick] }
         e.st = 'mv'
         e.t = 0
         e.vx = 0
@@ -1081,7 +1087,8 @@ export function updateBoss(w, e, dt) {
     }
     case 'mv': {
       const m = e.mv
-      const done = B.run[m.id](w, e, p, m, dt)
+      const done = (SIGNATURE[m.id] || B.run[m.id])(w, e, p, m, dt)
+      if (e.dead || e.mv!==m) return
       m.t += dt
       if (done) {
         e.st = 'move'
@@ -1091,7 +1098,7 @@ export function updateBoss(w, e, dt) {
         e.moveCd =
           B.pace *
           (e.phase >= 3 ? 0.45 : e.phase === 2 ? 0.65 : 1) *
-          (0.7 + w.rng.next() * 0.6) *
+          (w.belt ? 0.68 + w.rng.next() * 0.25 : 0.7 + w.rng.next() * 0.6) *
           (rule(e, 'tempo') ? 0.8 : 1) *
           (w.run.casual ? 1.4 : 1)
       }

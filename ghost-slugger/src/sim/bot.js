@@ -735,6 +735,7 @@ export class Bot {
       (i) =>
         !i.gone &&
         !i.fly &&
+        i.x>=w.left-5 && i.x<=w.right+5 &&
         i.lit == null &&
         i.z <= 2 &&
         i.t > 0.3 &&

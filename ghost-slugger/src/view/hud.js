@@ -1,6 +1,8 @@
 // In-fight HUD: arcade top bar (player block), the enemy slot under it, combo counter, banners.
 import * as g from '../core/gfx.js'
 import { W, H, pad, clamp, commas } from '../core/util.js'
+import { openingTime } from '../sim/knockdown.js'
+import { PLAYS } from '../sim/showdowns.js'
 import { CHARACTERS } from '../data/characters.js'
 import { charmById, SCHOOLS, SLOTS } from '../data/charms.js'
 import { AFFIXES } from '../data/enemies.js'
@@ -154,7 +156,8 @@ function slotOf(w) {
     // the layers end where it goes into RAGE (sim/boss.js phases)
     const cuts =
       boss.def.ai === 'heukbeom' ? [1, fuse ? 0.75 : 0.62, fuse ? 0.4 : 0.3, 0] : [1, fuse ? 0.7 : 0.5, 0]
-    return { e: boss, big: true, name: boss.def.en, sub: boss.def.title, subC: '#c8c0e0', cuts, rate: 0.005 }
+    const sig=!!(w.belt && boss.mv?.signature && !boss.mv.punish)
+    return { e: boss, big: true, name: boss.def.en, sub: sig ? PLAYS[boss.type][1] : boss.def.title, subC:sig?GOLD:'#c8c0e0', cuts, rate: 0.005 }
   }
   // an ELITE room's bounty or the stage's MID BOSS, while it stands (a mid-boss has three layers)
   const foe = w.foe
@@ -222,7 +225,11 @@ function drawSlot(w, sl) {
   const lag = lagOf(e, hp, e.max, w.time, sl.rate)
   meter(31, SLOT_Y + 13, len, 4, hp, lag, e.max, w.time, { cuts: sl.cuts, lagT: e.hpLagT })
   // poise: a thin gold line under the bar (a bounty's is gone once it is open)
-  if (e.poiseMax && !e.open) {
+  if(w.belt && e.st==='stagger') {
+    const remain=1-e.t/openingTime(e)
+    g.rect(31,SLOT_Y+21,len,5,INK)
+    g.rect(32,SLOT_Y+22,Math.floor((len-2)*clamp(remain,0,1)),3,CYAN)
+  } else if (e.poiseMax && !e.open) {
     const pw = Math.round((len * Math.min(e.poise, e.poiseMax)) / e.poiseMax)
     if (pw) g.rect(32, SLOT_Y + 21, pw + 2, 3, INK)
     g.rect(33, SLOT_Y + 22, pw, 1, GOLD)
@@ -307,6 +314,7 @@ const mins = (s) => +s.slice(0, 2) * 60 + +s.slice(3)
 const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')
 function nightClock(w, run) {
   const here = run.clock()
+  if (w.belt) return here
   const node = run.pos == null ? null : run.map?.nodes[run.pos]
   if (!node || !w.room) return here
   const boss = node.kind === 'boss'
@@ -432,8 +440,11 @@ export function drawHud(w, run, o = {}) {
   coin(219, 23, 9)
   g.text(String(run.coins), 229, 18, { f: 's', c: GOLD })
   // the high score: the boss and the bounty now sit in the enemy slot, so it always shows
-  g.text('HI', 300, 2, { f: 's', c: GOLD })
-  g.text(pad(Math.max(o.hi || 0, run.score), 8), 300, 10, { f: 'm', c: '#c8c0e0' })
+  if(w.belt)drawRoadMeter(w)
+  else {
+    g.text('HI', 300, 2, { f: 's', c: GOLD })
+    g.text(pad(Math.max(o.hi || 0, run.score), 8), 300, 10, { f: 'm', c: '#c8c0e0' })
+  }
   // stage / clock
   g.text('STAGE ' + (run.stage + 1), W - 4, 2, { f: 's', c: CYAN, align: 'right' })
   const clock = nightClock(w, run)
@@ -441,7 +452,7 @@ export function drawHud(w, run, o = {}) {
   g.text(clock, W - 4, 12, { f: 'l', c: CREAM, align: 'right' })
   // ---- the enemy slot ----
   const sl = slotOf(w)
-  if (sl) drawSlot(w, sl)
+  if (sl && w.phase!=='clear') drawSlot(w, sl)
   // ---- what you are holding, and the baseball cards: under the enemy slot, which keeps its
   // place whether or not anyone is in it, so these never jump ----
   const held = p.held
@@ -464,6 +475,7 @@ export function drawHud(w, run, o = {}) {
     g.text(label, 41, cy + 1, { f: 's', c: '#c8c0e0' })
   }
   // ---- combo ----
+  if (w.phase==='clear') return drawResult(w,o)
   if (w.combo >= 3) {
     const k = w.comboT / (2.4 + w.b.comboTime)
     const big = w.combo >= 50 ? GOLD : w.combo >= 20 ? '#ff8a3d' : CREAM
@@ -499,7 +511,7 @@ export function drawHud(w, run, o = {}) {
   }
   // ---- a payout's sum, under the HITS block ----
   const gain = payout(w, run)
-  if (gain)
+  if (gain && w.phase !== 'clear' && !(w.time - w.localPayout < GAIN_LIFE))
     g.text('+' + commas(gain.n), W - 16, 80, {
       f: 'm',
       c: w.time - gain.t < 0.1 ? '#ffffff' : GOLD,
@@ -521,19 +533,72 @@ export function drawHud(w, run, o = {}) {
   }
   // ---- room modifier: its name, and what it is counting ----
   if (showMod(w)) drawMod(w)
+  drawResult(w,o)
+}
+function drawRoadMeter(w){
+  const b=w.belt, p=w.player
+  const loot=b.receipt && w.time-b.receipt.t<2.8 ? b.receipt : null
+  const coins=w.time-b.coinAt<1.4
+  const foe=w.boss
+  const warning=b.warning>0 && !foe?.mv && foe?.st!=='stagger'
+  if(foe && !foe.dead && !warning){
+    const move=foe.mv
+    const open=foe.st==='stagger'
+    const tips={punch:'주먹  ·  뒤로',stomp:'발구르기  ·  점프',charge:'돌진  ·  회피',
+      club:'방망이 3연타',tackle:'몸통 박치기',leap:'내려찍기',fire:'불꽃 투구',rope:'포박  ·  옆으로',
+      volley:'귀불  ·  받아치기',blink:'순간 이동',slash:'그림자 베기',fan:'꽃잎  ·  받아치기',
+      curtain:'장막  ·  빈 줄로',pillars:'불기둥',slap:'부채치기',swipe:'강철 손톱',roll:'구르기',
+      pound:'철퇴  ·  점프',eat:'먹이 깨기',scrap:'낙하 주의',claw:'연속 할퀴기',rush:'맹호 돌진',
+      pounce:'덮치기',roar:'포효  ·  점프',summon:'지원군'}
+    const action=open?'다운  ·  잡기 / 강타':move?.punish?'반격 기회':move?.signature ? PLAYS[foe.type][2]:tips[move?.id]
+    const label=action || w.room.name
+    g.text(label,354,2,{f:g.measure(label,'m')>138?'s':'m',c:open||move?.punish?CYAN:action?GOLD:CREAM,align:'center'})
+    const stage=foe.type==='heukbeom'?3:2
+    for(let i=0;i<stage;i++){
+      const len=Math.floor(126/stage)
+      g.rect(291+i*len,21,len-3,4,foe.phase>=i+1 ? (action?RED:GOLD) : '#503852')
+    }
+    return
+  }
+  const word=warning?'WARNING  '+w.room.name:loot?loot.text:coins?'엽전  ·  기력 충전':w.room.name
+  const color=warning?(Math.floor(w.time*8)%2?RED:CREAM):loot?loot.color:coins?GOLD:CREAM
+  const font=g.measure(word,'m')<137?'m':'s'
+  g.text(word,354,3,{f:font,c:color,align:'center'})
+  const x=291,y=21,n=126
+  g.rect(x-1,y-1,n+2,6,INK)
+  g.rect(x,y,n,4,'#332449')
+  const f=w.arena?1:w.cam.x/w.blocks.at(-1).at
+  g.rect(x,y,Math.round(n*f),4,CYAN)
+  g.rect(x,y,Math.round(n*f),1,'#c8ffff')
+  for(const r of w.blocks)if(r.leader){
+    const dx=x+Math.round(n*r.at/w.blocks.at(-1).at)
+    g.rect(dx,y-1,2,6,b.index>r.index?CREAM:GOLD)
+  }
+  g.rect(x+n-3,y-1,4,6,RED)
+  g.rect(x+Math.round((n-3)*f),y-1,3,6,CREAM)
+  if(p.ride) {
+    g.rect(162,22,24,4,'#105551')
+    g.rect(162,22,Math.ceil(24*(p.ride.until-w.time)/19),4,'#68ffce')
+    for(let i=0;i<p.ride.uses;i++)g.rect(190+5*i,22,3,4,GOLD)
+  }
+}
+function drawResult(w,o) {
+  const run=w.run
   // a banner said mid-fight takes the strip under the top bar; the area's hazard and a FEAT plate
   // stack under it
-  const bn = !o.paused && w.banner
+  const bn = liveBanner(w,o.paused)
   const strip = bn && !BIG_BANNERS.has(bn.text)
-  drawGim(gimPlate(w, o.paused))
-  drawToast(toastPlate(w, run, o.paused))
+  if (w.phase !== 'clear') {
+    drawGim(gimPlate(w, o.paused))
+    drawToast(toastPlate(w, run, o.paused))
+  }
   // ---- banner ----
   // The big centre band is the end of a room (CLEAR, PERFECT, K.O., TIME UP). Anything said while
   // the fight is on (RAGE, BOUNTY, GET UP, HERE WE GO, EXTEND, SWEEP) is a slim strip under the top
   // bar, so it never crosses a fighter, a lane telegraph or the words over them. Floating words
   // keep off either (view/world.js noGo); a paused fight shows neither.
   if (bn) {
-    const k = 1 - bn.t / bn.life
+    const k = Math.max(0,1 - bn.t / bn.life - clearDelay(w)/bn.life)
     const inT = Math.min(1, k * 8)
     const dx = slideX(k)
     if (strip) {
@@ -547,7 +612,7 @@ export function drawHud(w, run, o = {}) {
       g.text(bn.text, x + dx + 8, y + 1, { f: 'l', c: bn.color, ol: INK })
       if (bn.sub) g.text(bn.sub, x + dx + 16 + tw, y + 4, { f: 'm', c: CREAM, ol: INK })
     } else {
-      const y = 96
+      const y = clearY(w)
       g.alpha(0.6 * inT)
       g.rect(0, y - 4, W, bn.sub ? 44 : 32, INK)
       g.alpha(1)
@@ -568,11 +633,16 @@ const centreTop = (w) =>
 // The strip under the top bar holds a column, top down: a banner said mid-fight, the area's
 // hazard, a FEAT plate. Each is worked out from w alone, so the HUD and the floating words
 // (view/world.js noGo, drawn first) read the same boxes in the same frame.
+// Let the last swing read before showing the grade. Keep the result above
+// the batter, or move it to the opposite half if she is airborne.
+const clearDelay = w => w.phase==='clear' && BIG_BANNERS.has(w.banner?.text) ? (w.room.kind==='boss' ? 0.38 : 0.52) : 0
+const liveBanner = (w,paused) => !paused && !(w.phaseT<clearDelay(w)) && w.banner
+const clearY = w => w.phase==='clear' ? 42 : 96
 export function bannerPlate(w, paused = false) {
-  const bn = !paused && w.banner
+  const bn = liveBanner(w,paused)
   if (!bn) return null
   if (BIG_BANNERS.has(bn.text)) {
-    const y = 96
+    const y = clearY(w)
     return { big: true, box: { x0: 0, x1: W, y0: y - 4, y1: y - 4 + (bn.sub ? 44 : 32) } }
   }
   const bw = g.measure(bn.text, 'l') + (bn.sub ? 8 + g.measure(bn.sub, 'm') : 0) + 16

@@ -62,14 +62,18 @@ export function drawPanel(game, p, frame, len, typed, live = false) {
   }
   // live === 'page': the caller steps with stepNight (a press turns one page, the pause key skips
   // the story), and the hint says so; any other live caller still drops the story on one press
+  if (live === 'page' && game.touchMode) {
+    g.text('TAP  NEXT', W - 82, 5, { f: 's', c: C.cream, align: 'right' })
+    g.rect(W - 70, 2, 64, 20, C.ink)
+    g.box(W - 70, 2, 64, 20, C.dim)
+    g.text('SKIP »', W - 38, 6, { f: 'm', c: C.gold, align: 'center' })
+    return
+  }
   if (live)
     g.text(
-      game.touchMode
-        ? live === 'page'
-          ? 'TAP NEXT'
-          : 'TAP SKIP'
+      game.touchMode ? 'TAP SKIP'
         : live === 'page'
-          ? btn(game, 'ok') + ' NEXT   ' + btn(game, 'pause') + ' SKIP'
+          ? btn(game, 'ok') + ' NEXT   ' + btn(game, 'back') + ' SKIP'
           : btn(game, 'ok') + ' SKIP',
       W - 12,
       4,

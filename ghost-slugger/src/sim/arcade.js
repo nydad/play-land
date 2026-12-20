@@ -98,7 +98,7 @@ export function rankStage(ranks, boss) {
 export const STAGE_RANK = { S: 5000, A: 3000, B: 1000, C: 0 }
 export function stageClearTally(run, w) {
   const boss = w.lastBoss || w.boss
-  const time = w.time
+  const time = w.time - (w.bossStart || 0)
   const par = 60 + run.stage * 12
   // the stage grade: the rooms' ranks, nudged up by a clean or quick boss
   const ranks = run.ranks.slice()

@@ -51,7 +51,7 @@ export class Continue {
     if (this.n < 0) flow.gameOver(game, this.run)
   }
   draw(game) {
-    drawWorld(this.fight.w, { shake: false })
+    drawWorld(this.fight.w, { shake: false, quiet: true })
     g.alpha(0.8)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
@@ -61,6 +61,8 @@ export class Continue {
     g.rect(W / 2 - 112, 48, 224, 192, C.ink)
     g.alpha(1)
     g.box(W / 2 - 112, 48, 224, 192, C.line)
+    if (!this.run.gate && !this.run.daily && this.run.continues)
+      g.text('응원  ·  이번 코인부터 받는 피해 -' + Math.min(this.run.continues,4)*9 + '%',W/2,29,{f:'m',c:C.cyan,align:'center'})
     g.text('CONTINUE?', W / 2, 60, { f: 'l', s: 2, c: C.cream, align: 'center', ol: C.ink })
     const n = Math.max(0, this.n)
     const k = (this.clock || 0) % 1
@@ -646,7 +648,7 @@ export class Ending {
     const rows = [
       [run.continues ? 'BEST CREDIT' : 'SCORE', pad(run.best, 8)],
       ['CREDITS', run.continues + 1 + (cc ? ' ★' : '')],
-      ['TIME', fmtTime(run.time)],
+      ['TIME', fmtTime(run.playFrames ? run.playFrames/60 : run.time)],
       ['KILLS', String(run.kills)],
       ['MAX COMBO', String(run.bestCombo)],
       ['HOME RUNS', String(run.homers || 0)],

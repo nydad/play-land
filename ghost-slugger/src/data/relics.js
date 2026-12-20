@@ -9,7 +9,7 @@ export const RELICS = [
     icon: 11,
     name: '붉은 심장',
     en: 'RED HEART',
-    desc: '처치할 때마다 HP +2',
+    desc: '처치할 때마다 HP +1',
     price: 190,
   },
   { id: 'claw', icon: 3, name: '범 발톱 노리개', en: 'TIGER CLAW', desc: 'CRIT 확률 +15%', price: 170 },

@@ -267,6 +267,12 @@ export function tick(w, dt) {
 }
 export function onHit(w, e, info) {
   const p = w.player
+  // SOUL SCATTER can be made with no WISP or CHAIN source. Feed the duo from the
+  // fourth bat contact in that case. Count actual contacts, never its own damage.
+  if (BATS.has(info.kind) && has(w, 'stormsoul') && !has(w, 'soul_bat')) {
+    p.soulN = ((p.soulN || 0) + 1) % 4
+    if (!p.soulN) wisp(w, p.x, p.y, 40, 10 * procScale(w))
+  }
   if (info.kind === 'bat' || info.kind === 'air') {
     if (has(w, 'fire_bat')) burn(w, e, val(w, 'fire_bat'))
     if (has(w, 'thunder_bat')) {
@@ -322,6 +328,7 @@ export function onCharge(w, lvl) {
 export function onDodge(w) {
   const p = w.player
   if (has(w, 'soul_dodge')) decoy(w, p.x, p.y, val(w, 'soul_dodge'))
+  else if (has(w, 'legion')) decoy(w, p.x, p.y, 7 * procScale(w))
   if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26 * procScale(w))
   p.flashSet = new Set()
 }
@@ -370,7 +377,7 @@ export function perfectDodge(w, src) {
   w.addFx({ type: 'ring', x: p.x, y: p.y, z: 30, life: 0.4, color: '#5ef0ff', r: 30 })
   p.dodges = Math.min(w.b.dodges, p.dodges + 1)
   // bosses: a just dodge chips their poise; on a rush it leaves them wide open
-  if (src?.bounty && src.sig?.rush && !src.dead) openUp(w, src)
+  if (src?.bounty && (src.sig?.rush || src.sig?.id === 'lash') && !src.dead) openUp(w, src)
   if (src?.def?.boss && !src.dead) {
     if (src.mv?.rush) src.forceStagger = true
     else src.poise = (src.poise || 0) + src.poiseMax * 0.3
@@ -508,7 +515,12 @@ export function reflect(w, s, p, perfect, a) {
   s.vx = dir * Math.max(240, Math.abs(s.vx) * (perfect ? 2.4 : 1.7))
   // aim at the shooter if it is roughly in line, else straight
   const target = s.from && !s.from.dead ? s.from : w.nearest(p.x + dir * 60, p.y, null, 300)
-  s.vy = target ? clamp((target.y - s.y) * 1.2, -60, 60) : 0
+  if (s.backfire && target) {
+    const d=Math.max(16, Math.abs(target.x-s.x))
+    s.vx=(Math.sign(target.x-s.x)||dir)*360
+    s.vy=clamp((target.y-s.y)*360/d,-210,210)
+    s.homing=700
+  } else s.vy = target ? clamp((target.y - s.y) * 1.2, -60, 60) : 0
   s.vz = 0
   s.z = Math.max(s.z, 26)
   s.dmg = Math.round(s.dmg * 2.2 * boost)
@@ -549,6 +561,7 @@ export function flyHit(w, flyer, victim) {
     hs: 0,
   })
   if (!landed) return
+  w.stats.drives++
   flyer.fly.hits.add(victim)
   // Recoil is damage, not a second launch with zero horizontal velocity.
   if (!flyer.dead)
@@ -577,6 +590,7 @@ export function flyHit(w, flyer, victim) {
 }
 // batted body lands or hits a wall
 export function flyLand(w, flyer, wall) {
+  if (wall) w.stats.drives++
   if (
     has(w, 'fire_swing') &&
     flyer.fly &&

@@ -239,6 +239,7 @@ export class LastPitch {
     if (!this.res) game.suspend(this.run, { s: 'pitch', tally: this.tally })
   }
   // on the touchscreen the fight's own pad, so ATK can be held for the CHARGE
+  batOnly = true
   wantsPad() {
     return !this.res && !this.hit
   }

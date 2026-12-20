@@ -169,7 +169,10 @@ window.addEventListener('blur', () => {
   chip.ac?.suspend?.()
 })
 window.addEventListener('focus', () => !document.hidden && chip.ac?.resume?.())
-window.addEventListener('pagehide', () => chip.ac?.suspend?.())
+window.addEventListener('pagehide', () => {
+  if(game.scene instanceof Fight) game.scene.checkpoint(game)
+  chip.ac?.suspend?.()
+})
 
 // ---------- loading ----------
 // The logo and the small font come first, so the boot screen can show the whole logo charging up

@@ -133,6 +133,7 @@ export function attachTouch(game, canvas, root) {
   document.addEventListener('visibilitychange', () => document.hidden && dropAll())
   game.updatePad = () => {
     const want = game.touchMode && !!game.scene?.wantsPad?.()
+    pad.classList.toggle('bat-only', want && !!game.scene.batOnly)
     if (want !== padOn) {
       padOn = want
       pad.classList.toggle('show', want)

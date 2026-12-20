@@ -77,6 +77,7 @@ export function updateShots(w, edt, dt) {
             school: s.reflected ? null : s.school,
           })
           if (s.reflected) {
+            if(s.backfire && s.from===e && !e.dead && e.st==='mv' && e.mv?.id==='battery')e.forceStagger=true
             w.addFx({ type: 'burst', x: s.x, y: s.y, z: s.z, r: 14, life: 0.25, color: s.color })
             w.hitstop = Math.max(w.hitstop, 3)
           }
@@ -98,6 +99,7 @@ export function updateShots(w, edt, dt) {
           continue
         }
         const landed = w.hurt(s.dmg, s.from, { shot: true, dir: Math.sign(s.vx) || 1, kb: 90 })
+        if(landed===true && s.kind==='web')p.webUntil=w.time+1.6
         if (landed && s.volley) s.volley.hit = true
         if (landed) s.gone = true
         if (landed) w.addFx({ type: 'burst', x: s.x, y: s.y, z: s.z, r: 10, life: 0.2, color: s.color })
@@ -131,13 +133,17 @@ export function updateHazards(w, dt) {
   if (p.st === 'dodge') procs.dodgeTick(w, p)
   for (const h of w.hazards) {
     if (h.gone) continue
+    if(h.source && (h.source.st!=='tell'||h.source.aim!==h)){
+      h.gone=true
+      continue
+    }
     // A wind-up belongs to its move. A broken stance cancels it, a dodge slows it.
     if (h.move && h.from.mv !== h.move && !h.fired) {
       h.gone = true
       if (p.pulled === h) p.pulled = null
       continue
     }
-    const clock = h.move && !h.fired ? (w.edt ?? dt) : dt
+    const clock = (h.source||h.move) && !h.fired ? (w.edt ?? dt) : dt
     h.t += clock
     if (h.t >= h.life) {
       if (h.kind === 'decoy') procs.explode(w, h.x, h.y, 34, h.dmg, '#5ef0ff', { school: h.school })
@@ -205,6 +211,13 @@ export function updateHazards(w, dt) {
       case 'decoy':
         break
       // ---- enemy hazards ----
+      case 'shade': {
+        h.x+=h.dir*h.speed*clock
+        if(!h.hit && p.z<26 && Math.abs(p.x-h.x)<25 && Math.abs(p.y-h.y)<=h.depth) {
+          h.hit=!!w.hurt(h.dmg,h.from,{dir:h.dir,kb:120})
+        }
+        break
+      }
       case 'shock': {
         // a ring running along the ground both ways: jump it
         h.r += h.speed * dt
@@ -225,6 +238,7 @@ export function updateHazards(w, dt) {
       case 'pillar': {
         if (h.t >= h.warn && !h.fired) {
           h.fired = true
+          if(h.seal && h.from.mv===h.move && inMark(h,h.from))h.from.forceStagger=true
           w.sfx('zap')
           w.shake = Math.max(w.shake, 3)
         }

@@ -3,6 +3,9 @@ import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
 import { sweetAtRelease } from '../sim/player.js'
 import { World } from '../sim/world.js'
+import { StreetWorld } from '../sim/street.js'
+import { captureStreet, restoreStreet } from '../sim/checkpoint.js'
+import { syncFeats } from '../save.js'
 import { drawWorld } from '../view/world.js'
 import { drawHud, tipTop, toastPlate, gimPlate } from '../view/hud.js'
 import { Menu, panel, hints, btn, C } from '../view/ui.js'
@@ -19,8 +22,8 @@ export class Fight {
   constructor(run, node, o = {}) {
     this.run = run
     this.node = node
-    this.room = run.makeRoom(node)
-    this.w = new World(run, this.room)
+    this.w = node.kind==='street' ? (o.snapshot?restoreStreet(run,o.snapshot):new StreetWorld(run)) : new World(run, run.makeRoom(node))
+    this.room = this.w.room
     this.paused = false
     this.pmenu = null
     this.dead = 0
@@ -32,7 +35,18 @@ export class Fight {
     if (o.bot) this.bot = o.bot
     this.demo = !!o.demo
   }
+  checkpoint(game) {
+    const w=this.w
+    if (!w.belt || this.demo || this.done || w.player.dying || !w.player.hp || w.result || w.phase==='clear') return
+    this.run.hp=w.player.hp
+    this.run.sp=w.player.sp
+    if(syncFeats(game.save,this.run))game.persist()
+    this.savedBlock=w.belt.checkpoint
+    this.savedAt=w.frames||0
+    game.suspend(this.run,{s:'street',snapshot:captureStreet(w)})
+  }
   track() {
+    if(this.w.belt && this.w.arena) return this.run.stage===5?'final':'boss'
     if (this.boss) return this.splash >= this.splashEnd ? (this.run.stage === 5 ? 'final' : 'boss') : null
     if (this.node.kind === 'bonus') return 'title'
     return STAGES[this.run.stage].music
@@ -46,6 +60,7 @@ export class Fight {
     game.music(this.track())
     if (this.entered) return
     this.entered = true
+    this.checkpoint(game)
     if (this.boss) game.sfx('warn')
   }
   leave() {
@@ -70,6 +85,13 @@ export class Fight {
     for (const [name, o] of w.sounds) game.sfx(name, o)
     w.sounds.length = 0
     learn(w)
+    if(w.belt && !this.demo) {
+      if(this.room!==w.room) {
+        this.room=w.room
+        if(w.arena)game.music(this.track())
+      }
+      if(this.savedBlock!==w.belt.checkpoint || w.frames-this.savedAt>60*25) this.checkpoint(game)
+    }
     if (this.demo) {
       if (w.result || w.player.st === 'dead') this.done = true
       return
@@ -80,6 +102,7 @@ export class Fight {
       if (this.run.lives > 0) {
         this.run.lives--
         w.respawn()
+        this.checkpoint(game)
         w.say('GET UP', C.cream, this.run.lives + ' LEFT', 1.1)
       } else {
         this.run.hp = 0
@@ -92,7 +115,7 @@ export class Fight {
       this.done = true
       this.run.hp = p.hp
       this.run.sp = p.sp
-      this.run.time += w.time
+      this.run.time += w.frames / 60
       this.run.perfects += w.stats.perfect
       this.run.homers += w.stats.homer
       this.run.roomsCleared++
@@ -102,6 +125,7 @@ export class Fight {
   pauseNow(game) {
     if (this.demo || this.paused || this.done) return
     this.paused = true
+    this.checkpoint(game)
     game.sfx('select')
     this.pmenu = new Menu(
       [
@@ -128,7 +152,7 @@ export class Fight {
     this.run.continueRun()
     this.w.respawn()
     this.w.player.sp = this.run.sp
-    this.w.say('HERE WE GO', C.gold, 'SCORE RESET', 1.2)
+    this.w.say('HERE WE GO', C.gold, this.run.cheer ? '응원  ·  받는 피해 -'+this.run.cheer+'%' : 'SCORE RESET', 1.6)
   }
   updatePause(game) {
     const inp = game.input

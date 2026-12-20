@@ -1,4 +1,5 @@
 // The slugger. Frame counts are at 60 fps; attack speed scales them.
+import { startFall } from './knockdown.js'
 import { clamp, approach, bodyW, VW } from '../core/util.js'
 import { blankFrame } from '../core/input.js'
 import { CHARACTERS } from '../data/characters.js'
@@ -372,7 +373,9 @@ export function updatePlayer(w, p, dt) {
       p.dodges++
     }
   }
-  const spd = SPEED * b.speed
+  if (p.st==='dodge'||p.st==='jump') p.webUntil=0
+  const footing=p.webUntil>w.time?0.52:p.ride?1.46:1
+  const spd = SPEED * b.speed * footing
   const as = b.atkSpeed
   switch (p.st) {
     case 'idle':
@@ -381,11 +384,11 @@ export function updatePlayer(w, p, dt) {
         p.frame = 15
         break
       }
-      p.running = (!!p.runReq && inp.x === p.runReq) || (w.phase === 'go' && w.phaseT > 0.2 && inp.x > 0)
+      p.running = (!!p.ride && !!inp.x) || (!!p.runReq && inp.x === p.runReq) || (w.phase === 'go' && w.phaseT > 0.2 && inp.x > 0)
       if (act(w, p)) break
       p.vx = inp.x * spd * (p.running ? RUN : 1)
       // Steering into or out of the foreground stays responsive during a run.
-      p.vy = inp.y * SPEED_Y * b.speed
+      p.vy = inp.y * SPEED_Y * b.speed * footing
       if (inp.x) p.dir = inp.x
       p.st = inp.x || inp.y ? 'walk' : 'idle'
       if (p.st === 'walk') p.walk += dt * 9 * b.speed * (p.running ? 1.7 : 1)
@@ -532,7 +535,7 @@ export function updatePlayer(w, p, dt) {
       // TWISTER at EPIC/LV3: no slowdown while the bat is back
       const cw = b.mods.has('wind_swing') ? 1 : 0.35
       p.vx = inp.x * spd * cw
-      p.vy = inp.y * SPEED_Y * b.speed * cw
+      p.vy = inp.y * SPEED_Y * b.speed * cw * footing
       if (inp.x) p.dir = inp.x
       // shuffling while charged: the bat waggles once per 12 units covered, so the feet don't skate
       p.walk += (Math.hypot(p.vx, p.vy) * dt) / 12
@@ -840,7 +843,7 @@ export function updatePlayer(w, p, dt) {
 // Shared button handling for idle/walk.
 function act(w, p) {
   if (w.phase === 'fight' && wants(w, p, 'd')) return startSpecial(w, p)
-  if (p.running && wants(w, p, 'a')) {
+  if (!p.ride && p.running && wants(w, p, 'a')) {
     startAttack(w, p, mv(p, 'slide'))
     w.sfx('dodge')
     return true
@@ -1118,7 +1121,7 @@ function reflectShots(w, p, cx, cz, radius, a) {
 function tryGrab(w, p, dt) {
   const inp = p.inp
   // A diagonal step is a pass. Keep pushing horizontally for a deliberate grab.
-  if (!inp.x || inp.y) {
+  if (p.ride || !inp.x || inp.y) {
     p.grabT = 0
     return
   }
@@ -1134,10 +1137,10 @@ function tryGrab(w, p, dt) {
       (e.def.boss ? e.st === 'stagger' && ahead(e) : !e.def.heavy && (e.st === 'move' || e.st === 'hurt')) &&
       (!e.bounty || e.open) &&
       !e.ally &&
-      !(e.z > 2) &&
+      (!(e.z > 2) || (e.def.boss && e.st === 'stagger')) &&
       Math.abs(e.y - p.y) < 7 &&
       (e.x - p.x) * inp.x > 0 &&
-      Math.abs(e.x - p.x) < bodyW(e) + 13
+      Math.abs(e.x - p.x) < bodyW(e) + (e.def.boss ? 16 : 13)
   )
   if (!e) {
     p.grabT = 0
@@ -1161,7 +1164,7 @@ function tryGrab(w, p, dt) {
   e.t = 0
   if (boss) {
     // held where it stands; no POISE builds while it is in her hands
-    e.vx = e.vy = 0
+    e.vx = e.vy = e.z = 0
     e.poise = 0
     e.poiseLock = w.time + 99
     w.sfx('grab')
@@ -1469,7 +1472,11 @@ function updateBossSlam(w, p, dt) {
     w.shake = Math.max(w.shake, 10)
     w.sfx('stomp')
     w.sfx('heavy')
-    if (!e.dead && e.st === 'grabbed') bossFree(w, e)
+    if (!e.dead && e.st === 'grabbed') {
+      bossFree(w,e)
+      e.st='slammed'
+      startFall(e, dir, true)
+    }
     return
   }
   p.frame = 'T3'

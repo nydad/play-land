@@ -1,5 +1,6 @@
 // One credit's worth of night: run state, the per-stage route map, rooms and rewards.
 import { Rng, clamp } from '../core/util.js'
+import { ROUTES } from '../data/route.js'
 import { STAGES } from '../data/stages.js'
 import { CHARMS, DUOS, SCHOOL_IDS, charmById } from '../data/charms.js'
 import { RELICS, relicById } from '../data/relics.js'
@@ -59,6 +60,7 @@ export class Run {
     this.color = o.color || null // a 2P colour id (data/palettes.js); looks only
     this.gate = o.gate || 0
     this.daily = !!o.daily
+    this.arcade = !!o.arcade // v5 continuous campaign. v4 route saves keep their original map.
     this.seed = (o.seed ?? Math.random() * 2 ** 32) >>> 0
     this.rng = new Rng(this.seed)
     this.meta = o.meta || {}
@@ -86,6 +88,7 @@ export class Run {
     this.mids = [] // the stages whose MID BOSS is down (sim/bounty.js)
     this.time = 0 // seconds played
     this.bossTimes = []
+    this.playFrames = 0
     this.perfects = 0
     this.homers = 0
     this.roomsCleared = 0
@@ -118,12 +121,10 @@ export class Run {
   }
   // ---------- arcade ----------
   nextExtend() {
-    // rare, as in the cabinets: a strong credit with the StageClear tallies scores ~1M by dawn,
-    // which is 2 EXTENDs, not 6. The first comes early because every CREDIT counts from zero: a
-    // short credit (the beginner's) earns its third LIFE, a long one barely notices (BALANCE.md)
+    // Keep the first extend within one district, scale later ones with the longer run.
     const star = this.relics.includes('star')
-    const steps = star ? [75000, 450000] : [100000, 600000]
-    const every = star ? 750000 : 1000000
+    const every = (this.arcade ? 1800000 : 1000000) * (star ? 0.75 : 1)
+    const steps = [star ? 75000 : 100000, this.arcade ? every : every * 0.6]
     const n = this.extends
     this.extendAt = n < steps.length ? steps[n] : steps[steps.length - 1] + every * (n - steps.length + 1)
   }
@@ -197,6 +198,7 @@ export class Run {
     r.extScore = r.extScore ?? Math.round(r.score / (1 + (r.gate || 0) * 0.1))
     r.eliteWins = r.eliteWins ?? 0
     r.mids = r.mids || []
+    r.playFrames ??= Math.round((r.time || 0) * 60)
     const hp = r.hp
     r.build = null
     r.hp = null
@@ -212,6 +214,11 @@ export class Run {
   // of a night, BALANCE.md). REBIRTH and LAST LIFE count; DOJO EXTRA LIFE was the first credit's.
   baseLives() {
     return 1 - (this.gate >= 10 ? 1 : 0) + (this.relics.includes('rebirth') ? 1 : 0)
+  }
+  // Crowd support is a first-gate comeback, never part of a first credit,
+  // a DAILY score or a higher gate. Both the HUD and combat read this value.
+  get cheer() {
+    return this.gate || this.daily ? 0 : Math.min(4, Math.max(0, this.continues - 1)) * 9
   }
   continueRun() {
     this.peak = Math.max(this.peak, this.score)
@@ -230,7 +237,12 @@ export class Run {
   }
   // ---------- map ----------
   newStage() {
-    this.map = makeMap(this, this.stage)
+    if (this.arcade) {
+      const cols = ROUTES[this.stage].length
+      const nodes = Array.from({length: cols + 1}, (_,id) => ({id,col:id,kind:'street'}))
+      this.map = {nodes,cols}
+      this.streetProgress = 0
+    } else this.map = makeMap(this, this.stage)
     this.secretDue = false // spent: the gold '?' (if any) is on this map now
     this.setsAt = this.tally.sets || 0
     this.pos = null // current node id; null = at the start
@@ -240,7 +252,7 @@ export class Run {
   // After a boss falls (flow.js after StageClear; the sims the same): its time, and whether the
   // next map hides the gold '?': a boss down inside 0.7 of par untouched, or a FULL SET this stage.
   bossCleared(w) {
-    const t = Math.round(w.time * 10) / 10
+    const t = Math.round((w.time - (w.bossStart || 0)) * 10) / 10
     this.bossTimes.push(t)
     const par = 60 + this.stage * 12
     const clean = w.stats.noHit && t < par * 0.7
@@ -261,7 +273,7 @@ export class Run {
     // the night clock: each stage is an hour, each step on the route a few minutes
     const st = this.stageDef
     const cols = this.map.cols
-    const col = this.pos == null ? 0 : this.map.nodes[this.pos].col + 1
+    const col = this.arcade ? this.streetProgress : this.pos == null ? 0 : this.map.nodes[this.pos].col + 1
     const h = this.stage
     const m = Math.min(59, Math.round((col / (cols + 1)) * 55))
     return h === 5
@@ -306,6 +318,14 @@ export class Run {
       (c) => (!school || c.school === school) && !this.isLocked(c.id) && !skip.includes(c.id)
     )
     pool = this.rng.shuffle(pool.slice())
+    // If the school has no new charm left, a paid redraw crosses over. Prefer
+    // an empty slot. Never spend a reroll on a hand of three MINORs at the start.
+    if (school && skip.length && !pool.some(c => !this.owned(c.id))) {
+      const extra = this.rng.shuffle(CHARMS.filter(c => c.school !== school && !this.isLocked(c.id) &&
+        !skip.includes(c.id) && !this.owned(c.id)))
+      extra.sort((a, b) => Number(!!this.inSlot(a.slot)) - Number(!!this.inSlot(b.slot)))
+      pool.unshift(...extra.slice(0, 2))
+    }
     // an owned charm in the pool becomes a level-up card
     for (const c of pool) {
       if (out.length >= 3) break
@@ -327,6 +347,7 @@ export class Run {
     // the card that gives way: the weakest SWAP, then cash, then a boon, then one of several NEWs
     const swaps = () => out.filter((c) => c.type === 'charm' && c.replace).sort((a, b) => a.r - b.r)
     const giveWay = () =>
+      (skip.length && out.find(c => c.type === 'boon')) ||
       swaps()[0] ||
       out.find((c) => c.type === 'coins') ||
       out.find((c) => c.type === 'boon') ||

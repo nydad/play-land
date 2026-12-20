@@ -1,3 +1,4 @@
+import { startFall,fallStep } from './knockdown.js'
 // BOUNTY: every ELITE room sends one named lieutenant with its grunts. Bigger, 2.5 times the life
 // (a heavy, 1.6x), and it shrugs off hits until its poise breaks (OPENING!, like a boss); a JUST
 // DODGE on its rush opens it at once. Each type has one move of its own, always announced.
@@ -171,12 +172,7 @@ export function bountyStep(w, e, dt) {
     e.poiseLock = w.time + 2
   }
   if (e.st === 'stagger') {
-    // reeling: the hurt pose, a shudder, sliding back on its heels (hit[0] is the run pose)
-    e.frame = e.def.hit?.[1] ?? e.def.sprite[0]
-    e.flinch = Math.floor(e.t * 16) % 2 ? 0.06 : 0
-    e.flinchDir = -e.dir
-    e.vx *= 0.9
-    e.vy = 0
+    fallStep(w,e,dt)
     if (e.t > 1.4) {
       e.st = 'move'
       e.t = 0
@@ -440,10 +436,10 @@ function sigStep(w, e, p, dt) {
           s.warned = false
           w.sfx('bigswing')
           w.shake = Math.max(w.shake, 3)
-          // the chain itself: a hard steel line down every lane it lashes
+          // The drawn chain spans the same lanes as the strike.
           for (const k of side ? [-2, 2] : [0])
             w.addFx({
-              type: 'cut',
+              type: 'chain',
               x: e.x + e.dir * 14,
               x1: e.x + e.dir * LASH_LEN,
               y: e.y + k * LANE,
@@ -629,9 +625,7 @@ export function openUp(w, e) {
   e.t = 0
   e.sig = null
   e.flip = 0
-  e.vx = -e.dir * 60
-  e.z = 0
-  e.hidden = false
+  startFall(e,-e.dir)
   w.releaseToken(e)
   for (const h of w.hazards)
     if (h.from === e && (h.kind === 'reach' || h.kind === 'lane' || (h.leap && !h.fired))) h.gone = true
@@ -642,7 +636,8 @@ export function openUp(w, e) {
 // paid out where it falls
 export function bountyDeath(w, e) {
   if (e.mid) return midDeath(w, e)
-  w.pop(e.x, e.y - e.def.h * e.scale - 12, 'BOUNTY', '#ffcf3f', { big: true })
+  w.localPayout=w.time
+  w.pop(e.x, e.y - e.def.h * e.scale - 12, 'BOUNTY  +5,000', '#ffcf3f', { big: true })
   w.score(5000, true)
   dropItem(w, e.x, e.y, w.stageItem())
   for (let i = 0; i < 5; i++) w.drop(clamp(e.x + (i - 2) * 9, w.left + 8, w.right - 8), e.y, 'coins')
@@ -659,7 +654,8 @@ export function bountyDeath(w, e) {
 function midDeath(w, e) {
   // a burn can finish BAENGNANG in the air: it falls where its ring was
   e.hidden = false
-  w.pop(e.x, e.y - e.def.h * e.scale - 12, 'MID BOSS', '#ff8a3d', { big: true })
+  w.localPayout=w.time
+  w.pop(e.x, e.y - e.def.h * e.scale - 12, 'MID BOSS  +10,000', '#ff8a3d', { big: true })
   w.score(10000, true)
   w.shake = Math.max(w.shake, 6)
   w.sfx('middown')

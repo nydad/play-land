@@ -262,7 +262,7 @@ export const DUOS = [
     need: ['thunder', 'soul'],
     name: '혼비백산',
     en: 'SOUL SCATTER',
-    desc: '연쇄 번개 +3회 · 혼불 피해 +50%',
+    desc: '연쇄 번개 +3 · 혼불 +50% · 혼불 배트 없으면 4타마다 혼불',
   },
   {
     id: 'rod',
@@ -292,7 +292,7 @@ export const DUOS = [
     need: ['soul', 'wind'],
     name: '분신술',
     en: 'SPLIT SOUL',
-    desc: '혼불과 잔상이 두 배',
+    desc: '혼불 두 배 · DODGE마다 잔상 둘',
   },
   {
     id: 'gale',

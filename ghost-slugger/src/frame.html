@@ -209,6 +209,9 @@
          the timer in a fight and the strike lamps on LAST PITCH), at the picture's right edge.
          main.js sets --ctop / --cright / --px and marks #wrap.roomy when there is a bare margin
          beside or above the picture; then the II goes out into that margin. */
+      #pad.bat-only .zone, #pad.bat-only .btns button:not(.b-a) {
+        display: none;
+      }
       #pad .pause {
         right: calc(var(--cright, 0px) + 8px);
         top: calc(var(--ctop, 0px) + var(--px, 1.4px) * 36);

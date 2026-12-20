@@ -332,7 +332,9 @@ function fightTip(game, w) {
         fill: Math.min(1, p.charge / 0.8),
       }
     }
-    if (!p.atk?.homer) return { text: a + ' 꾹 누르기   ·   한 번에 날리기!', col: C.gold }
+    if (w.phaseT > 2.35 && !p.atk && !w.combo)
+      return { text: '위아래로 피하고  ·  발이 겹칠 때 ' + a, col: C.cyan }
+    if (!p.atk?.homer && !w.combo) return { text: a + ' 꾹 누르기   ·   한 번에 날리기!', col: C.gold }
   }
   if (w.boss && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t))
     return { text: btn(game, 'b') + ' 점프로 충격파 넘기', col: C.cyan }

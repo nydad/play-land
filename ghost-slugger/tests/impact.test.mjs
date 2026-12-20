@@ -374,3 +374,83 @@ test('two wolves on offset lanes cannot keep retreating from a stationary player
   }
   assert.equal(acted.size, 2)
 })
+
+test('the first group fans out across the floor, cuts in diagonally and can be sidestepped', () => {
+  for (const char of chars)
+    for (const seed of [6, 7]) {
+      const run = new Run({ seed, char })
+      const w = new World(run, run.makeRoom(run.choices()[0]))
+      const step = (y = 0) => w.step({ ...blankFrame(), y })
+      for (let i = 0; i < 80 && w.enemies.length < 3; i++) step()
+      assert.equal(w.enemies.length, 3)
+      const [, high, low] = [w.enemies[0], ...w.enemies.slice(1).sort((a, b) => a.y - b.y)]
+      const baseline = w.player.y
+      assert.ok(high.y < baseline - 20 && low.y > baseline + 20)
+      const ax = high.x,
+        ay = high.y,
+        bx = low.x,
+        by = low.y
+      for (let i = 0; i < 40; i++) step()
+      assert.ok(high.x < ax - 25 && low.x < bx - 25 && high.y > ay + 4 && low.y < by - 4)
+      for (let i = 0; i < 30; i++) step(seed % 2 ? 1 : -1)
+      assert.ok(Math.abs(w.player.y - baseline) > 25)
+      assert.ok(w.enemies.every((e) => !e.approach))
+      assert.ok(Math.max(...w.enemies.map((e) => e.y)) - Math.min(...w.enemies.map((e) => e.y)) > 26)
+      assert.equal(w.stats.hurt, 0)
+    }
+})
+
+test('crowds leave the striking lane to circle behind, including on both floor edges', () => {
+  for (const dir of [-1, 1])
+    for (const edge of [-1, 0, 1]) {
+      const { w, p, add, step } = lab()
+      p.inv = 10
+      p.y = edge < 0 ? w.floor[0] : edge > 0 ? w.floor[1] : 225
+      const lead = add(p.x + dir * 55, { st: 'move', cd: 0 })
+      const wing = add(p.x + dir * 91, { st: 'move', cd: 0 })
+      const wait = add(p.x + dir * 125, { st: 'move', cd: 2.3 })
+      let crossed = false,
+        waited = false,
+        swung = false
+      for (let i = 0; i < 220; i++) {
+        step()
+        if (lead.st === 'tell') swung = true
+        if (Math.abs(wing.x - p.x) < 6 && Math.abs(wing.y - p.y) > 13) crossed = true
+        if (Math.abs(wait.y - p.y) > 14) waited = true
+        for (const e of w.enemies) assert.ok(e.y >= w.floor[0] && e.y <= w.floor[1])
+      }
+      assert.ok(swung && crossed && waited, JSON.stringify({ dir, edge, swung, crossed, waited }))
+    }
+})
+
+test('a telegraphed punch stays on its line after a sidestep', () => {
+  for (const dir of [-1, 1]) {
+    const { p, add, step } = lab()
+    const e = add(p.x + 27, { st: 'move', cd: 0 })
+    step()
+    assert.equal(e.st, 'tell')
+    const y = e.y
+    step({ y: dir }, 20)
+    step({}, 32)
+    assert.ok(Math.abs(y - p.y) > 15)
+    assert.equal(e.y, y)
+    assert.equal(p.hp, 100)
+  }
+})
+
+test('diagonal movement bypasses a grab, a straight push still grabs, and running retains depth control', () => {
+  for (const char of chars) {
+    for (const y of [-1, 0, 1]) {
+      const { p, add, step } = lab(char)
+      add(p.x + 17, { st: 'hurt', stun: 2, y: p.y + y * 3 })
+      step({ x: 1, y }, 9)
+      assert.equal(p.st === 'grab', y === 0)
+    }
+    const { p, step } = lab(char)
+    step({ x: 1 })
+    step({})
+    step({ x: 1, y: 1 }, 12)
+    assert.ok(p.running)
+    assert.ok(p.y > 232)
+  }
+})

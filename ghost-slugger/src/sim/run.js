@@ -695,7 +695,7 @@ export function makeRoom(run, node) {
     spawnPattern(rng, list, run.stage, wv)
     room.waves.push({ list, next })
   }
-  // Give both opening routes one readable line drive. No input lock or scripted damage.
+  // Three converging paths give either opening route a chance at a line drive.
   // Roll the other waves normally so the route, drops and follow-up still depend on the seed.
   if (!run.demo && !run.gate && !run.stage && !col && !elite && !mod) {
     room.opener = true

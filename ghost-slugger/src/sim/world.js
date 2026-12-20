@@ -524,12 +524,16 @@ export class World {
     if (side === 'B') y = this.floor[0]
     const e = spawnEnemy(this, q.type, x, y, q)
     if (q.slot != null) {
-      e.x = clamp(p.x + 105, this.left, this.right - 100) + 44 * q.slot
-      e.y = p.y + (q.slot === 1 ? -2 : 0)
+      // A point and two wings start in open space. They aim for the spot where they
+      // saw the batter, not a rail that moves up and down with the stick.
+      const wing = [0, -1, 1][q.slot] * (this.run.seed & 1 ? 1 : -1)
+      e.x = clamp(p.x + [105, 151, 200][q.slot], this.left, this.right - 10)
+      e.y = clamp(p.y + wing * (q.slot === 1 ? 29 : 23), this.floor[0], this.floor[1])
       e.dir = -1
       e.st = 'move'
       e.cd = 2.1 + q.slot * 0.25
-      e.inLine = true
+      e.approach = { x: p.x, y: p.y, wing, slot: q.slot }
+      if (wing) e.depthSign = wing
     }
     if (side === 'T') {
       // falls from above the view: its shadow on the floor says where

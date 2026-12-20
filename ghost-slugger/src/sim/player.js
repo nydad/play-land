@@ -368,7 +368,8 @@ export function updatePlayer(w, p, dt) {
       p.running = (!!p.runReq && inp.x === p.runReq) || (w.phase === 'go' && w.phaseT > 0.2 && inp.x > 0)
       if (act(w, p)) break
       p.vx = inp.x * spd * (p.running ? RUN : 1)
-      p.vy = inp.y * SPEED_Y * b.speed * (p.running ? 0.6 : 1)
+      // Steering into or out of the foreground stays responsive during a run.
+      p.vy = inp.y * SPEED_Y * b.speed
       if (inp.x) p.dir = inp.x
       p.st = inp.x || inp.y ? 'walk' : 'idle'
       if (p.st === 'walk') p.walk += dt * 9 * b.speed * (p.running ? 1.7 : 1)
@@ -1078,7 +1079,8 @@ function tryGrab(w, p, dt) {
   const inp = p.inp
   // A walk out of either corner must never turn into an involuntary boss grapple.
   const leavingWall = inp.x > 0 ? p.x - w.left <= 46 : w.right - p.x <= 46
-  if (!inp.x) {
+  // A diagonal step is a pass. Keep pushing horizontally for a deliberate grab.
+  if (!inp.x || inp.y) {
     p.grabT = 0
     return
   }

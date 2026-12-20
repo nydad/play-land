@@ -6,6 +6,7 @@ import { addHi, rankOf } from '../save.js'
 import { CHARACTERS } from '../data/characters.js'
 import { paletteOf } from '../data/palettes.js'
 import { drawWorld } from '../view/world.js'
+import { shownClock } from '../view/hud.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
 import { segDigit } from './map.js'
@@ -51,9 +52,15 @@ export class Continue {
   }
   draw(game) {
     drawWorld(this.fight.w, { shake: false })
-    g.alpha(0.72)
+    g.alpha(0.8)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
+    // a near-solid plate behind the count: STAGE 2's floor has an arcade cabinet with a CONTINUE?
+    // and a counter of its own, and only this one may read
+    g.alpha(0.95)
+    g.rect(W / 2 - 112, 48, 224, 192, C.ink)
+    g.alpha(1)
+    g.box(W / 2 - 112, 48, 224, 192, C.line)
     g.text('CONTINUE?', W / 2, 60, { f: 'l', s: 2, c: C.cream, align: 'center', ol: C.ink })
     const n = Math.max(0, this.n)
     const k = (this.clock || 0) % 1
@@ -137,13 +144,15 @@ export class GameOver {
         c: C.cream,
         align: 'center',
       })
-      g.text('REACHED ' + run.clock() + '  ·  STAGE ' + (run.stage + 1), W / 2, 140, {
+      // the clock the HUD stopped on (it ticks inside a room), so the two never disagree
+      const clock = shownClock(run)
+      g.text('REACHED ' + clock + '  ·  STAGE ' + (run.stage + 1), W / 2, 140, {
         f: 'm',
         c: C.dim,
         align: 'center',
       })
       g.text('+' + (run.soul || 0) + ' MERIT', W / 2, 160, { f: 'm', c: C.cyan, align: 'center' })
-      g.text(untilDawn(run.clock()), W / 2, 196, { f: 'm', c: C.dim, align: 'center' })
+      g.text(untilDawn(clock), W / 2, 196, { f: 'm', c: C.dim, align: 'center' })
     }
   }
 }
@@ -251,9 +260,20 @@ export class NameEntry {
         g.text('▼', x + 13, 142, { f: 's', c: C.dim, align: 'center' })
       }
     }
-    if (this.done) g.text('SEE YOU TOMORROW NIGHT', W / 2, 180, { f: 'l', c: C.cyan, align: 'center' })
-    else hints(game, [['ok', 'NEXT']])
-    g.text('ENTER YOUR INITIALS', W / 2, 220, { f: 's', c: C.dim, align: 'center' })
+    if (this.done) return g.text('SEE YOU TOMORROW NIGHT', W / 2, 180, { f: 'l', c: C.cyan, align: 'center' })
+    g.text('ENTER YOUR INITIALS', W / 2, 164, { f: 'm', c: C.cream, align: 'center' })
+    // the cabinet's own hint line: the stick, then the button, and the button's name says when it
+    // ends (END on the third letter)
+    const line =
+      (game.touchMode ? 'TAP ▲▼ LETTER' : '▲▼ LETTER   ◀▶ MOVE') +
+      '   ' +
+      btn(game, 'ok') +
+      (this.pos < 2 ? ' NEXT' : ' END')
+    const lw = g.measure(line, 's')
+    g.alpha(0.7)
+    g.rect(Math.round(W / 2 - lw / 2) - 4, H - 13, lw + 8, 11, C.ink)
+    g.alpha(1)
+    g.text(line, W / 2, H - 11, { f: 's', c: C.dim, align: 'center' })
   }
 }
 
@@ -304,7 +324,10 @@ const ROLL = [
 const LINE_H = { l: 16, m: 13, s: 11, '': 8 }
 const FACE_ROWS = 3,
   FACE_H = 118
-const ROLL_H = 212 // the roll's window
+// the roll's window: it ends 9 px above the results panel's title tab (y 207), and its last rows
+// sink into the shade, so no line is ever sliced against ONE CREDIT CLEAR
+const ROLL_H = 198
+const ROLL_SHADE = 212 // the shade behind it runs on down to the panel
 
 export class Ending {
   constructor(run) {
@@ -572,7 +595,7 @@ export class Ending {
     const E = this.E
     const fade = Math.min(1, (f - E.roll) / 30, (E.end + 30 - f) / 30)
     g.alpha(0.6 * fade)
-    g.rect(0, 0, 226, ROLL_H, C.ink)
+    g.rect(0, 0, 226, ROLL_SHADE, C.ink)
     g.alpha(1)
     g.ctx.save()
     g.ctx.beginPath()
@@ -581,7 +604,7 @@ export class Ending {
     let y = ROLL_H - this.rollY
     const x = 113
     for (const [t, font, c] of ROLL) {
-      if (t && y > -16 && y < 212) g.text(t, x, y, { f: font, c, align: 'center' })
+      if (t && y > -16 && y < ROLL_H) g.text(t, x, y, { f: font, c, align: 'center' })
       y += LINE_H[t ? font : '']
     }
     // the six, each stamped DOWN
@@ -604,6 +627,12 @@ export class Ending {
     if (this.gateOpened && y > -16 && y < ROLL_H)
       g.text('GATE ' + (this.run.gate + 1) + ' OPEN', x, y, { f: 'l', c: C.red, align: 'center' })
     g.ctx.restore()
+    // the soft lower edge: the last rows sink into a footer of shade that runs down to the panel
+    ;[0.3, 0.55, 0.8].forEach((a, i) => {
+      g.alpha(a * fade)
+      g.rect(0, ROLL_H - 6 + i * 2, 226, i < 2 ? 2 : ROLL_SHADE - ROLL_H + 2, C.ink)
+    })
+    g.alpha(1)
   }
   // the results: a strip along the bottom left, clear of the slugger on the right
   drawResults(game) {

@@ -68,6 +68,7 @@ export class Fight {
     w.step(frame)
     for (const [name, o] of w.sounds) game.sfx(name, o)
     w.sounds.length = 0
+    learn(w)
     if (this.demo) {
       if (w.result || w.player.st === 'dead') this.done = true
       return
@@ -310,27 +311,58 @@ export class Fight {
   }
 }
 
+// What a new save has done once this night. Each tip waits on its own verb, so a punch in the
+// face or a slow first minute cannot end the lesson. View state only: keyed by the run, never
+// saved, never read by the sim.
+const LESSONS = new WeakMap()
+function lesson(run) {
+  let l = LESSONS.get(run)
+  if (!l) LESSONS.set(run, (l = {}))
+  return l
+}
+function learn(w) {
+  const run = w.run
+  if (!run.rookie || run.gate) return
+  const l = lesson(run),
+    p = w.player
+  if (w.stats.damage > 0) l.line = true
+  // a full CHARGE let go as a swing (a hit taken while holding does not count)
+  if (l.armed && p.st !== 'charge' && p.atk?.kind === 'charge') l.full = true
+  l.armed = p.st === 'charge' && p.chargeLvl === 2
+  if (w.fx.some((f) => f.type === 'text' && f.text === 'SWEET SPOT')) l.sweet = true
+  if (w.stats.homer || run.homers) l.homer = true
+  if (w.stats.reflect) l.reflect = true
+  // in the air as the quake lands
+  if (p.z > 0 && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t && h.life - h.t < 0.1))
+    l.jump = true
+}
+
 // Teach in the room, with the real bat, charge clock and device labels: only while the save is
 // new (run.rookie, never a DAILY RUN or the attract demo), and never over the hazard plate, which
-// names the area first; the tip takes its turn after it.
+// names the area first; the tip takes its turn after it. STAGE 1 walks the chain one verb at a
+// time, LINE UP, CHARGE, SWEET SPOT, HOME RUN: a tip stays until its verb has been done once, and
+// the first HOME RUN ends the lesson.
 function fightTip(game, w) {
   if (w.phase !== 'fight' || !w.run.rookie || w.run.gate || w.player.dying || gimPlate(w)) return
   const p = w.player,
-    a = btn(game, 'a')
-  if (!w.stage && w.room.opener && !w.area && !w.stats.homer && w.phaseT < 9 && !w.stats.hurt) {
-    if (p.st === 'charge') {
-      const ready = p.chargeLvl === 2
-      return {
-        text: ready ? 'RELEASE  NOW!' : a + ' HOLD  CHARGE',
-        col: ready ? C.gold : C.cream,
-        fill: Math.min(1, p.charge / 0.8),
-      }
-    }
-    if (w.phaseT > 3 && !p.atk && !w.combo) return { text: '↑↓ LINE UP  ' + a, col: C.cyan }
-    if (!p.atk?.homer && !w.combo) return { text: a + ' HOLD  CHARGE', col: C.gold }
-  }
-  if (w.boss && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t))
+    a = btn(game, 'a'),
+    l = lesson(w.run)
+  // a threat on screen goes first
+  if (!l.jump && w.boss && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t))
     return { text: btn(game, 'b') + '  JUMP!', col: C.cyan }
-  if (!w.stats.reflect && !w.boss && w.shots.some((s) => s.owner !== 'p' && s.reflect && !s.gone))
+  if (!l.reflect && !w.boss && w.shots.some((s) => s.owner !== 'p' && s.reflect && !s.gone))
     return { text: a + '  JUST HIT', col: C.cyan }
+  if (w.run.stage || w.boss || l.homer) return
+  if (p.st === 'charge') {
+    // the bar runs to the flash; the flash is the SWEET SPOT, and a late release still swings big
+    const fill = Math.min(1, p.charge / 0.8)
+    if (p.chargeLvl < 2)
+      return { text: l.full ? 'RELEASE ON FLASH' : a + ' HOLD  CHARGE', col: C.cream, fill }
+    const sweet = p.sweetT < 0.16 * w.b.sweetWin
+    return { text: sweet || !l.full ? 'RELEASE!  SWEET SPOT' : 'RELEASE  HOME RUN', col: C.gold, fill }
+  }
+  if (!l.line) return { text: '↑↓ LINE UP  ' + a, col: C.cyan }
+  if (!l.full) return { text: a + ' HOLD  CHARGE', col: C.gold }
+  if (!l.sweet) return { text: 'RELEASE ON FLASH  SWEET SPOT', col: C.gold }
+  return { text: 'FULL CHARGE K.O.  HOME RUN!', col: C.gold }
 }

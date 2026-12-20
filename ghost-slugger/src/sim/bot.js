@@ -167,11 +167,22 @@ export class Bot {
       }
     }
     let jump = false
+    let evade = null // the way out of a mid-boss's lit lanes (-1 up, 1 down, 0 hold)
     // a lieutenant already running at you down your lane: hop it (the rush passes under z 30)
     for (const e of w.enemies) {
       const sg = e.bounty && e.st === 'sig' && e.sig
-      if (!sg || !sg.rush || Math.abs(e.y - p.y) > 14) continue
+      if (!sg || !sg.rush) continue
       const gap = (p.x - e.x) * e.dir
+      if (sg.id === 'wall') {
+        // GEUMGANG's SHIELD WALL walks slower and covers every lit lane: hop it late, or DODGE
+        // through the shield when the hop is not there
+        if (p.y <= sg.lo || p.y >= sg.hi || gap <= 0 || !notice(sg)) continue
+        const lead = gap - bodyW(e) - 6
+        if (lead < 26 && this.rng.chance(s.jump)) jump = true
+        else if (lead < 14) threat = { e, dir: -e.dir, rush: true }
+        continue
+      }
+      if (Math.abs(e.y - p.y) > 14) continue
       if (gap > 0 && gap < 70 && notice(sg)) jump = this.rng.chance(s.jump) || jump
     }
     for (const h of w.hazards) {
@@ -202,6 +213,25 @@ export class Bot {
           if (h.warn - h.t < 0.25) threat = { e: h, dir: out.x, area: true }
         }
       }
+      if (h.kind === 'lane' && h.sig) {
+        // a mid-boss's lit lanes (CHAIN LASH, SHIELD WALL): walk to the lane left open before
+        // anything else, and DODGE the crack of the chain when still standing in a lit one
+        const ahead = (p.x - h.x) * h.dir
+        if (ahead < -8 || ahead > h.len + 10) continue
+        if (h.sig.id === 'wall') {
+          if (notice(h.sig)) evade = Math.abs(p.y - h.safeY) > 2 ? Math.sign(h.safeY - p.y) : 0
+          continue
+        }
+        const dy = Math.abs(p.y - h.y)
+        if (dy > (h.safeY == null ? 17 : 13) || !notice(h)) continue
+        if (h.safeY != null) evade = Math.sign(h.safeY - p.y)
+        else {
+          evade = p.y < h.y ? -1 : 1
+          if (p.y + evade * 18 < w.floor[0] || p.y + evade * 18 > w.floor[1]) evade = -evade
+        }
+        if (dy <= 12.5 && h.life - h.t < 0.12) threat = { e: h, dir: 0, rush: true }
+        continue
+      }
       if (h.kind === 'lane' && Math.abs(p.y - h.y) < 16 && notice(h)) out.y = p.y < h.y ? -1 : 1
     }
     // ----- respond -----
@@ -226,6 +256,11 @@ export class Bot {
         out.x = 0
       } else if (threat.shot) out.y = this.rng.chance(0.5) ? -1 : 1
       else out.x = away
+    } else if (evade != null && free) {
+      out.x = 0
+      out.y = evade
+      out.a = false
+      this.plan = this.chg = null
     } else if (p.st === 'grab') {
       this.grabStep(w, p, out, threat)
     } else if (p.st === 'dodge') {

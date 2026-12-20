@@ -172,19 +172,29 @@ export class Rest {
     this.mode = 'choose'
     this.t = 0
     const heal = Math.min(Math.round(run.build.maxHp * 0.35 * run.build.healMul), run.build.maxHp - run.hp)
-    this.menu = new Menu([
-      {
-        label: 'REST',
-        sub: heal > 0 ? `한숨 잔다. HP +${heal}` : 'HP는 가득하다. 그래도 잔다.',
-        action: () => this.rest(),
-      },
-      {
-        label: 'TRAIN',
-        sub: '부적 하나 LV +1',
-        disabled: !run.charms.some((c) => c.lv < 4),
-        action: () => this.train(),
-      },
-    ])
+    const canTrain = run.charms.some((c) => c.lv < 4)
+    // The cursor starts on the choice that does more: at full or nearly full HP that is TRAIN,
+    // so one press of the button cannot sleep the stop away. A REST that would heal nothing is
+    // marked and greyed; it can still be taken when there is nothing left to train.
+    const idle = heal <= 0
+    this.menu = new Menu(
+      [
+        {
+          label: idle ? 'REST  HP FULL' : 'REST',
+          sub: idle ? 'HP는 가득하다. 잘 것 없다.' : `한숨 잔다. HP +${heal}`,
+          color: idle ? C.dim : undefined,
+          disabled: idle && canTrain,
+          action: () => this.rest(),
+        },
+        {
+          label: canTrain || !run.charms.length ? 'TRAIN' : 'TRAIN  MAX',
+          sub: canTrain ? '부적 하나 LV +1' : run.charms.length ? '부적은 모두 LV 4다.' : '부적이 없다.',
+          disabled: !canTrain,
+          action: () => this.train(),
+        },
+      ],
+      { start: canTrain && heal < run.build.maxHp * 0.1 ? 1 : 0 }
+    )
   }
   enter(game) {
     game.music('calm')

@@ -76,7 +76,7 @@ export class Dojo {
     if (!s.colors[key]) {
       const cost = colorCost(s.colors)
       if (s.soul < cost) {
-        this.msg = '공덕이 모자라다.'
+        this.msg = 'MERIT이 모자라다.'
         return game.sfx('deny')
       }
       s.soul -= cost
@@ -94,7 +94,7 @@ export class Dojo {
     const scout = u.id === 'scout' && scoutNext(s.feats, s.scout)
     if (u.id === 'scout' && !scout) return game.sfx('deny')
     if (s.soul < u.cost[lv]) {
-      this.msg = '공덕이 모자라다.'
+      this.msg = 'MERIT이 모자라다.'
       return game.sfx('deny')
     }
     s.soul -= u.cost[lv]
@@ -126,8 +126,8 @@ export class Dojo {
     title('DOJO')
     g.text(s.soul + ' MERIT', W / 2, 30, { f: 'l', c: C.cyan, align: 'center' })
     panel(30, 50, 250, 182)
-    // 12 rows: nine upgrades, a colour row per slugger and BACK, inside the panel
-    this.menu.draw(36, 56, { f: 'm', lh: 15, w: 238 })
+    // 12 rows: nine upgrades, a colour row per slugger and BACK; at 14 BACK clears the border
+    this.menu.draw(36, 58, { f: 'm', lh: 14, w: 238 })
     const it = UPGRADES[this.menu.i]
     const paint = this.menu.items[this.menu.i]?.paint
     panel(292, 50, 158, 182, { title: it ? it.en : paint ? 'COLOR' : '' })
@@ -169,8 +169,8 @@ export class Dojo {
     const foot = gate
       ? gateHow(gate)
       : paint
-        ? '2P 색은 모습만 바꾼다. 선택 화면에서 ' + btn(game, 'd') + '로 고른다.'
-        : '공덕은 판마다 쌓인다. DAILY RUN에선 강화가 꺼진다.'
+        ? '2P 색은 모습만 바꾼다. SELECT에서 ' + btn(game, 'd') + '로 고른다.'
+        : 'MERIT은 판마다 쌓인다. DAILY RUN에선 강화가 꺼진다.'
     g.text(foot, W / 2, 238, { f: 's', c: gate ? C.red : C.dim, align: 'center' })
     hints(game, [
       ['ok', 'BUY'],
@@ -456,10 +456,16 @@ export class HowTo {
     g.text(this.page + 1 + '/' + HELP_PAGES, W - 16, 12, { f: 'm', c: C.dim, align: 'right' })
     const b = (k) => btn(game, k)
     const last = this.page === HELP_PAGES - 1
-    if (this.page === 0) this.basics(b)
+    // TAEJIN stays a '?' here until SELECT shows him
+    const jin = !!game.save.unlocked.taejin
+    if (this.page === 0) this.basics(b, jin)
     else if (this.page === 1) this.floor(b)
-    else this.sluggers(b)
-    hints(game, last ? [['ok', 'GOT IT']] : [['ok', 'NEXT']])
+    else this.sluggers(b, jin)
+    // BACK leaves from any page
+    hints(game, [
+      ['ok', last ? 'GOT IT' : 'NEXT'],
+      ['back', 'BACK'],
+    ])
     if (Math.floor(this.t * 2) % 2) {
       // in the 14px margin, clear of the row and column borders
       const o = { f: 'm', c: C.gold, align: 'center' }
@@ -467,12 +473,12 @@ export class HowTo {
       if (this.page > 0) g.text('◀', 7, 128, o)
     }
   }
-  basics(b) {
+  basics(b, jin) {
     const rows = [
-      [b('a') + ' × 3', 'COMBO', '마무리 타격으로 날린 놈이 뒤엣놈을 친다. 태진은 4타.'],
+      [b('a') + ' × 3', 'COMBO', '마무리 타격으로 날린 적이 뒤의 적을 친다.' + (jin ? ' 태진은 4타.' : '')],
       ['HOLD ' + b('a'), 'CHARGE', '빛날 때 떼면 SWEET SPOT. 끝까지 모으면 HOME RUN.'],
       ['→ →', 'RUN', '같은 방향을 두 번 누른다. 달리며 ' + b('a') + ' 돌진, ' + b('b') + ' 멀리뛰기.'],
-      [b('a') + ' ▶ DOWN', 'POUND', '쓰러진 놈 옆에서 ' + b('a') + '. 바닥째 찍는다. 한 번씩만.'],
+      [b('a') + ' ▶ DOWN', 'POUND', '쓰러진 적 옆에서 ' + b('a') + '. 바닥째 찍는다. 한 번씩만.'],
       [b('c'), 'JUST DODGE', '맞기 직전에 피하면 시간이 느려지고 다음 타격은 CRIT.'],
       [b('c') + ' ▶ ' + b('a'), 'DODGE ATTACK', '피하는 도중에 누르면 곧바로 올려친다.'],
       [b('a') + ' ▶ SHOT', 'JUST HIT', '날아오는 탄은 배트로 되받아친다. 흰 테두리는 못 친다.'],
@@ -506,17 +512,25 @@ export class HowTo {
       ['HITS 5+', 'BANK', '콤보가 끊기면 HITS 아래 점수가 들어온다. 먼저 맞으면 없다.'],
       // the deal's rules live here, not on the reward screen
       ['REWARD', 'CHARM', 'SLOT은 넷. 같은 SLOT이면 SWAP, 같은 부적이면 LV UP. MINOR는 쌓인다.'],
+      ['MAP', 'MID', 'MID 칸에 처음 들어가면 MID BOSS가 나온다. 한 STAGE에 하나뿐.'],
+      [
+        'LAST PITCH',
+        'CHARGE',
+        b('a') + '를 누르고 있다가 공이 배트에 닿을 때 뗀다. EARLY, LATE, NO SWING은 STRIKE.',
+      ],
+      ['HI-SCORE', 'NAME', '↑↓로 글자, ←→로 자리를 고르고 ' + b('a') + '로 넣는다.'],
+      [b('pause'), 'PAUSE', '멈춘다. 키보드는 ESC, ENTER, P. 패드는 START.'],
     ]
-    // page 1's row, with air between: six rows have the page to themselves now
+    // ten rows, page 1's pitch
     rows.forEach(([k, name, d], i) => {
-      const y = 34 + i * 30
-      panel(14, y, W - 28, 23)
-      g.text(k, 22, y + 7, { f: 'm', c: C.cyan })
-      g.text(name, 96, y + 7, { f: 'm', c: C.gold })
-      g.text(d, 152, y + 8, { f: 's', c: C.cream })
+      const y = 30 + i * 20
+      panel(14, y, W - 28, 19)
+      g.text(k, 22, y + 5, { f: 'm', c: C.cyan })
+      g.text(name, 96, y + 5, { f: 'm', c: C.gold })
+      g.text(d, 152, y + 6, { f: 's', c: C.cream })
     })
   }
-  sluggers(b) {
+  sluggers(b, jin) {
     // what each slugger does differently
     const cols = [
       [
@@ -524,7 +538,7 @@ export class HowTo {
         C.red,
         [
           ['SLIDE', '달리며 ' + b('a') + '. 머리부터 미끄러져 들어가 넘어뜨린다.'],
-          ['SLAM', 'POUND 대신 내려친다. 쓰러진 놈이 다시 뜬다.'],
+          ['SLAM', 'POUND 대신 내려친다. 쓰러진 적이 다시 뜬다.'],
           ['GIANT SWING', '잡고 앞+' + b('a') + '. 두 바퀴 돌려 주위를 쓸고 던진다.'],
           ['ARMOR', 'CHARGE 중엔 맞아도 안 밀린다. 연달아 맞으면 넘어진다.'],
           ['백호 · TIGER SWING', 'SPECIAL은 백호. 잡고 ' + b('d') + '면 세 바퀴 돌려 던진다.'],
@@ -536,7 +550,7 @@ export class HowTo {
         [
           [b('a') + ' × 4', '세 번째는 찔러서 세우고, 네 번째가 마무리 타격이다.'],
           ['AIR × 2', '공중 ' + b('a') + '는 올려치기, 한 번 더 누르면 내려찍기.'],
-          ['FLYING KNEE', '달리며 ' + b('a') + '. 줄을 뚫고 마지막 놈을 띄운다.'],
+          ['FLYING KNEE', '달리며 ' + b('a') + '. 줄을 뚫고 마지막 적을 띄운다.'],
           ['DODGE', '맞힌 순간 DODGE로 끊고, DODGE 중에 또 DODGE.'],
           ['WISP DASH · FUNGO', 'SPECIAL은 세 번 긋는다. 잡고 ' + b('d') + '면 띄워서 HOME RUN.'],
         ],
@@ -547,6 +561,13 @@ export class HowTo {
       const x = 14 + c * 230,
         y = 34
       const id = name.toLowerCase()
+      if (id === 'taejin' && !jin) {
+        // SELECT's own words for the locked slot
+        panel(x, y, 222, 200, { title: '?', titleColor: C.ink, line: C.line })
+        g.text('LOCKED', x + 111, y + 84, { f: 'xl', c: C.dim, align: 'center' })
+        g.text('첫 보스를 잡으면 열린다.', x + 111, y + 106, { f: 'm', c: C.dim, align: 'center' })
+        return
+      }
       panel(x, y, 222, 200, { title: name, titleColor: C.ink, line: col })
       g.text(CHARACTERS[id].style, x + 214, y + 8, { f: 'm', c: col, align: 'right' })
       list.forEach(([k, d], i) => {

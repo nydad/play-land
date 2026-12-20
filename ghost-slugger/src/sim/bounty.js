@@ -20,19 +20,25 @@ export const BOUNTIES = {
 }
 
 // MID-BOSS: the big one a FIGHT room past the middle of the map closes on, once a stage
-// (data/enemies.js, sim/run.js makeRoom). The lieutenant's rules with more of everything: three
-// moves taken in turn, more life and poise, a three-layer bar and a bigger payout.
+// (data/enemies.js, sim/run.js makeRoom). The lieutenant's rules with more of everything: its own
+// move (OWN) and then three taken in turn, more life and poise, a three-layer bar and a bigger payout.
 export const MID = {
   oksajang: { en: 'OKSAJANG', kr: '옥사장', sigs: ['spin', 'rush', 'quake'], hp: 2.5 },
   baengnang: { en: 'BAENGNANG', kr: '백랑', sigs: ['dash', 'flurry', 'howl'], hp: 3 },
   geumgang: { en: 'GEUMGANG', kr: '금강역사', sigs: ['quake', 'rush', 'spin'], hp: 2.5 },
 }
 
+// Each mid-boss also has one move nobody else has. It opens with it (a fight seldom lasts four
+// moves, so last in the round it was hardly seen), then its three. Kept apart from MID, whose
+// lines carry the balance numbers.
+export const OWN = { oksajang: 'lash', baengnang: 'leap', geumgang: 'wall' }
+
 export function makeBounty(w, e) {
   const mid = MID[e.type]
   if (mid) {
     e.bounty = mid
     e.mid = true
+    e.sigs = OWN[e.type] ? [OWN[e.type], ...mid.sigs] : mid.sigs
     e.scale = e.def.scale
     // on top of the elite x1.6: about a third of the stage boss, never close to it
     e.hp = e.max = Math.round(e.max * mid.hp)
@@ -65,8 +71,23 @@ function sigOk(e, id, dx, dy) {
   if (id === 'spin' || id === 'flurry' || id === 'quake') return dx < 90 * reach(e) && dy < 30
   // EUNGALGI howls once below 70%; BAENGNANG again below 35%
   if (id === 'howl') return (e.howls || 0) < (e.mid ? 2 : 1) && e.hp < e.max * (e.howls ? 0.35 : 0.7)
+  // OKSAJANG's chain reaches most of the screen; BAENGNANG leaps from anywhere; GEUMGANG needs a
+  // stretch of floor in front of him to walk
+  if (id === 'lash') return dx < LASH_LEN - 10 && dy < 36
+  if (id === 'leap') return true
+  if (id === 'wall') return dx > 30 && dx < 260
   return dx > 60 && dx < 240
 }
+// CHAIN LASH: how far the chain cracks, and how wide a lane is (the lit band, view dangerLane)
+const LASH_LEN = 210,
+  LANE = 12
+// MOON LEAP: three landings, each ring smaller; the mark stops this long before it comes down
+const LEAP_R = [44, 36, 28],
+  LEAP_DMG = [9, 7, 6],
+  LEAP_LOCK = 0.5
+// SHIELD WALL: his pace behind the shield, and the edge lane he cannot cover
+const WALL_V = 170,
+  WALL_GAP = 20
 const dmg = (e, n) => Math.round(n * e.dmgMul)
 function warn(w, e, t) {
   w.addFx({ type: 'warn', x: e.x, y: e.y, z: e.def.h * e.scale + 8, life: t, color: '#ff4a5a' })
@@ -96,6 +117,24 @@ function melee(w, e, s, range, depth, d, o = {}) {
       })
     )
       s.hit = true
+}
+// A strike along the floor ahead of it, as far as its lit lanes ran: `off` picks the lanes (0 its
+// own, 1 the two either side of it).
+function lash(w, e, s, off, d, o = {}) {
+  if (s.hit) return
+  const p = P(w)
+  if (p.z >= 30) return
+  const gap = (p.x - e.x) * e.dir,
+    dy = Math.abs(p.y - e.y)
+  const inLane = off ? dy > LANE && dy <= LANE * 3 : dy <= LANE
+  if (gap >= -6 && gap <= LASH_LEN + 9 && inLane)
+    if (w.hurt(dmg(e, d), e, { dir: e.dir, kb: o.kb ?? 110, down: o.down })) s.hit = true
+}
+// the lit band of a move that covers lanes (dangerLane draws ±12 round y)
+function laneTell(w, e, y, len, life, o = {}) {
+  const h = { kind: 'lane', x: e.x, y, dir: e.dir, len, life, t: 0, follow: null, from: e, ...o }
+  w.hazards.push(h)
+  return h
 }
 function shot(w, e, vx, vy, d, kind) {
   w.shots.push({
@@ -147,7 +186,7 @@ export function bountyStep(w, e, dt) {
     dy = Math.abs(p.y - e.y)
   if (e.sigCd > 0 || !w.onScreen(e.x, 20) || p.st === 'dead' || p.st === 'out') return false
   // a lieutenant has one move; a mid-boss goes round its three, skipping one it cannot start here
-  const sigs = e.bounty.sigs || [e.bounty.sig]
+  const sigs = e.sigs || e.bounty.sigs || [e.bounty.sig]
   let id = null
   for (let k = 0; k < sigs.length && !id; k++) {
     const c = sigs[((e.sigI || 0) + k) % sigs.length]
@@ -164,7 +203,7 @@ export function bountyStep(w, e, dt) {
   e.dir = Math.sign(p.x - e.x) || e.dir
   e.sig = { id, step: 0, t: 0, n: 0, hit: false, y: p.y }
   // too close to run at you: it hops back first
-  if ((id === 'rush' || id === 'dash') && dx < 80) e.sig.step = -1
+  if (((id === 'rush' || id === 'dash') && dx < 80) || (id === 'wall' && dx < 100)) e.sig.step = -1
   return sigStep(w, e, p, dt)
 }
 
@@ -373,6 +412,187 @@ function sigStep(w, e, p, dt) {
       }
       break
     }
+    // OKSAJANG, CHAIN LASH: the chain cracks down his lane, then down the lanes either side of it.
+    // Step out, then step back in (or jump it, or DODGE through).
+    case 'lash': {
+      const side = s.step >= 2
+      // each beat's lanes are lit for 0.6 s at the least, however fast the stage runs its tells
+      const wind = Math.max(0.6, (side ? 0.65 : 0.75) * tell)
+      if (s.step % 2 === 0) {
+        e.frame = F[2]
+        if (!s.warned) {
+          s.warned = true
+          if (!side) e.dir = Math.sign(p.x - e.x) || e.dir
+          warn(w, e, wind)
+          for (const k of side ? [-2, 2] : [0]) {
+            const y = e.y + k * LANE
+            // a lane that lies off the floor is not lit
+            if (y - LANE >= w.floor[1] || y + LANE <= w.floor[0]) continue
+            laneTell(w, e, y, LASH_LEN, wind, { safeY: side ? e.y : null, sig: s })
+          }
+        }
+        if (s.t > wind) {
+          next(s)
+          s.warned = false
+          w.sfx('bigswing')
+          w.shake = Math.max(w.shake, 3)
+          // the chain itself: a hard steel line down every lane it lashes
+          for (const k of side ? [-2, 2] : [0])
+            w.addFx({
+              type: 'cut',
+              x: e.x + e.dir * 14,
+              x1: e.x + e.dir * LASH_LEN,
+              y: e.y + k * LANE,
+              z: 22,
+              grow: 0.09,
+              life: 0.3,
+              color: '#c8ccdc',
+            })
+        }
+      } else {
+        e.frame = F[3]
+        // one crack, on the frame the lanes fill: a DODGE that is under way then has gone through it
+        if (s.t <= dt + 1e-9) lash(w, e, s, side ? 1 : 0, side ? 12 : 10, { down: side, kb: side ? 140 : 90 })
+        if (s.t > (side ? 0.5 : 0.22)) {
+          if (side) done(w, e)
+          else next(s)
+        }
+      }
+      break
+    }
+    // BAENGNANG, MOON LEAP: up out of sight. A ring follows the slugger, stops, and it comes down
+    // on it; three landings, each ring smaller. Walk out once the ring stops, or DODGE the landing.
+    case 'leap': {
+      if (s.step === 0) {
+        e.frame = F[2]
+        if (s.t <= dt + 1e-9) {
+          warn(w, e, 0.35 * tell)
+          w.sfx('roar')
+        }
+        if (s.t > 0.35 * tell) {
+          next(s)
+          w.sfx('dodge')
+        }
+      } else if (s.step === 1) {
+        // off the floor and gone
+        e.frame = F[1]
+        e.z += 760 * dt
+        if (s.t > 0.26) {
+          e.hidden = true
+          e.z = 0
+          next(s)
+        }
+      } else if (s.step === 2) {
+        if (!s.mark) {
+          const t = LEAP_LOCK + Math.max(0.15, (s.n ? 0.25 : 0.4) * tell)
+          s.mark = {
+            kind: 'slam',
+            x: p.x,
+            y: p.y,
+            r: LEAP_R[s.n],
+            warn: t,
+            dmg: dmg(e, LEAP_DMG[s.n]),
+            life: t + 0.5,
+            t: 0,
+            from: e,
+            leap: true,
+          }
+          w.hazards.push(s.mark)
+        }
+        const m = s.mark
+        if (!m.fired && !m.gone && m.t < m.warn - LEAP_LOCK) {
+          const [lo, hi] = bigBounds(w, e)
+          m.x = clamp(p.x, lo, hi)
+          m.y = clamp(p.y, w.floor[0], w.floor[1])
+        }
+        if (m.fired || m.gone) {
+          e.hidden = false
+          e.x = m.x
+          e.y = m.y
+          e.z = 0
+          e.dir = Math.sign(p.x - e.x) || e.dir
+          s.mark = null
+          s.n++
+          next(s)
+        }
+      } else {
+        // down: a beat on the floor, longest after the last
+        e.frame = F[3]
+        if (s.t > (s.n < 3 ? 0.28 : 0.55)) {
+          if (s.n < 3) {
+            s.step = 1
+            s.t = 0
+            w.sfx('dodge')
+          } else done(w, e)
+        }
+      }
+      break
+    }
+    // GEUMGANG, SHIELD WALL: the shield goes down and he walks the floor behind it. It covers every
+    // lane but one at the edge (the lit lanes say which); a jump clears it, and his back is open.
+    case 'wall': {
+      const wind = Math.max(0.7, 0.9 * tell)
+      if (s.step < 0) {
+        // too close to walk at her: a hop back first, as before a rush
+        e.frame = F[1]
+        e.vx = -e.dir * 230
+        if (s.t > 0.3) {
+          e.vx = 0
+          s.step = 0
+          s.t = 0
+        }
+      } else if (s.step === 0) {
+        e.frame = F[2]
+        if (!s.warned) {
+          s.warned = true
+          e.dir = Math.sign(p.x - e.x) || e.dir
+          const [f0, f1] = w.floor
+          s.top = w.rng.chance(0.5)
+          // whole lanes, so the lit bands sit edge to edge; what is left over is the open lane
+          const n = Math.max(1, Math.round((f1 - f0 - WALL_GAP) / (LANE * 2)))
+          const band = Math.min(n * LANE * 2, f1 - f0 - 12)
+          s.lo = s.top ? f1 + 1 - band : f0 - 1
+          s.hi = s.top ? f1 + 1 : f0 - 1 + band
+          const [lo, hi] = bigBounds(w, e)
+          s.len = clamp(e.dir > 0 ? hi - e.x : e.x - lo, 0, 300)
+          s.x0 = e.x
+          warn(w, e, wind)
+          const safeY = s.top ? (f0 + s.lo) / 2 : (s.hi + f1) / 2
+          s.lanes = []
+          for (let y = s.lo + LANE; y < s.hi; y += LANE * 2)
+            s.lanes.push(laneTell(w, e, y, s.len, wind + s.len / WALL_V + 0.1, { at: wind, safeY, sig: s }))
+        }
+        if (s.t > wind) {
+          next(s)
+          s.rush = true
+          w.sfx('heavy')
+        }
+      } else {
+        e.frame = Math.floor(s.t * 8) % 2 ? F[3] : F[2]
+        e.vx = e.dir * WALL_V
+        const gone = Math.abs(e.x - s.x0)
+        // the lit lanes shrink to what is still ahead of him
+        for (const h of s.lanes) {
+          h.x = e.x
+          h.len = Math.max(0, s.len - gone)
+        }
+        if (!s.hit && p.z < 20 && p.y > s.lo && p.y < s.hi) {
+          const front = e.x + e.dir * (bodyW(e) + 6)
+          if (Math.abs(p.x - front) < 12)
+            if (w.hurt(dmg(e, 14), e, { dir: e.dir, kb: 170, down: true })) s.hit = true
+        }
+        const [lo, hi] = bigBounds(w, e)
+        const wall = (e.dir < 0 && e.x <= lo + 1) || (e.dir > 0 && e.x >= hi - 1)
+        if (gone >= s.len || wall || s.t > s.len / WALL_V + 0.2) {
+          e.vx = 0
+          for (const h of s.lanes) h.gone = true
+          done(w, e)
+          // out of breath behind the shield: a moment to hit him
+          e.cd = Math.max(e.cd, 0.9)
+        }
+      }
+      break
+    }
     default:
       done(w, e)
   }
@@ -382,6 +602,11 @@ function sigStep(w, e, p, dt) {
 // A hit on the lieutenant. True when its armour took it (no knockback, poise instead).
 export function bountyReact(w, e, info, dir, d) {
   if (e.open || e.st === 'stagger') return false
+  // SHIELD WALL has no back: a hit from behind while he walks opens him at once
+  if (e.sig?.id === 'wall' && e.sig.step === 1 && dir === e.dir) {
+    openUp(w, e)
+    return true
+  }
   if (!(e.poiseLock > w.time)) e.poise += d * (info.kind === 'fly' ? 2 : 1)
   if (e.poise >= e.poiseMax) {
     openUp(w, e)
@@ -402,8 +627,10 @@ export function openUp(w, e) {
   e.flip = 0
   e.vx = -e.dir * 60
   e.z = 0
+  e.hidden = false
   w.releaseToken(e)
-  for (const h of w.hazards) if (h.from === e && (h.kind === 'reach' || h.kind === 'lane')) h.gone = true
+  for (const h of w.hazards)
+    if (h.from === e && (h.kind === 'reach' || h.kind === 'lane' || (h.leap && !h.fired))) h.gone = true
   w.pop(e.x, e.y - e.def.h * e.scale - 8, 'OPENING!', '#ffe14d', { big: true })
   w.sfx('break')
 }
@@ -426,6 +653,8 @@ export function bountyDeath(w, e) {
 
 // a mid-boss pays twice a lieutenant: the score, a stage item, a handful of coins, rice and a card
 function midDeath(w, e) {
+  // a burn can finish BAENGNANG in the air: it falls where its ring was
+  e.hidden = false
   w.pop(e.x, e.y - e.def.h * e.scale - 12, 'MID BOSS', '#ff8a3d', { big: true })
   w.score(10000, true)
   w.shake = Math.max(w.shake, 6)

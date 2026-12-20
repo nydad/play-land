@@ -202,7 +202,8 @@ export class Select {
     }
     // name, style, stats, what is different
     g.text(ch.en, x + 8, PY + 126, { f: 'xl', c: sel ? col : C.cream })
-    g.text(ch.name + ' · ' + ch.style, x + 8 + g.measure(ch.en, 'xl') + 6, PY + 130, { f: 'm', c: C.dim })
+    // the stat bars under it already say POWER and SPEED
+    g.text(ch.name, x + 8 + g.measure(ch.en, 'xl') + 6, PY + 130, { f: 'm', c: C.dim })
     Object.entries(STATS[id]).forEach(([k, v], j) => {
       const cx = x + 8 + (j % 2) * 104,
         cy = PY + 146 + Math.floor(j / 2) * 12

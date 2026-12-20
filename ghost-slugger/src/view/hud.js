@@ -291,6 +291,69 @@ function sluggerHead(id, ch, x, y, pal) {
   ctx.restore()
 }
 
+// The night clock ticks inside a room (view only: run.clock() itself steps once a room). The map
+// showed the room before's time on the way in and shows this room's on the way out, so the HUD
+// walks from the one to the other as the waves fall, a minute short until the room is cleared. A
+// BOSS room opens on the time its WARNING card names and walks toward the next stage's hour
+// (05:46, the LAST PITCH, on the last night) without reaching it. It never runs back.
+const CLOCKS = new WeakMap() // world -> minutes shown
+const SHOWN = new WeakMap() // run -> the clock the HUD last drew, for GAME OVER
+const mins = (s) => +s.slice(0, 2) * 60 + +s.slice(3)
+const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')
+function nightClock(w, run) {
+  const here = run.clock()
+  const node = run.pos == null ? null : run.map?.nodes[run.pos]
+  if (!node || !w.room) return here
+  const boss = node.kind === 'boss'
+  let a, z
+  if (boss) {
+    a = mins(here)
+    z = run.stage >= 5 ? 5 * 60 + 46 : (run.stage + 1) * 60
+  } else {
+    // the room before's time, by the run's own formula
+    const prev = node.col > 0 ? run.map.nodes.findIndex((n) => n.col === node.col - 1) : -1
+    a = mins(
+      run.clock.call({ stage: run.stage, stageDef: run.stageDef, map: run.map, pos: prev < 0 ? null : prev })
+    )
+    z = mins(here)
+  }
+  if (z <= a) return here
+  // how far through the room: waves down (the boss's HP in its room), or a slow drip of time
+  const cleared = w.phase === 'clear'
+  const done = w.boss
+    ? 1 - Math.max(0, w.boss.hp) / (w.boss.max || 1)
+    : Math.max(0, w.wave) / (w.room.waves?.length || 1)
+  const k = cleared ? 1 : Math.min(0.999, Math.max(done, Math.min(0.8, w.time / 90)))
+  const now = cleared && !boss ? z : Math.min(z - 1, a + Math.floor((z - a) * k))
+  const m = Math.max(CLOCKS.get(w) ?? a, now)
+  CLOCKS.set(w, m)
+  return hhmm(m)
+}
+// the clock the HUD stopped on for this run (GAME OVER's REACHED line reads it)
+export function shownClock(run) {
+  const s = SHOWN.get(run)
+  // only for the room it was drawn in: a run that has moved on reads its own clock
+  return s && s.pos === run.pos && s.stage === run.stage ? s.clock : run.clock()
+}
+
+// A payout lands in one frame (BOUNTY 5,000, MID BOSS 10,000, the gold toad) and its pop may be a
+// word with no number: the HUD names the sum under the HITS block for a moment. View only: it
+// reads the score's own jump.
+const GAINS = new WeakMap() // world -> { score, n, t }
+const GAIN_MIN = 4000
+const GAIN_LIFE = 1.6
+function payout(w, run) {
+  let s = GAINS.get(w)
+  if (!s) GAINS.set(w, (s = { score: run.score, n: 0, t: -9 }))
+  const d = run.score - s.score
+  s.score = run.score
+  if (d >= GAIN_MIN) {
+    s.n = w.time - s.t < GAIN_LIFE ? s.n + d : d
+    s.t = w.time
+  }
+  return w.time - s.t < GAIN_LIFE ? s : null
+}
+
 export function drawHud(w, run, o = {}) {
   const p = w.player
   const b = w.b
@@ -363,7 +426,9 @@ export function drawHud(w, run, o = {}) {
   g.text(pad(Math.max(o.hi || 0, run.score), 8), 300, 10, { f: 'm', c: '#c8c0e0' })
   // stage / clock
   g.text('STAGE ' + (run.stage + 1), W - 4, 2, { f: 's', c: CYAN, align: 'right' })
-  g.text(run.clock(), W - 4, 12, { f: 'l', c: CREAM, align: 'right' })
+  const clock = nightClock(w, run)
+  SHOWN.set(run, { clock, pos: run.pos, stage: run.stage })
+  g.text(clock, W - 4, 12, { f: 'l', c: CREAM, align: 'right' })
   // ---- the enemy slot ----
   const sl = slotOf(w)
   if (sl) drawSlot(w, sl)
@@ -422,6 +487,15 @@ export function drawHud(w, run, o = {}) {
         ol: INK,
       })
   }
+  // ---- a payout's sum, under the HITS block ----
+  const gain = payout(w, run)
+  if (gain)
+    g.text('+' + commas(gain.n), W - 16, 80, {
+      f: 'm',
+      c: w.time - gain.t < 0.1 ? '#ffffff' : GOLD,
+      align: 'right',
+      ol: INK,
+    })
   // ---- bonus timer ----
   if (w.room.timer && w.phase === 'fight') {
     g.text(BONUS[w.room.bonus || 'derby'].en, W / 2, 38, { f: 'm', c: CYAN, align: 'center', ol: INK })

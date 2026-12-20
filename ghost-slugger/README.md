@@ -105,7 +105,7 @@ STAGE마다 적이 아닌 위험이 하나씩 있다. 모두 먼저 예고하고
    | BOSS  | 1~5는 정산 후 HP 25% 회복과 보물 하나. 6은 LAST PITCH로 이어진다.                                       |
 
 2. **방 규칙**: HORDE(떼로 오지만 HP 0.6배), SIEGE(포장마차를 지킨다. 적 절반이 포장마차를 노린다), BLACKOUT(STAGE 3부터. 내 주위만 보인다), TIME ATTACK(제한 시간 안에 끝내면 보너스), LAST CAR(STAGE 3에만 하나. 열차 세 칸을 화면이 저절로 밀고 간다. 적은 문과 선반, 앞 칸에서 나온다). 지도에서 미리 보인다.
-3. **ELITE와 현상범**: 마지막 웨이브에 이름 있는 현상범이 하나 나온다. 1.3배 크기, 체력 2.5배(무거운 놈은 1.6배), 변종 표식 1~2개, 고유 기술(돌진, 부채, 회전, 질주, 연타, 지진, 포효). POISE를 다 채우거나 돌진을 JUST DODGE하면 OPENING. 쓰러뜨리면 5,000점과 야구 카드. STAGE 4부터는 변종 ELITE가 하나 더 따라 나온다. STAGE 2, 4, 5에는 MID BOSS가 하나씩 있다(OKSAJANG 옥사장, BAENGNANG 백랑, GEUMGANG 금강역사). 지도에서 MID가 붙은 방에 들어가면 나온다.
+3. **ELITE와 현상범**: 마지막 웨이브에 이름 있는 현상범이 하나 나온다. 1.3배 크기, 체력 2.5배(무거운 적은 1.6배), 변종 표식 1~2개, 고유 기술(돌진, 부채, 회전, 질주, 연타, 지진, 포효). POISE를 다 채우거나 돌진을 JUST DODGE하면 OPENING. 쓰러뜨리면 5,000점과 야구 카드. STAGE 4부터는 변종 ELITE가 하나 더 따라 나온다. STAGE 2, 4, 5에는 MID BOSS가 하나씩 있다(OKSAJANG 옥사장, BAENGNANG 백랑, GEUMGANG 금강역사). 지도에서 MID가 붙은 방에 들어가면 나온다.
 4. **변종**: 일반 적에도 표식이 붙는다. SWIFT 날쌘, ARMORED 질긴, BLAZE 불붙은, PHANTOM 흐릿한, LEECH 피 빠는. 색이 다른 친척도 있다. TWIN MASK(쓰러지면 둘로 갈라진다), EXPRESS(불 들어온 줄을 달려와 다른 귀신까지 쓸어 버린다), STOKER(서 있는 자리에 연탄을 던진다. 쳐서 돌려보낼 수 있다), BIG MASK(크고 느리다. 한 방에 넘어뜨린다), RED MASK(앞에서 친 건 막고 밀쳐 낸다), AXE CHAIN(바닥의 붉은 원만큼 사슬을 돌린다), RAZOR FAN(줄을 맞춰 두 번 돌진해 벤다), SHADE FOX(연기가 피면 등 뒤에서 벤다), PACK LEADER(울부짖으면 주위 귀신이 빨라진다).
 5. **부적(CHARM)**: 슬롯은 BAT, SWING, DODGE, SPECIAL 네 개다. 같은 슬롯에 새 부적을 넣으면 SWAP, 같은 부적을 또 얻으면 LV UP(최대 4, LV3에서 효과가 하나 더 붙는다). 계열 5개 × 슬롯 4개 = 20종. 서로 다른 두 계열이 맞으면 DUO 부적 10종이 열린다. 카드 아래에 그 부적으로 열리는 DUO(DUO OPEN)와 SWAP으로 잃는 DUO(DUO LOST)가 뜬다. 받을 수 있는 DUO가 있으면 부적 보상 세 번 안에 한 번은 나온다. 등급은 COMMON, RARE, EPIC이고 DUO 카드에는 DUO라고 적힌다. 가진 부적이 있으면 카드 한 장은 LV UP이다. 카드 두 장이 SWAP이면 한 장은 쌓이는 작은 부적(MINOR)으로 바뀐다. 부적이 직접 주는 피해(불, 번개, 혼불, 잔상, 회오리)는 STAGE를 따라 커진다(STAGE 6에서 ×1.84). 카드와 BUILD 화면에서 현재 스테이지의 피해량을 확인할 수 있다.
 6. **보물(TREASURE)**: 24종 패시브. BOSS 보상, 두 번에 한 번 ELITE 보상, 24H에서 얻는다. 다 가지면 보물 대신 부적이 나온다. STAGE 2 보스부터 보스 보상에는 BOSS TREASURE(코르크 배트, 작두, 짚신)가 한 장 섞인다. 규칙 하나를 바꾸고 값을 받아 간다.
@@ -142,7 +142,7 @@ STAGE마다 적이 아닌 위험이 하나씩 있다. 모두 먼저 예고하고
 
 ## 판 밖에서 남는 것
 
-- **MERIT(공덕)과 DOJO**: 판이 끝날 때마다 공덕이 쌓인다. DOJO에서 VITALITY(최대 HP), POWER(피해), SPIRIT(전투마다 기력), REROLL, POCKET MONEY(시작 엽전), INSIGHT(희귀 부적 확률), HERBAL TONIC(보스 후 회복), EXTRA LIFE(첫 CREDIT의 LIFE +1)를 영구 강화한다. LV 1은 바로 살 수 있고, LV 2는 GATE 1, LV 3은 GATE 3, EXTRA LIFE는 GATE 2가 열려야 산다. SCOUT는 강화가 아니다. 업적으로 잠긴 부적이나 보물을 하나씩 먼저 푼다. COLOR에서 슬러거의 옷 색을 살 수 있다. 모습만 바뀌고 선택 화면에서 고른다. 공덕의 점수 몫은 BEST CREDIT으로 세므로 CONTINUE가 공덕을 깎지 않는다.
+- **MERIT(공덕)과 DOJO**: 판이 끝날 때마다 MERIT이 쌓인다. DOJO에서 VITALITY(최대 HP), POWER(피해), SPIRIT(전투마다 기력), REROLL, POCKET MONEY(시작 엽전), INSIGHT(희귀 부적 확률), HERBAL TONIC(보스 후 회복), EXTRA LIFE(첫 CREDIT의 LIFE +1)를 영구 강화한다. LV 1은 바로 살 수 있고, LV 2는 GATE 1, LV 3은 GATE 3, EXTRA LIFE는 GATE 2가 열려야 산다. SCOUT는 강화가 아니다. 업적으로 잠긴 부적이나 보물을 하나씩 먼저 푼다. COLOR에서 슬러거의 옷 색을 살 수 있다. 모습만 바뀌고 선택 화면에서 고른다. 공덕의 점수 몫은 BEST CREDIT으로 세므로 CONTINUE가 공덕을 깎지 않는다.
 - **GATE 0~10**: 해 뜰 때까지 가면 다음 GATE가 열린다. 단 CONTINUE 2번까지, GATE 8부터는 CONTINUE 없이. GATE마다 규칙이 하나씩 쌓인다(적 HP, 물가, 회복량, 예고 시간, 보스 HP, ELITE, 받는 피해, 동시 공격, 탄속, LIFE).
 - **FEATS**: 20가지 업적. 12개는 부적, DUO, 보물, 이벤트를 풀어 주고, 8개는 이름 옆에 붙는 칭호를 준다. 판 도중에 따면 화면 위에 뜬다.
 - **DAILY RUN**: 한국 시각 자정에 바뀌는 날짜 시드. 그날은 다들 같은 지도로 뛴다. DOJO 강화는 꺼진다.

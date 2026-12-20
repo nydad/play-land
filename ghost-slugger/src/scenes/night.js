@@ -60,10 +60,33 @@ export function drawPanel(game, p, frame, len, typed, live = false) {
     const words = p.lines.join('\n').slice(0, typed)
     words.split('\n').forEach((line, j) => g.text(line, 12, bottom + 15 + j * 12, { f: 'm', c: C.cream }))
   }
+  // a press turns one page; the whole story goes only on the pause key, and the hint says so
   if (live)
-    g.text((game.touchMode ? 'TAP' : btn(game, 'ok')) + ' SKIP', W - 12, 4, {
-      f: 's',
-      c: C.cream,
-      align: 'right',
-    })
+    g.text(
+      game.touchMode ? 'TAP NEXT' : btn(game, 'ok') + ' NEXT   ' + btn(game, 'pause') + ' SKIP',
+      W - 12,
+      4,
+      { f: 's', c: C.cream, align: 'right' }
+    )
+}
+
+// The live PROLOGUE, one frame. s = { pf, on } lives on the scene: pf is the story's frame (the
+// panel is pf / PANEL), on counts the real frames the panel in view has been up. A press turns one
+// page: while a panel is still coming in (its fade, its caption being typed) the press finishes
+// that panel, and the next one goes on. No panel can be left before it has been up HOLD frames,
+// so a held or repeated press cannot wipe the story. skip (the pause key) ends it at once.
+// Returns false when the story is over.
+export const HOLD = 18
+export function stepNight(s, panels, press, skip) {
+  const end = PANEL * panels.length
+  if (skip || s.pf >= end) return false
+  const i = Math.floor(s.pf / PANEL),
+    t = s.pf % PANEL
+  s.on = (s.on || 0) + 1
+  const full = 10 + panels[i].lines.join('\n').length
+  if (press && t < full) s.pf = i * PANEL + full
+  else if (press && s.on >= HOLD) s.pf = (i + 1) * PANEL
+  else s.pf++
+  if (Math.floor(s.pf / PANEL) !== i) s.on = 0
+  return s.pf < end
 }

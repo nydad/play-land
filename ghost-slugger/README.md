@@ -109,7 +109,7 @@ STAGE마다 적이 아닌 위험이 하나씩 있다. 모두 먼저 예고하고
 4. **변종**: 일반 적에도 표식이 붙는다. SWIFT 날쌘, ARMORED 질긴, BLAZE 불붙은, PHANTOM 흐릿한, LEECH 피 빠는. 색이 다른 친척도 있다. TWIN MASK(쓰러지면 둘로 갈라진다), EXPRESS(불 들어온 줄을 달려와 다른 귀신까지 쓸어 버린다), STOKER(서 있는 자리에 연탄을 던진다. 쳐서 돌려보낼 수 있다).
 5. **부적(CHARM)**: 슬롯은 BAT, SWING, DODGE, SPECIAL 네 개다. 같은 슬롯에 새 부적을 넣으면 SWAP, 같은 부적을 또 얻으면 LV UP(최대 4, LV3에서 효과가 하나 더 붙는다). 계열 5개 × 슬롯 4개 = 20종. 서로 다른 두 계열이 맞으면 DUO 부적 10종이 열린다. 카드 아래에 그 부적으로 열리는 DUO(DUO OPEN)와 SWAP으로 잃는 DUO(DUO LOST)가 뜬다. 받을 수 있는 DUO가 있으면 부적 보상 세 번 안에 한 번은 나온다. 등급은 COMMON, RARE, EPIC이고 DUO 카드에는 DUO라고 적힌다. 가진 부적이 있으면 카드 한 장은 LV UP이다. 카드 두 장이 SWAP이면 한 장은 쌓이는 작은 부적(MINOR)으로 바뀐다. 부적이 직접 주는 피해(불, 번개, 혼불, 잔상, 회오리)는 STAGE를 따라 커진다(STAGE 6에서 ×1.84). 카드와 BUILD 화면에서 현재 스테이지의 피해량을 확인할 수 있다.
 6. **보물(TREASURE)**: 24종 패시브. BOSS 보상, 두 번에 한 번 ELITE 보상, 24H에서 얻는다. 다 가지면 보물 대신 부적이 나온다. STAGE 2 보스부터 보스 보상에는 BOSS TREASURE(코르크 배트, 작두, 짚신)가 한 장 섞인다. 규칙 하나를 바꾸고 값을 받아 간다.
-7. **LIFE와 CREDIT**: CREDIT 하나에 LIFE 2(HUD에는 남은 여분이 ×1로 보인다). HP가 바닥나도 LIFE가 남아 있으면 그 자리에서 다시 일어난다. LIFE를 다 잃으면 CONTINUE 화면이 뜨고, 이어 가면 같은 전투에서 새 CREDIT으로 시작한다. 점수는 0으로 돌아가고(끝자리는 쓴 CREDIT 수), HI-SCORE에는 가장 높았던 CREDIT 하나의 점수가 오른다.
+7. **LIFE와 CREDIT**: CREDIT 하나에 LIFE 2(HUD에는 남은 여분이 =1로 보인다). HP가 바닥나도 LIFE가 남아 있으면 그 자리에서 다시 일어난다. LIFE를 다 잃으면 CONTINUE 화면이 뜨고, 이어 가면 같은 전투에서 새 CREDIT으로 시작한다. 점수는 0으로 돌아가고(끝자리는 쓴 CREDIT 수), HI-SCORE에는 가장 높았던 CREDIT 하나의 점수가 오른다.
 8. **LAST PITCH**: 흑범 다음, 05:46에 공이 하나 더 온다. 점수가 걸린 마지막 스윙이다.
 
 ## 점수

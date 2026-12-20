@@ -23,6 +23,8 @@ export const CHARACTERS = {
       s.flyMul += 0.15
       s.speed -= 0.05
       s.atkSpeed -= 0.03
+      // SPIRIT at 0.8 (Taejin 0.9): at full rate a night ran about 95 SPECIALs and the slugger
+      // spent a third of it untouchable (BALANCE.md)
       s.spiritGain -= 0.2
     },
   },
@@ -49,9 +51,11 @@ export const CHARACTERS = {
       s.atkSpeed += 0.06
       s.speed += 0.08
       s.dodges += 1
+      // the third DODGE and the chain stay his; the refill now matches Danbi's (BALANCE.md)
       s.dodgeRefill = 0.5
       s.batMul -= 0.18
-      s.spiritGain -= 0.2
+      // his WISP DASH carries more of his defence than her tiger does hers: SPIRIT at 0.9
+      s.spiritGain -= 0.1
     },
   },
 }

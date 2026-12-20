@@ -141,6 +141,8 @@ export const ENEMIES = {
   // ---- bosses of stages 1, 3, 5 ----
   // STAGE-scaled charm procs shortened late fights. Keep the first five boss buffs,
   // but leave room for builds without damage procs against Heukbeom (docs/dev/SOLO-QA.md).
+  // The late bosses got their bite back through damage and shorter tells more than HP: an
+  // all-WIND build with no damage proc already took 188 s over HEUKBEOM at 6,500 (BALANCE.md).
   jangseung: {
     name: '천하대장군',
     en: 'JANGSEUNG',
@@ -166,7 +168,7 @@ export const ENEMIES = {
     boss: true,
     hp: 2730,
     dmg: 1.5,
-    tell: 0.91,
+    tell: 0.88,
     speed: 52,
     w: 14,
     h: 90,
@@ -182,8 +184,8 @@ export const ENEMIES = {
     ai: 'bulgasari',
     boss: true,
     hp: 5000,
-    dmg: 1.8,
-    tell: 0.82,
+    dmg: 1.9,
+    tell: 0.8,
     speed: 40,
     w: 20,
     h: 98,
@@ -217,8 +219,8 @@ export const ENEMIES = {
     ai: 'wolha',
     boss: true,
     hp: 3800,
-    dmg: 1.8,
-    tell: 0.84,
+    dmg: 1.85,
+    tell: 0.82,
     speed: 70,
     w: 16,
     h: 104,
@@ -233,9 +235,9 @@ export const ENEMIES = {
     title: 'MOUNTAIN KING',
     ai: 'heukbeom',
     boss: true,
-    hp: 6800,
-    dmg: 1.9,
-    tell: 0.8,
+    hp: 7300,
+    dmg: 2.15,
+    tell: 0.76,
     speed: 84,
     w: 22,
     h: 114,
@@ -298,9 +300,9 @@ export const STAGE_SCALE = [
   { hp: 1, dmg: 1.15, speed: 1, tell: 0.96 },
   { hp: 1.34, dmg: 1.5, speed: 1.03, tell: 0.9 },
   { hp: 1.8, dmg: 2.0, speed: 1.06, tell: 0.84 },
-  { hp: 2.3, dmg: 2.4, speed: 1.09, tell: 0.75 },
-  { hp: 2.7, dmg: 2.7, speed: 1.12, tell: 0.7 },
-  { hp: 3.4, dmg: 3.0, speed: 1.15, tell: 0.67 },
+  { hp: 2.3, dmg: 2.4, speed: 1.09, tell: 0.78 },
+  { hp: 2.7, dmg: 2.7, speed: 1.12, tell: 0.73 },
+  { hp: 3.4, dmg: 3.0, speed: 1.15, tell: 0.7 },
 ]
 // no single blow from a regular takes more than this share of your HP (bosses are exempt)
 export const GRUNT_CAP = 0.35

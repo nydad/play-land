@@ -10,15 +10,18 @@ import { CHARACTERS } from '../data/characters.js'
 import { PITCH, PITCH_PTS, STRIKES, beatOf, releaseOf, judge, chargeFrames } from '../sim/pitch.js'
 import * as flow from './flow.js'
 
-// the batter's feet, the bat's contact point and the palace plate's own red moon (fitted to the
-// screen 20 px down: one moon, the painted one)
+// the batter's feet, the bat's contact point and the palace plate's own red moon (the plate is drawn
+// 20 px down, which puts the painted moon's centre at 242,48). The plate cuts the painted moon's
+// top off, so the bright disc is its core, small enough that the disc and its ring, swell
+// included, stay whole below the top bar, and high enough that the bonus rising off it clears
+// SWEET SPOT: one moon, the painted one.
 const BX = 93,
   BY = 218
 const ZX = 155,
   ZY = 164
 const MX = 242,
-  MY = 22,
-  MR = 38
+  MY = 45,
+  MR = 20
 const GROUND = 228 // the dirt in front of her feet: a missed ball skips along it, under her
 const CALL = ['STRIKE ONE', 'STRIKE TWO', 'STRIKE OUT']
 const commas = (n) => n.toLocaleString('en-US')

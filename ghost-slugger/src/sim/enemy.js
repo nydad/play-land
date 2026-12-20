@@ -771,7 +771,7 @@ function brain(w, e, dt) {
   const passing = (tx - p.x) * s < 0
   const ty = waitY(w, e, p, passing)
   // changing sides: step off her line before walking past her, not through her
-  if (passing && Math.abs(e.x - p.x) < 34 && Math.abs(e.y - p.y) < 20 && Math.abs(ty - p.y) >= 20) tx = e.x
+  if (passing && Math.abs(e.x - p.x) < 26 && Math.abs(e.y - p.y) < 16 && Math.abs(ty - p.y) >= 20) tx = e.x
   seek(w, e, clamp(tx, w.left + 8, w.right - 8), ty, 0.72)
   face(e, p)
   if (w.rng.chance(dt * 0.4)) {

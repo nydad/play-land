@@ -245,8 +245,8 @@ function headOf(key) {
   return (heads[key] = top < 0 ? null : { cx: sum / cnt, top })
 }
 function headShot(e, x, y, s) {
-  const key = e.def.sprite[0]
-  const h = headOf(key)
+  const key = e.def.sprite?.[0]
+  const h = key && headOf(key)
   const f = g.frameOf(key)
   if (!h || !f) return
   const ctx = g.ctx

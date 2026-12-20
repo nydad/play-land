@@ -907,6 +907,7 @@ export class World {
   react(e, info, dir, dmg) {
     const boss = e.def.boss
     e.hop = false
+    if (e.reel) e.reel = null
     if (e.bounty && bountyReact(this, e, info, dir, dmg)) return
     if (boss) {
       // Reward a deliberate swing, projectile return or thrown body.

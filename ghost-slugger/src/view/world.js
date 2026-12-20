@@ -1,3 +1,4 @@
+import { onBeat } from '../sim/rally.js'
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
 import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
@@ -384,7 +385,7 @@ function rideKey(p) {
             : 0
   return 'haetae:' + (base + frame)
 }
-function playerKey(p) {
+export function playerKey(p) {
   if (p.ride) return rideKey(p)
   if (typeof p.frame !== 'string') return p.sheet + ':' + p.frame
   const frame = +p.frame.slice(1)
@@ -486,6 +487,20 @@ function drawPlayer(w, p) {
     flash: p.st === 'special' ? (p.wisp ? 0.15 : 0.5) : 0,
     flashColor: '#5ef0ff',
   })
+  if (a && w.belt) {
+    // One glint on the live recovery frames. The larger gold ring also
+    // marks the opportunity to bat a bounce straight off the floor.
+    const bounce = a.bound && p.bounceAt != null && w.time - p.bounceAt < 0.26
+    if (bounce || (p.buf.a < 0 && onBeat(p, af))) {
+      const dx = x + p.dir * 24,
+        dy = y - (bounce ? 16 : 41)
+      const len = bounce ? 8 : 5
+      g.rect(dx - 1, dy - len, 2, len * 2 + 1, '#ffb647')
+      g.rect(dx - len, dy - 1, len * 2 + 1, 2, '#ffb647')
+      g.rect(dx - 1, dy - 1, 3, 3, '#ffffe4')
+      if (bounce) g.ring(x, p.y, 21, 6, '#ffda57')
+    } else if (p.accent && af <= a.start + a.active) g.sprOutline(key, x, y, '#ffde55', { flip: p.dir < 0 })
+  }
   if (a?.kind === 'item') {
     const f = af
     if (a.fungo && f < a.start && p.held) {

@@ -41,7 +41,9 @@ export async function playBatControls(page) {
           const r = document.querySelector(s).getBoundingClientRect()
           return { id, x: r.x + r.width / 2, y: r.y + r.height / 2 }
         }
-        return touch ? { stick: centre('#pad .base', 1), button: centre('#pad .b-a', 2) } : {}
+        return touch
+          ? { stick: centre('#pad .base', 1), button: centre('#pad .b-a', 2), jump: centre('#pad .b-b', 3) }
+          : {}
       },
       { touch, char }
     )
@@ -76,22 +78,23 @@ export async function playBatControls(page) {
   try {
     for (const touch of [false, true]) {
       const char = touch ? 'taejin' : 'danbi'
-      const { stick, button } = await setup(touch, char)
-      const attack = async (up = false) => {
+      const { stick, button, jump } = await setup(touch, char)
+      const attack = async (up = false, x = 0) => {
         if (touch) {
-          if (up) {
+          if (up || x) {
             await touchEvent('touchStart', stick)
-            const held = { ...stick, y: stick.y - 37 }
+            const held = { ...stick, x: stick.x + x * 37, y: stick.y - (up ? 37 : 0) }
             await touchEvent('touchMove', held)
             await touchEvent('touchStart', held, button)
           } else await touchEvent('touchStart', button)
           await tick()
           await touchEvent('touchEnd')
         } else {
-          if (up) await page.keyboard.down('ArrowUp')
+          const dir = up ? 'ArrowUp' : x === 1 ? 'ArrowRight' : x === -1 ? 'ArrowLeft' : null
+          if (dir) await page.keyboard.down(dir)
           await page.keyboard.press('z')
           await tick()
-          if (up) await page.keyboard.up('ArrowUp')
+          if (dir) await page.keyboard.up(dir)
         }
         await tick()
       }
@@ -105,6 +108,25 @@ export async function playBatControls(page) {
       const finish = await inspect('slam')
       assert.equal(finish.z, 0)
       assert.equal(finish.combo, 4)
+      // A direction released in hit-stop must survive a second swing.
+      await setup(touch, char)
+      await attack()
+      await inspect('branch')
+      await attack(false, -1)
+      assert.equal((await inspect('hook')).combo, 2)
+      if (touch) {
+        await touchEvent('touchStart', jump)
+        await tick()
+        await touchEvent('touchEnd')
+      } else await page.keyboard.press('x')
+      await tick()
+      assert.equal((await inspect('vault')).combo, 3)
+      await attack()
+      await inspect('chase')
+      await attack(true)
+      assert.equal((await inspect('volley')).combo, 5)
+      await attack(false, -1)
+      assert.equal((await inspect('line')).combo, 6)
       const hold = await setup(touch, char)
       if (touch) await touchEvent('touchStart', hold.button)
       else await page.keyboard.down('z')

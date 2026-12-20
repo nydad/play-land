@@ -539,11 +539,16 @@ export function drawHud(w, run, o = {}) {
     g.text('HITS', W - 36, y + 5, { f: 'm', c: RED, ol: INK })
     g.rect(W - 86, y + 18, 70, 2, INK)
     g.rect(W - 86, y + 18, Math.round(70 * k), 2, big)
-    const mult = 1 + Math.min(w.combo, 100) / 50
-    g.text('×' + mult.toFixed(1), W - 16, y + 22, { f: 's', c: '#c8c0e0', align: 'right', ol: INK })
-    // what the chain is worth if it runs out before you are hit
-    const bank = comboBank(w.combo)
-    if (bank) g.text('+' + commas(bank * b.scoreMul), W - 86, y + 22, { f: 's', c: GOLD, ol: INK })
+    const call = w.belt && p.call && w.time - p.call.t < 0.58 ? p.call : null
+    if (call)
+      g.text(call.title, W - 16, y + 22, { f: 'm', c: call.gold ? GOLD : CYAN, align: 'right', ol: INK })
+    else {
+      const mult = 1 + Math.min(w.combo, 100) / 50
+      g.text('×' + mult.toFixed(1), W - 16, y + 22, { f: 's', c: '#c8c0e0', align: 'right', ol: INK })
+      // what the chain is worth if it runs out before you are hit
+      const bank = comboBank(w.combo)
+      if (bank) g.text('+' + commas(bank * b.scoreMul), W - 86, y + 22, { f: 's', c: GOLD, ol: INK })
+    }
   } else if (w.banked && w.time - w.banked.t < 1.2) {
     // the chain just ended: paid, or struck off
     const bk = w.banked

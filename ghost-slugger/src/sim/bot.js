@@ -370,7 +370,17 @@ export class Bot {
       const a = p.atk
       // Commit to a branch once per swing. A novice will often notice
       // the launch too late, and a good player can still dodge out.
-      if ((a.rise || a.chase) && followable(p) && this.chance(p.hitSet, 'follow', s.aim)) {
+      if (a.bound) {
+        if (p.bounceAt != null && this.chance(p.hitSet, 'rebat', s.aim)) this.press(out)
+        return
+      }
+      if ((a.rise || a.chase || a.volley) && followable(p) && this.chance(p.hitSet, 'follow', s.aim)) {
+        if (!a.rise) {
+          const bodies = w.enemies.some((e) => w.targetable(e) && e.st !== 'air' && (e.x - p.x) * p.dir > 40)
+          if (a.chase && this.chance(p.hitSet, 'volley', s.air)) out.y = -1
+          else if (bodies && this.chance(p.hitSet, 'line', s.aim)) out.x = p.dir
+          else if (this.chance(p.hitSet, 'bound', s.safe * 0.5)) out.y = 1
+        }
         this.press(out)
         return
       }
@@ -382,9 +392,14 @@ export class Bot {
         const lift = [...p.hitSet].some(
           (e) => e.def && !e.def.boss && !e.bounty && !e.dead && e.hp > 23 && e.st === 'hurt'
         )
-        if (rear && this.chance(p.hitSet, 'sweep', s.safe + 0.1)) out.y = 1
+        if (!a.hook && rear && this.chance(p.hitSet, 'gather', s.safe * 0.55)) out.x = -p.dir
+        else if (rear && this.chance(p.hitSet, 'sweep', s.safe + 0.1)) out.y = 1
+        else if (lift && !a.hook && this.chance(p.hitSet, 'cross', s.air * 0.39)) {
+          out.b = !this.prev.b
+          return
+        } else if (a.hook && this.chance(p.hitSet, 'rush', s.aim)) out.x = p.dir
         else if (lift && this.chance(p.hitSet, 'rise', s.air * 0.75)) out.y = -1
-        if (out.y) {
+        if (out.y || out.x) {
           this.press(out)
           return
         }

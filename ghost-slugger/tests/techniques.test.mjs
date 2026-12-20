@@ -311,3 +311,140 @@ test('bodies sent in the same direction by one swing cannot double-hit each othe
   d.add(83)
   d.until(() => d.w.stats.drives > 0)
 })
+
+for (const char of ['danbi', 'taejin'])
+  for (const dir of [-1, 1]) {
+    const face = { ...tap, x: dir },
+      back = { ...tap, x: -dir }
+    const who = char + ' facing ' + dir
+    const jump = { pb: true, b: true }
+    function sky(volley = false) {
+      const t = lab(char, dir)
+      const { w, p, add, step, until } = t
+      const foe = add(28)
+      step(tap)
+      until(() => w.hitstop)
+      step(up)
+      until(() => p.atk?.rise && w.hitstop)
+      step(tap)
+      until(() => p.atk?.chase && w.hitstop)
+      if (volley) {
+        step(up)
+        until(() => p.atk?.volley && w.hitstop)
+        assert.equal(w.run.tally.volleys, 1)
+        assert.ok(p.z > 24 && foe.z > 22)
+      }
+      return { ...t, foe }
+    }
+    test(who + ' reels in two sides then chooses a character-specific rush', () => {
+      const { w, p, add, step, until } = lab(char, dir)
+      const rear = add(-31),
+        front = add(31)
+      rear.y -= 17
+      step(tap)
+      until(() => w.hitstop)
+      step(back)
+      until(() => w.run.tally.hooks)
+      assert.equal(p.dir, dir)
+      assert.equal(p.hitSet.size, 2)
+      step(face)
+      until(() => w.run.tally.rushes)
+      assert.ok((front.x - p.x) * dir >= -10 && (rear.x - p.x) * dir >= -10)
+      assert.ok(front.vx * dir > 225 && rear.vx * dir > 225)
+      assert.equal(p.atk.title, char === 'danbi' ? '어깨치기' : '날아차기')
+      assert.equal(p.hitSet.size, 2)
+      until(() => p.st === 'idle')
+      assert.equal(p.z, 0)
+    })
+    test(who + ' crosses a shoulder during a jump cancel and launches back', () => {
+      const { w, p, add, step, until, load } = lab(char, dir)
+      const e = add()
+      step(tap)
+      until(() => w.hitstop)
+      step(jump)
+      until(() => p.atk?.vault && p.z >= 45)
+      const q = load()
+      until(() => q.run.tally.vaults)
+      assert.equal(q.player.dir, -dir)
+      assert.ok((q.player.x - q.enemies[0].x) * dir > 8)
+      assert.ok(q.enemies[0].vz > 280)
+      assert.ok(e.hp < 200)
+      step(tap)
+      until(() => q.run.tally.chases)
+      assert.equal(q.player.dir, -dir)
+      until(() => q.player.st === 'idle')
+      assert.equal(q.player.z, 0)
+    })
+    test(who + ' can aim a single extension through a second line', () => {
+      const { p, w, step, add, until, foe } = sky(true)
+      const extra = add(86)
+      extra.y += 15
+      step(face)
+      until(() => w.run.tally.liners)
+      assert.ok(foe.vx * dir >= 390 && foe.vy > 0)
+      assert.equal(extra.hp, 200)
+      until(() => extra.hp < 200)
+      until(() => p.st === 'idle')
+      assert.equal(p.z, 0)
+      assert.equal(w.run.tally.volleys, 1)
+    })
+    test(who + ' can bat the first bounce with a fresh attack, even across a suspend', () => {
+      const { w, p, step, until, load } = sky()
+      step(down)
+      until(() => w.run.tally.bounds)
+      step(tap)
+      until(() => p.bounceAt != null)
+      const q = load()
+      assert.equal(q.run.tally.rebats, undefined)
+      step()
+      step(tap)
+      until(() => q.run.tally.rebats)
+      assert.equal(q.player.atk.title, char === 'danbi' ? '끝내기' : '가위차기')
+      assert.ok(q.enemies[0].vx * dir > 280)
+      until(() => q.player.st === 'idle')
+      assert.equal(q.player.z, 0)
+    })
+    test(who + ' cannot mash an early rebat from the airborne hit stop', () => {
+      const { w, p, step, until } = sky(true)
+      step(down)
+      until(() => w.run.tally.bounds)
+      step(tap)
+      until(() => p.st === 'idle')
+      assert.equal(w.run.tally.rebats, undefined)
+      assert.equal(p.z, 0)
+    })
+  }
+
+test('gold timing rewards the fresh tap on recovery and not the buffered version', () => {
+  const run = (delay) => {
+    const { w, p, add, step, until } = lab()
+    add()
+    step(tap)
+    until(() => w.hitstop)
+    if (delay) until(() => p.t * 60 * w.b.atkSpeed >= p.atk.start + p.atk.active)
+    step(tap)
+    until(() => p.atk?.next === 'j3' && w.hitstop)
+    return [w.run.tally.accents || 0, w.stats.damage, p.sp]
+  }
+  const early = run(false),
+    timed = run(true)
+  assert.equal(early[0], 0)
+  assert.equal(timed[0], 1)
+  assert.ok(timed[1] > early[1] && timed[2] > early[2])
+  for (const id of ['hook', 'rushhit', 'liner', 'volley', 'bounce', 'accent']) assert.ok(SFX[id], id)
+})
+
+test('the six in-game demonstrations actually land for both sluggers', async () => {
+  const { Drill, EXAMPLES } = await import('../src/sim/drill.js')
+  for (const char of ['danbi', 'taejin']) {
+    const d = new Drill(char)
+    for (const [i, [name, seq, , tally]] of EXAMPLES.entries()) {
+      d.reset(i)
+      const w = d.w
+      for (let k = 0; k < 350 && d.index === i; k++) d.tick()
+      assert.ok(w.run.tally[tally], char + ' ' + name + ' ' + seq + ' ' + JSON.stringify(w.run.tally))
+      assert.ok(w.run.demo)
+      assert.equal(w.run.gotFeats.length, 0)
+    }
+  }
+})

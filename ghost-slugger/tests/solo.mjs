@@ -521,12 +521,17 @@ try {
   await press('ArrowRight')
   await tick(10)
   assert.deepEqual(await status(), [true, 1, frame, hp])
+  await press('ArrowDown')
+  await tick(147)
+  assert.equal(await page.evaluate(() => window.__game.scene.help.drill.index), 1)
+  assert.deepEqual(await status(), [true, 1, frame, hp])
   await press()
   await tick(10)
   assert.deepEqual(await status(), [true, 2, frame, hp])
   for (const [x, pageIndex] of [
     [38, 1],
     [890, 2],
+    [480, 3],
     [480, -1],
   ]) {
     await page.touchscreen.tap(x, 270)
@@ -539,7 +544,7 @@ try {
   assert.equal(resumed[0], false)
   assert.ok(resumed[2] > frame)
   assert.deepEqual(errors, [])
-  console.log('PASS  Pause help opens all three pages with keys and touch, then resumes the same fight')
+  console.log('PASS  Pause help opens all four pages with keys and touch, then resumes the same fight')
 
   await page.evaluate(() => {
     const { Run, scenes } = window.__gs

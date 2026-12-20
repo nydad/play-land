@@ -350,14 +350,14 @@ const GAP = {
 export const VOICES = 40
 // never dropped for want of a voice: what the slugger's own bat and body do
 const OWN = new Set(
-  'swing bigswing knuckle knock lift skyhit pile sweep surge comet doublecut hit crack heavy crit homerun sweetcrack sweetspot reflect just dodge hurt ready'.split(
+  'swing bigswing knuckle knock lift skyhit hook rushhit volley liner bounce accent pile sweep surge comet doublecut hit crack heavy crit homerun sweetcrack sweetspot reflect just dodge hurt ready'.split(
     ' '
   )
 )
 // the enemies' wind-ups and moves (the cue bus), and the knocks they make room for
 const CUE = new Set('windup slam clank shove whirl chainhit cut smoke blink foxcut howl haste'.split(' '))
 const KNOCK = new Set(
-  'knuckle knock lift skyhit pile sweep comet doublecut hit crack heavy homerun sweetcrack sweetspot'.split(
+  'knuckle knock lift skyhit hook rushhit volley liner bounce accent pile sweep comet doublecut hit crack heavy homerun sweetcrack sweetspot'.split(
     ' '
   )
 )
@@ -410,6 +410,35 @@ export const SFX = {
     c.tone(d, t, 579, 0.055, 0.32, { duty: 0.125, slide: 112 })
     c.tone(d, t, 180, 0.17, 0.55, { type: 'sine', slide: 41 })
     c.noise(d, t + 0.071, 0.082, 0.24, { filter: 'highpass', f: 3200 })
+  },
+  hook(c, t, o, d) {
+    c.noise(d, t, 0.14, 0.45, { filter: 'bandpass', f: 3200, fTo: 630, q: 1.75 })
+    c.tone(d, t + 0.016, 192, 0.1, 0.43, { type: 'tri', slide: 58 })
+  },
+  rushhit(c, t, o, d) {
+    c.noise(d, t, 0.078, 0.57, { f: 1940, fTo: 330 })
+    c.tone(d, t, 214, 0.14, 0.56, { type: 'sine', slide: 49 })
+    c.tone(d, t + 0.017, 890, 0.045, 0.26, { duty: 0.25, slide: 180 })
+  },
+  volley(c, t, o, d) {
+    c.tone(d, t, 1570, 0.085, 0.31, { type: 'tri', slide: 2070 })
+    c.tone(d, t + 0.028, 2349, 0.094, 0.14, { type: 'sine', slide: 2600 })
+    c.noise(d, t, 0.041, 0.52, { filter: 'highpass', f: 2300 })
+    c.tone(d, t, 195, 0.079, 0.41, { type: 'tri', slide: 70 })
+  },
+  liner(c, t, o, d) {
+    c.noise(d, t, 0.058, 0.58, { f: 4550, fTo: 720 })
+    c.tone(d, t, 784, 0.14, 0.38, { type: 'tri', slide: 81 })
+    c.tone(d, t + 0.012, 160, 0.16, 0.5, { type: 'sine', slide: 36 })
+    c.noise(d, t + 0.032, 0.19, 0.22, { filter: 'bandpass', f: 2500, fTo: 340, q: 2 })
+  },
+  bounce(c, t, o, d) {
+    c.tone(d, t, 148, 0.112, 0.43, { type: 'tri', slide: 544 })
+    c.tone(d, t + 0.026, 587, 0.119, 0.26, { type: 'sine', slide: 1175 })
+  },
+  accent(c, t, o, d) {
+    c.tone(d, t, 1047, 0.087, 0.23, { type: 'sine' })
+    c.tone(d, t + 0.029, 1568, 0.102, 0.17, { type: 'tri' })
   },
   sweep(c, t, o, d) {
     c.noise(d, t, 0.165, 0.56, { filter: 'bandpass', f: 2510, fTo: 230, q: 1.4 })

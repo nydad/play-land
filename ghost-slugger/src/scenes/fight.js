@@ -148,7 +148,7 @@ export class Fight {
         {
           label: 'HOW TO PLAY',
           action: () => {
-            this.help = new HowTo({ next: () => (this.help = null) })
+            this.help = new HowTo({ char: this.run.char, next: () => (this.help = null) })
           },
         },
         { label: 'OPTIONS', action: () => flow.options(game, this) },
@@ -383,7 +383,7 @@ function fightTip(game, w) {
   if (w.player.st === 'clinch' && w.player.t < 0.34)
     return { text: btn(game, 'b') + '  점프 탈출!', col: C.cyan, fill: 1 - w.player.t / 0.34 }
   const basic = w.run.rookie && !w.run.gate
-  const moves = w.belt && !w.run.stage && !w.boss && w.run.batTips
+  const moves = w.belt && !w.run.stage && !w.boss && (w.run.batTips || w.run.rallyTips)
   if (w.phase !== 'fight' || (!basic && !moves) || w.player.dying || gimPlate(w)) return
   const p = w.player,
     a = btn(game, 'a'),
@@ -398,6 +398,21 @@ function fightTip(game, w) {
   if (moves) {
     const elapsed = w.time - w.belt.started
     if (elapsed > 1.25 && elapsed < 5.65 && p.st !== 'charge') {
+      const n = w.belt.index
+      if (w.run.rallyTips) {
+        if (n === 1 && !w.run.batTips && !w.run.tally.hooks)
+          return { text: '적중 뒤  뒤 + ' + a + '  적 모으기', col: C.cyan }
+        if (n === 2 && !w.run.batTips && !w.run.tally.vaults)
+          return { text: '적중 뒤  ' + btn(game, 'b') + '  넘어차기', col: C.gold }
+        if (n === 5 && !w.run.tally.hooks) return { text: '적중 뒤  뒤 + ' + a + '  적 모으기', col: C.cyan }
+        if (n === 6 && !w.run.tally.vaults)
+          return { text: '적중 뒤  ' + btn(game, 'b') + '  넘어차기', col: C.gold }
+        if (n === 9 && !w.run.tally.volleys)
+          return { text: '공중 추격 뒤  ↑ + ' + a + '  한 번 더', col: C.cyan }
+        if (n === 10 && !w.run.tally.rebats)
+          return { text: '공중 추격 뒤  ↓ + ' + a + '  튕기면 ' + a, col: C.gold }
+      }
+      if (!w.run.batTips) return
       if (w.belt.index === 1 && !w.run.tally.launches)
         return { text: a + ' 적중 뒤  ↑ + ' + a + '  띄우기', col: C.cyan }
       if (w.belt.index === 2 && !w.run.tally.spikes)

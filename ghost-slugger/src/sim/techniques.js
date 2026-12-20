@@ -1,10 +1,12 @@
 // The stick only branches a connected string. A miss keeps the ordinary
 // swings, and the initial press is always a jab (even while lining up).
+import { RALLIES, prepareVault } from './rally.js'
 import { clamp } from '../core/util.js'
 
 export function streetMoves(base) {
   return {
     ...base,
+    ...RALLIES,
     j1: {
       ...base.j1,
       branch: true,
@@ -174,11 +176,17 @@ function canCarry(p, e) {
 
 export function branch(p, next) {
   if (!p.atk?.branch || p.ride || ![...p.hitSet].some((e) => e.def)) return next
-  return p.aimY < 0 ? 'lift' : p.aimY > 0 ? 'sweep' : next
+  if (p.aimY) return p.aimY < 0 ? 'lift' : 'sweep'
+  if (p.aimX === -p.dir && !p.atk.hook) return 'hook'
+  if (p.aimX === p.dir && p.atk.next !== 'j2') return p.armor ? 'shoulder' : 'flying'
+  return next
 }
 
 export function takeOff(w, p, a) {
   p.links = null
+  p.bounceAt = null
+  p.arc = null
+  if (a.vault) prepareVault(w, p)
   if (!a.airLink) return
   p.links = new Set([...p.hitSet].filter((e) => canCarry(p, e)))
   const [foe] = p.links
@@ -194,6 +202,9 @@ export function attackHeight(p, a, f) {
   if (a.chase) {
     const u = Math.min(1, f / (a.start + a.active + a.rec))
     p.z = a.hop * 4 * u * (1 - u)
+  } else if (a.volley || (a.line && a.airLink)) {
+    const u = clamp(f / (a.start + a.active + a.rec), 0, 1)
+    p.z = (1 - u) * p.linkZ + 4 * u * (1 - u) * (a.volley ? 29 : 14)
   } else if (a.spike) {
     const u = clamp((f - a.start + 1) / a.active, 0, 1)
     p.z = p.linkZ * (1 - u * u)

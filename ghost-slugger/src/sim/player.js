@@ -1,5 +1,6 @@
 // The slugger. Frame counts are at 60 fps; attack speed scales them.
 import { streetMoves, followable, takeOff, branch, attackHeight, batKO, spikeFloor } from './techniques.js'
+import { contact, resolveAir, vaultStep, onBeat, rallyContact } from './rally.js'
 import { focusBat, releaseDrive, launchDrive } from './drive.js'
 import { batReturn } from './backstop.js'
 import { batDevice } from './devices.js'
@@ -311,7 +312,11 @@ export function makePlayer(w) {
     p.inp = inp
     // Keep the intended direction through a hit stop, including a brief
     // touch on the stick which may have ended by the first cancel frame.
-    if (inp.pa) p.aimY = inp.y
+    if (inp.pa) {
+      p.aimY = inp.y
+      p.aimX = inp.x
+      p.timed = w.belt && p.buf.a < 0 && onBeat(p, p.t * 60 * w.b.atkSpeed) ? p.swingFrame : null
+    }
     for (const k of ['a', 'b', 'c', 'd']) if (inp['p' + k]) p.buf[k] = w.time
   }
   p.launch = (dir, kb, vz) => {
@@ -454,6 +459,7 @@ export function updatePlayer(w, p, dt) {
         p.vx = p.dir * Math.max(p.vx * p.dir, (f < a.start ? 58 : close ? 16 : 35) * footing)
       }
       attackHeight(p, a, f)
+      if (a.vault) vaultStep(w, p, f)
       if (a.knee && f < a.start + a.active && Math.floor(p.t * 60) % 3 === 0)
         w.addFx({
           type: 'after',
@@ -481,8 +487,9 @@ export function updatePlayer(w, p, dt) {
         p.whooshed = true
         w.sfx(a.fin || a.kind === 'charge' ? 'bigswing' : 'swing')
       }
-      if (f < a.start) p.frame = a.rise && f >= a.start - 2 ? 'K1' : a.pose[0]
-      else if (f < a.start + a.active) {
+      if (f < a.start) {
+        if (!a.vault || f < 3) p.frame = a.rise && !a.vault && f >= a.start - 2 ? 'K1' : a.pose[0]
+      } else if (f < a.start + a.active) {
         p.frame = a.sweep && f < a.start + 3 ? 'K9' : a.pose[1]
         if (!p.swung) {
           p.swung = true
@@ -517,7 +524,7 @@ export function updatePlayer(w, p, dt) {
       } else p.frame = a.pose[3] != null && f > a.start + a.active + a.rec * 0.45 ? a.pose[3] : a.pose[2]
       if (a.spike && f >= a.start + a.active - 1 && !p.slammed) {
         slamFloor(w, p, a)
-        spikeFloor(w, p)
+        if (!a.bound) spikeFloor(w, p)
       }
       // TAEJIN can DODGE out of a swing the moment it lands
       const canCancel = f >= a.start + a.active || (p.dodgeChain && f >= a.start && p.hitSet.size > 0)
@@ -532,16 +539,35 @@ export function updatePlayer(w, p, dt) {
           startSpecial(w, p)
           break
         }
+        if (w.belt && a.branch && contact(p) && wants(w, p, 'b', 0.24)) {
+          // JUMP on contact commits to the far shoulder of the target.
+          // A standing jump or a whiff cannot produce a teleport.
+          p.buf.a = -9
+          p.timed = null
+          startAttack(w, p, 'vault')
+          break
+        }
+        if (
+          a.bound &&
+          p.bounceAt != null &&
+          p.buf.a >= p.bounceAt &&
+          w.time - p.bounceAt < 0.26 &&
+          followable(p) &&
+          wants(w, p, 'a', 0.25)
+        ) {
+          startAttack(w, p, p.armor ? 'fungoDrive' : 'scissor')
+          break
+        }
         // A launcher needs a real airborne target. Holding attack is
         // still a charge, never an automatic pursuit.
         if (
-          (a.rise || a.chase) &&
+          (a.rise || a.chase || a.volley) &&
           f >= a.start + 3 &&
-          (!a.chase || f < end - 3) &&
+          (!(a.chase || a.volley) || f < end - 3) &&
           followable(p) &&
           wants(w, p, 'a', 0.3)
         ) {
-          startAttack(w, p, a.rise ? 'chase' : 'spike')
+          startAttack(w, p, resolveAir(p, a))
           break
         }
         const nx = a.next && mv(p, a.next)
@@ -992,10 +1018,11 @@ function aimTarget(w, p, a, dir) {
 function startAttack(w, p, id) {
   const a = (w.belt && !p.ride ? STREET_MOVES : ATTACKS)[id]
   const inp = p.inp
+  const accent = p.st === 'atk' && p.timed != null && p.timed === p.swingFrame
   if (w.belt) takeOff(w, p, a)
   // A chase keeps facing the launched bodies, even if the player is
   // already steering for the landing.
-  if (!a.airLink && inp.x) p.dir = inp.x
+  if (!a.airLink && !a.lock && inp.x) p.dir = inp.x
   else if (id === 'j1' || id === 'c1' || id === 'c2' || a.drive) {
     // Respect the stance when a hittable enemy is in front. An overlapping enemy at the
     // back of the shoulder must not steal a swing aimed down a crowded lane.
@@ -1008,7 +1035,11 @@ function startAttack(w, p, id) {
   p.st = 'atk'
   p.t = 0
   p.atk = a
-  if (w.belt) p.swingFrame = w.frames
+  if (w.belt) {
+    p.accent = !!(accent && !p.ride)
+    p.timed = null
+    p.swingFrame = w.frames
+  }
   // VOLT BAT at EPIC/LV3: the finisher lands three times, and only the last one sends them flying
   if (a.fin && a.kind === 'bat' && w.b.mods.has('thunder_bat'))
     p.atk = {
@@ -1178,7 +1209,7 @@ function strike(w, p, a) {
       crit: sweet,
       contactX: clamp(e.x, x0, x1),
       contactZ: clamp(p.z + (a.sweep ? 12 : (a.smear?.z ?? 34)), e.z || 0, (e.z || 0) + e.def.h),
-      dmg: a.dmg * (sweet ? 1.3 : 1),
+      dmg: a.dmg * (sweet ? 1.3 : p.accent ? 1.16 : 1),
       kind: a.kind,
       dir: a.sweep ? Math.sign(e.x - p.x) || p.dir : p.dir,
       spike: a.spike,
@@ -1191,12 +1222,13 @@ function strike(w, p, a) {
       homer: a.homer,
       // DIAMOND BAT at EPIC/LV3: every swing goes through a shield
       breaks: a.breaks || (a.kind === 'bat' && w.b.mods.has('iron_bat')),
-      spark: a.volt ? '#ffe14d' : a.smearColor,
+      spark: a.volt || p.accent ? '#ffe14d' : a.smearColor,
       atk: a,
       swingFrame: p.swingFrame,
     })
     // A rejected frame (walk-in, get-up, invulnerability) cannot spend the swing.
     if (landed) {
+      if (w.belt) rallyContact(w, p, e, a)
       if (w.belt && !p.hitSet.size) {
         if (a.sweep) w.run.count('sweeps')
         if (a.rise && e.st === 'air') w.run.count('launches')

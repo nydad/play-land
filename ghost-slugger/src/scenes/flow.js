@@ -33,6 +33,8 @@ export function newRun(game, o = {}) {
   // four new move cues on their first street, without replaying the intro.
   run.batTips = !o.daily && !s.seenBatTips
   if (run.batTips) s.seenBatTips = true
+  run.rallyTips = !o.daily && !s.seenRallies
+  if (run.rallyTips) s.seenRallies = true
   s.runs++
   game.persist()
   stageIntro(game, run)

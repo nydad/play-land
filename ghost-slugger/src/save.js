@@ -41,6 +41,7 @@ export function defaults() {
     scout: [], // charm and treasure ids DOJO SCOUT opened before their feat (data/feats.js)
     color: {}, // the colour each slugger last wore: char -> swap id, none for the colour as drawn
     seenHelp: false,
+    seenRallies: false,
     seenBatTips: false,
     lastName: 'AAA',
     settings: { music: 7, sfx: 8, crt: true, shake: true, numbers: true },

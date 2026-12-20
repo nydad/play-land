@@ -1,4 +1,5 @@
 // Regular enemies: shared states plus one small brain per type.
+import { groundBounce } from './rally.js'
 import { clamp, approach, VW, bodyW, bodyH } from '../core/util.js'
 import { ENEMIES, STAGE_SCALE, AFFIXES } from '../data/enemies.js'
 import { fieldCatch, fieldStep, returnHit } from './backstop.js'
@@ -277,6 +278,12 @@ export function updateEnemy(w, e, dt) {
     case 'hurt':
       e.vx = approach(e.vx, 0, 350 * dt)
       e.vy = 0
+      if (e.reel) {
+        const k = Math.min(1 / dt, 1 / Math.max(0.01, 0.17 - e.t))
+        e.vx = (e.reel.x - e.x) * k
+        e.vy = (e.reel.y - e.y) * k
+        if (e.t >= 0.16) e.reel = null
+      }
       e.frame = e.def.hit[1]
       if (e.t >= e.stun) {
         e.st = 'move'
@@ -468,6 +475,7 @@ function airStep(w, e, dt) {
       e.landT = 0.05
       return
     }
+    if (groundBounce(w, e)) return
     const hard = e.vz < -230
     if (hard || (e.fly && !e.fly.floor)) {
       // first touchdown of a batted body: it bounces once and comes back up for more

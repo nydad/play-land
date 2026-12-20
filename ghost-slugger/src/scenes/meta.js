@@ -1,4 +1,6 @@
 // Dojo upgrades, records, options and the how-to page.
+import { Drill, EXAMPLES } from '../sim/drill.js'
+import { showDrill } from '../view/drill.js'
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas } from '../core/util.js'
 import { Menu, panel, para, hints, btn, title, HI_TITLE, RANKS, hiStage, hiChar, C } from '../view/ui.js'
@@ -416,12 +418,13 @@ function drawControls(game) {
 // Three pages: the moves everyone has, then the floor and the bounty, then what each slugger does
 // differently. The last two shared one page and read as a wall of text. LEFT/RIGHT turns the page;
 // OK on the last page leaves.
-const HELP_PAGES = 3
+const HELP_PAGES = 4
 export class HowTo {
   constructor(o = {}) {
     this.next = o.next
     this.t = 0
     this.page = 0
+    this.char = o.char || 'danbi'
   }
   enter(game) {
     game.music('calm')
@@ -437,6 +440,21 @@ export class HowTo {
     }
     const last = this.page === HELP_PAGES - 1
     if (inp.pressed.right && !last) return turn(1)
+    if (this.page === 1) {
+      const d = (this.drill ??= new Drill(this.char))
+      const i = inp.pointer
+      if (inp.pressed.up || inp.pressed.down) {
+        d.reset((d.index + (inp.pressed.up ? -1 : 1) + EXAMPLES.length) % EXAMPLES.length)
+        game.sfx('move')
+        return
+      }
+      if (i && i.x >= 56 && i.x < 234 && i.y >= 43 && i.y < 43 + EXAMPLES.length * 30) {
+        d.reset(Math.floor((i.y - 43) / 30))
+        game.sfx('move')
+        return
+      }
+      d.tick()
+    }
     const prev = inp.pressed.left || (inp.pointer && inp.pointer.x < 56)
     if (prev && this.page > 0) return turn(-1)
     const next = inp.pressed.ok || inp.pressed.a || inp.pointer
@@ -459,7 +477,8 @@ export class HowTo {
     // TAEJIN stays a '?' here until SELECT shows him
     const jin = !!game.save.unlocked.taejin
     if (this.page === 0) this.basics(b, jin)
-    else if (this.page === 1) this.floor(b, game.touchMode)
+    else if (this.page === 1) showDrill((this.drill ??= new Drill(this.char)), b, game.touchMode)
+    else if (this.page === 2) this.floor(b, game.touchMode)
     else this.sluggers(b, jin)
     // BACK leaves from any page
     hints(game, [

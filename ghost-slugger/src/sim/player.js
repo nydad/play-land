@@ -8,6 +8,8 @@ import * as procs from './procs.js'
 import { FUNGO, HEAVE, TOSS, tryItem, release, batItems, dropHeld } from './items.js'
 
 // pose: [startup, active, recovery] frame indices on the character sheet
+export const sweetAtRelease = (p, b, lead = 0) => p.chargeLvl === 2 && p.sweetT + lead < 0.16 * b.sweetWin
+
 export const ATTACKS = {
   j1: {
     pose: [4, 6, 5], // wind-up, bat on the target line, pull back into j2's wind-up
@@ -483,7 +485,7 @@ export function updatePlayer(w, p, dt) {
           startDodge(w, p)
           break
         }
-        if (wants(w, p, 'd', 0.12)) {
+        if (w.phase === 'fight' && wants(w, p, 'd', 0.12)) {
           p.z = 0
           startSpecial(w, p)
           break
@@ -551,7 +553,7 @@ export function updatePlayer(w, p, dt) {
           p.lastAtk = null
           break
         }
-        const sweet = lvl === 2 && p.sweetT < 0.16 * b.sweetWin
+        const sweet = sweetAtRelease(p, b)
         startAttack(w, p, lvl === 2 ? 'c2' : 'c1')
         p.sweet = sweet
         procs.onCharge(w, lvl)
@@ -837,7 +839,7 @@ export function updatePlayer(w, p, dt) {
 
 // Shared button handling for idle/walk.
 function act(w, p) {
-  if (wants(w, p, 'd')) return startSpecial(w, p)
+  if (w.phase === 'fight' && wants(w, p, 'd')) return startSpecial(w, p)
   if (p.running && wants(w, p, 'a')) {
     startAttack(w, p, mv(p, 'slide'))
     w.sfx('dodge')
@@ -1190,7 +1192,7 @@ function updateGrab(w, p, dt) {
   if (g.act > 0) return
   if (wants(w, p, 'c')) return releaseGrab(w, p, true)
   // SPECIAL in a grab with a bar of SPIRIT: the slugger's own super throw, and it costs no HP
-  if (wants(w, p, 'd')) {
+  if (w.phase === 'fight' && wants(w, p, 'd')) {
     if (g.boss) return startBossSlam(w, p)
     if (p.sp >= 100) return superThrow(w, p)
     w.sfx('deny')

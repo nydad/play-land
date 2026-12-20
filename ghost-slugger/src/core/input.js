@@ -47,6 +47,10 @@ const PAD = {
   15: ['right'],
 }
 
+// A held attack already produces a single edge. A drumroll across CLEAR
+// produces many. Keep counting through scene wipes, without gating combat.
+const CHOICE_REST = 12
+
 export class Input {
   constructor() {
     this.held = {}
@@ -57,6 +61,8 @@ export class Input {
     this.touch = {} // button -> bool from touch overlay
     this.stick = { x: 0, y: 0 } // touch stick
     this.padHeld = {}
+    this.choiceRest = CHOICE_REST
+    this.choiceReady = true
     this.any = false
     this.lastDevice = 'key'
     this.typed = [] // raw key codes this frame (for initials entry)
@@ -124,6 +130,9 @@ export class Input {
       this.held[b] = now[b] || !!tapped[b]
       if (this.pressed[b] && b !== 'pause') this.any = true
     }
+    this.choiceReady = this.choiceRest >= CHOICE_REST
+    if (this.held.a || this.held.ok || this.held.c || this.held.d) this.choiceRest = 0
+    else if (!this.choiceReady) this.choiceRest++
     if (this.typed.length) this.any = true
     if (this.clicked) {
       this.pointer = this.clicked

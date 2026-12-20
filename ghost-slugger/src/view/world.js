@@ -1,12 +1,13 @@
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
 import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
-import { markDepth, pillarLive, tracking } from '../sim/marks.js'
+import { sweetAtRelease } from '../sim/player.js'
+import { guardUp, markDepth, pillarLive, tracking, SHOT_DEPTH } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
 import { coin } from './coin.js'
 import { toad, card } from './treasure.js'
-import { hudBoxes } from './hud.js'
+import { hudBoxes, showMod } from './hud.js'
 
 const INK = '#05040e'
 const r = Math.random
@@ -345,6 +346,13 @@ function seeThrough(w, p, list) {
     if (k.gim && k.y > p.y + 0.1 && Math.abs(k.x - p.x) < 14 && k.y - p.y < 40 && k.kind === 'cabinet')
       hid = area
   if (hid < area * 0.3) return
+  // Restore enough of the real pose to read which way the bat is facing.
+  // Keep the foreground enemy visible through the player.
+  if (hid >= area * 0.52)
+    g.sprHue(key, meX(w, p), p.y - p.z, paletteOf(w.run.char, w.run.color), {
+      flip: p.dir < 0,
+      alpha: 0.6,
+    })
   g.sprOutline(key, meX(w, p), p.y - p.z, OUTLINE[w.run.char] || OUTLINE.danbi, { flip: p.dir < 0 })
 }
 function drawPlayer(w, p) {
@@ -362,7 +370,7 @@ function drawPlayer(w, p) {
     Math.floor(w.time * 20) % 2 === 0
   if (p.st === 'charge') {
     const lvl = p.chargeLvl
-    const sweet = lvl === 2 && p.sweetT < 0.16 * w.b.sweetWin
+    const sweet = sweetAtRelease(p, w.b, 1 / 60)
     const c = sweet ? '#ffffff' : lvl === 2 ? '#ffcf3f' : lvl === 1 ? '#fff6e0' : '#8a86a8'
     g.ring(x, p.y - 2, 16 + Math.sin(w.time * 30) * 2, 5, c)
     if (lvl >= 1) for (let i = 0; i < 3; i++) g.rect(x + (r() - 0.5) * 30, y - r() * 60, 1, 2 + lvl, c)
@@ -738,7 +746,8 @@ function wardSlip(sx, sy, hits, from = 0, to = WARD.length) {
 function guardWard(w, e, x, y, sc) {
   const d = e.dir
   const broken = e.guardBroken && w.time < e.guardT
-  if (!broken && (e.st === 'air' || e.st === 'down' || e.st === 'hurt')) return
+  // The torn paper is RED MASK's break animation. Other shields show only the active gold arc.
+  if (!guardUp(e, w.time) && !(broken && e.def.ward)) return
   const sx = g.toScreenX(x + d * (e.def.w + 9) * sc),
     sy = g.toScreenY(y - e.def.h * sc * 0.6)
   const cam = drawWorld.cam
@@ -769,7 +778,7 @@ function guardWard(w, e, x, y, sc) {
     for (let j = -16; j <= 16; j++)
       g.rect(Math.round(sx + d * (13 - (j * j) / 22)) - 1, sy + bob + j, 2, 1, j % 4 ? '#ffd24a' : '#fff6e0')
     g.alpha(1)
-    wardSlip(sx, sy + bob, e.guardHits || 0)
+    if (e.def.ward) wardSlip(sx, sy + bob, e.guardHits || 0)
   }
   g.camera(cam)
 }
@@ -860,7 +869,7 @@ function drawEnemy(w, e) {
   g.sprHue(key, x, y, hue, o)
   if (!e.dead && !(e.door > 0)) {
     if (e.def.aura) spiritFire(w, e, x, y, sc)
-    if (e.def.ward) guardWard(w, e, x, y, sc)
+    if (e.def.shield) guardWard(w, e, x, y, sc)
   }
   if (e.affix?.has('ghost')) {
     g.alpha(0.35)
@@ -980,14 +989,14 @@ function homingMarks(w, h) {
       }
 }
 function dangerLane(w, h, k) {
-  const half = 12
+  const half = h.depth ?? 12
   const x0 = h.dir > 0 ? h.x : h.x - h.len,
     x1 = h.dir > 0 ? h.x + h.len : h.x
   const blink = k > 0.75 && Math.floor(w.time * 20) % 2
-  g.alpha(0.2)
+  g.alpha(h.fire ? 0.12 : 0.2)
   g.rect(x0, h.y - half, x1 - x0, half * 2, DANGER)
   const fl = (x1 - x0) * k
-  g.alpha(0.5)
+  g.alpha(h.fire ? 0.2 : 0.5)
   g.rect(h.dir > 0 ? x0 : x1 - fl, h.y - half, fl, half * 2, DANGER)
   g.alpha(1)
   const c = blink ? HOT : EDGE
@@ -996,10 +1005,15 @@ function dangerLane(w, h, k) {
   g.rect(x0, h.y + half - 1, x1 - x0, 1, c)
   g.rect(x0, h.y + half, x1 - x0, 1, INK)
   // the way it runs, ticking along the middle
-  const step = 14
+  const step = h.fire ? 34 : 14
   const off = Math.floor(w.time * 80) % step
-  for (let x = h.dir > 0 ? x0 + off : x1 - off - 6; h.dir > 0 ? x < x1 : x > x0; x += step * h.dir)
-    g.rect(x, h.y - 1, 6, 2, HOT)
+  for (let d = off + 4; d < h.len - 1; d += step) {
+    const x = h.x + d * h.dir
+    for (let i = 0; i < 4; i++) {
+      g.rect(x - i * h.dir, h.y - i, 2, 1, HOT)
+      g.rect(x - i * h.dir, h.y + i, 2, 1, HOT)
+    }
+  }
 }
 // A patch of fire on the floor: tongues that taper in steps (dark edge, the colour, a pale core),
 // each on its own slow flicker and sway, over a glow, with a spark now and then rising off a tip.
@@ -1075,6 +1089,17 @@ function drawCrack(f) {
   }
 }
 function drawGroundHazards(w) {
+  const mv = w.boss?.mv
+  if (mv?.strike && !mv.hit && !w.boss.dead)
+    dangerLane(w, mv.strike, mv.step % 2 ? 1 : clamp(mv.t / mv.windup, 0, 1))
+  // The same four rows and direction used by both shots. The second
+  // warning starts only once the first wave is clear of the muzzle.
+  if (mv?.fire && !w.boss.dead && (mv.step === 0 || (mv.step === 1 && mv.t >= 0.35))) {
+    const { dir, rows } = mv.fire
+    const k = clamp((mv.t - (mv.step ? 0.35 : 0)) / 0.55, 0, 1)
+    for (const y of rows)
+      dangerLane(w, { x: w.boss.x - dir * 3, y, dir, depth: SHOT_DEPTH, len: VW, fire: true }, k)
+  }
   for (const h of w.hazards) {
     switch (h.kind) {
       case 'lane': {
@@ -1360,6 +1385,28 @@ function drawBolt(w, h) {
 // too: its edge at half strength and a thin column of falling dashes from the top of the view, so
 // a crowd standing on the mark never hides it. The red floor spot stays under them.
 function drawStrikeMarks(w) {
+  // The piece being chewed is usually behind the boss. Mark it above the bodies.
+  const meal = w.boss?.mv?.meal
+  if (meal && !meal.gone && !w.boss.dead && !w.boss.mv.spat) {
+    const y = meal.y - 23 + Math.round(2 * Math.sin(w.time * 14))
+    for (let i = 0; i < 5; i++) {
+      g.rect(meal.x - i - 1, y - i - 1, 2 * i + 3, 3, INK)
+      g.rect(meal.x - i, y - i, 2 * i + 1, 1, '#ffe14d')
+    }
+    g.oval(meal.x, meal.y, 13, 5, '#ffe14d')
+  }
+  // Retain the facing edge over feet, including when a corner hides most of the strip.
+  const mv = w.boss?.mv
+  if (mv?.strike && !mv.hit && !w.boss.dead) {
+    const b = mv.strike,
+      color = mv.step % 2 ? HOT : EDGE
+    const x = clamp(b.x + b.dir * b.len, w.cam.x + 3, w.cam.x + VW - 3)
+    for (const side of [-1, 1]) {
+      const y = b.y + side * b.depth
+      g.rect(x - (b.dir > 0 ? 8 : 0), y, 9, 1, color)
+      g.rect(x, y - (side > 0 ? 4 : 0), 1, 5, color)
+    }
+  }
   for (const h of w.hazards) {
     if (h.kind !== 'pillar') continue
     // The column is narrower than its footprint. Keep the actual perimeter
@@ -1474,6 +1521,12 @@ function drawShot(s) {
   const x = Math.round(s.x),
     y = Math.round(s.y - s.z)
   g.ellipse(s.x, s.y, s.r * 0.8, 2, 'rgba(5,4,14,0.4)')
+  // A high orb can pass in front of the player on a different row.
+  // Follow its actual ground position after the warning fades.
+  if (s.kind === 'orb' && s.from?.type === 'heukbeom' && s.owner === 'e') {
+    g.ellipse(x, s.y, s.r + 2, 2, '#a01036')
+    g.ellipse(x, s.y, s.r - 1, 1, '#ff675a')
+  }
   switch (s.kind) {
     case 'pitch':
       // a cage ball: a fastball drags a red streak, a batted one a white one
@@ -1834,7 +1887,7 @@ function noGo(w, paused) {
   no.push(...hudBoxes(w, w.run, paused))
   if (w.phase === 'go' && w.phaseT >= 0.4) no.push({ x0: W - 100, x1: W, y0: 86, y1: 123 })
   if (w.tipBox) no.push(w.tipBox)
-  if (w.mod && w.phase !== 'clear') no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: 58 })
+  if (showMod(w)) no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: 58 })
   if (w.room.timer && w.phase === 'fight')
     no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: w.cage ? 84 : 76 })
   if (w.combo >= 3 || (w.banked && w.time - w.banked.t < 1.2)) no.push({ x0: W - 96, x1: W, y0: 0, y1: 72 })
@@ -2095,6 +2148,16 @@ function drawBlackout(w) {
   const p = w.player
   const m = lightMask(84)
   d.drawImage(m, Math.round(g.toScreenX(p.x) - m.width / 2), Math.round(g.toScreenY(p.y - 18) - m.height / 2))
+  // Keep the circle at her feet for lane reads. A second, smaller pool follows
+  // the actual pose and the height of a jump, including the tip of a raised bat.
+  const box = meScreen(w, p)
+  if (box) {
+    const x = (box.x0 + box.x1) / 2,
+      y = (box.y0 + box.y1) / 2
+    const upper = lightMask(78)
+    for (const cy of [y, box.y0 + 28])
+      d.drawImage(upper, Math.round(x - upper.width / 2), Math.round(cy - upper.height / 2))
+  }
   // lightning and a hit flash light the whole floor for a moment
   if (w.flash > 0.3) d.fillRect(0, 0, W, H)
   const cam = drawWorld.cam

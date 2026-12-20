@@ -57,7 +57,8 @@ export function resumeRun(game) {
   // at the plate, or past it: once the swing is in, only the tally (above) and the ending are left
   if (at.s === 'pitch' || (at.s === 'reward' && at.kind === 'boss' && run.stage === 5))
     return run.lastPitch ? ending(game, run) : game.go(new LastPitch(run, at.tally))
-  if (at.s === 'reward') return game.go(new Reward(run, { kind: at.kind, school: at.school, step: at.step }))
+  if (at.s === 'reward')
+    return game.go(new Reward(run, { kind: at.kind, school: at.school, step: at.step, skip: at.skip }))
   return toMap(game, run)
 }
 export function stageIntro(game, run) {

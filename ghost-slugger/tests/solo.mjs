@@ -67,6 +67,49 @@ try {
   assert.equal(stage[3], 1)
   console.log('PASS  One boss reward and one stage change through repeated ATTACK')
 
+  // A combat combo runs over CLEAR and into the first choice. Neither the
+  // reward, a reroll, the route nor a purchase should be decided by mashing.
+  const openChoices = async (kind) =>
+    page.evaluate((kind) => {
+      const { Run, scenes } = window.__gs
+      const r = new Run({ seed: 11 })
+      r.coins = 999
+      window.show(new scenes.MapScene(r))
+      const next = kind === 'Reward' ? new scenes.Reward(r, { kind: 'fight' }) : new scenes[kind](r)
+      window.__game.go(next)
+    }, kind)
+  const mash = async (key) => {
+    for (let i = 0; i < 9; i++) {
+      await page.keyboard.down(key)
+      await tick(4)
+      await page.keyboard.up(key)
+      await tick(8)
+    }
+  }
+  const choiceState = () =>
+    page.evaluate(() => {
+      const { scene, trans } = window.__game
+      return [scene.constructor.name, !!trans, scene.run?.coins, scene.run?.rerolls, scene.run?.charms.length]
+    })
+  for (const [scene, key] of [
+    ['Reward', 'z'],
+    ['Reward', 'v'],
+    ['MapScene', 'z'],
+    ['Shop', 'z'],
+  ]) {
+    await openChoices(scene)
+    await mash(key)
+    assert.deepEqual(await choiceState(), [scene, false, 999, 1, 0], scene + ' consumed repeated ' + key)
+    await tick(8)
+    await press(key)
+    const [, moving, money, rerolls] = await choiceState()
+    if (scene === 'Shop') assert.ok(money < 999)
+    else if (key === 'v') assert.equal(rerolls, 0)
+    else assert.equal(moving, true)
+    await tick(30)
+  }
+  console.log('PASS  Combat taps across a wipe cannot pick, reroll, travel or buy until the buttons settle')
+
   await page.evaluate(() => {
     const { Run, scenes } = window.__gs
     const r = new Run({ seed: 9 })
@@ -79,8 +122,10 @@ try {
       const s = window.__game.scene
       return [s.step, s.run.rerolls, s.cards, s.run.charms]
     })
+  const originalHand = await hand()
   await press('v')
   const reroll = await hand()
+  assert.ok(reroll[2].some((c) => !originalHand[2].some((old) => old.id === c.id)))
   assert.equal(reroll[1], 0)
   await start(true)
   assert.deepEqual(await hand(), reroll)
@@ -107,12 +152,18 @@ try {
     window.show(new scenes.LastPitch(r, tally))
     window.tick(130)
   })
+  await press('Escape')
+  await tick(100)
+  assert.deepEqual(await page.evaluate(() => [window.__game.scene.paused, window.__game.scene.t]), [
+    true,
+    130,
+  ])
+  await press('Escape')
   await press() // the ball has only just left the moon
   await tick()
   assert.equal(await page.evaluate(() => window.__game.scene.why), 'EARLY')
-  await tick(90)
-  assert.equal(await page.evaluate(() => window.__game.scene.strikes), 1)
-  await start(true)
+  assert.equal(await page.evaluate(() => window.__game.scene.run.strikes), 1)
+  await start(true) // even before the umpire's call
   assert.deepEqual(await snapshot(), ['LastPitch', 5, 1, 0, 0, null])
   assert.equal(await page.evaluate(() => window.__game.scene.strikes), 1, 'a reload keeps the count')
   await tick(400) // two more go by
@@ -140,6 +191,7 @@ try {
   await tick(240)
   assert.deepEqual(await snapshot(), ['Ending', 5, 100, 0, 2, 'sweet'])
   assert.equal(await page.evaluate(() => window.__game.scene.run.score), 100000)
+  assert.equal(await page.evaluate(() => window.__game.scene.run.homers), 1)
   console.log('PASS  SWEET SPOT with a real held key: 100,000 through the score, one clear')
 
   // The on-screen pad is DOM input over the actual fight, including taps shorter than one tick.
@@ -283,6 +335,40 @@ try {
   assert.ok(resumed[2] > frame)
   assert.deepEqual(errors, [])
   console.log('PASS  Pause help opens all three pages with keys and touch, then resumes the same fight')
+
+  await page.evaluate(() => {
+    const { Run, scenes } = window.__gs
+    const r = new Run({ seed: 7 })
+    r.coins = 999
+    window.show(new scenes.Shop(r))
+    window.tick(20)
+  })
+  const shop = () =>
+    page.evaluate(() => {
+      const g = window.__game,
+        s = g.scene
+      g.draw()
+      return [s.sel, s.run.coins, s.rects, s.items.map((i) => !!i.sold), s.items.map((i) => i.cost)]
+    })
+  const click = async (x, y) => {
+    const c = await page.locator('#c').boundingBox()
+    await page.touchscreen.tap(c.x + (x * c.width) / 480, c.y + (y * c.height) / 270)
+    await tick(2)
+  }
+  const shopStart = await shop()
+  assert.equal(shopStart[0], 0)
+  assert.deepEqual(shopStart[2][0].slice(1), [32, 112, 166])
+  const x = shopStart[2][1][0] + 50
+  await click(x, 200)
+  const selected = await shop()
+  assert.equal(selected[0], 1)
+  assert.equal(selected[1], 999)
+  await click(x, 33)
+  const bought = await shop()
+  assert.equal(bought[1], 999 - shopStart[4][1])
+  assert.deepEqual(bought[3].slice(0, 3), [false, true, false])
+  assert.deepEqual(errors, [])
+  console.log('PASS  A price tap selects, and the lifted header buys only the selected card')
 } finally {
   await browser.close()
 }

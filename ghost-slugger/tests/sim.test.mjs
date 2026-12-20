@@ -1056,6 +1056,8 @@ function grabFront(w) {
 
 test("SPECIAL is the character's: DANBI's tiger runs the lane, TAEJIN's WISP DASH cuts through it", () => {
   const d = fightRoom('danbi')
+  // Keep the room live. Once GO or CLEAR starts, SPECIAL preserves the next room's meter.
+  d.queue.push({ type: 'talgwi', delay: 3 })
   d.player.sp = 100
   stepN(d, 1, () => press('d'))
   stepN(d, 20)
@@ -1703,7 +1705,7 @@ test('MID BOSS: takes the HUD slot, goes round its three moves with a floor tele
     assert.ok(m.mid && w.foe === m)
     assert.ok(bodyW(m) > ENEMIES[st.mid].w * 1.3, 'its body is as big as it is drawn')
     const boss = ENEMIES[STAGES[stage].boss]
-    assert.ok(m.max < boss.hp * 0.75, `${st.mid} ${m.max} < ${boss.hp}`)
+    assert.ok(m.max < boss.hp * 0.35, `${st.mid} ${m.max} < ${boss.hp}`)
     const ids = new Set(),
       tells = new Set()
     let lowered = false

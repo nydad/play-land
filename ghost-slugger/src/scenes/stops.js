@@ -66,7 +66,7 @@ export class Shop {
       }
     }
     if (inp.pressed.back) return this.exit(game)
-    if (inp.pressed.ok || inp.pressed.a) this.buy(game)
+    if (inp.choiceReady && (inp.pressed.ok || inp.pressed.a)) this.buy(game)
   }
   exit(game) {
     game.sfx('back')

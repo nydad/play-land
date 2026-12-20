@@ -8,8 +8,9 @@ import { blankFrame } from '../src/core/input.js'
 import { perfectDodge, reflect, flyHit } from '../src/sim/procs.js'
 import { shotHit } from '../src/sim/items.js'
 import { updateHazards, updateShots } from '../src/sim/shots.js'
-import { markDepth, pillarLive, tracking } from '../src/sim/marks.js'
-import { bodyW, daySeed } from '../src/core/util.js'
+import { rankStage } from '../src/sim/arcade.js'
+import { markDepth, pillarLive, tracking, meleeBounds, inMelee } from '../src/sim/marks.js'
+import { bodyW, daySeed, W, VW } from '../src/core/util.js'
 import { setProfile } from '../src/data/feats.js'
 
 setProfile({})
@@ -45,10 +46,7 @@ function lab(char = 'danbi', stage = 0) {
   return { run, w, p, add, step, tap, charge }
 }
 
-// Rewritten (round 4): the scripted three-talgwi pincer that popped in mid-screen on every GATE 0
-// night is gone. A new save's first room has three talgwi walk in from both edges, one at a time;
-// any other save gets the normal STAGE 1 waves.
-test('a new save opens on three walk-ins from both edges; a used save rolls a normal room', () => {
+test('a new save opens on three staggered walk-ins; a used save rolls a normal room', () => {
   for (const char of chars)
     for (const row of [0, 1])
       for (let seed = 1; seed <= 12; seed++) {
@@ -61,7 +59,10 @@ test('a new save opens on three walk-ins from both edges; a used save rolls a no
           first.map((q) => q.type),
           ['talgwi', 'talgwi', 'talgwi']
         )
-        assert.ok(first.some((q) => q.side === 'L') && first.some((q) => q.side === 'R'))
+        assert.deepEqual(
+          first.map((q) => q.slot),
+          [0, 1, 2]
+        )
         const used = new Run({ seed, char })
         assert.ok(!used.makeRoom(used.choices()[row]).opener)
       }
@@ -392,29 +393,48 @@ test('two wolves on offset lanes cannot keep retreating from a stationary player
   assert.equal(acted.size, 2)
 })
 
-// Rewritten (round 4): no enemy appears inside the view on the first FIGHT frame any more. Each
-// of the first group steps in from outside the screen, from both sides, a second or more apart.
-test('the first group walks in from outside the screen, both sides, one at a time', () => {
-  for (const char of chars)
-    for (const seed of [6, 7, 8]) {
-      const run = new Run({ seed, char })
-      run.rookie = true
-      const w = new World(run, run.makeRoom(run.choices()[0]))
-      const seen = new Map()
-      for (let i = 0; i < 360 && seen.size < 3; i++) {
-        w.step(blankFrame())
-        for (const e of w.enemies)
-          if (!seen.has(e)) {
-            seen.set(e, i)
-            assert.ok(e.x < w.cam.x || e.x > w.cam.x + 320, `${char} ${seed}: in view at ${e.x}`)
-          }
-      }
-      assert.equal(seen.size, 3)
-      const sides = [...seen.keys()].map((e) => Math.sign(e.x - w.player.x))
-      assert.ok(sides.includes(1) && sides.includes(-1))
-      const at = [...seen.values()]
-      assert.ok(at[1] - at[0] >= 60 && at[2] - at[1] >= 60, JSON.stringify(at))
+test('teaching wave enters from offscreen, fans out and waits for the go signal', () => {
+  for (const char of chars) {
+    const run = new Run({ char, seed: 8 })
+    run.rookie = true
+    const w = new World(run, run.makeRoom(run.choices()[0]))
+    w.step(blankFrame())
+    assert.equal(w.enemies.length, 3)
+    for (const e of w.enemies) assert.ok(e.x > w.cam.x + 320)
+    const times = new Map()
+    for (let i = 0; i < 80 && w.phase === 'intro'; i++) {
+      w.step(blankFrame())
+      for (const e of w.enemies) if (e.x < 320 && !times.has(e)) times.set(e, i)
     }
+    assert.equal(new Set(times.values()).size, 3)
+    assert.equal(w.stats.hurt, 0)
+    const ys = w.enemies.map((e) => e.y)
+    assert.ok(Math.max(...ys) - Math.min(...ys) > 35)
+  }
+})
+
+test('opening line drive works on both routes without forced input or a free hit', () => {
+  for (const char of chars)
+    for (const row of [0, 1])
+      for (let seed = 1; seed <= 20; seed++)
+        for (const delay of [0, 24, 54]) {
+          const run = new Run({ seed, char })
+          run.rookie = true
+          const w = new World(run, run.makeRoom(run.choices()[row]))
+          assert.ok(w.room.opener)
+          let flash
+          for (let i = 0; i < 70 && w.phase === 'intro'; i++) w.step(blankFrame())
+          for (let i = 0; i < delay + 150; i++) {
+            if (flash == null && w.player.st === 'charge' && w.player.chargeLvl === 2) flash = i
+            w.step({ ...blankFrame(), a: i >= delay && (flash == null || i < flash + 6), pa: i === delay })
+          }
+          assert.equal(w.phase, 'go')
+          assert.equal(w.stats.kills, 3)
+          assert.ok(w.stats.homer >= 1)
+          assert.equal(w.stats.hurt, 0)
+        }
+  const r = new Run({ gate: 1, seed: 7 })
+  assert.ok(!r.makeRoom(r.choices()[0]).opener)
 })
 
 test('crowds leave the striking lane to circle behind, including on both floor edges', () => {
@@ -655,4 +675,232 @@ test('Wolha tracks the feet until halfway through the warning, then the spot sta
   }
   assert.ok(h.fired)
   assert.equal(p.hp, 100)
+})
+
+test('the marked boss strike includes the foot on either edge, never the next pixel', () => {
+  for (const dir of [-1, 1]) {
+    const b = meleeBounds({ x: 155, y: 220, dir }, 64, 12, 0)
+    for (const dx of [-10, -9, 0, 72, 73, 74])
+      for (const dy of [-13, -12, 0, 12, 13])
+        assert.equal(
+          inMelee(b, { x: 155 + dir * dx, y: 220 + dy }),
+          dx >= -9 && dx <= 73 && Math.abs(dy) <= 12
+        )
+  }
+})
+
+test('club, swipe and claw plant each strike. A crossover avoids one hit and gets a fresh warning', () => {
+  for (const [n, move] of [
+    [2, 'club'],
+    [5, 'swipe'],
+    [6, 'claw'],
+  ])
+    for (const dir of [1, -1]) {
+      const { b, p, step } = bossRoom(n, move)
+      const x = b.x,
+        hp = p.hp
+      b.vx = 90 * dir
+      b.vy = 40
+      p.x = x + dir * 48
+      step()
+      const m = b.mv
+      assert.equal(m.strike.dir, dir)
+      p.x = x - dir * 48
+      for (let i = 0; i < 90 && m.step < 2; i++) step()
+      assert.equal(m.step, 2)
+      assert.equal(p.hp, hp)
+      assert.equal(b.x, x)
+      assert.equal(b.y, 220)
+      step()
+      assert.equal(m.strike.dir, -dir)
+      assert.ok(m.windup >= 0.28)
+      for (let i = 0; i < 60 && p.hp === hp; i++) step()
+      assert.ok(p.hp < hp, move)
+    }
+})
+
+test('breaking the marked piece interrupts the bite even if a second scrap remains', () => {
+  const { w, b, step } = bossRoom(5, 'eat')
+  b.hp = 3000
+  const scrap = {
+    kind: 'scrap',
+    x: b.x,
+    y: b.y,
+    landed: true,
+    t: 0,
+    drop: 0,
+    life: 30,
+    from: b,
+    r: 16,
+    ry: 8,
+  }
+  const spare = { ...scrap, x: b.x + 60 }
+  w.hazards.push(scrap, spare)
+  step()
+  assert.equal(b.mv.meal, scrap)
+  w.breakScrap(scrap)
+  step()
+  step()
+  assert.equal(b.st, 'stagger')
+  assert.equal(b.hp, 3000)
+  assert.ok(!spare.gone)
+})
+test('the third melee attacker advances only once the player has room to escape', () => {
+  for (const dir of [-1, 1]) {
+    const { w, p } = lab('taejin', 5)
+    w.cap.melee = 3
+    p.x = dir > 0 ? w.left + 3 : w.right - 3
+    assert.ok(w.takeToken({}, 'melee'))
+    assert.ok(w.takeToken({}, 'melee'))
+    const next = {}
+    assert.ok(!w.takeToken(next, 'melee'))
+    p.x = w.midX
+    assert.ok(w.takeToken(next, 'melee'))
+  }
+})
+test('a pair of wolves at the wall takes turns and brakes within reach. Walking up escapes the lunge', () => {
+  for (const dir of [1, -1])
+    for (const sidestep of [false, true]) {
+      const { w, p, add, step } = lab('taejin', 5)
+      p.x = dir > 0 ? w.left + 4 : w.right - 4
+      w.cam.x = dir > 0 ? 0 : W - VW
+      const hp = p.hp
+      const pair = [90, 130].map((x) => add(p.x + dir * x, { st: 'move', cd: 0, vx: -dir * 100 }, 'wolf'))
+      const [a, b] = pair
+      const x = a.x
+      step()
+      assert.equal(a.st, 'tell')
+      assert.equal(a.kind, 'lunge')
+      assert.equal(a.x, x)
+      assert.equal(b.st, 'move')
+      for (let i = 0; i < 60 && a.st !== 'act'; i++) step()
+      assert.equal(a.st, 'act')
+      if (sidestep) p.y -= 15
+      for (let i = 0; i < 50 && a.st !== 'rec'; i++) step()
+      assert.equal(a.st, 'rec')
+      assert.ok(Math.abs(a.x - p.x) >= 18)
+      assert.equal(b.st, 'move')
+      assert.equal(p.hp < hp, !sidestep)
+      assert.ok(Math.abs(b.y - a.y) > 10)
+    }
+})
+test('a fast boss with a lost life does not award an S even after three S rooms', () => {
+  assert.equal(rankStage(['S', 'S', 'S'], { fast: true, noHit: false, deaths: 1 }), 'A')
+  assert.equal(rankStage(['S', 'S', 'S'], { fast: true, noHit: false, deaths: 0 }), 'S')
+})
+test('GO and CLEAR cannot consume the next room’s special', () => {
+  for (const phase of ['clear', 'go', 'fight']) {
+    const { p, w, step } = lab()
+    p.sp = 100
+    w.phase = phase
+    step({ d: true, pd: true })
+    assert.equal(p.sp, phase === 'fight' ? 0 : 100)
+  }
+})
+test('a paid redraw offers a new option and cork excludes the unusable sweet spot upgrade', () => {
+  for (let seed = 1; seed <= 100; seed++)
+    for (const school of [null, 'soul', 'iron', 'fire', 'wind', 'thunder']) {
+      const run = new Run({ seed, locked: [] })
+      const prev = run.offers(school).map((c) => c.id)
+      const next = run.offers(school, 0, prev)
+      assert.equal(next.length, 3)
+      assert.ok(next.some((c) => !prev.includes(c.id)))
+      run.addRelic('cork')
+      assert.notEqual(run.boonCard([])?.id, 'timing')
+    }
+})
+
+test('a wall-side shield steps out from behind Geumgap, then can attack once the lane opens', () => {
+  for (const dir of [1, -1]) {
+    const { w, p, step, add } = lab('taejin', 4)
+    w.cam.x = dir > 0 ? 0 : W - VW
+    p.x = dir > 0 ? w.left + 3 : w.right - 3
+    const cap = spawnEnemy(w, 'guard', p.x + dir * 43, p.y, { elite: true, bounty: true })
+    Object.assign(cap, { st: 'tell', kind: 'melee', tell: 10, t: 0, dir: -dir, inv: 0 })
+    w.enemies.push(cap)
+    const shield = add(p.x + dir * 38, { st: 'move', cd: 0 }, 'guard')
+    step({}, 30)
+    assert.equal(shield.st, 'move')
+    assert.ok(!shield.token)
+    assert.ok(Math.abs(shield.y - cap.y) > 12)
+    w.enemies.splice(w.enemies.indexOf(cap), 1)
+    for (let n = 0; n < 120 && shield.st === 'move'; n++) step()
+    assert.equal(shield.st, 'tell')
+    assert.equal(shield.token, 'melee')
+  }
+})
+
+test('FINAL RAGE commits both volleys to the marked rows even when the player crosses', () => {
+  for (const dir of [-1, 1]) {
+    const { w, b, p, step } = bossRoom(6, 'fire')
+    b.phase = 3
+    b.hp = Math.round(b.max * 0.2)
+    p.x = b.x + dir * 96
+    p.inv = 20
+    step()
+    const aim = b.mv.fire
+    assert.equal(aim.dir, dir)
+    assert.equal(new Set(aim.rows).size, 4)
+    p.x = b.x - dir * 96
+    const waves = []
+    for (let t = 0; t < 110; t++) {
+      step()
+      if (w.shots.length) {
+        for (const shot of w.shots) assert.equal(Math.sign(shot.vx), dir)
+        waves.push(w.shots.map((s) => s.y))
+        w.shots.length = 0
+      }
+    }
+    assert.deepEqual(waves, [aim.rows, aim.rows])
+  }
+})
+
+test('FINAL RAGE ends random reinforcements and leaves enemies already on the floor', () => {
+  const { w, b } = bossRoom(6, 'claw')
+  b.phase = 2
+  w.trickleT = 0
+  w.trickle(1 / 60)
+  const adds = w.enemies.filter((e) => e !== b)
+  assert.equal(adds.length, 1)
+  b.phase = 3
+  w.trickle(10)
+  assert.deepEqual(
+    w.enemies.filter((e) => e !== b),
+    adds
+  )
+})
+
+test('both walls of fire spare the gap and hit a foot on a warned row', () => {
+  for (const dir of [-1, 1]) {
+    const { w, b, p, step } = bossRoom(6, 'fire')
+    b.phase = 3
+    b.hp = Math.round(b.max * 0.2)
+    p.x = b.x + dir * 84
+    step()
+    const rows = b.mv.fire.rows
+    const ys = Array.from({ length: 5 }, (_, i) => w.floor[0] + 4 + ((w.floor[1] - w.floor[0] - 8) * i) / 4)
+    const gap = ys.find((y) => !rows.includes(y))
+    const row = rows.reduce((a, b) => (Math.abs(a - gap) < Math.abs(b - gap) ? a : b))
+    const toward = Math.sign(gap - row)
+    let waves = 0
+    for (let t = 0; t < 103; t++) {
+      step()
+      if (!w.shots.length) continue
+      waves++
+      for (const shot of w.shots) shot.x = p.x
+      const hp = p.hp
+      p.y = gap
+      updateShots(w, 0, 0)
+      assert.equal(p.hp, hp)
+      p.y = row + 9 * toward
+      updateShots(w, 0, 0)
+      assert.equal(p.hp, hp)
+      p.y = row + 8 * toward
+      updateShots(w, 0, 0)
+      assert.ok(p.hp < hp)
+      w.shots.length = 0
+      Object.assign(p, { inv: 0, st: 'idle', vx: 0, vy: 0, y: gap })
+    }
+    assert.equal(waves, 2)
+  }
 })

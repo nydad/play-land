@@ -41,7 +41,11 @@ export function makeBounty(w, e) {
     e.sigs = OWN[e.type] ? [OWN[e.type], ...mid.sigs] : mid.sigs
     e.scale = e.def.scale
     // on top of the elite x1.6: about a third of the stage boss, never close to it
-    e.hp = e.max = Math.round(e.max * mid.hp)
+    // A shield and a heavy stagger bar already cost a first-night build time.
+    // Keep the first gate's lieutenant near a third of the stage boss.
+    const mult =
+      w.run.gate === 0 ? (e.type === 'oksajang' ? 2.2 : e.type === 'geumgang' ? 2.35 : mid.hp) : mid.hp
+    e.hp = e.max = Math.round(e.max * mult)
     e.poise = 0
     e.poiseMax = Math.max(120, e.max * 0.14)
     e.sigCd = 2

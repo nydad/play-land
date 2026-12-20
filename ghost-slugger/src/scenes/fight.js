@@ -1,6 +1,7 @@
 // A room in play: drives the World, handles lives, CONTINUE, pause and the boss splash.
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
+import { sweetAtRelease } from '../sim/player.js'
 import { World } from '../sim/world.js'
 import { drawWorld } from '../view/world.js'
 import { drawHud, tipTop, toastPlate, gimPlate } from '../view/hud.js'
@@ -311,14 +312,9 @@ export class Fight {
   }
 }
 
-// What a new save has done once this night. Each tip waits on its own verb, so a punch in the
-// face or a slow first minute cannot end the lesson. View state only: keyed by the run, never
-// saved, never read by the sim.
-const LESSONS = new WeakMap()
+// Keep the verbs the player learned between rooms and on resume. This is UI-only.
 function lesson(run) {
-  let l = LESSONS.get(run)
-  if (!l) LESSONS.set(run, (l = {}))
-  return l
+  return (run.lesson ??= {})
 }
 function learn(w) {
   const run = w.run
@@ -358,9 +354,11 @@ function fightTip(game, w) {
     const fill = Math.min(1, p.charge / 0.8)
     if (p.chargeLvl < 2)
       return { text: l.full ? 'RELEASE ON FLASH' : a + ' HOLD  CHARGE', col: C.cream, fill }
-    const sweet = p.sweetT < 0.16 * w.b.sweetWin
-    return { text: sweet || !l.full ? 'RELEASE!  SWEET SPOT' : 'RELEASE  HOME RUN', col: C.gold, fill }
+    const sweet = sweetAtRelease(p, w.b, 1 / 60)
+    return { text: sweet ? 'RELEASE!  SWEET SPOT' : '완충  ·  ' + a + ' 떼기', col: sweet ? C.gold : C.cyan, fill }
   }
+  if (w.room.opener && !w.area && w.phaseT < 3 && !l.line && !p.atk)
+    return { text: a + ' HOLD  CHARGE', col: C.gold }
   if (!l.line) return { text: '↑↓ LINE UP  ' + a, col: C.cyan }
   if (!l.full) return { text: a + ' HOLD  CHARGE', col: C.gold }
   if (!l.sweet) return { text: 'RELEASE ON FLASH  SWEET SPOT', col: C.gold }

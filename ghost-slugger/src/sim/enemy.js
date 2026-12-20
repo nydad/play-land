@@ -173,6 +173,22 @@ export function updateEnemy(w, e, dt) {
   const p = P(w)
   switch (e.st) {
     case 'enter': {
+      if (e.approach) {
+        const a = e.approach
+        if (w.phase === 'intro') {
+          const delay = a.slot * 0.2
+          const f = clamp((w.phaseT - delay) / ((w.room.introTime ?? 1.1) - delay), 0, 1)
+          const end = a.x + [105, 151, 200][a.slot]
+          e.x = a.start + (end - a.start) * f
+          e.vx = e.vy = 0
+          walkFrame(e, dt)
+          return
+        }
+        e.st = 'move'
+        e.t = 0
+        e.cd = 3.2 + a.slot * 0.25
+        break
+      }
       let tx = clamp(clamp(e.x, w.cam.x + 28, w.cam.x + VW - 28), w.left + 28, w.right - 28)
       e.vx = Math.sign(tx - e.x) * e.speed * 1.2
       e.vy = 0
@@ -501,8 +517,14 @@ function closeY(w, e, p, destination, reach) {
 }
 function waitY(w, e, p, passing = false) {
   const span = 20 + 6 * Math.sin(e.t * 2.7 + e.seed * 6) + Math.abs(e.yOff) * 0.43
-  // one changing sides goes round her a full body off her line, not through her
-  return arc(w, e, p, passing ? Math.max(span, 28) : span, passing)
+  const y = arc(w, e, p, passing ? Math.max(span, 28) : span, passing)
+  // At the top and bottom of the floor, don't wait in the striking lane.
+  // Keep a second depth for the walkers on the clipped side.
+  if (Math.abs(y - p.y) < 12 && !passing) {
+    const sign = p.y < (w.floor[0] + w.floor[1]) / 2 ? 1 : -1
+    return clamp(p.y + sign * (39 + 7 * e.seed), w.floor[0] + 2, w.floor[1] - 2)
+  }
+  return y
 }
 // Firing slots. Every shooter used to pick the same mark (half a screen out on her line), so a
 // pair of casters or fans stacked into one sprite. Shooters on one side now take marks a
@@ -611,6 +633,7 @@ function startTell(w, e, kind, tell) {
     }
   }
   e.st = 'tell'
+  if (kind === 'lunge') e.vx = 0
   e.vy = 0
   e.t = 0
   e.kind = kind
@@ -667,6 +690,26 @@ function brain(w, e, dt) {
   const s = side(e, p)
   const playerDown =
     p.st === 'down' || p.st === 'knock' || p.st === 'dead' || p.st === 'out' || p.st === 'getup'
+  if (e.approach) {
+    const a = e.approach
+    // The point comes straight in. One wing cuts across the back and the other
+    // sweeps up the foreground. Sidestepping breaks the initial pincer.
+    if (
+      e.cd > 0 &&
+      w.phaseT < 2.32 &&
+      dx > 18 &&
+      !playerDown &&
+      Math.abs(p.y - a.y) < 13 &&
+      Math.abs(p.x - a.x) < 38
+    ) {
+      const span = a.slot === 1 ? 29 : 23
+      const t = clamp(w.phaseT / (a.slot === 1 ? 1.41 : 1.54), 0, 1)
+      const ty = a.y + a.wing * (span - (span - 4) * t)
+      seek(w, e, a.x + 28, ty, [1, 0.93, 1.08][a.slot])
+      return
+    }
+    e.approach = null
+  }
   if (e.bonus) {
     // derby pitch: they just walk into the strike zone
     seek(w, e, p.x + s * 22, p.y, 1)
@@ -762,6 +805,28 @@ function brain(w, e, dt) {
   }
   if (ai === 'wolf') {
     const L = e.def.lunge
+    // At a wall there is no far shoulder to run through. The second wolf
+    // circles on open ground while the first bites, then takes its turn.
+    const wall = !L.lane && Math.min(p.x - w.left, w.right - p.x) < 48
+    const partner =
+      !L.lane &&
+      w.enemies.some(
+        (o) =>
+          o !== e &&
+          !o.dead &&
+          !o.ally &&
+          (wall || side(o, p) === s) &&
+          o.def.ai === 'wolf' &&
+          !o.def.lunge.lane &&
+          o.token === 'melee' &&
+          (o.st === 'tell' || o.st === 'act' || o.st === 'rec')
+      )
+    if (partner) {
+      w.releaseToken(e)
+      const open = wall ? (p.x < w.midX ? 1 : -1) : -s
+      seek(w, e, p.x + open * (96 + e.hoverOff), waitY(w, e, p, !wall), 0.9)
+      return
+    }
     const H = e.def.howl
     if (H && w.time >= (e.nextHowl ??= w.time + 1.2) && w.onScreen(e.x, 10)) {
       let near = 0
@@ -794,12 +859,13 @@ function brain(w, e, dt) {
     }
     // A pair holding two different flank lanes could backpedal forever against a walker.
     // Once the feint has run its course, line up the bite or the long pounce.
-    const commit = e.token || (e.t > 1.25 && e.cd <= 0 && !playerDown && w.tokens.melee < w.cap.melee)
+    const commit = e.token || (e.t > 1.25 && e.cd <= 0 && !playerDown && w.meleeSpace())
     const want = commit ? e.def.atk.range - 2 : 110 + e.hoverOff
+    const flank = wall ? (p.x < w.midX ? 1 : -1) : s
     seek(
       w,
       e,
-      clamp(p.x + s * want, w.left + 10, w.right - 10),
+      clamp(p.x + flank * want, w.left + 10, w.right - 10),
       commit ? p.y : waitY(w, e, p),
       commit ? 1 : 0.8
     )
@@ -811,7 +877,7 @@ function brain(w, e, dt) {
     const a = e.def.atk
     if (e.cd <= 0 && !playerDown && dx > 40 && dx < a.range && aligned(e, p, 7) && w.onScreen(e.x, 10))
       if (w.takeToken(e, 'melee')) return startTell(w, e, 'dash', a.tell)
-    const commit = e.token || (e.cd <= 0 && !playerDown && w.tokens.melee < w.cap.melee)
+    const commit = e.token || (e.cd <= 0 && !playerDown && w.meleeSpace())
     seek(
       w,
       e,
@@ -823,13 +889,37 @@ function brain(w, e, dt) {
     return
   }
   if (ai === 'guard') {
+    // A shield cannot telegraph a bash through a captain's torso. When a
+    // shield already owns this approach, pivot around the other shoulder.
+    // At a wall there is no room to pass, so fall back to a second depth.
+    const wall = Math.min(p.x - w.left, w.right - p.x) < 62
+    const blocked =
+      !e.bounty &&
+      w.enemies.some(
+        (o) =>
+          o !== e &&
+          !o.dead &&
+          !o.ally &&
+          o.def.ai === 'guard' &&
+          (o.bounty || o.token === 'melee') &&
+          ['tell', 'act', 'sig', 'rec', 'move'].includes(o.st) &&
+          (wall || side(o, p) === s) &&
+          Math.abs(o.x - p.x) < 94 &&
+          Math.abs(o.y - p.y) < 20
+      )
+    if (blocked) {
+      w.releaseToken(e)
+      const open = wall ? (p.x < w.midX ? 1 : -1) : -s
+      seek(w, e, p.x + open * (102 + e.hoverOff), waitY(w, e, p, !wall), 0.98)
+      return
+    }
     if (e.cd <= 0 && !playerDown) {
       if (dx > 50 && dx < 120 && aligned(e, p, 7) && w.takeToken(e, 'melee'))
         return startTell(w, e, 'bash', e.def.bash.tell)
       if (dx < e.def.atk.range + 2 && aligned(e, p, 6) && w.takeToken(e, 'melee'))
         return startTell(w, e, 'melee', e.def.atk.tell)
     }
-    const advance = e.cd <= 0 && !playerDown && (e.token || w.tokens.melee < w.cap.melee)
+    const advance = e.cd <= 0 && !playerDown && (e.token || w.meleeSpace())
     const want = advance ? e.def.atk.range - 4 : 76 + e.hoverOff
     seek(
       w,
@@ -887,14 +977,15 @@ function brain(w, e, dt) {
   }
   if (ai === 'sprinter' && e.burst <= 0) e.burst = 0
   e.flank = null
-  const want = 64 + e.hoverOff + (ai === 'brute' ? 10 : 0)
+  const boxed = Math.min(p.x - w.left, w.right - p.x) < 62
+  const want = (boxed ? 98 : 70) + e.hoverOff + (ai === 'brute' ? 18 : 0)
   const hs = hoverSide(w, e, p)
   let tx = p.x + hs * want
   if (tx < w.left + 8 || tx > w.right - 8) tx = p.x - hs * want
   const passing = (tx - p.x) * s < 0
   const ty = waitY(w, e, p, passing)
   // changing sides: step off her line before walking past her, not through her
-  if (passing && Math.abs(e.x - p.x) < 26 && Math.abs(e.y - p.y) < 16 && Math.abs(ty - p.y) >= 20) tx = e.x
+  if (passing && Math.abs(e.x - p.x) < 34 && Math.abs(e.y - p.y) < 20 && Math.abs(ty - p.y) >= 20) tx = e.x
   seek(w, e, clamp(tx, w.left + 8, w.right - 8), ty, 0.72)
   face(e, p)
   if (w.rng.chance(dt * 0.4)) {
@@ -953,7 +1044,12 @@ function actStart(w, e) {
     e.bowled = null
     e.vx = e.dir * L.speed
     // runs through the player and a little past, not across the whole room
-    e.act = Math.min(L.dist, Math.abs(P(w).x - e.x) + 50) / L.speed
+    const ahead = (p.x - e.x) * e.dir
+    const behind = e.dir > 0 ? w.right - p.x : p.x - w.left
+    // Stop within biting range if the player has no floor behind them.
+    // Fix the distance here, so sidestepping after launch still works.
+    e.brake = !L.lane && behind < 48 && ahead > 42
+    e.act = Math.min(L.dist, e.brake ? ahead - 28 : Math.abs(ahead) + 50) / L.speed
     w.sfx('dodge')
   } else if (k === 'bash') {
     e.vx = e.dir * e.def.bash.dash
@@ -1126,7 +1222,7 @@ function actStep(w, e, dt) {
       e.hitDone = false
       return
     }
-    e.vx = k === 'dash' || k === 'lunge' || k === 'bash' ? e.vx * 0.2 : 0
+    e.vx = k === 'dash' || (k === 'lunge' && !e.brake) || k === 'bash' ? e.vx * 0.2 : 0
     const rec = k === 'shove' ? e.def.counter.rec : k === 'bash' ? e.def.bash.rec : a.rec
     toRec(w, e, k === 'lunge' ? 0.7 : rec)
     if (k === 'dash' && e.def.ai === 'ninja') {

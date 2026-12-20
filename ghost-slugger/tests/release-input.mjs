@@ -122,12 +122,14 @@ try {
         await wait(() => window.__game.scene.w.player.st === 'atk')
         assert.equal(urls.size, 1, 'standalone must not fetch separate assets')
       } else {
-        // round 4: the new save's first group walks in one at a time (no scripted one-swing clear),
-        // so this checks the resumed CHARGE swing itself
         await page.keyboard.down('z')
         await wait(() => window.__game.scene.w.player.chargeLvl === 2)
         await page.keyboard.up('z')
-        await wait(() => window.__game.scene.w.player.atk?.homer)
+        await wait(() => window.__game.scene.w.phase === 'go')
+        assert.equal(await page.evaluate(() => window.__game.scene.w.stats.kills), 3)
+        await page.keyboard.down('ArrowRight')
+        await wait(() => window.__game.scene.w.area === 1 && !window.__game.scene.w.trans)
+        await page.keyboard.up('ArrowRight')
         assert.ok(urls.size > 20)
       }
       if (!touch) {

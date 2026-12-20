@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { Run } from '../src/sim/run.js'
 import { World } from '../src/sim/world.js'
 import { spawnEnemy } from '../src/sim/enemy.js'
+import { guardUp } from '../src/sim/marks.js'
 import { raidSpot } from '../src/sim/mods.js'
 import { makeBounty } from '../src/sim/bounty.js'
 import { blankFrame } from '../src/core/input.js'
@@ -89,4 +90,19 @@ test('SIEGE: a long-armed raider stands where its capped swing reaches the stall
   const e = spawnEnemy(w, 'razorfan', w.stall.x - 120, w.stall.y)
   const [x] = raidSpot(w, e)
   assert.ok(Math.abs(w.stall.x - x) < 44 + w.stall.w, 'within the 44 the raid swing reaches')
+})
+
+test('the gold arc and frontal guard resume together, including the exact recovery frame', () => {
+  for (const type of ['guard', 'geumgang', 'redmask']) {
+    const { w, e } = arena(type, 30, 4)
+    e.dir = -1
+    w.breakGuard(e)
+    e.st = 'move'
+    assert.equal(guardUp(e, e.guardT - 1 / 60), false)
+    w.time = e.guardT
+    assert.equal(guardUp(e, w.time), true)
+    w.hit(e, { dmg: 10, kind: 'bat', dir: 1 })
+    assert.equal(e.guardHits, 1)
+    for (e.st of ['grabbed', 'hurt', 'air', 'down']) assert.equal(guardUp(e, w.time), false)
+  }
 })

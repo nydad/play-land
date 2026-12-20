@@ -111,13 +111,22 @@ function details(run) {
   return [
     ...run.relics.map((id) => {
       const r = relicById[id]
-      return { iconId: r.icon, label: r.en, kr: r.name, desc: r.desc, color: C.gold }
+      return {
+        iconId: r.icon,
+        label: r.en,
+        kr: r.name,
+        desc: id === 'mitt' && run.relics.includes('cork') ? 'CHARGE 속도 +25% · SWEET SPOT 없음' : r.desc,
+        color: C.gold,
+      }
     }),
     ...BOONS.filter((b) => run.boons[b.id]).map((d) => ({
       sealId: d.seal,
       label: d.en + ' ×' + run.boons[d.id],
       kr: d.name,
-      desc: d.desc(run.boons[d.id]),
+      desc:
+        d.id === 'timing' && run.relics.includes('cork')
+          ? '코르크 배트로 효과 없음'
+          : d.desc(run.boons[d.id]),
       color: C.green,
     })),
   ]

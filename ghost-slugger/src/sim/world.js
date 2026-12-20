@@ -1,6 +1,7 @@
 // One room of combat. Pure logic: no DOM, so tests and bots can run it headless.
 import { Rng, clamp, W, H, VW, VH, bodyW, bodyH } from '../core/util.js'
 import { FLOOR, FLOOR_BOTTOM, STAGES } from '../data/stages.js'
+import { guardUp } from './marks.js'
 import { GRUNT_CAP } from '../data/enemies.js'
 import { makePlayer, updatePlayer } from './player.js'
 import { spawnEnemy, updateEnemy, bigBounds } from './enemy.js'
@@ -65,7 +66,17 @@ export class World {
       melee: 2 + (room.stage >= 3 ? 1 : 0) + (gate >= 8 ? 1 : 0),
       ranged: 1 + (room.stage >= 2 ? 1 : 0),
     }
-    this.stats = { kills: 0, hurt: 0, perfect: 0, reflect: 0, homer: 0, strike: 0, damage: 0, noHit: true }
+    this.stats = {
+      deaths: 0,
+      kills: 0,
+      hurt: 0,
+      perfect: 0,
+      reflect: 0,
+      homer: 0,
+      strike: 0,
+      damage: 0,
+      noHit: true,
+    }
     this.phase = 'intro'
     this.phaseT = 0
     this.result = null
@@ -417,10 +428,16 @@ export class World {
     // Resolve a trade (e.g. a stove kills the last enemy and the slugger) before GO or CLEAR.
     if (this.player.dying || this.player.hp <= 0) return
     if (this.phase === 'intro') {
+      // On the teaching wave the three runners enter during the FIGHT card.
+      // Each crosses the screen edge on the way to a different starting depth.
+      if (this.room.opener && this.wave < 0) {
+        this.wave = 0
+        for (const q of this.room.waves[0].list) this.spawn(q)
+      }
       if (this.phaseT > (this.room.introTime ?? 1.1)) {
         this.phase = 'fight'
         this.phaseT = 0
-        this.nextWave()
+        if (this.wave < 0) this.nextWave()
       }
       return
     }
@@ -439,9 +456,14 @@ export class World {
         if (this.cage) return
       }
       this.trickle(dt)
-      for (const q of this.queue) q.delay -= dt
+      // Stagger reinforcements instead of deleting enemies or stacking a whole
+      // second wave on a wall. Horde, scrolling cars and batting games keep their clocks.
+      const limit = this.stage >= 3 && !this.strip && !this.room.timer && this.mod !== 'horde' ? 6 : Infinity
+      let places = limit - this.enemies.filter((e) => !e.dead && !e.ally).length
+      if (places > 0) for (const q of this.queue) q.delay -= dt
       const ready = this.queue.filter((q) => q.delay <= 0)
       for (const q of ready) {
+        if (places-- <= 0) break
         this.queue.splice(this.queue.indexOf(q), 1)
         this.spawn(q)
       }
@@ -491,11 +513,17 @@ export class World {
   trickle(dt) {
     const b = this.boss
     if (this.room.kind !== 'boss' || !b || b.dead || b.st === 'enter' || b.st === 'stagger') return
+    // FINAL RAGE doubles the rush and adds fire volleys. Let the player
+    // read those lanes. Existing enemies and the scripted pack still fight.
+    if (b.type === 'heukbeom' && b.phase >= 3) return
     this.trickleT = (this.trickleT ?? 6) - dt
     if (this.trickleT > 0) return
     this.trickleT = 8
     const others = this.enemies.filter((e) => !e.dead && !e.def.boss && !e.ally).length
-    if (others >= 2) return
+    // A grown Bulgasari occupies a quarter of the floor. Keep one throw target,
+    // leaving a lane to reach the scrap or sidestep the next slam.
+    const limit = b.type === 'bulgasari' && b.grow > 0 ? 1 : 2
+    if (others >= limit) return
     const type = this.rng.pick(STAGES[this.room.stage]?.fodder || ['talgwi'])
     this.spawn({ type, side: this.player.x > b.x ? 'L' : 'R' })
   }
@@ -523,6 +551,12 @@ export class World {
     let y = clamp(q.y ?? this.rng.range(this.floor[0] + 6, this.floor[1] - 4), this.floor[0], this.floor[1])
     if (side === 'B') y = this.floor[0]
     const e = spawnEnemy(this, q.type, x, y, q)
+    if (q.slot != null && this.room.opener) {
+      const wing = [0, -1, 1][q.slot] * (this.run.seed & 1 ? 1 : -1)
+      e.y = clamp(p.y + wing * (q.slot === 1 ? 29 : 23), this.floor[0], this.floor[1])
+      e.approach = { x: p.x, y: p.y, wing, slot: q.slot, start: e.x }
+      if (wing) e.depthSign = wing
+    }
     if (side === 'T') {
       // falls from above the view: its shadow on the floor says where
       e.z = 170
@@ -670,16 +704,7 @@ export class World {
     if (crit) dmg *= this.b.critMul
     // shields: the gold guard blocks from the front unless broken
     const dir = info.dir ?? (Math.sign(e.x - p.x) || p.dir)
-    if (
-      e.def.shield &&
-      !(e.guardBroken && this.time < e.guardT) &&
-      e.st !== 'air' &&
-      e.st !== 'down' &&
-      e.st !== 'hurt' &&
-      e.st !== 'grabbed' &&
-      !info.breaks &&
-      info.kind !== 'proc'
-    ) {
+    if (guardUp(e, this.time) && !info.breaks && info.kind !== 'proc') {
       // the shield faces one way: what counts is where the hit came from, not where you stand
       const from = info.dir ? -Math.sign(info.dir) : Math.sign(p.x - e.x)
       const front = from === e.dir && info.kind !== 'air' && info.kind !== 'special'
@@ -1028,9 +1053,16 @@ export class World {
       e.token = null
     }
   }
+  meleeSpace() {
+    const p = this.player
+    // A late wave can approach from three angles in the open. At a wall
+    // leave the third body circling until a place opens or the player escapes.
+    const atWall = Math.min(p.x - this.left, this.right - p.x) < 42
+    return this.tokens.melee < (atWall ? Math.min(2, this.cap.melee) : this.cap.melee)
+  }
   takeToken(e, kind) {
     if (e.token) return true
-    if (this.tokens[kind] >= this.cap[kind]) return false
+    if (kind === 'melee' ? !this.meleeSpace() : this.tokens[kind] >= this.cap[kind]) return false
     this.tokens[kind]++
     e.token = kind
     return true
@@ -1090,6 +1122,7 @@ export class World {
       p.hp = 0
       p.launch(dir, 180, 220)
       p.dying = true
+      this.stats.deaths++
       return true
     }
     // DANBI: a CHARGE and its swing take the hit and keep coming; knockdowns and a third hit in a
@@ -1101,6 +1134,7 @@ export class World {
       p.poiseT = 1.4
       return true
     }
+    if (p.armor && charging) this.pop(p.x, p.y - 84, 'ARMOR BREAK', '#ff8261')
     if (o.down || p.poise >= 3) p.launch(dir, o.kb ?? 150, 210)
     else p.stagger(dir, o.kb ?? 70)
     return true
@@ -1323,6 +1357,7 @@ export class World {
     this.score(200, true)
   }
   breakScrap(h) {
+    h.batted = true
     h.gone = true
     this.sfx('break')
     this.pop(h.x, h.y - 24, 'DENIED', '#ffe14d')

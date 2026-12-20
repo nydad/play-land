@@ -79,8 +79,10 @@ try {
       const s = window.__game.scene
       return [s.step, s.run.rerolls, s.cards, s.run.charms]
     })
+  const originalHand = await hand()
   await press('v')
   const reroll = await hand()
+  assert.ok(reroll[2].some((c) => !originalHand[2].some((old) => old.id === c.id)))
   assert.equal(reroll[1], 0)
   await start(true)
   assert.deepEqual(await hand(), reroll)

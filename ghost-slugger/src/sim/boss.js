@@ -52,7 +52,7 @@ const summonDue = (e) =>
   e.summons
 
 const P = (w) => w.player
-const dmg = (e, n) => Math.round(n * e.dmgMul * (1 + 0.1 * (e.grow || 0)) * (e.phase >= 2 ? 1.08 : 1))
+const dmg = (e, n) => Math.round(n * e.dmgMul * (1 + 0.07 * (e.grow || 0)) * (e.phase >= 2 ? 1.08 : 1))
 const tellMul = (e, w) => e.tellMul * (e.phase >= 3 ? 0.78 : e.phase === 2 ? 0.88 : 1)
 
 function warn(w, e, t) {
@@ -89,6 +89,61 @@ function melee(w, e, range, depth, d, o = {}) {
   const p = P(w)
   if (inMelee(o.bounds || meleeBounds(e, range, depth), p) && p.z < (o.high ?? 26 + 12 * (e.scale || 1))) {
     if (w.hurt(dmg(e, d), e, { dir: e.dir, kb: o.kb ?? 110, down: o.down })) e.mv.hit = true
+  }
+}
+// A chain can turn between swings. The direction, reach and floor mark of a
+// single swing stay locked until it ends, even if the player rolls through.
+const CLUB = {
+  tells: [0.55, 0.36, 0.44],
+  reach: 62,
+  depth: 15,
+  active: 0.13,
+  recovery: 0.7,
+  dmg: [9, 14],
+  kb: [90, 180],
+}
+const SWIPE = {
+  tells: [0.5, 0.3],
+  reach: 58,
+  depth: 15,
+  active: 0.14,
+  recovery: 0.6,
+  dmg: [11, 11],
+  kb: [120, 120],
+}
+const CLAW = {
+  tells: [0.42, 0.24, 0.3],
+  reach: 56,
+  depth: 14,
+  active: 0.12,
+  recovery: 0.55,
+  dmg: [10, 14],
+  kb: [90, 170],
+}
+function comboSwing(w, e, p, m, move, count = move.tells.length) {
+  const i = m.step >> 1
+  e.vx = e.vy = 0
+  if (i >= count) return rec(e, m, move.recovery)
+  if (m.step % 2 === 0) {
+    e.frame = e.def.sprite[2]
+    if (once(m)) {
+      const was = e.dir
+      face(e, p)
+      m.windup = Math.max(was === e.dir ? 0.2 : 0.28, move.tells[i] * tellMul(e, w))
+      m.strike = meleeBounds(e, move.reach * (move === SWIPE ? e.scale : 1), move.depth, 0)
+      warn(w, e, m.windup)
+      m.hit = false
+    }
+    if (m.t > m.windup) next(m)
+  } else {
+    e.frame = e.def.sprite[3]
+    if (once(m) && move === CLUB) w.sfx('bigswing')
+    const last = Number(i === count - 1)
+    melee(w, e, move.reach, move.depth, move.dmg[last], { bounds: m.strike, kb: move.kb[last], down: !!last })
+    if (m.t > move.active) {
+      m.strike = null
+      next(m)
+    }
   }
 }
 function shock(w, e, o = {}) {
@@ -219,32 +274,8 @@ const BOSSES = {
     },
     rules: ['hotcorner', 'highfly', 'tempo'],
     run: {
-      club(w, e, p, m, dt) {
-        // Plant the feet on every tell. Momentum from the last club swing used to carry
-        // him sideways throughout the next wind-up, even after he turned around.
-        e.vx = e.vy = 0
-        const tells = [0.55, 0.36, 0.44]
-        const i = m.step >> 1
-        if (i > 2) return rec(e, m, 0.7)
-        if (m.step % 2 === 0) {
-          e.frame = e.def.sprite[2]
-          if (once(m)) {
-            face(e, p)
-            m.windup = tells[i] * tellMul(e, w)
-            m.strike = meleeBounds(e, 62, 15, 0)
-            warn(w, e, m.windup)
-            m.hit = false
-          }
-          if (m.t > m.windup) next(m)
-        } else {
-          e.frame = e.def.sprite[3]
-          if (m.t < 0.02) w.sfx('bigswing')
-          melee(w, e, 62, 15, i === 2 ? 14 : 9, { bounds: m.strike, down: i === 2, kb: i === 2 ? 180 : 90 })
-          if (m.t > 0.13) {
-            m.strike = null
-            next(m)
-          }
-        }
+      club(w, e, p, m) {
+        return comboSwing(w, e, p, m, CLUB)
       },
       tackle(w, e, p, m, dt) {
         return rush(w, e, p, m, dt, { tell: 0.62, speed: 360, d: 15 })
@@ -574,28 +605,15 @@ const BOSSES = {
       roll: { cond: (e, p, dx) => dx > 90, w: 2 },
       pound: { w: 1.6 },
       scrap: { cond: (e, p, dx, al, w) => e.grow < 3 && !w.hazards.some((h) => h.kind === 'scrap'), w: 2.2 },
-      eat: { cond: (e, p, dx, al, w) => w.hazards.some((h) => h.kind === 'scrap' && h.landed), w: 2.6 },
+      eat: {
+        cond: (e, p, dx, al, w) => e.grow < 3 && w.hazards.some((h) => h.kind === 'scrap' && h.landed),
+        w: 2.6,
+      },
     },
     rules: ['fed', 'gut', 'hide'],
     run: {
       swipe(w, e, p, m) {
-        const i = m.step >> 1
-        if (i > 1) return rec(e, m, 0.6)
-        if (m.step % 2 === 0) {
-          e.frame = e.def.sprite[2]
-          const t = (i ? 0.3 : 0.5) * tellMul(e, w)
-          if (once(m)) {
-            face(e, p)
-            warn(w, e, t)
-            m.hit = false
-          }
-          if (m.t > t) next(m)
-        } else {
-          e.frame = e.def.sprite[3]
-          e.vx = e.dir * 100
-          melee(w, e, 58 * e.scale, 15, 11, { kb: 120, down: i === 1 })
-          if (m.t > 0.14) next(m)
-        }
+        return comboSwing(w, e, p, m, SWIPE)
       },
       roll(w, e, p, m, dt) {
         return rush(w, e, p, m, dt, { tell: 0.66, speed: 320, d: 16 })
@@ -652,10 +670,23 @@ const BOSSES = {
       },
       eat(w, e, p, m, dt) {
         if (m.spat) return rec(e, m, 1.0)
-        const s = w.hazards
-          .filter((h) => h.kind === 'scrap' && h.landed && !h.gone)
-          .sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0]
+        if (e.grow >= 3) return true
+        // The piece at the mouth is the only one that can heal this bite.
+        // A bat that breaks it earns a punish window, even with more iron on the floor.
+        const s =
+          m.meal ??
+          w.hazards
+            .filter((h) => h.kind === 'scrap' && h.landed && !h.gone)
+            .sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0]
         if (!s) return true
+        if (m.meal && (s.gone || !w.hazards.includes(s))) {
+          // Break the marked scrap mid-bite to earn the same OPENING as a perfect dodge.
+          if (s.batted) e.forceStagger = true
+          m.spat = true
+          m.t = 0
+          e.vx = e.vy = 0
+          return
+        }
         if (m.step === 0) {
           // a scrap by the wall is reached for from where its body can stand
           const dx = clamp(s.x, ...bigBounds(w, e)) - e.x,
@@ -664,7 +695,10 @@ const BOSSES = {
           e.vy = Math.sign(dy) * e.speed
           e.dir = Math.sign(dx) || e.dir
           walk(e, dt)
-          if (Math.abs(dx) < 10 && Math.abs(dy) < 6) next(m)
+          if (Math.abs(dx) < 10 && Math.abs(dy) < 6) {
+            m.meal = s
+            next(m)
+          }
           if (m.t > 4) return true
         } else {
           e.vx = 0
@@ -694,7 +728,7 @@ const BOSSES = {
             s.gone = true
             e.grow = Math.min(3, e.grow + 1)
             e.scale = 1 + e.grow * 0.08
-            e.hp = Math.min(e.max, e.hp + e.max * (rule(e, 'gut') ? 0.08 : 0.04))
+            e.hp = Math.min(e.max, e.hp + Math.round(e.max * (rule(e, 'gut') ? 0.06 : 0.03)))
             w.pop(e.x, e.y - e.def.h * e.scale - 10, 'POWER UP', '#ff4a5a', { big: true })
             w.sfx('power')
             return true
@@ -717,33 +751,7 @@ const BOSSES = {
     rules: ['pack', 'brakes', 'fuse'],
     run: {
       claw(w, e, p, m) {
-        e.vx = e.vy = 0
-        const hits = e.phase >= 2 ? 3 : 2
-        const tells = [0.42, 0.24, 0.3]
-        const i = m.step >> 1
-        if (i >= hits) return rec(e, m, 0.55)
-        if (m.step % 2 === 0) {
-          e.frame = e.def.sprite[2]
-          if (once(m)) {
-            face(e, p)
-            m.windup = tells[i] * tellMul(e, w)
-            m.strike = meleeBounds(e, 56, 14, 0)
-            warn(w, e, m.windup)
-            m.hit = false
-          }
-          if (m.t > m.windup) next(m)
-        } else {
-          e.frame = e.def.sprite[3]
-          melee(w, e, 56, 14, i === hits - 1 ? 14 : 10, {
-            bounds: m.strike,
-            kb: i === hits - 1 ? 170 : 90,
-            down: i === hits - 1,
-          })
-          if (m.t > 0.12) {
-            m.strike = null
-            next(m)
-          }
-        }
+        return comboSwing(w, e, p, m, CLAW, e.phase >= 2 ? 3 : 2)
       },
       rush(w, e, p, m, dt) {
         const r = rush(w, e, p, m, dt, { tell: 0.55, speed: 460, d: 17 })

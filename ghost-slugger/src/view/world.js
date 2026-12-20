@@ -1,6 +1,7 @@
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
 import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
+import { sweetAtRelease } from '../sim/player.js'
 import { markDepth, pillarLive, tracking } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
@@ -345,6 +346,13 @@ function seeThrough(w, p, list) {
     if (k.gim && k.y > p.y + 0.1 && Math.abs(k.x - p.x) < 14 && k.y - p.y < 40 && k.kind === 'cabinet')
       hid = area
   if (hid < area * 0.3) return
+  // Restore enough of the real pose to read which way the bat is facing.
+  // Keep the foreground enemy visible through the player.
+  if (hid >= area * 0.52)
+    g.sprHue(key, meX(w, p), p.y - p.z, paletteOf(w.run.char, w.run.color), {
+      flip: p.dir < 0,
+      alpha: 0.6,
+    })
   g.sprOutline(key, meX(w, p), p.y - p.z, OUTLINE[w.run.char] || OUTLINE.danbi, { flip: p.dir < 0 })
 }
 function drawPlayer(w, p) {
@@ -362,7 +370,7 @@ function drawPlayer(w, p) {
     Math.floor(w.time * 20) % 2 === 0
   if (p.st === 'charge') {
     const lvl = p.chargeLvl
-    const sweet = lvl === 2 && p.sweetT < 0.16 * w.b.sweetWin
+    const sweet = sweetAtRelease(p, w.b, 1 / 60)
     const c = sweet ? '#ffffff' : lvl === 2 ? '#ffcf3f' : lvl === 1 ? '#fff6e0' : '#8a86a8'
     g.ring(x, p.y - 2, 16 + Math.sin(w.time * 30) * 2, 5, c)
     if (lvl >= 1) for (let i = 0; i < 3; i++) g.rect(x + (r() - 0.5) * 30, y - r() * 60, 1, 2 + lvl, c)
@@ -845,8 +853,13 @@ function dangerLane(w, h, k) {
   // the way it runs, ticking along the middle
   const step = 14
   const off = Math.floor(w.time * 80) % step
-  for (let x = h.dir > 0 ? x0 + off : x1 - off - 6; h.dir > 0 ? x < x1 : x > x0; x += step * h.dir)
-    g.rect(x, h.y - 1, 6, 2, HOT)
+  for (let d = off + 4; d < h.len - 1; d += step) {
+    const x = h.x + d * h.dir
+    for (let i = 0; i < 4; i++) {
+      g.rect(x - i * h.dir, h.y - i, 2, 1, HOT)
+      g.rect(x - i * h.dir, h.y + i, 2, 1, HOT)
+    }
+  }
 }
 // A patch of fire on the floor: tongues that taper in steps (dark edge, the colour, a pale core),
 // each on its own slow flicker and sway, over a glow, with a spark now and then rising off a tip.
@@ -1210,6 +1223,16 @@ function drawBolt(w, h) {
 // too: its edge at half strength and a thin column of falling dashes from the top of the view, so
 // a crowd standing on the mark never hides it. The red floor spot stays under them.
 function drawStrikeMarks(w) {
+  // The piece being chewed is usually behind the boss. Mark it above the bodies.
+  const meal = w.boss?.mv?.meal
+  if (meal && !meal.gone && !w.boss.dead && !w.boss.mv.spat) {
+    const y = meal.y - 23 + Math.round(2 * Math.sin(w.time * 14))
+    for (let i = 0; i < 5; i++) {
+      g.rect(meal.x - i - 1, y - i - 1, 2 * i + 3, 3, INK)
+      g.rect(meal.x - i, y - i, 2 * i + 1, 1, '#ffe14d')
+    }
+    g.oval(meal.x, meal.y, 13, 5, '#ffe14d')
+  }
   // Retain the facing edge over feet, including when a corner hides most of the strip.
   const mv = w.boss?.mv
   if (mv?.strike && !mv.hit && !w.boss.dead) {

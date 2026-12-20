@@ -8,6 +8,8 @@ import * as procs from './procs.js'
 import { FUNGO, HEAVE, TOSS, tryItem, release, batItems, dropHeld } from './items.js'
 
 // pose: [startup, active, recovery] frame indices on the character sheet
+export const sweetAtRelease = (p, b, lead = 0) => p.chargeLvl === 2 && p.sweetT + lead < 0.16 * b.sweetWin
+
 export const ATTACKS = {
   j1: {
     pose: [4, 6, 5], // wind-up, bat on the target line, pull back into j2's wind-up
@@ -551,7 +553,7 @@ export function updatePlayer(w, p, dt) {
           p.lastAtk = null
           break
         }
-        const sweet = lvl === 2 && p.sweetT < 0.16 * b.sweetWin
+        const sweet = sweetAtRelease(p, b)
         startAttack(w, p, lvl === 2 ? 'c2' : 'c1')
         p.sweet = sweet
         procs.onCharge(w, lvl)

@@ -1,6 +1,7 @@
 // A room in play: drives the World, handles lives, CONTINUE, pause and the boss splash.
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
+import { sweetAtRelease } from '../sim/player.js'
 import { World } from '../sim/world.js'
 import { drawWorld } from '../view/world.js'
 import { drawHud, tipTop, toastPlate, gimPlate } from '../view/hud.js'
@@ -320,9 +321,10 @@ function fightTip(game, w) {
   if (!w.stage && w.room.opener && !w.area && !w.stats.homer && w.phaseT < 9 && !w.stats.hurt) {
     if (p.st === 'charge') {
       const ready = p.chargeLvl === 2
+      const sweet = sweetAtRelease(p, w.b, 1 / 60)
       return {
-        text: ready ? 'RELEASE  NOW!' : a + ' HOLD  CHARGE',
-        col: ready ? C.gold : C.cream,
+        text: sweet ? 'RELEASE  NOW!' : ready ? '완충  ·  ' + a + ' 떼기' : a + ' HOLD  CHARGE',
+        col: sweet ? C.gold : ready ? C.cyan : C.cream,
         fill: Math.min(1, p.charge / 0.8),
       }
     }

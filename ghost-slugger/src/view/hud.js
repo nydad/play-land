@@ -79,17 +79,22 @@ function frame(x, y, s) {
 }
 // the trailing value behind a bar: where the last hit left it for LAG_HOLD seconds, then
 // draining to the live value. Kept on the thing the bar measures (view state only).
-function lagOf(o, hp, max, now, rate = 0.012) {
+export function lagOf(o, hp, max, now, rate = 0.012) {
   if (o.hpLag == null || hp >= o.hpLag) {
     o.hpLag = o.hpLagHp = hp
+    o.hpLagT = undefined
     return hp
   }
   // every new hit restarts the hold
   if (o.hpLagHp !== hp) {
     o.hpLagHp = hp
+    o.hpLagBase = o.hpLag
     o.hpLagT = now
   }
-  if (now - (o.hpLagT ?? now) > LAG_HOLD) o.hpLag = Math.max(hp, o.hpLag - max * rate)
+  // Draws are not simulation steps. A paused game, hit stop and a 144 Hz
+  // screen must all show the same remaining chunk at this instant.
+  const drain = Math.max(0, now - o.hpLagT - LAG_HOLD)
+  o.hpLag = Math.max(hp, o.hpLagBase - max * rate * 60 * drain)
   return o.hpLag
 }
 // x, y: the outline's corner; len x h: the fill. cuts: where each layer starts, as fractions of
@@ -490,7 +495,9 @@ export function gimPlate(w, paused = false) {
     w.gimT = w.time
   }
   const k = w.time - w.gimT
-  if (k > GIM_LIFE) return null
+  // A beginner needs the release cue before the first swing. The area name
+  // already appears during READY, so yield to the tip sooner in this room.
+  if (k > (w.room.opener && !w.area ? 1.55 : GIM_LIFE)) return null
   const ew = g.measure(gm.en, 'm'),
     kw = g.measure(gm.kr, 's')
   const bw = ew + 6 + kw + 16

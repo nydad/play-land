@@ -8,8 +8,9 @@ import { blankFrame } from '../src/core/input.js'
 import { perfectDodge, reflect, flyHit } from '../src/sim/procs.js'
 import { shotHit } from '../src/sim/items.js'
 import { updateHazards, updateShots } from '../src/sim/shots.js'
-import { markDepth, pillarLive, tracking } from '../src/sim/marks.js'
-import { bodyW, daySeed } from '../src/core/util.js'
+import { rankStage } from '../src/sim/arcade.js'
+import { markDepth, pillarLive, tracking, meleeBounds, inMelee } from '../src/sim/marks.js'
+import { bodyW, daySeed, W, VW } from '../src/core/util.js'
 import { setProfile } from '../src/data/feats.js'
 
 setProfile({})
@@ -674,4 +675,137 @@ test('Wolha tracks the feet until halfway through the warning, then the spot sta
   }
   assert.ok(h.fired)
   assert.equal(p.hp, 100)
+})
+
+test('the marked boss strike includes the foot on either edge, never the next pixel', () => {
+  for (const dir of [-1, 1]) {
+    const b = meleeBounds({ x: 155, y: 220, dir }, 64, 12, 0)
+    for (const dx of [-10, -9, 0, 72, 73, 74])
+      for (const dy of [-13, -12, 0, 12, 13])
+        assert.equal(
+          inMelee(b, { x: 155 + dir * dx, y: 220 + dy }),
+          dx >= -9 && dx <= 73 && Math.abs(dy) <= 12
+        )
+  }
+})
+
+test('club, swipe and claw plant each strike. A crossover avoids one hit and gets a fresh warning', () => {
+  for (const [n, move] of [
+    [2, 'club'],
+    [5, 'swipe'],
+    [6, 'claw'],
+  ])
+    for (const dir of [1, -1]) {
+      const { b, p, step } = bossRoom(n, move)
+      const x = b.x,
+        hp = p.hp
+      b.vx = 90 * dir
+      b.vy = 40
+      p.x = x + dir * 48
+      step()
+      const m = b.mv
+      assert.equal(m.strike.dir, dir)
+      p.x = x - dir * 48
+      for (let i = 0; i < 90 && m.step < 2; i++) step()
+      assert.equal(m.step, 2)
+      assert.equal(p.hp, hp)
+      assert.equal(b.x, x)
+      assert.equal(b.y, 220)
+      step()
+      assert.equal(m.strike.dir, -dir)
+      assert.ok(m.windup >= 0.28)
+      for (let i = 0; i < 60 && p.hp === hp; i++) step()
+      assert.ok(p.hp < hp, move)
+    }
+})
+
+test('breaking the marked piece interrupts the bite even if a second scrap remains', () => {
+  const { w, b, step } = bossRoom(5, 'eat')
+  b.hp = 3000
+  const scrap = {
+    kind: 'scrap',
+    x: b.x,
+    y: b.y,
+    landed: true,
+    t: 0,
+    drop: 0,
+    life: 30,
+    from: b,
+    r: 16,
+    ry: 8,
+  }
+  const spare = { ...scrap, x: b.x + 60 }
+  w.hazards.push(scrap, spare)
+  step()
+  assert.equal(b.mv.meal, scrap)
+  w.breakScrap(scrap)
+  step()
+  step()
+  assert.equal(b.st, 'stagger')
+  assert.equal(b.hp, 3000)
+  assert.ok(!spare.gone)
+})
+test('the third melee attacker advances only once the player has room to escape', () => {
+  for (const dir of [-1, 1]) {
+    const { w, p } = lab('taejin', 5)
+    w.cap.melee = 3
+    p.x = dir > 0 ? w.left + 3 : w.right - 3
+    assert.ok(w.takeToken({}, 'melee'))
+    assert.ok(w.takeToken({}, 'melee'))
+    const next = {}
+    assert.ok(!w.takeToken(next, 'melee'))
+    p.x = w.midX
+    assert.ok(w.takeToken(next, 'melee'))
+  }
+})
+test('a pair of wolves at the wall takes turns and brakes within reach. Walking up escapes the lunge', () => {
+  for (const dir of [1, -1])
+    for (const sidestep of [false, true]) {
+      const { w, p, add, step } = lab('taejin', 5)
+      p.x = dir > 0 ? w.left + 4 : w.right - 4
+      w.cam.x = dir > 0 ? 0 : W - VW
+      const hp = p.hp
+      const pair = [90, 130].map((x) => add(p.x + dir * x, { st: 'move', cd: 0, vx: -dir * 100 }, 'wolf'))
+      const [a, b] = pair
+      const x = a.x
+      step()
+      assert.equal(a.st, 'tell')
+      assert.equal(a.kind, 'lunge')
+      assert.equal(a.x, x)
+      assert.equal(b.st, 'move')
+      for (let i = 0; i < 60 && a.st !== 'act'; i++) step()
+      assert.equal(a.st, 'act')
+      if (sidestep) p.y -= 15
+      for (let i = 0; i < 50 && a.st !== 'rec'; i++) step()
+      assert.equal(a.st, 'rec')
+      assert.ok(Math.abs(a.x - p.x) >= 18)
+      assert.equal(b.st, 'move')
+      assert.equal(p.hp < hp, !sidestep)
+      assert.ok(Math.abs(b.y - a.y) > 10)
+    }
+})
+test('a fast boss with a lost life does not award an S even after three S rooms', () => {
+  assert.equal(rankStage(['S', 'S', 'S'], { fast: true, noHit: false, deaths: 1 }), 'A')
+  assert.equal(rankStage(['S', 'S', 'S'], { fast: true, noHit: false, deaths: 0 }), 'S')
+})
+test('GO and CLEAR cannot consume the next room’s special', () => {
+  for (const phase of ['clear', 'go', 'fight']) {
+    const { p, w, step } = lab()
+    p.sp = 100
+    w.phase = phase
+    step({ d: true, pd: true })
+    assert.equal(p.sp, phase === 'fight' ? 0 : 100)
+  }
+})
+test('a paid redraw offers a new option and cork excludes the unusable sweet spot upgrade', () => {
+  for (let seed = 1; seed <= 100; seed++)
+    for (const school of [null, 'soul', 'iron', 'fire', 'wind', 'thunder']) {
+      const run = new Run({ seed, locked: [] })
+      const prev = run.offers(school).map((c) => c.id)
+      const next = run.offers(school, 0, prev)
+      assert.equal(next.length, 3)
+      assert.ok(next.some((c) => !prev.includes(c.id)))
+      run.addRelic('cork')
+      assert.notEqual(run.boonCard([])?.id, 'timing')
+    }
 })

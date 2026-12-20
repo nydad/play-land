@@ -165,7 +165,7 @@ export function updateEnemy(w, e, dt) {
         }
         e.st = 'move'
         e.t = 0
-        e.cd = 2.1 + a.slot * 0.25
+        e.cd = 3.2 + a.slot * 0.25
         break
       }
       let tx = clamp(clamp(e.x, w.cam.x + 28, w.cam.x + VW - 28), w.left + 28, w.right - 28)
@@ -596,6 +596,7 @@ function startTell(w, e, kind, tell) {
     }
   }
   e.st = 'tell'
+  if (kind === 'lunge') e.vx = 0
   e.vy = 0
   e.t = 0
   e.kind = kind
@@ -726,6 +727,28 @@ function brain(w, e, dt) {
   }
   if (ai === 'wolf') {
     const L = e.def.lunge
+    // At a wall there is no far shoulder to run through. The second wolf
+    // circles on open ground while the first bites, then takes its turn.
+    const wall = !L.lane && Math.min(p.x - w.left, w.right - p.x) < 48
+    const partner =
+      !L.lane &&
+      w.enemies.some(
+        (o) =>
+          o !== e &&
+          !o.dead &&
+          !o.ally &&
+          (wall || side(o, p) === s) &&
+          o.def.ai === 'wolf' &&
+          !o.def.lunge.lane &&
+          o.token === 'melee' &&
+          (o.st === 'tell' || o.st === 'act' || o.st === 'rec')
+      )
+    if (partner) {
+      w.releaseToken(e)
+      const open = wall ? (p.x < w.midX ? 1 : -1) : -s
+      seek(w, e, p.x + open * (96 + e.hoverOff), waitY(w, e, p, !wall), 0.9)
+      return
+    }
     if (e.cd <= 0 && !playerDown) {
       if (
         dx > 70 &&
@@ -742,10 +765,11 @@ function brain(w, e, dt) {
     // Once the feint has run its course, line up the bite or the long pounce.
     const commit = e.token || (e.t > 1.25 && e.cd <= 0 && !playerDown && w.meleeSpace())
     const want = commit ? e.def.atk.range - 2 : 110 + e.hoverOff
+    const flank = wall ? (p.x < w.midX ? 1 : -1) : s
     seek(
       w,
       e,
-      clamp(p.x + s * want, w.left + 10, w.right - 10),
+      clamp(p.x + flank * want, w.left + 10, w.right - 10),
       commit ? p.y : waitY(w, e, p),
       commit ? 1 : 0.8
     )
@@ -872,7 +896,12 @@ function actStart(w, e) {
     e.bowled = null
     e.vx = e.dir * L.speed
     // runs through the player and a little past, not across the whole room
-    e.act = Math.min(L.dist, Math.abs(P(w).x - e.x) + 50) / L.speed
+    const ahead = (p.x - e.x) * e.dir
+    const behind = e.dir > 0 ? w.right - p.x : p.x - w.left
+    // Stop within biting range if the player has no floor behind them.
+    // Fix the distance here, so sidestepping after launch still works.
+    e.brake = !L.lane && behind < 48 && ahead > 42
+    e.act = Math.min(L.dist, e.brake ? ahead - 28 : Math.abs(ahead) + 50) / L.speed
     w.sfx('dodge')
   } else if (k === 'bash') {
     e.vx = e.dir * e.def.bash.dash
@@ -980,7 +1009,7 @@ function actStep(w, e, dt) {
       e.hitDone = false
       return
     }
-    e.vx = k === 'dash' || k === 'lunge' || k === 'bash' ? e.vx * 0.2 : 0
+    e.vx = k === 'dash' || (k === 'lunge' && !e.brake) || k === 'bash' ? e.vx * 0.2 : 0
     toRec(w, e, k === 'lunge' ? 0.7 : k === 'dash' ? a.rec : k === 'bash' ? e.def.bash.rec : a.rec)
     if (k === 'dash' && e.def.ai === 'ninja') {
       // hop back after a cut

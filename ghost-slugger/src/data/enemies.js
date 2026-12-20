@@ -181,7 +181,7 @@ export const ENEMIES = {
     title: 'IRON EATER',
     ai: 'bulgasari',
     boss: true,
-    hp: 5000,
+    hp: 4650,
     dmg: 1.6,
     tell: 0.86,
     speed: 40,

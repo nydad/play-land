@@ -516,7 +516,10 @@ export class World {
     if (this.trickleT > 0) return
     this.trickleT = 8
     const others = this.enemies.filter((e) => !e.dead && !e.def.boss && !e.ally).length
-    if (others >= 2) return
+    // A grown Bulgasari occupies a quarter of the floor. Keep one throw target,
+    // leaving a lane to reach the scrap or sidestep the next slam.
+    const limit = b.type === 'bulgasari' && b.grow > 0 ? 1 : 2
+    if (others >= limit) return
     const type = this.rng.pick(STAGES[this.room.stage]?.fodder || ['talgwi'])
     this.spawn({ type, side: this.player.x > b.x ? 'L' : 'R' })
   }
@@ -1332,6 +1335,7 @@ export class World {
     this.score(200, true)
   }
   breakScrap(h) {
+    h.batted = true
     h.gone = true
     this.sfx('break')
     this.pop(h.x, h.y - 24, 'DENIED', '#ffe14d')

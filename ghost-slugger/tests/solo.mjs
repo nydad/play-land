@@ -1,5 +1,6 @@
 // Exercise the shipped file itself with a real origin, storage, keyboard and touchscreen.
 // Step the normal 60 Hz clock explicitly so even the midpoint of a wipe is reproducible.
+import { playRelay } from './lib/relay.mjs'
 import { playBatControls } from './lib/bat-controls.mjs'
 import { launchBrowser } from './browser.mjs'
 import { fileURLToPath } from 'node:url'
@@ -581,7 +582,8 @@ try {
   for (const [x, pageIndex] of [
     [38, 1],
     [890, 2],
-    [480, 3],
+    [923, 3],
+    [480, 4],
     [480, -1],
   ]) {
     await page.touchscreen.tap(x, 270)
@@ -594,7 +596,7 @@ try {
   assert.equal(resumed[0], false)
   assert.ok(resumed[2] > frame)
   assert.deepEqual(errors, [])
-  console.log('PASS  Pause help opens all four pages with keys and touch, then resumes the same fight')
+  console.log('PASS  Pause help opens all five pages with keys and touch, then resumes the same fight')
 
   await page.evaluate(() => {
     const { Run, scenes } = window.__gs
@@ -631,7 +633,14 @@ try {
   console.log('PASS  A price tap selects, and the lifted header buys only the selected card')
   await playBatControls(page)
   assert.deepEqual(errors, [])
-  console.log('PASS  Keyboard and touch can vault and juggle, climb and descend into the next street')
+  console.log(
+    'PASS  Keyboard and touch cover four returns, five stocks, a body slam, and a continuous climb and descent'
+  )
+  await playRelay(page, { tick, press, click, start })
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS  Change to Sori at a boss, reload, tag in Gangsoe by touch, then let the next coin expire'
+  )
 } finally {
   await browser.close()
 }

@@ -1,5 +1,6 @@
 // Plays the real build in Chromium: a bot fights, the script walks every screen.
-// Usage: node tests/journey.mjs [minutes] [skill] [danbi|taejin]   (needs `npm run build` first)
+// Usage: node tests/journey.mjs [minutes] [skill] [danbi|taejin|sori|gangsoe]   (needs `npm run build` first)
+import { ROSTER } from '../src/data/characters.js'
 import { launchBrowser } from './browser.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
@@ -12,7 +13,7 @@ const SHOTS = process.env.SHOTS || path.join(ROOT, 'output', 'journey')
 const minutes = +(process.argv[2] || 4)
 const skill = process.argv[3] || 'expert'
 const char = process.argv[4] || 'danbi'
-if (!['danbi', 'taejin'].includes(char)) throw new Error('Unknown slugger ' + char)
+if (!ROSTER.includes(char)) throw new Error('Unknown slugger ' + char)
 fs.rmSync(SHOTS, { recursive: true, force: true })
 fs.mkdirSync(SHOTS, { recursive: true })
 
@@ -35,11 +36,10 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 await page.goto(url)
 await page.waitForFunction(() => window.__game?.scene)
 await page.evaluate(
-  ({ skill, speed, char }) => {
+  ({ skill, speed, index }) => {
     const game = window.__game
     game.speed = speed
-    // A returning player can select Taejin. Give no DOJO upgrades or unlocked rewards.
-    if (char === 'taejin') game.save.unlocked.taejin = true
+    // A clean profile must reach all four batters on its very first credit.
     window.__seen = {}
     const startRuns = game.save.runs
     const startClears = game.save.clears
@@ -58,6 +58,12 @@ await page.evaluate(
       diagonal: [...diagonal],
       turns: [...turns],
       kills: window.__night?.kills,
+      techniques: Object.fromEntries(
+        ['pivot', 'reentry', 'bank', 'hammer', 'greatSpells', 'ssireum', 'echoHits'].map((k) => [
+          k,
+          window.__night?.tally[k] || 0,
+        ])
+      ),
       clock: Math.round((window.__night?.playFrames || 0) / 3600),
     })
     window.__stages = new Set()
@@ -69,6 +75,7 @@ await page.evaluate(
     let before
     const traversed = new Set(),
       turns = new Set()
+    const fullSpeed = (name) => !['Continue', 'LastPitch', 'Ending'].includes(name)
     const tick = game.step.bind(game)
     game.step = () => {
       const s = game.scene
@@ -110,7 +117,7 @@ await page.evaluate(
         if (!s.bot) s.bot = new window.__gs.Bot(skill, 7)
       }
       if (name === 'StageClear') window.__stages.add(s.run.stage)
-      if (name === 'Continue' || name === 'LastPitch') game.speed = 1
+      if (!fullSpeed(name)) game.speed = 1
       tick()
     }
     // the driver: one decision per animation frame
@@ -124,7 +131,10 @@ await page.evaluate(
       if (!s || game.trans) return
       const name = s.constructor.name
       // At high QA speeds the ten-second coin window could expire while taking its screenshot.
-      game.speed = name === 'Continue' || name === 'LastPitch' ? 1 : speed
+      game.speed = fullSpeed(name) ? speed : 1
+      // Never acknowledge the ending. At high speed a pending screenshot
+      // can outlive StageClear and release the wait on a different scene.
+      if (name === 'Ending') return
       if (s.run && !window.__night) window.__night = s.run
       if (name === 'StageClear') window.__stages.add(s.run.stage)
       if (name === 'GameOver' || game.save.runs > startRuns + 1) {
@@ -134,6 +144,7 @@ await page.evaluate(
       // hold on each new screen until the runner has had a look at it
       if (s !== window.__cur) {
         window.__cur = s
+        window.__visits = (window.__visits || 0) + 1
         window.__wait = name !== 'Fight'
       }
       if (window.__wait) return
@@ -143,7 +154,7 @@ await page.evaluate(
         if (s.paused) press('ok')
         return
       }
-      if (name === 'Select' && char === 'taejin' && s.i === 0) return press('right')
+      if (name === 'Select' && s.i !== index) return press('right')
       if (name === 'Title' && s.mode === 'attract') return press('ok')
       if (name === 'Shop') {
         // buy whatever is affordable, then leave
@@ -165,7 +176,7 @@ await page.evaluate(
     }
     setInterval(window.__drive, 75)
   },
-  { skill, char, speed: Number(process.env.GS_SPEED) || 36 }
+  { skill, index: ROSTER.indexOf(char), speed: Number(process.env.GS_SPEED) || 36 }
 )
 
 const seenShot = new Set()
@@ -180,6 +191,7 @@ while (Date.now() - t0 < minutes * 60000) {
     const r = s?.run
     return {
       scene: s?.constructor.name,
+      visit: window.__cur === s ? window.__visits : null,
       stage: r?.stage,
       score: r?.score,
       lives: r?.lives,
@@ -196,7 +208,10 @@ while (Date.now() - t0 < minutes * 60000) {
       path: path.join(SHOTS, String(seenShot.size).padStart(2, '0') + '-' + key.replace(/:/g, '_') + '.png'),
     })
   }
-  await page.evaluate(() => (window.__wait = false))
+  if (st.visit != null)
+    await page.evaluate((n) => {
+      if (window.__visits === n) window.__wait = false
+    }, st.visit)
   const line = `${st.scene} st${st.stage} ${st.node || ''} score ${st.score} lives ${st.lives} cont ${st.cont}`
   if (line !== last) console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', line)
   last = line
@@ -219,6 +234,12 @@ if (audit.traversed.length !== 30 || audit.turns.length !== 12)
   errors.push('Expected 30 vertical encounters on 12 distinct passages')
 if (audit.crossed.length !== 60 || audit.diagonal.length < 40)
   errors.push('Missing two-axis combat on the street')
+if (['average', 'expert'].includes(skill)) {
+  const moves = ['pivot', 'reentry', 'bank', 'hammer', 'greatSpells']
+  if (char === 'gangsoe') moves.push('ssireum')
+  if (char === 'sori') moves.push('echoHits')
+  for (const key of moves) if (!audit.techniques[key]) errors.push('Missing technique ' + key)
+}
 if (!seen.LastPitch) errors.push('Missing playable final pitch')
 console.log('screens:', Object.keys(seen).join(', '))
 console.log(errors.length ? 'ERRORS:\n' + errors.slice(0, 5).join('\n') : 'no errors')

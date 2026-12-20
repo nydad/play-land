@@ -43,6 +43,8 @@ export function defaults() {
     seenHelp: false,
     seenRallies: false,
     seenBatTips: false,
+    seenWeaves: false,
+    signatures: {},
     lastName: 'AAA',
     settings: { music: 7, sfx: 8, crt: true, shake: true, numbers: true },
   }
@@ -67,6 +69,7 @@ function read() {
       totals: { ...d.totals, ...obj(s.totals) },
       feats: obj(s.feats),
       colors: obj(s.colors),
+      signatures: obj(s.signatures),
       color: obj(s.color),
       scout: Array.isArray(s.scout) ? s.scout : [],
       hi: Array.isArray(s.hi) && s.hi.length ? s.hi : d.hi,

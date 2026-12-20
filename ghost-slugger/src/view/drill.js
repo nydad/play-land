@@ -1,6 +1,6 @@
 import * as g from '../core/gfx.js'
 import { C, panel, btn as label } from './ui.js'
-import { EXAMPLES } from '../sim/drill.js'
+import { EXAMPLES, PER_PAGE } from '../sim/drill.js'
 import { playerKey, drawWorld } from './world.js'
 
 // Share the visible edges with pointer navigation. A tap on the first
@@ -10,20 +10,22 @@ const LEFT = 28,
   DEMO = 242,
   TOP = 42,
   ROW = 30,
-  END = TOP + ROW * EXAMPLES.length
+  END = TOP + ROW * PER_PAGE
 export function drillTarget(i) {
   if (!i || i.y < TOP || i.y >= END) return
   if (i.x >= LEFT && i.x < DEMO - 4) return Math.floor((i.y - TOP) / ROW)
   if (i.x >= DEMO && i.x < RIGHT) return 'practice'
 }
-export function showDrill(d, btn, touch) {
-  const { w, index: i } = d,
-    p = w.player
+function commands(btn) {
   const hit = btn('a'),
-    jump = btn('b')
-  const keys = {
+    roll = btn('c')
+  return {
     A: hit,
-    B: jump,
+    B: btn('b'),
+    C: roll,
+    L: '뒤+' + roll,
+    U: '↓+' + roll,
+    G: '앞+' + hit,
     '<': '뒤+' + hit,
     '>': '앞+' + hit,
     '^': '↑+' + hit,
@@ -31,10 +33,19 @@ export function showDrill(d, btn, touch) {
     '*': hit,
     '!': hit,
   }
+}
+export function showDrill(d, btn, touch) {
+  const { w, index: i } = d,
+    p = w.player
+  const keys = commands(btn)
+  const offset = i - (i % PER_PAGE)
   const mid = (text, x, y, c, f = 's') => g.text(text, x, y, { c, f, align: 'center' })
-  mid(touch ? '기술 이름을 눌러 다시 보기' : '↑↓  기술 시범', 132, 31, C.cyan)
-  for (const [k, [title, seq]] of EXAMPLES.entries()) {
-    const y = TOP + 1 + ROW * k,
+  const group = offset ? '회피 연계와 고유 기술' : '방향 공격과 공중 연타'
+  mid((touch ? '누르기  ·  ' : '↑↓  ') + group, 132, 31, C.cyan)
+  for (let slot = 0; slot < PER_PAGE; slot++) {
+    const k = slot + offset,
+      [title, seq] = EXAMPLES[k]
+    const y = TOP + 1 + ROW * slot,
       active = k === i
     panel(LEFT, y, DEMO - LEFT - 4, 28)
     if (active) {
@@ -44,7 +55,14 @@ export function showDrill(d, btn, touch) {
     g.text(title, LEFT + 7, y + 8, { f: 'm', c: active ? C.gold : d.cleared.has(k) ? C.green : C.dim })
     if (d.cleared.has(k)) g.rect(LEFT + 2, y + 12, 3, 4, C.green)
     const inputs = [...seq].map((key) => keys[key])
-    const pad = 4
+    const free = DEMO - 11 - (LEFT + 7 + g.measure(title, 'm'))
+    const pad = Math.max(
+      1,
+      Math.min(
+        5,
+        Math.floor((free - 3 - inputs.reduce((n, t) => n + g.measure(t, 's'), 0)) / (inputs.length - 1))
+      )
+    )
     let x = DEMO - 11 - inputs.reduce((n, t) => n + g.measure(t, 's'), 0) - pad * (inputs.length - 1)
     for (const [n, key] of inputs.entries()) {
       const hi = active && n === d.n - 1
@@ -74,21 +92,39 @@ export function showDrill(d, btn, touch) {
   g.ctx.clip()
   g.rect(DEMO + 4, 166, RIGHT - DEMO - 8, 32, '#221a33')
   for (const y of [168, 174, 183, 195]) g.rect(DEMO + 4, y, RIGHT - DEMO - 8, 1, '#392847')
-  const center = Math.min(184, Math.max(134, p.x + 15 * p.dir))
+  const center = Math.min(199, Math.max(127, p.x + (EXAMPLES[i][3] === 'bank' ? 48 : 15 * p.dir)))
   const px = (e) => cx + Math.round((e.x - center) * 1.1)
-  for (const a of [...w.enemies, p]) g.oval(px(a), base + 1, 19, 3, '#100d20')
-  for (const e of w.enemies)
-    g.spr(e.frame, px(e), base - e.z * 1.1, { flip: e.dir < 0, scale: sc, flash: w.hitstop ? 0.45 : 0 })
-  g.spr(playerKey(p), px(p), base - p.z * 1.1, { flip: p.dir < 0, scale: sc })
+  const ground = (a) => base + Math.round((a.y - 228) * 0.53)
+  const actors = [...w.enemies, p].sort((a, b) => a.y - b.y)
+  for (const a of actors) g.oval(px(a), ground(a) + 1, 19, 3, '#100d20')
+  for (const a of actors) {
+    const self = a === p
+    g.spr(self ? playerKey(a) : a.frame, px(a), ground(a) - a.z * 1.1, {
+      flip: a.dir < 0,
+      scale: sc,
+      flash: !self && w.hitstop && p.hitSet?.has(a) ? 0.45 : 0,
+    })
+  }
   for (const f of w.fx)
     if (f.type === 'spark' && f.t < 0.085) {
       const x = cx + (f.x - center) * 1.1,
-        y = base - f.z * 1.1
+        y = ground(f) - f.z * 1.1
       g.rect(x - 7, y - 1, 14, 2, C.gold)
       g.rect(x - 1, y - 7, 2, 14, C.gold)
       g.rect(x - 2, y - 2, 4, 4, C.cream)
     }
-  if (p.bounceAt != null && w.time - p.bounceAt < 0.26) g.ring(px(w.enemies[0]), base, 23, 5, C.gold)
+  if (p.bounceAt != null && w.time - p.bounceAt < 0.26)
+    g.ring(px(w.enemies[0]), ground(w.enemies[0]), 23, 5, C.gold)
+  if (EXAMPLES[i][1][d.n] === '!' && d.cue()) g.ring(px(p) + 15 * p.dir, ground(p) - 36, 9, 9, C.gold)
+  for (const f of w.fx)
+    if (f.type === 'silk' || f.type === 'fault')
+      g.ring(
+        px(f),
+        ground(f) - f.z,
+        (f.r * f.t) / f.life,
+        ((f.r * f.t) / f.life) * (f.type === 'silk' ? 0.42 : 0.21),
+        f.color
+      )
   g.ctx.restore()
   mid(EXAMPLES[i][2], cx, 205, C.cream)
   mid('앞뒤는 캐릭터 기준   ·   금색은 타이밍에 맞춰 새로 누르기', 240, 234, C.gold)
@@ -109,16 +145,7 @@ export function showPractice(d, game) {
   mid(title, 240, 8, C.cream, 'l')
   g.text(label(game, 'pause') + '  돌아가기', 466, 9, { f: 'm', c: C.gold, align: 'right' })
   const hit = label(game, 'a')
-  const names = {
-    A: hit,
-    B: label(game, 'b'),
-    '<': '뒤+' + hit,
-    '>': '앞+' + hit,
-    '^': '↑+' + hit,
-    v: '↓+' + hit,
-    '!': hit,
-    '*': hit,
-  }
+  const names = commands((key) => label(game, key))
   const unit = game.touchMode ? 77 : 65
   const first = 240 - 0.5 * (seq.length - 1) * unit
   const timed = seq[d.n] === '!' || seq[d.n] === '*'
@@ -133,8 +160,11 @@ export function showPractice(d, game) {
     g.rect(x - unit / 2 + 6, 31, unit - 12, 19, fill)
     if (i) mid('>', x - unit / 2, 34, done || now ? C.cream : C.line)
     // "Forward" swaps on the vault. Show the physical input here.
+    const forward = k === '>' || k === 'G'
     const cmd =
-      now && (k === '<' || k === '>') ? ((k === '>') === (p.dir === 1) ? '→' : '←') + '+' + hit : names[k]
+      now && (forward || k === '<' || k === 'L')
+        ? (forward === (p.dir === 1) ? '→' : '←') + '+' + (k === 'L' ? label(game, 'c') : hit)
+        : names[k]
     g.text(cmd, x, 34, { f: 'm', align: 'center', c: col })
   }
   const hint = d.message

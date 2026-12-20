@@ -1,3 +1,4 @@
+import { ROSTER } from '../src/data/characters.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Drill, EXAMPLES } from '../src/sim/drill.js'
@@ -15,7 +16,7 @@ function record(i, char) {
   for (let j = 0; j < 340 && demo.index === i; j++) demo.tick()
   return inputs
 }
-for (const char of ['danbi', 'taejin']) {
+for (const char of ROSTER) {
   for (const [i, [title, seq, , tally]] of EXAMPLES.entries()) {
     test(char + ' can clear ' + title + ' with the real input sequence and the room resets cleanly', () => {
       const d = new Drill(char)

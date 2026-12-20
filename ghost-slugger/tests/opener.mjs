@@ -1,5 +1,6 @@
 // Compare two input policies under identical first-life conditions.
 // Stop on the first lethal hit or after three minutes of real 60 Hz steps.
+import { ROSTER } from '../src/data/characters.js'
 import assert from 'node:assert/strict'
 import { ahead } from '../src/sim/path.js'
 import { blankFrame } from '../src/core/input.js'
@@ -28,7 +29,7 @@ function repeat(w) {
   return frame
 }
 
-for (const char of ['danbi', 'taejin']) {
+for (const char of ROSTER) {
   for (const policy of ['repeat', 'expert']) {
     let lost = 0
     let ko = 0

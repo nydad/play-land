@@ -1,6 +1,7 @@
 // At a regular interval, make a second world from the on-disk format.
 // Feed identical buttons until the next save and compare every frame.
 // Deliberately enter even the last district without early-stage gear.
+import { ROSTER } from '../src/data/characters.js'
 import { StreetWorld } from '../src/sim/street.js'
 import { Run } from '../src/sim/run.js'
 import { Bot } from '../src/sim/bot.js'
@@ -59,7 +60,7 @@ function state(w) {
 let count = 0,
   maxBytes = 0
 const actions = new Set()
-for (const char of ['danbi', 'taejin'])
+for (const char of ROSTER)
   for (let stage = 0; stage < 6; stage++) {
     const w = new StreetWorld(new Run({ stage, arcade: true, seed: 85, char }))
     const bot = new Bot('average', 1402)

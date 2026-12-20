@@ -1,5 +1,6 @@
-// Measure crowding in eight repeatable nights. Count active grounded opponents in view.
+// Measure crowding over eight repeatable nights per slugger. Count active grounded opponents in view.
 // Ignore hit stops, bosses, bonus targets, knockdowns and entry animation.
+import { ROSTER } from '../src/data/characters.js'
 import { World } from '../src/sim/world.js'
 import { playStreet } from './lib/street.mjs'
 import { playRun } from './lib/sim.mjs'
@@ -49,14 +50,16 @@ World.prototype.step = function (input) {
   return result
 }
 try {
-  for (let seed = 1; seed <= 8; seed++) {
-    const r = (process.argv.includes('--legacy') ? playRun : playStreet)({
-      seed,
-      skill: seed % 2 ? 'average' : 'novice',
-      char: seed % 3 ? 'danbi' : 'taejin',
-    })
-    if (r.stuck || r.districts?.at(-1).timeout) throw new Error('Room timeout on seed ' + seed)
-  }
+  const legacy = process.argv.includes('--legacy')
+  for (const char of legacy ? ROSTER.slice(0, 2) : ROSTER)
+    for (let seed = 1; seed <= 8; seed++) {
+      const r = (legacy ? playRun : playStreet)({
+        seed,
+        skill: seed % 2 ? 'average' : 'novice',
+        char,
+      })
+      if (r.stuck || r.districts?.at(-1).timeout) throw new Error('Room timeout on seed ' + seed)
+    }
 } finally {
   World.prototype.step = step
 }

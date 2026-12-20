@@ -1,5 +1,5 @@
 // Dojo upgrades, records, options and the how-to page.
-import { Drill, EXAMPLES } from '../sim/drill.js'
+import { Drill, PER_PAGE } from '../sim/drill.js'
 import { drillTarget, showDrill, showPractice } from '../view/drill.js'
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas } from '../core/util.js'
@@ -415,13 +415,22 @@ function drawControls(game) {
 
 // Four pages. The second replay doubles as an optional batting practice.
 // Left/right still turns the page and OK on the last page leaves.
-const HELP_PAGES = 4
+const HELP_PAGES = 5
 export class HowTo {
   constructor(o = {}) {
     this.next = o.next
     this.t = 0
     this.page = 0
     this.char = o.char || 'danbi'
+  }
+  onLesson() {
+    return this.page === 1 || this.page === 2
+  }
+  lesson() {
+    const d = (this.drill ??= new Drill(this.char))
+    const offset = (this.page - 1) * PER_PAGE
+    if (d.index < offset || d.index >= offset + PER_PAGE) d.reset(offset)
+    return d
   }
   wantsPad() {
     return !!this.drill?.practising
@@ -461,8 +470,9 @@ export class HowTo {
     }
     const last = this.page === HELP_PAGES - 1
     if (inp.pressed.right && !last) return turn(1)
-    if (this.page === 1) {
-      const d = (this.drill ??= new Drill(this.char))
+    if (this.onLesson()) {
+      const d = this.lesson(),
+        offset = (this.page - 1) * PER_PAGE
       const target = drillTarget(inp.pointer)
       if (inp.pressed.d || target === 'practice') {
         d.start(true)
@@ -470,12 +480,12 @@ export class HowTo {
         return
       }
       if (inp.pressed.up || inp.pressed.down) {
-        d.reset((d.index + (inp.pressed.up ? -1 : 1) + EXAMPLES.length) % EXAMPLES.length)
+        d.reset(offset + ((d.index + (inp.pressed.up ? -1 : 1) + PER_PAGE) % PER_PAGE))
         game.sfx('move')
         return
       }
       if (typeof target === 'number') {
-        d.reset(target)
+        d.reset(offset + target)
         game.sfx('move')
         return
       }
@@ -501,35 +511,33 @@ export class HowTo {
     g.text(this.page + 1 + '/' + HELP_PAGES, W - 16, 12, { f: 'm', c: C.dim, align: 'right' })
     const b = (k) => btn(game, k)
     const last = this.page === HELP_PAGES - 1
-    // TAEJIN stays a '?' here until SELECT shows him
-    const jin = !!game.save.unlocked.taejin
-    if (this.page === 0) this.basics(b, jin)
-    else if (this.page === 1) showDrill((this.drill ??= new Drill(this.char)), b, game.touchMode)
-    else if (this.page === 2) this.floor(b, game.touchMode)
-    else this.sluggers(b, jin)
+    if (this.page === 0) this.basics(b)
+    else if (this.onLesson()) showDrill(this.lesson(), b, game.touchMode)
+    else if (this.page === 3) this.floor(b, game.touchMode)
+    else this.sluggers(b)
     // BACK leaves from any page
     hints(game, [
       ['ok', last ? 'GOT IT' : 'NEXT'],
       ['back', 'BACK'],
     ])
-    if (this.page !== 1 && Math.floor(this.t * 2) % 2) {
+    if (!this.onLesson() && Math.floor(this.t * 2) % 2) {
       // in the 14px margin, clear of the row and column borders
       const o = { f: 'm', c: C.gold, align: 'center' }
       if (!last) g.text('▶', W - 7, 128, o)
       if (this.page > 0) g.text('◀', 7, 128, o)
     }
   }
-  basics(b, jin) {
+  basics(b) {
     const hit = b('a')
     const rows = [
-      [hit + ' 연타', 'COMBO', '마지막에 적을 날려 뒷줄까지 친다. 단비는 3타.' + (jin ? ' 태진은 4타.' : '')],
+      [hit + ' 연타', 'COMBO', '세 번째 타격으로 적을 날려 뒷줄까지 친다. 태진은 네 번째.'],
       ['↑ + ' + hit, 'LAUNCH', '한 대 맞힌 뒤 올려친다. 뜨면 ' + hit + ' 두 번으로 추격과 내려찍기.'],
       ['↓ + ' + hit, 'SWEEP', '맞힌 뒤 아래로 돌려치면 등 뒤까지 쓸어 넘어뜨린다.'],
       ['HOLD ' + hit, 'CHARGE', '누르다 흰빛에 떼면 정타. 보랏빛까지 모아 떼면 SP 1칸을 쓴다.'],
       ['→ →', 'RUN', '두 번 눌러 달린다. 달리며 ' + hit + ' 돌진, ' + b('b') + ' 멀리뛰기.'],
-      [b('c'), 'DODGE', '맞기 직전에 피하면 다음 타격은 치명타. 피하며 ' + hit + ' 올려치기.'],
+      [b('c'), 'DODGE', '맞힌 뒤 피하고 다시 공격. 맞기 직전 피하면 다음 타격은 치명타.'],
       [hit + ' ▶ 탄', 'RETURN', '탄이 닿기 직전에 쳐서 돌려보낸다. 흰 테두리는 피한다.'],
-      [b('d'), 'SPECIAL', '최대 5칸. 3칸부터 2칸 소모. 기력이 없으면 8 HP로 탈출.'],
+      [b('d'), 'SPECIAL', '최대 5칸. 3칸부터 2칸을 써서 강화. 1칸 미만은 8 HP로 탈출.'],
       [b('b'), 'JUMP', '충격파를 넘는다. 공중 ' + hit + ' 내려찍기. 누워 있는 적 곁에서 ' + hit + ' 추가타.'],
       [
         '→ 적',
@@ -581,51 +589,59 @@ export class HowTo {
       { f: 's', c: C.cyan, align: 'center' }
     )
   }
-  sluggers(b, jin) {
-    // what each slugger does differently
-    const cols = [
+  sluggers(b) {
+    const hit = b('a'),
+      sp = b('d'),
+      roll = b('c')
+    const players = [
       [
-        'DANBI',
-        C.red,
-        [
-          ['SLIDE', '달리며 ' + b('a') + '. 낮게 파고들어 두 번 친다.'],
-          ['혜성구', '보랏빛에 떼면 앞줄을 뚫고 탄까지 되받아친다.'],
-          ['GIANT SWING', '잡고 앞+' + b('a') + '. 두 바퀴 돌려 주위를 쓸고 던진다.'],
-          ['ARMOR', '모을 때 약한 공격은 피해 절반. 흰빛에 맞추면 막는다.'],
-          ['백호 · TIGER SWING', '백호 돌진. 금색이면 두 마리. 잡고 ' + b('d') + '면 회전 던지기.'],
-        ],
+        'danbi',
+        '모으는 동안 버틴다. 잡고 앞+' + hit + '로 돌려 던진다.',
+        '혜성구로 탄을 되친다.',
+        '백호 두 마리가 양쪽에서 달려든다.',
+        '회전 던지기',
       ],
       [
-        'TAEJIN',
-        C.cyan,
-        [
-          ['분신타', '보랏빛에 떼면 두 분신이 적을 모아 날린다.'],
-          ['AIR × 2', '공중 ' + b('a') + '는 올려치기, 한 번 더 누르면 내려찍기.'],
-          ['FLYING KNEE', '달리며 ' + b('a') + '. 줄을 뚫고 마지막 적을 띄운다.'],
-          ['DODGE', '맞힌 순간 DODGE로 끊고, DODGE 중에 또 DODGE.'],
-          ['WISP DASH · FUNGO', '세 번 돌진. 금색이면 교차 베기 추가. 잡고 ' + b('d') + '면 홈런.'],
-        ],
+        'taejin',
+        '공중 ' + hit + ' 두 번으로 띄우고 찍는다. ' + roll + ' 연속 회피.',
+        '분신 둘이 적을 모아 친다.',
+        '세 번 돌진한 뒤 십자로 벤다.',
+        '뜬공 홈런',
+      ],
+      [
+        'sori',
+        '한 대 맞히고 금빛이 돌 때 ' + hit + '. 옆줄까지 울린다.',
+        '댕기로 적을 끌어당긴다.',
+        '대강강술래로 모은 적을 날린다.',
+        '연날리기',
+      ],
+      [
+        'gangsoe',
+        '첫 타 뒤 앞+' + hit + '로 잡고 ↓+' + hit + '로 뒤에 메친다.',
+        '어깨로 밀어붙인다.',
+        '발구름의 여진이 두 번 더 퍼진다.',
+        '천하장사',
       ],
     ]
-    // every move line fits on one row at 206; the column has the page, so a move gets 36
-    cols.forEach(([name, col, list], c) => {
-      const x = 14 + c * 230,
-        y = 34
-      const id = name.toLowerCase()
-      if (id === 'taejin' && !jin) {
-        // SELECT's own words for the locked slot
-        panel(x, y, 222, 200, { title: '?', titleColor: C.ink, line: C.line })
-        g.text('LOCKED', x + 111, y + 84, { f: 'xl', c: C.dim, align: 'center' })
-        g.text('첫 보스를 잡으면 열린다.', x + 111, y + 106, { f: 'm', c: C.dim, align: 'center' })
-        return
-      }
-      panel(x, y, 222, 200, { title: name, titleColor: C.ink, line: col })
-      g.text(CHARACTERS[id].style, x + 214, y + 8, { f: 'm', c: col, align: 'right' })
-      list.forEach(([k, d], i) => {
-        const yy = y + 12 + i * 36
-        g.text(k, x + 8, yy, { f: 'm', c: C.gold })
-        para(d, x + 8, yy + 13, 206, { f: 's', c: C.cream, lh: 9 })
-      })
+    players.forEach(([id, signature, charge, spell, grab], i) => {
+      const ch = CHARACTERS[id],
+        y = 31 + i * 50
+      panel(15, y, 450, 47, { line: '#403657' })
+      g.rect(15, y, 3, 47, ch.tint)
+      g.image(ch.face + '_hud', 24, y + 10)
+      g.text(ch.name, 58, y + 8, { f: 'm', c: ch.tint })
+      g.text(ch.role, 58, y + 26, { f: 's', c: C.cream })
+      g.text(signature, 97, y + 4, { f: 'm', c: C.cream })
+      g.text('보랏빛', 97, y + 21, { f: 's', c: '#dfb2ff' })
+      g.text(charge, 134, y + 21, { f: 's', c: C.cream })
+      g.text('잡고 ' + sp + '  ' + grab, 453, y + 21, { f: 's', align: 'right', c: ch.tint })
+      g.text('SP ×2', 97, y + 34, { f: 's', c: C.gold })
+      g.text(spell, 134, y + 34, { f: 's', c: C.cream })
+    })
+    g.text('목숨을 모두 쓰면 CONTINUE에서 다른 타자를 고를 수 있다.', W / 2, 235, {
+      f: 's',
+      c: C.gold,
+      align: 'center',
     })
   }
 }

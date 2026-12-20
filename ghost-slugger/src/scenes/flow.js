@@ -29,12 +29,19 @@ export function newRun(game, o = {}) {
   run.prologue = !o.daily && !run.gate && !s.runs
   // a new save gets the gentle first group and the fight tips (sim/run.js rookie)
   run.rookie = !o.daily && rookie(s)
-  // Veterans keep their old profile and difficulty. Give them just the
-  // four new move cues on their first street, without replaying the intro.
+  // New mechanics can teach themselves without resetting a returning profile.
   run.batTips = !o.daily && !s.seenBatTips
   if (run.batTips) s.seenBatTips = true
   run.rallyTips = !o.daily && !s.seenRallies
   if (run.rallyTips) s.seenRallies = true
+  run.weaveTips = !o.daily && !s.seenWeaves
+  if (run.weaveTips) s.seenWeaves = true
+  // A change of character costs no time in the middle of a fight. The
+  // next *start* with that batter can still teach the signature move.
+  if (!o.daily && ['sori', 'gangsoe'].includes(run.char) && !s.signatures[run.char]) {
+    run.signatureTip = run.char
+    s.signatures[run.char] = true
+  }
   s.runs++
   game.persist()
   stageIntro(game, run)

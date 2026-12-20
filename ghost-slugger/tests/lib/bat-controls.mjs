@@ -42,7 +42,12 @@ export async function playBatControls(page) {
           return { id, x: r.x + r.width / 2, y: r.y + r.height / 2 }
         }
         return touch
-          ? { stick: centre('#pad .base', 1), button: centre('#pad .b-a', 2), jump: centre('#pad .b-b', 3) }
+          ? {
+              stick: centre('#pad .base', 1),
+              button: centre('#pad .b-a', 2),
+              jump: centre('#pad .b-b', 3),
+              roll: centre('#pad .b-c', 4),
+            }
           : {}
       },
       { touch, char }
@@ -65,7 +70,7 @@ export async function playBatControls(page) {
                 : a?.[until] && w.hitstop > 0
         if (actual) {
           game.draw()
-          return { frame: p.frame, combo: w.combo, sp: p.sp, drive: w.drive?.kind, z: p.z }
+          return { frame: p.frame, combo: w.combo, sp: p.sp, drive: w.drive?.kind, weave: a?.weave, z: p.z }
         }
         window.tick(1)
       }
@@ -78,26 +83,37 @@ export async function playBatControls(page) {
   try {
     for (const touch of [false, true]) {
       const char = touch ? 'taejin' : 'danbi'
-      const { stick, button, jump } = await setup(touch, char)
-      const attack = async (up = false, x = 0) => {
+      const { stick, button, jump, roll } = await setup(touch, char)
+      const command = async (x, y, dodge = false) => {
         if (touch) {
-          if (up || x) {
+          const key = dodge ? roll : button
+          if (x || y) {
             await touchEvent('touchStart', stick)
-            const held = { ...stick, x: stick.x + x * 37, y: stick.y - (up ? 37 : 0) }
+            const held = { ...stick, x: stick.x + x * 37, y: stick.y + y * 37 }
             await touchEvent('touchMove', held)
-            await touchEvent('touchStart', held, button)
-          } else await touchEvent('touchStart', button)
+            await page.waitForFunction(
+              ([x, y]) => {
+                const v = window.__game.input.stick
+                return Math.abs(v.x - x) < 0.2 && Math.abs(v.y - y) < 0.2
+              },
+              [x, y],
+              { timeout: 4500 }
+            )
+            await touchEvent('touchStart', held, key)
+          } else await touchEvent('touchStart', key)
           await tick()
           await touchEvent('touchEnd')
         } else {
-          const dir = up ? 'ArrowUp' : x === 1 ? 'ArrowRight' : x === -1 ? 'ArrowLeft' : null
+          const dir =
+            y < 0 ? 'ArrowUp' : y > 0 ? 'ArrowDown' : x > 0 ? 'ArrowRight' : x < 0 ? 'ArrowLeft' : null
           if (dir) await page.keyboard.down(dir)
-          await page.keyboard.press('z')
+          await page.keyboard.press(dodge ? 'c' : 'z')
           await tick()
           if (dir) await page.keyboard.up(dir)
         }
         await tick()
       }
+      const attack = (up = false, x = 0) => command(x, up ? -1 : 0)
       await attack()
       await inspect('branch')
       await attack(true)
@@ -138,6 +154,68 @@ export async function playBatControls(page) {
       assert.equal(spent.drive, touch ? 'doublecut' : 'comet')
       assert.ok(spent.sp < stock - 85)
       await tick(60)
+      // The dodge is pressed during impact. Release the stick before
+      // the game unfreezes to exercise the physical input buffer.
+      for (const [hero, move, x, y] of [
+        ['danbi', 'pivot', 0, 0],
+        ['taejin', 'reentry', -1, 0],
+        ['sori', 'bank', 0, 1],
+        ['gangsoe', 'hammer', 0, 0],
+      ]) {
+        await setup(touch, hero)
+        await attack()
+        await inspect('branch')
+        if (move === 'hammer') {
+          await attack(true)
+          await inspect('rise')
+          await attack()
+          await inspect('chase')
+        }
+        await command(x, y, true)
+        await attack()
+        const result = await inspect('weave')
+        assert.equal(result.weave, move)
+        assert.ok(result.combo > 1)
+        // Freeze a quiet pack, without secondary contacts refilling SP.
+        await setup(touch, hero)
+        await page.evaluate(() => {
+          const g = window.__game,
+            w = g.scene.w
+          w.player.sp = 500
+          w.enemies = []
+          g.updatePad()
+          g.draw()
+        })
+        for (const [expected, button] of [
+          [300, 'SP×2'],
+          [100, 'SP×2'],
+          [0, 'SP'],
+        ]) {
+          if (touch) {
+            const sp = page.locator('#pad .b-d')
+            assert.equal(await sp.textContent(), button)
+            await sp.tap({ timeout: 4000 })
+          } else await page.keyboard.press('v')
+          await tick(90)
+          const spent = await page.evaluate(() => {
+            const g = window.__game,
+              w = g.scene.w
+            g.updatePad()
+            g.draw()
+            return [w.player.sp, w.run.tally.greatSpells || 0, w.run.tally.spells || 0]
+          })
+          assert.deepEqual(spent, [expected, expected === 300 ? 1 : 2, expected ? 0 : 1], hero + ' ' + touch)
+        }
+      }
+      await setup(touch, 'gangsoe')
+      await attack()
+      await inspect('branch')
+      await attack(false, 1)
+      await tick(16)
+      assert.equal(await page.evaluate(() => window.__game.scene.w.player.st), 'grab')
+      await command(0, 1)
+      await tick(26)
+      assert.equal(await page.evaluate(() => window.__game.scene.run.tally.ssireum), 1)
       // Clear the pack in the fixture, then leave each landing with
       // continuous physical input. A turn must not restart the scene
       // or ask for an extra tap. Test both the ascent and descent.

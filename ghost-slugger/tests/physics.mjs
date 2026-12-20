@@ -1,12 +1,15 @@
 // A completed room can still contain broken frames. Check each simulated tick,
 // before life/continue handling can mask an invalid state. Prefer ELITE routes.
 // Usage: node tests/physics.mjs [gate=all] [firstSeed=101] [count=10]
+import { ROSTER } from '../src/data/characters.js'
+import { SP_CAP } from '../src/data/spirit.js'
 import { playStreet } from './lib/street.mjs'
 import { playRun, DOJO_MAX } from './lib/sim.mjs'
 import { setProfile } from '../src/data/feats.js'
 import assert from 'node:assert/strict'
 
 const legacy = process.argv.includes('--legacy')
+const lineup = legacy ? ROSTER.slice(0, 2) : ROSTER
 const gates = process.argv[2] && process.argv[2] !== 'all' ? [Number(process.argv[2])] : [0, 5, 10]
 const first = Number(process.argv[3] ?? 101)
 const count = Number(process.argv[4] ?? 10)
@@ -17,7 +20,7 @@ for (const gate of gates) {
     rooms = 0,
     failed = 0
   for (let seed = first; seed < first + count; seed++)
-    for (const char of ['danbi', 'taejin']) {
+    for (const char of lineup) {
       setProfile(gate ? null : {})
       const skill = gate ? 'expert' : seed % 2 ? 'novice' : 'average'
       const errors = new Map()
@@ -43,6 +46,7 @@ for (const gate of gates) {
           frames++
           const p = w.player
           if (!Number.isFinite(p.x + p.y + p.z + p.hp + p.sp + w.run.score)) fail('invalid player value', w)
+          if (p.sp < 0 || p.sp > SP_CAP) fail('SP out of range', w)
           if (p.hp < 0 || p.hp > w.b.maxHp) fail('HP out of range', w)
           if (p.hp <= 0 && !p.dying && p.st !== 'dead' && p.st !== 'out') fail('active at zero HP', w)
           if (p.hp <= 0 && (w.phase === 'clear' || w.result === 'clear')) fail('clear during KO', w)
@@ -96,6 +100,6 @@ for (const gate of gates) {
         )
       }
     }
-  console.log(JSON.stringify({ gate, first, count, runs: count * 2, frames, rooms, failed }))
+  console.log(JSON.stringify({ gate, first, count, runs: count * lineup.length, frames, rooms, failed }))
   if (failed) process.exitCode = 1
 }

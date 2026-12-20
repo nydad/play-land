@@ -405,7 +405,11 @@ function fightTip(game, w) {
   if (w.player.st === 'clinch' && w.player.t < 0.34)
     return { text: btn(game, 'b') + '  점프 탈출!', col: C.cyan, fill: 1 - w.player.t / 0.34 }
   const basic = w.run.rookie && !w.run.gate
-  const moves = w.belt && !w.run.stage && !w.boss && (w.run.batTips || w.run.rallyTips)
+  const moves =
+    w.belt &&
+    !w.run.stage &&
+    !w.boss &&
+    (w.run.batTips || w.run.rallyTips || w.run.weaveTips || w.run.signatureTip)
   if (w.phase !== 'fight' || (!basic && !moves) || w.player.dying || gimPlate(w)) return
   const p = w.player,
     a = btn(game, 'a'),
@@ -421,6 +425,21 @@ function fightTip(game, w) {
     const elapsed = w.time - w.belt.started
     if (elapsed > 1.25 && elapsed < 5.65 && p.st !== 'charge') {
       const n = w.belt.index
+      if (w.run.signatureTip === w.run.char && n === (w.run.batTips ? 3 : 1)) {
+        if (p.sheet === 'sori' && !w.run.tally.echoHits)
+          return { text: a + ' 적중  ·  금빛에 다시 ' + a + '  옆줄까지 울리기', col: '#ffb6e4' }
+        if (p.sheet === 'gangsoe' && !w.run.tally.ssireum)
+          return { text: a + ' 적중  ·  앞+' + a + ' 잡고 ↓+' + a + '  메치기', col: C.gold }
+      }
+      if (w.run.weaveTips) {
+        const c = btn(game, 'c')
+        if (n === (w.run.batTips || w.run.rallyTips ? 7 : 2) && !w.run.tally.pivot)
+          return { text: a + ' 적중  ·  ' + c + '  뒤로 넘어가며 ' + a, col: C.cyan }
+        if (n === 8 && !w.run.tally.bank)
+          return { text: a + ' 적중  ·  ↓+' + c + '  옆으로 피하고 ' + a, col: C.gold }
+        if (n === 12 && !w.run.tally.reentry)
+          return { text: a + ' 적중  ·  뒤+' + c + '  물러섰다가 ' + a, col: C.cyan }
+      }
       if (w.run.rallyTips) {
         if (n === 1 && !w.run.batTips && !w.run.tally.hooks)
           return { text: '첫 타 적중  ·  뒤 + ' + a + '  적 모으기', col: C.cyan }
@@ -442,7 +461,11 @@ function fightTip(game, w) {
         return { text: '적이 뜨면  ' + a + '  두 번  공중 추격', col: C.gold }
       if (w.belt.index === 3 && !w.run.tally.sweeps)
         return { text: a + ' 적중 뒤  ↓ + ' + a + '  뒤까지 회전', col: C.cyan }
-      if (w.belt.index === 4 && p.sp >= 100 && !w.run.tally.comet && !w.run.tally.doublecut)
+      if (
+        w.belt.index === 4 &&
+        p.sp >= 100 &&
+        !['comet', 'doublecut', 'ribbon', 'ram'].some((k) => w.run.tally[k])
+      )
         return { text: a + ' 길게  보랏빛에 떼기  SP -1', col: '#f0b6ff' }
     }
   }

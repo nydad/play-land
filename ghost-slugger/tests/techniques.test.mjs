@@ -1,3 +1,4 @@
+import { ROSTER } from '../src/data/characters.js'
 // Hit-confirm inputs go through the same 60 Hz buffer as the keyboard.
 // Use long enemy wind-ups so startup, hit-stop, juggle and recovery run
 // in the real simulation without the target deciding to leave the lane.
@@ -391,9 +392,9 @@ test('gold timing rewards the fresh tap on recovery and not the buffered version
   for (const id of ['hook', 'rushhit', 'liner', 'volley', 'bounce', 'accent']) assert.ok(SFX[id], id)
 })
 
-test('the six in-game demonstrations actually land for both sluggers', async () => {
+test('the twelve demonstrations actually land on every slugger’s practice screen', async () => {
   const { Drill, EXAMPLES } = await import('../src/sim/drill.js')
-  for (const char of ['danbi', 'taejin']) {
+  for (const char of ROSTER) {
     const d = new Drill(char)
     for (const [i, [name, seq, , tally]] of EXAMPLES.entries()) {
       d.reset(i)

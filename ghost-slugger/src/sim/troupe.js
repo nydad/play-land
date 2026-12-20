@@ -161,8 +161,10 @@ export function downbeat(w, p, e, a) {
 
 // A held direction is enough to walk into a conventional grab. The
 // forward punch is faster but must catch a currently reeling body.
+// A hook already promised the player its forward rush on that input.
 export function clinchTarget(w, p, a) {
-  if (!w.belt || p.sheet !== 'gangsoe' || !a.branch || p.ride || p.aimY || p.aimX !== p.dir || p.z) return
+  if (!w.belt || p.sheet !== 'gangsoe' || !a.branch || a.hook || p.ride || p.aimY || p.aimX !== p.dir || p.z)
+    return
   let d = Infinity,
     pick
   for (const e of p.hitSet) {

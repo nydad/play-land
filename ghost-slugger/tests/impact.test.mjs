@@ -829,3 +829,78 @@ test('a wall-side shield steps out from behind Geumgap, then can attack once the
     assert.equal(shield.token, 'melee')
   }
 })
+
+test('FINAL RAGE commits both volleys to the marked rows even when the player crosses', () => {
+  for (const dir of [-1, 1]) {
+    const { w, b, p, step } = bossRoom(6, 'fire')
+    b.phase = 3
+    b.hp = Math.round(b.max * 0.2)
+    p.x = b.x + dir * 96
+    p.inv = 20
+    step()
+    const aim = b.mv.fire
+    assert.equal(aim.dir, dir)
+    assert.equal(new Set(aim.rows).size, 4)
+    p.x = b.x - dir * 96
+    const waves = []
+    for (let t = 0; t < 110; t++) {
+      step()
+      if (w.shots.length) {
+        for (const shot of w.shots) assert.equal(Math.sign(shot.vx), dir)
+        waves.push(w.shots.map((s) => s.y))
+        w.shots.length = 0
+      }
+    }
+    assert.deepEqual(waves, [aim.rows, aim.rows])
+  }
+})
+
+test('FINAL RAGE ends random reinforcements and leaves enemies already on the floor', () => {
+  const { w, b } = bossRoom(6, 'claw')
+  b.phase = 2
+  w.trickleT = 0
+  w.trickle(1 / 60)
+  const adds = w.enemies.filter((e) => e !== b)
+  assert.equal(adds.length, 1)
+  b.phase = 3
+  w.trickle(10)
+  assert.deepEqual(
+    w.enemies.filter((e) => e !== b),
+    adds
+  )
+})
+
+test('both walls of fire spare the gap and hit a foot on a warned row', () => {
+  for (const dir of [-1, 1]) {
+    const { w, b, p, step } = bossRoom(6, 'fire')
+    b.phase = 3
+    b.hp = Math.round(b.max * 0.2)
+    p.x = b.x + dir * 84
+    step()
+    const rows = b.mv.fire.rows
+    const ys = Array.from({ length: 5 }, (_, i) => w.floor[0] + 4 + ((w.floor[1] - w.floor[0] - 8) * i) / 4)
+    const gap = ys.find((y) => !rows.includes(y))
+    const row = rows.reduce((a, b) => (Math.abs(a - gap) < Math.abs(b - gap) ? a : b))
+    const toward = Math.sign(gap - row)
+    let waves = 0
+    for (let t = 0; t < 103; t++) {
+      step()
+      if (!w.shots.length) continue
+      waves++
+      for (const shot of w.shots) shot.x = p.x
+      const hp = p.hp
+      p.y = gap
+      updateShots(w, 0, 0)
+      assert.equal(p.hp, hp)
+      p.y = row + 9 * toward
+      updateShots(w, 0, 0)
+      assert.equal(p.hp, hp)
+      p.y = row + 8 * toward
+      updateShots(w, 0, 0)
+      assert.ok(p.hp < hp)
+      w.shots.length = 0
+      Object.assign(p, { inv: 0, st: 'idle', vx: 0, vy: 0, y: gap })
+    }
+    assert.equal(waves, 2)
+  }
+})

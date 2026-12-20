@@ -8,6 +8,7 @@ export function inMelee(b, p) {
   const dx = (p.x - b.x) * b.dir
   return dx >= 0 && dx <= b.len && Math.abs(p.y - b.y) <= b.depth
 }
+export const SHOT_DEPTH = 9
 export const markDepth = (h) => h.r * 0.42
 export const inMark = (h, p) => ((p.x - h.x) / h.r) ** 2 + ((p.y - h.y) / markDepth(h)) ** 2 < 1
 export const tracking = (h) => !h.fired && h.t < h.warn * 0.5

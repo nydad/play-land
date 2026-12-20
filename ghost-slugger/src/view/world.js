@@ -2,7 +2,7 @@
 import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
 import { sweetAtRelease } from '../sim/player.js'
-import { markDepth, pillarLive, tracking } from '../sim/marks.js'
+import { markDepth, pillarLive, tracking, SHOT_DEPTH } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
 import { coin } from './coin.js'
@@ -955,10 +955,10 @@ function dangerLane(w, h, k) {
   const x0 = h.dir > 0 ? h.x : h.x - h.len,
     x1 = h.dir > 0 ? h.x + h.len : h.x
   const blink = k > 0.75 && Math.floor(w.time * 20) % 2
-  g.alpha(0.2)
+  g.alpha(h.fire ? 0.12 : 0.2)
   g.rect(x0, h.y - half, x1 - x0, half * 2, DANGER)
   const fl = (x1 - x0) * k
-  g.alpha(0.5)
+  g.alpha(h.fire ? 0.2 : 0.5)
   g.rect(h.dir > 0 ? x0 : x1 - fl, h.y - half, fl, half * 2, DANGER)
   g.alpha(1)
   const c = blink ? HOT : EDGE
@@ -967,7 +967,7 @@ function dangerLane(w, h, k) {
   g.rect(x0, h.y + half - 1, x1 - x0, 1, c)
   g.rect(x0, h.y + half, x1 - x0, 1, INK)
   // the way it runs, ticking along the middle
-  const step = 14
+  const step = h.fire ? 34 : 14
   const off = Math.floor(w.time * 80) % step
   for (let d = off + 4; d < h.len - 1; d += step) {
     const x = h.x + d * h.dir
@@ -1054,6 +1054,14 @@ function drawGroundHazards(w) {
   const mv = w.boss?.mv
   if (mv?.strike && !mv.hit && !w.boss.dead)
     dangerLane(w, mv.strike, mv.step % 2 ? 1 : clamp(mv.t / mv.windup, 0, 1))
+  // The same four rows and direction used by both shots. The second
+  // warning starts only once the first wave is clear of the muzzle.
+  if (mv?.fire && !w.boss.dead && (mv.step === 0 || (mv.step === 1 && mv.t >= 0.35))) {
+    const { dir, rows } = mv.fire
+    const k = clamp((mv.t - (mv.step ? 0.35 : 0)) / 0.55, 0, 1)
+    for (const y of rows)
+      dangerLane(w, { x: w.boss.x - dir * 3, y, dir, depth: SHOT_DEPTH, len: VW, fire: true }, k)
+  }
   for (const h of w.hazards) {
     switch (h.kind) {
       case 'lane': {
@@ -1475,6 +1483,12 @@ function drawShot(s) {
   const x = Math.round(s.x),
     y = Math.round(s.y - s.z)
   g.ellipse(s.x, s.y, s.r * 0.8, 2, 'rgba(5,4,14,0.4)')
+  // A high orb can pass in front of the player on a different row.
+  // Follow its actual ground position after the warning fades.
+  if (s.kind === 'orb' && s.from?.type === 'heukbeom' && s.owner === 'e') {
+    g.ellipse(x, s.y, s.r + 2, 2, '#a01036')
+    g.ellipse(x, s.y, s.r - 1, 1, '#ff675a')
+  }
   switch (s.kind) {
     case 'pitch':
       // a cage ball: a fastball drags a red streak, a batted one a white one

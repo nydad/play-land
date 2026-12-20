@@ -512,6 +512,9 @@ export class World {
   trickle(dt) {
     const b = this.boss
     if (this.room.kind !== 'boss' || !b || b.dead || b.st === 'enter' || b.st === 'stagger') return
+    // FINAL RAGE doubles the rush and adds fire volleys. Let the player
+    // read those lanes. Existing enemies and the scripted pack still fight.
+    if (b.type === 'heukbeom' && b.phase >= 3) return
     this.trickleT = (this.trickleT ?? 6) - dt
     if (this.trickleT > 0) return
     this.trickleT = 8

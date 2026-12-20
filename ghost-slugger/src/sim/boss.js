@@ -820,18 +820,24 @@ const BOSSES = {
       fire(w, e, p, m) {
         if (m.step === 0) {
           e.frame = e.def.sprite[2]
-          if (once(m)) warn(w, e, 0.55)
+          if (once(m)) {
+            // Both volleys commit to the same side and opening. A runner who
+            // crosses the tell can punish from behind without a blind turn.
+            face(e, p)
+            const gap = Math.floor(w.rng.next() * 5)
+            m.fire = { dir: e.dir, rows: [] }
+            for (let i = 0; i < 5; i++) {
+              if (i !== gap) m.fire.rows.push(w.floor[0] + 4 + ((w.floor[1] - w.floor[0] - 8) * i) / 4)
+            }
+            warn(w, e, 0.55)
+          }
           if (m.t > 0.55) next(m)
         } else if (m.step <= 2) {
           e.frame = e.def.sprite[3]
           if (once(m)) {
-            face(e, p)
-            const lanes = 5
-            const gap = Math.floor(w.rng.next() * lanes)
-            for (let i = 0; i < lanes; i++) {
-              if (i === gap) continue
-              const y = w.floor[0] + 4 + ((w.floor[1] - w.floor[0] - 8) * i) / (lanes - 1)
-              orb(w, e, e.x + e.dir * 10, y, e.dir * 150, 0, 13, {
+            const { dir, rows } = m.fire
+            for (const y of rows) {
+              orb(w, e, e.x + dir * 10, y, dir * 150, 0, 13, {
                 kind: 'orb',
                 reflect: false,
                 color: '#ff3a5a',

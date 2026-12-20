@@ -1,5 +1,5 @@
 // Projectiles (both sides) and ground hazards.
-import { inMark, pillarLive } from './marks.js'
+import { inMark, pillarLive, SHOT_DEPTH } from './marks.js'
 import { bodyW } from '../core/util.js'
 import * as procs from './procs.js'
 import { shotHit, burst } from './items.js'
@@ -87,7 +87,12 @@ export function updateShots(w, edt, dt) {
         }
       }
     } else if (s.kind !== 'lob' && !s.pitch) {
-      if (Math.abs(p.x - s.x) < 8 + s.r && Math.abs(p.y - s.y) < 9 && s.z >= p.z + 2 && s.z <= p.z + 62) {
+      if (
+        Math.abs(p.x - s.x) < 8 + s.r &&
+        Math.abs(p.y - s.y) < SHOT_DEPTH &&
+        s.z >= p.z + 2 &&
+        s.z <= p.z + 62
+      ) {
         if (s.volley?.hit) {
           s.gone = true
           continue

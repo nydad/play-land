@@ -504,7 +504,15 @@ export function drawCard(card, run, x, y, w, h, o = {}) {
     g.alpha(1)
     g.text('SOLD', x + w / 2, y + h / 2 - 8, { f: 'xl', c: C.red, align: 'center' })
   }
-  return [x, y - lift, w, h]
+  // Shop and reward start on different columns. Keep the cursor legible
+  // even when two neighbouring cards use the same rarity colour.
+  if (sel) {
+    g.text('▶', x + 10, y + 33, { f: 'l', c: C.gold, ol: C.ink })
+    g.text('◀', x + w - 10, y + 33, { f: 'l', c: C.gold, ol: C.ink, align: 'right' })
+    g.box(x - 2, y - 2, w + 4, h + 4 + (o.cost != null ? 12 : 0), C.gold)
+  }
+  // The title moves with the raised card. Its price is a tap target too.
+  return [x, y, w, h + (o.cost != null ? 12 : 0)]
 }
 
 export function hitRect(p, r) {

@@ -285,6 +285,40 @@ try {
   assert.ok(resumed[2] > frame)
   assert.deepEqual(errors, [])
   console.log('PASS  Pause help opens all three pages with keys and touch, then resumes the same fight')
+
+  await page.evaluate(() => {
+    const { Run, scenes } = window.__gs
+    const r = new Run({ seed: 7 })
+    r.coins = 999
+    window.show(new scenes.Shop(r))
+    window.tick(20)
+  })
+  const shop = () =>
+    page.evaluate(() => {
+      const g = window.__game,
+        s = g.scene
+      g.draw()
+      return [s.sel, s.run.coins, s.rects, s.items.map((i) => !!i.sold), s.items.map((i) => i.cost)]
+    })
+  const click = async (x, y) => {
+    const c = await page.locator('#c').boundingBox()
+    await page.touchscreen.tap(c.x + (x * c.width) / 480, c.y + (y * c.height) / 270)
+    await tick(2)
+  }
+  const shopStart = await shop()
+  assert.equal(shopStart[0], 0)
+  assert.deepEqual(shopStart[2][0].slice(1), [32, 112, 166])
+  const x = shopStart[2][1][0] + 50
+  await click(x, 200)
+  const selected = await shop()
+  assert.equal(selected[0], 1)
+  assert.equal(selected[1], 999)
+  await click(x, 33)
+  const bought = await shop()
+  assert.equal(bought[1], 999 - shopStart[4][1])
+  assert.deepEqual(bought[3].slice(0, 3), [false, true, false])
+  assert.deepEqual(errors, [])
+  console.log('PASS  A price tap selects, and the lifted header buys only the selected card')
 } finally {
   await browser.close()
 }

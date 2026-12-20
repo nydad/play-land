@@ -21,15 +21,29 @@ export const C = {
   violet: '#c47bff',
 }
 
-// Share the same, non-random preview in the shop and on rewards.
-export function duoPreview(run, card) {
+// What taking a charm does to the DUOs, for the shop and the reward cards: one a SWAP breaks
+// (said first), or one it opens to the deal. English names, as the cards print them; names past
+// maxW (in 's' type) fold into +n.
+export function duoPreview(run, card, maxW = Infinity) {
   if (!card || card.sold) return null
   const lost = run.lostDuos(card),
     added = run.newDuos(card)
-  if (lost.length) return { text: '교체 시 해제  ·  ' + lost.map((d) => d.name).join(' / '), color: C.red }
-  if (added.length)
-    return { text: 'DUO 후보 추가  ·  ' + added.map((d) => d.name).join(' / '), color: C.gold }
-  return null
+  const list = lost.length ? lost : added
+  if (!list.length) return null
+  const head = lost.length ? 'DUO LOST · ' : 'DUO OPEN · '
+  let n = list.length,
+    text
+  do {
+    const more = list.length - n
+    text =
+      head +
+      list
+        .slice(0, n)
+        .map((d) => d.en)
+        .join(' / ') +
+      (more ? ' +' + more : '')
+  } while (n-- > 1 && g.measure(text, 's') > maxW)
+  return { text, color: lost.length ? C.red : C.gold }
 }
 
 export function panel(x, y, w, h, o = {}) {

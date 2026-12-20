@@ -10,6 +10,12 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
+// play land site mode: hub/build.mjs runs PLAY_LAND_SITE=1 node scripts/build.mjs --outDir <dir>.
+// The bundle gets globalThis.PLAY_LAND_SITE (the title menu's '← play land'), the page and its
+// files go to <dir> with the hub card's banner (card.webp), and dist/ and release/ stay as they are.
+const SITE_MODE = process.env.PLAY_LAND_SITE === '1'
+const outAt = process.argv.indexOf('--outDir')
+const DIST = outAt > 0 ? path.resolve(process.argv[outAt + 1]) : path.join(ROOT, 'dist')
 process.chdir(ROOT)
 await import('./fonts.mjs')
 const { STAGES, SCREEN_PLATES } = await import('../src/data/stages.js')
@@ -20,8 +26,9 @@ const { CHARACTERS } = await import('../src/data/characters.js')
 // only the images the game actually draws
 // stage plates in play order first, so they stream in the order the run needs them; the attract
 // loop's story stills ride right behind stage 1, the last stage card's and the ending's at the end
-const STORY_ATTRACT = ['story_radio', 'story_ball', 'story_king_solo', 'story_gate']
-const STORY_LATE = ['story_king', 'story_homer', 'story_jin']
+const STORY_ATTRACT = ['story_radio', 'story_ball', 'story_gate']
+// the last stage card (story_king in Danbi's run, story_king_solo in Taejin's) and the endings
+const STORY_LATE = ['story_king', 'story_king_solo', 'story_homer', 'story_jin']
 const plates = new Set(['poster', 'nightmap'])
 for (const s of STAGES) {
   for (const p of s.plates) plates.add(p)
@@ -67,6 +74,7 @@ const js = (
     format: 'iife',
     legalComments: 'none',
     keepNames: true,
+    define: SITE_MODE ? { 'globalThis.PLAY_LAND_SITE': 'true' } : {},
   })
 ).outputFiles[0].text
 
@@ -122,8 +130,8 @@ const page = (assets, inline) =>
     .replace('/*ASSETS*/ {}', JSON.stringify(assets))
     .replace('/*JS*/', () => js.replace(/<\/script/gi, '<\\/script'))
 
-await fs.rm('dist', { recursive: true, force: true })
-await fs.mkdir('dist/assets', { recursive: true })
+await fs.rm(DIST, { recursive: true, force: true })
+await fs.mkdir(path.join(DIST, 'assets'), { recursive: true })
 await fs.mkdir('release', { recursive: true })
 const hashed = {},
   inline = {}
@@ -145,7 +153,7 @@ for (const name of images) {
   bytes += buf.length
   const h = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 8)
   const file = `assets/${name}.${h}.${ext}`
-  await fs.writeFile('dist/' + file, buf)
+  await fs.writeFile(path.join(DIST, file), buf)
   hashed[name] = file
   inline[name] = `data:image/${ext};base64,` + buf.toString('base64')
 }
@@ -158,9 +166,9 @@ const WEB = [
   'icon-mask-512.png',
   'og.jpg',
 ]
-for (const f of WEB) await fs.copyFile('assets/gen/' + f, 'dist/' + f)
+for (const f of WEB) await fs.copyFile('assets/gen/' + f, path.join(DIST, f))
 await fs.writeFile(
-  'dist/manifest.webmanifest',
+  path.join(DIST, 'manifest.webmanifest'),
   JSON.stringify(
     {
       id: './',
@@ -186,7 +194,24 @@ await fs.writeFile(
     2
   )
 )
-await fs.writeFile('dist/index.html', page(hashed))
+await fs.writeFile(path.join(DIST, 'index.html'), page(hashed))
+const kb = (n) => Math.round(n / 1024) + ' KB'
+if (SITE_MODE) {
+  // the hub card's banner: the title poster cut to 2:1 with the logo on it, doubled
+  // nearest-neighbour so the pixels stay square (hub/index.html shows it as card.webp)
+  const poster = `assets/gen/${kx('poster') ? 'kx_poster' : 'poster'}.png`
+  const cut = await sharp(poster).extract({ left: 0, top: 0, width: 480, height: 240 }).png().toBuffer()
+  const card = await sharp(cut)
+    .composite([{ input: 'assets/gen/logo.png', left: 14, top: 22 }])
+    .png()
+    .toBuffer()
+  await sharp(card)
+    .resize(960, 480, { kernel: 'nearest' })
+    .webp({ lossless: true, effort: 6 })
+    .toFile(path.join(DIST, 'card.webp'))
+  console.log(`site: ${DIST} ${kb(js.length)} js · ${images.length} images ${kb(bytes)} · card.webp`)
+  process.exit(0)
+}
 await fs.writeFile(
   'release/GhostSlugger.html',
   page(inline, {
@@ -196,7 +221,6 @@ await fs.writeFile(
     boot: await b64('assets/gen/icon-180.png', 'image/png'),
   })
 )
-const kb = (n) => Math.round(n / 1024) + ' KB'
 console.log(
   `dist/index.html ${kb(js.length)} js · ${images.length} images ${kb(bytes)} · release/GhostSlugger.html ${kb((await fs.stat('release/GhostSlugger.html')).size)}`
 )

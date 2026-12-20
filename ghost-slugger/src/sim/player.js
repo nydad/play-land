@@ -1,5 +1,5 @@
 // The slugger. Frame counts are at 60 fps; attack speed scales them.
-import { clamp, approach, bodyW } from '../core/util.js'
+import { clamp, approach, bodyW, VW } from '../core/util.js'
 import { blankFrame } from '../core/input.js'
 import { CHARACTERS } from '../data/characters.js'
 import { STAGE_SCALE } from '../data/enemies.js'
@@ -53,7 +53,7 @@ export const ATTACKS = {
     back: 8,
     depth: 13,
     launch: [240, 210],
-    hs: 8,
+    hs: 10,
     lunge: 90,
     fin: true,
     kind: 'bat',
@@ -85,7 +85,7 @@ export const ATTACKS = {
     back: 8,
     depth: 14,
     launch: [380, 170],
-    hs: 8,
+    hs: 10,
     lunge: 60,
     fin: true,
     kind: 'charge',
@@ -103,7 +103,7 @@ export const ATTACKS = {
     back: 10,
     depth: 15,
     launch: [580, 230],
-    hs: 9,
+    hs: 13,
     lunge: 80,
     fin: true,
     kind: 'charge',
@@ -1071,7 +1071,8 @@ function strike(w, p, a) {
       launch: launch ? (sweet ? [launch[0] * 1.25, launch[1]] : launch) : null,
       kb: a.kb,
       stun: a.stun,
-      hs: a.volt && !lastPass ? 3 : a.hs + (sweet ? 1 : 0),
+      // SWEET SPOT: +5 here and the crit's +2 in hit() (c2: 13 -> 20 frames)
+      hs: a.volt && !lastPass ? 3 : a.hs + (sweet ? 5 : 0),
       fin,
       homer: a.homer,
       // DIAMOND BAT at EPIC/LV3: every swing goes through a shield
@@ -1114,20 +1115,21 @@ function reflectShots(w, p, cx, cz, radius, a) {
 // ---------- grab and throw ----------
 function tryGrab(w, p, dt) {
   const inp = p.inp
-  // A walk out of either corner must never turn into an involuntary boss grapple.
-  const leavingWall = inp.x > 0 ? p.x - w.left <= 46 : w.right - p.x <= 46
   // A diagonal step is a pass. Keep pushing horizontally for a deliberate grab.
   if (!inp.x || inp.y) {
     p.grabT = 0
     return
   }
+  // Walking out of a corner she may still grab a reeling boss that stands in front of her: that is
+  // the OPENING's verb. She only walks on when its feet are level with hers (she stepped through
+  // it into the corner and is walking back out from under it).
+  const leaving = inp.x > 0 ? p.x - w.left <= 46 : w.right - p.x <= 46
+  const ahead = (e) => (e.x - p.x) * inp.x >= (leaving ? 6 : 0)
   const e = w.enemies.find(
     (e) =>
       !e.dead &&
       // a boss only while it reels from an OPENING; a heavy never
-      (e.def.boss
-        ? !leavingWall && e.st === 'stagger'
-        : !e.def.heavy && (e.st === 'move' || e.st === 'hurt')) &&
+      (e.def.boss ? e.st === 'stagger' && ahead(e) : !e.def.heavy && (e.st === 'move' || e.st === 'hurt')) &&
       (!e.bounty || e.open) &&
       !e.ally &&
       !(e.z > 2) &&
@@ -1176,7 +1178,8 @@ function updateGrab(w, p, dt) {
   // held out at her hands, clear of her body; a boss is too big to move: she holds on to it, a
   // step into the screen from her so she draws in front
   if (!g.boss) {
-    e.x = p.x + p.dir * 22
+    // never past the edge of the view (LAST CAR scrolls her to its left edge with a body in hand)
+    e.x = clamp(p.x + p.dir * 22, w.cam.x + 2, w.cam.x + VW - 2)
     e.y = p.y
   } else e.y = Math.max(w.floor[0], p.y - 1)
   e.z = 0

@@ -45,26 +45,28 @@ function lab(char = 'danbi', stage = 0) {
   return { run, w, p, add, step, tap, charge }
 }
 
-test('opening line drive works on both routes without forced input or a free hit', () => {
+// Rewritten (round 4): the scripted three-talgwi pincer that popped in mid-screen on every GATE 0
+// night is gone. A new save's first room has three talgwi walk in from both edges, one at a time;
+// any other save gets the normal STAGE 1 waves.
+test('a new save opens on three walk-ins from both edges; a used save rolls a normal room', () => {
   for (const char of chars)
     for (const row of [0, 1])
-      for (let seed = 1; seed <= 20; seed++)
-        for (const delay of [0, 24, 54]) {
-          const run = new Run({ seed, char }),
-            w = new World(run, run.makeRoom(run.choices()[row]))
-          assert.ok(w.room.opener)
-          let flash
-          for (let i = 0; i < 70 && w.phase === 'intro'; i++) w.step(blankFrame())
-          for (let i = 0; i < delay + 150; i++) {
-            if (flash == null && w.player.st === 'charge' && w.player.chargeLvl === 2) flash = i
-            w.step({ ...blankFrame(), a: i >= delay && (flash == null || i < flash + 6), pa: i === delay })
-          }
-          assert.equal(w.phase, 'go')
-          assert.equal(w.stats.kills, 3)
-          assert.ok(w.stats.homer >= 1)
-          assert.equal(w.stats.hurt, 0)
-        }
+      for (let seed = 1; seed <= 12; seed++) {
+        const run = new Run({ seed, char })
+        run.rookie = true
+        const room = run.makeRoom(run.choices()[row])
+        assert.ok(room.opener)
+        const first = room.waves[0].list
+        assert.deepEqual(
+          first.map((q) => q.type),
+          ['talgwi', 'talgwi', 'talgwi']
+        )
+        assert.ok(first.some((q) => q.side === 'L') && first.some((q) => q.side === 'R'))
+        const used = new Run({ seed, char })
+        assert.ok(!used.makeRoom(used.choices()[row]).opener)
+      }
   const r = new Run({ gate: 1, seed: 7 })
+  r.rookie = true
   assert.ok(!r.makeRoom(r.choices()[0]).opener)
 })
 
@@ -143,7 +145,9 @@ test('a missed sweet swing does not pay out or prime the next attack', () => {
   assert.equal(w.stats.homer, 0)
 })
 
-test('one crack, one homer and a short stop on normal and boss KOs', () => {
+// round 4: Codex cut this stop to 12/17 frames; the SWEET SPOT HOME RUN is back to 24 frames, on a
+// boss too, with 0.4 s of slow motion after it.
+test('one crack, one homer and the full 24-frame stop on normal and boss KOs', () => {
   for (const char of chars)
     for (const boss of [false, true]) {
       const { w, p, add, step, charge } = lab(char, boss ? 5 : 0)
@@ -151,7 +155,8 @@ test('one crack, one homer and a short stop on normal and boss KOs', () => {
       const e = boss ? add(p.x + 42, { hp: 1, st: 'stagger', t: 0.1 }, 'heukbeom') : add(p.x + 42)
       if (boss) w.boss = e
       for (let i = 0; i < 8 && !e.dead; i++) step()
-      assert.equal(w.hitstop, boss ? 17 : 12)
+      assert.equal(w.hitstop, 24)
+      if (!boss) assert.ok(w.slow >= 0.4 - 1e-9)
       assert.equal(w.stats.homer, 1)
       assert.equal(w.stats.sweetHomer, 1)
       assert.equal(w.sounds.filter(([s]) => s === 'crack' || s === 'homerun').length, 1)
@@ -291,20 +296,30 @@ test('the charge lane stays visible until the rush, including dodge slow motion'
   }
 })
 
-test('both walls give the slugger room to walk out against all six bosses', () => {
+// Rewritten (round 4): Codex's version walked her straight out past a reeling boss, which took the
+// OPENING grab away in every corner. A horizontal push grabs; a diagonal is the way out.
+test('both walls: a reeling boss in front is grabbed, a diagonal walks her out, all six bosses', () => {
   for (let n = 1; n <= 6; n++)
-    for (const side of ['left', 'right']) {
-      const { w, b, p } = bossRoom(n, '')
-      const wall = w[side],
-        d = side === 'left' ? 1 : -1
-      Object.assign(b, { st: 'stagger', mv: null, x: wall, y: p.y, t: 0, vx: 0 })
-      p.x = wall
-      p.inv = 1
-      for (let i = 0; i < 30; i++) w.step(blankFrame())
-      assert.ok((b.x - p.x) * d >= bodyW(b) + 9 - 0.01)
-      for (let i = 0; i < 32; i++) w.step({ ...blankFrame(), x: d })
-      assert.ok((p.x - wall) * d > 30)
-    }
+    for (const side of ['left', 'right'])
+      for (const dy of [0, -1, 1]) {
+        const { w, b, p } = bossRoom(n, '')
+        const wall = w[side],
+          d = side === 'left' ? 1 : -1
+        Object.assign(b, { st: 'stagger', mv: null, x: wall, y: p.y, t: 0, vx: 0 })
+        p.x = wall
+        p.inv = 1
+        for (let i = 0; i < 30; i++) w.step(blankFrame())
+        assert.ok((b.x - p.x) * d >= bodyW(b) + 9 - 0.01)
+        let grab = 0
+        for (let i = 0; i < 32 && !grab; i++) {
+          w.step({ ...blankFrame(), x: d, y: dy })
+          if (p.st === 'grab') grab = i + 1
+        }
+        if (dy) {
+          assert.equal(grab, 0, `${b.type} ${side}: a diagonal grabbed`)
+          assert.ok((p.x - wall) * d > 30)
+        } else assert.ok(grab && grab <= 16, `${b.type} ${side}: grab at ${grab}`)
+      }
 })
 
 test('gloves, tape and guardian each apply their own multiplier once', () => {
@@ -377,28 +392,28 @@ test('two wolves on offset lanes cannot keep retreating from a stationary player
   assert.equal(acted.size, 2)
 })
 
-test('the first group fans out across the floor, cuts in diagonally and can be sidestepped', () => {
+// Rewritten (round 4): no enemy appears inside the view on the first FIGHT frame any more. Each
+// of the first group steps in from outside the screen, from both sides, a second or more apart.
+test('the first group walks in from outside the screen, both sides, one at a time', () => {
   for (const char of chars)
-    for (const seed of [6, 7]) {
+    for (const seed of [6, 7, 8]) {
       const run = new Run({ seed, char })
+      run.rookie = true
       const w = new World(run, run.makeRoom(run.choices()[0]))
-      const step = (y = 0) => w.step({ ...blankFrame(), y })
-      for (let i = 0; i < 80 && w.enemies.length < 3; i++) step()
-      assert.equal(w.enemies.length, 3)
-      const [, high, low] = [w.enemies[0], ...w.enemies.slice(1).sort((a, b) => a.y - b.y)]
-      const baseline = w.player.y
-      assert.ok(high.y < baseline - 20 && low.y > baseline + 20)
-      const ax = high.x,
-        ay = high.y,
-        bx = low.x,
-        by = low.y
-      for (let i = 0; i < 40; i++) step()
-      assert.ok(high.x < ax - 25 && low.x < bx - 25 && high.y > ay + 4 && low.y < by - 4)
-      for (let i = 0; i < 30; i++) step(seed % 2 ? 1 : -1)
-      assert.ok(Math.abs(w.player.y - baseline) > 25)
-      assert.ok(w.enemies.every((e) => !e.approach))
-      assert.ok(Math.max(...w.enemies.map((e) => e.y)) - Math.min(...w.enemies.map((e) => e.y)) > 26)
-      assert.equal(w.stats.hurt, 0)
+      const seen = new Map()
+      for (let i = 0; i < 360 && seen.size < 3; i++) {
+        w.step(blankFrame())
+        for (const e of w.enemies)
+          if (!seen.has(e)) {
+            seen.set(e, i)
+            assert.ok(e.x < w.cam.x || e.x > w.cam.x + 320, `${char} ${seed}: in view at ${e.x}`)
+          }
+      }
+      assert.equal(seen.size, 3)
+      const sides = [...seen.keys()].map((e) => Math.sign(e.x - w.player.x))
+      assert.ok(sides.includes(1) && sides.includes(-1))
+      const at = [...seen.values()]
+      assert.ok(at[1] - at[0] >= 60 && at[2] - at[1] >= 60, JSON.stringify(at))
     }
 })
 

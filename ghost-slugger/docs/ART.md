@@ -4,7 +4,7 @@
 
 원화를 게임 그림으로 굽는 과정은 `scripts/art.mjs`에 있습니다. 스테이지 배경과 화면용 정지 그림은 `src/data/stages.js`의 STAGES, SCREEN_PLATES와 이벤트 배경에 들어 있는 것만 굽고, 2x2 시트도 쓰는 칸만 굽습니다. 굽는 단계에서 고친 것도 거기 있습니다. 구미호, 두억시니 방망이, 장승 치마, 태진 메치기 소매의 색, 배경의 가짜 글씨와 상표 지우기, 6스테이지 붉은 색보정, 초상화 여덟 장의 공통 팔레트입니다. 글씨가 있어야 하는 자리는 지운 뒤 Galmuri 비트맵 글꼴로 다시 찍습니다(`scripts/glyphs.mjs`). 3스테이지 역 표지판은 ④ 저승, 안내판은 4호선 막차 0분 / 운행 종료, 타이틀 방망이 부적은 勅令입니다. 1스테이지 보스 벽의 금룡은 청룡으로, 홍등은 아랫단을 청사로 바꿉니다. 4스테이지 강변 하늘의 노을 띠와 5스테이지 창의 마법진도 지웁니다. 태진 엔딩(dawn_city)은 원화 밀도의 태진을 지붕 용마루에 세워 그림과 함께 굽습니다(`scripts/figure.mjs`). 재킷은 빛을 받아도 색상은 그대로 두고 밝기만 바꿔, 2P 색으로 물들일 수 있게 합니다. portraits.png의 세 번째 칸은 쓰지 않습니다.
 
-3.0 시절 원화는 `assets/legacy/`에 있습니다. 컷신 story3, 고속도로 추격 highway와 bikes, 해적선 harbor는 더는 쓰지 않습니다. 컷신 story1과 story2는 `scripts/story.mjs`가 이 게임에 맞는 칸만 잘라 `assets/gen/story_*.png`로 굽습니다(자정의 라디오, 단비와 귀신 공, 야구장 위의 귀문, 붉은 달 아래 흑범, 달로 날아가는 홈런). 태진의 홈런(story_jin)은 홈런 칸의 오른쪽 세로 띠에 jin.png의 팔로스루 프레임을 궁궐 낮은 지붕 위에 세워 굽습니다. 데모 화면의 이야기, 마지막 STAGE 카드와 보스 경고 화면, 엔딩이 이 그림을 씁니다. 빠진 3.0 인물이 든 칸은 굽지 않고, 어떤 칸도 원본보다 키우지 않습니다. `npm run art`와 따로 `node scripts/story.mjs`로 돌립니다.
+쓰지 않는 원화는 `assets/legacy/`에 있습니다. 컷신 story3, 고속도로 추격 highway와 bikes, 해적선 harbor는 더는 쓰지 않습니다. 컷신 story1과 story2는 `scripts/story.mjs`가 이 게임에 맞는 칸만 잘라 `assets/gen/story_*.png`로 굽습니다(자정의 라디오, 단비와 귀신 공, 야구장 위의 귀문, 붉은 달 아래 흑범, 달로 날아가는 홈런). 태진의 홈런(story_jin)은 홈런 칸의 오른쪽 세로 띠에 jin.png의 팔로스루 프레임을 궁궐 낮은 지붕 위에 세워 굽습니다. 데모 화면과 첫 판의 PROLOGUE, 마지막 STAGE 카드와 보스 경고 화면, 엔딩이 이 그림을 씁니다. 게임에 없는 인물이 든 칸은 굽지 않고, 어떤 칸도 원본보다 키우지 않습니다. `npm run art`와 따로 `node scripts/story.mjs`로 돌립니다.
 
 타이틀 포스터와 이야기, 엔딩 정지 그림은 `scripts/keyart.mjs`가 한 번 더 픽셀 그림으로 굽습니다(`assets/gen/kx_*.png`). 1x 격자 그대로 붓 질감을 평평한 덩어리로 누르고(Kuwahara, 가는 선은 되살림), 그림마다 40색 팔레트에 디더 없이 맞춘 뒤, 외톨이 픽셀을 정리하고 어두운 면의 경계에 잉크 선을 넣습니다. 인물 칸에는 팔레트 8색을 따로 줘서 작은 인물의 옷 색이 하늘에 묻히지 않게 합니다. 2x 격자는 얼굴과 손이 뭉개져서 쓰지 않습니다. `scripts/build.mjs`의 `KEYART`를 false로 바꾸면 원래 그림이 나갑니다. 엔딩 그림의 재킷만 떼어 낸 `_jk` 층도 여기서 만듭니다. 2P 색으로 뛴 판의 엔딩은 이 층을 그 색으로 물들여 위에 그립니다. art.mjs와 story.mjs는 끝에서 keyart.mjs를 다시 돌립니다.
 
@@ -80,7 +80,7 @@ A full bleed 16:9 pixel art PLAYABLE BACKGROUND for original side-scrolling arca
 
 A full bleed 16:9 pixel art PLAYABLE BACKGROUND for original side-scrolling arcade brawler, a perfect side-on orthographic view with a wide walkable foreground extending horizontally from left edge to right edge. Absolutely NO characters or figures, NO UI, no logos. Professional gorgeous 1990s 32-bit arcade game environmental pixel art, detailed intentional pixel clusters, beautifully curated palette, cool shadows and vivid hot glowing lights. STRAIGHT ON camera parallel to the facades, no vanishing road running into the city. The lower 40 percent of entire image must be EMPTY, flat, DARK desaturated indigo paved ground for fighting with faint horizontal cracks, subtle broken horizontal neon reflections in shallow puddles. NO foreground objects anywhere. The back curb runs perfectly horizontally at 60% down from top of image, with everything interesting exclusively in the upper 60%. Moody and atmospheric, mist in distance, strong silhouettes. Atop a stormy mountain in Korea. Giant bronze drum with a red and blue swirling Taegeuk symbol in an ornate painted wooden frame and red gold silk ribbons in the background, enormous symmetrical carved Korean stone guardian totems left and right, temple braziers with gold and purple fire. Thick sacred ropes with yellow shaman seals. VERY STORMY HEAVY FOG and jagged brilliant violet lightning tearing through the indigo purple sky behind. Crackling electric energy, sparks. Dramatic otherworldly purple, rich gold and scarlet. A wide totally empty DARK wet flagstone floor along whole lower 40% of frame.
 
-# 2.0 신규 장면과 동작
+# 추가 장면과 동작
 
 ## [portraits.png](../assets/portraits.png)
 
@@ -126,7 +126,7 @@ Landscape 16:9. Paint a breathtaking arcade beat em up intermission map of Seoul
 
 Create a complementary 4 by 4 animation sprite sheet for the four exact same original characters shown in the reference. New poses of the same characters in 4 rows by 4 columns. Transparent background, no shadows or ground, equal spacing, 16 separate sprites, very generous margins. Keep stylish crisp dark outlines and arcade pixel rendering and identical palettes per character. Row 1 the same railway conductor crow with yellow scarf. Row 2 the same cherry blossom masked pink and white fighting ninja with red face mask. Row 3 the same large gold plated warrior with giant fists, crest plume and teal visor. Row 4 the same white wolf in dark tracksuit with blue claws. All characters are FACING TO THE RIGHT. Four entirely different action frames in each row as follows: COLUMN 1 running forward additional pose with near knee up. COLUMN 2 punched in the gut and doubled over clutching stomach, leaning forward down facing RIGHT in pain. COLUMN 3 knocked into the air, heels kicked up toward right, head back toward LEFT, body reclined. COLUMN 4 flat on their back lying horizontally, head LEFT, feet RIGHT. No blood, no weapons effects. Each sprite must remain entirely within its square cell, with at least 10 pixels of space between all sprites. Four equal rows, four equal columns.
 
-# 3.0 수문장과 실내 경로
+# 수문장과 실내 경로
 
 ## [sideways.png](../assets/sideways.png)
 

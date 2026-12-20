@@ -12,7 +12,7 @@ import { relicById } from './relics.js'
 import { eventById } from './events.js'
 
 export const FEATS = [
-  { id: 'grandslam', en: 'GRAND SLAM', kr: '날린 몸 하나로 4명을 친다', n: 4, unlock: ['duo', 'gale'] },
+  { id: 'grandslam', en: 'GRAND SLAM', kr: '날린 몸 하나로 넷을 친다', n: 4, unlock: ['duo', 'gale'] },
   { id: 'bigfly', en: 'BIG FLY', kr: '한 판에 HOME RUN 20번', n: 20, unlock: ['charm', 'fire_swing'] },
   { id: 'wallball', en: 'WALL BALL', kr: '한 판에 벽에 처박기 120번', n: 120, unlock: ['relic', 'ball'] },
   {

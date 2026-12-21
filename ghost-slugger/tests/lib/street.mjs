@@ -31,7 +31,6 @@ export function playStreet(o = {}) {
     let localDeaths = 0,
       walk = 0,
       damage = 0,
-      riders = 0,
       openings = 0,
       held = false
     const finish = () => {
@@ -64,12 +63,10 @@ export function playStreet(o = {}) {
         break
       }
       const stats = w.stats.hurt,
-        old = w.arena,
-        mount = p.ride
+        old = w.arena
       w.step(bot.frame(w))
       w.sounds.length = 0
       if (w.arena === old) damage += w.stats.hurt - stats
-      if (p.ride && !mount) riders++
       if (w.boss?.st === 'stagger' && !held) openings++
       held = w.boss?.st === 'stagger'
       if (w.trans) throw Error('Street cut')
@@ -131,7 +128,6 @@ export function playStreet(o = {}) {
       road,
       peak,
       mean: liveSum / framesBusy,
-      riders,
       openings,
       boss: legs.at(-1).s,
     }

@@ -229,7 +229,7 @@ function landmark(w, b, x) {
       if (st === 4 && plate === 1 && !crop && source === 600) spinningFans(w, x, width)
     }
   } else {
-    const y = Math.round((FLOOR[typeof plate === 'number' ? b.base : plate] || 182) * ZOOM)
+    const y = Math.round(((FLOOR[typeof plate === 'number' ? b.base : plate] || 182) * im.height) / H)
     const srcWidth = Math.min(im.width - b.alt * 90, Math.round(width * 1.36))
     const height = Math.min(y, Math.round(((CURB - SKY) * srcWidth) / width) + 42)
     ctx.drawImage(

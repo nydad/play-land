@@ -1,0 +1,202 @@
+// The demo and balance harness steer the same four buttons as a player.
+// A route is chosen once per visible signal. Misses, interrupts and an
+// abandoned attempt all return the controls to ordinary combat.
+const steer = (distance, dead = 2) => (Math.abs(distance) > dead ? Math.sign(distance) : 0)
+const approach = (p, o, dx = 25, dy = 3) => ({ x: steer(o.x - p.x, dx), y: steer(o.y - p.y, dy) })
+
+// A body hit lights the runner's trail. Pick a lane first, and
+// commit only in range. A missed dash leaves the runner exposed.
+export function readRelay(bot, w) {
+  const p = w.player,
+    opportunity = p.relay,
+    s = bot.s
+  if (
+    !opportunity ||
+    w.time >= opportunity.until ||
+    w.time - opportunity.t < s.react ||
+    !bot.chance(opportunity, 'relay', s.run) ||
+    p.held ||
+    p.z ||
+    p.webUntil > w.time ||
+    (p.st !== 'walk' &&
+      p.st !== 'idle' &&
+      !(p.st === 'atk' && p.atk?.fin && !p.atk.airLink && !p.atk.drive && p.swingFrame === opportunity.swing))
+  )
+    return
+  let best,
+    range = 200
+  for (const e of w.enemies) {
+    if (!w.targetable(e) || e.ally || e.st === 'down' || e.z > 32 || !w.onScreen(e.x, 3)) continue
+    const d = Math.abs(e.x - p.x) + Math.abs(p.y - e.y) * 1.25
+    if (d < range) {
+      best = e
+      range = d
+    }
+  }
+  if (!best) return
+  const dx = best.x - p.x,
+    dy = best.y - p.y
+  const trigger = Math.abs(dx) < 78 && Math.abs(dy) < (p.sheet === 'sori' ? 23 : 11)
+  if (!trigger && p.st === 'atk') return
+  return { x: trigger ? Math.sign(dx) || p.dir : steer(dx, 48), y: steer(dy, 4), a: trigger && !bot.prev.a }
+}
+
+function playReel(bot, w) {
+  const p = w.player
+  const e = w.enemies.find(
+    (o) =>
+      o.type === 'yeon' &&
+      o.st === 'tell' &&
+      o.aim?.reel &&
+      !o.aim.reel.cut &&
+      !o.dead &&
+      w.onScreen(o.x, 0) &&
+      o.t >= bot.s.react
+  )
+  if (!e || !bot.chance(e.aim, 'cut', bot.s.safe)) return
+  const k = e.aim.reel,
+    dx = k.x - p.x,
+    dy = k.y - p.y
+  if (Math.abs(dx) > 85) return
+  const bat = Math.abs(dy) < 6 && Math.abs(dx) < 37 && !bot.prev.a && p.st !== 'atk'
+  return { x: bat ? Math.sign(dx) : steer(dx, 30), y: steer(dy, 4), a: bat }
+}
+
+export function readStreet(bot, w) {
+  const cut = playReel(bot, w)
+  if (cut) return cut
+  const p = w.player,
+    a = w.landmark,
+    s = bot.s
+  if (!a || a.spent || a.t > 3.4 || w.wave !== 0 || !bot.chance(a, 'sight', s.safe)) return
+  if (bot.play?.target !== a) {
+    bot.play = {
+      target: a,
+      t: w.time,
+      used: false,
+      late: Math.max(0, 0.04 + (bot.rng.next() - 0.45) * s.sweet * 3),
+    }
+  }
+  const choice = bot.play
+  if (choice.used || w.time - choice.t > 3) return
+  if (a.kind === 'stones') {
+    // Offer a lane. Once the charging lancer is committed, step off.
+    const e = w.enemies.find(
+      (e) => !e.dead && (e.st === 'tell' || e.st === 'act') && Math.abs(e.y - a.y) < 14
+    )
+    const exit = a.y - w.floor[0] < 42 ? 1 : -1
+    return { y: e && (e.st === 'act' || e.tell - e.t < 0.3) ? exit : steer(a.y - p.y) }
+  }
+  if (a.kind === 'chain') {
+    const d = w.device
+    if (!d || d.kind !== 'crane') return
+    const aim = { y: steer(d.y - p.y), x: p.x < w.cam.x + 167 ? 1 : 0 }
+    if (d.speed < 0 && d.x > p.x && d.x - p.x < 66 && Math.abs(p.y - d.y) < 13 && !bot.prev.a) {
+      choice.used = true
+      return { x: 1, a: true }
+    }
+    return aim
+  }
+  if (a.t < s.react * 0.65) return {}
+  const e = w.enemies.find((o) => !o.dead && !o.ally && !o.hidden && o.x > p.x - 4 && o.x < a.x + 30)
+  const tilt = a.kind === 'river' ? 1 : a.kind === 'fence' || a.kind === 'basket' ? 0 : -1
+  const move = e ? approach(p, e, 55, 4) : { x: 1, y: tilt }
+  if (a.kind === 'basket') move.x = move.y = 0
+  if (
+    p.st === 'charge' &&
+    p.chargeLvl === 2 &&
+    p.sweetT >= choice.late &&
+    e &&
+    Math.abs(e.y - p.y) < 12 &&
+    e.x - p.x < 66
+  ) {
+    choice.used = true
+    return { x: 1, y: bot.chance(a, 'aim', s.aim) ? tilt : 0, a: false }
+  }
+  return { ...move, a: true }
+}
+
+export function readShowdown(bot, w) {
+  const e = w.boss,
+    m = e?.mv,
+    p = w.player,
+    s = bot.s
+  if (!m?.signature || e.st !== 'mv' || m.punish || !bot.chance(m, 'read', s.safe)) return
+  if (bot.play?.target !== m) bot.play = { target: m, t: w.time, bat: -10 }
+  const choice = bot.play
+  if (w.time - choice.t < s.react) return {}
+  const top = w.floor[0],
+    side = p.y - top < 42 ? 1 : -1
+  const dir = Math.sign(e.x - p.x) || p.dir
+  switch (m.id) {
+    case 'ram':
+      if (!m.target) return
+      return {
+        x: steer(m.target.x - p.x, 46),
+        y: !m.step ? steer(m.target.y - p.y) : Math.abs(e.y - p.y) < 26 ? (e.y - top < 42 ? 1 : -1) : 0,
+      }
+    case 'battery': {
+      const b = w.shots.find((o) => o.backfire && !o.gone && o.owner === 'e' && (p.x - o.x) * o.vx > 0)
+      if (!b) return { x: Math.abs(e.x - p.x) < 108 ? -dir : 0 }
+      const swing =
+        Math.abs(b.x - p.x) < 32 + Math.abs(b.vx) * 0.135 && w.time - choice.bat > 0.44 && !bot.prev.a
+      if (swing) choice.bat = w.time
+      return { x: swing ? dir : 0, y: steer(b.y - p.y), a: swing }
+    }
+    case 'warrant': {
+      const k = m.latest
+      if (!k) return {}
+      if (Math.abs(k.x - e.x) < 26 && Math.abs(k.y - e.y) < 13) {
+        choice.leave ??= { x: e.x > w.midX ? -1 : 1, y: side }
+        return choice.leave
+      }
+      if (m.step >= (e.phase === 1 ? 3 : 4)) return
+      const tap = Math.floor((w.time - choice.t - s.react) * 60)
+      return { x: tap === 2 || tap === 3 ? 0 : dir, y: steer(e.y - p.y) }
+    }
+    case 'moon': {
+      if (!m.safe) return {}
+      const flower = w.shots.find((o) => o.petal && !o.gone && o.owner === 'e' && (p.x - o.x) * o.vx > 0)
+      if (
+        flower &&
+        Math.abs(p.y - m.safe) <= 5 &&
+        Math.abs(flower.x - p.x) < 64 &&
+        w.time - choice.bat > 0.42 &&
+        !bot.prev.a &&
+        bot.chance(flower, 'return', s.safe)
+      ) {
+        choice.bat = w.time
+        return { x: Math.sign(flower.x - p.x), a: true }
+      }
+      // Follow the opening, then run in behind the final row.
+      return {
+        y: steer(m.safe - p.y, 1.5),
+        x: m.wall?.passed && m.step >= (e.phase === 1 ? 5 : 7) ? steer(e.x - p.x, 40) : 0,
+      }
+    }
+    case 'magnet': {
+      const c = m.core
+      if (!c || c.batted) return
+      const swing = c.landed && Math.abs(c.x - p.x) < 47 && Math.abs(c.y - p.y) < 12 && !bot.prev.a
+      return { ...approach(p, c, 27), x: swing ? Math.sign(c.x - p.x) : steer(c.x - p.x, 27), a: !!swing }
+    }
+    case 'hunt': {
+      const mark = m.mark
+      if (mark) {
+        if (!choice.used && mark.t > mark.warn - 0.07 && !bot.prev.c) {
+          choice.used = true
+          return { x: dir, c: true }
+        }
+        return {}
+      }
+      if (!m.target || !m.line) return {}
+      const move = approach(p, m.target, 8)
+      const line = m.line.y
+      const offset = m.target.y - line
+      const clear = Math.abs(offset) > 13 ? Math.sign(offset) : line - top < 42 ? 1 : -1
+      if ((p.y - line) * clear < 18) move.y = clear
+      else if (Math.abs(offset) <= 18) move.y = 0
+      return move
+    }
+  }
+}

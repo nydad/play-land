@@ -413,6 +413,24 @@ const cells = {
       [314, 594, 914],
     ]
   ),
+  daljip: grid(
+    [0, 302, 614, 921, 1254],
+    [
+      [314, 627, 941],
+      [300, 600, 908],
+      [314, 616, 911],
+      [314, 625, 911],
+    ]
+  ),
+  daljip_hit: grid(
+    [0, 296, 606, 939, 1254],
+    [
+      [314, 620, 915],
+      [314, 620, 915],
+      [303, 593, 911],
+      [311, 588, 909],
+    ]
+  ),
   nongak: grid(
     [0, 314, 627, 941, 1254],
     [
@@ -551,15 +569,6 @@ const cells = {
       [306, 583, 891],
       [299, 580, 900],
       [286, 597, 917],
-    ]
-  ),
-  haetae: grid(
-    [0, 301, 617, 934, 1254],
-    [
-      [305, 606, 908],
-      [309, 615, 905],
-      [307, 609, 907],
-      [292, 603, 924],
     ]
   ),
   // row 3 starts at 933: the raised bat of frame 15 reaches up to y 934
@@ -877,6 +886,8 @@ const sheets = [
   { name: 'dohwa_fall', rows: [102, 98, 73, 73] },
   { name: 'nori', rows: [69, 68, 73, 70] },
   { name: 'nori_hit', rows: [64, 65, 68, 65] },
+  { name: 'daljip', rows: [43, 51, 71, 67] },
+  { name: 'daljip_hit', rows: [38, 44, 63, 61] },
   { name: 'nongak', rows: [56, 65, 74, 54] },
   { name: 'nongak_hit', rows: [53, 62, 68, 51] },
   { name: 'hero', rows: [76, 'r0', 'r0', 'r0'] },
@@ -923,7 +934,6 @@ const sheets = [
   { name: 'locals_hit', rows: [56, 66, 50, 68] },
   { name: 'legion', rows: [78, 75, 78, 48] },
   { name: 'legion_hit', rows: [53, ['legion', 1, 1], ['legion', 2, 1], ['legion', 3, 1]] },
-  { name: 'haetae', rows: [-88, 91, 91, -79] },
   { name: 'foes', rows: [70, 76, 84, 68] },
   {
     name: 'hitposes',
@@ -979,6 +989,9 @@ for (const sheet of sheets) {
   for (let r = 0; r < ys.length; r++) {
     // Keep the mountain king and his spirit. Two new boss rows live on dohwa.
     if (sheet.name.startsWith('lords') && r < 2) continue
+    // Only foot soldiers and throws ship. Keep original row addresses in saves.
+    if (sheet.name.startsWith('legion') && !r) continue
+    if (sheet.name === 'motion' && r % 2) continue
     const cols = xs[r].length
     const figs = []
     for (let j = 0; j < cols; j++) {

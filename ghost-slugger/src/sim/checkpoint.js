@@ -2,6 +2,8 @@
 // can all point at the SAME object. Store the references (not four copies).
 // Run and its derived build are stored separately by save.js. Construction
 // restores player methods, class prototypes, the level and both RNGs.
+import { VW } from '../core/util.js'
+import { STREET_Y, streetFloor } from './passage.js'
 import { ENEMIES, enemyDef } from '../data/enemies.js'
 import { StreetWorld, makeStreet } from './street.js'
 
@@ -76,6 +78,12 @@ export function restoreStreet(run, snapshot) {
           continue
         o[key] = read(val)
       }
+      // A 5.x checkpoint can reference a mounted guard through the wave queue,
+      // a target, a flying body or an attack mark. Keep the object, change its role.
+      if (o.type === 'rider') {
+        o.type = 'byeolgam'
+        if (o.frame?.startsWith?.('legion')) o.frame = o.frame.replace('legion', 'vanguard')
+      }
       if (o.type && o.affix instanceof Set && Object.hasOwn(ENEMIES, o.type)) {
         o.def = enemyDef(o.type, o.bounty)
         if ((o.type === 'dueok' || o.type === 'wolha') && o.frame?.startsWith('lords'))
@@ -91,6 +99,21 @@ export function restoreStreet(run, snapshot) {
   // 5.1 had single-axis stairs. Preserve its exact object coordinates
   // and checkpoint until the next district starts on the new roads.
   else if (!w.belt.winding) w.blocks = makeStreet(run, false, false)
+  // A 5.2 suspend can be midway through a differently grouped wave.
+  // Keep its old deck and indices until the next street.
+  else if (!w.belt.edition) w.blocks = makeStreet(run, false, true, 5)
+  if (!w.belt.wide) {
+    // Keep feet, projectiles and the current turn in world space. Only
+    // the old bottom two units need clamping to the new floor.
+    w.landmark = null
+    delete w.player.ride
+    delete w.mounts
+    w.cam.y += STREET_Y - 90
+    w.floor = streetFloor(w.cam.y)
+    w.player.y = Math.min(w.player.y, w.floor[1])
+    w.right = w.cam.x + VW - (w.left - w.cam.x)
+    w.belt.wide = true
+  }
   w.room = w.blocks[w.belt.index]
   if (!w.room || !w.player || !w.enemies.every((e) => e.def)) throw Error('Unknown street')
   return w

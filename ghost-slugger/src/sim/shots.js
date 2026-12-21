@@ -1,4 +1,5 @@
 // Projectiles (both sides) and ground hazards.
+import { crackTarget, meetReturn } from './duel.js'
 import { beadStep, brassStep, guardStep } from './folk.js'
 import { inMark, pillarLive, SHOT_DEPTH } from './marks.js'
 import { bodyW } from '../core/util.js'
@@ -17,7 +18,16 @@ export function updateShots(w, edt, dt) {
       if (s.kind === 'coal' && s.owner === 'p') burst(w, s.x, s.y, Math.sign(s.vx) || 1)
       continue
     }
-    if (s.homing && s.owner === 'p') {
+    if (s.reflected && s.kind === 'bead' && s.from && w.targetable(s.from) && !s.hits.has(s.from)) {
+      // The fox can now cross two full rows during the return. Keep the
+      // same homing rule as her outbound bead, including while she dashes.
+      const dx = s.from.x - s.x,
+        dy = s.from.y - s.y
+      const speed = 346 / (Math.hypot(dx, dy) || 1)
+      s.vx = dx * speed
+      s.vy = dy * speed
+      s.vz = 0
+    } else if (s.homing && s.owner === 'p') {
       const t = w.nearest(s.x, s.y, s.hits, 260)
       if (t) {
         const dx = t.x - s.x,
@@ -74,6 +84,7 @@ export function updateShots(w, edt, dt) {
           s.z <= (e.z || 0) + e.def.h + 4
         ) {
           s.hits.add(e)
+          if (s.backfire && meetReturn(w, e, s)) break
           if (s.item) {
             shotHit(w, s, e)
             if (s.gone) break
@@ -104,8 +115,35 @@ export function updateShots(w, edt, dt) {
               w.score(6000, true)
               w.run.tick('sweeps', 'sweep')
             }
-            if (s.backfire && s.from === e && !e.dead && e.st === 'mv' && e.mv?.id === 'battery')
+            if (
+              s.petal &&
+              s.from === e &&
+              !e.dead &&
+              e.mv?.id === 'moon' &&
+              e.mv.wall === s.volley &&
+              s.volley?.returning === s
+            ) {
+              s.gone = true
               e.forceStagger = true
+              w.run.count('petals')
+            }
+            if (
+              s.backfire &&
+              s.from === e &&
+              !e.dead &&
+              e.st === 'mv' &&
+              e.mv?.id === 'battery' &&
+              (!s.atBat || s.atBat === e.mv)
+            ) {
+              if (e.mv.rally?.ball === s && s.rematch) {
+                e.mv.rally.won = true
+                w.run.count('pitchWins')
+                w.score(2000, true)
+                w.sfx('bleachers')
+                w.hitstop = Math.max(w.hitstop, 9)
+              }
+              e.forceStagger = true
+            }
             w.addFx({ type: 'burst', x: s.x, y: s.y, z: s.z, r: 14, life: 0.25, color: s.color })
             w.hitstop = Math.max(w.hitstop, 3)
           }
@@ -180,7 +218,8 @@ export function updateHazards(w, dt) {
     const clock = ((h.source || h.move) && !h.fired) || h.sig ? (w.edt ?? dt) : dt
     h.t += clock
     if (h.t >= h.life) {
-      if (h.kind === 'decoy') procs.explode(w, h.x, h.y, 34, h.dmg, '#5ef0ff', { school: h.school })
+      if (h.kind === 'decoy')
+        procs.explode(w, h.x, h.y, 34, h.dmg, '#5ef0ff', { school: h.school, shared: h.shared })
       h.gone = true
       continue
     }
@@ -232,6 +271,12 @@ export function updateHazards(w, dt) {
           for (const e of w.enemies) {
             if (e.dead) continue
             if (Math.abs(e.x - h.x) < h.r + bodyW(e) && Math.abs(e.y - h.y) < 12 && (e.z || 0) < 40) {
+              // A ribbon of fire is a continuous damage zone, even at
+              // an edge where several dots share the same coordinate.
+              if (h.kind === 'flame') {
+                if (e.flameTick > w.time) continue
+                e.flameTick = w.time + 0.23
+              }
               w.hit(e, {
                 dmg: h.dps * 0.25,
                 kind: 'proc',
@@ -303,7 +348,15 @@ export function updateHazards(w, dt) {
       case 'pillar': {
         if (h.t >= h.warn && !h.fired) {
           h.fired = true
-          if (h.seal && h.from.mv === h.move && inMark(h, h.from)) h.from.forceStagger = true
+          // The two names cannot both own the seal. Leave it on
+          // Chasa, or time the roll so it closes on him alone.
+          if (
+            h.seal &&
+            h.from.mv === h.move &&
+            inMark(h, h.from) &&
+            (!inMark(h, p) || (p.st === 'dodge' && p.inv > 0))
+          )
+            h.from.forceStagger = true
           w.sfx('zap')
           w.shake = Math.max(w.shake, 3)
         }
@@ -322,6 +375,9 @@ export function updateHazards(w, dt) {
           w.sfx(h.soft ? 'fire' : 'stomp')
           if (inMark(h, p) && p.z < 20)
             w.hurt(h.dmg, h.from, { dir: Math.sign(p.x - h.x) || 1, kb: 160, down: true })
+          // The tiger lands on the locked mark even if the slugger
+          // rolled clear. Preserve the real slam against anyone still in it.
+          if (h.cairn && h.from?.mv === h.move && !h.from.dead) crackTarget(w, h.from, h.move)
           h.life = h.t + 0.2
         }
         break

@@ -1,8 +1,8 @@
 export const W = 480
 export const H = 270
-// The fight is seen through a camera at ZOOM screen pixels per world unit: the view is
-// VW x VH world units of the 480x270 room. Sprites and stage plates are baked at this density.
-export const ZOOM = 1.5
+// Only the fight is projected. HUD, text, touch targets and menus stay at native size.
+// The atlas records a separate source density for each sprite frame.
+export const ZOOM = 1.2
 export const VW = W / ZOOM
 export const VH = H / ZOOM
 // A body's hurtbox half-width and height: drawn bigger (a bounty at 1.3x, a fed boss), hit bigger

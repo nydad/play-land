@@ -1,6 +1,8 @@
 import { SP_CAP, spellCost, SP_UNIT, SPELL_GOLD } from '../data/spirit.js'
 // Charm effects and the shared special-move effects. Called from world/player.
 import { clamp, bodyW } from '../core/util.js'
+import { startRally } from './duel.js'
+import { battedRun } from './hit-run.js'
 import { openUp } from './bounty.js'
 import { pitchBack } from './bonus.js'
 import { featById } from '../data/feats.js'
@@ -63,9 +65,10 @@ export function explode(w, x, y, r, dmg, color = '#ff6a3d', o = {}) {
   w.sfx('burst')
   w.shake = Math.max(w.shake, 4)
   for (const e of w.enemies) {
-    if (!w.targetable(e) || o.skip === e) continue
+    if (!w.targetable(e) || o.skip === e || o.shared?.has(e)) continue
     if (Math.abs(e.x - x) < r + bodyW(e) && Math.abs(e.y - y) < r * 0.45 + 6 && (e.z || 0) < r + 20) {
       const d = Math.sign(e.x - x) || 1
+      o.shared?.add(e)
       w.hit(e, {
         dmg,
         kind: 'proc',
@@ -213,12 +216,15 @@ export function tornado(w, x, y, dir, dps) {
 }
 function decoy(w, x, y, dmg) {
   const n = has(w, 'legion') ? 2 : 1
+  // Two shadows cover both sides of a step, one explosion per victim.
+  const shared = n > 1 ? new Set() : null
   for (let i = 0; i < n; i++)
     w.hazards.push({
       owner: 'p',
       kind: 'decoy',
       school: 'soul',
-      x: x + i * 14,
+      shared,
+      x: x + (n === 1 ? 0 : i ? 27 : -27),
       y,
       dmg,
       life: 1.0,
@@ -274,6 +280,17 @@ export function onHit(w, e, info) {
     p.soulN = ((p.soulN || 0) + 1) % 4
     if (!p.soulN) wisp(w, p.x, p.y, 40, 10 * procScale(w))
   }
+  if (has(w, 'soul_bat') && BATS.has(info.kind) && (!w.belt || p.wispFrame !== w.frames)) {
+    const strong = info.precise || info.counter || info.returned
+    p.wispChain = (p.wispChain || 0) + 1
+    if (strong || p.wispChain >= 4) {
+      // Spawn at the contact, including a target in the air. A spike
+      // cannot clip someone on the ground behind the batter on the way.
+      wisp(w, e.x, e.y, (e.z || 0) + Math.min(36, e.def.h * 0.54), val(w, 'soul_bat'))
+      p.wispChain = 0
+      p.wispFrame = w.frames
+    }
+  }
   if (info.kind === 'bat' || info.kind === 'air') {
     if (has(w, 'fire_bat')) burn(w, e, val(w, 'fire_bat'))
     if (has(w, 'thunder_bat')) {
@@ -284,14 +301,16 @@ export function onHit(w, e, info) {
         w.hit(e, { dmg: val(w, 'thunder_bat') * 0.5, kind: 'proc', proc: true, color: '#ffe14d', zap: true })
       }
     }
-    if (has(w, 'soul_bat') && w.rng.chance(0.3)) wisp(w, p.x, p.y, 40, val(w, 'soul_bat'))
     if (has(w, 'wind_bat') && !info.fin) {
       for (const o of w.enemies)
         if (o !== e && !o.dead && !o.def.boss && Math.abs(o.x - p.x) < 90 && Math.abs(o.y - p.y) < 22)
           o.x += clamp(p.x + p.dir * 30 - o.x, -3, 3)
     }
   }
-  if (info.fin) {
+  // One piercing ball per swing. An eight-body hit cannot launch
+  // eight overlapping projectiles through the very same firing line.
+  if (info.fin && (info.swingFrame == null || p.finishProc !== info.swingFrame)) {
+    p.finishProc = info.swingFrame
     if (has(w, 'thunder_swing')) bolt(w, e.x, e.y, val(w, 'thunder_swing'))
     if (has(w, 'soul_swing')) soulBall(w, p.x, p.y, p.dir, val(w, 'soul_swing'))
   }
@@ -341,7 +360,11 @@ export function onDodgeEnd(w) {
     // bell charge must never be shortened by stepping.
     if (!p.shield || p.ironUntil) {
       p.shield = 1
-      p.ironUntil = w.time + 2
+      // A roll only guards the immediate follow-up. Holding off a blow
+      // or tapping attack across the target earns the full protection.
+      const clean = p.perfected || p.crossed
+      p.ironUntil = w.time + (clean ? 2 : 0.5)
+      if (w.belt && clean) w.run.count('steelSteps')
     }
     p.ironCd = val(w, 'iron_dodge')
     w.addFx({ type: 'ring', x: p.x, y: p.y, z: 34, life: 0.3, color: '#ffb54a', r: 16 })
@@ -503,6 +526,7 @@ export function tigerHit(w, h, e) {
   const mult = h.pass === 2 ? val(w, 'soul_special') / 100 : 1
   w.hit(e, {
     dmg: h.dmg * mult,
+    twin: h.twin,
     kind: 'special',
     dir: h.dir,
     launch: h.white ? [305, 265] : h.twin ? [95, 240] : [220, 270],
@@ -526,6 +550,7 @@ export function wispHit(w, p, e, i, n) {
   const echo = i >= 3 ? val(w, 'soul_special') / 100 : 1
   w.hit(e, {
     dmg: (last ? 22 : 17) * echo * (p.wisp?.twin ? 1.16 : 1),
+    twin: p.wisp?.twin,
     kind: 'special',
     dir: p.dir,
     launch: last && !p.wisp?.twin ? [250, 270] : [30, 150],
@@ -554,6 +579,7 @@ export function crossCut(w, p, x0, x1, dir, thrown = null) {
     if (e === thrown || e.x < left - bodyW(e) || e.x > right + bodyW(e) || Math.abs(e.y - y) > 42) continue
     w.hit(e, {
       dmg: 54,
+      twin: true,
       kind: 'special',
       dir,
       launch: [300, 245],
@@ -616,6 +642,23 @@ export function reflect(w, s, p, perfect, a) {
   s.pierce = perfect ? 3 : 1
   s.life = 2
   s.reflected = true
+  if (s.backfire) startRally(w, s)
+  if (s.petal && s.volley && s.from?.mv?.wall === s.volley) {
+    const gap = Math.abs(p.y - s.gap) <= 6 && p.z === 0 && p.inv <= 0
+    if (gap && !s.volley.hit && (perfect || a?.kind === 'charge')) {
+      // The seed follows a single line back to Wolha. Her recovery
+      // waits for the return flight, not for an arbitrary delay.
+      const boss = s.from
+      const dx = boss.x - s.x,
+        dy = boss.y - s.y
+      const gain = 469 / Math.max(10, Math.hypot(dx, dy))
+      s.vx = dx * gain
+      s.vy = dy * gain
+      s.pierce = 4
+      s.volley.returning = s
+      w.sfx('chime')
+    }
+  }
   if (s.practice) {
     s.dmg = perfect ? 120 : 78
     s.vx = dir * 425
@@ -645,7 +688,8 @@ export function reflect(w, s, p, perfect, a) {
 export function flyHit(w, flyer, victim) {
   const speed = Math.abs(flyer.vx)
   const base = 10 + speed * 0.04 + (flyer.fly.power || 0) * 0.35
-  const dmg = base * w.b.flyMul
+  const clean = !!(flyer.fly.clean || flyer.fly.returned || flyer.fly.by === 'throw')
+  const dmg = base * w.b.flyMul * (clean ? 1.24 : 1)
   const landed = w.hit(victim, {
     dmg,
     kind: 'fly',
@@ -653,6 +697,7 @@ export function flyHit(w, flyer, victim) {
     combo: true,
     dir: Math.sign(flyer.vx) || 1,
     launch: [Math.min(320, speed * 0.6), 150],
+    breaks: clean,
     hs: 0,
   })
   if (!landed) return
@@ -669,11 +714,12 @@ export function flyHit(w, flyer, victim) {
   // Recoil is damage, not a second launch with zero horizontal velocity.
   if (!flyer.dead)
     w.hit(flyer, { dmg: dmg * 0.5, kind: 'proc', proc: true, recoil: true, dir: Math.sign(flyer.vx) })
-  w.hitstop = Math.max(w.hitstop, 4)
+  w.hitstop = Math.max(w.hitstop, w.belt ? (flyer.fly.sweet ? 3 : 2) : 4)
   w.sfx('heavy')
-  w.shake = Math.max(w.shake, 4)
+  w.shake = Math.max(w.shake, w.belt ? 2 : 4)
   const n = flyer.fly.hits.size - 1
   flyer.fly.count = n
+  battedRun(w, flyer, n)
   if (n >= featById.grandslam.n) w.run.feat('grandslam')
   if (n >= 2) {
     w.stats.strike++
@@ -682,8 +728,13 @@ export function flyHit(w, flyer, victim) {
     w.score(250 * n, true)
   }
   // LINE DRIVE: the body keeps going, a little faster with every one it goes through
-  if (!has(w, 'gale')) flyer.vx *= 0.55
-  else flyer.vx = Math.sign(flyer.vx) * Math.min(640, Math.abs(flyer.vx) * 1.15)
+  if (has(w, 'gale')) flyer.vx = Math.sign(flyer.vx) * Math.min(640, Math.abs(flyer.vx) * 1.15)
+  else if (!clean || n > 1) {
+    // A solid connection carries through the first rank. Later bodies
+    // absorb momentum on both axes, without turning the shot sideways.
+    flyer.vx *= 0.55
+    if (flyer.vy) flyer.vy *= 0.55
+  }
   if (has(w, 'fire_swing') && flyer.fly.by !== 'blast') {
     explode(w, victim.x, victim.y, 36, val(w, 'fire_swing'), '#ff6a3d', {
       burn: has(w, 'wildfire') ? 6 : 0,

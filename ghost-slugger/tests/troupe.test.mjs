@@ -121,7 +121,7 @@ for (const hero of ['gangsoe', 'sori']) {
   })
 }
 
-test('all 4 sluggers have distinct atlas cells for their 80 poses including every mount and throw', () => {
+test('all 4 sluggers have distinct atlas cells for their 76 on-foot poses including every throw', () => {
   const atlas = new Set()
   const groups = [
     ['', 16],
@@ -146,14 +146,6 @@ test('all 4 sluggers have distinct atlas cells for their 80 poses including ever
         accept()
       }
     }
-    p.ride = { step: 0 }
-    accept()
-    p.ride.step = 1
-    accept()
-    p.st = 'charge'
-    accept()
-    p.st = 'special'
-    accept()
   }
-  assert.equal(atlas.size, 4 * 80)
+  assert.equal(atlas.size, 4 * 76)
 })

@@ -58,6 +58,12 @@ await page.evaluate(
       diagonal: [...diagonal],
       turns: [...turns],
       kills: window.__night?.kills,
+      cutOff: window.__night?.tally.cutOff || 0,
+      encounters: [...encounters.values()].map(({ planned, entered, target }) => [
+        planned,
+        entered,
+        target?.stopped || 0,
+      ]),
       techniques: Object.fromEntries(
         ['pivot', 'reentry', 'bank', 'hammer', 'greatSpells', 'ssireum', 'echoHits'].map((k) => [
           k,
@@ -70,6 +76,27 @@ await page.evaluate(
     // Sample every simulation tick so a forbidden intermission cannot
     // pass between observations at high speed.
     const streets = new Map()
+    // A field play can prevent an entire wave from entering. Account for
+    // every planned slot on its own block so a summoned foe, a courier
+    // or a leftover pursuer cannot hide a missing pack elsewhere.
+    const encounters = new Map()
+    function watchEntrances(w) {
+      for (const room of w.blocks)
+        if (room.kind === 'fight')
+          encounters.set(room, {
+            planned: room.waves.reduce((n, wave) => n + wave.list.length, 0),
+            entered: 0,
+          })
+      const spawn = w.spawn.bind(w)
+      w.spawn = (q) => {
+        const row = encounters.get(w.room)
+        // The first three runners enter directly during the FIGHT card.
+        const listed = row && (w.queue.includes(q) || (w.room.opener && w.room.waves[0].list.includes(q)))
+        const enemy = spawn(q)
+        if (listed) row.entered++
+        return enemy
+      }
+    }
     const crossed = new Set(),
       diagonal = new Set()
     let before
@@ -84,10 +111,15 @@ await page.evaluate(
         window.__failed = 'Interrupted by ' + name
       if (name === 'Fight' && !s.demo) {
         const id = s.run.stage
-        if (!streets.has(id)) streets.set(id, s.w)
+        if (!streets.has(id)) {
+          streets.set(id, s.w)
+          watchEntrances(s.w)
+        }
         if (streets.get(id) !== s.w || s.w.trans || !s.w.belt)
           window.__failed = 'New world or cut in a street'
         const { room, cam } = s.w
+        const row = encounters.get(room)
+        if (row && s.w.landmark) row.target = s.w.landmark
         if (room.path) {
           const key = id + '-' + room.index
           const distance = (cam.y - room.y0) * room.path.dir
@@ -228,8 +260,15 @@ if (!audit.sameRun || audit.runs !== 1 || audit.clears !== 1 || audit.stages.joi
   errors.push('Expected exactly one full night through six bosses')
 if (audit.continues !== (await page.evaluate(() => window.__night?.continues)))
   errors.push('CONTINUE count on the record sheet differs from the run')
-if (audit.legs.join() !== '15,16,16,16,16,17' || audit.kills < 1120)
-  errors.push('Incomplete road or missing encounters')
+if (audit.legs.join() !== '15,16,16,16,16,17' || audit.encounters.length !== 96)
+  errors.push('Incomplete road')
+const planned = audit.encounters.reduce((n, [slots]) => n + slots, 0)
+const stopped = audit.encounters.reduce((n, [, , skipped]) => n + skipped, 0)
+if (planned !== 1165 || stopped !== audit.cutOff || audit.kills + stopped < planned)
+  errors.push('Incorrect roster, KO or reinforcement count')
+for (const [index, [slots, entered, skipped]] of audit.encounters.entries())
+  if (entered < 1 || entered + skipped !== slots)
+    errors.push('Missing encounters on block ' + index + ': ' + [slots, entered, skipped].join('/'))
 if (audit.traversed.length !== 30 || audit.turns.length !== 12)
   errors.push('Expected 30 vertical encounters on 12 distinct passages')
 if (audit.crossed.length !== 60 || audit.diagonal.length < 40)

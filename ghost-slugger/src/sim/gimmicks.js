@@ -26,7 +26,8 @@ const PROP = { stove: 1, cabinet: 1, drum: 1 }
 
 export function gimmickOf(w) {
   const k = w.room.kind
-  if (k === 'boss' || k === 'bonus') return null
+  // The landmark is this entrance's hazard and has its own cue.
+  if (k === 'boss' || k === 'bonus' || w.room.field) return null
   // a room built by hand (tests) without the roll keeps the stage's own
   if (w.room.gims) return w.room.gims[w.area] ?? null
   return STAGES[w.room.stage]?.gimmick || null

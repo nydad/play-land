@@ -3,7 +3,7 @@
 // squad, a captain or a boss. Everything here runs on the combat clock.
 import { reflect } from './procs.js'
 import { ACTS } from '../data/passages.js'
-import { clamp, bodyW } from '../core/util.js'
+import { VW, clamp, bodyW } from '../core/util.js'
 import { summon } from './folk.js'
 
 const JADE = '#73ffdb',
@@ -94,7 +94,7 @@ function score(w, v, a, n = 1) {
   if (v.kind === 'jar') w.drop(clamp(a.x, w.left + 21, w.right - 21), a.y, 'chicken')
   if (v.kind === 'light' || v.kind === 'moon') burst(w, p, 56, 245)
   if (v.kind === 'beat' || v.kind === 'peak') {
-    const dir = p.x - w.cam.x < 160 ? 1 : -1
+    const dir = p.x - w.cam.x < VW / 2 ? 1 : -1
     summon(w, v.kind === 'peak' ? 'tiger' : 'lion', dir > 0 ? w.left - 25 : w.right + 25, p.y, dir)
   }
   if (v.kind === 'pin' || v.kind === 'wave') {
@@ -157,7 +157,7 @@ function spawn(w, v) {
   const k = v.kind,
     p = w.player,
     [back, front] = w.floor
-  const far = p.x - w.cam.x < 160 ? 1 : -1
+  const far = p.x - w.cam.x < VW / 2 ? 1 : -1
   const pattern = [82, 181, 104, 231, 158, 68, 246]
   const dx = pattern[v.n % pattern.length]
   const side = v.n % 2 ? 1 : -1
@@ -174,8 +174,8 @@ function spawn(w, v) {
       w.sfx('clack')
       break
     case 'wave':
-      a.x = w.cam.x + 160
-      a.gap = w.cam.x + (side < 0 ? 70 : 250)
+      a.x = w.cam.x + VW / 2
+      a.gap = w.cam.x + (side < 0 ? 88 : VW - 88)
       a.y = back - 15
       a.warn = 1.08
       a.duration = 3.6
@@ -184,7 +184,7 @@ function spawn(w, v) {
     case 'steel':
     case 'lift':
       a.x = clamp(p.x + (k === 'lift' ? far * 29 : side * 5), w.left + 11, w.right - 11)
-      a.y = k === 'steel' ? back + 34 : clamp(p.y, back + 10, front - 10)
+      a.y = k === 'steel' ? (back + front) / 2 : clamp(p.y, back + 10, front - 10)
       a.z = 135
       a.warn = k === 'steel' ? 1.25 : 1.37
       a.duration = 2
@@ -202,11 +202,11 @@ function spawn(w, v) {
       a.duration = 8.6
       break
     case 'pin':
-      a.x = w.cam.x + [234, 160, 80, 160][v.tally]
-      a.y = back + [38, 11, 38, 56][v.tally]
+      a.x = w.cam.x + VW * [0.73, 0.5, 0.25, 0.5][v.tally]
+      a.y = back + [48, 14, 48, 70][v.tally]
       break
     case 'cairn':
-      a.x = w.cam.x + [177, 95, 231][v.tally]
+      a.x = w.cam.x + VW * [0.55, 0.3, 0.72][v.tally]
       a.held = v.held || 0
       a.duration = 12
       break
@@ -351,7 +351,7 @@ function falling(w, v, a) {
     p = w.player
   // The hoist marks a column. On the moving lift the shadow instead
   // names one patch of deck, with a generous bat window before impact.
-  if (steel) a.y = w.cam.y + 138
+  if (steel) a.y = (w.floor[0] + w.floor[1]) / 2
   a.z = 135 * (1 - clamp(a.t / a.warn, 0, 1)) ** (steel ? 0.6 : 1.16)
   if (a.t < a.warn) return
   a.landed = true

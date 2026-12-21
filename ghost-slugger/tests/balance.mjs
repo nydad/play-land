@@ -1,13 +1,16 @@
 // Full new runs, including the time spent in hit-stop. Use balance-v4.mjs
 // for an old save's route. Usage: node tests/balance.mjs 60 0 base all
 // Optional --jsonl writes a full record per run, with summaries on stderr.
+// --repeat adds an independent, fixed-button baseline for the same seeds.
 import { ROSTER } from '../src/data/characters.js'
 import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads'
 import assert from 'node:assert/strict'
 import { DOJO_MAX } from './lib/sim.mjs'
 import { playStreet } from './lib/street.mjs'
 
+import { Repeat } from './lib/repeat.mjs'
 const skills = ['novice', 'average', 'expert']
+if (process.argv.includes('--repeat')) skills.push('repeat')
 const figures = (a) => a.map((n) => n.toFixed(1)).join(' ')
 function report(rows) {
   const complete = rows.filter((r) => r.districts.length === 6 && !r.districts.some((s) => s.timeout))
@@ -66,7 +69,9 @@ function report(rows) {
 }
 
 if (isMainThread) {
-  const [n = '8', g = '0', dojo = 'base', who = 'both'] = process.argv.slice(2).filter((v) => v !== '--jsonl')
+  const [n = '8', g = '0', dojo = 'base', who = 'both'] = process.argv
+    .slice(2)
+    .filter((v) => !['--jsonl', '--repeat'].includes(v))
   const seeds = Number(n),
     gate = Number(g)
   const chars = who === 'all' ? ROSTER : who === 'both' ? ['danbi', 'taejin'] : [who]
@@ -101,5 +106,14 @@ if (isMainThread) {
   const { seeds, gate, chars, skill, dojo } = workerData
   for (let seed = 1; seed <= seeds; seed++)
     for (const char of chars)
-      parentPort.postMessage(playStreet({ seed, char, skill, gate, meta: dojo === 'max' ? DOJO_MAX : {} }))
+      parentPort.postMessage(
+        playStreet({
+          seed,
+          char,
+          skill,
+          gate,
+          bot: skill === 'repeat' ? new Repeat() : undefined,
+          meta: dojo === 'max' ? DOJO_MAX : {},
+        })
+      )
 }

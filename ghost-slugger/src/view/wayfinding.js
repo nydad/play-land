@@ -48,7 +48,7 @@ export function crossings(w) {
 export function directionCue(w) {
   const p = w.player
   if (w.arena || p.dying || w.trans || !['go', 'fight'].includes(w.phase)) return null
-  const open = w.phase === 'go'
+  const open = w.phase === 'go' || w.belt.rushing
   const way = ahead(w)
   const x = p.inp?.x > 0 ? 0 : way.x
   const y = p.inp?.y === way.y ? 0 : way.y

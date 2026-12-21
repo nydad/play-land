@@ -1,10 +1,16 @@
+import { arenaTarget } from './duel.js'
+import { fragments } from './contact.js'
 import { playerKey } from './slugger-key.js'
 export { playerKey }
 import { fault, silkRing } from './troupe.js'
 import { SPELL_GOLD } from '../data/spirit.js'
 import { thread, drawBrass, drawGuardian, drawPot, jewel } from './folk.js'
+import { crossed } from '../sim/weave.js'
+import { FLASH_TIME, COUNTER_TIME, spearTip } from '../sim/marks.js'
+import { onBase } from '../sim/hit-run.js'
 import { onBeat } from '../sim/rally.js'
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
+import { festivalTrail } from './daljip.js'
 import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
 import { playPose } from '../sim/showdowns.js'
@@ -15,6 +21,7 @@ import { paletteOf } from '../data/palettes.js'
 import { driveActor, focusRings, chargeStrip } from './drive.js'
 import { drawPlay, standard } from './breakthrough.js'
 import { drawActivity } from './procession.js'
+import { drawField } from './ballpark.js'
 import { drawDevice } from './devices.js'
 import { drawDirection } from './corners.js'
 import { drawPassSign } from './passage.js'
@@ -54,7 +61,6 @@ export function drawWorld(w, o = {}) {
   if (!w.belt) drawDecor(w)
   if (w.cage) drawCageFloor(w)
   // shadows
-  if (w.mounts) for (const a of w.mounts) shadow(a.x, a.y, 26)
   for (const k of w.props) g.ellipse(k.x, k.y + 1, 11, 3, 'rgba(5,4,14,0.5)')
   if (w.stall) g.ellipse(w.stall.x, w.stall.y + 1, 26, 4, 'rgba(5,4,14,0.5)')
   for (const e of w.enemies) {
@@ -62,7 +68,7 @@ export function drawWorld(w, o = {}) {
       shadow(e.x, e.y, (e.def.w + 6) * (e.scale || 1), e.z)
   }
   const p = w.player
-  if (p.st !== 'out') shadow(meX(w, p), p.y, p.ride ? 26 : 13, p.z, true)
+  if (p.st !== 'out') shadow(meX(w, p), p.y, 13, p.z, true)
   for (const k of w.pickups) shadow(k.x, k.y, k.kind === 'coins' ? 5 : k.kind === 'chicken' ? 12 : 9, k.z)
   for (const it of w.items) shadow(it.x, it.y, it.kind === 'manhole' ? 12 : 6, it.z)
   // telegraphs sit on top of the floor and the shadows, under every body
@@ -74,10 +80,11 @@ export function drawWorld(w, o = {}) {
       dangerSpot(w, e.x, e.y + 1, e.def.w + 8, 6, clamp(1 - e.z / 170, 0, 1))
   // y-sorted actors
   const list = []
+  if (w.landmark) drawField(w, list)
+  if (w.boss?.mv?.target) arenaTarget(w, w.boss, list)
   if (w.play) drawPlay(w, list)
   if (w.trial) drawActivity(w, list, dangerSpot)
   if (w.device) drawDevice(w, list, dangerLane, dangerSpot)
-  if (w.mounts) for (const a of w.mounts) list.push([a.y - 1, () => drawMount(w, a)])
   for (const f of w.fx)
     if (f.type === 'cache')
       list.push([
@@ -368,16 +375,6 @@ const flashOver = (w, e, p) =>
   Math.abs(e.x - p.x) < bodyW(e) + 24 &&
   e.y - p.y < 30 &&
   p.st !== 'out'
-function drawMount(w, a) {
-  const key = 'haetae:' + (a.exit ? (Math.floor(a.t * 8) % 2 ? 13 : 14) : a.t < 0.65 ? 0 : 1)
-  g.sprRim(key, a.x, a.y, '#6bf0d3', {
-    flip: a.dir < 0,
-    alpha: a.t > 8 && !a.exit && Math.floor(a.t * 10) % 2 ? 0.5 : 1,
-  })
-  if (a.exit || a.t < 0.42) return
-  const y = a.y - 60 + Math.round(Math.sin(w.time * 8) * 2)
-  for (let j = 0; j < 5; j++) g.rect(a.x - 5 + j, y + j, 11 - 2 * j, 1, '#ffe774')
-}
 // A sprite's box in world units (feet pivot, flip and scale applied).
 function sprBox(key, x, y, flip, sc = 1) {
   const f = g.frameOf(key)
@@ -438,6 +435,25 @@ function drawPlayer(w, p) {
     g.oval(x, p.y, 10, 3, '#cca7ff')
     for (let i = -1; i <= 1; i++) g.line(x + i * 12, p.y - 5, x - i * 12, p.y + 5, '#cca7ff')
   }
+  if (onBase(w, p) && p.z < 15) {
+    const dir = p.dir,
+      t = (w.time * 5) % 1
+    const live = p.running || p.inp.x
+    const col = live ? '#72ffeb' : '#ffe474'
+    for (let j = 0; j < (live ? 3 : 2); j++) {
+      const dx = x - dir * (14 + j * 8 + 4 * t)
+      for (let i = -3; i <= 3; i++) {
+        g.rect(dx - dir * Math.abs(i) - 1, p.y - 3 + i, 4, 2, '#201629')
+        g.rect(dx - dir * Math.abs(i), p.y - 4 + i, 2, 1.3, col)
+      }
+    }
+    if (live) g.oval(x, p.y, 17, 6, '#94ffde')
+  }
+  if (crossed(p)) {
+    g.oval(x, p.y - 1, 19, 6, '#ffe177')
+    g.star(x - p.dir * 15, p.y - 35, 8, 2, 4, 0, '#fff5ac')
+    g.star(x - p.dir * 15, p.y - 35, 4, 1, 4, 0, '#ffffff')
+  }
   if (p.st === 'charge') {
     const lvl = p.chargeLvl
     const sweet = sweetAtRelease(p, w.b, 1 / 60)
@@ -470,6 +486,14 @@ function drawPlayer(w, p) {
     flash: p.st === 'special' ? (p.wisp || p.rite ? 0.15 : 0.5) : 0,
     flashColor: p.rite?.silk ? '#ff90e3' : p.rite ? '#ffb033' : '#5ef0ff',
   })
+  if (a?.relay && af < a.start + a.active) {
+    g.sprOutline(key, x, y, a.color, { flip: p.dir < 0 })
+    for (let i = 0; i < 4; i++) {
+      const end = x - p.dir * (12 + ((w.frames * 3 + 11 * i) % 28)),
+        yy = y - 9 - i * 7
+      g.line(end - p.dir * (10 + 4 * i), yy, end, yy, i % 2 ? a.color : '#fff9d3', 1.25)
+    }
+  }
   if (a && w.belt) {
     // One glint on the live recovery frames. The larger gold ring also
     // marks the opportunity to bat a bounce straight off the floor.
@@ -898,7 +922,8 @@ function bodyProjection(w, e) {
     }
     stature.set(e.def, height)
   }
-  const space = e.y - w.cam.y - 24
+  // The bar and its margin are screen pixels, independent of the field of view.
+  const space = e.y - w.cam.y - 36 / ZOOM
   const tall = stature.get(e.def) * scale
   // The king jumps towards the viewer. The wolf leaves the stage
   // vertically before the falling silhouette takes over the reticle.
@@ -908,6 +933,7 @@ function bodyProjection(w, e) {
   return { sc: scale * k, z: jump ? arc * k : e.z }
 }
 function enemyKey(e) {
+  if (e.kind === 'pike' && spearTip(e)?.active) return e.def.sprite[3]
   return (e.def.boss && playPose(e)) || e.frame || e.def.sprite[0]
 }
 function drawEnemy(w, e) {
@@ -919,7 +945,8 @@ function drawEnemy(w, e) {
   const key = enemyKey(e)
   const { sc, z } = bodyProjection(w, e)
   const x = e.x,
-    y = e.y - z - (e.bob || 0) / 1.5
+    y = e.y - z - (e.bob || 0) / ZOOM
+  if (e.def.daljip) festivalTrail(w, e)
   if (w.play?.kind === 'banner' && e.standard) standard(w, e, sc)
   // Short speed lines converge on the actual batted body. Keep the contact frame clear.
   if (e.fly && e.st === 'air' && e.z > 4 && Math.abs(e.vx) > 145) {
@@ -1013,6 +1040,29 @@ function drawEnemy(w, e) {
   if (!e.dead && !(e.door > 0)) {
     if (e.def.aura) spiritFire(w, e, x, y, sc)
     if (e.def.shield) guardWard(w, e, x, y, sc)
+    if (e.st === 'tell' && (e.kind === 'pike' || e.kind === 'parry')) {
+      const tip = spearTip(e),
+        left = e.tell - e.t
+      const glow = left <= COUNTER_TIME ? '#fff9ec' : '#ffcd52'
+      if (e.kind === 'parry' && left > COUNTER_TIME) {
+        for (let i = -3; i < 3; i++)
+          g.line(
+            x + e.dir * (21 - i * i * 0.9),
+            y - 35 + i * 6,
+            x + e.dir * (21 - (i + 1) ** 2 * 0.9),
+            y - 29 + i * 6,
+            e.parried ? '#ffb639' : '#a9edff',
+            1.6
+          )
+      }
+      if (left <= FLASH_TIME) {
+        const tx = tip?.x ?? x + e.dir * 20,
+          ty = y - (tip?.z ?? 37)
+        g.star(tx, ty, 11, 3, 4, 0, INK)
+        g.star(tx, ty, left <= COUNTER_TIME ? 10 : 7, 2, 4, 0, glow)
+        g.ellipse(tx, ty, 2, 2, '#fffdee')
+      }
+    }
   }
   if (e.affix?.has('ghost')) {
     g.alpha(0.35)
@@ -1023,6 +1073,13 @@ function drawEnemy(w, e) {
   // (view/hud.js), the way the old cabinets did
   if (e.burn > 0 && !e.dead && r() < 0.5)
     g.rect(x + (r() - 0.5) * 16, y - r() * e.def.h, 2, 2, r() < 0.5 ? '#ff6a3d' : '#ffcf3f')
+  if (e.def.boss && !e.dead && e.mv && w.time - e.guardAt < 0.2) {
+    // A blocked hit shivers at the front, leaving the back exposed.
+    for (let i = -4; i < 4; i++) {
+      const ax = x + e.dir * (24 - i * i * 0.41)
+      g.line(ax, y - 41 + i * 6, x + e.dir * (24 - (i + 1) ** 2 * 0.41), y - 35 + i * 6, '#90c6ff', 1.7)
+    }
+  }
   const dizzy =
     ((e.def.boss || e.bounty) && e.st === 'stagger' && !e.dead) ||
     e.st === 'grabbed' ||
@@ -1030,6 +1087,11 @@ function drawEnemy(w, e) {
   if (dizzy) {
     // three baseballs circling the head
     const top = (sprBox(key, x, y, o.flip, sc)?.y0 ?? y - e.def.h * sc) - 6
+    if (e.st === 'stagger' && e.opening && !e.opening.spent) {
+      const k = 5 + Math.sin(13 * w.time) * 1.6
+      g.star(x, top, k + 2, 2.6, 4, 0, '#301022')
+      g.star(x, top, k, 2, 4, 0, e.opening.cue ? '#ffd441' : '#7ffff9')
+    }
     const rad = 10 * sc
     for (let i = 0; i < 3; i++) {
       const a = w.time * 7 + (i * Math.PI * 2) / 3
@@ -1733,12 +1795,35 @@ function drawShot(w, s) {
     g.ellipse(x, s.y, s.r + 2, 2, '#a01036')
     g.ellipse(x, s.y, s.r - 1, 1, '#ff675a')
   }
+  if (s.petal) {
+    const returning = s.owner === 'p'
+    const angle = w.time * 4
+    g.oval(x, s.y, 9, 3, returning ? '#7affff' : '#ffc745')
+    const c = returning ? '#70faff' : '#ffbb32'
+    for (let j = 0; j < 5; j++) {
+      const a = angle + (j * Math.PI * 2) / 5
+      const x1 = x + Math.cos(a) * 5,
+        y1 = y + Math.sin(a) * 5
+      g.ellipse(x1, y1, 4.5, 4.5, INK)
+      g.ellipse(x1, y1, 3.5, 3.5, c)
+      g.ellipse(x1, y1, 2, 2, '#fff3ba')
+    }
+    g.ellipse(x, y, 4, 4, '#e26240')
+    g.star(x, y, 5, 2, 5, angle, '#fffed3')
+    return
+  }
   switch (s.kind) {
     case 'fastball': {
       const d = Math.sign(s.vx)
-      const color = s.owner === 'p' || s.practice ? '#72fbff' : '#ff6738'
+      const color =
+        s.owner === 'p' || s.practice ? '#72fbff' : s.rematch ? '#ffcf39' : s.change ? '#ce7bff' : '#ff6738'
       for (let j = -2; j <= 2; j++)
         g.line(x - d * 4, y + j * 2, x - d * (24 - Math.abs(j) * 5), y + j * 1.5, color, 2)
+      if (s.rematch)
+        for (let k = 0; k < 2; k++) {
+          const ax = x - d * (9 + k * 13)
+          g.oval(ax, y, 4, 13 - k * 3, color)
+        }
       g.ellipse(x, y, 9, 9, INK)
       g.ellipse(x, y, 8, 8, color)
       g.ellipse(x, y, 6, 6, '#fff6d8')
@@ -1880,6 +1965,9 @@ function drawFx(w) {
     const x = f.x,
       y = f.y - (f.z || 0)
     switch (f.type) {
+      case 'shed':
+        fragments(f, k)
+        break
       case 'silk':
         silkRing(f, k)
         break
@@ -2221,7 +2309,7 @@ function noGo(w, paused) {
   const p = w.player
   if (!p.dying && p.st !== 'out' && p.st !== 'down') {
     const x = scrX(w, p.x)
-    const feet = scrY(w, p.y - p.z) - (p.ride ? 35 : 0)
+    const feet = scrY(w, p.y - p.z)
     no.push({ x0: x - 30, x1: x + 30, y0: feet - 123, y1: feet - 64 })
   }
   if (w.phase === 'go' && w.phaseT >= 0.4) no.push({ x0: W - 100, x1: W, y0: 86, y1: 123 })
@@ -2261,7 +2349,7 @@ function drawPops(w, paused) {
     const wx = f.at ? p.x : f.x,
       wy = f.at ? p.y - p.z - f.dy : f.y
     let cx = scrX(w, wx)
-    const y = scrY(w, wy) - rise - (f.at ? 36 + (p.ride ? 35 : 0) : 0)
+    const y = scrY(w, wy) - rise - (f.at ? 36 : 0)
     const box = (x, y0) => {
       const x0 = clamp(Math.round(x - tw / 2), 2, W - 2 - tw)
       return { x0, x1: x0 + tw, y0, y1: y0 + th }

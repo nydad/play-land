@@ -2,6 +2,7 @@
 // before life/continue handling can mask an invalid state. Prefer ELITE routes.
 // Usage: node tests/physics.mjs [gate=all] [firstSeed=101] [count=10]
 import { ROSTER } from '../src/data/characters.js'
+import { BACK, FRONT } from '../src/sim/passage.js'
 import { SP_CAP } from '../src/data/spirit.js'
 import { playStreet } from './lib/street.mjs'
 import { playRun, DOJO_MAX } from './lib/sim.mjs'
@@ -60,8 +61,8 @@ for (const gate of gates) {
             if (
               rise < -0.01 ||
               rise > w.belt.rise + 0.01 ||
-              Math.abs(w.floor[0] - w.cam.y - 104) > 0.01 ||
-              Math.abs(w.floor[1] - w.cam.y - 172) > 0.01
+              Math.abs(w.floor[0] - w.cam.y - BACK) > 0.01 ||
+              Math.abs(w.floor[1] - w.cam.y - FRONT) > 0.01
             )
               fail('invalid landing', w)
             if (w.tokens.melee < 0 || w.tokens.ranged < 0) fail('negative token count', w)
@@ -70,18 +71,33 @@ for (const gate of gates) {
               w.trial?.act,
               w.play?.wheel,
               w.play?.cub,
+              w.landmark,
+              w.boss?.mv?.target,
               ...(w.play?.posts || []),
               ...(w.trial?.helpers || []),
             ])
               if (a && !Number.isFinite(a.x + a.y))
                 fail('invalid moving objective ' + (w.trial?.kind || w.play?.kind), w)
-            for (const a of [...w.shots, ...w.items, ...w.pickups, ...w.props, ...w.mounts])
+            if (w.player.dodges < 0 || w.player.dodges > w.b.dodges) fail('dodges out of range', w)
+            if (w.player.ride) fail('unexpected mount', w)
+            for (const k of w.pickups)
+              if (k.pair && (k.pair.pair !== k || k.pair.gone || k.gone)) fail('broken seal pair', w)
+            for (const a of [...w.shots, ...w.items, ...w.pickups, ...w.props])
               if (!Number.isFinite(a.x + a.y)) fail('invalid field object', w)
           }
           for (const e of w.enemies) {
             if (!Number.isFinite(e.x + e.y + e.hp + e.z)) fail('invalid enemy value', w)
-            if (w.belt && e.st === 'move' && e.z > 0.01 && e.def.ai !== 'swoop')
+            if (w.belt && e.st === 'move' && e.z > 0.01 && e.def.ai !== 'swoop' && e.def.ai !== 'yeon')
               fail('floating walker ' + e.type, w)
+            if (w.belt && e.def.ai === 'yeon' && e.st === 'move' && e.z > 34)
+              fail('kite above cruising height', w)
+            if (
+              w.belt &&
+              e.st === 'tell' &&
+              e.def.ai === 'yeon' &&
+              (!e.aim?.reel || !Number.isFinite(e.aim.reel.x + e.aim.reel.y))
+            )
+              fail('unreachable reel', w)
             if (e.hp <= 0 && !e.dead && !e.gone && !e.ally) fail('active enemy at zero HP', w)
           }
         },

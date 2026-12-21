@@ -41,7 +41,6 @@ export const PORTRAITS = {
   'vanguard:4': [58, 11],
   'vanguard:8': [49, 10],
   'vanguard:12': [51, 15],
-  'legion:0': [52, 10],
   'legion:4': [68, 13],
   'legion:8': [52, 11],
   'legion:12': [45, 39],

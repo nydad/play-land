@@ -92,7 +92,7 @@ export function district(stage, index, boss = false) {
 // None of these has a success condition. Even ignoring every device
 // leaves the street open as soon as the fight rolls on.
 const devices = [
-  ['cart', [1, 4, 6, 12], '수레를 받아쳐라'],
+  ['cart', [1, 4, 6, 8, 12], '수레를 받아쳐라'],
   ['pinball', [2, 3, 8, 9], '적을 범퍼로'],
   ['steam', [8, 9, 11, 12, 13], '증기 위로 점프'],
   ['lotus', [4, 5, 9, 10, 13, 14], '연꽃 안에서 회복'],

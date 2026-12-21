@@ -1,5 +1,6 @@
 // Earn permanent changes to the bat in the lane. Pickups never replace an
 // existing move and never ask the player to stop or compare a card hand.
+import { clamp, Rng } from '../core/util.js'
 import { CHARMS, charmById, duoById, SCHOOLS } from '../data/charms.js'
 import { RELICS, relicById } from '../data/relics.js'
 import { availableDuos } from './build.js'
@@ -65,10 +66,74 @@ export function selectLoot(w) {
   }
 }
 
+// There are at most four splits in an ordinary run, one per empty
+// slot. The two charms have the same rarity. The offer uses its own RNG
+// so walking the other row cannot reroll the next formation or trophy.
+export function dropSeal(w, x, y) {
+  const gift = w.belt.loot
+  if (!gift) return
+  w.belt.loot = null
+  const slot = charmById[gift.id]?.slot
+  const options =
+    gift.type === 'charm' && w.belt.edition === 6
+      ? CHARMS.filter((c) => c.slot === slot && c.id !== gift.id && !w.run.isLocked(c.id))
+      : []
+  if (!options.length) {
+    w.drop(clamp(x, w.left, w.right), y, 'seal')
+    w.pickups.at(-1).loot = gift
+    return
+  }
+  const rng = new Rng(w.run.seed ^ ((w.room.index + 1) * 125713 + (w.stage + 1) * 127))
+  const second = { ...gift, id: rng.pick(options).id }
+  const p = w.player
+  const at = clamp(p.x + 129, w.left + 35, w.right - 19)
+  const top = w.floor[0] + 17,
+    bottom = w.floor[1] - 13
+  const close = p.y <= (top + bottom) * 0.5 ? top : bottom
+  function spawn(loot, row) {
+    w.drop(at, row, 'seal')
+    const k = w.pickups.at(-1)
+    Object.assign(k, { loot, y: row, z: 13, vz: 145, vx: 0, catchAt: 0.26 })
+    return k
+  }
+  const a = spawn(gift, close)
+  const b = spawn(second, close === top ? bottom : top)
+  a.pair = b
+  b.pair = a
+  b.other = true
+  w.sfx('chime')
+}
+
+// At an exact tie, highlight only the original drop. The sign and
+// the collection test use the same tie break even after a reload.
+export function closerSeal(k, y) {
+  const a = Math.abs(k.y - y),
+    b = Math.abs(k.pair.y - y)
+  return a === b ? !k.other : a < b
+}
+
+// At the point of passing, take the nearer lane, even on a diagonal.
+// No waiting for a selection. A stationary player receives the nearer
+// one too. The pair is retained by identity across a mid-air checkpoint.
+export function passSeal(w, k) {
+  const b = k.pair,
+    p = w.player
+  if (!b || k.other || b.gone || k.gone || p.dying) return
+  if (k.t < 0.26 || (!k.magnet && !b.magnet && p.x < k.x - 8 && k.t < 2.6)) return
+  const first = closerSeal(k, p.y)
+  const chosen = first ? k : b
+  const left = first ? b : k
+  left.gone = true
+  chosen.magnet = true
+  chosen.pair = left.pair = null
+}
+
 export function fieldItem(w, k) {
   if (k.kind !== 'seal') return false
   const { run, player: p } = w
   const gift = k.loot
+  if (k.pair) k.pair.gone = true
+  if (k.other) run.count('otherRow')
   const c = charmById[gift.id] || relicById[gift.id] || duoById[gift.id]
   const spares = w.b.dodges
   run.hp = p.hp
@@ -83,7 +148,10 @@ export function fieldItem(w, k) {
   const color = SCHOOLS[c.school]?.color || '#ffcf3f'
   w.addFx({ type: 'ring', x: p.x, y: p.y, z: 24, color, life: 0.46, r: 38 })
   const level = run.owned(gift.id)?.lv
-  w.belt.receipt = { text: c.name + (level ? '  LV' + level : ''), color, t: w.time }
+  const receipt = { text: c.name + (level ? '  LV' + level : ''), color, t: w.time, life: 1.95 }
+  const b = w.belt
+  if (b.bypass && b.receipt && w.time - b.receipt.t < 1.45) b.nextReceipt = receipt
+  else b.receipt = receipt
   w.sfx('power')
   return true
 }

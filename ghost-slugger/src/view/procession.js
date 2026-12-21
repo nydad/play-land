@@ -1,5 +1,5 @@
 import * as g from '../core/gfx.js'
-import { clamp } from '../core/util.js'
+import { clamp, VW } from '../core/util.js'
 import { beatWindow, BEAT } from '../sim/procession.js'
 
 const GOLD = '#ffd34f',
@@ -59,7 +59,7 @@ function water(w, a) {
   const early = a.t < a.warn
   const y = a.y,
     left = w.cam.x,
-    right = left + 320
+    right = left + VW
   for (const [x0, x1] of [
     [left, a.gap - 37],
     [a.gap + 37, right],
@@ -88,15 +88,17 @@ function water(w, a) {
 }
 function girder(w, a) {
   const left = a.x - 23,
-    y = w.cam.y + 99,
+    y = w.floor[0] - 5,
+    span = w.floor[1] - y + 6,
     up = a.z
   if (!a.landed) {
-    g.rect(left, y, 46, 80, 'rgba(228,23,50,0.26)')
+    g.rect(left, y, 46, span, 'rgba(228,23,50,0.26)')
     const inset = 23 * (1 - a.t / a.warn)
     for (const d of [-1, 1]) {
-      g.rect(a.x + d * 23, y, 1, 80, RED)
-      g.rect(a.x + d * inset, y, 1.5, 80, '#ffcb73')
-      for (let i = 0; i < 8; i++) g.line(a.x + d * 23, y + i * 10 + 2, a.x + d * 18, y + i * 10 + 5, RED)
+      g.rect(a.x + d * 23, y, 1, span, RED)
+      g.rect(a.x + d * inset, y, 1.5, span, '#ffcb73')
+      for (let i = 0; i < span / 10; i++)
+        g.line(a.x + d * 23, y + i * 10 + 2, a.x + d * 18, y + i * 10 + 5, RED)
     }
     g.text('!', a.x, y - 8, { c: BONE, ol: '#e72234', f: 'l', align: 'center' })
   }
@@ -104,13 +106,13 @@ function girder(w, a) {
   const hot = a.t / a.warn > 0.84
   if (a.landed) g.alpha(clamp((a.duration - a.t) * 2, 0, 0.68))
   // Striped end caps, four bolt heads and a welded bevel.
-  g.rect(left + 11, ty, 24, 78, INK)
-  g.rect(left + 13, ty, 20, 76, hot ? '#823951' : '#435468')
+  g.rect(left + 11, ty, 24, span - 2, INK)
+  g.rect(left + 13, ty, 20, span - 4, hot ? '#823951' : '#435468')
   for (const n of [left + 12, left + 29]) {
-    g.rect(n, ty, 4, 75, '#9ca6aa')
-    g.rect(n, ty, 1, 75, '#e9eeea')
+    g.rect(n, ty, 4, span - 5, '#9ca6aa')
+    g.rect(n, ty, 1, span - 5, '#e9eeea')
   }
-  for (const n of [ty, ty + 64]) {
+  for (const n of [ty, ty + span - 16]) {
     g.rect(left + 8, n, 30, 12, INK)
     g.rect(left + 9, n + 9, 28, 2, '#71859a')
     for (let i = 0; i < 3; i++)

@@ -94,7 +94,7 @@ export function showDrill(d, btn, touch) {
   for (const y of [168, 174, 183, 195]) g.rect(DEMO + 4, y, RIGHT - DEMO - 8, 1, '#392847')
   const center = Math.min(199, Math.max(127, p.x + (EXAMPLES[i][3] === 'bank' ? 48 : 15 * p.dir)))
   const px = (e) => cx + Math.round((e.x - center) * 1.1)
-  const ground = (a) => base + Math.round((a.y - 228) * 0.53)
+  const ground = (a) => base + Math.round((a.y - (w.floor[0] + w.floor[1]) / 2) * 0.46)
   const actors = [...w.enemies, p].sort((a, b) => a.y - b.y)
   for (const a of actors) g.oval(px(a), ground(a) + 1, 19, 3, '#100d20')
   for (const a of actors) {

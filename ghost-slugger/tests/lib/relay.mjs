@@ -21,7 +21,7 @@ export async function playRelay(page, { tick, press, click, start }) {
             j = w.blocks.length - 1
           w.cam.x = w.blocks[j].at
           w.left = w.cam.x + 22
-          w.right = w.cam.x + 298
+          w.right = w.roomR - 22
           w.player.x = w.cam.x + 71
           w.enterBlock(j)
           for (let i = 0; i < 310 && !w.boss; i++) window.tick(1)

@@ -35,6 +35,7 @@ export const CHARMS = [
   // ---- BAT: every combo hit ----
   {
     id: 'fire_bat',
+    field: '타격 시 화상',
     school: 'fire',
     slot: 'bat',
     name: '불꽃 배트',
@@ -44,6 +45,7 @@ export const CHARMS = [
   },
   {
     id: 'thunder_bat',
+    field: '4타에 연쇄 번개',
     school: 'thunder',
     slot: 'bat',
     name: '번개 배트',
@@ -54,15 +56,17 @@ export const CHARMS = [
   },
   {
     id: 'soul_bat',
+    field: '정타에 유도탄',
     school: 'soul',
     slot: 'bat',
     name: '혼불 배트',
     en: 'WISP BAT',
     v: [10, 14, 19],
-    desc: (v) => `때릴 때 30% 확률로 유도 혼불. 피해 ${v}`,
+    desc: (v) => `4타마다 또는 정타에 유도 혼불. 피해 ${v}`,
   },
   {
     id: 'iron_bat',
+    field: '타격 +#%',
     school: 'iron',
     slot: 'bat',
     name: '금강 배트',
@@ -73,6 +77,7 @@ export const CHARMS = [
   },
   {
     id: 'wind_bat',
+    field: '공격 속도 +#%',
     school: 'wind',
     slot: 'bat',
     name: '질풍 배트',
@@ -83,6 +88,7 @@ export const CHARMS = [
   // ---- SWING: finisher (3rd hit) and charged swings ----
   {
     id: 'fire_swing',
+    field: '충돌 시 폭발',
     school: 'fire',
     slot: 'swing',
     name: '불꽃 타구',
@@ -92,6 +98,7 @@ export const CHARMS = [
   },
   {
     id: 'thunder_swing',
+    field: '막타에 벼락',
     school: 'thunder',
     slot: 'swing',
     name: '벼락 스윙',
@@ -101,6 +108,7 @@ export const CHARMS = [
   },
   {
     id: 'soul_swing',
+    field: '막타에 관통구',
     school: 'soul',
     slot: 'swing',
     name: '유령구',
@@ -110,6 +118,7 @@ export const CHARMS = [
   },
   {
     id: 'iron_swing',
+    field: '충돌 피해 2배',
     school: 'iron',
     slot: 'swing',
     name: '쇠몽둥이',
@@ -119,6 +128,7 @@ export const CHARMS = [
   },
   {
     id: 'wind_swing',
+    field: '모으면 회오리',
     school: 'wind',
     slot: 'swing',
     name: '회오리',
@@ -130,6 +140,7 @@ export const CHARMS = [
   // ---- DODGE ----
   {
     id: 'fire_dodge',
+    field: '회피로 불길',
     school: 'fire',
     slot: 'dodge',
     name: '불꽃 걸음',
@@ -139,6 +150,7 @@ export const CHARMS = [
   },
   {
     id: 'thunder_dodge',
+    field: '스치면 번개',
     school: 'thunder',
     slot: 'dodge',
     name: '전광석화',
@@ -148,6 +160,7 @@ export const CHARMS = [
   },
   {
     id: 'soul_dodge',
+    field: '회피 잔상 폭발',
     school: 'soul',
     slot: 'dodge',
     name: '잔상',
@@ -158,17 +171,19 @@ export const CHARMS = [
   },
   {
     id: 'iron_dodge',
+    field: '회피 후 방어막',
     school: 'iron',
     slot: 'dodge',
     name: '쇠 걸음',
     en: 'IRON STEP',
     v: [4, 3, 2],
-    desc: (v) => `DODGE 뒤 2초간 방어막 1회 (재사용 ${v}초)`,
+    desc: (v) => `회피 뒤 방어막 0.5초. 정확히 피하거나 넘어 치면 2초 (${v}초마다)`,
     mod: 'DODGE ATTACK이 방패를 깨고 높이 띄운다',
     low: true,
   },
   {
     id: 'wind_dodge',
+    field: '회피 +1회',
     school: 'wind',
     slot: 'dodge',
     name: '두 걸음',
@@ -180,6 +195,7 @@ export const CHARMS = [
   // stay off either, so a card reads true for both sluggers ----
   {
     id: 'fire_special',
+    field: '스펠에 불길',
     school: 'fire',
     slot: 'special',
     name: '불길',
@@ -190,6 +206,7 @@ export const CHARMS = [
   },
   {
     id: 'thunder_special',
+    field: '스펠에 벼락',
     school: 'thunder',
     slot: 'special',
     name: '벽력',
@@ -199,6 +216,7 @@ export const CHARMS = [
   },
   {
     id: 'soul_special',
+    field: '스펠 추가타',
     school: 'soul',
     slot: 'special',
     name: '메아리',
@@ -208,6 +226,7 @@ export const CHARMS = [
   },
   {
     id: 'iron_special',
+    field: '스펠 뒤 무적 2초',
     school: 'iron',
     slot: 'special',
     name: '철갑',
@@ -217,6 +236,7 @@ export const CHARMS = [
   },
   {
     id: 'wind_special',
+    field: '기력 획득 +#%',
     school: 'wind',
     slot: 'special',
     name: '순풍',
@@ -312,6 +332,11 @@ export function charmValue(owned) {
   const base = def.v[owned.r]
   if (def.low) return Math.max(1, base - (owned.lv - 1) * 0.5)
   return Math.round(base * (1 + 0.25 * (owned.lv - 1)))
+}
+// The lane needs the effect now. The full name and level appear on pickup.
+export function fieldLabel(loot) {
+  const def = charmById[loot.id]
+  return def.field.replace('#', def.v[loot.r])
 }
 export const MOD_LV = 3
 export function modOn(owned) {

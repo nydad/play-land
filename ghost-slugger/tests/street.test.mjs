@@ -14,7 +14,7 @@ import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { PLAYS, playPose } from '../src/sim/showdowns.js'
 import { onDodgeEnd, reflect } from '../src/sim/procs.js'
 import { looseChange } from '../src/sim/street-events.js'
-import { saddleHit, updateMounts } from '../src/sim/haetae.js'
+import { STREET_Y, MIDDLE } from '../src/sim/passage.js'
 import { DT, LEFT } from '../src/sim/world.js'
 import { updateShots, updateHazards } from '../src/sim/shots.js'
 import { crewStart } from '../src/sim/crew.js'
@@ -99,7 +99,7 @@ test('all six streets are contiguous, densely staffed and end with one playable 
   for (let stage = 0; stage < 6; stage++) {
     const w = street(stage)
     let end = 0,
-      bottom = 90,
+      bottom = STREET_Y,
       travel = 0,
       amount = 0
     const seen = new Set()
@@ -117,7 +117,7 @@ test('all six streets are contiguous, densely staffed and end with one playable 
         break
       }
       totals++
-      assert.ok(b.waves.length >= (b.event === 'roadblock' ? 3 : 2) && b.waves.length <= 4, b.name)
+      assert.ok(b.waves.length >= (b.event === 'roadblock' ? 3 : 2) && b.waves.length <= 5, b.name)
       assert.ok(!seen.has(b.name))
       seen.add(b.name)
       const cast = b.waves.flatMap((a) => a.list)
@@ -131,14 +131,14 @@ test('all six streets are contiguous, densely staffed and end with one playable 
       }
       amount += cast.length
     }
-    assert.ok(travel > VW * 27 && end > VW * 23 && amount >= 180)
+    assert.ok(travel > 8640 && end > 7360 && amount >= 180)
   }
   assert.equal(totals, 96)
   for (const type of Object.values(CAST)) assert.ok(roster.has(type), type)
-  assert.equal(roster.size, 43)
+  assert.equal(roster.size, 47)
 })
 
-test('shorter formations keep all the places, flanks and champions of the full streets', () => {
+test('v5.2 suspends keep their original formation order, flanks and champions', () => {
   const count = (list) => list.reduce((n, r) => n + r.waves.length, 0)
   const foes = (list) => list.flatMap((r) => r.waves.flatMap((w) => w.list)).map((e) => e.type)
   const sizes = new Set()
@@ -147,7 +147,7 @@ test('shorter formations keep all the places, flanks and champions of the full s
   for (let i = 0; i < 6; i++) {
     const run = street(i).run
     const full = makeStreet(run, false, false).slice(0, -1)
-    const paced = makeStreet(run).slice(0, -1)
+    const paced = makeStreet(run, false, true, 5).slice(0, -1)
     oldPacks += count(full)
     packs += count(paced)
     const fraction = foes(paced).length / foes(full).length
@@ -219,7 +219,7 @@ test('stairs and their cross streets stay open together, including after a mid-c
       // The new opening may move immediately by at most one tick.
       assert.ok(Math.abs(w.cam.y - room.y1) <= 132 * DT + 1e-6)
       assert.ok(Math.abs(w.cam.x - room.end) <= 188 * DT + 1e-6)
-      assert.ok(Math.abs(w.player.y - w.cam.y - 138) <= 34.01)
+      assert.ok(Math.abs(w.player.y - w.cam.y - MIDDLE) <= 42.51)
     }
   }
   assert.equal(bends, 12)
@@ -245,7 +245,7 @@ test('a pre-stair street keeps its original world coordinates on disk', () => {
     false
   )
   for (let k = 0; k < 60; k++) copy.step(blankFrame())
-  assert.equal(copy.cam.y, 90)
+  assert.equal(copy.cam.y, STREET_Y)
 })
 
 test('runway on the teaching pack, no score/menu cuts for the first hundred kills', () => {
@@ -689,53 +689,66 @@ test('counter at contact interrupts a parry, hits hard and reclaims amber', () =
   }
 })
 
-test('steel dodge expires after two seconds and never shortens the bell', () => {
-  for (const bell of [true, false]) {
-    const w = street()
-    const p = w.player
-    p.inv = 10
-    p.shield = bell ? 1 : 0
-    w.b.has.add('iron_dodge')
-    w.b.v.iron_dodge = 6
-    onDodgeEnd(w)
-    assert.equal(p.shield, 1)
-    until(w, () => w.time >= 2.1)
-    assert.equal(p.shield, bell ? 1 : 0)
-    onDodgeEnd(w)
-    assert.equal(p.shield, bell ? 1 : 0)
-  }
+test('steel step protects an immediate follow-up, rewards a read and never shortens the bell', () => {
+  for (const style of ['rolled', 'perfected', 'crossed'])
+    for (const bell of [true, false]) {
+      const w = street()
+      const p = w.player
+      p.inv = 10
+      p.shield = bell ? 1 : 0
+      w.b.has.add('iron_dodge')
+      w.b.v.iron_dodge = 6
+      p.perfected = style === 'perfected'
+      p.crossed = style === 'crossed'
+      onDodgeEnd(w)
+      assert.equal(p.shield, 1)
+      until(w, () => w.time >= 0.45)
+      assert.equal(p.shield, 1)
+      until(w, () => w.time >= 0.55)
+      assert.equal(p.shield, bell || style !== 'rolled' ? 1 : 0)
+      until(w, () => w.time >= 1.93)
+      assert.equal(p.shield, bell || style !== 'rolled' ? 1 : 0)
+      until(w, () => w.time >= 2.1)
+      assert.equal(p.shield, bell ? 1 : 0)
+      onDodgeEnd(w)
+      assert.equal(p.shield, bell ? 1 : 0)
+    }
 })
 
-test('a dismounted haetae can be ridden, broken by two blows or reclaimed by a mask', () => {
-  for (const steal of [false, true]) {
-    const w = at(0, 5),
-      p = w.player
-    const e = foe(w, 'rider')
-    w.hit(e, { kind: 'charge', dir: 1, dmg: 12, launch: [200, 260] })
-    assert.equal(w.mounts.length, 1)
-    const a = w.mounts[0]
-    if (steal) {
-      const thief = foe(w, 'talgwi', { x: a.x, y: a.y })
-      p.x = w.left
-      a.t = 4
-      updateMounts(w, DT)
-      assert.ok(!w.enemies.includes(thief))
-      assert.ok(w.enemies.some((r) => r.type === 'rider' && r.reclaimed))
-    } else {
-      a.t = 0.5
-      p.x = a.x
-      p.y = a.y
-      p.st = 'walk'
-      p.z = 0
-      updateMounts(w, DT)
-      assert.equal(p.ride.uses, 2)
-      assert.ok(saddleHit(w, p))
-      assert.equal(p.ride.uses, 1)
-      assert.ok(saddleHit(w, p))
-      assert.equal(p.ride, null)
-      assert.ok(w.mounts.some((r) => r.exit))
-    }
-  }
+test('a mounted 5.2 save keeps position, hp, queue and identity on the wider road, on foot', () => {
+  const w = at(0, 5)
+  const { x, y, hp } = w.player
+  const old = foe(w, 'byeolgam')
+  old.type = 'rider'
+  old.frame = 'legion:0'
+  w.target = old
+  w.queue[0].type = 'rider'
+  w.player.ride = { uses: 2, until: 19 }
+  w.mounts = [{ x, y }]
+  w.cam.y += 90 - STREET_Y
+  delete w.belt.wide
+  const saved = copy(w)
+  assert.equal(saved.player.ride, undefined)
+  assert.equal(saved.mounts, undefined)
+  assert.equal(saved.target, saved.enemies.at(-1))
+  assert.equal(saved.target.type, 'byeolgam')
+  assert.equal(saved.target.frame, 'vanguard:0')
+  assert.equal(saved.queue[0].type, 'byeolgam')
+  assert.equal(saved.player.x, x)
+  assert.equal(saved.player.y, y)
+  assert.equal(saved.player.hp, hp)
+  assert.equal(saved.cam.y, saved.room.y0)
+  assert.equal(saved.right - saved.left, VW - 2 * LEFT)
+  assert.deepEqual(saved.floor, w.floor)
+  assert.deepEqual(copy(saved).cam, saved.cam)
+})
+
+test('the 400×225 camera leaves four lanes and a clear look past the opening trio', () => {
+  const w = street()
+  until(w, () => w.phase === 'fight')
+  assert.equal(VW, 400)
+  assert.equal(w.floor[1] - w.floor[0], 85)
+  assert.ok(w.right - Math.max(...w.enemies.map((e) => e.x)) > 65)
 })
 
 function deviceFrames(w, n = 1) {
@@ -752,7 +765,7 @@ function batFixture(w, a = { kind: 'bat' }) {
 }
 
 test('cart telegraph, bat return, prize and crowd launch', () => {
-  const w = at(0, 1)
+  const w = at(0, 8)
   const d = w.device,
     p = w.player
   deviceFrames(w, 111)
@@ -1119,7 +1132,7 @@ test('only the third unranked street continue brings three substitutes and keeps
       assert.equal(relief, extra && i >= 3 ? 3 : 0)
       assert.equal(run.lives, initial + relief)
       assert.equal(run.cheer, cheer)
-      assert.equal(cheer, mode.gate || mode.daily ? 0 : Math.min(4, i - 1) * 9)
+      assert.equal(cheer, mode.gate || mode.daily ? 0 : Math.min(4, i - 1) * (mode.arcade ? 10 : 9))
       assert.equal(run.score, i)
       const resumed = Run.fromJSON(JSON.parse(JSON.stringify(run)))
       assert.equal(resumed.lives, run.lives)

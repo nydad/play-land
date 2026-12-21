@@ -1,5 +1,6 @@
 // Exercise the shipped file itself with a real origin, storage, keyboard and touchscreen.
 // Step the normal 60 Hz clock explicitly so even the midpoint of a wipe is reproducible.
+import { ZOOM } from '../src/core/util.js'
 import { playRelay } from './lib/relay.mjs'
 import { playBatControls } from './lib/bat-controls.mjs'
 import { launchBrowser } from './browser.mjs'
@@ -148,7 +149,7 @@ try {
   ])
   console.log('PASS  A previous map run resumes and returning players see new move hints once')
   await start()
-  const rear = await page.evaluate(() => {
+  const rear = await page.evaluate((zoom) => {
     const { Run, scenes } = window.__gs
     const g = window.__game
     const ctx = document.getElementById('c').getContext('2d')
@@ -175,14 +176,15 @@ try {
         w.sx = w.sy = 0
         w.banner = null
         // Read the actual transformed feet and head of the drawn frame.
-        // The old left-hand meter extended 60 pixels down the screen.
+        const feetX = Math.round((e.x - w.cam.x) * zoom)
+        const feetY = Math.round((e.y - w.cam.y) * zoom)
         for (const frame of e.def.sprite) {
           e.frame = frame
           let top = Infinity
           ctx.drawImage = function (...a) {
             if (a.length === 9 && a[6] < -72) {
               const m = this.getTransform()
-              if (m.e === 117 && m.f === 156) top = Math.min(top, m.f + m.d * a[6])
+              if (m.e === feetX && m.f === feetY) top = Math.min(top, m.f + m.d * a[6])
             }
             return draw.apply(this, a)
           }
@@ -194,7 +196,7 @@ try {
       ctx.drawImage = draw
     }
     return readings
-  })
+  }, ZOOM)
   assert.equal(rear.length, 12)
   for (const [type, frame, top] of rear) assert.ok(top >= 32 && top < 80, type + ' ' + frame + ' top ' + top)
   console.log('PASS  All three mid-bosses stay below the top bar in every back-row stance')
@@ -216,7 +218,7 @@ try {
         if (index) {
           arena.cam.x = block.at
           arena.left = block.at + 22
-          arena.right = block.at + 298
+          arena.right = arena.roomR - 22
           arena.player.x = block.at + 78
           arena.props.length = arena.items.length = 0
           arena.enterBlock(index)
@@ -224,7 +226,10 @@ try {
         const boss = arena.arena
         if (!boss) scene.bot = new Bot('average', 136)
         arena.player.inv = boss ? 20 : 2
-        const frames = boss ? 540 : index ? 160 : 600
+        // In the market, the first knife thrower now arrives in pack
+        // four. The old ten-second sample ended before he even spawned.
+        const fish = block.waves[0].list.some((q) => q.type === 'mackerel')
+        const frames = boss ? 540 : block.opener ? 1200 : fish ? 300 : index ? 160 : 600
         let seen = false
         for (let i = 0; i < frames; i += 9) {
           window.tick(9)
@@ -667,7 +672,7 @@ try {
   await playBatControls(page)
   assert.deepEqual(errors, [])
   console.log(
-    'PASS  Keyboard and touch cover four returns, five stocks, a body slam, and a continuous climb and descent'
+    'PASS  Keyboard and touch cover five returns, five stocks, a body slam, and a continuous climb and descent'
   )
   await playRelay(page, { tick, press, click, start })
   assert.deepEqual(errors, [])

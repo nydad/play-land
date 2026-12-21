@@ -5,8 +5,9 @@ import { FLOOR, FLOOR_BOTTOM, STAGES } from '../data/stages.js'
 import { serve } from '../data/food.js'
 import { startFall } from './knockdown.js'
 import { guardUp } from './marks.js'
-import { saddleHit } from './haetae.js'
 import { spreadCrowd } from './crew.js'
+import { duelDamage } from './duel.js'
+import { contactPause, pressure, shed } from './contact.js'
 import { impactDamage } from './damage.js'
 import { makePlayer, updatePlayer, sweetAtRelease } from './player.js'
 import { spawnEnemy, updateEnemy, bigBounds } from './enemy.js'
@@ -695,7 +696,6 @@ export class World {
     let dmg = info.dmg * this.b.dmg
     // every swing of the bat: the combo, the CHARGE and the air swing
     if (info.kind === 'bat' || info.kind === 'charge' || info.kind === 'air') dmg *= this.b.batMul
-    if (p.ride && direct) dmg *= 1.25
     if (this.belt && e.def.boss && (e.st === 'stagger' || e.st === 'grabbed') && direct) dmg *= 1.4
     if (info.fin) dmg *= this.b.finMul
     if (info.kind === 'air') dmg *= this.b.airMul
@@ -763,6 +763,7 @@ export class World {
     }
     if (info.breaks && e.def.shield && !(e.guardBroken && this.time < e.guardT)) this.breakGuard(e)
     if (e.affix?.has('iron') && !info.proc) dmg *= 0.7
+    if (this.belt && e.def.boss) dmg = duelDamage(this, e, info, dmg)
     dmg = Math.max(1, Math.round(dmg))
     e.hp -= dmg
     // a white pop for the first frames of the freeze only; the rest of it shows the hit pose
@@ -823,8 +824,9 @@ export class World {
       this.addCombo()
       this.score(10 + dmg)
       const mastery =
-        info.kind === 'charge' || info.kind === 'throw' || info.kind === 'air' || info.kind === 'reflect'
-      this.spirit(info.kind === 'special' || info.spent ? 0 : this.belt ? (mastery ? 6 : 2) : 4)
+        info.kind === 'charge' || info.kind === 'throw' || info.precise || info.kind === 'reflect'
+      const energy = mastery ? 9 : info.kind === 'fly' || info.kind === 'air' ? 3 : info.fin ? 2 : 1
+      this.spirit(info.kind === 'special' || info.spent ? 0 : this.belt ? energy : 4)
     }
     if (juice) {
       const lethal = direct && e.hp <= 0
@@ -832,6 +834,10 @@ export class World {
         (info.hs ?? (info.kind === 'special' ? 6 : info.kind === 'fly' ? 5 : 4)) +
         (crit ? 2 : 0) +
         (lethal ? 2 : 0)
+      if (this.belt) {
+        hs = contactPause(info, crit, lethal)
+        shed(this, e, info, dir)
+      }
       if (e.flashC) hs = Math.max(1, hs - 1)
       // a body or the tiger ploughing through a crowd freezes at most every fourth frame
       if (!direct && this.frames - (this.juiceF ?? -9) < 4) hs = 0
@@ -850,8 +856,8 @@ export class World {
         size: 6 + Math.max(hs, info.hs ?? 4),
         dir,
       })
-      const shk = info.hs ?? 4
-      if (shk >= 5) this.kick(dir, Math.min(8, (shk - 3) * 0.9), lethal ? 10 : 7)
+      const shk = this.belt ? (big ? 10 : hs + Number(!!info.fin)) : (info.hs ?? 4)
+      if (shk >= 5) this.kick(dir, Math.min(8, (shk - 3) * 0.9), this.belt && !big ? 5 : lethal ? 10 : 7)
       // the string climbs in pitch; extra targets in one swing each get their own knock
       const step = !info.atk ? 1 : info.atk.next === 'j3' ? 1.07 : info.atk.next === 't4' ? 1.14 : 1
       const layer =
@@ -915,20 +921,7 @@ export class World {
       // Reward a deliberate swing, projectile return or thrown body.
       // A recovery cannot be chained directly into the next knockdown.
       const gain = (e.st === 'move' || e.st === 'mv') && !(e.poiseLock > this.time)
-      if (gain) {
-        const heavy = info.kind === 'charge' || info.kind === 'reflect' || info.kind === 'fly' || info.spike
-        const pressure = info.atk?.rise
-          ? 1.92
-          : heavy
-            ? 1.7
-            : info.fin
-              ? 1.28
-              : info.kind === 'special'
-                ? 0.75
-                : 1
-        const committed = e.mv?.punish ? 1.6 : e.mv?.signature && !heavy ? 0.42 : 1
-        e.poise += dmg * (this.belt ? pressure * committed : 1)
-      }
+      if (gain) e.poise += dmg * (this.belt ? pressure(info, e.mv) : 1)
       // a batted body is the best way to open a boss
       if (info.kind === 'fly') {
         if (gain) e.poise += dmg
@@ -972,7 +965,8 @@ export class World {
     if (
       info.launch ||
       e.st === 'air' ||
-      ((e.def.ai === 'swoop' || e.def.ai === 'leaper' || e.def.ai === 'lion') && e.z > 0)
+      ((e.def.ai === 'swoop' || e.def.ai === 'leaper' || e.def.ai === 'lion' || e.def.ai === 'yeon') &&
+        e.z > 0)
     ) {
       const [lvx, lvz] = info.launch || [info.kb ?? 60, 120]
       e.juggle = (e.juggle || 0) + (e.st === 'air' ? 1 : 0)
@@ -986,7 +980,7 @@ export class World {
       if (e.juggle >= cap) e.vz = Math.min(e.vz, 0)
       if (info.spike && e.z > 4) e.vz = -320
       e.fly =
-        info.fin || info.kind === 'throw' || info.kind === 'special'
+        info.fin || (this.belt && info.counter) || info.kind === 'throw' || info.kind === 'special'
           ? {
               by: info.kind,
               hits: new Set([e]),
@@ -1026,7 +1020,8 @@ export class World {
     this.stats.kills++
     this.run.kills++
     this.score(e.def.pts * (e.elite ? 2 : 1))
-    if (info.kind !== 'special' && !info.spent) this.spirit(this.belt ? 4 : 10)
+    if (info.kind !== 'special' && !info.spent && !(this.belt && info.kind === 'proc'))
+      this.spirit(this.belt ? 4 : 10)
     if (e.type !== 'twinlet') this.hordeKO++
     if (this.b.has.has('heart')) this.heal(1)
     // CLUB SEIZED reads how a boss went down (sim/arcade.js bossFeats)
@@ -1096,8 +1091,12 @@ export class World {
     // the loudest moment in the game: a long freeze, then a beat of slow motion. SWEET SPOT and a
     // boss get the full 24 frames; the room's last kill keeps its own 0.6 s hang (kill above).
     const sweet = info.crit && info.kind === 'charge'
-    this.hitstop = Math.max(this.hitstop, sweet || e.def.boss ? 24 : last ? 20 : 18)
-    this.slow = Math.max(this.slow, sweet ? 0.4 : 0.35)
+    const street = this.belt && !e.def.boss && !e.bounty
+    this.hitstop = Math.max(
+      this.hitstop,
+      street ? (sweet ? 12 : 9) : sweet || e.def.boss ? 24 : last ? 20 : 18
+    )
+    this.slow = Math.max(this.slow, street ? (sweet ? 0.18 : 0.11) : sweet ? 0.4 : 0.35)
     this.kick(info.dir ?? 1, 8, 10)
     this.sfx('homerun')
     if (sweet) this.sfx('sweetcrack')
@@ -1184,7 +1183,6 @@ export class World {
       this.sfx('shield')
       return 'block'
     }
-    if (saddleHit(this, p)) return 'block'
     // the HUD's enemy slot (view/hud.js) also names whoever just hit her, as arcade HUDs did; view-only
     if (src?.def && !src.def.boss && !src.dead && !src.ally) {
       this.target = src
@@ -1197,6 +1195,7 @@ export class World {
     p.hp -= scaled
     if (this.belt) {
       this.hitGuardUntil = this.time + 0.15
+      p.relay = null
       if (this.run.settings?.numbers !== false)
         this.addFx({
           type: 'num',
@@ -1331,6 +1330,7 @@ export class World {
   updatePickups(dt) {
     const p = this.player
     for (const k of this.pickups) {
+      if (k.gone) continue
       k.t += dt
       // loose coins blink and go; food waits for you
       if (k.kind === 'coins' && k.t > 14 && !k.magnet) {

@@ -219,7 +219,7 @@ export class Fight {
     w.tipBox = tip ? tipPlate(w, 2 * half) : null
     drawWorld(w, { shake: game.settings.shake, paused: this.paused })
     if (this.demo) return
-    drawHud(w, this.run, { hi: game.save.hi[0]?.score || 0, paused: this.paused })
+    drawHud(w, this.run, { hit: btn(game, 'a'), hi: game.save.hi[0]?.score || 0, paused: this.paused })
     if (tip) {
       const { x0: x, y0: ty } = w.tipBox
       g.rect(x, ty, half * 2, 18, C.ink)
@@ -391,7 +391,7 @@ function learn(w) {
   // a full CHARGE let go as a swing (a hit taken while holding does not count)
   if (l.armed && p.st !== 'charge' && p.atk?.kind === 'charge') l.full = true
   l.armed = p.st === 'charge' && p.chargeLvl === 2
-  if (w.fx.some((f) => f.type === 'text' && f.text === 'SWEET SPOT')) l.sweet = true
+  if (w.stats.sweetHomer || w.fx.some((f) => f.type === 'text' && f.text === 'SWEET SPOT')) l.sweet = true
   if (w.stats.homer || run.homers) l.homer = true
   if (w.stats.reflect) l.reflect = true
   // in the air as the quake lands
@@ -414,6 +414,19 @@ function fightTip(game, w) {
   const p = w.player,
     a = btn(game, 'a'),
     l = lesson(w.run)
+  // A demonstration is most useful while the three bodies are in
+  // position. Do not let the later general tips overwrite this cue.
+  if (
+    w.room.opener &&
+    w.wave === 1 &&
+    w.belt?.edition === 6 &&
+    w.time - w.belt.started < 5.65 &&
+    !w.run.tally.bank &&
+    w.enemies.some((e) => e.type === 'jeung' && !e.dead) &&
+    p.st !== 'charge' &&
+    !p.relay
+  )
+    return { text: a + '  ▶  ↓+' + btn(game, 'c') + '  ▶  ' + a + '  옆으로 꺾기', col: C.gold }
   // a threat on screen goes first
   if (basic && !l.jump && w.boss && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t))
     return { text: btn(game, 'b') + '  JUMP!', col: C.cyan }
@@ -423,6 +436,8 @@ function fightTip(game, w) {
   // even when the player ignores the suggestion. Never delay a wave.
   if (moves) {
     const elapsed = w.time - w.belt.started
+    if (w.landmark && !w.landmark.spent && w.landmark.t < 3.5) return
+    if ((w.belt.receipt && w.time - w.belt.receipt.t < 1.6) || p.relay?.until > w.time) return
     if (elapsed > 1.25 && elapsed < 5.65 && p.st !== 'charge') {
       const n = w.belt.index
       if (w.run.signatureTip === w.run.char && n === (w.run.batTips ? 3 : 1)) {
@@ -434,7 +449,7 @@ function fightTip(game, w) {
       if (w.run.weaveTips) {
         const c = btn(game, 'c')
         if (n === (w.run.batTips || w.run.rallyTips ? 7 : 2) && !w.run.tally.pivot)
-          return { text: a + ' 적중  ·  ' + c + '  뒤로 넘어가며 ' + a, col: C.cyan }
+          return { text: a + ' 적중  ·  ' + c + '  적을 넘고 금빛에 ' + a, col: C.cyan }
         if (n === 8 && !w.run.tally.bank)
           return { text: a + ' 적중  ·  ↓+' + c + '  옆으로 피하고 ' + a, col: C.gold }
         if (n === 12 && !w.run.tally.reentry)

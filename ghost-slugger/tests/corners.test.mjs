@@ -18,7 +18,7 @@ const field = (stage, index, legacy = false) => {
   const r = w.blocks[index]
   w.cam.x = r.at
   w.left = r.at + 22
-  w.right = r.at + 298
+  w.right = w.roomR - 22
   w.player.x = r.at + 115
   if (index) w.enterBlock(index)
   w.enemies = []

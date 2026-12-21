@@ -2,7 +2,11 @@ import { depthEdge } from './path.js'
 import { clamp, VH, H } from '../core/util.js'
 
 export const STREET_Y = H - VH
-export const streetFloor = (y) => [y + 104, y + 172]
+// Feet span the same screen band (156..258 px) at the wider field of view.
+export const BACK = 130,
+  FRONT = 215,
+  MIDDLE = (BACK + FRONT) / 2
+export const streetFloor = (y) => [y + BACK, y + FRONT]
 
 // Distance to the back edge of this view along the entire itinerary.
 // A turn to go down after climbing still contributes positive distance.
@@ -38,16 +42,16 @@ export function followPass(w, dt) {
   const advance = (c.y - r.y0) * dir
   const remaining = depthEdge(w) - advance
   if (remaining <= 0 || p.hp <= 0 || p.dying) return
-  const free = w.phase === 'go'
+  const free = w.phase === 'go' || b.rushing || b.bypass
   const forward = p.inp.y * dir > 0
-  const gap = dir * (p.y - c.y - 138)
+  const gap = dir * (p.y - c.y - MIDDLE)
   const walking =
     forward &&
     (p.st === 'walk' || p.st === 'dodge' || p.st === 'jump' || (free && p.st === 'atk' && p.vy * dir > 0))
   // A light pull under a moving fight. To cross the actual exit, the
   // player has to climb or descend. No auto-navigation through a door.
   const lead = walking ? (free ? -4 : 3) : 12
-  const space = Math.max(0, 29 + gap)
+  const space = Math.max(0, (FRONT - BACK) / 2 - 5 + gap)
   const coast = free && b.winding
   const catchup = Math.min((coast ? 149 : 132) * dt, Math.max(0, gap - lead) * (coast ? 10 : 8) * dt)
   const drift = !free && gap > -21 ? Math.min(5.8, (gap + 21) * 0.54) * dt : 0
@@ -57,8 +61,8 @@ export function followPass(w, dt) {
   const delta = Math.min(remaining, lift ? belt : Math.max(belt, Math.min(space, Math.max(catchup, drift))))
   if (delta <= 0) return
   c.y += delta * dir
-  w.floor[0] = c.y + 104
-  w.floor[1] = c.y + 172
+  w.floor[0] = c.y + BACK
+  w.floor[1] = c.y + FRONT
   if (lift) {
     carryDeck(w, delta * dir)
     return
@@ -77,7 +81,6 @@ export function followPass(w, dt) {
     w.device = null
   }
   w.props = w.props.filter((k) => !leftBehind(k, 32) || k.fly)
-  for (const a of w.mounts) if (leftBehind(a, 22)) a.exit = true
 }
 
 // The freight car is a moving platform, not a floor conveyor. Each
@@ -92,7 +95,7 @@ function carryDeck(w, dy) {
   }
   if (w.drive) w.drive.y += dy
   if (w.trial?.act) w.trial.act.y += dy
-  for (const list of [w.enemies, w.shots, w.hazards, w.mounts, w.fx, w.items, w.props, w.pickups]) {
+  for (const list of [w.enemies, w.shots, w.hazards, w.fx, w.items, w.props, w.pickups]) {
     for (const a of list) {
       if (a.y != null) a.y += dy
       if (a.oy != null) a.oy += dy

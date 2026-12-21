@@ -1,5 +1,6 @@
 // Specialists occupy different lanes from the brawlers. All attacks reserve
 // the normal crowd tokens. Interrupting a wind-up cancels its projection.
+import { festivalBrain, festivalTell, festivalStart, festivalAct } from './daljip.js'
 import { folkTell, folkStart, folkBrain, folkAct } from './folk.js'
 import { clamp, bodyW } from '../core/util.js'
 import { inMelee, meleeBounds, inMark } from './marks.js'
@@ -21,6 +22,7 @@ export function crewBrain(w, e, dt, down, seek, startTell) {
     }
     e.vx = e.vy = 0
     e.hitDone = false
+    if (e.def.daljip) return festivalTell(w, e)
     if (e.def.folk) return folkTell(w, e)
     if (kind === 'pike' || kind === 'blades' || kind === 'arrow' || kind === 'bite') {
       const len = kind === 'arrow' ? 280 : kind === 'blades' ? 76 : kind === 'pike' ? 96 : 56
@@ -119,6 +121,30 @@ export function crewBrain(w, e, dt, down, seek, startTell) {
     seek(w, e, tx, ty, pace)
     return ready && dy <= reach
   }
+  if (e.escortUntil > w.time && e.x > p.x && !w.landmark?.spent) {
+    // Walk down the middle of the hill, leaving the pin on the upper
+    // bank. A straight drive and a diagonal one now take different lines.
+    seek(w, e, p.x + 31, clamp(e.escortY, ...w.floor), 1.16)
+    return
+  }
+  if (e.rankUntil > w.time && e.x > p.x + 42) {
+    // A two-deep screen in the opening market. The bow protects the
+    // upper lane while the straw doll leads the polearm down the other.
+    const row = clamp(p.y, w.floor[0] + 37, w.floor[1] - 18)
+    if (e.rank === 2) {
+      seek(w, e, p.x + 168, w.floor[0] + 12, 1.2)
+      if (dy < 10 && dx < 249) {
+        tryAttack('arrow', e.def.shot.tell, 'ranged')
+        if (e.st === 'tell') e.rankUntil = 0
+      }
+    } else if (e.rank === 1) {
+      seek(w, e, p.x + 107, row, 0.86)
+    } else {
+      seek(w, e, p.x + 26, row, 1.56)
+    }
+    return
+  }
+  if (e.def.daljip) return festivalBrain(w, e, ready, dx, dy, line, seek, tryAttack)
   if (e.def.folk) return folkBrain(w, e, ready, dx, dy, line, seek, tryAttack)
   if (role === 'courier') {
     if (!e.escape) {
@@ -192,7 +218,7 @@ export function crewBrain(w, e, dt, down, seek, startTell) {
     // Give ground behind the front line. Inside the point the shaft can
     // only shove, outside it the long forward step catches a stationary bat.
     if (line(67, dx < 35 ? 0.6 : 1.1) && dx <= 97) tryAttack('pike', dx < 29 ? 0.42 : 0.6)
-  } else if (role === 'cavalry') {
+  } else if (role === 'lancer') {
     if (line(138, 1.2, 11) && dx <= 260) tryAttack('lunge', e.def.lunge.tell)
   } else if (role === 'duelist') {
     // Approach diagonally and cut back across the same patch, with a real
@@ -228,6 +254,7 @@ export function crewStart(w, e) {
   const kind = e.kind
   e.t = 0
   e.hitDone = false
+  if (e.def.daljip) return festivalStart(w, e)
   if (e.def.folk) return folkStart(w, e)
   switch (kind) {
     case 'knife': {
@@ -295,7 +322,7 @@ export function crewStart(w, e) {
     case 'kick':
     case 'parry':
       e.act = kind === 'kick' ? 0.43 : kind === 'spark' ? 0.25 : 0.18
-      e.vx = e.dir * (kind === 'kick' ? 228 : kind === 'spark' ? 275 : 110)
+      e.vx = e.dir * (kind === 'kick' ? 228 : kind === 'spark' ? 275 : e.parried ? 285 : 110)
       w.sfx(kind === 'kick' ? 'dodge' : kind === 'spark' ? 'zap' : 'cut', { n: 0 })
       return true
     case 'clinch':
@@ -363,6 +390,7 @@ export function crewStart(w, e) {
   return true
 }
 export function crewAct(w, e) {
+  if (e.def.daljip) return festivalAct(w, e)
   if (e.def.folk) return folkAct(w, e)
   if (e.kind === 'shot' || e.kind === 'lunge') return false
   const a = e.def.atk,
@@ -418,7 +446,7 @@ export function crewAct(w, e) {
       kick = e.kind === 'kick',
       spark = e.kind === 'spark'
     if (kick) e.z = e.t < e.act ? Math.sin((e.t / e.act) * Math.PI) * 31 : 0
-    if ((kick || spark) && w.frames % 4 === 0)
+    if ((kick || spark || e.parried) && w.frames % 4 === 0)
       w.addFx({
         type: 'after',
         frame: e.frame,
@@ -427,7 +455,7 @@ export function crewAct(w, e) {
         z: e.z,
         dir: e.dir,
         life: 0.16,
-        color: spark ? '#48fff8' : '#b4ff65',
+        color: spark ? '#48fff8' : e.parried ? '#ffbf3b' : '#b4ff65',
       })
     // The real fist/foot must reach the target. Its entire swept area
     // stays within the original projection, even after a shove.

@@ -3,6 +3,7 @@
 // same safe option (e.g. another summon) indefinitely.
 import { clamp, approach } from '../core/util.js'
 import { bigBounds } from './enemy.js'
+import { placeTarget, nearTarget, crackTarget } from './duel.js'
 import { SHOT_DEPTH } from './marks.js'
 
 export const PLAYS = {
@@ -74,6 +75,7 @@ export function playPose(e) {
       if (i === 2) return a[2 + (Math.floor(t * 10) % 2)]
       return
     case 'battery':
+      if (m.rally) return a[m.rally.step === 'in' ? 0 : m.rally.step === 'wind' ? 1 : t < 0.17 ? 2 : 3]
       if (!i) return
       return a[i % 2 ? (t < 0.25 ? 0 : 1) : t < 0.14 ? 2 : 3]
     case 'warrant':
@@ -163,14 +165,19 @@ function rangeTarget(w, e, p) {
 function ram(w, e, p, m, dt) {
   const [lo, hi] = bigBounds(w, e)
   if (m.step === 0) {
-    if (begin(m)) m.back = rangeTarget(w, e, p)
+    if (begin(m)) {
+      m.back = rangeTarget(w, e, p)
+      placeTarget(w, e, m, lo, hi)
+    }
     const dir = Math.sign(m.back - e.x)
     e.frame = e.def.sprite[1]
     e.x = approach(e.x, m.back, dt * 315)
     e.y = approach(e.y, p.y, dt * 120)
     face(e, p)
     dashTrail(w, e, e.frame, -dir, '#ffcf3f')
-    if (m.t > 0.3 && (m.back === e.x || m.t > 0.95)) next(m)
+    // Give the player time to line up with the post even when
+    // the general starts with his back against the wall.
+    if (m.t > (e.phase === 1 ? 0.75 : 0.62) && (m.back === e.x || m.t > 0.95)) next(m)
   } else if (m.step === 1) {
     const delay = e.phase >= 2 ? 0.57 : 0.81
     e.frame = e.def.sprite[2]
@@ -201,7 +208,10 @@ function ram(w, e, p, m, dt) {
       w.shake = 9
       w.sfx('stomp')
       m.rush = false
-      if (e.phase >= 2)
+      // A frame that breaks around him absorbs the shockwave. A
+      // clean sidestep along an unmarked lane still earns the down.
+      const gate = !m.hit && nearTarget(m.target, e.x, e.y)
+      if (e.phase >= 2 && !gate)
         w.hazards.push({
           kind: 'shock',
           from: e,
@@ -215,15 +225,85 @@ function ram(w, e, p, m, dt) {
           t: 0,
           life: 2,
         })
-      if (!m.hit) e.forceStagger = true
+      if (!m.hit) {
+        e.forceStagger = true
+        if (gate) {
+          crackTarget(w, e, m)
+          w.hit(e, {
+            kind: 'gate',
+            dmg: e.max * 0.14,
+            proc: true,
+            juice: true,
+            breaks: true,
+            dir: e.dir,
+            color: '#ffd760',
+          })
+        }
+      }
       next(m)
     }
   } else return recoil(e, m, 0.74)
 }
 
+function throwPitch(w, e, m, speed, damage, flags = {}) {
+  const ball = {
+    kind: 'fastball',
+    from: e,
+    atBat: m,
+    backfire: true,
+    owner: 'e',
+    x: e.x + e.dir * 16,
+    y: m.aim,
+    z: 34,
+    r: 6,
+    vx: e.dir * speed,
+    vy: 0,
+    vz: 0,
+    life: 2,
+    reflect: true,
+    color: '#ffa23a',
+    dmg: dmg(e, damage),
+    ...flags,
+  }
+  w.shots.push(ball)
+  w.sfx('crack')
+  return ball
+}
+
+// A second swing can win the rally. Stepping off the locked lane
+// instead still buys a short approach while the pitcher recovers.
+function pitchRally(w, e, p, m) {
+  const r = m.rally
+  if (m.punish) return recoil(e, m, 0.8)
+  if (r.step === 'wind') {
+    const delay = 0.64
+    if (!r.lined) {
+      r.lined = true
+      face(e, p)
+      m.aim = e.y
+      m.lane = lane(w, e, e.x, m.aim, e.dir, SHOT_DEPTH, delay, true)
+      warn(w, e, delay)
+      w.sfx('windup', { dur: delay })
+    }
+    e.frame = e.def.sprite[2]
+    if (m.t >= delay) {
+      r.ball = throwPitch(w, e, m, 332, 16, { rematch: true })
+      r.step = 'back'
+      m.t = 0
+    }
+    return
+  }
+  e.frame = e.def.sprite[r.step === 'in' ? 2 : 3]
+  if (r.ball.gone || m.t > 2.25) {
+    m.t = 0
+    return recoil(e, m, 0.8)
+  }
+}
+
 // 2. Back to the mound. Each pitch fixes its line before release. A
 // returned strike can only knock him over if it actually reaches him.
 function battery(w, e, p, m, dt) {
+  if (m.rally) return pitchRally(w, e, p, m)
   const n = e.phase >= 2 ? 3 : 2
   if (m.step === 0) {
     if (begin(m)) m.back = rangeTarget(w, e, p)
@@ -236,12 +316,12 @@ function battery(w, e, p, m, dt) {
     const wind = m.step % 2
     const i = Math.floor((m.step - 1) / 2)
     if (wind) {
-      const delay = [0.74, 0.54, 0.67][i]
+      const delay = (e.phase === 1 ? [0.74, 0.54, 0.67] : [0.61, 0.84, 0.48])[i]
       e.frame = e.def.sprite[2]
       if (begin(m)) {
         e.dir = e.x < w.midX ? 1 : -1
         m.aim = p.y
-        lane(w, e, e.x, m.aim, e.dir, SHOT_DEPTH, delay, true)
+        m.lane = lane(w, e, e.x, m.aim, e.dir, SHOT_DEPTH, delay, true)
         warn(w, e, delay)
         w.sfx('windup', { dur: delay })
       }
@@ -250,34 +330,27 @@ function battery(w, e, p, m, dt) {
     } else {
       e.frame = e.def.sprite[3]
       if (begin(m)) {
-        const x = e.x + e.dir * 16
-        w.shots.push({
-          kind: 'fastball',
-          from: e,
-          backfire: true,
-          owner: 'e',
-          x,
-          y: m.aim,
-          z: 34,
-          r: 6,
-          vx: e.dir * [184, 239, 286][i],
-          vy: 0,
-          vz: 0,
-          life: 2,
-          reflect: true,
-          color: '#ffa23a',
-          dmg: dmg(e, 14 + i * 2),
-        })
-        w.sfx('crack')
+        const speed = (e.phase === 1 ? [184, 239, 286] : [268, 167, 292])[i]
+        throwPitch(w, e, m, speed, 14 + i * 2, { first: i === 0, change: e.phase > 1 && i === 1 })
       }
       if (m.t > 0.34) next(m)
     }
-  } else return recoil(e, m, 0.76)
+  } else {
+    // A late return from the opposite foul line still counts. Do not
+    // end the at-bat while a live pitch is on its way to either side.
+    const pending = w.shots.some(
+      (s) => s.atBat === m && !s.gone && (s.owner === 'p' || (p.x - s.x) * s.vx > 0)
+    )
+    return recoil(e, m, 0.76) && !pending
+  }
 }
 
 // 3. The reaper signs the exact spot under the player. Lead the last
 // stamp back underneath him and leave before the seal closes.
 function warrant(w, e, p, m) {
+  // The last seal must reach Chasa even from opposite ends of the deck.
+  // Set the rhythm once, from the initial distance. Do not move a live mark.
+  m.interval ??= clamp((Math.abs(e.x - p.x) - 16) / 306, 0.54, 0.93)
   const n = e.phase >= 2 ? 4 : 3
   e.frame = e.def.sprite[2]
   if (m.step < n) {
@@ -301,7 +374,7 @@ function warrant(w, e, p, m) {
       m.latest = mark
       w.sfx('tell')
     }
-    if (m.t > 0.54) next(m)
+    if (m.t > m.interval) next(m)
   } else if (m.step === n) {
     e.frame = e.def.sprite[3]
     if (m.latest?.fired || m.t > 0.85) next(m)
@@ -348,7 +421,12 @@ function moon(w, e, p, m, dt) {
     e.frame = e.def.sprite[3]
     if (begin(m)) {
       m.wall = w.volley(e)
-      for (const h of m.lines)
+      // Exactly one petal borders the gap on its inner side. The
+      // neighbouring row still hurts. A swing from the safe row can
+      // return the gold petal instead of waiting out the entire fan.
+      const inner = m.gap >= 2 ? -1 : 1
+      for (const h of m.lines) {
+        const petal = (h.y - m.safe) * inner > 0 && Math.abs(h.y - m.safe) < 24
         w.shots.push({
           kind: 'orb',
           from: e,
@@ -363,9 +441,12 @@ function moon(w, e, p, m, dt) {
           vz: 0,
           life: 1.64,
           dmg: dmg(e, 10),
-          reflect: false,
-          color: '#ff77c0',
+          reflect: petal,
+          petal,
+          gap: m.safe,
+          color: petal ? '#ffcd53' : '#ff77c0',
         })
+      }
       w.sfx('fire')
     }
     // A front and its horizontal gap travel on the same clock as the
@@ -376,9 +457,12 @@ function moon(w, e, p, m, dt) {
       m.wall.passed = true
       m.wall.threaded = Math.abs(m.safe - p.y) <= 6 && p.z === 0 && !p.dying && p.inv <= 0
     }
+    if (m.wall.returning && !m.wall.returning.gone && m.t < 2.35) return
     if (m.t * CURTAIN_SPEED > w.roomR - w.roomL + 6) {
       if (!m.wall.hit && m.wall.threaded) {
         m.clean = (m.clean || 0) + 1
+        w.spirit(12)
+        w.sfx('ping', { pitch: 1 + m.clean * 0.12 })
         w.addFx({ type: 'ring', x: p.x, y: p.y, r: 18, flat: true, life: 0.23, color: '#7dfcf0' })
         if (m.clean === n) e.forceStagger = true
       }
@@ -395,14 +479,18 @@ function magnet(w, e, p, m, dt) {
     if (begin(m)) {
       face(e, p)
       w.sfx('roar')
-      const x = clamp(p.x - e.dir * 24, w.left + 9, w.right - 9)
+      // In rage the second magnetic pole lights up on the far side
+      // of the runner. The scrap signals its landing for the full drop.
+      const rear = e.phase > 1
+      const x = clamp(p.x + (rear ? e.dir * 35 : -e.dir * 24), w.left + 9, w.right - 9)
+      const step = p.y - w.floor[0] < 42 ? 1 : -1
       m.core = {
         kind: 'scrap',
         from: e,
         move: m,
         core: true,
         x,
-        y: p.y,
+        y: rear ? p.y + step * 33 : p.y,
         r: 17,
         ry: 8,
         life: 5,
@@ -442,7 +530,9 @@ function magnet(w, e, p, m, dt) {
     }
     const pull = m.t / t
     m.core.x = approach(m.core.x, e.x, dt * 56)
-    m.core.y = approach(m.core.y, e.y, dt * 35)
+    // In rage the chain drags the scrap along the lit side row.
+    // Staying on the boss's centre line no longer breaks it by accident.
+    if (e.phase === 1) m.core.y = approach(m.core.y, e.y, dt * 35)
     if (p.inv <= 0 && !p.dying && p.z === 0) {
       p.x = approach(p.x, e.x, dt * (m.tug + pull * 48))
       p.y = approach(p.y, e.y, dt * 19)
@@ -459,6 +549,7 @@ function magnet(w, e, p, m, dt) {
 // 6. The shadows run from opposite sides. The king himself leaps last,
 // committing to the ring at take-off. A last-beat dodge topples him.
 function hunt(w, e, p, m, dt) {
+  if (!m.target) placeTarget(w, e, m, ...bigBounds(w, e))
   const n = e.phase + 1
   if (m.step < n * 2) {
     const wait = [0, 0.66, 0.56, 0.48][e.phase]
@@ -502,6 +593,7 @@ function hunt(w, e, p, m, dt) {
         kind: 'slam',
         move: m,
         from: e,
+        cairn: nearTarget(m.target, x, p.y),
         x,
         y: p.y,
         r: 46,

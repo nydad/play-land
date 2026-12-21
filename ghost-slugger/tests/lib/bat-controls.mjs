@@ -157,6 +157,7 @@ export async function playBatControls(page) {
       // The dodge is pressed during impact. Release the stick before
       // the game unfreezes to exercise the physical input buffer.
       for (const [hero, move, x, y] of [
+        ['danbi', 'check', 0, 0],
         ['danbi', 'pivot', 0, 0],
         ['taejin', 'reentry', -1, 0],
         ['sori', 'bank', 0, 1],
@@ -172,10 +173,24 @@ export async function playBatControls(page) {
           await inspect('chase')
         }
         await command(x, y, true)
+        // The same buttons give a ground return on an early tap, a
+        // launcher only on a new tap after rolling through the target.
+        if (move === 'pivot') {
+          await page.evaluate(() => {
+            const p = window.__game.scene.w.player
+            for (let n = 0; n < 36; n++) {
+              const link = p.weave
+              if (p.st === 'dodge' && link && (p.x - link.foe.x) * link.dir >= 0) return
+              window.tick(1)
+            }
+            throw Error('The roll did not cross its target')
+          })
+        }
         await attack()
         const result = await inspect('weave')
         assert.equal(result.weave, move)
         assert.ok(result.combo > 1)
+        if (move === 'check') continue
         // Freeze a quiet pack, without secondary contacts refilling SP.
         await setup(touch, hero)
         await page.evaluate(() => {
@@ -261,7 +276,7 @@ export async function playBatControls(page) {
           w.items = []
           w.cam.x = w.blocks[i - 1].end - 78
           w.left = w.cam.x + 22
-          w.right = w.cam.x + 298
+          w.right = w.roomR - 22
           w.player.x = w.cam.x + 141
           w.enterBlock(i - 1)
           const dy = w.room.y1 - w.cam.y

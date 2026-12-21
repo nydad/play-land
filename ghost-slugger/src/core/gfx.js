@@ -123,8 +123,7 @@ function place(x, y, o, w, h, sc) {
 }
 const unplace = () => ctx.setTransform(1, 0, 0, 1, baseX, baseY)
 
-// Draw a sprite frame with its pivot (feet) at x,y. Frames baked at ZOOM density draw 1:1
-// under the camera; in screen space every frame draws at its own pixel size.
+// Draw a sprite at its pivot. Screen-space art keeps its native resolution.
 export function spr(key, x, y, o = {}) {
   const f = frames[key]
   if (!f) return
@@ -224,8 +223,8 @@ export function sprKeyline(key, x, y, rim, ink, o = {}) {
   ctx.drawImage(e.c, tx + e.l, ty + e.t)
 }
 
-// Stage plates are baked at ZOOM density (720x405): under the camera the visible part is
-// copied 1:1; in screen space (map, reward screens) the whole plate is fitted to the screen.
+// A plate covers a whole 480×270 room, even when the camera shows only a portion.
+// Keep adjacent train cars joined at a shared, pixel-aligned boundary.
 export function plate(name, x = 0, y = 0, alpha = 1) {
   const im = img[name]
   if (!im) return false
@@ -233,14 +232,10 @@ export function plate(name, x = 0, y = 0, alpha = 1) {
   if (cam && im.width > W) {
     ctx.drawImage(
       im,
-      Math.round(cam.x * ZOOM) - Math.round(x),
-      Math.round(cam.y * ZOOM) - Math.round(y),
-      W,
-      H,
-      0,
-      0,
-      W,
-      H
+      Math.round(x) - Math.round(cam.x * ZOOM),
+      Math.round(y) - Math.round(cam.y * ZOOM),
+      Math.round(W * ZOOM),
+      Math.round(H * ZOOM)
     )
   } else if (im.width > W) {
     ctx.imageSmoothingEnabled = true

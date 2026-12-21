@@ -9,7 +9,7 @@
 | --- | --- | --- | --- |
 | 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.9부터 스무 스테이지·120웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
-| 고스트 슬러거 (GHOST SLUGGER) | [ghost-slugger/](ghost-slugger/) | 자정의 을지로부터 인왕산까지 여섯 거리를 달리며 배트로 귀신을 날리는 2D 벨트스크롤 액션. 타자 네 명 중 한 명을 골라 골목과 계단을 오가며 보스 6명에게 도전한다. 기본 난도 자동 플레이 기준 전투는 약 44분. 1인용, 키보드·패드·터치 | <https://nydad.github.io/play-land/ghost-slugger/> (APK에는 아직 없다) |
+| 고스트 슬러거 (GHOST SLUGGER) | [ghost-slugger/](ghost-slugger/) | 자정의 을지로부터 인왕산까지 여섯 거리를 달리며 배트로 귀신을 날리는 2D 벨트스크롤 액션. 타자 네 명 중 한 명을 골라 골목과 계단을 오가며 보스 6명에게 도전한다. 기본 난도 일반 봇 기준 전투는 약 38분. 1인용, 키보드·패드·터치 | <https://nydad.github.io/play-land/ghost-slugger/> (APK에는 아직 없다) |
 
 게임 하나를 띄우고 고치는 법은 각 폴더의 README에 있다. 게임마다 빌드·검사·배포(Firebase, APK)는 그 폴더 안에서 따로 한다. 참치랜드라면(도토리 수비대는 `cd acorn-guard`):
 

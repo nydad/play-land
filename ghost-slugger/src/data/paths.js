@@ -80,8 +80,7 @@ const ROADS = [
 
 // Within a stretch both coordinates are monotone. A change of slope
 // sign starts the next stretch at precisely the previous endpoint.
-export function road(stage, index) {
-  const pairs = ROADS[stage][index]
+export function road(stage, index, pairs = ROADS[stage][index]) {
   if (!pairs) return null
   let width = 0,
     height = 0

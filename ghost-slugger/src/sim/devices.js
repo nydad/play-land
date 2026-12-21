@@ -8,6 +8,7 @@ import { inMark } from './marks.js'
 export function setupDevice(w) {
   const preset = deviceAt(w.stage, w.room.index)
   w.device = null
+  if (w.room.field && w.room.field !== 'chain') return
   if (!preset || w.arena || (w.belt.bends && ['roadblock', 'banner'].includes(w.room.event))) return
   // Floor devices occupy a fixed spot on side streets. On a landing
   // only the floating bloom and the guardian stone have a foothold.
@@ -301,6 +302,9 @@ export function batDevice(w, p, x0, x1, a) {
     v.hits.clear()
     w.sfx('ping')
   } else if (d.kind === 'crane' && d.z <= 43) {
+    // A return on the downswing can break the iron gate. Tapping
+    // the ball from behind still sends it safely through the pack.
+    d.breaker = p.dir > 0 && (d.speed < 0 || a.breaks || a.fin || a.kind === 'charge')
     d.speed = p.dir * 1.92
     d.hits.clear()
     d.safe = d.t + 1.23

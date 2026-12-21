@@ -128,7 +128,7 @@ export function ownSwing(p, id, a) {
 // One echo per swing, centered on the first *unblocked* hit. Only
 // neighbours outside the bat's path can receive it, never the source.
 export function downbeat(w, p, e, a) {
-  if (p.sheet !== 'sori' || !p.accent || p.echoAt === p.swingFrame || p.ride) return
+  if (p.sheet !== 'sori' || !p.accent || p.echoAt === p.swingFrame) return
   p.echoAt = p.swingFrame
   w.run.count('downbeats')
   w.sfx('janggu')
@@ -164,8 +164,7 @@ export function downbeat(w, p, e, a) {
 // forward punch is faster but must catch a currently reeling body.
 // A hook already promised the player its forward rush on that input.
 export function clinchTarget(w, p, a) {
-  if (!w.belt || p.sheet !== 'gangsoe' || !a.branch || a.hook || p.ride || p.aimY || p.aimX !== p.dir || p.z)
-    return
+  if (!w.belt || p.sheet !== 'gangsoe' || !a.branch || a.hook || p.aimY || p.aimX !== p.dir || p.z) return
   let d = Infinity,
     pick
   for (const e of p.hitSet) {
@@ -340,6 +339,7 @@ export function riteStep(w, p) {
           : [53, 202]
       const info = {
         kind: 'special',
+        twin,
         dmg,
         proc: true,
         combo: true,

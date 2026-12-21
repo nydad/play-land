@@ -1,4 +1,5 @@
 // Six bosses. Shared rule: JUST DODGE a rush and the boss is left open (stagger).
+import { opening } from './duel.js'
 import { callPlay, SIGNATURE } from './showdowns.js'
 import { clamp, approach } from '../core/util.js'
 import { startFall, fallStep, openingTime } from './knockdown.js'
@@ -991,6 +992,7 @@ export function updateBoss(w, e, dt) {
     e.moveCd = Math.min(e.moveCd, 0.4)
   }
   if (e.forceStagger || (e.poise >= e.poiseMax && e.st !== 'stagger' && e.st !== 'enter')) {
+    if (w.belt) opening(w, e)
     e.forceStagger = false
     e.poise = 0
     e.st = 'stagger'

@@ -14,7 +14,7 @@ export const EXAMPLES = [
   ['공중 연타', 'A^A^>', '띄우고 따라붙어 한 번 더 친 뒤 날린다.', 'liners'],
   ['땅볼과 재타격', 'A^Av*', '땅에 튕긴 순간 공격을 다시 누른다.', 'rebats'],
   ['장단 맞추기', 'A!!', '멈칫한 뒤 손이 빛날 때 공격한다.', 'accents'],
-  ['뒤집기', 'ACAA', '구르며 등을 잡고 띄운 뒤 다시 공격.', 'pivot'],
+  ['뒤집기', 'ACAA', '적을 넘고 빛날 때 공격. 띄우고 다시 공격.', 'pivot'],
   ['되치기', 'ALA^', '뒤로 피하고 돌진한 뒤 띄운다.', 'reentry'],
   ['빗겨치기', 'AUA', '옆줄로 피한 뒤 비스듬히 날린다.', 'bank'],
   ['찍어치기', 'A^ACA*', '추격 뒤 회피. 찍고 튀면 다시 공격.', 'hammer'],
@@ -183,7 +183,7 @@ export class Drill {
     const ready =
       !this.n ||
       (afterRoll
-        ? p.st === 'dodge' && p.t >= 0.05
+        ? p.st === 'dodge' && p.t >= (afterRoll === 'pivot' ? 0.18 : 0.09)
         : seq[this.n - 1] === 'G'
           ? p.st === 'grab'
           : p.swingFrame !== this.last && p.hitSet?.size && this.cue())

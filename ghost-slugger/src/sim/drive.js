@@ -4,7 +4,7 @@ import { SP_UNIT } from '../data/spirit.js'
 import { VW, clamp } from '../core/util.js'
 import { reflect } from './procs.js'
 
-const possible = (w, p) => w.belt && w.phase === 'fight' && !p.ride && !w.cage && p.sp >= SP_UNIT
+const possible = (w, p) => w.belt && w.phase === 'fight' && !w.cage && p.sp >= SP_UNIT
 export function focusBat(w, p) {
   const was = p.focus
   const lead = 0.16 * w.b.sweetWin

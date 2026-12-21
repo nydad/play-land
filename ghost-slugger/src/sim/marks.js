@@ -8,6 +8,17 @@ export function inMelee(b, p) {
   const dx = (p.x - b.x) * b.dir
   return dx >= 0 && dx <= b.len && Math.abs(p.y - b.y) <= b.depth
 }
+// The steel flashes a few frames before the swing can connect.
+// The tip is a separate, short-lived contact on the same locked row.
+export const COUNTER_TIME = 0.12
+export const FLASH_TIME = 0.21
+export function spearTip(e) {
+  const left = e.tell - e.t
+  if (e.st !== 'tell' || e.kind !== 'pike' || left > FLASH_TIME || e.dead) return
+  // Use the raised blade in the wind-up and the extended blade on contact.
+  const active = left <= COUNTER_TIME
+  return { x: e.x + e.dir * (active ? 47 : 28), y: e.y, z: active ? 40 : 76, active }
+}
 export const SHOT_DEPTH = 9
 export const markDepth = (h) => h.r * 0.42
 export const inMark = (h, p) => ((p.x - h.x) / h.r) ** 2 + ((p.y - h.y) / markDepth(h)) ** 2 < 1

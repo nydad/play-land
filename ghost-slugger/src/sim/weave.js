@@ -17,11 +17,30 @@ const base = {
   dmg: 16,
 }
 export const WEAVES = {
+  // Buffered on the near side: a short horizontal return. Keeps a
+  // ground string alive, but cannot take the entire crowd into the air.
+  check: {
+    ...base,
+    weave: 'check',
+    label: '돌려치기',
+    branch: true,
+    next: 'j2',
+    dmg: 10,
+    hs: 4,
+    stun: 0.26,
+    kb: 50,
+    reach: 40,
+    pose: ['W0', 'W1', 'B6'],
+    sound: 'knock',
+    smearColor: '#88fff2',
+    smear: { a0: 0.42, a1: -0.16, r: 35, th: 3, z: 36 },
+  },
   pivot: {
     ...base,
     weave: 'pivot',
     label: '뒤집기',
     rise: true,
+    dmg: 19,
     pose: ['W0', 'W1', 'K3', 'B0'],
     reach: 47,
     launch: [38, 334],
@@ -95,28 +114,35 @@ export const WEAVES = {
 // street) reuse a previous target. Frames disambiguate inputs when the
 // simulation clock is stopped by a blow.
 export function confirmHit(w, p, e, a) {
-  if (
-    !w.belt ||
-    w.phase !== 'fight' ||
-    p.ride ||
-    p.setup ||
-    a.weave ||
-    !(a.branch || a.chase || a.volley || a.rise)
-  )
+  if (!w.belt || w.phase !== 'fight' || p.setup || a.weave || !(a.branch || a.chase || a.volley || a.rise))
     return
-  p.setup = { foe: e, dir: p.dir, sky: !!(a.chase || a.volley), until: w.time + 0.32, room: w.belt.index }
+  p.setup = { foe: e, dir: p.dir, sky: !!(a.chase || a.volley), until: w.time + 0.24, room: w.belt.index }
 }
 export function dodgeEdge(w, p, inp) {
   if (inp.pc) p.stepInput = { x: inp.x, y: inp.y, frame: w.frames || 0 }
-  if (inp.pa) p.tapFrame = w.frames || 0
+  if (inp.pa) {
+    p.tapFrame = w.frames || 0
+    p.crossed = crossed(p)
+    p.rollTap = p.st === 'dodge' && p.t >= 0.1
+  }
+}
+// Sample when the button actually went down, even when it is buffered
+// across hit stop. A blocked roll at a wall is never a cross-up.
+export function crossed(p) {
+  const m = p.weave
+  return (
+    (p.st === 'dodge' || p.st === 'idle' || p.st === 'walk') &&
+    m?.type === 'pivot' &&
+    (p.x - m.foe.x) * m.dir >= 0
+  )
 }
 export function beginWeave(w, p) {
+  p.crossed = p.rollTap = false
   const press = p.stepInput || p.inp
   const recent = p.st === 'dodge' ? p.weave : p.setup
   p.weave = p.setup = null
   if (
     !w.belt ||
-    p.ride ||
     w.phase !== 'fight' ||
     !recent ||
     recent.until < w.time ||
@@ -126,7 +152,7 @@ export function beginWeave(w, p) {
     return press
   const { dir, foe, sky, room } = recent
   const type = sky ? 'hammer' : press.y ? 'bank' : press.x === -dir ? 'reentry' : 'pivot'
-  p.weave = { dir, foe, sky, room, type, x: p.x, y: p.y, lane: press.y, until: w.time + 0.51 }
+  p.weave = { dir, foe, sky, room, type, x: p.x, y: p.y, lane: press.y, until: w.time + 0.43 }
   // Only an attack made *after* the dodge request can counter. A mashed
   // jab from before the dodge must not force the player to turn around.
   if (!(p.tapFrame > press.frame)) p.buf.a = -9
@@ -138,7 +164,6 @@ export function canWeave(w, p) {
   if (!m) return false
   if (
     !w.belt ||
-    p.ride ||
     w.phase !== 'fight' ||
     m.until < w.time ||
     m.room !== w.belt.index ||
@@ -172,6 +197,7 @@ export function prepareWeave(w, p) {
     y: here ? e.y : m.y,
   }
   p.weave = null
+  if (m.type === 'pivot' && !p.perfected && !p.crossed) return 'check'
   return m.type
 }
 
@@ -202,6 +228,24 @@ export function weaveHit(w, p, e, a) {
     // Step below them to bat them *up* at the kerb and vice versa.
     // At a bend, the kerb can bank the body back across another lane.
     e.vy = -p.returnStep.lane * 207
+    e.fly.clean = true
+    // Cut a straw doll toward the bow on the opposite row. The angle
+    // is fixed at impact, so a retreating shooter can still escape.
+    if (e.type === 'jeung') {
+      const bow = w.enemies.find(
+        (o) =>
+          o.type === 'gungsu' &&
+          w.targetable(o) &&
+          (o.x - e.x) * p.dir > 25 &&
+          (o.y - e.y) * p.returnStep.lane < 0
+      )
+      if (bow) {
+        e.vx = p.dir * Math.max(462, Math.abs(e.vx))
+        e.vy = clamp(((bow.y - e.y) * e.vx) / (bow.x - e.x), -246, 246)
+        e.vz = 214
+        return
+      }
+    }
     if (w.room.path) e.fly.cut = true
   }
 }

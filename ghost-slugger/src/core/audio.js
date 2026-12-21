@@ -415,6 +415,61 @@ export const SFX = {
     for (let i = 0; i < 2; i++)
       c.tone(d, t + (o.dur || 0.76) * 0.47 * i, 1175 + i * 297, 0.12, 0.22, { type: 'tri' })
   },
+  runaway(c, t, o, d) {
+    c.noise(d, t, 0.086, 0.54, { f: 3100, fTo: 410 })
+    for (const beat of [0, 0.18, 0.32, 0.43, 0.51, 0.57]) {
+      c.tone(d, t + beat, 170 + beat * 92, 0.075, 0.28, { type: 'tri', slide: 54 })
+      c.noise(d, t + beat + 0.026, 0.037, 0.14, { f: 1950 })
+    }
+  },
+  bleachers(c, t, o, d) {
+    for (const [i, n] of [523, 659, 784, 1047].entries())
+      c.tone(d, t + 0.071 * i, n, i === 3 ? 0.29 : 0.09, 0.18, { duty: 0.25, slide: n + 3 })
+    c.noise(d, t + 0.08, 0.65, 0.22, { filter: 'bandpass', f: 630, fTo: 1760 })
+  },
+  departure(c, t, o, d) {
+    for (const [i, n] of [987, 739].entries()) c.tone(d, t + i * 0.146, n, 0.24, 0.26, { type: 'sine' })
+    c.noise(d, t + 0.18, 0.41, 0.31, { filter: 'bandpass', f: 3150, fTo: 510 })
+    c.tone(d, t + 0.49, 170, 0.08, 0.4, { type: 'tri', slide: 47 })
+  },
+  splash(c, t, o, d) {
+    c.noise(d, t, 0.41, 0.46, { filter: 'bandpass', f: 4900, fTo: 605 })
+    for (let i = 0; i < 6; i++)
+      c.tone(d, t + i * 0.038, 185 + i * 45, 0.086, 0.15, { type: 'sine', slide: 716 + i * 49 })
+  },
+  shatter(c, t, o, d) {
+    c.tone(d, t, 171, 0.21, 0.42, { type: 'sine', slide: 49 })
+    c.noise(d, t, 0.15, 0.54, { f: 2300, fTo: 110 })
+    for (const [i, n] of [260, 508, 1072, 1643].entries())
+      c.tone(d, t + i * 0.023, n, 0.43 - i * 0.035, 0.16, { type: 'sine', slide: n * 0.92 })
+  },
+  rockfall(c, t, o, d) {
+    c.noise(d, t, 0.47, 0.4, { f: 810, fTo: 70 })
+    for (const [i, n] of [98, 163, 175, 115, 187, 147].entries())
+      c.tone(d, t + [0, 0.06, 0.13, 0.21, 0.33, 0.44][i], n, 0.12, 0.26, { type: 'tri', slide: 42 })
+  },
+  scatter(c, t, o, d) {
+    // A small pitched tail after the bat. It should not mask the next tell.
+    const mat = o?.material
+    const start = t + 0.038
+    if (mat === 'iron' || mat === 'pot') {
+      const base = mat === 'iron' ? 1730 : 890
+      for (const [i, n] of [1, 1.53, 1.92].entries())
+        c.tone(d, start + i * 0.018, base * n, 0.12 - i * 0.023, 0.096, {
+          type: 'sine',
+          slide: base * n * 0.96,
+        })
+    } else if (mat === 'water') {
+      for (let i = 0; i < 3; i++)
+        c.tone(d, start + 0.024 * i, 290 + 80 * i, 0.063, 0.12, { type: 'sine', slide: 820 + 110 * i })
+      c.noise(d, start, 0.108, 0.18, { filter: 'bandpass', f: 3400, fTo: 550 })
+    } else if (mat === 'straw') {
+      c.noise(d, start, 0.088, 0.25, { filter: 'highpass', f: 4250, fTo: 2000 })
+    } else {
+      c.tone(d, start, 884, 0.047, 0.16, { type: 'tri', slide: 387 })
+      c.noise(d, start + 0.044, 0.027, 0.18, { filter: 'highpass', f: 2600 })
+    }
+  },
   kkwaeng(c, t, o, d) {
     c.noise(d, t, 0.13, 0.41, { filter: 'highpass', f: 3000 })
     for (const [i, n] of [640, 987, 1515, 2274].entries())

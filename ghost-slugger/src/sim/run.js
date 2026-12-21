@@ -225,7 +225,7 @@ export class Run {
     )
   }
   cheerAt(continues) {
-    return this.gate || this.daily ? 0 : Math.min(4, Math.max(0, continues - 1)) * 9
+    return this.gate || this.daily ? 0 : Math.min(4, Math.max(0, continues - 1)) * (this.arcade ? 10 : 9)
   }
   get cheer() {
     return this.cheerAt(this.continues)

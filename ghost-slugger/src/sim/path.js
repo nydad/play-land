@@ -44,7 +44,7 @@ export function edge(path, at, axis = 'x') {
 export function eastEdge(w) {
   const r = w.room,
     p = r.path
-  if (!p || r.pass?.kind === 'lift') return w.belt.gate
+  if (!p || w.belt.bypass || r.pass?.kind === 'lift') return w.belt.gate
   const y = (w.cam.y - r.y0) * p.dir
   return Math.min(w.belt.gate, r.at + Math.max(118, edge(p, y + 32, 'y') + 69))
 }
@@ -52,7 +52,7 @@ export function eastEdge(w) {
 export function depthEdge(w) {
   const r = w.room,
     p = r.path
-  if (!p || r.pass?.kind === 'lift') return w.belt.rise
+  if (!p || w.belt.bypass || r.pass?.kind === 'lift') return w.belt.rise
   return Math.min(w.belt.rise, Math.max(64, edge(p, w.cam.x - r.at + 96) + 27))
 }
 

@@ -2,7 +2,8 @@
 // Both effects ride on the sprite itself, away from red marks on the floor.
 import * as g from '../core/gfx.js'
 import { ZOOM } from '../core/util.js'
-import { SCHOOLS, charmById } from '../data/charms.js'
+import { closerSeal } from '../sim/street-loot.js'
+import { SCHOOLS, charmById, fieldLabel } from '../data/charms.js'
 import { COLD } from '../data/food.js'
 import { CARD_COLORS } from './treasure.js'
 
@@ -30,10 +31,31 @@ function steam(x, y, t) {
   g.alpha(1)
 }
 
+function clampX(w, x, half) {
+  return Math.max(w.left + half - 10, Math.min(w.right - half + 10, x))
+}
 function seal(w, k, y, t) {
   const { id, type } = k.loot
   const sc = SCHOOLS[charmById[id]?.school]
   const color = sc?.color || '#ffe14d'
+  if (k.pair && sc) {
+    const near = closerSeal(k, w.player.y)
+    g.ellipse(k.x, y, 16, 5, '#160d28')
+    g.oval(k.x, y, 16, 5, near ? '#fff9cd' : color)
+    g.sprRim('icon26:' + sc.icon, k.x, y - 13, near ? '#fff9cd' : color, { scale: 0.87 })
+    if (k.t > 0.22) {
+      const label = fieldLabel(k.loot)
+      const half = Math.ceil(g.measure(label, 'm') / (2 * ZOOM)) + 5
+      const x = clampX(w, k.x, half),
+        top = y - 43
+      g.rect(x - half - 1, top - 1, 2 * half + 2, 14, '#100d22')
+      if (near) g.rect(x - half, top, 2 * half, 12, '#fff1bc')
+      g.rect(x - half, top, 2, 12, color)
+      g.text(label, x, top + 1, { f: 'm', c: near ? '#1c1022' : '#fff5de', align: 'center' })
+    }
+    if (near) gleam(k.x + 8, y - 24, t, color)
+    return
+  }
   const n = type === 'duo' ? 11 : type === 'relic' ? (GIFTS[id] ?? 12) : 8
   const key = 'loot:' + n
   g.ellipse(k.x, y - 1, 12, 3, '#16122f')
@@ -68,17 +90,19 @@ export function drawPickup(w, k) {
   }
   const meal = k.meal ?? (k.kind === 'rice' ? 0 : k.kind === 'chicken' ? 1 : 2)
   const key = 'meal:' + meal
-  const [, , width, height] = g.frameOf(key)
+  const [, , width, height, , , density = 1] = g.frameOf(key)
   const big = k.kind === 'chicken'
-  g.spr(key, x, y, { flash: k.t < 0.19 && k.t > 0.13 ? 0.38 : 0 })
+  const scale = big ? 1.34 : 1.26
+  const high = (height * scale) / density
+  g.spr(key, x, y, { scale, flash: k.t < 0.19 && k.t > 0.13 ? 0.38 : 0 })
   if (k.z > 1) return
-  if (COLD.has(meal) || big) gleam(x + width * 0.21, y - (height / ZOOM) * 0.72, t, '#fffff2')
-  if (!COLD.has(meal)) steam(x, y - height / ZOOM - 2, t)
+  if (COLD.has(meal) || big) gleam(x + ((width * scale) / density) * 0.29, y - high * 0.72, t, '#fffff2')
+  if (!COLD.has(meal)) steam(x, y - high - 2, t)
 }
 
 export function floorGear(w, it, y) {
   const key = GEAR[it.kind]
-  const h = g.frameOf(key)[3] / ZOOM
+  const h = g.frameOf(key)[3] / (g.frameOf(key)[6] || 1)
   const t = w.time + Math.abs(it.x % 13)
   const x = it.x
   g.spr(key, x, y + 1)

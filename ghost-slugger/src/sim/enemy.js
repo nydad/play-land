@@ -186,6 +186,8 @@ export function updateEnemy(w, e, dt) {
     }
     e.ring = null
   }
+  if (e.arriving && e.st !== 'enter' && (e.st !== 'move' || Math.abs(e.x - w.player.x) < 122))
+    e.arriving = false
   // nobody starts an attack from off screen
   if (!w.onScreen(e.x, 6) && e.st === 'move') e.cd = Math.max(e.cd, 0.25)
   switch (e.st) {
@@ -218,7 +220,7 @@ export function updateEnemy(w, e, dt) {
         if (e.door > 0) tx = NaN
       }
       e.dir = e.vx ? Math.sign(e.vx) : e.dir
-      walkFrame(e, dt)
+      walkFrame(e, dt, approachRate(w, e))
       if (Math.abs(tx - e.x) < 3) {
         e.door = 0
         e.st = 'move'
@@ -326,8 +328,13 @@ export function updateEnemy(w, e, dt) {
   if (e.bounty) bigStep(w, e, x0)
 }
 
+function approachRate(w, e) {
+  if (!e.arriving || (w.player.x - e.x) * e.vx <= 0) return 1
+  return e.st === 'enter' ? 1.58 : e.st === 'move' ? 1.45 : 1
+}
+
 function move(w, e, dt) {
-  e.x += e.vx * dt
+  e.x += e.vx * dt * approachRate(w, e)
   e.y += e.vy * dt
   if (e.st !== 'enter') {
     // a batted body treats the screen edge as the wall, so every splat happens where you can see it
@@ -394,16 +401,11 @@ function move(w, e, dt) {
 }
 
 // four beats: stride, pass, push-off, pass; the passing beats sit a pixel higher
-function walkFrame(e, dt) {
+function walkFrame(e, dt, rate = 1) {
   // the feet follow the ground covered, one beat per 12 units, so nobody skates
-  e.walk += (Math.hypot(e.vx, e.vy) * dt) / 12
+  e.walk += (Math.hypot(e.vx * rate, e.vy) * dt) / 12
   const beat = Math.floor(e.walk) % 4
-  const push =
-    e.type === 'rider'
-      ? e.def.sprite[1]
-      : e.def.hit?.[0] != null && e.def.ai !== 'caster'
-        ? e.def.hit[0]
-        : e.def.sprite[1]
+  const push = e.def.hit?.[0] != null && e.def.ai !== 'caster' ? e.def.hit[0] : e.def.sprite[1]
   e.frame = beat === 0 ? e.def.sprite[1] : beat === 2 ? push : e.def.sprite[0]
   e.bob = beat % 2 ? 1 : 0
 }
@@ -651,7 +653,7 @@ function seek(w, e, tx, ty, mul = 1) {
       e.vy += Math.sign(oy || e.seed - 0.5) * 18
     }
   }
-  if (e.vx || e.vy) walkFrame(e, w.edt ?? 1 / 60)
+  if (e.vx || e.vy) walkFrame(e, w.edt ?? 1 / 60, approachRate(w, e))
   else e.frame = e.def.sprite[0]
 }
 function face(e, p) {

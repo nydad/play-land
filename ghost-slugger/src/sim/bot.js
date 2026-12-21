@@ -3,6 +3,8 @@
 // (Taejin's FLYING KNEE), jump attacks (Taejin's AIR x2), POUND/SLAM, GRAB and the throws, DODGE
 // ATTACK, items, props and SPECIAL. A tier is how often it reaches for each of these and how well it
 // does them, not only how fast it reacts. Every choice comes off its own seeded rng.
+import { readStreet, readShowdown, readRelay } from './tactics.js'
+import { crossed } from './weave.js'
 import { ahead } from './path.js'
 import { onBeat } from './rally.js'
 import { followable } from './techniques.js'
@@ -273,7 +275,14 @@ export class Bot {
     }
     // ----- respond -----
     const free = ['idle', 'walk', 'atk', 'charge'].includes(p.st)
-    if (jump && free && p.st !== 'atk') {
+    const reading =
+      free && w.belt && w.phase === 'fight' && (w.arena ? readShowdown(this, w) : readStreet(this, w))
+    const follow = !reading && !threat && !jump && free && w.belt && w.phase === 'fight' && readRelay(this, w)
+    const running = w.belt && (w.phase === 'go' || (w.belt.rushing && this.chance(w.room, 'carry', s.safe)))
+    if (reading || follow) {
+      this.chg = this.plan = null
+      Object.assign(out, { x: 0, y: 0, a: false }, reading || follow)
+    } else if (jump && free && p.st !== 'atk') {
       out.b = true
       this.plan = this.chg = null
     } else if (threat?.shot && free && (threat.ahead > 26 || p.dodges <= 0)) {
@@ -288,7 +297,10 @@ export class Bot {
       out.c = !this.prev.c
       this.plan = this.chg = null
       const away = threat.dir || (this.rng.chance(0.5) ? 1 : -1)
-      if (threat.rush) {
+      if (!threat.rush && !threat.area && !threat.shot && this.chance(threat.e, 'through', s.safe)) {
+        out.x = -away
+        out.y = 0
+      } else if (threat.rush) {
         out.y = p.y > (w.floor[0] + w.floor[1]) / 2 ? -1 : 1
         out.x = 0
       } else if (threat.shot) out.y = this.rng.chance(0.5) ? -1 : 1
@@ -308,7 +320,7 @@ export class Bot {
       this.dodgeStep(w, p, out)
     } else if (this.plan?.kind === 'air' && AIR.includes(p.st)) {
       this.airStep(w, p, out)
-    } else if (w.phase === 'go') {
+    } else if (running || w.phase === 'go') {
       Object.assign(out, ahead(w))
       this.plan = this.chg = null
     } else if (w.cage && free && !out.a) {
@@ -325,7 +337,16 @@ export class Bot {
       !threat &&
       p.hp > w.b.maxHp * 0.3 &&
       w.belt.index % 4 < (s.special < 0.5 ? 1 : s.special < 0.8 ? 2 : 3)
-    if (!bank && p.sp >= 100 && free && p.st !== 'charge' && this.rng.chance(0.03 * s.special)) {
+    if (
+      !reading &&
+      !follow &&
+      !running &&
+      !bank &&
+      p.sp >= 100 &&
+      free &&
+      p.st !== 'charge' &&
+      this.rng.chance(0.03 * s.special)
+    ) {
       const near = w.enemies.filter((e) => !e.dead && !e.ally && Math.abs(e.x - p.x) < 140)
       if (near.length >= 3 || w.boss) {
         out.d = true
@@ -375,7 +396,7 @@ export class Bot {
       out.a = false
       return
     }
-    if (w.belt && p.st === 'atk' && !p.ride && p.hitSet?.size) {
+    if (w.belt && p.st === 'atk' && p.hitSet?.size) {
       const a = p.atk
       // Commit to a branch once per swing. A novice will often notice
       // the launch too late, and a good player can still dodge out.
@@ -425,8 +446,20 @@ export class Bot {
           (e) => e.def && !e.def.boss && !e.bounty && !e.dead && e.hp > 23 && e.st === 'hurt'
         )
         if (
-          p.sheet === 'sori' &&
-          this.chance(p.hitSet, 'tune', 0.12 + 0.55 * s.safe) &&
+          p.setup &&
+          this.prev.a &&
+          !a.weave &&
+          !p.z &&
+          !rear &&
+          (p.setup.foe.hp > 47 || p.hitSet.size > 1) &&
+          this.chance(p.hitSet, 'hold', s.safe * 0.38)
+        ) {
+          this.startCharge(w, p, out, p.setup.foe)
+          this.chg.drive = false
+          return
+        }
+        if (
+          this.chance(p.hitSet, 'tune', (p.sheet === 'sori' ? 0.12 : 0) + 0.73 * s.safe) &&
           [...p.hitSet].some((e) => e.def && w.targetable(e))
         ) {
           const f = p.t * 60 * w.b.atkSpeed
@@ -465,8 +498,7 @@ export class Bot {
           k.x <= w.right + 8 &&
           k.y >= w.floor[0] - 1 &&
           k.y <= w.floor[1] + 1 &&
-          k.kind !== 'coins' &&
-          k.kind !== 'soda'
+          (k.kind === 'rice' || k.kind === 'chicken')
       )
       if (food) {
         out.x = Math.sign(food.x - p.x)
@@ -552,6 +584,29 @@ export class Bot {
       out.x = this.plan.dir
       return
     }
+    if (
+      w.belt &&
+      ground &&
+      !this.plan &&
+      (tg.st === 'stagger' || tg.mv?.punish) &&
+      this.chance(tg, 'down', s.safe)
+    ) {
+      if (Math.abs(dy) > 10 || adx > 65) {
+        out.y = Math.abs(dy) > 3 ? Math.sign(dy) : 0
+        out.x = adx > 50 ? Math.sign(dx) : 0
+        return
+      }
+      if (p.sp >= 300 && this.chance(tg, 'twin', s.special)) {
+        out.d = !this.prev.d
+        out.x = Math.sign(dx)
+        return
+      }
+      if (tg.st === 'stagger' && !tg.opening?.spent && tg.t < 0.8 && this.chance(tg, 'chargeDown', s.aim)) {
+        this.startCharge(w, p, out, tg)
+        this.chg.drive = false
+        return
+      }
+    }
     if (ground && !this.plan && this.choose(w, p, out, tg, dx, dy, reach, live)) return
     const wantX = tg.x - Math.sign(dx || 1) * (reach - 6)
     // step to the spot and stand there: a shuffle of on-off taps would read as a RUN
@@ -564,7 +619,7 @@ export class Bot {
     const inRange = adx < reach + 8 && Math.abs(dy) < 9
     if (inRange) {
       this.press(out)
-      if (this.rng.chance(0.45)) out.a = false
+      if (this.rng.chance(0.45 - 0.32 * s.safe)) out.a = false
       // face it, but only when turned away: standing still while swinging
       out.x = Math.sign(dx) !== p.dir && adx > 6 && out.a ? Math.sign(dx) : 0
     }
@@ -649,7 +704,6 @@ export class Bot {
       max: this.rng.range(1.6, 2.4),
       drive:
         w.belt &&
-        !p.ride &&
         p.sp >= 100 &&
         !w.cage &&
         (p.armor ? Math.abs(tg.x - p.x) > 57 : tg.st === 'stagger' || tg.def.heavy) &&
@@ -690,7 +744,7 @@ export class Bot {
     let go = p.charge > c.max
     if (c.early != null && p.charge >= c.early && inReach) go = true
     if (p.chargeLvl === 2 && p.sweetT >= c.rel && inReach) go = true
-    if (c.drive && p.sp >= 100 && !p.ride) go = p.focus === 1 || c.f > 180
+    if (c.drive && p.sp >= 100) go = p.focus === 1 || c.f > 180
     if (go) {
       out.a = false
       out.x = t ? Math.sign(dx) || p.dir : 0
@@ -845,6 +899,9 @@ export class Bot {
     }
     if (p.t < 0.06 || p.t > 0.2) return
     if (p.weave && this.chance(p.weave, 'return', 0.64 + this.s.safe * 0.32)) {
+      if (p.weave.type === 'pivot' && p.t < 0.18 && !crossed(p) && this.chance(p.weave, 'cross', this.s.safe))
+        return
+      if (p.weave.type === 'bank') out.x = p.weave.dir
       if (p.buf.a < 0) this.press(out)
       return
     }

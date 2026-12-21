@@ -3,7 +3,7 @@
 // A flight of steps has side walls above the kerb and a walkable foot:
 // the next horizontal street is visible *through* the opening.
 import * as g from '../core/gfx.js'
-import { W, H, ZOOM, clamp } from '../core/util.js'
+import { W, H, VW, ZOOM, clamp } from '../core/util.js'
 import { crossings, directionCue, px as dx } from './wayfinding.js'
 import { ripples } from './passage.js'
 
@@ -46,6 +46,52 @@ function pillar(im, x, w, off, side, curb) {
   bar(x, curb - 4, w, 4, INK)
   bar(x + 3, curb - 3, w - 6, 1, '#ae7647')
   bar(side > 0 ? x + w - 2 : x, 0, 2, curb, INK)
+}
+
+// A short turn climbs through the kerb rather than covering a tall
+// rectangle of scenery. The joints share the floor scroll, and the two
+// masonry lips flare into the foreground to read as a walkable incline.
+function alley(w, im, x, far, curb, offset, anchor) {
+  const top = curb - 30
+  const ctx = g.ctx
+  const light = ['#f79354', '#da7bcf', '#51c6dd', '#e182ab', '#ecaf42', '#ce7569'][w.stage]
+  ctx.save()
+  ctx.beginPath()
+  ctx.moveTo(x + 34, top)
+  ctx.lineTo(far - 34, top)
+  ctx.lineTo(far, H + 7)
+  ctx.lineTo(x, H + 7)
+  ctx.closePath()
+  ctx.clip()
+  tile(im, Math.max(x, -14), Math.min(W + 14, far), top, H + 7, offset, anchor)
+  bar(x, top, far - x, H - top + 7, 'rgba(17,9,29,0.24)')
+  for (let i = 0; i < 6; i++) bar(x, top + i * 5, far - x, 5, 'rgba(9,7,20,' + (0.62 - i * 0.1) + ')')
+  for (let y = top + mod(-offset, 21); y < curb + 39; y += 21) {
+    bar(x, y, far - x, 2, 'rgba(5,7,20,.48)')
+    bar(x, y + 2, far - x, 1, 'rgba(188,152,144,.31)')
+  }
+  bar(x, top, far - x, 4, INK)
+  bar(x, top + 2, far - x, 1, '#93704a')
+  ctx.restore()
+  for (let j = 0; j <= 32; j++) {
+    const y = top + j * 5,
+      gap = 34 - j
+    for (const d of [-1, 1]) {
+      const px = d < 0 ? x + gap : far - gap
+      bar(px - 4, y, 8, 5, '#171125')
+      bar(px - 2, y, 4, 5, j < 6 ? '#98694c' : '#594559')
+      bar(px - 2 * d, y, 1, 5, '#977969')
+      if (j % 4 === 1) bar(px - 2, y, 4, 2, light)
+    }
+  }
+  for (const px of [x + 31, far - 31]) {
+    bar(px - 6, top - 8, 12, 11, INK)
+    bar(px - 4, top - 7, 8, 10, '#643e38')
+    bar(px - 7, top - 10, 14, 4, INK)
+    bar(px - 6, top - 10, 12, 1, light)
+    bar(px - 2, top - 6, 4, 5, light)
+    bar(px - 1, top - 6, 2, 4, '#ffecb9')
+  }
 }
 
 // One continuous service lift. The cab floor travels with passengers,
@@ -113,18 +159,16 @@ export function drawCrossings(w, curb) {
       if (x >= W + 12 || far <= -12) continue
       const sl = Math.max(-12, x),
         sr = Math.min(W + 12, far)
-      const line = q ? -10 : 93
-      const trim = q ? 47 : 18
+      const line = -10
+      const trim = 47
       const moving = q?.kind === 'signal'
       const speed = moving ? Math.round(w.trial?.rail || 0) : 0
       const anchor = q ? left : x - 59
-      tile(im, sl, sr, line, q ? curb : H + 7, offset, anchor)
       if (!q) {
-        // Short branches stay under the skyline, with a stone beam and caps.
-        bar(x, line - 2, far - x, 5, INK)
-        bar(x + 2, line, far - x - 4, 1, '#977460')
-        bar(x, curb, far - x, H - curb + 7, 'rgba(22,8,36,.25)')
+        alley(w, im, x, far, curb, offset, anchor)
+        continue
       }
+      tile(im, sl, sr, line, curb, offset, anchor)
       if (moving || q?.kind === 'lift') {
         for (let i = x + 122; i < far - 120; i += 270) {
           if (i < -22 || i > W + 12) continue
@@ -133,7 +177,7 @@ export function drawCrossings(w, curb) {
           for (let y = mod(-offset + speed, 17); y < curb; y += 17) bar(i + 5, y, 3, 4, '#f6be79')
         }
       }
-      const endY = q ? curb : curb + 2
+      const endY = curb
       ctx.save()
       ctx.beginPath()
       ctx.rect(sl, line, sr - sl, endY - line)
@@ -142,7 +186,7 @@ export function drawCrossings(w, curb) {
       if (far < W + 72) pillar(im, far - trim, trim, offset - speed, 1, curb)
       // Leave a line of railings between wide flights. These stop at
       // the kerb so they never look like a barrier across the play area.
-      if (q && !moving && q.kind !== 'lift') {
+      if (!moving && q.kind !== 'lift') {
         const lanes = Math.max(1, Math.round((far - x) / 370))
         for (let i = 1; i < lanes; i++) {
           const mx = x + Math.round(((far - x) * i) / lanes)
@@ -152,7 +196,7 @@ export function drawCrossings(w, curb) {
         }
       }
       for (let j = 0; j < 9; j++)
-        bar(sl, line + (q ? j * 16 : j * 6), sr - sl, q ? 16 : 6, 'rgba(7,7,23,' + (0.57 - j * 0.055) + ')')
+        bar(sl, line + j * 16, sr - sl, 16, 'rgba(7,7,23,' + (0.57 - j * 0.055) + ')')
       ctx.restore()
     }
     if (!q) continue
@@ -183,8 +227,8 @@ export function drawCrossings(w, curb) {
       const y = Math.floor((i * 43 + w.time * 212) % H)
       bar((i * 79) % W, y, 1, 6, 'rgba(153,220,255,.64)')
     }
-    for (const x of [21, 298])
-      g.spr(w.trial?.brake > 0 ? 'tale:1' : 'tale:0', w.cam.x + x, w.cam.y + 121, { scale: 0.76 })
+    for (const x of [21, VW - 22])
+      g.spr(w.trial?.brake > 0 ? 'tale:1' : 'tale:0', w.cam.x + x, w.floor[0] + 21, { scale: 0.76 })
   }
 }
 
@@ -193,8 +237,7 @@ export function drawDirection(w, me) {
   if (!hint) return
   const { x, y, open } = hint
   const k = Math.floor(w.time * 6) % 3
-  // Prioritize a clear vertical gap, even for a full-height mount and
-  // the long bat pose. The GO lettering never overlaps the batter.
+  // Leave a clear gap even for the long bat pose. The GO lettering never overlaps the batter.
   const xx = me && me.x1 > W - 65 ? 26 : W - 26
   const yy = y === 1 ? 215 : y === -1 ? 88 : 131
   const key = open ? GOLD : AQUA

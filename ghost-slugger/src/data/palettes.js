@@ -307,24 +307,10 @@ const KIT = {
 }
 // what dye() may touch on a sprite frame (by key) or a picture (by name, w its width)
 export function dyeArea(name, w) {
-  // Gangsoe's diving jacket starts above his face. On horseback,
-  // preserve the haetae's gold horn, collar and saddle embroidery.
+  // The overhead swing puts the bat tape above his brow. In the
+  // dive the jacket also rises above the face. Keep the mask intact.
+  if (name === 'gangsoe:10') return { head: [51, 16, 72, 42] }
   if (name === 'gangsoe:11') return { head: [61, 7, 101, 44] }
-  if (/^motion:1[2-5]$/.test(name)) {
-    const [x, y, low] = [
-      [101, 50, 73],
-      [106, 37, 60],
-      [106, 51, 80],
-      [110, 45, 66],
-    ][Number(name.slice(7)) - 12]
-    return {
-      head: [0, 0, w, 19],
-      stay: [
-        [x, y, w, 180],
-        [0, low, w, 180],
-      ],
-    }
-  }
   if (/^(?:sori|gangsoe)(?:_tech|_brawl)?:/.test(name) || /^(?:weave2|rally2|motion|climb2):/.test(name))
     return { head: [0, 0, w, 19], stay: [] }
   if (name.startsWith('climb:')) return { head: [0, 0, w, 24], stay: [] }

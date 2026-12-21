@@ -1,0 +1,230 @@
+// Boss counters use the floor, the projectile or the tell already on
+// screen. An opening has room for one heavy cash-in, never one per hit.
+import { clamp } from '../core/util.js'
+
+export const COUNTERS = {
+  ram: ['문짝 파괴', 'wood', '#ffa646'],
+  battery: ['강속구 반사', 'iron', '#ff883d'],
+  warrant: ['명부 봉인', 'paper', '#7ffce6'],
+  moon: ['달빛 관통', 'petal', '#ff9acb'],
+  magnet: ['갑옷 파괴', 'iron', '#fbc87b'],
+  hunt: ['산왕 격추', 'stone', '#ffe082'],
+}
+
+export function placeTarget(w, e, m, lo, hi) {
+  const mountain = m.id === 'hunt'
+  const other = m.back === lo ? hi : lo
+  const high = e.phase % 2 === 1
+  const x = mountain
+    ? clamp(w.midX + (w.player.x <= w.midX ? -1 : 1) * (e.phase === 2 ? 62 : 95), lo + 20, hi - 20)
+    : other + (other === hi ? -7 : 7)
+  const y = high ? w.floor[0] + 21 : w.floor[1] - 21
+  m.target = { x, y, kind: mountain ? 'cairn' : 'post', r: mountain ? 35 : 23 }
+}
+
+export function nearTarget(target, x, y) {
+  if (!target) return false
+  return Math.hypot(target.x - x, (target.y - y) * 1.45) <= target.r
+}
+
+export function crackTarget(w, e, m) {
+  const a = m?.target
+  if (!a || a.broken) return
+  a.broken = true
+  e.forceStagger = true
+  w.addFx({
+    type: 'shed',
+    material: a.kind === 'post' ? 'wood' : 'stone',
+    x: a.x,
+    y: a.y,
+    z: 36,
+    last: true,
+    life: 0.5,
+    dir: -e.dir,
+  })
+  w.addFx({ type: 'crack', x: a.x, y: a.y, seed: w.fxr.next(), r: 36, life: 0.55 })
+  w.sfx(a.kind === 'post' ? 'shatter' : 'rockfall')
+  w.run.count(a.kind === 'post' ? 'gateCrash' : 'tigerCrash')
+}
+
+// The first fastball in rage invites a rally. A late contact
+// outside that at-bat, a changeup or a pitch from another turn
+// must never take over a new move.
+export function startRally(w, s) {
+  const e = s.from,
+    m = e?.mv
+  if (
+    !s.backfire ||
+    !s.first ||
+    !m ||
+    m !== s.atBat ||
+    m.step > 3 ||
+    m.punish ||
+    m.rally ||
+    e.st !== 'mv' ||
+    e.dead ||
+    e.phase < 2
+  )
+    return
+  if (m.lane) m.lane.gone = true
+  for (const f of w.fx) if (f.move === m && f.type === 'warn') f.t = f.life
+  m.rally = { ball: s, step: 'in' }
+  m.t = 0
+  const speed = 391 / Math.max(1, Math.hypot(e.x - s.x, e.y - s.y))
+  // A line drive at the pitcher. A bystander cannot draw this
+  // pitch away from him after the runner commits to the swing.
+  s.homing = 0
+  s.vx = (e.x - s.x) * speed
+  s.vy = (e.y - s.y) * speed
+  s.pierce = 6
+  w.run.count('pitchDuels')
+}
+
+export function meetReturn(w, e, s) {
+  const m = e.mv,
+    r = m?.rally
+  if (!r || r.step !== 'in' || r.ball !== s || s.from !== e) return false
+  r.step = 'wind'
+  m.t = 0
+  s.gone = true
+  w.kick(e.dir, 4, 5)
+  w.sfx('clank')
+  w.hitstop = Math.max(w.hitstop, 6)
+  w.addFx({ type: 'spark', x: s.x, y: s.y, z: s.z, dir: e.dir, color: '#ffdf6a', size: 18, life: 0.21 })
+  return true
+}
+
+// Called before startFall clears the move, on the exact break frame.
+export function opening(w, e) {
+  const m = e.mv
+  const read = e.forceStagger && m?.signature && COUNTERS[m.id]
+  const extra = !!(m?.target?.broken || m?.rally?.won)
+  const data =
+    read ||
+    COUNTERS[
+      {
+        jangseung: 'ram',
+        dueok: 'battery',
+        chasa: 'warrant',
+        wolha: 'moon',
+        bulgasari: 'magnet',
+        heukbeom: 'hunt',
+      }[e.type]
+    ]
+  e.opening = { cue: read ? m.id : null, extra, spent: false }
+  if (!data) return
+  const [name, material, color] = data
+  w.addFx({
+    type: 'shed',
+    material,
+    x: e.x,
+    y: e.y,
+    z: Math.min(77, e.def.h * 0.72),
+    dir: Math.sign(e.x - w.player.x) || 1,
+    life: 0.52,
+    last: !!read,
+  })
+  w.run.count('knockdowns')
+  if (!read) return
+  w.run.count('read_' + m.id)
+  // Cancels the second pitch while it is still in flight. Other enemies
+  // and their attacks are independent of the pitcher's interruption.
+  if (m.id === 'battery')
+    for (const s of w.shots) if (s.from === e && s.owner === 'e' && s.backfire) s.gone = true
+  if (m.id === 'magnet' && e.grow > 0) {
+    e.grow--
+    e.scale = 1 + e.grow * 0.08
+  }
+  if (m.id === 'warrant') for (const h of w.hazards) if (h.move === m && h.seal) h.gone = true
+  w.spirit(extra ? 44 : 24)
+  const p = w.player
+  p.baseRun = Math.max(p.baseRun || 0, w.time + 1.32)
+  p.call = { title: m.id === 'ram' && !extra ? '돌진 회피' : name, gold: true, t: w.time }
+  w.addFx({ type: 'ring', x: e.x, y: e.y, z: 3, r: 72, flat: true, life: 0.38, color })
+  w.sfx('accent')
+  w.hitstop = Math.max(w.hitstop, 7)
+}
+
+export function strongResponse(info) {
+  return (
+    info.kind === 'charge' ||
+    info.kind === 'throw' ||
+    info.kind === 'fly' ||
+    info.kind === 'reflect' ||
+    info.counter ||
+    info.returned ||
+    info.atk?.drive ||
+    info.spike ||
+    (info.precise && info.fin) ||
+    (info.kind === 'special' && info.twin)
+  )
+}
+
+export function duelDamage(w, e, info, dmg) {
+  const m = e.mv
+  // Gate damage is fixed after equipment multipliers.
+  if (info.kind === 'gate') return info.dmg
+  const answer = strongResponse(info)
+  const down = e.st === 'stagger' || e.st === 'grabbed'
+  const window = e.opening
+  if (down && window && !window.spent && answer) {
+    window.spent = true
+    const precision = !!(info.crit || info.kind === 'throw' || info.twin || info.returned)
+    // A fixed slice of this boss only, after all equipment multipliers.
+    const cut = (window.extra ? 0.088 : window.cue ? 0.057 : 0.034) * (precision ? 1 : 0.62)
+    w.run.count('punishes')
+    w.sfx('crack')
+    w.addFx({ type: 'ring', x: e.x, y: e.y, z: 24, r: 40, life: 0.23, color: '#ffed7d' })
+    w.hitstop = Math.max(w.hitstop, 9)
+    return dmg + Math.round(e.max * cut)
+  }
+  if (down) return dmg
+  // Passive damage still contributes against an armoured front.
+  // A broken stance, an active counter or a recovery exposes it fully.
+  if (info.kind === 'proc' && m && !m.punish && (m.signature || m.rush || m.strike)) return dmg * 0.55
+  if (m?.punish) return dmg * (answer ? 1.48 : 1.12)
+  const direct = info.kind === 'bat' || info.kind === 'air' || info.kind === 'special'
+  if (!direct || answer || info.precise) return dmg
+  // A move is committed to its facing. Force the boss to turn or go
+  // past it while it winds up. The same jab then strikes its back.
+  const front = (w.player.x - e.x) * e.dir >= -6
+  if (m && front && (m.signature || m.rush || m.strike)) {
+    const through = info.kind === 'special' ? 0.52 : info.fin ? 0.72 : 0.42
+    if (!e.guardAt || w.time - e.guardAt > 0.24) {
+      e.guardAt = w.time
+      w.addFx({
+        type: 'spark',
+        x: e.x + e.dir * 22,
+        y: e.y,
+        z: 40,
+        dir: e.dir,
+        size: 10,
+        life: 0.13,
+        color: '#8ab4fa',
+      })
+      w.sfx('clank', { gap: 0.2 })
+    }
+    return dmg * through
+  }
+  return m && !front ? dmg * 1.28 : dmg
+}
+
+// The last shadow fixes its lane one beat before the king locks his
+// landing. Before then, pointing at the stones invites a hit.
+export const lastShadow = (e) => e.mv.step >= 2 * e.phase
+
+export function duelCue(foe) {
+  const m = foe.mv
+  if (m?.id === 'ram') return m.step === 0 ? '문에 유도' : '위아래로 피하기'
+  if (m?.id === 'warrant')
+    return m.latest && Math.abs(m.latest.x - foe.x) < 30 && Math.abs(m.latest.y - foe.y) < 14
+      ? '명부에서 이탈'
+      : '차사에 유도'
+  if (m?.id === 'moon')
+    return m.wall?.returning ? '반사!' : m.step % 2 ? '금빛 꽃을 받아치기' : '빈 줄로 이동'
+  if (m?.id === 'magnet' && foe.phase > 1) return '옆줄 고철 치기'
+  if (m?.id === 'hunt') return m.mark ? '착지 직전 회피' : lastShadow(foe) ? '돌탑으로 유도' : '그림자 옆줄로'
+  if (m?.rally) return m.rally.step === 'in' ? '다시 온다!' : '한 번 더 받아치기'
+  if (m?.id === 'battery' && foe.phase > 1)
+    return m.step === 3 || m.step === 4 ? '느린 공  ·  늦게' : '빠른 공  ·  반사'
+}

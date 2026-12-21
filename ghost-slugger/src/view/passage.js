@@ -1,5 +1,5 @@
 import * as g from '../core/gfx.js'
-import { W, H, ZOOM, clamp } from '../core/util.js'
+import { W, H, VW, ZOOM, clamp } from '../core/util.js'
 
 const INK = '#0b0818',
   GOLD = '#ffd553'
@@ -54,16 +54,16 @@ function surface(w, q, y) {
   const last = w.blocks[q.last]
   const d = Math.abs(y - last.y1)
   if (d < 92) {
-    const px = w.cam.x + 288,
-      py = w.cam.y + 128 + q.dir * d
+    const px = w.cam.x + VW - 32,
+      py = w.floor[0] + 30 + q.dir * d
     g.spr('folk:0', px, py, { flip: true, scale: 0.92 })
   }
 }
 
 function door(w, q = w.blocks[w.belt.index + 1]?.pass, d = w.room.end - w.cam.x) {
   if (!q || d > 184) return
-  const x = w.cam.x + 194 + d,
-    y = w.cam.y + 100
+  const x = w.cam.x + VW * 0.6 + d,
+    y = w.floor[0] - 4
   const i = q.arch
   const sx = g.toScreenX(x),
     sy = g.toScreenY(y)
@@ -179,7 +179,7 @@ function freightCar(w, q, scroll) {
   const level = Math.floor(1 + (11 * scroll) / total + 0.001)
   line(214, 44, 52, 21, INK)
   line(216, 46, 48, 17, '#3b1321')
-  g.text('↑  ' + String(level).padStart(2, '0') + 'F', w.cam.x + 160, w.cam.y + 32, {
+  g.text('↑  ' + String(level).padStart(2, '0') + 'F', w.cam.x + VW / 2, w.cam.y + 40, {
     c: '#ffbf5a',
     f: 'm',
     align: 'center',
@@ -211,6 +211,6 @@ function trainRoof(w, plate, offset) {
     line(x, y, 1, 5, 'rgba(170,223,255,0.59)')
     line(x - 1, y + 5, 1, 4, 'rgba(177,225,255,0.42)')
   }
-  for (const x of [21, 298])
-    g.spr(v?.brake > 0 ? 'tale:1' : 'tale:0', w.cam.x + x, w.cam.y + 121, { scale: 0.76 })
+  for (const x of [21, VW - 22])
+    g.spr(v?.brake > 0 ? 'tale:1' : 'tale:0', w.cam.x + x, w.floor[0] + 21, { scale: 0.76 })
 }

@@ -542,7 +542,7 @@ Object.assign(ENEMIES, {
   satgat: local(
     2,
     '삿갓깨비',
-    'SPIN TOP',
+    'STRAW HAT',
     'spinner',
     33,
     81,
@@ -624,6 +624,24 @@ Object.assign(ENEMIES, {
     heavy: true,
     atk: { range: 44, depth: 13, tell: 0.72, rec: 1.07, dmg: 7, kb: 195 },
   }),
+  paengi: specialist('daljip', 0, '팽이깨비', 'TOP', 'paengi', 40, 85, 11, 42, 230, {
+    daljip: true,
+    atk: { range: 222, depth: 10, tell: 0.59, rec: 0.72, dmg: 10, kb: 123 },
+  }),
+  yeon: specialist('daljip', 1, '방패연', 'KITE', 'yeon', 49, 72, 11, 46, 305, {
+    daljip: true,
+    atk: { range: 180, depth: 13, tell: 1.12, rec: 0.87, dmg: 12, kb: 119 },
+  }),
+  tokki: specialist('daljip', 2, '달토끼', 'MOON RABBIT', 'tokki', 78, 68, 13, 65, 445, {
+    daljip: true,
+    heavy: true,
+    atk: { range: 70, depth: 19, tell: 0.83, rec: 0.91, dmg: 13, kb: 168 },
+  }),
+  baekjeong: specialist('daljip', 3, '백정탈', 'BUTCHER', 'baekjeong', 86, 65, 14, 67, 420, {
+    daljip: true,
+    heavy: true,
+    atk: { range: 99, depth: 14, tell: 0.73, rec: 1.13, dmg: 14, kb: 172 },
+  }),
   jeung: specialist('nongak', 0, '제웅', 'STRAW DOLL', 'straw', 33, 54, 9, 51, 160, {
     folk: true,
     atk: { range: 39, depth: 10, tell: 0.5, rec: 0.64, dmg: 7, kb: 95 },
@@ -655,7 +673,7 @@ Object.assign(ENEMIES, {
     carry: 'cracker',
     shot: { kind: 'lob', tell: 0.68, dmg: 12, near: 105, far: 205 },
   }),
-  rider: specialist('legion', 0, '해태 기병', 'RIDER', 'cavalry', 98, 88, 20, 65, 400, {
+  byeolgam: specialist('vanguard', 0, '돌격 별감', 'LANCER', 'lancer', 81, 80, 12, 64, 400, {
     heavy: true,
     atk: { range: 42, depth: 12, tell: 0.73, active: 0.16, rec: 0.83, dmg: 14, kb: 186, down: true },
     lunge: { dist: 270, speed: 355, dmg: 14, kb: 196, tell: 0.73, down: true, lane: true, bowl: true },

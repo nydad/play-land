@@ -264,7 +264,7 @@ export function rallyContact(w, p, e, a) {
     e.juggle < 5 + w.b.juggleCap
   )
     e.fly.bound = true
-  if (a.line && e.fly && e.st === 'air') {
+  if (a.line && e.fly && !e.fly.aimed && e.st === 'air') {
     e.vz = a.airLink ? -52 : e.vz
     // The slugger can turn a high ball into a low, crowd-clearing drive.
     // Pick one *forward* lane at contact, no homing after the ball leaves.
@@ -279,6 +279,14 @@ export function rallyContact(w, p, e, a) {
     if (mark) e.vy = clamp(((mark.y - e.y) * Math.abs(e.vx)) / dx, -140, 140)
   }
   if (p.hitSet.size) return
+  if (a.relay) {
+    if (p.relayFrame !== p.swingFrame) {
+      w.run.count('runHits')
+      p.relayFrame = p.swingFrame
+    }
+    p.call = { title: a.title, gold: true, t: w.time }
+    return
+  }
   if (a.title)
     w.run.count(
       a.hook

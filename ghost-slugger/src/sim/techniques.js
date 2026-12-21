@@ -1,5 +1,5 @@
 // The stick only branches a connected string. A miss keeps the ordinary
-// swings, and the initial press is always a jab (even while lining up).
+// swings. Except on a run or a powered follow-up, open with a jab.
 import { WEAVES } from './weave.js'
 import { RALLIES, prepareVault } from './rally.js'
 import { clamp } from '../core/util.js'
@@ -154,7 +154,7 @@ export function streetMoves(base) {
 // Resolve the previous target before replacing hitSet. Dead bodies can
 // finish the arc, but cannot yield a second KO, score, loot or spirit.
 export function followable(p) {
-  if (!p.hitSet?.size || p.ride) return false
+  if (!p.hitSet?.size) return false
   for (const e of p.hitSet) {
     if (canCarry(p, e)) return true
   }
@@ -177,7 +177,7 @@ function canCarry(p, e) {
 }
 
 export function branch(p, next) {
-  if (!p.atk?.branch || p.ride || ![...p.hitSet].some((e) => e.def)) return next
+  if (!p.atk?.branch || ![...p.hitSet].some((e) => e.def)) return next
   if (p.aimY) return p.aimY < 0 ? 'lift' : 'sweep'
   if (p.aimX === -p.dir && !p.atk.hook) return 'hook'
   if (p.aimX === p.dir && p.atk.next !== 'j2') return p.armor ? 'shoulder' : 'flying'

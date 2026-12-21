@@ -28,11 +28,16 @@ for (const hero of roster)
           step(tap)
           until((p) => p.atk?.chase && landed(p))
         }
-        const start = p.x
+        const start = p.x,
+          row = p.y
         assert.ok(w.hitstop > 0)
         step({ ...roll, ...pad })
-        step(tap)
+        if (type !== 'pivot') step(tap)
         until((p) => p.st === 'dodge')
+        if (type === 'pivot') {
+          until((p) => (p.x - mark.x) * dir >= 0)
+          step(tap)
+        }
         assert.equal(p.weave.type, type)
         assert.equal(p.dodges, left - 1)
         const hp = mark.hp
@@ -42,7 +47,7 @@ for (const hero of roster)
           assert.ok((p.x - mark.x) * dir > 0)
           assert.equal(p.dir, -dir)
         }
-        if (type === 'bank') assert.ok(p.y >= 245)
+        if (type === 'bank') assert.ok(p.y - row >= 17)
         if (type === 'reentry') assert.ok((p.x - start) * dir < -20)
         until((p) => landed(p))
         assert.ok(mark.hp < hp)
@@ -106,10 +111,10 @@ test('a saved roll points at the same real foe after reopening', () => {
   const w = load()
   assert.equal(w.player.weave.foe, w.enemies[0])
   step(tap)
-  until(() => w.run.tally.pivot)
+  until(() => w.run.tally.check)
   assert.equal(w.player.dir, -1)
 })
-test('late pivot waits for the end of the roll and leaves both feet on the floor', () => {
+test('cornered check waits for the end of the roll and leaves both feet on the floor', () => {
   for (const hero of roster) {
     const { p, w, add, step, until } = lab(hero)
     p.x = w.right - 27
@@ -118,7 +123,7 @@ test('late pivot waits for the end of the roll and leaves both feet on the floor
     until(landed)
     step(roll)
     step(tap)
-    until(() => w.run.tally.pivot)
+    until(() => w.run.tally.check)
     until((p) => p.st === 'idle')
     assert.equal(p.z, 0)
     assert.ok(p.x <= w.right)

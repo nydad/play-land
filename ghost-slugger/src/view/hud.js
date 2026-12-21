@@ -1,12 +1,14 @@
 import { SP_UNIT, SP_STOCKS, spellCost, SPELL_GOLD } from '../data/spirit.js'
+import { onBase } from '../sim/hit-run.js'
 import { objective } from '../sim/procession.js'
 import { markTurns } from './itinerary.js'
 import { distance } from '../sim/passage.js'
 // In-fight HUD: arcade top bar (player block), the enemy slot under it, combo counter, banners.
 import { lagOf } from './health.js'
 import * as g from '../core/gfx.js'
-import { W, pad, clamp, commas } from '../core/util.js'
+import { W, VW, pad, clamp, commas } from '../core/util.js'
 import { openingTime } from '../sim/knockdown.js'
+import { duelCue } from '../sim/duel.js'
 import { PLAYS } from '../sim/showdowns.js'
 import { CHARACTERS } from '../data/characters.js'
 import { charmById, SCHOOLS, SLOTS } from '../data/charms.js'
@@ -492,7 +494,7 @@ export function drawHud(w, run, o = {}) {
       if (dy > 0 && dy < 5) g.rect(x + 1 + a, 23 + dy, 5 - 2 * a, 1, '#8a573b')
     }
   }
-  if (claim > 0 && !p.ride) g.text('+' + claim, 207, 21, { f: 's', c: GOLD, align: 'right' })
+  if (claim > 0) g.text('+' + claim, 207, 21, { f: 's', c: GOLD, align: 'right' })
   if (duel) drawDuel(w, sl)
   else {
     // charms: four slots, each a small talisman (font m: the 7px hanja of font s don't read);
@@ -520,7 +522,7 @@ export function drawHud(w, run, o = {}) {
     coin(219, 23, 9)
     g.text(String(run.coins), 229, 18, { f: 's', c: GOLD })
     // the high score: the boss and the bounty now sit in the enemy slot, so it always shows
-    if (w.belt) drawRoadMeter(w)
+    if (w.belt) drawRoadMeter(w, o.hit || 'Z')
     else {
       g.text('HI', 300, 2, { f: 's', c: GOLD })
       g.text(pad(Math.max(o.hi || 0, run.score), 8), 300, 10, { f: 'm', c: '#c8c0e0' })
@@ -556,6 +558,15 @@ export function drawHud(w, run, o = {}) {
   }
   // ---- combo ----
   if (w.phase === 'clear') return drawResult(w, o)
+  const relay = w.belt && onBase(w, p)
+  if (relay) {
+    const key = (p.running || p.held ? 'RUN + ' : p.dir === 1 ? '→ + ' : '← + ') + (o.hit || 'Z')
+    const at = w.combo >= 3 ? 67 : 47
+    const r = Math.max(50, g.measure(key, 'm') + 10)
+    g.rect(W - 11 - r, at - 2, r, 16, INK)
+    g.text(key, W - 16, at, { f: 'm', c: p.running ? GOLD : CYAN, align: 'right' })
+    g.rect(W - 10 - r, at + 12, Math.round(((r - 2) * (p.relay.until - w.time)) / 3.2), 1, CYAN)
+  }
   if (w.combo >= 3) {
     const k = w.comboT / (2.4 + w.b.comboTime)
     const big = w.combo >= 50 ? GOLD : w.combo >= 20 ? '#ff8a3d' : CREAM
@@ -573,16 +584,16 @@ export function drawHud(w, run, o = {}) {
     g.rect(W - 86, y + 18, 70, 2, INK)
     g.rect(W - 86, y + 18, Math.round(70 * k), 2, big)
     const call = w.belt && p.call && w.time - p.call.t < 0.58 ? p.call : null
-    if (call)
+    if (!relay && call)
       g.text(call.title, W - 16, y + 22, { f: 'm', c: call.gold ? GOLD : CYAN, align: 'right', ol: INK })
-    else {
+    else if (!relay) {
       const mult = 1 + Math.min(w.combo, 100) / 50
       g.text('×' + mult.toFixed(1), W - 16, y + 22, { f: 's', c: '#c8c0e0', align: 'right', ol: INK })
       // what the chain is worth if it runs out before you are hit
       const bank = comboBank(w.combo)
       if (bank) g.text('+' + commas(bank * b.scoreMul), W - 86, y + 22, { f: 's', c: GOLD, ol: INK })
     }
-  } else if (w.banked && w.time - w.banked.t < 1.2) {
+  } else if (!relay && w.banked && w.time - w.banked.t < 1.2) {
     // the chain just ended: paid, or struck off
     const bk = w.banked
     const blink = bk.lost && Math.floor((w.time - bk.t) * 8) % 2
@@ -667,11 +678,13 @@ function drawDuel(w, sl) {
     summon: '지원군',
   }
   const action = open
-    ? '다운  ·  잡기 / 강타'
+    ? foe.opening?.spent
+      ? '다운  ·  연타'
+      : '다운  ·  잡기 / 강타'
     : move?.punish
       ? '반격 기회'
       : move?.signature
-        ? PLAYS[foe.type][2]
+        ? duelCue(foe) || PLAYS[foe.type][2]
         : foe.st === 'sig'
           ? replies[foe.sig?.id]
           : tips[move?.id]
@@ -713,14 +726,37 @@ function drawDuel(w, sl) {
   else g.image(foe.def.face + '_map', 452, 4)
   if (w.time - foe.hpLagT < 0.07) g.box(450, 2, 28, 28, CREAM)
 }
-function drawRoadMeter(w) {
+// Answer a visible attack in the space already used for street names.
+// Keep the urgent objective and the result of a successful play first.
+function opponentCue(w, hit) {
+  if (w.phase !== 'fight') return
+  for (const e of w.enemies) {
+    if (e.dead || e.st !== 'tell' || !w.onScreen(e.x, 0)) continue
+    switch (e.kind) {
+      case 'parry':
+        return '반짝일 때 반격  ' + hit
+      case 'pike':
+        if (!w.run.tally.spearReturns) return '창끝이 빛날 때  ' + hit
+        break
+      case 'kite':
+        return '옆줄 얼레 치기  ' + hit
+      case 'cleave':
+        return '칼질 유도  ·  옆줄로'
+      case 'top':
+        return '팽이 받아치기  ' + hit
+      case 'pestle':
+        return '토끼 띄우면 떡꼬치'
+    }
+  }
+}
+function drawRoadMeter(w, hit) {
   const b = w.belt,
     p = w.player
   const loot = b.receipt && w.time - b.receipt.t < (b.receipt.life ?? 2.8) ? b.receipt : null
   const coins = w.time - b.coinAt < 1.4
   const foe = w.boss
   const warning = b.warning > 0 && !foe?.mv && foe?.st !== 'stagger'
-  const mission = objective(w)
+  const mission = objective(w) || opponentCue(w, hit)
   const word = warning
     ? 'WARNING  ' + w.room.name
     : loot
@@ -758,11 +794,6 @@ function drawRoadMeter(w) {
   if (w.belt.bends) markTurns(w, x, y, n, end)
   g.rect(x + n - 3, y - 1, 4, 6, RED)
   g.rect(x + Math.round((n - 3) * f), y - 1, 3, 6, CREAM)
-  if (p.ride) {
-    g.rect(177, 24, 30, 5, '#105551')
-    g.rect(177, 24, Math.ceil((30 * (p.ride.until - w.time)) / 19), 5, '#68ffce')
-    for (let i = 0; i < p.ride.uses; i++) g.rect(178 + 5 * i, 24, 3, 4, GOLD)
-  }
 }
 function drawResult(w, o) {
   const run = w.run
@@ -935,7 +966,7 @@ function drawMod(w) {
     col = left < 0 ? '#aeb7cd' : left > 10 ? CREAM : Math.floor(w.time * 4) % 2 ? RED : CREAM
   }
   // which car the view is in: ■■□
-  const car = w.strip ? ' ' + w.room.cars.map((_, i) => (i * W <= w.cam.x + 160 ? '■' : '□')).join('') : ''
+  const car = w.strip ? ' ' + w.room.cars.map((_, i) => (i * W <= w.cam.x + VW / 2 ? '■' : '□')).join('') : ''
   g.text(m.en + car, W / 2, 34, { f: 's', c: m.color, align: 'center', ol: INK })
   const big = parClock(w) && w.time <= (w.room.par || 0)
   if (line) g.text(line, W / 2, 43, { f: big ? 'l' : 'm', c: col, align: 'center', ol: INK })

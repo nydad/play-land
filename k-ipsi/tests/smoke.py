@@ -1,6 +1,7 @@
 """Run with local Playwright & Chromium. GAME_FILE selects the single-file build to serve locally."""
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
+import json
 from pathlib import Path
 import shutil
 from threading import Thread
@@ -19,13 +20,15 @@ class SilentServer(SimpleHTTPRequestHandler):
 
 def exercises(p):
     def click(text):
-        p.get_by_role("button", name=text).first.click()
+        area = p.locator("#inside") if p.locator("#pop").is_visible() else p
+        role_button = text in {"딸", "아들", "아빠", "엄마"}
+        area.get_by_role("button", name=text, exact=role_button).first.click()
 
     def sized():
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), p.url
         assert p.evaluate("!(/NaN|undefined|아이큐|IQ|aptitude/.test(document.querySelector('main').innerText))")
 
-    p.wait_for_function("Object.values(gallery).every(v=>v.naturalWidth>0)")
+    p.wait_for_function("Object.values(gallery).every(v=>v.naturalWidth>0)", timeout=30000)
     p.evaluate("document.fonts.ready")
     assert p.evaluate("document.fonts.check('15px Gal')")
     for gender, kid in enumerate(["아들", "딸"]):
@@ -232,6 +235,88 @@ def exercises(p):
     print("가족 설정 · 과외 · 저장 · 광클 · 응원 · 사건 · 원서 · 반응형 통과")
 
 
+def spring_material(p):
+    # 사용자 파일이나 입력을 읽지 않고, 위에서 새로 만든 고정 사례만 출판한다.
+    return p.evaluate("""() => {
+        const b = read(bookmarkKey)[0]
+        if (b.turn !== 96 || b.seed !== 4 || b.actions.length) throw Error('첫 달의 책갈피 누락')
+        const blank = makeFamily(b.family,b.seed)
+        const delta = Object.fromEntries(Object.entries(b).filter(([k,v]) =>
+          JSON.stringify(blank[k]) !== JSON.stringify(v)))
+        const [other,first] = read(archiveKey).slice(0,2)
+        const take = ({years,counts,tie,headline,title,place,origin}) =>
+          ({years,counts,tie,headline,title,place,origin})
+        return {family:b.family,seed:b.seed,delta,choices:[take(first),take(other)]}
+    }""")
+
+
+def spring_javascript(data):
+    # 해마다 다시 돌려 볼 수 있게 구간별 한 행으로 적는다.
+    def line(obj):
+        return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    def rows(obj):
+        if not isinstance(obj, list) or not obj or not isinstance(obj[0], dict):
+            return line(obj)
+        return "[\n" + "".join("    " + line(entry) + ",\n" for entry in obj) + "  ]"
+    lines = [
+        "'use strict'",
+        "// 고2 3월의 책갈피와 두 졸업 기록. tests/smoke.py의 PAIRED=1, SPRING_EXPORT=spring.js로 갱신한다.",
+        "// 초3부터 실제로 진행한 고정 사례의 차이만 저장한다. 성향과 기초 능력은 같은 시작값으로 다시 생성한다.",
+        "const springStories = " + line(data['choices']),
+        "function springBookmark() {",
+        "  const initial = makeFamily(" + line(data['family']) + ", " + str(data['seed']) + ")",
+        "  return Object.assign(initial, {"
+    ]
+    for k, v in data['delta'].items():
+        lines.append("    " + line(k) + ": " + rows(v).replace("\n", "\n  ") + ",")
+    return "\n".join(lines + ["  })", "}", ""])
+
+
+def spring_campaign(p):
+    # 두 기록은 읽기 전용이고, 왼쪽의 한 칸은 본인이 갈림길부터 끝낸 기록이다.
+    def click(text):
+        area = p.locator("#inside") if p.locator("#pop").is_visible() else p
+        role_button = text in {"딸", "아들", "아빠", "엄마"}
+        area.get_by_role("button", name=text, exact=role_button).first.click()
+    p.evaluate("home()")
+    saved = p.evaluate("[read(slot),read(archiveKey),read(bookmarkKey)]")
+    click("고2부터 시작하기")
+    assert "고2 3월의 갈림길" in p.inner_text("#inside")
+    click("닫기")
+    click("한 장면 먼저")
+    click("고2 3월의 갈림길")
+    p.get_by_role("button", name="두 번의 플레이 비교", exact=True).click()
+    assert p.evaluate("document.getElementById('which-a')===null")
+    assert p.locator("#inside svg polyline").count() == 2
+    p.get_by_text("학년별 수치 보기", exact=True).click()
+    for label, a, b in (("스트레스", 32, 71), ("성실", 66, 67), ("부부", 68, 72), ("나와 신뢰", 95, 29)):
+        p.get_by_role("button", name=label, exact=True).click()
+        row = p.locator("#inside details[open] tbody tr").nth(9)
+        assert row.is_visible() and row.inner_text().split() == ["고3", str(a), str(b)]
+        assert p.evaluate("$('pop').scrollWidth <= $('pop').clientWidth + 1")
+    p.get_by_text("두 통의 안부 편지").click()
+    assert "우리 집 금요일" in p.inner_text("#inside") and "요즘은 십 분씩" in p.inner_text("#inside")
+    click("고2 3월의 갈림길로")
+    assert saved == p.evaluate("[read(slot),read(archiveKey),read(bookmarkKey)]")
+    click("내가 고2부터 해 보기")
+    click("이때부터 시작")
+    assert p.evaluate("s.turn===96 && s.credits===64 && s.seed===4 && !s.actions.length && !preview")
+    assert saved[0] == p.evaluate("read(previousKey)")
+    info = p.evaluate(PLAY, {"mode": "paired", "seed": 4, "side": 0, "resume": True})
+    assert info["id"] == 0 and info["rel"] == "home"
+    assert p.evaluate("JSON.stringify(s.end.years)===JSON.stringify(springStories[0].years)")
+    click("몇 해 뒤의 소식")
+    click("부모에게 안부")
+    click("두 갈래와 내 결말 비교")
+    assert "내 기록 1" in p.inner_text("#inside")
+    p.select_option("#which-b","1")
+    assert p.evaluate("$('which-b').value === '1'")
+    assert p.locator("#inside svg polyline").count() == 2
+    assert p.evaluate("read(archiveKey).length") == len(saved[1]) + 1
+    click("닫기")
+    print("고2 3월 갈림길 · 관람 시 원본 보존 · 재현과 내 결말 비교 통과", flush=True)
+
+
 def paired_campaigns(p):
     # 같은 시작값, 고2 3월 이후 부모 행동 규칙만 변경. 판정값이나 시험 점수를 대입하지 않는다.
     p.set_viewport_size({"width": 360, "height": 780})
@@ -243,6 +328,13 @@ def paired_campaigns(p):
     assert p.evaluate("s.turn===96 && s.seed===4 && s.actions.length===0")
     assert p.evaluate("read(previousKey).end.tie") == "home"
     b = p.evaluate(PLAY, {"mode": "paired", "seed": 4, "side": 1, "resume": True})
+    fixed = spring_material(p)
+    export = os.environ.get("SPRING_EXPORT")
+    if export:
+        Path(export).write_text(spring_javascript(fixed), encoding="utf8")
+    else:
+        assert p.evaluate("springStories") == fixed["choices"]
+        assert p.evaluate("springBookmark()") == p.evaluate("read(bookmarkKey)[0]")
     assert a["id"] == b["id"] == 0, (a, b)
     assert a["work"] == b["work"] and a["route"] == b["route"] == "수시"
     assert a["marks"][:2] == b["marks"][:2]
@@ -273,7 +365,8 @@ def paired_campaigns(p):
 def temporary_storage(browser, url):
     # 로컬 저장이 막혀도 창을 닫기 전까지는 같은 달력과 결산을 이어서 볼 수 있다.
     p = browser.new_page(viewport={"width": 320, "height": 720}, reduced_motion="reduce")
-    p.set_default_timeout(6000)
+    p.set_default_timeout(7500)
+    p.set_default_navigation_timeout(30000)
     errors = []
     p.on("pageerror", lambda error: errors.append(str(error)))
     p.add_init_script("""Storage.prototype.setItem = () => {throw new DOMException("full","QuotaExceededError")}""")
@@ -319,11 +412,14 @@ def main():
         p.on('request', lambda r: requests.append(r.url) if r.url.startswith('http') else None)
         p.on("pageerror", lambda error: errors.append(str(error)))
         p.set_default_timeout(7500)
+        p.set_default_navigation_timeout(30000)
         p.goto(url)
         try:
             temporary_storage(browser, url)
             exercises(p)
             if os.environ.get("PAIRED"):
+                if not os.environ.get("SPRING_EXPORT"):
+                    spring_campaign(p)
                 paired_campaigns(p)
             assert not errors, errors
             if single:

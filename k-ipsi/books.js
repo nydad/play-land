@@ -129,6 +129,43 @@ function sameBeginning(a, b) {
     ['girl', 'mom', 'diff'].every((k) => a.origin.family[k] === b.origin.family[k])
   )
 }
+// 실제로 두 번 플레이한 사례는 사용자 앨범과 구별한다. 관람만 할 때는 아무것도 저장하지 않는다.
+function springIntro() {
+  const bookmark = springBookmark()
+  const own = read(archiveKey, []).filter((r) => sameBeginning(r, springStories[0]))
+  modal(
+    '고2 3월의 갈림길',
+    noteBox(
+      '<b>서윤 · 아빠 · 중급</b><br>' +
+        bookmark.school +
+        ' 2학년, 새 반에 들어간 첫 달입니다. 초3부터 함께 보낸 여덟 해가 냉장고에 남아 있어요.',
+      'tip',
+    ) +
+      noteBox(
+        '“아빠, 다 같이 좀 걸을까? 우리 셋이서.”<br><br>과외 선생님은 이번 학기부터 복습을 늘려도 좋겠다고 합니다. 배우자는 오늘 아이와 대화할 생각입니다. 당신은 저녁에 뭘 하시겠어요?',
+        'post',
+      ) +
+      childStats(bookmark) +
+      '<p class="sub">고3 졸업까지 24개월. 이전 성적과 가족의 약속이 이어집니다. 원하는 진학과 진로를 직접 고르세요. 재수와 비진학도 열려 있습니다.</p>' +
+      btn('내가 고2부터 해 보기', () => returnTo(bookmark), 'gold primary wide') +
+      '<hr><b>결말을 먼저 봐도 괜찮다면</b><p class="sub">같은 날부터 다른 대화 습관으로 끝까지 진행한 게임 기록입니다. 두 편지를 읽고 신뢰·성실·스트레스의 변화를 비교해 보세요.</p>' +
+      btn('두 번의 플레이 비교', () => springCompare(), 'mint wide') +
+      (own.length
+        ? btn('내 졸업 기록과 비교 · ' + own.length + '권', () => springCompare(own[0]), 'wide')
+        : '') +
+      btn('장면 목록으로', samples, 'text wide'),
+  )
+}
+function springCompare(selected) {
+  const own = read(archiveKey, []).filter((r) => sameBeginning(r, springStories[0]))
+  const entries = [
+    { ...springStories[0], guide: '말 끊지 않기' },
+    { ...springStories[1], guide: '다른 집 소식' },
+    ...own.map((r, i) => ({ ...r, guide: '내 기록 ' + (own.length - i) })),
+  ]
+  const index = selected ? entries.findIndex((r) => r.runId === selected.runId) : -1
+  compareLetters(entries, index >= 2 ? index : 0, index >= 2 ? 0 : 1)
+}
 function albumView() {
   const entries = read(archiveKey, [])
   const open = (r, i) =>
@@ -136,6 +173,9 @@ function albumView() {
       '우리 집의 후일담',
       noteBox(lineage(r), 'tip') +
         archiveStory(r) +
+        (sameBeginning(r, springStories[0])
+          ? btn('고2 갈림길 기록과 비교', () => springCompare(r), 'mint wide')
+          : '') +
         (entries.length > 1
           ? btn('두 기록 나란히 보기', () => compareLetters(entries, i), 'mint wide')
           : '') +
@@ -179,6 +219,7 @@ function compareLetters(entries, left = 0, right = -1, key = 'trust') {
   const b = entries[right]
   if (!a || !b || left === right) return
   const same = sameBeginning(a, b)
+  const isSpring = !!a.guide
   const names = {
     trust: '나와 신뢰',
     other: '배우자와 신뢰',
@@ -193,15 +234,31 @@ function compareLetters(entries, left = 0, right = -1, key = 'trust') {
       id,
       tag,
       entries.flatMap((r, i) =>
-        i === omit ? [] : [[i, '제' + (entries.length - i) + '권 · ' + (r.origin?.name || r.title)]],
+        i === omit
+          ? []
+          : [[i, r.guide || '제' + (entries.length - i) + '권 · ' + (r.origin?.name || r.title)]],
       ),
       selected,
     )
+  const refreshChart = (next) => {
+    // 작은 화면에서 지표만 바꿔도 열어 본 표와 읽던 위치는 유지한다.
+    const offset = $('pop').scrollTop
+    const expanded = Array.from($('inside').querySelectorAll('details'), (el) => el.open)
+    compareLetters(entries, left, right, next)
+    $('inside')
+      .querySelectorAll('details')
+      .forEach((el, i) => {
+        el.open = expanded[i]
+      })
+    $('pop').scrollTop = offset
+    $('inside').querySelector('button.on')?.focus({ preventScroll: true })
+  }
   const changes = Object.entries(names)
-    .map(([k, n]) => btn(n, () => compareLetters(entries, left, right, k), key === k ? 'on' : ''))
+    .map(([k, n]) => btn(n, () => refreshChart(k), key === k ? 'on' : ''))
     .join('')
   const overview = (r) =>
     '<div class="comparison">' +
+    (r.guide ? '<strong>' + (r === a ? 'A' : 'B') + ' · ' + r.guide + '</strong>' : '') +
     albumImage(r.place) +
     '<b>' +
     r.title +
@@ -230,8 +287,8 @@ function compareLetters(entries, left = 0, right = -1, key = 'trust') {
     b: b.years?.find((y) => y.label === label)?.[key],
   }))
   const lines = [
-    ['a', 'A · 제' + (entries.length - left) + '권', '#126758', ''],
-    ['b', 'B · 제' + (entries.length - right) + '권', '#904171', '5 3'],
+    ['a', 'A · ' + (a.guide || '제' + (entries.length - left) + '권'), '#126758', ''],
+    ['b', 'B · ' + (b.guide || '제' + (entries.length - right) + '권'), '#904171', '5 3'],
   ]
   const actions = [
     ['들어준 바람', 'pledges'],
@@ -260,14 +317,18 @@ function compareLetters(entries, left = 0, right = -1, key = 'trust') {
     : ''
   modal(
     '두 기록 나란히 보기',
-    '<div class="two">' +
-      selectBook('which-a', '기록 A', left, right) +
-      selectBook('which-b', '기록 B', right, left) +
-      '</div>' +
+    (entries.length > 2
+      ? '<div class="two">' +
+        selectBook('which-a', '기록 A', left, right) +
+        selectBook('which-b', '기록 B', right, left) +
+        '</div>'
+      : '') +
       noteBox(
-        same
-          ? '같은 아이, 같은 출발이에요. 어느 해부터 두 집의 기억이 달라졌나요?'
-          : '서로 다른 가족의 기록입니다. 이름이 같아도 출발점과 성향이 다를 수 있어요.',
+        isSpring
+          ? '두 완주 사례는 고2 3월부터 대화 습관이 달라졌어요. 같은 원칙으로 공부해도 그날의 몸과 마음에 따라 시간표가 바뀝니다.'
+          : same
+            ? '같은 아이, 같은 출발이에요. 어느 해부터 두 집의 기억이 달라졌나요?'
+            : '서로 다른 가족의 기록입니다. 이름이 같아도 출발점과 성향이 다를 수 있어요.',
         'tip',
       ) +
       '<div class="two">' +
@@ -275,10 +336,25 @@ function compareLetters(entries, left = 0, right = -1, key = 'trust') {
       overview(b) +
       '</div>' +
       chart +
+      (isSpring
+        ? '<details><summary>두 통의 안부 편지</summary>' +
+          [a, b]
+            .map((r, i) =>
+              noteBox(
+                '<b>' + (i ? 'B' : 'A') + ' · ' + endings[r.tie][0] + '</b><br>' + endings[r.tie][1],
+                'post',
+              ),
+            )
+            .join('') +
+          '</details>'
+        : '') +
       (together.length ? table('함께 보낸 날들', together) : '') +
       '<p class="sub">그래프는 학년별 월말 평균이에요. 재수는 그해를 보낸 쪽만 표시해요. 진학 학교와 가족의 안부는 별도로 결정됩니다.</p>' +
-      btn('앨범으로', albumView, 'wide'),
+      (isSpring
+        ? btn('고2 3월의 갈림길로', springIntro, 'mint wide')
+        : btn('앨범으로', albumView, 'wide')),
   )
+  if (entries.length <= 2) return
   $('which-a').onchange = (ev) => compareLetters(entries, +ev.target.value, right, key)
   $('which-b').onchange = (ev) => compareLetters(entries, left, +ev.target.value, key)
 }

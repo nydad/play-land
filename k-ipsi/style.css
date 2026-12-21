@@ -217,6 +217,9 @@ summary,
 #under > :last-child {
   margin: 0;
 }
+#under > button.wide:last-child {
+  margin-top: 12px;
+}
 #caption:after {
   content: '';
   position: absolute;

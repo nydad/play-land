@@ -348,6 +348,14 @@ function home() {
     '<div class="paperMini small">냉장고에 종이가 두 장 붙었다. 합창단 첫 공연과 회사 대체 근무표. 같은 날, 같은 시간이다.</div>',
     { view: 'start', date: '초3 · 새 학기' },
   )
+  $('under').insertAdjacentHTML(
+    'beforeend',
+    btn(
+      '고2부터 시작하기　·　서윤과 아빠<small>졸업까지 24개월　/　두 번의 플레이 비교</small>',
+      springIntro,
+      'wide',
+    ),
+  )
   const choice = (key, arr) =>
     row(
       arr
@@ -365,7 +373,7 @@ function home() {
     )
   const d = presets[setup.diff]
   write(
-    header('새 가족 수첩　/　3월', '우리 집의 열 번의 봄') +
+    header('새 가족 수첩　/　3월', '우리 집에 온 열 번의 봄') +
       (old?.version === 2
         ? btn(
             '이어하기　·　' + old.name + ' ' + stamp(old) + (old.end ? ' 후일담' : ''),
@@ -458,6 +466,7 @@ function samples() {
     '<p class="small">선택한 가족으로 한 장면을 체험합니다. 첫사랑과 병원 이야기 등은 다음 장면도 미리 볼 수 있어요.</p><div class="two">' +
       samplesList.map(([name, turn, k]) => btn(name, () => sample(k, turn), '')).join('') +
       '</div><hr>' +
+      btn('고2 3월의 갈림길 · 직접 이어 하기', springIntro, 'gold wide') +
       btn('결말 비교 · 같은 의예과, 다른 편지', examples, 'mint wide'),
   )
 }

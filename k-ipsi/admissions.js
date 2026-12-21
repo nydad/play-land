@@ -1198,6 +1198,9 @@ function endingView(part = 0) {
           btn('추억 펼치기', () => modal('세 통의 편지', archiveStory(r)), 'mint') +
             btn('처음으로', home, 'gold primary'),
         ) +
+        (!preview && sameBeginning(r, springStories[0])
+          ? btn('두 갈래와 내 결말 비교', () => springCompare(r), 'mint wide')
+          : '') +
         (s.sample === 'letters'
           ? btn('다른 결말과 비교하기', examples, 'gold wide')
           : !preview && read(archiveKey, []).length > 1

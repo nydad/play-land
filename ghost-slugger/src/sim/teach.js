@@ -3,7 +3,7 @@
 // Every rule that decides it lives in the tables below.
 
 import { incomingGong } from './folk.js'
-import { stripBusy as hudBusy, stripShows, shownReceipt } from '../view/hudplan.js'
+import { stripBusy as hudBusy, stripShows, shownReceipt, isDuel } from '../view/hudplan.js'
 
 // One row per night of a fresh profile (row 0 is its first run). A key left out is the full
 // game. A run without a row gets everything: DAILY, GATE, a profile past these nights, an old
@@ -285,7 +285,12 @@ export function teachTip(w, k, o = {}) {
     p = w.player,
     sweet = o.sweet || (() => false)
   if (p.st === 'clinch' && p.t < 0.34)
-    return { id: 'clinch', text: k.b + '  점프 탈출!', tone: 'cyan', fill: 1 - p.t / 0.34 }
+    return {
+      id: 'clinch',
+      text: k.b === 'JUMP' ? 'JUMP!' : k.b + '  JUMP!',
+      tone: 'cyan',
+      fill: 1 - p.t / 0.34,
+    }
   if (o.held || !['fight', 'go'].includes(w.phase) || p.dying || run.demo) return null
   const l = lesson(run)
   const rookie = run.rookie && !run.gate
@@ -295,8 +300,16 @@ export function teachTip(w, k, o = {}) {
     l.busyAt = l.clock
     return null
   }
-  // a threat on screen goes first (a rookie's)
-  if (rookie && !l.jump && w.boss && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t))
+  // a threat on screen goes first (a rookie's); on the street the boss slot names the stomp with
+  // the key and JUMP instead ('발구르기  ·  X JUMP', view/hudplan.js duelLine), so the two never
+  // say it at once
+  if (
+    rookie &&
+    !l.jump &&
+    w.boss &&
+    !isDuel(w) &&
+    w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t)
+  )
     return { id: 'jump', text: k.b === 'JUMP' ? 'JUMP!' : k.b + '  JUMP!', tone: 'cyan' }
   const on = l.on
   if (on) {

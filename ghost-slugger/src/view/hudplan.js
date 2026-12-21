@@ -2,6 +2,7 @@
 // lines in the top bar's middle and the short pops in the kit slot. view/hud.js draws from it,
 // and the tests read it in node. View only: nothing here writes to the run or the world.
 import { PLAYS } from '../sim/showdowns.js'
+import { duelCue } from '../sim/duel.js'
 import { ACTS } from '../data/passages.js'
 import { CHARMS, DUOS } from '../data/charms.js'
 import { RELICS } from '../data/relics.js'
@@ -70,13 +71,14 @@ export const isDuel = (w, sl = slotOf(w)) => !!(w.belt && sl?.big)
 // the boss WARNING, an enemy's wind-up (danger beats everything the ball says), the ball's own
 // call, a footwork hint, then the landing's objective or a hint the street put up. Loot, coins
 // and the like never take it: they pop in the kit slot instead.
+// A short noun and the button's verb, in the words of HOW TO PLAY.
 const DANGER = {
-  parry: (hit) => '반짝일 때 반격  ' + hit,
-  pike: (hit, w) => (w.run.tally.spearReturns ? null : '창끝이 빛날 때  ' + hit),
-  kite: (hit) => '옆줄 얼레 치기  ' + hit,
-  cleave: () => '칼질 유도  ·  옆줄로',
-  top: (hit) => '팽이 받아치기  ' + hit,
-  pestle: () => '토끼 띄우면 떡꼬치',
+  parry: (hit) => 'COUNTER  ·  STAND STILL, ' + hit + ' ON ★',
+  pike: (hit, w) => (w.run.tally.spearReturns ? null : '창  ·  STAND STILL, ' + hit + ' ON ★'),
+  kite: (hit) => '얼레  ·  MOVE ↑↓  ' + hit,
+  cleave: () => '칼질  ·  MOVE ↑↓',
+  top: (hit) => '팽이  ·  RETURN  ' + hit,
+  pestle: () => '토끼  ·  LAUNCH',
 }
 // foes on screen winding up a move that has an answer
 const tells = (w) =>
@@ -92,12 +94,17 @@ export const tellUp = (w) => tells(w).length > 0
 // once the run has turned a spear back (the sim's own tally). View only: the count sits beside
 // the run, is read once a frame, and starts over on a reload.
 export const DANGER_LEARN = 2
-const LEARNT = new WeakMap() // run -> { n: answers by kind, live: enemy -> { w, hp, hurt, near, foe } }
+// run -> { n: answers by kind, live: enemy -> { w, hp, hurt, near, foe }, moves: the boss slot's }
+const LEARNT = new WeakMap()
 const REACH_X = 120,
   REACH_Y = 24
+function stateOf(run) {
+  let s = LEARNT.get(run)
+  if (!s) LEARNT.set(run, (s = { n: {}, live: new Map(), at: -1 }))
+  return s
+}
 function learn(w) {
-  let s = LEARNT.get(w.run)
-  if (!s) LEARNT.set(w.run, (s = { n: {}, live: new Map(), at: -1 }))
+  const s = stateOf(w.run)
   // once a frame, however many callers ask
   if (s.at === w.time && s.w === w) return s
   s.at = w.time
@@ -128,6 +135,138 @@ export function dangerCue(w, hit) {
     const line = DANGER[e.kind](hit, w)
     if (line) return line
   }
+}
+
+// ---------- the boss slot's call: the words beside a boss or a bounty's name ----------
+// A move is named, with its answer, until the batter has answered DANGER_LEARN of it in the run,
+// as on the street. Answered is the sim's own test for a move that missed (sim/boss.js gives a
+// boss a breath after a move only when w.stats.hurt rose past m.hurt0): the move ran out or was
+// broken with no hit on her, and nothing hit her in the GRACE seconds after either, so a shock wave
+// or a shot still out there counts against it. A move she keeps eating keeps its name, and one
+// that lands after it was learned is named again from the next time. After that the slot is the
+// name alone. Two timing calls stay on every time, fixed, in the words of HOW TO: WARNING, and GRAB /
+// CHARGE while he is down with the heavy cash-in unspent (a throw takes all of it). The recovery
+// after a move has no words: it comes after every move, too short to read and act on, and the
+// pose is the call, as on the cabinets.
+const GRACE = 1
+const AWAY = 'away',
+  PAST = 'past'
+// [the move's name, the button's verb]; AWAY and PAST are MOVE with the arrow worked out each frame
+const MOVES = {
+  punch: ['주먹', AWAY],
+  stomp: ['발구르기', 'JUMP'],
+  charge: ['돌진', 'MOVE ↑↓'],
+  club: ['몽둥이 3연타'],
+  tackle: ['몸통 박치기'],
+  leap: ['내려찍기'],
+  fire: ['불꽃 투구'],
+  rope: ['포박', 'MOVE ↑↓'],
+  volley: ['귀불', 'RETURN'],
+  blink: ['순간 이동'],
+  slash: ['그림자 베기'],
+  fan: ['꽃잎', 'RETURN'],
+  curtain: ['장막', 'MOVE ↑↓'],
+  pillars: ['불기둥'],
+  slap: ['부채치기'],
+  swipe: ['강철 손톱'],
+  roll: ['구르기'],
+  pound: ['철퇴', 'JUMP'],
+  eat: ['먹이', 'ATTACK'],
+  scrap: ['고철 낙하'],
+  claw: ['연속 할퀴기'],
+  rush: ['맹호 돌진'],
+  pounce: ['덮치기'],
+  roar: ['포효', 'JUMP'],
+}
+// a bounty's signature, by its id
+const SIGS = {
+  rush: ['돌진', 'MOVE ↑↓'],
+  fan: ['탄막', 'RETURN'],
+  spin: ['회전', AWAY],
+  dash: ['연속 돌진', 'DODGE'],
+  flurry: ['연타', AWAY],
+  quake: ['충격파', 'JUMP'],
+  howl: ['울음', '무리 가속'],
+  lash: ['사슬 2연타', 'JUMP'],
+  leap: ['도약 3회', 'MOVE ↑↓'],
+  wall: ['방패', PAST],
+}
+// the move a foe is in, and its key in the run's count: a boss's own moves by boss, as two bosses
+// share a move id (the fire, the blink) but not its shape
+function duelMove(foe) {
+  if (foe.mv) return [foe.mv, foe.mv.signature ? 'sig:' + foe.mv.id : 'mv:' + foe.type + ':' + foe.mv.id]
+  if (foe.st === 'sig' && foe.sig) return [foe.sig, 'bounty:' + foe.sig.id]
+  return []
+}
+function learnDuel(w, foe) {
+  const s = stateOf(w.run)
+  if (s.duelAt === w.time && s.duelW === w) return s
+  s.duelAt = w.time
+  s.duelW = w
+  s.moves ||= new Map() // move -> { w, foe, key, hurt, end }
+  const hurt = w.stats.hurt
+  for (const [m, v] of s.moves) {
+    if (v.w !== w || v.foe.dead) {
+      s.moves.delete(m)
+      continue
+    }
+    // a hit marks the move and keeps it here until it ends, so it is never taken up again clean
+    if (hurt > v.hurt) v.hit = true
+    if (v.foe.mv === m || v.foe.sig === m) continue
+    v.end ??= w.time
+    if (!v.hit && w.time - v.end < GRACE) continue
+    // a clean one counts; one that landed puts a learned move's name back for the next
+    const n = s.n[v.key] || 0
+    s.n[v.key] = v.hit ? Math.min(n, DANGER_LEARN - 1) : n + 1
+    s.moves.delete(m)
+  }
+  const [m, key] = duelMove(foe)
+  if (m && !s.moves.has(m) && !foe.dead) s.moves.set(m, { w, foe, key, hurt: m.hurt0 ?? hurt, end: null })
+  return s
+}
+// how many times the batter has answered a boss or bounty move this run ('mv:jangseung:punch',
+// 'sig:ram', 'bounty:spin')
+export function duelAnswers(w, key) {
+  return stateOf(w.run).n[key] || 0
+}
+const side = (dx) => (dx < 0 ? '←' : '→')
+// The call for a move still being taught: { title, text, arrow }. The arrow is a mark beside the
+// verb that follows the side, so one call reads for both ways. JUMP carries its key (keys.jump,
+// the HUD's button name): the rookie's JUMP! plate steps aside for the slot (sim/teach.js). bare:
+// the call without it, for a slot too narrow (a pad's (A) under the longest name).
+function moveCall(w, foe, m, key, keys) {
+  const p = w.player
+  if (key.startsWith('sig:')) return { title: PLAYS[foe.type]?.[1], text: '', ...duelCue(foe, w) }
+  const row = (key.startsWith('mv:') ? MOVES : SIGS)[m.id]
+  if (!row) return null
+  const [name, verb] = row
+  if (!verb) return { text: name }
+  if (verb === AWAY || verb === PAST)
+    return { text: name + '  ·  MOVE', arrow: side((p.x - foe.x) * (verb === AWAY ? 1 : -1) || foe.dir) }
+  const bare = name + '  ·  ' + verb
+  if (verb === 'JUMP' && keys.jump && keys.jump !== 'JUMP')
+    return { text: name + '  ·  ' + keys.jump + ' ' + verb, bare }
+  return { text: bare }
+}
+// What the slot says this frame: { title, cue, arrow, tone }. tone: warning (red), open (down with
+// the cash-in there), move (a move being taught), name (the foe's own name, nothing to do). keys: the HUD's
+// button names ({ jump }).
+export function duelLine(w, sl = slotOf(w), keys = {}) {
+  const foe = sl.e
+  const name = foe.bounty?.kr || foe.def.name
+  if (foe.dead) return { title: 'K.O.', cue: '', tone: 'name' }
+  const s = learnDuel(w, foe)
+  const plain = { title: name, cue: sl.name, tone: 'name' }
+  // down with the heavy cash-in still there (HOW TO: DOWN, 잡기 · CHARGE)
+  if (foe.st === 'stagger')
+    return foe.opening?.spent ? plain : { title: name, cue: 'GRAB / CHARGE', tone: 'open' }
+  const [m, key] = duelMove(foe)
+  if (!foe.mv && w.belt.warning > 0) return { title: name, cue: 'WARNING', tone: 'warning' }
+  if (!m || m.punish || (s.n[key] || 0) >= DANGER_LEARN) return plain
+  const call = moveCall(w, foe, m, key, keys)
+  if (!call) return plain
+  const line = { title: call.title || name, cue: call.text, arrow: call.arrow || null, tone: 'move' }
+  return call.bare ? { ...line, bare: call.bare } : line
 }
 // the ball just came off the bat clean: the JUST HIT pop over the batter is the news
 export const ballResult = (w) => !!(w.belt?.orb?.phase === 'gold' && w.belt.orb.precise)
@@ -257,7 +396,7 @@ function newest(k, run, now, was) {
   return run.charms.find((c) => !old.has(c.id + ':' + (c.lv || 1) + ':' + (c.r || 0)))?.id || null
 }
 // Loot is told by what the receipt says, not by when: a charm, treasure or duo by name (with its
-// LV), or the ball's colour with its level at the end (the fork's '금관 사냥  IRON LV2'). A gift
+// LV), or the ball's colour with its level at the end (the fork's 'CROWN HUNT  IRON LV2'). A gift
 // picked up mid-bypass is put up late (sim/street-loot.js nextReceipt), so timing cannot tell.
 const LOOT = new Set([...CHARMS, ...RELICS, ...DUOS].map((c) => c.name))
 const BALLS = SEAM_IDS.map((id) => SEAMS[id].name)

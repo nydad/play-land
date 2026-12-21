@@ -16,14 +16,13 @@ import {
   showMod,
   parClock,
   KIT_LIFE,
+  duelLine,
 } from './hudplan.js'
 // In-fight HUD: arcade top bar (player block), the enemy slot under it, combo counter, banners.
 import { lagOf } from './health.js'
 import * as g from '../core/gfx.js'
 import { W, VW, pad, clamp, commas } from '../core/util.js'
 import { openingTime } from '../sim/knockdown.js'
-import { duelCue, gateSignal } from '../sim/duel.js'
-import { PLAYS } from '../sim/showdowns.js'
 import { CHARACTERS } from '../data/characters.js'
 import { charmById, duoById, SCHOOLS, SLOTS } from '../data/charms.js'
 import { relicById } from '../data/relics.js'
@@ -452,7 +451,7 @@ export function drawHud(w, run, o = {}) {
       if (dy > 0 && dy < 5) g.rect(x + 1 + a, 23 + dy, 5 - 2 * a, 1, '#8a573b')
     }
   }
-  if (show.has('boss')) drawDuel(w, sl)
+  if (show.has('boss')) drawDuel(w, sl, { jump: o.jump })
   if (show.has('ball')) {
     g.ctx.save()
     g.ctx.translate(BALL_X, BALL_Y)
@@ -673,89 +672,31 @@ function drawKit(w, run, kit, y) {
   }
   g.alpha(1)
 }
-// The same sightline for lieutenants and the six district bosses.
-// Only the cue changes with the current wind-up.
-const replies = {
-  rush: '돌진  ·  옆으로',
-  fan: '탄막  ·  받아치기',
-  spin: '회전  ·  거리 두기',
-  dash: '연속 돌진  ·  회피',
-  flurry: '연타  ·  뒤로',
-  quake: '충격파  ·  점프',
-  howl: '울음  ·  무리 가속',
-  lash: '사슬 2연타  ·  점프',
-  leap: '도약 3회  ·  원 밖으로',
-  wall: '방패  ·  등 뒤로',
-}
-function drawDuel(w, sl) {
+// The same sightline for lieutenants and the six district bosses. The words beside the name
+// come from view/hudplan.js duelLine: a move is named until it has been answered, then the name
+// stands alone.
+const DUEL_C = { open: CYAN, move: GOLD, name: '#c8c0e0' }
+function drawDuel(w, sl, keys) {
   const foe = sl.e
-  const warning = w.belt.warning > 0 && !foe.mv && foe.st !== 'stagger'
-  const move = foe.mv
-  const open = foe.st === 'stagger'
-  const gate = gateSignal(w, foe)
-  const tips = {
-    punch: '주먹  ·  뒤로',
-    stomp: '발구르기  ·  점프',
-    charge: '돌진  ·  회피',
-    club: '몽둥이 3연타',
-    tackle: '몸통 박치기',
-    leap: '내려찍기',
-    fire: '불꽃 투구',
-    rope: '포박  ·  옆으로',
-    volley: '귀불  ·  받아치기',
-    blink: '순간 이동',
-    slash: '그림자 베기',
-    fan: '꽃잎  ·  받아치기',
-    curtain: '장막  ·  빈 줄로',
-    pillars: '불기둥',
-    slap: '부채치기',
-    swipe: '강철 손톱',
-    roll: '구르기',
-    pound: '철퇴  ·  점프',
-    eat: '먹이 깨기',
-    scrap: '낙하 주의',
-    claw: '연속 할퀴기',
-    rush: '맹호 돌진',
-    pounce: '덮치기',
-    roar: '포효  ·  점프',
-    summon: '지원군',
-  }
-  const action = open
-    ? foe.opening?.spent
-      ? '다운  ·  연타'
-      : '다운  ·  잡기 / 강타'
-    : move?.punish
-      ? '반격 기회'
-      : move?.signature
-        ? gate?.text || duelCue(foe) || PLAYS[foe.type][2]
-        : foe.st === 'sig'
-          ? replies[foe.sig?.id]
-          : tips[move?.id]
-
+  const call = duelLine(w, sl, keys)
+  const warning = call.tone === 'warning'
   const left = 272
   const at = 446
   const hp = Math.max(0, foe.hp)
   const lag = lagOf(foe, hp, foe.max, w.time, sl.rate)
-  const title = move?.signature && !move.punish ? PLAYS[foe.type][1] : foe.bounty?.kr || foe.def.name
-  const name = foe.dead ? 'K.O.' : title
-  const cue = warning ? 'WARNING' : action || (foe.dead ? '' : sl.name)
+  const name = call.title
   const seconds = foe.st === 'stagger'
   const value = Math.ceil((100 * hp) / foe.max) + '%'
   const start = left + g.measure(name, 'm') + 7
   const available = at - start - g.measure(value, 's') - 4
+  // a call with a key that does not fit drops the key before it drops a size
+  let cue = call.arrow ? call.cue + ' ' + call.arrow : call.cue
+  if (call.bare && g.measure(cue, 'm') > available) cue = call.bare
   const f = g.measure(cue, 'm') <= available ? 'm' : 's'
   g.text(name, left, 0, { f: 'm', c: '#ff8870' })
   g.text(cue, start, f === 'm' ? 0 : 1, {
     f,
-    c: warning
-      ? Math.floor(w.time * 8) % 2
-        ? RED
-        : CREAM
-      : open || move?.punish || (gate && !gate.dir)
-        ? CYAN
-        : action
-          ? GOLD
-          : '#c8c0e0',
+    c: warning ? (Math.floor(w.time * 8) % 2 ? RED : CREAM) : DUEL_C[call.tone],
   })
   g.text(value, at, 0, { f: 's', c: CREAM, align: 'right' })
   meter(left, 12, HP_W, 8, hp, lag, foe.max, CRIMSON, {

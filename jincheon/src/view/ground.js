@@ -1,0 +1,31 @@
+// The pass at night, brushed once per run: dark paper, a trodden way, ink rocks and pines, and the fortress wall at the foot.
+import { W, GATE, CELL, GW, GH } from '../sim/data.js';
+export const BOX = [-4, -4, 18, 24], PX = 84;
+export function paintGround(sim) {
+  const c = document.createElement('canvas'); c.width = BOX[2] * PX; c.height = BOX[3] * PX; const g = c.getContext('2d'); let sd = sim.state.seed * 911 + 3; const rnd = () => (sd = (sd * 16807 + 11) % 2147483647) / 2147483647;
+  const base = g.createLinearGradient(0, 0, 0, c.height); base.addColorStop(0, '#4b535c'); base.addColorStop(0.45, '#545a5d'); base.addColorStop(1, '#5c5a55'); g.fillStyle = base; g.fillRect(0, 0, c.width, c.height);
+  g.scale(PX, PX); g.translate(-BOX[0], -BOX[1]); g.lineCap = g.lineJoin = 'round'; const s = sim.state;
+  // washes and paper fibre
+  for (let i = 0; i < 90; i++) { const x = BOX[0] + rnd() * BOX[2], y = BOX[1] + rnd() * BOX[3], r = 0.8 + rnd() * 2.6, q = g.createRadialGradient(x, y, 0, x, y, r); const d = rnd() < 0.55; q.addColorStop(0, d ? '#15181c38' : '#8b8d8322'); q.addColorStop(1, '#0000'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 1500; i++) { g.strokeStyle = rnd() < 0.5 ? '#ffffff0d' : '#00000018'; g.lineWidth = 0.006 + rnd() * 0.014; const x = BOX[0] + rnd() * BOX[2], y = BOX[1] + rnd() * BOX[3], a = rnd() * 3.1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 0.3, y + Math.sin(a) * 0.3); g.stroke(); }
+  // the way: many feet, walked along the rules' own field
+  const flow = sim.flow, at = (cx, cy) => cy * GW + cx;
+  for (let k = 0; k < 130; k++) { let x = 0.3 + rnd() * 9.4, y = -2.5; g.beginPath(); g.moveTo(x, y); const wob = rnd() * 6; for (let i = 0; i < 220 && y < GATE; i++) { let dx = 0, dy = 1; const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); if (cy >= 1 && cx >= 1 && cx < GW - 1 && cy < GH - 1) { let best = 1e9; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const v = flow[at(cx + a, cy + b)]; if (v < best) { best = v; dx = a; dy = b; } } } x += dx * 0.09 + Math.sin(i * 0.12 + wob) * 0.02; y += dy * 0.09; x = Math.max(0.1, Math.min(9.9, x)); g.lineTo(x, y); } g.strokeStyle = k % 3 ? '#c9c1a814' : '#00000016'; g.lineWidth = 0.14 + rnd() * 0.36; g.stroke(); }
+  for (let i = 0; i < 260; i++) { const x = rnd() * 10, y = -2 + rnd() * 18.6; g.fillStyle = rnd() < 0.5 ? '#2a2c2e88' : '#a5a29655'; g.beginPath(); g.ellipse(x, y, 0.02 + rnd() * 0.05, 0.015 + rnd() * 0.03, 0, 0, 7); g.fill(); }
+  const pine = (x, y, k) => { g.strokeStyle = '#15120f'; g.lineWidth = 0.09 * k; const lean = (rnd() - 0.5) * 0.7 * k; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + lean, y - 0.5 * k, x + lean * 0.5, y - 1.15 * k); g.stroke(); for (let i = 0; i < 5; i++) { const px = x + lean * 0.6 + (rnd() - 0.5) * 0.9 * k, py = y - (0.62 + i * 0.17) * k, r = (0.42 - i * 0.045) * k; for (let q = 0; q < 34; q++) { const a = Math.PI + rnd() * Math.PI, l = r * (0.6 + rnd() * 0.5); g.strokeStyle = rnd() < 0.3 ? '#3c4a45' : '#12191a'; g.lineWidth = 0.018 * k; g.beginPath(); g.moveTo(px + (rnd() - 0.5) * r, py); g.lineTo(px + Math.cos(a) * l * 1.25, py + Math.sin(a) * l * 0.55); g.stroke(); } } };
+  const rock = (x, y, r, tree) => {
+    for (let i = 0; i < 6; i++) { g.fillStyle = '#0000001c'; g.beginPath(); g.ellipse(x + 0.08, y + r * 0.34, r * (0.96 + i * 0.045), r * (0.66 + i * 0.04), 0, 0, 7); g.fill(); } const n = 26, pts = []; for (let i = 0; i < n; i++) { const a = i / n * 6.283, k = r * (0.93 + 0.1 * Math.sin(a * 3 + x) + (rnd() - 0.5) * 0.12); pts.push([x + Math.cos(a) * k, y + Math.sin(a) * k * 0.94 - r * 0.1]); }
+    const shape = () => { g.beginPath(); pts.forEach((p, i) => { const q = pts[(i + 1) % n]; g[i ? 'quadraticCurveTo' : 'moveTo'](...(i ? [p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2] : p)); }); g.closePath(); };
+    shape(); const q = g.createLinearGradient(x - r * 0.4, y - r, x + r * 0.4, y + r); q.addColorStop(0, '#6d7274'); q.addColorStop(0.42, '#383d41'); q.addColorStop(1, '#101316'); g.fillStyle = q; g.fill(); g.save(); shape(); g.clip();
+    for (let i = 0; i < 95 * r; i++) { const a = rnd() * 6.283, k = Math.sqrt(rnd()) * r, px = x + Math.cos(a) * k, py = y + Math.sin(a) * k; g.strokeStyle = py < y - r * 0.2 ? (rnd() < 0.6 ? '#a7aaa533' : '#0b0d0f66') : '#07090b77'; g.lineWidth = 0.015 + rnd() * 0.07; g.beginPath(); g.moveTo(px, py); g.quadraticCurveTo(px + 0.08 + rnd() * 0.1, py + 0.18, px + (rnd() - 0.3) * 0.25, py + 0.25 + rnd() * 0.5); g.stroke(); } g.restore();
+    shape(); g.strokeStyle = '#08090b'; g.lineWidth = 0.055; g.stroke(); if (tree) for (let i = 0; i < Math.max(1, r * 1.5); i++) pine(x + (rnd() - 0.5) * r * 1.1, y - r * 0.25 + (rnd() - 0.5) * r * 0.5, 0.7 + rnd() * 0.45);
+  };
+  for (const side of [-1, 1]) for (let y = -3; y < 17; y += 1.15) rock(side < 0 ? -1.55 - rnd() * 0.5 : W + 1.55 + rnd() * 0.5, y + rnd() * 0.5, 1.2 + rnd() * 0.45, rnd() < 0.75);
+  for (const [x, y, r] of [...s.rocks].sort((a, b) => a[1] - b[1])) rock(x, y, r * 1.03, r > 1);
+  // fortress wall, gate house
+  const wy = GATE + 0.25; g.fillStyle = '#0a0b0de0'; g.fillRect(BOX[0], wy - 0.25, BOX[2], 0.5); g.fillStyle = '#4b4a46'; g.fillRect(BOX[0], wy, BOX[2], 4);
+  for (let r = 0; r < 9; r++) for (let x = BOX[0] - (r % 2) * 0.35; x < BOX[0] + BOX[2]; x += 0.72) { g.fillStyle = ['#5b5a54', '#504f4a', '#646259', '#474743'][(rnd() * 4) | 0]; g.beginPath(); g.roundRect(x + 0.02, wy + 0.32 + r * 0.42, 0.67, 0.38, 0.06); g.fill(); }
+  for (let x = BOX[0]; x < BOX[0] + BOX[2]; x += 0.92) { g.fillStyle = '#77756b'; g.fillRect(x + 0.06, wy - 0.12, 0.72, 0.44); g.fillStyle = '#9b988a'; g.fillRect(x + 0.03, wy - 0.2, 0.78, 0.13); g.fillStyle = '#121315'; g.fillRect(x + 0.35, wy + 0.02, 0.13, 0.2); }
+  g.fillStyle = '#1a140f'; g.fillRect(3.55, wy - 0.42, 2.9, 1.9); for (const m of [0, 1]) { g.fillStyle = '#51371f'; g.fillRect(3.68 + m * 1.34, wy - 0.3, 1.3, 1.7); g.strokeStyle = '#2a1b0e'; g.lineWidth = 0.035; for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(3.68 + m * 1.34 + i * 0.325, wy - 0.3); g.lineTo(3.68 + m * 1.34 + i * 0.325, wy + 1.4); g.stroke(); } g.fillStyle = '#a88a55'; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { g.beginPath(); g.arc(3.84 + m * 1.34 + i * 0.325, wy - 0.12 + j * 0.42, 0.045, 0, 7); g.fill(); } }
+  return c;
+}

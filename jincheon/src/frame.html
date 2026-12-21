@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>진천뢰</title>
+<meta name="claude:search" content="진천뢰: 조선의 밤, 산길로 내려오는 역귀 떼를 막는 한 화면 디펜스 게임. 손가락으로 목책을 그어 떼를 모으고, 빽빽해졌을 때 진천뢰를 던져 한 방에 터뜨린다. 한 판 5분 남짓. 흑백 수묵 그림에 불빛만 색이 있다. 타워 디펜스, 좀비, 로그라이트.">
+<meta name="theme-color" content="#0b0d10">
+<style>/*CSS*/</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="c" aria-label="산길"></canvas>
+  <div id="flash"></div>
+  <div id="hud" hidden>
+    <div id="top"><ol id="watch" aria-label="경"></ol><button id="pause" aria-label="멈춤"><i></i><i></i></button></div>
+    <div id="merit" aria-hidden="true"><b></b></div>
+    <div id="foot">
+      <div id="gate"><span>성문</span><div class="bar"><b></b></div><em>100</em></div>
+      <div id="tools"><div id="ammo" aria-label="진천뢰"></div><div id="wood"><span>목재</span><div class="bar"><b></b></div></div></div>
+    </div>
+  </div>
+  <div id="clump" aria-hidden="true"></div>
+  <div id="count" aria-hidden="true"><b></b><span></span></div>
+  <div id="say" role="status"></div>
+  <div id="hint" role="status"></div>
+  <div id="finger" aria-hidden="true" hidden></div>
+  <div id="back" hidden></div>
+  <section id="title" class="page">
+    <a id="home" href="../" hidden>play land</a>
+    <h1>진천뢰</h1>
+    <p id="tag">모아서, 한 방에.</p>
+    <div class="acts"><button id="tonight" class="main"><b>오늘 밤을 막는다</b><span id="tonightLine"></span></button><button id="any" class="sub"><b>아무 밤이나</b><span id="anyLine"></span></button><div id="heat" hidden></div></div>
+    <p id="rec"></p>
+  </section>
+  <section id="cards" class="page" hidden><h2></h2><div id="deal"></div><button id="reroll" class="plain"></button><p id="have"></p></section>
+  <section id="bets" class="page" hidden><h2></h2><p id="betLine"></p><div id="betDeal"></div><button id="quiet" class="plain">조용히 넘긴다</button></section>
+  <section id="end" class="page" hidden><article id="report"></article><div class="acts"><button id="again" class="main"><b>한 번 더</b></button><div class="row"><button id="copy" class="plain">장계 베끼기</button><button id="leave" class="plain">처음으로</button></div></div></section>
+  <section id="stop" class="page" hidden><h2>멈춤</h2><p id="stopHave"></p><div class="acts"><button id="resume" class="main"><b>계속한다</b></button><div class="row"><button id="sound" class="plain"></button><button id="calm" class="plain"></button></div><button id="quit" class="plain">이 밤을 버린다</button></div></section>
+</div>
+<script>/*JS*/</script>
+</body>
+</html>

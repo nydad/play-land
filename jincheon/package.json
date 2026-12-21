@@ -1,0 +1,16 @@
+{
+  "name": "jincheon",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "진천뢰: 목책으로 모아서 한 방에 터뜨리는 조선 야간 디펜스",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "worth": "node tools/worth.mjs 10",
+    "cards": "node tools/cards.mjs 8"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

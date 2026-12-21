@@ -1,0 +1,10 @@
+// node build.mjs → dist/index.html, one file with everything in it. PLAY_LAND_SITE=1 adds the way back to the hub.
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, existsSync } from 'node:fs'; import { join, dirname } from 'node:path'; import { fileURLToPath } from 'node:url'; import { execFileSync } from 'node:child_process'; import { build } from 'esbuild';
+const root = dirname(fileURLToPath(import.meta.url)), at = p => join(root, p), walk = d => readdirSync(d).flatMap(f => statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]);
+// fonts: keep only the letters the game says
+const said = [...new Set(walk(at('src')).filter(f => /\.(js|html)$/.test(f)).map(f => readFileSync(f, 'utf8')).join('').replace(/\/\/.*$/gm, ''))].filter(c => c > '\x7f').join(''), mark = at('fonts/said.txt');
+if (!existsSync(mark) || readFileSync(mark, 'utf8') !== said) { for (const [src, out] of [['fonts/brush.woff2', 'fonts/brush.min.woff2'], ['fonts/text.woff2', 'fonts/text.min.woff2']]) execFileSync('pyftsubset', [at(src), '--text=' + said + ' !"%\'()+,-./0123456789:;<=>?', '--flavor=woff2', '--output-file=' + at(out), '--layout-features=']); writeFileSync(mark, said); }
+const face = (n, f) => `@font-face{font-family:${n};src:url(data:font/woff2;base64,${readFileSync(at(f)).toString('base64')}) format('woff2');font-display:block}`;
+const js = (await build({ entryPoints: [at('src/main.js')], bundle: true, minify: true, format: 'iife', target: 'es2021', write: false, define: { 'window.PLAY_LAND_SITE': process.env.PLAY_LAND_SITE ? 'true' : 'false' } })).outputFiles[0].text.replace(/<\/script/g, '<\\/script');
+const css = readFileSync(at('src/style.css'), 'utf8').replace('/*FONTS*/', face('JB', 'fonts/brush.min.woff2') + face('JT', 'fonts/text.min.woff2')); mkdirSync(at('dist'), { recursive: true });
+const html = readFileSync(at('src/frame.html'), 'utf8').replace('/*CSS*/', () => css).replace('/*JS*/', () => js); writeFileSync(at('dist/index.html'), html); console.log('dist/index.html', (html.length / 1024).toFixed(0) + ' KB');

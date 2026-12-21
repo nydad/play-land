@@ -58,11 +58,10 @@ export function arenaTarget(w, e, list) {
         g.spr('folk:0', x + 6, y - 11)
         g.sprRim('folk:9', x, y, color, { scale: 1.42 })
       } else {
-        g.sprRim('tale:8', x, y, color, { scale: 0.55 })
-        g.sprRim('folk:12', x, y, color, { scale: 0.66 })
+        g.sprRim('folk:12', x, y, color, { scale: 1.03 })
       }
       if (!ready || (mountain && m.mark && !lined)) return
-      const top = y - (mountain ? 66 : 54) + pulse * 2
+      const top = y - (mountain ? 66 : 113) + pulse * 2
       g.star(x, top, 7, 2, 4, 0, '#211126')
       g.star(x, top, 5, 1.5, 4, 0, color)
     },

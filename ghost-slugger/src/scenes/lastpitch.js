@@ -76,7 +76,7 @@ function pitchAt(k) {
 
 // the palace plate, and above its top edge its own first rows mirrored: sky to the top bar.
 // The mirrored rows carry the moon's wider chord, so outside the disc (cap false) sky from
-// further left goes over that part.
+// further left goes over that mirrored moon, and over nothing else.
 function plate(a, cap = false) {
   g.plate('palace', 0, PLY, a)
   const im = g.img.palace
@@ -93,11 +93,11 @@ function plate(a, cap = false) {
   c.drawImage(im, 0, 0, W, H)
   if (!cap) {
     c.beginPath()
-    c.rect(PX - 38, 0, 76, PLY - 18)
+    c.arc(PX, PY - PLY, PR + 1, 0, Math.PI * 2)
     c.clip()
     c.globalAlpha = 1
     c.fillStyle = C.ink
-    c.fillRect(PX - 38, 0, 76, PLY - 18)
+    c.fillRect(PX - PR - 1, 0, PR * 2 + 2, PLY - 18)
     c.globalAlpha = a
     c.drawImage(im, 104, 0, W, H)
   }
@@ -172,21 +172,28 @@ function backstop() {
   g.line(36, 136, 35, 143, col)
   post(9, 118, 229, 9)
 }
-// the crowd on the far side of the yard: masks in the dark, faint so the ball reads first
+// the crowd on the far side of the yard: the night's own ghosts, black against the palace lamps
+// with the moon on their shoulders, all of them turned to the bat. [idle frame, the lit eye's
+// place on it counted from the feet, its colour]
+const CROWD = [
+  ['foes:4', 8, 92, '#8df0f0'],
+  ['nightwatch:12', 26, 102, '#ff7a5a'],
+  ['nongak:8', 9, 86, '#ffd84a'],
+  ['visitors:12', 21, 97, '#8df0f0'],
+  ['daljip:8', 5, 73, '#ffc23a'],
+  ['gut:0', 13, 86, '#ffd84a'],
+]
 function crowd(f) {
-  for (let i = 0; i < 25; i++) {
-    const x = 144 + i * 13.4 + Math.sin(i * 5.3) * 3
-    const y = 201 + Math.round(Math.sin(i * 2.1) * 2 + Math.sin(f * 0.045 + i * 1.7) * 0.8)
-    g.alpha(0.55)
-    g.ellipse(x, y + 6, 5, 6, '#150f28')
-    g.alpha(0.5)
-    g.ellipse(x, y, 3, 4, i % 5 === 2 ? '#e0a8a0' : '#d8d0e8')
-    g.alpha(0.8)
-    g.rect(x - 2, y - 1, 1, 1, C.ink)
-    g.rect(x + 1, y - 1, 1, 1, C.ink)
-    if (i % 3 === 0) g.rect(x - 1, y + 2, 2, 1, '#b02a3a')
+  for (let i = 0; i < 9; i++) {
+    const [key, ex, ey, c] = CROWD[(i * 5 + 3) % 6]
+    const back = i < 4
+    const x = back ? 244 + i * 64 : 213 + (i - 4) * 64
+    const y = (back ? 206 : 213) + Math.round(Math.sin(f * 0.045 + i * 1.7) * 0.7)
+    const o = { flip: true, scale: back ? 0.42 : 0.5 }
+    g.spr(key, x, y, { ...o, sil: '#6a1c38', ox: -1, oy: -1 })
+    g.spr(key, x, y, { ...o, sil: back ? '#1c1230' : '#120b20' })
+    g.rect(Math.round(x - ex * o.scale) - 1, Math.round(y - ey * o.scale), 2, 1, c)
   }
-  g.alpha(1)
 }
 // the dirt, the chalk box round her feet and the plate under the ball's line
 function box() {

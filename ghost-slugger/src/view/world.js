@@ -159,11 +159,11 @@ export function drawWorld(w, o = {}) {
   g.camera(null)
   ctx.restore()
   g.shift(0, 0)
-  if (!o.quiet) {
-    if (w.belt && p.st === 'charge' && !o.paused) chargeStrip(w, p, sweetAtRelease(p, w.b, 1 / 60))
-    const words = drawPops(w, o.paused)
-    if (w.phase !== 'clear' && !(w.phase === 'go' && w.phaseT > 0.16)) drawNums(w, words, o.paused)
-  }
+  // under CONTINUE and GAME OVER nobody is playing: the street alone, none of the signs over it
+  if (o.quiet) return
+  if (w.belt && p.st === 'charge' && !o.paused) chargeStrip(w, p, sweetAtRelease(p, w.b, 1 / 60))
+  const words = drawPops(w, o.paused)
+  if (w.phase !== 'clear' && !(w.phase === 'go' && w.phaseT > 0.16)) drawNums(w, words, o.paused)
   drawOffscreen(w)
   if (w.belt?.fork) signpost(w)
   else drawGo(w)

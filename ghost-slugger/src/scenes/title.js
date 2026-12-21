@@ -224,7 +224,7 @@ export class Title {
           warn: stale,
           sub: stale
             ? dayDate(day, false) + ' 판은 지워진다.'
-            : best
+            : best?.score
               ? "TODAY'S BEST  " + pad(best.score, 8) + '  ' + hiStage(best)
               : '오늘의 판  ·  모두 같은 조건',
           action: () => game.go(new Select({ daily: true })),

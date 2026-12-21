@@ -225,7 +225,7 @@ export class Select {
       const { best, stale } = this
       const [line, c] = stale
         ? [dayDate(stale, false) + ' 판은 지워진다.', C.red]
-        : best
+        : best?.score
           ? ["TODAY'S BEST  " + pad(best.score, 8) + '  ' + hiStage(best), C.gold]
           : ['DAILY  ·  모두 같은 판  ·  DOJO 강화 없음', C.dim]
       return g.text(line, W / 2, y + 6, { f: 'm', c, align: 'center', ol: C.ink })

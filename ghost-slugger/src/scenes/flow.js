@@ -188,7 +188,7 @@ export function finalize(game, run, won) {
   if (run.daily) {
     const key = dayOf(run)
     const prev = s.daily[key]
-    run.dayBest = !prev || run.best > prev.score
+    run.dayBest = run.best > (prev?.score || 0)
     if (run.dayBest) s.daily[key] = { score: run.best, stage: won ? 7 : run.stage + 1 }
   }
   game.persist()

@@ -169,6 +169,25 @@ export function gateLine(run, save) {
 const TOP = 20, // the picture's rows: the sky ends where the HUD was
   BAND = 206,
   FLOOR = 191 // the batter's feet, whatever lane she fell in
+// The street without its calls to a player: no pitch in the air or plate to stand on, no charms on
+// offer, no marks on the floor for a blow. A view over w, which stays as it was. The batter is out
+// of it too: she is drawn on her own, over whoever stood in front.
+const TELLS = new Set(['lane', 'mark', 'reach', 'slam', 'pillar', 'quakeTell', 'shock', 'drumring'])
+export function asLeft(w, cam = w.cam) {
+  return Object.assign(Object.create(w), {
+    cam,
+    phase: 'over',
+    boss: null,
+    player: Object.assign(Object.create(w.player), { st: 'out' }),
+    belt: w.belt && { ...w.belt, orb: null, hunt: null },
+    pickups: w.pickups.filter((k) => !k.pair),
+    hazards: w.hazards.filter((h) => !TELLS.has(h.kind)),
+    shots: w.shots.filter((s) => s.kind !== 'yagwang'),
+    fx: [], // the smear of her last swing, the dust of her last step
+    slow: 0,
+    drive: null,
+  })
+}
 export class GameOver {
   constructor(run, w) {
     this.run = run
@@ -186,28 +205,24 @@ export class GameOver {
   // stops a little way past a boss arena; the rooms of an old route run have none to spare.
   shoot(w) {
     const p = w.player,
-      cam = w.cam,
-      st = p.st
+      cam = w.cam
     let { x, y } = cam
     if (w.belt) {
       x = p.x - clamp((p.x - x) * ZOOM, 118, W - 118) / ZOOM
       x = clamp(x, 0, w.arena ? cam.x + 17 : Infinity)
       y = p.y - FLOOR / ZOOM
     }
-    w.cam = { ...cam, x, y }
-    p.st = 'out' // drawn on her own, over whoever stood in front
-    drawWorld(w, { shake: false, quiet: true })
-    p.st = st
-    w.cam = cam
+    drawWorld(asLeft(w, { ...cam, x, y }), { shake: false, quiet: true })
     const c = document.createElement('canvas')
     c.width = W
     c.height = H
     c.getContext('2d').drawImage(g.canvas, 0, 0)
     return {
       c,
-      x: clamp(Math.round((p.x - x) * ZOOM), 66, W - 66),
+      x: clamp(Math.round((p.x - x) * ZOOM), 72, W - 72),
       y: Math.min(FLOOR, Math.round((p.y - y) * ZOOM)),
       flip: p.dir < 0,
+      shade: w.mod === 'blackout' ? 0.2 : 0.62, // the lights are out there already
     }
   }
   update(game) {
@@ -223,11 +238,11 @@ export class GameOver {
     if (again || this.t > 9) flow.afterGameOver(game, this.run, again)
   }
   drawStreet() {
-    const { c, x, y, flip } = this.street
+    const { c, x, y, flip, shade } = this.street
     const run = this.run,
       ctx = g.ctx
     ctx.drawImage(c, 0, TOP, W, BAND - TOP, 0, TOP, W, BAND - TOP)
-    g.alpha(0.62)
+    g.alpha(shade)
     g.rect(0, TOP, W, BAND - TOP, C.ink)
     g.alpha(1)
     // the light: three hard-edged steps
@@ -266,18 +281,20 @@ export class GameOver {
     g.text(txt.slice(0, n), x, 27, { f: 'l', s: 3, c: C.red, ol: C.ink })
     if (this.t < 1.2) return
     const mid = (s, y, f, c) => g.text(s, W / 2, y, { f, c, align: 'center', ol: C.ink })
-    mid((run.continues ? 'BEST CREDIT ' : 'SCORE ') + pad(run.best, 8), 81, 'l', C.cream)
+    // the best of the day takes the label's place, blinking, and turns the score gold
+    const label = run.dayBest ? 'NEW BEST ' : run.continues ? 'BEST CREDIT ' : 'SCORE '
+    const score = pad(run.best, 8),
+      o = { f: 'l', c: run.dayBest ? C.gold : C.cream, ol: C.ink }
+    const lx = Math.round((W - g.measure(label + score, 'l')) / 2)
+    if (!run.dayBest || this.t % 0.9 < 0.6) g.text(label, lx, 81, o)
+    g.text(score, lx + g.measure(label, 'l'), 81, o)
     // the clock the HUD stopped on (it ticks inside a room), so the two never disagree
     const day = run.daily ? 'DAILY ' + dayDate(dayOf(run), false) + '  ·  ' : ''
     mid(day + 'STAGE ' + (run.stage + 1) + '  ·  ' + untilDawn(shownClock(run)), 98, 'm', C.cream)
-    let y = 113
-    if (run.dayBest) {
-      if (this.t % 0.9 < 0.6) mid('NEW BEST', y, 'l', C.gold)
-      y += 17
-    }
+    let y = 111 // three of them end above the batter, the widest one too
     for (const id of run.gotFeats.slice(0, 3)) {
       mid('★ ' + featById[id].en + '  ·  ' + featPrize(featById[id]), y, 'm', C.gold)
-      y += 13
+      y += 12
     }
     this.drawBand(game)
   }
@@ -299,7 +316,8 @@ export class GameOver {
       g.text(label, x + 150, y, { f: 'm', c: ready ? C.gold : C.cream })
     } else g.text(paid + '  ·  TOTAL ' + have, W / 2, y, { f: 'm', c: C.cyan, align: 'center' })
     if (this.t < 1.5) return
-    pressStart(game, W / 2, BAND + 23, Math.round((this.t - 1.5) * 60))
+    // a finger needs the room between it and the TITLE key
+    pressStart(game, W / 2, BAND + (game.touchMode ? 19 : 23), Math.round((this.t - 1.5) * 60))
     hints(game, [['back', 'TITLE']])
   }
 }

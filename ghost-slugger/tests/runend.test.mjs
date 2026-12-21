@@ -35,7 +35,7 @@ const built = await esbuild.build({
       export { Fight } from './scenes/fight.js'
       export { Select } from './scenes/select.js'
       export { Title } from './scenes/title.js'
-      export { Continue, GameOver, NameEntry, gateLine } from './scenes/over.js'
+      export { Continue, GameOver, NameEntry, asLeft, gateLine } from './scenes/over.js'
       export { StageClear } from './scenes/reward.js'`,
     resolveDir: dir,
   },
@@ -255,6 +255,39 @@ test('GAME OVER keeps the street the run ended on, from PAUSE or from CONTINUE',
   assert.equal(game.scene.w, null)
 })
 
+test('the street behind GAME OVER asks nothing of the player, and is left as it was', () => {
+  wipe()
+  const game = cabinet()
+  const w = street(game).w
+  // GIVE UP from PAUSE with the way on open, a pitch coming back, two charms on offer and a blow due
+  w.phase = 'go'
+  w.boss = { mv: { strike: {} } }
+  w.belt.orb = { phase: 'back' }
+  w.belt.hunt = { target: null }
+  w.pickups = [{ kind: 'seal', pair: 1 }, { kind: 'seal', pair: 1 }, { kind: 'coins' }]
+  w.hazards = [{ kind: 'flame' }, { kind: 'lane' }, { kind: 'slam' }]
+  w.shots = [{ kind: 'yagwang' }, { kind: 'yeop' }]
+  w.fx = [{ type: 'smear' }]
+  w.slow = 0.3
+  w.player.st = 'walk'
+  const own = { ...w },
+    lists = JSON.stringify([w.belt.orb, w.belt.hunt, w.pickups, w.hazards, w.shots, w.fx])
+  const v = gs.asLeft(w, { x: 7, y: 0 })
+  assert.deepEqual(
+    [v.phase === 'go', v.boss, v.belt.orb, v.belt.hunt, v.player.st],
+    [false, null, null, null, 'out']
+  )
+  assert.deepEqual([v.cam.x, v.belt.index, v.player.x], [7, w.belt.index, w.player.x])
+  assert.deepEqual(
+    [v.pickups, v.hazards, v.shots].map((l) => l.map((k) => k.kind)),
+    [['coins'], ['flame'], ['yeop']]
+  )
+  assert.deepEqual([v.fx, v.slow], [[], 0])
+  for (const k of Object.keys(own)) assert.equal(w[k], own[k], k)
+  assert.equal(w.player.st, 'walk')
+  assert.equal(JSON.stringify([w.belt.orb, w.belt.hunt, w.pickups, w.hazards, w.shots, w.fx]), lists)
+})
+
 test('GAME OVER: START goes to SELECT on the last slugger, BACK to the title', () => {
   wipe()
   const game = cabinet()
@@ -290,6 +323,8 @@ test('the DAILY best: kept a day at a time, a lower score leaves it, a clear is 
     flow.finalize(game, run, won)
     return run.dayBest
   }
+  assert.equal(play(0), false, 'given up at once: nothing to celebrate')
+  assert.deepEqual(game.save.daily, {})
   assert.equal(play(41044), true)
   assert.equal(play(30000), false)
   assert.deepEqual(game.save.daily, { 20261222: { score: 41044, stage: 1 } })

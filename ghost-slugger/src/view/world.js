@@ -39,6 +39,7 @@ const r = Math.random
 
 export function drawWorld(w, o = {}) {
   const ctx = g.ctx
+  drawClock(w)
   // the sim decides the shake offset once per frame (see World.kick); here it is only scaled
   const on = o.shake !== false
   const sx = on ? Math.round((w.sx || 0) * ZOOM * 0.5) : 0,
@@ -382,14 +383,22 @@ function meScreen(w, p) {
 const ME_EDGE = 27
 const meX = (w, p) =>
   w.trans || w.phase === 'go' ? p.x : clamp(p.x, w.cam.x + ME_EDGE, w.cam.x + VW - ME_EDGE)
-// a body in front of her, close and flashing white from a hit this frame
+// The sim takes two steps a draw when the screen runs at 30 Hz, so a one-step flash would be
+// missed half the time. 'struckNow' is a hit since the last step drawn, and the shake swaps sides
+// once a draw, not once a step.
+let seenF = -1,
+  prevF = -1,
+  draws = 0
+function drawClock(w) {
+  if (w.frames === seenF) return
+  prevF = w.frames < seenF ? w.frames - 1 : seenF
+  seenF = w.frames
+  draws++
+}
+const struckNow = (w, e) => e.flash > 0 && e.flashF > prevF && e.flashF <= w.frames
+// a body in front of her, close and flashing white from a hit since the last draw
 const flashOver = (w, e, p) =>
-  e.y > p.y &&
-  e.flash > 0 &&
-  w.frames === e.flashF &&
-  Math.abs(e.x - p.x) < bodyW(e) + 24 &&
-  e.y - p.y < 30 &&
-  p.st !== 'out'
+  e.y > p.y && struckNow(w, e) && Math.abs(e.x - p.x) < bodyW(e) + 24 && e.y - p.y < 30 && p.st !== 'out'
 // A sprite's box in world units (feet pivot, flip and scale applied).
 function sprBox(key, x, y, flip, sc = 1) {
   const f = g.frameOf(key)
@@ -992,8 +1001,8 @@ function drawEnemy(w, e) {
     }
     g.alpha(1)
   }
-  // one frame of white on contact; the rest of the freeze shows the hit pose
-  const flash = e.flash > 0 && w.frames === e.flashF ? 0.9 : 0
+  // one drawn frame of white on contact; the rest of the freeze shows the hit pose
+  const flash = struckNow(w, e) ? 0.9 : 0
   const o = { flip: e.dir < 0 !== !!e.flip, scale: sc, flash, flashColor: e.flashC || '#ffffff' }
   if (e.st === 'act' && e.kind === 'spin') {
     o.flip = !!(Math.floor(e.t * 18) % 2)
@@ -1020,13 +1029,14 @@ function drawEnemy(w, e) {
       o.alpha = clamp((2.12 - e.t) * 1.35, 0, 1)
     }
   }
-  // The victim shakes in place while the freeze holds (sim World.hit hsF/hsN): side to side on
-  // its feet, up and down in the air, widest on contact and gone by the last frozen frame. Only
-  // the picture moves; the body the bat and the shots meet stays put.
+  // The victim shakes in place for as long as the blow was worth (sim World.hit hsF/hsN), frozen
+  // or not (a crowd cuts the street's freeze, not this): side to side on its feet, up and down
+  // in the air, widest on contact and gone by the end. Only the picture moves; the body the bat
+  // and the shots meet stays put.
   const since = w.frames - (e.hsF ?? -99)
-  if (w.hitstop > 0 && since <= e.hsN) {
+  if (since <= e.hsN && !e.gone) {
     const a = Math.round((e.hsN >= 7 ? 3 : 2) * (1 - since / (e.hsN + 1)))
-    const d = (since % 2 ? -1 : 1) * a
+    const d = (draws % 2 ? -1 : 1) * a
     if (e.hsAir) o.oy = (o.oy || 0) + d
     else o.ox = (o.ox || 0) + d
   }
@@ -1843,7 +1853,9 @@ function closing(w, s) {
   const x = Math.round(s.x),
     y = Math.round(s.y - s.z)
   const rr = Math.max(6, s.r + 2) + Math.round(6 * (eta / CLOSE))
-  const hot = Math.floor(w.time * 30) % 2 ? '#ffffff' : '#ffe14d'
+  // white is the JUST colour: one that cannot be returned closes in red
+  const blink = Math.floor(w.time * 30) % 2
+  const hot = s.reflect ? (blink ? '#ffffff' : '#ffe14d') : blink ? '#ff3048' : '#ff7a5a'
   g.ring(x, y, rr + 1, rr + 1, INK)
   g.ring(x, y, rr, rr, hot)
   g.oval(s.x, s.y, s.r + 3, 2, hot)

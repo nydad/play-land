@@ -7,7 +7,18 @@ import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
 import { DT } from '../src/sim/world.js'
 import { spawnEnemy, updateEnemy, BLAST, BLAST_FUSE } from '../src/sim/enemy.js'
-import { contactPause, crowdPause, CROWD_WINDOW, CROWD_REACH } from '../src/sim/contact.js'
+import {
+  contactPause,
+  crowdPause,
+  CROWD_WINDOW,
+  CROWD_REACH,
+  FREEZE_SPAN,
+  FREEZE_BUDGET,
+  FREEZE_ARENA,
+  pauseRank,
+} from '../src/sim/contact.js'
+import { burn } from '../src/sim/procs.js'
+import { blankFrame } from '../src/core/input.js'
 import { VW } from '../src/core/util.js'
 import { lab } from './lib/lab.mjs'
 
@@ -35,7 +46,7 @@ const tap = { pa: true, a: true }
 test('freeze per contact: jabs stay short, the string ender holds, a knockout holds 2f more', () => {
   assert.equal(contactPause(jab('j2'), false, false), 3)
   assert.equal(contactPause(jab('j3'), false, false), 4)
-  assert.equal(contactPause(jab('t4'), false, false), 5)
+  assert.equal(contactPause(jab('t4'), false, false), 4)
   assert.equal(contactPause(jab('j2'), false, true), 5)
   assert.equal(contactPause(finisher(), false, false), 8)
   assert.equal(contactPause({ ...finisher(), precise: true }, false, false), 9)
@@ -62,6 +73,48 @@ test('crowd rule: a crowd of three cuts the freeze, five halve it, never below 2
   assert.equal(CROWD_WINDOW, 30)
 })
 
+test('crowd budget: in a dense fight the blows share 20 frozen frames in 120, jabs give way first', () => {
+  assert.equal(FREEZE_SPAN, 120)
+  assert.equal(FREEZE_BUDGET, 20)
+  assert.equal(FREEZE_ARENA, 24)
+  // alone, the budget never applies
+  assert.equal(crowdPause(8, 2, 60), 8)
+  // in a crowd it takes what is left
+  assert.equal(crowdPause(8, 3, 0), 6)
+  assert.equal(crowdPause(8, 3, 16), 4)
+  // under 2f left is none at all
+  assert.equal(crowdPause(8, 5, 19), 0)
+  assert.equal(crowdPause(4, 4, 20), 0)
+  assert.equal(crowdPause(4, 4, 40), 0)
+  // five up with nobody near: the budget, no cut
+  assert.equal(crowdPause(8, 1, 0, FREEZE_BUDGET), 8)
+  assert.equal(crowdPause(8, 1, 15, FREEZE_BUDGET), 5)
+  // a jab has 6 less to use, a knockout 4 more
+  assert.equal(crowdPause(4, 1, 10, FREEZE_BUDGET, 'jab'), 4)
+  assert.equal(crowdPause(4, 1, 13, FREEZE_BUDGET, 'jab'), 0)
+  assert.equal(crowdPause(10, 1, 18, FREEZE_BUDGET, 'ko'), 6)
+  // a boss arena is looser
+  assert.equal(crowdPause(8, 1, 15, FREEZE_ARENA), 8)
+  assert.equal(pauseRank({ kind: 'bat', atk: {} }, false), 'jab')
+  assert.equal(pauseRank({ kind: 'bat', fin: true }, false), 'heavy')
+  assert.equal(pauseRank({ kind: 'charge' }, false), 'heavy')
+  assert.equal(pauseRank({ kind: 'bat' }, true), 'ko')
+})
+
+test('the world counts its frozen frames over the last two seconds', () => {
+  const w = street(4)
+  Object.assign(w, { queue: [{ delay: 900, type: 'talgwi' }], props: [], items: [], gim: null })
+  for (let i = 0; i < 10; i++) w.step(blankFrame())
+  assert.equal(w.frozenN, 0)
+  w.hitstop = 30
+  for (let i = 0; i < 30; i++) w.step(blankFrame())
+  assert.equal(w.frozenN, 30)
+  for (let i = 0; i < FREEZE_SPAN - 30; i++) w.step(blankFrame())
+  assert.equal(w.frozenN, 30)
+  for (let i = 0; i < 31; i++) w.step(blankFrame())
+  assert.equal(w.frozenN, 0)
+})
+
 test('in the street a pile-up shortens a finisher; a SWEET SPOT keeps all of its freeze', () => {
   const w = street(4)
   const alone = foe(w, 20)
@@ -86,6 +139,36 @@ test('in the street a pile-up shortens a finisher; a SWEET SPOT keeps all of its
   w.frames += CROWD_WINDOW
   w.hitstop = 0
   w.hit(alone, finisher())
+  assert.equal(w.hitstop, 8)
+})
+
+test('a burn tick is no blow: burning ghosts far off leave a lone finisher its full freeze', () => {
+  const w = street(4)
+  Object.assign(w, { queue: [{ delay: 900, type: 'talgwi' }], props: [], items: [], gim: null })
+  const target = foe(w, 20, { st: 'tell', t: 0, tell: 99 })
+  for (let i = 0; i < 4; i++) burn(w, foe(w, 200 + i * 10, { st: 'tell', t: 0, tell: 99 }), 4, 30)
+  // long enough for every burning ghost to have ticked
+  for (let i = 0; i < 45; i++) w.step(blankFrame())
+  assert.ok(w.enemies.every((e) => e === target || e.burn > 0))
+  w.hitstop = 0
+  w.hit(target, finisher())
+  assert.equal(w.hitstop, 8)
+})
+
+test('a crowd that has had its two seconds of freeze keeps moving; the ghost still shakes', () => {
+  const w = street(4)
+  const e = foe(w, 20)
+  for (const dx of [24, 28, 32, 36]) foe(w, dx)
+  // 24 frozen frames already in the window
+  w.hitstop = FREEZE_BUDGET
+  for (let i = 0; i < FREEZE_BUDGET; i++) w.step(blankFrame())
+  assert.equal(w.frozenN, FREEZE_BUDGET)
+  w.hit(e, finisher())
+  assert.equal(w.hitstop, 0)
+  assert.equal(e.hsF, w.frames)
+  assert.equal(e.hsN, 8, "the shake keeps the blow's worth")
+  // a JUST return and a counter keep theirs
+  w.hit(e, { dmg: 1, kind: 'bat', dir: 1, counter: true, atk: {} })
   assert.equal(w.hitstop, 8)
 })
 
@@ -126,14 +209,17 @@ test('digits only for the hits worth reading', () => {
   assert.equal(nums().length, 0, 'the option still turns them all off')
 })
 
-test('a hit breaks the chain without a LOST sum; a chain that runs out still banks', () => {
+test('a hit breaks the chain: the HUD is told it was cut; a chain that runs out still banks', () => {
   const w = street(1)
   foe(w, 120)
   w.combo = 14
+  const before = w.run.score
   w.endCombo(true)
   assert.equal(w.combo, 0)
-  assert.ok(!w.banked, 'nothing for the HUD to print')
-  assert.deepEqual(w.comboBroke, { hits: 14, t: w.time })
+  assert.ok(w.banked?.lost, 'the HUD shows the cut (view/hud.js)')
+  assert.equal(w.banked.t, w.time)
+  assert.equal(w.run.score, before, 'a cut chain pays nothing')
+  assert.ok(!w.fx.some((f) => f.type === 'text' && /LOST/.test(f.text)), 'no word over her head')
   w.combo = 14
   const score = w.run.score
   w.endCombo()
@@ -210,7 +296,7 @@ test('a burning body blows on its fuse over exactly the patch the view fills', (
 
 test('a real string in the street climbs to a heavy finish for every slugger', () => {
   // SORI's third is a spin: its first pass is a light contact, the last one the finish
-  const want = { danbi: [3, 4, 8], taejin: [3, 4, 5, 8], sori: [3, 4, 3, 8], gangsoe: [3, 4, 8] }
+  const want = { danbi: [3, 4, 8], taejin: [3, 4, 4, 8], sori: [3, 4, 3, 8], gangsoe: [3, 4, 8] }
   for (const char of Object.keys(want)) {
     const { w, step, until, add } = lab(char)
     w.b.crit = 0

@@ -27,11 +27,11 @@ export function offers(run) {
 }
 export function beforeFork(w) {
   return !!(
+    forkOpen(w.run, w.stage) &&
     w.belt?.edition >= 7 &&
     w.run.stitches &&
     w.room.index + 1 === ALLEYS[w.stage].at &&
-    !w.run.stitches.roads[w.stage] &&
-    forkOpen(w.run, w.stage)
+    !w.run.stitches.roads[w.stage]
   )
 }
 export function unveilFork(w) {

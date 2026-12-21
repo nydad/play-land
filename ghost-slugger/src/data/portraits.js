@@ -41,6 +41,10 @@ export const PORTRAITS = {
   'vanguard:4': [58, 11],
   'vanguard:8': [49, 10],
   'vanguard:12': [51, 15],
+  'daljip:0': [21, 25], // TOP
+  'daljip:4': [27, 8], // KITE: the eyes over the hole
+  'daljip:8': [49, 27], // MOON RABBIT
+  'daljip:12': [47, 16], // BUTCHER
   'legion:4': [68, 13],
   'legion:8': [52, 11],
   'legion:12': [45, 39],
@@ -63,4 +67,6 @@ export const SLUGGER_S = 26
 export const SLUGGERS = {
   danbi: [33, 4],
   taejin: [31, 6],
+  sori: [35, 8],
+  gangsoe: [41, 5],
 }

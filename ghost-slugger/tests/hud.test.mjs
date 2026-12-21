@@ -7,6 +7,8 @@ import { StreetWorld } from '../src/sim/street.js'
 import { Bot } from '../src/sim/bot.js'
 import { blankFrame } from '../src/core/input.js'
 import {
+  NAME_Y,
+  BAR_Y,
   HUD_KEYS,
   hudOn,
   readouts,
@@ -26,6 +28,10 @@ import {
 import { SCHOOLS, CHARMS, DUOS } from '../src/data/charms.js'
 import { SEAMS, SEAM_IDS } from '../src/data/seams.js'
 import { RELICS } from '../src/data/relics.js'
+import { ENEMIES } from '../src/data/enemies.js'
+import { CHARACTERS } from '../src/data/characters.js'
+import { PORTRAITS, SLUGGERS } from '../src/data/portraits.js'
+import fs from 'node:fs'
 
 function street(o = {}) {
   const run = new Run({ seed: o.seed ?? 3, char: o.char || 'danbi', arcade: true, stage: o.stage ?? 1 })
@@ -343,4 +349,24 @@ test('no charm is named after a school or a ball colour, and no text says 기력
     ...RELICS.flatMap((r) => [r.desc, r.street]),
   ]
   for (const s of said.filter(Boolean)) assert.ok(!s.includes('기력'), s)
+})
+
+// (no name or call has a Q, the one capital with a tail)
+test('names, score and boss calls stand clear of the life bar', () => {
+  const { map } = JSON.parse(fs.readFileSync(new URL('../assets/gen/fonts.json', import.meta.url))).m
+  const cut = Object.entries(map).filter(
+    ([ch, [, , , h, , top]]) => /[A-PR-Z0-9가-힣%×]/.test(ch) && NAME_Y + top + h > BAR_Y - 2
+  )
+  assert.deepEqual(
+    cut.map(([ch]) => ch),
+    []
+  )
+})
+
+test('every slugger, boss and heavy has a face window in the HUD', () => {
+  for (const id of Object.keys(CHARACTERS)) assert.ok(SLUGGERS[id], id)
+  for (const [id, e] of Object.entries(ENEMIES)) {
+    const key = e.sprite?.[0]
+    if (e.boss || e.daljip) assert.ok(PORTRAITS[key] || e.face, id + ' ' + key)
+  }
 })

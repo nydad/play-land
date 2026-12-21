@@ -4,6 +4,8 @@ import { ballCue, ballGauge, spiritBall } from './ball.js'
 import { SP_UNIT, SP_STOCKS, spellCost, SPELL_GOLD } from '../data/spirit.js'
 import { onBase } from '../sim/hit-run.js'
 import {
+  NAME_Y,
+  BAR_Y,
   slotOf,
   isDuel,
   stripCues,
@@ -417,13 +419,13 @@ export function drawHud(w, run, o = {}) {
   frame(1, 1, 30)
   sluggerHead(run.char, ch, 3, 3, paletteOf(run.char, run.color))
   if (blink) g.box(2, 2, 28, 28, RED)
-  g.text(ch.en, 34, 0, { f: 'm', c: CREAM })
+  g.text(ch.en, 34, NAME_Y, { f: 'm', c: CREAM })
   lifeIcon(run.char, 81, 5)
   g.text('×' + run.lives, 88, 0, { f: 's', c: CREAM })
-  if (show.has('score')) g.text(pad(run.score, 8), 208, 0, { f: 'm', c: CREAM, align: 'right' })
+  if (show.has('score')) g.text(pad(run.score, 8), 208, NAME_Y, { f: 'm', c: CREAM, align: 'right' })
   const claim = w.belt && p.claimUntil > w.time && hp > 0 ? Math.min(p.claim, maxHp - hp) : 0
   const lag = lagOf(p, hp, maxHp, w.time)
-  meter(34, 12, HP_W, 8, hp, lag, maxHp, low ? HURT : JADE, {
+  meter(34, BAR_Y, HP_W, 8, hp, lag, maxHp, low ? HURT : JADE, {
     alert: blink,
     marks: 10,
     fresh: w.time - p.hpLagT < 0.1,
@@ -693,21 +695,22 @@ function drawDuel(w, sl, keys) {
   let cue = call.arrow ? call.cue + ' ' + call.arrow : call.cue
   if (call.bare && g.measure(cue, 'm') > available) cue = call.bare
   const f = g.measure(cue, 'm') <= available ? 'm' : 's'
-  g.text(name, left, 0, { f: 'm', c: '#ff8870' })
-  g.text(cue, start, f === 'm' ? 0 : 1, {
+  g.text(name, left, NAME_Y, { f: 'm', c: '#ff8870' })
+  g.text(cue, start, f === 'm' ? NAME_Y : 0, {
     f,
     c: warning ? (Math.floor(w.time * 8) % 2 ? RED : CREAM) : DUEL_C[call.tone],
   })
   g.text(value, at, 0, { f: 's', c: CREAM, align: 'right' })
-  meter(left, 12, HP_W, 8, hp, lag, foe.max, CRIMSON, {
+  meter(left, BAR_Y, HP_W, 8, hp, lag, foe.max, CRIMSON, {
     phases: sl.phases,
     fresh: w.time - foe.hpLagT < 0.1,
   })
   pressure(w, foe, left, 21, HP_W - (seconds ? 26 : 0))
   frame(449, 1, 30)
   g.rect(451, 3, 26, 26, SLOT_BG)
-  if (!foe.def.face) headShot(foe, 452, 4, PORTRAIT_S)
-  else g.image(foe.def.face + '_map', 452, 4)
+  // the sprite's own window reads at this size; the shrunk painting only stands in for one
+  if (foe.def.face && !PORTRAITS[foe.def.sprite?.[0]]) g.image(foe.def.face + '_map', 452, 4)
+  else headShot(foe, 452, 4, PORTRAIT_S)
   if (w.time - foe.hpLagT < 0.07) g.box(450, 2, 28, 28, CREAM)
 }
 // Draw the two foot lines outside the silhouettes. Keep the arrow on

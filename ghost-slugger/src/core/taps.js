@@ -22,6 +22,11 @@ export function tapAt(labels, p) {
   return hit
 }
 
+// A press that throws something away (RESET DATA, a tapped GIVE UP) asks first. left counts down from
+// ASK: the second press counts from half a second on, so a double tap is one press, and until it runs out.
+export const ASK = 2.5
+export const asked = (left) => left > 0 && left <= ASK - 0.5
+
 // The value of a menu row, printed from x in a row at y..y+h.
 // bar: n squares each w wide. A tap on square k asks for k; on the first one when only that is lit,
 // or just left of it, for 0. arrows: the left edges of ◀ and ▶, each aw wide.

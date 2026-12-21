@@ -3,6 +3,7 @@ import * as g from '../core/gfx.js'
 import { C, panel, btn as label, tapLabel } from './ui.js'
 import { EXAMPLES, PER_PAGE } from '../sim/drill.js'
 import { playerKey, drawWorld } from './world.js'
+import { tapAt } from '../core/taps.js'
 
 // Share the visible edges with pointer navigation. A tap on the first
 // syllable of a name must always pick the move, including on a phone.
@@ -11,11 +12,12 @@ const LEFT = 28,
   DEMO = 242,
   TOP = 42,
   ROW = 30,
-  END = TOP + ROW * PER_PAGE
+  END = TOP + ROW * PER_PAGE,
+  START = [319, 44, 121, 15]
 export function drillTarget(i) {
   if (!i || i.y < TOP || i.y >= END) return
   if (i.x >= LEFT && i.x < DEMO - 4) return Math.floor((i.y - TOP) / ROW)
-  if (i.x >= DEMO && i.x < RIGHT) return 'practice'
+  return tapAt([{ b: 'practice', box: START }], i) || undefined
 }
 function commands(btn) {
   const hit = btn('a'),
@@ -82,8 +84,9 @@ export function showDrill(d, btn, touch) {
   }
   panel(DEMO, TOP, RIGHT - DEMO, END - TOP)
   mid('DEMO  ×0.5', 282, 48, C.cyan)
-  g.rect(319, 45, 121, 14, '#42253c')
-  mid((touch ? '' : btn('d') + '  ') + 'PRACTICE', 380, 48, C.gold)
+  g.rect(...START, '#49331e')
+  g.box(...START, C.gold)
+  mid((touch ? '' : btn('d') + '  ') + 'PRACTICE', 380, 45, C.gold, 'm')
   const cx = (DEMO + RIGHT) / 2,
     base = 190,
     sc = 0.745

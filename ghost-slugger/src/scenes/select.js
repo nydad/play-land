@@ -90,7 +90,7 @@ export class Select {
         if (i === this.i) return this.start(game)
         this.i = i
         game.sfx('move')
-      } else if (canGate && p.y >= PY + PH + 4 && p.y < H - 12 && (p.x < 150 || p.x >= W - 150)) {
+      } else if (canGate && p.y >= PY + PH && p.y < H - 12 && (p.x < 150 || p.x >= W - 150)) {
         // the ◀ and ▶ ends of the GATE plate; its middle runs into the keys under it
         this.gate = Math.max(0, Math.min(game.save.gateMax, this.gate + (p.x < W / 2 ? -1 : 1)))
         game.sfx('move')
@@ -214,7 +214,9 @@ export class Select {
     }
   }
   drawGate(game) {
-    const y = PY + PH + 5
+    const touch = game.touchMode
+    // on a phone 3 px up, clear of the keys: the plate's own first word is GATE, so its tab can go
+    const y = PY + PH + (touch ? 2 : 5)
     if (this.picked >= 0) return
     if (this.daily)
       return g.text('DAILY  ·  모두 같은 판  ·  DOJO 강화 없음', W / 2, y + 6, {
@@ -226,10 +228,10 @@ export class Select {
     if (!(game.save.gateMax > 0)) return
     const sel = this.row === 1
     // 28 tall: the name line and the rule line under it, each with a clear row, inside the border
-    panel(20, y, W - 40, 28, { line: sel ? C.red : C.line, title: 'GATE' })
+    panel(20, y, W - 40, 28, { line: sel ? C.red : C.line, title: touch ? null : 'GATE' })
     const gd = GATES[this.gate]
     // an arrow goes dark at its end of the row
-    const end = (on) => (!on ? C.line : sel || game.touchMode ? C.gold : C.dim)
+    const end = (on) => (!on ? C.line : sel || touch ? C.gold : C.dim)
     g.text('◀', 30, y + 9, { f: 'm', c: end(this.gate > 0) })
     g.text('▶', W - 40, y + 9, { f: 'm', c: end(this.gate < game.save.gateMax) })
     g.text(this.gate === 0 ? 'GATE 0  STANDARD' : `GATE ${this.gate}  ${gd.en}`, 46, y + 3, {

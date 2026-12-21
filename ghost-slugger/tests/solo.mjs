@@ -746,7 +746,9 @@ try {
   })
   const on = () => page.evaluate(() => window.__game.scene.constructor.name)
   await tapKey('back')
-  assert.equal(await on(), 'Continue', 'GIVE UP asks first')
+  await tapKey('back')
+  await tick(40)
+  assert.equal(await on(), 'Continue', 'GIVE UP asks first, and a double tap is one tap')
   await tapKey('back')
   await tick(30)
   assert.equal(await on(), 'GameOver')
@@ -764,8 +766,27 @@ try {
     await tapKey('ok')
     assert.deepEqual(await initials(), expected, 'NEXT, NEXT, END')
   }
+  // LAST PITCH stopped by II: RESUME is a key, and the picture round it is not
+  await page.evaluate(() => {
+    window.show(new window.__gs.scenes.LastPitch(new window.__gs.Run({ seed: 7, stage: 5 })))
+    window.tick(30)
+    window.__game.scene.pauseNow(window.__game)
+    window.tick(2)
+    window.__game.updatePad()
+  })
+  const paused = () => page.evaluate(() => window.__game.scene.paused)
+  await lessonTap(100, 100)
+  await tick(2)
+  assert.equal(await paused(), true)
+  await tapKey('ok')
+  await tick(2)
+  assert.equal(await paused(), false, 'RESUME')
+  await page.evaluate(() => window.__game.updatePad())
+  assert.ok(await page.locator('#pad .b-a').isVisible(), 'and ATK is back')
   assert.deepEqual(errors, [])
-  console.log('PASS  Touch: BACK on six menu screens, GIVE UP asks twice, NEXT takes one initial at a time')
+  console.log(
+    'PASS  Touch: BACK on six menu screens, GIVE UP asks twice, one initial at a time, LAST PITCH resumes'
+  )
 
   await page.evaluate(() => {
     const { Run, scenes } = window.__gs

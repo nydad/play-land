@@ -32,7 +32,7 @@ import {
   C,
 } from '../view/ui.js'
 import { UPGRADES, canBuy } from '../data/upgrades.js'
-import { tapAt } from '../core/taps.js'
+import { tapAt, ASK, asked } from '../core/taps.js'
 import { PLAYS } from '../sim/showdowns.js'
 import { defaults, register, clearRun } from '../save.js'
 import { FEATS, earnedIds, bestTitle, unlockName, scoutNext } from '../data/feats.js'
@@ -88,7 +88,17 @@ export class Dojo {
         action: () => this.buy(game, u),
       }))
         .concat(colors)
-        .concat([{ label: 'BACK', oneTap: true, action: () => flow.title(game, { menu: true }) }]),
+        .concat([
+          {
+            label: 'BACK',
+            oneTap: true,
+            // a phone has the BACK key under the panel
+            get hidden() {
+              return game.touchMode
+            },
+            action: () => flow.title(game, { menu: true }),
+          },
+        ]),
       { back: () => flow.title(game, { menu: true }) }
     )
   }
@@ -162,7 +172,7 @@ export class Dojo {
     title('DOJO')
     g.text(s.soul + ' MERIT', W / 2, 30, { f: 'l', c: C.cyan, align: 'center' })
     panel(30, 50, 250, 182)
-    this.menu.draw(36, 57, { f: 'm', lh: 12, w: 238 })
+    this.menu.draw(36, 57, { f: 'm', lh: game.touchMode ? 13 : 12, w: 238 })
     const it = UPGRADES[this.menu.i]
     const paint = this.menu.items[this.menu.i]?.paint
     if (it || paint) panel(292, 50, 158, 182, { title: it ? it.en : 'COLOR' })
@@ -316,7 +326,7 @@ export class Records {
       // an unlock DOJO SCOUT opened before its feat: the unlock lit, the feat still to earn
       const scouted = !have && f.unlock && s.scout?.includes(f.unlock[1])
       g.text(have ? '■' : '□', x, y, { f: 's', c: have ? C.gold : C.line })
-      g.text(f.en, x + 10, y - 2, { f: 'm', c: have ? C.cream : C.dim })
+      g.text(f.en, x + 10, y - 1, { f: 'm', c: have ? C.cream : '#b4aad8' })
       const tag = f.unlock ? KIND[f.unlock[0]] + ' ' + unlockName(f.unlock) : 'TITLE ' + f.title
       g.text(tag, x + 212, y, {
         f: 's',
@@ -428,6 +438,7 @@ export class Options {
     // false OFF, true the big hits (crits, counters, JUST, CHARGE, throws), 'all' every hit;
     // saves from before keep their true or false (sim/world.js hit)
     const NUMS = [false, true, 'all']
+    const scr = this
     const cycle = (d) => () => (st.numbers = NUMS[(NUMS.indexOf(st.numbers ?? true) + d + 3) % 3])
     this.menu = new Menu(
       [
@@ -451,13 +462,24 @@ export class Options {
         },
         { label: 'CONTROLS', action: () => (this.controls = true) },
         // from PAUSE the run on the table would write itself back: only the title clears the data
-        {
-          label: 'RESET DATA',
+        (this.reset = {
+          get label() {
+            return !scr.ask ? 'RESET DATA' : game.touchMode ? 'TAP AGAIN' : 'RESET DATA?'
+          },
+          get disabled() {
+            return !!scr.ask && !asked(scr.ask)
+          },
           color: C.red,
           hidden: !!this.back?.run,
-          action: () => (this.confirm = (this.confirm || 0) + 1),
+          action: () => (this.ask ? this.wipe(game) : (this.ask = ASK)),
+        }),
+        {
+          label: 'BACK',
+          get hidden() {
+            return game.touchMode
+          },
+          action: () => this.exit(game),
         },
-        { label: 'BACK', action: () => this.exit(game) },
       ],
       { oneTap: true, back: () => this.exit(game) }
     )
@@ -471,22 +493,23 @@ export class Options {
   update(game) {
     if (this.controls) {
       const inp = game.input
-      if (inp.pressed.back || inp.pressed.ok || inp.pointer) this.controls = false
+      if (inp.pressed.back || inp.pressed.ok) this.controls = false
       return
     }
     this.menu.update(game)
-    if (this.confirm >= 2) {
-      const keep = game.save.settings
-      game.save = register(defaults())
-      game.save.settings = keep
-      game.lastScore = 0
-      game.persist()
-      clearRun()
-      this.confirm = 0
-      this.msg = 'DATA CLEARED'
-      game.sfx('break')
-    }
-    if (this.menu.items[this.menu.i].label !== 'RESET DATA') this.confirm = 0
+    const on = this.menu.items[this.menu.i] === this.reset
+    this.ask = on ? Math.max(0, (this.ask || 0) - 1 / 60) : 0
+  }
+  wipe(game) {
+    const keep = game.save.settings
+    game.save = register(defaults())
+    game.save.settings = keep
+    game.lastScore = 0
+    game.persist()
+    clearRun()
+    this.ask = 0
+    this.msg = 'DATA CLEARED'
+    game.sfx('break')
   }
   draw(game) {
     g.rect(0, 0, W, H, '#0a0618')
@@ -494,8 +517,8 @@ export class Options {
     title('OPTIONS')
     if (this.controls) return drawControls(game)
     panel(90, 40, W - 180, 186)
-    this.menu.draw(100, 50, { f: 'm', lh: 19, w: W - 200 })
-    if (this.confirm === 1)
+    this.menu.draw(100, 50, { f: 'm', lh: game.touchMode ? 21 : 19, w: W - 200 })
+    if (this.ask)
       g.text('한 번 더 누르면 기록이 모두 지워진다.', W / 2, 232, { f: 'm', c: C.red, align: 'center' })
     else if (this.msg) g.text(this.msg, W / 2, 232, { f: 'm', c: C.gold, align: 'center' })
     const it = this.menu.items[this.menu.i]

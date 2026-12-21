@@ -5,7 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import * as esbuild from 'esbuild'
-import { tapAt, valueTap, letterTap, inside, REACH } from '../src/core/taps.js'
+import { tapAt, valueTap, letterTap, REACH, ASK, asked } from '../src/core/taps.js'
 import { Input } from '../src/core/input.js'
 import { featById, unlockName } from '../src/data/feats.js'
 import { ROSTER } from '../src/data/characters.js'
@@ -212,21 +212,111 @@ test('OPTIONS: a square sets the volume, CRT changes at once, RESET DATA takes t
   assert.deepEqual([crt, game.save.settings.crt], [2, true])
   store['ghost-slugger.v3.run'] = '{"v":1}'
   o.menu.i = o.menu.items.indexOf(row(o, 'RESET DATA'))
+  const wait = (n) => {
+    for (let i = 0; i < n; i++) o.update(game)
+  }
   const press = () => {
     input.pressed.ok = true
     o.update(game)
     input.pressed.ok = false
   }
+  const kept = () => [!!store['ghost-slugger.v3.run'], game.save.soul]
   press()
-  assert.ok(store['ghost-slugger.v3.run'], 'the first press only asks')
+  assert.deepEqual(kept(), [true, 40], 'the first press only asks')
+  assert.equal(o.reset.label, 'RESET DATA?')
+  wait(10)
+  press()
+  assert.deepEqual(kept(), [true, 40], 'a double tap is one press')
+  wait(150)
+  assert.equal(o.reset.label, 'RESET DATA', 'the row lets go')
+  press()
+  assert.deepEqual(kept(), [true, 40], 'and asks again')
+  game.touchMode = true
+  assert.equal(o.reset.label, 'TAP AGAIN')
+  o.menu.i-- // the cursor leaves the row
+  wait(1)
+  o.menu.i++
+  assert.equal(o.reset.label, 'RESET DATA')
+  press()
+  wait(40)
   press()
   assert.equal(store['ghost-slugger.v3.run'], undefined)
   assert.deepEqual([game.save.soul, game.save.settings.music, game.lastScore], [0, 0, 0])
+  // a finger has the BACK key; the row is for the stick
+  assert.equal(row(o, 'BACK').hidden, true)
+  game.touchMode = false
+  assert.equal(row(o, 'BACK').hidden, false)
+  // the CONTROLS sheet prints one button, BACK: a tap on the table is not it
+  o.controls = true
+  input.pointer = { x: 200, y: 120 }
+  o.update(game)
+  input.pointer = null
+  assert.equal(o.controls, true)
+  input.pressed.back = true
+  o.update(game)
+  input.pressed.back = false
+  assert.equal(o.controls, false)
   // from PAUSE there is a run on the table that would save itself again
   const p = new Options({ run: {} })
   p.enter(game)
   assert.equal(row(p, 'RESET DATA').hidden, true)
   assert.equal(row(o, 'RESET DATA').hidden, false)
+})
+
+test('a press that throws something away counts from half a second after it was asked for', () => {
+  assert.equal(asked(0), false, 'not asked')
+  assert.equal(asked(undefined), false)
+  assert.equal(asked(ASK), false)
+  assert.equal(asked(ASK - 0.2), false, 'a double tap')
+  assert.equal(asked(ASK - 0.5), true)
+  assert.equal(asked(0.01), true)
+})
+
+test('LAST PITCH paused: the pad steps aside for RESUME, and a CHARGE let go of is not swung', async () => {
+  const { LastPitch } = await bundle('scenes/lastpitch.js')
+  const input = new Input()
+  const game = { input, sfx() {}, touchMode: true }
+  const p = new LastPitch({ build: { chargeTime: 1 }, strikes: 0 })
+  assert.equal(p.wantsPad(), true)
+  p.hold = 20
+  p.lvl = 1
+  p.pauseNow(game)
+  assert.equal(p.wantsPad(), false, 'so the picture takes taps')
+  input.pointer = { x: 100, y: 100 }
+  p.update(game)
+  input.pointer = null
+  assert.equal(p.paused, true, 'only the label resumes')
+  input.tapLabel('ok')
+  p.update(game)
+  assert.deepEqual([p.paused, p.hold, p.lvl, p.wantsPad()], [false, null, 0, true])
+  // ATTACK still down on the way back keeps its CHARGE
+  p.hold = 20
+  p.pauseNow(game)
+  input.pressed.ok = input.pressed.a = input.held.a = true
+  p.update(game)
+  assert.deepEqual([p.paused, p.hold], [false, 20])
+})
+
+test('PROLOGUE: SKIP is its own label, and nothing else in that corner skips', async () => {
+  const { StageIntro } = await bundle('scenes/map.js')
+  const input = new Input()
+  const game = { input, sfx() {}, touchMode: false }
+  const open = () => {
+    const s = new StageIntro({ stage: 0, prologue: true, char: 'danbi' })
+    s.pf = 70
+    s.on = 60
+    return s
+  }
+  // Z NEXT is printed at x 404..433: a click there that missed the label is still a page turn
+  let s = open()
+  input.pointer = { x: 414, y: 8 }
+  s.update(game)
+  input.pointer = null
+  assert.deepEqual([!!s.panels, s.pf], [true, 165])
+  s = open()
+  input.tapLabel('back')
+  s.update(game)
+  assert.equal(s.panels, null)
 })
 
 test('the factory HI-SCORE names all four sluggers, in an old save too; a played row is left alone', async () => {

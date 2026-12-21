@@ -245,6 +245,7 @@ export class Menu {
   update(game) {
     const inp = game.input
     const n = this.items.length
+    this.skip() // a row can hide under the cursor (BACK, once a finger takes over)
     if (inp.pressed.up) {
       this.i = (this.i - 1 + n) % n
       this.skip(-1)

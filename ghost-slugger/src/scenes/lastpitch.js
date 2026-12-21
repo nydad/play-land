@@ -4,7 +4,7 @@
 // The rules and the points are in sim/pitch.js.
 import * as g from '../core/gfx.js'
 import { W, H, clamp } from '../core/util.js'
-import { C, btn } from '../view/ui.js'
+import { C, btn, hints } from '../view/ui.js'
 import { paletteOf } from '../data/palettes.js'
 import { CHARACTERS } from '../data/characters.js'
 import { PITCH, PITCH_PTS, STRIKES, beatOf, releaseOf, judge, chargeFrames } from '../sim/pitch.js'
@@ -241,7 +241,7 @@ export class LastPitch {
   // on the touchscreen the fight's own pad, so ATK can be held for the CHARGE
   batOnly = true
   wantsPad() {
-    return !this.res && !this.hit
+    return !this.res && !this.hit && !this.paused
   }
   // a tap now would meet the ball (the QA journey presses on it)
   get ready() {
@@ -257,10 +257,14 @@ export class LastPitch {
     if (inp.pressed.pause && !inp.pressed.ok) {
       this.paused = !this.paused
       game.sfx('pause')
+      if (!this.paused) this.drop(inp)
       return
     }
     if (this.paused) {
-      if (inp.pressed.a || inp.pressed.ok || inp.pointer) this.paused = false
+      if (inp.pressed.a || inp.pressed.ok) {
+        this.paused = false
+        this.drop(inp)
+      }
       return
     }
     if (this.hs > 0) return void this.hs--
@@ -325,6 +329,12 @@ export class LastPitch {
     if (this.res || this.paused) return
     this.paused = true
     game.sfx('pause')
+  }
+  // a CHARGE let go of during the pause is given up, not swung at the first frame back
+  drop(inp) {
+    if (inp.held.a || inp.held.ok) return
+    this.hold = null
+    this.lvl = 0
   }
   charge(game) {
     this.hold++
@@ -604,15 +614,15 @@ export class LastPitch {
       const counted = clamp((this.resF - SCORE_START) / (NEXT_AT - SCORE_START), 0, 1)
       const shown = run.score - Math.round(this.gain * (1 - counted))
       mid('SCORE ' + String(shown).padStart(8, '0'), 236, C.cream)
-      if (this.resF > NEXT_AT) mid(a + ' NEXT', 252, C.dim, 's')
+      if (this.resF > NEXT_AT) hints(game, [['ok', 'NEXT']])
       return
     }
+    // paused (ESC, II, or the tab lost focus): the bar says how to go on, not how to swing
+    if (this.paused) return hints(game, [['ok', 'RESUME', game.touchMode ? C.gold : C.cream]], 249)
     if (this.call && t - this.call.t < 50) mid(CALL[this.call.n], 92, C.red, 'l', 2)
     if (!this.n && t < 70) mid('BATTER UP', 92, C.gold, 'l', 2)
     const left = beatOf(this.n) - t
     const now = this.ready || (this.hold != null && Math.abs(left + PITCH.lag) <= PITCH.win)
-    // paused (ESC, or the tab lost focus): the bar says how to go on, not how to swing
-    if (this.paused) return mid(btn(game, 'ok') + '  RESUME', 240, C.cream)
     if (this.hit) mid('', 240, C.gold)
     else if (this.why) mid(this.why, 236, C.cyan, 'l')
     else if (now) {

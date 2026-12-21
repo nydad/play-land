@@ -167,8 +167,14 @@ game.toggleFullscreen = () => {
   if (d.fullscreenElement) return d.exitFullscreen?.()
   const go = () =>
     wrap.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {}))
-  // a finger is a gesture only once it lifts: refused on its way down, ask again then
-  go()?.catch(() => window.addEventListener('pointerup', () => go()?.catch(() => {}), { once: true }))
+  // a finger is a gesture only once it lifts: refused on its way down, ask again as it does. A
+  // gamepad press is never one.
+  go()?.catch(() => {
+    if (!game.touchMode || game.input.lastDevice === 'pad') return game.sfx('deny')
+    const lift = () => go()?.catch(() => {})
+    window.addEventListener('pointerup', lift, { once: true })
+    setTimeout(() => window.removeEventListener('pointerup', lift), 1000)
+  })
 }
 // a fight and the LAST PITCH pause themselves when the tab goes away
 document.addEventListener('visibilitychange', () => {

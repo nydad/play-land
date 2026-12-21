@@ -2,7 +2,7 @@
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas, fmtTime } from '../core/util.js'
 import { panel, hints, HI_TITLE, RANKS, C } from '../view/ui.js'
-import { inside, letterTap } from '../core/taps.js'
+import { inside, letterTap, ASK, asked } from '../core/taps.js'
 import { addHi, rankOf } from '../save.js'
 import { CHARACTERS, ROSTER } from '../data/characters.js'
 import { paletteOf, owned } from '../data/palettes.js'
@@ -59,8 +59,8 @@ export class Continue {
     }
     // a tap has nothing to hold: the first one on GIVE UP asks, a second one ends the run
     if (inp.tapped === 'back' && this.t > 0.5) {
-      if (this.sure > 0) return flow.gameOver(game, this.run, this.fight)
-      this.sure = SURE
+      if (asked(this.sure)) return flow.gameOver(game, this.run)
+      this.sure ||= ASK
       game.sfx('deny')
     } else if (tap || inp.any) this.sure = 0
     else this.sure = Math.max(0, (this.sure || 0) - 1 / 60)
@@ -139,7 +139,7 @@ export class Continue {
     hints(game, [
       ['lr', 'SELECT'],
       ['ok', 'CONTINUE'],
-      this.sure > 0 ? ['back', quit[0], C.red] : ['back', quit[1]],
+      this.sure > 0 ? ['back', quit[0], asked(this.sure) ? C.red : C.dim] : ['back', quit[1]],
     ])
     // the hold fills a red bar under its label
     if (this.give > 0) {
@@ -150,7 +150,6 @@ export class Continue {
   }
 }
 const GIVE_UP = 0.6 // seconds the GIVE UP key is held on CONTINUE
-const SURE = 2.5 // seconds a tapped GIVE UP waits for the second tap
 const START = [130, 176, 220, 34] // PRESS START, as a tap
 
 // 'GATE 2  CONTINUE 1/2' while the next GATE can still open, 'GATE 2 CLOSES' on the coin that
@@ -466,7 +465,8 @@ export class Ending {
       g.alpha(1)
     }
     if (f >= E.roll && f < E.end + 30) this.drawRoll(game)
-    if (f >= E.results) this.drawResults(game)
+    // on a phone the panel stands 5 px up, clear of the NEXT key
+    if (f >= E.results) g.offset(0, game.touchMode ? -5 : 0, () => this.drawResults(game))
     if (f >= E.end) {
       const im = g.img.theend
       const k = f - E.end

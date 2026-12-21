@@ -352,7 +352,7 @@ function battery(w, e, p, m, dt) {
       const delay = (e.phase === 1 ? [0.74, 0.54, 0.67] : [0.61, 0.84, 0.48])[i]
       e.frame = e.def.sprite[2]
       if (begin(m)) {
-        e.dir = w.belt?.edition >= 7 ? m.side : e.x < w.midX ? 1 : -1
+        e.dir = w.belt?.edition >= 7 ? m.side || (m.back < w.midX ? 1 : -1) : e.x < w.midX ? 1 : -1
         m.aim = p.y
         m.lane = lane(w, e, e.x, m.aim, e.dir, SHOT_DEPTH, delay, true)
         warn(w, e, delay)
@@ -451,7 +451,7 @@ function moon(w, e, p, m, dt) {
           )
       w.sfx('tell')
     }
-    e.y = approach(e.y, w.belt?.edition >= 7 ? m.stand : m.safe, dt * 105)
+    e.y = approach(e.y, w.belt?.edition >= 7 ? (m.stand ?? m.safe) : m.safe, dt * 105)
     if (m.t >= t) next(m)
   } else {
     e.frame = e.def.sprite[3]

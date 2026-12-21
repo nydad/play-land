@@ -6,6 +6,7 @@ import { SEAMS } from '../data/seams.js'
 import { procMul } from '../data/charms.js'
 import { burn } from './procs.js'
 import { batPlay } from './breakthrough.js'
+import { SET_TIME } from './marks.js'
 import { cutKite } from './daljip.js'
 
 export const FULL = 6
@@ -17,6 +18,13 @@ export const GOLD_CLOSE = RETURN + LATE
 export const SWEET_AT = RETURN - 0.07
 export const SWEET_WIDTH = 0.095
 export const perfectRing = (t) => Math.abs(t - SWEET_AT) <= SWEET_WIDTH
+// What a return is worth. A JUST return hits two and a half times as hard as the call, floors
+// everyone on its line and wins the amber back (street.js), when the press came from a set stance
+// (no swing or roll for SET_TIME): a JUST mashed out of a string is only the plain timed return.
+// A late or early one is a weak liner. The far wall still takes a charm of the ball's school.
+const JUST_MUL = 2.5
+const GOLD_POWER = 15
+const JUST_LAUNCH = [250, 200]
 // The time to press is shared by slow and fast bats. A swing already
 // paid for in the last frame of gold has nine more frames to connect.
 const committed = (a) => a.press && a.t - a.press.t <= 0.31 && a.t <= GOLD_CLOSE + CONTACT
@@ -113,8 +121,11 @@ export function ballInput(w, p, inp) {
   // An additional tap during an existing swing cannot re-date that
   // swing for a better result, or erase an already buffered return.
   if (a.press && a.t - a.press.t <= 0.31 && p.swingFrame >= a.press.frame) return
-  a.press = { t: a.t, x: inp.x, y: inp.y, frame: (w.frames || 0) + 1 }
+  const set = p.calmSince != null && w.time - p.calmSince >= SET_TIME
+  a.press = { t: a.t, x: inp.x, y: inp.y, frame: (w.frames || 0) + 1, set }
 }
+// a JUST return pressed from a set stance: the one that pays in full
+const clean = (a) => a.precise && !!a.press?.set
 
 export function goldWindow(a) {
   return a?.phase === 'back' && a.t >= GOLD_OPEN && (a.t <= GOLD_CLOSE || !!committed(a))
@@ -183,14 +194,14 @@ function strike(w, a, e, power, kind, launch) {
     juice: gold,
     hs: 4,
     goldBall: gold,
-    returned: gold && a.precise && !a.banked,
+    returned: gold && clean(a) && !a.banked,
     dir: kind === 'soul' ? a.echoDir : a.dir,
     school: kind,
     color,
     spark: color,
     zap: kind === 'thunder',
     breaks: direct && level > 0,
-    dmg: power * procMul(w.stage) * (a.precise ? 1.22 : 1),
+    dmg: power * procMul(w.stage) * (a.precise ? (gold && clean(a) ? JUST_MUL : 1.22) : 1),
     fin: !!launch,
     launch,
   }
@@ -345,12 +356,18 @@ function contact(w, a, e) {
   const gold = a.phase === 'gold'
   const { iron = 0, fire, soul, wind } = a.levels
   const launch =
-    gold && iron ? [336 + iron * 49, wind === 3 ? 315 : 200] : gold && wind === 3 ? [36, 315] : null
+    gold && iron
+      ? [336 + iron * 49, wind === 3 ? 315 : 200]
+      : gold && wind === 3
+        ? [36, 315]
+        : gold && clean(a)
+          ? JUST_LAUNCH
+          : null
   if (a.banked) {
     if (strike(w, a, e, 16, null, null)) a.hits.add(e)
     return
   }
-  if (!strike(w, a, e, (gold ? 23 : 6) + iron * (gold ? 4 : 2), null, launch)) return
+  if (!strike(w, a, e, (gold ? GOLD_POWER : 6) + iron * (gold ? 4 : 2), null, launch)) return
   a.hits.add(e)
   if (iron) w.run.count('ball_iron')
   if (a.struck) return

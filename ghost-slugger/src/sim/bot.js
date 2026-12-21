@@ -9,6 +9,7 @@ import { ahead } from './path.js'
 import { onBeat } from './rally.js'
 import { followable } from './techniques.js'
 import { Rng, bodyW } from '../core/util.js'
+import { COUNTER_SET } from './marks.js'
 
 // react    seconds of lag before a threat registers
 // dodge    chance to see a threat at all; perfect: it waits for the JUST DODGE
@@ -17,6 +18,8 @@ import { Rng, bodyW } from '../core/util.js'
 //          early: lets go before the HOME RUN; safe: looks round before it winds up
 // run, slide, air, pound, grab, dodgeAtk: how often it takes that chance
 // throwEye throws the held foe into the crowd, not wherever it happens to face
+// counter  holds the bat through a wind-up in reach and starts the swing on the flash (COUNTER);
+//          counterEye: spread (s) of that start round the flash
 export const SKILLS = {
   novice: {
     react: 0.32,
@@ -36,6 +39,8 @@ export const SKILLS = {
     grab: 0.2,
     throwEye: 0.2,
     dodgeAtk: 0.12,
+    counter: 0.05,
+    counterEye: 0.1,
   },
   average: {
     react: 0.19,
@@ -52,9 +57,11 @@ export const SKILLS = {
     slide: 0.55,
     air: 0.3,
     pound: 0.65,
-    grab: 0.4,
+    grab: 0.75,
     throwEye: 0.6,
     dodgeAtk: 0.45,
+    counter: 0.55,
+    counterEye: 0.07,
   },
   expert: {
     react: 0.11,
@@ -73,9 +80,11 @@ export const SKILLS = {
     slide: 0.8,
     air: 0.45,
     pound: 0.95,
-    grab: 0.55,
+    grab: 0.9,
     throwEye: 0.9,
     dodgeAtk: 0.8,
+    counter: 0.85,
+    counterEye: 0.05,
   },
 }
 const AIR = ['jump', 'airswing', 'airatk']
@@ -273,6 +282,7 @@ export class Bot {
         else if (Math.abs(dx) < 44) threat = { e: d, rush: true }
       }
     }
+    const ctr = !jump && this.counterRead(w, p)
     // ----- respond -----
     const free = ['idle', 'walk', 'atk', 'charge'].includes(p.st)
     const reading =
@@ -289,6 +299,9 @@ export class Bot {
     if (reading || follow) {
       this.chg = this.plan = null
       Object.assign(out, { x: 0, y: 0, a: false }, reading || follow)
+    } else if (ctr && (!threat || threat.e === ctr.e)) {
+      this.chg = this.plan = null
+      Object.assign(out, ctr.out)
     } else if (jump && free && p.st !== 'atk') {
       out.b = true
       this.plan = this.chg = null
@@ -383,6 +396,49 @@ export class Bot {
     if (this.seen.size > 200) this.seen.clear()
     return f
   }
+  // COUNTER: a regular winding up in reach and facing her. Stand in its lane with the bat down,
+  // then start the swing on the flash (marks.js setCounter). One roll per wind-up; it only tries
+  // when it can stand still long enough before the flash for the swing to count.
+  counterRead(w, p) {
+    const s = this.s
+    let c = this.ctr
+    if (c && (c.e.dead || c.e.st !== 'tell' || c.e.tell !== c.tell || w.time > c.until)) c = this.ctr = null
+    if (!c) {
+      if (!s.counter || !w.belt || w.phase !== 'fight' || p.z > 0 || p.held) return null
+      if (p.st !== 'idle' && p.st !== 'walk' && p.st !== 'atk') return null
+      for (const e of w.enemies) {
+        if (e.st !== 'tell' || e.dead || e.ally || e.def.boss || e.bounty || e.tell < 0.19) continue
+        if (e.kind === 'howl' || e.kind === 'sweep') continue
+        const dx = e.x - p.x
+        if (Math.abs(dx) > 40 + bodyW(e) || Math.abs(e.y - p.y) > 9 || e.dir !== (Math.sign(-dx) || 1))
+          continue
+        const left = e.tell - e.t
+        if (left < 0.12 || e.t < s.react) continue
+        if (!this.chance(e, 'counter', s.counter)) continue
+        const g = (this.rng.next() + this.rng.next() + this.rng.next() - 1.5) * 2
+        const at = Math.max(0.02, 0.14 + g * s.counterEye)
+        // it has to stand set a moment before the flash: the swing in hand runs out first
+        const a = p.atk
+        const busy =
+          p.st === 'atk' && a
+            ? Math.max(0, a.start + a.active + a.rec - p.t * 60 * w.b.atkSpeed) / (60 * w.b.atkSpeed)
+            : 0
+        const still = p.st === 'atk' ? -busy : p.stillSince != null ? w.time - p.stillSince : 0
+        if (still + left - at < COUNTER_SET + 0.02) continue
+        c = this.ctr = { e, at, tell: e.tell, until: w.time + left + 0.1 }
+        break
+      }
+      if (!c) return null
+    }
+    const e = c.e
+    const out = { x: 0, y: Math.abs(e.y - p.y) > 2 ? Math.sign(e.y - p.y) : 0, a: false }
+    if (p.st === 'atk' || this.prev.a || e.tell - e.t > c.at) return { e, out }
+    out.x = Math.sign(e.x - p.x) || p.dir
+    out.y = 0
+    out.a = true
+    this.ctr = null
+    return { e, out }
+  }
   // one roll per chance: the same foe in the same state gives the same answer until it changes
   // state, so a long walk-in is one decision, not sixty
   chance(o, what, p) {
@@ -436,6 +492,10 @@ export class Bot {
         return
       }
       if ((a.rise || a.chase || a.volley) && followable(p) && this.chance(p.hitSet, 'follow', s.aim)) {
+        // on the beat when it can (rally.js onBeat), the way it plays the string's branch below
+        const f = p.t * 60 * w.b.atkSpeed
+        if (this.chance(p.hitSet, 'beat', 0.73 * s.safe) && f < a.start + a.active + 6 && !onBeat(p, f))
+          return
         if (!a.rise) {
           const bodies = w.enemies.some((e) => w.targetable(e) && e.st !== 'air' && (e.x - p.x) * p.dir > 40)
           if (a.chase && this.chance(p.hitSet, 'volley', s.air)) out.y = -1
@@ -624,7 +684,8 @@ export class Bot {
       this.parked = false
     } else this.parked = true
     if (Math.abs(dy) > 3 && this.rng.chance(s.aim)) out.y = Math.sign(dy)
-    const inRange = adx < reach + 8 && Math.abs(dy) < 9
+    // a sure hand knows the bat reaches past the spot it walks to
+    const inRange = adx < reach + 8 + (10 * Math.max(0, s.aim - 0.6)) / 0.4 && Math.abs(dy) < 9
     if (inRange) {
       this.press(out)
       if (this.rng.chance(0.45 - 0.32 * s.safe)) out.a = false

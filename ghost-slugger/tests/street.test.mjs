@@ -701,6 +701,8 @@ test('hit tiers, single-impact guard and recovery only for the latest wound', ()
     const p = w.player
     assert.equal(p.hp, char === 'danbi' ? 108 : 88)
     const e = foe(w, 'talgwi')
+    // read the tiers at the base scale: STAGE 1 softens a foe's blow (damage.js STREET_DAMAGE)
+    e.dmgMul = 1
     const b = { def: { boss: true }, dmgMul: 1.25 }
     assert.ok(impactDamage(w, 10, e, { shot: true }) < impactDamage(w, 10, e, {}))
     assert.ok(impactDamage(w, 16, b, { down: true }) > impactDamage(w, 16, e, { down: true }))
@@ -750,14 +752,19 @@ test('readable hit trail is invariant to draw frequency', () => {
 })
 
 test('counter at contact interrupts a parry, hits hard and reclaims amber', () => {
-  for (const late of [false, true]) {
+  // early: a swing well before the flash; set: begun on the flash from a standstill; mash: begun
+  // on the flash, straight out of the swing before it
+  for (const style of ['early', 'set', 'mash']) {
+    const late = style === 'set'
     const w = at(4, 3),
       p = w.player
     p.dir = 1
     p.hp = 80
     p.claim = 12
     p.claimUntil = 6
-    const e = foe(w, 'geomgwi', { st: 'tell', kind: 'parry', tell: 0.6, t: late ? 0.52 : 0.2 })
+    p.swingT = w.time - 0.06
+    p.setFor = p.stillFor = style === 'mash' ? 0 : 1
+    const e = foe(w, 'geomgwi', { st: 'tell', kind: 'parry', tell: 0.6, t: style === 'early' ? 0.2 : 0.52 })
     w.hit(e, { kind: 'bat', dmg: 9, dir: 1 })
     if (late) {
       assert.ok(e.hp < e.max)

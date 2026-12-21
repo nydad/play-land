@@ -35,7 +35,7 @@ import { passage } from '../data/passages.js'
 import { enterPass, followPass, STREET_Y, MIDDLE, streetFloor } from './passage.js'
 import { stepDrive } from './drive.js'
 import { spill } from './crew.js'
-import { COUNTER_TIME } from './marks.js'
+import { setCounter, COUNTER_SET, OPENER, OPEN_HIT } from './marks.js'
 import { World, LEFT } from './world.js'
 import { VW, Rng, clamp } from '../core/util.js'
 import { STAGES } from '../data/stages.js'
@@ -717,12 +717,13 @@ export class StreetWorld extends World {
     }
   }
   // A clean counter recovers only the amber section of this last blow.
-  // Taking another hit replaces that section, never stockpiles it.
-  recover() {
+  // Taking another hit replaces that section, never stockpiles it. `share`: a clean opener wins
+  // back part of it and leaves the rest standing.
+  recover(share = 1) {
     const p = this.player
     if (!(p.claim > 0 && p.claimUntil > this.time) || p.dying || p.hp <= 0) return
-    const n = Math.min(p.claim, this.b.maxHp - p.hp)
-    p.claim = 0
+    const n = Math.min(Math.round(p.claim * share), this.b.maxHp - p.hp)
+    p.claim = share < 1 ? Math.max(0, p.claim - n) : 0
     if (n <= 0) return
     p.hp += n
     this.run.count('rallies')
@@ -732,14 +733,15 @@ export class StreetWorld extends World {
   }
   hit(e, info) {
     const p = this.player
+    // a swing begun on the flash, from a set stance (marks.js setCounter)
     const counter =
       !info.proc &&
       (info.kind === 'bat' || info.kind === 'air' || info.kind === 'charge') &&
       e.st === 'tell' &&
-      e.tell - e.t <= COUNTER_TIME &&
       e.tell >= 0.19 &&
       (e.x - p.x) * p.dir > 0 &&
-      e.dir !== p.dir
+      e.dir !== p.dir &&
+      setCounter(p, this.time, e.tell - e.t)
     if (
       e.st === 'tell' &&
       e.kind === 'parry' &&
@@ -755,6 +757,9 @@ export class StreetWorld extends World {
       // a launch that breaks armour or a last-beat reversal still wins.
       // Keep the swing in the combo. No clean contact or damage effects.
       info.blocked = true
+      // the bat bounces off and she stands set for the riposte's flash (marks.js setCounter)
+      p.parryBack = true
+      p.calmSince = p.stillSince = this.time - COUNTER_SET
       const first = !e.parried
       e.parried = true
       if (first) {
@@ -793,10 +798,29 @@ export class StreetWorld extends World {
         e.freed = true
       }
     }
+    // a spike rallies on a body already in the air, pressed on the beat (rally.js onBeat)
+    const juggled = info.spike && info.precise && e.st === 'air'
+    const opener =
+      !counter &&
+      info.kind === 'bat' &&
+      !info.proc &&
+      !e.def.boss &&
+      !p.hitSet?.size &&
+      (p.setFor ?? 0) >= COUNTER_SET
+    if (opener) info = { ...info, dmg: info.dmg * OPEN_HIT }
     const tipPot = e.st === 'tell' && e.kind === 'broth' && !info.proc
     const disarm = e.st === 'tell' && e.kind === 'case' && !e.unpacked && !info.proc
+    // It hits twice as hard and sends the body down the lane as a line drive.
     if (counter)
-      info = { ...info, counter: true, crit: true, breaks: true, hs: 8, launch: info.launch || [220, 185] }
+      info = {
+        ...info,
+        counter: true,
+        crit: true,
+        breaks: true,
+        hs: 8,
+        dmg: info.dmg * 2,
+        launch: info.launch ? [Math.max(300, info.launch[0]), info.launch[1]] : [300, 190],
+      }
     if (e.def.daljip && this.targetable(e)) info = festivalHit(this, e, info)
     const landed = super.hit(e, info)
     if (!landed) return false
@@ -819,6 +843,7 @@ export class StreetWorld extends World {
     }
     if (counter) {
       this.run.count('counters')
+      this.score(400, true)
       this.pop(p.x, p.y - 81, 'COUNTER', '#7ef6f2', { prio: 2 })
       p.inv = Math.max(p.inv, 0.18)
       this.spirit(12)
@@ -827,10 +852,12 @@ export class StreetWorld extends World {
     if (
       counter ||
       info.kind === 'throw' ||
+      (info.returned && info.goldBall) ||
       (info.kind === 'charge' && info.crit) ||
-      (info.kind === 'air' && info.spike)
+      (info.kind === 'air' && juggled)
     )
       this.recover()
+    else if (opener) this.recover(OPENER)
     return true
   }
   kill(e, info) {

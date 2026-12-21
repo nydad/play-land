@@ -113,6 +113,7 @@ export function updateShots(w, edt, dt) {
             color: s.color,
             breaks: s.reflected,
             school: s.reflected ? null : s.school,
+            plain: s.plain,
           })
           if (s.reflected) {
             if (s.kind === 'yagwang') w.run.count('thiefHits')
@@ -232,7 +233,11 @@ export function updateHazards(w, dt) {
     h.t += clock
     if (h.t >= h.life) {
       if (h.kind === 'decoy')
-        procs.explode(w, h.x, h.y, 34, h.dmg, '#5ef0ff', { school: h.school, shared: h.shared })
+        procs.explode(w, h.x, h.y, 34, h.dmg, '#5ef0ff', {
+          school: h.school,
+          shared: h.shared,
+          plain: h.plain,
+        })
       h.gone = true
       continue
     }
@@ -298,8 +303,9 @@ export function updateHazards(w, dt) {
                 stun: 0.1,
                 color: h.color,
                 school: h.school,
+                plain: h.plain,
               })
-              if (h.kind === 'flame') procs.burn(w, e, h.dps * 0.6, 2)
+              if (h.kind === 'flame') procs.burn(w, e, h.dps * 0.6, 2, h.plain)
             }
           }
         }

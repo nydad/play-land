@@ -12,6 +12,23 @@ export function inMelee(b, p) {
 // The tip is a separate, short-lived contact on the same locked row.
 export const COUNTER_TIME = 0.12
 export const FLASH_TIME = 0.21
+// Standing set: no swing, roll or stagger for SET_TIME (player.js keeps setFor and rollSet). A JUST
+// DODGE or a JUST HIT made from a set stance wins the amber back (procs.js).
+export const SET_TIME = 0.15
+// A COUNTER is a swing started on the flash (the last FLASH_TIME of a wind-up) that lands before
+// the blow, by a batter who stood still for COUNTER_SET first: set, and not stepping along the
+// street (player.js stillFor; a step up or down the lanes is still). A string, a roll, a walk-in
+// or a tap that happens to run into the flash is no COUNTER.
+export const COUNTER_SET = 0.3
+export function setCounter(p, now, left) {
+  if (p.swingT == null) return false
+  return now - p.swingT + left <= FLASH_TIME && (p.stillFor ?? 0) >= COUNTER_SET
+}
+// A clean opener: the first contact of a swing begun after standing set for COUNTER_SET (a walk-in
+// counts) on a street foe. It hits OPEN_HIT harder and wins back OPENER of the amber (street.js
+// recover). A mashed string never has one.
+export const OPENER = 0.6
+export const OPEN_HIT = 1.6
 export function spearTip(e) {
   const left = e.tell - e.t
   if (e.st !== 'tell' || e.kind !== 'pike' || left > FLASH_TIME || e.dead) return

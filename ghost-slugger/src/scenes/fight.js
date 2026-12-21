@@ -2,6 +2,7 @@
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
 import { sweetAtRelease } from '../sim/player.js'
+import { learn as teachLearn, teachTip } from '../sim/teach.js'
 import { World } from '../sim/world.js'
 import { StreetWorld } from '../sim/street.js'
 import { captureStreet, restoreStreet } from '../sim/checkpoint.js'
@@ -391,130 +392,16 @@ export class Fight {
 }
 
 // Keep the verbs the player learned between rooms and on resume. This is UI-only.
-function lesson(run) {
-  return (run.lesson ??= {})
-}
 function learn(w) {
-  const run = w.run
-  if (!run.rookie || run.gate) return
-  const l = lesson(run),
-    p = w.player
-  if (w.stats.damage > 0) l.line = true
-  // a full CHARGE let go as a swing (a hit taken while holding does not count)
-  if (l.armed && p.st !== 'charge' && p.atk?.kind === 'charge') l.full = true
-  l.armed = p.st === 'charge' && p.chargeLvl === 2
-  if (w.stats.sweetHomer || w.fx.some((f) => f.type === 'text' && f.text === 'SWEET SPOT')) l.sweet = true
-  if (w.stats.homer || run.homers) l.homer = true
-  if (w.stats.reflect) l.reflect = true
-  // in the air as the quake lands
-  if (p.z > 0 && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t && h.life - h.t < 0.1))
-    l.jump = true
+  if (!w.run.demo) teachLearn(w)
 }
 
-// Threats and moving stage devices keep priority. New moves also reach
-// a player coming back with a v4 profile, once, without a modal lesson.
-function fightTip(game, w) {
-  if (w.player.st === 'clinch' && w.player.t < 0.34)
-    return { text: btn(game, 'b') + '  점프 탈출!', col: C.cyan, fill: 1 - w.player.t / 0.34 }
-  const basic = w.run.rookie && !w.run.gate
-  const moves =
-    w.belt &&
-    !w.run.stage &&
-    !w.boss &&
-    (w.run.batTips || w.run.rallyTips || w.run.weaveTips || w.run.signatureTip)
-  if (w.phase !== 'fight' || (!basic && !moves) || w.player.dying || gimPlate(w)) return
-  const p = w.player,
-    a = btn(game, 'a'),
-    l = lesson(w.run)
-  // A demonstration is most useful while the three bodies are in
-  // position. Do not let the later general tips overwrite this cue.
-  if (
-    w.room.opener &&
-    w.wave === 1 &&
-    w.belt?.edition >= 6 &&
-    w.time - w.belt.started < 5.65 &&
-    !w.run.tally.bank &&
-    w.enemies.some((e) => e.type === 'jeung' && !e.dead) &&
-    p.st !== 'charge' &&
-    !p.relay
-  )
-    return { text: a + '  ▶  ↓+' + btn(game, 'c') + '  ▶  ' + a + '  옆으로 꺾기', col: C.gold }
-  // a threat on screen goes first
-  if (basic && !l.jump && w.boss && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t))
-    return { text: btn(game, 'b') + '  JUMP!', col: C.cyan }
-  if (basic && !l.reflect && !w.boss && w.shots.some((s) => s.owner !== 'p' && s.reflect && !s.gone))
-    return { text: a + '  JUST HIT', col: C.cyan }
-  if (w.belt?.fork || w.belt?.orb || w.belt?.hunt) return
-  // A single line a few seconds into each early pack. It expires
-  // even when the player ignores the suggestion. Never delay a wave.
-  if (moves) {
-    const elapsed = w.time - w.belt.started
-    if (w.landmark && !w.landmark.spent && w.landmark.t < 3.5) return
-    if ((w.belt.receipt && w.time - w.belt.receipt.t < 1.6) || p.relay?.until > w.time) return
-    if (elapsed > 1.25 && elapsed < 5.65 && p.st !== 'charge') {
-      const n = w.belt.index
-      if (w.run.signatureTip === w.run.char && n === (w.run.batTips ? 3 : 1)) {
-        if (p.sheet === 'sori' && !w.run.tally.echoHits)
-          return { text: a + ' 적중  ·  금빛에 다시 ' + a + '  옆줄까지 울리기', col: '#ffb6e4' }
-        if (p.sheet === 'gangsoe' && !w.run.tally.ssireum)
-          return { text: a + ' 적중  ·  앞+' + a + ' 잡고 ↓+' + a + '  메치기', col: C.gold }
-      }
-      if (w.run.weaveTips) {
-        const c = btn(game, 'c')
-        if (n === (w.run.batTips || w.run.rallyTips ? 7 : 2) && !w.run.tally.pivot)
-          return { text: a + ' 적중  ·  ' + c + '  적을 넘고 금빛에 ' + a, col: C.cyan }
-        if (n === 8 && !w.run.tally.bank)
-          return { text: a + ' 적중  ·  ↓+' + c + '  옆으로 피하고 ' + a, col: C.gold }
-        if (n === 12 && !w.run.tally.reentry)
-          return { text: a + ' 적중  ·  뒤+' + c + '  물러섰다가 ' + a, col: C.cyan }
-      }
-      if (w.run.rallyTips) {
-        if (n === 1 && !w.run.batTips && !w.run.tally.hooks)
-          return { text: '첫 타 적중  ·  뒤 + ' + a + '  적 모으기', col: C.cyan }
-        if (n === 2 && !w.run.batTips && !w.run.tally.vaults)
-          return { text: '적중 뒤  ' + btn(game, 'b') + '  넘어차기', col: C.gold }
-        if (n === 5 && !w.run.tally.hooks)
-          return { text: '첫 타 적중  ·  뒤 + ' + a + '  적 모으기', col: C.cyan }
-        if (n === 6 && !w.run.tally.vaults)
-          return { text: '적중 뒤  ' + btn(game, 'b') + '  넘어차기', col: C.gold }
-        if (n === 9 && !w.run.tally.volleys)
-          return { text: '공중 추격 뒤  ↑ + ' + a + '  한 번 더', col: C.cyan }
-        if (n === 10 && !w.run.tally.rebats)
-          return { text: '공중 추격 뒤  ↓ + ' + a + '  튕기면 ' + a, col: C.gold }
-      }
-      if (!w.run.batTips) return
-      if (w.belt.index === 1 && !w.run.tally.launches)
-        return { text: a + ' 적중 뒤  ↑ + ' + a + '  띄우기', col: C.cyan }
-      if (w.belt.index === 2 && !w.run.tally.spikes)
-        return { text: '적이 뜨면  ' + a + '  두 번  공중 추격', col: C.gold }
-      if (w.belt.index === 3 && !w.run.tally.sweeps)
-        return { text: a + ' 적중 뒤  ↓ + ' + a + '  뒤까지 회전', col: C.cyan }
-      if (
-        w.belt.index === 4 &&
-        p.sp >= 100 &&
-        !['comet', 'doublecut', 'ribbon', 'ram'].some((k) => w.run.tally[k])
-      )
-        return { text: a + ' 길게  보랏빛에 떼기  SP -1', col: '#f0b6ff' }
-    }
-  }
-  if (!basic || (p.st === 'charge' && p.focus > 0)) return
-  if (w.run.stage || w.boss || l.homer || (w.belt && (w.belt.index > 0 || w.phaseT > 8))) return
-  if (p.st === 'charge') {
-    // the bar runs to the flash; the flash is the SWEET SPOT, and a late release still swings big
-    const fill = Math.min(1, p.charge / 0.8)
-    if (p.chargeLvl < 2)
-      return { text: l.full ? 'RELEASE ON FLASH' : a + ' HOLD  CHARGE', col: C.cream, fill }
-    const sweet = sweetAtRelease(p, w.b, 1 / 60)
-    return {
-      text: sweet ? 'RELEASE!  SWEET SPOT' : '완충  ·  ' + a + ' 떼기',
-      col: sweet ? C.gold : C.cyan,
-      fill,
-    }
-  }
-  if (w.room.opener && !w.area && w.phaseT < 3 && !l.line && !p.atk)
-    return { text: a + ' HOLD  CHARGE', col: C.gold }
-  if (!l.line) return { text: '↑↓ LINE UP  ' + a, col: C.cyan }
-  if (!l.full) return { text: a + ' HOLD  CHARGE', col: C.gold }
-  if (!l.sweet) return { text: 'RELEASE ON FLASH  SWEET SPOT', col: C.gold }
-  return { text: 'FULL CHARGE K.O.  HOME RUN!', col: C.gold }
+// One line at a time, chosen by sim/teach.js: an escape prompt, a threat, the first night's
+// three verbs, then at most one combo branch per district, each in a quiet moment.
+const TONES = { cyan: C.cyan, gold: C.gold, cream: C.cream }
+export function fightTip(game, w) {
+  const k = { a: btn(game, 'a'), b: btn(game, 'b'), c: btn(game, 'c') }
+  // the hazard plate names the area first; only an escape prompt cuts in
+  const tip = teachTip(w, k, { held: !!gimPlate(w), sweet: (p) => sweetAtRelease(p, w.b, 1 / 60) })
+  return tip && { text: tip.text, col: TONES[tip.tone] || C.cream, fill: tip.fill }
 }

@@ -3,6 +3,7 @@
 // Receive it with the same swing that bats back arrows or coins.
 import { Rng, VW } from '../core/util.js'
 import { jarAt } from './fortune.js'
+import { thiefOpen } from './teach.js'
 
 // Leave boss tells, rolling gates, elevators and the early tutorial
 // to themselves. One haunt early and one late, not always at the same stall.
@@ -26,6 +27,7 @@ export function inviteThief(w) {
   const b = w.belt
   b.footfall = null
   if (b.edition < 7 || !w.run.stitches?.roads[w.stage]?.up || w.arena || w.room.leader) return
+  if (!thiefOpen(w.run)) return
   const sites = hauntSites(w.run.seed, w.stage)
   if (sites.includes(w.room.index)) b.footfall = { after: w.time + (w.room.index === sites[0] ? 2.1 : 1.4) }
 }

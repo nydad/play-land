@@ -2,6 +2,7 @@
 import { Run, rookie } from '../sim/run.js'
 import { daySeed } from '../core/util.js'
 import { closeNight, rememberBall, rankOf, loadRun, clearRun } from '../save.js'
+import { setupNight, bankLessons } from '../sim/teach.js'
 import { Fight } from './fight.js'
 import { Title } from './title.js'
 import { StageIntro, MapScene } from './map.js'
@@ -29,19 +30,9 @@ export function newRun(game, o = {}) {
   run.prologue = !o.daily && !run.gate && !s.runs
   // a new save gets the gentle first group and the fight tips (sim/run.js rookie)
   run.rookie = !o.daily && rookie(s)
-  // New mechanics can teach themselves without resetting a returning profile.
-  run.batTips = !o.daily && !s.seenBatTips
-  if (run.batTips) s.seenBatTips = true
-  run.rallyTips = !o.daily && !s.seenRallies
-  if (run.rallyTips) s.seenRallies = true
-  run.weaveTips = !o.daily && !s.seenWeaves
-  if (run.weaveTips) s.seenWeaves = true
-  // A change of character costs no time in the middle of a fight. The
-  // next *start* with that batter can still teach the signature move.
-  if (!o.daily && ['sori', 'gangsoe'].includes(run.char) && !s.signatures[run.char]) {
-    run.signatureTip = run.char
-    s.signatures[run.char] = true
-  }
+  // A fresh profile meets the night over its first runs, and the combo branches come one per
+  // district until each has been shown (sim/teach.js). A change of batter mid-run teaches nothing.
+  setupNight(run, s, o)
   s.runs++
   game.persist()
   stageIntro(game, run)
@@ -104,6 +95,7 @@ export function roomCleared(game, fight) {
   if (node.kind === 'boss' || node.kind === 'street') {
     const s = game.save
     rememberBall(s, run)
+    bankLessons(s, run)
     s.totals.bosses++
     // Only the alternate colour is a reward. A player who already
     // bought it in DOJO must not get a second unlock announcement.
@@ -162,6 +154,7 @@ export function finalize(game, run, won) {
   clearRun()
   const s = game.save
   rememberBall(s, run)
+  bankLessons(s, run)
   closeNight(s, run, won)
   run.soul = run.soulEarned(won)
   s.soul += run.soul

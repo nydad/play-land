@@ -3,6 +3,7 @@ import { Rng, VW } from '../core/util.js'
 import { SEAMS, SEAM_IDS, MAX_SEAM } from '../data/seams.js'
 import { ALLEYS } from '../data/night.js'
 import { MIDDLE } from './passage.js'
+import { forkOpen } from './teach.js'
 
 export function firstBall(seed) {
   const first = new Rng(seed ^ 0x7365616d).pick(SEAM_IDS)
@@ -29,7 +30,8 @@ export function beforeFork(w) {
     w.belt?.edition >= 7 &&
     w.run.stitches &&
     w.room.index + 1 === ALLEYS[w.stage].at &&
-    !w.run.stitches.roads[w.stage]
+    !w.run.stitches.roads[w.stage] &&
+    forkOpen(w.run, w.stage)
   )
 }
 export function unveilFork(w) {

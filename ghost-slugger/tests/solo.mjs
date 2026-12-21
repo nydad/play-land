@@ -111,8 +111,9 @@ try {
   )
   console.log('PASS  Attract prompts distinguish all four power swings, spell tiers and dodge follow-ups')
   await start()
-  // An old suspend slot must continue along its own route. The first
-  // newly started street also teaches the new moves to a returning player.
+  // An old suspend slot must continue along its own route. A returning player meets the combo
+  // lessons one at a time: a lesson shown is banked when the run ends, the next run starts on the
+  // one after it, and DAILY teaches none (sim/teach.js).
   const returning = await page.evaluate(() => {
     const { Run, scenes, flow } = window.__gs
     const g = window.__game
@@ -134,10 +135,17 @@ try {
       const fight = new scenes.Fight(r, r.map.nodes[0])
       window.show(fight)
       const w = fight.w
-      w.enterBlock(2)
-      window.tick(130)
-      g.draw()
-      lessons.push([!!r.arcade, !!r.rookie, !!r.prologue, !!r.batTips, !!w.tipBox])
+      w.enterBlock(1)
+      // the wave is down and the sign has gone: the quiet a lesson waits for
+      w.enemies.length = 0
+      w.belt.receipt = null
+      // the tip plate is chosen as the frame is drawn
+      for (let i = 0; i < 130; i++) {
+        window.tick(1)
+        g.draw()
+      }
+      lessons.push([!!r.arcade, !!r.rookie, !!r.prologue, r.lessons[0] ?? null, !!w.tipBox])
+      if (!daily) flow.finalize(g, r, false)
     }
     localStorage.clear()
     return [hint, scene, lessons]
@@ -145,11 +153,11 @@ try {
   assert.match(returning[0], /STAGE 4.*GAME START/)
   assert.equal(returning[1], 'MapScene')
   assert.deepEqual(returning[2], [
-    [true, false, false, false, false],
-    [true, false, false, true, true],
-    [true, false, false, false, false],
+    [true, false, false, null, false],
+    [true, false, false, 'launch', true],
+    [true, false, false, 'chase', true],
   ])
-  console.log('PASS  A previous map run resumes and returning players see new move hints once')
+  console.log('PASS  A previous map run resumes, and a returning player gets one combo lesson after another')
   await start()
   const rear = await page.evaluate((zoom) => {
     const { Run, scenes } = window.__gs

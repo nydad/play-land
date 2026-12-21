@@ -7,6 +7,7 @@ import { procMul } from '../data/charms.js'
 import { burn } from './procs.js'
 import { batPlay } from './breakthrough.js'
 import { cutKite } from './daljip.js'
+import { ballOpen, stagedServe, clearAround } from './teach.js'
 
 export const FULL = 6
 export const RETURN = 0.64
@@ -24,7 +25,15 @@ export const atPlate = (a, p) =>
   a?.phase === 'back' && committed(a) && Math.abs(a.land.y - p.y) <= 18 && Math.abs(a.land.x - p.x) <= 66
 
 export const ready = (w) =>
-  w.belt?.edition >= 7 && w.run.stitches && !w.belt.orb && (!w.room.opener || w.wave >= 2)
+  w.belt?.edition >= 7 &&
+  w.run.stitches &&
+  !w.belt.orb &&
+  (!w.room.opener || w.wave >= 2) &&
+  ballOpen(w.run, w.stage)
+// A new profile's first serve (sim/teach.js): it waits, gauge full, until a finishing hit
+// leaves nobody within STAGED.clear px, then plays slow: the street at a third of its pace and
+// the ball's return at `pace`, until the first return lands. Then the ball serves as usual.
+export const STAGED = { clear: 150, pace: 0.6 }
 // Every bat can charge the ball. The first colour of the night rewards
 // a different route to it. Additional threads bring flight effects only.
 export function favourite(first, hit) {
@@ -78,6 +87,8 @@ export function feedBall(w, info) {
     })
   }
   if (b.pulse < FULL) return
+  const staged = stagedServe(w.run)
+  if (staged && !clearAround(w, STAGED.clear)) return
   b.pulse = 0
   const dir = info.dir || p.dir
   const count = w.run.tally.serves || 0
@@ -99,6 +110,7 @@ export function feedBall(w, info) {
     echoes: [],
     levels: { ...card.levels },
     color: SEAMS[card.first].color,
+    staged: staged || undefined,
   }
   w.run.count('serves')
   w.sfx('threadFly')
@@ -144,6 +156,8 @@ export function hitBack(w, p) {
   // Only a timed return can use the wall. A single matching school is
   // enough. Snapshot the equipped charms at contact, before new drops.
   a.bank = precise && Object.keys(a.levels).some((id) => w.b.schools.has(id))
+  // the staged serve always comes off the far wall: the first return is the show
+  if (a.staged) stagedReturn(w, a, p, dir, precise)
   a.hits = new Set()
   a.struck = false
   a.links = false
@@ -167,6 +181,16 @@ export function hitBack(w, p) {
   })
   if (a.ember) flare(w, a, a.ember)
   if (a.levels.soul) shadow(w, a, 0)
+}
+
+// The first return of a new profile lands like a boss knockdown: a long freeze, a shake, the
+// street slowed under the gold ball, and the far wall sending it back through.
+function stagedReturn(w, a, p, dir, precise) {
+  a.bank = true
+  w.hitstop = Math.max(w.hitstop, precise ? 12 : 9)
+  w.slow = Math.max(w.slow, 0.5)
+  w.kick(dir, 8, 9)
+  w.addFx({ type: 'ring', x: p.x, y: p.y, z: 30, r: 46, life: 0.36, color: '#ffe566' })
 }
 
 function strike(w, a, e, power, kind, launch) {
@@ -456,7 +480,9 @@ export function stepBall(w, dt) {
     a = b.orb
   if (!a) return
   if (w.player.dying || w.player.hp <= 0 || w.result || w.phase === 'clear') return retire(b, w)
-  a.t += dt
+  const slow = a.staged && (a.phase === 'out' || a.phase === 'back')
+  if (slow) w.slow = Math.max(w.slow, 2 * dt)
+  a.t += dt * (slow && a.phase === 'back' ? STAGED.pace : 1)
   if (a.phase === 'out' || a.phase === 'back') {
     // Lock the mark at gold. On a fast stairway the reachable edge can
     // move past it before the short animation ends. Keep it on the lip.

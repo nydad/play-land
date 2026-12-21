@@ -10,6 +10,7 @@ import { batPlay } from './breakthrough.js'
 import { SET_TIME } from './marks.js'
 import { cutKite } from './daljip.js'
 import { ballOpen, stagedServe, clearAround } from './teach.js'
+import { barrel } from './techniques.js'
 
 export const FULL = 6
 export const RETURN = 0.64
@@ -98,7 +99,8 @@ export function feedBall(w, info) {
       color: SEAMS[card.first].color,
     })
   }
-  if (b.pulse < FULL) return
+  // the gauge waits full while the fork's signs are up: one thing to read at a time
+  if (b.pulse < FULL || b.fork) return
   // a staged serve leaves on its own moment (stagedMoment), unless it has waited too long
   if (stagedServe(w.run) && (b.stagedWait || 0) < STAGED.wait) return
   serve(w, info.dir || p.dir)
@@ -140,7 +142,7 @@ const PINNED = new Set(['hurt', 'knock', 'down', 'getup', 'grabbed', 'slammed', 
 function stagedMoment(w, dt) {
   const b = w.belt,
     p = w.player
-  if (!(b.pulse >= FULL) || w.phase !== 'fight' || !ready(w) || !stagedServe(w.run)) return
+  if (!(b.pulse >= FULL) || b.fork || w.phase !== 'fight' || !ready(w) || !stagedServe(w.run)) return
   b.stagedWait = (b.stagedWait || 0) + dt
   if (b.stagedWait >= STAGED.wait || b.lastPitchAt > w.time || p.dying || PINNED.has(p.st)) return
   const patient = b.stagedWait < STAGED.wait / 2
@@ -199,10 +201,8 @@ export function hitBack(w, p) {
   a.phase = 'gold'
   a.t = 0
   a.dir = dir
-  a.x = p.x + dir * 12
   a.y = p.y
   a.vy = a.press.y * 145
-  a.z = 36
   a.precise = precise
   a.echoDir = -dir
   // Only a timed return can use the wall. A single matching school is
@@ -213,6 +213,16 @@ export function hitBack(w, p) {
   a.links = false
   // a staged serve's return goes at the bodies it waited for, and a JUST one off the far wall
   if (a.staged) dir = stagedReturn(w, a, p, precise)
+  // It leaves from the barrel, on the side it flies to. The first step still sweeps from her body
+  // out, so a ghost in her face is on the line too.
+  const [ahead, up] = barrel(p)
+  p.dir = dir
+  const x = p.x + dir * ahead,
+    z = p.z + up
+  // one stride short: stepBall moves it in this same frame, and the freeze holds it on the bat
+  a.x = x - dir * 9
+  a.z = z
+  a.sweepX = p.x + dir * 12
   w.run.count('returns')
   if (a.curve) w.run.count('curves')
   if (precise) w.run.count('golden')
@@ -223,9 +233,9 @@ export function hitBack(w, p) {
   w.kick(dir, precise ? 6 : 4, 7)
   w.addFx({
     type: 'spark',
-    x: p.x + dir * 20,
+    x,
     y: p.y,
-    z: 36,
+    z,
     dir,
     life: 0.21,
     color: '#ffe567',
@@ -242,13 +252,12 @@ function stagedReturn(w, a, p, precise) {
   const e = stagedTarget(w, 0, VW)
   if (e && !a.press.x) {
     a.dir = Math.sign(e.x - p.x) || a.dir
-    a.x = p.x + a.dir * 12
     a.echoDir = -a.dir
   }
   // drift onto its lane and stay there, so the wall sends it back along the same row
   const ahead = stagedTarget(w, a.dir, VW)
   if (ahead && !a.press.y) {
-    a.vy = clamp((ahead.y - a.y) / Math.max(0.15, Math.abs(ahead.x - a.x) / 512), -145, 145)
+    a.vy = clamp((ahead.y - a.y) / Math.max(0.15, Math.abs(ahead.x - p.x - a.dir * 40) / 512), -145, 145)
     a.lane = ahead.y
   }
   if (precise) a.bank = true
@@ -475,8 +484,11 @@ function retire(b, w) {
 }
 function outbound(w, a, dt) {
   const gold = a.phase === 'gold'
-  const old = a.x
+  const old = a.sweepX ?? a.x
+  a.sweepX = null
   a.x += a.dir * (gold ? 512 : 358) * dt
+  // batted high or low, it levels out over its first stride
+  if (gold && a.t > 0.02) a.z = approach(a.z, 36, dt * 260)
   if (gold) {
     a.y = clamp(a.y + a.vy * dt, ...w.floor)
     if (a.vy && (a.y === w.floor[0] || a.y === w.floor[1])) a.vy = 0

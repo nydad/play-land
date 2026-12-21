@@ -688,7 +688,7 @@ export function reflect(w, s, p, perfect, a) {
     w.hitstop = Math.max(w.hitstop, 5)
     w.sfx('crack')
     w.addFx({ type: 'spark', x: s.x, y: s.y, z: s.z, life: 0.2, color: '#ffffff', size: 12, dir })
-    if (perfect) w.pop(s.x, s.y - 50, 'JUST HIT', '#ffe14d')
+    if (perfect) w.pop(s.x, s.y - 76, 'JUST HIT', '#ffe14d') // clear of the bat
     return
   }
   const boost = (perfect ? 2.2 : 1.6) * w.b.reflectMul
@@ -748,7 +748,7 @@ export function reflect(w, s, p, perfect, a) {
     color: perfect ? '#ffe14d' : '#ffffff',
     size: 10,
   })
-  if (perfect) w.pop(s.x, s.y - 50, 'JUST HIT', '#ffe14d')
+  if (perfect) w.pop(s.x, s.y - 76, 'JUST HIT', '#ffe14d') // clear of the bat
 }
 // a batted/thrown enemy slams into another
 export function flyHit(w, flyer, victim) {

@@ -34,6 +34,12 @@ export function beforeFork(w) {
     !w.run.stitches.roads[w.stage]
   )
 }
+// A run's first fork has two new signs to read: they come up further out, the street rolls no
+// faster than her own run under them (sim/street.js updateCamera), and the seam waits READ seconds
+// where the block is too short for that. She runs on meanwhile. Later forks are quick.
+const READ = 2.2
+export const firstFork = (w) => !!w.run.stitches && !w.run.stitches.roads.some(Boolean)
+export const signDistance = (w) => (firstFork(w) ? 520 : 290)
 export function unveilFork(w) {
   if (!beforeFork(w) || w.belt.fork) return
   w.belt.fork = { ...offers(w.run), since: w.time }
@@ -54,6 +60,7 @@ export function forkReady(w) {
     sign.turnUntil = null
     return false
   }
+  if (firstFork(w) && w.time - sign.since < READ) return false
   if (!p.inp.y || p.inp.y < 0 === upperLane(w)) return true
   sign.turnUntil ??= w.time + 1.15
   return w.time >= sign.turnUntil

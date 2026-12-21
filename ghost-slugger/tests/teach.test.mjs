@@ -117,7 +117,8 @@ test('old profiles keep what they saw; a lesson read or really used is banked fo
   run.tally.launches = 3
   run.tally.spikes = 1
   assert.ok(bankLessons(s, run))
-  assert.deepEqual(s.taught, { launch: 1, sweep: 1 })
+  // the CHARGE line is read once per profile too
+  assert.deepEqual(s.taught, { launch: 1, sweep: 1, charge: 1 })
   assert.ok(!bankLessons(s, run))
   const next = setupNight(new Run({ seed: 2, arcade: true }), s)
   assert.ok(!next.lessons.includes('launch') && !next.lessons.includes('sweep'))
@@ -400,6 +401,66 @@ test('touch labels are not doubled', () => {
   assert.equal(teachTip(w, K).text, 'C  DODGE')
 })
 
+// a rookie on the first street, past the opening pack, the strip quiet
+function rookieStreet(profile = save()) {
+  const run = setupNight(new Run({ seed: 1, arcade: true }), profile)
+  run.rookie = true
+  const w = new StreetWorld(run)
+  Object.assign(w, { frames: 10, wave: 2, phase: 'fight', enemies: [], props: [], landmark: null })
+  w.belt.index = 2
+  w.belt.receipt = null
+  delete run.lesson
+  return w
+}
+test('the CHARGE line is read once per profile, and a later night does not repeat it', () => {
+  const s = save()
+  const w = rookieStreet(s)
+  assert.match(tick(w).text, /^HOLD Z/)
+  // cut off before it was read: nothing banked, and it comes back on the next night
+  assert.ok(!bankLessons(s, w.run))
+  assert.match(tick(rookieStreet(s)).text, /^HOLD Z/)
+  tick(w, 60 * TEACH.read)
+  assert.ok(bankLessons(s, w.run))
+  const next = rookieStreet(s)
+  assert.equal(tick(next, 60), null)
+  // nor as live words on a CHARGE she is holding
+  next.player.st = 'charge'
+  assert.equal(tick(next), null)
+})
+
+test('SPECIAL gets one line: a full bar and a foe on screen, once per profile, gone on first use', () => {
+  const s = save({ taught: { charge: 1 } })
+  const w = rookieStreet(s),
+    p = w.player
+  foe(w, p.x + 200)
+  assert.equal(tick(w, 30), null, 'no stock, no line')
+  p.sp = 100
+  const keys = { ...K, d: 'V' }
+  learn(w)
+  assert.equal(teachTip(w, keys)?.text, 'V  SPECIAL')
+  assert.equal(teachTip(w, { a: 'ATK', b: 'JUMP', c: 'DODGE', d: 'SP' }).text, 'SP  SPECIAL')
+  w.run.tally.spells = 1
+  assert.equal(tick(w), null, 'used: the line is done')
+  assert.ok(bankLessons(s, w.run) && s.taught.special)
+  const next = rookieStreet(s)
+  foe(next, next.player.x + 200)
+  next.player.sp = 300
+  assert.equal(tick(next, 60), null)
+  // an empty street says nothing, a run with no rookie neither
+  const empty = rookieStreet(save({ taught: { charge: 1 } }))
+  empty.player.sp = 300
+  assert.equal(tick(empty, 60), null)
+})
+
+test('a rookie hit twice who never rolled gets DODGE soon after another line, not a minute later', () => {
+  const w = rookieStreet()
+  assert.match(tick(w, 60 * TEACH.read + 30).text, /^HOLD Z/)
+  lesson(w.run).hurts = 2
+  const left = TEACH.show - TEACH.read
+  assert.equal(tick(w, 60 * (left + 1)), null)
+  assert.match(tick(w, 60 * TEACH.soon)?.text || '', /DODGE/)
+})
+
 test('night 1 teaches no combo branch in district 1, and a daily run none at all', () => {
   for (const daily of [false, true]) {
     const run = setupNight(new Run({ seed: 1, arcade: true, daily }), save(), { daily })
@@ -414,7 +475,7 @@ test('night 1 teaches no combo branch in district 1, and a daily run none at all
 
 // The first five minutes of a fresh profile, on a bot that mashes: count the new tip lines,
 // their spacing, and whether anyone was in reach when one came up.
-test('the first five minutes of night 1: three tip lines at most, a minute apart, never crowded', () => {
+test('the first five minutes of night 1: four tip lines at most, spaced out, never crowded', () => {
   for (const seed of [1, 2]) {
     const run = setupNight(new Run({ seed, arcade: true }), save())
     run.rookie = true
@@ -441,9 +502,14 @@ test('the first five minutes of night 1: three tip lines at most, a minute apart
       }
     }
     const fresh = [...new Map(starts.map((s) => [s.id, s])).values()]
-    assert.ok(fresh.length <= 3, JSON.stringify(fresh))
-    assert.ok(fresh.every((s) => ['charge', 'dodge', 'reflect'].includes(s.id)))
-    for (let i = 1; i < fresh.length; i++) assert.ok(fresh[i].t - fresh[i - 1].t >= TEACH.gap)
+    assert.ok(fresh.length <= 4, JSON.stringify(fresh))
+    assert.ok(fresh.every((s) => ['charge', 'dodge', 'reflect', 'special'].includes(s.id)))
+    // DODGE and SPECIAL answer something happening now, so they do not wait out the minute
+    for (let i = 1; i < fresh.length; i++)
+      assert.ok(
+        fresh[i].t - fresh[i - 1].t >= (['dodge', 'special'].includes(fresh[i].id) ? TEACH.soon : TEACH.gap),
+        JSON.stringify(fresh)
+      )
     // the opener's CHARGE is the one line allowed with the first pack lined up in front
     assert.ok(fresh.filter((s) => s.id !== 'charge').every((s) => !s.crowd))
   }

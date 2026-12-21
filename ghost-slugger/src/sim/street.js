@@ -6,6 +6,8 @@ import { feedBall, stepBall } from './ball.js'
 import {
   beforeFork,
   unveilFork,
+  firstFork,
+  signDistance,
   forkReady,
   chooseRoad,
   roadPrize,
@@ -304,6 +306,15 @@ export function makeStreet(run, flat = false, winding = !flat, edition = 7) {
   return blocks
 }
 
+// Between the last squad and the crowd at the door: nobody to fight, only the coin runner to
+// chase. The street says so once it is there to be seen.
+function callPurse(w) {
+  if (!w.enemies.some((e) => e.type === 'goldbag' && e.st === 'move' && w.onScreen(e.x, -8))) return
+  w.belt.purse = true
+  setPieceLine(w, 'courier', { text: '외눈깨비를 쫓아라', color: '#ffcf3f', t: w.time })
+  w.sfx('coin')
+}
+
 export class StreetWorld extends World {
   constructor(run) {
     const blocks = makeStreet(run)
@@ -398,11 +409,7 @@ export class StreetWorld extends World {
     this.setupProps()
     if (selected) roadPrize(this)
     if (b.edition >= 7) inviteThief(this)
-    if (room.rest) {
-      // Between the last squad and the crowd at the door: nobody to
-      // fight, only the coin runner to chase.
-      setPieceLine(this, 'courier', { text: '외눈깨비를 쫓아라', color: '#ffcf3f', t: this.time })
-    }
+    b.purse = false
     b.started = this.time
     b.firstFrame = this.frames || 0
     // The teaching pack walks in during the title beat and bypasses
@@ -541,8 +548,8 @@ export class StreetWorld extends World {
       // Leave one stride for a player outrunning the squad. No signs
       // during a locked fight. The last two pursuers can still join in.
       if (free) {
-        if (this.room.end - c.x < 290) unveilFork(this)
-      } else limit = Math.min(limit, this.room.end - 222)
+        if (this.room.end - c.x < signDistance(this)) unveilFork(this)
+      } else limit = Math.min(limit, this.room.end - signDistance(this) + 68)
     }
     const spare = Math.max(0, limit - c.x)
     const ready =
@@ -555,8 +562,8 @@ export class StreetWorld extends World {
     const chasing = this.room.beat === 'charge' || this.room.beat === 'pursuit'
     const room = ready ? Math.min(spare, gap - VW * (front ? 0.247 : 0.39)) : 0
     const target = clamp(gap - lead, 0, spare)
-    const catchup =
-      target < 1.5 ? target : Math.min(target, dt * (free ? 215 : 188), target * dt * (free ? 8 : 4.75))
+    const pace = free ? (b.fork && firstFork(this) ? 175 : 215) : 188
+    const catchup = target < 1.5 ? target : Math.min(target, dt * pace, target * dt * (free ? 8 : 4.75))
     const drift =
       room > 0
         ? Math.min(room, dt * (front ? (dash ? 57 : chasing ? 19 : 12) : 9), dt * (room * 0.55 + 3))
@@ -575,6 +582,7 @@ export class StreetWorld extends World {
     if (this.landmark) stepField(this, dt)
     if (b.hunt) huntStep(this)
     if (b.footfall) footfall(this)
+    if (this.room.rest && !b.purse) callPurse(this)
     stepBall(this, dt)
     if (b.nextReceipt && (!b.receipt || this.time - b.receipt.t >= 1.45)) {
       b.receipt = { ...b.nextReceipt, t: this.time }

@@ -152,6 +152,48 @@ export function streetMoves(base) {
   }
 }
 
+// The ball return and a shot batted back are the bat's work: a jab or a kick that would meet either
+// one swings level instead, with the timing, the reach and the string of the move it stands in for.
+const FISTS = new Set(['B2', 'B11'])
+const PLATE = {
+  pose: ['K13', 'K14', 'K15'],
+  sound: 'knock',
+  smear: { a0: -0.65, a1: 0.4, r: 45, th: 4, z: 39 },
+  hop: 0,
+}
+export const plateSwing = (a) => (FISTS.has(a.pose?.[1]) ? { ...a, ...PLATE } : a)
+// The thick end of the bat on a contact frame, from the feet: [ahead, up]. All four batters' sheets
+// share the layout; any other frame gets the level swing's.
+const LEVEL = [52, 42]
+const BARREL = {
+  K14: LEVEL,
+  B5: [48, 51],
+  K2: [42, 75],
+  K5: [49, 36],
+  K10: [40, 9],
+  K11: [42, 11],
+  11: [35, 8],
+}
+export const barrel = (p) => BARREL[p.frame] ?? LEVEL
+// Will this swing's live frames meet an enemy shot that can be batted back? (player.js reflectShots)
+export function meetsShot(w, p, a) {
+  if (!a.reach) return false
+  const as = w.b.atkSpeed * 60,
+    mid = p.x + (p.dir * (a.reach - a.back)) / 2 + 6 * p.dir,
+    span = (a.reach + a.back) / 2 + 14
+  return w.shots.some((s) => {
+    if (s.owner === 'p' || s.gone || !s.reflect) return false
+    for (let f = a.start; f <= a.start + a.active; f++) {
+      const t = f / as
+      const z = (s.z || 0) + (s.vz || 0) * t - ((s.grav || 0) * t * t) / 2
+      const near = Math.abs(s.x + s.vx * t - mid) <= span && Math.abs(z - 34) <= 40
+      const lane = Math.abs(s.y + (s.vy || 0) * t - p.y) <= 14 || (s.petal && Math.abs(s.gap - p.y) <= 6)
+      if (near && lane) return true
+    }
+    return false
+  })
+}
+
 // Resolve the previous target before replacing hitSet. Dead bodies can
 // finish the arc, but cannot yield a second KO, score, loot or spirit.
 export function followable(p) {

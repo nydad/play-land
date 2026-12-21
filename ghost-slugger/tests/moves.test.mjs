@@ -1,0 +1,309 @@
+// What the bat, the hands and the feet do on the frame that counts: the ball return and a shot
+// batted back are a level swing, a throw leaves the hands on the release frame, TAEJIN's jump
+// swing meets the ghost under him, an early DODGE is kept, and the coin runner runs ahead.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { lab } from './lib/lab.mjs'
+import { ROSTER } from '../src/data/characters.js'
+import { Run } from '../src/sim/run.js'
+import { StreetWorld } from '../src/sim/street.js'
+import { LEFT } from '../src/sim/world.js'
+import { VW } from '../src/core/util.js'
+import { barrel } from '../src/sim/techniques.js'
+import { CHASE } from '../src/sim/crew.js'
+import { ahead } from '../src/sim/path.js'
+import { hit } from './lib/moves.mjs'
+
+const tap = { a: true, pa: true }
+
+// a ball on its way back to a batter standing on the mark
+function pitch(w, p, dir = 1) {
+  const x = p.x + dir * 150
+  w.belt.orb = {
+    land: { x: p.x + dir * 24, y: p.y },
+    curve: false,
+    phase: 'back',
+    t: 0.5,
+    dir,
+    x,
+    y: p.y,
+    z: 33,
+    from: { x, y: p.y },
+    start: w.frames,
+    hits: new Set(),
+    echoes: [],
+    levels: { fire: 1 },
+    color: '#ff8844',
+  }
+  return w.belt.orb
+}
+const sparks = (w) => w.fx.filter((f) => f.type === 'spark')
+const soundsIn = (w, names) => w.sounds.map(([n]) => n).filter((n) => names.includes(n))
+
+for (const char of ROSTER)
+  for (const dir of [1, -1]) {
+    test(char + ' returns the ball with the bat, off the barrel, facing ' + dir, () => {
+      const { w, p, step, until, add } = lab(char, dir)
+      const a = pitch(w, p, dir)
+      // in her face, nearer than the barrel: still on the ball's line
+      const e = add(18, 'talgwi', { st: 'move', cd: 9, speed: 0, hp: 900, max: 900 })
+      step(tap)
+      assert.equal(p.frame, 'K13', 'the bat goes back, not the fist')
+      until(() => a.phase === 'gold')
+      assert.equal(p.frame, 'K14')
+      const [ax, az] = barrel(p)
+      assert.ok(Math.abs((a.x - p.x) * dir - ax) < 3, 'ball on the barrel ' + (a.x - p.x) * dir)
+      assert.ok(Math.abs(a.z - az) < 3)
+      const s = sparks(w).find((f) => f.color === '#ffe567')
+      assert.ok(Math.abs((s.x - p.x) * dir - ax) < 1 && s.z === az)
+      assert.deepEqual(soundsIn(w, ['knuckle']), [])
+      for (let i = 0; i < 20; i++) step()
+      assert.ok(a.hits.has(e) || e.hp < e.max - 20, 'the ghost in her face takes the ball')
+      assert.ok(a.z <= 36.5, 'and it levels out on the way')
+    })
+  }
+
+test('a jab with nothing to bat stays a jab; an enemy shot coming in gets the bat', () => {
+  for (const char of ROSTER) {
+    const { w, p, step, until } = lab(char)
+    step(tap)
+    until(() => p.frame === 'B2')
+    const t = lab(char)
+    const shot = {
+      owner: 'e',
+      kind: 'knife',
+      from: t.add(200, 'mackerel', { st: 'move', cd: 9, speed: 0 }),
+      x: t.p.x + 66,
+      y: t.p.y,
+      z: 30,
+      vx: -208,
+      vy: 0,
+      vz: 0,
+      r: 6,
+      dmg: 8,
+      life: 3,
+      turn: 0,
+      reflect: true,
+      color: '#fff',
+    }
+    t.w.shots = [shot]
+    t.step(tap)
+    assert.equal(t.p.frame, 'K13', char)
+    t.until(() => shot.reflected)
+    assert.equal(t.p.frame, 'K14')
+    // on the bat, then off
+    assert.ok(Math.abs(shot.x - t.p.x - barrel(t.p)[0]) < 14 && shot.z > 36, char + ' ' + (shot.x - t.p.x))
+    assert.ok(shot.vx > 0)
+    // one that will be past her lane is not worth the bat
+    const far = lab(char)
+    far.w.shots = [{ ...shot, reflected: false, owner: 'e', x: far.p.x + 66, y: far.p.y + 30, hits: null }]
+    far.step(tap)
+    assert.equal(far.p.frame, 'B1', char)
+  }
+})
+
+test("a called return is swung out of a run and out of TAEJIN's kick, and the string goes on", () => {
+  for (const char of ROSTER) {
+    const { w, p, step } = lab(char)
+    p.running = true
+    p.runReq = 1
+    pitch(w, p)
+    step({ ...tap, x: 1 })
+    assert.equal(p.frame, 'K13', char)
+    assert.ok(!p.atk.slide && !p.atk.knee)
+  }
+  const { w, p, step, until, add } = lab('taejin')
+  add(30, 'talgwi', { st: 'move', cd: 9, speed: 0, hp: 900, max: 900 })
+  step(tap)
+  until(() => w.hitstop > 0)
+  step(tap)
+  until(() => p.atk?.next === 'j3' && w.hitstop > 0)
+  const a = pitch(w, p)
+  step(tap)
+  until(() => a.phase === 'gold')
+  assert.equal(p.frame, 'K14')
+  assert.equal(p.atk.next, 't4', 'the swing stands in for the third hit')
+})
+
+for (const char of ROSTER)
+  for (const how of ['forward', 'back', 'suplex']) {
+    // DANBI's forward throw is the giant swing
+    if (char === 'danbi' && how === 'forward') continue
+    test(char + ' lifts, then lets go: ' + how, () => {
+      const t = lab(char)
+      const { w, p, step, until, add } = t
+      const e = add(18, 'talgwi', { st: 'move', cd: 10, hp: 400, max: 400, speed: 0 })
+      until((p) => p.st === 'grab', { x: 1 })
+      step(how === 'suplex' ? { b: true, pb: true } : { ...tap, x: how === 'forward' ? 1 : -1 })
+      let n = 0,
+        top = 0
+      while (p.st === 'grab' && n++ < 12) {
+        step()
+        if (p.st !== 'grab') break
+        assert.equal(p.frame, 'T2')
+        assert.equal(e.st, 'grabbed')
+        top = Math.max(top, e.z)
+        // nothing knocks the body out of her hands on the way up
+        assert.ok(!w.hurt(9, null, { dir: -1 }))
+      }
+      assert.ok(n <= 5, 'the lift is short: ' + n)
+      assert.ok(top > 50, 'over her head')
+      assert.equal(p.frame, 'T3', 'the hands come down as it goes')
+      assert.equal(e.st, 'air')
+      assert.ok(w.hitstop > 0 && e.hp < e.max)
+      const dir = how === 'forward' ? 1 : -1
+      assert.equal(p.dir, dir)
+      assert.ok((e.x - p.x) * dir > 15 && e.vx * dir > 0 && e.z < 20)
+      // as long as the old throw from the press to the next move
+      while (p.st === 'atk') {
+        if (!w.hitstop) n++
+        step()
+      }
+      assert.ok(n <= 21, 'whole throw ' + n)
+    })
+  }
+
+test('a throw suspended with the body overhead finishes after the reload', () => {
+  const t = lab('taejin')
+  t.add(18, 'talgwi', { st: 'move', cd: 10, hp: 400, max: 400, speed: 0 })
+  t.until((p) => p.st === 'grab', { x: 1 })
+  t.step({ ...tap, x: 1 })
+  t.step()
+  t.step()
+  const w = t.load(),
+    p = w.player,
+    e = p.grab.e
+  assert.ok(w.enemies.includes(e) && e.z > 0)
+  for (let i = 0; i < 6 && p.st === 'grab'; i++) w.step({ ...p.inp, pa: false, a: false })
+  assert.equal(p.frame, 'T3')
+  assert.equal(e.st, 'air')
+})
+
+test("TAEJIN's jump swing meets the ghost with the bat, low or at the top of the jump", () => {
+  for (const wait of [4, 9, 15]) {
+    const { w, p, step, until, add } = lab('taejin')
+    const e = add(32, 'talgwi', { st: 'move', cd: 10, hp: 400, max: 400, speed: 0 })
+    step({ b: true, pb: true })
+    for (let i = 0; i < wait; i++) step()
+    step(tap)
+    until(() => e.hp < e.max)
+    const z = p.z
+    assert.equal(p.frame, 11, 'the bat is under him')
+    const s = sparks(w)[0]
+    // the spark sits on the ghost and within a hand of the barrel
+    assert.ok(s.z <= e.def.h + 1 && Math.abs(s.z - (z + barrel(p)[1])) < 12, wait + ': ' + s.z + ' / ' + z)
+    assert.ok(Math.abs(s.x - p.x - barrel(p)[0]) < 12)
+    const seen = []
+    for (let i = 0; i < 30 && p.st === 'airswing'; i++) {
+      step()
+      if (seen.at(-1) !== p.frame) seen.push(p.frame)
+    }
+    assert.deepEqual(seen.slice(0, 3), [11, 'K5', 'K2'], 'and comes up through it')
+  }
+})
+
+test('DODGE pressed on any frame of a finisher comes out', () => {
+  for (const char of ROSTER)
+    for (const lands of [true, false]) {
+      const last = char === 'taejin' ? 't4' : 'j3'
+      for (let d = 0; ; d++) {
+        const t = lab(char)
+        const swing = hit(t, last, lands)
+        for (let i = 0; i < d; i++) t.step()
+        if (t.p.atk !== swing) {
+          assert.ok(d > 20, char + ' ' + d)
+          break
+        }
+        t.step({ c: true, pc: true })
+        let out = t.p.st === 'dodge'
+        for (let i = 0; i < 40 && !out; i++) {
+          t.step()
+          out = t.p.st === 'dodge'
+        }
+        assert.ok(out, char + (lands ? ' landed' : ' whiffed') + ' frame ' + d)
+      }
+    }
+})
+
+// ---- the quiet stretch before the door ----
+function stretch(stage = 0, char = 'danbi', seed = 11) {
+  const w = new StreetWorld(new Run({ char, seed, stage, arcade: true }))
+  const i = w.blocks.findIndex((b) => b.rest),
+    r = w.blocks[i]
+  Object.assign(w.cam, { x: r.at, y: r.y0 })
+  w.left = r.at + LEFT
+  w.right = r.at + VW - LEFT
+  w.player.x = w.left + 57
+  w.enemies.length = 0
+  w.queue = []
+  w.enterBlock(i)
+  return { w, p: w.player, r, i }
+}
+const NONE = { x: 0, y: 0, a: false, b: false, c: false, d: false }
+const purse = (w) => w.enemies.find((e) => e.type === 'goldbag')
+
+test('the coin runner runs ahead of a running batter, sheds coins, and is caught before the door', () => {
+  for (const char of ROSTER)
+    for (const stage of [0, 2, 5]) {
+      const { w, p, i } = stretch(stage, char)
+      let g = null,
+        lead = 0,
+        behind = 0,
+        coins = 0,
+        named = null
+      for (let f = 0; f < 1500 && w.belt.index === i; f++) {
+        const n = w.pickups.length
+        const way = ahead(w)
+        w.step({ ...NONE, x: way.x, y: way.y })
+        g ??= purse(w)
+        if (g && !g.gone && w.onScreen(g.x)) {
+          if (g.x > p.x) lead++
+          else behind++
+        }
+        if (w.pickups.length > n && w.pickups.at(-1).value === CHASE.worth) coins++
+        // the line waits until it is there to be seen
+        if (named == null && w.belt.receipt?.text === '외눈깨비를 쫓아라') {
+          named = f
+          assert.ok(g && w.onScreen(g.x))
+        }
+      }
+      const at = char + ' ' + stage
+      assert.ok(lead / 60 > 6, at + ' ahead ' + lead / 60)
+      assert.ok(behind / 60 < 1.6, at + ' behind ' + behind / 60)
+      assert.ok(coins >= 5 && coins <= 11, at + ' coins ' + coins)
+      assert.ok(named != null && named < 60, at)
+      assert.equal(w.belt.index, i + 1, at + ' the stretch still ends')
+    }
+})
+
+test('it waits for a batter who stops, limps when hit, and wriggles out of one hold for good', () => {
+  const { w, p } = stretch()
+  for (let f = 0; f < 240; f++) w.step(NONE)
+  const g = purse(w)
+  assert.ok(g && !g.gone && g.x > p.x && w.onScreen(g.x, 10), 'still there')
+  assert.equal(g.vx, 0)
+  assert.equal(g.dir, -1, 'looking back at her')
+  // a hit: a prize, and half her pace for a while
+  Object.assign(p, { x: g.x - 30, y: g.y, dir: 1 })
+  const n = w.pickups.length
+  w.step({ ...NONE, ...tap })
+  for (let f = 0; f < 60 && !g.gifts; f++) w.step(NONE)
+  assert.equal(g.gifts, 1)
+  assert.ok(w.pickups.length > n)
+  for (let f = 0; f < 60 && g.st !== 'move'; f++) w.step(NONE)
+  w.step(NONE)
+  assert.ok(g.vx > 0 && g.vx < 100, g.vx)
+  // held and let go: it cannot be scooped up again on the spot
+  for (let f = 0; f < 120; f++) w.step(NONE)
+  for (let f = 0; f < 90 && p.st !== 'grab'; f++) {
+    Object.assign(p, { x: g.x - 14, y: g.y })
+    w.step({ ...NONE, x: 1 })
+  }
+  assert.equal(p.st, 'grab')
+  for (let f = 0; f < 200 && p.st === 'grab'; f++) w.step({ ...NONE, x: 1 })
+  assert.ok(g.slip > w.time)
+  for (let f = 0; f < 60; f++) {
+    w.step({ ...NONE, x: 1 })
+    assert.notEqual(p.st, 'grab')
+  }
+})

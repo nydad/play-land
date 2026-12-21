@@ -1,6 +1,6 @@
 // 전체 캠페인 회귀용. 실제 UI 버튼과 선택창을 통해 월과 이야기를 진행한다.
 // 테스트 도중에는 화면을 그릴 때마다 다음 버튼을 다시 검색한다.
-({ mode = "full", seed=123, yr=0, diff=1, side=0, mom=0, girl=1 })=>{
+({ mode = "full", seed=123, yr=0, diff=1, side=0, switchMonth=96, mom=0, girl=1 })=>{
  const trace=[],states={}
  const pop=()=>document.getElementById("pop").open
  const clean=x=>x.replace(/\s+/g,' ')
@@ -14,13 +14,50 @@
    trace.push(clean(item.textContent))
    item.click()
  }
- if(mode==='full'){
+ const medical=mode==='paired'
+ let planned=-1,aid=0,storiesTold=0
+ const chooseField=(key,value)=>{
+  const element=$(key)
+  if(!element||![...element.options].some(o=>o.value===String(value)))fail('선택 불가 '+key+' '+value)
+  if(+element.value!==value){element.value=String(value);element.dispatchEvent(new Event('change'))}
+ }
+ const parent=label=>{
+  const entry=[...document.querySelectorAll('#under button')].find(b=>b.textContent.includes('부모 행동'))
+  if(!entry)fail('부모 메뉴 없음')
+  entry.click()
+  if(!buttons().some(b=>b.textContent.includes(label))){click('닫기');return}
+  click(label)
+  if(pop())click('소식만 전하고')
+  if(s.queue[0]?.kind!=='receipt')fail('부모 행동 결과 누락')
+  click(0)
+  if(label==='말 끊지')aid++
+  if(label==='잘된 집'||label==='아쉬운 사례')storiesTold++
+ }
+ // UI에 보이는 과목과 컨디션만 사용한다. 고정 기질, 난수와 내부 판정은 읽지 않는다.
+ function planForMedicine(){
+  const t=s.turn,comparing=side===1&&t>=switchMonth
+  if(planned===t)return
+  planned=t
+  if(t%3===1)parent('함께 문제 보기')
+  if(comparing){
+   parent('잘된 집')
+   if(t%3===0)parent('아쉬운 사례')
+  }else if(t%3===0||Math.round(s.스트레스)>43)parent('말 끊지')
+  const ratings=skills.slice(0,5).map(k=>Math.round(s[k]))
+  const goal=t%4===0&&ratings[4]<90?4:ratings.indexOf(Math.min(...ratings))
+  chooseField('subject',goal);chooseField('lesson',2)
+  chooseField('pace',Math.round(s.피로)<25&&Math.round(s.스트레스)<40?2:1)
+  chooseField('hobby',Math.round(s.피로)>23?0:s.wish)
+  if(buttons().some(b=>b.textContent.includes('무리 없는')))click('무리 없는')
+ }
+ if(mode==='full'||medical){
   preview=false;view='game';s=makeFamily({girl,mom,diff},seed);issueMonth(s);render()
  }
  if(mode==='senior')sample('apply',114)
- for(let n=0;n<1500;++n){
+ for(let n=0;n<2300;++n){
   const k=s.queue[0]?.kind
   if(s.end){
+   if(medical)return {seed,side,id:s.end.id,route:s.admission,rel:s.end.tie,work:s.end.headline,senior:s.end.years.at(-1),metrics:s.end.metrics,aid,storiesTold,n,marks:s.marks,scores:s.sat.mean,offers:s.offers}
    if(s.regular.length&&s.admission!=='정시')fail('정시 판정 누락')
    if(mode==='full'&&states.decisions!==2*(yr+1))fail('수시·정시 횟수 오류')
    click('몇 해 뒤의 소식')
@@ -38,6 +75,19 @@
    continue
   }
   states[k??'planner']=(states[k??'planner']||0)+1
+  if(medical){
+   if(!k){planForMedicine();click('한 달 살기');continue}
+   if(k==='holiday'){click('집중반');continue}
+   if(k==='dream'){click('약사');continue}
+   if(k==='course'){click(s.subjects.length?'화학 반응':'세포와');continue}
+   if(k==='interview'){click(head().includes('다시 한다면')?'시작 온도':'뚜껑이');continue}
+   if(k==='experiment'){click(/시작 온도와|시간\(분\)|원자료와|실험 노트 보관/);continue}
+   if(k==='event'){click(0);continue}
+   if(k==='keep'||k==='pushback'||k==='clinic'){click(0);continue}
+   if(k==='apply'&&s.picks.length<2){document.querySelectorAll('.college')[s.picks.length*2].querySelector('button').click();continue}
+   if(k==='wait'&&s.registered===0&&head().includes('등록을 바꿀까')){click('이번 충원 등록 포기');continue}
+   if(k==='regular'){click('정시 건너뛰기');continue}
+  }
   switch(k){
    case 'boxes':click('연필 넘기기');break
    case 'care':click('두 칸 확정');break

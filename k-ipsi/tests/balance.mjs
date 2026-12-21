@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict'
 import {loadEngine} from './engine.mjs'
 const e=loadEngine()
-const {makeFamily,issueMonth,year,month,clearMonth,planPreview,settlePlan,chooseArticle,skills,recordTerm,mockTest,roll,extraClass,schoolOptions,assignSchool,courseChoice,csat,earlyScore,evaluateOffers,budget,safePlan,parentAction,actions,averageRecords,regularScore,roadmap,colleges,mean,epilogue,applyEffects,vacationTypes,freezeApplication}=e
+const {makeFamily,issueMonth,year,settlePlan,chooseArticle,skills,recordTerm,mockTest,roll,extraClass,schoolOptions,assignSchool,courseChoice,csat,earlyScore,budget,safePlan,parentAction,actions,averageRecords,regularScore,colleges,mean,epilogue,applyEffects,vacationTypes,freezeApplication}=e
 const strategies=['기본','고르게','의약','예술','압박','부업','무작위']
 function plan(s,strat){
  const p=s.plan
- const h=year(s),turn=s.turn
+ const turn=s.turn
  const subject=(n)=>skills.slice(0,n).reduce((j,v,i)=>s[skills[j]]<=s[v]?j:i,0)
  const act=k=>parentAction(s,actions.find(a=>a.key===k))
  if(strat==='기본')return
@@ -59,9 +59,9 @@ function run(seed,diff,strategy){
     case 'holiday':{
      let i=strategy==='의약'?2:strategy==='기본'?0:Math.floor(roll(s,'holiday-test')*6)
      if(vacationTypes[i].cost>s.현금)i=0
-     s.holiday={kind:i,turn:s.turn+1,ideal:i};s.현금-=vacationTypes[i].cost;break
+     const ideal=s.피로>50?0:e.pickOne(s,'vacation',[1,2,3,4,5,e.mainTrack(s)===0?5:1]);s.holiday={kind:i,turn:s.turn+1,ideal};s.현금-=vacationTypes[i].cost;break
     }
-    case 'holidayResult':applyEffects(s,vacationTypes[s.holiday.kind].effect);if(s.holiday.kind===2)applyEffects(s,skills[s.plan.subject]+'+2');break
+    case 'holidayResult':applyEffects(s,vacationTypes[s.holiday.kind].effect);if(s.holiday.kind===s.holiday.ideal)applyEffects(s,'열정+5 신뢰+3');if(s.holiday.kind===2)applyEffects(s,skills[s.plan.subject]+'+2');break
     case 'school': s.flags.preferences=schoolOptions(s).map(v=>v.slice(0,2));break
     case 'placement': assert(assignSchool(s,s.flags.preferences));break
     case 'experiment':s.flags.labReport=e.labComponents(s,strategy==='의약'?10:7);s.portfolio+=s.flags.labReport.practical*.17;break
@@ -70,8 +70,12 @@ function run(seed,diff,strategy){
     case 'term':recordTerm(s);extraClass(s);break
     case 'mock':mockTest(s);break
     case 'keep': e.newMagnet(s,e.memoryRows[year(s)][2+seed%2]);break
-    case 'recommend':s.recommendations=['영세대','고람대'];break
-    case 'apply':s.picks=[0,1,2,3,4,12];s.scoreFreeze=freezeApplication(s);break
+    case 'recommend':if(averageRecords(s)>=75)s.recommendations=['영세대'];break
+    case 'apply':
+      for(const i of [0,1,2,4,12,13,11])if(!e.canApply(s,i))s.picks.push(i)
+      assert.equal(s.picks.length,6)
+      s.현금-=s.picks.length*5;s.scoreFreeze=freezeApplication(s);break
+    case 'clash':s.flags.forgone=4;break
     case 'pray':s.행운+=8;break
     case 'exam':s.flags.examBonus=strategy==='의약'?2:1;s.sat=csat(s);break
     case 'interview':s.flags.interview=1;break
@@ -102,5 +106,5 @@ for(const diff of [0,1,2])for(const strat of strategies){
  for(const r of results)for(const k of Object.keys(hist))hist[k][r[k]]=(hist[k][r[k]]||0)+1
  output[diff+' '+strat]=Object.fromEntries(Object.keys(results[0]).filter(k=>!Object.hasOwn(hist,k)).map(k=>[k,Math.round(mean(results.map(r=>r[k])))]))
 }
-console.table(output)
-console.log(hist)
+if(process.argv.includes('--json'))console.log(JSON.stringify({count,strategies,output,hist}))
+else {console.table(output);console.log(hist)}

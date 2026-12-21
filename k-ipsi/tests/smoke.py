@@ -82,6 +82,12 @@ def exercises(p):
     p.evaluate("sample('rush',101)")
     click("광클 시작")
     assert p.locator("#lecture button:disabled").count() == 4
+    click("수첩")
+    # 화면을 열어 두는 중에는 카운트다운이 소비되지 않는다.
+    paused = p.evaluate("miniRun.clock.now()")
+    p.wait_for_timeout(280)
+    assert paused == p.evaluate("miniRun.clock.now()")
+    click("닫기")
     p.wait_for_selector("#lecture button:enabled", timeout=5000)
     target = p.get_by_role("button", name="토요일 오전 · 오답반").first
     p.keyboard.press(target.inner_text().split(".")[0])
@@ -124,6 +130,31 @@ def exercises(p):
         assert len(r["log"]) >= min_count, r
         sized()
     assert p.evaluate("localStorage.getItem(slot)") == saved
+
+    p.evaluate("home()")
+    click("한 장면 먼저")
+    click("결말 비교")
+    for i, ending in enumerate(("home", "distance", "home")):
+        p.locator("#inside button.option").nth(i).click()
+        assert p.evaluate("s.end.tie") == ending
+        assert p.evaluate("s.end.id") == (0 if i < 2 else -1)
+        click("몇 해 뒤의 소식")
+        click("부모에게 안부")
+        p.get_by_text("학년별 신뢰").first.click()
+        assert p.locator("#paper tbody tr").count() == 10
+        sized()
+        click("다른 결말과 비교")
+    click("닫기")
+    assert p.evaluate("localStorage.getItem(slot)") == saved
+    assert p.evaluate("read(archiveKey,[]).length") == 0
+
+    # 실제 공고 확인과 배우자 소식의 왕복. 비용이나 달이 두 번 적용되지 않는다.
+    p.evaluate("sample('lead',87)")
+    click("결정 전 공고")
+    p.locator("#paper button.option").first.click()
+    click("다음 이야기")
+    assert p.evaluate("s.turn===87 && s.actions.length===1 && s.flags.checked===89")
+    assert "대조" in p.inner_text("#paper")
 
     p.evaluate("sample('apply',114)")
     assert p.evaluate("s.picks.length") == 0
@@ -169,6 +200,18 @@ def exercises(p):
     print("가족 설정 · 과외 · 저장 · 광클 · 응원 · 사건 · 원서 · 반응형 통과")
 
 
+def paired_campaigns(p):
+    # 같은 시작값, 고2 3월 이후 부모 행동 규칙만 변경. 판정값이나 시험 점수를 대입하지 않는다.
+    a, b = [p.evaluate(PLAY, {"mode": "paired", "seed": 4, "side": side}) for side in (0, 1)]
+    assert a["id"] == b["id"] == 0, (a, b)
+    assert a["work"] == b["work"] and a["route"] == b["route"] == "수시"
+    assert a["marks"][:2] == b["marks"][:2]
+    assert a["rel"] == "home" and b["rel"] == "repair"
+    assert a["senior"]["stress"] < b["senior"]["stress"]
+    assert a["senior"]["trust"] > b["senior"]["trust"]
+    print("동일 가족 의예과 진학 비교 통과", a, b)
+
+
 def main():
     url = os.environ.get("GAME_URL")
     httpd = None
@@ -192,6 +235,8 @@ def main():
         p.goto(url)
         try:
             exercises(p)
+            if os.environ.get("PAIRED"):
+                paired_campaigns(p)
             assert not errors, errors
             if single:
                 assert all(req == url for req in requests), requests

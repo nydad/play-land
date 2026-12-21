@@ -69,7 +69,7 @@ function issueMonth(s){
  if(s.holiday?.turn===s.turn)s.queue.push({kind:'holidayResult'})
  if(y>=9&&m===10){
    s.flags.finalists=listFinalists(s)
-   if(s.picks.some(id=>colleges[id].kind==='종합'))s.queue.push({kind:'shortlist'})
+   if(s.picks.some(id=>hasInterview(colleges[id])))s.queue.push({kind:'shortlist'})
  }
  const id=stories.findIndex(r=>r[0]===grades[y]&&+r[1]===m)
  if(id>=0){

@@ -94,7 +94,7 @@ function applicationDesk(regular){
  const entries=s[key],cap=regular?'일반대 가·나·다군 최대 한 장씩':'일반대 최대 여섯 번 · 빈칸 가능'
  const fee=regular?4:5
  let filter='전체',optional='전부',page=0
- const tag=c=>(regular?c.group+'군':c.kind)+(c.special?' · '+c.special:'')
+ const tag=c=>(regular?c.group+'군':admissionLabel(c))+(c.special?' · '+c.special:'')
  const choices=regular?['전부','가군','나군','다군']:['전부','교과','종합','논술','실기']
  function reason(c){
   if(!regular)return canApply(s,c.id)
@@ -145,7 +145,7 @@ function applicationDesk(regular){
   write(header(type+' 원서　/　'+entries.length+'장 담음',cap)+
   noteBox(datesFor(s).year+'학년도 · '+(regular?datesFor(s).regular:datesFor(s).apply)+' 중 대학별 3일 이상','tip')+districtBox(s)+
   '<details><summary>전형 읽는 법과 유의 사항</summary>'+
-   (regular?'국어·수학·통합사회·통합과학을 학과별로 다른 비중으로 환산합니다. 영어와 한국사는 등급별 감점이 있습니다. 가·나·다군은 하나씩만 선택하세요. 영세대에는 서류평가가 있습니다. 의예과는 수능으로 1단계를 거쳐 면접을 치릅니다. 지원 시 예상 환산점은 면접 80점 가정입니다.':'교과는 학기 기록, 종합은 수업과 탐구 과정 및 면접, 논술과 실기는 별도 역량을 주로 봅니다. 지금의 수능 최저는 모평 기준입니다. 수시에서 한 곳이라도 합격하면 정시 지원이 막힙니다. 같은 학교 같은 전형은 한 번만 받는다고 가정했어요. 졸업예정자 추천 카드는 교내 추천 절차를 거쳐야 합니다.')+
+   (regular?'국어·수학·통합사회·통합과학을 학과별로 다른 비중으로 환산합니다. 영어와 한국사는 등급별 감점이 있습니다. 가·나·다군은 하나씩만 선택하세요. 해솔국립대는 학업충실도 20%, 영세대는 서류평가 10%가 있습니다. 의예과는 수능으로 1단계를 거쳐 면접을 치릅니다. 지원 시 예상 환산점은 면접 80점 가정입니다.':'교과는 학기 기록, 종합은 수업과 탐구 과정, 면접형은 추가 면접까지 반영해요.  논술과 실기는 별도 역량을 주로 봅니다. 지금의 수능 최저는 모평 기준입니다. 수시에서 한 곳이라도 합격하면 정시 지원이 막힙니다. 같은 학교 같은 전형은 한 번만 받는다고 가정했어요. 졸업예정자 추천 카드는 교내 추천 절차를 거쳐야 합니다.')+
    '<p>실제 입시 상담용 자료가 아닙니다. ♥는 현재 관심 분야입니다.</p></details>'+
    tabs(['전체',...tracks,'담은 원서'],filter,v=>filter=v)+tabs(choices,optional,v=>optional=v)+
    (list.map(card).join('')||noteBox('해당하는 원서가 없습니다. 다른 분야도 살펴보세요.'))+
@@ -327,12 +327,12 @@ function recommendView(){
   },'option')).join('')+btn('이번엔 신청하지 않기',()=>done(),'pale'))+'<p class="sub">이 인원·기준은 게임 속 학교의 설정입니다. 지역인재와는 신청 조건이 다릅니다.</p>')
 }
 function shortlistView(){
- const entries=s.picks.filter(id=>colleges[id].kind==='종합')
+ const entries=s.picks.filter(id=>hasInterview(colleges[id]))
  show({place:1,who:'self'},s.name,'“내 기록에 있는 이야기부터 찾아볼게. 실험실에서 그날 엄청 더웠는데.”')
  write(header('학생부종합　/　서류 심사','면접 안내가 온 곳')+entries.map(i=>{
   const next=eligibleForTest(s,i)
   return noteBox('<b>'+colleges[i].title+'</b><br>'+(next?'면접 안내 · 최종 결과는 수능 이후':'서류 단계에서 마감'),next?'tip':'note')
- }).join('')+'<small>게임 안에서는 서류 단계가 있는 학생부종합만 다룹니다. 면접 일정과 최저는 대학마다 다릅니다.</small>'+btn('다음 일정',()=>done(),'gold primary wide'))
+ }).join('')+'<small>서류형은 면접 없이 심사하므로 이 목록에는 나오지 않아요. 면접 일정과 최저는 대학마다 다릅니다.</small>'+btn('다음 일정',()=>done(),'gold primary wide'))
 }
 function auditionView(){
  const scene={place:23,who:'child',mood:'focus'}

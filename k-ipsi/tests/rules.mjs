@@ -322,4 +322,28 @@ test('재수 때 고교 기록과 전년도 모평은 남고 올해 모평과 �
  s.turn=123;const now=e.mockTest(s)
  assert.equal(e.roadmap(s).정시,now.mean)
 })
+test('보고서의 수행평가 계산과 전형별 최저 사례를 그대로 재현',()=>{
+ const parts={mid:88,oral:9,practical:8}
+ assert.equal(e.labTotal(parts,92),88)
+ assert.equal(e.labTotal({...parts,practical:9},92),90)
+ const scores=exam(3,2,1,1,3,4)
+ assert(!e.gate(e.colleges[24],scores))
+ assert(e.gate(e.colleges[25],scores))
+ assert(!e.gate(e.colleges[4],scores))
+})
+test('서류 일괄전형에는 대학별 면접이 없고 정시 충실도와는 별도',()=>{
+ const s=graduate()
+ const records=e.colleges.filter(c=>c.kind==='종합'&&!e.hasInterview(c))
+ same(records.map(v=>v.id),[12,15,23,31])
+ s.picks=records.map(v=>v.id)
+ assert.equal(e.listFinalists(s).length,0)
+ assert(records.every(c=>!e.eligibleForTest(s,c.id)&&e.admissionLabel(c)==='종합 · 서류형'))
+ for(const i of [24,25,30])assert.equal(e.regularType(e.colleges[i]),'충실도')
+ assert.equal(e.regularType(e.colleges[12]),'수능')
+})
+test('중급 가정의 월 43만 원, 이동 9시간과 부모 당번 18시간',()=>{
+ const s=fresh(7,{diff:1});s.turn=48;e.clearMonth(s);s.partner.money=0
+ const b=e.budget(s,{...s.plan,lesson:1,hobby:1,drive:0})
+ same([b.fixed,b.housing,b.paid,b.rides,b.net,b.travel,b.transport.mine],[352,92,33,7,43,9,18])
+})
 console.log(n+'개 규칙 묶음 통과')

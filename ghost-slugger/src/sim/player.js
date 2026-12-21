@@ -398,13 +398,13 @@ export function updatePlayer(w, p, dt) {
     inp = p.inp
   p.t += dt
   // standing set: no swing, roll or stagger (a parried swing leaves her set, street.js)
-  if (STANCE.has(p.st) || (p.st === 'atk' && p.bounced)) p.calmSince ??= w.time
-  else {
-    // a roll keeps how long she stood set before it (procs.js perfectDodge)
-    if (p.st === 'dodge' && !p.rolling) p.rollSet = setFor(w, p)
-    p.calmSince = null
-  }
-  p.rolling = p.st === 'dodge'
+  if (p.st !== 'atk') p.parryBack = false
+  if (STANCE.has(p.st) || p.parryBack) p.calmSince ??= w.time
+  else p.calmSince = null
+  // still: set and not stepping along the street (a step up or down the lanes is still). It reads
+  // the last frame's step, so a swing pressed with the stick toward the foe is still a still one.
+  if ((STANCE.has(p.st) && !(p.st === 'walk' && p.vx)) || p.parryBack) p.stillSince ??= w.time
+  else p.stillSince = null
   p.inv = Math.max(0, p.inv - dt)
   p.guardianCd = Math.max(0, p.guardianCd - dt)
   p.ironCd = Math.max(0, p.ironCd - dt)
@@ -1177,7 +1177,8 @@ function returnBlow(w, p) {
   return true
 }
 function startAttack(w, p, id) {
-  const set = setFor(w, p)
+  const set = setFor(w, p),
+    still = stillFor(w, p)
   p.setup = p.weave = null
   const a = runningAttack(w, p, ownSwing(p, id, (w.belt ? STREET_MOVES : ATTACKS)[id]))
   const inp = p.inp
@@ -1203,7 +1204,7 @@ function startAttack(w, p, id) {
     p.accent = !!accent
     p.timed = null
     p.swingFrame = w.frames
-    swingClock(w, p, set)
+    swingClock(w, p, set, still)
   }
   // VOLT BAT at EPIC/LV3: the finisher lands three times, and only the last one sends them flying
   if (a.fin && a.kind === 'bat' && w.b.mods.has('thunder_bat'))
@@ -1234,10 +1235,12 @@ function startAttack(w, p, id) {
 // When this swing began and how long she stood set before it, in sim seconds (marks.js setCounter).
 const STANCE = new Set(['idle', 'walk', 'charge', 'jump'])
 const setFor = (w, p) => (p.calmSince != null ? w.time - p.calmSince : 0)
-function swingClock(w, p, set = setFor(w, p)) {
+const stillFor = (w, p) => (p.stillSince != null ? w.time - p.stillSince : 0)
+function swingClock(w, p, set = setFor(w, p), still = stillFor(w, p)) {
   p.swingT = w.time
   p.setFor = set
-  p.bounced = false
+  p.stillFor = still
+  p.parryBack = false
 }
 function startAirSwing(w, p) {
   if (w.belt?.edition >= 7) p.swingFrame = w.frames
@@ -1285,6 +1288,8 @@ function slamFloor(w, p, a) {
   w.sfx('heavy')
 }
 function startDodge(w, p) {
+  // how long she stood set before this roll (procs.js perfectDodge, kunai); a chained roll is not
+  p.rollSet = p.st === 'dodge' ? 0 : setFor(w, p)
   const inp = beginWeave(w, p),
     b = w.b
   // Cut the ascent, keep any faster descent. Even an apex dodge lands inside

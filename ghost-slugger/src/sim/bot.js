@@ -40,7 +40,7 @@ export const SKILLS = {
     throwEye: 0.2,
     dodgeAtk: 0.12,
     counter: 0.05,
-    counterEye: 0.07,
+    counterEye: 0.1,
   },
   average: {
     react: 0.19,
@@ -61,7 +61,7 @@ export const SKILLS = {
     throwEye: 0.6,
     dodgeAtk: 0.45,
     counter: 0.55,
-    counterEye: 0.04,
+    counterEye: 0.07,
   },
   expert: {
     react: 0.11,
@@ -84,7 +84,7 @@ export const SKILLS = {
     throwEye: 0.9,
     dodgeAtk: 0.8,
     counter: 0.85,
-    counterEye: 0.022,
+    counterEye: 0.05,
   },
 }
 const AIR = ['jump', 'airswing', 'airatk']
@@ -416,15 +416,15 @@ export class Bot {
         if (left < 0.12 || e.t < s.react) continue
         if (!this.chance(e, 'counter', s.counter)) continue
         const g = (this.rng.next() + this.rng.next() + this.rng.next() - 1.5) * 2
-        const at = Math.max(0.02, 0.15 + g * s.counterEye)
+        const at = Math.max(0.02, 0.14 + g * s.counterEye)
         // it has to stand set a moment before the flash: the swing in hand runs out first
         const a = p.atk
         const busy =
           p.st === 'atk' && a
             ? Math.max(0, a.start + a.active + a.rec - p.t * 60 * w.b.atkSpeed) / (60 * w.b.atkSpeed)
             : 0
-        const set = p.st === 'atk' ? -busy : p.calmSince != null ? w.time - p.calmSince : 0
-        if (set + left - at < COUNTER_SET + 0.02) continue
+        const still = p.st === 'atk' ? -busy : p.stillSince != null ? w.time - p.stillSince : 0
+        if (still + left - at < COUNTER_SET + 0.02) continue
         c = this.ctr = { e, at, tell: e.tell, until: w.time + left + 0.1 }
         break
       }
@@ -684,7 +684,8 @@ export class Bot {
       this.parked = false
     } else this.parked = true
     if (Math.abs(dy) > 3 && this.rng.chance(s.aim)) out.y = Math.sign(dy)
-    const inRange = adx < reach + 8 && Math.abs(dy) < 9
+    // a sure hand knows the bat reaches past the spot it walks to
+    const inRange = adx < reach + 8 + (10 * Math.max(0, s.aim - 0.6)) / 0.4 && Math.abs(dy) < 9
     if (inRange) {
       this.press(out)
       if (this.rng.chance(0.45 - 0.32 * s.safe)) out.a = false

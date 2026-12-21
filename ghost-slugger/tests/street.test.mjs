@@ -744,7 +744,7 @@ test('counter at contact interrupts a parry, hits hard and reclaims amber', () =
     p.claim = 12
     p.claimUntil = 6
     p.swingT = w.time - 0.06
-    p.setFor = style === 'mash' ? 0 : 1
+    p.setFor = p.stillFor = style === 'mash' ? 0 : 1
     const e = foe(w, 'geomgwi', { st: 'tell', kind: 'parry', tell: 0.6, t: style === 'early' ? 0.2 : 0.52 })
     w.hit(e, { kind: 'bat', dmg: 9, dir: 1 })
     if (late) {

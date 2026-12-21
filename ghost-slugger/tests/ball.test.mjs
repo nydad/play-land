@@ -156,7 +156,7 @@ test('held back until the opening two waves have taught the line. A street resto
   }
 })
 
-test('every perfect swing bounces, charm or not. No recursive spells, charges or wall loops', () => {
+test('only a perfect swing with a matching charm bounces. No recursive spells, charges or wall loops', () => {
   for (const match of [true, false]) {
     const w = plate('iron')
     if (match) w.b.schools.add('iron')
@@ -168,9 +168,9 @@ test('every perfect swing bounces, charm or not. No recursive spells, charges or
     const e = spawn(w, 227, w.player.y, 'guard')
     for (let f = 0; f < 130 && w.belt.orb; f++) stepBall(w, 1 / 60)
     assert.equal(w.run.tally.serves, 1)
-    assert.equal(w.run.tally.wallReturns || 0, 1)
-    assert.equal(w.run.tally.wallBallHits || 0, 1)
-    assert.equal(w.run.tally.returnHits, 2)
+    assert.equal(w.run.tally.wallReturns || 0, match ? 1 : 0)
+    assert.equal(w.run.tally.wallBallHits || 0, match ? 1 : 0)
+    assert.equal(w.run.tally.returnHits, match ? 2 : 1)
     assert.equal(w.run.tally.ballProps, 1)
     assert.equal(e.guardBroken, true)
     assert.equal(e.st, 'air')

@@ -25,7 +25,7 @@ import { passage } from '../data/passages.js'
 import { enterPass, followPass, STREET_Y, MIDDLE, streetFloor } from './passage.js'
 import { stepDrive } from './drive.js'
 import { spill } from './crew.js'
-import { setCounter } from './marks.js'
+import { setCounter, COUNTER_SET, OPENER, OPEN_HIT } from './marks.js'
 import { World, LEFT } from './world.js'
 import { VW, Rng, clamp } from '../core/util.js'
 import { STAGES } from '../data/stages.js'
@@ -624,12 +624,13 @@ export class StreetWorld extends World {
     }
   }
   // A clean counter recovers only the amber section of this last blow.
-  // Taking another hit replaces that section, never stockpiles it.
-  recover() {
+  // Taking another hit replaces that section, never stockpiles it. `share`: a clean opener wins
+  // back part of it and leaves the rest standing.
+  recover(share = 1) {
     const p = this.player
     if (!(p.claim > 0 && p.claimUntil > this.time) || p.dying || p.hp <= 0) return
-    const n = Math.min(p.claim, this.b.maxHp - p.hp)
-    p.claim = 0
+    const n = Math.min(Math.round(p.claim * share), this.b.maxHp - p.hp)
+    p.claim = share < 1 ? Math.max(0, p.claim - n) : 0
     if (n <= 0) return
     p.hp += n
     this.run.count('rallies')
@@ -663,9 +664,9 @@ export class StreetWorld extends World {
       // a launch that breaks armour or a last-beat reversal still wins.
       // Keep the swing in the combo. No clean contact or damage effects.
       info.blocked = true
-      // the bat bounces off: she is set again for the riposte's flash (marks.js setCounter)
-      p.bounced = true
-      p.calmSince = this.time
+      // the bat bounces off and she stands set for the riposte's flash (marks.js setCounter)
+      p.parryBack = true
+      p.calmSince = p.stillSince = this.time - COUNTER_SET
       const first = !e.parried
       e.parried = true
       if (first) {
@@ -706,6 +707,14 @@ export class StreetWorld extends World {
     }
     // a spike rallies on a body already in the air, pressed on the beat (rally.js onBeat)
     const juggled = info.spike && info.precise && e.st === 'air'
+    const opener =
+      !counter &&
+      info.kind === 'bat' &&
+      !info.proc &&
+      !e.def.boss &&
+      !p.hitSet?.size &&
+      (p.setFor ?? 0) >= COUNTER_SET
+    if (opener) info = { ...info, dmg: info.dmg * OPEN_HIT }
     const tipPot = e.st === 'tell' && e.kind === 'broth' && !info.proc
     const disarm = e.st === 'tell' && e.kind === 'case' && !e.unpacked && !info.proc
     // It hits twice as hard and sends the body down the lane as a line drive.
@@ -750,10 +759,12 @@ export class StreetWorld extends World {
     if (
       counter ||
       info.kind === 'throw' ||
+      (info.returned && info.goldBall) ||
       (info.kind === 'charge' && info.crit) ||
       (info.kind === 'air' && juggled)
     )
       this.recover()
+    else if (opener) this.recover(OPENER)
     return true
   }
   kill(e, info) {

@@ -3,7 +3,7 @@
 // The limit is applied before guard/assists, so defence always pays off.
 import { GRUNT_CAP } from '../data/enemies.js'
 
-export const STREET_DAMAGE = [0.7, 1.33, 1.57, 1.79, 1.93, 2.05]
+export const STREET_DAMAGE = [0.9, 1.2, 1.42, 1.72, 1.8, 1.92]
 export function impactDamage(w, raw, src, o) {
   const cap = w.b.maxHp
   const guard = w.b.dmgTaken * (w.run.hurtMul || 1) * (1 - (w.run.cheer || 0) / 100)

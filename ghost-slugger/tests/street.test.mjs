@@ -519,6 +519,7 @@ import { openUp } from '../src/sim/bounty.js'
 import { impactDamage } from '../src/sim/damage.js'
 import { batDevice, bumper, stepDevice } from '../src/sim/devices.js'
 import { openingTime } from '../src/sim/knockdown.js'
+import { READ_HOLD } from '../src/sim/boss.js'
 import { lagOf } from '../src/view/health.js'
 
 test('the six boss openers have distinct moves and cannot change the phase mid-tell', () => {
@@ -537,9 +538,10 @@ test('the six boss openers have distinct moves and cannot change the phase mid-t
       w.step(blankFrame())
     }
     assert.notEqual(b.mv, m)
-    until(w, () => b.phase > 1, 180)
+    // an opener that crashes into its own mark is a read: it stays down READ_HOLD longer
+    until(w, () => b.phase > 1, 180 + READ_HOLD * 60)
     assert.equal(b.phase, i === 5 ? 3 : 2)
-    until(w, () => b.mv, 240)
+    until(w, () => b.mv, 240 + READ_HOLD * 60)
     assert.equal(b.mv.id, m.id)
   }
   assert.equal(moves.size, 6)
@@ -621,7 +623,8 @@ for (const [stage, move] of ['ram', 'battery', 'warrant', 'moon', 'magnet', 'hun
       }
       for (const key of e.def.play) {
         assert.ok(atlas[key], key)
-        assert.ok(poses.has(key), key)
+        // a hunt that lands ends there; the rest of its poses show in the answered run
+        if (answer || move !== 'hunt') assert.ok(poses.has(key), key)
       }
     }
   })

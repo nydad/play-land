@@ -188,6 +188,9 @@ export function strongResponse(info) {
   )
 }
 
+// A boss on its feet shrugs off what is not aimed (GUARD). Its own counter
+// lays it open (READ): that window is where a boss fight is won.
+export const GUARD = { guard: 0.4, back: 1.12, read: 1.6, punish: 1.12 }
 export function duelDamage(w, e, info, dmg) {
   const m = e.mv
   // Gate damage is fixed after equipment multipliers.
@@ -195,11 +198,12 @@ export function duelDamage(w, e, info, dmg) {
   const answer = strongResponse(info)
   const down = e.st === 'stagger' || e.st === 'grabbed'
   const window = e.opening
+  if (down && window?.cue) dmg *= GUARD.read
   if (down && window && !window.spent && answer) {
     window.spent = true
     const precision = !!(info.crit || info.kind === 'throw' || info.twin || info.returned)
     // A fixed slice of this boss only, after all equipment multipliers.
-    const cut = (window.extra ? 0.088 : window.cue ? 0.057 : 0.034) * (precision ? 1 : 0.62)
+    const cut = (window.extra ? 0.2 : window.cue ? 0.15 : 0.034) * (precision ? 1 : 0.62)
     w.run.count('punishes')
     w.sfx('crack')
     w.addFx({ type: 'ring', x: e.x, y: e.y, z: 24, r: 40, life: 0.23, color: '#ffed7d' })
@@ -207,17 +211,13 @@ export function duelDamage(w, e, info, dmg) {
     return dmg + Math.round(e.max * cut)
   }
   if (down) return dmg
-  // Passive damage still contributes against an armoured front.
-  // A broken stance, an active counter or a recovery exposes it fully.
-  if (info.kind === 'proc' && !info.returned && m && !m.punish && (m.signature || m.rush || m.strike))
-    return dmg * 0.55
-  if (m?.punish) return dmg * (answer ? 1.48 : 1.12)
+  if (m?.punish) return dmg * (answer ? 1.48 : GUARD.punish)
+  if (answer || info.precise || info.kind === 'item') return dmg
+  // Charm effects and loose swings only chip a boss on its feet. A move is
+  // committed to its facing: its front turns the bat, its back is open.
   const direct = info.kind === 'bat' || info.kind === 'air' || info.kind === 'special'
-  if (!direct || answer || info.precise) return dmg
-  // A move is committed to its facing. Force the boss to turn or go
-  // past it while it winds up. The same jab then strikes its back.
   const front = (w.player.x - e.x) * e.dir >= -6
-  if (m && front && (m.signature || m.rush || m.strike)) {
+  if (m && direct && front && (m.signature || m.rush || m.strike)) {
     const through = info.kind === 'special' ? 0.52 : info.fin ? 0.72 : 0.42
     if (!e.guardAt || w.time - e.guardAt > 0.24) {
       e.guardAt = w.time
@@ -235,7 +235,8 @@ export function duelDamage(w, e, info, dmg) {
     }
     return dmg * through
   }
-  return m && !front ? dmg * 1.28 : dmg
+  if (m && direct && !front) return dmg * GUARD.back
+  return dmg * GUARD.guard
 }
 
 // The last shadow fixes its lane one beat before the king locks his

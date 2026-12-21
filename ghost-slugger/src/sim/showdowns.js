@@ -568,11 +568,26 @@ function magnet(w, e, p, m, dt) {
   } else return recoil(e, m, 0.8)
 }
 
+// base damage of one shadow and of the landing, before the boss's own multiplier
+const HUNT = { shade: 7.5, slam: 13 }
 // 6. The shadows run from opposite sides. The king himself leaps last,
 // committing to the ring at take-off. A last-beat dodge topples him.
 function hunt(w, e, p, m, dt) {
   if (!m.target) placeTarget(w, e, m, ...bigBounds(w, e))
   const n = e.phase + 1
+  // One hit per pass. Once a shadow lands, the rest run through and the
+  // landing cannot follow up on the same slugger.
+  if (!m.struck && w.hazards.some((h) => h.move === m && h.kind === 'shade' && h.hit)) {
+    m.struck = true
+    for (const h of w.hazards) if (h.move === m && h.kind === 'shade') h.hit = true
+    if (m.line) m.line.gone = true
+    if (m.mark && !m.mark.fired) p.inv = Math.max(p.inv, m.mark.warn - m.mark.t + 0.15)
+    else if (m.step < n * 2) {
+      m.step = n * 2 + 1
+      m.t = 0
+      m.seen = -1
+    }
+  }
   if (m.step < n * 2) {
     const wait = [0, 0.66, 0.56, 0.48][e.phase]
     e.frame = e.def.sprite[2]
@@ -582,6 +597,8 @@ function hunt(w, e, p, m, dt) {
         const x = dir > 0 ? w.roomL : w.roomR
         m.line = lane(w, e, x, p.y, dir, 10, wait)
         w.sfx('tell')
+        // the hunt is the king's deadliest move: it opens with a howl of its own
+        if (m.step === 0) w.sfx('howl', { dur: wait })
       }
       if (m.t >= wait) next(m)
     } else {
@@ -597,7 +614,7 @@ function hunt(w, e, p, m, dt) {
           speed: 425,
           life: 0.87,
           t: 0,
-          dmg: dmg(e, 11),
+          dmg: dmg(e, HUNT.shade),
           depth: 10,
         })
         w.sfx('foxcut')
@@ -621,7 +638,7 @@ function hunt(w, e, p, m, dt) {
         r: 46,
         t: 0,
         warn: 0.89,
-        dmg: dmg(e, 18),
+        dmg: dmg(e, HUNT.slam),
         life: 1.4,
       }
       w.hazards.push(m.mark)

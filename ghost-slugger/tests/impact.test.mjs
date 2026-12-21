@@ -721,7 +721,8 @@ test('club, swipe and claw plant each strike. A crossover avoids one hit and get
 
 test('breaking the marked piece interrupts the bite even if a second scrap remains', () => {
   const { w, b, step } = bossRoom(5, 'eat')
-  b.hp = 3000
+  // above its RAGE line, so the break is the only thing that can stop the bite
+  const hp = (b.hp = Math.round(b.max * 0.6))
   const scrap = {
     kind: 'scrap',
     x: b.x,
@@ -742,7 +743,7 @@ test('breaking the marked piece interrupts the bite even if a second scrap remai
   step()
   step()
   assert.equal(b.st, 'stagger')
-  assert.equal(b.hp, 3000)
+  assert.equal(b.hp, hp)
   assert.ok(!spare.gone)
 })
 test('the third melee attacker advances only once the player has room to escape', () => {

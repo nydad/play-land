@@ -26,7 +26,21 @@ export const RULES = {
   brakes: { en: 'NO BRAKES', kr: 'RAGE부터 두 번 돌진한다.' },
 }
 export const rulesFor = (type) => BOSSES[type]?.rules || []
+// What breaks at each RAGE: the banner's second line, the pieces and the sound.
+const BREAKS = {
+  jangseung: [['DOUBLE STOMP', 'wood', 'shatter']],
+  dueok: [['FIREBALL', 'wood', 'crack']],
+  chasa: [['FULL VOLLEY', 'paper', 'mooncrack']],
+  wolha: [['PETAL STORM', 'petal', 'glass']],
+  bulgasari: [['SCRAP RAIN', 'iron', 'clang']],
+  heukbeom: [
+    ['TRIPLE CLAW', 'stone', 'rockfall'],
+    ['TIGER FIRE', 'iron', 'thunder'],
+  ],
+}
 const rule = (e, id) => e.rule === id
+// seconds a countered boss stays down past a normal knockdown (view/bossbreak.js shows the stars)
+export const READ_HOLD = 2.2
 
 export function bossInit(w, e) {
   e.phase = 1
@@ -98,7 +112,9 @@ function melee(w, e, range, depth, d, o = {}) {
 }
 // A chain can turn between swings. The direction, reach and floor mark of a
 // single swing stay locked until it ends, even if the player rolls through.
+// cue: the sound that marks this boss's most dangerous move, apart from the shared tell
 const CLUB = {
+  cue: 'heft',
   tells: [0.55, 0.36, 0.44],
   reach: 62,
   depth: 15,
@@ -108,6 +124,7 @@ const CLUB = {
   kb: [90, 180],
 }
 const SWIPE = {
+  cue: 'clang',
   tells: [0.5, 0.3],
   reach: 58,
   depth: 15,
@@ -116,7 +133,9 @@ const SWIPE = {
   dmg: [11, 11],
   kb: [120, 120],
 }
+// stop: a rake that lands ends the chain (the tiger lets go and circles)
 const CLAW = {
+  stop: true,
   tells: [0.42, 0.24, 0.3],
   reach: 56,
   depth: 14,
@@ -137,6 +156,7 @@ function comboSwing(w, e, p, m, move, count = move.tells.length) {
       m.windup = Math.max(was === e.dir ? 0.2 : 0.28, move.tells[i] * tellMul(e, w))
       m.strike = meleeBounds(e, move.reach * (move === SWIPE ? e.scale : 1), move.depth, 0)
       warn(w, e, m.windup)
+      if (i === 0 && move.cue) w.sfx(move.cue, { dur: m.windup })
       m.hit = false
     }
     if (m.t > m.windup) next(m)
@@ -146,8 +166,10 @@ function comboSwing(w, e, p, m, move, count = move.tells.length) {
     const last = Number(i === count - 1)
     melee(w, e, move.reach, move.depth, move.dmg[last], { bounds: m.strike, kb: move.kb[last], down: !!last })
     if (m.t > move.active) {
+      const landed = m.hit
       m.strike = null
       next(m)
+      if (landed && move.stop) m.step = count * 2
     }
   }
 }
@@ -215,7 +237,10 @@ const BOSSES = {
       punch(w, e, p, m, dt) {
         if (m.step === 0) {
           e.frame = e.def.sprite[2]
-          if (once(m)) warn(w, e, 0.62 * tellMul(e, w))
+          if (once(m)) {
+            warn(w, e, 0.62 * tellMul(e, w))
+            w.sfx('rumble')
+          }
           if (m.t > 0.62 * tellMul(e, w)) next(m)
         } else if (m.step === 1) {
           e.frame = e.def.sprite[3]
@@ -271,6 +296,8 @@ const BOSSES = {
   dueok: {
     pace: 0.95,
     approach: 56,
+    // after pitching from the far side he runs back in to swing
+    close: { moves: ['battery', 'fire'], t: 2.2, reach: 56, speed: 2.4 },
     moves: {
       club: { cond: (e, p, dx) => dx < 72, w: 3 },
       tackle: { cond: (e, p, dx) => dx > 80, w: 2 },
@@ -425,7 +452,10 @@ const BOSSES = {
       },
       blink(w, e, p, m) {
         if (m.step === 0) {
-          if (once(m)) puff(w, e.x, e.y, '#4fb4ff')
+          if (once(m)) {
+            puff(w, e.x, e.y, '#4fb4ff')
+            w.sfx('blink')
+          }
           e.hidden = true
           if (m.t > 0.35) {
             e.x = clamp(p.x - p.dir * 40, ...bigBounds(w, e))
@@ -473,11 +503,15 @@ const BOSSES = {
   wolha: {
     pace: 1.15,
     keep: 112,
+    close: { moves: ['fan', 'curtain', 'pillars', 'moon'], t: 2.4, reach: 42, speed: 1.3 },
     moves: {
       fan: { w: 3 },
       curtain: { w: 1.4 },
       pillars: { w: 1.6 },
-      blink: { cond: (e, p, dx, al, w) => dx < 80 && w.time > (e.blinkCd || 0), w: 1.6 },
+      blink: {
+        cond: (e, p, dx, al, w) => dx < 80 && w.time > (e.blinkCd || 0) && !(e.closeIn > w.time),
+        w: 1.6,
+      },
       slap: { cond: (e, p, dx) => dx < 50, w: 2.4 },
     },
     rules: ['homing', 'curtain', 'tempo'],
@@ -510,6 +544,7 @@ const BOSSES = {
           e.frame = e.def.sprite[2]
           if (once(m)) {
             warn(w, e, 0.7)
+            w.sfx('pitchwind', { dur: 0.7 })
             const [lo, hi] = bigBounds(w, e)
             e.x = e.x < w.midX ? lo : hi
             face(e, p)
@@ -658,7 +693,8 @@ const BOSSES = {
         if (once(m)) {
           w.sfx('roar')
           const [lo, hi] = bigBounds(w, e)
-          for (let i = 0; i < 3; i++)
+          // SCRAP RAIN from its RAGE: five pieces, more to eat and more to bat back at it
+          for (let i = 0; i < (e.phase >= 2 ? 5 : 3); i++)
             w.hazards.push({
               kind: 'scrap',
               r: 16,
@@ -745,6 +781,8 @@ const BOSSES = {
   heukbeom: {
     pace: 0.8,
     approach: 54,
+    // the long fight: it lets you up after a hit instead of piling on
+    gloat: 2,
     moves: {
       claw: { cond: (e, p, dx) => dx < 70, w: 3 },
       rush: { cond: (e, p, dx) => dx > 70, w: 2.4 },
@@ -984,7 +1022,22 @@ export function updateBoss(w, e, dt) {
   // or reinterpret a pounce as the beginning of another shadow rush.
   if (target > e.phase && (e.st === 'move' || (e.st === 'mv' && !e.mv?.signature))) {
     e.phase = target
-    w.say(target === 3 ? 'FINAL RAGE' : 'RAGE', '#ff4a5a', null, 1.2)
+    // A piece of it comes off (view/bossbreak.js) and the banner names the one new thing it does.
+    const [sub, material, sound] = BREAKS[e.type]?.[target - 2] || []
+    w.say(target === 3 ? 'FINAL RAGE' : 'RAGE', '#ff4a5a', sub || null, 1.4)
+    if (material)
+      w.addFx({
+        type: 'shed',
+        material,
+        x: e.x,
+        y: e.y,
+        z: e.def.h * e.scale * 0.85,
+        dir: -e.dir,
+        life: 0.6,
+        last: true,
+      })
+    if (sound) w.sfx(sound)
+    w.hitstop = Math.max(w.hitstop, 8)
     w.sfx('roar')
     w.shake = 10
     w.flash = 0.5
@@ -1025,6 +1078,8 @@ export function updateBoss(w, e, dt) {
       }
       break
     case 'stagger':
+      // countered, it stays down longer: the read is where the fight is won
+      if (e.opening?.cue && e.t > 0.7 && (e.opening.held = (e.opening.held || 0) + dt) < READ_HOLD) e.t -= dt
       fallStep(w, e, dt)
       if (e.t > openingTime(e)) {
         e.st = 'move'
@@ -1057,15 +1112,22 @@ export function updateBoss(w, e, dt) {
       e.moveCd -= dt
       face(e, p)
       const dx = Math.abs(p.x - e.x)
-      // positioning
-      if (B.keep) {
+      // positioning; after a volley a keep-away boss comes in close for a beat (B.close)
+      const close = e.closeIn > w.time
+      // it walks in without a move until it is at arm's length
+      if (close && dx > B.close.reach + 8) e.moveCd = Math.max(e.moveCd, 0.05)
+      if (B.keep && !close) {
         const s = e.x < p.x ? -1 : 1
         const [lo, hi] = bigBounds(w, e)
         let tx = p.x + s * B.keep
         if (tx < lo || tx > hi) tx = p.x - s * B.keep
         tx = clamp(tx, lo, hi)
         e.vx = Math.abs(tx - e.x) > 8 ? Math.sign(tx - e.x) * e.speed : 0
-      } else e.vx = dx > B.approach ? Math.sign(p.x - e.x) * e.speed : 0
+      } else
+        e.vx =
+          dx > (close ? B.close.reach : B.approach)
+            ? Math.sign(p.x - e.x) * e.speed * (close ? B.close.speed : 1)
+            : 0
       e.vy = Math.abs(p.y - e.y) > 3 ? Math.sign(p.y - e.y) * e.speed * 0.6 : 0
       if (e.vx || e.vy) walk(e, dt)
       else e.frame = e.def.sprite[0]
@@ -1084,7 +1146,7 @@ export function updateBoss(w, e, dt) {
             ])
           )
         e.history.push(pick)
-        e.mv = { id: pick, step: 0, t: 0, hit: false, signature: !!SIGNATURE[pick] }
+        e.mv = { id: pick, step: 0, t: 0, hit: false, signature: !!SIGNATURE[pick], hurt0: w.stats.hurt }
         e.st = 'mv'
         e.t = 0
         e.vx = 0
@@ -1098,6 +1160,7 @@ export function updateBoss(w, e, dt) {
       if (e.dead || e.mv !== m) return
       m.t += dt
       if (done) {
+        if (B.close?.moves.includes(m.id)) e.closeIn = w.time + B.close.t
         e.st = 'move'
         e.t = 0
         e.mv = null
@@ -1108,6 +1171,8 @@ export function updateBoss(w, e, dt) {
           (w.belt ? 0.68 + w.rng.next() * 0.25 : 0.7 + w.rng.next() * 0.6) *
           (rule(e, 'tempo') ? 0.8 : 1) *
           (w.run.casual ? 1.4 : 1)
+        // a move that landed: it takes a breath before the next one
+        if (w.stats.hurt > m.hurt0) e.moveCd += B.gloat ?? 0.8
       }
       break
     }

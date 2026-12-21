@@ -289,6 +289,18 @@ test('LAST PITCH paused: the pad steps aside for RESUME, and a CHARGE let go of 
   input.tapLabel('ok')
   p.update(game)
   assert.deepEqual([p.paused, p.hold, p.lvl, p.wantsPad()], [false, null, 0, true])
+  // START is PAUSE, never a swing: it stops the pitch and starts it again
+  const start = () => {
+    for (const b of ['pause', 'ok']) input.pressed[b] = input.held[b] = true
+    p.update(game)
+    for (const b of ['pause', 'ok']) input.pressed[b] = input.held[b] = false
+  }
+  input.pressed.ok = false
+  start()
+  assert.deepEqual([p.paused, p.hold, p.sw], [true, null, null])
+  p.hold = 20 // wound up before the pause, let go of in it
+  start()
+  assert.deepEqual([p.paused, p.hold, p.sw], [false, null, null])
   // ATTACK still down on the way back keeps its CHARGE
   p.hold = 20
   p.pauseNow(game)

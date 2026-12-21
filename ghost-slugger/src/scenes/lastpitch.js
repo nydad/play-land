@@ -253,8 +253,8 @@ export class LastPitch {
     this.f++
     const inp = game.input
     if (this.res) return this.after(game)
-    // Enter is START as well as PAUSE: only Esc, P and the pad's II stop the pitch
-    if (inp.pressed.pause && !inp.pressed.ok) {
+    // every PAUSE of the CONTROLS sheet stops the pitch, a gamepad's START too, as in a fight
+    if (inp.pressed.pause) {
       this.paused = !this.paused
       game.sfx('pause')
       if (!this.paused) this.drop(inp)
@@ -330,9 +330,10 @@ export class LastPitch {
     this.paused = true
     game.sfx('pause')
   }
-  // a CHARGE let go of during the pause is given up, not swung at the first frame back
+  // a CHARGE let go of during the pause is given up, not swung at the first frame back (START is
+  // held here too, and is no swing)
   drop(inp) {
-    if (inp.held.a || inp.held.ok) return
+    if (inp.held.a || (inp.held.ok && !inp.held.pause)) return
     this.hold = null
     this.lvl = 0
   }

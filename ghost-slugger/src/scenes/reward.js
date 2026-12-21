@@ -268,11 +268,11 @@ export class StageClear {
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
     // on a phone the tally stands 8 px up, clear of the NEXT key
-    g.offset(0, game.touchMode ? -8 : 0, () => this.drawTally())
+    g.offset(0, game.touchMode ? -8 : 0, () => this.drawTally(game))
     if (this.applied && this.t > 3)
       hints(game, [['ok', stage === 5 && !run.lastPitch ? 'LAST PITCH' : 'NEXT']])
   }
-  drawTally() {
+  drawTally(game) {
     const { run, stage } = this
     const st = STAGES[stage]
     g.text('STAGE ' + (stage + 1) + ' CLEAR', W / 2, 30, {

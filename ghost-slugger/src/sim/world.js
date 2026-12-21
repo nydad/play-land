@@ -24,6 +24,7 @@ import { impactDamage } from './damage.js'
 import { makePlayer, updatePlayer, sweetAtRelease } from './player.js'
 import { spawnEnemy, updateEnemy, bigBounds } from './enemy.js'
 import { updateShots, updateHazards } from './shots.js'
+import { clearShots } from './yagwang.js'
 import * as procs from './procs.js'
 import { updateItems, dropItem } from './items.js'
 import { setupGimmick, updateGimmick, strikeGimmick } from './gimmicks.js'
@@ -519,7 +520,7 @@ export class World {
           this.phase = 'go'
           this.phaseT = 0
           for (const k of this.pickups) k.magnet = true
-          for (const s of this.shots) if (s.owner !== 'p') s.gone = true
+          clearShots(this)
           this.endCombo()
           this.sfx('go')
         } else {
@@ -623,7 +624,7 @@ export class World {
     this.sfx(this.room.kind === 'boss' ? 'burst' : 'power')
     // the last kill already hung in kill(); anything else (a timer, a just-dodge) ends here
     if (!this.lastKill?.hang) this.slow = 0
-    for (const s of this.shots) if (s.owner !== 'p') s.gone = true
+    clearShots(this)
     this.endCombo()
     if (this.b.has.has('bento')) this.heal(6)
     if (this.room.kind === 'bonus') {
@@ -1158,7 +1159,7 @@ export class World {
     this.shake = 14
     if (!this.bossHomer) this.sfx('burst')
     for (const o of this.enemies) if (o !== e && !o.dead) this.kill(o, { dir: Math.sign(o.x - e.x) || 1 })
-    for (const s of this.shots) if (s.owner !== 'p') s.gone = true
+    clearShots(this)
     this.hazards.length = 0
     this.say('K.O.', '#ff4a5a', null, 2.2)
   }
@@ -1370,7 +1371,7 @@ export class World {
     this.shake = 8
     this.sfx('burst')
     this.addFx({ type: 'ring', x: p.x, y: p.y, z: 20, life: 0.5, color: '#ffe14d', r: 90 })
-    for (const s of this.shots) if (s.owner !== 'p') s.gone = true
+    clearShots(this)
     for (const h of this.hazards) if (h.from) h.gone = true
     for (const e of this.enemies) {
       if (e.dead || e.def.boss) continue

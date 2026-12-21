@@ -130,6 +130,25 @@ test('every siege on a drawn night has three to four fighters going for the stal
   for (const t of ['talgwi', 'redmask', 'saseul', 'guard', 'wolf']) assert.ok(canRaid(t), t)
 })
 
+test('a siege on the map marks its raiders by the same rule', () => {
+  let raiders = 0,
+    held = 0
+  for (let seed = 1; seed <= 40; seed++) {
+    const run = new Run({ seed })
+    for (let stage = 1; stage < 6; stage++) {
+      run.stage = stage
+      run.newStage()
+      for (const n of run.map.nodes.filter((n) => n.mod === 'siege'))
+        for (const q of cast(run.makeRoom(n))) {
+          if (q.raid) assert.ok(canRaid(q.type), q.type)
+          raiders += +!!q.raid
+          held += +!canRaid(q.type)
+        }
+    }
+  }
+  assert.ok(raiders > 100 && held > 100, raiders + '/' + held)
+})
+
 test('a district rarely sends the same squad twice', () => {
   let squads = 0,
     repeats = 0

@@ -24,6 +24,20 @@ export function setCounter(p, now, left) {
   if (p.swingT == null) return false
   return now - p.swingT + left <= FLASH_TIME && (p.stillFor ?? 0) >= COUNTER_SET
 }
+// The flash (view/world.js): a street wind-up a swing begun now can still counter (street.js hit),
+// long enough to read and aimed at the batter. Her part is hers: set, square, in reach.
+export const COUNTER_TELL = 0.19
+export function counterOpen(w, e) {
+  return (
+    !!w.belt &&
+    e.st === 'tell' &&
+    !e.dead &&
+    !e.ally &&
+    e.tell >= COUNTER_TELL &&
+    e.tell - e.t <= FLASH_TIME &&
+    (w.player.x - e.x) * e.dir > 0
+  )
+}
 // A clean opener: the first contact of a swing begun after standing set for COUNTER_SET (a walk-in
 // counts) on a street foe. It hits OPEN_HIT harder and wins back OPENER of the amber (street.js
 // recover). A mashed string never has one.

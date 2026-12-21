@@ -2,7 +2,7 @@
 // one fixed footprint. It can try the other shoe if it comes up empty.
 // Receive it with the same swing that bats back arrows or coins.
 import { thiefOpen } from './teach.js'
-import { Rng, VW } from '../core/util.js'
+import { Rng, VW, clamp } from '../core/util.js'
 import { SP_UNIT } from '../data/spirit.js'
 import { SEAMS, MAX_SEAM } from '../data/seams.js'
 import { jarAt } from './fortune.js'
@@ -188,10 +188,17 @@ function flee(w, s, dt) {
   getAway(w, s)
 }
 // Every looted thief ends one of two ways: it gets away, or it drops the loot.
+// The word stays on screen even when the thief has just left it.
 function getAway(w, s) {
   s.gone = true
   w.run.count('escaped')
   w.addFx({ type: 'ring', x: s.x, y: s.y, z: 30, r: 22, life: 0.3, color: '#4ff8dd' })
+  w.pop(clamp(s.x, w.cam.x + 36, w.cam.x + VW - 36), s.y - 60, 'GOT AWAY', '#ff5944')
+}
+// An area, a stage or a boss that ends, or a respawn, clears the enemy shots.
+// A thief with loot is never wiped: it gets away, counted and shown.
+export function clearShots(w) {
+  for (const s of w.shots) if (s.owner !== 'p' && !s.gone) s.loot ? getAway(w, s) : (s.gone = true)
 }
 function reclaim(w, s) {
   const loot = s.loot,

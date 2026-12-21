@@ -312,21 +312,16 @@ test('no hit lands on a standing batter in the first second after FIGHT', () => 
       assert.ok(hurt == null || hurt >= 1, 'S' + (stage + 1) + ':' + seed + ' hurt at ' + hurt)
     }
 })
-// Target: nobody within 150 px for the first second after FIGHT on stages 2-6, and no hit before
-// 1.5 s. Measured on the sim as it stands: foes reach 150 px 0.1-0.6 s after FIGHT on S2-S5, and
-// the first hit lands from 1.1 s. Open until the spawn changes; the HUD stream cannot move foes.
-test(
-  'stages 2-6 give a standing batter a second of room after FIGHT',
-  { todo: 'spawn (sim/street.js): open with foes 150 px out, or hold wind-ups ~1 s after FIGHT' },
-  () => {
-    for (let stage = 1; stage < 6; stage++)
-      for (const seed of [1, 2, 3]) {
-        const { near, hurt } = afterFight(stage, seed)
-        assert.ok(near == null || near >= 1, 'S' + (stage + 1) + ':' + seed + ' near at ' + near)
-        assert.ok(hurt == null || hurt >= 1.5, 'S' + (stage + 1) + ':' + seed + ' hurt at ' + hurt)
-      }
-  }
-)
+// Nobody within 150 px for the first second after FIGHT on stages 2-6, and no hit before 1.5 s:
+// the district's first squad walks in from ahead without the sprint (sim/street.js nextWave).
+test('stages 2-6 give a standing batter a second of room after FIGHT', () => {
+  for (let stage = 1; stage < 6; stage++)
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const { near, hurt } = afterFight(stage, seed)
+      assert.ok(near == null || near >= 1, 'S' + (stage + 1) + ':' + seed + ' near at ' + near)
+      assert.ok(hurt == null || hurt >= 1.5, 'S' + (stage + 1) + ':' + seed + ' hurt at ' + hurt)
+    }
+})
 
 test('each school has one English name, shared by its ball colour', () => {
   const names = Object.values(SCHOOLS).map((s) => s.en)

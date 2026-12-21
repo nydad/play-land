@@ -17,6 +17,7 @@ import {
   shoeArea,
   swoop,
   sweepShot,
+  clearShots,
   FLEE_TIME,
 } from '../src/sim/yagwang.js'
 import { SP_UNIT } from '../src/data/spirit.js'
@@ -378,3 +379,41 @@ for (const char of ROSTER)
     assert.equal(back + (w.run.tally.escaped || 0), 1)
     assert.equal(w.run.stitches.levels.fire, back ? 3 : 2)
   })
+
+// A respawn, an area or stage that ends and a boss K.O. clear the enemy shots. A thief with loot
+// is never wiped in silence there: it gets away, counted and on screen, and the level stays taken.
+test('every wipe of the street lets a looted thief get away, never lose it without a trace', () => {
+  const ends = {
+    respawn: (w) => w.respawn(),
+    'stage clear': (w) => w.onClear(),
+    'boss K.O.': (w) => w.bossDown(w.enemies[0]),
+    'area clear': (w) => {
+      Object.assign(w, { arena: true, enemies: [], queue: [], area: 0 })
+      w.room = { ...w.room, plates: [w.plate, w.plate] }
+      w.wave = w.room.waves.length - 1
+      w.director(0)
+      assert.equal(w.phase, 'go')
+    },
+  }
+  for (const [end, wipe] of Object.entries(ends)) {
+    const { w, s } = robbed()
+    assert.ok(s.loot && !s.gone, end)
+    const arrow = { owner: 'e', x: w.player.x + 90, y: w.player.y, z: 20, vx: -100 }
+    w.shots.push(arrow)
+    w.fx.length = 0
+    wipe(w)
+    assert.ok(s.gone && arrow.gone, end)
+    assert.equal(w.run.tally.escaped, 1, end)
+    assert.equal(w.run.tally.reclaimed, undefined, end)
+    assert.equal(w.run.stitches.levels.fire, 2, end)
+    const word = w.fx.find((f) => f.type === 'text' && f.text === 'GOT AWAY')
+    assert.ok(word && w.onScreen(word.x), end)
+  }
+  // an empty-handed shot is only wiped, and a wiped thief is not counted twice
+  const w = setUp()
+  footfall(w)
+  clearShots(w)
+  clearShots(w)
+  assert.ok(w.shots[0].gone)
+  assert.equal(w.run.tally.escaped, undefined)
+})

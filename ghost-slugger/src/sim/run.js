@@ -1,7 +1,7 @@
 // One credit's worth of night: run state, the per-stage route map, rooms and rewards.
 import { firstBall } from './fork.js'
 import { Rng, clamp } from '../core/util.js'
-import { nightPlans } from './night.js'
+import { nightPlans, canRaid } from './night.js'
 import { STAGES } from '../data/stages.js'
 import { CHARMS, DUOS, SCHOOL_IDS, charmById } from '../data/charms.js'
 import { RELICS, relicById } from '../data/relics.js'
@@ -850,11 +850,11 @@ export function makeRoom(run, node) {
           ['R', 1],
         ])
   }
-  // SIEGE: about half of whoever can swing goes for the stall instead of you
+  // SIEGE: about half of whoever can swing goes for the stall instead of you. The same rule as a
+  // drawn night's siege (night.js canRaid): troupe members keep their acts, bows keep shooting.
   if (mod === 'siege')
     for (const wv of room.waves)
-      for (const s of wv.list)
-        if (!['caster', 'fan', 'ninja'].includes(ENEMIES[s.type].ai) && rng.chance(0.55)) s.raid = true
+      for (const s of wv.list) if (canRaid(s.type) && rng.chance(0.55)) s.raid = true
   // variants: a couple of affixed enemies from stage 2 on, more on elite night
   const affixChance = run.stage >= 1 ? 0.06 + run.stage * 0.03 + (run.gate >= 6 ? 0.08 : 0) : 0
   const affixIds = Object.keys(AFFIXES)

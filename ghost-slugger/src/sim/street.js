@@ -372,9 +372,8 @@ export class StreetWorld extends World {
     if (selected) roadPrize(this)
     if (b.edition >= 7) inviteThief(this)
     if (room.rest) {
-      // Between the last squad and the crowd at the door: a meal on the
-      // kerb and the coin runner to chase.
-      this.drop(this.cam.x + VW * 0.74, this.floor[0] + 41, this.stage >= 3 ? 'chicken' : 'rice')
+      // Between the last squad and the crowd at the door: nobody to
+      // fight, only the coin runner to chase.
       b.receipt = { text: '외눈깨비를 쫓아라', color: '#ffcf3f', t: this.time }
     }
     b.started = this.time

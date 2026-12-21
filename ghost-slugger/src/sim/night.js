@@ -256,7 +256,8 @@ function skeleton(seed, stage) {
   ]
 }
 
-// Stage Siege and the roadblock need level ground and no landmark.
+// A siege or a barricade needs level ground; a landmark or a landing
+// takes only the courier.
 function fits(stage, s, event) {
   const row = s.row
   if (s.land || encounter(stage, row).field) return event === 'courier'
@@ -289,6 +290,11 @@ function wave(rng, F, leads, size, rear, share = 0.34) {
   return list
 }
 
+// Where the fodder is soft (market dolls, station porters, fortress
+// sentries) a squad brings more bodies and more of its lead.
+const PUSH = [2, 2, 4, 1, 2, 4]
+const SHARE = [0.4, 0.5, 0.55, 0.5, 0.55, 0.6]
+
 function squads(rng, stage, s, k, F, L, L2, news) {
   const groups = []
   for (const c of news) groups.push(Array.from(c === F ? c + c : intro(c), (x) => member(x)))
@@ -310,18 +316,19 @@ function squads(rng, stage, s, k, F, L, L2, news) {
     return groups
   }
   if (s.role === 'last') {
-    const total = 52 + 2 * stage
+    const total = 56 + 3 * stage
     const count = 12 + (stage >= 3 ? 1 : 0)
     for (const [i, n] of sizes(total, count).entries())
-      groups.push(wave(rng, F, i % 2 ? [L2 || L] : i > count - 4 ? leads : [L], n, i ? 0.42 : 0, 0.5))
+      groups.push(wave(rng, F, i % 2 ? [L2 || L] : i > count - 4 ? leads : [L], n, i ? 0.42 : 0, 0.55))
     return groups
   }
-  const total = s.role === 'alley' ? 12 : s.leader ? 8 : Math.round(11 + 5 * k)
+  const push = PUSH[stage]
+  const total = s.role === 'alley' ? 12 + push : s.leader ? 8 : Math.round(11 + 5 * k + push)
   const count = s.leader || s.role === 'alley' ? 3 : total >= 14 ? 4 : 3
   const left = total - groups.reduce((n, g) => n + g.length, 0)
   const rest = Math.max(1, count - groups.length)
   for (const [i, n] of sizes(Math.max(rest, left), rest).entries())
-    groups.push(wave(rng, F, leads, n, i ? 0.08 + 0.3 * k : 0, stage ? 0.46 : 0.34))
+    groups.push(wave(rng, F, leads, n, i ? 0.08 + 0.3 * k : 0, SHARE[stage]))
   return groups
 }
 
@@ -471,7 +478,7 @@ export function nightPlans(seed) {
               ? 6
               : s.leader
                 ? 5
-                : Math.min(8, 4 + Math.round(3.5 * k) + (stage ? 1 : 0) + (stage >= 3 ? 1 : 0))
+                : Math.min(8, 4 + Math.round(3.5 * k) + (stage ? 1 : 0) + (stage >= 2 ? 1 : 0))
     }
     out.push({ slots, alley: slots.findIndex((s) => s.role === 'alley'), guest })
   }

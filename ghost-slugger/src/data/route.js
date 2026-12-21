@@ -183,7 +183,8 @@ export const ROUTES = [
 // a few after it, a quiet stretch and the crowd at the boss door.
 // A unit is a row, or rows that only work together (a landing, the two
 // train cars). One landing per district (the station may have two).
-// Units keep their street order. The block before the alley is level:
+// Units keep their street order, though two neighbours on the same plate
+// may trade places. The block before the alley is level:
 // the runner picks a row there, not a stair.
 // Squads are one lead and the district's fodder. Every new face walks in
 // alone or as a pair the first time it shows up in a run.

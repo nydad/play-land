@@ -1,0 +1,184 @@
+
+// 부모가 직접 쓰는 행동 3칸. 효과는 한 번만 반영하고 월말에 시간과 피로를 합산한다.
+const actions=[
+ ['success','잘된 집 소식',2,'친구가 오답 노트로 성적을 끌어올린 이야기를 전한다.'],
+ ['caution','아쉬운 사례',2,'선배가 지원 시기를 놓친 사연을 들려준다.'],
+ ['meet','학부모 모임',5,'교통과 식사 2만 원. 설명회와 빈자리 소식이 들어온다.'],
+ ['overtime','저녁 부업',11,'소득 +35만 원. 체력과 라이딩 시간이 줄어든다.'],
+ ['listen','말 끊지 않기',4,'일단 듣는다. 아이가 대화를 먼저 끝낼 수 있다.'],
+ ['swap','배우자와 교대',5,'이번 주 집안일을 더 맡아 배우자에게 시간을 준다.'],
+ ['rest','일찍 잠들기',2,'저녁 약속 하나를 비워 기력을 되찾는다.'],
+ ['verify','공고 확인',3,'단톡방 정보와 요강을 대조한다.'],
+ ['study','함께 문제 보기',5,'풀이는 아이가 하고 나는 질문을 하나만 한다.'],
+ ['advice','학교 상담',6,'관심 과목과 수업 중 어떤 모습인지 듣는다.'],
+ ['luck','응원하러 가기',4,'수능 직전 한 번, 가족이 마음을 가다듬는다.']
+].map(([key,label,hours,desc])=>({key,label,hours,desc}))
+function actionReason(s,a){
+ if(!a)return '해당 행동이 없어요.'
+ if(s.actions.length>=3)return '이번 달 세 칸을 다 썼어요.'
+ if(s.actions.some(t=>t.key===a.key))return '이번 달에 이미 했어요.'
+ if(a.key==='luck'&&!(year(s)>=9&&month(s)===10))return '고3·재수 10월에 열립니다.'
+ if(a.key==='overtime'&&s.체력<23)return '체력이 23 이상이어야 해요.'
+ const b=budget(s)
+ if(sum(s.actions.map(c=>c.hours))+a.hours+s.extra.부모시간+(s.holiday?.turn===s.turn?vacationTypes[s.holiday.kind].parent:0)>b.personalHours)return '이미 정해진 일정으로 시간이 부족해요.'
+ if(a.key==='meet'&&s.현금<2)return '식사비가 부족해요.'
+ return ''
+}
+function parentAction(s,a){
+ if(actionReason(s,a))return false
+ const t=s.temper,first=!s.actions.some(c=>['success','caution'].includes(c.key))
+ const recently=s.flags['last_'+a.key]>=s.turn-1,tooMuch=!first||recently||s.스트레스>65
+ s.actions.push(a);s.flags['last_'+a.key]=s.turn
+ let message='',fx='',location=0
+ switch(a.key){
+ case 'success':
+  if(tooMuch){message='“오늘도 다른 집 얘기야? 밥 먹을 땐 잠깐 쉬자.”';fx='신뢰-4 열정-2 스트레스+7'}
+  else if(t.competitive){message='“잠깐만, 걔는 틀린 문제 며칠 뒤에 다시 풀었대?”';fx='집중+4 열정+6 스트레스+3'}
+  else {message='“내 얘기도 그 집에 가서 똑같이 해?” 수저 소리만 남았다.';fx='신뢰-3 스트레스+5'}
+  break
+ case 'caution':
+  if(!tooMuch&&(t.order||t.reason)&&!t.sensitive){message='“그럼 내 접수일은 빨간색으로 해 놔야지.”';fx='자율+5 집중+3 스트레스+2'}
+  else {message='“나도 그렇게 될까 봐 그러는 거지?” 질문을 삼킨다.';fx='스트레스+6 열정-3 신뢰-2'}
+  break
+ case 'meet':location=14;fx='현금-2 예민+4';s.flags.info=s.turn+1;message='“저번에 그 설명회, 신청 순서가 따로 있대요.” 다음 달에 배우자가 출처를 다시 알아보기로 했다.';break
+ case 'overtime':fx='현금+35 예민+6';s.costs.추가소득+=35
+  message=s.partner.money?'“둘 다 일을 잡았네. 저녁은 미리 정하자.”':'“늦으면 전화해. 나도 내일 아침 일찍 나가야 해.”';break
+ case 'listen':location=6;fx='신뢰+5 스트레스-5 예민-2'
+  message=t.reason?'“내가 화난 건 그 애 말이 앞뒤가 안 맞아서야. 처음부터 얘기할게.”':'“해결해 달란 건 아니었어. 편들어 줘서 고마워.”';break
+ case 'swap':fx='배우자+8 부부+6 예민-3';s.partner.hours+=5;message='“오늘은 내가 운동 다녀올게. 다음번엔 당신이 다녀와.”';break
+ case 'rest':location=1;fx='체력+14 예민-9';message='휴대폰을 식탁에 두고 먼저 누웠다. 내일 할 일은 종이에 적었다.';break
+ case 'verify':fx='예민-3 자율+2';s.flags.checked=s.turn+2;message=year(s)<7?'작년 블로그에 적힌 접수일과 올해 가정통신문이 다르다. 가족 달력을 고쳤다.':'모집단위마다 최저 반영 방식이 다르다. 추천과 지원 자격은 따로 표시했다.';break
+ case 'study':location=10
+  if(t.detail){message='“풀이를 한 줄씩 보니까 내가 어디서 틀렸는지 보이네.”';fx='집중+4 자율+2 피로+2'}
+  else {message='“다른 방법으로 그려 봐도 돼?” 공책이 온통 그림으로 찬다.';fx='표현+1 열정+3'}
+  s.review++;break
+ case 'advice':location=5;fx='자율+2 신뢰+1'
+  message=t.social?'“친구가 막힐 때 잘 풀어 줘요. 대신 자기 답안 마지막 줄을 놓치네요.”':'“손들기는 어려워해도 수업 끝에 남아서 정확히 짚어 물어요.”'
+  s.flags.advice=(s.flags.advice||0)+1;break
+ case 'luck':return {title:'수능 전날을 위한 응원',location:18,task:'prayer'}
+ }
+ applyEffects(s,fx)
+ note(s,a.label,message,location)
+ return {title:a.label,message,fx,location}
+}
+function deadline(t){return Math.floor(t/12)*12+11}
+function availableClasses(s){
+ if(s.repeatMode===3&&monthInSchool(s)<10)return [0,4,5]
+ return [0,1,2,...(s.flags.classUntil>=s.turn?[3]:[]),4,5]
+}
+function labelReason(reason){return {partner:'배우자의 시간을 넘겼어요. 픽업을 바꿔 주세요.',child:'아이 시간이 부족해요. 가벼운 수업이나 휴식을 골라 주세요.',parent:'내 시간이 부족해요. 이동이나 가족 약속을 조정해 주세요.',money:'예산이 부족해요. 수업을 줄이거나 부업으로 보태 주세요.'}[reason]||''}
+function safePlan(s){
+ const p=s.plan
+ if(!availableClasses(s).includes(p.lesson))p.lesson=0
+ if(budget(s).blocked){
+  p.drive=2
+  if(budget(s).blocked){p.pace=0;p.hobby=0;p.intent=0}
+  if(budget(s).blocked)p.lesson=0
+ }
+ return !budget(s).blocked
+}
+function learningStyle(s,p){
+ const t=s.temper
+ let group=[1,3,4].includes(p.lesson),rest=p.lesson===5,fit=1,drain=0,story=''
+ if(rest)return {fit:0,drain:-3,story:'가방을 안 열고 쉬었다. 모처럼 저녁이 길었다.'}
+ if(group&&t.social){fit+=.12;drain-=1;story='친구에게 설명하며 신이 났다. 마지막 검산은 잊었다.'}
+ if(group&&!t.social){fit+=t.detail?.01:-.05;drain+=3;story='필기는 꼼꼼했다. 모르는 건 종이 울리고 나서 물었다.'}
+ if(!group&&!t.social){fit+=.1;story='옆자리 소리가 없으니 한 문제를 끝까지 붙들었다.'}
+ if(!group&&t.social){fit-=.07;story='누가 옆에서 같이 풀어 주면 좋겠다고 했다.'}
+ if(t.order&&s.lastPlan?.subject===p.subject){fit+=.09;story='지난달과 같은 시간. 정해 둔 장수보다 두 장 더 풀었다.'}
+ if(!t.order&&s.lastPlan?.subject!==p.subject){fit+=.09;story='새 과목에 흥미가 붙었다. 시간 가는 줄 몰랐다.'}
+ if(!t.order&&p.pace===2){fit-=.06;drain+=2;story='하고 싶은 건 많은데 뒤로 갈수록 시선이 시계로 갔다.'}
+ if(t.sensitive&&p.pace===2)drain+=3
+ if(t.detail&&p.subject===1)fit+=.03
+ if(s.피로>=64||s.스트레스>=70)story='세 번 읽고도 같은 줄이다. “나 오늘은 여기까지만 할래.”'
+ return {fit,drain,story}
+}
+function planPreview(s,p=s.plan){
+ let b=budget(s,p),t=s.temper,style=learningStyle(s,p),honor=p.hobby===s.wish,defer=p.intent===2&&!honor
+ let missed=s.pledge?.turn===s.turn&&!honor
+ const fatigue=b.fatigue+style.drain
+ const tension=(s.부부>=78?-1:s.부부<40?2:0)+(fatigue>4?Math.round(fatigue*.6):fatigue<0?-3:0)+(s.예민>63?3:0)+(p.pace===2&&p.lesson!==5?3:0)+(honor?-4:defer?0:1)+(missed?6:0)
+ const spirit=(honor?4:defer?0:-1)+(p.subject===s.affinity&&p.lesson!==5?1:0)+(style.fit>1.08?1:0)-(s.스트레스>60?5:0)-(missed?7:0)
+ return {...b,style,honor,defer,missed,fatigue,tension,spirit}
+}
+function settlePlan(s){
+ const p=s.plan,b=planPreview(s),y=year(s),k=skills[p.subject],t=s.temper
+ if(b.blocked)return null
+ const before=s[k],care=s.partner.label==='아이와 대화'
+ adjust(s,'현금',b.net);s.debt-=b.repay
+ s.costs.학비+=b.paid+b.repeat;s.costs.이동+=b.rides;s.costs.여가+=b.hobby[1]
+ adjust(s,'체력',b.energy);adjust(s,'배우자',b.partnerEnergy)
+ s.spouse.streak=b.shared>10?s.spouse.streak+1:0
+ adjust(s,'예민',(s.체력<32?7:-4)+(s.배우자<32?5:0)+(s.현금<80?4:0))
+ adjust(s,'피로',b.fatigue);adjust(s,'스트레스',b.tension-(care?2:0));adjust(s,'열정',b.spirit)
+ adjust(s,'신뢰',b.honor?2:b.missed?-6:care?1:0)
+ adjust(s,'부부',s.예민>56||s.배우자<25?-5:b.shared>12?-2:b.honor&&b.shared<=10?1:0)
+ if(b.missed)s.broken++
+ const routine=s.lastPlan?.subject===p.subject&&p.lesson!==5&&p.pace===1
+ const diligent=(routine||p.hobby===6||p.hobby===5)&&s.피로<66
+ adjust(s,'성실',(diligent?1:0)+(p.pace===2&&s.피로>58?-2:0)+(s.열정<24?-1:0))
+ adjust(s,'다른신뢰',care||s.partner.label==='저녁·돌봄'?1:s.배우자<25?-2:0)
+ if(s.부부>=78&&s.스트레스<40)adjust(s,'집중',.6)
+ if(s.부부<42&&s.예민>45)adjust(s,'신뢰',-1)
+ s.record.push({turn:s.turn,trust:s.신뢰,other:s.다른신뢰,stress:s.스트레스,diligence:s.성실,drive:s.열정,bond:s.부부,tired:s.피로})
+ if(b.honor)s.pledges++
+ if(b.defer&&!b.missed)s.pledge={kind:s.wish,turn:s.turn+1}
+ else s.pledge=null
+ const practice=[0,5,4,5,0,5,1,3][p.hobby]
+ if(p.hobby){
+  adjust(s,skills[practice],.31)
+  if(p.hobby===1)adjust(s,'친구',4)
+  if(p.hobby===3)adjust(s,'피로',-3)
+  if(p.hobby===7)adjust(s,'부부',3)
+  if(p.hobby===6)s.review++
+ }
+ const focus=limit(.46+s.성실*.002+s.열정*.004+s.집중*.002+Math.min(s.자율,75)*.002-Math.max(0,s.피로-35)*.006-Math.max(0,s.스트레스-42)*.005,.28,1.18)
+ // 아이가 내린 작은 결정은 학습량 일부만 바꾼다.
+ const initiative=roll(s,'initiative')<.04+Math.max(0,38-s.신뢰)*.004+(s.스트레스>78?.13:0)
+ if(initiative&&p.lesson!==5){
+   if(s.피로>55){adjust(s,'피로',-6);b.style.story='계획보다 한 시간 일찍 책을 덮었다. “내일 다시 할게.”'}
+   else {adjust(s,skills[s.affinity],.38);b.style.story='진도표를 접고 좋아하는 '+skills[s.affinity]+' 문제부터 풀었다.'}
+ }
+ const growth=(initiative?.72:1)*b.lesson.gain*b.pace*b.style.fit*focus*(s[k]<65?s.aptitude:1)*(p.subject===s.affinity?1.14:1)*(s.flags.missed===s.turn?.72:1)
+ const independent=y===10&&monthInSchool(s)<10?[0,.035,.057,.07][s.repeatMode]:0
+ skills.forEach((sub,i)=>{
+  const base=y===10?.105:.254
+  adjust(s,sub,(base+independent+(i===p.subject?growth:0))*(s[sub]>91?.60:1))
+ })
+ if(p.lesson===0&&p.pace===1)adjust(s,'자율',1)
+ if(p.lesson===4)adjust(s,'친구',2)
+ if(b.margin<5)adjust(s,'집중',-2)
+ if(p.hobby===0&&b.margin>20)adjust(s,'집중',1)
+ if(y>=7&&p.hobby===6)s.examPractice+=.25
+ if(y>=7&&p.hobby===2)s.portfolio+=.12
+ if(p.lesson!==5)s.interests[p.subject===1?1:p.subject===4?2:p.subject===5?3:0]+=.28
+ s.history.push({turn:s.turn,lesson:p.lesson,hobby:p.hobby,subject:p.subject,net:b.net,hours:b.childHours,travel:b.school+b.travel})
+ const title=b.lesson.name+' · '+k+' +'+round(s[k]-before)
+ let message=b.style.story
+ if(b.missed)message='“미루자고 한 게 두 번째잖아.” '+message
+ else if(b.honor&&s.lastPlan?.intent===2)message='“진짜 기억했네.” '+message
+ if(p.drive===0&&b.travel&&s.신뢰>66&&roll(s,'backseat')<.45){message='돌아오는 차에서 말문이 열렸다. '+message;adjust(s,'신뢰',2)}
+ note(s,title,message,b.lesson.place,b.missed||[11,47,83,107].includes(s.turn))
+ s.lastPlan={...p};s.plan.intent=0
+ return {title,message,location:b.lesson.place,net:b.net,travel:b.travel+b.school,delta:round(s[k]-before),honor:b.honor}
+}
+function relocation(s,index,loan=false){
+ const from=towns[s.area],to=towns[index],cost=(s.area<3)===(index<3)?180:260
+ const balance=s.현금+s.보증금-to[1]-cost
+ const room=Math.min(2400-s.debt,Math.floor(to[1]*.65)-s.debt)
+ const draw=loan?Math.max(0,Math.min(room,200-balance)):0
+ return {index,cost,draw,after:balance+draw,interest:Math.ceil((s.debt+draw)*.004),debt:s.debt+draw,
+   eligible:from!==to&&balance+draw>=0&&s.flags.moved!==s.turn}
+}
+function relocate(s,index,loan){
+ const q=relocation(s,index,loan)
+ if(!q.eligible)return false
+ s.flags.moved=s.turn;s.debt=q.debt;s.현금=q.after;s.area=index;s.보증금=towns[index][1]
+ if(s.school)s.commute=towns[index][5].includes(s.school)?(s.school===towns[index][5][0]?12:28):48
+ else s.commute=index===5?28:12
+ adjust(s,'친구',-9);adjust(s,'피로',6);adjust(s,'배우자',-8)
+ note(s,towns[index][0]+'의 첫날','이사비 '+q.cost+'만 원. 전학과 배정은 주소만으로 결정되지 않는다.',16,true)
+ s.due.push({turn:s.turn+1,key:'moved'})
+ return true
+}
+

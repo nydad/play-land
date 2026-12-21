@@ -299,7 +299,7 @@ export class GameOver {
       g.text(label, x + 150, y, { f: 'm', c: ready ? C.gold : C.cream })
     } else g.text(paid + '  ·  TOTAL ' + have, W / 2, y, { f: 'm', c: C.cyan, align: 'center' })
     if (this.t < 1.5) return
-    pressStart(game, W / 2, BAND + 25, Math.round((this.t - 1.5) * 60))
+    pressStart(game, W / 2, BAND + 23, Math.round((this.t - 1.5) * 60))
     hints(game, [['back', 'TITLE']])
   }
 }

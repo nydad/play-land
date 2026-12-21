@@ -30,7 +30,7 @@ node build.mjs /tmp/K-ipsi.html
 - **냉장고 자석**은 해마다 2월에 생긴다. 선택한 약속은 다음 해 3~5월의 행동으로 기억된다. 몇 해 뒤 같은 물건을 다시 꺼낸 아이가 먼저 그때 이야기를 한다.
 - **수첩 → 책갈피**에서 진행 중인 달력·일상 사건·원서 접수·마지막 가족회의를 따로 보관할 수 있다. 홈에서 그때로 돌아가도 아이의 성향과 각 달의 추첨값이 유지된다. 다른 선택으로 주변 조건이 달라지면 일어나는 사건도 달라진다.
 - 두 번 졸업한 뒤 **졸업 앨범 → 두 기록 나란히 보기**에서 일곱 지표의 학년별 변화와 픽업·비교·경청 횟수, 진학·진로·편지를 본다. 같은 가족을 초3부터 다시 시작할 수도 있다.
-- **졸업 앨범**에는 진학·비진학과 첫 학기 준비금, 몇 해 뒤 진로, 부모와의 관계가 따로 적힌다. 같은 의예과에 진학해도 다른 편지가 온다.
+- **졸업 앨범**에는 진학·비진학과 첫 학기 준비금, 몇 해 뒤 진로, 부모와의 관계가 따로 적힌다. 같은 의예과에 진학해도 다른 편지가 온다. 25개 전공에 연결된 일터 장면 50개와 전공을 바꾸거나 취미를 이어 가는 길, 일곱 관계 편지를 따로 판정한다.
 
 ## 현실과 게임의 경계
 
@@ -47,14 +47,15 @@ node build.mjs /tmp/K-ipsi.html
 | [house.js](house.js), [memories.js](memories.js) | 주별 라이딩, 부업 선택과 냉장고에 남긴 약속 |
 | [locations.js](locations.js), [school.js](school.js), [aspiration.js](aspiration.js) | 이사와 재학, 평가, 지원 자격과 가상 전형, 아이가 직접 고른 원서 |
 | [game.js](game.js), [mini.js](mini.js), [admissions.js](admissions.js) | 화면, 저장, 미니게임, 지원·등록과 재수 |
-| [endings.js](endings.js), [books.js](books.js), [art.js](art.js) | 장기 결말과 책갈피, 앨범 비교와 화면 연출 |
+| [endings.js](endings.js), [careers.js](careers.js), [books.js](books.js), [art.js](art.js) | 장기 결말과 책갈피, 앨범 비교와 화면 연출 |
 | [assets](assets) | 이 게임용으로 생성한 원화와 Galmuri11 [글꼴 라이선스](assets/LICENSE.txt) |
 
 ```sh
 node tests/rules.mjs
+node tests/paths.mjs 360
 node tests/balance.mjs 100 --json > /tmp/k-ipsi-simulation.json
 python tests/smoke.py
 GAME_FILE=/tmp/K-ipsi.html PAIRED=1 python tests/smoke.py
 ```
 
-규칙 검사는 브라우저와 같은 코드를 불러온다. 균형 실험은 난이도와 행동 전략별로 지정한 수만큼 가상의 가족을 생성한다. 의약계열에 집중해 문턱을 비교하는 테스트이며 실제 수험생의 합격률과 무관하다. 화면 검사는 Python Playwright와 Chromium을 사용하고 기본값으로 임시 로컬 서버를 띄운다. `PAIRED=1`을 주면 같은 출발값 4번에서 고2부터 부모의 대응만 달리하는 두 번의 본편 플레이를 더 검증한다. 처음 화면의 결말 비교는 편지 간 차이를 바로 볼 수 있게 만든 가상 예시다.
+규칙 검사는 브라우저와 같은 코드를 불러온다. `paths.mjs`는 재수를 선택하는 다양한 가정에서 월별 사건 200개가 실제 일정에 나타나는지 검사한다. `--witness`를 추가하면 처음 발견한 시작값과 달을 출력한다. 매달 돌아오는 시험·원서 때문에 재수생 일상이 밀리지 않는지도 확인한다. 균형 실험은 난이도와 행동 전략별로 지정한 수만큼 가상의 가족을 생성한다. 의약계열에 집중해 문턱을 비교하는 테스트이며 실제 수험생의 합격률과 무관하다. 화면 검사는 Python Playwright와 Chromium을 사용하고 기본값으로 임시 로컬 서버를 띄운다. `PAIRED=1`을 주면 같은 출발값 4번에서 고2부터 부모의 대응만 달리하는 두 번의 본편 플레이를 더 검증한다. 처음 화면의 결말 비교는 편지 간 차이를 바로 볼 수 있게 만든 가상 예시다.

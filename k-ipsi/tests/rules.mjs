@@ -422,4 +422,35 @@ test('운동과 휴식의 피로 예상은 상하한을 반영한다',()=>{
   assert.equal(e.estimateTired(s,b),Math.max(0,expected-(h===3?3:0))-f)
  }
 })
+test('25개 전공의 두 가지 후일담 모두 도달하고 학교 이름만 바꿔도 동일하다',()=>{
+ const unique=new Set()
+ for(const major of new Set(e.colleges.map(c=>c.major))){
+  const c=e.colleges.find(c=>c.major===major)
+  const pages=e.workingLives[major].slice(1)
+  assert.equal(pages.length,2)
+  const seen=new Set()
+  for(let seed=0;seed<140;seed++){
+   const z=fresh(seed);z.interests[c.field]=100
+   const record=seed%2===0
+   z.성실=record?79:50;z.열정=record?78:60
+   z.과학=record?81:55;z.표현=record?65:75
+   const m=e.endingMetrics(z),result=e.careerEnding(z,c,m)
+   same(result,e.careerEnding(z,{...c,school:'다른 이름'},m))
+   assert(result[2]>=0&&result[2]<36&&result[1].length>18)
+   seen.add(result[0]);unique.add(result[0])
+  }
+  assert(pages.every(p=>seen.has(p[0])),major+'의 후일담 누락')
+ }
+ assert.equal(unique.size,50)
+})
+test('비진학 뒤에도 이어 온 취미와 관계가 각각 남는다',()=>{
+ const s=graduate()
+ s.열정=83;s.성실=67
+ for(const [hobby,name]of [[4,'서점 한쪽의 첫 책'],[3,'운동장의 저녁 반'],[2,'오늘도 시제품'],[0,'첫 월급의 쓰임']]){
+  s.history=Array.from({length:23},()=>({hobby}))
+  const a=e.epilogue(s,-1)
+  assert.equal(a.headline,name)
+  assert.equal(a.tie,e.epilogue(s,0).tie)
+ }
+})
 console.log(n+'개 규칙 묶음 통과')

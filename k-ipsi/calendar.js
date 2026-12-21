@@ -80,9 +80,19 @@ function issueMonth(s){
  if(arc&&!s.seen[arc])queueKey(s,arc)
  const tip=s.flags.info===s.turn||(s.turn>0&&!s.queue.length&&s.partner.label==='진학 정보 찾기'&&roll(s,'news')<.17&&s.turn-(s.flags.lastLead??-4)>3)
  if(tip){s.queue.push(dynamicArticle(s));s.flags.lastLead=s.turn}
- if(!s.queue.length&&roll(s,'chance')<(y>8?.34:.57)&&s.turn-s.lastEvent>1){
-  const pool=everyday.map((r,i)=>[+r[0],i]).filter(([stage,i])=>stage===(y===10?4:y<2?0:y<4?1:y<7?2:3)&&!s.seen['life'+i])
-  if(pool.length)s.queue.push({kind:'event',source:'day',id:pickOne(s,'day',pool)[1]})
+ // 재수는 고정 원서·시험 일정과 일상 사이에 비는 달이 없다.
+ // 일상끼리만 간격을 둔다. 수능 뒤에 ‘첫 휴일’이나 접수 이야기가 나오지 않게 한다.
+ const repeat=y===10
+ const hasGap=s.turn-(repeat?s.flags.lastRepeatDay??-4:s.lastEvent)>1
+ const openForDay=!repeat||[5,7,9].includes(m)
+ if(!s.queue.length&&hasGap&&openForDay&&roll(s,'chance')<(repeat?.76:y===9?.34:.57)){
+  const pool=everyday.map((r,i)=>[+r[0],i]).filter(([stage,i])=>
+    stage===(repeat?4:y<2?0:y<4?1:y<7?2:3)&&!s.seen['life'+i]&&
+    (!repeat||!(i===72&&m!==5||i===74&&m===7||i===77&&m===5)))
+  if(pool.length){
+    s.queue.push({kind:'event',source:'day',id:pickOne(s,'day',pool)[1]})
+    if(repeat)s.flags.lastRepeatDay=s.turn
+  }
  }
  const task=kind=>s.queue.push({kind})
  if([1,6].includes(s.turn))task('care')
@@ -129,6 +139,9 @@ function article(s,item){
  }
  const row=source==='base'?stories[id]:source==='day'?everyday[id]:branches[id]
  let [,place,title,text,a,fx,b,fy,nextA,nextB]=row
+ if(source==='day'&&id===72&&s.repeatMode!==3)place=0
+ if(source==='day'&&id===74&&s.repeatMode===3)text='정기 외출 날, 동창이 축제에 초대했다. 만나는 게 반갑고 또 겁난다.'
+ if(source==='day'&&id===75&&s.repeatMode===3)b='외출 때 가족과 밥 먹기'
  if(source==='base'){
    place=stageLocations[id]
    if(id===2){const covered=Math.min(remainingCare(s),7);a='학교 바둑반 · 이용권 '+covered+'만';fx=(covered<7?'현금-'+(7-covered)+' ':'')+'수리+2';text+=' 목요일 바둑반 수강료는 7만 원이다.'}

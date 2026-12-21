@@ -745,4 +745,28 @@ test('비진학 뒤에도 이어 온 취미와 관계가 각각 남는다', () =
     assert.equal(a.tie, e.epilogue(s, 0).tie)
   }
 })
+test('운동·나들이·귀가 대화를 포함한 월말 상태를 회고록에 기록한다', () => {
+  let rides = 0
+  for (let seed = 0; seed < 36; seed++) {
+    for (const hobby of [3, 7]) {
+      const s = fresh(seed)
+      Object.assign(s.plan, { lesson: 1, pace: 0, drive: 0, hobby })
+      Object.assign(s, { 신뢰: 85, 피로: 32, 부부: 61, 체력: 82 })
+      const result = e.settlePlan(s)
+      assert(result)
+      if (result.message.includes('돌아오는 차')) rides++
+      same(s.record.at(-1), {
+        turn: s.turn,
+        trust: s.신뢰,
+        other: s.다른신뢰,
+        stress: s.스트레스,
+        diligence: s.성실,
+        drive: s.열정,
+        bond: s.부부,
+        tired: s.피로,
+      })
+    }
+  }
+  assert(rides > 0)
+})
 console.log(n + '개 규칙 묶음 통과')

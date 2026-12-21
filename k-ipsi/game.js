@@ -128,19 +128,36 @@ document.addEventListener('click', (e) => {
 function meter(label, n, shade = '') {
   return `<div>${label} <b>${Math.round(n)}</b><div class="meter"><span class="${shade}" style="width:${limit(n)}%"></span></div></div>`
 }
-function childStats() {
+const familyIndicators = [
+  ['열정', '열정', 'sun'],
+  ['피로', '피로', 'hot'],
+  ['스트레스', '스트레스', 'hot'],
+  ['신뢰', '신뢰'],
+  ['성실', '성실'],
+  ['체력', '내 기력', 'cool'],
+  ['배우자', '배우자 기력', 'cool'],
+  ['부부', '부부', 'sun'],
+]
+function childStats(values = s) {
   return (
     '<div class="stats">' +
-    meter('열정', s.열정, 'sun') +
-    meter('피로', s.피로, 'hot') +
-    meter('스트레스', s.스트레스, 'hot') +
-    meter('신뢰', s.신뢰) +
-    meter('성실', s.성실) +
-    meter('내 기력', s.체력, 'cool') +
-    meter('배우자', s.배우자, 'cool') +
-    meter('부부', s.부부, 'sun') +
+    familyIndicators
+      .map(([k, label, shade]) => meter(k === '배우자' ? '배우자' : label, values[k], shade))
+      .join('') +
     '</div>'
   )
+}
+// 달력을 넘기면 다음 달의 돌봄·약속이 먼저 적용된다. 지난달 보고서에는 실행 직후의 값만 남긴다.
+function planSnapshot() {
+  return Object.fromEntries([...familyIndicators.map(([key]) => [key, s[key]]), ['현금', s.현금]])
+}
+function planChanges(before, after) {
+  return familyIndicators
+    .flatMap(([key, label]) => {
+      const difference = Math.round(after[key]) - Math.round(before[key])
+      return difference ? [(label + ' ' + times(difference)).replaceAll(' ', '\u00a0')] : []
+    })
+    .join(' · ')
 }
 function familyLog() {
   if (!s) return
@@ -658,21 +675,28 @@ function eventView(item) {
       balanceLine(),
   )
 }
-function balanceLine() {
+function balanceLine(amount = s.현금) {
   return (
     '<div class="space small"><span>가족 통장</span><b>' +
-    s.현금.toLocaleString('ko-KR') +
+    amount.toLocaleString('ko-KR') +
     '만 원</b></div>'
   )
 }
 function receiptView(item) {
-  show(item.scene, '그날의 기억', item.body, '<div class="paperMini">' + childStats() + '</div>', {
-    date: item.period,
-  })
+  show(
+    item.scene,
+    '그날의 기억',
+    item.body,
+    '<div class="paperMini">' + childStats(item.snapshot) + '</div>',
+    {
+      date: item.period,
+    },
+  )
   write(
     header(item.period || stamp(s), item.title) +
       (item.fx ? noteBox(compactEffects(item.fx), 'tip') : '') +
-      balanceLine() +
+      (item.changes ? noteBox('<b>계획을 실행한 뒤</b><br>' + item.changes, 'note') : '') +
+      balanceLine(item.snapshot?.현금) +
       btn(
         s.queue.length > 1
           ? '다음 이야기'
@@ -814,7 +838,7 @@ function planner(still = false) {
         'alert',
       )
     : ''
-  const noteLine = s.notes.length ? noteBox(s.notes.at(-1), 'post') : ''
+  const noteLine = s.notes.length ? noteBox(s.notes.join('<br>'), 'post') : ''
   write(
     calendar +
       planFields +
@@ -973,9 +997,14 @@ function advance(fast, discussion = null) {
       s.queue.unshift({ kind: 'pushback' })
       break
     }
+    const before = !fast && planSnapshot()
     const n = settlePlan(s)
     if (!n) break
     if (discussion) n.message = discussion.message + ' ' + n.message
+    if (!fast) {
+      n.snapshot = planSnapshot()
+      n.changes = planChanges(before, n.snapshot)
+    }
     receipt = n
     elapsed++
     s.turn++
@@ -995,15 +1024,23 @@ function advance(fast, discussion = null) {
       break
   } while (fast && elapsed < 4)
   if (receipt && !fast) {
-    const loc = s.history.at(-1).lesson === 2 ? 10 : receipt.location
+    const last = s.history.at(-1)
+    const loc = last.lesson === 2 ? 10 : receipt.location
+    const wishResult = receipt.honor
+      ? '바람을 이뤘어요'
+      : s.pledge
+        ? '다음 달에 함께하기로'
+        : '바람과 다른 일정'
     s.queue.unshift({
       kind: 'receipt',
       period: stamp({ turn: s.turn - 1 }),
       title: receipt.title,
       body: receipt.message,
+      snapshot: receipt.snapshot,
+      changes: receipt.changes,
       fx:
         (discussion ? discussion.fx + '<br>' : '') +
-        `이동 ${receipt.travel}h　·　잔액 변화 ${times(receipt.net)}만　·　${receipt.honor ? '바람을 이뤘어요' : '각자 보낸 저녁'}`,
+        `이동 ${receipt.travel}h　·　잔액 변화 ${times(receipt.net)}만<br>${hobbies[last.hobby][0]}　·　${wishResult}`,
       scene: {
         place: loc,
         turn: s.turn - 1,

@@ -307,16 +307,6 @@ function settlePlan(s) {
   adjust(s, '집중', (54 - s.집중) * 0.04 - (s.스트레스 > 58 ? 0.8 : 0))
   adjust(s, '자율', (52 - s.자율) * 0.04)
   if (s.부부 < 42 && s.예민 > 45) adjust(s, '신뢰', -1)
-  s.record.push({
-    turn: s.turn,
-    trust: s.신뢰,
-    other: s.다른신뢰,
-    stress: s.스트레스,
-    diligence: s.성실,
-    drive: s.열정,
-    bond: s.부부,
-    tired: s.피로,
-  })
   if (b.honor) s.pledges++
   checkMagnet(s, b)
   if (b.defer && !b.missed) s.pledge = { kind: s.wish, turn: s.turn + 1 }
@@ -401,6 +391,17 @@ function settlePlan(s) {
     message = '돌아오는 차에서 말문이 열렸다. ' + message
     adjust(s, '신뢰', 2)
   }
+  // 취미 뒤의 회복, 귀가 중 대화까지 마친 월말 상태를 남긴다.
+  s.record.push({
+    turn: s.turn,
+    trust: s.신뢰,
+    other: s.다른신뢰,
+    stress: s.스트레스,
+    diligence: s.성실,
+    drive: s.열정,
+    bond: s.부부,
+    tired: s.피로,
+  })
   note(s, title, message, b.lesson.place, b.missed || [11, 47, 83, 107].includes(s.turn))
   s.lastPlan = { ...p }
   s.plan.intent = 0

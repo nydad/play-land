@@ -270,6 +270,35 @@ def paired_campaigns(p):
     print("동일 가족 의예과 진학 비교와 책갈피 복원 통과", a, b)
 
 
+def temporary_storage(browser, url):
+    # 로컬 저장이 막혀도 창을 닫기 전까지는 같은 달력과 결산을 이어서 볼 수 있다.
+    p = browser.new_page(viewport={"width": 320, "height": 720}, reduced_motion="reduce")
+    p.set_default_timeout(6000)
+    errors = []
+    p.on("pageerror", lambda error: errors.append(str(error)))
+    p.add_init_script("""Storage.prototype.setItem = () => {throw new DOMException("full","QuotaExceededError")}""")
+    p.goto(url)
+    p.get_by_role("button", name="우리 가족 시작").click()
+    p.get_by_role("button", name="맨 앞").first.click()
+    p.get_by_role("button", name="이번 달 계획").click()
+    assert "저장이 제한" in p.inner_text("#foot")
+    # 다음 달에 자동 회복이 발생하더라도 전월 영수증의 수치가 달라지지 않는다.
+    p.evaluate("s.flags.careUntil=1; s.피로=45; s.plan.lesson=0; planner()")
+    p.get_by_role("button", name="한 달 살기").click()
+    assert "계획을 실행한 뒤" in p.inner_text("#paper")
+    assert p.evaluate("s.turn===1 && s.queue[0].snapshot.피로===s.record[0].tired && s.피로+4===s.queue[0].snapshot.피로")
+    assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    receipt = p.inner_text("#under")
+    assert p.locator("#under .stats b").nth(1).inner_text() == str(p.evaluate("Math.round(s.record[0].tired)"))
+    p.get_by_role("button", name="저장·홈").click()
+    p.get_by_role("button", name="이어하기").first.click()
+    assert p.inner_text("#under") == receipt
+    assert p.evaluate("localStorage.getItem(slot) === null && volatileCopies.has(slot)")
+    assert not errors, errors
+    p.close()
+    print("저장 공간 부족 시 같은 창에서 이어하기 · 월말 결산 수치 보존 통과", flush=True)
+
+
 def main():
     url = os.environ.get("GAME_URL")
     httpd = None
@@ -292,6 +321,7 @@ def main():
         p.set_default_timeout(7500)
         p.goto(url)
         try:
+            temporary_storage(browser, url)
             exercises(p)
             if os.environ.get("PAIRED"):
                 paired_campaigns(p)

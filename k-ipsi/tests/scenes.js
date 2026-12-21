@@ -38,6 +38,17 @@ function exerciseScenes(batch) {
       out.title = entry.title
       out.at = stamp(s)
       out.place = locationNames[tableau.place]
+      const imageText = $('stage').getAttribute('aria-label')
+      check(imageText.startsWith(out.place), mark + ' 대체 설명의 장소')
+      if (['base/4', 'day/50'].includes(key)) check(out.place === '진료실', mark + ' 검사와 교정')
+      if (key === 'arc/mirror') check(out.place === '피부과 대기실', mark + ' 피부과 상담')
+      if (['parents', 'selfOnly', 'partnerOnly'].includes(tableau.who)) {
+        check(!imageText.includes(s.name), mark + ' 부모만 있는 장면')
+        if (tableau.who === 'partnerOnly')
+          check(imageText.endsWith(parents(s)[1]), mark + ' 배우자 호칭')
+      } else if (year(s) === 10 && tableau.who !== 'none') {
+        check(imageText.includes('재수생 ' + s.name), mark + ' 졸업 뒤 재수')
+      }
       out.mood = tableau.mood
       out.seed = s.seed
       const opts = [...$('paper').querySelectorAll('button.option')]

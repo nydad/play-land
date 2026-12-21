@@ -1,7 +1,7 @@
 {
   "name": "k-ipsi",
   "description": "K-입시 — Road to Univ. 초3부터 대입까지 가족이 함께 쓰는 달력",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "private": true,
   "scripts": {

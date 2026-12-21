@@ -240,14 +240,29 @@ function setScene(
     upset: upset || (['quiet', 'worry'].includes(mood) && ['parents', 'self', 'partner'].includes(who)),
   }
   document.querySelector('#location').textContent = tag || locationNames[place]
-  board.setAttribute(
-    'aria-label',
-    locationNames[place] +
-      ' · ' +
-      (age === 3 ? '고등학생' : age === 2 ? '중학생' : '초등학생') +
-      ' ' +
-      s.name,
-  )
+  const [me, partner] = parents(s)
+  const learner =
+    (year({ turn }) >= 10 ? '재수생' : age === 3 ? '고등학생' : age === 2 ? '중학생' : '초등학생') +
+    ' ' +
+    s.name
+  const people = {
+    none: '',
+    selfOnly: me,
+    partnerOnly: partner,
+    parents: me + ', ' + partner,
+    prayer: me,
+    child: learner,
+    all: learner + ', ' + me + ', ' + partner,
+    self: learner + ', ' + me,
+    partner: learner + ', ' + partner,
+    teacher: learner + ', 선생님',
+    tutor: learner + ', 과외 선생님',
+    friend: learner + ', 친구',
+    grad: '졸업한 ' + s.name,
+    later: '몇 해 뒤의 ' + s.name,
+  }
+  const description = people[who] ?? learner
+  board.setAttribute('aria-label', locationNames[place] + (description ? ' · ' + description : ''))
   paint(frameId)
 }
 let synth,

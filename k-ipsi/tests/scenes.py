@@ -27,7 +27,7 @@ def main():
         p.on("pageerror", lambda exc: errors.append(str(exc)))
         try:
             p.goto(url)
-            p.wait_for_function("Object.values(gallery).every(x=>x.naturalWidth>0)")
+            p.evaluate("Promise.all(Object.values(gallery).map(v=>v.decode()))")
             p.evaluate("document.fonts.ready")
             reference = None
             for width in [320, 1280]:

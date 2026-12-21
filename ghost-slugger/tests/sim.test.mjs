@@ -682,9 +682,9 @@ test('proc damage grows with the STAGE; cooldowns stay as printed', () => {
     return { dmg: 99999 - e.hp, cd: w.player.ironCd, scale: procScale(w) }
   }
   const [a, b] = [drop(0), drop(5)]
-  // the square root of the enemy HP curve: x1 at STAGE 1, x1.84 at STAGE 6 (HP x3.4)
+  // the square root of the enemy HP curve: x1 at STAGE 1, about x1.7 at STAGE 6
   assert.equal(a.scale, 1)
-  assert.ok(Math.abs(b.scale - Math.sqrt(3.4)) < 0.01)
+  assert.ok(Math.abs(b.scale - Math.sqrt(STAGE_SCALE[5].hp)) < 0.01)
   assert.ok(a.dmg > 0)
   assert.ok(Math.abs(b.dmg / a.dmg - b.scale) < 0.1, b.dmg + ' vs ' + a.dmg)
   assert.equal(a.cd, b.cd)

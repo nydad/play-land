@@ -468,28 +468,42 @@ test('locking either alley cannot change a single mural, stair or floor already 
     }
 })
 
-test('new score economy keeps the first extra life and honours an old posted threshold', () => {
+test('the street pays an extra life every 2,200,000 on a credit and honours an old posted threshold', () => {
   const r = new Run({ seed: 18, char: 'sori', arcade: true, gate: 2 })
   const lives = r.lives
-  r.addScore(99999)
+  assert.equal(r.extendAt, 2200000)
+  r.addScore(2199999)
   assert.equal(r.lives, lives)
   r.addScore(1)
   assert.equal(r.lives, lives + 1)
-  assert.equal(r.extendAt, 2200000)
-  r.addScore(2099999)
+  assert.equal(r.extendAt, 4400000)
+  r.addScore(2199999)
   assert.equal(r.lives, lives + 1)
   r.addScore(1)
   assert.equal(r.lives, lives + 2)
-  assert.equal(r.extendAt, 4400000)
+  assert.equal(r.extendAt, 6600000)
+  // a 7.0 save posted its first one-up at 100,000: it still pays there
+  const v7 = Run.fromJSON({
+    ...JSON.parse(JSON.stringify(new Run({ seed: 18, arcade: true }))),
+    extendAt: 100000,
+  })
+  const had = v7.lives
+  v7.addScore(100000)
+  assert.equal(v7.lives, had + 1)
+  assert.equal(v7.extendAt, 4400000)
+  // the route map keeps its early one
+  assert.equal(new Run({ seed: 18 }).extendAt, 100000)
   r.continueRun()
-  assert.equal(r.extendAt, 100000)
+  assert.equal(r.extendAt, 2200000)
+  // a suspend from before the ball (no stitches) keeps the old 1,800,000 step
   const v6 = JSON.parse(JSON.stringify(r))
   delete v6.stitches
   const old = Run.fromJSON(v6)
-  old.addScore(100000)
-  assert.equal(old.extendAt, 1800000)
+  old.addScore(2200000)
+  assert.equal(old.extends, 1)
+  assert.equal(old.extendAt, 3600000)
   old.newStage()
   old.addScore(1700000)
   assert.equal(old.extends, 2)
-  assert.equal(old.extendAt, 4400000)
+  assert.equal(old.extendAt, 6600000)
 })

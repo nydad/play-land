@@ -334,13 +334,13 @@ function wave(rng, F, leads, size, rear, share = 0.34, both = false, used = null
 }
 
 // Where the fodder is soft (arcade imps, station porters, fortress
-// sentries) a squad brings more bodies and more of its lead. The market
-// stays short: the batter is still learning.
-const PUSH = [2, 3, 3, 2, 2, 4]
+// sentries) a squad brings more of its lead, and the fortress more bodies.
+// The market keeps its count: the batter is still learning there.
+const PUSH = [2, 2, 2, 1, 1, 3]
 const SHARE = [0.5, 0.55, 0.7, 0.5, 0.5, 0.6]
 // Bodies in the crowd at the door: under a minute in every district. The
 // last districts send their heaviest, so fewer of them.
-const CROWD = [56, 60, 60, 60, 48, 46]
+const CROWD = [56, 54, 54, 52, 42, 40]
 
 function squads(rng, stage, s, k, F, L, L2, news, used) {
   const groups = []
@@ -367,14 +367,14 @@ function squads(rng, stage, s, k, F, L, L2, news, used) {
   if (s.role === 'last') {
     // The crowd at the door: from both ends, one squad after another.
     const total = CROWD[stage]
-    const count = 12 + (stage >= 3 ? 1 : 0)
+    const count = 11 + (stage >= 3 ? 1 : 0)
     for (const [i, n] of sizes(rng, total, count, count).entries())
       groups.push(wave(rng, F, i ? lead(i) : [L], n, i ? 0.42 : 0, 0.5, i > 0, used))
     return groups
   }
   const push = PUSH[stage]
   const total =
-    s.role === 'alley' ? 12 + push : s.role === 'mid' ? 8 : s.leader ? 10 : Math.round(10 + 5 * k + push)
+    s.role === 'alley' ? 12 + push : s.role === 'mid' ? 8 : s.leader ? 9 : Math.round(10 + 5 * k + push)
   const count = s.role === 'mid' || s.role === 'alley' ? 3 : total >= 14 || s.leader ? 4 : 3
   const left = total - groups.reduce((n, g) => n + g.length, 0)
   const rest = Math.max(1, count - groups.length)

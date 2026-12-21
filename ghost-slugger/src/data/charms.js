@@ -14,8 +14,8 @@ export const SCHOOLS = {
 }
 export const SCHOOL_IDS = Object.keys(SCHOOLS)
 
-// Proc damage grows with the square root of enemy HP (STAGE_SCALE.hp: x1.84 by STAGE 6, where HP
-// is x3.4), so a fire, thunder or soul build keeps up the way batted bodies do without outrunning
+// Proc damage grows with the square root of enemy HP (STAGE_SCALE.hp: x1.69 by STAGE 6, where HP
+// is x2.85), so a fire, thunder or soul build keeps up the way batted bodies do without outrunning
 // a bat. sim/procs.js deals it; a card and the BUILD sheet print this STAGE's number (describe).
 export const procMul = (stage = 0) => Math.sqrt(STAGE_SCALE[Math.min(5, Math.max(0, stage || 0))].hp)
 // the charms whose number is damage: fire, thunder and soul procs, and WIND's twister (per second)

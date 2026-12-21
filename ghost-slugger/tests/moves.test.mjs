@@ -125,6 +125,42 @@ test("a called return is swung out of a run and out of TAEJIN's kick, and the st
   assert.equal(p.atk.next, 't4', 'the swing stands in for the third hit')
 })
 
+test('a running knee or shoulder that meets the ball still shows the bat on it', () => {
+  for (const char of ['taejin', 'gangsoe']) {
+    const { w, p, step, until } = lab(char)
+    p.running = true
+    p.runReq = 1
+    step({ ...tap, x: 1 })
+    assert.ok(p.atk.slide || p.atk.knee, char)
+    // pressed as it flies on, a stride before the ball comes down
+    const a = pitch(w, p)
+    a.press = { t: a.t, x: 0, y: 0, frame: p.swingFrame, set: false }
+    until(() => a.phase === 'gold')
+    assert.equal(p.frame, 'K14', char)
+    until(() => w.hitstop === 0)
+    step()
+    assert.notEqual(p.frame, 'K14', 'and the move goes on')
+  }
+})
+
+test('inside a string the stick aims a called return; it does not branch the string', () => {
+  for (const char of ROSTER)
+    for (const stick of [{ y: -1 }, { y: 1 }, { x: 1 }]) {
+      const { w, p, step, until, add } = lab(char)
+      add(30, 'talgwi', { st: 'move', cd: 9, speed: 0, hp: 900, max: 900 })
+      step(tap)
+      until(() => w.hitstop > 0)
+      const a = pitch(w, p)
+      step({ ...tap, ...stick })
+      until(() => a.phase === 'gold', stick)
+      const at = char + JSON.stringify(stick)
+      assert.equal(p.st, 'atk', at)
+      assert.ok(!p.atk.rise && !p.atk.sweep && !p.atk.rush && !p.grab, at)
+      assert.ok(['B5', 'K14'].includes(p.frame), at + p.frame)
+      assert.equal(Math.sign(a.vy), stick.y ?? 0, at)
+    }
+})
+
 for (const char of ROSTER)
   for (const how of ['forward', 'back', 'suplex']) {
     // DANBI's forward throw is the giant swing

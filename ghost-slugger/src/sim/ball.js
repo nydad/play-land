@@ -10,7 +10,7 @@ import { batPlay } from './breakthrough.js'
 import { SET_TIME } from './marks.js'
 import { cutKite } from './daljip.js'
 import { ballOpen, stagedServe, clearAround } from './teach.js'
-import { barrel } from './techniques.js'
+import { barrel, bringBat } from './techniques.js'
 
 export const FULL = 6
 export const RETURN = 0.64
@@ -215,6 +215,7 @@ export function hitBack(w, p) {
   if (a.staged) dir = stagedReturn(w, a, p, precise)
   // It leaves from the barrel, on the side it flies to. The first step still sweeps from her body
   // out, so a ghost in her face is on the line too.
+  bringBat(p)
   const [ahead, up] = barrel(p)
   p.dir = dir
   const x = p.x + dir * ahead,

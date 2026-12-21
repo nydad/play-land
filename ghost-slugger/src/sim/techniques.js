@@ -163,7 +163,7 @@ const PLATE = {
 }
 export const plateSwing = (a) => (FISTS.has(a.pose?.[1]) ? { ...a, ...PLATE } : a)
 // The thick end of the bat on a contact frame, from the feet: [ahead, up]. All four batters' sheets
-// share the layout; any other frame gets the level swing's.
+// share the layout.
 const LEVEL = [52, 42]
 const BARREL = {
   K14: LEVEL,
@@ -172,9 +172,21 @@ const BARREL = {
   K5: [49, 36],
   K10: [40, 9],
   K11: [42, 11],
+  R5: [40, 72],
+  R6: LEVEL,
+  R7: [22, 8],
+  W1: [42, 68],
+  W3: [52, 35],
+  W5: LEVEL,
+  W7: [42, 7],
   11: [35, 8],
 }
 export const barrel = (p) => BARREL[p.frame] ?? LEVEL
+// A knee, a kick or a back-swing already under way when the ball or a shot reaches it: the bat comes
+// round to it all the same, for the contact and its freeze. The next step goes on with the move.
+export function bringBat(p) {
+  if (p.st === 'atk' && typeof p.frame === 'string' && !BARREL[p.frame] && !p.atk.sweep) p.frame = 'K14'
+}
 // Will this swing's live frames meet an enemy shot that can be batted back? (player.js reflectShots)
 export function meetsShot(w, p, a) {
   if (!a.reach) return false

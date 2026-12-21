@@ -22,6 +22,7 @@ import {
   plateSwing,
   meetsShot,
   barrel,
+  bringBat,
 } from './techniques.js'
 import { contact, resolveAir, vaultStep, onBeat, rallyContact } from './rally.js'
 import { focusBat, releaseDrive, launchDrive } from './drive.js'
@@ -703,13 +704,15 @@ export function updatePlayer(w, p, dt) {
         }
         const nx = a.next && mv(p, a.next)
         if (nx && f >= a.start + a.active + 2 && wants(w, p, 'a', 0.3)) {
-          const catchable = clinchTarget(w, p, a)
+          // with a ball at the plate the stick aims the return, not a branch of the string
+          const called = atPlate(w.belt?.orb, p)
+          const catchable = !called && clinchTarget(w, p, a)
           if (catchable) {
             grabBody(w, p, catchable)
             p.inv = Math.max(p.inv, 0.14)
             p.call = { title: '샅바잡기', gold: false, t: w.time }
             w.run.count('clutches')
-          } else startAttack(w, p, branch(p, nx))
+          } else startAttack(w, p, called ? nx : branch(p, nx))
           break
         }
       }
@@ -1556,6 +1559,7 @@ function reflectShots(w, p, cx, cz, radius, a) {
       continue
     const perfect = f <= 3 || (a && a.kind === 'charge')
     // the level swing takes it on the barrel, wherever in the swing it came in
+    bringBat(p)
     if (p.frame === 'K14' && !s.pitch && (s.x - p.x) * p.dir > -8) {
       s.x = p.x + p.dir * (barrel(p)[0] - 5)
       s.z = p.z + barrel(p)[1]

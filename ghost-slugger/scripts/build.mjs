@@ -90,8 +90,7 @@ images.push(...DYE)
 const KEYART = true
 // The 480 px title painting already has a pixel grid. A second colour
 // pass closes the spirit's jaw and erases the small teeth at this size.
-// Keep the highlights on both hands in Taejin's new finishing swing.
-const nativeKey = new Set(['poster', 'story_jin', 'story_jin_jk'])
+const nativeKey = new Set(['poster'])
 const kx = (name) => KEYART && !nativeKey.has(name) && fsSync.existsSync(`assets/gen/kx_${name}.png`)
 // the story stills are baked by scripts/story.mjs from assets/legacy; bake them if they are missing
 try {

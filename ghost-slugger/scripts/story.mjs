@@ -6,6 +6,7 @@
 // 1:1 cut of the sheet: nothing is ever blown up.
 import sharp from 'sharp'
 import fs from 'node:fs/promises'
+import { plainPennants } from './flags.mjs'
 
 const SRC = 'assets/legacy/'
 const OUT = process.env.STORY_OUT || 'assets/gen/'
@@ -25,10 +26,10 @@ const PANELS = [
   ['story_homer', 'story2', 3, [0, 0, 1, 1], 480],
 ]
 
-// Taejin's own portrait composition. The first frame of the ending sees
-// his hands on the bat, the last frame sees the breaking moon.
+// Taejin's own composition, a tall one at the screen's full width: the ending starts on his face
+// and the bat and climbs to the ball breaking the moon (over.js PAN).
 await sharp('assets/taejin_finish.png')
-  .resize(226, 458, { kernel: 'lanczos3' })
+  .resize(480, 972, { fit: 'fill', kernel: 'lanczos3' })
   .png({ palette: true, colors: 224, dither: 0.2, effort: 9 })
   .toFile(OUT + 'story_jin.png')
 
@@ -311,6 +312,7 @@ async function sheet(name) {
     .toBuffer({ resolveWithObject: true })
   for (const c of CLEAN[name] || []) cleanInk(data, info.width, info.height, c)
   if (BALL[name]) reseam(data, info.width, BALL[name])
+  if (name === 'story1') plainPennants({ w: info.width, h: info.height, d: data })
   return (sheets[name] = { data, w: info.width, h: info.height })
 }
 

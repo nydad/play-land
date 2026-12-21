@@ -1137,6 +1137,14 @@ export class Autopilot {
 
   update(dt) {
     const g = this.game;
+    // 배·놀이기구는 제 손으로 몬다
+    if (g.pilot) {
+      this.goal = null;
+      this.path = null;
+      this.pathT = 0;
+      if (g.pilot.bot) g.pilot.bot(dt);
+      return;
+    }
     const p = g.player;
     // 섬이 솟으면 섬까지, 4단계 문 뒤(모듈이 지어지면) 새 부두까지 덮는 격자로 새로 짓는다
     if (!this.nav || this.nav.island !== islandOn() || this.nav.late !== g.modList().length > 0) this.nav = new NavGrid(g);

@@ -365,6 +365,7 @@ const EVENT_REST = 25;
 // 4~6단계 모듈 열쇠 → 그 사건의 HUD 딱지 열쇠(ui.js STATUS의 ev4·ev5·ev6)
 const EV_CHIP = Object.fromEntries(STAGES.filter((S) => S.n >= 4).map((S) => [S.key, `ev${S.n}`]));
 const _v2 = new THREE.Vector3();
+const _q = new THREE.Quaternion();
 const _v3 = new THREE.Vector3();
 const rect = (r) => [r.x0, r.x1, r.z0, r.z1];
 // 값에 따른 반응 단계(pads.js·audio.js와 같은 금): $1,000 미만 0, $4,000 미만 1, 그 위 2
@@ -410,6 +411,9 @@ export class Game {
     this.tweens = new Tweens();
     this.particles = new Particles(this.scene);
     this.ripples = new Ripples(this.scene);
+    // 걷기를 대신 맡은 것(setPilot)과, 그리기 직전에 부르는 것들(바다의 물고기 묶음 등)
+    this.pilot = null;
+    this.drawHooks = [];
     this.audio = new Sound();
     this.ui = new UI(this);
     this.input = new Input(canvas, this.ui);
@@ -2862,6 +2866,7 @@ export class Game {
   // 한 번 서서 다 받는다. 집는 곳은 섞어 싣기 전에는 손에 든 것과 같은 종류일 때만 집는다.
   // 옮기기는 every초에 하나씩이다(프레임이 every보다 길면 한 프레임에 여럿: 30·60·120fps 모두 초당 약 30개)
   interact(dt) {
+    if (this.pilot) return;
     const p = this.player;
     const c = p.carry;
     const mixed = c.mixed;
@@ -3056,6 +3061,14 @@ export class Game {
   // ───────────── 목표 안내 ─────────────
   // dt: 지난 프레임 길이(진행 중이 아니면 0 → 힌트 시계가 멈춘다)
   updateGoal(t, dt = 0) {
+    // 배·놀이기구를 모는 동안은 그쪽이 띠와 화살표를 쓴다
+    if (this.pilot && this.pilot.goal) {
+      this.goalPad = null;
+      this.arrow.visible = false;
+      this.pointer.visible = false;
+      this.pilot.goal(t, dt);
+      return;
+    }
     let text = '';
     // 문구가 바뀌어도 같은 단계면 띠가 다시 튀어나오지 않게 하는 열쇠(금액은 넣지 않는다)
     let stage = '';
@@ -4091,6 +4104,89 @@ export class Game {
     if (snap) this.camZoom = this.camNear ? CAMERA.near : 1;
   }
 
+  // ── 조종(pilot) ──
+  // 배를 몰거나 놀이기구를 타는 동안 걷기를 대신 맡는 것(sail.js·rides.js). 한 번에 하나이고, 없으면 null이다.
+  //   drive(dt, t, iv)       걷기 대신 몸을 움직인다. player.x·z·vx·vz·speed·root까지 맞춘다
+  //   camera(dt, snap)       이번 프레임의 화면 { x, y?, z, yaw?, pitch?, zoom?, rate?, zoomRate?, eye?, look?, fov?, roll? }.
+  //                          eye·look(Vector3)이 있으면 그 자리에서 그쪽을 보는 자유 화면으로 0.7초에 걸쳐 섞는다
+  //   goal(t, dt)            목표 띠·화살표를 대신 쓴다(부르는 동안 캠프 안내는 쉰다)
+  //   bot(dt)                봇의 손: input.override를 정한다
+  //   quiet                  true면 캠프의 말풍선·떠오르는 숫자·딱지를 감춘다(ui.js. 열쇠가 'sail'로 시작하는 말풍선은 보인다)
+  setPilot(p) {
+    if (this.pilot === p) return;
+    this.pilot = p || null;
+    document.body.classList.toggle('piloting', !!p);
+    if (!p) {
+      const q = this.player;
+      q.vx = q.vz = q.speed = 0;
+      if (q.sled) q.updateSled(true);
+      this.idleT = 0;
+    }
+  }
+
+  pilotCamera(dt, shot, snap) {
+    const view = this.view;
+    const slide = (rate) => (snap ? 1 : 1 - Math.exp(-dt * rate));
+    _v.set(shot.x, shot.y ?? DECK_Y, shot.z);
+    this.camTarget.lerp(_v, slide(shot.rate ?? 5));
+    const pitch = shot.pitch ?? view.pitch;
+    const P = this.pilotView || (this.pilotView = { yaw: CAMERA.yaw, pitch: view.pitch });
+    const kz = slide(shot.zoomRate ?? 2);
+    this.camZoom += ((shot.zoom ?? 1) - this.camZoom) * kz;
+    P.pitch += (pitch - P.pitch) * kz;
+    P.yaw += ((shot.yaw ?? CAMERA.yaw) - P.yaw) * kz;
+    this.shake = Math.max(0, (this.shake || 0) - dt * 1.4);
+    const sk = this.reduceMotion ? 0 : this.shake * this.shake;
+    const dist = this.camDist * this.camZoom;
+    const cp = Math.cos(P.pitch);
+    const T = this.camTarget;
+    this.camera.position.set(T.x + Math.sin(P.yaw) * cp * dist, T.y + Math.sin(P.pitch) * dist, T.z + Math.cos(P.yaw) * cp * dist);
+    _v3.copy(T);
+    if (sk > 0) {
+      const ox = Math.sin(this.t * 61) * sk * 0.5;
+      const oy = Math.sin(this.t * 47 + 1) * sk * 0.35;
+      this.camera.position.x += ox;
+      this.camera.position.y += oy;
+      _v3.x += ox;
+      _v3.y += oy;
+    }
+    this.camera.lookAt(_v3);
+    const sun = this.world.sun;
+    _v2.copy(T).addScaledVector(this.camForward, view.sunAhead);
+    sun.position.copy(_v2).add(this.world.sunOffset);
+    sun.target.position.copy(_v2);
+    this.eyeView(dt, shot.eye ? shot : null, snap);
+  }
+
+  // 자유 화면(놀이기구에서 보는 풍경)을 보통 화면과 섞는다. 끝나면 마지막 자리에서 보통 화면으로 미끄러져 돌아온다
+  eyeView(dt, shot, snap) {
+    const E = this.eye || (this.eye = { k: 0, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: CAMERA.fov });
+    if (!shot && E.k <= 0) return;
+    E.k = snap ? (shot ? 1 : 0) : Math.max(0, Math.min(1, E.k + (shot ? dt : -dt) / 0.7));
+    const cam = this.camera;
+    if (shot) {
+      const { position: p0, quaternion: q0 } = cam;
+      _v2.copy(p0);
+      _q.copy(q0);
+      cam.position.copy(shot.eye);
+      cam.lookAt(shot.look);
+      if (shot.roll) cam.rotateZ(shot.roll);
+      E.pos.copy(cam.position);
+      E.quat.copy(cam.quaternion);
+      E.fov = shot.fov ?? CAMERA.fov;
+      cam.position.copy(_v2);
+      cam.quaternion.copy(_q);
+    }
+    const e = E.k * E.k * (3 - 2 * E.k);
+    cam.position.lerp(E.pos, e);
+    cam.quaternion.slerp(E.quat, e);
+    const fov = CAMERA.fov + (E.fov - CAMERA.fov) * e;
+    if (Math.abs(cam.fov - fov) > 0.01) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+  }
+
   updateCamera(dt, snap = false) {
     if (this.debugCam) {
       const d = this.debugCam;
@@ -4103,6 +4199,12 @@ export class Game {
       sun.target.position.copy(this.camTarget);
       return;
     }
+    const shot = this.pilot && this.pilot.camera && this.pilot.camera(dt, snap);
+    if (shot) {
+      this.pilotCamera(dt, shot, snap);
+      return;
+    }
+    this.pilotView = null;
     // 세로 화면은 더 넓고 높게(camView): 기울기·앞당김·과녁 범위가 화면비를 따른다
     const view = this.view;
     const b = view.bounds;
@@ -4219,6 +4321,7 @@ export class Game {
     _v2.copy(_v).addScaledVector(this.camForward, view.sunAhead);
     sun.position.copy(_v2).add(this.world.sunOffset);
     sun.target.position.copy(_v2);
+    this.eyeView(dt, null, snap);
   }
 
   update(dt) {
@@ -4236,7 +4339,8 @@ export class Game {
       // 손을 놓고 있던 시간(오래 가만히 있으면 할 일을 알려 준다)
       this.idleT = iv.x || iv.y ? 0 : this.idleT + dt;
       this.updatePresence(dt, iv);
-      this.player.update(dt, t, iv);
+      if (this.pilot) this.pilot.drive(dt, t, iv);
+      else this.player.update(dt, t, iv);
       // 멀리서 나는 소리(레이저, 손님, 그릴)는 플레이어와의 거리만큼 작아진다
       this.audio.listen(this.player.x, this.player.z);
       // 대왕 참치는 튜토리얼이 끝난 뒤에만 다가온다(로봇팔은 튜토리얼 뒤에 산다: 불러온 판의 첫 프레임에도 맞게)
@@ -4331,7 +4435,7 @@ export class Game {
       const goal = bot.goal;
       // 강화 패드도 같이 고른다(allPads)
       for (const p of this.allPads) {
-        if (!p.visible || p.done) continue;
+        if (!p.visible || p.done || this.pilot) continue;
         const d = (p.x - px) ** 2 + (p.z - pz) ** 2;
         if (d < nameD) {
           nameD = d;
@@ -4446,6 +4550,7 @@ export class Game {
     this.hookBatch.update();
     this.buttonBatch.update();
     this.pennantLayers.update();
+    for (const f of this.drawHooks) f();
     // 가장 낮은 화질 단계에서는 그림자 맵을 두 프레임에 한 번만 다시 그린다(lowestTier)
     if (this.lowGeo) this.renderer.shadowMap.needsUpdate = (this.shadowTick = (this.shadowTick + 1) & 1) === 1;
     if (this.post) this.post.render(dt);

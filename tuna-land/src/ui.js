@@ -535,8 +535,15 @@ export class UI {
     document.documentElement.style.setProperty('--status-h', `${v}px`);
   }
 
+  hush() {
+    const p = this.game.pilot;
+    return !!(p && p.quiet);
+  }
+
   bubble(key, pos, html, cls = '') {
     if (this.headless) return;
+    // 배·놀이기구를 모는 동안 캠프의 말풍선은 쉰다(제 말풍선은 열쇠가 'sail'로 시작한다)
+    if (this.hush() && !key.startsWith('sail')) return;
     let el = this.bubbles.get(key);
     if (!el) {
       el = document.createElement('div');
@@ -753,7 +760,7 @@ export class UI {
 
   // force: floatMute 둘레여도 띄운다(줄다리기 자신의 글)
   floatText(pos, html, cls = '', force = false) {
-    if (this.headless) return;
+    if (this.headless || (!force && this.hush())) return;
     // floatMute { x, z, r }: 대왕 고래 줄다리기 동안 플레이어 둘레의 판매 숫자가 '놓아요!' 말풍선을 가리지 않게(whale.js가 켜고 끈다)
     const fm = this.floatMute;
     if (fm && !force) {

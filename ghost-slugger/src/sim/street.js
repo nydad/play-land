@@ -46,6 +46,7 @@ import { rankRoom } from './arcade.js'
 import { rulesFor } from './boss.js'
 import { startEvent, waveEvent, finishEvent, looseChange, streetEventStep } from './street-events.js'
 import { dropSeal, fieldItem, passSeal, selectLoot } from './street-loot.js'
+import { setPieceLine } from './teach.js'
 
 // seconds after a district's FIGHT in which every spawn walks in from ahead (nextWave)
 const WALK_IN = 1
@@ -400,7 +401,7 @@ export class StreetWorld extends World {
     if (room.rest) {
       // Between the last squad and the crowd at the door: nobody to
       // fight, only the coin runner to chase.
-      b.receipt = { text: '외눈깨비를 쫓아라', color: '#ffcf3f', t: this.time }
+      setPieceLine(this, 'courier', { text: '외눈깨비를 쫓아라', color: '#ffcf3f', t: this.time })
     }
     b.started = this.time
     b.firstFrame = this.frames || 0
@@ -452,7 +453,7 @@ export class StreetWorld extends World {
     if (!b.index && !this.wave && !r.opener) b.walkIn = this.time + WALK_IN
     waveEvent(this)
     if (r.opener && b.edition >= 6 && this.wave === 1)
-      b.receipt = { text: '제웅을 쳐서 궁수에게', color: '#ffe688', t: this.time, life: 2.7 }
+      setPieceLine(this, 'doll', { text: '제웅을 쳐서 궁수에게', color: '#ffe688', t: this.time, life: 2.7 })
     this.run.streetProgress = b.index + this.wave / r.waves.length
   }
   spawn(q) {

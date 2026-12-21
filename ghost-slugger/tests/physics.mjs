@@ -4,6 +4,7 @@
 import { ROSTER } from '../src/data/characters.js'
 import { BACK, FRONT } from '../src/sim/passage.js'
 import { SP_CAP } from '../src/data/spirit.js'
+import { FLEE_TIME } from '../src/sim/yagwang.js'
 import { playStreet } from './lib/street.mjs'
 import { playRun, DOJO_MAX } from './lib/sim.mjs'
 import { setProfile } from '../src/data/feats.js'
@@ -97,8 +98,16 @@ for (const gate of gates) {
             for (const s of w.shots)
               if (s.kind === 'yagwang' && !s.gone) {
                 const m = s.trail
+                // a thief running off with its loot has no footprint: it hurts nobody (yagwang.js flee)
+                const away = s.flee
+                if (
+                  away &&
+                  (!s.loot || m || s.flee.t > FLEE_TIME || !Number.isFinite(s.x + s.y + s.z + s.flee.t))
+                )
+                  fail('invalid getaway', w)
                 if (
                   s.owner === 'e' &&
+                  !away &&
                   (!m ||
                     !Number.isFinite(m.x + m.y + m.t + m.life + s.z) ||
                     m.t < 0 ||

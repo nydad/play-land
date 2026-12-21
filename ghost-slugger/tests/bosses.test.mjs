@@ -52,9 +52,14 @@ test('a boss whose move landed gloats with its guard down until the next one', (
       p = w.player
     p.hp = 9999
     // stand there and take it
-    for (let i = 0; i < 1500 && !(e.st === 'move' && e.gloat); i++) w.step(blankFrame())
+    for (let i = 0; i < 1500 && !(e.st === 'move' && w.stats.hurt); i++) w.step(blankFrame())
+    // the king never lowers his
+    if (stage === 5) {
+      assert.ok(!e.gloat)
+      assert.equal(duelDamage(w, e, { kind: 'bat' }, 100), 100 * guardOf(e))
+      continue
+    }
     assert.ok(e.gloat, 'stage ' + stage)
-    assert.ok(w.stats.hurt > 0)
     // time to get up and swing back, and a loose swing bites
     assert.ok(e.moveCd > 1, 'stage ' + stage + ' ' + e.moveCd)
     assert.equal(duelDamage(w, e, { kind: 'bat' }, 100), 100 * gloatOf(e))

@@ -29,7 +29,7 @@ export const GATES = [
 ]
 export const MAX_GATE = GATES.length - 1
 // the points on one credit that pay the street's one early one-up (Run.nextExtend)
-export const ONE_UP = 400000
+export const ONE_UP = 300000
 // coins for the first top-up on a credit, and what each one after it adds (Run.toll)
 export const TOLL = { first: 80, step: 20 }
 

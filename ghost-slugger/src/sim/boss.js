@@ -1,5 +1,5 @@
 // Six bosses. Shared rule: JUST DODGE a rush and the boss is left open (stagger).
-import { opening, holdOf } from './duel.js'
+import { opening, holdOf, gloatOf } from './duel.js'
 import { callPlay, SIGNATURE } from './showdowns.js'
 import { clamp, approach } from '../core/util.js'
 import { startFall, fallStep, openingTime } from './knockdown.js'
@@ -651,6 +651,7 @@ const BOSSES = {
   bulgasari: {
     pace: 1.05,
     approach: 58,
+    gloat: 1.2,
     moves: {
       swipe: { cond: (e, p, dx) => dx < 66, w: 3 },
       roll: { cond: (e, p, dx) => dx > 90, w: 2 },
@@ -1211,9 +1212,11 @@ export function updateBoss(w, e, dt) {
           (w.belt ? 0.68 + w.rng.next() * 0.25 : 0.7 + w.rng.next() * 0.6) *
           (rule(e, 'tempo') ? 0.8 : 1) *
           (w.run.casual ? 1.4 : 1)
-        // a move that landed: it stops to gloat before the next one, guard down (duel.js)
-        e.gloat = w.stats.hurt > m.hurt0
-        if (e.gloat) e.moveCd += B.gloat?.[e.phase - 1] ?? B.gloat ?? 0.8
+        // a move that landed: it takes a breath before the next one, and gloats through it with
+        // its guard down (duel.js gloatOf)
+        const landed = w.stats.hurt > m.hurt0
+        e.gloat = landed && gloatOf(e) > 0
+        if (landed) e.moveCd += B.gloat?.[e.phase - 1] ?? B.gloat ?? 0.8
       }
       break
     }

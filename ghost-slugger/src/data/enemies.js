@@ -251,7 +251,6 @@ export const ENEMIES = {
     ai: 'heukbeom',
     boss: true,
     hp: 6900,
-    streetHp: 7700,
     dmg: 1.84,
     tell: 0.99,
     speed: 84,

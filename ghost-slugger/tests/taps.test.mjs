@@ -245,7 +245,6 @@ test('the factory HI-SCORE names all four sluggers, in an old save too; a played
 
 test('CLUB SEIZED promises the bat as what it is on the street, and old saves keep its id', () => {
   const f = featById.dueok
-  assert.deepEqual(f.unlock, ['event', 'cursedbat'])
-  assert.equal(f.kind, 'relic')
+  assert.deepEqual(f.unlock, ['relic', 'cursedbat'])
   assert.equal(unlockName(f.unlock), 'DOKKAEBI BAT')
 })

@@ -59,7 +59,7 @@ export class Continue {
     }
     // a tap has nothing to hold: the first one on GIVE UP asks, a second one ends the run
     if (inp.tapped === 'back' && this.t > 0.5) {
-      if (this.sure > 0) return flow.gameOver(game, this.run)
+      if (this.sure > 0) return flow.gameOver(game, this.run, this.fight)
       this.sure = SURE
       game.sfx('deny')
     } else if (tap || inp.any) this.sure = 0

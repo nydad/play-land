@@ -123,7 +123,8 @@ export class Select {
     if (this.picked < 0)
       hints(game, [
         ['ok', 'START'],
-        ...(this.colors(game, ORDER[this.i]).length > 1 ? [['d', 'COLOR']] : []),
+        // on touch the swatches are tapped: there is no SP button here
+        ...(this.colors(game, ORDER[this.i]).length > 1 && !game.touchMode ? [['d', 'COLOR']] : []),
         ['back', 'BACK'],
       ])
   }
@@ -207,12 +208,9 @@ export class Select {
         g.rect(v.x, v.y, v.w, 8, v.c ? P.swaps.find((t) => t.id === v.c).chip : P.chip)
         if (v.c === this.color[id]) g.box(v.x - 2, v.y - 2, v.w + 4, 12, C.cream)
       }
-      // a phone has a COLOR key under the screen for it
-      const x = samples.at(-1).x + 17
-      if (!game.touchMode) {
-        g.text('COLOR', x, 206, { f: 's', c: C.dim })
-        tapLabel(game, 'd', x, 206, g.measure('COLOR', 's'), 10, 0)
-      }
+      const x = samples.at(-1).x + samples[0].w + 6
+      g.text('COLOR', x, 206, { f: 's', c: C.dim })
+      tapLabel(game, 'd', x, 206, g.measure('COLOR', 's'), 10, 2)
     }
   }
   drawGate(game) {

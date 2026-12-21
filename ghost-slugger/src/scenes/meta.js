@@ -317,7 +317,7 @@ export class Records {
       const scouted = !have && f.unlock && s.scout?.includes(f.unlock[1])
       g.text(have ? '■' : '□', x, y, { f: 's', c: have ? C.gold : C.line })
       g.text(f.en, x + 10, y - 2, { f: 'm', c: have ? C.cream : C.dim })
-      const tag = f.unlock ? KIND[f.kind || f.unlock[0]] + ' ' + unlockName(f.unlock) : 'TITLE ' + f.title
+      const tag = f.unlock ? KIND[f.unlock[0]] + ' ' + unlockName(f.unlock) : 'TITLE ' + f.title
       g.text(tag, x + 212, y, {
         f: 's',
         c: scouted ? C.cyan : !have ? C.dim : f.unlock ? C.cyan : C.gold,

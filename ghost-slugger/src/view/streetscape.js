@@ -230,7 +230,9 @@ function ambience(w, d) {
       if (k < 122) px(x, 24 + k, 2, Math.sin(t * 6 + i) > 0 ? 3 : 1, ['#ffc74a', '#ff64cb', '#5ef0ff'][i % 3])
     }
   } else if (st === 2) {
-    if ((w.room?.row ?? w.belt.index) >= 12 && !w.arena) {
+    // Rain on the viaduct and the cliff, none down in the tunnel between them.
+    const row = w.room?.row ?? w.belt.index
+    if (row >= 12 && row !== 14 && !w.arena) {
       for (let i = 0; i < 58; i++) {
         const x = mod(i * 73 - t * 73 - d * 0.83, W + 14)
         const y = mod(i * 121 + t * 246, 165)

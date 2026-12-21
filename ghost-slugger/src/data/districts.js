@@ -1,6 +1,8 @@
 // Landmark while crossing each stretch. A numeral indexes one of this
 // district's three panoramas; a name uses an older location painting.
 // The floor has a separate rhythm and moves at full speed underfoot.
+// The last row carries on to the arena, whose panorama is number 2: no
+// street may show that one first.
 const stops = [
   [
     [0, 'market', 0],
@@ -11,10 +13,10 @@ const stops = [
     [7, 0],
     [9, 'cages'],
     [12, 'east0'],
-    [14, 2],
   ],
   [
     [0, 'arcade', 1],
+    [1, 'east3'],
     [2, 1],
     [4, 'east2'],
     [5, 0],
@@ -24,7 +26,6 @@ const stops = [
     [12, 'detour0'],
     [13, 'sideways1'],
     [14, 'ballpark', 3],
-    [15, 2],
   ],
   [
     [0, 'station', 2],
@@ -39,44 +40,72 @@ const stops = [
   ],
   [
     [0, 'bridge', 4],
+    [1, 'storm2'],
     [2, 0],
     [4, 1],
     [6, 'south2'],
     [7, 0],
+    [8, 'south3'],
     [9, 1],
     [11, 'storm2'],
-    [12, 'temple'],
-    [13, 1],
-    [15, 2],
+    [13, 'temple'],
+    [14, 1],
+    [15, 'temple'],
   ],
   [
     [0, 'north0', 5],
     [1, 0],
     [3, 'north1'],
     [4, 1],
-    [6, 'sideways3'],
+    [6, 'north1'],
     [7, 0],
+    [8, 'sideways3'],
     [9, 1],
+    [10, 'north1'],
     [11, 'switchback3'],
     [12, 0],
     [14, 'roof'],
-    [15, 2],
   ],
   [
     [0, 'forest', 6],
     [1, 0],
-    [3, 'north2'],
+    [2, 'north2'],
     [4, 0],
+    [5, 'forest'],
     [6, 'north3'],
     [7, 'storm1'],
-    [8, 1, 7],
+    [8, 'switchback1', 7],
+    [9, 1],
     [10, 'storm0'],
     [11, 'switchback1'],
     [13, 'altar'],
     [14, 1],
     [15, 'palace'],
-    [16, 2],
   ],
+]
+// The high road of each district's fork: its own landmark over the
+// district's own floor.
+export const HIGH = [
+  { plate: 0, ground: 0 },
+  { plate: 'sideways1', ground: 1 },
+  { plate: 'storm3', ground: 2 },
+  { plate: 'south3', ground: 4 },
+  { plate: 'roof', ground: 5 },
+  { plate: 'altar', ground: 7 },
+]
+// A stretch longer than one painting goes on with a neighbour from the
+// same district, never with the same picture again. Best match first,
+// then whatever else the district has.
+const neighbours = [
+  { market: [0], 0: ['market'], 1: ['market'], cages: ['east1'], east0: ['market', 'cages'] },
+  { arcade: ['east2'], 1: ['east3', 'arcade'], east3: ['arcade'], 0: ['detour0'], ballpark: ['detour0'] },
+  { south0: ['station'], south1: ['sideways2'], storm3: ['south1', 'station'], station: ['south1'] },
+  { bridge: ['south2'], 0: ['south2'], 1: ['south2', 'bridge'], storm2: ['south3'], temple: [1] },
+  { 0: ['sideways3', 'north0'], 1: ['switchback3'], north1: ['switchback3'], roof: ['north0', 'north1'] },
+  { 0: ['forest'], 1: ['storm0', 'altar'], north2: ['forest', 0], palace: ['north3', 'storm0'] },
+]
+export const nextTo = (stage, plate) => [
+  ...new Set([...(neighbours[stage][plate] || []), ...stops[stage].map((row) => row[1])]),
 ]
 export function district(stage, index, boss = false) {
   const table = stops[stage]

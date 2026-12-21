@@ -6,6 +6,7 @@ import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp } from '../core/util.js'
 import { crossings, directionCue, px as dx } from './wayfinding.js'
 import { ripples } from './passage.js'
+import { repeats, flights } from './scenery.js'
 
 const INK = '#100e22',
   GOLD = '#ffd156',
@@ -17,23 +18,48 @@ function bar(x, y, width, height, color) {
   g.ctx.fillRect(x, y, width, height)
 }
 
-// Sample an unscaled strip and wrap in *both* axes. The side rails
-// on the source image only appear on the edges above the pavement.
-function tile(im, x0, x1, y0, y1, offset, origin) {
-  const margin = 77,
-    width = im.width - 2 * margin
+// Sample an unscaled strip and wrap in *both* axes. The painted side
+// rails and their glow end `margin` px in and only appear on the edges
+// above the pavement. The second repeat shows im, the rest spare.
+function tile({ im, spare, margin }, x0, x1, y0, y1, offset, origin) {
+  const ctx = g.ctx
+  const row = repeats(x0, x1, im.width - 2 * margin, origin)
   for (let y = y0; y < y1;) {
     const sy = mod(y + offset, im.height),
       h = Math.min(im.height - sy, y1 - y)
-    for (let x = x0; x < x1;) {
-      const u = mod(x - origin, width),
-        n = Math.min(width - u, x1 - x)
-      g.ctx.drawImage(im, margin + u, sy, n, h, x, y, n, h)
-      x += n
+    for (const { x, n, k, back, u } of row) {
+      const src = k === 1 ? im : spare
+      if (back) {
+        ctx.save()
+        ctx.translate(x + n, 0)
+        ctx.scale(-1, 1)
+        ctx.drawImage(src, margin + u, sy, n, h, 0, y, n, h)
+        ctx.restore()
+      } else ctx.drawImage(src, margin + u, sy, n, h, x, y, n, h)
     }
     if (sy === 0) bar(x0, y, x1 - x0, 2, 'rgba(6,10,27,.7)')
     y += h
   }
+}
+// One moon lies on the river, not one in every repeat. The rest of the
+// water borrows a dark reach further down the plate, row by row with a
+// ragged edge, so the patch breaks along the ripples.
+let river = null
+function openWater(im) {
+  if (river?.of === im) return river.water
+  const c = document.createElement('canvas')
+  c.width = im.width
+  c.height = im.height
+  const x = c.getContext('2d')
+  x.drawImage(im, 0, 0)
+  for (let y = 306; y < 460; y++) {
+    const inset = Math.max(0, 326 - y, y - 440) * 2
+    const l = 172 + inset + mod(y * 37, 23),
+      r = 368 - inset - mod(y * 53, 21)
+    x.drawImage(im, l, y + 236, r - l, 1, l, y, r - l, 1)
+  }
+  river = { of: im, water: c }
+  return c
 }
 function pillar(im, x, w, off, side, curb) {
   const sx = side > 0 ? im.width - 63 : 0
@@ -51,7 +77,7 @@ function pillar(im, x, w, off, side, curb) {
 // A short turn climbs through the kerb rather than covering a tall
 // rectangle of scenery. The joints share the floor scroll, and the two
 // masonry lips flare into the foreground to read as a walkable incline.
-function alley(w, im, x, far, curb, offset, anchor) {
+function alley(w, skin, x, far, curb, offset, anchor) {
   const top = curb - 30
   const ctx = g.ctx
   const light = ['#f79354', '#da7bcf', '#51c6dd', '#e182ab', '#ecaf42', '#ce7569'][w.stage]
@@ -63,7 +89,7 @@ function alley(w, im, x, far, curb, offset, anchor) {
   ctx.lineTo(x, H + 7)
   ctx.closePath()
   ctx.clip()
-  tile(im, Math.max(x, -14), Math.min(W + 14, far), top, H + 7, offset, anchor)
+  tile(skin, Math.max(x, -14), Math.min(W + 14, far), top, H + 7, offset, anchor)
   bar(x, top, far - x, H - top + 7, 'rgba(17,9,29,0.24)')
   for (let i = 0; i < 6; i++) bar(x, top + i * 5, far - x, 5, 'rgba(9,7,20,' + (0.62 - i * 0.1) + ')')
   for (let y = top + mod(-offset, 21); y < curb + 39; y += 21) {
@@ -132,6 +158,8 @@ function lift(w, x0, x1, curb, left, q, scroll) {
 export function drawCrossings(w, curb) {
   const d = dx(w.cam.x)
   const ctx = g.ctx
+  const last = w.blocks.at(-1)
+  const arena = last.kind === 'boss' ? dx(last.at) - 8 : Infinity
   for (const place of crossings(w)) {
     const { start, end, top, spans, q, dir } = place
     const left = start - d,
@@ -143,8 +171,14 @@ export function drawCrossings(w, curb) {
     const offset = scroll + (dir < 0 ? 445 : 105)
     const x0 = Math.max(-12, left),
       x1 = Math.min(W + 12, right)
+    // The pines lean further over the cairn trail than any other rail.
+    const skin = {
+      im,
+      spare: q?.kind === 'moon' ? openWater(im) : im,
+      margin: q?.kind === 'cairn' ? 134 : 110,
+    }
     if (q) {
-      tile(im, x0, x1, curb, H + 7, offset, left)
+      tile(skin, x0, x1, curb, H + 7, offset, left)
       bar(x0, curb, x1 - x0, H - curb + 7, 'rgba(16,9,35,.19)')
       for (const x of [left, right - 6]) {
         if (x < -20 || x > W + 9) continue
@@ -153,7 +187,7 @@ export function drawCrossings(w, curb) {
         for (let y = curb + mod(-offset, 28); y < H + 8; y += 28) bar(x + 2, y, 2, 2, '#fcc385')
       }
     }
-    for (const [a, b] of spans) {
+    for (const [a, b] of flights(spans, !!q, arena)) {
       const x = a - d,
         far = b - d
       if (x >= W + 12 || far <= -12) continue
@@ -165,10 +199,10 @@ export function drawCrossings(w, curb) {
       const speed = moving ? Math.round(w.trial?.rail || 0) : 0
       const anchor = q ? left : x - 59
       if (!q) {
-        alley(w, im, x, far, curb, offset, anchor)
+        alley(w, skin, x, far, curb, offset, anchor)
         continue
       }
-      tile(im, sl, sr, line, curb, offset, anchor)
+      tile(skin, sl, sr, line, curb, offset, anchor)
       if (moving || q?.kind === 'lift') {
         for (let i = x + 122; i < far - 120; i += 270) {
           if (i < -22 || i > W + 12) continue
@@ -184,9 +218,10 @@ export function drawCrossings(w, curb) {
       ctx.clip()
       if (x > -72) pillar(im, x, trim, offset - speed, -1, curb)
       if (far < W + 72) pillar(im, far - trim, trim, offset - speed, 1, curb)
-      // Leave a line of railings between wide flights. These stop at
-      // the kerb so they never look like a barrier across the play area.
-      if (!moving && q.kind !== 'lift') {
+      // A bank of escalators has handrails between the flights. They stop
+      // at the kerb so they never look like a barrier across the play area.
+      // Anywhere else a strip of side wall would hang over open ground.
+      if (q.kind === 'train') {
         const lanes = Math.max(1, Math.round((far - x) / 370))
         for (let i = 1; i < lanes; i++) {
           const mx = x + Math.round(((far - x) * i) / lanes)

@@ -178,6 +178,7 @@ test('a ghost no bat can reach drops back in and the street can clear', () => {
     'nowhere at all': (w, e) => (e.x = e.y = NaN),
     hidden: (w, e) => (e.hidden = true),
     'let go but still held': (w, e) => (e.st = 'grabbed'),
+    'stuck on its way in': (w, e) => Object.assign(e, { st: 'enter', x: w.left - 60 }),
   }
   for (const [name, put] of Object.entries(lose)) {
     const { w, e, p } = alone('talgwi', { stage: 1 })
@@ -212,6 +213,18 @@ test('the net leaves an ordinary fight alone, and a saved one counts on from the
   p.grab = { e }
   for (let i = 0; i < 60 * STRAY_TIME * 2; i++) fetchStrays(w, 1 / 60)
   assert.equal(w.belt.strays, undefined)
+
+  // a slow BRUTE walking in behind a batter who never stops running is late, not lost
+  const late = alone('saseul', { stage: 2 })
+  const b = late.e
+  Object.assign(b, { st: 'enter', x: late.w.left - 150 })
+  for (let i = 0; i < 60 * STRAY_TIME * 2; i++) {
+    b.x += 0.9
+    for (const side of ['left', 'right']) late.w[side] += 1.6
+    fetchStrays(late.w, 1 / 60)
+  }
+  assert.ok(b.x < late.w.left - 150, 'left well behind')
+  assert.equal(late.w.belt.strays, undefined)
 
   const live = alone('talgwi', { stage: 1 }).w
   live.enemies[0].hidden = true

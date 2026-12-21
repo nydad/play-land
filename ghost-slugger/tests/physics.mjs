@@ -61,6 +61,8 @@ for (const gate of gates) {
         gate,
         elites: true,
         skill,
+        // the slowest novice takes about 300 s over the last boss: only a fight that never ends is a fault
+        maxBoss: 420,
         meta: gate ? DOJO_MAX : {},
         inspectFrame(w) {
           frames++

@@ -4,7 +4,6 @@
 // It is not a cure: tests/physics.mjs fails any night that needed it (belt.strays).
 import { clamp } from '../core/util.js'
 
-// Runners who come in behind a sprinting batter trail her for up to nine seconds.
 export const STRAY_TIME = 12
 // over any jump
 const HIGH = 120
@@ -26,6 +25,10 @@ export function fetchStrays(w, dt) {
       if (e.lost) e.lost = 0
       continue
     }
+    // One that is walking in is only late, however far a running batter has left it behind.
+    const late = e.st === 'enter' && (e.x - e.lostX) * (w.midX - e.x) > 0
+    e.lostX = e.x
+    if (late) continue
     e.lost = (e.lost || 0) + dt
     if (e.lost >= STRAY_TIME) dropIn(w, e)
   }

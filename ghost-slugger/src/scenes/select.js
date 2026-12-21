@@ -211,21 +211,16 @@ export class Select {
     const y = PY + PH + 5
     if (this.picked >= 0) return
     if (this.daily)
-      return g.text('적의 등장과 보상이 매일 바뀐다. DOJO 강화는 쉰다.', W / 2, y + 6, {
+      return g.text('DAILY  ·  모두 같은 판  ·  DOJO 강화 없음', W / 2, y + 6, {
         f: 'm',
         c: C.dim,
         align: 'center',
       })
-    const canGate = game.save.gateMax > 0
+    // GATE stays off the screen until a clear opens the first one (RECORDS and DOJO say how)
+    if (!(game.save.gateMax > 0)) return
     const sel = this.row === 1
     // 28 tall: the name line and the rule line under it, each with a clear row, inside the border
     panel(20, y, W - 40, 28, { line: sel ? C.red : C.line, title: 'GATE' })
-    if (!canGate)
-      return g.text('CONTINUE 2번 안에 깨면 GATE가 열린다.', W / 2, y + 9, {
-        f: 'm',
-        c: C.dim,
-        align: 'center',
-      })
     const gd = GATES[this.gate]
     g.text('◀', 30, y + 9, { f: 'm', c: sel ? C.gold : C.dim })
     g.text('▶', W - 40, y + 9, { f: 'm', c: sel ? C.gold : C.dim })

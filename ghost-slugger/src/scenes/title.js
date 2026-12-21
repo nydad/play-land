@@ -156,6 +156,8 @@ export class Boot {
 export class Title {
   constructor(o = {}) {
     this.mode = o.menu ? 'menu' : 'attract'
+    // straight from the boot gate: START was pressed there, so the slam lands on the menu
+    this.boot = !!o.boot
     this.phase = CYCLE.indexOf('title')
     this.f = 0 // frame within the attract beat
     this.t = 0
@@ -195,18 +197,18 @@ export class Title {
         {
           label: 'GAME START',
           confirmTap: !!saved,
-          sub: saved ? '새로 시작하면 진행 중인 판은 사라진다.' : '00:00 → 05:47',
+          sub: saved ? '진행 중인 판은 지워진다.' : '',
           action: () => game.go(new Select()),
         },
         {
           label: 'DAILY RUN',
           confirmTap: !!saved,
-          sub: '오늘은 모두 같은 적과 아이템으로 겨룬다.',
+          sub: '오늘의 판  ·  모두 같은 조건',
           action: () => game.go(new Select({ daily: true })),
         },
         {
           label: 'DOJO',
-          sub: '보유 ' + s.soul + ' MERIT',
+          sub: s.soul + ' MERIT',
           action: () => game.go(new Dojo()),
         },
         { label: 'RECORDS', action: () => game.go(new Records()) },
@@ -243,7 +245,15 @@ export class Title {
         this.demoCue(game)
       }
       if (this.f >= LEN[b] || (this.demo && this.demo.done && this.f > 240)) this.nextPhase(game)
+      // after the boot gate the slam ends on the menu; asking for START again was a second gate
+      if (this.boot && b === 'title' && this.f >= PRESS_IN) {
+        this.boot = false
+        this.mode = 'menu'
+        this.idle = 0
+        return
+      }
       if (inp.any) {
+        this.boot = false
         this.mode = 'menu'
         this.demo = null
         this.idle = 0
@@ -491,22 +501,21 @@ export class Title {
     const hit = btn(game, 'a')
     let text
     const ball = this.demo.w.belt?.orb
-    if (ball?.phase === 'back') text = '마름모로 이동  ▶  금빛에 ' + hit
-    else if (ball?.phase === 'gold')
-      text = ball.bank ? '정타  ·  같은 계열 부적으로 벽 반사' : '도깨비공 되치기'
+    if (ball?.phase === 'back') text = '◆ 위에서 금빛에 ' + hit
+    else if (ball?.phase === 'gold') text = ball.bank ? 'JUST HIT  ·  WALL' : 'RETURN'
     else if (a?.weave) {
       const start = a.weave === 'hammer' ? '공중 추격' : hit
       const dir = a.weave === 'bank' ? '↑↓+' : a.weave === 'reentry' ? '뒤+' : ''
       text = start + ' ▶ ' + dir + btn(game, 'c') + ' ▶ ' + hit + '   ' + a.label
-    } else if (a?.chase || a?.spike) text = hit + ' × 2   공중 추격'
-    else if (a?.rise) text = (a.rollUp ? btn(game, 'c') + ' ▶ ' : '↑ + ') + hit + '   띄우기'
-    else if (a?.sweep) text = '↓ + ' + hit + '   하단 회전'
+    } else if (a?.chase || a?.spike) text = hit + ' ' + hit + '   AIR CHASE'
+    else if (a?.rise) text = (a.rollUp ? btn(game, 'c') + ' ▶ ' : '↑ + ') + hit + '   LAUNCH'
+    else if (a?.sweep) text = '↓ + ' + hit + '   SWEEP'
     else if (a?.drive) text = 'HOLD ' + hit + '   ' + ch.driveName
-    else if (p.st === 'charge') text = 'HOLD ' + hit + '   모아치기'
+    else if (p.st === 'charge') text = 'HOLD ' + hit + '   CHARGE'
     else if (p.st === 'special') text = btn(game, 'd') + '   ' + (p.twin ? ch.greatName : ch.spellName)
-    else if (p.st === 'grab') text = '→   잡기'
-    else if (a?.otg) text = hit + '   추가타'
-    else if (a?.knee || a?.slide) text = '→ → + ' + hit + '   돌진'
+    else if (p.st === 'grab') text = '→   GRAB'
+    else if (a?.otg) text = hit + '   DOWN HIT'
+    else if (a?.knee || a?.slide) text = '→ → + ' + hit + '   RUN'
     if (text) this.demoNote = { text, until: this.f + 68 }
   }
   drawDemo(game) {

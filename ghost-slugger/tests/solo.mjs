@@ -559,9 +559,12 @@ try {
   await press()
   await tick(35)
   assert.deepEqual(await status(), [true, 0, frame, hp])
-  await press('ArrowRight')
-  await tick(10)
-  assert.deepEqual(await status(), [true, 1, frame, hp])
+  // past the three basics pages to the first combo drill
+  for (let i = 0; i < 3; i++) {
+    await press('ArrowRight')
+    await tick(10)
+  }
+  assert.deepEqual(await status(), [true, 3, frame, hp])
   await press('ArrowDown')
   await tick(147)
   assert.equal(await page.evaluate(() => window.__game.scene.help.drill.index), 1)
@@ -582,7 +585,7 @@ try {
     if (n === 3) await page.keyboard.up('ArrowLeft')
     assert.deepEqual(await progress(n + 1), [true, n + 1, n === 3])
   }
-  assert.deepEqual(await status(), [true, 1, frame, hp])
+  assert.deepEqual(await status(), [true, 3, frame, hp])
   await press('Escape')
   await tick(11)
   assert.deepEqual(await progress(0), [false, 0, false])
@@ -598,7 +601,7 @@ try {
   }
   for (const n of [3, 1]) {
     await lessonTap(36, 56 + n * 30)
-    assert.deepEqual(await status(), [true, 1, frame, hp])
+    assert.deepEqual(await status(), [true, 3, frame, hp])
     assert.equal(await page.evaluate(() => window.__game.scene.help.drill.index), n)
   }
   await lessonTap(437, 52)
@@ -615,21 +618,20 @@ try {
   console.log(
     'PASS  Keyboard and touch practice run in isolation, jump across a target and return to the paused fight'
   )
-  assert.deepEqual(await status(), [true, 1, frame, hp])
+  assert.deepEqual(await status(), [true, 3, frame, hp])
   await press()
   await tick(10)
-  assert.deepEqual(await status(), [true, 2, frame, hp])
+  assert.deepEqual(await status(), [true, 4, frame, hp])
   for (const [x, pageIndex] of [
-    [38, 1],
-    [890, 2],
-    [923, 3],
-    [480, 4],
-    [480, 5],
+    [38, 3],
+    [890, 4],
+    [923, 5],
+    [480, 6],
   ]) {
     await page.touchscreen.tap(x, 270)
     await tick(10)
     assert.deepEqual(await status(), [true, pageIndex, frame, hp])
-    if (pageIndex === 3) {
+    if (pageIndex === 5) {
       await playCounterDrill(page, { lessonTap, press, tick })
       assert.deepEqual(await status(), [true, pageIndex, frame, hp])
       console.log(
@@ -642,12 +644,12 @@ try {
     if (touch) await lessonTap(426, 46)
     else await press('v')
     await tick(2)
-    assert.deepEqual(await status(), [true, 5, frame, hp])
+    assert.deepEqual(await status(), [true, 6, frame, hp])
     await playReturnDrill(page, touch, book)
     if (touch) await page.locator('#pad .pause').tap({ timeout: 4000 })
     else await press('Escape')
     await tick(18)
-    assert.deepEqual(await status(), [true, 5, frame, hp])
+    assert.deepEqual(await status(), [true, 6, frame, hp])
     assert.equal(await page.evaluate(() => window.__game.scene.help.wantsPad()), false)
   }
   await lessonTap(240, 135)
@@ -662,7 +664,7 @@ try {
   assert.equal(resumed[0], false)
   assert.ok(resumed[2] > frame)
   assert.deepEqual(errors, [])
-  console.log('PASS  Pause help opens all six pages with keys and touch, then resumes the same fight')
+  console.log('PASS  Pause help opens all seven pages with keys and touch, then resumes the same fight')
 
   await page.evaluate(() => {
     const { Run, scenes } = window.__gs

@@ -1943,7 +1943,11 @@ function drawShot(w, s) {
       const rr = s.r + (Math.random() < 0.5 ? 1 : 0)
       g.ellipse(x, y, rr, rr, s.color)
       g.ellipse(x, y - 1, rr * 0.5, rr * 0.5, '#ffffff')
-      if (!s.reflect && s.owner !== 'p') g.ring(x, y, rr + 2, rr + 2, '#ffffff')
+      // can't be returned: a red rim on an ink one (white is the JUST flash, never a no)
+      if (!s.reflect && s.owner !== 'p') {
+        g.ring(x, y, rr + 2, rr + 2, '#14040c')
+        g.ring(x, y, rr + 3, rr + 3, '#ff3048')
+      }
     }
   }
   if (s.reflected) g.ring(x, y, s.r + 3, s.r + 3, s.color)

@@ -4,7 +4,7 @@ import { W, H, pad } from '../core/util.js'
 import { streetEcho } from '../data/echo.js'
 import { SEAMS } from '../data/seams.js'
 import { spiritBall } from '../view/ball.js'
-import { panel, hints, icon, C, btn } from '../view/ui.js'
+import { panel, hints, icon, C } from '../view/ui.js'
 import { coin } from '../view/coin.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
@@ -230,25 +230,15 @@ export class StageIntro {
       g.rect(24, 176, 3, 12, accent)
       g.text(line, 34, 175, { f: 'm', c: C.cream, ol: C.ink })
     }
+    // the card's one line is the street's own (above); under it only the ball you carry in.
+    // Run tallies and ball rules live in RECORDS and HOW TO PLAY.
     if (f > 30 && this.run.stitches) {
       const id = this.run.stitches.first
       const def = SEAMS[id]
-      const b = game.save.book || {}
-      const n = this.run.tally.golden || 0
-      const label = !stage
-        ? '도깨비공  ·  ' + def.name + '  ' + def.tag
-        : '되치기  ' + (this.run.tally.returns || 0) + '회    정타  ' + n + '회'
-      let hint = def.move + ' 적중  +3칸   ·   금빛에 ' + btn(game, 'a') + ' 되치기'
-      if (stage === 1) hint = '도깨비공과 같은 계열 부적  ·  정타에 벽 반사'
-      if (stage === 2) hint = '금관을 쓴 적에게 되친 공을 맞혀도 성공'
-      if (stage === 3) hint = '되칠 때 ↑↓로 옆줄을 겨눠 봐'
-      if (stage === 4) hint = '같은 힘을 세 번 얻으면 각성'
-      if (stage === 5)
-        hint = b.gold ? '한 판 최고 정타  ' + Math.max(b.gold, n) + '회' : '이 밤의 마지막 금관이 남았다.'
+      const lv = this.run.stitches.levels[id] || 1
       g.rect(0, 234, W, 36, 'rgba(7,4,21,.92)')
       spiritBall(31, 250, id)
-      g.text(label, 47, 245, { f: 'm', c: def.color })
-      g.text(hint, 455, 245, { f: 'm', align: 'right', c: C.cream })
+      g.text(def.name + (lv >= 3 ? '  각성' : '  LV' + lv), 47, 245, { f: 'm', c: def.color })
     }
     if (f > 60) this.drawNight(f)
   }

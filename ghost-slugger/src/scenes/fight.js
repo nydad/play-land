@@ -10,6 +10,7 @@ import { drawItinerary } from '../view/itinerary.js'
 import { drawWorld } from '../view/world.js'
 import { trackMisses } from '../view/footwork.js'
 import { drawHud, tipPlate, toastPlate, gimPlate } from '../view/hud.js'
+import { readyStep } from '../view/hudplan.js'
 import { PLAYS as STREET_PLAYS } from '../sim/breakthrough.js'
 import { ACTS } from '../data/passages.js'
 import { Menu, hints, btn, C } from '../view/ui.js'
@@ -43,6 +44,8 @@ export class Fight {
     this.done = false
     if (o.bot) this.bot = o.bot
     this.demo = !!o.demo
+    // A new street opens on READY with the world held: a key, or 1.5 s, lets it go (readyStep)
+    this.ready = node.kind === 'street' && !o.snapshot && !this.demo ? 0 : -1
   }
   checkpoint(game) {
     const w = this.w
@@ -99,6 +102,7 @@ export class Fight {
       if (this.splash < this.splashEnd) return
       game.music(this.run.stage === 5 ? 'final' : 'boss')
     }
+    if (this.ready >= 0 && this.holdReady(inp)) return
     const frame = this.bot ? this.bot.frame(w) : inp.frame()
     w.step(frame)
     for (const [name, o] of w.sounds) game.sfx(name, o)
@@ -142,6 +146,13 @@ export class Fight {
       this.run.roomsCleared++
       flow.roomCleared(game, this)
     }
+  }
+  // READY: the street waits for the player. A press lets it go at once (and is spent on that,
+  // not on a swing); a bot, a skipped intro or READY_HOLD seconds let it go by themselves.
+  holdReady(inp) {
+    const pressed = inp.any
+    this.ready = readyStep(this.ready, { pressed, bot: !!this.bot, phase: this.w.phase })
+    return this.ready >= 0 || pressed
   }
   pauseNow(game) {
     if (this.demo || this.paused || this.done) return
@@ -240,11 +251,20 @@ export class Fight {
       g.text(tip.text, x + half, ty + 3, { f: 'm', c: tip.col, align: 'center' })
       if (tip.fill) g.rect(x, ty + 16, Math.round(half * 2 * tip.fill), 2, tip.col)
     }
-    if (w.phase === 'intro' && !this.boss) {
+    if (this.ready >= 0) g.text('READY', W / 2, 104, { f: 'l', s: 2, c: C.cream, align: 'center', ol: C.ink })
+    else if (w.phase === 'intro' && !this.boss) {
+      // after a held READY the FIGHT! call comes at once; a room that never held keeps READY first
       const k = w.phaseT
-      const txt = k < 0.6 ? 'READY' : 'FIGHT!'
-      if (k < 1.1)
-        g.text(txt, W / 2, 104, { f: 'l', s: 2, c: k < 0.6 ? C.cream : C.red, align: 'center', ol: C.ink })
+      const held = this.ready === -1 && this.node.kind === 'street'
+      const fight = held ? k < 0.7 : k >= 0.6 && k < 1.1
+      if (fight || k < 0.6)
+        g.text(fight ? 'FIGHT!' : 'READY', W / 2, 104, {
+          f: 'l',
+          s: 2,
+          c: fight ? C.red : C.cream,
+          align: 'center',
+          ol: C.ink,
+        })
     }
     if (this.splash >= 0 && this.splash < this.splashEnd) this.drawSplash(game)
     if (this.paused) this.drawPause(game)
@@ -342,7 +362,7 @@ export class Fight {
       })
       // what the route could have planned for: the school it fears and the night's rule
       const wk = SCHOOLS[STAGES[this.run.stage].weak]
-      if (wk) g.text('WEAK ' + wk.kr, tx + 2 + g.measure(stl, 's') + 12, y + 74, { f: 'm', c: wk.color })
+      if (wk) g.text('WEAK ' + wk.en, tx + 2 + g.measure(stl, 's') + 12, y + 74, { f: 'm', c: wk.color })
       const rl = RULES[this.node.rule]
       if (rl) {
         g.text(rl.en, tx + 2, y + 88, { f: 'm', c: C.red, ol: C.ink })

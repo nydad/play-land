@@ -37,7 +37,8 @@ export async function playPad(page) {
       tap(A)
       waitFor(() => g.scene.constructor.name === 'HowTo' && !g.trans && g.scene.t > 0.4)
       const h = g.scene
-      for (let i = 0; i < 3; i++) tap(RIGHT)
+      // three pages of basics and two of combos to the boss counters
+      for (let i = 0; i < 5; i++) tap(RIGHT)
       tap(UP)
       tap(Y)
       waitFor(() => h.counter?.ready)
@@ -47,7 +48,6 @@ export async function playPad(page) {
       const dodge = [h.rival, h.wantsPad(), h.counter.w.player.st]
       tap(START, 14)
       const stop = h.wantsPad()
-      tap(RIGHT)
       tap(RIGHT)
       tap(Y)
       const d = h.batting

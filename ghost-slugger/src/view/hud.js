@@ -1,11 +1,20 @@
 import { px } from './wayfinding.js'
 import { footworkCue } from './footwork.js'
-import { ballCue, ballGauge } from './ball.js'
+import { ballCue, ballGauge, spiritBall } from './ball.js'
 import { SP_UNIT, SP_STOCKS, spellCost, SPELL_GOLD } from '../data/spirit.js'
 import { onBase } from '../sim/hit-run.js'
-import { objective } from '../sim/procession.js'
-import { markTurns } from './itinerary.js'
-import { distance } from '../sim/passage.js'
+import {
+  slotOf,
+  isDuel,
+  dangerCue,
+  stripLine,
+  heldLine,
+  ballResult,
+  kitPop,
+  isLoot,
+  hudOn,
+  KIT_LIFE,
+} from './hudplan.js'
 // In-fight HUD: arcade top bar (player block), the enemy slot under it, combo counter, banners.
 import { lagOf } from './health.js'
 import * as g from '../core/gfx.js'
@@ -20,7 +29,6 @@ import { talisman } from './ui.js'
 import { coin } from './coin.js'
 import { itemIcon } from './world.js'
 import { cardRow } from './treasure.js'
-import { comboBank } from '../sim/arcade.js'
 import { BONUS, MODS } from '../sim/run.js'
 import { GIMMICKS } from '../sim/gimmicks.js'
 import { featById, unlockName } from '../data/feats.js'
@@ -160,58 +168,11 @@ const SLOT_H = 30
 const KIT_Y = SLOT_Y + SLOT_H + 3 // the held item and the cards, under the slot
 // behind the face: a mid tone, so a black crow and a white wolf both keep their outline
 const SLOT_BG = '#4a3d78'
-function slotOf(w) {
-  const boss = w.boss
-  if (boss && (!boss.dead || boss.t < 1.5) && w.phase !== 'intro') {
-    const fuse = boss.rule === 'fuse'
-    // The notches are the actual enrage thresholds (sim/boss.js).
-    const phases = boss.def.ai === 'heukbeom' ? [fuse ? 0.75 : 0.62, fuse ? 0.4 : 0.3] : [fuse ? 0.7 : 0.5]
-    const sig = !!(w.belt && boss.mv?.signature && !boss.mv.punish)
-    return {
-      e: boss,
-      big: true,
-      name: boss.def.en,
-      sub: sig ? PLAYS[boss.type][1] : boss.def.title,
-      subC: sig ? GOLD : '#c8c0e0',
-      phases,
-      rate: 0.005,
-    }
-  }
-  // an ELITE room's bounty or the stage's MID BOSS, while it stands
-  const foe = w.foe
-  if (foe && !foe.dead && foe.st !== 'enter')
-    return {
-      e: foe,
-      big: true,
-      name: foe.bounty.en,
-      sub: (foe.mid ? 'MID BOSS  ' : 'BOUNTY  ') + foe.bounty.kr,
-      subC: foe.mid ? '#ff8a3d' : GOLD,
-
-      rate: 0.007,
-    }
-  const tg = w.target
-  // only while there is a fight on: a name left over from the last wave means nothing on GO or the walk-off
-  if (
-    w.phase !== 'fight' ||
-    w.trans ||
-    !tg ||
-    w.time - w.targetT >= 2.2 ||
-    (tg.dead && w.time - w.targetT >= 0.5)
-  )
-    return null
-  // its affixes go under the bar, each in its own colour: on the name line two of them and ELITE
-  // ran the name out under the plates in the middle
-  return {
-    e: tg,
-    name: tg.def.en,
-    tags: tg.affix?.size ? [...tg.affix].map((a) => AFFIXES[a]) : null,
-    sub: tg.elite ? 'ELITE' : '',
-    subC: RED,
-    nameC: tg.elite || tg.affix?.size ? RED : CREAM,
-
-    rate: 0.012,
-  }
-}
+// slotOf (view/hudplan.js) says who holds the slot; the colours are the HUD's
+const subColor = (sl) =>
+  sl.gold ? GOLD : !sl.big ? RED : sl.mid ? '#ff8a3d' : sl.e.bounty ? GOLD : '#c8c0e0'
+const nameColor = (sl) => (sl.big ? (sl.e.bounty ? GOLD : '#ff8870') : sl.hot ? RED : CREAM)
+const tagsOf = (sl) => (sl.affixes ? sl.affixes.map((a) => AFFIXES[a]) : null)
 // the bar is long for a boss or a bounty, shorter when the room's own lines take the middle
 const slotLen = (w, sl) => (!sl.big ? 108 : w.mod || w.room.timer ? 126 : 216)
 // the panel reaches past the bar when a long name (two affixes and ELITE) needs it
@@ -219,7 +180,7 @@ const slotRight = (w, sl) =>
   Math.max(
     33 + slotLen(w, sl) + 28,
     36 + g.measure(sl.name, 'm') + (sl.sub ? 6 + g.measure(sl.sub, 's') : 0),
-    sl.tags ? 34 + sl.tags.reduce((n, a) => n + g.measure(a.name, 's') + 5, 0) : 0
+    sl.affixes ? 34 + tagsOf(sl).reduce((n, a) => n + g.measure(a.name, 's') + 5, 0) : 0
   )
 function pressure(w, e, x, y, len) {
   // BREAK measures pressure dealt. On the ground it switches to a
@@ -264,9 +225,9 @@ function drawSlot(w, sl) {
     g.rect(3, SLOT_Y + 2, 24, 24, '#ffffff')
     g.alpha(1)
   }
-  const nameColor = sl.nameC || (e.bounty ? GOLD : '#ff8870')
-  g.text(sl.name, 33, SLOT_Y - 1, { f: 'm', c: nameColor, ol: INK })
-  if (sl.sub) g.text(sl.sub, 33 + g.measure(sl.name, 'm') + 6, SLOT_Y + 1, { f: 's', c: sl.subC, ol: INK })
+  g.text(sl.name, 33, SLOT_Y - 1, { f: 'm', c: nameColor(sl), ol: INK })
+  if (sl.sub)
+    g.text(sl.sub, 33 + g.measure(sl.name, 'm') + 6, SLOT_Y + 1, { f: 's', c: subColor(sl), ol: INK })
   const hp = Math.max(0, e.hp)
   const lag = lagOf(e, hp, e.max, w.time, sl.rate)
 
@@ -275,11 +236,12 @@ function drawSlot(w, sl) {
     phases: sl.phases,
     fresh: w.time - e.hpLagT < 0.1,
   })
-  const left = sl.big ? Math.ceil((100 * hp) / e.max) + '%' : String(Math.ceil(hp))
-  g.text(left, 33 + len + 4, SLOT_Y + 10, { f: 's', c: CREAM, ol: INK })
+  // a grunt's bar is enough; a boss or a bounty also shows how much is left
+  if (sl.big)
+    g.text(Math.ceil((100 * hp) / e.max) + '%', 33 + len + 4, SLOT_Y + 10, { f: 's', c: CREAM, ol: INK })
   pressure(w, e, 33, SLOT_Y + 20, len)
   let tx = 33
-  for (const a of sl.tags || []) {
+  for (const a of tagsOf(sl) || []) {
     g.text(a.name, tx, SLOT_Y + 21, { f: 's', c: a.color, ol: INK })
     tx += g.measure(a.name, 's') + 5
   }
@@ -416,18 +378,25 @@ function payout(w, run) {
   return w.time - s.t < GAIN_LIFE ? s : null
 }
 
+// The ball gauge (view/ball.js) draws at its own spot; the HUD moves it beside the SP stocks, so
+// the player's three meters (HP, SP, the ball) sit together in the left block.
+const BALL_X = 140 - 257,
+  BALL_Y = 3
+// ---------- the top bar ----------
+// About eight readouts, as on the cabinets: face, lives and score; HP (amber is what a hit back
+// can win); SP stocks and the ball; the street's name and one line under it; STAGE and the
+// clock. Charms, coins, cards and the route live in PAUSE and BUILD and pop up only on a change.
 export function drawHud(w, run, o = {}) {
   const p = w.player
   const b = w.b
-  // ---- top bar ----
-
+  const sl = slotOf(w)
+  const duel = isDuel(w, sl)
+  const kit = w.belt ? kitPop(w, run) : null
   g.alpha(0.91)
   g.rect(0, 0, W, 31, '#070720')
   g.alpha(1)
   g.rect(0, 31, W, 1, '#393155')
-  const sl = slotOf(w)
-  const duel = !!(w.belt && sl?.big)
-  for (const x of duel ? [211, 268] : [211, 282, 424]) g.rect(x, 3, 1, 25, '#363156')
+  for (const x of duel ? [211, 268] : [211, 424]) g.rect(x, 3, 1, 25, '#363156')
   const ch = CHARACTERS[run.char]
   const maxHp = b.maxHp
   const hp = Math.max(0, p.hp)
@@ -436,10 +405,10 @@ export function drawHud(w, run, o = {}) {
   frame(1, 1, 30)
   sluggerHead(run.char, ch, 3, 3, paletteOf(run.char, run.color))
   if (blink) g.box(2, 2, 28, 28, RED)
-  g.text(ch.en, 34, 0, { f: 'm', c: GOLD })
+  g.text(ch.en, 34, 0, { f: 'm', c: CREAM })
   lifeIcon(run.char, 81, 5)
   g.text('×' + run.lives, 88, 0, { f: 's', c: CREAM })
-  g.text(pad(run.score, 8), 208, 0, { f: 'm', c: CREAM, align: 'right' })
+  if (hudOn(run, 'score')) g.text(pad(run.score, 8), 208, 0, { f: 'm', c: CREAM, align: 'right' })
   const claim = w.belt && p.claimUntil > w.time && hp > 0 ? Math.min(p.claim, maxHp - hp) : 0
   const lag = lagOf(p, hp, maxHp, w.time)
   meter(34, 12, HP_W, 8, hp, lag, maxHp, low ? HURT : JADE, {
@@ -449,98 +418,50 @@ export function drawHud(w, run, o = {}) {
     claim,
     fading: p.claimUntil - w.time < 1.2 && Math.floor(w.time * 8) % 2,
   })
-  g.text(hp + '/' + maxHp, 128, 0, { f: 's', align: 'center', c: low ? '#ff9075' : '#8fffdc' })
   // Gold always marks exactly the two stocks the next SPECIAL will take.
-  const sp = p.sp
-  const n = Math.floor(sp / SP_UNIT)
-  const twin = spellCost(sp) === 2
-  g.text(twin ? 'SP×2' : 'SP', 34, 21, { f: 's', c: twin ? SPELL_GOLD : n ? CYAN : '#86b4dc' })
-  for (let i = 0; i < SP_STOCKS; i++) {
-    const x = 59 + i * 13
-    const fill = clamp(sp / SP_UNIT - i, 0, 1)
-    g.rect(x - 1, 23, 13, 7, INK)
-    enamel(x, 24, 11, 5, STEEL)
-    const lit = i < n
-    const hot = twin && lit && i >= n - 2
-    enamel(
-      x,
-      24,
-      lit ? 11 : Math.floor(11 * fill),
-      5,
-      hot
-        ? ['#ffffdc', '#ffe897', SPELL_GOLD, '#df6a24']
-        : lit
-          ? ['#ffffff', '#b0ffff', CYAN, '#138bcd']
-          : ['#9fc3ff', '#5ea7eb', '#358ad6', '#385194']
-    )
-    if (lit) {
-      const t = Math.floor(w.time * 30 - i * 6) % 48
-      if (p.st === 'charge' && p.focus > 0 && i === n - 1) {
-        enamel(x, 24, Math.round(11 * p.focus), 5, ['#fff1ff', '#ffc8ff', '#db77ff', '#8b3fc8'])
-      } else if (t > 0 && t < 10) g.rect(x + t, 24, 2, 5, CREAM)
+  if (hudOn(run, 'sp')) spStocks(w, p)
+  // the dodge pips only while one is spent; the steel step's shield while it holds
+  if (hudOn(run, 'dodge') && p.dodges < b.dodges)
+    for (let i = 0; i < b.dodges; i++) {
+      const x = 166 + i * 8
+      const ready = i < p.dodges
+      for (let dy = 0; dy < 7; dy++) {
+        const a = x + (3 - Math.abs(dy - 3))
+        g.rect(a, 23 + dy, 3, 1, ready ? '#d6c4ff' : '#473d70')
+      }
+      if (i === p.dodges) g.rect(x, 29, Math.round((7 * p.dodgeCd) / b.dodgeRefill), 1, '#cba9ff')
     }
-  }
-  for (let i = 0; i < b.dodges; i++) {
-    const x = 128 + i * 8
-    const ready = i < p.dodges
-    for (let dy = 0; dy < 7; dy++) {
-      const a = x + (3 - Math.abs(dy - 3))
-      g.rect(a, 23 + dy, 3, 1, ready ? '#d6c4ff' : '#473d70')
-    }
-    if (i === p.dodges) g.rect(x, 29, Math.round((7 * p.dodgeCd) / b.dodgeRefill), 1, '#cba9ff')
-  }
   if (p.shield > 0) {
-    const x = 164
+    const x = 202
     for (let dy = 0; dy < 7; dy++) {
       const a = Math.max(0, dy - 3)
       g.rect(x + a, 23 + dy, 7 - 2 * a, 1, GOLD)
       if (dy > 0 && dy < 5) g.rect(x + 1 + a, 23 + dy, 5 - 2 * a, 1, '#8a573b')
     }
   }
-  if (claim > 0) g.text('+' + claim, 207, 21, { f: 's', c: GOLD, align: 'right' })
   if (duel) drawDuel(w, sl)
-  else {
-    // charms: four slots, each a small talisman (font m: the 7px hanja of font s don't read);
-    // an empty slot shows a dim dot
-    let cx = 214
-    for (const slot of Object.keys(SLOTS)) {
-      const c = run.charms.find((c) => charmById[c.id].slot === slot)
-      if (c)
-        talisman(cx + 1, 2, SCHOOLS[charmById[c.id].school], {
-          w: 11,
-          h: 15,
-          f: 'm',
-          band: 2,
-          fold: 1,
-          frame: false,
-        })
-      else {
-        g.rect(cx, 1, 13, 17, INK)
-        g.rect(cx + 1, 2, 11, 15, '#1a1430')
-        g.rect(cx + 5, 8, 2, 2, '#4a4078')
-      }
-      cx += 13
+  else if (w.belt) {
+    if (hudOn(run, 'ball')) {
+      g.ctx.save()
+      g.ctx.translate(BALL_X, BALL_Y)
+      ballGauge(w)
+      g.ctx.restore()
     }
-    if (run.duos.length) g.text('+' + run.duos.length, cx + 1, 5, { f: 's', c: GOLD })
-    coin(219, 23, 9)
-    g.text(String(run.coins), 229, 18, { f: 's', c: GOLD })
-    if (w.belt) ballGauge(w)
-    // the high score: the boss and the bounty now sit in the enemy slot, so it always shows
-    if (w.belt) drawRoadMeter(w, o.hit || 'Z', o.paused ? null : o.misses)
-    else {
-      g.text('HI', 300, 2, { f: 's', c: GOLD })
-      g.text(pad(Math.max(o.hi || 0, run.score), 8), 300, 10, { f: 'm', c: '#c8c0e0' })
-    }
+    if (hudOn(run, 'strip')) drawStrip(w, run, o.hit || 'Z', o.paused ? null : o.misses)
+  } else {
+    // a room off the street (the BONUS): the high score takes the middle
+    g.text('HI', 300, 2, { f: 's', c: GOLD })
+    g.text(pad(Math.max(o.hi || 0, run.score), 8), 300, 10, { f: 'm', c: '#c8c0e0' })
   }
   const clock = nightClock(w, run)
   SHOWN.set(run, { clock, pos: run.pos, stage: run.stage })
   const edge = duel ? 240 : W - 4
   const align = duel ? 'center' : 'right'
   g.text('STAGE ' + (run.stage + 1), edge, 2, { f: 's', c: CYAN, align })
-  g.text(clock, edge, 12, { f: 'l', c: CREAM, align })
-  if (!duel && sl && w.phase !== 'clear') drawSlot(w, sl)
-  // ---- what you are holding, and the baseball cards: under the enemy slot, which keeps its
-  // place whether or not anyone is in it, so these never jump ----
+  if (hudOn(run, 'clock')) g.text(clock, edge, 12, { f: 'l', c: CREAM, align })
+  if (!duel && sl && w.phase !== 'clear' && hudOn(run, 'enemy')) drawSlot(w, sl)
+  // ---- what you are holding, under the enemy slot, which keeps its place whether or not anyone
+  // is in it, so it never jumps ----
   const held = p.held
   if (held) {
     g.alpha(0.72)
@@ -549,17 +470,7 @@ export function drawHud(w, run, o = {}) {
     itemIcon(held.kind, 11, KIT_Y + 13, { t: w.time })
     g.text('×' + held.uses, 20, KIT_Y + 4, { f: 's', c: CREAM })
   }
-  // ---- the baseball cards this credit holds: five slots, a FULL SET pays ----
-  if (!duel && run.cards.some(Boolean)) {
-    const cy = held ? KIT_Y + 18 : KIT_Y
-    // named, with the count, so a first look knows what the five slots are
-    const label = 'CARDS ' + run.cards.filter(Boolean).length + '/5'
-    g.alpha(0.72)
-    g.rect(2, cy, 43 + g.measure(label, 's'), 12, INK)
-    g.alpha(1)
-    cardRow(4, cy + 2, run.cards)
-    g.text(label, 41, cy + 1, { f: 's', c: '#c8c0e0' })
-  }
+  if (kit && hudOn(run, 'kit')) drawKit(w, run, kit, held ? KIT_Y + 18 : KIT_Y)
   // ---- combo ----
   if (w.phase === 'clear') return drawResult(w, o)
   const relay = w.belt && onBase(w, p)
@@ -568,10 +479,10 @@ export function drawHud(w, run, o = {}) {
     const at = w.combo >= 3 ? 67 : 47
     const r = Math.max(50, g.measure(key, 'm') + 10)
     g.rect(W - 11 - r, at - 2, r, 16, INK)
-    g.text(key, W - 16, at, { f: 'm', c: p.running ? GOLD : CYAN, align: 'right' })
-    g.rect(W - 10 - r, at + 12, Math.round(((r - 2) * (p.relay.until - w.time)) / 3.2), 1, CYAN)
+    g.text(key, W - 16, at, { f: 'm', c: GOLD, align: 'right' })
+    g.rect(W - 10 - r, at + 12, Math.round(((r - 2) * (p.relay.until - w.time)) / 3.2), 1, GOLD)
   }
-  if (w.combo >= 3) {
+  if (w.combo >= 3 && hudOn(run, 'hits')) {
     const k = w.comboT / (2.4 + w.b.comboTime)
     const big = w.combo >= 50 ? GOLD : w.combo >= 20 ? '#ff8a3d' : CREAM
     // each hit kicks the number up a pixel or two and flashes it white
@@ -587,28 +498,13 @@ export function drawHud(w, run, o = {}) {
     g.text('HITS', W - 36, y + 5, { f: 'm', c: RED, ol: INK })
     g.rect(W - 86, y + 18, 70, 2, INK)
     g.rect(W - 86, y + 18, Math.round(70 * k), 2, big)
+    // the move's name, for a moment: the only words under the count
     const call = w.belt && p.call && w.time - p.call.t < 0.58 ? p.call : null
     if (!relay && call)
       g.text(call.title, W - 16, y + 22, { f: 'm', c: call.gold ? GOLD : CYAN, align: 'right', ol: INK })
-    else if (!relay) {
-      const mult = 1 + Math.min(w.combo, 100) / 50
-      g.text('×' + mult.toFixed(1), W - 16, y + 22, { f: 's', c: '#c8c0e0', align: 'right', ol: INK })
-      // what the chain is worth if it runs out before you are hit
-      const bank = comboBank(w.combo)
-      if (bank) g.text('+' + commas(bank * b.scoreMul), W - 86, y + 22, { f: 's', c: GOLD, ol: INK })
-    }
-  } else if (!relay && w.banked && w.time - w.banked.t < 1.2) {
-    // the chain just ended: paid, or struck off
-    const bk = w.banked
-    const blink = bk.lost && Math.floor((w.time - bk.t) * 8) % 2
-    if (!blink)
-      g.text((bk.lost ? 'LOST  ' : 'BANK  +') + commas(bk.n), W - 16, 48, {
-        f: 'm',
-        c: bk.lost ? '#8a80b0' : GOLD,
-        align: 'right',
-        ol: INK,
-      })
-  }
+  } else if (!relay && w.banked && !w.banked.lost && w.time - w.banked.t < 1.2)
+    // the chain just paid out (a chain cut short by a hit says nothing: the count just goes)
+    g.text('BANK  +' + commas(w.banked.n), W - 16, 48, { f: 'm', c: GOLD, align: 'right', ol: INK })
   // ---- a payout's sum, under the HITS block ----
   const gain = payout(w, run)
   if (gain && w.phase !== 'clear' && !(w.time - w.localPayout < GAIN_LIFE))
@@ -634,6 +530,108 @@ export function drawHud(w, run, o = {}) {
   // ---- room modifier: its name, and what it is counting ----
   if (showMod(w)) drawMod(w)
   drawResult(w, o)
+}
+// SP: five stocks. Each fills cyan; the two the next SPECIAL will take turn gold.
+function spStocks(w, p) {
+  const sp = p.sp
+  const n = Math.floor(sp / SP_UNIT)
+  const twin = spellCost(sp) === 2
+  g.text('SP', 34, 21, { f: 's', c: twin ? SPELL_GOLD : n ? CYAN : '#86b4dc' })
+  for (let i = 0; i < SP_STOCKS; i++) {
+    const x = 59 + i * 13
+    const fill = clamp(sp / SP_UNIT - i, 0, 1)
+    g.rect(x - 1, 23, 13, 7, INK)
+    enamel(x, 24, 11, 5, STEEL)
+    const lit = i < n
+    const hot = twin && lit && i >= n - 2
+    enamel(
+      x,
+      24,
+      lit ? 11 : Math.floor(11 * fill),
+      5,
+      hot
+        ? ['#ffffdc', '#ffe897', SPELL_GOLD, '#df6a24']
+        : lit
+          ? ['#ffffff', '#b0ffff', CYAN, '#138bcd']
+          : ['#9fc3ff', '#5ea7eb', '#358ad6', '#385194']
+    )
+    if (lit) {
+      const t = Math.floor(w.time * 30 - i * 6) % 48
+      if (p.st === 'charge' && p.focus > 0 && i === n - 1) {
+        enamel(x, 24, Math.round(11 * p.focus), 5, ['#fff1ff', '#ffc8ff', '#db77ff', '#8b3fc8'])
+      } else if (t > 0 && t < 10) g.rect(x + t, 24, 2, 5, CREAM)
+    }
+  }
+}
+// ---------- the kit slot ----------
+// A charm, a ball level, a card or coins came in: its icon (and a short name) for a moment.
+const KIT_H = 19
+function kitBox(w, run, kit, y) {
+  let width = 0
+  if (kit.kind === 'charm') {
+    const c = kit.id && charmById[kit.id]
+    width = 4 * 13 + 4 + (c ? g.measure(c.en + lvOf(run, kit.id), 's') + 6 : 0)
+  } else if (kit.kind === 'ball') width = 22 + g.measure(ballLabel(run), 's')
+  else if (kit.kind === 'card') width = 43 + g.measure(cardLabel(run), 's')
+  else width = 16 + g.measure(String(run.coins), 's')
+  return { x0: 2, x1: 2 + width + 4, y0: y, y1: y + KIT_H }
+}
+const lvOf = (run, id) => {
+  const lv = run.charms.find((c) => c.id === id)?.lv || 1
+  return lv > 1 ? '  LV' + lv : ''
+}
+const ballLabel = (run) => {
+  const id = lastBall(run)
+  const lv = run.stitches.levels[id] || 1
+  return SCHOOLS[id].en + (lv >= 3 ? '  각성' : '  LV' + lv)
+}
+// the ball's newest level: the road this stage paid, or the first colour
+const lastBall = (run) => run.stitches.roads?.[run.stage]?.id || run.stitches.first
+const cardLabel = (run) => 'CARDS ' + run.cards.filter(Boolean).length + '/5'
+function drawKit(w, run, kit, y) {
+  const box = kitBox(w, run, kit, y)
+  const k = w.time - kit.t
+  const out = Math.min(1, (KIT_LIFE[kit.kind] - k) * 4)
+  // slides in from the left edge, as the old cabinets popped an item
+  const dx = Math.round(-Math.max(0, 1 - k * 10) * 24)
+  g.alpha(0.72 * out)
+  g.rect(box.x0 + dx, y, box.x1 - box.x0, KIT_H, INK)
+  g.alpha(out)
+  const flash = Math.floor(k * 10) % 2 === 0 && k < 0.6
+  if (kit.kind === 'charm') {
+    let cx = 4 + dx
+    for (const slot of Object.keys(SLOTS)) {
+      const c = run.charms.find((c) => charmById[c.id].slot === slot)
+      if (c)
+        talisman(cx + 1, y + 2, SCHOOLS[charmById[c.id].school], {
+          w: 11,
+          h: 15,
+          f: 'm',
+          band: 2,
+          fold: 1,
+          frame: false,
+        })
+      else {
+        g.rect(cx, y + 1, 13, 17, INK)
+        g.rect(cx + 5, y + 8, 2, 2, '#4a4078')
+      }
+      if (c && c.id === kit.id && flash) g.box(cx, y + 1, 13, 17, '#ffffff')
+      cx += 13
+    }
+    const c = kit.id && charmById[kit.id]
+    if (c) g.text(c.en + lvOf(run, kit.id), cx + 4, y + 6, { f: 's', c: SCHOOLS[c.school].color })
+  } else if (kit.kind === 'ball') {
+    const id = lastBall(run)
+    spiritBall(12 + dx, y + 9, id, flash)
+    g.text(ballLabel(run), 22 + dx, y + 6, { f: 's', c: SCHOOLS[id].color })
+  } else if (kit.kind === 'card') {
+    cardRow(4 + dx, y + 5, run.cards)
+    g.text(cardLabel(run), 41 + dx, y + 5, { f: 's', c: '#c8c0e0' })
+  } else {
+    coin(10 + dx, y + 10, 9)
+    g.text(String(run.coins), 18 + dx, y + 5, { f: 's', c: GOLD })
+  }
+  g.alpha(1)
 }
 // The same sightline for lieutenants and the six district bosses.
 // Only the cue changes with the current wind-up.
@@ -731,29 +729,6 @@ function drawDuel(w, sl) {
   else g.image(foe.def.face + '_map', 452, 4)
   if (w.time - foe.hpLagT < 0.07) g.box(450, 2, 28, 28, CREAM)
 }
-// Answer a visible attack in the space already used for street names.
-// Keep the urgent objective and the result of a successful play first.
-function opponentCue(w, hit) {
-  if (w.phase !== 'fight') return
-  for (const e of w.enemies) {
-    if (e.dead || e.st !== 'tell' || !w.onScreen(e.x, 0)) continue
-    switch (e.kind) {
-      case 'parry':
-        return '반짝일 때 반격  ' + hit
-      case 'pike':
-        if (!w.run.tally.spearReturns) return '창끝이 빛날 때  ' + hit
-        break
-      case 'kite':
-        return '옆줄 얼레 치기  ' + hit
-      case 'cleave':
-        return '칼질 유도  ·  옆줄로'
-      case 'top':
-        return '팽이 받아치기  ' + hit
-      case 'pestle':
-        return '토끼 띄우면 떡꼬치'
-    }
-  }
-}
 // Draw the two foot lines outside the silhouettes. Keep the arrow on
 // the open side even when the batter and the last ghost share a corner.
 function showStep(w, { foe, side }) {
@@ -777,58 +752,38 @@ function showStep(w, { foe, side }) {
   }
 }
 
-function drawRoadMeter(w, hit, misses) {
-  const b = w.belt,
-    p = w.player
-  const loot = b.receipt && w.time - b.receipt.t < (b.receipt.life ?? 2.8) ? b.receipt : null
-  const coins = w.time - b.coinAt < 1.4
-  const foe = w.boss
-  const warning = b.warning > 0 && !foe?.mv && foe?.st !== 'stagger'
-  const cue = ballCue(w, hit)
-  const footwork = !warning && !cue && !loot && !coins && footworkCue(w, misses, hit)
+// The top bar's middle: the street's name on top, one line under it (view/hudplan.js stripLine).
+// Red is danger, gold a choice to make now, cyan what the street wants.
+const STRIP_X = 318,
+  STRIP_W = 206
+const LINE_C = { danger: RED, prompt: GOLD, ball: CYAN, hint: CYAN, objective: CYAN }
+function drawStrip(w, run, hit, misses) {
+  const b = w.belt
+  const danger = dangerCue(w, hit)
+  // a clean return already says JUST HIT where it happened; the strip keeps the ball's how-to
+  const ball = !danger && !ballResult(w) && ballCue(w, hit)
+  const footwork = !danger && !ball && footworkCue(w, misses, hit)
   if (footwork?.step) showStep(w, footwork.step)
-  const mission = cue || footwork?.text || objective(w) || opponentCue(w, hit)
-  const word = warning
-    ? 'WARNING  ' + w.room.name
-    : cue
-      ? cue
-      : loot
-        ? loot.text
-        : coins
-          ? '엽전  ·  체력 회복'
-          : mission || w.room.name
-  const color = warning
-    ? Math.floor(w.time * 8) % 2
-      ? RED
-      : CREAM
-    : cue
-      ? CYAN
-      : loot
-        ? loot.color
-        : coins
-          ? GOLD
-          : mission
-            ? CYAN
-            : CREAM
-  const font = g.measure(word, 'm') < 137 ? 'm' : 's'
-  g.text(word, 354, 3, { f: font, c: color, align: 'center' })
-  const x = 291,
-    y = 21,
-    n = 126
-  g.rect(x - 1, y - 1, n + 2, 6, INK)
-  g.rect(x, y, n, 4, '#332449')
-  const end = w.blocks.at(-1).travel
-  const f = w.arena ? 1 : distance(w) / end
-  g.rect(x, y, Math.round(n * f), 4, CYAN)
-  g.rect(x, y, Math.round(n * f), 1, '#c8ffff')
-  for (const r of w.blocks)
-    if (r.leader) {
-      const dx = x + Math.round((n * r.travel) / end)
-      g.rect(dx, y - 1, 2, 6, b.index > r.index ? CREAM : GOLD)
-    }
-  if (w.belt.bends) markTurns(w, x, y, n, end)
-  g.rect(x + n - 3, y - 1, 4, 6, RED)
-  g.rect(x + Math.round((n - 3) * f), y - 1, 3, 6, CREAM)
+  const r = b.receipt && w.time - b.receipt.t < (b.receipt.life ?? 2.8) ? b.receipt : null
+  const line = heldLine(
+    w,
+    stripLine(w, {
+      danger,
+      ball,
+      footwork: footwork?.text,
+      receipt: r && !isLoot(w, run, r) ? r : null,
+    })
+  )
+  const name = w.room.name || ''
+  g.text(name, STRIP_X, 2, { f: g.measure(name, 'm') < STRIP_W ? 'm' : 's', c: '#c8c0e0', align: 'center' })
+  if (!line) return
+  const warn = line.kind === 'warning'
+  const color = warn ? (Math.floor(w.time * 8) % 2 ? RED : CREAM) : line.color || LINE_C[line.kind]
+  g.text(line.text, STRIP_X, 16, {
+    f: g.measure(line.text, 'm') < STRIP_W ? 'm' : 's',
+    c: color,
+    align: 'center',
+  })
 }
 function drawResult(w, o) {
   const run = w.run
@@ -979,6 +934,9 @@ export function hudBoxes(w, run, paused = false) {
     .map((p) => p.box)
   const sl = slotOf(w)
   if (sl && !(w.belt && sl.big)) boxes.push({ x0: 0, x1: slotRight(w, sl), y0: 0, y1: SLOT_Y + SLOT_H + 1 })
+  // the kit pop under the slot
+  const kit = w.belt && hudOn(run, 'kit') ? kitPop(w, run) : null
+  if (kit) boxes.push(kitBox(w, run, kit, w.player.held ? KIT_Y + 18 : KIT_Y))
   return boxes
 }
 

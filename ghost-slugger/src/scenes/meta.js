@@ -23,6 +23,7 @@ import { defaults, register } from '../save.js'
 import { FEATS, earnedIds, bestTitle, unlockName, scoutNext } from '../data/feats.js'
 import { PALETTES, paletteOf, colorCost } from '../data/palettes.js'
 import { CHARACTERS } from '../data/characters.js'
+import { SCHOOLS } from '../data/charms.js'
 import * as flow from './flow.js'
 
 export class Dojo {
@@ -201,7 +202,7 @@ const gateHow = (n) =>
 
 // RECORDS: three pages. HI-SCORE (with the title each entry earned), FEATS (the checklist and what
 // each one opens), STATS. LEFT/RIGHT turns; touch taps the arrows.
-const PAGES = [HI_TITLE, 'FEATS', 'STATS', '도깨비공']
+const PAGES = [HI_TITLE, 'FEATS', 'STATS', 'BALL']
 const KIND = { charm: 'CHARM', duo: 'DUO', relic: 'TREASURE', event: 'EVENT' }
 export class Records {
   constructor(page = 0) {
@@ -295,8 +296,8 @@ export class Records {
   }
   ballBook(b) {
     panel(16, 48, W - 32, 200)
-    g.text('다섯 빛깔  ·  최고 단계', 30, 58, { f: 'm', c: C.gold })
-    g.text('금관 사냥  ·  지점별 첫 성공', 256, 58, { f: 'm', c: C.gold })
+    g.text('POWERS', 30, 58, { f: 'm', c: C.gold })
+    g.text('CROWNS', 256, 58, { f: 'm', c: C.gold })
     g.rect(236, 55, 1, 138, C.line)
     SEAM_IDS.forEach((id, i) => {
       const d = SEAMS[id],
@@ -317,12 +318,12 @@ export class Records {
       g.text(stage.name, 310, y, { f: 'm', c: filled ? C.cream : C.dim })
     })
     g.rect(28, 192, 424, 1, C.line)
-    g.text('한 판 최고', 30, 204, { f: 'm', c: C.gold })
+    g.text('BEST RUN', 30, 204, { f: 'm', c: C.gold })
     const best = [
-      ['되치기', 'return'],
-      ['정타', 'gold'],
-      ['벽 반사', 'wall'],
-      ['금관', 'hunt'],
+      ['RETURN', 'return'],
+      ['JUST HIT', 'gold'],
+      ['WALL', 'wall'],
+      ['CROWN', 'hunt'],
     ]
     best.forEach(([name, key], i) => {
       const x = 106 + 85 * i
@@ -331,10 +332,10 @@ export class Records {
     })
     const left = SEAM_IDS.find((id) => !(b[id] >= 3))
     const tip = left
-      ? SEAMS[left].name + '  ·  같은 힘을 세 번 모아 각성시켜 보자.'
+      ? 'NEXT  ' + SEAMS[left].name + ' 각성  ·  같은 힘 세 번'
       : b.hunt === 6
-        ? '다섯 빛깔과 여섯 금관을 모두 손에 넣었다!'
-        : '하룻밤에 금관 여섯 개를 사냥해 보자.'
+        ? 'ALL POWERS  ·  ALL CROWNS'
+        : 'NEXT  한 판에 금관 여섯'
     g.text(tip, 240, 228, { f: 'm', align: 'center', c: C.cyan })
   }
   stats(s) {
@@ -472,9 +473,31 @@ function drawControls(game) {
   hints(game, [['back', 'BACK']])
 }
 
-// Six pages. Combos, boss counters and batting use isolated sparring worlds.
-// Left/right still turns the page and OK on the last page leaves.
-const HELP_PAGES = 6
+// Three pages of basics (OK walks through them and leaves on the third), then the extras that
+// RIGHT reaches: two combo drills, the boss counters and the ball. Each row is an input and one
+// verb, with two to four words at most; rules that run by themselves are not taught here.
+// Combos, boss counters and batting use isolated sparring worlds.
+const HELP = ['basics', 'timing', 'sluggers', 'combo1', 'combo2', 'bosses', 'ball']
+const BASICS = 3
+const HELP_TITLE = {
+  basics: 'CONTROLS',
+  timing: 'TIMING',
+  sluggers: 'SLUGGERS',
+  combo1: 'COMBOS',
+  combo2: 'COMBOS',
+  bosses: 'BOSSES',
+  ball: 'THE BALL',
+}
+// one row: the input, the verb, a short note; red marks a thing to stay out of
+function helpRows(rows, y0, step = 19) {
+  rows.forEach(([k, verb, note, warn], i) => {
+    const y = y0 + i * step
+    panel(40, y, W - 80, step - 1)
+    g.text(k, 52, y + 4, { f: 'm', c: warn ? C.red : C.cyan })
+    g.text(verb, 178, y + 4, { f: 'm', c: warn ? C.red : C.gold })
+    if (note) g.text(note, 300, y + 4, { f: 'm', c: C.cream })
+  })
+}
 export class HowTo {
   constructor(o = {}) {
     this.next = o.next
@@ -483,12 +506,15 @@ export class HowTo {
     this.char = o.char || 'danbi'
     this.rival = o.stage ?? 0
   }
+  get id() {
+    return HELP[this.page]
+  }
   onLesson() {
-    return this.page === 1 || this.page === 2
+    return this.id === 'combo1' || this.id === 'combo2'
   }
   lesson() {
     const d = (this.drill ??= new Drill(this.char))
-    const offset = (this.page - 1) * PER_PAGE
+    const offset = (this.id === 'combo2' ? 1 : 0) * PER_PAGE
     if (d.index < offset || d.index >= offset + PER_PAGE) d.reset(offset)
     return d
   }
@@ -530,13 +556,13 @@ export class HowTo {
     }
     if (this.t < 0.4) return
     const turn = (d) => {
-      this.page = Math.max(0, Math.min(HELP_PAGES - 1, this.page + d))
+      this.page = Math.max(0, Math.min(HELP.length - 1, this.page + d))
       this.t = 0.3
       game.sfx('move')
     }
-    const last = this.page === HELP_PAGES - 1
+    const last = this.page === HELP.length - 1
     const tap = inp.pointer
-    if (this.page === 3) {
+    if (this.id === 'bosses') {
       const point = counterTarget(tap)
       if (inp.pressed.d || point === 0) {
         this.counter = new CounterPractice(this.char, this.rival)
@@ -558,7 +584,7 @@ export class HowTo {
     if (inp.pressed.right && !last) return turn(1)
     if (this.onLesson()) {
       const d = this.lesson(),
-        offset = (this.page - 1) * PER_PAGE
+        offset = (this.id === 'combo2' ? 1 : 0) * PER_PAGE
       const target = drillTarget(inp.pointer)
       if (inp.pressed.d || target === 'practice') {
         d.start(true)
@@ -579,8 +605,10 @@ export class HowTo {
     }
     const prev = inp.pressed.left || (inp.pointer && inp.pointer.x < 56)
     if (prev && this.page > 0) return turn(-1)
+    // OK walks the pages and leaves on the last basics page (GOT IT); RIGHT goes on to the extras
+    const done = this.page === BASICS - 1 || last
     const next = inp.pressed.ok || inp.pressed.a || inp.pointer
-    if (next && !last && !inp.pressed.back) return turn(1)
+    if (next && !done && !inp.pressed.back) return turn(1)
     if (inp.pressed.back || next) {
       game.save.seenHelp = true
       game.persist()
@@ -595,158 +623,119 @@ export class HowTo {
     if (this.wantsPad()) return showPractice(this.drill, game)
     g.rect(0, 0, W, H, '#0a0618')
     g.plate('ballpark', 0, 0, 0.18)
-    title('HOW TO PLAY')
-    g.text(this.page + 1 + '/' + HELP_PAGES, W - 16, 12, { f: 'm', c: C.dim, align: 'right' })
+    title(HELP_TITLE[this.id])
+    const extra = this.page >= BASICS
+    g.text(extra ? 'EXTRA' : this.page + 1 + '/' + BASICS, W - 16, 12, {
+      f: 'm',
+      c: extra ? C.cyan : C.dim,
+      align: 'right',
+    })
     const b = (k) => btn(game, k)
-    const last = this.page === HELP_PAGES - 1
-    if (this.page === 0) this.basics(b)
+    if (this.id === 'basics') this.basics(b)
+    else if (this.id === 'timing') this.timing(b)
+    else if (this.id === 'sluggers') this.sluggers(b)
     else if (this.onLesson()) showDrill(this.lesson(), b, game.touchMode)
-    else if (this.page === 3) this.floor(b, game.touchMode)
-    else if (this.page === 4) this.sluggers(b)
+    else if (this.id === 'bosses') this.bosses(b, game.touchMode)
     else this.ball(b, game.touchMode)
     // BACK leaves from any page
     hints(game, [
-      ['ok', last ? 'GOT IT' : 'NEXT'],
+      ['ok', this.page === BASICS - 1 || this.page === HELP.length - 1 ? 'GOT IT' : 'NEXT'],
       ['back', 'BACK'],
     ])
     if (!this.onLesson() && Math.floor(this.t * 2) % 2) {
       // in the 14px margin, clear of the row and column borders
       const o = { f: 'm', c: C.gold, align: 'center' }
-      if (!last) g.text('▶', W - 7, 128, o)
+      if (this.page < HELP.length - 1) g.text('▶', W - 7, 128, o)
       if (this.page > 0) g.text('◀', 7, 128, o)
     }
+    if (this.page === BASICS - 1)
+      g.text('▶  COMBOS · BOSSES · THE BALL', W - 24, 238, { f: 's', c: C.cyan, align: 'right' })
   }
   basics(b) {
     const hit = b('a')
-    const rows = [
-      [hit + ' 연타', 'COMBO', '세 번째 타격으로 적을 날려 뒷줄까지 친다. 태진은 네 번째.'],
-      ['↑ + ' + hit, 'LAUNCH', '한 대 맞힌 뒤 올려친다. 뜨면 ' + hit + ' 두 번으로 추격과 내려찍기.'],
-      ['↓ + ' + hit, 'SWEEP', '맞힌 뒤 아래로 돌려치면 등 뒤까지 쓸어 넘어뜨린다.'],
-      ['HOLD ' + hit, 'CHARGE', '누르다 흰빛에 떼면 정타. 보랏빛까지 모아 떼면 SP 1칸을 쓴다.'],
-      ['→ →', 'RUN', '달리며 ' + hit + ' 돌진. 적을 날려 뒷줄에 맞히면 →+' + hit + '로 강화 돌진.'],
-      [b('c'), 'DODGE', '첫 타 뒤 ↓+' + b('c') + ' 후 ' + hit + ' 옆으로 꺾기. 맞기 직전 피하면 치명타.'],
-      [hit + ' ▶ 탄', 'RETURN', '탄이 닿기 직전에 쳐서 돌려보낸다. 흰 테두리는 피한다.'],
-      [b('d'), 'SPECIAL', '최대 5칸. 3칸부터 2칸을 써서 강화. 1칸 미만은 8 HP로 탈출.'],
-      [b('b'), 'JUMP', '충격파를 넘는다. 공중 ' + hit + ' 내려찍기. 누워 있는 적 곁에서 ' + hit + ' 추가타.'],
+    helpRows(
       [
-        '→ 적',
-        'GRAB',
-        '붙어서 밀면 잡는다. ' + hit + ' 무릎, 방향+' + hit + ' 던지기, ' + b('b') + ' 메치기.',
+        [hit + ' ' + hit + ' ' + hit, 'COMBO', '셋째 타에 날린다'],
+        ['↑ + ' + hit, 'LAUNCH', '띄우고 ' + hit + ' ' + hit],
+        ['↓ + ' + hit, 'SWEEP', '넘어뜨린다'],
+        ['→ →', 'RUN', '달리며 ' + hit],
+        [b('b'), 'JUMP', '공중에서 ' + hit],
+        [b('c'), 'DODGE', '맞기 직전이 JUST'],
+        [b('d'), 'SPECIAL', 'SP 1칸'],
+        ['→ INTO FOE', 'GRAB', hit + ' · 방향+' + hit],
+        ['↑↓ + ' + hit, 'THROW', '든 물건'],
+        [b('pause'), 'PAUSE', '길 · 장비'],
       ],
-    ]
-    rows.forEach(([k, name, d], i) => {
-      const y = 30 + i * 20
-      panel(14, y, W - 28, 19)
-      g.text(k, 22, y + 5, { f: 'm', c: C.cyan })
-      g.text(name, 96, y + 5, { f: 'm', c: C.gold })
-      g.text(d, 184, y + 6, { f: 's', c: C.cream })
-    })
-    g.text('빨간 테두리는 공격 예고. 보스의 큰 기술을 피하고 빈틈을 노린다.', W / 2, 236, {
-      f: 's',
-      c: C.red,
-      align: 'center',
-    })
-  }
-  floor(b, touch) {
-    const rows = [
-      [b('a'), 'PICK UP', '음식은 다가가면 먹는다. 무기는 적이나 날아오는 탄이 멀 때 줍는다.'],
-      ['↑↓ + ' + b('a'), 'THROW', '들고 있는 물건을 먼저 쓴다. 공과 연탄은 쳐 날리고 맨홀은 굴린다.'],
-      ['BREAK', 'DOWN', '보스의 노란 게이지를 채우거나 큰 기술을 받아친다. 쓰러지면 잡기나 강타.'],
-      ['HP', 'COUNTER', '노란 체력은 6초 안에 반격, 던지기, 정확한 회피로 되찾는다.'],
-      ['SEAL', 'CHARM', '부적 둘 중 가까운 쪽을 자동 장착. 엽전 120개로 회복. GATE 2부터 150개.'],
-      ['↑↓', 'LINE UP', '모아 치거나 던질 때 ↑↓로 조준. 말뚝과 열린 문을 맞히면 길이 열린다.'],
-      ['LAST PITCH', 'SWING', b('a') + '를 누르고 있다가 공이 배트에 닿을 때 뗀다.'],
-      [
-        b('pause'),
-        'PAUSE',
-        touch
-          ? 'II를 누르면 길의 꺾임과 현재 위치, 장비를 볼 수 있다.'
-          : '현재 위치와 장비를 본다. ENTER, P, 패드 START로도 멈춘다.',
-      ],
-    ]
-    rows.forEach(([k, name, d], i) => {
-      const y = 32 + i * 20
-      panel(14, y, W - 28, 19)
-      g.text(k, 22, y + 4, { f: 'm', c: C.cyan })
-      g.text(name, 94, y + 4, { f: 'm', c: C.gold })
-      g.text(d, 158, y + 5, { f: 's', c: C.cream })
-    })
-    g.text(
-      '연속 5타부터 추가 점수. 맞으면 잃는다.   우두역사에게 잡히면 ' + b('b') + '로 탈출.',
-      W / 2,
-      195,
-      { f: 's', c: C.cyan, align: 'center' }
+      32
     )
+  }
+  timing(b) {
+    const hit = b('a')
+    helpRows(
+      [
+        ['HOLD ' + hit, 'CHARGE'],
+        ['WHITE FLASH', 'LET GO', 'SWEET SPOT'],
+        [b('c') + ' AS IT HITS', 'JUST DODGE', '빈틈이 열린다'],
+        [hit + ' AS IT LANDS', 'JUST HIT', '탄을 되친다'],
+        ['RED RIM', 'DODGE', '못 친다', true],
+        ['RED FLOOR', 'MOVE', '공격 예고', true],
+        ['AMBER HP', 'HIT BACK', '6초 안에'],
+      ],
+      34,
+      22
+    )
+    g.text('흰빛은 지금 · 빨강은 피하기', W / 2, 198, { f: 'm', c: C.dim, align: 'center' })
+  }
+  bosses(b, touch) {
+    helpRows(
+      [
+        ['BREAK FULL', 'DOWN', '잡기 · CHARGE'],
+        ['BIG MOVE', 'JUST DODGE', '빈틈이 열린다'],
+        ['WARNING', 'READ IT', '보스마다 한 수'],
+      ],
+      40,
+      24
+    )
+    g.text('보스별 반격을 직접 연습한다.', W / 2, 186, { f: 'm', c: C.dim, align: 'center' })
     const boss = ENEMIES[STAGES[this.rival].boss]
     counterList({ face: boss.face, name: boss.name, index: this.rival }, b, touch)
   }
   ball(b, touch) {
     const hit = b('a')
-    panel(15, 31, 450, 65)
-    spiritBall(42, 62, 'fire', true, 2)
-    g.text('도깨비공', 72, 39, { f: 'l', c: C.gold })
-    g.text('끝타와 연계로 여섯 칸을 채워 발사', 143, 41, { f: 'm', c: C.cream })
+    panel(15, 31, 450, 46)
+    spiritBall(42, 54, 'fire', true, 2)
+    g.text('도깨비공', 72, 37, { f: 'l', c: C.gold })
     g.rect(367, 35, 91, 22, '#49331e')
     g.box(367, 35, 91, 22, C.gold)
-    g.text((touch ? '' : b('d') + '  ') + '직접 연습', 412, 40, { f: 'm', c: C.gold, align: 'center' })
-    g.text('마름모로 이동. 공이 금빛일 때 ' + hit + '  ·  ↑↓로 옆줄을 노린다.', 72, 60, { f: 'm', c: C.cyan })
-    g.text('흰 고리에 맞추면 정타. 같은 계열 부적이 있으면 벽에서 한 번 튕긴다.', 72, 79, {
-      f: 's',
-      c: C.cream,
-    })
-    g.text('첫 공', 28, 104, { f: 's', c: C.dim })
-    g.text('3칸 채우기', 92, 104, { f: 's', c: C.dim })
-    g.text('효과  ·  같은 힘을 세 번 모으면 각성', 185, 104, { f: 's', c: C.dim })
+    g.text((touch ? '' : b('d') + '  ') + 'PRACTICE', 412, 40, { f: 'm', c: C.gold, align: 'center' })
+    g.text('◆ 위에서 금빛에 ' + hit + '  ·  흰 고리면 JUST HIT', 72, 57, { f: 'm', c: C.cyan })
+    g.text('FILL', 92, 86, { f: 's', c: C.dim })
+    g.text('POWER', 185, 86, { f: 's', c: C.dim })
     SEAM_IDS.forEach((id, i) => {
       const d = SEAMS[id],
-        y = 118 + 17 * i
-      if (!(i % 2)) g.rect(16, y - 2, 448, 16, '#1b1234')
+        y = 100 + 19 * i
+      if (!(i % 2)) g.rect(16, y - 3, 448, 18, '#1b1234')
       spiritBall(27, y + 5, id)
-      g.text(d.name, 42, y, { f: 'm', c: d.color })
+      g.text(SCHOOLS[id].en, 42, y, { f: 'm', c: SCHOOLS[id].color })
       g.text(d.move, 92, y, { f: 'm', c: C.cream })
       g.text(d.play, 185, y, { f: 'm', c: C.cream })
     })
-    panel(15, 207, 450, 36)
-    g.text('↑ 금관 사냥', 28, 211, { f: 'm', c: C.gold })
-    g.text('6초 안에 격파·공·엽전 적중 시 한 단계 더. 야광귀도 온다.', 111, 211, { f: 'm', c: C.cream })
-    g.text('↓ 쉼터', 28, 227, { f: 'm', c: C.green })
-    g.text('한 단계를 얻고 체력을 회복. 체력이 꽉 찼으면 기력을 채운다.', 111, 227, { f: 'm', c: C.cream })
+    panel(15, 200, 450, 36)
+    g.text('↑ 금관', 28, 204, { f: 'm', c: C.gold })
+    g.text('6초 안에 금관을 치면 한 단계 더', 111, 204, { f: 'm', c: C.cream })
+    g.text('↓ 쉼터', 28, 220, { f: 'm', c: C.green })
+    g.text('한 단계 · HP 회복', 111, 220, { f: 'm', c: C.cream })
   }
   sluggers(b) {
     const hit = b('a'),
-      sp = b('d'),
-      roll = b('c')
+      sp = b('d')
     const players = [
-      [
-        'danbi',
-        '모으는 동안 버틴다. 잡고 앞+' + hit + '로 돌려 던진다.',
-        '혜성구로 탄을 되친다.',
-        '백호 두 마리가 양쪽에서 달려든다.',
-        '회전 던지기',
-      ],
-      [
-        'taejin',
-        '공중 ' + hit + ' 두 번으로 띄우고 찍는다. ' + roll + ' 연속 회피.',
-        '분신 둘이 적을 모아 친다.',
-        '세 번 돌진한 뒤 십자로 벤다.',
-        '뜬공 홈런',
-      ],
-      [
-        'sori',
-        '한 대 맞히고 금빛이 돌 때 ' + hit + '. 옆줄까지 울린다.',
-        '댕기로 적을 끌어당긴다.',
-        '대강강술래로 모은 적을 날린다.',
-        '연날리기',
-      ],
-      [
-        'gangsoe',
-        '첫 타 뒤 앞+' + hit + '로 잡고 ↓+' + hit + '로 뒤에 메친다.',
-        '어깨로 밀어붙인다.',
-        '발구름의 여진이 두 번 더 퍼진다.',
-        '천하장사',
-      ],
+      ['danbi', '모으는 동안 버틴다'],
+      ['taejin', '공중에서 ' + hit + ' ' + hit + ' · 연속 DODGE'],
+      ['sori', '금빛에 ' + hit + ' · 옆줄까지 울린다'],
+      ['gangsoe', '앞+' + hit + ' 잡고 ↓+' + hit + ' 메치기'],
     ]
-    players.forEach(([id, signature, charge, spell, grab], i) => {
+    players.forEach(([id, signature], i) => {
       const ch = CHARACTERS[id],
         y = 31 + i * 50
       panel(15, y, 450, 47, { line: '#403657' })
@@ -754,17 +743,9 @@ export class HowTo {
       g.image(ch.face + '_hud', 24, y + 10)
       g.text(ch.name, 58, y + 8, { f: 'm', c: ch.tint })
       g.text(ch.role, 58, y + 26, { f: 's', c: C.cream })
-      g.text(signature, 97, y + 4, { f: 'm', c: C.cream })
-      g.text('보랏빛', 97, y + 21, { f: 's', c: '#dfb2ff' })
-      g.text(charge, 134, y + 21, { f: 's', c: C.cream })
-      g.text('잡고 ' + sp + '  ' + grab, 453, y + 21, { f: 's', align: 'right', c: ch.tint })
-      g.text('SP ×2', 97, y + 34, { f: 's', c: C.gold })
-      g.text(spell, 134, y + 34, { f: 's', c: C.cream })
-    })
-    g.text('목숨을 모두 쓰면 CONTINUE에서 다른 타자를 고를 수 있다.', W / 2, 235, {
-      f: 's',
-      c: C.gold,
-      align: 'center',
+      g.text(signature, 112, y + 8, { f: 'm', c: C.cream })
+      g.text(sp + '  ' + ch.spellName, 112, y + 27, { f: 's', c: C.cyan })
+      g.text('SP×2  ' + ch.greatName, 230, y + 27, { f: 's', c: C.gold })
     })
   }
 }

@@ -559,11 +559,19 @@ try {
   await press()
   await tick(35)
   assert.deepEqual(await status(), [true, 0, frame, hp])
-  // past the three basics pages to the first combo drill
-  for (let i = 0; i < 3; i++) {
+  // past the three basics pages to the first combo drill: RIGHT twice, then a tap on the ▶ margin
+  // (touch has no RIGHT on these pages, and any other tap on the third is GOT IT)
+  for (let i = 0; i < 2; i++) {
     await press('ArrowRight')
     await tick(10)
   }
+  assert.deepEqual(await status(), [true, 2, frame, hp])
+  const helpBox = await page.locator('#c').boundingBox()
+  await page.touchscreen.tap(
+    helpBox.x + (helpBox.width * 470) / 480,
+    helpBox.y + (helpBox.height * 128) / 270
+  )
+  await tick(10)
   assert.deepEqual(await status(), [true, 3, frame, hp])
   await press('ArrowDown')
   await tick(147)

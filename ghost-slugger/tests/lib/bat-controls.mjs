@@ -12,9 +12,8 @@ export async function playBatControls(page) {
         const game = window.__game
         game.touchMode = touch
         const r = new Run({ seed: 91, char, arcade: true, settings: game.settings })
-        const s = new scenes.Fight(r, r.map.nodes[0])
         // the street's READY hold is its own test (tests/hud.test.mjs); start on the old clock
-        s.ready = -1
+        const s = new scenes.Fight(r, r.map.nodes[0], { ready: false })
         window.show(s)
         game.updatePad()
         const w = s.w,

@@ -238,7 +238,11 @@ export class StageIntro {
       const lv = this.run.stitches.levels[id] || 1
       g.rect(0, 234, W, 36, 'rgba(7,4,21,.92)')
       spiritBall(31, 250, id)
-      g.text(def.name + (lv >= 3 ? '  각성' : '  LV' + lv), 47, 245, { f: 'm', c: def.color })
+      g.text('도깨비공', 47, 245, { f: 'm', c: C.cream })
+      g.text(def.name + (lv >= 3 ? '  각성' : '  LV' + lv), 47 + g.measure('도깨비공', 'm') + 10, 245, {
+        f: 'm',
+        c: def.color,
+      })
     }
     if (f > 60) this.drawNight(f)
   }
@@ -381,7 +385,7 @@ export class MapScene {
     const def = ENEMIES[st.boss]
     g.text(def.en + ' — ' + def.title, dx, H - 43, { f: 'm', c: C.cream })
     const wk = SCHOOLS[st.weak]
-    if (wk) g.text('WEAK ' + wk.kr, W - 20, H - 43, { f: 'm', c: wk.color, align: 'right' })
+    if (wk) g.text('WEAK ' + wk.en, W - 20, H - 43, { f: 'm', c: wk.color, align: 'right' })
     const rl = node.rule && RULES[node.rule]
     if (rl) {
       g.text(rl.en, dx, H - 31, { f: 's', c: C.red })
@@ -553,10 +557,8 @@ export class MapScene {
       if (n.kind === 'boss') {
         const wk = SCHOOLS[STAGES[run.stage].weak]
         if (wk) {
-          // the emblem in the body face: at 7 px a hanja is a smudge
-          const ww = g.measure('WEAK ', 's') + g.measure(wk.kr, 'm')
-          g.text('WEAK', x - ww / 2, y + r + 13, { f: 's', c: wk.color, sh: C.ink })
-          g.text(wk.kr, x + ww / 2, y + r + 10, { f: 'm', c: wk.color, align: 'right', sh: C.ink })
+          // the school's English name, as on the boss splash and the HUD
+          g.text('WEAK ' + wk.en, x, y + r + 11, { f: 's', c: wk.color, align: 'center', sh: C.ink })
         }
         if (n.rule) g.text(RULES[n.rule].en, x, y + r + 21, { f: 's', c: C.red, align: 'center', sh: C.ink })
       }

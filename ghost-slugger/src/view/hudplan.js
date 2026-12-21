@@ -3,6 +3,9 @@
 // and the tests read it in node. View only: nothing here writes to the run or the world.
 import { PLAYS } from '../sim/showdowns.js'
 import { ACTS } from '../data/passages.js'
+import { CHARMS, DUOS } from '../data/charms.js'
+import { RELICS } from '../data/relics.js'
+import { SEAMS, SEAM_IDS } from '../data/seams.js'
 
 // run.hud = { ball: false } hides one widget until it has been taught; a run without the field
 // (every old save) shows them all
@@ -75,23 +78,55 @@ const DANGER = {
   top: (hit) => '팽이 받아치기  ' + hit,
   pestle: () => '토끼 띄우면 떡꼬치',
 }
-// Each kind of wind-up is named for its first DANGER_TEACH showings in a run; after that the tell
-// itself is the warning, as on the cabinets. View only: the count sits beside the run.
-export const DANGER_TEACH = 3
-const TAUGHT = new WeakMap() // run -> { n: showings by kind, at: enemy -> last time seen winding up }
+// foes on screen winding up a move that has an answer
+const tells = (w) =>
+  w.phase === 'fight'
+    ? w.enemies.filter((e) => !e.dead && e.st === 'tell' && DANGER[e.kind] && w.onScreen(e.x, 0))
+    : []
+// One of them is up: the ball's call and the footwork hint stay off the strip until it is over.
+export const tellUp = (w) => tells(w).length > 0
+// Each kind is named on every wind-up until the batter has answered DANGER_LEARN of them: come
+// through unhurt while in its reach, or hit the foe before it lands. From then on the red tell
+// itself is the warning, as on the cabinets. A hit taken never counts, and neither does a wind-up
+// across the screen, so a player who keeps eating it keeps being told. The pike also goes quiet
+// once the run has turned a spear back (the sim's own tally). View only: the count sits beside
+// the run, is read once a frame, and starts over on a reload.
+export const DANGER_LEARN = 2
+const LEARNT = new WeakMap() // run -> { n: answers by kind, live: enemy -> { w, hp, hurt, near, foe } }
+const REACH_X = 120,
+  REACH_Y = 24
+function learn(w) {
+  let s = LEARNT.get(w.run)
+  if (!s) LEARNT.set(w.run, (s = { n: {}, live: new Map(), at: -1 }))
+  // once a frame, however many callers ask
+  if (s.at === w.time && s.w === w) return s
+  s.at = w.time
+  s.w = w
+  const p = w.player
+  const hp = p.hp
+  for (const [e, v] of s.live) {
+    if (v.w !== w) {
+      s.live.delete(e)
+      continue
+    }
+    if (hp < v.hp) v.hurt = true
+    v.hp = hp
+    // in its reach, or the foe was hit before it could land
+    if ((Math.abs(e.x - p.x) < REACH_X && Math.abs(e.y - p.y) < REACH_Y) || e.hp < v.foe) v.near = true
+    if (!e.dead && (e.st === 'tell' || e.st === 'act')) continue
+    if (!v.hurt && v.near) s.n[e.kind] = (s.n[e.kind] || 0) + 1
+    s.live.delete(e)
+  }
+  for (const e of tells(w)) if (!s.live.has(e)) s.live.set(e, { w, hp, hurt: false, near: false, foe: e.hp })
+  return s
+}
+// the first wind-up on screen that still has words
 export function dangerCue(w, hit) {
-  if (w.phase !== 'fight') return
-  let seen = TAUGHT.get(w.run)
-  if (!seen) TAUGHT.set(w.run, (seen = { n: {}, at: new WeakMap() }))
-  for (const e of w.enemies) {
-    if (e.dead || e.st !== 'tell' || !w.onScreen(e.x, 0)) continue
-    const line = DANGER[e.kind]?.(hit, w)
-    if (!line) continue
-    // a wind-up counts once however many frames it lasts
-    const last = seen.at.get(e)
-    if (last == null || w.time - last > 0.25) seen.n[e.kind] = (seen.n[e.kind] || 0) + 1
-    seen.at.set(e, w.time)
-    if (seen.n[e.kind] <= DANGER_TEACH) return line
+  const s = learn(w)
+  for (const e of tells(w)) {
+    if ((s.n[e.kind] || 0) >= DANGER_LEARN) continue
+    const line = DANGER[e.kind](hit, w)
+    if (line) return line
   }
 }
 // the ball just came off the bat clean: the JUST HIT pop over the batter is the news
@@ -103,15 +138,35 @@ export function trialLine(w) {
   const def = ACTS[v.kind]
   return def && def.hint + '  ' + v.tally + '/' + def.goal
 }
+const warningUp = (w) => {
+  const foe = w.boss
+  return w.belt.warning > 0 && !foe?.mv && foe?.st !== 'stagger'
+}
+// What the street itself puts on the strip this frame, without the ball's call or the footwork
+// hint (view/ball.js and view/footwork.js add those): danger, the tell flag and a receipt that is
+// not loot. It writes nothing to the run or the world, so a tip in the sim can ask the same
+// question the HUD does (stripBusy).
+function shownReceipt(w) {
+  const b = w.belt
+  const r = b?.receipt && w.time - b.receipt.t < (b.receipt.life ?? 2.8) ? b.receipt : null
+  return r && !isLoot(r) ? r : null
+}
+export function stripCues(w, hit = 'Z') {
+  return { danger: dangerCue(w, hit), tell: tellUp(w), receipt: shownReceipt(w) }
+}
+// The strip's second line is taken by something other than the objective, so a tip should wait.
+// Read from the world alone (no view memory), so the sim gets the same answer after a reload.
+export function stripBusy(w) {
+  return !!w.belt && (warningUp(w) || tellUp(w) || !!shownReceipt(w))
+}
 // kind: warning and danger draw red, ball and hint cyan, objective cyan, prompt gold
 export function stripLine(w, cues = {}) {
   const b = w.belt
   if (!b) return null
-  const foe = w.boss
-  if (b.warning > 0 && !foe?.mv && foe?.st !== 'stagger') return { text: 'WARNING', kind: 'warning' }
+  if (warningUp(w)) return { text: 'WARNING', kind: 'warning' }
   if (cues.danger) return { text: cues.danger, kind: 'danger' }
-  if (cues.ball) return { text: cues.ball, kind: b.fork ? 'prompt' : 'ball' }
-  if (cues.footwork) return { text: cues.footwork, kind: 'hint' }
+  if (cues.ball && !cues.tell) return { text: cues.ball, kind: b.fork ? 'prompt' : 'ball' }
+  if (cues.footwork && !cues.tell) return { text: cues.footwork, kind: 'hint' }
   const r = cues.receipt
   if (r) return { text: r.text, kind: 'hint', color: r.color }
   const goal = cues.objective ?? trialLine(w)
@@ -135,43 +190,89 @@ export function heldLine(w, line) {
 }
 
 // ---------- the kit slot: what changed, for a moment ----------
-// Charms, the ball's level, coins and the cards stay off the HUD. When one changes, its icon pops
-// under the enemy slot for a moment; PAUSE and BUILD hold the full list.
-export const KIT_LIFE = { charm: 2.4, ball: 2.6, card: 2.4, coin: 1.3 }
+// Charms, treasures, the ball's level, coins and the cards stay off the HUD. When one changes, its
+// icon pops under the enemy slot for a moment; PAUSE and BUILD hold the full list.
+export const KIT_LIFE = { charm: 2.4, relic: 2.4, duo: 2.4, ball: 2.6, card: 2.4, coin: 1.3 }
+const KIT_KINDS = ['charm', 'relic', 'duo', 'ball', 'card', 'coin']
 const KITS = new WeakMap() // world -> the last state seen and the newest change
 const charmKey = (run) => run.charms.map((c) => c.id + ':' + (c.lv || 1) + ':' + (c.r || 0)).join(',')
 const ballKey = (run) => (run.stitches ? JSON.stringify(run.stitches.levels) : '')
 const cardKey = (run) => (run.cards || []).map(Boolean).join(',')
+const keys = (run) => ({
+  charm: charmKey(run),
+  relic: (run.relics || []).join(','),
+  duo: (run.duos || []).join(','),
+  ball: ballKey(run),
+  card: cardKey(run),
+  coin: run.coins,
+})
 export function kitPop(w, run) {
-  const now = { charm: charmKey(run), ball: ballKey(run), card: cardKey(run), coin: run.coins }
+  const now = keys(run)
   let s = KITS.get(w)
   if (!s) KITS.set(w, (s = { seen: now, pop: null }))
-  for (const k of ['charm', 'ball', 'card', 'coin']) {
+  for (const k of KIT_KINDS) {
     if (now[k] === s.seen[k]) continue
     // a coin spent (the auto-heal) or a level lost is not news; a gain is
-    const gain = k !== 'coin' || now.coin > s.seen.coin
+    const gain =
+      k === 'coin' ? now.coin > s.seen.coin : k === 'relic' || k === 'duo' ? added(now[k], s.seen[k]) : true
     if (gain && (!s.pop || k !== 'coin' || s.pop.kind === 'coin' || w.time - s.pop.t > KIT_LIFE[s.pop.kind]))
-      s.pop = { kind: k, t: w.time, id: k === 'charm' ? newest(run, s.seen.charm) : null }
+      s.pop = { kind: k, t: w.time, id: newest(k, run, now[k], s.seen[k]) }
   }
   s.seen = now
   if (s.pop && w.time - s.pop.t > KIT_LIFE[s.pop.kind]) s.pop = null
   return s.pop
 }
-// the charm that just came in or went up a level
-function newest(run, was) {
+const added = (now, was) => {
+  const old = new Set(was ? was.split(',') : [])
+  return (now ? now.split(',') : []).find((id) => !old.has(id)) || null
+}
+// the charm that just came in or went up a level, the treasure or the duo that just came in
+function newest(k, run, now, was) {
+  if (k === 'relic' || k === 'duo') return added(now, was)
+  if (k !== 'charm') return null
   const old = new Set(was ? was.split(',') : [])
   return run.charms.find((c) => !old.has(c.id + ':' + (c.lv || 1) + ':' + (c.r || 0)))?.id || null
 }
-// a receipt the street put up in the same instant a charm or a ball level came in is loot
-export function isLoot(w, run, r) {
-  const s = KITS.get(w)
-  return !!(r && s?.pop && s.pop.kind !== 'coin' && Math.abs(r.t - s.pop.t) < 0.05)
+// Loot is told by what the receipt says, not by when: a charm, treasure or duo by name (with its
+// LV), or the ball's colour with its level at the end (the fork's '금관 사냥  IRON LV2'). A gift
+// picked up mid-bypass is put up late (sim/street-loot.js nextReceipt), so timing cannot tell.
+const LOOT = new Set([...CHARMS, ...RELICS, ...DUOS].map((c) => c.name))
+const BALLS = SEAM_IDS.map((id) => SEAMS[id].name)
+export function isLoot(r) {
+  if (!r?.text) return false
+  const text = r.text.replace(/\s+(LV\s*\d+|각성)$/, '')
+  return LOOT.has(text) || BALLS.some((n) => text === n || text.endsWith(' ' + n))
 }
 
-// ---------- the readouts on screen, for the tests and the HUD's own budget ----------
+// ---------- the readouts on screen ----------
 // One entry per thing the eye can read, grouped as the cabinets are counted: the face with its
 // name and lives is one, STAGE with the clock is one, the enemy's face, name and bar are one.
+// view/hud.js drawHud draws a widget only if its name is in this list, so the count is the HUD's.
 // o: line (the strip has a second line), kit (a pop is up), relay, bank, payout (shown now).
+export const WIDGETS = [
+  'player',
+  'hp',
+  'score',
+  'sp',
+  'dodge',
+  'shield',
+  'ball',
+  'boss',
+  'street',
+  'line',
+  'hi',
+  'stage',
+  'enemy',
+  'held',
+  'kit',
+  'hits',
+  'call',
+  'relay',
+  'bank',
+  'payout',
+  'timer',
+  'mod',
+]
 export function readouts(w, run, o = {}) {
   const p = w.player,
     b = w.b
@@ -182,23 +283,33 @@ export function readouts(w, run, o = {}) {
   if (hudOn(run, 'sp')) list.push('sp')
   if (hudOn(run, 'dodge') && p.dodges < b.dodges) list.push('dodge')
   if (p.shield > 0) list.push('shield')
-  if (!duel && w.belt && hudOn(run, 'ball') && run.stitches && w.belt.edition >= 7) list.push('ball')
-  list.push('stage')
   if (duel) list.push('boss')
-  else if (w.belt && hudOn(run, 'strip')) {
-    list.push('street')
-    if (o.line) list.push('line')
-  }
+  else if (w.belt) {
+    if (hudOn(run, 'ball') && run.stitches && w.belt.edition >= 7) list.push('ball')
+    if (hudOn(run, 'strip')) {
+      list.push('street')
+      if (o.line) list.push('line')
+    }
+  } else list.push('hi')
+  list.push('stage')
   if (!duel && sl && w.phase !== 'clear' && hudOn(run, 'enemy')) list.push('enemy')
   if (p.held) list.push('held')
-  if (o.kit && hudOn(run, 'kit')) list.push('kit')
+  if (o.kit && w.belt && hudOn(run, 'kit')) list.push('kit')
+  if (w.phase === 'clear') return list
   const hits = w.combo >= 3 && hudOn(run, 'hits')
-  if (hits) list.push('hits')
   if (o.relay) list.push('relay')
-  else if (hits && w.belt && p.call && w.time - p.call.t < 0.58) list.push('call')
-  if (!hits && o.bank) list.push('bank')
+  if (hits) list.push('hits')
+  if (hits && !o.relay && w.belt && p.call && w.time - p.call.t < 0.58) list.push('call')
+  if (!hits && !o.relay && o.bank) list.push('bank')
   if (o.payout) list.push('payout')
+  if (w.room.timer && w.phase === 'fight') list.push('timer')
+  if (showMod(w)) list.push('mod')
   return list
+}
+// a room modifier's name and count, while it has something to say
+export const parClock = (w) => w.mod === 'timed' || w.mod === 'lastcar'
+export function showMod(w) {
+  return !!w.mod && w.phase !== 'clear' && (!parClock(w) || w.time <= (w.room.par || 0) + 1.6)
 }
 
 // ---------- READY ----------

@@ -8,8 +8,8 @@ export const SEAMS = {
     tag: '폭발',
     color: '#ff8352',
     dark: '#b5253a',
-    play: '불씨 붙은 적을 RETURN으로 터뜨린다.',
-    master: 'RETURN한 공도 폭발한다.',
+    play: '불씨 붙은 적을 받아쳐 터뜨린다.',
+    master: '받아친 공도 폭발한다.',
   },
   thunder: {
     name: 'BOLT',
@@ -18,7 +18,7 @@ export const SEAMS = {
     color: '#ffe959',
     dark: '#cc711f',
     play: '앞줄을 맞히면 옆줄의 적에게도 번개가 튄다.',
-    master: 'RETURN한 공이 탄도 지운다.',
+    master: '받아친 공이 탄도 지운다.',
   },
   soul: {
     name: 'SOUL',
@@ -26,7 +26,7 @@ export const SEAMS = {
     tag: '협공',
     color: '#80ebff',
     dark: '#2465cc',
-    play: 'RETURN하면 분신이 반대편에서 친다.',
+    play: '받아치면 분신이 반대편에서 친다.',
     master: '명중 시 옆줄에도 분신이 생긴다.',
   },
   iron: {
@@ -35,7 +35,7 @@ export const SEAMS = {
     tag: '격파',
     color: '#ffbd60',
     dark: '#976446',
-    play: '방패를 깨고 RETURN으로 적을 날린다.',
+    play: '방패를 깨고 받아쳐 적을 날린다.',
     master: '충격파로 뒤의 적까지 넘긴다.',
   },
   wind: {
@@ -45,7 +45,7 @@ export const SEAMS = {
     color: '#86fbab',
     dark: '#148576',
     play: '공이 지나갈 줄로 적을 끌어모은다.',
-    master: 'RETURN하면 적이 공중에 뜬다.',
+    master: '받아치면 적이 공중에 뜬다.',
   },
 }
 export const SEAM_IDS = Object.keys(SEAMS)

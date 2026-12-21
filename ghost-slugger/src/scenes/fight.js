@@ -44,8 +44,9 @@ export class Fight {
     this.done = false
     if (o.bot) this.bot = o.bot
     this.demo = !!o.demo
-    // A new street opens on READY with the world held: a key, or 1.5 s, lets it go (readyStep)
-    this.ready = node.kind === 'street' && !o.snapshot && !this.demo ? 0 : -1
+    // A new street opens on READY with the world held: a key, or 1.5 s, lets it go (readyStep).
+    // { ready: false } starts the world at once (a test or a tool that drives the fight itself).
+    this.ready = node.kind === 'street' && !o.snapshot && !this.demo && o.ready !== false ? 0 : -1
   }
   checkpoint(game) {
     const w = this.w

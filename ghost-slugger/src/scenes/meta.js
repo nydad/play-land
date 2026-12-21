@@ -605,6 +605,11 @@ export class HowTo {
     }
     const prev = inp.pressed.left || (inp.pointer && inp.pointer.x < 56)
     if (prev && this.page > 0) return turn(-1)
+    // a tap on the ▶ margin, or on the extras line of the last basics page, goes on: touch has no
+    // RIGHT here (the pad is hidden), and any other tap there is GOT IT
+    const onward =
+      tap && !last && (tap.x >= W - 56 || (this.page === BASICS - 1 && tap.y >= 232 && tap.x >= W / 2))
+    if (onward && !inp.pressed.back) return turn(1)
     // OK walks the pages and leaves on the last basics page (GOT IT); RIGHT goes on to the extras
     const done = this.page === BASICS - 1 || last
     const next = inp.pressed.ok || inp.pressed.a || inp.pointer
@@ -655,7 +660,7 @@ export class HowTo {
     const hit = b('a')
     helpRows(
       [
-        [hit + ' ' + hit + ' ' + hit, 'COMBO', '셋째 타에 날린다'],
+        [hit + ' ' + hit + ' ' + hit, 'COMBO', '끝타에 날린다'],
         ['↑ + ' + hit, 'LAUNCH', '띄우고 ' + hit + ' ' + hit],
         ['↓ + ' + hit, 'SWEEP', '넘어뜨린다'],
         ['→ →', 'RUN', '달리며 ' + hit],
@@ -663,10 +668,12 @@ export class HowTo {
         [b('c'), 'DODGE', '맞기 직전이 JUST'],
         [b('d'), 'SPECIAL', 'SP 1칸'],
         ['→ INTO FOE', 'GRAB', hit + ' · 방향+' + hit],
+        [hit + ' ON ITEM', 'PICK UP', '적이 멀 때'],
         ['↑↓ + ' + hit, 'THROW', '든 물건'],
         [b('pause'), 'PAUSE', '길 · 장비'],
       ],
-      32
+      32,
+      18
     )
   }
   timing(b) {
@@ -676,7 +683,7 @@ export class HowTo {
         ['HOLD ' + hit, 'CHARGE'],
         ['WHITE FLASH', 'LET GO', 'SWEET SPOT'],
         [b('c') + ' AS IT HITS', 'JUST DODGE', '빈틈이 열린다'],
-        [hit + ' AS IT LANDS', 'JUST HIT', '탄을 되친다'],
+        [hit + ' AS IT REACHES YOU', 'JUST HIT', '탄을 돌려보낸다'],
         ['RED RIM', 'DODGE', '못 친다', true],
         ['RED FLOOR', 'MOVE', '공격 예고', true],
         ['AMBER HP', 'HIT BACK', '6초 안에'],
@@ -691,7 +698,7 @@ export class HowTo {
       [
         ['BREAK FULL', 'DOWN', '잡기 · CHARGE'],
         ['BIG MOVE', 'JUST DODGE', '빈틈이 열린다'],
-        ['WARNING', 'READ IT', '보스마다 한 수'],
+        ['WARNING', 'WATCH', '큰 기술 예고'],
       ],
       40,
       24

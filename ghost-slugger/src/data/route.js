@@ -221,8 +221,8 @@ export const SHAPES = [
     last: 15,
     duels: 2,
     fodder: '4',
-    leads: 'ce연o',
-    guests: 'hbk',
+    leads: 'se연o',
+    guests: 'hbkc',
   },
   {
     a: [1],
@@ -256,8 +256,8 @@ export const SHAPES = [
     last: 16,
     duels: 2,
     fodder: '6',
-    leads: 'f2iz',
-    guests: 'damp',
+    leads: 'f2gz',
+    guests: 'dampi',
   },
 ]
 

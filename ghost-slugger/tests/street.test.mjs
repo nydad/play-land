@@ -128,7 +128,7 @@ test('all six streets are contiguous, densely staffed and end with one playable 
         seen.add(b.name)
         const cast = b.waves.flatMap((a) => a.list)
         if (b.rest) {
-          // The breather: a stray purse and a meal, nobody to fight.
+          // The breather: a stray purse, nobody to fight.
           assert.deepEqual(
             cast.map((a) => a.type),
             ['goldbag']

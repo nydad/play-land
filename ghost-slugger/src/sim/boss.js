@@ -1,5 +1,5 @@
 // Six bosses. Shared rule: JUST DODGE a rush and the boss is left open (stagger).
-import { opening } from './duel.js'
+import { opening, holdOf } from './duel.js'
 import { callPlay, SIGNATURE } from './showdowns.js'
 import { clamp, approach } from '../core/util.js'
 import { startFall, fallStep, openingTime } from './knockdown.js'
@@ -72,7 +72,9 @@ const summonDue = (e) =>
 
 const P = (w) => w.player
 const dmg = (e, n) => Math.round(n * e.dmgMul * (1 + 0.07 * (e.grow || 0)) * (e.phase >= 2 ? 1.08 : 1))
-const tellMul = (e, w) => e.tellMul * (e.phase >= 3 ? 0.78 : e.phase === 2 ? 0.88 : 1)
+// a boss with its own curve (B.tells, per phase) winds up slower early and sharper late
+const tellMul = (e, w) =>
+  e.tellMul * (BOSSES[e.def.ai]?.tells?.[e.phase - 1] ?? (e.phase >= 3 ? 0.78 : e.phase === 2 ? 0.88 : 1))
 
 function warn(w, e, t) {
   w.addFx({
@@ -160,6 +162,8 @@ function comboSwing(w, e, p, m, move, count = move.tells.length) {
       m.strike = meleeBounds(e, move.reach * (move === SWIPE ? e.scale : 1), move.depth, 0)
       warn(w, e, m.windup)
       if (i === 0 && move.cue) w.sfx(move.cue, { dur: m.windup })
+      // the cleanup hitter taps his club twice before the big one
+      if (i === 0 && move === CLUB) w.sfx('clack')
       m.hit = false
     }
     if (m.t > m.windup) next(m)
@@ -506,7 +510,8 @@ const BOSSES = {
   wolha: {
     pace: 1.15,
     keep: 112,
-    close: { moves: ['fan', 'curtain', 'pillars', 'moon'], t: 2.4, reach: 42, speed: 1.3 },
+    // after a volley she blinks in to arm's length and stays a beat
+    close: { moves: ['fan', 'curtain', 'pillars', 'moon'], t: 2.4, reach: 42, speed: 1.3, blink: true },
     moves: {
       fan: { w: 3 },
       curtain: { w: 1.4 },
@@ -784,8 +789,10 @@ const BOSSES = {
   heukbeom: {
     pace: 0.8,
     approach: 54,
-    // the long fight: it lets you up after a hit instead of piling on
-    gloat: 2,
+    // the long fight: it lets you up after a hit instead of piling on, and winds up slow,
+    // until FINAL RAGE
+    gloat: [2, 2, 1.2],
+    tells: [1.12, 0.88, 0.7],
     moves: {
       claw: { cond: (e, p, dx) => dx < 70, w: 3 },
       rush: { cond: (e, p, dx) => dx > 70, w: 2.4 },
@@ -824,7 +831,7 @@ const BOSSES = {
               y: p.y,
               r: 32,
               warn: 0.45 * tellMul(e, w) + 0.45 + 1 / 60,
-              dmg: dmg(e, 16),
+              dmg: dmg(e, 12),
               life: 2,
               t: 0,
               from: e,
@@ -1023,11 +1030,18 @@ export function updateBoss(w, e, dt) {
   // A scripted sequence owns its count, speed and escape lane until
   // it ends. Crossing a health threshold must never shorten a live tell
   // or reinterpret a pounce as the beginning of another shadow rush.
-  if (target > e.phase && (e.st === 'move' || (e.st === 'mv' && !e.mv?.signature))) {
-    e.phase = target
+  // One phase at a time, a beat apart: a knockdown that crosses two lines
+  // still shows both breaks and both banners.
+  if (
+    target > e.phase &&
+    !(w.time - e.rageAt < 1.5) &&
+    (e.st === 'move' || (e.st === 'mv' && !e.mv?.signature))
+  ) {
+    e.phase++
+    e.rageAt = w.time
     // A piece of it comes off (view/bossbreak.js) and the banner names the one new thing it does.
-    const [sub, material, sound] = BREAKS[e.type]?.[target - 2] || []
-    w.say(target === 3 ? 'FINAL RAGE' : 'RAGE', '#ff4a5a', sub || null, 1.4)
+    const [sub, material, sound] = BREAKS[e.type]?.[e.phase - 2] || []
+    w.say(e.phase === 3 ? 'FINAL RAGE' : 'RAGE', '#ff4a5a', sub || null, 1.4)
     if (material)
       w.addFx({
         type: 'shed',
@@ -1048,7 +1062,15 @@ export function updateBoss(w, e, dt) {
     e.moveCd = Math.min(e.moveCd, 0.4)
   }
   if (e.forceStagger || (e.poise >= e.poiseMax && e.st !== 'stagger' && e.st !== 'enter')) {
+    // a broken moon drops her out of her curtain in front of you, not across the arena
+    if (w.belt && e.forceStagger && e.mv?.id === 'moon') {
+      puff(w, e.x, e.y, '#ff8ad0')
+      e.x = clamp(p.x + (Math.sign(e.x - p.x) || 1) * 64, ...bigBounds(w, e))
+      puff(w, e.x, e.y, '#ff8ad0')
+    }
     if (w.belt) opening(w, e)
+    // countered, it stays down longer (knockdown.js openingTime): the read is where the fight is won
+    if (e.opening?.cue) e.opening.hold = holdOf(e, READ_HOLD)
     e.forceStagger = false
     e.poise = 0
     e.st = 'stagger'
@@ -1081,8 +1103,6 @@ export function updateBoss(w, e, dt) {
       }
       break
     case 'stagger':
-      // countered, it stays down longer: the read is where the fight is won
-      if (e.opening?.cue && e.t > 0.7 && (e.opening.held = (e.opening.held || 0) + dt) < READ_HOLD) e.t -= dt
       fallStep(w, e, dt)
       if (e.t > openingTime(e)) {
         e.st = 'move'
@@ -1163,7 +1183,15 @@ export function updateBoss(w, e, dt) {
       if (e.dead || e.mv !== m) return
       m.t += dt
       if (done) {
-        if (B.close?.moves.includes(m.id)) e.closeIn = w.time + B.close.t
+        if (B.close?.moves.includes(m.id)) {
+          e.closeIn = w.time + B.close.t
+          if (B.close.blink && w.belt && Math.abs(p.x - e.x) > B.close.reach + 8) {
+            puff(w, e.x, e.y, '#ff8ad0')
+            e.x = clamp(p.x + (Math.sign(e.x - p.x) || 1) * B.close.reach, ...bigBounds(w, e))
+            puff(w, e.x, e.y, '#ff8ad0')
+            w.sfx('blink')
+          }
+        }
         e.st = 'move'
         e.t = 0
         e.mv = null
@@ -1175,7 +1203,7 @@ export function updateBoss(w, e, dt) {
           (rule(e, 'tempo') ? 0.8 : 1) *
           (w.run.casual ? 1.4 : 1)
         // a move that landed: it takes a breath before the next one
-        if (w.stats.hurt > m.hurt0) e.moveCd += B.gloat ?? 0.8
+        if (w.stats.hurt > m.hurt0) e.moveCd += B.gloat?.[e.phase - 1] ?? B.gloat ?? 0.8
       }
       break
     }

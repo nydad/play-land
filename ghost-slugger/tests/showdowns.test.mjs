@@ -405,7 +405,8 @@ for (const char of ROSTER) {
         const ball = w.shots.find((s) => s.backfire)
         assert.ok(ball)
         assert.equal(Math.sign(ball.vx), side)
-        assert.ok((w.player.x - ball.x) * side > 140)
+        // a long throw from the mound (showdowns.js MOUND), never point blank
+        assert.ok((w.player.x - ball.x) * side > 100)
         assert.ok(Math.abs(w.player.y - ball.y) <= 1)
       }
   })

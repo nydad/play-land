@@ -540,6 +540,8 @@ test('the six boss openers have distinct moves and cannot change the phase mid-t
     assert.notEqual(b.mv, m)
     // an opener that crashes into its own mark is a read: it stays down READ_HOLD longer
     until(w, () => b.phase > 1, 180 + READ_HOLD * 60)
+    // past both of the king's lines at once, he rages one phase at a time
+    if (i === 5) until(w, () => b.phase > 2, 600)
     assert.equal(b.phase, i === 5 ? 3 : 2)
     until(w, () => b.mv, 240 + READ_HOLD * 60)
     assert.equal(b.mv.id, m.id)
@@ -616,7 +618,8 @@ for (const [stage, move] of ['ram', 'battery', 'warrant', 'moon', 'magnet', 'hun
         assert.equal(e.st, 'stagger')
         assert.equal(e.frame, e.def.fall[0])
         if (move === 'hunt') assert.equal(w.stats.perfect, 1)
-        if (move === 'moon') assert.equal(m.clean, 3)
+        // two volleys before RAGE, three after (showdowns.js moon)
+        if (move === 'moon') assert.equal(m.clean, 2)
       } else {
         assert.ok(p.hp < hp)
         assert.notEqual(e.st, 'stagger')

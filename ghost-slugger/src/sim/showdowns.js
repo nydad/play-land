@@ -159,6 +159,13 @@ function face(e, p) {
 function rangeTarget(w, e, p) {
   return bigBounds(w, e)[p.x < w.midX ? 1 : 0]
 }
+// The mound: a long throw toward the far side, never the whole arena, so a
+// returned pitch drops him where you can reach him while he is down.
+const MOUND = 140
+function mound(w, e, p) {
+  const far = rangeTarget(w, e, p)
+  return clamp(p.x + Math.sign(far - p.x) * MOUND, ...bigBounds(w, e))
+}
 
 // Get to the far edge before committing. A large body walking straight
 // into a slugger is stopped by bigStep. Starting on the same side used to
@@ -167,7 +174,7 @@ function rangeTarget(w, e, p) {
 function takePosition(w, e, p, m, dt, speed, tracking) {
   let y = p.y
   if (w.belt?.edition >= 7) {
-    const d = m.back > w.midX ? 1 : -1
+    const d = m.side ? -m.side : m.back > w.midX ? 1 : -1
     const gap = (p.x - e.x) * d
     const width = bodyW(e) + 10
     if (gap < -width || gap > width + 48) m.flank = 0
@@ -329,7 +336,11 @@ function battery(w, e, p, m, dt) {
   if (m.rally) return pitchRally(w, e, p, m)
   const n = e.phase >= 2 ? 3 : 2
   if (m.step === 0) {
-    if (begin(m)) m.back = rangeTarget(w, e, p)
+    if (begin(m)) {
+      m.back = w.belt?.edition >= 7 ? mound(w, e, p) : rangeTarget(w, e, p)
+      // he pitches back the way he came, toward where you stood
+      m.side = Math.sign(p.x - m.back) || 1
+    }
     face(e, p)
     e.frame = e.def.sprite[1]
     takePosition(w, e, p, m, dt, 345, 135)
@@ -341,7 +352,7 @@ function battery(w, e, p, m, dt) {
       const delay = (e.phase === 1 ? [0.74, 0.54, 0.67] : [0.61, 0.84, 0.48])[i]
       e.frame = e.def.sprite[2]
       if (begin(m)) {
-        e.dir = (w.belt?.edition >= 7 ? m.back : e.x) < w.midX ? 1 : -1
+        e.dir = w.belt?.edition >= 7 ? m.side : e.x < w.midX ? 1 : -1
         m.aim = p.y
         m.lane = lane(w, e, e.x, m.aim, e.dir, SHOT_DEPTH, delay, true)
         warn(w, e, delay)
@@ -407,7 +418,7 @@ function warrant(w, e, p, m) {
 // opening walks ONE row per volley, so there is always time to get there.
 const CURTAIN_SPEED = 294
 function moon(w, e, p, m, dt) {
-  const n = e.phase >= 2 ? 4 : 3
+  const n = e.phase >= 2 ? 3 : 2
   if (m.step >= n * 2) return recoil(e, m, 0.78)
   if (m.step % 2 === 0) {
     const t = e.phase >= 2 ? 0.66 : 0.77
@@ -425,6 +436,9 @@ function moon(w, e, p, m, dt) {
         m.gap += m.walk
       }
       m.safe = y0 + m.gap * delta
+      // she throws from a lit row, two away from the gap: the lanes show the
+      // way out, following her does not
+      m.stand = y0 + ((m.gap + 2) % 5) * delta
       m.lines = []
       e.dir = m.edge === lo ? 1 : -1
       w.addFx({ type: 'puff', x: e.x, y: e.y, z: 40, color: '#ff8ad0', life: 0.26 })
@@ -437,7 +451,7 @@ function moon(w, e, p, m, dt) {
           )
       w.sfx('tell')
     }
-    e.y = approach(e.y, m.safe, dt * 105)
+    e.y = approach(e.y, w.belt?.edition >= 7 ? m.stand : m.safe, dt * 105)
     if (m.t >= t) next(m)
   } else {
     e.frame = e.def.sprite[3]
@@ -480,7 +494,9 @@ function moon(w, e, p, m, dt) {
       m.wall.threaded = Math.abs(m.safe - p.y) <= 6 && p.z === 0 && !p.dying && p.inv <= 0
     }
     if (m.wall.returning && !m.wall.returning.gone && m.t < 2.35) return
-    if (m.t * CURTAIN_SPEED > w.roomR - w.roomL + 6) {
+    // the next bank winds up once this one is well past you, not when it reaches the wall
+    const past = m.wall.passed && (front - p.x) * h.dir > 70
+    if (past || m.t * CURTAIN_SPEED > w.roomR - w.roomL + 6) {
       if (!m.wall.hit && m.wall.threaded) {
         m.clean = (m.clean || 0) + 1
         w.spirit(12)
@@ -489,6 +505,8 @@ function moon(w, e, p, m, dt) {
         if (m.clean === n) e.forceStagger = true
       }
       next(m)
+      // a volley that cut her down ends the dance: she steps in (boss.js close)
+      if (w.stats.hurt > m.hurt0 && m.wall.hit) m.step = n * 2
     }
   }
 }
@@ -576,8 +594,16 @@ function hunt(w, e, p, m, dt) {
   if (!m.target) placeTarget(w, e, m, ...bigBounds(w, e))
   const n = e.phase + 1
   // One hit per pass. Once a shadow lands, the rest run through and the
-  // landing cannot follow up on the same slugger.
-  if (!m.struck && w.hazards.some((h) => h.move === m && h.kind === 'shade' && h.hit)) {
+  // landing cannot follow up on the same slugger. A shadow that met a
+  // BLOCK or a GUARD did no harm: the hunt goes on (hazards run after
+  // the boss, so a shadow that touched her last frame is read here).
+  if (m.hurtSeen == null) m.hurtSeen = w.stats.hurt
+  let touched = false
+  for (const h of w.hazards)
+    if (h.move === m && h.kind === 'shade' && h.hit && !h.counted) touched = h.counted = true
+  const landed = touched && w.stats.hurt > m.hurtSeen
+  m.hurtSeen = w.stats.hurt
+  if (!m.struck && landed) {
     m.struck = true
     for (const h of w.hazards) if (h.move === m && h.kind === 'shade') h.hit = true
     if (m.line) m.line.gone = true
@@ -597,8 +623,12 @@ function hunt(w, e, p, m, dt) {
         const x = dir > 0 ? w.roomL : w.roomR
         m.line = lane(w, e, x, p.y, dir, 10, wait)
         w.sfx('tell')
-        // the hunt is the king's deadliest move: it opens with a howl of its own
-        if (m.step === 0) w.sfx('howl', { dur: wait })
+        // the hunt is the king's deadliest move: a struck bell under the howl,
+        // so a pack leader's howl in the same arena never sounds like it
+        if (m.step === 0) {
+          w.sfx('howl', { dur: wait })
+          w.sfx('gong')
+        }
       }
       if (m.t >= wait) next(m)
     } else {

@@ -189,8 +189,33 @@ export function strongResponse(info) {
 }
 
 // A boss on its feet shrugs off what is not aimed (GUARD). Its own counter
-// lays it open (READ): that window is where a boss fight is won.
+// lays it open (READ): that window is where a boss fight is won. The front of
+// a committed move turns the bat harder still (FRONT, a share of the guard);
+// its back is open. A thrown item and a gold return land in full; the fire an
+// item leaves behind burns like a charm's and only chips.
 export const GUARD = { guard: 0.4, back: 1.12, read: 1.6, punish: 1.12 }
+const FRONT = { bat: 0.75, special: 0.85, fin: 0.95 }
+// Per boss. The general guards less and a read pays less: knowing its trick
+// helps without deciding the fight. The king's reads pay half and he is up
+// sooner, so the last fight is not over after two knockdowns.
+const BOSS = { jangseung: { guard: 0.6, cash: 0.6 }, heukbeom: { cash: 0.5, hold: 1.1 } }
+export const guardOf = (e) => BOSS[e.type]?.guard ?? GUARD.guard
+export const cashOf = (e) => BOSS[e.type]?.cash ?? 1
+// seconds a countered boss stays down past a normal knockdown (boss.js READ_HOLD)
+export const holdOf = (e, base) => BOSS[e.type]?.hold ?? base
+// What a guarded hit looks and sounds like: a dull spark where the bat met it,
+// a clank, and once a fight the word.
+function guarded(w, e, color, gap) {
+  if (e.guardAt && w.time - e.guardAt <= gap) return
+  e.guardAt = w.time
+  const side = Math.sign(w.player.x - e.x) || e.dir
+  w.addFx({ type: 'spark', x: e.x + side * 20, y: e.y, z: 40, dir: side, size: 10, life: 0.13, color })
+  w.sfx('clank', { gap })
+  if (!e.guardTold) {
+    e.guardTold = true
+    w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, 'GUARD', '#c9ced8')
+  }
+}
 export function duelDamage(w, e, info, dmg) {
   const m = e.mv
   // Gate damage is fixed after equipment multipliers.
@@ -203,7 +228,7 @@ export function duelDamage(w, e, info, dmg) {
     window.spent = true
     const precision = !!(info.crit || info.kind === 'throw' || info.twin || info.returned)
     // A fixed slice of this boss only, after all equipment multipliers.
-    const cut = (window.extra ? 0.2 : window.cue ? 0.15 : 0.034) * (precision ? 1 : 0.62)
+    const cut = (window.extra ? 0.2 : window.cue ? 0.15 : 0.034) * (precision ? 1 : 0.62) * cashOf(e)
     w.run.count('punishes')
     w.sfx('crack')
     w.addFx({ type: 'ring', x: e.x, y: e.y, z: 24, r: 40, life: 0.23, color: '#ffed7d' })
@@ -212,31 +237,18 @@ export function duelDamage(w, e, info, dmg) {
   }
   if (down) return dmg
   if (m?.punish) return dmg * (answer ? 1.48 : GUARD.punish)
-  if (answer || info.precise || info.kind === 'item') return dmg
-  // Charm effects and loose swings only chip a boss on its feet. A move is
-  // committed to its facing: its front turns the bat, its back is open.
+  if (answer || info.precise || info.kind === 'item' || info.goldBall) return dmg
   const direct = info.kind === 'bat' || info.kind === 'air' || info.kind === 'special'
   const front = (w.player.x - e.x) * e.dir >= -6
-  if (m && direct && front && (m.signature || m.rush || m.strike)) {
-    const through = info.kind === 'special' ? 0.52 : info.fin ? 0.72 : 0.42
-    if (!e.guardAt || w.time - e.guardAt > 0.24) {
-      e.guardAt = w.time
-      w.addFx({
-        type: 'spark',
-        x: e.x + e.dir * 22,
-        y: e.y,
-        z: 40,
-        dir: e.dir,
-        size: 10,
-        life: 0.13,
-        color: '#8ab4fa',
-      })
-      w.sfx('clank', { gap: 0.2 })
-    }
-    return dmg * through
-  }
   if (m && direct && !front) return dmg * GUARD.back
-  return dmg * GUARD.guard
+  const guard = guardOf(e)
+  if (m && direct && front && (m.signature || m.rush || m.strike)) {
+    guarded(w, e, '#8ab4fa', 0.2)
+    return dmg * guard * (info.kind === 'special' ? FRONT.special : info.fin ? FRONT.fin : FRONT.bat)
+  }
+  // charm effects and loose swings only chip a boss on its feet
+  if (direct) guarded(w, e, '#a4a8b4', 0.5)
+  return dmg * guard
 }
 
 // The last shadow fixes its lane one beat before the king locks his

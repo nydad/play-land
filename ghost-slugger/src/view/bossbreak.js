@@ -46,32 +46,50 @@ function rand(seed) {
   let s = seed * 9301 + 49297
   return () => (s = (s * 9301 + 49297) % 233280) / 233280
 }
+// any of the 8 pixels around i (none across a row's end) passes test
+function touches(i, w, h, a, b) {
+  const x = i % w,
+    y = (i / w) | 0
+  for (let dy = -1; dy <= 1; dy++) {
+    const yy = y + dy
+    if (yy < 0 || yy >= h) continue
+    for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx
+      if ((!dx && !dy) || xx < 0 || xx >= w) continue
+      const k = yy * w + xx
+      if (b ? b[k * 4 + 3] && !a[k] : a[k]) return true
+    }
+  }
+  return false
+}
 function largest(test, w, h) {
-  const seen = new Uint8Array(w * h)
+  const seen = new Uint8Array(w * h),
+    stack = new Int32Array(w * h)
   let best = []
   for (let i = 0; i < w * h; i++) {
     if (seen[i] || !test[i]) continue
-    const comp = [],
-      stack = [i]
+    const comp = []
+    let top = 0
+    stack[top++] = i
     seen[i] = 1
-    while (stack.length) {
-      const j = stack.pop()
+    while (top) {
+      const j = stack[--top]
       comp.push(j)
-      const x = j % w
-      for (const k of [
-        x > 0 ? j - 1 : -1,
-        x < w - 1 ? j + 1 : -1,
-        j - w,
-        j + w,
-        x > 0 ? j - w - 1 : -1,
-        x < w - 1 ? j - w + 1 : -1,
-        x > 0 ? j + w - 1 : -1,
-        x < w - 1 ? j + w + 1 : -1,
-      ])
-        if (k >= 0 && k < w * h && !seen[k] && test[k]) {
-          seen[k] = 1
-          stack.push(k)
+      const x = j % w,
+        y = (j / w) | 0
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy
+        if (yy < 0 || yy >= h) continue
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx
+          if ((!dx && !dy) || xx < 0 || xx >= w) continue
+          const k = yy * w + xx
+          if (!seen[k] && test[k]) {
+            seen[k] = 1
+            stack[top++] = k
+          }
         }
+      }
     }
     if (comp.length > best.length) best = comp
   }
@@ -110,14 +128,17 @@ function cutMask(spec, px, w, h, bb, upright) {
     if (colour(...hsv(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]))) test[i] = 1
   }
   // the dark grain inside a club or the ribs of a fan belong to it: close the gaps
+  const grow = new Uint8Array(w * h)
   for (let pass = 0; pass < 2; pass++) {
-    const grow = test.slice()
+    grow.set(test)
     for (let i = 0; i < w * h; i++) {
       if (test[i] || !px[i * 4 + 3]) continue
       const x = i % w
-      let n = 0
-      for (const k of [i - 1, i + 1, i - w, i + w])
-        if (k >= 0 && k < w * h && Math.abs((k % w) - x) <= 1 && test[k]) n++
+      const n =
+        (x > 0 && test[i - 1] ? 1 : 0) +
+        (x < w - 1 && test[i + 1] ? 1 : 0) +
+        (i >= w && test[i - w] ? 1 : 0) +
+        (i + w < w * h && test[i + w] ? 1 : 0)
       if (n >= 2) grow[i] = 1
     }
     test.set(grow)
@@ -137,19 +158,14 @@ function cutMask(spec, px, w, h, bb, upright) {
 // the outline and the grain of a piece go with it: grow it, then trim it back
 // where it meets the body (the sprite's own edge stays with the piece)
 function close(m, px, w, h) {
-  const near = (i, test) => {
-    const x = i % w
-    for (const k of [i - 1, i + 1, i - w, i + w, i - w - 1, i - w + 1, i + w - 1, i + w + 1])
-      if (k >= 0 && k < w * h && Math.abs((k % w) - x) <= 1 && test(k)) return true
-    return false
-  }
+  const was = new Uint8Array(w * h)
   for (let pass = 0; pass < 5; pass++) {
-    const was = m.slice()
-    for (let i = 0; i < w * h; i++) if (!was[i] && px[i * 4 + 3] && near(i, (k) => was[k])) m[i] = 1
+    was.set(m)
+    for (let i = 0; i < w * h; i++) if (!was[i] && px[i * 4 + 3] && touches(i, w, h, was)) m[i] = 1
   }
   for (let pass = 0; pass < 4; pass++) {
-    const was = m.slice()
-    for (let i = 0; i < w * h; i++) if (was[i] && near(i, (k) => px[k * 4 + 3] && !was[k])) m[i] = 0
+    was.set(m)
+    for (let i = 0; i < w * h; i++) if (was[i] && touches(i, w, h, was, px)) m[i] = 0
   }
   return m
 }
@@ -175,6 +191,7 @@ function crackLines(spec) {
   return lines
 }
 const arts = new Map()
+let scratch = null
 function build(e, key, level) {
   const id = e.type + '|' + key + '|' + level
   if (arts.has(id)) return arts.get(id)
@@ -182,12 +199,16 @@ function build(e, key, level) {
   const sheet = g.img.sprites
   if (!f || !sheet || typeof document === 'undefined') return null
   const [sx, sy, w, h] = f
+  // pixels are read on a scratch canvas kept in memory (a GPU canvas stalls on getImageData)
+  scratch ||= document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  scratch.canvas.width = w
+  scratch.canvas.height = h
+  scratch.drawImage(sheet, sx, sy, w, h, 0, 0, w, h)
+  const d = scratch.getImageData(0, 0, w, h)
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
   const cx = c.getContext('2d')
-  cx.drawImage(sheet, sx, sy, w, h, 0, 0, w, h)
-  const d = cx.getImageData(0, 0, w, h)
   const px = d.data
   const bb = { x0: w, y0: h, x1: 0, y1: 0 }
   for (let i = 0; i < w * h; i++)
@@ -301,26 +322,46 @@ function blit(img, key, x, y, o, dx = 0, dy = 0, alpha = o.alpha) {
 const seen = new WeakMap()
 function noteBreak(w, e, key, level, x, y, o) {
   let s = seen.get(e)
-  if (!s) seen.set(e, (s = { level, pieces: [], cue: null }))
+  if (!s) seen.set(e, (s = { level, pieces: [], cue: null, todo: null }))
   if (level <= s.level) return
+  // every level passed since the last frame drops its own piece
+  for (let l = s.level + 1; l <= level; l++) {
+    const art = build(e, key, l)
+    if (!art?.piece) continue
+    const [, , , , px, py, dens = 1] = g.frameOf(key)
+    const sc = (o.scale || 1) / dens
+    const side = o.flip ? -1 : 1
+    s.pieces.push({
+      art,
+      key,
+      t0: w.time,
+      x: x + (art.piece.cx - px) * sc * side,
+      y: e.y + 2,
+      z: (py - art.piece.cy) * sc,
+      vx: -e.dir * (70 + 20 * l),
+      flip: o.flip,
+      scale: o.scale || 1,
+      spin: -e.dir * 9,
+    })
+  }
   s.level = level
-  const art = build(e, key, level)
-  if (!art?.piece) return
-  const [, , , , px, py, dens = 1] = g.frameOf(key)
-  const sc = (o.scale || 1) / dens
-  const side = o.flip ? -1 : 1
-  s.pieces.push({
-    art,
-    key,
-    t0: w.time,
-    x: x + (art.piece.cx - px) * sc * side,
-    y: e.y + 2,
-    z: (py - art.piece.cy) * sc,
-    vx: -e.dir * (70 + 20 * level),
-    flip: o.flip,
-    scale: o.scale || 1,
-    spin: -e.dir * 9,
-  })
+}
+// The broken frames are cut ahead of time, one a frame from the boss's first
+// appearance, so RAGE never stops to cut them on the spot.
+function prebuild(e, s) {
+  if (!s.todo) {
+    const keys = new Set([
+      ...e.def.sprite,
+      ...(e.def.play || []),
+      ...(e.def.fall || []),
+      ...(e.def.hit || []),
+    ])
+    s.todo = []
+    for (let l = Math.max(1, s.level); l <= SPEC[e.type].length; l++)
+      for (const k of keys) if (typeof k === 'string' && g.frameOf(k)) s.todo.push([k, l])
+    s.todo.reverse()
+  }
+  if (s.todo.length) build(e, ...s.todo.pop())
 }
 const FALL = 520
 function drawPieces(w, s) {
@@ -421,6 +462,7 @@ export function bossSprite(w, e, key, x, y, o, hue) {
   const level = breakLevel(e)
   noteBreak(w, e, key, level, x, y, o)
   const s = seen.get(e)
+  if (SPEC[e.type]) prebuild(e, s)
   drawPieces(w, s)
   const art = level && build(e, key, level)
   if (art) {

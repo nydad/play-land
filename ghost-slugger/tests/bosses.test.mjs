@@ -5,8 +5,9 @@ import { VW } from '../src/core/util.js'
 import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
 import { LEFT } from '../src/sim/world.js'
-import { duelDamage, GUARD } from '../src/sim/duel.js'
+import { duelDamage, GUARD, guardOf } from '../src/sim/duel.js'
 import { READ_HOLD } from '../src/sim/boss.js'
+import { openingTime } from '../src/sim/knockdown.js'
 
 // the boss of a stage, standing in its arena with its opening play under way
 function arena(stage) {
@@ -28,8 +29,10 @@ test('a boss on its feet shrugs off loose swings; its own counter lays it open',
     e = w.boss
   e.st = 'move'
   e.mv = null
-  assert.equal(duelDamage(w, e, { kind: 'bat' }, 100), 100 * GUARD.guard)
-  assert.equal(duelDamage(w, e, { kind: 'proc', proc: true }, 100), 100 * GUARD.guard)
+  // the general guards less than the rest
+  assert.ok(guardOf(e) > GUARD.guard)
+  assert.equal(duelDamage(w, e, { kind: 'bat' }, 100), 100 * guardOf(e))
+  assert.equal(duelDamage(w, e, { kind: 'proc', proc: true }, 100), 100 * guardOf(e))
   // aimed answers land in full: a CHARGE, a thrown body, a JUST swing
   assert.equal(duelDamage(w, e, { kind: 'charge' }, 100), 100)
   assert.equal(duelDamage(w, e, { kind: 'fly' }, 100), 100)
@@ -158,5 +161,136 @@ test('a rake that lands ends the claw chain, and the tiger lets you up', () => {
     assert.ok(!steps.has(2), 'phase ' + phase + ' swung again after landing')
     assert.equal(e.st, 'move')
     assert.ok(e.moveCd > 1.5)
+  }
+})
+
+test('a shadow that meets a BLOCK does not end the hunt', () => {
+  const w = arena(5),
+    e = w.boss,
+    p = w.player,
+    m = e.mv
+  p.hp = 9999
+  p.shield = 1
+  let hits = 0,
+    hp = p.hp
+  for (let i = 0; i < 600 && e.mv === m; i++) {
+    w.step(blankFrame())
+    if (p.hp < hp) hits++
+    hp = p.hp
+  }
+  assert.equal(p.shield, 0)
+  assert.equal(hits, 1)
+})
+
+test('the DOWN count of a countered boss runs without a pause', () => {
+  const w = arena(0),
+    e = w.boss
+  w.player.hp = 9999
+  e.forceStagger = true
+  w.step(blankFrame())
+  assert.ok(e.opening.cue)
+  assert.ok(openingTime(e) > 1.68 + READ_HOLD - 0.01)
+  // only a hit-stop (a few frames) may hold the count
+  let left = openingTime(e) - e.t,
+    still = 0
+  for (let n = 0; e.st === 'stagger' && n < 600; n++) {
+    w.step(blankFrame())
+    if (e.st !== 'stagger') break
+    const now = openingTime(e) - e.t
+    still = now < left ? 0 : still + 1
+    assert.ok(still <= 10, 'stalled at ' + now.toFixed(2))
+    left = now
+  }
+})
+
+test('past two lines at once, the king rages one phase at a time', () => {
+  const w = arena(5),
+    e = w.boss
+  w.player.hp = 9999
+  w.player.inv = 99
+  e.hp = Math.round(e.max * 0.2)
+  const subs = []
+  for (let i = 0; i < 1800 && e.phase < 3; i++) {
+    const was = e.phase
+    w.step(blankFrame())
+    if (e.phase !== was) {
+      assert.equal(e.phase, was + 1)
+      subs.push(w.banner.sub)
+    }
+  }
+  assert.deepEqual(subs, ['TRIPLE CLAW', 'TIGER FIRE'])
+})
+
+test('a committed front turns the bat harder than a boss on its feet; the back and a gold return land', () => {
+  for (const stage of [1, 5]) {
+    const w = arena(stage),
+      e = w.boss,
+      p = w.player
+    p.x = e.x - 30
+    e.dir = -1
+    e.st = 'move'
+    e.mv = null
+    const neutral = duelDamage(w, e, { kind: 'bat' }, 100)
+    e.st = 'mv'
+    e.mv = { id: 'club', strike: {} }
+    const front = duelDamage(w, e, { kind: 'bat' }, 100)
+    e.dir = 1
+    const back = duelDamage(w, e, { kind: 'bat' }, 100)
+    assert.ok(front < neutral && neutral < back, [front, neutral, back].join(' '))
+    assert.equal(duelDamage(w, e, { kind: 'proc', proc: true, goldBall: true }, 100), 100)
+    // a guarded swing says so: one GUARD a fight
+    assert.equal(w.fx.filter((f) => f.type === 'text' && f.text === 'GUARD').length, 1)
+  }
+})
+
+test("the king's reads pay half of what another boss's do", () => {
+  const cut = (stage) => {
+    const w = arena(stage),
+      e = w.boss
+    e.st = 'stagger'
+    e.opening = { cue: 'x', extra: false, spent: false }
+    return (duelDamage(w, e, { kind: 'charge', crit: true }, 0) / e.max).toFixed(3)
+  }
+  assert.equal(+cut(5), +cut(3) / 2)
+})
+
+test('Wolha throws from a lit row, and a volley that lands ends her dance', () => {
+  const w = arena(3),
+    e = w.boss,
+    p = w.player,
+    m = e.mv
+  assert.equal(m.id, 'moon')
+  e.phase = 2
+  p.hp = 9999
+  // standing still: the gap opens on her row, then walks away from it
+  const walls = new Set()
+  for (let i = 0; i < 900 && e.mv === m; i++) {
+    w.step(blankFrame())
+    if (m.step % 2 === 0 && m.stand != null && m.t > 0.5) assert.ok(Math.abs(e.y - m.safe) > 12)
+    if (m.wall) walls.add(m.wall)
+  }
+  assert.ok(w.stats.hurt > 0)
+  assert.equal(m.clean, 1)
+  assert.equal(walls.size, 2)
+})
+
+test('Dueoksini pitches from a mound a long throw away, toward the slugger', () => {
+  for (const x of [0.15, 0.5, 0.85]) {
+    const w = arena(1),
+      e = w.boss,
+      p = w.player
+    p.inv = 99
+    const [lo, hi] = [w.left, w.right]
+    p.x = lo + (hi - lo) * x
+    e.mv = { id: 'battery', step: 0, t: 0, hit: false, signature: true, hurt0: w.stats.hurt }
+    e.st = 'mv'
+    let ball
+    for (let i = 0; i < 300 && !ball; i++) {
+      w.step(blankFrame())
+      ball = w.shots.find((s) => s.backfire && s.owner === 'e')
+    }
+    assert.ok(ball)
+    assert.equal(Math.sign(ball.vx), Math.sign(p.x - e.x))
+    assert.ok(Math.abs(e.x - p.x) < 160, String(Math.abs(e.x - p.x)))
   }
 })

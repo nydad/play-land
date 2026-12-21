@@ -4,7 +4,7 @@
 import { approach, clamp } from '../core/util.js'
 
 export function openingTime(e) {
-  return e.rule === 'hide' ? 2 : e.def.boss ? 1.68 : 1.4
+  return (e.rule === 'hide' ? 2 : e.def.boss ? 1.68 : 1.4) + (e.opening?.hold || 0)
 }
 export function startFall(e, direction, slam = false) {
   e.hidden = false

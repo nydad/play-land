@@ -113,8 +113,8 @@ export class Run {
     this.recompute()
     this.hp = this.build.maxHp
     this.sp = 0
-    this.nextExtend()
     this.newStage()
+    this.nextExtend() // after newStage: the ball's points set the step
   }
   recompute() {
     const hpFrac = this.build ? this.hp / this.build.maxHp : 1
@@ -125,14 +125,16 @@ export class Run {
   }
   // ---------- arcade ----------
   nextExtend() {
-    // Keep the first extend within one district, scale later ones with the longer run.
     const star = this.relics.includes('star')
-    // The first one-up stays accessible. The later ones are for scoring
-    // across multiple districts, including the new ball and crown points.
+    // On the street a one-up is paid for in points on one credit: every
+    // 2,200,000 (the crown's points and a bank past its cap never count:
+    // addScore ext false). The free one at 100,000 was a third stock life for
+    // everyone, handed back on every credit, so a ONE CREDIT CLEAR asked for
+    // little. The route map keeps its early one.
     // A suspended game keeps its next posted threshold.
     const step = this.arcade ? (this.stitches ? 2200000 : 1800000) : 1000000
     const every = step * (star ? 0.75 : 1)
-    const steps = [star ? 75000 : 100000, this.arcade ? every : every * 0.6]
+    const steps = this.arcade ? [every] : [star ? 75000 : 100000, every * 0.6]
     const n = this.extends
     this.extendAt = n < steps.length ? steps[n] : steps[steps.length - 1] + every * (n - steps.length + 1)
   }

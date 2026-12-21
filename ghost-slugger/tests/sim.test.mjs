@@ -29,7 +29,6 @@ import { VW } from '../src/core/util.js'
 import { RULES, rulesFor } from '../src/sim/boss.js'
 import { relicById } from '../src/data/relics.js'
 import { WEAK_MUL, flyHit } from '../src/sim/procs.js'
-import { STAGE_SCALE } from '../src/data/enemies.js'
 import { dye, dyeArea } from '../src/data/palettes.js'
 import { bigBounds } from '../src/sim/enemy.js'
 import { bossFeats } from '../src/sim/arcade.js'
@@ -682,7 +681,8 @@ test('proc damage grows with the STAGE; cooldowns stay as printed', () => {
     return { dmg: 99999 - e.hp, cd: w.player.ironCd, scale: procScale(w) }
   }
   const [a, b] = [drop(0), drop(5)]
-  // the square root of the enemy HP curve: x1 at STAGE 1, x1.84 at STAGE 6 (HP x3.4)
+  // the square root of the batter's STAGE curve (STAGE_POWER): x1 at STAGE 1, x1.84 at STAGE 6.
+  // Pinned: street HP (STAGE_SCALE) may move, a boss's bar does not, so neither may this.
   assert.equal(a.scale, 1)
   assert.ok(Math.abs(b.scale - Math.sqrt(3.4)) < 0.01)
   assert.ok(a.dmg > 0)
@@ -1255,7 +1255,7 @@ test('a staggered boss can be grabbed: knees, then a SLAM of 40 x stage damage t
       stepN(w, 1)
       slam = Math.max(slam, h0 - b.hp)
     }
-    assert.ok(slam >= 40 * STAGE_SCALE[2].hp - 1, char + ' slam ' + slam)
+    assert.ok(slam >= 40 * 1.8 - 1, char + ' slam ' + slam) // STAGE_POWER at STAGE 3
     assert.ok(hp - b.hp > slam, 'knees first')
     assert.notEqual(b.st, 'stagger', 'the slam ends the stagger')
     assert.ok(!b.fly && b.st !== 'air', 'and nothing flies')

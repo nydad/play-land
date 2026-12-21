@@ -80,6 +80,38 @@ for (const gate of gates) {
                 fail('invalid moving objective ' + (w.trial?.kind || w.play?.kind), w)
             if (w.player.dodges < 0 || w.player.dodges > w.b.dodges) fail('dodges out of range', w)
             if (w.player.ride) fail('unexpected mount', w)
+            const a = w.belt.orb
+            if (a) {
+              if (!Number.isFinite(a.x + a.y + a.z + a.t + a.land.x + a.land.y)) fail('invalid pitch', w)
+              if (
+                a.phase === 'back' &&
+                (a.land.y < w.floor[0] - 0.01 ||
+                  a.land.y > w.floor[1] + 0.01 ||
+                  a.land.x < w.left - 0.01 ||
+                  a.land.x > w.right + 0.01)
+              )
+                fail('unreachable home plate', w)
+              if (a.echoes.length > 2 || a.echoes.some((v) => !Number.isFinite(v.x + v.y + v.t)))
+                fail('invalid double', w)
+            }
+            for (const s of w.shots)
+              if (s.kind === 'yagwang' && !s.gone) {
+                const m = s.trail
+                if (
+                  s.owner === 'e' &&
+                  (!m ||
+                    !Number.isFinite(m.x + m.y + m.t + m.life + s.z) ||
+                    m.t < 0 ||
+                    m.t >= m.life ||
+                    (m.n !== 0 && m.n !== 1))
+                )
+                  fail('invalid footprint', w)
+                if (s.owner === 'p' && (m || !s.reflected || !(s.hits instanceof Set)))
+                  fail('bad shoe return', w)
+              }
+            const mark = w.belt.hunt?.aim
+            if (mark && !Number.isFinite(mark.fire + mark.y + mark.dir)) fail('invalid coin mark', w)
+            if (w.belt.fork && w.belt.hunt) fail('overlapping hunts', w)
             for (const k of w.pickups)
               if (k.pair && (k.pair.pair !== k || k.pair.gone || k.gone)) fail('broken seal pair', w)
             for (const a of [...w.shots, ...w.items, ...w.pickups, ...w.props])

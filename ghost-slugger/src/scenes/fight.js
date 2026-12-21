@@ -5,9 +5,10 @@ import { sweetAtRelease } from '../sim/player.js'
 import { World } from '../sim/world.js'
 import { StreetWorld } from '../sim/street.js'
 import { captureStreet, restoreStreet } from '../sim/checkpoint.js'
-import { syncFeats } from '../save.js'
+import { rememberBall, syncFeats } from '../save.js'
 import { drawItinerary } from '../view/itinerary.js'
 import { drawWorld } from '../view/world.js'
+import { trackMisses } from '../view/footwork.js'
 import { drawHud, tipPlate, toastPlate, gimPlate } from '../view/hud.js'
 import { PLAYS as STREET_PLAYS } from '../sim/breakthrough.js'
 import { ACTS } from '../data/passages.js'
@@ -57,7 +58,8 @@ export class Fight {
       return
     this.run.hp = w.player.hp
     this.run.sp = w.player.sp
-    if (syncFeats(game.save, this.run)) game.persist()
+    const fresh = rememberBall(game.save, this.run)
+    if (syncFeats(game.save, this.run) || fresh) game.persist()
     this.savedBlock = w.belt.checkpoint
     this.savedAt = w.frames || 0
     game.suspend(this.run, { s: 'street', snapshot: captureStreet(w) })
@@ -103,6 +105,7 @@ export class Fight {
     w.sounds.length = 0
     learn(w)
     if (w.belt && !this.demo) {
+      if (w.belt.edition >= 7) this.misses = trackMisses(w, this.misses)
       if (this.room !== w.room) {
         const changed = this.room.pass?.kind !== w.room.pass?.kind
         this.room = w.room
@@ -152,7 +155,11 @@ export class Fight {
         {
           label: 'HOW TO PLAY',
           action: () => {
-            this.help = new HowTo({ char: this.run.char, next: () => (this.help = null) })
+            this.help = new HowTo({
+              char: this.run.char,
+              stage: this.run.stage,
+              next: () => (this.help = null),
+            })
           },
         },
         { label: 'OPTIONS', action: () => flow.options(game, this) },
@@ -217,9 +224,14 @@ export class Fight {
     const tip = !this.paused && !this.demo && !w.banner && !toastPlate(w, this.run) && fightTip(game, w)
     const half = tip && Math.ceil(g.measure(tip.text, 'm') / 2) + 10
     w.tipBox = tip ? tipPlate(w, 2 * half) : null
-    drawWorld(w, { shake: game.settings.shake, paused: this.paused })
+    drawWorld(w, { hit: btn(game, 'a'), shake: game.settings.shake, paused: this.paused })
     if (this.demo) return
-    drawHud(w, this.run, { hit: btn(game, 'a'), hi: game.save.hi[0]?.score || 0, paused: this.paused })
+    drawHud(w, this.run, {
+      misses: this.misses,
+      hit: btn(game, 'a'),
+      hi: game.save.hi[0]?.score || 0,
+      paused: this.paused,
+    })
     if (tip) {
       const { x0: x, y0: ty } = w.tipBox
       g.rect(x, ty, half * 2, 18, C.ink)
@@ -419,7 +431,7 @@ function fightTip(game, w) {
   if (
     w.room.opener &&
     w.wave === 1 &&
-    w.belt?.edition === 6 &&
+    w.belt?.edition >= 6 &&
     w.time - w.belt.started < 5.65 &&
     !w.run.tally.bank &&
     w.enemies.some((e) => e.type === 'jeung' && !e.dead) &&
@@ -432,6 +444,7 @@ function fightTip(game, w) {
     return { text: btn(game, 'b') + '  JUMP!', col: C.cyan }
   if (basic && !l.reflect && !w.boss && w.shots.some((s) => s.owner !== 'p' && s.reflect && !s.gone))
     return { text: a + '  JUST HIT', col: C.cyan }
+  if (w.belt?.fork || w.belt?.orb || w.belt?.hunt) return
   // A single line a few seconds into each early pack. It expires
   // even when the player ignores the suggestion. Never delay a wave.
   if (moves) {

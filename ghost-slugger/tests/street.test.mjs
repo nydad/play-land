@@ -438,6 +438,71 @@ test('failed street defence loses the bonus, never the road', () => {
   }
 })
 
+// These are the relative positions of two formations that used to
+// cancel every forward step at a stall, even with an idle runner.
+for (const [stage, group] of [
+  [
+    0,
+    [
+      ['bigmask', 6.65, -3.19],
+      ['talgwi', 37.4, 12.47],
+      ['talgwi', 65.96, -3.09],
+    ],
+  ],
+  [
+    5,
+    [
+      ['talgwi', 21.08, 6.84],
+      ['wolf', 52.06, -6.84],
+    ],
+  ],
+]) {
+  test(
+    'raiders blocked at the stall can still wind up, strike and break away in street ' + (stage + 1),
+    () => {
+      const root = street(stage)
+      const w = at(
+        stage,
+        root.blocks.findIndex((b) => b.mod === 'siege')
+      )
+      assert.equal(w.mod, 'siege')
+      const k = w.stall
+      w.enemies = []
+      w.wave = w.room.waves.length - 1
+      w.queue = []
+      w.props = []
+      w.player.x = k.x + 31
+      w.player.y = k.y + 63
+      for (const [type, x, y] of group) foe(w, type, { x: k.x + x, y: k.y + y, raid: true, cd: -1, t: 1 })
+      const before = k.hp
+      for (let i = 0; i < 65; i++) w.step(blankFrame())
+      assert.equal(k.hp, before)
+      assert.ok(w.enemies.some((e) => e.raidStep))
+      const resumed = copy(w)
+      let wind = 0
+      for (let i = 0; i < 240 && k.hp === before; i++) {
+        w.step(blankFrame())
+        resumed.step(blankFrame())
+        if (w.enemies.some((e) => e.kind === 'raid' && e.st === 'tell')) wind++
+        assert.equal(resumed.stall.hp, k.hp)
+      }
+      assert.ok(wind > 8, 'still gives a readable warning')
+      assert.ok(k.hp < before)
+    }
+  )
+}
+
+test('a raider beyond striking distance turns around instead of hitting through a crowd', () => {
+  const w = at(0, 7),
+    k = w.stall
+  const e = foe(w, 'talgwi', { x: k.x + 84, y: k.y, raid: true, t: 3, cd: -1, raidStep: { gap: 44, t: 0 } })
+  const hp = k.hp
+  updateEnemy(w, e, DT)
+  assert.equal(e.raid, false)
+  assert.equal(e.st, 'move')
+  assert.equal(k.hp, hp)
+})
+
 test('a field machine gives a harmless pitch, perfect return turns it into a line drive', () => {
   const w = at(0, 9)
   for (let i = 0; i < 101; i++) w.updateCamera(DT)

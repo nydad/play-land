@@ -1,3 +1,6 @@
+import { drawThief, printMark } from './yagwang.js'
+import { drawJar } from './fortune.js'
+import { coin } from './coin.js'
 import { arenaTarget } from './duel.js'
 import { fragments } from './contact.js'
 import { playerKey } from './slugger-key.js'
@@ -21,6 +24,7 @@ import { paletteOf } from '../data/palettes.js'
 import { driveActor, focusRings, chargeStrip } from './drive.js'
 import { drawPlay, standard } from './breakthrough.js'
 import { drawActivity } from './procession.js'
+import { drawPitch, homePlate, signpost } from './ball.js'
 import { drawField } from './ballpark.js'
 import { drawDevice } from './devices.js'
 import { drawDirection } from './corners.js'
@@ -80,6 +84,8 @@ export function drawWorld(w, o = {}) {
       dangerSpot(w, e.x, e.y + 1, e.def.w + 8, 6, clamp(1 - e.z / 170, 0, 1))
   // y-sorted actors
   const list = []
+  if (w.belt?.orb) homePlate(w)
+  for (const s of w.shots) if (s.kind === 'yagwang' && !s.gone) printMark(w, s)
   if (w.landmark) drawField(w, list)
   if (w.boss?.mv?.target) arenaTarget(w, w.boss, list)
   if (w.play) drawPlay(w, list)
@@ -130,7 +136,7 @@ export function drawWorld(w, o = {}) {
   if (w.drive) list.push([w.drive.y + (w.drive.kind === 'comet' ? 0.3 : -0.08), () => driveActor(w.drive)])
   list.push([p.y + 0.1, () => drawPlayer(w, p)])
   // shots and after-images take their place in depth like everything else on the floor
-  for (const s of w.shots) list.push([s.y + 0.05, () => drawShot(w, s)])
+  for (const s of w.shots) if (s.kind !== 'yagwang') list.push([s.y + 0.05, () => drawShot(w, s)])
   for (const f of w.fx) if (f.type === 'after') list.push([f.y - 0.05, () => drawAfter(f)])
   list.sort((a, b) => a[0] - b[0])
   for (const [, fn] of list) fn()
@@ -139,7 +145,14 @@ export function drawWorld(w, o = {}) {
   drawStrikeMarks(w)
   drawFx(w)
   drawWind(w)
-  if (w.mod === 'blackout') drawBlackout(w)
+  if (w.mod === 'blackout') {
+    drawBlackout(w)
+    for (const s of w.shots) if (s.kind === 'yagwang' && !s.gone) printMark(w, s)
+    if (w.belt?.orb) homePlate(w)
+  }
+  // Flying tells sit above bodies and fog, just below the return pitch.
+  for (const s of w.shots) if (s.kind === 'yagwang' && !s.gone) drawThief(w, s)
+  if (w.belt?.orb || w.belt?.hunt) drawPitch(w, o.hit)
   g.camera(null)
   ctx.restore()
   g.shift(0, 0)
@@ -149,7 +162,8 @@ export function drawWorld(w, o = {}) {
     if (w.phase !== 'clear' && !(w.phase === 'go' && w.phaseT > 0.16)) drawNums(w, words, o.paused)
   }
   drawOffscreen(w)
-  drawGo(w)
+  if (w.belt?.fork) signpost(w)
+  else drawGo(w)
   if (w.trans) {
     const t = w.trans.t
     g.ditherFade(t < 0.3 ? t / 0.3 : Math.max(0, 1 - (t - 0.3) / 0.32))
@@ -1136,6 +1150,7 @@ function drawProp(w, k) {
   const x = Math.round(k.x),
     y = Math.round(k.y - (k.z || 0))
   if (w.belt) {
+    if (k.kind === 'jar') return drawJar(w, k, x, y)
     if (k.kind === 'box') {
       const frame =
         k.drop === 'card' || k.drop === 'toad'
@@ -1794,6 +1809,16 @@ function drawShot(w, s) {
   if (s.kind === 'orb' && s.from?.type === 'heukbeom' && s.owner === 'e') {
     g.ellipse(x, s.y, s.r + 2, 2, '#a01036')
     g.ellipse(x, s.y, s.r - 1, 1, '#ff675a')
+  }
+  if (s.kind === 'yeop') {
+    const c = s.owner === 'e' ? '#ff4d34' : '#6cfff5'
+    const d = Math.sign(s.vx)
+    for (const dy of [-3, 0, 3]) g.rect(x - d * 13 - 5, y + dy - 1, 11, 2, c)
+    g.oval(x, y, 9, 9, INK)
+    g.oval(x, y, 8, 8, c)
+    coin(x, y, 15, { world: true })
+    g.oval(x, s.y, 8, 3, c)
+    return
   }
   if (s.petal) {
     const returning = s.owner === 'p'
@@ -2572,6 +2597,6 @@ function drawBlackout(w) {
       g.rect(ex + 1, ey, 1, 1, col)
     }
   }
-  for (const s of w.shots) drawShot(w, s)
+  for (const s of w.shots) if (s.kind !== 'yagwang') drawShot(w, s)
   for (const k of w.pickups) if (k.kind !== 'coins') drawPickup(w, k)
 }

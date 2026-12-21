@@ -7,11 +7,11 @@ import { drawTurn } from './passage.js'
 import * as g from '../core/gfx.js'
 import { H, W, ZOOM, clamp } from '../core/util.js'
 import { FLOOR } from '../data/stages.js'
+import { scenery, PARALLAX } from './scenery.js'
 import { district } from '../data/districts.js'
 
 const SKY = 19,
-  CURB = 145,
-  PARALLAX = 0.63
+  CURB = 145
 export const LIGHT = ['#ffad46', '#ff59c5', '#6be5e9', '#ffa6ca', '#ffd750', '#ff6545']
 const DARK = ['#452036', '#221442', '#123044', '#4c263d', '#283354', '#421930']
 // A look down the actual road before a district, then back at the
@@ -33,47 +33,10 @@ export function panorama(stage, finale, frame = 0) {
   return true
 }
 
-const cache = new WeakMap()
 const px = (x, y, w, h, c) => {
   const ctx = g.ctx
   ctx.fillStyle = c
   ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
-}
-function layout(w) {
-  if (cache.has(w)) return cache.get(w)
-  const panels = [],
-    floors = []
-  const at = (x) => Math.round(x * ZOOM * PARALLAX)
-  const end = at(w.blocks.at(-1).at)
-  const spans = w.blocks
-    .filter((b) => w.belt.winding || !b.pass)
-    .map((b) => ({
-      ...district(w.stage, b.index, b.kind === 'boss'),
-      at: b.at,
-      base: b.plate,
-    }))
-  for (let i = 0; i < spans.length; i++) {
-    const a = spans[i]
-    if (i === 0 || a.ground !== spans[i - 1].ground)
-      floors.push({ n: a.ground, x: i ? Math.round(a.at * ZOOM) + 146 : -12 })
-  }
-  let i = 0
-  const join = (j) => (j === 0 ? -12 : j === spans.length - 1 ? end - 5 : at(spans[j].at) + 106)
-  while (i < spans.length - 1) {
-    const a = spans[i],
-      x = join(i)
-    while (i < spans.length - 1 && spans[i].plate === a.plate) i++
-    const width = join(i) - x
-    const n = Math.max(1, Math.round(width / 620))
-    for (let j = 0; j < n; j++) {
-      const start = Math.floor((width * j) / n)
-      panels.push({ ...a, x: x + start, width: Math.floor((width * (j + 1)) / n) - start, alt: j % 2 })
-    }
-  }
-  panels.push({ ...spans.at(-1), x: end - 5, width: W + 16, boss: true })
-  const plan = { panels, floors }
-  cache.set(w, plan)
-  return plan
 }
 function drawFloor(w, floors, d) {
   const ctx = g.ctx
@@ -314,7 +277,7 @@ export function drawStreet(w) {
 function sideStreet(w) {
   const d = Math.round(w.cam.x * ZOOM)
   const far = Math.round(w.cam.x * ZOOM * PARALLAX)
-  const { panels, floors } = layout(w)
+  const { panels, floors } = scenery(w)
   px(-12, -12, W + 24, H + 24, '#120f23')
   drawFloor(w, floors, d)
   for (const b of panels) {

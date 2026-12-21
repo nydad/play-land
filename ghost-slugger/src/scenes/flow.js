@@ -1,7 +1,7 @@
 // Where each screen goes next. Kept in one place so the run's path reads top to bottom.
 import { Run, rookie } from '../sim/run.js'
 import { daySeed } from '../core/util.js'
-import { rankOf, loadRun, clearRun } from '../save.js'
+import { closeNight, rememberBall, rankOf, loadRun, clearRun } from '../save.js'
 import { Fight } from './fight.js'
 import { Title } from './title.js'
 import { StageIntro, MapScene } from './map.js'
@@ -103,6 +103,7 @@ export function roomCleared(game, fight) {
   const { run, node } = fight
   if (node.kind === 'boss' || node.kind === 'street') {
     const s = game.save
+    rememberBall(s, run)
     s.totals.bosses++
     // Only the alternate colour is a reward. A player who already
     // bought it in DOJO must not get a second unlock announcement.
@@ -160,6 +161,8 @@ export function finalize(game, run, won) {
   run.final = true
   clearRun()
   const s = game.save
+  rememberBall(s, run)
+  closeNight(s, run, won)
   run.soul = run.soulEarned(won)
   s.soul += run.soul
   s.totals.kills += run.kills

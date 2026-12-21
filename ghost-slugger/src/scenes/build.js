@@ -1,4 +1,6 @@
 // The BUILD sheet: every charm, duo and treasure the run is carrying.
+import { SEAMS } from '../data/seams.js'
+import { spiritBall } from '../view/ball.js'
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
 import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe, modOn } from '../data/charms.js'
@@ -31,17 +33,20 @@ export function drawBuild(game, run, hp = run.hp, page = 0) {
   hints(game, [['back', 'BACK']])
   if (page) {
     g.text('EFFECTS', 24, 24, { f: 'l', c: C.gold })
-    entries.slice((page - 1) * ROWS, page * ROWS).forEach(({ iconId, label, kr, desc, color, sealId }, i) => {
-      const y = 46 + i * 29
-      if (i % 2 === 0) g.rect(20, y - 2, W - 40, 27, '#1b1234')
-      // the atlas holds 14, 21, 26 and 39 px icons; the coin is drawn, at 22 px from 26 up
-      if (iconId != null) icon(iconId, 36, y + 11, iconId === 'coin' ? 26 : 21)
-      else seal(36, y + 11, sealId, { r: 9, f: 'm' })
-      // English first, as on the cards
-      g.text(label, 54, y + 2, { f: 'm', c: color })
-      g.text(kr, 54, y + 14, { f: 's', c: C.dim })
-      para(desc, 180, y + 5, 272, { f: 's', c: C.cream })
-    })
+    entries
+      .slice((page - 1) * ROWS, page * ROWS)
+      .forEach(({ iconId, label, kr, desc, color, sealId, thread }, i) => {
+        const y = 46 + i * 29
+        if (i % 2 === 0) g.rect(20, y - 2, W - 40, 27, '#1b1234')
+        // the atlas holds 14, 21, 26 and 39 px icons; the coin is drawn, at 22 px from 26 up
+        if (thread) spiritBall(36, y + 11, thread)
+        else if (iconId != null) icon(iconId, 36, y + 11, iconId === 'coin' ? 26 : 21)
+        else seal(36, y + 11, sealId, { r: 9, f: 'm' })
+        // English first, as on the cards
+        g.text(label, 54, y + 2, { f: 'm', c: color })
+        g.text(kr, 54, y + 14, { f: 's', c: C.dim })
+        para(desc, 180, y + 5, 272, { f: 's', c: C.cream })
+      })
     return
   }
   const ch = CHARACTERS[run.char]
@@ -91,14 +96,26 @@ export function drawBuild(game, run, hp = run.hp, page = 0) {
 
   // All six DUO pairs can coexist. Keep the last row for a compact inventory.
   y = Math.max(y + 5, 189)
-  const boons = BOONS.filter((b) => run.boons[b.id])
-  g.text('MINOR', 24, y + 1, { f: 's', c: C.dim })
-  if (!boons.length) g.text('—', 98, y + 1, { f: 's', c: C.dim })
-  boons.forEach((d, i) => {
-    const x = 101 + i * 25
-    seal(x, y + 5, d.seal, { r: 6, f: 's' })
-    g.text(String(run.boons[d.id]), x + 8, y + 1, { f: 's', c: C.cream })
-  })
+  if (run.stitches) {
+    g.text('도깨비공', 24, y, { f: 'm', c: C.gold })
+    Object.entries(run.stitches.levels).forEach(([id, lv], i) => {
+      const sx = 101 + 70 * i
+      const def = SEAMS[id]
+      spiritBall(sx, y + 5, id)
+      g.text(def.name, sx + 10, y, { f: 'm', c: def.color })
+      g.text(lv === 3 ? '★' : String(lv), sx + 44, y, { f: 'm', c: lv === 3 ? C.gold : C.cream })
+      if (b.schools.has(id)) g.rect(sx + 10, y + 12, 42, 1, C.gold)
+    })
+  } else {
+    const boons = BOONS.filter((b) => run.boons[b.id])
+    g.text('MINOR', 24, y + 1, { f: 's', c: C.dim })
+    if (!boons.length) g.text('—', 98, y + 1, { f: 's', c: C.dim })
+    boons.forEach((d, i) => {
+      const x = 101 + i * 25
+      seal(x, y + 5, d.seal, { r: 6, f: 's' })
+      g.text(String(run.boons[d.id]), x + 8, y + 1, { f: 's', c: C.cream })
+    })
+  }
   y += 20
   g.text('TREASURES', 24, y + 2, { f: 's', c: C.dim })
   if (!run.relics.length) g.text('—', 98, y + 2, { f: 's', c: C.dim })
@@ -109,6 +126,17 @@ export function drawBuild(game, run, hp = run.hp, page = 0) {
 const ROWS = 7
 function details(run) {
   return [
+    ...Object.entries(run.stitches?.levels || {}).map(([id, lv]) => {
+      const d = SEAMS[id],
+        match = run.build.schools.has(id)
+      return {
+        thread: id,
+        label: d.name + '  ' + (lv === 3 ? '각성' : 'LV' + lv),
+        kr: (id === run.stitches.first ? d.move + ' +3' : d.tag) + (match ? '  ★ 벽 반사' : ''),
+        desc: d.play + '  ' + (lv === 3 ? '' : '★ ') + d.master,
+        color: d.color,
+      }
+    }),
     ...run.relics.map((id) => {
       const r = relicById[id]
       return {

@@ -1049,7 +1049,29 @@ function raidBrain(w, e) {
   const [tx, ty] = raidSpot(w, e)
   seek(w, e, tx, ty, 0.9)
   e.dir = Math.sign(k.x - e.x) || e.dir
-  if (e.cd <= 0 && Math.abs(tx - e.x) < 8 && Math.abs(ty - e.y) < 5) startTell(w, e, 'raid', e.def.atk.tell)
+  if (e.cd > 0) return
+  if (Math.abs(tx - e.x) < 8 && Math.abs(ty - e.y) < 5) {
+    if (e.raidStep) e.raidStep = null
+    return startTell(w, e, 'raid', e.def.atk.tell)
+  }
+  if (!(w.belt?.edition >= 7)) return
+  // Two or three raiders can seek the very same shoulder. Body separation
+  // can then cancel every step, even with one raider in striking range.
+  // Measure actual progress, so a long approach or a recent swing doesn't
+  // count as a jam. The marker lives on the actor for mid-fight resumes.
+  const gap = Math.hypot(tx - e.x, ty - e.y)
+  const mark = e.raidStep
+  if (!mark || e.t < mark.t || gap < mark.gap - 3) {
+    e.raidStep = { gap, t: e.t }
+    return
+  }
+  if (e.t - mark.t < 1.75 || w.time - k.hitT < 1.75) return
+  e.raidStep = null
+  // Keep both the normal wind-up and the real range check on contact.
+  if (stallInReach(w, e, Math.min(44, e.def.atk.range))) return startTell(w, e, 'raid', e.def.atk.tell)
+  // Leave the contested space for a closer attacker. An obstructed
+  // raider now turns to fight the runner, just as if they had drawn aggro.
+  e.raid = false
 }
 
 function actStart(w, e) {

@@ -366,7 +366,7 @@ const GAP = {
 export const VOICES = 40
 // never dropped for want of a voice: what the slugger's own bat and body do
 const OWN = new Set(
-  'swing bigswing knuckle knock lift skyhit hook turnhit cutback janggu heft rushhit volley liner bounce accent pile sweep surge comet doublecut hit crack heavy crit homerun sweetcrack sweetspot reflect just dodge hurt ready'.split(
+  'swing bigswing knuckle knock lift skyhit hook turnhit cutback janggu heft rushhit volley liner bounce accent pile sweep surge comet doublecut hit crack heavy crit homerun sweetcrack sweetspot reflect just dodge hurt ready threadBell threadBat goldCrown'.split(
     ' '
   )
 )
@@ -674,6 +674,38 @@ export const SFX = {
     ;[0, 4, 7, 12].forEach((s, i) =>
       c.tone(d, t + i * 0.05, 660 * Math.pow(2, s / 12), 0.1, 0.13, { type: 'tri' })
     )
+  },
+  // Short rising whistle on the outward ball. The two wood-and-metal
+  // taps are the timing cue even over the stadium crowd.
+  threadFly(c, t, o, d) {
+    c.tone(d, t, 328, 0.19, 0.082, { type: 'tri', slide: 986 })
+    c.noise(d, t, 0.083, 0.07, { filter: 'bandpass', f: 1680, fTo: 3480 })
+  },
+  threadBell(c, t, o, d) {
+    for (const [n, hz] of [928, 1392].entries()) {
+      const at = t + 0.083 * n
+      c.tone(d, at, hz, 0.105, 0.14, { duty: 0.125, release: 0.08 })
+      c.tone(d, at, hz * 2.03, 0.092, 0.058, { type: 'tri', release: 0.067 })
+    }
+  },
+  threadBat(c, t, o, d) {
+    c.noise(d, t, 0.093, 0.29, { filter: 'bandpass', f: 2210, fTo: 510 })
+    c.tone(d, t, 184, 0.17, 0.26, { type: 'tri', slide: 54 })
+    c.tone(d, t + 0.035, 659, 0.12, 0.13, { duty: 0.25, slide: 1318 })
+  },
+  shoe(c, t, o, d) {
+    // Two quick taps on the threshold, then a sliding whistle.
+    const hz = o.again ? 659 : 523
+    for (const k of [0, 0.08]) {
+      c.tone(d, t + k, 220, 0.055, 0.19, { type: 'tri', slide: 85 })
+      c.noise(d, t + k, 0.048, 0.11, { filter: 'bandpass', f: 1390, fTo: 710 })
+    }
+    c.tone(d, t + 0.14, hz, 0.29, 0.129, { duty: 0.125, slide: hz * 1.47, release: 0.15 })
+    c.tone(d, t + 0.22, hz * 2, 0.26, 0.057, { type: 'tri', slide: hz * 1.52 })
+  },
+  goldCrown(c, t, o, d) {
+    for (const [i, n] of [0, 7, 12, 14, 19].entries())
+      c.tone(d, t + i * 0.063, 440 * 2 ** (n / 12), 0.136, 0.13, { duty: 0.25, release: 0.065 })
   },
   power(c, t, o, d) {
     ;[0, 4, 7, 11, 12, 16, 19, 24].forEach((s, i) =>

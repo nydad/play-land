@@ -1,4 +1,5 @@
 // Projectiles (both sides) and ground hazards.
+import { swoop } from './yagwang.js'
 import { crackTarget, meetReturn } from './duel.js'
 import { beadStep, brassStep, guardStep } from './folk.js'
 import { inMark, pillarLive, SHOT_DEPTH } from './marks.js'
@@ -18,9 +19,14 @@ export function updateShots(w, edt, dt) {
       if (s.kind === 'coal' && s.owner === 'p') burst(w, s.x, s.y, Math.sign(s.vx) || 1)
       continue
     }
-    if (s.reflected && s.kind === 'bead' && s.from && w.targetable(s.from) && !s.hits.has(s.from)) {
-      // The fox can now cross two full rows during the return. Keep the
-      // same homing rule as her outbound bead, including while she dashes.
+    if (
+      s.reflected &&
+      (s.kind === 'bead' || s.kind === 'yeop') &&
+      s.from &&
+      w.targetable(s.from) &&
+      !s.hits.has(s.from)
+    ) {
+      // The fox and the crown carrier can change rows on the return.
       const dx = s.from.x - s.x,
         dy = s.from.y - s.y
       const speed = 346 / (Math.hypot(dx, dy) || 1)
@@ -44,6 +50,10 @@ export function updateShots(w, edt, dt) {
           s.vz *= 220 / sp
         }
       }
+    }
+    if (s.kind === 'yagwang' && s.owner === 'e') {
+      swoop(w, s, step)
+      continue
     }
     if (s.kind === 'bead') {
       beadStep(w, s, step)
@@ -95,6 +105,7 @@ export function updateShots(w, edt, dt) {
             kind: s.reflected ? 'reflect' : 'proc',
             proc: true,
             combo: !!s.reflected,
+            coinBack: s.reflected && s.kind === 'yeop' && e === s.from,
             dir: Math.sign(s.vx) || 1,
             launch: s.reflected ? [140, 150] : null,
             kb: 40,
@@ -104,6 +115,8 @@ export function updateShots(w, edt, dt) {
             school: s.reflected ? null : s.school,
           })
           if (s.reflected) {
+            if (s.kind === 'yagwang') w.run.count('thiefHits')
+            if (s.kind === 'yeop' && e === s.from) s.gone = true
             if (s.kind === 'bead' && e === s.from) {
               w.run.count('foxBeads')
               w.spirit(12)
@@ -147,7 +160,7 @@ export function updateShots(w, edt, dt) {
             w.addFx({ type: 'burst', x: s.x, y: s.y, z: s.z, r: 14, life: 0.25, color: s.color })
             w.hitstop = Math.max(w.hitstop, 3)
           }
-          if (--s.pierce < 0) {
+          if (s.gone || --s.pierce < 0) {
             s.gone = true
             break
           }

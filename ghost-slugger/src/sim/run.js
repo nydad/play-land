@@ -1,4 +1,5 @@
 // One credit's worth of night: run state, the per-stage route map, rooms and rewards.
+import { firstBall } from './fork.js'
 import { Rng, clamp } from '../core/util.js'
 import { ROUTES } from '../data/route.js'
 import { STAGES } from '../data/stages.js'
@@ -123,7 +124,11 @@ export class Run {
   nextExtend() {
     // Keep the first extend within one district, scale later ones with the longer run.
     const star = this.relics.includes('star')
-    const every = (this.arcade ? 1800000 : 1000000) * (star ? 0.75 : 1)
+    // The first one-up stays accessible. The later ones are for scoring
+    // across multiple districts, including the new ball and crown points.
+    // A suspended game keeps its next posted threshold.
+    const step = this.arcade ? (this.stitches ? 2200000 : 1800000) : 1000000
+    const every = step * (star ? 0.75 : 1)
     const steps = [star ? 75000 : 100000, this.arcade ? every : every * 0.6]
     const n = this.extends
     this.extendAt = n < steps.length ? steps[n] : steps[steps.length - 1] + every * (n - steps.length + 1)
@@ -263,6 +268,8 @@ export class Run {
   // ---------- map ----------
   newStage() {
     if (this.arcade) {
+      // Old suspends finish their exact fight before joining the new roads.
+      this.stitches ??= firstBall(this.seed)
       const cols = ROUTES[this.stage].length
       const nodes = Array.from({ length: cols + 1 }, (_, id) => ({ id, col: id, kind: 'street' }))
       this.map = { nodes, cols }

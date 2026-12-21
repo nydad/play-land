@@ -1,3 +1,4 @@
+import { batThief } from './yagwang.js'
 import { SP_CAP, spellCost, SP_UNIT, SPELL_GOLD } from '../data/spirit.js'
 // Charm effects and the shared special-move effects. Called from world/player.
 import { clamp, bodyW } from '../core/util.js'
@@ -630,7 +631,7 @@ export function reflect(w, s, p, perfect, a) {
   s.vx = dir * Math.max(240, Math.abs(s.vx) * (perfect ? 2.4 : 1.7))
   // aim at the shooter if it is roughly in line, else straight
   const target = s.from && !s.from.dead ? s.from : w.nearest(p.x + dir * 60, p.y, null, 300)
-  if ((s.backfire || s.kind === 'bead') && target) {
+  if ((s.backfire || s.kind === 'bead' || s.kind === 'yeop') && target) {
     const d = Math.max(16, Math.abs(target.x - s.x))
     s.vx = (Math.sign(target.x - s.x) || dir) * 360
     s.vy = clamp(((target.y - s.y) * 360) / d, -210, 210)
@@ -639,9 +640,10 @@ export function reflect(w, s, p, perfect, a) {
   s.vz = 0
   s.z = Math.max(s.z, 26)
   s.dmg = Math.round(s.dmg * 2.2 * boost)
-  s.pierce = perfect ? 3 : 1
+  s.pierce = s.kind === 'yeop' ? 6 : perfect ? 3 : 1
   s.life = 2
   s.reflected = true
+  if (s.kind === 'yagwang') batThief(w, s, perfect)
   if (s.backfire) startRally(w, s)
   if (s.petal && s.volley && s.from?.mv?.wall === s.volley) {
     const gap = Math.abs(p.y - s.gap) <= 6 && p.z === 0 && p.inv <= 0

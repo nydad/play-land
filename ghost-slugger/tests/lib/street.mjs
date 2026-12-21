@@ -168,6 +168,7 @@ export function playStreet(o = {}) {
     homers: run.homers,
     combo: run.bestCombo,
     perfect: run.perfects,
+    stitches: run.stitches,
     gear: run.charms.map((c) => c.id + c.r),
     duos: run.duos,
     relics: run.relics,

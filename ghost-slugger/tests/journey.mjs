@@ -1,5 +1,5 @@
 // Plays the real build in Chromium: a bot fights, the script walks every screen.
-// Usage: node tests/journey.mjs [minutes] [skill] [danbi|taejin|sori|gangsoe]   (needs `npm run build` first)
+// Usage: node tests/journey.mjs [minutes] [skill] [danbi|taejin|sori|gangsoe] [seed] after npm run build.
 import { ROSTER } from '../src/data/characters.js'
 import { launchBrowser } from './browser.mjs'
 import http from 'node:http'
@@ -13,7 +13,9 @@ const SHOTS = process.env.SHOTS || path.join(ROOT, 'output', 'journey')
 const minutes = +(process.argv[2] || 4)
 const skill = process.argv[3] || 'expert'
 const char = process.argv[4] || 'danbi'
+const seed = process.argv[5] == null ? null : Number(process.argv[5])
 if (!ROSTER.includes(char)) throw new Error('Unknown slugger ' + char)
+if (seed !== null && seed >>> 0 !== seed) throw new Error('Expected an unsigned 32-bit seed')
 fs.rmSync(SHOTS, { recursive: true, force: true })
 fs.mkdirSync(SHOTS, { recursive: true })
 
@@ -36,7 +38,7 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 await page.goto(url)
 await page.waitForFunction(() => window.__game?.scene)
 await page.evaluate(
-  ({ skill, speed, index }) => {
+  ({ skill, speed, index, seed }) => {
     const game = window.__game
     game.speed = speed
     // A clean profile must reach all four batters on its very first credit.
@@ -59,16 +61,34 @@ await page.evaluate(
       turns: [...turns],
       kills: window.__night?.kills,
       cutOff: window.__night?.tally.cutOff || 0,
-      encounters: [...encounters.values()].map(({ planned, entered, target }) => [
+      roads: window.__night?.stitches?.roads?.map((r) => r?.id),
+      upper: window.__night?.tally.goldRoad || 0,
+      lower: window.__night?.tally.restRoad || 0,
+      hunts: (window.__night?.tally.goldWon || 0) + (window.__night?.tally.goldMiss || 0),
+      shortcuts: window.__night?.tally.shortcuts || 0,
+      encounters: [...encounters.values()].map(({ planned, entered, target, field, carried }) => [
         planned,
         entered,
         target?.stopped || 0,
+        target?.kind === field && target?.spent && target.stopped != null ? field : null,
+        // A pursuer batted through an open door before the first
+        // scheduled spawn can legitimately shut out the entire pack.
+        !!carried?.has(target?.batter),
       ]),
       techniques: Object.fromEntries(
-        ['pivot', 'reentry', 'bank', 'hammer', 'greatSpells', 'ssireum', 'echoHits'].map((k) => [
-          k,
-          window.__night?.tally[k] || 0,
-        ])
+        [
+          'pivot',
+          'reentry',
+          'bank',
+          'hammer',
+          'greatSpells',
+          'ssireum',
+          'echoHits',
+          'serves',
+          'returns',
+          'golden',
+          'wallReturns',
+        ].map((k) => [k, window.__night?.tally[k] || 0])
       ),
       clock: Math.round((window.__night?.playFrames || 0) / 3600),
     })
@@ -80,16 +100,27 @@ await page.evaluate(
     // every planned slot on its own block so a summoned foe, a courier
     // or a leftover pursuer cannot hide a missing pack elsewhere.
     const encounters = new Map()
+    // Taking an alley rebuilds the remaining blocks with the chosen
+    // route. A room's object identity changes, its address and budget do not.
+    const address = (stage, room) => stage + '-' + room.index
     function watchEntrances(w) {
+      const stage = w.run.stage
       for (const room of w.blocks)
         if (room.kind === 'fight')
-          encounters.set(room, {
+          encounters.set(address(stage, room), {
             planned: room.waves.reduce((n, wave) => n + wave.list.length, 0),
             entered: 0,
+            field: room.field,
           })
+      const enter = w.enterBlock.bind(w)
+      w.enterBlock = (i) => {
+        const row = encounters.get(address(stage, w.blocks[i]))
+        if (row?.field) row.carried = new Set(w.enemies)
+        return enter(i)
+      }
       const spawn = w.spawn.bind(w)
       w.spawn = (q) => {
-        const row = encounters.get(w.room)
+        const row = encounters.get(address(stage, w.room))
         // The first three runners enter directly during the FIGHT card.
         const listed = row && (w.queue.includes(q) || (w.room.opener && w.room.waves[0].list.includes(q)))
         const enemy = spawn(q)
@@ -118,7 +149,7 @@ await page.evaluate(
         if (streets.get(id) !== s.w || s.w.trans || !s.w.belt)
           window.__failed = 'New world or cut in a street'
         const { room, cam } = s.w
-        const row = encounters.get(room)
+        const row = encounters.get(address(id, room))
         if (row && s.w.landmark) row.target = s.w.landmark
         if (room.path) {
           const key = id + '-' + room.index
@@ -176,6 +207,22 @@ await page.evaluate(
       // hold on each new screen until the runner has had a look at it
       if (s !== window.__cur) {
         window.__cur = s
+        // Optional replay of a real first credit. Limit the override to
+        // the character confirmation that constructs the run. Rendering,
+        // audio, fights and menus keep their normal random sources.
+        if (name === 'Select' && seed !== null) {
+          const update = s.update.bind(s)
+          s.update = (game) => {
+            if (s.picked < 0) return update(game)
+            const random = Math.random
+            try {
+              Math.random = () => seed / 2 ** 32
+              return update(game)
+            } finally {
+              Math.random = random
+            }
+          }
+        }
         window.__visits = (window.__visits || 0) + 1
         window.__wait = name !== 'Fight'
       }
@@ -208,7 +255,7 @@ await page.evaluate(
     }
     setInterval(window.__drive, 75)
   },
-  { skill, index: ROSTER.indexOf(char), speed: Number(process.env.GS_SPEED) || 36 }
+  { skill, index: ROSTER.indexOf(char), speed: Number(process.env.GS_SPEED) || 36, seed }
 )
 
 const seenShot = new Set()
@@ -256,25 +303,34 @@ const audit = await page.evaluate(() => window.__audit())
 console.log('run audit', JSON.stringify(audit))
 if (!finished) errors.push('Journey stopped before the ending')
 if (audit.char !== char) errors.push('Expected to play as ' + char)
+if (seed !== null && audit.seed !== seed) errors.push('Expected seed ' + seed)
 if (!audit.sameRun || audit.runs !== 1 || audit.clears !== 1 || audit.stages.join() !== '0,1,2,3,4,5')
   errors.push('Expected exactly one full night through six bosses')
 if (audit.continues !== (await page.evaluate(() => window.__night?.continues)))
   errors.push('CONTINUE count on the record sheet differs from the run')
 if (audit.legs.join() !== '15,16,16,16,16,17' || audit.encounters.length !== 96)
   errors.push('Incomplete road')
+if (
+  audit.roads?.filter(Boolean).length !== 6 ||
+  audit.upper + audit.lower !== 6 ||
+  audit.hunts !== audit.upper
+)
+  errors.push('Expected one completed alley per district and one resolved hunt per upper alley')
 const planned = audit.encounters.reduce((n, [slots]) => n + slots, 0)
 const stopped = audit.encounters.reduce((n, [, , skipped]) => n + skipped, 0)
 if (planned !== 1165 || stopped !== audit.cutOff || audit.kills + stopped < planned)
   errors.push('Incorrect roster, KO or reinforcement count')
-for (const [index, [slots, entered, skipped]] of audit.encounters.entries())
-  if (entered < 1 || entered + skipped !== slots)
+if (audit.encounters.filter((row) => row[3]).length !== audit.shortcuts)
+  errors.push('Every shortcut needs a spent landmark at its own address')
+for (const [index, [slots, entered, skipped, field, carried]] of audit.encounters.entries())
+  if (entered + skipped !== slots || (skipped && !field) || (!entered && !carried))
     errors.push('Missing encounters on block ' + index + ': ' + [slots, entered, skipped].join('/'))
 if (audit.traversed.length !== 30 || audit.turns.length !== 12)
   errors.push('Expected 30 vertical encounters on 12 distinct passages')
 if (audit.crossed.length !== 60 || audit.diagonal.length < 40)
   errors.push('Missing two-axis combat on the street')
 if (['average', 'expert'].includes(skill)) {
-  const moves = ['pivot', 'reentry', 'bank', 'hammer', 'greatSpells']
+  const moves = ['pivot', 'reentry', 'bank', 'hammer', 'greatSpells', 'serves', 'returns']
   if (char === 'gangsoe') moves.push('ssireum')
   if (char === 'sori') moves.push('echoHits')
   for (const key of moves) if (!audit.techniques[key]) errors.push('Missing technique ' + key)

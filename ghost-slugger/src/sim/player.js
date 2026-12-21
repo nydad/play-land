@@ -14,6 +14,7 @@ import { confirmHit, dodgeEdge, beginWeave, canWeave, prepareWeave, weaveStep, w
 import { streetMoves, followable, takeOff, branch, attackHeight, batKO, spikeFloor } from './techniques.js'
 import { contact, resolveAir, vaultStep, onBeat, rallyContact } from './rally.js'
 import { focusBat, releaseDrive, launchDrive } from './drive.js'
+import { ballInput, hitBack, feedBall, atPlate } from './ball.js'
 import { batReturn } from './backstop.js'
 import { batBrass } from './folk.js'
 import { batPlay } from './breakthrough.js'
@@ -330,6 +331,7 @@ export function makePlayer(w, target = {}) {
     if (inp.x !== p.runReq) p.runReq = 0
     p.inp = inp
     if (w.belt) dodgeEdge(w, p, inp)
+    if (w.belt?.orb) ballInput(w, p, inp)
     // Keep the intended direction through a hit stop, including a brief
     // touch on the stick which may have ended by the first cancel frame.
     if (inp.pa) {
@@ -786,9 +788,20 @@ export function updatePlayer(w, p, dt) {
           for (const e of w.enemies) {
             if (p.hitSet.has(e) || e.dead || e.ally || e.st === 'down') continue
             if (!w.inBox(e, x0, x1, p.y, a.depth, p.z - 10, p.z + 60)) continue
-            if (w.hit(e, { dmg: a.dmg, kind: 'air', dir: p.dir, launch: a.launch, hs: a.hs, atk: a }))
+            if (
+              w.hit(e, {
+                dmg: a.dmg,
+                kind: 'air',
+                dir: p.dir,
+                launch: a.launch,
+                hs: a.hs,
+                atk: a,
+                swingFrame: p.swingFrame,
+              })
+            )
               p.hitSet.add(e)
           }
+          if (w.belt?.orb) hitBack(w, p)
           reflectShots(w, p, p.x + p.dir * 16, p.z + 30, 26, a)
         }
         // the second press is the dive, as soon as the swing is through
@@ -808,6 +821,7 @@ export function updatePlayer(w, p, dt) {
                 w.hit(e, {
                   dmg: 13,
                   kind: 'air',
+                  swingFrame: p.swingFrame,
                   dir: p.dir,
                   launch: e.z > 6 ? [60, 0] : [70, 120],
                   spike: true,
@@ -817,6 +831,7 @@ export function updatePlayer(w, p, dt) {
                 p.hitSet.add(e)
             }
           }
+          if (w.belt?.orb) hitBack(w, p)
           reflectShots(w, p, p.x + p.dir * 14, p.z - 4, 26)
         }
       }
@@ -1098,6 +1113,9 @@ function act(w, p) {
     return true
   }
   if (wants(w, p, 'a')) {
+    // On a called return, the batter's attack takes priority over
+    // stooping for an item or spending a weapon being carried.
+    if (atPlate(w.belt?.orb, p)) return startAttack(w, p, 'j1')
     if (tryItem(w, p, startAttack)) return true
     startAttack(w, p, groundTarget(w, p) ? mv(p, 'pound') : 'j1')
     return true
@@ -1204,6 +1222,7 @@ function startAttack(w, p, id) {
   return true
 }
 function startAirSwing(w, p) {
+  if (w.belt?.edition >= 7) p.swingFrame = w.frames
   p.st = 'airswing'
   p.t = 0
   p.airSwung = true
@@ -1213,6 +1232,7 @@ function startAirSwing(w, p) {
   w.sfx('swing')
 }
 function startDive(w, p) {
+  if (w.belt?.edition >= 7) p.swingFrame = w.frames
   p.st = 'airatk'
   p.t = 0
   p.airUsed = true
@@ -1322,6 +1342,7 @@ function startSpecial(w, p) {
 function strike(w, p, a) {
   if (a.kind === 'throw') return
   // the fungo bat still meets a shot coming in on the contact frame
+  if (w.belt?.orb) hitBack(w, p)
   if (a.kind === 'item') return a.fungo && reflectShots(w, p, p.x + p.dir * 24, 34, 30, a)
   const x0 = p.dir > 0 ? p.x - a.back : p.x - a.reach
   const x1 = p.dir > 0 ? p.x + a.reach : p.x + a.back
@@ -1473,6 +1494,8 @@ function reflectShots(w, p, cx, cz, radius, a) {
       continue
     const perfect = f <= 3 || (a && a.kind === 'charge')
     procs.reflect(w, s, p, perfect, a)
+    if (w.belt?.edition >= 7 && !s.pitch)
+      feedBall(w, { kind: 'reflect', precise: perfect, dir: p.dir, swingFrame: p.swingFrame })
   }
 }
 // ---------- grab and throw ----------

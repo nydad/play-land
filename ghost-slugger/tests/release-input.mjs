@@ -158,8 +158,19 @@ try {
       assert.equal(await page.evaluate(() => window.__game.scene.run.seed), seed)
       await wait(() => window.__game.scene.w.phase === 'fight')
       if (touch) {
+        // A slow browser can finish the whole jab while tap() is
+        // returning. Check the ground swing it actually started, even
+        // when the state machine has already gone back to idle.
+        await wait(() => {
+          const g = window.__game
+          return g.scene.w.player.st === 'idle' && !g.input.held.a
+        })
+        const before = await page.evaluate(() => window.__game.scene.w.frames)
         await page.locator('#pad .b-a').tap()
-        await wait(() => window.__game.scene.w.player.st === 'atk')
+        await page.waitForFunction((frame) => {
+          const p = window.__game.scene.w.player
+          return p.swingFrame > frame && (p.atk?.kind === 'bat' || p.lastAtk?.kind === 'bat')
+        }, before)
         assert.equal(urls.size, 1, 'standalone must not fetch separate assets')
       } else {
         await page.keyboard.down('z')
@@ -206,10 +217,27 @@ try {
         await key('ArrowDown')
         await scene('NameEntry')
         await wait(() => !window.__game.input.held.down)
-        for (const k of ['ArrowUp', 'z', 'ArrowUp', 'ArrowUp', 'z', 'z']) {
+        // A slow browser can present two quick taps in the same input poll.
+        // Wait for each actual letter / cursor change and the key release.
+        for (const [k, pos, letters] of [
+          ['ArrowUp', 0, '100'],
+          ['z', 1, '100'],
+          ['ArrowUp', 1, '110'],
+          ['ArrowUp', 1, '120'],
+          ['z', 2, '120'],
+        ]) {
           await key(k)
-          await page.waitForTimeout(60)
+          await page.waitForFunction(
+            ([pos, letters]) => {
+              const { scene, input } = window.__game
+              return (
+                scene.pos === pos && scene.letters.join('') === letters && !input.held.up && !input.held.ok
+              )
+            },
+            [pos, letters]
+          )
         }
+        await key('z')
         await wait(() => !window.__game.save.pendingHi)
         const row = await page.evaluate(() => window.__game.save.hi.find((r) => r.score === 456789))
         assert.equal(row?.name, 'BCA', 'initials: Up Z Up Up Z Z')

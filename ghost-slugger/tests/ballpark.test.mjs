@@ -108,7 +108,7 @@ test('keep the combat world wide, with the full safe walking belt', () => {
   assert.equal(VH, 225)
   assert.equal(w.floor[1] - w.floor[0], 85)
   assert.equal(w.right - w.left, VW - LEFT * 2)
-  assert.equal(w.belt.edition, 6)
+  assert.equal(w.belt.edition, 7)
   assert.ok(!('ride' in w.player) && !('mounts' in w))
 })
 test('a loose cart blocks the reserve once and carries survivors through the actual bend', () => {
@@ -159,6 +159,29 @@ test('the train has real shutters and the collision follows the lights', () => {
   stepField(w, 1 / 60)
   assert.ok(a.spent)
 })
+test('a pursuer can hit the next train door before any of its twelve reinforcements board', () => {
+  const w = start(2, 10, 'danbi', 3028723187)
+  const e = w.spawn({ type: 'talgwi' })
+  w.cam.x = w.room.end
+  w.cam.y = w.room.y1
+  w.queue.length = 0
+  w.enterBlock(11)
+  const a = w.landmark
+  const scheduled = w.room.waves.reduce((n, row) => n + row.list.length, 0)
+  assert.equal(scheduled, 12)
+  assert.equal(a.kind, 'doors')
+  assert.ok(w.enemies.includes(e) && w.queue.length)
+  Object.assign(e, { x: a.x, y: a.y, z: 20, st: 'air', vx: 301, fly: { owner: 'p', by: 'throw' } })
+  stepField(w, 1 / 60)
+  assert.equal(a.batter, e)
+  assert.ok(a.spent && w.belt.bypass)
+  assert.equal(w.queue.length, 0)
+  assert.equal(a.stopped, scheduled)
+  w.director(1 / 60)
+  assert.equal(w.phase, 'go')
+  assert.equal(w.run.tally.cutOff, scheduled)
+})
+
 test('the last cart cannot drag survivors into the boss introduction', () => {
   const w = start(0, 14)
   tryField(w)

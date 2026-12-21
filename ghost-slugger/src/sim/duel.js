@@ -11,13 +11,15 @@ export const COUNTERS = {
   hunt: ['산왕 격추', 'stone', '#ffe082'],
 }
 
+const POST_INSET = 7
+export const RAM_DEPTH = 13
 export function placeTarget(w, e, m, lo, hi) {
   const mountain = m.id === 'hunt'
   const other = m.back === lo ? hi : lo
   const high = e.phase % 2 === 1
   const x = mountain
     ? clamp(w.midX + (w.player.x <= w.midX ? -1 : 1) * (e.phase === 2 ? 62 : 95), lo + 20, hi - 20)
-    : other + (other === hi ? -7 : 7)
+    : other + (other === hi ? -POST_INSET : POST_INSET)
   const y = high ? w.floor[0] + 21 : w.floor[1] - 21
   m.target = { x, y, kind: mountain ? 'cairn' : 'post', r: mountain ? 35 : 23 }
 }
@@ -25,6 +27,32 @@ export function placeTarget(w, e, m, lo, hi) {
 export function nearTarget(target, x, y) {
   if (!target) return false
   return Math.hypot(target.x - x, (target.y - y) * 1.45) <= target.r
+}
+
+// The physical stop is seven units beyond the centre of the post.
+// Predict that exact collision, then leave the aim fixed for the dash.
+// The move enters step 1 one tick before it actually samples the player.
+export function gateSignal(w, e) {
+  const m = e?.mv,
+    a = m?.target
+  if (m?.id !== 'ram' || !a || a.broken || m.punish || e.dead || m.step > 2 || m.hit) return
+  const p = w.player
+  const locked = m.seen >= 1
+  const y = locked ? e.y : p.y
+  const wall = a.x + (a.x < w.midX ? -POST_INSET : POST_INSET)
+  const lined = nearTarget(a, wall, y)
+  let dir = 0
+  if (!locked) {
+    if (!lined) dir = Math.sign(a.y - p.y)
+  } else if (Math.abs(p.y - y) <= RAM_DEPTH && (p.x - e.x) * e.dir >= -24) {
+    // Leave on the near side if there's enough space for the player's feet.
+    dir = Math.sign(p.y - y) || (y < (w.floor[0] + w.floor[1]) / 2 ? 1 : -1)
+    const safe = y + dir * (RAM_DEPTH + 2)
+    if (safe < w.floor[0] || safe > w.floor[1]) dir *= -1
+  }
+  const arrow = dir < 0 ? '↑' : '↓'
+  const text = !locked ? (lined ? '줄 유지' : arrow + ' 문에 유도') : dir ? arrow + ' 피하기' : '반격 준비'
+  return { locked, lined, dir, text }
 }
 
 export function crackTarget(w, e, m) {
@@ -181,7 +209,8 @@ export function duelDamage(w, e, info, dmg) {
   if (down) return dmg
   // Passive damage still contributes against an armoured front.
   // A broken stance, an active counter or a recovery exposes it fully.
-  if (info.kind === 'proc' && m && !m.punish && (m.signature || m.rush || m.strike)) return dmg * 0.55
+  if (info.kind === 'proc' && !info.returned && m && !m.punish && (m.signature || m.rush || m.strike))
+    return dmg * 0.55
   if (m?.punish) return dmg * (answer ? 1.48 : 1.12)
   const direct = info.kind === 'bat' || info.kind === 'air' || info.kind === 'special'
   if (!direct || answer || info.precise) return dmg

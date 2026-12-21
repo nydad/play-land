@@ -262,9 +262,30 @@ export function crackPot(w, e, info) {
 
 // A gong is a low, expanding ring, with a safe centre after it passes.
 // It can be jumped, or struck back through the centre before contact.
+const gongRadius = (t) => 8 + t * 136
 const radius = (h, p) => Math.hypot(h.x - p.x, (h.y - p.y) / 0.42)
+// The footprint can expire a tick before the expanding ring is created.
+// Follow the drummer's wind-up itself, then the live edge of the wave.
+export function incomingGong(w) {
+  for (const e of w.enemies)
+    if (
+      e.kind === 'brass' &&
+      e.st === 'tell' &&
+      !e.dead &&
+      !e.gone &&
+      w.onScreen(e.x) &&
+      radius(e, w.player) < e.def.atk.range + 7
+    )
+      return true
+  for (const h of w.hazards) {
+    if (h.kind !== 'brass' || h.gone || h.hit || !w.onScreen(h.x)) continue
+    const d = radius(h, w.player)
+    if (d >= h.r && d < gongRadius(h.life) + 7) return true
+  }
+  return false
+}
 export function brassStep(w, h) {
-  h.r = 8 + h.t * 136
+  h.r = gongRadius(h.t)
   if (!h.hit && w.player.z < 17 && Math.abs(radius(h, w.player) - h.r) < 7)
     h.hit = !!w.hurt(h.dmg, h.from, { dir: Math.sign(w.player.x - h.x) || 1, kb: 154 })
 }

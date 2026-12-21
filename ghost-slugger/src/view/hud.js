@@ -1,3 +1,6 @@
+import { px } from './wayfinding.js'
+import { footworkCue } from './footwork.js'
+import { ballCue, ballGauge } from './ball.js'
 import { SP_UNIT, SP_STOCKS, spellCost, SPELL_GOLD } from '../data/spirit.js'
 import { onBase } from '../sim/hit-run.js'
 import { objective } from '../sim/procession.js'
@@ -8,7 +11,7 @@ import { lagOf } from './health.js'
 import * as g from '../core/gfx.js'
 import { W, VW, pad, clamp, commas } from '../core/util.js'
 import { openingTime } from '../sim/knockdown.js'
-import { duelCue } from '../sim/duel.js'
+import { duelCue, gateSignal } from '../sim/duel.js'
 import { PLAYS } from '../sim/showdowns.js'
 import { CHARACTERS } from '../data/characters.js'
 import { charmById, SCHOOLS, SLOTS } from '../data/charms.js'
@@ -521,8 +524,9 @@ export function drawHud(w, run, o = {}) {
     if (run.duos.length) g.text('+' + run.duos.length, cx + 1, 5, { f: 's', c: GOLD })
     coin(219, 23, 9)
     g.text(String(run.coins), 229, 18, { f: 's', c: GOLD })
+    if (w.belt) ballGauge(w)
     // the high score: the boss and the bounty now sit in the enemy slot, so it always shows
-    if (w.belt) drawRoadMeter(w, o.hit || 'Z')
+    if (w.belt) drawRoadMeter(w, o.hit || 'Z', o.paused ? null : o.misses)
     else {
       g.text('HI', 300, 2, { f: 's', c: GOLD })
       g.text(pad(Math.max(o.hi || 0, run.score), 8), 300, 10, { f: 'm', c: '#c8c0e0' })
@@ -650,6 +654,7 @@ function drawDuel(w, sl) {
   const warning = w.belt.warning > 0 && !foe.mv && foe.st !== 'stagger'
   const move = foe.mv
   const open = foe.st === 'stagger'
+  const gate = gateSignal(w, foe)
   const tips = {
     punch: '주먹  ·  뒤로',
     stomp: '발구르기  ·  점프',
@@ -684,7 +689,7 @@ function drawDuel(w, sl) {
     : move?.punish
       ? '반격 기회'
       : move?.signature
-        ? duelCue(foe) || PLAYS[foe.type][2]
+        ? gate?.text || duelCue(foe) || PLAYS[foe.type][2]
         : foe.st === 'sig'
           ? replies[foe.sig?.id]
           : tips[move?.id]
@@ -708,7 +713,7 @@ function drawDuel(w, sl) {
       ? Math.floor(w.time * 8) % 2
         ? RED
         : CREAM
-      : open || move?.punish
+      : open || move?.punish || (gate && !gate.dir)
         ? CYAN
         : action
           ? GOLD
@@ -749,32 +754,62 @@ function opponentCue(w, hit) {
     }
   }
 }
-function drawRoadMeter(w, hit) {
+// Draw the two foot lines outside the silhouettes. Keep the arrow on
+// the open side even when the batter and the last ghost share a corner.
+function showStep(w, { foe, side }) {
+  const p = w.player
+  const a = px(p.x - w.cam.x),
+    b = px(foe.x - w.cam.x)
+  const y = px(p.y - w.cam.y),
+    target = px(foe.y - w.cam.y)
+  const left = Math.min(a, b),
+    right = Math.max(a, b)
+  const x = left + right > W ? left - 35 : right + 35
+  const base = target - 5 * side
+  for (const [color, border] of [
+    [INK, 2],
+    [CYAN, 0],
+  ]) {
+    g.line(x - 5, y, x + 5, y, color, 2 + border)
+    g.line(x, y, x, base, color, 3 + border)
+    for (const dir of [-1, 1]) g.line(x, base, x + 5 * dir, base - 5 * side, color, 3 + border)
+    g.line(x - 8, target, x + 8, target, border ? color : CREAM, 2 + border)
+  }
+}
+
+function drawRoadMeter(w, hit, misses) {
   const b = w.belt,
     p = w.player
   const loot = b.receipt && w.time - b.receipt.t < (b.receipt.life ?? 2.8) ? b.receipt : null
   const coins = w.time - b.coinAt < 1.4
   const foe = w.boss
   const warning = b.warning > 0 && !foe?.mv && foe?.st !== 'stagger'
-  const mission = objective(w) || opponentCue(w, hit)
+  const cue = ballCue(w, hit)
+  const footwork = !warning && !cue && !loot && !coins && footworkCue(w, misses, hit)
+  if (footwork?.step) showStep(w, footwork.step)
+  const mission = cue || footwork?.text || objective(w) || opponentCue(w, hit)
   const word = warning
     ? 'WARNING  ' + w.room.name
-    : loot
-      ? loot.text
-      : coins
-        ? '엽전  ·  체력 회복'
-        : mission || w.room.name
+    : cue
+      ? cue
+      : loot
+        ? loot.text
+        : coins
+          ? '엽전  ·  체력 회복'
+          : mission || w.room.name
   const color = warning
     ? Math.floor(w.time * 8) % 2
       ? RED
       : CREAM
-    : loot
-      ? loot.color
-      : coins
-        ? GOLD
-        : mission
-          ? CYAN
-          : CREAM
+    : cue
+      ? CYAN
+      : loot
+        ? loot.color
+        : coins
+          ? GOLD
+          : mission
+            ? CYAN
+            : CREAM
   const font = g.measure(word, 'm') < 137 ? 'm' : 's'
   g.text(word, 354, 3, { f: font, c: color, align: 'center' })
   const x = 291,

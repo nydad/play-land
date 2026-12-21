@@ -7,8 +7,9 @@ import { StreetWorld } from '../src/sim/street.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { LEFT } from '../src/sim/world.js'
 import { ROSTER } from '../src/data/characters.js'
-import { duelDamage, nearTarget, duelCue } from '../src/sim/duel.js'
+import { duelDamage, nearTarget, duelCue, gateSignal } from '../src/sim/duel.js'
 import { inMark } from '../src/sim/marks.js'
+import { bigBounds } from '../src/sim/enemy.js'
 
 function begin(stage, char = 'danbi') {
   const w = new StreetWorld(new Run({ stage, seed: 37, char, arcade: true }))
@@ -327,3 +328,84 @@ test('a low-health general can be beaten by the gate impact', () => {
   for (let i = 0; !w.result && i < 500; i++) w.step(blankFrame())
   assert.equal(w.result, 'clear')
 })
+
+function pinned(char, side, phase, stage) {
+  const w = begin(stage, char)
+  const e = w.boss,
+    p = w.player
+  e.phase = phase
+  e.x = bigBounds(w, e)[side > 0 ? 1 : 0]
+  p.x = w.midX + side * 86
+  e.y = p.y = (w.floor[0] + w.floor[1]) / 2
+  assert.equal(e.mv.back, undefined)
+  return w
+}
+
+test('the post marker uses the actual stopping point, even along the last fraction of the marked row', () => {
+  for (const side of [-1, 1]) {
+    const w = pinned('danbi', side, 1, 0)
+    w.step(blankFrame())
+    const m = w.boss.mv
+    const t = m.target
+    const wall = bigBounds(w, w.boss)[side > 0 ? 1 : 0]
+    assert.equal(Math.abs(t.x - wall), 7)
+    for (const offset of [-15.8, -15, -10, 0, 10, 15, 15.8]) {
+      w.player.y = t.y + offset
+      const g = gateSignal(w, w.boss)
+      assert.equal(g.lined, nearTarget(t, wall, w.player.y))
+      assert.equal(g.lined, Math.abs(offset) <= 15)
+      assert.equal(g.dir, g.lined ? 0 : -Math.sign(offset))
+    }
+  }
+})
+
+for (const char of ROSTER) {
+  test(char + ' can follow the post arrows on either side, even when blocking the retreat', () => {
+    for (const side of [-1, 1])
+      for (const phase of [1, 2]) {
+        let w = pinned(char, side, phase, 0),
+          reloaded = false
+        const phases = new Set()
+        for (let i = 0; i < 260 && w.boss.mv; i++) {
+          const e = w.boss,
+            m = e.mv,
+            f = blankFrame()
+          const sign = gateSignal(w, e)
+          if (sign) {
+            if (sign.locked) {
+              assert.ok(sign.lined)
+              assert.equal(e.dir, side)
+              phases.add(sign.dir ? 'escape' : 'safe')
+              if (m.t > 0.12 || m.step > 1) f.y = sign.dir
+            } else {
+              phases.add(sign.dir ? 'aim' : 'hold')
+              if (i >= 10) f.y = sign.dir
+            }
+          }
+          w.step(f)
+          if (m.flank && !reloaded && i >= 10) {
+            reloaded = true
+            w = copy(w)
+          }
+        }
+        assert.ok(reloaded)
+        assert.deepEqual([...phases], ['aim', 'hold', 'escape', 'safe'])
+        assert.equal(w.run.tally.gateCrash, 1)
+        assert.equal(w.stats.hurt, 0)
+        assert.equal(w.boss.st, 'stagger')
+      }
+  })
+
+  test(char + ' cannot body-block the pitcher into throwing away from the field', () => {
+    for (const side of [-1, 1])
+      for (const phase of [1, 2]) {
+        const w = pinned(char, side, phase, 1)
+        for (let i = 0; i < 200 && !w.shots.some((s) => s.backfire); i++) w.step(blankFrame())
+        const ball = w.shots.find((s) => s.backfire)
+        assert.ok(ball)
+        assert.equal(Math.sign(ball.vx), side)
+        assert.ok((w.player.x - ball.x) * side > 140)
+        assert.ok(Math.abs(w.player.y - ball.y) <= 1)
+      }
+  })
+}

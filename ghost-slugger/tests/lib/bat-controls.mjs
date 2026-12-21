@@ -357,3 +357,85 @@ export async function playBatControls(page) {
     await session.detach()
   }
 }
+
+// Exercise the timing and footwork separately. After a perfect straight,
+// stay in the wrong row on purpose. Retry that same pitch and then hit the
+// high one. Keep one finger on the stick as the other strikes the ball.
+export async function playReturnDrill(page, touch, book) {
+  const session = touch && (await page.context().newCDPSession(page))
+  const fire = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+  const tick = (n) => page.evaluate((frames) => window.tick(frames), n)
+  const waitForPitch = async (row, time) => {
+    const result = await page.evaluate(
+      ({ row, time }) => {
+        const g = window.__game,
+          d = g.scene.help.batting
+        if (!d?.practising) return 'missing drill'
+        for (let j = 0; j < 240; j++) {
+          const a = d.w.belt.orb
+          if (!d.retry && d.row === row && a?.phase === 'back' && a.t >= time) {
+            g.draw()
+            return a.land.y - d.w.player.y
+          }
+          window.tick(1)
+        }
+        return [d.row, d.retry, d.message, d.hits]
+      },
+      { row, time }
+    )
+    assert.equal(typeof result, 'number', JSON.stringify({ touch, row, time, result }))
+    return result
+  }
+  const centre = async (selector, id) => {
+    const r = await page.locator(selector).boundingBox()
+    assert.ok(r?.width && r.height)
+    return { id, x: r.x + r.width / 2, y: r.y + r.height / 2 }
+  }
+  let hits = 0
+  try {
+    for (const [row, steer] of [
+      [0, false],
+      [1, false],
+      [1, true],
+      [-1, true],
+    ]) {
+      const first = await waitForPitch(row, 0)
+      if (row) assert.ok(first * row > 18)
+      const key = row === 1 ? 'ArrowDown' : 'ArrowUp'
+      let held
+      if (steer && touch) {
+        const stick = await centre('#pad .base', 1)
+        held = { ...stick, y: stick.y + row * 37 }
+        await fire('touchStart', stick)
+        await fire('touchMove', held)
+        await page.waitForFunction((y) => window.__game.input.stick.y * y > 0.8, row)
+      } else if (steer) await page.keyboard.down(key)
+      const drift = await waitForPitch(row, 0.54)
+      const win = !row || steer
+      assert.equal(Math.abs(drift) <= 18, win, JSON.stringify({ touch, row, steer, drift }))
+      if (held) await fire('touchStart', held, await centre('#pad .b-a', 2))
+      else if (touch) await page.locator('#pad .b-a').tap({ timeout: 4000 })
+      else await page.keyboard.press('z')
+      await tick(1)
+      if (held) await fire('touchEnd')
+      else if (steer) await page.keyboard.up(key)
+      await tick(65)
+      if (win) hits++
+      const s = await page.evaluate(() => {
+        const g = window.__game,
+          d = g.scene.help.batting
+        g.draw()
+        return [
+          d.hits,
+          d.perfect,
+          d.w.run.tally.wallReturns || 0,
+          d.ok || d.message.includes('아래'),
+          JSON.stringify(g.save.book),
+        ]
+      })
+      assert.deepEqual(s, [hits, hits, +win, true, book])
+    }
+  } finally {
+    if (touch) await session.detach()
+  }
+}

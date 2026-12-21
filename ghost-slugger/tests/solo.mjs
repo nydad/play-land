@@ -1,8 +1,10 @@
 // Exercise the shipped file itself with a real origin, storage, keyboard and touchscreen.
 // Step the normal 60 Hz clock explicitly so even the midpoint of a wipe is reproducible.
 import { ZOOM } from '../src/core/util.js'
+import { playCounterDrill } from './lib/counter-browser.mjs'
+import { playPad } from './lib/pad-browser.mjs'
 import { playRelay } from './lib/relay.mjs'
-import { playBatControls } from './lib/bat-controls.mjs'
+import { playBatControls, playReturnDrill } from './lib/bat-controls.mjs'
 import { launchBrowser } from './browser.mjs'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
@@ -622,19 +624,45 @@ try {
     [890, 2],
     [923, 3],
     [480, 4],
-    [480, -1],
+    [480, 5],
   ]) {
     await page.touchscreen.tap(x, 270)
     await tick(10)
     assert.deepEqual(await status(), [true, pageIndex, frame, hp])
+    if (pageIndex === 3) {
+      await playCounterDrill(page, { lessonTap, press, tick })
+      assert.deepEqual(await status(), [true, pageIndex, frame, hp])
+      console.log(
+        'PASS  Six real boss openings, touch retry, keyboard counters and return to an untouched fight'
+      )
+    }
   }
+  const book = await page.evaluate(() => JSON.stringify(window.__game.save.book))
+  for (const touch of [true, false]) {
+    if (touch) await lessonTap(426, 46)
+    else await press('v')
+    await tick(2)
+    assert.deepEqual(await status(), [true, 5, frame, hp])
+    await playReturnDrill(page, touch, book)
+    if (touch) await page.locator('#pad .pause').tap({ timeout: 4000 })
+    else await press('Escape')
+    await tick(18)
+    assert.deepEqual(await status(), [true, 5, frame, hp])
+    assert.equal(await page.evaluate(() => window.__game.scene.help.wantsPad()), false)
+  }
+  await lessonTap(240, 135)
+  await tick(8)
+  assert.deepEqual(await status(), [true, -1, frame, hp])
+  console.log(
+    'PASS  Keyboard and two-finger touch miss a low pitch, correct the row and bank both hooks in practice'
+  )
   await press('Escape')
   await tick(3)
   const resumed = await status()
   assert.equal(resumed[0], false)
   assert.ok(resumed[2] > frame)
   assert.deepEqual(errors, [])
-  console.log('PASS  Pause help opens all five pages with keys and touch, then resumes the same fight')
+  console.log('PASS  Pause help opens all six pages with keys and touch, then resumes the same fight')
 
   await page.evaluate(() => {
     const { Run, scenes } = window.__gs
@@ -678,6 +706,14 @@ try {
   assert.deepEqual(errors, [])
   console.log(
     'PASS  Change to Sori at a boss, reload, tag in Gangsoe by touch, then let the next coin expire'
+  )
+  // The relay left a pending initials entry. Start the pad path at an empty cabinet.
+  await page.evaluate(() => localStorage.clear())
+  await start()
+  await playPad(page)
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS  Standard gamepad mapping navigates help, dodges, exits and returns three pitches with the stick'
   )
 } finally {
   await browser.close()

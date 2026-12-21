@@ -102,6 +102,9 @@ export function restoreStreet(run, snapshot) {
   // A 5.2 suspend can be midway through a differently grouped wave.
   // Keep its old deck and indices until the next street.
   else if (!w.belt.edition) w.blocks = makeStreet(run, false, true, 5)
+  // 6.0 roads were fixed. Rebuild their original waves and slopes for
+  // the whole district: a suspended projectile may span two of them.
+  else if (w.belt.edition === 6) w.blocks = makeStreet(run, false, true, 6)
   if (!w.belt.wide) {
     // Keep feet, projectiles and the current turn in world space. Only
     // the old bottom two units need clamping to the new floor.

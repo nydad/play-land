@@ -94,6 +94,13 @@ function carryDeck(w, dy) {
     p.arc.lane += dy
   }
   if (w.drive) w.drive.y += dy
+  const ball = w.belt?.orb
+  if (ball) {
+    ball.y += dy
+    if (ball.from) ball.from.y += dy
+    if (ball.land) ball.land.y += dy
+    for (const echo of ball.echoes) echo.y += dy
+  }
   if (w.trial?.act) w.trial.act.y += dy
   for (const list of [w.enemies, w.shots, w.hazards, w.fx, w.items, w.props, w.pickups]) {
     for (const a of list) {

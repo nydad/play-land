@@ -1,0 +1,401 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { scenery, PARALLAX } from '../src/view/scenery.js'
+import { crossings } from '../src/view/wayfinding.js'
+import { W, ZOOM, VW } from '../src/core/util.js'
+import { Run } from '../src/sim/run.js'
+import { StreetWorld, makeStreet } from '../src/sim/street.js'
+import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
+import {
+  firstBall,
+  offers,
+  upperLane,
+  unveilFork,
+  chooseRoad,
+  winGold,
+  huntStep,
+  goldTarget,
+  HUNT_TIME,
+} from '../src/sim/fork.js'
+import { ROSTER } from '../src/data/characters.js'
+import { SP_UNIT, SP_CAP } from '../src/data/spirit.js'
+import { ALLEYS } from '../src/data/night.js'
+import { MAX_SEAM, SEAM_IDS } from '../src/data/seams.js'
+import { jarAt } from '../src/sim/fortune.js'
+import { MIDDLE } from '../src/sim/passage.js'
+import { LEFT } from '../src/sim/world.js'
+import { reflect } from '../src/sim/procs.js'
+import { updateShots } from '../src/sim/shots.js'
+import { streetEcho } from '../src/data/echo.js'
+import { defaults, rememberBall, closeNight } from '../src/save.js'
+
+const stages = [0, 1, 2, 3, 4, 5]
+const allTypes = (blocks) => new Set(blocks.flatMap((b) => b.waves.flatMap((w) => w.list.map((q) => q.type))))
+const routes = (seed, stage, up) => {
+  const stitches = firstBall(seed)
+  if (up != null) stitches.roads[stage] = { up }
+  return makeStreet({ seed, stage, gate: 0, stitches })
+}
+
+test('every street preserves the roster, landmarks, combat budget and the unbroken route on either row', () => {
+  for (const stage of stages) {
+    const { at, high, low } = ALLEYS[stage]
+    const prev = makeStreet({ seed: 1, stage, gate: 0 }, false, true, 6)
+    const before = allTypes(prev)
+    for (let seed = 1; seed <= 12; seed++) {
+      const top = routes(seed, stage, true)
+      const bot = routes(seed, stage, false)
+      assert.deepEqual(top.slice(0, at), bot.slice(0, at))
+      assert.deepEqual(top, routes(seed, stage, true))
+      assert.equal(top[at].name, high)
+      assert.equal(bot[at].name, low)
+      assert.equal(top[at].path.dir, -1)
+      assert.equal(bot[at].path.dir, 1)
+      for (const street of [top, bot]) {
+        assert.deepEqual(allTypes(street), before)
+        const marks = street.flatMap((b) => b.waves.flatMap((w) => w.list.filter((q) => q.gold)))
+        assert.equal(marks.length, street === top ? 1 : 0)
+        for (const [i, block] of street.entries()) {
+          assert.equal(block.travel, prev[i].travel)
+          assert.equal(block.cost, prev[i].cost)
+          assert.equal(block.field, prev[i].field)
+          assert.equal(block.limit, prev[i].limit)
+          assert.equal(block.leader, prev[i].leader)
+          assert.deepEqual(
+            block.waves.map((w) => w.list.length),
+            prev[i].waves.map((w) => w.list.length)
+          )
+          if (i) {
+            assert.equal(block.at, street[i - 1].end)
+            assert.equal(block.y0, street[i - 1].y1)
+          }
+          for (const q of block.path?.points || []) {
+            assert.ok(q.x >= 0 && q.x <= block.path.width)
+            assert.ok(q.y >= 0 && q.y <= block.path.height)
+          }
+        }
+      }
+    }
+  }
+})
+
+test('the introductory sequence is stable while later packs and diagonals can change', () => {
+  const opening = routes(1, 0)
+  const scripts = new Set(),
+    paths = new Set()
+  for (let seed = 1; seed < 21; seed++) {
+    const row = routes(seed, 0)
+    assert.deepEqual(
+      row.slice(0, 2).map((b) => b.path),
+      opening.slice(0, 2).map((b) => b.path)
+    )
+    assert.deepEqual(row[0].waves.slice(0, 2), opening[0].waves.slice(0, 2))
+    scripts.add(JSON.stringify(row.flatMap((b) => b.waves.map((w) => w.list.map((q) => q.type).sort()))))
+    paths.add(JSON.stringify(row.map((b) => b.path)))
+  }
+  assert.equal(scripts.size, 20)
+  assert.ok(paths.size >= 15)
+})
+
+test('every combination of recovery, win or loss has two different legal offers in every district', () => {
+  const starts = new Set()
+  function visit(run) {
+    if (run.stage === 6) return
+    const options = offers(run)
+    assert.deepEqual(options, offers(run))
+    assert.notEqual(options.up, options.down)
+    for (const [type, amount] of [
+      ['up', 1],
+      ['up', 2],
+      ['down', 1],
+    ]) {
+      const id = options[type]
+      assert.ok(SEAM_IDS.includes(id))
+      const levels = { ...run.stitches.levels }
+      assert.ok(!levels[id] || levels[id] < MAX_SEAM)
+      levels[id] = Math.min(MAX_SEAM, (levels[id] || 0) + amount)
+      visit({ ...run, stage: run.stage + 1, stitches: { ...run.stitches, levels } })
+    }
+  }
+  for (let seed = 1; seed <= 32; seed++) {
+    const stitches = firstBall(seed)
+    starts.add(stitches.first)
+    assert.equal(stages.filter((stage) => jarAt(seed, stage) >= 0).length, 3)
+    visit({ seed, stage: 0, stitches })
+  }
+  assert.deepEqual(starts, new Set(SEAM_IDS))
+})
+
+function crossing(stage, seed = 1, char = 'danbi') {
+  const w = new StreetWorld(new Run({ arcade: true, stage, seed, char }))
+  const i = ALLEYS[stage].at
+  w.enterBlock(i - 1)
+  w.cam.x = w.room.end
+  w.cam.y = w.room.y1
+  w.left = w.cam.x + LEFT
+  w.right = w.cam.x + VW - LEFT
+  w.player.x = w.left + 70
+  w.player.y = w.cam.y + MIDDLE
+  w.phase = 'go'
+  w.queue = []
+  w.enemies = []
+  w.props = []
+  w.pickups = []
+  w.updateCamera(1 / 60)
+  assert.ok(w.belt.fork)
+  return w
+}
+function resume(w) {
+  const s = JSON.parse(JSON.stringify({ run: w.run, snapshot: captureStreet(w) }))
+  return restoreStreet(Run.fromJSON(s.run), s.snapshot)
+}
+
+test('change lanes at the last step, including after a suspend. A runner staying in the middle takes the rest stop', () => {
+  for (const stage of stages) {
+    const original = crossing(stage)
+    const { up, down } = original.belt.fork
+    for (const high of [true, false]) {
+      const w = resume(original),
+        p = w.player
+      p.hp = 38
+      if (high) p.y -= 19
+      assert.equal(upperLane(w), high)
+      const id = high ? up : down,
+        lv = w.run.stitches.levels[id] || 0,
+        rng = w.run.rng.s
+      unveilFork(w)
+      assert.equal(w.run.rng.s, rng)
+      w.director(1 / 60)
+      assert.equal(w.room.index, ALLEYS[stage].at)
+      assert.equal(w.room.name, high ? ALLEYS[stage].high : ALLEYS[stage].low)
+      assert.equal(w.run.stitches.levels[id], lv + 1)
+      assert.equal(p.hp, high ? 38 : 56)
+      assert.equal(chooseRoad(w), false)
+      assert.equal(w.run.tally[high ? 'goldRoad' : 'restRoad'], 1)
+      const next = resume(w)
+      assert.deepEqual(next.blocks, w.blocks)
+      assert.equal(!!next.belt.hunt, high)
+    }
+  }
+})
+
+test('a throw cannot spend an alley while the runner is down. A held turn can finish after standing up', () => {
+  for (const hero of ROSTER)
+    for (const y of [-1, 1]) {
+      const w = crossing(5, 5, hero)
+      const p = w.player
+      const stage = w.run.stage
+      p.y = w.floor[y < 0 ? 1 : 0]
+      for (const state of ['clinch', 'hurt', 'knock', 'down', 'getup']) {
+        p.st = state
+        w.director(1 / 60)
+        assert.ok(w.belt.fork)
+        assert.equal(w.run.stitches.roads[stage], null)
+      }
+      p.st = 'idle'
+      w.step({ x: 1, y })
+      assert.ok(w.belt.fork)
+      const saved = resume(w)
+      for (const road of [w, saved]) {
+        for (let i = 0; i < 75 && road.belt.fork; i++) road.step({ x: 1, y })
+        assert.equal(road.run.stitches.roads[stage].up, y < 0)
+      }
+      assert.equal(w.frames, saved.frames)
+    }
+})
+
+test('a feint at the very last step can be cancelled and a stalled turn cannot lock the exit', () => {
+  for (const release of [true, false]) {
+    const w = crossing(0)
+    w.player.inp.y = -1
+    w.director(1 / 60)
+    assert.ok(w.belt.fork)
+    if (release) w.player.inp.y = 0
+    else w.time += 1.2
+    w.director(1 / 60)
+    assert.equal(w.run.stitches.roads[0].up, false)
+  }
+})
+
+function hunt() {
+  const w = crossing(0)
+  w.player.y = w.cam.y + MIDDLE - 16
+  w.director(1 / 60)
+  const q = w.queue.find((q) => q.gold)
+  const e = w.spawn(q)
+  assert.equal(w.belt.hunt.target, e)
+  huntStep(w)
+  assert.equal(w.belt.hunt.until, null)
+  Object.assign(e, { st: 'move', x: w.right - 12, y: w.player.y, z: 0, inv: 0, hp: 500, max: 500 })
+  huntStep(w)
+  assert.equal(w.belt.hunt.until, w.time + HUNT_TIME)
+  return w
+}
+test('a live crown retains one target by identity. Neither the bonus nor the book can be collected twice', () => {
+  const w = resume(hunt()),
+    r = w.run,
+    road = r.stitches.roads[0]
+  assert.ok(w.enemies.includes(w.belt.hunt.target))
+  const first = w.belt.hunt.target
+  goldTarget(w, w.player)
+  assert.equal(first, w.belt.hunt.target)
+  const n = r.stitches.levels[road.id]
+  w.hit(first, { kind: 'proc', proc: true, goldBall: true, dmg: 4 })
+  assert.ok(first.hp > 0)
+  assert.equal(r.stitches.levels[road.id], n + 1)
+  assert.equal(road.bonus, true)
+  winGold(w)
+  assert.equal(r.tally.goldWon, 1)
+  const save = defaults()
+  r.tally.serves = 1
+  assert.ok(rememberBall(save, r))
+  assert.equal(save.book.crown0, 1)
+  assert.equal(rememberBall(save, r), false)
+  const b = { ...save.book }
+  r.tally.goldWon = 0
+  r.stitches = firstBall(8)
+  rememberBall(save, r)
+  assert.equal(save.book.hunt, b.hunt)
+})
+
+test('a retreat does not move the coin warning. A reflected coin can win the hunt against a healthy carrier', () => {
+  let w = hunt()
+  w.time += 1
+  huntStep(w)
+  const line = w.belt.hunt.aim.y
+  w.player.y += 28
+  w.time += 0.81
+  huntStep(w)
+  w = resume(w)
+  const s = w.shots.find((s) => s.kind === 'yeop')
+  const carrier = w.belt.hunt.target
+  assert.equal(s.y, line)
+  assert.equal(s.from, carrier)
+  assert.equal(s.reflect, true)
+  for (let k = 0; k < 150 && s.x > w.player.x + 27; k++) updateShots(w, 1 / 60, 1 / 60)
+  assert.equal(s.gone, undefined)
+  w.player.y = line
+  reflect(w, s, w.player, true, {})
+  for (let k = 0; k < 170 && !s.gone; k++) updateShots(w, 1 / 60, 1 / 60)
+  assert.ok(carrier.hp > 0)
+  assert.equal(w.run.tally.coinBacks, 1)
+  assert.equal(w.run.tally.goldWon, 1)
+})
+test('expiring a hunt keeps its first thread. Only a shortcut on that very alley wins immediately', () => {
+  for (const action of ['expired', 'shortcut', 'later']) {
+    const w = hunt()
+    const initial = { ...w.run.stitches.levels }
+    if (action === 'later') w.belt.index++
+    w.belt.bypass = action !== 'expired'
+    if (action !== 'shortcut') w.time += HUNT_TIME
+    huntStep(w)
+    assert.equal(w.belt.hunt, null)
+    assert.equal(w.run.stitches.roads[0].bonus, action === 'shortcut')
+    if (action !== 'shortcut') assert.deepEqual(w.run.stitches.levels, initial)
+  }
+})
+
+test('a crown at level three grants a full stock on every character. The five-stock limit still applies', () => {
+  for (const char of ROSTER)
+    for (const start of [0, SP_CAP - 25]) {
+      const w = crossing(5, 1, char)
+      const id = w.belt.fork.up
+      w.run.stitches.levels[id] = 2
+      w.player.y = w.floor[0]
+      w.player.sp = start
+      w.director(1 / 60)
+      assert.equal(w.run.stitches.levels[id], 3)
+      winGold(w)
+      assert.equal(w.player.sp, Math.min(SP_CAP, start + SP_UNIT))
+      assert.equal(w.run.stitches.levels[id], 3)
+    }
+})
+
+test('a failed night sends one useful clue to the next visit, without changing the next deal', () => {
+  const r = new Run({ seed: 2, char: 'danbi', arcade: true })
+  const s = defaults()
+  const line = () => streetEcho(r, s.book.last, 'story')
+  assert.equal(line(), 'story')
+  r.tally.serves = 1
+  closeNight(s, r, false)
+  assert.match(line(), /마름모/)
+  r.tally.returns = 1
+  r.stitches.roads[0] = { up: true, id: 'wind', bonus: false }
+  r.stage = 2
+  r.newStage()
+  r.pos = r.map.cols
+  const before = JSON.stringify(r)
+  closeNight(s, r, false)
+  assert.match(line(), /명부/)
+  assert.equal(JSON.stringify(r), before)
+  r.stage = 1
+  assert.equal(line(), 'story')
+  r.stage = 0
+  assert.match(line(), /엽전/)
+  const snapshot = JSON.stringify(s.book.last)
+  r.stitches.roads[0].bonus = true
+  rememberBall(s, r)
+  for (const k of ['daily', 'demo']) {
+    r[k] = true
+    closeNight(s, r, true)
+    assert.equal(line(), 'story')
+    r[k] = false
+  }
+  assert.equal(JSON.stringify(s.book.last), snapshot)
+  r.tally.feasts = 1
+  r.stage = 5
+  closeNight(s, r, true)
+  assert.match(line(), /흑범/)
+  r.stage = 0
+  assert.match(line(), /단지/)
+})
+
+test('locking either alley cannot change a single mural, stair or floor already visible at the fork', () => {
+  for (const stage of stages)
+    for (let seed = 1; seed <= 12; seed++) {
+      const view = (up) => {
+        const blocks = routes(seed, stage, up),
+          w = { stage, blocks, belt: { edition: 7, winding: true } }
+        const at = blocks[ALLEYS[stage].at].at
+        const { panels, floors } = scenery(w)
+        const clip = Math.round(at * ZOOM) + W + 14
+        const sky = Math.round(at * ZOOM * PARALLAX) + W + 14
+        for (let i = 1; i < panels.length; i++)
+          assert.equal(panels[i - 1].x + panels[i - 1].width, panels[i].x)
+        assert.ok(floors.every((q, i) => !i || q.x > floors[i - 1].x))
+        return {
+          panels: panels.filter((q) => q.x < sky),
+          floors: floors.filter((q) => q.x < clip),
+          steps: crossings(w).filter((q) => q.start < clip),
+        }
+      }
+      assert.deepEqual(view(true), view(null))
+      assert.deepEqual(view(false), view(null))
+    }
+})
+
+test('new score economy keeps the first extra life and honours an old posted threshold', () => {
+  const r = new Run({ seed: 18, char: 'sori', arcade: true, gate: 2 })
+  const lives = r.lives
+  r.addScore(99999)
+  assert.equal(r.lives, lives)
+  r.addScore(1)
+  assert.equal(r.lives, lives + 1)
+  assert.equal(r.extendAt, 2200000)
+  r.addScore(2099999)
+  assert.equal(r.lives, lives + 1)
+  r.addScore(1)
+  assert.equal(r.lives, lives + 2)
+  assert.equal(r.extendAt, 4400000)
+  r.continueRun()
+  assert.equal(r.extendAt, 100000)
+  const v6 = JSON.parse(JSON.stringify(r))
+  delete v6.stitches
+  const old = Run.fromJSON(v6)
+  old.addScore(100000)
+  assert.equal(old.extendAt, 1800000)
+  old.newStage()
+  old.addScore(1700000)
+  assert.equal(old.extends, 2)
+  assert.equal(old.extendAt, 4400000)
+})

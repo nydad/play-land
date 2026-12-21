@@ -1,12 +1,13 @@
 // Projections shared by the street renderer, the direction sign and the pause map.
 import { ZOOM, clamp } from '../core/util.js'
+import { ALLEYS } from '../data/night.js'
 import { ahead } from '../sim/path.js'
 import { distance } from '../sim/passage.js'
 export const px = (x) => Math.round(x * ZOOM)
 const cache = new WeakMap()
 
 export function crossings(w) {
-  if (cache.has(w)) return cache.get(w)
+  if (cache.has(w.blocks)) return cache.get(w.blocks)
   const places = []
   for (const r of w.blocks) {
     const q = r.pass
@@ -15,7 +16,10 @@ export function crossings(w) {
     const start = px(r.at) + 124,
       end = px(last.end) + 124
     const spans = []
-    const group = { start, end, q, top: r.y0, dir: r.path.dir, spans }
+    // At the fork the masonry already in view must keep its texture
+    // origin. The actual camera scroll still follows the chosen slope.
+    const shared = w.belt?.edition >= 7 && r.index === ALLEYS[w.stage].at
+    const group = { start, end, q, top: r.y0, dir: shared ? 1 : r.path.dir, spans }
     const fixed = q?.kind === 'lift' || q?.kind === 'signal'
     if (fixed) spans.push([start, end])
     else {
@@ -40,7 +44,7 @@ export function crossings(w) {
     }
     if (q || spans.length) places.push(group)
   }
-  cache.set(w, places)
+  cache.set(w.blocks, places)
   return places
 }
 // A compact chevron fixed to the outside edge. When the player already

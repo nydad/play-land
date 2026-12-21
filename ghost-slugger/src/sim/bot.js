@@ -3,7 +3,7 @@
 // (Taejin's FLYING KNEE), jump attacks (Taejin's AIR x2), POUND/SLAM, GRAB and the throws, DODGE
 // ATTACK, items, props and SPECIAL. A tier is how often it reaches for each of these and how well it
 // does them, not only how fast it reacts. Every choice comes off its own seeded rng.
-import { readStreet, readShowdown, readRelay } from './tactics.js'
+import { readStreet, readShowdown, readRelay, readLanding, takeLane } from './tactics.js'
 import { crossed } from './weave.js'
 import { ahead } from './path.js'
 import { onBeat } from './rally.js'
@@ -277,7 +277,14 @@ export class Bot {
     const free = ['idle', 'walk', 'atk', 'charge'].includes(p.st)
     const reading =
       free && w.belt && w.phase === 'fight' && (w.arena ? readShowdown(this, w) : readStreet(this, w))
-    const follow = !reading && !threat && !jump && free && w.belt && w.phase === 'fight' && readRelay(this, w)
+    const follow =
+      !reading &&
+      !threat &&
+      !jump &&
+      free &&
+      w.belt &&
+      w.phase === 'fight' &&
+      (readLanding(this, w) || readRelay(this, w))
     const running = w.belt && (w.phase === 'go' || (w.belt.rushing && this.chance(w.room, 'carry', s.safe)))
     if (reading || follow) {
       this.chg = this.plan = null
@@ -357,6 +364,7 @@ export class Bot {
         }
       }
     }
+    if (w.belt?.fork && !threat && !jump) takeLane(this, w, out)
     // edges
     const f = {
       x: out.x,

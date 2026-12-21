@@ -1,9 +1,9 @@
 // The opening at-bat belongs to the boss. Each new phase reprises it with
 // another beat. Between them the boss reads distance, without rolling the
 // same safe option (e.g. another summon) indefinitely.
-import { clamp, approach } from '../core/util.js'
+import { clamp, approach, bodyW } from '../core/util.js'
 import { bigBounds } from './enemy.js'
-import { placeTarget, nearTarget, crackTarget } from './duel.js'
+import { placeTarget, nearTarget, crackTarget, RAM_DEPTH } from './duel.js'
 import { SHOT_DEPTH } from './marks.js'
 
 export const PLAYS = {
@@ -160,6 +160,30 @@ function rangeTarget(w, e, p) {
   return bigBounds(w, e)[p.x < w.midX ? 1 : 0]
 }
 
+// Get to the far edge before committing. A large body walking straight
+// into a slugger is stopped by bigStep. Starting on the same side used to
+// pin the general there until the timeout, facing away from the marked door.
+// Step around the slugger on the floor, then return to the aiming row.
+function takePosition(w, e, p, m, dt, speed, tracking) {
+  let y = p.y
+  if (w.belt?.edition >= 7) {
+    const d = m.back > w.midX ? 1 : -1
+    const gap = (p.x - e.x) * d
+    const width = bodyW(e) + 10
+    if (gap < -width || gap > width + 48) m.flank = 0
+    else if (!m.flank && gap >= 0 && e.x !== m.back) {
+      const dy = e.y - p.y
+      m.flank = Math.abs(dy) > 9 ? Math.sign(dy) : p.y < (w.floor[0] + w.floor[1]) / 2 ? 1 : -1
+    }
+    if (m.flank) {
+      if (p.y + m.flank * 15 < w.floor[0] || p.y + m.flank * 15 > w.floor[1]) m.flank *= -1
+      y = clamp(p.y + m.flank * 25, ...w.floor)
+    }
+  }
+  e.x = approach(e.x, m.back, dt * speed)
+  e.y = approach(e.y, y, dt * tracking)
+}
+
 // 1. The general is too heavy to turn. Lure him into the wall. At RAGE
 // there is a low wave along the crushed lane on impact.
 function ram(w, e, p, m, dt) {
@@ -171,8 +195,7 @@ function ram(w, e, p, m, dt) {
     }
     const dir = Math.sign(m.back - e.x)
     e.frame = e.def.sprite[1]
-    e.x = approach(e.x, m.back, dt * 315)
-    e.y = approach(e.y, p.y, dt * 120)
+    takePosition(w, e, p, m, dt, 315, 120)
     face(e, p)
     dashTrail(w, e, e.frame, -dir, '#ffcf3f')
     // Give the player time to line up with the post even when
@@ -182,10 +205,10 @@ function ram(w, e, p, m, dt) {
     const delay = e.phase >= 2 ? 0.57 : 0.81
     e.frame = e.def.sprite[2]
     if (begin(m)) {
-      e.dir = e.x < w.midX ? 1 : -1
+      e.dir = (w.belt?.edition >= 7 ? m.back : e.x) < w.midX ? 1 : -1
       e.y = p.y
       warn(w, e, delay)
-      lane(w, e, e.x - e.dir * 24, e.y, e.dir, 13, delay)
+      lane(w, e, e.x - e.dir * 24, e.y, e.dir, RAM_DEPTH, delay)
     }
     if (m.t >= delay) {
       next(m)
@@ -198,7 +221,7 @@ function ram(w, e, p, m, dt) {
     dashTrail(w, e, playPose(e) || e.frame, e.dir, '#ff6254')
     if (
       !m.hit &&
-      Math.abs(p.y - e.y) <= 13 &&
+      Math.abs(p.y - e.y) <= RAM_DEPTH &&
       (p.x - e.x) * e.dir >= -24 &&
       (p.x - e.x) * e.dir <= 38 &&
       p.z < 34
@@ -309,8 +332,7 @@ function battery(w, e, p, m, dt) {
     if (begin(m)) m.back = rangeTarget(w, e, p)
     face(e, p)
     e.frame = e.def.sprite[1]
-    e.x = approach(e.x, m.back, dt * 345)
-    e.y = approach(e.y, p.y, dt * 135)
+    takePosition(w, e, p, m, dt, 345, 135)
     if (m.t > 0.26 && (m.back === e.x || m.t > 0.95)) next(m)
   } else if (m.step <= n * 2) {
     const wind = m.step % 2
@@ -319,7 +341,7 @@ function battery(w, e, p, m, dt) {
       const delay = (e.phase === 1 ? [0.74, 0.54, 0.67] : [0.61, 0.84, 0.48])[i]
       e.frame = e.def.sprite[2]
       if (begin(m)) {
-        e.dir = e.x < w.midX ? 1 : -1
+        e.dir = (w.belt?.edition >= 7 ? m.back : e.x) < w.midX ? 1 : -1
         m.aim = p.y
         m.lane = lane(w, e, e.x, m.aim, e.dir, SHOT_DEPTH, delay, true)
         warn(w, e, delay)

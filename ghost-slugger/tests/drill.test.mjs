@@ -1,6 +1,7 @@
 import { ROSTER } from '../src/data/characters.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { BattingPractice } from '../src/sim/batting-practice.js'
 import { Drill, EXAMPLES } from '../src/sim/drill.js'
 import { blankFrame } from '../src/core/input.js'
 
@@ -60,3 +61,45 @@ for (const char of ROSTER) {
     }
   })
 }
+
+for (const char of ROSTER) {
+  test(char + ' practises the straight return and both curves at live speed, then banks each ball', () => {
+    const d = new BattingPractice(char)
+    for (const [i, row] of [0, 1, -1].entries()) {
+      const w = d.w,
+        run = w.run
+      assert.ok(run.demo)
+      assert.equal(d.row, row)
+      let pressed = false
+      for (let j = 0; j < 310 && d.w === w; j++) {
+        const a = w.belt.orb,
+          f = blankFrame()
+        if (a && !d.retry) {
+          const dy = a.land.y - w.player.y
+          f.y = Math.abs(dy) > 5 ? Math.sign(dy) : 0
+          if (a.phase === 'back' && a.t >= 0.55 && !pressed) f.pa = f.a = pressed = true
+          else if (pressed) f.ra = true
+        }
+        d.tryMove(f)
+      }
+      assert.equal(run.tally.returns, 1)
+      assert.equal(run.tally.wallReturns, 1)
+      assert.equal(d.hits, i + 1)
+      assert.equal(d.perfect, i + 1)
+      assert.notEqual(d.w, w)
+    }
+  })
+}
+test('an early swing or a held button cannot clear batting practice. The same pitch returns', () => {
+  const d = new BattingPractice('gangsoe')
+  for (const hold of [false, true]) {
+    const w = d.w
+    for (let i = 0; i < 290 && w === d.w; i++)
+      d.tryMove({ ...blankFrame(), a: hold || i === 58, pa: i === 58, ra: !hold && i === 59 })
+    assert.notEqual(d.w, w)
+    assert.equal(d.row, 0)
+    assert.equal(d.hits, 0)
+  }
+  d.start(false)
+  assert.equal(d.practising, false)
+})

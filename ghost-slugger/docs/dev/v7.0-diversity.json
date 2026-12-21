@@ -1,0 +1,169 @@
+{
+  "seeds": 60,
+  "v6": {
+    "street": {
+      "total": 96,
+      "changed": 0,
+      "identical": 96,
+      "changedPairs": 0
+    },
+    "roster": {
+      "total": 96,
+      "changed": 0,
+      "identical": 96,
+      "changedPairs": 0
+    },
+    "packs": {
+      "total": 268,
+      "changed": 0,
+      "identical": 268,
+      "changedPairs": 0
+    },
+    "entrance": {
+      "total": 268,
+      "changed": 266,
+      "identical": 2,
+      "changedPairs": 0.9646724007083228
+    },
+    "boss": {
+      "total": 6,
+      "changed": 6,
+      "identical": 0,
+      "changedPairs": 0.6638418079096045
+    },
+    "opponents": {
+      "total": 1165,
+      "meanChanged": 0,
+      "share": 0
+    }
+  },
+  "v7": {
+    "jar": {
+      "total": 6,
+      "changed": 6,
+      "identical": 0,
+      "changedPairs": 0.5986817325800377
+    },
+    "street": {
+      "total": 96,
+      "changed": 47,
+      "identical": 49,
+      "changedPairs": 0.33984816384180794
+    },
+    "roster": {
+      "total": 96,
+      "changed": 95,
+      "identical": 1,
+      "changedPairs": 0.9742525894538606
+    },
+    "packs": {
+      "total": 268,
+      "changed": 233,
+      "identical": 35,
+      "changedPairs": 0.7799835567923097
+    },
+    "entrance": {
+      "total": 268,
+      "changed": 266,
+      "identical": 2,
+      "changedPairs": 0.9706003878910532
+    },
+    "boss": {
+      "total": 6,
+      "changed": 6,
+      "identical": 0,
+      "changedPairs": 0.6638418079096045
+    },
+    "opponents": {
+      "total": 1165,
+      "meanChanged": 416.1847457627118,
+      "share": 0.3572401251182076
+    }
+  },
+  "upper": {
+    "jar": {
+      "total": 6,
+      "changed": 6,
+      "identical": 0,
+      "changedPairs": 0.5986817325800377
+    },
+    "street": {
+      "total": 96,
+      "changed": 47,
+      "identical": 49,
+      "changedPairs": 0.33984816384180794
+    },
+    "roster": {
+      "total": 96,
+      "changed": 95,
+      "identical": 1,
+      "changedPairs": 0.9742525894538606
+    },
+    "packs": {
+      "total": 268,
+      "changed": 233,
+      "identical": 35,
+      "changedPairs": 0.7799835567923097
+    },
+    "entrance": {
+      "total": 268,
+      "changed": 266,
+      "identical": 2,
+      "changedPairs": 0.9701640104561936
+    },
+    "boss": {
+      "total": 6,
+      "changed": 6,
+      "identical": 0,
+      "changedPairs": 0.6638418079096045
+    },
+    "opponents": {
+      "total": 1165,
+      "meanChanged": 416.1847457627118,
+      "share": 0.3572401251182076
+    }
+  },
+  "lower": {
+    "jar": {
+      "total": 6,
+      "changed": 6,
+      "identical": 0,
+      "changedPairs": 0.5986817325800377
+    },
+    "street": {
+      "total": 96,
+      "changed": 47,
+      "identical": 49,
+      "changedPairs": 0.33984816384180794
+    },
+    "roster": {
+      "total": 96,
+      "changed": 95,
+      "identical": 1,
+      "changedPairs": 0.9742525894538606
+    },
+    "packs": {
+      "total": 268,
+      "changed": 233,
+      "identical": 35,
+      "changedPairs": 0.7799835567923097
+    },
+    "entrance": {
+      "total": 268,
+      "changed": 266,
+      "identical": 2,
+      "changedPairs": 0.9702904966691964
+    },
+    "boss": {
+      "total": 6,
+      "changed": 6,
+      "identical": 0,
+      "changedPairs": 0.6638418079096045
+    },
+    "opponents": {
+      "total": 1165,
+      "meanChanged": 416.1847457627118,
+      "share": 0.3572401251182076
+    }
+  }
+}

@@ -1,6 +1,20 @@
 // Dojo upgrades, records, options and the how-to page.
+import { SEAMS, SEAM_IDS } from '../data/seams.js'
+import { spiritBall } from '../view/ball.js'
+import { STAGES } from '../data/stages.js'
+import { ENEMIES } from '../data/enemies.js'
+import { CounterPractice } from '../sim/counter-practice.js'
+import { BattingPractice } from '../sim/batting-practice.js'
 import { Drill, PER_PAGE } from '../sim/drill.js'
-import { drillTarget, showDrill, showPractice } from '../view/drill.js'
+import {
+  showBatting,
+  drillTarget,
+  showDrill,
+  showPractice,
+  counterTarget,
+  counterList,
+  showCounter,
+} from '../view/drill.js'
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas } from '../core/util.js'
 import { Menu, panel, para, hints, btn, title, HI_TITLE, RANKS, hiStage, hiChar, C } from '../view/ui.js'
@@ -187,7 +201,7 @@ const gateHow = (n) =>
 
 // RECORDS: three pages. HI-SCORE (with the title each entry earned), FEATS (the checklist and what
 // each one opens), STATS. LEFT/RIGHT turns; touch taps the arrows.
-const PAGES = [HI_TITLE, 'FEATS', 'STATS']
+const PAGES = [HI_TITLE, 'FEATS', 'STATS', '도깨비공']
 const KIND = { charm: 'CHARM', duo: 'DUO', relic: 'TREASURE', event: 'EVENT' }
 export class Records {
   constructor(page = 0) {
@@ -233,7 +247,8 @@ export class Records {
     g.text('▶', W - 20, 32, { f: 'm', c: C.dim, align: 'right' })
     if (this.page === 0) this.hiscore(s)
     else if (this.page === 1) this.feats(s)
-    else this.stats(s)
+    else if (this.page === 2) this.stats(s)
+    else this.ballBook(s.book || {})
     hints(game, [
       ['ok', 'PAGE'],
       ['back', 'BACK'],
@@ -277,6 +292,50 @@ export class Records {
       g.text(f.kr, x + 10, y + 9, { f: 's', c: have ? C.dim : '#5a5080' })
       if (scouted) g.text('SCOUT', x + 214, y + 9, { f: 's', c: C.cyan, align: 'right' })
     })
+  }
+  ballBook(b) {
+    panel(16, 48, W - 32, 200)
+    g.text('다섯 빛깔  ·  최고 단계', 30, 58, { f: 'm', c: C.gold })
+    g.text('금관 사냥  ·  지점별 첫 성공', 256, 58, { f: 'm', c: C.gold })
+    g.rect(236, 55, 1, 138, C.line)
+    SEAM_IDS.forEach((id, i) => {
+      const d = SEAMS[id],
+        y = 82 + i * 23,
+        lv = b[id] || 0
+      if (lv) spiritBall(41, y, id)
+      else g.oval(41, y, 7, 7, C.line)
+      g.text(d.name, 58, y - 5, { f: 'm', c: lv ? d.color : C.dim })
+      g.text(d.tag, 105, y - 5, { f: 'm', c: lv ? C.cream : C.dim })
+      for (let j = 0; j < 3; j++) g.rect(148 + j * 12, y - 3, 9, 6, lv > j ? d.color : C.line)
+      if (lv === 3) g.text('각성', 194, y - 5, { f: 'm', c: C.gold })
+    })
+    STAGES.forEach((stage, i) => {
+      const y = 78 + i * 18
+      const filled = b['crown' + i] === 1
+      g.text(filled ? '★' : '□', 257, y, { f: 'm', c: filled ? C.gold : C.line })
+      g.text('0' + (i + 1), 277, y, { f: 'm', c: filled ? C.gold : C.dim })
+      g.text(stage.name, 310, y, { f: 'm', c: filled ? C.cream : C.dim })
+    })
+    g.rect(28, 192, 424, 1, C.line)
+    g.text('한 판 최고', 30, 204, { f: 'm', c: C.gold })
+    const best = [
+      ['되치기', 'return'],
+      ['정타', 'gold'],
+      ['벽 반사', 'wall'],
+      ['금관', 'hunt'],
+    ]
+    best.forEach(([name, key], i) => {
+      const x = 106 + 85 * i
+      g.text(name, x, 204, { f: 'm', c: C.dim })
+      g.text(String(b[key] || 0), x + 70, 204, { f: 'm', align: 'right', c: C.cream })
+    })
+    const left = SEAM_IDS.find((id) => !(b[id] >= 3))
+    const tip = left
+      ? SEAMS[left].name + '  ·  같은 힘을 세 번 모아 각성시켜 보자.'
+      : b.hunt === 6
+        ? '다섯 빛깔과 여섯 금관을 모두 손에 넣었다!'
+        : '하룻밤에 금관 여섯 개를 사냥해 보자.'
+    g.text(tip, 240, 228, { f: 'm', align: 'center', c: C.cyan })
   }
   stats(s) {
     panel(100, 48, W - 200, 200)
@@ -413,15 +472,16 @@ function drawControls(game) {
   hints(game, [['back', 'BACK']])
 }
 
-// Four pages. The second replay doubles as an optional batting practice.
+// Six pages. Combos, boss counters and batting use isolated sparring worlds.
 // Left/right still turns the page and OK on the last page leaves.
-const HELP_PAGES = 5
+const HELP_PAGES = 6
 export class HowTo {
   constructor(o = {}) {
     this.next = o.next
     this.t = 0
     this.page = 0
     this.char = o.char || 'danbi'
+    this.rival = o.stage ?? 0
   }
   onLesson() {
     return this.page === 1 || this.page === 2
@@ -432,8 +492,13 @@ export class HowTo {
     if (d.index < offset || d.index >= offset + PER_PAGE) d.reset(offset)
     return d
   }
+  practice() {
+    if (this.counter?.practising) return this.counter
+    if (this.batting?.practising) return this.batting
+    if (this.drill?.practising) return this.drill
+  }
   wantsPad() {
-    return !!this.drill?.practising
+    return !!this.practice()
   }
   enter(game) {
     game.music('calm')
@@ -441,8 +506,9 @@ export class HowTo {
   update(game) {
     this.t += 1 / 60
     const inp = game.input
-    if (this.wantsPad()) {
-      const d = this.drill
+    const practice = this.practice()
+    if (practice) {
+      const d = practice
       // X doubles as JUMP and menu Back. Only a separate pause or
       // back button may leave this exercise, even inside a paused run.
       if (
@@ -469,6 +535,26 @@ export class HowTo {
       game.sfx('move')
     }
     const last = this.page === HELP_PAGES - 1
+    const tap = inp.pointer
+    if (this.page === 3) {
+      const point = counterTarget(tap)
+      if (inp.pressed.d || point === 0) {
+        this.counter = new CounterPractice(this.char, this.rival)
+        game.sfx('select')
+        return
+      }
+      const direction = inp.pressed.up ? -1 : inp.pressed.down ? 1 : point
+      if (direction) {
+        this.rival = (this.rival + direction + STAGES.length) % STAGES.length
+        game.sfx('move')
+        return
+      }
+    }
+    if (last && (inp.pressed.d || (tap && tap.x >= 366 && tap.y >= 31 && tap.y < 64))) {
+      this.batting = new BattingPractice(this.char)
+      game.sfx('select')
+      return
+    }
     if (inp.pressed.right && !last) return turn(1)
     if (this.onLesson()) {
       const d = this.lesson(),
@@ -504,6 +590,8 @@ export class HowTo {
     }
   }
   draw(game) {
+    if (this.counter?.practising) return showCounter(this.counter, game)
+    if (this.batting?.practising) return showBatting(this.batting, game)
     if (this.wantsPad()) return showPractice(this.drill, game)
     g.rect(0, 0, W, H, '#0a0618')
     g.plate('ballpark', 0, 0, 0.18)
@@ -514,7 +602,8 @@ export class HowTo {
     if (this.page === 0) this.basics(b)
     else if (this.onLesson()) showDrill(this.lesson(), b, game.touchMode)
     else if (this.page === 3) this.floor(b, game.touchMode)
-    else this.sluggers(b)
+    else if (this.page === 4) this.sluggers(b)
+    else this.ball(b, game.touchMode)
     // BACK leaves from any page
     hints(game, [
       ['ok', last ? 'GOT IT' : 'NEXT'],
@@ -576,18 +665,52 @@ export class HowTo {
       ],
     ]
     rows.forEach(([k, name, d], i) => {
-      const y = 32 + i * 25
-      panel(14, y, W - 28, 23)
-      g.text(k, 22, y + 7, { f: 'm', c: C.cyan })
-      g.text(name, 94, y + 7, { f: 'm', c: C.gold })
-      g.text(d, 158, y + 8, { f: 's', c: C.cream })
+      const y = 32 + i * 20
+      panel(14, y, W - 28, 19)
+      g.text(k, 22, y + 4, { f: 'm', c: C.cyan })
+      g.text(name, 94, y + 4, { f: 'm', c: C.gold })
+      g.text(d, 158, y + 5, { f: 's', c: C.cream })
     })
     g.text(
       '연속 5타부터 추가 점수. 맞으면 잃는다.   우두역사에게 잡히면 ' + b('b') + '로 탈출.',
       W / 2,
-      236,
+      195,
       { f: 's', c: C.cyan, align: 'center' }
     )
+    const boss = ENEMIES[STAGES[this.rival].boss]
+    counterList({ face: boss.face, name: boss.name, index: this.rival }, b, touch)
+  }
+  ball(b, touch) {
+    const hit = b('a')
+    panel(15, 31, 450, 65)
+    spiritBall(42, 62, 'fire', true, 2)
+    g.text('도깨비공', 72, 39, { f: 'l', c: C.gold })
+    g.text('끝타와 연계로 여섯 칸을 채워 발사', 143, 41, { f: 'm', c: C.cream })
+    g.rect(367, 35, 91, 22, '#49331e')
+    g.box(367, 35, 91, 22, C.gold)
+    g.text((touch ? '' : b('d') + '  ') + '직접 연습', 412, 40, { f: 'm', c: C.gold, align: 'center' })
+    g.text('마름모로 이동. 공이 금빛일 때 ' + hit + '  ·  ↑↓로 옆줄을 노린다.', 72, 60, { f: 'm', c: C.cyan })
+    g.text('흰 고리에 맞추면 정타. 같은 계열 부적이 있으면 벽에서 한 번 튕긴다.', 72, 79, {
+      f: 's',
+      c: C.cream,
+    })
+    g.text('첫 공', 28, 104, { f: 's', c: C.dim })
+    g.text('3칸 채우기', 92, 104, { f: 's', c: C.dim })
+    g.text('효과  ·  같은 힘을 세 번 모으면 각성', 185, 104, { f: 's', c: C.dim })
+    SEAM_IDS.forEach((id, i) => {
+      const d = SEAMS[id],
+        y = 118 + 17 * i
+      if (!(i % 2)) g.rect(16, y - 2, 448, 16, '#1b1234')
+      spiritBall(27, y + 5, id)
+      g.text(d.name, 42, y, { f: 'm', c: d.color })
+      g.text(d.move, 92, y, { f: 'm', c: C.cream })
+      g.text(d.play, 185, y, { f: 'm', c: C.cream })
+    })
+    panel(15, 207, 450, 36)
+    g.text('↑ 금관 사냥', 28, 211, { f: 'm', c: C.gold })
+    g.text('6초 안에 격파·공·엽전 적중 시 한 단계 더. 야광귀도 온다.', 111, 211, { f: 'm', c: C.cream })
+    g.text('↓ 쉼터', 28, 227, { f: 'm', c: C.green })
+    g.text('한 단계를 얻고 체력을 회복. 체력이 꽉 찼으면 기력을 채운다.', 111, 227, { f: 'm', c: C.cream })
   }
   sluggers(b) {
     const hit = b('a'),

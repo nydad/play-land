@@ -75,7 +75,7 @@ export function dropSeal(w, x, y) {
   w.belt.loot = null
   const slot = charmById[gift.id]?.slot
   const options =
-    gift.type === 'charm' && w.belt.edition === 6
+    gift.type === 'charm' && w.belt.edition >= 6
       ? CHARMS.filter((c) => c.slot === slot && c.id !== gift.id && !w.run.isLocked(c.id))
       : []
   if (!options.length) {

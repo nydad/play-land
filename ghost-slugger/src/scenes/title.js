@@ -490,7 +490,11 @@ export class Title {
     const a = p.st === 'atk' ? p.atk : null
     const hit = btn(game, 'a')
     let text
-    if (a?.weave) {
+    const ball = this.demo.w.belt?.orb
+    if (ball?.phase === 'back') text = '마름모로 이동  ▶  금빛에 ' + hit
+    else if (ball?.phase === 'gold')
+      text = ball.bank ? '정타  ·  같은 계열 부적으로 벽 반사' : '도깨비공 되치기'
+    else if (a?.weave) {
       const start = a.weave === 'hammer' ? '공중 추격' : hit
       const dir = a.weave === 'bank' ? '↑↓+' : a.weave === 'reentry' ? '뒤+' : ''
       text = start + ' ▶ ' + dir + btn(game, 'c') + ' ▶ ' + hit + '   ' + a.label

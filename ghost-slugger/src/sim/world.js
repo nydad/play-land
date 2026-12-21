@@ -1,3 +1,4 @@
+import { batJar, stepJar } from './fortune.js'
 import { SP_CAP, SP_UNIT } from '../data/spirit.js'
 // One room of combat. Pure logic: no DOM, so tests and bots can run it headless.
 import { Rng, clamp, W, H, VW, VH, bodyW, bodyH } from '../core/util.js'
@@ -676,10 +677,10 @@ export class World {
     p.hp = Math.min(this.b.maxHp, p.hp + amt)
     if (p.hp > before) this.pop(p.x, p.y - 70, '+' + (p.hp - before), '#7dff9a', { meal })
   }
-  spirit(n) {
+  spirit(n, fixed = false) {
     const p = this.player
     const before = p.sp
-    p.sp = Math.min(SP_CAP, p.sp + n * this.b.spiritGain)
+    p.sp = Math.min(SP_CAP, p.sp + (fixed ? n : n * this.b.spiritGain))
     if (Math.floor(before / SP_UNIT) < Math.floor(p.sp / SP_UNIT)) this.sfx('ready')
   }
   // ---------- damage: player -> enemy ----------
@@ -1402,6 +1403,7 @@ export class World {
   }
   // a drum takes the bat like a body does: it flies, bowls through the crowd, then bursts
   batProp(k, dir, a) {
+    if (k.kind === 'jar') return batJar(this, k, dir, a)
     if (k.gim) return strikeGimmick(this, k, dir)
     if (k.kind !== 'drum' || k.fly || !a || a.kind === 'proc') return this.breakProp(k)
     k.rollIn = null
@@ -1424,6 +1426,10 @@ export class World {
   }
   updateProps(dt) {
     for (const k of this.props) {
+      if (k.kind === 'jar') {
+        stepJar(this, k, dt)
+        continue
+      }
       if (k.rollIn && !k.gone) {
         // rolling in on its side from the edge until it slows, then it stands
         const r = k.rollIn

@@ -2,6 +2,8 @@
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas, fmtTime } from '../core/util.js'
 import { btn, duoPreview, drawCard, hitRect, hints, title as heading, C } from '../view/ui.js'
+import { spiritBall } from '../view/ball.js'
+import { SEAMS } from '../data/seams.js'
 import { SCHOOLS } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
 import { panorama } from '../view/streetscape.js'
@@ -285,6 +287,25 @@ export class StageClear {
         x0 = W / 2 - ((this.ranks.length - 1) * gap) / 2
       g.text('ROOMS', x0 - 12, 76, { f: 's', c: C.dim, align: 'right' })
       this.ranks.forEach((r, i) => g.text(r, x0 + i * gap, 75, { f: 'm', c: RANK_C[r], align: 'center' }))
+    }
+    const road = run.stitches?.roads[run.stage]
+    if (road && this.t >= 0.8) {
+      const def = SEAMS[road.id],
+        lv = run.stitches.levels[road.id]
+      const heading = road.bonus ? '★ 금관' : road.up ? '윗길' : '쉼터'
+      g.text(heading, 62, 94, {
+        f: 'm',
+        c: road.bonus ? C.gold : road.up ? C.dim : C.green,
+        align: 'center',
+        ol: C.ink,
+      })
+      spiritBall(61, 124, road.id, road.bonus, 2)
+      g.text(def.name + (lv === 3 ? ' 각성' : ' LV' + lv), 62, 145, {
+        f: 'm',
+        c: def.color,
+        align: 'center',
+        ol: C.ink,
+      })
     }
     this.lines.forEach(([k, v], i) => {
       if (this.t < 0.8 + i * 0.45) return

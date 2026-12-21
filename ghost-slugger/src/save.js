@@ -1,5 +1,6 @@
 // localStorage profile: hi-scores, dojo, unlocks, feats, settings. Survives bad JSON and private mode.
 // New fields always arrive through defaults(), so a save from an older build loads as it was.
+import { SEAM_IDS } from './data/seams.js'
 import { ROSTER } from './data/characters.js'
 import { setProfile, bestTitle } from './data/feats.js'
 
@@ -47,6 +48,7 @@ export function defaults() {
     seenBatTips: false,
     seenWeaves: false,
     signatures: {},
+    book: {},
     lastName: 'AAA',
     settings: { music: 7, sfx: 8, crt: true, shake: true, numbers: true },
   }
@@ -73,6 +75,7 @@ function read() {
       feats: obj(s.feats),
       colors: obj(s.colors),
       signatures: obj(s.signatures),
+      book: obj(s.book),
       color: obj(s.color),
       scout: Array.isArray(s.scout) ? s.scout : [],
       hi: Array.isArray(s.hi) && s.hi.length ? s.hi : d.hi,
@@ -96,6 +99,43 @@ export function syncFeats(save, run) {
   return fresh
 }
 
+// A stamp is a best, never a consumable. Replaying a checkpoint after
+// closing a tab cannot duplicate a stamp, grant stats or reroll a street.
+export function rememberBall(save, run) {
+  const card = run?.stitches
+  if (!card || run.demo || !run.tally.serves) return false
+  const book = (save.book ??= {})
+  let changed = false
+  function record(k, n) {
+    if (Number.isSafeInteger(n) && n > 0 && !(n <= book[k])) {
+      book[k] = n
+      changed = true
+    }
+  }
+  for (const id of SEAM_IDS) record(id, card.levels[id])
+  for (const [i, road] of card.roads.entries()) if (road?.bonus) record('crown' + i, 1)
+  record('return', run.tally.returns)
+  record('gold', run.tally.golden)
+  record('wall', run.tally.wallReturns)
+  record('hunt', run.tally.goldWon)
+  return changed
+}
+// Keep one finished night, separate from the best stamps. A checkpoint,
+// attract play or a daily challenge must never replace its story.
+export function closeNight(save, run, won) {
+  if (!run?.stitches || run.demo || run.daily || !run.tally.serves) return
+  const { stage, stitches, tally } = run
+  const book = (save.book ??= {})
+  book.last = {
+    stage,
+    won,
+    boss: !won && run.pos === run.map.cols,
+    blank: !tally.returns,
+    feast: !!tally.feasts,
+    crowns: tally.goldWon || 0,
+    miss: stitches.roads.findIndex((q) => q?.up && !q.bonus),
+  }
+}
 export function store(save) {
   try {
     localStorage.setItem(KEY, JSON.stringify(save))

@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blankFrame } from '../src/core/input.js'
+import { trackMisses, footworkCue } from '../src/view/footwork.js'
+import { swingOnly } from './lib/swing-only.mjs'
 import { SFX } from '../src/core/audio.js'
 import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
@@ -9,8 +11,8 @@ import { batBrass, bound } from '../src/sim/folk.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { reflect } from '../src/sim/procs.js'
 
-function court(seed = 43) {
-  const w = new StreetWorld(new Run({ arcade: true, seed }))
+function court(seed = 43, char = 'danbi') {
+  const w = new StreetWorld(new Run({ arcade: true, seed, char }))
   Object.assign(w, {
     phase: 'fight',
     phaseT: 1,
@@ -157,3 +159,61 @@ test('the fox bead comes back toward her moving hand and can be batted on the re
   until(v, () => v.shots.length)
   assert.equal(v.shots[0].kind, 'kunai')
 })
+
+test('a gong has one continuous call through the wind-up and incoming edge only', () => {
+  const w = court()
+  const e = add(w, 'sangmo', 157)
+  until(w, () => e.st === 'tell')
+  const before = saved(w)
+  for (let i = 0; i < 110 && !w.stats.hurt; i++) {
+    const key = i % 2 ? 'ATK' : '(X)'
+    assert.ok(footworkCue(w, null, key)?.text.endsWith(key), 'frame ' + i)
+    w.step(blankFrame())
+  }
+  assert.ok(w.stats.hurt > 0)
+  assert.equal(footworkCue(w, null, 'Z'), undefined)
+  before.run.tally.gongReturns = 1
+  assert.equal(footworkCue(before, null, 'Z'), undefined)
+  before.run.tally.gongReturns = 0
+  before.belt.edition = 6
+  assert.equal(footworkCue(before, null, 'Z'), undefined)
+})
+for (const side of [-1, 1]) {
+  test(
+    'three real misses let Gangsoe find the gong player on the ' + (side > 0 ? 'lower' : 'upper') + ' line',
+    () => {
+      const w = court(43, 'gangsoe')
+      const p = w.player
+      const e = add(w, 'sangmo', 117, { y: p.y + 19 * side })
+      let held = false,
+        last,
+        hint = -1
+      for (let j = 0; j < 400 && !e.dead; j++) {
+        const f = swingOnly(w)
+        // React after 300 ms. Move first, then return to the same beat.
+        if (hint >= 0 && j >= hint + 18 && (Math.abs(e.y - p.y) > 12 || (!held && !f.pa))) f.a = f.pa = false
+        f.ra = held && !f.a
+        held = f.a
+        w.step(f)
+        last = trackMisses(w, last)
+        assert.equal(trackMisses(w, last), last)
+        const text = footworkCue(w, last, 'Z')?.text
+        if (!text?.includes('한 걸음')) continue
+        assert.ok(last.count >= 3 && text.includes(side > 0 ? '↓' : '↑'))
+        assert.equal(e.hp, e.max)
+        if (hint < 0) {
+          hint = j
+          const snapshot = JSON.stringify(captureStreet(w))
+          assert.equal(footworkCue(w, trackMisses(w, last), 'ATK')?.text, text)
+          assert.equal(JSON.stringify(captureStreet(w)), snapshot)
+          const extra = saved(w)
+          const crowd = { ...last, foe: extra.enemies[0] }
+          add(extra, 'talgwi', 95)
+          assert.ok(!trackMisses(extra, crowd))
+        }
+      }
+      assert.ok(hint > 0 && e.dead && p.hp > 0)
+      assert.equal(footworkCue(w, last, 'Z'), undefined)
+    }
+  )
+}

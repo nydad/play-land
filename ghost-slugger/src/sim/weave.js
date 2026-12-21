@@ -51,7 +51,7 @@ export const WEAVES = {
   reentry: {
     ...base,
     weave: 'reentry',
-    label: '되치기',
+    label: '반전 돌진',
     branch: true,
     next: 'j2',
     breaks: true,

@@ -200,3 +200,48 @@ export function readShowdown(bot, w) {
     }
   }
 }
+
+// Read the same landing ring and fork that a person sees. Do not
+// abandon a held throw, a dodge or an ongoing pitch duel for a bonus.
+export function readLanding(bot, w) {
+  const b = w.belt,
+    p = w.player,
+    ball = b?.orb
+  if (
+    !ball ||
+    ball.phase !== 'back' ||
+    (ball.press && ball.t - ball.press.t < 0.31) ||
+    !bot.chance(ball, 'ring', bot.s.safe) ||
+    p.held ||
+    p.z ||
+    p.st === 'charge' ||
+    b.rushing ||
+    w.boss?.mv?.rally
+  )
+    return
+  const live = w.enemies.filter((e) => !e.dead && !e.ally && e.st !== 'enter' && w.onScreen(e.x))
+  if (!live.length) return
+  const dx = ball.land.x - p.x,
+    dy = ball.land.y - p.y
+  const near = live.sort((a, b) => Math.abs(a.y - ball.land.y) - Math.abs(b.y - ball.land.y))[0]
+  // Keep walking while winding up. The high curve can be met by
+  // cutting the diagonal instead of waiting directly underneath it.
+  if (ball.t < 0.1 || ball.t > 0.71) return
+  if (ball.t < 0.39 + bot.s.react || Math.abs(dy) > 14) {
+    if (Math.abs(dy) < 5 && ball.t < 0.18) return
+    return { x: steer(dx, 41), y: steer(dy, 4), a: false }
+  }
+  return { x: Math.sign(near.x - p.x) || p.dir, y: steer(near.y - p.y, 16), a: !bot.prev.a }
+}
+
+export function takeLane(bot, w, out) {
+  const b = w.belt
+  if (!b?.fork || !(w.phase === 'go' || b.rushing) || w.time - b.fork.since < bot.s.react) return
+  const a = b.fork
+  const p = w.player
+  const hp = p.hp / w.b.maxHp
+  const greedy = hp > 0.38 && bot.chance(a, 'gold', bot.s.safe)
+  const y = w.floor[0] + (greedy ? 14 : 71)
+  out.x = 1
+  out.y = steer(y - p.y, 6)
+}

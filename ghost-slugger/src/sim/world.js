@@ -8,7 +8,18 @@ import { startFall } from './knockdown.js'
 import { guardUp } from './marks.js'
 import { spreadCrowd } from './crew.js'
 import { duelDamage } from './duel.js'
-import { contactPause, pressure, shed } from './contact.js'
+import {
+  contactPause,
+  crowdPause,
+  pauseRank,
+  CROWD_WINDOW,
+  CROWD_REACH,
+  FREEZE_SPAN,
+  FREEZE_BUDGET,
+  FREEZE_ARENA,
+  pressure,
+  shed,
+} from './contact.js'
 import { impactDamage } from './damage.js'
 import { makePlayer, updatePlayer, sweetAtRelease } from './player.js'
 import { spawnEnemy, updateEnemy, bigBounds } from './enemy.js'
@@ -26,6 +37,10 @@ export const DT = 1 / 60
 // words that are only ever bookkeeping: the first to go when a third of the screen is busy
 const LOW_POPS = new Set(['GUARD', 'BODY SHOT', 'SPIRIT', 'DENIED', 'CLANG', 'STRIKE', 'TILT', '-8'])
 const POP_CAP = 3
+// and at most this many on the whole screen at once
+const POP_TOTAL = 4
+// STAGES 1-2: seconds from one shooter's draw before another may draw (takeToken)
+const RANGED_GAP = 1.5
 export const GRAV = 1150
 // the walls sit 22 units in from the room's (and an arena's screen) edge: her sprite reaches 25-29
 // either side of her feet, so at 12 a third of her stood off the screen
@@ -144,7 +159,8 @@ export class World {
   // curve, a ceiling under the HUD, lanes where a new word pushes the older ones up).
   //   - a word said at the player's own x follows her (JUST DODGE, SWEET SPOT, BLOCK...)
   //   - a repeat merges: coin '+N's add up into one, the same word just starts over
-  //   - at most POP_CAP words to a third of the view; the least important go first
+  //   - at most POP_CAP words to a third of the view and POP_TOTAL in all; the least important
+  //     go first
   pop(x, y, text, color = '#fff6e0', o = {}) {
     const p = this.player
     const at = x === p.x ? 'p' : null
@@ -163,12 +179,15 @@ export class World {
       f.t = Math.min(f.t, f.life * 0.25)
       return f
     }
+    // a full third, then a full screen: the least important (the oldest of them) makes way, or
+    // the new word does when everything showing matters more
+    const worst = (l) => l.reduce((a, b) => (b.prio < a.prio || (b.prio === a.prio && b.t > a.t) ? b : a))
     const crowd = live.filter((f) => zone(f.x) === zone(x))
-    if (crowd.length >= POP_CAP) {
-      const worst = crowd.reduce((a, b) => (b.prio < a.prio || (b.prio === a.prio && b.t > a.t) ? b : a))
-      if (worst.prio > prio) return null
-      worst.t = worst.life
-    }
+    const out = []
+    if (crowd.length >= POP_CAP) out.push(worst(crowd))
+    if (live.length - out.length >= POP_TOTAL) out.push(worst(live.filter((f) => !out.includes(f))))
+    if (out.some((f) => f.prio > prio)) return null
+    for (const f of out) f.t = f.life
     return this.addFx({
       type: 'text',
       x,
@@ -297,6 +316,7 @@ export class World {
     const p = this.player
     p.feed(inp)
     this.frames = (this.frames || 0) + 1
+    this.logFreeze()
     this.shakeStep(this.hitstop > 0 ? 0.5 : 1)
     if (this.hitstop > 0) {
       this.hitstop--
@@ -653,7 +673,7 @@ export class World {
   // the chain runs out: its bank pays with a chime; a hit first, and it is gone (sim/arcade.js)
   endCombo(lost = false) {
     const bank = comboBank(this.combo)
-    // the HUD corner says LOST n (view/hud.js); a second word over her head said it twice
+    // the HUD corner shows the cut (view/hud.js); a second word over her head said it twice
     if (bank && lost) {
       this.banked = { n: Math.round(bank * this.b.scoreMul), lost: true, t: this.time }
     }
@@ -767,13 +787,16 @@ export class World {
     if (this.belt && e.def.boss) dmg = duelDamage(this, e, info, dmg)
     dmg = Math.max(1, Math.round(dmg))
     e.hp -= dmg
-    // a white pop for the first frames of the freeze only; the rest of it shows the hit pose
+    // a white pop for the first frame of the freeze only; the rest of it shows the hit pose
     e.flash = 0.034
     e.flashF = this.frames
     e.flashC = e.def.heavy && e.st === 'tell' && !info.breaks && info.kind !== 'special' ? '#ffb54a' : null
     e.lastHitBy = info.kind
     this.stats.damage += dmg
-    if (this.run.settings?.numbers !== false) {
+    // Digits only for the hits worth reading: a crit (SWEET SPOT, JUST), a counter, a CHARGE
+    // swing, a throw. A jab string reads in the bar, the pose and the freeze, not in numbers.
+    const worth = crit || info.counter || info.returned || info.kind === 'charge' || info.kind === 'throw'
+    if (worth && this.run.settings?.numbers !== false) {
       // one running total per enemy, so a string reads as one number climbing, not a pile
       const n = e.numFx
       const strong =
@@ -835,15 +858,36 @@ export class World {
         (info.hs ?? (info.kind === 'special' ? 6 : info.kind === 'fly' ? 5 : 4)) +
         (crit ? 2 : 0) +
         (lethal ? 2 : 0)
+      let want = hs
       if (this.belt) {
-        hs = contactPause(info, crit, lethal)
+        // a blow with weight marks the ghost for the crowd count (World.crowd); a proc does not
+        e.struckF = this.frames
+        hs = want = contactPause(info, crit, lethal)
+        // a pile-up shortens it (contact.js crowdPause); a JUST return, a counter, a SWEET SPOT
+        // and a boss going down never
+        const keep =
+          info.returned || info.counter || (info.kind === 'charge' && info.crit) || (lethal && e.def.boss)
+        if (!keep) {
+          const c = this.crowd()
+          const budget = c.n >= 3 || c.alive >= 5 ? FREEZE_BUDGET : this.arena ? FREEZE_ARENA : 0
+          hs = crowdPause(hs, c.n, this.frozenN || 0, budget, pauseRank(info, lethal))
+        }
         shed(this, e, info, dir)
       }
-      if (e.flashC) hs = Math.max(1, hs - 1)
+      if (e.flashC && hs) hs = Math.max(1, hs - 1)
       // a body or the tiger ploughing through a crowd freezes at most every fourth frame
       if (!direct && this.frames - (this.juiceF ?? -9) < 4) hs = 0
       if (!direct && hs) this.juiceF = this.frames
       this.hitstop = Math.max(this.hitstop, hs)
+      // for the picture only (view/world.js): the victim shakes for as long as the blow was
+      // worth, side to side on its feet and up and down in the air, even when a crowd cut the
+      // street's freeze short; a heavy swing nudges the batter a pixel forward
+      if (want && (hs || direct)) {
+        e.hsF = this.frames
+        e.hsN = Math.max(hs, want)
+        e.hsAir = e.st === 'air' || (e.z || 0) > 2
+        if (direct && hs >= 7) this.nudge = { f: this.frames, n: hs, dir }
+      }
       // A jab's spark is short and crisp. A SWEET SPOT or a HOME RUN's plays out for 0.4 s after
       // the freeze (fx clocks stop during hit stop), as long as before round 4.
       const big = (lethal && info.homer) || (info.crit && info.kind === 'charge')
@@ -858,7 +902,8 @@ export class World {
         dir,
       })
       const shk = this.belt ? (big ? 10 : hs + Number(!!info.fin)) : (info.hs ?? 4)
-      if (shk >= 5) this.kick(dir, Math.min(8, (shk - 3) * 0.9), this.belt && !big ? 5 : lethal ? 10 : 7)
+      const amp = this.belt && !big ? Math.min(6, (shk - 4) * 0.8) : Math.min(8, (shk - 3) * 0.9)
+      if (shk >= 5) this.kick(dir, amp, this.belt && !big ? 5 : lethal ? 10 : 7)
       // the string climbs in pitch; extra targets in one swing each get their own knock
       const step = !info.atk ? 1 : info.atk.next === 'j3' ? 1.07 : info.atk.next === 't4' ? 1.14 : 1
       const layer =
@@ -1095,7 +1140,7 @@ export class World {
     const street = this.belt && !e.def.boss && !e.bounty
     this.hitstop = Math.max(
       this.hitstop,
-      street ? (sweet ? 12 : 9) : sweet || e.def.boss ? 24 : last ? 20 : 18
+      street ? (sweet ? 14 : 11) : sweet || e.def.boss ? 24 : last ? 20 : 18
     )
     this.slow = Math.max(this.slow, street ? (sweet ? 0.18 : 0.11) : sweet ? 0.4 : 0.35)
     this.kick(info.dir ?? 1, 8, 10)
@@ -1117,6 +1162,32 @@ export class World {
     this.hazards.length = 0
     this.say('K.O.', '#ff4a5a', null, 2.2)
   }
+  // the frozen frames among the last FREEZE_SPAN, for contact.js crowdPause (a plain array, so a
+  // street checkpoint keeps it as one short record)
+  logFreeze() {
+    const log = (this.freezeLog ||= new Array(FREEZE_SPAN).fill(0))
+    const i = this.frames % FREEZE_SPAN
+    const now = this.hitstop > 0 ? 1 : 0
+    this.frozenN = (this.frozenN || 0) + now - log[i]
+    log[i] = now
+  }
+  // how thick the fight is for contact.js crowdPause. n: the ghosts a blow met in the last half
+  // second (this one too), or the ones standing within CROWD_REACH of her less two, whichever is
+  // more; alive: the ghosts up anywhere
+  crowd() {
+    let n = 0,
+      around = 0,
+      alive = 0
+    const p = this.player
+    for (const o of this.enemies) {
+      if (o.ally) continue
+      if (this.frames - (o.struckF ?? -99) < CROWD_WINDOW) n++
+      if (o.dead || o.gone) continue
+      alive++
+      if (Math.abs(o.x - p.x) < CROWD_REACH) around++
+    }
+    return { n: Math.max(n, around - 2), alive }
+  }
   releaseToken(e) {
     if (e.token) {
       this.tokens[e.token]--
@@ -1133,6 +1204,15 @@ export class World {
   takeToken(e, kind) {
     if (e.token) return true
     if (kind === 'melee' ? !this.meleeSpace() : this.tokens[kind] >= this.cap[kind]) return false
+    // STAGES 1-2: one shooter at a time. A shot still in the air counts as firing, and the next
+    // shooter waits RANGED_GAP from the last one's draw, so shots come one by one to read.
+    if (kind === 'ranged' && this.stage <= 1) {
+      const flying = (s) => !s.gone && s.owner === 'e' && !s.practice && !s.pitch && s.from !== e
+      if (this.shots.some(flying)) return false
+      if (this.rangedBy && this.rangedBy !== e && this.time - this.rangedAt < RANGED_GAP) return false
+      this.rangedBy = e
+      this.rangedAt = this.time
+    }
     this.tokens[kind]++
     e.token = kind
     return true

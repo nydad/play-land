@@ -18,6 +18,7 @@ import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
 import { playPose } from '../sim/showdowns.js'
 import { sweetAtRelease } from '../sim/player.js'
+import { BLAST, BLAST_FUSE } from '../sim/enemy.js'
 import { guardUp, markDepth, pillarLive, tracking, SHOT_DEPTH } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
 import { paletteOf } from '../data/palettes.js'
@@ -38,6 +39,7 @@ const r = Math.random
 
 export function drawWorld(w, o = {}) {
   const ctx = g.ctx
+  drawClock(w)
   // the sim decides the shake offset once per frame (see World.kick); here it is only scaled
   const on = o.shake !== false
   const sx = on ? Math.round((w.sx || 0) * ZOOM * 0.5) : 0,
@@ -381,14 +383,22 @@ function meScreen(w, p) {
 const ME_EDGE = 27
 const meX = (w, p) =>
   w.trans || w.phase === 'go' ? p.x : clamp(p.x, w.cam.x + ME_EDGE, w.cam.x + VW - ME_EDGE)
-// a body in front of her, close and flashing from a hit this frame or the last
+// The sim takes two steps a draw when the screen runs at 30 Hz, so a one-step flash would be
+// missed half the time. 'struckNow' is a hit since the last step drawn, and the shake swaps sides
+// once a draw, not once a step.
+let seenF = -1,
+  prevF = -1,
+  draws = 0
+function drawClock(w) {
+  if (w.frames === seenF) return
+  prevF = w.frames < seenF ? w.frames - 1 : seenF
+  seenF = w.frames
+  draws++
+}
+const struckNow = (w, e) => e.flash > 0 && e.flashF > prevF && e.flashF <= w.frames
+// a body in front of her, close and flashing white from a hit since the last draw
 const flashOver = (w, e, p) =>
-  e.y > p.y &&
-  e.flash > 0 &&
-  w.frames - (e.flashF ?? -9) < 2 &&
-  Math.abs(e.x - p.x) < bodyW(e) + 24 &&
-  e.y - p.y < 30 &&
-  p.st !== 'out'
+  e.y > p.y && struckNow(w, e) && Math.abs(e.x - p.x) < bodyW(e) + 24 && e.y - p.y < 30 && p.st !== 'out'
 // A sprite's box in world units (feet pivot, flip and scale applied).
 function sprBox(key, x, y, flip, sc = 1) {
   const f = g.frameOf(key)
@@ -434,7 +444,10 @@ function seeThrough(w, p, list) {
 function drawPlayer(w, p) {
   if (p.st === 'out') return
   const key = playerKey(p)
-  const x = meX(w, p),
+  // a heavy connect holds her a pixel into the swing for the first half of the freeze (World.hit)
+  const n = w.nudge
+  const lean = n && w.hitstop > 0 && w.frames - n.f < n.n / 2 ? n.dir : 0
+  const x = meX(w, p) + lean,
     y = p.y - p.z
   // the 2P colour bought in DOJO, if she wears one
   const pal = paletteOf(w.run.char, w.run.color)
@@ -988,7 +1001,8 @@ function drawEnemy(w, e) {
     }
     g.alpha(1)
   }
-  const flash = e.flash > 0 && w.frames - (e.flashF ?? -9) < 2 ? 0.7 : 0
+  // one drawn frame of white on contact; the rest of the freeze shows the hit pose
+  const flash = struckNow(w, e) ? 0.9 : 0
   const o = { flip: e.dir < 0 !== !!e.flip, scale: sc, flash, flashColor: e.flashC || '#ffffff' }
   if (e.st === 'act' && e.kind === 'spin') {
     o.flip = !!(Math.floor(e.t * 18) % 2)
@@ -1015,8 +1029,17 @@ function drawEnemy(w, e) {
       o.alpha = clamp((2.12 - e.t) * 1.35, 0, 1)
     }
   }
-  // the victim shudders in place while the freeze holds
-  if (w.hitstop > 0 && e.flash > 0) o.ox = (o.ox || 0) + (w.hitstop % 2 ? 1 : -1) * (w.hitstop > 6 ? 2 : 1)
+  // The victim shakes in place for as long as the blow was worth (sim World.hit hsF/hsN), frozen
+  // or not (a crowd cuts the street's freeze, not this): side to side on its feet, up and down
+  // in the air, widest on contact and gone by the end. Only the picture moves; the body the bat
+  // and the shots meet stays put.
+  const since = w.frames - (e.hsF ?? -99)
+  if (since <= e.hsN && !e.gone) {
+    const a = Math.round((e.hsN >= 7 ? 3 : 2) * (1 - since / (e.hsN + 1)))
+    const d = (draws % 2 ? -1 : 1) * a
+    if (e.hsAir) o.oy = (o.oy || 0) + d
+    else o.ox = (o.ox || 0) + d
+  }
   if (e.flinch > 0 && !e.dead) {
     o.squash = (o.squash || 1) * (e.flinch > 0.08 ? 0.94 : 0.97)
     o.ox = (o.ox || 0) + Math.round((e.flinchDir || 1) * (e.flinch > 0.08 ? 2 : 1))
@@ -1331,6 +1354,10 @@ function drawCrack(f) {
   }
 }
 function drawGroundHazards(w) {
+  // BURNING: a body about to go up fills its blast patch over the fuse (sim/enemy.js deadStep)
+  for (const e of w.enemies)
+    if (e.dead && !e.blew && e.st !== 'air' && !e.def.boss && e.affix?.has('burning'))
+      dangerSpot(w, e.x, e.y, BLAST.r, BLAST.ry, clamp((e.deathT || 0) / BLAST_FUSE, 0, 1))
   const mv = w.boss?.mv
   if (mv?.id === 'moon' && mv.safe && !mv.punish) {
     // A moving glint on the one safe line, drawn underneath the projectiles.
@@ -1409,6 +1436,14 @@ function drawGroundHazards(w) {
           break
         }
         dangerSpot(w, h.x, h.y, h.r, markDepth(h), clamp(h.t / h.warn, 0, 1))
+        // a lobbed briquette (sim/enemy.js lob) marks where it comes down from the throw on: a
+        // flickering fire rim and a cross, so it reads as something falling, not a swing
+        if (h.soft) {
+          const c = Math.floor(w.time * 12) % 2 ? '#ffcf3f' : '#ff8a3d'
+          g.oval(h.x, h.y, h.r + 1, markDepth(h) + 1, c)
+          g.line(h.x - 6, h.y, h.x + 6, h.y, c)
+          g.line(h.x, h.y - 3, h.x, h.y + 3, c)
+        }
         break
       }
       case 'scrap':
@@ -1801,6 +1836,31 @@ function drawScrap(x, y, h, glint) {
 
 // ---------------- shots ----------------
 function drawShot(w, s) {
+  shotBody(w, s)
+  closing(w, s)
+}
+// A shot a quarter second from her gets a bright ring that tightens as it comes, and its spot
+// on the floor lights up, so the one about to land stands out from the ones passing by.
+const CLOSE = 0.25
+function closing(w, s) {
+  const p = w.player
+  if (s.owner !== 'e' || s.gone || s.kind === 'lob' || s.practice || s.pitch || !s.vx) return
+  const dx = p.x - s.x
+  if (Math.sign(dx) !== Math.sign(s.vx) || Math.abs(p.y - s.y) > SHOT_DEPTH + 3) return
+  if (s.z < p.z - 8 || s.z > p.z + 70) return
+  const eta = Math.abs(dx) / Math.abs(s.vx)
+  if (eta > CLOSE) return
+  const x = Math.round(s.x),
+    y = Math.round(s.y - s.z)
+  const rr = Math.max(6, s.r + 2) + Math.round(6 * (eta / CLOSE))
+  // white is the JUST colour: one that cannot be returned closes in red
+  const blink = Math.floor(w.time * 30) % 2
+  const hot = s.reflect ? (blink ? '#ffffff' : '#ffe14d') : blink ? '#ff3048' : '#ff7a5a'
+  g.ring(x, y, rr + 1, rr + 1, INK)
+  g.ring(x, y, rr, rr, hot)
+  g.oval(s.x, s.y, s.r + 3, 2, hot)
+}
+function shotBody(w, s) {
   const x = Math.round(s.x),
     y = Math.round(s.y - s.z)
   g.ellipse(s.x, s.y, s.r * 0.8, 2, 'rgba(5,4,14,0.4)')
@@ -2280,8 +2340,8 @@ const scrY = (w, y) => Math.round((y - w.cam.y) * ZOOM)
 // ---------------- damage numbers ----------------
 // One running number per enemy (sim World.hit). In a crowd they pile up, so they get lanes too:
 // newest first (a crit first among numbers of the same age), an older one that would touch a
-// placed one steps a line up or down or is skipped, and only the five newest show, crits included.
-const NUM_MAX = 5
+// placed one steps a line up or down or is skipped, and only the three newest show, crits included.
+const NUM_MAX = 3
 function drawNums(w, words, paused) {
   const blocked = [...noGo(w, paused), ...words]
   const list = w.fx.filter((f) => f.type === 'num' && f.t < f.life)

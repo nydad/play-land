@@ -36,8 +36,8 @@ for (const char of ROSTER)
 
 // Separate reading the instruction from the exact-motion solver above.
 // A player reacts to the displayed cue, not an internal projectile position.
-// Delay the response by 200, 250 and 300 ms at 60 Hz, including when
-// Dueok's second pitch overtakes the return of the first.
+// Delay the response by 200, 250 and 300 ms at 60 Hz. From the mound
+// (showdowns.js MOUND) even a late return reaches Dueok before his second pitch.
 for (const char of ROSTER)
   test(char + ' can follow the practice cues with a delayed button press', () => {
     for (const delay of [12, 15, 18]) {
@@ -70,7 +70,7 @@ for (const char of ROSTER)
         }
         assert.ok(d.ok, JSON.stringify({ stage, delay, cues, last: d.clue }))
         if (stage === 3) assert.ok(reflected)
-        if (stage === 1 && delay === 18) assert.equal(cues.length, 2)
+        if (stage === 1 && delay === 18) assert.equal(cues.length, 1)
       }
     }
   })

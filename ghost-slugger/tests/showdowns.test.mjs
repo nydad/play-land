@@ -7,7 +7,7 @@ import { StreetWorld } from '../src/sim/street.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { LEFT } from '../src/sim/world.js'
 import { ROSTER } from '../src/data/characters.js'
-import { duelDamage, nearTarget, duelCue, gateSignal } from '../src/sim/duel.js'
+import { duelDamage, nearTarget, duelCue, gateSignal, GUARD } from '../src/sim/duel.js'
 import { inMark } from '../src/sim/marks.js'
 import { bigBounds } from '../src/sim/enemy.js'
 
@@ -56,15 +56,16 @@ test('bait the general into the marked door to improve a single opening', () => 
   assert.equal(v.boss.hp, v.boss.max)
   const strike = { kind: 'charge', crit: true }
   const e = w.boss
-  assert.equal(duelDamage(w, e, { kind: 'proc' }, 12), 12)
+  // a read opening lays the boss open to everything (GUARD.read)
+  assert.equal(duelDamage(w, e, { kind: 'proc' }, 12), 12 * GUARD.read)
   assert.ok(!e.opening.spent)
   const bonus = duelDamage(w, e, strike, 24),
     vs = duelDamage(v, v.boss, strike, 24)
-  assert.ok(bonus > vs && vs > 24)
-  assert.equal(duelDamage(w, e, strike, 24), 24)
+  assert.ok(bonus > vs && vs > 24 * GUARD.read)
+  assert.equal(duelDamage(w, e, strike, 24), 24 * GUARD.read)
   assert.equal(w.run.tally.punishes, 1)
   const r = copy(w)
-  assert.equal(duelDamage(r, r.boss, strike, 24), 24)
+  assert.equal(duelDamage(r, r.boss, strike, 24), 24 * GUARD.read)
   assert.ok(r.boss.opening.spent)
 })
 test('a committed boss guards the front, a timed finish and a flank both get through', () => {
@@ -404,7 +405,8 @@ for (const char of ROSTER) {
         const ball = w.shots.find((s) => s.backfire)
         assert.ok(ball)
         assert.equal(Math.sign(ball.vx), side)
-        assert.ok((w.player.x - ball.x) * side > 140)
+        // a long throw from the mound (showdowns.js MOUND), never point blank
+        assert.ok((w.player.x - ball.x) * side > 100)
         assert.ok(Math.abs(w.player.y - ball.y) <= 1)
       }
   })

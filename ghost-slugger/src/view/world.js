@@ -14,6 +14,7 @@ import { onBase } from '../sim/hit-run.js'
 import { onBeat } from '../sim/rally.js'
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
 import { festivalTrail } from './daljip.js'
+import { bossSprite, bossKeyline } from './bossbreak.js'
 import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
 import { playPose } from '../sim/showdowns.js'
@@ -1067,13 +1068,13 @@ function drawEnemy(w, e) {
   if (e.def.halo && !e.dead && !(e.door > 0)) nimbus(w, e, x, y, sc)
   // a dark keyline outside the colour rim keeps it off a red or busy backdrop and apart from
   // the body behind it (one cached picture: gfx.js sprKeyline)
-  if (rim) g.sprKeyline(key, x, y, rim, INK, o)
+  if (rim && !(e.def.boss && bossKeyline(e, key, x, y, rim, INK, o))) g.sprKeyline(key, x, y, rim, INK, o)
   // a wind-up also reddens the body in beats, so it never reads as a steady elite rim
   if (telling && !e.dead && !o.flash && Math.floor(w.time * 8) % 2) {
     o.flash = 0.28
     o.flashColor = '#ff4a5a'
   }
-  g.sprHue(key, x, y, hue, o)
+  if (!(e.def.boss && bossSprite(w, e, key, x, y, o, hue))) g.sprHue(key, x, y, hue, o)
   if (!e.dead && !(e.door > 0)) {
     if (e.def.aura) spiritFire(w, e, x, y, sc)
     if (e.def.shield) guardWard(w, e, x, y, sc)

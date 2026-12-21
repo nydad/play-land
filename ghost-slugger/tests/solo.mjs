@@ -139,8 +139,9 @@ try {
       // the wave is down and the sign has gone: the quiet a lesson waits for
       w.enemies.length = 0
       w.belt.receipt = null
-      // the tip plate is chosen as the frame is drawn
-      for (let i = 0; i < 130; i++) {
+      // the tip plate is chosen as the frame is drawn, and a lesson counts once it has been up
+      // TEACH.read seconds
+      for (let i = 0; i < 240; i++) {
         window.tick(1)
         g.draw()
       }

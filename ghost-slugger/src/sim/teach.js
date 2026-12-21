@@ -9,14 +9,18 @@ import { incomingGong } from './folk.js'
 // save with three runs or more, and the sims and tests that build a Run themselves.
 //   fork     first district (STAGE index) with the alley fork
 //   ball     first district where the returning ball serves
-//   staged   the first serve waits for an open street and slows it until a return lands;
-//            'unreturned' stages it only for a profile that has never hit one back
+//   staged   how many serves wait for their moment (the street quiet round her, a body on screen
+//            to hit back at) and play slow, until one return lands; 'unreturned' gives a
+//            profile that never hit one back the same, any other gets none
 //   thief    the yagwang on the upper road
 //   lessons  first district that may show a combo-branch lesson
+// The combo string itself has no line: a newcomer mashes the first pack anyway, and the opener
+// lines that pack up so the third hit or the CHARGE drives one body through the rest.
 export const NIGHT_GATES = [
-  { fork: 1, ball: 1, staged: true, thief: false, lessons: 1 },
+  { fork: 1, ball: 1, staged: 2, thief: false, lessons: 1 },
   { staged: 'unreturned', thief: false },
 ]
+const STAGED_SERVES = 2
 
 // The night this run is for a profile, or null for the full game.
 export function nightFor(save, o = {}) {
@@ -25,30 +29,41 @@ export function nightFor(save, o = {}) {
   const row = NIGHT_GATES[n]
   if (!row) return null
   const night = { n: n + 1, ...row }
-  if (night.staged === 'unreturned') night.staged = !(save.book?.return > 0)
+  if (night.staged === 'unreturned') night.staged = save.book?.return > 0 ? 0 : STAGED_SERVES
   return night
 }
 export const forkOpen = (run, stage = run.stage) => stage >= (run.night?.fork ?? 0)
 export const ballOpen = (run, stage = run.stage) => stage >= (run.night?.ball ?? 0)
 export const thiefOpen = (run) => run.night?.thief !== false
-export const stagedServe = (run) => !!run.night?.staged && !(run.tally.returns > 0)
+// the next serve waits for its moment: no return yet tonight, and staged serves left
+export const stagedServe = (run) =>
+  !(run.tally.returns > 0) && (run.tally.staged || 0) < (run.night?.staged || 0)
 
-// Nobody within reach: no live body inside r px along the street (48 across it), no enemy shot
-// in the air. A lesson shows here, and a staged serve leaves the bat here.
-export function clearAround(w, r) {
+// Nobody within reach: no live body inside r px along the street (`across` px across it), no
+// enemy shot in the air. A lesson shows here, and a staged serve leaves the bat here.
+export function clearAround(w, r, across = 48) {
   const p = w.player
   for (const e of w.enemies)
-    if (!e.dead && !e.ally && !e.gone && Math.abs(e.x - p.x) < r && Math.abs(e.y - p.y) < 48) return false
+    if (!e.dead && !e.ally && !e.gone && Math.abs(e.x - p.x) < r && Math.abs(e.y - p.y) < across) return false
   return !w.shots.some((s) => s.owner === 'e' && !s.gone && Math.abs(s.x - p.x) < r + 40)
 }
 
-// The spacing of new lines. A line stays up for SHOW seconds unless it follows a live action.
-export const TEACH = { gap: 60, show: 4.4, lull: 120 }
+// The spacing of new lines.
+//   gap     seconds from one line read to the next new line
+//   show    seconds a line is on screen in all; hidden time (the strip, a banner) does not count
+//   read    seconds on screen before a line counts as taught (and takes its district and gap)
+//   hold    a line hidden longer than this is dropped; unread, it is as if it never came up
+//   lull    px: nobody this close when a line comes up
+//   settle  seconds of a quiet strip before a new line
+export const TEACH = { gap: 60, show: 4.4, read: 1.5, hold: 10, lull: 120, settle: 0.5 }
+// A move used this many times in a run is taught without its line.
+const USED = 3
 
 // Combo branches: at most one per district, taken in this order across nights until each one
-// has been shown or used. The full list stays in HOW TO PLAY. `tally` retires a lesson the
-// moment the run shows the move; `group` maps the lessons an older profile already saw.
-// k: button labels { a, b, c }; back: the arrow away from where the batter faces.
+// has been read or used USED times in a run. The full list stays in HOW TO PLAY. `tally`
+// retires a lesson for the rest of the run the moment the run shows the move; `group` maps the
+// lessons an older profile already saw.
+// k: button labels { a, b, c }; fwd/back: the arrows toward and away from where she faces.
 export const LESSONS = [
   { id: 'launch', group: 'bat', tally: ['launches'], line: (k) => 'LAUNCH   ' + k.a + ' ▶ ↑+' + k.a },
   {
@@ -95,13 +110,13 @@ export const LESSONS = [
     group: 'bat',
     tally: ['comet', 'doublecut', 'ribbon', 'ram'],
     ready: (p) => p.sp >= 100,
-    line: (k) => 'DRIVE   HOLD ' + k.a + ' ▶ LET GO ON PURPLE',
+    line: (k) => 'DRIVE   HOLD ' + k.a + ' ▶ RELEASE ON PURPLE  ·  SP -1',
   },
 ]
 // A batter's own move goes first, on the first night it can be taught with that batter.
 export const SIGNATURES = {
   sori: { tally: ['echoHits'], line: (k) => 'ECHO   ' + k.a + ' ▶ ' + k.a + ' ON GOLD' },
-  gangsoe: { tally: ['ssireum'], line: (k) => 'SLAM   ' + k.a + ' ▶ →+' + k.a + ' ▶ ↓+' + k.a },
+  gangsoe: { tally: ['ssireum'], line: (k) => 'SUPLEX   ' + k.a + ' ▶ ' + k.fwd + '+' + k.a + ' ▶ ↓+' + k.a },
 }
 const LEGACY = { bat: 'seenBatTips', rally: 'seenRallies', weave: 'seenWeaves' }
 const lessonById = Object.fromEntries(LESSONS.map((l) => [l.id, l]))
@@ -132,7 +147,8 @@ export function setupNight(run, save, o = {}) {
   run.lessonFrom = night?.lessons ?? 0
   return run
 }
-// A lesson shown, or a move the run used, is taught for good (flow.js banks it between stages).
+// A lesson read on screen, or a move the run used USED times, is taught for good (flow.js banks
+// it between stages). One stray ↑+Z is not the move learned.
 export function bankLessons(save, run) {
   if (!run || run.demo || run.daily) return false
   const l = run.lesson || {}
@@ -141,7 +157,7 @@ export function bankLessons(save, run) {
   for (const id of run.lessons || []) {
     const def = lessonDef(id)
     if (taught[id] || !def) continue
-    if (l.shown?.[id] || def.tally.some((k) => run.tally[k] > 0)) {
+    if (l.shown?.[id] != null || def.tally.some((k) => run.tally[k] >= USED)) {
       taught[id] = 1
       changed = true
     }
@@ -157,10 +173,6 @@ export function learn(w) {
     l = lesson(run),
     p = w.player
   l.clock = (l.clock || 0) + 1 / 60
-  if (w.stats.damage > 0) l.line = true
-  // a full CHARGE let go as a swing (a hit taken while holding does not count)
-  if (l.armed && p.st !== 'charge' && p.atk?.kind === 'charge') l.full = true
-  l.armed = p.st === 'charge' && p.chargeLvl === 2
   if (w.stats.sweetHomer || w.fx.some((f) => f.type === 'text' && f.text === 'SWEET SPOT')) l.sweet = true
   if (w.stats.homer || run.homers) l.homer = true
   if (w.stats.reflect) l.reflect = true
@@ -169,17 +181,15 @@ export function learn(w) {
   if (p.z > 0 && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t && h.life - h.t < 0.1))
     l.jump = true
   const hurt = p.st === 'hurt' || p.st === 'knock'
-  if (hurt && !l.reeling) {
-    l.hurts = (l.hurts || 0) + 1
-    l.hurtAt = l.clock
-  }
+  if (hurt && !l.reeling) l.hurts = (l.hurts || 0) + 1
   l.reeling = hurt
   // the ball's strip cue counts as a new line the first time it shows
-  if (w.belt?.orb && !l.shown?.ball) mark(l, 'ball')
+  if (w.belt?.orb && l.shown?.ball == null) mark(l, 'ball')
 }
-function mark(l, id) {
+function mark(l, id, stage) {
   ;(l.shown ??= {})[id] = l.clock
   l.lastNew = l.clock
+  if (stage != null && lessonDef(id)) (l.district ??= {})[stage] = id
 }
 // The HUD strip already says something to do (view/hud.js drawRoadMeter): the tip waits.
 const TELLS = new Set(['parry', 'pike', 'kite', 'cleave', 'top', 'pestle'])
@@ -188,6 +198,7 @@ export function stripBusy(w) {
   if (!b) return false
   return !!(
     b.warning > 0 ||
+    b.nextReceipt ||
     b.fork ||
     b.hunt?.until ||
     b.orb ||
@@ -201,8 +212,10 @@ export function stripBusy(w) {
 }
 // The one line to show this frame, or null. k: button labels { a, b, c }. o.sweet(p): a release
 // now lands the SWEET SPOT; o.held: another plate has the spot (only the escape prompt cuts in).
-// Order: an escape prompt, the line already up, a threat, live CHARGE feedback, then one new
-// line when the street is quiet and the last new line is a minute old.
+// Order: an escape prompt, a threat, the line already up, live CHARGE feedback, then one new
+// line when the street is quiet and the last line read is a minute old.
+// A line hidden by the strip, a banner or a toast waits (its time stops) and comes back; only
+// the frames it is drawn count, so a line cut off on its first frame is not taught.
 export function teachTip(w, k, o = {}) {
   const run = w.run,
     p = w.player,
@@ -212,29 +225,46 @@ export function teachTip(w, k, o = {}) {
   if (o.held || !['fight', 'go'].includes(w.phase) || p.dying || run.demo) return null
   const l = lesson(run)
   const rookie = run.rookie && !run.gate
-  const keys = { ...k, back: p.dir > 0 ? '←' : '→' }
-  // the HUD strip saying something ends the line up (one instruction on screen at a time);
-  // otherwise that line keeps the plate until its time is out
-  if (stripBusy(w)) return (l.on = null)
-  const on = l.on
-  if (on && l.clock < on.until && !retired(w, on.id)) return lineOf(w, on.id, keys, sweet)
-  l.on = null
+  const keys = { ...k, fwd: p.dir > 0 ? '→' : '←', back: p.dir > 0 ? '←' : '→' }
+  // the HUD strip saying something hides the line (one instruction on screen at a time)
+  if (stripBusy(w)) {
+    l.busyAt = l.clock
+    return null
+  }
   // a threat on screen goes first (a rookie's)
   if (rookie && !l.jump && w.boss && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t))
-    return { id: 'jump', text: k.b + '  JUMP!', tone: 'cyan' }
+    return { id: 'jump', text: k.b === 'JUMP' ? 'JUMP!' : k.b + '  JUMP!', tone: 'cyan' }
+  const on = l.on
+  if (on) {
+    const done = retired(w, on.id)
+    if (!done && on.vis < TEACH.show && l.clock - on.seen <= TEACH.hold) return showLine(w, l, keys, sweet)
+    // used while it was up: that is the lesson taken, read or not
+    if (done && on.vis > 0 && l.shown?.[on.id] == null) mark(l, on.id, w.stage)
+    l.on = null
+  }
   // live feedback on a CHARGE the line has already asked for
-  if (rookie && !run.stage && l.shown?.charge && !retired(w, 'charge') && p.st === 'charge')
+  if (rookie && !run.stage && l.shown?.charge != null && !retired(w, 'charge') && p.st === 'charge')
     return p.focus > 0 ? null : lineOf(w, 'charge', keys, sweet)
   if (l.lastNew != null && l.clock - l.lastNew < TEACH.gap) return null
+  if (l.busyAt != null && l.clock - l.busyAt < TEACH.settle) return null
   const next = nextLine(w, l, rookie)
   if (!next) return null
   // a reflectable shot is the lesson, and the opening three stand in a row for the CHARGE;
   // everything else waits for an open street
   if (next !== 'reflect' && !opening(w) && !clearAround(w, TEACH.lull)) return null
-  mark(l, next)
-  if (lessonDef(next)) (l.district ??= {})[w.stage] = next
-  l.on = { id: next, until: l.clock + TEACH.show }
-  return lineOf(w, next, keys, sweet)
+  l.on = { id: next, vis: 0, seen: l.clock }
+  return showLine(w, l, keys, sweet)
+}
+// Draw the line up and count the frame; READ seconds on screen make it taught.
+function showLine(w, l, k, sweet) {
+  const on = l.on
+  if (on.at !== l.clock) {
+    on.at = l.clock
+    on.vis += 1 / 60
+    if (on.vis >= TEACH.read && l.shown?.[on.id] == null) mark(l, on.id, w.stage)
+  }
+  on.seen = l.clock
+  return lineOf(w, on.id, k, sweet)
 }
 // the first pack of the night walks in and lines up for a line drive (sim/street.js opener)
 const opening = (w) => w.room.opener && w.wave === 0 && w.phaseT < 3
@@ -244,11 +274,11 @@ function nextLine(w, l, rookie) {
     p = w.player,
     b = w.belt,
     shown = l.shown || {}
-  if (rookie && !run.stage && !shown.charge && !l.sweet && !l.homer && !w.boss) return 'charge'
-  if (rookie && run.stage <= 1 && !shown.dodge && !l.dodge && l.hurts >= 2) return 'dodge'
+  if (rookie && !run.stage && shown.charge == null && !l.sweet && !l.homer && !w.boss) return 'charge'
+  if (rookie && run.stage <= 1 && shown.dodge == null && !l.dodge && l.hurts >= 2) return 'dodge'
   if (
     rookie &&
-    !shown.reflect &&
+    shown.reflect == null &&
     !l.reflect &&
     ballOpen(run, w.stage) &&
     run.stage > 0 &&
@@ -260,7 +290,7 @@ function nextLine(w, l, rookie) {
   if (l.district?.[w.stage] || b.fork || b.orb || b.hunt) return null
   for (const id of run.lessons || []) {
     const def = lessonDef(id)
-    if (!def || shown[id] || def.tally.some((t) => run.tally[t] > 0)) continue
+    if (!def || shown[id] != null || def.tally.some((t) => run.tally[t] > 0)) continue
     if (def.ready && !def.ready(p, run)) continue
     return id
   }
@@ -291,7 +321,7 @@ function lineOf(w, id, k, sweet) {
     const fill = Math.min(1, p.charge / 0.8)
     return { id, text, fill, tone: p.chargeLvl < 2 ? 'cream' : sweet(p) ? 'gold' : 'cyan' }
   }
-  if (id === 'dodge') return { id, text: k.c + '  DODGE', tone: 'cyan' }
+  if (id === 'dodge') return { id, text: k.c === 'DODGE' ? 'DODGE' : k.c + '  DODGE', tone: 'cyan' }
   if (id === 'reflect') return { id, text: k.a + '  JUST HIT', tone: 'cyan' }
   return null
 }

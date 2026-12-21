@@ -30,10 +30,12 @@ export const ready = (w) =>
   !w.belt.orb &&
   (!w.room.opener || w.wave >= 2) &&
   ballOpen(w.run, w.stage)
-// A new profile's first serve (sim/teach.js): it waits, gauge full, until a finishing hit
-// leaves nobody within STAGED.clear px, then plays slow: the street at a third of its pace and
-// the ball's return at `pace`, until the first return lands. Then the ball serves as usual.
-export const STAGED = { clear: 150, pace: 0.6 }
+// A new profile's first serves (sim/teach.js NIGHT_GATES staged): on a full gauge the ball
+// waits for its moment, nobody within `clear` px (and `across` px off her row) and a body on
+// screen within `reach` px to take the return, and leaves toward that body. Out and back it
+// plays slow: the street at a third of its pace, the return at `pace`. After `wait` s of
+// fighting on a full gauge the next hit serves as usual.
+export const STAGED = { clear: 150, across: 80, reach: 330, wait: 12, pace: 0.6 }
 // Every bat can charge the ball. The first colour of the night rewards
 // a different route to it. Additional threads bring flight effects only.
 export function favourite(first, hit) {
@@ -87,10 +89,17 @@ export function feedBall(w, info) {
     })
   }
   if (b.pulse < FULL) return
-  const staged = stagedServe(w.run)
-  if (staged && !clearAround(w, STAGED.clear)) return
+  // a staged serve leaves on its own moment (stagedMoment), unless it has waited too long
+  if (stagedServe(w.run) && (b.stagedWait || 0) < STAGED.wait) return
+  serve(w, info.dir || p.dir)
+}
+function serve(w, dir, staged = false) {
+  const p = w.player,
+    b = w.belt,
+    card = w.run.stitches
   b.pulse = 0
-  const dir = info.dir || p.dir
+  b.stagedWait = 0
+  if (staged) w.run.count('staged')
   const count = w.run.tally.serves || 0
   // Show the landing as soon as the pitch leaves the bat. A straight
   // first serve teaches the call. Later hooks cross into the open row.
@@ -114,6 +123,34 @@ export function feedBall(w, info) {
   }
   w.run.count('serves')
   w.sfx('threadFly')
+}
+// The staged serve's moment, looked for every frame the gauge sits full: she is on her feet,
+// nobody is in reach, and someone on screen is there to take the return.
+const PINNED = new Set(['hurt', 'knock', 'down', 'getup', 'grabbed', 'slammed', 'clinch', 'dead'])
+function stagedMoment(w, dt) {
+  const b = w.belt,
+    p = w.player
+  if (!(b.pulse >= FULL) || w.phase !== 'fight' || !ready(w) || !stagedServe(w.run)) return
+  b.stagedWait = (b.stagedWait || 0) + dt
+  if (b.stagedWait >= STAGED.wait || b.lastPitchAt > w.time || p.dying || PINNED.has(p.st)) return
+  if (!clearAround(w, STAGED.clear, STAGED.across)) return
+  const e = stagedTarget(w)
+  if (e) serve(w, Math.sign(e.x - p.x) || p.dir, true)
+}
+// the nearest body on screen within `reach`, walking in or on its feet; toward `dir` if given
+const FLOORED = new Set(['down', 'getup', 'knock', 'air', 'grabbed'])
+function stagedTarget(w, dir = 0, reach = STAGED.reach) {
+  const p = w.player
+  let best = null,
+    d = reach
+  for (const e of w.enemies) {
+    if (e.dead || e.ally || e.gone || e.hidden || FLOORED.has(e.st) || !w.onScreen(e.x, 12)) continue
+    const dx = Math.abs(e.x - p.x)
+    if (dx > d || (dir && Math.sign(e.x - p.x) !== dir)) continue
+    best = e
+    d = dx
+  }
+  return best
 }
 
 // Remember the press even during hit stop. The player can buffer the
@@ -143,7 +180,7 @@ export function hitBack(w, p) {
   )
     return
   const precise = perfectRing(a.press.t)
-  const dir = a.press.x || p.dir
+  let dir = a.press.x || p.dir
   a.phase = 'gold'
   a.t = 0
   a.dir = dir
@@ -156,11 +193,11 @@ export function hitBack(w, p) {
   // Only a timed return can use the wall. A single matching school is
   // enough. Snapshot the equipped charms at contact, before new drops.
   a.bank = precise && Object.keys(a.levels).some((id) => w.b.schools.has(id))
-  // the staged serve always comes off the far wall: the first return is the show
-  if (a.staged) stagedReturn(w, a, p, dir, precise)
   a.hits = new Set()
   a.struck = false
   a.links = false
+  // a staged serve's return goes at the bodies it waited for, and a JUST one off the far wall
+  if (a.staged) dir = stagedReturn(w, a, p, precise)
   w.run.count('returns')
   if (a.curve) w.run.count('curves')
   if (precise) w.run.count('golden')
@@ -183,14 +220,28 @@ export function hitBack(w, p) {
   if (a.levels.soul) shadow(w, a, 0)
 }
 
-// The first return of a new profile lands like a boss knockdown: a long freeze, a shake, the
-// street slowed under the gold ball, and the far wall sending it back through.
-function stagedReturn(w, a, p, dir, precise) {
-  a.bank = true
+// The first return of a new profile lands like a boss knockdown: a long freeze, a shake and the
+// street slowed under the gold ball. With no stick held it flies at the nearest body on screen,
+// along its lane; a JUST return also comes back off the far wall.
+function stagedReturn(w, a, p, precise) {
+  const e = stagedTarget(w, 0, VW)
+  if (e && !a.press.x) {
+    a.dir = Math.sign(e.x - p.x) || a.dir
+    a.x = p.x + a.dir * 12
+    a.echoDir = -a.dir
+  }
+  // drift onto its lane and stay there, so the wall sends it back along the same row
+  const ahead = stagedTarget(w, a.dir, VW)
+  if (ahead && !a.press.y) {
+    a.vy = clamp((ahead.y - a.y) / Math.max(0.15, Math.abs(ahead.x - a.x) / 512), -145, 145)
+    a.lane = ahead.y
+  }
+  if (precise) a.bank = true
   w.hitstop = Math.max(w.hitstop, precise ? 12 : 9)
   w.slow = Math.max(w.slow, 0.5)
-  w.kick(dir, 8, 9)
+  w.kick(a.dir, 8, 9)
   w.addFx({ type: 'ring', x: p.x, y: p.y, z: 30, r: 46, life: 0.36, color: '#ffe566' })
+  return a.dir
 }
 
 function strike(w, a, e, power, kind, launch) {
@@ -478,7 +529,7 @@ function outbound(w, a, dt) {
 export function stepBall(w, dt) {
   const b = w.belt,
     a = b.orb
-  if (!a) return
+  if (!a) return stagedMoment(w, dt)
   if (w.player.dying || w.player.hp <= 0 || w.result || w.phase === 'clear') return retire(b, w)
   const slow = a.staged && (a.phase === 'out' || a.phase === 'back')
   if (slow) w.slow = Math.max(w.slow, 2 * dt)
@@ -504,6 +555,11 @@ export function stepBall(w, dt) {
       retire(b, w)
     }
   } else if (a.phase !== 'fade') outbound(w, a, dt)
+  if (a.lane != null && a.vy && (a.vy > 0 ? a.y >= a.lane : a.y <= a.lane)) {
+    a.y = a.lane
+    a.vy = 0
+    a.lane = null
+  }
   if (a.echoes.length) stepEchoes(w, a, dt)
   if (a.phase === 'fade' && !a.echoes.length) retire(b, w)
 }

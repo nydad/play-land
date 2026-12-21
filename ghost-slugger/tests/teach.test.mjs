@@ -3,7 +3,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { blankFrame } from '../src/core/input.js'
-import { ALLEYS } from '../src/data/night.js'
 import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
 import { Bot } from '../src/sim/bot.js'
@@ -39,7 +38,7 @@ test('the night table: night 1 holds the fork and ball back a district and the t
   assert.equal(n1.fork, 1)
   assert.equal(n1.ball, 1)
   assert.equal(n1.thief, false)
-  assert.equal(n1.staged, true)
+  assert.equal(n1.staged, 2)
   assert.equal(n1.lessons, 1)
   // night 2: forks from district 1, the thief still off; the staged serve only for a profile
   // that never hit one back
@@ -48,8 +47,8 @@ test('the night table: night 1 holds the fork and ball back a district and the t
   assert.equal(n2.fork ?? 0, 0)
   assert.equal(n2.ball ?? 0, 0)
   assert.equal(n2.thief, false)
-  assert.equal(n2.staged, true)
-  assert.equal(nightFor(save({ runs: 1, book: { return: 4 } })).staged, false)
+  assert.equal(n2.staged, 2)
+  assert.equal(nightFor(save({ runs: 1, book: { return: 4 } })).staged, 0)
   // night 3 on, old saves with 3+ runs, DAILY and GATE: the full game
   for (const s of [save({ runs: 2 }), save({ runs: 3 }), save({ runs: 40 })]) assert.equal(nightFor(s), null)
   assert.equal(nightFor(save(), { daily: true }), null)
@@ -75,6 +74,10 @@ test('a run without a night is the whole game: sims, tests and suspended 7.0 run
   assert.ok(stagedServe(back))
   back.tally.returns = 1
   assert.ok(!stagedServe(back))
+  // two staged serves a night at most, returned or not
+  back.tally.returns = 0
+  back.tally.staged = 2
+  assert.ok(!stagedServe(back))
 })
 
 test('setupNight: lessons wait for district 2 on night 1, a daily run teaches nothing', () => {
@@ -96,7 +99,7 @@ test('setupNight: lessons wait for district 2 on night 1, a daily run teaches no
   assert.equal(vet.lessonFrom, 0)
 })
 
-test('old profiles keep what they saw; a lesson shown or used is banked for good', () => {
+test('old profiles keep what they saw; a lesson read or really used is banked for good', () => {
   // a 7.0 profile that went through its first run saw every group at once
   assert.deepEqual(
     pendingLessons(save({ seenBatTips: true, seenRallies: true, seenWeaves: true }), 'danbi'),
@@ -106,7 +109,9 @@ test('old profiles keep what they saw; a lesson shown or used is banked for good
   const s = save()
   const run = setupNight(new Run({ seed: 1, arcade: true }), s)
   lesson(run).shown = { sweep: 10, charge: 1 }
-  run.tally.launches = 2
+  // three LAUNCHes in a run is the move learned; one stray AIR CHASE is not
+  run.tally.launches = 3
+  run.tally.spikes = 1
   assert.ok(bankLessons(s, run))
   assert.deepEqual(s.taught, { launch: 1, sweep: 1 })
   assert.ok(!bankLessons(s, run))
@@ -149,7 +154,12 @@ test('night 1: no fork, no thief and no ball in district 1; the fork comes in di
   for (const stage of [0, 1]) {
     const run = new Run({ seed: 4, arcade: true, stage, night: n1 })
     const w = new StreetWorld(run)
-    w.enterBlock(ALLEYS[stage].at - 1)
+    // the block before the alley, found on the full game (however the route marks its alley)
+    delete run.night
+    const at = w.blocks.findIndex((_, i) => (w.enterBlock(i), beforeFork(w)))
+    assert.ok(at >= 0, 'the full night has an alley fork in this district')
+    run.night = n1
+    w.enterBlock(at)
     assert.equal(beforeFork(w), stage >= 1)
     // the ball
     w.wave = 2
@@ -180,38 +190,76 @@ test('night 1: no fork, no thief and no ball in district 1; the fork comes in di
   assert.equal(signs, 0)
 })
 
-test('the staged first serve waits for an open street, slows it, and the return banks off the wall', () => {
+test('the staged serve waits for a quiet street with a body to hit, slows it, and pays off', () => {
   const w = street(nightFor(save()), 1)
   const near = foe(w, w.player.x + 90)
   feedBall(w, { kind: 'bat', fin: true, dir: 1 })
-  assert.ok(!w.belt.orb, 'a body in reach holds the serve')
+  assert.ok(!w.belt.orb, 'the hit fills the gauge but does not serve')
   assert.equal(w.belt.pulse, FULL, 'the gauge stays full')
-  near.x = w.player.x + STAGED.clear + 20
-  w.frames++
-  feedBall(w, { kind: 'bat', fin: true, dir: 1, swingFrame: 30 })
+  stepBall(w, 1 / 60)
+  assert.ok(!w.belt.orb, 'a body in reach holds the serve')
+  // an empty street holds it too: nobody to take the return
+  near.dead = true
+  stepBall(w, 1 / 60)
+  assert.ok(!w.belt.orb, 'no body on screen, no serve')
+  // a body on screen, out of reach and off her lane: the ball leaves toward it, on its own
+  const mark = foe(w, w.player.x + 200)
+  mark.y = w.player.y + 20
+  w.player.dir = -1
+  stepBall(w, 1 / 60)
   const a = w.belt.orb
   assert.ok(a?.staged)
+  assert.equal(a.dir, 1, 'served toward the body that will take the return')
+  assert.equal(w.run.tally.staged, 1)
   for (let i = 0; i < 200 && a.phase === 'out'; i++) stepBall(w, 1 / 60)
   assert.equal(a.phase, 'back')
   assert.ok(w.slow > 0, 'the street runs slow while the staged ball is out')
   const t0 = a.t
   stepBall(w, 1 / 60)
   assert.ok(Math.abs(a.t - t0 - STAGED.pace / 60) < 1e-9, 'its return plays at the staged pace')
-  // walk onto the mark and swing on the ring
+  // walk onto the mark and swing on the ring, facing away and with no stick held
   for (let i = 0; i < 200 && a.t < 0.51; i++) w.step(blankFrame())
-  Object.assign(w.player, { x: a.land.x, y: a.land.y })
+  Object.assign(w.player, { x: a.land.x, y: a.land.y, dir: -1 })
+  mark.x = w.player.x + 200
   w.step({ ...blankFrame(), pa: true, a: true })
   for (let i = 0; i < 30 && a.phase === 'back'; i++) w.step(blankFrame())
   assert.equal(a.phase, 'gold')
-  assert.ok(a.bank, 'a staged return always comes off the wall')
+  assert.ok(a.precise && a.bank, 'a JUST staged return comes off the far wall')
+  assert.equal(a.dir, 1, 'with no stick held it flies at the body on screen')
+  assert.ok(a.vy > 0, 'and drifts onto its lane')
+  for (let i = 0; i < 90 && !a.hits.has(mark) && w.belt.orb === a; i++) w.step(blankFrame())
+  assert.ok(mark.hp < 500, 'the gold ball lands on the body it was served for')
   assert.equal(w.run.tally.returns, 1)
   assert.ok(!stagedServe(w.run), 'one return is enough: back to normal serving')
   // the next serve leaves at once, crowd or not
-  for (let i = 0; i < 200 && w.belt.orb; i++) stepBall(w, 1 / 60)
+  for (let i = 0; i < 400 && w.belt.orb; i++) stepBall(w, 1 / 60)
   w.belt.lastPitchAt = 0
   foe(w, w.player.x + 40)
   w.belt.pulse = FULL
   feedBall(w, { kind: 'bat', fin: true, dir: 1, swingFrame: 90 })
+  assert.ok(w.belt.orb && !w.belt.orb.staged)
+})
+
+test('a staged serve waits STAGED.wait s at most, and a night stages two at most', () => {
+  const w = street(nightFor(save()), 1)
+  foe(w, w.player.x + 60)
+  feedBall(w, { kind: 'bat', fin: true, dir: 1 })
+  for (let i = 0; i < 60 * (STAGED.wait - 1); i++) stepBall(w, 1 / 60)
+  w.frames++
+  feedBall(w, { kind: 'bat', fin: true, dir: 1, swingFrame: 20 })
+  assert.ok(!w.belt.orb, 'still waiting for its moment')
+  for (let i = 0; i < 60 * 2; i++) stepBall(w, 1 / 60)
+  w.frames++
+  feedBall(w, { kind: 'bat', fin: true, dir: 1, swingFrame: 21 })
+  assert.ok(w.belt.orb && !w.belt.orb.staged, 'after the wait the next hit serves as usual')
+  assert.equal(w.run.tally.staged || 0, 0)
+  // two staged serves go unreturned: the third leaves as usual
+  w.run.tally.staged = 2
+  w.belt.orb = null
+  w.belt.lastPitchAt = 0
+  w.belt.pulse = FULL
+  w.frames++
+  feedBall(w, { kind: 'bat', fin: true, dir: 1, swingFrame: 22 })
   assert.ok(w.belt.orb && !w.belt.orb.staged)
 })
 
@@ -223,42 +271,107 @@ test('a veteran or a sim never stages a serve', () => {
   assert.equal(w.slow, 0)
 })
 
+// a frame of the fight: the clock runs and the plate is drawn (Fight.draw asks for the tip)
 function tick(w, frames = 1) {
-  for (let i = 0; i < frames; i++) learn(w)
+  let tip = null
+  for (let i = 0; i < frames; i++) {
+    learn(w)
+    tip = teachTip(w, K)
+  }
+  return tip
 }
-test('tips: one line at a time, a minute apart, only in a lull, one combo branch per district', () => {
+function tipStreet() {
   const run = setupNight(new Run({ seed: 1, arcade: true, stage: 1 }), save())
   run.rookie = false
   const w = new StreetWorld(run)
   Object.assign(w, { frames: 10, wave: 2, phase: 'fight', enemies: [], props: [], landmark: null })
   w.belt.index = 2
   w.belt.receipt = null
+  return w
+}
+test('tips: one line at a time, a minute apart, only in a lull, one combo branch per district', () => {
+  const w = tipStreet(),
+    run = w.run
   // a body in reach: nothing
   const e = foe(w, w.player.x + 60)
-  tick(w)
-  assert.equal(teachTip(w, K), null)
+  assert.equal(tick(w), null)
   e.x = w.player.x + TEACH.lull + 30
-  const first = teachTip(w, K)
+  const first = tick(w)
   assert.match(first.text, /^LAUNCH/)
   // it stays up, alone, for its time; then nothing new inside the gap
-  tick(w, 60 * 2)
-  assert.equal(teachTip(w, K).text, first.text)
-  tick(w, 60 * 3)
-  assert.equal(teachTip(w, K), null)
+  assert.equal(tick(w, 60 * 2).text, first.text)
+  assert.equal(tick(w, 60 * 3), null)
+  assert.ok(lesson(run).shown.launch != null)
   // a new district after the gap may teach the next one
-  tick(w, 60 * TEACH.gap)
-  assert.equal(teachTip(w, K), null, 'one per district')
+  assert.equal(tick(w, 60 * TEACH.gap), null, 'one per district')
   run.stage = 2
   w.belt.index = 1
   w.room = { ...w.room, stage: 2 }
-  const second = teachTip(w, K)
+  const second = tick(w)
   assert.match(second.text, /^AIR CHASE/)
-  // the move used retires a lesson on the spot
+  // the move used retires a lesson on the spot, and counts it as taken
   run.tally.spikes = 1
-  assert.equal(teachTip(w, K), null)
+  assert.equal(tick(w), null)
+  assert.ok(lesson(run).shown.chase != null)
   // the strip talking holds every new line back
   w.belt.receipt = { text: '...', t: w.time, life: 3 }
   assert.ok(stripBusy(w))
+  w.belt.receipt = null
+  w.belt.nextReceipt = { text: '...' }
+  assert.ok(stripBusy(w), 'a receipt in the queue counts')
+})
+
+test('a line the strip cuts off waits and comes back; it is taught only once it has been read', () => {
+  const w = tipStreet(),
+    run = w.run,
+    l = lesson(run)
+  const first = tick(w)
+  assert.match(first.text, /^LAUNCH/)
+  // a receipt lands on its first frame: the line hides, nothing is taught or spent
+  w.belt.receipt = { text: '...', t: w.time, life: 3 }
+  assert.equal(tick(w, 60 * 3), null)
+  assert.equal(l.shown?.launch, undefined)
+  assert.equal(l.district?.[run.stage], undefined)
+  assert.equal(l.lastNew, undefined)
+  // the strip goes quiet: the same line is back and runs its time
+  w.belt.receipt = null
+  assert.equal(tick(w).text, first.text)
+  tick(w, 60 * TEACH.read)
+  assert.ok(l.shown.launch != null, 'read for READ seconds: taught')
+  assert.equal(l.district[run.stage], 'launch')
+  assert.equal(tick(w, Math.ceil(60 * (TEACH.show - TEACH.read))), null)
+  const s = save()
+  bankLessons(s, run)
+  assert.deepEqual(s.taught, { launch: 1 })
+})
+
+test('a line hidden too long is dropped unread and comes up again later', () => {
+  const w = tipStreet(),
+    run = w.run,
+    l = lesson(run)
+  assert.match(tick(w).text, /^LAUNCH/)
+  w.belt.receipt = { text: '...', t: w.time, life: 999 }
+  tick(w, 60 * (TEACH.hold + 1))
+  w.belt.receipt = null
+  // dropped, nothing banked; after the strip settles the same lesson starts fresh
+  assert.equal(tick(w), null)
+  assert.equal(l.on, null)
+  assert.equal(l.shown?.launch, undefined)
+  const s = save()
+  assert.ok(!bankLessons(s, run))
+  assert.match(tick(w, 60).text, /^LAUNCH/)
+})
+
+test('touch labels are not doubled', () => {
+  const w = tipStreet(),
+    run = w.run
+  run.rookie = true
+  lesson(run).hurts = 2
+  lesson(run).shown = { charge: 1 }
+  const touch = { a: 'ATK', b: 'JUMP', c: 'DODGE' }
+  learn(w)
+  assert.equal(teachTip(w, touch)?.text, 'DODGE')
+  assert.equal(teachTip(w, K).text, 'C  DODGE')
 })
 
 test('night 1 teaches no combo branch in district 1, and a daily run none at all', () => {

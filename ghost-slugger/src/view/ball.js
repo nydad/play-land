@@ -400,7 +400,7 @@ export function ballCue(w, hit) {
   }
   const a = w.belt.orb
   const fresh = (w.run.tally.returns || 0) < RETIRE
-  if (a && (a.phase === 'out' || a.phase === 'back') && fresh) return 'ON ◆  ·  ' + hit + ' ON GOLD'
+  if (a && (a.phase === 'out' || a.phase === 'back') && fresh) return 'STAND ON ◆  ·  ' + hit + ' ON GOLD'
   // the result stays: it is a score call, not an instruction
   if (a?.phase === 'gold' && a.precise) return a.bank ? 'JUST RETURN  ·  WALL BANK' : 'JUST RETURN'
 }

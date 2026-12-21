@@ -403,6 +403,8 @@ export function makePlayer(w, target = {}) {
     if (dir) p.dir = -Math.sign(dir)
     p.setup = p.weave = null
     p.st = 'knock'
+    // struck from the first frame: the blow itself is held (sim World.hurt)
+    p.frame = 13
     p.t = 0
     p.vx = dir * kb
     p.vz = vz
@@ -417,6 +419,7 @@ export function makePlayer(w, target = {}) {
     if (dir && p.st !== 'grab') p.dir = -Math.sign(dir)
     p.setup = p.weave = null
     p.st = 'hurt'
+    p.frame = 13
     p.t = 0
     p.vx = dir * kb
     p.atk = null
@@ -488,7 +491,8 @@ export function updatePlayer(w, p, dt) {
   switch (p.st) {
     case 'idle':
     case 'walk': {
-      if (w.phase === 'clear' && w.phaseT > 0.6 && !inp.x && !inp.y) {
+      // (the pose waits for a boss to reach the floor)
+      if (w.phase === 'clear' && w.phaseT > 0.6 && !(w.lastBoss && w.slow > 0) && !inp.x && !inp.y) {
         p.frame = 15
         break
       }
@@ -1544,7 +1548,6 @@ function strike(w, p, a) {
       }
       if (sweet && !p.hitSet.size) {
         if (!w.belt || !e.dead) w.pop(p.x, p.y - 88, 'SWEET SPOT', '#ffe14d')
-        w.sfx('just')
       }
       p.hitSet.add(e)
       if (a.otg) e.otgN = 1
@@ -1646,8 +1649,8 @@ function grabBody(w, p, e) {
     e.vx = e.vy = e.z = 0
     e.poise = 0
     e.poiseLock = w.time + 99
-    w.sfx('grab')
-  } else w.sfx('pickup')
+  }
+  w.sfx('grab')
 }
 function updateGrab(w, p, dt) {
   const g = p.grab

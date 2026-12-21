@@ -43,7 +43,7 @@ import { ENEMIES, AFFIXES } from '../data/enemies.js'
 import { CAST, ROUTES } from '../data/route.js'
 import { ALLEYS } from '../data/night.js'
 import { rankRoom } from './arcade.js'
-import { rulesFor } from './boss.js'
+import { rulesFor, TAPE } from './boss.js'
 import { startEvent, waveEvent, finishEvent, looseChange, streetEventStep } from './street-events.js'
 import { dropSeal, fieldItem, passSeal, selectLoot } from './street-loot.js'
 import { setPieceLine } from './teach.js'
@@ -424,7 +424,7 @@ export class StreetWorld extends World {
       this.stats.noHit = true
       this.bossLeft = false
       this.sfx('warn')
-      b.warning = 2.3
+      b.warning = TAPE
       if (this.b.has.has('bell')) {
         this.player.shield = 1
         this.player.ironUntil = 0
@@ -855,7 +855,7 @@ export class StreetWorld extends World {
       this.pop(p.x, p.y - 81, 'COUNTER', '#ffe14d', { prio: 2 })
       p.inv = Math.max(p.inv, 0.18)
       this.spirit(12)
-      this.sfx('just')
+      this.sfx('counter')
     }
     if (
       counter ||

@@ -361,6 +361,12 @@ const GAP = {
   clank: 0.05,
   pitchwind: 0.3,
   pitch: 0.3,
+  // a crowd swinging or falling together is a few swings and thuds, not a rattle
+  tell: 0.06,
+  foeswing: 0.1,
+  thud: 0.07,
+  die: 0.05,
+  blast: 0.08,
 }
 // oscillators and noise sources sounding at once on the effects bus
 export const VOICES = 40
@@ -376,6 +382,8 @@ const CUE = new Set(
     ' '
   )
 )
+for (const n of ['beaten', 'counter', 'bossdown', 'blast']) OWN.add(n)
+CUE.add('foeswing')
 const KNOCK = new Set(
   'knuckle knock lift skyhit hook turnhit cutback janggu heft rushhit volley liner bounce accent pile sweep comet doublecut hit crack heavy homerun sweetcrack sweetspot'.split(
     ' '
@@ -475,11 +483,27 @@ export const SFX = {
     for (const [i, n] of [640, 987, 1515, 2274].entries())
       c.tone(d, t + i * 0.002, n, 0.51 - i * 0.06, 0.16, { type: 'sine', slide: n * 0.993 })
   },
+  // The bat through the air. It swells into the hit two frames later and stays under it: a miss
+  // is heard as a miss, over the band.
   swing(c, t, o, d) {
-    c.noise(d, t, 0.09, 0.22, { filter: 'bandpass', f: 900, fTo: 3200, q: 1.4 })
+    c.noise(d, t, 0.11, 0.62, { filter: 'bandpass', f: 800, fTo: 2600, q: 0.8, swell: 0.3 })
   },
   bigswing(c, t, o, d) {
-    c.noise(d, t, 0.18, 0.32, { filter: 'bandpass', f: 500, fTo: 4000, q: 1.2 })
+    c.noise(d, t, 0.19, 0.66, { filter: 'bandpass', f: 420, fTo: 3000, q: 0.8, swell: 0.4 })
+    c.noise(d, t, 0.16, 0.3, { f: 520, fTo: 180, swell: 0.4 })
+  },
+  // A ghost's swing falls where hers rises, and is a shade quieter. It starts over the tune (STAGE 3's
+  // sits at 700-1000 Hz) and passes down through it. o.big, a boss's or a bounty's, is wider
+  foeswing(c, t, o, d) {
+    const p = o.pitch || 1
+    if (o.big) c.noise(d, t, 0.15 / p, 0.4, { f: 520 * p, fTo: 170, swell: 0.4 })
+    c.noise(d, t, 0.13 / p, o.big ? 0.85 : 0.7, {
+      filter: 'bandpass',
+      f: 1500 * p,
+      fTo: 520 * p,
+      q: 1.1,
+      swell: 0.35,
+    })
   },
   hit(c, t, o, d) {
     // a hard knock: wood click on top, a short body thump under it
@@ -606,8 +630,21 @@ export const SFX = {
     c.noise(d, t + 0.01, 0.18, 0.5, { f: 3000, fTo: 300 })
     c.tone(d, t, 110, 0.18, 0.5, { type: 'sine', slide: 40 })
   },
+  counter(c, t, o, d) {
+    // COUNTER: the crack is the hit's own; over it two notes struck like a gate bell, a fifth up
+    for (const [at, hz, len] of [
+      [0.03, 740, 0.07],
+      [0.1, 1109, 0.24],
+    ]) {
+      c.tone(d, t + at, hz, len, 0.24, { duty: 0.25, decay: 0.09, sustain: 0.3 })
+      c.tone(d, t + at, hz * 2, len, 0.1, { type: 'tri', decay: 0.06, sustain: 0.2 })
+    }
+    c.tone(d, t, 96, 0.18, 0.26, { type: 'sine', slide: 38 })
+  },
   homerun(c, t, o, d) {
-    SFX.crack(c, t, o, d)
+    // off the SWEET SPOT the crack is the clean one; the park answers under both
+    SFX[o.sweet ? 'sweetcrack' : 'crack'](c, t, o, d)
+    c.tone(d, t, 82, 0.34, 0.4, { type: 'sine', slide: 32 })
     ;[0, 4, 7, 12, 16].forEach((s, i) =>
       c.tone(d, t + 0.08 + i * 0.045, 523 * Math.pow(2, s / 12), 0.09, 0.16, { duty: 0.25 })
     )
@@ -622,17 +659,39 @@ export const SFX = {
     )
   },
   dodge(c, t, o, d) {
-    c.noise(d, t, 0.12, 0.16, { filter: 'bandpass', f: 2500, fTo: 900, q: 2 })
+    c.noise(d, t, 0.16, 0.5, { filter: 'bandpass', f: 2300, fTo: 800, q: 0.9, swell: 0.25 })
   },
   jump(c, t, o, d) {
     c.tone(d, t, 220, 0.1, 0.15, { duty: 0.25, slide: 520 })
   },
   land(c, t, o, d) {
-    c.noise(d, t, 0.06, 0.18, { f: 900 })
+    // two feet on the floor
+    c.noise(d, t, 0.05, 0.2, { f: 1100, fTo: 300 })
+    c.tone(d, t, 110, 0.08, 0.13, { type: 'sine', slide: 45 })
+    c.tone(d, t, 210, 0.035, 0.06, { type: 'tri', slide: 90 })
+  },
+  thud(c, t, o, d) {
+    // a body on it: deeper and longer, slack at the end; a heavy one deeper still
+    const p = o.pitch || 1
+    c.noise(d, t, 0.1 / p, 0.36, { f: 900 * p, fTo: 140 })
+    c.tone(d, t, 128 * p, 0.13 / p, 0.26, { type: 'sine', slide: 40 })
+    c.noise(d, t + 0.05, 0.07, 0.12, { filter: 'bandpass', f: 700 * p, q: 0.8 })
   },
   hurt(c, t, o, d) {
-    c.tone(d, t, 420, 0.18, 0.35, { duty: 0.5, slide: 110 })
-    c.noise(d, t, 0.14, 0.4, { f: 1600, fTo: 300 })
+    // a poke; o.heavy, the blow that puts her down: lower, with the body under it
+    const p = o.heavy ? 0.66 : 1
+    c.tone(d, t, 420 * p, o.heavy ? 0.26 : 0.18, 0.35, { duty: 0.5, slide: 110 * p })
+    c.noise(d, t, o.heavy ? 0.22 : 0.14, 0.4, { f: 1600, fTo: 300 * p })
+    if (!o.heavy) return
+    c.noise(d, t, 0.05, 0.5, { filter: 'bandpass', f: 1300, fTo: 500, q: 0.8 })
+    c.tone(d, t, 105, 0.24, 0.55, { type: 'sine', slide: 34 })
+  },
+  beaten(c, t, o, d) {
+    // her own K.O.: the blow, then one voice falling the whole way down with her
+    c.noise(d, t, 0.2, 0.55, { f: 2000, fTo: 160 })
+    c.tone(d, t, 110, 0.3, 0.6, { type: 'sine', slide: 30 })
+    c.tone(d, t + 0.05, 523, 0.86, 0.26, { duty: 0.5, slide: 82, vib: 7, release: 0.12 })
+    c.tone(d, t + 0.05, 262, 0.86, 0.2, { type: 'tri', slide: 41, release: 0.12 })
   },
   enemyhit(c, t, o, d) {
     c.tone(d, t, 160, 0.06, 0.2, { duty: 0.25, slide: 80 })
@@ -644,6 +703,21 @@ export const SFX = {
   burst(c, t, o, d) {
     c.noise(d, t, 0.45, 0.7, { f: 1800, fTo: 80 })
     c.tone(d, t, 70, 0.4, 0.6, { type: 'sine', slide: 30 })
+  },
+  blast(c, t, o, d) {
+    // a boss coming apart (sim/boss.js): short reports, each a step lower than the last
+    const p = 0.94 ** (o.n || 0)
+    c.noise(d, t, 0.14, 0.42, { f: 2400 * p, fTo: 200 })
+    c.tone(d, t, 170 * p, 0.12, 0.34, { type: 'sine', slide: 48 })
+  },
+  bossdown(c, t, o, d) {
+    // The blow that ends a stage, over a band that has just stopped: the drum of it, then the
+    // spirit's voice falling away for as long as the body does (sim/world.js bossDown)
+    c.noise(d, t, 0.06, 0.6, { filter: 'highpass', f: 1800 })
+    c.noise(d, t, 0.7, 0.6, { f: 2400, fTo: 70 })
+    c.tone(d, t, 84, 0.7, 0.7, { type: 'sine', slide: 26 })
+    c.tone(d, t + 0.3, 392, 1.45, 0.17, { type: 'saw', slide: 46, vib: 6, attack: 0.05, release: 0.3 })
+    c.tone(d, t + 0.3, 588, 1.45, 0.07, { duty: 0.25, slide: 69, vib: 6, attack: 0.05, release: 0.3 })
   },
   fire(c, t, o, d) {
     c.noise(d, t, 0.22, 0.25, { filter: 'bandpass', f: 700, fTo: 2000, q: 0.8 })
@@ -753,7 +827,9 @@ export const SFX = {
     }
   },
   tell(c, t, o, d) {
-    c.tone(d, t, 1046, 0.05, 0.12, { duty: 0.125 })
+    // a hard tick: the ear gets the wind-up even with the eye on another ghost
+    c.tone(d, t, 1046, 0.06, 0.14, { duty: 0.25, release: 0.02 })
+    c.tone(d, t, 2093, 0.03, 0.06, { duty: 0.125, release: 0.01 })
   },
   quakeTell(c, t, o, d) {
     for (const delay of [0, 0.115]) {
@@ -1122,9 +1198,10 @@ Object.assign(SFX, {
     c.noise(d, t + 0.36, 0.7, 0.12, { filter: 'highpass', f: 5200 })
   },
   middown(c, t, o, d) {
-    // and going down: the horn falls away, the floor takes the weight
-    c.tone(d, t, 165, 0.8, 0.2, { type: 'saw', slide: 49, release: 0.2, vib: 4 })
-    c.tone(d, t, 233, 0.8, 0.12, { type: 'saw', slide: 69, release: 0.2 })
+    // and going down: the horn falls away, the floor takes the weight. A BOUNTY's is higher
+    const p = o.pitch || 1
+    c.tone(d, t, 165 * p, 0.8, 0.2, { type: 'saw', slide: 49 * p, release: 0.2, vib: 4 })
+    c.tone(d, t, 233 * p, 0.8, 0.12, { type: 'saw', slide: 69 * p, release: 0.2 })
     c.tone(d, t + 0.25, 66, 0.5, 0.5, { type: 'sine', slide: 30 })
     c.noise(d, t + 0.25, 0.45, 0.4, { f: 1200, fTo: 90 })
   },

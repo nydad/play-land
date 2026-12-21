@@ -34,6 +34,7 @@ import { drawPassSign } from './passage.js'
 import { drawStreet } from './streetscape.js'
 import { drawPickup, floorGear } from './pickups.js'
 import { hudBoxes, showMod } from './hud.js'
+import { drawPlate, alarmBoxes } from './warning.js'
 
 const INK = '#05040e'
 const r = Math.random
@@ -60,6 +61,12 @@ export function drawWorld(w, o = {}) {
   g.alpha(0.18)
   g.rect(w.belt ? w.cam.x : 0, w.floor[0] - 8, w.strip ? w.strip.len : W, 4, INK)
   g.alpha(1)
+  // the boss alarm hangs on the back wall, behind everyone (it is drawn in screen pixels)
+  if (!o.quiet) {
+    g.camera(null)
+    drawPlate(w)
+    g.camera(w.cam)
+  }
   if (w.slow > 0) {
     g.alpha(0.22)
     g.rect(w.cam.x, w.cam.y, W, H, '#1a3a6a')
@@ -974,6 +981,9 @@ function drawEnemy(w, e) {
   if (e.dead && !e.def.boss) {
     if (e.st === 'dead' && e.deathT > 0.4 && Math.floor(e.deathT * 20) % 2 === 0) return
   }
+  // No bat reaches it while it gets up, nor for a beat after (sim World.targetable): it flickers
+  // until it can be hit again
+  if (!e.dead && !e.def.boss && (e.st === 'getup' || e.inv > 0) && w.frames % 6 < 2) return
   const key = enemyKey(e)
   const { sc, z } = bodyProjection(w, e)
   const x = e.x,
@@ -1029,9 +1039,10 @@ function drawEnemy(w, e) {
   }
   if (e.def.boss && e.dead) {
     if (e.t > 0.8) {
+      // it flickers as a ghost's body does, and the last blast (sim/boss.js) takes it away
+      if (e.t > 2.05 || (e.t > 1.4 && Math.floor(e.t * 20) % 2 === 0)) return
       o.flash = Math.floor(e.t * 12) % 2 ? 0.45 : 0
       o.flashColor = '#ff4a5a'
-      o.alpha = clamp((2.12 - e.t) * 1.35, 0, 1)
     }
   }
   // The victim shakes in place for as long as the blow was worth (sim World.hit hsF/hsN), frozen
@@ -2416,6 +2427,7 @@ function noGo(w, paused) {
   }
   if (w.phase === 'go' && w.phaseT >= 0.4) no.push({ x0: W - 100, x1: W, y0: 86, y1: 123 })
   if (w.tipBox) no.push(w.tipBox)
+  no.push(...alarmBoxes(w))
   if (showMod(w)) no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: 58 })
   if (w.room.timer && w.phase === 'fight')
     no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: w.cage ? 84 : 76 })

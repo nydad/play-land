@@ -442,6 +442,18 @@ function deadStep(w, e, dt) {
   if (e.deathT > 0.9) e.gone = true
 }
 
+// A body meets the floor: a thud and dust. A heavy one lands deeper, and a named foe's last fall
+// shakes the street and rings the floor as a boss's does (knockdown.js).
+function touchdown(w, e) {
+  const named = e.dead && e.bounty
+  w.sfx('thud', e.def.heavy || e.bounty ? { pitch: 0.7 } : undefined)
+  for (const i of named ? [-1, 0, 1] : [0])
+    w.addFx({ type: 'dust', x: e.x + i * 17, y: e.y, life: named ? 0.32 : 0.3 })
+  if (!named) return
+  w.shake = Math.max(w.shake, 6)
+  w.addFx({ type: 'ring', x: e.x, y: e.y, z: 0, life: 0.26, r: 46, flat: true, color: '#ffcf3f' })
+}
+
 function airStep(w, e, dt) {
   if (e.fly?.catcher && fieldStep(w, e)) return
   e.vz -= GRAV * dt
@@ -493,13 +505,16 @@ function airStep(w, e, dt) {
       e.vz = hard ? -e.vz * 0.32 : Math.max(110, -e.vz * 0.45)
       e.vx *= hard ? 0.6 : 0.55
       e.landT = 0.05
-      w.sfx('land')
-      w.addFx({ type: 'dust', x: e.x, y: e.y, life: 0.3 })
+      touchdown(w, e)
+      e.bounceJ = e.juggle || 0
       if (e.fly) {
         w.shake = Math.max(w.shake, 2)
         procs.flyLand(w, e, false)
       }
     } else {
+      // the same flight as its bounce is already told; one that never bounced is heard here
+      if (e.bounceJ !== (e.juggle || 0)) touchdown(w, e)
+      e.bounceJ = null
       e.vz = 0
       e.vx *= 0.35
       e.vy = 0
@@ -1131,6 +1146,7 @@ function actStart(w, e) {
     e.vx = e.dir * e.def.atk.dash
     e.act = e.def.atk.active
     if (e.def.atk.steps) w.sfx('cut', { n: e.sub })
+    else w.sfx('foeswing')
   } else if (k === 'lunge') {
     const L = e.def.lunge
     e.bowled = null
@@ -1142,10 +1158,11 @@ function actStart(w, e) {
     // Fix the distance here, so sidestepping after launch still works.
     e.brake = !L.lane && behind < 48 && ahead > 42
     e.act = Math.min(L.dist, e.brake ? ahead - 28 : Math.abs(ahead) + 50) / L.speed
-    w.sfx('dodge')
+    w.sfx('foeswing', { pitch: 0.7 })
   } else if (k === 'bash') {
     e.vx = e.dir * e.def.bash.dash
     e.act = e.def.bash.active
+    w.sfx('foeswing', { pitch: 0.8 })
   } else if (k === 'blink') {
     // SHADE FOX: out of the smoke, a step behind you, then a short wind-up for the cut
     const B = e.def.blink
@@ -1195,8 +1212,8 @@ function actStart(w, e) {
     w.sfx('foxcut')
   } else {
     e.act = e.def.atk.active
-    if (e.def.atk.zone) w.sfx('heavy')
-    if (e.type === 'bigmask') w.sfx('slam')
+    // the swing is heard whether or not it lands: a club on the floor for the heavy ones
+    w.sfx(e.def.atk.zone || e.type === 'bigmask' ? 'slam' : 'foeswing')
   }
 }
 

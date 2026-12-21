@@ -196,7 +196,8 @@ export function takeOff(w, p, a) {
   if (foe) p.y += clamp(foe.y - p.y, -4, 4)
   p.linkZ = p.z
   p.vz = 0
-  w.sfx(a.chase ? 'jump' : 'bigswing')
+  // (the swing itself has its whoosh, player.js)
+  if (a.chase) w.sfx('jump')
 }
 
 // A short suspended beat at the apex gives the third press time to land.

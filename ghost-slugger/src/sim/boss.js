@@ -169,7 +169,7 @@ function comboSwing(w, e, p, m, move, count = move.tells.length) {
     if (m.t > m.windup) next(m)
   } else {
     e.frame = e.def.sprite[3]
-    if (once(m) && move === CLUB) w.sfx('bigswing')
+    if (once(m)) w.sfx('foeswing', { pitch: move === CLUB ? 0.55 : 0.7, big: true })
     const last = Number(i === count - 1)
     melee(w, e, move.reach, move.depth, move.dmg[last], { bounds: m.strike, kb: move.kb[last], down: !!last })
     if (m.t > move.active) {
@@ -252,6 +252,7 @@ const BOSSES = {
         } else if (m.step === 1) {
           e.frame = e.def.sprite[3]
           e.vx = e.dir * 120
+          if (once(m)) w.sfx('foeswing', { pitch: 0.7, big: true })
           melee(w, e, 60, 15, 13, { down: true, kb: 170 })
           if (m.t > 0.14) next(m)
         } else return rec(e, m, 0.75)
@@ -436,6 +437,7 @@ const BOSSES = {
           if (m.t > 0.18) next(m)
         } else if (m.step === 3) {
           e.frame = e.def.sprite[3]
+          if (once(m)) w.sfx('foeswing', { pitch: 0.7, big: true })
           melee(w, e, 50, 14, 14, { down: true, kb: 160 })
           if (m.t > 0.15) next(m)
         } else return rec(e, m, 0.7)
@@ -479,6 +481,7 @@ const BOSSES = {
         } else if (m.step === 2) {
           e.frame = e.def.sprite[3]
           e.vx = e.dir * 160
+          if (once(m)) w.sfx('foeswing', { pitch: 0.7, big: true })
           melee(w, e, 50, 14, 13, { kb: 140 })
           if (m.t > 0.15) next(m)
         } else return rec(e, m, 0.65)
@@ -493,6 +496,7 @@ const BOSSES = {
           if (m.t > 0.45 * tellMul(e, w)) next(m)
         } else if (m.step === 1) {
           e.frame = e.def.sprite[3]
+          if (once(m)) w.sfx('foeswing', { pitch: 0.7, big: true })
           melee(w, e, 50, 14, 12, { kb: 130 })
           if (m.t > 0.14) next(m)
         } else return rec(e, m, 0.6)
@@ -639,6 +643,7 @@ const BOSSES = {
           if (m.t > 0.4 * tellMul(e, w)) next(m)
         } else if (m.step === 1) {
           e.frame = e.def.sprite[3]
+          if (once(m)) w.sfx('foeswing', { pitch: 0.7, big: true })
           melee(w, e, 46, 13, 10, { kb: 200 })
           if (m.t > 0.14) next(m)
         } else return rec(e, m, 0.4)
@@ -929,7 +934,7 @@ function rush(w, e, p, m, dt, o) {
     if (m.t > tell) {
       next(m)
       e.mv.rush = true
-      w.sfx('dodge')
+      w.sfx('foeswing', { pitch: 0.6, big: true })
     }
   } else if (m.step === 1) {
     e.frame = e.def.sprite[3]
@@ -993,13 +998,19 @@ function walk(e, dt) {
   e.bob = beat % 2 ? 1 : 0
 }
 
+// The entrance on the street, about a second and a half with the fight live: the boss walks in under
+// the WARNING tape (view/warning.js) for TAPE seconds, plants as the tape goes, is named, and
+// stands a beat. It cannot be hit and does nothing until that is over (World.targetable).
+export const TAPE = 1.15
+const POSE = 0.4
+
 export function updateBoss(w, e, dt) {
   const p = P(w)
   const B = BOSSES[e.def.ai]
   if (e.dead) {
     fallStep(w, e, dt)
     e.x = clamp(e.x + e.vx * dt, ...bigBounds(w, e))
-    if (e.t > 0.78 && Math.floor(e.t * 8) !== Math.floor((e.t - dt) * 8))
+    if (e.t > 0.78 && e.t < 2 && Math.floor(e.t * 8) !== Math.floor((e.t - dt) * 8)) {
       w.addFx({
         type: 'burst',
         x: e.x + w.fxr.range(-24, 24),
@@ -1009,6 +1020,14 @@ export function updateBoss(w, e, dt) {
         life: 0.3,
         color: w.fxr.pick(['#ffffff', '#ffcf3f', '#ff6a3d']),
       })
+      w.sfx('blast', { n: Math.floor(e.t * 8) - 6 })
+    }
+    // and the last one takes the body with it
+    if (e.t >= 2 && e.t - dt < 2) {
+      w.addFx({ type: 'burst', x: e.x, y: e.y, z: 12, r: 44, life: 0.4, color: '#ff6a3d' })
+      w.sfx('burst')
+      w.shake = Math.max(w.shake, 7)
+    }
     if (e.t > 2.2) e.gone = true
     return
   }
@@ -1083,15 +1102,33 @@ export function updateBoss(w, e, dt) {
     case 'enter': {
       const [lo, hi] = bigBounds(w, e)
       const tx = e.x > w.midX ? hi : lo
-      e.vx = Math.sign(tx - e.x) * e.speed
-      e.dir = -Math.sign(e.x - w.midX) || -1
-      walk(e, dt)
-      if (Math.abs(tx - e.x) < 4) {
-        e.st = 'move'
-        e.t = 0
+      const far = Math.abs(tx - e.x)
+      const tape = w.belt?.warning > 0 ? w.belt.warning : 0
+      if (e.planted) {
         e.vx = 0
-        e.dir = Math.sign(p.x - e.x) || -1
+        e.frame = e.def.sprite[0]
+        if (e.t < POSE) break
+      } else {
+        // every boss gets there as the tape goes, a heavy one no later than a quick one
+        e.vx = Math.sign(tx - e.x) * (tape > dt ? Math.min(110, far / tape) : e.speed)
+        e.dir = -Math.sign(e.x - w.midX) || -1
+        walk(e, dt)
+        if (far >= 4 || tape > 0) break
+        if (w.belt) {
+          e.planted = true
+          e.t = 0
+          e.vx = 0
+          w.say(w.stage === 5 ? 'FINAL BOSS' : 'BOSS', '#ff4a5a', e.def.en + '  ' + e.def.name, 1.8)
+          w.sfx('stomp')
+          w.shake = Math.max(w.shake, 5)
+          for (const i of [-1, 1]) w.addFx({ type: 'dust', x: e.x + i * 16, y: e.y, life: 0.32 })
+          break
+        }
       }
+      e.st = 'move'
+      e.t = 0
+      e.vx = 0
+      e.dir = Math.sign(p.x - e.x) || -1
       break
     }
     case 'slammed':

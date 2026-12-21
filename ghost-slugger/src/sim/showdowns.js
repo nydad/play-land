@@ -220,7 +220,7 @@ function ram(w, e, p, m, dt) {
     if (m.t >= delay) {
       next(m)
       m.rush = true
-      w.sfx('dodge')
+      w.sfx('foeswing', { pitch: 0.6, big: true })
     }
   } else if (m.step === 2) {
     e.frame = e.def.sprite[3]

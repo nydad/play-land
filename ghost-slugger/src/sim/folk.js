@@ -118,7 +118,7 @@ export function folkStart(w, e) {
   } else {
     e.act = 0.18
     e.vx = e.dir * 75
-    w.sfx('swing')
+    w.sfx('foeswing')
   }
   return true
 }

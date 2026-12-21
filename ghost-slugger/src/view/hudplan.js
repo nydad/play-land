@@ -23,7 +23,8 @@ export const hudOn = (run, key) => !run?.hud || run.hud[key] !== false
 // moment. Worked out from w alone, so the HUD and the floating words read the same slot.
 export function slotOf(w) {
   const boss = w.boss
-  if (boss && (!boss.dead || boss.t < 1.5) && w.phase !== 'intro') {
+  // (on the street its slot stays up to STAGE CLEAR: the body is still blowing apart, sim/boss.js)
+  if (boss && (!boss.dead || w.belt || boss.t < 1.5) && w.phase !== 'intro') {
     const fuse = boss.rule === 'fuse'
     // The notches are the actual enrage thresholds (sim/boss.js).
     const phases = boss.def.ai === 'heukbeom' ? [fuse ? 0.75 : 0.62, fuse ? 0.4 : 0.3] : [fuse ? 0.7 : 0.5]

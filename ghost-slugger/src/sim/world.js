@@ -43,6 +43,11 @@ const POP_TOTAL = 4
 // STAGES 1-2: seconds from one shooter's draw before another may draw (takeToken)
 const RANGED_GAP = 1.5
 export const GRAV = 1150
+// GANGSOE's bat knocks lower than the others', SORI's higher (the jabs, core/audio.js knuckle, knock)
+const BAT_PITCH = { gangsoe: 0.82, sori: 1.14 }
+// a boss's K.O.: frames the blow is held, and seconds of slow motion after it
+const BOSS_FREEZE = 20,
+  BOSS_SLOW = 1.5
 // the walls sit 22 units in from the room's (and an arena's screen) edge: her sprite reaches 25-29
 // either side of her feet, so at 12 a third of her stood off the screen
 export const LEFT = 22,
@@ -317,10 +322,14 @@ export class World {
     const p = this.player
     p.feed(inp)
     this.frames = (this.frames || 0) + 1
+    // a jar kicked over or a ball still rolling never stops the picture again once a boss is down
+    if (this.lastBoss && this.phase === 'clear') this.hitstop = 0
     this.logFreeze()
     this.shakeStep(this.hitstop > 0 ? 0.5 : 1)
     if (this.hitstop > 0) {
       this.hitstop--
+      // the flash fades while the picture is held, so a long freeze shows the blow and not the flash
+      this.flash = Math.max(0, this.flash - DT * 4)
       return
     }
     const dt = DT
@@ -329,6 +338,9 @@ export class World {
     if (this.slow > 0) this.slow = Math.max(0, this.slow - dt)
     const edt = this.slow > 0 ? dt * 0.3 : dt
     this.edt = edt
+    // A boss's K.O. and her own slow the whole picture, her and the street too. Any other slow
+    // motion is only the ghosts': she keeps her speed through it
+    const sdt = p.dying || this.lastBoss ? edt : dt
 
     this.flash = Math.max(0, this.flash - dt * 4)
     if (this.banner) {
@@ -343,28 +355,28 @@ export class World {
     if (this.trans) return this.stepTrans(dt)
     this.director(dt)
     const px0 = p.x
-    updatePlayer(this, p, dt)
+    updatePlayer(this, p, sdt)
     // which way she moved this frame: a big body she walks into lets her pass (enemy.js bigStep)
     p.walked = p.x - px0
-    this.updateCamera(dt)
+    this.updateCamera(sdt)
     for (const e of this.enemies) updateEnemy(this, e, edt)
     if (this.belt) spreadCrowd(this)
-    updateShots(this, edt, dt)
-    updateHazards(this, dt)
+    updateShots(this, edt, sdt)
+    updateHazards(this, sdt)
     this.bossDrum()
-    this.updatePickups(dt)
-    updateItems(this, dt)
-    updateGimmick(this, dt)
-    updateMod(this, dt)
-    if (this.cage) updateCage(this, dt)
-    this.updateProps(dt)
-    procs.tick(this, dt)
+    this.updatePickups(sdt)
+    updateItems(this, sdt)
+    updateGimmick(this, sdt)
+    updateMod(this, sdt)
+    if (this.cage) updateCage(this, sdt)
+    this.updateProps(sdt)
+    procs.tick(this, sdt)
     for (const f of this.fx) {
       if (f.move && f.from.mv !== f.move) f.t = f.life
-      f.t += f.move ? edt : dt
-      if (f.vx) f.x += f.vx * dt
-      if (f.vy) f.y += f.vy * dt
-      if (f.grav) f.vy += f.grav * dt
+      f.t += f.move ? edt : sdt
+      if (f.vx) f.x += f.vx * sdt
+      if (f.vy) f.y += f.vy * sdt
+      if (f.grav) f.vy += f.grav * sdt
     }
     this.fx = this.fx.filter((f) => f.t < f.life)
     this.enemies = this.enemies.filter((e) => !e.gone)
@@ -621,9 +633,10 @@ export class World {
   }
   onClear() {
     const p = this.player
-    this.sfx(this.room.kind === 'boss' ? 'burst' : 'power')
-    // the last kill already hung in kill(); anything else (a timer, a just-dodge) ends here
-    if (!this.lastKill?.hang) this.slow = 0
+    // a boss going down made its own noise and keeps its slow motion (bossDown); the last kill of a
+    // room already hung in kill(); anything else (a timer, a just-dodge) ends here
+    if (!this.lastBoss) this.sfx(this.room.kind === 'boss' ? 'burst' : 'power')
+    if (!this.lastKill?.hang && !this.lastBoss) this.slow = 0
     clearShots(this)
     this.endCombo()
     if (this.b.has.has('bento')) this.heal(6)
@@ -635,8 +648,7 @@ export class World {
         this.score(d.pts, true)
       }
     } else if (this.room.kind === 'boss') {
-      // bossDown already said it: a second K.O. would restart the band's slide-in
-      if (!this.lastBoss && this.banner?.text !== 'K.O.') this.say('K.O.', '#fff6e0', null, 1.6)
+      this.say('K.O.', this.lastBoss ? '#ff4a5a' : '#fff6e0', null, this.lastBoss ? 2.2 : 1.6)
     } else {
       // the RANK: time against par, damage taken, style (sim/arcade.js)
       const r = (this.rank = rankRoom(this))
@@ -908,26 +920,32 @@ export class World {
         this.frames === this.sndF
           ? (this.sndN = (this.sndN || 0) + 1)
           : ((this.sndF = this.frames), (this.sndN = 0))
+      const sweet = info.crit && info.kind === 'charge'
       if (layer < 2 && !(lethal && info.homer)) {
         const o = {
-          pitch: step * (0.97 + this.fxr.next() * 0.06),
+          pitch: step * (BAT_PITCH[p.sheet] || 1) * (0.97 + this.fxr.next() * 0.06),
           gap: layer ? 0 : 0.03,
           delay: layer * 0.012,
         }
         this.sfx(
           e.flashC
             ? 'enemyhit'
-            : info.atk?.sound
-              ? info.atk.sound
-              : info.fin || info.kind === 'special'
+            : sweet
+              ? 'sweetcrack'
+              : info.counter
                 ? 'crack'
-                : info.kind === 'air' || info.kind === 'fly'
-                  ? 'heavy'
-                  : 'hit',
+                : info.atk?.sound
+                  ? info.atk.sound
+                  : info.fin || info.kind === 'special'
+                    ? 'crack'
+                    : info.kind === 'air' || info.kind === 'fly'
+                      ? 'heavy'
+                      : 'hit',
           o
         )
       }
-      if (crit) this.sfx('crit')
+      // a SWEET SPOT and a COUNTER have a sound of their own (above, and street.js)
+      if (crit && !sweet && !info.counter) this.sfx('crit')
     }
     if (!info.recoil) this.react(e, info, dir, dmg)
     if (info.zap) procs.zapped(this, e)
@@ -1037,6 +1055,7 @@ export class World {
       // LINE DRIVE: batted bodies leave faster
       if (info.fin && this.b.has.has('gale')) e.vx *= 1.25
       e.dir = -dir
+      e.frame = e.def.hit?.[2] ?? e.frame
     } else {
       // a jab never shortens a longer stun already running (a guard BREAK keeps its 1.4 s)
       const left = e.st === 'hurt' ? Math.max(0, e.stun - e.t) : 0
@@ -1045,6 +1064,8 @@ export class World {
       e.stun = Math.max(left, (info.stun ?? 0.32) * (e.def.heavy ? 0.7 : 1))
       e.vx = dir * (info.kb ?? 60) * weight
       e.dir = -dir
+      // the held frames show it struck, not still winding up
+      e.frame = e.def.hit?.[1] ?? e.frame
     }
   }
   kill(e, info) {
@@ -1093,7 +1114,9 @@ export class World {
       e.t = 0
     }
     e.deathT = 0
-    this.sfx('die')
+    e.frame = e.def.hit?.[2] ?? e.frame
+    // a HOME RUN and a named foe go down to their own sound (homeRun, bounty.js bountyDeath)
+    if (!info.homer && !e.bounty) this.sfx('die')
     // coins
     const coin = e.elite ? 3 : e.bonus ? 1 : this.rng.chance(0.3) ? 1 : 0
     for (let i = 0; i < coin; i++) this.drop(e.x, e.y, 'coins')
@@ -1142,23 +1165,29 @@ export class World {
     )
     this.slow = Math.max(this.slow, street ? (sweet ? 0.18 : 0.11) : sweet ? 0.4 : 0.35)
     this.kick(info.dir ?? 1, 8, 10)
-    this.sfx('homerun')
-    if (sweet) this.sfx('sweetcrack')
+    this.sfx('homerun', { sweet })
   }
+  // The biggest hit of the stage: the blow is held, the body comes down in slow motion (fallStep
+  // reaches the floor as the slow ends), then it blows apart at full speed (boss.js). K.O. goes up
+  // once the freeze lets go (onClear).
   bossDown(e) {
     e.st = 'dying'
     e.t = 0
     startFall(e, Math.sign(e.x - this.player.x) || -e.dir)
     this.lastBoss = e
-    this.slow = 1.6
+    this.hitstop = Math.max(this.hitstop, BOSS_FREEZE)
+    this.slow = BOSS_SLOW
     this.flash = 1
     this.flashColor = '#ffffff'
     this.shake = 14
-    if (!this.bossHomer) this.sfx('burst')
+    // the blow that ends it got through: no GUARD over a falling boss (sim/duel.js says it first)
+    for (const f of this.fx) if (f.text === 'GUARD') f.t = f.life
+    const clank = this.sounds.findIndex(([n]) => n === 'clank')
+    if (clank >= 0) this.sounds.splice(clank, 1)
+    this.sfx('bossdown')
     for (const o of this.enemies) if (o !== e && !o.dead) this.kill(o, { dir: Math.sign(o.x - e.x) || 1 })
     clearShots(this)
     this.hazards.length = 0
-    this.say('K.O.', '#ff4a5a', null, 2.2)
   }
   // the frozen frames among the last FREEZE_SPAN, for contact.js crowdPause (a plain array, so a
   // street checkpoint keeps it as one short record)
@@ -1295,11 +1324,17 @@ export class World {
     this.stats.noHit = false
     // getting hit drops the chain and its bonus with it
     this.endCombo(true)
-    this.shake = Math.max(this.shake, 6)
+    // A poke, a blow that puts her down (or takes a fifth of her life) and her own K.O. each weigh
+    // more than the last; the K.O. falls in slow motion to one long sound
+    const poise = o.down ? 3 : scaled >= 14 ? 2 : 1
+    const ko = p.hp <= 0
+    const heavy = ko || p.poise + poise >= 3 || scaled >= this.b.maxHp * 0.2
+    this.shake = Math.max(this.shake, heavy ? 8 : 6)
     this.flash = 0.5
     this.flashColor = '#ff3040'
-    this.hitstop = Math.max(this.hitstop, 4)
-    this.sfx('hurt')
+    this.hitstop = Math.max(this.hitstop, ko ? 15 : heavy ? 7 : 4)
+    if (ko) this.slow = Math.max(this.slow, 0.4)
+    this.sfx(ko ? 'beaten' : 'hurt', heavy ? { heavy } : undefined)
     this.addFx({ type: 'spark', x: p.x, y: p.y, z: 40, life: 0.2, color: '#ff4a5a', size: 10 })
     // LEECH drinks what the blow was worth before the stage scaled it, and never more than 4% of
     // its life a bite: a late heavy that healed a quarter of its bar per hit could not be beaten
@@ -1307,7 +1342,7 @@ export class World {
       src.hp = Math.min(src.max, src.hp + Math.min(src.max * 0.04, (dmg / (src.dmgMul || 1)) * 2))
     procs.onHurt(this, scaled, src)
     const dir = o.dir ?? (src ? Math.sign(p.x - src.x) || 1 : -p.dir)
-    p.poise += o.down ? 3 : scaled >= 14 ? 2 : 1
+    p.poise += poise
     if (p.hp <= 0) {
       p.hp = 0
       p.launch(dir, 180, 220)

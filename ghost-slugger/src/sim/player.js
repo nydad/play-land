@@ -397,6 +397,14 @@ export function updatePlayer(w, p, dt) {
   const b = w.b,
     inp = p.inp
   p.t += dt
+  // standing set: no swing, roll or stagger (a parried swing leaves her set, street.js)
+  if (STANCE.has(p.st) || (p.st === 'atk' && p.bounced)) p.calmSince ??= w.time
+  else {
+    // a roll keeps how long she stood set before it (procs.js perfectDodge)
+    if (p.st === 'dodge' && !p.rolling) p.rollSet = setFor(w, p)
+    p.calmSince = null
+  }
+  p.rolling = p.st === 'dodge'
   p.inv = Math.max(0, p.inv - dt)
   p.guardianCd = Math.max(0, p.guardianCd - dt)
   p.ironCd = Math.max(0, p.ironCd - dt)
@@ -1169,6 +1177,7 @@ function returnBlow(w, p) {
   return true
 }
 function startAttack(w, p, id) {
+  const set = setFor(w, p)
   p.setup = p.weave = null
   const a = runningAttack(w, p, ownSwing(p, id, (w.belt ? STREET_MOVES : ATTACKS)[id]))
   const inp = p.inp
@@ -1194,6 +1203,7 @@ function startAttack(w, p, id) {
     p.accent = !!accent
     p.timed = null
     p.swingFrame = w.frames
+    swingClock(w, p, set)
   }
   // VOLT BAT at EPIC/LV3: the finisher lands three times, and only the last one sends them flying
   if (a.fin && a.kind === 'bat' && w.b.mods.has('thunder_bat'))
@@ -1221,8 +1231,17 @@ function startAttack(w, p, id) {
   p.slammed = false
   return true
 }
+// When this swing began and how long she stood set before it, in sim seconds (marks.js setCounter).
+const STANCE = new Set(['idle', 'walk', 'charge', 'jump'])
+const setFor = (w, p) => (p.calmSince != null ? w.time - p.calmSince : 0)
+function swingClock(w, p, set = setFor(w, p)) {
+  p.swingT = w.time
+  p.setFor = set
+  p.bounced = false
+}
 function startAirSwing(w, p) {
   if (w.belt?.edition >= 7) p.swingFrame = w.frames
+  if (w.belt) swingClock(w, p)
   p.st = 'airswing'
   p.t = 0
   p.airSwung = true
@@ -1233,6 +1252,7 @@ function startAirSwing(w, p) {
 }
 function startDive(w, p) {
   if (w.belt?.edition >= 7) p.swingFrame = w.frames
+  if (w.belt) swingClock(w, p)
   p.st = 'airatk'
   p.t = 0
   p.airUsed = true
@@ -1442,6 +1462,12 @@ function strike(w, p, a) {
       swingFrame: p.swingFrame,
     }
     const landed = w.hit(e, info)
+    // A HOME RUN on the street sends every body it meets down the lane as a clean line drive
+    // that keeps its speed through the crowd (procs.js flyHit).
+    if (landed && w.belt && a.homer && e.fly && e.st === 'air' && !e.def.boss && !e.bounty) {
+      e.fly.clean = true
+      e.fly.homer = true
+    }
     // A rejected frame (walk-in, get-up, invulnerability) cannot spend the swing.
     if (landed) {
       if (w.belt && !info.blocked) {
@@ -1638,6 +1664,8 @@ function bossFree(w, e) {
   e.poise = 0
   e.poiseLock = w.time + 3
 }
+const THROW_BITE = 0.55
+const THROW_SCORE = 300
 function throwIt(w, p, dir, suplex = false, spun = false, sup = false) {
   const e = p.grab.e
   const twin = sup && p.grab.twin
@@ -1661,9 +1689,15 @@ function throwIt(w, p, dir, suplex = false, spun = false, sup = false) {
   p.swung = true
   p.dir = dir
   e.st = 'hurt'
+  // A throw takes a regular's life down by almost half whatever it has left (Final Fight's rule)
+  // and scores like ten jabs. The body then bowls the lane (procs.js flyHit).
+  const base = twin ? 72 : sup ? 36 : suplex ? 22 : spun ? 20 : 16
+  const share = twin ? 0.95 : sup ? 0.6 : THROW_BITE
+  const bite = w.belt && !e.def.boss && !e.bounty ? (e.hp * share) / (w.b.dmg * w.b.throwMul) : 0
+  if (w.belt) w.score(THROW_SCORE)
   w.hit(e, {
     spent: sup,
-    dmg: twin ? 72 : sup ? 36 : suplex ? 22 : spun ? 20 : 16,
+    dmg: Math.max(base, bite),
     kind: 'throw',
     dir,
     launch: sup ? [520, 210] : suplex ? [160, 330] : spun ? [440, 190] : [360, 170],

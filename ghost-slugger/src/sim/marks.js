@@ -12,6 +12,14 @@ export function inMelee(b, p) {
 // The tip is a separate, short-lived contact on the same locked row.
 export const COUNTER_TIME = 0.12
 export const FLASH_TIME = 0.21
+// A COUNTER is a swing started on the flash (the last FLASH_TIME of a wind-up) that lands before
+// the blow, by a batter who stood set for COUNTER_SET first: no swing, roll or stagger (player.js
+// keeps setFor). A string or a roll that happens to run into the wind-up is no COUNTER.
+export const COUNTER_SET = 0.15
+export function setCounter(p, now, left) {
+  if (p.swingT == null) return false
+  return now - p.swingT + left <= FLASH_TIME && (p.setFor ?? 0) >= COUNTER_SET
+}
 export function spearTip(e) {
   const left = e.tell - e.t
   if (e.st !== 'tell' || e.kind !== 'pike' || left > FLASH_TIME || e.dead) return

@@ -17,6 +17,11 @@ export const GOLD_CLOSE = RETURN + LATE
 export const SWEET_AT = RETURN - 0.07
 export const SWEET_WIDTH = 0.095
 export const perfectRing = (t) => Math.abs(t - SWEET_AT) <= SWEET_WIDTH
+// What a return is worth. A JUST return hits two and a half times as hard as the call, floors
+// everyone on its line and comes back off the far wall; a late or early one is a weak liner.
+const JUST_MUL = 2.5
+const GOLD_POWER = 15
+const JUST_LAUNCH = [250, 200]
 // The time to press is shared by slow and fast bats. A swing already
 // paid for in the last frame of gold has nine more frames to connect.
 const committed = (a) => a.press && a.t - a.press.t <= 0.31 && a.t <= GOLD_CLOSE + CONTACT
@@ -141,9 +146,8 @@ export function hitBack(w, p) {
   a.z = 36
   a.precise = precise
   a.echoDir = -dir
-  // Only a timed return can use the wall. A single matching school is
-  // enough. Snapshot the equipped charms at contact, before new drops.
-  a.bank = precise && Object.keys(a.levels).some((id) => w.b.schools.has(id))
+  // Only a timed return can use the wall, and every timed return does.
+  a.bank = precise
   a.hits = new Set()
   a.struck = false
   a.links = false
@@ -190,7 +194,7 @@ function strike(w, a, e, power, kind, launch) {
     spark: color,
     zap: kind === 'thunder',
     breaks: direct && level > 0,
-    dmg: power * procMul(w.stage) * (a.precise ? 1.22 : 1),
+    dmg: power * procMul(w.stage) * (a.precise ? (gold ? JUST_MUL : 1.22) : 1),
     fin: !!launch,
     launch,
   }
@@ -345,12 +349,18 @@ function contact(w, a, e) {
   const gold = a.phase === 'gold'
   const { iron = 0, fire, soul, wind } = a.levels
   const launch =
-    gold && iron ? [336 + iron * 49, wind === 3 ? 315 : 200] : gold && wind === 3 ? [36, 315] : null
+    gold && iron
+      ? [336 + iron * 49, wind === 3 ? 315 : 200]
+      : gold && wind === 3
+        ? [36, 315]
+        : gold && a.precise
+          ? JUST_LAUNCH
+          : null
   if (a.banked) {
     if (strike(w, a, e, 16, null, null)) a.hits.add(e)
     return
   }
-  if (!strike(w, a, e, (gold ? 23 : 6) + iron * (gold ? 4 : 2), null, launch)) return
+  if (!strike(w, a, e, (gold ? GOLD_POWER : 6) + iron * (gold ? 4 : 2), null, launch)) return
   a.hits.add(e)
   if (iron) w.run.count('ball_iron')
   if (a.struck) return

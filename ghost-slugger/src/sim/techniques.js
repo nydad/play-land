@@ -40,7 +40,8 @@ export function streetMoves(base) {
       smear: { a0: -0.65, a1: 0.4, r: 45, th: 5, z: 39, trail: 1 },
     },
     c1: { ...base.c1, pose: ['B4', 'B5', 'B7', 'B0'] },
-    c2: { ...base.c2, pose: ['K13', 'K14', 'K15', 'B7'] },
+    // the HOME RUN covers more of the lane than the string: it is the crowd answer
+    c2: { ...base.c2, pose: ['K13', 'K14', 'K15', 'B7'], depth: 20, reach: 58 },
     comet: {
       ...base.c2,
       pose: ['K13', 'K14', 'K15', 'B7'],

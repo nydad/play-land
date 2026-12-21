@@ -233,6 +233,8 @@ const BOSSES = {
   jangseung: {
     pace: 1.15,
     approach: 52,
+    // the first boss gloats longest: a beginner gets hit most, and this is time to hit back
+    gloat: 1.5,
     moves: {
       punch: { cond: (e, p, dx) => dx < 64, w: 3 },
       stomp: { w: 2 },
@@ -510,6 +512,7 @@ const BOSSES = {
   wolha: {
     pace: 1.15,
     keep: 112,
+    gloat: 1.4,
     // after a volley she blinks in to arm's length and stays a beat
     close: { moves: ['fan', 'curtain', 'pillars', 'moon'], t: 2.4, reach: 42, speed: 1.3, blink: true },
     moves: {
@@ -1071,7 +1074,7 @@ export function updateBoss(w, e, dt) {
     if (w.belt) opening(w, e)
     // countered, it stays down longer (knockdown.js openingTime): the read is where the fight is won
     if (e.opening?.cue) e.opening.hold = holdOf(e, READ_HOLD)
-    e.forceStagger = false
+    e.forceStagger = e.gloat = false
     e.poise = 0
     e.st = 'stagger'
     e.t = 0
@@ -1139,7 +1142,8 @@ export function updateBoss(w, e, dt) {
       const close = e.closeIn > w.time
       // it walks in without a move until it is at arm's length
       if (close && dx > B.close.reach + 8) e.moveCd = Math.max(e.moveCd, 0.05)
-      if (B.keep && !close) {
+      // a gloating one holds its ground instead of backing off
+      if (B.keep && !close && !e.gloat) {
         const s = e.x < p.x ? -1 : 1
         const [lo, hi] = bigBounds(w, e)
         let tx = p.x + s * B.keep
@@ -1152,7 +1156,12 @@ export function updateBoss(w, e, dt) {
             ? Math.sign(p.x - e.x) * e.speed * (close ? B.close.speed : 1)
             : 0
       e.vy = Math.abs(p.y - e.y) > 3 ? Math.sign(p.y - e.y) * e.speed * 0.6 : 0
-      if (e.vx || e.vy) walk(e, dt)
+      // the first beat of a gloat it stands there, shoulders shaking (unless it is running back in)
+      if (e.gloat && !close && e.t < 0.5) {
+        e.vx = e.vy = 0
+        e.frame = e.def.sprite[0]
+        e.bob = (Math.floor(e.t * 10) % 2) * 2
+      } else if (e.vx || e.vy) walk(e, dt)
       else e.frame = e.def.sprite[0]
       const playerDown = p.st === 'down' || p.st === 'knock' || p.st === 'out' || p.st === 'dead'
       if (e.moveCd <= 0 && !playerDown) {
@@ -1202,8 +1211,9 @@ export function updateBoss(w, e, dt) {
           (w.belt ? 0.68 + w.rng.next() * 0.25 : 0.7 + w.rng.next() * 0.6) *
           (rule(e, 'tempo') ? 0.8 : 1) *
           (w.run.casual ? 1.4 : 1)
-        // a move that landed: it takes a breath before the next one
-        if (w.stats.hurt > m.hurt0) e.moveCd += B.gloat?.[e.phase - 1] ?? B.gloat ?? 0.8
+        // a move that landed: it stops to gloat before the next one, guard down (duel.js)
+        e.gloat = w.stats.hurt > m.hurt0
+        if (e.gloat) e.moveCd += B.gloat?.[e.phase - 1] ?? B.gloat ?? 0.8
       }
       break
     }

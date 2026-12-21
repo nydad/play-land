@@ -603,7 +603,7 @@ export class StreetWorld extends World {
     if (b.warning > 0) b.warning -= dt
     if (this.arena && this.boss)
       this.run.streetProgress = Math.max(this.run.streetProgress, b.index + 1 - this.boss.hp / this.boss.max)
-    if (this.run.coins >= 120 && this.player.hp < this.b.maxHp && !p.dying) this.spendCoins()
+    if (this.run.coins >= this.run.toll && this.player.hp < this.b.maxHp && !p.dying) this.spendCoins()
   }
   finishBlock(carry = false) {
     const b = this.belt,
@@ -922,12 +922,13 @@ export class StreetWorld extends World {
     return fieldItem(this, k)
   }
   spendCoins() {
-    const fee = this.run.gate >= 2 ? 150 : 120
+    const fee = this.run.toll
     // Field supplies replace the shop. Keep a purse for the next
     // injury when the player is already topped up.
     const p = this.player
     if (this.run.coins >= fee && !p.dying && p.hp > 0 && this.b.maxHp - p.hp >= 12) {
       this.run.coins -= fee
+      this.run.tolls = (this.run.tolls || 0) + 1
       this.heal(12)
       this.sfx('heal')
       this.belt.coinAt = this.time

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { scenery, PARALLAX } from '../src/view/scenery.js'
 import { crossings } from '../src/view/wayfinding.js'
 import { W, ZOOM, VW } from '../src/core/util.js'
-import { Run } from '../src/sim/run.js'
+import { Run, ONE_UP, TOLL } from '../src/sim/run.js'
 import { StreetWorld, makeStreet } from '../src/sim/street.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import {
@@ -468,21 +468,38 @@ test('locking either alley cannot change a single mural, stair or floor already 
     }
 })
 
-test('the street pays an extra life every 2,200,000 on a credit and honours an old posted threshold', () => {
+test('the street pays one early one-up a night, then every 2,200,000 on a credit, and honours an old posted threshold', () => {
   const r = new Run({ seed: 18, char: 'sori', arcade: true, gate: 2 })
   const lives = r.lives
-  assert.equal(r.extendAt, 2200000)
-  r.addScore(2199999)
+  assert.equal(r.extendAt, ONE_UP)
+  r.addScore(ONE_UP - 1)
   assert.equal(r.lives, lives)
   r.addScore(1)
   assert.equal(r.lives, lives + 1)
-  assert.equal(r.extendAt, 4400000)
-  r.addScore(2199999)
+  assert.equal(r.extendAt, 2200000)
+  r.addScore(2200000 - ONE_UP - 1)
   assert.equal(r.lives, lives + 1)
   r.addScore(1)
   assert.equal(r.lives, lives + 2)
-  assert.equal(r.extendAt, 6600000)
-  // a 7.0 save posted its first one-up at 100,000: it still pays there
+  assert.equal(r.extendAt, 4400000)
+  // spent for the night: a CONTINUE does not hand the early one back
+  r.continueRun()
+  assert.equal(r.extendAt, 2200000)
+  const again = r.lives
+  r.addScore(ONE_UP)
+  assert.equal(r.lives, again)
+  // a first credit that ended before it leaves it for the next one
+  const late = new Run({ seed: 18, arcade: true })
+  late.addScore(ONE_UP - 1)
+  late.continueRun()
+  assert.equal(late.extendAt, ONE_UP)
+  // the MVP STAR brings each of them closer
+  const star = new Run({ seed: 18, arcade: true })
+  star.addRelic('star')
+  assert.equal(star.extendAt, ONE_UP * 0.75)
+  star.addScore(ONE_UP * 0.75)
+  assert.equal(star.extendAt, 1650000)
+  // a 7.0 save posted its first one-up at 100,000: it still pays there, as the night's early one
   const v7 = Run.fromJSON({
     ...JSON.parse(JSON.stringify(new Run({ seed: 18, arcade: true }))),
     extendAt: 100000,
@@ -490,20 +507,45 @@ test('the street pays an extra life every 2,200,000 on a credit and honours an o
   const had = v7.lives
   v7.addScore(100000)
   assert.equal(v7.lives, had + 1)
-  assert.equal(v7.extendAt, 4400000)
+  assert.equal(v7.extendAt, 2200000)
   // the route map keeps its early one
   assert.equal(new Run({ seed: 18 }).extendAt, 100000)
-  r.continueRun()
-  assert.equal(r.extendAt, 2200000)
   // a suspend from before the ball (no stitches) keeps the old 1,800,000 step
   const v6 = JSON.parse(JSON.stringify(r))
   delete v6.stitches
+  v6.extScore = 0
   const old = Run.fromJSON(v6)
   old.addScore(2200000)
   assert.equal(old.extends, 1)
   assert.equal(old.extendAt, 3600000)
   old.newStage()
-  old.addScore(1700000)
+  old.addScore(1400000)
   assert.equal(old.extends, 2)
-  assert.equal(old.extendAt, 6600000)
+  assert.equal(old.extendAt, 4400000)
+})
+
+test('a top-up on the street costs more each time on one credit, and a CONTINUE starts the toll over', () => {
+  const run = new Run({ seed: 18, arcade: true })
+  const w = new StreetWorld(run)
+  const buy = () => {
+    w.player.hp = 30
+    const fee = run.toll
+    run.coins = fee
+    w.spendCoins()
+    assert.equal(run.coins, 0)
+    assert.equal(w.player.hp, 42)
+    return fee
+  }
+  assert.deepEqual([buy(), buy(), buy()], [TOLL.first, TOLL.first + TOLL.step, TOLL.first + 2 * TOLL.step])
+  // one coin short buys nothing
+  w.player.hp = 30
+  run.coins = run.toll - 1
+  w.spendCoins()
+  assert.equal(w.player.hp, 30)
+  // a suspended night keeps its price
+  assert.equal(Run.fromJSON(JSON.parse(JSON.stringify(run))).toll, run.toll)
+  run.continueRun()
+  assert.equal(run.toll, TOLL.first)
+  // INFLATION, from GATE 2
+  assert.equal(new Run({ seed: 18, arcade: true, gate: 2 }).toll, TOLL.first * 1.25)
 })

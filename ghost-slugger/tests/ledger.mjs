@@ -91,7 +91,13 @@ for (const c of ROSTER)
             .sort()
             .map(([k, v]) => k + v)
             .join('|'),
-          b.roads.map((q) => (q.up ? (q.bonus ? 'win' : 'hunt') : 'rest') + '-' + q.id).join('|')
+          // A level a thief kept is written after the power: win-fire-1.
+          b.roads
+            .map(
+              (q) =>
+                (q.up ? (q.bonus ? 'win' : 'hunt') : 'rest') + '-' + q.id + (q.stolen ? '-' + q.stolen : '')
+            )
+            .join('|')
         )
       }
       write(

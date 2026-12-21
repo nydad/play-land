@@ -56,21 +56,53 @@ export function forkReady(w) {
   sign.turnUntil ??= w.time + 1.15
   return w.time >= sign.turnUntil
 }
+// The rest stop gives back half of what is missing, never less than a
+// snack. A full bar takes one SP stock instead. The sign shows the result.
+const REST_MIN = 18
+const restAmount = (w) =>
+  w.player.hp >= w.b.maxHp ? 0 : Math.max(REST_MIN, Math.round((w.b.maxHp - w.player.hp) * 0.5))
+export function restHeal(w) {
+  const missing = Math.max(0, w.b.maxHp - w.player.hp)
+  return Math.min(missing, Math.round(restAmount(w) * w.b.healMul))
+}
+// Crown points rise street by street: 10,000 on the first, 60,000 on the last.
+export const crownPoints = (stage) => 10000 * (stage + 1)
+// Both doors at a glance: the level each power reaches, what the crown
+// adds on top and the rest stop's heal at this moment.
+export function stakes(w) {
+  const f = w.belt?.fork
+  if (!f) return null
+  const v = w.run.stitches.levels
+  const up = (v[f.up] || 0) + 1,
+    down = (v[f.down] || 0) + 1
+  const heal = restHeal(w)
+  return {
+    up: {
+      id: f.up,
+      lv: up,
+      crown: Math.min(MAX_SEAM, up + 1),
+      sp: +(up >= MAX_SEAM),
+      score: crownPoints(w.stage),
+    },
+    down: { id: f.down, lv: down, heal, sp: +!heal },
+  }
+}
 export function chooseRoad(w) {
   const b = w.belt
   if (!b.fork || !beforeFork(w)) return false
   const up = upperLane(w)
   const id = up ? b.fork.up : b.fork.down
   const ball = w.run.stitches
-  const choice = { up, id, bonus: false }
+  // gain: levels this alley added that a thief can still take back
+  const choice = { up, id, bonus: false, gain: 1 }
   ball.roads[w.stage] = choice
   ball.levels[id] = (ball.levels[id] || 0) + 1
   b.fork = null
   w.run.count(up ? 'goldRoad' : 'restRoad')
   if (!up) {
-    const p = w.player
-    if (p.hp >= w.b.maxHp) w.spirit(40)
-    else w.heal(18)
+    const n = restAmount(w)
+    if (n) w.heal(n)
+    else w.spirit(SP_UNIT, true)
   }
   return true
 }
@@ -88,7 +120,7 @@ function notice(w, road, text) {
 }
 export function roadPrize(w) {
   const road = w.run.stitches.roads[w.stage]
-  notice(w, road, road.up ? '금관 사냥' : '쉼터')
+  notice(w, road, road.up ? 'CROWN HUNT' : 'REST')
   // First clean contact in a new alley gets a live demonstration.
   w.belt.pulse = undefined
   w.belt.lastPitchAt = 0
@@ -112,11 +144,15 @@ export function winGold(w) {
   road.bonus = true
   w.run.count('goldWon')
   const levels = w.run.stitches.levels
-  if (levels[road.id] < MAX_SEAM) levels[road.id]++
-  else w.spirit(SP_UNIT, true)
-  notice(w, road, '금관 획득')
-  w.score(2500, true)
+  if (levels[road.id] < MAX_SEAM) {
+    levels[road.id]++
+    road.gain = (road.gain ?? 1) + 1
+  } else w.spirit(SP_UNIT, true)
+  notice(w, road, 'CROWN')
+  const points = crownPoints(w.stage)
+  w.score(points, true)
   const a = hunt.target || w.player
+  w.pop(a.x, a.y - 64, '+' + points, '#ffe96c', { big: true })
   w.addFx({ type: 'ring', x: a.x, y: a.y, z: 33, r: 49, life: 0.37, color: '#ffe96c' })
   w.sfx('goldCrown')
 }
@@ -134,7 +170,7 @@ export function huntStep(w) {
   if (e.gone || (hunt.until != null && w.time >= hunt.until)) {
     ceaseFire(w)
     w.run.count('goldMiss')
-    b.receipt = { text: '금관 소멸', color: '#ffb17a', t: w.time, life: 1.35 }
+    b.receipt = { text: 'CROWN LOST', color: '#ffb17a', t: w.time, life: 1.35 }
     return
   }
   if (hunt.until != null && !w.player.dying && w.player.hp > 0) castCoin(w, hunt)

@@ -16,6 +16,9 @@ import {
   huntStep,
   goldTarget,
   HUNT_TIME,
+  stakes,
+  restHeal,
+  crownPoints,
 } from '../src/sim/fork.js'
 import { ROSTER } from '../src/data/characters.js'
 import { SP_UNIT, SP_CAP } from '../src/data/spirit.js'
@@ -169,7 +172,9 @@ test('change lanes at the last step, including after a suspend. A runner staying
       assert.equal(w.room.index, ALLEYS[stage].at)
       assert.equal(w.room.name, high ? ALLEYS[stage].high : ALLEYS[stage].low)
       assert.equal(w.run.stitches.levels[id], lv + 1)
-      assert.equal(p.hp, high ? 38 : 56)
+      // The rest stop gives back half of what is missing.
+      const rest = Math.min(w.b.maxHp - 38, Math.round(Math.round((w.b.maxHp - 38) / 2) * w.b.healMul))
+      assert.equal(p.hp, high ? 38 : 38 + rest)
       assert.equal(chooseRoad(w), false)
       assert.equal(w.run.tally[high ? 'goldRoad' : 'restRoad'], 1)
       const next = resume(w)
@@ -308,6 +313,46 @@ test('a crown at level three grants a full stock on every character. The five-st
       winGold(w)
       assert.equal(w.player.sp, Math.min(SP_CAP, start + SP_UNIT))
       assert.equal(w.run.stitches.levels[id], 3)
+    }
+})
+
+test('the signs promise what each door pays: half the missing bar or one SP stock below, two levels and the crown points above', () => {
+  for (const stage of stages)
+    for (const [hp, sp] of [
+      [20, 0],
+      [70, 0],
+      [null, 40],
+    ]) {
+      for (const high of [true, false]) {
+        const w = crossing(stage, 3)
+        const p = w.player
+        p.hp = hp ?? w.b.maxHp
+        p.sp = sp
+        const deal = stakes(w)
+        const { up, down } = w.belt.fork
+        assert.equal(deal.up.id, up)
+        assert.equal(deal.down.id, down)
+        assert.equal(deal.up.score, crownPoints(stage))
+        const missing = w.b.maxHp - p.hp
+        assert.equal(deal.down.heal, restHeal(w))
+        assert.equal(deal.down.heal, missing ? Math.min(missing, Math.max(18, Math.round(missing / 2))) : 0)
+        assert.equal(deal.down.sp, +!missing)
+        const before = { hp: p.hp, sp: p.sp, lv: { ...w.run.stitches.levels } }
+        if (high) p.y -= 19
+        assert.equal(upperLane(w), high)
+        w.director(1 / 60)
+        const id = high ? up : down
+        assert.equal(w.run.stitches.levels[id], (before.lv[id] || 0) + 1)
+        assert.equal(w.run.stitches.levels[id], high ? deal.up.lv : deal.down.lv)
+        assert.equal(p.hp, high ? before.hp : before.hp + deal.down.heal)
+        assert.equal(p.sp, high || missing ? before.sp : before.sp + SP_UNIT)
+        if (!high) continue
+        const score = w.run.score
+        winGold(w)
+        assert.equal(w.run.stitches.levels[id], deal.up.crown)
+        assert.equal(w.run.stitches.roads[stage].gain, deal.up.sp ? 1 : 2)
+        assert.equal(w.run.score - score, crownPoints(stage))
+      }
     }
 })
 

@@ -10,7 +10,8 @@ import { StreetWorld, makeStreet } from '../src/sim/street.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { firstBall } from '../src/sim/fork.js'
 import { jarAt } from '../src/sim/fortune.js'
-import { hauntSites, inviteThief, footfall, shoeArea, swoop } from '../src/sim/yagwang.js'
+import { hauntSites, inviteThief, footfall, shoeArea, swoop, FLEE_TIME } from '../src/sim/yagwang.js'
+import { SP_UNIT } from '../src/data/spirit.js'
 
 test('two spaced visits on the high road, never at a fork, boss or lucky jar', () => {
   for (const [stage, { at }] of ALLEYS.entries()) {
@@ -189,3 +190,97 @@ for (const char of ROSTER)
     assert.equal(w.run.tally.thiefHits, 1)
     assert.ok(w.enemies[0].hp < 360)
   })
+
+// The crown road's thief: a landed snatch takes the newest level this
+// alley gave, then runs. A sprint and a swing win it back.
+function robbed(char = 'danbi', road = { up: true, id: 'fire', bonus: true, gain: 2 }, sp = 0, lv = 3) {
+  const w = setUp(char)
+  w.run.stitches.levels.fire = lv
+  w.run.stitches.roads[0] = road
+  w.player.sp = sp
+  footfall(w)
+  const s = w.shots[0]
+  for (let i = 0; i < 200 && !s.flee && !s.gone; i++) w.step(blankFrame())
+  return { w, s }
+}
+test('a landed snatch takes one level this alley gave, never an older one, then an SP stock, then nothing', () => {
+  for (const [road, sp, before, after] of [
+    [{ up: true, id: 'fire', bonus: true, gain: 2 }, 0, 3, 2],
+    [{ up: true, id: 'fire', bonus: false, gain: 1 }, 0, 2, 1],
+    [{ up: true, id: 'fire', bonus: false, gain: 0 }, SP_UNIT + 30, 2, 2],
+    [{ up: true, id: 'fire', bonus: false, gain: 0 }, 20, 2, 2],
+    // A power this alley introduced keeps its first level.
+    [{ up: true, id: 'fire', bonus: false, gain: 1 }, SP_UNIT, 1, 1],
+  ]) {
+    const level = road.gain > 0 && before > 1
+    const { w, s } = robbed('danbi', road, sp, before)
+    const stole = level || sp >= SP_UNIT
+    assert.equal(w.run.tally.lostShoes, 1)
+    assert.equal(w.run.tally.stolen || 0, +stole)
+    assert.equal(w.run.stitches.levels.fire, after)
+    // Taking the hit may add a little SP. Only a stolen stock removes it.
+    assert.equal(w.player.sp < sp, stole && !level)
+    if (stole && !level) assert.ok(w.player.sp < SP_UNIT)
+    assert.equal(!!s.flee, stole)
+    assert.equal(!!s.gone, !stole)
+    if (stole) assert.match(w.belt.receipt.text, /^STOLEN/)
+  }
+})
+
+test('an old crown road without a gain count can only lose what it won', () => {
+  const { w } = robbed('danbi', { up: true, id: 'fire', bonus: true }, 0, 3)
+  assert.equal(w.run.stitches.levels.fire, 2)
+  assert.equal(w.run.stitches.roads[0].gain, 1)
+  const old = robbed('danbi', { up: true, id: 'fire', bonus: false }, 0, 2)
+  assert.equal(old.w.run.stitches.levels.fire, 1)
+  assert.equal(old.w.run.stitches.roads[0].gain, 0)
+})
+
+test('a thief that gets away keeps the level, never hurts on the way and leaves the row', () => {
+  const { w, s } = robbed()
+  const hp = w.player.hp
+  const x = s.x
+  for (let i = 0; i < 60 * (FLEE_TIME + 1) && !s.gone; i++) w.step(blankFrame())
+  assert.ok(s.gone)
+  assert.notEqual(s.x, x)
+  assert.equal(w.player.hp, hp)
+  assert.equal(w.run.stitches.levels.fire, 2)
+  assert.equal(w.run.tally.reclaimed, undefined)
+})
+
+for (const char of ROSTER)
+  test(char + ' wins a stolen level back by running the thief down, even across a quick save', () => {
+    let { w, s } = robbed(char)
+    w = restore(w)
+    s = w.shots.find((q) => q.kind === 'yagwang')
+    assert.ok(s.flee && s.loot)
+    const p = w.player
+    let tap = 0
+    for (let i = 0; i < 60 * FLEE_TIME && !w.run.tally.reclaimed; i++) {
+      const f = blankFrame()
+      if (!['hurt', 'knock', 'down', 'getup'].includes(p.st)) {
+        f.x = Math.sign(s.x - p.x)
+        if (tap++ === 1) f.x = 0
+        if (Math.abs(s.x - p.x) < 38 && i % 8 === 0) f.a = f.pa = true
+      }
+      w.step(f)
+    }
+    assert.equal(w.run.tally.reclaimed, 1)
+    assert.equal(w.run.stitches.levels.fire, 3)
+    assert.equal(w.run.stitches.roads[0].gain, 2)
+    assert.equal(s.owner, 'p')
+    assert.match(w.belt.receipt.text, /^RECOVERED/)
+  })
+
+test('walking after the thief is too slow', () => {
+  const { w, s } = robbed()
+  const p = w.player
+  for (let i = 0; i < 60 * (FLEE_TIME + 1) && !s.gone; i++) {
+    const f = blankFrame()
+    f.x = Math.sign(s.x - p.x)
+    if (Math.abs(s.x - p.x) < 38 && i % 8 === 0) f.a = f.pa = true
+    w.step(f)
+  }
+  assert.equal(w.run.tally.reclaimed, undefined)
+  assert.equal(w.run.stitches.levels.fire, 2)
+})

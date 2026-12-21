@@ -24,10 +24,11 @@ function route(seed, decisions) {
   for (const [stage, outcome] of decisions.entries()) {
     const { up, down } = offers({ seed, stage, stitches })
     assert.notEqual(up, down)
-    const id = outcome === 'rest' ? down : up
+    const [result, kept = 0] = String(outcome).split(':')
+    const id = result === 'rest' ? down : up
     assert.ok(SEAM_IDS.includes(id) && !(v[id] >= MAX_SEAM))
-    v[id] = Math.min(MAX_SEAM, (v[id] || 0) + (outcome === 'win' ? 2 : 1))
-    streets.push(outcome + '-' + id)
+    v[id] = Math.min(MAX_SEAM, (v[id] || 0) + (result === 'win' ? 2 : 1)) - kept
+    streets.push(result + '-' + id + (+kept ? '-' + kept : ''))
   }
   const levels = Object.entries(v).sort()
   const effects = levels.map(([id, n]) => id + (n === MAX_SEAM ? '*' : '')).join('|')
@@ -42,9 +43,10 @@ for (const row of rows) {
   assert.ok(ROSTER.includes(hero) && skills.includes(skill))
   assert.ok(seed >= 1 && seed <= 60 && Number.isInteger(seed))
   const streets = field(row, 'streets')
-  const choices = streets.split('|').map((z) => z.split('-')[0])
+  // A thief's net take on that street rides along as outcome:levels.
+  const choices = streets.split('|').map((z) => z.split('-')[0] + ':' + (z.split('-')[2] || 0))
   assert.equal(choices.length, 6)
-  assert.ok(choices.every((t) => ['rest', 'win', 'hunt'].includes(t)))
+  assert.ok(choices.every((t) => ['rest', 'win', 'hunt'].includes(t.split(':')[0])))
   const b = route(seed, choices)
   assert.equal(b.first, field(row, 'first_ball'))
   assert.equal(b.streets, streets)

@@ -69,7 +69,7 @@ export function drawWorld(w, o = {}) {
   if (w.cage) drawCageFloor(w)
   // shadows
   for (const k of w.props) g.ellipse(k.x, k.y + 1, 11, 3, 'rgba(5,4,14,0.5)')
-  if (w.stall) g.ellipse(w.stall.x, w.stall.y + 1, 26, 4, 'rgba(5,4,14,0.5)')
+  if (w.stall) g.ellipse(w.stall.x, w.stall.y + 1, 38, 6, 'rgba(5,4,14,0.5)')
   for (const e of w.enemies) {
     if (!e.hidden && !(e.dead && e.st === 'dead' && e.deathT > 0.6))
       shadow(e.x, e.y, (e.def.w + 6) * (e.scale || 1), e.z)
@@ -102,7 +102,8 @@ export function drawWorld(w, o = {}) {
       ])
   for (const k of w.props) list.push([k.y, () => (k.gim ? drawGimProp(w, k, o.quiet) : drawProp(w, k))])
   if (w.machine) list.push([w.machine.y, () => drawMachine(w, w.machine)])
-  if (w.stall) list.push([w.stall.y, () => drawStall(w, w.stall)])
+  // a stall is as tall as a fighter: whoever is level with its back wheels already stands in front
+  if (w.stall) list.push([w.stall.y - STALL_DEPTH, () => drawStall(w, w.stall)])
   if (w.cage) {
     list.push([w.cage.m.y, () => drawMachine(w, w.cage.m)])
     for (const t of w.cage.targets) list.push([t.y, () => drawTarget(w, t)])
@@ -410,7 +411,8 @@ function sprBox(key, x, y, flip, sc = 1) {
     r = (flip ? px : fw - px) * k
   return { x0: x - l, x1: x + r, y0: y - py * k, y1: y + (fh - py) * k }
 }
-// The player stands behind something big (a boss, a crowd, a cabinet): her outline is drawn over
+const STALL_DEPTH = 5 // world units from the stall's front wheels to its back ones
+// The player stands behind something big (a boss, a crowd, a cabinet, a stall): her outline is drawn over
 // it in her own colour, 1px, so you never lose yourself.
 const OUTLINE = { danbi: '#fff6e0', taejin: '#5ef0ff', sori: '#ffb4ef', gangsoe: '#ffcd70' }
 function seeThrough(w, p, list) {
@@ -432,6 +434,8 @@ function seeThrough(w, p, list) {
   for (const k of w.props)
     if (k.gim && k.y > p.y + 0.1 && Math.abs(k.x - p.x) < 14 && k.y - p.y < 40 && k.kind === 'cabinet')
       hid = area
+  const s = w.stall
+  if (s?.hp > 0 && s.y - STALL_DEPTH > p.y + 0.1 && Math.abs(s.x - p.x) < 40) hid = area
   if (hid < area * 0.27) return
   // Restore enough of the real pose to read which way the bat is facing.
   // Keep the foreground enemy visible through the player.
@@ -2503,8 +2507,8 @@ function drawStall(w, k) {
   g.spr('prop:4', x, y, { flash: w.time - k.hitT < 0.08 ? 0.75 : 0 })
   for (let i = 0; i < 3; i++) {
     const cycle = (w.time * 1.3 + i / 3) % 1
-    const sy = y - 23 - cycle * 12
-    g.ellipse(x - 12 + Math.sin(cycle * 7 + i), sy, 1.4, 2, 'rgba(255,220,170,0.5)')
+    const sy = y - 35 - cycle * 14
+    g.ellipse(x - 11 + Math.sin(cycle * 7 + i), sy, 1.7, 2.4, 'rgba(255,220,170,0.5)')
   }
   // HP: one pip per hit it can take
   const pw = 3,
@@ -2512,7 +2516,7 @@ function drawStall(w, k) {
   for (let i = 0; i < k.max; i++)
     g.rect(
       x - total / 2 + i * pw,
-      y - 49,
+      y - 74,
       pw - 1,
       2,
       i < k.hp ? (k.hp <= 4 ? '#ff4a5a' : '#ffcf3f') : '#2a2048'

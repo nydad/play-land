@@ -3,6 +3,7 @@
 // Every rule that decides it lives in the tables below.
 
 import { incomingGong } from './folk.js'
+import { stripBusy as hudBusy } from '../view/hudplan.js'
 
 // One row per night of a fresh profile (row 0 is its first run). A key left out is the full
 // game. A run without a row gets everything: DAILY, GATE, a profile past these nights, an old
@@ -191,23 +192,22 @@ function mark(l, id, stage) {
   l.lastNew = l.clock
   if (stage != null && lessonDef(id)) (l.district ??= {})[stage] = id
 }
-// The HUD strip already says something to do (view/hud.js drawRoadMeter): the tip waits.
-const TELLS = new Set(['parry', 'pike', 'kite', 'cleave', 'top', 'pestle'])
+// The HUD strip already says something (view/hudplan.js stripBusy: WARNING, a wind-up on screen,
+// a receipt that is not loot) or the street has its own call up: the tip waits.
 export function stripBusy(w) {
   const b = w.belt
   if (!b) return false
   return !!(
+    hudBusy(w) ||
     b.warning > 0 ||
     b.nextReceipt ||
     b.fork ||
     b.hunt?.until ||
     b.orb ||
-    (b.receipt && w.time - b.receipt.t < (b.receipt.life ?? 2.8)) ||
     w.time - b.coinAt < 1.4 ||
     (w.trial && !w.trial.won) ||
     w.shots.some((s) => s.kind === 'yagwang' && !s.gone) ||
-    (!w.run.tally.gongReturns && incomingGong(w)) ||
-    w.enemies.some((e) => !e.dead && e.st === 'tell' && TELLS.has(e.kind) && w.onScreen(e.x, 0))
+    (!w.run.tally.gongReturns && incomingGong(w))
   )
 }
 // The one line to show this frame, or null. k: button labels { a, b, c }. o.sweet(p): a release

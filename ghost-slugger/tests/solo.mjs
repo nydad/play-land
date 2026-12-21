@@ -134,17 +134,23 @@ try {
     for (const daily of [true, false, false]) {
       flow.newRun(g, { daily, char: 'danbi' })
       const r = g.trans.to.run
-      const fight = new scenes.Fight(r, r.map.nodes[0])
+      // the street's READY hold is its own test (tests/hud.test.mjs)
+      const fight = new scenes.Fight(r, r.map.nodes[0], { ready: false })
       window.show(fight)
       const w = fight.w
       w.enterBlock(1)
       // the wave is down and the sign has gone: the quiet a lesson waits for
       w.enemies.length = 0
+      w.queue.length = 0
       w.belt.receipt = null
+      // a drawn street may open block 1 on a set piece; its objective would hold the strip
+      w.trial = null
       // the tip plate is chosen as the frame is drawn, and a lesson counts once it has been up
       // TEACH.read seconds; the strip may hide it for a moment on the way
       let plate = false
       for (let i = 0; i < 240; i++) {
+        // keep the street empty: a drawn block can send a squad whose wind-ups hold the strip
+        w.enemies.length = 0
         window.tick(1)
         g.draw()
         plate ||= !!w.tipBox

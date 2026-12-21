@@ -14,6 +14,7 @@ import { RULES } from '../sim/boss.js'
 import { GIMMICKS } from '../sim/gimmicks.js'
 import { BOUNTIES } from '../sim/bounty.js'
 import { syncFeats } from '../save.js'
+import { ballOpen } from '../sim/teach.js'
 import { drawBuild, pageBuild } from './build.js'
 import { lifeIcon } from '../view/hud.js'
 import { drawPanel, night, PANEL, stepNight } from './night.js'
@@ -232,7 +233,7 @@ export class StageIntro {
     }
     // the card's one line is the street's own (above); under it only the ball you carry in.
     // Run tallies and ball rules live in RECORDS and HOW TO PLAY.
-    if (f > 30 && this.run.stitches) {
+    if (f > 30 && this.run.stitches && ballOpen(this.run)) {
       const id = this.run.stitches.first
       const def = SEAMS[id]
       const lv = this.run.stitches.levels[id] || 1

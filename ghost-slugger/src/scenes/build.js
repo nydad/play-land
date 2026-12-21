@@ -7,30 +7,34 @@ import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe, modOn } from '../
 import { BOONS } from '../data/boons.js'
 import { relicById } from '../data/relics.js'
 import { CHARACTERS } from '../data/characters.js'
-import { panel, para, hints, talisman, icon, seal, C } from '../view/ui.js'
+import { panel, para, hints, tapLabel, talisman, icon, seal, C } from '../view/ui.js'
 
 export function drawBuild(game, run, hp = run.hp, page = 0) {
   // near-solid backdrop: the map and fight HUD rows would otherwise show above the panel and under its tab
   g.alpha(0.9)
   g.rect(0, 0, W, H, C.ink)
   g.alpha(1)
-  panel(12, 14, W - 24, H - 28, { title: 'BUILD' })
+  panel(12, 14, W - 24, H - 32, { title: 'BUILD' })
   const entries = details(run)
   const pages = 1 + Math.ceil(entries.length / ROWS)
   if (pages > 1) {
-    g.text('<  ' + (page + 1) + ' / ' + pages + '  >', W - 25, 24, { f: 'm', c: C.cyan, align: 'right' })
-    g.text(
-      game.touchMode ? 'EDGE TAP  PAGE  ·  CENTER TAP  BACK' : page > 0 ? '◀ ▶  PAGE' : '◀ ▶  EFFECTS',
-      W / 2,
-      25,
-      {
-        f: 's',
-        c: C.cream,
-        align: 'center',
-      }
-    )
+    // ◀ 1 / 3 ▶ at the top right turns the sheet, by key or by tap
+    g.text(page + 1 + ' / ' + pages, W - 56, 24, { f: 'm', c: C.cyan, align: 'center' })
+    for (const [b, s, x] of [
+      ['left', '◀', W - 89],
+      ['right', '▶', W - 33],
+    ]) {
+      g.text(s, x, 24, { f: 'm', c: C.gold })
+      tapLabel(game, b, x, 24, 10, 12, 14)
+    }
   }
-  hints(game, [['back', 'BACK']])
+  hints(
+    game,
+    [
+      ['lr', page ? 'PAGE' : 'EFFECTS'],
+      ['back', 'BACK'],
+    ].slice(pages > 1 ? 0 : 1)
+  )
   if (page) {
     g.text('EFFECTS', 24, 24, { f: 'l', c: C.gold })
     entries
@@ -163,11 +167,13 @@ function details(run) {
   ]
 }
 
-// The map and pause menu share inventory paging. The middle of the panel still closes on tap.
+// The map and pause menu share inventory paging. Only its printed arrows and BACK take a tap, so a
+// tap on the sheet itself is dropped here before it can close it.
 export function pageBuild(game, scene) {
-  const { pressed, pointer } = game.input
+  const { pressed } = game.input
+  game.input.pointer = null
   const pages = 1 + Math.ceil(details(scene.run).length / ROWS)
-  const delta = pressed.left || pointer?.x < 100 ? -1 : pressed.right || pointer?.x > 380 ? 1 : 0
+  const delta = pressed.left ? -1 : pressed.right ? 1 : 0
   if (pages === 1 || !delta) return false
   scene.buildPage = ((scene.buildPage || 0) + delta + pages) % pages
   game.sfx('move')

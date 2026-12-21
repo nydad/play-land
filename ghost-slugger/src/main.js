@@ -164,12 +164,11 @@ game.applyCrt = () => {
 game.applyCrt()
 game.toggleFullscreen = () => {
   const d = document
-  if (d.fullscreenElement) d.exitFullscreen?.()
-  else
-    wrap.requestFullscreen?.().then(
-      () => screen.orientation?.lock?.('landscape').catch(() => {}),
-      () => {}
-    )
+  if (d.fullscreenElement) return d.exitFullscreen?.()
+  const go = () =>
+    wrap.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape').catch(() => {}))
+  // a finger is a gesture only once it lifts: refused on its way down, ask again then
+  go()?.catch(() => window.addEventListener('pointerup', () => go()?.catch(() => {}), { once: true }))
 }
 // a fight and the LAST PITCH pause themselves when the tab goes away
 document.addEventListener('visibilitychange', () => {

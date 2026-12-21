@@ -1,6 +1,7 @@
 // Mouse/touch: clicks become menu taps; in a fight, a floating stick and four buttons appear.
 import { spellCost } from '../data/spirit.js'
 import { W, H } from './util.js'
+import { tapAt } from './taps.js'
 
 export function attachTouch(game, canvas, root, fit) {
   const input = game.input
@@ -13,8 +14,10 @@ export function attachTouch(game, canvas, root, fit) {
     if (e.pointerType === 'touch') game.touchMode = true
     else if (e.pointerType === 'mouse') game.touchMode = false
     game.chip.ensure()
-    if (padOn) return
-    input.clicked = toGame(e)
+    // with the pad up the picture is not a button, but a label printed on it still is
+    const p = toGame(e)
+    if (padOn && !tapAt(game.taps, p)) return
+    input.clicked = p
   })
   window.addEventListener('keydown', () => (game.touchMode = false))
 

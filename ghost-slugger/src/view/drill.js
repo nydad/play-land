@@ -1,6 +1,6 @@
 import { goldWindow, GOLD_OPEN, GOLD_CLOSE, SWEET_AT, SWEET_WIDTH } from '../sim/ball.js'
 import * as g from '../core/gfx.js'
-import { C, panel, btn as label } from './ui.js'
+import { C, panel, btn as label, tapLabel } from './ui.js'
 import { EXAMPLES, PER_PAGE } from '../sim/drill.js'
 import { playerKey, drawWorld } from './world.js'
 
@@ -42,7 +42,7 @@ export function showDrill(d, btn, touch) {
   const offset = i - (i % PER_PAGE)
   const mid = (text, x, y, c, f = 's') => g.text(text, x, y, { c, f, align: 'center' })
   const group = offset ? '회피 연계와 고유 기술' : '방향 공격과 공중 연타'
-  mid((touch ? '누르기  ·  ' : '↑↓  ') + group, 132, 31, C.cyan)
+  mid((touch ? '' : '↑↓  ') + group, 132, 31, C.cyan)
   for (let slot = 0; slot < PER_PAGE; slot++) {
     const k = slot + offset,
       [title, seq] = EXAMPLES[k]
@@ -83,7 +83,7 @@ export function showDrill(d, btn, touch) {
   panel(DEMO, TOP, RIGHT - DEMO, END - TOP)
   mid('DEMO  ×0.5', 282, 48, C.cyan)
   g.rect(319, 45, 121, 14, '#42253c')
-  mid(touch ? '여길 눌러 직접 연습' : btn('d') + '   직접 연습', 380, 48, C.gold)
+  mid((touch ? '' : btn('d') + '  ') + 'PRACTICE', 380, 48, C.gold)
   const cx = (DEMO + RIGHT) / 2,
     base = 190,
     sc = 0.745
@@ -131,6 +131,14 @@ export function showDrill(d, btn, touch) {
   mid('앞뒤는 캐릭터 기준   ·   금색은 타이밍에 맞춰 새로 누르기', 240, 234, C.gold)
 }
 
+// ESC  BACK at the top right of all three drills; the label takes a tap too.
+function backKey(game, y) {
+  const s = label(game, 'pause') + '  BACK',
+    w = g.measure(s, 'm')
+  g.text(s, 466, y, { f: 'm', c: C.gold, align: 'right' })
+  tapLabel(game, 'pause', 466 - w, y, w, 12)
+}
+
 // Same battlefield, controls and framerate as the game. Tips go in
 // the letterbox bands and leave the batting lane unobstructed.
 export function showPractice(d, game) {
@@ -144,7 +152,7 @@ export function showPractice(d, game) {
   const labelHits = d.ok ? '성공  ' + d.hits + ' HITS' : w.combo > 0 ? w.combo + ' HITS' : 'PRACTICE'
   g.text(labelHits, 13, 9, { f: 'm', c: d.ok ? C.gold : C.cyan })
   mid(title, 240, 8, C.cream, 'l')
-  g.text(label(game, 'pause') + '  돌아가기', 466, 9, { f: 'm', c: C.gold, align: 'right' })
+  backKey(game, 9)
   const hit = label(game, 'a')
   const names = commands((key) => label(game, key))
   const unit = game.touchMode ? 77 : 65
@@ -202,7 +210,7 @@ export function showBatting(d, game) {
   g.rect(0, 55, 480, 1, C.line)
   mid('도깨비공  ·  RETURN', 240, 8, C.cream, 'l')
   g.text('RETURN ' + d.hits + '   JUST HIT ' + d.perfect, 14, 10, { f: 'm', c: C.cyan })
-  g.text(label(game, 'pause') + '  돌아가기', 466, 10, { f: 'm', c: C.gold, align: 'right' })
+  backKey(game, 10)
   const x = 144,
     y = 37,
     width = 192
@@ -245,19 +253,20 @@ export function showCounter(d, game) {
   g.text(w.boss.def.name, 12, 3, { f: 'm', c: C.cream })
   g.text('성공 ' + d.hits + '회', 12, 19, { f: 's', c: C.cyan })
   g.text(d.clue, 226, 11, { f: g.measure(d.clue, 'm') <= 284 ? 'm' : 's', c: color, align: 'center' })
-  g.text(label(game, 'pause') + '  돌아가기', 468, 11, { f: 'm', c: C.gold, align: 'right' })
+  backKey(game, 11)
   g.rect(0, 33, 480, 1, C.line)
   if (d.retry || !d.ready) {
     g.rect(0, 32, Math.round(d.progress * 480), 2, color)
   }
 }
 
-// Keep the page turn strips at the left and right edges independent.
+// Keep the page turn strips at the left and right edges independent. -1 and 1 are the ◀ ▶ of the
+// picker, 0 its PRACTICE; the name between them is no button.
 export function counterTarget(tap) {
   if (!tap || tap.y < 208 || tap.y >= 245 || tap.x < 58 || tap.x >= 429) return
   if (tap.x < 111) return -1
   if (tap.x >= 269 && tap.x < 322) return 1
-  return 0
+  if (tap.x >= 328) return 0
 }
 export function counterList(boss, btn, touch) {
   const tint = '#251e41'
@@ -267,10 +276,9 @@ export function counterList(boss, btn, touch) {
     g.text(x === 58 ? '◀' : '▶', x + 26, 219, { f: 'm', c: C.cream, align: 'center' })
   }
   g.rect(111, 208, 158, 36, '#16112a')
-  g.image(boss.face + '_map', 118, 213)
-  g.text((touch ? '보스' : '↑↓ 보스') + '  ' + (boss.index + 1) + '/6', 155, 212, { f: 's', c: C.dim })
-  g.text(boss.name, 155, 225, { f: 'm', c: C.cream })
+  g.text((touch ? '' : '↑↓  ') + 'STAGE ' + (boss.index + 1), 190, 212, { f: 's', c: C.dim, align: 'center' })
+  g.text(boss.name, 190, 225, { f: 'm', c: C.cream, align: 'center' })
   g.rect(328, 208, 101, 36, '#49331e')
   g.box(328, 208, 101, 36, C.gold)
-  g.text((touch ? '' : btn('d') + '  ') + '반격 연습', 378, 219, { f: 'm', c: C.gold, align: 'center' })
+  g.text((touch ? '' : btn('d') + '  ') + 'PRACTICE', 378, 219, { f: 'm', c: C.gold, align: 'center' })
 }

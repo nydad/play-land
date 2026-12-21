@@ -17,9 +17,24 @@ import {
 } from '../view/drill.js'
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas } from '../core/util.js'
-import { Menu, panel, para, hints, btn, title, HI_TITLE, RANKS, hiStage, hiChar, C } from '../view/ui.js'
+import {
+  Menu,
+  panel,
+  para,
+  hints,
+  tapLabel,
+  btn,
+  title,
+  HI_TITLE,
+  RANKS,
+  hiStage,
+  hiChar,
+  C,
+} from '../view/ui.js'
 import { UPGRADES, canBuy } from '../data/upgrades.js'
-import { defaults, register } from '../save.js'
+import { tapAt } from '../core/taps.js'
+import { PLAYS } from '../sim/showdowns.js'
+import { defaults, register, clearRun } from '../save.js'
 import { FEATS, earnedIds, bestTitle, unlockName, scoutNext } from '../data/feats.js'
 import { PALETTES, paletteOf, colorCost } from '../data/palettes.js'
 import { CHARACTERS } from '../data/characters.js'
@@ -45,7 +60,7 @@ export class Dojo {
       paint: id,
       value: () => {
         const sw = this.swap(id)
-        return '◀ ' + sw.en + ' ▶  ' + (s.colors[id + '.' + sw.id] ? 'OWNED' : colorCost(s.colors) + ' MERIT')
+        return '◀ ' + sw.en + ' ▶  ' + this.price(s, id, sw)
       },
       left: () => this.step(id, -1),
       right: () => this.step(id, 1),
@@ -73,12 +88,17 @@ export class Dojo {
         action: () => this.buy(game, u),
       }))
         .concat(colors)
-        .concat([{ label: 'BACK', action: () => flow.title(game, { menu: true }) }]),
+        .concat([{ label: 'BACK', oneTap: true, action: () => flow.title(game, { menu: true }) }]),
       { back: () => flow.title(game, { menu: true }) }
     )
   }
   swap(id) {
     return PALETTES[id].swaps[this.pick[id]]
+  }
+  // ON is the colour this slugger has on; an OWNED one is a press away
+  price(s, id, sw) {
+    if (!s.colors[id + '.' + sw.id]) return colorCost(s.colors) + ' MERIT'
+    return s.color?.[id] === sw.id ? 'ON' : 'OWNED'
   }
   step(id, d) {
     const n = PALETTES[id].swaps.length
@@ -145,15 +165,23 @@ export class Dojo {
     this.menu.draw(36, 57, { f: 'm', lh: 12, w: 238 })
     const it = UPGRADES[this.menu.i]
     const paint = this.menu.items[this.menu.i]?.paint
-    panel(292, 50, 158, 182, { title: it ? it.en : paint ? 'COLOR' : '' })
+    if (it || paint) panel(292, 50, 158, 182, { title: it ? it.en : 'COLOR' })
     if (paint) {
       const sw = this.swap(paint)
       const have = !!s.colors[paint + '.' + sw.id]
       g.text(sw.en, 302, 60, { f: 'l', c: C.cream })
-      g.text(have ? 'OWNED' : colorCost(s.colors) + ' MERIT', 302, 78, { f: 'm', c: have ? C.cyan : C.gold })
+      g.text(this.price(s, paint, sw), 302, 78, { f: 'm', c: have ? C.cyan : C.gold })
       // the idle frame in that colour, feet on the panel's lower edge
       g.ellipse(371, 206, 26, 3, '#0a0618')
       g.sprHue(CHARACTERS[paint].sheet + ':0', 371, 206, paletteOf(paint, sw.id))
+      // the row's own arrows again, at a size a finger can hit
+      for (const [b, s, x] of [
+        ['left', '◀', 304],
+        ['right', '▶', 438],
+      ]) {
+        g.text(s, x, 145, { f: 'l', c: C.gold, align: 'center' })
+        tapLabel(game, b, x - 9, 133, 18, 40, 6)
+      }
     }
     if (it) {
       const lv = s.dojo[it.id] || 0
@@ -184,13 +212,14 @@ export class Dojo {
     const foot = gate
       ? gateHow(gate)
       : paint
-        ? '2P 색은 모습만 바꾼다. SELECT에서 ' + btn(game, 'd') + '로 고른다.'
+        ? '2P 색은 모습만 바꾼다. SELECT에서 ' + (game.touchMode ? 'COLOR' : btn(game, 'd')) + '로 고른다.'
         : 'MERIT은 판마다 쌓인다. DAILY RUN에선 강화가 꺼진다.'
     g.text(foot, W / 2, 238, { f: 's', c: gate ? C.red : C.dim, align: 'center' })
-    hints(game, [
-      ['ok', 'BUY'],
-      ['back', 'BACK'],
-    ])
+    // the button says what it does on this row, and is not there when it would do nothing
+    const sells = ok === true && !this.menu.items[this.menu.i].disabled
+    const price = paint && this.price(s, paint, this.swap(paint))
+    const verb = price === 'OWNED' ? 'WEAR' : price === 'ON' ? '' : paint || sells ? 'BUY' : ''
+    hints(game, [...(paint ? [['lr', 'COLOR']] : []), ...(verb ? [['ok', verb]] : []), ['back', 'BACK']])
   }
 }
 
@@ -200,8 +229,8 @@ const objOf = (n) => ([2, 4, 5, 9].includes(n % 10) ? '를' : '을')
 const gateHow = (n) =>
   `GATE ${n - 1}${objOf(n - 1)} ${n - 1 >= 8 ? 'CONTINUE 없이' : 'CONTINUE 2번 안에'} 깨면 열린다.`
 
-// RECORDS: three pages. HI-SCORE (with the title each entry earned), FEATS (the checklist and what
-// each one opens), STATS. LEFT/RIGHT turns; touch taps the arrows.
+// RECORDS: four pages. HI-SCORE (with the title each entry earned), FEATS (the checklist and what
+// each one opens), STATS, BALL. LEFT/RIGHT turns; a tap takes an arrow or a page's own name.
 const PAGES = [HI_TITLE, 'FEATS', 'STATS', 'BALL']
 const KIND = { charm: 'CHARM', duo: 'DUO', relic: 'TREASURE', event: 'EVENT' }
 export class Records {
@@ -221,10 +250,10 @@ export class Records {
     }
     if (inp.pressed.right) return turn(1)
     if (inp.pressed.left) return turn(-1)
-    const pt = inp.pointer
-    if (pt && pt.y < 46) return turn(pt.x < W / 2 ? -1 : 1)
+    const tab = tapAt(this.tabs, inp.pointer)
+    if (tab != null) return turn(tab - this.page)
     if (inp.pressed.ok || inp.pressed.a) return turn(1)
-    if (inp.pressed.back || pt) {
+    if (inp.pressed.back) {
       game.sfx('back')
       flow.title(game, { menu: true })
     }
@@ -236,22 +265,26 @@ export class Records {
     title('RECORDS')
     // page tabs
     const got = earnedIds(s.feats).length
+    this.tabs = []
     const labs = PAGES.map((p) => (p === 'FEATS' ? p + ' ' + got + '/' + FEATS.length : p))
     const ws = labs.map((l) => g.measure(l, 'm'))
     let x = W / 2 - (ws.reduce((a, b) => a + b, 0) + 24 * (labs.length - 1)) / 2
     labs.forEach((l, i) => {
       g.text(l, x, 32, { f: 'm', c: i === this.page ? C.gold : C.dim })
+      this.tabs[i] = { b: i, box: [x, 32, ws[i], 12] }
       if (i === this.page) g.rect(x, 43, ws[i], 1, C.gold)
       x += ws[i] + 24
     })
-    g.text('◀', 20, 32, { f: 'm', c: C.dim })
-    g.text('▶', W - 20, 32, { f: 'm', c: C.dim, align: 'right' })
+    g.text('◀', 20, 32, { f: 'm', c: C.gold })
+    g.text('▶', W - 20, 32, { f: 'm', c: C.gold, align: 'right' })
+    tapLabel(game, 'left', 20, 32, 10, 12, 16)
+    tapLabel(game, 'right', W - 30, 32, 10, 12, 16)
     if (this.page === 0) this.hiscore(s)
     else if (this.page === 1) this.feats(s)
     else if (this.page === 2) this.stats(s)
     else this.ballBook(s.book || {})
     hints(game, [
-      ['ok', 'PAGE'],
+      ['lr', 'PAGE'],
       ['back', 'BACK'],
     ])
   }
@@ -283,15 +316,15 @@ export class Records {
       // an unlock DOJO SCOUT opened before its feat: the unlock lit, the feat still to earn
       const scouted = !have && f.unlock && s.scout?.includes(f.unlock[1])
       g.text(have ? '■' : '□', x, y, { f: 's', c: have ? C.gold : C.line })
-      g.text(f.en, x + 10, y - 1, { f: 'm', c: have ? C.cream : C.dim })
-      const tag = f.unlock ? KIND[f.unlock[0]] + ' ' + unlockName(f.unlock) : 'TITLE ' + f.title
-      g.text(tag, x + 214, y, {
+      g.text(f.en, x + 10, y - 2, { f: 'm', c: have ? C.cream : C.dim })
+      const tag = f.unlock ? KIND[f.kind || f.unlock[0]] + ' ' + unlockName(f.unlock) : 'TITLE ' + f.title
+      g.text(tag, x + 212, y, {
         f: 's',
-        c: scouted ? C.cyan : !have ? C.line : f.unlock ? C.cyan : C.gold,
+        c: scouted ? C.cyan : !have ? C.dim : f.unlock ? C.cyan : C.gold,
         align: 'right',
       })
-      g.text(f.kr, x + 10, y + 9, { f: 's', c: have ? C.dim : '#5a5080' })
-      if (scouted) g.text('SCOUT', x + 214, y + 9, { f: 's', c: C.cyan, align: 'right' })
+      g.text(f.kr, x + 10, y + 9, { f: 's', c: have ? C.dim : '#756aa0' })
+      if (scouted) g.text('SCOUT', x + 212, y + 9, { f: 's', c: C.cyan, align: 'right' })
     })
   }
   ballBook(b) {
@@ -375,25 +408,23 @@ export class Options {
   }
   enter(game) {
     const st = game.save.settings
+    const volTo = (k, n) => {
+      st[k] = Math.max(0, Math.min(10, n))
+      game.chip.setVolumes(st.music, st.sfx)
+      game.sfx('blip')
+    }
     const vol = (k) => ({
-      left: () => {
-        st[k] = Math.max(0, st[k] - 1)
-        game.chip.setVolumes(st.music, st.sfx)
-        game.sfx('blip')
-      },
-      right: () => {
-        st[k] = Math.min(10, st[k] + 1)
-        game.chip.setVolumes(st.music, st.sfx)
-        game.sfx('blip')
-      },
+      left: () => volTo(k, st[k] - 1),
+      right: () => volTo(k, st[k] + 1),
+      set: (n) => volTo(k, n), // a tap on a square
+      at: () => st[k],
       value: () => '■'.repeat(st[k]) + '□'.repeat(10 - st[k]),
     })
-    const tog = (k) => ({
-      left: () => (st[k] = !st[k]),
-      right: () => (st[k] = !st[k]),
-      action: () => (st[k] = !st[k]),
-      value: () => (st[k] ? 'ON' : 'OFF'),
-    })
+    // on: what has to hear about the change at once
+    const tog = (k, on) => {
+      const flip = () => ((st[k] = !st[k]), on?.())
+      return { left: flip, right: flip, action: flip, value: () => (st[k] ? 'ON' : 'OFF') }
+    }
     // false OFF, true the big hits (crits, counters, JUST, CHARGE, throws), 'all' every hit;
     // saves from before keep their true or false (sim/world.js hit)
     const NUMS = [false, true, 'all']
@@ -402,7 +433,7 @@ export class Options {
       [
         { label: 'MUSIC', ...vol('music') },
         { label: 'SFX', ...vol('sfx') },
-        { label: 'CRT FILTER', ...tog('crt'), action: () => ((st.crt = !st.crt), game.applyCrt?.()) },
+        { label: 'CRT FILTER', ...tog('crt', () => game.applyCrt?.()) },
         { label: 'SCREEN SHAKE', ...tog('shake') },
         {
           label: 'DAMAGE NUMBERS',
@@ -411,12 +442,24 @@ export class Options {
           action: cycle(1),
           value: () => (st.numbers === 'all' ? 'ALL' : st.numbers === false ? 'OFF' : 'BIG HITS'),
         },
-        { label: 'FULLSCREEN', action: () => game.toggleFullscreen?.() },
+        // an iPhone has no fullscreen to give
+        {
+          label: 'FULLSCREEN',
+          hidden: !globalThis.document?.fullscreenEnabled,
+          value: () => (document.fullscreenElement ? 'ON' : 'OFF'),
+          action: () => game.toggleFullscreen?.(),
+        },
         { label: 'CONTROLS', action: () => (this.controls = true) },
-        { label: 'RESET DATA', color: C.red, action: () => (this.confirm = (this.confirm || 0) + 1) },
+        // from PAUSE the run on the table would write itself back: only the title clears the data
+        {
+          label: 'RESET DATA',
+          color: C.red,
+          hidden: !!this.back?.run,
+          action: () => (this.confirm = (this.confirm || 0) + 1),
+        },
         { label: 'BACK', action: () => this.exit(game) },
       ],
-      { back: () => this.exit(game) }
+      { oneTap: true, back: () => this.exit(game) }
     )
   }
   exit(game) {
@@ -436,7 +479,9 @@ export class Options {
       const keep = game.save.settings
       game.save = register(defaults())
       game.save.settings = keep
+      game.lastScore = 0
       game.persist()
+      clearRun()
       this.confirm = 0
       this.msg = 'DATA CLEARED'
       game.sfx('break')
@@ -453,8 +498,9 @@ export class Options {
     if (this.confirm === 1)
       g.text('한 번 더 누르면 기록이 모두 지워진다.', W / 2, 232, { f: 'm', c: C.red, align: 'center' })
     else if (this.msg) g.text(this.msg, W / 2, 232, { f: 'm', c: C.gold, align: 'center' })
+    const it = this.menu.items[this.menu.i]
     hints(game, [
-      ['ok', 'SELECT'],
+      it.set ? ['lr', 'VOLUME'] : ['ok', it.left || it.value ? 'CHANGE' : 'SELECT'],
       ['back', 'BACK'],
     ])
   }
@@ -463,23 +509,20 @@ export class Options {
 function drawControls(game) {
   panel(30, 40, W - 60, 196, { title: 'CONTROLS' })
   const rows = [
-    ['MOVE', 'ARROWS / WASD', 'STICK · D-PAD'],
-    ['ATTACK', 'Z  or  J', 'X  ·  RT'],
-    ['JUMP', 'X  or  K  /  SPACE', 'A'],
-    ['DODGE', 'C  or  L  /  SHIFT', 'B  ·  LB'],
-    ['SPECIAL', 'V  or  I', 'Y  ·  RB'],
-    ['PAUSE', 'ESC  /  ENTER  /  P', 'START'],
+    ['MOVE', 'ARROWS / WASD', 'STICK · D-PAD', 'STICK'],
+    ['ATTACK', 'Z  or  J', 'X  ·  RT', 'ATK'],
+    ['JUMP', 'X  or  K  /  SPACE', 'A', 'JUMP'],
+    ['DODGE', 'C  or  L  /  SHIFT', 'B  ·  LB', 'DODGE'],
+    ['SPECIAL', 'V  or  I', 'Y  ·  RB', 'SP'],
+    ['PAUSE', 'ESC  /  ENTER  /  P', 'START', 'II'],
   ]
-  g.text('KEYBOARD', 180, 52, { f: 's', c: C.gold })
-  g.text('GAMEPAD', 340, 52, { f: 's', c: C.gold })
-  rows.forEach(([a, k, p], i) => {
-    const y = 66 + i * 16
-    g.text(a, 44, y, { f: 'm', c: C.cream })
-    g.text(k, 180, y, { f: 'm', c: C.dim })
-    g.text(p, 340, y, { f: 'm', c: C.dim })
+  const at = [44, 132, 276, 384]
+  ;['', 'KEYBOARD', 'GAMEPAD', 'TOUCH'].forEach((s, k) => g.text(s, at[k], 56, { f: 's', c: C.gold }))
+  rows.forEach((r, i) => {
+    const y = 74 + i * 20
+    r.forEach((s, k) => g.text(s, at[k], y, { f: 'm', c: k ? C.dim : C.cream }))
   })
-  g.text('화면을 누르면 가상 패드가 뜬다.', W / 2, 172, { f: 'm', c: C.dim, align: 'center' })
-  g.text('HOLD ATTACK = CHARGE  ·  WALK INTO FOE = GRAB', W / 2, 192, { f: 's', c: C.cream, align: 'center' })
+  g.text('HOLD ATTACK = CHARGE  ·  WALK INTO FOE = GRAB', W / 2, 210, { f: 's', c: C.cream, align: 'center' })
   hints(game, [['back', 'BACK']])
 }
 
@@ -546,12 +589,8 @@ export class HowTo {
     if (practice) {
       const d = practice
       // X doubles as JUMP and menu Back. Only a separate pause or
-      // back button may leave this exercise, even inside a paused run.
-      if (
-        inp.pressed.pause ||
-        (inp.pressed.back && !inp.pressed.b && !inp.pressed.c) ||
-        (inp.pointer && inp.pointer.y < 37 && inp.pointer.x >= 366)
-      ) {
+      // back button, or a tap on the BACK label, may leave this exercise, even inside a paused run.
+      if (inp.pressed.pause || (inp.pressed.back && !inp.pressed.b && !inp.pressed.c)) {
         d.start(false)
         this.t = 0.27
         game.sfx('back')
@@ -613,16 +652,13 @@ export class HowTo {
       }
       d.tick()
     }
-    const prev = inp.pressed.left || (inp.pointer && inp.pointer.x < 56)
-    if (prev && this.page > 0) return turn(-1)
-    // a tap on the ▶ margin, or on the extras line of the last basics page, goes on: touch has no
-    // RIGHT here (the pad is hidden), and any other tap there is GOT IT
-    const onward =
-      tap && !last && (tap.x >= W - 56 || (this.page === BASICS - 1 && tap.y >= 232 && tap.x >= W / 2))
-    if (onward && !inp.pressed.back) return turn(1)
+    // the ◀ ▶ margins turn the page; anywhere else only what is printed takes a tap
+    const side = tap && tap.y >= 26 && tap.y < 244 ? (tap.x < 56 ? -1 : tap.x >= W - 56 ? 1 : 0) : 0
+    if ((inp.pressed.left || side < 0) && this.page > 0) return turn(-1)
+    if (side > 0 && !last) return turn(1)
     // OK walks the pages and leaves on the last basics page (GOT IT); RIGHT goes on to the extras
     const done = this.page === BASICS - 1 || last
-    const next = inp.pressed.ok || inp.pressed.a || inp.pointer
+    const next = inp.pressed.ok || inp.pressed.a
     if (next && !done && !inp.pressed.back) return turn(1)
     if (inp.pressed.back || next) {
       game.save.seenHelp = true
@@ -663,8 +699,12 @@ export class HowTo {
       if (this.page < HELP.length - 1) g.text('▶', W - 7, 128, o)
       if (this.page > 0) g.text('◀', 7, 128, o)
     }
-    if (this.page === BASICS - 1)
-      g.text('▶  COMBOS · BOSSES · THE BALL', W - 24, 238, { f: 's', c: C.cyan, align: 'right' })
+    if (this.page === BASICS - 1) {
+      const s = '▶  COMBOS · BOSSES · THE BALL'
+      const w = g.measure(s, 's')
+      g.text(s, W - 24, 238, { f: 's', c: C.cyan, align: 'right' })
+      tapLabel(game, 'right', W - 24 - w, 238, w, 10)
+    }
   }
   basics(b) {
     const hit = b('a')
@@ -710,12 +750,21 @@ export class HowTo {
         ['BIG MOVE', 'JUST DODGE', '빈틈이 열린다'],
         ['WARNING', 'WATCH', '큰 기술 예고'],
       ],
-      40,
-      24
+      32
     )
-    g.text('보스별 반격을 직접 연습한다.', W / 2, 186, { f: 'm', c: C.dim, align: 'center' })
+    // the boss on the picker, at the size of his splash, with the move he opens on and its answer
     const boss = ENEMIES[STAGES[this.rival].boss]
-    counterList({ face: boss.face, name: boss.name, index: this.rival }, b, touch)
+    const [, move, reply] = PLAYS[STAGES[this.rival].boss]
+    g.rect(57, 98, 100, 100, C.ink)
+    g.image(boss.face, 59, 100)
+    g.box(58, 99, 98, 98, C.red)
+    g.text(boss.en, 172, 101, { f: 'l', s: 2, c: C.cream, ol: C.ink })
+    g.text(boss.title, 173, 136, { f: 'm', c: C.gold })
+    g.rect(172, 154, 257, 1, C.line)
+    g.text('FIRST MOVE', 173, 160, { f: 's', c: C.dim })
+    g.text(move, 173, 172, { f: 'l', c: C.red, ol: C.ink })
+    g.text(reply, 185 + g.measure(move, 'l'), 175, { f: 'm', c: C.cream })
+    counterList({ name: boss.name, index: this.rival }, b, touch)
   }
   ball(b, touch) {
     const hit = b('a')

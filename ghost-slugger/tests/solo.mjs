@@ -585,7 +585,7 @@ try {
   await tick(35)
   assert.deepEqual(await status(), [true, 0, frame, hp])
   // past the three basics pages to the first combo drill: RIGHT twice, then a tap on the ▶ margin
-  // (touch has no RIGHT on these pages, and any other tap on the third is GOT IT)
+  // (touch has no RIGHT on these pages)
   for (let i = 0; i < 2; i++) {
     await press('ArrowRight')
     await tick(10)
@@ -659,8 +659,13 @@ try {
     [38, 3],
     [890, 4],
     [923, 5],
-    [480, 6],
+    [923, 6],
   ]) {
+    // a tap on the page itself names nothing, so it does nothing: only the margins turn it
+    const [, at] = await status()
+    await page.touchscreen.tap(480, 270)
+    await tick(10)
+    assert.deepEqual(await status(), [true, at, frame, hp])
     await page.touchscreen.tap(x, 270)
     await tick(10)
     assert.deepEqual(await status(), [true, pageIndex, frame, hp])
@@ -687,6 +692,18 @@ try {
   }
   await lessonTap(240, 135)
   await tick(8)
+  assert.deepEqual(await status(), [true, 6, frame, hp])
+  // a printed label is a button: GOT IT leaves
+  const tapKey = async (b) => {
+    const [x, y, w, h] = await page.evaluate((b) => {
+      const g = window.__game
+      g.draw()
+      return g.taps.find((k) => k.b === b).box
+    }, b)
+    await lessonTap(x + w / 2, y + h / 2)
+  }
+  await tapKey('ok')
+  await tick(8)
   assert.deepEqual(await status(), [true, -1, frame, hp])
   console.log(
     'PASS  Keyboard and two-finger touch miss a low pitch, correct the row and bank both hooks in practice'
@@ -698,6 +715,57 @@ try {
   assert.ok(resumed[2] > frame)
   assert.deepEqual(errors, [])
   console.log('PASS  Pause help opens all seven pages with keys and touch, then resumes the same fight')
+
+  // Every BACK on a menu screen, by touch, and the two labels that must not end a thing at once.
+  for (const [name, o] of [
+    ['Select', {}],
+    ['Select', { daily: true }],
+    ['Dojo'],
+    ['Records', 1],
+    ['HowTo', {}],
+    ['Options', null],
+  ]) {
+    await page.evaluate(
+      ([name, o]) => {
+        window.show(new window.__gs.scenes[name](o))
+        window.tick(40)
+      },
+      [name, o]
+    )
+    await tapKey('back')
+    await tick(30)
+    assert.equal(await page.evaluate(() => window.__game.scene.constructor.name), 'Title', name + ' BACK')
+  }
+  await page.evaluate(() => {
+    const { Run, scenes } = window.__gs
+    const run = new Run({ seed: 7 })
+    const fight = new scenes.Fight(run, run.choices()[0])
+    run.hp = run.lives = 0
+    window.show(new scenes.Continue(fight))
+    window.tick(40)
+  })
+  const on = () => page.evaluate(() => window.__game.scene.constructor.name)
+  await tapKey('back')
+  assert.equal(await on(), 'Continue', 'GIVE UP asks first')
+  await tapKey('back')
+  await tick(30)
+  assert.equal(await on(), 'GameOver')
+  await page.evaluate(() => {
+    const row = { score: 1234567, stage: 2, char: 'danbi', cc: false, gate: 0 }
+    window.show(new window.__gs.scenes.NameEntry(row))
+    window.tick(20)
+  })
+  const initials = () => page.evaluate(() => [window.__game.scene.pos, window.__game.scene.done])
+  for (const expected of [
+    [1, false],
+    [2, false],
+    [3, true],
+  ]) {
+    await tapKey('ok')
+    assert.deepEqual(await initials(), expected, 'NEXT, NEXT, END')
+  }
+  assert.deepEqual(errors, [])
+  console.log('PASS  Touch: BACK on six menu screens, GIVE UP asks twice, NEXT takes one initial at a time')
 
   await page.evaluate(() => {
     const { Run, scenes } = window.__gs

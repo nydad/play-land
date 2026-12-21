@@ -1,7 +1,8 @@
 // CONTINUE countdown, GAME OVER, hi-score initials and the dawn ending.
 import * as g from '../core/gfx.js'
 import { W, H, pad, commas, fmtTime } from '../core/util.js'
-import { panel, hints, btn, HI_TITLE, RANKS, C } from '../view/ui.js'
+import { panel, hints, HI_TITLE, RANKS, C } from '../view/ui.js'
+import { inside, letterTap } from '../core/taps.js'
 import { addHi, rankOf } from '../save.js'
 import { CHARACTERS, ROSTER } from '../data/characters.js'
 import { paletteOf, owned } from '../data/palettes.js'
@@ -40,7 +41,7 @@ export class Continue {
         if (tap.y >= 48 && tap.y < 163 && tap.x >= 16 && tap.x < 464) {
           next = Math.floor((tap.x - 16) / 112)
           clicked = next === this.i
-        } else if (tap.y >= 163 && tap.y < 216) clicked = true
+        } else clicked = inside(tap, START)
       }
       if (next !== this.i) {
         this.i = next
@@ -56,7 +57,14 @@ export class Continue {
       // Profile totals are banked once, alongside kills and homers, by flow.finalize.
       return flow.resume(game, this.fight)
     }
-    // GIVE UP is held, not tapped, so a stray Esc never ends the run; a key already down when the
+    // a tap has nothing to hold: the first one on GIVE UP asks, a second one ends the run
+    if (inp.tapped === 'back' && this.t > 0.5) {
+      if (this.sure > 0) return flow.gameOver(game, this.run)
+      this.sure = SURE
+      game.sfx('deny')
+    } else if (tap || inp.any) this.sure = 0
+    else this.sure = Math.max(0, (this.sure || 0) - 1 / 60)
+    // on keys GIVE UP is held, so a stray Esc never ends the run; a key already down when the
     // screen came up (X is jump) does not count until it is pressed again
     this.arm = inp.held.back && (this.arm || inp.pressed.back)
     this.give = this.arm ? (this.give || 0) + 1 / 60 : Math.max(0, (this.give || 0) - 2 / 60)
@@ -127,25 +135,23 @@ export class Continue {
       c: gate?.[1] || C.dim,
       align: 'center',
     })
-    const list = [
+    const quit = game.touchMode ? ['TAP AGAIN', 'GIVE UP'] : ['GIVE UP?', 'HOLD TO GIVE UP']
+    hints(game, [
       ['lr', 'SELECT'],
       ['ok', 'CONTINUE'],
-      ['back', 'HOLD TO GIVE UP'],
-    ]
-    hints(game, list)
+      this.sure > 0 ? ['back', quit[0], C.red] : ['back', quit[1]],
+    ])
     // the hold fills a red bar under its label
     if (this.give > 0) {
-      const lab = list.map(([b, l]) => btn(game, b) + ' ' + l)
-      const x0 =
-        Math.round(W / 2 - g.measure(lab.join('   '), 's') / 2) +
-        g.measure(lab.slice(0, -1).join('   ') + '   ', 's')
-      const bw = g.measure(lab.at(-1), 's')
+      const [x0, , bw] = game.taps.find((k) => k.b === 'back').box
       g.rect(x0, H - 3, bw, 2, '#3a1020')
       g.rect(x0, H - 3, Math.round(bw * Math.min(1, this.give / GIVE_UP)), 2, C.red)
     }
   }
 }
 const GIVE_UP = 0.6 // seconds the GIVE UP key is held on CONTINUE
+const SURE = 2.5 // seconds a tapped GIVE UP waits for the second tap
+const START = [130, 176, 220, 34] // PRESS START, as a tap
 
 // 'GATE 2  CONTINUE 1/2' while the next GATE can still open, 'GATE 2 CLOSES' on the coin that
 // shuts it, nothing once it is shut or already open
@@ -252,13 +258,12 @@ export class NameEntry {
     // half the keyboard is the pad (Z is NEXT, WASD the stick), so a typed name came out mangled.
     if (inp.typed.includes('Backspace')) this.pos = Math.max(0, this.pos - 1)
     if (inp.pointer) {
-      const p = inp.pointer
-      const i = Math.floor((p.x - (W / 2 - 45)) / 30)
-      if (i >= 0 && i < 3 && p.y > 100 && p.y < 160) {
-        this.pos = i
-        L[i] = (L[i] + (p.y < 130 ? 1 : -1) + ABC.length) % ABC.length
+      const hit = letterTap(inp.pointer, { x0: W / 2 - 47, pitch: 30, y: 104, h: 34, pos: this.pos })
+      if (hit) {
+        this.pos = hit.i
+        L[hit.i] = (L[hit.i] + hit.d + ABC.length) % ABC.length
         game.sfx('move')
-      } else if (p.y > 180) this.pos = 3
+      }
     }
     if (inp.pressed.ok || inp.pressed.a) {
       if (this.pos < 2) {
@@ -296,25 +301,20 @@ export class NameEntry {
       g.rect(x, 104, 26, 34, sel ? '#2a1c48' : C.panel)
       g.box(x, 104, 26, 34, sel ? C.gold : C.line)
       g.text(ABC[this.letters[i]], x + 13, 110, { f: 'xl', s: 1, c: sel ? C.gold : C.cream, align: 'center' })
-      if (sel) {
-        g.text('▲', x + 13, 94, { f: 's', c: C.dim, align: 'center' })
-        g.text('▼', x + 13, 142, { f: 's', c: C.dim, align: 'center' })
+      // a finger reaches every letter's arrows; the stick has one letter in hand
+      if (sel || (game.touchMode && !this.done)) {
+        g.text('▲', x + 13, 94, { f: 's', c: sel && game.touchMode ? C.gold : C.dim, align: 'center' })
+        g.text('▼', x + 13, 142, { f: 's', c: sel && game.touchMode ? C.gold : C.dim, align: 'center' })
       }
     }
     if (this.done) return g.text('SEE YOU TOMORROW NIGHT', W / 2, 180, { f: 'l', c: C.cyan, align: 'center' })
     g.text('ENTER YOUR INITIALS', W / 2, 164, { f: 'm', c: C.cream, align: 'center' })
-    // the cabinet's own hint line: the stick, then the button, and the button's name says when it
-    // ends (END on the third letter)
-    const line =
-      (game.touchMode ? 'TAP ▲▼ LETTER' : '▲▼ LETTER   ◀▶ MOVE') +
-      '   ' +
-      btn(game, 'ok') +
-      (this.pos < 2 ? ' NEXT' : ' END')
-    const lw = g.measure(line, 's')
-    g.alpha(0.7)
-    g.rect(Math.round(W / 2 - lw / 2) - 4, H - 13, lw + 8, 11, C.ink)
-    g.alpha(1)
-    g.text(line, W / 2, H - 11, { f: 's', c: C.dim, align: 'center' })
+    // the stick, then the button, and the button's name says when it ends (END on the third letter)
+    hints(game, [
+      ['ud', 'LETTER'],
+      ['lr', 'MOVE'],
+      ['ok', this.pos < 2 ? 'NEXT' : 'END'],
+    ])
   }
 }
 

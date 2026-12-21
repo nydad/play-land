@@ -82,8 +82,8 @@ test('the hidden ball gauge drops out of the readouts', () => {
 test("an enemy's wind-up takes the strip from the ball's call", () => {
   const { w } = street()
   w.phase = 'fight'
-  const line = stripLine(w, { danger: '반짝일 때 반격  Z', ball: '마름모 위에서  금빛에 Z' })
-  assert.deepEqual(line, { text: '반짝일 때 반격  Z', kind: 'danger' })
+  const line = stripLine(w, { danger: 'STAND STILL  ·  COUNTER ON ★  Z', ball: '마름모 위에서  금빛에 Z' })
+  assert.deepEqual(line, { text: 'STAND STILL  ·  COUNTER ON ★  Z', kind: 'danger' })
   assert.equal(stripLine(w, { ball: '마름모 위에서  금빛에 Z' }).kind, 'ball')
   // the boss WARNING outranks both
   w.belt.warning = 1
@@ -114,12 +114,12 @@ test('a wind-up is named until the batter has answered two of its kind in reach,
     return named
   }
   // hits taken never count: four wind-ups that land are all named
-  for (let n = 0; n < 4; n++) assert.match(windUp(true), /반격/, 'hurt ' + n)
+  for (let n = 0; n < 4; n++) assert.match(windUp(true), /COUNTER/, 'hurt ' + n)
   // a wind-up across the screen is no answer
-  for (let n = 0; n < 3; n++) assert.match(windUp(false, true), /반격/, 'far ' + n)
+  for (let n = 0; n < 3; n++) assert.match(windUp(false, true), /COUNTER/, 'far ' + n)
   // two clean ones in reach are named, then the tell speaks for itself
-  assert.match(windUp(false), /반격/)
-  assert.match(windUp(false), /반격/)
+  assert.match(windUp(false), /COUNTER/)
+  assert.match(windUp(false), /COUNTER/)
   assert.equal(windUp(false), undefined)
   e.st = 'tell'
   w.time += 1

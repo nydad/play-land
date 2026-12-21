@@ -23,12 +23,12 @@ import { batDevice } from './devices.js'
 import { startFall } from './knockdown.js'
 import { clamp, approach, bodyW, VW } from '../core/util.js'
 import { cutKite } from './daljip.js'
-import { spearTip, counterOpen } from './marks.js'
+import { spearTip, counterOpen, COUNTER_SET } from './marks.js'
 import { onBase, runningAttack, followThrough } from './hit-run.js'
 import { blankFrame } from '../core/input.js'
 import { CHARACTERS } from '../data/characters.js'
 import { STAGE_POWER } from '../data/enemies.js'
-import { GRAV } from './world.js'
+import { GRAV, DT } from './world.js'
 import * as procs from './procs.js'
 import { FUNGO, HEAVE, TOSS } from '../data/item-swings.js'
 import { tryItem, release, batItems, dropHeld } from './items.js'
@@ -284,6 +284,14 @@ export function counterFlash(w, e) {
   const p = w.player,
     a = (OPENING[p.sheet] ??= ownSwing(p, 'j1', STREET_MOVES.j1))
   return counterOpen(w, e, a, aimTarget(w, p, a, Math.sign(e.x - p.x) || p.dir))
+}
+// Whether that tap would come from a set stance: still for COUNTER_SET by the next frame, when the
+// tap is read (updatePlayer keeps stillSince the same way). The full star needs it, a hollow one
+// says she is moving.
+export function counterSet(w) {
+  const p = w.player
+  const still = (STANCE.has(p.st) && !(p.st === 'walk' && p.vx)) || p.parryBack
+  return still && p.stillSince != null && w.time + DT - p.stillSince >= COUNTER_SET
 }
 const SPEED = 92,
   SPEED_Y = 58,

@@ -32,7 +32,7 @@ const BREAKS = {
   dueok: [['FIREBALL', 'wood', 'crack']],
   chasa: [['FULL VOLLEY', 'paper', 'mooncrack']],
   wolha: [['PETAL STORM', 'petal', 'glass']],
-  bulgasari: [['SCRAP RAIN', 'iron', 'clang']],
+  bulgasari: [['SCRAP RAIN', 'iron', 'scraprage']],
   heukbeom: [
     ['TRIPLE CLAW', 'stone', 'rockfall'],
     ['TIGER FIRE', 'iron', 'thunder'],
@@ -461,7 +461,7 @@ const BOSSES = {
         if (m.step === 0) {
           if (once(m)) {
             puff(w, e.x, e.y, '#4fb4ff')
-            w.sfx('blink')
+            w.sfx('reaperblink')
           }
           e.hidden = true
           if (m.t > 0.35) {

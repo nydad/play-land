@@ -18,7 +18,7 @@ import { bossSprite, bossKeyline } from './bossbreak.js'
 import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
 import { playPose } from '../sim/showdowns.js'
-import { sweetAtRelease, counterFlash } from '../sim/player.js'
+import { sweetAtRelease, counterFlash, counterSet } from '../sim/player.js'
 import { BLAST, BLAST_FUSE } from '../sim/enemy.js'
 import { guardUp, markDepth, pillarLive, tracking, SHOT_DEPTH } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
@@ -1092,15 +1092,19 @@ function drawEnemy(w, e) {
             1.6
           )
       }
-      // the COUNTER flash: a set tap begun now counters this wind-up (sim/marks.js counterOpen)
+      // the COUNTER star: a set tap begun now counters this wind-up (sim/marks.js counterOpen). Full
+      // (★) once she has stood still long enough to throw it, hollow (☆) while she is moving
       const open = counterFlash(w, e)
       if (open) {
         const tx = tip?.x ?? x + e.dir * 20 * sc,
           ty = y - (tip?.z ?? e.def.h * sc * 0.62),
-          late = open <= COUNTER_LATE
-        g.star(tx, ty, 11, 3, 4, 0, INK)
-        g.star(tx, ty, late ? 10 : 7, 2, 4, 0, late ? '#fff9ec' : '#ffcd52')
-        g.ellipse(tx, ty, 2, 2, '#fffdee')
+          set = counterSet(w),
+          late = set && open <= COUNTER_LATE,
+          up = -Math.PI / 2
+        g.star(tx, ty, 12, 5, 5, up, INK)
+        g.star(tx, ty, late ? 10 : 9, 4, 5, up, late ? '#fff9ec' : '#ffcd52')
+        if (set) g.ellipse(tx, ty, 1.5, 1.5, '#fffdee')
+        else g.star(tx, ty, 5.5, 2.4, 5, up, INK)
       }
     }
   }
@@ -2346,15 +2350,16 @@ const scrY = (w, y) => Math.round((y - w.cam.y) * ZOOM)
 
 // ---------------- damage numbers ----------------
 // One running number per enemy (sim World.hit). In a crowd they pile up, so they get lanes too:
-// newest first (a crit first among numbers of the same age), an older one that would touch a
-// placed one steps a line up or down or is skipped, and only the three newest show, crits included.
+// damage taken first, then the crits (SWEET SPOT, JUST, COUNTER), then the newest; one that would
+// touch a placed one steps a line up or down or is skipped, and only three show, so a jab string
+// on DAMAGE NUMBERS ALL never pushes a crit off.
 const NUM_MAX = 3
+export const numFirst = (a, b) =>
+  (b.incoming ? 1 : 0) - (a.incoming ? 1 : 0) || (b.crit ? 1 : 0) - (a.crit ? 1 : 0) || a.t - b.t
 function drawNums(w, words, paused) {
   const blocked = [...noGo(w, paused), ...words]
   const list = w.fx.filter((f) => f.type === 'num' && f.t < f.life)
-  list.sort(
-    (a, b) => (b.incoming ? 1 : 0) - (a.incoming ? 1 : 0) || a.t - b.t || (b.crit ? 1 : 0) - (a.crit ? 1 : 0)
-  )
+  list.sort(numFirst)
   const placed = []
   for (const f of list) {
     if (placed.length >= NUM_MAX) break

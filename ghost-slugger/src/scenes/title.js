@@ -502,7 +502,7 @@ export class Title {
     let text
     const ball = this.demo.w.belt?.orb
     if (ball?.phase === 'back') text = '◆ 위에서 금빛에 ' + hit
-    else if (ball?.phase === 'gold') text = ball.bank ? 'JUST HIT  ·  WALL' : 'RETURN'
+    else if (ball?.phase === 'gold') text = ball.bank ? 'JUST HIT  ·  WALL BANK' : 'RETURN'
     else if (a?.weave) {
       const start = a.weave === 'hammer' ? '공중 추격' : hit
       const dir = a.weave === 'bank' ? '↑↓+' : a.weave === 'reentry' ? '뒤+' : ''

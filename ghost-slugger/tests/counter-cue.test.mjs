@@ -9,7 +9,7 @@ import { Run } from '../src/sim/run.js'
 import { World } from '../src/sim/world.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { blankFrame } from '../src/core/input.js'
-import { counterFlash } from '../src/sim/player.js'
+import { counterFlash, counterSet } from '../src/sim/player.js'
 import { COUNTER_TELL, COUNTER_LATE, FLASH_TIME } from '../src/sim/marks.js'
 
 const tap = { ...blankFrame(), a: true, pa: true }
@@ -91,6 +91,35 @@ test('a faster bat keeps the flash on longer; the white star is the last of it',
     assert.ok(last > 0 && last <= COUNTER_LATE, 'the flash ends white, x' + as)
   }
   assert.ok(frames[1.35] > frames[1], JSON.stringify(frames))
+})
+
+// The star is full only when she is set for it: a batter walking in, or stopped for less than
+// COUNTER_SET, sees it hollow, and her tap does not counter.
+test('the full star needs her standing still; moving, it is hollow and a tap does not counter', () => {
+  const w0 = windUp('talgwi')
+  const seen = { full: 0, hollow: 0 }
+  for (const still of [0, 0.1, 0.2, 0.25, 0.27, 0.28, 0.29, 0.3, 0.35, 1, 'walk', 'lane'])
+    for (const left of [0.17, 0.14, 0.12, 0.1]) {
+      const w = clone(w0)
+      const e = w.enemies.find((o) => o.st === 'tell')
+      const p = w.player
+      Object.assign(p, { x: e.x + e.dir * 40, y: e.y, dir: -e.dir })
+      while (e.st === 'tell' && e.tell - e.t > left + 1e-6) {
+        w.step(blankFrame())
+        p.stillSince = p.calmSince = w.time - 1
+      }
+      // walking along the street (a step this frame), or stepping up or down the lanes (still)
+      if (still === 'walk') Object.assign(p, { st: 'walk', vx: -e.dir * 92, vy: 0 })
+      else if (still === 'lane') Object.assign(p, { st: 'walk', vx: 0, vy: 58 })
+      else p.stillSince = p.calmSince = w.time - still
+      if (!(flash(w, e) > 0)) continue
+      const set = counterSet(w)
+      w.step(tap)
+      for (let j = 0; j < 40 && e.st === 'tell'; j++) w.step(blankFrame())
+      assert.equal(set, !!w.run.tally.counters, `still ${still}, ${left} s left`)
+      seen[set ? 'full' : 'hollow']++
+    }
+  assert.ok(seen.full >= 12 && seen.hollow >= 15, JSON.stringify(seen))
 })
 
 test('a boss wind-up in reach flashes and counters', () => {

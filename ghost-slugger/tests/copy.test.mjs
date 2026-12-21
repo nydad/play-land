@@ -43,8 +43,23 @@ async function view(entry) {
 test('no screen says an old name for a timed press, a return, the fork or SP', () => {
   // 정타 was JUST HIT on one screen and SWEET SPOT on another; 되치기 is RETURN; 기력 is SP;
   // 금관, 윗길, 쉼터 and 야광귀 are CROWN, CROWN, REST and THIEF on the signs; '정확히 피하' and
-  // JUST RETURN were a JUST DODGE and a JUST HIT
-  const OLD = ['정타', '되치기', '기력', '금관', '윗길', '쉼터', '야광귀', '정확히 피하', 'JUST RETURN']
+  // JUST RETURN were a JUST DODGE and a JUST HIT; 모아치기 is CHARGE, 벽 반사 the WALL BANK, and
+  // an SP stock is SP +1 or SP -1 (a part of one is SP +0.5), never 칸
+  const OLD = [
+    '정타',
+    '되치기',
+    '기력',
+    '금관',
+    '윗길',
+    '쉼터',
+    '야광귀',
+    '정확히 피하',
+    'JUST RETURN',
+    '모아치기',
+    '벽 반사',
+    'SP 1칸',
+    'SP +1칸',
+  ]
   for (const f of files())
     for (const word of OLD) assert.ok(!code(f).includes(word), path.relative(SRC, f) + ' says ' + word)
 })
@@ -85,11 +100,14 @@ test('the strip names the fork, the thief and the crown in the words of the sign
 
 test('the charm pick screen says a regular takes less than the card prints', async () => {
   // the card's number is a boss's; the line under the row is read from sim/procs.js
-  const { STREET_CUT } = await view('scenes/reward.js')
+  // a SPECIAL-slot charm always fires from the SPECIAL, so it lands at STREET; the rest at PLAIN
+  const { streetCut } = await view('scenes/reward.js')
   const { PLAIN, STREET } = await import('../src/sim/procs.js')
   assert.equal(PLAIN, 0.35)
   assert.equal(STREET, 0.8)
-  assert.equal(STREET_CUT, 'BOSS ×1  ·  STREET ×.35  ·  TIMING/THROW/SPECIAL ×.8')
+  assert.equal(streetCut({ type: 'charm', id: 'fire_swing' }), 'BOSS ×1  ·  STREET ×.35')
+  assert.equal(streetCut({ type: 'up', id: 'thunder_special' }), 'BOSS ×1  ·  STREET ×.8')
+  assert.equal(streetCut({ type: 'duo', id: 'x' }), 'BOSS ×1  ·  STREET ×.35')
 })
 
 test('every timing success pops in one gold', () => {
@@ -165,6 +183,19 @@ test('DAMAGE NUMBERS: OFF, BIG HITS, ALL; a save with true or false keeps its me
     assert.equal(item.value(), label, String(saved) + ' then back')
     assert.ok([true, false, 'all'].includes(settings.numbers))
   }
+})
+
+test('DAMAGE NUMBERS ALL: a jab string never pushes a crit digit off the three shown', async () => {
+  const { numFirst } = await view('view/world.js')
+  const jab = (t) => ({ t, text: '3' })
+  const crit = { t: 0.4, crit: true, text: 'JUST' }
+  const hurt = { t: 0.5, incoming: true, text: '-8' }
+  const shown = [jab(0.05), jab(0.1), crit, jab(0.15), hurt, jab(0.2)].sort(numFirst).slice(0, 3)
+  assert.deepEqual(
+    shown.map((f) => f.text),
+    ['-8', 'JUST', '3']
+  )
+  assert.equal(shown[2].t, 0.05, 'then the newest')
 })
 
 test('DAMAGE NUMBERS never changes the run: one set of inputs, three settings, one game', () => {

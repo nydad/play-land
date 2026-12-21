@@ -372,7 +372,7 @@ const OWN = new Set(
 )
 // the enemies' wind-ups and moves (the cue bus), and the knocks they make room for
 const CUE = new Set(
-  'windup brassTell kkwaeng rollpot slam clank shove whirl chainhit cut smoke blink foxcut howl haste'.split(
+  'windup brassTell kkwaeng rollpot slam clank shove whirl chainhit cut smoke blink reaperblink foxcut howl haste'.split(
     ' '
   )
 )
@@ -813,6 +813,19 @@ Object.assign(SFX, {
     c.noise(d, t, 0.3, 0.45, { metal: 1, filter: 'bandpass', f: 900, q: 2, rate: 0.7 })
     c.tone(d, t, 330, 0.25, 0.2, { duty: 0.125, slide: 300 })
   },
+  scraprage(c, t, o, d) {
+    // BULGASARI's plates tearing off at RAGE: a low iron groan, then scrap rattling down
+    c.tone(d, t, 104, 0.5, 0.3, { duty: 0.25, slide: 52, vib: 9 })
+    c.noise(d, t, 0.16, 0.42, { metal: 1, filter: 'bandpass', f: 620, q: 1.5, rate: 0.6 })
+    for (const [i, f] of [760, 540, 900, 620, 480].entries())
+      c.noise(d, t + 0.14 + i * 0.07, 0.05, 0.24 - i * 0.03, {
+        metal: 1,
+        filter: 'bandpass',
+        f,
+        q: 3,
+        rate: 0.9,
+      })
+  },
   horn(c, t, o, d) {
     // two-tone train horn, a little out of tune
     c.tone(d, t, 311, 0.75, 0.16, { type: 'saw', vib: 5 })
@@ -1026,6 +1039,13 @@ Object.assign(SFX, {
     c.noise(d, t, L, 0.42, { filter: 'bandpass', f: 3200, fTo: 520, q: 1.6, swell: 0.8 })
     c.tone(d, t, 1320, L, 0.1, { type: 'tri', slide: 440, vib: 11, attack: L * 0.3 })
     c.tone(d, t, 990, L, 0.07, { type: 'sine', slide: 330, attack: L * 0.3 })
+  },
+  reaperblink(c, t, o, d) {
+    // CHASA steps through: a talisman snapped shut, and a low bell where he lands
+    c.noise(d, t, 0.05, 0.4, { filter: 'highpass', f: 2600, rate: 1.4 })
+    c.noise(d, t + 0.05, 0.04, 0.3, { filter: 'highpass', f: 3400, rate: 1.6 })
+    c.tone(d, t + 0.07, 196, 0.36, 0.17, { type: 'tri', slide: 186, decay: 0.12, sustain: 0.4 })
+    c.tone(d, t + 0.07, 523, 0.24, 0.06, { type: 'sine', slide: 494 })
   },
   blink(c, t, o, d) {
     // gone, and there: air pulled out, a hollow pop in behind you

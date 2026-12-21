@@ -132,7 +132,7 @@ function details(run) {
       return {
         thread: id,
         label: d.name + '  ' + (lv === 3 ? '각성' : 'LV' + lv),
-        kr: (id === run.stitches.first ? d.move + ' +3' : d.tag) + (match ? '  ★ 벽 반사' : ''),
+        kr: (id === run.stitches.first ? d.move + ' +3' : d.tag) + (match ? '  ★ WALL BANK' : ''),
         desc: d.play + '  ' + (lv === 3 ? '' : '★ ') + d.master,
         color: d.color,
       }

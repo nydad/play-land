@@ -102,6 +102,8 @@ test('a boss K.O. is held, falls in slow motion, blows apart, and still reaches 
     assert.ok(e.dead)
     const id = 'stage ' + (stage + 1)
     assert.ok(names(w).includes('bossdown') && !names(w).includes('burst'), id)
+    // (it was on its feet and guarding: the last blow does not say so)
+    assert.ok(!names(w).includes('clank') && !w.fx.some((f) => f.text === 'GUARD' && f.t < f.life), id)
     assert.ok(w.hitstop >= 20, id + ' holds the blow')
     assert.equal(w.banner, null, 'the blow is seen before the word')
     const flash = w.flash

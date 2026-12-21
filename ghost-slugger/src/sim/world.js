@@ -1172,6 +1172,10 @@ export class World {
     this.flash = 1
     this.flashColor = '#ffffff'
     this.shake = 14
+    // the blow that ends it got through: no GUARD over a falling boss (sim/duel.js says it first)
+    for (const f of this.fx) if (f.text === 'GUARD') f.t = f.life
+    const clank = this.sounds.findIndex(([n]) => n === 'clank')
+    if (clank >= 0) this.sounds.splice(clank, 1)
     this.sfx('bossdown')
     for (const o of this.enemies) if (o !== e && !o.dead) this.kill(o, { dir: Math.sign(o.x - e.x) || 1 })
     clearShots(this)

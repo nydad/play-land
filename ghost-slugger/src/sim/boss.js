@@ -43,6 +43,8 @@ const rule = (e, id) => e.rule === id
 export const READ_HOLD = 2.2
 
 export function bossInit(w, e) {
+  // the street fight has its own, longer bar (data/enemies.js streetHp)
+  if (w.belt && e.def.streetHp) e.hp = e.max = Math.round((e.max * e.def.streetHp) / e.def.hp)
   e.phase = 1
   e.moveCd = w.belt ? 0.65 : 1.0
   e.poise = 0
@@ -115,6 +117,7 @@ function melee(w, e, range, depth, d, o = {}) {
 // cue: the sound that marks this boss's most dangerous move, apart from the shared tell
 const CLUB = {
   cue: 'heft',
+  stop: true,
   tells: [0.55, 0.36, 0.44],
   reach: 62,
   depth: 15,
@@ -133,7 +136,7 @@ const SWIPE = {
   dmg: [11, 11],
   kb: [120, 120],
 }
-// stop: a rake that lands ends the chain (the tiger lets go and circles)
+// stop: a swing that lands ends the chain; it lets you get up
 const CLAW = {
   stop: true,
   tells: [0.42, 0.24, 0.3],

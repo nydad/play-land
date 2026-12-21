@@ -569,7 +569,7 @@ function magnet(w, e, p, m, dt) {
 }
 
 // base damage of one shadow and of the landing, before the boss's own multiplier
-const HUNT = { shade: 7.5, slam: 13 }
+const HUNT = { shade: 10, slam: 17 }
 // 6. The shadows run from opposite sides. The king himself leaps last,
 // committing to the ring at take-off. A last-beat dodge topples him.
 function hunt(w, e, p, m, dt) {

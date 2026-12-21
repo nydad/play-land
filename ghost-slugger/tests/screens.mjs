@@ -322,9 +322,18 @@ await shot(
 await shot(
   page,
   '27-gameover',
-  () => window.__game.swap(new window.__gs.scenes.GameOver(window.__mkRun(4))),
+  () => {
+    // over the street the run ended on
+    const { Run, scenes } = window.__gs
+    const run = new Run({ arcade: true, char: 'danbi', seed: 5, settings: window.__game.settings })
+    run.score = 41044
+    run.gotFeats = ['bigfly']
+    const f = new scenes.Fight(run, run.map.nodes[0], { ready: false })
+    for (let i = 0; i < 300; i++) f.w.step({})
+    window.__game.swap(new scenes.GameOver(run, f.w))
+  },
   null,
-  1500
+  2600
 )
 await shot(page, '28-name', () => window.__game.swap(new window.__gs.scenes.NameEntry(window.__mkRun(4))))
 await shot(

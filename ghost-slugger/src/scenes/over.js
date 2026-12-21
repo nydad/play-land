@@ -191,7 +191,7 @@ export class GameOver {
     let { x, y } = cam
     if (w.belt) {
       x = p.x - clamp((p.x - x) * ZOOM, 118, W - 118) / ZOOM
-      x = clamp(x, 0, w.arena ? cam.x + 37 : Infinity)
+      x = clamp(x, 0, w.arena ? cam.x + 17 : Infinity)
       y = p.y - FLOOR / ZOOM
     }
     w.cam = { ...cam, x, y }

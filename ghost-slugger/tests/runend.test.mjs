@@ -10,6 +10,7 @@ import path from 'node:path'
 import * as esbuild from 'esbuild'
 import { UPGRADES, nextPrice, canBuy } from '../src/data/upgrades.js'
 import { FEATS, featPrize } from '../src/data/feats.js'
+import { PALETTES } from '../src/data/palettes.js'
 import { stageClearTally } from '../src/sim/arcade.js'
 import { Run } from '../src/sim/run.js'
 import { daySeed, dayDate } from '../src/core/util.js'
@@ -320,8 +321,13 @@ test('GAME OVER names the cheapest thing DOJO has on open sale', () => {
   assert.deepEqual(nextPrice(save), { en: 'VITALITY', cost: 60 })
   save.dojo.vit = 1
   assert.deepEqual(nextPrice(save), { en: 'SPIRIT', cost: 60 })
-  // every row bought or behind a GATE: nothing to name
+  // every row bought or behind a GATE: a 2P colour, at the price of the next one
   for (const u of UPGRADES) while (canBuy(save, u) === true) save.dojo[u.id] = (save.dojo[u.id] || 0) + 1
+  assert.deepEqual(nextPrice(save), { en: 'COLOR', cost: 500 })
+  save.colors = { 'danbi.blue': 1 }
+  assert.equal(nextPrice(save).cost, 800)
+  // and nothing at all once every colour is bought too
+  for (const [id, P] of Object.entries(PALETTES)) for (const sw of P.swaps) save.colors[id + '.' + sw.id] = 1
   assert.equal(nextPrice(save), null)
   // SCOUT has nothing to sell once the feats hold nothing back
   save.dojo.scout = 0

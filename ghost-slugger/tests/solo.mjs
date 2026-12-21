@@ -6,6 +6,7 @@ import { makeStreet } from '../src/sim/street.js'
 import { playCounterDrill } from './lib/counter-browser.mjs'
 import { playPad } from './lib/pad-browser.mjs'
 import { playRelay } from './lib/relay.mjs'
+import { playRunEnd } from './lib/runend.mjs'
 import { playBatControls, playReturnDrill } from './lib/bat-controls.mjs'
 import { launchBrowser } from './browser.mjs'
 import { fileURLToPath } from 'node:url'
@@ -741,6 +742,11 @@ try {
   assert.deepEqual(errors, [])
   console.log(
     'PASS  Change to Sori at a boss, reload, tag in Gangsoe by touch, then let the next coin expire'
+  )
+  await playRunEnd(page, { tick, press, start })
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS  A run and a DAILY RUN are kept side by side, CONTINUE survives a reload, GAME OVER leads to SELECT'
   )
   // The relay left a pending initials entry. Start the pad path at an empty cabinet.
   await page.evaluate(() => localStorage.clear())

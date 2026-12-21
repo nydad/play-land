@@ -191,7 +191,7 @@ export class Title {
     const day = daily && dayOf(daily.run),
       stale = !!daily && day !== daySeed()
     const best = s.daily[daySeed()]
-    const at = ({ run: r, at }) =>
+    const where = ({ run: r, at }) =>
       r.arcade
         ? `STAGE ${r.stage + 1} · ${CHARACTERS[r.char]?.en || ''} · ` +
           (at.s === 'continue' ? 'CONTINUE?' : 'SCORE ' + pad(r.score, 8))
@@ -201,13 +201,13 @@ export class Title {
         {
           label: 'RESUME RUN',
           hidden: !saved,
-          sub: saved ? at(saved) : '',
+          sub: saved ? where(saved) : '',
           action: () => flow.resumeRun(game),
         },
         {
           label: 'RESUME DAILY',
           hidden: !daily,
-          sub: daily ? dayDate(day, false) + ' · ' + at(daily) : '',
+          sub: daily ? dayDate(day, false) + ' · ' + where(daily) : '',
           action: () => flow.resumeRun(game, true),
         },
         {

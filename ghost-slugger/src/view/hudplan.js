@@ -71,7 +71,7 @@ export const isDuel = (w, sl = slotOf(w)) => !!(w.belt && sl?.big)
 // call, a footwork hint, then the landing's objective or a hint the street put up. Loot, coins
 // and the like never take it: they pop in the kit slot instead.
 const DANGER = {
-  parry: (hit) => 'STAND STILL  ·  COUNTER ON ★  ' + hit,
+  parry: (hit) => 'COUNTER  ·  STAND STILL, ' + hit + ' ON ★',
   pike: (hit, w) => (w.run.tally.spearReturns ? null : '창끝이 빛날 때  ' + hit),
   kite: (hit) => '옆줄 얼레 치기  ' + hit,
   cleave: () => '칼질 유도  ·  옆줄로',

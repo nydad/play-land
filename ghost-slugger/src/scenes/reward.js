@@ -22,7 +22,7 @@ const procCard = (run, c) =>
 // The card prints a boss's number. A street regular takes PLAIN of a proc set off by a plain
 // swing and STREET of one set off on time, by a throw or by the SPECIAL (sim/procs.js dmgMul), so
 // a SPECIAL-slot charm always lands at STREET; the rest are shown at their plain floor.
-const k = (n) => '×' + String(n).replace(/^0/, '')
+const k = (n) => '×' + n
 const fromSpecial = (c) =>
   (c?.type === 'charm' || c?.type === 'up') && PROC_DMG.has(c.id) && c.id.endsWith('_special')
 export const streetCut = (c) => 'BOSS ×1  ·  STREET ' + k(fromSpecial(c) ? STREET : PLAIN)

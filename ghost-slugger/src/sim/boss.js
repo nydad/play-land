@@ -129,7 +129,7 @@ const CLUB = {
   kb: [90, 180],
 }
 const SWIPE = {
-  cue: 'clang',
+  cue: 'ironclaw',
   tells: [0.5, 0.3],
   reach: 58,
   depth: 15,

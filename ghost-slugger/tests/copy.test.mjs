@@ -105,9 +105,25 @@ test('the charm pick screen says a regular takes less than the card prints', asy
   const { PLAIN, STREET } = await import('../src/sim/procs.js')
   assert.equal(PLAIN, 0.35)
   assert.equal(STREET, 0.8)
-  assert.equal(streetCut({ type: 'charm', id: 'fire_swing' }), 'BOSS ×1  ·  STREET ×.35')
-  assert.equal(streetCut({ type: 'up', id: 'thunder_special' }), 'BOSS ×1  ·  STREET ×.8')
-  assert.equal(streetCut({ type: 'duo', id: 'x' }), 'BOSS ×1  ·  STREET ×.35')
+  assert.equal(streetCut({ type: 'charm', id: 'fire_swing' }), 'BOSS ×1  ·  STREET ×0.35')
+  assert.equal(streetCut({ type: 'up', id: 'thunder_special' }), 'BOSS ×1  ·  STREET ×0.8')
+  assert.equal(streetCut({ type: 'duo', id: 'x' }), 'BOSS ×1  ·  STREET ×0.35')
+})
+
+test('a part of one is written with its zero: ×0.35 and SP +0.5, never ×.35', () => {
+  const bare = /['`][^'`\n]*[×+-]\.\d/
+  for (const f of files()) assert.ok(!bare.test(code(f)), path.relative(SRC, f) + ' writes a bare decimal')
+})
+
+test('the strip and HOW TO say the COUNTER in the same words: stand still, the button on the star', async () => {
+  const { dangerCue } = await view('view/hudplan.js')
+  const w = new StreetWorld(new Run({ seed: 3, char: 'danbi', arcade: true, stage: 1 }))
+  w.phase = 'fight'
+  const p = w.player
+  w.enemies = [{ kind: 'parry', st: 'tell', dead: false, x: p.x + 60, y: p.y, hp: 50 }]
+  w.onScreen = () => true
+  assert.equal(dangerCue(w, 'Z'), 'COUNTER  ·  STAND STILL, Z ON ★')
+  assert.ok(code(path.join(SRC, 'scenes/meta.js')).includes("['STAND STILL, ' + hit + ' ON ★', 'COUNTER',"))
 })
 
 test('every timing success pops in one gold', () => {

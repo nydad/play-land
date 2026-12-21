@@ -9,7 +9,7 @@ import { Run } from '../src/sim/run.js'
 import { World } from '../src/sim/world.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { blankFrame } from '../src/core/input.js'
-import { counterFlash, counterSet } from '../src/sim/player.js'
+import { counterFlash, counterSet, counterStar } from '../src/sim/player.js'
 import { COUNTER_TELL, COUNTER_LATE, FLASH_TIME } from '../src/sim/marks.js'
 
 const tap = { ...blankFrame(), a: true, pa: true }
@@ -120,6 +120,60 @@ test('the full star needs her standing still; moving, it is hollow and a tap doe
       seen[set ? 'full' : 'hollow']++
     }
   assert.ok(seen.full >= 12 && seen.hollow >= 15, JSON.stringify(seen))
+})
+
+// What world.js draws (counterStar): a tap on the full star keeps it full (or white) on every frame
+// until the bat lands, never the hollow one that says she moved; a swing thrown where no star was
+// never lights one; and in the air there is none, since a tap there is an air swing.
+test('a COUNTER on its way keeps the full star; a whiff never lights one; none in the air', () => {
+  const seen = { held: 0, whiff: 0, air: 0 }
+  for (const char of ['danbi', 'gangsoe'])
+    for (const type of ['talgwi', 'geomgwi', 'chang'])
+      for (const dx of [30, 50, 110])
+        for (const left of [0.2, 0.14, 0.09]) {
+          const w = clone(windUp(type, char))
+          const e = w.enemies.find((o) => o.st === 'tell')
+          const p = w.player
+          Object.assign(p, { x: e.x + e.dir * dx, y: e.y, dir: -e.dir })
+          while (e.st === 'tell' && e.tell - e.t > left + 1e-6) {
+            w.step(blankFrame())
+            p.stillSince = p.calmSince = w.time - 1
+          }
+          const lit = counterStar(w, e)
+          w.step(tap)
+          const shown = []
+          for (let j = 0; j < 40 && e.st === 'tell' && !w.run.tally.counters; j++) {
+            shown.push(counterStar(w, e))
+            w.step(blankFrame())
+          }
+          const id = `${char} ${type} ${dx} px, ${left} s left: ${lit} then ${shown}`
+          if (lit === 'full' || lit === 'late') {
+            assert.ok(w.run.tally.counters, id)
+            assert.ok(
+              shown.every((s) => s === 'full' || s === 'late'),
+              id
+            )
+            seen.held++
+          } else if (!lit) {
+            assert.ok(!w.run.tally.counters && shown.every((s) => !s), id)
+            seen.whiff++
+          }
+        }
+  // a jump: her stance still counts as set, but the star goes out while she is off the floor
+  const w = clone(windUp('talgwi'))
+  const e = w.enemies.find((o) => o.st === 'tell')
+  const p = w.player
+  Object.assign(p, { x: e.x + e.dir * 40, y: e.y, dir: -e.dir })
+  p.stillSince = p.calmSince = w.time - 1
+  w.step({ ...blankFrame(), b: true, pb: true })
+  for (let j = 0; j < 30 && e.st === 'tell'; j++) {
+    if (p.z > 0) {
+      assert.equal(counterStar(w, e), null, 'in the air at ' + j)
+      seen.air++
+    }
+    w.step(blankFrame())
+  }
+  assert.ok(seen.held >= 15 && seen.whiff >= 10 && seen.air >= 5, JSON.stringify(seen))
 })
 
 test('a boss wind-up in reach flashes and counters', () => {

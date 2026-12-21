@@ -372,7 +372,7 @@ const OWN = new Set(
 )
 // the enemies' wind-ups and moves (the cue bus), and the knocks they make room for
 const CUE = new Set(
-  'windup brassTell kkwaeng rollpot slam clank shove whirl chainhit cut smoke blink reaperblink foxcut howl haste'.split(
+  'windup brassTell kkwaeng rollpot slam clank shove whirl chainhit cut smoke blink reaperblink foxcut howl haste ironclaw'.split(
     ' '
   )
 )
@@ -825,6 +825,20 @@ Object.assign(SFX, {
         q: 3,
         rate: 0.9,
       })
+  },
+  ironclaw(c, t, o, d) {
+    // BULGASARI drawing its iron claw back: the plates groan, then the claw scrapes round
+    const L = Math.min(o.dur || 0.4, 0.5)
+    c.tone(d, t, 98, L, 0.22, { duty: 0.25, slide: 140, vib: 9, attack: L * 0.4, release: 0.03 })
+    c.noise(d, t + L * 0.45, L * 0.55, 0.3, {
+      metal: 1,
+      filter: 'bandpass',
+      f: 700,
+      fTo: 1700,
+      q: 2.5,
+      rate: 0.8,
+      swell: 0.8,
+    })
   },
   horn(c, t, o, d) {
     // two-tone train horn, a little out of tune

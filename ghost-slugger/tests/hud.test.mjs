@@ -82,8 +82,8 @@ test('the hidden ball gauge drops out of the readouts', () => {
 test("an enemy's wind-up takes the strip from the ball's call", () => {
   const { w } = street()
   w.phase = 'fight'
-  const line = stripLine(w, { danger: 'STAND STILL  ·  COUNTER ON ★  Z', ball: '마름모 위에서  금빛에 Z' })
-  assert.deepEqual(line, { text: 'STAND STILL  ·  COUNTER ON ★  Z', kind: 'danger' })
+  const line = stripLine(w, { danger: 'COUNTER  ·  Z ON FLASH', ball: '마름모 위에서  금빛에 Z' })
+  assert.deepEqual(line, { text: 'COUNTER  ·  Z ON FLASH', kind: 'danger' })
   assert.equal(stripLine(w, { ball: '마름모 위에서  금빛에 Z' }).kind, 'ball')
   // the boss WARNING outranks both
   w.belt.warning = 1

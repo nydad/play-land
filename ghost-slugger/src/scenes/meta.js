@@ -676,7 +676,7 @@ export class HowTo {
         ['→ →', 'RUN', '달리며 ' + hit],
         [b('b'), 'JUMP', '공중에서 ' + hit],
         [b('c'), 'DODGE', '맞기 직전이 JUST'],
-        [b('d'), 'SPECIAL', 'SP -1'],
+        [b('d'), 'SPECIAL', 'SP -1  ·  SP 3부터 -2'],
         ['→ INTO FOE', 'GRAB', hit + ' · 방향+' + hit],
         [hit + ' ON ITEM', 'PICK UP', '적이 멀 때'],
         ['↑↓ + ' + hit, 'THROW', '든 물건'],
@@ -714,7 +714,7 @@ export class HowTo {
       40,
       24
     )
-    g.text('보스별 반격을 직접 연습한다.', W / 2, 186, { f: 'm', c: C.dim, align: 'center' })
+    g.text('보스 기술을 직접 연습한다.', W / 2, 186, { f: 'm', c: C.dim, align: 'center' })
     const boss = ENEMIES[STAGES[this.rival].boss]
     counterList({ face: boss.face, name: boss.name, index: this.rival }, b, touch)
   }
@@ -763,7 +763,7 @@ export class HowTo {
       g.text(ch.role, 58, y + 26, { f: 's', c: C.cream })
       g.text(signature, 112, y + 8, { f: 'm', c: C.cream })
       g.text(sp + '  ' + ch.spellName, 112, y + 27, { f: 's', c: C.cyan })
-      g.text('SP×2  ' + ch.greatName, 230, y + 27, { f: 's', c: C.gold })
+      g.text('SP -2  ' + ch.greatName, 230, y + 27, { f: 's', c: C.gold })
     })
   }
 }

@@ -272,5 +272,5 @@ export function counterList(boss, btn, touch) {
   g.text(boss.name, 155, 225, { f: 'm', c: C.cream })
   g.rect(328, 208, 101, 36, '#49331e')
   g.box(328, 208, 101, 36, C.gold)
-  g.text((touch ? '' : btn('d') + '  ') + '반격 연습', 378, 219, { f: 'm', c: C.gold, align: 'center' })
+  g.text((touch ? '' : btn('d') + '  ') + 'PRACTICE', 378, 219, { f: 'm', c: C.gold, align: 'center' })
 }

@@ -9,7 +9,7 @@ import { fault, silkRing } from './troupe.js'
 import { SPELL_GOLD } from '../data/spirit.js'
 import { thread, drawBrass, drawGuardian, drawPot, jewel } from './folk.js'
 import { crossed } from '../sim/weave.js'
-import { COUNTER_TIME, COUNTER_LATE, spearTip } from '../sim/marks.js'
+import { COUNTER_TIME, spearTip } from '../sim/marks.js'
 import { onBase } from '../sim/hit-run.js'
 import { onBeat } from '../sim/rally.js'
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
@@ -18,7 +18,7 @@ import { bossSprite, bossKeyline } from './bossbreak.js'
 import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
 import { playPose } from '../sim/showdowns.js'
-import { sweetAtRelease, counterFlash, counterSet } from '../sim/player.js'
+import { sweetAtRelease, counterStar } from '../sim/player.js'
 import { BLAST, BLAST_FUSE } from '../sim/enemy.js'
 import { guardUp, markDepth, pillarLive, tracking, SHOT_DEPTH } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
@@ -1093,13 +1093,14 @@ function drawEnemy(w, e) {
           )
       }
       // the COUNTER star: a set tap begun now counters this wind-up (sim/marks.js counterOpen). Full
-      // (★) once she has stood still long enough to throw it, hollow (☆) while she is moving
-      const open = counterFlash(w, e)
-      if (open) {
+      // (★) once she has stood still long enough to throw it, and on until a COUNTER she swung
+      // lands; hollow (☆) while she is moving (sim/player.js counterStar)
+      const star = counterStar(w, e)
+      if (star) {
         const tx = tip?.x ?? x + e.dir * 20 * sc,
           ty = y - (tip?.z ?? e.def.h * sc * 0.62),
-          set = counterSet(w),
-          late = set && open <= COUNTER_LATE,
+          set = star !== 'hollow',
+          late = star === 'late',
           up = -Math.PI / 2
         g.star(tx, ty, 12, 5, 5, up, INK)
         g.star(tx, ty, late ? 10 : 9, 4, 5, up, late ? '#fff9ec' : '#ffcd52')

@@ -28,7 +28,7 @@ function chaseBrain(w, e, dt, seek) {
   const p = w.player,
     own = HER_RUN * w.b.speed,
     gap = e.x - p.x,
-    way = ahead(w)
+    way = w.room.rest ? ahead(w) : { x: 1, y: 0 }
   const c = (e.chase ??= { breath: CHASE.breath, coin: 0.5, bolt: 0, limp: 0, gifts: 0, t: 0 })
   c.t += dt
   if (c.gifts !== (e.gifts || 0)) {
@@ -37,7 +37,8 @@ function chaseBrain(w, e, dt, seek) {
   }
   c.limp = Math.max(0, c.limp - dt)
   c.bolt = Math.max(0, c.bolt - dt)
-  const leaving = !way.y && w.room.end - w.cam.x < CHASE.exit
+  // off for good once the street runs out, and never part of the crowd's fight
+  const leaving = (c.off ||= !w.room.rest || (!way.y && w.room.end - w.cam.x < CHASE.exit))
   // run past, it turns tail
   const lost = !way.y && gap < -16 && !c.limp
   if ((leaving && e.x > w.right - 12) || (!way.y && e.x < w.left + 6)) {
@@ -46,7 +47,7 @@ function chaseBrain(w, e, dt, seek) {
     return
   }
   let v = CHASE.run
-  if (lost) v = -0.7
+  if (lost && !leaving) v = -0.7
   else if (leaving) v = 1.8
   else if (c.limp > 0) v = CHASE.limp
   else {
@@ -80,7 +81,7 @@ function chaseBrain(w, e, dt, seek) {
   if (lost || leaving || c.bolt > 0) e.frame = e.def.sprite[3]
   else if (c.limp > 0) e.frame = e.def.sprite[2]
   c.coin -= dt
-  if (c.coin > 0 || lost || !w.onScreen(e.x, 8)) return
+  if (c.coin > 0 || lost || !w.room.rest || !w.onScreen(e.x, 8)) return
   c.coin = CHASE.coin
   w.drop(e.x - 10, e.y, 'coins')
   Object.assign(w.pickups.at(-1), { value: CHASE.worth, vx: 0 })

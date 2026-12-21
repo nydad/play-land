@@ -308,7 +308,14 @@ export function makeStreet(run, flat = false, winding = !flat, edition = 7) {
 
 // Between the last squad and the crowd at the door: nobody to fight, only the coin runner to
 // chase. The street says so once it is there to be seen.
-function callPurse(w) {
+function stepPurse(w) {
+  // knocked down and run past, it is left on the street, not towed along by the edge of the view
+  for (const e of w.enemies)
+    if (e.chase && !e.dead && !e.gone && e.st !== 'grabbed' && e.x < w.left) {
+      e.gone = true
+      w.addFx({ type: 'puff', x: e.x, y: e.y, z: 25, life: 0.3, color: '#ffe14d' })
+    }
+  if (w.belt.purse) return
   if (!w.enemies.some((e) => e.type === 'goldbag' && e.st === 'move' && w.onScreen(e.x, -8))) return
   w.belt.purse = true
   setPieceLine(w, 'courier', { text: '외눈깨비를 쫓아라', color: '#ffcf3f', t: w.time })
@@ -582,7 +589,7 @@ export class StreetWorld extends World {
     if (this.landmark) stepField(this, dt)
     if (b.hunt) huntStep(this)
     if (b.footfall) footfall(this)
-    if (this.room.rest && !b.purse) callPurse(this)
+    if (this.room.rest) stepPurse(this)
     stepBall(this, dt)
     if (b.nextReceipt && (!b.receipt || this.time - b.receipt.t >= 1.45)) {
       b.receipt = { ...b.nextReceipt, t: this.time }

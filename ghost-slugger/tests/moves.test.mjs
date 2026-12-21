@@ -309,6 +309,9 @@ test('the coin runner runs ahead of a running batter, sheds coins, and is caught
       assert.ok(coins >= 5 && coins <= 11, at + ' coins ' + coins)
       assert.ok(named != null && named < 60, at)
       assert.equal(w.belt.index, i + 1, at + ' the stretch still ends')
+      // whatever is left of it is out of the crowd's fight within a couple of seconds
+      for (let f = 0; f < 150; f++) w.step(NONE)
+      assert.ok(!purse(w) || purse(w).dead, at + ' still about')
     }
 })
 
@@ -342,4 +345,19 @@ test('it waits for a batter who stops, limps when hit, and wriggles out of one h
     w.step({ ...NONE, x: 1 })
     assert.notEqual(p.st, 'grab')
   }
+})
+
+test('knocked down and run past, it is left behind and not towed along by the view', () => {
+  const { w, p } = stretch()
+  for (let f = 0; f < 120; f++) w.step(NONE)
+  const g = purse(w)
+  Object.assign(p, { x: g.x + 20, y: g.y })
+  Object.assign(g, { st: 'down', t: -3 })
+  let last = g.x
+  for (let f = 0; f < 240 && !g.gone; f++) {
+    w.step({ ...NONE, x: 1 })
+    if (!g.gone) assert.ok(Math.abs(g.x - last) < 0.01, 'it lies where it fell')
+    last = g.x
+  }
+  assert.ok(g.gone)
 })

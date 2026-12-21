@@ -64,6 +64,8 @@ await page.evaluate(
       kills: window.__night?.kills,
       cutOff: window.__night?.tally.cutOff || 0,
       roads: window.__night?.stitches?.roads?.map((r) => r?.id),
+      // a fresh profile's first night opens the alleys from district 2 (teach.js NIGHT_GATES)
+      forkFrom: window.__night?.night?.fork || 0,
       upper: window.__night?.tally.goldRoad || 0,
       lower: window.__night?.tally.restRoad || 0,
       hunts: (window.__night?.tally.goldWon || 0) + (window.__night?.tally.goldMiss || 0),
@@ -323,8 +325,9 @@ if (
 )
   errors.push('Incomplete road')
 if (
-  audit.roads?.filter(Boolean).length !== 6 ||
-  audit.upper + audit.lower !== 6 ||
+  audit.roads?.filter(Boolean).length !== 6 - audit.forkFrom ||
+  audit.roads?.slice(0, audit.forkFrom).some(Boolean) ||
+  audit.upper + audit.lower !== 6 - audit.forkFrom ||
   audit.hunts !== audit.upper
 )
   errors.push('Expected one completed alley per district and one resolved hunt per upper alley')

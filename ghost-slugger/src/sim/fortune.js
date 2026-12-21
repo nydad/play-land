@@ -1,5 +1,5 @@
-// A picnic jar has two uses. Take it on foot or risk the whole meal by
-// batting it down a crowded street. All three hits must be different.
+// A picnic jar has two uses. Take it on foot for a snack, or bat it down
+// a crowded street: each different ghost it strikes adds to the spill.
 import { Rng, clamp, bodyW } from '../core/util.js'
 import { procMul } from '../data/charms.js'
 

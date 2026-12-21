@@ -224,6 +224,7 @@ test('a landed snatch takes one level this alley gave, never an older one, then 
     assert.equal(!!s.flee, stole)
     assert.equal(!!s.gone, !stole)
     if (stole) assert.match(w.belt.receipt.text, /^STOLEN/)
+    if (level) assert.match(w.belt.receipt.text, new RegExp(`LV${before}→${after}$`))
   }
 })
 

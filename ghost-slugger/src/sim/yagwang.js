@@ -143,7 +143,7 @@ export function snatch(w, s, m) {
   const def = loot.id && SEAMS[loot.id]
   const lv = loot.id ? ball.levels[loot.id] : 0
   w.belt.receipt = {
-    text: 'STOLEN  ' + (def ? def.name + ' LV' + lv : 'SP'),
+    text: 'STOLEN  ' + (def ? def.name + ' LV' + (lv + 1) + '→' + lv : 'SP'),
     color: '#ff5944',
     t: w.time,
     life: 2.4,

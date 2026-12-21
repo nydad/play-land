@@ -3047,7 +3047,7 @@ const everyday = `
 2|15|스터디카페 첫날|자리 잡는 데만 삼십 분. 옆 사람의 샤프 소리가 계속 들린다.|도서관 조용한 층으로 옮긴다|집중+4 피로-3|친구와 시간 맞춰 쉬기|친구+3 성실+2
 2|11|진로 체험 신청|동물병원 체험은 마감. 남은 곳은 약국과 동네 방송국이다.|약사에게 물어볼 질문 준비|의약+4 과학+1|라디오 원고 읽어 보기|표현+1 예술+3
 2|13|체력 측정 앞자리|친구가 기록을 놀릴까 봐 운동화 끈을 계속 매고 있다.|내 페이스로 한 바퀴|열정+4 스트레스-3|선생님께 조용히 고민 전하기|신뢰+4 표현+1
-2|4|교정 장치와 영어 발표|발음이 새는 것 같아 발표를 못 하겠단다. 정기 진료가 이번 주다.|미리 불편한 점을 적는다|자율+3 피로-3|집에서 첫 문장만 읽어 보기|영어+1 신뢰+3
+2|24|교정 장치와 영어 발표|발음이 새는 것 같아 발표를 못 하겠단다. 정기 진료가 이번 주다.|미리 불편한 점을 적는다|자율+3 피로-3|집에서 첫 문장만 읽어 보기|영어+1 신뢰+3
 2|1|게임 길드의 시험 약속|시험 전엔 길드원이 서로 접속하지 말자고 했다. 친구 하나가 몰래 접속 중이다.|내 접속 시간부터 지킨다|성실+4 집중+2|친구에게 같이 쉬자고 말한다|친구+3 표현+1
 3|2|수행평가의 작은 글씨|표지보다 자료 출처와 해석이 큰 배점이다. 첫 장만 계속 꾸미고 있다.|근거 문장부터 표시한다|성실+3 국어+1|시각 자료와 결론을 맞춘다|예술+2 표현+1
 3|1|과학 선택 인원 감소|친구들이 다른 반으로 빠진다. 관심 과목의 남은 수강 인원이 신경 쓰인대.|석차 산출 여부부터 확인|집중+3 자율+3|다음 학년 연계 과목을 상담|자연+3 부모시간+2
@@ -5074,8 +5074,8 @@ function partnerLine(s) {
 'use strict'
 // 월초 사건 → 생활·학교 결정 → 월말 결산 순서. 같은 달에 사건이 겹쳐도 앞선 결정을 버리지 않는다.
 const stageLocations = [
-  23, 16, 2, 10, 4, 10, 13, 21, 3, 15, 21, 11, 16, 16, 21, 1, 2, 23, 10, 1, 3, 2, 2, 2, 13, 14, 5, 21, 2,
-  11, 2, 2, 2, 23, 22, 3, 21, 1, 5, 22, 21, 6, 5, 5, 1, 7,
+  23, 16, 2, 10, 24, 10, 13, 21, 3, 15, 21, 11, 16, 16, 21, 1, 2, 23, 10, 1, 3, 2, 2, 2, 13, 14, 5, 21,
+  2, 11, 2, 2, 2, 23, 22, 3, 21, 1, 5, 22, 21, 6, 5, 5, 1, 7,
 ]
 const leads = [
   [
@@ -6294,14 +6294,29 @@ function setScene(
     upset: upset || (['quiet', 'worry'].includes(mood) && ['parents', 'self', 'partner'].includes(who)),
   }
   document.querySelector('#location').textContent = tag || locationNames[place]
-  board.setAttribute(
-    'aria-label',
-    locationNames[place] +
-      ' · ' +
-      (age === 3 ? '고등학생' : age === 2 ? '중학생' : '초등학생') +
-      ' ' +
-      s.name,
-  )
+  const [me, partner] = parents(s)
+  const learner =
+    (year({ turn }) >= 10 ? '재수생' : age === 3 ? '고등학생' : age === 2 ? '중학생' : '초등학생') +
+    ' ' +
+    s.name
+  const people = {
+    none: '',
+    selfOnly: me,
+    partnerOnly: partner,
+    parents: me + ', ' + partner,
+    prayer: me,
+    child: learner,
+    all: learner + ', ' + me + ', ' + partner,
+    self: learner + ', ' + me,
+    partner: learner + ', ' + partner,
+    teacher: learner + ', 선생님',
+    tutor: learner + ', 과외 선생님',
+    friend: learner + ', 친구',
+    grad: '졸업한 ' + s.name,
+    later: '몇 해 뒤의 ' + s.name,
+  }
+  const description = people[who] ?? learner
+  board.setAttribute('aria-label', locationNames[place] + (description ? ' · ' + description : ''))
   paint(frameId)
 }
 let synth,

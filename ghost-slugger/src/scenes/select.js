@@ -1,7 +1,7 @@
 // Pick a slugger and a GATE (heat) level.
 import * as g from '../core/gfx.js'
 import { W, H, daySeed } from '../core/util.js'
-import { panel, hints, C } from '../view/ui.js'
+import { panel, hints, tapLabel, C } from '../view/ui.js'
 import { CHARACTERS, ROSTER as ORDER } from '../data/characters.js'
 import { GATES } from '../sim/run.js'
 import { PALETTES, paletteOf, owned } from '../data/palettes.js'
@@ -76,7 +76,7 @@ export class Select {
       else this.gate = Math.max(0, Math.min(game.save.gateMax, this.gate + d))
       game.sfx('move')
     }
-    if (inp.pressed.d && this.row === 0) this.recolor(game, ORDER[this.i])
+    if (inp.pressed.d) this.recolor(game, ORDER[this.i])
     if (inp.pointer) {
       const p = inp.pointer
       // a tap on the swatches under the portrait puts that colour on
@@ -85,12 +85,13 @@ export class Select {
         this.i = sw.i
         this.color[ORDER[sw.i]] = sw.c
         game.sfx('move')
-      } else if (p.y > PY && p.y < PY + PH) {
-        const i = p.y < PY + 138 ? Math.max(0, Math.min(3, Math.floor((p.x - 8) / STEP))) : this.i
+      } else if (p.y > PY && p.y < PY + 138) {
+        const i = Math.max(0, Math.min(3, Math.floor((p.x - 8) / STEP)))
         if (i === this.i) return this.start(game)
         this.i = i
         game.sfx('move')
-      } else if (canGate && p.y >= PY + PH + 4 && p.y < H - 12) {
+      } else if (canGate && p.y >= PY + PH && p.y < H - 12 && (p.x < 150 || p.x >= W - 150)) {
+        // the ◀ and ▶ ends of the GATE plate; its middle runs into the keys under it
         this.gate = Math.max(0, Math.min(game.save.gateMax, this.gate + (p.x < W / 2 ? -1 : 1)))
         game.sfx('move')
       }
@@ -122,18 +123,21 @@ export class Select {
     if (this.picked < 0)
       hints(game, [
         ['ok', 'START'],
-        ...(this.colors(game, ORDER[this.i]).length > 1 ? [['d', 'COLOR']] : []),
+        // on touch the swatches are tapped: there is no SP button here
+        ...(this.colors(game, ORDER[this.i]).length > 1 && !game.touchMode ? [['d', 'COLOR']] : []),
         ['back', 'BACK'],
       ])
   }
   swatches(game, i) {
     if (i !== this.i || this.picked >= 0) return []
     const list = this.colors(game, ORDER[i])
-    return list.length < 2 ? [] : list.map((c, k) => ({ i, c, x: 211 + k * 15, y: 208 }))
+    // wider apart on a phone, for a finger
+    const [w, step] = game.touchMode ? [20, 28] : [11, 15]
+    return list.length < 2 ? [] : list.map((c, k) => ({ i, c, w, x: 211 + k * step, y: 208 }))
   }
   swatchAt(game, p) {
     return this.swatches(game, this.i).find(
-      (s) => p.x >= s.x - 2 && p.x < s.x + 13 && p.y >= s.y - 3 && p.y < s.y + 11
+      (s) => p.x >= s.x - 2 && p.x < s.x + s.w + 2 && p.y >= s.y - 5 && p.y < s.y + 13
     )
   }
   drawSlot(game, id, i) {
@@ -201,14 +205,18 @@ export class Select {
     } else {
       const P = PALETTES[id]
       for (const v of samples) {
-        g.rect(v.x, v.y, 11, 8, v.c ? P.swaps.find((t) => t.id === v.c).chip : P.chip)
-        if (v.c === this.color[id]) g.box(v.x - 2, v.y - 2, 15, 12, C.cream)
+        g.rect(v.x, v.y, v.w, 8, v.c ? P.swaps.find((t) => t.id === v.c).chip : P.chip)
+        if (v.c === this.color[id]) g.box(v.x - 2, v.y - 2, v.w + 4, 12, C.cream)
       }
-      g.text('COLOR', samples.at(-1).x + 17, 206, { f: 's', c: C.dim })
+      const x = samples.at(-1).x + samples[0].w + 6
+      g.text('COLOR', x, 206, { f: 's', c: C.dim })
+      tapLabel(game, 'd', x, 206, g.measure('COLOR', 's'), 10, 2)
     }
   }
   drawGate(game) {
-    const y = PY + PH + 5
+    const touch = game.touchMode
+    // on a phone 3 px up, clear of the keys: the plate's own first word is GATE, so its tab can go
+    const y = PY + PH + (touch ? 2 : 5)
     if (this.picked >= 0) return
     if (this.daily)
       return g.text('DAILY  ·  모두 같은 판  ·  DOJO 강화 없음', W / 2, y + 6, {
@@ -220,10 +228,12 @@ export class Select {
     if (!(game.save.gateMax > 0)) return
     const sel = this.row === 1
     // 28 tall: the name line and the rule line under it, each with a clear row, inside the border
-    panel(20, y, W - 40, 28, { line: sel ? C.red : C.line, title: 'GATE' })
+    panel(20, y, W - 40, 28, { line: sel ? C.red : C.line, title: touch ? null : 'GATE' })
     const gd = GATES[this.gate]
-    g.text('◀', 30, y + 9, { f: 'm', c: sel ? C.gold : C.dim })
-    g.text('▶', W - 40, y + 9, { f: 'm', c: sel ? C.gold : C.dim })
+    // an arrow goes dark at its end of the row
+    const end = (on) => (!on ? C.line : sel || touch ? C.gold : C.dim)
+    g.text('◀', 30, y + 9, { f: 'm', c: end(this.gate > 0) })
+    g.text('▶', W - 40, y + 9, { f: 'm', c: end(this.gate < game.save.gateMax) })
     g.text(this.gate === 0 ? 'GATE 0  STANDARD' : `GATE ${this.gate}  ${gd.en}`, 46, y + 3, {
       f: 'l',
       c: this.gate ? C.red : C.cream,

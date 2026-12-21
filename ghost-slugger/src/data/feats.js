@@ -24,7 +24,9 @@ export const FEATS = [
   },
   { id: 'matador', en: 'MATADOR', kr: '한 판에 JUST DODGE 25번', n: 25, unlock: ['charm', 'thunder_dodge'] },
   { id: 'fifty', en: '80 HITS', kr: 'COMBO 하나를 80 HITS까지', n: 80, unlock: ['charm', 'wind_bat'] },
-  { id: 'dueok', en: 'CLUB SEIZED', kr: '두억시니를 HOME RUN으로 끝낸다', unlock: ['event', 'cursedbat'] },
+  // his bat was an event's prize; on the street it is a treasure (sim/street-loot.js). The id stays
+  // the event's, for old saves.
+  { id: 'dueok', en: 'CLUB SEIZED', kr: '두억시니를 HOME RUN으로 끝낸다', unlock: ['relic', 'cursedbat'] },
   { id: 'moonlit', en: 'MOONLIT', kr: 'CONTINUE 없이 월하까지 이긴다', unlock: ['relic', 'crane'] },
   { id: 'srank', en: 'RANK S', kr: 'STAGE 4부터 RANK S 다섯 번', n: 5, unlock: ['relic', 'fang'] },
   { id: 'bounty', en: 'BOUNTY HUNTER', kr: '한 판에 현상범 5명', n: 5, unlock: ['duo', 'thunderrun'] },
@@ -87,6 +89,6 @@ export function bestTitle(feats) {
 // What an unlock is called on screen: the English name the pickers show.
 const POOLS = { charm: charmById, duo: duoById, relic: relicById, event: eventById }
 export function unlockName([type, id]) {
-  const it = POOLS[type]?.[id]
+  const it = POOLS[type]?.[id] || eventById[id]
   return (it && (it.en || it.name)) || id
 }

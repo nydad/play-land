@@ -1,6 +1,7 @@
 // The cabinet: owns input, sound, save and the current screen, with dithered wipes between.
 import * as g from './core/gfx.js'
 import { load, store, saveRun } from './save.js'
+import { tapAt } from './core/taps.js'
 
 export const STEP = 1 / 60
 
@@ -14,6 +15,7 @@ export class Game {
     this.t = 0
     this.touchMode = false
     this.frames = 0
+    this.taps = [] // the labels printed this frame, as tap boxes (view/ui.js hints)
     chip.setVolumes(this.save.settings.music, this.save.settings.sfx)
   }
   go(scene, o = {}) {
@@ -30,6 +32,7 @@ export class Game {
   swap(scene) {
     this.scene?.leave?.(this)
     this.scene = scene
+    this.taps = []
     this.input.clear()
     scene.enter?.(this)
   }
@@ -55,9 +58,12 @@ export class Game {
       // Poll through the whole wipe, but do not feed a tap to either scene mid-swap.
       if (this.trans) return
     }
+    const label = tapAt(this.taps, this.input.pointer)
+    if (label) this.input.tapLabel(label)
     this.scene?.update(this)
   }
   draw() {
+    this.taps = []
     this.scene?.draw(this)
     const tr = this.trans
     if (tr) {

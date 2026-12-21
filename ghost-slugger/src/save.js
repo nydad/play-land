@@ -21,9 +21,16 @@ const DEFAULT_HI = [
   name,
   score,
   stage: Math.max(1, 6 - i),
-  char: i % 2 ? 'taejin' : 'danbi',
+  char: ROSTER[i % ROSTER.length],
   cc: false,
 }))
+
+// A save from before the four batters shared the factory table keeps its own rows; the ones still as
+// shipped take today's slugger.
+const factoryRow = (h) => {
+  const d = !h?.title && DEFAULT_HI.find((d) => h?.name === d.name && h.score === d.score)
+  return d ? { ...h, char: d.char } : h
+}
 
 export function defaults() {
   return {
@@ -80,7 +87,7 @@ function read() {
       book: obj(s.book),
       color: obj(s.color),
       scout: Array.isArray(s.scout) ? s.scout : [],
-      hi: Array.isArray(s.hi) && s.hi.length ? s.hi : d.hi,
+      hi: Array.isArray(s.hi) && s.hi.length ? s.hi.map(factoryRow) : d.hi,
     }
   } catch {
     return d

@@ -153,7 +153,7 @@ export class Shop {
     this.rects[li] = [320, 206, 120, 30]
     const preview = duoPreview(run, this.items[this.sel])
     if (this.msg || preview)
-      g.text(this.msg || preview.text, W / 2, 242, {
+      g.text(this.msg || preview.text, W / 2, 239, {
         f: 'm',
         c: this.msg ? C.cream : preview.color,
         align: 'center',

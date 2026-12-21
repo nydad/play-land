@@ -270,6 +270,14 @@ export class StageClear {
     g.alpha(0.7)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
+    // on a phone the tally stands 8 px up, clear of the NEXT key
+    g.offset(0, game.touchMode ? -8 : 0, () => this.drawTally(game))
+    if (this.applied && this.t > 3)
+      hints(game, [['ok', stage === 5 && !run.lastPitch ? 'LAST PITCH' : 'NEXT']])
+  }
+  drawTally(game) {
+    const { run, stage } = this
+    const st = STAGES[stage]
     g.text('STAGE ' + (stage + 1) + ' CLEAR', W / 2, 30, {
       f: 'l',
       s: 2,
@@ -366,7 +374,6 @@ export class StageClear {
             align: 'center',
           }
         )
-      if (this.t > 3) hints(game, [['ok', stage === 5 && !run.lastPitch ? 'LAST PITCH' : 'NEXT']])
     }
   }
 }

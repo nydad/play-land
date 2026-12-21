@@ -67,6 +67,7 @@ export class Input {
     this.lastDevice = 'key'
     this.typed = [] // raw key codes this frame (for initials entry)
     this.pointer = null // {x,y} canvas coords of a click this frame
+    this.tapped = null // the printed label that click landed on (game.js)
     for (const b of BUTTONS) this.held[b] = this.pressed[b] = this.released[b] = false
   }
   attach(target = window) {
@@ -139,6 +140,13 @@ export class Input {
       this.clicked = null
       this.any = true
     } else this.pointer = null
+    this.tapped = null
+  }
+  // a tap on a printed label is the button it names, and no longer a tap on what lies under it
+  tapLabel(b) {
+    this.pressed[b] = true
+    this.tapped = b
+    this.pointer = null
   }
   // Movement as a vector, digital.
   axis() {

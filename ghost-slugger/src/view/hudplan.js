@@ -213,8 +213,13 @@ export function kitPop(w, run) {
   for (const k of KIT_KINDS) {
     if (now[k] === s.seen[k]) continue
     // a coin spent (the auto-heal) or a level lost is not news; a gain is
+    // a coin is small news: it waits out a running HITS chain rather than crowd the count
     const gain =
-      k === 'coin' ? now.coin > s.seen.coin : k === 'relic' || k === 'duo' ? added(now[k], s.seen[k]) : true
+      k === 'coin'
+        ? now.coin > s.seen.coin && w.combo < 3
+        : k === 'relic' || k === 'duo'
+          ? added(now[k], s.seen[k])
+          : true
     if (gain && (!s.pop || k !== 'coin' || s.pop.kind === 'coin' || w.time - s.pop.t > KIT_LIFE[s.pop.kind]))
       s.pop = { kind: k, t: w.time, id: newest(k, run, now[k], s.seen[k]) }
   }

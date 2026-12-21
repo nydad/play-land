@@ -388,12 +388,95 @@ function drawPieces(w, s) {
   }
 }
 
+// The gate a boss is lured into stands a step inside its target, clear of the
+// screen's edge. When he runs through it, it comes down in pieces: every
+// pixel goes with the nearest of these points.
+export const GATE = { key: 'folk:12', scale: 1.03 }
+export const gateX = (w, a) => a.x + (a.x < w.midX ? 8 : -8)
+const SHARDS = [
+  [0.17, 0.2],
+  [0.46, 0.13],
+  [0.8, 0.2],
+  [0.27, 0.47],
+  [0.68, 0.45],
+  [0.2, 0.84],
+  [0.82, 0.8],
+]
+let shards = null
+function cutGate() {
+  const f = g.frameOf(GATE.key)
+  if (shards || !f || !g.img.sprites) return shards
+  const [sx, sy, w, h, px, py, dens = 1] = f
+  scratch ||= document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  scratch.canvas.width = w
+  scratch.canvas.height = h
+  scratch.drawImage(g.img.sprites, sx, sy, w, h, 0, 0, w, h)
+  const { data } = scratch.getImageData(0, 0, w, h)
+  const parts = SHARDS.map(([u, v]) => ({ d: new ImageData(w, h), cx: u * w, cy: v * h }))
+  for (let i = 0; i < w * h; i++) {
+    if (!data[i * 4 + 3]) continue
+    const x = i % w,
+      y = (i / w) | 0
+    const off = parts.map(
+      (p, k) => Math.hypot(x - p.cx, y - p.cy) + jag((x / 5) | 0, ((y / 5) | 0) + k * 31) * 12
+    )
+    parts[off.indexOf(Math.min(...off))].d.data.set(data.subarray(i * 4, i * 4 + 4), i * 4)
+  }
+  const sc = GATE.scale / dens
+  shards = parts.map(({ d, cx, cy }) => {
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    c.getContext('2d').putImageData(d, 0, 0)
+    return { c, cx, cy, x: (cx - px) * sc, z: (py - cy) * sc, sc: sc * ZOOM }
+  })
+  return shards
+}
+const LIE = 2.2
+function drawWreck(w, e, s) {
+  const a = e.mv?.target
+  if (a?.kind === 'post' && !a.broken) {
+    cutGate()
+    s.gate = a
+  }
+  if (s.gate?.broken) {
+    s.wreck = { t0: w.time, x: gateX(w, s.gate), y: s.gate.y, in: s.gate.x < w.midX ? 1 : -1 }
+    s.gate = null
+  }
+  const k = s.wreck
+  if (!k || !shards) return
+  const t = w.time - k.t0
+  if (t > LIE) return void (s.wreck = null)
+  // it blinks out once it has lain there
+  if (t > LIE - 0.5 && Math.floor(t * 20) % 2) return
+  const c = g.ctx
+  for (const [i, p] of shards.entries()) {
+    // the roof comes down over him, the posts topple where they stood
+    const vz = 30 + p.z * 0.45,
+      vx = p.x * 1.8 + k.in * (30 + p.z * 0.5)
+    const land = (vz + Math.sqrt(vz * vz + 2 * FALL * p.z)) / FALL,
+      u = Math.min(t, land)
+    const spin = (i % 2 ? -1 : 1) * (5 + (i % 3) * 2) * u
+    c.save()
+    c.translate(
+      g.toScreenX(k.x + p.x + vx * u),
+      g.toScreenY(k.y - 4 + (i % 4) * 4 - Math.max(0, p.z + vz * u - 0.5 * FALL * u * u))
+    )
+    c.rotate(t >= land ? Math.round(spin / (Math.PI / 2)) * (Math.PI / 2) + 0.2 * ((i % 3) - 1) : spin)
+    c.scale(p.sc, p.sc)
+    c.drawImage(p.c, -p.cx, -p.cy)
+    c.restore()
+  }
+}
+
 // The first counter of the fight: the thing to answer with flashes, no words.
 function counterSpot(w, e) {
   const m = e.mv
   if (!m?.signature || m.punish || e.dead) return null
   switch (m.id) {
     case 'ram':
+      // in the open doorway: the roof is too high up to point at
+      return m.target && !m.target.broken ? { x: gateX(w, m.target), y: m.target.y, h: 12 } : null
     case 'hunt':
       return m.target && !m.target.broken ? { x: m.target.x, y: m.target.y, h: 60 } : null
     case 'battery': {
@@ -411,6 +494,8 @@ function counterSpot(w, e) {
   }
   return null
 }
+// the arrow is up: whatever it points at needs no mark of its own
+export const cueing = (e) => seen.get(e)?.cue?.t0 != null
 function counterCue(w, e, s) {
   if (s.cue === undefined) return
   if (!s.cue) {
@@ -464,6 +549,7 @@ export function bossSprite(w, e, key, x, y, o, hue) {
   const s = seen.get(e)
   if (SPEC[e.type]) prebuild(e, s)
   drawPieces(w, s)
+  drawWreck(w, e, s)
   const art = level && build(e, key, level)
   if (art) {
     blit(art.c, key, x, y, o)

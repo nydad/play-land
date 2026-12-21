@@ -4,11 +4,27 @@
 import { ROSTER } from '../src/data/characters.js'
 import { BACK, FRONT } from '../src/sim/passage.js'
 import { SP_CAP } from '../src/data/spirit.js'
+import { Bot } from '../src/sim/bot.js'
 import { FLEE_TIME } from '../src/sim/yagwang.js'
 import { playStreet } from './lib/street.mjs'
+import { Footing } from './lib/footing.mjs'
 import { playRun, DOJO_MAX } from './lib/sim.mjs'
 import { setProfile } from '../src/data/feats.js'
 import assert from 'node:assert/strict'
+
+// A timeout is a room this bot did not finish, which is not always one that nobody can. Hand the
+// very same room to the expert and say how it went: seconds to clear it, or 'never'.
+function takeOver(w) {
+  const bot = new Bot('expert', 7),
+    at = w.belt.index
+  for (let f = 0; f < 3600; f++) {
+    w.step(bot.frame(w))
+    w.sounds.length = 0
+    if (w.player.st === 'dead' && w.player.t > 1.3) w.respawn()
+    if (w.result || w.phase === 'go' || w.belt.index !== at) return +(f / 60).toFixed(1)
+  }
+  return 'never'
+}
 
 const legacy = process.argv.includes('--legacy')
 const lineup = legacy ? ROSTER.slice(0, 2) : ROSTER
@@ -26,6 +42,8 @@ for (const gate of gates) {
       setProfile(gate ? null : {})
       const skill = gate ? 'expert' : seed % 2 ? 'novice' : 'average'
       const errors = new Map()
+      const footing = new Footing()
+      let last
       const fail = (message, w) => {
         if (!errors.has(message))
           errors.set(message, {
@@ -43,9 +61,12 @@ for (const gate of gates) {
         gate,
         elites: true,
         skill,
+        // the slowest novice takes about 300 s over the last boss: only a fight that never ends is a fault
+        maxBoss: 420,
         meta: gate ? DOJO_MAX : {},
         inspectFrame(w) {
           frames++
+          last = w
           const p = w.player
           if (!Number.isFinite(p.x + p.y + p.z + p.hp + p.sp + w.run.score)) fail('invalid player value', w)
           if (p.sp < 0 || p.sp > SP_CAP) fail('SP out of range', w)
@@ -114,7 +135,7 @@ for (const gate of gates) {
                     m.t >= m.life ||
                     (m.n !== 0 && m.n !== 1))
                 )
-                  fail('invalid footprint', w)
+                  fail('shoe thief without a print', w)
                 if (s.owner === 'p' && (m || !s.reflected || !(s.hits instanceof Set)))
                   fail('bad shoe return', w)
               }
@@ -126,6 +147,9 @@ for (const gate of gates) {
             for (const a of [...w.shots, ...w.items, ...w.pickups, ...w.props])
               if (!Number.isFinite(a.x + a.y)) fail('invalid field object', w)
           }
+          // the last net (sim/stray.js) must never have had to catch anyone
+          if (w.belt?.strays) fail('stray dropped back in', w)
+          if (w.belt) for (const e of footing.check(w)) fail(`off the floor: ${e.type} ${e.st}`, w)
           for (const e of w.enemies) {
             if (!Number.isFinite(e.x + e.y + e.hp + e.z)) fail('invalid enemy value', w)
             if (w.belt && e.st === 'move' && e.z > 0.01 && e.def.ai !== 'swoop' && e.def.ai !== 'yeon')
@@ -153,7 +177,15 @@ for (const gate of gates) {
       if (errors.size || unfinished.length || bosses !== 6) {
         failed++
         console.error(
-          JSON.stringify({ gate, char, seed, skill, errors: Object.fromEntries(errors), unfinished })
+          JSON.stringify({
+            gate,
+            char,
+            seed,
+            skill,
+            errors: Object.fromEntries(errors),
+            expertClears: unfinished.length && last.belt ? takeOver(last) : undefined,
+            unfinished,
+          })
         )
       }
     }

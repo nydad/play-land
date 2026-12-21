@@ -410,6 +410,11 @@ function walkFrame(e, dt, rate = 1) {
   e.bob = beat % 2 ? 1 : 0
 }
 
+// BURNING: the body goes up this long after it lands, over this patch of floor (the view fills
+// a red ring there over the fuse)
+export const BLAST_FUSE = 0.5
+export const BLAST = { r: 42, ry: 18 }
+
 function deadStep(w, e, dt) {
   if (e.def.boss) {
     updateBoss(w, e, dt)
@@ -425,12 +430,13 @@ function deadStep(w, e, dt) {
   e.frame = e.def.hit[3]
   e.vx = approach(e.vx, 0, 400 * dt)
   e.x = clamp(e.x + e.vx * dt, w.left, w.right)
-  if (e.affix.has('burning') && !e.blew && e.deathT > 0.5) {
+  if (e.affix.has('burning') && !e.blew && e.deathT > BLAST_FUSE) {
     e.blew = true
     w.addFx({ type: 'burst', x: e.x, y: e.y, z: 10, r: 40, life: 0.4, color: '#ff6a3d' })
     w.sfx('burst')
     const p = P(w)
-    if (Math.abs(p.x - e.x) < 42 && Math.abs(p.y - e.y) < 18 && p.z < 30)
+    // the ring the view fills under the body over the fuse is exactly this patch
+    if (((p.x - e.x) / BLAST.r) ** 2 + ((p.y - e.y) / BLAST.ry) ** 2 <= 1 && p.z < 30)
       w.hurt(dmg(e, 12), null, { dir: Math.sign(p.x - e.x) || 1, down: true })
   }
   if (e.deathT > 0.9) e.gone = true

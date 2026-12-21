@@ -140,12 +140,14 @@ try {
       w.enemies.length = 0
       w.belt.receipt = null
       // the tip plate is chosen as the frame is drawn, and a lesson counts once it has been up
-      // TEACH.read seconds
+      // TEACH.read seconds; the strip may hide it for a moment on the way
+      let plate = false
       for (let i = 0; i < 240; i++) {
         window.tick(1)
         g.draw()
+        plate ||= !!w.tipBox
       }
-      lessons.push([!!r.arcade, !!r.rookie, !!r.prologue, r.lessons[0] ?? null, !!w.tipBox])
+      lessons.push([!!r.arcade, !!r.rookie, !!r.prologue, r.lessons[0] ?? null, plate])
       if (!daily) flow.finalize(g, r, false)
     }
     localStorage.clear()

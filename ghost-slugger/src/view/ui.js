@@ -220,7 +220,8 @@ export function para(str, x, y, maxW, o = {}) {
 }
 
 // A vertical menu with a cursor.
-// items: {label, sub, disabled, value(), left(), right(), set(n), color, oneTap, confirmTap}
+// items: {label, sub, disabled, off (its colour then), value(), left(), right(), set(n), color, oneTap,
+// confirmTap}
 // A first tap picks a row and a second one takes it; oneTap (a row, or the whole menu) takes it at
 // once. A value printed with ◀ ▶, or as a bar of squares (set), answers its own taps instead.
 export class Menu {
@@ -361,7 +362,7 @@ export class Menu {
         const cx = align === 'center' ? x - g.measure(it.label, f) / 2 - 10 : x + 2
         if (blink) g.text('▶', cx, yy, { f: 's', c: C.gold })
       }
-      const color = it.disabled ? '#4a4470' : sel ? it.color || C.gold : it.color || C.cream
+      const color = it.disabled ? it.off || '#4a4470' : sel ? it.color || C.gold : it.color || C.cream
       g.text(it.label, tx, yy, { f, c: color, align: align === 'center' ? 'center' : 'left', sh: C.ink })
       if (it.value) {
         const v = String(it.value())

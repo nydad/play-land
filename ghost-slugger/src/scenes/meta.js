@@ -469,6 +469,7 @@ export class Options {
           get disabled() {
             return !!scr.ask && !asked(scr.ask)
           },
+          off: C.dim, // it comes up red once it counts, like GIVE UP on CONTINUE
           color: C.red,
           hidden: !!this.back?.run,
           action: () => (this.ask ? this.wipe(game) : (this.ask = ASK)),

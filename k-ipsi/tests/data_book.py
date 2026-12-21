@@ -1,6 +1,7 @@
 """Compare shipped data sheets with the checklists and the text of the same edition."""
 
 import re
+import json
 from collections import Counter
 from zipfile import ZipFile
 import xml.etree.ElementTree as ET
@@ -8,6 +9,12 @@ from pathlib import Path
 
 p = Path(__file__).resolve().parents[1] / "docs" / "Events.xlsx"
 docs = p.parent
+expected = Path(__file__).resolve().parent / "expected"
+observed = {r["title"]: r for r in json.loads((expected / "scenes.json").read_text())}
+balance = json.loads((expected / "balance.json").read_text())
+recover = json.loads((expected / "recovery.json").read_text())
+assert len(observed) == 224 and balance["count"] == recover["count"] == 100
+levels = ["초급", "중급", "상급"]
 checklist = (docs / "checklist.md").read_text()
 research = (docs / "research-todo.md").read_text()
 tasks = dict(re.findall(r"^- \[x\] ([A-E]\d\d) · \*\*(.+?)\*\*\.", checklist, re.M))
@@ -59,6 +66,11 @@ with ZipFile(p) as z:
                 for j in range(4, 228)
             }
             assert all(vals["L" + str(j)] and vals["M" + str(j)] for j in range(4, 228))
+            assert set(observed) == {row[0] for row in scenes.values()}
+            for j in range(4, 228):
+                witness = observed[vals[f"D{j}"]]
+                assert vals[f"J{j}"] == witness["at"] and int(vals[f"K{j}"]) == witness["seed"]
+                assert vals[f"L{j}"] == witness["place"]
         if i == 5:
             assert row == 451 and all(vals["J" + str(j)] == "통과" for j in range(4, 452))
             assert all(
@@ -68,6 +80,12 @@ with ZipFile(p) as z:
             for j in range(4, 452, 2):
                 assert scenes[vals[f"A{j}"]] == [vals[f"C{j}"], vals[f"D{j}"], vals[f"D{j+1}"]]
                 assert vals[f"E{j}"] != vals[f"E{j+1}"]
+                for offset, choice in enumerate(observed[vals[f"C{j}"]]["choices"]):
+                    slot = j + offset
+                    assert vals[f"D{slot}"] == choice["label"]
+                    assert vals[f"E{slot}"] == choice["reply"]
+                    assert vals[f"F{slot}"] == (choice["fx"].strip() or "별도 처리")
+                    assert int(vals[f"I{slot}"]) == choice["cash"]
         if i == 6:
             assert row == 135 and all(int(vals[f"A{j}"]) == j - 3 for j in range(4, 136))
         if i == 12:
@@ -76,6 +94,34 @@ with ZipFile(p) as z:
             assert row == 39 and len({vals[f"A{j}"] for j in range(4, 40)}) == 27
         if i == 14:
             assert sum(int(vals[f"C{j}"]) for j in range(4, 11)) == 2100
+            for j, key in enumerate(
+                ["home", "distance", "repair", "breath", "uneven", "separate", "listener"], 4
+            ):
+                assert int(vals[f"C{j}"]) == balance["hist"]["관계"][key]
+        if i == 15:
+            assert len(balance["output"]) == 21 and row == 24
+            fields = [
+                "내신",
+                "종합",
+                "정시",
+                "수능",
+                "신뢰",
+                "부부",
+                "스트레스",
+                "성실",
+                "열정",
+                "피로",
+                "현금",
+                "조정",
+                "의대",
+                "약대",
+            ]
+            for j, (key, totals) in enumerate(balance["output"].items(), 4):
+                level, strategy = key.split(" ", 1)
+                assert [vals[f"A{j}"], vals[f"B{j}"]] == [levels[int(level)], strategy]
+                assert [float(vals[f"{col}{j}"]) for col in "CDEFGHIJKLMNOP"] == [
+                    totals[x] for x in fields
+                ]
         if i == 16:
             assert row == 53
         if i == 17:
@@ -103,6 +149,13 @@ with ZipFile(p) as z:
                 and float(vals["D28"]) == 68.9
                 and float(vals["D33"]) == 95.8
             )
+            points = [(group, month) for group in recover["summary"] for month in group["measures"]]
+            assert len(points) == 45
+            for j, (group, month) in enumerate(points, 4):
+                assert [vals[f"A{j}"], vals[f"B{j}"]] == [levels[group["diff"]], group["group"]]
+                assert [float(vals[f"{col}{j}"]) for col in "DEFGHIJ"] == [
+                    month[x] for x in ("trust", "other", "stress", "diligence", "drive", "bond", "tired")
+                ]
         if i == 21:
             assert row == 15 and sum(vals["F" + str(j)] == "다시 확인" for j in range(4, 16)) == 8
     print()

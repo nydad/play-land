@@ -100,6 +100,12 @@
 
 이 표는 1월의 상태다. 앞의 의예과 사례처럼 한 학년을 평균한 값과는 집계 기간이 다르다. 2,100회 균형 실험은 고3 1월까지의 가계와 전형 조건을 비교하고, 900회 회복 실험은 관계를 비교한다. 양쪽 모두 실제 가정이나 대학의 합격률, 자녀에 대한 인과 효과를 추정할 수 없다.
 
+### 공개판과 데이터북이 일치하는지
+
+웹 1.0.1 공개 후 같은 가정의 선택 직전 상태들을 공개 주소에서 열었다. 두 화면 폭에서 각각 448번 선택한 [사건별 기준 기록](../tests/expected/scenes.json)이 로컬 결과와 한 바이트도 다르지 않았다. 시점·장소·선택 문구·반응·효과·실제 현금 차액은 데이터북의 사건 지도 및 선택 이후 시트와 대조했다. [전략 결과](../tests/expected/balance.json)는 일곱 편지의 빈도와 21개 조합, [회복 결과](../tests/expected/recovery.json)는 45개 시점의 일곱 지표를 각각 시트와 비교한다. 이 자료는 게임이 생성한 가정만 포함한다.
+
+공개 주소에서 세 가지 진로를 다시 진행했다. 영세대 약학과, 모래울대 자율전공, 비진학까지 세 판의 버튼 진행 횟수, 진로와 관계 편지, 장기 지표가 공개 전 검사와 일치했다. 고2 책갈피로 갈라지는 두 의예과 기록, 현역과 재수 완주도 공개판에서 확인했다.
+
 ## 다시 확인하면서 고친 점
 
 | 발견한 문제 | 조치와 재검사 |
@@ -119,7 +125,16 @@
 - 공개 전후 `b86d8ae`와 `bf44f35`를 비교했다. 게임 파일 18개를 더하고 허브의 `index.html`, `hub.css`, `manifest.webmanifest`, `sw.js`를 변경했다. `acorn-guard`, `tuna-land`, `ghost-slugger`, `apk`는 Git 디렉터리 식별값이 모두 같았다. 기존 APK, Firebase, 기본 브랜치는 변경하지 않았다.
 - 첫 공개 빌드 `ae3afb8b7dee`의 공용 저장 대상 186개 중 K-입시 파일 18개가 모두 저장됐다. 공개 주소에 처음 방문해 카드로 진입한 뒤 네트워크를 끄고 아들·엄마로 선택, 저장, 새로고침, 목록 복귀와 재진입까지 진행했다. 기존 설치본이 열려 있으면 해당 게임과 허브 창을 모두 닫고 다시 열 때 새 서비스 워커가 활성화된다.
 - [1.0.1 실행 코드](https://github.com/nydad/play-land/commit/ec71177737f37a7afda8472f51a18fff59539151)에서는 시력 검사와 치아 교정의 장소, 그림 읽기 안내가 바뀌었다. `bf44f35`의 사이트에서 졸업하고 고2로 돌아가는 책갈피를 만든 뒤 로컬의 같은 주소를 새 빌드로 교체했다. 서비스 워커가 대기 중일 때 열린 창은 이전 코드로 동작했다. 창을 모두 닫고 오프라인으로 다시 열면 새 자바스크립트가 로드됐다. 두 판은 같은 한국대 의예과 진학 뒤 서로 다른 안부로 갈렸다.
+- 웹 1.0.1을 [공개 브랜치에 반영](https://github.com/nydad/play-land/commit/57ee89a8239a1668d4633e1e5123a79d020bba75)했고 [GitHub Pages 배포](https://github.com/nydad/play-land/actions/runs/50922497656)가 성공했다. 배포용 소스는 [12cc36f](https://github.com/nydad/play-land/commit/12cc36f8e1f3e377a0c4ab752ff29f79f10558d9), 사이트 빌드는 `ce4acd302b03`이다. 첫 공개판에서 허브와 게임의 첫 화면, 게임 실행 코드, 공용 서비스 워커 네 파일이 바뀌었다. 이전 세 게임과 APK는 첫 공개 전과 같다. 최종 웹용 파일 전부를 공개 브랜치와 대조했고, 이어 공개 URL에서 게임 18개와 허브 4개 파일을 내려받아 내용을 비교했다. 최종 코드로 다시 돌린 2,100회 전략과 900회 회복의 결과 파일은 두 장면을 수정하기 전에 수집한 데이터와 각각 일치했다.
 - 이후 허브 전체를 배포할 때는 이 변경이 포함된 브랜치를 사용해야 한다. 세 게임만 알던 기존 빌드에서 전체를 교체하면 K-입시 카드와 폴더가 빠질 수 있다.
+
+### 공개 주소에서 진행한 첫 달
+
+새 Chromium 프로필에서 [Play Land](https://nydad.github.io/play-land/) 네 번째 카드를 열고 파일 18개가 저장된 뒤 연결을 끊었다. 아들·엄마로 설정하고 공연에 다녀왔다. 새로고침 후 같은 반응이 복원됐다. 목록을 거쳐 다시 들어갔을 때도 3월의 통장, 지호의 쪽지와 신뢰 78이 남아 있었다. 390px 너비로 찍은 전체 페이지다.
+
+| 처음 방문 | 연결을 끊고 선택 | 다시 열어 계획하기 |
+| --- | --- | --- |
+| ![온라인으로 처음 연 가족 설정](home-online.png) | ![공연에 간 뒤 자동 저장된 결과](offline-save.png) | ![목록으로 나갔다가 이어한 3월 달력](offline-continue.png) |
 
 ## 조사·확인 범위
 
@@ -149,6 +164,9 @@ node web.mjs --outDir /tmp/k-ipsi-web
 WEB_ROOT=/tmp/k-ipsi-web python tests/compatibility.py firefox webkit
 node build.mjs /tmp/K-ipsi.html
 GAME_FILE=/tmp/K-ipsi.html PAIRED=1 python tests/smoke.py
+cmp tests/expected/scenes.json /tmp/k-ipsi-choices.json
+cmp tests/expected/balance.json /tmp/k-ipsi-balance.json
+cmp tests/expected/recovery.json /tmp/k-ipsi-recovery.json
 node tests/traceability.mjs
 python tests/data_book.py
 python tests/playbook.py
@@ -156,12 +174,15 @@ python tools/review.py --check
 python tests/review.py
 ```
 
-검색표가 데이터북과 달라지면 `python tools/review.py`로 다시 만든 뒤 검사한다. 이전 빌드와 새 빌드가 각각 `before/`, `after/` 폴더에 있는 경우 `python tests/upgrade.py before after`로 같은 브라우저에서의 저장한 기록이 이어지는지 확인한다. 두 폴더 모두 `sw.js`와 게임 네 개가 포함된 사이트 전체를 쓴다.
+검색표가 데이터북과 달라지면 `python tools/review.py`로 다시 만든 뒤 검사한다. 이전 빌드와 새 빌드가 각각 `before/`, `after/` 폴더에 있는 경우 `python tests/upgrade.py before after`로 같은 브라우저에 저장한 기록이 이어지는지 확인한다. 두 폴더 모두 `sw.js`와 게임 네 개가 포함된 사이트 전체를 쓴다.
 
 공개된 버전 확인에는 아래 명령을 쓴다. 마지막 파일 대조는 같은 버전의 전체 Play Land 저장소에서 허브의 사이트 빌드를 먼저 만든 뒤 실행한다.
 
 ```sh
 GAME_URL=https://nydad.github.io/play-land/k-ipsi/ PAIRED=1 python tests/smoke.py
+GAME_URL=https://nydad.github.io/play-land/k-ipsi/ python tests/scenes.py /tmp/k-ipsi-paths.json /tmp/public-choices.json
+cmp /tmp/k-ipsi-choices.json /tmp/public-choices.json
+GAME_URL=https://nydad.github.io/play-land/k-ipsi/ python tests/lives.py
 python tests/public_play.py
 python tests/pages.py ../site-dist
 ```

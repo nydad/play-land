@@ -4,6 +4,88 @@ import { festivalBrain, festivalTell, festivalStart, festivalAct } from './dalji
 import { folkTell, folkStart, folkBrain, folkAct } from './folk.js'
 import { clamp, bodyW } from '../core/util.js'
 import { inMelee, meleeBounds, inMark } from './marks.js'
+import { ahead } from './path.js'
+
+// The quiet stretch before the crowd at the door is a chase. The purse runs ahead of the batter, a
+// little slower than her own run, weaving across the street and shedding a coin at a time; it waits
+// for a batter who stops. Close in and it bolts, until its breath is gone. Every hit shakes a prize
+// out (street-events.js looseChange) and leaves it limping, and at the end of the street it is off
+// into the crowd. Speeds are shares of her run, distances px.
+export const CHASE = {
+  run: 0.84,
+  bolt: 1.2,
+  limp: 0.5,
+  lead: 118, // it eases off past this, and stands and looks back at `wait`
+  wait: 185,
+  near: 54, // it bolts with her this close
+  breath: 0.8, // seconds of bolting it has in it, half at a time
+  coin: 1.2,
+  worth: 3,
+  exit: 150, // px of street left when it breaks for the door
+}
+const HER_RUN = 170
+function chaseBrain(w, e, dt, seek) {
+  const p = w.player,
+    own = HER_RUN * w.b.speed,
+    gap = e.x - p.x,
+    way = w.room.rest ? ahead(w) : { x: 1, y: 0 }
+  const c = (e.chase ??= { breath: CHASE.breath, coin: 0.5, bolt: 0, limp: 0, gifts: 0, t: 0 })
+  c.t += dt
+  if (c.gifts !== (e.gifts || 0)) {
+    c.gifts = e.gifts
+    c.limp = 1.4
+  }
+  c.limp = Math.max(0, c.limp - dt)
+  c.bolt = Math.max(0, c.bolt - dt)
+  // off for good once the street runs out, and never part of the crowd's fight
+  const leaving = (c.off ||= !w.room.rest || (!way.y && w.room.end - w.cam.x < CHASE.exit))
+  // run past, it turns tail
+  const lost = !way.y && gap < -16 && !c.limp
+  if ((leaving && e.x > w.right - 12) || (!way.y && e.x < w.left + 6)) {
+    e.gone = true
+    w.addFx({ type: 'puff', x: e.x, y: e.y, z: 25, life: 0.3, color: '#ffe14d' })
+    return
+  }
+  let v = CHASE.run
+  if (lost && !leaving) v = -0.7
+  else if (leaving) v = 1.8
+  else if (c.limp > 0) v = CHASE.limp
+  else {
+    if (gap < CHASE.near && c.breath > 0 && !c.bolt) {
+      c.bolt = CHASE.breath / 2
+      c.breath -= c.bolt
+      w.sfx('dodge')
+      w.addFx({ type: 'dust', x: e.x - 8, y: e.y, life: 0.3 })
+    }
+    if (c.bolt > 0) v = CHASE.bolt
+    else v *= clamp((CHASE.wait - gap) / (CHASE.wait - CHASE.lead), 0, 1)
+  }
+  v *= own
+  const [lo, hi] = w.floor
+  let ty = lo + (hi - lo) * (0.5 + 0.3 * Math.sin(c.t * 1.9))
+  if (way.y) {
+    // up or down the steps: it keeps to the far edge of the street, a few feet over from her
+    ty = way.y > 0 ? hi - 6 : lo + 6
+    if (!way.x) v = clamp((p.x + 46 - e.x) * 3, -120, 120)
+  }
+  if (Math.abs(v) < 20 && (!way.y || Math.abs(ty - e.y) < 6)) {
+    // far enough: it stands and looks back at her
+    e.vx = e.vy = 0
+    e.dir = Math.sign(-gap) || -1
+    e.frame = e.def.sprite[0]
+    return
+  }
+  seek(w, e, e.x + Math.sign(v) * 60, ty, Math.max(60, Math.abs(v)) / e.speed)
+  e.vx = v
+  e.dir = v < -20 ? -1 : 1
+  if (lost || leaving || c.bolt > 0) e.frame = e.def.sprite[3]
+  else if (c.limp > 0) e.frame = e.def.sprite[2]
+  c.coin -= dt
+  if (c.coin > 0 || lost || !w.room.rest || !w.onScreen(e.x, 8)) return
+  c.coin = CHASE.coin
+  w.drop(e.x - 10, e.y, 'coins')
+  Object.assign(w.pickups.at(-1), { value: CHASE.worth, vx: 0 })
+}
 
 export function crewBrain(w, e, dt, down, seek, startTell) {
   const p = w.player,
@@ -147,6 +229,7 @@ export function crewBrain(w, e, dt, down, seek, startTell) {
   if (e.def.daljip) return festivalBrain(w, e, ready, dx, dy, line, seek, tryAttack)
   if (e.def.folk) return folkBrain(w, e, ready, dx, dy, line, seek, tryAttack)
   if (role === 'courier') {
+    if (w.room.rest || e.chase) return chaseBrain(w, e, dt, seek)
     if (!e.escape) {
       e.escape = w.time + 7.5
       e.turns = 0

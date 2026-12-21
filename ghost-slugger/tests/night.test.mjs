@@ -28,6 +28,8 @@ import { MAX_SEAM, SEAM_IDS } from '../src/data/seams.js'
 import { jarAt } from '../src/sim/fortune.js'
 import { MIDDLE } from '../src/sim/passage.js'
 import { LEFT } from '../src/sim/world.js'
+import { feedBall, FULL } from '../src/sim/ball.js'
+import { heldLine } from '../src/view/hudplan.js'
 import { reflect } from '../src/sim/procs.js'
 import { updateShots } from '../src/sim/shots.js'
 import { streetEcho } from '../src/data/echo.js'
@@ -172,6 +174,8 @@ function crossing(stage, seed = 1, char = 'danbi') {
   w.pickups = []
   w.updateCamera(1 / 60)
   assert.ok(w.belt.fork)
+  // set down on the seam with the signs already read (a run's first fork holds it for that)
+  w.belt.fork.since -= 3
   return w
 }
 function resume(w) {
@@ -211,6 +215,110 @@ test('change lanes at the last step, including after a suspend. A runner staying
       assert.equal(!!next.belt.hunt, high)
     }
   }
+})
+
+test("a run's first fork can be read: signs from further out, no less than 2.2 s of them, no ball meanwhile", () => {
+  for (const stage of stages)
+    for (const first of [true, false]) {
+      const run = new Run({ arcade: true, stage, seed: 1 })
+      if (!first) run.stitches.roads[(stage + 5) % 6] = { up: true, id: 'fire', bonus: false, gain: 1 }
+      const w = new StreetWorld(run)
+      const i = alleyOf(w.blocks)
+      w.enterBlock(i - 1)
+      Object.assign(w, {
+        phase: 'go',
+        queue: [],
+        enemies: [],
+        props: [],
+        pickups: [],
+        device: null,
+        trial: null,
+      })
+      w.belt.gate = w.room.end
+      if (w.room.path) w.belt.rise = w.room.path.height
+      w.cam.x = Math.max(w.room.at, w.room.end - 540)
+      w.cam.y = w.room.y1
+      w.left = w.cam.x + LEFT
+      w.right = w.cam.x + VW - LEFT
+      w.player.x = w.left + 120
+      w.player.y = w.cam.y + MIDDLE
+      let up = null,
+        far = 0
+      for (let f = 0; f < 600 && w.room.index === i - 1; f++) {
+        w.step({ x: 1 })
+        if (!w.belt.fork || up != null) continue
+        up = w.time
+        far = w.room.end - w.cam.x
+        // a full gauge keeps its ball until a road is taken
+        w.belt.pulse = FULL
+        w.phase = 'fight'
+        feedBall(w, { kind: 'bat', fin: true, dir: 1 })
+        assert.ok(!w.belt.orb && w.belt.pulse === FULL)
+        w.phase = 'go'
+      }
+      assert.equal(w.room.index, i)
+      const shown = w.time - up
+      if (first) assert.ok(shown >= 2.2 && shown < 4, stage + ' ' + shown)
+      else assert.ok(far <= 290 && shown < 2.2, stage + ' ' + shown + ' ' + far)
+    }
+})
+
+// The street before a stage's alley with nobody on it and the slugger `at` px into the view, run to
+// the seam. Returns the side the signs stood on, frame by frame ({ right, at }).
+function runToFork(stage, char, at) {
+  const w = new StreetWorld(new Run({ arcade: true, stage, seed: 1, char }))
+  const i = alleyOf(w.blocks)
+  w.enterBlock(i - 1)
+  Object.assign(w, { phase: 'go', queue: [], enemies: [], props: [], pickups: [], device: null, trial: null })
+  w.belt.gate = w.room.end
+  if (w.room.path) w.belt.rise = w.room.path.height
+  Object.assign(w.cam, { x: Math.max(w.room.at, w.room.end - 519), y: w.room.y1 })
+  w.left = w.cam.x + LEFT
+  w.right = w.cam.x + VW - LEFT
+  const p = w.player
+  Object.assign(p, { x: w.cam.x + at, y: w.cam.y + MIDDLE })
+  const side = []
+  for (let f = 0; f < 600 && w.room.index === i - 1; f++) {
+    p.running = true
+    w.step({ x: 1 })
+    if (w.belt.fork) side.push({ right: w.belt.fork.right, at: p.x - w.cam.x })
+  }
+  assert.equal(w.room.index, i)
+  return side
+}
+test("a run's first signs stay where they came up: at most one change, and only out of her way", () => {
+  for (const char of ROSTER)
+    for (const at of [100, 150, 185, 199, 215, 260, 330]) {
+      const side = runToFork(0, char, at)
+      if (Math.abs(at - VW / 2) > 10) assert.equal(side[0].right, at < VW / 2)
+      const moves = side.filter((s, i) => i && s.right !== side[i - 1].right)
+      const label = char + ' from ' + at + ': ' + JSON.stringify(moves)
+      assert.ok(moves.length <= 1, label)
+      // left once she runs into the right pair, right once she falls back onto the left pair
+      for (const m of moves) assert.ok(m.right ? m.at < 150 : m.at > 250, label)
+      // she crosses the middle of the view with nothing moving
+      if (at > 180 && at < 220) assert.equal(moves.length, 0, label)
+    }
+})
+
+test('the fork takes the strip from the ball at once, and its line goes with its signs', () => {
+  const w = { time: 5, belt: { fork: null } }
+  const ball = { text: 'STAND ON', kind: 'ball' },
+    fork = { text: 'CROWN / REST', kind: 'prompt' },
+    danger = { text: 'COUNTER', kind: 'danger' }
+  assert.equal(heldLine(w, ball), ball)
+  w.time += 0.1
+  w.belt.fork = {}
+  assert.equal(heldLine(w, fork), fork)
+  w.time += 0.1
+  // held against a flicker while the signs stand, never against danger
+  assert.equal(heldLine(w, null), fork)
+  assert.equal(heldLine(w, danger), danger)
+  w.time += 2
+  assert.equal(heldLine(w, fork), fork)
+  w.time += 0.1
+  w.belt.fork = null
+  assert.equal(heldLine(w, null), null)
 })
 
 test('a throw cannot spend an alley while the runner is down. A held turn can finish after standing up', () => {

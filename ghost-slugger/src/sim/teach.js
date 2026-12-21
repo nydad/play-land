@@ -3,6 +3,7 @@
 // Every rule that decides it lives in the tables below.
 
 import { incomingGong } from './folk.js'
+import { SP_UNIT } from '../data/spirit.js'
 import { stripBusy as hudBusy, stripShows, shownReceipt, isDuel } from '../view/hudplan.js'
 
 // One row per night of a fresh profile (row 0 is its first run). A key left out is the full
@@ -51,12 +52,14 @@ export function clearAround(w, r, across = 48) {
 
 // The spacing of new lines.
 //   gap     seconds from one line read to the next new line
+//   soon    the gap for a rookie's DODGE (hit twice and never rolled) and SPECIAL (the bar is full)
 //   show    seconds a line is on screen in all; hidden time (the strip, a banner) does not count
 //   read    seconds on screen before a line counts as taught (and takes its district and gap)
 //   hold    a line hidden longer than this is dropped; unread, it is as if it never came up
 //   lull    px: nobody this close when a line comes up
 //   settle  seconds of a quiet strip before a new line
-export const TEACH = { gap: 60, show: 4.4, read: 1.5, hold: 10, lull: 120, settle: 0.5 }
+//   crowd   seconds of a full SPECIAL bar before its line stops waiting for that lull
+export const TEACH = { gap: 60, soon: 10, show: 4.4, read: 1.5, hold: 10, lull: 120, settle: 0.5, crowd: 5 }
 // A move used this many times in a run is taught without its line.
 const USED = 3
 
@@ -140,13 +143,20 @@ export function pendingLessons(save, char) {
   return list
 }
 
+// Two of a rookie's own lines are read once per profile (bankLessons), not once a night: the
+// CHARGE and the SPECIAL.
+const BASICS = ['charge', 'special']
+
 // newRun: which night this is, and what it may teach. DAILY teaches nothing.
 export function setupNight(run, save, o = {}) {
   const night = nightFor(save, o)
   if (night) run.night = night
   run.lessons = o.daily ? [] : pendingLessons(save, run.char)
   run.lessonFrom = night?.lessons ?? 0
-  if (!o.daily) run.told = toldOf(save)
+  if (!o.daily) {
+    run.told = toldOf(save)
+    run.basics = Object.fromEntries(BASICS.filter((id) => save.taught?.[id]).map((id) => [id, 1]))
+  }
   return run
 }
 
@@ -221,6 +231,11 @@ export function bankLessons(save, run) {
       changed = true
     }
   }
+  for (const id of BASICS)
+    if (!taught[id] && l.shown?.[id] != null) {
+      taught[id] = 1
+      changed = true
+    }
   for (const id in run.told || {})
     if (!taught[HOW + id]) {
       taught[HOW + id] = 1
@@ -247,6 +262,8 @@ export function learn(w) {
   const hurt = p.st === 'hurt' || p.st === 'knock'
   if (hurt && !l.reeling) l.hurts = (l.hurts || 0) + 1
   l.reeling = hurt
+  // since when the SPECIAL bar has been full
+  l.full = p.sp >= SP_UNIT ? (l.full ?? l.clock) : null
   // the ball's strip cue counts as a new line the first time it shows
   if (w.belt?.orb && l.shown?.ball == null) mark(l, 'ball')
   readSetPiece(w, l)
@@ -322,15 +339,17 @@ export function teachTip(w, k, o = {}) {
   // live feedback on a CHARGE the line has already asked for
   if (rookie && !run.stage && l.shown?.charge != null && !retired(w, 'charge') && p.st === 'charge')
     return p.focus > 0 ? null : lineOf(w, 'charge', keys, sweet)
-  if (l.lastNew != null && l.clock - l.lastNew < TEACH.gap) return null
+  const since = l.lastNew == null ? Infinity : l.clock - l.lastNew
+  if (since < TEACH.soon) return null
   if (l.busyAt != null && l.clock - l.busyAt < TEACH.settle) return null
   const next = nextLine(w, l, rookie)
-  if (!next) return null
+  if (!next || (since < TEACH.gap && next !== 'dodge' && next !== 'special')) return null
   // a set piece's line read a moment ago holds a combo lesson, not a rookie's survival line
   if (lessonDef(next) && l.lastHow != null && l.clock - l.lastHow < TEACH.gap) return null
-  // a reflectable shot is the lesson, and the opening three stand in a row for the CHARGE;
-  // everything else waits for an open street
-  if (next !== 'reflect' && !opening(w) && !clearAround(w, TEACH.lull)) return null
+  // a reflectable shot is the lesson, the opening three stand in a row for the CHARGE, and a
+  // crowd that never thins is what the SPECIAL is for; everything else waits for an open street
+  const crowded = next === 'special' && l.clock - l.full > TEACH.crowd
+  if (next !== 'reflect' && !crowded && !opening(w) && !clearAround(w, TEACH.lull)) return null
   l.on = { id: next, vis: 0, seen: l.clock }
   return showLine(w, l, keys, sweet)
 }
@@ -347,14 +366,24 @@ function showLine(w, l, k, sweet) {
 }
 // the first pack of the night walks in and lines up for a line drive (sim/street.js opener)
 const opening = (w) => w.room.opener && w.wave === 0 && w.phaseT < 3
+const known = (run, l, id) => l.shown?.[id] != null || !!run.basics?.[id]
 // what may start now, in priority order
 function nextLine(w, l, rookie) {
   const run = w.run,
     p = w.player,
     b = w.belt,
     shown = l.shown || {}
-  if (rookie && !run.stage && shown.charge == null && !l.sweet && !l.homer && !w.boss) return 'charge'
+  if (rookie && !run.stage && !known(run, l, 'charge') && !l.sweet && !l.homer && !w.boss) return 'charge'
   if (rookie && run.stage <= 1 && shown.dodge == null && !l.dodge && l.hurts >= 2) return 'dodge'
+  if (
+    rookie &&
+    !known(run, l, 'special') &&
+    !retired(w, 'special') &&
+    p.sp >= SP_UNIT &&
+    w.phase === 'fight' &&
+    w.enemies.some((e) => !e.dead && !e.ally && w.onScreen(e.x, 12))
+  )
+    return 'special'
   if (
     rookie &&
     shown.reflect == null &&
@@ -383,6 +412,7 @@ function retired(w, id) {
   if (id === 'charge') return l.sweet || l.homer
   if (id === 'dodge') return l.dodge
   if (id === 'reflect') return l.reflect
+  if (id === 'special') return run.tally.spells > 0 || run.tally.greatSpells > 0
   return false
 }
 function lineOf(w, id, k, sweet) {
@@ -402,5 +432,6 @@ function lineOf(w, id, k, sweet) {
   }
   if (id === 'dodge') return { id, text: k.c === 'DODGE' ? 'DODGE' : k.c + '  DODGE', tone: 'cyan' }
   if (id === 'reflect') return { id, text: k.a + '  JUST HIT', tone: 'cyan' }
+  if (id === 'special') return { id, text: k.d + '  SPECIAL', tone: 'cyan' }
   return null
 }

@@ -237,7 +237,9 @@ export function updateEnemy(w, e, dt) {
       break
     }
     case 'move':
-      brain(w, e, dt)
+      // in front of a throw: it stands and stares while the body goes up (player.js throwIt)
+      if (w.player.grab?.tech?.lane?.includes(e)) e.vx = e.vy = 0
+      else brain(w, e, dt)
       break
     case 'tell':
       e.vx = approach(e.vx, 0, 300 * dt)

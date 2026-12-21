@@ -409,10 +409,10 @@ function learn(w) {
 }
 
 // One line at a time, chosen by sim/teach.js: an escape prompt, a threat, the first night's
-// three verbs, then at most one combo branch per district, each in a quiet moment.
+// own verbs, then at most one combo branch per district, each in a quiet moment.
 const TONES = { cyan: C.cyan, gold: C.gold, cream: C.cream }
 export function fightTip(game, w) {
-  const k = { a: btn(game, 'a'), b: btn(game, 'b'), c: btn(game, 'c') }
+  const k = { a: btn(game, 'a'), b: btn(game, 'b'), c: btn(game, 'c'), d: btn(game, 'd') }
   // the hazard plate names the area first; only an escape prompt cuts in
   const tip = teachTip(w, k, { held: !!gimPlate(w), sweet: (p) => sweetAtRelease(p, w.b, 1 / 60) })
   return tip && { text: tip.text, col: TONES[tip.tone] || C.cream, fill: tip.fill }

@@ -247,6 +247,13 @@ export function drawPitch(w, hit = 'Z') {
     g.star(e.x + 8, e.y - e.z - 28, spark + 4, spark + 1, 5, w.time * 6, '#e53815')
     g.star(e.x + 8, e.y - e.z - 28, spark + 2, spark, 5, w.time * 6, '#fff080')
   }
+  // on the bat there is no tail yet: the freeze shows the barrel meeting it
+  const onBat = gold && !a.banked && a.t < 0.03
+  if (onBat) {
+    g.ellipse(x, y, 11, 11, tint)
+    spiritBall(x, y, w.run.stitches.first, true)
+    return
+  }
   if (!back || a.t < RETURN) tail(a, tint, w.time, dx, dy, gold)
   const thread = Object.keys(a.levels)
   // One ribbon per colour tracks the effects without a new HUD row.
@@ -316,8 +323,7 @@ const kilo = (n) => (n % 1000 ? (n / 1000).toFixed(1) : n / 1000) + 'K'
 export function signpost(w) {
   const fork = w.belt.fork
   const top = upperLane(w)
-  const centre = (w.player.x - w.cam.x) * ZOOM
-  const base = centre > 240 ? 10 : 323
+  const base = fork.right ? 323 : 10
   const t = w.time - fork.since
   // Short coloured arrows on the two tracks, clear of the slugger.
   for (const up of [true, false]) {

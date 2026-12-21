@@ -524,7 +524,7 @@ export function drawNight(seed) {
       s.front = !!s.leader && s.role !== 'mid' && encounter(stage, s.row).front
       s.run = s.role === 'act' && !s.leader && encounter(stage, s.row).run
       if (s.role === 'rest') {
-        s.groups = [[{ c: 'goldbag', rear: true }]]
+        s.groups = [[{ c: 'goldbag' }]]
         s.limit = 1
         continue
       }

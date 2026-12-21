@@ -95,7 +95,10 @@ test('charms answer the batter: PLAIN off a plain hit, STREET off a deliberate o
 test('a throw takes almost half of what is left and bowls everyone in the lane', () => {
   const { w, p, add, step, until } = lab('taejin')
   const held = add(18, 'talgwi', { st: 'move', cd: 10, hp: 200, max: 200 })
-  const lane = [60, 95, 130].map((dx) => add(dx, 'talgwi', { st: 'move', cd: 10, hp: 200, max: 200 }))
+  // standing in the lane; walkers are tests/moves.test.mjs
+  const lane = [60, 95, 130].map((dx) =>
+    add(dx, 'talgwi', { st: 'move', cd: 10, hp: 200, max: 200, speed: 0 })
+  )
   until((p) => p.st === 'grab', { x: 1 })
   const score = w.run.score
   step({ ...tap, x: 1 })

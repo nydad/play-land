@@ -327,7 +327,7 @@ export function stripLine(w, cues = {}) {
 // A line stays up LINE_HOLD seconds once shown, so a call that flickers (a wind-up, the ball
 // between two phases) reads as one; only a more urgent line cuts it short.
 export const LINE_HOLD = 1.2
-const RANK = { warning: 5, danger: 4, prompt: 3, ball: 3, hint: 2, objective: 1 }
+const RANK = { warning: 5, danger: 4, prompt: 3.5, ball: 3, hint: 2, objective: 1 }
 const HELD = new WeakMap() // world -> { line, t }
 // The line the strip last drew, and when (hud.js draws whatever heldLine returns). A set piece's
 // line counts as read only while it is on screen (sim/teach.js learn): the last drawing stands
@@ -346,7 +346,9 @@ function holdLine(w, line) {
   const h = HELD.get(w)
   // the same call with fresh words (a tally, a countdown) takes over at once
   if (h && line && line.kind === h.line.kind) return (h.line = line)
-  const young = h && w.time >= h.t && w.time - h.t < LINE_HOLD
+  // the fork's line goes with its signs, not a hold later
+  const passed = h?.line.kind === 'prompt' && !w.belt?.fork
+  const young = h && !passed && w.time >= h.t && w.time - h.t < LINE_HOLD
   if (young && (!line || RANK[line.kind] <= RANK[h.line.kind])) return h.line
   HELD.set(w, line ? { line, t: w.time } : null)
   return line

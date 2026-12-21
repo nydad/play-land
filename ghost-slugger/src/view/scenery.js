@@ -4,20 +4,45 @@ import { district, HIGH, nextTo } from '../data/districts.js'
 export const PARALLAX = 0.63
 // Past this width a painting is stretched until its wheels turn oval.
 const WIDE = 640
-// A strip laid end to end from x0 to x1, every other repeat back to
-// front, so a join always meets its own reflection and never cuts a
-// light in half. u is the first source column, k the repeat.
-export function repeats(x0, x1, width, origin) {
+// A strip laid end to end from x0 to x1. With turn, every other repeat
+// is back to front, so a join always meets its own reflection and never
+// cuts a light in half. u is the first source column, k the repeat.
+export function repeats(x0, x1, width, origin, turn = true) {
   const out = []
   for (let x = x0; x < x1;) {
     const k = Math.floor((x - origin) / width),
       into = x - origin - k * width,
       n = Math.min(width - into, x1 - x),
-      back = !!(k & 1)
+      back = turn && !!(k & 1)
     out.push({ x, n, k, back, u: back ? width - into - n : into })
     x += n
   }
   return out
+}
+// Where to cut between two overlapping pictures, lap columns wide: for each
+// row the column where they differ least, never more than one column from
+// the row above. In stone that runs along the joints, on a roof along a rib.
+export function seam(lap, rows, differ) {
+  const from = new Int8Array(lap * rows)
+  let cost = Float64Array.from({ length: lap }, (_, x) => differ(x, 0)),
+    next = new Float64Array(lap)
+  for (let y = 1; y < rows; y++) {
+    for (let x = 0; x < lap; x++) {
+      let step = 0
+      if (x > 0 && cost[x - 1] < cost[x]) step = -1
+      if (x < lap - 1 && cost[x + 1] < cost[x + step]) step = 1
+      next[x] = cost[x + step] + differ(x, y)
+      from[y * lap + x] = step
+    }
+    ;[cost, next] = [next, cost]
+  }
+  const path = new Array(rows)
+  let x = cost.indexOf(Math.min(...cost))
+  for (let y = rows - 1; y >= 0; y--) {
+    path[y] = x
+    x += from[y * lap + x]
+  }
+  return path
 }
 // The flights of one crossing as they are drawn. On a landing the street
 // behind shows between two of them: a slit too narrow to read as a street
@@ -34,6 +59,23 @@ export function flights(spans, landing, arena = Infinity) {
     }
   }
   return out
+}
+// A long stretch in panels of at most one painting each. The first is its
+// own, the second a neighbour's, and the third is its own again as soon as
+// the first has left the screen.
+export function split(width, rolling = false) {
+  // The train rolls on for as long as the platform does.
+  const n = rolling ? 1 : Math.max(1, Math.ceil(width / WIDE))
+  if (n === 2) {
+    const own = Math.min(WIDE, width - 300)
+    return [own, width - own]
+  }
+  if (n === 3) {
+    const between = Math.max(W, width - 2 * WIDE),
+      own = (width - between) >> 1
+    return [own, between, width - between - own]
+  }
+  return Array.from({ length: n }, (_, j) => Math.floor((width * (j + 1)) / n) - Math.floor((width * j) / n))
 }
 const cache = new WeakMap()
 export function scenery(w) {
@@ -92,19 +134,36 @@ export function scenery(w) {
   // No picture comes back while its last showing is still on the screen.
   const seen = new Map()
   const clear = (plate, x) => !(x - seen.get(plate) < W)
+  const shown = new Map()
+  const count = (plate) => shown.get(plate) ?? 0
   for (const { a, x, to, next } of runs) {
-    const width = to - x
-    // The train rolls on for as long as the platform does.
-    const n = w.stage === 2 && a.plate === 0 ? 1 : Math.max(1, Math.ceil(width / WIDE))
-    for (let j = 0; j < n; j++) {
-      const left = x + Math.floor((width * j) / n),
-        right = x + Math.floor((width * (j + 1)) / n)
-      const plate =
-        [a.plate, ...nextTo(w.stage, a.plate).filter((p) => to - right >= W || !next.includes(p))].find((p) =>
-          clear(p, left)
-        ) ?? a.plate
-      panels.push({ ...a, plate, x: left, width: right - left, alt: +!clear(plate, left) })
+    let widths = split(to - x, w.stage === 2 && a.plate === 0)
+    // Its picture is still in view: the neighbour bridges the gap instead.
+    if (widths.length === 2 && !clear(a.plate, x)) {
+      const gap = Math.max(widths[1], seen.get(a.plate) + W - x)
+      widths = [gap, to - x - gap]
+    }
+    let left = x,
+      told = false
+    for (const width of widths) {
+      const right = left + width
+      // A neighbour goes first until the street has shown it twice, its own
+      // stretch further on included. Then whatever has been up the least.
+      const rank = ({ plate, close, last }) => {
+        const n = count(plate) + (last > a.row)
+        return close && n < 2 ? n - 2 : n
+      }
+      const rest = nextTo(w.stage, a.plate)
+        .filter((p) => to - right >= W || !next.includes(p.plate))
+        .sort((p, q) => rank(p) - rank(q))
+        .map((p) => p.plate)
+      const order = count(a.plate) > (told ? 1 : 2) ? [...rest, a.plate] : [a.plate, ...rest]
+      const plate = order.find((p) => clear(p, left)) ?? a.plate
+      panels.push({ ...a, plate, x: left, width, alt: +!clear(plate, left) })
+      told ||= plate === a.plate
       seen.set(plate, right)
+      shown.set(plate, count(plate) + 1)
+      left = right
     }
   }
   panels.push({ ...spans.at(-1), x: end - 5, width: W + 16, boss: true })

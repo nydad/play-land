@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { scenery, repeats, flights } from '../src/view/scenery.js'
+import { scenery, repeats, flights, seam, split, PARALLAX } from '../src/view/scenery.js'
 import { crossings, px } from '../src/view/wayfinding.js'
 import { district, HIGH, nextTo } from '../src/data/districts.js'
 import { W } from '../src/core/util.js'
@@ -63,12 +63,59 @@ test('no painting stands next to itself or comes back while it is still on the s
   for (let stage = 0; stage < 6; stage++) check(street(stage, 3, null, fixedRun), `7.0 STAGE ${stage + 1}`)
 })
 
+test('a street never leans on one painting: twice, three times where its own rows ask for it', () => {
+  for (const [stage, seed, up] of nights(60)) {
+    const shown = new Map()
+    for (const { plate } of scenery(street(stage, seed, up)).panels)
+      shown.set(plate, (shown.get(plate) ?? 0) + 1)
+    const most = [1, 2, 6].includes(stage + 1) ? 2 : 3
+    for (const [plate, n] of shown) assert.ok(n <= most, `STAGE ${stage + 1} seed ${seed}: ${plate} x${n}`)
+  }
+})
+
+test('a road locking in changes nothing that is already on the screen', () => {
+  const far = 1.2 * PARALLAX
+  const view = (w) => {
+    const { at } = w.blocks.find((b) => b.alley)
+    const edge = Math.round(at * far) + W + 12
+    const { panels, floors } = scenery(w)
+    return [
+      panels
+        .filter((p) => p.x < edge)
+        .map((p) => [p.plate, p.x, p.x + p.width < edge ? p.width : 'on past the edge']),
+      floors.filter((f) => f.x < px(at) + W + 12),
+    ]
+  }
+  let n = 0
+  for (const [stage, seed, up] of nights()) {
+    const open = street(stage, seed)
+    if (!open.blocks.some((b) => b.alley)) continue
+    assert.deepEqual(view(street(stage, seed, up)), view(open), `STAGE ${stage + 1} seed ${seed}`)
+    n++
+  }
+  assert.ok(n > 200)
+})
+
+test('a long stretch is split so its own painting can come back', () => {
+  for (let width = 641; width < 2600; width += 7) {
+    const parts = split(width)
+    assert.equal(
+      parts.reduce((a, b) => a + b),
+      width
+    )
+    for (const p of parts) assert.ok(p >= 300 && p <= 640, `${width}: ${parts}`)
+    if (parts.length === 3) assert.ok(parts[1] >= W)
+  }
+  assert.deepEqual(split(1900, true), [1900])
+})
+
 test('every painting a street can show belongs to its district', () => {
   for (const [stage, seed, up] of nights()) {
     const { plates, bossPlate } = STAGES[stage]
     const own = new Set([...plates, bossPlate, 0, 1, 2])
     assert.ok(own.has(HIGH[stage].plate))
-    for (const p of [0, 1, ...plates]) for (const q of nextTo(stage, p)) assert.ok(own.has(q), String(q))
+    for (const p of [0, 1, ...plates])
+      for (const q of nextTo(stage, p)) assert.ok(own.has(q.plate), String(q.plate))
     for (const { plate } of scenery(street(stage, seed, up)).panels)
       assert.ok(own.has(plate), `STAGE ${stage + 1} seed ${seed}: ${plate}`)
   }
@@ -101,6 +148,24 @@ test('a repeated floor strip meets its own reflection at every join', () => {
         assert.equal(b.k, a.k + 1)
       }
     }
+})
+
+test('a cut between two pictures keeps to where they agree and never jumps a column', () => {
+  // a joint that wanders between 6 and 16
+  const joint = (y) => 11 + Math.round(5 * Math.sin(y / 9))
+  const path = seam(24, 200, (x, y) => (x === joint(y) ? 0 : 100))
+  assert.equal(path.length, 200)
+  for (const [y, x] of path.entries()) {
+    assert.equal(x, joint(y))
+    if (y) assert.ok(Math.abs(x - path[y - 1]) <= 1)
+  }
+  // a strip that loops runs on unflipped, column after column
+  const row = repeats(-12, W + 12, 208, -37, false)
+  for (const [i, a] of row.entries()) {
+    assert.equal(a.back, false)
+    assert.equal(a.u, (((a.x + 37) % 208) + 208) % 208)
+    if (row[i + 1]) assert.equal(a.u + a.n, 208)
+  }
 })
 
 test('flights leave no slit between them and none of them stands in the arena', () => {

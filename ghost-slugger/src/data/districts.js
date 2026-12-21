@@ -94,19 +94,25 @@ export const HIGH = [
   { plate: 'altar', ground: 7 },
 ]
 // A stretch longer than one painting goes on with a neighbour from the
-// same district, never with the same picture again. Best match first,
-// then whatever else the district has.
+// same district, never with the same picture again.
 const neighbours = [
-  { market: [0], 0: ['market'], 1: ['market'], cages: ['east1'], east0: ['market', 'cages'] },
+  { market: [0], 0: ['east1'], 1: ['east1', 'cages'], cages: ['east1'], east0: ['cages', 'east1'] },
   { arcade: ['east2'], 1: ['east3', 'arcade'], east3: ['arcade'], 0: ['detour0'], ballpark: ['detour0'] },
   { south0: ['station'], south1: ['sideways2'], storm3: ['south1', 'station'], station: ['south1'] },
   { bridge: ['south2'], 0: ['south2'], 1: ['south2', 'bridge'], storm2: ['south3'], temple: [1] },
   { 0: ['sideways3', 'north0'], 1: ['switchback3'], north1: ['switchback3'], roof: ['north0', 'north1'] },
   { 0: ['forest'], 1: ['storm0', 'altar'], north2: ['forest', 0], palace: ['north3', 'storm0'] },
 ]
-export const nextTo = (stage, plate) => [
-  ...new Set([...(neighbours[stage][plate] || []), ...stops[stage].map((row) => row[1])]),
-]
+// Every painting of the district, the neighbours of this one first, with the
+// last row that is known for it.
+export const nextTo = (stage, plate) => {
+  const close = neighbours[stage][plate] || []
+  return [...new Set([...close, ...stops[stage].map((row) => row[1])])].map((p) => ({
+    plate: p,
+    close: close.includes(p),
+    last: stops[stage].findLast((row) => row[1] === p)?.[0] ?? -1,
+  }))
+}
 export function district(stage, index, boss = false) {
   const table = stops[stage]
   let plate, ground

@@ -23,7 +23,7 @@ import { batDevice } from './devices.js'
 import { startFall } from './knockdown.js'
 import { clamp, approach, bodyW, VW } from '../core/util.js'
 import { cutKite } from './daljip.js'
-import { spearTip } from './marks.js'
+import { spearTip, counterOpen } from './marks.js'
 import { onBase, runningAttack, followThrough } from './hit-run.js'
 import { blankFrame } from '../core/input.js'
 import { CHARACTERS } from '../data/characters.js'
@@ -277,6 +277,14 @@ ATTACKS.fungo = FUNGO
 ATTACKS.heave = HEAVE
 ATTACKS.toss = TOSS
 const STREET_MOVES = streetMoves(ATTACKS)
+// The COUNTER flash on this foe (view/world.js): a set tap begun now, swung its way. The opening
+// swing and the foe it would step onto are hers; the rule is marks.js counterOpen.
+const OPENING = {}
+export function counterFlash(w, e) {
+  const p = w.player,
+    a = (OPENING[p.sheet] ??= ownSwing(p, 'j1', STREET_MOVES.j1))
+  return counterOpen(w, e, a, aimTarget(w, p, a, Math.sign(e.x - p.x) || p.dir))
+}
 const SPEED = 92,
   SPEED_Y = 58,
   RUN = 1.85 // run speed over walk speed

@@ -1,47 +1,129 @@
-// The COUNTER flash (view/world.js) is drawn by marks.js counterOpen. It must say exactly what the
-// sim does (street.js hit): a set swing begun on it counters, and none begun without it does.
+// The COUNTER flash (view/world.js) is drawn by player.js counterFlash (marks.js counterOpen). It
+// must say exactly what the sim does (street.js hit, player.js strike): a set tap begun on it
+// counters, and none begun without it does. Too far, too late, too short, turned away: no flash,
+// no counter.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lab } from './lib/lab.mjs'
 import { Run } from '../src/sim/run.js'
 import { World } from '../src/sim/world.js'
-import { counterOpen, COUNTER_TELL, FLASH_TIME, COUNTER_SET } from '../src/sim/marks.js'
+import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
+import { blankFrame } from '../src/core/input.js'
+import { counterFlash } from '../src/sim/player.js'
+import { COUNTER_TELL, COUNTER_LATE, FLASH_TIME } from '../src/sim/marks.js'
 
-const tap = { a: true, pa: true }
+const tap = { ...blankFrame(), a: true, pa: true }
+const clone = (w) => {
+  const d = JSON.parse(JSON.stringify({ r: w.run, s: captureStreet(w) }))
+  return restoreStreet(Run.fromJSON(d.r), d.s)
+}
+const flash = counterFlash
 
-// Stand set, swing on the frame the wind-up has `left` seconds to go, and report whether the
-// flash was up on that frame and whether the blow was countered.
-function swingAt(type, left, o = {}) {
-  const t = lab()
-  const e = t.add(34, type, { tell: 0.6, t: 0, hp: 4000, max: 4000, kind: 'melee', ...o })
-  t.p.stillFor = COUNTER_SET + 1
-  t.until(() => e.st !== 'tell' || e.tell - e.t <= left + 1e-9)
-  const flash = counterOpen(t.w, e)
-  t.step(tap)
-  for (let i = 0; i < 40 && e.st === 'tell'; i++) t.step()
-  return { flash, counter: !!t.w.run.tally.counters }
+// A street world in which this foe has just begun its own wind-up, of its own kind.
+function windUp(type, char = 'danbi') {
+  for (const start of [50, 70, 90, 30, 120]) {
+    const t = lab(char)
+    const e = t.add(start, type, { st: 'move', t: 0, tell: 0, hp: 4000, max: 4000, cd: 0 })
+    e.frame = e.def.sprite[0]
+    for (let i = 0; i < 400; i++) {
+      t.step()
+      if (e.st === 'tell' && e.tell >= COUNTER_TELL && e.t < 0.02) return t.w
+    }
+  }
+  assert.fail(type + ' never wound up')
+}
+// Put her `dx` in front of the foe, let the wind-up run to `left`, stand her set and tap.
+function trial(w0, dx, left, as) {
+  const w = clone(w0)
+  const e = w.enemies.find((o) => o.st === 'tell')
+  const p = w.player
+  if (as) w.b.atkSpeed = as
+  Object.assign(p, { x: e.x + e.dir * dx, y: e.y, dir: -e.dir })
+  while (e.st === 'tell' && e.tell - e.t > left + 1e-6) {
+    w.step(blankFrame())
+    p.stillSince = p.calmSince = w.time - 1
+  }
+  const open = flash(w, e)
+  w.step(tap)
+  for (let j = 0; j < 40 && e.st === 'tell'; j++) w.step(blankFrame())
+  return { open, counter: !!w.run.tally.counters }
 }
 
-test('a set swing begun on the flash counters; one begun before it does not', () => {
-  for (const type of ['talgwi', 'redmask', 'guard', 'tokenimp', 'byeolgam', 'chasa'])
-    for (const left of [0.3, 0.25, FLASH_TIME, 0.17, 0.14]) {
-      const { flash, counter } = swingAt(type, left)
-      assert.equal(flash, left <= FLASH_TIME + 1e-9, type + ' flash at ' + left)
-      assert.equal(counter, flash, type + ' counter at ' + left)
+test('the flash shows exactly when a set tap counters: near and far, early and late', () => {
+  const seen = { near: 0, far: 0, late: 0 }
+  // melee, kick, pike (its live tip reaches further), parry, lunge, arrow, spark, axe whirl, dive
+  for (const type of [
+    'talgwi',
+    'gaeguri',
+    'chang',
+    'geomgwi',
+    'wolf',
+    'gungsu',
+    'tokenimp',
+    'axechain',
+    'mulgwi',
+  ]) {
+    const w0 = windUp(type)
+    for (const dx of [30, 50, 80, 110])
+      for (const left of [FLASH_TIME, 0.17, 0.14, 0.12, 0.1, 0.08, 0.05]) {
+        const { open, counter } = trial(w0, dx, left)
+        assert.equal(open > 0, counter, `${type} at ${dx} px, ${left} s left`)
+        if (counter) seen.near++
+        else if (left >= 0.12) seen.far++
+        else seen.late++
+      }
+  }
+  // the cue is not vacuous: it shows, and it stays off both out of reach and too late
+  assert.ok(seen.near > 40 && seen.far > 20 && seen.late > 10, JSON.stringify(seen))
+})
+
+test('a faster bat keeps the flash on longer; the white star is the last of it', () => {
+  const frames = {}
+  for (const as of [1, 1.35]) {
+    const w0 = windUp('talgwi', 'gangsoe')
+    let last = null
+    frames[as] = 0
+    for (let f = 13; f >= 2; f--) {
+      const { open, counter } = trial(w0, 40, f / 60, as)
+      assert.equal(open > 0, counter, `x${as} at ${f} frames left`)
+      if (open > 0) [last, frames[as]] = [open, frames[as] + 1]
     }
+    assert.ok(last > 0 && last <= COUNTER_LATE, 'the flash ends white, x' + as)
+  }
+  assert.ok(frames[1.35] > frames[1], JSON.stringify(frames))
+})
+
+test('a boss wind-up in reach flashes and counters', () => {
+  for (const left of [FLASH_TIME, 0.14, 0.1]) {
+    const t = lab()
+    const e = t.add(34, 'chasa', { tell: 0.6, t: 0, hp: 4000, max: 4000, kind: 'melee' })
+    t.until(() => e.tell - e.t <= left + 1e-9)
+    t.p.stillSince = t.p.calmSince = t.w.time - 1
+    assert.ok(flash(t.w, e) > 0, 'chasa flash at ' + left)
+    t.step(tap)
+    for (let i = 0; i < 40 && e.st === 'tell'; i++) t.step()
+    assert.ok(t.w.run.tally.counters, 'chasa counter at ' + left)
+  }
 })
 
 test('no flash on a wind-up too short to read or aimed away, and no counter off it', () => {
-  for (const type of ['talgwi', 'tokenimp']) {
-    const short = swingAt(type, 0.15, { tell: COUNTER_TELL - 0.02 })
-    assert.deepEqual(short, { flash: false, counter: false }, type + ' short')
-    const away = swingAt(type, 0.15, { dir: 1 })
-    assert.deepEqual(away, { flash: false, counter: false }, type + ' away')
+  for (const [o, why] of [
+    [{ tell: COUNTER_TELL - 0.02 }, 'short'],
+    [{ dir: 1 }, 'away'],
+  ]) {
+    const t = lab()
+    const e = t.add(34, 'talgwi', { tell: 0.6, t: 0, hp: 4000, max: 4000, kind: 'melee', ...o })
+    e.t = e.tell - 0.15
+    t.p.stillSince = t.p.calmSince = t.w.time - 1
+    assert.equal(flash(t.w, e), 0, why)
+    t.step(tap)
+    for (let i = 0; i < 40 && e.st === 'tell'; i++) t.step()
+    assert.equal(t.w.run.tally.counters ?? 0, 0, why)
   }
   // the map's rooms have no COUNTER, so no flash either
   const run = new Run({ seed: 2 })
   run.newStage()
   const w = new World(run, run.makeRoom(run.map.nodes.find((n) => n.kind === 'fight')))
-  const e = { st: 'tell', tell: 0.6, t: 0.5, x: w.player.x + 30, dir: -1 }
-  assert.equal(counterOpen(w, e), false)
+  const e = { st: 'tell', tell: 0.6, t: 0.5, x: w.player.x + 30, y: w.player.y, dir: -1, def: { w: 9 } }
+  assert.equal(flash(w, e), 0)
 })

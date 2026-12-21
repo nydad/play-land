@@ -9,7 +9,7 @@ import { fault, silkRing } from './troupe.js'
 import { SPELL_GOLD } from '../data/spirit.js'
 import { thread, drawBrass, drawGuardian, drawPot, jewel } from './folk.js'
 import { crossed } from '../sim/weave.js'
-import { COUNTER_TIME, spearTip, counterOpen } from '../sim/marks.js'
+import { COUNTER_TIME, COUNTER_LATE, spearTip } from '../sim/marks.js'
 import { onBase } from '../sim/hit-run.js'
 import { onBeat } from '../sim/rally.js'
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
@@ -18,7 +18,7 @@ import { bossSprite, bossKeyline } from './bossbreak.js'
 import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
 import { playPose } from '../sim/showdowns.js'
-import { sweetAtRelease } from '../sim/player.js'
+import { sweetAtRelease, counterFlash } from '../sim/player.js'
 import { BLAST, BLAST_FUSE } from '../sim/enemy.js'
 import { guardUp, markDepth, pillarLive, tracking, SHOT_DEPTH } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
@@ -1081,7 +1081,6 @@ function drawEnemy(w, e) {
     if (e.st === 'tell') {
       const tip = spearTip(e),
         left = e.tell - e.t
-      const glow = left <= COUNTER_TIME ? '#fff9ec' : '#ffcd52'
       if (e.kind === 'parry' && left > COUNTER_TIME) {
         for (let i = -3; i < 3; i++)
           g.line(
@@ -1093,12 +1092,14 @@ function drawEnemy(w, e) {
             1.6
           )
       }
-      // the COUNTER flash: on every wind-up a swing begun now can still counter (sim/marks.js)
-      if (counterOpen(w, e)) {
+      // the COUNTER flash: a set tap begun now counters this wind-up (sim/marks.js counterOpen)
+      const open = counterFlash(w, e)
+      if (open) {
         const tx = tip?.x ?? x + e.dir * 20 * sc,
-          ty = y - (tip?.z ?? e.def.h * sc * 0.62)
+          ty = y - (tip?.z ?? e.def.h * sc * 0.62),
+          late = open <= COUNTER_LATE
         g.star(tx, ty, 11, 3, 4, 0, INK)
-        g.star(tx, ty, left <= COUNTER_TIME ? 10 : 7, 2, 4, 0, glow)
+        g.star(tx, ty, late ? 10 : 7, 2, 4, 0, late ? '#fff9ec' : '#ffcd52')
         g.ellipse(tx, ty, 2, 2, '#fffdee')
       }
     }

@@ -1,7 +1,7 @@
 // One credit's worth of night: run state, the per-stage route map, rooms and rewards.
 import { firstBall } from './fork.js'
 import { Rng, clamp } from '../core/util.js'
-import { nightPlans, canRaid } from './night.js'
+import { nightPlans } from './night.js'
 import { STAGES } from '../data/stages.js'
 import { CHARMS, DUOS, SCHOOL_IDS, charmById } from '../data/charms.js'
 import { RELICS, relicById } from '../data/relics.js'
@@ -12,6 +12,7 @@ import { computeBuild, availableDuos } from './build.js'
 import { featById, lockedIds, earnedIds, profile } from '../data/feats.js'
 import { rulesFor } from './boss.js'
 import { LASTCAR, lastCarPar } from './mods.js'
+import { canRaid } from './night.js'
 
 export const GATES = [
   null,

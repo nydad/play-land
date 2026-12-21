@@ -214,4 +214,66 @@ test('부족한 잔액, 192학점과 등록 조건, 등록금 한 번만 정산'
  s.credits=192;assert(e.enroll(s,3));assert.equal(s.end.loan,s.end.cost.total-10)
  assert.equal(s.현금,0);assert(!e.enroll(s,3))
 })
+test('192개 사건의 384개 선택에서 반응과 연결을 확인',()=>{
+ const sets={arc:Object.keys(e.branches),base:e.stories.map((r,i)=>i),day:e.everyday.map((r,i)=>i),tip:e.leads.map((r,i)=>i)}
+ assert.equal(Object.values(sets).flat().length,192)
+ assert.equal(e.baseReplies.length,e.stories.length)
+ assert.equal(e.dayReplies.length,e.everyday.length)
+ for(const [source,keys] of Object.entries(sets))for(const id of keys){
+  for(const i of [0,1]){
+    const s=fresh(861)
+    const task={kind:'event',source,id};s.queue.push(task)
+    const article=e.article(s,task)
+    assert(article.place>=0&&article.place<36)
+    const result=e.chooseArticle(s,task,i)
+    assert(result.body&&result.body.length>=8,source+' '+id+' '+i)
+    assert(!/undefined|NaN|null|aptitude|아이큐|IQ/.test(JSON.stringify(result)))
+    for(const d of s.due)assert(d.id==='dateResolve'||e.branches[d.id],d.id)
+  }
+ }
+})
+test('학교 첫 합창, 해마다 자석 한 개, 봄의 약속과 몇 년 후 회상은 한 번씩',()=>{
+ for(const good of [false,true]){
+  const s=fresh(123)
+  e.chooseArticle(s,{source:'base',id:0},1)
+  s.turn=11;assert(e.newMagnet(s,'family'));assert(!e.newMagnet(s,'listen'))
+  assert.match(s.keepsakes[0].thing,/영상/)
+  for(s.turn=12;s.turn<15;s.turn++){
+   e.clearMonth(s);s.plan.hobby=good&&s.turn===13?7:0;assert(e.settlePlan(s))
+   assert(!e.finishPromise(s))
+  }
+  assert(e.finishPromise(s));assert(!e.finishPromise(s))
+  assert.equal(s.broken,good?0:1)
+  assert.equal(s.keepsakes[0].resolved,good?'kept':'missed')
+  s.turn=27;assert(e.memoryEcho(s));assert(!e.memoryEcho(s))
+ }
+})
+test('피로 누적 시 아이가 먼저 제안하고, 수용과 고수는 다른 결과를 한 번만 남긴다',()=>{
+ const s=fresh(9)
+ s.plan.lesson=2;s.plan.pace=2;s.피로=82;s.스트레스=67
+ const d=structuredClone(s)
+ assert.equal(e.counterOffer(s).offer.lesson,5)
+ assert(e.respondToOffer(s,true));assert(e.respondToOffer(d,false))
+ assert(!e.respondToOffer(s,true)&&!e.respondToOffer(d,false))
+ assert(e.settlePlan(s)&&e.settlePlan(d))
+ assert(s.피로<d.피로&&s.신뢰>d.신뢰)
+ assert(s.현금>d.현금)
+})
+test('주별 라이딩, 집안 교대와 부업은 같은 시간 예산을 쓴다',()=>{
+ const s=fresh(17,{mom:1})
+ s.partner.hours=15;s.partner.money=23;s.partner.busy=2;s.plan.lesson=1
+ const mine=e.budget(s);s.plan.drive=3;s.plan.shift=[0,1,1,2]
+ const split=e.budget(s)
+ assert(split.transport.rush&&split.transport.split)
+ assert(mine.spent>split.spent);assert(split.shared>0&&split.transport.wait>0)
+ const old=s.현금
+ assert(e.parentAction(s,e.gigOptions(s)[1]))
+ assert(!e.parentAction(s,e.gigOptions(s)[0]))
+ assert.equal(s.현금,old+15)
+ const hrs=s.partner.hours
+ assert(e.parentAction(s,e.actions.find(a=>a.key==='swap')));assert.equal(s.partner.hours,hrs+5)
+ assert(e.parentAction(s,e.actions.find(a=>a.key==='listen')))
+ assert(e.actionReason(s,e.actions[0]))
+ assert(e.safePlan(s));assert(e.settlePlan(s))
+})
 console.log(n+'개 규칙 묶음 통과')

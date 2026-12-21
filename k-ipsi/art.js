@@ -1,5 +1,5 @@
 "use strict";
-const assets=['kids','quiet','cheer','focus','family','years','town','after','dream','season']
+const assets=['kids','quiet','cheer','phone','focus','family','years','town','after','dream','season']
 const locationNames=['우리 집 거실','아이 방','학교 교실','학원가','피부과 대기실','상담실','강변 산책로','돌아오는 길','대학 교정','출국장','거실 공부방','과학실','겨울 정류장','학교 운동장','분식집','동네 도서관','아파트 놀이터','기숙 학원','산사','성당','교회','부엌','지하철','강당','진료실','약국','편집실','고사장 교실','학교 정문','현강 강의실','학부모 모임','겨울 거실','야간 편의점','사무실','강변 자전거길','봄의 캠퍼스']
 const board=document.querySelector('#stage'), pen=board.getContext('2d')
 const gallery={}, bgName=i=>['town','after','dream','season'][Math.floor(i/9)]
@@ -63,7 +63,9 @@ function paint(t){
   pen.drawImage(bg,place%3*w+2,Math.floor((place%9)/3)*h+2,w-4,h-4,0,0,560,315)
  }else spriteRect(0,0,560,315,'#6e5575')
  drawProps(t)
- const child=age+(!girl?4:0),size=[196,217,235,250][age],adult=mom?0:2
+ const special=age>=2&&['shy','crossed'].includes(mood)
+ const sheet=special?'phone':gallery[mood]?mood:mood==='crossed'?'quiet':'kids'
+ const child=special?age-2+(girl?0:2)+(mood==='crossed'?4:0):age+(!girl?4:0),size=[196,217,235,250][age],adult=mom?0:2
  const familySheet=upset?'years':'family'
  const pIndex=adult+(late?1:0),qIndex=2-adult+(late?1:0)
  if(who==='none')return
@@ -72,7 +74,7 @@ function paint(t){
  if(who==='all'){
    portrait('family',pIndex,0,222)
    portrait('family',qIndex,335,230,true)
-   portrait(mood,child,188,size-14)
+   portrait(sheet,child,188,size-14)
    return
  }
  if(who==='later'||who==='grad'){portrait('years',(girl?4:6)+(who==='later'?1:0),15,258);return}
@@ -80,18 +82,18 @@ function paint(t){
  const peer={partner:qIndex,self:pIndex,friend:girl?6:7,tutor:4,teacher:5}[who]
  if(peer!=null)portrait(peer>3?'family':familySheet,peer,who==='friend'?335:304,who==='friend'?225:250,true)
  if(who==='partnerOnly'){portrait(familySheet,qIndex,30,246);return}
- portrait(mood,child,peer==null?45:10,size)
+ portrait(sheet,child,peer==null?45:10,size)
 }
-function setScene(s,{place=0,who='self',mood='kids',tag='',upset=false}={}){
- const age=stage(s),f=s.family,m=month(s)
+function setScene(s,{place=0,who='self',mood='kids',tag='',upset=false,turn=s.turn}={}){
+ const age=stage({turn}),f=s.family,m=month({turn})
  if(![3,4].includes(m)){
    if(place===0)place=[1,2,12].includes(m)?31:21
    if(place===6)place=[6,7,8,9,5].includes(m)?34:[10,11].includes(m)?28:12
    if(place===2&&[10,11,12,1,2].includes(m))place=27
-   if(place===2&&[5,6,7,8,9].includes(m))place=27
+   if(place===2&&[5,6,7,8,9].includes(m)&&tag==='모의평가')place=27
  }
  if((m===1||m===2)&&place===13)place=28
- tableau={place,who,age,month:m,mood,girl:f.girl,mom:f.mom,late:year(s)>=5,upset:upset||['quiet','worry'].includes(mood)&&['parents','self','partner'].includes(who)}
+ tableau={place,who,age,month:m,mood,girl:f.girl,mom:f.mom,late:year({turn})>=5,upset:upset||['quiet','worry'].includes(mood)&&['parents','self','partner'].includes(who)}
  document.querySelector('#location').textContent=tag||locationNames[place]
  board.setAttribute('aria-label',locationNames[place]+' · '+(age===3?'고등학생':age===2?'중학생':'초등학생')+' '+s.name)
  paint(frameId)

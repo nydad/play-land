@@ -93,7 +93,7 @@ function makeFamily(options,seed){
   salary:[...level.salary],living:level.base,area,현금:level.bank,보증금:towns[area][1],debt:0,
   체력:82,배우자:79,부부:72,스트레스:19,열정:65,신뢰:70,피로:17,집중:52,자율:42,친구:46,행운:12,예민:16,성실:48,다른신뢰:68,
   turn:0,queue:[],flags:{},seen:{},due:[],album:[],log:[],history:[],record:[],cards:[],notices:[],
-  residences:[],recommendations:[],schoolArea:null,school:'',commute:area===5?28:12,subjects:[],joints:[],crossTerms:[],registered:null,academic:[],grades:[],marks:[],mock:[],sat:null,offers:[],picks:[],regular:[],pending:[],
+  keepsakes:[],residences:[],recommendations:[],schoolArea:null,school:'',commute:area===5?28:12,subjects:[],joints:[],crossTerms:[],registered:null,academic:[],grades:[],marks:[],mock:[],sat:null,offers:[],picks:[],regular:[],pending:[],
   portfolio:0,review:0,credits:0,attendance:0,examPractice:0,aid:0,plan:{lesson:0,subject:1,hobby:0,drive:0,intent:0,pace:1},lastPlan:null,
   repeatFee:0,repeatMode:0,holiday:null,holidayHistory:[],pledges:0,broken:0,life:'',admission:'',choice:null,
   achievements:[],end:null,spouse:{policy:['study','care','work','talk'][Math.floor(r('spouse')*4)],streak:0},
@@ -129,7 +129,7 @@ function clearMonth(s){
  recordLocation(s)
  s.extra={시간:0,부모시간:0,동반시간:0}
  s.personalHours=(s.family.diff===0?38:s.family.diff===2?32:34)+Math.floor((s.체력-50)/8)
- s.actions=[];s.partner=partnerMonth(s);s.wish=wants(s);s.notes=[];s.receipt=null;s.activity=null
+ s.actions=[];s.partner=partnerMonth(s);s.partner.busy=Math.floor(roll(s,'busy')*4);s.wish=wants(s);s.notes=[];s.receipt=null;s.activity=null
  s.plan.intent=0
  if(!s.partner.hours&&s.plan.drive===1)s.plan.drive=0
  if(!availableClasses(s).includes(s.plan.lesson))s.plan.lesson=0
@@ -154,15 +154,15 @@ function budget(s,p=s.plan){
  const boarding=(s.repeatMode===3&&monthInSchool(s)<10)
  const lesson=lessons[p.lesson],trips=boarding?0:lesson.trips
  const way=p.lesson===1?Math.min(22,town[3]):p.lesson===4?12:town[3]
- const travel=trips?Math.ceil(way*2*trips/60):0
- const driver=trips?Math.ceil(travel*1.5+trips*.32):0
+ const transport=ridesFor(s,p,trips,way),driver=transport.driver
+ const travel=trips?Math.ceil(way*2*trips/60)+transport.wait:0
  const school=y===10||camp||[8,1,2].includes(m)?0:Math.round(s.commute*2*19/60)+(s.crossTerms.some(t=>s.turn>=t&&s.turn<t+5)?4:0)
- const rides=trips?Math.ceil(way*trips/38)+(p.drive===2?(y>=4?5:12):0):0
+ const rides=transport.fare
  const hobby=hobbies[p.hobby]
- const spent=actionTime+s.extra.부모시간+hobby[3]+(p.drive===0?driver:0)+(camp?.parent||0)
- const shared=s.extra.동반시간+(p.drive===1?driver:0)
+ const spent=actionTime+s.extra.부모시간+hobby[3]+transport.mine+(camp?.parent||0)
+ const shared=s.extra.동반시간+transport.other
  const personalHours=s.personalHours
- const volunteer=s.actions.some(a=>a.key==='overtime')
+ const volunteer=s.actions.find(a=>a.key==='overtime')
  const pace=p.lesson===5?0:p.pace===0?.73:p.pace===2?1.36:1
  const capacity=(y<4?66:y<7?74:82)+([8,1].includes(m)?38:0)
  const childHours=school+travel+Math.round(lesson.hours*pace)+hobby[2]+s.extra.시간+(camp?.time||0)+(boarding?18:0)
@@ -178,8 +178,8 @@ function budget(s,p=s.plan){
  const baseline=20+Math.min(10,y)+(examSeason?5:0)+(s.temper.sensitive?5:0)
  const load=lesson.load*pace+travel*.36+school*.14+Math.max(0,12-margin)*.6
  const fatigue=Math.round((baseline-s.피로)*.16+load-(s.temper.resilient?7:6)-(p.hobby===0?4:p.hobby===3?2:0)+(boarding?4:0))
- const energy=Math.round((76-s.체력)*.12+5-spent*.52-(volunteer?5:0)+(p.hobby===7?3:0))
+ const energy=Math.round((76-s.체력)*.12+5-spent*.52-(volunteer?[5,2,8][volunteer.job??0]:0)+(p.hobby===7?3:0))
  const partnerEnergy=Math.round((75-s.배우자)*.12+3+b.energy-shared*.68)
  const blocked=shared>b.hours&&shared>s.extra.동반시간?'partner':strain>0&&spent>actionTime+s.extra.부모시간+(camp?.parent||0)?'parent':margin<0?'child':s.현금+net<0&&(![0,5].includes(p.lesson)||hobby[1])?'money':''
- return {work,fixed,housing,net,interest,repay,repeat,paid,rides,travel,driver,school,way,childHours,margin,spent,personalHours,shared,capacity,fatigue,energy,partnerEnergy,lesson,hobby,pace,boarding,blocked}
+ return {transport,work,fixed,housing,net,interest,repay,repeat,paid,rides,travel,driver,school,way,childHours,margin,spent,personalHours,shared,capacity,fatigue,energy,partnerEnergy,lesson,hobby,pace,boarding,blocked}
 }

@@ -20,7 +20,7 @@ function relationshipEnding(s,m){
  if(Math.abs(m.self-m.partner)>30)return 'uneven'
  if(m.stress>60||m.tired>69)return warmth>=62?'breath':'repair'
  if(warmth<60)return 'repair'
- if(warmth>=72&&s.history.filter(r=>r.driver===0).length>16)return 'listener'
+ if(warmth>=72&&s.history.filter(r=>r.driver===0||r.withMe>0).length>16)return 'listener'
  return warmth>=73?'home':'separate'
 }
 function careerEnding(s,c,m){
@@ -60,7 +60,7 @@ function epilogue(s,id){
  const signature=parents(s)[0]+'가 남긴 '+(s.flags.memory||'낡은 가족 달력')+'. '+s.name+'의 가방에 넣어 준 마지막 물건이다.'
  const echo=(t.social?'일을 하다 막히면 먼저 사람부터 찾는다. 머릿속에 든 생각을 쏟아내다 중요한 걸 빠뜨리기도 한다.':'회의 시간에는 말을 아낀다. 돌아오는 길에야 떠오른 답을 다음 날 메모로 건넨다.')+' '+(t.order?'독립한 뒤에도 냉장고에는 작은 달력이 붙어 있다.':'일정표엔 늘 새 계획이 들어갈 여백을 남겨 둔다.')
  const trait=vibe(s)+'에 가까운 모습. '+(t.detail?'작은 차이를 먼저 알아봤다.':'연결되지 않던 두 가지를 함께 떠올렸다.')+' '+(t.reason?'납득할 때까지 이유를 찾았다.':'사람들의 표정부터 읽었다.')+' '+(t.sensitive?'큰 소리가 가라앉을 때까지 한참 걸렸다.':'낯선 곳에도 제법 금방 적응했다.')
- return {id,metrics,headline,body,place,tie,duo,memories,cost,signature,trait,echo,runId:s.seed+'-'+s.turn,
+ return {id,metrics,headline,body,place,tie,duo,memories,keepsakes:s.keepsakes,cost,signature,trait,echo,runId:s.seed+'-'+s.turn,
     title:c?c.title+' 입학':'대학 진학을 내려놓은 봄',
     description:c?s.admission+' · '+(s.admission==='수시'?c.kind:s.admission==='추가모집'?'결원 선발':c.group+'군')+' · '+(year(s)===10?'한 번 더 도전한 해':'졸업하던 해'):'원서를 접고 다음 일정을 직접 정했다.'}
 }

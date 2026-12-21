@@ -1,4 +1,4 @@
-"""Run with local Playwright & Chromium. GAME_URL may point to a single-file build."""
+"""Run with local Playwright & Chromium. GAME_FILE selects the single-file build to serve locally."""
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
@@ -55,6 +55,7 @@ def exercises(p):
     click("이번 달 계획")
     click("부모 행동")
     click("저녁 부업")
+    click("편의점 야간")
     click("이번 달 계획")
     assert p.evaluate("s.현금") == before[0] + 35
     for action in ("말 끊지 않기", "배우자와 교대"):
@@ -171,21 +172,29 @@ def exercises(p):
 def main():
     url = os.environ.get("GAME_URL")
     httpd = None
+    single = os.environ.get('GAME_FILE')
+    directory = Path(single).resolve().parent if single else ROOT
     if not url:
-        httpd = ThreadingHTTPServer(("127.0.0.1", 0), partial(SilentServer, directory=ROOT))
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), partial(SilentServer, directory=directory))
         url = f"http://127.0.0.1:{httpd.server_port}/"
+        if single:
+            url += Path(single).name
         Thread(target=httpd.serve_forever, daemon=True).start()
 
     with sync_playwright() as w:
         browser = w.chromium.launch(executable_path=shutil.which("chromium"))
         p = browser.new_page(viewport={"width": 360, "height": 780}, reduced_motion="reduce")
         errors = []
+        requests = []
+        p.on('request', lambda r: requests.append(r.url) if r.url.startswith('http') else None)
         p.on("pageerror", lambda error: errors.append(str(error)))
         p.set_default_timeout(7500)
         p.goto(url)
         try:
             exercises(p)
             assert not errors, errors
+            if single:
+                assert all(req == url for req in requests), requests
         except Exception:
             print("Errors", errors)
             print(p.locator("#paper").inner_text()[:260])

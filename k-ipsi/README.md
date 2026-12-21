@@ -25,6 +25,8 @@ node build.mjs /tmp/K-ipsi.html
 - **한 달 살기**는 그달의 공부와 기분을 보여 준다. **다음 사건까지**는 최대 네 달을 넘기며 사건, 약속, 일정 충돌, 과로와 적자 앞에서 멈춘다. **수첩**에서 가계, 가족 관계, 거주 자격, 과목과 학기 기록, 수능 일정을 확인한다.
 - 중3에 지망표를 쓰고 고교에서 수업 중 수행, 선택과목, 모평을 거친다. **현강 광클**은 반 찾기 → 수강 신청 → 접수 확정 순서다. 숫자 1~4와 Enter, 터치, 시간제한 없는 버전을 지원한다. 수능 전 응원도 장소와 조작에 관계없이 같은 보상을 받을 수 있다.
 - 수시 지원은 일반대 최대 여섯 번이다. 예비번호와 실제 충원 합격은 구분된다. 최초 또는 충원 합격자는 등록 포기와 상관없이 그해 정시·추가모집을 건너뛴다. 정시 원서는 군별 한 장이다. 재수 시 학생부와 가계 이력을 유지하며 수능을 다시 본다.
+- 피곤하거나 약속을 반복해서 미루면 아이가 **다른 시간표**를 내민다. 아이의 제안을 받아들이거나 원안을 유지하거나 달력으로 돌아가 직접 조정할 수 있다. 약속을 먼저 한 쪽은 부모다.
+- **냉장고 자석**은 해마다 2월에 생긴다. 선택한 약속은 다음 해 3~5월의 행동으로 기억된다. 몇 해 뒤 같은 물건을 다시 꺼낸 아이가 먼저 그때 이야기를 한다.
 - **졸업 앨범**에는 진학·비진학과 첫 학기 준비금, 몇 해 뒤 진로, 부모와의 관계가 따로 적힌다. 같은 의예과에 진학해도 다른 편지가 온다.
 
 ## 현실과 게임의 경계
@@ -38,7 +40,8 @@ node build.mjs /tmp/K-ipsi.html
 | 파일 | 맡은 일 |
 | --- | --- |
 | [base.js](base.js), [model.js](model.js) | 가구·성향 생성, 시간과 지출, 부모 행동, 공부와 일상 |
-| [events.js](events.js), [life.js](life.js), [calendar.js](calendar.js) | 학년별 사건, 우연한 일상, 연속 서사와 배우자 소식 |
+| [events.js](events.js), [life.js](life.js), [calendar.js](calendar.js), [voice.js](voice.js) | 학년별 사건, 우연한 일상, 연속 서사와 배우자 소식 |
+| [house.js](house.js), [memories.js](memories.js) | 주별 라이딩, 부업 선택과 냉장고에 남긴 약속 |
 | [locations.js](locations.js), [school.js](school.js) | 이사와 재학, 평가, 지원 자격과 가상 전형 |
 | [game.js](game.js), [mini.js](mini.js), [admissions.js](admissions.js) | 화면, 저장, 미니게임, 지원·등록과 재수 |
 | [endings.js](endings.js), [art.js](art.js) | 장기 결말과 화면 연출 |
@@ -48,7 +51,7 @@ node build.mjs /tmp/K-ipsi.html
 node tests/rules.mjs
 node tests/balance.mjs 30
 python tests/smoke.py
-GAME_URL=file:///tmp/K-ipsi.html python tests/smoke.py
+GAME_FILE=/tmp/K-ipsi.html python tests/smoke.py
 ```
 
 규칙 검사는 브라우저와 같은 코드를 불러온다. 균형 실험은 난이도와 행동 전략별로 지정한 수만큼 가상의 가족을 생성한다. 의약계열에 집중해 문턱을 비교하는 테스트이며 실제 수험생의 합격률과 무관하다. 화면 검사는 Python Playwright와 Chromium을 사용하고 기본값으로 임시 로컬 서버를 띄운다.

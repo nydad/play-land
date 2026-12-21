@@ -68,6 +68,7 @@ function run(seed,diff,strategy){
     case 'course':assert(courseChoice(s,(strategy==='의약'?2:strategy==='예술'?3:seed%4)+s.subjects.length*4));break
     case 'term':recordTerm(s);extraClass(s);break
     case 'mock':mockTest(s);break
+    case 'keep': e.newMagnet(s,e.memoryRows[year(s)][2+seed%2]);break
     case 'recommend':s.recommendations=['영세대','고람대'];break
     case 'apply':s.picks=[0,1,2,3,4,12];s.scoreFreeze=freezeApplication(s);break
     case 'pray':s.행운+=8;break
@@ -84,6 +85,7 @@ function run(seed,diff,strategy){
    rooms++
    if(!safePlan(s))throw Error('월말 진행 불가 '+JSON.stringify({seed,diff,strategy,turn:s.turn,b:budget(s),extra:s.extra,actions:s.actions,holiday:s.holiday}))
   }
+  if(e.counterOffer(s))assert(e.respondToOffer(s,strategy!=='압박'))
   assert(settlePlan(s))
  }
  assert.equal(s.credits,192)

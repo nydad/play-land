@@ -132,15 +132,27 @@ function rushView(){
   stack(btn('광클 시작',()=>runRush(true),'gold primary')+btn('시간 제한 없이 접수',()=>runRush(false),'mint')+btn('지금 일정 유지',()=>done(),'pale'))+
   '<small>키보드는 숫자 1~4로 반을 고르고 Enter로 신청과 확정을 합니다. 시간 제한 없이도 같은 보상을 받을 수 있어요.</small>')
 }
+// 배경 탭으로 가거나 수첩을 읽는 동안은 반응 시간에서 뺀다.
+function miniClock(){
+ let pausedAt=null,skipped=0
+ function sync(){
+   const hide=document.hidden||$('pop').open
+   if(hide&&pausedAt===null)pausedAt=performance.now()
+   else if(!hide&&pausedAt!==null){skipped+=performance.now()-pausedAt;pausedAt=null}
+ }
+ return {sync,now:()=>{sync();return (pausedAt??performance.now())-skipped}}
+}
+document.addEventListener('visibilitychange',()=>miniRun?.clock?.sync())
+document.getElementById('pop').addEventListener('close',()=>miniRun?.clock?.sync())
 function runRush(timed){
  const list=['토요일 오전 · 오답반','토요일 오후 · 오답반','일요일 오전 · 오답반','토요일 오전 · 개념반']
  const order=[0,1,2,3].sort((a,b)=>roll(s,'class'+a)-roll(s,'class'+b))
  const scene={place:1,who:'self',tag:'현강 접수창'}
  show(scene,'접수 도우미','토요일 오전 · 오답반을 찾아주세요. 신청과 확정까지 마쳐야 자리가 납니다.','',{view:'race',still:true})
- const start=performance.now()+(timed?3000:0)
+ const clock=miniClock(),start=clock.now()+(timed?3000:0)
  let step=0,penalty=0,last=-1
- const remain=()=>start+5000-performance.now()-penalty
- const ready=()=>performance.now()>=start
+ const remain=()=>start+5000-clock.now()-penalty
+ const ready=()=>clock.now()>=start
  function finish(ok){
   if(view!=='race')return
   miniRun=null;chime(ok?[523,659,784]:[392,311],true)
@@ -174,12 +186,12 @@ function runRush(timed){
    }
    counter.className='clock green';counter.textContent=left.toFixed(1)+'초'
   }else{
-   const tick=Math.ceil((start-performance.now())/1000)
+   const tick=Math.ceil((start-clock.now())/1000)
    if(tick!==last){chime([440]);last=tick}
    counter.textContent=tick
   }
  }
- miniRun={type:'rush',key:key=>{
+ miniRun={type:'rush',clock,key:key=>{
   if(step&&key==='Enter')attempt(0)
   else if(!step&&['1','2','3','4'].includes(key))attempt(order[+key-1])
  }}
@@ -240,21 +252,22 @@ function calmView(site){
 function timingView(site){
  const [name,place,line]=prayers[site],scene={place,who:'prayer'}
  show(scene,name,line,'',{view:'race',still:true})
- let hits=0,turn=0,zero=performance.now()
+ const clock=miniClock()
+ let hits=0,turn=0,zero=clock.now()
  const prompt=['나도 잘하고 싶었어.','여기까지 같이 왔구나.','돌아오면 무슨 말부터 할까.']
- const value=()=>Math.min(100,Math.max(0,50-49*Math.cos((performance.now()-zero)*Math.PI/(1450-turn*130))))
+ const value=()=>Math.min(100,Math.max(0,50-49*Math.cos((clock.now()-zero)*Math.PI/(1450-turn*130))))
  const hit=()=>{
-  if(view!=='race'||performance.now()-zero<220)return
+  if(view!=='race'||clock.now()-zero<220)return
   const good=Math.abs(value()-50)<=15
   if(good)hits++
   chime(good?[523,783]:[392]);turn++
   if(turn===3)return prayerEnd(site,hits)
-  zero=performance.now();$('repeat').textContent=prompt[turn];$('breaths').textContent=turn+' / 3　·　'+(good?'고른 숨':'다음 숨은 천천히')
+  zero=clock.now();$('repeat').textContent=prompt[turn];$('breaths').textContent=turn+' / 3　·　'+(good?'고른 숨':'다음 숨은 천천히')
  }
  write(header('세 번의 호흡','숨을 천천히 내쉬기')+
    '<div id="repeat" class="post">'+prompt[0]+'</div><div class="track"><b></b><i id="pin"></i></div><div id="breaths">0 / 3</div>'+
    btn('지금　·　Space',hit,'gold primary wide')+btn('글로 마음 전하기',()=>memoryView(site),'text wide'))
- miniRun={type:'pray',key:k=>{if(k===' ')hit()}}
+ miniRun={type:'pray',clock,key:k=>{if(k===' ')hit()}}
  timer=setInterval(()=>{$('pin').style.left='calc('+value()+'% - 3px)'},24)
 }
 function memoryView(site){

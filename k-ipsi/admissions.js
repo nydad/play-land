@@ -254,7 +254,7 @@ function endChoice(){
   chime([392,523,587,659,784],true);render()
  }
  write(header('2월　/　마지막 가족회의',c?c.title:'진학을 잠시 멈춘 겨울')+
-  balanceLine()+summary+noteBox('아이의 관심은 '+trackText(s)+' · '+s.credits+'학점<br>함께 지킨 약속 '+s.pledges+'번 · 어긴 약속 '+s.broken+'번','tip')+
+  balanceLine()+summary+noteBox('아이의 관심은 '+trackText(s)+' · '+s.credits+'학점<br>들어준 바람 '+s.pledges+'번 · 어긴 약속 '+s.broken+'번','tip')+
   stack((c?btn('여기로 입학하기',()=>ask(c.title+' 입학','첫 학기 준비금 '+cost.total+'만 원을 정산합니다. 부족하면 대출로 충당합니다. 이번 가족의 이야기가 끝납니다.',()=>conclude(id),'입학 결정'),'gold primary'):'')+
    (showRetry?btn('재수 방법 살펴보기',()=>done('retake'),'mint'):'')+
    btn('진학하지 않고 다른 길 선택',()=>ask('새로운 봄','이 가족은 대학 진학을 내려놓고 아이가 고른 다른 길로 나아갑니다.'+(c?' 현재 등록도 포기합니다.':''),()=>conclude(-1),'다른 길로'),'pale')))
@@ -277,7 +277,7 @@ function archiveStory(r){
   '<div class="entry">'+albumImage(r.place)+'<div><h3>'+r.headline+'</h3><p>'+r.body+'</p></div></div>'+
   '<h3>'+endings[r.tie][0]+'</h3><p>'+endings[r.tie][1]+'</p><p>'+r.duo+'</p>'+
   (r.signature?noteBox(r.signature,'tip'):'')+
-  '<details><summary>열 해의 흔적과 잔액</summary>'+tracePanel(r)+'</details>'+
+  '<details><summary>냉장고 속 자석</summary>'+keepsakesPanel(r.keepsakes||[])+'</details><details><summary>열 해의 흔적과 잔액</summary>'+tracePanel(r)+'</details>'+
   r.memories.map(v=>'<div class="entry">'+albumImage(v.place)+'<div><small>'+v.stamp+'</small><br><b>'+v.title+'</b><p>'+v.body+'</p></div></div>').join('')
 }
 function tracePanel(r){

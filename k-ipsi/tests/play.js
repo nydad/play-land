@@ -39,6 +39,7 @@
   }
   states[k??'planner']=(states[k??'planner']||0)+1
   switch(k){
+   case 'pushback':case 'keep':click(side);break
    case 'recommend':click('이번엔 신청하지');break
    case 'shortlist':click(0);break
    case 'additional':click(0);break

@@ -9,7 +9,7 @@ let html=text('index.html').replace('<link rel="stylesheet" href="style.css">',(
 html=html.replace(/<script src="([a-z]+\.js)"><\/script>/g,(_,file)=>{
   let script=text(file)
   if(file==='art.js'){
-    const names=['town','after','dream','season','kids','family','cheer','focus','years','quiet']
+    const names=['town','after','dream','season','kids','family','cheer','phone','focus','years','quiet']
     const atlas=Object.fromEntries(names.map(n=>[n,data('assets/'+n+'.webp','image/webp')]))
     script='const packedArt='+JSON.stringify(atlas)+';\n'+script
   }

@@ -249,7 +249,7 @@ function offerCosts(s,c){
  return {local,fee,aid,travel,total:fee+travel-aid}
 }
 function startRetake(s,mode){
- s.lastExam=s.sat;s.lastOutcomes=s.outcomes;s.turn=120;s.offers=[];s.picks=[];s.regular=[];s.pending=[];s.outcomes=[];s.sat=null
+ s.lastExam=s.sat;s.lastMock=s.mock;s.mock=[];s.lastOutcomes=s.outcomes;s.turn=120;s.offers=[];s.picks=[];s.regular=[];s.pending=[];s.outcomes=[];s.sat=null
  s.registered=null;s.flags.forgone=undefined;s.flags.skipExam=false;s.flags.audition=0;s.flags.finalists=null;s.scoreFreeze=null;s.flags.prayerOffered=false;s.flags.submitted=false;s.admission='';s.repeatMode=mode;s.repeatFee=repeatOptions[mode].fee
  s.flags.examBonus=0;s.flags.essay=0;s.flags.interview=0;s.flags.classUntil=-1
  s.flags.candidate=undefined;s.plan={lesson:0,subject:chooseSubject(s),hobby:0,drive:0,intent:0,pace:1}

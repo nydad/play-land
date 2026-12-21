@@ -3,7 +3,7 @@ const actions=[
  ['success','잘된 집 소식',2,'친구가 오답 노트로 성적을 끌어올린 이야기를 전한다.'],
  ['caution','아쉬운 사례',2,'선배가 지원 시기를 놓친 사연을 들려준다.'],
  ['meet','학부모 모임',5,'교통과 식사 2만 원. 설명회와 빈자리 소식이 들어온다.'],
- ['overtime','저녁 부업',11,'소득 +35만 원. 체력과 라이딩 시간이 줄어든다.'],
+ ['overtime','저녁 부업',6,'시간에 맞춰 재택·야간·주말 중 선택 · +15~53만'],
  ['listen','말 끊지 않기',4,'일단 듣는다. 아이가 대화를 먼저 끝낼 수 있다.'],
  ['swap','배우자와 교대',5,'이번 주 집안일을 더 맡아 배우자에게 시간을 준다.'],
  ['rest','일찍 잠들기',2,'저녁 약속 하나를 비워 기력을 되찾는다.'],
@@ -24,6 +24,7 @@ function actionReason(s,a){
  return ''
 }
 function parentAction(s,a){
+ if(a?.key==='overtime'&&a.job==null)a=gigOptions(s)[0]
  if(actionReason(s,a))return false
  const t=s.temper,first=!s.actions.some(c=>['success','caution'].includes(c.key))
  const recently=s.flags['last_'+a.key]>=s.turn-1,tooMuch=!first||recently||s.스트레스>65
@@ -40,8 +41,13 @@ function parentAction(s,a){
   else {message='“나도 그렇게 될까 봐 그러는 거지?” 질문을 삼킨다.';fx='스트레스+6 열정-3 신뢰-2'}
   break
  case 'meet':location=30;fx='현금-2 예민+4';s.flags.info=s.turn+1;message='“저번에 그 설명회, 신청 순서가 따로 있대요.” 다음 달에 배우자가 출처를 다시 알아보기로 했다.';break
- case 'overtime':location=32;fx='현금+35 예민+6';s.costs.추가소득+=35
-  message='퇴근 뒤 편의점 교대를 맡았다. '+(s.partner.money?'“둘 다 일을 잡았네. 저녁은 미리 정하자.”':'“늦으면 전화해. 나도 내일 아침 일찍 나가야 해.”');break
+ case 'overtime':{
+   const gig=gigs[a.job??0]
+   location=gig.place;fx='현금+'+gig.pay+' 예민+'+gig.irritation;s.costs.추가소득+=gig.pay
+   if(a.job===1&&s.신뢰<55)fx+=' 신뢰-1'
+   if(a.job===2&&s.partner.money)fx+=' 부부-2'
+   message=gig.line+' '+(s.partner.money?'“둘 다 일을 잡았네. 저녁은 미리 정하자.”':'“일 끝나면 말해. 나도 내일 아침 일찍 일어나야 해.”');break
+ }
  case 'listen':location=6;fx='신뢰+5 스트레스-5 예민-2'
   message=t.reason?'“내가 화난 건 그 애 말이 앞뒤가 안 맞아서야. 처음부터 얘기할게.”':'“해결해 달란 건 아니었어. 편들어 줘서 고마워.”';break
  case 'swap':fx='배우자+8 부부+6 예민-3';s.partner.hours+=5;message='“오늘은 내가 운동 다녀올게. 다음번엔 당신이 다녀와.”';break
@@ -114,6 +120,7 @@ function settlePlan(s){
  adjust(s,'피로',b.fatigue);adjust(s,'스트레스',b.tension-(care?2:0));adjust(s,'열정',b.spirit)
  adjust(s,'신뢰',(53-s.신뢰)*.047+(b.honor?1.5:b.missed?-6:care?.1:year(s)>=4?-.7:-.2)-(s.체력<30&&s.예민>60?1:0))
  adjust(s,'부부',(58-s.부부)*.048+(s.예민>56||s.배우자<25?-3:b.shared>12?-2:b.honor&&b.shared<=10?.55:0))
+ if(b.transport.split&&s.체력>=40&&s.배우자>=40)adjust(s,'부부',1.7)
  if(b.missed)s.broken++
  const routine=(s.lastPlan?.subject===p.subject||s.history.at(-3)?.subject===p.subject||s.history.at(-5)?.subject===p.subject)&&p.lesson!==5&&p.pace===1
  const diligent=(routine||p.hobby===6||p.hobby===5)&&s.피로<66
@@ -124,6 +131,7 @@ function settlePlan(s){
  if(s.부부<42&&s.예민>45)adjust(s,'신뢰',-1)
  s.record.push({turn:s.turn,trust:s.신뢰,other:s.다른신뢰,stress:s.스트레스,diligence:s.성실,drive:s.열정,bond:s.부부,tired:s.피로})
  if(b.honor)s.pledges++
+ checkMagnet(s,b)
  if(b.defer&&!b.missed)s.pledge={kind:s.wish,turn:s.turn+1}
  else s.pledge=null
  const practice=[0,5,4,5,0,5,1,3][p.hobby]
@@ -154,12 +162,12 @@ function settlePlan(s){
  if(y>=7&&p.hobby===6)s.examPractice+=.25
  if(y>=7&&p.hobby===2)s.portfolio+=.12
  if(p.lesson!==5)s.interests[p.subject===1?1:p.subject===4?2:p.subject===5?3:0]+=.28
- s.history.push({turn:s.turn,lesson:p.lesson,hobby:p.hobby,subject:p.subject,net:b.net,hours:b.childHours,travel:b.school+b.travel,driver:b.travel?p.drive:-1})
+ s.history.push({turn:s.turn,lesson:p.lesson,hobby:p.hobby,subject:p.subject,net:b.net,hours:b.childHours,travel:b.school+b.travel,driver:b.travel?p.drive:-1,withMe:b.transport.ridesWithMe})
  const title=b.lesson.name+' · '+k+' +'+round(s[k]-before)
  let message=b.style.story
  if(b.missed)message='“미루자고 한 게 두 번째잖아.” '+message
  else if(b.honor&&s.lastPlan?.intent===2)message='“진짜 기억했네.” '+message
- if(p.drive===0&&b.travel&&s.신뢰>66&&roll(s,'backseat')<.45){message='돌아오는 차에서 말문이 열렸다. '+message;adjust(s,'신뢰',2)}
+ if(b.transport.ridesWithMe&&s.신뢰>66&&roll(s,'backseat')<.45){message='돌아오는 차에서 말문이 열렸다. '+message;adjust(s,'신뢰',2)}
  note(s,title,message,b.lesson.place,b.missed||[11,47,83,107].includes(s.turn))
  s.lastPlan={...p};s.plan.intent=0
  return {title,message,location:b.lesson.place,net:b.net,travel:b.travel+b.school,delta:round(s[k]-before),honor:b.honor}

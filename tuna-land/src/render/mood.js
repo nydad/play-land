@@ -10,6 +10,7 @@ import { MOOD, M_BASE, M_RIM, M_FOG, M_FOGR, M_SHADE, M_SUN, M_LAMP, M_LAMPC, LA
 // 색은 '#rrggbb', 수는 수, 방향은 [x, y, z]
 //   sun·sunI·dir 해 / sky·ground·hemiI 하늘빛 / env 반사 / deep·mid·shallow·foam 바다 / top·high·low 하늘(위·가운데·지평선)
 //   fog·fogK[시작, 끝](카메라 거리의 배수)·fogM / rim·rimI 테두리 빛 / shade·shadeI 그늘 색 / ramp 툰 세기 / glow 등불 재질 / lamp 등불 세기
+//   fall 내리는 것 [양, 떨어지는 속도, 흔들림, 비 줄기 길이]·fallC 색·fallS 크기(render/life.js)
 //   cloud 구름 그늘 / spark 눈 반짝임 / flat 표식 밝기 / aurora·stars·swell(파도 높이) / lift·gain·sat·con 색보정 / vig 비네트 / bloom
 export const MOODS = {
   // 1단계: 새벽이 막 걷힌 아침. 해가 낮고 따뜻하고 그늘은 푸르다
@@ -18,6 +19,7 @@ export const MOODS = {
     deep: '#1f5f9c', mid: '#3a8fc0', shallow: '#74d0cf', foam: '#fff6ea', top: '#5a97d8', high: '#a9cdea', low: '#ffd9b8',
     fog: '#ffd9bd', fogK: [1.18, 2.7], fogM: 0.55, rim: '#ffe2b0', rimI: 0.95, shade: '#7f9be0', shadeI: 0.1, ramp: 0.45, glow: 1.0, lamp: 0.0,
     cloud: 0.2, spark: 1.0, flat: 1.0, aurora: 0, stars: 0, swell: 0, lift: '#0a0614', gain: '#fffaf2', sat: 1.1, con: 1.05, vig: 0.24, bloom: 0.45,
+    fall: [0.42, 0.75, 0.35, 0], fallC: '#ffffff', fallS: 0.062,
   },
   // 2단계: 한낮의 시장. 가장 맑고 밝다
   market: {
@@ -25,6 +27,7 @@ export const MOODS = {
     deep: '#0f63ab', mid: '#219cd0', shallow: '#66e0d6', foam: '#ffffff', top: '#2f86dc', high: '#8ccbf4', low: '#e2f4fb',
     fog: '#d4eefa', fogK: [1.25, 3.0], fogM: 0.45, rim: '#ffffff', rimI: 0.7, shade: '#6f9bff', shadeI: 0.1, ramp: 0.45, glow: 0.9, lamp: 0.0,
     cloud: 0.26, spark: 1.0, flat: 1.0, aurora: 0, stars: 0, swell: 0, lift: '#020610', gain: '#ffffff', sat: 1.14, con: 1.05, vig: 0.2, bloom: 0.4,
+    fall: [0.16, 0.35, 0.5, 0], fallC: '#fff6d8', fallS: 0.05,
   },
   // 3단계: 노을 지는 왕국. 금빛 해, 보랏빛 그늘
   kingdom: {
@@ -32,6 +35,7 @@ export const MOODS = {
     deep: '#2c3f8a', mid: '#5a62b4', shallow: '#e79aa0', foam: '#ffe6cf', top: '#4d58b0', high: '#d98bb0', low: '#ffb574',
     fog: '#ffb48a', fogK: [1.12, 2.5], fogM: 0.6, rim: '#ffc27a', rimI: 1.35, shade: '#7a62d8', shadeI: 0.16, ramp: 0.5, glow: 1.5, lamp: 0.5,
     cloud: 0.18, spark: 0.9, flat: 0.96, aurora: 0, stars: 0.15, swell: 0, lift: '#120618', gain: '#fff3e6', sat: 1.12, con: 1.07, vig: 0.3, bloom: 0.55,
+    fall: [0.34, 0.5, 0.7, 0], fallC: '#ffd08a', fallS: 0.07,
   },
   // 4단계: 오로라가 흐르는 밤의 참치랜드. 달빛은 푸르고 등불은 따뜻하다
   park: {
@@ -39,6 +43,7 @@ export const MOODS = {
     deep: '#0a1f52', mid: '#164a86', shallow: '#2c9aa0', foam: '#c9fff2', top: '#0a1440', high: '#1f3f86', low: '#3f7fa6',
     fog: '#1f3c7c', fogK: [1.15, 2.7], fogM: 0.6, rim: '#7dffd8', rimI: 0.95, shade: '#4a5fd0', shadeI: 0.12, ramp: 0.4, glow: 2.6, lamp: 1.0,
     cloud: 0.0, spark: 1.5, flat: 0.84, aurora: 1, stars: 1, swell: 0, lift: '#04061a', gain: '#f4f8ff', sat: 1.16, con: 1.06, vig: 0.36, bloom: 0.85,
+    fall: [0.6, 0.6, 0.45, 0], fallC: '#dcecff', fallS: 0.066,
   },
   // 바다 하나: 햇살 쏟아지는 산호빛 앞바다
   seaSunny: {
@@ -46,6 +51,7 @@ export const MOODS = {
     deep: '#0b6fb0', mid: '#16a4cc', shallow: '#6ff0dc', foam: '#ffffff', top: '#2b86de', high: '#86cdf6', low: '#f2fbff',
     fog: '#d9f3fb', fogK: [1.5, 3.4], fogM: 0.85, rim: '#fff6d0', rimI: 1.0, shade: '#5fb4ff', shadeI: 0.12, ramp: 0.45, glow: 1.0, lamp: 0.0,
     cloud: 0.12, spark: 1.0, flat: 1.0, aurora: 0, stars: 0, swell: 0.16, lift: '#000812', gain: '#ffffff', sat: 1.18, con: 1.05, vig: 0.22, bloom: 0.5,
+    fall: [0.1, 0.2, 0.6, 0], fallC: '#ffffff', fallS: 0.05,
   },
   // 바다 둘: 보랏빛 먹구름과 높은 파도
   seaStorm: {
@@ -53,6 +59,7 @@ export const MOODS = {
     deep: '#1a2f58', mid: '#2f5a80', shallow: '#5fa3a8', foam: '#e6f4ff', top: '#1c2146', high: '#3c4676', low: '#8590ae',
     fog: '#5a6690', fogK: [1.25, 2.8], fogM: 0.88, rim: '#cfd8ff', rimI: 1.1, shade: '#5a62b0', shadeI: 0.12, ramp: 0.45, glow: 2.0, lamp: 1.0,
     cloud: 0.0, spark: 0.4, flat: 0.95, aurora: 0, stars: 0, swell: 0.46, lift: '#080a1c', gain: '#f2f5ff', sat: 1.02, con: 1.1, vig: 0.42, bloom: 0.6,
+    fall: [1, 17, 0.05, 0.42], fallC: '#c8d8ff', fallS: 0.05,
   },
   // 바다 셋: 오로라 아래 거울 같은 밤바다
   seaAurora: {
@@ -60,6 +67,7 @@ export const MOODS = {
     deep: '#071a4c', mid: '#10407e', shallow: '#23a0a4', foam: '#c8fff0', top: '#070e34', high: '#173a80', low: '#3a93ac',
     fog: '#1b4a86', fogK: [1.5, 3.2], fogM: 0.8, rim: '#8dffdc', rimI: 1.25, shade: '#4a6ae0', shadeI: 0.14, ramp: 0.4, glow: 2.6, lamp: 1.0,
     cloud: 0.0, spark: 1.5, flat: 0.9, aurora: 1.25, stars: 1, swell: 0.12, lift: '#02061c', gain: '#f4fbff', sat: 1.2, con: 1.06, vig: 0.38, bloom: 0.9,
+    fall: [0.35, -0.35, 0.6, 0], fallC: '#9dffe0', fallS: 0.055,
   },
 };
 

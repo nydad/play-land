@@ -28,6 +28,9 @@ import { Pools } from './pools.js';
 import { PostFX } from './postfx.js';
 import { installShade } from './render/shade.js';
 import { Mood } from './render/mood.js';
+import { Life } from './render/life.js';
+import { wireLamps } from './render/lamps.js';
+import { Survivor } from './art/survivor.js';
 import { Autopilot } from './autopilot.js';
 import { Kitchen } from './kitchen.js';
 import { OrderDesk } from './orders.js';
@@ -560,6 +563,9 @@ export class Game {
     this.world = buildWorld(this);
     // 시간대(render/mood.js): 단계의 문을 열 때마다 하루가 흘러간다
     this.mood = new Mood(this);
+    this.life = aside(() => new Life(this));
+    wireLamps(this);
+    Survivor.onStep = (root, phase, size) => this.life.step(root, phase, size);
     // 화면 밖 거르기가 그림자가 떨어지는 자리까지 보도록 해 방향을 알려 준다(fx.js)
     setShadowDir(this.world.sunOffset);
     tunaMaterials(this.world.env);
@@ -4527,6 +4533,7 @@ export class Game {
     this.particles.update(dt);
     this.ripples.update(dt);
     this.updateCamera(dt);
+    this.life.update(dt, t);
     this.foodFlags.update(dt, t);
     this.updateGoal(t, live ? dt : 0);
     this.ui.setMoney(this.money, dt);

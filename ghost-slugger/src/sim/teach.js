@@ -2,6 +2,8 @@
 // player; a line of text comes last, one at a time, and only while nobody is swinging at her.
 // Every rule that decides it lives in the tables below.
 
+import { incomingGong } from './folk.js'
+
 // One row per night of a fresh profile (row 0 is its first run). A key left out is the full
 // game. A run without a row gets everything: DAILY, GATE, a profile past these nights, an old
 // save with three runs or more, and the sims and tests that build a Run themselves.
@@ -193,6 +195,7 @@ export function stripBusy(w) {
     w.time - b.coinAt < 1.4 ||
     (w.trial && !w.trial.won) ||
     w.shots.some((s) => s.kind === 'yagwang' && !s.gone) ||
+    (!w.run.tally.gongReturns && incomingGong(w)) ||
     w.enemies.some((e) => !e.dead && e.st === 'tell' && TELLS.has(e.kind) && w.onScreen(e.x, 0))
   )
 }

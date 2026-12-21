@@ -992,6 +992,9 @@ export class World {
       return
     }
     this.releaseToken(e)
+    // A charm's blast or a flying body can floor an armoured ghost in the middle of its recovery. It
+    // gets up owing the rest of that opening (enemy.js wake). A light one can be hit as it rises.
+    if (info.proc && e.def.heavy && e.st === 'rec') e.owed = Math.max(0, e.rec - e.t)
     const weight = e.def.heavy ? 0.65 : 1
     // a body on the floor stays there unless something launches it; the pound bounces it
     if (e.st === 'down' && !info.launch) {

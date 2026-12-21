@@ -53,12 +53,16 @@ try {
   const legacy = process.argv.includes('--legacy')
   for (const char of legacy ? ROSTER.slice(0, 2) : ROSTER)
     for (let seed = 1; seed <= 8; seed++) {
-      const r = (legacy ? playRun : playStreet)({
-        seed,
-        skill: seed % 2 ? 'average' : 'novice',
-        char,
-      })
-      if (r.stuck || r.districts?.at(-1).timeout) throw new Error('Room timeout on seed ' + seed)
+      const skill = seed % 2 ? 'average' : 'novice'
+      let w
+      const r = (legacy ? playRun : playStreet)({ seed, skill, char, inspectFrame: (now) => (w = now) })
+      const late = r.districts?.at(-1).timeout
+      if (r.stuck || late) {
+        // Say where the floor is: on the stairs a street's y runs below zero, so a ghost at -259 can
+        // be standing right in front of her.
+        const at = late ? ` floor ${w.floor} x ${w.left}..${w.right} ` + JSON.stringify(late) : ''
+        throw new Error(`Room timeout: ${char} ${skill} seed ${seed}` + at)
+      }
     }
 } finally {
   World.prototype.step = step

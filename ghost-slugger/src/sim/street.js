@@ -45,6 +45,7 @@ import { ALLEYS } from '../data/night.js'
 import { rankRoom } from './arcade.js'
 import { rulesFor } from './boss.js'
 import { startEvent, waveEvent, finishEvent, looseChange, streetEventStep } from './street-events.js'
+import { fetchStrays } from './stray.js'
 import { dropSeal, fieldItem, passSeal, selectLoot } from './street-loot.js'
 import { setPieceLine } from './teach.js'
 
@@ -650,6 +651,7 @@ export class StreetWorld extends World {
     const p = this.player,
       b = this.belt,
       r = this.room
+    if (this.phase === 'fight') fetchStrays(this, dt)
     if (this.phase === 'intro' || this.arena) return super.director(dt)
     if (p.dying || p.hp <= 0) return
     if (this.phase === 'go') {

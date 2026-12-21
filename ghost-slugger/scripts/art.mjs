@@ -5,6 +5,10 @@ import sharp from 'sharp'
 import fs from 'node:fs/promises'
 import { bdfGlyphs, textBits, fixTalisman } from './glyphs.mjs'
 import { jinFrame, cast } from './figure.mjs'
+import { craneFlag } from './flags.mjs'
+import { graft, toBank } from './bank.mjs'
+import { stride } from './stride.mjs'
+import { unmatte } from './matte.mjs'
 
 const SRC = 'assets/'
 const OUT = 'assets/gen/'
@@ -842,6 +846,20 @@ const sheetEdits = {
   hitposes: (img) => recolor(img, 0, 931, img.w, 1254, fox(FOX_MASKS.hitposes)),
   lords: (img) => recolor(img, 0, 0, img.w, 307, club),
   throws: (img) => recolor(img, 0, 443, img.w, 887, sleeve),
+  climb: (img) => {
+    // DANBI's far leg is lit so low that its brown falls in the red her 2P colours dye: a few
+    // degrees warmer, it is still a leg in shade and stays skin in every colour
+    for (const [y0, y1] of [
+      [158, 240],
+      [466, 548],
+    ])
+      recolor(img, 0, y0, img.w, y1, (r, g, b, [h, s, v]) =>
+        (h < 16 || h > 345) && s > 0.3 && s < 0.72 && v > 0.24 && v < 0.72 ? rgb(18, s, v) : null
+      )
+    stride(img, 'climb')
+  },
+  climb2: (img) => stride(img, 'climb2'),
+  vanguard: unmatte,
   // JANGSEUNG (wardens row 0): the pale straw skirt (lower 45% of each frame) to dark wood, so he
   // reads as a carved village post, not a tiki in a grass skirt
   wardens: (img) => {
@@ -918,7 +936,8 @@ const sheets = [
   { name: 'lords_plays', rows: [113, 107, 81] },
   { name: 'wardens_fall', rows: [100, 91, 102] },
   { name: 'lords_fall', rows: [110, 103, 117] },
-  { name: 'vanguard', rows: [74, 72, 81, 59] },
+  // fractions: the keyed figures lost their pale fringe but keep the size they were drawn at
+  { name: 'vanguard', rows: [73.45, 70.925, 80.717, 58.764] },
   {
     name: 'vanguard_hit',
     rows: [
@@ -1014,23 +1033,6 @@ for (const sheet of sheets) {
       if (!figs[j]) continue
       const { box: b, part } = figs[j]
       const small = pixelate(await resize(part, Math.round(b.w * scale), Math.round(b.h * scale)))
-      // Climbing cycles on the source hold the bat on the same shoulder.
-      // Alternate legs on the second half of the stride, keeping the
-      // jacket, throwing arm, bat and hair steady above the hips.
-      if ((sheet.name === 'climb' || sheet.name === 'climb2') && j >= 2) {
-        const cx = Math.round(
-          small.w * (sheet.name === 'climb' ? [0.46, 0.56, 0.455, 0.55] : [0.49, 0.57, 0.5, 0.52])[r]
-        )
-        for (let v = Math.round(small.h * 0.62); v < small.h; v++) {
-          const row = Buffer.alloc(small.w * 4)
-          for (let u = 0; u < small.w; u++) {
-            const from = 2 * cx - u
-            if (from >= 0 && from < small.w)
-              small.d.copy(row, u * 4, (v * small.w + from) * 4, (v * small.w + from + 1) * 4)
-          }
-          row.copy(small.d, v * small.w * 4)
-        }
-      }
       // Pivot x: the torso, the median solid x of the rows at 35-62% of the height, so the body
       // holds still while feet stride and bats swing around it (a feet pivot made walks jump 15-20
       // units and put the dive on the bat tip). The tiger row (fit by width) keeps its feet.
@@ -1053,7 +1055,8 @@ for (const sheet of sheets) {
 // Props are drawn at their actual interaction size in the world. Each
 // silhouette has its own bounds. Anchor them at the foot of the object.
 for (const [name, source, widths] of [
-  ['prop', 'street_props', [23, 19, 26, 26, 47, 48, 31, 22, 24, 34, 35, 34, 29, 22, 28, 28]],
+  // the food stall (4 whole, 5 wrecked) has a counter to stand at and a roof overhead
+  ['prop', 'street_props', [23, 19, 26, 26, 68, 70, 31, 22, 24, 34, 35, 34, 29, 22, 28, 28]],
   // Two frames per district: upright and rolling. The last row
   // previews the coins, kit, meal and treasure inside a breakable.
   ['cargo', 'streetcargo', [23, 26, 23, 27, 25, 26, 26, 27, 20, 27, 24, 27, 24, 25, 28, 29]],
@@ -1127,6 +1130,7 @@ for (const [sheet, key, sizes] of [
   ['slugger_loot', 'loot', [21, 24, 27, 30, 17, 25, 33, 32, 33, 33, 32, 33, 34, 28, 32, 36]],
 ]) {
   const src = await load(SRC + sheet + '.png')
+  if (sheet === 'jinbeop') craneFlag(src, 934, 314)
   for (const [i, size] of sizes.entries()) {
     const x = i % 4,
       y = i >> 2
@@ -1174,7 +1178,7 @@ for (const p of pieces) {
   frames[p.key] =
     p.dens === 1 ? [p.x, p.y, p.img.w, p.img.h, p.px, p.py] : [p.x, p.y, p.img.w, p.img.h, p.px, p.py, p.dens]
 }
-await sharp(atlas.d, { raw: { width: AW, height: AH, channels: 4 } })
+await sharp(toBank(atlas).d, { raw: { width: AW, height: AH, channels: 4 } })
   .png({ palette: true, colors: 256, dither: 0, effort: 10 })
   .toFile(OUT + 'sprites.png')
 await fs.writeFile(OUT + 'sprites.json', JSON.stringify(frames))
@@ -1390,20 +1394,22 @@ const EDITS = {
       const t = lampT(x, y)
       return t > 0 ? mix([r, g, b], rgb(205 + (h - 45) * 0.5, s * 0.85, v * 0.92), t) : null
     })
-    for (const [cx, cy] of [
+    blueSilk(img, [
       [127, 97],
       [372, 97],
       [600, 97],
       [725, 82],
       [805, 80],
     ])
-      recolor(img, cx - 26, cy, cx + 27, cy + 29, (r, g, b, [h, s, v], x, y) => {
-        const u = (x - cx) / 26,
-          w = (y - cy) / 28
-        if (u * u + w * w > 1 || w < 0.42 || !((h < 32 || h > 340) && s > 0.4)) return null
-        return rgb(222, s * 0.85, v * 0.7)
-      })
   },
+  // and the night market's lanterns next door, the first street of the game
+  market: (img) =>
+    blueSilk(img, [
+      [875, 253, 23, 29],
+      [963, 271, 23, 25],
+      [1220, 393, 26, 26],
+      [1441, 152, 31, 45],
+    ]),
   // blank boards instead of fake hanja
   temple: (img) => blank(img, 1162, 257, 1223, 272),
   storm0: (img) => blank(img, 402, 116, 439, 133),
@@ -1421,6 +1427,16 @@ const EDITS = {
       return [L * 1.05, L * 0.2, L * 0.22]
     })
   },
+}
+// a lantern's lower third in blue silk, the two-colour cheongsachorong: [centre x, y, half width, height]
+function blueSilk(img, lanterns) {
+  for (const [cx, cy, rx = 26, ry = 28] of lanterns)
+    recolor(img, cx - rx, cy, cx + rx + 1, cy + ry + 1, (r, g, b, [h, s, v], x, y) => {
+      const u = (x - cx) / rx,
+        w = (y - cy) / ry
+      if (u * u + w * w > 1 || w < 0.42 || !((h < 32 || h > 340) && s > 0.4)) return null
+      return rgb(222, s * 0.85, v * 0.7)
+    })
 }
 // fill a sign's inner rect with its own darkest board colour
 function blank(img, x0, y0, x1, y1) {
@@ -1566,14 +1582,24 @@ async function plate(name) {
       hh = img.h >> 1
     img = crop(img, (q[2] % 2) * hw, (q[2] >> 1) * hh, hw, hh)
   } else if (c) img = crop(img, c[1], c[2], c[3], c[4])
+  const plain = name === 'market' ? { ...img, d: Buffer.from(img.d) } : null
   await EDITS[name]?.(img)
   if (CRIMSON.has(name)) crimson(img, (FLOOR[name] / 270) * img.h)
   // fight rooms (every plate with a floor line) at DENS; title, map and ending stills at 1x
   const room = name in FLOOR
-  const out = await resize(img, room ? Math.round(480 * DENS) : 480, room ? Math.round(270 * DENS) : 270)
-  for (let i = 0; i < out.w * out.h; i++) out.d[i * 4 + 3] = 255
+  const bake = async (im) => {
+    const o = await resize(im, room ? Math.round(480 * DENS) : 480, room ? Math.round(270 * DENS) : 270)
+    for (let i = 0; i < o.w * o.h; i++) o.d[i * 4 + 3] = 255
+    return o
+  }
+  const out = await bake(img)
   POST[name]?.(out)
-  await save(out, OUT + name + '.png', 200)
+  if (plain) {
+    // a repair in a few spots: the rest of the plate keeps the pixels it had
+    const raw = (o) => sharp(o.d, { raw: { width: o.w, height: o.h, channels: 4 } })
+    const png = { palette: true, colors: 200, dither: 0.4, effort: 9 }
+    await (await graft(raw(await bake(plain)), raw(out), png)).toFile(OUT + name + '.png')
+  } else await save(out, OUT + name + '.png', 200)
   // a cast figure's footprint at the plate's size, for keyart.mjs's dye layer (not shipped)
   if (img.foot) {
     const f = Buffer.alloc(img.w * img.h)

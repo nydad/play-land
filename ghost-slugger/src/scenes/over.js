@@ -339,6 +339,9 @@ const HOMER = {
     [263, 50],
   ],
 }
+// Taejin's shot is taller than the others: the still's rows at the top of the window, first his face
+// and the bat, last the ball in the broken moon
+const PAN = { story_jin: [470, 96] }
 const HOLD = 180 // frames the stopped roll holds before THE END
 // One system all the way down: the role in dim English capitals, then the name as it is written,
 // then (small, cream) how it was made. PLAY LAND made everything, so it is named once; the art
@@ -456,13 +459,14 @@ export class Ending {
         g.rect(92, 36, 4, 4, '#ff3a48')
         g.rect(92, 54, 4, 4, '#ff3a48')
       }
-      if (f > E.words + 40) g.text('해가 떴다. 중계 끝.', 24, 84, { f: 'l', c: C.cream, ol: C.ink })
-      if (f > E.words + 90)
-        g.text('"' + CHARACTERS[run.char].after + '"', 24, 104, {
-          f: 'm',
-          c: C.gold,
-          ol: C.ink,
-        })
+      // both lines on ink strips of their own length, hung from the clock's case and clear of the
+      // sun: the morning behind them is as bright as they are
+      const line = (t, y, h, font) => {
+        g.rect(14, y, g.measure(t, font) + 20, h, C.ink)
+        g.text(t, 24, y + 1, { f: font, c: C.cream })
+      }
+      if (f > E.words + 40) line('해가 떴다. 중계 끝.', 79, 18, 'l')
+      if (f > E.words + 90) line('"' + CHARACTERS[run.char].after + '"', 95, 14, 'm')
       g.alpha(1)
     }
     if (f >= E.roll && f < E.end + 30) this.drawRoll(game)
@@ -484,9 +488,9 @@ export class Ending {
     if (f > E.next) hints(game, [['ok', 'NEXT']])
   }
   // The last swing, letterboxed, one white frame on the swing. Each slugger has his or her own
-  // painted shot (scripts/story.mjs), in the run's 2P colour: Danbi's whole panel, panned; Taejin's
-  // tall column, tilting up from him on the palace roof after the swing to the ball breaking the
-  // moon. Until it has streamed in, a shared shot with no one in it stands in (drawRoof).
+  // painted shot (scripts/story.mjs), in the run's 2P colour, panned from the slugger up to the
+  // ball breaking the moon. Until it has streamed in, a shared shot with no one in it stands in
+  // (drawRoof).
   drawHomer(game) {
     const f = this.f
     const E = this.E
@@ -520,14 +524,17 @@ export class Ending {
   drawStill(name, top, win) {
     const f = this.f
     const im = g.img[name]
-    // Danbi: the full panel, panned; Taejin: a 1:1 column, tilting up a pixel a frame
     const range = Math.max(0, im.height - win)
-    const tilt = im.width < W
+    const [from, to] = PAN[name] || [range, 0]
     const dawn = this.E.dawn
-    const y = tilt
-      ? top - range + Math.min(range, f + Math.max(0, range - dawn))
-      : top - range + Math.floor((range * f) / dawn)
-    const x = Math.round((W - im.width) / 2)
+    // a short panel drifts all the way; the tall one holds on the swing, then runs up after the ball
+    let t = f / dawn
+    if (PAN[name]) {
+      const u = Math.min(1, Math.max(0, (f - HOMER.launch - 14) / (dawn - 90)))
+      t = u * u * (3 - 2 * u)
+    }
+    const x = Math.round((W - im.width) / 2),
+      y = top - Math.round(from + (to - from) * t)
     g.ctx.save()
     g.ctx.beginPath()
     g.ctx.rect(0, top, W, win)
@@ -536,10 +543,6 @@ export class Ending {
     const pal = paletteOf(this.run.char, this.run.color)
     if (pal) g.imageHue(name + '_jk', x, y, pal)
     g.ctx.restore()
-    if (tilt) {
-      g.rect(x - 2, top, 1, win, '#6a1020')
-      g.rect(x + im.width + 1, top, 1, win, '#6a1020')
-    }
   }
   // The stand-in: the same shot for either slugger and no one in it, the ball over the skyline
   // (the S5 roof's night, at the fight's own pixel size) into the red moon. The view tilts up after

@@ -188,11 +188,14 @@ export const ROUTES = [
 // the runner picks a row there, not a stair.
 // Squads are one lead and the district's fodder. Every new face walks in
 // alone or as a pair the first time it shows up in a run.
+// `favor` rows come up more often (the market's cart yard is its first
+// landmark).
 export const SHAPES = [
   {
     a: [1, [2, 3], 4, 5],
     b: [7, 8, 9, 10, [11, 12]],
     take: [3, 3],
+    favor: [1],
     rest: 13,
     last: 14,
     duels: 1,
@@ -209,20 +212,20 @@ export const SHAPES = [
     last: 15,
     duels: 1,
     fodder: '3',
-    leads: 'x팽0탈',
-    guests: '쇠bs789',
+    leads: 'x팽0탈쇠',
+    guests: 'bs789',
   },
   {
     a: [[1, 2, 3], 4, 5, 6],
     b: [8, 9, [10, 11], [12, 13]],
-    take: [4, 2],
+    take: [5, 2],
     landings: 2,
     rest: 14,
     last: 15,
     duels: 2,
     fodder: '4',
-    leads: 'se연o',
-    guests: 'hbkc',
+    leads: 'sce연o',
+    guests: 'hbk',
   },
   {
     a: [1],
@@ -244,12 +247,14 @@ export const SHAPES = [
     rest: 14,
     last: 15,
     duels: 1,
-    fodder: '6',
-    leads: 'r1백n',
-    guests: 'abv',
+    fodder: 'r',
+    leads: '1백na',
+    guests: 'bvc',
   },
   {
     a: [1, 2, [3, 4], 5, 6],
+    // The peak walks its three upper steps. Its storm-side first step
+    // (row 10) is left to the fixed 7.0 street.
     b: [8, 9, [11, 12, 13], 14],
     take: [4, 3],
     rest: 15,

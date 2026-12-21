@@ -23,8 +23,11 @@ function approach(w, frame, tilt) {
   return f
 }
 
+// The night draws the cart yard on most seeds, not all: find it.
+const yard = (w) => w.blocks.findIndex((b) => b.row === 1)
 function run(char, seed, tilt) {
   const w = new StreetWorld(new Run({ char, seed, arcade: true }))
+  const at = yard(w)
   const bot = new Repeat(),
     p = w.player
   let start,
@@ -36,7 +39,7 @@ function run(char, seed, tilt) {
   for (let n = 0; n < 9000; n++) {
     // Keep the repeat policy's beat advancing on all three trials.
     let f = bot.frame(w)
-    if (w.belt.index === 1) {
+    if (w.belt.index === at) {
       if (!initial) {
         start = n
         target = w.landmark
@@ -49,7 +52,7 @@ function run(char, seed, tilt) {
       }
     }
     if (target?.spent && hit === null) hit = n
-    if (w.belt.index > 1)
+    if (w.belt.index > at)
       return {
         initial,
         seconds: (n - start) / 60,
@@ -76,8 +79,11 @@ function run(char, seed, tilt) {
 const n = Number(process.argv[2] || 60)
 assert.ok(Number.isSafeInteger(n) && n > 0)
 const cases = []
+const seeds = []
+for (let seed = 1; seeds.length < n; seed++)
+  if (yard(new StreetWorld(new Run({ seed, arcade: true }))) > 0) seeds.push(seed)
 for (const char of ROSTER)
-  for (let seed = 1; seed <= n; seed++) {
+  for (const seed of seeds) {
     const row = { char, seed, up: run(char, seed, -1), down: run(char, seed, 1), repeat: run(char, seed, 0) }
     assert.deepEqual(row.up.initial, row.down.initial)
     assert.deepEqual(row.up.initial, row.repeat.initial)

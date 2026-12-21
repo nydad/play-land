@@ -13,7 +13,17 @@ import {
   huntStep,
   winGold,
 } from './fork.js'
-import { streetScore, bend, arrange, dressAlley, nightPlans, nightRoads, shaped } from './night.js'
+import {
+  streetScore,
+  bend,
+  arrange,
+  dressAlley,
+  nightPlans,
+  nightRoads,
+  shaped,
+  canRaid,
+  REST_WIDTH,
+} from './night.js'
 import { seize, pressing, postLimit } from './breakthrough.js'
 import { substitute, crackPot, summon } from './folk.js'
 import { eastEdge, openGround } from './path.js'
@@ -131,7 +141,7 @@ export function makeStreet(run, flat = false, winding = !flat, edition = 7) {
         pass.length = path.height
       }
     } else if (pass) y += pass.dir * pass.length
-    else if (role === 'rest') x += 1000
+    else if (role === 'rest') x += REST_WIDTH
     else x += event === 'siege' ? 287 : Math.round(DIST[beat] * (winding && event !== 'roadblock' ? 0.73 : 1))
     trail += x - at + Math.abs(y - y0)
     const waves = formation.map((group, i, all) => {
@@ -151,26 +161,33 @@ export function makeStreet(run, flat = false, winding = !flat, edition = 7) {
         // The vanguard walks against the flow of the stairs. The wings
         // still flank from both sides or drop in from the rafters.
         if (pass && !rear && type !== 'byeolgam' && (j === 0 || (j === 2 && i % 2))) side = 'B'
+        // The crowd at the door pours in faster than any squad on the way.
         const delay =
-          j * (beat === 'pursuit' ? 0.47 : beat === 'charge' ? 0.4 : winding && !opener ? 0.25 : 0.29) +
-          (rear ? 0.22 : 0) +
-          (j >= 4 ? 0.32 : 0)
+          (j * (beat === 'pursuit' ? 0.47 : beat === 'charge' ? 0.4 : winding && !opener ? 0.25 : 0.29) +
+            (rear ? 0.22 : 0) +
+            (j >= 4 ? 0.32 : 0)) *
+          (role === 'last' ? 0.7 : 1)
         const calm = role === 'rest'
         // The last squads at the door each bring a marked one.
         const door = role === 'last' && i >= all.length - 3 && j === 0
         const elite =
           door || (!calm && !leader && !opener && close && j === 0 && (gate >= 6 || index % 3 === 1))
         const affix =
-          !calm && !opener && (elite || rng.chance(0.025 + stage * 0.014 + (gate >= 6 ? 0.07 : 0)))
+          !calm &&
+          !opener &&
+          // A drawn street is shorter, so from the second district on more of its foes carry a mark.
+          (elite ||
+            rng.chance(
+              (night && stage ? 0.03 + stage * 0.02 : 0.025 + stage * 0.014) + (gate >= 6 ? 0.07 : 0)
+            ))
             ? [rng.pick(AFFIX)]
             : []
+        // A drawn night picks its raiders once the whole block is in.
         const raid =
+          !night &&
           event === 'siege' &&
           (i + j) % 2 === 0 &&
-          (night
-            ? // Troupe members have their own swings and cannot take a raid.
-              !ENEMIES[type].crew && !RANGED.has(type)
-            : ['talgwi', 'saseul', 'redmask', 'bigmask', 'wolf', 'guard'].includes(type))
+          ['talgwi', 'saseul', 'redmask', 'bigmask', 'wolf', 'guard'].includes(type)
         const member = { type, side, lane, delay, affix, elite, raid }
         if (plan) {
           if (opener && i === 1) {
@@ -196,9 +213,9 @@ export function makeStreet(run, flat = false, winding = !flat, edition = 7) {
       // thins out, so the street fills up on the way to the door.
       const next =
         role === 'last'
-          ? plan.limit - 3
+          ? plan.limit - 1
           : night && group.length >= 3 && !plan.run && !leader
-            ? Math.min(plan.limit - 2, 1 + Math.round(3 * plan.k))
+            ? Math.min(plan.limit - 2, 2 + Math.round(3.5 * plan.k))
             : plan?.run
               ? Math.min(plan.limit - 1, group.length < 3 ? 1 : 4)
               : leader && !plan?.front && i === all.length - 2
@@ -214,6 +231,13 @@ export function makeStreet(run, flat = false, winding = !flat, edition = 7) {
                         : 2
       return { list, next }
     })
+    if (night && event === 'siege') {
+      // Every other fighter goes for the stall: at least three, at most four.
+      const able = waves.flatMap((w) => w.list).filter((q) => !q.bounty && canRaid(q.type))
+      const pick = able.filter((_, j) => j % 2 === 0).slice(0, 4)
+      for (const q of able) if (pick.length < 3 && !pick.includes(q)) pick.push(q)
+      for (const q of pick) q.raid = true
+    }
     // Props are placed in the same view as their pack. A fixture has its
     // own timer; it never buys a round of forced invincibility or a screen.
     const cost = formation.reduce((n, g) => n + g.length, 0)
@@ -630,11 +654,13 @@ export class StreetWorld extends World {
       return
     }
     let live = this.enemies.filter(isLive)
+    // Nobody follows the batter into the quiet stretch before the door.
+    const calm = this.blocks[b.index + 1]?.rest
     if (
       b.bypass &&
       !r.leader &&
       !live.some((e) => e.bounty) &&
-      (!live.length || b.index < this.blocks.length - 2)
+      (!live.length || (b.index < this.blocks.length - 2 && !calm))
     ) {
       // The player cut off the reserve, not the enemies already present.
       // Finish the crossing at speed with those survivors still in play.
@@ -675,6 +701,7 @@ export class StreetWorld extends World {
       !r.leader &&
       r.event !== 'siege' &&
       b.index < this.blocks.length - 2 &&
+      !calm &&
       !live.some((e) => e.bounty)
     ) {
       b.gate = r.end
@@ -811,7 +838,8 @@ export class StreetWorld extends World {
     const b = this.belt
     if (e.type === 'goldbag') {
       this.drop(e.x, e.y, 'toad')
-      this.drop(e.x, e.y, 'soda')
+      // On the quiet stretch before the door the purse pays in coin.
+      this.drop(e.x, e.y, this.room.rest ? 'coins' : 'soda')
     } else {
       b.count++
       // Each knockout frees ground, even when the current squad is

@@ -62,7 +62,8 @@ test('the same district has broad corners, reversals and a continuous fight on e
       const what = r.name
       let before = distance(w),
         joint = 0
-      for (let f = 0; f < 600 && w.room.index === r.index; f++) {
+      // The quiet stretch before the door is long: walk it for longer.
+      for (let f = 0; f < (r.rest ? 1200 : 600) && w.room.index === r.index; f++) {
         const { x, y } = ahead(w)
         const cx = w.cam.x,
           cy = w.cam.y

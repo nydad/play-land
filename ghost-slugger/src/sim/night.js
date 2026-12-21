@@ -165,6 +165,17 @@ const rowsOf = (u) => (Array.isArray(u) ? u : [u])
 const landing = (stage, u) => Array.isArray(u) && !!passage(stage, u[0])
 const hp = (c) => ENEMIES[CAST[c]].hp
 const ranged = (c) => volleys.has(c)
+const shooters = new Set(Array.from(volleys, (c) => CAST[c]))
+
+// Who goes for a siege stall: a plain fighter. Troupe members keep their
+// own acts; bows, casters, fans and ninjas stay off it, as on the map.
+export function canRaid(type) {
+  const e = ENEMIES[type]
+  return !!e && !e.crew && !shooters.has(type) && !['caster', 'fan', 'ninja'].includes(e.ai)
+}
+
+// The quiet stretch before the crowd at the door, in pixels.
+export const REST_WIDTH = 1800
 
 // Every way to fill an act with whole units, in street order.
 function fills(units, size, keep) {
@@ -226,10 +237,13 @@ const level = (stage, u) => {
   const r = rowsOf(u).at(-1)
   return !road(stage, r) || passage(stage, r)?.kind === 'lift'
 }
+// It never walks back to a backdrop already left behind.
 function approach(stage, units) {
   if (level(stage, units.at(-1))) return units
   const i = units.findLastIndex((u) => !Array.isArray(u) && level(stage, u))
   if (i < 0) return null
+  const plate = ROUTES[stage][units[i]].plate
+  if (units.slice(i + 1).some((u) => rowsOf(u).some((r) => ROUTES[stage][r].plate !== plate))) return null
   return [...units.slice(0, i), ...units.slice(i + 1), units[i]]
 }
 
@@ -241,7 +255,9 @@ function skeleton(seed, stage) {
   for (const a of fills(sh.a, sh.take[0], []))
     for (const b of fills(sh.b, sh.take[1], keep)) {
       const n = [...a, ...b].filter((u) => landing(stage, u)).length
-      if (n >= 1 && n <= (sh.landings || 1) && approach(stage, a)) pairs.push([a, b])
+      if (n < 1 || n > (sh.landings || 1) || !approach(stage, a)) continue
+      const liked = (sh.favor || []).some((r) => [...a, ...b].some((u) => rowsOf(u).includes(r)))
+      for (let w = liked ? 3 : 1; w > 0; w--) pairs.push([a, b])
     }
   const [a, b] = rng.pick(pairs)
   const slot = (row, role, unit) => ({ row, role, land: landing(stage, unit) })
@@ -270,35 +286,68 @@ function fits(stage, s, event) {
 const intro = (c) => (hp(c) < 50 ? c + c : c)
 const member = (c, rear = false) => ({ c, rear })
 
-function sizes(total, count) {
+// Squad sizes for a block. A few bodies change places, so one squad
+// comes in short and the next one heavy.
+function sizes(rng, total, count, moves = 0) {
   const base = Math.floor(total / count)
   const extra = total - base * count
-  return Array.from({ length: count }, (_, i) => base + (i >= count - extra ? 1 : 0))
+  const out = Array.from({ length: count }, (_, i) => base + (i >= count - extra ? 1 : 0))
+  for (let t = 0; t < moves; t++) {
+    const i = rng.int(0, count - 1),
+      j = rng.int(0, count - 1)
+    if (i !== j && out[i] > 2) {
+      out[i]--
+      out[j]++
+    }
+  }
+  return out
 }
 
-// One wave: fodder with a lead or two. Never more than two bows or
-// casters in one wave.
-function wave(rng, F, leads, size, rear, share = 0.34) {
+// One wave: fodder and its lead. How many of the lead come along changes
+// from squad to squad (one with a pack, a pair, half and half), and a
+// district does not send the same squad twice while it has another mix
+// to try (`used`). Never more than two bows or casters in one wave.
+// `both`: some come in from each end of the street.
+function wave(rng, F, leads, size, rear, share = 0.34, both = false, used = null) {
   const list = []
-  const n = leads.length ? Math.max(1, Math.round(size * share)) : 0
+  const mix = share * rng.pick([0.6, 1, 1, 1.45])
+  // The fodder stays in every squad: a lead takes three in four at most.
+  const most = Math.max(1, Math.min(size - 1, Math.floor(size * 0.75)))
+  let n = leads.length ? Math.max(1, Math.min(most, Math.round(size * mix))) : 0
+  if (used && leads.length) {
+    const key = (m) => leads.join('') + size + ':' + m
+    const tries = [0, 1, -1, 2, -2, 3, -3].map((d) => n + d).filter((m) => m >= 1 && m <= most)
+    n = tries.find((m) => !used.has(key(m))) ?? n
+    used.add(key(n))
+  }
   for (let i = 0; i < n; i++) list.push(member(leads[i % leads.length]))
   while (list.length < size) list.push(member(F))
   let bows = 0
   for (const q of list) if (ranged(q.c) && ++bows > 2) q.c = F
   rng.shuffle(list)
   for (const q of list) if (rng.chance(q.c === F ? rear : rear * 0.4)) q.rear = true
+  if (both && size >= 3) {
+    if (list.every((q) => q.rear)) list[0].rear = false
+    if (!list.some((q) => q.rear)) list.at(-1).rear = true
+  }
   return list
 }
 
-// Where the fodder is soft (market dolls, station porters, fortress
-// sentries) a squad brings more bodies and more of its lead.
-const PUSH = [2, 2, 4, 1, 2, 4]
-const SHARE = [0.4, 0.5, 0.55, 0.5, 0.55, 0.6]
+// Where the fodder is soft (arcade imps, station porters, fortress
+// sentries) a squad brings more bodies and more of its lead. The market
+// stays short: the batter is still learning.
+const PUSH = [2, 3, 3, 2, 2, 4]
+const SHARE = [0.5, 0.55, 0.7, 0.5, 0.5, 0.6]
+// Bodies in the crowd at the door: under a minute in every district. The
+// last districts send their heaviest, so fewer of them.
+const CROWD = [56, 60, 60, 60, 48, 46]
 
-function squads(rng, stage, s, k, F, L, L2, news) {
+function squads(rng, stage, s, k, F, L, L2, news, used) {
   const groups = []
   for (const c of news) groups.push(Array.from(c === F ? c + c : intro(c), (x) => member(x)))
   const leads = [L, L2].filter(Boolean)
+  // Each squad follows one lead; a second lead takes every other squad.
+  const lead = (i) => (leads.length ? [leads[i % leads.length]] : [])
   if (s.role === 'open') {
     if (!stage) {
       // The first lesson: a doll, a polearm and a bow.
@@ -312,24 +361,48 @@ function squads(rng, stage, s, k, F, L, L2, news) {
     // Three to start; at a cairn its lancer is the third.
     const three = s.field === 'stones' ? F + F : F + F + F
     if (!news.includes(F)) groups.unshift(Array.from(three, (x) => member(x)))
-    groups.push(wave(rng, F, [], 3, 0), wave(rng, F, leads, 4, 0))
+    groups.push(wave(rng, F, leads, 5, 0))
     return groups
   }
   if (s.role === 'last') {
-    const total = 56 + 3 * stage
+    // The crowd at the door: from both ends, one squad after another.
+    const total = CROWD[stage]
     const count = 12 + (stage >= 3 ? 1 : 0)
-    for (const [i, n] of sizes(total, count).entries())
-      groups.push(wave(rng, F, i % 2 ? [L2 || L] : i > count - 4 ? leads : [L], n, i ? 0.42 : 0, 0.55))
+    for (const [i, n] of sizes(rng, total, count, count).entries())
+      groups.push(wave(rng, F, i ? lead(i) : [L], n, i ? 0.42 : 0, 0.5, i > 0, used))
     return groups
   }
   const push = PUSH[stage]
-  const total = s.role === 'alley' ? 12 + push : s.leader ? 8 : Math.round(11 + 5 * k + push)
-  const count = s.leader || s.role === 'alley' ? 3 : total >= 14 ? 4 : 3
+  const total =
+    s.role === 'alley' ? 12 + push : s.role === 'mid' ? 8 : s.leader ? 10 : Math.round(10 + 5 * k + push)
+  const count = s.role === 'mid' || s.role === 'alley' ? 3 : total >= 14 || s.leader ? 4 : 3
   const left = total - groups.reduce((n, g) => n + g.length, 0)
   const rest = Math.max(1, count - groups.length)
-  for (const [i, n] of sizes(Math.max(rest, left), rest).entries())
-    groups.push(wave(rng, F, leads, n, i ? 0.08 + 0.3 * k : 0, SHARE[stage]))
+  const siege = s.event === 'siege'
+  for (const [i, n] of sizes(rng, Math.max(rest, left), rest, rest).entries())
+    groups.push(
+      wave(
+        rng,
+        F,
+        lead(i),
+        n,
+        i ? 0.12 + 0.35 * k : 0,
+        siege ? Math.max(0.5, SHARE[stage]) : SHARE[stage],
+        false,
+        used
+      )
+    )
   return groups
+}
+
+// How many may be on the street at once.
+function limitFor(stage, s, k) {
+  if (s.role === 'last') return 9
+  if (s.role === 'open') return stage ? 5 : 4
+  if (s.role === 'alley') return stage >= 2 ? 7 : 6
+  if (s.role === 'mid') return 5
+  if (s.leader) return stage ? 6 : 5
+  return Math.min(8, 4 + Math.round(3.5 * k) + (stage ? 2 : 0))
 }
 
 // A district built by an earlier build keeps that build's street until
@@ -365,10 +438,10 @@ export function nightRoads(run, night) {
   const stage = run.stage
   const paths = night.slots.map((s, i) => {
     const path = road(stage, s.row, !stage && s.row === 1 ? highRoad : undefined)
-    if (path && s.role === 'rest' && path.width < 1000) {
+    if (path && s.role === 'rest' && path.width < REST_WIDTH) {
       // A quiet stretch runs on along the top of its last terrace.
-      path.points.push({ x: 1000, y: path.points.at(-1).y })
-      path.width = 1000
+      path.points.push({ x: REST_WIDTH, y: path.points.at(-1).y })
+      path.width = REST_WIDTH
     }
     bend(run, i, path, passage(stage, s.row), s.field, night.alley, !stage && s.row < 2)
     return path
@@ -391,6 +464,14 @@ export function nightRoads(run, night) {
 const plans = new Map()
 export function nightPlans(seed) {
   if (plans.has(seed)) return plans.get(seed)
+  const out = drawNight(seed)
+  plans.set(seed, out)
+  if (plans.size > 16) plans.delete(plans.keys().next().value)
+  return out
+}
+
+// The whole night, built fresh. Callers read it; nobody writes to it.
+export function drawNight(seed) {
   const named = captains(seed)
   const seen = new Set()
   const out = []
@@ -432,11 +513,13 @@ export function nightPlans(seed) {
     }
     // Squads. Intros come in street order, one new lead at a time.
     const known = (c) => seen.has(c)
+    const used = new Set()
     let prev = null
     for (const [i, s] of slots.entries()) {
       const k = i / (n - 1)
       s.k = k
-      s.field = s.role === 'rest' ? null : encounter(stage, s.row).field || null
+      // The crowd at the door has no landmark to cut it short.
+      s.field = s.role === 'rest' || s.role === 'last' ? null : encounter(stage, s.row).field || null
       s.front = !!s.leader && s.role !== 'mid' && encounter(stage, s.row).front
       s.run = s.role === 'act' && !s.leader && encounter(stage, s.row).run
       if (s.role === 'rest') {
@@ -452,37 +535,63 @@ export function nightPlans(seed) {
       let L = null,
         L2 = null
       const teach = s.role === 'open' ? !!stage : s.role === 'act' && !s.leader
-      if (teach && fresh.length) {
+      // A siege needs a lead that goes for the stall when the fodder won't.
+      const able = s.event === 'siege' && !canRaid(CAST[F]) ? leads.filter((c) => canRaid(CAST[c])) : []
+      if (able.length) {
+        const pool = able.filter(known)
+        L = pool.length ? rng.pick(pool) : able[0]
+        if (!known(L)) news.push(L)
+      } else if (teach && fresh.length) {
         L = fresh[0]
         news.push(L)
       } else L = rng.pick(old.length ? old : leads.filter(known)) || null
-      if (s.role === 'last') L2 = rng.pick(leads.filter((c) => known(c) && c !== L)) || null
+      if (s.role === 'last') {
+        // Everyone left comes to the door, the two heaviest leads in front.
+        const big = leads.filter(known).sort((a, b) => hp(b) - hp(a))
+        ;[L, L2 = null] = big.length ? big : [L]
+      }
+      // Later in a district a second lead takes every other squad.
+      else if (
+        s.role === 'act' &&
+        !s.leader &&
+        !s.field &&
+        !able.length &&
+        stage &&
+        k >= 0.45 &&
+        !news.includes(L)
+      )
+        L2 = rng.pick(old.filter((c) => c !== L)) || null
       if (stage === 0 && L === 'u' && s.role !== 'open') L2 = '짚'
-      s.groups = squads(rng, stage, s, k, F, L, L2, news)
-      // A charge into the cairn needs a lancer at the front.
-      if (s.field === 'stones') s.groups[0].unshift(member('m'))
+      s.groups = squads(rng, stage, s, k, F, L, L2, news, used)
+      if (able.length) {
+        // Three at the stall at least: the last squads bring more of the lead.
+        const all = s.groups.flat().reverse()
+        let need = 3 - all.filter((q) => canRaid(CAST[q.c])).length
+        for (const q of all)
+          if (need > 0 && q.c === F) {
+            q.c = L
+            need--
+          }
+      }
+      // From a third of the way in, someone always comes from behind.
+      if (k >= 0.3 && s.role !== 'last' && !s.groups.flat().some((q) => q.rear)) {
+        const back = s.groups.findLast((g, j) => j && g.some((q) => q.c === F))
+        if (back) back.findLast((q) => q.c === F).rear = true
+      }
+      // A charge into the cairn needs a lancer at the front. The first
+      // time, or ahead of a new face, he stands there on his own.
+      if (s.field === 'stones') {
+        if (news.length || !known('m')) s.groups.unshift([member('m')])
+        else s.groups[0].unshift(member('m'))
+        seen.add('m')
+      }
       for (const c of news) seen.add(c)
       if (L) seen.add(L)
       if (L2) seen.add(L2)
       prev = L
-      s.limit =
-        s.role === 'last'
-          ? stage >= 3
-            ? 9
-            : 8
-          : s.role === 'open'
-            ? stage
-              ? 5
-              : 4
-            : s.role === 'alley'
-              ? 6
-              : s.leader
-                ? 5
-                : Math.min(8, 4 + Math.round(3.5 * k) + (stage ? 1 : 0) + (stage >= 2 ? 1 : 0))
+      s.limit = limitFor(stage, s, k)
     }
     out.push({ slots, alley: slots.findIndex((s) => s.role === 'alley'), guest })
   }
-  plans.set(seed, out)
-  if (plans.size > 16) plans.delete(plans.keys().next().value)
   return out
 }

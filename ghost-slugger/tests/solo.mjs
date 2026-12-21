@@ -1,6 +1,8 @@
 // Exercise the shipped file itself with a real origin, storage, keyboard and touchscreen.
 // Step the normal 60 Hz clock explicitly so even the midpoint of a wipe is reproducible.
 import { ZOOM } from '../src/core/util.js'
+import { Run } from '../src/sim/run.js'
+import { makeStreet } from '../src/sim/street.js'
 import { playCounterDrill } from './lib/counter-browser.mjs'
 import { playPad } from './lib/pad-browser.mjs'
 import { playRelay } from './lib/relay.mjs'
@@ -245,7 +247,13 @@ try {
       }
     return { blocks, openers, pitches }
   })
-  assert.equal(streets.blocks, 96)
+  // Seed 37 draws its own street: count the blocks it draws.
+  const drawn = [0, 1, 2, 3, 4, 5].reduce(
+    (n, stage) =>
+      n + makeStreet(new Run({ seed: 37, stage, arcade: true })).filter((b) => b.kind !== 'boss').length,
+    0
+  )
+  assert.equal(streets.blocks, drawn)
   assert.equal(streets.openers, 6)
   assert.ok(streets.pitches > 0)
   assert.deepEqual(errors, [])

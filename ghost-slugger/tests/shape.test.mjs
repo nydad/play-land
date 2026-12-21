@@ -8,7 +8,7 @@ import { ENEMIES } from '../src/data/enemies.js'
 import { CAPTAINS, ROUTES, SHAPES } from '../src/data/route.js'
 import { Run } from '../src/sim/run.js'
 import { makeStreet } from '../src/sim/street.js'
-import { nightPlans } from '../src/sim/night.js'
+import { nightPlans, drawNight, canRaid } from '../src/sim/night.js'
 import { road } from '../src/data/paths.js'
 import { fixedRun } from './lib/nights.mjs'
 
@@ -43,9 +43,24 @@ test('ten or eleven blocks a district, then a breather and a crowd at the boss d
       assert.equal(list.filter((b) => b.rest || b.crowd).length, 2)
       assert.ok(!rest.leader && !crowd.leader)
       const door = cast(crowd)
-      assert.equal(crowd.limit, stage >= 3 ? 9 : 8)
-      assert.ok(door.length >= 40, door.length)
-      assert.ok(door.some((q) => q.side === 'L') && door.some((q) => q.side === 'R'))
+      assert.equal(crowd.limit, 9)
+      assert.ok(door.length >= 44, door.length)
+      // After the first squad every squad comes in from both ends, and the
+      // next one is on its way as soon as one of them drops.
+      for (const w of crowd.waves.slice(1)) {
+        if (w.list.length >= 3)
+          assert.ok(w.list.some((q) => q.side === 'L') && w.list.some((q) => q.side !== 'L'))
+        assert.equal(w.next, crowd.limit - 1)
+      }
+      // The quiet stretch: nobody but the purse, and a long walk.
+      assert.ok(rest.end - rest.at >= 1800, rest.end - rest.at)
+      // From a third of the way in, someone comes from behind.
+      for (const b of list.slice(1, -2))
+        if (b.index / (list.length - 1) >= 0.3)
+          assert.ok(
+            cast(b).some((q) => q.side === 'L'),
+            `${seed}/${stage}/${b.index}`
+          )
       // The street fills up on the way to the door.
       const limits = list.filter((b) => !b.rest && !b.crowd).map((b) => b.limit)
       const half = limits.length >> 1
@@ -94,6 +109,47 @@ test('squads are one lead and the fodder; a new face arrives alone or in a pair'
   }
 })
 
+test('every siege on a drawn night has three to four fighters going for the stall', () => {
+  let sieges = 0
+  for (let seed = 1; seed <= 120; seed++)
+    for (const stage of stages)
+      for (const b of fights(night(seed, stage))) {
+        const raiders = cast(b).filter((q) => q.raid)
+        if (b.event !== 'siege') {
+          assert.equal(raiders.length, 0)
+          continue
+        }
+        sieges++
+        assert.ok(raiders.length >= 3 && raiders.length <= 4, `${seed}/${stage}/${b.name}: ${raiders.length}`)
+        for (const q of raiders) assert.ok(canRaid(q.type) && !q.bounty, q.type)
+      }
+  assert.ok(sieges > 100, sieges)
+  // Troupe members, bows, casters, fans and ninjas never raid.
+  for (const t of ['tokenimp', 'paengi', 'gungsu', 'jeoseung', 'blossom', 'yeou', 'shadefox', 'razorfan'])
+    assert.ok(!canRaid(t), t)
+  for (const t of ['talgwi', 'redmask', 'saseul', 'guard', 'wolf']) assert.ok(canRaid(t), t)
+})
+
+test('a district rarely sends the same squad twice', () => {
+  let squads = 0,
+    repeats = 0
+  for (let seed = 1; seed <= 30; seed++) {
+    const met = new Set()
+    for (const stage of stages)
+      for (const b of night(seed, stage))
+        for (const w of b.waves) {
+          const key = w.list
+            .map((q) => q.type)
+            .sort()
+            .join()
+          squads++
+          if (met.has(key)) repeats++
+          met.add(key)
+        }
+  }
+  assert.ok(repeats / squads <= 0.22, repeats / squads)
+})
+
 test('set pieces sit where they fit and change from night to night', () => {
   const pools = stages.map(() => new Set())
   const nights = []
@@ -132,7 +188,8 @@ test('the same seed draws the same night: after a save, and for everyone on the 
     assert.deepEqual(makeStreet(a), makeStreet(b))
     const saved = Run.fromJSON(JSON.parse(JSON.stringify(a)))
     assert.deepEqual(makeStreet(saved), makeStreet(a))
-    assert.deepEqual(nightPlans(day)[stage], nightPlans(day)[stage])
+    // Building streets never writes into the night it reads.
+    assert.deepEqual(JSON.parse(JSON.stringify(nightPlans(day))), drawNight(day))
   }
   const order = (seed) =>
     stages.map((stage) => fights(night(seed, stage)).map((b) => b.row + (b.event || '')))

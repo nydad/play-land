@@ -850,7 +850,8 @@ function drawResult(w, o) {
       if (bn.sub) g.text(bn.sub, x + dx + 16 + tw, y + 4, { f: 'm', c: CREAM, ol: INK })
     } else {
       const y = clearY(w)
-      g.alpha(0.6 * inT)
+      // (no band over a boss still falling: the tall ones' heads are up there)
+      g.alpha(w.lastBoss ? 0 : 0.6 * inT)
       g.rect(0, y - 4, W, bn.sub ? 44 : 32, INK)
       g.alpha(1)
       const x = W / 2 + dx

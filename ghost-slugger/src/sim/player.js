@@ -1549,6 +1549,25 @@ function strike(w, p, a) {
   }
   reflectShots(w, p, p.dir > 0 ? (x0 + x1) / 2 + 6 : (x0 + x1) / 2 - 6, 34, (x1 - x0) / 2 + 8, a)
 }
+// The level swing takes a shot on the barrel, wherever in the swing it came in. How far it was moved
+// for that: not at all with a foe in between, who takes it off the bat.
+function toBarrel(w, p, s) {
+  const [ahead, up] = barrel(p)
+  if (p.frame !== 'K14' || (s.x - p.x) * p.dir < -8) return 0
+  s.z = p.z + up
+  const x = p.x + p.dir * (ahead - 5)
+  const between = w.enemies.some(
+    (e) =>
+      w.targetable(e) &&
+      Math.abs(e.y - s.y) < 16 &&
+      (e.x - s.x) * p.dir > -bodyW(e) - s.r &&
+      (e.x - x) * p.dir < bodyW(e) + s.r
+  )
+  if (between) return 0
+  const dx = x - s.x
+  s.x = x
+  return dx
+}
 // bat vs projectiles: send them back
 function reflectShots(w, p, cx, cz, radius, a) {
   const f = p.atk ? p.t * 60 * w.b.atkSpeed - p.atk.start : 0
@@ -1558,13 +1577,11 @@ function reflectShots(w, p, cx, cz, radius, a) {
     if (Math.abs(s.x - cx) > radius || (!thread && Math.abs(s.y - p.y) > 14) || Math.abs(s.z - cz) > 40)
       continue
     const perfect = f <= 3 || (a && a.kind === 'charge')
-    // the level swing takes it on the barrel, wherever in the swing it came in
     bringBat(p)
-    if (p.frame === 'K14' && !s.pitch && (s.x - p.x) * p.dir > -8) {
-      s.x = p.x + p.dir * (barrel(p)[0] - 5)
-      s.z = p.z + barrel(p)[1]
-    }
+    const dx = s.pitch ? 0 : toBarrel(w, p, s)
     procs.reflect(w, s, p, perfect, a)
+    // on along the line it would have flown from where it was met, so it reaches the same foes
+    if (dx && s.vx * dx > 0 && !s.homing && s.volley?.returning !== s) s.y += (s.vy * dx) / s.vx
     if (w.belt?.edition >= 7 && !s.pitch)
       feedBall(w, { kind: 'reflect', precise: perfect, dir: p.dir, swingFrame: p.swingFrame })
   }

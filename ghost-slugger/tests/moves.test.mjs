@@ -102,6 +102,41 @@ test('a jab with nothing to bat stays a jab; an enemy shot coming in gets the ba
   }
 })
 
+test('off the barrel, the ball and the shot still fly the line they were met on', () => {
+  // an aimed ball crosses the same row at the same distance as one that left from her body
+  const { p, w, step, until } = lab('danbi')
+  const a = pitch(w, p)
+  step({ ...tap, y: 1 })
+  until(() => a.phase === 'gold')
+  const y0 = p.y,
+    x0 = p.x + 12
+  while (a.x - p.x < 180 && a.vy) step()
+  assert.ok(Math.abs(a.y - y0 - (145 * (a.x - x0)) / 512) < 3, a.y - y0)
+  // a shot met a stride out, its owner a row over: moved up to the barrel along its way back
+  const t = lab('danbi')
+  const from = t.add(150, 'mackerel', { st: 'move', cd: 9, speed: 0 })
+  from.y += 12
+  const base = { owner: 'e', kind: 'knife', from, z: 30, vx: -208, vy: 0, vz: 0, r: 6, dmg: 8, life: 3 }
+  const shot = { ...base, x: t.p.x + 50, y: t.p.y, turn: 0, reflect: true, color: '#fff' }
+  t.w.shots = [shot]
+  t.step(tap)
+  let met = shot.x
+  while (!shot.reflected) {
+    met = shot.x
+    t.step()
+  }
+  const k = shot.vy / shot.vx
+  assert.ok(shot.vy > 0 && Math.abs(shot.y - t.p.y - (shot.x - met) * k) < 1.5)
+  // a ghost at arm's length is not skipped over
+  const u = lab('danbi')
+  const near = u.add(26, 'talgwi', { st: 'move', cd: 9, speed: 0, hp: 900, max: 900, y: u.p.y + 11 })
+  const close = { ...base, x: u.p.x + 40, y: u.p.y, turn: 0, reflect: true, color: '#fff', from: near }
+  u.w.shots = [close]
+  u.step(tap)
+  u.until(() => close.reflected)
+  assert.ok(close.x < near.x + 12, 'it leaves from this side of the ghost')
+})
+
 test("a called return is swung out of a run and out of TAEJIN's kick, and the string goes on", () => {
   for (const char of ROSTER) {
     const { w, p, step } = lab(char)

@@ -224,6 +224,8 @@ export function hitBack(w, p) {
   a.x = x - dir * 9
   a.z = z
   a.sweepX = p.x + dir * 12
+  // on the line it takes from her body, so an aimed ball crosses the same rows
+  a.y = clamp(p.y + (a.vy * (ahead - 21)) / 512, ...w.floor)
   w.run.count('returns')
   if (a.curve) w.run.count('curves')
   if (precise) w.run.count('golden')
@@ -258,7 +260,7 @@ function stagedReturn(w, a, p, precise) {
   // drift onto its lane and stay there, so the wall sends it back along the same row
   const ahead = stagedTarget(w, a.dir, VW)
   if (ahead && !a.press.y) {
-    a.vy = clamp((ahead.y - a.y) / Math.max(0.15, Math.abs(ahead.x - p.x - a.dir * 40) / 512), -145, 145)
+    a.vy = clamp((ahead.y - a.y) / Math.max(0.15, Math.abs(ahead.x - p.x - a.dir * 12) / 512), -145, 145)
     a.lane = ahead.y
   }
   if (precise) a.bank = true

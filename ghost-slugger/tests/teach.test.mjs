@@ -501,7 +501,8 @@ test('the first five minutes of night 1: four tip lines at most, spaced out, nev
         w.respawn()
       }
     }
-    const fresh = [...new Map(starts.map((s) => [s.id, s])).values()]
+    // the first time each came up: the CHARGE line also returns as live words while she holds one
+    const fresh = starts.filter((s, i) => starts.findIndex((o) => o.id === s.id) === i)
     assert.ok(fresh.length <= 4, JSON.stringify(fresh))
     assert.ok(fresh.every((s) => ['charge', 'dodge', 'reflect', 'special'].includes(s.id)))
     // DODGE and SPECIAL answer something happening now, so they do not wait out the minute

@@ -26,6 +26,8 @@ import { Mastery } from './mastery.js';
 import { Player } from './player.js';
 import { Pools } from './pools.js';
 import { PostFX } from './postfx.js';
+import { installShade } from './render/shade.js';
+import { Mood } from './render/mood.js';
 import { Autopilot } from './autopilot.js';
 import { Kitchen } from './kitchen.js';
 import { OrderDesk } from './orders.js';
@@ -393,6 +395,8 @@ export class Game {
     this.scene.matrixWorldAutoUpdate = false;
     // 바뀐 물체의 행렬만 다시 짠다. 결과는 three가 짠 값과 같다(fx.js cacheMatrices).
     cacheMatrices();
+    // 모든 재질이 함께 쓰는 명암·테두리 빛·안개·등불(render/shade.js). 첫 재질이 컴파일되기 전에 건다
+    installShade();
     this.camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 1, 220);
     this.camForward = new THREE.Vector3(-Math.sin(CAMERA.yaw), 0, -Math.cos(CAMERA.yaw));
     this.camRight = new THREE.Vector3(Math.cos(CAMERA.yaw), 0, -Math.sin(CAMERA.yaw));
@@ -550,6 +554,8 @@ export class Game {
     this.flags = { fast: false, gold: false, turbo: false };
 
     this.world = buildWorld(this);
+    // 시간대(render/mood.js): 단계의 문을 열 때마다 하루가 흘러간다
+    this.mood = new Mood(this);
     // 화면 밖 거르기가 그림자가 떨어지는 자리까지 보도록 해 방향을 알려 준다(fx.js)
     setShadowDir(this.world.sunOffset);
     tunaMaterials(this.world.env);
@@ -621,6 +627,7 @@ export class Game {
     this.pointer.visible = false;
     this.scene.add(this.pointer);
 
+    this.mood.apply();
     if (!opts.noFx) {
       // 후처리 버퍼는 RGBA16F, 폰의 AO 반해상도 깊이는 R32F다. 그릴 수 없는 형식이면 예외 없이 프레임버퍼만 불완전해져
       // 화면이 까매지므로 미리 확인한다: 16비트도 못 그리면 후처리 없이, 32비트만 못 그리면 AO 반해상도 없이
@@ -4422,6 +4429,8 @@ export class Game {
   }
 
   render(dt) {
+    this.world.skyDome.update(this.t, this.camera);
+    if (this.post) this.post.fitInk(this.camera.position.distanceTo(this.camTarget));
     // 인스턴스 묶음들이 대리 객체 위치를 읽어 간다. 장면 자동 갱신을 꺼 뒀으니 프레임마다 여기 한 번뿐이다
     this.scene.updateMatrixWorld();
     tunaMaterials().uniforms.uTime.value = this.t;

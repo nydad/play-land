@@ -6,6 +6,7 @@ import { PAL } from './art/palette.js';
 import { logGeometry, logMaterial, makeBench, makeGate } from './art/props.js';
 import { makeWicket } from './art/kitchen.js';
 import { ease, instancedDepth } from './fx.js';
+import { dressFloor } from './render/ground.js';
 
 const GAP = 0.49;
 // 부두 가장자리 말뚝 키(보통 울타리 대비). 까닭은 openGate 주석
@@ -25,10 +26,11 @@ export function makeSaleTable() {
   return { root: outer, anchor: b.anchor };
 }
 
-// 바닥: 복숭아빛 땅이 울타리 밖으로 조금 번져 나가다 눈 속으로 부드럽게 사라진다.
+// 바닥: 울타리 밖으로 조금 번져 나가다 눈 속으로 사라진다. 캔버스는 큰 얼룩과 가장자리(알파)만 맡고, 판자·돌 같은 결은
+// 셰이더가 월드 좌표로 그린다(render/ground.js). style: 'camp' | 'market' | 'kingdom' | 'park'
 const PX = 16; // 텍스처 해상도(픽셀/월드 단위)
 const MARGIN = { n: 0.55, s: 1.15, w: 1.15, e: 1.15 };
-function makeFloor(r) {
+function makeFloor(r, style = 'camp') {
   const x0 = r.x0 - MARGIN.w;
   const x1 = r.x1 + MARGIN.e;
   const z0 = r.z0 - MARGIN.n;
@@ -84,6 +86,7 @@ function makeFloor(r) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, transparent: true, depthWrite: false });
+  dressFloor(mat, style, { x0, z0, w: x1 - x0, h: z1 - z0 }, r.plaza);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), mat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set((x0 + x1) / 2, DECK_Y + 0.002, (z0 + z1) / 2);
@@ -185,8 +188,8 @@ export class Camp {
   }
 
   // 따로 떨어진 바닥 한 장(2단계 시장). y: 바닥 높이(1번 판매대 손님 길 그림보다 위에 깔 때)
-  addArea(key, r, animate, y = null) {
-    const f = makeFloor(r);
+  addArea(key, r, animate, y = null, style = 'market') {
+    const f = makeFloor(r, style);
     if (y !== null) f.position.y = y;
     this.game.scene.add(f);
     this.floors[key] = f;

@@ -1191,7 +1191,7 @@ export class Kingdom {
     later(0, () => g.decor.removeW(animate));
     // 섬 마루, 섬 울타리(캠프 서쪽 울타리의 다리 어귀 토막도 그때 걷는다). 울타리는 바로 지어 숨겨 둔다(그사이 산 그물·가두리가 제 토막을 걷게)
     this.floor = null;
-    later(0.35, () => (this.floor = g.camp.addArea('island', K.floor, animate)));
+    later(0.35, () => (this.floor = g.camp.addArea('island', K.floor, animate, null, 'kingdom')));
     g.camp.kingdomFences(animate, animate ? rise + 0.7 : 0);
     g.clearProps(g.world.kingdom, animate);
     // 궁전 터: 성문(문 앞에서 손님이 나온다)과 그 뒤 얼음 덩어리. 터 전체는 막힌 곳이다

@@ -1,10 +1,12 @@
 // 얼음 바다 옆 캠프의 움직이지 않는 세계: 빛, 바다, 눈 지형, 전나무·얼음 절벽·눈 식물.
 import * as THREE from 'three';
 import * as W from './winter.js';
-import { DECK_Y, CAMERA, CAMP, ICEBERGS, KINGDOM, ISLAND, ISLAND_SHIFT, FISH_ZONES, landSdf, terrainSdf, islandOn } from './config.js';
+import { DECK_Y, CAMP, ICEBERGS, KINGDOM, ISLAND, ISLAND_SHIFT, FISH_ZONES, landSdf, terrainSdf, islandOn } from './config.js';
 import { fbm2 } from './noise.js';
 import { PAL } from './art/palette.js';
 import { setupLighting } from './render/lighting.js';
+import { makeSea, makeSky } from './render/sea.js';
+import { dressSnow } from './render/ground.js';
 import { pineGeometry, iceGeometry, plantGeometry, propMaterial, mergeVC } from './art/props.js';
 import { quiet, ease } from './fx.js';
 
@@ -41,89 +43,6 @@ export function bakedLandSdf(x, z) {
   const b = D[k + SDF_RES] + (D[k + SDF_RES + 1] - D[k + SDF_RES]) * fx;
   return ((a + (b - a) * fz) / 255) * 2 * SDF_RANGE - SDF_RANGE;
 }
-
-const WATER_VS = /* glsl */ `
-uniform float uTime;
-varying vec3 vWorld;
-void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  float wave = sin(w.x * 0.32 + uTime * 1.05) * 0.035
-             + sin(w.z * 0.41 - uTime * 0.85) * 0.035
-             + sin((w.x + w.z) * 0.9 + uTime * 1.9) * 0.012;
-  w.y += wave;
-  vWorld = w.xyz;
-  gl_Position = projectionMatrix * viewMatrix * w;
-}
-`;
-
-const WATER_FS = /* glsl */ `
-uniform float uTime;
-uniform sampler2D uSdf;
-uniform vec4 uSdfRect;
-uniform vec3 uDeep;
-uniform vec3 uMid;
-uniform vec3 uShallow;
-uniform vec3 uFoam;
-uniform vec3 uSunDir;
-uniform vec2 uRight;
-varying vec3 vWorld;
-
-float landDist(vec2 p) {
-  vec2 uv = (p - uSdfRect.xy) / uSdfRect.z;
-  return texture2D(uSdf, uv).r * uSdfRect.w * 2.0 - uSdfRect.w - ${SHORE_OFFSET.toFixed(3)};
-}
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; } return v; }
-
-void main() {
-  vec2 p = vWorld.xz;
-  float d = landDist(p);
-  // 해안에서 멀어질수록: 청록 → 파랑 → 짙은 파랑
-  vec3 col = mix(uShallow, uMid, smoothstep(0.4, 5.5, d));
-  col = mix(col, uDeep, smoothstep(6.0, 20.0, d));
-  float n = fbm(p * 0.06 + vec2(uTime * 0.012, uTime * 0.009));
-  col *= 0.93 + n * 0.14;
-  // 물결 결(밝은 띠가 천천히 흐른다)
-  float ripple = noise(vec2(dot(p, uRight) * 0.5, dot(p, vec2(-uRight.y, uRight.x)) * 1.6) + vec2(uTime * 0.18, uTime * 0.05));
-  col += smoothstep(0.62, 0.9, ripple) * 0.05;
-  // 바람 결: 가늘고 긴 흰 획
-  vec2 sp = vec2(dot(p, uRight) * 0.32, dot(p, vec2(-uRight.y, uRight.x)) * 3.4) + vec2(uTime * 0.35, uTime * 0.04);
-  float streak = smoothstep(0.78, 0.86, noise(sp)) * smoothstep(0.35, 0.7, noise(p * 0.07 + vec2(7.0, 3.0) + uTime * 0.02));
-  col = mix(col, vec3(1.0), streak * 0.55 * smoothstep(1.2, 3.0, d));
-  // 해 반짝임
-  float e = 0.12;
-  vec2 q = p * 0.75 + vec2(uTime * 0.32, uTime * 0.21);
-  float h0 = noise(q);
-  vec3 nrm = normalize(vec3((h0 - noise(q + vec2(e, 0.0))) * 1.6, 1.0, (h0 - noise(q + vec2(0.0, e))) * 1.6));
-  vec3 viewDir = normalize(cameraPosition - vWorld);
-  vec3 hv = normalize(uSunDir + viewDir);
-  col += pow(max(dot(nrm, hv), 0.0), 300.0) * 0.9;
-  // 해안 거품: 하얀 테두리 + 나란한 흰 물결선 세 줄(살짝 밀려왔다 빠진다)
-  float wob = (noise(p * 1.6 + uTime * 0.5) - 0.5) * 0.3;
-  float shore = 1.0 - smoothstep(0.0, 0.22, d + wob);
-  float lines = 0.0;
-  for (int k = 0; k < 3; k++) {
-    float fk = float(k);
-    float c = 0.42 + fk * 0.58 + sin(uTime * 0.9 - fk * 0.8) * 0.09;
-    float w = 0.05 - fk * 0.008;
-    float l = 1.0 - smoothstep(w * 0.5, w, abs(d + wob * 0.6 - c));
-    l *= smoothstep(0.25, 0.55, noise(p * (0.9 + fk * 0.3) + vec2(fk * 13.0, uTime * 0.12)));
-    lines += l * (1.0 - fk * 0.22);
-  }
-  float foam = clamp(shore + lines, 0.0, 1.0);
-  col = mix(col, uFoam, foam * 0.92);
-  float alpha = mix(0.62, 0.86, smoothstep(0.3, 4.0, d));
-  alpha = max(alpha, foam * 0.95);
-  gl_FragColor = vec4(col, alpha);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}
-`;
 
 // 평평하게 다질 곳: 캠프 바닥 전체(나중에 열리는 요리 마당까지)와 손님·구경꾼이 서는 동쪽 눈밭.
 // 땅은 부팅 때 한 번만 굽는다: 요리 마당 자리도 처음부터 다져 둬야 마당이 열릴 때 바닥이 눈 둔덕에 묻히지 않는다
@@ -226,28 +145,12 @@ export function buildWorld(game) {
   sdfTex.needsUpdate = true;
 
   // ── 바다 ──
-  const waterGeo = new THREE.PlaneGeometry(240, 240, 150, 150);
-  waterGeo.rotateX(-Math.PI / 2);
-  const waterMat = new THREE.ShaderMaterial({
-    vertexShader: WATER_VS,
-    fragmentShader: WATER_FS,
-    transparent: true,
-    depthWrite: false,
-    uniforms: {
-      uTime: { value: 0 },
-      uSdf: { value: sdfTex },
-      uSdfRect: { value: new THREE.Vector4(SDF_X0, SDF_Z0, SDF_SIZE, SDF_RANGE) },
-      uDeep: { value: new THREE.Color(PAL.seaDeep) },
-      uMid: { value: new THREE.Color(PAL.seaMid) },
-      uShallow: { value: new THREE.Color(PAL.seaShallow) },
-      uFoam: { value: new THREE.Color(PAL.foam) },
-      uSunDir: { value: sunOffset.clone().normalize() },
-      uRight: { value: new THREE.Vector2(Math.cos(CAMERA.yaw), -Math.sin(CAMERA.yaw)) },
-    },
-  });
-  const water = new THREE.Mesh(waterGeo, waterMat);
-  water.renderOrder = 2;
-  scene.add(water);
+  const sea = makeSea({ sdfTex, rect: new THREE.Vector4(SDF_X0, SDF_Z0, SDF_SIZE, SDF_RANGE), shore: SHORE_OFFSET, sunDir: sunOffset });
+  const water = sea.mesh;
+  const waterMat = sea.mat;
+  scene.add(water, sea.bed);
+  const skyDome = makeSky();
+  scene.add(skyDome.mesh);
 
   // ── 눈 지형 + 해저(한 장의 높이장) ──
   const T = 150;
@@ -294,7 +197,9 @@ export function buildWorld(game) {
   tg.computeVertexNormals();
   const snowN = W.snowNormalTexture();
   snowN.repeat.set(T / 3, T / 3);
-  const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, normalMap: snowN, normalScale: new THREE.Vector2(0.35, 0.35) }));
+  const snowMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, normalMap: snowN, normalScale: new THREE.Vector2(0.22, 0.22) });
+  dressSnow(snowMat);
+  const terrain = new THREE.Mesh(tg, snowMat);
   terrain.receiveShadow = true;
   scene.add(terrain);
 
@@ -595,8 +500,12 @@ export function buildWorld(game) {
     landAt: (x, z) => landSdf(x, z),
     bakedAt: (x, z) => bakedLandSdf(x, z),
     mapState: () => ({ island: islandOn(), raised, fishWestX0: FISH_ZONES[ISLAND_SHIFT.zone].x0, berg: ICEBERGS[ISLAND_SHIFT.berg].slice(0, 2) }),
+    sea,
+    skyDome,
+    // 물결은 게임 시계로 흐르고, 바다 면은 카메라 과녁을 따라간다
     update(dt, t) {
-      waterMat.uniforms.uTime.value = t;
+      sea.update(t, game.camTarget.x, game.camTarget.z);
+      game.mood.update(dt, t);
     },
   };
 }

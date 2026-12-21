@@ -104,7 +104,7 @@ test('GAME START and DAILY RUN are kept in a slot each, and one never empties th
   assert.ok(!rows.some((it) => it.label === 'DAILY RUN'), "today's is the one to resume")
   flow.resumeRun(game, true)
   assert.equal(game.scene.run.char, 'sori')
-  flow.gameOver(game, game.scene.run, game.scene)
+  flow.gameOver(game, game.scene.run)
   assert.equal(save.loadRun(true), null)
   flow.resumeRun(game)
   assert.equal(game.scene.run.score, 4321)
@@ -238,6 +238,21 @@ test('closing the tab takes no death back: the fall, CONTINUE and the coin all c
   flow.resumeRun(game)
   assert.ok(game.scene instanceof gs.Continue)
   assert.equal(game.scene.run.continues, 1)
+})
+
+test('GAME OVER keeps the street the run ended on, from PAUSE or from CONTINUE', () => {
+  wipe()
+  const game = cabinet()
+  for (const count of [false, true]) {
+    const fight = street(game)
+    if (count) flow.continueScreen(game, fight)
+    flow.gameOver(game, fight.run)
+    assert.equal(game.scene.w, fight.w)
+  }
+  // and none at all rather than somebody else's
+  street(game)
+  flow.gameOver(game, new gs.Run({ arcade: true, seed: 9 }))
+  assert.equal(game.scene.w, null)
 })
 
 test('GAME OVER: START goes to SELECT on the last slugger, BACK to the title', () => {

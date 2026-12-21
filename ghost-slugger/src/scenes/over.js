@@ -63,7 +63,7 @@ export class Continue {
     // screen came up (X is jump) does not count until it is pressed again
     this.arm = inp.held.back && (this.arm || inp.pressed.back)
     this.give = this.arm ? (this.give || 0) + 1 / 60 : Math.max(0, (this.give || 0) - 2 / 60)
-    if (this.give >= GIVE_UP) return flow.gameOver(game, this.run, this.fight)
+    if (this.give >= GIVE_UP) return flow.gameOver(game, this.run)
     // tapping jump/dodge speeds the count down, like the real thing (not the GIVE UP key: X is jump too)
     this.clock =
       (this.clock || 0) + 1 / 60 + ((inp.pressed.b || inp.pressed.c) && !inp.pressed.back ? 0.25 : 0)
@@ -72,7 +72,7 @@ export class Continue {
       this.n = n
       if (n >= 0) game.sfx('blip')
     }
-    if (this.n < 0) flow.gameOver(game, this.run, this.fight)
+    if (this.n < 0) flow.gameOver(game, this.run)
   }
   draw(game) {
     drawWorld(this.fight.w, { shake: false, quiet: true })
@@ -300,7 +300,7 @@ export class GameOver {
     } else g.text(paid + '  ·  TOTAL ' + have, W / 2, y, { f: 'm', c: C.cyan, align: 'center' })
     if (this.t < 1.5) return
     pressStart(game, W / 2, BAND + 25, Math.round((this.t - 1.5) * 60))
-    if (!game.touchMode) hints(game, [['back', 'TITLE']])
+    hints(game, [['back', 'TITLE']])
   }
 }
 

@@ -133,8 +133,7 @@ export class Select {
     if (this.picked < 0)
       hints(game, [
         ['ok', 'START'],
-        // on touch the swatches are tapped: there is no SP button here
-        ...(this.colors(game, ORDER[this.i]).length > 1 && !game.touchMode ? [['d', 'COLOR']] : []),
+        ...(this.colors(game, ORDER[this.i]).length > 1 ? [['d', 'COLOR']] : []),
         ['back', 'BACK'],
       ])
   }

@@ -218,7 +218,7 @@ export class Fight {
         this.qmenu = new Menu(
           [
             { label: 'NO', action: () => ((this.confirmQuit = false), (this.qmenu = null)) },
-            { label: 'GIVE UP', color: C.red, action: () => flow.gameOver(game, this.run, this) },
+            { label: 'GIVE UP', color: C.red, action: () => flow.gameOver(game, this.run) },
           ],
           { back: () => ((this.confirmQuit = false), (this.qmenu = null)) }
         )

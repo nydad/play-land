@@ -193,10 +193,11 @@ export function finalize(game, run, won) {
   }
   game.persist()
 }
-// fight: the street it ended on, which GAME OVER keeps on screen
-export function gameOver(game, run, fight) {
+// called from the fight or from CONTINUE over it: GAME OVER keeps the street the run ended on
+export function gameOver(game, run) {
+  const at = game.scene?.fight || game.scene
   finalize(game, run, false)
-  game.go(new GameOver(run, fight?.w))
+  game.go(new GameOver(run, at?.run === run ? at.w : null))
 }
 export function ending(game, run) {
   finalize(game, run, true)

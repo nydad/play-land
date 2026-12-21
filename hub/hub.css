@@ -86,7 +86,8 @@ main { padding-top: 16px; padding-bottom: 28px; }
 }
 /* 고스트 슬러거: its pixel key art fills the banner (logo and poster in one picture, ghost-slugger/card.webp). */
 .ghost-slugger .banner { background: #05040e; }
-.ghost-slugger .banner img { inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; }
+.k-ipsi .banner { background: #272441; }
+.ghost-slugger .banner img, .k-ipsi .banner img { inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; }
 
 .body { display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 14px 16px 16px; }
 .body h2 { margin: 0; font-size: 27px; line-height: 1.15; }
@@ -152,7 +153,9 @@ footer a { text-underline-offset: 3px; }
 /* One row on a wide screen, however many cards (the Android app's hub has two). */
 @media (min-width: 1180px) {
   .top, main, footer { max-width: 1280px; }
-  .games { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .games { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .games:has(.k-ipsi) .body h2 { font-size: 25px; }
+  .games:has(.k-ipsi) .ghost-slugger .body h2 .en { margin-left: 0; font-size: 11px; letter-spacing: 0.02em; }
 }
 @media (prefers-reduced-motion: reduce) {
   .play, .install-button { transition: none; }

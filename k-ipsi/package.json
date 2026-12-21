@@ -1,0 +1,15 @@
+{
+  "name": "k-ipsi",
+  "description": "K-입시 — Road to Univ. 초3부터 대입까지 가족이 함께 쓰는 달력",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "node web.mjs",
+    "single": "node build.mjs",
+    "test": "node tests/rules.mjs && node tests/contracts.mjs",
+    "test:paths": "node tests/paths.mjs 360",
+    "test:balance": "node tests/balance.mjs 100",
+    "test:recovery": "node tests/balance.mjs 100 --recovery"
+  }
+}

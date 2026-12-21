@@ -19,6 +19,9 @@
 #     version and hub card; see hub/build.mjs). The copy leaves apk/ alone and refuses when anything under apk/ or a
 #     kept game's folder would change. It then polls ghost-slugger/ and sw.js for this build.
 #
+#   hub/scripts/deploy-pages.sh [--dry-run] --k-ipsi <version> "<summary>"
+#     Only K-입시 and the hub. Keeps the current three other games and the APKs from origin/gh-pages.
+#
 # The normal mode refuses, before building anything, when hub/apk/acorn-guard.apk or hub/apk/play-land.apk is missing,
 # is older than 2 hours, or has another versionName than <version>. versionName comes from `aapt dump badging` (the
 # newest build-tools under ANDROID_HOME, ANDROID_SDK_ROOT or /opt/android-sdk), else from the manifest through apkanalyzer.
@@ -40,18 +43,20 @@ set -euo pipefail
 
 DRY=0
 WEB=0
+KIPSI=0
 ARGS=()
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;;
     --web-only) WEB=1 ;;
+    --k-ipsi) WEB=1; KIPSI=1 ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
     --*) echo "deploy-pages: unknown flag $arg" >&2; exit 2 ;;
     *) ARGS+=("$arg") ;;
   esac
 done
 if [ "${#ARGS[@]}" -ne 2 ]; then
-  echo 'usage: hub/scripts/deploy-pages.sh [--dry-run] [--web-only] <version> "<summary>"' >&2
+  echo 'usage: hub/scripts/deploy-pages.sh [--dry-run] [--web-only|--k-ipsi] <version> "<summary>"' >&2
   exit 2
 fi
 VERSION=${ARGS[0]}
@@ -63,7 +68,10 @@ fail() { echo "deploy-pages: $*" >&2; exit 1; }
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 SITE="$ROOT/site-dist"
 PAGES=https://nydad.github.io/play-land
-if [ $WEB = 1 ]; then
+if [ $KIPSI = 1 ]; then
+  GAME=k-ipsi
+  SUBJECT="Deploy play land with K-입시 $VERSION: $SUMMARY"
+elif [ $WEB = 1 ]; then
   GAME=ghost-slugger
   SUBJECT="Deploy play land with 고스트 슬러거 $VERSION: $SUMMARY"
 else
@@ -95,7 +103,7 @@ KEPT=()
 if [ $WEB = 1 ]; then
   # 0. The live site: APKs and the other games come from it as they are.
   if [ $DRY = 1 ]; then echo '  dry run: no fetch, origin/gh-pages as it is'
-  else git -C "$ROOT" fetch origin gh-pages; fi
+  else git -C "$ROOT" fetch --no-tags origin refs/heads/gh-pages:refs/remotes/origin/gh-pages; fi
   REV=$(git -C "$ROOT" rev-parse origin/gh-pages)
   mkdir -p "$LIVE"
   git -C "$ROOT" archive --format=tar "$REV" | tar -x -C "$LIVE"
@@ -111,6 +119,7 @@ if [ $WEB = 1 ]; then
   echo "  kept as live: ${KEPT[*]}"
   export PLAY_LAND_APK_DIR="$LIVE/apk"
   export PLAY_LAND_KEEP="$LIVE"
+  export PLAY_LAND_GAME="$GAME"
   APK_DIR="$LIVE/apk"
 else
   REV=origin/gh-pages
@@ -178,7 +187,7 @@ echo "  site: $HEADER"
 # 2. A temporary gh-pages worktree (--web-only: the commit extracted above).
 if [ $WEB = 0 ]; then
   if [ $DRY = 1 ]; then echo '  dry run: no fetch, origin/gh-pages as it is'
-  else git -C "$ROOT" fetch origin gh-pages; fi
+  else git -C "$ROOT" fetch --no-tags origin refs/heads/gh-pages:refs/remotes/origin/gh-pages; fi
 fi
 git -C "$ROOT" worktree add --detach "$GHP" "$REV"
 echo "  gh-pages: $(git -C "$GHP" log -1 --format='%h %s')"
@@ -186,7 +195,13 @@ echo "  gh-pages: $(git -C "$GHP" log -1 --format='%h %s')"
 # 3. The copy. --delete drops files the new site no longer has; .git stays (and apk/ with --web-only).
 EXCLUDE=(--exclude .git)
 [ $WEB = 1 ] && EXCLUDE+=(--exclude /apk/)
-if command -v rsync >/dev/null; then
+if [ $KIPSI = 1 ]; then
+  # Narrow sync for the family game. Only its generated directory and hub files go into the worktree.
+  [ -f "$SITE/k-ipsi/index.html" ] && [ -d "$GHP/.git" -o -f "$GHP/.git" ] || fail 'missing build or Pages worktree'
+  if [ -d "$GHP/k-ipsi" ]; then mv "$GHP/k-ipsi" "$TMP/previous-k-ipsi"; fi
+  cp -a "$SITE/k-ipsi" "$GHP/"
+  for name in index.html hub.css hub.js manifest.webmanifest sw.js; do cp "$SITE/$name" "$GHP/$name"; done
+elif command -v rsync >/dev/null; then
   rsync -a --delete "${EXCLUDE[@]}" "$SITE/" "$GHP/"
 else
   echo '  (no rsync: emptying the worktree but .git, then cp -a)'

@@ -3,15 +3,13 @@
 // Usage (from hub/): npm run site   |   npm run app
 //   Needs each game's packages first (npm ci in ../acorn-guard, ../tuna-land and ../ghost-slugger).
 //   PLAY_LAND_APK_DIR=<folder>  takes the APK files from there instead of hub/apk/ (neither is committed).
-//   PLAY_LAND_KEEP=<folder>     a copy of the live site (deploy-pages.sh --web-only extracts origin/gh-pages there).
-//                               Site build only: every game but 고스트 슬러거 is taken from it as it is, not rebuilt: its
-//                               folder, its version (from that copy's sw.js first line) and its hub card (from that
-//                               copy's index.html). So a 고스트 슬러거 deploy never rolls back a game deployed from elsewhere.
+//   PLAY_LAND_KEEP=<folder>     live games from origin/gh-pages with their versions and cards intact.
+//   PLAY_LAND_GAME=<folder>     game to rebuild in that mode (ghost-slugger by default, or k-ipsi).
 //
 // site-dist/
 //   index.html, hub.css, hub.js, manifest.webmanifest, icons   the hub (play land), installs as one app
 //   sw.js                                                       the one service worker (scope ./)
-//   acorn-guard/, tuna-land/, ghost-slugger/                    the games, built with PLAY_LAND_SITE=1
+//   acorn-guard/, tuna-land/, ghost-slugger/, k-ipsi/                    the games, built with PLAY_LAND_SITE=1
 //   acorn-guard/sw.js                                           retires Acorn Guard v2.0's own worker
 //   apk/                                                        APK files, when present
 //   .nojekyll
@@ -33,13 +31,13 @@ const APP = process.argv.includes('--app');
 const out = APP ? path.join(hub, 'app-dist') : path.join(root, 'site-dist');
 // The Vite games run npx vite build. 고스트 슬러거 is vanilla JS bundled by its own esbuild script, which takes the same
 // PLAY_LAND_SITE=1 and --outDir (and leaves its own dist/ and release/ alone).
-const OWN_BUILD = { 'ghost-slugger': 'scripts/build.mjs' };
+const OWN_BUILD = { 'ghost-slugger': 'scripts/build.mjs', 'k-ipsi': 'web.mjs' };
 // Its page links its own manifest and iPhone icon by bare name ('manifest.webmanifest', 'icon-180.png').
 const OWN_LINKS = { 'ghost-slugger': { manifest: 'href="manifest.webmanifest"', touch: 'href="icon-180.png"' } };
-const SITE_ONLY = ['ghost-slugger'];
-const GAMES = ['acorn-guard', 'tuna-land', 'ghost-slugger'].filter(game => !APP || !SITE_ONLY.includes(game));
+const SITE_ONLY = ['ghost-slugger', 'k-ipsi'];
+const GAMES = ['acorn-guard', 'tuna-land', ...SITE_ONLY].filter(game => !APP || !SITE_ONLY.includes(game));
 // PLAY_LAND_KEEP: the games built anyway (the rest come from the live copy).
-const BUILT_WHEN_KEPT = ['ghost-slugger'];
+const BUILT_WHEN_KEPT = [process.env.PLAY_LAND_GAME || 'ghost-slugger'];
 const HUB_FILES = ['hub.css', 'hub.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
   'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 const HUB_APK = 'play-land.apk';
@@ -74,6 +72,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 const KEEP = !APP && process.env.PLAY_LAND_KEEP ? path.resolve(process.env.PLAY_LAND_KEEP) : null;
+if (KEEP && !SITE_ONLY.includes(BUILT_WHEN_KEPT[0])) fail('PLAY_LAND_GAME must be a site-only game');
 const kept = KEEP ? GAMES.filter(game => !BUILT_WHEN_KEPT.includes(game)) : [];
 const keptHeader = KEEP ? read(path.join(KEEP, 'sw.js')).split('\n')[0] : '';
 const keptIndex = KEEP ? read(path.join(KEEP, 'index.html')) : '';
@@ -94,7 +93,7 @@ for (const game of GAMES) {
   }
   const own = OWN_BUILD[game];
   const tool = own ? path.join(dir, own) : path.join(dir, 'node_modules', 'vite', 'bin', 'vite.js');
-  const needs = own ? path.join(dir, 'node_modules', 'esbuild') : tool;
+  const needs = game === 'ghost-slugger' ? path.join(dir, 'node_modules', 'esbuild') : tool;
   if (!existsSync(needs)) fail(`${game} has no packages: run npm ci in ${game}/ first`);
   console.log(`\n▶ ${game}: ${own ? 'node ' + own : 'vite build'} (PLAY_LAND_SITE=1)`);
   const run = spawnSync(process.execPath, own ? [tool, '--outDir', path.join(out, game)]
@@ -139,7 +138,8 @@ if (!APP && !apkSize) console.warn(`\n! No ${HUB_APK} in ${apkDir}: the hub link
 const tokens = {
   ACORN_GUARD_VERSION: versions['acorn-guard'],
   TUNA_LAND_VERSION: versions['tuna-land'],
-  GHOST_SLUGGER_VERSION: versionOf(path.join(root, 'ghost-slugger')),
+  GHOST_SLUGGER_VERSION: versions['ghost-slugger'] ?? versionOf(path.join(root, 'ghost-slugger')),
+  K_IPSI_VERSION: versions['k-ipsi'] ?? versionOf(path.join(root, 'k-ipsi')),
   APK_SIZE: apkSize,
 };
 let index = read(path.join(hub, 'index.html')).replace(/\{\{(\w+)\}\}/g, (match, name) => {

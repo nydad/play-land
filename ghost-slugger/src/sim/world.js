@@ -759,7 +759,7 @@ export class World {
           y: e.y,
           z: 38,
           life: 0.2,
-          color: '#ffd24a',
+          color: '#c9ced8',
           size: 8,
         })
         this.sfx(e.def.counter ? 'clank' : 'shield')
@@ -822,7 +822,8 @@ export class World {
       } else
         e.numFx = this.addFx({
           type: 'num',
-          x: e.x + this.fxr.range(-4, 4),
+          // a jitter from the frame, not an RNG: DAMAGE NUMBERS must not change the run
+          x: e.x + ((this.frames * 7 + Math.round(dmg)) % 9) - 4,
           y: e.y,
           z: (e.z || 0) + Math.min(bodyH(e), 68) + 12,
           value: dmg,

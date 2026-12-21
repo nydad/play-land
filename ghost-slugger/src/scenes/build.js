@@ -3,8 +3,7 @@ import { SEAMS } from '../data/seams.js'
 import { spiritBall } from '../view/ball.js'
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
-import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe, modOn, PROC_DMG } from '../data/charms.js'
-import { PLAIN, STREET } from '../sim/procs.js'
+import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe, modOn } from '../data/charms.js'
 import { BOONS } from '../data/boons.js'
 import { relicById } from '../data/relics.js'
 import { CHARACTERS } from '../data/characters.js'
@@ -84,14 +83,6 @@ export function drawBuild(game, run, hp = run.hp, page = 0) {
       } else g.text(describe(c, run.stage), 200, y + 1, { f: 's', c: C.cream })
     } else g.text('—', 98, y, { f: 'm', c: '#4a4470' })
     y += 18
-  }
-  // The numbers above are a boss's. On the street a regular takes a plain proc at PLAIN and one set
-  // off on time (JUST, COUNTER, SWEET SPOT, CHARGE...) at STREET (sim/procs.js dmgMul).
-  const cut = run.charms.some((c) => PROC_DMG.has(c.id)) || run.duos.some((id) => duoById[id].dmg)
-  if (run.arcade && cut && run.duos.length < 5) {
-    const x = (k) => String(k).replace(/^0/, '')
-    g.text('BOSS ×1  ·  STREET ×' + x(PLAIN) + '  ·  TIMING ×' + x(STREET), 200, y - 4, { f: 's', c: C.dim })
-    y += 8
   }
   if (run.duos.length) {
     g.text('DUO', 24, y + 2, { f: 's', c: C.gold })

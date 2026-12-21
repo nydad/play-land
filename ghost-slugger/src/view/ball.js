@@ -390,15 +390,21 @@ export function signpost(w) {
 // Words for the ball only while it is new: the first RETIRE returns.
 const RETIRE = 3
 // The fork, the thief and the crown use the words of the signs, HOW TO and the stage tally:
-// CROWN, THIEF, REST, STOLEN.
+// CROWN, THIEF, REST.
 export function ballCue(w, hit) {
   if (w.belt.fork) return thiefOpen(w.run) ? '↑ CROWN · THIEF  ↓ REST' : '↑ CROWN  ↓ REST'
   const thief = w.shots.find((s) => s.kind === 'yagwang' && s.trail && !s.gone)
   if (thief)
     return thief.reflect ? 'THIEF  ·  ' + hit : thief.trail.n ? 'THIEF  ·  MOVE ←→' : 'THIEF  ·  MOVE ↑↓'
-  // running off with a level or an SP stock: bat it before it is off the screen (sim/yagwang.js)
+  // running off with a level or an SP stock: bat it before it is off the screen (sim/yagwang.js).
+  // The red STOLEN pop and receipt say the loss; the strip says what it carries and the key, in
+  // the words of the swoop before it.
   const loot = w.shots.find((s) => s.kind === 'yagwang' && s.loot && !s.gone)?.loot
-  if (loot) return 'STOLEN ' + (loot.id ? SEAMS[loot.id].name : 'SP') + '  ·  ' + hit
+  if (loot) {
+    const lv = loot.id && w.run.stitches?.levels?.[loot.id]
+    const what = loot.id ? SEAMS[loot.id].name + (lv ? ' LV' + (lv + 1) : '') : 'SP'
+    return 'THIEF  ·  ' + what + '  ·  ' + hit
+  }
   const hunt = w.belt.hunt
   if (hunt?.until) {
     const incoming = hunt.aim || w.shots.some((s) => s.kind === 'yeop' && s.owner === 'e' && !s.gone)

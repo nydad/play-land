@@ -1432,7 +1432,7 @@ function strike(w, p, a) {
             last: true,
             life: 0.36,
           })
-          p.call = { title: '창 쳐내기', gold: true, t: w.time }
+          p.call = { title: '창 받아치기', gold: true, t: w.time }
         }
       }
       continue

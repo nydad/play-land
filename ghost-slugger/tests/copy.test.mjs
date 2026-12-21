@@ -11,6 +11,7 @@ import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
 import { spawnEnemy } from '../src/sim/enemy.js'
 import { perfectDodge } from '../src/sim/procs.js'
+import { Bot } from '../src/sim/bot.js'
 
 const SRC = path.join(path.dirname(new URL(import.meta.url).pathname), '../src')
 const files = (dir = SRC) =>
@@ -41,8 +42,9 @@ async function view(entry) {
 
 test('no screen says an old name for a timed press, a return, the fork or SP', () => {
   // 정타 was JUST HIT on one screen and SWEET SPOT on another; 되치기 is RETURN; 기력 is SP;
-  // 금관, 윗길, 쉼터 and 야광귀 are CROWN, CROWN, REST and THIEF on the signs
-  const OLD = ['정타', '되치기', '기력', '금관', '윗길', '쉼터', '야광귀']
+  // 금관, 윗길, 쉼터 and 야광귀 are CROWN, CROWN, REST and THIEF on the signs; '정확히 피하' and
+  // JUST RETURN were a JUST DODGE and a JUST HIT
+  const OLD = ['정타', '되치기', '기력', '금관', '윗길', '쉼터', '야광귀', '정확히 피하', 'JUST RETURN']
   for (const f of files())
     for (const word of OLD) assert.ok(!code(f).includes(word), path.relative(SRC, f) + ' says ' + word)
 })
@@ -62,10 +64,13 @@ test('the strip names the fork, the thief and the crown in the words of the sign
   thief.reflect = true
   assert.equal(ballCue(w, 'Z'), 'THIEF  ·  Z')
   // a thief running off with the loot (sim/yagwang.js snatch): what it took, and the key
+  // (the red STOLEN pop and receipt say the loss; the strip keeps the swoop's THIEF in its cyan)
   Object.assign(thief, { trail: null, loot: { id: 'fire' }, flee: { t: 0 } })
-  assert.equal(ballCue(w, 'Z'), 'STOLEN FIRE  ·  Z')
+  assert.equal(ballCue(w, 'Z'), 'THIEF  ·  FIRE  ·  Z')
+  w.run.stitches = { levels: { fire: 1 } }
+  assert.equal(ballCue(w, 'Z'), 'THIEF  ·  FIRE LV2  ·  Z', 'the level it took back to')
   thief.loot = { sp: 100 }
-  assert.equal(ballCue(w, 'Z'), 'STOLEN SP  ·  Z')
+  assert.equal(ballCue(w, 'Z'), 'THIEF  ·  SP  ·  Z')
   thief.gone = true
   w.belt = { hunt: { until: 15.2 } }
   assert.equal(ballCue(w, 'Z'), 'CROWN  6s')
@@ -76,6 +81,15 @@ test('the strip names the fork, the thief and the crown in the words of the sign
   for (const s of ["'↑ CROWN'", "'↓ REST'", 'THIEF']) assert.ok(howTo.includes(s), 'HOW TO: ' + s)
   const tally = code(path.join(SRC, 'scenes/reward.js'))
   for (const s of ["'★ CROWN'", "'CROWN LOST'", "'REST'"]) assert.ok(tally.includes(s), 'tally: ' + s)
+})
+
+test('the charm pick screen says a regular takes less than the card prints', async () => {
+  // the card's number is a boss's; the line under the row is read from sim/procs.js
+  const { STREET_CUT } = await view('scenes/reward.js')
+  const { PLAIN, STREET } = await import('../src/sim/procs.js')
+  assert.equal(PLAIN, 0.35)
+  assert.equal(STREET, 0.8)
+  assert.equal(STREET_CUT, 'BOSS ×1  ·  STREET ×.35  ·  TIMING/THROW/SPECIAL ×.8')
 })
 
 test('every timing success pops in one gold', () => {
@@ -151,4 +165,29 @@ test('DAMAGE NUMBERS: OFF, BIG HITS, ALL; a save with true or false keeps its me
     assert.equal(item.value(), label, String(saved) + ' then back')
     assert.ok([true, false, 'all'].includes(settings.numbers))
   }
+})
+
+test('DAMAGE NUMBERS never changes the run: one set of inputs, three settings, one game', () => {
+  // the digits are drawn without an RNG, so a DAILY RUN is the same whatever the player picked
+  const mk = (numbers) => {
+    const run = new Run({ seed: 302, arcade: true, locked: [], known: [], settings: { numbers } })
+    run.charms.push({ id: 'fire_bat', r: 0, lv: 1 })
+    return new StreetWorld(run)
+  }
+  const worlds = [mk(true), mk('all'), mk(false)]
+  const bot = new Bot('average', 401)
+  const state = (w) =>
+    [w.run.score, w.rng.s, w.fxr.s, w.player.x, w.player.hp, w.enemies.map((e) => e.hp).join(',')].join('|')
+  const digits = new Set()
+  for (let f = 0; f < 2400 && !worlds[0].result; f++) {
+    const input = bot.frame(worlds[0])
+    for (const w of worlds) {
+      w.step(structuredClone(input))
+      w.sounds.length = 0
+    }
+    for (const x of worlds[1].fx) if (x.type === 'num' && !x.incoming) digits.add(x)
+    assert.equal(state(worlds[1]), state(worlds[0]), 'ALL vs BIG HITS at frame ' + f)
+    assert.equal(state(worlds[2]), state(worlds[0]), 'OFF vs BIG HITS at frame ' + f)
+  }
+  assert.ok(digits.size > 20, 'ALL printed digits along the way: ' + digits.size)
 })

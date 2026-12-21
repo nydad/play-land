@@ -64,7 +64,7 @@ export const CHARMS = [
     name: '혼불 배트',
     en: 'WISP BAT',
     v: [10, 14, 19],
-    desc: (v) => `4타마다, 또는 JUST HIT과 반격에 유도 혼불. 피해 ${v}`,
+    desc: (v) => `4타마다, 또는 JUST HIT나 COUNTER에 유도 혼불. 피해 ${v}`,
   },
   {
     id: 'iron_bat',
@@ -179,7 +179,7 @@ export const CHARMS = [
     name: '쇠 걸음',
     en: 'IRON STEP',
     v: [4, 3, 2],
-    desc: (v) => `회피 뒤 방어막 0.5초. 정확히 피하거나 넘어 치면 2초 (${v}초마다)`,
+    desc: (v) => `회피 뒤 방어막 0.5초. JUST DODGE나 넘어 치면 2초 (${v}초마다)`,
     mod: 'DODGE ATTACK이 방패를 깨고 높이 띄운다',
     low: true,
   },

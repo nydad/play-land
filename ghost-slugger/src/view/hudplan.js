@@ -146,10 +146,15 @@ const warningUp = (w) => {
 // hint (view/ball.js and view/footwork.js add those): danger, the tell flag and a receipt that is
 // not loot. It writes nothing to the run or the world, so a tip in the sim can ask the same
 // question the HUD does (stripBusy).
-function shownReceipt(w) {
+const live = (w, r) => !!r && w.time - r.t < (r.life ?? 2.8)
+export function shownReceipt(w) {
   const b = w.belt
-  const r = b?.receipt && w.time - b.receipt.t < (b.receipt.life ?? 2.8) ? b.receipt : null
-  return r && !isLoot(r) ? r : null
+  const r = b?.receipt
+  if (live(w, r) && !isLoot(r)) return r
+  // loot pops in the kit slot, so a set piece's line still up under it keeps the strip
+  // (sim/teach.js setPieceLine keeps it as howLine)
+  const h = b?.howLine
+  return h && h !== r && isLoot(r) && live(w, h) ? h : null
 }
 export function stripCues(w, hit = 'Z') {
   return { danger: dangerCue(w, hit), tell: tellUp(w), receipt: shownReceipt(w) }
@@ -168,7 +173,7 @@ export function stripLine(w, cues = {}) {
   if (cues.ball && !cues.tell) return { text: cues.ball, kind: b.fork ? 'prompt' : 'ball' }
   if (cues.footwork && !cues.tell) return { text: cues.footwork, kind: 'hint' }
   const r = cues.receipt
-  if (r) return { text: r.text, kind: 'hint', color: r.color }
+  if (r) return { text: r.text, kind: 'hint', color: r.color, receipt: r }
   const goal = cues.objective ?? trialLine(w)
   if (goal) return { text: goal, kind: 'objective' }
   return null
@@ -179,7 +184,20 @@ export function stripLine(w, cues = {}) {
 export const LINE_HOLD = 1.2
 const RANK = { warning: 5, danger: 4, prompt: 3, ball: 3, hint: 2, objective: 1 }
 const HELD = new WeakMap() // world -> { line, t }
+// The line the strip last drew, and when (hud.js draws whatever heldLine returns). A set piece's
+// line counts as read only while it is on screen (sim/teach.js learn): the last drawing stands
+// until the next one, a few steps behind on a slow frame, and a duel takes the strip away.
+const DRAWN = new WeakMap() // world -> { r: the receipt on the strip, at }
+export function stripShows(w, r) {
+  const d = DRAWN.get(w)
+  return !!r && d?.r === r && w.time - d.at < 0.25 && !isDuel(w) && hudOn(w.run, 'strip')
+}
 export function heldLine(w, line) {
+  const out = holdLine(w, line)
+  DRAWN.set(w, { r: out?.receipt || null, at: w.time })
+  return out
+}
+function holdLine(w, line) {
   const h = HELD.get(w)
   // the same call with fresh words (a tally, a countdown) takes over at once
   if (h && line && line.kind === h.line.kind) return (h.line = line)

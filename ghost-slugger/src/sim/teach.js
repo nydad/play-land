@@ -3,7 +3,7 @@
 // Every rule that decides it lives in the tables below.
 
 import { incomingGong } from './folk.js'
-import { stripBusy as hudBusy } from '../view/hudplan.js'
+import { stripBusy as hudBusy, stripShows, shownReceipt } from '../view/hudplan.js'
 
 // One row per night of a fresh profile (row 0 is its first run). A key left out is the full
 // game. A run without a row gets everything: DAILY, GATE, a profile past these nights, an old
@@ -151,12 +151,20 @@ export function setupNight(run, save, o = {}) {
 }
 
 // ---- a set piece's line (the receipt under the street's name) ----
-// A set piece names its trick once per profile. After that it runs without words: the thing in
-// the street is the cue, as on the cabinets. On the first nights its line also waits its turn
-// like a lesson: one per district, nothing new within TEACH.gap of the last line read and never
-// over a tip, or the set piece runs silent this time and keeps its line for a later meeting. A
-// run with no profile behind it (DAILY, the sims and tests that build a Run themselves) says
-// every line every time. The ids are banked in save.taught as 'how.<id>'.
+// A set piece names its trick once per profile, in every run a profile plays (GATE too). After
+// that it runs without words: the thing in the street is the cue, as on the cabinets.
+// - A line counts as told once the strip has drawn it for TEACH.read seconds (learn). One cut
+//   off before that comes back at the next meeting. Loot landing on top does not cut it: loot
+//   pops in the kit slot and the line keeps the strip (view/hudplan.js shownReceipt).
+// - One line at a time: a line still up and unread holds the next one back, except in the frame
+//   they both come up, where the last one set up takes the strip as before (the room's event
+//   over its device, the field over both).
+// - On the first nights a line also waits its turn like a lesson: one per district, nothing new
+//   within TEACH.gap of the last line read and never over a tip, or the set piece runs silent
+//   this time.
+// - A run with no profile behind it (DAILY, the sims and tests that build a Run themselves) says
+//   every line every time.
+// The ids are banked in save.taught as 'how.<id>'.
 const HOW = 'how.'
 const toldOf = (save) =>
   Object.fromEntries(
@@ -164,22 +172,39 @@ const toldOf = (save) =>
       .filter((k) => k.startsWith(HOW))
       .map((k) => [k.slice(HOW.length), 1])
   )
+const unread = (w, r) => r?.how && !w.run.told?.[r.how] && w.time - r.t < (r.life ?? 2.8)
 export function setPieceLine(w, id, receipt) {
   const run = w.run,
     told = run.told
   if (told && !run.demo) {
     if (told[id]) return null
+    const up = shownReceipt(w)
+    if (up?.t !== w.time && unread(w, up)) return null
     if (run.night) {
       const l = lesson(run),
         now = l.clock || 0
-      if (l.on || l.howIn === w.stage || (l.lastNew != null && now - l.lastNew < TEACH.gap)) return null
-      l.lastNew = now
-      l.howIn = w.stage
+      const recent = (t) => t != null && now - t < TEACH.gap
+      if (l.on || l.howIn === w.stage || recent(l.lastNew) || recent(l.lastHow)) return null
     }
-    told[id] = 1
+    receipt.how = id
+    w.belt.howLine = receipt
   }
   w.belt.receipt = receipt
   return receipt
+}
+// learn: the strip drew the line this frame. TEACH.read seconds of it and the set piece is told;
+// on the first nights it takes its district and starts the set-piece gap (lastHow, which holds
+// the next set piece and combo lesson but not a rookie's CHARGE, DODGE or JUST HIT).
+function readSetPiece(w, l) {
+  const r = w.belt?.howLine
+  if (!w.run.told || !unread(w, r) || !stripShows(w, r)) return
+  // frames drawn
+  r.drawn = (r.drawn || 0) + 1
+  if (r.drawn < TEACH.read * 60) return
+  w.run.told[r.how] = 1
+  if (!w.run.night) return
+  l.lastHow = l.clock
+  l.howIn = w.stage
 }
 // A lesson read on screen, or a move the run used USED times, is taught for good (flow.js banks
 // it between stages). One stray ↑+Z is not the move learned.
@@ -224,6 +249,7 @@ export function learn(w) {
   l.reeling = hurt
   // the ball's strip cue counts as a new line the first time it shows
   if (w.belt?.orb && l.shown?.ball == null) mark(l, 'ball')
+  readSetPiece(w, l)
 }
 function mark(l, id, stage) {
   ;(l.shown ??= {})[id] = l.clock
@@ -287,6 +313,8 @@ export function teachTip(w, k, o = {}) {
   if (l.busyAt != null && l.clock - l.busyAt < TEACH.settle) return null
   const next = nextLine(w, l, rookie)
   if (!next) return null
+  // a set piece's line read a moment ago holds a combo lesson, not a rookie's survival line
+  if (lessonDef(next) && l.lastHow != null && l.clock - l.lastHow < TEACH.gap) return null
   // a reflectable shot is the lesson, and the opening three stand in a row for the CHARGE;
   // everything else waits for an open street
   if (next !== 'reflect' && !opening(w) && !clearAround(w, TEACH.lull)) return null

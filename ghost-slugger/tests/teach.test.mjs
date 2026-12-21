@@ -30,6 +30,8 @@ import {
   setPieceLine,
 } from '../src/sim/teach.js'
 import { setupPlay } from '../src/sim/breakthrough.js'
+import { startEvent } from '../src/sim/street-events.js'
+import { stripCues, stripLine, heldLine } from '../src/view/hudplan.js'
 
 const save = (o = {}) => ({ ...defaults(), ...o })
 const K = { a: 'Z', b: 'X', c: 'C' }
@@ -451,34 +453,56 @@ test('the first five minutes of night 1: three tip lines at most, a minute apart
 // STAGE 2 of seed 1 opens on the outfield fence, and the fence says its trick on the strip.
 const FENCE = '외야 담장 너머로 날리기'
 const fenceStreet = (run) => new StreetWorld(run)
+// the HUD draws the strip after each step (view/hud.js stripNow); only the frames a set piece's
+// line is drawn count toward reading it
+const drawStrip = (w) => heldLine(w, stripLine(w, stripCues(w)))
+function readFor(w, secs) {
+  drawStrip(w)
+  for (let i = 0; i < Math.round(secs * 60); i++) {
+    w.time += 1 / 60
+    learn(w)
+    drawStrip(w)
+  }
+}
 
 test('a run with no profile behind it says every set-piece line every time: sims, tests, DAILY', () => {
   for (let i = 0; i < 2; i++)
     assert.equal(fenceStreet(new Run({ seed: 1, arcade: true, stage: 1 })).belt.receipt?.text, FENCE)
   const daily = setupNight(new Run({ seed: 1, arcade: true, stage: 1, daily: true }), save(), { daily: true })
   assert.equal(daily.told, undefined)
-  assert.equal(fenceStreet(daily).belt.receipt?.text, FENCE)
+  const w = fenceStreet(daily)
+  assert.equal(w.belt.receipt?.text, FENCE)
+  assert.equal(w.belt.receipt.how, undefined, 'the receipt is the one it always was')
 })
 
-test('a set piece names its trick once per profile, then runs without words', () => {
+test('a set piece names its trick once per profile, once it has been read, then runs without words', () => {
   const s = save({ runs: 5 })
   const run = setupNight(new Run({ seed: 1, arcade: true, stage: 1 }), s)
   assert.equal(run.night, undefined)
-  assert.equal(fenceStreet(run).belt.receipt?.text, FENCE)
+  const w = fenceStreet(run)
+  assert.equal(w.belt.receipt?.text, FENCE)
+  // put up is not read
+  assert.ok(!bankLessons(s, run))
+  readFor(w, TEACH.read - 0.1)
+  assert.equal(run.told['field.fence'], undefined)
+  readFor(w, 0.2)
+  assert.equal(run.told['field.fence'], 1)
   assert.ok(bankLessons(s, run))
   assert.equal(s.taught['how.field.fence'], 1)
   // the next run: the fence is there, the line is not
   const again = setupNight(new Run({ seed: 1, arcade: true, stage: 1 }), s)
-  const w = fenceStreet(again)
-  assert.ok(w.landmark, 'the field still stands')
-  assert.equal(w.belt.receipt, undefined)
+  const w2 = fenceStreet(again)
+  assert.ok(w2.landmark, 'the field still stands')
+  assert.equal(w2.belt.receipt, undefined)
   // a cub not met yet still says its line, and its rescue line may follow it
-  w.room.event = 'cub'
-  w.belt.bends ||= 1
-  setupPlay(w)
-  assert.equal(w.belt.receipt?.text, '아기 해태를 구하자')
-  assert.equal(w.play.said, true)
-  assert.ok(!bankLessons(s, again) || s.taught['how.cub'] === 1)
+  w2.room.event = 'cub'
+  w2.belt.bends ||= 1
+  setupPlay(w2)
+  assert.equal(w2.belt.receipt?.text, '아기 해태를 구하자')
+  assert.equal(w2.play.said, true)
+  readFor(w2, TEACH.read)
+  assert.ok(bankLessons(s, again))
+  assert.equal(s.taught['how.cub'], 1)
   // once told, the cub runs silent and so does its rescue line
   const third = setupNight(new Run({ seed: 1, arcade: true, stage: 1 }), s)
   const w3 = fenceStreet(third)
@@ -489,42 +513,120 @@ test('a set piece names its trick once per profile, then runs without words', ()
   assert.equal(w3.play.said, false)
 })
 
+test('a set-piece line is told once read: one overwritten, cut short or hidden comes back at the next meeting', () => {
+  const s = save({ runs: 5 })
+  const room = (run) => {
+    // STAGE 1, a block with the cart device and a cage
+    const w = new StreetWorld(run)
+    Object.assign(w.room, { event: 'cage', row: 1, field: null, pass: null })
+    w.arena = null
+    w.belt.receipt = null
+    startEvent(w)
+    return w
+  }
+  const run = setupNight(new Run({ seed: 1, arcade: true }), s)
+  const w = room(run)
+  // both come up in one frame: the cage, set up last, takes the strip; the cart is not told
+  assert.equal(w.belt.receipt.text, '공을 쳐서 적에게')
+  readFor(w, TEACH.read)
+  assert.deepEqual(run.told, { cage: 1 })
+  bankLessons(s, run)
+  // the next run: the cage is silent, so the cart says its line
+  const next = setupNight(new Run({ seed: 1, arcade: true }), s)
+  const w2 = room(next)
+  const cart = w2.belt.receipt
+  assert.equal(cart.text, '수레를 받아쳐라')
+  readFor(w2, 0.5)
+  // an unread line up holds the next set piece back
+  assert.equal(setPieceLine(w2, 'courier', { text: '외눈깨비를 쫓아라', t: w2.time }), null)
+  // loot lands on top: it pops in the kit slot, and the cart's line keeps the strip
+  w2.belt.receipt = { text: 'REST  WIND LV1', t: w2.time, life: 2.6 }
+  assert.equal(drawStrip(w2)?.text, '수레를 받아쳐라')
+  readFor(w2, 1)
+  assert.equal(next.told.cart, 1)
+  // a line cut short by a street sign is not told, and does not come back when the sign goes
+  w2.time += 3
+  const courier = setPieceLine(w2, 'courier', { text: '외눈깨비를 쫓아라', t: w2.time })
+  assert.equal(drawStrip(w2)?.text, '외눈깨비를 쫓아라')
+  readFor(w2, 0.5)
+  w2.belt.receipt = { text: '↑  옹기 고개', t: w2.time, life: 1.7 }
+  readFor(w2, 1)
+  assert.equal(drawStrip(w2)?.text, '↑  옹기 고개')
+  readFor(w2, 1)
+  assert.equal(drawStrip(w2), null)
+  assert.equal(next.told.courier, undefined)
+  // nothing draws the strip (a boss duel holds it): nothing is read
+  Object.assign(courier, { t: w2.time, drawn: 0 })
+  w2.belt.receipt = courier
+  for (let i = 0; i < 120; i++) {
+    w2.time += 1 / 60
+    learn(w2)
+  }
+  assert.equal(next.told.courier, undefined)
+  bankLessons(s, next)
+  assert.deepEqual(
+    Object.keys(s.taught).filter((k) => k.startsWith('how.')),
+    ['how.cage', 'how.cart']
+  )
+})
+
 test('on the first nights a set-piece line waits its turn: one per district, a minute apart, never over a tip', () => {
   const s = save()
   const run = setupNight(new Run({ seed: 1, arcade: true, stage: 1 }), s)
   assert.equal(run.night.n, 1)
   const w = fenceStreet(run),
     l = lesson(run)
-  // nothing said yet tonight: the fence says its line, and that line starts the gap
+  // nothing said yet tonight: the fence says its line; read, it takes the district and the gap
   assert.equal(w.belt.receipt?.text, FENCE)
-  assert.equal(l.lastNew, 0)
+  assert.equal(l.lastHow, undefined)
+  readFor(w, TEACH.read)
+  assert.equal(run.told['field.fence'], 1)
+  assert.equal(l.lastHow, l.clock)
+  assert.equal(l.howIn, w.stage)
   w.belt.receipt = null
   const line = (text) => ({ text, t: w.time })
   // inside the gap: silent, and still untold
-  l.clock = TEACH.gap - 1
+  l.clock = l.lastHow + TEACH.gap - 1
   assert.equal(setPieceLine(w, 'wheel', line('쥐불을 받아쳐라')), null)
   assert.equal(w.belt.receipt, null)
   assert.equal(run.told.wheel, undefined)
   // a tip up: silent
-  l.clock = TEACH.gap + 5
+  l.clock = l.lastHow + TEACH.gap + 5
   l.on = { id: 'charge', vis: 0, seen: l.clock }
   assert.equal(setPieceLine(w, 'wheel', line('쥐불을 받아쳐라')), null)
   // the gap is over and the tip is gone, but this district has had its line
   l.on = null
   assert.equal(setPieceLine(w, 'wheel', line('쥐불을 받아쳐라')), null)
-  // the next district: the line shows, and the next tip waits a minute
+  // the next district: the line shows; read, the next combo lesson waits a minute
   w.room.stage = 2
   assert.equal(setPieceLine(w, 'wheel', line('쥐불을 받아쳐라'))?.text, '쥐불을 받아쳐라')
+  assert.equal(run.told.wheel, undefined, 'up, not yet read')
+  readFor(w, TEACH.read)
   assert.equal(run.told.wheel, 1)
-  assert.equal(l.lastNew, l.clock)
+  assert.equal(l.lastHow, l.clock)
   Object.assign(w, { frames: 10, wave: 2, phase: 'fight', enemies: [], props: [], landmark: null })
   w.belt.index = 2
   w.belt.receipt = null
-  assert.equal(tick(w, 60 * (TEACH.gap - 2)), null, 'the next tip waits out the gap')
+  assert.equal(tick(w, 60 * (TEACH.gap - 2)), null, 'the next lesson waits out the gap')
   assert.match(tick(w, 60 * 3)?.text || '', /^LAUNCH/)
   bankLessons(s, run)
   assert.deepEqual(
     Object.keys(s.taught).filter((k) => k.startsWith('how.')),
     ['how.field.fence', 'how.wheel']
   )
+})
+
+test("a set-piece line read a moment ago does not hold a rookie's DODGE", () => {
+  const w = tipStreet(),
+    run = w.run,
+    l = lesson(run)
+  run.rookie = true
+  // read on the frame before; two hits taken and no dodge yet
+  Object.assign(l, { clock: 0, lastHow: 0, shown: { charge: 1 }, hurts: 2 })
+  assert.equal(tick(w)?.text, 'C  DODGE')
+  // a combo lesson does wait
+  const w2 = tipStreet()
+  Object.assign(lesson(w2.run), { clock: 0, lastHow: 0 })
+  assert.equal(tick(w2, 60 * (TEACH.gap - 2)), null)
+  assert.match(tick(w2, 60 * 3)?.text || '', /^LAUNCH/)
 })

@@ -13,7 +13,7 @@
 
 ## K-입시 — Road to Univ 개발 브랜치
 
-[실행과 조작](k-ipsi/README.md) · [기획서와 조사 자료](k-ipsi/docs/fieldnotes.md) · [첫 기획안](k-ipsi/docs/design.md)
+[실행과 조작](k-ipsi/README.md) · [기획서와 조사 자료](k-ipsi/docs/fieldnotes.md) · [PDF](k-ipsi/docs/K-ipsi.pdf) · [데이터북](k-ipsi/docs/Events.xlsx) · [첫 기획안](k-ipsi/docs/design.md)
 
 초3부터 고3, 선택하면 재수까지 이어지는 한국 가족 육성 게임이다. 이 브랜치의 `k-ipsi` 폴더에서 독립 실행한다. 허브, APK와 공개 배포는 변경하지 않았다.
 

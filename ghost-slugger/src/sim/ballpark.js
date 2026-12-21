@@ -29,13 +29,20 @@ export function setField(w) {
           ? 313
           : kind === 'cart'
             ? VW - 49
-            : kind === 'stones' && !w.room.index
+            : kind === 'stones' && !(w.room.row ?? w.room.index)
               ? 215
               : 302)
   const y = first
     ? w.player.y
     : top +
-      { cart: 14, fence: 46, doors: 11, river: 74, chain: 38, stones: w.room.index === 7 ? 64 : 19 }[kind]
+      {
+        cart: 14,
+        fence: 46,
+        doors: 11,
+        river: 74,
+        chain: 38,
+        stones: (w.room.row ?? w.room.index) === 7 ? 64 : 19,
+      }[kind]
   w.landmark = {
     kind,
     x,

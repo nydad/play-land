@@ -13,9 +13,11 @@ import { doorsAt, stepField, openRoad } from '../src/sim/ballpark.js'
 import { closerSeal } from '../src/sim/street-loot.js'
 import { CHARMS, fieldLabel } from '../src/data/charms.js'
 import { ahead } from '../src/sim/path.js'
+import { fixedRun } from './lib/nights.mjs'
 
+// Landmarks by their row on the fixed street (tests/lib/nights.mjs).
 function start(stage, index, char = 'danbi', seed = 1) {
-  const w = new StreetWorld(new Run({ char, stage, seed, arcade: true }))
+  const w = new StreetWorld(fixedRun({ char, stage, seed, arcade: true }))
   if (index) {
     w.cam.x = w.blocks[index].at
     w.left = w.cam.x + LEFT

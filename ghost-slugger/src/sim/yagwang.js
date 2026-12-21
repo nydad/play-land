@@ -3,6 +3,7 @@
 // Receive it with the same swing that bats back arrows or coins.
 import { Rng, VW } from '../core/util.js'
 import { jarAt } from './fortune.js'
+import { nightStalls, shaped } from './night.js'
 
 // Leave boss tells, rolling gates, elevators and the early tutorial
 // to themselves. One haunt early and one late, not always at the same stall.
@@ -14,10 +15,10 @@ const visits = [
   [9, 11, 13, 14, 15],
   [9, 10, 11, 12, 15, 16],
 ]
-export function hauntSites(seed, stage) {
+export function hauntSites(seed, stage, short = false) {
   const rng = new Rng(seed ^ Math.imul(stage + 19, 0x59c2d4ed))
-  const jar = jarAt(seed, stage)
-  const spots = visits[stage].filter((i) => i !== jar)
+  const jar = jarAt(seed, stage, short)
+  const spots = (short ? nightStalls(seed, stage).thief : visits[stage]).filter((i) => i !== jar)
   const pairs = []
   for (const i of spots) for (const j of spots) if (j - i >= 2) pairs.push([i, j])
   return pairs.length ? rng.pick(pairs) : [spots[0], spots.at(-1)]
@@ -26,7 +27,7 @@ export function inviteThief(w) {
   const b = w.belt
   b.footfall = null
   if (b.edition < 7 || !w.run.stitches?.roads[w.stage]?.up || w.arena || w.room.leader) return
-  const sites = hauntSites(w.run.seed, w.stage)
+  const sites = hauntSites(w.run.seed, w.stage, shaped(w.run))
   if (sites.includes(w.room.index)) b.footfall = { after: w.time + (w.room.index === sites[0] ? 2.1 : 1.4) }
 }
 export function footfall(w) {

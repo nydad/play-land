@@ -5,21 +5,32 @@ import { SFX } from '../src/core/audio.js'
 import { blankFrame } from '../src/core/input.js'
 import { VW } from '../src/core/util.js'
 import { Run } from '../src/sim/run.js'
-import { StreetWorld } from '../src/sim/street.js'
+import { StreetWorld, makeStreet } from '../src/sim/street.js'
 import { passageStep, batPassage, objective } from '../src/sim/procession.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { spawnEnemy } from '../src/sim/enemy.js'
 import { DT, LEFT } from '../src/sim/world.js'
 
-const find = {}
-for (let stage = 0; stage < 6; stage++) {
-  const w = new StreetWorld(new Run({ arcade: true, seed: 132, stage }))
-  for (const r of w.blocks) if (r.pass) find[r.pass.kind] = [stage, r.pass.first]
-}
+// A night walks one landing per district (two at the station). Find,
+// from seed 192, a night for every landing and use that night's street:
+// one where the landing is not the last block before the quiet stretch,
+// if there is such a night (the market's lanterns always are).
+const find = {},
+  near = {}
+for (let seed = 192; seed < 392 && Object.keys(find).length < Object.keys(ACTS).length; seed++)
+  for (let stage = 0; stage < 6; stage++) {
+    const street = makeStreet(new Run({ arcade: true, seed, stage }))
+    for (const r of street) {
+      if (!r.pass) continue
+      near[r.pass.kind] ??= [stage, r.pass.first, seed]
+      if (!find[r.pass.kind] && !street[r.pass.last + 1].rest) find[r.pass.kind] = [stage, r.pass.first, seed]
+    }
+  }
+for (const k in near) find[k] ??= near[k]
 
 function lane(k, char = 'danbi') {
-  const [stage, i] = find[k]
-  const w = new StreetWorld(new Run({ arcade: true, seed: 192, stage, char }))
+  const [stage, i, seed] = find[k]
+  const w = new StreetWorld(new Run({ arcade: true, seed, stage, char }))
   w.cam.x = w.blocks[i].at
   w.left = w.cam.x + LEFT
   w.right = w.cam.x + VW - LEFT
@@ -247,8 +258,11 @@ for (const k of ['pin', 'light', 'peak']) {
     w.queue = []
     for (let j = 0; j < 4; j++) target(w, w.left + 40 + j * 54, w.player.y)
     w.director(DT)
-    assert.equal(w.belt.index, index + (k === 'pin' ? 0 : 1))
-    if (k !== 'pin') assert.equal(w.enemies.length, 4)
+    // Nobody follows the batter into the quiet stretch before the door.
+    const calm = w.blocks[index + 1].rest
+    if (k !== 'pin') assert.equal(k === 'light', calm)
+    assert.equal(w.belt.index, index + (k === 'pin' || calm ? 0 : 1))
+    if (k !== 'pin' && !calm) assert.equal(w.enemies.length, 4)
   })
 }
 

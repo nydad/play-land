@@ -29,9 +29,13 @@ export function selectLoot(w) {
   const { run, room } = w
   if (room.kind === 'boss') return
   const index = room.index
+  // A shaped night is shorter: the same four stops, closer together.
+  const shaped = w.blocks.some((b) => b.crowd)
+  const [a, b, c, d] = shaped ? [1, 3, 5, 7] : [1, 5, 9, 12]
+  const captain = shaped ? room.leader && !w.blocks.some((q) => q.leader && q.index < index) : index === 3
   // Finishing Dueok with a home run opens his bat, on the first
   // lieutenant past the stadium. The new bat has no forced HP trade.
-  if (run.stage === 2 && index === 3 && !run.isLocked('cursedbat') && !run.relics.includes('club'))
+  if (run.stage === 2 && captain && !run.isLocked('cursedbat') && !run.relics.includes('club'))
     return { type: 'relic', id: 'club' }
   // Four moves in the first district, two possible fusions across the
   // journey, one trophy per district and one improvement at a time.
@@ -41,7 +45,7 @@ export function selectLoot(w) {
     )
     if (pool.length) return { type: 'relic', id: run.rng.pick(pool).id }
   }
-  if (![1, 5, 9, 12].includes(index)) return
+  if (![a, b, c, d].includes(index)) return
   const empty = SLOTS.find((slot) => !run.inSlot(slot))
   if (empty) {
     const pool = CHARMS.filter((c) => c.slot === empty && !run.isLocked(c.id))
@@ -56,11 +60,11 @@ export function selectLoot(w) {
       }
     }
   }
-  if (index === 9 && run.stage % 2 === 1 && run.duos.length < 2) {
+  if (index === c && run.stage % 2 === 1 && run.duos.length < 2) {
     const pool = availableDuos(run).filter((d) => !run.isLocked(d.id))
     if (pool.length) return { type: 'duo', id: run.rng.pick(pool).id }
   }
-  if (run.stage > 0 && (index === 5 || index === 12)) {
+  if (run.stage > 0 && (index === b || index === d)) {
     const slots = run.rng.shuffle([...run.charms]).sort((a, b) => a.lv - b.lv)
     if (slots.length && slots[0].lv < 3) return { type: 'up', id: slots[0].id }
   }

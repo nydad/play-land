@@ -1,17 +1,30 @@
 // Uses the page's real input path. Keep the fight clock paused between
 // browser events so the second press always falls inside the impact stop.
 import assert from 'node:assert/strict'
+import { Run } from '../../src/sim/run.js'
+import { makeStreet } from '../../src/sim/street.js'
+
+// A night walks one of the market's two landings: the jar steps (up) or
+// the lantern slope (down). Find a night for each, past the first block.
+function marketStairs() {
+  return ['jar', 'light'].map((kind) => {
+    for (let seed = 91; ; seed++) {
+      const b = makeStreet(new Run({ seed, arcade: true })).find((x) => x.pass?.kind === kind && x.index >= 2)
+      if (b) return [seed, b.index]
+    }
+  })
+}
 
 export async function playBatControls(page) {
   const session = await page.context().newCDPSession(page)
   const tick = async (frames = 1) => page.evaluate((n) => window.tick(n), frames)
-  async function setup(touch, char) {
+  async function setup(touch, char, seed = 91) {
     return page.evaluate(
-      ({ touch, char }) => {
+      ({ touch, char, seed }) => {
         const { Run, scenes } = window.__gs
         const game = window.__game
         game.touchMode = touch
-        const r = new Run({ seed: 91, char, arcade: true, settings: game.settings })
+        const r = new Run({ seed, char, arcade: true, settings: game.settings })
         const s = new scenes.Fight(r, r.map.nodes[0])
         window.show(s)
         game.updatePad()
@@ -50,7 +63,7 @@ export async function playBatControls(page) {
             }
           : {}
       },
-      { touch, char }
+      { touch, char, seed }
     )
   }
   async function inspect(until) {
@@ -234,8 +247,8 @@ export async function playBatControls(page) {
       // Clear the pack in the fixture, then leave each landing with
       // continuous physical input. A turn must not restart the scene
       // or ask for an extra tap. Test both the ascent and descent.
-      for (const i of [2, 11]) {
-        const { stick } = await setup(touch, char)
+      for (const [seed, i] of marketStairs()) {
+        const { stick } = await setup(touch, char, seed)
         const held = new Set()
         const steer = async (x, y) => {
           if (touch) {

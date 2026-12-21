@@ -1,7 +1,7 @@
 // One credit's worth of night: run state, the per-stage route map, rooms and rewards.
 import { firstBall } from './fork.js'
 import { Rng, clamp } from '../core/util.js'
-import { ROUTES } from '../data/route.js'
+import { nightPlans } from './night.js'
 import { STAGES } from '../data/stages.js'
 import { CHARMS, DUOS, SCHOOL_IDS, charmById } from '../data/charms.js'
 import { RELICS, relicById } from '../data/relics.js'
@@ -270,9 +270,10 @@ export class Run {
     if (this.arcade) {
       // Old suspends finish their exact fight before joining the new roads.
       this.stitches ??= firstBall(this.seed)
-      const cols = ROUTES[this.stage].length
+      // A shaped night draws its own street length (sim/night.js).
+      const cols = nightPlans(this.seed)[this.stage].slots.length
       const nodes = Array.from({ length: cols + 1 }, (_, id) => ({ id, col: id, kind: 'street' }))
-      this.map = { nodes, cols }
+      this.map = { nodes, cols, shape: 1 }
       this.streetProgress = 0
     } else this.map = makeMap(this, this.stage)
     this.secretDue = false // spent: the gold '?' (if any) is on this map now

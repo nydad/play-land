@@ -13,33 +13,38 @@ import { jarAt } from '../src/sim/fortune.js'
 import { hauntSites, inviteThief, footfall, shoeArea, swoop } from '../src/sim/yagwang.js'
 
 test('two spaced visits on the high road, never at a fork, boss or lucky jar', () => {
-  for (const [stage, { at }] of ALLEYS.entries()) {
-    const plans = new Set()
-    for (let seed = 1; seed <= 60; seed++) {
-      const stitches = firstBall(seed)
-      stitches.roads[stage] = { up: true }
-      const run = { stage, gate: 0, seed, stitches }
-      const rooms = makeStreet(run)
-      const pair = hauntSites(seed, stage)
-      plans.add(pair.join(','))
-      assert.ok(pair[0] > at && pair[1] - pair[0] >= 2)
-      assert.ok(!pair.includes(jarAt(seed, stage)))
-      for (const i of pair) {
-        const room = rooms[i]
-        assert.ok(room && !room.leader && !room.boss)
-        const w = { belt: { edition: 7 }, stage, room, run, time: 50 }
-        inviteThief(w)
-        assert.ok(w.belt.footfall?.after > 50)
-        for (const up of [false, true]) {
-          stitches.roads[stage].up = up
-          w.belt.edition = up ? 6 : 7
+  // Both the drawn street and the fixed 7.0 one a suspended district keeps.
+  for (const fixed of [false, true])
+    for (const [stage, { at }] of ALLEYS.entries()) {
+      const plans = new Set()
+      for (let seed = 1; seed <= 60; seed++) {
+        const stitches = firstBall(seed)
+        stitches.roads[stage] = { up: true }
+        const run = { stage, gate: 0, seed, stitches }
+        if (fixed) run.map = { nodes: [], cols: 16 }
+        const rooms = makeStreet(run)
+        const fork = rooms.findIndex((r) => r.alley)
+        assert.equal(fork, fixed ? at : fork)
+        const pair = hauntSites(seed, stage, !fixed)
+        plans.add(pair.join(','))
+        assert.ok(pair[0] > fork && pair[1] - pair[0] >= 2)
+        assert.ok(!pair.includes(jarAt(seed, stage, !fixed)))
+        for (const i of pair) {
+          const room = rooms[i]
+          assert.ok(room && !room.leader && !room.boss && !room.rest)
+          const w = { belt: { edition: 7 }, stage, room, run, time: 50 }
           inviteThief(w)
-          assert.equal(w.belt.footfall, null)
+          assert.ok(w.belt.footfall?.after > 50)
+          for (const up of [false, true]) {
+            stitches.roads[stage].up = up
+            w.belt.edition = up ? 6 : 7
+            inviteThief(w)
+            assert.equal(w.belt.footfall, null)
+          }
         }
       }
+      if (stage) assert.ok(plans.size > 1)
     }
-    if (stage) assert.ok(plans.size > 1)
-  }
 })
 
 function setUp(char = 'danbi') {

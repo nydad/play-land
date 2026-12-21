@@ -34,6 +34,7 @@ import { drawPassSign } from './passage.js'
 import { drawStreet } from './streetscape.js'
 import { drawPickup, floorGear } from './pickups.js'
 import { hudBoxes, showMod } from './hud.js'
+import { drawPlate, alarmBoxes } from './warning.js'
 
 const INK = '#05040e'
 const r = Math.random
@@ -60,6 +61,12 @@ export function drawWorld(w, o = {}) {
   g.alpha(0.18)
   g.rect(w.belt ? w.cam.x : 0, w.floor[0] - 8, w.strip ? w.strip.len : W, 4, INK)
   g.alpha(1)
+  // the boss alarm hangs on the back wall, behind everyone (it is drawn in screen pixels)
+  if (!o.quiet) {
+    g.camera(null)
+    drawPlate(w)
+    g.camera(w.cam)
+  }
   if (w.slow > 0) {
     g.alpha(0.22)
     g.rect(w.cam.x, w.cam.y, W, H, '#1a3a6a')
@@ -2410,6 +2417,7 @@ function noGo(w, paused) {
   }
   if (w.phase === 'go' && w.phaseT >= 0.4) no.push({ x0: W - 100, x1: W, y0: 86, y1: 123 })
   if (w.tipBox) no.push(w.tipBox)
+  no.push(...alarmBoxes(w))
   if (showMod(w)) no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: 58 })
   if (w.room.timer && w.phase === 'fight')
     no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: w.cage ? 84 : 76 })

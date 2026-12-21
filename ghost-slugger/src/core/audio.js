@@ -492,15 +492,16 @@ export const SFX = {
     c.noise(d, t, 0.19, 0.66, { filter: 'bandpass', f: 420, fTo: 3000, q: 0.8, swell: 0.4 })
     c.noise(d, t, 0.16, 0.3, { f: 520, fTo: 180, swell: 0.4 })
   },
-  // a ghost's swing: lower, duller and quieter than hers. o.big, a boss's or a bounty's, is wider
+  // A ghost's swing falls where hers rises, and is a shade quieter. It starts over the tune (STAGE 3's
+  // sits at 700-1000 Hz) and passes down through it. o.big, a boss's or a bounty's, is wider
   foeswing(c, t, o, d) {
     const p = o.pitch || 1
     if (o.big) c.noise(d, t, 0.15 / p, 0.4, { f: 520 * p, fTo: 170, swell: 0.4 })
-    c.noise(d, t, 0.13 / p, o.big ? 0.85 : 0.55, {
+    c.noise(d, t, 0.13 / p, o.big ? 0.85 : 0.7, {
       filter: 'bandpass',
-      f: 900 * p,
-      fTo: 330 * p,
-      q: 0.9,
+      f: 1500 * p,
+      fTo: 520 * p,
+      q: 1.1,
       swell: 0.35,
     })
   },

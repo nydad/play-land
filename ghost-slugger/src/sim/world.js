@@ -322,6 +322,8 @@ export class World {
     const p = this.player
     p.feed(inp)
     this.frames = (this.frames || 0) + 1
+    // a jar kicked over or a ball still rolling never stops the picture again once a boss is down
+    if (this.lastBoss && this.phase === 'clear') this.hitstop = 0
     this.logFreeze()
     this.shakeStep(this.hitstop > 0 ? 0.5 : 1)
     if (this.hitstop > 0) {
@@ -336,6 +338,9 @@ export class World {
     if (this.slow > 0) this.slow = Math.max(0, this.slow - dt)
     const edt = this.slow > 0 ? dt * 0.3 : dt
     this.edt = edt
+    // A boss's K.O. and her own slow the whole picture, her and the street too. Any other slow
+    // motion is only the ghosts': she keeps her speed through it
+    const sdt = p.dying || this.lastBoss ? edt : dt
 
     this.flash = Math.max(0, this.flash - dt * 4)
     if (this.banner) {
@@ -350,29 +355,28 @@ export class World {
     if (this.trans) return this.stepTrans(dt)
     this.director(dt)
     const px0 = p.x
-    // her own K.O. falls in the slow motion it starts (hurt)
-    updatePlayer(this, p, p.dying ? edt : dt)
+    updatePlayer(this, p, sdt)
     // which way she moved this frame: a big body she walks into lets her pass (enemy.js bigStep)
     p.walked = p.x - px0
-    this.updateCamera(dt)
+    this.updateCamera(sdt)
     for (const e of this.enemies) updateEnemy(this, e, edt)
     if (this.belt) spreadCrowd(this)
-    updateShots(this, edt, dt)
-    updateHazards(this, dt)
+    updateShots(this, edt, sdt)
+    updateHazards(this, sdt)
     this.bossDrum()
-    this.updatePickups(dt)
-    updateItems(this, dt)
-    updateGimmick(this, dt)
-    updateMod(this, dt)
-    if (this.cage) updateCage(this, dt)
-    this.updateProps(dt)
-    procs.tick(this, dt)
+    this.updatePickups(sdt)
+    updateItems(this, sdt)
+    updateGimmick(this, sdt)
+    updateMod(this, sdt)
+    if (this.cage) updateCage(this, sdt)
+    this.updateProps(sdt)
+    procs.tick(this, sdt)
     for (const f of this.fx) {
       if (f.move && f.from.mv !== f.move) f.t = f.life
-      f.t += f.move ? edt : dt
-      if (f.vx) f.x += f.vx * dt
-      if (f.vy) f.y += f.vy * dt
-      if (f.grav) f.vy += f.grav * dt
+      f.t += f.move ? edt : sdt
+      if (f.vx) f.x += f.vx * sdt
+      if (f.vy) f.y += f.vy * sdt
+      if (f.grav) f.vy += f.grav * sdt
     }
     this.fx = this.fx.filter((f) => f.t < f.life)
     this.enemies = this.enemies.filter((e) => !e.gone)
@@ -1051,6 +1055,7 @@ export class World {
       // LINE DRIVE: batted bodies leave faster
       if (info.fin && this.b.has.has('gale')) e.vx *= 1.25
       e.dir = -dir
+      e.frame = e.def.hit?.[2] ?? e.frame
     } else {
       // a jab never shortens a longer stun already running (a guard BREAK keeps its 1.4 s)
       const left = e.st === 'hurt' ? Math.max(0, e.stun - e.t) : 0
@@ -1059,6 +1064,8 @@ export class World {
       e.stun = Math.max(left, (info.stun ?? 0.32) * (e.def.heavy ? 0.7 : 1))
       e.vx = dir * (info.kb ?? 60) * weight
       e.dir = -dir
+      // the held frames show it struck, not still winding up
+      e.frame = e.def.hit?.[1] ?? e.frame
     }
   }
   kill(e, info) {
@@ -1107,6 +1114,7 @@ export class World {
       e.t = 0
     }
     e.deathT = 0
+    e.frame = e.def.hit?.[2] ?? e.frame
     // a HOME RUN and a named foe go down to their own sound (homeRun, bounty.js bountyDeath)
     if (!info.homer && !e.bounty) this.sfx('die')
     // coins

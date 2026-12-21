@@ -10,6 +10,7 @@ import { World, LEFT } from '../src/sim/world.js'
 import { spawnEnemy } from '../src/sim/enemy.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { STAGES } from '../src/data/stages.js'
+import { slotOf } from '../src/view/hudplan.js'
 import { lab } from './lib/lab.mjs'
 
 const names = (w) => w.sounds.map(([n]) => n)
@@ -135,6 +136,102 @@ test('a boss K.O. is held, falls in slow motion, blows apart, and still reaches 
     assert.ok(at[0] > landed && at[0] < end, id)
     assert.ok(end > 180 && end < 240, id + ' STAGE CLEAR at ' + end)
   }
+})
+
+test('a boss K.O. slows the whole picture, and nothing stops it again; a street K.O. leaves her her speed', () => {
+  // how far she runs in ten live frames
+  const run = (w) => {
+    while (w.hitstop > 0) w.step(blankFrame())
+    const x = w.player.x
+    for (let i = 0; i < 10; i++) w.step({ ...blankFrame(), x: -1 })
+    return x - w.player.x
+  }
+  const w = ripe(2)
+  w.player.x += 120
+  w.boss.x += 120
+  w.fx = []
+  w.pop(w.player.x, 100, 'WORD', '#ffffff', { life: 1 })
+  w.kill(w.boss, { dir: 1 })
+  const slowed = run(w)
+  assert.ok(w.lastBoss && w.slow > 1)
+  assert.ok(w.fx.find((f) => f.text === 'WORD').t < 0.06, 'what is in the air slows with her')
+  // the same ten frames on a street slowed by a HOME RUN
+  const s = lab().w
+  s.slow = 0.6
+  s.player.x += 60
+  const free = run(s)
+  assert.ok(slowed < free * 0.4 && slowed > free * 0.2, slowed + ' against ' + free)
+  // a jar she kicks over on the way does not hold it, and neither does one at full speed after
+  for (let i = 0; i < 120; i++) {
+    const t = w.boss.t
+    w.hitstop = 5
+    w.step(blankFrame())
+    assert.ok(w.boss.t > t || w.boss.gone, 'frame ' + i)
+  }
+})
+
+test('STAGE CLEAR does not wait on coins slowed with the rest', () => {
+  for (const at of [LEFT + 4, VW - LEFT - 4]) {
+    const w = ripe(1)
+    for (let i = 0; i < 6; i++) w.drop(w.cam.x + at, w.player.y + (i % 2 ? 14 : -14), 'coins')
+    w.kill(w.boss, { dir: 1 })
+    let f = 0
+    while (!w.result && f++ < 400) w.step(blankFrame())
+    assert.ok(f < 240, 'opens at ' + f)
+    assert.equal(w.pickups.length, 0)
+  }
+})
+
+test("the boss's slot in the top bar holds from the fight to STAGE CLEAR", () => {
+  const w = ripe(0)
+  w.kill(w.boss, { dir: 1 })
+  for (let i = 0; i < 400 && !w.result; i++) {
+    w.step(blankFrame())
+    assert.equal(slotOf(w)?.e, w.boss, 'frame ' + i)
+  }
+  assert.equal(w.result, 'clear')
+})
+
+test('a blow is held on the pose of who took it, from the first frame', () => {
+  for (const char of ['danbi', 'taejin', 'sori', 'gangsoe']) {
+    for (const [name, busy] of [
+      ['standing', () => {}],
+      ['walking', (step) => [1, 2, 3, 4].forEach(() => step({ x: 1 }))],
+      ['in a swing', (step) => (step({ a: true, pa: true }), step(), step())],
+    ]) {
+      for (const [hp, o] of [
+        [100, {}],
+        [100, { down: true }],
+        [3, {}],
+      ]) {
+        const { w, p, step } = lab(char)
+        busy(step)
+        Object.assign(p, { hp, inv: 0 })
+        assert.equal(w.hurt(5, null, { dir: -1, ...o }), true)
+        assert.equal(p.frame, 13, char + ' ' + name + ' ' + p.st)
+        while (w.hitstop > 0) {
+          step()
+          assert.equal(p.frame, 13)
+        }
+      }
+    }
+  }
+  // and a ghost's: reeling, knocked up, or going down for good, whatever it was winding up
+  for (const [info, hp, frame] of [
+    [{ dmg: 2, kind: 'bat' }, 200, 1],
+    [{ dmg: 2, kind: 'bat', launch: [40, 200] }, 200, 2],
+    [{ dmg: 9, kind: 'bat' }, 1, 2],
+  ]) {
+    const { w, add } = lab()
+    const e = add(34, 'talgwi', { hp })
+    w.hit(e, { dir: 1, ...info })
+    assert.equal(e.frame, e.def.hit[frame])
+  }
+  const { w, add } = lab()
+  const e = add(34, 'saseul', { hp: 1, bounty: { en: 'SASEUL', kr: '사슬귀', sig: 'spin' }, elite: true })
+  w.hit(e, { dmg: 5, kind: 'bat', dir: 1 })
+  assert.ok(e.dead && w.hitstop >= 12)
+  assert.equal(e.frame, e.def.hit[2])
 })
 
 test('a BOUNTY and a MID BOSS go down heavier than a street ghost', () => {

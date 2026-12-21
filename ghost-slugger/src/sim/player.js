@@ -357,6 +357,8 @@ export function makePlayer(w, target = {}) {
     if (dir) p.dir = -Math.sign(dir)
     p.setup = p.weave = null
     p.st = 'knock'
+    // struck from the first frame: the blow itself is held (sim World.hurt)
+    p.frame = 13
     p.t = 0
     p.vx = dir * kb
     p.vz = vz
@@ -371,6 +373,7 @@ export function makePlayer(w, target = {}) {
     if (dir && p.st !== 'grab') p.dir = -Math.sign(dir)
     p.setup = p.weave = null
     p.st = 'hurt'
+    p.frame = 13
     p.t = 0
     p.vx = dir * kb
     p.atk = null
@@ -442,7 +445,8 @@ export function updatePlayer(w, p, dt) {
   switch (p.st) {
     case 'idle':
     case 'walk': {
-      if (w.phase === 'clear' && w.phaseT > 0.6 && !inp.x && !inp.y) {
+      // (the pose waits for a boss to reach the floor)
+      if (w.phase === 'clear' && w.phaseT > 0.6 && !(w.lastBoss && w.slow > 0) && !inp.x && !inp.y) {
         p.frame = 15
         break
       }

@@ -11,7 +11,7 @@ import { drawItinerary } from '../view/itinerary.js'
 import { drawWorld } from '../view/world.js'
 import { trackMisses } from '../view/footwork.js'
 import { drawHud, tipPlate, toastPlate, gimPlate } from '../view/hud.js'
-import { drawWarning, tape, plate, finalWord } from '../view/warning.js'
+import { drawTapes, tape, plate, finalWord } from '../view/warning.js'
 import { readyStep } from '../view/hudplan.js'
 import { PLAYS as STREET_PLAYS } from '../sim/breakthrough.js'
 import { ACTS } from '../data/passages.js'
@@ -133,7 +133,7 @@ export class Fight {
     }
     // death
     const p = w.player
-    if (p.st === 'dead' && p.t > 1.3 && !this.done) {
+    if (p.st === 'dead' && p.t > 0.85 && !this.done) {
       if (this.run.lives > 0) {
         this.run.lives--
         w.respawn()
@@ -246,6 +246,8 @@ export class Fight {
     const half = tip && Math.ceil(g.measure(tip.text, 'm') / 2) + 10
     w.tipBox = tip ? tipPlate(w, 2 * half) : null
     drawWorld(w, { hit: btn(game, 'a'), shake: game.settings.shake, paused: this.paused })
+    // over the street, under the HUD: a chain still counting is not cut in half
+    drawTapes(w)
     if (this.demo) return
     drawHud(w, this.run, {
       misses: this.misses,
@@ -253,7 +255,6 @@ export class Fight {
       hi: game.save.hi[0]?.score || 0,
       paused: this.paused,
     })
-    drawWarning(w)
     if (tip) {
       const { x0: x, y0: ty } = w.tipBox
       g.rect(x, ty, half * 2, 18, C.ink)

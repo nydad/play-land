@@ -90,7 +90,7 @@ export function crewBrain(w, e, dt, down, seek, startTell) {
         attack: kind,
       }
       w.hazards.push(e.aim)
-      w.sfx('bigswing')
+      w.sfx('foeswing', { pitch: 0.7 })
     }
     if (kind === 'clinch') {
       e.aim = { kind: 'lane', ...meleeBounds(e, 54, 13, 0), life: e.tell, t: 0, source: e, attack: kind }
@@ -290,11 +290,12 @@ export function crewStart(w, e) {
       e.act = 0.92
       e.vx = e.dir * 157
       e.switched = false
+      w.sfx('foeswing', { pitch: 0.8 })
       return true
     case 'mitt':
       e.act = 0.21
       e.vx = e.dir * 110
-      w.sfx('heavy')
+      w.sfx('foeswing', { pitch: 0.8 })
       return true
     case 'return':
       e.act = 0.31
@@ -312,7 +313,7 @@ export function crewStart(w, e) {
         p = w.player,
         a = e.def.atk
       e.act = 0.24
-      w.sfx('heavy')
+      w.sfx('slam')
       w.shake = Math.max(w.shake, 4)
       w.addFx({ type: 'ring', x, y, z: 1, flat: true, r, color: '#ffbf69', life: 0.22 })
       if (inMark(e.aim, p) && p.z < 12) w.hurt(damage(e, a.dmg), e, { dir: e.dir, kb: a.kb, down: true })
@@ -323,12 +324,12 @@ export function crewStart(w, e) {
     case 'parry':
       e.act = kind === 'kick' ? 0.43 : kind === 'spark' ? 0.25 : 0.18
       e.vx = e.dir * (kind === 'kick' ? 228 : kind === 'spark' ? 275 : e.parried ? 285 : 110)
-      w.sfx(kind === 'kick' ? 'dodge' : kind === 'spark' ? 'zap' : 'cut', { n: 0 })
+      w.sfx(kind === 'kick' ? 'foeswing' : kind === 'spark' ? 'zap' : 'cut', { n: 0 })
       return true
     case 'clinch':
       e.vx = e.dir * 75
       e.act = 0.23
-      w.sfx('bigswing')
+      w.sfx('foeswing', { pitch: 0.7 })
       return true
     case 'arrow': {
       const q = e.def.shot
@@ -381,7 +382,7 @@ export function crewStart(w, e) {
       const sword = kind === 'blades'
       e.act = sword ? 0.22 : 0.15
       e.vx = e.dir * (sword ? 254 : kind === 'bite' ? 146 : 160)
-      w.sfx(sword ? 'cut' : kind === 'bite' ? 'foxcut' : 'bigswing', { n: e.sub })
+      w.sfx(sword ? 'cut' : kind === 'bite' ? 'foxcut' : 'foeswing', { n: e.sub })
       break
     }
     default:

@@ -147,6 +147,17 @@ const NEW = [
   ['dawn', {}, 1.5, 2.2],
   ['entry', {}, 0.6, 1],
   ['pause', {}, 0.1, 0.25],
+  ['swing', {}, 0.08, 0.15],
+  ['foeswing', { pitch: 0.7 }, 0.1, 0.22],
+  ['foeswing', { pitch: 0.6, big: true }, 0.15, 0.3],
+  ['thud', {}, 0.1, 0.2],
+  ['thud', { pitch: 0.7 }, 0.12, 0.25],
+  ['hurt', { heavy: true }, 0.2, 0.35],
+  ['beaten', {}, 0.8, 1],
+  ['counter', {}, 0.25, 0.4],
+  ['homerun', { sweet: true }, 0.35, 0.6],
+  ['blast', { n: 9 }, 0.1, 0.2],
+  ['bossdown', {}, 1.5, 1.9],
 ]
 
 test('every new cue plays: voices start now, last as long as they should, and no level is out of range', () => {
@@ -221,6 +232,32 @@ test('repeats are limited: one howl for two PACK LEADERs, and past the voice lim
   f.ac.currentTime = 2
   f.c.sfx('whirl')
   assert.ok(f.c.live.length < 20)
+})
+
+test('a crowd swinging and falling is a few whooshes and thuds: one a frame, then a gap', () => {
+  const count = (name, o) => {
+    const { ac, c } = chip()
+    let n = 0
+    // nine ghosts at once on every frame for half a second
+    for (let f = 0; f < 30; f++) {
+      ac.currentTime = f / 60
+      for (let i = 0; i < 9; i++) {
+        const was = ac.nodes.length
+        c.sfx(name, o)
+        n += Number(ac.nodes.length > was)
+      }
+    }
+    return n
+  }
+  assert.ok(count('foeswing') <= 5, String(count('foeswing')))
+  assert.ok(count('thud', { pitch: 0.7 }) <= 7, String(count('thud')))
+  assert.ok(count('tell') <= 9 && count('die') <= 11)
+  // a ghost's swing gives way to her knock, and is dropped before any of her own sounds
+  const { c } = chip()
+  c.sfx('foeswing')
+  assert.ok(!c.cueBus.gain.cut)
+  c.sfx('knuckle')
+  assert.equal(c.cueBus.gain.cut, 1)
 })
 
 test('her knock dips the enemy cues for a moment and nothing else', () => {
@@ -326,7 +363,8 @@ test('AXE CHAIN: the whirl rises for the whole wind-up and the hit sounds when t
   // the ring's own thud fires as the wind-up ends; the chain's hit follows within a hit stop
   const thud = got.find((c) => c.name === 'stomp')
   assert.ok(thud && Math.abs((thud.f - whirl.f) / 60 - whirl.o.dur) < 0.05)
-  assert.ok(hit.f >= thud.f && (hit.f - thud.f) / 60 < 0.12)
+  // (the ring knocks her down here, which holds the street 7 frames)
+  assert.ok(hit.f >= thud.f && hit.f - thud.f <= 8)
 })
 
 test('RAZOR FAN: one cut for each of her two dashes, the second marked as the second', () => {

@@ -1498,7 +1498,6 @@ function strike(w, p, a) {
       }
       if (sweet && !p.hitSet.size) {
         if (!w.belt || !e.dead) w.pop(p.x, p.y - 88, 'SWEET SPOT', '#ffe14d')
-        w.sfx('just')
       }
       p.hitSet.add(e)
       if (a.otg) e.otgN = 1
@@ -1600,8 +1599,8 @@ function grabBody(w, p, e) {
     e.vx = e.vy = e.z = 0
     e.poise = 0
     e.poiseLock = w.time + 99
-    w.sfx('grab')
-  } else w.sfx('pickup')
+  }
+  w.sfx('grab')
 }
 function updateGrab(w, p, dt) {
   const g = p.grab

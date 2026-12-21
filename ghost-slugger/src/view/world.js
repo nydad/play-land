@@ -970,6 +970,9 @@ function drawEnemy(w, e) {
   if (e.dead && !e.def.boss) {
     if (e.st === 'dead' && e.deathT > 0.4 && Math.floor(e.deathT * 20) % 2 === 0) return
   }
+  // No bat reaches it while it gets up, nor for a beat after (sim World.targetable): it flickers
+  // until it can be hit again
+  if (!e.dead && !e.def.boss && (e.st === 'getup' || e.inv > 0) && w.frames % 6 < 2) return
   const key = enemyKey(e)
   const { sc, z } = bodyProjection(w, e)
   const x = e.x,
@@ -1025,9 +1028,10 @@ function drawEnemy(w, e) {
   }
   if (e.def.boss && e.dead) {
     if (e.t > 0.8) {
+      // it flickers as a ghost's body does, and the last blast (sim/boss.js) takes it away
+      if (e.t > 2.05 || (e.t > 1.4 && Math.floor(e.t * 20) % 2 === 0)) return
       o.flash = Math.floor(e.t * 12) % 2 ? 0.45 : 0
       o.flashColor = '#ff4a5a'
-      o.alpha = clamp((2.12 - e.t) * 1.35, 0, 1)
     }
   }
   // The victim shakes in place for as long as the blow was worth (sim World.hit hsF/hsN), frozen

@@ -106,7 +106,7 @@ export function festivalStart(w, e) {
       break
     case 'yeon':
       e.act = 0.33
-      w.sfx('dodge')
+      w.sfx('foeswing')
       break
     case 'tokki':
       e.act = 0.27

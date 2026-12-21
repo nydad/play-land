@@ -11,6 +11,7 @@ import { drawItinerary } from '../view/itinerary.js'
 import { drawWorld } from '../view/world.js'
 import { trackMisses } from '../view/footwork.js'
 import { drawHud, tipPlate, toastPlate, gimPlate } from '../view/hud.js'
+import { drawWarning, tape, plate, finalWord } from '../view/warning.js'
 import { readyStep } from '../view/hudplan.js'
 import { PLAYS as STREET_PLAYS } from '../sim/breakthrough.js'
 import { ACTS } from '../data/passages.js'
@@ -70,6 +71,8 @@ export class Fight {
     game.suspend(this.run, { s: 'street', snapshot: captureStreet(w) })
   }
   track() {
+    // the band stops with the boss (update), and a pause or a CONTINUE does not start it again
+    if (this.w.lastBoss) return null
     if (this.w.belt && this.w.arena) return 'showdown' + this.run.stage
     if (this.boss) return this.splash >= this.splashEnd ? (this.run.stage === 5 ? 'final' : 'boss') : null
     if (this.node.kind === 'bonus') return 'title'
@@ -109,6 +112,11 @@ export class Fight {
     w.step(frame)
     for (const [name, o] of w.sounds) game.sfx(name, o)
     w.sounds.length = 0
+    // the blow that ends a boss is heard on its own, down to STAGE CLEAR
+    if (w.lastBoss && !this.hushed) {
+      this.hushed = true
+      game.music(null)
+    }
     learn(w)
     if (w.belt && !this.demo) {
       if (w.belt.edition >= 7) this.misses = trackMisses(w, this.misses)
@@ -160,7 +168,7 @@ export class Fight {
     if (this.demo || this.paused || this.done) return
     this.paused = true
     this.checkpoint(game)
-    game.sfx('select')
+    game.sfx('pause')
     this.pmenu = new Menu(
       [
         { label: 'RESUME', action: () => (this.paused = false) },
@@ -245,6 +253,7 @@ export class Fight {
       hi: game.save.hi[0]?.score || 0,
       paused: this.paused,
     })
+    drawWarning(w)
     if (tip) {
       const { x0: x, y0: ty } = w.tipBox
       g.rect(x, ty, half * 2, 18, C.ink)
@@ -319,32 +328,12 @@ export class Fight {
       g.rect(0, 0, W, H, C.ink)
       g.alpha(1)
     }
-    // tape: the top band enters from the left, the bottom one from the right, 6 frames each
-    const slideIn = Math.max(0, 6 - fr) / 6
-    const off = fr % 24
-    const tape = (y, dir) => {
-      const sx = Math.round(dir * slideIn * W)
-      g.rect(sx, y, W, 16, '#3a0a14')
-      for (let j = 0; j < 16; j++) {
-        // one stripe step per two rows: a 26 degree lean with clean stair edges
-        const lean = Math.floor((15 - j) / 2)
-        for (let x = -24 + ((off * dir + 240) % 24); x < W; x += 24) g.rect(sx + x + lean, y + j, 9, 1, C.red)
-      }
-      g.rect(sx, y - 1, W, 1, C.ink)
-      g.rect(sx, y + 16, W, 1, C.ink)
-    }
-    tape(28, -1)
-    tape(226, 1)
-    const im = g.img.warning
-    const show = fr % 8 < 5 || k > 1 + card
+    // tape: the top band enters from the left, the bottom one from the right (view/warning.js)
+    tape(28, -1, fr)
+    tape(226, 1, fr)
     // FINAL over the plate: blinking through the red-moon hold, then steady
-    if (last && (k > card || Math.floor(fr / 4) % 2 === 0))
-      g.text('FINAL', W / 2, 47, { f: 'l', s: 2, c: C.gold, align: 'center', ol: C.ink })
-    if (show) {
-      const y = last ? 70 : 54
-      if (im) g.image('warning', Math.round(W / 2 - im.width / 2), y)
-      else g.text('WARNING', W / 2, y + 16, { f: 'l', s: 2, c: C.red, align: 'center', ol: C.ink })
-    }
+    if (last && (k > card || Math.floor(fr / 4) % 2 === 0)) finalWord(47)
+    if (fr % 8 < 5 || k > 1 + card) plate(last ? 70 : 54)
     if (k > 0.7 + card) {
       const slide = Math.max(0, 1 - (k - 0.7 - card) * 5)
       const fx = Math.round(56 - slide * 220),

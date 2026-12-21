@@ -32,6 +32,8 @@ export async function playRelay(page, { tick, press, click, start }) {
           r = s.run,
           w = s.w
         window.relay = w
+        // a street picked up from a closed tab is held on READY first
+        while (s.ready >= 0) window.tick(1)
         r.lives = 0
         Object.assign(w.player, { hp: 0, st: 'dead', t: 1.65, dying: true })
         window.tick(42)

@@ -65,3 +65,8 @@ export function daySeed(now = Date.now()) {
   const seoul = new Date(Number(now) + 9 * 3600000)
   return seoul.getUTCFullYear() * 10000 + (seoul.getUTCMonth() + 1) * 100 + seoul.getUTCDate()
 }
+// a daily seed as a date: 20261222 -> '2026.12.22', or '12.22' without the year
+export const dayDate = (seed, year = true) => {
+  const s = String(seed)
+  return (year ? s.slice(0, 4) + '.' : '') + s.slice(4, 6) + '.' + s.slice(6, 8)
+}

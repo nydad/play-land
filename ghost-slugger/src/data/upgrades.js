@@ -3,6 +3,8 @@
 // GATEs ask for it: LV 1 at once, LV 2 from GATE 1, LV 3 from GATE 3, EXTRA LIFE from GATE 2. A full
 // DOJO at GATE 0 more than halved the CONTINUEs (BALANCE.md). Levels bought before the gates came
 // in stay as they are; they only stop climbing until the gate opens.
+import { PALETTES, colorCost } from './palettes.js'
+
 const STEP = [0, 1, 3]
 export const UPGRADES = [
   {
@@ -94,4 +96,18 @@ export function canBuy(save, u) {
   if (lv >= u.max) return 'max'
   const need = gateFor(u, lv)
   return (save.gateMax || 0) >= need ? true : need
+}
+// What DOJO would sell this profile next (GAME OVER's MERIT line): the cheapest level on open
+// sale, or a 2P colour once they are bought or behind a GATE. SCOUT is left out when the feats
+// hold nothing back (`locked` counts what they do).
+export function nextPrice(save, locked = 1) {
+  let best = null
+  for (const u of UPGRADES) {
+    if (canBuy(save, u) !== true || (u.id === 'scout' && !locked)) continue
+    const cost = u.cost[save.dojo[u.id] || 0]
+    if (!best || cost < best.cost) best = { en: u.en, cost }
+  }
+  const left = ([id, P]) => P.swaps.some((sw) => !save.colors?.[id + '.' + sw.id])
+  if (!best && Object.entries(PALETTES).some(left)) best = { en: 'COLOR', cost: colorCost(save.colors) }
+  return best
 }

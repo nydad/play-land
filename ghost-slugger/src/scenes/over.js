@@ -1,14 +1,17 @@
 // CONTINUE countdown, GAME OVER, hi-score initials and the dawn ending.
 import * as g from '../core/gfx.js'
-import { W, H, pad, commas, fmtTime } from '../core/util.js'
+import { W, H, ZOOM, clamp, pad, commas, fmtTime, dayDate } from '../core/util.js'
 import { panel, hints, HI_TITLE, RANKS, C } from '../view/ui.js'
 import { inside, letterTap, ASK, asked } from '../core/taps.js'
-import { addHi, rankOf } from '../save.js'
+import { addHi, rankOf, dayOf } from '../save.js'
 import { CHARACTERS, ROSTER } from '../data/characters.js'
 import { paletteOf, owned } from '../data/palettes.js'
 import { drawWorld } from '../view/world.js'
 import { shownClock } from '../view/hud.js'
+import { LIGHT } from '../view/streetscape.js'
 import { STAGES } from '../data/stages.js'
+import { featById, featPrize, lockedIds } from '../data/feats.js'
+import { nextPrice } from '../data/upgrades.js'
 import { ENEMIES } from '../data/enemies.js'
 import { segDigit } from './map.js'
 import { pressStart } from './title.js'
@@ -91,7 +94,8 @@ export class Continue {
     panel(12, 8, 456, 240, { line: C.line })
     g.text('CONTINUE?', 24, 14, { f: 'l', s: 2, c: C.cream, ol: C.ink })
     const pulse = (this.clock || 0) % 1 < 0.12
-    g.text('CREDIT ' + pad(next, 2), W - 76, 15, { f: 'm', align: 'right', c: C.dim })
+    // the credit this coin buys: the first was GAME START, and the ending counts them the same
+    g.text('CREDIT ' + pad(next + 1, 2), W - 76, 15, { f: 'm', align: 'right', c: C.dim })
     g.text('SCORE RESET', W - 76, 29, { f: 'm', align: 'right', c: C.dim })
     g.text(String(n), W - 45, pulse ? 3 : 6, { f: 'xl', s: 2, c: n <= 3 ? C.red : C.gold, align: 'center' })
     const pick = CHARACTERS[ROSTER[this.i]]
@@ -152,65 +156,185 @@ export class Continue {
 const GIVE_UP = 0.6 // seconds the GIVE UP key is held on CONTINUE
 const START = [130, 176, 220, 34] // PRESS START, as a tap
 
-// 'GATE 2  CONTINUE 1/2' while the next GATE can still open, 'GATE 2 CLOSES' on the coin that
-// shuts it, nothing once it is shut or already open
+// How the next GATE opens, while this run can still open it; 'GATE 2 CLOSES' on the coin that
+// shuts it. Nothing before a first clear (GATE is a word nobody has met by then, and a count of
+// CONTINUEs reads as a limit on them), nor once the GATE is shut or already open.
 export function gateLine(run, save) {
   const next = run.gate + 1
-  if (run.daily || next > 10 || (save?.gateMax || 0) >= next) return null
+  if (!save?.clears || run.daily || next > 10 || (save.gateMax || 0) >= next) return null
   const limit = run.gate >= 8 ? 0 : 2
   const after = run.continues + 1
   if (after <= limit)
-    return ['GATE ' + next + '  CONTINUE ' + after + '/' + limit, after < limit ? C.dim : C.gold]
+    return [`GATE ${next} OPENS  ·  ${limit} CONTINUES OR FEWER`, after < limit ? C.dim : C.gold]
   return after === limit + 1 ? ['GATE ' + next + ' CLOSES', C.red] : null
 }
 
+// GAME OVER stays on the street the run ended on: the ghosts as they stood, the batter on the
+// floor in a pool of light. The band underneath says what the run paid and asks for another.
+const TOP = 20, // the picture's rows: the sky ends where the HUD was
+  BAND = 206,
+  FLOOR = 191 // the batter's feet, whatever lane she fell in
+// The street without its calls to a player: no pitch in the air or plate to stand on, no charms on
+// offer, no marks on the floor for a blow. A view over w, which stays as it was. The batter is out
+// of it too: she is drawn on her own, over whoever stood in front.
+const TELLS = new Set(['lane', 'mark', 'reach', 'slam', 'pillar', 'quakeTell', 'shock', 'drumring'])
+export function asLeft(w, cam = w.cam) {
+  return Object.assign(Object.create(w), {
+    cam,
+    phase: 'over',
+    boss: null,
+    player: Object.assign(Object.create(w.player), { st: 'out' }),
+    belt: w.belt && { ...w.belt, orb: null, hunt: null },
+    pickups: w.pickups.filter((k) => !k.pair),
+    hazards: w.hazards.filter((h) => !TELLS.has(h.kind)),
+    shots: w.shots.filter((s) => s.kind !== 'yagwang'),
+    fx: [], // the smear of her last swing, the dust of her last step
+    slow: 0,
+    drive: null,
+  })
+}
 export class GameOver {
-  constructor(run) {
+  constructor(run, w) {
     this.run = run
+    this.w = w || null
     this.t = 0
   }
   enter(game) {
     game.music('gameover')
     game.lastScore = this.run.score
+    const s = game.save
+    this.goal = nextPrice(s, lockedIds(s.feats, s.scout).length)
+  }
+  // The street is still, so it is drawn once, with the camera brought round to the batter: clear
+  // of both edges and above the band, whichever corner she fell in. The scenery starts at 0 and
+  // stops a little way past a boss arena; the rooms of an old route run have none to spare.
+  shoot(w) {
+    const p = w.player,
+      cam = w.cam
+    let { x, y } = cam
+    if (w.belt) {
+      x = p.x - clamp((p.x - x) * ZOOM, 118, W - 118) / ZOOM
+      x = clamp(x, 0, w.arena ? cam.x + 17 : Infinity)
+      y = p.y - FLOOR / ZOOM
+    }
+    drawWorld(asLeft(w, { ...cam, x, y }), { shake: false, quiet: true })
+    const c = document.createElement('canvas')
+    c.width = W
+    c.height = H
+    c.getContext('2d').drawImage(g.canvas, 0, 0)
+    return {
+      c,
+      x: clamp(Math.round((p.x - x) * ZOOM), 72, W - 72),
+      y: Math.min(FLOOR, Math.round((p.y - y) * ZOOM)),
+      flip: p.dir < 0,
+      shade: w.mod === 'blackout' ? 0.2 : 0.62, // the lights are out there already
+    }
   }
   update(game) {
+    const inp = game.input
     this.t += 1 / 60
-    if (this.t > 1.5 && (game.input.pressed.ok || game.input.pressed.a || game.input.pointer || this.t > 9))
-      flow.afterGameOver(game, this.run)
+    if (this.t < 1.5) return
+    if (inp.pressed.back) {
+      game.sfx('back')
+      return flow.afterGameOver(game, this.run)
+    }
+    const again = !!(inp.pressed.ok || inp.pressed.a || inp.pointer)
+    if (again) game.sfx('coin')
+    if (again || this.t > 9) flow.afterGameOver(game, this.run, again)
+  }
+  drawStreet() {
+    const { c, x, y, flip, shade } = this.street
+    const run = this.run,
+      ctx = g.ctx
+    ctx.drawImage(c, 0, TOP, W, BAND - TOP, 0, TOP, W, BAND - TOP)
+    g.alpha(shade)
+    g.rect(0, TOP, W, BAND - TOP, C.ink)
+    g.alpha(1)
+    // the light: three hard-edged steps
+    for (const [rx, ry, a] of [
+      [104, 27, 0.25],
+      [88, 21, 0.35],
+      [70, 15, 0.45],
+    ]) {
+      ctx.save()
+      ctx.beginPath()
+      for (let j = -ry; j < ry; j++) {
+        const h = Math.round(rx * Math.sqrt(1 - ((j + 0.5) / ry) ** 2)),
+          row = y - 5 + j
+        if (row < BAND) ctx.rect(x - h, row, h * 2, 1)
+      }
+      ctx.clip()
+      ctx.globalAlpha = a
+      ctx.drawImage(c, 0, 0)
+      ctx.globalAlpha = 0.09
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.fillStyle = LIGHT[run.stage]
+      ctx.fillRect(0, 0, W, H)
+      ctx.restore()
+    }
+    g.ellipse(x, y - 1, 58, 4, 'rgba(5,4,14,0.6)')
+    g.sprHue(CHARACTERS[run.char].sheet + ':14', x, y, paletteOf(run.char, run.color), { flip })
   }
   draw(game) {
+    if (this.w) this.street ??= this.shoot(this.w)
     g.rect(0, 0, W, H, C.ink)
+    if (this.street) this.drawStreet()
     const run = this.run
     const txt = 'GAME OVER'
     const n = Math.min(txt.length, Math.floor(this.t * 8))
-    g.text(txt.slice(0, n), W / 2, 70, { f: 'l', s: 2, c: C.red, align: 'center' })
-    if (this.t > 1.2) {
-      g.text((run.continues ? 'BEST CREDIT ' : 'SCORE ') + pad(run.best, 8), W / 2, 120, {
-        f: 'l',
-        c: C.cream,
-        align: 'center',
-      })
-      // the clock the HUD stopped on (it ticks inside a room), so the two never disagree
-      const clock = shownClock(run)
-      g.text('REACHED ' + clock + '  ·  STAGE ' + (run.stage + 1), W / 2, 140, {
-        f: 'm',
-        c: C.dim,
-        align: 'center',
-      })
-      g.text('+' + (run.soul || 0) + ' MERIT', W / 2, 160, { f: 'm', c: C.cyan, align: 'center' })
-      g.text(untilDawn(clock), W / 2, 196, { f: 'm', c: C.dim, align: 'center' })
+    const x = Math.round(W / 2 - (g.measure(txt, 'l') * 3) / 2)
+    g.text(txt.slice(0, n), x, 27, { f: 'l', s: 3, c: C.red, ol: C.ink })
+    if (this.t < 1.2) return
+    const mid = (s, y, f, c) => g.text(s, W / 2, y, { f, c, align: 'center', ol: C.ink })
+    // the best of the day takes the label's place, blinking, and turns the score gold
+    const label = run.dayBest ? 'NEW BEST ' : run.continues ? 'BEST CREDIT ' : 'SCORE '
+    const score = pad(run.best, 8),
+      o = { f: 'l', c: run.dayBest ? C.gold : C.cream, ol: C.ink }
+    const lx = Math.round((W - g.measure(label + score, 'l')) / 2)
+    if (!run.dayBest || this.t % 0.9 < 0.6) g.text(label, lx, 81, o)
+    g.text(score, lx + g.measure(label, 'l'), 81, o)
+    // the clock the HUD stopped on (it ticks inside a room), so the two never disagree
+    const day = run.daily ? 'DAILY ' + dayDate(dayOf(run), false) + '  ·  ' : ''
+    mid(day + 'STAGE ' + (run.stage + 1) + '  ·  ' + untilDawn(shownClock(run)), 98, 'm', C.cream)
+    let y = 111 // three of them end above the batter, the widest one too
+    for (const id of run.gotFeats.slice(0, 3)) {
+      mid('★ ' + featById[id].en + '  ·  ' + featPrize(featById[id]), y, 'm', C.gold)
+      y += 12
     }
+    this.drawBand(game)
+  }
+  // what the run paid, and how far that goes toward the next thing in DOJO
+  drawBand(game) {
+    const { goal, run } = this
+    const have = game.save.soul
+    const y = BAND + 6
+    const paid = '+' + (run.soul || 0) + ' MERIT'
+    if (goal) {
+      const ready = have >= goal.cost
+      const label = goal.en + '  ' + (ready ? 'READY' : have + '/' + goal.cost)
+      const at = [paid, 'DOJO', label].map((s) => g.measure(s, 'm'))
+      let x = Math.round((W - (at[0] + 24 + at[1] + 8 + 142 + 8 + at[2])) / 2)
+      g.text(paid, x, y, { f: 'm', c: C.cyan })
+      g.text('DOJO', (x += at[0] + 24), y, { f: 'm', c: C.dim })
+      g.rect((x += at[1] + 8), y + 3, 142, 7, C.line)
+      g.rect(x + 1, y + 4, Math.round(140 * Math.min(1, have / goal.cost)), 5, ready ? C.gold : C.cyan)
+      g.text(label, x + 150, y, { f: 'm', c: ready ? C.gold : C.cream })
+    } else g.text(paid + '  ·  TOTAL ' + have, W / 2, y, { f: 'm', c: C.cyan, align: 'center' })
+    if (this.t < 1.5) return
+    // a finger needs the room between it and the TITLE key
+    pressStart(game, W / 2, BAND + (game.touchMode ? 19 : 23), Math.round((this.t - 1.5) * 60))
+    hints(game, [['back', 'TITLE']])
   }
 }
 
-// GAME OVER line: how far the sun still is from the night clock (sunrise is 05:47)
+// how far the sun still is from the night clock (sunrise is 05:47)
 function untilDawn(clock) {
   const [h, m] = clock.split(':').map(Number)
   const left = 5 * 60 + 47 - (h * 60 + m)
-  if (left <= 0) return '해가 뜨고 있었다.'
+  if (left <= 0) return '해 뜨는 중'
   const hh = Math.floor(left / 60),
     mm = left % 60
-  return '해 뜨기 ' + (hh ? hh + '시간' + (mm ? ' ' : '') : '') + (mm ? mm + '분' : '') + ' 전.'
+  return '해 뜨기 ' + (hh ? hh + '시간' + (mm ? ' ' : '') : '') + (mm ? mm + '분' : '') + ' 전'
 }
 
 // the row a run puts in the HI-SCORE table; flow.finalize keeps it as save.pendingHi until named
@@ -244,7 +368,8 @@ export class NameEntry {
     const inp = game.input
     this.t += 1 / 60
     if (this.done) {
-      if (this.t > 1.2 || inp.pressed.ok) flow.title(game, { menu: false })
+      // the table comes up on the row the name went in at
+      if (this.t > 1.2 || inp.pressed.ok) flow.title(game, { scores: this.rank })
       return
     }
     const L = this.letters
@@ -682,7 +807,9 @@ export class Ending {
     const k = this.f - this.E.results
     const cc = run.continues === 0
     panel(12, 212, 300, 44, {
-      title: cc ? 'ONE CREDIT CLEAR' : 'ALL CLEAR',
+      title:
+        (run.daily ? 'DAILY ' + dayDate(dayOf(run), false) + '  ' : '') +
+        (cc ? 'ONE CREDIT CLEAR' : 'ALL CLEAR'),
       titleColor: cc ? C.gold : C.cream,
     })
     const rows = [

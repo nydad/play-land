@@ -1,10 +1,11 @@
 // Pick a slugger and a GATE (heat) level.
 import * as g from '../core/gfx.js'
-import { W, H, daySeed } from '../core/util.js'
-import { panel, hints, tapLabel, C } from '../view/ui.js'
+import { W, H, pad, daySeed, dayDate } from '../core/util.js'
+import { panel, hints, hiStage, tapLabel, C } from '../view/ui.js'
 import { CHARACTERS, ROSTER as ORDER } from '../data/characters.js'
 import { GATES } from '../sim/run.js'
 import { PALETTES, paletteOf, owned } from '../data/palettes.js'
+import { loadRun, dayOf } from '../save.js'
 import * as flow from './flow.js'
 
 const PY = 27,
@@ -28,6 +29,15 @@ export class Select {
     this.picked = -1 // frame count since the pick, -1 before it
   }
   enter(game) {
+    // on the slugger picked last
+    this.i = Math.max(0, ORDER.indexOf(game.save.lastChar))
+    if (this.daily) {
+      this.day = daySeed()
+      this.best = game.save.daily[this.day]
+      // a DAILY RUN of another day, still in the slot this one will take
+      const left = loadRun(true)
+      this.stale = left && dayOf(left.run) !== this.day ? dayOf(left.run) : 0
+    }
     this.gate = this.daily ? 0 : Math.min(game.save.lastGate || 0, game.save.gateMax)
     // the 2P colour each slugger wore last; one no longer owned falls back to the colour as drawn
     this.color = {}
@@ -104,6 +114,7 @@ export class Select {
     this.picked = 0
     game.sfx('crack')
     game.sfx('ready')
+    game.save.lastChar = id
     game.save.lastGate = this.gate
     game.save.color = { ...game.save.color, [id]: this.color[id] || undefined }
   }
@@ -111,7 +122,7 @@ export class Select {
     g.rect(0, 0, W, H, '#0a0618')
     g.plate('nightmap', 0, 0, 0.25)
     // y 2: xl glyphs reach 19 rows down, clear of the panels' ink edge at PY - 1
-    g.text(this.daily ? 'DAILY RUN · ' + daySeed() + ' KST' : 'SELECT YOUR SLUGGER', W / 2, 2, {
+    g.text(this.daily ? 'DAILY RUN  ' + dayDate(this.day) : 'SELECT YOUR SLUGGER', W / 2, 2, {
       f: 'xl',
       c: C.gold,
       align: 'center',
@@ -218,12 +229,15 @@ export class Select {
     // on a phone 3 px up, clear of the keys: the plate's own first word is GATE, so its tab can go
     const y = PY + PH + (touch ? 2 : 5)
     if (this.picked >= 0) return
-    if (this.daily)
-      return g.text('DAILY  ·  모두 같은 판  ·  DOJO 강화 없음', W / 2, y + 6, {
-        f: 'm',
-        c: C.dim,
-        align: 'center',
-      })
+    if (this.daily) {
+      const { best, stale } = this
+      const [line, c] = stale
+        ? [dayDate(stale, false) + ' 판은 지워진다.', C.red]
+        : best?.score
+          ? ["TODAY'S BEST  " + pad(best.score, 8) + '  ' + hiStage(best), C.gold]
+          : ['DAILY  ·  모두 같은 판  ·  DOJO 강화 없음', C.dim]
+      return g.text(line, W / 2, y + 6, { f: 'm', c, align: 'center', ol: C.ink })
+    }
     // GATE stays off the screen until a clear opens the first one (RECORDS and DOJO say how)
     if (!(game.save.gateMax > 0)) return
     const sel = this.row === 1

@@ -45,29 +45,28 @@ export class Fight {
     this.done = false
     if (o.bot) this.bot = o.bot
     this.demo = !!o.demo
-    // A new street opens on READY with the world held: a key, or 1.5 s, lets it go (readyStep).
+    // A street opens on READY with the world held: a key, or 1.5 s, lets it go (readyStep). One
+    // picked up from a closed tab does too, in the middle of whatever was going on.
     // { ready: false } starts the world at once (a test or a tool that drives the fight itself).
-    this.ready = node.kind === 'street' && !o.snapshot && !this.demo && o.ready !== false ? 0 : -1
+    this.ready = node.kind === 'street' && !this.demo && o.ready !== false ? 0 : -1
+    this.back = !!o.snapshot
   }
   checkpoint(game) {
     const w = this.w
-    if (
-      !w.belt ||
-      this.demo ||
-      this.done ||
-      w.player.dying ||
-      !w.player.hp ||
-      w.result ||
-      w.phase === 'clear'
-    )
-      return
+    if (!w.belt || this.demo || this.done || w.result || w.phase === 'clear') return
+    this.keep(game, 'street')
+  }
+  // Write the street out as it stands, a batter going down included: closing the tab never takes
+  // a hit back. s is 'street', or 'continue' while the coin is still owed (flow.js).
+  keep(game, s) {
+    const w = this.w
     this.run.hp = w.player.hp
     this.run.sp = w.player.sp
     const fresh = rememberBall(game.save, this.run)
     if (syncFeats(game.save, this.run) || fresh) game.persist()
     this.savedBlock = w.belt.checkpoint
     this.savedAt = w.frames || 0
-    game.suspend(this.run, { s: 'street', snapshot: captureStreet(w) })
+    game.suspend(this.run, { s, snapshot: captureStreet(w) })
   }
   track() {
     if (this.w.belt && this.w.arena) return 'showdown' + this.run.stage
@@ -153,7 +152,8 @@ export class Fight {
   // not on a swing); a bot, a skipped intro or READY_HOLD seconds let it go by themselves.
   holdReady(inp) {
     const pressed = inp.any
-    this.ready = readyStep(this.ready, { pressed, bot: !!this.bot, phase: this.w.phase })
+    const phase = this.back ? 'intro' : this.w.phase // a street in full swing is held as a new one is
+    this.ready = readyStep(this.ready, { pressed, bot: !!this.bot, phase })
     return this.ready >= 0 || pressed
   }
   pauseNow(game) {

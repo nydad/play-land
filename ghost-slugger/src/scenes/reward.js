@@ -226,7 +226,8 @@ export class StageClear {
     this.tally = tally
     this.ranks = tally.ranks
     this.rank = tally.rank
-    this.lines = tally.lines
+    // a row worth nothing is not a bonus: the table lists what was paid
+    this.lines = tally.lines.filter(([, v]) => v)
     this.feats = tally.feats
     this.total = tally.total
     this.applied = false
@@ -334,15 +335,19 @@ export class StageClear {
         ol: C.ink,
       })
     }
+    const rows = this.lines.length
     this.lines.forEach(([k, v], i) => {
       if (this.t < 0.8 + i * 0.45) return
-      const y = 92 + i * 15
-      g.text(k, 120, y, { f: 'l', c: C.cream })
-      g.text(commas(v), W - 120, y, { f: 'l', c: v ? C.cream : C.dim, align: 'right' })
+      const y = 92 + Math.round((5 - rows) * 7.5) + i * 15
+      const w = g.text(k, 120, y, { f: 'l', c: C.cream })
+      // the boss's own clock: the TIME up top is the whole street's
+      if (k === 'BOSS TIME') g.text(fmtTime(this.time), 130 + w, y + 1, { f: 'm', c: C.cyan })
+      g.text(commas(v), W - 120, y, { f: 'l', c: C.cream, align: 'right' })
     })
-    if (this.t >= 0.8 + 4 * 0.45) {
+    const last = 0.8 + (rows - 1) * 0.45
+    if (this.t >= last) {
       // the grade itself, stamped beside the table
-      const k = this.t - (0.8 + 4 * 0.45)
+      const k = this.t - last
       const s = k < 0.08 ? 4 : 3
       g.text('RANK', 418, 96, { f: 's', c: C.dim, align: 'center' })
       g.text(this.rank, 418, 108 - (s - 3) * 6, {
@@ -354,20 +359,29 @@ export class StageClear {
       })
     }
     if (this.applied) {
-      g.rect(120, 168, W - 240, 1, C.red)
+      g.rect(120, 170, W - 240, 1, C.red)
       g.text('TOTAL', 120, 176, { f: 'l', c: C.red })
       g.text(commas(this.total), W - 120, 176, { f: 'l', c: C.gold, align: 'right' })
-      g.text('SCORE ' + pad(run.score, 8), W / 2, 202, { f: 'm', c: C.cream, align: 'center' })
-      if (this.healed) g.text('HP +' + this.healed, W / 2, 216, { f: 'm', c: C.green, align: 'center' })
+      const score = 'SCORE ' + pad(run.score, 8),
+        hp = this.healed ? '    HP +' + this.healed : ''
+      const x = Math.round((W - g.measure(score + hp, 'm')) / 2)
+      const w = g.text(score, x, 198, { f: 'm', c: C.cream })
+      g.text(hp, x + w, 198, { f: 'm', c: C.green })
       if (this.tally.unlock && this.t > 2) {
         if (Math.floor(this.t * 3) % 2)
-          g.text('NEW COLOR · TAEJIN RED', W / 2, 232, { f: 'l', c: C.cyan, align: 'center' })
+          g.text('NEW COLOR · TAEJIN RED', W / 2, 213, { f: 'l', c: C.cyan, align: 'center' })
+        // where it is put on: SELECT, with the button its COLOR hint names
+        g.text('SELECT  ·  ' + (game.touchMode ? 'TAP' : btn(game, 'd')) + ' COLOR', W / 2, 230, {
+          f: 's',
+          c: C.cream,
+          align: 'center',
+        })
       }
       if (this.feats.length && this.t > 2.4)
         g.text(
           this.feats.map((id) => '★ ' + featById[id].en).join('   '),
           W / 2,
-          this.tally.unlock ? 246 : 234,
+          this.tally.unlock ? 243 : 220,
           {
             f: 'm',
             c: C.gold,

@@ -188,6 +188,10 @@ def exercises(p):
     click("졸업 앨범")
     p.locator("#inside .option").first.click()
     assert "열 해" in p.inner_text("#inside")
+    click("두 기록 나란히")
+    assert "서로 다른 가족" in p.inner_text("#inside")
+    assert "NaN" not in p.locator("#inside svg").evaluate("svg=>svg.outerHTML")
+    assert "재수" in p.inner_text("#inside")
     click("닫기")
     for width in (320, 375, 420, 811, 1000, 1280):
         p.set_viewport_size({"width": width, "height": 790})
@@ -202,14 +206,40 @@ def exercises(p):
 
 def paired_campaigns(p):
     # 같은 시작값, 고2 3월 이후 부모 행동 규칙만 변경. 판정값이나 시험 점수를 대입하지 않는다.
-    a, b = [p.evaluate(PLAY, {"mode": "paired", "seed": 4, "side": side}) for side in (0, 1)]
+    p.set_viewport_size({"width": 360, "height": 780})
+    a = p.evaluate(PLAY, {"mode": "paired", "seed": 4, "side": 0, "bookmark": True})
+    p.reload()
+    p.get_by_role("button", name="책갈피").click()
+    p.get_by_role("button", name="여기서 계속").first.click()
+    p.get_by_role("button", name="이때부터 시작").click()
+    assert p.evaluate("s.turn===96 && s.seed===4 && s.actions.length===0")
+    assert p.evaluate("read(previousKey).end.tie") == "home"
+    b = p.evaluate(PLAY, {"mode": "paired", "seed": 4, "side": 1, "resume": True})
     assert a["id"] == b["id"] == 0, (a, b)
     assert a["work"] == b["work"] and a["route"] == b["route"] == "수시"
     assert a["marks"][:2] == b["marks"][:2]
     assert a["rel"] == "home" and b["rel"] == "repair"
     assert a["senior"]["stress"] < b["senior"]["stress"]
     assert a["senior"]["trust"] > b["senior"]["trust"]
-    print("동일 가족 의예과 진학 비교 통과", a, b)
+    assert p.evaluate("read(archiveKey).slice(0,2).map(v=>v.tie)") == ["repair", "home"]
+    p.get_by_role("button", name="저장·홈").click()
+    p.get_by_role("button", name="졸업 앨범").click()
+    p.get_by_role("button", name="두 기록 나란히 보기").click()
+    assert "같은 아이, 같은 출발" in p.inner_text("#inside")
+    assert p.evaluate("$('pop').scrollWidth <= $('pop').clientWidth + 1")
+    assert p.locator("#inside svg polyline").count() == 2
+    p.get_by_role("button", name="스트레스", exact=True).click()
+    assert "학년별 스트레스" in p.inner_text("#inside")
+    p.get_by_text("학년별 수치 보기", exact=True).click()
+    assert p.locator("#inside tbody tr").nth(9).inner_text().split() == ["고3", "71", "32"]
+    assert p.evaluate("read(archiveKey)[0].counts.news") == b["storiesTold"]
+    p.get_by_role("button", name="앨범으로").click()
+    p.locator("#inside button.option").first.click()
+    p.get_by_role("button", name="같은 가족으로 다시 시작").click()
+    p.get_by_role("button", name="이때부터 시작").click()
+    assert p.evaluate("s.seed===4&&s.turn===0&&!s.end&&s.record.length===0")
+    assert p.evaluate("read(bookmarkKey)[0].turn") == 96
+    print("동일 가족 의예과 진학 비교와 책갈피 복원 통과", a, b)
 
 
 def main():

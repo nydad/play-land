@@ -310,7 +310,7 @@ function endingView(part=0){
   write(header('세 번째 편지　/　우리 집',endings[r.tie][0])+
    '<p>'+endings[r.tie][1]+'</p>'+(r.quote?noteBox(r.quote,'post'):'')+noteBox('<b>'+r.title+'</b><br>'+r.headline,'tip')+
    row(btn('추억 펼치기',()=>modal('세 통의 편지',archiveStory(r)),'mint')+btn('처음으로',home,'gold primary'))+
-   (s.sample==='letters'?btn('다른 결말과 비교하기',examples,'gold wide'):'')+'<details open><summary>이야기에 남은 일들</summary>'+tracePanel(r)+'</details>'+
+   (s.sample==='letters'?btn('다른 결말과 비교하기',examples,'gold wide'):!preview&&read(archiveKey,[]).length>1?btn('졸업 앨범에서 비교',albumView,'wide'):'')+'<details open><summary>이야기에 남은 일들</summary>'+tracePanel(r)+'</details>'+
    btn('앞 편지로',()=>endingView(1),'text wide')+'<p class="sub">'+(preview?'체험은 졸업 앨범에 남지 않습니다.':'졸업 앨범에 이 이야기와 세 장의 기억을 남겼습니다.')+'</p>')
  }
 }
@@ -428,17 +428,20 @@ function examples(){
 function yearChart(years){
  if(!years?.length)return ''
  const lines=[['trust','신뢰','#126758',''],['stress','스트레스','#b5363d','5 3'],['diligence','성실','#60459b','2 2']]
+ return '<details><summary>학년별 신뢰 · 스트레스 · 성실</summary>'+drawHistory(years,lines)+
+  '<p class="sub">월말 기록이 있는 달만 평균에 포함합니다. 졸업하는 해의 2월이나 아직 지나지 않은 달은 비어 있을 수 있어요.</p><table><thead><tr><th>학년</th><th>신뢰</th><th>스트레스</th><th>성실</th><th>부부</th></tr></thead><tbody>'+
+  years.map(r=>'<tr><th>'+r.label+'</th><td>'+r.trust+'</td><td>'+r.stress+'</td><td>'+r.diligence+'</td><td>'+r.bond+'</td></tr>').join('')+'</tbody></table></details>'
+}
+function drawHistory(years,lines){
  const X=i=>years.length<2?182:30+i*322/(years.length-1),Y=amount=>115-amount
  const chart=lines.map(([key,name,color,dash])=>{
-  const data=years.map((r,i)=>X(i)+','+Y(r[key])).join(' ')
+  const data=years.flatMap((r,i)=>Number.isFinite(r[key])?[X(i)+','+Y(r[key])]:[]).join(' ')
   return '<polyline points="'+data+'" fill="none" stroke="'+color+'" stroke-width="2.4" stroke-dasharray="'+dash+'"/>'+
-   years.map((r,i)=>'<circle fill="'+color+'" cx="'+X(i)+'" cy="'+Y(r[key])+'" r="2.9"><title>'+r.label+' '+name+' '+r[key]+'</title></circle>').join('')
+   years.map((r,i)=>!Number.isFinite(r[key])?'':'<circle fill="'+color+'" cx="'+X(i)+'" cy="'+Y(r[key])+'" r="2.9"><title>'+r.label+' '+name+' '+r[key]+'</title></circle>').join('')
  }).join('')
  const grid=[0,25,50,75,100].map(x=>'<text x="0" y="'+(Y(x)+3)+'">'+x+'</text><line x1="26" x2="358" y1="'+Y(x)+'" y2="'+Y(x)+'" stroke="#d6c5a5"/>').join('')
  const labels=years.map((r,i)=>'<text text-anchor="middle" x="'+X(i)+'" y="135">'+r.label+'</text>').join('')
  const key=lines.map(([k,name,color,dash])=>'<b style="color:'+color+'">'+(dash?k==='stress'?'┄ ':'··· ':'━ ')+name+'</b>').join('　')
- const cells=years.map(r=>'<tr><th>'+r.label+'</th><td>'+r.trust+'</td><td>'+r.stress+'</td><td>'+r.diligence+'</td><td>'+r.bond+'</td></tr>').join('')
- return '<details><summary>학년별 신뢰 · 스트레스 · 성실</summary><div class="timeline">'+key+
- '<svg viewBox="0 0 376 145" width="100%" role="img" aria-label="학년별 월 평균. 세부 수치는 아래 표를 참조하세요.">'+grid+labels+chart+'</svg></div>'+
- '<p class="sub">월말 기록이 있는 달만 평균에 포함합니다. 학년의 마지막 2월이나 아직 지나지 않은 달은 비어 있을 수 있어요.</p><table><thead><tr><th>학년</th><th>신뢰</th><th>스트레스</th><th>성실</th><th>부부</th></tr></thead><tbody>'+cells+'</tbody></table></details>'
+ return '<div class="timeline">'+key+
+ '<svg viewBox="0 0 376 145" width="100%" role="img" aria-label="학년별 월 평균. 세부 수치는 아래 표를 참조하세요.">'+grid+labels+chart+'</svg></div>'
 }

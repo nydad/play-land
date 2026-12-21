@@ -11,6 +11,14 @@
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
 | 고스트 슬러거 (GHOST SLUGGER) | [ghost-slugger/](ghost-slugger/) | 자정의 을지로부터 인왕산까지 여섯 거리를 달리며 배트로 귀신을 날리는 2D 벨트스크롤 액션. 타자 네 명 중 한 명을 골라 골목과 계단을 오가며 보스 6명에게 도전한다. 기본 난도 일반 봇 기준 전투는 약 38분. 1인용, 키보드·패드·터치 | <https://nydad.github.io/play-land/ghost-slugger/> (APK에는 아직 없다) |
 
+## K-입시 — Road to Univ 개발 브랜치
+
+[실행과 조작](k-ipsi/README.md) · [기획서와 조사 자료](k-ipsi/docs/fieldnotes.md) · [첫 기획안](k-ipsi/docs/design.md)
+
+초3부터 고3, 선택하면 재수까지 이어지는 한국 가족 육성 게임이다. 이 브랜치의 `k-ipsi` 폴더에서 독립 실행한다. 허브, APK와 공개 배포는 변경하지 않았다.
+
+## 기존 게임 개발
+
 게임 하나를 띄우고 고치는 법은 각 폴더의 README에 있다. 게임마다 빌드·검사·배포(Firebase, APK)는 그 폴더 안에서 따로 한다. 참치랜드라면(도토리 수비대는 `cd acorn-guard`):
 
 ```bash

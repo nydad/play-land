@@ -159,7 +159,7 @@ function settlePlan(s){
  if(y>=7&&p.hobby===6)s.examPractice+=.25
  if(y>=7&&p.hobby===2)s.portfolio+=.12
  if(p.lesson!==5)s.interests[p.subject===1?1:p.subject===4?2:p.subject===5?3:0]+=.28
- s.history.push({turn:s.turn,lesson:p.lesson,hobby:p.hobby,subject:p.subject,net:b.net,hours:b.childHours,travel:b.school+b.travel,driver:b.travel?p.drive:-1,withMe:b.transport.ridesWithMe})
+ s.history.push({turn:s.turn,lesson:p.lesson,hobby:p.hobby,subject:p.subject,net:b.net,hours:b.childHours,travel:b.school+b.travel,driver:b.travel?p.drive:-1,withMe:b.transport.ridesWithMe,actions:s.actions.map(a=>a.key),agreed:s.flags.acceptedOffer===s.turn})
  const title=b.lesson.name+' · '+k+' +'+round(s[k]-before)
  let message=b.style.story
  if(b.missed)message='“미루자고 한 게 두 번째잖아.” '+message

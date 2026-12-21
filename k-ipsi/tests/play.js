@@ -1,6 +1,6 @@
 // 전체 캠페인 회귀용. 실제 UI 버튼과 선택창을 통해 월과 이야기를 진행한다.
 // 테스트 도중에는 화면을 그릴 때마다 다음 버튼을 다시 검색한다.
-({ mode = "full", seed=123, yr=0, diff=1, side=0, switchMonth=96, mom=0, girl=1 })=>{
+({ mode = "full", seed=123, yr=0, diff=1, side=0, switchMonth=96, mom=0, girl=1, bookmark=false, resume=false })=>{
  const trace=[],states={}
  const pop=()=>document.getElementById("pop").open
  const clean=x=>x.replace(/\s+/g,' ')
@@ -38,6 +38,13 @@
   const t=s.turn,comparing=side===1&&t>=switchMonth
   if(planned===t)return
   planned=t
+  if(t===switchMonth&&bookmark){
+   document.querySelector('#nav button').click()
+   click('책갈피 보관')
+   click('여기에 보관')
+   click('닫기')
+   if(read(bookmarkKey)[0]?.turn!==t)fail('책갈피가 저장되지 않음')
+  }
   if(t%3===1)parent('함께 문제 보기')
   if(comparing){
    parent('잘된 집')
@@ -50,7 +57,7 @@
   chooseField('hobby',Math.round(s.피로)>23?0:s.wish)
   if(buttons().some(b=>b.textContent.includes('무리 없는')))click('무리 없는')
  }
- if(mode==='full'||medical){
+ if(mode==='full'||medical&&!resume){
   preview=false;view='game';s=makeFamily({girl,mom,diff},seed);issueMonth(s);render()
  }
  if(mode==='senior')sample('apply',114)

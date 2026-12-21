@@ -2,10 +2,21 @@
 const $=id=>document.getElementById(id)
 const slot='kipsi-diaries-2',archiveKey='kipsi-album-2'
 let s=null,setup={girl:1,mom:0,diff:1},preview=false,view='start',H=[],timer=null,miniRun=null,problem='',locked=false
-function read(k,def=null){try{return JSON.parse(localStorage.getItem(k))??def}catch{return def}}
+// 저장 공간이 잠겨도 현재 창을 열어 둔 동안은 홈과 앨범을 오갈 수 있다.
+const volatileCopies=new Map()
+function read(k,def=null){
+ if(volatileCopies.has(k))return structuredClone(volatileCopies.get(k))
+ try{return JSON.parse(localStorage.getItem(k))??def}catch{return def}
+}
 function put(k,obj){
- try{localStorage.setItem(k,JSON.stringify(obj))}
- catch{problem='저장이 제한된 환경입니다. 창을 닫으면 진행한 내용이 사라질 수 있어요.'}
+ try{
+   localStorage.setItem(k,JSON.stringify(obj))
+   volatileCopies.delete(k)
+   if(!volatileCopies.size)problem=''
+ }catch{
+   volatileCopies.set(k,structuredClone(obj))
+   problem='이 브라우저의 저장이 제한됐어요. 창을 닫거나 새로고침하면 일부 진행 내용이 사라질 수 있어요.'
+ }
 }
 function save(){if(!preview&&s&&view!=='start')put(slot,s)}
 function btn(text,fn,cls='',disabled=false,title=''){
@@ -66,7 +77,7 @@ function familyLog(){
  const route=roadmap(s)
  const traits='<div class="stats3">'+skills.map(k=>meter(k,s[k])).join('')+meter('집중',s.집중)+meter('자율',s.자율)+meter('또래 관계',s.친구)+meter('행운',s.행운,'sun')+meter('예민함',s.예민,'hot')+meter(members[1]+'와 신뢰',s.다른신뢰)+'</div>'
  modal(s.name+'의 가족 수첩',noteBox(stamp(s)+' · '+towns[s.area][0]+' · '+(s.school||'가족 달력')+'<br>요즘 관심은 '+trackText(s)+'<br>들어준 바람 '+s.pledges+'회 · 지키지 못한 약속 '+s.broken+'회','tip')+
- childStats()+yearChart(schoolYears(s))+'<hr>'+traits+'<p class="sub">내 기력과 배우자는 두 보호자의 체력입니다. 신뢰는 나와 아이의 관계예요. 수치는 이 게임 안에서만 쓰는 지표입니다.</p>'+
+ (preview?'':btn('책갈피 보관과 불러오기',bookmarks,'mint wide'))+childStats()+yearChart(schoolYears(s))+'<hr>'+traits+'<p class="sub">내 기력과 배우자는 두 보호자의 체력입니다. 신뢰는 나와 아이의 관계예요. 수치는 이 게임 안에서만 쓰는 지표입니다.</p>'+
  (year(s)>=7?noteBox(`<b>${route.hint}</b><br>교과 기록 ${route.내신} · 학종 준비 ${route.학종} · ${route.ready?'모평 흐름':'실전 예상'} ${route.정시}<br>학점 ${s.credits} / 192 · ${s.subjects.map(i=>menus[i].name).join(', ')||'공통과목'}<br><small>가상 준비도입니다. 모평은 최근 2회까지 반영합니다.</small>`):'')+
  '<details><summary>냉장고에 붙인 자석</summary>'+keepsakesPanel(s.keepsakes)+'</details>'+districtBox(s)+'<details><summary>가계 기록과 월 지출</summary>'+finance(s)+'</details><details><summary>학교 · 성적표 · 모의평가</summary>'+reportCards()+'</details><details open><summary>앨범에 남은 날들　'+s.album.length+'</summary>'+(memories||'기억에 남을 날이 여기에 쌓입니다.')+'</details><details><summary>최근 가족 일지</summary>'+hist+'</details>')
 }
@@ -78,7 +89,7 @@ function reportCards(){
  return s.academic.map((v,i)=>'<details><summary>고'+(Math.floor(i/2)+1)+' · '+(i%2+1)+'학기　'+v.score+'점</summary>'+termTable(v)+'</details>').join('')+[...(s.lastMock||[]),...s.mock].map(t=>noteBox((t.turn>=120?'재수':'고3')+' '+((t.turn+2)%12+1)+'월 모평'+scoreTable(t))).join('')+(s.lastExam?noteBox('고3 수능 · '+weatherDB[s.lastExam.type].name+scoreTable(s.lastExam)):'')+(s.sat&&month(s)!==11?scoreTable(s.sat):'')+(!s.academic.length?'고등학교 진학 뒤 기록이 열립니다.':'')
 }
 function help(){
- modal('우리 집 달력 쓰는 법',`<div class="note"><b>한 달에 내 행동 세 번</b><p>먼저 아이의 쪽지와 배우자 일정을 살피세요. 부모 행동은 선택한 즉시 반영되고, 수업과 돌봄은 월말에 정산해요. 바빠도 세 칸을 다 채울 필요는 없어요.</p><b>시간은 어떻게 읽나요?</b><p>정규 수업과 일상에 필요한 시간을 제외한 월별 여유분입니다. 학교·학원 이동, 수업, 복습, 돌봄, 취미를 여기에서 씁니다. 부모와 아이의 시간은 따로 계산해요.</p><b>아이와 대화하기</b><p>같은 말도 다르게 받아들여요. 피곤한 아이는 먼저 쉬고 싶어 합니다. 미룬 약속은 다음 달에 돌아옵니다. 성적이나 대학이 부모와의 관계를 직접 바꾸지는 않아요.</p><b>학교와 입시</b><p>가상 연도의 일반고와 일반대 진학을 다뤄요. 2028학년도 주요 원칙을 바탕으로 전형을 줄였습니다. 대학과 학교, 지명, 합격선, 생활비, 확률은 창작이며 실제 지원을 예측할 수 없습니다.</p><b>저장</b><p>기기와 브라우저에 한 가족을 자동 저장합니다. 체험은 본편을 덮지 않아요. 진행 중인 미니게임을 다시 열면 해당 판 안내에서 재개합니다. 소리는 기본으로 꺼져 있어요.</p></div><details><summary>만든 방식 · 글꼴</summary><p>독자적인 도트 원화, 캔버스 효과, 합성음으로 만든 play land 게임입니다. 배경과 초상은 생성 도구로 제작했습니다. 조사 출처는 개발 문서에 있습니다.</p><small>Galmuri © 2019–2025 Lee Minseo (quiple@quiple.dev) · SIL OFL 1.1</small></details>`)
+ modal('우리 집 달력 쓰는 법',`<div class="note"><b>한 달에 내 행동 세 번</b><p>먼저 아이의 쪽지와 배우자 일정을 살피세요. 부모 행동은 선택한 즉시 반영되고, 수업과 돌봄은 월말에 정산해요. 바빠도 세 칸을 다 채울 필요는 없어요.</p><b>시간은 어떻게 읽나요?</b><p>정규 수업과 일상에 필요한 시간을 제외한 월별 여유분입니다. 학교·학원 이동, 수업, 복습, 돌봄, 취미를 여기에서 씁니다. 부모와 아이의 시간은 따로 계산해요.</p><b>같은 아이의 다른 봄</b><p>수첩에서 책갈피를 꽂으면 그 달부터 다시 선택할 수 있어요. 두 번 졸업하면 앨범에서 학년별 변화와 편지를 나란히 봅니다.</p><b>아이와 대화하기</b><p>같은 말도 다르게 받아들여요. 피곤한 아이는 먼저 쉬고 싶어 합니다. 미룬 약속은 다음 달에 돌아옵니다. 성적이나 대학이 부모와의 관계를 직접 바꾸지는 않아요.</p><b>학교와 입시</b><p>가상 연도의 일반고와 일반대 진학을 다뤄요. 2028학년도 주요 원칙을 바탕으로 전형을 줄였습니다. 대학과 학교, 지명, 합격선, 생활비, 확률은 창작이며 실제 지원을 예측할 수 없습니다.</p><b>저장</b><p>기기와 브라우저에 한 가족을 자동 저장합니다. 체험은 본편을 덮지 않아요. 진행 중인 미니게임을 다시 열면 해당 판 안내에서 재개합니다. 소리는 기본으로 꺼져 있어요.</p></div><details><summary>만든 방식 · 글꼴</summary><p>독자적인 도트 원화, 캔버스 효과, 합성음으로 만든 play land 게임입니다. 배경과 초상은 생성 도구로 제작했습니다. 조사 출처는 개발 문서에 있습니다.</p><small>Galmuri © 2019–2025 Lee Minseo (quiple@quiple.dev) · SIL OFL 1.1</small></details>`)
 }
 function goHome(){save();home()}
 function soundToggle(){
@@ -113,10 +124,11 @@ function home(){
  '<div class="two"><div><div class="subhead">아이</div>'+choice('girl',['아들','딸'])+'</div><div><div class="subhead">내 역할</div>'+choice('mom',['아빠','엄마'])+'</div></div><div class="subhead">살림 난이도</div>'+choice('diff',presets.map(v=>v.name))+
  noteBox('<b>'+d.tag+'</b>　'+towns[d.area][0]+'<br>월수입 '+sum(d.salary)+'만 · 시작 현금 '+d.bank.toLocaleString('ko-KR')+'만<br><small>한 달 한 턴 · 초3부터 고3, 원하면 재수까지</small>','post')+
  stack(btn('우리 가족 시작',()=>launch(false),'gold primary')+btn('어떤 집에서 시작할까?　무작위',()=>launch(true),'pale'))+
- '<hr>'+row(btn('한 장면 먼저',samples,'deep')+btn('졸업 앨범　'+read(archiveKey,[]).length,archive,'deep')))
+ '<hr>'+row(btn('한 장면 먼저',samples,'deep')+btn('졸업 앨범　'+read(archiveKey,[]).length,albumView,'deep'))+
+ (old||read(bookmarkKey)?.some(Boolean)?btn('책갈피 · 다른 달부터 이어하기',bookmarks,'text wide'):''))
 }
 function launch(random){
- const run=()=>{preview=false;view='game';s=makeFamily({...setup,random},Math.floor(Math.random()*4294967296));issueMonth(s);chime([392,494,588,784],true);render()}
+ const run=()=>{const old=read(slot);if(old)put(previousKey,old);preview=false;view='game';s=makeFamily({...setup,random},Math.floor(Math.random()*4294967296));issueMonth(s);chime([392,494,588,784],true);render()}
  if(read(slot))ask('새 수첩을 쓸까요?','진행 중인 가족 한 칸을 새 가족으로 바꿉니다. 완성된 졸업 앨범은 남습니다.',run,'새로 시작')
  else run()
 }
@@ -208,10 +220,7 @@ function receiptView(item){
  show(item.scene,'그날의 기억',item.body,'<div class="paperMini">'+childStats()+'</div>',{date:item.period})
  write(header(item.period||stamp(s),item.title)+(item.fx?noteBox(compactEffects(item.fx),'tip'):'')+balanceLine()+btn(s.queue.length>1?'다음 이야기':preview&&s.sample!=='apply'?'계속 보기':'이번 달 계획',()=>done(),'gold primary wide'))
 }
-function archive(){
- const entries=read(archiveKey,[])
- modal('졸업 앨범',entries.length?stack(entries.map((r,i)=>btn(r.title+'<small>'+r.headline+' · '+endings[r.tie][0]+'</small>',()=>modal('우리 집의 후일담',archiveStory(r)+btn('목록으로',archive,'wide')),'option')).join('')):'<p>진학과 다른 길을 포함해 최근 12가족의 이야기가 남습니다.</p>')
-}
+
 
 
 // 냉장고 달력. 조절한 값은 미리보기로, 부모 행동은 즉시 반영한다.

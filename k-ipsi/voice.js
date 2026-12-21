@@ -208,6 +208,7 @@ function respondToOffer(s,accept){
  const fx=accept?n.agree:n.insist
  const message=accept?n.line:s.temper.competitive&&!n.exhausted?'“알았어. 이번엔 끝까지 해 볼게. 다음 달은 나랑 얘기하고 정해.”':'자리에 앉았지만 꺼내려던 말을 도로 삼켰다. 식탁에는 아이가 적어 온 시간표가 남았다.'
  s.flags.discussed=s.turn
+ if(accept)s.flags.acceptedOffer=s.turn
  s.plan={...p}
  applyEffects(s,fx)
  note(s,accept?'아이가 다시 그린 달력':'원래 달력을 남긴 달',message,21,true)

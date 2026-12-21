@@ -324,3 +324,15 @@ test('the old boss rooms keep their own entrance and clear', () => {
   while (!w.result && f++ < 600) w.step(blankFrame())
   assert.ok(f > 180 && f < 260, 'clears at ' + f)
 })
+
+test('each batter has a voice on the bat: GANGSOE lower, SORI higher', () => {
+  const pitch = (char) => {
+    const { w, add } = lab(char)
+    const e = add(30, 'talgwi', { st: 'move', cd: 9 })
+    w.sounds.length = 0
+    w.hit(e, { dmg: 5, kind: 'bat', dir: 1, atk: { sound: 'knuckle' } })
+    return w.sounds.find(([n]) => n === 'knuckle')[1].pitch
+  }
+  assert.ok(pitch('gangsoe') < pitch('danbi') * 0.9 && pitch('sori') > pitch('danbi') * 1.05)
+  assert.ok(Math.abs(pitch('taejin') - pitch('danbi')) < 0.07)
+})

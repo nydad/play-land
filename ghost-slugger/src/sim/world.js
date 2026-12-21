@@ -43,6 +43,8 @@ const POP_TOTAL = 4
 // STAGES 1-2: seconds from one shooter's draw before another may draw (takeToken)
 const RANGED_GAP = 1.5
 export const GRAV = 1150
+// GANGSOE's bat knocks lower than the others', SORI's higher (the jabs, core/audio.js knuckle, knock)
+const BAT_PITCH = { gangsoe: 0.82, sori: 1.14 }
 // a boss's K.O.: frames the blow is held, and seconds of slow motion after it
 const BOSS_FREEZE = 20,
   BOSS_SLOW = 1.5
@@ -917,7 +919,7 @@ export class World {
       const sweet = info.crit && info.kind === 'charge'
       if (layer < 2 && !(lethal && info.homer)) {
         const o = {
-          pitch: step * (0.97 + this.fxr.next() * 0.06),
+          pitch: step * (BAT_PITCH[p.sheet] || 1) * (0.97 + this.fxr.next() * 0.06),
           gap: layer ? 0 : 0.03,
           delay: layer * 0.012,
         }

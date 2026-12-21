@@ -373,16 +373,9 @@ function squads(rng, stage, s, k, F, L, L2, news, used) {
     return groups
   }
   const push = PUSH[stage]
+  const led = stage ? 9 : 10 // a lieutenant's block: 10 at the market, 9 past it
   const total =
-    s.role === 'alley'
-      ? 12 + push
-      : s.role === 'mid'
-        ? 8
-        : s.leader
-          ? stage
-            ? 9
-            : 10
-          : Math.round(10 + 5 * k + push)
+    s.role === 'alley' ? 12 + push : s.role === 'mid' ? 8 : s.leader ? led : Math.round(10 + 5 * k + push)
   const count = s.role === 'mid' || s.role === 'alley' ? 3 : total >= 14 || s.leader ? 4 : 3
   const left = total - groups.reduce((n, g) => n + g.length, 0)
   const rest = Math.max(1, count - groups.length)

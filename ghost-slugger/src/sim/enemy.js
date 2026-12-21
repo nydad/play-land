@@ -330,9 +330,9 @@ export function updateEnemy(w, e, dt) {
   if (e.bounty) bigStep(w, e, x0)
 }
 
-// Back on its feet. Its clock ran on while it lay there, so an armoured ghost that a proc knocked out
-// of its recovery wound up again on its first free frame: untouchable while it rises and unshaken in
-// its wind-up, it could not be punished at all. It waits out what was left (World.react) first.
+// Back on its feet. Its clock ran on while it lay there, so an armoured ghost that a flying body or a
+// bomb knocked out of its recovery wound up again on its first free frame: untouchable while it rises
+// and unshaken in its wind-up, it could not be punished. It waits out what was left (World.react) first.
 function wake(e) {
   if (!e.owed) return
   e.cd = Math.max(e.cd, e.owed)

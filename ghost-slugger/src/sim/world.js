@@ -42,6 +42,8 @@ const POP_CAP = 3
 const POP_TOTAL = 4
 // STAGES 1-2: seconds from one shooter's draw before another may draw (takeToken)
 const RANGED_GAP = 1.5
+// hits nobody swung: a flying body, a thrown thing, a blast or the street itself
+const ADRIFT = new Set(['fly', 'item', 'proc'])
 export const GRAV = 1150
 // the walls sit 22 units in from the room's (and an arena's screen) edge: her sprite reaches 25-29
 // either side of her feet, so at 12 a third of her stood off the screen
@@ -987,14 +989,18 @@ export class World {
     const armored =
       (e.def.heavy && e.st === 'tell' && !info.breaks && info.kind !== 'special') || e.st === 'grabbed'
     if (e.st === 'grabbed') return
-    if (armored) {
+    // Its recovery is the batter's opening, and her charms go off by themselves (AFTERIMAGE a second
+    // after every roll): their blasts hurt an armoured ghost there but never throw it clear of her.
+    const open = e.def.heavy && e.st === 'rec'
+    if (armored || (open && info.kind === 'proc' && info.school)) {
       e.vx += dir * 10
       return
     }
     this.releaseToken(e)
-    // A charm's blast or a flying body can floor an armoured ghost in the middle of its recovery. It
-    // gets up owing the rest of that opening (enemy.js wake). A light one can be hit as it rises.
-    if (info.proc && e.def.heavy && e.st === 'rec') e.owed = Math.max(0, e.rec - e.t)
+    // A flying body, a bomb or the street itself can still floor it. It gets up owing the rest of that
+    // opening (enemy.js wake). Her own blow spends the opening, a SPECIAL or a returned shot as much as
+    // a swing. A light one can be hit as it rises.
+    if (open && ADRIFT.has(info.kind)) e.owed = Math.max(0, e.rec - e.t)
     const weight = e.def.heavy ? 0.65 : 1
     // a body on the floor stays there unless something launches it; the pound bounces it
     if (e.st === 'down' && !info.launch) {

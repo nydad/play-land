@@ -13,8 +13,12 @@ import { fetchStrays, onFloor, STRAY_TIME } from '../src/sim/stray.js'
 import { Footing } from './lib/footing.mjs'
 
 // one ghost on an empty stretch of a street, with nothing else due
-function alone(type, { stage = 5, char = 'danbi', dx = 60, elite = false } = {}) {
-  const w = new StreetWorld(new Run({ stage, arcade: true, seed: 4, char }))
+function alone(type, { stage = 5, char = 'danbi', dx = 60, elite = false, charm } = {}) {
+  const night = new Run({ stage, arcade: true, seed: 4, char })
+  if (charm === 'legion') night.duos.push(charm)
+  else if (charm) night.charms.push({ id: charm, r: 0, lv: 1 })
+  night.recompute()
+  const w = new StreetWorld(night)
   w.phase = 'fight'
   w.wave = w.room.waves.length - 1
   for (const k of ['queue', 'enemies', 'shots', 'hazards', 'props', 'items']) w[k] = []
@@ -35,44 +39,69 @@ const until = (w, ok, n = 600) => {
   assert.ok(ok())
 }
 
-test('a charm that floors an armoured ghost in its recovery does not cost the batter her opening', () => {
-  const blow = { dmg: 1, kind: 'proc', dir: 1, launch: [120, 160], noHooks: true }
-  const open = {}
-  for (const proc of [true, false]) {
-    const { w, e } = alone('udu')
-    Object.assign(e, { st: 'rec', t: 0.27, rec: 1.07, cd: -3 })
-    w.hit(e, { ...blow, proc })
+// an armoured ghost caught 0.27 s into a recovery of 1.07, its attack clock long run out
+const caught = (type = 'udu') => {
+  const s = alone(type)
+  Object.assign(s.e, { st: 'rec', t: 0.27, rec: 1.07, cd: -3 })
+  return s
+}
+const blow = { dmg: 1, dir: 1, launch: [120, 160], noHooks: true }
+const blast = { ...blow, kind: 'proc', proc: true, school: 'soul' }
+
+test('a charm going off by itself does not throw an armoured ghost out of its recovery', () => {
+  const { w, e } = caught()
+  const hp = e.hp
+  assert.ok(w.hit(e, blast))
+  assert.ok(e.hp < hp, 'the blast still hurts')
+  assert.deepEqual([e.st, e.t, e.z, !!e.owed], ['rec', 0.27, 0, false])
+  // it kills there all the same
+  e.hp = 1
+  w.hit(e, blast)
+  assert.ok(e.dead)
+  // on its feet, or light, it is blown away as ever
+  const up = caught()
+  up.e.st = 'move'
+  up.w.hit(up.e, blast)
+  assert.equal(up.e.st, 'air')
+  const light = caught('porter')
+  light.w.hit(light.e, blast)
+  assert.equal(light.e.st, 'air')
+})
+
+test('an armoured ghost floored in its recovery by something else gets up owing the rest of it', () => {
+  const rise = (info, type) => {
+    const { w, e } = caught(type)
+    w.hit(e, { ...blow, ...info })
     assert.equal(e.st, 'air')
     until(w, () => e.st === 'move')
-    // up again: how long until the next wind-up may start
-    open[proc] = e.cd
-    let free = 0
-    for (; e.st === 'move' && free < 200; free++) run(w, 1)
-    if (proc) assert.ok(free / 60 > 0.75, 'swung again after ' + (free / 60).toFixed(2) + ' s')
+    // how long until the next wind-up may start, and how long it really took
+    const owed = e.cd
+    let n = 0
+    for (; e.st === 'move' && n < 200; n++) run(w, 1)
+    return { w, e, owed, free: n / 60 }
   }
-  assert.ok(Math.abs(open.true - 0.8) < 0.02, 'owed ' + open.true)
-  // her own finisher ends the opening by choice: nothing is owed
-  assert.ok(open.false < 0)
-  // and only once: the next get-up is an ordinary one
-  const { w, e } = alone('udu')
-  Object.assign(e, { st: 'rec', t: 0.27, rec: 1.07, cd: -3 })
-  w.hit(e, { ...blow, proc: true })
-  until(w, () => e.st === 'move')
-  assert.equal(e.owed, 0)
+  for (const kind of ['fly', 'item', 'proc']) {
+    const { w, e, owed, free } = rise({ kind, proc: true })
+    assert.ok(Math.abs(owed - 0.8) < 0.02, kind + ' owed ' + owed)
+    assert.ok(free > 0.75, kind + ': swung again after ' + free.toFixed(2) + ' s')
+    // only once: the next get-up is an ordinary one
+    Object.assign(e, { st: 'getup', t: 0, cd: -3 })
+    until(w, () => e.st === 'move')
+    assert.ok(e.cd < 0)
+  }
+  // the batter's own blow spends the opening, whether or not the engine calls it a proc
+  assert.ok(rise({ kind: 'bat', fin: true }).owed < 0)
+  for (const kind of ['special', 'reflect', 'air', 'bat'])
+    assert.ok(rise({ kind, proc: true }).owed < 0, kind)
   // a light one can be hit out of its wind-up, so its get-up stays as sharp as ever
-  const light = alone('porter')
-  Object.assign(light.e, { st: 'rec', t: 0.1, rec: 0.88, cd: -3 })
-  light.w.hit(light.e, { ...blow, proc: true })
-  until(light.w, () => light.e.st === 'move')
-  assert.ok(!light.e.owed && light.e.cd < 0)
+  assert.ok(rise({ kind: 'fly', proc: true }, 'porter').owed < 0)
 })
 
 // See the wind-up a quarter of a second in, roll across the lanes, walk back and swing.
 function dodgeAndPunish(type, char, charm, cap = 90) {
-  const { w, p, e } = alone(type, { char, dx: 120, elite: true })
+  const { w, p, e } = alone(type, { char, dx: 120, elite: true, charm })
   w.director = () => {}
   p.hp = w.b.maxHp = 9999
-  if (charm) w.b.has.add(charm)
   let seen = 0,
     was = '',
     rolled = false,
@@ -106,13 +135,17 @@ function dodgeAndPunish(type, char, charm, cap = 90) {
   return Infinity
 }
 
-test('reading an armoured ghost beats it, with the LEGION shadows in hand as well as without', () => {
-  for (const type of ['udu', 'saseul', 'baekjeong', 'soribuk'])
-    for (const char of ['danbi', 'gangsoe'])
-      for (const charm of [null, 'legion']) {
+test('the shadows a roll leaves never cost the batter time on an armoured ghost', () => {
+  for (const type of ['udu', 'saseul', 'baekjeong', 'soribuk', 'guard'])
+    for (const char of ['danbi', 'gangsoe']) {
+      const plain = dodgeAndPunish(type, char)
+      assert.ok(plain < 90, [type, char, plain].join(' '))
+      // AFTERIMAGE and SPLIT SOUL: one blast or two, a second after every roll
+      for (const charm of ['soul_dodge', 'legion']) {
         const s = dodgeAndPunish(type, char, charm)
-        assert.ok(s < 90, [type, char, charm, s].join(' '))
+        assert.ok(s <= plain * 1.15, [type, char, charm, s, 'against', plain].join(' '))
       }
+    }
 })
 
 test('nobody leaves the walkable floor in any of the six districts', () => {

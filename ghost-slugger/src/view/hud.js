@@ -451,7 +451,7 @@ export function drawHud(w, run, o = {}) {
       if (dy > 0 && dy < 5) g.rect(x + 1 + a, 23 + dy, 5 - 2 * a, 1, '#8a573b')
     }
   }
-  if (show.has('boss')) drawDuel(w, sl)
+  if (show.has('boss')) drawDuel(w, sl, { jump: o.jump })
   if (show.has('ball')) {
     g.ctx.save()
     g.ctx.translate(BALL_X, BALL_Y)
@@ -676,20 +676,22 @@ function drawKit(w, run, kit, y) {
 // come from view/hudplan.js duelLine: a move is named until it has been answered, then the name
 // stands alone.
 const DUEL_C = { open: CYAN, move: GOLD, name: '#c8c0e0' }
-function drawDuel(w, sl) {
+function drawDuel(w, sl, keys) {
   const foe = sl.e
-  const call = duelLine(w, sl)
+  const call = duelLine(w, sl, keys)
   const warning = call.tone === 'warning'
   const left = 272
   const at = 446
   const hp = Math.max(0, foe.hp)
   const lag = lagOf(foe, hp, foe.max, w.time, sl.rate)
   const name = call.title
-  const cue = call.arrow ? call.cue + ' ' + call.arrow : call.cue
   const seconds = foe.st === 'stagger'
   const value = Math.ceil((100 * hp) / foe.max) + '%'
   const start = left + g.measure(name, 'm') + 7
   const available = at - start - g.measure(value, 's') - 4
+  // a call with a key that does not fit drops the key before it drops a size
+  let cue = call.arrow ? call.cue + ' ' + call.arrow : call.cue
+  if (call.bare && g.measure(cue, 'm') > available) cue = call.bare
   const f = g.measure(cue, 'm') <= available ? 'm' : 's'
   g.text(name, left, 0, { f: 'm', c: '#ff8870' })
   g.text(cue, start, f === 'm' ? 0 : 1, {

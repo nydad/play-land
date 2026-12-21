@@ -87,9 +87,8 @@ for (const char of ROSTER)
           history.push(d.clue)
           const shown = history[i - delay] || ''
           if (!stage) {
-            // the gate's call is 'MOVE' with an arrow that follows the side (sim/duel.js gateSignal)
-            if (shown.endsWith('↑')) f.y = -1
-            if (shown.endsWith('↓')) f.y = 1
+            if (shown.startsWith('↑')) f.y = -1
+            if (shown.startsWith('↓')) f.y = 1
           } else if (d.ready) {
             // Double tap as soon as the moving part of the exercise starts.
             start ??= i

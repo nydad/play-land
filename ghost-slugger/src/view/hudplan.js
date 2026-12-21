@@ -2,7 +2,7 @@
 // lines in the top bar's middle and the short pops in the kit slot. view/hud.js draws from it,
 // and the tests read it in node. View only: nothing here writes to the run or the world.
 import { PLAYS } from '../sim/showdowns.js'
-import { gateSignal, duelCue } from '../sim/duel.js'
+import { duelCue } from '../sim/duel.js'
 import { ACTS } from '../data/passages.js'
 import { CHARMS, DUOS } from '../data/charms.js'
 import { RELICS } from '../data/relics.js'
@@ -73,8 +73,8 @@ export const isDuel = (w, sl = slotOf(w)) => !!(w.belt && sl?.big)
 // and the like never take it: they pop in the kit slot instead.
 // A short noun and the button's verb, in the words of HOW TO PLAY.
 const DANGER = {
-  parry: (hit) => 'COUNTER  ·  ' + hit + ' ON FLASH',
-  pike: (hit, w) => (w.run.tally.spearReturns ? null : '창  ·  ' + hit + ' ON FLASH'),
+  parry: (hit) => 'COUNTER  ·  STAND STILL, ' + hit + ' ON ★',
+  pike: (hit, w) => (w.run.tally.spearReturns ? null : '창  ·  STAND STILL, ' + hit + ' ON ★'),
   kite: (hit) => '얼레  ·  MOVE ↑↓  ' + hit,
   cleave: () => '칼질  ·  MOVE ↑↓',
   top: (hit) => '팽이  ·  RETURN  ' + hit,
@@ -142,10 +142,12 @@ export function dangerCue(w, hit) {
 // as on the street. Answered is the sim's own test for a move that missed (sim/boss.js gives a
 // boss a breath after a move only when w.stats.hurt rose past m.hurt0): the move ran out or was
 // broken with no hit on her, and nothing hit her in the GRACE seconds after either, so a shock wave
-// or a shot still out there counts against it. A move she keeps eating keeps its name. After
-// that the slot is the name alone. Two timing calls stay on every time, fixed: WARNING, and OPEN
-// for the two windows where a CHARGE pays extra (knocked down with the heavy cash-in unspent, and
-// the recovery after a move).
+// or a shot still out there counts against it. A move she keeps eating keeps its name, and one
+// that lands after it was learned is named again from the next time. After that the slot is the
+// name alone. Two timing calls stay on every time, fixed, in the words of HOW TO: WARNING, and GRAB /
+// CHARGE while he is down with the heavy cash-in unspent (a throw takes all of it). The recovery
+// after a move has no words: it comes after every move, too short to read and act on, and the
+// pose is the call, as on the cabinets.
 const GRACE = 1
 const AWAY = 'away',
   PAST = 'past'
@@ -153,7 +155,7 @@ const AWAY = 'away',
 const MOVES = {
   punch: ['주먹', AWAY],
   stomp: ['발구르기', 'JUMP'],
-  charge: ['돌진', 'DODGE'],
+  charge: ['돌진', 'MOVE ↑↓'],
   club: ['몽둥이 3연타'],
   tackle: ['몸통 박치기'],
   leap: ['내려찍기'],
@@ -189,9 +191,10 @@ const SIGS = {
   leap: ['도약 3회', 'MOVE ↑↓'],
   wall: ['방패', PAST],
 }
-// the move a foe is in, and its key in the run's count
+// the move a foe is in, and its key in the run's count: a boss's own moves by boss, as two bosses
+// share a move id (the fire, the blink) but not its shape
 function duelMove(foe) {
-  if (foe.mv) return [foe.mv, (foe.mv.signature ? 'sig:' : 'mv:') + foe.mv.id]
+  if (foe.mv) return [foe.mv, foe.mv.signature ? 'sig:' + foe.mv.id : 'mv:' + foe.type + ':' + foe.mv.id]
   if (foe.st === 'sig' && foe.sig) return [foe.sig, 'bounty:' + foe.sig.id]
   return []
 }
@@ -203,64 +206,67 @@ function learnDuel(w, foe) {
   s.moves ||= new Map() // move -> { w, foe, key, hurt, end }
   const hurt = w.stats.hurt
   for (const [m, v] of s.moves) {
-    if (v.w !== w || v.foe.dead || hurt > v.hurt) {
+    if (v.w !== w || v.foe.dead) {
       s.moves.delete(m)
       continue
     }
+    // a hit marks the move and keeps it here until it ends, so it is never taken up again clean
+    if (hurt > v.hurt) v.hit = true
     if (v.foe.mv === m || v.foe.sig === m) continue
     v.end ??= w.time
-    if (w.time - v.end < GRACE) continue
-    s.n[v.key] = (s.n[v.key] || 0) + 1
+    if (!v.hit && w.time - v.end < GRACE) continue
+    // a clean one counts; one that landed puts a learned move's name back for the next
+    const n = s.n[v.key] || 0
+    s.n[v.key] = v.hit ? Math.min(n, DANGER_LEARN - 1) : n + 1
     s.moves.delete(m)
   }
   const [m, key] = duelMove(foe)
   if (m && !s.moves.has(m) && !foe.dead) s.moves.set(m, { w, foe, key, hurt: m.hurt0 ?? hurt, end: null })
   return s
 }
-// how many times the batter has answered a boss or bounty move this run ('mv:punch', 'sig:ram',
-// 'bounty:spin')
+// how many times the batter has answered a boss or bounty move this run ('mv:jangseung:punch',
+// 'sig:ram', 'bounty:spin')
 export function duelAnswers(w, key) {
   return stateOf(w.run).n[key] || 0
 }
 const side = (dx) => (dx < 0 ? '←' : '→')
 // The call for a move still being taught: { title, text, arrow }. The arrow is a mark beside the
-// verb that follows the side, so one call reads for both ways.
-function moveCall(w, foe, m, key) {
+// verb that follows the side, so one call reads for both ways. JUMP carries its key (keys.jump,
+// the HUD's button name): the rookie's JUMP! plate steps aside for the slot (sim/teach.js). bare:
+// the call without it, for a slot too narrow (a pad's (A) under the longest name).
+function moveCall(w, foe, m, key, keys) {
   const p = w.player
-  if (key.startsWith('sig:')) {
-    const title = PLAYS[foe.type]?.[1]
-    if (m.id === 'ram') {
-      const gate = gateSignal(w, foe)
-      return { title, text: gate?.dir ? 'MOVE' : '', arrow: gate?.dir ? (gate.dir < 0 ? '↑' : '↓') : null }
-    }
-    return { title, text: duelCue(foe) || '' }
-  }
+  if (key.startsWith('sig:')) return { title: PLAYS[foe.type]?.[1], text: '', ...duelCue(foe, w) }
   const row = (key.startsWith('mv:') ? MOVES : SIGS)[m.id]
   if (!row) return null
   const [name, verb] = row
   if (!verb) return { text: name }
   if (verb === AWAY || verb === PAST)
     return { text: name + '  ·  MOVE', arrow: side((p.x - foe.x) * (verb === AWAY ? 1 : -1) || foe.dir) }
-  return { text: name + '  ·  ' + verb }
+  const bare = name + '  ·  ' + verb
+  if (verb === 'JUMP' && keys.jump && keys.jump !== 'JUMP')
+    return { text: name + '  ·  ' + keys.jump + ' ' + verb, bare }
+  return { text: bare }
 }
-// What the slot says this frame: { title, cue, arrow, tone }. tone: warning (red), open (the two
-// windows), move (a move being taught), name (the foe's own name, nothing to do).
-export function duelLine(w, sl = slotOf(w)) {
+// What the slot says this frame: { title, cue, arrow, tone }. tone: warning (red), open (down with
+// the cash-in there), move (a move being taught), name (the foe's own name, nothing to do). keys: the HUD's
+// button names ({ jump }).
+export function duelLine(w, sl = slotOf(w), keys = {}) {
   const foe = sl.e
   const name = foe.bounty?.kr || foe.def.name
   if (foe.dead) return { title: 'K.O.', cue: '', tone: 'name' }
   const s = learnDuel(w, foe)
   const plain = { title: name, cue: sl.name, tone: 'name' }
-  // down with the heavy cash-in still there, or the recovery after a move: one call for both
-  const open = { title: name, cue: 'OPEN  ·  CHARGE', tone: 'open' }
-  if (foe.st === 'stagger') return foe.opening?.spent ? plain : open
+  // down with the heavy cash-in still there (HOW TO: DOWN, 잡기 · CHARGE)
+  if (foe.st === 'stagger')
+    return foe.opening?.spent ? plain : { title: name, cue: 'GRAB / CHARGE', tone: 'open' }
   const [m, key] = duelMove(foe)
   if (!foe.mv && w.belt.warning > 0) return { title: name, cue: 'WARNING', tone: 'warning' }
-  if (m?.punish) return open
-  if (!m || (s.n[key] || 0) >= DANGER_LEARN) return plain
-  const call = moveCall(w, foe, m, key)
+  if (!m || m.punish || (s.n[key] || 0) >= DANGER_LEARN) return plain
+  const call = moveCall(w, foe, m, key, keys)
   if (!call) return plain
-  return { title: call.title || name, cue: call.text, arrow: call.arrow || null, tone: 'move' }
+  const line = { title: call.title || name, cue: call.text, arrow: call.arrow || null, tone: 'move' }
+  return call.bare ? { ...line, bare: call.bare } : line
 }
 // the ball just came off the bat clean: the JUST HIT pop over the batter is the news
 export const ballResult = (w) => !!(w.belt?.orb?.phase === 'gold' && w.belt.orb.precise)

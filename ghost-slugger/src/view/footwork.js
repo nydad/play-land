@@ -35,7 +35,7 @@ export function footworkCue(w, last, hit) {
   if (p.dying || p.hp <= 0 || p.z || w.belt.orb) return
   // The expanding ring is a moving target. Stop calling for a return
   // once it passes the player's feet or the player learns to bat it back.
-  if (!w.run.tally.gongReturns && incomingGong(w)) return { text: '파동  ·  JUMP / RETURN ' + hit }
+  if (!w.run.tally.gongReturns && incomingGong(w)) return { text: '파동  ·  JUMP / RETURN' }
   if (!last || last.count < 3 || w.shots.some((s) => s.owner === 'e' && !s.gone)) return
   if (!['move', 'rec'].includes(last.foe.st) || !['atk', 'walk', 'idle'].includes(p.st)) return
   if (w.hazards.some((h) => !h.gone && !h.hit && !h.friendly)) return

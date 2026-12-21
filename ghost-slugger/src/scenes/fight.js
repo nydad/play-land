@@ -242,6 +242,7 @@ export class Fight {
     drawHud(w, this.run, {
       misses: this.misses,
       hit: btn(game, 'a'),
+      jump: btn(game, 'b'),
       hi: game.save.hi[0]?.score || 0,
       paused: this.paused,
     })

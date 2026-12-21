@@ -50,8 +50,8 @@ export function gateSignal(w, e) {
     const safe = y + dir * (RAM_DEPTH + 2)
     if (safe < w.floor[0] || safe > w.floor[1]) dir *= -1
   }
-  // one call for both halves: line the boss up with the post, then step out of its row
-  const text = dir ? 'MOVE ' + (dir < 0 ? '↑' : '↓') : ''
+  const arrow = dir < 0 ? '↑' : '↓'
+  const text = !locked ? (lined ? '줄 유지' : arrow + ' 문에 유도') : dir ? arrow + ' 피하기' : '반격 준비'
   return { locked, lined, dir, text }
 }
 
@@ -256,20 +256,45 @@ export function duelDamage(w, e, info, dmg) {
 export const lastShadow = (e) => e.mv.step >= 2 * e.phase
 
 // The words for a boss's own move beside its name (view/hudplan.js duelLine): the button's
-// verb as HOW TO PLAY says it, after a short noun where the thing to hit needs one.
-export function duelCue(foe) {
-  const m = foe.mv
-  if (m?.id === 'ram') return 'MOVE ↑↓'
-  if (m?.id === 'warrant')
-    return m.latest && Math.abs(m.latest.x - foe.x) < 30 && Math.abs(m.latest.y - foe.y) < 14
-      ? 'MOVE ↑↓'
-      : 'RUN'
-  if (m?.id === 'moon') return m.wall?.returning ? 'RETURN!' : m.step % 2 ? '금빛 꽃  ·  RETURN' : 'MOVE ↑↓'
-  if (m?.id === 'magnet') return '고철  ·  ATTACK'
-  if (m?.id === 'hunt')
-    return m.mark ? 'JUST DODGE' : lastShadow(foe) ? 'STAND ON 돌탑' : '그림자  ·  MOVE ↑↓'
-  if (m?.rally) return 'RETURN'
+// verb as HOW TO PLAY says it, after a short noun where the thing to hit needs one, and an arrow
+// for the way to go where the move has one: { text, arrow }. text '' leaves the move's name alone.
+export function duelCue(foe, w) {
+  const m = foe.mv,
+    p = w?.player
+  // the way to a row (up or down) or along the street (left or right), from where she stands
+  const row = (y) => (p && Math.abs(y - p.y) > 6 ? (y < p.y ? '↑' : '↓') : null)
+  const along = (x) => (p ? (x < p.x ? '←' : '→') : null)
+  if (m?.id === 'ram') {
+    // line him up with the post, then step out of his row: one call whose arrow follows the side
+    const gate = w && gateSignal(w, foe)
+    return gate?.dir ? { text: 'MOVE', arrow: gate.dir < 0 ? '↑' : '↓' } : { text: '' }
+  }
+  if (m?.id === 'warrant') {
+    // lead the last seal under him, then step off it
+    if (m.latest && Math.abs(m.latest.x - foe.x) < 30 && Math.abs(m.latest.y - foe.y) < 14)
+      return { text: 'MOVE ↑↓' }
+    return p && Math.abs(foe.x - p.x) <= 50 ? { text: '' } : { text: 'RUN', arrow: along(foe.x) }
+  }
+  if (m?.id === 'moon') {
+    // the gold petal on its way back is the news; out of the gap, the way to it
+    if (m.wall?.returning) return { text: '' }
+    const to = m.safe != null && row(m.safe)
+    if (to) return { text: 'MOVE', arrow: to }
+    return { text: m.step % 2 ? '금빛 꽃  ·  RETURN' : '' }
+  }
+  if (m?.id === 'magnet') return { text: '고철  ·  ATTACK' }
+  if (m?.id === 'hunt') {
+    if (m.mark) return { text: 'JUST DODGE' }
+    if (!lastShadow(foe)) return { text: 'MOVE ↑↓' }
+    // the last shadow has its lane: onto the cairn, so his landing breaks it
+    const a = m.target
+    if (!a || !p || nearTarget(a, p.x, p.y)) return { text: '' }
+    const dx = a.x - p.x,
+      dy = (a.y - p.y) * 1.45
+    return { text: '돌탑  ·  MOVE', arrow: Math.abs(dx) > Math.abs(dy) ? along(a.x) : dy < 0 ? '↑' : '↓' }
+  }
+  if (m?.rally) return { text: 'RETURN' }
   if (m?.id === 'battery' && foe.phase > 1)
-    return m.step === 3 || m.step === 4 ? '느린 공  ·  LATE' : '빠른 공  ·  RETURN'
-  if (m?.id === 'battery') return 'RETURN'
+    return { text: m.step === 3 || m.step === 4 ? '느린 공  ·  LATE' : '빠른 공  ·  RETURN' }
+  if (m?.id === 'battery') return { text: 'RETURN' }
 }

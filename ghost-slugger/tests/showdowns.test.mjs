@@ -283,12 +283,19 @@ test('a runner can skip the duel by stepping out and waiting for the changeup', 
 
 test('lead to the cairn only once the final shadow commits to its lane', () => {
   for (const phase of [1, 2, 3]) {
-    const mv = { id: 'hunt', step: 0 }
+    // the cairn up and to her right
+    const mv = { id: 'hunt', step: 0, target: { x: 300, y: 60, r: 35 } }
     const foe = { phase, mv }
-    for (; mv.step < 2 * phase; mv.step++) assert.equal(duelCue(foe), '그림자  ·  MOVE ↑↓')
-    assert.equal(duelCue(foe), 'STAND ON 돌탑')
+    const w = { player: { x: 200, y: 80 } }
+    for (; mv.step < 2 * phase; mv.step++) assert.deepEqual(duelCue(foe, w), { text: 'MOVE ↑↓' })
+    assert.deepEqual(duelCue(foe, w), { text: '돌탑  ·  MOVE', arrow: '→' })
+    Object.assign(w.player, { x: 290, y: 110 })
+    assert.deepEqual(duelCue(foe, w), { text: '돌탑  ·  MOVE', arrow: '↑' })
+    // on it: the name alone
+    w.player.y = 64
+    assert.deepEqual(duelCue(foe, w), { text: '' })
     mv.mark = { cairn: true }
-    assert.equal(duelCue(foe), 'JUST DODGE')
+    assert.deepEqual(duelCue(foe, w), { text: 'JUST DODGE' })
   }
 })
 

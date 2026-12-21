@@ -285,7 +285,12 @@ export function teachTip(w, k, o = {}) {
     p = w.player,
     sweet = o.sweet || (() => false)
   if (p.st === 'clinch' && p.t < 0.34)
-    return { id: 'clinch', text: k.b + '  점프 탈출!', tone: 'cyan', fill: 1 - p.t / 0.34 }
+    return {
+      id: 'clinch',
+      text: k.b === 'JUMP' ? 'JUMP!' : k.b + '  JUMP!',
+      tone: 'cyan',
+      fill: 1 - p.t / 0.34,
+    }
   if (o.held || !['fight', 'go'].includes(w.phase) || p.dying || run.demo) return null
   const l = lesson(run)
   const rookie = run.rookie && !run.gate
@@ -296,7 +301,8 @@ export function teachTip(w, k, o = {}) {
     return null
   }
   // a threat on screen goes first (a rookie's); on the street the boss slot names the stomp with
-  // its JUMP instead (view/hudplan.js duelLine), so the two never say it at once
+  // the key and JUMP instead ('발구르기  ·  X JUMP', view/hudplan.js duelLine), so the two never
+  // say it at once
   if (
     rookie &&
     !l.jump &&

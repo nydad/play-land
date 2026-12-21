@@ -9,7 +9,7 @@ from functools import partial
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-PLAY = (ROOT / "tests" / "play.js").read_text(encoding="utf8")
+PLAY = "(" + (ROOT / "tests" / "play.js").read_text(encoding="utf8") + ")"
 
 
 class SilentServer(SimpleHTTPRequestHandler):

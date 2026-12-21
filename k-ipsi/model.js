@@ -1,7 +1,7 @@
 // 부모가 직접 쓰는 행동 3칸. 효과는 한 번만 반영하고 월말에 시간과 피로를 합산한다.
 const actions=[
- ['success','잘된 집 소식',2,'친구가 오답 노트로 성적을 끌어올린 이야기를 전한다.'],
- ['caution','아쉬운 사례',2,'선배가 지원 시기를 놓친 사연을 들려준다.'],
+ ['success','잘된 집 소식',2,'다른 집 소식에 어떤 말을 붙일지 정한다.'],
+ ['caution','아쉬운 사례',2,'남의 실수를 꺼내기 전에 어떻게 말할지 고른다.'],
  ['meet','학부모 모임',5,'교통과 식사 2만 원. 설명회와 빈자리 소식이 들어온다.'],
  ['overtime','저녁 부업',6,'시간에 맞춰 재택·야간·주말 중 선택 · +15~53만'],
  ['listen','말 끊지 않기',4,'일단 듣는다. 아이가 대화를 먼저 끝낼 수 있다.'],
@@ -31,15 +31,11 @@ function parentAction(s,a){
  s.actions.push(a);s.flags['last_'+a.key]=s.turn
  let message='',fx='',location=0
  switch(a.key){
- case 'success':
-  if(tooMuch){message='“오늘도 다른 집 얘기야? 밥 먹을 땐 잠깐 쉬자.”';fx='신뢰-4 열정-2 스트레스+7'}
-  else if(t.competitive){message='“잠깐만, 걔는 틀린 문제 며칠 뒤에 다시 풀었대?”';fx='집중+4 열정+6 스트레스+3'}
-  else {message='“내 얘기도 그 집에 가서 똑같이 해?” 수저 소리만 남았다.';fx='신뢰-3 스트레스+5'}
+ case 'success':case 'caution':{
+  const news=tellNeighbor(s,a,tooMuch)
+  message=news.message;fx=news.fx
   break
- case 'caution':
-  if(!tooMuch&&(t.order||t.reason)&&!t.sensitive){message='“그럼 내 접수일은 빨간색으로 해 놔야지.”';fx='자율+5 집중+3 스트레스+2'}
-  else {message='“나도 그렇게 될까 봐 그러는 거지?” 질문을 삼킨다.';fx='스트레스+6 열정-3 신뢰-2'}
-  break
+ }
  case 'meet':location=30;fx='현금-2 예민+4';s.flags.info=s.turn+1;message='“저번에 그 설명회, 신청 순서가 따로 있대요.” 다음 달에 배우자가 출처를 다시 알아보기로 했다.';break
  case 'overtime':{
    const gig=gigs[a.job??0]
@@ -49,6 +45,7 @@ function parentAction(s,a){
    message=gig.line+' '+(s.partner.money?'“둘 다 일을 잡았네. 저녁은 미리 정하자.”':'“일 끝나면 말해. 나도 내일 아침 일찍 일어나야 해.”');break
  }
  case 'listen':location=6;fx='신뢰+5 스트레스-5 예민-2'
+  if(recently&&s.스트레스<48&&!t.social){fx='신뢰+1 피로-2';message='“오늘은 더 할 얘기 없어. 그냥 옆에 앉아 있어도 돼?”';break}
   message=t.reason?'“내가 화난 건 그 애 말이 앞뒤가 안 맞아서야. 처음부터 얘기할게.”':'“해결해 달란 건 아니었어. 편들어 줘서 고마워.”';break
  case 'swap':fx='배우자+8 부부+6 예민-3';s.partner.hours+=5;message='“오늘은 내가 운동 다녀올게. 다음번엔 당신이 다녀와.”';break
  case 'rest':location=1;fx='체력+14 예민-9';message='휴대폰을 식탁에 두고 먼저 누웠다. 내일 할 일은 종이에 적었다.';break

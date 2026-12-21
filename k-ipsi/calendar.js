@@ -9,7 +9,15 @@ const leads=[
  ['아는 집의 작년 원서표','작년 이 점수로 붙었다면서 추천해 준 전형이 있어. 올해도 같을까?',21,'부모시간+3 집중+4 자율+1','부부+3','모집단위와 최저 조건을 대조해 보니 학과가 달랐다.','지난해 사례로 아이를 재촉하지 않기로 했다.'],
  ['주말 공동 셔틀','근처 가족끼리 돌아가며 픽업하재. 우리 쪽만 매번 늦게 끝나면 어떡하지?',7,'부모시간+4 배우자+6 부부+3','예민-3','운전 당번인 주와 일찍 쉴 수 있는 주를 나눴다.','이번에는 우리 식구 시간표부터 안정시키기로 했다.'],
  ['새로 생긴 무료 특강','학교 선생님이 주말에 진로 체험 자리가 남는다고 했대. 아이한테 먼저 물어볼까?',11,'시간+3 과학+1 의약+2','친구+2','들고 온 팸플릿에 질문 표시가 세 개다.','친구들과 약속한 시간이 더 소중하다고 했다.'],
- ['중고 문제집 묶음','주민 모임에서 교재를 나눠 준대. 올해 교육과정과 맞는지 한번 볼까?',0,'부모시간+2 성실+2 현금+2','피로-2','필요한 판본만 골라 교재 예산 2만 원을 아꼈다.','책꽂이에 아직 해결하지 못한 문제집부터 보였다.']
+ ['중고 문제집 묶음','주민 모임에서 교재를 나눠 준대. 올해 교육과정과 맞는지 한번 볼까?',0,'부모시간+2 성실+2 현금+2','피로-2','필요한 판본만 골라 교재 예산 2만 원을 아꼈다.','책꽂이에 아직 해결하지 못한 문제집부터 보였다.'],
+ ['마을 체육관 여름반','동네 체육관에 생존수영을 낯설어하는 아이를 위한 적응반이 있대. 같이 물어볼까?',13,'현금-3 부모시간+2 피로-5','자율+2','기다리는 내내 힘을 주던 발가락이 풀렸다. 다음번엔 물가에 조금 더 오래 있고 싶단다.','방금 학교에서 받은 수업 안내를 함께 읽었다.',0,3],
+ ['현관 앞 귀가 짝','같은 아파트 친구와 번갈아 데려다주재. 하교 시간이 달라도 괜찮을까?',16,'부모시간+4 친구+5 부부+2','예민-3','다른 날에는 누가 데려오는지 아이들 손에도 작은 표를 하나씩 쥐여 줬다.','가끔 하교 시간이 달라져 지금 방식대로 만나기로 했다.',0,3],
+ ['달력에 없는 임시 휴업일','개교기념일에 학교 안 돌봄이 열리는지 단체방에서 말이 달라. 확인해 볼까?',21,'부모시간+2 배우자+4','부모시간+4 신뢰+3','대상이 정해져 있어서 먼저 신청해야 했다. 사정을 공유하고 대기 명단도 확인했다.','그날만은 미리 반차를 내고 함께 먹을 점심을 골랐다.',0,3],
+ ['자유학기 공방 추첨','희망자가 많아 공방 반은 추첨한대. 떨어지면 어떤 활동이 좋은지 물어볼까?',5,'시간+2 자율+4 표현+1','신뢰+2','아이에게 두 번째 희망을 물어보니 생각도 못 한 라디오 방송 이야기가 나왔다.','친구들과 상의하고 학교에서 직접 정하겠단다.',4,4],
+ ['축제 날과 레벨 테스트','다른 중학교는 시험 끝난 주에 진단을 본대. 우리 학교는 축제랑 겹치는데 시간을 바꿀 수 있을까?',23,'부모시간+2 열정+3','친구+3','선생님이 다른 학교의 시험 주간도 받아 적더니 다음 회차를 안내했다.','“이번엔 축제를 끝까지 보고 싶어.” 참가 신청서에 직접 이름을 적었다.',4,6],
+ ['고등학교 수업 공개일','학교 설명회에만 가지 말고 실제 수업하는 걸 보러 가 보재. 평일 오후야.',2,'부모시간+5 자율+3 열정+2','부부+2','질문이 오가는 시간을 보자 어떤 수업에 들어가고 싶은지 감이 잡혔다.','아이와 함께 집에서 학교 교육과정표를 펴 보기로 했다.',5,6],
+ ['공동교육과정 장비 점검','헤드셋 대여가 된대. 집에서 실시간 수업을 들을 때 필요한 장비부터 확인해 볼까?',10,'부모시간+2 집중+3 자율+3','피로-4','소리가 안 들렸던 건 선이 빠져서였다. 다음 주에 일찍 접속해 보기로 했다.','교내의 학습 공간을 확인해 두고 그날은 일찍 잤다.',7,8],
+ ['공공 대입 상담 주간','학교 밖에서도 선생님께 전화로 원서 상담을 받을 수 있대. 질문을 정리해 볼까?',5,'부모시간+3 표현+1 예민-5','신뢰+2','“학과가 둘인데 최저가 같은가요?” 먼저 말문을 연 쪽은 아이였다.','학교 상담 때 먼저 물어보겠다고 메모장을 꺼냈다.',8,10]
 ]
 function arcAt(s){
  const y=year(s),m=month(s),timing=roll(s,'curve')
@@ -38,8 +46,9 @@ function queueKey(s,k,delay=0){
  s.queue.push(item)
 }
 function dynamicArticle(s){
- const ids=leads.map((r,i)=>i).filter(i=>(!s.seen['tip'+i])&&(i!==4||year(s)>=8))
- const id=pickOne(s,'tip',ids.length?ids:[1,2,3,5,6])
+ const suitable=leads.map((r,i)=>i).filter(i=>year(s)>=(leads[i][7]??(i===4?8:i===0?5:0))&&year(s)<=(leads[i][8]??(i===0?8:10))&&s.flags.lastTip!==i)
+ const ids=suitable.filter(i=>!s.seen['tip'+i])
+ const id=pickOne(s,'tip',ids.length?ids:suitable)
  return {kind:'event',source:'tip',id}
 }
 function issueMonth(s){
@@ -76,6 +85,7 @@ function issueMonth(s){
   if(pool.length)s.queue.push({kind:'event',source:'day',id:pickOne(s,'day',pool)[1]})
  }
  const task=kind=>s.queue.push({kind})
+ if([1,6].includes(s.turn))task('care')
  if(y<9&&[7,12].includes(m))task('holiday')
  if(y===6&&m===12)task('school')
  if(y===9&&m===5)task('recommend')
@@ -121,6 +131,7 @@ function article(s,item){
  let [,place,title,text,a,fx,b,fy,nextA,nextB]=row
  if(source==='base'){
    place=stageLocations[id]
+   if(id===2){const covered=Math.min(remainingCare(s),7);a='학교 바둑반 · 이용권 '+covered+'만';fx=(covered<7?'현금-'+(7-covered)+' ':'')+'수리+2';text+=' 목요일 바둑반 수강료는 7만 원이다.'}
    if(id===24)text='한 곳은 아침에 가깝고 다른 곳은 선택과목이 많다. 등굣길과 수업표가 자꾸 마음에 걸린다.'
    if(id===31&&s.plan.lesson!==2){
      text='수행평가 순서가 바뀌어 하교가 늦어질 수 있단다. 시간표에 이미 잡힌 저녁 약속과 겹친다.'
@@ -132,6 +143,7 @@ function article(s,item){
  }
  if(id==='bus'&&![1,3].includes(s.plan.lesson))text='다음 달 들어가 볼 반의 시간표를 받아 왔다. 끝나고 정류장까지 걸으면 막차까지 6분밖에 안 남는다.'
  if(id==='acne'&&[1,2,3].includes(s.plan.lesson))text+=' 공교롭게도 빈 시간은 수업과 겹친다.'
+ if(id==='tutor'&&year(s)>=7)text='과외 선생님이 멈춰 섰다. “인원이 다른 두 반이잖아. 그런데 넌 왜 셋으로 나눴어?” 아이가 종이에 세 칸을 그린다.'
  if(id==='smoke'&&s.신뢰<45)text='생활교육 담당 선생님이 흡연 사실을 확인했다고 한다. 아이가 문을 닫으며 한마디 한다. “어차피 날 안 믿잖아.”'
  if(source==='base'&&id===0)text='“'+parents(s)[0]+', 합창할 때 나 보일까? 맨 뒷줄인데.” 토요일 대체 근무와 첫 공연이 겹쳤다.'
  if(['loan','career','spat','promotion','work','partnerJob','second','career2','reconcile'].includes(id))return {title,text,place:+place,mood:id==='spat'?'quiet':'kids',who:'parents',upset:id==='spat',options:[[a,fx,nextA],[b,fy,nextB]]}
@@ -156,8 +168,9 @@ function chooseArticle(s,item,index){
  let after=({base:baseReplies[key],day:dayReplies[key],arc:privateLines[key]||sequelReplies[key]})[item.source]?.[index]
  let bonus=responseEffect(s,e,index)
  if(item.source==='tip'){
+   s.flags.lastTip=key
    after=leads[key][index?6:5];bonus=index?'부부+1':'부부+3'
-   if(!index&&![0,4,7].includes(key)&&!(s.flags.checked>=s.turn)&&roll(s,'oldTip')<.27){
+   if(!index&&[1,2,3,5,6,8,9,11,13].includes(key)&&!(s.flags.checked>=s.turn)&&roll(s,'oldTip')<.27){
     after='전화를 해 보니 지난달에 끝난 모집이었다. 배우자와 다음부터는 날짜부터 확인하기로 했다.'
     bonus='예민+4';s.seen['tip'+key]=true;applyEffects(s,bonus);note(s,e.title,after,e.place)
     return {body:after,effect:bonus}
@@ -167,6 +180,7 @@ function chooseArticle(s,item,index){
  if(item.source==='day'){s.seen['life'+key]=true;if(+everyday[key][1]===26)s.flags.video=(s.flags.video||0)+1}
  if(item.source==='base'){
    if(!key){s.flags.memory=index?'근무 뒤 같이 본 공연 영상':'첫 합창 때 맨 앞줄에서 찍은 사진'}
+   if(key===2&&!index){const used=Math.min(7,remainingCare(s));s.careUsed=(s.careUsed||0)+used;s.costs.학비+=7-used}
    if(key===29)s.flags.experiment=index?'explain':'control'
    if(key===39&&!index){s.flags.skipExam=true;s.queue.splice(1,0,{kind:'clash'})}
  }

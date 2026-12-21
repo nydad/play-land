@@ -131,6 +131,7 @@ function clearMonth(s){
  s.personalHours=(s.family.diff===0?38:s.family.diff===2?32:34)+Math.floor((s.체력-50)/8)
  s.actions=[];s.partner=partnerMonth(s);s.partner.busy=Math.floor(roll(s,'busy')*4);s.wish=wants(s);s.notes=[];s.receipt=null;s.activity=null
  s.plan.intent=0
+ careHours(s)
  if(!s.partner.hours&&s.plan.drive===1)s.plan.drive=0
  if(!availableClasses(s).includes(s.plan.lesson))s.plan.lesson=0
  if(s.flags.follow===s.turn&&s.plan.lesson!==5)s.extra.시간+=3

@@ -39,9 +39,11 @@
   }
   states[k??'planner']=(states[k??'planner']||0)+1
   switch(k){
+   case 'boxes':click('연필 넘기기');break
+   case 'care':click('두 칸 확정');break
    case 'pushback':case 'keep':click(side);break
    case 'recommend':click('이번엔 신청하지');break
-   case 'shortlist':click(0);break
+   case 'notice':case 'winterStage':case 'shortlist':click(0);break
    case 'additional':click(0);break
    case 'event':click(Math.min(side,buttons().length-1));break
    case 'receipt':click(0);break

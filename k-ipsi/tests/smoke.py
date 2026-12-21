@@ -116,8 +116,8 @@ def exercises(p):
     # 한 장면 미리보기의 후속 이야기. 선택 중간 저장은 본편에 영향을 주지 않는다.
     for name, turn, min_count in [
         ("smoke", 66, 3), ("acne", 52, 3), ("spat", 69, 2), ("crush", 61, 5),
-        ("route", 79, 1), ("tutor", 13, 2), ("experiment", 87, 1), ("holiday", 64, 2),
-        ("intro", 0, 1), ("lead", 87, 1), ("exam", 116, 1),
+        ("route", 79, 1), ("tutor", 13, 3), ("experiment", 87, 1), ("holiday", 64, 2),
+        ("notice", 113, 1), ("winterStage", 118, 1), ("care", 1, 1), ("pushback", 92, 1), ("intro", 0, 1), ("lead", 87, 1), ("exam", 116, 1),
     ]:
         p.evaluate("([type,turn])=>sample(type,turn)", [name, turn])
         r = p.evaluate(PLAY, {"mode": "scene"})

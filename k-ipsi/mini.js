@@ -104,11 +104,10 @@ function experimentView(){
  ]
  const draw=(i,score,feedback)=>{
   if(i>=3){
-   const weighted=round(88*.3+92*.3+9*2+score*2)
-   s.flags.experimentMark=weighted;s.portfolio+=score*.17
+   const data=labComponents(s,score),{mid,oral}=data,weighted=labTotal(data,80)
    const report=feedback.map(line=>'<p>'+line+'</p>').join('')
-   show({...scene,mood:score>=7?'cheer':'kids'},'평가표를 돌려받은 날','“아, 점수가 이렇게 합쳐지는 거구나. 틀린 데는 연필로 써 둘래.”')
-   write(header('평가 계획　/　가상의 1학기 통합과학','총점 '+weighted+'점')+noteBox(field('중간 88 × 30%',26.4)+field('기말 92 × 30%',27.6)+field('구술 9/10 × 20%',18)+field('실험 '+score+'/10 × 20%',score*2),'tip')+report+btn('실험 노트 보관',()=>award('단열재 실험 기록','실험 수행 '+score+'점으로 1학기 과학 환산 '+weighted+'점. 다음에 비슷한 질문을 받으면 어떤 조건을 바꿨는지 설명할 수 있다.',score>=7?'성실+2 열정+3':'자율+2',scene,null,true),'gold wide'))
+   show({...scene,mood:score>=7?'cheer':'kids'},'실험 점수를 받은 날','“아, 점수가 이렇게 합쳐지는 거구나. 틀린 데는 연필로 써 둘래.”')
+   write(header('평가 계획　/　가상의 1학기 통합과학','기말이 80점이면 '+weighted+'점')+noteBox(field('중간 '+mid+' × 30%',round(mid*.3))+field('기말 가정 80 × 30%',24)+field('구술 '+oral+'/10 × 20%',oral*2)+field('실험 '+score+'/10 × 20%',score*2),'tip')+'<small>기말 점수는 예시예요. 7월 성적표에는 실제 게임 속 기말 성적을 반영합니다.</small>'+report+btn('실험 노트 보관',()=>{s.flags.labReport=data;s.portfolio+=score*.17;award('단열재 실험 기록','실험 수행 '+score+'/10점. 실험 1점은 학기 성적 2점이다. 다음에 비슷한 질문을 받으면 어떤 조건을 바꿨는지 설명할 수 있다.',score>=7?'성실+2 열정+3':'자율+2',scene,null,true)},'gold wide'))
    return
   }
   const [name,q,options,points,why]=parts[i]
@@ -341,4 +340,34 @@ function essayView(){
    },'gold wide',order.length!==3)))
  }
  draw([])
+}
+
+// 세 상자, 같은 평균. 나이가 들면 균등 분배에서 등차 관계와 가중평균으로 문제가 바뀐다.
+function threeBoxes(s){
+ const x=3+Math.floor(roll(s,'상자의 수')*3)
+ if(year(s)<4)return {x,title:'색연필을 공평하게',question:'색연필 '+(3*x)+'자루를 세 상자에 똑같이 나눠 담으려고 해. 상자 하나에 몇 자루씩 넣을까?',hint:'합계가 '+3*x+'가 될 때까지 세 상자에 한 자루씩 더해 봐.',contents:k=>[k,k,k],goal:x*3,unit:'자루',names:['빨강','노랑','파랑']}
+ if(year(s)<7)return {x,title:'어제, 오늘, 내일',question:'사흘 동안 총 '+3*x+'장을 읽을 거야. 오늘은 어제보다 한 장 더, 내일은 오늘보다 한 장 더. 오늘은 몇 장일까?',hint:'내일 한 장을 어제로 옮기면 똑같아져. 그래서 사흘치 합을 셋으로 나눴어.',contents:k=>[k-1,k,k+1],goal:x*3,unit:'장',names:['어제','오늘','내일']}
+ return {x,title:'두 반을 합친 평균',question:'1반은 10명이고 2반은 20명이야. 2반이 평균 3점 더 높고 두 반을 합친 평균은 '+(x+2)+'점. 1반 평균은 몇 점일까?',hint:'10명씩 세 묶음으로 나누면 2반은 두 번 들어가. 세 칸 합이 전체 평균의 세 배가 되어야 해.',contents:k=>[k,k+3,k+3],goal:(x+2)*3,unit:'점',names:['1반 10명','2반 10명','2반 10명']}
+}
+function boxesView(){
+ const puzzle=threeBoxes(s),scene={place:10,who:'tutor',mood:'focus'}
+ let guess=2,hinted=false
+ function finish(auto){
+  const answer=puzzle.contents(puzzle.x)
+  const story=auto?'아이에게 연필을 건넸다. 선생님에게 그림으로 설명하다가 스스로 답을 고쳤다.':s.temper.detail?'각 칸의 수를 손끝으로 한 번 더 세어 보았다. “진짜 맞네.”':'“이렇게 옮겨서 보니까 바로 보이잖아!” 아이가 종이를 뒤집어 자기가 낼 문제를 그렸다.'
+  award('다시 그린 세 상자',story+' '+answer.join(' + ')+' = '+puzzle.goal+'. '+puzzle.hint,auto?'자율+2 신뢰+1':hinted?'수학+1 표현+1':'수학+1 집중+2',{...scene,mood:'cheer'})
+ }
+ const draw=(feedback='',still=false)=>{
+  const boxes=puzzle.contents(guess),total=sum(boxes)
+  show(scene,'과외 선생님과 '+s.name,puzzle.question,'',{still})
+  const diagram=boxes.map((n,i)=>'<div class="abacus"><small>'+puzzle.names[i]+'</small><div class="pencils">'+Array(n).fill('<i></i>').join('')+'</div><b>'+n+puzzle.unit+'</b></div>').join('')
+  write(header('거실 과외　/　한 번 더 설명하기',puzzle.title)+
+   '<div class="three">'+diagram+'</div>'+
+   noteBox('세 칸의 합　'+boxes.join(' + ')+' = <b>'+total+'</b><br>'+ (feedback||'수를 한 칸씩 바꾸며 그림을 맞춰 봐요.'),feedback?'post':'note')+
+   row(btn('하나 빼기',()=>{guess--;draw('',true)},'',guess<=1)+btn('하나 더하기',()=>{guess++;draw('',true)},'',guess>=8))+
+   btn('이대로 설명할래요',()=>{if(guess===puzzle.x)finish(false);else draw('목표는 '+puzzle.goal+'. 지금은 '+Math.abs(total-puzzle.goal)+(total>puzzle.goal?'만큼 많아.':'만큼 모자라.'),true)},'gold primary wide')+
+   (hinted?noteBox(puzzle.hint,'tip'):btn('선생님께 힌트 듣기',()=>{hinted=true;draw('',true)},'text wide'))+
+   btn('아이에게 연필 넘기기',()=>finish(true),'pale wide'))
+ }
+ draw()
 }

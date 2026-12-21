@@ -214,9 +214,9 @@ test('부족한 잔액, 192학점과 등록 조건, 등록금 한 번만 정산'
  s.credits=192;assert(e.enroll(s,3));assert.equal(s.end.loan,s.end.cost.total-10)
  assert.equal(s.현금,0);assert(!e.enroll(s,3))
 })
-test('192개 사건의 384개 선택에서 반응과 연결을 확인',()=>{
+test('200개 사건의 400개 선택에서 반응과 연결을 확인',()=>{
  const sets={arc:Object.keys(e.branches),base:e.stories.map((r,i)=>i),day:e.everyday.map((r,i)=>i),tip:e.leads.map((r,i)=>i)}
- assert.equal(Object.values(sets).flat().length,192)
+ assert.equal(Object.values(sets).flat().length,200)
  assert.equal(e.baseReplies.length,e.stories.length)
  assert.equal(e.dayReplies.length,e.everyday.length)
  for(const [source,keys] of Object.entries(sets))for(const id of keys){
@@ -275,5 +275,51 @@ test('주별 라이딩, 집안 교대와 부업은 같은 시간 예산을 쓴�
  assert(e.parentAction(s,e.actions.find(a=>a.key==='listen')))
  assert(e.actionReason(s,e.actions[0]))
  assert(e.safePlan(s));assert(e.settlePlan(s))
+})
+test('초3 방과후 한도를 학원비와 분리하고 같은 기수에 이중 차감하지 않기',()=>{
+ const s=fresh(0);s.turn=1;e.clearMonth(s)
+ const bank=s.현금
+ const spring=e.chooseCare(s,[2,2]);assert.equal(spring.b.total,50)
+ assert.equal(s.현금,bank);assert.equal(e.remainingCare(s),0)
+ assert.equal(s.extra.시간,8)
+ assert(!e.chooseCare(s,[2,2]))
+ s.turn=2;e.clearMonth(s);assert.equal(s.extra.시간,8)
+ s.turn=4;e.clearMonth(s);assert.equal(s.extra.시간,0)
+ s.turn=6;e.clearMonth(s)
+ const autumn=e.chooseCare(s,[1,0])
+ assert.equal(autumn.b.cash,14);assert.equal(s.extra.부모시간,4)
+ s.plan.lesson=1;assert.equal(e.budget(s).paid,e.lessons[1].cost)
+ const other=fresh(223);other.turn=6;e.clearMonth(other)
+ e.chooseArticle(other,{source:'base',id:2},0)
+ assert.equal(e.remainingCare(other),43)
+ assert.equal(e.chooseCare(other,[2,2]).b.cash,7)
+ other.turn=12;assert.equal(e.remainingCare(other),0)
+})
+test('정시 단계형은 수능을 먼저, 서류와 겨울 면접은 통과자에게만',()=>{
+ const s=graduate()
+ const high={scores:Array.from({length:6},()=>({grade:1,point:99}))}
+ const low={scores:Array.from({length:6},()=>({grade:6,point:61}))}
+ const task=e.colleges[1]
+ assert.equal(e.regularType(task),'단계형')
+ const a=e.regularParts(s,task,high),b=e.regularParts(s,task,low)
+ assert(a.invited&&!b.invited)
+ assert.equal(e.mixRegular(a,100)-e.mixRegular(a,60),2)
+ assert.equal(e.regularType(e.colleges[7]),'서류')
+ assert.equal(e.regularType(e.colleges[4]),'서류')
+ s.regular=[1];s.sat=low;s.winterFreeze=e.freezeRegular(s)
+ s.flags.winterInterview=100
+ assert.equal(e.evaluateOffers(s,true)[0].result,'수능 1단계 마감')
+ s.sat=high;s.winterFreeze=e.freezeRegular(s)
+ assert(e.evaluateOffers(s,true)[0].win)
+})
+test('재수 때 고교 기록과 전년도 모평은 남고 올해 모평과 학생부는 섞이지 않는다',()=>{
+ const s=graduate();s.turn=119;s.mock=[{turn:113,mean:27}]
+ e.startRetake(s,0)
+ const before=e.earlyScore(s,e.colleges[2]),last=e.roadmap(s).학종
+ assert.equal(s.lastMock.length,1);assert.equal(s.mock.length,0);assert.equal(e.roadmap(s).ready,false)
+ s.성실=15;s.표현=100;s.자율=10;s.portfolio=9;s.국어=50;s.수학=45
+ assert.equal(last,e.roadmap(s).학종);assert.equal(e.earlyScore(s,e.colleges[2]),before)
+ s.turn=123;const now=e.mockTest(s)
+ assert.equal(e.roadmap(s).정시,now.mean)
 })
 console.log(n+'개 규칙 묶음 통과')

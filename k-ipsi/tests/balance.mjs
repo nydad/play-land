@@ -53,6 +53,7 @@ function run(seed,diff,strategy){
      const cost=Number(options[idx][1].match(/현금-(\d+)/)?.[1]||0)
      chooseArticle(s,item,s.현금<cost?1-idx:idx);break
     }
+    case 'care':e.chooseCare(s,strategy==='기본'?[0,0]:[1,1])||e.chooseCare(s,[0,0]);break
     case 'clinic': applyEffects(s,'현금-4 스트레스-3 신뢰+3');e.queueKey(s,'mirror',1);break
     case 'talk':applyEffects(s,'스트레스-2 신뢰+2');e.queueKey(s,'smokeHelp',1);break
     case 'holiday':{
@@ -63,7 +64,7 @@ function run(seed,diff,strategy){
     case 'holidayResult':applyEffects(s,vacationTypes[s.holiday.kind].effect);if(s.holiday.kind===2)applyEffects(s,skills[s.plan.subject]+'+2');break
     case 'school': s.flags.preferences=schoolOptions(s).map(v=>v.slice(0,2));break
     case 'placement': assert(assignSchool(s,s.flags.preferences));break
-    case 'experiment':s.flags.experimentMark=strategy==='의약'?92:86;s.portfolio+=1.3;break
+    case 'experiment':s.flags.labReport=e.labComponents(s,strategy==='의약'?10:7);s.portfolio+=s.flags.labReport.practical*.17;break
     case 'rubric':applyEffects(s,'표현+2 성실+2 열정+2');s.portfolio+=.6;break
     case 'course':assert(courseChoice(s,(strategy==='의약'?2:strategy==='예술'?3:seed%4)+s.subjects.length*4));break
     case 'term':recordTerm(s);extraClass(s);break

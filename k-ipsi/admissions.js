@@ -60,7 +60,7 @@ function termView(){
  write(header('학기 성장 기록　/　대표 여섯 과목','고'+(year(s)-6)+' · '+(month(s)===7?1:2)+'학기 성적표')+
   termTable(r)+noteBox(field('이번 학기 / 누적 학점',r.credits+' / '+s.credits+'학점')+
   '<small>게임에서는 학기당 32학점씩 졸업까지 192학점을 채워요. 교과 174학점과 창체 18학점을 묶었습니다.</small>','tip')+
-  (r.turn===88?noteBox('과학은 중간·기말과 수업 중 구술·실험을 합한 점수입니다.'):'')+
+  (r.assessment?noteBox('통합과학　'+r.rows[4].score+'점<br>중간 '+r.assessment.mid+' · 기말 '+r.assessment.final+' 각 30%<br>구술 '+r.assessment.oral+'/10 · 실험 '+r.assessment.practical+'/10 각 20%'):'')+
   (support?noteBox('공통과목은 과목 출석률 2/3와 성취율 40%, 선택과목은 출석률 2/3를 확인해요. 학교 안내에 따라 4시간을 비우고 해당 과목의 보충 과정을 마칩니다.','alert'):'')+
   btn(support?'보충 절차 마치고 이수 확인':'기록해 두기',()=>{
     if(support)extraClass(s)
@@ -116,9 +116,9 @@ function applicationDesk(regular){
     if(!regular&&entries.some((v,i)=>canApply(s,v,entries.slice(0,i))))return
     s.현금-=cost;s.costs.학비+=cost
     if(!regular)s.scoreFreeze=freezeApplication(s)
-    else s.admission='정시'
+    else {s.admission='정시';s.winterFreeze=freezeRegular(s)}
     note(s,type+' 원서 '+entries.length+'장',entries.map(i=>colleges[i].title).join(' / ')||'접수를 건너뛰었다.',21,true)
-    done()
+    done(regular&&entries.some(id=>s.winterFreeze[id].type==='단계형')?'winterStage':null)
    },entries.length?'접수 확정':'건너뛰기')
  }
  function card(c){
@@ -145,7 +145,7 @@ function applicationDesk(regular){
   write(header(type+' 원서　/　'+entries.length+'장 담음',cap)+
   noteBox(datesFor(s).year+'학년도 · '+(regular?datesFor(s).regular:datesFor(s).apply)+' 중 대학별 3일 이상','tip')+districtBox(s)+
   '<details><summary>전형 읽는 법과 유의 사항</summary>'+
-   (regular?'국어·수학·통합사회·통합과학을 학과별로 다른 비중으로 환산합니다. 영어와 한국사는 등급별 감점이 있습니다. 가·나·다군은 하나씩만 선택하세요.':'교과는 학기 기록, 종합은 수업과 탐구 과정 및 면접, 논술과 실기는 별도 역량을 주로 봅니다. 지금의 수능 최저는 모평 기준입니다. 수시에서 한 곳이라도 합격하면 정시 지원이 막힙니다. 같은 학교 같은 전형은 한 번만 받는다고 가정했어요. 졸업예정자 추천 카드는 교내 추천 절차를 거쳐야 합니다.')+
+   (regular?'국어·수학·통합사회·통합과학을 학과별로 다른 비중으로 환산합니다. 영어와 한국사는 등급별 감점이 있습니다. 가·나·다군은 하나씩만 선택하세요. 영세대에는 서류평가가 있습니다. 의예과는 수능으로 1단계를 거쳐 면접을 치릅니다. 지원 시 예상 환산점은 면접 80점 가정입니다.':'교과는 학기 기록, 종합은 수업과 탐구 과정 및 면접, 논술과 실기는 별도 역량을 주로 봅니다. 지금의 수능 최저는 모평 기준입니다. 수시에서 한 곳이라도 합격하면 정시 지원이 막힙니다. 같은 학교 같은 전형은 한 번만 받는다고 가정했어요. 졸업예정자 추천 카드는 교내 추천 절차를 거쳐야 합니다.')+
    '<p>실제 입시 상담용 자료가 아닙니다. ♥는 현재 관심 분야입니다.</p></details>'+
    tabs(['전체',...tracks,'담은 원서'],filter,v=>filter=v)+tabs(choices,optional,v=>optional=v)+
    (list.map(card).join('')||noteBox('해당하는 원서가 없습니다. 다른 분야도 살펴보세요.'))+
@@ -275,7 +275,7 @@ function archiveStory(r){
  const m=r.metrics
  return noteBox('<b>'+r.title+'</b><br>'+r.description,'post')+
   '<div class="entry">'+albumImage(r.place)+'<div><h3>'+r.headline+'</h3><p>'+r.body+'</p></div></div>'+
-  '<h3>'+endings[r.tie][0]+'</h3><p>'+endings[r.tie][1]+'</p><p>'+r.duo+'</p>'+
+  '<h3>'+endings[r.tie][0]+'</h3><p>'+endings[r.tie][1]+'</p><p>'+r.duo+'</p>'+(r.quote?noteBox(r.quote,'post'):'')+
   (r.signature?noteBox(r.signature,'tip'):'')+
   '<details><summary>냉장고 속 자석</summary>'+keepsakesPanel(r.keepsakes||[])+'</details><details><summary>열 해의 흔적과 잔액</summary>'+tracePanel(r)+'</details>'+
   r.memories.map(v=>'<div class="entry">'+albumImage(v.place)+'<div><small>'+v.stamp+'</small><br><b>'+v.title+'</b><p>'+v.body+'</p></div></div>').join('')
@@ -283,7 +283,7 @@ function archiveStory(r){
 function tracePanel(r){
  const m=r.metrics
  return noteBox('<div class="stats3">'+meter('나와 신뢰',m.self)+meter('배우자와 신뢰',m.partner)+meter('부부',m.bond)+meter('스트레스',m.stress,'hot')+meter('피로',m.tired,'hot')+meter('성실',m.steady)+meter('열정',m.spirit,'sun')+'</div><p class="sub">기록한 달 전체 40%, 마지막 24개월 32%, 지금 28%의 비중입니다. 집에서 겪은 일과 약속 이력도 함께 봅니다.</p>'+
-  (r.money?field('남은 현금 · 보증금',r.money.cash+' · '+r.money.deposit+'만')+field('대출 · 부족분',r.money.debt+'만')+field('부업으로 번 돈',r.money.extra+'만')+field('수업과 전형료',r.money.lessons+'만'):'')+
+  yearChart(r.years||[])+(r.money?field('남은 현금 · 보증금',r.money.cash+' · '+r.money.deposit+'만')+field('대출 · 부족분',r.money.debt+'만')+field('부업으로 번 돈',r.money.extra+'만')+field('수업과 전형료',r.money.lessons+'만'):'')+
   (r.trait?'<p>'+r.trait+'</p><small>취향을 나타내는 네 글자는 게임용 비유입니다. 실제 적성 검사와는 관련이 없습니다.</small>':''))
 }
 function endingView(part=0){
@@ -297,7 +297,7 @@ function endingView(part=0){
   show({place:r.id>=0?35:6,who:'grad'},s.name+'의 봄',r.description,'',{date:'졸업하는 날'})
   const last=r.memories[0]
   write(header('첫 번째 편지　/　3월',r.title)+noteBox(r.signature,'post')+
-    (last?'<div class="entry">'+albumImage(last.place)+'<div><small>'+last.stamp+'</small><p>'+last.body+'</p></div></div>':'')+
+    (s.sample==='letters'?noteBox('비교 사례 · '+exampleLetters[s.example][1],'tip'):'')+(last?'<div class="entry">'+albumImage(last.place)+'<div><small>'+last.stamp+'</small><p>'+last.body+'</p></div></div>':'')+
     (r.cost?noteBox(field('첫 학기 준비금',r.cost.total+'만 원')+(r.loan?field('추가로 빌린 돈',r.loan+'만 원'):'')):'')+
     btn('몇 해 뒤의 소식',()=>endingView(1),'gold primary wide'))
  }else if(part===1){
@@ -306,11 +306,11 @@ function endingView(part=0){
     btn('부모에게 안부를 묻다',()=>endingView(2),'gold primary wide')+
     btn('첫 편지로',()=>endingView(0),'text wide'))
  }else{
-  show({place:0,who:'parents',upset:['distance','uneven','repair'].includes(r.tie)},'부부의 저녁',r.duo,'',{date:'또 한 번의 봄'})
+  show({place:0,turn:s.turn+1,who:'parents',upset:['distance','uneven','repair'].includes(r.tie)},'부부의 저녁',r.duo,'',{date:'또 한 번의 봄'})
   write(header('세 번째 편지　/　우리 집',endings[r.tie][0])+
-   '<p>'+endings[r.tie][1]+'</p>'+noteBox('<b>'+r.title+'</b><br>'+r.headline,'tip')+
+   '<p>'+endings[r.tie][1]+'</p>'+(r.quote?noteBox(r.quote,'post'):'')+noteBox('<b>'+r.title+'</b><br>'+r.headline,'tip')+
    row(btn('추억 펼치기',()=>modal('세 통의 편지',archiveStory(r)),'mint')+btn('처음으로',home,'gold primary'))+
-   '<details open><summary>이야기에 남은 일들</summary>'+tracePanel(r)+'</details>'+
+   (s.sample==='letters'?btn('다른 결말과 비교하기',examples,'gold wide'):'')+'<details open><summary>이야기에 남은 일들</summary>'+tracePanel(r)+'</details>'+
    btn('앞 편지로',()=>endingView(1),'text wide')+'<p class="sub">'+(preview?'체험은 졸업 앨범에 남지 않습니다.':'졸업 앨범에 이 이야기와 세 장의 기억을 남겼습니다.')+'</p>')
  }
 }
@@ -384,4 +384,61 @@ function additionalView(item){
     s.현금-=4;s.costs.학비+=4;s.admission='추가모집';s.offers=a.win?[i]:[];s.registered=a.win?i:null;s.outcomes=[a]
     complete(colleges[i].title+' '+a.result,'올해 추가모집 경쟁선은 '+a.cut+'점. 내 환산점은 '+a.score+'점이다. '+(a.win?'등록 의사를 전했다.':'이 해의 지원을 마쳤다.'),'현금-4',{place:1,who:'self',mood:a.win?'cheer':'kids'},'end')
   },'option')).join('')+btn('지원하지 않기',()=>done('end'),'pale')))
+}
+
+// 특정 대학의 기출이 아닌 가상 협업 상황. 선택 뒤 질문도 함께 달라진다.
+function winterStageView(item){
+ const id=s.regular.find(i=>regularType(colleges[i])==='단계형')
+ const score=s.winterFreeze[id],target=colleges[id]
+ const scene={who:'teacher',place:5,tag:'겨울 면접실'}
+ if(!score.invited){
+  show({place:0,who:'all',mood:'quiet'},s.name,'“1단계는 여기까지래. 다른 군 발표도 같이 봐 줄 거지?”')
+  return write(header('정시 1단계　/　수능',target.title)+
+   noteBox(field('수능 환산',score.test)+field('가상 1단계 통과선',score.threshold),'post')+
+   '<p>면접 대상에 들지 못했습니다. 다른 모집군 원서는 그대로 유효합니다.</p>'+btn('다른 발표 기다리기',()=>done(),'gold wide'))
+ }
+ const out=()=>{
+  const q=item.position
+  const lead=['약속을 어긴 모둠원이 있다는 사실을 교사에게 알리겠다고 했군요.','먼저 따로 이야기해 보겠다고 했군요.','본인이 일단 빈자리를 맡겠다고 했군요.'][q]
+  show(scene,'면접위원',lead+' “그 학생이 가족의 건강 문제로 결석했고 자세한 사정은 알리지 말아 달라고 해요. 내일이 마감이라면요?”')
+  const answers=[
+   ['사생활은 지키고 각자 한 일과 필요한 조정만 상의합니다.','누구와 어디까지 이야기해도 좋을지 물은 뒤 가능한 역할을 다시 나눴다.',96],
+   ['친구의 사정을 먼저 모두에게 알리고 양해를 구합니다.','친구가 어디까지 공개하길 원하는지 먼저 묻지 않은 점이 마음에 남았다.',57],
+   ['제가 혼자 끝내고 아무에게도 말하지 않겠습니다.','마감은 지킬 수 있지만 혼자 감당할 일과 평가의 공정성에 대한 질문을 더 받았다.',71]
+  ]
+  write(header('영세대 의예과　/　두 번째 질문','말하지 말아 달라는데')+
+    stack(answers.map(([a,line,n])=>btn(a,()=>{
+      s.flags.winterInterview=limit(n+[1,4,0][q])
+      complete('정시 면접을 나서며',line+' “끝나니까 한마디만 더 해 볼걸 싶네.”','면접 종료 · 2월 최종 발표',{place:28,who:'self',mood:'kids'})
+    },'option')).join('')))
+ }
+ if(item.position!=null)return out()
+ show(scene,'면접위원','“모둠 활동 마감이 내일입니다. 한 친구가 약속한 몫을 세 번 비웠어요. 다른 두 사람은 그 친구의 이름을 빼겠다고 합니다.”')
+ write(header('영세대 의예과　/　정시 1단계 통과','첫 질문, 무엇부터 할까요?')+
+ noteBox('수능 '+score.test+' · 서류 '+score.file+'<br>2단계 반영　수능 85% · 서류 10% · 면접 5%','tip')+
+ stack(['교사에게 진행 상황을 먼저 전합니다.','친구에게 먼저 무슨 일이 있는지 묻습니다.','시간이 없으니 남은 일부터 맡습니다.'].map((a,i)=>btn(a,()=>{item.position=i;save();out()},'option')).join(''))+
+ '<small>수업 중 협업을 다룬 창작 상황입니다. 실제 면접의 문항이나 채점표와 무관합니다.</small>')
+}
+
+function examples(){
+ modal('세 가족의 졸업 편지',noteBox('아래는 결말을 비교하도록 만든 가상 기록입니다. 첫 두 집은 아이 성향과 전공이 같습니다. 가족의 생활은 어땠을까요?','post')+
+ stack(exampleLetters.map(([name,text],i)=>btn(name+'<small>'+text+'</small>',()=>{preview=true;view='game';s=exampleFamily(setup,i);render()},'option')).join(''))+
+ btn('다른 장면 보기',samples,'text wide'))
+}
+function yearChart(years){
+ if(!years?.length)return ''
+ const lines=[['trust','신뢰','#126758',''],['stress','스트레스','#b5363d','5 3'],['diligence','성실','#60459b','2 2']]
+ const X=i=>years.length<2?182:30+i*322/(years.length-1),Y=amount=>115-amount
+ const chart=lines.map(([key,name,color,dash])=>{
+  const data=years.map((r,i)=>X(i)+','+Y(r[key])).join(' ')
+  return '<polyline points="'+data+'" fill="none" stroke="'+color+'" stroke-width="2.4" stroke-dasharray="'+dash+'"/>'+
+   years.map((r,i)=>'<circle fill="'+color+'" cx="'+X(i)+'" cy="'+Y(r[key])+'" r="2.9"><title>'+r.label+' '+name+' '+r[key]+'</title></circle>').join('')
+ }).join('')
+ const grid=[0,25,50,75,100].map(x=>'<text x="0" y="'+(Y(x)+3)+'">'+x+'</text><line x1="26" x2="358" y1="'+Y(x)+'" y2="'+Y(x)+'" stroke="#d6c5a5"/>').join('')
+ const labels=years.map((r,i)=>'<text text-anchor="middle" x="'+X(i)+'" y="135">'+r.label+'</text>').join('')
+ const key=lines.map(([k,name,color,dash])=>'<b style="color:'+color+'">'+(dash?k==='stress'?'┄ ':'··· ':'━ ')+name+'</b>').join('　')
+ const cells=years.map(r=>'<tr><th>'+r.label+'</th><td>'+r.trust+'</td><td>'+r.stress+'</td><td>'+r.diligence+'</td><td>'+r.bond+'</td></tr>').join('')
+ return '<details><summary>학년별 신뢰 · 스트레스 · 성실</summary><div class="timeline">'+key+
+ '<svg viewBox="0 0 376 145" width="100%" role="img" aria-label="학년별 월 평균. 세부 수치는 아래 표를 참조하세요.">'+grid+labels+chart+'</svg></div>'+
+ '<p class="sub">월말 기록이 있는 달만 평균에 포함합니다. 학년의 마지막 2월이나 아직 지나지 않은 달은 비어 있을 수 있어요.</p><table><thead><tr><th>학년</th><th>신뢰</th><th>스트레스</th><th>성실</th><th>부부</th></tr></thead><tbody>'+cells+'</tbody></table></details>'
 }

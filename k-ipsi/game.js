@@ -66,13 +66,13 @@ function familyLog(){
  const route=roadmap(s)
  const traits='<div class="stats3">'+skills.map(k=>meter(k,s[k])).join('')+meter('집중',s.집중)+meter('자율',s.자율)+meter('또래 관계',s.친구)+meter('행운',s.행운,'sun')+meter('예민함',s.예민,'hot')+meter(members[1]+'와 신뢰',s.다른신뢰)+'</div>'
  modal(s.name+'의 가족 수첩',noteBox(stamp(s)+' · '+towns[s.area][0]+' · '+(s.school||'가족 달력')+'<br>요즘 관심은 '+trackText(s)+'<br>들어준 바람 '+s.pledges+'회 · 지키지 못한 약속 '+s.broken+'회','tip')+
- childStats()+'<hr>'+traits+'<p class="sub">내 기력과 배우자는 두 보호자의 체력입니다. 신뢰는 나와 아이의 관계예요. 수치는 이 게임 안에서만 쓰는 지표입니다.</p>'+
+ childStats()+yearChart(schoolYears(s))+'<hr>'+traits+'<p class="sub">내 기력과 배우자는 두 보호자의 체력입니다. 신뢰는 나와 아이의 관계예요. 수치는 이 게임 안에서만 쓰는 지표입니다.</p>'+
  (year(s)>=7?noteBox(`<b>${route.hint}</b><br>교과 기록 ${route.내신} · 학종 준비 ${route.학종} · ${route.ready?'모평 흐름':'실전 예상'} ${route.정시}<br>학점 ${s.credits} / 192 · ${s.subjects.map(i=>menus[i].name).join(', ')||'공통과목'}<br><small>가상 준비도입니다. 모평은 최근 2회까지 반영합니다.</small>`):'')+
  '<details><summary>냉장고에 붙인 자석</summary>'+keepsakesPanel(s.keepsakes)+'</details>'+districtBox(s)+'<details><summary>가계 기록과 월 지출</summary>'+finance(s)+'</details><details><summary>학교 · 성적표 · 모의평가</summary>'+reportCards()+'</details><details open><summary>앨범에 남은 날들　'+s.album.length+'</summary>'+(memories||'기억에 남을 날이 여기에 쌓입니다.')+'</details><details><summary>최근 가족 일지</summary>'+hist+'</details>')
 }
 function finance(z){
  const b=budget(z)
- return '<div class="note">'+field(parents(z)[0]+' 급여',z.salary[0]+'만')+field(parents(z)[1]+' 급여와 수당',z.salary[1]+z.partner.money+'만')+field('정기 생활비',b.fixed+'만')+field('주거·대출 원리금',(b.housing+b.repay+b.interest)+'만')+field('수업 · 재수 추가비',(b.paid+b.repeat)+'만')+field('이동 · 여가',(b.rides+b.hobby[1])+'만')+'<hr>'+field('예금 / 보증금',z.현금+' / '+z.보증금+'만')+field('남은 대출',z.debt+'만')+field('순자산',z.현금+z.보증금-z.debt+'만')+'<p class="sub">부업·특별비와 사건 비용은 선택 즉시 잔액에 반영됩니다. 이자 월 0.4%, 원금 월 최대 20만 원 상환. 필수비가 모자라면 적자를 다음 달로 넘깁니다.</p></div>'
+ return '<div class="note">'+field(parents(z)[0]+' 급여',z.salary[0]+'만')+field(parents(z)[1]+' 급여와 수당',z.salary[1]+z.partner.money+'만')+field('정기 생활비',b.fixed+'만')+field('주거·대출 원리금',(b.housing+b.repay+b.interest)+'만')+field('수업 · 재수 추가비',(b.paid+b.repeat)+'만')+field('이동 · 여가',(b.rides+b.hobby[1])+'만')+'<hr>'+field('예금 / 보증금',z.현금+' / '+z.보증금+'만')+(year(z)===0?field('방과후 이용권 잔액',remainingCare(z)+'만'):'')+field('남은 대출',z.debt+'만')+field('순자산',z.현금+z.보증금-z.debt+'만')+'<p class="sub">부업·특별비와 사건 비용은 선택 즉시 잔액에 반영됩니다. 이자 월 0.4%, 원금 월 최대 20만 원 상환. 필수비가 모자라면 적자를 다음 달로 넘깁니다.</p></div>'
 }
 function reportCards(){
  return s.academic.map((v,i)=>'<details><summary>고'+(Math.floor(i/2)+1)+' · '+(i%2+1)+'학기　'+v.score+'점</summary>'+termTable(v)+'</details>').join('')+[...(s.lastMock||[]),...s.mock].map(t=>noteBox((t.turn>=120?'재수':'고3')+' '+((t.turn+2)%12+1)+'월 모평'+scoreTable(t))).join('')+(s.lastExam?noteBox('고3 수능 · '+weatherDB[s.lastExam.type].name+scoreTable(s.lastExam)):'')+(s.sat&&month(s)!==11?scoreTable(s.sat):'')+(!s.academic.length?'고등학교 진학 뒤 기록이 열립니다.':'')
@@ -89,7 +89,7 @@ function soundToggle(){
 function navBar(){
  const sound=btn('<span id="sound-toggle">'+(hasSound?'소리 켬':'소리 끔')+'</span>',soundToggle)
  $('nav').innerHTML=(view==='start'?btn('하는 법',help):btn('수첩',familyLog)+btn(preview?'체험 종료':'저장·홈',goHome))+sound
- $('foot').innerHTML='<span>'+(problem||(preview?'한 장면 미리보기 · 본편 저장과 별개':view==='start'?'PLAY LAND　 /　두 번째 봄':'이 기기에 자동 저장 · 가상 전형'))+'</span>'+btn('게임 안내',help)
+ $('foot').innerHTML='<span>'+(problem||(preview?(s?.sample==='letters'?'결말 비교용 가상 기록 · 저장하지 않음':'한 장면 미리보기 · 본편 저장과 별개'):view==='start'?'PLAY LAND　 /　두 번째 봄':'이 기기에 자동 저장 · 가상 전형'))+'</span>'+btn('게임 안내',help)
 }
 function show(scene,who,line,extra='',opts={}){
  resetView(opts.view||'game',!opts.still)
@@ -121,10 +121,10 @@ function launch(random){
  else run()
 }
 const samplesList=[
- ['첫 공연과 대체 근무',0,'intro'],['아이의 반대 제안',92,'pushback'],['과외 첫날',13,'tutor'],['피부과와 학원',52,'acne'],['선생님의 전화',66,'smoke'],['첫사랑의 약속',61,'crush'],['부부의 저녁 당번',69,'spat'],['수행평가 실험실',87,'experiment'],['간식과 학원 픽업',79,'route'],['방학과 어학연수',64,'holiday'],['배우자가 들은 정보',87,'lead'],['현강 광클',101,'rush'],['수능 전 기도',115,'pray'],['수능 마지막 12분',116,'exam'],['수시 6장부터 졸업까지',114,'apply']
+ ['첫 공연과 대체 근무',0,'intro'],['화요일의 돌봄',1,'care'],['아이의 반대 제안',92,'pushback'],['과외 첫날',13,'tutor'],['피부과와 학원',52,'acne'],['선생님의 전화',66,'smoke'],['첫사랑의 약속',61,'crush'],['부부의 저녁 당번',69,'spat'],['수행평가 실험실',87,'experiment'],['간식과 학원 픽업',79,'route'],['방학과 어학연수',64,'holiday'],['배우자가 들은 정보',87,'lead'],['단톡방 팩트 체크',113,'notice'],['현강 광클',101,'rush'],['수능 전 기도',115,'pray'],['수능 마지막 12분',116,'exam'],['수시 6장부터 졸업까지',114,'apply'],['정시 의예과 면접',118,'winterStage']
 ]
 function samples(){
- modal('한 장면 먼저','<p class="small">선택한 가족으로 한 장면을 체험합니다. 첫사랑과 병원 이야기 등은 다음 장면도 미리 볼 수 있어요.</p><div class="two">'+samplesList.map(([name,turn,k])=>btn(name,()=>sample(k,turn),'')).join('')+'</div>')
+ modal('한 장면 먼저','<p class="small">선택한 가족으로 한 장면을 체험합니다. 첫사랑과 병원 이야기 등은 다음 장면도 미리 볼 수 있어요.</p><div class="two">'+samplesList.map(([name,turn,k])=>btn(name,()=>sample(k,turn),'')).join('')+'</div><hr>'+btn('결말 비교 · 같은 의예과, 다른 편지',examples,'mint wide'))
 }
 function sample(k,turn){
  setClose();preview=true;view='game';s=makeFamily(setup,Math.floor(Math.random()*4294967296));s.turn=turn;s.sample=k
@@ -142,7 +142,14 @@ function sample(k,turn){
  if(k==='pushback'){s.피로=82;s.스트레스=74;s.plan={...s.plan,pace:2,lesson:2,hobby:6};s.wish=0}
  if(k==='intro')issueMonth(s)
  else if(k==='apply')s.queue.push({kind:'apply'})
+ else if(k==='winterStage'){
+  s.turn=117;recordTerm(s);s.turn=turn
+  s.admission='정시';s.regular=[1]
+  s.winterFreeze={1:{type:'단계형',invited:true,test:94,file:88,threshold:89}}
+  queueKey(s,k)
+ }
  else if(k==='lead')s.queue.push(dynamicArticle(s))
+ else if(k==='notice')return takeAction(actions.find(a=>a.key==='verify'))
  else queueKey(s,k)
  render()
 }
@@ -175,7 +182,7 @@ function render(){
   else return finishSample()
  }
  if(!item)return planner()
- const views={pushback:offerView,keep:keepView,event:eventView,receipt:receiptView,holiday:holidayView,holidayResult:holidayResult,dream:dreamView,school:schoolView,placement:placementView,course:courseView,term:termView,mock:mockView,apply:applyView,regular:regularView,exam:examView,decisions:decisionsView,end:endChoice,retake:retakeView,clash:clashView,additional:additionalView,recommend:recommendView,audition:auditionView,shortlist:shortlistView,pray:prayView,clinic:clinicView,talk:talkView,route:routeView,rubric:rubricView,experiment:experimentView,rush:rushView,interview:interviewView,essay:essayView,wait:waitView}
+ const views={boxes:boxesView,notice:verificationView,care:careView,winterStage:winterStageView,pushback:offerView,keep:keepView,event:eventView,receipt:receiptView,holiday:holidayView,holidayResult:holidayResult,dream:dreamView,school:schoolView,placement:placementView,course:courseView,term:termView,mock:mockView,apply:applyView,regular:regularView,exam:examView,decisions:decisionsView,end:endChoice,retake:retakeView,clash:clashView,additional:additionalView,recommend:recommendView,audition:auditionView,shortlist:shortlistView,pray:prayView,clinic:clinicView,talk:talkView,route:routeView,rubric:rubricView,experiment:experimentView,rush:rushView,interview:interviewView,essay:essayView,wait:waitView}
  if(!views[item.kind])throw Error('누락된 장면 '+item.kind)
  if(item.kind==='pray'&&Number.isInteger(item.site))calmView(item.site)
  else views[item.kind](item)
@@ -189,10 +196,12 @@ function eventView(item){
   return btn(text+(costs.length?'<small>'+compactEffects(costs.join('　'))+'</small>':''),()=>{
     const reply=chooseArticle(s,item,i);if(!reply)return
     const mood=e.mood==='shy'&&item.id!=='dateExam'?'shy':/스트레스\+[4-9]/.test(reply.effect)?'quiet':e.mood==='quiet'?'kids':/열정\+|친구\+/.test(reply.effect)?'cheer':e.mood
-    complete(e.title,reply.body,reply.effect,{...e,mood,upset:false},null,false)
+    complete(e.title,reply.body,reply.effect,{...e,mood,upset:false},item.id==='tutor2'?'boxes':null,false)
   },'option',item.id==='loan'&&i===0&&s.현금<80||spend>0&&spend>s.현금&&e.options.some(a=>!a[1].includes('현금-')))
  }).join('')
- write(header(item.source==='tip'?'가족 대화방　/　들어온 소식':stamp(s)+'　/　오늘의 일',e.title)+stack(a)+'<hr>'+balanceLine())
+ const verify=actions.find(a=>a.key==='verify')
+ const check=item.source==='tip'?(s.flags.checked>=s.turn?noteBox('최근 공고와 날짜를 대조했어요.','tip'):btn('결정 전 공고 확인 · 부모 행동 1회 / 3h',()=>takeAction(verify),'text wide',!!actionReason(s,verify))):''
+ write(header(item.source==='tip'?'가족 대화방　/　들어온 소식':stamp(s)+'　/　오늘의 일',e.title)+stack(a)+check+'<hr>'+balanceLine())
 }
 function balanceLine(){return '<div class="space small"><span>가족 통장</span><b>'+s.현금.toLocaleString('ko-KR')+'만 원</b></div>'}
 function receiptView(item){
@@ -258,6 +267,7 @@ function actionSheet(){
    const reason=actionReason(s,a)
    return btn(a.label+' · '+(a.key==='overtime'?'6~17':a.hours)+'h<small>'+(reason||a.desc)+'</small>',()=>{
     if(a.key==='overtime')jobPanel()
+    else if(['success','caution'].includes(a.key))peerPanel(a)
     else takeAction(a)
    },'option',!!reason)
   }).join('')+'</div>')

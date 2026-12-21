@@ -245,6 +245,19 @@ test('the staged serve waits for a quiet street with a body to hit, slows it, an
   assert.ok(w.belt.orb && !w.belt.orb.staged)
 })
 
+test('halfway through its wait a staged serve lets a body come closer', () => {
+  const w = street(nightFor(save()), 1)
+  w.player.x = 250
+  foe(w, w.player.x + (STAGED.near + STAGED.clear) / 2)
+  const e = foe(w, w.player.x - STAGED.clear - 40)
+  feedBall(w, { kind: 'bat', fin: true, dir: 1 })
+  for (let i = 0; i < 60 * (STAGED.wait / 2 - 0.5); i++) stepBall(w, 1 / 60)
+  assert.ok(!w.belt.orb, 'a body inside `clear` holds it while it can still wait')
+  for (let i = 0; i < 60; i++) stepBall(w, 1 / 60)
+  assert.ok(w.belt.orb?.staged, 'then it goes')
+  assert.equal(w.belt.orb.dir, Math.sign(e.x - w.player.x), 'at the body out of reach, not the close one')
+})
+
 test('a staged serve waits STAGED.wait s at most, and a night stages two at most', () => {
   const w = street(nightFor(save()), 1)
   foe(w, w.player.x + 60)

@@ -32,10 +32,11 @@ export const ready = (w) =>
   ballOpen(w.run, w.stage)
 // A new profile's first serves (sim/teach.js NIGHT_GATES staged): on a full gauge the ball
 // waits for its moment, nobody within `clear` px (and `across` px off her row) and a body on
-// screen within `reach` px to take the return, and leaves toward that body. Out and back it
-// plays slow: the street at a third of its pace, the return at `pace`. After `wait` s of
-// fighting on a full gauge the next hit serves as usual.
-export const STAGED = { clear: 150, across: 80, reach: 330, wait: 12, pace: 0.6 }
+// screen `clear` to `reach` px away to take the return, and leaves toward that body. Halfway
+// through `wait` s of fighting it settles for nobody within `near` px; after that the next hit
+// serves as usual. Out and back it plays slow: the street at a third of its pace, the return
+// at `pace`.
+export const STAGED = { clear: 150, across: 80, near: 90, reach: 330, wait: 12, pace: 0.6 }
 // Every bat can charge the ball. The first colour of the night rewards
 // a different route to it. Additional threads bring flight effects only.
 export function favourite(first, hit) {
@@ -133,20 +134,22 @@ function stagedMoment(w, dt) {
   if (!(b.pulse >= FULL) || w.phase !== 'fight' || !ready(w) || !stagedServe(w.run)) return
   b.stagedWait = (b.stagedWait || 0) + dt
   if (b.stagedWait >= STAGED.wait || b.lastPitchAt > w.time || p.dying || PINNED.has(p.st)) return
-  if (!clearAround(w, STAGED.clear, STAGED.across)) return
-  const e = stagedTarget(w)
+  const patient = b.stagedWait < STAGED.wait / 2
+  if (!clearAround(w, patient ? STAGED.clear : STAGED.near, patient ? STAGED.across : 48)) return
+  const e = stagedTarget(w, 0, STAGED.reach, STAGED.clear)
   if (e) serve(w, Math.sign(e.x - p.x) || p.dir, true)
 }
-// the nearest body on screen within `reach`, walking in or on its feet; toward `dir` if given
+// the nearest body on screen `min` to `reach` px away, walking in or on its feet; toward `dir`
+// if given
 const FLOORED = new Set(['down', 'getup', 'knock', 'air', 'grabbed'])
-function stagedTarget(w, dir = 0, reach = STAGED.reach) {
+function stagedTarget(w, dir = 0, reach = STAGED.reach, min = 0) {
   const p = w.player
   let best = null,
     d = reach
   for (const e of w.enemies) {
     if (e.dead || e.ally || e.gone || e.hidden || FLOORED.has(e.st) || !w.onScreen(e.x, 12)) continue
     const dx = Math.abs(e.x - p.x)
-    if (dx > d || (dir && Math.sign(e.x - p.x) !== dir)) continue
+    if (dx > d || dx < min || (dir && Math.sign(e.x - p.x) !== dir)) continue
     best = e
     d = dx
   }

@@ -105,6 +105,10 @@ function planPreview(s,p=s.plan){
  const spirit=Math.round((59-s.열정)*.065+(honor?3:defer?0:-1)+(p.subject===s.affinity&&p.lesson!==5?1:0)+(style.fit>1.08?1:0)-(s.스트레스>60?3:0)-(missed?7:0))
  return {...b,style,honor,defer,missed,fatigue,tension,spirit}
 }
+function estimateTired(s,b,p=s.plan){
+  const after=limit(s.피로+b.fatigue)
+  return limit(after-(p.hobby===3?3:0))-s.피로
+}
 function settlePlan(s){
  const p=s.plan,b=planPreview(s),y=year(s),k=skills[p.subject],t=s.temper
  if(b.blocked)return null

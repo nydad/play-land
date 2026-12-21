@@ -346,4 +346,80 @@ test('중급 가정의 월 43만 원, 이동 9시간과 부모 당번 18시간',
  const b=e.budget(s,{...s.plan,lesson:1,hobby:1,drive:0})
  same([b.fixed,b.housing,b.paid,b.rides,b.net,b.travel,b.transport.mine],[352,92,33,7,43,9,18])
 })
+test('아이가 가져온 원서는 자격을 확인하고 약속은 지원 여부로만 판단',()=>{
+ assert(e.colleges.every(c=>e.wishLines[c.major].length===2))
+ for(const regular of [true,false])for(let i=0;i<24;i++){
+  const s=graduate(110+i)
+  s.turn=regular?118:114;e.clearMonth(s);s.interests[i%4]=100
+  const pick=e.childCard(s,regular)
+  assert(pick&&pick.field===i%4)
+  assert(!e.eligibility(s,pick))
+  if(!regular)assert(!e.canApply(s,pick.id,[]))
+  assert(e.discussApplication(s,regular,true))
+  assert(!e.discussApplication(s,regular,true))
+  assert.equal(s.extra.부모시간,2)
+  const both=structuredClone(s),loose=structuredClone(s)
+  assert(e.resolveApplicationTalk(both,regular,[pick.id]))
+  both.offers=[]
+  const before=both.신뢰
+  assert(!e.resolveApplicationTalk(both,regular,[]));assert.equal(both.신뢰,before)
+  assert(e.resolveApplicationTalk(loose,regular,[]))
+  assert.equal(both.broken+1,loose.broken)
+  assert(both.신뢰>loose.신뢰&&both.스트레스<loose.스트레스)
+  assert(e.applicationEcho(both,-1).includes(pick.title))
+  assert(e.applicationEcho(both,pick.id).includes('수업표'))
+  assert(e.applicationEcho(loose,-1).includes('지원 얘기'))
+ }
+})
+test('11개 생활권의 라이딩 퍼즐과 식사·우회비·시각 계산',()=>{
+ const skies=new Set()
+ for(let seed=0;seed<32;seed++)for(let area=0;area<e.towns.length;area++){
+  const s=fresh(seed);s.area=area
+  for(const meal of [0,1,2])for(const driver of [0,1,2]){
+   const q=e.pickupPlan(s,driver,meal,false,false)
+   const bypass=e.pickupPlan(s,driver,meal,false,true)
+   const late=e.pickupPlan(s,driver,meal,true,true)
+   skies.add(q.raining)
+   assert.equal(q.time,q.eating+q.ride+4)
+   assert.equal(q.time-bypass.time,driver===2?0:q.raining?8:4)
+   assert.equal(bypass.cost-q.cost,Number(driver!==2))
+   assert.equal(late.margin,bypass.margin+30)
+   assert(late.margin>=0)
+   assert.match(q.fmt,/^17:[0-5][0-9]$/)
+   s.partner.hours=0;assert(e.pickupPlan(s,1,meal,false).reason)
+  }
+ }
+ assert.equal(skies.size,2)
+})
+test('이사 가견적에 실제 계약과 동일한 월말 수지·이동 시간·등록 유지를 적용',()=>{
+ const s=fresh(31,{diff:0});s.turn=113;s.현금=5400;s.school=e.towns[s.area][5][1]
+ s.schoolArea=s.area;s.plan.lesson=3;s.flags.classUntil=116
+ e.clearMonth(s)
+ const original=structuredClone(s)
+ for(let i=0;i<e.towns.length;i++){
+   if(i===s.area)continue
+   const proposal=e.relocationPreview(s,i,false)
+   const copy=structuredClone(s)
+   assert(e.relocate(copy,i,false))
+   same(proposal.after,e.budget(copy))
+   same(s,original)
+ }
+ assert.equal(e.relocationPreview(s,s.area,false),null)
+ const medical=fresh(0);medical.area=6;medical.schoolArea=6;medical.school=e.towns[6][5][0]
+ medical.현금=4000
+ for(medical.turn=48;medical.turn<117;medical.turn++)e.recordLocation(medical)
+ medical.registered=24;medical.offers=[24]
+ assert.equal(e.relocationPreview(medical,0,false).signUp,null)
+ assert.equal(e.relocationPreview(medical,5,false).signUp,24)
+ assert.equal(medical.registered,24)
+})
+test('운동과 휴식의 피로 예상은 상하한을 반영한다',()=>{
+ const s=fresh(9)
+ for(const h of [0,3,6])for(const f of [2,40,95]){
+  s.plan.hobby=h;s.피로=f
+  const b=e.planPreview(s)
+  const expected=Math.min(100,Math.max(0,f+b.fatigue))
+  assert.equal(e.estimateTired(s,b),Math.max(0,expected-(h===3?3:0))-f)
+ }
+})
 console.log(n+'개 규칙 묶음 통과')

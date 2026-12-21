@@ -68,7 +68,7 @@ function epilogue(s,id){
    counts.news=keys.filter(k=>k==='success'||k==='caution').length
    counts.agreed=s.history.filter(h=>h.agreed).length
  }
- return {id,metrics,origin,counts,headline,body,place,tie,duo,memories,years:schoolYears(s),quote:lastWords(s,metrics),keepsakes:s.keepsakes,cost,signature,trait,echo,runId:[s.seed,s.turn,s.family.mom,s.family.girl,s.family.diff,s.edition||''].join('-'),
+ return {id,metrics,origin,counts,chosen:applicationEcho(s,id),headline,body,place,tie,duo,memories,years:schoolYears(s),quote:lastWords(s,metrics),keepsakes:s.keepsakes,cost,signature,trait,echo,runId:[s.seed,s.turn,s.family.mom,s.family.girl,s.family.diff,s.edition||''].join('-'),
     title:c?c.title+' 입학':'대학 진학을 내려놓은 봄',
     description:c?s.admission+' · '+(s.admission==='수시'?c.kind:s.admission==='추가모집'?'결원 선발':c.group+'군')+' · '+(year(s)===10?'한 번 더 도전한 해':'졸업하던 해'):'원서를 접고 다음 일정을 직접 정했다.'}
 }

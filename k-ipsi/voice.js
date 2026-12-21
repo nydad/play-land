@@ -220,7 +220,7 @@ function offerView(){
  const describe=p=>{
   const b=planPreview(s,p)
   const load=p.lesson===5?'':(' · '+['가볍게','평소대로','집중해서'][p.pace])
-  return lessons[p.lesson].name+load+' · '+hobbies[p.hobby][0]+'<br><small>아이 '+b.childHours+'h · 피로 '+times(b.fatigue)+' · 월말 '+times(b.net)+'만</small>'
+  return lessons[p.lesson].name+load+' · '+hobbies[p.hobby][0]+'<br><small>아이 '+b.childHours+'h · 피로 '+times(estimateTired(s,b,p))+' · 월말 '+times(b.net)+'만</small>'
  }
  const decide=yes=>{
    const r=respondToOffer(s,yes)

@@ -160,3 +160,10 @@ button,select,summary{touch-action:manipulation}
 .comparison strong{color:var(--pine)}
 .comparison p{font-size:12px;line-height:1.5;margin:3px 0 0}
 @media(max-width:480px){.comparison{font-size:14px;padding:7px}.comparison small{font-size:12px}}
+
+.rideMap{border:2px solid #604354;box-shadow:0 2px #ce9069;margin-bottom:13px;background:#fffdf1;padding-bottom:4px}
+.rideMap svg{display:block;width:100%;image-rendering:pixelated}
+.rideMap .space{padding:0 8px;margin:0;gap:3px}
+.ruler{display:flex;position:relative;margin:11px 9px;height:10px;background:#decfb3}
+.ruler span{background:#357997}.ruler span:nth-child(2){background:#d58543}.ruler span:nth-child(3){background:#558253}
+.ruler b{position:absolute;top:-5px;height:20px;width:3px}

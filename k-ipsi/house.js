@@ -157,3 +157,32 @@ function verificationView(item){
   complete(ok?'두 사람이 같은 줄을 찾았다':'배우자가 다른 줄을 짚었다',back+' 다음 두 달까지는 들은 정보를 먼저 대조한다.',effect,scene)
  },'option')).join(''))+'<small>정답을 놓쳐도 공고를 확인한 효과는 유지돼요. 사례에 따라 공식 원칙과 가상의 학교 규정이 섞여 있습니다.</small>')
 }
+// 학원가에서 벌어지는 30분짜리 식사·픽업 퍼즐. 별관 앞은 도보로만 들어간다.
+function pickupPlan(s,driver,meal,late,detour=false){
+ const raining=roll(s,'rain')<.5
+ const minutes=Math.min(22,towns[s.area][3])
+ const bypass=detour&&driver!==2
+ const road=bypass?minutes-4:minutes+(raining?4:0)
+ const modes=[['내가 태우기',road,2,'부모시간+3 체력-3'],[parents(s)[1]+'에게 부탁',road+3,2,'배우자-5 동반시간+2'],['셔틀 한 정거장',minutes+8,1,'자율+2']]
+ const meals=[['미리 싼 주먹밥',9,0,'부모시간+1'],['분식집 한 끼',22,1,'친구+2'],['수업 뒤 저녁',0,2,'신뢰+2']]
+ const walk=4,tr=modes[driver],food=meals[meal]
+ const time=tr[1]+food[1]+walk,deadline=late?60:30,margin=deadline-time
+ const cost=tr[2]+food[2]+Number(bypass)
+ const fmt=(17+Math.floor(time/60))+':'+String(time%60).padStart(2,'0')
+ const fx=tr[3]+' '+food[3]+' 현금-'+cost+(late?' 피로+4 시간+2':' 집중+2')+(margin>=0?' 열정+2':' 스트레스+3')+(meal===2?' 피로+2':'')
+ const available=driver!==1||s.partner.hours-s.extra.동반시간>=2
+ const reason=!available?'배우자의 동행 시간이 부족해요.':cost>s.현금?'지금 통장 잔액이 부족해요.':''
+ const result=margin<0?'늦는다고 미리 연락했다. 앞쪽 설명은 다음 수업 시작 전에 다시 듣기로 했다.':
+   meal===2?late?'저녁 약속이 한 반 더 늦어졌다. 기다리는 동안 챙겨 온 간식부터 먹었다.':'수업이 끝나면 뭘 먹을지 두 가지를 골라 문자로 보냈다.':
+   late?'늦은 반 덕분에 밥을 다 먹고 들어갔다. 그만큼 귀가도 늦어졌다.':
+   margin===0?'신발 끈을 고쳐 매고 종이 울리는 순간 별관에 도착했다.':'가방을 벗고 숨을 고를 시간이 있었다.'
+ return {raining,modes,meals,walk,driver,meal,bypass,ride:tr[1],eating:food[1],time,deadline,margin,cost,fmt,fx,reason,result}
+}
+function relocationPreview(s,index,loan){
+ const info=relocation(s,index,loan)
+ if(!info.eligible)return null
+ const copy=structuredClone(s)
+ if(!relocate(copy,index,loan))return null
+ const before=budget(s),after=budget(copy)
+ return {info,before,after,school:copy.school||'배정 전',commute:copy.commute,signUp:copy.registered}
+}

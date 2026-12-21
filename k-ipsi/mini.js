@@ -43,33 +43,67 @@ function talkView(){
  }
  draw(0,0)
 }
-function routeView(){
- const pickup=Math.min(towns[s.area][3],22),extra=roll(s,'rain')<.5?4:0
- const modes=[['내가 태우기',pickup+extra,2,'부모시간+3 체력-3'],[parents(s)[1]+'에게 부탁',pickup+3+extra,2,'배우자-5'],['셔틀 한 정거장',pickup+8,1,'자율+2']]
- const meals=[['미리 싼 주먹밥',9,0,'부모시간+1'],['분식집 한 끼',22,1,'친구+2'],['수업 직후 함께 저녁',0,2,'신뢰+2']]
- const scene={place:7,who:'self'}
- const draw=(mode,meal,late)=>{
-  const tr=modes[mode],food=meals[meal]
-  const minutes=tr[1]+food[1]+4,limitTime=late?60:30,inTime=minutes<=limitTime,price=tr[2]+food[2]
-  const fmt='17:'+String(minutes).padStart(2,'0')
-  show(scene,s.name+'의 문자','“17시 하교! 수업은 17시 30분, 별관까지 마지막 4분은 걸어가야 해.”')
-  const modeBtns=modes.map(([label,n],i)=>btn(label+'<small>'+n+'분</small>',()=>draw(i,meal,late),mode===i?'on':'',i===1&&!s.partner.hours)).join('')
-  const foodBtns=meals.map(([label,n],i)=>btn(label+'<small>'+(n?n+'분':'간식 챙김')+'</small>',()=>draw(mode,i,late),meal===i?'on':'')).join('')
-  write(header('라이딩 퍼즐　/　17시 출발','30분 안에 도착할까?')+noteBox('현재 동네는 '+towns[s.area][0]+'입니다. '+(extra?'비가 와서 차로는 4분이 더 걸려요.':'지금 차가 잘 빠지고 있어요.')+' 식사와 이동을 함께 고르세요.','post')+
-  '<div class="three">'+modeBtns+'</div><hr><div class="three">'+foodBtns+'</div>'+
-  noteBox(field('도착 예상',fmt+' · '+price+'만 원')+
-   field('입실 마감',late?'18:00':'17:30')+field(inTime?'남은 시간':'늦는 시간',Math.abs(limitTime-minutes)+'분'),inTime?'tip':'alert')+
-  row(btn(late?'원래 반으로':'늦은 반 문의',()=>draw(mode,meal,!late),'pale')+btn('일정 확정',()=>{
-   const fx=tr[3]+' '+food[3]+' 현금-'+price+(late?' 피로+4 시간+2':' 집중+2')+(inTime?' 열정+2':' 스트레스+3')+(meal===2?' 피로+2':'')
-   s.plan.drive=mode
-   award('별관에 도착한 시각',fmt+'. '+(inTime?late?'늦은 반 덕분에 밥을 다 먹고 들어갔다. 그만큼 귀가도 늦어졌다.':'가방을 벗고 숨을 고를 시간이 있었다.':'늦는다고 미리 연락했다. 앞쪽 설명은 다음 수업 시작 전에 다시 듣기로 했다.'),fx,{place:meal===1?14:7,who:'self',mood:inTime?'cheer':'kids'})
-  },'gold'))+'<p class="sub">오늘은 한 번의 체험 수업입니다. 이동 방식은 다음 계획에 남아 언제든 조정할 수 있어요.</p>')
+function rideMap(q){
+ const rain=q.raining
+ const house=(x,y,w,color,top,windows)=>{
+  let pane=''
+  for(let j=y+6;j<61;j+=10)for(let k=5;k<w-6;k+=10)pane+=`<rect x="${x+k}" y="${j}" width="6" height="7" fill="${(j+k)%4===1?'#ffd77b':windows}"/>`
+  return `<rect x="${x}" y="${y}" width="${w}" height="${72-y}" fill="${color}"/><rect x="${x-2}" y="${y-4}" width="${w+4}" height="5" fill="${top}"/>${pane}`
  }
- draw(0,0,false)
+ const trees=[5,72,184,191,266,341].map(x=>`<path d="M${x} 76 v-18" stroke="#57434d" stroke-width="4"/><path d="M${x-8} 59v-9h4v-5h9v4h4v11h-4v4h-10v-5Z" fill="#406559"/><path d="M${x-7} 57v-7h4v-4h7v4h-4v7Z" fill="#8baf67"/>`).join('')
+ const drops=!rain?'':Array.from({length:47},(_,i)=>`<path d="M${(i*169)%360} ${i*41%71} l-2 5" stroke="#fff" opacity=".56" stroke-width="1.5"/>`).join('')
+ const showBus=q.driver===2
+ const car=showBus?`<path fill="#e7a346" stroke="#43394c" stroke-width="2" d="M2 75H47V81H51V96H2Z"/><path fill="#fbe073" d="M4 77H44V90H4Z"/><path stroke="#486276" stroke-width="8" d="M7 82H13M16 82H22M25 82H31M35 82H43"/>`:
+  `<path d="M1 96V85H7L12 79H31L37 85H45V88H49V96Z" fill="${q.driver?'#efb655':'#e5795a'}" stroke="#43394c" stroke-width="2"/><path d="M11 86L15 81H21V86ZM24 81H30L34 86H24Z" fill="#d8f0f3"/>`
+ const carX=q.margin>=0?225:Math.round(50+110*q.deadline/q.time)
+ const positions=[['하교',43],['식사',138],['별관',302]]
+ const labels=positions.map(([name,x],i)=>`<g transform="translate(${x} 7)"><rect x="-23" y="-2" width="46" height="21" rx="3" fill="${i===1&&q.meal===2?'#465370':'#302c48'}"/><text text-anchor="middle" x="0" y="13" fill="#fff1bf" font-size="13" font-weight="700">${i===1&&q.meal===2?'간식':name}</text></g>`).join('')
+ const progress=q.margin>=0?'#24745d':'#aa3e3a'
+ return `<div class="rideMap"><svg viewBox="0 0 360 106" role="img" aria-label="${q.bypass?'우회 도로':showBus?'학원 셔틀':'학교 앞 큰길'}로 가면 ${q.fmt} 도착" shape-rendering="crispEdges">
+ <rect width="360" height="106" fill="${rain?'#93adbd':'#ffd28d'}"/>
+ <path fill="${rain?'#bbccd2':'#ffe2ac'}" d="M0 24h70V19H108v-7h21v5h48v7h40v6h90v-5h40v-4h13v44H0Z"/>
+ ${[0,1,2,3,4,5,6,7,8,9].map(i=>house(i*41-12,38-(i*11)%20,35,rain?'#95a1b2':'#cda197','#ad8d96',rain?'#bdd0d6':'#f1be96')).join('')}
+ ${house(13,39,56,'#f5ce8d','#894253','#648496')}
+ <path d="M25 36v-4h8v-5h15v5h7v5" fill="#a55056"/><rect x="37" y="30" width="9" height="8" fill="#fff6cd"/>
+ ${house(110,46,56,'#efd29c','#783b50','#8b6271')}
+ <rect x="105" y="48" width="65" height="10" fill="#cc5a51"/>
+ <path d="M109 53H168" stroke="#ffe5ac" stroke-dasharray="7 7" stroke-width="10"/>
+ ${house(278,31,49,'#677994','#38465f','#accfe1')}
+ <rect x="270" y="44" width="15" height="31" fill="#915261"/><rect x="271" y="45" width="12" height="26" fill="#f5b769"/>
+ <rect x="0" y="72" width="360" height="34" fill="#57536a"/>
+ <path d="M0 73H360" stroke="#e3d5bd" stroke-width="5"/><path d="M0 95H360" stroke="#e1c274" stroke-width="2" stroke-dasharray="15 8"/>
+ <path d="M316 80H344" stroke="#faf4dc" stroke-width="18" stroke-dasharray="4 3"/>
+ ${trees}<g transform="translate(${carX} 0)">${car}<path stroke="#fff5c7" stroke-width="4" d="M45 90h4"/><path stroke="#322e46" stroke-width="8" d="M8 96h9M35 96h9"/><path stroke="#c2c5cd" stroke-width="4" d="M10 96h5M37 96h5"/></g>
+ ${drops}${labels}
+ </svg><div class="ruler" aria-hidden="true"><span style="flex-basis:${100*q.ride/60}%"></span><span style="flex-basis:${100*q.eating/60}%"></span><span style="flex-basis:${100*q.walk/60}%"></span><b style="left:calc(${q.deadline/60*100}% - 2px);background:${progress}"></b></div>
+ <div class="space"><small>이동 ${q.ride}분 · 식사 ${q.eating}분 · 도보 4분</small><b style="color:${progress}">${q.fmt}</b></div></div>`
+}
+function routeView(){
+ const scene={place:7,who:'self'}
+ const draw=(mode,meal,late,detour=false,still=true)=>{
+  const q=pickupPlan(s,mode,meal,late,detour)
+  show(scene,s.name+'의 문자','“17시 하교! 수업은 17시 30분, 별관까지 마지막 4분은 걸어가야 해.”',
+   '<div class="paperMini">'+towns[s.area][0]+'　'+(q.raining?'비가 와서 큰길은 4분 더 걸려요.':'학교 앞 큰길이 한산합니다.')+'</div>',{still})
+  const modeBtns=q.modes.map(([label,n],i)=>btn(label+'<small>'+n+'분</small>',()=>draw(i,meal,late,i!==2&&q.bypass),mode===i?'on':'',i===1&&s.partner.hours-s.extra.동반시간<2)).join('')
+  const foodBtns=q.meals.map(([label,n],i)=>btn(label+'<small>'+(n?n+'분':'지금은 간식')+'</small>',()=>draw(mode,i,late,q.bypass),meal===i?'on':'')).join('')
+  write(header('라이딩 퍼즐　/　17시 출발','30분 안에 도착할까?')+
+   rideMap(q)+'<div class="three">'+modeBtns+'</div>'+
+   (mode===2?'<p class="sub">셔틀은 정해진 노선으로만 달립니다.</p>':
+    btn(q.bypass?'큰길로 돌아가기':'우회 도로 · '+(q.raining?8:4)+'분 단축, 1만 원 추가',()=>draw(mode,meal,late,!q.bypass),'text wide'))+
+   '<div class="three">'+foodBtns+'</div>'+
+   noteBox(field('도착 예상',q.fmt+' · '+q.cost+'만 원')+
+    field('입실 마감',late?'18:00':'17:30')+field(q.margin>=0?'남은 시간':'늦는 시간',Math.abs(q.margin)+'분'),q.margin>=0?'tip':'alert')+
+   (q.reason?noteBox(q.reason,'alert'):'')+
+   row(btn(late?'원래 반으로':'늦은 반 문의',()=>draw(mode,meal,!late,q.bypass),'pale')+btn('일정 확정',()=>{
+    s.plan.drive=mode
+    award('별관에 도착한 시각',q.fmt+'. '+q.result,q.fx,{place:meal===1?14:7,who:'self',mood:q.margin>=0?'cheer':'kids'})
+   },'gold',!!q.reason))+
+   '<p class="sub">오늘은 체험 수업입니다. 다음 달력에도 쓸 이동 수단은 나중에 바꿀 수 있어요. 늦은 반은 저녁 시간을 더 씁니다.</p>'+
+   (s.현금<4?btn('이번엔 체험만 쉬고 집에 가기',()=>award('학원 앞 길을 익혔다','오늘은 집에서 쉬고 학교 질문 시간을 알아보기로 했다.','피로-3 신뢰+1',{place:7,who:'self'}),'mint wide'):''))
+ }
+ draw(0,0,false,false,false)
 }
 
-
-// 수행평가. 플레이어는 아이 시점에서 수업 시간 안에 평가 기준에 맞는 근거를 고른다.
 function rubricView(){
  const senior=year(s)>6,scene={place:2,who:'teacher'}
  const clues=senior?['자료의 출처','수치 비교','일반화의 한계']:['구체적인 장면','자기 해석','친구 질문에 답하기']

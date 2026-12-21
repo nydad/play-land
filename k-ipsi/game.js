@@ -256,7 +256,7 @@ function planner(still=false){
  '<div class="two">'+ select('hobby','실제 일정',hobbies.map(h=>h[0]+' '+h[1]+'만'),p.hobby)+
  (b.honor?'<span class="tip" style="margin:0;align-self:end">함께 정한 약속</span>':row(btn('들어주기',()=>{p.hobby=s.wish;p.intent=1;save();planner(true)},'icon mint')+btn(b.defer?'약속 취소':'다음 달',()=>{p.intent=b.defer?0:2;save();planner(true)},'icon',!!pledge)))+'</div>'
  const forecast=noteBox(timesRow+`<div class="sub">한 달 등하교 ${b.school}h · 수업 이동 ${b.travel}h · ${s.partner.label}</div>
- <div class="space"><span>피로 ${times(b.fatigue)} · 열정 ${times(b.spirit)}</span><span>월말 ${diff(b.net)}만</span></div><div class="sub">스트레스 ${times(b.tension-(s.partner.label==='아이와 대화'?2:0))} · 내 기력 ${times(b.energy)} · 배우자 ${times(b.partnerEnergy)}</div>`)
+ <div class="space"><span>피로 ${times(estimateTired(s,b,p))} · 열정 ${times(b.spirit)}</span><span>월말 예상 ${diff(b.net)}만</span></div><div class="sub">스트레스 ${times(b.tension-(s.partner.label==='아이와 대화'?2:0))} · 내 기력 ${times(b.energy)} · 배우자 ${times(b.partnerEnergy)}</div>`)
  const reason=warning?noteBox(warning+btn('무리 없는 일정으로',()=>{safePlan(s);save();planner(true)},'text'),'alert'):''
  const noteLine=s.notes.length?noteBox(s.notes.at(-1),'post'):''
  write(calendar+planFields+duty+hob+forecast+reason+
@@ -289,8 +289,18 @@ function moveView(){
    if(i===s.area)return ''
    const opt=relocation(s,i),credit=relocation(s,i,true)
    function move(loan){
-    const x=relocation(s,i,loan)
-    ask(name+' 계약서',`이사비 ${x.cost}만, 보증금 ${deposit}만, 대출 증가 ${x.draw}만. 대출 이자 월 ${x.interest}만, 원금은 월 최대 20만 원씩 상환합니다. 이사 후 ${x.after}만 원이 남습니다. ${moveConsequence(s,i)}`,()=>{
+    const future=relocationPreview(s,i,loan)
+    if(!future)return
+    const {info:x,before,after,commute,school,signUp}=future
+    const flows=(old,now,unit='h')=>old+unit+' → '+now+unit
+    const effect=noteBox('<b>같은 시간표를 유지한다면</b><br>'+
+     (year(s)<10?field(school+' · 통학 편도',flows(s.commute,commute,'분')):'')+
+     field('아이 · 등하교와 수업 이동',flows(before.travel+before.school,after.travel+after.school))+
+     field('부모 픽업 · 두 사람 합계',flows(before.transport.mine+before.transport.other,after.transport.mine+after.transport.other))+
+     field('월말 수지',flows(times(before.net),times(after.net),'만'))+
+     (after.blocked?'<small>'+labelReason(after.blocked)+'</small>':''),'tip')
+    const risk=signUp==null&&s.registered!=null?noteBox(colleges[s.registered].title+'의 자격을 잃어 등록이 취소됩니다.','alert'):''
+    ask(name+' 계약서',`이사비 ${x.cost}만, 보증금 ${deposit}만, 대출 증가 ${x.draw}만. 이자는 이달 ${x.interest}만, 원금은 월 최대 20만 원씩 갚습니다. 이사 직후 통장에 ${x.after}만 원이 남습니다.`+effect+moveConsequence(s,i)+risk,()=>{
       if(!relocate(s,i,loan))return
       s.notes.push(name+'으로 이사했어요. 다음 달에 아이와 동네를 걸어 보세요.');save();planner()
     },'이사한다')

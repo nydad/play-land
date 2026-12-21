@@ -119,6 +119,21 @@ def exercises(p):
         p.keyboard.press("Space")
     assert p.evaluate("s.행운>12 && s.actions.length===1")
 
+    p.evaluate("sample('route',79)")
+    before_drive = p.evaluate("s.현금")
+    assert p.locator(".rideMap svg").count() == 1
+    click("우회 도로")
+    click("분식집 한 끼")
+    click("늦은 반 문의")
+    assert "18:00" in p.inner_text("#paper")
+    assert p.evaluate("s.현금") == before_drive
+    click("일정 확정")
+    assert p.evaluate("s.현금") == before_drive - 4
+    p.evaluate("sample('route',79);s.현금=0;routeView()")
+    assert p.get_by_role("button", name="일정 확정").is_disabled()
+    click("체험만 쉬고")
+    assert p.evaluate("s.현금") == 0
+
     # 한 장면 미리보기의 후속 이야기. 선택 중간 저장은 본편에 영향을 주지 않는다.
     for name, turn, min_count in [
         ("smoke", 66, 3), ("acne", 52, 3), ("spat", 69, 2), ("crush", 61, 5),
@@ -156,6 +171,19 @@ def exercises(p):
     assert p.evaluate("s.turn===87 && s.actions.length===1 && s.flags.checked===89")
     assert "대조" in p.inner_text("#paper")
 
+    p.evaluate("sample('apply',114)")
+    click("아이가 접어 온 원서")
+    assert "희망 원서" in p.inner_text("#inside")
+    click("한 장은 네가 정해")
+    click("원서 회의로")
+    assert p.evaluate("s.picks[0]===s.conversations[0].id && s.extra.부모시간===2")
+    click("지원 약속 ·")
+    click("이 원서 찾아보기")
+    click("빼기")
+    click("수시 건너뛰기")
+    assert "지키지 못한 약속" in p.inner_text("#inside")
+    click("취소")
+    assert p.evaluate("s.broken===0 && s.extra.부모시간===2")
     p.evaluate("sample('apply',114)")
     assert p.evaluate("s.picks.length") == 0
     click("보건의약")

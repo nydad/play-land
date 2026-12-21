@@ -94,6 +94,44 @@ function applicationDesk(regular){
  const entries=s[key],cap=regular?'일반대 가·나·다군 최대 한 장씩':'일반대 최대 여섯 번 · 빈칸 가능'
  const fee=regular?4:5
  let filter='전체',optional='전부',page=0
+ const student=childCard(s,regular)
+ function studentDesk(){
+  if(!student)return
+  const c=student,talk=currentApplicationTalk(s,regular),cost=offerCosts(s,c)
+  const entry=entries.includes(c.id),blocked=entry?'':reason(c)
+  const reserve=(promise)=>{
+   if(promise&&blocked)return
+   const message=discussApplication(s,regular,promise)
+   if(!message)return
+   if(promise&&!entry)entries.push(c.id)
+   save();draw(true)
+   modal('식탁 위에 남은 수업표',noteBox(message,'post')+
+    noteBox('부모 시간 2시간 · '+(promise?'열정 +2<br>합격이나 등록과 별개로 이 학교에 원서를 내기로 약속했습니다.':'스트레스 −2<br>지원할지는 원서 회의에서 계속 상의합니다.'),'tip')+btn('원서 회의로',setClose,'mint wide'))
+  }
+  const challenge=regular?regularScore(s,c):earlyScore(s,c)
+  const details=regular?regularHint(c):rules[c.min]+(c.min!=='없음'&&sampleExam?' · 모평상 '+(gate(c,sampleExam)?'충족':'미달'):'')
+  const marker=talk?noteBox(talk.promise?'지원 약속을 한 원서예요. 등록은 합격 뒤 다시 정합니다.':'왜 가고 싶은지 들었어요. 지원할지는 함께 정하기로 했어요.','tip'):''
+  const options=stack(btn('한 장은 네가 정해 · 지원 약속',()=>reserve(true),'gold',!!blocked)+
+   btn('지금은 이유부터 들을게',()=>reserve(false),'mint'))
+  modal(s.name+'의 희망 원서',noteBox('<b>'+c.title+'</b><br>“'+wishLines[c.major][s.temper.reason?1:0]+'”','post')+
+   noteBox('<b>'+tag(c)+'</b> · 가상 환산 '+challenge+' / 예상선 '+(regular?c.cut:c.bar)+'<br>'+details+'<hr>'+
+    field(cost.local?'통학 준비':'타지 정착',cost.travel+'만')+field('첫 학기 등록금 · 장학 지원',cost.fee+'만 · '+cost.aid+'만')+
+    field('예상 준비금',cost.total+'만')+'<small>가상 비용입니다. 나중에 이사하거나 장학 조건이 바뀌면 달라집니다.</small>')+
+    (blocked?noteBox(blocked+' · 원서 목록을 먼저 조정해 주세요.','alert'):'')+
+    (talk?marker:'<small>두 대화 모두 이번 달 부모 시간 2시간을 씁니다. 약속하면 지원 목록에도 들어갑니다.</small>'+options)+
+    btn('이 원서 찾아보기',()=>{filter='전체';optional='전부';page=Math.floor(c.id/4);draw(true);document.querySelector('[data-college="'+c.id+'"]')?.scrollIntoView({block:'nearest'})},'text wide'))
+ }
+ function compareApplications(){
+  const cards=entries.map(i=>{
+   const c=colleges[i],cost=offerCosts(s,c),est=regular?regularScore(s,c):earlyScore(s,c)
+   const mark=regular?c.cut:c.bar
+   const pass=regular?regularHint(c):rules[c.min]+(c.min!=='없음'&&sampleExam?' · 모평상 '+(gate(c,sampleExam)?'충족':'미달'):'')
+   return noteBox('<b>'+c.title+'</b>　'+tag(c)+'<br><small>'+pass+'</small><br>'+
+    field('가상 환산 / 예상선',est+' / '+mark)+field(cost.local?'통학 · 첫 학기 예상':'타지 · 첫 학기 예상',cost.total+'만')+
+    (student?.id===i?'<small>아이가 가져온 원서</small>':''))
+  }).join('')
+  modal('우리 집 원서 비교',noteBox('접수 비용 '+entries.length*fee+'만 원은 모두 지불합니다. 첫 학기 준비금은 최종 진학한 한 곳만 냅니다.','post')+cards+btn('원서 회의로',setClose,'mint wide'))
+ }
  const tag=c=>(regular?c.group+'군':admissionLabel(c))+(c.special?' · '+c.special:'')
  const choices=regular?['전부','가군','나군','다군']:['전부','교과','종합','논술','실기']
  function reason(c){
@@ -111,9 +149,12 @@ function applicationDesk(regular){
   let tips=regular?'최종 합격 뒤 한 곳에만 등록할 수 있어요.':'수시 최초 또는 충원 합격자는 등록을 포기해도 정시에 지원할 수 없습니다.'
   if(!entries.length)tips=regular?'정시를 건너뜁니다. 진학을 보류하거나 졸업하는 해라면 재수를 결정할 수 있어요.':'수시를 건너뜁니다. 수능 결과를 보고 정시를 결정할 수 있어요.'
   const cost=fee*entries.length
+  const discussed=currentApplicationTalk(s,regular)
+  if(discussed?.promise)tips+='<br><br><b>'+colleges[discussed.id].title+'</b> '+(entries.includes(discussed.id)?'지원 약속을 지킵니다.':'지원하겠다고 약속했지만 목록에 빠져 있습니다. 이대로 제출하면 지키지 못한 약속으로 남아요.')
   ask(type+' '+entries.length+'장 제출',entries.map(i=>colleges[i].title+' · '+tag(colleges[i])).join('<br>')+'<br><br>'+tips+(cost?'<br>전형료 '+cost+'만 원. 부족한 금액은 생활비처럼 이월합니다.':''),()=>{
     if(regular&&!validRegular(s,entries))return
     if(!regular&&entries.some((v,i)=>canApply(s,v,entries.slice(0,i))))return
+    resolveApplicationTalk(s,regular,entries)
     s.현금-=cost;s.costs.학비+=cost
     if(!regular)s.scoreFreeze=freezeApplication(s)
     else {s.admission='정시';s.winterFreeze=freezeRegular(s)}
@@ -130,13 +171,15 @@ function applicationDesk(regular){
   const delta=estimate-target
   const fit=delta>=3?'여유':delta>=-2?'경합':'도전'
   const detail=regular?regularHint(c):rules[c.min]+(c.min!=='없음'&&pass!=null?' · 모평상 '+(pass?'충족':'미달'):'')+(c.recommended?' · 졸업예정자 추천':'')
-  return `<article class="college ${picked?'active':''}"><div class="space"><b>${mainTrack(s)===c.field?'♥ ':''}${c.title}</b>${btn(picked?'빼기':blocked||'담기',()=>change(c),picked?'pale':'mint',!!blocked&&!picked)}</div>
+  return `<article data-college="${c.id}" class="college ${picked?'active':''}"><div class="space"><b>${mainTrack(s)===c.field?'♥ ':''}${c.title}</b>${btn(picked?'빼기':blocked||'담기',()=>change(c),picked?'pale':'mint',!!blocked&&!picked)}</div>
   <small>${tag(c)} · ${fit}　가상 환산 ${estimate} / 예상선 ${target}</small>
   <div class="small ${pass===false?'negative':''}">${detail}</div></article>`
  }
  function draw(still=false){
-  show(scene,s.name+'와 원서 회의','“난 '+trackText(s)+' 쪽으로 가 보고 싶어. '+(regular?'집에서 오갈 수 있는지도 궁금해.”':'붙으면 진짜 갈 건지, 먼저 얘기하자.”'),
+  show(scene,s.name+'의 원서 회의','“난 '+trackText(s)+' 쪽으로 가 보고 싶어. '+(regular?'집에서 오갈 수 있는지도 궁금해.”':'붙으면 진짜 갈 건지, 먼저 얘기하자.”'),
   '<div class="paperMini">'+profile.hint+'<br>내신 '+profile.내신+' · 종합 '+profile.학종+' · 실전 '+profile.정시+'<br><small>학과, 전형료, 경쟁선, 가중치는 가상 설정입니다.</small></div>',{still})
+  $('under').innerHTML+=(student?btn((currentApplicationTalk(s,regular)?.promise?'지원 약속 · ':'아이가 접어 온 원서 · ')+student.title,studentDesk,'wide'):'')+
+   (entries.length>1?btn('비용과 지원 조건 비교',compareApplications,'wide'):'')
   const tabs=(values,key,action)=>'<div class="chips">'+values.map(v=>btn(v,()=>{action(v);page=0;draw(true)},key===v?'on':'')).join('')+'</div>'
   const set=colleges.filter(c=>(filter==='전체'||filter==='담은 원서'&&entries.includes(c.id)||filter===tracks[c.field])&&(optional==='전부'||optional===(regular?c.group+'군':c.kind)))
   const count=Math.max(1,Math.ceil(set.length/4));page=Math.min(page,count-1)
@@ -276,7 +319,7 @@ function archiveStory(r){
  return noteBox('<b>'+r.title+'</b><br>'+r.description,'post')+
   '<div class="entry">'+albumImage(r.place)+'<div><h3>'+r.headline+'</h3><p>'+r.body+'</p></div></div>'+
   '<h3>'+endings[r.tie][0]+'</h3><p>'+endings[r.tie][1]+'</p><p>'+r.duo+'</p>'+(r.quote?noteBox(r.quote,'post'):'')+
-  (r.signature?noteBox(r.signature,'tip'):'')+
+  (r.signature?noteBox(r.signature,'tip'):'')+(r.chosen?noteBox(r.chosen,'post'):'')+
   '<details><summary>냉장고 속 자석</summary>'+keepsakesPanel(r.keepsakes||[])+'</details><details><summary>열 해의 흔적과 잔액</summary>'+tracePanel(r)+'</details>'+
   r.memories.map(v=>'<div class="entry">'+albumImage(v.place)+'<div><small>'+v.stamp+'</small><br><b>'+v.title+'</b><p>'+v.body+'</p></div></div>').join('')
 }
@@ -302,7 +345,7 @@ function endingView(part=0){
     btn('몇 해 뒤의 소식',()=>endingView(1),'gold primary wide'))
  }else if(part===1){
   show({place:r.place,who:'later'},'어른이 된 '+s.name,r.body,'',{date:'몇 해 뒤'})
-  write(header('두 번째 편지　/　내가 고른 일',r.headline)+noteBox(r.echo,'post')+
+  write(header('두 번째 편지　/　내가 고른 일',r.headline)+noteBox(r.echo,'post')+(r.chosen?noteBox(r.chosen,'tip'):'')+
     btn('부모에게 안부를 묻다',()=>endingView(2),'gold primary wide')+
     btn('첫 편지로',()=>endingView(0),'text wide'))
  }else{

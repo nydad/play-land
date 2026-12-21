@@ -386,9 +386,8 @@ Object.assign(ENEMIES, {
   },
   shadefox: {
     ...ENEMIES.yeou,
+    // GUMIHO's own hanbok with the hue turned: her dark twin, not the masked ninja she used to be
     name: '그림자 여우',
-    sprite: sheet('foes', 3),
-    hit: sheet('hitposes', 3),
     en: 'SHADE FOX',
     shot: { kind: 'kunai', tell: 0.5, speed: 175, dmg: 6, near: 130, far: 210 },
     hue: 250,

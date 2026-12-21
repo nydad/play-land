@@ -247,3 +247,14 @@ test("Jangseung's ram is one call: its name, then MOVE with an arrow, until the 
   }
   assert.equal(duelAnswers(w, 'sig:ram'), 1)
 })
+
+test("the arena's big WARNING plate leaves the slot free to introduce the boss", () => {
+  const { w, foe, sl } = duel()
+  w.belt.warning = 1
+  w.arena = true
+  foe.st = 'enter'
+  assert.deepEqual(duelLine(w, sl), { title: '장승', cue: 'JANGSEUNG', tone: 'name' })
+  // the plate only hangs while he walks in (view/warning.js alarm)
+  foe.st = 'move'
+  assert.equal(duelLine(w, sl).cue, 'WARNING')
+})

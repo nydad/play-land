@@ -267,7 +267,9 @@ export function duelLine(w, sl = slotOf(w), keys = {}) {
   if (foe.st === 'stagger')
     return foe.opening?.spent ? plain : { title: name, cue: 'GRAB / CHARGE', tone: 'open' }
   const [m, key] = duelMove(foe)
-  if (!foe.mv && w.belt.warning > 0) return { title: name, cue: 'WARNING', tone: 'warning' }
+  // the arena's big plate already says it (view/warning.js): the slot introduces the boss instead
+  if (!foe.mv && w.belt.warning > 0)
+    return w.arena && foe.st === 'enter' ? plain : { title: name, cue: 'WARNING', tone: 'warning' }
   if (!m || m.punish || (s.n[key] || 0) >= DANGER_LEARN) return plain
   const call = moveCall(w, foe, m, key, keys)
   if (!call) return plain

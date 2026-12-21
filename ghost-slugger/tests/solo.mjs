@@ -132,8 +132,13 @@ try {
     g.save.runs = 12
     g.save.totals.homers = 71
     const lessons = []
+    // a street known to go quiet: about one in ten sends the coin runner here, and the line about
+    // chasing it takes the strip before the lesson has been up long enough to count
+    const random = Math.random
     for (const daily of [true, false, false]) {
+      Math.random = () => 0.5
       flow.newRun(g, { daily, char: 'danbi' })
+      Math.random = random
       const r = g.trans.to.run
       // the street's READY hold is its own test (tests/hud.test.mjs)
       const fight = new scenes.Fight(r, r.map.nodes[0], { ready: false })

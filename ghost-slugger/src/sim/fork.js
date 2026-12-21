@@ -34,16 +34,27 @@ export function beforeFork(w) {
     !w.run.stitches.roads[w.stage]
   )
 }
-// A run's first fork has two new signs to read: they come up further out, the street rolls no
-// faster than her own run under them (sim/street.js updateCamera), and the seam waits READ seconds
-// where the block is too short for that. She runs on meanwhile. Later forks are quick.
+// A run's first fork has two new signs to read: they come up further out, the street rolls at a
+// running pace under them (sim/street.js updateCamera), and the seam waits READ seconds where the
+// block is too short for that. She runs on meanwhile. Later forks are quick.
 const READ = 2.2
 export const firstFork = (w) => !!w.run.stitches && !w.run.stitches.roads.some(Boolean)
 export const signDistance = (w) => (firstFork(w) ? 520 : 290)
 export function unveilFork(w) {
   if (!beforeFork(w) || w.belt.fork) return
   w.belt.fork = { ...offers(w.run), since: w.time }
+  placeSigns(w)
   w.sfx('chime')
+}
+// The signs stand on the open side of the view (view/ball.js signpost) and stay there while they
+// are read. They change sides only when the slugger is about to run into them, and never once the
+// view has reached the seam: the road is being taken.
+export function placeSigns(w) {
+  const f = w.belt.fork
+  if (!f) return
+  const at = w.player.x - w.cam.x
+  if (f.right == null) f.right = at <= VW * 0.5
+  else if (w.cam.x < w.room.end - 1) f.right = f.right ? at <= VW * 0.64 : at < VW * 0.37
 }
 // The midpoint belongs to the easy street. A runner can change lanes
 // right up to the seam, without aiming a stick at a menu or stopping.

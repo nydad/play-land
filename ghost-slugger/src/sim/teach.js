@@ -58,7 +58,8 @@ export function clearAround(w, r, across = 48) {
 //   hold    a line hidden longer than this is dropped; unread, it is as if it never came up
 //   lull    px: nobody this close when a line comes up
 //   settle  seconds of a quiet strip before a new line
-export const TEACH = { gap: 60, soon: 10, show: 4.4, read: 1.5, hold: 10, lull: 120, settle: 0.5 }
+//   crowd   seconds of a full SPECIAL bar before its line stops waiting for that lull
+export const TEACH = { gap: 60, soon: 10, show: 4.4, read: 1.5, hold: 10, lull: 120, settle: 0.5, crowd: 5 }
 // A move used this many times in a run is taught without its line.
 const USED = 3
 
@@ -261,6 +262,8 @@ export function learn(w) {
   const hurt = p.st === 'hurt' || p.st === 'knock'
   if (hurt && !l.reeling) l.hurts = (l.hurts || 0) + 1
   l.reeling = hurt
+  // since when the SPECIAL bar has been full
+  l.full = p.sp >= SP_UNIT ? (l.full ?? l.clock) : null
   // the ball's strip cue counts as a new line the first time it shows
   if (w.belt?.orb && l.shown?.ball == null) mark(l, 'ball')
   readSetPiece(w, l)
@@ -337,9 +340,10 @@ export function teachTip(w, k, o = {}) {
   if (!next || (since < TEACH.gap && next !== 'dodge' && next !== 'special')) return null
   // a set piece's line read a moment ago holds a combo lesson, not a rookie's survival line
   if (lessonDef(next) && l.lastHow != null && l.clock - l.lastHow < TEACH.gap) return null
-  // a reflectable shot is the lesson, and the opening three stand in a row for the CHARGE;
-  // everything else waits for an open street
-  if (next !== 'reflect' && !opening(w) && !clearAround(w, TEACH.lull)) return null
+  // a reflectable shot is the lesson, the opening three stand in a row for the CHARGE, and a
+  // crowd that never thins is what the SPECIAL is for; everything else waits for an open street
+  const crowded = next === 'special' && l.clock - l.full > TEACH.crowd
+  if (next !== 'reflect' && !crowded && !opening(w) && !clearAround(w, TEACH.lull)) return null
   l.on = { id: next, vis: 0, seen: l.clock }
   return showLine(w, l, keys, sweet)
 }

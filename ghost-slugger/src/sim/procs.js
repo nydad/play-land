@@ -688,7 +688,7 @@ export function reflect(w, s, p, perfect, a) {
     w.hitstop = Math.max(w.hitstop, 5)
     w.sfx('crack')
     w.addFx({ type: 'spark', x: s.x, y: s.y, z: s.z, life: 0.2, color: '#ffffff', size: 12, dir })
-    if (perfect) w.pop(s.x, s.y - 76, 'JUST HIT', '#ffe14d') // clear of the bat
+    if (perfect) justHit(w, s, p)
     return
   }
   const boost = (perfect ? 2.2 : 1.6) * w.b.reflectMul
@@ -748,7 +748,12 @@ export function reflect(w, s, p, perfect, a) {
     color: perfect ? '#ffe14d' : '#ffffff',
     size: 10,
   })
-  if (perfect) w.pop(s.x, s.y - 76, 'JUST HIT', '#ffe14d') // clear of the bat
+  if (perfect) justHit(w, s, p)
+}
+// Above the bat, and far enough out to pass the box over her head that words keep out of
+// (view/world.js noGo), which would push it down onto the contact.
+function justHit(w, s, p) {
+  w.pop(p.x + p.dir * Math.max(50, (s.x - p.x) * p.dir), s.y - 76, 'JUST HIT', '#ffe14d')
 }
 // a batted/thrown enemy slams into another
 export function flyHit(w, flyer, victim) {

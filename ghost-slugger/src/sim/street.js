@@ -9,6 +9,7 @@ import {
   firstFork,
   signDistance,
   forkReady,
+  placeSigns,
   chooseRoad,
   roadPrize,
   goldTarget,
@@ -584,6 +585,7 @@ export class StreetWorld extends World {
     this.left = c.x + LEFT
     this.right = c.x + VW - LEFT
     p.x = clamp(p.x, this.left, this.right)
+    placeSigns(this)
     if (this.drive) stepDrive(this, dt)
     streetEventStep(this, dt)
     if (this.landmark) stepField(this, dt)

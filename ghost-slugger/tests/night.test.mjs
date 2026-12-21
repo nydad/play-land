@@ -263,6 +263,44 @@ test("a run's first fork can be read: signs from further out, no less than 2.2 s
     }
 })
 
+// The street before a stage's alley with nobody on it and the slugger `at` px into the view, run to
+// the seam. Returns the side the signs stood on, frame by frame ({ right, at }).
+function runToFork(stage, char, at) {
+  const w = new StreetWorld(new Run({ arcade: true, stage, seed: 1, char }))
+  const i = alleyOf(w.blocks)
+  w.enterBlock(i - 1)
+  Object.assign(w, { phase: 'go', queue: [], enemies: [], props: [], pickups: [], device: null, trial: null })
+  w.belt.gate = w.room.end
+  if (w.room.path) w.belt.rise = w.room.path.height
+  Object.assign(w.cam, { x: Math.max(w.room.at, w.room.end - 519), y: w.room.y1 })
+  w.left = w.cam.x + LEFT
+  w.right = w.cam.x + VW - LEFT
+  const p = w.player
+  Object.assign(p, { x: w.cam.x + at, y: w.cam.y + MIDDLE })
+  const side = []
+  for (let f = 0; f < 600 && w.room.index === i - 1; f++) {
+    p.running = true
+    w.step({ x: 1 })
+    if (w.belt.fork) side.push({ right: w.belt.fork.right, at: p.x - w.cam.x })
+  }
+  assert.equal(w.room.index, i)
+  return side
+}
+test("a run's first signs stay where they came up: at most one change, and only out of her way", () => {
+  for (const char of ROSTER)
+    for (const at of [100, 150, 185, 199, 215, 260, 330]) {
+      const side = runToFork(0, char, at)
+      if (Math.abs(at - VW / 2) > 10) assert.equal(side[0].right, at < VW / 2)
+      const moves = side.filter((s, i) => i && s.right !== side[i - 1].right)
+      const label = char + ' from ' + at + ': ' + JSON.stringify(moves)
+      assert.ok(moves.length <= 1, label)
+      // left once she runs into the right pair, right once she falls back onto the left pair
+      for (const m of moves) assert.ok(m.right ? m.at < 150 : m.at > 250, label)
+      // she crosses the middle of the view with nothing moving
+      if (at > 180 && at < 220) assert.equal(moves.length, 0, label)
+    }
+})
+
 test('the fork takes the strip from the ball at once, and its line goes with its signs', () => {
   const w = { time: 5, belt: { fork: null } }
   const ball = { text: 'STAND ON', kind: 'ball' },

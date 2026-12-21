@@ -296,6 +296,87 @@ test('DODGE pressed on any frame of a finisher comes out', () => {
     }
 })
 
+test('another button pressed after DODGE takes its place: mashing them all rolls out of no finisher', () => {
+  const roll = (char, after) => {
+    const t = lab(char)
+    hit(t, char === 'taejin' ? 't4' : 'j3', true)
+    t.step({ c: true, pc: true })
+    for (let i = 0; i < 40; i++) {
+      if (t.p.st === 'dodge') return true
+      t.step(i === 8 ? after : {})
+    }
+    return false
+  }
+  for (const char of ROSTER) {
+    assert.equal(roll(char, {}), true, char + ' DODGE alone')
+    // TAEJIN's swing opens the moment it lands, before the second press
+    if (char !== 'taejin') assert.equal(roll(char, tap), false, char + ' DODGE, then ATTACK')
+  }
+  // and the other way round, the DODGE is the one she means
+  const t = lab('danbi')
+  hit(t, 'j3', true)
+  t.step(tap)
+  t.step({ c: true, pc: true })
+  t.until((p) => p.st === 'dodge')
+})
+
+test('the lane in front of a throw keeps its row while the body goes up, and is bowled', () => {
+  const heave = (char, foes) => {
+    const t = lab(char)
+    const { p, add, step, until } = t
+    const held = add(18, 'talgwi', { st: 'move', cd: 10 })
+    until((p) => p.st === 'grab', { x: 1 })
+    const lane = foes.map(([dx, dy]) => {
+      const e = add(dx, 'talgwi', { st: 'move', cd: 10 })
+      e.y += dy
+      return e
+    })
+    const rows = lane.map((e) => e.y)
+    step({ ...tap, x: 1 })
+    until(() => held.st === 'air')
+    // walkers: they only took a step on the press and one on the release
+    lane.forEach((e, i) => assert.ok(Math.abs(e.y - rows[i]) < 1.5, char + ' ' + (e.y - rows[i])))
+    for (let i = 0; i < 60; i++) step()
+    if (foes[0][0] < 100) assert.ok(lane[0].hp < lane[0].max, char + ' ' + foes)
+    assert.ok(p.hp > 0)
+  }
+  for (const char of ['taejin', 'sori', 'gangsoe']) {
+    for (const dx of [70, 125]) for (const dy of [-8, 8]) heave(char, [[dx, dy]])
+    const pair = [
+      [75, -8],
+      [125, 8],
+    ]
+    heave(char, pair)
+  }
+})
+
+test('JUST HIT stands out past the bat, clear of the box over her head', () => {
+  for (const char of ROSTER)
+    for (const dir of [1, -1])
+      for (const dx of [50, 66]) {
+        const { w, p, step, until, add } = lab(char, dir)
+        Object.assign(p, { x: 200 })
+        const from = add(dx - 6, 'talgwi', { st: 'move', cd: 99, speed: 0, hp: 900, max: 900 })
+        const shot = { owner: 'e', kind: 'knife', from, x: p.x + dir * dx, y: p.y, z: 30, vx: -208 * dir }
+        w.shots = [
+          Object.assign(shot, {
+            vy: 0,
+            vz: 0,
+            r: 6,
+            dmg: 8,
+            life: 3,
+            turn: p.x - 200 * dir,
+            reflect: true,
+            color: '#fff',
+          }),
+        ]
+        step(tap)
+        until(() => shot.reflected)
+        const word = w.fx.find((f) => f.type === 'text' && f.text === 'JUST HIT')
+        assert.ok((word.x - p.x) * dir >= 48, char + ' ' + (word.x - p.x))
+      }
+})
+
 // ---- the quiet stretch before the door ----
 function stretch(stage = 0, char = 'danbi', seed = 11) {
   const w = new StreetWorld(new Run({ char, seed, stage, arcade: true }))

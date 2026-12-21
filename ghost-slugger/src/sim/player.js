@@ -362,7 +362,11 @@ export function makePlayer(w, target = {}) {
       p.aimX = inp.x
       p.timed = w.belt && p.buf.a < 0 && onBeat(p, p.t * 60 * w.b.atkSpeed) ? p.swingFrame : null
     }
-    for (const k of ['a', 'b', 'c', 'd']) if (inp['p' + k]) p.buf[k] = w.time
+    for (const k of ['a', 'b', 'c', 'd'])
+      if (inp['p' + k]) {
+        p.buf[k] = w.time
+        p.lastKey = k
+      }
   }
   p.launch = (dir, kb, vz) => {
     if (p.grab) releaseGrab(w, p, false)
@@ -615,8 +619,10 @@ export function updatePlayer(w, p, dt) {
       const canCancel = f >= a.start + a.active || (p.dodgeChain && f >= a.start && p.hitSet.size > 0)
       // A hit-confirm dodge may interrupt a live swing without opening
       // every other cancel early. It always consumes a normal dodge.
-      // A press made anywhere in the swing waits for the cancel, as ATTACK does.
-      const held = Math.max(0.3, (a.start + a.active + 2) / 60 / as)
+      // A press made anywhere in the swing waits for the cancel, as ATTACK does, unless another
+      // button came after it: the last press is the one she means, so mashing them all rolls out
+      // of nothing it did not before.
+      const held = p.lastKey === 'c' ? Math.max(0.3, (a.start + a.active + 2) / 60 / as) : 0.12
       if ((canCancel || p.setup) && p.dodges > 0 && wants(w, p, 'c', held)) {
         if (!a.airLink) p.z = 0
         startDodge(w, p)
@@ -1739,7 +1745,11 @@ const THROW_SCORE = 300
 // can knock the body out of her hands on the way up.
 const HEAVE_T = 5 / 60
 function throwIt(w, p, dir, suplex = false) {
-  p.grab.tech = { kind: 'heave', dir, suplex, t: 0, dir0: p.dir }
+  // The ghosts in front stop to watch the body go up (enemy.js), so the throw bowls the lane it was
+  // aimed down. A throw over the back leaves from that side of her, which makes up the time by itself.
+  const front = (e) => (e.x - p.x) * dir > 0 && Math.abs(e.y - p.y) < 20
+  const lane = dir === p.dir ? w.enemies.filter((e) => e !== p.grab.e && !e.def.boss && front(e)) : []
+  p.grab.tech = { kind: 'heave', dir, suplex, t: 0, dir0: p.dir, lane }
   p.grab.e.swung = true
   p.inv = Math.max(p.inv, HEAVE_T + 0.02)
   w.sfx('bigswing')

@@ -27,7 +27,7 @@ import { spearTip } from './marks.js'
 import { onBase, runningAttack, followThrough } from './hit-run.js'
 import { blankFrame } from '../core/input.js'
 import { CHARACTERS } from '../data/characters.js'
-import { STAGE_SCALE } from '../data/enemies.js'
+import { STAGE_POWER } from '../data/enemies.js'
 import { GRAV } from './world.js'
 import * as procs from './procs.js'
 import { FUNGO, HEAVE, TOSS } from '../data/item-swings.js'
@@ -1907,7 +1907,7 @@ function updateBossSlam(w, p, dt) {
     const dir = p.dir
     w.hit(e, {
       spent: g.cost,
-      dmg: (40 + 26 * (g.cost || 0)) * (STAGE_SCALE[w.stage]?.hp ?? 1),
+      dmg: (40 + 26 * (g.cost || 0)) * (STAGE_POWER[w.stage] ?? 1),
       kind: 'throw',
       dir,
       hs: 12,

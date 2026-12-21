@@ -2,7 +2,6 @@
 import { firstBall } from './fork.js'
 import { Rng, clamp } from '../core/util.js'
 import { nightPlans } from './night.js'
-import { heatClear } from './heat.js'
 import { STAGES } from '../data/stages.js'
 import { CHARMS, DUOS, SCHOOL_IDS, charmById } from '../data/charms.js'
 import { RELICS, relicById } from '../data/relics.js'
@@ -127,9 +126,10 @@ export class Run {
   nextExtend() {
     const star = this.relics.includes('star')
     // On the street a one-up is paid for in points on one credit: every
-    // 2,200,000, the ball and crown points included. The free one at 100,000
-    // was a third stock life for everyone, handed back on every credit, so a
-    // ONE CREDIT CLEAR asked for little. The route map keeps its early one.
+    // 2,200,000 (the crown's points and a bank past its cap never count:
+    // addScore ext false). The free one at 100,000 was a third stock life for
+    // everyone, handed back on every credit, so a ONE CREDIT CLEAR asked for
+    // little. The route map keeps its early one.
     // A suspended game keeps its next posted threshold.
     const step = this.arcade ? (this.stitches ? 2200000 : 1800000) : 1000000
     const every = step * (star ? 0.75 : 1)
@@ -289,7 +289,6 @@ export class Run {
   // After a boss falls (flow.js after StageClear; the sims the same): its time, and whether the
   // next map hides the gold '?': a boss down inside 0.7 of par untouched, or a FULL SET this stage.
   bossCleared(w) {
-    heatClear(this)
     const t = Math.round((w.time - (w.bossStart || 0)) * 10) / 10
     this.bossTimes.push(t)
     const par = 60 + this.stage * 12

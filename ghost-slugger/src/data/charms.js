@@ -1,7 +1,7 @@
 // 부적 CHARMS: slotted boons from five schools, plus DUO charms when two schools meet.
 // v: [COMMON, RARE, EPIC] base values. Each level above 1 adds 25% (rounded).
 // mod: how the charm changes a move once it is EPIC or LV3 (modOn), on top of its effect.
-import { STAGE_SCALE } from './enemies.js'
+import { STAGE_POWER } from './enemies.js'
 
 // en is the school's one name on every HUD and arcade surface (the ball's colours use the same
 // five); kr is only the glyph painted on a talisman, never a word to read
@@ -14,10 +14,10 @@ export const SCHOOLS = {
 }
 export const SCHOOL_IDS = Object.keys(SCHOOLS)
 
-// Proc damage grows with the square root of enemy HP (STAGE_SCALE.hp: x1.69 by STAGE 6, where HP
-// is x2.85), so a fire, thunder or soul build keeps up the way batted bodies do without outrunning
+// Proc damage grows with the square root of the STAGE curve (STAGE_POWER: x1.84 by STAGE 6, where
+// it is x3.4), so a fire, thunder or soul build keeps up the way batted bodies do without outrunning
 // a bat. sim/procs.js deals it; a card and the BUILD sheet print this STAGE's number (describe).
-export const procMul = (stage = 0) => Math.sqrt(STAGE_SCALE[Math.min(5, Math.max(0, stage || 0))].hp)
+export const procMul = (stage = 0) => Math.sqrt(STAGE_POWER[Math.min(5, Math.max(0, stage || 0))])
 // the charms whose number is damage: fire, thunder and soul procs, and WIND's twister (per second)
 export const PROC_DMG = new Set(
   ['fire', 'thunder', 'soul'].flatMap((s) => ['bat', 'swing', 'dodge', 'special'].map((m) => s + '_' + m))

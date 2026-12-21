@@ -251,7 +251,6 @@ export const ENEMIES = {
     ai: 'heukbeom',
     boss: true,
     hp: 6900,
-    streetHp: 6500,
     dmg: 1.84,
     tell: 0.99,
     speed: 84,
@@ -422,6 +421,11 @@ export const STAGE_SCALE = [
   { hp: 2.3, dmg: 2.3, speed: 1.12, tell: 0.73 },
   { hp: 2.85, dmg: 2.52, speed: 1.15, tell: 0.7 },
 ]
+// The batter's own STAGE curve: charm procs, the ball and fortunes grow with its square root
+// (data/charms.js procMul), a boss slam with all of it (sim/player.js). It is the HP curve 7.0
+// shipped with. A boss's bar never follows STAGE_SCALE (enemy.js), so trimming street HP must
+// not weaken the batter against a boss.
+export const STAGE_POWER = [1, 1.34, 1.8, 2.3, 2.7, 3.4]
 // no single blow from a regular takes more than this share of your HP (bosses are exempt)
 export const GRUNT_CAP = 0.35
 // Elite affixes (modern roguelite flavour): one per elite, two from GATE 2.

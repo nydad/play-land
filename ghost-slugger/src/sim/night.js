@@ -367,14 +367,22 @@ function squads(rng, stage, s, k, F, L, L2, news, used) {
   if (s.role === 'last') {
     // The crowd at the door: from both ends, one squad after another.
     const total = CROWD[stage]
-    const count = 11 + (stage >= 3 ? 1 : 0)
+    const count = (stage ? 11 : 12) + (stage >= 3 ? 1 : 0)
     for (const [i, n] of sizes(rng, total, count, count).entries())
       groups.push(wave(rng, F, i ? lead(i) : [L], n, i ? 0.42 : 0, 0.5, i > 0, used))
     return groups
   }
   const push = PUSH[stage]
   const total =
-    s.role === 'alley' ? 12 + push : s.role === 'mid' ? 8 : s.leader ? 9 : Math.round(10 + 5 * k + push)
+    s.role === 'alley'
+      ? 12 + push
+      : s.role === 'mid'
+        ? 8
+        : s.leader
+          ? stage
+            ? 9
+            : 10
+          : Math.round(10 + 5 * k + push)
   const count = s.role === 'mid' || s.role === 'alley' ? 3 : total >= 14 || s.leader ? 4 : 3
   const left = total - groups.reduce((n, g) => n + g.length, 0)
   const rest = Math.max(1, count - groups.length)

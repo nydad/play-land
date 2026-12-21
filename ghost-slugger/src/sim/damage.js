@@ -2,7 +2,6 @@
 // more dangerous than a stray shot, and a boss finisher more than either.
 // The limit is applied before guard/assists, so defence always pays off.
 import { GRUNT_CAP } from '../data/enemies.js'
-import { heatMul } from './heat.js'
 
 export const STREET_DAMAGE = [0.9, 1.2, 1.42, 1.72, 1.8, 1.92]
 export function impactDamage(w, raw, src, o) {
@@ -22,8 +21,6 @@ export function impactDamage(w, raw, src, o) {
       n *= o.shot ? 0.89 : heavy ? 1.1 : 1
       n = Math.min(n, cap * (src?.bounty ? 0.34 : heavy ? 0.3 : 0.23))
     }
-    // a clean night hits harder, the limit with it (sim/heat.js)
-    n *= heatMul(w.run)
   } else if (src?.def && !src.def.boss) n = Math.min(n, cap * GRUNT_CAP)
   return Math.max(1, Math.round(n * guard))
 }

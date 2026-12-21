@@ -1,0 +1,31 @@
+{
+  "name": "ghost-slugger",
+  "private": true,
+  "version": "7.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "journey": "node tests/journey.mjs 12 expert",
+    "balance": "node tests/balance.mjs 8",
+    "art": "node scripts/art.mjs",
+    "fonts": "node scripts/fonts.mjs",
+    "serve": "node scripts/serve.mjs",
+    "solo": "node tests/solo.mjs",
+    "release-input": "node tests/release-input.mjs",
+    "physics": "node tests/physics.mjs",
+    "web": "npm run build && python3 scripts/package.py",
+    "check": "npm run build && npm test && npm run solo && npm run release-input && node tests/journey.mjs 8 expert",
+    "mix": "node tests/mix.mjs",
+    "spacing": "node tests/spacing.mjs",
+    "checkpoints": "node tests/checkpoints.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "galmuri": "^2.40.3",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "sharp": "^0.35.6"
+  },
+  "description": "고스트 슬러거 GHOST SLUGGER: retro arcade belt-scroll brawler, solo, for the web"
+}

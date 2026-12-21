@@ -1,7 +1,7 @@
-// play land: one service worker for the hub and both games (scope ./, the site root).
+// play land: one service worker for the hub and the games (scope ./, the site root).
 // Pages are network first, so a new deploy reaches players at once; offline, after 4 s without an answer, or when
 // the server answers with an error, the last copy opens. The site's other files come from the cache and are
-// refreshed behind it. Installing stores the hub and both games, so after one online visit the installed app opens
+// refreshed behind it. Installing stores the hub and every game, so after one online visit the installed app opens
 // every game offline. A file that fails to download does not stop the install: later page loads fetch what is missing.
 // Tuna Land's font (Google Fonts) is stored as it is fetched; offline with no copy the game uses its fallback.
 const CACHE = 'play-land-v1';

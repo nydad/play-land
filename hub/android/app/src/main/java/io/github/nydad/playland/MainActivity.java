@@ -11,11 +11,11 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
-// play land in a full-screen WebView: the hub (https://localhost/) and the three games in its acorn-guard/,
-// tuna-land/ and swoosh-otter/ folders. The bars hide and the screen stays on while playing. The back button goes
-// up one level: in a game it is the game's Escape key (Acorn Guard's pause menu, Tuna Land's menu, Swoosh Otter's
-// pause), and a second back within 1.5 s returns to the hub through the game's own '← play land' button, which
-// saves first. On the hub a second back within 1.5 s quits. hub/tests/app.mjs runs ESCAPE_JS and HUB_JS against the games.
+// play land in a full-screen WebView: the hub (https://localhost/) and the two games in its acorn-guard/ and
+// tuna-land/ folders. The bars hide and the screen stays on while playing. The back button goes up one level:
+// in a game it is the game's Escape key (Acorn Guard's pause menu, Tuna Land's menu), and a second back within
+// 1.5 s returns to the hub through the game's own '← play land' button, which saves first. On the hub a second
+// back within 1.5 s quits. hub/tests/app.mjs runs ESCAPE_JS and HUB_JS against both games.
 public class MainActivity extends BridgeActivity {
     private static final long TWICE_MS = 1500;
     private static final String ESCAPE_JS =

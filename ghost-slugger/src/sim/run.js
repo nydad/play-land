@@ -61,6 +61,8 @@ export class Run {
     this.color = o.color || null // a 2P colour id (data/palettes.js); looks only
     this.gate = o.gate || 0
     this.daily = !!o.daily
+    // a fresh profile's night (sim/teach.js NIGHT_GATES); none is the full game
+    if (o.night) this.night = o.night
     this.arcade = !!o.arcade // v5 continuous campaign. v4 route saves keep their original map.
     this.seed = (o.seed ?? Math.random() * 2 ** 32) >>> 0
     this.rng = new Rng(this.seed)

@@ -48,6 +48,7 @@ export function defaults() {
     seenBatTips: false,
     seenWeaves: false,
     signatures: {},
+    taught: {}, // combo lessons shown or used: lesson id -> 1 (sim/teach.js)
     book: {},
     lastName: 'AAA',
     settings: { music: 7, sfx: 8, crt: true, shake: true, numbers: true },
@@ -75,6 +76,7 @@ function read() {
       feats: obj(s.feats),
       colors: obj(s.colors),
       signatures: obj(s.signatures),
+      taught: obj(s.taught),
       book: obj(s.book),
       color: obj(s.color),
       scout: Array.isArray(s.scout) ? s.scout : [],

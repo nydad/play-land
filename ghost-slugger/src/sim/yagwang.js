@@ -1,6 +1,7 @@
 // Those who run uphill leave a trail for a shoe thief. One warning,
 // one fixed footprint. It can try the other shoe if it comes up empty.
 // Receive it with the same swing that bats back arrows or coins.
+import { thiefOpen } from './teach.js'
 import { Rng, VW } from '../core/util.js'
 import { SP_UNIT } from '../data/spirit.js'
 import { SEAMS, MAX_SEAM } from '../data/seams.js'
@@ -28,6 +29,7 @@ export function hauntSites(seed, stage, short = false) {
 export function inviteThief(w) {
   const b = w.belt
   b.footfall = null
+  if (!thiefOpen(w.run)) return
   if (b.edition < 7 || !w.run.stitches?.roads[w.stage]?.up || w.arena || w.room.leader) return
   const sites = hauntSites(w.run.seed, w.stage, shaped(w.run))
   if (sites.includes(w.room.index)) b.footfall = { after: w.time + (w.room.index === sites[0] ? 2.1 : 1.4) }

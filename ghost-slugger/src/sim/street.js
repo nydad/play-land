@@ -567,7 +567,7 @@ export class StreetWorld extends World {
     if (this.landmark) stepField(this, dt)
     if (b.hunt) huntStep(this)
     if (b.footfall) footfall(this)
-    if (b.orb) stepBall(this, dt)
+    stepBall(this, dt)
     if (b.nextReceipt && (!b.receipt || this.time - b.receipt.t >= 1.45)) {
       b.receipt = { ...b.nextReceipt, t: this.time }
       b.nextReceipt = null

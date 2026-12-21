@@ -4,7 +4,8 @@ import { SEAMS } from '../data/seams.js'
 import { stakes } from '../sim/fork.js'
 import { coin } from './coin.js'
 import { upperLane, HUNT_TIME, coinEdge, COIN_TELL } from '../sim/fork.js'
-import { FULL, RETURN, perfectRing, goldWindow, ready } from '../sim/ball.js'
+import { FULL, RETURN, SWEET_AT, perfectRing, goldWindow, ready } from '../sim/ball.js'
+import { ballOpen, thiefOpen } from '../sim/teach.js'
 
 const INK = '#0d0a1d',
   WHITE = '#fff9df',
@@ -127,8 +128,10 @@ export function homePlate(w) {
   const t = a.phase === 'back' ? Math.min(1, a.t / RETURN) : 0
   const hot = goldWindow(a),
     c = hot ? GOLD : MINT
-  const gap = 11 + 10 * (1 - t)
-  g.ellipse(x, y, 14, 5, 'rgba(14,11,33,0.7)')
+  // the staged first serve draws the mark at nearly twice the size
+  const big = a.staged ? 1.8 : 1
+  const gap = (11 + 10 * (1 - t)) * big
+  g.ellipse(x, y, 14 * big, 5 * big, 'rgba(14,11,33,0.7)')
   for (const s of [-1, 1]) {
     for (const h of [-1, 1]) {
       g.line(x + s * gap, y, x, y + h * gap * 0.43, INK, 3)
@@ -138,6 +141,18 @@ export function homePlate(w) {
   }
   g.rect(x - 4, y - 2, 8, 3, WHITE)
   g.rect(x - 2, y + 1, 4, 2, c)
+}
+
+// The staged serve: a white ring closes on the ball and meets it on the JUST moment.
+function approachRing(a, x, y, r) {
+  const left = SWEET_AT - a.t
+  if (left < -0.12 || left > 0.5) return
+  const k = Math.max(0, left) / 0.5
+  const R = r + 3 + 34 * k
+  g.alpha(left < 0 ? 0.5 : 0.95)
+  g.ring(x, y, R + 1, R + 1, INK, 3)
+  g.ring(x, y, R, R, left <= 0.09 ? GOLD : WHITE, 1)
+  g.alpha(1)
 }
 
 function tail(a, col, age, dx, dy, gold) {
@@ -257,14 +272,15 @@ export function drawPitch(w, hit = 'Z') {
     const r = hot ? 11 + Math.abs(Math.sin((a.t - RETURN) * 9)) * 4 : 13
     g.oval(x, y, r + 1, r + 1, INK)
     g.oval(x, y, r, r, tint)
+    if (a.staged) approachRing(a, x, y, r)
     if (hot) {
       const sweet = perfectRing(a.t)
       if (sweet) g.oval(x, y, r + 3, r + 3, WHITE)
       for (let i = 0; i < 4; i++)
         g.star(x + Math.cos(i * 1.57) * r, y + Math.sin(i * 1.57) * r, 3, 1, 4, 0, WHITE)
-      const label = (w.run.tally.returns || 0) >= 3 ? hit : hit + '  되치기'
-      g.text(label, clamp(x, w.cam.x + 37, w.cam.x + 363), Math.max(w.cam.y + 38, y - 29), {
-        f: 'm',
+      // the key alone: the strip says the rest while it is new
+      g.text(hit, clamp(x, w.cam.x + 37, w.cam.x + 363), Math.max(w.cam.y + 38, y - (a.staged ? 41 : 29)), {
+        f: a.staged ? 'l' : 'm',
         align: 'center',
         c: GOLD,
         ol: INK,
@@ -277,7 +293,7 @@ export function drawPitch(w, hit = 'Z') {
 
 export function ballGauge(w) {
   const b = w.belt
-  if (!w.run.stitches || !(b?.edition >= 7)) return
+  if (!w.run.stitches || !(b?.edition >= 7) || !ballOpen(w.run, w.stage)) return
   const x = 257,
     y = 23
   const color = SEAMS[w.run.stitches.first].color
@@ -371,8 +387,10 @@ export function signpost(w) {
   g.text(top ? '↑' : '↓', xx + (xx > 435 ? -30 : 24), yy - 10, { f: 'l', c, ol: INK })
 }
 
+// Words for the ball only while it is new: the first RETIRE returns.
+const RETIRE = 3
 export function ballCue(w, hit) {
-  if (w.belt.fork) return '↑ 금관 · 야광귀  ↓ 쉼터'
+  if (w.belt.fork) return thiefOpen(w.run) ? '↑ 금관 · 야광귀  ↓ 쉼터' : '↑ 금관  ↓ 쉼터'
   const thief = w.shots.find((s) => s.kind === 'yagwang' && s.trail && !s.gone)
   if (thief)
     return thief.reflect
@@ -387,7 +405,8 @@ export function ballCue(w, hit) {
     return incoming ? time + '  엽전 쳐내기  ' + hit : '금관  ' + time + ' 안에 격파'
   }
   const a = w.belt.orb
-  if (a && (a.phase === 'out' || a.phase === 'back') && (w.run.tally.returns || 0) < 3)
-    return '마름모 위에서  금빛에 ' + hit
-  if (a?.phase === 'gold' && a.precise) return a.bank ? '정타  ·  벽 반사' : '정타  ·  되치기'
+  const fresh = (w.run.tally.returns || 0) < RETIRE
+  if (a && (a.phase === 'out' || a.phase === 'back') && fresh) return 'STAND ON ◆  ·  ' + hit + ' ON GOLD'
+  // the result stays: it is a score call, not an instruction
+  if (a?.phase === 'gold' && a.precise) return a.bank ? 'JUST RETURN  ·  WALL BANK' : 'JUST RETURN'
 }

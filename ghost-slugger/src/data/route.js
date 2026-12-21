@@ -177,3 +177,106 @@ export const ROUTES = [
     road('흑범의 뜰', 'palace', 'hold', 'dgk6 ~puT6 ~fno 2kw6T gw짚1', null, null, 'banner'),
   ],
 ]
+
+// A night does not walk every row above. Each district draws its own
+// street from them: the first row, a few rows before the alley, the alley,
+// a few after it, a quiet stretch and the crowd at the boss door.
+// A unit is a row, or rows that only work together (a landing, the two
+// train cars). One landing per district (the station may have two).
+// Units keep their street order. The block before the alley is level:
+// the runner picks a row there, not a stair.
+// Squads are one lead and the district's fodder. Every new face walks in
+// alone or as a pair the first time it shows up in a run.
+export const SHAPES = [
+  {
+    a: [1, [2, 3], 4, 5],
+    b: [7, 8, 9, 10, [11, 12]],
+    take: [3, 3],
+    rest: 13,
+    last: 14,
+    duels: 1,
+    fodder: 't',
+    leads: 'ku짚',
+    guests: '',
+  },
+  {
+    a: [1, 2, 3],
+    b: [[5, 6, 7], 8, 9, 10, 11, [12, 13]],
+    take: [2, 4],
+    mid: 8,
+    rest: 14,
+    last: 15,
+    duels: 1,
+    fodder: '3',
+    leads: 'x팽0탈',
+    guests: '쇠bs789',
+  },
+  {
+    a: [[1, 2, 3], 4, 5, 6],
+    b: [8, 9, [10, 11], [12, 13]],
+    take: [4, 2],
+    landings: 2,
+    rest: 14,
+    last: 15,
+    duels: 2,
+    fodder: '4',
+    leads: 'ce연o',
+    guests: 'hbk',
+  },
+  {
+    a: [1],
+    b: [[3, 4, 5], 6, 7, 8, 9, [10, 11], 12, 13],
+    take: [1, 6],
+    mid: 8,
+    rest: 14,
+    last: 15,
+    duels: 1,
+    fodder: '5',
+    leads: 'wql달',
+    guests: '독쇠mp',
+  },
+  {
+    a: [1, 2, 3, [4, 5]],
+    b: [7, 8, 9, 10, [11, 12, 13]],
+    take: [3, 4],
+    mid: 8,
+    rest: 14,
+    last: 15,
+    duels: 1,
+    fodder: '6',
+    leads: 'r1백n',
+    guests: 'abv',
+  },
+  {
+    a: [1, 2, [3, 4], 5, 6],
+    b: [8, 9, [11, 12, 13], 14],
+    take: [4, 3],
+    rest: 15,
+    last: 16,
+    duels: 2,
+    fodder: '6',
+    leads: 'f2iz',
+    guests: 'damp',
+  },
+]
+
+// Named lieutenants for each district. A run meets each of them once.
+export const CAPTAINS = [
+  ['talgwi', 'jeoseung', 'saseul'],
+  ['talgwi', 'yeou', 'saseul', 'jeoseung', 'guard'],
+  ['crow', 'jeoseung', 'saseul', 'yeou', 'talgwi'],
+  ['blossom', 'wolf', 'yeou', 'crow', 'saseul'],
+  ['guard', 'yeou', 'crow', 'saseul', 'blossom', 'wolf'],
+  ['wolf', 'blossom', 'guard', 'crow', 'saseul', 'yeou'],
+]
+
+// Set pieces a district can draw for its plain blocks. Siege and
+// roadblock need a flat street; the train keeps its own two cars.
+export const EVENTS = [
+  ['courier', 'roadblock', 'wheel', 'banner', 'siege', 'cage', 'cub'],
+  ['courier', 'roadblock', 'banner', 'wheel', 'cub', 'cage', 'siege'],
+  ['courier', 'roadblock', 'banner', 'cub', 'blackout', 'siege', 'wheel'],
+  ['siege', 'courier', 'banner', 'roadblock', 'cub', 'wheel', 'cage', 'blackout'],
+  ['banner', 'courier', 'wheel', 'blackout', 'roadblock', 'cub', 'siege', 'cage'],
+  ['siege', 'roadblock', 'courier', 'wheel', 'blackout', 'banner', 'cub'],
+]

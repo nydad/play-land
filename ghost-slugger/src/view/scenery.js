@@ -1,4 +1,3 @@
-import { ALLEYS } from '../data/night.js'
 import { W, ZOOM } from '../core/util.js'
 import { district } from '../data/districts.js'
 
@@ -13,7 +12,7 @@ export function scenery(w) {
   const spans = w.blocks
     .filter((b) => w.belt.winding || !b.pass)
     .map((b) => ({
-      ...district(w.stage, b.index, b.kind === 'boss'),
+      ...district(w.stage, b.row ?? b.index, b.kind === 'boss'),
       ...(b.upper
         ? { plate: [0, 1, 1, 1, 'roof', 'altar'][w.stage], ground: [1, 3, 3, 5, 6, 7][w.stage] }
         : {}),
@@ -24,7 +23,8 @@ export function scenery(w) {
   // Roll its new scenery in from beyond the right edge, even with
   // shake. The foreground runs faster. Give each facade enough width
   // before it catches up with the district's original seams.
-  const fork = w.belt.edition >= 7 ? ALLEYS[w.stage].at : Infinity
+  const turn = w.blocks.findIndex((b) => b.alley)
+  const fork = w.belt.edition >= 7 && turn >= 0 ? turn : Infinity
   function seam(i, project, inset) {
     const x = project(spans[i].at) + inset
     if (i < fork) return x

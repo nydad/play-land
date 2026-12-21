@@ -9,9 +9,11 @@ import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { spawnEnemy } from '../src/sim/enemy.js'
 import { DT, LEFT } from '../src/sim/world.js'
 import { Bot } from '../src/sim/bot.js'
+import { nightWith } from './lib/nights.mjs'
 
+// The first night from seed 192 that draws this set piece.
 function lane(kind, stage = 0) {
-  const w = new StreetWorld(new Run({ arcade: true, seed: 192, stage }))
+  const w = new StreetWorld(nightWith({ seed: 192, stage }, (o) => o.event === kind).run)
   const room = w.blocks.find((o) => o.event === kind)
   w.cam.x = room.at
   w.left = w.cam.x + LEFT

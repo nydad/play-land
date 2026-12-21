@@ -28,7 +28,7 @@ export function beforeFork(w) {
   return !!(
     w.belt?.edition >= 7 &&
     w.run.stitches &&
-    w.room.index + 1 === ALLEYS[w.stage].at &&
+    !!w.blocks[w.room.index + 1]?.alley &&
     !w.run.stitches.roads[w.stage]
   )
 }
@@ -126,7 +126,7 @@ export function huntStep(w) {
   if (!hunt) return
   // Cutting off the gate before the crown even steps out, or turning
   // the very same boulder against it, is a valid way to win the bet.
-  if (b.bypass && b.index === ALLEYS[w.stage].at) return winGold(w)
+  if (b.bypass && w.blocks[b.index]?.alley) return winGold(w)
   const e = hunt.target
   if (!e) return
   if (e.dead) return winGold(w)

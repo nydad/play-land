@@ -20,6 +20,7 @@ import {
 import { ROSTER } from '../src/data/characters.js'
 import { SP_UNIT, SP_CAP } from '../src/data/spirit.js'
 import { ALLEYS } from '../src/data/night.js'
+import { ROUTES } from '../src/data/route.js'
 import { MAX_SEAM, SEAM_IDS } from '../src/data/seams.js'
 import { jarAt } from '../src/sim/fortune.js'
 import { MIDDLE } from '../src/sim/passage.js'
@@ -31,64 +32,89 @@ import { defaults, rememberBall, closeNight } from '../src/save.js'
 
 const stages = [0, 1, 2, 3, 4, 5]
 const allTypes = (blocks) => new Set(blocks.flatMap((b) => b.waves.flatMap((w) => w.list.map((q) => q.type))))
-const routes = (seed, stage, up) => {
+// `fixed` is the 7.0 street, which a district suspended by 7.0 keeps.
+const routes = (seed, stage, up, fixed = false) => {
   const stitches = firstBall(seed)
   if (up != null) stitches.roads[stage] = { up }
-  return makeStreet({ seed, stage, gate: 0, stitches })
+  const map = fixed ? { nodes: [], cols: ROUTES[stage].length } : undefined
+  return makeStreet({ seed, stage, gate: 0, stitches, map })
 }
+const alleyOf = (blocks) => blocks.findIndex((b) => b.alley)
+// Everyone but the alley's lead, whom the chosen row dresses.
+const plainTypes = (blocks) =>
+  allTypes(
+    blocks.map((b) => {
+      if (!b.alley) return b
+      const lead = b.field === 'stones' ? 1 : 0
+      const waves = b.waves.map((w, k) => (k ? w : { ...w, list: w.list.filter((q, j) => j !== lead) }))
+      return { ...b, waves }
+    })
+  )
 
 test('every street preserves the roster, landmarks, combat budget and the unbroken route on either row', () => {
   for (const stage of stages) {
-    const { at, high, low } = ALLEYS[stage]
-    const prev = makeStreet({ seed: 1, stage, gate: 0 }, false, true, 6)
-    const before = allTypes(prev)
-    for (let seed = 1; seed <= 12; seed++) {
-      const top = routes(seed, stage, true)
-      const bot = routes(seed, stage, false)
-      assert.deepEqual(top.slice(0, at), bot.slice(0, at))
-      assert.deepEqual(top, routes(seed, stage, true))
-      assert.equal(top[at].name, high)
-      assert.equal(bot[at].name, low)
-      assert.equal(top[at].path.dir, -1)
-      assert.equal(bot[at].path.dir, 1)
-      for (const street of [top, bot]) {
-        assert.deepEqual(allTypes(street), before)
-        const marks = street.flatMap((b) => b.waves.flatMap((w) => w.list.filter((q) => q.gold)))
-        assert.equal(marks.length, street === top ? 1 : 0)
-        for (const [i, block] of street.entries()) {
-          assert.equal(block.travel, prev[i].travel)
-          assert.equal(block.cost, prev[i].cost)
-          assert.equal(block.field, prev[i].field)
-          assert.equal(block.limit, prev[i].limit)
-          assert.equal(block.leader, prev[i].leader)
-          assert.deepEqual(
-            block.waves.map((w) => w.list.length),
-            prev[i].waves.map((w) => w.list.length)
-          )
-          if (i) {
-            assert.equal(block.at, street[i - 1].end)
-            assert.equal(block.y0, street[i - 1].y1)
-          }
-          for (const q of block.path?.points || []) {
-            assert.ok(q.x >= 0 && q.x <= block.path.width)
-            assert.ok(q.y >= 0 && q.y <= block.path.height)
+    const { high, low } = ALLEYS[stage]
+    const old = makeStreet({ seed: 1, stage, gate: 0 }, false, true, 6)
+    for (const fixed of [true, false])
+      for (let seed = 1; seed <= 12; seed++) {
+        const top = routes(seed, stage, true, fixed)
+        const bot = routes(seed, stage, false, fixed)
+        const at = alleyOf(top)
+        assert.equal(at, fixed ? ALLEYS[stage].at : alleyOf(bot))
+        assert.ok(at > 1 && at < top.length - 2)
+        // The fixed street matches its 6.x budget; a drawn street matches its
+        // other row.
+        const prev = fixed ? old : bot
+        const types = fixed ? allTypes : plainTypes
+        const before = types(prev)
+        assert.deepEqual(top.slice(0, at), bot.slice(0, at))
+        assert.deepEqual(top, routes(seed, stage, true, fixed))
+        assert.equal(top[at].name, high)
+        assert.equal(bot[at].name, low)
+        assert.equal(top[at].path.dir, -1)
+        assert.equal(bot[at].path.dir, 1)
+        for (const street of [top, bot]) {
+          assert.deepEqual(types(street), before)
+          const marks = street.flatMap((b) => b.waves.flatMap((w) => w.list.filter((q) => q.gold)))
+          assert.equal(marks.length, street === top ? 1 : 0)
+          for (const [i, block] of street.entries()) {
+            assert.equal(block.travel, prev[i].travel)
+            assert.equal(block.cost, prev[i].cost)
+            assert.equal(block.field, prev[i].field)
+            assert.equal(block.limit, prev[i].limit)
+            assert.equal(block.leader, prev[i].leader)
+            assert.deepEqual(
+              block.waves.map((w) => w.list.length),
+              prev[i].waves.map((w) => w.list.length)
+            )
+            if (i) {
+              assert.equal(block.at, street[i - 1].end)
+              assert.equal(block.y0, street[i - 1].y1)
+            }
+            for (const q of block.path?.points || []) {
+              assert.ok(q.x >= 0 && q.x <= block.path.width)
+              assert.ok(q.y >= 0 && q.y <= block.path.height)
+            }
           }
         }
       }
-    }
   }
 })
 
 test('the introductory sequence is stable while later packs and diagonals can change', () => {
-  const opening = routes(1, 0)
+  const opening = routes(2, 0)
+  assert.equal(opening[1].row, 1)
   const scripts = new Set(),
     paths = new Set()
   for (let seed = 1; seed < 21; seed++) {
     const row = routes(seed, 0)
-    assert.deepEqual(
-      row.slice(0, 2).map((b) => b.path),
-      opening.slice(0, 2).map((b) => b.path)
-    )
+    // The market entrance and, when the night takes it, the uphill stall
+    // street are the same every night.
+    for (const n of [0, 1]) {
+      const block = row.find((b) => b.row === n)
+      if (n) assert.ok(!block || block.index === 1)
+      if (block) assert.deepEqual(block.path, opening.find((b) => b.row === n).path)
+    }
     assert.deepEqual(row[0].waves.slice(0, 2), opening[0].waves.slice(0, 2))
     scripts.add(JSON.stringify(row.flatMap((b) => b.waves.map((w) => w.list.map((q) => q.type).sort()))))
     paths.add(JSON.stringify(row.map((b) => b.path)))
@@ -128,7 +154,7 @@ test('every combination of recovery, win or loss has two different legal offers 
 
 function crossing(stage, seed = 1, char = 'danbi') {
   const w = new StreetWorld(new Run({ arcade: true, stage, seed, char }))
-  const i = ALLEYS[stage].at
+  const i = alleyOf(w.blocks)
   w.enterBlock(i - 1)
   w.cam.x = w.room.end
   w.cam.y = w.room.y1
@@ -166,7 +192,7 @@ test('change lanes at the last step, including after a suspend. A runner staying
       unveilFork(w)
       assert.equal(w.run.rng.s, rng)
       w.director(1 / 60)
-      assert.equal(w.room.index, ALLEYS[stage].at)
+      assert.equal(w.room.index, alleyOf(w.blocks))
       assert.equal(w.room.name, high ? ALLEYS[stage].high : ALLEYS[stage].low)
       assert.equal(w.run.stitches.levels[id], lv + 1)
       assert.equal(p.hp, high ? 38 : 56)
@@ -356,7 +382,7 @@ test('locking either alley cannot change a single mural, stair or floor already 
       const view = (up) => {
         const blocks = routes(seed, stage, up),
           w = { stage, blocks, belt: { edition: 7, winding: true } }
-        const at = blocks[ALLEYS[stage].at].at
+        const at = blocks[alleyOf(blocks)].at
         const { panels, floors } = scenery(w)
         const clip = Math.round(at * ZOOM) + W + 14
         const sky = Math.round(at * ZOOM * PARALLAX) + W + 14

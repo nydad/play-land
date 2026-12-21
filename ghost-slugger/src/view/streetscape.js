@@ -230,7 +230,7 @@ function ambience(w, d) {
       if (k < 122) px(x, 24 + k, 2, Math.sin(t * 6 + i) > 0 ? 3 : 1, ['#ffc74a', '#ff64cb', '#5ef0ff'][i % 3])
     }
   } else if (st === 2) {
-    if (w.belt.index >= 12 && !w.arena) {
+    if ((w.room?.row ?? w.belt.index) >= 12 && !w.arena) {
       for (let i = 0; i < 58; i++) {
         const x = mod(i * 73 - t * 73 - d * 0.83, W + 14)
         const y = mod(i * 121 + t * 246, 165)
@@ -264,7 +264,7 @@ function ambience(w, d) {
         161 - y,
         i % 3 ? 1 : 2,
         i % 4 ? 2 : 3,
-        w.belt.index < 7 ? '#71e4da' : i % 4 ? '#ff6435' : '#ffdb6b'
+        (w.room?.row ?? w.belt.index) < 7 ? '#71e4da' : i % 4 ? '#ff6435' : '#ffdb6b'
       )
     }
   }

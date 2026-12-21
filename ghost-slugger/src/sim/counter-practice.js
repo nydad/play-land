@@ -42,6 +42,9 @@ export class CounterPractice {
   reset() {
     const run = new Run({ char: this.char, stage: this.stage, seed: 37, arcade: true, locked: [] })
     run.demo = true
+    // Only the boss room is used. Keep the fixed street, so the rolls
+    // that reach the boss do not move with the night's shape.
+    delete run.map.shape
     const w = (this.w = new StreetWorld(run))
     const room = w.blocks.at(-1)
     w.cam.x = room.at

@@ -2,6 +2,7 @@
 // batting it down a crowded street. All three hits must be different.
 import { Rng, clamp, bodyW } from '../core/util.js'
 import { procMul } from '../data/charms.js'
+import { nightStalls, shaped } from './night.js'
 
 const stalls = [
   [2, 7, 11],
@@ -12,13 +13,13 @@ const stalls = [
   [1, 11, 15],
 ]
 
-export function jarAt(seed, stage) {
+export function jarAt(seed, stage, short = false) {
   const rng = new Rng(seed ^ 0x6f6e6769)
   if (![0, rng.int(1, 2), rng.int(3, 5)].includes(stage)) return -1
-  return rng.pick(stalls[stage])
+  return rng.pick(short ? nightStalls(seed, stage).jar : stalls[stage])
 }
 export function setJar(w) {
-  if (w.belt?.edition !== 7 || w.arena || w.room.index !== jarAt(w.run.seed, w.stage)) return
+  if (w.belt?.edition !== 7 || w.arena || w.room.index !== jarAt(w.run.seed, w.stage, shaped(w.run))) return
   const p = w.player,
     dir = p.x < w.midX + 24 ? 1 : -1
   const x = clamp(p.x + dir * 103, w.left + 28, w.right - 25)

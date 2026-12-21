@@ -6,7 +6,8 @@ import { deviceAt } from '../data/districts.js'
 import { inMark } from './marks.js'
 
 export function setupDevice(w) {
-  const preset = deviceAt(w.stage, w.room.index)
+  // A device belongs to its street (its row), wherever the night puts it.
+  const preset = deviceAt(w.stage, w.room.row ?? w.room.index)
   w.device = null
   if (w.room.field && w.room.field !== 'chain') return
   if (!preset || w.arena || (w.belt.bends && ['roadblock', 'banner'].includes(w.room.event))) return
@@ -30,7 +31,7 @@ export function setupDevice(w) {
     d.angle = 0.73
     d.speed = -0.38
     d.next = 2
-    d.y = w.floor[0] + (w.room.index % 2 ? 43 : 25)
+    d.y = w.floor[0] + ((w.room.row ?? w.room.index) % 2 ? 43 : 25)
     swingPosition(d)
   }
   if (kind === 'pinball')

@@ -335,7 +335,7 @@ export class Records {
       ? 'NEXT  ' + SEAMS[left].name + ' 각성  ·  같은 힘 세 번'
       : b.hunt === 6
         ? 'ALL POWERS  ·  ALL CROWNS'
-        : 'NEXT  한 판에 금관 여섯'
+        : 'NEXT  ALL 6 CROWNS IN ONE RUN'
     g.text(tip, 240, 228, { f: 'm', align: 'center', c: C.cyan })
   }
   stats(s) {
@@ -394,13 +394,23 @@ export class Options {
       action: () => (st[k] = !st[k]),
       value: () => (st[k] ? 'ON' : 'OFF'),
     })
+    // false OFF, true the big hits (crits, counters, JUST, CHARGE, throws), 'all' every hit;
+    // saves from before keep their true or false (sim/world.js hit)
+    const NUMS = [false, true, 'all']
+    const cycle = (d) => () => (st.numbers = NUMS[(NUMS.indexOf(st.numbers ?? true) + d + 3) % 3])
     this.menu = new Menu(
       [
         { label: 'MUSIC', ...vol('music') },
         { label: 'SFX', ...vol('sfx') },
         { label: 'CRT FILTER', ...tog('crt'), action: () => ((st.crt = !st.crt), game.applyCrt?.()) },
         { label: 'SCREEN SHAKE', ...tog('shake') },
-        { label: 'DAMAGE NUMBERS', ...tog('numbers') },
+        {
+          label: 'DAMAGE NUMBERS',
+          left: cycle(-1),
+          right: cycle(1),
+          action: cycle(1),
+          value: () => (st.numbers === 'all' ? 'ALL' : st.numbers === false ? 'OFF' : 'BIG HITS'),
+        },
         { label: 'FULLSCREEN', action: () => game.toggleFullscreen?.() },
         { label: 'CONTROLS', action: () => (this.controls = true) },
         { label: 'RESET DATA', color: C.red, action: () => (this.confirm = (this.confirm || 0) + 1) },
@@ -728,9 +738,9 @@ export class HowTo {
       g.text(d.play, 185, y, { f: 'm', c: C.cream })
     })
     panel(15, 200, 450, 36)
-    g.text('↑ 금관', 28, 204, { f: 'm', c: C.gold })
-    g.text('6초 안에 금관을 치면 한 단계 더', 111, 204, { f: 'm', c: C.cream })
-    g.text('↓ 쉼터', 28, 220, { f: 'm', c: C.green })
+    g.text('↑ CROWN', 28, 204, { f: 'm', c: C.gold })
+    g.text('6초 안에 CROWN을 치면 한 단계 더 · THIEF가 노린다', 111, 204, { f: 'm', c: C.cream })
+    g.text('↓ REST', 28, 220, { f: 'm', c: C.green })
     g.text('한 단계 · HP 회복', 111, 220, { f: 'm', c: C.cream })
   }
   sluggers(b) {

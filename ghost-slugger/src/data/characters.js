@@ -14,7 +14,7 @@ export const CHARACTERS = {
     tint: '#ff6c68',
     role: '강타',
     cue: '모아 치는 동안 버틴다',
-    advice: '정타로 홈런 · 백호 두 마리가 협공',
+    advice: 'SWEET SPOT이면 HOME RUN · 백호 두 마리가 협공',
     sheet: 'hero',
     throwRow: 0,
     face: 'face_danbi',

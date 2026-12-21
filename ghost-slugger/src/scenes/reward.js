@@ -295,7 +295,8 @@ export class StageClear {
     if (road && this.t >= 0.8) {
       const def = SEAMS[road.id],
         lv = run.stitches.levels[road.id]
-      const heading = road.bonus ? '★ 금관' : road.up ? '윗길' : '쉼터'
+      // the fork's words: the crown won, the crown missed, or the rest stop
+      const heading = road.bonus ? '★ CROWN' : road.up ? 'CROWN LOST' : 'REST'
       g.text(heading, 62, 94, {
         f: 'm',
         c: road.bonus ? C.gold : road.up ? C.dim : C.green,

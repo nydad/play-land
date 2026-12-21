@@ -1489,7 +1489,7 @@ function strike(w, p, a) {
         if (a.spike) w.run.count('spikes')
       }
       if (sweet && !p.hitSet.size) {
-        if (!w.belt || !e.dead) w.pop(p.x, p.y - 88, 'SWEET SPOT', '#ffcf3f')
+        if (!w.belt || !e.dead) w.pop(p.x, p.y - 88, 'SWEET SPOT', '#ffe14d')
         w.sfx('just')
       }
       p.hitSet.add(e)

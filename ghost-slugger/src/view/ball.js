@@ -389,24 +389,25 @@ export function signpost(w) {
 
 // Words for the ball only while it is new: the first RETIRE returns.
 const RETIRE = 3
+// The fork, the thief and the crown use the words of the signs, HOW TO and the stage tally:
+// CROWN, THIEF, REST, STOLEN.
 export function ballCue(w, hit) {
-  if (w.belt.fork) return thiefOpen(w.run) ? '↑ 금관 · 야광귀  ↓ 쉼터' : '↑ 금관  ↓ 쉼터'
+  if (w.belt.fork) return thiefOpen(w.run) ? '↑ CROWN · THIEF  ↓ REST' : '↑ CROWN  ↓ REST'
   const thief = w.shots.find((s) => s.kind === 'yagwang' && s.trail && !s.gone)
   if (thief)
-    return thief.reflect
-      ? '야광귀  ·  쳐내기  ' + hit
-      : thief.trail.n
-        ? '야광귀  ·  ←→ 피하기'
-        : '야광귀  ·  ↑↓ 피하기'
+    return thief.reflect ? 'THIEF  ·  ' + hit : thief.trail.n ? 'THIEF  ·  MOVE ←→' : 'THIEF  ·  MOVE ↑↓'
+  // running off with a level or an SP stock: bat it before it is off the screen (sim/yagwang.js)
+  const loot = w.shots.find((s) => s.kind === 'yagwang' && s.loot && !s.gone)?.loot
+  if (loot) return 'STOLEN ' + (loot.id ? SEAMS[loot.id].name : 'SP') + '  ·  ' + hit
   const hunt = w.belt.hunt
   if (hunt?.until) {
     const incoming = hunt.aim || w.shots.some((s) => s.kind === 'yeop' && s.owner === 'e' && !s.gone)
-    const time = Math.max(1, Math.ceil(hunt.until - w.time)) + '초'
-    return incoming ? time + '  엽전 쳐내기  ' + hit : '금관  ' + time + ' 안에 격파'
+    const time = Math.max(1, Math.ceil(hunt.until - w.time)) + 's'
+    return 'CROWN  ' + time + (incoming ? '  ·  ' + hit + ' ON COIN' : '')
   }
   const a = w.belt.orb
   const fresh = (w.run.tally.returns || 0) < RETIRE
   if (a && (a.phase === 'out' || a.phase === 'back') && fresh) return 'STAND ON ◆  ·  ' + hit + ' ON GOLD'
   // the result stays: it is a score call, not an instruction
-  if (a?.phase === 'gold' && a.precise) return a.bank ? 'JUST RETURN  ·  WALL BANK' : 'JUST RETURN'
+  if (a?.phase === 'gold' && a.precise) return a.bank ? 'JUST HIT  ·  WALL BANK' : 'JUST HIT'
 }

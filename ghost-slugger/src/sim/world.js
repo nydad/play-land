@@ -776,7 +776,7 @@ export class World {
             this.hitstop = Math.max(this.hitstop, 5)
             return true
           }
-          this.pop(e.x, e.y - e.def.h - 4, 'GUARD', '#ffd24a')
+          this.pop(e.x, e.y - e.def.h - 4, 'GUARD', '#c9ced8')
           if (direct) this.hitstop = Math.max(this.hitstop, 2)
           return true
         }
@@ -796,7 +796,8 @@ export class World {
     // Digits only for the hits worth reading: a crit (SWEET SPOT, JUST), a counter, a CHARGE
     // swing, a throw. A jab string reads in the bar, the pose and the freeze, not in numbers.
     const worth = crit || info.counter || info.returned || info.kind === 'charge' || info.kind === 'throw'
-    if (worth && this.run.settings?.numbers !== false) {
+    // OPTIONS: false shows none, 'all' every hit (scenes/meta.js)
+    if ((worth || this.run.settings?.numbers === 'all') && this.run.settings?.numbers !== false) {
       // one running total per enemy, so a string reads as one number climbing, not a pile
       const n = e.numFx
       const strong =
@@ -806,13 +807,8 @@ export class World {
         info.kind === 'throw' ||
         info.kind === 'fly' ||
         info.spike
-      const impact = info.counter
-        ? '#69ffef'
-        : crit
-          ? '#ffe14d'
-          : strong
-            ? '#ffc083'
-            : info.color || '#ffffff'
+      // a COUNTER and a crit (SWEET SPOT, JUST) share the timing gold of their words
+      const impact = info.counter || crit ? '#ffe14d' : strong ? '#ffc083' : info.color || '#ffffff'
       if (n && n.t < 0.45 && this.fx.includes(n)) {
         n.value += dmg
         n.text = String(n.value)
@@ -1242,8 +1238,8 @@ export class World {
         ? sweetAtRelease(p, this.b)
         : p.sweet && p.t * this.b.atkSpeed * 60 < p.atk.start + p.atk.active)
     ) {
-      this.addFx({ type: 'ring', x: p.x, y: p.y, z: 32, r: 29, life: 0.23, color: '#81fdff' })
-      this.pop(p.x, p.y - 76, 'GUARD', '#9bfcff')
+      this.addFx({ type: 'ring', x: p.x, y: p.y, z: 32, r: 29, life: 0.23, color: '#ffe14d' })
+      this.pop(p.x, p.y - 76, 'GUARD', '#ffe14d')
       this.sfx('clank')
       this.hitGuardUntil = this.time + 0.1
       this.run.count('tigerGuard')

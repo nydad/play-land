@@ -26,10 +26,10 @@ export const UPGRADES = [
   {
     id: 'spirit',
     en: 'SPIRIT',
-    name: '기력 수련',
+    name: 'SP 수련',
     max: 2,
     cost: [60, 140],
-    desc: (lv) => `STAGE 시작 기력 +${lv * 30}`,
+    desc: (lv) => `STAGE 시작 SP +${lv * 30}`,
   },
   {
     id: 'luck',

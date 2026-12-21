@@ -1,10 +1,11 @@
 // Five stitches on a single ball. A second colour changes the same
 // flight. A third level changes what its successful return can do.
-// name is the school's English name (data/charms.js SCHOOLS), the same on every surface.
+// name is the school's English name (data/charms.js SCHOOLS), the same on every surface; move, the
+// verb that fills the ball fastest, is named as HOW TO PLAY's controls and TIMING pages name it.
 export const SEAMS = {
   fire: {
     name: 'FIRE',
-    move: '모아치기',
+    move: 'CHARGE',
     tag: '폭발',
     color: '#ff8352',
     dark: '#b5253a',
@@ -13,7 +14,7 @@ export const SEAMS = {
   },
   thunder: {
     name: 'BOLT',
-    move: '반격',
+    move: 'COUNTER',
     tag: '전격',
     color: '#ffe959',
     dark: '#cc711f',
@@ -22,7 +23,7 @@ export const SEAMS = {
   },
   soul: {
     name: 'SOUL',
-    move: '공중 공격',
+    move: 'AIR ATTACK',
     tag: '협공',
     color: '#80ebff',
     dark: '#2465cc',
@@ -31,7 +32,7 @@ export const SEAMS = {
   },
   iron: {
     name: 'IRON',
-    move: '던지기',
+    move: 'THROW',
     tag: '격파',
     color: '#ffbd60',
     dark: '#976446',
@@ -40,7 +41,7 @@ export const SEAMS = {
   },
   wind: {
     name: 'WIND',
-    move: '회피 후 공격',
+    move: 'DODGE → ATTACK',
     tag: '흡입',
     color: '#86fbab',
     dark: '#148576',

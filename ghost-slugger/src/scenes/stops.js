@@ -181,7 +181,7 @@ export class Rest {
       [
         {
           label: idle ? 'REST  HP FULL' : 'REST',
-          sub: idle ? 'HP는 가득하다. 잘 것 없다.' : `한숨 잔다. HP +${heal}`,
+          sub: idle ? 'HP 가득  ·  잘 필요 없다' : `한숨 잔다. HP +${heal}`,
           color: idle ? C.dim : undefined,
           disabled: idle && canTrain,
           action: () => this.rest(),

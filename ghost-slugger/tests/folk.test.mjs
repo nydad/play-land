@@ -198,7 +198,7 @@ for (const side of [-1, 1]) {
         last = trackMisses(w, last)
         assert.equal(trackMisses(w, last), last)
         const text = footworkCue(w, last, 'Z')?.text
-        if (!text?.includes('한 걸음')) continue
+        if (!text?.startsWith('MOVE')) continue
         assert.ok(last.count >= 3 && text.includes(side > 0 ? '↓' : '↑'))
         assert.equal(e.hp, e.max)
         if (hint < 0) {

@@ -285,10 +285,10 @@ test('lead to the cairn only once the final shadow commits to its lane', () => {
   for (const phase of [1, 2, 3]) {
     const mv = { id: 'hunt', step: 0 }
     const foe = { phase, mv }
-    for (; mv.step < 2 * phase; mv.step++) assert.equal(duelCue(foe), '그림자 옆줄로')
-    assert.equal(duelCue(foe), '돌탑으로 유도')
+    for (; mv.step < 2 * phase; mv.step++) assert.equal(duelCue(foe), '그림자  ·  MOVE ↑↓')
+    assert.equal(duelCue(foe), 'STAND ON 돌탑')
     mv.mark = { cairn: true }
-    assert.equal(duelCue(foe), '착지 직전 회피')
+    assert.equal(duelCue(foe), 'JUST DODGE')
   }
 })
 

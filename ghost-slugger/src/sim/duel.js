@@ -50,8 +50,8 @@ export function gateSignal(w, e) {
     const safe = y + dir * (RAM_DEPTH + 2)
     if (safe < w.floor[0] || safe > w.floor[1]) dir *= -1
   }
-  const arrow = dir < 0 ? '↑' : '↓'
-  const text = !locked ? (lined ? '줄 유지' : arrow + ' 문에 유도') : dir ? arrow + ' 피하기' : '반격 준비'
+  // one call for both halves: line the boss up with the post, then step out of its row
+  const text = dir ? 'MOVE ' + (dir < 0 ? '↑' : '↓') : ''
   return { locked, lined, dir, text }
 }
 
@@ -255,18 +255,21 @@ export function duelDamage(w, e, info, dmg) {
 // landing. Before then, pointing at the stones invites a hit.
 export const lastShadow = (e) => e.mv.step >= 2 * e.phase
 
+// The words for a boss's own move beside its name (view/hudplan.js duelLine): the button's
+// verb as HOW TO PLAY says it, after a short noun where the thing to hit needs one.
 export function duelCue(foe) {
   const m = foe.mv
-  if (m?.id === 'ram') return m.step === 0 ? '문에 유도' : '위아래로 피하기'
+  if (m?.id === 'ram') return 'MOVE ↑↓'
   if (m?.id === 'warrant')
     return m.latest && Math.abs(m.latest.x - foe.x) < 30 && Math.abs(m.latest.y - foe.y) < 14
-      ? '명부에서 이탈'
-      : '차사에 유도'
-  if (m?.id === 'moon')
-    return m.wall?.returning ? '반사!' : m.step % 2 ? '금빛 꽃을 받아치기' : '빈 줄로 이동'
-  if (m?.id === 'magnet' && foe.phase > 1) return '옆줄 고철 치기'
-  if (m?.id === 'hunt') return m.mark ? '착지 직전 회피' : lastShadow(foe) ? '돌탑으로 유도' : '그림자 옆줄로'
-  if (m?.rally) return m.rally.step === 'in' ? '다시 온다!' : '한 번 더 받아치기'
+      ? 'MOVE ↑↓'
+      : 'RUN'
+  if (m?.id === 'moon') return m.wall?.returning ? 'RETURN!' : m.step % 2 ? '금빛 꽃  ·  RETURN' : 'MOVE ↑↓'
+  if (m?.id === 'magnet') return '고철  ·  ATTACK'
+  if (m?.id === 'hunt')
+    return m.mark ? 'JUST DODGE' : lastShadow(foe) ? 'STAND ON 돌탑' : '그림자  ·  MOVE ↑↓'
+  if (m?.rally) return 'RETURN'
   if (m?.id === 'battery' && foe.phase > 1)
-    return m.step === 3 || m.step === 4 ? '느린 공  ·  늦게' : '빠른 공  ·  반사'
+    return m.step === 3 || m.step === 4 ? '느린 공  ·  LATE' : '빠른 공  ·  RETURN'
+  if (m?.id === 'battery') return 'RETURN'
 }

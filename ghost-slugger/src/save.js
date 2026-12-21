@@ -28,7 +28,7 @@ const DEFAULT_HI = [
 export function defaults() {
   return {
     hi: DEFAULT_HI.map((h) => ({ ...h })),
-    daily: {}, // seed -> {name, score}
+    daily: {}, // '20261222' -> { score, stage }: the day's best (stage 7 is a clear)
     soul: 0,
     dojo: {},
     // Keep the legacy profile field in sync with the first-credit roster.
@@ -51,6 +51,7 @@ export function defaults() {
     taught: {}, // combo lessons shown or used: lesson id -> 1 (sim/teach.js)
     book: {},
     lastName: 'AAA',
+    lastChar: null, // the slugger SELECT opens on
     settings: { music: 7, sfx: 8, crt: true, shake: true, numbers: true },
   }
 }
@@ -79,6 +80,8 @@ function read() {
       taught: obj(s.taught),
       book: obj(s.book),
       color: obj(s.color),
+      dojo: obj(s.dojo),
+      daily: obj(s.daily),
       scout: Array.isArray(s.scout) ? s.scout : [],
       hi: Array.isArray(s.hi) && s.hi.length ? s.hi : d.hi,
     }
@@ -158,24 +161,38 @@ export function addHi(save, entry) {
 }
 
 // The active street holds a checkpoint. Older runs resume at their original map node.
+// Two slots: the DAILY RUN has its own, so starting one never costs the run already under way.
 const RUN_KEY = KEY + '.run'
+const slot = (daily) => (daily ? RUN_KEY + '.daily' : RUN_KEY)
 export function saveRun(run, at) {
   try {
-    localStorage.setItem(RUN_KEY, JSON.stringify({ v: 1, at, run, when: Date.now() }))
+    localStorage.setItem(slot(run.daily), JSON.stringify({ v: 1, at, run, when: Date.now() }))
   } catch {}
 }
-export function loadRun() {
+function readSlot(daily) {
   try {
-    const raw = typeof localStorage !== 'undefined' && localStorage.getItem(RUN_KEY)
+    const raw = typeof localStorage !== 'undefined' && localStorage.getItem(slot(daily))
     if (!raw) return null
     const d = JSON.parse(raw)
-    return d && d.v === 1 && d.run && d.at ? d : null
+    return d && d.v === 1 && d.at && d.run?.stage >= 0 ? d : null
   } catch {
     return null
   }
 }
-export function clearRun() {
+export function loadRun(daily = false) {
+  const main = readSlot(false)
+  // 7.0 kept every run in one slot: a DAILY RUN found there moves to its own
+  if (main?.run.daily) {
+    if (!readSlot(true)) saveRun(main.run, main.at)
+    clearRun({ daily: false })
+  }
+  return readSlot(daily)
+}
+// the day a DAILY RUN is of, read back from its seed (flow.js newRun): 20261222
+export const dayOf = (run) => Math.round((run.seed - 1) / 7)
+// clearRun(run) empties the slot that run is kept in, clearRun() both
+export function clearRun(run) {
   try {
-    localStorage.removeItem(RUN_KEY)
+    for (const daily of run ? [run.daily] : [false, true]) localStorage.removeItem(slot(daily))
   } catch {}
 }

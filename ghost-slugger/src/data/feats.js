@@ -90,3 +90,7 @@ export function unlockName([type, id]) {
   const it = POOLS[type]?.[id]
   return (it && (it.en || it.name)) || id
 }
+// and the prize in full: 'CHARM BLAST HOMER', or the title it puts on the HI-SCORE row
+const KIND = { charm: 'CHARM', duo: 'DUO', relic: 'TREASURE', event: 'EVENT' }
+export const featPrize = (f) =>
+  f.unlock ? KIND[f.unlock[0]] + ' ' + unlockName(f.unlock) : 'TITLE ' + f.title

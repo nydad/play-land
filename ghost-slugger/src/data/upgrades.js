@@ -95,3 +95,14 @@ export function canBuy(save, u) {
   const need = gateFor(u, lv)
   return (save.gateMax || 0) >= need ? true : need
 }
+// What DOJO would sell this profile next: the cheapest level on open sale (GAME OVER's MERIT
+// line). SCOUT is left out once the feats have opened everything (`locked` counts what they hold).
+export function nextPrice(save, locked = 1) {
+  let best = null
+  for (const u of UPGRADES) {
+    if (canBuy(save, u) !== true || (u.id === 'scout' && !locked)) continue
+    const cost = u.cost[save.dojo[u.id] || 0]
+    if (!best || cost < best.cost) best = { en: u.en, cost }
+  }
+  return best
+}

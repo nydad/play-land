@@ -1,0 +1,4 @@
+/dist/
+/K-ipsi.html
+/tests/__pycache__/
+*.pyc

@@ -165,16 +165,137 @@ const leads = [
     8,
     10,
   ],
+  [
+    '돌봄 교실 귀가 명단',
+    '친구 할머니가 한 번 같이 데려오실 수 있대. 인계 가능한 사람이 정해져 있는지 확인해 볼까?',
+    16,
+    '부모시간+2 배우자+4 부부+2',
+    '체력-2 신뢰+3',
+    '정해진 신청서에 인계할 사람과 날짜를 썼다. 아이와도 만날 장소를 같이 확인했다.',
+    '그날은 내가 미리 퇴근하기로 했다. 아이는 현관에서 기다리겠다며 손가락을 걸었다.',
+    0,
+    2,
+  ],
+  [
+    '방학 중 문 닫는 도서관',
+    '아동 자료실이 공사한대. 아파트 작은 도서관 개방 시간이 바뀌었다던데 둘러볼까?',
+    15,
+    '시간+2 부모시간+2 국어+1',
+    '자율+2',
+    '열 시 전에는 문이 닫혀 있었다. 아이가 문 앞에 붙은 운영표에서 갈 수 있는 날을 찾았다.',
+    '친구와 한 권씩 바꿔 읽기로 했다. 다 읽을 때까지 표지에 끼울 책갈피 두 개를 골랐다.',
+    0,
+    3,
+    [6, 7, 12, 1],
+  ],
+  [
+    '수행평가가 몰린 주',
+    '단체방에서는 제출일이 목요일이래. 안내문에는 수업 중 개별 발표라고 적혀 있어. 같이 읽을까?',
+    21,
+    '부모시간+2 자율+3 성실+1',
+    '신뢰+2',
+    '반별 시간표가 달랐다. 아이가 자기 반 발표일과 준비물을 수첩에 따로 표시했다.',
+    '담당 선생님께 직접 물어보겠다고 내일 아침 알람에 한 줄 적었다.',
+    4,
+    8,
+    [4, 5, 6, 9, 10, 11],
+  ],
+  [
+    '축구부 친구가 쓰던 교복',
+    '졸업한 선배네 체육복이 남는대. 학교에서 여는 나눔 장터도 알아볼까?',
+    28,
+    '부모시간+3 현금+3 부부+1',
+    '자율+2',
+    '허리가 맞는 체육복 바지 한 벌을 찾았다. 이름표를 바꿔 달고 남은 옷은 다시 장터에 냈다.',
+    '작년에 입던 바지 단을 풀어 보겠단다. 한 뼘은 더 남았다며 발끝을 내밀었다.',
+    4,
+    8,
+    [2, 3, 4, 10, 11],
+  ],
+  [
+    '고교 과목 수요 조사',
+    '신청을 빨리 해야 자리가 난다는데 안내장에는 수요 조사라고 돼 있어. 아이와 같이 볼까?',
+    10,
+    '부모시간+3 자율+3 집중+2',
+    '피로-2',
+    '정식 수강 신청은 따로 있었다. 일단 배우고 싶은 것과 이유부터 쓰기로 했다.',
+    '“과목 이름부터 찾아볼래.” 아이가 학교 홈페이지에서 과목 소개를 읽었다.',
+    7,
+    8,
+    [4, 5, 6, 7, 8],
+  ],
+  [
+    '거점학교에 가는 저녁',
+    '다른 학교에서 듣는 과목은 우리 학교 시험이 끝난 뒤에도 수업이 있대. 두 학교 일정을 맞춰 볼까?',
+    22,
+    '부모시간+3 성실+2 예민-2',
+    '자율+2',
+    '다른 학교 시험 주간이 달랐다. 학원 보강을 잡으면 안 되는 날을 찾아 동그라미를 쳤다.',
+    '담당 선생님께 운영 달력을 먼저 요청하겠다고 학급방에 질문을 올렸다.',
+    7,
+    8,
+  ],
+  [
+    '졸업생도 접수하는 날',
+    '모평을 어디서 치는지 같이 확인해 줄까? 작년처럼 알아서 신청되는 건 아니잖아.',
+    5,
+    '부모시간+2 성실+2 자율+2',
+    '신뢰+3',
+    '모교와 지정 학원 공고를 대조해 접수처와 준비물을 적어 뒀다.',
+    '“내가 직접 전화해 봤어.” 작년에 쓰던 수첩에 통화 시간을 남겨 놨다.',
+    10,
+    10,
+    [3, 4, 5, 6, 7],
+  ],
+  [
+    '대학별 고사 셔틀',
+    '학교 정문까지 전철로 가면 빠르대. 근데 시험 보는 건물이 다른 캠퍼스라는데 같이 볼까?',
+    22,
+    '부모시간+3 예민-4 성실+2',
+    '자율+2',
+    '인터넷 지도에 같은 대학의 두 캠퍼스가 떴다. 고사장 공지에서 확인할 주소와 입실 마감을 같이 적었다.',
+    '수험표를 받으면 아이가 직접 경로를 정해 보고 교통편이 이상할 때만 같이 보기로 했다.',
+    9,
+    10,
+    [7, 8, 9, 10],
+  ],
 ]
 function arcAt(s) {
   const y = year(s),
     m = month(s),
     timing = roll(s, 'curve')
   if (s.turn === 0) return null
+  if (s.turn === 91) {
+    if (s.seen.stay) return 'lateTrain'
+    if ((s.seen.part || s.seen.friendOnly) && roll(s, 'radioSong', 0) < 0.52) return 'sharedRadio'
+  }
+  if (s.turn === 55 && (s.plan.hobby === 5 || s.flags.video >= 2) && timing < 0.75) return 'radioDay'
+  if (
+    y >= 1 &&
+    y <= 3 &&
+    [5, 7, 9].includes(m) &&
+    !s.seen.missedCall &&
+    (s.spouse.streak >= 2 ||
+      (s.flags.last_overtime >= s.turn - 1 &&
+        (s.partner.money || s.체력 < 50 || s.flags.last_meet >= s.turn - 2)))
+  )
+    return 'missedCall'
+  if (
+    y >= 3 &&
+    s.turn < 94 &&
+    !s.seen.myStory &&
+    !s.queue.length &&
+    s.flags.comparisons >= 3 &&
+    s.flags.lastComparison >= s.turn - 2 &&
+    (s.스트레스 >= 57 || s.신뢰 < 45)
+  )
+    return 'myStory'
   if (s.turn === 27 && !s.seen.camera) return 'camera'
   if (s.turn === 52 && roll(s, 'complexion', 0) <= 0.85 && !s.seen.acne) return 'acne'
   if (s.turn === 61 && !s.seen.crush) return roll(s, 'affection', 0) > 0.82 ? 'friendOnly' : 'crush'
   if (s.turn === 66 && roll(s, 'smoke', 0) < 0.08) return 'smoke'
+  if (!s.seen.health && [7, 8].includes(y) && [5, 10].includes(m) && s.피로 >= 67 && timing < 0.38)
+    return 'health'
   if (!s.seen.spat && (s.부부 < 50 || s.spouse.streak >= 3 || s.예민 >= 59)) return 'spat'
   if (!s.seen.work && s.costs.추가소득 >= 105) return 'work'
   if (!s.seen.wish && (s.broken >= 2 || s.신뢰 < 45 || s.피로 > 85)) return 'wish'
@@ -221,24 +342,62 @@ function queueKey(s, k, delay = 0) {
   }
   s.queue.push(item)
 }
+// 학년과 실제 모집 시기가 맞는 처음 듣는 정보만 뽑는다. 공고 대조는 별도 행동이다.
+function availableTips(s, turn = s.turn) {
+  const y = year({ turn }),
+    m = month({ turn })
+  if (y >= 9 && [1, 2, 11, 12].includes(m)) return []
+  return leads.flatMap((row, i) => {
+    const min = row[7] ?? (i === 4 ? 8 : i === 0 ? 5 : 0)
+    const max = row[8] ?? (i === 0 ? 8 : 10)
+    const season = row[9] || { 0: [2, 3, 4, 5], 8: [5, 6, 7], 11: [3, 4, 5, 6] }[i]
+    if (s.seen['tip' + i] || y < min || y > max || (season && !season.includes(m))) return []
+    return [i]
+  })
+}
 function dynamicArticle(s) {
-  const suitable = leads
-    .map((r, i) => i)
-    .filter(
-      (i) =>
-        year(s) >= (leads[i][7] ?? (i === 4 ? 8 : i === 0 ? 5 : 0)) &&
-        year(s) <= (leads[i][8] ?? (i === 0 ? 8 : 10)) &&
-        s.flags.lastTip !== i,
-    )
-  const ids = suitable.filter((i) => !s.seen['tip' + i])
-  const id = pickOne(s, 'tip', ids.length ? ids : suitable)
-  return { kind: 'event', source: 'tip', id }
+  const ids = availableTips(s)
+  if (!ids.length) return null
+  return { kind: 'event', source: 'tip', id: pickOne(s, 'tip', ids) }
+}
+// 무작위 일상에도 맥락이 있다. 특히 학원을 선택하지 않은 집에 학원 숙제를 배정하지 않는다.
+function dayFits(s, id) {
+  const y = year(s),
+    m = month(s),
+    school = y < 10
+  if (
+    school &&
+    [1, 8].includes(m) &&
+    [
+      2, 5, 6, 9, 12, 14, 15, 21, 22, 25, 27, 31, 32, 34, 36, 39, 40, 42, 43, 48, 49, 50, 51, 52, 54, 56,
+      61, 62,
+    ].includes(id)
+  )
+    return false
+  if ([17, 24, 38, 39, 46, 56].includes(id)) return [1, 3].includes(s.plan.lesson)
+  if (id === 0) return s.plan.lesson === 1
+  if (id === 5) return [4, 5, 6, 7, 9, 10].includes(m)
+  if (id === 21) return [3, 4, 8, 9].includes(m)
+  if (id === 33) return y === 4 && m >= 3 && m <= 7
+  if (id === 53) return y < 9
+  if (id === 70) return y === 8 || (y === 9 && [3, 4, 5].includes(m))
+  if ([40, 43, 51].includes(id)) return y !== 4 || [9, 10, 11, 12].includes(m)
+  return true
 }
 function issueMonth(s) {
   s.queue = []
   clearMonth(s)
   const y = year(s),
     m = month(s)
+  if (s.flags.unpack === s.turn) {
+    const call = s.친구 < 42
+    const msg = call
+      ? '이삿짐을 풀다가 예전 반 단체 사진이 나왔다. 주말에 친구와 영상 통화하기로 했다.'
+      : '체육복을 넣은 상자에 친구가 써 준 새 동네 버스 번호가 보인다. 첫날엔 같이 가 준단다.'
+    applyEffects(s, call ? '친구+2 신뢰+1' : '친구+1 피로-2')
+    s.notes.push(msg)
+    note(s, '두 번째부터는 달랐던 짐 정리', msg, 16)
+  }
   if (y === 9 && m === 2) newMagnet(s, null)
   if (y >= 9 && m === 2) {
     if (s.admission === '정시') s.queue.push({ kind: 'decisions', regular: true })
@@ -282,20 +441,19 @@ function issueMonth(s) {
       roll(s, 'news') < 0.17 &&
       s.turn - (s.flags.lastLead ?? -4) > 3)
   if (tip) {
-    s.queue.push(dynamicArticle(s))
-    s.flags.lastLead = s.turn
+    const news = dynamicArticle(s)
+    if (news) {
+      s.queue.push(news)
+      s.flags.lastLead = s.turn
+    }
   }
   // 재수는 고정 원서·시험 일정과 일상 사이에 비는 달이 없다.
   // 일상끼리만 간격을 둔다. 수능 뒤에 ‘첫 휴일’이나 접수 이야기가 나오지 않게 한다.
   const repeat = y === 10
-  const hasGap = s.turn - (repeat ? (s.flags.lastRepeatDay ?? -4) : s.lastEvent) > 1
-  const openForDay = !repeat || [5, 7, 9].includes(m)
-  if (
-    !s.queue.length &&
-    hasGap &&
-    openForDay &&
-    roll(s, 'chance') < (repeat ? 0.76 : y === 9 ? 0.34 : 0.57)
-  ) {
+  const hasGap = s.turn - (repeat ? (s.flags.lastRepeatDay ?? -4) : (s.flags.lastFreeDay ?? -4)) > 1
+  const openForDay = repeat ? [5, 7, 9].includes(m) : !scheduledTasks(s).length
+  const everydayChance = y === 9 ? 0.26 : s.turn - s.lastEvent > 1 ? 0.55 : 0.33
+  if (!s.queue.length && hasGap && openForDay && roll(s, 'chance') < (repeat ? 0.76 : everydayChance)) {
     const pool = everyday
       .map((r, i) => [+r[0], i])
       .filter(
@@ -304,13 +462,31 @@ function issueMonth(s) {
           !s.seen['life' + i] &&
           (!repeat || !((i === 72 && m !== 5) || (i === 74 && m === 7) || (i === 77 && m === 5))),
       )
-    if (pool.length) {
-      s.queue.push({ kind: 'event', source: 'day', id: pickOne(s, 'day', pool)[1] })
+    const fit = pool.filter(([, id]) => dayFits(s, id))
+    if (fit.length) {
+      // 학기와 시간표가 맞아야만 만나는 사건에 짧은 기회를 준다.
+      const narrow = fit.filter(([, i]) => [0, 5, 17, 21, 24, 33, 38, 39, 46, 56, 70].includes(i))
+      const first = pickOne(s, 'day', pool)[1]
+      const selected = dayFits(s, first) ? first : pickOne(s, 'otherDay', fit)[1]
+      const id =
+        narrow.length && roll(s, 'onlyThisMonth') < 0.4 ? pickOne(s, 'seasonDay', narrow)[1] : selected
+      s.queue.push({ kind: 'event', source: 'day', id })
       if (repeat) s.flags.lastRepeatDay = s.turn
+      else s.flags.lastFreeDay = s.turn
     }
   }
-  const task = (kind) => s.queue.push({ kind })
-  if ([1, 6].includes(s.turn)) task('care')
+  const fixed = scheduledTasks(s)
+  if (fixed.includes('pray')) s.flags.prayerOffered = false
+  s.queue.push(...fixed.map((kind) => ({ kind })))
+  if (s.queue.length) s.lastEvent = s.turn
+}
+// 미리 보는 일정과 실제 월초의 공유 달력. 확정되지 않은 개인 사건은 예고하지 않는다.
+function scheduledTasks(s, turn = s.turn) {
+  const y = year({ turn }),
+    m = month({ turn }),
+    tasks = []
+  const task = (kind) => tasks.push(kind)
+  if ([1, 6].includes(turn)) task('care')
   if (y < 9 && [7, 12].includes(m)) task('holiday')
   if (y === 6 && m === 12) task('school')
   if (y === 9 && m === 5) task('recommend')
@@ -326,10 +502,7 @@ function issueMonth(s) {
     if (m === 6 || m === 8) task('mock')
     if (m === 8) task('rush')
     if (m === 9) task('apply')
-    if (m === 10) {
-      task('pray')
-      s.flags.prayerOffered = false
-    }
+    if (m === 10) task('pray')
     if (m === 11) {
       task('exam')
       if (s.picks.some((i) => eligibleForTest(s, i) && colleges[i].kind === '종합')) task('interview')
@@ -339,14 +512,74 @@ function issueMonth(s) {
     if (m === 12) task('decisions')
     if (m === 1 && !s.offers.length) task('regular')
   }
-  if (s.queue.length) s.lastEvent = s.turn
+  return tasks
+}
+const agendaNotes = {
+  care: ['방과후·돌봄', '이용권 잔액과 하교 뒤 가족이 올 때까지의 빈 시간을 살펴요.'],
+  holiday: ['방학 일정 고르기', '다음 달에 쓸 아이 시간과 부모 시간, 여행·특강 비용을 같이 생각해요.'],
+  school: ['고교 지망표', '생활권과 가능한 학교, 통학 시간과 선택과목을 비교해요.'],
+  recommend: ['학교장 추천', '내신과 학교 기준을 보고 교내 절차에 지원할지 정해요.'],
+  placement: ['고교 배정', '입학할 학교가 정해져요. 배정과 실제 통학을 구분해요.'],
+  keep: ['가족 자석', '올해의 기억과 봄에 지킬 약속을 하나 고릅니다.'],
+  dream: ['진로 탐색', '지금 좋아하는 분야를 묻고 다른 분야도 넓게 살펴봐요.'],
+  rubric: ['발표 수행', '수업 시간에 제시한 평가 기준과 친구의 질문을 챙겨요.'],
+  experiment: ['과학 실험', '변인은 하나만 바꾸고 원자료에 단위와 시간을 적어요.'],
+  course: ['선택과목', '희망 분야 외에 실제 개설 여부와 다른 학교까지의 거리도 봐요.'],
+  term: ['학기 성적표', '이수 기준과 부족한 학점, 보충 기회를 확인해요.'],
+  rush: ['현강 접수', '반 이름과 요일을 확인하고 신청 뒤 확정까지 눌러요. 천천히 하는 방식도 있어요.'],
+  mock: ['모의평가', '약한 영역을 찾아요. 수능 최저는 실제 수능에서 다시 따져요.'],
+  apply: ['수시 원서', '일반대 최대 6회. 합격하면 등록을 포기해도 그해 정시는 지원할 수 없어요.'],
+  pray: ['시험 전 응원', '한 번만 쓸 수 있어요. 절·성당·교회·집 모두 같은 보상이에요.'],
+  exam: ['수능', '남은 시간을 과목에 나눠요. 대학별 고사는 지원 내역에 따라 달라져요.'],
+  interview: ['면접', '본인의 수업 과정과 직접 맡은 일을 떠올려요.'],
+  essay: ['논술', '주장과 자료, 근거를 대조해요.'],
+  audition: ['실기', '컨디션과 준비 과정을 함께 살펴요.'],
+  decisions: ['수시 결과', '예비 순번과 충원 합격은 달라요. 입학처 공지를 대조해요.'],
+  regular: ['정시 지원 기회', '수시 합격이 없다면 가·나·다군에 한 장씩 지원할 수 있어요.'],
+  end: ['마지막 가족회의', '진학과 가족의 안부를 따로 돌아봐요.'],
+}
+function comingUp(s) {
+  const result = []
+  for (let turn = s.turn + 1; turn <= (year(s) === 10 ? 131 : 119) && result.length < 3; turn++) {
+    const ids = scheduledTasks(s, turn)
+    if ([119, 131].includes(turn)) ids.push('end')
+    if (ids.length)
+      result.push({ turn, month: stamp({ turn }), entries: ids.map((k) => agendaNotes[k]) })
+  }
+  return result
 }
 function imageMode(id, body) {
-  if (['crush', 'letters', 'dateExam', 'dates', 'stay'].includes(id)) return 'shy'
-  if (['wish', 'social', 'switch'].includes(id)) return 'crossed'
   if (
-    ['tutor', 'switch2', 'cut', 'reading', 'prep', 'tutor2'].includes(id) ||
-    /성적표|풀이|재측정|문제집|수학 노트|학습지|문장제|구구단|채점표/.test(body)
+    [
+      'crush',
+      'letters',
+      'dateExam',
+      'dates',
+      'stay',
+      'lateTrain',
+      'librarySeat',
+      'sharedRadio',
+      'noteAgain',
+    ].includes(id)
+  )
+    return 'shy'
+  if (['wish', 'social', 'switch', 'myStory', 'compareAgain'].includes(id)) return 'crossed'
+  if (
+    [
+      'tutor',
+      'switch2',
+      'cut',
+      'reading',
+      'prep',
+      'tutor2',
+      'retakeScene',
+      'silence',
+      'patchAudio',
+      'credits',
+    ].includes(id) ||
+    /성적표|풀이|재측정|문제집|수학 노트|학습지|문장제|구구단|채점표|풀어|공식|탐구|조사|자료|수행평가|단어장|시험지|보고서|문제|과제|발표|분석|실험|계산|증명|그래프|연습|규정|공부|수학|수업표|집중/.test(
+      body,
+    )
   )
     return 'focus'
   if (
@@ -364,6 +597,9 @@ function imageMode(id, body) {
       'club',
       'reconcile',
       'makeup',
+      'missedCall',
+      'sideDish',
+      'stayFriends',
     ].includes(id)
   )
     return 'quiet'
@@ -381,10 +617,19 @@ function imageMode(id, body) {
       'club2',
       'elder2',
       'promotion',
-    ].includes(id)
+      'togetherDinner',
+      'chalk',
+      'radioDay',
+      'endCredit',
+    ].includes(id) ||
+    /신나|기쁘|웃음|웃었|축하|즐거|박수|설렌|신기|칭찬|좋아하|반가|뿌듯|설레|자랑|경기|선물|축제|웃는|도전|반갑|해냈/.test(
+      body,
+    )
   )
     return 'cheer'
-  return /속상|어렵|눈물|고민|긴장|걱정|피곤|잠들|아프|서운|배가 아|힘들|아파|걸려|놀릴/.test(body)
+  return /속상|어렵|눈물|고민|긴장|걱정|피곤|잠들|아프|서운|배가 아|힘들|아파|걸려|놀릴|곤란|멀어|겁이|겁나|무섭|속이|열이|떨려|울먹|탈락|실수|싫어|무거|지쳤|피해|울음|무서|한숨|갈등|불안|답답|거리다|싸웠|늦어|빼앗|밀린|떨어졌/.test(
+    body,
+  )
     ? 'quiet'
     : 'kids'
 }
@@ -406,13 +651,39 @@ function article(s, item) {
   }
   const row = source === 'base' ? stories[id] : source === 'day' ? everyday[id] : branches[id]
   let [, place, title, text, a, fx, b, fy, nextA, nextB] = row
+  if (source === 'day') {
+    if (id === 55 && s.plan.lesson !== 3) {
+      text =
+        '내일은 학원가 공개 체험 수업이다. 신청자에게서 교재가 품절됐다는 연락이 왔다. 중고 가격은 두 배다.'
+      title = '공개 체험 수업의 교재'
+    }
+    if (id === 63 && ![1, 3].includes(s.plan.lesson)) {
+      text = '가방 안에서 빈 캔들이 굴러 나왔다. 자습하다가 자꾸 졸려서 샀단다.'
+      a = '오늘 저녁 공부 대신 수면'
+    }
+    if (id === 70 && year(s) === 8)
+      text =
+        '한 학년 위 선배가 학교 추천을 받았대. 우리 학교는 어떤 절차를 거치는지 지난해 안내를 찾았다.'
+    if (id === 71) {
+      place = 10
+      if (s.joints[year(s) - 8] !== 'online') {
+        title = '온라인 체험 수업'
+        text = '공동교육과정 맛보기 수업 도중에 집 인터넷이 끊겼다. 다음에 신청해도 될지 걱정이란다.'
+      }
+    }
+  }
   if (source === 'day' && id === 72 && s.repeatMode !== 3) place = 0
   if (source === 'day' && id === 74 && s.repeatMode === 3)
     text = '정기 외출 날, 동창이 축제에 초대했다. 만나는 게 반갑고 또 겁난다.'
   if (source === 'day' && id === 75 && s.repeatMode === 3) b = '외출 때 가족과 밥 먹기'
   if (source === 'base') {
     place = stageLocations[id]
+    if (id === 20 && ![1, 3].includes(s.plan.lesson)) {
+      text = '학교 시험 범위와 집에서 풀던 문제집의 단원 순서가 다르다. 교과서 귀퉁이에 별표가 있다.'
+      b = '학교 보충 수업 문의'
+    }
     if (id === 2) {
+      if (![1, 3].includes(s.plan.lesson)) title = '책가방 속 가정통신문'
       const covered = Math.min(remainingCare(s), 7)
       a = '학교 바둑반 · 이용권 ' + covered + '만'
       fx = (covered < 7 ? '현금-' + (7 - covered) + ' ' : '') + '수리+2'
@@ -435,6 +706,15 @@ function article(s, item) {
         '공동교육과정 안내를 보니 거점학교 수업이 끝나면 마지막 마을버스가 떠난다. 신청 전에 귀가 방법부터 알아볼까?'
     if (id === 35 && s.area === 5)
       text = '읍내 자습실에는 창가 자리만 남았다. 집에서는 고양이가 자꾸 책상에 올라온다.'
+  }
+  if (id === 'friendOnly' && !s.seen.crush)
+    text =
+      '“사실 좋아하던 애가 있었어.” 어제 처음 마음을 전했다는데, 친구는 지금처럼 지내고 싶다고 답했단다. “어색해도 인사는 해야겠지?”'
+  if (id === 'silence') {
+    text +=
+      (s.flags.comparisons || 0) === (s.flags.tablePromise || 0)
+        ? ' 아이가 먼저 앉는다. “진짜 한 번도 그 집 얘기 안 했네.”'
+        : ' 아이가 숟가락으로 그릇을 톡 건드린다. “지난주에 또 했잖아.”'
   }
   if (id === 'bus' && ![1, 3].includes(s.plan.lesson))
     text =
@@ -475,13 +755,25 @@ function article(s, item) {
       ],
     }
   const teacher = +place === 5 || id === 'health'
-  const friend = year(s) >= 4 && [6, 14].includes(+place) && !['part', 'dateFuture'].includes(id)
+  const friend =
+    year(s) >= 4 &&
+    [6, 14].includes(+place) &&
+    !['part', 'dateFuture', 'stayFriends', 'togetherDinner'].includes(id)
   return {
     title,
     text,
     place: +place,
-    mood: imageMode(id, text),
-    who: teacher ? 'teacher' : id === 'tutor' || id === 'tutor2' ? 'tutor' : friend ? 'friend' : 'self',
+    mood: imageMode(id, title + ' ' + text),
+    who:
+      id === 'togetherDinner'
+        ? 'all'
+        : teacher
+          ? 'teacher'
+          : id === 'tutor' || id === 'tutor2'
+            ? 'tutor'
+            : friend
+              ? 'friend'
+              : 'self',
     options: [
       [a, fx, nextA],
       [b, fy, nextB],
@@ -566,20 +858,41 @@ function chooseArticle(s, item, index) {
     if (key === 'partnerJob') s.flags.partnerJob = s.turn + 1
     if (key === 'camera' || key === 'cut' || key === 'cinema') s.flags.video = (s.flags.video || 0) + 1
     if (key === 'dates') s.flags.dateUntil = s.turn + 12
-    if (key === 'part') s.flags.dateUntil = -1
+    if (key === 'stay') s.flags.dateUntil = 91
+    if (key === 'lateTrain') s.flags.dateUntil = s.turn + (index ? 1 : 2)
+    if (key === 'librarySeat' || key === 'noteAgain') s.flags.dateUntil = s.turn + 11
+    if (['part', 'stayFriends'].includes(key)) s.flags.dateUntil = -1
+    if (key === 'myStory' && !index) s.flags.tablePromise = s.flags.comparisons || 0
+    if (key === 'silence') {
+      const held = (s.flags.comparisons || 0) === (s.flags.tablePromise || 0)
+      bonus += held ? ' 신뢰+6 스트레스-5' : ' 신뢰-3 스트레스+3'
+      after += held
+        ? ' 오랜만에 아이가 자기 얘기를 먼저 꺼냈다.'
+        : ' “다음엔 약속부터 지켜 줘.” 아직 시간이 필요해 보였다.'
+      s.flags.keptDinner = held
+    }
+    if (key === 'radioDay' || key === 'patchAudio' || key === 'endCredit')
+      s.flags.video = (s.flags.video || 0) + 1
     if (key === 'course2') s.portfolio += 1
     if (key === 'health') {
-      s.flags.schoolMiss = 1
-      after = '학교에 상황을 알렸다. 이번 수업의 인정 절차는 교과별 계획에 따라 따로 안내받았다.'
+      // 초·중학교 때의 결시가 몇 년 뒤 고교 첫 학기 출석부로 넘어가지 않는다.
+      if (year(s) >= 7 && year(s) < 10) s.flags.schoolMiss = (s.flags.schoolMiss || 0) + 1
+      after = index
+        ? '배우자는 병원에 필요한 서류를 물었고 나는 담임에게 연락했다. 약 봉투 옆에 제출 날짜를 적어 뒀다.'
+        : '교과 선생님이 평가 계획에서 결시 조항을 짚어 주셨다. “회복하고 나면 발표 날짜부터 다시 잡자.”'
     }
     if (key === 'acne') {
       s.flags.clinicNext = !!index
       bonus = '스트레스+6'
-      after = '“일단 같이 가 줘.” 시간표를 꺼내자 아이가 두 군데에 동그라미를 쳤다.'
+      after = index
+        ? '“사진은 그대로 찍을게. 다음 주에는 내가 시간 고를래.” 아이가 예약표를 자기 쪽으로 당겼다.'
+        : '“이번 주에 같이 가 줘. 금방 안 나아도 괜찮아.” 금요일 옆에 그려 놓았던 먹구름을 조금 지웠다.'
     }
     if (key === 'smoke') {
       bonus = '스트레스+5'
-      after = '휴대폰을 내려두고 마주 앉았다. 학교의 생활지도 절차와 가정의 대화는 따로 진행된다.'
+      after = index
+        ? '“내가 먼저 설명해도 돼?” 학교에 함께 가서 아이가 기억하는 일을 들었다. 생활지도와 별개로 집에서도 이야기하기로 했다.'
+        : '“다 말할 때까지 잠깐만 기다려 줘.” 아이의 얘기를 끝까지 듣고 선생님께 전화를 걸었다. 학교의 생활지도 절차도 확인했다.'
     }
     if (privateLines[key]) {
       after = privateLines[key][index]

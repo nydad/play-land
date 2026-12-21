@@ -27,6 +27,8 @@ function actionReason(s, a) {
     b.personalHours
   )
     return '이미 정해진 일정으로 시간이 부족해요.'
+  if (a.key === 'meet' && !availableTips(s, s.turn + 1).length)
+    return '다음 달에 맞는 새 소식이 없어요. 모임 비용과 행동은 쓰지 않아요.'
   if (a.key === 'meet' && s.현금 < 2) return '식사비가 부족해요.'
   return ''
 }
@@ -46,6 +48,8 @@ function parentAction(s, a) {
     case 'success':
     case 'caution': {
       const news = tellNeighbor(s, a, tooMuch)
+      s.flags.comparisons = (s.flags.comparisons || 0) + 1
+      s.flags.lastComparison = s.turn
       message = news.message
       fx = news.fx
       break
@@ -55,7 +59,12 @@ function parentAction(s, a) {
       fx = '현금-2 예민+4'
       s.flags.info = s.turn + 1
       message =
-        '“저번에 그 설명회, 신청 순서가 따로 있대요.” 다음 달에 배우자가 출처를 다시 알아보기로 했다.'
+        [
+          '“저번에 그 설명회, 신청 순서가 따로 있대요.”',
+          '“같은 학교여도 반에 따라 날짜가 다르더라고요.”',
+          '“그 사진 원본도 좀 보내주실래요? 연도가 안 보여서요.”',
+          '“대기 명단은 또 따로 받아요? 그건 몰랐어요.”',
+        ][s.turn % 4] + ' 다음 달에 배우자가 소식 하나를 가져오기로 했다.'
       break
     case 'overtime': {
       const gig = gigs[a.job ?? 0]
@@ -162,46 +171,96 @@ function safePlan(s) {
 }
 function learningStyle(s, p) {
   const t = s.temper
+  const tell = (...lines) => lines[(s.turn + stage(s) + p.subject) % lines.length]
   let group = [1, 3, 4].includes(p.lesson),
     rest = p.lesson === 5,
     fit = 1,
     drain = 0,
     story = ''
-  if (rest) return { fit: 0, drain: -3, story: '가방을 안 열고 쉬었다. 모처럼 저녁이 길었다.' }
+  if (rest)
+    return {
+      fit: 0,
+      drain: -3,
+      story: tell(
+        '가방을 안 열고 쉬었다. 모처럼 저녁이 길었다.',
+        '알람을 끄고 다시 눈을 감았다. 일어났을 땐 해가 한 뼘 더 올라와 있었다.',
+        '늦은 저녁 대신 일찍 밥을 먹었다. 씻고 나서도 시간이 남는 게 신기하단다.',
+      ),
+    }
   if (group && t.social) {
     fit += 0.12
     drain -= 1
-    story = '친구에게 설명하며 신이 났다. 마지막 검산은 잊었다.'
+    story = tell(
+      '친구에게 설명하며 신이 났다. 마지막 확인은 잊었다.',
+      '틀린 걸 서로 설명하다가 둘이 동시에 답을 찾았다. 나머지 한 쪽은 못 봤다.',
+      '의자를 돌려 놓고 친구와 머리를 맞댔다. 수업 끝날 때까지 질문이 이어졌다.',
+      '친구가 툭 던진 한마디에 막혔던 게 풀렸다. 공책에 그 말까지 적어 왔다.',
+    )
   }
   if (group && !t.social) {
     fit += t.detail ? 0.01 : -0.05
     drain += 3
-    story = '필기는 꼼꼼했다. 모르는 건 종이 울리고 나서 물었다.'
+    story = tell(
+      '필기는 꼼꼼했다. 모르는 건 끝나고 따로 물었다.',
+      '다른 아이들이 동시에 말하면 한 발 물러났다. 집에서 다시 쓴 정리는 깔끔했다.',
+      '먼저 손을 들지는 않았다. 쉬는 동안 옆자리 친구에게 빼곡한 공책을 보여 줬다.',
+      '답은 종이에 써 뒀는데, 말을 꺼내기 전에 다음 문제로 넘어갔단다.',
+    )
   }
   if (!group && !t.social) {
     fit += 0.1
-    story = '옆자리 소리가 없으니 한 문제를 끝까지 붙들었다.'
+    story = tell(
+      '옆자리 소리가 없으니 한 문제를 끝까지 붙들었다.',
+      '답을 바로 알려 주지 않았더니 조용히 페이지를 몇 번이나 넘나들었다.',
+      '잠깐 눈을 감더니 다시 연필을 들었다. 정리하다 생긴 질문은 따로 표시해 뒀다.',
+      '대답하기까지 한참 걸렸다. 막상 시작하니 왜 그렇게 생각했는지 끝까지 설명했다.',
+    )
   }
   if (!group && t.social) {
     fit -= 0.07
-    story = '누가 옆에서 같이 풀어 주면 좋겠다고 했다.'
+    story = tell(
+      '누가 옆에서 같이 풀어 주면 좋겠다고 했다.',
+      '혼자 책을 보는 것보다 읽고 난 뒤 얘기하는 시간이 더 길었다.',
+      '“여기까지는 알겠거든? 내가 설명해도 돼?” 식탁에 앉자마자 책부터 폈다.',
+      '창문 너머 웃음소리에 연필을 놨다. 친구한테 전화로 설명한 뒤에야 생각이 정리됐단다.',
+    )
   }
   if (t.order && s.lastPlan?.subject === p.subject) {
     fit += 0.09
-    story = '지난달과 같은 시간. 정해 둔 장수보다 두 장 더 풀었다.'
+    story = tell(
+      '지난달과 같은 시간. 정해 둔 장수보다 두 장 더 풀었다.',
+      '다음 진도에 작은 표시를 했다. 책을 펴면 바로 시작할 수 있어서 좋다고 했다.',
+      '“오늘은 여기까지만 해도 돼.” 달력에 비워 둔 칸이 하나씩 채워졌다.',
+      '지난달 남은 한 줄을 먼저 지웠다. 빈칸 없이 이어지는 계획표가 마음에 든단다.',
+      '조금 지루해질 만도 한데 오히려 속도가 붙었다. 순서를 아니까 마음이 놓인단다.',
+    )
   }
   if (!t.order && s.lastPlan?.subject !== p.subject) {
     fit += 0.09
-    story = '새 과목에 흥미가 붙었다. 시간 가는 줄 몰랐다.'
+    story = tell(
+      '새 과목에 흥미가 붙었다. 시간 가는 줄 몰랐다.',
+      '새 단원 첫 그림을 보더니 배운 것과 연결해 질문을 쏟아 냈다.',
+      '이번엔 순서를 뒤집어 뒤에서부터 시작해 봤다. 어제와 다른 게 재밌단다.',
+      '“이건 좀 더 해 봐도 돼?” 처음 보는 문제에서 좀처럼 손을 못 뗐다.',
+    )
   }
   if (!t.order && p.pace === 2) {
     fit -= 0.06
     drain += 2
-    story = '하고 싶은 건 많은데 뒤로 갈수록 시선이 시계로 갔다.'
+    story = tell(
+      '하고 싶은 건 많은데 뒤로 갈수록 시선이 시계로 갔다.',
+      '마지막 한 장을 남기고 책상 정리에 손이 갔다. 한꺼번에 너무 많이 펼쳤단다.',
+      '정해진 분량을 끝내자마자 자리에서 일어났다. 아까 궁금해하던 건 잊어버렸단다.',
+    )
   }
   if (t.sensitive && p.pace === 2) drain += 3
   if (t.detail && p.subject === 1) fit += 0.03
-  if (s.피로 >= 64 || s.스트레스 >= 70) story = '세 번 읽고도 같은 줄이다. “나 오늘은 여기까지만 할래.”'
+  if (s.피로 >= 64 || s.스트레스 >= 70)
+    story = tell(
+      '세 번 읽고도 같은 줄이다. “나 오늘은 여기까지만 할래.”',
+      '눈을 비비는 동안 연필이 바닥에 굴러떨어졌다. 고개를 숙인 채 가만히 있었다.',
+      '가방을 멘 채로 소파에 주저앉았다. 내일 들고 갈 책은 나중에 챙기겠다고 했다.',
+    )
   return { fit, drain, story }
 }
 function planPreview(s, p = s.plan) {
@@ -240,6 +299,19 @@ function estimateTired(s, b, p = s.plan) {
   const after = limit(s.피로 + b.fatigue)
   return limit(after - (p.hobby === 3 ? 3 : 0)) - s.피로
 }
+// 월초 통장부터 실제 결산까지. 부업·사건·이사비는 이미 반영된 현금이고
+// 두 급여와 월 고정비만 월말에 정산한다. 지난달의 수입을 다시 더하지 않는다.
+function monthlyCash(s, b = budget(s)) {
+  const gig = s.actions.find((a) => a.key === 'overtime')
+  const paid = gig ? gigs[gig.job ?? 0].pay : 0
+  const start = s.openingCash ?? s.현금 - paid
+  const other = s.현금 - start - paid
+  const housing = b.housing + b.repay + b.interest
+  const tuition = b.paid + b.repeat
+  const rides = b.rides + b.hobby[1]
+  const change = s.현금 - start + b.net
+  return { start, paid, other, housing, tuition, rides, change, end: s.현금 + b.net }
+}
 function settlePlan(s) {
   const p = s.plan,
     b = planPreview(s),
@@ -249,6 +321,7 @@ function settlePlan(s) {
   if (b.blocked) return null
   const before = s[k],
     care = s.partner.label === '아이와 대화'
+  const flow = monthlyCash(s, b)
   adjust(s, '현금', b.net)
   s.debt -= b.repay
   s.costs.학비 += b.paid + b.repeat
@@ -376,6 +449,9 @@ function settlePlan(s) {
     hobby: p.hobby,
     subject: p.subject,
     net: b.net,
+    cash: flow.end,
+    change: flow.change,
+    tuition: flow.tuition,
     hours: b.childHours,
     travel: b.school + b.travel,
     driver: b.travel ? p.drive : -1,
@@ -451,6 +527,7 @@ function relocate(s, index, loan) {
     16,
     true,
   )
-  queueKey(s, 'moved', 1)
+  if (!s.seen.moved && !s.due.some((item) => item.id === 'moved')) queueKey(s, 'moved', 1)
+  else s.flags.unpack = s.turn + 1
   return true
 }

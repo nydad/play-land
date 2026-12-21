@@ -15,6 +15,7 @@ const files = [
   'memories',
   'voice',
   'calendar',
+  'deadline',
 ]
 const source = files
   .map((f) => readFileSync(new URL('../' + f + '.js', import.meta.url), 'utf8'))

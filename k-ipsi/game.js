@@ -207,6 +207,7 @@ function familyLog() {
       (preview ? '' : btn('책갈피 보관과 불러오기', bookmarks, 'mint wide')) +
       childStats() +
       yearChart(schoolYears(s)) +
+      receiptBook(s) +
       '<hr>' +
       traits +
       '<p class="sub">내 기력과 배우자는 두 보호자의 체력입니다. 신뢰는 나와 아이의 관계예요. 수치는 이 게임 안에서만 쓰는 지표입니다.</p>' +
@@ -233,21 +234,62 @@ function familyLog() {
   )
 }
 function finance(z) {
-  const b = budget(z)
+  const b = budget(z),
+    flow = monthlyCash(z, b)
+  const recent = z.history
+    .filter((r) => Number.isFinite(r.cash))
+    .slice(-12)
+    .reverse()
+  const won = (v) => v.toLocaleString('ko-KR') + '만'
+  const record = recent.length
+    ? '<details class="cashHistory"><summary>지난 ' +
+      recent.length +
+      '개월 통장 · 만 원</summary>' +
+      '<p class="small">수지는 월초에서 월말까지 실제로 변한 금액이에요. 수업료는 매월 낸 수업과 재수 비용만 따로 적었어요.</p>' +
+      '<table><thead><tr><th>기간</th><th>수업료</th><th>수지</th><th>잔액</th></tr></thead><tbody>' +
+      recent
+        .map(
+          (r) =>
+            `<tr><td>${stamp(r)}</td><td>${r.tuition}</td><td>${diff(r.change)}</td><td>${r.cash.toLocaleString('ko-KR')}</td></tr>`,
+        )
+        .join('') +
+      '</tbody></table></details>'
+    : ''
+  const current = field('지금 잔액', won(z.현금))
+  const final = year(z) >= 9 && month(z) === 2
+  const monthEntries = final
+    ? current +
+      '<p class="small">2월은 가족회의와 등록만 남았어요. 급여와 생활비 정산은 지난달에 끝났습니다.</p>'
+    : field('월초 잔액', won(flow.start)) +
+      (flow.paid ? field('이미 받은 부업비', times(flow.paid) + '만') : '') +
+      (flow.other ? field('사건·이사 등 변동', times(flow.other) + '만') : '') +
+      current +
+      '<hr>' +
+      field(parents(z)[0] + ' 급여', '+' + won(z.salary[0])) +
+      field(parents(z)[1] + ' 급여와 수당', '+' + won(z.salary[1] + z.partner.money)) +
+      field('정기 생활비', '−' + won(b.fixed)) +
+      field('주거·대출 원리금', '−' + won(flow.housing)) +
+      field('수업 · 재수 추가비', '−' + won(flow.tuition)) +
+      field('이동 · 여가', '−' + won(flow.rides)) +
+      field('월말에 들어오고 나갈 돈', diff(b.net) + '만') +
+      '<hr>' +
+      field('한 달 전체 수지', diff(flow.change) + '만') +
+      field('예상 잔액', won(flow.end)) +
+      (b.blocked ? '<p class="negative">일정 조정 전의 예상 금액이에요.</p>' : '') +
+      (flow.end < 0
+        ? '<p class="negative">예상 부족분 ' +
+          won(-flow.end) +
+          ' 원이 다음 달로 넘어가요. 교내 수업·쉬어 가기와 저녁 부업을 살펴보세요.</p>'
+        : '')
   return (
-    '<div class="note">' +
-    field(parents(z)[0] + ' 급여', z.salary[0] + '만') +
-    field(parents(z)[1] + ' 급여와 수당', z.salary[1] + z.partner.money + '만') +
-    field('정기 생활비', b.fixed + '만') +
-    field('주거·대출 원리금', b.housing + b.repay + b.interest + '만') +
-    field('수업 · 재수 추가비', b.paid + b.repeat + '만') +
-    field('이동 · 여가', b.rides + b.hobby[1] + '만') +
+    '<div class="note ledger">' +
+    monthEntries +
     '<hr>' +
-    field('예금 / 보증금', z.현금 + ' / ' + z.보증금 + '만') +
+    field('보증금 / 남은 대출', won(z.보증금) + ' / ' + won(z.debt)) +
     (year(z) === 0 ? field('방과후 이용권 잔액', remainingCare(z) + '만') : '') +
-    field('남은 대출', z.debt + '만') +
-    field('순자산', z.현금 + z.보증금 - z.debt + '만') +
-    '<p class="sub">부업·특별비와 사건 비용은 선택 즉시 잔액에 반영됩니다. 이자 월 0.4%, 원금 월 최대 20만 원 상환. 필수비가 모자라면 적자를 다음 달로 넘깁니다.</p></div>'
+    field('현재 순자산', won(z.현금 + z.보증금 - z.debt)) +
+    '<p class="sub">부업·사건·이사비는 선택한 날에 반영됩니다. 대출 이자는 월 0.4%, 원금 상환은 월 최대 20만 원입니다.</p></div>' +
+    record
   )
 }
 function reportCards() {
@@ -283,7 +325,7 @@ function reportCards() {
 function help() {
   modal(
     '우리 집 달력 쓰는 법',
-    `<div class="note"><b>한 달에 내 행동 세 번</b><p>먼저 아이의 쪽지와 배우자 일정을 살피세요. 부모 행동은 선택한 즉시 반영되고, 수업과 돌봄은 월말에 정산해요. 바빠도 세 칸을 다 채울 필요는 없어요.</p><b>시간은 어떻게 읽나요?</b><p>정규 수업과 일상에 필요한 시간을 제외한 월별 여유분입니다. 학교·학원 이동, 수업, 복습, 돌봄, 취미를 여기에서 씁니다. 부모와 아이의 시간은 따로 계산해요.</p><b>같은 아이의 다른 봄</b><p>수첩에서 책갈피를 꽂으면 그 달부터 다시 선택할 수 있어요. 두 번 졸업하면 앨범에서 학년별 변화와 편지를 나란히 봅니다.</p><b>아이와 대화하기</b><p>같은 말도 다르게 받아들여요. 피곤한 아이는 먼저 쉬고 싶어 합니다. 미룬 약속은 다음 달에 돌아옵니다. 성적이나 대학이 부모와의 관계를 직접 바꾸지는 않아요.</p><b>학교와 입시</b><p>가상 연도의 일반고와 일반대 진학을 다뤄요. 2028학년도 주요 원칙을 바탕으로 전형을 줄였습니다. 대학과 학교, 지명, 합격선, 생활비, 확률은 창작이며 실제 지원을 예측할 수 없습니다.</p><b>저장</b><p>기기와 브라우저에 한 가족을 자동 저장합니다. 체험은 본편을 덮지 않아요. 진행 중인 미니게임을 다시 열면 해당 판 안내에서 재개합니다. 소리는 기본으로 꺼져 있어요.</p></div><details><summary>만든 방식 · 글꼴</summary><p>독자적인 도트 원화, 캔버스 효과, 합성음으로 만든 play land 게임입니다. 배경과 초상은 생성 도구로 제작했습니다. 조사 출처는 개발 문서에 있습니다.</p><small>Galmuri © 2019–2025 Lee Minseo (quiple@quiple.dev) · SIL OFL 1.1</small></details>`,
+    `<div class="note"><b>한 달에 내 행동 세 번</b><p>먼저 아이의 쪽지와 배우자 일정을 살피세요. 부모 행동은 선택한 즉시 반영되고, 수업과 돌봄은 월말에 정산해요. 바빠도 세 칸을 다 채울 필요는 없어요.</p><b>시간은 어떻게 읽나요?</b><p>정규 수업과 일상에 필요한 시간을 제외한 월별 여유분입니다. 학교·학원 이동, 수업, 복습, 돌봄, 취미를 여기에서 씁니다. 부모와 아이의 시간은 따로 계산해요.</p><b>빠르게 진행하기</b><p>‘월말 결산만 한 줄로 보기’를 켜면 한 달씩 살면서 지난달 결과를 다음 달력과 수첩에서 읽어요. ‘다음 사건까지’는 같은 계획을 최대 네 달 반복하되 약속, 사건, 과로와 예산 부족 앞에서 멈춰요.</p><b>같은 아이의 다른 봄</b><p>수첩에서 책갈피를 꽂으면 그 달부터 다시 선택할 수 있어요. 두 번 졸업하면 앨범에서 학년별 변화와 편지를 나란히 봅니다.</p><b>아이와 대화하기</b><p>같은 말도 다르게 받아들여요. 피곤한 아이는 먼저 쉬고 싶어 합니다. 미룬 약속은 다음 달에 돌아옵니다. 성적이나 대학이 부모와의 관계를 직접 바꾸지는 않아요.</p><b>학교와 입시</b><p>가상 연도의 일반고와 일반대 진학을 다뤄요. 2028학년도 주요 원칙을 바탕으로 전형을 줄였습니다. 대학과 학교, 지명, 합격선, 생활비, 확률은 창작이며 실제 지원을 예측할 수 없습니다.</p><b>저장</b><p>기기와 브라우저에 한 가족을 자동 저장합니다. 체험은 본편을 덮지 않아요. 진행 중인 미니게임을 다시 열면 해당 판 안내에서 재개합니다. 소리는 기본으로 꺼져 있어요.</p></div><details><summary>만든 방식 · 글꼴</summary><p>독자적인 도트 원화, 캔버스 효과, 합성음으로 만든 play land 게임입니다. 배경과 초상은 생성 도구로 제작했습니다. 조사 출처는 개발 문서에 있습니다.</p><small>Galmuri © 2019–2025 Lee Minseo (quiple@quiple.dev) · SIL OFL 1.1</small></details>`,
   )
 }
 function goHome() {
@@ -335,7 +377,7 @@ function show(scene, who, line, extra = '', opts = {}) {
   $('caption').innerHTML = `<div class="capHead">${who} ${quick}</div>${line}`
   $('under').innerHTML = extra
 }
-function home() {
+function home(still = false) {
   preview = false
   miniRun = null
   s = makeFamily(setup, 2701)
@@ -346,7 +388,7 @@ function home() {
     s.name + ' · ' + familyName(s),
     '“' + parents(s)[0] + ', 나 토요일에 뭐 있는지 기억하지?”',
     '<div class="paperMini small">냉장고에 종이가 두 장 붙었다. 합창단 첫 공연과 회사 대체 근무표. 같은 날, 같은 시간이다.</div>',
-    { view: 'start', date: '초3 · 새 학기' },
+    { view: 'start', date: '초3 · 새 학기', still },
   )
   $('under').insertAdjacentHTML(
     'beforeend',
@@ -364,9 +406,15 @@ function home() {
             name,
             () => {
               setup[key] = i
-              home()
+              home(true)
+              $('paper')
+                .querySelector('[data-setup="' + key + i + '"]')
+                ?.focus({ preventScroll: true })
             },
             setup[key] === i ? 'on' : '',
+          ).replace(
+            '<button ',
+            '<button data-setup="' + key + i + '" aria-pressed="' + (setup[key] === i) + '" ',
           ),
         )
         .join(''),
@@ -448,6 +496,9 @@ const samplesList = [
   ['피부과와 학원', 52, 'acne'],
   ['선생님의 전화', 66, 'smoke'],
   ['첫사랑의 약속', 61, 'crush'],
+  ['학교가 달라진 첫사랑', 91, 'lateTrain'],
+  ['식탁에서 한 약속', 74, 'myStory'],
+  ['점심 방송의 7초', 55, 'radioDay'],
   ['부부의 저녁 당번', 69, 'spat'],
   ['수행평가 실험실', 87, 'experiment'],
   ['간식과 학원 픽업', 79, 'route'],
@@ -457,6 +508,7 @@ const samplesList = [
   ['현강 광클', 101, 'rush'],
   ['수능 전 기도', 115, 'pray'],
   ['수능 마지막 12분', 116, 'exam'],
+  ['원서 마감 연습', 114, 'deadline'],
   ['수시 6장부터 졸업까지', 114, 'apply'],
   ['정시 의예과 면접', 118, 'winterStage'],
 ]
@@ -479,7 +531,7 @@ function sample(k, turn) {
   s.sample = k
   if (turn >= 84) {
     s.recommendations = ['영세대', '고람대']
-    s.school = '솔샘고'
+    s.school = towns[s.area][5][0]
     s.schoolArea = s.area
     skills.forEach((x, i) => (s[x] = [84, 90, 87, 81, 91, 86][i]))
     s.subjects = [2, 6]
@@ -498,6 +550,11 @@ function sample(k, turn) {
       s.turn = turn
     }
   }
+  // 장면 체험은 현재 집에서 중학교 입학 때부터 계속 거주한 가상 가족을 사용한다.
+  if (turn >= 48) {
+    for (s.turn = 48; s.turn < turn; s.turn++) recordLocation(s)
+    s.turn = turn
+  }
   if (k === 'acne' || k === 'route') s.plan.lesson = 1
   clearMonth(s)
   if (k === 'pushback') {
@@ -508,6 +565,7 @@ function sample(k, turn) {
   }
   if (k === 'intro') issueMonth(s)
   else if (k === 'apply') s.queue.push({ kind: 'apply' })
+  else if (k === 'deadline') s.queue.push(submissionPractice(s, false))
   else if (k === 'winterStage') {
     s.turn = 117
     recordTerm(s)
@@ -579,6 +637,7 @@ function render() {
   const views = {
     boxes: boxesView,
     notice: verificationView,
+    deadline: deadlineView,
     care: careView,
     winterStage: winterStageView,
     pushback: offerView,
@@ -733,19 +792,44 @@ function placeForPlan(b) {
     mood: s.열정 > 84 ? 'cheer' : 'kids',
   }
 }
+function familyAgenda() {
+  const next = comingUp(s)
+  if (!next.length) return ''
+  const summary = next[0]
+  const items = next
+    .map(
+      (d) =>
+        '<p><b>' +
+        d.month +
+        '</b><br>' +
+        d.entries.map(([what, how]) => '<strong>' + what + '</strong> · ' + how).join('<br>') +
+        '</p>',
+    )
+    .join('')
+  return (
+    '<details class="ahead"' +
+    (agendaOpen ? ' open' : '') +
+    '><summary>다가올 ' +
+    summary.month +
+    '　' +
+    summary.entries.map(([name]) => name).join(' · ') +
+    '</summary><div>' +
+    items +
+    '<small>게임 속 학교 일정입니다. 지원·합격 여부에 따라 다음 일정이 달라져요.</small></div></details>'
+  )
+}
+let agendaOpen = false
 function planner(still = false) {
+  agendaOpen = still && !!document.querySelector('#paper details.ahead[open]')
   const b = planPreview(s),
     p = s.plan,
     f = parents(s)
-  const quote =
-    s.flags.dateUntil >= s.turn && s.wish === 1
-      ? '약속한 날에는 저녁을 같이 먹고 싶어.'
-      : hobbies[s.wish][5]
+  const quote = wantedLine(s)
   const pledge = s.pledge?.turn === s.turn
   show(
     placeForPlan(b),
     s.name + (pledge ? ' · 지난달 약속' : '의 쪽지'),
-    '“' + quote + '”' + '<br><small>' + f[1] + '　' + s.partner.line + '</small>',
+    '“' + quote + '”' + '<br><small>' + f[1] + '　' + partnerLine(s) + '</small>',
     '<div class="paperMini">' + childStats() + '</div>',
     { view: 'plan', still },
   )
@@ -767,6 +851,36 @@ function planner(still = false) {
     ).join('') +
     '</div>'
   const warning = labelReason(b.blocked)
+  if (
+    !preview &&
+    !warning &&
+    s.현금 + b.net >= 0 &&
+    s.history.length &&
+    !pledge &&
+    !s.pledge &&
+    p.intent !== 2
+  ) {
+    const cost = times(b.net) + '만'
+    const desc = lessons[p.lesson].name + ' · ' + hobbies[p.hobby][0]
+    $('under').insertAdjacentHTML(
+      'beforeend',
+      '<div class="phonePlan">' +
+        btn(
+          '지금 일정으로 진행　' + cost + '<small>' + desc + '</small>',
+          () => advance(false),
+          'phoneGo',
+        ) +
+        btn(
+          '조정하기',
+          () => {
+            $('paper').scrollIntoView({ block: 'start' })
+            $('paper').focus({ preventScroll: true })
+          },
+          'icon',
+        ) +
+        '</div>',
+    )
+  }
   const timesRow = `<div class="stats3"><div>아이 시간<br><b class="${b.margin < 0 ? 'negative' : ''}">${b.childHours} / ${b.capacity}h</b></div><div>나 · ${f[0]}<br><b class="${b.spent > b.personalHours ? 'negative' : ''}">${b.spent} / ${b.personalHours}h</b></div><div>배우자 · ${f[1]}<br><b class="${b.shared > s.partner.hours ? 'negative' : ''}">${b.shared} / ${s.partner.hours}h</b></div></div>`
   const calendar = `<div class="space"><span class="tag">${stamp(s)}　/　가족 달력</span><small>${towns[s.area][0]} ${s.school || ''}</small></div>${grid}`
   const lessonsList = availableClasses(s).map((i) => [
@@ -832,6 +946,15 @@ function planner(still = false) {
       `<div class="sub">한 달 등하교 ${b.school}h · 수업 이동 ${b.travel}h · ${s.partner.label}</div>
  <div class="space"><span>피로 ${times(estimateTired(s, b, p))} · 열정 ${times(b.spirit)}</span><span>월말 예상 ${diff(b.net)}만</span></div><div class="sub">스트레스 ${times(b.tension - (s.partner.label === '아이와 대화' ? 2 : 0))} · 내 기력 ${times(b.energy)} · 배우자 ${times(b.partnerEnergy)}</div>`,
   )
+  const shortage =
+    !warning && s.현금 + b.net < 0
+      ? noteBox(
+          '월말에 ' +
+            (-(s.현금 + b.net)).toLocaleString('ko-KR') +
+            '만 원이 부족해요. 적자는 다음 달로 넘어갑니다. 가계부에서 내역을 확인하세요.',
+          'alert',
+        )
+      : ''
   const reason = warning
     ? noteBox(
         warning +
@@ -850,15 +973,22 @@ function planner(still = false) {
   const noteLine = s.notes.length ? noteBox(s.notes.join('<br>'), 'post') : ''
   write(
     calendar +
+      familyAgenda() +
       planFields +
       duty +
       hob +
       forecast +
+      shortage +
       reason +
       row(
         btn('한 달 살기', () => advance(false), 'gold primary', !!warning) +
           btn('다음 사건까지', () => advance(true), 'mint', !!warning),
       ) +
+      (preview
+        ? ''
+        : '<label class="receiptSwitch"><input type="checkbox" id="short-mode" ' +
+          (read('k-quick', false) ? 'checked' : '') +
+          '>월말 결산만 한 줄로 보기</label>') +
       noteLine +
       `<details><summary>시간표와 수입 자세히</summary>${field('등하교와 수업 이동', b.school + b.travel + 'h') + field('수업과 복습', Math.round(b.lesson.hours * b.pace) + 'h') + field(b.hobby[0], b.hobby[2] + 'h') + field('사건과 기타 일정', b.childHours - b.school - b.travel - Math.round(b.lesson.hours * b.pace) - b.hobby[2] + 'h')}<small>여유 시간에는 필수 등하교를 포함합니다. 정규 수업 시간과 수면은 제외했어요. 강사와 학원, 게임 속 가격은 가상입니다.</small>${finance(s)}</details>`,
   )
@@ -876,6 +1006,7 @@ function planner(still = false) {
       $(key).focus({ preventScroll: true })
     }
   }
+  if ($('short-mode')) $('short-mode').onchange = (e) => put('k-quick', e.target.checked)
   $('pace').disabled = p.lesson === 5
   $('drive').disabled = !b.travel
 }
@@ -1032,7 +1163,8 @@ function advance(fast, discussion = null) {
     )
       break
   } while (fast && elapsed < 4)
-  if (receipt && !fast) {
+  const brief = !preview && read('k-quick', false) && !discussion
+  if (receipt && !fast && !brief) {
     const last = s.history.at(-1)
     const loc = last.lesson === 2 ? 10 : receipt.location
     const wishResult = receipt.honor
@@ -1057,7 +1189,12 @@ function advance(fast, discussion = null) {
         mood: s.피로 > 68 ? 'quiet' : receipt.honor ? 'cheer' : loc === 6 ? 'kids' : 'focus',
       },
     })
-  } else if (receipt) s.notes.push(elapsed + '개월 경과 · ' + receipt.message)
+  } else if (receipt) {
+    const entry = fast
+      ? elapsed + '개월 경과'
+      : '지난달 · ' + receipt.title + ' · ' + times(receipt.net) + '만'
+    s.notes.push(entry + ' · ' + receipt.message)
+  }
   render()
 }
 function holidayView() {

@@ -142,7 +142,11 @@ function springIntro() {
       'tip',
     ) +
       noteBox(
-        '“아빠, 다 같이 좀 걸을까? 우리 셋이서.”<br><br>과외 선생님은 이번 학기부터 복습을 늘려도 좋겠다고 합니다. 배우자는 오늘 아이와 대화할 생각입니다. 당신은 저녁에 뭘 하시겠어요?',
+        '“아빠, ' +
+          wantedLine(bookmark) +
+          '”<br><br>과외 선생님은 이번 학기부터 복습을 늘려도 좋겠다고 합니다. 엄마가 메모를 남겼어요. “' +
+          partnerLine(bookmark) +
+          '” 오늘 저녁은 어떻게 보낼까요?',
         'post',
       ) +
       childStats(bookmark) +

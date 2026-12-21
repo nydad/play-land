@@ -41,6 +41,8 @@ function eligibility(s, c) {
   if (!c?.special) return ''
   const a = s.residences
   if (!a.length || a[0].turn > 48) return '중1 기록 확인'
+  const present = new Set(a.map((row) => row.turn))
+  for (let t = 48; t <= Math.min(s.turn, 119); t++) if (!present.has(t)) return '재학·거주 기록 확인'
   if (c.special === '농어촌 6년') {
     // 한 집에 함께 사는 부모와 아이. 학생만 전입하는 경우는 지원하지 않는다.
     if (!a.every((row) => row.area === 5 && row.school === 5)) return '농어촌 이력 불충족'

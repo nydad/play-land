@@ -192,6 +192,7 @@ function recordTerm(s) {
       art,
       rank,
       band: (selected ? !course.rank || joint : k === 5) ? null : classBand(rank),
+      attended,
       pass: coursePass(common && k !== 5, attended, score),
     }
   })
@@ -622,6 +623,7 @@ function startRetake(s, mode) {
   s.mock = []
   s.lastOutcomes = s.outcomes
   s.turn = 120
+  s.recommendations = []
   s.offers = []
   s.picks = []
   s.regular = []

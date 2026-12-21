@@ -397,14 +397,14 @@ test('부족한 잔액, 192학점과 등록 조건, 등록금 한 번만 정산'
   assert.equal(s.현금, 0)
   assert(!e.enroll(s, 3))
 })
-test('200개 사건의 400개 선택에서 반응과 연결을 확인', () => {
+test('224개 사건의 448개 선택에서 반응과 연결을 확인', () => {
   const sets = {
     arc: Object.keys(e.branches),
     base: e.stories.map((r, i) => i),
     day: e.everyday.map((r, i) => i),
     tip: e.leads.map((r, i) => i),
   }
-  assert.equal(Object.values(sets).flat().length, 200)
+  assert.equal(Object.values(sets).flat().length, 224)
   assert.equal(e.baseReplies.length, e.stories.length)
   assert.equal(e.dayReplies.length, e.everyday.length)
   for (const [source, keys] of Object.entries(sets))

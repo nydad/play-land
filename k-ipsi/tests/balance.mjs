@@ -105,7 +105,9 @@ function run(seed, diff, strategy) {
           const options = e.article(s, item).options
           const idx = roll(s, 'choice' + item.id) < 0.5 ? 0 : 1
           const cost = Number(options[idx][1].match(/현금-(\d+)/)?.[1] || 0)
-          chooseArticle(s, item, s.현금 < cost ? 1 - idx : idx)
+          const prefer = s.현금 < cost && !options[1 - idx][1].includes('현금-') ? 1 - idx : idx
+          const selected = item.id === 'loan' && s.현금 < 80 ? 1 : prefer
+          assert(chooseArticle(s, item, selected)?.body, '불가능한 선택 ' + item.id)
           break
         }
         case 'care':
@@ -197,7 +199,30 @@ function run(seed, diff, strategy) {
       }
       s.queue.shift()
     }
-    plan(s, strategy)
+    // 회복 검사는 중2~중3에 같은 24개월의 압박을 준 뒤 부모 대화만 다르게 한다.
+    //(나머지 준비 원칙은 두 집 모두 순환 과목, 격월 바람 수용, 동일한 수업이다.)
+    if (strategy.startsWith('회복/')) {
+      const t = s.turn
+      const follow = strategy.split('/')[1]
+      const pressing = t >= 60 && (t < 84 || follow === '계속')
+      if (pressing) {
+        for (const key of ['success', 'caution'])
+          parentAction(
+            s,
+            actions.find((a) => a.key === key),
+          )
+      } else if (t % 3 === 0 && (t < 84 || follow === '경청'))
+        parentAction(
+          s,
+          actions.find((a) => a.key === 'listen'),
+        )
+      Object.assign(s.plan, {
+        subject: t % 6,
+        hobby: t % 2 ? s.wish : 0,
+        pace: 1,
+        lesson: t % 3 === 0 && s.현금 > 150 ? 1 : 0,
+      })
+    } else plan(s, strategy)
     const b = budget(s)
     if (b.blocked) {
       rooms++
@@ -222,6 +247,8 @@ function run(seed, diff, strategy) {
   assert.equal(s.credits, 192)
   assert.equal(s.record.length, 119)
   const r = epilogue(s, s.offers[0] ?? -1)
+  if (strategy.startsWith('회복/'))
+    return { measures: [59, 83, 95, 107, 118].map((i) => s.record[i]), tie: r.tie }
   return {
     내신: averageRecords(s),
     종합: earlyScore(s, colleges[0]),
@@ -243,6 +270,43 @@ function run(seed, diff, strategy) {
   }
 }
 const count = Number(process.argv[2] || 30)
+if (process.argv.includes('--recovery')) {
+  const groups = ['계속', '중단', '경청']
+  const summary = []
+  for (const diff of [0, 1, 2]) {
+    const series = Object.fromEntries(
+      groups.map((name) => [
+        name,
+        Array.from({ length: count }, (_, seed) => run(seed, diff, '회복/' + name)),
+      ]),
+    )
+    for (let seed = 0; seed < count; seed++)
+      for (const group of groups.slice(1))
+        assert.deepEqual(
+          series[group][seed].measures.slice(0, 2),
+          series['계속'][seed].measures.slice(0, 2),
+        )
+    for (const group of groups) {
+      const results = series[group]
+      const measures = results[0].measures.map((stage, i) =>
+        Object.fromEntries(
+          Object.keys(stage).map((k) => [
+            k,
+            Math.round(mean(results.map((r) => r.measures[i][k])) * 10) / 10,
+          ]),
+        ),
+      )
+      const improved = results.filter(
+        (r, i) =>
+          r.measures[4].trust > series['계속'][i].measures[4].trust &&
+          r.measures[4].stress < series['계속'][i].measures[4].stress,
+      ).length
+      summary.push({ diff, group, measures, improved })
+    }
+  }
+  console.log(JSON.stringify({ count, groups, summary }))
+  process.exit(0)
+}
 const output = {}
 const hist = { 관계: {}, 진로: {} }
 for (const diff of [0, 1, 2])

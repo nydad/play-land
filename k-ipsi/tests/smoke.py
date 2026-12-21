@@ -1,4 +1,5 @@
 """Run with local Playwright & Chromium. GAME_FILE selects the single-file build to serve locally."""
+
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import os
 import json
@@ -26,7 +27,9 @@ def exercises(p):
 
     def sized():
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth"), p.url
-        assert p.evaluate("!(/NaN|undefined|아이큐|IQ|aptitude/.test(document.querySelector('main').innerText))")
+        assert p.evaluate(
+            "!(/NaN|undefined|아이큐|IQ|aptitude/.test(document.querySelector('main').innerText))"
+        )
 
     p.wait_for_function("Object.values(gallery).every(v=>v.naturalWidth>0)", timeout=30000)
     p.evaluate("document.fonts.ready")
@@ -49,7 +52,7 @@ def exercises(p):
     p.select_option("#lesson", "2")
     click("한 달 살기")
     p.wait_for_selector("text=문 밖에서 기다린다")
-    assert p.evaluate('tableau.who') == "tutor"
+    assert p.evaluate("tableau.who") == "tutor"
     click("문 밖")
     before = p.evaluate("[s.현금,s.turn,s.신뢰,s.due.length,s.seen.tutor]")
     p.reload()
@@ -139,9 +142,24 @@ def exercises(p):
 
     # 한 장면 미리보기의 후속 이야기. 선택 중간 저장은 본편에 영향을 주지 않는다.
     for name, turn, min_count in [
-        ("smoke", 66, 3), ("acne", 52, 3), ("spat", 69, 2), ("crush", 61, 5),
-        ("route", 79, 1), ("tutor", 13, 3), ("experiment", 87, 1), ("holiday", 64, 2),
-        ("notice", 113, 1), ("winterStage", 118, 1), ("care", 1, 1), ("pushback", 92, 1), ("intro", 0, 1), ("lead", 87, 1), ("exam", 116, 1),
+        ("smoke", 66, 3),
+        ("acne", 52, 3),
+        ("spat", 69, 2),
+        ("crush", 61, 5),
+        ("lateTrain", 91, 2),
+        ("myStory", 74, 3),
+        ("radioDay", 55, 2),
+        ("route", 79, 1),
+        ("tutor", 13, 3),
+        ("experiment", 87, 1),
+        ("holiday", 64, 2),
+        ("notice", 113, 1),
+        ("winterStage", 118, 1),
+        ("care", 1, 1),
+        ("pushback", 92, 1),
+        ("intro", 0, 1),
+        ("lead", 87, 1),
+        ("exam", 116, 1),
     ]:
         p.evaluate("([type,turn])=>sample(type,turn)", [name, turn])
         r = p.evaluate(PLAY, {"mode": "scene"})
@@ -206,13 +224,18 @@ def exercises(p):
     assert "다른 두 학교" in p.inner_text("#dup")
 
     for mode, yr, side, diff, girl, mom in (
-        ("full", 0, 1, 1, 0, 1), ("full", 1, 0, 2, 1, 0), ("senior", 0, 1, 0, 1, 0)
+        ("full", 0, 1, 1, 0, 1),
+        ("full", 1, 0, 2, 1, 0),
+        ("senior", 0, 1, 0, 1, 0),
     ):
         info = p.evaluate(PLAY, dict(mode=mode, yr=yr, side=side, diff=diff, mom=mom, girl=girl))
         assert info["comp"] == 119 + 12 * yr and info["score"] == 192
         if mode == "full":
             assert info["id"] == 21 and info["admit"] == "정시", info
-        print(f"{mode} · {info['comp'] + 1} turns · {info['n']} steps · {info['admit']} · {info['finish']}", flush=True)
+        print(
+            f"{mode} · {info['comp'] + 1} turns · {info['n']} steps · {info['admit']} · {info['finish']}",
+            flush=True,
+        )
         sized()
     assert p.evaluate("read(archiveKey,[]).length") == 2
     click("처음으로")
@@ -254,20 +277,22 @@ def spring_javascript(data):
     # 해마다 다시 돌려 볼 수 있게 구간별 한 행으로 적는다.
     def line(obj):
         return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+
     def rows(obj):
         if not isinstance(obj, list) or not obj or not isinstance(obj[0], dict):
             return line(obj)
         return "[\n" + "".join("    " + line(entry) + ",\n" for entry in obj) + "  ]"
+
     lines = [
         "'use strict'",
         "// 고2 3월의 책갈피와 두 졸업 기록. tests/smoke.py의 PAIRED=1, SPRING_EXPORT=spring.js로 갱신한다.",
         "// 초3부터 실제로 진행한 고정 사례의 차이만 저장한다. 성향과 기초 능력은 같은 시작값으로 다시 생성한다.",
-        "const springStories = " + line(data['choices']),
+        "const springStories = " + line(data["choices"]),
         "function springBookmark() {",
-        "  const initial = makeFamily(" + line(data['family']) + ", " + str(data['seed']) + ")",
-        "  return Object.assign(initial, {"
+        "  const initial = makeFamily(" + line(data["family"]) + ", " + str(data["seed"]) + ")",
+        "  return Object.assign(initial, {",
     ]
-    for k, v in data['delta'].items():
+    for k, v in data["delta"].items():
         lines.append("    " + line(k) + ": " + rows(v).replace("\n", "\n  ") + ",")
     return "\n".join(lines + ["  })", "}", ""])
 
@@ -278,6 +303,7 @@ def spring_campaign(p):
         area = p.locator("#inside") if p.locator("#pop").is_visible() else p
         role_button = text in {"딸", "아들", "아빠", "엄마"}
         area.get_by_role("button", name=text, exact=role_button).first.click()
+
     p.evaluate("home()")
     saved = p.evaluate("[read(slot),read(archiveKey),read(bookmarkKey)]")
     click("고2부터 시작하기")
@@ -289,7 +315,7 @@ def spring_campaign(p):
     assert p.evaluate("document.getElementById('which-a')===null")
     assert p.locator("#inside svg polyline").count() == 2
     p.get_by_text("학년별 수치 보기", exact=True).click()
-    for label, a, b in (("스트레스", 32, 71), ("성실", 66, 67), ("부부", 68, 72), ("나와 신뢰", 95, 29)):
+    for label, a, b in (("스트레스", 35, 67), ("성실", 66, 67), ("부부", 68, 72), ("나와 신뢰", 93, 32)):
         p.get_by_role("button", name=label, exact=True).click()
         row = p.locator("#inside details[open] tbody tr").nth(9)
         assert row.is_visible() and row.inner_text().split() == ["고3", str(a), str(b)]
@@ -309,7 +335,7 @@ def spring_campaign(p):
     click("부모에게 안부")
     click("두 갈래와 내 결말 비교")
     assert "내 기록 1" in p.inner_text("#inside")
-    p.select_option("#which-b","1")
+    p.select_option("#which-b", "1")
     assert p.evaluate("$('which-b').value === '1'")
     assert p.locator("#inside svg polyline").count() == 2
     assert p.evaluate("read(archiveKey).length") == len(saved[1]) + 1
@@ -351,7 +377,11 @@ def paired_campaigns(p):
     p.get_by_role("button", name="스트레스", exact=True).click()
     assert "학년별 스트레스" in p.inner_text("#inside")
     p.get_by_text("학년별 수치 보기", exact=True).click()
-    assert p.locator("#inside tbody tr").nth(9).inner_text().split() == ["고3", "71", "32"]
+    assert p.locator("#inside tbody tr").nth(9).inner_text().split() == [
+        "고3",
+        str(b["senior"]["stress"]),
+        str(a["senior"]["stress"]),
+    ]
     assert p.evaluate("read(archiveKey)[0].counts.news") == b["storiesTold"]
     p.get_by_role("button", name="앨범으로").click()
     p.locator("#inside button.option").first.click()
@@ -369,7 +399,9 @@ def temporary_storage(browser, url):
     p.set_default_navigation_timeout(30000)
     errors = []
     p.on("pageerror", lambda error: errors.append(str(error)))
-    p.add_init_script("""Storage.prototype.setItem = () => {throw new DOMException("full","QuotaExceededError")}""")
+    p.add_init_script(
+        """Storage.prototype.setItem = () => {throw new DOMException("full","QuotaExceededError")}"""
+    )
     p.goto(url)
     p.get_by_role("button", name="우리 가족 시작").click()
     p.get_by_role("button", name="맨 앞").first.click()
@@ -379,10 +411,14 @@ def temporary_storage(browser, url):
     p.evaluate("s.flags.careUntil=1; s.피로=45; s.plan.lesson=0; planner()")
     p.get_by_role("button", name="한 달 살기").click()
     assert "계획을 실행한 뒤" in p.inner_text("#paper")
-    assert p.evaluate("s.turn===1 && s.queue[0].snapshot.피로===s.record[0].tired && s.피로+4===s.queue[0].snapshot.피로")
+    assert p.evaluate(
+        "s.turn===1 && s.queue[0].snapshot.피로===s.record[0].tired && s.피로+4===s.queue[0].snapshot.피로"
+    )
     assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
     receipt = p.inner_text("#under")
-    assert p.locator("#under .stats b").nth(1).inner_text() == str(p.evaluate("Math.round(s.record[0].tired)"))
+    assert p.locator("#under .stats b").nth(1).inner_text() == str(
+        p.evaluate("Math.round(s.record[0].tired)")
+    )
     p.get_by_role("button", name="저장·홈").click()
     p.get_by_role("button", name="이어하기").first.click()
     assert p.inner_text("#under") == receipt
@@ -395,7 +431,7 @@ def temporary_storage(browser, url):
 def main():
     url = os.environ.get("GAME_URL")
     httpd = None
-    single = os.environ.get('GAME_FILE')
+    single = os.environ.get("GAME_FILE")
     directory = Path(single).resolve().parent if single else ROOT
     if not url:
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), partial(SilentServer, directory=directory))
@@ -409,7 +445,7 @@ def main():
         p = browser.new_page(viewport={"width": 360, "height": 780}, reduced_motion="reduce")
         errors = []
         requests = []
-        p.on('request', lambda r: requests.append(r.url) if r.url.startswith('http') else None)
+        p.on("request", lambda r: requests.append(r.url) if r.url.startswith("http") else None)
         p.on("pageerror", lambda error: errors.append(str(error)))
         p.set_default_timeout(7500)
         p.set_default_navigation_timeout(30000)

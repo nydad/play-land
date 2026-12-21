@@ -190,7 +190,13 @@ function termTable(r) {
           '</td></tr>',
       )
       .join('') +
-    '</tbody></table><small>석차는 동점 없는 가상 200명 기준. 체육·예술은 성취도만 표시하며 5과목 평균에서 제외해요. 공동교육과정과 사회·과학 융합선택은 석차를 매기지 않아요.' +
+    '</tbody></table>' +
+    (r.rows[0]?.attended != null
+      ? '<small>게임의 대표 수업 출석 ' +
+        Math.round(r.rows[0].attended * 48) +
+        '/48차시 · 32차시 이상 필요. 공통과목은 학업성취율 40%도 확인해요. 선택과목과 체육·예술은 출석을 봅니다.</small><br>'
+      : '') +
+    '<small>석차는 동점 없는 가상 200명 기준. 체육·예술은 성취도만 표시하며 5과목 평균에서 제외해요. 공동교육과정과 사회·과학 융합선택은 석차를 매기지 않아요.' +
     (r.support ? ' * 보충 대상' : '') +
     '</small>'
   )
@@ -496,10 +502,16 @@ function applicationDesk(regular) {
       entries.map((i) => colleges[i].title + ' · ' + tag(colleges[i])).join('<br>') +
         '<br><br>' +
         tips +
-        (cost ? '<br>전형료 ' + cost + '만 원. 부족한 금액은 생활비처럼 이월합니다.' : ''),
+        (cost
+          ? '<br>전형료 ' +
+            cost +
+            '만 원. 부족한 금액은 생활비처럼 이월합니다.<br><b>공통원서 저장과 접수 완료는 다릅니다.</b> 여기서 접수를 확정하면 전형료가 빠지고 원서를 고칠 수 없어요. 가상 접수 번호는 수첩에 남습니다.'
+          : ''),
       () => {
         if (regular && !validRegular(s, entries)) return
         if (!regular && entries.some((v, i) => canApply(s, v, entries.slice(0, i)))) return
+        const receipt = issueReceipts(s, regular, entries, fee)
+        if (!receipt) return
         resolveApplicationTalk(s, regular, entries)
         s.현금 -= cost
         s.costs.학비 += cost
@@ -511,12 +523,20 @@ function applicationDesk(regular) {
         note(
           s,
           type + ' 원서 ' + entries.length + '장',
-          entries.map((i) => colleges[i].title).join(' / ') || '접수를 건너뛰었다.',
+          receipt.applications.map((a) => a.label + ' · ' + a.code).join(' / ') || '접수를 건너뛰었다.',
           21,
           true,
         )
-        done(
-          regular && entries.some((id) => s.winterFreeze[id].type === '단계형') ? 'winterStage' : null,
+        const next =
+          regular && entries.some((id) => s.winterFreeze[id].type === '단계형') ? 'winterStage' : null
+        if (!entries.length) return done(next)
+        complete(
+          type + ' 원서 ' + entries.length + '장 접수 완료',
+          '“여기, 번호까지 나왔어.” 가상 접수 번호를 가족 수첩에 남겼다. 별도 서류의 제출 기한과 고사 일정을 따로 확인하자.',
+          '현금-' + cost + ' · 전형료',
+          { ...scene, mood: 'cheer' },
+          next,
+          false,
         )
       },
       entries.length ? '접수 확정' : '건너뛰기',
@@ -612,6 +632,19 @@ function applicationDesk(regular) {
           'tip',
         ) +
         districtBox(s) +
+        (s.flags.practiceTurn === s.turn
+          ? noteBox(
+              '마감 연습 완료 · 지금은 원서 초안입니다. 아래에서 검토한 뒤 접수를 확정하세요.',
+              'tip',
+            )
+          : btn(
+              '원서 마감 연습　/　4단계<small>공통원서, 결제 오류와 접수 번호 · 선택 사항</small>',
+              () => {
+                s.queue.unshift(submissionPractice(s, regular, entries))
+                render()
+              },
+              'wide',
+            )) +
         '<details><summary>전형 읽는 법과 유의 사항</summary>' +
         (regular
           ? '국어·수학·통합사회·통합과학을 학과별로 다른 비중으로 환산합니다. 영어와 한국사는 등급별 감점이 있습니다. 가·나·다군은 하나씩만 선택하세요. 해솔국립대는 학업충실도 20%, 영세대는 서류평가 10%가 있습니다. 의예과는 수능으로 1단계를 거쳐 면접을 치릅니다. 지원 시 예상 환산점은 면접 80점 가정입니다.'

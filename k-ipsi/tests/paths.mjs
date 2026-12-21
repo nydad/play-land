@@ -1,6 +1,7 @@
 // 선택지 자체의 완전성은 rules.mjs가 검증한다. 여기서는 월별 사건 생성기를 통해 사건까지 갈 수 있는지 따로 본다.
 // 일부 미니게임은 선택 완료 결과로 축약한다. 실제 화면 조작은 smoke.py가 담당한다.
 import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
 import { loadEngine } from './engine.mjs'
 
 const e = loadEngine()
@@ -11,20 +12,46 @@ const all = catalog.flatMap(([source, rows]) =>
 const coverage = new Map(),
   ties = new Set(),
   rain = new Set()
+const auditPath = process.argv.find((s) => s.startsWith('--audit='))?.slice(8)
+const samples = {},
+  runs = []
 const attempts = Number(process.argv[2] || 360)
 assert(Number.isInteger(attempts) && attempts > 0)
 function play(seed) {
   const s = e.makeFamily({ random: true }, seed)
   let previousRepeatDay = 0
+  const played = new Set()
+  const meter = {
+    seed,
+    diff: s.family.diff,
+    days: 0,
+    gap: 0,
+    scenes: 0,
+    busiest: 0,
+    repeated: 0,
+    counts: {},
+    overflow: 0,
+  }
+  let quiet = 0
   const integer = (k, n) => Math.floor(e.roll(s, k) * n)
   for (let turn = 0; turn < 132; turn++) {
     if (turn === 119) {
       assert.equal(s.credits, 192)
+      s.turn = turn
+      e.issueMonth(s)
+      assert(['end', 'decisions'].includes(s.queue[0].kind))
       e.startRetake(s, seed % 4)
       continue
     }
     s.turn = turn
     e.issueMonth(s)
+    if (turn < 119) {
+      const len = s.queue.length
+      if (len) meter.days++
+      quiet = len ? 0 : quiet + 1
+      meter.gap = Math.max(quiet, meter.gap)
+      meter.busiest = Math.max(len, meter.busiest)
+    }
     const processQueue = () => {
       let safety = 0
       while (s.queue.length) {
@@ -34,6 +61,21 @@ function play(seed) {
           case 'event': {
             const k = item.source + '/' + item.id
             const article = e.article(s, item)
+            if (item.source === 'day') assert(e.dayFits(s, item.id), k)
+            if (item.source === 'tip') assert(e.availableTips(s).includes(item.id), k)
+            assert(!played.has(k), '중복 사건 ' + k + ' / ' + s.turn)
+            played.add(k)
+            if (auditPath) {
+              const affordable =
+                article.options.every((a) => Number(a[1].match(/현금-(\d+)/)?.[1] || 0) <= s.현금) &&
+                (item.id !== 'loan' || s.현금 >= 80)
+              if (!samples[k] && affordable) samples[k] = JSON.stringify(s)
+              if (turn < 119) {
+                meter.scenes++
+                if (meter.counts[k]) meter.repeated++
+                meter.counts[k] = (meter.counts[k] || 0) + 1
+              }
+            }
             let index = integer('plan/' + k, 2)
             const cost = (option) => Number(option[1].match(/현금-(\d+)/)?.[1] || 0)
             if (cost(article.options[index]) > s.현금 && cost(article.options[1 - index]) === 0)
@@ -140,7 +182,7 @@ function play(seed) {
       )
     // 일부 가정은 주말 일을 연이어 잡는다. 일부는 픽업이 가능한 달마다 동반자가 당번이다.
     if (seed % 6 === 2) e.parentAction(s, e.gigOptions(s)[2])
-    if (turn % 7 === 0) act('meet')
+    if (turn % 7 === seed % 7) act('meet')
     if (turn % 8 === 2 || s.현금 < 340) act('overtime')
     if (seed % 3 === 0 && turn % 6 < 3) act('success')
     if (seed % 3 === 1 && turn % 3 === 0) act('listen')
@@ -157,6 +199,7 @@ function play(seed) {
     })
     if (seed % 6 === 0 && s.partner.hours >= 18 && pool.includes(1))
       Object.assign(s.plan, { lesson: 1, drive: 1, pace: 0, hobby: 0 })
+    if (e.budget(s).blocked) meter.overflow++
     assert(e.safePlan(s), JSON.stringify({ seed, turn, budget: e.budget(s) }))
     if (s.plan.lesson === 2 && !s.seen.tutor) {
       s.seen.tutor = true
@@ -169,11 +212,13 @@ function play(seed) {
     for (const key of ['체력', '배우자', '부부', '신뢰', '스트레스', '열정', '피로', '성실'])
       assert(Number.isFinite(s[key]) && s[key] >= 0 && s[key] <= 100)
   }
+  if (auditPath) assert.equal(meter.repeated, 0)
   assert.equal(s.history.length, 130)
   assert.equal(s.academic.length, 6)
   assert.equal(s.credits, 192)
   const end = e.epilogue(s, -1)
   ties.add(end.tie)
+  if (auditPath) runs.push(meter)
 }
 for (let n = 0; n < attempts; n++) play(n)
 const missing = all.filter((k) => !coverage.has(k))
@@ -185,4 +230,9 @@ console.log(
 )
 if (missing.length) console.log('아직 확인 안 된 사건', missing)
 if (attempts >= 360) assert.deepEqual(missing, [])
+if (auditPath) {
+  const gaps = all.filter((k) => !samples[k])
+  assert.deepEqual(gaps, [])
+  writeFileSync(auditPath, JSON.stringify({ runs, samples }, null, 0))
+}
 if (process.argv.includes('--witness')) console.log(JSON.stringify(Object.fromEntries(coverage)))

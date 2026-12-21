@@ -1249,3 +1249,189 @@ summary {
   height: 20px;
   width: 3px;
 }
+
+.deadlineBoard {
+  font:
+    15px/1.5 Gal,
+    sans-serif;
+  padding: 6px 12px;
+  margin: 10px 0 14px;
+  background: var(--night);
+  border: 3px solid var(--violet);
+  box-shadow: 2px 3px #cdb18c;
+}
+.deadlineBoard div {
+  padding: 10px 0;
+  color: var(--sun);
+}
+.deadlineBoard div + div {
+  border-top: 1px dashed #a9a7ce;
+}
+.deadlineBoard span {
+  color: var(--cream);
+  display: block;
+  font-size: 14px;
+  margin-top: 3px;
+}
+
+details.ahead {
+  margin: 4px 0 8px;
+}
+details.ahead summary {
+  background: #f4e6be;
+  border: 1px dashed var(--line);
+  color: #715030;
+  font-size: 13px;
+  padding: 7px 8px;
+}
+details.ahead p {
+  font-size: 14px;
+}
+details.ahead p b {
+  color: var(--pine);
+}
+.receiptSwitch {
+  display: flex;
+  flex-direction: row;
+  margin-top: 8px;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  min-height: 36px;
+  gap: 6px;
+  cursor: pointer;
+}
+.receiptSwitch input {
+  appearance: auto;
+  box-shadow: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--pine);
+}
+.receiptSwitch input:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 3px;
+}
+.phonePlan {
+  display: none;
+}
+@media (max-width: 810px) {
+  main[data-view='start'] #left {
+    display: contents;
+  }
+  main[data-view='start'] #caption {
+    margin-top: 0;
+  }
+  main[data-view='start'] #under {
+    order: 1;
+    margin-top: 0;
+  }
+  main[data-view='start'] #under .paperMini {
+    margin: 0;
+  }
+  .capHead .jump {
+    min-height: 34px;
+    min-width: 64px;
+  }
+  nav button,
+  #under button,
+  .chips button,
+  .college button,
+  button.icon,
+  .admitSubmit summary {
+    min-height: 40px;
+  }
+  .chips {
+    gap: 8px;
+  }
+  .college button {
+    min-width: 52px;
+  }
+  .phonePlan {
+    display: flex;
+    gap: 7px;
+    margin-top: 10px;
+  }
+  #under .phoneGo {
+    flex: 1;
+    padding: 6px;
+    border-color: #c49983;
+  }
+  .phonePlan small {
+    font:
+      12px/1.35 Gal,
+      sans-serif;
+    margin-top: 2px;
+    color: #f5dcb0;
+  }
+}
+
+.hubLink {
+  font:
+    14px/1.4 Gal,
+    sans-serif;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: #ffdfac;
+  padding: 4px 8px;
+  border: 1px solid #ffffff54;
+  text-decoration: none;
+}
+.hubLink:hover,
+.hubLink:focus-visible {
+  color: var(--cream);
+  background: #53446d;
+}
+.hubLink + .word {
+  margin-right: auto;
+}
+@media (max-width: 510px) {
+  .hubLink {
+    font-size: 11px;
+    min-height: 32px;
+    padding: 2px 4px;
+  }
+  .hubLink + .word {
+    margin-right: 0;
+  }
+  .hubLink ~ nav {
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+}
+@media (max-width: 335px) {
+  .hubLink + .word i {
+    font-size: 10px;
+  }
+}
+
+.ledger .space {
+  align-items: baseline;
+  gap: 10px;
+}
+.ledger .space > b {
+  text-align: right;
+  flex-shrink: 0;
+}
+.cashHistory td:not(:first-child),
+.cashHistory th:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 400px) {
+  .cashHistory table,
+  .ledger {
+    font-size: 13px;
+  }
+  .cashHistory th,
+  .cashHistory td {
+    padding: 7px 2px;
+  }
+  .ledger .space > b {
+    flex-shrink: 1;
+  }
+}

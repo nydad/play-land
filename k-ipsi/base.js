@@ -359,6 +359,7 @@ function wants(s) {
 }
 function clearMonth(s) {
   recordLocation(s)
+  s.openingCash = s.현금
   s.extra = { 시간: 0, 부모시간: 0, 동반시간: 0 }
   s.personalHours =
     (s.family.diff === 0 ? 38 : s.family.diff === 2 ? 32 : 34) + Math.floor((s.체력 - 50) / 8)

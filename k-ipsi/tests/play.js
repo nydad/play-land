@@ -11,6 +11,7 @@ function playFamily({
   girl = 1,
   bookmark = false,
   resume = false,
+  goal = '',
 }) {
   const trace = [],
     states = {}
@@ -50,6 +51,8 @@ function playFamily({
     item.click()
   }
   const medical = mode === 'paired'
+  const film = goal === 'video' || goal === 'videoWithoutCollege'
+  const pharmacy = goal === 'pharmacy'
   let planned = -1,
     aid = 0,
     storiesTold = 0
@@ -196,6 +199,21 @@ function playFamily({
         click(0)
         continue
       }
+      if (pharmacy && k === 'apply') {
+        click('수시 건너뛰기')
+        continue
+      }
+      if (pharmacy && k === 'regular') {
+        if (s.regular.length) click('검토')
+        else {
+          const row = Array.from(document.querySelectorAll('.college')).find((el) =>
+            el.textContent.includes('영세대 약학과'),
+          )
+          if (row) row.querySelector('button').click()
+          else click('다음')
+        }
+        continue
+      }
       if (k === 'apply' && s.picks.length < 2) {
         document.querySelectorAll('.college')[s.picks.length * 2].querySelector('button').click()
         continue
@@ -291,7 +309,7 @@ function playFamily({
         else click(0)
         break
       case 'regular':
-        if (year(s) === 9 && yr === 1) {
+        if ((year(s) === 9 && yr === 1) || goal === 'videoWithoutCollege') {
           click('정시 건너뛰기')
           break
         }
@@ -320,7 +338,20 @@ function playFamily({
       default:
         if (k) fail('새 장면')
         if (!document.querySelector('#lesson')) fail('달력 없음')
-        if (buttons().some((v) => v.textContent.includes('무리 없는'))) click('무리 없는')
+        if (film) {
+          if (planned !== s.turn) {
+            planned = s.turn
+            if (s.turn % 3 === 0 || s.스트레스 > 43) parent('말 끊지')
+            if (s.turn % 3 === 1) parent('함께 문제 보기')
+            const ratings = skills.slice(0, 5).map((key) => Math.round(s[key]))
+            chooseField('subject', ratings.indexOf(Math.min(...ratings)))
+            chooseField('hobby', s.turn % 3 === 0 ? 5 : s.wish)
+            chooseField('pace', 1)
+            chooseField('lesson', 0)
+          }
+          if (buttons().some((v) => v.textContent.includes('무리 없는'))) click('무리 없는')
+          else click('한 달 살기')
+        } else if (buttons().some((v) => v.textContent.includes('무리 없는'))) click('무리 없는')
         else {
           if (mode === 'full' && s.turn % 5 === 0 && s.turn < 112) {
             const subject = document.querySelector('#subject')

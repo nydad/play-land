@@ -14,7 +14,7 @@
 
 ## K-입시 — Road to Univ
 
-[실행과 조작](k-ipsi/README.md) · [기획서와 조사 자료](k-ipsi/docs/fieldnotes.md) · [PDF](k-ipsi/docs/K-ipsi.pdf) · [데이터북](k-ipsi/docs/Events.xlsx) · [첫 기획안](k-ipsi/docs/design.md)
+[실행과 조작](k-ipsi/README.md) · [검색형 검증 노트](k-ipsi/docs/QA.html) · [검증 기록](k-ipsi/docs/verification.md) · [기획서와 조사 자료](k-ipsi/docs/fieldnotes.md) · [PDF](k-ipsi/docs/K-ipsi.pdf) · [데이터북](k-ipsi/docs/Events.xlsx) · [첫 기획안](k-ipsi/docs/design.md)
 
 초3부터 고3, 선택하면 재수까지 이어지는 한국 가족 육성 게임이다. [플레이 점검표](k-ipsi/docs/checklist.md)와 [출처별 반영 내역](k-ipsi/docs/research-todo.md)에서 가족의 선택과 제도 자료를 함께 볼 수 있다.
 
@@ -59,7 +59,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 - 소스 브랜치에는 APK를 넣지 않는다. 공개용 두 파일은 `hub/apk/` 또는 `PLAY_LAND_APK_DIR`에서 사이트 빌드로 복사한다. gh-pages와 GitHub 릴리스에 같은 서명본을 올리는 순서는 [배포 절차](acorn-guard/docs/DEPLOY.md)의 "play land 사이트(GitHub Pages)"에 있다.
 - 올리기: `site-dist/` 안의 파일을 그대로 `gh-pages` 브랜치 뿌리에 커밋한다(`hub/scripts/deploy-pages.sh`). 서비스 워커와 옛 워커 물리기는 [acorn-guard/docs/DEPLOY.md](acorn-guard/docs/DEPLOY.md)의 'play land 사이트'에 있다.
 - 고스트 슬러거만 올리기(APK 없이): `hub/scripts/deploy-pages.sh [--dry-run] --web-only <고스트 슬러거 버전> "<요약>"`. APK 검사를 건너뛰고, `origin/gh-pages`를 받아 임시 폴더에 풀어 둔다. 사이트는 그 판에서 `apk/`(`PLAY_LAND_APK_DIR`, 설치 링크와 크기가 그대로)와 도토리 수비대·참치랜드·K-입시(`PLAY_LAND_KEEP`, 폴더·버전·허브 카드가 라이브 그대로)를 가져오고 고스트 슬러거와 허브만 새로 빌드한다. 복사할 때 `apk/`는 건드리지 않고, `apk/`나 그대로 둔 게임 폴더가 바뀌면 멈춘다. 커밋은 "Deploy play land with 고스트 슬러거 <버전>: <요약>", `HEAD:refs/heads/gh-pages`만 올리고, `ghost-slugger/`와 `sw.js`가 새 빌드를 줄 때까지 기다린다. APK는 관리자 PC에서만 서명하므로, APK를 새로 만들지 않고 올릴 때 이 방법을 쓴다.
-- K-입시와 허브만 올릴 때는 `hub/scripts/deploy-pages.sh [--dry-run] --k-ipsi 1.0.0 "<요약>"`을 쓴다. 공개된 다른 게임과 APK를 가져와 검사하고, 바뀐 허브 파일과 `k-ipsi/`만 교체한다. 이 기능을 포함하는 브랜치로 빌드해야 목록과 오프라인 캐시에 네 게임이 모두 들어간다.
+- K-입시와 허브만 올릴 때는 `hub/scripts/deploy-pages.sh [--dry-run] --k-ipsi 1.0.1 "<요약>"`을 쓴다. 공개된 다른 게임과 APK를 가져와 검사하고, 바뀐 허브 파일과 `k-ipsi/`만 교체한다. 이 기능을 포함하는 브랜치로 빌드해야 목록과 오프라인 캐시에 네 게임이 모두 들어간다.
 - Firebase 허브(`play-land.web.app`)는 전처럼 로그인한 PC에서 따로 올린다: 저장소 뿌리에서 `firebase deploy --only hosting:play-land --project nydad-labs`(`firebase.json`이 `site-dist/`를 올리고 `apk/`는 Pages로 돌린다). Pages와 같은 판을 올리려면 배포가 끝난 뒤 `site-dist/`를 비우고 `git archive origin/gh-pages | tar -x -C site-dist`로 gh-pages의 파일을 풀어 올린다.
 - 아이콘은 `hub/icon.svg`에서 `npm run icons`로 다시 그린다. 허브 스크린숏은 `npm run shots -- <폴더>`.
 
@@ -94,6 +94,6 @@ npm run app && npm run test:app   # 앱용 빌드를 앱의 웹뷰처럼(https:/
 
 ## 오프라인과 저장
 
-- 허브 또는 K-입시에 접속하면 공용 서비스 워커가 네 게임에 필요한 파일을 받아 둔다. K-입시 1.0.0을 추가한 웹 빌드 기준 186개, 약 24.7MB다. 그 뒤로는 인터넷 없이 어느 게임이든 열린다. 페이지는 인터넷을 먼저 보고(4초 안에 답이 없거나 서버가 오류를 주면 받아 둔 판), 나머지 파일은 받아 둔 것을 주고 뒤에서 새로 받는다. 받다가 빠진 파일이 있어도 설치는 끝나고, 빠진 파일은 다음에 열 때 받는다. 사이트 파일이 하나라도 바뀌면 다음 방문 때 받아 둔 판을 모두 새로 받는다.
+- 허브 또는 K-입시에 접속하면 공용 서비스 워커가 네 게임에 필요한 파일을 받아 둔다. K-입시 1.0.1을 포함한 웹 빌드 기준 186개, 약 24.7MB다. 그 뒤로는 인터넷 없이 어느 게임이든 열린다. 페이지는 인터넷을 먼저 보고(4초 안에 답이 없거나 서버가 오류를 주면 받아 둔 판), 나머지 파일은 받아 둔 것을 주고 뒤에서 새로 받는다. 받다가 빠진 파일이 있어도 설치는 끝나고, 빠진 파일은 다음에 열 때 받는다. 사이트 파일이 하나라도 바뀌면 다음 방문 때 받아 둔 판을 모두 새로 받는다.
 - 참치랜드의 글꼴(Google Fonts)은 처음 받을 때 같이 받아 둔다. 받아 둔 것 없이 인터넷이 끊기면 기본 글꼴로 돈다.
 - 저장은 게임마다 이 주소(`nydad.github.io`)의 브라우저 저장소에 남는다. Firebase 주소에서 하던 판과는 따로다. 허브로 돌아가도 판은 남는다(도토리 수비대는 마지막 저장 지점부터, 참치랜드는 떠난 그 자리부터, 고스트 슬러거는 기록·DOJO와 진행 중인 판이 남아 타이틀의 RESUME RUN으로 잇는다).

@@ -31,7 +31,10 @@ def exercises(p):
             "!(/NaN|undefined|아이큐|IQ|aptitude/.test(document.querySelector('main').innerText))"
         )
 
-    p.wait_for_function("Object.values(gallery).every(v=>v.naturalWidth>0)", timeout=30000)
+    p.evaluate("Promise.all(Object.values(gallery).map(v=>v.decode()))")
+    assert p.evaluate(
+        "Object.values(gallery).length===11 && Object.values(gallery).every(v=>v.naturalWidth>0)"
+    )
     p.evaluate("document.fonts.ready")
     assert p.evaluate("document.fonts.check('15px Gal')")
     for gender, kid in enumerate(["아들", "딸"]):
@@ -104,7 +107,8 @@ def exercises(p):
     assert "접수 성공" in p.inner_text("#caption")
     p.evaluate("sample('rush',101)")
     click("광클 시작")
-    p.wait_for_function("view!=='race'", timeout=11000)
+    p.locator("#paper .tag", has_text="대기").wait_for(timeout=11000)
+    assert p.evaluate("view!=='race'")
     assert "대기" in p.inner_text("#paper")
 
     for i, place in enumerate(("절에서", "성당에서", "교회에서", "집에서 편지")):
@@ -428,6 +432,38 @@ def temporary_storage(browser, url):
     print("저장 공간 부족 시 같은 창에서 이어하기 · 월말 결산 수치 보존 통과", flush=True)
 
 
+def offline_campaigns(browser, url):
+    # 단일 파일을 한 번만 연 뒤 인터넷 연결과 로컬 서버 접근을 모두 끊고 두 번 졸업한다.
+    page = browser.new_page(
+        viewport={"width": 390, "height": 844},
+        service_workers="block",
+        locale="ko-KR",
+        reduced_motion="reduce",
+    )
+    network, errors = [], []
+    page.on("request", lambda r: network.append(r.url) if r.url.startswith("http") else None)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    try:
+        page.goto(url)
+        page.context.set_offline(True)
+        assert page.evaluate("!navigator.onLine")
+        page.evaluate("document.fonts.ready")
+        page.evaluate("Promise.all(Object.values(gallery).map(v=>v.decode()))")
+        page.get_by_role("button", name="우리 가족 시작").wait_for()
+        for yr in (0, 1):
+            info = page.evaluate(
+                PLAY,
+                {"mode": "full", "yr": yr, "side": 1 - yr, "diff": 1 + yr, "mom": 1 - yr, "girl": yr},
+            )
+            assert info["comp"] == 119 + 12 * yr and info["admit"] == "정시"
+            assert page.evaluate("!navigator.onLine && read(archiveKey,[]).length") == yr + 1
+        assert network == [url], network
+        assert not errors, errors
+    finally:
+        page.close()
+    print("단일 HTML 첫 요청 직후 오프라인 전환 · 현역과 재수 완주 · 졸업 앨범 두 건 확인")
+
+
 def main():
     url = os.environ.get("GAME_URL")
     httpd = None
@@ -460,6 +496,7 @@ def main():
             assert not errors, errors
             if single:
                 assert all(req == url for req in requests), requests
+                offline_campaigns(browser, url)
         except Exception:
             print("Errors", errors)
             print(p.locator("#paper").inner_text()[:260])

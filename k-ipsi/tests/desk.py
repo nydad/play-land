@@ -39,7 +39,7 @@ def workflow(p, width):
             's.queue[0].kind==="receipt" && !s.submissions && s.flags.practiceTurn===s.turn'
         )
 
-    p.wait_for_function("Object.values(gallery).every(x=>x.naturalWidth>0)")
+    p.evaluate("Promise.all(Object.values(gallery).map(x=>x.decode()))")
     p.evaluate("document.fonts.ready")
     tap("우리 가족 시작")
     tap("맨 앞")

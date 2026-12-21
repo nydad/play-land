@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>K-입시 · 플레이 검증 노트</title>
+<style>@@STYLE@@</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="intro">
+    <small>PLAY LAND　/　2026. 12. 22　/　웹 1.0.1</small>
+    <h1>플레이 검증 노트</h1>
+    <p>우리 집의 열 해를 어떻게 게임에 담았을까?</p>
+    <nav aria-label="바깥 링크">
+      <a href="https://nydad.github.io/play-land/k-ipsi/" target="_blank" rel="noopener noreferrer">게임 시작 ↗</a>
+      <a href="https://github.com/nydad/play-land/blob/feature/k-ipsi-road-to-univ/k-ipsi/docs/verification.md" target="_blank" rel="noopener noreferrer">검사 기록 ↗</a>
+    </nav>
+  </div>
+  <img width="1120" height="560" src="data:image/webp;base64,@@COVER@@" alt="K-입시 — Road to Univ. 봄 하늘 아래의 두 학생">
+</header>
+<details class="scope">
+  <summary>어디까지 확인했나요?</summary>
+  <div>
+    <p><b>실행 검사</b> 현역 120개월과 재수를 포함한 132개월의 끝을 확인했다. 360가정에서 만난 224개 사건의 선택 직전으로 돌아가 448개 반응을 읽었다. 화면 폭 320px와 1280px에서 총 896번 선택했다. 한 가정이 모든 사건을 겪지는 않는다.</p>
+    <p><b>연구 범위</b> 62개 공개 자료, 블로그 공개 본문 7건, 카페 검색 제목과 요약 10건을 구분했다. 2036학년도 세부 전형이 정해지지 않아 2028·2029학년도 규정을 참고했다. 학교와 비용, 전형 점수는 가상이다.</p>
+    <p><b>검증의 한계</b> 자동 검사는 사건이 일어나고 저장·복구와 계산이 맞는지 확인하는 데 썼다. 모든 조합을 다루지는 못했다. 실제 수험생 가족의 장기 플레이나 실물 기기 평가는 하지 않았다.</p>
+    <p><b>찾아보기</b> 위의 두 링크와 개별 출처·코드 링크는 인터넷이 필요하다. 이 파일 안의 검색과 필터는 오프라인에서도 쓸 수 있다. 사건을 펼치면 선택 뒤의 이야기가 보인다.</p>
+  </div>
+</details>
+<section aria-label="검증 목록 검색" id="tools">
+  <div class="find">
+    <input id="q" type="search" placeholder="예) 수행평가, 여드름, 현강" aria-label="세 목록에서 찾기" autocomplete="off" maxlength="100">
+    <button type="button" id="reset">초기화</button>
+  </div>
+  <div id="tabs" role="group" aria-label="목록 선택">
+    <button type="button" data-tab="tasks" aria-pressed="true">요청 <b>42</b></button>
+    <button type="button" data-tab="refs" aria-pressed="false">조사 <b>79</b></button>
+    <button type="button" data-tab="scenes" aria-pressed="false">사건 <b>224</b></button>
+  </div>
+</section>
+<div id="box">
+  <div class="params">
+    <select id="group" aria-label="분류"></select>
+    <button type="button" id="expand" aria-expanded="false">모두 펼치기</button>
+    <span role="status" id="total"></span>
+  </div>
+  <p id="hint"></p>
+  <div id="items"></div>
+  <noscript>검색표는 자바스크립트가 필요합니다. 압축 파일의 docs/checklist.md와 docs/research-todo.md에도 같은 내용이 있습니다.</noscript>
+</div>
+<footer><a href="#tools">검색으로 돌아가기 ↑</a> <span>K-입시　/　Road to Univ</span></footer>
+</main>
+<script id="db" type="application/json">@@DATA@@</script>
+<script>@@SCRIPT@@</script>
+</body>
+</html>

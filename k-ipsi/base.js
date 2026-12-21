@@ -14,13 +14,18 @@ const towns=[
  ['목솔동',2850,149,18,'강서해솔',['목솔고','강솔고'],'아파트 단지 사이를 걸어가면 내신관과 별관이 있다.'],
  ['정원동',2350,131,25,'분하',['정원빛고','분하고'],'역 앞 셔틀과 과학실. 부모는 광역버스로 출퇴근한다.'],
  ['범솔동',1700,110,19,'수림',['범솔고','달구고'],'큰길 건너 학원가. 이사 뒤에는 친구가 그립다.'],
- ['물안리',580,64,68,'남해솔',['들녘고','바다샘고'],'저렴한 집과 넓은 마당. 막차는 일찍 끊긴다.']
+ ['물안리',580,64,68,'남해솔',['들녘고','바다샘고'],'저렴한 집과 넓은 마당. 막차는 일찍 끊긴다.'],
+ ['해솔센텀동',1850,124,16,'해오름',['양솔고','해송빛고'],'바다와 가까운 학원가. 하교 시간에는 다리 앞이 붐빈다.'],
+ ['은계동',2150,132,17,'동북솔',['대림빛고','선덕샘고'],'은행나무 사거리 주변에 내신관과 자습실이 모여 있다.'],
+ ['평샘동',2380,144,14,'안솔',['평샘고','범가람고'],'버스 정류장 너머 학원길. 휴일이면 도서관 좌석이 부족하다.'],
+ ['둔솔동',1720,117,16,'한밭서원',['둔솔고','충솔고'],'과학 동아리와 학원 셔틀. 설명회 날이면 주차 줄이 길다.'],
+ ['봉샘동',1540,115,19,'빛고을남',['빛나고','대광솔고'],'작은 수학 교습소와 큰 학원이 함께 있는 아파트 단지다.']
 ]
 const lessons=[
  {name:'교내 질문·EBS',cost:3,hours:14,trips:0,load:4,gain:1.02,place:15},
  {name:'동네 학원',cost:33,hours:26,trips:12,load:9,gain:1.40,place:3},
  {name:'방문 과외',cost:47,hours:19,trips:0,load:7,gain:1.53,place:10},
- {name:'주말 현강',cost:54,hours:23,trips:4,load:11,gain:1.82,place:3},
+ {name:'주말 현강',cost:54,hours:23,trips:4,load:11,gain:1.82,place:29},
  {name:'친구와 스터디',cost:6,hours:18,trips:4,load:6,gain:1.16,place:15},
  {name:'쉬어 가기',cost:0,hours:0,trips:0,load:-10,gain:0,place:6}
 ]
@@ -80,7 +85,7 @@ function makeFamily(options,seed){
  const level=presets[cfg.diff],r=k=>randomAt(seed,'born/'+k)
  const disposition={social:r('e')>.5,detail:r('s')>.5,reason:r('t')>.5,order:r('j')>.5,
    sensitive:r('sensitive')>.56,competitive:r('match')>.5,resilient:r('rest')>.48}
- const area=cfg.random?[0,2,3,4,5][Math.floor(r('town')*5)]:level.area
+ const area=cfg.random?[0,2,3,4,5,6,7,8,9,10][Math.floor(r('town')*10)]:level.area
  const s={
   version:2,family:cfg,seed,name:cfg.girl?'서윤':'지호',temper:disposition,
   aptitude:limit(1+(r(1)-r(2))*.062+(1-cfg.diff)*.009,.94,1.06),
@@ -88,7 +93,7 @@ function makeFamily(options,seed){
   salary:[...level.salary],living:level.base,area,현금:level.bank,보증금:towns[area][1],debt:0,
   체력:82,배우자:79,부부:72,스트레스:19,열정:65,신뢰:70,피로:17,집중:52,자율:42,친구:46,행운:12,예민:16,성실:48,다른신뢰:68,
   turn:0,queue:[],flags:{},seen:{},due:[],album:[],log:[],history:[],record:[],cards:[],notices:[],
-  school:'',commute:12,subjects:[],academic:[],grades:[],marks:[],mock:[],sat:null,offers:[],picks:[],regular:[],pending:[],
+  residences:[],recommendations:[],schoolArea:null,school:'',commute:area===5?28:12,subjects:[],joints:[],crossTerms:[],registered:null,academic:[],grades:[],marks:[],mock:[],sat:null,offers:[],picks:[],regular:[],pending:[],
   portfolio:0,review:0,credits:0,attendance:0,examPractice:0,aid:0,plan:{lesson:0,subject:1,hobby:0,drive:0,intent:0,pace:1},lastPlan:null,
   repeatFee:0,repeatMode:0,holiday:null,holidayHistory:[],pledges:0,broken:0,life:'',admission:'',choice:null,
   achievements:[],end:null,spouse:{policy:['study','care','work','talk'][Math.floor(r('spouse')*4)],streak:0},
@@ -121,17 +126,19 @@ function wants(s){
  return pickOne(s,'request',[love,love,t.social?1:4,t.order?6:3,t.sensitive?0:7,7,3,6])
 }
 function clearMonth(s){
+ recordLocation(s)
  s.extra={시간:0,부모시간:0,동반시간:0}
+ s.personalHours=(s.family.diff===0?38:s.family.diff===2?32:34)+Math.floor((s.체력-50)/8)
  s.actions=[];s.partner=partnerMonth(s);s.wish=wants(s);s.notes=[];s.receipt=null;s.activity=null
  s.plan.intent=0
  if(!s.partner.hours&&s.plan.drive===1)s.plan.drive=0
  if(!availableClasses(s).includes(s.plan.lesson))s.plan.lesson=0
  if(s.flags.follow===s.turn&&s.plan.lesson!==5)s.extra.시간+=3
- if(s.flags.studyDay===s.turn)s.extra.시간+=5
+ if(s.flags.device===s.turn){s.extra.시간+=2;s.notes.push('실시간 공동교육과정 기기 점검에 2시간을 썼습니다.')}
  if(s.holiday&&s.holiday.turn<s.turn)s.holiday=null
  if(s.pledge&&s.pledge.turn===s.turn){s.wish=s.pledge.kind;s.plan.intent=1}
  if(s.flags.careUntil>=s.turn)adjust(s,'피로',-4)
- if(s.flags.newJob===s.turn){s.salary[0]+=22;note(s,'급여명세서','지난봄 연수가 새 직무로 이어졌다. 매달 22만 원이 더 들어온다.',0,true)}
+ if(s.flags.partnerJob===s.turn){s.salary[1]+=18;s.notes.push('배우자의 급여가 매달 18만 원 올랐다.')}
 }
 const vacationTypes=[
  {title:'동네에서 느긋하게',cost:0,time:0,parent:3,place:16,effect:'피로-15 스트레스-8 자율+3',line:'혼자서 점심도 차려 봤어. 계란은 조금 탔지만.'},
@@ -149,12 +156,12 @@ function budget(s,p=s.plan){
  const way=p.lesson===1?Math.min(22,town[3]):p.lesson===4?12:town[3]
  const travel=trips?Math.ceil(way*2*trips/60):0
  const driver=trips?Math.ceil(travel*1.5+trips*.32):0
- const school=y===10||camp||[8,1,2].includes(m)?0:Math.round(s.commute*2*19/60)+(s.flags.cross>=s.turn?4:0)
+ const school=y===10||camp||[8,1,2].includes(m)?0:Math.round(s.commute*2*19/60)+(s.crossTerms.some(t=>s.turn>=t&&s.turn<t+5)?4:0)
  const rides=trips?Math.ceil(way*trips/38)+(p.drive===2?(y>=4?5:12):0):0
  const hobby=hobbies[p.hobby]
  const spent=actionTime+s.extra.부모시간+hobby[3]+(p.drive===0?driver:0)+(camp?.parent||0)
  const shared=s.extra.동반시간+(p.drive===1?driver:0)
- const personalHours=(s.family.diff===0?38:s.family.diff===2?34:32)+Math.floor((s.체력-50)/8)
+ const personalHours=s.personalHours
  const volunteer=s.actions.some(a=>a.key==='overtime')
  const pace=p.lesson===5?0:p.pace===0?.73:p.pace===2?1.36:1
  const capacity=(y<4?66:y<7?74:82)+([8,1].includes(m)?38:0)
@@ -167,10 +174,12 @@ function budget(s,p=s.plan){
  const housing=town[2]+(s.flags.bump>=s.turn?3:0),repay=Math.min(20,s.debt),interest=Math.ceil(s.debt*.004)
  const net=work-fixed-housing-paid-repeat-rides-hobby[1]-repay-interest
  const strain=Math.max(0,spent-personalHours)
- const fatigue=Math.round(lesson.load*pace+travel*.48+school*.18+Math.max(0,12-margin)*.7+(s.temper.sensitive?2:0)-(s.temper.resilient?10:8)-(p.hobby===0?7:p.hobby===3?5:0)+(boarding?5:0))
- const energy=Math.round(8-spent*.5-(volunteer?4:0)+(p.hobby===7?3:0))
- const partnerEnergy=Math.round(6+b.energy-shared*.68)
- const blocked=shared>b.hours?'partner':strain>0?'parent':margin<0?'child':s.현금+net<0&&(![0,5].includes(p.lesson)||hobby[1])?'money':''
+ const examSeason=y>=4&&[4,6,7,10,11,12].includes(m)
+ const baseline=20+Math.min(10,y)+(examSeason?5:0)+(s.temper.sensitive?5:0)
+ const load=lesson.load*pace+travel*.36+school*.14+Math.max(0,12-margin)*.6
+ const fatigue=Math.round((baseline-s.피로)*.16+load-(s.temper.resilient?7:6)-(p.hobby===0?4:p.hobby===3?2:0)+(boarding?4:0))
+ const energy=Math.round((76-s.체력)*.12+5-spent*.52-(volunteer?5:0)+(p.hobby===7?3:0))
+ const partnerEnergy=Math.round((75-s.배우자)*.12+3+b.energy-shared*.68)
+ const blocked=shared>b.hours&&shared>s.extra.동반시간?'partner':strain>0&&spent>actionTime+s.extra.부모시간+(camp?.parent||0)?'parent':margin<0?'child':s.현금+net<0&&(![0,5].includes(p.lesson)||hobby[1])?'money':''
  return {work,fixed,housing,net,interest,repay,repeat,paid,rides,travel,driver,school,way,childHours,margin,spent,personalHours,shared,capacity,fatigue,energy,partnerEnergy,lesson,hobby,pace,boarding,blocked}
 }
-

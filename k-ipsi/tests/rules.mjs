@@ -1,0 +1,217 @@
+import assert from 'node:assert/strict'
+import {loadEngine} from './engine.mjs'
+const e=loadEngine()
+let n=0
+const test=(name,fn)=>{fn();console.log('✓',name);n++}
+const fresh=(seed=0,opts={})=>{const s=e.makeFamily(opts,seed);e.clearMonth(s);return s}
+const exam=(...numbers)=>({scores:numbers.map(grade=>({grade,raw:0,point:0}))})
+const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b))
+function graduate(seed=12){
+ const s=fresh(seed)
+ for(const k of e.skills)s[k]=92
+ s.집중=86;s.자율=83;s.성실=80;s.portfolio=4
+ s.subjects=[2,6];s.recommendations=['고람대']
+ for(const t of [88,93,100,105,112,117]){s.turn=t;e.recordTerm(s)}
+ s.turn=119;s.sat=e.csat(s);return s
+}
+test('가족 네 조합의 출발과 승급',()=>{
+ const ref=fresh(81)
+ for(const mom of [0,1])for(const girl of [0,1]){
+  const s=fresh(81,{mom,girl})
+  same(s.salary,ref.salary);same(s.temper,ref.temper);assert.equal(s.aptitude,ref.aptitude)
+  assert.equal(e.parents(s)[0],mom?'엄마':'아빠')
+  assert.equal(e.familyName(s),girl?'딸':'아들')
+  s.turn=11;assert.equal(e.stamp(s),'초3 2월');s.turn=12;assert.equal(e.stamp(s),'초4 3월')
+  s.turn=119;assert.equal(e.stamp(s),'고3 2월');s.turn=120;assert.equal(e.stamp(s),'재수 3월')
+ }
+})
+test('숨은 성향 고정과 양면적인 반응',()=>{
+ const s=fresh(12),t=structuredClone(s.temper)
+ for(;s.turn<105;s.turn++){
+  e.clearMonth(s);s.plan.hobby=s.wish
+  if(!e.safePlan(s))throw Error('안전한 계획 없음')
+  assert(e.settlePlan(s))
+ }
+ same(t,s.temper)
+ const a=fresh(11),b=fresh(11)
+ a.temper.competitive=true;b.temper.competitive=false
+ for(const z of [a,b])e.parentAction(z,e.actions.find(a=>a.key==='success'))
+ assert(a.열정>b.열정&&a.신뢰>b.신뢰)
+})
+test('각 난이도의 소득 및 무작위 시작의 재현성',()=>{
+ const starts=[0,1,2].map(diff=>fresh(3,{diff}))
+ assert(e.sum(starts[0].salary)>e.sum(starts[1].salary)&&e.sum(starts[1].salary)>e.sum(starts[2].salary))
+ same(fresh(93,{random:true}),fresh(93,{random:true}))
+ const types=new Set()
+ for(let i=0;i<512;++i){const s=fresh(i);types.add(e.vibe(s));assert(s.aptitude>0)}
+ assert.equal(types.size,16)
+})
+test('이사비, 보증금, 부채, 다음 달 장면',()=>{
+ const s=fresh(8);s.현금=1000
+ const initial=s.현금+s.보증금-s.debt
+ assert.equal(e.relocate(s,1,false),false)
+ const o=e.relocation(s,1,true);assert(o.draw>0&&o.eligible)
+ assert(e.relocate(s,1,true))
+ assert.equal(s.현금+s.보증금-s.debt,initial-o.cost)
+ assert(!e.relocate(s,0,false))
+ const debit=s.debt;assert(e.settlePlan(s));assert.equal(s.debt,debit-20)
+ s.turn++;e.issueMonth(s);assert(s.queue.some(v=>v.id==='moved'&&v.kind==='event'))
+})
+test('부모 세 칸의 시간과 중복 행동, 실제 픽업자',()=>{
+ const s=fresh()
+ for(const key of ['listen','meet','overtime'])assert(e.parentAction(s,e.actions.find(a=>a.key===key)))
+ assert(!e.parentAction(s,e.actions[0]));assert(!e.parentAction(s,e.actions[3]))
+ assert.equal(s.actions.length,3);assert.equal(s.현금,1850+35-2)
+ assert.equal(e.budget(s).spent,20)
+ s.turn++;e.clearMonth(s);s.plan.lesson=1;s.plan.drive=1
+ s.partner.hours=0;assert.equal(e.budget(s).blocked,'partner')
+ assert(e.safePlan(s));assert(e.settlePlan(s));assert.notEqual(s.history.at(-1).driver,0)
+})
+test('부부 관계와 미룬 약속의 후속 효과',()=>{
+ const f=fresh(9),g=fresh(9)
+ f.부부=92;g.부부=31
+ assert(e.planPreview(f).tension<e.planPreview(g).tension)
+ f.wish=4;f.plan.intent=2;assert(e.settlePlan(f));f.turn++;e.clearMonth(f)
+ assert.equal(f.wish,4);assert(e.planPreview(f).missed);assert(e.settlePlan(f));assert.equal(f.broken,1)
+})
+test('서사 데이터 양쪽 선택과 후속 장면 유효성',()=>{
+ const valid=new Set(['clinic','route','talk','clash'])
+ for(const [source,rows] of [['arc',e.branchRows],['day',e.everyday],['base',e.stories],['tip',e.leads]]){
+  for(const [i,r] of rows.entries()){
+   const item={kind:'event',source,id:source==='arc'?r[0]:i}
+   for(const choice of [0,1]){
+    const s=fresh(19)
+    s.queue.push(item)
+    const a=e.article(s,item);assert(a.place>=0&&a.place<36)
+    assert(a.title&&a.text&&a.options[choice][0])
+    for(const tag of a.options[choice][1].trim().split(/\s+/))assert(/^[가-힣]+[+-]\d+$/.test(tag),source+' '+item.id+' '+tag)
+    assert(e.chooseArticle(s,item,choice))
+    for(const event of s.due)assert(event.id==='dateResolve'||e.branches[event.id])
+    for(const immediate of s.queue.slice(1))assert(valid.has(immediate.kind))
+   }
+  }
+ }
+})
+test('세대별 지망 중복 제한과 학교 유지',()=>{
+ const s=fresh()
+ const schools=e.schoolOptions(s),pairs=schools.map(names=>names.slice(0,2))
+ assert(!e.assignSchool(s,[pairs[0],[pairs[1][0],pairs[1][0]]]))
+ assert(e.assignSchool(s,pairs));assert(s.school)
+ assert(e.courseChoice(s,3));assert(!e.courseChoice(s,3))
+})
+test('192학점, 출석 경계와 선택과목 성취 차이, 학기 중복 정산',()=>{
+ assert(e.coursePass(true,32/48,40));assert(!e.coursePass(true,32/48,39))
+ assert(e.coursePass(false,32/48,39));assert(!e.coursePass(false,31/48,99))
+ for(const [r,b] of [[20,1],[21,2],[68,2],[69,3],[132,3],[133,4],[180,4],[181,5]])assert.equal(e.classBand(r),b)
+ const s=graduate();assert.equal(s.credits,192);s.turn=117;e.recordTerm(s);assert.equal(s.credits,192)
+ const f=fresh();f.turn=88;f.flags.schoolMiss=20;e.recordTerm(f);assert(f.credits<32);e.extraClass(f);e.extraClass(f);assert.equal(f.credits,32)
+})
+test('학생부의 공동교육과정·예체능·사회 융합선택 석차',()=>{
+ const s=fresh();s.turn=91;e.courseChoice(s,2,true);s.turn=100
+ const row=e.recordTerm(s)
+ assert.equal(row.rows[4].band,null);assert(row.rows[5].art&&!row.rows[5].band)
+ const t=fresh();t.turn=100;t.subjects=[0];assert(!e.recordTerm(t).rows[3].band)
+})
+test('지원 6회, 같은 전형 중복, 추천, 같은 군, 수시 합격 후 정시 제한',()=>{
+ const s=graduate()
+ assert(!e.canApply(s,0))
+ assert(e.canApply(s,5,[0]));assert(e.canApply(s,3,[0,2,4,6,9,10]))
+ assert(e.canApply(s,1));assert(!e.canApply(s,6))
+ assert(e.validRegular(s,[0,1,12]));assert(!e.validRegular(s,[1,2]))
+ s.offers=[2];s.registered=null;assert(!e.validRegular(s,[6]))
+ e.startRetake(s,1);assert(e.canApply(s,6));assert(!s.sat);assert(s.lastExam)
+ assert.equal(s.credits,192)
+})
+test('3합 4의 수학 필수, 탐구 평균, 상위 1, 한국사 경계',()=>{
+ assert(e.gate(e.colleges[0],exam(1,5,1,2,4,5)))
+ assert(!e.gate(e.colleges[0],exam(1,5,1,2,4,6)))
+ assert(!e.gate(e.colleges[25],exam(1,5,1,1,1,1)))
+ assert(!e.gate(e.colleges[24],exam(1,2,4,1,2,4)))
+ assert(e.gate(e.colleges[25],exam(1,2,4,1,2,4)))
+ assert(e.gate(e.colleges[6],exam(2,3,6,4,5,5)))
+ assert(!e.gate(e.colleges[6],exam(3,3,6,4,5,5)))
+ assert(e.gate(e.colleges[4],exam(1,2,3,2,8,4)))
+ assert(!e.gate(e.colleges[4],exam(1,2,4,2,8,4)))
+})
+
+
+test('비수도권 중학교 이력과 고교 권역, 농어촌 6년 거주',()=>{
+ const s=fresh()
+ for(s.turn=48;s.turn<120;s.turn++){
+  s.area=s.turn<84?4:6
+  e.recordLocation(s)
+ }
+ assert(!e.eligibility(s,e.colleges[24]))
+ assert(e.eligibility(s,e.colleges[26]));assert(e.eligibility(s,e.colleges[29]))
+ s.residences[12].area=0;assert(e.eligibility(s,e.colleges[24]))
+ const f=fresh();f.area=5
+ for(f.turn=48;f.turn<120;f.turn++)e.recordLocation(f)
+ assert(!e.eligibility(f,e.colleges[29]))
+ f.area=0;e.recordLocation(f);assert(!e.eligibility(f,e.colleges[29]))
+ f.residences[59].school=4;assert(e.eligibility(f,e.colleges[29]))
+})
+test('수능 난도와 원점수, 영어 및 한국사 절대평가, 새로고침 불변',()=>{
+ const types=new Set()
+ for(let i=0;i<80;i++){
+  const s=fresh(i);s.turn=116
+  for(const k of e.skills)s[k]=i+20
+  types.add(e.examDifficulty(s))
+  same(e.csat(s),e.csat(structuredClone(s)))
+  for(const force of [0,1,2]){
+    const sc=e.csat(s,'real',force).scores
+    sc.forEach((q,j)=>{assert(q.raw>=0&&q.raw<=(j>2?50:100));assert(q.grade>=1&&q.grade<=9)})
+    assert.equal(sc[2].grade,Math.max(1,Math.min(9,Math.ceil((100-sc[2].raw)/10))))
+    assert.equal(sc[5].grade,Math.max(1,Math.min(9,1+Math.ceil((40-sc[5].raw)/5))))
+  }
+ }
+ assert.equal(types.size,3)
+})
+test('지원 때 고정한 기록, 대학별 고사 결시, 예비와 충원 구분',()=>{
+ const s=graduate()
+ s.picks=[0];s.scoreFreeze={0:94};s.sat=exam(1,2,2,1,1,4)
+ e.captureOffers(s,false);same(s.offers,[0]);s.수학=10
+ assert.equal(e.evaluateOffers(s)[0].score,94)
+ s.flags.forgone=0;e.captureOffers(s,false);assert(!s.offers.length);assert(!s.pending.length)
+ s.flags.forgone=null;s.scoreFreeze[0]=s.outcomes[0].cut-1
+ e.captureOffers(s,false);assert(s.outcomes[0].wait&&!s.offers.length);assert(e.validRegular(s,[0]))
+ s.offers.push(0);assert(!e.validRegular(s,[0]))
+})
+test('일반대 정시 등록 유지 시 추가모집 금지',()=>{
+ const s=graduate();s.admission='수시';assert(!e.canJoinExtra(s))
+ s.admission='정시';s.registered=0;assert(!e.canJoinExtra(s))
+ s.registered=null;assert(e.canJoinExtra(s));assert(e.extraResults(s,e.lastVacancies(s)[0]))
+})
+test('같은 한국대 의예과에서도 가족 관계 일곱 갈래를 독립 재현',()=>{
+ const cases=[
+  [87,88,20,90,0,'home'],[14,21,36,45,0,'distance'],[54,55,35,51,0,'repair'],
+  [85,88,67,85,0,'breath'],[35,91,23,62,0,'uneven'],[67,69,15,67,0,'separate'],[88,88,22,80,17,'listener']
+ ]
+ for(const [trust,other,stress,bond,rides,want] of cases){
+  const s=graduate();s.신뢰=trust;s.다른신뢰=other;s.스트레스=stress;s.부부=bond
+  s.history=Array.from({length:rides},()=>({driver:0}))
+  s.record=Array.from({length:119},()=>({trust,other,stress,bond,drive:70,diligence:72,tired:19}))
+  s.admission='수시';s.offers=[0];s.registered=0
+  assert(e.enroll(s,0));assert(!e.enroll(s,0));assert.equal(s.end.tie,want)
+  for(const id of [-1,3,16,21])assert.equal(e.epilogue(s,id).tie,want)
+ }
+})
+test('마지막 한 달로 관계 기록을 덮지 않으며 진학하지 않아도 창작자 경로 가능',()=>{
+ let creator=false
+ for(let seed=0;seed<40;seed++){
+  const s=graduate(seed);s.신뢰=0;s.다른신뢰=0
+  s.record=Array.from({length:119},()=>({trust:95,other:96,stress:15,bond:89,drive:80,diligence:75,tired:19}))
+  s.history=Array.from({length:21},()=>({hobby:5}))
+  const ep=e.epilogue(s,-1)
+  assert.notEqual(ep.tie,'distance')
+  if(ep.headline==='구독자 십만 번째 밤')creator=true
+ }
+ assert(creator)
+})
+test('부족한 잔액, 192학점과 등록 조건, 등록금 한 번만 정산',()=>{
+ const s=graduate()
+ assert(!e.enroll(s,3));s.offers=[3];assert(!e.enroll(s,3))
+ s.registered=3;s.현금=10;s.credits=191;assert(!e.enroll(s,3))
+ s.credits=192;assert(e.enroll(s,3));assert.equal(s.end.loan,s.end.cost.total-10)
+ assert.equal(s.현금,0);assert(!e.enroll(s,3))
+})
+console.log(n+'개 규칙 묶음 통과')

@@ -12,7 +12,7 @@ const menus=[
 ]
 function schoolOptions(s){
  const local=towns[s.area][5]
- return s.area<3?[towns.slice(0,3).flatMap(row=>row[5]),local]:[local]
+ return cityZone(s.area)?[towns.filter((_,i)=>cityZone(i)).flatMap(row=>row[5]),local]:[local]
 }
 function assignSchool(s,pairs){
  const lists=schoolOptions(s)
@@ -20,17 +20,23 @@ function assignSchool(s,pairs){
  const local=lists.at(-1)
  const level=pairs.findIndex((_,i)=>roll(s,'배정'+i)<(i===0?.33:.57))
  s.school=level<0?pickOne(s,'last',local):pairs[level][roll(s,'내지망')<.63?0:1]
+ s.schoolArea=towns.findIndex(t=>t[5].includes(s.school))
  s.commute=local.includes(s.school)?(s.school===local[0]?12:28):48
  s.flags.lab=towns.some(town=>town[5][1]===s.school)
- s.flags.allocation=s.area>=3?'지역 배정':(level<0?'3단계 통학권':level+1+'단계 지망')
+ s.flags.allocation=!cityZone(s.area)?'지역 배정':(level<0?'3단계 통학권':level+1+'단계 지망')
  note(s,s.school+' 배정',s.flags.allocation+' · 편도 '+s.commute+'분. '+(s.flags.lab?'실험 동아리':'독서회')+' 안내가 왔다.',13,true)
  return true
 }
-function courseChoice(s,id){
+function courseChoice(s,id,online=false){
  if(!Number.isInteger(id)||!menus[id]||s.subjects.includes(id))return false
  const item=menus[id],joint=jointCourse(s,id)
  s.subjects.push(id);s.interests[item.field]+=4;adjust(s,skills[item.exam],1.3)
- if(joint){s.flags.cross=s.turn+6;adjust(s,'피로',5)}
+ s.joints.push(joint?(online?'online':'school'):'local')
+ if(joint){
+  const start=deadline(s.turn)+1
+  if(online){s.flags.device=start;adjust(s,'자율',3)}
+  else {s.crossTerms.push(start);adjust(s,'친구',4)}
+ }
  if(item.field===mainTrack(s))adjust(s,'열정',5)
  note(s,item.name+(joint?' · 공동교육과정':''),item.topic,2,true)
  return true
@@ -45,18 +51,28 @@ function classBand(rank,n=200){
 function recordTerm(s){
  if(s.academic.some(r=>r.turn===s.turn))return s.academic.at(-1)
  const first=s.academic.length===0,common=year(s)===7
- const course=common?null:menus[s.subjects.at(-1)]
+ const kTerm=year(s)-8,course=common?null:menus[s.subjects[kTerm]]
+ const joint=['school','online'].includes(s.joints[kTerm])
+ const list=[
+ ['공통국어1','공통수학1','공통영어1','통합사회1','통합과학1','미술'],
+ ['공통국어2','공통수학2','공통영어2','통합사회2','통합과학2','음악'],
+ ['문학','대수','영어Ⅰ','세계시민과 지리','생명과학','운동과 건강'],
+ ['독서와 작문','미적분Ⅰ','영어Ⅱ','현대사회와 윤리','화학','스포츠 문화'],
+ ['화법과 언어','확률과 통계','영어 독해와 작문','사회와 문화','물리학','스포츠 생활1'],
+ ['주제 탐구 독서','기하','심화 영어','정치','지구과학','스포츠 생활2']
+ ][s.academic.length]||skills
  const rows=skills.map((name,k)=>{
-  const raw=limit(s[name]*.77+17+s.성실*.075+(roll(s,'교실'+k)-.5)*10-Math.max(0,s.피로-55)*.08)
-  const task=limit(50+s.성실*.27+s.표현*.21+s.자율*.13+(roll(s,'수행'+k)-.5)*10)
+  const raw=limit(s[name]*.93+3+s.성실*.063+(roll(s,'교실'+k)-.5)*10-Math.max(0,s.피로-55)*.08)
+  const task=limit((s.turn===100&&k===3?44+4*(s.flags.presentation||0):50)+s.성실*.27+s.표현*.21+s.자율*.13+(roll(s,'수행'+k)-.5)*10)
   const score=first&&k===4&&s.flags.experimentMark!=null?s.flags.experimentMark:Math.round(raw*.65+task*.35)
   const rank=limit(Math.round((100-score)*3.8+roll(s,'순위'+k)*8),1,200)
   const selected=course?.exam===k
   const attended=1-Math.min(1,(s.flags.schoolMiss||0)/48)
-  return {name:selected?course.name:name,score,rank,band:(selected?!course.rank:k===5)?null:classBand(rank),pass:coursePass(common,attended,score)}
+  const art=k===5,level=art?score>=80?'A':score>=60?'B':'C':score>=90?'A':score>=80?'B':score>=70?'C':score>=60?'D':'E'
+  return {name:selected?course.name:list[k],score,level,art,rank,band:(selected?(!course.rank||joint):k===5)?null:classBand(rank),pass:coursePass(common&&k!==5,attended,score)}
  })
  const low=rows.filter(r=>!r.pass)
- const r={turn:s.turn,rows,score:round(mean(rows.map(q=>q.score))),credits:32-low.length,support:low.length}
+ const r={turn:s.turn,rows,score:round(mean(rows.filter(q=>!q.art).map(q=>q.score))),credits:32-low.length,support:low.length}
  s.academic.push(r);s.marks.push(r.score);s.credits+=r.credits
  s.flags.schoolMiss=0
  return r
@@ -69,7 +85,7 @@ function extraClass(s){
  adjust(s,'피로',6);s.extra.시간+=4
  note(s,'보장지도와 이수 확인','보충 활동 후 담당 교사가 이수 여부를 확인했다. 원래 평가 점수는 유지된다.',2)
 }
-const averageRecords=s=>s.marks.length?mean(s.marks):mean(skills.map(k=>s[k]))
+const averageRecords=s=>s.marks.length?mean(year(s)===9?s.marks.slice(0,5):s.marks):mean(skills.map(k=>s[k]))
 const mockSubjects=['국어','수학','영어','통합사회','통합과학','한국사']
 const weatherDB=[
  {name:'물수능',detail:'문항이 평이했다. 한 문제 차이로 같은 점수대에 많이 몰렸다.',delta:5,spread:1.21},
@@ -83,18 +99,18 @@ function examDifficulty(s,mod='real'){
 function csat(s,mod='real',override){
  const type=override??examDifficulty(s,mod),w=weatherDB[type],real=mod==='real'
  // 같은 해 지원자 풀과 공유하는 난도. 영어·한국사는 절대평가, 나머지는 가상의 동료 집단에서의 위치.
- const condition=limit((s.열정+s.집중+s.성실-s.스트레스-s.피로-95)*.045,-4,4)
+ const condition=limit((s.열정+s.집중+s.성실-s.스트레스-s.피로-120)*.035,-4,2.5)
  const fortuity=real?(roll(s,'luckyDay')<Math.min(.68,.06+s.행운*.01)?1.2:0):0
  const skillBonus=Math.min(3,s.examPractice*.45)
  const scores=mockSubjects.map((name,k)=>{
   const rawBase=k===5?Math.min(100,s.사회*.64+s.국어*.36+5):s[skills[k]]
   const coping=type===2?(s.집중-48)*.04:type===0?(s.성실-55)*.035:0
-  const extra=real?((s.flags.examBonus||0)+fortuity):0
-  const normal=limit(rawBase*.91+8+condition+skillBonus+coping+extra+(roll(s,mod+'점수'+k)-.5)*(s.피로>70?9:6))
-  const raw=Math.round(limit(normal+w.delta))
+  const extra=real?((k===1?(s.flags.examBonus||0):0)+(k===s.seed%5?fortuity:0)):0
+  const normal=limit(rawBase*.95+3+condition+skillBonus+coping+extra+(roll(s,mod+'점수'+k)-.5)*(s.피로>70?9:6))
+  const displayed=Math.round(limit(normal+w.delta)/(k>2?2:1)),raw=displayed*(k>2?2:1)
   const converted=limit(round(73+(raw-w.delta-73)*w.spread))
   const band=(k===2?Math.max(1,Math.ceil((100-raw)/10)):k===5?Math.max(1,Math.ceil((80-raw)/10)+1):1+[91,85,79,70,60,52,44,36].filter(c=>converted<c).length)
-  return {name,raw:k===5?Math.round(raw/2):raw,point:k===2||k===5?raw:converted,grade:limit(band,1,9)}
+  return {name,raw:displayed,point:k===2||k===5?raw:converted,grade:limit(band,1,9)}
  })
  return {type,turn:s.turn,scores,fortuity,mean:round(mean(scores.slice(0,5).map(r=>r.point)))}
 }
@@ -107,7 +123,7 @@ function mockTest(s){
 }
 function roadmap(s){
  const 내신=round(averageRecords(s))
- const 학종=round(내신*.55+s.표현*.16+s.성실*.14+s.자율*.15+Math.min(s.portfolio,7))
+ const 학종=round(내신*.6+s.표현*.16+s.성실*.12+s.자율*.12+Math.min(s.portfolio,7))
  const 정시=s.mock.length?round(mean(s.mock.slice(-2).map(t=>t.mean))):round(mean(skills.slice(0,5).map(t=>s[t])))
  const diff=학종-정시
  return {내신,학종,정시,hint:diff>3?'수업 과정과 설명에 강점':diff< -3?'실전 문제에 강점':'교실과 실전을 함께 준비',ready:s.mock.length>0}
@@ -138,10 +154,25 @@ const colleges=[
  ['누리샘대','환경공학','종합',1,'다',65,67,'없음',false,3],
  ['모래울대','자율전공','교과',0,'다',57,58,'없음',false,5],
  ['가람한대','소프트웨어','교과',1,'가',62,63,'없음',false,5],
- ['봄여울대','문화기획','종합',0,'나',60,62,'없음',false,5]
-].map(([school,major,kind,field,group,bar,cut,min,recommended,area],id)=>({id,school,major,kind,field,group,bar,cut,min,recommended,area,title:school+' '+major}))
+ ['봄여울대','문화기획','종합',0,'나',60,62,'없음',false,5],
+ ['해솔국립대','의예과','교과',2,'가',85,92,'평균의',false,6,'지역인재'],
+ ['해솔국립대','약학과','교과',2,'나',83,89,'수학약',false,6,'지역인재'],
+ ['범하국립대','치의예과','종합',2,'나',84,91,'의약',false,4,'지역인재'],
+ ['한밭샘대','의예과','종합',2,'나',87,93,'의약',false,9,'지역인재'],
+ ['무등솔대','간호학','교과',2,'다',73,78,'교과',false,10,'지역인재'],
+ ['남해솔대','환경공학','교과',1,'다',66,72,'없음',false,5,'농어촌 6년'],
+ ['해솔국립대','치의예과','교과',2,'가',86,92,'평균치',false,6,'농어촌 6년'],
+ ['빛나래대','식품영양','종합',1,'다',71,74,'없음',false,10],
+ ['정원공대','AI융합','교과',1,'가',82,86,'국수',false,3],
+ ['한솔교대','초등교육','종합',0,'나',79,83,'교과',false,9],
+ ['새온대','심리학','교과',0,'가',76,81,'교과',false,8],
+ ['별빛대','실용음악','실기',3,'다',71,73,'없음',false,7]
+].map(([school,major,kind,field,group,bar,cut,min,recommended,area,special=''],id)=>({special,id,school,major,kind,field,group,bar,cut,min,recommended,area,title:school+' '+major}))
 const rules={
  없음:'수능최저 없음',
+ 평균의:'수학 포함 3합 4 · 탐구 평균 · 한국사 응시',
+ 평균치:'수학 포함 3합 5 · 탐구 평균 · 한국사 응시',
+ 수학약:'수학 포함 3합 4 · 탐구 상위 1 · 한국사 응시',
  의약:'국·수·영·탐(상위 1) 중 3합 4, 한국사 5 이내',
  교과:'국·수·영·탐(상위 1) 중 2합 5, 한국사 5 이내',
  약술:'국·수·탐(상위 1) 3합 5, 영어 3·한국사 4 이내',
@@ -151,6 +182,10 @@ function gate(c,exam){
  if(c.min==='없음')return true
  if(!exam)return null
  const [a,b,e,f,g,h]=exam.scores.map(t=>t.grade),top=Math.min(f,g)
+ if(['평균의','수학약','평균치'].includes(c.min)){
+  const inquiry=c.min==='수학약'?top:(f+g)/2
+  return b+sum([a,e,inquiry].sort((x,y)=>x-y).slice(0,2))<=(c.min==='평균치'?5:4)&&Number.isFinite(h)
+ }
  const best=[a,b,e,top].sort((m,n)=>m-n)
  if(c.min==='의약')return sum(best.slice(0,3))<=4&&h<=5
  if(c.min==='교과')return best[0]+best[1]<=5&&h<=5
@@ -160,39 +195,45 @@ function canApply(s,id,prior=s.picks){
  const c=colleges[id]
  if(!c)return '없는 모집단위'
  if(prior.includes(id))return '이미 선택한 전형'
+ if(c.special&&eligibility(s,c))return eligibility(s,c)
  if(prior.length>=6)return '6회 사용'
  if(c.recommended&&year(s)===10)return '졸업예정자 추천 전용'
+ if(c.recommended&&!s.recommendations.includes(c.school))return '교내 추천 없음'
  if(prior.some(i=>colleges[i].school===c.school&&colleges[i].kind===c.kind))return '같은 대학·같은 전형 중복'
  return ''
 }
 function earlyScore(s,c){
  const profile=roadmap(s),t=patterns[c.field],fit=s.subjects.some(i=>menus[i].field===c.field)?2:0
  const field=mean(t.map(k=>s[skills[k]]))
+ if(c.special&&c.kind==='교과')return round(profile.내신*.8+(.4*field+.35*profile.내신+.25*s.성실+fit)*.2)
  if(c.kind==='교과')return round(profile.내신*.84+field*.16)
  if(c.kind==='실기')return round(s.표현*.50+profile.내신*.32+s.성실*.18+Math.min(9,s.history.filter(h=>[3,5].includes(h.hobby)).length*.4))
  if(c.kind==='논술')return round(s.국어*.35+s.표현*.28+field*.37+(s.flags.essay||0))
  return round(profile.학종*.80+field*.20+fit+(s.flags.interview||0))
 }
+const subjectWeights=[[.38,.23,.24,.15],[.22,.39,.17,.22],[.23,.34,.15,.28],[.38,.18,.25,.19]]
 function regularScore(s,c,exam=s.sat){
  const [a,b,e,f,g,h]=exam.scores
- const weights=[[.38,.23,.24,.15],[.22,.39,.17,.22],[.23,.34,.15,.28],[.38,.18,.25,.19]][c.field]
+ const weights=subjectWeights[c.field]
  const score=sum([a,b,f,g].map((t,i)=>t.point*weights[i]))-Math.max(0,e.grade-1)*1.35-Math.max(0,h.grade-4)
  return round(c.kind==='실기'?score*.6+earlyScore(s,c)*.4:score)
 }
 function evaluateOffers(s,regular=false){
  const ids=regular?s.regular:s.picks
  return ids.map(id=>{
-  const c=colleges[id],score=regular?regularScore(s,c):earlyScore(s,c), pass=regular||gate(c,s.sat)
+  const c=colleges[id],saved=s.scoreFreeze?.[id]
+  const bonus=c.kind==='종합'?(s.flags.interview||0):c.kind==='논술'?(s.flags.essay||0):c.kind==='실기'?(s.flags.audition||0):0
+  const score=regular?regularScore(s,c):saved!=null?round(saved+bonus):earlyScore(s,c),pass=regular||gate(c,s.sat)
   const uncertainty=(roll(s,'경쟁'+id+(regular?'정':'수'))-.5)*4
   const cut=round((regular?c.cut:c.bar)+uncertainty)
-  const gap=score-cut,qualified=s.credits>=160,wait=pass&&qualified&&gap<0&&gap>=-2
-  const direct=pass&&qualified&&gap>=0
-  return {id,cut,score,result:!qualified?'이수 확인 필요':!pass?'최저 미충족':direct?'최초 합격':wait?'예비 '+Math.ceil(-gap*5)+'번':'불합격',
+  const stageMiss=!regular&&c.kind==='종합'&&s.flags.finalists&&!s.flags.finalists.includes(id),excluded=!!eligibility(s,c)||(!regular&&c.recommended&&!!canApply(s,id,[])),missed=!regular&&s.flags.forgone===id, gap=round(score-cut),qualified=s.credits>=160&&!excluded&&!stageMiss,wait=pass&&qualified&&!missed&&gap<0&&gap>=-2
+  const direct=pass&&qualified&&!missed&&gap>=0
+  return {id,cut,score,result:excluded?'자격 미충족':stageMiss?'서류 단계 마감':missed?'대학별 고사 결시':!qualified?'이수 확인 필요':!pass?'최저 미충족':direct?'최초 합격':wait?'예비 '+Math.ceil(-gap*5)+'번':'불합격',
     win:direct,wait,call:wait&&roll(s,'충원'+id+(regular?'정':'수'))<.77+gap*.24}
  })
 }
 function validRegular(s,ids){
- return s.offers.length===0&&ids.length<=3&&ids.every(id=>colleges[id])&&new Set(ids.map(i=>colleges[i].group)).size===ids.length
+ return s.offers.length===0&&ids.length<=3&&ids.every(id=>colleges[id]&&!eligibility(s,colleges[id]))&&new Set(ids.map(i=>colleges[i].group)).size===ids.length
 }
 function captureOffers(s,regular){
  s.outcomes=evaluateOffers(s,regular)
@@ -201,18 +242,59 @@ function captureOffers(s,regular){
  s.admission=regular?'정시':'수시'
 }
 function offerCosts(s,c){
- const local=(s.area<3&&c.area===0)||s.area===c.area
+ const local=nearby(s.area,c.area)
  const fee=(c.major.includes('의예')||c.major==='약학과')?490:(c.school.includes('국립')?210:c.field===3?410:340)
  const aid=(s.family.diff===2?90:0)+(s.성실>=76&&s.자율>=56?80:0)
  const travel=local?36:156
  return {local,fee,aid,travel,total:fee+travel-aid}
 }
 function startRetake(s,mode){
- s.turn=120;s.offers=[];s.picks=[];s.regular=[];s.pending=[];s.outcomes=[];s.sat=null
- s.admission='';s.repeatMode=mode;s.repeatFee=[0,60,135,255][mode]
+ s.lastExam=s.sat;s.lastOutcomes=s.outcomes;s.turn=120;s.offers=[];s.picks=[];s.regular=[];s.pending=[];s.outcomes=[];s.sat=null
+ s.registered=null;s.flags.forgone=undefined;s.flags.skipExam=false;s.flags.audition=0;s.flags.finalists=null;s.scoreFreeze=null;s.flags.prayerOffered=false;s.flags.submitted=false;s.admission='';s.repeatMode=mode;s.repeatFee=repeatOptions[mode].fee
  s.flags.examBonus=0;s.flags.essay=0;s.flags.interview=0;s.flags.classUntil=-1
  s.flags.candidate=undefined;s.plan={lesson:0,subject:chooseSubject(s),hobby:0,drive:0,intent:0,pace:1}
  s.pledge=null;s.행운=Math.min(22,s.행운);s.due=[]
  note(s,'다시 돌아온 3월','기록은 그대로다. 올해는 '+['집에서','관리형 독서실에서','재수종합반에서','기숙 학원에서'][mode]+' 시작한다.',mode===3?17:1,true)
 }
 
+
+const repeatOptions=[
+ {title:'집에서 독학',fee:0,info:'정규 수업료 없음 · 매달 직접 계획'},
+ {title:'관리형 독서실',fee:60,info:'정해진 등원 시간 · 자습실 자리'},
+ {title:'재수종합반',fee:135,info:'과목별 수업과 모의평가가 늘어난다'},
+ {title:'기숙 학원',fee:255,info:'원내 수업료 포함 · 외부 수업 제한 · 생활관 피로'}
+]
+// 원서 정보는 지원 시점에 고정한다. 수능 이후에는 실제 고사의 결과만 보탠다.
+function freezeApplication(s){
+ const card={}
+ for(const i of s.picks)card[i]=earlyScore(s,colleges[i])
+ return card
+}
+function regularHint(c){
+ const shares=subjectWeights[c.field].map(x=>Math.round(100*x)).join('·')
+ return '국·수·사·과 비중 '+shares+'% · 영어/한국사 감점'+(c.kind==='실기'?' · 실기 40%':'')
+}
+
+
+function listFinalists(s){
+ return s.picks.filter(i=>{
+  const c=colleges[i]
+  if(c.kind!=='종합'||eligibility(s,c))return false
+  const record=s.scoreFreeze?.[i]??earlyScore(s,c)
+  return record>=c.bar-7+roll(s,'서류'+i)*2
+ })
+}
+function eligibleForTest(s,i){
+ return s.flags.forgone!==i&&(colleges[i].kind!=='종합'||!s.flags.finalists||s.flags.finalists.includes(i))
+}
+function canJoinExtra(s){
+ return s.admission==='정시'&&s.registered==null&&s.credits>=192
+}
+function lastVacancies(s){
+ return [14,15,18,20,21,22,23,31,34].sort((a,b)=>roll(s,'추가'+a)-roll(s,'추가'+b)).slice(0,3)
+}
+function extraResults(s,i){
+ if(!canJoinExtra(s)||!lastVacancies(s).includes(i))return null
+ const course=colleges[i],score=regularScore(s,course),cut=round(course.cut+roll(s,'추가경쟁'+i)*6-2)
+ return {id:i,score,cut,result:score>=cut?'합격':'불합격',win:score>=cut}
+}

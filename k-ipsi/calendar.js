@@ -52,9 +52,13 @@ function issueMonth(s){
  s.due=s.due.filter(e=>e.turn>s.turn)
  s.queue.push(...due)
  if(s.holiday?.turn===s.turn)s.queue.push({kind:'holidayResult'})
+ if(y>=9&&m===10){
+   s.flags.finalists=listFinalists(s)
+   if(s.picks.some(id=>colleges[id].kind==='종합'))s.queue.push({kind:'shortlist'})
+ }
  const id=stories.findIndex(r=>r[0]===grades[y]&&+r[1]===m)
  if(id>=0){
-  const skipInterview=y===9&&m===10&&!(s.picks.some(i=>colleges[i].kind==='종합')&&s.picks.some(i=>colleges[i].kind==='논술'))
+  const skipInterview=y===9&&m===10&&!(s.picks.some(i=>eligibleForTest(s,i)&&colleges[i].kind==='종합')&&s.picks.some(i=>eligibleForTest(s,i)&&colleges[i].kind==='논술'))
   if(!skipInterview)s.queue.push({kind:'event',source:'base',id})
  }
  const arc=arcAt(s)
@@ -67,21 +71,24 @@ function issueMonth(s){
  const task=kind=>s.queue.push({kind})
  if(y<9&&[7,12].includes(m))task('holiday')
  if(y===6&&m===12)task('school')
+ if(y===9&&m===5)task('recommend')
  if(y===6&&m===2)task('placement')
  if(y===4&&m===4||y===7&&m===3)task('dream')
  if(y===5&&m===5||y===8&&m===4)task('rubric')
  if(y===7&&m===6)task('experiment')
  if([7,8].includes(y)&&m===9)task('course')
  if([7,8,9].includes(y)&&[7,12].includes(m))task('term')
- if(y===7&&m===11||y===8&&m===12||y>=9&&m===8)task('rush')
+ if(y===7&&m===11||y===8&&m===12)task('rush')
  if(y>=9){
   if(m===6||m===8)task('mock')
+  if(m===8)task('rush')
   if(m===9)task('apply')
-  if(m===10){task('pray');s.flags.prayerOffered=true}
+  if(m===10){task('pray');s.flags.prayerOffered=false}
   if(m===11){
     task('exam')
-    if(s.picks.some(i=>colleges[i].kind==='종합'))task('interview')
-    if(s.picks.some(i=>colleges[i].kind==='논술'))task('essay')
+    if(s.picks.some(i=>eligibleForTest(s,i)&&colleges[i].kind==='종합'))task('interview')
+    if(s.picks.some(i=>eligibleForTest(s,i)&&colleges[i].kind==='논술'))task('essay')
+    if(s.picks.some(i=>colleges[i].kind==='실기'))task('audition')
   }
   if(m===12)task('decisions')
   if(m===1&&!s.offers.length)task('regular')
@@ -89,6 +96,7 @@ function issueMonth(s){
  if(s.queue.length)s.lastEvent=s.turn
 }
 function imageMode(id,body){
+ if(['tutor','switch2','cut','reading','prep','tutor2'].includes(id)||/성적표|풀이|재측정|문제집|수학 노트|학습지|문장제|구구단|채점표/.test(body))return 'focus'
  if(['acne','smoke','social','part','wish','health','spat','peer','switch','smokeHelp','club','reconcile','makeup'].includes(id))return 'quiet'
  if(['photo','cinema','crush','friendOnly','stay','dates','author','team2','tutor2','club2','elder2','promotion'].includes(id))return 'cheer'
  return /속상|어렵|눈물|고민|긴장|걱정|피곤|잠들|아프|서운|배가 아|힘들|아파|걸려|놀릴/.test(body)?'quiet':'kids'
@@ -97,7 +105,7 @@ function article(s,item){
  const {source,id}=item
  if(source==='tip'){
   const [title,text,place,fxA,fxB]=leads[id]
-  return {title,text:'“'+text+'”',place,who:'partner',mood:'kids',options:[[id===4?'올해 기준을 확인한다':'해 보자',fxA],['이번엔 넘어가자',fxB]]}
+  return {title,text:'“'+text+'”',place,who:'partnerOnly',mood:'kids',options:[[id===4?'올해 기준을 확인한다':'해 보자',fxA],['이번엔 넘어가자',fxB]]}
  }
  const row=source==='base'?stories[id]:source==='day'?everyday[id]:branches[id]
  let [,place,title,text,a,fx,b,fy,nextA,nextB]=row
@@ -105,7 +113,7 @@ function article(s,item){
  if(id==='acne'&&[1,2,3].includes(s.plan.lesson))text+=' 공교롭게도 빈 시간은 수업과 겹친다.'
  if(id==='smoke'&&s.신뢰<45)text='생활교육 담당 선생님이 흡연 사실을 확인했다고 한다. 아이가 문을 닫으며 한마디 한다. “어차피 날 안 믿잖아.”'
  if(source==='base'&&id===0)text='“'+parents(s)[0]+', 합창할 때 나 보일까? 맨 뒷줄인데.” 토요일 대체 근무와 첫 공연이 겹쳤다.'
- if(id==='moved'||id==='loan'||id==='career'||id==='spat'||id==='promotion'||id==='work')return {title,text,place:+place,mood:'kids',who:'partner',options:[[a,fx,nextA],[b,fy,nextB]]}
+ if(['loan','career','spat','promotion','work','partnerJob','second','career2','reconcile'].includes(id))return {title,text,place:+place,mood:id==='spat'?'quiet':'kids',who:'parents',upset:id==='spat',options:[[a,fx,nextA],[b,fy,nextB]]}
  const teacher=+place===5||id==='health'
  const friend=year(s)>=4&&[6,14].includes(+place)&&!['part','dateFuture'].includes(id)
  return {title,text,place:+place,mood:imageMode(id,text),who:teacher?'teacher':id==='tutor'||id==='tutor2'?'tutor':friend?'friend':'self',options:[[a,fx,nextA],[b,fy,nextB]]}
@@ -144,19 +152,19 @@ function chooseArticle(s,item,index){
  if(item.source==='base'){
    if(!key){s.flags.memory=index?'야근 뒤 같이 본 공연 영상':'첫 합창 때 맨 앞줄에서 찍은 사진';after=index?'새벽, 아이가 기다리다 잠든 자리에서 영상을 다시 틀었다.':'카메라를 흔들어 주자 맨 뒤 작은 손이 올라왔다.'}
    if(key===29)s.flags.experiment=index?'explain':'control'
-   if(key===39&&!index)s.flags.skipExam=true
+   if(key===39&&!index){s.flags.skipExam=true;s.queue.splice(1,0,{kind:'clash'})}
  }
  if(item.source==='arc'){
   s.seen[key]=true
   if(key==='loan'){if(index)s.flags.bump=s.turn+3;else {s.보증금+=80;s.현금-=80}after=index?'네 달 동안 주거비가 3만 원씩 오른다.':'통장의 80만 원이 보증금으로 옮겨 갔다.';bonus=''}
   if(key==='promotion')s.salary[0]+=22
-  if(key==='partnerJob')s.salary[1]+=18
+  if(key==='partnerJob')s.flags.partnerJob=s.turn+1
   if(key==='camera'||key==='cut'||key==='cinema')s.flags.video=(s.flags.video||0)+1
   if(key==='dates')s.flags.dateUntil=s.turn+12
   if(key==='part')s.flags.dateUntil=-1
   if(key==='course2')s.portfolio+=1
   if(key==='health'){s.flags.schoolMiss=1;after='학교에 상황을 알렸다. 이번 수업의 인정 절차는 교과별 계획에 따라 따로 안내받았다.'}
-  if(key==='acne'){bonus='스트레스+6';after='“일단 같이 가 줘.” 시간표를 꺼내자 아이가 두 군데에 동그라미를 쳤다.'}
+  if(key==='acne'){s.flags.clinicNext=!!index;bonus='스트레스+6';after='“일단 같이 가 줘.” 시간표를 꺼내자 아이가 두 군데에 동그라미를 쳤다.'}
   if(key==='smoke'){bonus='스트레스+5';after='휴대폰을 내려두고 마주 앉았다. 학교의 생활지도 절차와 가정의 대화는 따로 진행된다.'}
   if(['smokeHelp','smokeLater','peer','part','social','social2','mirror','photo','crush','letters','dateExam','dates','stay','dateFuture','friendOnly','spat','reconcile','work2','tutor','tutor2'].includes(key)){
     after=privateLines[key][index];bonus=s.temper.reason?(index?'자율+1':'신뢰+1'):(index?'신뢰+1':'스트레스-1')
@@ -193,4 +201,3 @@ const privateLines={
  tutor:['연필 소리가 났다. 아이가 세 개의 상자를 나란히 그렸다.','선생님이 나가자 보란 듯이 공책을 내밀었다.'],
  tutor2:['“이제 그림 없이도 할 수 있어.”','비슷한 문제를 하나 더 만들고 둘이 답을 확인했다.']
 }
-

@@ -1,204 +1,114 @@
-// 320×94 원화. 정수 좌표의 스프라이트와 가구를 층별로 그린다.
-const canvas = document.querySelector("canvas"),
-  ctx = canvas.getContext("2d");
-const ink = "#332440",
-  light = "#ffe6ae",
-  wood = "#9c5260",
-  red = "#e36c57",
-  aqua = "#60acaf";
-function rect(x, y, w, h, c) {
-  ctx.fillStyle = c;
-  ctx.fillRect(Math.round(x), Math.round(y), w, h);
+"use strict";
+const assets=['kids','quiet','cheer','focus','family','years','town','after','dream','season']
+const locationNames=['우리 집 거실','아이 방','학교 교실','학원가','피부과 대기실','상담실','강변 산책로','돌아오는 길','대학 교정','출국장','거실 공부방','과학실','겨울 정류장','학교 운동장','분식집','동네 도서관','아파트 놀이터','기숙 학원','산사','성당','교회','부엌','지하철','강당','진료실','약국','편집실','고사장 교실','학교 정문','현강 강의실','학부모 모임','겨울 거실','야간 편의점','사무실','강변 자전거길','봄의 캠퍼스']
+const board=document.querySelector('#stage'), pen=board.getContext('2d')
+const gallery={}, bgName=i=>['town','after','dream','season'][Math.floor(i/9)]
+let tableau=null,frameId=0,quietMotion=matchMedia('(prefers-reduced-motion: reduce)').matches
+function artLoad(){
+ for(const name of assets){
+  const pic=new Image()
+  gallery[name]=pic
+  pic.onload=()=>paint(frameId)
+  pic.src=typeof packedArt==='undefined'?'assets/'+name+'.webp':packedArt[name]
+ }
 }
-function frame(x, y, w, h, c) {
-  rect(x - 1, y - 1, w + 2, h + 2, ink);
-  rect(x, y, w, h, c);
+function albumImage(i=0){
+ const src=gallery[bgName(i)].src
+ // 빌드판에서도 대용량 주소를 반복 삽입하지 않도록 배경을 문서에서 공유한다.
+ if(!document.body.style.getPropertyValue('--'+bgName(i)))document.body.style.setProperty('--'+bgName(i),'url("'+src+'")')
+ return `<span class="photo" role="img" aria-label="${locationNames[i]}" style="background-image:var(--${bgName(i)});background-position:${i%3*50}% ${Math.floor((i%9)/3)*50}%"></span>`
 }
-function person(x, y, woman, adult, color, t, age = 0) {
-  const hair = adult ? "#49304b" : "#6a3b45",
-    skin = "#ffc391",
-    h = adult ? 15 : 7 + Math.min(7, age),
-    a = y - h - 18;
-  rect(x - 10, y, 22, 2, "#653956");
-  for (const n of [-5, 2]) {
-    rect(x + n, y - 6, 5, 6, ink);
-    rect(x + n, y - 2, 4, 2, light);
-  }
-  frame(x - 6, y - h - 4, 13, h, color);
-  rect(x - 4, y - h - 4, 9, 2, light);
-  rect(x, y - h - 2, 1, h - 3, ink);
-  for (let i = 0; i < 2; i++) {
-    rect(x - 8 + i * 15, y - h - 3, 3, h - 2, color);
-    rect(x - 8 + i * 15, y - 6, 3, 2, skin);
-  }
-  if (woman) {
-    rect(x - 10, a + 4, 21, 14, ink);
-    rect(x - 9, a + 4, 19, 13, hair);
-  }
-  frame(x - 8, a, 17, 13, hair);
-  rect(x - 6, a - 2, 12, 3, ink);
-  rect(x - 5, a - 1, 10, 3, hair);
-  rect(x - 7, a + 6, 15, 7, skin);
-  rect(x - 5, a + 12, 11, 3, skin);
-  for (const n of [-7, -4, 1, 6]) rect(x + n, a + 4, 3, n === -7 ? 5 : 3, hair);
-  rect(x - 6, a + 1, 7, 1, "#a06059");
-  rect(x + 2, a + 2, 3, 1, "#a06059");
-  if (woman) {
-    rect(x + 6, a + 4, 4, 2, "#ffad64");
-    rect(x + 7, a + 3, 2, 4, light);
-  }
-  for (const n of [-4, 3]) {
-    rect(x + n, a + 8, 2, t % 37 === 0 ? 1 : 3, ink);
-    rect(x + n - 1, a + 11, 3, 1, "#ed8879");
-  }
-  rect(x, a + 12, 2, 1, ink);
+function portrait(pic,idx,x,h,flipped=false){
+ const img=gallery[pic]
+ if(!img?.naturalWidth)return
+ const w=img.naturalWidth/4,k=img.naturalHeight/2
+ const dx=idx%4*w+4,dy=Math.floor(idx/4)*k+(pic==='focus'&&idx>3?16:5)
+ pen.save()
+ if(flipped){pen.translate(x+h,0);pen.scale(-1,1)}
+ pen.drawImage(img,dx,dy,w-8,k-(pic==='focus'&&idx>3?16:9),flipped?0:x,316-h,h,h)
+ pen.restore()
 }
-function draw(t) {
-  let road = scene === "road",
-    night = scene === "rush",
-    a = state?.year || 0;
-  rect(0, 0, 320, 94, "#bc6b69");
-  const winter = state && [12, 1, 2].includes(month()),
-    summer = state && [6, 7, 8].includes(month());
-  const sky = night
-    ? ["#262048", "#403566", "#59508e", "#a36993"]
-    : winter
-      ? ["#747ca7", "#999dc2", "#c9cdee", "#ffdcc0"]
-      : summer
-        ? ["#4688b5", "#6daacc", "#9ad5df", "#ffe6aa"]
-        : ["#9161a0", "#d47b92", "#f99b75", "#ffcf85"];
-  sky.forEach((c, i) => rect(0, i * 13, 320, 14, c));
-  for (let j = -7; j <= 7; j++) {
-    let w = Math.floor(Math.sqrt(54 - j * j));
-    rect(191 - w, 24 + j, w * 2, 1, "#fff1b2");
-  }
-  for (let i = 0; i < 10; i++) {
-    let x = ((i * 73 + Math.floor(t / 8)) % 350) - 25,
-      y = 4 + ((i * 7) % 24);
-    rect(x, y, 18, 1, "#ffe4ad");
-    rect(x + 5, y - 1, 8, 1, "#ffe4ad");
-  }
-  for (let i = 0; i < 26; i++) {
-    let x = 14 * i - (road ? t % 14 : 0),
-      y = 29 + ((i * 23) % 18);
-    rect(x, y, 13, 37, "#684768");
-    rect(x + 3, y - 2, 6, 2, ink);
-    for (let j = 0; j < 4; j++)
-      for (let k = 0; k < 3; k++)
-        rect(
-          x + 2 + k * 4,
-          y + 3 + j * 5,
-          2,
-          2,
-          (i * j + k) % 3 ? light : "#a47085",
-        );
-  }
-  if (winter)
-    for (let i = 0; i < 56; i++)
-      rect(
-        (i * 43 + Math.floor(t / 2)) % 320,
-        (i * 71 + t) % 55,
-        1,
-        1,
-        "#fff7f2",
-      );
-  if (road) {
-    rect(0, 61, 320, 34, "#4d4061");
-    for (let j = 0; j < 10; j++)
-      rect(j * 40 - ((t * 4) % 40), 82, 21, 2, light);
-    frame(125, 60, 64, 15, red);
-    frame(136, 49, 39, 11, red);
-    rect(140, 50, 14, 9, "#adc3ce");
-    rect(157, 50, 15, 9, "#adc3ce");
-    for (const n of [133, 171]) {
-      rect(n, 70, 11, 10, ink);
-      rect(n + 3, 72, 5, 5, "#bbb8d1");
-    }
-    rect(185, 63, 6, 4, light);
-    return;
-  }
-  for (const x of [0, 245]) rect(x, 0, 80, 69, "#d68d74");
-  for (const x of [78, 121, 203, 243]) frame(x, 0, 3, 56, wood);
-  frame(75, 54, 176, 4, "#e89a6b");
-  rect(0, 59, 320, 9, "#ebae7c");
-  for (const x of [69, 234]) {
-    rect(x, 0, 17, 55, "#87435c");
-    rect(x + 3, 0, 4, 54, "#c55467");
-    rect(x + 11, 0, 3, 54, "#e5756e");
-    rect(x, 32, 17, 3, "#ffc565");
-  }
-  for (let j = 0; j < 4; j++) {
-    rect(0, 68 + j * 7, 320, 7, "#81435a");
-    rect(0, 68 + j * 7, 320, 6, "#b56361");
-    for (let i = 0; i < 8; i++) rect(i * 51 + j * 13, 68 + j * 7, 1, 6, wood);
-  }
-  frame(9, 14, 48, 57, wood);
-  for (let j = 0; j < 3; j++) {
-    rect(12, 16 + j * 18, 42, 15, ink);
-    for (let k = 0; k < 9; k++) {
-      let h = 6 + ((j + k * 7) % 8);
-      rect(
-        13 + k * 4,
-        31 + j * 18 - h,
-        3,
-        h,
-        [light, aqua, red, "#9970a0"][(k + j) % 4],
-      );
-      rect(13 + k * 4, 29 + j * 18, 3, 1, "#fff2bd");
-    }
-  }
-  frame(266, 10, 29, 25, light);
-  rect(266, 10, 29, 6, red);
-  for (let i = 0; i < 20; i++)
-    rect(
-      270 + (i % 5) * 5,
-      19 + Math.floor(i / 5) * 4,
-      2,
-      2,
-      i === 8 ? red : wood,
-    );
-  frame(258, 49, 53, 22, wood);
-  frame(261, 52, 47, 7, "#eb9870");
-  rect(282, 54, 5, 2, ink);
-  frame(272, 43, 10, 5, red);
-  for (let k = 0; k < 6; k++)
-    rect(268 + k * 3, 37 - (k % 3) * 2, 5, 6, ["#31726c", "#83b87e"][k % 2]);
-  rect(82, 77, 153, 12, "#843b56");
-  rect(86, 78, 144, 9, "#e18a70");
-  rect(89, 80, 138, 5, "#984764");
-  person(108, 78, !!family.mom, true, aqua, t);
-  person(
-    157,
-    71,
-    !!family.girl,
-    false,
-    a >= 7 ? "#657cb4" : "#ffb344",
-    t + 12,
-    a,
-  );
-  person(
-    209,
-    78,
-    scene === "tutor" ? true : !family.mom,
-    true,
-    scene === "tutor" ? "#8889bf" : red,
-    t + 23,
-  );
-  for (let x of [130, 188]) frame(x, 73, 4, 11, wood);
-  frame(121, 68, 80, 6, "#ea9263");
-  rect(121, 68, 80, 2, "#ffca86");
-  rect(146, 65, 23, 4, light);
-  rect(157, 65, 1, 4, wood);
-  rect(133, 62, 5, 6, aqua);
-  for (let i = 0; i < Math.min(5, a + 1); i++)
-    frame(179, 65 - i * 3, 15, 2, [red, aqua, light][i % 3]);
-  if (scene === "tutor") {
-    rect(166, 62 + (t % 3), 11, 2, ink);
-    rect(177, 62 + (t % 3), 2, 2, red);
-  }
-  if (scene === "rush") {
-    frame(143, 57, 26, 12, ink);
-    rect(145, 59, 22, 8, aqua);
-    rect(148, 62, 1 + (t % 17), 2, light);
-  }
+function spriteRect(x,y,w,h,col){pen.fillStyle=col;pen.fillRect(Math.round(x),Math.round(y),w,h)}
+function glow(x,y,t,kind){
+ const col=kind==='pink'?'#ffc7dc':kind==='spark'?'#fff2a1':'#fff8e8'
+ spriteRect(x,y,3,3,col)
+ if(kind==='spark'&&t%16<5){spriteRect(x-3,y+1,9,1,col);spriteRect(x+1,y-3,1,9,col)}
+ else if(kind==='pink'){spriteRect(x+2,y+2,4,2,'#ffafbb');spriteRect(x-1,y,3,2,'#ffe8db')}
 }
+function drawProps(t){
+ const {place:loc,mood}=tableau
+ if([6,8,12,18,35].includes(loc)||[13,16].includes(loc)&&[3,4].includes(tableau.month))for(let n=0;n<18;n++){
+  const x=(n*147+Math.sin(t*.08+n)*11+560)%560,y=(n*43+t*(1+n%3))%330-7
+  glow(x,y,t+n,loc===12?'white':loc===8||loc===18||loc===35?'spark':'pink')
+ }
+ if(loc===7||loc===3)for(let i=0;i<33;i++){
+  const x=(i*173-t*3+560*60)%560,y=(i*37+t*10)%310
+  spriteRect(x,y,1,5,'#a2c9ff70');spriteRect(x-1,y+4,1,5,'#a2c9ff70')
+ }
+ if(loc===14||loc===10||loc===21){
+  for(const x of (loc===14?[260,282,399]:loc===21?[253]:[196])){
+   for(let k=0;k<16;k++)spriteRect(x+Math.cos(t/3+k/5)*4,(loc===14?172:loc===21?218:167)-k*3-t%5,3,3,'rgba(255,251,239,'+(.48-k*.027)+')')
+  }
+ }
+ if([18,19,20].includes(loc))for(let i=0;i<14;i++)glow((i*83+7)%560,296-(i*41+t*2)%232,t+i,'spark')
+ if(mood==='cheer'&&loc!==4)for(let n=0;n<6;n++)glow(65+n*82,65+(t+19*n)%52,t+n,'spark')
+}
+function paint(t){
+ if(!tableau)return
+ const {place,who,mood,age,girl,mom,late,upset}=tableau
+ const bg=gallery[bgName(place)]
+ pen.imageSmoothingEnabled=false
+ if(bg?.naturalWidth){
+  const w=bg.naturalWidth/3,h=bg.naturalHeight/3
+  pen.drawImage(bg,place%3*w+2,Math.floor((place%9)/3)*h+2,w-4,h-4,0,0,560,315)
+ }else spriteRect(0,0,560,315,'#6e5575')
+ drawProps(t)
+ const child=age+(!girl?4:0),size=[196,217,235,250][age],adult=mom?0:2
+ const familySheet=upset?'years':'family'
+ const pIndex=adult+(late?1:0),qIndex=2-adult+(late?1:0)
+ if(who==='none')return
+ if(who==='parents'){portrait(familySheet,pIndex,-3,249);portrait(familySheet,qIndex,314,249,true);return}
+ if(who==='selfOnly'){portrait(familySheet,pIndex,20,250);return}
+ if(who==='all'){
+   portrait('family',pIndex,0,222)
+   portrait('family',qIndex,335,230,true)
+   portrait(mood,child,188,size-14)
+   return
+ }
+ if(who==='later'||who==='grad'){portrait('years',(girl?4:6)+(who==='later'?1:0),15,258);return}
+ if(who==='prayer'){portrait('years',pIndex,-4,209);return}
+ const peer={partner:qIndex,self:pIndex,friend:girl?6:7,tutor:4,teacher:5}[who]
+ if(peer!=null)portrait(peer>3?'family':familySheet,peer,who==='friend'?335:304,who==='friend'?225:250,true)
+ if(who==='partnerOnly'){portrait(familySheet,qIndex,30,246);return}
+ portrait(mood,child,peer==null?45:10,size)
+}
+function setScene(s,{place=0,who='self',mood='kids',tag='',upset=false}={}){
+ const age=stage(s),f=s.family,m=month(s)
+ if(![3,4].includes(m)){
+   if(place===0)place=[1,2,12].includes(m)?31:21
+   if(place===6)place=[6,7,8,9,5].includes(m)?34:[10,11].includes(m)?28:12
+   if(place===2&&[10,11,12,1,2].includes(m))place=27
+   if(place===2&&[5,6,7,8,9].includes(m))place=27
+ }
+ if((m===1||m===2)&&place===13)place=28
+ tableau={place,who,age,month:m,mood,girl:f.girl,mom:f.mom,late:year(s)>=5,upset:upset||['quiet','worry'].includes(mood)&&['parents','self','partner'].includes(who)}
+ document.querySelector('#location').textContent=tag||locationNames[place]
+ board.setAttribute('aria-label',locationNames[place]+' · '+(age===3?'고등학생':age===2?'중학생':'초등학생')+' '+s.name)
+ paint(frameId)
+}
+let synth,hasSound=false
+function chime(notes=[523,659],long=false){
+ if(!hasSound)return
+ try{
+  synth??=new (window.AudioContext||window.webkitAudioContext)()
+  if(synth.state==='suspended')synth.resume()
+  notes.forEach((note,i)=>{
+   const o=synth.createOscillator(),v=synth.createGain(),time=synth.currentTime+i*(long?.16:.07)
+   o.type='triangle';o.frequency.value=note
+   v.gain.setValueAtTime(.0001,time);v.gain.exponentialRampToValueAtTime(.065,time+.009)
+   v.gain.exponentialRampToValueAtTime(.0001,time+(long?.5:.18));o.connect(v);v.connect(synth.destination)
+   o.start(time);o.stop(time+(long?.55:.22))
+  })
+ }catch{hasSound=false}
+}
+setInterval(()=>{if(!document.hidden&&!quietMotion&&tableau){frameId=(frameId+1)%5600;paint(frameId)}},115)

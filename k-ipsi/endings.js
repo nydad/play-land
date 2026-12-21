@@ -4,7 +4,7 @@ const endings={
  home:['우리 집 금요일','집 앞 정류장에 닿으면 가족 대화방에 한 글자만 올린다. “밥?” 짧은 답이 두 개 올라오고, 누군가 수저를 세 벌 놓는다.'],
  distance:['택배 송장에 남은 안부','설날 아침에야 안부가 왔다. 집에 갈 날짜는 아직 못 정했다고 했다. 반찬을 보내려고 적어 둔 주소 끝에 물음표가 남아 있다.'],
  repair:['요즘은 십 분씩','한동안 성적 얘기밖에 못 했다. 지난달부터는 일요일마다 딱 십 분만 통화한다. 어제는 알람이 울려도 먼저 끊지 않았다.'],
- breath:['쉬었다 갈 수 있는 집','한 학기 쉬어도 될지 묻는 목소리가 떨렸다. 그날 셋이서 가장 먼저 지운 것은 냉장고에 붙어 있던 복귀 날짜였다.'],
+ breath:['쉬었다 갈 수 있는 집','한동안 쉬어도 될지 묻는 목소리가 떨렸다. 그날 셋이서 가장 먼저 지운 것은 냉장고에 붙어 있던 복귀 날짜였다.'],
  uneven:['한 사람에게 먼저','먼저 소식을 들은 쪽이 다른 한 사람에게 전하려다 멈춘다. “네가 얘기할 때까지 기다릴게.” 저녁을 먹는 시간이 조금씩 길어진다.'],
  separate:['서로의 토요일','매주 오던 아이가 이젠 한 달에 한 번 온다. 주말에 뭐 했냐고 물으면 며칠 뒤 제법 긴 사진 편지가 온다.'],
  listener:['내 편이던 뒷좌석','어려운 일이 생긴 날이면 둘이 차에 오른다. 목적지는 없다. 예전 학원 앞을 지나면서야 오늘 있었던 일을 꺼낸다.']
@@ -20,20 +20,22 @@ function relationshipEnding(s,m){
  if(Math.abs(m.self-m.partner)>30)return 'uneven'
  if(m.stress>60||m.tired>69)return warmth>=62?'breath':'repair'
  if(warmth<60)return 'repair'
- if(warmth>=72&&s.history.filter(r=>r.travel>13).length>16)return 'listener'
+ if(warmth>=72&&s.history.filter(r=>r.driver===0).length>16)return 'listener'
  return warmth>=73?'home':'separate'
 }
 function careerEnding(s,c,m){
- const t=s.temper,creative=s.history.filter(v=>v.hobby===5).length+(s.flags.video||0)*4
+ const t=s.temper,creative=s.history.filter(v=>v.hobby===5).length+(s.flags.video||0)*1.5
  const story=s.history.filter(v=>v.hobby===4).length
  const sports=s.history.filter(v=>v.hobby===3).length
  const experiments=s.history.filter(v=>v.hobby===2).length,match=c&&c.field===mainTrack(s)
  const risk=roll(s,'afterlife',0)
  if(m.stress>72&&m.spirit<42)return ['속도를 늦춘 해','남들이 다 잡은 기회를 놓칠까 불안했다. 한동안 쉬고 수영부터 배웠다. 요즘은 처음 해 본 일들을 한 줄씩 쓴다.',6]
- if(creative>=8&&m.steady>=58&&(s.표현>=65||creative>=17)&&risk<.48+s.행운*.003)
+ if(creative>=13&&m.steady>=56&&(s.표현>=65||creative>=22)&&risk<.49+s.행운*.003)
    return ['구독자 십만 번째 밤','급식 먹고 촬영한 학교 방송부 영상부터였다. 아무도 안 보던 채널에 매주 한 편씩 올렸다. 처음 받은 광고비로 산 것은 편집용 의자와 가족용 마이크였다.',26]
  if(m.spirit<37&&m.steady>55)return ['남의 목표를 내려놓고','주어진 일은 끝까지 해냈다. 이제야 마음에 남는 일을 찾아보겠다며 야간 강좌의 맨 앞자리로 갔다.',15]
  if(c?.major==='의예과')return t.social?['문턱이 낮은 진료실','동네에서 아이들 이름을 가장 많이 아는 의사가 됐다. 학교가 끝날 무렵이면 대기실에서 웃는 소리가 난다.',24]:['기록지 여백의 질문','수련을 마친 뒤에도 환자가 마지막에 했던 말을 따로 적었다. 서두르지 않는 설명을 들으러 먼 곳에서 오는 사람이 생겼다.',24]
+ if(c?.major==='치의예과')return ['무서운 소리의 정체','어린 환자가 진료대에 올라오기 전 가장 큰 소리가 나는 도구부터 보여 준다. 긴장을 풀고 손을 펴는 순간을 기다린다.',24]
+ if(c?.major==='초등교육')return ['첫 번째 가정통신문','시간도 준비물도 글씨를 크게 썼다. 첫 줄은 “아이와 달력에 동그라미를 해 주세요.” 퇴근길 부모들이 버스 안에서 읽을 수 있도록 한 장으로 끝냈다.',2]
  if(c?.major==='한의예과')return ['오래 듣는 진료','한의원을 열고 첫 문진표에 잠은 어떤지, 하루 중 가장 바쁜 시간은 언제인지부터 묻는 칸을 만들었다.',24]
  if(c?.major==='약학과')return s.과학>s.표현?['연구실의 불빛','실패한 실험 노트를 지우지 않던 습관이 남아 있다. 제약 연구소에서 첫 공동 연구 발표를 마쳤다.',11]:['설명서보다 쉬운 말','동네 약국에서 어르신에게 복약 시간을 큰 글씨로 그려 준다. 냉장고에 붙여 놓기 좋다는 답이 돌아왔다.',25]
  if(c?.major==='간호학')return ['첫 야간 인계','병동의 조용한 새벽. 신규 간호사에게 물려준 수첩 첫 장에 ‘모르면 같이 물어보자’고 적었다.',24]
@@ -51,19 +53,23 @@ function careerEnding(s,c,m){
 function epilogue(s,id){
  const c=colleges[id],metrics=endingMetrics(s),tie=relationshipEnding(s,metrics)
  const [headline,body,place]=careerEnding(s,c,metrics)
- const duo=metrics.bond>78?'둘은 아이를 태워 주던 시간에 저녁 산책을 시작했다.':metrics.bond<43?'당번표를 떼고 나서야 서로가 미뤄 온 일들을 듣기 시작했다.':'한 사람은 요리를, 다른 한 사람은 오래 접어 둔 취미를 다시 시작했다.'
+ const duo=metrics.bond>78?'둘은 바쁘던 저녁 시간에 저녁 산책을 시작했다.':metrics.bond<43?'당번표를 떼고 나서야 서로가 미뤄 온 일들을 듣기 시작했다.':'한 사람은 요리를, 다른 한 사람은 오래 접어 둔 취미를 다시 시작했다.'
  const cost=c?offerCosts(s,c):null
  const memories=s.album.filter((v,i)=>i===0||i===Math.floor(s.album.length/2)||i===s.album.length-1)
- return {id,metrics,headline,body,place,tie,duo,memories,cost,
+ const t=s.temper
+ const signature=parents(s)[0]+'가 남긴 '+(s.flags.memory||'낡은 가족 달력')+'. '+s.name+'의 가방에 넣어 준 마지막 물건이다.'
+ const echo=(t.social?'일을 하다 막히면 먼저 사람부터 찾는다. 머릿속에 든 생각을 쏟아내다 중요한 걸 빠뜨리기도 한다.':'회의 시간에는 말을 아낀다. 돌아오는 길에야 떠오른 답을 다음 날 메모로 건넨다.')+' '+(t.order?'독립한 뒤에도 냉장고에는 작은 달력이 붙어 있다.':'일정표엔 늘 새 계획이 들어갈 여백을 남겨 둔다.')
+ const trait=vibe(s)+'에 가까운 모습. '+(t.detail?'작은 차이를 먼저 알아봤다.':'연결되지 않던 두 가지를 함께 떠올렸다.')+' '+(t.reason?'납득할 때까지 이유를 찾았다.':'사람들의 표정부터 읽었다.')+' '+(t.sensitive?'큰 소리가 가라앉을 때까지 한참 걸렸다.':'낯선 곳에도 제법 금방 적응했다.')
+ return {id,metrics,headline,body,place,tie,duo,memories,cost,signature,trait,echo,runId:s.seed+'-'+s.turn,
     title:c?c.title+' 입학':'대학 진학을 내려놓은 봄',
-    description:c?s.admission+' · '+(s.admission==='수시'?c.kind:c.group+'군')+' · '+(year(s)===10?'한 번 더 도전한 해':'졸업하던 해'):'원서를 접고 다음 일정을 직접 정했다.'}
+    description:c?s.admission+' · '+(s.admission==='수시'?c.kind:s.admission==='추가모집'?'결원 선발':c.group+'군')+' · '+(year(s)===10?'한 번 더 도전한 해':'졸업하던 해'):'원서를 접고 다음 일정을 직접 정했다.'}
 }
 function enroll(s,id){
- if(s.end||!(id===-1||s.offers.includes(id)))return false
+ if(s.end||!(id===-1||s.offers.includes(id)&&s.registered===id&&s.credits>=192&&!eligibility(s,colleges[id])))return false
  s.end=epilogue(s,id)
  if(s.end.cost){
   const net=s.현금-s.end.cost.total;s.end.loan=Math.max(0,-net);s.현금=Math.max(0,net)
  }
+ s.end.money={cash:s.현금,deposit:s.보증금,debt:s.debt+(s.end.loan||0),lessons:s.costs.학비,extra:s.costs.추가소득}
  return true
 }
-

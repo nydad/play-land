@@ -1,240 +1,43 @@
 <!doctype html>
 <html lang="ko">
-  <meta charset="utf-8" /><meta
-    name="viewport"
-    content="width=device-width,initial-scale=1"
-  />
-  <title>K-입시 — Road to Univ</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      background: #20213e;
-      color: #fff3d6;
-      font:
-        16px/1.55 system-ui,
-        sans-serif;
-      word-break: keep-all;
-      background-image: radial-gradient(#403855 1px, transparent 1px);
-      background-size: 16px 16px;
-    }
-    main {
-      max-width: 930px;
-      margin: 0 auto;
-      padding: 16px;
-    }
-    header,
-    .row {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      flex-wrap: wrap;
-    }
-    header {
-      justify-content: space-between;
-      margin-bottom: 12px;
-    }
-    b,
-    strong {
-      color: #ffca76;
-    }
-    strong {
-      font-size: 25px;
-      font-weight: 900;
-      letter-spacing: -1px;
-    }
-    small,
-    .sub {
-      color: #c8c3dc;
-      font-size: 14px;
-    }
-    button,
-    select {
-      font: inherit;
-      font-weight: 650;
-      border: 2px solid #161832;
-      box-shadow: 0 3px #14162f;
-      background: #484970;
-      color: #fff6de;
-      padding: 9px 13px;
-      border-radius: 5px;
-      cursor: pointer;
-      min-height: 44px;
-    }
-    button:hover,
-    button:focus-visible,
-    select:focus-visible {
-      outline: 3px solid #8ae1c9;
-    }
-    button:active {
-      transform: translateY(2px);
-    }
-    button.on,
-    .gold {
-      color: #32203d;
-      background: #ffce79;
-    }
-    .mint {
-      color: #172a41;
-      background: #93e1cb;
-    }
-    button:disabled {
-      opacity: 0.48;
-      cursor: default;
-    }
-    canvas {
-      display: block;
-      width: 100%;
-      image-rendering: pixelated;
-      border: 4px solid #17182f;
-      background: #ed946a;
-    }
-    .box {
-      background: #302f51;
-      border: 2px solid #57557b;
-      box-shadow: 0 0 0 3px #16152c;
-      padding: 18px;
-      border-radius: 4px;
-      margin-top: 13px;
-    }
-    h1,
-    h2,
-    p {
-      margin: 0 0 12px;
-    }
-    h1 {
-      font-size: clamp(24px, 4vw, 36px);
-      letter-spacing: -1px;
-    }
-    h2 {
-      font-size: 21px;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 14px;
-    }
-    .row > * {
-      flex: auto;
-    }
-    .buttons {
-      display: grid;
-      gap: 9px;
-    }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 9px;
-      font-size: 14px;
-    }
-    .stats span {
-      display: block;
-      height: 5px;
-      background: #191c37;
-      margin: 3px 0;
-    }
-    .stats i {
-      display: block;
-      background: #86d7be;
-      height: 100%;
-    }
-    .tag {
-      color: #9de5dc;
-      font: bold 14px monospace;
-      letter-spacing: 1px;
-      margin-bottom: 8px;
-    }
-    summary {
-      cursor: pointer;
-      color: #a4ebd4;
-      padding: 8px 0;
-    }
-    label {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin: 8px 0;
-      gap: 6px;
-    }
-    select {
-      max-width: 74%;
-      font-size: 15px;
-    }
-    #clock {
-      font: bold 36px monospace;
-      color: #fbb78d;
-    }
-    footer {
-      text-align: center;
-      padding: 15px;
-      font-size: 12px;
-      color: #b2aaca;
-    }
-    .speech {
-      border-left: 4px solid #ffca76;
-      padding-left: 13px;
-    }
-    .big {
-      margin-top: 14px;
-      width: 100%;
-    }
-    input {
-      accent-color: #ffa057;
-      width: 18px;
-      height: 18px;
-    }
-    @media (max-width: 630px) {
-      main {
-        padding: 10px;
-      }
-      .grid {
-        grid-template-columns: 1fr;
-        gap: 0;
-      }
-      .box {
-        padding: 12px;
-      }
-      .stats {
-        font-size: 12px;
-        gap: 4px;
-      }
-      button {
-        padding: 8px;
-        font-size: 15px;
-      }
-      header small {
-        font-size: 11px;
-      }
-      strong {
-        font-size: 21px;
-      }
-      canvas {
-        min-height: 130px;
-        object-fit: cover;
-      }
-      header {
-        margin-bottom: 6px;
-      }
-    }
-  </style>
-  <main>
-    <header>
-      <div><strong>K-입시</strong>　<small>ROAD TO UNIV</small></div>
-      <div id="date"></div>
-    </header>
-    <canvas
-      width="320"
-      height="94"
-      aria-label="저녁 노을 속 가족의 거실"
-    ></canvas>
-    <div id="app"></div>
-    <footer>
-      PLAY LAND　·　가상의 가족과 학교　·　2028학년도 기반 축약 모의판
-    </footer>
-  </main>
-  <script src="events.js"></script>
-  <script src="art.js"></script>
-  <script src="game.js"></script>
-</html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#262340">
+<title>K-입시 ㅣ Road to Univ</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="book">
+ <header>
+  <div class="word"><span class="crest" aria-hidden="true"></span> K-입시 <i>Road to Univ</i></div>
+  <nav id="nav" aria-label="게임 메뉴"></nav>
+ </header>
+ <div id="shell">
+  <div id="left">
+   <div class="frame">
+    <canvas width="560" height="315" id="stage" role="img" aria-label="가족과 함께하는 저녁"></canvas>
+    <div id="location"></div><div id="time"></div>
+   </div>
+   <div id="caption"></div>
+   <div id="under"></div>
+  </div>
+  <section id="paper" tabindex="-1" aria-live="polite"></section>
+ </div>
+ <footer id="foot"></footer>
+</main>
+<dialog id="pop"><div id="inside"></div></dialog>
+<noscript>이 게임은 자바스크립트를 사용하는 브라우저가 필요합니다.</noscript>
+<script src="events.js"></script>
+<script src="base.js"></script>
+<script src="model.js"></script>
+<script src="locations.js"></script>
+<script src="school.js"></script>
+<script src="endings.js"></script>
+<script src="life.js"></script>
+<script src="calendar.js"></script>
+<script src="art.js"></script>
+<script src="mini.js"></script>
+<script src="admissions.js"></script>
+<script src="game.js"></script>
+</body></html>

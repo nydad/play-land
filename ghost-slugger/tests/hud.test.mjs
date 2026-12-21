@@ -192,13 +192,14 @@ test('loot put up late or with no charm (a bypass, a treasure, a duo, the ball) 
   for (const d of DUOS) assert.ok(isLoot({ text: d.name, t: 0 }), d.id)
   for (const c of CHARMS) assert.ok(isLoot({ text: c.name + '  LV3', t: 0 }), c.id)
   for (const id of SEAM_IDS) {
-    assert.ok(isLoot({ text: '금관 사냥  ' + SEAMS[id].name + ' LV2', t: 0 }), id)
-    assert.ok(isLoot({ text: '쉼터  ' + SEAMS[id].name + ' 각성', t: 0 }), id)
+    // the fork's receipts (sim/fork.js notice)
+    assert.ok(isLoot({ text: 'CROWN HUNT  ' + SEAMS[id].name + ' LV2', t: 0 }), id)
+    assert.ok(isLoot({ text: 'REST  ' + SEAMS[id].name + ' 각성', t: 0 }), id)
   }
   for (const text of [
     '공을 쳐서 적에게',
     '외눈깨비를 쫓아라',
-    '금관 소멸',
+    'CROWN LOST',
     '포차를 지켰다',
     '제웅을 쳐서 궁수에게',
   ])

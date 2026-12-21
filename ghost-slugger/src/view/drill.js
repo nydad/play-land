@@ -200,8 +200,8 @@ export function showBatting(d, game) {
   const mid = (t, x, y, c, f = 'm') => g.text(t, x, y, { c, f, align: 'center', ol: C.ink })
   g.rect(0, 0, 480, 56, 'rgba(5,4,14,.95)')
   g.rect(0, 55, 480, 1, C.line)
-  mid('도깨비공  ·  되치기', 240, 8, C.cream, 'l')
-  g.text('성공 ' + d.hits + '   정타 ' + d.perfect, 14, 10, { f: 'm', c: C.cyan })
+  mid('도깨비공  ·  RETURN', 240, 8, C.cream, 'l')
+  g.text('RETURN ' + d.hits + '   JUST HIT ' + d.perfect, 14, 10, { f: 'm', c: C.cyan })
   g.text(label(game, 'pause') + '  돌아가기', 466, 10, { f: 'm', c: C.gold, align: 'right' })
   const x = 144,
     y = 37,
@@ -218,7 +218,7 @@ export function showBatting(d, game) {
         ? '연습공 자동 발사   ·   돌아오는 공을 노려 봐'
         : !align
           ? (a.land.y < w.player.y ? '↑  위' : '↓  아래') + '로 움직여 마름모에 발을 맞춰 봐'
-          : '돌아오는 공이 금빛일 때  ' + hit + '   ·   흰 고리에 맞추면 정타')
+          : '돌아오는 공이 금빛일 때  ' + hit + '   ·   흰 고리면 JUST HIT')
   const start = time(GOLD_OPEN),
     end = time(GOLD_CLOSE)
   const white = time(SWEET_AT - SWEET_WIDTH)

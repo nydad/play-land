@@ -80,8 +80,8 @@ export class BattingPractice {
       if (w.run.tally.golden) this.perfect++
       this.lastPress = a.press.t
       this.message = w.run.tally.golden
-        ? '정타!  부적과 공이 맞아 벽에서 한 번 더'
-        : '성공!  흰 고리가 뜰 때 치면 벽 반사'
+        ? 'JUST HIT!  같은 색 부적이 있어 벽에서 한 번 더'
+        : 'RETURN!  흰 고리면 JUST HIT'
       this.retry = 112
     } else if (!w.belt.orb) {
       const drift = a.land.y - p.y

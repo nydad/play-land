@@ -787,7 +787,7 @@ export class StreetWorld extends World {
       })
       this.hitstop = Math.max(4, this.hitstop)
       this.sfx('clank')
-      if (first) this.pop(e.x, e.y - 61, 'PARRY', '#ffd45a')
+      if (first) this.pop(e.x, e.y - 61, 'PARRY', '#c9ced8')
       return true
     }
     if (this.targetable(e)) {
@@ -851,7 +851,7 @@ export class StreetWorld extends World {
     if (counter) {
       this.run.count('counters')
       this.score(400, true)
-      this.pop(p.x, p.y - 81, 'COUNTER', '#7ef6f2', { prio: 2 })
+      this.pop(p.x, p.y - 81, 'COUNTER', '#ffe14d', { prio: 2 })
       p.inv = Math.max(p.inv, 0.18)
       this.spirit(12)
       this.sfx('just')

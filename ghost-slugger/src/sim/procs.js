@@ -461,9 +461,9 @@ export function perfectDodge(w, src, direct = true) {
   p.critNext = true
   w.spirit(25)
   w.score(500, true)
-  w.pop(p.x, p.y - 84, 'JUST DODGE', '#5ef0ff', { big: true })
+  w.pop(p.x, p.y - 84, 'JUST DODGE', '#ffe14d', { big: true })
   w.sfx('just')
-  w.addFx({ type: 'ring', x: p.x, y: p.y, z: 30, life: 0.4, color: '#5ef0ff', r: 30 })
+  w.addFx({ type: 'ring', x: p.x, y: p.y, z: 30, life: 0.4, color: '#ffe14d', r: 30 })
   p.dodges = Math.min(w.b.dodges, p.dodges + 1)
   for (const h of w.hazards) if (h.kind === 'decoy' && h.t < 0.3) h.plain = false
   // bosses: a just dodge chips their poise; on a rush it leaves them wide open

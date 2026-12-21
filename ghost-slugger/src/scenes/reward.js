@@ -4,7 +4,8 @@ import { W, H, pad, commas, fmtTime } from '../core/util.js'
 import { btn, duoPreview, drawCard, hitRect, hints, title as heading, C } from '../view/ui.js'
 import { spiritBall } from '../view/ball.js'
 import { SEAMS } from '../data/seams.js'
-import { SCHOOLS } from '../data/charms.js'
+import { SCHOOLS, PROC_DMG, duoById } from '../data/charms.js'
+import { PLAIN, STREET } from '../sim/procs.js'
 import { STAGES } from '../data/stages.js'
 import { panorama } from '../view/streetscape.js'
 import * as flow from './flow.js'
@@ -13,6 +14,15 @@ import { featById } from '../data/feats.js'
 import { syncFeats } from '../save.js'
 
 const RANK_C = { S: C.gold, A: C.cyan, B: C.cream, C: C.dim }
+// A card whose number is charm damage: a fire, thunder, soul or wind proc, or a DUO's
+const procCard = (run, c) =>
+  ((c?.type === 'charm' || c?.type === 'up') && PROC_DMG.has(c.id)) ||
+  (c?.type === 'duo' && !!duoById[c.id]?.dmg) ||
+  run.newDuos(c).some((d) => d.dmg)
+// The card prints a boss's number. A street regular takes PLAIN of a proc set off by a plain
+// swing and STREET of one set off on time, by a throw or by the SPECIAL (sim/procs.js dmgMul).
+const k = (n) => '×' + String(n).replace(/^0/, '')
+export const STREET_CUT = 'BOSS ×1  ·  STREET ' + k(PLAIN) + '  ·  TIMING/THROW/SPECIAL ' + k(STREET)
 
 export class Reward {
   // kind: fight (school), elite (charm then treasure), boss (treasure then heal), secret (the gold
@@ -182,6 +192,8 @@ export class Reward {
         c: preview.color,
         align: 'center',
       })
+    if (this.rects[this.sel] && procCard(run, this.cards[this.sel]))
+      g.text(STREET_CUT, W / 2, 242, { f: 's', c: C.dim, align: 'center' })
     this.rerollRect = null
     if (this.step === 'charm') {
       const can = run.rerolls > 0
@@ -295,7 +307,8 @@ export class StageClear {
     if (road && this.t >= 0.8) {
       const def = SEAMS[road.id],
         lv = run.stitches.levels[road.id]
-      const heading = road.bonus ? '★ 금관' : road.up ? '윗길' : '쉼터'
+      // the fork's words: the crown won, the crown missed, or the rest stop
+      const heading = road.bonus ? '★ CROWN' : road.up ? 'CROWN LOST' : 'REST'
       g.text(heading, 62, 94, {
         f: 'm',
         c: road.bonus ? C.gold : road.up ? C.dim : C.green,

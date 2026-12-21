@@ -1440,7 +1440,7 @@ function strike(w, p, a) {
             last: true,
             life: 0.36,
           })
-          p.call = { title: '창 쳐내기', gold: true, t: w.time }
+          p.call = { title: '창 받아치기', gold: true, t: w.time }
         }
       }
       continue
@@ -1497,7 +1497,7 @@ function strike(w, p, a) {
         if (a.spike) w.run.count('spikes')
       }
       if (sweet && !p.hitSet.size) {
-        if (!w.belt || !e.dead) w.pop(p.x, p.y - 88, 'SWEET SPOT', '#ffcf3f')
+        if (!w.belt || !e.dead) w.pop(p.x, p.y - 88, 'SWEET SPOT', '#ffe14d')
         w.sfx('just')
       }
       p.hitSet.add(e)

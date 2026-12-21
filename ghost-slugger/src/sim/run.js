@@ -12,6 +12,7 @@ import { computeBuild, availableDuos } from './build.js'
 import { featById, lockedIds, earnedIds, profile } from '../data/feats.js'
 import { rulesFor } from './boss.js'
 import { LASTCAR, lastCarPar } from './mods.js'
+import { canRaid } from './night.js'
 
 export const GATES = [
   null,
@@ -850,11 +851,11 @@ export function makeRoom(run, node) {
           ['R', 1],
         ])
   }
-  // SIEGE: about half of whoever can swing goes for the stall instead of you
+  // SIEGE: about half of whoever can swing goes for the stall instead of you. The same rule as a
+  // drawn night's siege (night.js canRaid): troupe members keep their acts, bows keep shooting.
   if (mod === 'siege')
     for (const wv of room.waves)
-      for (const s of wv.list)
-        if (!['caster', 'fan', 'ninja'].includes(ENEMIES[s.type].ai) && rng.chance(0.55)) s.raid = true
+      for (const s of wv.list) if (canRaid(s.type) && rng.chance(0.55)) s.raid = true
   // variants: a couple of affixed enemies from stage 2 on, more on elite night
   const affixChance = run.stage >= 1 ? 0.06 + run.stage * 0.03 + (run.gate >= 6 ? 0.08 : 0) : 0
   const affixIds = Object.keys(AFFIXES)

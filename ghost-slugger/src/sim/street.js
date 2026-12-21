@@ -47,6 +47,8 @@ import { rulesFor } from './boss.js'
 import { startEvent, waveEvent, finishEvent, looseChange, streetEventStep } from './street-events.js'
 import { dropSeal, fieldItem, passSeal, selectLoot } from './street-loot.js'
 
+// seconds after a district's FIGHT in which every spawn walks in from ahead (nextWave)
+const WALK_IN = 1
 const DIST = { pursuit: 790, charge: 1020, raid: 517, hold: 540, duel: 648, mid: 678 }
 const RANGED = new Set([
   'yeon',
@@ -445,6 +447,9 @@ export class StreetWorld extends World {
       if (r.pass) b.rise = Math.max(b.rise, r.pass.length * progress)
     }
     if (r.event === 'siege') b.gate = r.at + 100 * progress
+    // A district's first squad walks in from ahead, without the sprint, so a batter standing at
+    // FIGHT has a second of room. S1's opener keeps its own lesson.
+    if (!b.index && !this.wave && !r.opener) b.walkIn = this.time + WALK_IN
     waveEvent(this)
     if (r.opener && b.edition >= 6 && this.wave === 1)
       b.receipt = { text: '제웅을 쳐서 궁수에게', color: '#ffe688', t: this.time, life: 2.7 }
@@ -452,6 +457,8 @@ export class StreetWorld extends World {
   }
   spawn(q) {
     const st = this.room
+    const walkIn = this.time < this.belt.walkIn
+    if (walkIn) q = { ...q, side: 'R', screen: null }
     if (q.lane != null) q.y = this.floor[0] + 8 + q.lane * 23 + this.rng.range(-2, 2)
     const e = super.spawn(q)
     if (q.gold) goldTarget(this, e)
@@ -510,7 +517,7 @@ export class StreetWorld extends World {
     if (!e.def.boss) {
       // Sprint to the action from the wider frame. At striking distance
       // everyone uses their own movement and normal telegraph again.
-      if (!e.approach && !e.bounty) e.arriving = true
+      if (!e.approach && !e.bounty && !walkIn) e.arriving = true
       e.speed *= st.beat === 'pursuit' ? 1.24 : 1.14
       e.cd *= 0.64
       if (!q.slot && !st.opener && this.stage > 0) e.tellMul *= 0.96

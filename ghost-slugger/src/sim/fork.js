@@ -56,17 +56,21 @@ export function forkReady(w) {
   sign.turnUntil ??= w.time + 1.15
   return w.time >= sign.turnUntil
 }
-// The rest stop gives back half of what is missing, never less than a
+// The rest stop gives back 40% of what is missing, never less than a
 // snack. A full bar takes one SP stock instead. The sign shows the result.
-const REST_MIN = 18
+const REST_MIN = 18,
+  REST_SHARE = 0.4
 const restAmount = (w) =>
-  w.player.hp >= w.b.maxHp ? 0 : Math.max(REST_MIN, Math.round((w.b.maxHp - w.player.hp) * 0.5))
+  w.player.hp >= w.b.maxHp ? 0 : Math.max(REST_MIN, Math.round((w.b.maxHp - w.player.hp) * REST_SHARE))
 export function restHeal(w) {
   const missing = Math.max(0, w.b.maxHp - w.player.hp)
   return Math.min(missing, Math.round(restAmount(w) * w.b.healMul))
 }
-// Crown points rise street by street: 10,000 on the first, 60,000 on the last.
+// Crown points rise street by street: 10,000 on the first, 60,000 on the
+// last. The star relic multiplies them like any score. They go on the
+// table only: a crown never counts toward an EXTEND.
 export const crownPoints = (stage) => 10000 * (stage + 1)
+export const crownPay = (w) => Math.round(crownPoints(w.stage) * w.b.scoreMul)
 // Both doors at a glance: the level each power reaches, what the crown
 // adds on top and the rest stop's heal at this moment.
 export function stakes(w) {
@@ -82,7 +86,7 @@ export function stakes(w) {
       lv: up,
       crown: Math.min(MAX_SEAM, up + 1),
       sp: +(up >= MAX_SEAM),
-      score: crownPoints(w.stage),
+      score: crownPay(w),
     },
     down: { id: f.down, lv: down, heal, sp: +!heal },
   }
@@ -149,10 +153,10 @@ export function winGold(w) {
     road.gain = (road.gain ?? 1) + 1
   } else w.spirit(SP_UNIT, true)
   notice(w, road, 'CROWN')
-  const points = crownPoints(w.stage)
-  w.score(points, true)
+  const points = crownPay(w)
+  w.run.addScore(points, { ext: false })
   const a = hunt.target || w.player
-  w.pop(a.x, a.y - 64, '+' + points, '#ffe96c', { big: true })
+  w.pop(a.x, a.y - 64, '+' + points.toLocaleString('en-US'), '#ffe96c', { big: true })
   w.addFx({ type: 'ring', x: a.x, y: a.y, z: 33, r: 49, life: 0.37, color: '#ffe96c' })
   w.sfx('goldCrown')
 }

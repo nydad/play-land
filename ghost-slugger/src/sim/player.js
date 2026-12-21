@@ -32,6 +32,7 @@ import { GRAV } from './world.js'
 import * as procs from './procs.js'
 import { FUNGO, HEAVE, TOSS } from '../data/item-swings.js'
 import { tryItem, release, batItems, dropHeld } from './items.js'
+import { sweepShot } from './yagwang.js'
 
 // pose: [startup, active, recovery] frame indices on the character sheet
 export const sweetAtRelease = (p, b, lead = 0) => p.chargeLvl === 2 && p.sweetT + lead < 0.16 * b.sweetWin
@@ -1975,5 +1976,5 @@ function updateWisp(w, p, dt) {
     }
   }
   for (const s of w.shots)
-    if (s.owner !== 'p' && Math.abs(s.x - p.x) < 26 && Math.abs(s.y - p.y) < 20) s.gone = true
+    if (s.owner !== 'p' && Math.abs(s.x - p.x) < 26 && Math.abs(s.y - p.y) < 20) sweepShot(w, s)
 }

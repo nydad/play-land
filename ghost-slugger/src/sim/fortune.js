@@ -1,5 +1,5 @@
-// A picnic jar has two uses. Take it on foot for a snack, or bat it down
-// a crowded street: each different ghost it strikes adds to the spill.
+// A picnic jar has two uses. Take it on foot for a sure snack, or bat it
+// down a crowded street: each different ghost it strikes adds to the spill.
 import { Rng, clamp, bodyW } from '../core/util.js'
 import { procMul } from '../data/charms.js'
 
@@ -58,8 +58,9 @@ function take(w, k) {
   w.addFx({ type: 'ring', x: k.x, y: k.y, z: 16, life: 0.31, r: 23, color: '#7dffb0' })
 }
 
-// Every ghost the jar strikes adds to what spills out: a snack for one,
-// a gold toad on top for two, the whole feast for three.
+// Every ghost the jar strikes adds to what spills out: a soda for one,
+// a snack and a gold toad for two, the whole feast for three. Walking
+// in is the only sure snack.
 function crack(w, k) {
   const n = k.fly.hits.size
   const won = n >= 3
@@ -79,7 +80,7 @@ function crack(w, k) {
       color: ['#fff8df', '#4b99ec', '#ffbf49'][i % 3],
     })
   w.sfx('break')
-  if (n) w.drop(x + 11, y, won ? 'chicken' : 'rice')
+  if (n) w.drop(x + 11, y, ['soda', 'rice', 'chicken'][Math.min(n, 3) - 1])
   if (n >= 2) w.drop(x - 11, y, 'toad')
   if (!won) return
   w.run.count('feasts')

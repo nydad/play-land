@@ -4,6 +4,7 @@
 import { approach, bodyW, clamp, VW } from '../core/util.js'
 import { SEAMS } from '../data/seams.js'
 import { procMul } from '../data/charms.js'
+import { sweepShot } from './yagwang.js'
 import { burn } from './procs.js'
 import { batPlay } from './breakthrough.js'
 import { cutKite } from './daljip.js'
@@ -267,7 +268,7 @@ function lightning(w, a, first) {
         Math.abs(s.x - first.x) > 140
       )
         continue
-      s.gone = true
+      sweepShot(w, s)
       w.addFx({
         type: 'spark',
         x: s.x,

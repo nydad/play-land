@@ -118,9 +118,11 @@ export function swoop(w, s, dt) {
   }
 }
 // A landed snatch takes the newest level this alley gave. With none
-// left it takes one SP stock. The thief runs for the middle of the
-// street with its loot, slower than a sprint: bat it to win it back.
-export const FLEE_TIME = 2.6
+// left it takes one SP stock. The thief runs for the open side of the
+// street with its loot, faster than any walk (99) and slower than any
+// sprint (159): catch it before it is off the screen and bat it back.
+export const FLEE_TIME = 4
+export const FLEE_SPEED = 105
 const FLEE_HOP = 0.45
 export function snatch(w, s, m) {
   const ball = w.run.stitches,
@@ -151,7 +153,8 @@ export function snatch(w, s, m) {
   w.addFx({ type: 'ring', x: p.x, y: p.y, z: 30, r: 34, life: 0.4, color: def?.color || '#5ef0ff' })
   w.pop(p.x, p.y - 72, 'STOLEN', '#ff5944', { big: true })
   w.sfx('runaway')
-  const dir = s.x < w.cam.x + VW / 2 ? 1 : -1
+  // Away from the knockback, toward the open side: at least half a screen to run.
+  const dir = -m.dir
   Object.assign(s, {
     trail: null,
     loot,
@@ -168,20 +171,21 @@ export function snatch(w, s, m) {
 }
 function flee(w, s, dt) {
   const f = s.flee
-  if (w.arena || w.phase === 'clear') {
-    s.gone = true
-    return
-  }
+  if (w.arena || w.phase === 'clear') return getAway(w, s)
   f.t += dt
   // It leaps clear with the loot, out of reach of a swing already
   // buffered, then drops to bat height and runs along the same row.
   const hop = f.t < FLEE_HOP
-  s.vx = f.dir * 130
+  s.vx = f.dir * FLEE_SPEED
   s.x += s.vx * dt
   s.y = f.y
   s.z = hop ? 30 + 52 * Math.sin((Math.PI * f.t) / FLEE_HOP) : 30 + Math.abs(Math.sin(f.t * 9)) * 5
   s.reflect = !hop
-  if (f.t < FLEE_TIME && s.x > w.cam.x - 10 && s.x < w.cam.x + VW + 10) return
+  if (f.t < FLEE_TIME && s.x > w.cam.x - 18 && s.x < w.cam.x + VW + 18) return
+  getAway(w, s)
+}
+// Every looted thief ends one of two ways: it gets away, or it drops the loot.
+function getAway(w, s) {
   s.gone = true
   w.run.count('escaped')
   w.addFx({ type: 'ring', x: s.x, y: s.y, z: 30, r: 22, life: 0.3, color: '#4ff8dd' })
@@ -210,6 +214,12 @@ function reclaim(w, s) {
   }
   w.pop(s.x, s.y - 60, 'RECOVERED', def?.color || '#5ef0ff', { big: true })
   w.sfx('power')
+}
+// Specials and gold chains wipe enemy shots off the street. A thief
+// caught that way with loot drops it first: a hit is a hit.
+export function sweepShot(w, s) {
+  if (s.loot) reclaim(w, s)
+  s.gone = true
 }
 export function batThief(w, s, perfect) {
   if (s.loot) reclaim(w, s)

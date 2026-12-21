@@ -273,13 +273,13 @@ test('a jar bouncing off the wall cannot count a single target twice', () => {
   assert.equal(w.run.tally.jarHits, 1)
   assert.equal(w.run.tally.feasts, undefined)
   assert.equal(w.run.tally.jarSnacks, undefined)
-  // One strike still spills the snack. Batting never pays less than walking in.
+  // One strike spills a soda. Walking in is the only sure snack.
   assert.deepEqual(
     w.pickups.map((k) => k.kind),
-    ['rice']
+    ['soda']
   )
 })
-test('a jar pays by the number of ghosts it strikes: nothing, a snack, a snack and a toad, the feast', () => {
+test('a jar pays by the number of ghosts it strikes: nothing, a soda, a snack and a toad, the feast', () => {
   for (const n of [0, 1, 2, 3]) {
     const w = plate(),
       jar = { kind: 'jar', age: 1, x: 157, y: w.player.y, z: 0 }
@@ -290,7 +290,7 @@ test('a jar pays by the number of ghosts it strikes: nothing, a snack, a snack a
     assert.ok(jar.gone)
     assert.equal(w.run.tally.jarHits || 0, n)
     const drops = w.pickups.map((k) => k.kind).sort()
-    assert.deepEqual(drops, [[], ['rice'], ['rice', 'toad'], ['chicken', 'toad']][n])
+    assert.deepEqual(drops, [[], ['soda'], ['rice', 'toad'], ['chicken', 'toad']][n])
     assert.equal(w.run.tally.feasts || 0, +(n === 3))
   }
 })

@@ -27,7 +27,9 @@ import {
   stripBusy,
   LESSONS,
   TEACH,
+  setPieceLine,
 } from '../src/sim/teach.js'
+import { setupPlay } from '../src/sim/breakthrough.js'
 
 const save = (o = {}) => ({ ...defaults(), ...o })
 const K = { a: 'Z', b: 'X', c: 'C' }
@@ -305,6 +307,10 @@ function tipStreet() {
   Object.assign(w, { frames: 10, wave: 2, phase: 'fight', enemies: [], props: [], landmark: null })
   w.belt.index = 2
   w.belt.receipt = null
+  // the street's own set-piece line (its first block's, which also starts the gap) is not what
+  // these tests look at
+  run.told = {}
+  delete run.lesson
   return w
 }
 test('tips: one line at a time, a minute apart, only in a lull, one combo branch per district', () => {
@@ -439,4 +445,86 @@ test('the first five minutes of night 1: three tip lines at most, a minute apart
     // the opener's CHARGE is the one line allowed with the first pack lined up in front
     assert.ok(fresh.filter((s) => s.id !== 'charge').every((s) => !s.crowd))
   }
+})
+
+// ---- set-piece lines ----
+// STAGE 2 of seed 1 opens on the outfield fence, and the fence says its trick on the strip.
+const FENCE = '외야 담장 너머로 날리기'
+const fenceStreet = (run) => new StreetWorld(run)
+
+test('a run with no profile behind it says every set-piece line every time: sims, tests, DAILY', () => {
+  for (let i = 0; i < 2; i++)
+    assert.equal(fenceStreet(new Run({ seed: 1, arcade: true, stage: 1 })).belt.receipt?.text, FENCE)
+  const daily = setupNight(new Run({ seed: 1, arcade: true, stage: 1, daily: true }), save(), { daily: true })
+  assert.equal(daily.told, undefined)
+  assert.equal(fenceStreet(daily).belt.receipt?.text, FENCE)
+})
+
+test('a set piece names its trick once per profile, then runs without words', () => {
+  const s = save({ runs: 5 })
+  const run = setupNight(new Run({ seed: 1, arcade: true, stage: 1 }), s)
+  assert.equal(run.night, undefined)
+  assert.equal(fenceStreet(run).belt.receipt?.text, FENCE)
+  assert.ok(bankLessons(s, run))
+  assert.equal(s.taught['how.field.fence'], 1)
+  // the next run: the fence is there, the line is not
+  const again = setupNight(new Run({ seed: 1, arcade: true, stage: 1 }), s)
+  const w = fenceStreet(again)
+  assert.ok(w.landmark, 'the field still stands')
+  assert.equal(w.belt.receipt, undefined)
+  // a cub not met yet still says its line, and its rescue line may follow it
+  w.room.event = 'cub'
+  w.belt.bends ||= 1
+  setupPlay(w)
+  assert.equal(w.belt.receipt?.text, '아기 해태를 구하자')
+  assert.equal(w.play.said, true)
+  assert.ok(!bankLessons(s, again) || s.taught['how.cub'] === 1)
+  // once told, the cub runs silent and so does its rescue line
+  const third = setupNight(new Run({ seed: 1, arcade: true, stage: 1 }), s)
+  const w3 = fenceStreet(third)
+  w3.room.event = 'cub'
+  w3.belt.bends ||= 1
+  setupPlay(w3)
+  assert.equal(w3.belt.receipt, undefined)
+  assert.equal(w3.play.said, false)
+})
+
+test('on the first nights a set-piece line waits its turn: one per district, a minute apart, never over a tip', () => {
+  const s = save()
+  const run = setupNight(new Run({ seed: 1, arcade: true, stage: 1 }), s)
+  assert.equal(run.night.n, 1)
+  const w = fenceStreet(run),
+    l = lesson(run)
+  // nothing said yet tonight: the fence says its line, and that line starts the gap
+  assert.equal(w.belt.receipt?.text, FENCE)
+  assert.equal(l.lastNew, 0)
+  w.belt.receipt = null
+  const line = (text) => ({ text, t: w.time })
+  // inside the gap: silent, and still untold
+  l.clock = TEACH.gap - 1
+  assert.equal(setPieceLine(w, 'wheel', line('쥐불을 받아쳐라')), null)
+  assert.equal(w.belt.receipt, null)
+  assert.equal(run.told.wheel, undefined)
+  // a tip up: silent
+  l.clock = TEACH.gap + 5
+  l.on = { id: 'charge', vis: 0, seen: l.clock }
+  assert.equal(setPieceLine(w, 'wheel', line('쥐불을 받아쳐라')), null)
+  // the gap is over and the tip is gone, but this district has had its line
+  l.on = null
+  assert.equal(setPieceLine(w, 'wheel', line('쥐불을 받아쳐라')), null)
+  // the next district: the line shows, and the next tip waits a minute
+  w.room.stage = 2
+  assert.equal(setPieceLine(w, 'wheel', line('쥐불을 받아쳐라'))?.text, '쥐불을 받아쳐라')
+  assert.equal(run.told.wheel, 1)
+  assert.equal(l.lastNew, l.clock)
+  Object.assign(w, { frames: 10, wave: 2, phase: 'fight', enemies: [], props: [], landmark: null })
+  w.belt.index = 2
+  w.belt.receipt = null
+  assert.equal(tick(w, 60 * (TEACH.gap - 2)), null, 'the next tip waits out the gap')
+  assert.match(tick(w, 60 * 3)?.text || '', /^LAUNCH/)
+  bankLessons(s, run)
+  assert.deepEqual(
+    Object.keys(s.taught).filter((k) => k.startsWith('how.')),
+    ['how.field.fence', 'how.wheel']
+  )
 })

@@ -146,7 +146,40 @@ export function setupNight(run, save, o = {}) {
   if (night) run.night = night
   run.lessons = o.daily ? [] : pendingLessons(save, run.char)
   run.lessonFrom = night?.lessons ?? 0
+  if (!o.daily) run.told = toldOf(save)
   return run
+}
+
+// ---- a set piece's line (the receipt under the street's name) ----
+// A set piece names its trick once per profile. After that it runs without words: the thing in
+// the street is the cue, as on the cabinets. On the first nights its line also waits its turn
+// like a lesson: one per district, nothing new within TEACH.gap of the last line read and never
+// over a tip, or the set piece runs silent this time and keeps its line for a later meeting. A
+// run with no profile behind it (DAILY, the sims and tests that build a Run themselves) says
+// every line every time. The ids are banked in save.taught as 'how.<id>'.
+const HOW = 'how.'
+const toldOf = (save) =>
+  Object.fromEntries(
+    Object.keys(save.taught || {})
+      .filter((k) => k.startsWith(HOW))
+      .map((k) => [k.slice(HOW.length), 1])
+  )
+export function setPieceLine(w, id, receipt) {
+  const run = w.run,
+    told = run.told
+  if (told && !run.demo) {
+    if (told[id]) return null
+    if (run.night) {
+      const l = lesson(run),
+        now = l.clock || 0
+      if (l.on || l.howIn === w.stage || (l.lastNew != null && now - l.lastNew < TEACH.gap)) return null
+      l.lastNew = now
+      l.howIn = w.stage
+    }
+    told[id] = 1
+  }
+  w.belt.receipt = receipt
+  return receipt
 }
 // A lesson read on screen, or a move the run used USED times, is taught for good (flow.js banks
 // it between stages). One stray ↑+Z is not the move learned.
@@ -163,6 +196,11 @@ export function bankLessons(save, run) {
       changed = true
     }
   }
+  for (const id in run.told || {})
+    if (!taught[HOW + id]) {
+      taught[HOW + id] = 1
+      changed = true
+    }
   return changed
 }
 

@@ -4,6 +4,7 @@
 import { clamp, bodyW, VW } from '../core/util.js'
 import { deviceAt } from '../data/districts.js'
 import { inMark } from './marks.js'
+import { setPieceLine } from './teach.js'
 
 export function setupDevice(w) {
   // A device belongs to its street (its row), wherever the night puts it.
@@ -42,7 +43,7 @@ export function setupDevice(w) {
   if (kind === 'idol') d.hp = 3
   if (kind === 'lotus') d.next = 1
   if (!w.room.pass || w.room.pass.first !== w.room.index)
-    w.belt.receipt = { text: hint, color: '#9ef3ff', t: w.time }
+    setPieceLine(w, kind, { text: hint, color: '#9ef3ff', t: w.time })
 }
 
 const inLane = (d, p, r, depth) => Math.abs(d.y - p.y) <= depth && Math.abs(d.x - p.x) <= r

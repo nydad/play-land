@@ -6,6 +6,7 @@ import { setupDevice, stepDevice } from './devices.js'
 import { dropCard } from './arcade.js'
 import { clamp, approach } from '../core/util.js'
 import { modResult, setupMod, MOD_PTS } from './mods.js'
+import { setPieceLine } from './teach.js'
 
 export function startEvent(w) {
   w.stall = null
@@ -16,7 +17,7 @@ export function startEvent(w) {
   setupPlay(w)
   if (w.room.event === 'cage') {
     w.machine = { x: w.right - 2, y: w.player.y, next: 1.6, lamp: null, count: 0 }
-    w.belt.receipt = { text: '공을 쳐서 적에게', color: '#a3faff', t: w.time }
+    setPieceLine(w, 'cage', { text: '공을 쳐서 적에게', color: '#a3faff', t: w.time })
   }
   if (w.room.event === 'train') {
     w.sfx('chime')
@@ -28,7 +29,7 @@ export function waveEvent(w) {
   playWave(w)
   if (w.room.event === 'courier' && w.wave === 1) {
     w.spawn({ type: 'goldbag', side: 'L', lane: 2 })
-    w.belt.receipt = { text: '외눈깨비를 쫓아라', color: '#ffcf3f', t: w.time }
+    setPieceLine(w, 'courier', { text: '외눈깨비를 쫓아라', color: '#ffcf3f', t: w.time })
     w.sfx('coin')
   }
 }

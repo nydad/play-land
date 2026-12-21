@@ -84,6 +84,7 @@ node build.mjs /tmp/K-ipsi.html
 
 ```sh
 npm test
+node tests/temper.mjs
 node tests/paths.mjs 360 --audit=/tmp/k-ipsi-scenes.json --witness
 python tests/scenes.py /tmp/k-ipsi-scenes.json /tmp/k-ipsi-choices.json
 python tests/desk.py

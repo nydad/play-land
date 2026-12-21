@@ -40,7 +40,13 @@ with fitz.open(docs / "K-ipsi.pdf") as pdf:
         urls = {x["uri"] for x in links if "uri" in x}
         actual.update(urls)
         urls.discard("https://github.com/nydad/play-land/tree/feature/k-ipsi-road-to-univ/k-ipsi")
+        if n == 1:
+            assert "2026.12.22" in content
+            game = "https://nydad.github.io/play-land/k-ipsi/"
+            assert sum(x.get("uri") == game for x in links) == 3
+            assert game.removeprefix("https://") in content
         if n == 2:
+            assert "2026년12월22일한국시각기준" in content
             targets = {x["page"] + 1 for x in links if x.get("page", -1) >= 0}
         if 3 <= n <= 30:
             ch = chapters[n - 3]
@@ -49,4 +55,4 @@ with fitz.open(docs / "K-ipsi.pdf") as pdf:
             assert refs(ch) == urls, (n, refs(ch) ^ urls)
     assert all_sources <= actual
     assert set(range(3, 31)) <= targets, targets
-    print("32쪽 PDF · 목차에서 28개 장으로 이동 · 본문과 같은 79개 출처 · 장별 위치 및 용지 경계 확인")
+    print("32쪽 PDF · 표지 게임 링크와 조사일 · 목차에서 28개 장으로 이동 · 본문과 같은 79개 출처 · 장별 위치 및 용지 경계 확인")

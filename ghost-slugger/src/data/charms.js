@@ -3,9 +3,11 @@
 // mod: how the charm changes a move once it is EPIC or LV3 (modOn), on top of its effect.
 import { STAGE_SCALE } from './enemies.js'
 
+// en is the school's one name on every HUD and arcade surface (the ball's colours use the same
+// five); kr is only the glyph painted on a talisman, never a word to read
 export const SCHOOLS = {
   fire: { kr: '火', en: 'FIRE', color: '#ff6a3d', icon: 0 },
-  thunder: { kr: '雷', en: 'THUNDER', color: '#ffe14d', icon: 2 },
+  thunder: { kr: '雷', en: 'BOLT', color: '#ffe14d', icon: 2 },
   soul: { kr: '魂', en: 'SOUL', color: '#5ef0ff', icon: 7 },
   iron: { kr: '鐵', en: 'IRON', color: '#ffb54a', icon: 1 },
   wind: { kr: '風', en: 'WIND', color: '#7dff9a', icon: 5 },
@@ -56,21 +58,21 @@ export const CHARMS = [
   },
   {
     id: 'soul_bat',
-    field: '정타에 유도탄',
+    field: 'JUST에 혼불',
     school: 'soul',
     slot: 'bat',
     name: '혼불 배트',
     en: 'WISP BAT',
     v: [10, 14, 19],
-    desc: (v) => `4타마다 또는 정타에 유도 혼불. 피해 ${v}`,
+    desc: (v) => `4타마다, 또는 JUST HIT과 반격에 유도 혼불. 피해 ${v}`,
   },
   {
     id: 'iron_bat',
     field: '타격 +#%',
     school: 'iron',
     slot: 'bat',
-    name: '금강 배트',
-    en: 'DIAMOND BAT',
+    name: '무쇠 배트',
+    en: 'IRON BAT',
     v: [30, 45, 60],
     desc: (v) => `타격 피해 +${v}%`,
     mod: '모든 스윙이 방패를 깨뜨린다',
@@ -128,13 +130,13 @@ export const CHARMS = [
   },
   {
     id: 'wind_swing',
-    field: '모으면 회오리',
+    field: '모으면 돌개바람',
     school: 'wind',
     slot: 'swing',
-    name: '회오리',
+    name: '돌개바람',
     en: 'TWISTER',
     v: [16, 22, 30],
-    desc: (v) => `CHARGE 스윙에 회오리. 초당 ${v}`,
+    desc: (v) => `CHARGE 스윙에 돌개바람. 초당 ${v}`,
     mod: 'CHARGE 중에도 제 속도로 걷는다',
   },
   // ---- DODGE ----
@@ -236,13 +238,13 @@ export const CHARMS = [
   },
   {
     id: 'wind_special',
-    field: '기력 획득 +#%',
+    field: 'SP 획득 +#%',
     school: 'wind',
     slot: 'special',
     name: '순풍',
     en: 'TAILWIND',
     v: [40, 60, 80],
-    desc: (v) => `기력 획득 +${v}%`,
+    desc: (v) => `SP 획득 +${v}%`,
   },
 ]
 
@@ -305,7 +307,7 @@ export const DUOS = [
     need: ['soul', 'iron'],
     name: '조상님',
     en: 'ANCESTORS',
-    desc: '조상님이 3초마다 탄 하나를 막아 준다 · 되받아친 탄 피해 +50%',
+    desc: '조상님이 3초마다 탄 하나를 막아 준다 · RETURN 피해 +50%',
   },
   {
     id: 'legion',

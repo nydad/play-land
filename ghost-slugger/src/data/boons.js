@@ -73,7 +73,7 @@ export const BOONS = [
     name: '몸풀기',
     seal: '氣',
     max: 3,
-    desc: (n) => `전투마다 기력 +${25 * n}`,
+    desc: (n) => `전투마다 SP +${25 * n}`,
     apply: (s, n) => (s.roomSp += 25 * n),
   },
   {
@@ -82,7 +82,7 @@ export const BOONS = [
     name: '선구안',
     seal: '眼',
     max: 3,
-    desc: (n) => `되받아친 탄 피해 +${30 * n}%`,
+    desc: (n) => `RETURN 피해 +${30 * n}%`,
     apply: (s, n) => (s.reflectMul += 0.3 * n),
   },
   {

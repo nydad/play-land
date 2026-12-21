@@ -197,6 +197,8 @@ export class Reward {
 export class StageClear {
   constructor(run, w, saved = null, unlock = false) {
     this.run = run
+    // the stage this screen is about: by the time it fades out the run has moved on to the next
+    this.stage = run.stage
     this.t = 0
     // Keep the tally, not a World. A reload before the last line must neither
     // replay a defeated boss nor pay out the bonus or heal a second time.
@@ -230,7 +232,7 @@ export class StageClear {
       this.run.addScore(this.total)
       game.sfx('coin')
       // heal between stages
-      if (this.run.stage === 5) game.suspend(this.run, { s: 'pitch' })
+      if (this.stage === 5) game.suspend(this.run, { s: 'pitch' })
       else {
         this.healed = this.run.heal(bossHeal(this.run))
         game.suspend(this.run, this.run.arcade ? { s: 'next' } : { s: 'reward', kind: 'boss' })
@@ -247,12 +249,13 @@ export class StageClear {
   }
   draw(game) {
     const run = this.run
-    const st = STAGES[run.stage]
-    if (!run.arcade || !panorama(run.stage, true)) g.plate(st.bossPlate)
+    const stage = this.stage
+    const st = STAGES[stage]
+    if (!run.arcade || !panorama(stage, true)) g.plate(st.bossPlate)
     g.alpha(0.7)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
-    g.text('STAGE ' + (run.stage + 1) + ' CLEAR', W / 2, 30, {
+    g.text('STAGE ' + (stage + 1) + ' CLEAR', W / 2, 30, {
       f: 'l',
       s: 2,
       c: C.gold,
@@ -288,7 +291,7 @@ export class StageClear {
       g.text('ROOMS', x0 - 12, 76, { f: 's', c: C.dim, align: 'right' })
       this.ranks.forEach((r, i) => g.text(r, x0 + i * gap, 75, { f: 'm', c: RANK_C[r], align: 'center' }))
     }
-    const road = run.stitches?.roads[run.stage]
+    const road = run.stitches?.roads[stage]
     if (road && this.t >= 0.8) {
       const def = SEAMS[road.id],
         lv = run.stitches.levels[road.id]
@@ -347,7 +350,7 @@ export class StageClear {
             align: 'center',
           }
         )
-      if (this.t > 3) hints(game, [['ok', run.stage === 5 && !run.lastPitch ? 'LAST PITCH' : 'NEXT']])
+      if (this.t > 3) hints(game, [['ok', stage === 5 && !run.lastPitch ? 'LAST PITCH' : 'NEXT']])
     }
   }
 }

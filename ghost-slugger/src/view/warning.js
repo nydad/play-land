@@ -37,7 +37,8 @@ const TOP = 35,
   BOTTOM = 251
 export function drawWarning(w) {
   const left = w.belt?.warning
-  if (!(left > 0) || !w.arena) return
+  // (a save from before the tape can hold a boss already fighting under the old clock)
+  if (!(left > 0) || !w.arena || (w.boss && w.boss.st !== 'enter')) return
   const last = w.stage === 5
   const fr = Math.max(0, Math.round((TAPE - left) * 60)),
     end = Math.round(left * 60)
@@ -45,6 +46,6 @@ export function drawWarning(w) {
   tape(TOP, -1, fr, out)
   tape(BOTTOM, 1, fr, out)
   if (fr < SLIDE || end < SLIDE) return
-  if (last) finalWord(54)
-  if (fr % 8 < 5) plate(last ? 80 : 58)
+  if (last) finalWord(49)
+  if (fr % 16 < 11) plate(last ? 74 : 58)
 }

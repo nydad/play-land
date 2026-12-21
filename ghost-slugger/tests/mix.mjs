@@ -49,6 +49,11 @@ try {
     'threadBat',
     'goldCrown',
     'shoe',
+    'thud',
+    'counter',
+    'beaten',
+    'blast',
+    'bossdown',
   ]
   const variations = new Map()
   for (const [i, stage] of STAGES.entries()) {

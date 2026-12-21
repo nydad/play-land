@@ -638,11 +638,12 @@ export const SFX = {
       c.tone(d, t + at, hz, len, 0.24, { duty: 0.25, decay: 0.09, sustain: 0.3 })
       c.tone(d, t + at, hz * 2, len, 0.1, { type: 'tri', decay: 0.06, sustain: 0.2 })
     }
-    c.tone(d, t, 96, 0.2, 0.5, { type: 'sine', slide: 38 })
+    c.tone(d, t, 96, 0.18, 0.26, { type: 'sine', slide: 38 })
   },
   homerun(c, t, o, d) {
-    // off the SWEET SPOT the crack is the clean one
+    // off the SWEET SPOT the crack is the clean one; the park answers under both
     SFX[o.sweet ? 'sweetcrack' : 'crack'](c, t, o, d)
+    c.tone(d, t, 82, 0.34, 0.4, { type: 'sine', slide: 32 })
     ;[0, 4, 7, 12, 16].forEach((s, i) =>
       c.tone(d, t + 0.08 + i * 0.045, 523 * Math.pow(2, s / 12), 0.09, 0.16, { duty: 0.25 })
     )

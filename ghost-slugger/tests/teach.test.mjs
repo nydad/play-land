@@ -7,7 +7,7 @@ import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
 import { Bot } from '../src/sim/bot.js'
 import { beforeFork } from '../src/sim/fork.js'
-import { inviteThief, hauntSites } from '../src/sim/yagwang.js'
+import { inviteThief } from '../src/sim/yagwang.js'
 import { feedBall, hitBack, stepBall, ready, FULL, STAGED } from '../src/sim/ball.js'
 import { defaults } from '../src/save.js'
 import { playStreet } from './lib/street.mjs'
@@ -164,14 +164,19 @@ test('night 1: no fork, no thief and no ball in district 1; the fork comes in di
     // the ball
     w.wave = 2
     assert.equal(!!ready(w), stage >= 1)
-    // the thief: even a road taken up is left alone on nights 1 and 2
+    // the thief: even a road taken up is left alone on nights 1 and 2. The site is the first
+    // block the full night haunts, however the route picks its stalls.
     run.stitches.roads[stage] = { up: true, id: 'fire' }
-    w.room = { ...w.room, index: hauntSites(run.seed, stage)[0], leader: null }
-    inviteThief(w)
-    assert.equal(w.belt.footfall, null)
+    const haunt = (index) => {
+      w.room = { ...w.room, index, leader: null }
+      inviteThief(w)
+      return !!w.belt.footfall
+    }
     delete run.night
-    inviteThief(w)
-    assert.ok(w.belt.footfall, 'the same site is haunted on a full night')
+    const site = w.blocks.findIndex((_, i) => haunt(i))
+    assert.ok(site >= 0, 'the full night haunts a stall on the upper road')
+    run.night = n1
+    assert.equal(haunt(site), false)
   }
   // the whole first district on a bot: never a pitch, never a sign
   let pitched = 0,

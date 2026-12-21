@@ -8,6 +8,11 @@ import { CHARMS, DUOS } from '../data/charms.js'
 import { RELICS } from '../data/relics.js'
 import { SEAMS, SEAM_IDS } from '../data/seams.js'
 
+// The top line stands on the life bar: an 'm' glyph's last row is NAME_Y + 10 and the bar's ink
+// rim starts two rows over BAR_Y, so a name one pixel lower loses its feet.
+export const NAME_Y = -1
+export const BAR_Y = 12
+
 // run.hud = { ball: false } hides one widget until it has been taught; a run without the field
 // (every old save) shows them all
 export const HUD_KEYS = ['score', 'sp', 'ball', 'dodge', 'strip', 'enemy', 'hits', 'kit', 'clock']

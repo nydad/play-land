@@ -322,13 +322,13 @@ export class Records {
     const best = [
       ['RETURN', 'return'],
       ['JUST HIT', 'gold'],
-      ['WALL', 'wall'],
+      ['WALL BANK', 'wall'],
       ['CROWN', 'hunt'],
     ]
     best.forEach(([name, key], i) => {
       const x = 106 + 85 * i
       g.text(name, x, 204, { f: 'm', c: C.dim })
-      g.text(String(b[key] || 0), x + 70, 204, { f: 'm', align: 'right', c: C.cream })
+      g.text(String(b[key] || 0), x + 76, 204, { f: 'm', align: 'right', c: C.cream })
     })
     const left = SEAM_IDS.find((id) => !(b[id] >= 3))
     const tip = left
@@ -676,7 +676,7 @@ export class HowTo {
         ['→ →', 'RUN', '달리며 ' + hit],
         [b('b'), 'JUMP', '공중에서 ' + hit],
         [b('c'), 'DODGE', '맞기 직전이 JUST'],
-        [b('d'), 'SPECIAL', 'SP 1칸'],
+        [b('d'), 'SPECIAL', 'SP -1  ·  SP 3부터 -2'],
         ['→ INTO FOE', 'GRAB', hit + ' · 방향+' + hit],
         [hit + ' ON ITEM', 'PICK UP', '적이 멀 때'],
         ['↑↓ + ' + hit, 'THROW', '든 물건'],
@@ -694,12 +694,13 @@ export class HowTo {
         ['WHITE FLASH', 'LET GO', 'SWEET SPOT'],
         [b('c') + ' AS IT HITS', 'JUST DODGE', '빈틈이 열린다'],
         [hit + ' AS IT REACHES YOU', 'JUST HIT', '탄을 돌려보낸다'],
+        ['STAND STILL, ' + hit + ' ON ★', 'COUNTER', '움직이면 ☆'],
         ['RED RIM', 'DODGE', '못 친다', true],
         ['RED FLOOR', 'MOVE', '공격 예고', true],
         ['AMBER HP', 'HIT BACK', '6초 안에'],
       ],
-      34,
-      22
+      32,
+      20
     )
     g.text('흰빛은 지금 · 빨강은 피하기', W / 2, 198, { f: 'm', c: C.dim, align: 'center' })
   }
@@ -713,7 +714,7 @@ export class HowTo {
       40,
       24
     )
-    g.text('보스별 반격을 직접 연습한다.', W / 2, 186, { f: 'm', c: C.dim, align: 'center' })
+    g.text('보스 기술을 직접 연습한다.', W / 2, 186, { f: 'm', c: C.dim, align: 'center' })
     const boss = ENEMIES[STAGES[this.rival].boss]
     counterList({ face: boss.face, name: boss.name, index: this.rival }, b, touch)
   }
@@ -762,7 +763,7 @@ export class HowTo {
       g.text(ch.role, 58, y + 26, { f: 's', c: C.cream })
       g.text(signature, 112, y + 8, { f: 'm', c: C.cream })
       g.text(sp + '  ' + ch.spellName, 112, y + 27, { f: 's', c: C.cyan })
-      g.text('SP×2  ' + ch.greatName, 230, y + 27, { f: 's', c: C.gold })
+      g.text('SP -2  ' + ch.greatName, 230, y + 27, { f: 's', c: C.gold })
     })
   }
 }

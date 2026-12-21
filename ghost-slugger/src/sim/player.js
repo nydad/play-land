@@ -23,12 +23,12 @@ import { batDevice } from './devices.js'
 import { startFall } from './knockdown.js'
 import { clamp, approach, bodyW, VW } from '../core/util.js'
 import { cutKite } from './daljip.js'
-import { spearTip, counterOpen } from './marks.js'
+import { spearTip, counterOpen, setCounter, COUNTER_SET, COUNTER_TELL, COUNTER_LATE } from './marks.js'
 import { onBase, runningAttack, followThrough } from './hit-run.js'
 import { blankFrame } from '../core/input.js'
 import { CHARACTERS } from '../data/characters.js'
 import { STAGE_POWER } from '../data/enemies.js'
-import { GRAV } from './world.js'
+import { GRAV, DT } from './world.js'
 import * as procs from './procs.js'
 import { FUNGO, HEAVE, TOSS } from '../data/item-swings.js'
 import { tryItem, release, batItems, dropHeld } from './items.js'
@@ -284,6 +284,52 @@ export function counterFlash(w, e) {
   const p = w.player,
     a = (OPENING[p.sheet] ??= ownSwing(p, 'j1', STREET_MOVES.j1))
   return counterOpen(w, e, a, aimTarget(w, p, a, Math.sign(e.x - p.x) || p.dir))
+}
+// Whether that tap would come from a set stance: still for COUNTER_SET by the next frame, when the
+// tap is read (updatePlayer keeps stillSince the same way). The full star needs it, a hollow one
+// says she is moving.
+export function counterSet(w) {
+  const p = w.player
+  const still = (STANCE.has(p.st) && !(p.st === 'walk' && p.vx)) || p.parryBack
+  return still && p.stillSince != null && w.time + DT - p.stillSince >= COUNTER_SET
+}
+// The star on this foe (view/world.js): 'full', or 'late' for the white last of it, when a set tap
+// begun now counters; 'hollow' when only her stance is missing; null for none. A COUNTER already
+// swung stays full until the bat lands (the rule street.js hit reads). In the air a tap is an air
+// swing, which the star does not read, so there is none.
+export function counterStar(w, e) {
+  const p = w.player,
+    a = p.atk,
+    open = counterFlash(w, e)
+  if (
+    p.st === 'atk' &&
+    a &&
+    (a.kind === 'bat' || a.kind === 'air' || a.kind === 'charge') &&
+    !p.hitSet.has(e) &&
+    p.t * 60 * w.b.atkSpeed < a.start + a.active &&
+    e.st === 'tell' &&
+    e.tell >= COUNTER_TELL &&
+    (e.x - p.x) * p.dir > 0 &&
+    e.dir !== p.dir &&
+    setCounter(p, w.time, e.tell - e.t)
+  ) {
+    if (open > COUNTER_LATE) return 'full'
+    // past a fresh tap's window: on while what is left of this swing still lands before the blow
+    // (counterOpen's steps from the frame she is on: she moves before the street, so frame j meets
+    // the wind-up j - 1 enemy frames on; a pike's spear tip meets the bat further out)
+    const as = w.b.atkSpeed,
+      end = a.start + a.active,
+      edt = w.edt ?? 1 / 60,
+      f = p.t * 60 * as
+    let gap = (e.x - p.x) * p.dir - (e.kind === 'pike' ? 50 : bodyW(e))
+    for (let j = 1; f + j * as < end && e.tell - e.t - (j - 1) * edt > 1e-4; j++) {
+      if (f + j * as >= a.start && gap <= a.reach && Math.abs(e.y - p.y) <= a.depth) return 'late'
+      gap -= (a.lunge * (1 - (f + j * as) / end)) / 60
+    }
+    return open ? 'late' : null
+  }
+  if (!open || p.z > 0) return null
+  return !counterSet(w) ? 'hollow' : open <= COUNTER_LATE ? 'late' : 'full'
 }
 const SPEED = 92,
   SPEED_Y = 58,

@@ -29,7 +29,7 @@ export const UPGRADES = [
     name: 'SP 수련',
     max: 2,
     cost: [60, 140],
-    desc: (lv) => `STAGE 시작 SP +${lv * 30}`,
+    desc: (lv) => `STAGE 시작 SP +${(lv * 3) / 10}`,
   },
   {
     id: 'luck',

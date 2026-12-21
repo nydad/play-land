@@ -8,7 +8,7 @@ const JADE = '#7affe1',
   GOLD = '#ffcd52'
 export const PLAYS = {
   banner: { hint: '깃발 든 적부터', note: '깃발 든 적을 띄우거나 던지면 대열이 무너진다' },
-  roadblock: { hint: '장벽에 적 던지기', note: '장벽은 배트로 세 번, 모아치기나 적을 던져 한 번에 깬다' },
+  roadblock: { hint: '장벽에 적 던지기', note: '장벽은 배트로 세 번, CHARGE나 던진 적이면 한 번에 깬다' },
   wheel: { hint: '쥐불을 받아쳐라', note: '불깡통을 쳐서 불바퀴를 날리자. 땅에 닿을 때는 위험하다' },
   cub: { hint: '아기 해태를 구하자', note: '울타리를 깨면 아기 해태가 날아가는 적을 받아친다' },
 }

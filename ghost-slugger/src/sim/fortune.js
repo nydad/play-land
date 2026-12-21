@@ -1,5 +1,5 @@
-// A picnic jar has two uses. Take it on foot or risk the whole meal by
-// batting it down a crowded street. All three hits must be different.
+// A picnic jar has two uses. Take it on foot for a sure snack, or bat it
+// down a crowded street: each different ghost it strikes adds to the spill.
 import { Rng, clamp, bodyW } from '../core/util.js'
 import { procMul } from '../data/charms.js'
 import { nightStalls, shaped } from './night.js'
@@ -59,8 +59,12 @@ function take(w, k) {
   w.addFx({ type: 'ring', x: k.x, y: k.y, z: 16, life: 0.31, r: 23, color: '#7dffb0' })
 }
 
+// Every ghost the jar strikes adds to what spills out: a soda for one,
+// a snack and a gold toad for two, the whole feast for three. Walking
+// in is the only sure snack.
 function crack(w, k) {
-  const won = k.fly.hits.size >= 3
+  const n = k.fly.hits.size
+  const won = n >= 3
   k.gone = true
   const x = clamp(k.x, w.left + 13, w.right - 13),
     y = clamp(k.y, ...w.floor)
@@ -77,13 +81,13 @@ function crack(w, k) {
       color: ['#fff8df', '#4b99ec', '#ffbf49'][i % 3],
     })
   w.sfx('break')
+  if (n) w.drop(x + 11, y, ['soda', 'rice', 'chicken'][Math.min(n, 3) - 1])
+  if (n >= 2) w.drop(x - 11, y, 'toad')
   if (!won) return
   w.run.count('feasts')
-  w.drop(x + 11, y, 'chicken')
-  w.drop(x - 11, y, 'toad')
   w.addFx({ type: 'ring', x, y, z: 19, life: 0.4, r: 55, color: '#ffe973' })
   w.sfx('goldCrown')
-  w.belt.receipt = { text: '복단지  ·  세 명 적중!', t: w.time, life: 2.4, color: '#ffe973' }
+  w.belt.receipt = { text: 'FEAST', t: w.time, life: 2.4, color: '#ffe973' }
 }
 
 export function stepJar(w, k, dt) {

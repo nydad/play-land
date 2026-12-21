@@ -1,4 +1,4 @@
-import { batThief } from './yagwang.js'
+import { batThief, sweepShot } from './yagwang.js'
 import { SP_CAP, spellCost, SP_UNIT, SPELL_GOLD } from '../data/spirit.js'
 // Charm effects and the shared special-move effects. Called from world/player.
 import { clamp, bodyW } from '../core/util.js'
@@ -637,7 +637,7 @@ export function crossCut(w, p, x0, x1, dir, thrown = null) {
   w.sfx('doublecut')
   w.kick(dir, 5, 9)
   for (const s of w.shots) {
-    if (s.owner !== 'p' && s.x >= left && s.x <= right && Math.abs(s.y - y) <= 42) s.gone = true
+    if (s.owner !== 'p' && s.x >= left && s.x <= right && Math.abs(s.y - y) <= 42) sweepShot(w, s)
   }
   for (const e of w.enemies) {
     if (e === thrown || e.x < left - bodyW(e) || e.x > right + bodyW(e) || Math.abs(e.y - y) > 42) continue

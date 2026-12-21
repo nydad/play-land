@@ -1,5 +1,5 @@
 // Projectiles (both sides) and ground hazards.
-import { swoop } from './yagwang.js'
+import { swoop, sweepShot } from './yagwang.js'
 import { crackTarget, meetReturn } from './duel.js'
 import { beadStep, brassStep, guardStep } from './folk.js'
 import { inMark, pillarLive, SHOT_DEPTH } from './marks.js'
@@ -324,7 +324,7 @@ export function updateHazards(w, dt) {
         }
         for (const s of w.shots)
           if (s.owner !== 'p' && Math.abs(s.x - h.x) < 30 && Math.abs(s.y - h.y) < (h.twin ? 40 : 30))
-            s.gone = true
+            sweepShot(w, s)
         const out = h.dir > 0 ? h.x > w.roomR + 60 : h.x < w.roomL - 60
         if (out) {
           if (h.pass < h.passes) {

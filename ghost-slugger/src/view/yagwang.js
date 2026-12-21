@@ -2,6 +2,8 @@
 // ragged sleeves. Its leading hand reaches forward during the dive.
 import * as g from '../core/gfx.js'
 import { shoeArea } from '../sim/yagwang.js'
+import { SEAMS } from '../data/seams.js'
+import { spiritBall } from './ball.js'
 const ink = '#100e25',
   hot = '#ff5334',
   light = '#fff2cf',
@@ -134,9 +136,17 @@ export function drawThief(w, s) {
   const dir = m?.dir || Math.sign(s.vx) || -1
   const stretch = m ? Math.max(0, 1 - (m.life - m.t) / 0.42) : 1
   const wave = Math.sin(w.time * 19)
+  // A thief running off with loot trails the loot's colour, never the batted orange.
+  const loot = s.loot && (SEAMS[s.loot.id]?.color || SP_CYAN)
   for (let i = 1; i < 5; i++) {
     const r = 9 - 2 * i
-    g.ellipse(x - i * dir * (m ? 3 : 10), y - 2 + (m ? -7 * i : i * wave), r, r, m ? '#237a97' : '#f68b4e')
+    g.ellipse(
+      x - i * dir * (m ? 3 : 10),
+      y - 2 + (m ? -7 * i : i * wave),
+      r,
+      r,
+      m ? '#237a97' : loot || '#f68b4e'
+    )
     g.ellipse(x - i * dir * (m ? 3 : 10), y - 3 + (m ? -7 * i : i * wave), r / 2, r / 2, m ? jade : light)
   }
   const lean = stretch * 0.18 * dir
@@ -146,6 +156,20 @@ export function drawThief(w, s) {
   head(x, y, -dir, lean, wave * 0.3)
   palm(x + dir * (15 + ox), y + 15 - arm, -dir, lean, 0)
   if (overlaps) g.alpha(1)
-  if (!m) g.star(x + dir * 14, y - 8, 7, 2, 5, w.time * 13, '#ffdf56')
+  if (loot) carry(w, s, x, y)
+  else if (!m) g.star(x + dir * 14, y - 8, 7, 2, 5, w.time * 13, '#ffdf56')
   if (m && s.reflect) g.star(x + dir * (18 + ox), y + 13 - arm, 6, 2, 4, 0, light)
+}
+// The stolen level rides over its head as the ball it came from; a stolen
+// SP stock as a cyan orb. Gone the moment it is batted back.
+const SP_CYAN = '#5ef0ff'
+function carry(w, s, x, y) {
+  const by = y - 25 + Math.round(Math.sin(w.time * 9) * 2)
+  const r = 10 + (Math.floor(w.time * 8) % 2)
+  g.ring(x, by, r + 1, r + 1, ink, 2)
+  g.ring(x, by, r, r, SEAMS[s.loot.id]?.color || SP_CYAN)
+  if (s.loot.id) return spiritBall(x, by, s.loot.id)
+  g.oval(x, by, 7, 7, ink)
+  g.oval(x, by, 6, 6, SP_CYAN)
+  g.oval(x - 2, by - 2, 2, 2, light)
 }

@@ -1,6 +1,7 @@
 import * as g from '../core/gfx.js'
 import { ZOOM, clamp, bodyH } from '../core/util.js'
 import { SEAMS } from '../data/seams.js'
+import { stakes } from '../sim/fork.js'
 import { coin } from './coin.js'
 import { upperLane, HUNT_TIME, coinEdge, COIN_TELL } from '../sim/fork.js'
 import { FULL, RETURN, perfectRing, goldWindow, ready } from '../sim/ball.js'
@@ -292,6 +293,8 @@ export function ballGauge(w) {
     g.rect(x + 6 + 3 * n, y - 2, 2, 5, lit ? GOLD : n < progress ? color : '#392f4f')
 }
 
+const kilo = (n) => (n % 1000 ? (n / 1000).toFixed(1) : n / 1000) + 'K'
+
 // Two painted shop signs stand at the far side of the open stretch.
 // Highlight the lane the sim will take, even after a stop or a roll.
 export function signpost(w) {
@@ -341,14 +344,17 @@ export function signpost(w) {
       g.rect(x0 + 30, y + 23, 10, 4, MINT)
       g.rect(x0 + 33, y + 20, 4, 10, MINT)
     }
-    const goal = up
-      ? lv === 3
-        ? '금관  SP +1'
-        : '금관  LV +1'
-      : w.player.hp >= w.b.maxHp
-        ? '쉼터  기력'
-        : '쉼터  회복'
-    g.text(goal, x0 + 45, y + 19, { f: 'm', c: selected ? WHITE : '#c9b7d2' })
+    // What the door pays right now: the crown's level and points, or the rest stop's HP.
+    const deal = stakes(w)[up ? 'up' : 'down'],
+      plain = selected ? WHITE : '#c9b7d2'
+    if (up) {
+      const prize = deal.sp ? 'SP +1' : deal.crown === 3 ? '각성' : 'LV' + deal.crown
+      g.text(prize, x0 + 45, y + 19, { f: 'm', c: plain })
+      g.text('+' + kilo(deal.score), x0 + 51 + g.measure(prize, 'm'), y + 19, {
+        f: 'm',
+        c: selected ? GOLD : '#c7ad62',
+      })
+    } else g.text(deal.heal ? '+' + deal.heal + ' HP' : 'SP +1', x0 + 45, y + 19, { f: 'm', c: plain })
     if (selected) {
       for (let i = 0; i < 2; i++) {
         const u = x0 + len - 8 + i * 5

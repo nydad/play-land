@@ -55,6 +55,14 @@ test('digits are no words: they add up, keep to two, and stay when the word besi
   w.pop(X(w), 100, 'BREAK!', '#fff', { big: true })
   w.pop(X(w, 90), 100, 'CARD #3  +1,000')
   assert.deepEqual(words(w), ['BREAK!', '+1,000'])
+  // the first-aid toll shows its price every time, under any word, and is no word itself
+  for (const fee of [80, 100, 120, 140]) {
+    w.fx = []
+    w.pop(X(w), 100, 'BREAK!', '#fff', { big: true })
+    w.pop(X(w, 90), 100, 'COIN -' + fee, '#ffcf3f')
+    w.pop(X(w, 90), 100, '+12', '#7dff9a')
+    assert.deepEqual(words(w), ['BREAK!', 'COIN -' + fee, '+12'])
+  }
 })
 
 test('a line across the top of the fight silences the words under it', () => {

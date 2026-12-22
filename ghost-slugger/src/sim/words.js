@@ -19,7 +19,8 @@ export const TWICE = 2
 const NUMBERS = 2
 
 export const rankOf = (text, big) => (big || CALLS.test(text) ? CALL : LOWS.has(text) ? LOW : PLAIN)
-const digits = (text) => /^[+-][\d,]+$/.test(text)
+// a price is read as a number too: 'COIN -100' must show whatever word is up
+const digits = (text) => /^(COIN )?[+-][\d,]+$/.test(text)
 // '+1,000' in 'CARD #3  +1,000': the word may be dropped, the pay is still shown
 const pay = (text) => /\+[\d,]+$/.exec(text)?.[0]
 

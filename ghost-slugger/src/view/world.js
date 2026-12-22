@@ -31,11 +31,11 @@ import { drawField } from './ballpark.js'
 import { drawDevice } from './devices.js'
 import { drawDirection } from './corners.js'
 import { drawPassSign } from './passage.js'
+import { drawLoaded, drawAsh, loadedFlash, sentColor } from './loaded.js'
 import { drawStreet } from './streetscape.js'
 import { drawPickup, floorGear } from './pickups.js'
 import { hudBoxes, showMod } from './hud.js'
 import { drawPlate, alarmBoxes } from './warning.js'
-import { drawLoaded, drawAsh, loadedFlash, sentColor } from './loaded.js'
 
 const INK = '#05040e'
 const r = Math.random
@@ -2616,8 +2616,8 @@ function drawTarget(w, t) {
 
 // ---------------- BLACKOUT ----------------
 // The lights are out: the floor is dark but for a pool round the player, edged in a dither.
-// What stays readable over the dark: every ghost's eyes, anyone winding up or just hit, shots,
-// warnings on the floor and the stall.
+// What stays readable over the dark: every ghost's eyes, anyone winding up or just hit, a ghost a
+// charm has lit, shots, warnings on the floor and the stall.
 let darkC = null
 const maskCache = {}
 function lightMask(r) {
@@ -2673,7 +2673,8 @@ function drawBlackout(w) {
   for (const e of w.enemies) {
     if (e.dead || e.hidden) continue
     const near = Math.hypot(e.x - p.x, (e.y - p.y) * 1.6) < 50
-    if (e.mid || (!near && (e.st === 'tell' || e.st === 'act' || e.flash > 0 || e.def.boss))) {
+    // a loaded one is a light of its own
+    if (e.mid || (!near && (e.st === 'tell' || e.st === 'act' || e.flash > 0 || e.def.boss || e.loaded))) {
       drawEnemy(w, e)
       // a MID BOSS up close is taller than her pool, so it is drawn over the dark, and so over her:
       // she goes back in front of it, or her outline does when she stands behind it

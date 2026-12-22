@@ -8,8 +8,8 @@ import { openUp } from './bounty.js'
 import { pitchBack } from './bonus.js'
 import { featById } from '../data/feats.js'
 import { procMul, STREET } from '../data/charms.js'
-import { SET_TIME } from './marks.js'
 import { regular } from './loaded.js'
+import { SET_TIME } from './marks.js'
 
 const has = (w, k) => w.b.has.has(k)
 const val = (w, k) => w.b.v[k] || 0

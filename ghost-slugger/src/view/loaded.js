@@ -101,14 +101,16 @@ export function loadedFlash(f, k) {
 const ASH = 0.46
 const CHAR = '#2c2636'
 const GRIT = ['#6d6379', '#3d3548', '#544b61']
-// one ragged edge for all of them, a step to each column of pixels
-const EDGE = [0, 5, 2, 8, 3, 6, 1, 7, 4, 9, 2, 6]
-const COL = 3
+// one ragged edge for all of them, a step to each column of pixels: it wanders like burnt paper
+const EDGE = [3, 4, 7, 6, 9, 8, 5, 6, 3, 1, 2, 0, 3, 2, 5, 4, 6, 9, 7, 4, 2, 3, 1]
+const COL = 2
 export function drawAsh(w, e, key, x, y, sc) {
   const c = lit(e.loadC)
   const k = clamp(e.deathT / ASH, 0, 1)
   const h = e.def.h * sc
-  const half = Math.ceil((e.def.w * sc) / COL) + 4
+  // as wide as the drawing, not the body: a big one's arms reach well past it
+  const f = g.frameOf(key)
+  const half = f ? Math.ceil((f[2] * sc * ZOOM) / (f[6] || 1) / COL) : 0
   const from = Math.floor(e.seed * 50)
   const top = (i) => y - (h * 1.12 + 8) * (1 - k) + EDGE[(i + half + from) % EDGE.length] * Math.min(1, k * 4)
   if (k < 1) {
@@ -128,10 +130,11 @@ export function drawAsh(w, e, key, x, y, sc) {
     })
     // it is burning along the edge it goes down by
     ctx.restore()
-    for (let i = 1 - half; i < half; i += 2) {
+    for (let i = 1 - half; i < half; i++) {
+      if ((i + half + from) % 5 > 2) continue
       const px = x + i * COL
       if (Math.abs(px - x) < e.def.w * sc * (0.4 + 0.25 * k))
-        g.rect(px, top(i), 2, 1, c.spark[(i + half) % 4 ? 1 : 0])
+        g.rect(px, top(i), 2, 1, c.spark[(i + half) % 3 ? 1 : 0])
     }
   }
   // the bits: they drop off the edge to its feet and lie there while it fades

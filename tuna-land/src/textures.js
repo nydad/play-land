@@ -44,11 +44,9 @@ export function roundRect(g, x, y, w, h, r) {
   g.closePath();
 }
 
-// 바닥 칸 그림(zoneTexture)의 꼴: 넣는 곳은 흰 테, 꺼내는 곳은 금빛 테, 싣는 칸(주문 썰매·수출선)은 주황 점선,
-// 4단계 ㄷ자 가판 받는 칸(어느 창의 물건이든 받는다)은 민트 테
+// 바닥 칸 그림(zoneTexture)의 꼴: 넣는 곳은 흰 테, 꺼내는 곳은 금빛 테, 싣는 칸(주문 썰매·수출선)은 주황 점선
 export const DECAL = {
   in: { color: 'rgba(255,255,255,0.95)', fill: 'rgba(120,84,66,0.26)', dash: false },
-  counter: { color: 'rgba(120,230,200,0.95)', fill: 'rgba(90,200,170,0.18)', dash: false },
   out: { color: 'rgba(255,214,120,0.95)', fill: 'rgba(255,196,90,0.16)', dash: false },
   load: { color: 'rgba(255,160,70,0.95)', fill: 'rgba(255,140,60,0.18)', dash: true },
 };
@@ -115,7 +113,7 @@ function crownBadge(g) {
 // 왕실 등급 해금 → 바탕 그림(그 설비의 그림)
 const ROYAL_ICON = { royalstand: 'skewer', royaldiner: 'grill', royalsushi: 'sushi', royalport: 'ship' };
 
-// 4~6단계 아이콘은 각 모듈을 불러올 때 name → draw(g, kit)로 등록한다. 그림판은 가운데가 0,0이고 ±50이 끝이다(흰 선 9, 둥근 끝).
+// 4단계 아이콘은 모듈을 불러올 때 name → draw(g, kit)로 등록한다. 그림판은 가운데가 0,0이고 ±50이 끝이다(흰 선 9, 둥근 끝).
 // kit: { drawIcon, badge, crownBadge, roundRect, dark }. 이미 있는 그림 위에 딱지를 얹을 때는 kit.drawIcon(g, '바탕', 0, 0, 100)
 const ICON_EXTRA = new Map();
 export function registerIcon(name, draw) {
@@ -1209,16 +1207,8 @@ export function drawIcon(g, name, cx, cy, s) {
       g.stroke();
       break;
     }
-    // 대왕 고래(이벤트 배너 그림)와 고래 감개(4단계 패드: 고래에 감개 북 딱지). 오른쪽을 보는 둥근 고래, 머리 위 물기둥 두 줄기
-    case 'whale':
-    case 'whalewinch': {
-      const winch = name === 'whalewinch';
-      // 감개는 고래를 조금 작게 왼쪽 위로(오른쪽 아래에 딱지 자리)
-      g.save();
-      if (winch) {
-        g.translate(-6, -6);
-        g.scale(0.86, 0.86);
-      }
+    // 대왕 고래(이벤트 배너 그림). 오른쪽을 보는 둥근 고래, 머리 위 물기둥 두 줄기
+    case 'whale': {
       // 몸통: 둥근 머리(오른쪽)에서 꼬리자루(왼쪽)로
       g.beginPath();
       g.moveTo(-30, 10);
@@ -1264,32 +1254,6 @@ export function drawIcon(g, name, cx, cy, s) {
       g.moveTo(-14, 22);
       g.quadraticCurveTo(8, 30, 22, 25);
       g.stroke();
-      g.restore();
-      if (winch) {
-        // 감개 북 딱지(오른쪽 아래 금 동그라미: 밧줄 감은 북과 손잡이)
-        g.fillStyle = '#f6c344';
-        g.beginPath();
-        g.arc(30, 30, 21, 0, 7);
-        g.fill();
-        g.fillStyle = '#7a4a2c';
-        roundRect(g, 17, 22, 26, 16, 5);
-        g.fill();
-        g.strokeStyle = '#f2dcb0';
-        g.lineWidth = 2.6;
-        for (const x of [23, 29, 35]) {
-          g.beginPath();
-          g.moveTo(x, 23);
-          g.lineTo(x, 37);
-          g.stroke();
-        }
-        g.strokeStyle = '#7a4a2c';
-        g.lineWidth = 3.4;
-        g.beginPath();
-        g.moveTo(43, 30);
-        g.lineTo(48, 30);
-        g.lineTo(48, 22);
-        g.stroke();
-      }
       break;
     }
     default: {
@@ -1431,7 +1395,7 @@ export class PadSkin {
       g.fillText(tag, sx + 21, 28);
       g.restore();
     }
-    // 가격은 지폐 아이콘과 숫자로 그린다. 4~6단계의 큰 값도 멀리서 읽히게 백만 달러부터 줄여 쓴다.
+    // 가격은 지폐 아이콘과 숫자로 그린다. 큰 값도 멀리서 읽히게 백만 달러부터 줄여 쓴다.
     const label = moneyNum(remaining, true);
     g.font = `${lay.pf}px ${FONT}`;
     g.textBaseline = 'middle';

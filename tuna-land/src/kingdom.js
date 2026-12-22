@@ -14,7 +14,7 @@
 // (상자 상한 위로도 받는다: 나르던 정어리를 잃지 않게), 레일에 매단 참다랑어 → 그 가두리의 다 자란 몫, 해체대 위 참다랑어는 남은 접시째로,
 // 왕실 썰매에 실은 접시 → 카운터. 상한을 넘는 것은 자른다
 import * as THREE from 'three';
-import { DECK_Y, ECON, KINGDOM, CAMERA, STAGES, NATION, inZone, finiteNum, asList } from './config.js';
+import { DECK_Y, ECON, KINGDOM, CAMERA, inZone, finiteNum, asList } from './config.js';
 import { Stack, layouts } from './stack.js';
 import { Shop } from './shop.js';
 import { Helper } from './helpers.js';
@@ -26,8 +26,7 @@ import { makeFootButton, pressFootButton, makeRailPost, makeRailBeam, makeHook }
 import { makeSushiCounter, makeShopBanner } from './art/market.js';
 import { makeDeck, makeIceLane, makeIceGate, makeIcePalace, makePen, makeSardineBox, makeCuttingBlock, makeRoyalSled, makeSardineBoat, crownMesh, setPenGold, SARDINE_BOX } from './art/kingdom.js';
 import { iceBlock } from './art/decor.js';
-import { makeFlagLine } from './art/festival.js';
-import { makeCrownFlags, makeLanternRuns } from './art/party.js';
+import { makeCrownFlags, makeFlagLine, makeLanternRuns } from './art/shared.js';
 import { nobleLook, kingLook } from './art/people.js';
 import { HEAD_TOP, HIP_Y, NECK_Y } from './art/survivor.js';
 import { Puffs, ease, quiet, aside } from './fx.js';
@@ -35,9 +34,7 @@ import { mergeStatic } from './art/merge.js';
 import { workBar, ICON } from './ui.js';
 import { DECAL } from './textures.js';
 import { clock } from './tide.js';
-import { ladderStage } from './bait.js';
 
-const ROYAL_DISH = { otoro: '대뱃살', moduum: '모둠', kimbap: '김밥', whalesteak: '고래 스테이크', canbox: '참치캔' };
 
 const K = KINGDOM;
 const FAVOR = ECON.kingdom.royalFavor;
@@ -766,8 +763,7 @@ class OmakaseBar {
       this.onBoard = { fish, gold: b.gold === 1, left };
     }
     // 넘친 몫(바구니·왕실 썰매에서 접은 것)은 상한 위 24접시까지 받는다
-    const over = g.unlocked.has('partygate') ? 25 : 24;
-    this.shop.stack.refill(asList(d.counter), 'otoro', over);
+    this.shop.stack.refill(asList(d.counter), 'otoro', 24);
     if (this.shop.stack.count) this.made = Math.max(this.made, 1);
     if (d.cash !== undefined) this.cash.restore(d.cash);
   }
@@ -786,10 +782,6 @@ class RoyalDirector {
     this.state = 'off';
     this.t = R.first;
     this.visits = 0;
-    this.lastMiss = false;
-    this.stage = 0;
-    this.menu = null;
-    this.remaining = {};
     this.need = 0;
     this.got = 0;
     this.tLeft = 0;
@@ -837,31 +829,6 @@ class RoyalDirector {
     return this.state === 'wait' && this.got < this.need;
   }
 
-  owed(kind) {
-    return this.menu && this.live ? this.remaining[kind] || 0 : 0;
-  }
-
-  hasLoad() {
-    return Object.keys(this.remaining).some((k) => this.owed(k) > 0 && this.game.carryCount(k) > 0);
-  }
-
-  pickupSources() {
-    return this.game.sources.filter((s) => this.owed(s.kind) > 0);
-  }
-
-  setMenu(stage, legacy = false) {
-    this.stage = stage;
-    const menu = ECON.kingdom.royalMenus[stage] || null;
-    // 저장 도중이던 예전 행차는 이미 받은 접시를 잃지 않게 8접시 주문을 마친다.
-    this.menu = menu && legacy ? { ...menu, dishes: Object.fromEntries(Object.keys(menu.dishes).map((k) => [k, 8])) } : menu;
-    this.remaining = this.menu ? { ...this.menu.dishes } : {};
-    if (this.menu) this.need = Object.values(this.remaining).reduce((a, b) => a + b, 0);
-  }
-
-  orderText() {
-    return Object.keys(this.remaining).filter((k) => this.remaining[k] > 0).map((k) => `${ROYAL_DISH[k]} ${this.remaining[k]}`).join(' · ');
-  }
-
   // 플레이어가 임금님 발판에 서 있나(발판은 행차가 오는 동안·기다리는 동안만 있다)
   get onPad() {
     const p = this.game.player;
@@ -872,7 +839,6 @@ class RoyalDirector {
   // 해체대의 canPlate()·plate()가 이 하나로 묻는다(둘이 다르게 보면 장인이 꽉 찬 카운터 위로 썰거나 왕 몫이 카운터로 간다)
   serving() {
     const bar = this.kingdom.bar;
-    if (this.menu) return this.owed('otoro') > 0 && this.state === 'wait' && this.onPad;
     return this.wants() && (this.onPad || (!!bar && bar.pressed));
   }
 
@@ -880,54 +846,21 @@ class RoyalDirector {
   receive(dish) {
     const g = this.game;
     this.tray.add(dish, { dur: 0.4, arc: 1.0 });
-    if (this.menu) this.remaining[dish.userData.kind]--;
     this.got++;
     g.audio.coin(this.stop.x, this.stop.z, this.got);
     g.buzz(12);
     if (this.got >= this.need) this.finish(true);
   }
 
-  menuShortage(stage) {
-    const menu = ECON.kingdom.royalMenus[stage]?.dishes;
-    if (!menu) return null;
-    const g = this.game;
-    const short = (kind, count, at) => count < menu[kind] ? { kind, count, need: menu[kind], at } : null;
-    if (stage === 4) {
-      const { table, roller } = g.mods.party || {};
-      return (table?.made > 0 ? null : short('moduum', (table?.out.count || 0) + g.carryCount('moduum'), table?.source.stand || g.padPos('platter')))
-        || (roller?.made > 0 ? null : short('kimbap', (roller?.out.count || 0) + g.carryCount('kimbap'), roller?.source.stand));
-    }
-    const H = g.harbor;
-    const cans = (H?.packer?.out.count || 0) + (H?.pallet?.stack.count || 0) + g.carryCount('canbox');
-    const stock = short('canbox', cans, H?.packer?.source.stand || g.padPos('packer'))
-      || short('whalesteak', g.mods.nation?.steakAvailable(ECON.kingdom.royal.stay) || 0, NATION.ovenOutStand);
-    if (stock) return stock;
-    const bar = this.kingdom.bar;
-    return !menu.otoro || bar?.made > 0 || g.stats.otoro > 0 ? null
-      : short('otoro', (bar?.shop.stack.count || 0) + g.carryCount('otoro'), CUT_AT);
-  }
-
-  prepStep() {
-    if (this.state !== 'off' || this.t > ECON.kingdom.royal.retry) return null;
-    const miss = this.menuShortage(ladderStage(this.game));
-    if (!miss) return null;
-    return { key: 'royalPrep', text: `왕실 행차 준비 · ${ROYAL_DISH[miss.kind]} ${miss.count}/${miss.need}`, at: miss.at, ratio: miss.count / miss.need };
-  }
-
-  // 3단계는 대관식 조건이 남은 동안 짧은 간격을 쓴다.
+  // 다음 행차까지의 간격: 대관식 조건이 남은 동안은 짧다
   gap() {
     const R = ECON.kingdom.royal;
     const g = this.game;
-    if (g.unlocked.has('partygate')) return this.lastMiss ? R.everyLate : R.everyParty;
     return g.stats.royals < g.needGoal('royals') ? R.everyPre : R.every;
   }
 
   // 발판 위 말풍선: 받은 접시 수와 채운 몫
   padHtml() {
-    if (this.menu) {
-      const dishes = Object.keys(this.remaining).map((k) => `${ICON[k]}<b>${this.menu.dishes[k] - this.remaining[k]}/${this.menu.dishes[k]}</b>`).join(' ');
-      return `${dishes}<small>총애 Lv.${this.kingdom.favor}</small>`;
-    }
     const L = this.padLine;
     if (L.got !== this.got || L.need !== this.need) {
       L.got = this.got;
@@ -943,15 +876,12 @@ class RoyalDirector {
     if (this.king) this.king.update(dt, 0, false);
     switch (this.state) {
       case 'off': {
-        const stage = ladderStage(g);
         this.t -= dt;
-        const giantBusy = stage > 0 && g.giant && g.giant.state !== 'off';
-        if (this.t <= 0 && (giantBusy || this.menuShortage(stage) || g.eventBusy('royal'))) this.t = R.retry;
+        if (this.t <= 0 && g.eventBusy('royal')) this.t = R.retry;
         if (this.t <= 0) {
           this.state = 'come';
           this.k = 0;
-          this.setMenu(stage);
-          if (!this.menu) this.need = R.wants[Math.min(this.visits, R.wants.length - 1)];
+          this.need = R.wants[Math.min(this.visits, R.wants.length - 1)];
           this.got = 0;
           this.visits++;
           this.sled.visible = true;
@@ -959,8 +889,7 @@ class RoyalDirector {
           this.sled.position.copy(this.from);
           this.sled.rotation.y = 0;
           // 넷째 행차부터는 짧은 배너(제목만): 할 일은 이미 익혔고 상태 딱지·발판 말풍선이 몇 접시인지 말한다
-          const sub = this.menu ? `${this.orderText()} · 임금님 발판에 가져와요` : `임금님 발판에 서서 대뱃살 ${this.need}접시를 바쳐요`;
-          g.announce('왕실 행차!', sub, 'royal', !this.menu && this.visits >= COMPACT_FROM ? { compact: true } : {});
+          g.announce('왕실 행차!', `임금님 발판에 서서 대뱃살 ${this.need}접시를 바쳐요`, 'royal', this.visits >= COMPACT_FROM ? { compact: true } : {});
           g.audio.fanfare();
           g.buzz([25, 30, 25, 30, 40]);
         }
@@ -975,7 +904,7 @@ class RoyalDirector {
         if (this.k >= 1) {
           this.state = 'wait';
           this.tLeft = R.stay;
-          this.rushing = !this.menu;
+          this.rushing = true;
           this.kingdom.bar && (this.kingdom.bar.shop.spawnT = 0);
           // 썰매는 카운터 쪽(동쪽)을 본다
           this.sled.rotation.y = 0;
@@ -988,14 +917,13 @@ class RoyalDirector {
         _p.copy(this.stop);
         _p.y += 2.9;
         const ratio = Math.max(0, this.tLeft / R.stay);
-        g.ui.bubble('royal', _p, `${ICON.crown}${this.menu ? this.padHtml() : `${ICON.otoro}<b>${this.got}/${this.need}</b>`}<span class="pat" style="--p:${(Math.ceil(ratio * 20) / 20).toFixed(2)}"></span>`, this.tLeft < R.almost ? 'order now gourmet late' : 'order now gourmet');
+        g.ui.bubble('royal', _p, `${ICON.crown}${ICON.otoro}<b>${this.got}/${this.need}</b><span class="pat" style="--p:${(Math.ceil(ratio * 20) / 20).toFixed(2)}"></span>`, this.tLeft < R.almost ? 'order now gourmet late' : 'order now gourmet');
         // 임금님 발판에 서 있으면 카운터에 있던 대뱃살도 하나씩 썰매로 간다(갓 썬 것은 해체대가 serving()을 보고 바로 보낸다).
         // 마지막 접시를 받으면 그 자리에서 만족으로 끝난다(아래 시간 끝과 겹치지 않게 state를 다시 본다)
         const bar = this.kingdom.bar;
         this.pullT -= dt;
         if (this.pullT <= 0 && this.onPad && this.wants()) {
-          const k = this.menu && g.player.carry.kinds().find((kind) => this.owed(kind) > 0);
-          const dish = k ? g.player.carry.takeKind(k) : (!this.menu || this.owed('otoro') > 0) && bar?.shop.stack.count ? bar.shop.stack.take() : null;
+          const dish = bar?.shop.stack.count ? bar.shop.stack.take() : null;
           if (dish) {
             this.pullT = PULL;
             this.receive(dish);
@@ -1042,7 +970,8 @@ class RoyalDirector {
     }
   }
 
-  // full: 다 받았다(왕실 만족). 받은 접시 값(만족이면 payMult배 + 팁)을 카운터 돈다발로
+  // full: 다 받았다(왕실 만족). 받은 접시 값(만족이면 payMult배 + 팁)을 카운터 돈다발로.
+  // 4단계에서는 만족할 때마다 왕실 총애가 오르고(섬 장식), 값은 지금 수입에 맞춰 커진다. 섬 돈다발이 금고인 때라 이 돈만 손으로 줍는다(manual)
   finish(full) {
     if (this.state !== 'wait') return;
     const g = this.game;
@@ -1050,18 +979,15 @@ class RoyalDirector {
     const bar = this.kingdom.bar;
     let total = 0;
     for (const m of this.tray.items) total += g.dishPrice(m);
+    const late = g.isLate();
     if (full) {
-      const mult = 1 + FAVOR.payStep * this.kingdom.favor;
-      total = this.menu ? g.rateReward(this.menu.base, 1, mult) : total * R.payMult + R.tip;
+      total = total * R.payMult + R.tip;
+      if (late) total = g.rateReward(total, 1, 1 + FAVOR.payStep * this.kingdom.favor);
     }
-    const favored = full && this.menu && this.kingdom.gainFavor();
+    const favored = full && this.kingdom.gainFavor();
     total = Math.round(total);
-    if (total > 0) {
-      if (!this.menu) g.emit('sale', 'otoro', total);
-      else for (const m of this.tray.items) g.emit('sale', m.userData.kind, total / this.tray.count);
-    }
+    if (total > 0) g.emit('sale', 'otoro', total);
     this.rushing = false;
-    if (this.menu) this.lastMiss = !full;
     this.state = 'leave';
     this.k = 0;
     _p.copy(this.stop);
@@ -1069,18 +995,17 @@ class RoyalDirector {
     if (total > 0 && bar) {
       const bills = Math.min(24, Math.max(1, Math.round(total / 2500)));
       const each = Math.floor(total / bills);
-      for (let i = 0; i < bills; i++) bar.cash.addBill(i === bills - 1 ? total - each * (bills - 1) : each, _p, i * 0.05, false, !!this.menu);
+      for (let i = 0; i < bills; i++) bar.cash.addBill(i === bills - 1 ? total - each * (bills - 1) : each, _p, i * 0.05, false, late);
       g.addRevenue(total);
       g.stats.royalRevenue += total;
     }
     _p.y += 1.2;
     if (full) {
-      const key = this.menu ? `royals${this.stage}` : 'royals';
-      const got = ++g.stats[key];
-      const need = this.menu ? g.needsOf(STAGES[this.stage - 1].finale).royals : g.needGoal('royals');
+      const got = ++g.stats.royals;
+      const need = g.needGoal('royals');
       g.ui.floatText(_p, `+$${total.toLocaleString('en-US')} 왕실 만족!`, 'money tip big');
       // 금액 뒤에는 조사를 붙이지 않는다('$45,600'은 '달러'로도 숫자로도 읽혀 을·를이 하나로 안 맞는다)
-      const progress = need > 0 && got <= need ? `${this.menu ? '왕실 행차' : '왕관까지'} ${got}/${need}` : `임금님이 $${total.toLocaleString('en-US')} 줬어요`;
+      const progress = need > 0 && got <= need ? `왕관까지 ${got}/${need}` : `임금님이 $${total.toLocaleString('en-US')} 줬어요`;
       if (favored) g.ui.toast(`왕실 총애 Lv.${this.kingdom.favor}`, `섬이 더 화려해졌어요 · ${progress}`, 'royal');
       else g.ui.toast('왕실 만족!', progress, 'royal');
       g.audio.orderDone();
@@ -1109,51 +1034,18 @@ class RoyalDirector {
   // (visits 그대로) 다음 행차는 간격의 긴 끝 뒤에 온다. 받은 접시는 카운터로 접는다(Kingdom.serialize).
   serialize() {
     const t = this.state === 'off' ? Math.max(0, Math.round(this.t * 10) / 10) : this.gap()[1];
-    const open = this.menu && this.live ? {
-      stage: this.stage,
-      perDish: Object.values(this.menu.dishes)[0],
-      state: this.state,
-      k: this.k,
-      left: this.tLeft,
-      tray: this.tray.items.map((m) => [m.userData.kind, m.userData.gold ? 1 : 0]),
-    } : null;
-    return { t, visits: this.visits, ...(this.lastMiss ? { missed: true } : {}), ...(open ? { open } : {}) };
+    return { t, visits: this.visits };
   }
 
   // 대관식 조건이 남은 판은 다음 행차가 짧은 간격(everyPre)의 끝 값보다 늦지 않다(그 간격이 없던 때의 저장도 맞춘다)
   restore(d) {
     const R = ECON.kingdom.royal;
-    const late = this.game.unlocked.has('partygate');
-    this.lastMiss = late && d?.missed === true;
     const [a, b] = R.resumeClamp;
     const limit = this.gap()[1];
     const v = d && typeof d === 'object' ? finiteNum(d.t) : NaN;
-    this.t = Number.isFinite(v) ? Math.min(late ? limit : Math.min(b, limit), Math.max(a, v)) : R.resumeIn;
+    this.t = Number.isFinite(v) ? Math.min(b, limit, Math.max(a, v)) : R.resumeIn;
     const n = d && typeof d === 'object' ? Math.floor(finiteNum(d.visits)) : NaN;
     this.visits = Number.isFinite(n) ? Math.max(0, Math.min(99, n)) : 0;
-    const o = d?.open;
-    const g = this.game;
-    if (!o || !Number.isInteger(o.stage) || !ECON.kingdom.royalMenus[o.stage] || o.stage > ladderStage(g) || !['come', 'wait'].includes(o.state)) return;
-    this.setMenu(o.stage, o.perDish === undefined || o.perDish === 8);
-    this.state = o.state;
-    this.k = Math.max(0, Math.min(1, finiteNum(o.k) || 0));
-    this.tLeft = Math.max(0, Math.min(R.stay, finiteNum(o.left) || 0));
-    this.sled.visible = true;
-    this.sled.position.copy(this.state === 'wait' ? this.stop : this.from);
-    if (this.king) this.king.visible = true;
-    for (const [kind, gold] of asList(o.tray).filter(Array.isArray).slice(0, this.need)) {
-      if (!(this.owed(kind) > 0)) continue;
-      const m = quiet(() => g.pools.item(kind, gold === 1));
-      g.scene.add(m);
-      if (this.got + 1 >= this.need) {
-        const dst = kind === 'otoro' ? this.kingdom.bar?.shop.stack : null;
-        (dst || g.player.carry).add(m, { instant: true });
-        break;
-      }
-      this.tray.add(m, { instant: true });
-      this.remaining[kind]--;
-      this.got++;
-    }
   }
 }
 
@@ -1336,8 +1228,9 @@ export class Kingdom {
     this.royal = new RoyalDirector(this.game, this, animate);
   }
 
+  // 왕실 총애: 4단계에서 행차를 만족시킬 때마다 한 칸(상한 FAVOR_CAP). 섬 장식이 한 벌씩 늘고 행차 값이 payStep씩 오른다
   gainFavor() {
-    if (!this.game.unlocked.has('partygate') || this.favor >= FAVOR_CAP) return false;
+    if (!this.game.isLate() || this.favor >= FAVOR_CAP) return false;
     this.favor++;
     this.drawFavor();
     return true;
@@ -1456,7 +1349,7 @@ export class Kingdom {
   // 왕실 행차 동안 해체 발판에 서야 하나: 장인 전이고 해체대에 참다랑어가 있으면(직접 썬 접시가 바로 왕에게 간다)
   serveAtBlock() {
     const B = this.bar;
-    return !this.royal?.menu && !!B && !B.cutterHired && !!B.onBoard;
+    return !!B && !B.cutterHired && !!B.onBoard;
   }
 
   // 왕실 행차 동안 설 곳 [x, z]: 해체 발판(serveAtBlock) 또는 임금님 발판(갓 썬 것과 카운터의 대뱃살이 왕에게 간다)
@@ -1563,7 +1456,7 @@ export class Kingdom {
       pens: this.pens.map((p) => (p ? p.serialize() : null)),
       // 끝나지 않은 행차의 썰매 접시는 카운터로 접는다(그 행차는 놓친 것으로 세고 다음 행차는 간격의 가장 긴 값 뒤에 온다). 돌아가는 썰매의 접시는
       // 이미 값을 치러 돈다발에 들어 있다: 접으면 같은 접시를 두 번 판다
-      bar: this.bar ? this.bar.serialize(this.royal && this.royal.live && !this.royal.menu ? this.royal.tray.goldFlags() : []) : null,
+      bar: this.bar ? this.bar.serialize(this.royal && this.royal.live ? this.royal.tray.goldFlags() : []) : null,
       royal: this.royal ? this.royal.serialize() : null,
       ...(this.favor ? { favor: this.favor } : {}),
     };
@@ -1588,9 +1481,8 @@ export class Kingdom {
     // 왕실 썰매에 실려 있던 접시는 serialize가 카운터 몫으로 접어 두었다
     if (this.bar) this.bar.restore(d.bar);
     if (this.royal) this.royal.restore(d.royal);
-    if (g.unlocked.has('partygate')) {
-      this.favor = Math.max(0, Math.min(FAVOR_CAP, Math.floor(finiteNum(d.favor)) || 0));
-      this.drawFavor();
-    }
+    // 총애 칸은 4단계를 겪은 판에만 있다(옛 4~6단계 판에서 옮겨 온 저장은 문을 열기 전에도 장식을 그대로 둔다)
+    this.favor = Math.max(0, Math.min(FAVOR_CAP, Math.floor(finiteNum(d.favor)) || 0));
+    this.drawFavor();
   }
 }

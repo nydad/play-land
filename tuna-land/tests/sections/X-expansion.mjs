@@ -5,9 +5,9 @@ export const title = 'X. 1단계 개편과 2단계 부두 시장';
 
 // 2단계 해금(표의 차례대로). 규칙 5부터 줄기마다 늘어서(덮밥 일꾼·회전 초밥, 항구 등) 표에서 읽는다
 const STAGE2 = [...STAGE2_IDS];
-// 3단계부터(박람회 뒤) 해금 수: 박람회 전에는 해금 칩의 전체에 세지 않는다(4·5단계는 그 앞 단계 끝 뒤에)
+// 3단계부터(박람회 뒤) 해금 수: 박람회 전에는 해금 칩의 전체에 세지 않는다(4단계는 대관식 뒤에)
 const S3N = UNLOCKS.filter((u) => u.step > LAST_STEP2).length;
-// 3단계부터(박람회 뒤) 해금: 1단계 판을 만들 때 뺀다(4·5단계 해금도 함께)
+// 3단계부터(박람회 뒤) 해금: 1단계 판을 만들 때 뺀다(4단계 해금도 함께)
 const STAGE3 = UNLOCKS.filter((u) => u.step > LAST_STEP2).map((u) => u.id);
 
 export default async function ({ open, check }) {

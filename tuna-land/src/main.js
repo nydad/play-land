@@ -11,12 +11,12 @@ import { adminStage, initAdmin, restartForAdmin, buyAdminDoor } from './admin.js
 import { initPlayLand } from './playland.js';
 // 메뉴 설정과 낮은 세로 화면의 완성 카드 간격
 import './css/menu.css';
-// 4~6단계 공통 딱지와 카드 테를 불러온다. 참치 나라와 참치 페스티벌의 덧꾸밈은 nation.js와 festival.js가 각각 불러온다.
-import './css/stages6.css';
+// 4단계 딱지·완성 카드 테·할 일 줄
+import './css/stage4.css';
 // 화면 위의 것들에 씌우는 스티커 껍질(크기·자리는 그대로)
 import './css/skin.css';
 
-// 4~6단계 완성 카드(#finale4·#finale5·#finale6)는 단계 조각 자료로 짓는다(1~3단계 카드는 index.html)
+// 4단계 완성 카드(#finale4)는 단계 조각 자료로 짓는다(1~3단계 카드는 index.html)
 buildStageCards(document.body);
 
 const params = new URLSearchParams(location.search);
@@ -412,7 +412,7 @@ $('btn-retry3').addEventListener('click', () => {
   $('reset-confirm').hidden = false;
   $('btn-reset').hidden = true;
 });
-// 4~6단계 완성 카드(#finale4~#finale6)에도 계속 장사하기와 새 캠프로 기록 도전 단추를 잇는다.
+// 4단계 완성 카드(#finale4)에도 계속 장사하기와 새 캠프로 기록 도전 단추를 잇는다.
 for (const id of CARD_IDS) {
   const n = Number(id.slice(6));
   if (!(n >= 4)) continue;
@@ -469,7 +469,7 @@ async function init() {
   }
   game.setCamNear(loadNear(), true);
   setViewButtons();
-  // 완성 카드(1~6단계)가 뜨기 직전에 부른다.
+  // 완성 카드(1~4단계)가 뜨기 직전에 부른다.
   game.onFinale = () => {
     // 단계 끝을 사고 카드가 뜨기를 기다리는 동안 연 캠프 계획은 두 화면이 겹치지 않게 닫는다.
     if (planUI.isOpen()) planUI.close();

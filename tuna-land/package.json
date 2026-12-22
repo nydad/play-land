@@ -1,7 +1,7 @@
 {
   "name": "tuna-land",
   "private": true,
-  "version": "4.1.0",
+  "version": "5.0.0",
   "type": "module",
   "description": "참치랜드(Tuna Land) — 참치를 잡아 레이저로 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 아케이드 게임",
   "scripts": {

@@ -15,6 +15,8 @@ const $ = (id) => document.getElementById(id);
 const MONEY = new Intl.NumberFormat('en-US');
 const LOCK = '<svg class="g-lock" viewBox="0 0 12 14" width="10" height="12" aria-hidden="true"><rect x="1" y="6" width="10" height="7.5" rx="1.8" fill="currentColor"/><path d="M3.4 6.4V4.5a2.6 2.6 0 0 1 5.2 0v1.9" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>';
 const CHECK = '<svg class="g-check" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true"><path d="M2.5 7.4l3 3 6-6.6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// 돈으로 사지 않고 놀아서 여는 칸(by: 'play')이 열리는 까닭
+const PLAY_HOW = '바다에서 새 친구를 만나면 열려요';
 // 단계 줄(config 단계 표): 단계 n은 앞 단계 끝 마디 뒤 ~ 제 끝 마디. 앞 단계 끝 이름(game.finaleName)은 '…을 열면 이어져요'에 쓴다
 const STAGES = STAGE_TABLE.filter((s) => s.ready !== false).map((s) => ({ n: s.n, name: `${s.n}단계 · ${s.n === 1 ? '참치 캠프' : s.name}`, first: (LAST_STEP[s.n - 1] || 0) + 1, last: LAST_STEP[s.n] }));
 
@@ -86,7 +88,8 @@ export function initPlanUI({ getGame, onToggle }) {
 
   // 칸 아래 한 줄: 지었으면 ✓, 지금 차례면 값, 다음 차례·단계 끝이면 자물쇠와 까닭(강화 칸은 다음 단계 값, 단계는 칸 위 꼬리표)
   function statusHTML(s) {
-    if (s.owned) return `${CHECK}<span>지었어요</span>`;
+    if (s.owned) return `${CHECK}<span>${s.play ? '열었어요' : '지었어요'}</span>`;
+    if (s.play) return `${LOCK}<span>친구를 만나면</span>`;
     if (s.visible) return `$${MONEY.format(s.remaining)}`;
     if (s.missing.length) return `${LOCK}<span>${s.missing.length > 1 ? `${s.missingNames[0]} 외 ${s.missing.length - 1}` : s.missingNames[0]} 필요</span>`;
     if (s.final) return `${LOCK}<span>다 지으면</span>`;
@@ -95,7 +98,8 @@ export function initPlanUI({ getGame, onToggle }) {
 
   function nodeLabel(s) {
     let st;
-    if (s.owned) st = '지었어요';
+    if (s.owned) st = s.play ? '열었어요' : '지었어요';
+    else if (s.play) st = PLAY_HOW;
     else if (s.visible && s.lock) st = `${MONEY.format(s.remaining)}달러, ${s.lock} 채워야 열려요`;
     else if (s.visible) st = `${MONEY.format(s.remaining)}달러${s.affordable ? ', 지금 살 수 있어요' : ''}`;
     else if (s.missing.length) st = `잠김, 먼저 ${s.missingNames.join(', ')} 필요`;
@@ -311,6 +315,10 @@ export function initPlanUI({ getGame, onToggle }) {
         st = s.affordable ? `Lv.${s.level + 1}로 올릴 수 있어요 · ${price}` : `Lv.${s.level + 1}까지 ${price} · $${MONEY.format(Math.max(0, s.remaining - Math.floor(game.money)))} 더 모아요`;
         need = `지금 Lv.${s.level} · ${s.now}`;
       }
+    } else if (s.play) {
+      // 돈이 아니라 놀아서 여는 칸(값도 바닥 패드도 없다)
+      st = s.owned ? '이미 열었어요' : '사지 않고 만나요';
+      need = s.owned ? '' : PLAY_HOW;
     } else if (s.owned) st = '이미 지었어요';
     else if (s.visible) {
       if (s.lock) st = price;

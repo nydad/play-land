@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeRail } from './art/party.js';
+import { makeRail } from './art/shared.js';
 import { quiet } from './fx.js';
 
 const GAP = 0.55;

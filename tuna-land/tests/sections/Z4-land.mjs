@@ -1,0 +1,294 @@
+// 4단계 참치랜드(뼈대): 문 앞에는 아무것도 없고, 출항 뒤 첫 줄·할 일, 바다 친구를 사귄 만큼 놀이기구가 서고(패드 없이), 첫 친구부터 공원에 걸어 들어가고,
+// 셋이 차면 광장의 끝 패드가 떠서 게임이 끝난다. 저장 → 불러오기, 문 뒤의 왕실 행차(총애·간격·값), 계산 전 바구니, 폰 상태 딱지 두 줄,
+// 문 뒤 패드가 설비의 칸에 걸치지 않고 걸어서 닿는지, 콘솔 에러
+import { ECON, PARK, STAGES, STAGE_IDS, UNLOCKS } from '../../src/config.js';
+
+export const title = 'Z4. 4단계 참치랜드';
+
+const S4 = STAGES.at(-1);
+const RIDES = UNLOCKS.filter((u) => STAGE_IDS[4].has(u.id) && u.by === 'play').map((u) => u.id);
+
+// n단계 시작 판: 카드를 닫고 사건을 멀리 미룬다(이 구역은 때를 직접 정한다)
+const SETUP = (n) => `(() => {
+  const T = window.tunaDock;
+  const g = T.game;
+  g.ui.headless = true;
+  T.start();
+  g.tut = 4;
+  ${n ? `T.jump(${n});` : ''}
+  g.alwaysPresent = true;
+  window.__calm = () => {
+    for (const x of [g.whale, g.tide, g.giant, g.kingdom && g.kingdom.royal, g.orders, g.market && g.market.tour]) if (x) x.t = 1e9;
+    if (g.whale) g.whale.gated = false;
+  };
+  window.__calm();
+  for (const el of document.querySelectorAll('.screen[id^="finale"]')) el.hidden = true;
+  g.paused = false;
+  g.simulate(0.3);
+})()`;
+
+// 걸어서 닿나: 0.25 격자, 반지름 0.38로 플레이어 자리에서 번진다(페이지 안에서 돈다)
+const REACH = `((x, z) => {
+  const g = window.tunaDock.game;
+  const cs = 0.25;
+  const key = (i, j) => i * 4096 + j;
+  const at = (v) => Math.round(v / cs);
+  const seen = new Set([key(at(g.player.x) + 512, at(g.player.z) + 512)]);
+  const q = [[at(g.player.x), at(g.player.z)]];
+  const [ti, tj] = [at(x), at(z)];
+  while (q.length) {
+    const [i, j] = q.pop();
+    if (Math.abs(i - ti) <= 1 && Math.abs(j - tj) <= 1) return true;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const k = key(i + di + 512, j + dj + 512);
+      if (seen.has(k) || !g.walkable((i + di) * cs, (j + dj) * cs, 0.38)) continue;
+      seen.add(k);
+      q.push([i + di, j + dj]);
+    }
+  }
+  return false;
+})`;
+
+export default async function ({ open, check }) {
+  // ───── 1. 문 앞 → 출항 → 친구 셋 → 개장의 밤 ─────
+  {
+    const { ctx, page, errors } = await open('?nosave&nofx&fixed');
+    await page.evaluate(SETUP(4));
+    const r = await page.evaluate(`(({ rides, park, door, finale }) => {
+      const T = window.tunaDock;
+      const g = T.game;
+      const reach = ${REACH};
+      const seen = () => g.pads.filter((p) => p.visible && !p.done).map((p) => p.def.id);
+      const plaza = park.plaza;
+      const out = { before: { mod: !!g.mods.land, late: g.isLate(), pads: seen(), plaza: reach(...plaza) } };
+      g.addMoney(1e7);
+      g.unlock(door, true);
+      window.__calm();
+      g.simulate(3);
+      const a = g.arrow;
+      out.door = { mod: !!g.mods.land, late: g.isLate(), pads: seen(), plaza: reach(...plaza), text: g.ui.goalShown, teach: !!g.ui.goalTeach, arrow: a.visible, todo: g.mods.land.todo().map((t) => t.text) };
+      g.simulate(25);
+      out.after = { text: g.ui.goalShown, rec: g.recommend ? (g.recommend() || {}).id || null : null };
+      const L = g.mods.land;
+      out.friends = [];
+      for (let n = 1; n <= rides.length; n++) {
+        L.befriend(n);
+        g.simulate(1);
+        out.friends.push([g.stats.friends, rides.filter((id) => g.unlocked.has(id)).length, reach(...plaza), seen().join()]);
+      }
+      // 되돌아가거나 넘치지 않는다
+      L.befriend(0);
+      L.befriend(99);
+      out.clamp = g.stats.friends;
+      // 울타리 줄에서 못 서는 폭: 한 걸음(가장 느린 프레임에서도 0.6 m 아래)에 건너뛸 수 없게 0.9 m가 넘는다
+      const blocked = (x) => {
+        let n = 0;
+        for (let z = park.z0 - 1; z <= park.z0 + 1; z += 0.05) if (!g.walkable(x, z, 0.38)) n++;
+        return n * 0.05 >= 0.9;
+      };
+      out.gap = [reach(park.gate.x0 + 1.4, park.z0), blocked(park.gate.x0 - 1.5), blocked(park.gate.x1 + 1.5), blocked(2.5), blocked(park.gate.x0 + 1.4)];
+      out.todo = L.todo();
+      const p = g.padById.get(finale);
+      out.pad = [p.visible, p.x, p.z, reach(p.x, p.z)];
+      out.card0 = !!g.lateDone[4];
+      T.teleport(p.x, p.z);
+      for (let i = 0; i < 30 * 20 && !g.unlocked.has(finale); i++) g.update(1 / 30);
+      out.end = [g.unlocked.has(finale), !!g.lateDone[4], g.hookErrors || 0];
+      return out;
+    })(${JSON.stringify({ rides: RIDES, park: PARK, door: S4.door, finale: S4.finale })})`);
+    check('Z4: 문을 사기 전에는 단계 모듈도 공원 길도 없고, 보이는 패드는 출항 하나', !r.before.mod && !r.before.late && r.before.pads.join() === S4.door && !r.before.plaza, JSON.stringify(r.before));
+    check(`Z4: 출항 뒤 첫 줄 '${S4.first}'(큰 글씨·화살표·할 일 줄), 놀이기구 패드는 뜨지 않고 공원은 아직 닫혀 있다`,
+      r.door.mod && r.door.late && r.door.text === S4.first && r.door.teach && r.door.arrow && r.door.todo.join() === S4.first && r.door.pads.length === 0 && !r.door.plaza, JSON.stringify(r.door));
+    check('Z4: 첫 줄이 끝난 뒤에는 돈이 많아도 설치하러 가라고 하지 않고 바다 친구 수를 말한다', /바다 친구 0\/3/.test(r.after.text) && !/설치/.test(r.after.text), JSON.stringify(r.after));
+    check('Z4: 친구 하나에 놀이기구 하나, 첫 친구부터 공원 광장까지 걸어간다, 끝 패드는 셋이 다 서면 뜬다',
+      r.friends.every(([n, rides, plaza], i) => n === i + 1 && rides === i + 1 && plaza) && r.friends.map((f) => f[3]).join('|') === `||${S4.finale}` && r.clamp === RIDES.length && r.todo === null, JSON.stringify(r));
+    check('Z4: 울타리는 토막 난 자리로만 지나간다', r.gap.join() === 'true,true,true,true,false', JSON.stringify(r.gap));
+    check('Z4: 끝 패드는 공원 광장에 있고 걸어서 닿으며, 밟고 서서 사면 4단계가 끝난다',
+      r.pad.join() === `true,${PARK.plaza.join()},true` && !r.card0 && r.end.join() === 'true,true,0', JSON.stringify([r.pad, r.card0, r.end]));
+    check('Z4-1: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+
+  // ───── 2. 저장 → 불러오기: 친구 수·놀이기구·열린 공원이 그대로, 돈은 늘지도 줄지도 않는다. 계산 전 바구니의 스테이크는 판매대로 한 번만 ─────
+  for (const n of [0, 2]) {
+    const { ctx, page, errors } = await open('?nosave&nofx&fixed');
+    await page.evaluate(SETUP(4));
+    const a = await page.evaluate(`((n) => {
+      const g = window.tunaDock.game;
+      g.unlock('${S4.door}', false);
+      window.__calm();
+      g.mods.land.befriend(n);
+      g.simulate(5);
+      const sh = g.tables[0].shop;
+      const drop = (s) => s.clear((m) => g.pools.release(m));
+      for (const c of sh.queue) drop(c.basket);
+      if (!sh.queue.length) sh.spawn();
+      drop(sh.stack);
+      sh.stack.refill([0, 0], 'steak');
+      const base = g.serialize().tables[0];
+      sh.queue[0].basket.refill([1], 'steak');
+      const save = JSON.parse(JSON.stringify(g.serialize()));
+      return { base, save, piles: g.cashPiles().map((p) => p.total), vaults: g.cashPiles().filter((p) => p.auto).length, money: g.money };
+    })(${n})`);
+    check(`Z4 저장(친구 ${n}): 판은 { friends: ${n} }만 적고, 계산 전 바구니의 황금 스테이크는 판매대 몫으로 적는다`, JSON.stringify(a.save.mods.land) === JSON.stringify({ friends: n }) && a.save.tables[0].join() === [...a.base, 1].join(), JSON.stringify([a.save.mods, a.base, a.save.tables[0]]));
+    await ctx.close();
+    const b = await open('?nosave&nofx&fixed', `window.claude = { hot: { data: { save: ${JSON.stringify(a.save)} } } };`);
+    const back = await b.page.evaluate(`(() => {
+      const g = window.tunaDock.game;
+      const reach = ${REACH};
+      const out = { friends: g.stats.friends, rides: ${JSON.stringify(RIDES)}.filter((id) => g.unlocked.has(id)).length, late: g.isLate(), plaza: reach(${PARK.plaza.join()}), piles: g.cashPiles().map((p) => p.total), vaults: g.cashPiles().filter((p) => p.auto).length, money: g.money, table: g.serialize().tables[0], mod: g.serialize().mods.land };
+      window.tunaDock.game.ui.headless = true;
+      window.tunaDock.start();
+      g.simulate(5);
+      out.he = g.hookErrors || 0;
+      return out;
+    })()`);
+    check(`Z4 불러오기(친구 ${n}): 친구·놀이기구·공원 길이 그대로고 돈·돈다발·금고도 그대로다`,
+      back.friends === n && back.rides === n && back.late && back.plaza === n > 0 && JSON.stringify(back.mod) === JSON.stringify({ friends: n }) && back.money === Math.floor(a.money) && back.piles.join() === a.piles.join() && back.vaults === a.vaults && a.vaults > 0,
+      JSON.stringify({ back, piles: a.piles, vaults: a.vaults, money: a.money }));
+    check(`Z4 불러오기(친구 ${n}): 바구니에 있던 스테이크는 판매대에 한 번만 돌아온다`, back.table.join() === a.save.tables[0].join(), JSON.stringify(back.table));
+    check(`Z4-2(친구 ${n}): 훅 오류·콘솔 에러 없음`, back.he === 0 && errors.length === 0 && b.errors.length === 0, [...errors, ...b.errors].slice(0, 3).join(' | '));
+    await b.ctx.close();
+  }
+
+  // ───── 3. 문 뒤의 왕실 행차: 3단계 행차 그대로(간격·접시 수)이고, 만족할 때마다 총애가 하나 올라 값과 섬 장식이 커진다(상한 8) ─────
+  {
+    const { ctx, page, errors } = await open('?nosave&nofx&fixed');
+    await page.evaluate(SETUP(4));
+    const r = await page.evaluate(({ door }) => {
+      const g = window.tunaDock.game;
+      const KD = g.kingdom;
+      const R = KD.royal;
+      const cash = KD.bar.cash;
+      const cap = 8;
+      const visit = (win) => {
+        R.update(4.1, 0);
+        g.eventNow = null;
+        g.eventEnd.key = null;
+        R.t = 0;
+        R.update(0.1, 0);
+        R.update(4.1, 0);
+        const before = cash.total;
+        const state = R.state;
+        if (win) {
+          while (R.state === 'wait' && R.wants()) R.receive(g.pools.item('otoro', false));
+        } else {
+          R.tLeft = 0;
+          R.update(0.1, 0);
+        }
+        const paid = cash.total - before;
+        const need = R.need;
+        R.update(4.1, 0);
+        return { state, need, paid, gap: +R.t.toFixed(1), favor: KD.favor, sets: KD.favorDecor ? KD.favorDecor.userData.sets : 0 };
+      };
+      const out = { early: visit(true) };
+      g.unlock(door, false);
+      window.__calm();
+      g.rate = () => 0;
+      out.miss = visit(false);
+      out.wins = [];
+      for (let i = 0; i < cap + 1; i++) out.wins.push(visit(true));
+      g.rate = () => 1e9;
+      out.capped = visit(true);
+      let meshes = 0;
+      let shadows = 0;
+      KD.favorDecor.traverse((o) => {
+        if (!o.isMesh) return;
+        meshes++;
+        shadows += Number(o.castShadow || o.receiveShadow);
+      });
+      out.decor = { meshes, shadows };
+      out.save = JSON.parse(JSON.stringify(g.serialize()));
+      return out;
+    }, { door: S4.door });
+    const { payStep, cap } = ECON.kingdom.royalFavor;
+    const Q = ECON.kingdom.royal;
+    const base = r.wins[0].paid;
+    const inGap = (v) => v.gap >= Q.every[0] && v.gap <= Q.every[1];
+    check('Z4 왕실: 3단계에서는 만족해도 총애가 없고, 문 뒤에는 놓치면 그대로·만족하면 하나씩 올라 상한에서 멈춘다',
+      r.early.state === 'wait' && r.early.favor === 0 && r.early.paid > 0 && r.miss.favor === 0 && r.wins.every((w, i) => w.favor === Math.min(cap, i + 1) && w.sets === w.favor), JSON.stringify([r.early, r.miss, r.wins]));
+    check('Z4 왕실: 문 뒤의 행차도 접시 수와 간격이 3단계 그대로다', [r.miss, ...r.wins].every((v, i) => v.state === 'wait' && v.need === Q.wants[Math.min(i + 1, Q.wants.length - 1)] && inGap(v)), JSON.stringify([r.miss, r.wins]));
+    check('Z4 왕실: 총애 하나에 값이 한 칸씩 오르고(완료 직전 단계로 센다), 매출이 커도 바탕값의 몇 배까지만이다',
+      base > 0 && r.wins.every((w, i) => Math.abs(w.paid - base * (1 + payStep * Math.min(cap, i))) <= 1) && Math.abs(r.capped.paid - base * ECON.rewardCap * (1 + payStep * cap)) <= ECON.rewardCap, JSON.stringify([base, r.wins.map((w) => w.paid), r.capped.paid]));
+    check('Z4 왕실: 섬 장식은 메시 다섯까지, 그림자 없음', r.decor.meshes <= 5 && r.decor.shadows === 0, JSON.stringify(r.decor));
+    await ctx.close();
+    const b = await open('?nosave&nofx&fixed', `window.claude = { hot: { data: { save: ${JSON.stringify(r.save)} } } };`);
+    const back = await b.page.evaluate(() => {
+      const KD = window.tunaDock.game.kingdom;
+      return [KD.favor, KD.favorDecor ? KD.favorDecor.userData.sets : 0];
+    });
+    check('Z4 왕실: 다시 열어도 총애와 섬 장식이 그대로다', back.join() === `${cap},${cap}`, JSON.stringify(back));
+    check('Z4-3: 콘솔 에러 없음', errors.length === 0 && b.errors.length === 0, [...errors, ...b.errors].slice(0, 3).join(' | '));
+    await b.ctx.close();
+  }
+
+  // ───── 4. 자리: 문 뒤 패드(출항·끝 패드)는 집고 놓는 칸·돈다발·서는 자리에 걸치지 않고(서서 일하는 동안 패드가 돈을 빨아 간다) 걸어서 닿는다 ─────
+  {
+    const { ctx, page, errors } = await open('?nosave&nofx&fixed');
+    await page.evaluate(SETUP(4));
+    const r = await page.evaluate(`(({ rides, door }) => {
+      const g = window.tunaDock.game;
+      const reach = ${REACH};
+      const near = (z, x, zz) => z.r != null
+        ? Math.hypot(Math.max(0, Math.abs(z.x - x) - 1), Math.max(0, Math.abs(z.z - zz) - 1)) < z.r - 1e-6
+        : z.x0 < x + 1 - 1e-6 && z.x1 > x - 1 + 1e-6 && z.z0 < zz + 1 - 1e-6 && z.z1 > zz - 1 + 1e-6;
+      const out = { pads: [], hits: [], far: [] };
+      const look = () => {
+        const zones = [...g.sinks, ...g.sources].filter(Boolean).flatMap((s) => [s.zone, s.stand && { x: s.stand[0], z: s.stand[1], r: 0.01 }]).concat(g.cashPiles().map((p) => p.zone)).filter(Boolean);
+        for (const p of g.pads) {
+          if (!p.visible || p.done) continue;
+          out.pads.push(p.def.id);
+          for (const z of zones) if (near(z, p.x, p.z)) out.hits.push(p.def.id + ' × ' + JSON.stringify(z));
+          if (!reach(p.x, p.z)) out.far.push(p.def.id);
+        }
+        // 다른 돈다발끼리도 겹치지 않는다
+        const piles = g.cashPiles();
+        piles.forEach((a, i) => piles.slice(i + 1).forEach((b) => Math.hypot(a.zone.x - b.zone.x, a.zone.z - b.zone.z) < a.zone.r + b.zone.r - 1e-6 && out.hits.push('돈다발 ' + a.zone.x + ',' + a.zone.z)));
+      };
+      look();
+      g.unlock(door, false);
+      window.__calm();
+      g.mods.land.befriend(rides.length);
+      g.simulate(0.5);
+      look();
+      return out;
+    })(${JSON.stringify({ rides: RIDES, door: S4.door })})`);
+    check('Z4 자리: 문 뒤 패드는 집고 놓는 칸·돈다발·서는 자리에 걸치지 않는다', r.pads.join() === `${S4.door},${S4.finale}` && r.hits.length === 0, JSON.stringify(r));
+    check('Z4 자리: 문 뒤 패드에 걸어서 닿는다', r.far.length === 0, JSON.stringify(r.far));
+    check('Z4-4: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+
+  // ───── 5. 폰 상태 딱지: 4단계 판(late)은 딱지가 많아도 두 줄까지고 '1분에 $'·사건·주문 딱지는 보이는 두 줄 안. 1~3단계 판은 그대로 접힌다 ─────
+  {
+    const { ctx, page, errors } = await open('?nosave&nofx&fixed');
+    const r = await page.evaluate(async () => {
+      const T = window.tunaDock;
+      const g = T.game;
+      T.start();
+      T.freeze(true);
+      if (document.fonts) await document.fonts.ready;
+      const st = document.getElementById('status');
+      const all = { rate: '1분에 $5,413,400', order: '주문 0/40 · 3:41', gourmet: '미식가 1명 · 덮밥!', tide: '참치 떼 0:12', giant: '대왕 참치가 와요', tour: '관광객이 몰려와요 · 0:33', ship: '화물선 3/14 · 1:13', royal: '왕실 행차 3/20 · 1:02', ev4: '출항 준비 · 1:02', whale: '대왕 고래가 와요' };
+      const measure = async (late) => {
+        g.ui.setStatus({ ...all, late });
+        await new Promise((res) => setTimeout(res, 120));
+        const box = st.getBoundingClientRect();
+        const seen = (id) => {
+          const b = document.getElementById(id).getBoundingClientRect();
+          return b.height > 0 && b.top >= box.top - 1 && b.bottom <= box.bottom + 1;
+        };
+        const rows = new Set([...st.children].filter((c) => !c.hidden).map((c) => Math.round(c.getBoundingClientRect().top))).size;
+        return { h: Math.round(box.height), rows, rate: seen('rate'), ev: seen('chip-ev4'), order: seen('chip-order') };
+      };
+      const late = await measure(true);
+      const old = await measure(false);
+      T.freeze(false);
+      return { late, old };
+    });
+    check('Z4 폰 HUD: 4단계 판은 딱지 열이어도 두 줄 높이 안(돈·사건·주문 딱지가 보인다)', r.late.h <= 48 && r.late.rate && r.late.ev && r.late.order, JSON.stringify(r.late));
+    check('Z4 폰 HUD: 1~3단계 판은 예전 그대로 줄을 접는다(높이 제한 없음)', r.old.h > r.late.h && r.old.rows >= 3, JSON.stringify(r.old));
+    check('Z4-5: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await ctx.close();
+  }
+}

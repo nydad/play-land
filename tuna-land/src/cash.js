@@ -2,8 +2,7 @@
 // 3단계 왕실 등급(royal.js)으로 그 설비가 올라가면 금고 자리(auto)가 된다: 돈이 바닥에 쌓이지 않고 들어오는 대로 지갑으로 간다
 // 자리를 비우면 각 돈 자리에는 제 벌이의 capMin분어치까지 쌓인다(ECON.core.idle).
 //   돈다발  비운 뒤 돈이 쌓인 시간(heldSec: 돈이 있는 동안 흐르고, 일부를 주우면 남은 몫만큼 줄고, 다 주우면 0)이 capMin분이 되면 가득 찬다
-//           (full이며 바닥 floor달러 아래는 차지 않는다). 다 차면 판매대 카운터(shop.js)와 수출선(harbor.js)이 기다린다.
-//           참치 나라의 부두 여객선(nation.js)과 코스를 기다리는 연회 손님(festival.js)도 멈춘다. 돈을 주우면 다시 돈다.
+//           (full이며 바닥 floor달러 아래는 차지 않는다). 다 차면 판매대 카운터(shop.js)와 수출선(harbor.js)이 기다린다. 돈을 주우면 다시 돈다.
 //           사건 돈(해체쇼 팁·고래 보물·주문 썰매·행차)과 불러온 저장의 돈은 기다리게 할 수 없어 가득 차 있어도 받는다.
 //           자리 비움 동안에는 위에 서 있어도 줍지 않는다
 //   금고    자리에 있으면(game.present) 들어오는 대로 지갑으로, 자리 비움이면 제 안에 모은다(held). 모은 시간이 capMin분이면 가득 차서
@@ -70,7 +69,7 @@ export class CashPile {
   // game.alwaysPresent는 시험에서 일꾼만 도는 판을 잴 때 돈 자리가 차지 않게 한다.
   get manualCap() {
     const I = ECON.core.idle;
-    return 60 * (this.game.unlocked.has('partygate') ? I.lateCapMin : I.capMin);
+    return 60 * (this.game.isLate() ? I.lateCapMin : I.capMin);
   }
 
   get manualFull() {
@@ -109,7 +108,7 @@ export class CashPile {
     const v = this.total;
     this.auto = true;
     this.overflow = 0;
-    if (g.unlocked.has('partygate')) this.heldSec = 0;
+    if (g.isLate()) this.heldSec = 0;
     this.t = 0;
     this.streak = 0;
     // 밟고 서서 줍던 중이면 그만큼은 이미 지갑에 있다: 머리 위 금액은 띄우지 않고 비운다
@@ -264,11 +263,11 @@ export class CashPile {
     }
   }
 
-  // 자리 비움 금고 잔액은 이어 할 때 회수한다. 파티 문 뒤에는 돈다발과 금고 잔액을 함께 적는다.
+  // 자리 비움 금고 잔액은 이어 할 때 회수한다. 4단계 문(출항) 뒤에는 돈다발과 금고 잔액을 함께 적는다.
   serialize() {
     const vals = this.stack.items.map((b) => b.userData.value);
     if (this.overflow) vals.push(this.overflow);
-    if (this.auto && this.game.unlocked.has('partygate')) return { pile: vals, vault: this.held };
+    if (this.auto && this.game.isLate()) return { pile: vals, vault: this.held };
     if (this.held > 0) vals.push(this.held);
     return vals;
   }
@@ -276,8 +275,8 @@ export class CashPile {
   // 불러온 판에서는 금고 잔액만 지갑으로 옮기고 돈다발은 제자리에 둔다.
   // 손댄 저장의 합이 무한대가 되면 다시 저장할 때 null이 되므로, 더미 합은 MONEY_MAX까지만 받고 넘는 몫은 버린다.
   restore(values) {
-    const late = this.game.unlocked.has('partygate');
-    // 파티 문 뒤 옛 배열은 돈다발이다. 새 저장은 금고 몫을 따로 적는다.
+    const late = this.game.isLate();
+    // 4단계 문 뒤의 배열은 돈다발이다. 그 뒤 저장은 금고 몫을 따로 적는다.
     let vault = 0;
     if (late && values && !Array.isArray(values)) {
       vault = Number.isFinite(values.vault) ? Math.max(0, values.vault) : 0;

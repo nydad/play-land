@@ -42,7 +42,6 @@ export class Harpoon {
     }
     // 받침·자루·미늘을 재질별 한 덩어리로 합친다(그리기 수를 줄인다). 촉은 작살 Group에 남긴다: 강철 작살(upgradelook.js addSteel)이 촉을 찾아 숨긴다.
     // 부품은 부팅 때 quiet 밖에서 지어 three uuid 수와 판의 난수 차례를 지킨다. 합치기만 따로 도는 난수(fx.js aside) 안에서 한다.
-    // 거치대 Group은 그대로 두어 금빛 작살대가 자리를 보고 숨길 수 있게 한다(festival.js addLauncher).
     const tip = mat('#c9d3dc', { metalness: 0.7, roughness: 0.25 });
     aside(() => mergeStatic(rack, (o) => o.material === tip, { exact: true }));
     rack.position.set(x + 1.3, DECK_Y, z - 0.3);

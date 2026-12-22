@@ -1,9 +1,9 @@
 // U. 캠프 계획(마디 줄)·추천·해금 순서(마디 공개)
 // 마디 표(STEPS)에 기대값을 맞춘다: 몇 칸이 어느 줄에 뜨는지는 config.js의 마디에서 그때그때 뽑는다
-import { UNLOCKS, STEPS, LAST_STEP1, STAGE_IDS, STAGE_READY } from '../../src/config.js';
+import { UNLOCKS, STEPS, LAST_STEP1, STAGES, STAGE_IDS } from '../../src/config.js';
 
-// 계획 화면 머리글의 4·5단계 줄(그 단계가 준비됐을 때만)
-const LATER = (STAGE_READY[4] ? ',4단계 · 참치 파티 · 대관식을 열면 이어져요' : '') + (STAGE_READY[5] ? ',5단계 · 참치 나라 · 왕의 파티를 열면 이어져요' : '') + (STAGE_READY[6] ? ',6단계 · 참치 페스티벌 · 참치 나라의 날을 열면 이어져요' : '');
+// 계획 화면 머리글의 4단계 줄
+const LATER = ',4단계 · 참치랜드 · 대관식을 열면 이어져요';
 
 export const title = 'U. 캠프 계획·추천·해금 순서';
 
@@ -121,14 +121,14 @@ export default async function ({ open, check }) {
     });
     check(
       'treeState는 UNLOCKS 한 줄에 한 칸이고 마디(step·when)와 단계 끝(final: 축제·박람회)을 안다',
-      ts.len === UNLOCKS.length && ts.order && ts.keys === 'affordable,cost,desc,final,hint,icon,id,lock,missing,name,owned,rec,remaining,stage,stage2,stage3,step,visible,when' &&
-        ts.when.now === STEPS[0].length && ts.when.next === STEPS[1].length && !ts.when.done && ts.visible.join() === [...STEPS[0]].sort().join() && ts.final.join() === 'festival,expo,coronation,kingparty,nationday,banquet',
+      ts.len === UNLOCKS.length && ts.order && ts.keys === 'affordable,cost,desc,final,hint,icon,id,lock,missing,name,owned,play,rec,remaining,stage,stage2,stage3,step,visible,when' &&
+        ts.when.now === STEPS[0].length && ts.when.next === STEPS[1].length && !ts.when.done && ts.visible.join() === [...STEPS[0]].sort().join() && ts.final.join() === STAGES.map((s) => s.finale).join(),
       JSON.stringify(ts),
     );
     const r0 = await rows(page);
     const e0 = expectAt(1);
     check(
-      '처음 연 계획 화면: 지금 차례(1칸)·다음 차례(3칸)·마지막 차례(축제)만 칸으로 보이고, 그 사이는 남은 수 한 줄, 2~5단계는 머리글 한 줄씩',
+      '처음 연 계획 화면: 지금 차례(1칸)·다음 차례(3칸)·마지막 차례(축제)만 칸으로 보이고, 그 사이는 남은 수 한 줄, 2~4단계는 머리글 한 줄씩',
       rowsOk(r0, e0) && r0.nowHead.join() === `지금 차례 · 1/${LAST_STEP1}` && r0.stages.join() === '1단계 · 참치 캠프,2단계 · 부두 시장 · 축제를 열면 이어져요,3단계 · 참치 왕국 · 박람회를 열면 이어져요' + LATER && r0.meta.includes(`해금 0/${N1}`),
       JSON.stringify({ r0, e0 }),
     );
@@ -223,8 +223,8 @@ export default async function ({ open, check }) {
     );
     await page.click('#btn-plan-close');
     const save = await ev(() => JSON.parse(JSON.stringify(window.tunaDock.game.serialize())));
-    // 지금 저장 꼴은 v4·규칙 번호 7(game.js SAVE_V·RULES)
-    check('v4 저장에 규칙 번호(7: 여섯 단계 판)가 들어가고, 해금 순서(log)·목표(pin) 칸은 없다', save.v === 4 && save.rules === 7 && !('pin' in save) && !('log' in save) && save.unlocked.includes('armA'), JSON.stringify({ v: save.v, rules: save.rules, pin: save.pin, log: save.log }));
+    // 지금 저장 꼴은 v5·규칙 번호 8(game.js SAVE_V·RULES)
+    check('v5 저장에 규칙 번호(8: 네 단계 판)가 들어가고, 해금 순서(log)·목표(pin) 칸은 없다', save.v === 5 && save.rules === 8 && !('pin' in save) && !('log' in save) && save.unlocked.includes('armA'), JSON.stringify({ v: save.v, rules: save.rules, pin: save.pin, log: save.log }));
     check('U1: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
 
@@ -387,7 +387,7 @@ export default async function ({ open, check }) {
       r1.two.kicker === '부두 시장에 박람회가 열렸어요' && r1.two.share && r1.two.fits && !!r1.two.stored && r1.two.stored.time === r1.two.expo && r1.two.stored.fest === r1.two.fest && r1.two.best.includes(r1.two.total) && r1.two.time1 !== '-' && r1.two.time2 !== '-',
       JSON.stringify(r1.two),
     );
-    check('저장에는 규칙 7이 적히고 해금 순서(log) 칸은 없다', !!r1.two.save && r1.two.save.rules === 7 && r1.two.save.log === false, JSON.stringify(r1.two.save));
+    check('저장에는 규칙 8이 적히고 해금 순서(log) 칸은 없다', !!r1.two.save && r1.two.save.rules === 8 && r1.two.save.log === false, JSON.stringify(r1.two.save));
     await nextRun();
     const r2 = await run(40);
     check(

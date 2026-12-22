@@ -10,6 +10,9 @@ export const ICON = {
     '<svg viewBox="0 0 28 18" width="27" height="17" aria-hidden="true"><path d="M3 9c4-5.5 13-6 19-1.4l4-3.2-1 4.6 1 4.6-4-3.2C16 15 7 14.5 3 9z" fill="#9fc4d8" stroke="#2d5a78" stroke-width="1.2" stroke-linejoin="round"/><path d="M4.5 8.2c4.5-3.6 11.5-3.8 16.6-.6" stroke="#2d5a78" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="7" cy="8.6" r="1.2" fill="#141c24"/><g fill="#1d2f3f"><circle cx="11" cy="9.4" r=".7"/><circle cx="13.5" cy="9.6" r=".7"/><circle cx="16" cy="9.5" r=".7"/></g></svg>',
   bluefin:
     '<svg viewBox="0 0 30 18" width="28" height="17" aria-hidden="true"><path d="M2 9.5c4.5-6.2 15-6.8 21.5-2l4.5-4-1.2 6 1.2 6-4.5-4C17 16.4 6.5 15.8 2 9.5z" fill="#2f5d8f" stroke="#17324d" stroke-width="1.2" stroke-linejoin="round"/><path d="M3.6 10.6c5 3.1 12.4 3 18.2-.4" stroke="#cfe3f2" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M12 4.6l2.4-2.8 1.6 3.2" fill="#f6c344" stroke="#17324d" stroke-width=".8"/><circle cx="6.4" cy="8.7" r="1.3" fill="#fff"/><circle cx="6.4" cy="8.7" r=".6" fill="#141c24"/></svg>',
+  // 4단계: 돛단배(할 일 줄 '배를 타고 바다로 나가요')
+  boat:
+    '<svg viewBox="0 0 24 22" width="22" height="20" aria-hidden="true"><path d="M11.4 1.5v12.2H3.6z" fill="#ffffff" stroke="#2f7fb0" stroke-width="1.2" stroke-linejoin="round"/><path d="M13.2 4v9.7h6.4z" fill="#ffd04a" stroke="#c9922a" stroke-width="1.2" stroke-linejoin="round"/><path d="M2.4 15.2h19.2l-3 4.6H5.6z" fill="#b5673a" stroke="#7a4a2c" stroke-width="1.2" stroke-linejoin="round"/></svg>',
   crown:
     '<svg viewBox="0 0 24 20" width="22" height="18" aria-hidden="true"><path d="M3 16 1.6 5.2l5.6 4.4L12 2.4l4.8 7.2 5.6-4.4L21 16z" fill="#ffd24a" stroke="#6b3a00" stroke-width="1.3" stroke-linejoin="round"/><rect x="2.6" y="15" width="18.8" height="3.6" rx="1.2" fill="#c98a12" stroke="#6b3a00" stroke-width="1.1"/><circle cx="12" cy="11" r="1.6" fill="#4fd1ff"/></svg>',
   steak:
@@ -60,8 +63,7 @@ const boxHits = (r, t) => !!r && !!t && r.x1 > t[0] && r.x0 < t[2] && r.y1 > t[1
 // 메뉴에 멈춘 동안에는 흐르지 않는다. near/far는 플레이어와 말풍선 자리의 바닥 거리로, 둘 사이를 비워 경계에서 깜빡이지 않게 한다.
 // grace: 조건이 잠깐 끊겨 말풍선이 사라졌다 같은 글로 돌아오면 이 초 안에서는 접힌 상태를 이어 간다
 const FOLD = { after: 3.5, near: 2.4, far: 3.2, grace: 2 };
-// 1~3단계 설비의 경고(구이 화로·초밥 바·대뱃살 바·가두리, 옛 판매대가 비었다는 말). 4~6단계 문을 연 판에서는 접힌 채 뜨고 가까이 가야 펼쳐진다(foldWarn: 옛 설비의 빨간 줄이 새 단계 화면 가장자리를 늘 채우지 않게).
-// 4단계 설비(김밥·모둠)는 5·6단계가 그대로 쓰니 넣지 않는다. 옛 판매대도 김밥·고래 스테이크를 팔게 바뀌면 그 글은 펼친다
+// 1~3단계 설비의 경고(구이 화로·초밥 바·대뱃살 바·가두리, 옛 판매대가 비었다는 말). 4단계 문을 연 판에서는 접힌 채 뜨고 가까이 가야 펼쳐진다(foldWarn: 옛 설비의 빨간 줄이 새 단계 화면 가장자리를 늘 채우지 않게)
 const OLD_WARN = /^(grill|sushi-warn|omakase-warn|pen-\d)/;
 const OLD_EMPTY = new Set(['스테이크가 떨어졌어요', '요리가 떨어졌어요', '초밥이 떨어졌어요', '대뱃살이 떨어졌어요']);
 // 같은 가장자리에 붙잡은 말풍선(endFrame: edge-l·r은 세로로, edge-u·d는 가로로)을 화면 위 순서대로 STACK_GAP px씩 띄워 줄 세운다.
@@ -137,10 +139,8 @@ const STATUS = [
   { key: 'tour', id: 'chip-tour', mod: 'warn', flag: 'tourWarn' },
   { key: 'ship', id: 'chip-ship', mod: 'warn', flag: 'shipWarn' },
   { key: 'royal', id: 'chip-royal', mod: 'warn', flag: 'royalWarn' },
-  // 4~6단계 사건(그 단계 모듈의 chips()): 파티 타임·바다 건너 손님 배·임금님 시식회. 꾸밈은 src/css/stages6.css
+  // 4단계 사건(land.js chips()의 첫 칸). 꾸밈은 src/css/stage4.css
   { key: 'ev4', id: 'chip-ev4', mod: 'warn', flag: 'ev4Warn' },
-  { key: 'ev5', id: 'chip-ev5', mod: 'warn', flag: 'ev5Warn' },
-  { key: 'ev6', id: 'chip-ev6', mod: 'warn', flag: 'ev6Warn' },
   // 대왕 고래(3단계부터, whale.js statusText). 꾸밈은 src/css/whale.css
   { key: 'whale', id: 'chip-whale', mod: 'warn', flag: 'whaleWarn' },
   // 자리 비움(game.awayChip) 딱지는 상태 묶음 끝에 붙인다(awayNode). idle.css가 꾸민다.
@@ -263,7 +263,7 @@ export class UI {
 
   // 대왕 고래 줄다리기 동안 플레이어가 다리 위에 있으면 true(whale.js hold: 줄다리기가 살아 있는 프레임에만 서고, 다리를 떠나면 바로 풀린다).
   // 알림과 급하지 않은 배너는 줄에서 기다렸다가 끝나면 뜬다('당겨요!·놓아요!' 말풍선을 덮지 않게). 떠 있던 것은 줄 맨 앞에 다시 세우고,
-  // 급한 배너는 말풍선을 덮으면 옅게(coverToast). 붙잡는 동안은 알림을 버리지 않는다. 4~6단계 모듈이 alertHold === true를 세워도 같다
+  // 급한 배너는 말풍선을 덮으면 옅게(coverToast). 붙잡는 동안은 알림을 버리지 않는다. 4단계 모듈이 alertHold === true를 세워도 같다
   get alertHold() {
     const W = this.game.whale;
     if (W && W.hold === true) return true;
@@ -427,10 +427,10 @@ export class UI {
   }
 
   // 할 일 줄: 목표 띠 아래 최대 3줄 [{ icon, text, ratio, state }](game.readTodos가 다듬은 것), null이면 숨김.
-  // ev: 사건 줄 색(지금 단계의 사건 딱지 칸 ev4~ev6). 줄의 열쇠가 바뀔 때만 다시 쓴다. 줄은 처음 뜰 때 짓는다(1~3단계에는 DOM도 없다)
-  setTodos(rows, ev = '') {
+  // 줄의 열쇠가 바뀔 때만 다시 쓴다. 줄은 처음 뜰 때 짓는다(1~3단계에는 DOM도 없다)
+  setTodos(rows) {
     if (this.headless) return;
-    const sig = rows ? `${ev}#${rows.map((r) => `${r.state}|${r.text}|${r.icon.length}|${r.ratio === null ? '' : Math.round(r.ratio * 20)}`).join('/')}` : '';
+    const sig = rows ? rows.map((r) => `${r.state}|${r.text}|${r.icon.length}|${r.ratio === null ? '' : Math.round(r.ratio * 20)}`).join('/') : '';
     if (sig === this.todoSig) return;
     this.todoSig = sig;
     let ol = this.el.todo;
@@ -448,7 +448,6 @@ export class UI {
       this.hudNodes.push(ol);
     }
     const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    ol.dataset.ev = ev;
     ol.innerHTML = rows
       .map((r) => {
         const gauge = r.ratio === null ? '' : `<i class="todo-gauge" style="--p:${(Math.round(r.ratio * 20) / 20).toFixed(2)}"></i>`;
@@ -462,7 +461,7 @@ export class UI {
 
   // 할 일 줄을 목표 띠 바로 밑에 둔다(띠의 자리·높이는 화면·딱지 줄 수마다 다르다). 바뀌었으면 true
   // 띠는 딱지 줄 수가 바뀌면 0.25초 미끄러진다(style.css .goal transition): 미끄러지는 중이면 지금 자리 대신 닿을 자리를 쓰고,
-  // 할 일 줄도 같은 전환으로 같이 미끄러져(stages6.css .todo) 두 줄이 겹치지 않는다
+  // 할 일 줄도 같은 전환으로 같이 미끄러져(stage4.css .todo) 두 줄이 겹치지 않는다
   placeTodo() {
     const ol = this.el.todo;
     const goal = this.el.goal;
@@ -518,7 +517,7 @@ export class UI {
 
   // 돈 아래 상태 딱지(분당 매출, 주문, 미식가, 금빛 물결). 글은 그대로 보일 문구이고 null이면 그 딱지를 숨긴다.
   // orderAlmost/tideWarn은 주문 딱지의 almost(깜빡임), 물때 딱지의 warn(곧 온다) 꾸밈을 켠다.
-  // lead: 큰 사건이 와 있으면 그 사건 딱지의 칸 이름(royal·ev4·ev5·ev6·whale). 그 딱지와 묶음에 lead를 달면 폰에서는 그 딱지와
+  // lead: 큰 사건이 와 있으면 그 사건 딱지의 칸 이름(royal·ev4·whale). 그 딱지와 묶음에 lead를 달면 폰에서는 그 딱지와
   // 분당 매출만 보인다(style.css .status.lead: 큰 사건 동안 화면 위가 딱지로 덮이지 않게)
   // Game.update가 0.25초마다 부르니 글이나 꾸밈이 바뀐 칸만 DOM에 쓴다. 받는 칸 이름은 STATUS 표(없는 칸은 숨김·꾸밈 끔)
   setStatus(args = {}) {
@@ -526,7 +525,7 @@ export class UI {
     let shown = 0;
     let changed = false;
     const lead = args.lead || null;
-    // late: 4~6단계 문을 산 판(style.css .status.late: 폰에서 딱지 두 줄까지, 돈·사건 딱지가 앞)
+    // late: 4단계 문을 산 판(style.css .status.late: 폰에서 딱지 두 줄까지, 돈·사건 딱지가 앞)
     const late = !!args.late;
     if (late !== !!this.statusLate) {
       this.statusLate = late;
@@ -648,10 +647,9 @@ export class UI {
     }
   }
 
-  // 4~6단계 문을 연 판에서 1~3단계 설비의 경고인가(OLD_WARN): 접힌 채 시작한다. 1~3단계 판은 늘 false라 그대로다
+  // 4단계 문을 연 판에서 1~3단계 설비의 경고인가(OLD_WARN): 접힌 채 시작한다. 1~3단계 판은 늘 false라 그대로다
   oldWarn(key, html) {
-    const u = this.game.unlocked;
-    return !!u && u.has('partygate') && (OLD_WARN.test(key) || (key.startsWith('empty-') && OLD_EMPTY.has(html)));
+    return this.game.isLate() && (OLD_WARN.test(key) || (key.startsWith('empty-') && OLD_EMPTY.has(html)));
   }
 
   // Game.render()가 그린 직후(카메라 확정 뒤) 부른다. 헤드리스 simulate()는 스텝마다 부르니 가볍게
@@ -701,7 +699,7 @@ export class UI {
       const hi = w - lo;
       let x = p.x;
       let edge = '';
-      // 4~6단계 문을 산 판(statusLate)에서는 가장자리 말풍선의 글도 잘리지 않게 화면 안에 붙인다.
+      // 4단계 문을 산 판(statusLate)에서는 가장자리 말풍선의 글도 잘리지 않게 화면 안에 붙인다.
       // 기준점이 말풍선 반 폭(높이)보다 멀리 나가면 감춘다. 멀리 있는 일꾼의 말이 가장자리에 쌓이지 않게 한다.
       let far = false;
       if (keep) {
@@ -736,14 +734,14 @@ export class UI {
       }
       el._x = x;
       el._y = y;
-      // 4~6단계: 접힌 1~3단계 설비 경고가 화면 밖이면 가장자리 느낌표도 감춘다(새 단계 일을 가리지 않게)
+      // 4단계: 접힌 1~3단계 설비 경고가 화면 밖이면 가장자리 느낌표도 감춘다(새 단계 일을 가리지 않게)
       const hideOld = late && !!edge && el._old && el._fold;
       el._ok = p.ok && !far && !hideOld;
       if (edge && p.ok && !hideOld) edged.push(el);
     }
     // 경고는 같은 글이면 플레이어에게 가까운 것 하나만, 모두 합쳐 셋까지만 띄운다(판이 커지면 화면이 경고로 덮인다)
     this.thinWarns(edged);
-    // 4~6단계: 가장자리 말풍선이 HUD(돈·딱지·목표 띠·할 일 줄·버튼)에 걸리면 그 밑으로 내린다. 1~3단계는 걸린 동안 숨긴다(아래 over)
+    // 4단계: 가장자리 말풍선이 HUD(돈·딱지·목표 띠·할 일 줄·버튼)에 걸리면 그 밑으로 내린다. 1~3단계는 걸린 동안 숨긴다(아래 over)
     if (late) for (const el of edged) belowHud(el, hud, h);
     // 같은 가장자리에 붙인 말풍선은 뒤 글이 비치지 않게 그 가장자리를 따라 줄 세운다.
     if (edged.length > 1) unstack(edged, w, h);

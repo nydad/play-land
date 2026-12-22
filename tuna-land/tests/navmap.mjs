@@ -27,11 +27,9 @@ try {
     const g = window.tunaDock.game;
     g.ui.headless = true;
     const cs = 0.25;
-    // z1: 요리 마당 남쪽 울타리(14.5) 너머까지. 10.5에서 자르면 마당이 통째로 안 보인다
     // x1: 2단계 부두 시장 동쪽 끝(초밥 바 카운터 x 30)까지, z0: 2단계 항구 부두의 북쪽 끝(z -12.2) 너머까지,
-    // x0: 3단계 섬(참치 왕국) 서쪽 끝(마루 x -38) 너머까지, x1: 5단계 나라 항구 새 부두(x 30~38, 여객선 2호 싣는 칸 36.9) 너머까지,
-    // z1: 4단계 ㄷ자 가판 남 주머니 손님 줄(z 14.2)·요리 마당 울타리(14.5) 너머까지
-    const x0 = -38.5, x1 = 43.0, z0 = -12.5, z1 = 15.5;
+    // x0: 3단계 섬(참치 왕국) 서쪽 끝(마루 x -38) 너머까지, z1: 4단계 공원 터 남쪽 끝(z 36) 너머까지
+    const x0 = -38.5, x1 = 34.0, z0 = -12.5, z1 = 37.0;
     const nx = Math.round((x1 - x0) / cs) + 1;
     const nz = Math.round((z1 - z0) / cs) + 1;
     const R = 0.38;
@@ -90,8 +88,6 @@ try {
         if (st.cookSpot) spots.push(['cook spot', st.cookSpot, 'f']);
         if (K.pot) spots.push(['pot in', st.potIn, 'p'], ['pot out', st.potOut, 'q']);
         for (const [name, xz, ch] of spots) {
-          // 4단계 문부터 쉬는 곳(덮밥 창구 등)은 서는 자리가 없다(null)
-          if (!xz) continue;
           mark(...xz, ch);
           check(name, ...xz, 0.5);
         }
@@ -184,7 +180,7 @@ try {
           check('royal serve', S.x, S.z, 0.5);
         }
       }
-      // 4~6단계: 모듈이 걸어서 닿아야 한다고 내놓은 자리(navSpots(): [{ name, x, z, r, ch }], 글자 기본 m)
+      // 4단계: 모듈이 걸어서 닿아야 한다고 내놓은 자리(navSpots(): [{ name, x, z, r, ch }], 글자 기본 m)
       for (const m of g.modList()) {
         if (!m.navSpots) continue;
         for (const sp of m.navSpots()) {
@@ -222,17 +218,16 @@ try {
     for (const pad of g.pads) {
       const id = pad.def.id;
       const missing = pad.def.requires.filter((r) => !g.unlocked.has(r));
-      // 앞 단계 끝 뒤 다음 단계 문(3단계 참치 왕국·4단계 참치 파티·5단계 참치 나라·6단계 참치 페스티벌 패드)이 보통 패드로 떠서 그 안에 닿는지 본다
-      // (아래 snap이 보이는 패드를 다 본다). 앞 단계 카드는 본 것으로 친다(1~3단계는 game 칸, 4~6단계는 game.lateSeen[n])
-      const DOORS = { kingdom: ['expoSeen', 3], partygate: ['coroSeen', 4], nationgate: [4, 5], festgate: [5, 6] };
+      // 앞 단계 끝 뒤 다음 단계 문(3단계 참치 왕국·4단계 출항 패드)이 보통 패드로 떠서 그 안에 닿는지 본다
+      // (아래 snap이 보이는 패드를 다 본다). 앞 단계 카드는 본 것으로 친다
+      const DOORS = { kingdom: ['expoSeen', 3], seagate: ['coroSeen', 4] };
       if (DOORS[id]) {
         const [seen, n] = DOORS[id];
-        if (typeof seen === 'number') g.lateSeen[seen] = true;
-        else g[seen] = true;
+        g[seen] = true;
         g.started = true;
         g.simulate(0.2);
         const s = snap();
-        // 준비 안 된 단계(4·5단계 갈래가 끝나기 전)의 문은 뜨지 않는 것이 맞다
+        // 준비 안 된 단계의 문은 뜨지 않는 것이 맞다
         if (!pad.visible && READY[n - 1]) s.bad.unshift(`stage-${n} door (${id} pad) did not appear after the stage ${n - 1} finale`);
         if (pad.visible && !READY[n - 1]) s.bad.unshift(`stage-${n} door (${id} pad) appeared although stage ${n} is not ready`);
         out.push({ id: n === 3 ? '(door)' : `(door${n})`, ...s });
@@ -256,8 +251,8 @@ stages.forEach((s, i) => {
   console.log(`${String(i).padStart(2)} ${s.id.padEnd(9)} pockets ${String(s.pockets).padStart(3)}${jump.padEnd(7)} ${s.bad.length ? 'UNREACHABLE/BAD: ' + s.bad.join(', ') : 'ok'}`);
   fails += s.bad.length;
 });
-console.log(`\nmap after stage ${show} (${stages[show].id}) — x -38.5→43.0, z -12.5(top)→15.5(bottom), cell 0.25`);
-console.log("legend: # wall  . reachable  ? pocket  P player  N net  H heap  T table  C cash  B harpoon  $ pad  g/G grill in/out  f cook spot / pen feed  p/q pot in/out  D counter  S order  i sushi in  k sushi spot  w/x packer in/out  L ship load  n sardine net  s sardine box  c block spot  r royal serve  J stage-3 door  m/n/v stage-4~6 module spot");
+console.log(`\nmap after stage ${show} (${stages[show].id}) — x -38.5→34.0, z -12.5(top)→37.0(bottom), cell 0.25`);
+console.log("legend: # wall  . reachable  ? pocket  P player  N net  H heap  T table  C cash  B harpoon  $ pad  g/G grill in/out  f cook spot / pen feed  p/q pot in/out  D counter  S order  i sushi in  k sushi spot  w/x packer in/out  L ship load  n sardine net  s sardine box  c block spot  r royal serve  J stage-3 door  R stage-4 ride spot  m module spot");
 for (const r of stages[show].rows) console.log(r);
 if (errors.length) console.log('page errors', errors.length, errors.slice(0, 5));
 console.log(fails || errors.length ? `FAIL ${fails + errors.length}` : 'PASS');

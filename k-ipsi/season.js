@@ -766,7 +766,7 @@ const { seasonView, seasonSheet } = (() => {
     // 재수 학원비는 저녁마다 매긴 값에 들어 있지 않아 따로 더한다.
     const again = year(s) >= 10 && !passed(),
       cost = v.board ? boardCost(s, board) + (again ? s.repeatFee : 0) : 0,
-      label = !again ? '학원비 한 달' : phone() ? '재수하는 데 한 달' : '재수 비용까지 한 달'
+      label = !again ? '저녁에 드는 돈 한 달' : phone() ? '재수하는 데 한 달' : '재수 비용까지 한 달'
     box.querySelector('.sn-cost').innerHTML = v.board
       ? `<span>${label} </span>${cost ? cost.toLocaleString('ko-KR') + '만 원' : '0원'}`
       : ''

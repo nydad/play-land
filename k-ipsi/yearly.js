@@ -136,7 +136,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     [
       '특강 공책이 세 권 늘었고, 아침 알람도 세 개 늘었다.',
       '개학 날 {친구}이/가 {아이}한테 방학 때 어디 갔다 왔냐고 물었다. “학원. 너는?” “학원.” 얘기가 거기서 끝났다.',
-      '마지막 날 최 실장이 말했다. “이제 2학기 진도 시작하셔야죠.”',
+      '마지막 날 최 실장이 말했다. “이제 다음 학년 진도 시작하셔야죠.”',
     ],
     [
       '공항에서 나를 보고 “하이”라고 했다. 640만 원짜리 하이였다.',
@@ -364,7 +364,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   // 무대에 서기까지 집에서 벌어진 일. [글, 단추, 장소, 누가, 얼굴]
   const rehearsals = {
     song: [
-      '두 달 동안 욕실에서 같은 노래가 나왔다. 2절까지 부르느라 샤워가 30분이 됐다. 이제 {짝}도 2절까지 따라 부른다.',
+      '요즘 욕실에서 같은 노래만 나온다. 2절까지 부르느라 샤워가 30분이 됐다. 이제 {짝}도 2절까지 따라 부른다.',
       '같이 2절 불러 주기',
       'living',
       'couple',
@@ -398,7 +398,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       'cheer',
     ],
     mic: [
-      '저녁을 먹는데 숟가락을 들고 중계를 시작했다. “아, {나} 선수, 김치를 집습니다. 놓칩니다!” 두 달째 반찬을 마음 편히 못 집는다.',
+      '저녁을 먹는데 숟가락을 들고 중계를 시작했다. “아, {나} 선수, 김치를 집습니다. 놓칩니다!” 요즘은 반찬을 마음 편히 못 집는다.',
       '김치 다시 집어 보기',
       'kitchenNight',
       'family',
@@ -426,7 +426,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       'school',
     ],
     drum: [
-      '식탁에서 젓가락으로 드럼을 쳤다. 냄비 뚜껑이 심벌이다. 시끄럽다고 했더니 냄비 뚜껑을 하나 더 꺼내 왔다. 석 달째 국이 식는다.',
+      '식탁에서 젓가락으로 드럼을 쳤다. 냄비 뚜껑이 심벌이다. 시끄럽다고 했더니 냄비 뚜껑을 하나 더 꺼내 왔다. 듣고 있으면 국이 다 식는다.',
       '국 한 번 더 데우기',
       'kitchen',
       'family',
@@ -453,7 +453,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       'school',
     ],
     piano: [
-      '밤 아홉 시가 넘으면 식탁을 건반처럼 쳤다. 옆집에는 안 들리는 연습이다. 식탁을 뺏겨서 두 달 동안 서서 커피를 마셨다.',
+      '밤 아홉 시가 넘으면 식탁을 건반처럼 쳤다. 옆집에는 안 들리는 연습이다. 식탁을 뺏겨서 요즘은 서서 커피를 마신다.',
       '서서 마저 마시기',
       'kitchenNight',
       'child',
@@ -2905,10 +2905,16 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
           : `<span class="yr-line">월 ${to[2]}만${versus(to[2] - rent())}</span><span class="yr-line">학원가 ${to[3]}분</span>`),
       () => openTown(i),
       'yr-house' + (ours ? ' yr-ours' : ''),
-      ours,
+      ours || (leaving() && to[2] >= towns[s.area][2]),
     )
   }
-  const moveAsk = (size) => say('partner', 'smile', size, '한 집만 물어보고 가자. 묻는 건 공짜잖아.')
+  // 집을 비워 줘야 하는 달에는 월세가 더 싼 집만 고를 수 있고, 안 가겠다는 단추가 없다.
+  const leaving = () => on(s, 'evict')
+  const moveAsk = (size) =>
+    leaving()
+      ? say('partner', 'uneasy', size, '여기보다 월세 싼 데로만 보자. 오늘은 정하고 가야 돼.')
+      : say('partner', 'smile', size, '한 집만 물어보고 가자. 묻는 건 공짜잖아.')
+  const stayHere = (cls) => (leaving() ? '' : btn('“그냥 여기 살자.”', () => render(), cls))
   const moveFear = [
     '이사 가면 {친구}이랑/랑 학교 같이 못 가?',
     '전학은 아니지? {친구}한테는 뭐라고 말해?',
@@ -2918,7 +2924,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     moveAsk(64) +
     say('child', 'uneasy', 64, tell(s, moveFear[level()]), 'yr-back') +
     '<p class="yr-blank">유리창에서 동네를 하나 눌러 보세요.<br>이사하면 통장에 얼마가 남는지 바로 나와요.</p>' +
-    btn('“그냥 여기 살자.”', () => render(), 'pale wide')
+    stayHere('pale wide')
   function pressTown(i) {
     $('paper')
       .querySelectorAll('.yr-house')
@@ -2974,7 +2980,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
             () => sealDeal(i, !plain, later.warn),
             'yr-go',
           )) +
-      btn('“그냥 여기 살자.”', () => render(), 'text wide')
+      stayHere('text wide')
     )
   }
   // 이사하면 누가 얼마나 힘든지. 복사본을 먼저 이사시켜 보고 달라진 것만 칩으로 보여 준다.
@@ -3011,6 +3017,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     (m.warn ? `<p class="yr-worse">${m.warn}</p>` : '')
   function blockedMove(cash, loan) {
     if (s.flags.moved === s.turn) return '이번 달에 벌써 한 번 이사했어요. 이삿짐센터도 말려요.'
+    if (leaving() && !loan.eligible) return '여기보다 월세가 비싸서 지금은 못 가요.'
     if (cash.after >= 0 || loan.eligible) return ''
     return `은행에서 빌릴 수 있는 만큼 다 빌려도 ${comma(loan.after)}만 원이 모자라요.`
   }

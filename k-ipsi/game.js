@@ -391,6 +391,8 @@ const viewTable = () => ({
   interview: interviewView,
   essay: essayView,
   wait: waitView,
+  eve: typeof eveView === 'function' ? eveView : undefined,
+  marks: typeof marksView === 'function' ? marksView : undefined,
 })
 function render() {
   if (view === 'start') view = 'game'

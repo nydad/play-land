@@ -17,6 +17,8 @@ function storyBook() {
     typeof storiesE === 'undefined' ? [] : storiesE,
     typeof storiesF === 'undefined' ? [] : storiesF,
     typeof storiesZ === 'undefined' ? [] : storiesZ,
+    // 이번 계절에만 고를 수 있던 카드의 뒷이야기(once.js)
+    typeof storiesOnce === 'undefined' ? [] : storiesOnce,
   ].flat()
   const book = { all: new Map(), fixed: new Map(), pool: [] }
   for (const e of packs) {
@@ -148,6 +150,8 @@ const agendaNames = {
   decisions: '합격자 발표',
   regular: '정시 원서',
   end: '마지막 가족회의',
+  eve: '시험 전날 밤',
+  marks: '점수 나온 날',
 }
 function comingUp(s, count = 4) {
   const list = []
@@ -306,6 +310,8 @@ function issueMonth(s) {
   if (finished(s) || (y >= 9 && m === 12)) s.board = planBoard(s)
   if (y >= 9 && m === 2 && s.admission === '정시') add({ kind: 'decisions', regular: true, week: 0 })
   for (const { kind, week } of scheduledTasks(s)) add({ kind, week })
+  // 큰 시험이 있는 달에는 전날 밤에 한 번 멈춘다. 점수가 나온 날은 weekTick 이 그때 가서 정한다.
+  if (typeof examPlanned === 'function' && examPlanned(s)) add({ kind: 'eve', week: examWeek(s) })
   if (s.role === 'info' && s.turn % 3 === 1 && s.turn < 116) add({ kind: 'notice', week: 1 })
   const due = s.due.filter((d) => d.turn <= s.turn)
   s.due = s.due.filter((d) => d.turn > s.turn)
@@ -795,9 +801,11 @@ function choose(s, item, i, his = false) {
     like = cares ? likes(s, p.mark) : 0,
     moved = joinMoved(applyEffects(s, fx), applyEffects(s, share(likeFx[like])))
   // 한 번 든 정과 한 번 든 서운함은 몇 해를 간다.
-  for (const [k, n] of readEffects(fx))
-    if (k === '신뢰' || k === '부부')
-      (s.root ||= { 신뢰: 0, 부부: 0 })[k] = limit(s.root[k] + n * 0.25, -14, 12)
+  for (const [k, n] of readEffects(fx)) {
+    const long = k === '신뢰' || k === '부부'
+    if (long || ['스트레스', '체력', '배우자', '예민', '열정'].includes(k))
+      (s.root ||= {})[k] = limit((s.root[k] || 0) + n * (long ? 0.25 : 0.3), long ? -14 : -8, long ? 12 : 8)
+  }
   const learned = cares ? learn(s, p.mark) : null
   s.style[p.mark] = (s.style[p.mark] || 0) + 1
   putFlags(s, r.flag)
@@ -915,7 +923,7 @@ function nudgeList(s) {
       hint: tell(s, n.hint),
       chips: effectChips(s, n.fx),
       why: pickReason(s, n),
-      risk: riskOf(s, n) > 0.02,
+      risk: riskOf(s, n) > 0.02 && lossOf(s, n.risk.fx),
       like: (childCares(s, n, n) && s.known[n.mark]) || 0,
     }))
 }
@@ -1249,6 +1257,14 @@ function autoItem(s, item, policy = plainPolicy) {
     case 'mock':
       mockTest(s)
       break
+    case 'move': {
+      // 집을 비워 줘야 하는 달에는 갈 수 있는 곳 가운데 월세가 가장 싼 동네로 간다.
+      const open = towns.map((_, i) => relocation(s, i, true)).filter((q) => q.eligible)
+      if (on(s, 'evict') && open.length)
+        relocate(s, open.sort((a, b) => a.monthly - b.monthly)[0].index, true)
+      else policy.other?.(s, item)
+      break
+    }
     case 'rubric':
       applyEffects(s, '표현+2 꾸준+2 의욕+2')
       s.portfolio += 0.6
@@ -1266,6 +1282,10 @@ function autoItem(s, item, policy = plainPolicy) {
       break
     case 'recommend':
       s.recommendations = policy.recommend?.(s) || []
+      break
+    case 'eve':
+    case 'marks':
+      if (typeof autoExamDay === 'function') autoExamDay(s, item, policy)
       break
     default:
       policy.other?.(s, item)

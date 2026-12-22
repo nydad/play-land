@@ -30,7 +30,7 @@ const childDirs = {
     name: '좋아하는 걸 밀어준다',
     line: '좋아하는 과목과 취미에 저녁을 더 쓴다.',
     good: '신이 나고 재능이 자라요',
-    bad: '성적은 천천히 올라요',
+    bad: '안 배우는 과목은 제자리예요',
   },
   easy: {
     name: '쉬엄쉬엄 간다',
@@ -61,7 +61,7 @@ const meRoles = {
   info: {
     name: '정보를 모은다',
     line: '설명회와 모임에 나간다.',
-    good: '배치표가 잘 보이고 학원을 잘 골라요',
+    good: '입시 소식을 알게 되고 학원을 잘 골라요',
     bad: '내 체력이 조금 빠져요',
   },
   us: {
@@ -328,7 +328,9 @@ function pressure(s) {
   // 힘든 철에는 같은 하루도 더 무겁다.
   const heavy = spellOf(s)?.push || {},
     weight = spellWeight(s),
-    lean = (k, n) => limit(n + (heavy[k] || 0) * weight)
+    // 고른 일이 남긴 자리. 사이(신뢰, 부부)는 위에서 이미 넣었다.
+    left = (k) => (k === '신뢰' || k === '부부' ? 0 : s.root?.[k] || 0),
+    lean = (k, n) => limit(n + (heavy[k] || 0) * weight + left(k))
   return {
     lessons,
     over,
@@ -973,7 +975,9 @@ function feedLine(s, act, extra = {}) {
       (r.sub != null ? 0.25 : 0) +
       (r.if || r.months ? 0.35 : 0) +
       (r.st ? 0.15 : 0) -
-      (odd.grain && odd.grain === s.grain ? 0.9 : 0)
+      (odd.grain && odd.grain === s.grain ? 0.9 : 0) -
+      // 같은 그림이 두 주 이어지면 멈춘 화면처럼 보인다.
+      (r.place && s.lastPlaces?.includes(r.place) ? 0.6 : 0)
     if (!best || score > best.score) best = { r, i, score, odd }
   }
   if (!best) return null
@@ -981,6 +985,7 @@ function feedLine(s, act, extra = {}) {
   s.feed[i] = s.turn
   noteStuff(s, best.odd.stuff)
   s.grain = best.odd.grain
+  s.lastPlaces = [...(s.lastPlaces || []), r.place || ''].slice(-3)
   const moved = r.fx ? applyEffects(s, r.fx) : []
   return {
     act,
@@ -1023,11 +1028,16 @@ function weekLines(s, nights) {
     .map((n) => ({
       n,
       score:
+        // 바로 앞 몇 주에 이미 한 이야기(과외, 학원 …)는 뒤로 미룬다.
+        (s.toldKinds || []).filter((k) => k === n.type).length * -0.45 +
         roll(s, 'told/' + s.week + n.day) + (n.out === -1 ? 0.9 : n.out === 2 ? 0.1 : n.out === 0 ? 0.25 : 0),
     }))
     .sort((a, b) => b.score - a.score)
   for (const { n } of told)
-    if (put(feedLine(s, n.type, { ...n, hob: n.type === 'hobby' ? +splitSlot(n.key)[1] : null }))) break
+    if (put(feedLine(s, n.type, { ...n, hob: n.type === 'hobby' ? +splitSlot(n.key)[1] : null }))) {
+      s.toldKinds = [...(s.toldKinds || []), n.type].slice(-3)
+      break
+    }
   const m = month(s),
     when = examPhase(s),
     { bad, good } = moodsOf(s)
@@ -1080,8 +1090,12 @@ function weekSlips(s) {
     y = year(s),
     m = month(s),
     name = examName(s)
-  if (name && s.week === examWeek(s) && typeof sitExam === 'function')
-    slips.push({ kind: 'exam', ...sitExam(s, name) })
+  if (name && s.week === examWeek(s) && typeof sitExam === 'function') {
+    const slip = { kind: 'exam', ...sitExam(s, name) }
+    // 큰 시험은 종이가 스쳐 지나가지 않는다. 화면을 멈추고 한 과목씩 뒤집어 본다.
+    if (typeof examStops === 'function' && examStops(s, slip)) slips.marks = slip
+    else slips.push(slip)
+  }
   if (trialDays[s.turn] === s.week && !s.trials.some((r) => r.turn === s.turn))
     slips.push({ kind: 'exam', ...sitTrial(s) })
   if (
@@ -1131,6 +1145,11 @@ function weekTick(s) {
       if (!s.queue.some((q) => q.kind === 'end')) s.queue.push({ kind: 'end', week: 3 })
     } else beat.month = closeMonth(s)
   }
+  if (beat.slips.marks) {
+    s.queue.unshift({ kind: 'marks', week: s.week, slip: beat.slips.marks })
+    if (s.stops?.length) s.stops[s.stops.length - 1]++
+    beat.slips = [...beat.slips]
+  }
   // 다음 주에 무엇이 기다리는지 보고 나서 고비를 부른다. 그래야 다른 일과 한 주에 겹치지 않는다.
   const crisis = typeof findCrisis === 'function' ? findCrisis(s) : null
   if (crisis) {
@@ -1164,6 +1183,10 @@ const overdraft = (s) => [3000, 1500, 700][s.family.diff]
 // 수업을 다 끊어도 다달이 모자라는 집. 이때는 집안 전체가 정할 일이 찾아온다.
 const broke = (s) =>
   s.현금 < -overdraft(s) && !s.sat && !(year(s) === 10 && s.repeatMode === 3) && monthMoney(s, true).net < 0
+// 한도를 한참 넘기면 월세가 밀린다. 더 싼 동네가 있는데도 버티면 집주인이 전화를 건다.
+// 고3은 이사를 못 간다. 그해에는 집주인도 수능까지 기다려 준다.
+const sunk = (s) =>
+  s.현금 < -overdraft(s) * 1.5 && year(s) < 9 && towns.some((t) => t[2] < towns[s.area][2])
 function cutLessons(s) {
   const names = []
   if (s.현금 >= -overdraft(s)) return names
@@ -1186,7 +1209,8 @@ function closeMonth(s) {
   s.meter = null
   ;(s.tended ||= { near: START, work: START, info: START, us: START })[s.role] = s.turn
   if (s.spell && soothing(s)) s.spell.care++
-  for (const k of ['신뢰', '부부']) (s.root ||= { 신뢰: 0, 부부: 0 })[k] *= 0.985
+  // 사이에 남은 일은 몇 해를 가고, 몸과 마음에 남은 일은 반년쯤 간다.
+  for (const k of Object.keys((s.root ||= {}))) s.root[k] *= k === '신뢰' || k === '부부' ? 0.985 : 0.74
   adjust(s, '현금', money.net)
   s.debt = Math.max(0, s.debt - money.repay)
   s.costs.학비 += money.tuition + money.repeat
@@ -1667,7 +1691,9 @@ function relocation(s, index, loan = false) {
     // 돌려받은 보증금으로 남은 대출부터 갚고, 모자라면 새로 빌린다.
     repaid = s.debt
   const balance = s.현금 + s.보증금 - repaid - to[1] - cost
-  const room = Math.min(2600, Math.floor(to[1] * 0.65))
+  // 집을 비워 줘야 하는 달에는 모자라는 만큼을 할부로 나눠 갚게 해 준다. 대신 월세가 더 싼 곳만 된다.
+  const must = on(s, 'evict')
+  const room = must ? Infinity : Math.min(2600, Math.floor(to[1] * 0.65))
   const draw = loan ? Math.max(0, Math.min(room, 200 - balance)) : 0
   return {
     index,
@@ -1678,7 +1704,11 @@ function relocation(s, index, loan = false) {
     interest: Math.ceil(draw * 0.004),
     debt: draw,
     monthly: to[2] - towns[s.area][2],
-    eligible: s.area !== index && balance + draw >= 0 && s.flags.moved !== s.turn,
+    eligible:
+      s.area !== index &&
+      balance + draw >= 0 &&
+      s.flags.moved !== s.turn &&
+      (!must || to[2] < towns[s.area][2]),
   }
 }
 function relocate(s, index, loan) {

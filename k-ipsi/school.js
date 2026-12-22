@@ -1417,7 +1417,9 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     const high = year(s) >= 7,
       last = log.at(-1)
     const rows = five.map((sub, k) => {
-      const [score, avg, band] = (high ? highScore : middleScore)(s, k, name)
+      const [raw, avg, band] = (high ? highScore : middleScore)(s, k, name)
+      // 전날 밤에 같이 본 과목은 몇 점 더 나온다.
+      const score = limit(raw + (s.eve?.turn === s.turn ? s.eve.plus?.[k] || 0 : 0))
       const before = last?.rows.find((r) => r.sub === sub)
       return {
         sub,

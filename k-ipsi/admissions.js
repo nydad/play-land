@@ -1396,7 +1396,7 @@ function applicationDesk(regular) {
         ({ 안정: 9, 적정: 4, 소신: -4, 무리: -12 }[p.real[0]] ?? 0) +
         (p.near ? 4 : 0) -
         (p.floor === false ? 9 : 0) +
-        c.cut * 0.08 -
+        (p.real[0] === '무리' ? p.delta * 0.3 : c.cut * 0.08) -
         K.costMost(c) * 0.004 -
         (c.school === kid?.school ? 4 : 0)
       )
@@ -1480,7 +1480,7 @@ function applicationDesk(regular) {
                   ? '“{대학} {학과}. 작년에 떨어진 데 맞아. 한 번 더 넣을래.”'
                   : again
                     ? '“{대학} {학과}. 1년 더 했으니까 여기는 써 보고 싶어.”'
-                    : s.seen?.['d-laundry'] != null
+                    : s.seen?.['d-laundry'] != null && s.seen?.['d-fortune'] != null
                       ? '“원래 쓰려던 데는 올해 안 뽑는대. 그래서 {대학} {학과}. 나 여기 쓰고 싶어.”'
                       : '“{대학} {학과}. 나 여기 쓰고 싶어.”') + hand,
         { 대학: kid.school, 학과: kid.major },
@@ -1512,7 +1512,9 @@ function applicationDesk(regular) {
       : /소신|무리/.test(p.fit[0])
         ? q.near && !p.near
           ? '“거기는 좀 높지 않아? 여기는 집에서 다닐 수 있는데.”'
-          : '“거기는 좀 높지 않아? 여기가 마음은 편하겠는데.”'
+          : q.delta > p.delta
+            ? '“거기는 좀 높지 않아? 여기가 마음은 편하겠는데.”'
+            : '“거기도 멀고 여기도 멀어. 그럼 한 장은 여기 써 보면 어때?”'
         : '“거기도 좋지. 근데 나는 여기가 더 낫겠는데.”'
     write(
       K.head(regular ? '1월, 정시 원서' : K.span(d.apply), regular ? '어디에 넣을까' : '첫째 봉투') +
@@ -4514,7 +4516,13 @@ function decisionsView(item) {
         (item.now.mate ? '<p class="ad-did">' + item.now.mate + '</p>' : '') +
         (item.now.words
           ? K.words(item, 'look' + item.at, item.now.words, forward)
-          : '<p class="ad-then">이쯤 되니 할 말도 바닥났다. 그래도 아무도 먼저 자리를 뜨지 않았다.</p>' +
+          : '<p class="ad-then">' +
+            [
+              '이쯤 되니 할 말도 바닥났다. 그래도 아무도 먼저 자리를 뜨지 않았다.',
+              '귤 한 봉지를 다 깠다. 누가 몇 개 먹었는지는 아무도 안 셌다.',
+              '휴대폰 배터리가 9퍼센트 남았다. 다들 충전기 옆으로 자리를 옮겼다.',
+            ][item.at % 3] +
+            '</p>' +
             K.foot(forward())) +
         '<details class="ad-more"><summary>점수 보기</summary>' +
         field('올해 합격 점수', r.cut + '점') +
@@ -5259,7 +5267,7 @@ function winterStageView(item) {
       ),
     )
     return write(
-      K.head('1월 마지막 주', c.title) +
+      K.head('1월, 1단계 발표', c.title) +
         K.small('여기는 수능 점수로 먼저 추리고, 남은 사람만 면접을 봐요.') +
         K.foot(
           btn(
@@ -5285,7 +5293,7 @@ function winterStageView(item) {
       K.stay(item),
     )
     return write(
-      K.head('1월 마지막 주', '명단에 이름이 없었다') +
+      K.head('1월, 1단계 발표', '명단에 이름이 없었다') +
         field('우리 수능 점수', first.test + '점') +
         field('면접을 볼 수 있는 점수', first.threshold + '점') +
         noteBox('다른 묶음에 낸 원서는 그대로예요. 발표는 2월에 나와요.', 'tip') +

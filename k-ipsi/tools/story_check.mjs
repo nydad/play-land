@@ -21,6 +21,7 @@ const known = {
   'stories-e.js': 'storiesE',
   'stories-f.js': 'storiesF',
   'stories-z.js': 'storiesZ',
+  'once.js': 'storiesOnce',
   'crises.js': 'crises',
   'feed.js': 'feedLines',
   'feed-home.js': 'homeLines',
@@ -294,7 +295,7 @@ const marks = {}
 for (const file of files.filter((f) => !isLines(f))) {
   const list = loaded[file]
   if (!Array.isArray(list)) continue
-  const prefix = file === 'crises.js' ? 'h-' : file.match(/stories-(\w)/)[1] + '-'
+  const prefix = { 'crises.js': 'h-', 'once.js': 'o-' }[file] || file.match(/stories-(\w)/)[1] + '-'
   for (const e of list) {
     const at = `${file} ${e.id}`
     total++

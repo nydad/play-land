@@ -968,7 +968,9 @@ const {
     `<button type="button" class="fp-who fp-${who}" data-who="${who}" data-fp="poke:${who}" ` +
     `aria-label="${names(s)[who]} 얼굴 눌러 보기">${frame(s, who, size)}${tagged(s, who, plate(s, who))}</button>`
   // 문장 끝에서 줄을 바꾼다. 뒤에 붙는 짧은 한마디가 혼자 서야 웃긴다.
-  const beats = (text) => `<span>${text.replace(/([.?!]) /g, '$1</span> <span>')}</span>`
+  // 닫는 따옴표 뒤의 토씨는 따로 떨어지지 않게 묶는다.
+  const beats = (text) =>
+    `<span>${text.replace(/”(?=[가-힣])/g, '”\u2060').replace(/([.?!]) /g, '$1</span> <span>')}</span>`
   const spoken = (s, who) => beats(moodOf(s, who).text)
   const words = (s, who) => `<p class="fp-words" data-mood="${who}"><span>${spoken(s, who)}</span></p>`
   // 이번 계절에 하기로 한 일. 짝은 달마다 스스로 정한다.
@@ -985,7 +987,10 @@ const {
   }
   const planText = (s, who) => {
     const [when, what] = plans[who](s)
-    return what ? `<i>${when}</i><b>${what}</b>` : ''
+    // 조금 넘치는 말은 글자를 줄여 한 줄에 넣는다. 많이 긴 말은 두 줄로 둔다.
+    const [from, to] = who === 'child' ? [7, 8] : [10, 12]
+    const snug = what?.length >= from && what.length <= to
+    return what ? `<i>${when}</i><b${snug ? ' data-snug' : ''}>${what}</b>` : ''
   }
   const plan = (s, who) => `<span class="fp-plan" data-plan="${who}">${planText(s, who)}</span>`
   const withWhom = (s, key) =>
@@ -2005,6 +2010,15 @@ const {
   function pageSchool(s) {
     const now = thisMonth(s),
       soon = comingUp(s, now.length ? 5 : 6)
+    // 학교 일에는 안 들어 있어도 가족 판이 ‘다음 고비’로 세는 모의고사는 여기에도 적는다.
+    const end = soon.at(-1)?.turn ?? 0
+    for (const [turn, name] of milestones) {
+      if (turn <= s.turn || turn > end || !name.includes('모의고사')) continue
+      const row = soon.find((r) => r.turn === turn)
+      if (!row) soon.push({ turn, month: stamp({ turn }), names: ['모의고사'] })
+      else if (!row.names.some((n) => plain(n).includes('모의고사'))) row.names.unshift('모의고사')
+    }
+    soon.sort((a, b) => a.turn - b.turn).splice(now.length ? 5 : 6)
     if (now.length) soon.unshift({ turn: s.turn, month: stamp(s), names: now })
     const days = soon.map(
       (r) =>
@@ -2180,6 +2194,8 @@ const {
     const opened = () => box()?.dataset.open === 'true'
     addEventListener('scroll', peek, { passive: true })
     addEventListener('resize', peek)
+    // 그림 높이가 뒤늦게 맞춰지면 보기도 따라 움직인다.
+    new ResizeObserver(peek).observe(document.getElementById('left'))
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && opened() && !document.querySelector('dialog[open]')) fold(false)
     })

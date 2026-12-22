@@ -883,6 +883,8 @@ const { home, prologue, help } = (() => {
   }
   // 남겨 둘 값어치. 하던 집은 2, 졸업까지 마친 집은 1, 막 만들고 만 집은 0 이다.
   const worth = (z) => (!z ? 0 : z.end ? 1 : +(z.turn > START || z.week > 0) * 2)
+  // 흐르는 화면은 가족 번호가 바뀔 때만 지난 줄을 비운다. 같은 집을 다른 때로 돌아가 열어도 비우게 한다.
+  const clearFlow = () => typeof flow !== 'undefined' && (flow.seed = null)
   const paint = (html) => {
     turn++
     write(html)
@@ -925,6 +927,8 @@ const { home, prologue, help } = (() => {
   const stopOf = (z) => (z.end ? 4 : year(z) < 4 ? 0 : year(z) < 7 ? 1 : year(z) < 9 ? 2 : 3)
   const farOf = (z) => {
     if (z?.end) return ['', '도착']
+    // 수능이 끝난 겨울이면 1년이 아니라 다음 달이다.
+    if (z?.sat && year(z) === 9) return ['', '이번 봄']
     const left = z ? 10 - year(z) : 8
     return left > 0 ? [String(left), '년'] : ['1', '년 더']
   }
@@ -935,6 +939,7 @@ const { home, prologue, help } = (() => {
     const old = kept(),
       pins =
         typeof bookmarks === 'function' && typeof bookmarkKey !== 'undefined' ? read(bookmarkKey, []) : [],
+      note = typeof homeNote === 'function' ? homeNote() : '',
       spare = pins.some(Boolean) || (typeof previousKey !== 'undefined' && read(previousKey)),
       wall = typeof wallCount === 'function' ? wallCount() : null
     $('nav').innerHTML =
@@ -950,6 +955,7 @@ const { home, prologue, help } = (() => {
       spare ? btn('저장해 둔 때로 가기', () => bookmarks()) : '',
     ]
     const go = () => {
+      clearFlow()
       s = old
       preview = false
       miniRun = null
@@ -979,7 +985,7 @@ const { home, prologue, help } = (() => {
             }</small></span>`,
             () => wipe(() => stepName('')),
             'st-go' + (old ? '' : ' st-first'),
-          )}<div class="st-more">${more.join('')}</div></div>
+          )}<div class="st-more">${more.join('')}</div>${note ? `<p class="st-note" role="status">${note}</p>` : ''}</div>
         </div>
       </div>`,
     )
@@ -1095,6 +1101,7 @@ const { home, prologue, help } = (() => {
     [/왕자|공주|황제|임금|대통령|회장|재벌|부자/, () => '이름값 하려면 용돈부터 올려 줘.'],
     [/바보|멍청|똥|방귀|메롱|괴물|못난/, () => (plan.mom ? '그 이름은 엄마가 써.' : '그 이름은 아빠가 써.')],
     [/^(아들|딸|아이|애기|아기|자식|자녀|이름|몰라|모름|없음|미정|테스트|아무개)/, () => '성의 좀 보여 줘.'],
+    [/^[김이박최정강조윤장임한오서신권황안송류홍][가-힣]{2}$/, () => '성까지 부르면 혼나는 줄 알잖아.'],
     [/^[a-z]+$/i, () => '그건 영어 학원에서 쓰는 이름이잖아.'],
     [
       /^(민준|서준|도윤|시우|예준|하준|주원|서연|서윤|지우|서현|하윤|지유|민서|이서|이준)$/,
@@ -1253,6 +1260,8 @@ const { home, prologue, help } = (() => {
     input.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return
       e.preventDefault()
+      // 누르고 있으면 집 고르기까지 그대로 넘어가 버린다.
+      if (e.repeat) return
       // 휴대폰에서는 자판부터 내려 이름이 써진 책을 보여 준다.
       if (matchMedia('(pointer: fine)').matches) el.querySelector('.st-next').click()
       else input.blur()
@@ -1419,6 +1428,11 @@ const { home, prologue, help } = (() => {
       p('#e2503f', x + 11, y + 1, 2, 9)
     }
   }
+  // 고른 집의 아이가 사진 위에서 한마디 한다. 숫자보다 이 말이 어떤 집인지 먼저 알려 준다.
+  const homeWords = () =>
+    high()
+      ? ['이모는 아직도 나 의대 가는 줄 알아.', '저녁은 알아서 먹었어. 컵라면도 저녁이야.', '치킨은 25일에 시키는 거야. 월급이랑 같이 와.']
+      : ['이모가 나 의대 갈 거래. 나한테는 안 물어봤어.', '나 라면 잘 끓여. 물은 눈대중이야.', '치킨은 25일에 와. 월급이랑 같이.']
   function stepHome() {
     remember()
     const sum = (n) => `<b>${digits(n)}<small>만 원</small></b>`
@@ -1426,7 +1440,7 @@ const { home, prologue, help } = (() => {
       (v, i) =>
         `<button type="button" class="st-home" data-home="${i}"><span class="st-photo"><canvas></canvas>${
           i === 1 ? '<em>처음이면 여기</em>' : ''
-        }</span><span class="st-words"><b>${v.name}</b><span class="st-tag">${v.tag}</span>
+        }<q class="st-quip">${homeWords()[i]}</q></span><span class="st-words"><b>${v.name}</b><span class="st-tag">${v.tag}</span>
           <span class="st-purse"><span><i>월급</i>${sum(v.salary[0] + v.salary[1])}</span>
             <span><i>통장</i>${sum(v.bank)}<canvas aria-hidden="true"></canvas></span></span>
           <span class="st-pros"><i class="up">▲</i>${v.good}</span>
@@ -1636,7 +1650,7 @@ const { home, prologue, help } = (() => {
           .join('')}</p>
         <canvas class="st-token" aria-hidden="true"></canvas></div>
       <section class="st-town" aria-live="polite">
-        <div class="st-shot"><canvas></canvas></div>
+        <div class="st-shot"><canvas></canvas><i aria-hidden="true"></i></div>
         <div class="st-about"><h2></h2><p></p></div>
         <div class="st-ride"><canvas aria-hidden="true"></canvas><p></p></div>
         <div class="st-pay"><p class="st-wage">월급 <b>${manwon(costs[0].pay)}</b></p>
@@ -1688,7 +1702,7 @@ const { home, prologue, help } = (() => {
           ? `<span>학원비는커녕</span> <b>▼ ${manwon(left)} 모자라요</b>`
           : `<span>학원비로 쓸 돈</span> <b>${left < lesson() ? '▼' : '▲'} ${manwon(left)}</b>`
       $$('.st-verdict').textContent =
-        verdict(cost) + (lent ? ' 모자란 보증금은 할머니가 보태 주신대요. 이사 나올 때 돌려드려요.' : '')
+        verdict(cost) + (lent ? ' 모자란 보증금은 할머니가 빌려주신대요.' : '')
       postcard($$('.st-shot canvas'), i)
       // 버스는 새 길을 다시 달린다.
       const road = $$('.st-ride canvas').cloneNode()
@@ -2071,6 +2085,9 @@ const { home, prologue, help } = (() => {
   function postcard(c, i) {
     const [sheet, cell] = albumOf.split(',')[i].split(' '),
       shot = scenery(sheet, +cell)
+    // 사진은 저마다 찍은 철이 다르다. 삼월에 시작하는 집이라 봄 잎으로 바꾼 그림을 위에 덮는다.
+    const tint = c.nextElementSibling
+    if (tint && shot && typeof photo === 'function') tint.style.cssText = photo.css(sheet + ':' + (+cell + 1), START)
     c.width = shot ? 553 : PW
     c.height = shot ? 310 : PH
     const g = c.getContext('2d')
@@ -2438,7 +2455,7 @@ const { home, prologue, help } = (() => {
     addEventListener('keydown', keys, true)
     el.addEventListener('click', (e) => {
       if (e.target.closest('.st-leave')) leave()
-      else if (!e.target.closest('.st-last, .st-picks')) next()
+      else if (!e.target.closest('.st-last, .st-picks button')) next()
     })
     noise('schoolbell')
     later(still() ? 900 : 1500, () => at < 0 && next())
@@ -2452,6 +2469,7 @@ const { home, prologue, help } = (() => {
         // 막 만들고 만 집이 오래 키운 집을 밀어내면 안 된다.
         if (worth(old) && worth(old) >= worth(before)) put(previousKey, old)
         wipe(() => {
+          clearFlow()
           s = familyOf()
           preview = false
           miniRun = null

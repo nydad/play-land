@@ -56,6 +56,7 @@ const storiesB = [
   {
     id: 'b-uniform',
     at: '중1-3',
+    if: (s) => !on(s, 'separate'),
     week: 0,
     photo: true,
     topic: '학교',
@@ -203,7 +204,7 @@ const storiesB = [
         place: 'street',
         tag: '휴대폰 대리점',
         face: 'giggle',
-        then: '직원이 폴더폰을 보더니 할머니 거냐고 물었다. {아이}이/가 대답했다. “제 거예요. 아까까지는.” 할머니께서 쓰시던 것과 색깔까지 같은 그 폴더폰은 지금 할머니 댁에 있다. 그 뒤로는 {아이} 얼굴보다 정수리를 더 자주 본다.',
+        then: '직원이 폴더폰을 보더니 할머니 거냐고 물었다. “제 거예요. 아까까지는.” 그 폴더폰은 정말로 할머니가 가져가셨다. 전에 쓰시던 거랑 똑같아서 손에 익는다고 하신다. 그 뒤로 나는 {아이} 얼굴보다 정수리를 더 자주 본다.',
       },
       {
         say: '“중간고사 끝나면 꼭 사 준다”',
@@ -565,6 +566,7 @@ const storiesB = [
   {
     id: 'b-report',
     at: '중1-12',
+    if: (s) => !on(s, 'separate'),
     week: 3,
     photo: true,
     topic: '집',
@@ -696,7 +698,7 @@ const storiesB = [
     id: 'b-parents',
     at: '중2-5',
     week: 1,
-    if: (s) => on(s, 'phone'),
+    if: (s) => !on(s, 'separate') && on(s, 'phone'),
     topic: '가족',
     place: 'chat',
     who: 'couple',
@@ -742,7 +744,7 @@ const storiesB = [
     id: 'b-parents-borrow',
     at: '중2-5',
     week: 1,
-    if: (s) => !on(s, 'phone'),
+    if: (s) => !on(s, 'separate') && !on(s, 'phone'),
     topic: '가족',
     place: 'chat',
     who: 'meOnly',
@@ -820,7 +822,7 @@ const storiesB = [
     id: 'b-blue-mine',
     at: '중2-7',
     week: 3,
-    if: (s) => !on(s, 'phone'),
+    if: (s) => !on(s, 'separate') && !on(s, 'phone'),
     topic: '폰',
     place: 'room',
     who: 'me',
@@ -895,6 +897,7 @@ const storiesB = [
   {
     id: 'b-door',
     at: '중2-9',
+    if: (s) => !on(s, 'separate'),
     big: true,
     topic: '사춘기',
     place: 'shutDoor',
@@ -1124,7 +1127,7 @@ const storiesB = [
     week: 0,
     big: true,
     photo: true,
-    if: (s) => !((s.신뢰 < 52 || s.스트레스 >= 58) && !on(s, 'ran')),
+    if: (s) => !on(s, 'separate') && (!((s.신뢰 < 52 || s.스트레스 >= 58) && !on(s, 'ran'))),
     topic: '명절',
     place: 'carBack',
     who: 'family',
@@ -2036,6 +2039,7 @@ const storiesB = [
   {
     id: 'b-homepage',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '사춘기',
     place: 'living',
     who: 'me',
@@ -3221,6 +3225,7 @@ const storiesB = [
   {
     id: 'b-borrow-after',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '가족',
     place: 'kitchenNight',
     who: 'family',
@@ -3689,7 +3694,7 @@ const storiesB = [
       },
       {
         say: '셋이 메일함을 맨 밑까지 내려 본다',
-        mark: '정보',
+        mark: '함께',
         need: '부부>=52',
         fx: '짝신뢰+10 부부+4 피로+4',
         then: '맨 밑에 안 읽은 메일이 백스물한 통 있었다. 전부 {아이}이/가 아기일 때 {짝}이/가 보낸 거다. ‘오늘 처음 뒤집었다.’ ‘열이 39도다. 무섭다.’ {아이}은/는 방문을 닫고 새벽 한 시까지 읽었다. 아침에 말했다. “주소 안 바꿀래.”',
@@ -4678,6 +4683,7 @@ const storiesB = [
   {
     id: 'b-newroom',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '할머니',
     place: 'chat',
     who: 'grandma',
@@ -4742,6 +4748,7 @@ const storiesB = [
   {
     id: 'b-contract',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '친구',
     photo: true,
     place: 'kitchenNight',
@@ -4779,6 +4786,7 @@ const storiesB = [
   {
     id: 'b-gym',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '돈',
     place: 'kitchenNight',
     who: 'partner',
@@ -4856,6 +4864,7 @@ const storiesB = [
   {
     id: 'b-parent-exam',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '가족',
     place: 'desk',
     who: 'family',
@@ -4929,6 +4938,7 @@ const storiesB = [
   {
     id: 'b-toilet',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '이웃',
     place: 'living',
     who: 'couple',

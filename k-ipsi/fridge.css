@@ -411,9 +411,6 @@
     grid-column: 2;
     gap: 10px;
   }
-  .fr-help {
-    grid-column: 1/3;
-  }
 }
 /* 아이가 책상 앞에 붙여 둔 포스트잇 */
 .fr-dream {

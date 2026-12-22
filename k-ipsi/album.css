@@ -164,6 +164,11 @@
   font-size: 13px;
   line-height: 1.55;
 }
+/* 무슨 날이었는지 알려 주는 첫 문장 */
+.snap figcaption span i {
+  color: var(--brown, #765443);
+  font-style: normal;
+}
 .snap.big {
   max-width: 372px;
   margin: 20px auto 16px;
@@ -618,6 +623,9 @@ button.fridgeStrip:hover:enabled {
 #under .finSide small {
   color: inherit;
 }
+#under .finVoices b {
+  color: var(--sun);
+}
 #under .finSide figcaption small {
   color: var(--brown);
 }
@@ -955,6 +963,34 @@ button.finTurn small {
   color: #6d3b2c;
   font-size: clamp(22px, 2.4vw, 29px);
   line-height: 1.4;
+}
+
+.finName .finSay {
+  margin: 12px auto 0;
+  color: var(--ink, #3a2d3d);
+  font-size: 16px;
+}
+.finName .finSay b {
+  margin-right: 8px;
+  color: var(--pine);
+  font-family: Gal, monospace;
+  font-weight: 400;
+}
+#paper .snap.finLast {
+  margin-top: 6px;
+}
+#under .snap.finLast {
+  width: min(340px, 78%);
+  margin: 12px auto 0;
+}
+/* 결말은 몇 해 뒤 이야기까지 간다. ‘졸업 이번 달’에 멈춘 길 그림은 치운다. */
+#book:has(.finPaper) #road {
+  visibility: hidden;
+}
+@media (max-width: 810px) {
+  #book:has(.finPaper) #road {
+    display: none;
+  }
 }
 
 /* 엔딩 크레딧. 불 꺼진 극장처럼 어둡게 */

@@ -446,7 +446,7 @@ const { seasonView, seasonSheet } = (() => {
     return heart().heard ? 'giggle' : 'sulky'
   }
   const books = (g) => (g < 0.45 ? 0 : g < 1.1 ? 1 : g < 1.8 ? 2 : g < 2.8 ? 3 : 4)
-  const bookWords = ['그대로', '조금 는다', '는다', '많이 는다', '아주 많이 는다']
+  const bookWords = ['그대로예요', '조금 늘어요', '늘어요', '많이 늘어요', '아주 많이 늘어요']
   const way = (d, step = 2) => (d >= step ? 'up' : d <= -step ? 'down' : 'same')
   // 화살표는 셋까지다. 어느 카드가 덜 나쁜지 세어 보면 안다.
   const arrow = (d, steps = [2, 6, 10]) =>
@@ -836,10 +836,11 @@ const { seasonView, seasonSheet } = (() => {
       tired = b.after.피로 - a.after.피로,
       cost = boardCost(s, v.board) - boardCost(s, v.was)
     const learn = [more.length && names(more) + ' 더 늘', less.length && names(less) + ' 덜 늘'].filter(Boolean).join('고 '),
-      body = Math.abs(tired) >= 2 ? (tired > 0 ? '더' : '덜') + ' 피곤해요.' : ''
-    const words = learn ? learn + (body ? '고, ' + body : '어요.') : body
-    const money = cost ? ` 한 달에 ${Math.abs(cost)}만 원 ${cost > 0 ? '더' : '덜'} 들어요.` : ''
-    return '바꾸기 전보다 ' + (words || (money ? '달라지는 건 돈뿐이에요.' : '달라지는 게 거의 없어요.')) + money
+      body = Math.abs(tired) >= 2 ? (tired > 0 ? '더' : '덜') + ' 피곤' : '',
+      money = cost ? `한 달에 ${Math.abs(cost)}만 원 ${cost > 0 ? '더' : '덜'} 들어요.` : ''
+    if (!learn && !body) return money ? '바꾸기 전과 달라지는 건 돈뿐이에요. ' + money : '바꾸기 전과 거의 같아요.'
+    const rest = body ? body + (money ? '하고, ' + money : '해요.') : money
+    return '바꾸기 전보다 ' + (learn ? learn + '어요. ' : '') + rest
   }
   function openDay(d) {
     v.opened = true

@@ -15,7 +15,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
   const place = (look) => rungs[look.now][0]
   // 표 위에 붙는 한마디
   function headline(s, look = ladder(s)) {
-    if (s.registered != null) return `<b>${colleges[s.registered].title}</b>`
+    if (s.registered != null) return `갈 곳은 <b>${colleges[s.registered].title}</b>`
     if (look.cells.some((c) => c.mail)) return '봉투가 붙은 칸에 원서를 냈어요'
     if (finished(s)) return '이제 기다리는 일만 남았어요'
     if (!look.clear) return '우리 자리는 아직 흐릿해요'
@@ -191,11 +191,11 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
             colleges[s.goal.id].title
           }</b>에 가고 싶대요.${s.goal.near != null ? ` 그 옆에 ${colleges[s.goal.near].title}도 적어 놨어요.` : ''}</span></p>`
         : '') +
-      `${rules(s)}</div><ol class="fr-list">${rows(s)}</ol>` +
+      rules(s) +
       (still
         ? '<p class="fr-help">불이 켜진 칸은 아직 갈 수 있는 곳이에요. 학년이 오를수록 하나씩 꺼지고, 성적이 오르면 다시 켜지기도 해요. ‘붙이기’를 누르면 하트 자석이 그 칸으로 가요.</p>'
         : '') +
-      '</div>'
+      `</div><ol class="fr-list">${rows(s)}</ol></div>`
     )
   }
   function fridgeSheet() {

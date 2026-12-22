@@ -591,6 +591,19 @@ header:has(.hubLink) ~ #shell .st-front {
   flex-wrap: wrap;
   gap: 14px 13px;
 }
+/* 저장이 막혔거나 예전 판의 집을 이어받지 못할 때 */
+.st-note {
+  flex: 1 1 100%;
+  max-width: 620px;
+  margin: 0;
+  padding: 8px 13px 9px;
+  font-size: 15px;
+  line-height: 1.5;
+  word-break: keep-all;
+  color: var(--ink);
+  background: #ffe48f;
+  box-shadow: 0 0 0 3px #2a1b33;
+}
 .st-more button {
   min-height: 44px;
   padding: 7px 14px 10px;
@@ -1182,6 +1195,37 @@ header:has(.hubLink) ~ #shell .st-front {
     0 0 0 3px #2a1b33,
     0 6px 0 #2a1b3355;
 }
+/* 고른 집의 아이가 하는 말 */
+.st-quip {
+  position: absolute;
+  z-index: 2;
+  left: -10px;
+  bottom: 14px;
+  max-width: 64%;
+  text-wrap: balance;
+  padding: 6px 11px 7px;
+  font:
+    400 15px/1.4 Gal,
+    monospace;
+  quotes: none;
+  word-break: keep-all;
+  color: var(--ink);
+  background: #fffdf3;
+  box-shadow:
+    0 0 0 3px #2a1b33,
+    0 6px 0 #2a1b3355;
+  visibility: hidden;
+}
+.st-home[aria-pressed='true'] .st-quip {
+  visibility: visible;
+  animation: st-quip 0.3s 0.22s cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
+}
+@keyframes st-quip {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.8);
+  }
+}
 .st-home[aria-pressed='true'] .st-photo:after {
   content: '우리 집';
   position: absolute;
@@ -1440,7 +1484,17 @@ header:has(.hubLink) ~ #shell .st-front {
   background: #5d4a68;
   box-shadow: 0 3px #2a1b33;
 }
+.st-shot {
+  position: relative;
+}
+.st-shot i {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
 .st-shot canvas {
+  display: block;
   width: 100%;
   height: clamp(120px, 100vh - 628px, 248px);
   object-fit: cover;
@@ -2415,6 +2469,27 @@ header:has(.hubLink) ~ #shell .st-front {
     padding: 2px 8px 3px;
     font-size: 12px;
   }
+  /* 사진 옆, 집 이름 바로 밑에 말풍선을 놓는다. */
+  .st-quip {
+    left: calc(100% + 13px);
+    top: 23px;
+    bottom: auto;
+    width: calc(100vw - 200px);
+    max-width: 250px;
+    padding: 3px 8px 4px;
+    font-size: 13px;
+    line-height: 1.35;
+    letter-spacing: -0.2px;
+  }
+  .st-quip:before {
+    content: '';
+    position: absolute;
+    left: -10px;
+    top: 14px;
+    border: 6px solid transparent;
+    border-left: 0;
+    border-right: 9px solid #2a1b33;
+  }
   .st-home[aria-pressed='true'] .st-photo:after {
     right: calc(174px - 100vw);
     top: -14px;
@@ -3296,5 +3371,25 @@ header:has(.hubLink) ~ #shell .st-front {
   .st-role.right .st-say {
     right: 32%;
     bottom: 82%;
+  }
+}
+/* 작은 휴대폰에서는 말풍선이 월급을 가린다. 읽을 만큼 있다가 사라진다. */
+@media (max-width: 810px) and (max-height: 720px) {
+  .st-home[aria-pressed='true'] .st-quip {
+    animation: st-quip-away 4.2s 0.22s both;
+  }
+}
+@keyframes st-quip-away {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.8);
+  }
+  7%,
+  94% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
   }
 }

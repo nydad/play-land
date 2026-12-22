@@ -57,8 +57,7 @@ nav,
 .pair,
 .space,
 .word,
-.capHead,
-.cells {
+.capHead {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -102,13 +101,10 @@ header .word {
 #location,
 #time,
 .tag,
-.tabs,
-.number,
 h1,
 h2,
 h3,
 button,
-.mark,
 summary {
   font-family: Gal, monospace;
   line-height: 1.45;
@@ -304,10 +300,6 @@ dialog {
 }
 #under small {
   color: #dfcfee;
-}
-#under .meter {
-  background: #191931;
-  border-color: #211832;
 }
 /* 칩처럼 제 색이 있는 글자를 덮지 않게 가장 약하게 건다. */
 :where(#under) b {
@@ -543,27 +535,6 @@ small,
   font-size: 13px;
   line-height: 1.4;
 }
-.meter {
-  display: block;
-  height: 8px;
-  border: 1px solid #846b6a;
-  margin-top: 3px;
-  background: #efd6ae;
-}
-.meter span {
-  display: block;
-  height: 100%;
-  background: #378675;
-}
-.meter .hot {
-  background: #d87762;
-}
-.meter .sun {
-  background: #f4b64c;
-}
-.meter .cool {
-  background: #a1a3f2;
-}
 .stack {
   display: flex;
   flex-direction: column;
@@ -571,10 +542,8 @@ small,
 }
 .note,
 .alert,
-.receipt,
 .tip,
-.post,
-.rule {
+.post {
   background: #fffdf0;
   border: 1px solid #d2ae81;
   border-radius: 3px;
@@ -642,21 +611,6 @@ details[open] {
 #under summary {
   color: var(--sun);
 }
-.result {
-  font-size: 14px;
-  margin: 10px 0;
-  color: var(--pine);
-  background: #f3e7c9;
-  padding: 9px;
-}
-.bookmark {
-  display: inline-block;
-  background: #9e5145;
-  color: #ffefc6;
-  font-size: 13px;
-  font-family: Gal;
-  padding: 3px 7px;
-}
 dialog {
   /* 화면을 내린 채 열어도 늘 화면 한가운데에 뜬다 */
   position: fixed;
@@ -669,35 +623,6 @@ dialog {
 }
 dialog::backdrop {
   background: rgba(21, 18, 37, 0.76);
-}
-.clock {
-  font: 700 40px Gal;
-  color: #973f3a;
-  font-variant-numeric: tabular-nums;
-}
-.clock.green {
-  color: var(--pine);
-}
-.track {
-  height: 20px;
-  border: 2px solid var(--ink);
-  background: #a09cb8;
-  position: relative;
-  margin: 18px 4px;
-}
-.track b {
-  position: absolute;
-  left: 35%;
-  width: 30%;
-  height: 100%;
-  background: var(--mint);
-}
-.track i {
-  position: absolute;
-  background: var(--rose);
-  height: 160%;
-  top: -30%;
-  width: 6px;
 }
 .chips {
   display: flex;
@@ -803,9 +728,6 @@ th {
   #under:not(:empty) {
     margin-top: 10px;
   }
-  #under .meter {
-    height: 6px;
-  }
   h1 {
     font-size: 21px;
   }
@@ -886,57 +808,6 @@ th {
   * {
     transition: none !important;
     scroll-behavior: auto !important;
-  }
-}
-
-#under button.fridge {
-  width: 100%;
-  padding: 9px 10px;
-  margin-top: 11px;
-  background: #364750;
-  color: #fcefcb;
-  border-color: #171d30;
-  box-shadow:
-    0 3px #141631,
-    inset 0 0 0 1px #64858b;
-  text-align: left;
-}
-#under button.fridge:hover {
-  background: #455966;
-}
-.magnet {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 25px;
-  box-shadow: 0 1px 0 #232335;
-  background: #dcd2a9;
-  border: 1px solid #f4da98;
-  border-radius: 4px;
-}
-.magnet svg {
-  width: 26px;
-  max-width: 100%;
-}
-.magnet.empty {
-  border: 1px dashed #838594;
-  background: #2a3341;
-  color: #bbcad9;
-  font-weight: 400;
-  font-size: 11px;
-}
-.magnet.kept {
-  background: #a1d3ae;
-}
-.magnet.missed {
-  background: #e9ad90;
-}
-@media (max-width: 540px) {
-  #under button.fridge {
-    padding: 6px 7px;
-  }
-  .magnet.empty {
-    font-size: 10px;
   }
 }
 .jump {
@@ -1033,68 +904,7 @@ summary {
   background: #e8805a;
   box-shadow: 0 2px #633529;
 }
-
-.bookmark {
-  margin: 12px 0;
-  border-left: 4px solid #bb7c4c;
-  background: #fffdf5;
-  padding: 11px 14px;
-  box-shadow: 0 2px #dfc397;
-}
-.bookmark small {
-  display: block;
-  margin: 3px 0 7px;
-}
-.ruler {
-  display: flex;
-  position: relative;
-  margin: 11px 9px;
-  height: 10px;
-  background: #decfb3;
-}
-.ruler span {
-  background: #357997;
-}
-.ruler span:nth-child(2) {
-  background: #d58543;
-}
-.ruler span:nth-child(3) {
-  background: #558253;
-}
-.ruler b {
-  position: absolute;
-  top: -5px;
-  height: 20px;
-  width: 3px;
-}
-
-details.ahead {
-  margin: 4px 0 8px;
-}
-details.ahead summary {
-  background: #f4e6be;
-  border: 1px dashed var(--line);
-  color: #715030;
-  font-size: 13px;
-  padding: 7px 8px;
-}
-details.ahead p {
-  font-size: 14px;
-}
-details.ahead p b {
-  color: var(--pine);
-}
 @media (max-width: 810px) {
-  main[data-view='start'] #left {
-    display: contents;
-  }
-  main[data-view='start'] #caption {
-    margin-top: 0;
-  }
-  main[data-view='start'] #under {
-    order: 1;
-    margin-top: 0;
-  }
   .capHead .jump {
     min-height: 34px;
     min-width: 64px;

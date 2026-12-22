@@ -801,7 +801,7 @@ button.ad-answer:hover:enabled {
   background: #44c78b;
 }
 
-/* 대학 카드. 왼쪽 띠 색이 안정, 적정, 소신이다. */
+/* 대학 카드. 왼쪽 띠 색이 안정, 적정, 소신, 무리다. */
 button.ad-card,
 .ad-lone {
   position: relative;
@@ -830,6 +830,9 @@ button.ad-card,
 }
 .ad-card.bold::before {
   background: #cd6a56;
+}
+.ad-card.far::before {
+  background: #8c8391;
 }
 button.ad-card:hover:enabled {
   background: #fff7e3;
@@ -869,6 +872,10 @@ button.ad-card:disabled::before {
 .ad-card em.bold {
   background: #ffd9cd;
   color: #8a3529;
+}
+.ad-card em.far {
+  background: #e2dce4;
+  color: #554b5c;
 }
 .ad-meta,
 .ad-why {
@@ -957,6 +964,7 @@ button.ad-env,
 }
 .ad-env em {
   position: absolute;
+  white-space: nowrap;
   top: 3px;
   left: 50%;
   padding: 1px 7px;
@@ -976,12 +984,26 @@ button.ad-env,
   background: #ffd9cd;
   color: #8a3529;
 }
+.ad-env em.far {
+  background: #e2dce4;
+  color: #554b5c;
+}
 .ad-env u {
   position: absolute;
   top: 25px;
   right: 6px;
   color: #cf4e63;
   font-size: 13px;
+  text-decoration: none;
+}
+.ad-env s {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  overflow: hidden;
+  border: 1px solid #b98a63;
+  border-radius: 3px;
+  line-height: 0;
   text-decoration: none;
 }
 .ad-env.empty,
@@ -1027,6 +1049,9 @@ button.ad-env,
 .ad-side.bold {
   border-color: #d58572;
 }
+.ad-side.far {
+  border-color: #a69daa;
+}
 .ad-side:only-child {
   grid-column: 1/-1;
 }
@@ -1062,6 +1087,10 @@ button.ad-env,
   background: #ffd9cd;
   color: #8a3529;
 }
+.ad-side.far em {
+  background: #e2dce4;
+  color: #554b5c;
+}
 .ad-side span {
   font-size: 14px;
   line-height: 1.55;
@@ -1089,13 +1118,13 @@ button.ad-env,
 }
 
 /* 갈래 단추와 묶음 제목 */
-.ad-tabs {
+.ad-kinds {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
   margin: 12px 0 4px;
 }
-.ad-tabs button {
+.ad-kinds button {
   min-height: 44px;
   margin: 0;
   padding: 6px 12px;
@@ -1137,6 +1166,192 @@ h3.ad-group {
 .ad-peek em.bold {
   background: #ffd9cd;
   color: #8a3529;
+}
+
+/* 봉투마다 한 사람이 내미는 두세 곳. 왼쪽 얼굴은 아이 마음, 오른쪽 위는 지금 어디쯤인지다. */
+.ad-offers {
+  display: grid;
+  gap: 9px;
+  margin: 8px 0 12px;
+}
+button.ad-offer {
+  position: relative;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 1px 11px;
+  align-items: center;
+  width: 100%;
+  min-height: 84px;
+  margin: 0;
+  padding: 9px 12px 10px 18px;
+  border: 2px solid #d9bd95;
+  background: #fffdf4;
+  box-shadow: 0 2px 0 #dcc19b;
+  color: var(--ink, #382d44);
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+}
+.ad-offer::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 8px;
+  background: #dfac4b;
+  content: '';
+}
+.ad-offer.safe::before {
+  background: #4fa686;
+}
+.ad-offer.bold::before {
+  background: #cd6a56;
+}
+.ad-offer.far::before {
+  background: #8c8391;
+}
+button.ad-offer:hover:enabled,
+button.ad-offer:focus-visible {
+  background: #fff3d4;
+  transform: none;
+}
+button.ad-offer.on {
+  border-color: #53446d;
+  background: #f3ecfb;
+  box-shadow: 0 2px 0 #8d79ab;
+}
+.ad-offer .ad-feel {
+  display: grid;
+  grid-row: 1/4;
+  justify-items: center;
+  line-height: 1;
+}
+.ad-offer .ad-feel i {
+  margin-top: 4px;
+  color: #6a4a86;
+  font:
+    700 12px/1.2 Gal,
+    monospace;
+  white-space: nowrap;
+}
+.ad-offer .ad-top b {
+  font-size: 17px;
+}
+.ad-offer em {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: #ffe9b8;
+  color: #714a05;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+}
+.ad-offer em.safe {
+  background: #cfeadb;
+  color: #0f5a4d;
+}
+.ad-offer em.bold {
+  background: #ffd9cd;
+  color: #8a3529;
+}
+.ad-offer em.far {
+  background: #e2dce4;
+  color: #554b5c;
+}
+.ad-way,
+.ad-by {
+  grid-column: 2;
+  color: var(--brown, #765443);
+  font-size: 14px;
+}
+.ad-by {
+  color: #4b3f55;
+}
+.ad-way u {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid #b79a77;
+  border-radius: 3px;
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ad-by.own {
+  color: #a22f49;
+}
+.ad-by.ok {
+  color: #17564b;
+}
+.ad-by.no {
+  color: #9a3c2d;
+}
+/* 고르지 않고 넘기는 버튼은 카드보다 작고 조용하게 둔다. */
+.ad-acts {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 8px;
+}
+.ad-acts button {
+  min-height: 46px;
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.ad-tiny {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+  justify-content: center;
+  margin-top: 4px;
+}
+.ad-tiny.left {
+  justify-content: flex-start;
+}
+.ad-tiny button.text {
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 6px;
+  font-size: 13px;
+}
+.ad-env.blank,
+#under button.ad-env.blank {
+  --fill: #d9c4a4;
+  border-style: dashed;
+  box-shadow: none;
+}
+.ad-env.blank::before {
+  background: #c9b08c;
+}
+.ad-env.blank i {
+  color: #5d4433;
+}
+/* 여섯 봉투를 한 줄로 세운다. */
+.ad-envs.ad-slim {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+.ad-envs.ad-slim .ad-env {
+  min-height: 62px;
+  padding: 24px 2px 5px;
+}
+.ad-envs.ad-slim .ad-env b,
+.ad-envs.ad-slim .ad-env.empty i,
+.ad-envs.ad-slim .ad-env.blank i {
+  font-size: 12px;
+  letter-spacing: -0.03em;
+}
+.ad-envs.ad-slim .ad-env.full i,
+.ad-envs.ad-slim .ad-env u,
+.ad-envs.ad-slim .ad-env s {
+  display: none;
+}
+.ad-envs.ad-slim .ad-env em {
+  padding: 0 4px;
+}
+button.ad-env:focus-visible {
+  outline: 3px solid #ffde99;
 }
 
 /* 마감 날 경쟁률 */
@@ -1181,6 +1396,24 @@ h3.ad-group {
   border-top: 1px dashed #dcc19b;
   font-size: 14px;
   line-height: 1.55;
+}
+/* 표에서 바로 눌러 뺄 때 */
+button.ad-rate.pick {
+  width: 100%;
+  color: var(--ink, #382d44);
+  font-weight: 400;
+  text-align: left;
+}
+button.ad-rate.pick:hover:enabled,
+button.ad-rate.pick:focus-visible {
+  background: #ffe9ad;
+  transform: none;
+}
+.ad-rate.pick em {
+  grid-column: 1/-1;
+  font-size: 14px;
+  font-style: normal;
+  line-height: 1.5;
 }
 .ad-rate.empty {
   border-color: #6fb298;
@@ -1503,6 +1736,59 @@ button.ad-path {
   .ad-table {
     padding: 8px 10px 12px;
   }
+  /* 봉투 여섯 장은 한 줄로 줄여 화면 위에 붙여 둔다. 목록을 내려도 어디까지 채웠는지 보인다. */
+  #book:has(#under > .ad-table.ad-seats) #left {
+    display: contents;
+  }
+  #book:has(#under > .ad-table.ad-seats) #caption {
+    margin-top: 0;
+  }
+  #book:has(#under > .ad-table.ad-seats) #under {
+    position: sticky;
+    z-index: 7;
+    top: 0;
+    margin-top: 0;
+  }
+  /* 화살표나 읽어 주는 기계로 옮겨 갈 때 카드가 붙어 있는 봉투 밑에 숨지 않게 한다. */
+  #book:has(#under > .ad-table.ad-seats) #paper :is(button, summary) {
+    scroll-margin: 112px 0 70px;
+  }
+  .ad-table.ad-seats {
+    padding: 5px 8px 8px;
+  }
+  .ad-table.ad-seats p {
+    overflow: hidden;
+    margin: 0 0 4px;
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ad-table .ad-envs.ad-six {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .ad-table.ad-seats button.ad-env,
+  #under .ad-table.ad-seats button.ad-env {
+    min-height: 58px;
+    padding: 22px 1px 5px;
+  }
+  .ad-table.ad-seats .ad-env::before {
+    height: 20px;
+  }
+  .ad-table.ad-seats .ad-env em {
+    top: 2px;
+    padding: 0 4px;
+  }
+  #under .ad-table.ad-seats .ad-env b,
+  .ad-table.ad-seats .ad-envs.ad-six .ad-env i {
+    font-size: 12px;
+    letter-spacing: -0.04em;
+  }
+  .ad-table.ad-seats .ad-envs.ad-six .ad-env.full i,
+  .ad-table.ad-seats .ad-envs.ad-six .ad-env u,
+  .ad-table.ad-seats .ad-envs.ad-six .ad-env s {
+    display: none;
+  }
   /* 종이가 바로 밑에 있어서 '아래로' 단추가 할 일이 없다. */
   #book:has([class^='ad-']) .jump {
     display: none;
@@ -1538,6 +1824,22 @@ button.ad-path {
   #paper .ad-head h1 {
     margin: 0 0 8px;
     font-size: 19px;
+  }
+  .ad-offers {
+    gap: 7px;
+    margin: 5px 0 9px;
+  }
+  button.ad-offer {
+    gap: 0 9px;
+    min-height: 78px;
+    padding: 6px 9px 7px 15px;
+  }
+  .ad-offer .ad-top b {
+    font-size: 16px;
+  }
+  .ad-way,
+  .ad-by {
+    font-size: 13px;
   }
   .ad-turn .ad-ask {
     margin-bottom: 5px;

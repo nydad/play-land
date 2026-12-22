@@ -135,6 +135,8 @@ function fitStage() {
     least = phone ? (two || over || fold ? 112 : 150) : height < 700 ? 150 : height > 800 ? 210 : 172,
     stage = Math.round(Math.max(least, Math.min(full, room + over)))
   frame.style.setProperty('--stage', stage + 'px')
+  // 그림을 다 키우고도 자리가 남으면 접힌 가족 줄을 화면 맨 아래로 내린다.
+  if (fold) $('paper').style.setProperty('--rest', Math.max(0, Math.floor(room - stage)) + 'px')
   if (over && !headUp) window.scrollTo(0, over)
   headUp = over > 0
   if (!two || phone) return
@@ -257,7 +259,7 @@ function setPace(n) {
 }
 // 창을 새로 그려도 키보드로 고른 자리(at)는 그대로 둔다.
 function menuView(at) {
-  const on = !!read('kipsi-hand', false),
+  const lent = !!read('kipsi-hand', false),
     now = flow.speed ?? 1
   const speeds = speedNames.map((name, n) =>
     btn(name, () => setPace(n), n === now ? 'on' : '').replace('>', ` role="radio" aria-checked="${n === now}">`),
@@ -265,14 +267,16 @@ function menuView(at) {
   const hand = btn(
     `<span><b>${tell(s, '작은 일은 {짝}에게 맡기기')}</b><small>${tell(
       s,
-      '준비물이나 반찬 같은 작은 일은 {짝}이/가 알아서 정해요. 큰일이 나면 그때는 나한테 물어봐요. 맡긴 만큼 {짝}의 체력이 조금씩 줄어요.',
+      on(s, 'separate')
+        ? '지금은 따로 지내서 맡길 수 없어요. 켜 두면 다시 같이 살 때부터 맡겨요.'
+        : '준비물이나 반찬 같은 일은 {짝}이/가 정하고, 큰일은 나한테 물어봐요. 맡길 때마다 {짝}의 체력이 조금 줄어요.',
     )}</small></span><i aria-hidden="true"></i>`,
     () => {
-      put('kipsi-hand', !on)
+      put('kipsi-hand', !lent)
       menuView('.mn-switch')
     },
-    'mn-switch' + (on ? ' on' : ''),
-  ).replace('>', ` role="switch" aria-checked="${on}">`)
+    'mn-switch' + (lent ? ' on' : ''),
+  ).replace('>', ` role="switch" aria-checked="${lent}">`)
   modal(
     '메뉴',
     `<div class="mn"><p id="mn-pace">글이 흐르는 빠르기</p><div class="mn-pace" role="radiogroup" aria-labelledby="mn-pace">${speeds.join(

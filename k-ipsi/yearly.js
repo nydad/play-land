@@ -566,7 +566,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   function prepOf(act) {
     if (act.hob) {
       const n = s.history.slice(-12).filter((h) => h.board?.includes('hobby:' + act.hob)).length
-      return [`저녁에 ${hobbies[act.hob][0]}`, Math.min(8, n), 8, n + '달']
+      return [`저녁에 ${hobbies[act.hob][0]}`, Math.min(8, n), 8, n ? n + '달 했어요' : '안 했어요']
     }
     const at = skills.indexOf(act.stat),
       now = at < 0 ? { level: 2, word: '보통이에요' } : standing(s, at)
@@ -743,9 +743,18 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       two: ['셋 중에 둘이 눈을 감았다. 이렇게 찍기가 더 어려운 거라고 {짝}이/가 우긴다.', '부부+1'],
       late: ['셋이 웃는 얼굴로 폰만 보다가 끝났다. “찍은 거 맞지?” {아이}이/가 물었다. 한 장도 없었다.'],
     },
-    still: ['아무것도 안 하고 끝까지 봤다. “{나} 오늘 얌전하더라.” {아이}이/가 말했다. 칭찬이었다.', '신뢰+1'],
+    // 가만히 보기만 하는 부모도 해마다 다른 말을 듣는다.
+    still: [
+      '눈으로만 봤다. 옆자리 아버지가 찍느라 못 봤다며 나한테 물었다. “우리 애 잘했어요?” 잘했다고 했다.',
+      '사진 찍자는 말을 안 했다. “안 찍어?” {아이}이/가 먼저 물었다. 눈으로 찍었다고 했더니 그럼 보내 달라고 한다.',
+      '아무것도 안 하고 끝까지 봤다. “{나} 오늘 얌전하더라.” {아이}이/가 말했다. 칭찬이었다.',
+      '손을 무릎에 올리고 끝까지 봤다. {짝}이/가 내 얼굴을 보더니 숨은 쉬라고 했다.',
+      '소리도 안 지르고 봤다. “{나} 화났어?” {아이}이/가 물었다. 감동한 얼굴이었다.',
+      '끝까지 앉아서 봤다. 저녁에 {아이}이/가 물었다. “어디가 좋았어?” 두 군데를 댔더니 더 대 보라고 했다.',
+    ],
   }
-  const outcomeOf = ({ seat, kind }) => outcomes[seat]?.[kind] || outcomes.still
+  const outcomeOf = ({ seat, kind }) =>
+    outcomes[seat]?.[kind] || [outcomes.still[year(s) % outcomes.still.length], '신뢰+1']
   const crowdLines = {
     open: ['“거기 태블릿 좀 내려 주세요.”', '“안 보여요, 앞에!”', '“배터리 3퍼센트야, 어떡해.”'],
     mid: ['“쟤가 누구 집 애야?”', '“어머, 많이 컸다.”', '“쉿, 시작했어.”'],
@@ -769,7 +778,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     cheer: ['{이름}아/야!', '멋있다!', '이쪽 봐!', '한 번 더!'],
     mic: ['{이름}아/야!', '잘한다!', '목소리 좋다!', '더 크게!'],
   }
-  // 중1이 까먹는 말. [아이가 하다 만 말, 맞는 말, 입모양이 비슷한 엉뚱한 말]
+  // 중1이 까먹는 말. [아이가 하다 만 말, 맞는 말, 입 모양이 비슷한 엉뚱한 말]
   const prompts = {
     bake: [
       ['빵을 부풀게 하는 건 바로…', '효모', '효자'],
@@ -2988,7 +2997,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     m.warn =
       last > 24
         ? ''
-        : `이대로면 통장이 ${last ? (months[last] || last) + ' 달 만에 바닥나요' : '한 달을 못 버텨요'}.`
+        : `이대로면 통장이 ${last ? (months[last] ? months[last] + ' 달' : last + '달') + ' 만에 바닥나요' : '한 달을 못 버텨요'}.`
     return m
   }
   const laterLines = (m, deal, line) =>
@@ -3033,7 +3042,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     '학교까지 몇 분 걸려? 아, 나 방금 {나} 같았다.',
   ]
   function noodleView(moved) {
-    enter('noodle', { place: 'moving', who: 'family', face: 'cheer', tone: 'smile' })
+    // 이삿날 그림의 창밖에는 남산타워가 있다. 서울과 가까운 동네가 아니면 거실 그림을 쓴다.
+    const place = [0, 1, 2, 7].includes(s.area) ? 'moving' : 'living'
+    enter('noodle', { place, who: 'family', face: 'cheer', tone: 'smile' })
     $('stamp').innerHTML =
       `<div class="yr-table" aria-hidden="true">${['가위', '가위', '진짜 가위'].map((t) => `<span>${bowl()}<b>${t}</b></span>`).join('')}</div>`
     $('caption').innerHTML =
@@ -3094,13 +3105,33 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   // ── 떴다 사라지는 종이 ────────────────────────────────
   function monthSlip(m) {
     const now = month(m),
-      only = typeof yearlyBills !== 'undefined' && yearlyBills[now]
+      only = typeof yearlyBills !== 'undefined' && yearlyBills[now],
+      rows = m.rows || [],
+      cost = (name) => -(rows.find(([k]) => k === name)?.[1] || 0),
+      // 야근과 주말 일로 더 들어온 돈
+      extra = rows.filter(([k, v]) => /야근|주말 일/.test(k) && v > 0),
+      more = extra.length && `${extra.length > 1 ? '야근과 주말 일' : tell(s, extra[0][0])} ${comma(sum(extra.map(([, v]) => v)))}만 포함`
+    // 나간 돈을 덩어리로 나눈다. 빠듯한 집은 학원비가 아니라 월세가 범인일 때가 많다.
+    const rent = cost('월세와 관리비'),
+      lesson = (m.tuition || 0) + (m.repeat || 0),
+      debt = cost('대출 갚기') + cost('이자'),
+      // ‘설날 세뱃돈과 차례상’은 칸이 좁아 ‘설날’만 적는다.
+      extraBill = only ? [only[0].split(/과 |와 | 세뱃| 차례/)[0], only[1]] : ['', 0]
+    const parts = [
+      ['월세', rent],
+      ['생활비', m.spent - rent - lesson - debt - extraBill[1]],
+      ['학원비', lesson],
+      ['빚 갚기', debt],
+      extraBill,
+    ].filter(([k, v]) => v || k === '학원비')
     const line = (name, n, cls = '') => `<p class="${cls}"><span>${name}</span><b>${signed(n)}</b></p>`
     return (
       `<div class="yr-slip yr-cash"><h3>${now}월 가계부</h3>` +
-      line('들어온 돈', m.income) +
-      line(`나간 돈${m.tuition ? ` <small>학원비 ${comma(m.tuition)}만</small>` : ''}`, -m.spent) +
-      (only ? `<p class="yr-only">${only[0]} ${comma(only[1])}만 원 포함</p>` : '') +
+      line(`들어온 돈${more ? ` <small>${more}</small>` : ''}`, m.income) +
+      line('나간 돈', -m.spent) +
+      (rows.length
+        ? `<ul>${parts.map(([k, v]) => `<li><small>${k}</small><b>${v ? comma(v) + '만' : '0원'}</b></li>`).join('')}</ul>`
+        : '') +
       line(m.net < 0 ? '모자란 돈' : '남은 돈', m.net, 'yr-total ' + (m.net < 0 ? 'yr-minus' : 'yr-plus')) +
       '</div>'
     )

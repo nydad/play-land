@@ -108,10 +108,12 @@ const { awardsOf, awardPaper, awardShelf } = (() => {
       .sort((a, b) => a.w - b.w)
       .map(({ id, name, text }) => ({ id, name, text: tell(s, text(z)) }))
   }
+  // 도장에는 두 글자가 들어간다. 영문 이름은 첫 글자만 새긴다.
+  const sealOf = (name) => (/^[A-Za-z]/.test(name) ? name[0].toUpperCase() : name.slice(0, 2))
   // 상장 한 장. 뉘어서 겹쳐 놓을 수 있게 기울기를 준다.
   const awardPaper = (s, a, i = 0) =>
     `<article class="aw" style="--i:${i}"><small>상장</small><h3>${a.name}</h3><p class="aw-to">${tell(s, '{나}')}</p><p>${a.text}</p>` +
-    `<p class="aw-from">${tell(s, '{딸} {이름}')}<i class="aw-seal">${tell(s, '{이름}').slice(0, 2)}</i></p></article>`
+    `<p class="aw-from">${tell(s, '{딸} {이름}')}<i class="aw-seal">${sealOf(tell(s, '{이름}'))}</i></p></article>`
   function awardShelf(add = null) {
     const got = read(shelfKey, {})
     if (add) {

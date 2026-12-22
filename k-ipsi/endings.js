@@ -2381,7 +2381,19 @@ const {
     for (let n = 0; n < rest.length && list.length < 3; n++)
       add(rest[Math.floor(roll(s, 'letter/keep' + n, 0) * rest.length)])
     ;[...rest, ...s.keepsakes, ...s.album].forEach(add)
-    return list.sort((a, b) => a.turn - b.turn).map((r) => ({ ...r, stamp: stamp(r) }))
+    return list
+      .sort((a, b) => a.turn - b.turn)
+      .map((r) => ({ ...r, stamp: stamp(r), lead: leadOf(s, r) }))
+  }
+  // 기록에는 고른 뒤의 일만 남는다. 무슨 날이었는지 그 이야기의 첫 문장을 찾아 사진 글 앞에 붙인다.
+  function leadOf(s, r) {
+    const e = Object.keys(s.seen || {})
+      .filter((id) => s.seen[id] === r.turn)
+      .map((id) => storyOf(id))
+      .find((e) => typeof e?.text === 'string' && tell(s, e.title) === r.title)
+    // 따옴표로 시작하면 누가 한 말인지까지 읽어야 뜻이 통한다.
+    const first = e && tell(s, e.text).match(/^(?:“[^”]*”[^.]*?|[^“”]*?)[다요]\.(?=\s|$)/)?.[0]
+    return first && first.length <= 76 ? first : ''
   }
 
   // ── 엔딩 크레딧 ──
@@ -3092,7 +3104,7 @@ const {
   const small = (r, z) =>
     `<figure class="snap">${photoWithUs(r, recordFamily(z))}<figcaption><small>${r.stamp || stamp(r)}</small><b>${
       r.title
-    }</b><span>${photoRecord(r).body}</span></figcaption></figure>`
+    }</b><span>${r.lead ? `<i>${r.lead}</i> ` : ''}${photoRecord(r).body}</span></figcaption></figure>`
   const letterPaper = (l) =>
     `<div class="finLetter${l.kind === 'drawer' ? ' drawer' : ''}">${l.lines
       .map((t) => `<p>${t}</p>`)
@@ -3181,13 +3193,13 @@ const {
     requestAnimationFrame(step)
   }
   // 별명은 내가 붙인 것이 아니라 아이가 남에게 나를 말할 때 쓰는 말로 보여 준다.
-  const nameCard = (r, z) =>
+  const nameCard = (r, z, say = '') =>
     `<div class="finName"><p>${tell(
       z,
       cold(r.tie, r.metrics)
         ? '{친구}한테 들었다. 누가 {나} 얘기를 물으면 {아이}은/는 이렇게 말한다고 한다.'
         : '누가 “너희 {나}은/는 어떤 사람이야?” 하고 물으면 {아이}은/는 이렇게 말한다고 한다.',
-    )}</p><h1>“${r.style.alias}”</h1></div>`
+    )}</p><h1>“${r.style.alias}”</h1>${say && `<p class="finSay"><b>${z.name}</b>${say}</p>`}</div>`
   // 새로 받은 상장만 펼쳐 두고 앞의 것은 이름만 남긴다. 누르면 다시 펼쳐진다.
   const awardStack = (r, z, open = 9) =>
     r.awards?.length && typeof awardPaper === 'function'
@@ -3220,7 +3232,7 @@ const {
       line('모두 더하면', total, 'total') +
       '</ul><ul>' +
       // 더 번 돈은 키운 값에서 빼지 않는다. 빼면 빠듯한 집은 아이를 키워 돈을 번 것처럼 나온다.
-      (m.extra ? line('그동안 밤과 주말에 더 벌어 온 돈', m.extra) : '') +
+      (m.extra ? line('밤과 주말에 더 번 돈', m.extra) : '') +
       (m.cash >= 1 ? line('통장에 남은 돈', m.cash) : plain('통장에 남은 돈', '없음')) +
       line('집 보증금', m.deposit) +
       (m.lent ? line('그 가운데 할머니 돈', m.lent, 'part') : '') +
@@ -3423,10 +3435,9 @@ const {
       again ? '두 번째 2월' : '졸업식 날',
       header('2월 마지막 밤　/　냉장고 앞', title) +
         (z.keepsakes.length ? fridgeStrip(z) : '') +
-        `<p>${tell(z, lead)}</p><p>${r.day}</p><h3>그날 온 문자</h3>` +
-        voiceList(r) +
-        stampRow(r),
+        `<p>${tell(z, lead)}</p><p>${r.day}</p>`,
       awardStack(r, z) ? (again ? '그날 저녁' : '그날 집에 와 보니') : '그날 밤',
+      { side: '<h3>그날 온 문자</h3>' + voiceList(r), tail: stampRow(r) },
     )
     play(far ? 'sad' : 'ending')
     ring(madeIt(r) ? 'cheer' : 'schoolbell')
@@ -3623,42 +3634,66 @@ const {
     play('ending')
     rollUp($('paper').querySelector('.finRoll'))
   }
+  // 여덟 해의 끝은 표가 아니라 졸업 사진 한 장, 아이가 붙인 별명, 그리고 아이의 한마디다.
   function lastPage(r, z, part) {
     const home = endings[r.tie],
       wall = wallCount(),
       far = cold(r.tie, r.metrics),
+      wide = matchMedia('(min-width: 811px)').matches,
       others = typeof examples === 'function' ? examples : home0,
       pinned = !preview && read(bookmarkKey, []).some(Boolean)
+    const say = pickOne(
+      z,
+      'last/say',
+      far
+        ? ['“그냥 그렇다고. 욕 아니야.”', '“…그거 누구한테 들었어?”', '“틀린 말은 아니잖아.”']
+        : [
+            '“칭찬 반, 욕 반이야. 알아서 들어.”',
+            '“다들 웃던데. 부럽다는 애도 한 명 있었어.”',
+            '“왜. 맞잖아. {다른부모}한테 물어봐.”',
+            '“내 휴대폰에도 그렇게 저장돼 있어. 보여 줘?”',
+            '“{친구}이/가 먼저 그렇게 불렀어. 나는 따라 부른 거고.”',
+          ],
+    )
+    const room = pickOne(
+      z,
+      'last/room',
+      far
+        ? [
+            '{아이} 방에 청소기를 돌렸다. 침대 밑에서 내가 써 준 쪽지가 나왔다. 접힌 채로 있었다.',
+            '{아이} 방 창문을 열었다. 책상 달력은 이 방에서 나간 달에 멈춰 있었다. 넘기지는 않았다.',
+          ]
+        : [
+            '{아이} 방 창문을 열었다. 서랍 구석에 초등학교 때 쓰던 지우개가 있었다. 도로 넣어 두었다.',
+            '{아이} 방에 청소기를 돌렸다. 침대 밑에서 양말 한 짝이 나왔다. 빨아서 서랍에 넣어 두었다.',
+            '{아이} 방에 이불을 널었다. 올 사람이 없는 주말인데도 해가 좋으면 널게 된다.',
+          ],
+    )
+    // 졸업 사진. 휴대폰에서는 별명 앞에, 넓은 화면에서는 그림 아래에 둔다.
+    const last = z.keepsakes.at(-1),
+      print = last
+        ? `<figure class="snap big finLast">${photoWithUs(last, z)}<figcaption><small>${stamp(last)}</small>` +
+          `<b>${last.title}</b><span>${last.line || ''}</span></figcaption></figure>`
+        : ''
     paper(
       part,
       { place: 'emptyRoom', who: 'meOnly', tone: far ? 'tired' : 'smile', turn: 109 },
-      z.name,
-      tell(
-        z,
-        pickOne(
-          z,
-          'last/say',
-          far
-            ? ['“그냥 그렇다고. 욕 아니야.”', '“…그거 누구한테 들었어?”', '“틀린 말은 아니잖아.”']
-            : [
-                '“칭찬 반, 욕 반이야. 알아서 들어.”',
-                '“다들 웃던데. 부럽다는 애도 한 명 있었어.”',
-                '“왜. 맞잖아. {다른부모}한테 물어봐.”',
-                '“내 휴대폰에도 그렇게 저장돼 있어. 보여 줘?”',
-                '“{친구}이/가 먼저 그렇게 불렀어. 나는 따라 부른 거고.”',
-              ],
-        ),
-      ),
+      tell(z, '{나}'),
+      tell(z, room),
       '다시 봄',
-      nameCard(r, z) + styleStory(r.style),
+      header(tell(z, '다시 봄　/　{아이} 방'), '나는 어떤 부모였나') +
+        (wide ? '' : print) +
+        styleStory(r.style) +
+        nameCard(r, z, tell(z, say)),
       '처음 화면으로',
       {
-        side: wayBars(r.style),
+        side: wide ? print : '',
         go: home0,
         tail:
           (preview
             ? noteBox('보기로 만든 집이에요. 앨범에는 남지 않아요.', 'tip')
-            : `<div class="finFrame">${shot(r, { place: home[3], turn: homeTurn(r.tie) })}<p>졸업 앨범에 <b>‘${home[0]}’</b> 액자가 걸렸어요.<br>` +
+            : `<div class="finFrame">${shot(r, { place: home[3], turn: homeTurn(r.tie) })}` +
+              `<p>졸업 앨범에 <b>‘${home[0]}’</b> 액자가 걸렸어요.<br>` +
               `<small>모은 결말 ${wall.found} / ${wall.all}</small></p></div>`) +
           '<div class="finMore">' +
           btn(preview ? '다른 집 보기' : '졸업 앨범 보기', preview ? others : albumView, 'mint') +

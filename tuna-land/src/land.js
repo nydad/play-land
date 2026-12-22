@@ -316,6 +316,8 @@ export class Land extends StageModule {
   // 친구가 다 모일 때까지 배를 탄다. 든 것이 있으면 먼저 내려놓게 둔다
   botIntents(bot, phase, kind) {
     if (phase !== 'work' || kind || this.friends >= RIDES.length || !this.pier.on) return null;
+    // 살 차례를 받은 봇은 그 차례의 다음 것이 놀이기구일 때만 나간다(빈 차례면 아무것도 열지 않는다)
+    if (bot.route && bot.route.find((id) => !this.game.unlocked.has(id)) !== RIDES[this.friends]) return null;
     return { x: BOARD.x, z: BOARD.z, why: 'sail', hint: { text: this.line(), at: DOCK } };
   }
 

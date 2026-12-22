@@ -1,19 +1,19 @@
-// 구역 Q: 봇(autopilot.js)의 놀이법 — 새 해금 차례, 나눔 일꾼과 안 싸우는 더미 고르기, 화물 썰매 묶음 길(주문 썰매 한 번에 셋).
-// - 새 해금(RECOMMEND_CORE6)은 정한 해금 바로 뒤: 3번 레이저가 떠 있는 동안 나눔 일꾼을 사지 않고, 산 뒤에는 나눔 일꾼이 맨 앞
+// 구역 Q: 봇(autopilot.js)의 놀이법 — 해금 차례, 나눔 일꾼과 안 싸우는 더미 고르기, 화물 썰매 묶음 길(주문 썰매 한 번에 셋).
+// - 살 후보: 2단계 내내 지금 마디의 패드뿐이고, 다른 해금에 묶여 오는 것은 후보에 없다(host를 사면 같이 와 있다)
 // - pickHeap: 나눔 일꾼이 채우는 더미(받는 쪽)는 가장 많아도 고르지 않는다, 일판에 잡힌 몫은 집을 수에서 뺀다, 서서 집던 더미는 마저
 // - 화물 썰매(섞어 싣기): 덮밥·구이·스테이크를 바라는 주문 썰매에 셋을 한 길에 모아 한 번 서서 다 싣는다(걸음 기록의 3종류 길)
 // - 4단계: 봇 판단(decide)이 멈추지 않고, 판단만으로는 바다 친구 수가 바뀌지 않는다
-import { UNLOCKS, LAST_STEP1 } from '../../src/config.js';
+import { UNLOCKS, STEPS, BUNDLES, LAST_STEP1, LAST_STEP2 } from '../../src/config.js';
 
-export const title = 'Q. 봇 규칙 6(새 해금 차례·더미·묶음 길)';
+export const title = 'Q. 봇 규칙 6(해금 차례·더미·묶음 길)';
 
 const STAGE1 = UNLOCKS.filter((u) => u.step <= LAST_STEP1 && u.id !== 'festival' && u.id !== 'premium').map((u) => u.id);
-// 2단계 14차례까지(15차례: 3번 레이저·강철 작살·나눔 일꾼이 뜬다)
-const TO14 = UNLOCKS.filter((u) => u.step > LAST_STEP1 && u.step <= 14).map((u) => u.id);
-const TO16 = UNLOCKS.filter((u) => u.step > LAST_STEP1 && u.step <= 16 && u.id !== 'hauler').map((u) => u.id);
+// 2단계 패드(차례대로)와, 항구 앞까지의 해금(3번 레이저·나눔 일꾼·관광 썰매까지)
+const STAGE2 = STEPS.slice(LAST_STEP1, LAST_STEP2).flat();
+const TO_HARBOR = UNLOCKS.filter((u) => u.step > LAST_STEP1 && u.step < UNLOCKS.find((v) => v.id === 'harbor').step).map((u) => u.id);
 
 export default async function ({ open, check }) {
-  // ── 새 해금 차례
+  // ── 해금 차례
   {
     const { ctx, page, errors } = await open('?nosave&nofx&fixed');
     const r = await page.evaluate((ids) => {
@@ -22,17 +22,22 @@ export default async function ({ open, check }) {
       g.ui.headless = true;
       T.start();
       T.jump(2);
-      for (const id of ids) g.unlock(id, false);
       T.bot(true, 'full');
-      const ap = g.autopilot;
-      const list = () => ap.buyablePads().map((p) => p.def.id);
-      const before = list();
-      g.unlock('lineC', false);
-      const after = list();
+      const seen = [];
+      for (const id of ids) {
+        seen.push({ id, step: g.stepNow(), list: g.autopilot.buyablePads().map((p) => p.def.id) });
+        g.unlock(id, false);
+        seen.at(-1).got = [...g.unlocked];
+      }
       T.bot(false);
-      return { step: g.stepNow(), before, after };
-    }, TO14);
-    check('Q1: 3번 레이저가 떠 있는 동안 나눔 일꾼은 미루고(살 후보에 없다), 3번 레이저를 산 뒤에는 나눔 일꾼이 맨 앞', !r.before.includes('hauler') && r.before.includes('lineC') && r.after[0] === 'hauler', JSON.stringify(r));
+      return seen;
+    }, STAGE2);
+    // 단계 끝(박람회)은 조건이 남아 있으면 후보가 아니다
+    const locked = (id) => !!UNLOCKS.find((u) => u.id === id).needs;
+    const odd = r.filter((s) => s.list.includes(s.id) === locked(s.id) || s.list.some((id) => !STEPS[s.step - 1].includes(id)));
+    check(`Q1: 2단계 패드 ${STAGE2.length}개를 차례로 사는 동안 봇의 살 후보는 늘 지금 마디의 안 산 패드뿐이다(묶여 오는 해금은 없다)`, odd.length === 0, JSON.stringify(odd.slice(0, 3)));
+    const late = r.filter((s) => (BUNDLES[s.id] || []).some((id) => !s.got.includes(id)));
+    check('Q1: 묶음이 있는 패드를 차례대로 사면 그 자리에서 같이 오는 것이 다 서 있다(3번 레이저 → 나눔 일꾼·일꾼 3호)', late.length === 0 && r.some((s) => s.id === 'lineC' && s.got.includes('hauler') && s.got.includes('worker3')), JSON.stringify(late.map((s) => s.id)));
     check('Q1: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
   }
@@ -47,7 +52,6 @@ export default async function ({ open, check }) {
       T.start();
       T.jump(2);
       for (const id of ids) g.unlock(id, false);
-      g.unlock('hauler', false);
       const setHeap = (i, n) => {
         const h = g.lines[i].laser.heap;
         while (h.count > n) g.pools.release(h.take());
@@ -91,7 +95,7 @@ export default async function ({ open, check }) {
       p.z = (z.z0 + z.z1) / 2;
       out.pickHere = idx(ap.pickHeap(5));
       return out;
-    }, TO16);
+    }, TO_HARBOR);
     check('Q2: 나눔 일꾼이 길을 떠났다(주는 쪽 1번, 받는 쪽 2·3번 가운데)', !!r.plan && r.donor === 0 && r.recv > 0, JSON.stringify(r));
     check('Q2: pickHeap은 나눔 일꾼이 채우는 더미를 가장 많아도 고르지 않는다', r.pickFull !== r.recv && r.pickFull >= 0, JSON.stringify(r));
     check('Q2: 일판에 잡힌 몫만 남은 더미는 고르지 않는다(남은 더미로)', r.claimed > 0 && r.pickClaimed !== r.donor && r.pickClaimed !== r.recv && r.pickClaimed >= 0, JSON.stringify(r));

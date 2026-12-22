@@ -266,10 +266,11 @@ class WhaleFight extends staged(Whale) {
 
   leapFrame() {
     if (this.t < 1.1) return [[this.c.x, this.c.z, 1.5, 6]];
-    if (this.t < 5.5) return [[this.at.x, this.at.z, 9, 4]];
+    const at = this.at || this.c; // 그림이 아직 자리를 정하지 않았으면(그리지 않는 판) 거인의 자리
+    if (this.t < 5.5) return [[at.x, at.z, 9, 4]];
     const s = sin(this.yaw);
     const c = cos(this.yaw);
-    return [[this.c.x + s * 6, this.c.z + c * 6, 2, 2], [this.c.x - s * 5.5, this.c.z - c * 5.5, 2, 1.5], [this.babyAt.x, this.babyAt.z, 1.5, 2]];
+    return [[this.c.x + s * 6, this.c.z + c * 6, 2, 2], [this.c.x - s * 5.5, this.c.z - c * 5.5, 2, 1.5], [(this.babyAt || at).x, (this.babyAt || at).z, 1.5, 2]];
   }
 
   dispose() {

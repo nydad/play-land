@@ -333,7 +333,7 @@ export default async function ({ open, check }) {
     const ph = H.packhand;
     const cap0 = [w3.carry.capacity, ph.carry.capacity];
     g.unlock('promo2', false);
-    const def = g.pads.find((p) => p.def.id === 'promo2').def;
+    const plan = g.treeState().find((s) => s.id === 'kingdom');
     const star = (h) => {
       let n = 0;
       if (h.promo) h.promo.root.traverse((o) => (n += o.isMesh ? 1 : 0));
@@ -347,12 +347,13 @@ export default async function ({ open, check }) {
       star: [star(w3), star(ph)],
       pallet: !!H.pallet,
       palletCap: H.pallet ? H.pallet.stack.capacity : 0,
-      desc: def.desc,
+      along: plan.along,
+      name: g.padById.get('promo2').def.name,
       w3: J0.jobs(w3),
       ph: J0.jobs(ph),
     };
   });
-  check('J5: 시장 조 승진: 두 일꾼 품 ×1.5(12 → 18, 6 → 9), 별 모자(시장 조 옷), 부두 깔판(ECON.core.pallet.cap), 패드 설명', j5.cap0.join() === '12,6' && j5.cap1.join() === '18,9' && j5.promoted && j5.crews.join() === 'market,market' && j5.star.every((n) => n > 0) && j5.pallet && j5.palletCap === 6 && j5.desc === '상자를 미리 쌓아 두고 · 배가 더 많이 실어요', JSON.stringify(j5));
+  check('J5: 시장 조 승진: 두 일꾼 품 ×1.5(12 → 18, 6 → 9), 별 모자(시장 조 옷), 부두 깔판(ECON.core.pallet.cap), 계획 화면은 참치 왕국 칸에 같이 온다고 적는다', j5.cap0.join() === '12,6' && j5.cap1.join() === '18,9' && j5.promoted && j5.crews.join() === 'market,market' && j5.star.every((n) => n > 0) && j5.pallet && j5.palletCap === 6 && j5.along.includes(j5.name), JSON.stringify(j5));
   check('J5: 반장 일 목록에 먼 더미(1·2번 → 제 쟁반) 일과 깔판 일(깔판 → 배, 선반 → 깔판)이 붙는다', j5.w3 === 'sushi*,pack,sushiFar1,sushiFar2' && j5.ph === 'pack*,sushi,ship,palletShip,stage,packFar1,packFar2', JSON.stringify({ w3: j5.w3, ph: j5.ph }));
 
   // ── J8: 승진 뒤. 대 있던 배의 주문은 그대로, 다음 배부터 깔판 목록대로. 목록이 없으면(키 없음) 바탕 목록 ──
@@ -644,6 +645,8 @@ export default async function ({ open, check }) {
       const heap = M.lineC.laser.heap;
       while (heap.count < 30) window.J0.put(heap, 'steak', [0]);
       window.J0.drop(g.harbor.packer.in);
+      // 60초 순간에 맞은편 일꾼이 싣는 중이면 더미가 비어 보인다(3번 더미 차례): 포장 일꾼의 차례로 두고 잰다
+      M.heapTurn = ph;
       const P = g.helperJobs(ph, [{ ...base, id: 'b', primary: false }, { ...base, id: 'a', primary: false }], { rest: ph.rest });
       const picks = [];
       for (let i = 0; i < 3; i++) {
@@ -779,9 +782,9 @@ export default async function ({ open, check }) {
     await F.ctx.close();
   }
   {
-    // 손댄 저장: 깔판 몫은 있는데 승진이 없다 → 깔판 상자는 선반으로(선반 상한 + 4까지, 넘치면 스테이크로 3번 더미 몫)
+    // 손댄 저장: 깔판 몫은 있는데 승진이 없다(승진은 왕국에 묶여 있어 왕국까지 없는 판이다) → 깔판 상자는 선반으로(선반 상한 + 4까지, 넘치면 스테이크로 3번 더미 몫)
     const odd = JSON.parse(JSON.stringify(save1));
-    odd.unlocked = odd.unlocked.filter((id) => id !== 'promo2');
+    odd.unlocked = odd.unlocked.filter((id) => id !== 'promo2' && id !== 'kingdom');
     const G = await reload(odd);
     const s = G.s;
     check('J6: 승진 없는 판에 온 깔판 상자는 선반으로 접힌다(깔판 없음, 선반 상한 + 4까지)', !s.fatal && s.pallet === null && s.shelf === 12 && !s.promoted && s.jobs === 'pack*,sushi,ship', JSON.stringify(s));

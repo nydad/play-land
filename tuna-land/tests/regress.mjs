@@ -558,18 +558,18 @@ await section('A. 입력·안내·패드·누수', async () => {
     go(O.zone);
     g.simulate(1.0);
     out.order = { runs: runs(), orders: g.stats.orders - done0, state: O.state };
-    // 승진(캠프 조): 18마디까지 사고 캠프 조 승진. 품 ×1.5, 일꾼 1·2호에 그릴 쟁반 일, 옷(앞치마·머리띠)이 일꾼 몸에 붙는다
+    // 승진(캠프 조): 항구 크레인을 사면 같이 온다. 품 ×1.5, 일꾼 1·2호에 그릴 쟁반 일, 옷(앞치마·머리띠)이 일꾼 몸에 붙는다
     away();
     c.clear((m) => g.pools.release(m));
     g.crewSig = '';
     g.wireCrew(false);
     K.server.walkSpeed = srvSpeed;
-    for (const id of ['festival', 'market', 'sushi', 'prep', 'bowl', 'chef', 'stage', 'sauce', 'lineC', 'harpoon2', 'hauler', 'worker3', 'tour', 'twin', 'harbor', 'packer', 'ship']) g.unlock(id, false);
+    for (const id of ['festival', 'market', 'sushi', 'prep', 'bowl', 'chef', 'stage', 'sauce', 'lineC', 'harpoon2', 'hauler', 'worker3', 'tour', 'twin', 'harbor', 'packer', 'ship', 'packhand']) g.unlock(id, false);
     calm();
     out.yard = ['server', 'bowl', 'prep'].map((l) => [l, g.crew.get(l).planner ? g.crew.get(l).planner.jobs.map((j) => j.id).join('+') : '-']);
     out.hauler = !!g.hauler && typeof g.hauler.update === 'function';
     const capsBefore = ['worker1', 'worker2', 'prep'].map((l) => g.crew.get(l).carry.capacity);
-    g.unlock('promo1', false);
+    g.unlock('crane', false);
     const crew = ['worker1', 'worker2', 'prep'].map((l) => g.crew.get(l));
     out.promo = {
       before: capsBefore,
@@ -612,11 +612,12 @@ await section('A. 입력·안내·패드·누수', async () => {
     h1.planT = 0;
     g.simulate(0.2);
     out.reserve = { s30, s50, sFull, held: h1.planner.held, keepT: +h1.keepT.toFixed(2), job: h1.job && h1.job.id };
-    // 시장 조 승진(22마디): 왕국까지 산 뒤. 일꾼 3호·포장 일꾼 품 ×1.5와 별 모자 띠
-    for (const id of ['packhand', 'crane', 'belt', 'expo', 'kingdom', 'sardine', 'pen']) g.unlock(id, false);
+    // 시장 조 승진: 참치 왕국을 사면 같이 온다. 일꾼 3호·포장 일꾼 품 ×1.5와 별 모자 띠
+    for (const id of ['belt', 'expo']) g.unlock(id, false);
     calm();
     const m3 = ['worker3', 'packhand'].map((l) => g.crew.get(l).carry.capacity);
-    g.unlock('promo2', false);
+    for (const id of ['kingdom', 'sardine', 'pen']) g.unlock(id, false);
+    calm();
     out.promo2 = { before: m3, after: ['worker3', 'packhand'].map((l) => g.crew.get(l).carry.capacity), dressed: ['worker3', 'packhand'].map((l) => !!g.crew.get(l).promo), market: g.promoted('market') };
     // 주먹밥 틀 전에는 그릴(2)이 초밥(3)·포장대(4) 아래, 틀을 사면 4.5로 포장대 위. 2번 더미에 초밥·포장대 등급 일(시장 조가
     // 먼 더미에서 집을 때의 꼴: 남길 몫은 game.tierKeep)을 붙여 본다. 일꾼 1·2호는 쉬게 해서 그릴 일은 주방 보조(2번 더미)의 것만 남긴다

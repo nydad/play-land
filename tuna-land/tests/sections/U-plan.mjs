@@ -1,6 +1,6 @@
 // U. 캠프 계획(마디 줄)·추천·해금 순서(마디 공개)
 // 마디 표(STEPS)에 기대값을 맞춘다: 몇 칸이 어느 줄에 뜨는지는 config.js의 마디에서 그때그때 뽑는다
-import { UNLOCKS, STEPS, LAST_STEP1, STAGES, STAGE_IDS } from '../../src/config.js';
+import { UNLOCKS, STEPS, BUNDLES, LAST_STEP1, STAGES, STAGE_PADS } from '../../src/config.js';
 
 // 계획 화면 머리글의 4단계 줄
 const LATER = ',4단계 · 참치랜드 · 대관식을 열면 이어져요';
@@ -9,8 +9,10 @@ export const title = 'U. 캠프 계획·추천·해금 순서';
 
 // 이 기기의 최고 기록(규칙 5: 박람회까지의 전체 시간)
 const BEST_KEY = 'tuna-camp-best-v5';
-// 축제 전 해금 칩의 전체(1단계 해금 수)
-const N1 = STAGE_IDS[1].size;
+// 축제 전 해금 칩의 전체(1단계 패드 수: 묶여 오는 해금은 세지 않는다)
+const N1 = STAGE_PADS[1];
+// 계획 화면의 칸: 패드가 있는 해금
+const PADS = UNLOCKS.filter((u) => !u.in);
 
 // 1단계 n째 마디일 때 계획 화면에 뜰 줄: 지금 차례(그 마디), 다음 차례(바로 다음 마디, 단계 끝이면 없음), 마지막 차례(축제),
 // 지은 칸 수(그림 띠), 그 사이 마디 수와 설비 수(남은 수 한 줄)
@@ -96,7 +98,7 @@ export default async function ({ open, check }) {
     await page.waitForFunction(() => !document.getElementById('btn-plan').hidden);
     const chip = await ev(() => {
       const b = document.getElementById('btn-plan').getBoundingClientRect();
-      // n: 축제 전 해금 칩의 전체(1단계 해금 수), all: 패드 수(2단계까지)
+      // n: 축제 전 해금 칩의 전체(1단계 패드 수), all: 해금 수(모든 단계)
       return { w: b.width, h: b.height, step: document.getElementById('goal-step').textContent, clock: document.getElementById('run-clock').textContent, n: window.tunaDock.game.unlockTotal(), all: window.tunaDock.game.pads.length };
     });
     check(`튜토리얼 뒤 해금 칩(n/${N1})이 계획 버튼으로 뜨고 시계가 붙는다(44px 이상)`, chip.w >= 44 && chip.h >= 44 && chip.n === N1 && chip.all === UNLOCKS.length && chip.step === `0/${N1}` && /^\d+:\d\d$/.test(chip.clock), JSON.stringify(chip));
@@ -112,7 +114,8 @@ export default async function ({ open, check }) {
       const st = g.treeState();
       return {
         len: st.length,
-        order: st.map((s) => s.id).join() === g.pads.map((p) => p.def.id).join(),
+        ids: st.map((s) => s.id),
+        along: Object.fromEntries(st.filter((s) => s.along.length).map((s) => [s.id, s.along])),
         keys: Object.keys(st[0]).sort().join(),
         when: st.reduce((a, s) => ((a[s.when] = (a[s.when] || 0) + 1), a), {}),
         visible: st.filter((s) => s.visible).map((s) => s.id).sort(),
@@ -120,11 +123,13 @@ export default async function ({ open, check }) {
       };
     });
     check(
-      'treeState는 UNLOCKS 한 줄에 한 칸이고 마디(step·when)와 단계 끝(final: 축제·박람회)을 안다',
-      ts.len === UNLOCKS.length && ts.order && ts.keys === 'affordable,cost,desc,final,hint,icon,id,lock,missing,name,owned,play,rec,remaining,stage,stage2,stage3,step,visible,when' &&
+      'treeState는 패드가 있는 해금 한 줄에 한 칸(차례 그대로)이고 마디(step·when)와 단계 끝(final: 축제·박람회)을 안다',
+      ts.len === PADS.length && ts.ids.join() === PADS.map((u) => u.id).join() && ts.keys === 'affordable,along,cost,desc,final,hint,icon,id,lock,missing,name,owned,play,rec,remaining,stage,stage2,stage3,step,visible,when' &&
         ts.when.now === STEPS[0].length && ts.when.next === STEPS[1].length && !ts.when.done && ts.visible.join() === [...STEPS[0]].sort().join() && ts.final.join() === STAGES.map((s) => s.finale).join(),
       JSON.stringify(ts),
     );
+    const names = Object.fromEntries(Object.entries(BUNDLES).map(([host, ids]) => [host, ids.map((id) => UNLOCKS.find((u) => u.id === id).name)]));
+    check('묶여 오는 해금은 제 칸이 없고 같이 오는 칸(host)의 along에 이름으로만 있다', JSON.stringify(Object.entries(ts.along).sort()) === JSON.stringify(Object.entries(names).sort()), JSON.stringify(ts.along));
     const r0 = await rows(page);
     const e0 = expectAt(1);
     check(
@@ -477,7 +482,7 @@ export default async function ({ open, check }) {
     const nextStep = gapSteps.find((n) => n > firstGap && n < LAST_STEP1);
     const laterSteps = gapSteps.filter((n) => n > nextStep && n < LAST_STEP1);
     const drawnOwned = [...STEPS[firstGap - 1], ...STEPS[nextStep - 1], ...STEPS[LAST_STEP1 - 1]].filter((id) => !MISSING.includes(id));
-    const doneOwned = owned1.length - drawnOwned.length;
+    const doneOwned = owned1.filter((id) => PADS.some((u) => u.id === id)).length - drawnOwned.length;
 
     const a = await open('?nosave&nofx&fixed', `window.claude = { hot: { data: { save: ${JSON.stringify(legacy(['market']))} } } };`);
     await a.page.waitForFunction(() => !document.getElementById('btn-start').disabled, null, { timeout: 120000 });

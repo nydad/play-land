@@ -2,9 +2,15 @@
 // 등급 표식·승진 옷)이 불러온 판에서 그대로인지, 동작 줄이기에서 부풂 없이 글과 고리만 남는지
 export const title = 'S. 보이는 성장';
 
+// 붐비는 기계에서는 창을 여닫는 데만 오래 걸린다. 셋으로 나눠 돌릴 수 있다: S_PART=1(산 순간) · 2(부풂) · 3(불러오기). 비우면 다
+const PART = process.env.S_PART || '';
+const part = (n) => !PART || PART === String(n);
+// 그림을 보지 않는 판(S3)은 화면 프레임을 멈춘다: 시간은 simulate로만 흘린다
+const STOP = `(() => { const raf = requestAnimationFrame.bind(window); let n = 0; window.requestAnimationFrame = (fn) => n++ === 0 ? raf(fn) : 0; })();`;
+
 export default async function ({ open, check, browser, base }) {
   // ── S1. 산 순간: 좋아진 물건 자리에서(패드 자리가 아니라) ──
-  {
+  if (part(1)) {
     const { ctx, page, errors } = await open('?nosave&nofx&fixed');
     const r = await page.evaluate(() => {
       const T = window.tunaDock;
@@ -69,7 +75,7 @@ export default async function ({ open, check, browser, base }) {
   }
 
   // ── S2. 동작 줄이기가 아니면 제자리 업그레이드는 한 번 부풀었다가 정확히 제 크기로 돌아온다 ──
-  {
+  if (part(2)) {
     const ctx = await browser.newContext({ viewport: { width: 320, height: 568 }, reducedMotion: 'no-preference' });
     const page = await ctx.newPage();
     page.setDefaultTimeout(240000);
@@ -99,8 +105,8 @@ export default async function ({ open, check, browser, base }) {
   }
 
   // ── S3. 불러오기: 오래 남는 모양(띠·요리·썰매·등급·승진·별 줄·4단계 모듈 모양)이 같은 판에서 셈한 대로 다시 선다 ──
-  {
-    const first = await open('?nosave&nofx&fixed');
+  if (part(3)) {
+    const first = await open('?nosave&nofx&fixed', STOP);
     const snap = await first.page.evaluate(() => {
       const T = window.tunaDock;
       const g = T.game;
@@ -123,7 +129,7 @@ export default async function ({ open, check, browser, base }) {
       return { looks: g.showoff.looks(), save: JSON.parse(JSON.stringify(g.serialize())) };
     });
     await first.ctx.close();
-    const second = await open('?nosave&nofx&fixed', `window.claude = { hot: { data: { save: ${JSON.stringify(snap.save)} } } };`);
+    const second = await open('?nosave&nofx&fixed', `${STOP}window.claude = { hot: { data: { save: ${JSON.stringify(snap.save)} } } };`);
     await second.page.waitForFunction(() => !document.getElementById('btn-start').disabled, null, { timeout: 120000 });
     const back = await second.page.evaluate(() => {
       const g = window.tunaDock.game;

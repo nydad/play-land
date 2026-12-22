@@ -495,7 +495,7 @@ function choose(s, item, i) {
     place: r.place || p.place || e.place,
   }
 }
-// 큰 고비. 한 달에 하나, 나쁜 일이 연달아 덮치지는 않게 한다.
+// 큰 고비. 한 달에 하나, 나쁜 일이 연달아 덮치지는 않게 한다. 반가운 일(level 1)은 띄엄띄엄 와야 반갑다.
 function findCrisis(s) {
   if (typeof crises === 'undefined' || (year(s) >= 9 && monthInSchool(s) >= 8 && year(s) === 9 && !s.sat && s.week === 1)) return null
   if (s.queue.some((q) => q.crisis || (q.week === s.week && storyOf(q.id)?.big))) return null
@@ -503,12 +503,16 @@ function findCrisis(s) {
   const ready = crises.filter((e) => {
     const last = s.seen[e.id]
     if (last != null && s.turn - last < e.gap) return false
-    if (rest < (e.level >= 3 ? 1 : 2)) return false
+    // 같은 고비를 세 번 네 번 겪게 하지는 않는다.
+    if ((s.count[e.id] || 0) >= (e.gap < 20 ? 3 : 2)) return false
+    if (rest < [0, 5, 3, 1][e.level || 1]) return false
     return !!e.crisis(s)
   })
   if (!ready.length) return null
   const worst = Math.max(...ready.map((e) => e.level || 1))
-  const pool = ready.filter((e) => (e.level || 1) === worst)
+  const same = ready.filter((e) => (e.level || 1) === worst),
+    fresh = same.filter((e) => s.seen[e.id] == null),
+    pool = fresh.length ? fresh : same
   return pool[Math.floor(roll(s, 'crisis/' + s.week) * pool.length)]
 }
 // 흐르는 화면에 부모가 한 달에 한 번 끼어드는 일

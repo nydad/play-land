@@ -122,10 +122,6 @@
   border-right: 0;
   border-left: 11px solid var(--ink);
 }
-/* 무대 아래 칸은 굵은 글씨가 노랗다. 밝은 칩 위에서는 칩의 색을 따른다 */
-#book[data-view^='yr-'] #under .chipRow b {
-  color: inherit;
-}
 /* 하나뿐인 큰 단추 */
 #book[data-view^='yr-'] button.yr-go {
   display: flex;

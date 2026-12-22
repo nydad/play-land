@@ -1869,38 +1869,85 @@ function examView(item) {
 function routeView() {
   const { t, el, sfx, talk, play, loop, after, pop, shake, hold, keyHint, sprite } = miniKit
   const scene = { place: 'carFront', who: 'meOnly', tone: 'listen', alarm: 'chat' }
-  const texts = [
-    '“나 끝남!! 5시 반까지 별관!! 배고파!!”',
-    '“ㄲㄴ. 5시 반 별관. 배고픔”',
-    '“끝났어. 5시 반까지 별관 가야 돼. 뭐 좀 사다 줘.”',
-  ]
-  const age = year(s) < 4 ? 0 : year(s) < 7 ? 1 : 2,
-    line = texts[age],
+  // 고등학생은 밤에 태워서 집으로 온다. 같은 길을 밤 모습으로 바꿔 쓴다.
+  const night = year(s) >= 7,
+    small = year(s) < 4,
     rain = pickupPlan(s, 0).raining
-  // 뒷자리에서 하는 말. 길의 어디쯤에서 말하는지와 함께 둔다.
-  const chatter = [
-    [
-      '“나 오늘 발표했다? 근데 한마디였어.”',
-      '“{친구}은/는 벌써 도착했대. 걔는 날아다녀.”',
-      '“저기다! 3층에 불 켜진 데!”',
-    ],
-    [
-      '“오늘 급식 별로였어. 그래서 배고픈 거야.”',
-      '“{친구}은/는 벌써 도착했대.”',
-      '“여기서 내려 줘. 앞에 애들 있어.”',
-    ],
-    [
-      '“10분만 자도 돼? 아니다, 먹을래.”',
-      '“숙제는 신호 걸리면 할게.”',
-      '“이건 저녁 아니야. 저녁은 이따 또 먹어.”',
-    ],
-  ][age]
-  const hello = ['“출발! 나 여기까지 뛰어왔어!”', '“어, 가. 다 탔어.”', '“타자마자 살 것 같다. 가자.”'][age]
-  const bites = [
-    '“이거 멸치 들었지. 방금 눈 마주쳤어.”',
-    '“꽁다리는 {나} 줄게. 제일 맛있는 거야.”',
-    '“국물 찰랑찰랑해. 살살 가 줘.”',
-  ]
+  const w = night
+    ? {
+        name: '밤 12시 15분, {이름}',
+        line: '“먹으면서 가도 돼? 집에 가면 바로 잘게. 진짜로.”',
+        tag: '집에 가는 길',
+        title: '12시 45분까지 우리 집으로',
+        ask: '뭐부터 먹이면서 갈까요?',
+        top: '12시 45분까지 집',
+        road: '집까지 가는 길',
+        goal: '우리 집',
+        here: '집 앞이에요.',
+        door: '시동을 끈다',
+        hello: '“타자마자 살 것 같다. 가자.”',
+        chatter: [
+          '“내일 1교시가 체육이야. 말이 돼?”',
+          '“나 휴대폰 두고 왔… 아, 손에 있네.”',
+          '“거실 불 켜져 있다. {다른부모}도 안 자네.”',
+        ],
+        bites: ['“참치가 맨 밑에 다 몰려 있어.”', '“초코로 할걸.”', '“국물 찰랑찰랑해. 살살 가 줘.”'],
+        bumps: ['“삼각김밥이 천장에 닿았어.”', '“빨대가 코에 들어갔어.”', '“이제 흘릴 국물도 없어.”'],
+        zone: '“밤에도 30이야? 아무도 없는데.”',
+        caught: '“방금 번쩍한 거 번개 아니지?”',
+        school: '학교 앞이에요. 아무도 없어도 여기는 30이에요.',
+        good: [
+          '{아이}이/가 삼각김밥 두 개를 신호 두 번 만에 먹었다. “하나는 {나} 거였는데.” 그 말은 다 먹고 나서 했다.',
+          '딸기우유는 한 방울도 안 흘렸다. {아이}은/는 빨대를 문 채 잠들어 있었다. 깨웠더니 “안 잤어” 했다.',
+          '{아이}이/가 국물까지 다 마셨다. 창문을 다 열고 왔는데 {짝}은/는 문을 열자마자 “라면 먹었지?” 했다.',
+        ],
+        late: '{아이}이/가 양말도 안 벗고 누웠다. “양치했다고 쳐 줘.” 안 된다고 하려고 들어갔더니 벌써 자고 있었다.',
+        spill: '뒷자리에 라면 국물이 쏟아졌다. 둘이 휴지 반 통을 썼다. 다음 날 그 차에 박 부장이 탔다.',
+        fine: ' 2주 뒤 고지서가 왔다. 사진 속의 나는 하품을 하고 있었다. ',
+        end: { place: 'carBack', who: 'child', face: 'sleepy' },
+      }
+    : {
+        name: '{이름}의 문자',
+        line: small ? '“나 끝남!! 5시 반까지 별관!! 배고파!!”' : '“ㄲㄴ. 5시 반 별관. 배고픔”',
+        tag: '데리러 가는 길',
+        title: '5시 반까지 학원 별관으로',
+        ask: '뭘 먹이면서 갈까요?',
+        top: '5시 30분까지 별관',
+        road: '학원까지 가는 길',
+        goal: '학원 별관',
+        here: '별관 앞이에요.',
+        door: '문을 열어 준다',
+        hello: small ? '“출발! 나 여기까지 뛰어왔어!”' : '“어, 가. 다 탔어.”',
+        chatter: small
+          ? [
+              '“나 오늘 발표했다? 근데 한마디였어.”',
+              '“{친구}은/는 벌써 도착했대. 걔는 날아다녀.”',
+              '“저기다! 3층에 불 켜진 데!”',
+            ]
+          : [
+              '“오늘 급식 별로였어. 그래서 배고픈 거야.”',
+              '“{친구}은/는 벌써 도착했대.”',
+              '“여기서 내려 줘. 앞에 애들 있어.”',
+            ],
+        bites: [
+          '“이거 멸치 들었지. 방금 눈 마주쳤어.”',
+          '“꽁다리는 {나} 줄게. 제일 맛있는 거야.”',
+          '“국물 찰랑찰랑해. 살살 가 줘.”',
+        ],
+        bumps: ['“주먹밥이 천장에 닿았어.”', '“나 단무지 떨어뜨렸어.”', '“이제 흘릴 국물도 없어.”'],
+        zone: '“여기 30이야. 우리 학교 앞이잖아.”',
+        caught: '“{나}, 방금 우리 교장 선생님 지나갔어.”',
+        school: '학교 앞이에요. 아이들이 나오고 있어요.',
+        good: [
+          '{아이}이/가 주먹밥을 두 입에 먹고 내렸다. “모양은 좀 그런데 맛있어.” 모양 얘기는 안 해도 됐다.',
+          '김밥 한 줄이 신호 세 번 만에 없어졌다. 꽁다리 두 개는 내 입에 들어왔다.',
+          '컵떡볶이 국물을 한 방울도 안 흘렸다. {아이}이/가 박수를 쳤다. 그 손이 빨갰다.',
+        ],
+        late: '“늦었다고 뭐라 하면 {나}이/가 전화해 줘.” {아이}이/가 뛰어 들어갔다. 나는 벌써 사과 문자를 쓰고 있었다.',
+        spill: '뒷자리에 빨간 자국이 남았다. {아이}은/는 휴지를 반 통 썼고 나는 세차장 번호를 찾았다.',
+        fine: ' 2주 뒤 고지서가 왔다. 사진 속의 나는 입을 벌리고 있었다. ',
+        end: { place: 'carsNight', who: 'child' },
+      }
   // 간식 그림. 순서는 pickupSnacks 와 같다.
   const plates = [
     [
@@ -1943,18 +1990,52 @@ function routeView() {
       { r: '#c93a1f', R: '#f0633d', w: '#fff1dc', c: '#7d8aa8', C: '#eef1f6' },
     ],
   ]
+  // 밤에는 딸기우유와 컵라면
+  if (night) {
+    plates[1] = [
+      [
+        '........s.....',
+        '.......ss.....',
+        '...kkkkskkk...',
+        '..kwwwwwwwwk..',
+        '..kppppppppk..',
+        '..kpprgpprgk..',
+        '..kpprrpprrk..',
+        '..kppppppppk..',
+        '..kwwwwwwwwk..',
+        '..kkkkkkkkkk..',
+      ],
+      { k: '#a8546c', w: '#fffdf4', p: '#ffb9c9', r: '#e2466a', g: '#5fa06a', s: '#7d8aa8' },
+    ]
+    plates[2] = [
+      [
+        '...v...v...v..',
+        '....v...v.....',
+        '..yYyyYyyYyy..',
+        '.kkkkkkkkkkkk.',
+        '.kRRRRRRRRRRk.',
+        '..kRwwRRwwRk..',
+        '..kRRwwwwRRk..',
+        '...kRRRRRRk...',
+        '...kkkkkkkk...',
+      ],
+      { v: '#c9c1d6', y: '#ffd98a', Y: '#e8ab4a', k: '#7a2a2a', R: '#d8432f', w: '#fff3df' },
+    ]
+  }
   let slow = false
   function choose() {
     miniRun = null
-    talk(scene, '{이름}의 문자', line)
+    talk(scene, w.name, w.line)
     write(
-      header('데리러 가는 길', '5시 반까지 학원 별관으로') +
+      header(w.tag, w.title) +
         '<p class="mini-rule">누르고 있으면 달리고 떼면 서니까, 빨간불과 학교 앞에서는 손을 떼요.</p>' +
         keyHint('글쇠로 할 때는 스페이스를 누르고 있어요.') +
         '<p class="mini-ask">' +
         (rain ? '비가 와서 브레이크가 조금 밀려요. ' : '') +
-        '뭘 먹이면서 갈까요?</p><div class="mini-snacks">' +
+        w.ask +
+        '</p><div class="mini-snacks">' +
         pickupSnacks
+          .map((one) => (night ? one.night : one))
           .map((food, i) =>
             btn(
               sprite(...plates[i]) + '<b>' + food.name + '</b><small>' + food.note + '</small>',
@@ -1973,7 +2054,7 @@ function routeView() {
           },
           slow ? 'mint' : 'pale'
         ) +
-        btn('버스로 가라고 한다', bus, 'pale') +
+        btn(night ? '집에 가서 먹인다' : '버스로 가라고 한다', night ? fridge : bus, 'pale') +
         '</div>'
     )
   }
@@ -1983,6 +2064,14 @@ function routeView() {
       '{아이}은/는 버스에 서서 빵을 먹었다. “아무도 안 쳐다봤어.” 묻지도 않았는데 그 말부터 했다.',
       '자율+3 피로+2 신뢰-1',
       { place: 'busStop', who: 'child', face: 'school' }
+    )
+  }
+  function fridge() {
+    award(
+      '냉장고로 간 삼각김밥',
+      '{아이}은/는 타자마자 잠들었다. 삼각김밥은 냉장고에 들어갔고, 아침에 {짝}이/가 두 개 다 먹었다.',
+      '피로-3 열정-1',
+      { place: 'carBack', who: 'child', face: 'sleepy' }
     )
   }
   // 길 위의 것들. 자리는 달마다 조금씩 다르다.
@@ -1996,7 +2085,7 @@ function routeView() {
       const at = (time + roll(s, 'phase' + i) * 5600) % 5600
       return at < cycle[0] ? 0 : at < cycle[0] + cycle[1] ? 1 : 2
     }
-  const clock = (min) => pickupPlan(s, 0, { minutes: Math.floor(min) }).arrive
+  const clock = (min) => pickupPlan(s, 0, { minutes: Math.floor(min), night }).arrive
   const pxPerMeter = 1.6,
     carX = 62
   // 도트 풍경. 한 화면은 가로 340, 세로 196 점이다.
@@ -2005,17 +2094,36 @@ function routeView() {
       g.fillStyle = c
       g.fillRect(Math.round(x), Math.round(y), w, h)
     }
-    const sky = rain ? ['#76889a', '#8d9eac', '#a5b3bd'] : ['#ffbf87', '#ffd2a0', '#ffe4bd']
+    const sky = night
+      ? ['#191b38', '#23264c', '#33345f']
+      : rain
+        ? ['#76889a', '#8d9eac', '#a5b3bd']
+        : ['#ffbf87', '#ffd2a0', '#ffe4bd']
     sky.forEach((c, i) => box(0, i * 36, 340, 37, c))
+    if (night && !rain) {
+      for (let i = 0; i < 16; i++) box((i * 67 + 21) % 340, (i * 29 + 5) % 52, 2, 2, '#8d8fbf')
+      box(268, 12, 16, 16, '#ffe9b0')
+      box(262, 10, 14, 14, sky[0])
+    }
     const far = (at * pxPerMeter * 0.18) % 60
     for (let i = -1; i < 7; i++) {
       const h = 34 + ((i + 7) % 3) * 13
-      box(i * 60 - far, 104 - h, 40, h, rain ? '#7f8f9e' : '#eeb08d')
+      box(i * 60 - far, 104 - h, 40, h, night ? '#2b2c55' : rain ? '#7f8f9e' : '#eeb08d')
+      if (night)
+        for (let y = 0; y < 3; y++)
+          box(i * 60 - far + 8 + ((i + y + 7) % 3) * 9, 111 - h + y * 12, 5, 5, '#c9a65e')
     }
     // 상가 줄. 같은 자리에서는 늘 같은 가게가 보인다.
-    const names = ['수학', '김밥', '영어', '태권도', '문구', '피아노', '논술', '약국'],
-      walls = ['#f2cf98', '#d9a08a', '#b9c4d6', '#e8dcc0', '#c9a7b8'],
-      signs = ['#994235', '#23806c', '#3767b5', '#7a5fa5', '#c2578b']
+    const names = night
+        ? ['치킨', '편의점', '독서실', '국밥', 'PC방', '세탁소', '노래방', '약국']
+        : ['수학', '김밥', '영어', '태권도', '문구', '피아노', '논술', '약국'],
+      open = [1, 1, 1, 1, 1, 0, 1, 0],
+      walls = night
+        ? ['#4a4468', '#51425f', '#3f4568', '#4b4a62', '#48405f']
+        : ['#f2cf98', '#d9a08a', '#b9c4d6', '#e8dcc0', '#c9a7b8'],
+      signs = night
+        ? ['#d8523f', '#1fa384', '#3f7fd8', '#9a6fd0', '#e0619c']
+        : ['#994235', '#23806c', '#3767b5', '#7a5fa5', '#c2578b']
     const near = at * pxPerMeter * 0.62,
       first = Math.floor(near / 72)
     g.textAlign = 'center'
@@ -2026,18 +2134,29 @@ function routeView() {
         h = 50 + (k % 4) * 9
       box(x, 118 - h, 66, h, walls[k % 5])
       for (let y = 0; y < Math.floor((h - 34) / 13); y++)
-        for (let w = 0; w < 4; w++) box(x + 7 + w * 14, 124 - h + y * 13, 8, 8, rain ? '#ffe39a' : '#8b6b7a')
-      box(x + 3, 84, 60, 15, signs[(k * 3) % 5])
-      g.fillStyle = '#fff6df'
+        for (let n = 0; n < 4; n++) {
+          const dark = night && (k * 5 + y * 3 + n * 7) % 4
+          box(
+            x + 7 + n * 14,
+            124 - h + y * 13,
+            8,
+            8,
+            dark ? '#33304e' : night || rain ? '#ffe39a' : '#8b6b7a'
+          )
+        }
+      // 밤에는 문 닫은 가게의 간판이 꺼져 있다.
+      const shut = night && !open[k % 8]
+      box(x + 3, 84, 60, 15, shut ? '#3a3654' : signs[(k * 3) % 5])
+      g.fillStyle = shut ? '#77729a' : '#fff6df'
       g.fillText(names[k % 8], x + 33, 95.5)
-      box(x + 8, 101, 20, 17, '#5a4757')
-      box(x + 34, 101, 24, 13, '#ffe6b0')
+      box(x + 8, 101, 20, 17, night ? '#2d2a45' : '#5a4757')
+      box(x + 34, 101, 24, 13, shut ? '#2d2a45' : '#ffe6b0')
     }
     // 길과 차선
-    box(0, 118, 340, 9, '#d9cbb6')
-    box(0, 127, 340, 69, '#57536a')
+    box(0, 118, 340, 9, night ? '#6a6484' : '#d9cbb6')
+    box(0, 127, 340, 69, night ? '#2f2d47' : '#57536a')
     const px = (m) => carX + (m - at) * pxPerMeter
-    box(px(zone[0]), 127, (zone[1] - zone[0]) * pxPerMeter, 69, '#9c4a40')
+    box(px(zone[0]), 127, (zone[1] - zone[0]) * pxPerMeter, 69, night ? '#6e3640' : '#9c4a40')
     const dash = (at * pxPerMeter) % 44
     for (let i = -1; i < 9; i++) box(i * 44 - dash, 160, 24, 4, '#f0dba8')
     g.font = '700 26px Gal, monospace'
@@ -2071,14 +2190,19 @@ function routeView() {
       )
     })
     const door = px(goal + 26)
-    box(door, 22, 120, 96, '#4b4a72')
+    box(door, 22, 120, 96, night ? '#5a5684' : '#4b4a72')
+    // 밤의 우리 집은 거실 한 칸만 불이 켜져 있다.
     for (let y = 0; y < 3; y++)
-      for (let w = 0; w < 5; w++) box(door + 9 + w * 22, 54 + y * 16, 14, 9, '#ffe08a')
+      for (let n = 0; n < 5; n++)
+        box(door + 9 + n * 22, 54 + y * 16, 14, 9, night && (y !== 1 || n !== 3) ? '#37345a' : '#ffe08a')
     box(door + 14, 28, 92, 20, '#ff9e79')
     g.fillStyle = '#2f2538'
     g.font = '700 14px Gal, monospace'
-    g.fillText('학원 별관', door + 60, 43)
-    // 우리 차
+    g.fillText(w.goal, door + 60, 43)
+    // 전조등 불빛과 우리 차
+    if (night)
+      for (let n = 0; n < 6; n++)
+        box(carX + 30 + n * 15, 148 - n * 2, 15, 26 + n * 5, 'rgba(255,221,130,' + (0.36 - n * 0.054) + ')')
     const hop =
         state.hop > 0 ? Math.sin(state.hop * 0.03) * 6 : v > 4 ? Math.round(Math.sin(time * 0.02)) * 0.6 : 0,
       y = 130 - hop
@@ -2118,12 +2242,16 @@ function routeView() {
     }
   }
   function board(snack) {
-    play(scene, '{이름}의 문자', line)
+    play(scene, w.name, w.line)
     write(
-      '<div class="mini-top"><span>5시 30분까지 별관</span><b data-m="time">' +
+      '<div class="mini-top"><span>' +
+        w.top +
+        '</span><b data-m="time">' +
         clock(0) +
         '</b></div><div class="mini-road" data-m="road">' +
-        '<canvas width="680" height="392" role="img" aria-label="학원까지 가는 길"></canvas>' +
+        '<canvas width="680" height="392" role="img" aria-label="' +
+        w.road +
+        '"></canvas>' +
         '<div class="mini-speed" data-m="speed"></div></div>' +
         '<p class="mini-back" data-m="back"></p><div data-m="foot"></div>'
     )
@@ -2148,8 +2276,7 @@ function routeView() {
     if (snack === 2 && !state.spill) {
       state.spill = true
       voice('“{나}, 국물! 국물!”', true)
-    } else
-      voice(['“주먹밥이 천장에 닿았어.”', '“나 단무지 떨어뜨렸어.”', '“이제 흘릴 국물도 없어.”'][snack], true)
+    } else voice(w.bumps[snack], true)
   }
   function shot(text) {
     state.shots++
@@ -2170,10 +2297,10 @@ function routeView() {
       told = 0,
       said = 0
     const talkAt = [
-      [300, chatter[0]],
-      [540, bites[snack]],
-      [760, chatter[1]],
-      [960, chatter[2]],
+      [300, w.chatter[0]],
+      [540, w.bites[snack]],
+      [760, w.chatter[1]],
+      [960, w.chatter[2]],
     ]
     el('foot').innerHTML =
       '<button type="button" class="gold wide mini-pedal" data-m="pedal" data-hold>누르고 있으면 달려요</button>'
@@ -2191,7 +2318,7 @@ function routeView() {
       () => press(true),
       () => press(false)
     )
-    voice(hello)
+    voice(w.hello)
     loop(
       (dt) => {
         const sec = dt / 1000,
@@ -2204,11 +2331,11 @@ function routeView() {
         state.flash = Math.max(0, state.flash - dt)
         const crossed = (m) => before < m && at >= m
         const inZone = at > zone[0] && at < zone[1]
-        if (crossed(zone[0] - 62)) voice('“여기 30이야. 우리 학교 앞이잖아.”')
+        if (crossed(zone[0] - 62)) voice(w.zone)
         fast = inZone && v > 35 ? fast + dt : 0
         if (fast > 480 && !caught) {
           caught = true
-          shot('“{나}, 방금 우리 교장 선생님 지나갔어.”')
+          shot(w.caught)
         }
         for (const m of bumps) if (crossed(m) && v > 31) bumpHit(snack)
         lamps.forEach((m, i) => {
@@ -2232,57 +2359,34 @@ function routeView() {
   }
   function arrive(snack, minutes) {
     miniRun = { clock: miniClock() }
-    const plan = pickupPlan(s, snack, { minutes, spill: state.spill, shots: state.shots })
+    const plan = pickupPlan(s, snack, { minutes, night, spill: state.spill, shots: state.shots })
     sfx(plan.margin >= 0 ? 'success' : 'fail')
     pop('road', plan.arrive + ' 도착', plan.margin >= 0 ? 'good' : 'bad')
     el('foot').innerHTML =
       '<p class="mini-rule">' +
       (plan.margin > 0
-        ? '별관 앞이에요. ' + plan.margin + '분 남았어요.'
+        ? w.here + ' ' + plan.margin + '분 남았어요.'
         : plan.margin
-          ? '별관 앞이에요. ' + -plan.margin + '분 늦었어요.'
-          : '별관 앞이에요. 딱 맞춰 왔어요.') +
+          ? w.here + ' ' + -plan.margin + '분 늦었어요.'
+          : w.here + ' 딱 맞춰 왔어요.') +
       '</p>' +
-      btn('문을 열어 준다', () => finish(snack, plan), 'gold wide')
+      btn(w.door, () => finish(snack, plan), 'gold wide')
   }
   function finish(snack, plan) {
-    const good = [
-      '{아이}이/가 주먹밥을 두 입에 먹고 내렸다. “모양은 좀 그런데 맛있어.” 모양 얘기는 안 해도 됐다.',
-      '김밥 한 줄이 신호 세 번 만에 없어졌다. 꽁다리 두 개는 내 입에 들어왔다.',
-      '컵떡볶이 국물을 한 방울도 안 흘렸다. {아이}이/가 박수를 쳤다. 그 손이 빨갰다.',
-    ][snack]
-    const body =
-      plan.margin < 0
-        ? '“늦었다고 뭐라 하면 {나}이/가 전화해 줘.” {아이}이/가 뛰어 들어갔다. 나는 벌써 사과 문자를 쓰고 있었다.'
-        : state.spill
-          ? '뒷자리에 빨간 자국이 남았다. {아이}은/는 휴지를 반 통 썼고 나는 세차장 번호를 찾았다.'
-          : good
+    const body = plan.margin < 0 ? w.late : state.spill ? w.spill : w.good[snack],
+      face = plan.margin < 0 ? 'startled' : state.spill ? 'uneasy' : 'giggle'
     award(
-      plan.arrive + ', 별관 앞',
-      body +
-        (state.shots
-          ? ' 2주 뒤 고지서가 왔다. 사진 속의 나는 입을 벌리고 있었다. ' + plan.fine + '만 원.'
-          : ''),
+      plan.arrive + (night ? ', 집 앞' : ', 별관 앞'),
+      body + (state.shots ? w.fine + plan.fine + '만 원.' : ''),
       plan.fx,
-      {
-        place: 'carsNight',
-        who: 'child',
-        face: plan.margin < 0 ? 'startled' : state.spill ? 'uneasy' : 'giggle',
-      }
+      { face, ...w.end }
     )
   }
   // 천천히 하기: 길에서 만나는 일마다 멈춰서 고른다.
   function walkThrough(snack) {
     const g = board(snack)
     const stops = [
-      [
-        zone[0] - 20,
-        '학교 앞이에요. 아이들이 나오고 있어요.',
-        '30 아래로 간다',
-        5,
-        '그냥 달린다',
-        () => shot('“{나}, 방금 우리 교장 선생님 지나갔어.”'),
-      ],
+      [zone[0] - 20, w.school, '30 아래로 간다', 5, '그냥 달린다', () => shot(w.caught)],
       [
         bumps[0] - 14,
         '방지턱이 있어요. {아이}이/가 먹고 있어요.',
@@ -2319,7 +2423,7 @@ function routeView() {
       at = where
       minutes += 2
       show()
-      voice([hello, chatter[0], bites[snack], chatter[1], chatter[2]][i])
+      voice([w.hello, w.chatter[0], w.bites[snack], w.chatter[1], w.chatter[2]][i])
       el('foot').innerHTML =
         '<p class="mini-rule">' +
         t(text) +

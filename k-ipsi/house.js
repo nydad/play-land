@@ -268,7 +268,7 @@ const pickupSnacks = [
     note: '1만 원, 안 흘려요',
     cost: 1,
     fx: '피로-3',
-    night: { name: '딸기우유', note: '마시고 졸려요', cost: 0, fx: '피로-3' },
+    night: { name: '딸기우유', note: '마시면 잠이 와요', cost: 0, fx: '피로-3' },
   },
   {
     name: '컵떡볶이',

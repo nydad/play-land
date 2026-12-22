@@ -601,6 +601,8 @@ function weekTick(s) {
   }
   if (crisis) {
     s.queue.unshift({ kind: 'story', id: crisis.id, week: s.week, crisis: true })
+    // 고비도 멈춰 선 횟수에 넣는다. 그만큼 다음 달들이 조용해진다.
+    if (s.stops?.length) s.stops[s.stops.length - 1]++
     beat.story = crisis.id
   }
   return beat
@@ -703,7 +705,8 @@ function closeMonth(s) {
   if (cut.length) {
     s.flags.cutNames = [...new Set(cut)].slice(0, 3).join(', ')
     s.count.cut = (s.count.cut || 0) + 1
-    s.due.push({ turn: s.turn + 1, id: 'h-limit' })
+    // 세 번까지는 장면으로 겪고, 그 뒤로는 알림으로만 알려 준다.
+    if ((s.count['h-limit'] || 0) < 3) s.due.push({ turn: s.turn + 1, id: 'h-limit' })
   } else if (broke(s) && s.turn - (s.seen['h-broke'] ?? -9) >= 6) s.due.push({ turn: s.turn + 1, id: 'h-broke' })
   const closed = { turn: s.turn, stamp: stamp(s), ...money, cash: s.현금, cut }
   s.turn++

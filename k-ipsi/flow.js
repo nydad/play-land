@@ -203,6 +203,8 @@ function runWeek() {
   let at = span * 0.94
   const slips = [...beat.slips]
   if (beat.month) slips.push({ kind: 'month', ...beat.month })
+  if (beat.month?.cut?.length && !s.due.some((d) => d.id === 'h-limit'))
+    slips.push({ kind: 'note', title: '통장이 끝까지 찼다', text: '이번 달부터 못 다녀요: ' + (s.flags.cutNames || '학원') })
   for (const slip of slips) {
     // 점수 다섯 칸에 한마디까지 있으면 읽을 틈을 더 준다.
     const words = String(slip.line || slip.text || '').length,

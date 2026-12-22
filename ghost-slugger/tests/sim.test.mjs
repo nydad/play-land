@@ -1405,37 +1405,6 @@ test('SWINGS: with tokens for all six, no more than three regulars wind up or sw
   assert.equal(most, 3)
 })
 
-test('pops: +5 and +7 add up to +12; a full third drops its least important word, or refuses a lesser one', () => {
-  const w = fightRoom('danbi')
-  const x = w.cam.x + 12
-  const words = () => w.fx.filter((f) => f.type === 'text' && f.t < f.life)
-  w.fx = []
-  w.pop(x, 100, '+5', '#ffcf3f')
-  assert.equal(w.pop(x + 20, 100, '+7', '#ffcf3f').text, '+12')
-  assert.equal(words().length, 1)
-  w.fx = []
-  const low = w.pop(x, 100, 'GUARD')
-  w.pop(x + 10, 100, 'NICE')
-  w.pop(x + 20, 100, 'SMASH', '#fff6e0', { big: true })
-  assert.deepEqual(
-    [
-      low.prio,
-      ...words()
-        .slice(1)
-        .map((f) => f.prio),
-    ],
-    [1, 2, 3]
-  )
-  assert.ok(w.pop(x + 30, 100, 'WOW'), 'a plain word pushes GUARD out')
-  assert.ok(low.t >= low.life)
-  assert.deepEqual(
-    words().map((f) => f.text),
-    ['NICE', 'SMASH', 'WOW']
-  )
-  assert.equal(w.pop(x + 40, 100, 'CLANG'), null, 'a low word waits its turn')
-  assert.ok(w.pop(w.cam.x + VW - 12, 100, 'CLANG'), 'another third has room')
-})
-
 test('boss feats: CLUB SEIZED only on a HOME RUN finish; DAWN wants GATE 1', () => {
   const keep = [profile.feats, profile.scout]
   setProfile(null)

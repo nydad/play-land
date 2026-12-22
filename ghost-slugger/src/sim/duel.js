@@ -221,10 +221,8 @@ function guarded(w, e, color, gap) {
   const side = Math.sign(w.player.x - e.x) || e.dir
   w.addFx({ type: 'spark', x: e.x + side * 20, y: e.y, z: 40, dir: side, size: 10, life: 0.13, color })
   w.sfx('clank', { gap })
-  if (!e.guardTold) {
-    e.guardTold = true
-    w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, 'GUARD', '#c9ced8')
-  }
+  // (a bigger word up at the time: the next guarded swing says it)
+  if (!e.guardTold) e.guardTold = !!w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, 'GUARD', '#c9ced8')
 }
 export function duelDamage(w, e, info, dmg) {
   const m = e.mv

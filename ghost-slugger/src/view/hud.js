@@ -3,6 +3,8 @@ import { footworkCue } from './footwork.js'
 import { ballCue, ballGauge, spiritBall } from './ball.js'
 import { SP_UNIT, SP_STOCKS, spellCost, SPELL_GOLD } from '../data/spirit.js'
 import { onBase } from '../sim/hit-run.js'
+import { shotWord, shotHolds } from '../sim/shot.js'
+import { knows } from '../sim/words.js'
 import {
   NAME_Y,
   BAR_Y,
@@ -400,12 +402,13 @@ export function drawHud(w, run, o = {}) {
   // what is on screen this frame (view/hudplan.js readouts): each widget below asks the list
   const line =
     !duel && w.belt && hudOn(run, 'strip') ? stripNow(w, o.hit || 'Z', o.paused ? null : o.misses) : null
-  const relay = w.phase !== 'clear' && w.belt && onBase(w, p)
+  const relay = w.phase !== 'clear' && w.belt && onBase(w, p) && !shotWord(w)
   const bank = !!(w.banked && w.time - w.banked.t < (w.banked.lost ? LOST_LIFE : 1.2))
   // (read only while the fight is on, as before: a room's clear bonus is no payout)
   const gain = w.phase !== 'clear' ? payout(w, run) : null
   const paid = !!gain && !(w.time - w.localPayout < GAIN_LIFE)
-  const show = new Set(readouts(w, run, { line: !!line, kit: !!kit, relay, bank, payout: paid }))
+  const taught = !!w.tipBox || (duel && ['warning', 'move'].includes(duelLine(w, sl, { jump: o.jump }).tone))
+  const show = new Set(readouts(w, run, { line: !!line, kit: !!kit, relay, bank, payout: paid, taught }))
   g.alpha(0.91)
   g.rect(0, 0, W, 31, '#070720')
   g.alpha(1)
@@ -487,9 +490,11 @@ export function drawHud(w, run, o = {}) {
   // ---- combo ----
   if (w.phase === 'clear') return drawResult(w, o)
   if (show.has('relay')) {
-    const key = (p.running || p.held ? 'RUN + ' : p.dir === 1 ? '→ + ' : '← + ') + (o.hit || 'Z')
+    // the way to run and the button, until she has done it twice; then the way alone
+    const way = p.running || p.held ? 'RUN' : p.dir === 1 ? '→' : '←'
+    const key = knows(run, 'runSwings') ? (p.dir === 1 ? '→' : '←') : way + ' + ' + (o.hit || 'Z')
     const at = w.combo >= 3 ? 67 : 47
-    const r = Math.max(50, g.measure(key, 'm') + 10)
+    const r = Math.max(key.length > 1 ? 50 : 30, g.measure(key, 'm') + 10)
     g.rect(W - 11 - r, at - 2, r, 16, INK)
     g.text(key, W - 16, at, { f: 'm', c: GOLD, align: 'right' })
     g.rect(W - 10 - r, at + 12, Math.round(((r - 2) * (p.relay.until - w.time)) / 3.2), 1, GOLD)
@@ -513,11 +518,21 @@ export function drawHud(w, run, o = {}) {
     // the move's name, for a moment: the only words under the count
     if (show.has('call'))
       g.text(p.call.title, W - 16, y + 22, { f: 'm', c: p.call.gold ? GOLD : CYAN, align: 'right', ol: INK })
+  } else if (show.has('bank') && w.banked.lost) {
+    // a chain worth a bank cut short by a hit: its count goes grey, cracks and drops off the HUD
+    const k = (w.time - w.banked.t) / LOST_LIFE
+    const n = String(w.banked.hits ?? w.banked.n)
+    const y = 44 + Math.round(26 * k * k)
+    if (k < 0.7 || Math.floor(k * 24) % 2) {
+      g.text(n, W - 40, y, { f: 'xl', c: k < 0.08 ? CREAM : '#8a83a8', align: 'right', ol: INK })
+      const x = W - 40 - g.measure(n, 'xl')
+      for (let i = 0; i < 9; i++) g.rect(x + 2 + i * 2 + (i % 2), y + 4 + i, 2, 1, INK)
+    }
   } else if (show.has('bank'))
-    // the chain just paid out in gold; a chain worth a bank cut short by a hit says LOST, dim, once
-    g.text(w.banked.lost ? 'LOST' : 'BANK  +' + commas(w.banked.n), W - 16, 48, {
+    // the chain just paid out in gold
+    g.text((w.banked.named === false ? '+' : 'BANK  +') + commas(w.banked.n), W - 16, 48, {
       f: 'm',
-      c: w.banked.lost ? '#8a83a8' : GOLD,
+      c: GOLD,
       align: 'right',
       ol: INK,
     })
@@ -543,7 +558,8 @@ export function drawHud(w, run, o = {}) {
     g.text(count, W / 2, 74, { f: 's', c: GOLD, align: 'center', ol: INK })
   }
   // ---- room modifier: its name, and what it is counting ----
-  if (show.has('mod')) drawMod(w)
+  // (HOME RUN! stands in its place for a moment)
+  if (show.has('mod') && !shotHolds(w)) drawMod(w)
   drawResult(w, o)
 }
 // SP: five stocks. Each fills cyan; the two the next SPECIAL will take turn gold.
@@ -769,6 +785,8 @@ function drawResult(w, o) {
   // stack under it
   const bn = liveBanner(w, o.paused)
   const strip = bn && !BIG_BANNERS.has(bn.text)
+  // HOME RUN! stands where the plates do: they are there again when it goes
+  if (shotHolds(w) && (strip || !bn)) return
   if (w.phase !== 'clear') {
     drawGim(gimPlate(w, o.paused))
     drawToast(toastPlate(w, run, o.paused))
@@ -824,6 +842,7 @@ const centreTop = (w) =>
 const clearDelay = (w) =>
   w.phase === 'clear' && BIG_BANNERS.has(w.banner?.text) ? (w.room.kind === 'boss' ? 0.38 : 0.52) : 0
 const liveBanner = (w, paused) => !paused && !(w.phaseT < clearDelay(w)) && w.banner
+export const bigBanner = (w) => !!liveBanner(w) && BIG_BANNERS.has(w.banner.text)
 const clearY = (w) => (w.phase === 'clear' ? 42 : 96)
 export function bannerPlate(w, paused = false) {
   const bn = liveBanner(w, paused)

@@ -12,6 +12,8 @@ import { crossed } from '../sim/weave.js'
 import { COUNTER_TIME, spearTip } from '../sim/marks.js'
 import { onBase } from '../sim/hit-run.js'
 import { onBeat } from '../sim/rally.js'
+import { inShot } from '../sim/shot.js'
+import { LINE } from '../sim/words.js'
 // Draws one World. Visual randomness lives here (Math.random), never in the sim.
 import { festivalTrail } from './daljip.js'
 import { bossSprite, bossKeyline } from './bossbreak.js'
@@ -35,6 +37,17 @@ import { drawStreet } from './streetscape.js'
 import { drawPickup, floorGear } from './pickups.js'
 import { hudBoxes, showMod } from './hud.js'
 import { drawPlate, alarmBoxes } from './warning.js'
+import {
+  shadeOf,
+  drawNight,
+  inDark,
+  drawShaded,
+  shotStar,
+  drawRide,
+  drawSky,
+  drawWord,
+  wordBox,
+} from './shot.js'
 
 const INK = '#05040e'
 const r = Math.random
@@ -62,23 +75,37 @@ export function drawWorld(w, o = {}) {
   g.rect(w.belt ? w.cam.x : 0, w.floor[0] - 8, w.strip ? w.strip.len : W, 4, INK)
   g.alpha(1)
   // the boss alarm hangs on the back wall, behind everyone (it is drawn in screen pixels)
-  if (!o.quiet) {
+  const shade = shadeOf(w)
+  const alarm = () => {
+    if (o.quiet) return
     g.camera(null)
     drawPlate(w)
     g.camera(w.cam)
   }
-  if (w.slow > 0) {
+  if (!shade) alarm()
+  if (w.slow > 0 && !shade) {
     g.alpha(0.22)
     g.rect(w.cam.x, w.cam.y, W, H, '#1a3a6a')
     g.alpha(1)
   }
   if (!w.belt) drawDecor(w)
   if (w.cage) drawCageFloor(w)
+  // a HOME RUN: the street goes dark, the alarm and every warning stay over it
+  if (shade) {
+    drawNight(w, shade)
+    // (a boss's last blow lights the park, not the two of them)
+    if (whiteOut(w)) {
+      g.camera(null)
+      flashOut(w)
+      g.camera(w.cam)
+    }
+    alarm()
+  }
   // shadows
   for (const k of w.props) g.ellipse(k.x, k.y + 1, 11, 3, 'rgba(5,4,14,0.5)')
   if (w.stall) g.ellipse(w.stall.x, w.stall.y + 1, 38, 6, 'rgba(5,4,14,0.5)')
   for (const e of w.enemies) {
-    if (!e.hidden && !(e.dead && e.st === 'dead' && e.deathT > 0.6))
+    if (!e.hidden && !e.away && !(e.dead && e.st === 'dead' && e.deathT > 0.6))
       shadow(e.x, e.y, (e.def.w + 6) * (e.scale || 1), e.z)
   }
   const p = w.player
@@ -94,9 +121,13 @@ export function drawWorld(w, o = {}) {
       dangerSpot(w, e.x, e.y + 1, e.def.w + 8, 6, clamp(1 - e.z / 170, 0, 1))
   // y-sorted actors
   const list = []
-  if (w.belt?.orb) homePlate(w)
+  if (w.belt?.orb) inDark(shade, () => homePlate(w))
+  // (while the picture is held the ball is behind the two of them, in the dark with the street)
+  const held = shade && w.shot.free == null,
+    pitch = () => (w.belt?.orb || w.belt?.hunt) && drawPitch(w, o.hit)
+  if (held) inDark(shade, pitch)
   for (const s of w.shots) if (s.kind === 'yagwang' && !s.gone) printMark(w, s)
-  if (w.landmark) drawField(w, list)
+  if (w.landmark) inDark(shade, () => drawField(w, list))
   if (w.boss?.mv?.target) arenaTarget(w, w.boss, list)
   if (w.play) drawPlay(w, list)
   if (w.trial) drawActivity(w, list, dangerSpot)
@@ -124,13 +155,14 @@ export function drawWorld(w, o = {}) {
   for (const it of w.items) list.push([it.y - 0.4, () => drawItem(w, it)])
   // a body in front of her that is flashing white from a hit goes behind her for those frames, so
   // the flat flash never stands in for her
-  for (const e of w.enemies) list.push([flashOver(w, e, p) ? p.y : e.y, () => drawEnemy(w, e), e])
+  for (const e of w.enemies)
+    if (!e.away) list.push([flashOver(w, e, p) ? p.y : e.y, () => drawEnemy(w, e), e])
   for (const h of w.hazards)
-    if (h.kind === 'guardian') list.push([h.y - 0.4, () => drawGuardian(h)])
+    if (h.kind === 'guardian') list.push([h.y - 0.4, () => drawGuardian(h), null, true])
     else if (h.kind === 'tiger' || h.kind === 'decoy' || h.kind === 'scrap')
       // the SPECIAL tiger runs behind every body on the floor, so the hits it lands stay in view
-      list.push([h.kind === 'tiger' ? -1e9 : h.y + 0.2, () => drawHazardActor(w, h)])
-    else if (h.kind === 'rush') list.push([h.y, () => drawRush(w, h)])
+      list.push([h.kind === 'tiger' ? -1e9 : h.y + 0.2, () => drawHazardActor(w, h), null, true])
+    else if (h.kind === 'rush') list.push([h.y, () => drawRush(w, h), null, true])
     else if (h.kind === 'shade')
       list.push([
         h.y - 1,
@@ -143,16 +175,24 @@ export function drawWorld(w, o = {}) {
           g.spr(frame, h.x, h.y, { flip, scale: 0.82, flashColor: '#54183a', flash: 0.43 })
           g.line(h.x + 12 * h.dir, h.y - 32, h.x + 24 * h.dir, h.y - 31, '#ff473d', 2)
         },
+        null,
+        true,
       ])
-  if (w.drive) list.push([w.drive.y + (w.drive.kind === 'comet' ? 0.3 : -0.08), () => driveActor(w.drive)])
-  list.push([p.y + 0.1, () => drawPlayer(w, p)])
+  if (w.drive)
+    list.push([w.drive.y + (w.drive.kind === 'comet' ? 0.3 : -0.08), () => driveActor(w.drive), null, true])
+  list.push([p.y + 0.1, () => drawPlayer(w, p), null, 'bat'])
   // shots and after-images take their place in depth like everything else on the floor
-  for (const s of w.shots) if (s.kind !== 'yagwang') list.push([s.y + 0.05, () => drawShot(w, s)])
-  for (const f of w.fx) if (f.type === 'after') list.push([f.y - 0.05, () => drawAfter(f)])
+  for (const s of w.shots) if (s.kind !== 'yagwang') list.push([s.y + 0.05, () => drawShot(w, s), null, true])
+  for (const f of w.fx) if (f.type === 'after') list.push([f.y - 0.05, () => drawAfter(f), null, true])
+  shotStar(w, list)
+  if (w.shot?.sky?.up != null) drawSky(w, list, bodyOf(w, w.shot.sky.e))
   list.sort((a, b) => a[0] - b[0])
-  for (const [, fn] of list) fn()
+  // [depth, draw, the ghost if it is one, whether a HOME RUN's dark leaves it lit ('bat': the batter)]
+  if (shade) drawShaded(w, list, shade)
+  else for (const [, fn] of list) fn()
   for (const e of w.enemies) if (e.type === 'jeung' && e.friend) thread(w, e)
-  seeThrough(w, p, list)
+  // (nobody stands in front of her while the picture is held)
+  if (!w.shot || w.shot.free != null) seeThrough(w, p, list)
   drawStrikeMarks(w)
   drawFx(w)
   drawWind(w)
@@ -163,7 +203,7 @@ export function drawWorld(w, o = {}) {
   }
   // Flying tells sit above bodies and fog, just below the return pitch.
   for (const s of w.shots) if (s.kind === 'yagwang' && !s.gone) drawThief(w, s)
-  if (w.belt?.orb || w.belt?.hunt) drawPitch(w, o.hit)
+  if (!held) inDark(shade, pitch)
   g.camera(null)
   ctx.restore()
   g.shift(0, 0)
@@ -171,6 +211,7 @@ export function drawWorld(w, o = {}) {
   if (o.quiet) return
   if (w.belt && p.st === 'charge' && !o.paused) chargeStrip(w, p, sweetAtRelease(p, w.b, 1 / 60))
   const words = drawPops(w, o.paused)
+  drawWord(w)
   if (w.phase !== 'clear' && !(w.phase === 'go' && w.phaseT > 0.16)) drawNums(w, words, o.paused)
   drawOffscreen(w)
   if (w.belt?.fork) signpost(w)
@@ -193,11 +234,13 @@ export function drawWorld(w, o = {}) {
       edgeBand(W - d - 5, 0, 5, H, al, me)
     }
     g.alpha(1)
-  } else if (w.flash > 0) {
-    g.alpha(Math.min(0.55, w.flash * 0.6))
-    g.rect(0, 0, W, H, w.flashColor)
-    g.alpha(1)
-  }
+  } else if (whiteOut(w) && !shade) flashOut(w)
+}
+const whiteOut = (w) => w.flash > 0 && w.flashColor !== '#ff3040'
+function flashOut(w) {
+  g.alpha(Math.min(0.55, w.flash * 0.6))
+  g.rect(-12, -12, W + 24, H + 24, w.flashColor)
+  g.alpha(1)
 }
 
 // GO and a fat arrow on the right while the way on is open.
@@ -906,17 +949,37 @@ function wardSlip(sx, sy, hits, from = 0, to = WARD.length) {
       if (ty >= from && ty < to) g.rect(X + TEARS[n][i] * 2, Y + ty * 2, 2, 2, INK)
     }
 }
+const SNAP = 0.45
 function guardWard(w, e, x, y, sc) {
   const d = e.dir
   const broken = e.guardBroken && w.time < e.guardT
-  // The torn paper is RED MASK's break animation. Other shields show only the active gold arc.
-  if (!guardUp(e, w.time) && !(broken && e.def.ward)) return
+  // The torn paper is RED MASK's break animation. Any other shield is its gold arc, and snaps.
+  const since = w.time - (e.guardT - 5)
+  if (!guardUp(e, w.time) && !(broken && (e.def.ward || since < SNAP))) return
   const sx = g.toScreenX(x + d * (e.def.w + 9) * sc),
     sy = g.toScreenY(y - e.def.h * sc * 0.6)
   const cam = drawWorld.cam
   g.camera(null)
-  if (broken) {
-    const t = w.time - (e.guardT - 5)
+  if (broken && !e.def.ward) {
+    // five lengths of the arc, thrown off the way it faced
+    const t = since
+    if (t < 0.3 || Math.floor(w.time * 30) % 2)
+      for (const rim of [2, 0])
+        for (let n = -17; n <= 17; n++) {
+          const i = Math.round(n / 7),
+            j = n - i * 7
+          const X = Math.round(sx + d * (13 - (n * n) / 22 + t * (150 - 24 * Math.abs(i)) + j * i * t * 3))
+          const Y = Math.round(sy + n + t * i * 90 + t * t * 160)
+          g.rect(
+            X - rim / 2,
+            Y - rim / 2,
+            3 + rim,
+            2 + rim,
+            rim ? INK : t < 0.08 || !j ? '#fff6e0' : '#ffd24a'
+          )
+        }
+  } else if (broken) {
+    const t = since
     if (t < 0.7) {
       if (t < 0.5 || Math.floor(w.time * 20) % 2) {
         // torn in two: one half thrown up and back, the other dropped, scraps flying
@@ -975,8 +1038,17 @@ function enemyKey(e) {
   if (e.kind === 'pike' && spearTip(e)?.active) return e.def.sprite[3]
   return (e.def.boss && playPose(e)) || e.frame || e.def.sprite[0]
 }
+// what the HOME RUN's body is drawn from (view/shot.js)
+const bodyOf = (w, e) => ({
+  key: enemyKey(e),
+  sc: bodyProjection(w, e).sc,
+  hue: e.def.hue || 0,
+  h: e.def.h,
+  flip: e.dir < 0 !== !!e.flip,
+})
 function drawEnemy(w, e) {
   if (e.hidden) return
+  if (w.shot?.sky?.e === e && w.shot.k) return drawRide(w, e, bodyOf(w, e))
   if (e.st === 'act' && e.kind === 'potroll') return drawPot(w, e)
   if (e.dead && !e.def.boss) {
     if (e.st === 'dead' && e.deathT > 0.4 && Math.floor(e.deathT * 20) % 2 === 0) return
@@ -2087,6 +2159,8 @@ function drawFx(w) {
         fault(f, k)
         break
       case 'spark': {
+        // (a HOME RUN has its one star behind the bodies while the picture is held: view/shot.js)
+        if (w.shot && w.shot.free == null) break
         // impact star first (big, sharp, gone fast), then streaks flying off along the hit
         const sz = f.size || 8
         if (k < 0.45) {
@@ -2374,7 +2448,7 @@ export const numFirst = (a, b) =>
   (b.incoming ? 1 : 0) - (a.incoming ? 1 : 0) || (b.crit ? 1 : 0) - (a.crit ? 1 : 0) || a.t - b.t
 function drawNums(w, words, paused) {
   const blocked = [...noGo(w, paused), ...words]
-  const list = w.fx.filter((f) => f.type === 'num' && f.t < f.life)
+  const list = w.fx.filter((f) => f.type === 'num' && f.t < f.life && (f.incoming || !inShot(w)))
   list.sort(numFirst)
   const placed = []
   for (const f of list) {
@@ -2427,6 +2501,8 @@ function noGo(w, paused) {
   }
   if (w.phase === 'go' && w.phaseT >= 0.4) no.push({ x0: W - 100, x1: W, y0: 86, y1: 123 })
   if (w.tipBox) no.push(w.tipBox)
+  const word = wordBox(w)
+  if (word) no.push(word)
   no.push(...alarmBoxes(w))
   if (showMod(w)) no.push({ x0: W / 2 - 56, x1: W / 2 + 56, y0: 0, y1: 58 })
   if (w.room.timer && w.phase === 'fight')
@@ -2437,11 +2513,13 @@ function noGo(w, paused) {
 // 3px between neighbours side by side, 1px between lines
 const hits = (a, b) => a.x0 < b.x1 + 3 && a.x1 > b.x0 - 3 && a.y0 < b.y1 + 1 && a.y1 > b.y0 - 1
 function drawPops(w, paused) {
-  let list = w.fx.filter((f) => f.type === 'text' && f.t < f.life)
+  // nothing small over a HOME RUN's freeze; and a teaching line is worth more than a small word
+  if (inShot(w)) return []
+  let list = w.fx.filter((f) => f.type === 'text' && f.t < f.life && !f.mute)
+  if (w.tipBox) list = list.filter((f) => f.num || !(f.mute = f.prio < LINE))
   if (w.phase === 'clear' || w.phase === 'go') {
     const hero =
       list.find((f) => f.text.startsWith('MID BOSS') || f.text.startsWith('BOUNTY')) ||
-      list.find((f) => f.text === 'HOME RUN!') ||
       list.find((f) => f.big)
     if (w.phase === 'clear' && w.phaseT >= 0.52) return []
     if (hero) list = [hero]

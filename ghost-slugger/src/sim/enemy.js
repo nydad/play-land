@@ -391,17 +391,21 @@ function move(w, e, dt) {
           e.fly.hits = new Set([e])
           e.fly.floor = false
         }
-        w.addFx({
-          type: 'spark',
-          x: e.x,
-          y: e.y,
-          z: e.z + 30,
-          life: 0.2,
-          color: '#ffffff',
-          size: 10,
-          dir: right ? -1 : 1,
-        })
-        w.sfx('heavy')
+        // (a HOME RUN that has left the park is not stopped by it: shot.js)
+        if (!e.away) {
+          w.addFx({
+            type: 'spark',
+            x: e.x,
+            y: e.y,
+            z: e.z + 30,
+            life: 0.2,
+            color: '#ffffff',
+            size: 10,
+            dir: right ? -1 : 1,
+          })
+          w.sfx('heavy')
+        }
+        // (the shake stays: its dice are the ones the charms roll)
         w.shake = Math.max(w.shake, 3)
         procs.flyLand(w, e, true)
         if (e.st === 'air' && !e.dead) e.pop = true
@@ -458,6 +462,8 @@ function deadStep(w, e, dt) {
 // A body meets the floor: a thud and dust. A heavy one lands deeper, and a named foe's last fall
 // shakes the street and rings the floor as a boss's does (knockdown.js).
 function touchdown(w, e) {
+  // a HOME RUN that has left the park lands nowhere (shot.js)
+  if (e.away) return
   const named = e.dead && e.bounty
   w.sfx('thud', e.def.heavy || e.bounty ? { pitch: 0.7 } : undefined)
   for (const i of named ? [-1, 0, 1] : [0])

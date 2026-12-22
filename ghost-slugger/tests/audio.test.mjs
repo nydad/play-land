@@ -21,6 +21,7 @@ class Param {
     this.bad = null
   }
   at(v, t, positive) {
+    ;(this.log ||= []).push([v, t])
     if (!Number.isFinite(v) || !Number.isFinite(t) || t < 0 || (positive && !(v > 0))) this.bad = [v, t]
     this.max = Math.max(this.max, Math.abs(v))
     return this
@@ -159,7 +160,7 @@ const NEW = [
   ['hurt', { heavy: true }, 0.2, 0.35],
   ['beaten', {}, 0.8, 1],
   ['counter', {}, 0.25, 0.4],
-  ['homerun', { sweet: true }, 0.35, 0.6],
+  ['homerun', { sweet: true }, 0.9, 1.1],
   ['blast', { n: 9 }, 0.1, 0.2],
   ['bossdown', {}, 1.5, 1.9],
 ]
@@ -199,10 +200,23 @@ test('a wind-up cue lasts as long as the tell it is given', () => {
 test('SWEET SPOT is more sound than the plain crack: more voices, a longer tail, and the run after it', () => {
   const crack = play('crack'),
     sweet = play('sweetcrack'),
-    full = play('sweetspot'),
-    homer = play('homerun')
+    full = play('sweetspot')
   assert.ok(sweet.voices > crack.voices && sweet.end > crack.end * 2)
-  assert.ok(full.voices > sweet.voices && full.end > homer.end)
+  assert.ok(full.voices > sweet.voices && full.end > sweet.end * 1.5)
+})
+
+test('HOME RUN: the park answers with a roar of about a second, and the band steps back 6 dB for 0.4 s', () => {
+  const { ac, c } = chip()
+  c.sfx('crack')
+  assert.ok(!c.dip.gain.cut, 'a plain crack leaves the band alone')
+  const n = ac.nodes.length
+  c.sfx('homerun')
+  const made = ac.nodes.slice(n)
+  const roar = made.filter((x) => x.kind === 'src' && x.t1 - x.t0 > 0.6)
+  assert.ok(roar.length >= 2 && Math.max(...roar.map((x) => x.t1)) > 0.9)
+  assert.ok(!made.some((x) => x.kind === 'osc' && x.t0 > 0.05), 'no run of notes after the bat')
+  const at = c.dip.gain.log
+  assert.deepEqual([at[0][0], at.at(-1)], [0.5, [1, 0.4]])
 })
 
 test('repeats are limited: one howl for two PACK LEADERs, and past the voice limit only her own sounds start', () => {

@@ -6,6 +6,7 @@ import { coin } from './coin.js'
 import { upperLane, HUNT_TIME, coinEdge, COIN_TELL } from '../sim/fork.js'
 import { FULL, RETURN, SWEET_AT, perfectRing, goldWindow, ready } from '../sim/ball.js'
 import { ballOpen, thiefOpen } from '../sim/teach.js'
+import { knows } from '../sim/words.js'
 
 const INK = '#0d0a1d',
   WHITE = '#fff9df',
@@ -285,13 +286,14 @@ export function drawPitch(w, hit = 'Z') {
       if (sweet) g.oval(x, y, r + 3, r + 3, WHITE)
       for (let i = 0; i < 4; i++)
         g.star(x + Math.cos(i * 1.57) * r, y + Math.sin(i * 1.57) * r, 3, 1, 4, 0, WHITE)
-      // the key alone: the strip says the rest while it is new
-      g.text(hit, clamp(x, w.cam.x + 37, w.cam.x + 363), Math.max(w.cam.y + 38, y - (a.staged ? 41 : 29)), {
-        f: a.staged ? 'l' : 'm',
-        align: 'center',
-        c: GOLD,
-        ol: INK,
-      })
+      // the key too, until the first one goes back; after that the strip and the gold ring say it
+      if (!knows(w.run, 'returns', 1))
+        g.text(hit, clamp(x, w.cam.x + 37, w.cam.x + 363), Math.max(w.cam.y + 38, y - (a.staged ? 41 : 29)), {
+          f: a.staged ? 'l' : 'm',
+          align: 'center',
+          c: GOLD,
+          ol: INK,
+        })
     }
   }
   g.ellipse(x, y, 9, 9, tint)
@@ -393,8 +395,7 @@ export function signpost(w) {
   g.text(top ? '↑' : '↓', xx + (xx > 435 ? -30 : 24), yy - 10, { f: 'l', c, ol: INK })
 }
 
-// Words for the ball only while it is new: the first RETIRE returns.
-const RETIRE = 3
+// Words for the ball only while it is new: the first three returns (sim/words.js).
 // The fork, the thief and the crown use the words of the signs, HOW TO and the stage tally:
 // CROWN, THIEF, REST.
 export function ballCue(w, hit) {
@@ -418,7 +419,7 @@ export function ballCue(w, hit) {
     return 'CROWN  ' + time + (incoming ? '  ·  ' + hit + ' ON COIN' : '')
   }
   const a = w.belt.orb
-  const fresh = (w.run.tally.returns || 0) < RETIRE
+  const fresh = !knows(w.run, 'returns')
   if (a && (a.phase === 'out' || a.phase === 'back') && fresh) return 'STAND ON ◆  ·  ' + hit + ' ON GOLD'
   // the result stays: it is a score call, not an instruction
   if (a?.phase === 'gold' && a.precise) return a.bank ? 'JUST HIT  ·  WALL BANK' : 'JUST HIT'

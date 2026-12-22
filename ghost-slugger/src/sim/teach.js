@@ -252,7 +252,7 @@ export function learn(w) {
     l = lesson(run),
     p = w.player
   l.clock = (l.clock || 0) + 1 / 60
-  if (w.stats.sweetHomer || w.fx.some((f) => f.type === 'text' && f.text === 'SWEET SPOT')) l.sweet = true
+  if (w.stats.sweetHomer || w.sweetAt != null) l.sweet = true
   if (w.stats.homer || run.homers) l.homer = true
   if (w.stats.reflect) l.reflect = true
   if (p.st === 'dodge') l.dodge = true

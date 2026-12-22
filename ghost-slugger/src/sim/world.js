@@ -33,13 +33,10 @@ import { comboBank, bankOver, dropCard, takeTreasure, rankRoom } from './arcade.
 import { setupMod, updateMod, modResult, MOD_PTS, rollStrip, stripDue, doorX } from './mods.js'
 import { setupCage, updateCage, derbyTally } from './bonus.js'
 import { featById } from '../data/feats.js'
+import { openShot, stepShot } from './shot.js'
+import { pop, clearWords, stepWords, heard, TWICE } from './words.js'
 
 export const DT = 1 / 60
-// words that are only ever bookkeeping: the first to go when a third of the screen is busy
-const LOW_POPS = new Set(['GUARD', 'BODY SHOT', 'SPIRIT', 'DENIED', 'CLANG', 'STRIKE', 'TILT', '-8'])
-const POP_CAP = 3
-// and at most this many on the whole screen at once
-const POP_TOTAL = 4
 // STAGES 1-2: seconds from one shooter's draw before another may draw (takeToken)
 const RANGED_GAP = 1.5
 // hits nobody swung: a flying body, a thrown thing, a blast or the street itself
@@ -156,6 +153,7 @@ export class World {
     this.sounds.push([name, o])
   }
   say(text, color = '#fff6e0', sub = null, t = 1.4) {
+    if (this.phase === 'fight') clearWords(this)
     this.banner = { text, color, sub, t, life: t }
   }
   addFx(f) {
@@ -163,53 +161,9 @@ export class World {
     this.fx.push(f)
     return f
   }
-  // Floating words. The sim only keeps the list honest; view/world.js lays them out (one rise
-  // curve, a ceiling under the HUD, lanes where a new word pushes the older ones up).
-  //   - a word said at the player's own x follows her (JUST DODGE, SWEET SPOT, BLOCK...)
-  //   - a repeat merges: coin '+N's add up into one, the same word just starts over
-  //   - at most POP_CAP words to a third of the view and POP_TOTAL in all; the least important
-  //     go first
-  pop(x, y, text, color = '#fff6e0', o = {}) {
-    const p = this.player
-    const at = x === p.x ? 'p' : null
-    const sum = /^\+\d+$/.test(text) ? +text.slice(1) : 0
-    const prio = o.prio ?? (o.big ? 3 : sum || LOW_POPS.has(text) ? 1 : 2)
-    const zone = (q) => Math.floor(((q - this.cam.x) / VW) * 3)
-    const live = this.fx.filter((f) => f.type === 'text' && f.t < f.life)
-    for (const f of live) {
-      const same = f.color === color && (f.text === text || (sum && f.sum))
-      if (!same || f.at !== at || (!at && Math.abs(f.x - x) > 60)) continue
-      if (sum && f.sum) {
-        f.sum += sum
-        f.text = '+' + f.sum
-      }
-      if (o.meal != null) f.meal = o.meal
-      f.t = Math.min(f.t, f.life * 0.25)
-      return f
-    }
-    // a full third, then a full screen: the least important (the oldest of them) makes way, or
-    // the new word does when everything showing matters more
-    const worst = (l) => l.reduce((a, b) => (b.prio < a.prio || (b.prio === a.prio && b.t > a.t) ? b : a))
-    const crowd = live.filter((f) => zone(f.x) === zone(x))
-    const out = []
-    if (crowd.length >= POP_CAP) out.push(worst(crowd))
-    if (live.length - out.length >= POP_TOTAL) out.push(worst(live.filter((f) => !out.includes(f))))
-    if (out.some((f) => f.prio > prio)) return null
-    for (const f of out) f.t = f.life
-    return this.addFx({
-      type: 'text',
-      x,
-      y,
-      at,
-      dy: at ? p.y - y : 0,
-      text,
-      sum,
-      prio,
-      color,
-      life: o.life || 0.8,
-      big: o.big,
-      meal: o.meal,
-    })
+  // a floating word, or digits (words.js)
+  pop(x, y, text, color, o) {
+    return pop(this, x, y, text, color, o)
   }
   // screen shake: a kick in the hit direction that rings out, decided here so it is the
   // same on every display and freezes with the game
@@ -327,6 +281,8 @@ export class World {
     // a jar kicked over or a ball still rolling never stops the picture again once a boss is down
     if (this.lastBoss && this.phase === 'clear') this.hitstop = 0
     this.logFreeze()
+    stepShot(this)
+    stepWords(this)
     this.shakeStep(this.hitstop > 0 ? 0.5 : 1)
     if (this.hitstop > 0) {
       this.hitstop--
@@ -690,7 +646,7 @@ export class World {
     const bank = comboBank(this.combo)
     // the HUD corner shows the cut (view/hud.js); a second word over her head said it twice
     if (bank && lost) {
-      this.banked = { n: Math.round(bank * this.b.scoreMul), lost: true, t: this.time }
+      this.banked = { n: Math.round(bank * this.b.scoreMul), lost: true, hits: this.combo, t: this.time }
     }
     if (bank && !lost) {
       const n = Math.round(bank * this.b.scoreMul)
@@ -698,7 +654,9 @@ export class World {
       const over = Math.round(bankOver(this.combo) * this.b.scoreMul)
       this.run.addScore(n - over)
       if (over) this.run.addScore(over, { ext: false })
-      this.banked = { n, t: this.time }
+      // (the word twice a run, then the gold sum alone)
+      const named = heard(this.run, 'BANK') < TWICE && !!heard(this.run, 'BANK', true)
+      this.banked = { n, named, t: this.time }
       this.sfx('coin')
     }
     this.combo = 0
@@ -963,7 +921,9 @@ export class World {
     // when it comes back up it takes four more to break (RED MASK's shove counts from here too)
     e.guardHits = 0
     e.guardSeen = 0
-    this.pop(e.x, e.y - e.def.h * (e.scale || 1) - 6, 'BREAK!', '#ffe14d', { big: true })
+    // (a street of shields says it twice, then the arc snapping does: view/world.js guardWard)
+    const few = e.def.boss || e.bounty ? 0 : 2
+    this.pop(e.x, e.y - e.def.h * (e.scale || 1) - 6, 'BREAK!', '#ffe14d', { big: true, few })
     this.sfx('guardbreak')
     this.shake = Math.max(this.shake, 5)
     // a lieutenant or a MID BOSS loses the shield, not its footing: only an OPENING staggers it
@@ -1162,8 +1122,11 @@ export class World {
     if (e.fly) e.fly.homer = true
     if (info.crit && info.kind === 'charge') this.stats.sweetHomer = (this.stats.sweetHomer || 0) + 1
     this.run.tick('homer', 'bigfly')
-    this.pop(e.x, e.y - 98, 'HOME RUN!', '#ffcf3f', { big: true, life: 1 })
     this.score(1000, true)
+    // the picture of it (shot.js): its digits and everything else said about it make way
+    openShot(this, e, info)
+    clearWords(this)
+    if (e.numFx) e.numFx.t = e.numFx.life
     // the loudest moment in the game: a long freeze, then a beat of slow motion. SWEET SPOT and a
     // boss get the full 24 frames; the room's last kill keeps its own 0.6 s hang (kill above).
     const sweet = info.crit && info.kind === 'charge'
@@ -1363,7 +1326,17 @@ export class World {
     // row still put her down
     if (p.armor && charging && !o.down && p.poise < 3) {
       this.addFx({ type: 'ring', x: p.x, y: p.y, z: 34, life: 0.25, color: '#ffb54a', r: 18 })
-      this.pop(p.x, p.y - 84, 'ARMOR', '#ffb54a')
+      if (!this.pop(p.x, p.y - 84, 'ARMOR', '#ffb54a'))
+        this.addFx({
+          type: 'spark',
+          x: p.x + -dir * 10,
+          y: p.y,
+          z: 40,
+          life: 0.13,
+          color: '#c9ced8',
+          size: 10,
+        })
+      this.sfx('clank')
       p.poiseT = 1.4
       return true
     }

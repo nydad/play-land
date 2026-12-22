@@ -268,6 +268,7 @@ test('a committed front turns the bat harder than a boss on its feet; the back a
     e.dir = -1
     e.st = 'move'
     e.mv = null
+    w.banner = null // (BOSS is off the screen by the first swing)
     const neutral = duelDamage(w, e, { kind: 'bat' }, 100)
     e.st = 'mv'
     e.mv = { id: 'club', strike: {} }

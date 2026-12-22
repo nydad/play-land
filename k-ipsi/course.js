@@ -291,7 +291,7 @@ function passWeek(s, luck) {
       used[sub] = (used[sub] || 0) + 1
       const again = [1, 0.88, 0.5, 0.25, 0.12, 0.08, 0.05][used[sub] - 1]
       grown[sub] +=
-        0.116 *
+        0.092 *
         slotGain(s, key) *
         again *
         power *

@@ -1614,6 +1614,10 @@ const {
   // 이야기 화면과 휴대폰에서는 무대가 낮게 잘려 보인다. 실제로 보이는 캔버스 자리를 재어
   // 그 안에 얼굴이 다 들어오게 세운다.
   const seen = { x: 0, y: 0, w: W, h: H }
+  // 무대 모서리에 얹히는 장소와 날짜 쪽지. 머리 위 기호가 그 뒤로 숨지 않게 자리를 재 둔다.
+  const slips = ['location', 'time'].map((id) => document.getElementById(id)).filter(Boolean)
+  let slipBoxes = []
+  const topAt = (x0, x1) => Math.max(seen.y, ...slipBoxes.filter((b) => b.x1 > x0 && b.x0 < x1).map((b) => b.y1))
   function lookAgain() {
     const cw = board.clientWidth,
       ch = board.clientHeight
@@ -1627,6 +1631,15 @@ const {
     const next = { x: Math.round((W - w) * px), y: Math.round((H - h) * py), w: Math.round(w), h: Math.round(h) }
     const moved = ['x', 'y', 'w', 'h'].some((key) => next[key] !== seen[key])
     Object.assign(seen, next)
+    const box = board.getBoundingClientRect()
+    slipBoxes = slips
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width && r.top < box.top + ch * 0.4)
+      .map((r) => ({
+        x0: next.x + (r.left - box.left) / k,
+        x1: next.x + (r.right - box.left) / k,
+        y1: next.y + (r.bottom - box.top) / k,
+      }))
     return moved
   }
   // 낮게 잘린 무대에서는 배경도 볼 것이 많은 높이로 내려 맞춘다.
@@ -2194,8 +2207,9 @@ const {
       top = at.crown
     if (name === 'zzz') {
       for (let i = 0; i < 3; i++) {
-        const up = p.still ? i / 3 + 0.15 : (t / 3 + i / 3) % 1
-        drawMark('z', hx + at.dir * (far * 0.7 + up * 74), Math.max(seen.y + 100, top + 66) - up * 78, 4 + Math.round(up * 5), {
+        const up = p.still ? i / 3 + 0.15 : (t / 3 + i / 3) % 1,
+          x = hx + at.dir * (far * 0.7 + up * 74)
+        drawMark('z', x, Math.max(topAt(x - 20, x + 40) + 100, top + 66) - up * 78, 4 + Math.round(up * 5), {
           rim: true,
           alpha: up > 0.8 ? (1 - up) * 5 : clamp(up * 6),
         })
@@ -2211,16 +2225,17 @@ const {
     }
     if (name === '반짝') {
       for (const [i, [dx, dy]] of [[1.15, 0.12], [-0.95, 0.3], [0.5, -0.14], [-0.35, -0.08]].entries()) {
-        const wink = p.still ? 1 : (Math.sin(t * 3.4 + i * 1.9) + 1) / 2
+        const wink = p.still ? 1 : (Math.sin(t * 3.4 + i * 1.9) + 1) / 2,
+          x = hx + at.dir * dx * far
         if (wink < 0.3) continue
-        drawMark('반짝', hx + at.dir * dx * far, Math.max(seen.y + 34, top + dy * 260 * at.k), wink > 0.75 ? 6 : 4, { rim: true })
+        drawMark('반짝', x, Math.max(topAt(x - 24, x + 24) + 34, top + dy * 260 * at.k), wink > 0.75 ? 6 : 4, { rim: true })
       }
       return
     }
     const w = name === '...' ? 104 : 84,
       h = 74,
       x = clamp(hx + at.dir * (far + 38), seen.x + w / 2 + 16, seen.x + seen.w - w / 2 - 16),
-      y = Math.max(top + 12, seen.y + Math.min(92, seen.h * 0.24)) + bob
+      y = Math.max(top + 12, seen.y + Math.min(92, seen.h * 0.24), topAt(x - w / 2, x + w / 2) + h / 2 + 16) + bob
     pen.save()
     pen.translate(x, y + h / 2)
     pen.scale(pop, pop)
@@ -2434,15 +2449,17 @@ const {
     if (!raf && awake()) raf = requestAnimationFrame(tick)
   }
   document.addEventListener('visibilitychange', wake)
-  if (typeof ResizeObserver === 'function')
-    new ResizeObserver(() => {
+  if (typeof ResizeObserver === 'function') {
+    const watch = new ResizeObserver(() => {
       if (!lookAgain() || !play) return
       // 무대 크기가 바뀐 것이지 사람이 걸어온 것이 아니다. 미끄러지지 않고 바로 제자리에 선다.
       for (const b of play.cast) b.now = { dim: b.now.dim }
       if (play.still) draw(clock())
       due = 0
       wake()
-    }).observe(board)
+    })
+    for (const el of [board, ...slips]) watch.observe(el)
+  }
   if (typeof IntersectionObserver === 'function')
     new IntersectionObserver((list) => {
       onScreen = list[list.length - 1].isIntersecting

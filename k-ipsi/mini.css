@@ -95,6 +95,9 @@
   pointer-events: none;
   animation: mini-rise 0.95s ease-out both;
 }
+button.mini-quit {
+  min-height: 44px;
+}
 /* 줄 선 사람 수와 남은 자리를 가리지 않게 위쪽에 띄운다. */
 .mini-page > .mini-pop {
   top: 6px;
@@ -475,7 +478,7 @@ button.mini-check.on {
   background: #5f7fa8;
 }
 .mini-lunch > div {
-  height: 104px;
+  height: 113px;
   padding: 4px 6px;
   border-radius: 7px;
   background: #e9edf3;
@@ -502,8 +505,8 @@ button.mini-check.on {
   gap: 0 2px;
 }
 button.mini-put {
-  width: 48px;
-  min-height: 32px;
+  width: 44px;
+  min-height: 44px;
   padding: 1px;
   border: 0;
   background: none;
@@ -1338,6 +1341,9 @@ button.mini-bit.kept {
   }
   .mini-ahead {
     display: none;
+  }
+  .mini-reply button.itch {
+    animation: none;
   }
   .mini-lid g,
   .mini-grip i,

@@ -71,17 +71,30 @@ function resetView(type = 'game', top = true) {
 function write(html) {
   $('paper').innerHTML = html
 }
+// 큰 모니터에서는 글자와 그림을 같은 비율로 키워 화면을 채운다. 칸 그림이 뭉개지지 않게 1/8씩만 키운다.
+let zoom = 1
+function fitZoom() {
+  const root = document.documentElement,
+    by = Math.floor(Math.min(innerWidth / 1280, innerHeight / 780) * 8) / 8
+  zoom = innerWidth > 810 ? Math.max(1, Math.min(1.5, by)) : 1
+  root.style.setProperty('--zoom', zoom)
+  root.classList.toggle('low', innerWidth >= 1100 && innerHeight / zoom <= 900)
+}
 // 글과 단추가 한 화면에 들어오도록, 모자란 만큼 무대 높이를 줄인다.
 function fitStage() {
   const left = $('left'),
     frame = left.querySelector('.frame'),
+    big = getComputedStyle($('book')).zoom || 1,
+    // 브라우저마다 키운 만큼을 재는 값에 넣기도 하고 빼기도 한다.
+    ratio = frame.getBoundingClientRect().width / frame.offsetWidth || 1,
     full = (frame.clientWidth * 9) / 16,
     others = [...left.children].filter((n) => n !== frame && n.offsetHeight).at(-1),
-    below = others ? others.getBoundingClientRect().bottom - frame.getBoundingClientRect().bottom : 0,
+    below = others ? (others.getBoundingClientRect().bottom - frame.getBoundingClientRect().bottom) / ratio : 0,
     top = $('shell').offsetTop,
     phone = matchMedia('(max-width: 810px)').matches,
-    room = innerHeight - top - below - (phone ? 14 : 20),
-    least = phone ? 150 : innerHeight > 800 ? 210 : 172
+    height = innerHeight / big,
+    room = height - top - below - (phone ? 14 : 20),
+    least = phone ? 150 : height > 800 ? 210 : 172
   frame.style.setProperty('--stage', Math.round(Math.max(least, Math.min(full, room))) + 'px')
 }
 function modal(title, body) {
@@ -278,7 +291,11 @@ function adoptOld(old) {
 {
   const watch = new ResizeObserver(fitStage)
   for (const id of ['left', 'week', 'caption', 'under']) watch.observe($(id))
-  addEventListener('resize', fitStage)
+  addEventListener('resize', () => {
+    fitZoom()
+    fitStage()
+  })
+  fitZoom()
 }
 flowBoot()
 artLoad()

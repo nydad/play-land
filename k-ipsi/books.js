@@ -35,9 +35,10 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
     function lineage(r) {
       if (!r.origin) return '예전에 남긴 이야기'
       const z = recordFamily(r)
-      return `${tell(z, '{나}와/과 {딸}')}, ${presets[z.family.diff]?.name || '우리 집'}. ${
-        z.rewind ? z.rewind + '부터' : '처음부터'
-      } 함께`
+      return (
+        `${tell(z, '{나}과/와 {딸}')}, ${presets[z.family.diff]?.name || '우리 집'}` +
+        (z.rewind ? `. ${z.rewind}부터 함께` : '')
+      )
     }
     function sameBeginning(a, b) {
       return (

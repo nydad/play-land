@@ -786,9 +786,11 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   }
   const confetti = () =>
     Array.from({ length: 34 }, (_, i) => {
-      const x = (i * 37 + 11) % 95,
-        col = ['#ffce72', '#f0604a', '#90d4b5', '#8fb6ff', '#ffb3c4'][i % 5]
-      return `<i style="left:${x}%;background:${col};animation-delay:${((i * 53) % 90) / 100}s"></i>`
+      // 같은 색이 줄지어 떨어지지 않게 자리와 때를 흩는다.
+      const x = Math.round(((i * 0.7549 + 0.1) % 1) * 95),
+        wait = ((i * 0.5698) % 1).toFixed(2),
+        col = ['#ffce72', '#f0604a', '#90d4b5', '#8fb6ff', '#ffb3c4'][(i * i + (i >> 1)) % 5]
+      return `<i style="left:${x}%;background:${col};animation-delay:${wait}s"></i>`
     }).join('')
 
   // ── 이사 ──────────────────────────────────────────────

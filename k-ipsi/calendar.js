@@ -163,6 +163,22 @@ function poolPick(s, taken, salt) {
   for (const r of ready) if ((at -= weight(r)) <= 0) return r.e
   return ready.at(-1).e
 }
+// 정해진 달의 이야기도 집마다 다 오지는 않는다. 그래야 둘째 아이의 십 년이 첫째와 다르다.
+// 크게 걸린 일과 재수하는 해의 일은 언제나 온다. 전에 겪은 이야기는 덜 온다.
+const arcs = ['할머니', '이웃', '친구', '직장']
+function comesTo(s, e) {
+  const met = s.flags.met || []
+  if (e.arc) {
+    // 여러 해 이어지는 갈래는 통째로 오거나 통째로 빠진다. 넷 가운데 하나가 빠지고, 겪어 본 갈래부터 빠진다.
+    if (!arcs.includes(e.arc)) return true
+    const rank = (arc) => roll(s, 'arc/' + arc, 0) + (met.some((id) => storyOf(id)?.arc === arc) ? 0 : 1)
+    return e.arc !== [...arcs].sort((a, b) => rank(a) - rank(b))[0]
+  }
+  if (e.big || e.must || year(s) >= 10) return true
+  return roll(s, 'comes/' + e.id, 0) < (met.includes(e.id) ? 0.25 : 0.6)
+}
+// 한 달에 멈춰 서는 횟수의 목표. 고3은 원서와 시험이 몰려 저절로 바쁘다.
+const stopsWanted = (s) => (year(s) >= 10 ? 1.9 : year(s) === 9 ? 2.1 : 1.55)
 function issueMonth(s) {
   s.queue = []
   s.week = 0
@@ -212,21 +228,25 @@ function issueMonth(s) {
     add({ kind: 'story', id: d.id, week: storyWeek(s, e), from: d.from })
   }
   for (const e of storyBook().fixed.get(s.turn) || [])
-    if (!s.seen[e.id] && !taken.includes(e.id) && fits(s, e)) {
+    if (!s.seen[e.id] && !taken.includes(e.id) && comesTo(s, e) && fits(s, e)) {
       taken.push(e.id)
       add({ kind: 'story', id: e.id, week: storyWeek(s, e) })
     }
-  // 정해진 일이 적은 달에만 뽑기 이야기를 더한다. 두 달 내리 조용하지는 않게 한다.
-  const busy = s.queue.filter((q) => q.kind !== 'season').length
-  const chance = [[1, 0.42], [0.5, 0], [0.12, 0]][busy] || [0, 0]
-  if (finished(s) && busy) chance[0] = 0
-  chance.forEach((p, i) => {
-    if (roll(s, 'more/' + i) >= p) return
+  // 멈추는 횟수를 석 달 치로 맞춘다. 지난 두 달이 바빴으면 이번 달은 흘려보내고, 조용했으면 하나를 더 부른다.
+  const busy = sum(s.queue.map((q) => (q.kind === 'season' ? 0.5 : 1))),
+    past = s.stops || [],
+    calm = past.length ? past.slice(-2).reduce((a, b) => a + b, 0) + (2 - past.length) * stopsWanted(s) : 2 * stopsWanted(s)
+  const room = finished(s) && busy >= 1 ? 0 : Math.max(busy < 1 ? 0.85 : 0, stopsWanted(s) * 3 - calm - busy)
+  let more = 0
+  for (let i = 0; i < 2; i++) {
+    if (roll(s, 'more/' + i) >= room - i) continue
     const e = poolPick(s, taken, i)
-    if (!e) return
+    if (!e) continue
+    more++
     taken.push(e.id)
     add({ kind: 'story', id: e.id, week: storyWeek(s, e) })
-  })
+  }
+  s.stops = [...past, busy + more].slice(-2)
   if (y >= 9 && m === 2) add({ kind: 'end', week: lastWeek })
   // 주가 비어 있는 이야기를 서로 겹치지 않게 놓는다.
   for (const item of s.queue) {

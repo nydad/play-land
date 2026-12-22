@@ -501,7 +501,7 @@ function rushView() {
             '</b><span><i data-m="sec"></i></span></div>') +
         '<div class="mini-page" data-m="page"></div></div>' +
         '<div class="mini-toast" data-m="chat"></div>' +
-        btn('그만두고 나가기', () => skip(), 'text wide')
+        btn('그만두고 나가기', () => skip(), 'text wide mini-quit')
     )
     if (slow) return page('list')
     page('wait')
@@ -999,7 +999,9 @@ function examView(item) {
         .join('')
     }
     const put = (i) => {
-      if (box[i] >= foods[i].max) {
+      // 한 칸에는 손가락으로 누를 만한 크기로 여섯 개까지 들어간다.
+      const inside = foods.reduce((n, f, k) => n + (f.room === foods[i].room ? box[k] : 0), 0)
+      if (box[i] >= foods[i].max || inside >= 6) {
         sfx('bad')
         shake('box')
         return pop('box', '더는 안 들어가요', 'bad')

@@ -1750,7 +1750,7 @@ button.fp-next:hover:enabled {
 }
 .fp-marks {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
   gap: 6px;
 }
 .fp-marks li {
@@ -1837,7 +1837,6 @@ button.fp-next:hover:enabled {
     gap: 8px;
   }
   .fp-marks {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 4px;
   }
   .fp-passbook {

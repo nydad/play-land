@@ -1003,15 +1003,17 @@ header:has(.hubLink) ~ #shell .st-front {
 /* 셋째 걸음: 지도 */
 .st-make[data-step='2'] .st-set {
   display: grid;
-  grid-template: auto auto 1fr / minmax(0, calc(min(66vh, 100vh - 243px) * 1.069)) minmax(0, 440px);
+  grid-template-columns:
+    minmax(0, calc(min(66vh, 100vh - 243px) * 1.069))
+    minmax(0, clamp(400px, 36vw, 440px));
   justify-content: center;
   align-content: start;
   gap: 18px 34px;
-  padding: 14px 22px 0;
+  /* 지도 액자가 상자 밖으로 15px 나가 있어 왼쪽을 더 비운다 */
+  padding: 14px 22px 14px 36px;
 }
 .st-map {
   position: relative;
-  grid-row: 1 / 4;
   align-self: start;
   width: 100%;
   aspect-ratio: 124 / 116;
@@ -1135,7 +1137,7 @@ header:has(.hubLink) ~ #shell .st-front {
 }
 .st-shot canvas {
   width: 100%;
-  height: clamp(150px, 100vh - 577px, 248px);
+  height: clamp(150px, 100vh - 552px, 248px);
   object-fit: cover;
   object-position: 50% 80%;
   image-rendering: pixelated;
@@ -1649,6 +1651,12 @@ header:has(.hubLink) ~ #shell .st-front {
     font-size: 27px;
   }
 }
+/* 가로로 든 태블릿. 카드가 좁아 버스 시간이 한 줄을 넘지 않게 한다. */
+@media (min-width: 811px) and (max-width: 1220px) {
+  .st-ride {
+    font-size: 15px;
+  }
+}
 /* 주소창과 작업 표시줄을 뺀 노트북. 세로가 짧으니 사진을 줄이고 엽서를 글 옆에 놓는다. */
 @media (min-width: 811px) and (max-height: 759px) {
   .st-ask {
@@ -1896,12 +1904,11 @@ header:has(.hubLink) ~ #shell .st-front {
     font-size: 14px;
   }
   .st-make[data-step='2'] .st-set {
-    grid-template: auto auto / 1fr;
+    grid-template-columns: 1fr;
     gap: 14px;
     padding: 0 16px;
   }
   .st-map {
-    grid-row: auto;
     justify-self: center;
     width: min(calc(100% - 12px), max(366px, calc((100vh - 490px) * 1.069)));
     margin-top: 6px;

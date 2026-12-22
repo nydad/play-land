@@ -720,20 +720,21 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   const shown = { s: null, v: {} }
   const seenValue = (s, key) => (shown.s === s && shown.v[key] != null ? shown.v[key] : s[key])
   const heartPath =
-    'M2 0h3v1h1v1h1v-1h1v-1h3v1h1v1h1v4h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-4h1v-1h1z'
-  const heartArt = (cls) =>
-    `<svg class="${cls}" viewBox="-1 -1 15 14" aria-hidden="true"><path d="${heartPath}"/></svg>`
+    'M2 0h3v1h1v1h1v-1h1v-1h3v1h1v1h1v4h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1' +
+    'h-1v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-4h1v-1h1z'
+  const heartArt = (cls, path = heartPath) =>
+    `<svg class="${cls}" viewBox="-1 -1 15 14" aria-hidden="true"><path d="${path}"/></svg>`
+  const track = '<span class="fp-t"><u class="fp-f"></u></span>'
+  const number = (v) => `<b class="fp-n">${Math.round(v)}</b>`
   // 하트는 값만큼 아래에서부터 차오른다.
   function heart(s, key) {
     const v = seenValue(s, key)
     return (
-      `<span class="fp-heart" data-k="${key}" data-lv="${state(key, v)}" style="--v:${limit(v)}">${heartArt('fp-shell')}` +
-      `<span class="fp-fill">${heartArt('fp-blood')}</span>` +
-      '<svg class="fp-crack" viewBox="-1 -1 15 14" aria-hidden="true"><path d="M7 1v3h-2v2h3v3h-2v2"/></svg>' +
-      `<b class="fp-n">${Math.round(v)}</b></span>`
+      `<span class="fp-heart" data-k="${key}" data-lv="${state(key, v)}" style="--v:${limit(v)}">` +
+      `${heartArt('fp-shell')}<span class="fp-fill">${heartArt('fp-blood')}</span>` +
+      `${heartArt('fp-crack', 'M7 1v3h-2v2h3v3h-2v2')}${number(v)}</span>`
     )
   }
-  const track = '<span class="fp-t"><u class="fp-f"></u></span>'
   function gauge(s, key) {
     const v = seenValue(s, key),
       high = badWhenHigh.includes(key) ? 'data-high' : ''
@@ -742,8 +743,9 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   function bar(s, key) {
     const v = Math.round(seenValue(s, key))
     return (
-      `<span class="fp-bar" ${gauge(s, key)} role="meter" aria-label="${aloud(s, key)}" aria-valuemin="0" ` +
-      `aria-valuemax="100" aria-valuenow="${v}"><i class="fp-l">${meta[key][1]}</i>${track}<b class="fp-n">${v}</b></span>`
+      `<span class="fp-bar" ${gauge(s, key)} role="meter" aria-label="${aloud(s, key)}" ` +
+      `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${v}">` +
+      `<i class="fp-l">${meta[key][1]}</i>${track}${number(v)}</span>`
     )
   }
   const names = (s) => ({ child: s.name, me: '나', partner: tell(s, '{짝}') })
@@ -782,12 +784,18 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     const [fill, ...rows] = signs[name],
       w = rows[0].length,
       h = rows.length
-    const dots = (ok) =>
-      rows.flatMap((row, y) => [...row].map((c, x) => (ok(c) ? `M${x} ${y}h1v1h-1z` : ''))).join('')
+    const dots = (look, ok) =>
+      `<path ${look} d="${rows
+        .flatMap((row, y) => [...row].map((c, x) => (ok(c) ? `M${x} ${y}h1v1h-1z` : '')))
+        .join('')}"/>`
     return (
-      `<svg viewBox="-1 -1 ${w + 2} ${h + 2}" style="--w:${w + 2};--h:${h + 2}" shape-rendering="crispEdges" aria-hidden="true">` +
-      `<path class="fp-rim" d="${dots((c) => c !== '.')}"/><path fill="${fill}" d="${dots((c) => c === 'X')}"/>` +
-      `<path fill="#fff" d="${dots((c) => c === 'o')}"/><path d="${dots((c) => c === 'k')}"/></svg>`
+      `<svg viewBox="-1 -1 ${w + 2} ${h + 2}" style="--w:${w + 2};--h:${h + 2}" ` +
+      'shape-rendering="crispEdges" aria-hidden="true">' +
+      dots('class="fp-rim"', (c) => c !== '.') +
+      dots(`fill="${fill}"`, (c) => c === 'X') +
+      dots('fill="#fff"', (c) => c === 'o') +
+      dots('', (c) => c === 'k') +
+      '</svg>'
     )
   }
   const plate = (s, who) => names(s)[who] + (who === 'child' ? `<i>${grades[year(s)]}</i>` : '')
@@ -795,9 +803,11 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     `<span class="fp-frame" data-face="${who}" data-look="${moodOf(s, who).face}" data-size="${size}">` +
     `<span class="fp-pic">${face(s, who, moodOf(s, who).face, size)}</span></span>` +
     `<span class="fp-sign" data-sign="${who}">${sign(moodOf(s, who).sign)}</span>`
+  const tagged = (s, who, text) =>
+    `<span class="fp-name" ${names(s)[who].length > 4 ? 'data-long' : ''}>${text}</span>`
   const person = (s, who, size) =>
-    `<button type="button" class="fp-who fp-${who}" data-who="${who}" data-fp="poke:${who}" aria-label="${names(s)[who]} 얼굴 눌러 보기">` +
-    `${frame(s, who, size)}<span class="fp-name" ${names(s)[who].length > 4 ? 'data-long' : ''}>${plate(s, who)}</span></button>`
+    `<button type="button" class="fp-who fp-${who}" data-who="${who}" data-fp="poke:${who}" ` +
+    `aria-label="${names(s)[who]} 얼굴 눌러 보기">${frame(s, who, size)}${tagged(s, who, plate(s, who))}</button>`
   const words = (s, who) => `<p class="fp-words" data-mood="${who}"><span>${moodOf(s, who).text}</span></p>`
   // 이번 계절에 하기로 한 일. 짝은 달마다 스스로 정한다.
   const plans = {
@@ -815,9 +825,10 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   function tie(s, key, at) {
     const v = seenValue(s, key)
     return (
-      `<span class="fp-tie fp-${at}" role="meter" aria-label="${aloud(s, key)}" aria-valuemin="0" aria-valuemax="100" ` +
-      `aria-valuenow="${Math.round(v)}">${heart(s, key)}` +
-      `<span class="fp-tag" data-word="${key}"><i>${withWhom(s, key)}</i> <b>${between(key, v)}</b></span></span>`
+      `<span class="fp-tie fp-${at}" role="meter" aria-label="${aloud(s, key)}" ` +
+      `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}">${heart(s, key)}` +
+      `<span class="fp-tag" data-word="${key}"><i>${withWhom(s, key)}</i> ` +
+      `<b>${between(key, v)}</b></span></span>`
     )
   }
   function rope(s, key, d) {
@@ -828,6 +839,10 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       '</g>'
     )
   }
+  const bars = (s, keys, tail = '') =>
+    `<div class="fp-bars">${keys.map((key) => bar(s, key)).join('')}${tail}</div>`
+  const desk = (s, who, keys) =>
+    `<div class="fp-box fp-of-${who}">${words(s, who)}${bars(s, keys, plan(s, who))}</div>`
   const home = (s) =>
     '<div class="fp-home">' +
     '<svg class="fp-ropes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
@@ -837,36 +852,44 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     rope(s, '부부', 'M12 80Q50 87 88 80') +
     '</svg>' +
     `<div class="fp-top"><div class="fp-say">${words(s, 'child')}</div>${person(s, 'child', 104)}` +
-    `<div class="fp-bars">${bar(s, '열정')}${bar(s, '피로')}${bar(s, '스트레스')}</div>${plan(s, 'child')}</div>` +
+    `${bars(s, ['열정', '피로', '스트레스'])}${plan(s, 'child')}</div>` +
     tie(s, '신뢰', 'left') +
     tie(s, '다른신뢰', 'right') +
     `<div class="fp-base">${person(s, 'me', 84)}${tie(s, '부부', 'mid')}${person(s, 'partner', 84)}</div>` +
-    `<div class="fp-boxes"><div class="fp-box fp-of-me">${words(s, 'me')}<div class="fp-bars">${bar(s, '체력')}${bar(s, '예민')}${plan(s, 'me')}</div></div>` +
-    `<div class="fp-box fp-of-partner">${words(s, 'partner')}<div class="fp-bars">${bar(s, '배우자')}${plan(s, 'partner')}</div></div></div></div>`
+    `<div class="fp-boxes">${desk(s, 'me', ['체력', '예민'])}${desk(s, 'partner', ['배우자'])}</div></div>`
 
+  // 누르면 수첩의 그 갈피가 열리는 칸
+  const door = (cls, tab, title, body, more = '') =>
+    `<button type="button" class="${cls}" data-fp="book:${tab}"${more} title="${title}">${body}</button>`
   const shades = ['bad', 'mid', 'good', 'good', 'good']
   function subjects(s) {
     const cells = six.map((key) => {
       const v = seenValue(s, key),
         { level, word } = standing(s, key)
       return (
-        `<span class="fp-sub" data-k="${key}" data-lv="${shades[level]}" style="--v:${limit(v)};--p:${gradeNorm[year(s)]}">` +
-        `<i>${subject(key)}</i><b class="fp-n">${Math.round(v)}</b><span class="fp-t"><u class="fp-f"></u></span><em>${word}</em></span>`
+        `<span class="fp-sub" data-k="${key}" data-lv="${shades[level]}" ` +
+        `style="--v:${limit(v)};--p:${gradeNorm[year(s)]}">` +
+        `<i>${subject(key)}</i>${number(v)}${track}<em>${word}</em></span>`
       )
     })
-    return `<button type="button" class="fp-subs" data-fp="book:아이" title="세로줄은 같은 학년 보통 실력이에요. 누르면 자세히 봐요.">${cells.join('')}</button>`
+    return door('fp-subs', '아이', '세로줄은 같은 학년 보통 실력이에요. 누르면 자세히 봐요.', cells.join(''))
   }
   function monthly(s) {
-    const { net } = monthMoney(s, true)
+    const { net } = monthMoney(s, true),
+      plus = net > 0
     if (Math.abs(net) < 1) return '보통 달이면 <b>딱 맞아요</b>'
-    return `보통 달이면 <b class="${net > 0 ? 'up' : 'down'}">${arrow(net > 0)} ${man(Math.abs(net))} ${net > 0 ? '남아요' : '모자라요'}</b>`
+    const rest = `${arrow(plus)} ${man(Math.abs(net))} ${plus ? '남아요' : '모자라요'}`
+    return `보통 달이면 <b class="${plus ? 'up' : 'down'}">${rest}</b>`
   }
   function bank(s) {
     const v = seenValue(s, '현금')
-    return (
-      `<button type="button" class="fp-bank" data-fp="book:우리 집" data-k="현금" data-lv="${state('현금', v)}" title="살림을 자세히 봐요">` +
+    return door(
+      'fp-bank',
+      '우리 집',
+      '살림을 자세히 봐요',
       `${pic('현금', 30)}<span class="fp-cash"><i>통장</i><b class="fp-n" data-cash>${man(v)}</b></span>` +
-      `<span class="fp-net"><span data-net>${monthly(s)}</span><small data-debt>${owed(s)}</small></span></button>`
+        `<span class="fp-net"><span data-net>${monthly(s)}</span><small data-debt>${owed(s)}</small></span>`,
+      ` data-k="현금" data-lv="${state('현금', v)}"`,
     )
   }
   const owed = (s) => (s.debt > 0 ? '갚을 대출 ' + man(s.debt) : '')
@@ -881,9 +904,11 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   function nextGoal(s) {
     const goal = milestone(s)
     if (!goal) return ''
-    return (
-      `<button type="button" class="fp-next${goal.weeks <= 8 ? ' soon' : ''}" data-fp="book:학교" title="다가오는 일을 봐요">` +
-      `${pic('calendar', 24)}<span><i>다음 고비</i> <b>${plain(goal.name)}</b></span><em>${left(goal)}</em></button>`
+    return door(
+      'fp-next' + (goal.weeks <= 8 ? ' soon' : ''),
+      '학교',
+      '다가오는 일을 봐요',
+      `${pic('calendar', 24)}<span><i>다음 고비</i> <b>${plain(goal.name)}</b></span><em>${left(goal)}</em>`,
     )
   }
   // 접힌 줄에는 한 사람에 하나씩만 이름을 붙여 보인다. 가장 걱정되는 것, 다 괜찮으면 첫째 것이다.
@@ -893,18 +918,19 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   function mini(s, who, size) {
     const key = worst(s, who)
     return (
-      `<span class="fp-mini" data-who="${who}">${frame(s, who, size)}` +
-      `<span class="fp-name" ${names(s)[who].length > 4 ? 'data-long' : ''}>${names(s)[who]}</span>` +
+      `<span class="fp-mini" data-who="${who}">${frame(s, who, size)}${tagged(s, who, names(s)[who])}` +
       `<span class="fp-line" data-of="${who}" ${gauge(s, key)}><i>${meta[key][1]}</i>` +
-      `<b class="fp-n">${Math.round(seenValue(s, key))}</b>${track}</span></span>`
+      `${number(seenValue(s, key))}${track}</span></span>`
     )
   }
   // 휴대폰에서 접혀 있는 한 줄. 펼친 판처럼 아이가 가운데고 내가 왼쪽, 짝이 오른쪽이다.
   function strip(s) {
     const v = seenValue(s, '현금')
     return (
-      '<button type="button" class="fp-strip" data-fp="fold" aria-expanded="false" aria-controls="fp-full" aria-label="가족 판 펼치기">' +
-      `<span class="fp-chain">${mini(s, 'me', 44)}${heart(s, '신뢰')}${mini(s, 'child', 44)}${heart(s, '다른신뢰')}` +
+      '<button type="button" class="fp-strip" data-fp="fold" ' +
+      'aria-expanded="false" aria-controls="fp-full" aria-label="가족 판 펼치기">' +
+      `<span class="fp-chain">${mini(s, 'me', 44)}${heart(s, '신뢰')}` +
+      `${mini(s, 'child', 44)}${heart(s, '다른신뢰')}` +
       `${mini(s, 'partner', 44)}<span class="fp-both">${heart(s, '부부')}<i>부부</i></span></span>` +
       `<span class="fp-purse" data-k="현금" data-lv="${state('현금', v)}"><i>통장</i>` +
       `<b class="fp-n" data-cash style="--len:${man(v).length}">${man(v)}</b><em></em></span>` +
@@ -1202,9 +1228,12 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             ? `<span class="fp-amt">${c.text}</span>`
             : `<span class="fp-amt" aria-hidden="true">${arrow(c.up, c.level)}</span>` +
               `<span class="fp-sr">${spoken[c.level]} ${c.up ? '올라요' : '내려가요'}</span>`
-          return `<span class="fp-chip ${c.good ? 'good' : 'bad'}" data-owner="${ownerOf(c.key)}">${owner ? `<i>${owner}</i>` : ''}${
-            what ? `<span>${what}</span>` : ''
-          }${sign}</span>`
+          return (
+            `<span class="fp-chip ${c.good ? 'good' : 'bad'}" data-owner="${ownerOf(c.key)}">` +
+            (owner && `<i>${owner}</i>`) +
+            (what && `<span>${what}</span>`) +
+            `${sign}</span>`
+          )
         })
         .join(' ') +
       '</span>'
@@ -1234,10 +1263,24 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   }
   // ── 수첩 ────────────────────────────────────────────
   const tabs = { 아이: '자율', '우리 집': '현금', 기록: 'album', 학교: 'cap' }
-  const section = (title, body, note = '') =>
-    `<section class="fp-part"><h3>${title}</h3>${note ? `<p class="fp-soft">${note}</p>` : ''}${body}</section>`
+  const soft = (text) => (text ? `<p class="fp-soft">${text}</p>` : '')
+  const quote = (text) => (text ? `<p class="fp-quote">${text}</p>` : '')
+  const list = (cls, rows) => `<ul class="${cls}">${rows.join('')}</ul>`
+  const section = (title, body, note) =>
+    `<section class="fp-part"><h3>${title}</h3>${soft(note)}${body}</section>`
+  const more = (title, body, open) =>
+    `<details class="fp-more"${open ? ' open' : ''}><summary>${title}</summary>${body}</details>`
+  const table = (heads, rows) =>
+    `<table><thead><tr>${heads.map((h) => `<th>${h}</th>`).join('')}</tr></thead>` +
+    `<tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`
   const line = (name, value, cls = '') =>
     `<div class="fp-row ${cls}"><span>${name}</span><b>${value}</b></div>`
+
+  // 이름, 막대, 숫자, 그리고 지금 어느 정도인지 한마디
+  const trait = (s, key, text, name = meta[key][1]) =>
+    `<li data-lv="${state(key, s[key])}" style="--v:${limit(s[key])}">${pic(key, 22)}<b>${name}</b>` +
+    `${track}${number(s[key])}<small>${tell(s, text)}</small></li>`
+  const saying = (words, v) => words.find(([from]) => v >= from)[1]
 
   // 버릇마다 지금 어느 정도인지 [이 값부터, 말]
   const habits = {
@@ -1310,25 +1353,29 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       0: ['', '별 반응이 없었어요'],
       null: ['', '아직 몰라요'],
     }
-    const html = cards
-      .map(({ like, text }) => {
-        const [art, word] = mark[like]
-        const cls = like > 0 ? 'good' : like < 0 ? 'bad' : like === 0 ? 'even' : 'blank'
-        return `<li class="${cls}"><span class="fp-sticker">${like ? pic(art, 20) : like === 0 ? '–' : '?'}</span><span><b>${text}</b><small>${word}</small></span></li>`
-      })
-      .join('')
+    const rows = cards.map(({ like, text }) => {
+      const [art, word] = mark[like]
+      const cls = like > 0 ? 'good' : like < 0 ? 'bad' : like === 0 ? 'even' : 'blank'
+      return (
+        `<li class="${cls}"><span class="fp-sticker">${like ? pic(art, 20) : like === 0 ? '–' : '?'}</span>` +
+        `<span><b>${text}</b><small>${word}</small></span></li>`
+      )
+    })
     return section(
       `${s.name} 사용 설명서`,
-      `<ul class="fp-manual">${html}</ul>`,
+      list('fp-manual', rows),
       '설명서 없이 태어나서 겪으면서 한 줄씩 채워요. ' +
         (known ? `${cards.length}줄 가운데 ${known}줄을 알아냈어요.` : '아직 한 줄도 못 썼어요.'),
     )
   }
+  // pledges 는 아이가 하자는 대로 정한 계절, broken 은 넣어 준다고 하고 뺀 원서다.
   function promises(s) {
     const { pledges, broken } = s
-    if (!broken) return pledges ? `부탁을 ${pledges}번 들어줬고 어긴 약속은 없어요.` : ''
-    const kept = pledges ? `부탁을 ${pledges}번 들어줬고 ` : ''
-    return tell(s, `${kept}약속을 ${broken}번 못 지켰어요. {아이}은/는 못 지킨 쪽만 기억해요.`)
+    return tell(
+      s,
+      (pledges ? `{아이}이/가 하자는 대로 보낸 계절이 ${pledges}번이에요. ` : '') +
+        (broken ? `{아이}은/는 내가 안 지킨 약속 ${broken}번을 기억해요.` : ''),
+    )
   }
   function pageChild(s) {
     const mood = moodOf(s, 'child'),
@@ -1341,34 +1388,28 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
         .map(([type]) => acts[type].name)
       return [...new Set(all)].map((name) => `${name} ${all.filter((x) => x === name).length}번`).join(', ')
     }
-    const rows = six
-      .map((key, i) => {
-        const { level, word } = standing(s, key),
-          now = lessons(i)
-        return (
-          `<li data-lv="${shades[level]}" style="--v:${limit(s[key])};--p:${norm}">${pic(key, 22)}<b>${subject(key)}</b>` +
-          `<span class="fp-t"><u class="fp-f"></u></span><b class="fp-n">${Math.round(s[key])}</b><em>${word}</em>` +
-          `${now ? `<small>일주일에 ${now}</small>` : ''}</li>`
-        )
-      })
-      .join('')
-    const habit = (key, text) =>
-      `<li data-lv="${state(key, s[key])}" style="--v:${limit(s[key])}">${pic(key, 22)}<b>${meta[key][1]}</b>` +
-      `<span class="fp-t"><u class="fp-f"></u></span><b class="fp-n">${Math.round(s[key])}</b><small>${text}</small></li>`
-    const ways = Object.entries(habits).map(([key, words]) =>
-      habit(key, words.find(([from]) => s[key] >= from)[1]),
-    )
-    ways.push(habit('행운', '수능 날 실수를 한 번 잡아 줘요. 모을수록 잘 잡아요'))
+    const rows = six.map((key, i) => {
+      const { level, word } = standing(s, key),
+        now = lessons(i)
+      return (
+        `<li data-lv="${shades[level]}" style="--v:${limit(s[key])};--p:${norm}">` +
+        `${pic(key, 22)}<b>${subject(key)}</b>${track}${number(s[key])}<em>${word}</em>` +
+        `${now ? `<small>일주일에 ${now}</small>` : ''}</li>`
+      )
+    })
+    const ways = Object.entries(habits).map(([key, words]) => trait(s, key, saying(words, s[key])))
+    ways.push(trait(s, '행운', '수능 날 찍은 문제가 맞을 운이에요. 와도 한 과목에만 와요'))
     return (
-      `<div class="fp-intro"><span class="fp-frame"><span class="fp-pic">${face(s, 'child', mood.face, 84)}</span></span>` +
+      '<div class="fp-intro"><span class="fp-frame">' +
+      `<span class="fp-pic">${face(s, 'child', mood.face, 84)}</span></span>` +
       `<div><b>${s.name}, ${grades[year(s)]} ${seasons[seasonOf(s)]}</b><p>${mood.text}</p>` +
       `<small>요즘 ${trackText(s)} 쪽에 관심이 많아요. ${promises(s)}</small></div></div>` +
       section(
         '과목',
-        `<ul class="fp-list fp-lessons">${rows}</ul>`,
+        list('fp-list fp-lessons', rows),
         `막대의 세로줄은 ${grades[year(s)]} 보통 실력인 ${Math.round(norm)}점이에요.`,
       ) +
-      section('버릇과 마음', `<ul class="fp-list">${ways.join('')}</ul>`) +
+      section('버릇과 마음', list('fp-list', ways)) +
       manual(s)
     )
   }
@@ -1383,15 +1424,17 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
         const size = Math.max((Math.abs(r.v) / span) * 100, 1.2),
           zero = (-lo / span) * 100
         return (
-          `<button type="button" data-fp="col" data-read="${r.read}" aria-pressed="${i === items.length - 1}" aria-label="${r.read}">` +
-          `<span class="fp-plot"><i class="${r.v < 0 ? 'neg' : ''}" style="--h:${size}%;--b:${r.v < 0 ? zero - size : zero}%"></i></span>` +
-          `<span class="fp-foot">${r.foot}</span></button>`
+          `<button type="button" data-fp="col" data-read="${r.read}" ` +
+          `aria-pressed="${i === items.length - 1}" aria-label="${r.read}"><span class="fp-plot">` +
+          `<i class="${r.v < 0 ? 'neg' : ''}" style="--h:${size}%;--b:${zero - (r.v < 0 ? size : 0)}%"></i>` +
+          `</span><span class="fp-foot">${r.foot}</span></button>`
         )
       })
       .join('')
     return (
       `<div class="fp-chart"><p class="fp-read" aria-live="polite">${items.at(-1).read}</p>` +
-      `<div class="fp-cols" role="group" aria-label="${name}" style="--zero:${(-lo / span) * 100};--n:${items.length}">${cols}</div></div>`
+      `<div class="fp-cols" role="group" aria-label="${name}" ` +
+      `style="--zero:${(-lo / span) * 100};--n:${items.length}">${cols}</div></div>`
     )
   }
   function pageHome(s) {
@@ -1400,7 +1443,8 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       go = money.rows.filter(([, v]) => v < 0)
     const most = Math.max(...money.rows.map(([, v]) => Math.abs(v)), 1)
     const entry = ([name, v]) =>
-      `<li style="--w:${(Math.abs(v) / most) * 100}%"><span>${tell(s, name)}</span><b>${signed(v, '만')}</b></li>`
+      `<li style="--w:${(Math.abs(v) / most) * 100}%">` +
+      `<span>${tell(s, name)}</span><b>${signed(v, '만')}</b></li>`
     const bill = yearlyBills[month(s)]
     const past = s.history.filter((h) => Number.isFinite(h.cash)).slice(-12)
     const chart = past.length
@@ -1412,24 +1456,26 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           })),
           '지난 열두 달 통장',
         ) +
-        '<details class="fp-more"><summary>숫자로 보기</summary><table><thead><tr><th>달</th><th>학원비</th><th>늘고 준 돈</th><th>통장</th></tr></thead><tbody>' +
-        past
-          .slice()
-          .reverse()
-          .map(
-            (h) =>
-              `<tr><td>${stamp(h)}</td><td>${man(h.tuition)}</td><td class="${h.change < 0 ? 'down' : 'up'}">${signed(h.change, '만')}</td><td>${man(h.cash)}</td></tr>`,
-          )
-          .join('') +
-        '</tbody></table></details>'
-      : '<p class="fp-soft">한 달이 지나면 여기에 통장이 그려져요.</p>'
+        more(
+          '숫자로 보기',
+          table(
+            ['달', '학원비', '늘고 준 돈', '통장'],
+            [...past].reverse().map((h) => {
+              const moved = `<span class="${h.change < 0 ? 'down' : 'up'}">${signed(h.change, '만')}</span>`
+              return [stamp(h), man(h.tuition), moved, man(h.cash)]
+            }),
+          ),
+        )
+      : soft('한 달이 지나면 여기에 통장이 그려져요.')
     const town = towns[s.area],
       canMove = typeof moveView === 'function' && !s.repeatMode && !finished(s)
     return (
-      `<div class="fp-passbook">${pic('현금', 40)}<div><span>통장에 있는 돈</span><b class="${s.현금 < 0 ? 'down' : ''}">${man(s.현금)}</b></div><p>${monthly(s)}</p></div>` +
+      `<div class="fp-passbook">${pic('현금', 40)}<div><span>통장에 있는 돈</span>` +
+      `<b class="${s.현금 < 0 ? 'down' : ''}">${man(s.현금)}</b></div><p>${monthly(s)}</p></div>` +
       section(
         '보통 달의 살림',
-        `<ul class="fp-ledger in">${come.map(entry).join('')}</ul><ul class="fp-ledger out">${go.map(entry).join('')}</ul>` +
+        list('fp-ledger in', come.map(entry)) +
+          list('fp-ledger out', go.map(entry)) +
           line(
             money.net < 0 ? '모자라는 돈' : '남는 돈',
             signed(money.net, '만'),
@@ -1440,16 +1486,16 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       section('지난 열두 달', chart) +
       section(
         '집과 빚',
-        line('집에 맡긴 보증금', man(s.보증금)) +
+        line('집주인에게 맡긴 보증금', man(s.보증금)) +
           line('갚을 대출', s.debt > 0 ? man(s.debt) : '없어요') +
-          line('집 빼고 다 갚으면 남는 돈', man(s.현금 + s.보증금 - s.debt), 'total'),
+          line('통장과 보증금에서 대출을 뺀 돈', man(s.현금 + s.보증금 - s.debt), 'total'),
         s.debt > 0 ? '한 달에 20만 원까지 갚고, 이자는 따로 나가요.' : '',
       ) +
       section(
         townName(s),
         `<p class="fp-town">${town[6]}</p>` +
           line('큰 학원가까지', town[3] + '분') +
-          line('월세와 관리비', man(town[2])) +
+          line('월세와 관리비', man(money.housing)) +
           (canMove ? btn('이사 알아보기', () => (setClose(), moveView()), 'wide') : ''),
       )
     )
@@ -1466,26 +1512,26 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
         `${then.length ? `<p class="fp-did">${did}</p><p>${then.join(' ')}</p>` : `<p>${did}</p>`}</div></li>`
       )
     }
-    const heap = (list, first, more) =>
-      list.length <= first
-        ? `<ul class="fp-posts">${list.map(post).join('')}</ul>`
-        : `<ul class="fp-posts">${list.slice(0, first).map(post).join('')}</ul><details class="fp-more"><summary>${more(list.length - first)}</summary><ul class="fp-posts">${list
-            .slice(first)
-            .map(post)
-            .join('')}</ul></details>`
+    // 처음 몇 개만 보이고 나머지는 접어 둔다.
+    const heap = (rows, first, rest) => {
+      const posts = rows.map(post),
+        hidden = posts.splice(first)
+      return (
+        list('fp-posts', posts) + (hidden.length ? more(rest(hidden.length), list('fp-posts', hidden)) : '')
+      )
+    }
     const tall = s.heights.at(-1)
     const height = !tall
-      ? '<p class="fp-soft">해마다 3월에 문틀 앞에서 키를 재요.</p>'
+      ? soft('해마다 3월에 문틀 앞에서 키를 재요.')
       : (typeof doorFrame === 'function'
           ? doorFrame(s)
-          : s.heights.map((h) => line(grades[h.grade], h.cm + 'cm')).join('')) +
-        (tall.line ? `<p class="fp-quote">${tall.line}</p>` : '')
+          : s.heights.map((h) => line(grades[h.grade], h.cm + 'cm')).join('')) + quote(tall.line)
     const snaps =
       typeof keepsakesPanel === 'function'
         ? keepsakesPanel(s.keepsakes)
         : s.keepsakes.length
           ? heap(s.keepsakes, 9)
-          : '<p class="fp-soft">2월마다 그해 사진을 한 장 골라요.</p>'
+          : soft('2월마다 그해 사진을 한 장 골라요.')
     const album = s.album.slice().reverse()
     return (
       (typeof bookmarks === 'function' && !preview
@@ -1497,7 +1543,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
         '앨범',
         album.length
           ? heap(album, 5, (n) => `앨범 ${n}장 더 보기`)
-          : '<p class="fp-soft">기억에 남을 날이 오면 사진이 꽂혀요.</p>',
+          : soft('기억에 남을 날이 오면 사진이 꽂혀요.'),
       ) +
       section(
         '요즘 있었던 일',
@@ -1507,42 +1553,57 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
               6,
               (n) => `지난 일 ${n}개 더 보기`,
             )
-          : '<p class="fp-soft">아직 아무 일도 없었어요. 곧 생겨요.</p>',
+          : soft('아직 아무 일도 없었어요. 곧 생겨요.'),
       )
     )
   }
 
   const plain = (name) => name.replaceAll('모의평가', '모의고사')
+  // 견줄 지난번이 없으면 빈칸이다.
   const change = (d) =>
-    d == null || Math.round(d) === 0
-      ? '<i class="fp-flat">–</i>'
-      : `<i class="${d > 0 ? 'up' : 'down'}">${arrow(d > 0)}${Math.round(Math.abs(d))}</i>`
+    d == null
+      ? ''
+      : Math.round(d) === 0
+        ? '<i class="fp-flat">그대로</i>'
+        : `<i class="${d > 0 ? 'up' : 'down'}">${arrow(d > 0)}${Math.round(Math.abs(d))}</i>`
   function marks(rows) {
-    return `<ul class="fp-marks">${rows
-      .map(
-        (r) =>
-          `<li><span>${subject(r.sub)}</span><b>${r.score}</b><em>${r.grade ?? ''}</em>${change(r.diff)}</li>`,
-      )
-      .join('')}</ul>`
+    const cards = rows.map(
+      (r) =>
+        `<li><span>${subject(r.sub)}</span><b>${r.score}</b>` +
+        `<em>${r.grade ?? ''}</em>${change(r.diff)}</li>`,
+    )
+    return `<ul class="fp-marks" style="--n:${rows.length}">${cards.join('')}</ul>`
   }
   const counts = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
+  // 많이 알수록 고른 일이 틀어질 확률이 준다(calendar.js 의 riskOf).
+  const rumors = [
+    [80, '{이웃} 엄마가 나한테 물어봐요'],
+    [60, '설명회에서 강사보다 먼저 고개를 끄덕여요'],
+    [40, '수시와 정시를 안 보고 설명해요'],
+    [20, '설명회에서 받은 물티슈가 서랍 하나를 채웠어요'],
+    [0, '“학종” 하면 학 접던 종이가 떠올라요'],
+  ]
+  const when = (gap) => (gap < 2 ? '다음 달' : counts[gap] ? counts[gap] + ' 달 뒤' : '내년')
   function pageSchool(s) {
-    const soon = comingUp(s, 6)
+    const soon = comingUp(s, 6).map(
+      (r) =>
+        `<li><b>${r.month}</b><span>${r.names.map(plain).join(', ')}</span>` +
+        `<em>${when(r.turn - s.turn)}</em></li>`,
+    )
     const agenda = soon.length
-      ? `<ol class="fp-agenda">${soon
-          .map((r) => {
-            const gap = r.turn - s.turn
-            return `<li><b>${r.month}</b><span>${r.names.map(plain).join(', ')}</span><em>${gap < 2 ? '다음 달' : counts[gap] ? counts[gap] + ' 달 뒤' : '내년'}</em></li>`
-          })
-          .join('')}</ol>`
-      : '<p class="fp-soft">이제 남은 학교 일이 없어요.</p>'
+      ? `<ol class="fp-agenda">${soon.join('')}</ol>`
+      : soft('이제 남은 학교 일이 없어요.')
     const exams = s.marksLog || [],
       last = exams.at(-1)
     const tests = !last
-      ? `<p class="fp-soft">${year(s) < 4 ? '초등학교에는 점수를 매기는 시험이 없어요. 중학교 1학년 가을에 첫 시험을 봐요.' : '아직 본 시험이 없어요.'}</p>`
-      : `<div class="fp-sheet"><p><b>${grades[year(last)]} ${last.name}</b> 다섯 과목 평균 <b>${Math.round(last.mean)}점</b> ${change(last.diff)}</p>${marks(last.rows)}${
-          last.line ? `<p class="fp-quote">${last.line}</p>` : ''
-        }</div>` +
+      ? soft(
+          year(s) < 4
+            ? '초등학교에는 점수를 매기는 시험이 없어요. 중학교 1학년 가을에 첫 시험을 봐요.'
+            : '아직 본 시험이 없어요.',
+        )
+      : `<div class="fp-sheet"><p><b>${grades[year(last)]} ${last.name}</b> ` +
+        `평균 <b>${Math.round(last.mean)}점</b> ${change(last.diff)}</p>` +
+        `${marks(last.rows)}${quote(last.line)}</div>` +
         (exams.length > 2
           ? columns(
               exams.slice(-12).map((r) => ({
@@ -1555,44 +1616,33 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
               100,
             )
           : '')
-    const reports = (s.flags.reports || []).slice().reverse(),
-      high = year(s) >= 7 ? highSchool(s) : null
-    const cards = reports.length
-      ? section(
-          '중학교 성적표',
-          reports
-            .map(
-              (r, i) =>
-                `<details class="fp-more" ${i || high ? '' : 'open'}><summary>${r.name}</summary>${marks(r.rows)}${
-                  r.line ? `<p class="fp-quote">${r.line}</p>` : ''
-                }</details>`,
-            )
-            .join(''),
-        )
-      : ''
+    const high = year(s) >= 7 ? highSchool(s) : null
+    const cards = [...(s.flags.reports || [])]
+      .reverse()
+      .map((r, i) => more(r.name, marks(r.rows) + quote(r.line), !i && !high))
     return (
       section('다가오는 일', agenda) +
+      section(
+        '나의 입시 정보',
+        list('fp-list', [trait(s, '정보', saying(rumors, s.정보), '아는 만큼')]),
+        '많이 알수록 고른 일이 덜 틀어져요.',
+      ) +
       (high?.power || '') +
       section('지난 시험', tests) +
       (high ? high.mocks + high.terms : '') +
-      cards +
+      (cards.length ? section('중학교 성적표', cards.join('')) : '') +
       (s.school ? section('다니는 학교', line(s.school, '집에서 ' + s.commute + '분')) : '')
     )
   }
   function highSchool(s) {
     const terms = s.academic
       .map((r, i) => {
-        const rows = r.rows
-          .map(
-            (q) =>
-              `<tr><td>${q.name}</td><td>${q.score}</td><td>${q.level}</td><td>${q.band ? q.band + '등급' : '–'}</td></tr>`,
-          )
-          .join('')
-        return (
-          `<details class="fp-more" ${i === s.academic.length - 1 ? 'open' : ''}><summary>고${Math.floor(i / 2) + 1} ${(i % 2) + 1}학기, 평균 ${Math.round(r.score)}점</summary>` +
-          `<table><thead><tr><th>과목</th><th>점수</th><th>성취도</th><th>등급</th></tr></thead><tbody>${rows}</tbody></table>${
-            r.support ? `<p class="fp-soft">${r.support}과목은 보충 수업을 듣고 학점을 받아요.</p>` : ''
-          }</details>`
+        const rows = r.rows.map((q) => [q.name, q.score, q.level, q.band ? q.band + '등급' : '–'])
+        return more(
+          `고${Math.floor(i / 2) + 1} ${(i % 2) + 1}학기, 평균 ${Math.round(r.score)}점`,
+          table(['과목', '점수', '성취도', '등급'], rows) +
+            soft(r.support && `${r.support}과목은 보충 수업을 듣고 학점을 받아요.`),
+          i === s.academic.length - 1,
         )
       })
       .reverse()
@@ -1602,48 +1652,43 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       ...s.mock,
       ...[s.lastExam, month(s) === 11 ? null : s.sat].filter(Boolean),
     ]
-    const mocks = papers.length
-      ? '<div class="fp-wide"><table><thead><tr><th>시험</th><th>국어</th><th>수학</th><th>영어</th><th>사회</th><th>과학</th></tr></thead><tbody>' +
-        papers
-          .slice()
-          .reverse()
-          .map((t) => {
-            const real = t === s.sat || t === s.lastExam
-            return `<tr><td>${t.turn >= 120 ? '재수 ' : ''}${real ? '수능' : month(t) + '월'}</td>${t.scores
-              .slice(0, 5)
-              .map((q) => `<td>${q.grade}등급</td>`)
-              .join('')}</tr>`
-          })
-          .join('') +
-        '</tbody></table></div>'
-      : '<p class="fp-soft">고3 6월에 첫 모의고사를 봐요.</p>'
+    const sat = (t) => t === s.sat || t === s.lastExam
+    const rows = papers
+      .reverse()
+      .map((t) => [
+        (t.turn >= 120 ? '재수 ' : '') + (sat(t) ? '수능' : month(t) + '월'),
+        ...t.scores.slice(0, 5).map((q) => q.grade + '등급'),
+      ])
+    const mocks = rows.length
+      ? `<div class="fp-wide">${table(['시험', '국어', '수학', '영어', '사회', '과학'], rows)}</div>`
+      : soft('고3 6월에 첫 모의고사를 봐요.')
     const way = typeof roadmap === 'function' && s.academic.length ? roadmap(s) : null
     const power = way
       ? section(
           '지금 가진 힘',
-          `<ul class="fp-list">${[
-            ['cap', '학교 성적', way.내신],
-            ['성실', '학교생활 기록', way.학종],
-            ['시간', '수능 실력', way.정시],
-          ]
-            .map(
+          list(
+            'fp-list',
+            [
+              ['cap', '학교 성적', way.내신],
+              ['성실', '학교생활 기록', way.학종],
+              ['시간', '수능 실력', way.정시],
+            ].map(
               ([art, name, v]) =>
-                `<li style="--v:${limit(v)}">${pic(art, 22)}<b>${name}</b><span class="fp-t"><u class="fp-f"></u></span>` +
-                `<b class="fp-n">${Math.round(v)}</b></li>`,
-            )
-            .join('')}</ul>`,
+                `<li style="--v:${limit(v)}">${pic(art, 22)}<b>${name}</b>${track}${number(v)}</li>`,
+            ),
+          ),
           way.hint,
         )
       : ''
-    const list = s.subjects.map((i) => menus[i]?.name).filter(Boolean)
+    const chosen = s.subjects.map((i) => menus[i]?.name).filter(Boolean)
     return {
       power,
       mocks: section('모의고사', mocks),
       terms: section(
         '고등학교 성적',
         line('졸업까지 모은 학점', `${s.credits}/192`) +
-          (list.length ? line('고른 과목', list.join(', ')) : '') +
-          (terms || '<p class="fp-soft">학기가 끝나면 여기에 성적표가 쌓여요.</p>'),
+          (chosen.length ? line('고른 과목', chosen.join(', ')) : '') +
+          (terms || soft('학기가 끝나면 여기에 성적표가 쌓여요.')),
       ),
     }
   }
@@ -1654,7 +1699,8 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     const now = pages[tab] ? tab : '아이'
     const marks = Object.entries(tabs).map(
       ([name, art]) =>
-        `<button type="button" data-fp="tab:${name}" aria-pressed="${name === now}">${pic(art, 20)}<span>${name}</span></button>`,
+        `<button type="button" data-fp="tab:${name}" aria-pressed="${name === now}">` +
+        `${pic(art, 20)}<span>${name}</span></button>`,
     )
     modal(
       tell(s, '{아이}네 수첩'),

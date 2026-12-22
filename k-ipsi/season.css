@@ -278,6 +278,10 @@
   border: 2px solid var(--ink);
   border-radius: 2px;
 }
+/* 지난 계절의 카드를 아이가 또 바라면 두 이름표가 겹치지 않게 아래로 내린다. */
+.sn-peek ~ .sn-was {
+  top: 21px;
+}
 .sn-hand.deal .sn-card {
   animation: sn-deal 0.32s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
   animation-delay: calc(var(--i) * 55ms);
@@ -325,6 +329,17 @@
     font-size: 14px;
     letter-spacing: -0.3px;
     white-space: nowrap;
+  }
+  /* 옆으로 넘기는 줄은 위로 나온 것을 자른다. 덜 들어 올리고 얼굴도 낮춰 붙인다. */
+  .sn-card[aria-pressed='true'],
+  .sn-card[aria-pressed='true']:hover:enabled {
+    transform: translateY(-5px);
+  }
+  .sn-peek {
+    top: -12px;
+  }
+  .sn-peek ~ .sn-was {
+    top: 23px;
   }
   .sn-card .sn-pic,
   .sn-hand[data-n='4'] .sn-pic {

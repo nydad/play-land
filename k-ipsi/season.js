@@ -50,6 +50,10 @@ const { seasonView, seasonSheet } = (() => {
   const art = (key) => (typeof cardArt === 'function' ? cardArt(artNo[key]) : '')
   const chips = (list) => (typeof chipRow === 'function' ? chipRow(list) : '')
   const say = (text) => tell(s, text)
+  // 누르는 것은 모두 data-sn(무엇을)과 data-key(어느 것)를 단 단추다. 아래의 press 가 받는다.
+  const knob = (name, sn, key, body, more = '') =>
+    `<button type="button" class="${name}" data-sn="${sn}" data-key="${key}" ${more}>${body}</button>`
+  const picked = (yes) => `aria-pressed="${!!yes}"`
   const phone = () => matchMedia('(max-width: 810px)').matches
   const nowSeason = () => seasons[seasonOf(s)]
   const pastSeason = () => seasons[(seasonOf(s) + 3) % 4]
@@ -156,7 +160,8 @@ const { seasonView, seasonSheet } = (() => {
   const books = (g) => (g < 0.45 ? 0 : g < 1.1 ? 1 : g < 1.8 ? 2 : g < 2.8 ? 3 : 4)
   const bookWords = ['그대로', '조금 는다', '는다', '많이 는다', '아주 많이 는다']
   const way = (d, step = 2) => (d >= step ? 'up' : d <= -step ? 'down' : 'same')
-  const arrow = (d, step = 2, big = 6) => ({ up: '▲', down: '▼', same: '＝' })[way(d, step)].repeat(Math.abs(d) >= big ? 2 : 1)
+  const arrow = (d, step = 2, big = 6) =>
+    ({ up: '▲', down: '▼', same: '＝' })[way(d, step)].repeat(Math.abs(d) >= big ? 2 : 1)
   const bondWords = { up: '가까워져요', down: '멀어져요', same: '그대로예요' }
   function warnLines(f) {
     const list = [...f.warns]
@@ -172,31 +177,36 @@ const { seasonView, seasonSheet } = (() => {
     if (f.after.피로 <= 30) return ['smile', '힘이 남아요. 저녁 하나쯤 더 채워도 버텨요.']
     return ['smile', '이 정도면 탈 없이 지나가요.']
   }
+  const cell = (key, name, cap, body) =>
+    `<div class="${name}" data-cell="${key}"><span class="sn-cap">${cap}</span>${body}<b></b></div>`
   const laterFrame = () => `<section class="sn-later" aria-label="석 달 뒤 우리 집">
     <h2>${!passed() && examIn() < 3 ? '이대로 수능까지 가면' : '이대로 석 달을 보내면'}</h2>
     <div class="sn-tired">
       <span class="sn-cap">${say('{이름} 피곤함')}</span><span class="sn-num"></span>
       <div class="sn-track" style="--zone:${(danger / trackEnd) * 100}%">
-        <i class="sn-zone">탈 나요</i><i class="sn-trail"></i><i class="sn-from">지금</i><span class="sn-face"></span>
+        <i class="sn-zone">탈 나요</i><i class="sn-trail"></i><i class="sn-from">지금</i>
+        <span class="sn-face"></span>
       </div>
     </div>
     <ul class="sn-books" aria-label="석 달 동안 느는 실력">${[0, 1, 2, 3, 4, 5]
       .map((i) => `<li data-sub="${i}"><span class="sn-stack"></span><small>${subjectName(i)}</small></li>`)
       .join('')}</ul>
     <div class="sn-cells">
-      <div class="sn-bond" data-cell="us"><span class="sn-cap">${say('{아이}과/와 나')}</span><span class="sn-pair"></span><b></b></div>
-      <div class="sn-bond" data-cell="couple"><span class="sn-cap">우리 부부</span><span class="sn-pair"></span><b></b></div>
-      <div class="sn-body" data-cell="body"><span class="sn-cap">내 체력</span><span class="sn-bar"><i></i></span><b></b></div>
-      <div class="sn-cash" data-cell="cash"><span class="sn-cap"></span><span class="sn-coin">${pic('현금', 26)}</span><b></b></div>
+      ${cell('us', 'sn-bond', say('{아이}과/와 나'), '<span class="sn-pair"></span>')}
+      ${cell('couple', 'sn-bond', '우리 부부', '<span class="sn-pair"></span>')}
+      ${cell('body', 'sn-body', '내 체력', '<span class="sn-bar"><i></i></span>')}
+      ${cell('cash', 'sn-cash', '', `<span class="sn-coin">${pic('현금', 26)}</span>`)}
     </div>
     <p class="sn-warn" role="status"></p>
     <p class="sn-hush">카드를 고르면 석 달 뒤가 보여요.</p>
   </section>`
   // 사이는 두 얼굴이 떨어진 거리로 보인다.
   const near = (n) => Math.round((1 - limit(n, 25, 85) / 100) * 64 - 6)
+  const bodyWords = { up: '기운이 나요', down: '지쳐요', same: '버틸 만해요' }
   function drawLater() {
     const box = v.later()
     if (!box) return
+    const head = (mood) => (box.querySelector('.sn-face').innerHTML = face('child', mood, phone() ? 36 : 44))
     // 좁은 자리에서는 지금 고르는 것과 관계있는 것만 추려 보인다.
     box.classList.toggle('sn-slim', !!v.sheet || phone())
     box.dataset.step = (v.step === 'me' || v.sheet) && v.day < 0 ? 'me' : 'child'
@@ -206,7 +216,7 @@ const { seasonView, seasonSheet } = (() => {
     box.dataset.near = '1'
     if (!v.dir) {
       box.style.setProperty('--to', place(s.피로))
-      box.querySelector('.sn-face').innerHTML = face('child', 'home', phone() ? 36 : 44)
+      head('home')
       box.querySelector('.sn-num').textContent = '지금 ' + Math.round(s.피로)
       return
     }
@@ -219,7 +229,7 @@ const { seasonView, seasonSheet } = (() => {
     const tired = box.querySelector('.sn-tired')
     tired.dataset.way = way(rise, 1)
     tired.dataset.hot = f.after.피로 >= danger ? '1' : ''
-    if (box.dataset.mood !== mood) box.querySelector('.sn-face').innerHTML = face('child', mood, phone() ? 36 : 44)
+    if (box.dataset.mood !== mood) head(mood)
     box.dataset.mood = mood
     box.querySelector('.sn-num').textContent = Math.round(s.피로) + ' → ' + f.after.피로
     f.growth.forEach((g, i) => {
@@ -246,7 +256,7 @@ const { seasonView, seasonSheet } = (() => {
     body.style.setProperty('--fill', limit(f.after.체력) + '%')
     body.querySelector('b').innerHTML = worn
       ? '▼▼ <span>쓰러져요</span>'
-      : `${arrow(f.change.체력, 3, 12)} <span>${{ up: '기운이 나요', down: '지쳐요', same: '버틸 만해요' }[way(f.change.체력, 3)]}</span>`
+      : `${arrow(f.change.체력, 3, 12)} <span>${bodyWords[way(f.change.체력, 3)]}</span>`
     const cash = box.querySelector('[data-cell="cash"]')
     cash.dataset.way = f.net < 0 ? 'down' : 'up'
     cash.querySelector('.sn-cap').innerHTML = '<span>한 달에</span> ' + (f.net < 0 ? '모자란 돈' : '남는 돈')
@@ -269,8 +279,11 @@ const { seasonView, seasonSheet } = (() => {
     v.mood = now
     setScene(s, cast)
   }
-  const adults = (alone) =>
-    away() ? { place: 'dinner', who: 'meOnly', tone: alone } : { place: 'dinner', who: 'partnerOnly', tone: partnerTone() }
+  const adults = (alone) => ({
+    place: 'dinner',
+    who: away() ? 'meOnly' : 'partnerOnly',
+    tone: away() ? alone : partnerTone(),
+  })
   function speak() {
     if (v.step === 'me') bubble('partner', partnerName(), askPartner())
     else bubble('child', say('{아이}'), passed() ? winter[v.o.wish.dir].wish : v.o.wish.text)
@@ -283,14 +296,14 @@ const { seasonView, seasonSheet } = (() => {
     const c = words(raw),
       kind = slotOf(),
       was = repeats() && v.o.now[kind] === c.key
-    return `<button type="button" class="sn-card" data-sn="${kind}" data-key="${c.key}" aria-pressed="${v[kind] === c.key}" style="--i:${i}">
+    const body = `
       ${c.wished ? `<span class="sn-peek">${face('child', 'giggle', 52)}<em>나 이거!</em></span>` : ''}
       ${was ? `<span class="sn-was">지난${pastSeason()}</span>` : ''}
       <span class="sn-pic">${art(c.key)}</span>
       <b>${c.name}</b>
       <span class="sn-get"><i role="img" aria-label="얻는 것">▲</i>${c.good}</span>
-      <span class="sn-lose"><i role="img" aria-label="잃는 것">▼</i>${c.bad}</span>
-    </button>`
+      <span class="sn-lose"><i role="img" aria-label="잃는 것">▼</i>${c.bad}</span>`
+    return knob('sn-card', kind, c.key, body, `${picked(v[kind] === c.key)} style="--i:${i}"`)
   }
   function drawHand(deal = true) {
     const box = v.root.querySelector('.sn-hand')
@@ -318,12 +331,15 @@ const { seasonView, seasonSheet } = (() => {
   }
   function drawSeats() {
     const name = (list, key) => (key ? words(list.find((c) => c.key === key)).name : '')
-    const seat = (step, who, mood, label, chosen) =>
-      `<button type="button" class="sn-seat" data-sn="seat" data-key="${step}" aria-pressed="${v.step === step && v.day < 0}" data-full="${chosen ? 1 : ''}">
-        ${face(who, mood, phone() ? 34 : 42)}<span><small>${label}</small><b>${chosen || '아직 안 골랐다'}</b></span></button>`
+    const seat = (who, mood, label, chosen) => {
+      const body = `<span><small>${label}</small><b>${chosen || '아직 안 골랐다'}</b></span>`
+      const now = `${picked(v.step === who && v.day < 0)} data-full="${chosen ? 1 : ''}"`
+      return knob('sn-seat', 'seat', who, face(who, mood, phone() ? 34 : 42) + body, now)
+    }
     fill(
       v.root.querySelector('.sn-seats'),
-      seat('child', 'child', 'home', say('{아이}은/는'), name(v.o.dirs, v.dir)) + seat('me', 'me', 'smile', '나는', name(v.o.roles, v.role)),
+      seat('child', 'home', say('{아이}은/는'), name(v.o.dirs, v.dir)) +
+        seat('me', 'smile', '나는', name(v.o.roles, v.role)),
     )
   }
 
@@ -340,10 +356,11 @@ const { seasonView, seasonSheet } = (() => {
     const [a, b = ''] = shortName(key),
       off = finished(s) || v.still
     const body = `<i>${weekdays[d]}</i>${pic(slotIcon(key), 28)}<b>${a}</b><small>${b}</small>`
-    const look = `class="sn-day${pop ? ' pop' : ''}" data-kind="${kindOf(key)}" style="--d:${d}"`
-    if (off) return `<span ${look}>${body}</span>`
-    const label = `${weekdays[d]}요일 저녁 ${slotName(s, key)}, 눌러서 바꾼다`
-    return `<button type="button" ${look} data-sn="day" data-key="${d}" aria-pressed="${v.day === d}" aria-label="${label}">${body}</button>`
+    const name = 'sn-day' + (pop ? ' pop' : ''),
+      look = `data-kind="${kindOf(key)}" style="--d:${d}"`
+    if (off) return `<span class="${name}" ${look}>${body}</span>`
+    const label = `aria-label="${weekdays[d]}요일 저녁 ${slotName(s, key)}, 눌러서 바꾼다"`
+    return knob(name, 'day', d, body, `${look} ${picked(v.day === d)} ${label}`)
   }
   function drawWeek() {
     const box = v.root.querySelector('.sn-week'),
@@ -371,7 +388,8 @@ const { seasonView, seasonSheet } = (() => {
     back.textContent = v.sheet || v.dir === v.o.now.dir ? '원래대로' : '추천대로'
     // 처음 두 계절에는 칸도 누를 수 있다는 것을 알려 준다.
     box.dataset.hint = v.board && !v.opened && (v.sheet || s.turn < START + 6) && v.day < 0 ? '1' : ''
-    if (popped && !calm()) for (let i = 0; i < Math.min(3, popped); i++) setTimeout(() => sfx('pop'), 60 + i * 90)
+    const pops = calm() ? 0 : Math.min(3, popped)
+    for (let i = 0; i < pops; i++) setTimeout(() => sfx('pop'), 60 + i * 90)
   }
   const plannedBoard = () =>
     v.sheet
@@ -387,7 +405,7 @@ const { seasonView, seasonSheet } = (() => {
   </div>`
 
   // ── 저녁 하나 고치기 ────────────────────────────────
-  const subjectsFor = (type) => (['academy', 'tutor', 'self'].includes(type) ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4])
+  const subjectsFor = (type) => [0, 1, 2, 3, 4, ...(['academy', 'tutor', 'self'].includes(type) ? [5] : [])]
   // 종류를 바꿔도 보던 과목은 그대로 둔다.
   function keyFor(type) {
     const now = v.board[v.day]
@@ -408,27 +426,27 @@ const { seasonView, seasonSheet } = (() => {
       const key = keyFor(t),
         why = slotReason(s, key, v.day, v.sheet ? v.base : s.board),
         cost = t === 'hobby' ? 0 : slotCost(s, key)
-      return `<button type="button" class="sn-kind" data-sn="kind" data-key="${t}" data-group="${kindOf(key)}" aria-pressed="${t === type}" ${why ? 'aria-disabled="true"' : ''}>
-        ${pic(t === 'academy' ? 'academy' : t, 28)}<b>${acts[t].name}</b><small>${cost ? cost + '만' : ''}</small></button>`
+      const body = `${pic(t, 28)}<b>${acts[t].name}</b><small>${cost ? cost + '만' : ''}</small>`
+      const more = `data-group="${kindOf(key)}" ${picked(t === type)} ${why ? 'aria-disabled="true"' : ''}`
+      return knob('sn-kind', 'kind', t, body, more)
     }
-    const third =
-      type === 'hobby'
-        ? [1, 2, 3, 4, 5].map((i) => ['hobby:' + i, pic(slotIcon('hobby:' + i), 20), hobbies[i][0], n === String(i)])
-        : ['family', 'rest'].includes(type)
-          ? []
-          : subjectsFor(type).map((i) => [type + ':' + i, pic(i === 5 ? '표현' : skills[i], 20), subjectName(i), n === String(i)])
-    const cost = slotCost(s, now)
+    // 취미는 무엇을 할지, 나머지는 어느 과목인지를 한 줄 더 고른다.
+    const sub = (i) => {
+      const key = type + ':' + i,
+        img = type === 'hobby' ? slotIcon(key) : i === 5 ? '표현' : skills[i],
+        name = type === 'hobby' ? hobbies[i][0] : subjectName(i)
+      return knob('sn-sub', 'slot', key, `${pic(img, 20)}<span>${name}</span>`, picked(n === String(i)))
+    }
+    const none = ['family', 'rest'].includes(type),
+      third = none ? [] : type === 'hobby' ? [1, 2, 3, 4, 5] : subjectsFor(type)
+    const cost = slotCost(s, now),
+      price = cost ? ` 한 달 ${cost}만 원.` : ''
     fill(
       box,
       `<div class="sn-trayhead"><h2>${weekdays[v.day]}요일 저녁에는</h2><span>다른 요일을 눌러도 돼요.</span></div>
       <div class="sn-kinds">${kinds.filter((t) => t !== 'live' || stage(s) > 1).map(kind).join('')}</div>
-      <div class="sn-subs" style="--n:${third.length || 6}">${third
-        .map(
-          ([key, img, name, on]) =>
-            `<button type="button" class="sn-sub" data-sn="slot" data-key="${key}" aria-pressed="${on}">${img}<span>${name}</span></button>`,
-        )
-        .join('')}</div>
-      <p class="sn-tell" role="status"><b>${slotName(s, now, true)}</b>${cost ? ` 한 달 ${cost}만 원.` : ''} ${kindLines[type]}</p>`,
+      <div class="sn-subs" style="--n:${third.length || 6}">${third.map(sub).join('')}</div>
+      <p class="sn-tell" role="status"><b>${slotName(s, now, true)}</b>${price} ${kindLines[type]}</p>`,
     )
   }
   function openDay(d) {
@@ -468,18 +486,15 @@ const { seasonView, seasonSheet } = (() => {
     if (passed()) return '이렇게 겨울을 보낸다'
     return examIn() < 3 ? '이렇게 수능까지 간다' : '이렇게 석 달을 보낸다'
   }
+  const sameKnob = () => (repeats() ? knob('sn-side', 'same', '', `지난${pastSeason()}처럼`) : '')
   function drawActs() {
     const ready = v.day >= 0 || (v.step === 'child' ? !!v.dir : !v.dir || !!v.role)
+    let side = ''
+    if (v.day < 0 && v.step === 'child') side = sameKnob()
     // 두 번째 해부터는 1년을 통째로 맡길 수 있다.
-    const side =
-      v.step === 'child' || v.day >= 0
-        ? !repeats() || v.day >= 0
-          ? ''
-          : `<button type="button" class="sn-side" data-sn="same" data-key="">지난${pastSeason()}처럼</button>`
-        : s.turn >= START + 12 && year(s) < 9
-          ? `<button type="button" class="sn-side sn-keep" data-sn="keep" data-key="" aria-pressed="${v.keep}"><i></i><span>1년 동안 이대로</span></button>`
-          : ''
-    const html = `${side}<button type="button" class="sn-main" data-sn="main" data-key="" ${ready ? '' : 'disabled'}>${mainWords()}</button>`
+    else if (v.day < 0 && s.turn >= START + 12 && year(s) < 9)
+      side = knob('sn-side sn-keep', 'keep', '', '<i></i><span>1년 동안 이대로</span>', picked(v.keep))
+    const html = side + knob('sn-main', 'main', '', mainWords(), ready ? '' : 'disabled')
     for (const box of document.querySelectorAll('.sn-acts')) {
       fill(box, html)
       box.dataset.n = side ? 2 : 1
@@ -492,7 +507,8 @@ const { seasonView, seasonSheet } = (() => {
     const now = document.activeElement,
       on = node.contains(now) ? now.dataset : null
     node.innerHTML = html
-    if (on?.sn) node.querySelector(`[data-sn="${on.sn}"][data-key="${on.key}"]`)?.focus({ preventScroll: true })
+    if (!on?.sn) return
+    node.querySelector(`[data-sn="${on.sn}"][data-key="${on.key}"]`)?.focus({ preventScroll: true })
   }
   function refresh() {
     drawWeek()
@@ -533,28 +549,35 @@ const { seasonView, seasonSheet } = (() => {
         good = w === 'same' ? '' : (w === 'up') !== bad ? 'good' : 'bad'
       return `<li data-good="${good}" style="--i:${i}">${img}<small>${label}</small><b>${big}</b></li>`
     }
-    const move = (n, unit = '') =>
-      Math.abs(n) < 0.5 ? '그대로' : (n > 0 ? '▲ ' : '▼ ') + Math.abs(Math.round(n)).toLocaleString('ko-KR') + unit
+    const size = (n) => Math.abs(Math.round(n)).toLocaleString('ko-KR')
+    const move = (n, unit = '') => (Math.abs(n) < 0.5 ? '그대로' : (n > 0 ? '▲ ' : '▼ ') + size(n) + unit)
+    const best = pic(sub === 5 ? '표현' : skills[sub], 40),
+      gain = subjectName(sub) + ' ▲ ' + Math.max(1, Math.round(grown))
+    const fit = r.fit && `<span><small>새로 알았다</small><b>${r.fit.text}</b></span>`
     const why = whyNow()
     return `<div class="sn-past" data-sn="next" data-key="">
       <h1>지난${pastSeason()}, 우리 집</h1>
       <ul class="sn-tiles">
-        ${tileOf(pic(sub === 5 ? '표현' : skills[sub], 40), '가장 많이 는 과목', subjectName(sub) + ' ▲ ' + Math.max(1, Math.round(grown)), grown, false, 0)}
+        ${tileOf(best, '가장 많이 는 과목', gain, grown, false, 0)}
         ${tileOf(pic('heart', 40), say('{아이}과/와 나 사이'), move(r.신뢰), r.신뢰, false, 1)}
         ${tileOf(face('child', mood, 44), say('{이름} 피곤함'), move(r.피로), r.피로, true, 2)}
         ${tileOf(pic('현금', 40), '통장', move(r.현금, '만'), r.현금, false, 3)}
       </ul>
       <p class="sn-word">${reviewLine(r)}</p>
-      ${r.fit ? `<p class="sn-fit">${pic('ask', 26)}<span><small>새로 알았다</small><b>${r.fit.text}</b></span></p>` : ''}
+      ${fit ? `<p class="sn-fit">${pic('ask', 26)}${fit}</p>` : ''}
       ${why ? `<p class="sn-why">${why}</p>` : ''}
     </div>`
   }
   // 저절로 넘어가기까지의 시간은 읽을 글의 길이에 맞춘다.
-  const reportWait = () => limit(4500 + (v.o.open + v.o.report.text + (v.o.report.fit?.text || '') + whyNow()).length * 75, 8000, 16000)
-  const reportActs = () => `<div class="sn-acts" data-n="${repeats() ? 2 : 1}">
-    ${repeats() ? `<button type="button" class="sn-side" data-sn="same" data-key="">지난${pastSeason()}처럼</button>` : ''}
-    <button type="button" class="sn-main sn-timer" data-sn="next" data-key="" style="--wait:${reportWait()}ms">이번 ${nowSeason()}을 정한다</button>
-  </div>`
+  function reportWait() {
+    const { text, fit } = v.o.report
+    return limit(4500 + (v.o.open + text + (fit?.text || '') + whyNow()).length * 75, 8000, 16000)
+  }
+  function reportActs() {
+    const wait = `style="--wait:${reportWait()}ms"`
+    const go = knob('sn-main sn-timer', 'next', '', `이번 ${nowSeason()}을 정한다`, wait)
+    return `<div class="sn-acts" data-n="${repeats() ? 2 : 1}">${sameKnob()}${go}</div>`
+  }
 
   // ── 화면 ────────────────────────────────────────────
   function boardHtml() {
@@ -572,8 +595,9 @@ const { seasonView, seasonSheet } = (() => {
     </div>`
   }
   function bubble(who, name, text) {
-    const mail = who === 'partner' && away()
-    $('stamp').innerHTML = `<div class="sn-bubble" data-who="${mail ? 'mail' : who}"><small>${name}</small><p>${text}</p></div>`
+    const from = who === 'partner' && away() ? 'mail' : who
+    const words = `<small>${name}</small><p>${text}</p>`
+    $('stamp').innerHTML = `<div class="sn-bubble" data-who="${from}">${words}</div>`
   }
   function openBoard() {
     v.step = 'child'
@@ -656,19 +680,20 @@ const { seasonView, seasonSheet } = (() => {
     save()
     v.step = 'react'
     $('book').dataset.sn = 'react'
-    const dir = v.o.dirs.find((d) => d.key === s.dir),
+    const dir = words(v.o.dirs.find((d) => d.key === s.dir)),
       role = words(v.o.roles.find((d) => d.key === s.role))
     v.still = true
     v.day = -1
     // 어른은 휘갈기고 아이는 이름을 또박또박 적는다. 못 들어준 약속에는 적지 않는다.
-    const sign = (who, ink) => `<p class="sn-sign"><small>${who} 이름</small>${ink}</p>`
-    const scribble =
-      '<svg viewBox="0 0 92 28" aria-label="적었다"><path pathLength="1" d="M4 19c6-15 13-17 11-5s7 9 13-4 7 13 14 3 9-11 11 1 11 4 15-6 7 8 20-1"/></svg>'
+    const sign = (who, name) => `<p class="sn-sign"><small>${who} 이름</small>${name}</p>`
+    const ink = 'M4 19c6-15 13-17 11-5s7 9 13-4 7 13 14 3 9-11 11 1 11 4 15-6 7 8 20-1'
+    const scribble = `<svg viewBox="0 0 92 28" aria-label="적었다"><path pathLength="1" d="${ink}"/></svg>`
+    const week = s.board.map((k, d) => tile(k, d, false)).join('')
     const mini = (c) => `<div class="sn-kept"><span class="sn-pic">${art(c.key)}</span><b>${c.name}</b></div>`
     write(`<div class="sn" data-step="react" data-heard="${r.heard ? 1 : ''}">
       <h1>${choice.keep ? '앞으로 1년은 이렇게' : '이번 ' + nowSeason() + '은 이렇게'}</h1>
       <div class="sn-two">${mini(dir)}${mini(role)}</div>
-      <div class="sn-week" data-tight="0"><div class="sn-days">${s.board.map((k, d) => tile(k, d, false)).join('')}</div></div>
+      <div class="sn-week" data-tight="0"><div class="sn-days">${week}</div></div>
       <div class="sn-signs">
         ${sign(say('{나}'), scribble)}
         ${sign(say('{아이}'), r.heard ? `<b>${say('{이름}')}</b>` : '<i>안 적었다</i>')}
@@ -702,6 +727,7 @@ const { seasonView, seasonSheet } = (() => {
   const movedList = (moved) => (typeof movedChips === 'function' ? movedChips(s, moved) : [])
 
   // ── 계절 중간에 고치기 ──────────────────────────────
+  const sheetTip = '바꾸고 싶은 저녁을 눌러요. 말없이 학원을 늘리면 {아이}이/가 서운해해요.'
   function seasonSheet() {
     // 고칠 저녁이 없을 때는 아이가 까닭을 말한다.
     if (finished(s) || boarding()) {
@@ -722,7 +748,7 @@ const { seasonView, seasonSheet } = (() => {
     modal(
       '저녁 바꾸기',
       `<div class="sn sn-sheet">
-        <p class="sn-tip">${say('바꾸고 싶은 저녁을 눌러요. 말없이 학원을 늘리면 {아이}이/가 서운해해요.')}</p>
+        <p class="sn-tip"></p>
         ${weekFrame()}
         <div class="sn-tray" hidden></div>
         <div class="sn-jobs" role="group" aria-label="내가 할 일"></div>
@@ -732,35 +758,35 @@ const { seasonView, seasonSheet } = (() => {
     )
     // modal 은 제목 줄을 먼저 넣으므로 내 판을 뿌리로 삼는다.
     const sheet = $('inside').querySelector('.sn-sheet')
-    v.root = { firstElementChild: sheet, querySelector: (q) => sheet.querySelector(q), querySelectorAll: (q) => sheet.querySelectorAll(q) }
+    v.root = {
+      firstElementChild: sheet,
+      querySelector: (q) => sheet.querySelector(q),
+      querySelectorAll: (q) => sheet.querySelectorAll(q),
+    }
     refresh()
     v.root.querySelector('.sn-day')?.focus({ preventScroll: true })
   }
   function drawSheetEnd() {
     const roles = Object.entries(meRoles).map(([key, r]) => words({ key, ...r }))
-    fill(
-      v.root.querySelector('.sn-jobs'),
-      roles
-        .map(
-          (r) =>
-            `<button type="button" class="sn-job" data-sn="job" data-key="${r.key}" aria-pressed="${v.role === r.key}"><span class="sn-pic">${art(r.key)}</span><b>${r.name}</b></button>`,
-        )
-        .join(''),
-    )
+    const job = (r) => {
+      const body = `<span class="sn-pic">${art(r.key)}</span><b>${r.name}</b>`
+      return knob('sn-job', 'job', r.key, body, picked(v.role === r.key))
+    }
+    fill(v.root.querySelector('.sn-jobs'), roles.map(job).join(''))
     const more = lessonCount(v.board) - lessonCount(v.base),
       changed = !sameBoard(v.board, v.base) || v.role !== v.wasRole
     const tip = v.root.querySelector('.sn-tip')
+    const word = (mood, text, fx) =>
+      face('child', mood, 40) + `<span>${say(text)} ${chips(effectChips(s, fx))}</span>`
     tip.dataset.more = more
     tip.innerHTML =
       more > 0
-        ? face('child', 'sulky', 40) + `<span>${say('학원이 늘어요. {아이}이/가 서운해해요.')} ${chips(effectChips(s, '신뢰-2 스트레스+2'))}</span>`
+        ? word('sulky', '학원이 늘어요. {아이}이/가 서운해해요.', '신뢰-2 스트레스+2')
         : more < 0
-          ? face('child', 'cheer', 40) + `<span>${say('학원이 줄어요. {아이}이/가 한숨 돌려요.')} ${chips(effectChips(s, '스트레스-2'))}</span>`
-          : say('바꾸고 싶은 저녁을 눌러요. 말없이 학원을 늘리면 {아이}이/가 서운해해요.')
-    fill(
-      v.root.querySelector('.sn-acts'),
-      `<button type="button" class="sn-main" data-sn="apply" data-key="" ${changed ? '' : 'disabled'}>${changed ? '이렇게 바꾼다' : '아직 그대로예요'}</button>`,
-    )
+          ? word('cheer', '학원이 줄어요. {아이}이/가 한숨 돌려요.', '스트레스-2')
+          : say(sheetTip)
+    const go = changed ? '이렇게 바꾼다' : '아직 그대로예요'
+    fill(v.root.querySelector('.sn-acts'), knob('sn-main', 'apply', '', go, changed ? '' : 'disabled'))
   }
   function apply() {
     const { moved, more } = changeCourse(s, { role: v.role, board: v.board })
@@ -830,15 +856,16 @@ const { seasonView, seasonSheet } = (() => {
       if (free && ['Enter', ' '].includes(e.key)) (e.preventDefault(), leaveReport())
       return
     }
-    const card = /^[1-9]$/.test(e.key) && v.day < 0 && v.root.querySelectorAll('.sn-card, .sn-job')[+e.key - 1]
+    const card = v.day < 0 && /^[1-9]$/.test(e.key) && v.root.querySelectorAll('.sn-card, .sn-job')[e.key - 1]
     if (card) return (card.focus({ preventScroll: true }), card.click())
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
     if (step) {
       const lane = e.target.closest?.(lanes) || v.root.querySelector(v.day >= 0 ? '.sn-kinds' : '.sn-hand')
       if (!lane) return
       const list = [...lane.querySelectorAll('button')],
-        at = list.indexOf(e.target.closest?.('button'))
-      const go = at < 0 ? list.find((b) => b.getAttribute('aria-pressed') === 'true') || list[0] : list[(at + step + list.length) % list.length]
+        at = list.indexOf(e.target.closest?.('button')),
+        start = list.find((b) => b.getAttribute('aria-pressed') === 'true') || list[0]
+      const go = at < 0 ? start : list[(at + step + list.length) % list.length]
       e.preventDefault()
       go?.focus({ preventScroll: true })
       go?.scrollIntoView({ block: 'nearest', inline: 'center' })

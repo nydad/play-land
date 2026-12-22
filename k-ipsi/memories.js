@@ -1,7 +1,16 @@
 'use strict'
 // 2월마다 그해에 있었던 일 하나를 골라 냉장고에 붙이고, 3월마다 문틀에 키를 잰다.
 // 고른 사진과 그때 아이가 한 말은 졸업한 뒤 편지에서 다시 나온다.
-const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesPanel, heightMark, doorFrame } = (() => {
+const {
+  photoRecord,
+  photoChoices,
+  keepPhoto,
+  photoView,
+  fridgeStrip,
+  keepsakesPanel,
+  heightMark,
+  doorFrame,
+} = (() => {
   const stageOf = (grade) => (grade < 4 ? 0 : grade < 7 ? 1 : 2)
   const spread = (s) => (s.신뢰 >= 64 ? 'warm' : s.신뢰 >= 42 ? 'plain' : 'cold')
 
@@ -96,14 +105,15 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
     [(t) => t.sensitive, '“사진인데 그날 냄새가 나는 것 같아.”'],
   ]
   // 아이 얼굴이 없을 만한 자리에서는 사진 속 모습을 두고 하는 말을 쓰지 않는다.
-  const grownPlaces = new Set('kitchenNight office bank paper academyDesk moms chat screen fridge 30 33'.split(' '))
+  const grownPlaces = new Set(
+    'kitchenNight office bank paper academyDesk moms chat screen fridge 30 33'.split(' '),
+  )
   const aboutFace = /눈 감았|앞머리|양말|얼굴|웃었지|나 안 나온|세 시간 자고|프로필/
   // 앓거나 다툰 자리는 냉장고에 붙일 사진이 아니다.
-  const sorePlaces = new Set(
-    'er hospital clinic ward nurse pharmacy counsel shutDoor examRoom interviewRoom office bank paper academyDesk chat screen'.split(
-      ' ',
-    ),
-  )
+  const sorePlaces = new Set([
+    ...['er', 'hospital', 'clinic', 'ward', 'nurse', 'pharmacy', 'counsel', 'shutDoor', 'examRoom'],
+    ...['interviewRoom', 'office', 'bank', 'paper', 'academyDesk', 'chat', 'screen'],
+  ])
 
   // 학원 등록이나 학교 배정처럼 앨범에는 남아도 두고두고 꺼내 볼 날은 아닌 것. 다른 사진이 없을 때만 내놓는다.
   const paperwork = /특강|배정$|원서|모의고사|수행평가|등록|^내년에 들을/
@@ -119,12 +129,27 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
 
   // 그해 일이 셋도 안 되면 채워 넣는 평범한 날들. 아무 일 없는 해에도 냉장고는 비지 않는다.
   const plainDays = [
-    [0, '새 반 첫날', '교실 뒷문에 붙은 명단에서 {아이} 이름을 내가 먼저 찾았다. {아이}은/는 이미 자리에 앉아 있었다.', 'gate'],
+    [
+      0,
+      '새 반 첫날',
+      '교실 뒷문에 붙은 명단에서 {아이} 이름을 내가 먼저 찾았다. {아이}은/는 이미 자리에 앉아 있었다.',
+      'gate',
+    ],
     [4, '여름 저녁 산책', '아이스크림이 녹는 속도와 걷는 속도가 비슷했다. {아이}이/가 이겼다.', 'river'],
     [8, '첫눈 오던 날', '{아이}이/가 장갑 한 짝을 잃어버리고 들어와서 귤을 네 개 먹었다.', 'living'],
   ]
   // 사진에 아이가 같이 있던 날만 '내가 한 말'을 남긴다. 다른 어른에게 한 말을 아이가 기억할 수는 없다.
-  const withChild = new Set(['me', 'child', 'family', 'friend', 'classmates', 'partner', 'teacherMe', 'grandmaMe', 'crush'])
+  const withChild = new Set([
+    'me',
+    'child',
+    'family',
+    'friend',
+    'classmates',
+    'partner',
+    'teacherMe',
+    'grandmaMe',
+    'crush',
+  ])
   function slim(r) {
     const { turn, title, body, place, said, who } = photoRecord(r)
     return { turn, title, body, place, ...(said && withChild.has(who) ? { said } : {}) }
@@ -140,7 +165,9 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
       seen.add(r.title)
       list.push(slim(r))
     }
-    const hard = new Set((typeof crises === 'undefined' ? [] : crises).filter((e) => e.level > 1).map((e) => tell(s, e.title)))
+    const hard = new Set(
+      (typeof crises === 'undefined' ? [] : crises).filter((e) => e.level > 1).map((e) => tell(s, e.title)),
+    )
     const thisYear = (rows) => rows.filter((r) => r.turn >= from && r.turn <= s.turn)
     const calmDays = thisYear(s.log).filter((r) => !sorePlaces.has(String(r.place)) && !hard.has(r.title))
     const album = thisYear(s.album),
@@ -154,7 +181,8 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
         add(rows[Math.floor(roll(s, 'photo/more' + n) * rows.length)])
       rows.forEach(add)
     }
-    for (const [n, title, body, place] of plainDays) add({ turn: from + n, title, body: tell(s, body), place })
+    for (const [n, title, body, place] of plainDays)
+      add({ turn: from + n, title, body: tell(s, body), place })
     return list.sort((a, b) => a.turn - b.turn)
   }
   // 셋 가운데 아이가 속으로 고른 사진
@@ -219,7 +247,8 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
         ),
       )
       .join('')
-    return `<svg class="fridgePin" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges">${dots}</svg>`
+    const box = 'viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges"'
+    return `<svg class="fridgePin" ${box}>${dots}</svg>`
   }
 
   // 1.0 에서 모은 자석은 이름만 남아 있다. 옛 앨범에서도 빈칸으로 보이지 않게 같은 틀에 담는다.
@@ -265,9 +294,10 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
       items
         .map(
           (r) =>
-            `<figure class="snap">${magnet(r.grade)}${picture(r)}<figcaption><small>${grades[r.grade]}</small><b>${nameOf(
-              r,
-            )}</b><span>${r.line || (r.title && r.body ? photoRecord(r).body : oldLine(r))}</span></figcaption></figure>`,
+            `<figure class="snap">${magnet(r.grade)}${picture(r)}` +
+            `<figcaption><small>${grades[r.grade]}</small><b>${nameOf(r)}</b>` +
+            `<span>${r.line || (r.title && r.body ? photoRecord(r).body : oldLine(r))}</span>` +
+            '</figcaption></figure>',
         )
         .join('') +
       '</div>'
@@ -310,7 +340,7 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
           )}</small><b>${kept.title}</b><span>${kept.body}</span></figcaption></figure>` +
           chips(moved) +
           fridgeStrip(s) +
-          btn('냉장고 문 닫기', () => done(), 'gold primary wide'),
+          `<div class="finNav snapShut">${btn('냉장고 문 닫기', () => done(), 'gold primary')}</div>`,
       )
       return
     }
@@ -324,12 +354,16 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
     )
     write(
       header('2월　/　올해의 사진', '냉장고에 붙일 한 장') +
-        `<p>${tell(s, `올해 있었던 일 가운데 셋이에요. {아이}은/는 아까부터 <b>‘${wish.title}’</b> 쪽을 보고 있어요.`)}</p>` +
+        `<p><span class="snapLead">올해 있었던 일 가운데 셋이에요. </span>${tell(
+          s,
+          `{아이}은/는 아까부터 <b>‘${wish.title}’</b> 쪽을 보고 있어요.`,
+        )}</p>` +
         '<div class="snapPick">' +
         list
           .map((r, i) =>
             btn(
-              `${albumImage(r.place)}<span><small>${stamp(r)}</small><b>${r.title}</b><em>${r.body}</em></span>`,
+              albumImage(r.place) +
+                `<span><small>${stamp(r)}</small><b>${r.title}</b><em>${r.body}</em></span>`,
               () => {
                 item.result = keepPhoto(s, i)
                 if (typeof sfx === 'function') sfx('stamp')
@@ -360,7 +394,9 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
     return base + spread + (roll(s, 'height/' + grade, 0) - 0.5) * 0.5
   }
   const myHeight = (s) =>
-    Math.round((s.family.mom ? 158.5 + roll(s, 'height/me', 0) * 6 : 170 + roll(s, 'height/me', 0) * 7) * 10) / 10
+    Math.round(
+      (s.family.mom ? 158.5 + roll(s, 'height/me', 0) * 6 : 170 + roll(s, 'height/me', 0) * 7) * 10,
+    ) / 10
   // [조건, 말]. 위에서부터 맞는 것 가운데 아직 안 쓴 말을 고른다.
   const measured = [
     [
@@ -445,7 +481,11 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
     const tall = Math.max(150, 24 + (heights.length + 1) * 19),
       Y = (cm) => tall - 8 - ((cm - low) / (high - low)) * (tall - 20)
     const tags = [
-      ...heights.map((r) => ({ y: Y(r.cm), text: grades[r.grade] + '　' + r.cm.toFixed(1), now: r === heights.at(-1) })),
+      ...heights.map((r) => ({
+        y: Y(r.cm),
+        text: grades[r.grade] + '　' + r.cm.toFixed(1),
+        now: r === heights.at(-1),
+      })),
       { y: Y(mine), text: tell(s, '{나}') + '　' + mine.toFixed(1), me: true },
     ].sort((a, b) => b.y - a.y)
     // 아래 이름부터 자리를 잡고, 위로 넘치면 전체를 다시 내린다.
@@ -459,7 +499,8 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
     const lines = tags
       .map(
         (t) =>
-          `<g class="${t.now ? 'now' : t.me ? 'mine' : ''}"><path d="M34 ${t.y.toFixed(1)}H84L104 ${t.at.toFixed(1)}H112"/>` +
+          `<g class="${t.now ? 'now' : t.me ? 'mine' : ''}">` +
+          `<path d="M34 ${t.y.toFixed(1)}H84L104 ${t.at.toFixed(1)}H112"/>` +
           `<text x="117" y="${(t.at + 4.4).toFixed(1)}">${t.text}</text></g>`,
       )
       .join('')
@@ -469,10 +510,20 @@ const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesP
     const label = heights.map((r) => grades[r.grade] + ' ' + r.cm + 'cm').join(', ')
     return (
       `<svg class="doorFrame" viewBox="0 0 220 ${tall}" role="img" aria-label="문틀에 잰 키. ${label}">` +
-      `<rect class="wood" x="6" y="0" width="28" height="${tall}"/><rect class="grain" x="13" y="0" width="3" height="${tall}"/>` +
+      `<rect class="wood" x="6" y="0" width="28" height="${tall}"/>` +
+      `<rect class="grain" x="13" y="0" width="3" height="${tall}"/>` +
       `<rect class="edge" x="31" y="0" width="3" height="${tall}"/>${ruler}${lines}</svg>`
     )
   }
 
-  return { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesPanel, heightMark, doorFrame }
+  return {
+    photoRecord,
+    photoChoices,
+    keepPhoto,
+    photoView,
+    fridgeStrip,
+    keepsakesPanel,
+    heightMark,
+    doorFrame,
+  }
 })()

@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { build } from '../web.mjs'
-import { launch, player, serve, watch } from './browser.mjs'
+import { clockwork, hurry, launch, player, serve, watch } from './browser.mjs'
 import { countArg, stop } from './kit.mjs'
 
 const has = (flag) => process.argv.includes(flag),
@@ -66,6 +66,9 @@ async function begin(w, p) {
   const start = page.getByRole('button', { name: /처음부터|새로 시작|새 가족/ }).first()
   if (!(await start.isVisible().catch(() => false))) return w.wrong('시작 화면에 새로 시작하는 단추가 없다. 보이는 단추: ' + (await listOf(p)))
   await start.click()
+  // 화면이 덮였다가 걷히고 나서야 이름 칸이 나온다. 기다리지 않으면 빈 이름으로 넘어가 버린다.
+  const box = page.getByRole('textbox').first()
+  await box.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {})
   let named = false
   for (let i = 1; i <= 40; i++) {
     const at = await stand(page)
@@ -76,13 +79,12 @@ async function begin(w, p) {
       return
     }
     w.at('우리 집 만들기')
-    const box = page.getByRole('textbox').first()
+    await page.waitForTimeout(350)
+    await w.inspect()
     if (!named && (await box.isVisible().catch(() => false))) {
       await box.fill('하람')
       named = true
     }
-    await page.waitForTimeout(350)
-    await w.inspect()
     await w.shoot('만들기-' + i)
     await p.press(/할게요|다음|시작|좋아|이대로|계속|들어|정했어/)
     await page.waitForTimeout(150)
@@ -139,27 +141,6 @@ async function controls(w, p) {
   else if (!(await stand(page)).playing) w.wrong('흐르기를 눌러도 다시 흐르지 않는다')
   return true
 }
-// 페이지의 시계. 새 집의 번호는 시계에서 오므로 같은 집을 다시 불러낼 수 있게 날짜를 세워 두고,
-// 재촉하면 기다리는 시간과 놀이의 제한 시간이 여덟 배로 빨리 간다. 셈과 순서는 그대로다.
-function clockwork(seed) {
-  const now = performance.now.bind(performance)
-  let k = 1,
-    base = 0,
-    since = 0
-  Date.now = () => 1772323200000 + seed
-  performance.now = () => base + (now() - since) * k
-  for (const name of ['setTimeout', 'setInterval']) {
-    const real = window[name].bind(window)
-    window[name] = (work, ms = 0, ...rest) => real(work, ms / k, ...rest)
-  }
-  // 게임의 이름과 겹치지 않게 window 에만 달아 둔다.
-  window['시험 시계'] = (n) => {
-    base = performance.now()
-    since = now()
-    k = n
-  }
-}
-const hurry = (page, times = 8) => page.evaluate((n) => window['시험 시계'](n), times)
 // 날짜가 흐르게 두고, 멈추면 고른다. 목표한 달이나 졸업까지 간다. 갇히면 false 를 돌려준다.
 async function live(w, p, until, share, stops) {
   const { page } = w,
@@ -218,6 +199,14 @@ async function live(w, p, until, share, stops) {
     await page.waitForTimeout(40)
   }
 }
+// 이어하기를 누르면 화면이 덮였다가 걷히는 사이에 집이 열린다. 여섯 초가 지나도 안 열리면 단추가 듣지 않는 것이다.
+async function enter(page, button) {
+  await button.click()
+  return page.waitForFunction(() => !!s, null, { timeout: 6000 }).then(
+    () => true,
+    () => false,
+  )
+}
 // 창을 닫았다가 다시 연다. 저장된 자리에서 그대로 이어져야 한다.
 async function reopen(w) {
   const { page } = w
@@ -236,7 +225,7 @@ async function reopen(w) {
   if (stored !== before) w.wrong('다시 열기만 했는데 저장한 내용이 달라졌다')
   const resume = page.getByRole('button', { name: /이어하기|이어서/ }).first()
   if (!(await resume.isVisible().catch(() => false))) return w.wrong('다시 열었는데 이어하기 단추가 없다')
-  await resume.click()
+  if (!(await enter(page, resume))) return w.wrong('이어하기를 눌렀는데 집이 열리지 않는다')
   // 이어 하자마자 날짜가 흐르기 시작하므로, 같은 집인지와 때가 이어지는지만 본다.
   const now = await page.evaluate(() => s && { name: s.name, seed: s.seed, week: s.turn * 4 + s.week }),
     old = JSON.parse(before),
@@ -319,7 +308,10 @@ async function adopt(w, p, url) {
     w.wrong('1.0 저장이 있는데 이어하기 단추가 없다')
     return '이어 하지 못했다'
   }
-  await resume.click()
+  if (!(await enter(page, resume))) {
+    w.wrong('1.0 저장이 있는 집에서 이어하기를 눌렀는데 집이 열리지 않는다')
+    return '이어 하지 못했다'
+  }
   const now = await page.evaluate(() => (s ? { version: s.version, name: s.name, turn: s.turn, 수학: s.수학, 현금: s.현금 } : {}))
   for (const [key, want] of Object.entries({ version: 3, name: old.name, turn: old.turn, 수학: old.수학, 현금: old.현금 }))
     if (now[key] !== want) w.wrong(`1.0 저장을 옮겼더니 ${key} 가 ${now[key]} 이다. ${want} 이어야 한다`)

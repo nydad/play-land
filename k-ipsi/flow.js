@@ -334,10 +334,12 @@ function revealed(html, speed = 30) {
   return { html: out, ms: at }
 }
 const formNames = { bill: '명세서', letter: '종이 한 장', call: '통화' }
+// 휴대폰으로 온 글은 종이가 아니다.
+const letterNames = { academy: '학원 알림', chat: '메시지', phone: '메시지', pay: '문자', alert: '문자' }
 // 나 말고 둘 이상이 떠들면 단톡방이고, 하나면 그냥 메시지다.
 const formName = (v) =>
   v.form !== 'chat'
-    ? formNames[v.form]
+    ? (v.form === 'letter' && letterNames[v.alarm]) || formNames[v.form]
     : new Set(v.lines.map(([from]) => from).filter((from) => !['나', parents(s)[0]].includes(from))).size > 1
       ? '단톡방'
       : '메시지'

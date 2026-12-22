@@ -137,10 +137,10 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           'uneasy',
           [
             '손톱을 다 물어뜯었다',
-            '별말 아닌데 눈물이 고인다',
+            '별말 안 했는데 눈물이 고인다',
             '“나 망했어”로 아침을 시작한다',
             [(s) => !older(s), '밥 먹다가 한숨을 쉰다. 아직 초등학생이다'],
-            [older, '시험 말만 나오면 배가 아프다고 한다'],
+            [older, '시험 얘기만 나오면 배가 아프다고 한다'],
             [older, '잠꼬대로 시험 범위를 말했다'],
           ],
         ],
@@ -239,7 +239,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '시험 끝나는 날 뭐 할지부터 정했다',
             '도서관에 가서 돈가스를 먹고 왔다',
             '교과서를 펴 놓고 천장을 본다',
-            '친구한테 가르쳐 주다가 자기가 알아냈다',
+            '친구한테 설명해 주다 자기도 이해했다',
           ],
         ],
       ],
@@ -279,7 +279,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '별일 없다고 한다. 진짜 없는 것 같다',
             '소파에서 나랑 자리싸움을 한다',
             '냉장고 문을 열고 서서 생각한다',
-            [pupil, '숙제는 있는데 앉기 전이라고 한다'],
+            [pupil, '숙제는 있는데 아직 안 앉았다고 한다'],
             [(s) => atSchool(s) && goes(s), '학교, 학원, 집. 평소대로다'],
           ],
         ],
@@ -328,7 +328,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '밤 열 시 반에 들어와 라면을 찾는다',
             '등급 계산은 나보다 빠르다',
             '편의점 새 과자를 다 먹어 봤다',
-            '“다녀왔습니다” 대신 “배고파”라고 한다',
+            '현관문을 열면서 “배고파”부터 외친다',
             '아침밥을 포기하고 10분을 더 잔다',
             [atSchool, '체육복이 교복이 됐다'],
           ],
@@ -363,12 +363,12 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           'focus',
           [
             '농담이 늘었다. 미안할 때 그런다',
-            '친구들 엠티 사진을 보다 덮는다',
+            [phone, '친구들 엠티 사진을 보다 화면을 끈다'],
             '작년 문제집은 보기 싫다고 한다',
             [(s) => s.repeatMode === 0, '아홉 시에 책상으로, 열 시에 냉장고로 출근한다'],
             [(s) => s.repeatMode === 1, '독서실 옆자리 사람 코 고는 시간을 안다'],
             [(s) => s.repeatMode === 2, '아침 여덟 시에 나가 밤 열 시에 온다'],
-            [(s) => s.repeatMode > 0, '도시락을 밥풀 하나 안 남기고 온다'],
+            [(s) => s.repeatMode > 0, '도시락을 밥풀 하나 없이 비워 온다'],
           ],
         ],
         [
@@ -383,7 +383,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
         [
           (s) => month(s) === 3 && year(s) < 10,
           'home',
-          ['새 학기라 볼펜을 열두 자루 샀다', '옆자리에 누가 앉는지 이틀째 말한다'],
+          ['새 학기라 볼펜을 열두 자루 샀다', '옆자리 짝 이야기를 이틀째 한다'],
         ],
         [(s) => on(s, 'cat'), 'giggle', ['고양이한테는 말을 잘한다', [phone, '고양이 사진만 182장이다']]],
         [phone, 'giggle', ['이불 속에서 휴대폰 불빛이 샌다', '밥상 밑에서 엄지손가락이 바쁘다']],
@@ -475,11 +475,17 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '카드값 문자를 못 본 척했다',
             '회식이 있다는 말에 반가웠다',
             '두부 두 모를 들고 값을 견줘 봤다',
-            '택시 대신 세 정거장을 걸었다',
-            '실내 자전거를 중고로 내놨다. 새것이다',
+            '택시비가 아까워 세 정거장을 걸었다',
+            '실내 자전거를 중고로 판다. 새것이다',
             '외식하자는 말에 냉장고 속을 읊었다',
-            '커피 쿠폰 도장이 두 칸 남아 든든하다',
+            '통장은 비었고 커피 쿠폰은 여덟 칸 찼다',
             '통장 앱 비밀번호를 까먹고 싶다',
+            '청첩장을 받고 봉투부터 걱정했다',
+            '마트 떨이 시간을 분 단위로 안다',
+            '집 안 물건이 다 중고 값으로 보인다',
+            [(s) => !away(s), '영상 구독을 끊었다. 3분 만에 들켰다'],
+            [(s) => seasonOf(s) === 1, '에어컨을 1도 올렸다. 아직 아무도 모른다'],
+            [(s) => seasonOf(s) === 3, '보일러를 1도 내렸다. 아직 아무도 모른다'],
           ],
         ],
         [
@@ -515,7 +521,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '콧노래가 나온다. 이유는 모른다',
             '계단으로 올라왔다. 3층이지만',
             '오늘은 잔소리를 두 번만 했다',
-            '맥주 한 캔에 세상이 너그럽다',
+            '맥주 한 캔에 온 식구가 예뻐 보인다',
           ],
         ],
         [
@@ -533,7 +539,16 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '주말인데 여섯 시에 눈이 떠진다',
             '주차장에서 노래 한 곡을 다 듣고 올라왔다',
             '{이웃} 엄마가 탄 엘리베이터를 그냥 보냈다',
+            '휴대폰 글씨를 한 칸 더 키웠다',
+            '건강검진 문자를 받고 샐러드를 샀다',
+            '광고 전화를 10분이나 들어 줬다',
+            '줄임말 뜻을 찾아보고 10분 늦게 웃었다',
+            '택배를 뜯고서야 뭘 샀는지 알았다',
+            '분리수거 날을 이번 주에도 놓쳤다',
+            '냉장고에 붙인 식단표가 지난달 것이다',
+            '{아이}이/가 좋아하는 가수를 또 틀렸다',
             [goes, '학원비 문자를 보고 눈을 비볐다'],
+            [(s) => !away(s), '자다 깨서 {아이} 방 불이 꺼졌나 본다'],
           ],
         ],
         [
@@ -586,8 +601,8 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           'listen',
           ['친척 전화는 벨이 끊길 때까지 보고만 있다'],
         ],
-        [(s) => finished(s), 'smile', ['도시락을 안 싸는 아침이 어색하다']],
-        [(s) => stage(s) === 0, 'smile', ['초등 수학을 다시 배우는 중이다', '하교 시간이 되면 창밖을 본다']],
+        [(s) => finished(s), 'smile', ['애를 안 깨워도 되는 아침이 어색하다']],
+        [(s) => stage(s) === 0, 'smile', ['초등 수학을 다시 배우는 중이다', '알림장 글씨를 못 읽어 다른 집에 물어봤다']],
       ],
     },
     partner: {
@@ -746,7 +761,9 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           lines.flatMap((l) => (typeof l === 'string' ? [[look, l]] : l[0](s) ? [[look, l[1]]] : [])),
         )
         .sort((a, b) => randomAt(s.seed, a[1]) - randomAt(s.seed, b[1]))
-      const fresh = pool.find(([, text]) => !used.includes(text)),
+      // 달마다 황금비만큼 건너뛰어 고른다. 껐다 켜도 처음 줄이나 지난달 줄로 돌아가지 않는다.
+      const from = Math.floor(((s.turn * 0.618034) % 1) * pool.length)
+      const fresh = [...pool.slice(from), ...pool].find(([, text]) => !used.includes(text)),
         // 다 한 번씩 썼으면 가장 오래전에 쓴 것부터 다시 쓴다.
         old = used.find((text) => pool.some(([, t]) => t === text))
       const line = fresh || pool.find(([, text]) => text === old)
@@ -772,9 +789,14 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       focus: ['“이것만 풀고.”', '“말 시키면 까먹어.”', '“지금 37번이야.”', '“쉿.”'],
       any: ['“왜, 왜, 왜?”', '“나 키 큰 것 같지 않아?”', '“오늘 저녁 뭐야?”', '“잠깐만. 지금 딱 재밌는 데야.”'],
       age: [
-        ['“{나}, 이거 봐 봐!”', '“간지러워!”', '“나 500원만.”', '“한 번 더 눌러 봐. 이번엔 안 웃을게.”'],
+        ['“{나}, 이거 봐 봐!”', '“간지러워!”', '“나 천 원만.”', '“한 번 더 눌러 봐. 이번엔 안 웃을게.”'],
         ['“아, 뭐야.”', '“앞머리 건드리지 마.”', '“나 5천 원만.”', '“친구 있을 때는 하지 마.”'],
-        ['“왜, 용돈 주게?”', '“나 이제 애 아니거든.”', '“배고파서 그러는데 5분만 있다가.”', '“얼굴 누를 시간에 라면을.”'],
+        [
+          '“왜, 용돈 주게?”',
+          '“나 이제 애 아니거든.”',
+          '“막 공부하려고 했는데 누르니까 하기 싫어졌어.”',
+          '“얼굴 누를 시간에 라면 끓여 줘.”',
+        ],
         ['“나 공부하던 거 맞아.”', '“올해는 진짜야.”', '“누르면 1점씩 올라?”', '“커피 사 왔어?”'],
       ],
     },
@@ -905,7 +927,10 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   const person = (s, who, size) =>
     `<button type="button" class="fp-who fp-${who}" data-who="${who}" data-fp="poke:${who}" ` +
     `aria-label="${names(s)[who]} 얼굴 눌러 보기">${frame(s, who, size)}${tagged(s, who, plate(s, who))}</button>`
-  const words = (s, who) => `<p class="fp-words" data-mood="${who}"><span>${moodOf(s, who).text}</span></p>`
+  // 문장 끝에서 줄을 바꾼다. 뒤에 붙는 짧은 한마디가 혼자 서야 웃긴다.
+  const beats = (text) => `<span>${text.replace(/([.?!]) /g, '$1</span> <span>')}</span>`
+  const spoken = (s, who) => beats(moodOf(s, who).text)
+  const words = (s, who) => `<p class="fp-words" data-mood="${who}"><span>${spoken(s, who)}</span></p>`
   // 이번 계절에 하기로 한 일. 짝은 달마다 스스로 정한다.
   const plans = {
     child: (s) => ['이번 ' + seasons[seasonOf(s)], childDirs[s.dir]?.name],
@@ -1022,10 +1047,12 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       `${tagged(s, who, names(s)[who])}${lines.join('')}</span>`
     )
   }
-  // 접힌 줄의 한마디는 지금 가장 힘든 사람 것이다. 다 괜찮으면 아이 것이다.
+  // 접힌 줄의 한마디는 지금 가장 힘든 사람 것이다. 똑같이 나쁘면 빨간 것이 많은 사람, 다 괜찮으면 아이.
   const cares = { child: ['열정', '피로', '스트레스', '신뢰'], me: ['체력', '예민', '현금'], partner: ['배우자', '부부'] }
-  const strain = (s, who) =>
-    Math.max(...cares[who].map((key) => grave(s, key))) + (moodOf(s, who).heavy ? 0.5 : 0)
+  const strain = (s, who) => {
+    const marks = cares[who].map((key) => grave(s, key))
+    return Math.max(...marks) * 10 + (moodOf(s, who).heavy ? 5 : 0) + marks.filter((n) => n > 1).length
+  }
   function mutter(s) {
     const who = ['child', 'me', 'partner'].reduce((a, b) => (strain(s, b) > strain(s, a) ? b : a))
     return `<i data-of="${who}">${names(s)[who]}</i><span>${moodOf(s, who).text}</span>`
@@ -1051,13 +1078,17 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   function familyPanel(s) {
     if (!s?.family) return ''
     const html =
-      `<section class="fp" aria-label="우리 가족">${strip(s)}<div class="fp-full" id="fp-full">` +
+      '<section class="fp" aria-label="우리 가족">' +
+      '<button type="button" class="fp-below" data-fp="below" tabindex="-1" ' +
+      'aria-hidden="true" hidden></button>' +
+      `${strip(s)}<div class="fp-full" id="fp-full">` +
       `${home(s)}${subjects(s)}${bank(s)}<div data-next>${nextGoal(s)}</div></div>` +
       '<p class="fp-sr fp-voice" role="status"></p></section>'
     if (shown.s !== s) {
       Object.assign(shown, { s, v: {} })
       purse = null
     }
+    release()
     // 붙은 다음 화면에서 지금 값으로 미끄러진다.
     if (typeof requestAnimationFrame === 'function')
       requestAnimationFrame(() => requestAnimationFrame(settle))
@@ -1151,7 +1182,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     const said = root.querySelector(`.fp-full [data-mood=${who}]`)
     swap(said.firstElementChild, `<q>${quip(s, who)}</q>`)
     clearTimeout(said.back)
-    said.back = setTimeout(() => said.isConnected && swap(said.firstElementChild, moodOf(s, who).text), 2600)
+    said.back = setTimeout(() => said.isConnected && swap(said.firstElementChild, spoken(s, who)), 2600)
   }
   // 판을 다시 그리지 않고 지금 값으로 맞춘다.
   function panelRefresh() {
@@ -1159,6 +1190,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     settle()
   }
   // 월말에는 값이 먼저 바뀌고 종이는 조금 뒤에 뜬다. 그 사이 통장 숫자는 종이를 기다린다.
+  // 종이가 끝내 안 오거나 판을 새로 그리면 그냥 지금 값으로 맞춘다.
   let waiting = 0
   function release() {
     clearTimeout(waiting)
@@ -1181,7 +1213,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     for (const el of root.querySelectorAll('[data-word]'))
       el.querySelector('b').textContent = between(el.dataset.word, s[el.dataset.word])
     for (const el of root.querySelectorAll('[data-mood]'))
-      swap(el.firstElementChild, moodOf(s, el.dataset.mood).text)
+      swap(el.firstElementChild, spoken(s, el.dataset.mood))
     for (const el of root.querySelectorAll('[data-face]')) {
       const { face: who, look, size } = el.dataset,
         now = moodOf(s, who).face
@@ -1199,12 +1231,49 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     put('.fp-mutter', mutter(s))
     put('.fp-soon', soon(s))
     put('.fp-child > .fp-name', plate(s, 'child'))
+    peek()
+    // 새 화면은 그림 높이가 정해진 뒤에 한 번 더 잰다.
+    setTimeout(peek, 360)
+  }
+  // 휴대폰에서는 접힌 줄이 선택지를 통째로 가릴 때가 있다. 제목이 안 보이는 것만 센다.
+  function behind() {
+    const root = box()
+    if (!root?.querySelector('.fp-strip').getClientRects().length || root.dataset.open === 'true') return []
+    const edge = root.getBoundingClientRect().top - 28
+    return [...document.querySelectorAll('#under .fl-pick, #under .fl-next')].filter(
+      (el) => el.getBoundingClientRect().top > edge,
+    )
+  }
+  // 가려진 것이 있으면 줄 위에 '아래에 하나 더'를 걸어 둔다. 선택지가 떠오르는 때에 맞춰 뜬다.
+  function peek() {
+    const root = box(),
+      tip = root?.querySelector('.fp-below')
+    if (!tip) return
+    root.born ??= performance.now()
+    const left = behind()
+    if (left.length === tip.count) return
+    tip.count = left.length
+    const wait = parseFloat(left[0]?.parentElement.style.getPropertyValue('--wait')) || 0
+    tip.style.setProperty('--wait', Math.max(0, root.born + wait - performance.now()) + 'ms')
+    tip.textContent = left[0]?.matches('.fl-pick')
+      ? `아래에 ${['', '하나', '둘', '셋', '넷'][left.length] || left.length + '개'} 더`
+      : '아래에 더 있어요'
+    tip.hidden = !left.length
+  }
+  function goBelow() {
+    const last = behind().at(-1)
+    if (!last) return
+    const far = last.getBoundingClientRect().bottom - box().getBoundingClientRect().top
+    scrollBy({ top: far + 12, behavior: still() ? 'auto' : 'smooth' })
   }
   // 움직인 것을 합치고 큰 것부터 줄 세운다. 과목은 한 점이 크고, 돈은 한 자리가 다르다.
   const weigh = ([key, n]) => Math.abs(n) * (key === '현금' ? 0.12 : six.includes(key) ? 2.5 : 1)
   function tidy(moved) {
     const total = new Map()
-    for (const [key, n] of moved || []) total.set(key, (total.get(key) || 0) + n)
+    for (const [name, n] of moved || []) {
+      const key = effectAlias[name] || name
+      total.set(key, (total.get(key) || 0) + n)
+    }
     return [...total].filter(([, n]) => Math.abs(n) >= 0.5).sort((a, b) => weigh(b) - weigh(a))
   }
   const better = (key, n) => (badWhenHigh.includes(key) ? n < 0 : n > 0)
@@ -1244,13 +1313,16 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     tag.classList.toggle('slim', beside)
     const high = tag.offsetHeight,
       half = tag.offsetWidth / 2
-    // 판 밖으로 5px 까지는 나가도 되지만 화면 밖으로는 못 나간다.
+    // 판 밖으로 5px 까지는 나가도 되지만, 튀어 오르며 커졌을 때 화면에서 잘리면 안 된다.
+    const wide = half * 1.2
     const x = limit(
       a.left - r.left + (beside ? -half - 3 : a.width / 2),
-      half + Math.max(-5, 6 - r.left),
-      r.width - half + Math.min(5, innerWidth - r.right - 6),
+      Math.max(half - 5, wide - r.left),
+      Math.min(r.width - half + 5, innerWidth - r.left - wide),
     )
-    let y = a.top - r.top + (beside ? (a.height - high) / 2 : inside ? 0 : face ? -4 : 5 - high)
+    // 과목 칸은 이름이 맨 위에 있어 표 바깥 틈으로 올린다.
+    const above = (at.classList.contains('fp-sub') ? 1 : 5) - high
+    let y = a.top - r.top + (beside ? (a.height - high) / 2 : inside ? 0 : face ? -4 : above)
     if (!beside && !inside) {
       for (const t of taken.sort((p, q) => q.y - p.y))
         if (Math.abs(t.x - x) < t.half + half + 1 && Math.abs(t.y - y) < high + 2) y = t.y - high - 2
@@ -1318,7 +1390,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     if (cash) {
       if (goal === s.현금 && !turning) purse = s.현금 - cash
       if (purse !== s.현금) goal = null
-    } else if (purse != null && Math.abs(purse - s.현금) >= 1) waiting = setTimeout(panelRefresh, 12000)
+    } else if (purse != null && Math.abs(purse - s.현금) >= 1) waiting = setTimeout(panelRefresh, 30000)
     settle()
     list
       .slice(0, 6)
@@ -1376,12 +1448,12 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       ]
     )
   }
-  const spoken = ['', '조금', '꽤', '많이']
+  const howMuch = ['', '조금', '꽤', '많이']
   function chip(c, what) {
     const sign = c.text
       ? `<b>${c.text}</b>`
       : `<b aria-hidden="true">${arrow(c.up, c.level)}</b>` +
-        `<span class="fp-sr">${spoken[c.level]} ${c.up ? '올라요' : '내려가요'}</span>`
+        `<span class="fp-sr">${howMuch[c.level]} ${c.up ? '올라요' : '내려가요'}</span>`
     return `<span class="fp-chip ${c.good ? 'good' : 'bad'}">${what && `<span>${what}</span> `}${sign}</span>`
   }
   function chipRow(chips) {
@@ -1423,6 +1495,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     strip.setAttribute('aria-expanded', now)
     strip.setAttribute('aria-label', now ? '가족 판 접기' : '가족 판 펼치기')
     if (now) root.querySelector('.fp-full').scrollTop = 0
+    peek()
     // 펼친 판이 이야기를 가리는 동안 시간을 세울지는 흐름이 정한다.
     if (typeof flowSync === 'function') flowSync()
   }
@@ -1495,42 +1568,57 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   }
   const ways6 = ['academy', 'tutor', 'study', 'self', 'online', 'live']
   function manual(s) {
-    const cards = Object.entries(wonders).map(([mark, ask]) => {
+    const cards = [],
+      asks = [],
+      untried = []
+    for (const [mark, ask] of Object.entries(wonders)) {
       const like = s.known[mark]
-      if (like) return { like, text: tell(s, learnedLines[mark][like > 0 ? 1 : 0]) }
-      return { like: s.style[mark] ? 0 : null, text: ask }
-    })
+      if (like) cards.push({ like, text: tell(s, learnedLines[mark][like > 0 ? 1 : 0]) })
+      // 다른 사람한테만 써 본 방식은 아이 반응을 아직 모른다.
+      else if (s.style[mark] && !likes(s, mark)) cards.push({ like: 0, text: ask })
+      else asks.push(ask)
+    }
     for (const type of ways6) {
-      const like = s.known['fit:' + type]
-      if (type === 'live' && stage(s) < 2 && !like) continue
-      const name = acts[type].name
-      cards.push(
-        like
-          ? { like, text: name + particle(name, '이/가') + (like > 0 ? ' 잘 맞는다.' : ' 잘 안 맞는다.') }
-          : { like: null, text: name + particle(name, '은/는') + ' 잘 맞을까?' },
-      )
+      const like = s.known['fit:' + type],
+        name = acts[type].name
+      if (like)
+        cards.push({ like, text: name + particle(name, '이/가') + (like > 0 ? ' 잘 맞는다.' : ' 잘 안 맞는다.') })
+      else if (type !== 'live' || stage(s) > 1) untried.push(name)
     }
-    const known = cards.filter((c) => c.like).length
-    cards.sort((a, b) => !!b.like - !!a.like || (b.like === 0) - (a.like === 0))
-    const mark = {
-      1: ['heart', '좋아해요'],
-      '-1': ['alert', '싫어해요'],
-      0: ['', '별 반응이 없었어요'],
-      null: ['', '아직 몰라요'],
-    }
-    const rows = cards.map(({ like, text }) => {
-      const [art, word] = mark[like]
-      const cls = like > 0 ? 'good' : like < 0 ? 'bad' : like === 0 ? 'even' : 'blank'
-      return (
-        `<li class="${cls}"><span class="fp-sticker">${like ? pic(art, 20) : like === 0 ? '–' : '?'}</span>` +
-        `<span><b>${text}</b><small>${word}</small></span></li>`
+    const known = cards.length,
+      all = known + asks.length + untried.length
+    if (untried.length)
+      asks.push(
+        untried.length > 1
+          ? untried.join(', ') + ' 가운데 잘 맞는 건?'
+          : untried[0] + particle(untried[0], '은/는') + ' 잘 맞을까?',
       )
-    })
+    const looks = {
+      1: ['good', pic('heart', 20), '좋아해요'],
+      '-1': ['bad', pic('alert', 20), '싫어해요'],
+      0: ['even', '–', '시큰둥했어요'],
+    }
+    const rows = cards
+      .sort((a, b) => !!b.like - !!a.like)
+      .map(({ like, text }) => {
+        const [cls, art, word] = looks[like]
+        return (
+          `<li class="${cls}"><span class="fp-sticker">${art}</span>` +
+          `<span><b>${text}</b><small>${word}</small></span></li>`
+        )
+      })
     return section(
       `${s.name} 사용 설명서`,
-      list('fp-manual', rows),
-      '설명서 없이 태어나서 겪으면서 한 줄씩 채워요. ' +
-        (known ? `${cards.length}줄 가운데 ${known}줄을 알아냈어요.` : '아직 한 줄도 못 썼어요.'),
+      (rows.length ? list('fp-manual', rows) : '') +
+        (asks.length
+          ? `<h4 class="fp-still">아직 모르는 것</h4>` +
+            list(
+              'fp-asks',
+              asks.map((text) => `<li>${text}</li>`),
+            )
+          : ''),
+      '태어날 때 설명서가 안 딸려 왔어요. 겪을 때마다 한 줄씩 늘어요. ' +
+        (known ? `${all}줄 가운데 ${known}줄을 알아냈어요.` : '아직 한 줄도 못 썼어요.'),
     )
   }
   // pledges 는 아이가 하자는 대로 정한 계절, broken 은 넣어 준다고 하고 뺀 원서다.
@@ -1567,7 +1655,8 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     return (
       '<div class="fp-intro"><span class="fp-frame">' +
       `<span class="fp-pic">${face(s, 'child', mood.face, 84)}</span></span>` +
-      `<div><b>${s.name}, ${grades[year(s)]} ${seasons[seasonOf(s)]}</b><p>${mood.text}</p>` +
+      `<div><b>${s.name}, ${grades[year(s)]} ${seasons[seasonOf(s)]}</b>` +
+      `<p class="fp-words">${beats(mood.text)}</p>` +
       `<small>요즘 ${trackText(s)} 쪽에 관심이 많아요. ${promises(s)}</small></div></div>` +
       section(
         '과목',
@@ -1597,7 +1686,9 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       })
       .join('')
     return (
-      `<div class="fp-chart"><p class="fp-read" aria-live="polite">${items.at(-1).read}</p>` +
+      '<div class="fp-chart"><div class="fp-said">' +
+      `<p class="fp-read" aria-live="polite">${items.at(-1).read}</p>` +
+      `${items.length > 1 ? '<small>막대를 누르면 그달이 보여요</small>' : ''}</div>` +
       `<div class="fp-cols" role="group" aria-label="${name}" ` +
       `style="--zero:${(-lo / span) * 100};--n:${items.length}">${cols}</div></div>`
     )
@@ -1805,8 +1896,9 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
         '많이 알수록 고른 일이 덜 틀어져요.',
       ) +
       (high?.power || '') +
+      (high?.tested ? high.mocks : '') +
       section('지난 시험', tests) +
-      (high ? high.mocks + high.terms : '') +
+      (high ? (high.tested ? '' : high.mocks) + high.terms : '') +
       (cards.length ? section('중학교 성적표', cards.join('')) : '') +
       (!s.school
         ? ''
@@ -1859,12 +1951,14 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
                 `<li style="--v:${limit(v)}">${pic(art, 22)}<b>${name}</b>${track}${number(v)}</li>`,
             ),
           ),
-          way.hint,
+          // 수능을 본 뒤에는 준비하라는 말이 늦다.
+          finished(s) ? '' : way.hint,
         )
       : ''
     const chosen = s.subjects.map((i) => menus[i]?.name).filter(Boolean)
     return {
       power,
+      tested: rows.length,
       mocks: section(sats.length ? '모의고사와 수능' : '모의고사', mocks),
       terms: section(
         '고등학교 성적',
@@ -1906,6 +2000,8 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   // 판은 화면이 바뀌어도 살아 있어서, 화면마다 새로 매기는 단추 번호를 쓰지 않고 스스로 듣는다.
   if (typeof document !== 'undefined') {
     const opened = () => box()?.dataset.open === 'true'
+    addEventListener('scroll', peek, { passive: true })
+    addEventListener('resize', peek)
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && opened() && !document.querySelector('dialog[open]')) fold(false)
     })
@@ -1914,7 +2010,8 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       if (!b && opened() && !e.target.closest('.fp, dialog')) fold(false)
       if (!b || !ready()) return
       const [what, name] = b.dataset.fp.split(':')
-      if (what === 'fold') {
+      if (what === 'below') goBelow()
+      else if (what === 'fold') {
         noise('tick')
         fold()
       } else if (what === 'poke') {

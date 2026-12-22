@@ -132,7 +132,7 @@ function childCard(s, regular) {
     const recent = s.history.slice(-18).filter((r) => r.hobby === ownWork).length
     // 통장이 모자란 집 아이는 말하지 않아도 등록금부터 본다. 싼 학교에 마음이 더 간다.
     const short = s.현금 < (cost.either?.room ?? cost.total)
-    const thrift = !short || cost.fee > 410 ? 0 : c.national ? 3 : 1.5
+    const thrift = !short || cost.fee > 410 ? 0 : c.free ? 3 : 1.5
     return (
       -Math.min(8, Math.abs(delta - target) * 0.32) +
       (cost.local ? (s.피로 >= 55 || t.sensitive ? 4 : 1.5) : 0) +
@@ -186,7 +186,7 @@ function applicationEcho(s, finalId) {
   if (!v.sent && v.promise)
     return name + ' 지원 얘기 기억나? 나 그때 서운했어. 이제는 아닌데 그래도 한 번은 말하고 싶었어.”'
   if (v.sent && v.id === finalId)
-    return name + ', 내가 넣자고 했잖아. 그때 수업표를 하도 봐서 입학하고 한 달은 시간표를 안 봤어.”'
+    return name + ', 내가 넣자고 했잖아. 그때 학교 지도를 하도 봐서 입학하는 날 아무한테도 길을 안 물어봤어.”'
   if (v.sent) return name + ', 그때 넣어 봐서 후회는 없어. 지금도 그 앞을 지나가면 괜히 한 번 보긴 해.”'
   return name + ' 얘기하다가 새벽 한 시 넘긴 날 있잖아. 나 그날 먹은 라면까지 기억나.”'
 }

@@ -143,7 +143,7 @@ function labTotal({ mid, oral, practical }, final) {
 // 200명 가운데 몇 등쯤인지. 점수는 가운데에 몰려 있고, 학년이 오르면 다 같이 오른다.
 // 모의고사 등급과 같은 자리에 놓이게 맞췄다. 90점이면 1등급, 가운데 아이는 3등급이다.
 function schoolRank(s, score, sway = 0) {
-  const usual = gradeNorm[year(s)] * 0.6 + 33
+  const usual = normOf(s) * 0.6 + 33
   return limit(Math.round(200 / (1 + Math.exp((score - usual) / 7)) + sway), 1, 200)
 }
 function recordTerm(s) {
@@ -262,25 +262,11 @@ function extraClass(s) {
 const averageRecords = (s) =>
   s.marks.length ? mean(year(s) === 9 ? s.marks.slice(0, 5) : s.marks) : mean(skills.map((k) => s[k]))
 const mockSubjects = ['국어', '수학', '영어', '통합사회', '통합과학', '한국사']
+// 그해 수능이 쉬웠는지(0 물수능), 예년 같았는지(1), 어려웠는지(2 불수능). 화면 글은 admissions.js 에 있다.
 const weatherDB = [
-  {
-    name: '물수능',
-    detail: '문제가 쉬웠어요. 다 같이 잘 봐서, 한 문제만 더 틀려도 등급이 내려가요.',
-    delta: 5,
-    spread: 1.21,
-  },
-  {
-    name: '예년 수준',
-    detail: '작년과 비슷했어요. 연습 때처럼 시간을 나눠 썼는지가 점수를 갈랐어요.',
-    delta: 0,
-    spread: 1,
-  },
-  {
-    name: '불수능',
-    detail: '처음 보는 문제가 많았어요. 점수는 다 같이 떨어져서, 등급은 생각보다 덜 떨어져요.',
-    delta: -7,
-    spread: 0.89,
-  },
+  { delta: 5, spread: 1.21 },
+  { delta: 0, spread: 1 },
+  { delta: -7, spread: 0.89 },
 ]
 function examDifficulty(s, mod = 'real') {
   const r = roll(s, 'weather/' + mod, year(s) * 12)
@@ -479,12 +465,14 @@ const colleges = (() => {
       area,
       tier,
       national: !!national,
+      // 2027학년도에 입학하는 아이부터 지방 국립대 등록금은 나라가 내 준다. 의대, 치대, 한의대, 약대만 빠진다.
+      free: !!national && !major.includes('의예') && major !== '약학과',
       title: school + ' ' + major,
     }
   })
 })()
 // 이름만 봐서는 어느 정도 학교인지 알 수 없어서 옆에 붙이는 말
-const collegeTag = (c) => collegeTiers[c?.tier] || ''
+const collegeTag = (c) => (collegeTiers[c?.tier] || '') + (c?.free ? ', 등록금 0원' : '')
 // 면접이 없는 종합전형도 있다. 그런 곳은 시험 날짜가 겹칠 일이 없다.
 function hasInterview(c) {
   return c.kind === '종합' && ![12, 15, 23, 31].includes(c.id)
@@ -681,7 +669,7 @@ function offerCosts(s, c) {
   const fee = medical ? 516 : c.national ? 212 : c.field === 3 ? 417 : 410
   const grant = [50, 180, 220][s.family.diff],
     merit = s.성실 >= 76 && s.자율 >= 56 ? 80 : 0,
-    aid = Math.min(fee, grant + merit)
+    aid = c.free ? fee : Math.min(fee, grant + merit)
   // 서울은 열 명에 두세 명, 지방은 절반 넘게 기숙사에 들어간다.
   const dorm = !local && roll(s, '기숙사' + c.id, year(s)) < (regions[c.area] === '수도권' ? 0.3 : 0.6)
   const either = { dorm: fee + 156 - aid, room: fee + 71 * 6 - aid }
@@ -691,6 +679,7 @@ function offerCosts(s, c) {
   return {
     local,
     stay: local ? 'home' : dorm ? 'dorm' : 'room',
+    free: c.free,
     fee,
     aid,
     travel,
@@ -834,11 +823,12 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     100 / (1 + (100 / avg - 1) * Math.exp(-gap * slope * (gap < 0 ? 0.72 : 1)))
   // 전교 평균. 과목마다 다르고, 이번 문제가 어려웠으면 우리 아이와 반 아이들이 같이 떨어진다.
   const schoolMean = (s, usual, key, k, width) => usual[k] + shake(s, '난도/' + key + k, width)
+  // 견주는 보통 실력은 달마다 조금씩 오른다. 3월에 한꺼번에 올리면 새 학년 첫 시험마다 다들 떨어진다.
   function middleScore(s, k, key) {
     const avg = schoolMean(s, [74, 65, 69, 73, 70], key, k, 12)
     const gap =
       s[skills[k]] -
-      gradeNorm[year(s)] +
+      normOf(s) +
       (s.성실 - 52) * 0.06 +
       (s.집중 - 52) * 0.05 -
       worn(s) * 0.5 +
@@ -849,7 +839,8 @@ const { sitExam, middleReport, elementaryNote } = (() => {
   // 고등학교 등급은 학기말 성적표와 같은 셈이다. 이대로 가면 받을 것을 어림한 값이라 '쯤'을 붙인다.
   // 점수는 그 석차에서 거꾸로 낸다. 평균 57점인 학교에서 85점이 3등급이면 아무도 안 믿는다.
   function highScore(s, k, key) {
-    const avg = schoolMean(s, [62, 52, 58, 62, 57], key, k, 10)
+    // 고1 첫 시험은 학교마다 어렵게 낸다. 등급은 석차라 그대로고 점수만 다 같이 떨어진다.
+    const avg = schoolMean(s, [62, 52, 58, 62, 57], key, k, 10) - (s.turn === 85 ? 5 : 0)
     // 다섯 과목이 같이 흔들리는 날이 있다. 잘 잔 날과 배 아픈 날이다.
     const day = shake(s, '시험날/' + key, 7) + shake(s, '시험/' + key + k, 9) - worn(s) * 0.5
     const raw = s[skills[k]] * 0.93 + 3 + s.성실 * 0.063 + day
@@ -1375,6 +1366,22 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       t: '선생님께 한마디 쓰는 칸이 있다. 세 줄을 썼다가 지우고 ‘감사합니다’만 남겼다.',
     },
+    // 늘 잘하는 집은 고를 말이 모자라 같은 말이 두 번 나왔다.
+    {
+      if: (x) => x.count === 4 && x.low.grade === 'B',
+      t: '“{최저}만 B네.” 말하고 나서 아차 했다. {아이}이/가 물었다. “A 네 개는 안 보여?”',
+    },
+    {
+      if: (x) => x.mean >= 82,
+      t: '{이웃} 엄마가 “이번에 어땠어요?” 하고 물었다. “그냥 그래요.” 연습한 대로 나왔다.',
+    },
+    {
+      if: (x) => x.mean >= 68 && !(x.diff <= -3),
+      t: '“이번엔 뭐 사 줄 거야?” 나는 약속한 적이 없다. 그래서 {짝}을/를 봤다. {짝}은/는 천장을 봤다.',
+    },
+    {
+      t: '저녁을 먹는 20분 동안 아무도 성적표 얘기를 안 했다. 셋 다 참고 있었다. 제일 먼저 못 참은 사람은 나다.',
+    },
   ]
   // 중1 1학기는 시험이 없는 학기라 성적표도 없다. 시험 두 번과 수행평가를 6대 4로 더한다.
   function middleReport(s) {
@@ -1403,7 +1410,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
           s.성실 * 0.26 +
           s.표현 * 0.13 +
           s.자율 * 0.12 +
-          (s[sub] - gradeNorm[y]) * 0.45 -
+          (s[sub] - normOf(s)) * 0.45 -
           worn(s) +
           shake(s, '수행/' + k, 14),
         30,
@@ -1420,7 +1427,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       }
     })
     const skill = limit(
-      60 + (s.표현 - gradeNorm[y]) * 0.9 + s.성실 * 0.22 + s.열정 * 0.1 + shake(s, '예체능', 10),
+      60 + (s.표현 - normOf(s)) * 0.9 + s.성실 * 0.22 + s.열정 * 0.1 + shake(s, '예체능', 10),
     )
     const art = {
       sub: '예체능',
@@ -1540,7 +1547,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       weight: 2,
-      if: (s) => lessonsOf(s) >= 3 && s.수학 > gradeNorm[year(s)] + 6,
+      if: (s) => lessonsOf(s) >= 3 && s.수학 > normOf(s) + 6,
       t: '수학 답을 가장 먼저 구함. 왜 그 답인지 물으면 학원에서 아직 안 배웠다고 함.',
     },
     {
@@ -1564,7 +1571,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       t: '집에서 있었던 일을 발표 시간에 즐겨 말함. {나}이/가 방귀 뀐 일은 우리 반이 모두 앎.',
     },
     {
-      if: (s) => s.국어 > gradeNorm[year(s)] + 4,
+      if: (s) => s.국어 > normOf(s) + 4,
       t: '낱말을 많이 알고 바르게 씀. 급식 국을 두고 ‘밍밍하기 짝이 없다’고 말해 조리사님이 다녀가심.',
     },
     {

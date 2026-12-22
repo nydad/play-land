@@ -147,6 +147,11 @@
 .snap.drop {
   animation: snapDrop 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
 }
+/* 휴대폰은 움직이는 동안 삐져나온 폭만큼 화면 전체를 줄여 버린다. 종이 밖으로 나간 부분은 잘라 낸다. */
+#paper:has(.snap.drop),
+.finPaper {
+  overflow-x: clip;
+}
 @keyframes snapDrop {
   from {
     opacity: 0;
@@ -460,15 +465,20 @@ button.fridgeStrip:hover:enabled {
   text-align: center;
 }
 
-/* 편지지. 줄 간격과 바탕 줄을 맞춘다. */
+/* 편지지. 글줄(--row)과 위 여백(--pad)만 바꾸면 바탕 줄이 따라온다. */
 .finLetter {
+  --row: 29px;
+  --pad: 19px;
+  --lines: repeating-linear-gradient(
+      transparent 0 calc(var(--row) - 1px),
+      #cfdde0 calc(var(--row) - 1px) var(--row)
+    )
+    0 calc(var(--pad) - 5px);
   position: relative;
   margin: 6px 0 16px;
-  padding: 19px 18px 16px;
+  padding: var(--pad) 18px calc(var(--pad) - 3px);
   border: 1px solid #dcc59c;
-  background:
-    repeating-linear-gradient(transparent 0 28px, #cfdde0 28px 29px) 0 14px,
-    #fffef7;
+  background: var(--lines), #fffef7;
   box-shadow:
     0 2px 0 #e3cda6,
     0 5px 12px #6b4a3a2e;
@@ -477,7 +487,7 @@ button.fridgeStrip:hover:enabled {
   margin: 0;
   color: #3d3350;
   font-size: 16px;
-  line-height: 29px;
+  line-height: var(--row);
   text-indent: 0.9em;
 }
 .finLetter .finPs {
@@ -498,7 +508,7 @@ button.fridgeStrip:hover:enabled {
       #e7b3a8 33px 34px,
       transparent 34px
     ),
-    repeating-linear-gradient(transparent 0 28px, #d9dcd6 28px 29px) 0 14px,
+    var(--lines),
     linear-gradient(174deg, #f7f3e6 0 47%, #ece6d4 47.4%, #f6f1e2 48.4%);
 }
 .finLetter.drawer p {
@@ -526,6 +536,20 @@ button.fridgeStrip:hover:enabled {
   padding: 0;
   font-size: 24px;
   line-height: 1;
+}
+
+/* 마지막 장에서 더 할 수 있는 일. 넓으면 둘씩, 휴대폰에서는 하나씩 놓는다. */
+.finMore {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px;
+}
+.finMore button {
+  min-height: 46px;
+  margin: 0;
+}
+.finMore button:first-child:nth-last-child(3) {
+  grid-column: 1 / -1;
 }
 
 /* 넓은 화면에서 그림 아래에 놓는 곁들임 */
@@ -834,7 +858,7 @@ button.finTurn small {
 /* 엔딩 크레딧. 불 꺼진 극장처럼 어둡게 */
 .finRoll {
   position: relative;
-  height: min(56vh, 470px);
+  height: min(calc(56vh / var(--zoom, 1)), 470px);
   margin: 0 0 14px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1103,10 +1127,15 @@ button.finTurn small {
     0 4px 7px #4a2f1e66;
 }
 
+/* 휴대폰에서 아래로 내려 읽다가 열어도 보던 자리를 잃지 않게, 문서가 아니라 화면에 붙인다. */
+body:has(.finPaper, .snapPick, .snap.drop) dialog,
+dialog:has(.bookWide, .slotCard, .jumpCard, .snap) {
+  position: fixed;
+}
 /* 넓은 화면에서는 앨범을 책처럼 크게 편다 */
 dialog:has(.bookWide) {
   width: min(1080px, calc(100% - 22px));
-  max-height: 92vh;
+  max-height: calc(92vh / var(--zoom, 1));
 }
 .bookPages {
   display: flex;
@@ -1493,9 +1522,48 @@ button.jumpCard {
   background: #b8601a;
 }
 @media (max-width: 480px) {
+  /* 사진 석 장이 한눈에 들어와야 고를 수 있다. 위의 그림을 낮추고 글을 두 줄까지만 보여 준다. */
+  #book:has(.snapPick, .snap.drop) .frame {
+    --stage: 116px !important;
+  }
+  .snapLead {
+    display: none;
+  }
+  .snapPick {
+    gap: 8px;
+    margin: 9px 0;
+  }
   .snapPick button.snapCard {
-    grid-template-columns: 112px 1fr;
+    grid-template-columns: 106px 1fr;
     gap: 11px;
+    padding: 7px;
+  }
+  .snapCard b {
+    font-size: 15px;
+  }
+  .snapCard em {
+    line-height: 1.45;
+    -webkit-line-clamp: 2;
+  }
+  /* 몇 월인지는 그림에 이미 적혀 있다. 머리글을 빼서 자리를 번다. */
+  #paper:has(.snapPick, .snap.drop) .tag {
+    display: none;
+  }
+  #paper:has(.snapPick, .snap.drop) h1 {
+    margin-bottom: 7px;
+  }
+  .snap.big {
+    max-width: 316px;
+    margin: 18px auto 13px;
+  }
+  /* 사진이 붙는 동안에도 닫는 단추가 보이게 아래에 붙여 둔다. */
+  .snapShut {
+    position: sticky;
+    z-index: 2;
+    bottom: 0;
+    margin: 0 -8px -8px;
+    padding: 16px 8px 10px;
+    background: linear-gradient(transparent, var(--paper) 16px);
   }
   .snaps {
     gap: 20px 11px;
@@ -1511,7 +1579,8 @@ button.jumpCard {
     gap: 3px;
   }
   .finLetter {
-    padding: 18px 13px 14px;
+    --pad: 17px;
+    padding-inline: 13px;
   }
   .finSnaps .snap {
     grid-template-columns: 104px 1fr;
@@ -1591,6 +1660,67 @@ button.jumpCard {
   .vsCard > :not(.photo) {
     grid-column: 2;
   }
+  /* 편지는 글이 길다. 종이를 넓혀서 스크롤 없이 한 장에 읽게 한다. */
+  #shell:has(.finLetter) {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  }
+  .finLetter {
+    --row: 27px;
+    --pad: 15px;
+    margin: 4px 0 12px;
+  }
+}
+/* 큰 모니터에서는 다른 화면과 같은 비율로 커진다. */
+@media (min-width: 811px) {
+  #book:has(.finPaper, .snapPick, .snap.drop) {
+    zoom: var(--zoom, 1);
+  }
+}
+/* 높이가 낮은 화면에서는 여백을 줄여 스크롤 없이 한 장에 담는다. .low 는 game.js 가 배율까지 셈해서 붙인다. */
+.low #paper.finPaper {
+  padding: 17px 22px 16px;
+}
+.low .snap.big {
+  max-width: 318px;
+  margin-bottom: 12px;
+}
+.low .finDots {
+  margin-bottom: 10px;
+}
+.low .finVoices {
+  gap: 7px;
+  margin: 7px 0 10px;
+}
+.low .finVoices li {
+  gap: 3px;
+}
+.low .finPaper h1 {
+  margin-bottom: 8px;
+}
+.low .finLetter {
+  --row: 26px;
+  --pad: 11px;
+  margin-bottom: 9px;
+}
+.low .finPaper .finAfter {
+  margin-bottom: 8px;
+}
+.low .finPaper .finNav {
+  margin-top: 9px;
+}
+/* 아주 낮은 노트북에서는 글이 조금 넘친다. 다음 단추는 늘 보이게 아래에 붙여 둔다. */
+@media (max-height: 779px) {
+  .low .finPaper .finNav {
+    position: sticky;
+    bottom: 0;
+    margin: 0 -6px -8px;
+    padding: 12px 6px 8px;
+    background: linear-gradient(transparent, var(--paper) 12px);
+  }
+}
+.low #under .finSnaps {
+  margin: 2px 0 0;
+  padding-bottom: 4px;
 }
 @media (prefers-reduced-motion: reduce) {
   .snap.drop,

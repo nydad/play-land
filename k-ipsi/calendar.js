@@ -174,7 +174,7 @@ function poolPick(s, taken, salt) {
   return ready.at(-1).e
 }
 // 정해진 달의 이야기도 집마다 다 오지는 않는다. 그래야 둘째 아이의 십 년이 첫째와 다르다.
-// 크게 걸린 일과 재수하는 해의 일은 언제나 온다. 전에 겪은 이야기는 덜 온다.
+// 크게 걸린 일은 처음 키울 때 빠지지 않는다. 전에 겪은 이야기는 덜 온다.
 const arcs = ['할머니', '이웃', '친구', '직장']
 // 어느 집이든 겪는 날. 둘째 아이 때도 빠지지 않는다.
 const everyHome = ['a-assign', 'a-graduation', 'b-exam-low', 'b-exam-mid', 'b-exam-high', 'c-fork', 'e-eve', 'e-graduation']
@@ -190,12 +190,16 @@ function comesTo(s, e) {
     const gone = [...arcs].sort((a, b) => rank(a) - rank(b)).slice(0, known.length > 2 ? 2 : 1)
     return !gone.includes(e.arc)
   }
-  if (e.must || year(s) >= 10) return true
-  if (e.big) return !met.includes(e.id) || everyHome.includes(e.id) || roll(s, 'comes/' + e.id, 0) < 0.45
-  return roll(s, 'comes/' + e.id, 0) < (met.includes(e.id) ? 0.2 : 0.55)
+  if (e.must) return true
+  const known = met.includes(e.id),
+    luck = roll(s, 'comes/' + e.id, 0)
+  if (e.big) return !known || everyHome.includes(e.id) || luck < 0.45
+  // 재수하는 해는 한 해뿐이라 웬만하면 온다.
+  if (year(s) >= 10) return luck < (known ? 0.35 : 0.75)
+  return luck < (known ? 0.2 : 0.55)
 }
 // 한 달에 멈춰 서는 횟수의 목표. 고3은 원서와 시험이 몰려 저절로 바쁘다.
-const stopsWanted = (s) => (year(s) >= 10 ? 1.9 : year(s) === 9 ? 2.1 : 1.55)
+const stopsWanted = (s) => (year(s) >= 10 ? 2.05 : year(s) === 9 ? 2.1 : 1.55)
 function issueMonth(s) {
   s.queue = []
   s.week = 0

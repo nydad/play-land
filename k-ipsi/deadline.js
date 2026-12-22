@@ -205,7 +205,7 @@ function deadlineView(item) {
   const turnBy = Math.floor(roll(s, '원서 연습' + item.step) * 3)
   const picks = [0, 1, 2].map((n) => (turnBy + n) % 3)
   write(
-    header(
+    K.head(
       (item.regular ? '정시' : '수시') + ' 마지막 날',
       T(said ? (said.correct ? '됐다' : '아니, 잠깐') : now.heading),
     ) +

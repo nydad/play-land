@@ -255,7 +255,9 @@ const {
     1: [0.345, 0.02, 0.735, 0.02, 0.735, 0.42, 0.345, 0.42],
     2: [
       [0.052, 0.035, 0.248, 0.075, 0.248, 0.54, 0.045, 0.545, 0.034, 0.36, 0.042, 0.2],
-      [0.267, 0, 0.418, 0, 0.418, 0.1, 0.267, 0.05],
+      [0.137, 0, 0.238, 0, 0.238, 0.036],
+      [0.267, 0, 0.353, 0, 0.417, 0.023, 0.417, 0.103, 0.267, 0.049],
+      [0.437, 0.037, 0.466, 0.05, 0.466, 0.123, 0.437, 0.113],
       [0.267, 0.105, 0.338, 0.12, 0.338, 0.535, 0.267, 0.54],
       [0.352, 0.125, 0.42, 0.145, 0.42, 0.525, 0.352, 0.535],
       [0.437, 0.155, 0.467, 0.165, 0.467, 0.53, 0.437, 0.53],
@@ -301,10 +303,11 @@ const {
       ],
       [
         0.788, 0.07, 0.858, 0.062, 0.864, 0.118, 0.876, 0.122, 0.874, 0.15, 0.863, 0.178, 0.874, 0.205, 0.872,
-        0.232, 0.884, 0.24, 0.884, 0.275, 0.86, 0.3, 0.868, 0.326, 0.896, 0.33, 0.914, 0.31, 0.945, 0.3,
+        0.232, 0.884, 0.24, 0.884, 0.271, 0.897, 0.271, 0.904, 0.292, 0.926, 0.292, 0.926, 0.22, 0.945, 0.22,
         0.945, 0.37, 0.918, 0.35, 0.9, 0.352, 0.885, 0.39, 0.856, 0.388, 0.838, 0.425, 0.818, 0.42, 0.803,
         0.44, 0.806, 0.458, 0.788, 0.458,
       ],
+      [0.717, 0.437, 0.731, 0.437, 0.732, 0.458, 0.716, 0.458],
     ],
     22: [0.19, 0.21, 0.82, 0.21, 0.82, 0.57, 0.19, 0.57],
     24: [
@@ -813,15 +816,26 @@ const {
       backs.set(key, old)
       return old
     }
+    const c = paintBack(spot, term, wash)
+    if (!c) return null
+    backs.set(key, c)
+    if (backs.size > 6) backs.delete(backs.keys().next().value)
+    return c
+  }
+  // 장소 한 곳을 큰 캔버스에 그린다. 바탕 그림이 아직 없으면 null 이다.
+  function paintBack(spot, term, wash) {
     const c = sheetOf(W, H),
       g = c.getContext('2d')
     g.imageSmoothingEnabled = false
+    const lamp = !spot.fresh && spot.no in lampRooms && /lamp|night/.test(wash)
+    let dusky = null
     if (spot.painted) g.drawImage(spot.painted(), 0, 0, W, H)
     else {
       const pic = gallery[spot.sheet]
       if (!pic || !inHand.has(spot.sheet)) return null
-      const noon = spot.noon && !spot.fresh && !wash.includes('night') && noonRoom(),
-        painted = noon || (!spot.fresh && seasonal(spot.no, term))
+      const noon = spot.noon && !spot.fresh && !wash.includes('night') && noonRoom()
+      dusky = lamp && evening(spot.no, term)
+      const painted = noon || dusky || (!spot.fresh && seasonal(spot.no, term))
       if (painted) {
         const [x, y, k] = spot.shot || [0, 0, 1]
         g.drawImage(painted, x * CW, y * CH, k * CW, k * CH, 0, 0, W, H)
@@ -831,11 +845,8 @@ const {
       if (term === 'winter') cover(g, '#e2e8fb', 'multiply')
       if (term === 'fall') cover(g, '#fff0dc', 'multiply')
     }
-    const lamp = !spot.fresh && spot.no in lampRooms && /lamp|night/.test(wash)
-    if (lamp) lampLight(g, spot)
+    if (lamp) lampLight(g, spot, dusky)
     else for (const kind of new Set(wash.split('+'))) repaintLight(g, kind, spot)
-    backs.set(key, c)
-    if (backs.size > 6) backs.delete(backs.keys().next().value)
     return c
   }
   function cover(g, col, mode = 'source-over', alpha = 1) {
@@ -870,12 +881,12 @@ const {
         [290, 4, 70],
       ],
       lit: [
-        [437, 62],
-        [446, 62],
-        [458, 78],
-        [474, 62],
-        [448, 91],
-        [474, 92],
+        [443, 64, 5],
+        [451, 64, 5],
+        [471, 61, 5],
+        [460, 76, 5],
+        [443, 89, 5],
+        [471, 88, 5],
       ],
     },
     15: {
@@ -900,9 +911,9 @@ const {
     24: {
       lamp: [[320, 6, 200]],
       lit: [
-        [60, 78],
-        [78, 92],
-        [170, 100],
+        [84, 75, 4],
+        [89, 86, 4],
+        [78, 97, 4],
       ],
     },
     0: {
@@ -966,6 +977,157 @@ const {
   const K = W / CW
   // 밤이면 등을 켜는 방. 1 은 노란 등, 0 은 흰 형광등이다.
   const lampRooms = { 0: 1, 15: 1, 21: 1, 30: 1, 2: 0, 5: 0, 24: 0 }
+  // 창 앞에 선 화분 자리(553x310 칸 기준). 밤에는 잎과 꽃만 남기고 사이로 보이는 바깥을 어둡게 한다.
+  const pots = {
+    0: [
+      '194,122 246,122 246,206 201,206 201,186 194,186',
+      '178,131 187,131 187,186 178,186',
+      '296,154 357,154 357,204 296,204',
+      '426,122 458,122 458,163 426,163',
+    ],
+    21: [
+      '350,101 391,101 391,141 350,141',
+      '443,104 522,104 522,133 493,133 493,141 443,141',
+      '515,133 522,133 522,141 515,141',
+      '473,18 523,14 523,70 514,70 514,92 498,92 495,84 488,84 478,72 473,36',
+    ],
+    24: ['5,76 52,76 52,146 46,146 46,128 5,128', '62,84 80,84 80,146 62,146'],
+    30: ['260,85 298,85 298,150 280,150 280,130 260,130'],
+  }
+  const leafy = (r, g, b) =>
+    (g > r - 10 && g > b + 14 && b < 110) ||
+    (r > 120 && g > b + 70 && b < 135) ||
+    (r > g + 50 && r > b + 22) ||
+    (r + g + b < 170 && b < r + 14)
+  // 밤이면 없어야 할 햇살. [자리, 이보다 밝으면 햇살(빨강, 초록, 파랑), 그 자리의 본래 색]
+  const sunlit = {
+    2: [
+      ['391,57 553,46 553,167 391,162', [105, 100, 0], [60, 84, 71]],
+      ['388,178 553,178 553,244 498,244 498,212 503,208 503,199 388,196', [230, 184, 124], [207, 155, 140]],
+      ['368,92 386,92 386,120 368,120', [236, 190, 136], [212, 156, 137]],
+      ['303,147 371,147 371,202 303,202', [230, 148, 0], [188, 114, 76]],
+      ['470,252 553,250 553,310 470,310', [232, 166, 0], [180, 120, 107]],
+      ['350,268 470,268 470,310 350,310', [232, 166, 0], [180, 120, 107]],
+    ],
+    21: [
+      ['88,172 129,165 129,292 88,292', [248, 210, 0], [241, 190, 149]],
+      ['108,138 120,138 120,162 108,162', [248, 210, 0], [240, 189, 149]],
+      ['136,194 185,190 185,296 136,306', [212, 184, 0], [189, 158, 122]],
+      ['186,190 232,183 232,284 186,296', [212, 184, 0], [165, 151, 123]],
+      ['328,24 340,24 340,152 328,152', [246, 208, 150], [225, 176, 150]],
+      ['228,296 305,292 305,310 228,310', [235, 200, 0], [199, 142, 116]],
+    ],
+  }
+  // 불 켠 저녁의 방. 창밖을 밤으로 바꾸고 벽과 가구에 비친 햇살을 지운다.
+  function evening(no, term) {
+    const key = 'night' + no + term
+    if (repainted.has(key)) return repainted.get(key)
+    const c = sheetOf(CW, CH),
+      g = c.getContext('2d', { willReadFrequently: true }),
+      base = seasonal(no, term),
+      n = CW * CH
+    drawCell(g, gallery[bgName(no)], no % 9, 0, 0, CW, CH)
+    let made = null
+    try {
+      const raw = g.getImageData(0, 0, CW, CH).data
+      if (base) g.drawImage(base, 0, 0)
+      const shot = g.getImageData(0, 0, CW, CH),
+        d = shot.data
+      for (const rule of sunlit[no] || []) unshine(raw, d, rule)
+      const m = sheetOf(CW, CH).getContext('2d', { willReadFrequently: true })
+      m.scale(CW / W, CH / H)
+      if (panes[no]) {
+        glass(m, { no })
+        m.fillRect(0, 0, W, H)
+      }
+      const pane = m.getImageData(0, 0, CW, CH).data,
+        zone = pots[no] && maskOf(pots[no]),
+        // 화분 자리에서 잎이 아닌 점은 0, 나머지는 1
+        leaf = new Uint8Array(n).fill(1)
+      if (zone)
+        for (let j = 0; j < n * 4; j += 4)
+          if (zone[j + 3] > 127 && !leafy(raw[j], raw[j + 1], raw[j + 2])) leaf[j / 4] = 0
+      for (let i = 0; i < n; i++) {
+        const j = i * 4
+        let a = pane[j + 3] / 255
+        if (zone && a < 1 && zone[j + 3] > 127) {
+          // 혼자 떨어진 점은 잎이 아니고, 잎에 둘러싸인 점은 잎이다.
+          const up = i - CW,
+            low = i + CW
+          const near =
+            leaf[i - 1] +
+            leaf[i + 1] +
+            leaf[up - 1] +
+            leaf[up] +
+            leaf[up + 1] +
+            leaf[low - 1] +
+            leaf[low] +
+            leaf[low + 1]
+          if (leaf[i] ? near < 3 : near < 7) a = 1
+        }
+        if (!a) continue
+        // 남색을 곱하고 그 위에 짙은 남색을 0.42 만큼 덮는다.
+        d[j] += (d[j] * 0.173 + 14.7 - d[j]) * a
+        d[j + 1] += (d[j + 1] * 0.196 + 17.6 - d[j + 1]) * a
+        d[j + 2] += (d[j + 2] * 0.378 + 42.8 - d[j + 2]) * a
+      }
+      g.putImageData(shot, 0, 0)
+      g.fillStyle = '#ffd982'
+      for (const [x, y, size = 6] of lamps[no]?.lit || [])
+        if (pane[(Math.round(y + size / 2) * CW + Math.round(x + size / 2)) * 4 + 3] > 200)
+          g.fillRect(x, y, size, Math.round(size * 1.2))
+      made = c
+    } catch {
+      // 파일을 바로 연 화면에서는 색을 읽을 수 없어 창유리 자리만 어둡게 덮는다.
+    }
+    repainted.set(key, made)
+    return made
+  }
+  // 햇살 한 조각을 그 자리의 본래 색으로 덮는다. 번진 가장자리까지 두 겹 넓혀 지운다.
+  function unshine(raw, d, [area, [r, gr, b], own]) {
+    const inside = maskOf([area]),
+      hit = new Uint8Array(CW * CH),
+      dim = own[0] * 0.3 + own[1] * 0.59 + own[2] * 0.11,
+      lumAt = (j) => raw[j] * 0.3 + raw[j + 1] * 0.59 + raw[j + 2] * 0.11
+    const spots = words(area).map((p) => p.split(',').map(Number)),
+      span = (k, end) => [
+        Math.max(1, Math.min(...spots.map((p) => p[k]))),
+        Math.min(end - 1, Math.max(...spots.map((p) => p[k]))),
+      ],
+      [x0, x1] = span(0, CW),
+      [y0, y1] = span(1, CH)
+    const sweep = (each) => {
+      for (let y = y0; y < y1; y++)
+        for (let i = y * CW + x0; i < y * CW + x1; i++) if (inside[i * 4 + 3] > 127) each(i, i * 4)
+    }
+    let sum = 0,
+      count = 0
+    sweep((i, j) => {
+      if (raw[j] < r || raw[j + 1] < gr || raw[j + 2] < b) return
+      hit[i] = 1
+      sum += lumAt(j)
+      count++
+    })
+    const near = (v, ring) => v > 0 && v < ring
+    for (const ring of [2, 3])
+      sweep((i, j) => {
+        if (hit[i] || lumAt(j) <= dim * 1.04) return
+        if (
+          near(hit[i - 1], ring) ||
+          near(hit[i + 1], ring) ||
+          near(hit[i - CW], ring) ||
+          near(hit[i + CW], ring)
+        )
+          hit[i] = ring
+      })
+    sweep((i, j) => {
+      if (!hit[i]) return
+      const k = hit[i] > 1 ? 1 : 0.55 + (0.45 * lumAt(j) * count) / sum
+      d[j] = own[0] * k
+      d[j + 1] = own[1] * k
+      d[j + 2] = own[2] * k
+    })
+  }
   // 창유리 자리만 남기고 가린다. 화분과 스탠드는 구멍으로 빼 둔다.
   function glass(g, spot) {
     const [sx, sy, sk] = (!spot.fresh && spot.shot) || [0, 0, 1],
@@ -979,11 +1141,11 @@ const {
     g.clip('evenodd')
   }
   // 등을 켠 부엌과 자습실. 창밖만 밤이고 식탁 둘레는 환하다.
-  function lampLight(g, spot) {
+  function lampLight(g, spot, painted) {
     const { lamp = [], lit = [] } = lamps[spot.no] || {},
       [sx, sy, sk] = spot.shot || [0, 0, 1],
       at = (x, y) => [((x / CW - sx) / sk) * W, ((y / CH - sy) / sk) * H]
-    if (panes[spot.no]) {
+    if (panes[spot.no] && !painted) {
       g.save()
       glass(g, spot)
       cover(g, '#4c56a6', 'multiply')
@@ -3413,6 +3575,7 @@ const {
   // 새 그림이 도착하면 흩어지듯 바꿔 끼운다.
   function arrived(name) {
     if (name === 'icons') dressIcons()
+    develop()
     if (!play) return
     const uses =
       play.spot.art?.[0] === name ||
@@ -3884,33 +4047,72 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
       'background-repeat:no-repeat;image-rendering:auto}'
     document.head.append(css)
   }
-  // 코드로 그린 장소를 태그에 넣을 수 있게 한 번만 떠 둔다.
-  const urls = new Map()
-  const urlOf = (c) => {
-    if (!urls.has(c)) urls.set(c, `url(${c.toDataURL('image/webp', 0.9)})`)
-    return urls.get(c)
+  // 무대에서 고쳐 그리는 곳(불 켠 밤의 방, 철 따라 칠한 나무, 코드로 그린 곳)은 그 모습을 작게 떠서 사진으로 쓴다.
+  // 화면이 멈칫하지 않게 쉬는 틈에 한 장씩 뜨고, 주소는 CSS 변수에 담아 문서 전체가 나눠 쓴다.
+  const prints = new Map(),
+    darkroom = [],
+    whenIdle = (f) => window.requestIdleCallback?.(f, { timeout: 500 }) || setTimeout(f, 30)
+  let developing = 0
+  function printVar(spot, term) {
+    const key = [spot.no, spot.draw, spot.noon, spot.wash, spot.shot, term].join('|')
+    if (!prints.has(key)) {
+      prints.set(key, '--print' + prints.size)
+      darkroom.push([prints.get(key), spot, term])
+      develop()
+    }
+    return prints.get(key)
+  }
+  function develop() {
+    developing ||= whenIdle(() => {
+      developing = 0
+      // 바탕 그림이 아직 안 온 것은 도착할 때 다시 뜬다.
+      const i = darkroom.findIndex(([, spot]) => sketches[spot.draw] || inHand.has(bgName(spot.no)))
+      if (i < 0) return
+      const [[name, spot, term]] = darkroom.splice(i, 1)
+      try {
+        const c = sheetOf(CW, CH),
+          g = c.getContext('2d'),
+          real = settle({ ...spot, art: null })
+        g.imageSmoothingQuality = 'high'
+        g.drawImage(paintBack(real, term, real.wash || ''), 0, 0, CW, CH)
+        const root = document.documentElement.style
+        root.setProperty(name, `url(${c.toDataURL('image/jpeg', 0.9)})`)
+        root.setProperty(name + 's', '100% 100%')
+        root.setProperty(name + 'p', '0 0')
+        root.setProperty(name + 'b', 'normal')
+      } catch {
+        // 파일을 바로 연 화면에서는 그림을 떠낼 수 없다. 색만 누른 지금 그림으로 둔다.
+      }
+      develop()
+    })
+  }
+  const shades = {
+    dawn: 'linear-gradient(#8f97d6,#eab0a0)',
+    lamp: 'linear-gradient(#c99a8a,#8d6f96)',
+    night: 'linear-gradient(#8487cf,#a58ec6)',
   }
   // 장소 그림을 배경으로 까는 CSS. 새 그림이 있으면 위에 얹고, 받는 동안에는 지금 그림이 보인다.
   function photoCss(place, s) {
     const o = typeof s === 'number' ? facts(null, s) : facts(s),
       spot = findPlace(place, o),
-      layers = []
+      // 언제 찍은 사진인지 모르면 철 따라 칠하지 않는다.
+      term = s == null ? '' : termOf(o.month)
+    const layers = [[sharedUrl(bgName(spot.no)), ...cropBox(3, 3, spot.no % 9, placePart(spot.shot))]]
     if (spot.art && listed(spot.art[0])) {
-      later([spot.art[0]])
-      layers.push([sharedUrl(spot.art[0]), ...cropBox(3, 3, spot.art[1], placePart(wholeOf(spot.art[0])))])
+      const [sheet, cell] = spot.art
+      later([sheet])
+      layers.unshift([sharedUrl(sheet), ...cropBox(3, 3, cell, placePart(wholeOf(sheet)))])
+      return stack(inHand.has(sheet) ? layers.slice(0, 1) : layers)
     }
-    if (!layers.length || !inHand.has(spot.art[0])) {
-      const own = sketches[spot.draw]?.() || (spot.noon && noonRoom())
-      if (own) return stack([...layers, [urlOf(own), '100% 100%', '0 0']])
-      if (!layers.length && spot.wash && spot.light !== 'l')
-        layers.push([
-          spot.wash === 'dawn' ? 'linear-gradient(#8f97d6,#eab0a0)' : 'linear-gradient(#8487cf,#a58ec6)',
-          '100% 100%',
-          '0 0',
-        ])
-      layers.push([sharedUrl(bgName(spot.no)), ...cropBox(3, 3, spot.no % 9, placePart(spot.shot))])
-    }
-    return stack(layers, layers[0][0].startsWith('linear') ? ';background-blend-mode:multiply' : '')
+    const grown = homeTerm[spot.no] !== term && (leaves[spot.no] || []).some((r) => r.to[term])
+    if (!spot.draw && !spot.noon && !spot.wash && !grown) return stack(layers)
+    if (spot.wash) layers.unshift([shades[spot.wash], '100% 100%', '0 0'])
+    const v = printVar(spot, grown ? term : ''),
+      pick = (i) => layers.map((l) => l[i]).join(',')
+    return (
+      `background-image:var(${v},${pick(0)});background-size:var(${v}s,${pick(1)});` +
+      `background-position:var(${v}p,${pick(2)});background-blend-mode:var(${v}b,multiply)`
+    )
   }
   // 장소 사진 한 장. s 나 달 번호를 주면 그달의 거실이 나온다. CSS 만 필요하면 photo.css 를 부른다.
   const photo = Object.assign((place = 0, s) => frameOf(photoCss(place, s), placeName(place)), {

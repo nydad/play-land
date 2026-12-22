@@ -477,7 +477,7 @@ const Sound = (() => {
     nap = null,
     asleep = false,
     wokeAt = 0
-  let master, music, effectsBus, noise, waves, vibrato
+  let master, music, effectsBus, outlet, solo, noise, waves, vibrato
   let wanted = 'none',
     tonic = 0,
     clearAt = 0,
@@ -545,7 +545,7 @@ const Sound = (() => {
       // 0.5 는 위의 곡선에 맞추는 값이고 1.45 는 전체 크기다. 게임 소리가 다른 앱보다 작거나 크면 여기만 고친다
       master = gain(gain(roof, 0.5 * 1.45), 1)
       music = gain(master, 1)
-      effectsBus = gain(master, 1)
+      outlet = effectsBus = gain(master, 1)
       noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
       const data = noise.getChannelData(0)
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
@@ -877,8 +877,8 @@ const Sound = (() => {
     return Math.abs(near[0]) <= Math.abs(near[1]) ? near[0] : near[1]
   }
   let size = 1
-  const tone = (t, f, len, vol, o) => blip(effectsBus, t, f, len, vol * size, o),
-    air = (t, len, vol, o) => hiss(effectsBus, t, len, vol * size, o)
+  const tone = (t, f, len, vol, o) => blip(outlet, t, f, len, vol * size, o),
+    air = (t, len, vol, o) => hiss(outlet, t, len, vol * size, o)
   // 종소리. 살짝 어긋난 배음이 맥놀이를 만들어 쇠가 울리는 느낌이 난다.
   function ring(t, f, len, vol) {
     const hz = pitch(midi(f) + shift())
@@ -1035,8 +1035,8 @@ const Sound = (() => {
     },
     heart(t) {
       for (const at of [0, 0.6]) {
-        beat(effectsBus, t + at, 175, 0.3 * size)
-        beat(effectsBus, t + at + 0.17, 150, 0.22 * size)
+        beat(outlet, t + at, 175, 0.3 * size)
+        beat(outlet, t + at + 0.17, 150, 0.22 * size)
       }
       run('e5 g5', 0.09, (n, at) => tone(t + 0.8 + at, n, 0.65, 0.06, { wave: 'flute', a: 0.05 }))
     },
@@ -1108,7 +1108,7 @@ const Sound = (() => {
     letter: [1.09, 700],
     alert: [0.85, 1000],
     cheer: [1.39, 1700],
-    stamp: [0.68, 400],
+    stamp: [0.56, 400],
     tick: [1.35],
     whoosh: [1.8],
     success: [0.61, 2400],
@@ -1124,6 +1124,16 @@ const Sound = (() => {
     calendar: [0.99, 500],
     pay: [0.74, 500],
     academy: [1.2, 500],
+  }
+  // 가락이 있는 긴 소리. 이것끼리 겹치면 조가 다른 두 노래가 부딪히므로, 새것이 오면 앞의 것이 물러난다
+  const melodies = ['success', 'fail', 'schoolbell', 'sad', 'jingle']
+  function alone(now) {
+    const before = solo
+    solo = gain(effectsBus)
+    if (!before) return solo
+    before.gain.setTargetAtTime(0, now, 0.03)
+    setTimeout(() => before.disconnect(), 400)
+    return solo
   }
   // 손짓한 뒤에도 브라우저가 끝내 막고 있으면 쌓아 두지 않는다. 나중에 한꺼번에 터진다.
   const ready = () => on && ctx && !hidden() && (ctx.state === 'running' || performance.now() - wokeAt < 600)
@@ -1151,9 +1161,11 @@ const Sound = (() => {
           layers.push(open(l.name, now))
         }
     }
+    if (melodies.includes(name)) outlet = alone(now)
     size = volume
     effects[name](t, past.n, past.times++)
     size = 1
+    outlet = effectsBus
   }
   function notes(list = [523, 659], long = false) {
     if (!ready()) return

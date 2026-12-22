@@ -266,22 +266,38 @@ for (const type of ['keydown', 'keyup'])
 // 현강 접수. 10시 정각에 한 번, 기다리는 동안은 참기, 들어가면 빨리.
 function rushView() {
   const { t, el, sfx, talk, intro, play, loop, after, pop, flash, shake, mix, keyHint, sir } = miniKit
-  const dorm = s.repeatMode === 3 && s.turn % 12 < 10
-  const scene = { place: 'screen', who: 'me', face: 'uneasy', alarm: 'academy' }
+  const dorm = s.repeatMode === 3 && s.turn % 12 < 10,
+    again10 = year(s) > 9
+  // 국어, 수학, 영어 가운데 제일 뒤처진 과목의 반을 찾는다.
+  const weak = [1, 0, 2].sort((a, b) => s[skills[a]] - s[skills[b]])[0],
+    seat = 'live:' + weak,
+    what = dorm ? '주말 특강' : '주말 ' + skills[weak] + ' 현강'
+  // 재수하는 해에는 옆집 아이도 단짝도 벌써 대학에 갔을 수 있다.
+  const rival = again10 ? '재수생 학부모방' : '{이웃} 엄마',
+    pal = dorm ? '같은 방 친구' : again10 ? '같이 재수하는 친구' : '{친구}'
+  // 기숙 학원 일은 최 실장이 아니라 그 학원 상담실이 받는다.
+  const clerk = dorm ? '기숙 학원 상담실' : '최 실장',
+    desk = dorm ? 'meOnly' : 'choi',
+    first = dorm ? '지난달에 듣던 학생' : '재원생'
+  const scene = dorm
+    ? { place: 'bootcamp', who: 'child', face: 'uneasy', alarm: 'phone' }
+    : { place: 'screen', who: 'me', face: 'uneasy', alarm: 'academy' }
   // 자리를 잡으면 시간표의 어느 날이 바뀔지 먼저 보고, 그 요일 반을 찾게 한다.
   const seatDay = () => {
-    if (dorm || typeof changeBoard !== 'function' || s.board.includes('live:1')) return -1
+    if (dorm || typeof changeBoard !== 'function' || s.board.includes(seat)) return -1
     const copy = structuredClone(s)
     copy.flags.classUntil = s.turn + 5
-    changeBoard(copy, '+live:1')
-    return copy.board.findIndex((k, i) => k === 'live:1' && s.board[i] !== k)
+    changeBoard(copy, '+' + seat)
+    return copy.board.findIndex((k, i) => k === seat && s.board[i] !== k)
   }
   const day = seatDay(),
     [mine, other] = day === 6 ? ['일요일', '토요일'] : ['토요일', '일요일'],
     goal = mine + ' 오전 오답반'
-  const fee = !dorm && typeof slotCost === 'function' ? slotCost(s, 'live:1') : 0
+  const fee = !dorm && typeof slotCost === 'function' ? slotCost(s, seat) : 0
   const wrong = {
-    [mine + ' 오후 오답반']: '오후 반이에요. {친구}이랑/랑 약속 있는 시간이에요.',
+    [mine + ' 오후 오답반']: dorm
+      ? '오후 반이에요. 그때는 빨래하는 시간이에요.'
+      : '오후 반이에요. {친구}이랑/랑 약속 있는 시간이에요.',
     [other + ' 오전 오답반']: other + ' 반이에요. 그날은 늦잠 자는 날이에요.',
     [mine + ' 오전 개념반']: '개념반이에요. 작년에 두 번 들은 수업이에요.',
   }
@@ -324,14 +340,18 @@ function rushView() {
     stage = next
     const pages = {
       wait: () =>
-        '<h2>주말 현강 접수</h2><p data-m="say" class="mini-say">아직 접수 시간이 아니에요.</p>' +
+        '<h2>' +
+        what +
+        ' 접수</h2><p data-m="say" class="mini-say">아직 접수 시간이 아니에요.</p>' +
         '<div class="mini-seat"><small>남은 자리</small><b>40</b></div>' +
         '<div class="mini-seat"><small>지금 이 화면을 보는 사람</small><b data-m="crowd">' +
         crowd() +
         '</b></div>' +
         btn('새로고침', refresh, 'gold primary wide'),
       busy: () =>
-        '<h2>주말 현강 접수</h2><div class="mini-spin"><i></i></div>' +
+        '<h2>' +
+        what +
+        ' 접수</h2><div class="mini-spin"><i></i></div>' +
         '<p data-m="say" class="mini-say">불러오는 중이에요.</p>' +
         btn('새로고침', () => {}, 'wide', true),
       queue: () =>
@@ -392,7 +412,7 @@ function rushView() {
     sfx('bad')
     shake('web')
     pop('page', '+240명', 'bad')
-    said || chat('{이웃} 엄마', '새로고침 계속 누르면 들어가져요!! 저는 그랬어요 ㅎㅎ')
+    said || chat(rival, '새로고침 계속 누르면 들어가져요!! 저는 그랬어요 ㅎㅎ')
     said = 1
   }
   function choose(name) {
@@ -491,7 +511,7 @@ function rushView() {
         el('clock').classList.add('open')
         if (stage === 'wait') say('접수가 시작됐어요. 새로고침을 눌러요!')
       }
-      if (second === -4) chat('{이웃} 엄마', '저는 벌써 들어왔는데요? ㅎㅎ')
+      if (second === -4) chat(rival, '저는 벌써 들어왔는데요? ㅎㅎ')
     }
     if (time > 0 && !left()) return finish(false)
     if (stage === 'busy' && (busy -= dt) <= 0) {
@@ -538,11 +558,11 @@ function rushView() {
         '<p class="mini-rule">' +
         (dorm
           ? '등록하면 이번 달 주말마다 오답 특강을 들어요.'
-          : '등록하면 여섯 달 동안 ' + mine + '마다 수학 현강이 있어요.' + price) +
+          : '등록하면 여섯 달 동안 ' + mine + '마다 ' + skills[weak] + ' 현강이 있어요.' + price) +
         '</p>' +
         stack(
           btn('등록하고 다닌다', () => join(0), 'gold primary') +
-            btn(t('이 자리를 {친구}에게 넘긴다'), give, 'mint')
+            btn(t('이 자리를 ' + pal + '에게 넘긴다'), give, 'mint')
         )
     )
   }
@@ -550,13 +570,15 @@ function rushView() {
     if (dorm) s.examPractice += 0.7
     else {
       s.flags.classUntil = s.turn + 5
-      s.flags.classSubject = 1
-      if (day >= 0) changeBoard(s, '+live:1')
+      s.flags.classSubject = weak
+      if (day >= 0) changeBoard(s, '+' + seat)
     }
     award(
       goal,
       (book ? '교재는 세 권이었다. 그중 한 권은 우리 집에도 있는 책이었다. ' : '') +
-        '첫날 아침 7시 40분, {아이}이/가 양말을 짝짝이로 신고 나왔다. “오전이라며. 이건 새벽이잖아.”',
+        (dorm
+          ? '첫 수업은 아침 7시 40분이었다. 그날 저녁 {아이}이/가 전화로 따졌다. “오전이라며. 이건 새벽이잖아.”'
+          : '첫날 아침 7시 40분, {아이}이/가 양말을 짝짝이로 신고 나왔다. “오전이라며. 이건 새벽이잖아.”'),
       '열정+3 피로+2' + (book ? ' 현금-' + book : ''),
       { place: dorm ? 'bootcamp' : 'liveClass', who: 'child', face: 'sleepy' },
       null,
@@ -566,11 +588,15 @@ function rushView() {
   function give() {
     award(
       '자리를 넘긴 날',
-      '전화를 받은 {친구}이/가 소리를 질렀다. 대기 31번이었다고 한다. {아이}은/는 ' +
-        mine +
-        '에 열한 시까지 잤다.',
+      dorm
+        ? '같은 방 친구가 소리를 지르다 사감 선생님께 혼났다. 대기 31번이었다고 한다. {아이}은/는 그 시간에 밀린 빨래를 했다.'
+        : '전화를 받은 ' +
+            (again10 ? '친구가' : '{친구}이/가') +
+            ' 소리를 질렀다. 대기 31번이었다고 한다. {아이}은/는 ' +
+            mine +
+            '에 열한 시까지 잤다.',
       '친구+4 피로-3',
-      { place: 'living', who: 'child', face: 'giggle' }
+      { place: dorm ? 'dorm' : 'living', who: 'child', face: 'giggle' }
     )
   }
   function skip() {
@@ -586,8 +612,8 @@ function rushView() {
   // 대기 번호의 배신. 줄어들던 숫자가 재원생 앞에서 다시 늘어난다.
   function waiting() {
     talk(
-      { place: 'academyDesk', who: 'choi', tone: 'awkward', alarm: 'academy' },
-      '최 실장',
+      { place: 'academyDesk', who: desk, tone: 'awkward', alarm: 'academy' },
+      clerk,
       '“' + sir() + ', 대기 2번이시면 거의 되신 거예요. 저희가 바로 연락드릴게요.”'
     )
     write(
@@ -595,14 +621,14 @@ function rushView() {
         '<p class="mini-rule">거의 다 왔어요. 어떻게 할까요?</p>' +
         stack(
           btn('순서가 올 때까지 기다린다', line, 'gold primary') +
-            btn('최 실장에게 전화해 본다', call, 'option') +
+            btn(clerk + (dorm ? '에' : '에게') + ' 전화해 본다', call, 'option') +
             btn('이번에는 접는다', skip, 'pale')
         )
     )
   }
   function line() {
     const lucky = roll(s, 'waiting') < 0.3
-    play({ place: 'academyDesk', who: 'choi', tone: 'call' }, '대기 순서', '화면을 켜 둔 채 저녁을 차렸다.')
+    play({ place: 'academyDesk', who: desk, tone: 'call' }, '대기 순서', '화면을 켜 둔 채 저녁을 차렸다.')
     write(
       header('접수 마감', '대기 순서') +
         '<div class="mini-count big" data-m="count">2번</div>' +
@@ -618,15 +644,15 @@ function rushView() {
       turn('1번', '다음 차례예요!', 'good')
       after(1900, () => {
         if (lucky) turn('0번', '전화가 울려요.', 'phone')
-        else turn('14번', '재원생이 먼저예요.', 'fail', true)
+        else turn('14번', first + '이 먼저예요.', 'fail', true)
         after(1700, () => (lucky ? seated('') : betrayed()))
       })
     })
   }
   function call() {
     talk(
-      { place: 'academyDesk', who: 'choi', tone: 'smile' },
-      '최 실장',
+      { place: 'academyDesk', who: desk, tone: 'smile' },
+      clerk,
       '“아, 자리가 하나 있긴 하세요. 그런데 교재비가 따로세요. 9만 원이세요.”'
     )
     write(
@@ -647,10 +673,14 @@ function rushView() {
       '대기 14번',
       '“' +
         sir() +
-        ', 재원생 먼저 받다 보니까요. 그래도 14번이면 희망이 있으세요.” 희망은 무료였다. ' +
-        '{아이}은/는 점심시간에 수학 선생님을 찾아갔다. 그것도 무료였다.',
-      '수학+1 스트레스+1',
-      { place: 'academyDesk', who: 'choi', tone: 'awkward' }
+        ', ' +
+        first +
+        '부터 받다 보니까요. 그래도 14번이면 희망이 있으세요.” 희망은 무료였다. ' +
+        '{아이}은/는 점심시간에 ' +
+        skills[weak] +
+        ' 선생님을 찾아갔다. 그것도 무료였다.',
+      skills[weak] + '+1 스트레스+1',
+      { place: 'academyDesk', who: desk, tone: 'awkward' }
     )
   }
   intro({
@@ -658,7 +688,7 @@ function rushView() {
     name: '{이름}',
     line: dorm
       ? '“여기서는 휴대폰도 못 써. {나}이/가 대신 눌러 줘. ' + goal + '이야.”'
-      : '“꼭 ' + mine + ' 오전이야. 오후는 안 돼, {친구}이랑/랑 약속 있어.”',
+      : '“' + skills[weak] + ' 현강, 꼭 ' + mine + ' 오전이야. 오후는 안 돼, {친구}이랑/랑 약속 있어.”',
     tag: '수강 신청',
     title: '아침 10시에 열려요',
     rule: '10시가 되는 순간 새로고침을 누르고, ‘' + goal + '’을 찾아 끝까지 신청해요.',
@@ -1307,7 +1337,9 @@ function examView(item) {
         '옆 사람은 “주여”를 불렀다. 나는 “21번”을 불렀다.',
         '지하 식당에서 잔치국수가 나왔다. 면이 길어서 다들 좋아했다.',
         '누가 피아노 뚜껑을 닫았다. 영어 듣기 시간이라고 했다.',
-        '맨 뒤에 아는 얼굴이 있었다. {이웃} 엄마가 혼자 울고 있었다.',
+        again
+          ? '맨 뒤에 작년에도 본 얼굴이 있었다. 둘 다 눈인사만 하고 앞을 봤다.'
+          : '맨 뒤에 아는 얼굴이 있었다. {이웃} 엄마가 혼자 울고 있었다.',
       ],
       block: [
         ['옆자리', '“우리 손잡고 기도할까요?”', '손을 잡는다'],

@@ -78,10 +78,11 @@ const scopeOf = (statements, parent) => {
   for (const st of statements) hoist(st, names)
   return { names, parent }
 }
-const inScope = (name, scope) => {
-  for (let at = scope; at; at = at.parent) if (at.names.has(name)) return true
-  return false
+const homeOf = (name, scope) => {
+  for (let at = scope; at; at = at.parent) if (at.names.has(name)) return at
+  return null
 }
+const inScope = (name, scope) => !!homeOf(name, scope)
 
 const uses = new Map() // 전역 이름 → 부르는 횟수
 const faults = ledger(),
@@ -151,6 +152,8 @@ function scan(file, source) {
       return visit(node.body, inner)
     }
     if (node.type === 'VariableDeclarator') {
+      // 그림판(canvas)을 s 라고 부르는 자리에서는 s.fillStyle 이 가족의 칸이 아니다.
+      if (node.id.name === 's' && node.init?.callee?.property?.name === 'getContext') scope.canvas = true
       visitPattern(node.id, scope)
       return visit(node.init, scope)
     }
@@ -160,7 +163,7 @@ function scan(file, source) {
       return
     }
     if (node.type === 'MemberExpression') {
-      if (node.object.type === 'Identifier' && node.object.name === 's' && !node.computed) {
+      if (node.object.type === 'Identifier' && node.object.name === 's' && !node.computed && !homeOf('s', scope)?.canvas) {
         const key = node.property.name,
           row = states.read.get(file) || new Map()
         if (!row.has(key)) row.set(key, at(node))

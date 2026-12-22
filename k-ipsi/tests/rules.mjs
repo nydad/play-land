@@ -793,6 +793,14 @@ test('기간이 붙은 깃발은 제때 내려가고, 뒷이야기는 약속한 
   assert(item, '두 달 뒤에 와야 한다')
   assert.equal(e.openStory(s, item).echo.turn, 40)
 })
+test('어른끼리 있는 자리에서 고른 일로는 아이 마음이 움직이거나 성격을 알게 되지 않는다', () => {
+  const s = at(40)
+  s.temper.reason = false
+  const talk = tale('grown', { who: 'moms', pick: [['농담', { mark: '웃기', fx: '정보+3' }], ['나']] }),
+    r = e.choose(s, ask(s, talk), 0)
+  assert(!r.learned && !s.known.웃기)
+  same(r.moved.map(([k]) => k), ['정보'])
+})
 test('두 군데에서 부른 뒷이야기도 한 번만 온다', () => {
   const s = at(40),
     later = tale('once'),

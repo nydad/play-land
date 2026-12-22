@@ -25,10 +25,11 @@ for (const story of book.all.values())
     for (const next of [p.next, p.risk?.next])
       if (next && !e.storyOf(next.split(':')[0]))
         faults.add(`없는 이야기 '${next.split(':')[0]}' 로 이어진다`, `${story.id} 의 “${p.say}”`)
-for (const file of readdirSync(root).filter((f) => f.endsWith('.js'))) {
-  const page = readFileSync(resolve(root, 'index.html'), 'utf8')
-  if (!page.includes(`src="${file}"`)) continue
+const page = readFileSync(resolve(root, 'index.html'), 'utf8'),
+  called = new Set()
+for (const file of readdirSync(root).filter((f) => f.endsWith('.js') && page.includes(`src="${f}"`))) {
   const code = readFileSync(resolve(root, file), 'utf8')
+  for (const found of code.matchAll(/\b(?:kind|mini):\s*'(\w+)'|\b(?:task|done)\(\s*'(\w+)'|\?\s*'(\w+)'\s*:\s*null/g)) called.add(found[1] || found[2] || found[3])
   for (const way of [/queueKey\(\s*\w+,\s*['"]([\w-]+)['"]/g, /due\.push\(\{[^}]*\bid:\s*['"]([\w-]+)['"]/g])
     for (const [, id] of code.matchAll(way)) if (!e.storyOf(id)) faults.add(`없는 이야기 '${id}' 를 예약한다`, file)
 }
@@ -43,6 +44,8 @@ for (const story of book.all.values())
   for (const p of story.pick || [])
     for (const mini of [p.mini, p.risk?.mini])
       if (mini && !itemKinds.has(mini)) faults.add(`화면이 모르는 놀이 '${mini}' 를 부른다`, `${story.id} 의 “${p.say}”`)
+// 만들어 두었지만 달력도 이야기도 부르지 않는 화면. 고장은 아니지만 아무도 못 본다.
+const lonely = [...itemKinds].filter((kind) => !called.has(kind))
 function inspect(s, where) {
   for (const k of numbers) {
     const v = s[k]
@@ -232,6 +235,7 @@ if (unseen.length) {
   const all = process.argv.includes('--unseen')
   console.log(`  한 번도 안 나온 것: ${(all ? unseen : unseen.slice(0, 24)).join(' ')}${!all && unseen.length > 24 ? ` … ${unseen.length - 24}개 더 (--unseen)` : ''}`)
 }
+if (lonely.length) console.log(`! 만들어 두었지만 달력도 이야기도 부르지 않는 화면 ${lonely.length}개: ${lonely.join(' ')}`)
 if (faults.size) {
   console.log(`\n찾은 문제 ${faults.size}가지`)
   faults.print()

@@ -75,6 +75,18 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
+/* 창 높이만큼 사이를 벌리거나 좁혀, 왼쪽 단과 끝이 맞고 낮은 창에서도 한 화면에 든다.
+   한마디가 세 줄이 되면 상자 사이가 그만큼 줄어 판 길이는 그대로다. */
+@media (min-width: 811px) {
+  .fp {
+    --air: clamp(-5px, (100vh / var(--zoom, 1) - 752px) / 5, 10px);
+  }
+  .fp-full {
+    gap: 5px;
+    min-height: clamp(0px, 100vh / var(--zoom, 1) - 155px, 648px);
+    align-content: space-between;
+  }
+}
 .fp-sr {
   position: absolute;
   width: 1px;
@@ -89,7 +101,7 @@
   --top: 104px;
   --zc: 104px;
   --zp: 82px;
-  --gap: 33px;
+  --gap: calc(33px + var(--air, 0px));
   --head: 0px;
   --all: calc(var(--top) + var(--gap) + var(--zp));
   position: relative;
@@ -448,9 +460,11 @@ button.fp-child:active:enabled {
   left: 50%;
   top: calc(var(--zp) * 0.52);
 }
+/* 두 줄이 되어도 위의 계획과 아래 얼굴 사이에 들도록 하트 가운데에 맞춘다. */
 .fp-tag {
   position: absolute;
-  bottom: 10px;
+  top: 50%;
+  transform: translateY(calc(-50% - var(--nudge, 1px)));
   width: max-content;
   max-width: calc(30cqw - 23px);
   font-size: 13px;
@@ -474,7 +488,6 @@ button.fp-child:active:enabled {
 }
 .fp-mid .fp-tag {
   top: calc(100% + 1px);
-  bottom: auto;
   left: 50%;
   max-width: none;
   transform: translateX(-50%);
@@ -493,7 +506,7 @@ button.fp-child:active:enabled {
   padding: 8px 10px 9px;
 }
 .fp-box {
-  padding: 7px 10px 9px;
+  padding: calc(7px + var(--air, 0px) / 2) 10px calc(9px + var(--air, 0px) / 2);
 }
 .fp-words {
   margin: 0;
@@ -718,6 +731,10 @@ button.fp-next:hover:enabled {
     --zp: 70px;
     --gap: 28px;
     --head: 112px;
+    --nudge: 6px;
+  }
+  .fp-tag {
+    max-width: calc(30cqw - 28px);
   }
   .fp-top {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
@@ -928,6 +945,58 @@ button.fp-next:hover:enabled {
     transform: translateY(40px);
   }
 }
+/* 접힌 줄이 선택지를 통째로 가릴 때 줄 위로 솟는 꼬리표. 누르면 거기까지 내려간다. */
+.fp-below {
+  display: none;
+}
+@media (max-width: 810px) {
+  /* 글쇠로 고르거나 화면을 옮길 때 접힌 줄에 가리지 않게 한다. */
+  html:has(#paper > .fp) {
+    scroll-padding-bottom: 84px;
+  }
+  button.fp-below:not([hidden]),
+  button.fp-below:not([hidden]):hover:enabled {
+    position: absolute;
+    z-index: 5;
+    right: 10px;
+    top: -29px;
+    display: block;
+    min-height: 0;
+    padding: 5px 12px 6px;
+    white-space: nowrap;
+    font:
+      700 13px/1.3 Gal,
+      monospace;
+    color: #fff4d7;
+    background: var(--violet);
+    border: 2px solid var(--ink);
+    border-bottom: 0;
+    border-radius: 7px 7px 0 0;
+    box-shadow: none;
+    transform: none;
+  }
+  .fp-below {
+    animation: fp-below 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.3) var(--wait, 0ms) both;
+  }
+  .fl-all .fp-below {
+    animation-delay: 0ms;
+  }
+  .fp-below:before {
+    content: "";
+    position: absolute;
+    inset: -4px -10px -14px;
+  }
+  .fp-below:after {
+    content: " ▼";
+    color: var(--sun);
+  }
+}
+@keyframes fp-below {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
 .fp-strip {
   --zf: 42px;
   --zh: 30px;
@@ -1116,7 +1185,8 @@ button.fp-next:hover:enabled {
     padding-block: 5px 4px;
   }
 }
-@media (max-width: 810px) and (max-height: 699px) {
+@media (max-width: 480px) and (max-height: 699px),
+  (min-width: 481px) and (max-width: 810px) and (max-height: 839px) {
   #book .fp:not([data-open="true"]) .fp-strip {
     --zf: 34px;
     --zh: 28px;
@@ -1126,18 +1196,19 @@ button.fp-next:hover:enabled {
     padding-block: 5px 4px;
   }
 }
-/* 흐르는 화면은 길이가 남는 만큼 더 보인다. 한마디, 다음 고비, 그다음 모든 막대. */
-@media (max-width: 810px) and (min-height: 760px) {
+/* 흐르는 화면은 길이가 남는 만큼 더 보인다. 한마디, 다음 고비, 그다음 모든 막대.
+   화면이 넓으면 그림이 커져 단추가 아래로 내려가니 더 길어야 한다. */
+@media (max-width: 480px) and (min-height: 760px), (max-width: 810px) and (min-height: 880px) {
   [data-view="flow"] .fp:not([data-open="true"]) .fp-mutter {
     display: flex;
   }
 }
-@media (max-width: 810px) and (min-height: 800px) {
+@media (max-width: 480px) and (min-height: 800px), (max-width: 810px) and (min-height: 915px) {
   [data-view="flow"] .fp:not([data-open="true"]) .fp-soon {
     display: flex;
   }
 }
-@media (max-width: 430px) and (min-height: 836px), (max-width: 810px) and (min-height: 960px) {
+@media (max-width: 430px) and (min-height: 836px), (max-width: 810px) and (min-height: 980px) {
   [data-view="flow"] .fp-line {
     display: grid;
   }
@@ -1363,9 +1434,13 @@ button.fp-next:hover:enabled {
     400 13px/1.3 Gal,
     monospace;
   white-space: nowrap;
-  background: #fffaf0;
+  background: var(--own, var(--ink));
   border: 1px solid var(--own, var(--ink));
   border-radius: 4px;
+}
+/* 어두운 글 상자 위에서는 이름표가 바탕에 묻히지 않게 테를 밝힌다. */
+.fl-lines .fp-set {
+  border-color: #a88fae;
 }
 .fp-set[data-owner="child"] {
   --own: var(--fp-child);
@@ -1388,11 +1463,12 @@ button.fp-next:hover:enabled {
   margin: 0 3px;
   color: #ffb6a2;
 }
-.fp-set > .fp-segs {
+.fp-chips .fp-set > .fp-segs {
   display: flex;
   flex-wrap: wrap;
   gap: 1px;
   padding: 0;
+  background: #fffaf0;
 }
 .fp-chip {
   display: inline-flex;
@@ -1617,12 +1693,24 @@ button.fp-next:hover:enabled {
   background: #fffaf0;
   border-color: var(--line);
 }
-.fp-manual .blank {
-  background: none;
-  border: 2px dashed var(--line);
+.fp-still {
+  margin: 14px 0 8px;
+  font:
+    400 14px/1.3 Gal,
+    monospace;
+  color: var(--dim);
 }
-.fp-manual .blank b {
-  font-weight: 400;
+.fp-asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fp-asks li {
+  padding: 4px 10px 5px;
+  font-size: 13px;
+  line-height: 1.4;
+  border: 2px dashed #c9a06f;
+  border-radius: 6px;
 }
 .fp-sticker {
   display: grid;
@@ -1636,11 +1724,6 @@ button.fp-next:hover:enabled {
   background: #fffdf1;
   border: 2px solid var(--ink);
   border-radius: 50%;
-}
-.blank .fp-sticker {
-  background: #ffe9b8;
-  border-style: dashed;
-  border-color: #c19463;
 }
 
 /* 살림 */
@@ -1712,8 +1795,20 @@ button.fp-next:hover:enabled {
 }
 
 /* 눌러 읽는 막대 그림 */
+.fp-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-bottom: 8px;
+}
+.fp-said small {
+  font-size: 12px;
+  color: var(--dim);
+}
 .fp-read {
-  margin: 0 0 8px;
+  margin: 0;
   font:
     700 16px/1.4 Gal,
     monospace;
@@ -1791,12 +1886,15 @@ button.fp-next:hover:enabled {
   color: #6d4a2c;
 }
 .fp-more {
-  margin-top: 10px;
+  border-bottom: 1px dashed var(--line);
 }
 .fp-more summary {
-  min-height: 40px;
-  padding: 8px 2px;
+  min-height: 44px;
+  padding: 11px 2px 10px;
   color: #17594f;
+}
+.fp-more summary:hover {
+  background: #fff3d2;
 }
 .fp-book table {
   width: 100%;
@@ -1825,10 +1923,20 @@ button.fp-next:hover:enabled {
 .fp-wide {
   overflow-x: auto;
 }
+.fp-wide :is(th, td) {
+  padding-inline: 3px;
+}
+.fp-wide :is(th, td):first-child {
+  padding-left: 6px;
+  white-space: nowrap;
+}
 
 /* 기록 */
 .fp-book .fp-save {
   margin: 0;
+}
+.fp-page button.wide {
+  min-height: 46px;
 }
 .fp-posts {
   display: grid;
@@ -1893,6 +2001,17 @@ button.fp-next:hover:enabled {
 .fp-agenda em {
   font-size: 13px;
   color: #655049;
+}
+/* 이번 달 일은 노란 이름표. 판의 '이번 달'과 같은 색이다. */
+.fp-agenda .now b,
+.fp-agenda .now em {
+  color: var(--ink);
+}
+.fp-agenda .now b {
+  background: #ffd27a;
+}
+.fp-agenda .now em {
+  font-weight: 700;
 }
 .fp-marks {
   display: grid;
@@ -1985,6 +2104,10 @@ button.fp-next:hover:enabled {
   .fp-marks {
     gap: 4px;
   }
+  .fp-marks em {
+    font-size: 12px;
+    white-space: nowrap;
+  }
   .fp-passbook {
     grid-template-columns: auto minmax(0, 1fr);
     padding: 11px 12px 10px;
@@ -2000,6 +2123,12 @@ button.fp-next:hover:enabled {
   .fp-passbook p b {
     display: inline;
     font-size: 15px;
+  }
+}
+
+@media (max-width: 374px) {
+  .fp-wide table {
+    font-size: 13px;
   }
 }
 

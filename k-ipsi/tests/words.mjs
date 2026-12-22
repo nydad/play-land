@@ -57,17 +57,25 @@ const corners = [
   { board: Array(7).fill('online:1') },
 ]
 // 그 달에 가장 가까운 상태. 조건이 있으면 조건에 맞는 것을 먼저 찾는다.
-// 그래도 없으면 조건에 적힌 깃발을 꽂고 집을 바꿔 가며 찾는다.
+// 그래도 없으면 조건에 적힌 깃발과 앞선 이야기를 겪은 것으로 치고, 집과 형편을 바꿔 가며 찾는다.
 function stateFor(list, turn, test, source = test) {
   const near = [...list].sort((a, b) => Math.abs(a.turn - turn) - Math.abs(b.turn - turn))
   if (!test) return { ...near[0], turn }
   for (const shot of near) if (safe(() => test({ ...shot, turn }))) return { ...shot, turn }
   for (const shot of near.slice(0, 6))
     for (const corner of corners) if (safe(() => test({ ...shot, turn, ...corner }))) return { ...shot, turn, ...corner }
-  const flags = [...String(source).matchAll(/(!?)on\(s, '(\w+)'\)/g)].filter(([, not]) => !not).map(([, , name]) => [name, 999])
+  const said = (pattern, value) => Object.fromEntries([...String(source).matchAll(pattern)].filter(([, not]) => !not).map(([, , name]) => [name, value]))
+  const flags = { moved: turn - 4, ...said(/(!?)on\(s, '([\w가-힣]+)'\)/g, 999) },
+    before = said(/(!?)s\.seen\['([\w-]+)'\]/g, turn - 9)
   for (const shot of near.slice(0, 6))
-    for (let i = 0; i < 24; i++) {
-      const s = { ...shot, turn, seed: shot.seed + i, flags: { ...shot.flags, ...Object.fromEntries(flags) }, registered: i % 2 ? 3 : null }
+    for (let i = 0; i < 48; i++) {
+      const s = { ...shot, ...(i % 3 ? corners[(i * 5) % corners.length] : {}), turn, seed: shot.seed + i }
+      s.flags = { ...shot.flags, ...flags }
+      s.seen = { ...shot.seen, ...before }
+      s.interests = [0, 1, 2, 3].map((k) => (k === i % 4 ? 9 : 1))
+      s.streak = Object.fromEntries(Object.keys(shot.streak).map((k) => [k, 14]))
+      s.registered = i % 2 ? 3 : null
+      s.role = ['near', 'work', 'info', 'us'][(i >> 2) % 4]
       if (safe(() => test(s))) return s
     }
   return { ...near[0], turn, forced: true }
@@ -130,11 +138,12 @@ function turnsOf(story) {
       b = e.turnOf(story.to)
     return [a, Math.floor((a + b) / 2), b]
   }
-  return story.crisis ? [30, 55, 90, 110] : [30, 60, 90, 112]
+  return story.crisis ? [30, 55, 90, 110] : [30, 60, 90, 112, 117]
 }
 for (const story of book.all.values()) {
   const turns = turnsOf(story),
-    test = story.crisis || story.if
+    // () => false 는 엔진이 때를 보아 직접 부르는 고비다.
+    test = [story.crisis, story.if].find((f) => f && !/=> false$/.test(String(f)))
   let met = !test
   homes.forEach((_, h) => {
     const s = stateFor(shots[h], turns[h % turns.length], test)

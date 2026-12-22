@@ -258,7 +258,7 @@ const {
     // 짝이 겉돌면 나만 아는 얘기가 쌓인다.
     if (gap < -18 && (m.partner < 57 || gap < -30)) return 'myside'
     if (home.burnt || home.sick) return warmth >= 50 ? 'breath' : 'repair'
-    if (home.owes >= 900 && warmth >= 52) return 'debt'
+    if (home.owes >= 700 && warmth >= 52) return 'debt'
     // 싸운 적은 없는데 내가 옆에 없던 집. 아이는 옆에 있던 사람한테 먼저 말한다.
     if (gap >= 2 && home.near < 0.15 && together < 0.27 && warmth < 64) return pushy ? 'repair' : 'uneven'
     if (warmth < 61) {
@@ -286,8 +286,13 @@ const {
       experiments: home.hobby(2) * 40,
     }
     const { creative, story, sports, experiments } = practice
-    // 멀어진 집에서는 아이가 고기를 사 주는 장면이 나올 수 없다.
+    // 멀어진 집에서는 아이가 고기를 사 주거나 먼저 연락하는 장면이 나올 수 없다. 같은 전공의 다른 장면을 쓴다.
     const far = cold(relationshipEnding(s, m, c ? 0 : -1), m)
+    const close = ([, text]) => /전화로 물었다|장 보냈다|냐고 물었더니 \{아이\}/.test(text)
+    const atWork = () => {
+      const scene = workAfterSchool(s, c, m, practice)
+      return (far && close(scene) && workingLives[c.major].slice(1).find((v) => !close(v))) || scene
+    }
     if (m.stress > 72 && m.spirit < 42)
       return [
         '뜨는 법부터 배운 사람',
@@ -312,7 +317,7 @@ const {
         'library',
       ]
     // 정해진 진로 말고 오래 해 온 일로 옮겨 가기도 한다.
-    if (c && medical.concat('초등교육').includes(c.major)) return workAfterSchool(s, c, m, practice)
+    if (c && medical.concat('초등교육').includes(c.major)) return atWork()
     if (creative >= 20 && c?.major !== '콘텐츠제작' && c?.major !== '언론영상' && risk < 0.62)
       return workingLives.콘텐츠제작[2]
     if (story >= 18 && s.국어 > 76 && (!c || (c.major !== '국어국문' && risk < 0.4)))
@@ -327,8 +332,11 @@ const {
     if (experiments >= 14 && m.steady >= 55 && (!c || (c.field !== 1 && risk < 0.5)))
       return [
         '오늘도 시제품',
-        '손바닥만 한 기계가 처음 돌아간 날, {아이}이/가 영상을 보냈다. 삼 초 뒤에 연기가 났다. 그 영상도 보냈다. ' +
-          '“이번에는 어디가 탔는지 알겠어.”',
+        far
+          ? '손바닥만 한 기계가 처음 돌아가는 영상을 {아이}이/가 인터넷에 올렸다. 삼 초 뒤에 연기가 났다. ' +
+            '밑에 ‘이번에는 어디가 탔는지 알겠다’라고 쓰여 있었다. 댓글을 썼다가 지웠다. 내 이름이 보일 것 같았다.'
+          : '손바닥만 한 기계가 처음 돌아간 날, {아이}이/가 영상을 보냈다. 삼 초 뒤에 연기가 났다. 그 영상도 보냈다. ' +
+            '“이번에는 어디가 탔는지 알겠어.”',
         'lab',
       ]
     if (!c) {
@@ -371,10 +379,12 @@ const {
       return [
         '전공은 식탁 밑에',
         '전공이랑 상관없는 회사에 다닌다. 심심해서 듣던 옆 건물 수업이 그렇게 됐다. ' +
-          '이사하던 날 {아이}이/가 대학 졸업장을 들고 물었다. “이것도 쓸 데가 있겠지?” 있었다. 식탁 다리 하나가 짧았다.',
+          (far
+            ? '이사를 도와주고 온 {친구}이/가 말해 줬다. 대학 졸업장은 식탁 다리 밑에 있다고 한다. 하나가 짧아서.'
+            : '이사하던 날 {아이}이/가 대학 졸업장을 들고 물었다. “이것도 쓸 데가 있겠지?” 있었다. 식탁 다리 하나가 짧았다.'),
         'office',
       ]
-    return workAfterSchool(s, c, m, practice)
+    return atWork()
   }
 
   // ── 당신은 어떤 부모였나 ──
@@ -852,10 +862,14 @@ const {
         : [
             [
               home.ran && trace(s, '말하지 말라고 해서요'),
-              '그날 {아이}이/가 저희 집에서 라면 두 개 먹고 잤거든요. 자면서 {나}한테 미안하대요. 잠꼬대로요.',
+              '집 나간 날 {아이}이/가 저희 집에서 라면 두 개 먹고 잤거든요. 자면서 {나}한테 미안하대요. 잠꼬대로요.',
               1,
             ],
-            [home.ran, '그날 걔가 제 전화도 안 받았어요. 다음 날 와서 빵 반쪽 주길래 그걸로 봐줬어요.', 1],
+            [
+              home.ran,
+              '집 나간 날은 걔가 제 전화도 안 받았어요. 다음 날 와서 빵 반쪽 주길래 그걸로 봐줬어요.',
+              1,
+            ],
             [
               home.burnt,
               '걔 힘들어하던 때요, 저 매일 급식 사진만 보냈거든요. 첫 답장이 ‘돈가스네’였어요.',
@@ -910,7 +924,7 @@ const {
       ],
       [
         home.burnt || home.sick,
-        '저 그때 {아이} 얘기 듣고 {이웃} 방에 가서 그냥 앉아 있다 나왔어요. 걔가 왜 왔냐고 하더라고요.',
+        '{아이} 아프다는 얘기 듣고 저 그날 {이웃} 방에 가서 그냥 앉아 있다 나왔어요. 걔가 왜 왔냐고 하더라고요.',
         1,
       ],
       [
@@ -1187,7 +1201,7 @@ const {
         '{나}이/가 결제하고 나서 “이건 투자야” 할 때마다 나 영수증 봤어. 숫자가 무서워서 그날은 진짜 열심히 했어. 다음 날은 아니고.',
       ],
       [
-        '학원 하나 더 끊었다고 했을 때 고맙다고 해야 되는데 말이 안 나왔어. 나는 그 시간에 ' +
+        '학원 하나 더 등록했다고 했을 때 고맙다고 해야 되는데 말이 안 나왔어. 나는 그 시간에 ' +
           '{나}이랑/랑 밥 먹고 싶었거든.',
         '생일에 뭐 갖고 싶냐고 해서 없다고 했더니 돈으로 줬잖아. 사실 있었어. 그날 {나}이/가 일찍 ' +
           '오는 거.',
@@ -1573,13 +1587,23 @@ const {
       '',
     ],
     [
-      '서로 안 잤다고 우겼는데',
-      '둘이 데이트하고 오라고 내보낸 날 있잖아. 피자 네 판 중에 한 판은 내가 다 먹었어. 한 조각은 거짓말이야.',
+      '접시로 덮어 둔 닭다리가',
+      '두 사람 데이트하라고 내보낸 날, 식탁에 닭다리 하나 남겨 놨잖아. 그거 지키느라 힘들었어. {친구}이/가 세 번 집어 갔고 내가 세 번 뺏었어.',
       '',
     ],
     [
-      '“왜 벌써 오셨어요?”',
-      '둘이 나가라고 했는데 한 시간 만에 들어온 날 있잖아. 이번 결혼기념일에 식당 예약해 놨어. 세 시간 안에는 집에 들어가지 마.',
+      '떡볶이 열한 그릇을',
+      '둘이 나가라고 해 놓고 애들 부른 날 있잖아. {나}이/가 들어올 때 다들 혼날 준비 하고 있었어. 근데 떡볶이를 만들더라. 걔네 아직도 그 떡볶이 얘기해.',
+      '',
+    ],
+    [
+      '집이 아까보다 깨끗했다',
+      '두 사람 데이트 갔다 온 날 집이 너무 깨끗했지? 그날 화분 하나 깨졌어. 아직 안 들킨 거 맞지?',
+      '',
+    ],
+    [
+      '열한 명이 거실에서 춤을',
+      '우리 집에서 열한 명이 춤추다가 셋이 아랫집에 사과하러 간 날 있잖아. {나}은/는 고기 냄새 나고 나는 땀 냄새 나고. 이번에 가면 그 고깃집 가자. 다 못 먹고 왔잖아.',
       '',
     ],
     [
@@ -1933,8 +1957,11 @@ const {
     apart: '편지를 사진으로 찍어 {짝}한테 보냈다. 답장 대신 전화가 왔다. 둘 다 코맹맹이 소리였다.',
   }
   // 훈련소 안에서는 할 수 없는 말. 이런 말이 들어간 편지는 다른 날에 쓴 것으로 한다.
-  const outside =
-    /혼자 살|혼자 하면서|끓여\.|그냥 걸어|환불|후배|쉬는 날|장 보러|카페|놀러 와서|이어폰|금값|보험은 내가|중고 앱|운전할 때|예약해|지하철|택시|아무도 안 들어와|이번 여름|회사에서|일할 때|마트|월세|귤을|놀다가도|면접|걸기로 한|일찍 자\./
+  const outside = new RegExp(
+    '혼자 살|혼자 하면서|끓여\\.|그냥 걸어|환불|후배|쉬는 날|장 보러|카페|놀러 와서|이어폰|금값|보험은 내가|' +
+      '중고 앱|운전할 때|예약해|지하철|택시|아무도 안 들어와|이번 여름|회사에서|일할 때|마트|월세|귤을|' +
+      '놀다가도|면접|걸기로 한|일찍 자\\.',
+  )
   // 사진 제목을 편지 속에 넣을 때는 '여름방학: ' 같은 앞말과 따옴표를 뗀다.
   const photoName = (r) => '‘' + r.title.replace(/^[^:]{2,9}: */, '').replace(/[“”‘’]/g, '') + '’'
 
@@ -2509,10 +2536,11 @@ const {
     ])
   }
 
-  // 남해에는 지하철도 엘리베이터도 없다. 결말 글에서 그 말만 바꾼다.
+  // 남해에는 지하철도 엘리베이터도 없고 버스는 한 시간에 한 대다. 결말에서 그 말과 자리만 바꾼다.
   const seaside = {
-    separate: ['엘리베이터 문이 닫힐 때까지', '버스가 모퉁이를 돌 때까지'],
-    trophy: ['지하철에서', '버스에서'],
+    separate: ['엘리베이터 문이 닫힐 때까지', '버스가 모퉁이를 돌 때까지', 'door'],
+    trophy: ['지하철에서', '밤에 부엌에 서서', 'kitchenNight'],
+    quiet: ['버스를 두 대 보냈다.', '버스를 그냥 보냈다. 다음 버스는 한 시간 뒤다.', 'busStop'],
   }
   function epilogue(s, id) {
     const c = colleges[id],
@@ -2596,7 +2624,7 @@ const {
           ? '{아이}이/가 스무 살 되던 가을에 {짝}이랑/랑 따로 살기로 했다. 이번에는 둘이 같이 정했다. '
           : '') + (sea ? endings[tie][1].replace(...sea) : endings[tie][1]),
       ),
-      homePlace: sea ? 'busStop' : endings[tie][3],
+      homePlace: sea ? sea[2] : endings[tie][3],
       day,
       dayWords,
       grownWords: tell(
@@ -2803,7 +2831,8 @@ const {
           .slice(0, open)
           .map((a, i) => {
             const last = i === Math.min(open, r.awards.length) - 1
-            return `<details class="${last ? 'fresh' : ''}" ${last ? 'open' : ''}><summary>${a.name}</summary>${awardPaper(z, a, i)}</details>`
+            const look = last ? 'class="fresh" open' : 'class="" '
+            return `<details ${look}><summary>${a.name}</summary>${awardPaper(z, a, i)}</details>`
           })
           .join('')
       : ''
@@ -2840,14 +2869,15 @@ const {
       v.top
         .map(
           ([name, n, like, text]) =>
-            `<li class="${like > 0 ? 'up' : like < 0 ? 'down' : ''}"><span>${name}</span><i><b style="width:${Math.round(
-              (n / most) * 100,
-            )}%"></b></i><em>${n}번</em>${text ? `<small>${like > 0 ? '▲' : '▼'} ${text}</small>` : ''}</li>`,
+            `<li class="${like > 0 ? 'up' : like < 0 ? 'down' : ''}"><span>${name}</span>` +
+            `<i><b style="width:${Math.round((n / most) * 100)}%"></b></i><em>${n}번</em>` +
+            (text ? `<small>${like > 0 ? '▲' : '▼'} ${text}</small></li>` : '</li>'),
         )
         .join('') +
       '</ul>' +
       (v.least
-        ? `<p class="sub">제일 적게 쓴 건 ‘${v.least[0]}’예요. ${v.least[1] ? v.least[1] + '번 했어요.' : '한 번도 안 했어요.'}</p>`
+        ? `<p class="sub">제일 적게 쓴 건 ‘${v.least[0]}’예요. ` +
+          (v.least[1] ? v.least[1] + '번 했어요.</p>' : '한 번도 안 했어요.</p>')
         : '') +
       '</div>'
     )
@@ -2923,7 +2953,8 @@ const {
     )
   }
   const stampRow = (r) =>
-    `<div class="finStampRow"><b class="finStamp ${r.id >= 0 ? '' : 'green'}">${r.id >= 0 ? '합격' : '졸업'}</b>` +
+    '<div class="finStampRow">' +
+    `<b class="finStamp ${r.id >= 0 ? '' : 'green'}">${r.id >= 0 ? '합격' : '졸업'}</b>` +
     `<div><h3>${r.title}</h3><p>${r.description || ''}</p></div></div>`
 
   // ── 결말 화면 ──
@@ -2954,7 +2985,7 @@ const {
   }
   // 결말 화면은 모두 같은 틀을 쓴다. 위에는 어디까지 왔는지, 아래에는 다음 장으로 가는 단추 하나.
   // side 는 곁들여 보는 것이다. 넓은 화면에서는 그림 아래 빈자리에, 휴대폰에서는 글 다음에 놓는다.
-  function paper(part, scene, who, words, date, body, next, { side = '', tail = '' } = {}) {
+  function paper(part, scene, who, words, date, body, next, { side = '', tail = '', go } = {}) {
     const wide = matchMedia('(min-width: 811px)').matches,
       aside = side ? `<div class="finSide">${side}</div>` : ''
     show(scene, who, words, wide ? aside : '', { date })
@@ -2965,27 +2996,19 @@ const {
         .map(([name], i) => `<li class="${i === part ? 'on' : i < part ? 'seen' : ''}" title="${name}"></li>`)
         .join('') +
       '</ol>'
-    const back = (label, cls) => (part ? btn(label, () => finaleView(part - 1), cls, false, '앞 장으로') : '')
-    write(
-      dots +
-        body +
-        (wide ? '' : aside) +
-        tail +
-        (next
-          ? `<div class="finNav">${back('<span aria-hidden="true">‹</span>', 'finBack')}${btn(
-              next,
-              () => finaleView(part + 1),
-              'gold primary',
-            )}</div>`
-          : back('앞 장으로', 'text wide')),
-    )
+    const arrow = '<span aria-hidden="true">‹</span>',
+      back = part ? btn(arrow, () => finaleView(part - 1), 'finBack', false, '앞 장으로') : '',
+      ahead = btn(next, go || (() => finaleView(part + 1)), 'gold primary')
+    write(dots + body + (wide ? '' : aside) + tail + `<div class="finNav">${back}${ahead}</div>`)
   }
   function dayPage(r, z, part) {
-    const again = year(z) === 10
+    const again = year(z) === 10,
+      // 2월 졸업식 그림이 들어오기 전에는 단풍 든 교문 대신 강당을 쓴다.
+      winter = typeof extraArt !== 'undefined' && extraArt.includes('moments')
     paper(
       part,
       {
-        place: again ? 'living' : 'graduation',
+        place: again ? 'living' : winter ? 'graduation' : 'hall',
         who: 'family',
         face: cold(r.tie, r.metrics) ? 'quiet' : 'cheer',
         tone: r.tie === 'twohomes' || cold(r.tie, r.metrics) ? 'awkward' : 'smile',
@@ -3166,22 +3189,38 @@ const {
       part,
       { place: 'emptyRoom', who: 'meOnly', tone: far ? 'tired' : 'smile', turn: 108 },
       z.name,
-      far ? '“그냥 그렇다고. 욕 아니야.”' : '“칭찬 반, 욕 반이야. 알아서 들어.”',
+      tell(
+        z,
+        pickOne(
+          z,
+          'last/say',
+          far
+            ? ['“그냥 그렇다고. 욕 아니야.”', '“…그거 누구한테 들었어?”', '“틀린 말은 아니잖아.”']
+            : [
+                '“칭찬 반, 욕 반이야. 알아서 들어.”',
+                '“다들 웃던데. 부럽다는 애도 한 명 있었어.”',
+                '“왜. 맞잖아. {다른부모}한테 물어봐.”',
+                '“내 휴대폰에도 그렇게 저장돼 있어. 보여 줘?”',
+                '“{친구}이/가 먼저 그렇게 불렀어. 나는 따라 부른 거고.”',
+              ],
+        ),
+      ),
       '다시 봄',
       nameCard(r, z) + styleStory(r.style),
-      '',
+      '처음 화면으로',
       {
         side: wayBars(r.style),
+        go: home0,
         tail:
           (preview
             ? noteBox('보기로 만든 집이에요. 앨범에는 남지 않아요.', 'tip')
-            : `<div class="finFrame">${albumImage(home[3])}<p>졸업 앨범에 <b>‘${home[0]}’</b> 액자가 걸렸어요.<br><small>모은 결말 ${
-                wall.found
-              } / ${wall.all}</small></p></div>`) +
-          btn(preview ? '다른 집 보기' : '졸업 앨범 보기', preview ? others : albumView, 'mint wide') +
-          (preview ? '' : btn('같은 아이를 다시 키워 보기', () => returnTo(r.origin, true), 'wide')) +
-          (pinned ? btn('저장해 둔 때로 가기', () => bookmarks(), 'wide') : '') +
-          btn('처음 화면으로', home0, 'gold primary wide'),
+            : `<div class="finFrame">${albumImage(home[3])}<p>졸업 앨범에 <b>‘${home[0]}’</b> 액자가 걸렸어요.<br>` +
+              `<small>모은 결말 ${wall.found} / ${wall.all}</small></p></div>`) +
+          '<div class="finMore">' +
+          btn(preview ? '다른 집 보기' : '졸업 앨범 보기', preview ? others : albumView, 'mint') +
+          (preview ? '' : btn('같은 아이 다시 키우기', () => returnTo(r.origin, true))) +
+          (pinned ? btn('저장해 둔 때로 가기', () => bookmarks()) : '') +
+          '</div>',
       },
     )
     play('ending')
@@ -3199,7 +3238,8 @@ const {
   ]
   // 결말을 견줘 볼 수 있게 여덟 해 치 기록을 만들어 준다. 결말을 정하는 규칙은 실제 게임과 같다.
   function exampleFamily(setup, index) {
-    const z = makeFamily({ ...setup, random: false }, 115)
+    // 네 집의 글이 서로 겹치지 않게 고른 씨앗이다.
+    const z = makeFamily({ ...setup, random: false }, [120, 103, 177, 131][index])
     const far = index === 1,
       creator = index === 2,
       rest = index === 3

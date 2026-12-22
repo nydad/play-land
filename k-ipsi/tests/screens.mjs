@@ -2,18 +2,21 @@
 //   node tests/screens.mjs
 //     --only 휴대폰      한 크기만 (PC 또는 휴대폰)
 //     --id a-chongmu,h-teach   이 이야기만
+//     --tasks            이야기 대신 할 일과 놀이를 하나씩 끝까지 해 보며 걸음마다 잰다. --tasks apply,photo 처럼 골라도 된다
 //     --shots 폴더       걸린 화면을 찍어 둔다. --id 와 같이 쓰면 걸리지 않아도 찍는다
 //     --slack 120        휴대폰에서 이만큼까지는 밀어서 봐도 된다고 본다
 //     --seconds 55       이만큼 지나면 편 데까지만 보고 끝낸다
 // smoke 는 살다가 만난 화면만 본다. 여기서는 사는 일을 건너뛰고 화면만 전부 편다.
 import { resolve } from 'node:path'
-import { launch, serve, sizes, survey, watch } from './browser.mjs'
+import { clockwork, hurry, launch, player, serve, sizes, survey, watch } from './browser.mjs'
+import { office } from './engine.mjs'
 import { flaws, stop } from './kit.mjs'
 
 const has = (flag) => process.argv.includes(flag),
   after = (flag) => (has(flag) ? process.argv[process.argv.indexOf(flag) + 1] || '' : '')
 const names = Object.keys(sizes).filter((n) => !has('--only') || n === after('--only')),
   only = after('--id').split(',').filter(Boolean),
+  tasks = has('--tasks') ? after('--tasks').split(',').filter((k) => k && !k.startsWith('-')) : null,
   slack = Number(after('--slack')) || 120,
   shots = after('--shots') && resolve(after('--shots')),
   limit = (Number(after('--seconds')) || 55) * 1000,
@@ -21,7 +24,8 @@ const names = Object.keys(sizes).filter((n) => !has('--only') || n === after('--
 if (!names.length) stop(`--only 뒤에는 ${Object.keys(sizes).join(', ')} 가운데 하나를 적는다.`)
 
 // 페이지 안에서 한 집을 끝까지 굴리며 달마다 상태를 떠 둔다. 할 일은 처음 만난 자리를 기억한다.
-// 펼 것의 목록을 돌려준다. 이야기는 고르기 전과, 가장 길게 이어지는 선택지를 고른 뒤를 본다.
+// 펼 것의 목록을 돌려준다. 이야기는 고르기 전과, 가장 길게 이어지는 선택지를 고른 뒤와, 짝에게 맡겨 둔 때를 본다.
+// 앞에서 고른 일 때문에 오는 이야기에는 늘 '…에 고른 것' 줄이 붙으므로, 그 줄을 달고 편다.
 function prepare(only) {
   const months = {},
     kinds = {},
@@ -41,26 +45,36 @@ function prepare(only) {
   save = () => {}
   flow.playing = false
   window['시험 자리'] = { months, kinds }
-  const list = []
+  const list = [],
+    roots = {}
+  for (const e of storyBook().all.values())
+    for (const p of e.pick || [])
+      for (const next of [p.next, p.risk?.next]) {
+        const id = next?.split(':')[0],
+          say = tell(z, p.say)
+        if (id && !(roots[id]?.length > say.length)) roots[id] = say
+      }
   for (const e of storyBook().all.values()) {
     if (only.length && !only.includes(e.id)) continue
     const at = [e.at || e.from || []].flat()[0],
       turn = at ? turnOf(at) : e.months ? 60 + ((e.months[0] + 9) % 12) : 60,
       long = e.pick.map((p) => String(p.then).length)
-    list.push({ id: e.id, turn }, { id: e.id, turn, pick: long.indexOf(Math.max(...long)) })
+    const from = roots[e.id] && { turn: Math.max(START, turn - 2), say: roots[e.id] }
+    list.push({ id: e.id, turn, from }, { id: e.id, turn, from, pick: long.indexOf(Math.max(...long)) }, { id: e.id, turn, from, hand: true })
   }
   return only.length ? list : [...list, ...Object.keys(kinds).map((kind) => ({ kind }))]
 }
 // 화면을 차례로 펴고 잰다. '시험 눈' 은 browser.mjs 의 survey 다.
 function open(list) {
   const { months, kinds } = window['시험 자리']
-  return list.map(({ id, kind, turn, pick }) => {
+  return list.map(({ id, kind, turn, pick, from, hand }) => {
     try {
+      put(handKey, !!hand)
       s = structuredClone(kind ? kinds[kind] : months[turn] || months[Object.keys(months).at(-1)])
       if (id) {
         s.turn = turn
         s.현금 = Math.max(s.현금, 2000)
-        s.queue = [{ kind: 'story', id, week: s.week }]
+        s.queue = [{ kind: 'story', id, week: s.week, from }]
       }
       view = 'game'
       render()
@@ -97,8 +111,8 @@ async function sweep(name) {
       seen = await page.evaluate(open, part)
     count += part.length
     for (const [k, r] of seen.entries()) {
-      const { id, kind, pick } = part[k],
-        label = (id || kind) + (pick == null ? '' : ` 선택 ${pick + 1} 뒤`)
+      const { id, kind, pick, hand } = part[k],
+        label = (id || kind) + (pick == null ? '' : ` 선택 ${pick + 1} 뒤`) + (hand ? ' (짝에게 맡긴 때)' : '')
       if (r.skip) continue
       w.at(label)
       if (r.error) {
@@ -123,11 +137,87 @@ async function sweep(name) {
   await w.context.close()
   return { ...w, count, left: list.length - count, far: far.sort((a, b) => b[0] - a[0]) }
 }
+// 여러 집을 끝까지 굴려, 할 일마다 처음 만난 자리를 하나씩 모은다. 원서와 시험은 engine.mjs 의 office 가 규칙대로 지나간다.
+function gather([wanted, homes]) {
+  const spots = {},
+    months = {}
+  for (let i = 0; i < homes; i++) {
+    const z = startFamily({ name: '하람', girl: 1, mom: 1, diff: i % 3, area: i * 2 }, 20260302 + i * 7)
+    while (!z.end) {
+      const item = current(z)
+      months[z.turn] ||= structuredClone(z)
+      if (!item) {
+        weekTick(z)
+        continue
+      }
+      if (!['story', 'season'].includes(item.kind)) spots[item.kind] ||= structuredClone({ ...z, queue: [item] })
+      if (item.kind === 'end') break
+      autoItem(z, item, { ...plainPolicy, other: window['시험 사무'] })
+    }
+  }
+  // 아무 집도 만나지 못한 화면은 바로 펴 본다. 정시 원서는 수시에 다 떨어진 집이라야 쓰고, 앞선 화면이 있어야 열리는 것은 뺀다.
+  const follows = ['story', 'season', 'deadline', 'winterStage', 'retake', 'clash', 'additional', 'wait']
+  for (const kind of Object.keys(viewTable()))
+    if (!spots[kind] && !follows.includes(kind))
+      spots[kind] = { ...structuredClone(months[kind === 'regular' ? 118 : 66]), offers: [], registered: null, queue: [{ kind, week: 0 }] }
+  window['시험 자리'] = spots
+  return Object.keys(spots).filter((kind) => !wanted.length || wanted.includes(kind))
+}
+// 할 일을 하나씩 펴 놓고 처음 보는 사람처럼 끝까지 눌러 본다.
+async function perform(name) {
+  const w = await watch(browser, name, { shots }),
+    { page } = w,
+    p = player(w, 11),
+    met = new Set()
+  await page.addInitScript(clockwork, 1)
+  await page.goto(server.url)
+  await page.waitForTimeout(600)
+  // 놀이도 저절로 넘어가는 일도 여덟 배로 빨리 간다. 저장은 하지 않는다.
+  await page.evaluate(`window['시험 사무'] = ((e) => ${office})(new Proxy({}, { get: (_, name) => (0, eval)(name) })); save = () => {}`)
+  const list = await page.evaluate(gather, [tasks, 8])
+  await hurry(page)
+  let count = 0
+  for (const kind of list) {
+    if (Date.now() - began > limit) break
+    count++
+    await page.evaluate((kind) => {
+      s = structuredClone(window['시험 자리'][kind])
+      flow.playing = false
+      view = 'game'
+      render()
+    }, kind)
+    p.forget()
+    for (let step = 1, since = Date.now(); ; step++) {
+      const at = await page.evaluate(() => ({ kind: current(s)?.kind || '', view, end: !!s.end }))
+      if (at.end || at.view === 'flow' || at.kind === 'story' || at.kind === 'season') break
+      if (at.kind) met.add(at.kind)
+      w.at(`${at.kind || kind} ${step}번째`)
+      if (step > 90 || Date.now() - since > 120000) {
+        w.wrong(`'${kind}' 에서 빠져나오지 못했다. 보이는 단추: ` + ((await p.buttons()).map((b) => `'${b.text.slice(0, 16)}'`).join(' ') || '없음'))
+        await w.shoot(kind + '-갇힌-곳')
+        break
+      }
+      const list = await p.choices()
+      if (!list.length && !(await p.buttons()).some((b) => b.inside)) {
+        await p.hurry()
+        continue
+      }
+      await w.inspect()
+      await w.shoot(`${kind}-${step}`)
+      await p.press()
+      await page.waitForTimeout(40)
+    }
+  }
+  const missed = await page.evaluate((met) => Object.keys(viewTable()).filter((k) => !['story', 'season', ...met].includes(k)), [...met, ...list])
+  await w.context.close()
+  return { ...w, count, left: list.length - count, far: [], met, missed: tasks.length ? [] : missed }
+}
 let broken = 0
 try {
-  for (const { name, size, count, left, far, faults, hints } of await Promise.all(names.map(sweep))) {
+  for (const { name, size, count, left, far, faults, hints, met, missed } of await Promise.all(names.map(tasks ? perform : sweep))) {
     broken += faults.size
-    console.log(`${name} ${size.width}x${size.height}: 화면 ${count}장을 폈다.` + (left ? ` 시간이 다 돼 ${left}장을 남겼다 (--seconds 로 늘린다).` : ''))
+    console.log(`${name} ${size.width}x${size.height}: ` + (met ? `할 일 ${count}가지를 끝까지 해 봤다.` : `화면 ${count}장을 폈다.`) + (left ? ` 시간이 다 돼 ${left}개를 남겼다 (--seconds 로 늘린다).` : ''))
+    if (met) console.log('  지나온 화면: ' + [...met].join(' ') + (missed.length ? ' · 못 만난 화면: ' + missed.join(' ') : ''))
     if (faults.size) faults.print(40)
     if (hints.size) hints.print(20, '?')
     if (far.length) console.log(`? 마지막 단추가 화면 아래로 밀린 것 ${far.length}장: ` + far.slice(0, 30).map(([n, label]) => `${label} ${n}px`).join(', '))

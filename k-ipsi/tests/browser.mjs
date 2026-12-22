@@ -72,7 +72,7 @@ export async function watch(browser, name, { shots = '', kind = name } = {}) {
     const file = `${name.replace(/ /g, '-')}-${String(++count).padStart(2, '0')}-${label.replace(/[^\w가-힣]+/g, '-')}.png`
     await page.screenshot({ path: join(shots, file) })
   }
-  // 지금 화면의 글과 자리를 살핀다. 움직이다 만 것까지 잘못으로 세지 않게, 넘친 것은 두 번 봐서 그대로일 때만 적는다.
+  // 지금 화면의 글과 자리를 살핀다. 날아드는 중인 종이까지 잘못으로 세지 않게, 넘친 것은 움직임이 끝난 뒤에 한 번 더 본다.
   async function inspect() {
     const first = await page.evaluate(survey, size.width)
     for (const flaw of flaws(first.text || '-')) wrong('화면에 ' + flaw)
@@ -80,8 +80,13 @@ export async function watch(browser, name, { shots = '', kind = name } = {}) {
     for (const b of first.cut) hints.add('글이 잘린 단추 ' + b, where)
     if (!first.wide.length && first.over <= 1) return
     await page.waitForTimeout(450)
+    const moving = () => document.getAnimations().some((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime < 5000)
+    await page.waitForFunction(`!(${moving})()`, null, { timeout: 4000 }).catch(() => {})
     const second = await page.evaluate(survey, size.width)
-    if (second.over > 1) wrong(`${size.width}px 에서 가로로 ${second.over}px 넘친다. 밀고 나간 것: ${second.push.join(' ') || '알 수 없다'}`)
+    const by = `밀고 나간 것: ${(first.push.length ? first : second).push.join(' ') || '알 수 없다'}`
+    // 휴대폰은 무언가 잠깐만 밖으로 나가도 그것까지 보이게 페이지 전체를 줄이고, 다음 화면까지 그대로 둔다.
+    if (second.inner > size.width + 1) wrong(`화면이 통째로 작아졌다. ${size.width}px 화면에 ${second.inner}px 을 욱여넣었다. ${by}`)
+    else if (second.over > 1) wrong(`${size.width}px 에서 가로로 ${second.over}px 넘친다. ${by}`)
     for (const n of second.wide.filter((v) => first.wide.includes(v))) wrong(`${size.width}px 밖으로 나간 글이나 단추: ${n}`)
   }
   return {
@@ -95,6 +100,20 @@ export async function watch(browser, name, { shots = '', kind = name } = {}) {
     inspect,
     wrong,
     tap: (x, y) => (phone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)),
+    // 누르고 있어야 하는 단추. 손가락은 브라우저의 터치 신호로 흉내 낸다.
+    async hold(x, y, ms) {
+      if (!phone) {
+        await page.mouse.move(x, y)
+        await page.mouse.down()
+        await page.waitForTimeout(ms)
+        return page.mouse.up()
+      }
+      const finger = await context.newCDPSession(page)
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      await page.waitForTimeout(ms)
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await finger.detach()
+    },
     at: (text) => (where = `${name} ${text}`),
     hint: (what, more = '') => hints.add(what, where + more),
   }
@@ -129,11 +148,26 @@ export function survey(width) {
     small = buttons.filter((n) => n.getBoundingClientRect().height < 40),
     cut = buttons.filter((n) => n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflowX === 'hidden')
   // 부모는 안에 있는데 혼자 밖으로 나간 것이 화면을 옆으로 민다.
-  const over = document.documentElement.scrollWidth - width,
+  const spill = () => document.documentElement.scrollWidth - width,
+    over = spill(),
     out = (n) => n.getBoundingClientRect().right > width + 1
   const push = over > 1 ? [...document.body.querySelectorAll('*')].filter((n) => out(n) && !out(n.parentElement) && !slides(n)) : []
+  // 테두리 안에서는 안 보이는 것(덧그린 장식, 돌려 놓은 종이)이 밀 때도 있다. 하나씩 감춰 보며 안쪽으로 들어간다.
+  if (over > 1 && !push.length) {
+    const eases = (n) => {
+      const was = n.style.display
+      n.style.display = 'none'
+      const less = spill() <= 1
+      n.style.display = was
+      return less
+    }
+    let at = document.body
+    for (let next = at; next; next = [...at.children].find(eases)) at = next
+    if (at !== document.body) push.push(at)
+  }
   return {
     text: document.body.innerText,
+    inner: innerWidth,
     over,
     push: push.slice(0, 4).map(tag),
     wide: wide.slice(0, 5).map(tag),
@@ -141,6 +175,28 @@ export function survey(width) {
     cut: cut.map(tag),
   }
 }
+
+// 페이지의 시계. 새 집의 번호는 시계에서 오므로 같은 집을 다시 불러낼 수 있게 날짜를 세워 두고,
+// 재촉하면 기다리는 시간과 놀이의 제한 시간이 여덟 배로 빨리 간다. 셈과 순서는 그대로다.
+export function clockwork(seed) {
+  const now = performance.now.bind(performance)
+  let k = 1,
+    base = 0,
+    since = 0
+  Date.now = () => 1772323200000 + seed
+  performance.now = () => base + (now() - since) * k
+  for (const name of ['setTimeout', 'setInterval']) {
+    const real = window[name].bind(window)
+    window[name] = (work, ms = 0, ...rest) => real(work, ms / k, ...rest)
+  }
+  // 게임의 이름과 겹치지 않게 window 에만 달아 둔다.
+  window['시험 시계'] = (n) => {
+    base = performance.now()
+    since = now()
+    k = n
+  }
+}
+export const hurry = (page, times = 8) => page.evaluate((n) => window['시험 시계'](n), times)
 
 // 게임 규칙을 모르는 사람처럼 눈에 보이는 단추만 보고 누른다. 이것저것 눌러 보다가 앞으로 가는 단추를 누른다.
 const onward = /^(다음|계속|이대로|이렇게|시작|확인|끝|좋아)|보낸다|할게요|시작하기|끼우기|정했어/
@@ -167,8 +223,10 @@ export function player(w, seed = 7) {
           i,
           text: (n.innerText || n.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim(),
           big: /\b(gold|primary|wide)\b|-(pick|card|main|next|go)\b/.test(n.className),
+          main: /\b(gold|primary)\b|-(main|next|go)\b/.test(n.className),
           below: Math.round(box.bottom - innerHeight),
           inside: !!pop,
+          hold: n.hasAttribute('data-hold') || /누르고 있으면/.test(n.innerText),
         }
       })
     })
@@ -216,7 +274,7 @@ export function player(w, seed = 7) {
       // 더 고를 것이 없는 창은 닫고 나온다.
       const pool = (liked.length ? liked : list.length ? list : all.filter((b) => b.inside)).map((b) => ({
         ...b,
-        weight: ((b.big ? 5 : 1) + (onward.test(b.text) ? steps * 8 : 0)) / (1 + 3 * (tried.get(b.text) || 0)),
+        weight: ((b.big ? 5 : 1) + (onward.test(b.text) || b.main ? steps * 8 : 0)) / (1 + 3 * (tried.get(b.text) || 0)),
       }))
       if (!pool.length) return null
       steps++
@@ -246,7 +304,7 @@ export function player(w, seed = 7) {
           return pick.text
         }
       }
-      await w.tap(...spot.at)
+      await (pick.hold ? w.hold(...spot.at, 700) : w.tap(...spot.at))
       return pick.text
     },
   }

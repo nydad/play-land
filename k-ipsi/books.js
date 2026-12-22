@@ -64,7 +64,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
           endingBook(r) +
           '<hr><div class="bookDeeds">' +
           (entries.length > 1 ? btn('다른 이야기와 견줘 보기', () => pickPair(entries, i), 'mint') : '') +
-          (r.origin ? btn('같은 아이를 다시 키워 보기', () => returnTo(r.origin, true)) : '') +
+          (r.origin ? btn('같은 아이 다시 키우기', () => returnTo(r.origin, true)) : '') +
           '</div>' +
           btn('앨범으로', albumView, 'text wide'),
       )
@@ -90,7 +90,10 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       const frame = ([tie, row]) => {
         const seen = wall[tie]
         if (!seen)
-          return `<li class="wallFrame empty"><span class="wallPicture" aria-label="아직 못 본 결말">?</span><small>${row[2]}</small></li>`
+          return (
+            '<li class="wallFrame empty"><span class="wallPicture" aria-label="아직 못 본 결말">?</span>' +
+            `<small>${row[2]}</small></li>`
+          )
         const at = entries.findIndex((r) => r.tie === tie)
         const inside = `<span class="wallPicture">${albumImage(row[3])}</span><b>${row[0]}</b><small>${
           seen.count > 1
@@ -186,9 +189,10 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       const slots = pinned
         .map(
           (v, i) =>
-            `<div class="slotCard${v ? '' : ' empty'}"><em>${i + 1}</em><div><b>${v ? stamp(v) : '빈칸'}</b><small>${
-              v ? summaryOf(v) : can ? '지금 이 순간을 넣어 둘 수 있어요.' : '게임 중에 저장할 수 있어요.'
-            }</small></div>` +
+            `<div class="slotCard${v ? '' : ' empty'}"><em>${i + 1}</em>` +
+            `<div><b>${v ? stamp(v) : '빈칸'}</b><small>` +
+            (v ? summaryOf(v) : can ? '지금 이 순간을 넣어 둘 수 있어요.' : '게임 중에 저장할 수 있어요.') +
+            '</small></div>' +
             row(
               (v ? btn('이때로 가기', () => returnTo(v), 'gold') : '') +
                 (can ? btn(v ? '지금으로 바꾸기' : '여기에 저장', () => keep(i), v ? 'pale' : 'mint') : ''),
@@ -263,7 +267,8 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
           ...list.map(
             ([x, y, label, v]) =>
               `<g><circle class="spot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13"/>` +
-              `<circle class="dot v${n}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/><title>${names[n]}, ${label} ${v}</title></g>`,
+              `<circle class="dot v${n}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/>` +
+              `<title>${names[n]}, ${label} ${v}</title></g>`,
           ),
         )
         return `<polyline class="line v${n}" points="${list
@@ -280,8 +285,10 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       const tags = ends
         .map(
           (e) =>
-            `<path class="lead" d="M${(e.x + 6).toFixed(1)} ${e.y.toFixed(1)}L${(e.x + 14).toFixed(1)} ${e.at.toFixed(1)}"/>` +
-            `<text class="end" x="${(e.x + 18).toFixed(1)}" y="${(e.at + 4.5).toFixed(1)}">${names[e.n]} ${e.v}</text>`,
+            `<path class="lead" d="M${(e.x + 6).toFixed(1)} ${e.y.toFixed(1)}` +
+            `L${(e.x + 14).toFixed(1)} ${e.at.toFixed(1)}"/>` +
+            `<text class="end" x="${(e.x + 18).toFixed(1)}" y="${(e.at + 4.5).toFixed(1)}">` +
+            `${names[e.n]} ${e.v}</text>`,
         )
         .join('')
       const labels = rows
@@ -290,7 +297,11 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       const spoken = names
         .map((name, n) => `${name}: ` + rows.map((r) => `${r.label} ${r['ab'[n]] ?? '없음'}`).join(', '))
         .join('. ')
-      return `<svg class="vsChart" viewBox="-7 0 ${W + 7} ${H}" role="img" aria-label="${spoken}">${grid}${labels}${lines.join('')}${dots.join('')}${tags}</svg>`
+      return (
+        `<svg class="vsChart" viewBox="-7 0 ${W + 7} ${H}" role="img" aria-label="${spoken}">` +
+        [grid, labels, ...lines, ...dots, tags].join('') +
+        '</svg>'
+      )
     }
     // 가운데 이름을 두고 두 집의 값을 양쪽으로 뻗는다.
     function twoBars(list) {
@@ -354,9 +365,10 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
           both
             .map(
               (r, i) =>
-                `<div class="vsCard v${i}">${same ? `<em>${names[i]}</em>` : ''}${albumImage(r.place)}<b>${childOf(r)}, ${r.title}</b><strong>${
-                  (endings[r.tie] || endings.repair)[0]
-                }</strong>${r.style ? `<span>${r.style.alias}</span>` : ''}<small>${lineage(r)}</small></div>`,
+                `<div class="vsCard v${i}">${same ? `<em>${names[i]}</em>` : ''}${albumImage(r.place)}` +
+                `<b>${childOf(r)}, ${r.title}</b><strong>${(endings[r.tie] || endings.repair)[0]}</strong>` +
+                (r.style ? `<span>${r.style.alias}</span>` : '') +
+                `<small>${lineage(r)}</small></div>`,
             )
             .join('') +
           '</div>' +
@@ -428,9 +440,9 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
           gauges
             .map(
               (k) =>
-                `<li><span>${statName(z, k)}</span><i><b class="${poor(k) ? 'bad' : ''}" style="width:${Math.round(
-                  z[k],
-                )}%"></b></i><em>${Math.round(z[k])}</em></li>`,
+                `<li><span>${statName(z, k)}</span>` +
+                `<i><b class="${poor(k) ? 'bad' : ''}" style="width:${Math.round(z[k])}%"></b></i>` +
+                `<em>${Math.round(z[k])}</em></li>`,
             )
             .join('') +
           '</ul></div>' +

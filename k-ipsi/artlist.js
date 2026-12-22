@@ -23,5 +23,13 @@ const extraArt = [
   'proud',
   'people1',
   'uneasy',
+  'homefocus',
+  'outing',
+  'moments2',
+  'startled',
+  'sleepy',
+  'campus',
+  'sulky',
+  'momdad3',
   'moments3',
 ]

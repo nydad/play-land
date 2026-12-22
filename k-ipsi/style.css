@@ -697,6 +697,8 @@ details[open] {
   padding: 3px 7px;
 }
 dialog {
+  /* 화면을 내린 채 열어도 늘 화면 한가운데에 뜬다 */
+  position: fixed;
   zoom: var(--zoom, 1);
   width: min(540px, calc(100% - 22px));
   max-height: calc(88vh / var(--zoom, 1));

@@ -141,19 +141,11 @@ const { seasonView, seasonSheet } = (() => {
   const heart = () =>
     seasonHeart({ ...s, dir: v.dir, role: v.role, board: v.board }, { dir: v.dir, board: v.board })
   const added = () => lessonCount(v.board) - lessonCount(v.base)
-  // 엔진의 어림에는 이야기가 빠져 있다. 같이 겪으며 드는 정을 보태지 않으면 늘 멀어진다고만 나온다.
-  // 44집을 끝까지 돌려 실제와 견준 석 달 평균이다.
-  const warmth = '신뢰+5 부부+1.5'
   function ahead() {
     const z = { ...s, flags: { ...s.flags } }
     applyEffects(z, v.sheet ? courseToll(s, added()) : heart().fx)
-    const { 신뢰, 스트레스, 열정 } = z,
-      f = forecast(s, { dir: v.dir, role: v.role, board: v.board, 신뢰, 스트레스, 열정 })
-    for (const [key, n] of passed() ? [] : readEffects(warmth)) {
-      f.after[key] = Math.round(limit(f.after[key] + soften(f.after, key, n)))
-      f.change[key] = Math.round(f.after[key] - s[key])
-    }
-    return f
+    const { 신뢰, 스트레스, 열정 } = z
+    return forecast(s, { dir: v.dir, role: v.role, board: v.board, 신뢰, 스트레스, 열정 })
   }
   function childFace(f) {
     const over = f.lessons - f.comfort

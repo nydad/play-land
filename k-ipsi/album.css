@@ -320,11 +320,6 @@ button.fridgeStrip:hover:enabled {
 .finPaper > p {
   line-height: 1.78;
 }
-.finPicture .photo {
-  margin: 2px 0 14px;
-  border-width: 6px;
-  aspect-ratio: 16/9;
-}
 .finStampRow {
   display: flex;
   gap: 15px;

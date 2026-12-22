@@ -300,18 +300,3 @@ function pickupPlan(s, snack, drive = {}) {
     .join(' ')
   return { raining: roll(s, 'rain') < 0.4, food, minutes, margin, arrive, fine, cost, fx }
 }
-// 이사하면 다달이 남는 돈과 학교 가는 길이 어떻게 바뀌는지, 옮기지 않고 미리 본다.
-function relocationPreview(s, index, loan) {
-  const info = relocation(s, index, loan)
-  if (!info.eligible) return null
-  const copy = structuredClone(s)
-  if (!relocate(copy, index, loan)) return null
-  return {
-    info,
-    before: monthMoney(s, true).net,
-    after: monthMoney(copy, true).net,
-    school: copy.school || '아직 정해지지 않았어요',
-    commute: copy.commute,
-    signUp: copy.registered,
-  }
-}

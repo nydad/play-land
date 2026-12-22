@@ -916,7 +916,7 @@ function rushView(item = {}) {
 // 수능 날은 부모의 하루다. 새벽 부엌, 아침 교문, 기다리는 낮, 저녁 교문.
 // 하루의 선택은 점수에 아주 조금(examBonus -1~2), 아이와의 사이에는 크게 남는다.
 function examView(item) {
-  const { t, el, sfx, talk, intro, play, loop, after, pop, shake, flash, sprite, kid, weaves, mix } = miniKit
+  const { t, el, sfx, talk, intro, play, loop, pop, shake, flash, sprite, kid, weaves, mix } = miniKit
   const again = year(s) === 10
   const day = (item.day ||= { step: 0, slow: false })
   const acts = [morning, gate, choosePlace, waitThrough, meet, evening]
@@ -3917,7 +3917,7 @@ function essayView() {
       .join('')
   }
   function go(i) {
-    const { right, signs } = forks[at],
+    const { right } = forks[at],
       node = el('signs').children[i]
     if (i !== right) {
       wrong++
@@ -4002,7 +4002,7 @@ function essayView() {
 }
 // 상자마다 연필을 똑같이 나누는 시합. 이길지, 져 줄지는 부모가 정한다.
 function boxesView() {
-  const { t, el, sfx, play, loop, after, pop, shake, bust, mix, bar, keyHint } = miniKit
+  const { t, el, sfx, play, loop, pop, shake, bust, mix, bar } = miniKit
   const scene = { place: 'desk', who: 'me', face: 'giggle' }
   const sets = [
     [

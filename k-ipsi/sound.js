@@ -1,5 +1,5 @@
 'use strict'
-// 게임의 모든 소리. 녹음 파일 없이 그 자리에서 만든다. 밖에서는 Sound 와 chime 만 쓴다.
+// 게임의 모든 소리. 녹음 파일 없이 그 자리에서 만든다. 밖에서는 Sound 만 쓴다.
 //   Sound.on() · Sound.level() · Sound.set(크기 0~1, true/false) · Sound.sfx(이름) · Sound.bgm(이름) · Sound.duck(밀리초)
 //
 // 가락 적는 법: '음이름+옥타브:길이'. 길이는 16분음표 몇 개인지이고, 안 적으면 앞 음과 같다.
@@ -1211,7 +1211,3 @@ const Sound = (() => {
     names: { sfx: Object.keys(effects), bgm: [...Object.keys(songs), 'none'] },
   }
 })()
-// 예전 코드가 부르는 이름. 음높이(Hz)를 차례로 울린다.
-function chime(list, long) {
-  Sound.notes(list, long)
-}

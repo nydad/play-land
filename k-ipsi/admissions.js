@@ -894,8 +894,7 @@ function termView(item = s.queue[0]) {
   }
   const now = s.academic.length - 1,
     mood = moodOf(now),
-    sets = admitLines.term[mood],
-    said = item.said?.key === 'term'
+    sets = admitLines.term[mood]
   item.set ??= s.academic.slice(0, now).filter((_, i) => moodOf(i) === mood).length % sets.length
   show(
     {
@@ -974,26 +973,6 @@ function termView(item = s.queue[0]) {
       ),
   )
 }
-function scoreTable(t) {
-  return (
-    '<table><thead><tr><th>과목</th><th>점수</th><th>등급</th></tr></thead><tbody>' +
-    t.scores
-      .map(
-        (v, i) =>
-          '<tr><td>' +
-          v.name +
-          '</td><td>' +
-          v.raw +
-          ' / ' +
-          (i > 2 ? 50 : 100) +
-          '</td><td>' +
-          v.grade +
-          '</td></tr>',
-      )
-      .join('') +
-    '</tbody></table><small>영어와 한국사는 점수만 넘으면 등급이 나와요. 나머지는 다른 학생들과 견줘서 정해져요.</small>'
-  )
-}
 function mockView(item = s.queue[0]) {
   const K = admitKit,
     T = K.T,
@@ -1005,7 +984,6 @@ function mockView(item = s.queue[0]) {
     target = t.scores.slice(0, 5).reduce((w, v, i) => (v.grade > t.scores[w].grade ? i : w), 0),
     name = t.scores[target].name
   const gap = last ? round(t.mean - last.mean) : 0,
-    said = item.said?.key === 'mock',
     first = month(s) === 6,
     again = year(s) >= 10
   show(
@@ -3341,7 +3319,6 @@ function decisionsView(item) {
       Same: '다 뒤집었다. 지난 모의고사와 비슷하다. 잘한 건지 못한 건지 셋이 서로 눈치만 봤다.',
       Down: '다 뒤집었다. 지난 모의고사보다 못 봤다. {아이}이/가 종이를 도로 엎어 놓았다.',
     }[mood]
-    const said = item.said?.key === 'paper'
     show(
       {
         place: 'paper',
@@ -3796,16 +3773,6 @@ function decisionsView(item) {
     )
   }
 }
-function offerLabel(id) {
-  const c = colleges[id]
-  return (
-    c.title +
-    '<small>' +
-    (offerCosts(s, c).local ? '집에서 다녀요. ' : '집에서 못 다녀요. ') +
-    admitKit.costLine(c) +
-    '</small>'
-  )
-}
 // 합격한 곳을 고르고, 예비 번호가 줄기를 기다리고, 마지막 날 전화를 받는다.
 function waitView(item) {
   const K = admitKit,
@@ -4029,7 +3996,6 @@ function waitView(item) {
       ],
     ]
     const [place, line] = scenes[day]
-    const said = day === 1 && item.said
     show(
       {
         place,
@@ -5199,25 +5165,9 @@ function retakeView(item = s.queue[0]) {
       btn('다시 생각해 본다', () => done('end'), 'pale wide'),
   )
 }
-// 결말의 글과 그림은 endings.js 가 만든다. 여기 이름들은 앨범과 시험이 부르는 문이라 남겨 둔다.
+// 결말의 글과 그림은 endings.js 가 만든다. 이 이름은 game.js 가 부른다.
 function endingView(part) {
   return finaleView(part)
-}
-function archiveStory(r) {
-  return endingBook(r)
-}
-// 학년마다 우리 사이가 어땠는지 접어 두고 보여 준다.
-function tracePanel(r) {
-  const z = recordFamily(r),
-    m = r.money
-  return (
-    yearChart(r.years || [], z) +
-    (m
-      ? field('학원과 과외에 쓴 돈', admitKit.won(m.lessons)) +
-        field('통장에 남은 돈', admitKit.won(m.cash)) +
-        (m.debt ? field('갚을 돈', admitKit.won(m.debt)) : '')
-      : '')
-  )
 }
 function examples() {
   modal(
@@ -5240,99 +5190,5 @@ function examples() {
           )
           .join(''),
       ),
-  )
-}
-function yearChart(years, z = s) {
-  if (!years?.length) return ''
-  const lines = [
-    ['trust', tell(z, '{아이}과/와 나'), '#126758', ''],
-    ['stress', '스트레스', '#a63a32', '5 3'],
-    ['drive', '의욕', '#60459b', '2 2'],
-  ]
-  const cell = (v) => '<td>' + (Number.isFinite(v) ? v : '-') + '</td>'
-  return (
-    '<details><summary>학년마다 어땠을까</summary>' +
-    drawHistory(years, lines) +
-    '<table><thead><tr><th>학년</th>' +
-    lines.map(([, name]) => '<th>' + name + '</th>').join('') +
-    '</tr></thead><tbody>' +
-    years
-      .map((r) => '<tr><th>' + r.label + '</th>' + lines.map(([k]) => cell(r[k])).join('') + '</tr>')
-      .join('') +
-    '</tbody></table></details>'
-  )
-}
-function drawHistory(years, lines) {
-  const X = (i) => (years.length < 2 ? 182 : 30 + (i * 322) / (years.length - 1)),
-    Y = (n) => 115 - n
-  const grid = [0, 50, 100]
-    .map(
-      (n) =>
-        '<text x="0" y="' +
-        (Y(n) + 4) +
-        '">' +
-        n +
-        '</text><path stroke="#d6c5a5" d="M26 ' +
-        Y(n) +
-        'H358"/>',
-    )
-    .join('')
-  const labels = years
-    .map((r, i) => '<text text-anchor="middle" x="' + X(i) + '" y="135">' + r.label + '</text>')
-    .join('')
-  const chart = lines
-    .map(([key, name, color, dash]) => {
-      const dots = years.flatMap((r, i) =>
-        Number.isFinite(r[key]) ? [[X(i), Y(r[key]), r.label, r[key]]] : [],
-      )
-      return (
-        '<polyline points="' +
-        dots.map(([x, y]) => x + ',' + y).join(' ') +
-        '" fill="none" stroke="' +
-        color +
-        '" stroke-width="2.4" stroke-dasharray="' +
-        dash +
-        '"/>' +
-        dots
-          .map(
-            ([x, y, label, n]) =>
-              '<circle fill="' +
-              color +
-              '" cx="' +
-              x +
-              '" cy="' +
-              y +
-              '" r="2.9"><title>' +
-              label +
-              ' ' +
-              name +
-              ' ' +
-              n +
-              '</title></circle>',
-          )
-          .join('')
-      )
-    })
-    .join('')
-  const key = lines
-    .map(
-      ([, name, color, dash]) =>
-        '<b style="color:' +
-        color +
-        '">' +
-        { '': '━', '5 3': '╍', '2 2': '┅' }[dash] +
-        ' ' +
-        name +
-        '</b>',
-    )
-    .join(' ')
-  return (
-    '<div class="ad-years">' +
-    key +
-    '<svg viewBox="0 0 376 145" width="100%" role="img" aria-label="학년마다의 평균. 숫자는 아래 표에 있어요.">' +
-    grid +
-    labels +
-    chart +
-    '</svg></div>'
   )
 }

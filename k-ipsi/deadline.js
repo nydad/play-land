@@ -277,25 +277,3 @@ function issueReceipts(s, regular, entries, fee) {
   records.push(receipt)
   return receipt
 }
-function receiptBook(s) {
-  if (!s.submissions?.length) return ''
-  return (
-    '<details><summary>우리가 낸 원서</summary>' +
-    s.submissions
-      .slice()
-      .reverse()
-      .map((r) =>
-        noteBox(
-          '<b>' +
-            r.group +
-            '</b>' +
-            (r.applications.length
-              ? r.applications.map((a) => field(a.label, a.code)).join('') +
-                field('원서값', r.amount + '만 원')
-              : '<br>이해에는 내지 않았어요.'),
-        ),
-      )
-      .join('') +
-    '</details>'
-  )
-}

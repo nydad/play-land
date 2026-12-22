@@ -1389,17 +1389,6 @@ button.ad-path {
 .ad-clock.mid small {
   font-size: 14px;
 }
-.ad-years {
-  margin: 10px 0;
-  font-size: 13px;
-}
-.ad-years b {
-  margin-right: 10px;
-}
-.ad-years text {
-  font-size: 11px;
-  fill: var(--brown, #765443);
-}
 
 @keyframes ad-drop {
   from {

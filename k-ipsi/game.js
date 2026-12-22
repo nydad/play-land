@@ -38,19 +38,9 @@ function btn(text, fn, cls = '', disabled = false, title = '') {
   const n = H.push(fn) - 1
   return `<button type="button" data-click="${n}" class="${cls}" ${disabled ? 'disabled' : ''} ${title ? 'title="' + title + '"' : ''}>${text}</button>`
 }
-function select(key, name, values, current) {
-  return `<label>${name}<select id="${key}">${values
-    .map((v, i) => {
-      const [num, title] = Array.isArray(v) ? v : [i, v]
-      return '<option value="' + num + '" ' + (num === current ? 'selected' : '') + '>' + title + '</option>'
-    })
-    .join('')}</select></label>`
-}
 const noteBox = (v, cls = 'note') => `<div class="${cls}">${v}</div>`
 const stack = (text) => '<div class="stack">' + text + '</div>'
 const row = (text) => '<div class="row">' + text + '</div>'
-const times = (v) => (v > 0 ? '+' : '') + round(v)
-const diff = (v) => '<b class="' + (v >= 0 ? 'positive' : 'negative') + '">' + times(v) + '</b>'
 const field = (name, content) => `<div class="space"><span>${name}</span><b>${content}</b></div>`
 function header(tag, title) {
   return '<div class="tag">' + tag + '</div><h1>' + title + '</h1>'
@@ -156,9 +146,6 @@ document.addEventListener('click', (e) => {
     locked = false
   }
 })
-function meter(label, n, shade = '') {
-  return `<div>${label} <b>${Math.round(n)}</b><div class="meter"><span class="${shade}" style="width:${limit(n)}%"></span></div></div>`
-}
 function goHome() {
   save()
   home()

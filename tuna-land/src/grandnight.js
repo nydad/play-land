@@ -126,7 +126,12 @@ export class GrandNight {
     put(P, _v.set(SEA[0], 1.2, SEA[1]), 0);
     [P.x, P.z] = SEA;
     const back = () => this.ashore();
-    const r = this.host.sea(back);
+    let r = false;
+    try {
+      r = this.host.sea(back);
+    } catch (e) {
+      console.error('개장의 밤: 바다 놀이', e);
+    }
     if (r === false) back();
     else if (this.sea && typeof r === 'function') this.sea.cancel = r;
   }
@@ -960,7 +965,7 @@ class Hero extends Scene {
     const drift = calm ? 0 : lerp(-3, 5, smooth(this.t / HERO.end));
     const dist = lerp(up ? 22 : 15.5, up ? 57 : 47, k);
     const yaw = (-20 + drift * k) * DEG;
-    this.look.set(lerp(-2.6, 0.5, k), lerp(3.9, up ? 13.5 : 10, k), lerp(17.2, 20, k));
+    this.look.set(lerp(-2.6, up ? -3.2 : 0.5, k), lerp(3.9, up ? 13.5 : 10, k), lerp(17.2, 20, k));
     this.eye.set(this.look.x + Math.sin(yaw) * dist, lerp(up ? 8 : 6.6, up ? 23 : 18.5, k), this.look.z + Math.cos(yaw) * dist);
     return n.watch(dt, this.eye, this.look, this.t < 1.6 ? 3.2 : 9, { x: 2, y: DECK_Y, z: 24, zoom: 1.8, fov: up ? 62 : lerp(52, 47, k) });
   }

@@ -18,7 +18,8 @@ import './css/menu.css';
 import './css/stages6.css';
 // 화면 위의 것들에 씌우는 스티커 껍질(크기·자리는 그대로)
 import './css/skin.css';
-import './css/grandnight.css';
+// 놀이기구를 타는 동안의 화면과 「개장의 밤」
+import './css/park.css';
 
 // 4~6단계 완성 카드(#finale4·#finale5·#finale6)는 단계 조각 자료로 짓는다(1~3단계 카드는 index.html)
 buildStageCards(document.body);

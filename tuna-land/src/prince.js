@@ -13,20 +13,22 @@ import { crownMesh } from './art/kingdom.js';
 import { quiet, aside, turn } from './fx.js';
 
 // first: 첫 행차에서 썰매가 선 뒤 뛰어내리기까지(초). 발판이 무엇인지 먼저 겪게 한다
-// later: 그 뒤로는 오는 썰매에서 이만큼 만에 먼저 뛰어내린다(접시가 넉넉하면 행차가 6초 만에도 끝난다). left: 이만큼은 남아 있어야 내려온다
+// later: 그 뒤로는 오는 썰매에서 이만큼 만에 먼저 뛰어내린다(행차는 짧으면 10초다). left: 이만큼은 남아 있어야 내려온다
 // near: 이 안으로 다가가면 달아난다(뛰어내리고 calm초는 봐준다). dodges: 처음과 그 뒤에 달아나는 횟수. touch: 잡히는 거리. give: 이만큼 지나면 제가 온다
-const PRINCE = { first: 12, later: 1.2, left: 25, walk: 3.6, dash: 8.5, near: 2.2, calm: 1.2, dodges: [1, 2], touch: 1.0, rest: 1.4, give: 14, plates: 3, gap: 0.25, size: 0.68 * H };
-// 쉬어 가는 자리. 어느 둘 사이든 곧게 뚫려 있다
-const SPOTS = [[-30.4, -4.3], [-26.2, -4.4], [-25.4, 0.9], [-26.2, 3.2], [-26.4, -1.6]];
-// 썰매에서 뛰어내려 서는 자리와 앉는 자리(썰매 기준. 지붕 남쪽 끝에 걸터앉는다: 안쪽은 지붕에 가려 안 보인다), 목말 자리(플레이어 기준)
-const LAND = [1.7, -0.6];
-const SEAT = [0.95, 1.78, 0.6];
+const PRINCE = { first: 6, later: 2.4, left: 25, walk: 3.6, dash: 8.5, near: 2.2, calm: 1.2, dodges: [1, 2], touch: 1.0, rest: 2.5, give: 14, plates: 3, gap: 0.25, size: 0.68 * H };
+// 쉬어 가는 자리. 어느 둘 사이든 곧게 뚫려 있고, 패드(강화 패드까지)·발판에서 떨어져 있다: 쫓아가다 엉뚱한 것을 사지 않게.
+// 내리면 늘 첫 자리로 간다: 폰에서는 발판에 선 채로 여기만 보인다
+export const SPOTS = [[-28.4, -3.2], [-30.4, -4.3], [-27.7, 0.6], [-26.2, 3.2], [-25.4, -1.6]];
+// 썰매에서 뛰어내려 서는 자리와 앉는 자리(썰매 기준. 지붕 남쪽 모서리에 걸터앉는다: 안쪽은 지붕에, 동쪽 끝은 발판 말풍선에 가린다),
+// 목말 자리(플레이어 기준)
+const LAND = [2.3, -1.4];
+const SEAT = [-0.95, 1.78, 0.6];
 const SEAT_YAW = -0.2;
 const SHOULDER = [0, 1.08, -0.1];
-// 아버지처럼 금빛 모자에, 파란 코트(왕의 붉은 코트를 입히면 목말을 태웠을 때 플레이어의 빨간 파카에 묻힌다)
-const LOOK = { coat: '#2f6fd0', hat: '#f2c14e', pants: '#f4efe6' };
+// 파란 코트(왕의 붉은 코트를 입히면 목말을 태웠을 때 플레이어의 빨간 파카에 묻힌다)에 붉은 모자(금빛 모자 위에서는 왕관이 안 보인다)
+const LOOK = { coat: '#2f6fd0', hat: '#b3263a', pants: '#f4efe6' };
 // 왕관이 앉는 높이(아바타 모델 높이)와 기운 각
-const CROWN_Y = HEAD_TOP - 0.075;
+const CROWN_Y = HEAD_TOP - 0.045;
 const TILT = 0.3;
 const _p = new THREE.Vector3();
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -148,7 +150,8 @@ export class Prince {
     else if (this.state === 'seated') {
       const bar = R.kingdom.bar;
       const debut = R.visits === 1;
-      const ok = R.state === 'come' ? !debut : R.wants() && R.tLeft >= PRINCE.left;
+      // 곧 끝날 행차에는 내리지 않는다(내리자마자 돌아가면 헛것을 본 것 같다)
+      const ok = R.state === 'come' ? !debut : R.live && R.tLeft >= PRINCE.left && R.need - R.got > PRINCE.plates;
       if (this.done || !here || !ok || !bar || !bar.cutterHired) this.t = 0;
       else if (this.t >= (debut ? PRINCE.first : PRINCE.later)) this.jump();
     } else if (this.state === 'loose') speed = this.play(dt);
@@ -181,8 +184,8 @@ export class Prince {
   // ── 썰매에서 내려 뛰어논다 ──
   jump() {
     this.dodges = PRINCE.dodges[this.fresh ? 0 : 1];
-    this.spot = (this.royal.visits * 2) % SPOTS.length;
-    this.goal = SPOTS[this.spot];
+    this.spot = 0;
+    this.goal = SPOTS[0];
     this.speed = PRINCE.walk;
     this.pause = 0;
     this.set('loose');
@@ -225,30 +228,25 @@ export class Prince {
     if (this.run(this.goal, v, dt)) {
       this.speed = PRINCE.walk;
       this.pause = PRINCE.rest;
-      this.spot = (this.spot + 2) % SPOTS.length;
+      // 행차마다 다른 차례로 돈다
+      this.spot = (this.spot + 1 + (this.royal.visits % 4)) % SPOTS.length;
       this.goal = SPOTS[this.spot];
     }
     return v;
   }
 
-  // 까르르 웃으며 플레이어에게서 가장 먼 자리로 달아난다
+  // 까르르 웃으며 플레이어에게서 가장 먼 자리나 그다음 자리(행차마다 번갈아)로 달아난다
   dodge() {
     const g = this.game;
     const p = g.player;
-    let far = -1;
-    SPOTS.forEach(([x, z], i) => {
-      const d = Math.hypot(x - p.x, z - p.z);
-      if (d > far) {
-        far = d;
-        this.spot = i;
-      }
-    });
-    this.goal = SPOTS[this.spot];
+    const far = ([x, z]) => Math.hypot(x - p.x, z - p.z);
+    this.goal = [...SPOTS].sort((a, b) => far(b) - far(a))[this.royal.visits % 2];
+    this.spot = SPOTS.indexOf(this.goal);
     this.speed = PRINCE.dash;
     this.pause = 0;
     this.dodges--;
     this.giggle();
-    this.say('까르르!', 0.8);
+    this.say('까르르!');
     g.juice.puffs(this.position.x, DECK_Y + 0.1, this.position.z, { n: 6, r: 0.2, size: 0.22, dur: 0.45 });
   }
 
@@ -296,8 +294,8 @@ export class Prince {
     }
     if (this.given) {
       // 왕과 발판의 말풍선 오른쪽 옆에 띄운다(접시 수를 가리지 않게)
-      this.avatar.root.getWorldPosition(this.position);
-      this.position.x += 1.9;
+      const p = g.player;
+      this.position.set(p.x + 1.9, DECK_Y, p.z);
       this.say(`+${this.given}접시`);
     }
     this.avatar.cheer(1.2);
@@ -356,8 +354,8 @@ export class Prince {
     [700, 820, 960, 1100].forEach((freq, i) => audio.tone({ freq, type: 'triangle', dur: 0.05, gain: 0.1 * k, slide: 120, delay: i * 0.075 }));
   }
 
-  say(text, up = 0) {
-    this.game.ui.floatText(_p.set(this.position.x, this.position.y + 1.5 + up, this.position.z), text, 'tip');
+  say(text) {
+    this.game.ui.floatText(_p.set(this.position.x, DECK_Y + 2.3, this.position.z), text, 'tip');
   }
 
   draw(t) {
@@ -372,8 +370,8 @@ export class Prince {
         if (this.state === 'loose' && a.cheerHold > 0 && !this.game.reduceMotion) r.position.y += Math.abs(Math.sin(t * 8)) * 0.16;
       } else if (r.parent === this.game.player.root) {
         // 플레이어가 달리며 숙이는 만큼 같이 숙인다
-        const w = this.game.player.avatar.walk;
-        const lean = 0.045 * clamp01(w) + 0.13 * clamp01(w - 1);
+        const { walk: w, lean: back } = this.game.player.avatar;
+        const lean = back + 0.045 * clamp01(w) + 0.13 * clamp01(w - 1);
         r.position.set(SHOULDER[0], SHOULDER[1], SHOULDER[2] + Math.sin(lean) * 0.7);
         r.rotation.x = lean;
       }

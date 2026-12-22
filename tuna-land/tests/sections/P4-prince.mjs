@@ -1,9 +1,10 @@
 // 꼬마 왕자(src/prince.js): 왕자와 놀아도 접시를 잃지 않는다(데리러 가는 손 · 발판만 지키는 손 · 왕자가 없는 판을 첫 세 행차에서 견준다),
 // 내버려 둬도 제 발로 와서 접시를 바친다, 마지막 접시를 왕자가 바쳐 receive 안에서 행차가 끝나도 한 번만 끝난다,
 // 행차가 어떻게 끝나든(다 받음 · 시간 끝 · 섬을 떠남 · 배를 탐) 썰매로 돌아간다, 장인 전과 자리가 꽉 찬 판에는 나오지 않는다,
-// 쉬어 가는 자리 사이가 뚫려 있다, 게임 난수를 쓰지 않는다, 그린 판과 머리 없는 판이 같다, 콘솔 에러.
+// 곧 끝날 행차에는 내리지 않는다, 쉬어 가는 자리 사이가 뚫려 있고 패드에서 떨어져 있다, 게임 난수를 쓰지 않는다, 그린 판과 머리 없는 판이 같다, 콘솔 에러.
 // 한 구역만: OFFLINE=1 ONLY=P4 node tests/regress.mjs
-import { ECON, KINGDOM } from '../../src/config.js';
+import { ECON, KINGDOM, MASTERY, UNLOCKS } from '../../src/config.js';
+import { SPOTS } from '../../src/prince.js';
 
 export const title = 'P4. 꼬마 왕자';
 
@@ -122,7 +123,7 @@ export default async function ({ open, check }) {
   };
 
   // ───── 1. 왕자와 놀아도 접시를 잃지 않는다 ─────
-  // 접시가 더디게 나는 판: 첫 행차에서도 왕자가 제 발로 올 때(12 + 14초)까지 끝나지 않는다
+  // 접시가 더디게 나는 판: 첫 행차에서도 왕자가 제 발로 올 때(6 + 14초)까지 끝나지 않는다
   const FEED = 3;
   const runs = {};
   for (const [name, query, hand] of [['none', '&nofun', 'pad'], ['pad', '', 'pad'], ['fetch', '', 'fetch']]) {
@@ -142,7 +143,7 @@ export default async function ({ open, check }) {
   // ───── 2. 끝나는 길 전부 ─────
   {
     const { ctx, page } = await start('');
-    const r = await page.evaluate(([PAD, LAST]) => {
+    const r = await page.evaluate(([PAD, LAST, SPOTS]) => {
       const T = window.tunaDock;
       const g = T.game;
       const R = window.__R;
@@ -235,6 +236,18 @@ export default async function ({ open, check }) {
       window.__until(() => R.state === 'off', 90);
       window.__step(0.1);
 
+      // 세 접시만 더 받으면 끝나는 행차에는 내리지 않는다
+      T.teleport(PAD.x, PAD.z);
+      R.visits = 0;
+      window.__call();
+      window.__until(() => R.state === 'wait', 6);
+      R.got = R.need - 3;
+      out.late = window.__until(() => P.loose, 12, () => window.__hand('pad'));
+      R.tLeft = 0.01;
+      window.__until(() => R.state === 'off', 8);
+      window.__step(0.1);
+      R.visits = 3;
+
       // 배나 놀이기구를 타면 곧바로 썰매에 앉는다
       T.teleport(PAD.x, PAD.z);
       out.pilotOut = loose();
@@ -254,10 +267,9 @@ export default async function ({ open, check }) {
       none.reset();
       out.full = !none.avatar && !none.out && !none.loose;
 
-      const spots = [[-30.4, -4.3], [-26.2, -4.4], [-25.4, 0.9], [-26.2, 3.2], [-26.4, -1.6]];
-      out.blocked = spots.flatMap((a, i) => spots.filter((b, j) => i < j && !P.clear(...a, ...b)).map((b) => `${a}→${b}`));
+      out.blocked = SPOTS.flatMap((a, i) => SPOTS.filter((b, j) => i < j && !P.clear(...a, ...b)).map((b) => `${a}→${b}`));
       return out;
-    }, [PAD, 2]);
+    }, [PAD, 2, SPOTS]);
     check('P4: 목말을 타면 플레이어 어깨 위에 있다', r.caught && r.shoulder[0] < 0.4 && r.shoulder[1] > 0.7, JSON.stringify(r.shoulder));
     check('P4: 마지막 접시를 왕자가 바쳐도 행차는 한 번만 끝나고 바라는 접시를 넘지 않는다', r.last.got === r.last.need && r.last.royals === 1 && r.last.state === 'leave' && r.lastAfter.royals === 1 && r.lastAfter.got === r.last.need && r.lastAfter.sled, JSON.stringify([r.last, r.lastAfter]));
     check('P4: 썰매가 떠나면 왕자도 안 보인다', r.gone.state === 'off' && r.gone.on && r.gone.hidden, JSON.stringify(r.gone));
@@ -265,8 +277,13 @@ export default async function ({ open, check }) {
     check('P4: 목말을 태운 채 섬을 떠나면 왕자는 썰매로 돌아가고 왕은 더 받지 않는다. 섬으로 돌아오면 다시 나온다', r.left && r.away.sled && !r.away.tended && r.away.more === 0 && r.again, JSON.stringify([r.away, r.again]));
     check('P4: 배나 놀이기구를 타면 곧바로 썰매에 앉는다', r.pilotOut && r.pilot);
     check('P4: 카운터 뒤에서 내버려 두면 왕자 혼자 썰매로 가서 세 접시를 바친다', r.alone.more === 3 && r.alone.sled, JSON.stringify(r.alone));
+    check('P4: 세 접시만 더 받으면 끝나는 행차에는 내리지 않는다', r.late === null, r.late);
     check('P4: 손님 자리가 꽉 찬 판에는 왕자가 없고 오류도 없다', r.full);
     check('P4: 쉬어 가는 자리 사이가 모두 곧게 뚫려 있다', r.blocked.length === 0, r.blocked.join(' '));
+    // 쫓아가 잡는 거리(1)에 서도 살 것이 있는 자리를 밟지 않는다. 행차 전에 다 사는 것은 뺀다
+    const pads = [...UNLOCKS.filter((u) => u.step >= 22 && !u.in), ...MASTERY.tracks];
+    const close = SPOTS.flatMap((a) => pads.filter((d) => Math.hypot(a[0] - d.pad[0], a[1] - d.pad[1]) < 1.8).map((d) => `${a}: ${d.name}`));
+    check('P4: 쉬어 가는 자리는 살 패드와 강화 패드에서 떨어져 있다', close.length === 0, close.join(' '));
     check('P4: 뛰어놀고 목말을 타는 동안 게임 난수를 쓰지 않는다', r.rng === 0, r.rng);
     await ctx.close();
   }

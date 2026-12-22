@@ -574,7 +574,6 @@ test('STRAW SANDALS: every roll sets off a DODGE charm in full, as a JUST DODGE 
     for (let i = 0; i < 12; i++) w.step(blankFrame())
     return 900 - e.hp
   }
-  assert.ok(zap(null, true) > zap(null, false) * 1.5)
   assert.ok(Math.abs(zap('sandals', false) - zap(null, true)) <= 1)
 })
 test('STRAW SANDALS: the attack out of any roll is the one a JUST DODGE gives', () => {

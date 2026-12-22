@@ -300,7 +300,12 @@ function learningPower(s) {
     (s.성실 - 50) * 0.0015 +
     // 집에 내 편이 있는 아이가 오래 버틴다.
     (s.신뢰 - 62) * 0.002
-  return limit(power, 0.15, 1.25) * (on(s, 'burnout') ? 0.5 : 1) * (typeof greedOf === 'function' ? greedPower[greedOf(s) + 2] : 1)
+  return (
+    limit(power, 0.15, 1.25) *
+    (on(s, 'burnout') ? 0.5 : 1) *
+    (typeof greedOf === 'function' ? greedPower[greedOf(s) + 2] : 1) *
+    (s.school === jasaSchool && year(s) < 10 ? 1.06 : 1)
+  )
 }
 // 같은 방식도 아이에 따라 맞고 안 맞는다.
 function fitOf(s, type) {
@@ -532,13 +537,15 @@ function monthMoney(s, plain = false) {
     rides = share('rides')
   // 재수 학원비는 3월부터 수능 보는 11월까지 아홉 달 낸다.
   const repeat = y === 10 && s.turn <= 128 ? s.repeatFee : 0
+  // 자사고 등록금은 고등학교 세 해 동안 다달이 나간다(이야기 c-pass). 전학하면 끊긴다.
+  const highFee = y >= 7 && y < 10 && s.school === jasaSchool ? 45 : 0
   const repay = Math.min(20, s.debt),
     interest = Math.ceil(s.debt * 0.004) + (s.현금 < 0 ? Math.ceil(-s.현금 * 0.008) : 0)
   const bill = plain ? null : yearlyBills[month(s)]
   // 짝의 회사가 어려운 철에는 수당이 끊긴다.
   const lost = jobless ? 0 : spellOf(s)?.pay?.[s.family.diff] || 0,
     income = salary[0] + salary[1] - lost + side + partnerSide + weekend
-  const spent = living + housing + tuition + play + rides + repeat + repay + interest + (bill?.[1] || 0)
+  const spent = living + housing + tuition + play + rides + highFee + repeat + repay + interest + (bill?.[1] || 0)
   return {
     income,
     salary,
@@ -566,6 +573,7 @@ function monthMoney(s, plain = false) {
       ['학원과 과외', -tuition],
       ['취미와 가족 저녁', -play],
       ['차비', -rides],
+      ['고등학교 등록금', -highFee],
       ['재수 비용', -repeat],
       [bill?.[0] || '', -(bill?.[1] || 0)],
       ['대출 갚기', -repay],

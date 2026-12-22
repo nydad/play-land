@@ -33,7 +33,19 @@ function storyBook() {
   return (storyIndex = book)
 }
 const storyOf = (id) => storyBook().all.get(id)
-const fits = (s, e) => !e.if || !!e.if(s)
+// 별거 중에는 짝이 집에 있는 이야기를 보내지 않는다. 조건에 separate 를 직접 적은 이야기와 고비는 그 조건대로 둔다.
+const bothHome = new WeakMap()
+const needsBoth = (e) => {
+  if (!bothHome.has(e))
+    bothHome.set(
+      e,
+      !e.crisis &&
+        !String(e.if || '').includes('separate') &&
+        /[{](짝|다른부모)[}]|셋이|세 식구/.test([e.text, e.lines, ...(e.pick || []).map((p) => p.say)].map(String).join(' ')),
+    )
+  return bothHome.get(e)
+}
+const fits = (s, e) => (!e.if || !!e.if(s)) && !(on(s, 'separate') && needsBoth(e))
 // 예전 화면이 쓰던 이름. 이야기 하나를 몇 달 뒤로 예약한다.
 function queueKey(s, id, delay = 0, from = null) {
   if (!storyOf(id)) return false

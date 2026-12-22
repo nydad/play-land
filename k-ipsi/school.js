@@ -41,7 +41,27 @@ function schoolOptions(s) {
     ? [towns.filter((_, i) => cityZone(i)).flatMap((row) => row[5]), local]
     : [local]
 }
+// 자사고에 붙어 등록한 집(이야기 c-pass)이 다니는 학교. 이 이름이 있어야 면접에 붙는 집이 나온다(stories-c.js 의 jasaIn).
+const jasaSchool = '별마루고'
 function assignSchool(s, pairs) {
+  if (on(s, 'jasago')) {
+    s.school = jasaSchool
+    s.schoolArea = s.area
+    s.commute = 48
+    s.flags.lab = true
+    s.flags.allocation = '면접을 보고 들어간 학교'
+    note(
+      s,
+      s.school + ' 입학 안내',
+      tell(
+        s,
+        '교복값과 체육복값이 적힌 안내문이 왔다. {아이}이/가 학교 이름 옆에 제 이름을 써 봤다. 갈아타고 48분이다.',
+      ),
+      'gate',
+      true,
+    )
+    return true
+  }
   const lists = schoolOptions(s)
   if (
     lists.length !== pairs.length ||
@@ -170,7 +190,9 @@ function recordTerm(s) {
         3 +
         s.성실 * 0.063 +
         (roll(s, '교실' + k) - 0.5) * 10 -
-        Math.max(0, s.피로 - 55) * 0.08,
+        Math.max(0, s.피로 - 55) * 0.08 -
+        // 자사고는 잘하는 아이들끼리 시험을 본다. 배우는 힘은 붙지만 내신은 깎인다.
+        (s.school === jasaSchool ? 4 : 0),
     )
     // 고2 1학기 사회에는 4월에 한 발표가 들어간다. 발표가 없던 때의 저장이면 보통으로 했다고 친다.
     const task = limit(

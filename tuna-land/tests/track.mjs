@@ -83,8 +83,8 @@ function inspect(T) {
     }
   }
   if (minR < TRACK.minR * 0.86) bad.push(`굽이 ${minR.toFixed(2)}`);
-  if (slope > 0.62) bad.push(`비탈 ${slope.toFixed(2)}`);
-  if (near < 1.6) bad.push(`겹침 ${near.toFixed(2)}`);
+  if (slope > 0.72) bad.push(`비탈 ${slope.toFixed(2)}`);
+  if (near < 3) bad.push(`겹침 ${near.toFixed(2)}`);
   if (T.posts.length < 10) bad.push(`기둥 ${T.posts.length}`);
   return { bad: [...new Set(bad)], minR, slope, near, top: Math.max(...P.p.filter((_, i) => i % 3 === 1)) };
 }

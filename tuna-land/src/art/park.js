@@ -648,7 +648,7 @@ function kitEast() {
   k.add(new THREE.TorusGeometry(2.88, 0.09, 6, 48), TONE.gold, 0, 0.26, 0, Math.PI / 2);
   for (let i = 0; i < 40; i++) {
     const a = (i / 40) * Math.PI * 2;
-    k.bulb(Math.cos(a) * 2.98, 0.3, Math.sin(a) * 2.98, 0.085, i % 2 ? '#ffd76a' : '#7dffd8', { mode: BULB.chase, phase: i / 5 });
+    k.bulb(Math.cos(a) * 2.98, 0.3, Math.sin(a) * 2.98, 0.085, i % 2 ? '#ffd76a' : '#7dffd8', { mode: BULB.chase, phase: i / 5, stage: true });
   }
   k.lamp(0, 1.2, 3.4, { w: 0.8, r: 7, c: [0.45, 1, 0.8] });
   k.block(0, 0, 3.0);
@@ -1105,67 +1105,6 @@ export function makeTrack(track, ground = () => DECK_Y) {
       mesh.material.dispose();
     },
   };
-}
-
-// ───────────── 하늘열차 ─────────────
-// 은비를 닮은 열차: 은빛 얼굴과 붉은 볏의 머리 칸, 비늘 무늬 몸 칸 셋. 앞이 +z, 레일 위가 원점
-export const CAR = { gap: 1.62, seatY: 0.34, n: 4 };
-function carKit(head) {
-  const k = new Kit();
-  const silver = (p, n) => [mixHex('#a9bcdc', '#ffffff', THREE.MathUtils.clamp(n.y * 0.6 + 0.55, 0, 1)), 1];
-  const hull = lathe(smoothProfile(head ? [[0.02, -0.78], [0.42, -0.72], [0.56, -0.3], [0.6, 0.2], [0.5, 0.72], [0.28, 1.06], [0.0, 1.18]] : [[0.02, -0.76], [0.4, -0.72], [0.54, -0.3], [0.54, 0.3], [0.4, 0.7], [0.02, 0.76]], 14), 16);
-  hull.rotateX(Math.PI / 2);
-  // 위를 파서 앉는 칸을 만든다
-  const p = hull.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const z = p.getZ(i);
-    const y = p.getY(i);
-    const open = head ? z < 0.36 : true;
-    if (open && y > 0.2 && Math.abs(z) < 0.66) p.setY(i, Math.max(0.2 - (y - 0.2) * 0.7, -0.05));
-  }
-  hull.computeVertexNormals();
-  k.add(hull, silver, 0, 0.36, 0);
-  // 옆구리의 분홍 물결과 창
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 3; i++) {
-      const d = sphere(0.12, 8, 5);
-      d.scale(0.4, 1, 1);
-      k.add(d, [TONE.pink, TONE.violet, TONE.sky][i], s * 0.55, 0.32, -0.42 + i * 0.36);
-    }
-    k.add(box(0.08, 0.1, 1.1, 0.04), TONE.coral, s * 0.5, 0.6, -0.08);
-  }
-  // 등받이
-  k.add(box(0.76, 0.6, 0.12, 0.05), TONE.coral, 0, 0.72, -0.52, -0.12);
-  for (const s of [-0.3, 0.3]) k.add(cyl(0.1, 0.1, 0.1, 8), TONE.navy, s, 0.02, 0.4, 0, 0, Math.PI / 2);
-  if (head) {
-    for (const s of [-1, 1]) {
-      k.add(sphere(0.2, 12, 9), '#ffffff', s * 0.36, 0.72, 0.66);
-      k.add(sphere(0.135, 10, 8), '#1b2030', s * 0.42, 0.75, 0.74);
-      k.add(sphere(0.045, 6, 5), '#ffffff', s * 0.47, 0.83, 0.83);
-      const ch = sphere(0.11, 8, 5);
-      ch.scale(0.6, 0.7, 1);
-      k.add(ch, TONE.pink, s * 0.42, 0.42, 0.88);
-    }
-    const smile = new THREE.TorusGeometry(0.17, 0.03, 5, 12, Math.PI);
-    k.add(smile, '#5a4468', 0, 0.42, 1.1, 0.25, 0, Math.PI);
-    // 볏: 앞에서 뒤로 넘어가는 붉은 깃
-    for (let i = 0; i < 5; i++) {
-      const c = capsule(0.055, 0.42 - i * 0.03, 3, 6);
-      k.add(c, i % 2 ? TONE.pink : TONE.coral, 0, 1.02 + i * 0.03, 0.78 - i * 0.12, -0.35 - i * 0.22);
-      k.add(sphere(0.085, 7, 5), TONE.gold, 0, 1.24 + i * 0.0, 0.7 - i * 0.2);
-    }
-  } else {
-    for (let i = 0; i < 2; i++) k.add(new THREE.ConeGeometry(0.1, 0.24, 4), TONE.coral, 0, 0.98, -0.66 - i * 0.1, -0.5);
-  }
-  return k;
-}
-export function makeTrain(scene) {
-  const head = kitMesh(carKit(true));
-  const body = new THREE.InstancedMesh(carKit(false).geometry(), head.material, CAR.n - 1);
-  body.castShadow = true;
-  body.frustumCulled = false;
-  scene.add(head, body);
-  return { head, body };
 }
 
 // ───────────── 눈 위의 홈 ─────────────

@@ -170,7 +170,7 @@ summary,
 }
 #shell {
   display: grid;
-  grid-template-columns: clamp(500px, calc((100vh - 380px) * 1.7778), 60%) minmax(0, 1fr);
+  grid-template-columns: clamp(500px, calc((100vh / var(--zoom, 1) - 380px) * 1.7778), 60%) minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }

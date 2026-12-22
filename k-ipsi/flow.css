@@ -432,7 +432,8 @@
 /* 넓은 화면에서는 글 옆에 종이를 놓아 선택지가 한 화면에 들어오게 한다.
    화면이 낮아도 글 칸은 좁히지 않는다. 무대 높이는 fitStage 가 맞춘다. */
 @media (min-width: 811px) {
-  #book:is([data-view='flow'], [data-view='story']) {
+  /* 시작 화면은 창 크기에 맞춰 스스로 커진다. */
+  #book:not([data-view='start']) {
     zoom: var(--zoom, 1);
   }
   #book:is([data-view='flow'], [data-view='story']) #shell {

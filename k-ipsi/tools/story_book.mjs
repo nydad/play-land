@@ -47,8 +47,10 @@ function page(v) {
   z.count = {}
   z.seen = {}
   const out = [`### ${safe(z, v.title)}`, '', `${span(v)} · ${v.topic}${v.big ? ' · 큰일' : ''}${v.photo ? ' · 사진' : ''}`, '']
-  if (v.lines) for (const l of v.lines) out.push('> ' + (Array.isArray(l) ? `**${safe(z, l[0])}** ${typeof l[1] === 'number' ? l[1] + '만 원' : safe(z, l[1])}` : safe(z, l)) + '  ')
-  if (v.lines) out.push('')
+  // 표가 그달의 살림에 따라 바뀌는 이야기는 대표로 고른 집의 표를 적는다.
+  const lines = typeof v.lines === 'function' ? v.lines(at(startTurn(v))) : v.lines
+  if (lines) for (const l of lines) out.push('> ' + (Array.isArray(l) ? `**${safe(z, l[0])}** ${typeof l[1] === 'number' ? l[1] + '만 원' : safe(z, l[1])}` : safe(z, l)) + '  ')
+  if (lines) out.push('')
   out.push(safe(z, v.text), '')
   for (const p of v.pick) {
     const fx = chips(z, p.fx)

@@ -1264,8 +1264,7 @@ export function updateBoss(w, e, dt) {
         e.gloat = landed && gloatOf(e) > 0
         e.gloatHit = false
         if (e.gloat && !e.gloatTold) {
-          e.gloatTold = true
-          w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, 'OPEN', '#ffed7d')
+          e.gloatTold = !!w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, 'OPEN', '#ffed7d', { few: 1 })
         }
         if (landed) e.moveCd += B.gloat?.[e.phase - 1] ?? B.gloat ?? 0.8
       }

@@ -114,7 +114,7 @@ export function drawWorld(w, o = {}) {
   for (const k of w.pickups) shadow(k.x, k.y, k.kind === 'coins' ? 5 : k.kind === 'chicken' ? 12 : 9, k.z)
   for (const it of w.items) shadow(it.x, it.y, it.kind === 'manhole' ? 12 : 6, it.z)
   // telegraphs sit on top of the floor and the shadows, under every body
-  drawGroundHazards(w)
+  drawGroundHazards(w, shade)
   for (const f of w.fx) if (f.type === 'crack') drawCrack(f)
   // something coming down from above: where it lands fills in as it falls
   for (const e of w.enemies)
@@ -1450,7 +1450,7 @@ function drawCrack(f) {
     }
   }
 }
-function drawGroundHazards(w) {
+function drawGroundHazards(w, shade = 0) {
   // BURNING: a body about to go up fills its blast patch over the fuse (sim/enemy.js deadStep)
   for (const e of w.enemies)
     if (e.dead && !e.blew && e.st !== 'air' && !e.def.boss && e.affix?.has('burning'))
@@ -1621,7 +1621,7 @@ function drawGroundHazards(w) {
         break
       }
       case 'flame':
-        drawFlame(w, h)
+        inDark(h.owner === 'p' ? shade : 0, () => drawFlame(w, h))
         break
       case 'twister': {
         for (let i = 0; i < 6; i++) {
@@ -2332,7 +2332,7 @@ function drawFx(w) {
         g.alpha(1 - k * 0.5)
         if (f.sky) {
           let bx = x,
-            by = 0
+            by = w.cam.y - 8
           while (by < f.y - 10) {
             const nx = bx + (Math.random() - 0.5) * 16,
               ny = by + 16

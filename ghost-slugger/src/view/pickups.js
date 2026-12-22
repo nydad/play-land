@@ -8,6 +8,7 @@ import { relicById } from '../data/relics.js'
 import { icon, talisman } from './ui.js'
 import { COLD } from '../data/food.js'
 import { CARD_COLORS } from './treasure.js'
+import { shotWord } from '../sim/shot.js'
 
 export const GEAR = { ball: 'loot:0', coal: 'loot:1', cracker: 'loot:2', soju: 'loot:3' }
 const TREASURES = { toad: 6, card: 13 }
@@ -97,7 +98,7 @@ export function treasurePop(w, f) {
   const p = w.player
   if (f.life - f.t < 0.3 && Math.floor(f.t * 20) % 2) return
   // over the words, and never up in the top bar
-  const y = Math.max(w.cam.y + 42, p.y - p.z - 108 - 9 * Math.min(1, f.t * 6))
+  const y = Math.max(w.cam.y + (shotWord(w) ? 78 : 42), p.y - p.z - 108 - 9 * Math.min(1, f.t * 6))
   const x = clamp(p.x + f.dx, w.cam.x + 20, w.cam.x + W / ZOOM - 20)
   g.star(x, y, 17 + 2 * Math.sin(f.t * 16), 9, 8, f.t * 1.4, f.t < 0.12 ? '#ffffff' : GOLD)
   g.ellipse(x, y, 12, 11, '#1d1433')

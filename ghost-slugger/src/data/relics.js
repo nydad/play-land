@@ -210,7 +210,7 @@ export const RELICS = [
     en: 'STRAW SANDALS',
     desc: 'DODGE +2 · JUST DODGE 없음',
     price: 200,
-    street: 'DODGE +2 · JUST DODGE 없음',
+    street: 'DODGE ATTACK에 CRIT · JUST DODGE 없음',
     road: { move: 'dodge', off: ['crane', 'iron_dodge'], fans: ['taejin', 'sori'] },
   },
 ]

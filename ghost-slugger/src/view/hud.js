@@ -4,6 +4,7 @@ import { ballCue, ballGauge, spiritBall } from './ball.js'
 import { SP_UNIT, SP_STOCKS, spellCost, SPELL_GOLD } from '../data/spirit.js'
 import { onBase } from '../sim/hit-run.js'
 import { shotWord, shotHolds } from '../sim/shot.js'
+import { onRoad } from '../sim/street-loot.js'
 import { knows } from '../sim/words.js'
 import {
   NAME_Y,
@@ -879,7 +880,12 @@ export function gimPlate(w, paused = false) {
   if (!gm || paused || w.boss || (w.belt && w.device)) return null
   if (w.gimT == null) {
     const bn = w.banner
-    const busy = (bn && !BIG_BANNERS.has(bn.text)) || w.trans || (w.strip && (!w.strip.on || w.strip.cue > 0))
+    // (the two treasure signs before a boss are enough to read at once)
+    const busy =
+      (bn && !BIG_BANNERS.has(bn.text)) ||
+      w.trans ||
+      (w.strip && (!w.strip.on || w.strip.cue > 0)) ||
+      w.pickups.some(onRoad)
     if (busy) return null
     w.gimT = w.time
   }

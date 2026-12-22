@@ -317,7 +317,7 @@ export function duelCue(foe, w) {
   }
   if (m?.id === 'magnet') return { text: '고철  ·  ATTACK' }
   if (m?.id === 'hunt') {
-    if (m.mark) return { text: 'JUST DODGE' }
+    if (m.mark) return { text: w?.b?.perfectWin === 0 ? 'DODGE' : 'JUST DODGE' }
     if (!lastShadow(foe)) return { text: 'MOVE ↑↓' }
     // the last shadow has its lane: onto the cairn, so his landing breaks it
     const a = m.target

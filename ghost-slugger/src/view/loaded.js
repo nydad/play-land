@@ -8,7 +8,7 @@ import { LOAD_TIME, LOAD_LATE } from '../sim/loaded.js'
 // line: the colour outside, and the light in the body; spark: the bits that come off it
 const LIT = {
   fire: { line: '#ff7a1f', spark: ['#ffd27a', '#ff7a1f'] },
-  thunder: { line: '#f2ff3a', spark: ['#ffffff', '#f2ff3a'] },
+  thunder: { fill: 0.5, line: '#f2ff3a', spark: ['#ffffff', '#f2ff3a'] },
   soul: { line: '#2fc4ff', spark: ['#eaffff', '#2fc4ff'] },
   wind: { line: '#3fd86c', spark: ['#f0fff2', '#3fd86c'] },
 }
@@ -48,7 +48,7 @@ export function drawLoaded(w, e, key, x, y, sc, draws) {
   g.sprHue(key, x, y, e.def.hue || 0, o)
   // light added to the body, not laid over it: the lines of the drawing stay
   g.blend('lighter')
-  g.spr(key, x, y, { ...o, sil: c.line, alpha: 0.42 + 0.36 * k })
+  g.spr(key, x, y, { ...o, sil: c.line, alpha: (0.42 + 0.36 * k) * (c.fill || 1) })
   g.blend('source-over')
   // it comes off the top of it in bits
   const n = late ? 5 : 3

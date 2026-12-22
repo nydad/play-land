@@ -1,7 +1,7 @@
 // The treasures on the road to a boss: which two come up (street-loot.js lays them out), and what
 // each does the moment its move comes off. Every one changes a move, so every one shows.
 import { Rng, bodyW } from '../core/util.js'
-import { RELICS, relicById } from '../data/relics.js'
+import { RELICS } from '../data/relics.js'
 import { ENEMIES } from '../data/enemies.js'
 import { availableDuos } from './build.js'
 import { RULES } from './boss.js'
@@ -127,8 +127,8 @@ export function corkPop(w, p) {
   felt(w, 'cork')
 }
 
-// STRAW SANDALS have no JUST DODGE, but every roll in them is a clean one: the charms it sets off and
-// the attack out of it land the way they do after a JUST DODGE.
+// STRAW SANDALS have no JUST DODGE, but every roll in them is a clean one: the attack out of it, at
+// whatever point of the roll it was pressed, lands the way it does after a JUST DODGE.
 export const cleanRoll = (w) => w.player.perfected || w.b.has.has('sandals')
 
 // PAPER CRANE: the slow moment after a JUST DODGE lasts, with a flock through it.

@@ -567,30 +567,29 @@ test('CORKED BAT: its HOME RUN outweighs one let go late, not a SWEET one, and t
   assert.ok(cork.dmg > late.dmg * 1.35 && cork.dmg < sweet.dmg * 0.6, `${cork.dmg} ${late.dmg} ${sweet.dmg}`)
   assert.ok(cork.rec < late.rec)
 })
-test('STRAW SANDALS: every roll sets off a DODGE charm in full, as a JUST DODGE does without them', () => {
-  const zap = (id, just) => {
-    const r = run()
-    r.take({ type: 'charm', id: 'thunder_dodge', r: 0 })
-    if (id) r.addRelic(id)
-    const w = new StreetWorld(r)
-    Object.assign(w, { queue: [{ delay: 999, type: 'talgwi' }], props: [], device: null, items: [] })
-    w.enemies.length = 0
-    w.spawn({ type: 'talgwi', side: 'R' })
-    const e = w.enemies[0],
-      p = w.player
-    const stand = () =>
-      Object.assign(e, { x: p.x - 50, y: p.y, z: 0, st: 'move', cd: 99, hp: 900, max: 900 }, still)
-    const still = { arriving: false, approach: null, door: 0 }
-    stand()
+test('STRAW SANDALS: one ATTACK, however early in the roll, is the blow a JUST DODGE gives', () => {
+  // pressed once, `at` frames into the roll
+  const blow = (id, just, at) => {
+    const { w, p, list } = ring(id, [['talgwi', 78, 0, { hp: 900, max: 900, speed: 0 }]])
+    w.b.crit = 0
     hold(w, 20)
-    stand()
-    w.step({ ...blankFrame(), c: true, pc: true, x: -1 })
-    if (just) w.hurt(9, e, {})
-    assert.equal(!!p.perfected, just && !id)
-    for (let i = 0; i < 12; i++) w.step(blankFrame())
-    return 900 - e.hp
+    list[0].x = p.x + 78
+    let clean = false
+    const hit = w.hit.bind(w)
+    w.hit = (e, info) => ((clean ||= !!info.returned), hit(e, info))
+    w.step({ ...blankFrame(), c: true, pc: true, x: 1 })
+    if (just) w.hurt(9, list[0], {})
+    for (let i = 1; i < 60 && list[0].hp === 900; i++)
+      w.step({ ...blankFrame(), x: 1, a: i === at, pa: i === at })
+    return { dmg: 900 - list[0].hp, clean }
   }
-  assert.ok(Math.abs(zap('sandals', false) - zap(null, true)) <= 1)
+  for (const at of [3, 6, 10]) {
+    const sandals = blow('sandals', false, at)
+    assert.ok(sandals.clean, `pressed at frame ${at}`)
+    assert.ok(sandals.dmg > blow(null, false, at).dmg * 1.5, `${at} ${sandals.dmg}`)
+  }
+  const just = blow(null, true, 10)
+  assert.ok(just.clean && Math.abs(just.dmg - blow('sandals', false, 10).dmg) <= 1)
 })
 test('STRAW SANDALS: the attack out of any roll is the one a JUST DODGE gives', () => {
   const blow = (id, just) => {

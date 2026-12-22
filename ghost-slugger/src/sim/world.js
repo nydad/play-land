@@ -1530,8 +1530,8 @@ export class World {
         if (k.kind === 'coins') {
           const n = Math.round(k.value * this.b.coinMul)
           this.run.coins += n
-          this.spendCoins?.()
           this.pop(k.x, k.y - 20, '+' + n, '#ffcf3f')
+          this.spendCoins?.()
           this.sfx('coin')
         } else if (k.kind === 'rice') {
           this.heal(15, k.meal)

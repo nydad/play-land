@@ -92,7 +92,7 @@ export function explode(w, x, y, r, dmg, color = '#ff6a3d', o = {}) {
         school: o.school,
         charm: o.charm,
       })
-      if (o.burn) burn(w, e, o.burn, 3)
+      if (o.burn) burn(w, e, o.burn, 3, !!o.charm)
     }
   }
 }

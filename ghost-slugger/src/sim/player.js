@@ -1003,7 +1003,7 @@ export function updatePlayer(w, p, dt) {
       // Hang on to an early press until the first grounded frame of the rising swing.
       if (!p.weave && p.t >= (w.belt ? 0.14 : 0.05) && p.z === 0 && wants(w, p, 'a', 0.2)) {
         procs.onDodgeEnd(w)
-        const rise = !w.belt || p.rollTap || p.perfected || p.aimY < 0 || b.mods.has('iron_dodge')
+        const rise = !w.belt || p.rollTap || cleanRoll(w) || p.aimY < 0 || b.mods.has('iron_dodge')
         startAttack(w, p, rise ? 'up' : 'j1')
         // IRON STEP at EPIC/LV3: the rising swing breaks a guard and sends it high
         if (b.mods.has('iron_dodge')) p.atk = { ...p.atk, breaks: true, launch: [70, 430], hs: 9, dmg: 16 }
@@ -1392,7 +1392,7 @@ function slamFloor(w, p, a) {
   return cleats(w, p, x)
 }
 function startDodge(w, p) {
-  // how long she stood set before this roll (procs.js perfectDodge, kunai); a chained roll is not
+  // how long she stood set before this roll (procs.js perfectDodge); a chained roll is not
   p.rollSet = p.st === 'dodge' ? 0 : setFor(w, p)
   const inp = beginWeave(w, p),
     b = w.b

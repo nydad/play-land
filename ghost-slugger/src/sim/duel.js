@@ -259,17 +259,7 @@ function caught(w, e, info) {
   // no SWEET SPOT, no HOME RUN and no LIFE back for it, not even as the last blow
   info.crit = info.homer = info.precise = false
   if (e.st === 'move') e.moveCd = Math.min(e.moveCd, 0.1)
-  const side = Math.sign(w.player.x - e.x) || e.dir
-  w.addFx({
-    type: 'spark',
-    x: e.x + side * 20,
-    y: e.y,
-    z: 44,
-    dir: side,
-    size: 18,
-    life: 0.18,
-    color: READ_C,
-  })
+  info.spark = READ_C // one spark, and it is steel
   w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, 'CAUGHT', READ_C)
   w.run.count('readCatch')
 }

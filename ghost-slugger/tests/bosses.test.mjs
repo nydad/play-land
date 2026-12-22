@@ -134,6 +134,10 @@ test('a caught CHARGE clanks: no SWEET SPOT, no gold number, no push', () => {
   assert.ok(info.caught)
   assert.ok(w.sounds.some(([n]) => n === 'clank') && !w.sounds.some(([n]) => n === 'sweetcrack'))
   assert.ok(!w.fx.some((f) => f.type === 'num'))
+  assert.deepEqual(
+    w.fx.filter((f) => f.type === 'spark').map((f) => f.color),
+    [READ_C]
+  )
   assert.ok(e.vx <= 30 && e.poise < e.poiseMax * 0.1)
   assert.equal(w.run.tally.readCatch, 1)
 })

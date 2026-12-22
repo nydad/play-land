@@ -193,6 +193,7 @@ export class Voyage {
     const D = SEA.dock;
     this.boat = makeBoatState(D.x, D.z, Math.PI);
     this.rope = new Rope();
+    this.halfW = o.halfW || 14;
     this.fish = new Schools(this, o.halfW);
     this.run = {}; // 이번 항해에서 지난 문
     this.state = 'dock';
@@ -239,6 +240,7 @@ export class Voyage {
     this.teachT = 0;
     this.revealed = false;
     this.fight = null;
+    this.isle = null; // 떼가 피해 나타날 큰 것 { x, z }
   }
 
   go(state) {
@@ -880,9 +882,9 @@ export class Voyage {
     const F = this.fight;
     this.sailing(dt, sx, sz);
     this.fish.keep(SCHOOL.keepFight, dt);
-    const over = F && (F.state === 'friend' || F.state === 'heart');
+    const over = F && (F.state === 'friend' || F.state === 'heart' || F.state === 'stay');
     if (!over) this.clock = Math.max(0, this.clock - dt);
-    if (F && F.state === 'friend') {
+    if (F && (F.state === 'friend' || F.state === 'stay')) {
       if (!this.won) {
         this.won = true;
         this.on('friend', GIANT[this.sea]);

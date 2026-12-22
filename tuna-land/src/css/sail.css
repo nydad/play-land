@@ -271,6 +271,9 @@ body.sailing :is(#money, #status, #goal, #btn-plan, #toast) {
 .s-fin.gold svg {
   fill: var(--mustard);
 }
+.s-fin.spot svg {
+  fill: #ff7fa6;
+}
 
 @keyframes s-beat {
   12% {
@@ -365,4 +368,19 @@ body.sailing :is(#money, #status, #goal, #btn-plan, #toast) {
   .s-fin svg {
     animation: none !important;
   }
+}
+/* 거인의 배부름: 간식을 받을 때만 잠깐 뜬다 */
+.s-tag.full {
+  width: 92px;
+  height: 14px;
+  padding: 0;
+  border: 3px solid var(--paper);
+  background: rgba(14, 34, 56, 0.55);
+  overflow: hidden;
+}
+.s-tag.full i {
+  display: block;
+  height: 100%;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #ff9f5a, #ffd257);
 }

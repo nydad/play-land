@@ -159,22 +159,22 @@ export class SailHud {
       delete this.was[k];
     }
     this.live.clear();
-    // 화면 밖의 떼: 가장자리의 작은 지느러미
+    // 화면 밖의 떼와 거인의 빛나는 자리: 가장자리의 작은 지느러미
     const W = g.width;
     const H = g.height;
     let n = 0;
-    if (v.state === 'hunt' && !v.teach) {
-      for (const s of v.fish.list) {
-        if (n > 2 || s.k === 'flyer') continue;
-        const p = g.ui.project(_v.set(s.x, 0, s.z));
-        if (p.x > -24 && p.x < W + 24 && p.y > 20 && p.y < H + 24) continue;
-        const f = this.fins[n++];
-        const x = Math.max(26, Math.min(W - 26, p.x));
-        const y = Math.max(128, Math.min(H - 40, p.y));
-        f.style.opacity = 1;
-        f.className = `s-fin ${s.k === 'gold' ? 'gold' : ''}`;
-        f.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) translate(-50%,-50%) scaleX(${p.x < W / 2 ? -1 : 1})`;
-      }
+    const spot = v.fight && v.fight.spot;
+    const far = spot ? [spot] : v.state === 'hunt' && !v.teach ? v.fish.list : [];
+    for (const s of far) {
+      if (n > 2 || s.k === 'flyer') continue;
+      const p = g.ui.project(_v.set(s.x, 0, s.z));
+      if (p.x > -24 && p.x < W + 24 && p.y > 20 && p.y < H + 24) continue;
+      const f = this.fins[n++];
+      const x = Math.max(26, Math.min(W - 26, p.x));
+      const y = Math.max(128, Math.min(H - 40, p.y));
+      f.style.opacity = 1;
+      f.className = `s-fin ${spot ? 'spot' : s.k === 'gold' ? 'gold' : ''}`;
+      f.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) translate(-50%,-50%) scaleX(${p.x < W / 2 ? -1 : 1})`;
     }
     for (; n < 3; n++) this.fins[n].style.opacity = 0;
   }

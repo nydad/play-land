@@ -60,6 +60,10 @@ class Table {
     this.v.slowT = Math.max(this.v.slowT, sec);
   }
 
+  befriend() {
+    return false;
+  }
+
   nearMiss() {
     this.ev.push([this.v.t, 'nearMiss']);
   }

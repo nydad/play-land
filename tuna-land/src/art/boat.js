@@ -445,6 +445,7 @@ export function makeBoat({ marks = null } = {}) {
   const S = { steer: 0, speed: 0, wind: 0.3, reel: 0 };
   const up = { twin: false, reel: 0, rudder: 0, prow: false, sail: false };
   let want = 0;
+  let air = 0;
   let blink = 2.4;
   let wheel = 0;
   // 자리만 알려 주는 빈 물체. 키·얼레가 도는 것은 set({ steer, reel })이 맡는다
@@ -489,6 +490,7 @@ export function makeBoat({ marks = null } = {}) {
       const l = seaHeight(x + c * 0.6, z - s * 0.6);
       root.position.set(x, (f + b + r + l) / 4 - dip, z);
       root.rotation.set(-Math.atan2(f - b, 2.2) - lift, h, Math.atan2(l - r, 1.2) + lean);
+      air = Math.max(0, -dip);
       if (foam) Object.assign(foam, { x: x + s * 0.06, z: z + c * 0.06, rot: h });
     },
     // 발사대 i를 배 기준 각으로 돌린다(0 = 앞, h와 같은 쪽이 +)
@@ -524,7 +526,8 @@ export function makeBoat({ marks = null } = {}) {
     },
     update(dt, t) {
       toyTime(t);
-      if (foam) foam.k = root.visible ? 1 : 0;
+      // 물에서 떠오르면 뱃전의 거품이 걷힌다
+      if (foam) foam.k = root.visible ? clamp01(1 - air * 1.3) : 0;
       const P = U.uPiv.value;
       const T = U.uToy.value;
       T.x = t;

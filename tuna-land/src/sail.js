@@ -3,14 +3,16 @@
 //
 // 쓰는 법: startVoyage(game, host). host = {
 //   sea 1~3, voyage 몇 번째 항해, hearts [a, b, c], friends 바다에 나온 친구 수, ups { twin, reel, rudder, prow, sail }, bait [a, b, c], deep,
-//   onReveal(), onHeart(key, n), onFriend(key, sail) → true면 끝맺음(sail.goHome())을 맡는다는 뜻, onPick(id),
+//   scene: 거인 대신 이야기 장면('reveal' 섬이 눈을 뜬다: 첫 항해는 안 적어도 이것 · 'theft' 문어가 왕관을 가져간다: 첫 폭풍 항해에 적는다),
+//   onReveal(scene) 장면이 끝난 순간, onHeart(key, n) 하트를 얻은 순간(n이 그 바다의 하트 수면 친구다),
+//   onFriend(key, sail) 친구가 되는 장면이 끝난 순간 → true면 끝맺음(sail.goHome())을 맡는다는 뜻(거인은 배 곁에서 기다린다), onPick(id),
 //   onHome({ kg, best, loops, biggest, money, bait, depth, sea, why }) 배가 닿는 순간. 돈은 host가 준다. onEnd() 땅에 내린 뒤
 //   first: 새 친구를 데려온 항해로 친다(값 계산), haulTo: { x, y, z } 잡은 것이 날아가는 곳, shore: { x, z } 내릴 자리(없으면 탄 자리) }
 //
-// 거인: registerFight(key, Cls). key는 'whale' | 'octo' | 'ribbon' | 'reveal'(첫 항해에 섬이 눈을 뜨는 장면). new Cls(sail, key)가 갖출 것:
-//   start(center), update(dt, t), onLoop(poly, area) → 마음을 얻었으면 true, target(boat) → { x, y?, z, hit() } | null,
-//   camera(shot) → 고친 shot | undefined, steer(boat) → 봇의 손 { x, y } | null, state, hearts, dispose()
-//   spot: { x, z, r } | null 지금 둘러야 할 자리(점선 고리·묶기 도움·봇이 본다), timeup: 시계가 다 됐다(배웅하고 state = 'leave')
+// 거인과 이야기 장면은 src/giants.js에 있다. 거인이 갖출 것(셈은 giantcore.js Fight):
+//   start(center), update(dt, t), onLoop(poly, area) → 마음을 얻었으면 true, target(boat) → { x, y?, z, hit() } | null, dodge(boat) → 봇의 손 { x, z },
+//   lift(x, z) → 그 자리에서 배가 물 위로 뜨는 높이, spot: { x, z, r } | null 지금 둘러야 할 자리(묶기 도움·봇이 본다), state, hearts, timeup: 시계가 다 됐다,
+//   camera(shot) → 고친 shot, marks(M) 물 위의 표식, lurk(dt) 부르기 전에 바다에 있는 모습, part(dt) 배가 떠난 뒤의 모습(다 끝나면 false), dispose()
 import * as THREE from 'three';
 import { SEA, FISH, HARPOON, DEEP, GIANT, GIFTS, PICKS, MOOD_OF, CAM, CLOCK, SPILL } from './config/sail.js';
 import { Voyage, botStick, payFor, wrap, clamp, centerOf, inPoly } from './sailcore.js';
@@ -18,14 +20,13 @@ import { FishView } from './seafish.js';
 import { Marks, Tells, Wake, RopeView, LoopFx, Drops, Spears, heartGeo, MARK, rnd, spread, tint } from './render/ropefx.js';
 import { seaHeight } from './render/sea.js';
 import { SeaProps } from './sailprops.js';
+import { CAST, Companions } from './giants.js';
 import { SailHud } from './sailhud.js';
 import { SeaSound } from './sailsound.js';
 import { quiet } from './fx.js';
 
 const TAU = Math.PI * 2;
 const THEME = { 1: 'sea', 2: 'storm', 3: 'stars' };
-const FIGHTS = new Map();
-export const registerFight = (key, Cls) => FIGHTS.set(key, Cls);
 
 const C = {
   guide: tint('#fff3b8', 1.25),
@@ -35,7 +36,6 @@ const C = {
   light: tint('#ffe9a8', 1.2),
   ice: tint('#a8ecff', 1.2),
   pink: tint('#ff8fc4', 1.2),
-  heart: tint('#ffa3bd', 1.35),
   shoal: tint('#4fd8e6', 1),
 };
 const _a = new THREE.Vector3();
@@ -70,6 +70,7 @@ function buildKit(game) {
     hud: new SailHud(game),
     sound: new SeaSound(game.audio),
     said: new Set(), // 처음 한 번만 하는 말
+    cast: new Map(), // 한 번 지은 거인 그림
     moored: false,
     t: 0,
   };
@@ -116,7 +117,8 @@ export class Sail {
     this.hud = this.kit.hud;
     this.t = 0;
     this.v = new Voyage({ ...host, halfW: this.halfView() }, (name, data) => this.on(name, data));
-    this.boat = this.v.boat;
+    const v0 = this.v;
+    this.boat = v0.boat;
     this.fight = null;
     this.zoomIn = 0; // 화면을 당기는 몫
     this.pushT = 0;
@@ -129,6 +131,8 @@ export class Sail {
     this.lean = 0;
     this.lift = 0;
     this.dip = 0;
+    this.hop = 0; // 배가 물 위로 뜬 높이
+    this.warmN = 0;
     this.fx = {
       splash: (x, z, k = 1) => this.splash(x, z, k),
       hearts: (x, y, z, n = 1, k = 1) => this.puff(x, y, z, n, k),
@@ -152,6 +156,10 @@ export class Sail {
     const lamps = game.mood.lamps;
     this.unlamp = game.mood.addLamp({ x: this.boat.x, y: 1.7, z: this.boat.z, w: 1.1, r: 9, c: [1, 0.68, 0.32] });
     this.lamp = lamps[lamps.length - 1];
+    // 이번 항해에 올 거인은 떠나기 전에 짓는다: 만나는 순간에 멈칫하지 않게
+    const key = v0.scene || (v0.need ? GIANT[v0.sea] : null);
+    if (key) quiet(() => CAST[key].prepare(this));
+    this.friends = v0.friends > 0 ? quiet(() => new Companions(this)) : null;
   }
 
   // 화면에 보이는 바다의 반폭(새 떼가 화면 안에서 나타나게)
@@ -174,6 +182,7 @@ export class Sail {
     const n = Math.max(1, Math.ceil(h / 0.034));
     for (let i = 0; i < n; i++) v.step(h / n, sx, sz);
     if (this.fight) this.runFight(h);
+    this.tells.update(h);
     if (v.state === 'end') return this.finish();
     this.body(h);
     if (!g.ui.headless) this.show(h);
@@ -182,12 +191,7 @@ export class Sail {
 
   bot() {
     const g = this.game;
-    const own = this.fight && this.fight.steer ? this.fight.steer(this.boat) : null;
-    if (own) {
-      g.input.override = own;
-      return;
-    }
-    const s = botStick(this.v);
+    const s = this.v.fight ? this.v.fight.dodge(this.boat) : botStick(this.v);
     g.input.override = { x: s.x * g.camRight.x + s.z * g.camRight.z, y: s.x * g.camForward.x + s.z * g.camForward.z };
   }
 
@@ -200,22 +204,37 @@ export class Sail {
 
   // ── 거인 ──
   startFight(key, center) {
-    const Cls = FIGHTS.get(key) || (key === 'reveal' ? Reveal : PracticeFight);
-    this.fight = this.v.fight = quiet(() => new Cls(this, key));
+    if (!this.fight) this.fight = quiet(() => new CAST[key](this, key));
+    this.v.fight = this.fight;
     this.fight.start(center);
   }
 
   runFight(dt) {
     const F = this.fight;
     const v = this.v;
-    if (v.state !== 'giant' && v.state !== 'reveal') {
-      F.dispose();
-      this.fight = v.fight = null;
-      this.tells.clear();
+    if (v.state === 'hunt') {
+      F.lurk(dt);
       return;
     }
-    F.update(dt, this.t);
-    if (v.state === 'reveal' && F.state === 'leave') v.goHome('reveal');
+    if (v.state === 'giant' || v.state === 'reveal') {
+      F.update(dt, this.t);
+      if (v.state !== 'reveal' || F.state !== 'leave') return;
+      if (this.host.onReveal) this.host.onReveal(v.scene);
+      v.goHome('reveal');
+    }
+    // 배가 떠난 뒤에도 잠깐 남아 배웅한다
+    if (v.fight) {
+      v.fight = null;
+      this.tells.clear();
+    }
+    if (F.part(dt)) return;
+    F.dispose();
+    this.fight = null;
+  }
+
+  // 친구가 되는 장면이 끝났다. 부르는 쪽이 끝맺음을 맡으면 true
+  befriend(key) {
+    return !!(this.host.onFriend && this.host.onFriend(key, this));
   }
 
   // ── 거인 쪽이 쓰는 손잡이 ──
@@ -310,8 +329,11 @@ export class Sail {
       g.mood.cover(v.deep ? 'seaAurora' : MOOD_OF[v.sea], 3);
       this.sound.bell();
       if (v.deep) this.say('깊은 바다로 나가요', 2.4);
-    } else if (s === 'hunt' && v.teach) this.teach('spear', '앞에 있으면 작살이 나가요', 2.6);
-    else if (s === 'giant' || s === 'reveal') {
+    } else if (s === 'hunt') {
+      if (v.teach) this.teach('spear', '앞에 있으면 작살이 나가요', 2.6);
+      // 이야기 장면의 주인공은 처음부터 바다에 있다
+      if (v.scene) this.fight = quiet(() => new CAST[v.scene](this, v.scene));
+    } else if (s === 'giant' || s === 'reveal') {
       const b = this.boat;
       // 뱃머리 앞, 바다 안쪽
       const x = clamp(b.x + Math.sin(b.h) * 10, -22, 42);
@@ -384,6 +406,7 @@ export class Sail {
       g.buzz([10, 15, 25, 40][tier]);
     }
     const r = Math.sqrt(d.area / Math.PI);
+    if (this.friends && d.n) this.friends.help(d.x, d.z, r);
     this.ring(d.x, d.z, r * 1.5, 0.7);
     if (tier) this.ring(d.x, d.z, r * 2.1, 1, C.light);
     K.drops.crown(d.x, d.z, 10 + tier * 8, 2.4 + tier * 0.7, 5 + tier * 1.2, 0.13 + tier * 0.02);
@@ -405,18 +428,15 @@ export class Sail {
     this.puff(d.x, 2.6, d.z, 1, 3.2);
     this.puff(d.x, 1.6, d.z, 14, 0.9);
     this.lightRing(d.x, d.z, 7, '#ff9fb6');
-    if (this.host.onHeart) this.host.onHeart(this.fight.key || GIANT[this.v.sea], this.fight.hearts);
+    if (this.host.onHeart) this.host.onHeart(this.fight.key, this.fight.hearts);
   }
 
-  on_friend(key) {
-    if (this.host.onFriend && this.host.onFriend(key, this)) return;
-    this.say('친구가 됐어요!', 3);
-    this.byeAt = this.t + 3;
+  on_friend() {
+    this.v.cut();
   }
 
   on_bye() {
-    if (this.fight) this.fight.timeup = true;
-    this.say('오늘은 여기까지! 또 만나요', 2.4);
+    this.fight.timeup = true;
   }
 
   on_touch(f) {
@@ -447,6 +467,7 @@ export class Sail {
 
   on_guard(d) {
     const b = this.boat;
+    if (d.by === 'friend') this.friends.guard(d.x, d.z);
     this.sound.bump();
     this.jolt(0.2);
     this.lightRing(b.x, b.z, 3, '#a8ecff');
@@ -527,6 +548,7 @@ export class Sail {
     this.kit.rope.pop(this.boat.x, this.boat.z, false);
     this.sound.bell();
     if (this.v.why === 'time') this.say('가득 싣고 돌아가요', 2);
+    else if (this.v.why === 'giant' && !this.v.won) this.say(this.fight.tip(), 3.4);
   }
 
   on_pick(q) {
@@ -579,7 +601,9 @@ export class Sail {
     const spin = b.spin > 0 ? (1 - (b.spin / SPILL.spin) ** 2) * TAU : 0;
     const sink = v.state === 'dive' ? Math.max(0, v.st - 0.5) * 2.2 : 0;
     boat.set({ steer: -turn, speed: clamp(b.v / 8, 0, 1), reel: v.playing ? b.v / 8 : 0 });
-    boat.ride(b.x, b.z, b.h + spin, this.lean, this.lift, this.dip + sink);
+    const up = this.v.fight ? this.v.fight.lift(b.x, b.z) : 0;
+    this.hop += (up - this.hop) * (1 - Math.exp(-dt * 12));
+    boat.ride(b.x, b.z, b.h + spin, this.lean, this.lift, this.dip + sink - this.hop);
     boat.flash = Math.max(this.rim || 0, b.safe > 0 && !g.reduceMotion ? 0.35 + 0.35 * Math.sin(b.safe * 22) : 0);
     this.rim = Math.max(0, (this.rim || 0) - dt * 3);
     boat.root.updateMatrixWorld(true);
@@ -616,16 +640,21 @@ export class Sail {
     const t = this.t;
     const boat = K.boat;
     this.nearT -= dt;
-    if (this.byeAt && t > this.byeAt) this.goHome();
+    // 미리 지은 거인은 두 프레임만 그리고 감춘다
+    if (this.warm && ++this.warmN > 2) {
+      for (const o of this.warm) o.visible = false;
+      this.warm = null;
+    }
     boat.update(dt, t);
     boat.root.localToWorld(_b.copy(boat.stern));
     const hard = Math.abs(b.w) / v.turnRate();
-    if (v.state === 'dive') K.wake.clear();
+    const wet = v.state !== 'dive' && this.hop < 0.8;
+    if (!wet) K.wake.clear();
     else K.wake.update(dt, _b.x, _b.z, b.h, clamp(b.v / 7, 0, 1) * (0.7 + 0.3 * hard));
     K.wake.glow.value = v.sea === 3 || v.deep ? 0.75 : 0;
     // 뱃머리 물보라. 세게 돌면 바깥쪽으로 부채처럼 튄다
     this.sprayT = (this.sprayT || 0) - dt;
-    if (b.v > 4 && this.sprayT <= 0 && v.state !== 'dive') {
+    if (b.v > 4 && this.sprayT <= 0 && wet) {
       this.sprayT = hard > 0.5 ? 0.035 : 0.075;
       const side = hard > 0.5 ? Math.sign(b.w) : rnd() < 0.5 ? 1 : -1;
       const out = spread(1.4, 2.6) * (0.7 + hard);
@@ -666,6 +695,7 @@ export class Sail {
     }
     K.spears.end();
     K.props.update(v, dt, t);
+    if (this.friends) this.friends.update(dt, t);
     this.clearCamp(v.playing || v.state === 'reveal');
     K.loop.update(dt);
     K.drops.update(dt);
@@ -673,7 +703,7 @@ export class Sail {
     this.words(A);
     K.hud.update(dt, v);
     const near = A ? Math.hypot(v.rope.p[A.i].x - b.x, v.rope.p[A.i].z - b.z) : 9;
-    K.sound.update(dt, { speed: b.v, turn: hard, near: A && (A.n || A.spot) ? near : 9, beat: v.state === 'giant' ? 2 : v.state === 'hunt' ? 1 : 0 });
+    K.sound.update(dt, { speed: b.v, turn: hard, near: A && (A.n || A.spot) ? near : 9 });
     this.countdown();
     this.guide();
   }
@@ -693,10 +723,9 @@ export class Sail {
     const b = this.boat;
     const M = this.kit.marks;
     const t = this.t;
-    this.tells.update(dt);
     M.begin();
     // 배 밑 거품 테
-    M.put(MARK.glow, b.x, b.z, { r: 1.7, a: 0.2, c: C.light });
+    M.put(MARK.glow, b.x, b.z, { r: 1.7, a: 0.2 * clamp(1 - this.hop, 0, 1), c: C.light });
     let w = 0;
     for (const r of this.rings) {
       r.t += dt;
@@ -747,9 +776,8 @@ export class Sail {
       M.put(MARK.glow, p.x, p.z, { r: 1.7, a: 0.55, c: C.gold });
       for (const s of v.fish.list) for (const f of s.fish) f.in = inPoly(A.poly, f.x, f.z);
     }
-    // 거인의 빛나는 자리
-    const S = this.fight && this.fight.spot;
-    if (S) M.put(MARK.dots, S.x, S.z, { r: S.r + 1.4 + (M.still ? 0 : Math.sin(t * 3) * 0.12), k: 0.8, c: C.heart, p0: t * 2.2 });
+    if (this.fight) this.fight.marks(M);
+    if (this.friends) this.friends.marks(M);
     this.tells.draw();
     M.end();
   }
@@ -852,7 +880,7 @@ export class Sail {
       const k = clamp((b.z - SEA.lane.pick + 22) / 12, 0, 1);
       Object.assign(shot, { zoom: mix([1.1, 1.25]), rate: 6, x: shot.x + (SEA.lane.x - shot.x) * k, z: b.z + clamp(b.vz * 0.3, 0, 5) });
     } else if (v.state === 'pay') Object.assign(shot, { x: b.x + 2.4, z: b.z + 4.5, zoom: 1.05, rate: 3 });
-    if (this.fight && this.fight.camera) Object.assign(shot, this.fight.camera(shot) || null);
+    if (v.fight) Object.assign(shot, v.fight.camera(shot));
     if (this.pushT > 0) {
       this.pushT -= dt;
       shot.zoom *= 1 - this.zoomIn;
@@ -870,6 +898,7 @@ export class Sail {
     const g = this.game;
     const p = g.player;
     if (this.fight) this.fight.dispose();
+    if (this.friends) this.friends.dispose();
     this.unlamp();
     this.kit.hud.show(false);
     this.clearCamp(false);
@@ -911,117 +940,4 @@ export function startVoyage(game, host) {
   const s = new Sail(game, host);
   game.setPilot(s);
   return s;
-}
-
-// ───────────── 섬이 눈을 뜬다(기본 장면) ─────────────
-// 거인 그림이 없어도 첫 항해가 끝까지 이어지게 하는 짧은 장면: 물이 부풀고, 물고기 비가 내리고, 물결이 배를 집으로 민다
-class Reveal {
-  constructor(sail) {
-    this.s = sail;
-    this.t = 0;
-    this.state = 'enter';
-    this.hearts = 0;
-    this.n = 0;
-  }
-
-  start(c) {
-    this.c = c;
-    this.s.say('어? 섬이 움직여요', 2.6);
-    this.s.jolt(0.35);
-  }
-
-  update(dt) {
-    const S = this.s;
-    const was = this.t;
-    this.t += dt;
-    const at = (x) => was < x && this.t >= x;
-    for (; this.n < this.t / 0.28 && this.n < 9; this.n++) S.fx.ring(this.c.x, this.c.z, 3 + this.n * 0.9, 1.2);
-    if (at(1.6)) {
-      S.fx.splash(this.c.x, this.c.z, 2.2);
-      S.fishRain(14);
-    }
-    if (at(2.6)) S.say('하품에 물고기가 쏟아져요!', 2.4);
-    if (at(4.6)) {
-      if (S.host.onReveal) S.host.onReveal();
-      this.state = 'leave';
-    }
-  }
-
-  onLoop() {
-    return false;
-  }
-
-  camera(shot) {
-    return { x: (shot.x + this.c.x) / 2, z: (shot.z + this.c.z) / 2, zoom: shot.zoom * 1.12 };
-  }
-
-  dispose() {}
-}
-
-// ───────────── 연습 거인 ─────────────
-// 등록된 거인이 없을 때 대신 나오는 '물 위의 동그라미'. 예고 원을 세 번 피하면 빛나는 자리가 열린다
-export class PracticeFight {
-  constructor(sail, key) {
-    this.s = sail;
-    this.key = key;
-    this.state = 'enter';
-    this.hearts = 0;
-    this.spot = null;
-    this.t = 0;
-    this.n = 0;
-  }
-
-  start(c) {
-    this.c = c;
-    this.s.say('물속에 누가 있어요', 2.4);
-    this.s.fx.ring(c.x, c.z, 6, 1.4);
-  }
-
-  go(state) {
-    this.state = state;
-    this.t = 0;
-    this.n = 0;
-    this.spot = state === 'weak' ? { x: this.c.x, z: this.c.z, r: 1.4 } : null;
-  }
-
-  update(dt) {
-    const S = this.s;
-    this.t += dt;
-    if (this.timeup && this.state !== 'friend') this.state = 'leave';
-    if (this.state === 'enter' && this.t > 1.6) this.go('attack');
-    else if (this.state === 'attack') {
-      if (this.n < 3 && this.t > this.n * 1.5) {
-        this.n++;
-        const b = S.boat;
-        const x = b.x + b.vx * 0.6;
-        const z = b.z + b.vz * 0.6;
-        this.shots = (this.shots || []).concat(S.tells.add({ kind: 'disc', x, z, r: 2, dur: 1.2 }));
-      }
-      this.shots = (this.shots || []).filter((q) => {
-        if (!q.done) return true;
-        S.fx.splash(q.x, q.z, 1.8);
-        if (q.hits(S.boat.x, S.boat.z)) S.spill(q.x, q.z);
-        else if (q.hits(S.boat.x, S.boat.z, 1.8)) S.nearMiss();
-        return false;
-      });
-      if (this.n === 3 && !this.shots.length) this.go('weak');
-    } else if (this.state === 'weak' && this.t > 9) this.go('attack');
-    else if (this.state === 'heart' && this.t > 1.2) this.go(this.hearts >= S.v.heartNeed ? 'friend' : 'attack');
-  }
-
-  onLoop(poly) {
-    const p = this.spot;
-    if (!p || !inPoly(poly, p.x, p.z)) return false;
-    this.hearts++;
-    this.go('heart');
-    return true;
-  }
-
-  target(b) {
-    const d = Math.hypot(this.c.x - b.x, this.c.z - b.z);
-    const off = Math.abs(wrap(Math.atan2(this.c.x - b.x, this.c.z - b.z) - b.h));
-    return this.state === 'attack' && d < HARPOON.range && off < HARPOON.cone ? { x: this.c.x, y: 0.4, z: this.c.z, hit() {} } : null;
-  }
-
-  dispose() {}
 }

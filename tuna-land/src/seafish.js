@@ -89,6 +89,7 @@ export class Schools {
       let ok = true;
       for (const s of this.list) if (Math.hypot(s.x - x, s.z - z) < gap) ok = false;
       for (const o of [...v.floes, ...v.jellies, ...v.whirls]) if (Math.hypot(o.x - x, o.z - z) < 3.2) ok = false;
+      if (v.isle && Math.hypot(v.isle.x - x, v.isle.z - z) < 9) ok = false;
       if (v.fight && v.fight.spot && Math.hypot(v.fight.spot.x - x, v.fight.spot.z - z) < 6) ok = false;
       if (!ok) continue;
       const side = Math.abs((x - b.x) * RIGHT.x + (z - b.z) * RIGHT.z);

@@ -27,17 +27,17 @@ export const GIANTS = {
       { attacks: ['sigh', 'tail', 'yawn'], weak: 'doze' },
     ],
     enter: 2.8,
-    ending: 8.2,
+    ending: 9.4,
     near: 10.5, // 배가 이보다 멀면 천천히 다가온다
-    swim: 3.6,
+    swim: 4.4,
     lie: deg(54), // 화면 아래쪽에서 이만큼 비껴 눕는다: 얼굴과 꼬리가 다 보이고 세로 화면에도 들어온다
     turn: 2.6,
     sigh: { tell: 1.3, r0: 4, r1: 17, v: 7, w: 1.5, gap: deg(56), off: [deg(15), deg(42)], push: 23 },
     tail: { tell: 1.75, w: 4.5, l: 12, mid: 7, side: deg(50), lead: 0.9 },
     yawn: { tell: 0.7, sec: 3, pull: 4, reach: 13, r: 2.7, mouth: 7.6, push: 26 },
     // 꼬리만 물 밖으로 나온 물구나무 / 턱을 들고 꾸벅꾸벅
-    stand: { r: 1.8, solid: 1.3 },
-    doze: { r: 3.1, solid: 3.1 },
+    stand: { r: 1.8, solid: 1.6 },
+    doze: { r: 3.1, solid: 3.5 },
   },
   // 대왕 문어 먹돌이
   octo: {
@@ -49,9 +49,9 @@ export const GIANTS = {
       { attacks: ['slam', 'fan'], weak: 'spin' },
     ],
     enter: 3,
-    ending: 7.2,
-    near: 6,
-    swim: 2.4,
+    ending: 8.4,
+    near: 7,
+    swim: 4,
     solid: 2,
     slam: { tell: 1.25, w: 1.6, l: 6.8, mid: 5.2, spot: 5.9, r: 1.6, lead: 0.9 },
     fan: { n: 3, gap: 0.45, wide: deg(36) },

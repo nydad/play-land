@@ -2,7 +2,7 @@
 // 브라우저 없이 항해(sailcore.js Voyage)와 함께 통째로 돌려 볼 수 있다(tests/giants.mjs). 게임 난수는 Math.random, 시간은 dt뿐이다.
 //
 // 흐름: enter(나타난다) → attack(예고가 있는 공격 한두 가지) → weak(빛나는 자리를 한 바퀴 두르면 하트, 놓치면 attack) → heart(웃는다)
-//       → 하트를 다 모으면 friend(친구가 되는 장면) → leave. 시계가 다 되면 bye(손을 흔든다). 하트는 다음 항해로 이어진다.
+//       → 하트를 다 모으면 friend(친구가 되는 장면) → leave(또는 부르는 쪽이 맡으면 stay). 시계가 다 되면 bye(손을 흔든다). 하트는 다음 항해로 이어진다.
 // 공격은 제너레이터 하나다: 읽는 차례가 곧 일어나는 차례이고, 한 프레임에 한 번 이어진다.
 import { CAMERA } from './config.js';
 import { SEA, BOAT, HARPOON } from './config/sail.js';
@@ -19,8 +19,27 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const dirTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 const slew = (from, to, most) => wrap(from + clamp(wrap(to - from), -most, most));
 
+// 배를 몸 밖으로 밀어낸다. 쏟게 하지는 않는다: 큰 거인 곁을 스치는 것은 벌이 아니다
+export function pushOut(b, solids, dt) {
+  for (const o of solids) {
+    const dx = b.x - o.x;
+    const dz = b.z - o.z;
+    const d = Math.hypot(dx, dz) || 0.01;
+    const gap = o.r + BOAT.r - d;
+    if (gap <= 0) continue;
+    const k = Math.min(gap, FIGHT.bump * dt);
+    b.x += (dx / d) * k;
+    b.z += (dz / d) * k;
+    const into = -(b.vx * dx + b.vz * dz) / d;
+    if (into > 0) {
+      b.vx += (dx / d) * into;
+      b.vz += (dz / d) * into;
+    }
+  }
+}
+
 export class Fight {
-  // s: 항해가 내주는 손잡이 { v(Voyage), boat, tells, spill, push, slow, cutRope, nearMiss }
+  // s: 항해가 내주는 손잡이 { v(Voyage), boat, tells, spill, push, slow, nearMiss, befriend }
   constructor(s, key) {
     this.s = s;
     this.key = key;
@@ -78,7 +97,7 @@ export class Fight {
     }
     this[this.state](dt);
     this.move(dt);
-    this.block(dt);
+    if (this.state !== 'friend' && this.state !== 'stay' && this.state !== 'leave') this.block(dt);
   }
 
   // 하던 공격을 거둔다
@@ -123,8 +142,8 @@ export class Fight {
     if (this.act && this.act.next().done) this.act = null;
     if (this.state !== 'weak') return;
     if (this.sweep()) {
-      this.on('ringed', this.spot);
       this.win();
+      this.on('ringed', this.won);
     } else if (this.t > this.window) {
       this.miss++;
       this.on('miss');
@@ -167,22 +186,34 @@ export class Fight {
     if (this.t > FIGHT.heart) this.go(this.hearts >= this.need ? 'friend' : 'attack');
   }
 
+  // 친구가 되는 장면이 끝났다. 부르는 쪽이 이어받으면(친구를 타고 돌아간다) 곁에서 기다린다
   friend() {
-    if (this.t > this.N.ending) this.go('leave');
+    if (this.t > this.N.ending) this.go(this.s.befriend(this.key) ? 'stay' : 'leave');
   }
+
+  stay() {}
 
   bye() {}
 
   leave() {}
 
   // ── 몸 ──
-  // 배가 멀면 다가온다. 자리는 바다 한가운데를 지킨다
+  // 숨을 고르는 동안 배 곁에 자리를 잡는다. 화면 위쪽에서 배를 내려다보는 자리를 좋아한다: 얼굴이 보이고, 좁은 화면에서도 몸이 옆으로 잘리지 않는다.
+  // 배를 가로지르지 않고 둘레를 따라 돈다. 자리는 바다 한가운데를 지킨다
   approach(dt, near, v) {
     const b = this.s.boat;
     const d = far(this.c, b);
-    if (d <= near) return 0;
-    const k = Math.min(v, (d - near) * 1.4) * dt;
-    const a = dirTo(this.c, b);
+    const at = dirTo(b, this.c);
+    const wide = clamp((this.s.v.halfW - 5) / 8, 0.4, 1.15);
+    const off = wrap(at - DOWN - Math.PI);
+    const side = Math.abs(off) - wide;
+    if (d <= near && side <= 0) return 0;
+    const to = at - Math.sign(off) * clamp(side, 0, 0.6);
+    const r = Math.max(Math.min(d, near), near * 0.8);
+    const x = b.x + sin(to) * r;
+    const z = b.z + cos(to) * r;
+    const k = Math.min(v, Math.hypot(x - this.c.x, z - this.c.z) * 1.4) * dt;
+    const a = Math.atan2(x - this.c.x, z - this.c.z);
     const B = SEA.box;
     this.c.x = clamp(this.c.x + sin(a) * k, B.x0 + 13, B.x1 - 13);
     this.c.z = clamp(this.c.z + cos(a) * k, B.z0 + 13, B.z1 - 12);
@@ -193,21 +224,7 @@ export class Fight {
 
   block(dt) {
     const b = this.s.boat;
-    for (const o of this.solids) {
-      const dx = b.x - o.x;
-      const dz = b.z - o.z;
-      const d = Math.hypot(dx, dz) || 0.01;
-      const gap = o.r + BOAT.r - d;
-      if (gap <= 0) continue;
-      const k = Math.min(gap, FIGHT.bump * dt);
-      b.x += (dx / d) * k;
-      b.z += (dz / d) * k;
-      const into = -(b.vx * dx + b.vz * dz) / d;
-      if (into > 0) {
-        b.vx += (dx / d) * into;
-        b.vz += (dz / d) * into;
-      }
-    }
+    pushOut(b, this.solids, dt);
     const d = far(this.c, b);
     if (d > FIGHT.leash) {
       const k = (Math.min(6, (d - FIGHT.leash) * 1.6) * dt) / d;
@@ -346,9 +363,8 @@ export class Whale extends Fight {
     const { x, z } = this.c;
     const s = sin(this.yaw);
     const c = cos(this.yaw);
-    if (this.state === 'friend' || this.state === 'leave') this.solids = [];
-    else if (this.pose === 'stand') this.solids = [{ x, z, r: this.N.stand.solid }];
-    else if (this.pose === 'doze') this.solids = [{ x: x + s * 0.6, z: z + c * 0.6, r: this.N.doze.solid }];
+    if (this.pose === 'stand') this.solids = [{ x, z, r: this.N.stand.solid }];
+    else if (this.pose === 'doze') this.solids = [{ x, z, r: this.N.doze.solid }];
     else this.solids = [[-2.4, 1.3], [0, 2.3], [2.6, 2.9], [5.2, 2.8]].map(([k, r]) => ({ x: x + s * k, z: z + c * k, r }));
   }
 
@@ -480,7 +496,7 @@ export class Octo extends Fight {
 
   move(dt) {
     if (this.state === 'attack' && !this.act) this.approach(dt, this.N.near, this.N.swim);
-    this.solids = this.state === 'friend' || this.state === 'leave' ? [] : [{ x: this.c.x, z: this.c.z, r: this.N.solid }];
+    this.solids = [{ x: this.c.x, z: this.c.z, r: this.N.solid }];
     const N = this.N.ink;
     const b = this.s.boat;
     this.puddles = this.puddles.filter((p) => (p.t += dt) < N.sec);

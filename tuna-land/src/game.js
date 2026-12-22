@@ -4162,7 +4162,7 @@ export class Game {
     this.pilot = p || null;
     document.body.classList.toggle('piloting', !!p);
     // 배와 놀이기구에서는 든 짐과 돈다발을 감춘다(셈은 그대로다): 키보다 높은 탑이 풍경을 가린다
-    this.player.avatar.carry.visible = !p;
+    for (const s of [this.player.carry, this.player.cash]) s.parent.visible = !p;
     if (p) {
       // 하던 작은 재미는 치우고 나간다
       if (this.seal) this.seal.reset();

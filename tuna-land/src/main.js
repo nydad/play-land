@@ -11,6 +11,7 @@ import { adminStage, initAdmin, restartForAdmin, buyAdminDoor } from './admin.js
 import { initPlayLand } from './playland.js';
 import { startVoyage } from './sail.js';
 import { Park } from './rides.js';
+import { GrandNight } from './grandnight.js';
 import { PRESET } from './track.js';
 // 메뉴 설정과 낮은 세로 화면의 완성 카드 간격
 import './css/menu.css';
@@ -18,6 +19,7 @@ import './css/menu.css';
 import './css/stage4.css';
 // 화면 위의 것들에 씌우는 스티커 껍질(크기·자리는 그대로)
 import './css/skin.css';
+import './css/grandnight.css';
 
 // 4단계 완성 카드(#finale4)는 단계 조각 자료로 짓는다(1~3단계 카드는 index.html)
 buildStageCards(document.body);
@@ -471,7 +473,8 @@ window.addEventListener('orientationchange', () => setTimeout(() => game && game
 // 점검용 공원. 땅을 맡은 쪽이 game.park를 아직 안 지었으면 여기서 지어 단계 모듈 줄에 세운다(update·cameraBounds·alertHold를 게임이 부른다)
 function debugPark(game) {
   if (!game.park) {
-    game.park = new Park(game);
+    // 단계 모듈이라면 답해야 하는 물음 둘(봇 할 일·완성 조건)에는 할 말이 없다
+    game.park = Object.assign(new Park(game), { botIntents: () => null, finaleNeeds: () => null });
     game.modArr.push(game.park);
   }
   return game.park;
@@ -603,6 +606,14 @@ async function init() {
       taint();
       const P = n > 1 ? window.tunaDock.park(n - 1) : debugPark(game);
       return P.ferry(n, () => P.setLetters(n, true));
+    },
+    // 점검용: 친구 셋의 공원에서 「개장의 밤」을 바로 연다. host는 grandnight.js 머리말
+    grand: (host = {}) => {
+      const P = window.tunaDock.park(3);
+      game.mood.setNight(3, 0);
+      const night = (game.night = game.night || new GrandNight(P, host));
+      night.host = host;
+      return night.start() && night;
     },
     state: () => ({ money: game.money, unlocked: [...game.unlocked], log: game.unlockLog, stats: { ...game.stats }, tut: game.tut }),
   };

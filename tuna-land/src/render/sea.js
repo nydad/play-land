@@ -342,10 +342,11 @@ void main() {
     vec3 au = vec3(0.0);
     for (int k = 0; k < 3; k++) {
       float fk = float(k);
-      float x = az.x * (1.05 + fk * 0.23) + fk * 1.7;
-      float w = texture2D(uPat, vec2(x * 0.16 + uTime * 0.0035 * (1.0 + fk), 0.2 + fk * 0.31)).b;
+      // 한 바퀴(az.x -π~π)에 무늬가 딱 떨어지게 되풀이해 남쪽 하늘에 이음매가 없다
+      float x = az.x * 0.159155;
+      float w = texture2D(uPat, vec2(x * (k < 2 ? 1.0 : 2.0) + fk * 0.27 + uTime * 0.0035 * (1.0 + fk), 0.2 + fk * 0.31)).b;
       float base = 0.10 + fk * 0.075 + (w - 0.5) * 0.34;
-      float ray = texture2D(uPat, vec2(x * 1.35 + w * 0.6 + uTime * 0.008, 0.7 + fk * 0.13)).b;
+      float ray = texture2D(uPat, vec2(x * (9.0 + 2.0 * fk) + w * 0.6 + uTime * 0.008, 0.7 + fk * 0.13)).b;
       float up = y - base;
       float curtain = smoothstep(0.0, 0.028, up) * exp(-max(up, 0.0) * (6.5 - fk * 1.2)) * (0.35 + 1.1 * ray * ray);
       vec3 tint = mix(vec3(0.10, 1.0, 0.58), vec3(0.55, 0.25, 1.0), smoothstep(0.02, 0.30, up));

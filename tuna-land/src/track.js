@@ -15,10 +15,10 @@ export const TRACK = {
   base: 1.25,
   hill: 1.8,
   hillHalf: 4.2,
-  over: 1.9, // 겹치는 곳에서 위층이 뜨는 높이
+  over: 3.3, // 겹치는 곳에서 위층이 뜨는 높이. 은비 등에 앉은 손님 머리가 아래로 지나간다
   wide: 1.5, // 두 길이 이보다 가까우면 겹친 것으로 본다
-  slope: 0.4,
-  top: 8.6,
+  slope: 0.5,
+  top: 10.5,
   minR: 1.9,
   minLen: 60,
   minArea: 60,

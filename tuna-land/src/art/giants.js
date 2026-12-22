@@ -251,6 +251,7 @@ const FEEL = {
 };
 const FACE_FRAG = /* glsl */ `
 uniform vec4 uFeel;
+uniform vec2 uWink;
 uniform vec4 uLook;
 uniform vec4 uLips;
 uniform vec4 uEyeK;
@@ -262,6 +263,8 @@ uniform vec3 uLid;
 uniform vec3 uLine;
 uniform vec3 uBlush;
 varying vec4 vFace;
+// 지금 그리는 눈의 표정: 윙크하는 눈만 웃는 눈으로 감긴다
+vec4 feel;
 float edge(float d, float w) { return 1.0 - smoothstep(-w, w, d); }
 void over(inout vec4 base, vec3 c, float a) {
   float o = a + base.a * (1.0 - a);
@@ -275,13 +278,15 @@ vec2 lids(float x) {
   float shut = -0.36 + 0.34 * x2;
   float joy = 0.36 - 0.80 * x2;
   // 반쯤 감긴 눈은 가운데가 볼록하다(째려보지 않는다)
-  float top = mix(arc, shut, uFeel.x) + 1.15 * uFeel.x * (1.0 - uFeel.x) * (1.0 - x2) + uFaceT.y * x * arc * smoothstep(0.0, 0.25, uFeel.x) * (1.0 - uFeel.x * 0.7);
-  float low = mix(-arc, shut, uFeel.x * uFeel.x * uFeel.x);
-  return vec2(mix(min(top, arc), joy, uFeel.y), mix(low, joy, uFeel.y));
+  float top = mix(arc, shut, feel.x) + 1.15 * feel.x * (1.0 - feel.x) * (1.0 - x2) + uFaceT.y * x * arc * smoothstep(0.0, 0.25, feel.x) * (1.0 - feel.x * 0.7);
+  float low = mix(-arc, shut, feel.x * feel.x * feel.x);
+  return vec2(mix(min(top, arc), joy, feel.y), mix(low, joy, feel.y));
 }
 vec4 drawEye(vec2 uv, float side, vec2 look, out vec3 shine) {
   shine = vec3(0.0);
-  vec2 p = uv * 1.46 / (1.0 + 0.09 * uFeel.w);
+  feel = uFeel;
+  feel.y = max(feel.y, side < 0.0 ? uWink.x : uWink.y);
+  vec2 p = uv * 1.46 / (1.0 + 0.09 * feel.w);
   float w = max(fwidth(p.x), fwidth(p.y)) * 0.8;
   float x = p.x * side;
   float r = length(p);
@@ -289,7 +294,7 @@ vec4 drawEye(vec2 uv, float side, vec2 look, out vec3 shine) {
   float t = uFaceT.x;
   vec4 o = vec4(uLine, 0.0);
   // 눈꺼풀(살갗보다 짙은 색): 졸린 눈이 멀리서도 읽힌다
-  float lid = max(uFeel.x, 0.0);
+  float lid = max(feel.x, 0.0);
   over(o, uLid * (0.86 + 0.2 * p.y), edge(max(r - 1.1, L.x - p.y), w) * smoothstep(0.02, 0.2, lid) * uFaceT.z);
   // 속눈썹 셋: 뿌리는 두껍고 끝은 가늘다(눈꺼풀을 따라 내려온다)
   if (uEyeK.w > 0.0) {
@@ -298,7 +303,7 @@ vec4 drawEye(vec2 uv, float side, vec2 look, out vec3 shine) {
       float fi = float(i);
       float fx = 0.56 + 0.20 * fi;
       vec2 a = vec2(fx, lids(fx).x);
-      vec2 dir = vec2(0.24 + 0.13 * fi, mix(0.40 - 0.11 * fi, -0.20 + 0.05 * fi, max(uFeel.x, uFeel.y * 0.5))) * uEyeK.w * (1.0 - 0.35 * uFeel.y);
+      vec2 dir = vec2(0.24 + 0.13 * fi, mix(0.40 - 0.11 * fi, -0.20 + 0.05 * fi, max(feel.x, feel.y * 0.5))) * uEyeK.w * (1.0 - 0.35 * feel.y);
       vec2 q = vec2(x, p.y) - a;
       float along = clamp(dot(q, dir) / dot(dir, dir), 0.0, 1.0);
       d = min(d, length(q - dir * along) - mix(0.12, 0.02, along));
@@ -307,14 +312,14 @@ vec4 drawEye(vec2 uv, float side, vec2 look, out vec3 shine) {
   }
   // 눈가 선: 위가 두껍다. 눈을 감으면 이 선만 남는다
   vec2 R = lids(x / 1.1) * 1.1;
-  float fat = max(0.03, max(uFeel.x * 0.10, uFeel.y * 0.15));
+  float fat = max(0.03, max(feel.x * 0.10, feel.y * 0.15));
   over(o, uLine, edge(max(r - mix(1.055, 1.12, smoothstep(-0.5, 0.35, p.y)), max(p.y - R.x - fat, R.y - fat - p.y)), w) * uFaceT.z);
   // 다 감으면 선만 남는다(가운데로 흰자가 새지 않게)
-  float open = edge(max(r - 1.0, max(p.y - L.x, L.y - p.y)), w) * (1.0 - smoothstep(0.86, 0.98, max(uFeel.x, uFeel.y)));
+  float open = edge(max(r - 1.0, max(p.y - L.x, L.y - p.y)), w) * (1.0 - smoothstep(0.86, 0.98, max(feel.x, feel.y)));
   if (open > 0.002) {
     vec3 c = uWhite * (1.0 - 0.16 * smoothstep(0.2, 1.0, p.y));
     vec2 q = p - look * vec2(0.27, 0.22);
-    float ri = uEyeK.y * (1.0 - 0.34 * uFeel.w);
+    float ri = uEyeK.y * (1.0 - 0.34 * feel.w);
     vec2 e = q / ri;
     float rr = length(e);
     float wi = w / ri;
@@ -322,25 +327,25 @@ vec4 drawEye(vec2 uv, float side, vec2 look, out vec3 shine) {
     iris *= 1.0 - 0.55 * smoothstep(0.70, 0.98, rr);
     // 아래쪽에 고이는 빛(젖은 눈)
     iris += uIrisB * 0.75 * smoothstep(0.52, 0.0, length((e - vec2(0.0, -0.56)) * vec2(0.72, 1.35)));
-    float bar = length(vec2(max(abs(e.x) - 0.34 * (1.0 - 0.4 * uFeel.w), 0.0), e.y)) - 0.25;
+    float bar = length(vec2(max(abs(e.x) - 0.34 * (1.0 - 0.4 * feel.w), 0.0), e.y)) - 0.25;
     float pupil = mix(rr - 0.50, bar, uEyeK.x);
     iris = mix(iris, uLine * 0.55, edge(pupil, wi));
-    c = mix(c, iris, edge(rr - 1.0, wi) * (1.0 - uFeel.z));
+    c = mix(c, iris, edge(rr - 1.0, wi) * (1.0 - feel.z));
     // 소용돌이 눈
     float th = atan(p.y, p.x * side);
     float spin = abs(fract((th / 6.2831853) + r * 1.55 - t * 0.9) - 0.5);
-    c = mix(c, uLine, smoothstep(0.17, 0.11, spin) * smoothstep(0.05, 0.16, r) * uFeel.z);
+    c = mix(c, uLine, smoothstep(0.17, 0.11, spin) * smoothstep(0.05, 0.16, r) * feel.z);
     // 눈꺼풀이 드리운 그늘
-    c *= 1.0 - 0.38 * smoothstep(0.34, 0.0, L.x - p.y) * (1.0 - uFeel.z);
+    c *= 1.0 - 0.38 * smoothstep(0.34, 0.0, L.x - p.y) * (1.0 - feel.z);
     // 반짝임 둘: 두 눈 모두 같은 쪽 위. 물기 때문에 아주 조금 흔들린다
     vec2 g = look * vec2(0.17, 0.14) + 0.018 * vec2(sin(t * 2.3), cos(t * 1.9));
-    float hi = edge(length((p - g - vec2(-0.29, 0.37) * (2.0 - uEyeK.z)) * vec2(1.0, 0.92)) - 0.27 * uEyeK.z * (1.0 + 0.2 * uFeel.w), w);
+    float hi = edge(length((p - g - vec2(-0.29, 0.37) * (2.0 - uEyeK.z)) * vec2(1.0, 0.92)) - 0.27 * uEyeK.z * (1.0 + 0.2 * feel.w), w);
     hi = max(hi, edge(length(p - g - vec2(0.31, -0.33) * (2.0 - uEyeK.z)) - 0.135 * uEyeK.z, w) * 0.92);
-    hi *= 1.0 - uFeel.z;
+    hi *= 1.0 - feel.z;
     c = mix(c, vec3(1.0), hi);
     // 흰자는 스스로 조금 밝다: 푸른 밤에도 눈이 가장 먼저 보인다
     shine = (vec3(hi * 0.24) + c * 0.09 * (1.0 - hi)) * open;
-    shine += iris * uFaceT.w * edge(rr - 1.0, wi) * (1.0 - uFeel.z) * open;
+    shine += iris * uFaceT.w * edge(rr - 1.0, wi) * (1.0 - feel.z) * open;
     over(o, c, open);
   }
   return o;
@@ -432,6 +437,7 @@ class Face {
     const geo = join(parts);
     const u = {
       uFeel: { value: new THREE.Vector4() },
+      uWink: { value: new THREE.Vector2() },
       uLook: { value: new THREE.Vector4() },
       uLips: { value: new THREE.Vector4(0, 0.34, 0.8, 0) },
       // 눈동자 꼴(0 둥글, 1 가로 막대) · 홍채 크기 · 반짝임 크기 · 속눈썹
@@ -482,6 +488,7 @@ class Face {
     this.target = null;
     this.blinkT = 1.5 + this.rand() * 3;
     this.blink = 0;
+    this.winkT = 0;
     this.gaze = [0, 0, 0, 0];
     this.idleT = 0;
     this.idle = [0, 0];
@@ -504,6 +511,12 @@ class Face {
     this.target = v;
   }
 
+  // 한쪽 눈을 찡긋한다. side: 화면 오른쪽 눈이 1
+  wink(side = 1, sec = 0.7) {
+    this.winkS = side;
+    this.winkD = this.winkT = sec;
+  }
+
   // toFace(v): 월드 자리를 얼굴이 만들어진 자리(휘기 전)로 옮긴다
   update(dt, t, toFace) {
     const F = FEEL[this.name];
@@ -521,6 +534,9 @@ class Face {
     this.blink = max(0, this.blink - dt / 0.19);
     const b = sin(PI * clamp(this.blink));
     const u = this.u;
+    this.winkT = max(0, this.winkT - dt);
+    const wk = this.winkT > 0 ? smooth(0, 0.18, 1 - this.winkT / this.winkD) * smooth(0, 0.22, this.winkT / this.winkD) : 0;
+    u.uWink.value.set(this.winkS < 0 ? wk : 0, this.winkS > 0 ? wk : 0);
     const own = this.rest * (1 - max(c[1], c[2], c[3]));
     u.uFeel.value.set(clamp(max(c[0], own, b * (1 - c[1]) * (1 - c[2]))), c[1], c[2], c[3]);
     u.uFaceT.value.x = t % 1000;
@@ -559,7 +575,7 @@ class Face {
   }
 
   api() {
-    return { look: (v) => this.look(v), mood: (name, speed) => this.mood(name, speed) };
+    return { look: (v) => this.look(v), mood: (name, speed) => this.mood(name, speed), wink: (side, sec) => this.wink(side, sec) };
   }
 }
 

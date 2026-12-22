@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { setShadowDir } from '../fx.js';
 import { STAGES } from '../config.js';
 import { tunaMaterials } from '../art/tuna.js';
-import { MOOD, M_BASE, M_RIM, M_FOG, M_FOGR, M_SHADE, M_SUN, M_LITE, M_LAMP, M_LAMPC, LAMPS } from './shade.js';
+import { MOOD, M_BASE, M_RIM, M_FOG, M_FOGR, M_SHADE, M_SUN, M_LITE, M_DARK, M_LAMP, M_LAMPC, M_POOL, LAMPS, POOLS } from './shade.js';
+
+const { smoothstep } = THREE.MathUtils;
 
 // 색은 '#rrggbb', 수는 수, 방향은 [x, y, z]
 //   sun·sunI·dir 해 / sky·ground·hemiI 하늘빛 / env 반사 / deep·mid·shallow·foam 바다 / top·high·low 하늘(위·가운데·지평선)
@@ -109,6 +111,9 @@ export class Mood {
     // 오로라는 상이다: 셋째 친구를 사귈 때까지 어느 하늘에도 켜지 않는다(0). 켜질 때는 천천히 번진다
     this.auroraK = 0;
     this.auroraTo = 0;
+    // 개장의 밤: 온 땅의 불이 꺼진 정도(0~1)와 그래도 밝은 둥근 자리 [x, z, 반경, 세기]
+    this.dark = 0;
+    this.pools = Array.from({ length: POOLS }, () => [0, 0, 0, 0]);
     this.dirty = true;
     // 단계의 문을 열면 그 단계의 하늘로 흐른다(불러오거나 건너뛸 때는 바로)
     game.on('unlock', (id, animate) => {
@@ -144,7 +149,7 @@ export class Mood {
   }
 
   lightAurora(on, dur = 6) {
-    this.auroraTo = on ? 1 : 0;
+    this.auroraTo = Number(on);
     this.auroraV = dur > 0 && !(this.g.ui && this.g.ui.headless) ? 1 / dur : 0;
     if (!this.auroraV) this.auroraK = this.auroraTo;
     this.dirty = true;
@@ -187,6 +192,25 @@ export class Mood {
     };
   }
 
+  // (x, z)에 남은 빛(0~1). 셰이더의 moodLit와 같은 셈이라 등불과 빛무리도 땅과 같이 꺼지고 켜진다
+  lit(x, z) {
+    if (!this.dark) return 1;
+    let lit = 0;
+    for (const [px, pz, r, w] of this.pools) if (r > 0) lit = Math.max(lit, w * (1 - smoothstep(Math.hypot(x - px, z - pz), r * 0.66, r)));
+    return 1 - this.dark * (1 - lit);
+  }
+
+  // 빛을 안 받는 재질(표식)은 자리를 모르니 밝은 자리의 넓이만큼 통째로 밝힌다
+  putDark() {
+    MOOD[M_DARK] = this.dark;
+    let wide = 0;
+    this.pools.forEach((q, i) => {
+      MOOD.set(q, M_POOL + i * 4);
+      wide = Math.max(wide, Math.min(1, q[2] / 50) * q[3]);
+    });
+    MOOD[M_FOGR + 2] = this.cur.flat[0] * (1 - 0.8 * this.dark * (1 - wide));
+  }
+
   update(dt, t) {
     if (this.k < 1) {
       this.k = Math.min(1, this.k + dt / this.dur);
@@ -198,6 +222,7 @@ export class Mood {
       this.dirty = true;
     }
     if (this.dirty) this.apply();
+    this.putDark();
     MOOD[M_BASE + 2] = t;
     const g = this.g;
     // 후처리를 다 내렸거나 아예 없는 기기는 픽셀마다 드는 셈도 줄인다
@@ -266,7 +291,7 @@ export class Mood {
       MOOD[o] = l.x;
       MOOD[o + 1] = l.y;
       MOOD[o + 2] = l.z;
-      MOOD[o + 3] = l.w * s.k * gain;
+      MOOD[o + 3] = l.w * s.k * gain * this.lit(l.x, l.z);
       MOOD[q] = l.c[0];
       MOOD[q + 1] = l.c[1];
       MOOD[q + 2] = l.c[2];
@@ -302,7 +327,6 @@ export class Mood {
     MOOD[M_BASE + 3] = this.lite ? 0 : c.cloud[0];
     put(M_RIM, c.rim, c.rimI[0]);
     put(M_FOG, c.fog, c.fogM[0]);
-    MOOD[M_FOGR + 2] = c.flat[0];
     put(M_SHADE, c.shade, c.shadeI[0]);
     MOOD[M_SUN] = c.dir[0] * inv;
     MOOD[M_SUN + 1] = c.dir[1] * inv;

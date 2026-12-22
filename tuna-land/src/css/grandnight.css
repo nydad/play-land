@@ -1,0 +1,37 @@
+/* 「개장의 밤」(src/grandnight.js): 숫자와 알림을 걷고 장면만 남긴다. 건너뛰기는 오른쪽 아래에 작게 */
+body.grandnight #money,
+body.grandnight #status,
+body.grandnight #btn-plan,
+body.grandnight #labels,
+body.grandnight #joy .joy-tip {
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+body.grandnight .goal {
+  top: calc(var(--safe-t) + 14px);
+}
+.skip-night {
+  position: absolute;
+  right: calc(var(--safe-r) + 14px);
+  bottom: calc(var(--safe-b) + 16px);
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(14, 34, 56, 0.5);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  opacity: 0.8;
+  pointer-events: auto;
+  touch-action: manipulation;
+  animation: skip-in 0.5s 2s both;
+}
+.skip-night:active {
+  transform: scale(0.95);
+}
+@keyframes skip-in {
+  from {
+    opacity: 0;
+  }
+}

@@ -1,0 +1,1918 @@
+'use strict'
+// 시작 화면, 우리 집 만들기, 초5 첫날 이야기, 하는 법.
+const { home, prologue, help } = (() => {
+  const make = (w, h) => {
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    return c
+  }
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  const noise = (name) => typeof Sound !== 'undefined' && Sound.sfx(name)
+  const music = (name) => typeof Sound !== 'undefined' && Sound.bgm(name)
+  // 새로 들어온 그림(title, regions)은 여기서만 쓰므로 직접 부른다.
+  const extras = {}
+  function grab(name) {
+    if (extras[name] || typeof extraArt === 'undefined' || !extraArt.includes(name)) return
+    const src = typeof packedArt === 'undefined' ? 'assets/' + name + '.webp' : packedArt[name]
+    if (!src) return
+    extras[name] = new Image()
+    extras[name].src = src
+  }
+  const fresh = (name) => [gallery[name], extras[name]].find((p) => p?.complete && p.naturalWidth)
+
+  // 화면이 바뀌면 번호가 올라가고, 앞 화면이 걸어 둔 시계는 저절로 버려진다.
+  let turn = 0
+  const later = (ms, fn) => {
+    const my = turn
+    setTimeout(() => my === turn && document.querySelector('.st') && fn(), ms)
+  }
+  const every = (fn) => {
+    const my = turn
+    let last = 0
+    const tick = (now) => {
+      if (my !== turn || !document.querySelector('.st')) return
+      if (now - last > 31) {
+        fn(now)
+        last = now
+      }
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }
+
+  // ── 로고 ──────────────────────────────────────────────
+  const LW = 128,
+    LH = 66,
+    TOP = 12
+  const glyphs = [
+    [
+      5,
+      (box, slant) => {
+        box(0, 0, 7, 32)
+        slant(7, 18, 17, 0, 9)
+        slant(8, 13, 19, 31, 9)
+      },
+    ],
+    [
+      54,
+      (box, slant, ring) => {
+        ring(9, 7, 9.2, 3.9)
+        box(23, 0, 7, 17)
+        box(3, 19, 7, 13)
+        box(23, 19, 7, 13)
+        box(10, 22, 13, 3)
+        box(10, 29, 13, 3)
+      },
+    ],
+    [
+      91,
+      (box, slant) => {
+        slant(8, 1, -1, 29, 7)
+        slant(9, 1, 17, 29, 7)
+        box(27, 0, 7, 32)
+      },
+    ],
+  ]
+  const bands = ['#fff8df', '#ffe9a6', '#ffce72', '#ffac55', '#f58a43']
+  function letterMask(drop) {
+    const g = make(LW, LH).getContext('2d')
+    g.fillStyle = '#fff'
+    const box = (x, y, w, h) => g.fillRect(x, y, w, h)
+    const slant = (x0, y0, x1, y1, w) => {
+      const n = Math.abs(y1 - y0)
+      for (let i = 0; i <= n; i++) box(Math.round(x0 + ((x1 - x0) * i) / n), y0 + Math.sign(y1 - y0) * i, w, 1)
+    }
+    const ring = (cx, cy, far, near) => {
+      for (let y = -10; y <= 10; y++)
+        for (let x = -10; x <= 10; x++) {
+          const d = Math.hypot(x, y)
+          if (d <= far && d >= near) box(cx + x, cy + y, 1, 1)
+        }
+    }
+    glyphs.forEach(([x, strokes], i) => {
+      g.save()
+      g.translate(x, TOP + drop[i])
+      strokes(box, slant, ring)
+      g.restore()
+    })
+    const d = g.getImageData(0, 0, LW, LH).data
+    return (x, y) => x >= 0 && y >= 0 && x < LW && y < LH && d[(y * LW + x) * 4 + 3] > 99
+  }
+  function drawLogo(g, drop = [0, 0, 0], shine = -99) {
+    g.clearRect(0, 0, LW, LH)
+    const on = letterMask(drop)
+    const body = (x, y) => on(x, y) || on(x, y - 1) || on(x, y - 2) || on(x, y - 3)
+    const edge = (x, y) => {
+      for (let v = -2; v <= 2; v++)
+        for (let u = -2; u <= 2; u++) if (Math.abs(u) + Math.abs(v) < 4 && body(x + u, y + v)) return true
+      return false
+    }
+    const dot = (x, y, col) => {
+      g.fillStyle = col
+      g.fillRect(x, y, 1, 1)
+    }
+    for (let y = 0; y < LH; y++)
+      for (let x = 0; x < LW; x++) {
+        if (on(x, y)) {
+          const t = Math.max(0, Math.min(3.999, ((y - TOP) / 32) * 4)),
+            j = Math.floor(t)
+          if (Math.abs(x + y * 0.6 - shine) < 4) dot(x, y, '#ffffff')
+          else if (!on(x, y - 1)) dot(x, y, '#fffef4')
+          else if (!on(x, y + 1)) dot(x, y, '#e06f3a')
+          // 두 색을 격자로 섞어 깔아 도트답게 넘어간다.
+          else dot(x, y, bands[t - j > ((x + y) % 2) * 0.5 + 0.25 ? j + 1 : j])
+        } else if (body(x, y)) dot(x, y, on(x, y - 1) ? '#b04a3a' : '#7c2b3c')
+        else if (edge(x, y)) dot(x, y, '#2a1b33')
+      }
+    pencil(g, 32, TOP + 13)
+    flower(g, 54 + 9, TOP + 7 + drop[1])
+    cap(g, 5, 2 + drop[0])
+    board(g, 21, 51)
+  }
+  const plot = (g, x, y) => (col, a, b, w = 1, h = 1) => {
+    g.fillStyle = col
+    g.fillRect(x + a, y + b, w, h)
+  }
+  // K와 입 사이의 줄표는 연필이다.
+  function pencil(g, x, y) {
+    const p = plot(g, x, y)
+    p('#2a1b33', -1, -1, 17, 9)
+    p('#2a1b33', 16, 0, 2, 7)
+    p('#2a1b33', 18, 2, 1, 3)
+    p('#f0859a', 0, 0, 3, 7)
+    p('#ffb6c0', 0, 0, 3, 2)
+    p('#cfd6e6', 3, 0, 2, 7)
+    p('#8d94ad', 4, 0, 1, 7)
+    p('#ffd34f', 5, 0, 8, 7)
+    p('#fff0a8', 5, 0, 8, 2)
+    p('#e39a2c', 5, 5, 8, 2)
+    p('#ffe6c4', 13, 0, 1, 7)
+    p('#ffe6c4', 14, 1, 1, 5)
+    p('#ffe6c4', 15, 2, 1, 3)
+    p('#443152', 16, 2, 1, 3)
+    p('#443152', 17, 3)
+  }
+  function flower(g, x, y) {
+    const p = plot(g, x, y)
+    p('#5a2140', -3, -3, 7, 7)
+    p('#5a2140', -2, -4, 5, 9)
+    p('#5a2140', -4, -2, 9, 5)
+    p('#ffc3d6', -1, -4, 3, 3)
+    p('#ffc3d6', -4, -1, 3, 2)
+    p('#ffc3d6', 2, -1, 3, 2)
+    p('#ffa3c3', -3, 1, 3, 3)
+    p('#ffa3c3', 1, 1, 3, 3)
+    p('#fff2f7', 0, -4)
+    p('#fff2f7', -4, -1)
+    p('#fff2f7', 4, -1)
+    p('#ffd34f', -1, -1, 3, 3)
+    p('#e0653c', 0, 0)
+  }
+  const capRows = [
+    '.........####......',
+    '......##########...',
+    '...################',
+    '#################..',
+    '..#############....',
+    '.....#######.......',
+  ]
+  function cap(g, x, y) {
+    const p = plot(g, x, y),
+      at = (a, b) => capRows[b]?.[a] === '#'
+    for (let b = -1; b <= 6; b++)
+      for (let a = -1; a <= 19; a++)
+        if (!at(a, b) && (at(a - 1, b) || at(a + 1, b) || at(a, b - 1) || at(a, b + 1))) p('#1c1230', a, b)
+    p('#1c1230', 3, 5, 12, 6)
+    p('#4b3d7c', 4, 5, 10, 4)
+    p('#2f2553', 4, 8, 10, 1)
+    capRows.forEach((r, b) =>
+      [...r].forEach((c, a) => c === '#' && p(b < 2 ? '#6a5aa3' : b === 2 ? '#574890' : '#3a2f63', a, b)),
+    )
+    p('#1c1230', 1, 4, 3, 5)
+    p('#1c1230', 0, 8, 5, 4)
+    p('#ffd34f', 9, 2, 2)
+    p('#ffd34f', 3, 3, 6)
+    p('#ffd34f', 2, 4, 1, 4)
+    p('#f59a3a', 1, 8, 3, 3)
+  }
+  // 5x7 글자
+  const tiny = {
+    R: '11110 10001 10001 11110 10100 10010 10001',
+    O: '01110 10001 10001 10001 10001 10001 01110',
+    A: '01110 10001 10001 11111 10001 10001 10001',
+    D: '11110 10001 10001 10001 10001 10001 11110',
+    T: '11111 00100 00100 00100 00100 00100 00100',
+    U: '10001 10001 10001 10001 10001 10001 01110',
+    N: '10001 11001 11001 10101 10011 10011 10001',
+    I: '111 010 010 010 010 010 111',
+    V: '10001 10001 10001 10001 10001 01010 00100',
+    '>': '000100 000110 111111 111111 000110 000100',
+  }
+  function spell(g, text, x, y, col) {
+    g.fillStyle = col
+    for (const ch of text) {
+      if (ch === ' ') {
+        x += 4
+        continue
+      }
+      const rows = tiny[ch].split(' ')
+      rows.forEach((r, j) => [...r].forEach((b, i) => b === '1' && g.fillRect(x + i, y + j, 1, 1)))
+      x += rows[0].length + 1
+    }
+    return x
+  }
+  // 글자 아래에 매단 초록 도로 표지판
+  function board(g, x, y) {
+    const p = plot(g, x, y),
+      w = 88
+    for (const a of [12, w - 15]) {
+      p('#2a1b33', a - 1, -4, 4, 5)
+      p('#cfd6e6', a, -4, 2)
+      p('#8d94ad', a, -2, 2)
+      p('#cfd6e6', a, 0, 2)
+    }
+    p('#2a1b33', 1, 0, w - 2, 14)
+    p('#2a1b33', 0, 1, w, 12)
+    p('#195c57', 2, 1, w - 4, 12)
+    p('#195c57', 1, 2, w - 2, 10)
+    p('#eafff2', 3, 2, w - 6)
+    p('#eafff2', 3, 11, w - 6)
+    p('#eafff2', 2, 3, 1, 8)
+    p('#eafff2', w - 3, 3, 1, 8)
+    const end = spell(g, 'ROAD TO UNIV', x + 6, y + 3, '#ffffff')
+    spell(g, '>', end + 2, y + 3, '#ffd34f')
+  }
+  // 글자가 하나씩 떨어져 내려앉고, 이따금 빛이 스친다.
+  function playLogo(c, intro) {
+    const g = c.getContext('2d')
+    drawLogo(g)
+    if (still()) return
+    const born = performance.now()
+    let calmAt = intro ? 0 : 1
+    every((now) => {
+      const t = now - born
+      if (!calmAt) {
+        const drop = [0, 1, 2].map((i) => {
+          const u = Math.max(0, Math.min(1, (t - i * 110) / 420))
+          return Math.round((1 - u) ** 2 * -46 + Math.sin(u * Math.PI) * (u > 0.55 ? 3 : 0))
+        })
+        drawLogo(g, drop)
+        if (t > 700) calmAt = 1
+        return
+      }
+      const lap = (t + 1500) % 6500
+      if (lap < 900) drawLogo(g, [0, 0, 0], -20 + (lap / 900) * 190)
+      else if (calmAt < 2 || lap < 960) {
+        drawLogo(g)
+        calmAt = 2
+      }
+    })
+  }
+
+  // ── 여덟 해를 걷는 길 ─────────────────────────────────
+  // 칸 하나는 가로 넷 세로 둘. 위쪽이 딸, 아래쪽이 아들이다.
+  const SPRITE = 443
+  function sprite(sheet, i, tint) {
+    const pic = fresh(sheet)
+    if (!pic) return null
+    const w = pic.naturalWidth / 4,
+      h = pic.naturalHeight / 2,
+      skip = sheet === 'focus' && i > 3 ? 16 : 4
+    const c = make(SPRITE, SPRITE),
+      g = c.getContext('2d')
+    g.drawImage(pic, (i % 4) * w + 3, Math.floor(i / 4) * h + skip, w - 6, h - skip - 1, 3, skip, w - 6, h - skip - 1)
+    if (tint) {
+      const m = make(SPRITE, SPRITE),
+        t = m.getContext('2d')
+      t.fillStyle = tint
+      t.fillRect(0, 0, SPRITE, SPRITE)
+      t.globalCompositeOperation = 'destination-in'
+      t.drawImage(c, 0, 0)
+      g.globalCompositeOperation = 'multiply'
+      g.drawImage(m, 0, 0)
+    }
+    return c
+  }
+  // 장소 한 칸. 칸 사이가 번진 두 줄은 잘라 낸다.
+  function scenery(sheet, i) {
+    const pic = fresh(sheet)
+    if (!pic) return null
+    const w = pic.naturalWidth / 3,
+      h = pic.naturalHeight / 3
+    const c = make(553, 310),
+      g = c.getContext('2d')
+    g.drawImage(pic, (i % 3) * w + 2, Math.floor(i / 3) * h + 2, w - 4, h - 4, 0, 0, 553, 310)
+    return c
+  }
+  // 나는 해마다 같은 말을 묻고, 아이의 대답은 짧아진다. 스무 살이 되면 아이가 먼저 묻는다.
+  const journey = [
+    {
+      when: '초5 봄',
+      back: ['town', 6],
+      at: 0.02,
+      air: 'petal',
+      tint: '#ffe9dc',
+      kid: ['kids', 1, 5],
+      say: '급식에 돈가스 나왔어! 그리고 짝 바뀌었는데 걔가 있잖아…',
+    },
+    { when: '중2 여름', back: ['season', 7], at: 0.05, air: 'dust', kid: ['phone', 4, 6], late: 1, gap: 2, say: '몰라.' },
+    {
+      when: '고1 가을',
+      back: ['season', 1],
+      at: 0.3,
+      air: 'leaf',
+      tint: '#ffe6d2',
+      kid: ['kids', 3, 7],
+      late: 1,
+      gap: 2,
+      say: '배고파.',
+    },
+    {
+      when: '고3 겨울',
+      back: ['after', 3],
+      at: 0.5,
+      air: 'snow',
+      tint: '#d5c8f0',
+      kid: ['quiet', 3, 7],
+      late: 1,
+      gap: 1,
+      say: '말 걸지 마. 외운 거 샌다.',
+    },
+    {
+      when: '스무 살 봄',
+      back: ['season', 8],
+      at: 0.62,
+      air: 'petal',
+      kid: ['years', 4, 6],
+      late: 1,
+      gap: 1,
+      say: '{나}는? 밥 먹었어?',
+    },
+  ]
+  const sheetsOf = (y) => [y.back[0], y.kid[0], 'family']
+  function yearLayer(y, pair) {
+    const box = document.createElement('div')
+    box.className = 'st-year'
+    box.style.setProperty('--at', y.at)
+    box.dataset.gap = y.gap || 0
+    const back = scenery(...y.back)
+    back.className = 'st-back'
+    const me = sprite('family', (pair.mom ? 0 : 2) + (y.late ? 1 : 0), y.tint),
+      kid = sprite(y.kid[0], y.kid[pair.girl ? 1 : 2], y.tint)
+    const actors = document.createElement('div')
+    actors.className = 'st-actors'
+    const stand = (c, cls, words) => {
+      const b = document.createElement('div')
+      b.className = 'st-one ' + cls
+      const body = document.createElement('div')
+      body.className = 'st-body'
+      body.append(c)
+      const say = document.createElement('p')
+      say.className = 'st-say'
+      say.textContent = words
+      b.append(body, say)
+      actors.append(b)
+    }
+    stand(me, 'st-me', '오늘 학교 어땠어?')
+    stand(kid, 'st-kid', y.say.replace('{나}', pair.mom ? '엄마' : '아빠'))
+    const post = document.createElement('b')
+    post.className = 'st-post'
+    post.textContent = y.when
+    box.append(back, actors, post)
+    return box
+  }
+  // 그림이 오기 전에도 온전해 보이도록 하늘과 언덕을 먼저 그려 둔다.
+  function dawn(c) {
+    const w = (c.width = 160),
+      h = (c.height = 100),
+      g = c.getContext('2d')
+    const sky = ['#f58fa0', '#f79a9c', '#f9a898', '#fbb796', '#fdc897', '#ffd9a0']
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const t = (y / 70) * 5 + ((x + y) % 2) * 0.5
+        g.fillStyle = sky[Math.min(5, Math.floor(t))]
+        g.fillRect(x, y, 1, 1)
+      }
+    const hill = (col, base, high, wide, shift) => {
+      g.fillStyle = col
+      for (let x = 0; x < w; x++) {
+        const y = Math.round(base - high * (0.6 + 0.4 * Math.sin((x + shift) / wide) + 0.12 * Math.sin((x + shift) / 5)))
+        g.fillRect(x, y, 1, h - y)
+      }
+    }
+    hill('#c77f97', 66, 12, 17, 4)
+    hill('#9d6487', 74, 10, 23, 40)
+    hill('#6d4a72', 84, 9, 31, 12)
+    g.fillStyle = '#8b6a80'
+    for (let y = 78; y < h; y++) {
+      const half = 3 + (y - 78) * 1.7
+      g.fillRect(Math.round(100 - half + (y - 78) * 0.4), y, Math.round(half * 2), 1)
+    }
+    g.fillStyle = '#ffe9b8'
+    for (let y = 80; y < h; y += 5) g.fillRect(100 + Math.round((y - 78) * 0.4), y, 1, 2)
+  }
+  // 꽃잎, 볕, 낙엽, 눈. 배경의 도트와 같은 굵기로 보이게 작은 판에 그려 늘린다.
+  const airs = {
+    petal: { cols: ['#ffd9e6', '#ffb3cc', '#ff94b8'], vx: 0.34, vy: 0.3, sway: 0.5, big: 2 },
+    leaf: { cols: ['#ffc04a', '#f08a33', '#c9502c'], vx: 0.3, vy: 0.36, sway: 0.6, big: 2 },
+    snow: { cols: ['#ffffff', '#dfe6ff'], vx: 0.08, vy: 0.42, sway: 0.25, big: 1 },
+    dust: { cols: ['#fff6c0', '#ffffff'], vx: 0.12, vy: -0.06, sway: 0.3, big: 0 },
+  }
+  function playAir(c, kindOf) {
+    const g = c.getContext('2d'),
+      size = () => {
+        c.width = Math.ceil(c.clientWidth / 3)
+        c.height = Math.ceil(c.clientHeight / 3)
+      }
+    size()
+    let seed = 7
+    const any = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const born = (p, top) => {
+      p.kind = airs[kindOf()]
+      p.x = any() * (c.width + 60) - 60
+      p.y = top && p.kind.vy > 0 ? -4 : any() * c.height
+      p.t = any() * 9
+      p.v = 0.6 + any() * 0.9
+      p.col = p.kind.cols[Math.floor(any() * p.kind.cols.length)]
+      return p
+    }
+    const count = Math.round(Math.min(54, 18 + (c.width * c.height) / 3200))
+    const bits = Array.from({ length: count }, () => born({}))
+    const draw = () => {
+      g.clearRect(0, 0, c.width, c.height)
+      for (const p of bits) {
+        g.fillStyle = p.col
+        const x = Math.round(p.x),
+          y = Math.round(p.y),
+          flip = Math.sin(p.t * 2) > 0
+        if (p.kind.big === 2) {
+          g.fillRect(x, y, flip ? 3 : 2, flip ? 1 : 2)
+          g.fillRect(x + 1, y + (flip ? 1 : 0), 2, 1)
+        } else if (p.kind.big) g.fillRect(x, y, p.v > 1.1 ? 2 : 1, p.v > 1.1 ? 2 : 1)
+        else if (flip) g.fillRect(x, y, 1, 1)
+      }
+    }
+    draw()
+    if (still()) return
+    every(() => {
+      if (Math.abs(c.width - c.clientWidth / 3) > 2 || Math.abs(c.height - c.clientHeight / 3) > 2) size()
+      for (const p of bits) {
+        p.t += 0.05
+        p.x += p.kind.vx * p.v + Math.sin(p.t) * p.kind.sway * 0.5
+        p.y += p.kind.vy * p.v * 1.4
+        if (p.y > c.height + 3 || p.x > c.width + 4 || p.y < -6) born(p, true)
+      }
+      draw()
+    })
+  }
+  // 새 제목 그림에는 사람이 이미 그려져 있다. 그림만 크게 펴고 다섯 해 앞에 세운다.
+  function coverLayer() {
+    const box = document.createElement('div'),
+      art = fresh('title').cloneNode()
+    box.className = 'st-year st-cover-art'
+    art.className = 'st-back'
+    art.alt = ''
+    box.append(art)
+    return box
+  }
+  function playYears(world, pair) {
+    let i = 0,
+      now = null,
+      covered = false,
+      patience = 14
+    const pairs = pair ? [pair] : [{ girl: 1, mom: 1 }, { girl: 0, mom: 0 }]
+    const show = () => {
+      // 제목 그림이 오는 중이면 잠깐만 기다린다. 늦으면 한 바퀴 돌고 나서 보여 준다.
+      if (!i && extras.title && !fresh('title') && patience-- > 0) return later(180, show)
+      const cover = !covered && i % journey.length === 0 && fresh('title'),
+        y = journey[i % journey.length]
+      if (!cover && !sheetsOf(y).every(fresh)) return later(180, show)
+      const next = cover ? coverLayer() : yearLayer(y, pairs[Math.floor(i / journey.length) % pairs.length])
+      world.querySelector('.st-air').before(next)
+      const old = now
+      now = next
+      world.dataset.air = cover ? 'petal' : y.air
+      requestAnimationFrame(() => requestAnimationFrame(() => next.classList.add('on')))
+      if (old) {
+        old.classList.remove('on')
+        setTimeout(() => old.remove(), 900)
+      }
+      covered = !!cover
+      if (!cover) i++
+      if (!still()) later(cover ? 8000 : 5600, show)
+    }
+    show()
+  }
+
+  // ── 제목 화면 ─────────────────────────────────────────
+  // 얼굴 가운데와 정수리. 작은 초상은 여기를 기준으로 자른다.
+  const heads = {
+    kids: '266,53 254,29 269,17 250,8 260,36 251,13 250,9 253,4',
+    family: '263,33 264,30 259,19 258,16 266,17 254,26 249,16 278,14',
+    years: '274,33 272,27 264,16 275,16 263,14 262,16 252,6 257,6',
+  }
+  const ready = (names, fn) => (names.every(fresh) ? fn() : later(160, () => ready(names, fn)))
+  function face(c, sheet, i) {
+    ready([sheet], () => {
+      const [cx, top] = heads[sheet].split(' ')[i].split(',').map(Number)
+      const size = (c.width = c.height = 128)
+      c.getContext('2d').drawImage(sprite(sheet, i), cx - 132, top - 14, 264, 264, 0, 0, size, size)
+    })
+  }
+  const kidFace = (z) => {
+    const y = year(z)
+    if (y > 9) return ['years', z.family.girl ? 4 : 6]
+    return ['kids', (y < 4 ? 1 : y < 7 ? 2 : 3) + (z.family.girl ? 0 : 4)]
+  }
+
+  // 만들고 있는 우리 집. 걸음마다 여기에 적어 두고 마지막에 한 번에 시작한다.
+  let plan = { girl: 1, mom: 1, diff: 1, area: 0, name: '', pick: [0, 0], seed: 1, goal: '' }
+  if (typeof setup === 'undefined') globalThis.setup = {}
+  function remember() {
+    const { girl, mom, diff, area } = plan
+    setup = { girl, mom, diff, area, name: calling(), random: false }
+  }
+  // 이어서 할 가족. 1.0 에서 하던 집이 있으면 새 달력으로 옮겨 온다.
+  function kept() {
+    const z = read(slot)
+    if (z) return z.version === 3 ? z : null
+    if (typeof adoptOld !== 'function' || typeof oldSlot === 'undefined') return null
+    return adoptOld(read(oldSlot)) || null
+  }
+  const paint = (html) => {
+    turn++
+    write(html)
+    return $('paper').querySelector('.st')
+  }
+  const pic = (name, size = 22) => (typeof icon === 'function' ? icon(name, size) : '')
+
+  // 화살표로도 옮겨 다닌다. 그쪽에서 가장 가까운 단추를 찾으므로 지도에서도 방향대로 간다.
+  addEventListener('keydown', (e) => {
+    const way = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key],
+      el = document.querySelector('.st:not(.st-tale)')
+    if (!way || !el || $('pop').open || (way[0] && e.target.matches('input'))) return
+    const middle = (n) => {
+      const r = n.getBoundingClientRect()
+      return [r.left + r.width / 2, r.top + r.height / 2]
+    }
+    const here = el.contains(document.activeElement) ? document.activeElement : null
+    let best = here ? null : el.querySelector('.st-go'),
+      least = Infinity
+    if (here) {
+      const [x, y] = middle(here)
+      for (const n of el.querySelectorAll('button, input')) {
+        const [u, v] = middle(n),
+          along = (u - x) * way[0] + (v - y) * way[1],
+          aside = Math.abs((u - x) * way[1]) + Math.abs((v - y) * way[0]),
+          cost = along + aside * 2
+        if (n !== here && along > 6 && cost < least) [best, least] = [n, cost]
+      }
+    }
+    if (!best) return
+    e.preventDefault()
+    best.focus({ focusVisible: true })
+  })
+
+  function home(again) {
+    resetView('start', !again)
+    $('book').dataset.view = 'start'
+    const old = kept(),
+      pins = typeof bookmarks === 'function' && typeof bookmarkKey !== 'undefined' ? read(bookmarkKey, []) : [],
+      spare = pins.some(Boolean) || (typeof previousKey !== 'undefined' && read(previousKey)),
+      wall = typeof wallCount === 'function' ? wallCount() : null
+    $('nav').innerHTML =
+      typeof Sound === 'undefined'
+        ? ''
+        : btn(`<span id="sound-toggle">${Sound.on() ? '소리 켬' : '소리 끔'}</span>`, soundToggle)
+    const more = [
+      typeof jumpIntro === 'function' ? btn('고1부터 시작하기', () => stepName('jump')) : '',
+      typeof albumView === 'function' ? btn('졸업 앨범' + (wall?.found ? ` ${wall.found}/${wall.all}` : ''), albumView) : '',
+      btn('하는 법', help),
+      spare ? btn('저장해 둔 때로 가기', () => bookmarks()) : '',
+    ]
+    const resume = old
+      ? btn(
+          `<canvas class="st-face" aria-hidden="true"></canvas><span><b>${
+            old.end ? '졸업 편지 다시 보기' : '이어하기'
+          }</b><small>${tell(old, `{아이}, ${old.end ? '졸업' : stamp(old)}, {동네}`)}</small></span>`,
+          () => {
+            s = old
+            preview = false
+            miniRun = null
+            view = 'game'
+            render()
+          },
+          'st-go st-resume',
+        )
+      : ''
+    const el = paint(
+      `<div class="st st-title${again ? ' again' : ''}">
+        <div class="st-world" aria-hidden="true"><canvas class="st-dawn"></canvas><canvas class="st-air"></canvas></div>
+        <div class="st-front">
+          <h1 class="st-logo"><canvas width="${LW}" height="${LH}" role="img" aria-label="K-입시, Road to Univ"></canvas></h1>
+          <div class="st-menu">${resume}${btn(
+            `<span><b>처음부터 시작하기</b><small>${
+              old && !old.end ? tell(old, '{아이}네는 ‘바로 전 저장’에 남아요') : '초5 3월, 새 학년 첫날부터'
+            }</small></span>`,
+            () => stepName(''),
+            'st-go' + (old ? '' : ' st-first'),
+          )}<div class="st-more">${more.join('')}</div></div>
+        </div>
+      </div>`,
+    )
+    dawn(el.querySelector('.st-dawn'))
+    playAir(el.querySelector('.st-air'), () => el.querySelector('.st-world').dataset.air || 'petal')
+    playLogo(el.querySelector('.st-logo canvas'), !again)
+    grab('title')
+    playYears(el.querySelector('.st-world'), old && { girl: old.family.girl, mom: old.family.mom })
+    if (old) face(el.querySelector('.st-face'), ...kidFace(old))
+    fit(el)
+    music('title')
+  }
+  // 인물이 설 자리를 로고 아래와 단추 위 사이로 맞춘다.
+  function fit(el) {
+    const logo = el.querySelector('.st-logo'),
+      menu = el.querySelector('.st-menu')
+    const measure = () => {
+      el.style.setProperty('--sky', logo.offsetTop + logo.offsetHeight + 'px')
+      el.style.setProperty('--menu', menu.offsetHeight + 'px')
+    }
+    measure()
+    new ResizeObserver(measure).observe(menu)
+  }
+  // ── 우리 집 만들기 ────────────────────────────────────
+  // 세 걸음 모두 같은 식탁 위에서 벌어진다. 책, 사진, 지도를 차례로 펴 놓는다.
+  let planks = ''
+  function wood() {
+    if (planks) return planks
+    const c = make(96, 64),
+      g = c.getContext('2d')
+    let seed = 11
+    const any = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    for (let r = 0; r < 4; r++) {
+      const tone = ['#8a5a45', '#835340', '#8f5f49', '#7f503e'][r]
+      g.fillStyle = tone
+      g.fillRect(0, r * 16, 96, 16)
+      g.fillStyle = '#5e392f'
+      g.fillRect(0, r * 16 + 15, 96, 1)
+      g.fillRect([30, 72, 12, 54][r], r * 16, 1, 15)
+      g.fillStyle = '#9c6a52'
+      g.fillRect(0, r * 16, 96, 1)
+      for (let i = 0; i < 13; i++) {
+        g.fillStyle = any() > 0.5 ? '#76493a' : '#96654e'
+        g.fillRect(Math.floor(any() * 90), r * 16 + 3 + Math.floor(any() * 10), 5 + Math.floor(any() * 16), 1)
+      }
+    }
+    return (planks = `url(${c.toDataURL()})`)
+  }
+  const stepNames = ['이름', '우리 집', '동네']
+  function table(n, ask, body, next, go) {
+    const back = [() => home(true), stepName, stepHome][n]
+    const el = paint(
+      `<div class="st st-make" data-step="${n}">
+        <div class="st-top">${btn('◀ 뒤로', () => back(), 'st-small')}
+          <ol class="st-road" aria-label="세 걸음 가운데 ${n + 1}번째">${stepNames
+            .map((v, i) => `<li class="${i < n ? 'past' : ''}"${i === n ? ' aria-current="step"' : ''}>${v}</li>`)
+            .join('')}</ol>
+          ${btn('그냥 시작 ▶▶', () => quick(n), 'st-small', false, '나머지는 추천대로 정해요')}</div>
+        <h1 class="st-ask">${ask}</h1>
+        <div class="st-set">${body}</div>
+        <div class="st-foot">${btn(`<b>${next}</b>`, go, 'st-go st-next')}</div>
+      </div>`,
+    )
+    el.style.backgroundImage = wood()
+    // 자판을 쓰는 사람은 바로 이어 갈 수 있게 한다. 휴대폰에서는 자판이 튀어 올라오므로 두지 않는다.
+    if (n && matchMedia('(pointer: fine)').matches) el.querySelector('.st-next').focus({ preventScroll: true })
+    return el
+  }
+  function quick(n) {
+    if (n < 1) plan.diff = 1
+    if (n < 2) plan.area = presets[plan.diff].area
+    begin()
+  }
+  const tidy = (v) => v.replace(/[^가-힣a-zA-Z]/g, '').slice(0, 6)
+  const calling = () => plan.name || givenNames[plan.girl][plan.pick[plan.girl]]
+
+  // 첫 걸음. 새 교과서에 이름을 쓴다.
+  const jokes = [
+    [/^(엄마|아빠)$/, (n) => `그건 ${n} 이름이고!`],
+    [/의사|판사|검사|변호사|교수|박사|공무원|장관/, () => '그건 장래 희망 칸에 써.'],
+    [/일등|전교|수석|만점|천재|영재|우등/, () => '이름부터 부담스러워…'],
+    [/대학|의대|합격|수능|입시|정시|수시/, () => '나 아직 5학년인데?'],
+    [/^(민준|서준|서연|지우|예준|하준|도윤|하윤)$/, (n) => `우리 반에 ${calledName(n)}만 셋이야.`],
+    [/^.$/, () => '한 글자? 좀 멋있다.'],
+    [/^.{5,}$/, () => '시험지에 이름 쓰다 종 치겠다.'],
+  ]
+  const answers = ['왜~', '응, 왜?', '나 불렀어?', '이름 마음에 들어!', '지금 가!']
+  function stepName(goal) {
+    // 뒤에 나올 동네 사진과 첫날 배경을 미리 부른다.
+    ;['regions', 'moments3', 'daily', 'moments'].forEach(grab)
+    if (typeof goal === 'string')
+      plan = { girl: 1, mom: 1, diff: 1, area: 0, name: '', pick: [0, 0], seed: Date.now(), goal }
+    const pair = (key, tag, names) =>
+      `<div class="st-pair" role="group" aria-label="${tag}"><i>${tag}</i>${names
+        .map(([v, name]) => `<button type="button" data-${key}="${v}">${name}</button>`)
+        .join('')}</div>`
+    const seat = (who, controls) =>
+      `<div class="st-seat ${who}"><p class="st-say" aria-live="polite"></p>
+        <div class="st-bust"><canvas width="${SPRITE}" height="${SPRITE}"></canvas></div>${controls}</div>`
+    const el = table(
+      0,
+      '새 교과서에 아이 이름을 써 주세요',
+      `<div class="st-den" aria-hidden="true"><canvas></canvas></div><i class="st-edge"></i>
+      ${seat('me', pair('mom', '나는', [[1, '엄마'], [0, '아빠']]))}
+      ${seat('kid', pair('girl', '아이는', [[1, '딸'], [0, '아들']]))}
+      <div class="st-book"><canvas class="st-cover" aria-hidden="true"></canvas>
+        <p class="st-subject" aria-hidden="true"><b>국어</b><i>5-1</i></p>
+        <label class="st-label"><span>5학년 3반 12번</span><span class="st-line"><i>이름</i><input type="text" autocomplete="off"
+          autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="아이 이름" /></span></label>
+        <button type="button" class="st-dice" aria-label="다른 이름 뽑기"><canvas width="22" height="22"></canvas></button>
+      </div>`,
+      '',
+      () => stepHome(),
+    )
+    const input = el.querySelector('input'),
+      [mine, kids] = el.querySelectorAll('.st-seat'),
+      nextText = el.querySelector('.st-next b')
+    let asked = 0
+    const draw = (box, sheet, i) =>
+      ready([sheet], () => {
+        const g = box.querySelector('.st-bust canvas').getContext('2d')
+        g.clearRect(0, 0, SPRITE, SPRITE)
+        g.drawImage(sprite(sheet, i), 0, 0)
+      })
+    const hop = (box) => {
+      const b = box.querySelector('.st-bust')
+      b.classList.remove('hop')
+      void b.offsetWidth
+      b.classList.add('hop')
+    }
+    const speak = (box, words) => {
+      const p = box.querySelector('.st-say')
+      if (p.textContent === words) return
+      p.textContent = words
+      p.classList.remove('pop')
+      void p.offsetWidth
+      p.classList.add('pop')
+    }
+    const refresh = (quiet) => {
+      const n = calling()
+      input.placeholder = givenNames[plan.girl][plan.pick[plan.girl]]
+      el.querySelectorAll('[data-mom]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.mom === plan.mom))
+      el.querySelectorAll('[data-girl]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.girl === plan.girl))
+      speak(mine, particle(n, '아/야') === '' ? n : n + particle(n, '아/야') + '!')
+      const joke = jokes.find(([test]) => test.test(n))
+      speak(kids, joke ? joke[1](n) : answers[asked % answers.length])
+      nextText.textContent = calledName(n) + '로 할게요'
+      if (!quiet) hop(kids)
+    }
+    const kidLook = (glad) => draw(kids, glad && fresh('cheer') ? 'cheer' : 'kids', plan.girl ? 1 : 5)
+    const suggest = () => {
+      if (!plan.name || plan.name === tidy(input.dataset.auto || '')) {
+        plan.name = ''
+        input.value = input.dataset.auto = calling()
+      }
+    }
+    // 한글은 한 글자가 다 만들어진 뒤에 다듬는다. 조합 중에 자르면 글자가 깨진다.
+    let mixing = false
+    const typed = () => {
+      const clean = tidy(input.value)
+      if (!mixing && input.value !== clean) {
+        input.value = clean
+        shake()
+      }
+      plan.name = clean
+      asked++
+      scribble()
+      refresh()
+    }
+    const shake = () => {
+      const line = el.querySelector('.st-label')
+      line.classList.remove('full')
+      void line.offsetWidth
+      line.classList.add('full')
+    }
+    const scribble = () => noise('tick')
+    input.addEventListener('compositionstart', () => (mixing = true))
+    input.addEventListener('compositionend', () => {
+      mixing = false
+      typed()
+    })
+    input.addEventListener('input', () => typed())
+    input.addEventListener('focus', () => input.select())
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) el.querySelector('.st-next').focus()
+    })
+    input.addEventListener('blur', suggest)
+    el.querySelectorAll('[data-mom]').forEach((b) =>
+      b.addEventListener('click', () => {
+        plan.mom = +b.dataset.mom
+        noise('pick')
+        draw(mine, 'family', plan.mom ? 0 : 2)
+        refresh(true)
+        hop(mine)
+      }),
+    )
+    el.querySelectorAll('[data-girl]').forEach((b) =>
+      b.addEventListener('click', () => {
+        plan.girl = +b.dataset.girl
+        noise('pick')
+        asked++
+        suggest()
+        kidLook()
+        refresh()
+      }),
+    )
+    const dice = el.querySelector('.st-dice'),
+      dots = dice.querySelector('canvas').getContext('2d')
+    let rolling = false
+    drawDice(dots, 5)
+    dice.addEventListener('click', () => {
+      if (rolling) return
+      rolling = true
+      plan.name = ''
+      dice.classList.add('roll')
+      noise('knock')
+      const pool = givenNames[plan.girl]
+      const spin = (i) => {
+        plan.pick[plan.girl] = (plan.pick[plan.girl] + 1) % pool.length
+        input.value = input.dataset.auto = calling()
+        drawDice(dots, 1 + ((i * 2 + plan.pick[plan.girl]) % 6))
+        if (i) {
+          noise('tick')
+          return later(55 + (6 - i) * 14, () => spin(i - 1))
+        }
+        rolling = false
+        dice.classList.remove('roll')
+        noise('good')
+        asked++
+        kidLook(true)
+        refresh()
+        later(1500, () => kidLook())
+      }
+      spin(still() ? 0 : 6)
+    })
+    if (plan.name) input.value = plan.name
+    else suggest()
+    ready(['town'], () => {
+      const den = el.querySelector('.st-den canvas')
+      den.width = 553
+      den.height = 310
+      den.getContext('2d').drawImage(scenery('town', 0), 0, 0)
+      den.classList.add('on')
+    })
+    drawCover(el.querySelector('.st-cover'))
+    if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true })
+    draw(mine, 'family', plan.mom ? 0 : 2)
+    kidLook()
+    refresh(true)
+  }
+  function drawDice(g, n) {
+    const p = plot(g, 0, 0)
+    g.clearRect(0, 0, 22, 22)
+    p('#2a1b33', 2, 0, 18, 22)
+    p('#2a1b33', 0, 2, 22, 18)
+    p('#fffdf3', 2, 2, 18, 18)
+    p('#e7c9a4', 2, 17, 18, 3)
+    p('#e7c9a4', 17, 2, 3, 18)
+    const at = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n]
+    for (const i of at) p(n === 1 ? '#c9432f' : '#53446d', 4 + (i % 3) * 4 + 0, 4 + Math.floor(i / 3) * 4, 3, 3)
+  }
+  function drawCover(c) {
+    c.width = 150
+    c.height = 96
+    const g = c.getContext('2d'),
+      p = plot(g, 0, 0)
+    p('#2f7f79', 0, 0, 150, 96)
+    for (let y = 0; y < 62; y++) for (let x = (y % 2) + 9; x < 150; x += 2) if (y < 34) p('#3b9189', x, y)
+    p('#ffd873', 104, 9, 16, 16)
+    p('#ffd873', 107, 7, 10, 20)
+    p('#ffd873', 102, 12, 20, 10)
+    p('#fff0bd', 107, 11, 5, 4)
+    for (const [x, y, w] of [[60, 12, 18], [64, 9, 9], [126, 24, 16], [131, 21, 7]]) p('#d9f0e6', x, y, w, 4)
+    g.fillStyle = '#5fb58a'
+    for (let x = 0; x < 150; x++) g.fillRect(x, Math.round(48 - 9 * Math.sin((x + 20) / 26) - 2 * Math.sin(x / 7)), 1, 60)
+    g.fillStyle = '#3f9a6f'
+    for (let x = 0; x < 150; x++) g.fillRect(x, Math.round(58 - 6 * Math.sin((x - 30) / 19)), 1, 50)
+    // 종이비행기
+    const wing = [[0, 3], [1, 6], [2, 8], [3, 10], [4, 12], [6, 7], [6, 4], [6, 2]]
+    wing.forEach(([x, w], y) => p(y < 5 ? '#ffffff' : '#a9c3d6', 84 + x, 24 + y, w))
+    for (let i = 0; i < 6; i++) p('#d9f0e6', 76 - i * 7, 29 + [0, 1, 3, 4, 3, 1][i], 3)
+    // 책등과 닳은 모서리
+    p('#1f5e5a', 0, 0, 8, 96)
+    p('#174a47', 7, 0, 1, 96)
+    p('#4aa39a', 1, 0, 1, 96)
+    p('#174a47', 0, 94, 150, 2)
+  }
+  // 둘째 걸음. 저녁 여섯 시에 찍은 사진 석 장 가운데 하나를 고른다.
+  const manwon = (n) => Math.abs(Math.round(n)).toLocaleString('ko-KR') + '만 원'
+  const familyOf = (over = {}) => {
+    const { girl, mom, diff, area, name, seed } = { ...plan, ...over }
+    return startFamily({ girl, mom, diff, area, name: name || calling() }, seed)
+  }
+  const netOf = (over) => monthMoney(familyOf(over), true).net
+  const balance = (n) =>
+    `<strong class="st-net ${n < 0 ? 'down' : 'up'}"><small>한 달에</small> <i>${n < 0 ? '▼' : '▲'}</i> ${manwon(n)} ${
+      n < 0 ? '모자라요' : '남아요'
+    }</strong>`
+  const evenings = [
+    { back: ['town', 0], cast: [['family', 0, 2, 0.02, 0.92], ['cheer', 1, 5, 0.4, 1]] },
+    { back: ['town', 1], cast: [['focus', 1, 5, 0.34, 1]] },
+    { back: ['after', 1], cast: [['years', 0, 2, 0.28, 1]] },
+  ]
+  function snap(c, i) {
+    const { back, cast } = evenings[i]
+    c.width = 320
+    c.height = 224
+    const g = c.getContext('2d')
+    g.fillStyle = ['#e9b894', '#4a4270', '#8a5f4a'][i]
+    g.fillRect(0, 0, 320, 224)
+    ready([back[0], ...cast.map((v) => v[0])], () => {
+      g.imageSmoothingEnabled = false
+      g.drawImage(scenery(...back), -40, 0, 400, 224)
+      g.imageSmoothingEnabled = true
+      for (const [sheet, a, b, x, k] of cast) {
+        const child = sheet === 'focus' || sheet === 'cheer',
+          body = sprite(sheet, (child ? plan.girl : plan.mom) ? a : b, i === 1 ? '#c3b6e6' : '')
+        g.drawImage(body, x * 320, 230 - 208 * k, 208 * k, 208 * k)
+      }
+      c.classList.add('on')
+    })
+  }
+  function stepHome() {
+    remember()
+    const el = table(
+      1,
+      '어떤 집에서 키울까요?',
+      `<div class="st-homes">${presets
+        .map(
+          (v, i) =>
+            `<button type="button" class="st-home" data-home="${i}"><span class="st-photo"><canvas></canvas>${
+              i === 1 ? '<em>처음이면 여기</em>' : ''
+            }</span><span class="st-words"><b>${v.name}</b><span>${v.tag}</span>${balance(
+              netOf({ diff: i, area: 0 }),
+            )}</span></button>`,
+        )
+        .join('')}</div><p class="st-tip">은평구에 산다고 치고 계산했어요. 동네는 다음에 골라요.</p>`,
+      '',
+      () => stepTown(),
+    )
+    const cards = [...el.querySelectorAll('.st-home')]
+    const refresh = () => {
+      cards.forEach((b, i) => b.setAttribute('aria-pressed', i === plan.diff))
+      el.querySelector('.st-next b').textContent = presets[plan.diff].name + '으로 할게요'
+    }
+    cards.forEach((b, i) => {
+      snap(b.querySelector('canvas'), i)
+      b.addEventListener('click', () => {
+        noise(plan.diff === i ? 'tap' : 'stamp')
+        plan.diff = i
+        plan.area = presets[i].area
+        refresh()
+      })
+    })
+    refresh()
+  }
+
+  // 셋째 걸음. 지도에서 살 동네를 고른다.
+  const MW = 124,
+    MH = 116
+  const at = (lon, lat) => [4 + (lon - 125.9) * 16, 6 + (38.7 - lat) * 20]
+  const coast =
+    '126.1,37.75 126.7,37.95 127.1,38.2 127.8,38.32 128.35,38.62 128.6,38.2 128.95,37.75 129.35,37.2 129.45,36.8 ' +
+    '129.4,36.3 129.6,36.02 129.45,35.6 129.35,35.35 129.2,35.13 128.85,35.05 128.65,34.75 128.4,34.82 128,34.68 ' +
+    '127.7,34.62 127.35,34.45 126.95,34.4 126.5,34.25 126.15,34.5 126.35,34.9 126.25,35.2 126.45,35.6 126.6,35.95 ' +
+    '126.45,36.35 126.1,36.7 126.45,36.95 126.8,37 126.6,37.35 126.35,37.55'
+  // 동네 번호: 지도 위 자리, 이름표를 옮길 만큼, 정식 이름
+  const pins = [
+    [83, 19, 0, 0, '서울 은평구'],
+    [109, 36, 0, 0, '강남 대치동'],
+    [83, 36, 0, 0, '양천구 목동'],
+    [109, 53, 0, 0, '분당 정자동'],
+    [...at(128.63, 35.86), 4, -10, '대구 수성구'],
+    [...at(127.89, 34.84), 1, 10, '경남 남해'],
+    [...at(129.16, 35.16), 4, -7, '부산 해운대'],
+    [109, 19, 0, 0, '노원구 중계동'],
+    [83, 53, 0, 0, '안양 평촌'],
+    [...at(127.38, 36.35), -5, -9, '대전 둔산동'],
+    [...at(126.91, 35.13), -3, -8, '광주 봉선동'],
+  ]
+  function drawMap(c) {
+    c.width = MW
+    c.height = MH
+    const g = c.getContext('2d'),
+      p = plot(g, 0, 0)
+    const m = make(MW, MH).getContext('2d')
+    m.beginPath()
+    coast.split(' ').forEach((v) => m.lineTo(...at(...v.split(',').map(Number))))
+    m.fill()
+    m.beginPath()
+    m.ellipse(15, 107, 7, 3.4, -0.15, 0, 7)
+    m.fill()
+    for (const [x, y] of [[8, 97], [12, 100], [6, 91], [30, 97], [46, 93]]) m.fillRect(x, y, 2, 2)
+    const d = m.getImageData(0, 0, MW, MH).data
+    const land = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH && d[(y * MW + x) * 4 + 3] > 120
+    const near = (x, y, r) => {
+      for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) if (land(x + u, y + v)) return true
+      return false
+    }
+    for (let y = 0; y < MH; y++)
+      for (let x = 0; x < MW; x++) {
+        const odd = (x + y) % 2
+        if (land(x, y)) {
+          const rim = !land(x - 1, y) || !land(x + 1, y) || !land(x, y - 1) || !land(x, y + 1)
+          p(rim ? '#7d9a5c' : !land(x, y + 2) ? '#b4c980' : odd && y % 4 === 0 ? '#d3e0a0' : '#dbe7ab', x, y)
+        } else if (near(x, y, 1)) p('#d9f0e2', x, y)
+        else if (near(x, y, 3)) p(odd ? '#a9d8d6' : '#94cbce', x, y)
+        else p(y % 7 === 3 && (x + y * 3) % 23 < 5 ? '#8fc6cf' : '#7cb9c6', x, y)
+      }
+    // 산줄기와 큰길
+    for (const [x, y] of [[50, 22], [53, 29], [49, 34], [54, 41], [46, 47], [41, 54], [38, 62], [33, 70], [44, 27], [36, 47]]) {
+      p('#8fae66', x, y, 1, 1)
+      p('#8fae66', x - 1, y + 1, 3, 1)
+      p('#a9c47c', x + 1, y + 2, 1, 1)
+    }
+    const road = (a, b) => {
+      const n = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]))
+      for (let i = 0; i < n; i += 1)
+        if (i % 3 < 2) p('#fffaf0', Math.round(a[0] + ((b[0] - a[0]) * i) / n), Math.round(a[1] + ((b[1] - a[1]) * i) / n))
+    }
+    const seoul = at(126.98, 37.5)
+    road(seoul, pins[9])
+    road(pins[9], pins[4])
+    road(pins[4], pins[6])
+    road(pins[9], pins[10])
+    road(pins[10], pins[5])
+    for (const i of [4, 5, 6, 9, 10]) {
+      const [x, y, dx, dy] = pins[i].slice(0, 4).map(Math.round)
+      for (let k = 0; k <= 10; k++) p('#2a1b33', Math.round(x + (dx * k) / 10), Math.round(y + (dy * k) / 10))
+      p('#2a1b33', x - 1, y - 2, 3, 5)
+      p('#2a1b33', x - 2, y - 1, 5, 3)
+      p('#ffce72', x - 1, y - 1, 3, 3)
+    }
+    // 수도권은 돋보기로 키운다
+    const [sx, sy] = seoul.map(Math.round)
+    g.fillStyle = '#ffe9b8'
+    for (let i = 0; i < 44; i++) {
+      if (i % 2) continue
+      g.fillRect(sx + 5 + i, Math.round(sy - 5 - (i * 14) / 44), 1, 1)
+      g.fillRect(sx + 5 + i, Math.round(sy + 5 + (i * 24) / 44), 1, 1)
+    }
+    p('#c9432f', sx - 5, sy - 5, 11)
+    p('#c9432f', sx - 5, sy + 5, 11)
+    p('#c9432f', sx - 5, sy - 5, 1, 11)
+    p('#c9432f', sx + 5, sy - 5, 1, 11)
+    // 자루
+    for (let i = 0; i < 13; i++) p('#2a1b33', 112 + i, 62 + i, 8, 5)
+    for (let i = 0; i < 12; i++) p(i < 2 ? '#c98a3c' : '#8a4a35', 113 + i, 63 + i, 5, 3)
+    const glass = (x, y, k) => {
+      const u = Math.max(0, Math.abs(x - 96) - (27 - k - 9)),
+        v = Math.max(0, Math.abs(y - 36) - (28 - k - 9))
+      return Math.abs(x - 96) <= 27 - k && Math.abs(y - 36) <= 28 - k && Math.hypot(u, v) <= 9
+    }
+    for (let y = 6; y < 67; y++)
+      for (let x = 67; x < MW; x++) {
+        if (!glass(x, y, 0)) continue
+        if (!glass(x, y, 1)) p('#2a1b33', x, y)
+        else if (!glass(x, y, 2)) p('#ffe3a0', x, y)
+        else if (!glass(x, y, 3)) p('#d99a43', x, y)
+        else if (!glass(x, y, 4)) p('#2a1b33', x, y)
+        else {
+          const river = 28 + Math.sin((x - 70) / 7) * 2.4,
+            wet = Math.abs(y - river) < 1.9
+          p(wet ? '#7cb9c6' : Math.abs(y - river) < 2.9 ? '#b4c980' : (x + y) % 2 && y % 4 === 0 ? '#e2ecb8' : '#eaf2c6', x, y)
+        }
+      }
+    // 돋보기에 비친 빛
+    for (let i = 0; i < 7; i++) p('#ffffff', 74 + i, 19 - i, 2)
+    // 돛단배
+    p('#ffffff', 74, 73, 1, 7)
+    for (let i = 0; i < 5; i++) p('#fff6df', 75, 74 + i, i + 1)
+    p('#994235', 69, 81, 13, 2)
+    p('#6d2f2a', 71, 83, 9, 1)
+    p('#d9f0e2', 65, 84, 20)
+  }
+  // 이대로면 통장이 비는 달
+  const emptyBy = (n) => {
+    const z = { turn: START + Math.floor(presets[plan.diff].bank / -n) }
+    return z.turn < 120 ? `${grades[year(z)]} ${month(z)}월` : ''
+  }
+  function stepTown() {
+    remember()
+    const nets = towns.map((_, area) => netOf({ area }))
+    const el = table(
+      2,
+      '어디에 살까요?',
+      `<div class="st-map"><canvas aria-hidden="true"></canvas>
+        ${towns
+          .map(
+            (v, i) =>
+              `<button type="button" class="st-pin" data-town="${i}" style="left:${
+                ((pins[i][0] + pins[i][2]) / MW) * 100
+              }%;top:${((pins[i][1] + pins[i][3]) / MH) * 100}%"><i class="${nets[i] < 0 ? 'down' : 'up'}">${nets[i] < 0 ? '▼' : '▲'}</i>${v[0]}</button>`,
+          )
+          .join('')}
+        <p class="st-key"><span><i class="up">▲</i> 다달이 남아요</span><span><i class="down">▼</i> 모자라요</span></p>
+        <canvas class="st-token" aria-hidden="true"></canvas></div>
+      <section class="st-town" aria-live="polite"></section>`,
+      '',
+      () => begin(),
+    )
+    drawMap(el.querySelector('.st-map canvas'))
+    const token = el.querySelector('.st-token'),
+      card = el.querySelector('.st-town')
+    face(token, 'kids', plan.girl ? 1 : 5)
+    const refresh = (first) => {
+      const i = plan.area,
+        v = towns[i],
+        n = nets[i]
+      const spots = el.querySelectorAll('.st-pin')
+      spots.forEach((b, k) => b.setAttribute('aria-pressed', k === i))
+      // 고른 이름표 안으로 아이 얼굴이 폴짝 뛰어 들어간다.
+      token.style.left = spots[i].offsetLeft - spots[i].offsetWidth / 2 + 'px'
+      token.style.top = spots[i].offsetTop + 'px'
+      if (!first) {
+        token.classList.remove('jump')
+        void token.offsetWidth
+        token.classList.add('jump')
+      }
+      const late = 22 * 60 + v[3],
+        dry = n < 0 ? emptyBy(n) : ''
+      card.innerHTML = `<div class="st-shot"><canvas></canvas></div>
+        <div class="st-about"><h2>${pins[i][4]}</h2><p>${v[6]}</p></div>
+        <div class="st-ride"><canvas aria-hidden="true"></canvas>
+          <p>버스로 <b>${v[3]}분</b>. 밤 10시에 끝나면 <b>${late < 23 * 60 ? 10 : 11}시 ${late % 60}분</b>에 와요.</p></div>
+        <div class="st-cost"><span>월세 <b>${manwon(v[2])}</b></span>${balance(n)}${
+          dry ? `<small>이대로면 ${dry}쯤 통장이 비어요. 그래도 살 수는 있어요.</small>` : ''
+        }</div>`
+      postcard(card.querySelector('.st-shot canvas'), i)
+      drawRide(card.querySelector('.st-ride canvas'), v[3])
+      el.querySelector('.st-next b').textContent = v[0] + (plan.goal === 'jump' ? '로 정했어요' : '에서 시작하기')
+    }
+    el.querySelectorAll('.st-pin').forEach((b, i) =>
+      b.addEventListener('click', () => {
+        if (plan.area === i) return
+        plan.area = i
+        noise(nets[i] < 0 ? 'spend' : 'pop')
+        refresh()
+      }),
+    )
+    refresh(true)
+  }
+  // ── 동네 엽서 ─────────────────────────────────────────
+  // 동네 사진이 들어오기 전까지는 코드로 그린 엽서를 붙인다.
+  const PW = 112,
+    PH = 63
+  function kit(g) {
+    const p = plot(g, 0, 0)
+    let seed = 5
+    const any = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const sky = (...cols) => {
+      for (let y = 0; y < PH; y++)
+        for (let x = 0; x < PW; x++) {
+          const t = (y / 46) * (cols.length - 1) + ((x + y) % 2) * 0.5
+          p(cols[Math.min(cols.length - 1, Math.floor(t))], x, y)
+        }
+    }
+    const sun = (x, y, r, col, core) => {
+      for (let v = -r; v <= r; v++)
+        for (let u = -r; u <= r; u++) {
+          const d = Math.hypot(u, v)
+          if (d <= r + 0.3) p(d < r - 1.4 ? core : col, x + u, y + v)
+        }
+    }
+    // 산: 꼭대기들을 이어 그린다. 밝은 쪽은 왼쪽이다.
+    const range = (dark, light, base, tops) => {
+      for (let x = 0; x < PW; x++) {
+        let y = base,
+          lit = false
+        for (const [cx, cy, slope] of tops) {
+          const h = cy + Math.abs(x - cx) * slope
+          if (h < y) {
+            y = h
+            lit = x < cx
+          }
+        }
+        y = Math.round(y + ((x * 7) % 5 === 0 ? 1 : 0))
+        if (y < base) {
+          p(dark, x, y, 1, base - y)
+          if (lit) p(light, x, y, 1, Math.min(base - y, 9 - ((x * 3) % 4)))
+        }
+      }
+    }
+    const flats = (x, y, w, h, wall, shade, glass, lit) => {
+      p('#2a1b33', x - 1, y - 1, w + 2, h + 1)
+      p(wall, x, y, w, h)
+      p(shade, x + w - 2, y, 2, h)
+      for (let v = y + 2; v < y + h - 2; v += 4)
+        for (let u = x + 2; u < x + w - 3; u += 4) p(any() < (lit ?? 0.2) ? '#ffe08a' : glass, u, v, 2, 2)
+    }
+    const tree = (x, y, r, dark, mid, light) => {
+      p('#5a3a33', x - 1, y, 2, 6 + r / 2)
+      for (let v = -r; v <= r; v++)
+        for (let u = -r - 1; u <= r + 1; u++) {
+          const d = Math.hypot(u / 1.12, v) + (((u * 5 + v * 3) % 4) - 1.5) * 0.22
+          if (d <= r) p(u + v < -r * 0.5 ? light : u + v > r * 0.55 ? dark : mid, x + u, y - r + v + 1)
+        }
+    }
+    const car = (x, y, col, night) => {
+      p('#2a1b33', x - 1, y + 2, 13, 5)
+      p('#2a1b33', x + 1, y - 1, 8, 4)
+      p(col, x, y + 2, 11, 3)
+      p(night ? '#4d5b86' : '#cfeef2', x + 2, y, 6, 2)
+      p('#1a1424', x + 1, y + 5, 2, 2)
+      p('#1a1424', x + 8, y + 5, 2, 2)
+      if (night) {
+        p('#fff3b0', x + 10, y + 2, 2, 2)
+        p('#e24a3b', x, y + 3, 1, 1)
+      }
+    }
+    const bus = (x, y, col) => {
+      p('#2a1b33', x - 1, y - 1, 21, 11)
+      p(col, x, y, 19, 8)
+      p('#fff6df', x, y + 5, 19, 1)
+      for (let i = 0; i < 4; i++) p('#cfeef2', x + 2 + i * 4, y + 1, 3, 3)
+      p('#1a1424', x + 3, y + 8, 3, 2)
+      p('#1a1424', x + 13, y + 8, 3, 2)
+    }
+    const road = (y, col = '#5b5570') => {
+      p('#2a1b33', 0, y - 1, PW, 1)
+      p(col, 0, y, PW, PH - y)
+      for (let x = 3; x < PW; x += 12) p('#ffe9b8', x, y + Math.floor((PH - y) / 2), 6)
+    }
+    const water = (y, col, light, h = PH - y) => {
+      p(col, 0, y, PW, h)
+      for (let i = 0; i < 34; i++) p(light, Math.floor(any() * PW), y + 1 + Math.floor(any() * (h - 1)), 2 + Math.floor(any() * 5))
+    }
+    // 도트 글꼴은 12픽셀로 그려야 칸이 딱 맞는다.
+    const word = (text, x, y, col) => {
+      const w = text.length * 12 + 2,
+        t = make(w, 14).getContext('2d', { willReadFrequently: true })
+      t.font = '12px Gal, monospace'
+      t.fillText(text, 0, 11)
+      const d = t.getImageData(0, 0, w, 14).data
+      for (let v = 0; v < 14; v++) for (let u = 0; u < w; u++) if (d[(v * w + u) * 4 + 3] > 120) p(col, x + u, y + v)
+    }
+    const sign = (text, x, y, w, back) => {
+      p('#2a1b33', x - 1, y - 1, w + 2, 15)
+      p(back, x, y, w, 13)
+      word(text, x + Math.round((w - text.length * 12) / 2), y + 1, '#ffffff')
+    }
+    return { p, any, sky, sun, range, flats, tree, car, bus, road, water, word, sign }
+  }
+  const cardsOf = [
+    // 은평구: 바위산 아래 붉은 벽돌집과 초록 마을버스
+    (k) => {
+      k.sky('#8ecbe6', '#a9daea', '#cdeaec', '#eef4df')
+      k.range('#8f8fa8', '#d9d6df', 40, [[30, 6, 1.1], [44, 11, 1.3], [66, 4, 0.95], [86, 13, 1.2]])
+      k.range('#4f8a5b', '#74ad6a', 44, [[14, 25, 0.5], [50, 27, 0.35], [84, 24, 0.45], [108, 27, 0.6]])
+      for (const [x, y, w, c] of [[2, 32, 21, '#b8614b'], [26, 35, 18, '#a85340'], [47, 31, 22, '#c47052'], [72, 34, 18, '#ad5945'], [93, 30, 19, '#bd6850']]) {
+        k.flats(x, y, w, 21, c, '#8d4438', '#f7dcb8', 0.35)
+        k.p('#5f7f9a', x + 3, y - 4, 5, 3)
+      }
+      k.road(53)
+      k.tree(24, 46, 4, '#3d7a4c', '#5f9f58', '#8cc06c')
+      k.tree(91, 46, 4, '#3d7a4c', '#5f9f58', '#8cc06c')
+      k.bus(50, 48, '#4f9f63')
+    },
+    // 대치동: 밤 열 시의 학원 건물과 줄 선 차
+    (k) => {
+      k.sky('#1f1b3d', '#2c2554', '#46336b', '#6d4478')
+      k.flats(0, 6, 25, 50, '#6a5a86', '#4b3f66', '#3a3158', 0.72)
+      k.flats(27, 0, 28, 56, '#7a6694', '#564770', '#3a3158', 0.78)
+      k.flats(57, 9, 24, 47, '#665685', '#473c63', '#3a3158', 0.74)
+      k.flats(83, 3, 29, 53, '#725f8e', '#50426b', '#3a3158', 0.8)
+      k.sign('수학', 0, 17, 25, '#c9432f')
+      k.sign('영어', 28, 8, 26, '#2f6fae')
+      k.sign('국어', 28, 25, 26, '#2f8f6a')
+      k.sign('논술', 56, 21, 26, '#d9822f')
+      k.sign('과학', 85, 12, 26, '#7a4fb0')
+      k.sign('수학', 85, 29, 26, '#c9432f')
+      k.road(52, '#3b3553')
+      for (const [x, c] of [[1, '#d8d3e6'], [15, '#8b3f45'], [29, '#e9e4f2'], [43, '#4a5a86'], [57, '#ffce4f'], [71, '#dcd6ea'], [85, '#6b7390'], [99, '#a94b3f']]) k.car(x, 49, c, true)
+    },
+    // 목동: 큰 나무 사이 아파트, 꽉 찬 주차장
+    (k) => {
+      k.sky('#f6c08e', '#fbd3a0', '#ffe6b8', '#fff1cf')
+      for (const [x, y] of [[3, 9], [31, 5], [59, 10], [87, 6]]) k.flats(x, y, 21, 44, '#e9d6bf', '#c9ad95', '#9fb7c4', 0.3)
+      for (const x of [2, 26, 55, 82, 110]) k.tree(x, 33, 9, '#38703f', '#58964d', '#8bbf60')
+      k.p('#2a1b33', 0, 44, PW)
+      k.p('#6b667e', 0, 45, PW, 18)
+      for (let i = 0; i < 8; i++) {
+        k.p('#f4ead2', i * 14, 45, 1, 9)
+        k.car(2 + i * 14, 46, ['#e9e4f2', '#53627f', '#a94b3f', '#d8d3e6', '#3b3553', '#e8c15a', '#8fa9b8', '#e9e4f2'][i])
+        k.car(2 + i * 14, 56, ['#53627f', '#e9e4f2', '#d8d3e6', '#8b3f45', '#d8d3e6', '#6b7390', '#e9e4f2', '#4f8a6a'][i])
+      }
+    },
+    // 분당: 탄천 징검다리와 광역버스
+    (k) => {
+      k.sky('#9bd4ea', '#b8e2ec', '#dcf0e8')
+      for (const [x, y, w] of [[4, 8, 13], [20, 2, 14], [38, 12, 13], [70, 4, 14], [88, 9, 14]]) k.flats(x, y, w, 30, '#dfe6ee', '#aebccc', '#7fa3bd', 0.1)
+      k.p('#2a1b33', 0, 27, PW, 1)
+      k.p('#c9c2cc', 0, 28, PW, 5)
+      k.p('#8f8798', 0, 33, PW, 1)
+      for (const x of [18, 54, 90]) k.p('#a39bab', x, 34, 5, 8)
+      k.bus(60, 18, '#d5483a')
+      k.p('#79b35f', 0, 40, PW, 23)
+      k.water(44, '#6fb3cf', '#a9dcea', 13)
+      for (let i = 0; i < 6; i++) {
+        k.p('#2a1b33', 36 + i * 7, 48 + (i % 2), 6, 4)
+        k.p('#d9d2c6', 37 + i * 7, 48 + (i % 2), 4, 2)
+      }
+      for (const x of [9, 101]) {
+        k.p('#5a3a33', x, 34, 3, 12)
+        for (let i = -10; i <= 10; i++)
+          k.p(
+            ['#4f8a45', '#7ab356', '#a5cf74'][(i + 12) % 3],
+            x + 1 + i,
+            Math.round(20 + (i * i) / 13),
+            1,
+            Math.round(20 - (i * i) / 24 + ((i * 5) % 4)),
+          )
+      }
+    },
+    // 수성구: 끓는 여름과 오리배
+    (k) => {
+      k.sky('#5fb8e0', '#8fd0e6', '#ffe9b0')
+      k.sun(91, 12, 8, '#ffb347', '#fff0a8')
+      for (const [x, y] of [[91, 0], [104, 12], [78, 12], [82, 3], [100, 3], [82, 21], [100, 21]]) k.p('#ffb347', x - 1, y, 2, 2)
+      k.range('#5c8a6d', '#7fac7a', 36, [[22, 16, 0.55], [58, 21, 0.5], [98, 25, 0.6]])
+      for (const [x, y, w] of [[2, 22, 12], [16, 18, 13], [31, 24, 11], [66, 23, 12], [80, 27, 11]]) k.flats(x, y, w, 15, '#f1e3d0', '#cdb49c', '#94aebf', 0.1)
+      k.water(37, '#58a9c9', '#a5dcea')
+      for (const [x, y, d] of [[24, 45, 1], [66, 50, 1], [92, 42, 0]]) {
+        k.p('#2a1b33', x - 1, y + 2, 16, 6)
+        k.p('#fff6df', x, y + 3, 14, 4)
+        k.p('#2a1b33', x + 9, y - 5, 6, 8)
+        k.p('#ffffff', x + 10, y - 4, 4, 8)
+        k.p('#f59a3a', x + 14, y - 2, 3, 2)
+        k.p('#2a1b33', x + 12, y - 3)
+        k.p(d ? '#e24a3b' : '#2f8f6a', x + 1, y, 7, 3)
+        k.p('#d9f0f6', x - 3, y + 8, 20)
+      }
+    },
+    // 남해: 바다로 내려가는 다랑논과 막차 끊긴 정류장
+    (k) => {
+      k.sky('#ffd9a0', '#ffe7bd', '#d9efe6')
+      k.sun(26, 19, 5, '#ffb347', '#fff3c4')
+      k.water(24, '#4fa3c4', '#a5dcea')
+      for (const [x, y, w, h] of [[2, 21, 17, 5], [40, 20, 24, 6], [48, 17, 10, 4]]) k.p('#5c8a7d', x, y, w, h)
+      k.p('#ffffff', 20, 33, 1, 5)
+      k.p('#fff6df', 21, 34, 3, 3)
+      k.p('#994235', 16, 38, 11, 2)
+      for (let i = 0; i < 6; i++) {
+        const x = 66 - i * 9,
+          y = 27 + i * 6
+        k.p(i % 2 ? '#d9c95f' : '#8fbf5a', x, y, PW, 6)
+        k.p('#5f7f45', x, y + 5, PW)
+        k.p('#b9a88c', x - 1, y, 2, 6)
+      }
+      k.p('#2a1b33', 81, 34, 26, 2)
+      k.p('#c9583f', 82, 31, 24, 3)
+      k.p('#2a1b33', 84, 36, 2, 15)
+      k.p('#2a1b33', 102, 36, 2, 15)
+      k.p('#8a5a45', 87, 45, 14, 2)
+      k.p('#5a3a33', 88, 47, 2, 4)
+      k.p('#5a3a33', 98, 47, 2, 4)
+      k.p('#2a1b33', 75, 33, 1, 18)
+      k.sun(75, 31, 3, '#2f6fae', '#ffffff')
+    },
+    // 해운대: 긴 다리와 바닷가 고층 건물
+    (k) => {
+      k.sky('#6fb9e6', '#9fd3ee', '#ffe2bf', '#ffcfa8')
+      k.water(33, '#3f94bd', '#93d0e4', 18)
+      const line = (x) => 15 + Math.abs(((x - 6) % 36) - 18) * -0.72 + 13
+      for (let x = 0; x < 76; x++) {
+        k.p('#f4ead2', x, Math.round(line(x)), 1, 1)
+        if (x % 4 === 0) k.p('#dfe6ee', x, Math.round(line(x)), 1, Math.max(0, 30 - Math.round(line(x))))
+      }
+      for (const x of [5, 41]) {
+        k.p('#2a1b33', x - 1, 11, 5, 26)
+        k.p('#eef2f6', x, 12, 3, 24)
+      }
+      k.p('#2a1b33', 0, 29, 80, 4)
+      k.p('#f4f0e6', 0, 30, 80, 2)
+      k.flats(74, 4, 11, 44, '#9cc3da', '#6d97b4', '#d9f0f6', 0.12)
+      k.flats(87, 0, 12, 48, '#aecfe2', '#7aa3bf', '#e4f5fa', 0.12)
+      k.flats(101, 7, 11, 41, '#93bbd3', '#668fac', '#d2ebf3', 0.12)
+      k.p('#f3dfb0', 0, 48, PW, 15)
+      k.p('#fff7e2', 0, 47, PW, 2)
+      for (let i = 0; i < 26; i++) k.p('#dcc28e', Math.floor(k.any() * PW), 51 + Math.floor(k.any() * 11), 2)
+      for (const [x, y] of [[20, 8], [30, 5], [58, 9]]) {
+        k.p('#ffffff', x, y, 3)
+        k.p('#ffffff', x + 4, y, 3)
+        k.p('#ffffff', x + 3, y + 1)
+      }
+      for (const [x, c] of [[14, '#e24a3b'], [44, '#ffce4f']]) {
+        k.p('#2a1b33', x + 5, 50, 1, 9)
+        k.p(c, x, 49, 11, 3)
+        k.p(c, x + 2, 47, 7, 2)
+      }
+    },
+    // 중계동: 은행나무 사거리와 간판
+    (k) => {
+      k.sky('#8fbfe6', '#b5d8ec', '#f3ecd2')
+      k.range('#7d8f9a', '#c9cdd3', 34, [[56, 5, 0.75], [38, 14, 0.9], [78, 13, 0.8]])
+      k.flats(0, 12, 34, 42, '#d9c7b4', '#b39c89', '#8fa6b6', 0.3)
+      k.flats(77, 9, 35, 45, '#cbb9ac', '#a58f82', '#8fa6b6', 0.3)
+      k.sign('수학', 3, 16, 26, '#c9432f')
+      k.sign('영어', 3, 32, 26, '#2f6fae')
+      k.sign('국어', 82, 13, 26, '#2f8f6a')
+      k.sign('수학', 82, 29, 26, '#d9822f')
+      k.road(54)
+      for (const x of [38, 52, 66]) k.tree(x, 44, 7, '#c98a24', '#f0b93a', '#ffe07a')
+      for (let i = 0; i < 26; i++) k.p('#f0b93a', Math.floor(k.any() * PW), 55 + Math.floor(k.any() * 7), 2)
+    },
+    // 평촌: 노을 진 큰길, 육교, 만석인 떡볶이집
+    (k) => {
+      k.sky('#e8776b', '#f29a75', '#ffc48a', '#ffe0a6')
+      k.sun(56, 26, 7, '#ffd873', '#fff6cf')
+      k.flats(0, 7, 27, 48, '#a86a72', '#7f4c5e', '#5d3f58', 0.55)
+      k.flats(86, 4, 26, 51, '#9d6470', '#76475a', '#5d3f58', 0.55)
+      k.sign('영어', 0, 11, 26, '#2f6fae')
+      k.p('#2a1b33', 26, 27, 62, 6)
+      k.p('#e8d7c4', 26, 28, 62, 3)
+      for (let x = 28; x < 88; x += 4) k.p('#e8d7c4', x, 24, 1, 4)
+      k.p('#e8d7c4', 26, 23, 62)
+      k.road(52, '#5a4a66')
+      k.p('#2a1b33', 34, 36, 46, 19)
+      k.p('#fff0cf', 35, 45, 44, 9)
+      for (let i = 0; i < 11; i++) k.p(i % 2 ? '#fff6df' : '#d5483a', 35 + i * 4, 37, 4, 5)
+      k.word('떡볶이', 39, 43, '#c9432f')
+      for (const [x, c] of [[23, '#4a5a86'], [83, '#3f7a5c'], [92, '#8b3f45']]) {
+        k.p('#2a1b33', x - 1, 43, 7, 13)
+        k.p('#4a3038', x, 44, 5, 3)
+        k.p('#ffd9b8', x, 46, 5, 3)
+        k.p(c, x, 49, 5, 6)
+      }
+    },
+    // 둔산동: 넓은 길, 연구소, 과학 학원
+    (k) => {
+      k.sky('#7cc3ea', '#a6d8ee', '#def0ea')
+      k.range('#7fae86', '#a5c990', 40, [[20, 26, 0.35], [84, 24, 0.4]])
+      k.flats(4, 24, 37, 25, '#e6edf2', '#b5c4d2', '#7fb4cf', 0.1)
+      for (let v = 0; v < 9; v++) k.p(v < 3 ? '#ffffff' : '#cbd8e2', 14 + Math.max(0, 5 - v * 1.6), 15 + v, 17 - Math.max(0, 5 - v * 1.6) * 2)
+      k.p('#2a1b33', 22, 9, 1, 6)
+      k.p('#e24a3b', 21, 7, 3, 2)
+      k.flats(72, 13, 38, 36, '#dcd0c2', '#b6a593', '#8fa6b6', 0.2)
+      k.sign('과학', 75, 17, 31, '#7a4fb0')
+      k.sign('과학', 75, 33, 31, '#2f8f6a')
+      // 플라스크 간판
+      k.p('#2a1b33', 51, 21, 9, 2)
+      k.p('#2a1b33', 53, 22, 5, 7)
+      k.p('#dff4f8', 54, 23, 3, 6)
+      for (let v = 0; v < 12; v++) {
+        k.p('#2a1b33', 53 - Math.ceil(v * 0.6), 28 + v, 5 + Math.ceil(v * 0.6) * 2)
+        if (v < 11) k.p(v > 4 ? '#e36aa0' : '#dff4f8', 54 - Math.ceil(v * 0.6), 28 + v, 3 + Math.ceil(v * 0.6) * 2)
+      }
+      k.p('#ffc3d6', 53, 34, 2, 2)
+      k.p('#2a1b33', 55, 40, 1, 9)
+      k.road(48)
+      k.p('#ffe9b8', 0, 51, PW)
+      k.car(18, 53, '#e9e4f2')
+      k.car(66, 51, '#53627f')
+    },
+    // 봉선동: 다 아는 사이인 단지 안 교습소 골목
+    (k) => {
+      k.sky('#f5a987', '#fbc497', '#ffe0b0')
+      k.range('#8f7f9a', '#b3a0b4', 36, [[60, 9, 0.42], [30, 20, 0.5], [92, 19, 0.5]])
+      for (const [x, y] of [[3, 12], [88, 10]]) k.flats(x, y, 20, 30, '#eedcc6', '#cbb198', '#a3b6bf', 0.45)
+      const shops = [['수학', '#c9432f'], ['수학', '#2f6fae'], ['수학', '#2f8f6a']]
+      shops.forEach(([text, col], i) => {
+        const x = 2 + i * 37
+        k.p('#2a1b33', x - 1, 28, 36, 28)
+        k.p('#f3e2c4', x, 29, 34, 26)
+        k.sign(text, x + 2, 30, 30, col)
+        k.p('#2a1b33', x + 3, 45, 13, 10)
+        k.p('#ffe08a', x + 4, 46, 11, 8)
+        k.p('#8a5a45', x + 21, 45, 9, 11)
+        k.p('#ffe08a', x + 23, 47, 5, 4)
+      })
+      k.p('#2a1b33', 0, 55, PW)
+      k.p('#b99a86', 0, 56, PW, 7)
+      for (let x = 0; x < PW; x += 9) k.p('#94796a', x + 4, 58 + ((x / 9) % 2) * 2, 4)
+    },
+  ]
+  // 새 동네 그림이 들어오면 그 사진을 쓴다. 칸 순서는 그림 요청서를 따른다.
+  const albumOf = 'regions 0,regions 1,regions 2,regions 4,regions 6,regions 8,regions 7,regions 3,regions 5,moments3 7,moments3 8'
+  function postcard(c, i) {
+    const [sheet, cell] = albumOf.split(',')[i].split(' '),
+      shot = scenery(sheet, +cell)
+    c.width = shot ? 553 : PW
+    c.height = shot ? 310 : PH
+    const g = c.getContext('2d')
+    if (shot) return g.drawImage(shot, 0, 0)
+    cardsOf[i](kit(g))
+    // 간판 글씨는 글꼴이 온 뒤에 한 번 더 그린다.
+    if (!document.fonts.check('12px Gal', '학'))
+      document.fonts.load('12px Gal', '수학').then(() => c.isConnected && cardsOf[i](kit(g)))
+  }
+  // 우리 집에서 학원까지. 멀수록 길이 길고 버스가 오래 간다.
+  function drawRide(c, minutes) {
+    const w = (c.width = Math.max(110, Math.round(c.clientWidth / 3))),
+      g = c.getContext('2d')
+    c.height = 21
+    const p = plot(g, 0, 0),
+      k = kit(g),
+      goal = 30 + Math.round(((w - 60) * (minutes - 10)) / 55)
+    const draw = (x) => {
+      g.clearRect(0, 0, w, 21)
+      p('#2a1b33', 12, 17, goal - 10, 4)
+      p('#5b5570', 12, 18, goal - 10, 2)
+      for (let i = 14; i < goal; i += 6) p('#ffe9b8', i, 19, 3, 1)
+      p('#2a1b33', x - 1, 10, 15, 9)
+      p('#4f9f63', x, 11, 13, 5)
+      p('#fff6df', x, 14, 13, 1)
+      for (let i = 0; i < 3; i++) p('#cfeef2', x + 1 + i * 4, 12, 3, 2)
+      p('#1a1424', x + 2, 16, 2, 2)
+      p('#1a1424', x + 9, 16, 2, 2)
+      // 집
+      for (let i = 0; i < 7; i++) p('#2a1b33', 7 - i, 2 + i, 1 + i * 2)
+      for (let i = 0; i < 6; i++) p('#c9583f', 7 - i, 3 + i, 1 + i * 2)
+      p('#2a1b33', 1, 8, 13, 13)
+      p('#fff0cf', 2, 9, 11, 11)
+      p('#ffce4f', 3, 11, 4, 4)
+      p('#8a5a45', 9, 13, 3, 7)
+      // 학원
+      p('#2a1b33', goal - 1, 13, 28, 8)
+      p('#7a6694', goal, 14, 26, 6)
+      for (let i = 0; i < 5; i++) p('#ffe08a', goal + 2 + i * 5, 16, 3, 2)
+      k.sign('학원', goal, 1, 26, '#c9432f')
+    }
+    const span = 700 + minutes * 45,
+      born = performance.now()
+    draw(still() ? goal - 16 : 14)
+    if (!still())
+      every((now) => {
+        if (!c.isConnected) return
+        const u = Math.min(1, ((now - born) % (span + 700)) / span)
+        draw(Math.round(12 + (goal - 14) * u))
+      })
+  }
+  // ── 초5 첫날 ──────────────────────────────────────────
+  // back 은 지금 있는 그림, art 는 들어오면 대신 쓸 새 그림이다. cast 의 숫자는 딸과 아들이 있는 칸이다.
+  const couple = {
+    back: ['dream', 3],
+    art: ['daily', 1],
+    night: 1,
+    cast: [['years', 'me', 'left'], ['family', 'partner', 'right']],
+  }
+  const tale = [
+    {
+      back: ['town', 0],
+      art: ['daily', 2],
+      cast: [['cheer', 1, 5, 'mid']],
+      shoe: 1,
+      noise: 'bell',
+      turns: ['mid'],
+      text: '“{나}, 나 이제 5학년이야! 위에 6학년밖에 없어!” 신발 한 짝은 벌써 거실까지 날아갔다.',
+    },
+    {
+      back: ['after', 1],
+      art: ['moments', 5],
+      form: 1,
+      noise: 'page',
+      text: '가방에서 나온 가정통신문이 열한 장, 전부 내일까지다. 부모 칸은 {짝}이/가 벌써 볼펜으로 써 놨다.',
+    },
+    {
+      ...couple,
+      turns: ['left', 'right', 'left'],
+      text: '“여보, 옆 동 {이웃} 엄마가 그러는데 지금 시작해도 늦었대.” “뭘?” “…그건 못 물어봤어.”',
+    },
+    {
+      ...couple,
+      years: 1,
+      both: { left: '8년밖에 안 남았네.', right: '8년이나 남았네.' },
+      text: '고3까지 손가락을 접어 보니 여덟 개였다. 둘이 동시에 말했다.',
+    },
+    {
+      back: ['town', 1],
+      art: ['moments', 2],
+      cast: [['kids', 1, 5, 'mid']],
+      noise: 'knock',
+      turns: ['mid'],
+      text: '밤 열 시에 방문이 열렸다. “{나}, 나 내일 리코더 가져가야 돼.”',
+    },
+  ]
+  const eight = ['초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3']
+  function castOf([sheet, a, b, side]) {
+    if (typeof a === 'number') return [sheet, s.family.girl ? a : b, side]
+    const mom = a === 'me' ? s.family.mom : !s.family.mom
+    return [sheet, mom ? 0 : 2, b]
+  }
+  // 벗어 던진 신발 한 짝
+  const shoeRows = [
+    '.kkkk.......kkkk..........',
+    '.krrrk.....kwwwwk.........',
+    '.krrrrkkkkkkwwwwwk........',
+    '.krrrrrpppppkwwrrrk.......',
+    '.krrrrrrppprrrrwbrrk......',
+    '.krrrrrrrrrrrrrrwbrrkk....',
+    '.krrrwrrwrrrrrrrrwbrrrkkk.',
+    '.krrrrwrrwrrrrrrrrrrrwwwwk',
+    '.krrrrrwrrwrrrrrrrrrwwwwwk',
+    '.krrrrrrwrrwrrrrrrrrwwwwwk',
+    '.kddddddddddddddddddwwwwwk',
+    'kssssssssssssssssssssssssk',
+    'kssssssssssssssssssssssssk',
+    'kSSSSSSSSSSSSSSSSSSSSSSSSk',
+    '.kkkkkkkkkkkkkkkkkkkkkkkk.',
+  ]
+  const shoeInk = { k: '#2a1b33', w: '#fffdf3', r: '#e2503f', d: '#b2352f', b: '#ffd0c4', p: '#6d2b38', s: '#fff6e2', S: '#d9b98f' }
+  function drawShoe() {
+    const c = make(26, 15),
+      p = plot(c.getContext('2d'), 0, 0)
+    shoeRows.forEach((r, y) => [...r].forEach((v, x) => shoeInk[v] && p(shoeInk[v], x, y)))
+    c.className = 'st-shoe'
+    return c
+  }
+  // 새 그림이 오기 전까지는 낮의 부엌에 밤을 입힌다. 창밖은 더 어둡게 하고 건너편 집에 불을 켠다.
+  function nightfall(c) {
+    const g = c.getContext('2d')
+    g.globalCompositeOperation = 'multiply'
+    g.fillStyle = '#8b74ad'
+    g.fillRect(0, 0, 553, 310)
+    g.fillStyle = '#34367e'
+    for (const pane of ['350,28 427,22 427,142 350,142', '434,21 522,14 522,142 434,142']) {
+      g.beginPath()
+      pane.split(' ').forEach((v) => g.lineTo(...v.split(',')))
+      g.fill()
+    }
+    g.globalCompositeOperation = 'soft-light'
+    const lamp = g.createRadialGradient(250, 70, 10, 250, 90, 300)
+    lamp.addColorStop(0, '#ffd48a')
+    lamp.addColorStop(1, '#ffd48a00')
+    g.fillStyle = lamp
+    g.fillRect(0, 0, 553, 310)
+    g.globalCompositeOperation = 'source-over'
+    g.fillStyle = '#ffd98a'
+    for (const v of '441,62 454,62 448,75 460,73 470,61 478,74 470,87 441,88 460,98'.split(' '))
+      g.fillRect(...v.split(','), 5, 8)
+    return c
+  }
+  function prologue() {
+    resetView('prologue')
+    save()
+    music('spring')
+    let at = -1,
+      typing = null
+    const el = paint(
+      `<div class="st st-tale" role="group" aria-label="초5 첫날">
+        <div class="st-shots" aria-hidden="true"></div>
+        <button type="button" class="st-small st-leave">건너뛰기 ▶▶</button>
+        <div class="st-stage" aria-hidden="true"></div>
+        <div class="st-tell"><p aria-hidden="true"></p><span class="st-read" aria-live="polite"></span>
+          <button type="button" class="st-more-tell" aria-label="다음"></button></div>
+        <div class="st-card"><small>초등학교 5학년</small><b>3월 2일</b></div>
+      </div>`,
+    )
+    const shots = el.querySelector('.st-shots'),
+      stage = el.querySelector('.st-stage'),
+      line = el.querySelector('.st-tell p')
+    const leave = () => {
+      removeEventListener('keydown', keys, true)
+      turn++
+      render()
+    }
+    const role = (side) => shots.lastChild?.querySelector('.st-role.' + side)
+    // 말하는 사람이 들썩인다.
+    const speak = (side) => {
+      const who = role(side)
+      if (!who) return
+      who.classList.remove('talk')
+      void who.offsetWidth
+      who.classList.add('talk')
+      noise('pop')
+    }
+    const settle = () => {
+      line.querySelectorAll('i').forEach((m) => m.classList.add('on'))
+      typing = null
+      el.classList.add('wait')
+      const { both } = tale[at]
+      for (const side in both) {
+        const who = role(side)
+        if (!who || who.querySelector('.st-say')) continue
+        const say = document.createElement('p')
+        say.className = 'st-say'
+        say.textContent = both[side]
+        who.append(say)
+        speak(side)
+      }
+    }
+    // 글자가 두 자씩 또박또박 나온다. 문장이 끝나면 한 박자 쉰다.
+    const type = (scene) => {
+      const words = tell(s, scene.text)
+      el.querySelector('.st-read').textContent = words
+      line.innerHTML = words
+        .replace(/“[^”]*”/g, (q) => `<q>${q}</q>`)
+        .replace(/[^<>\s](?![^<]*>)/g, (c) => `<i>${c}</i>`)
+      const marks = [...line.querySelectorAll('i')],
+        quotes = [...line.querySelectorAll('q')]
+      let n = 0
+      typing = () => {
+        for (let k = 0; k < 2 && n < marks.length; k++) {
+          const m = marks[n++],
+            q = m.previousSibling ? -1 : quotes.indexOf(m.parentNode)
+          m.classList.add('on')
+          if (q >= 0) speak(scene.turns?.[q])
+        }
+        if (n >= marks.length) return settle()
+        const my = typing
+        later(/[.!?”…]/.test(marks[n - 1].textContent) ? 190 : 34, () => my === typing && my())
+      }
+      if (still()) settle()
+      else typing()
+    }
+    const open = (i) => {
+      const scene = tale[i],
+        same = i && tale[i - 1].back === scene.back
+      if (!same)
+        ready([scene.back[0], ...(scene.cast || []).map((c) => c[0])], () => {
+          if (at !== i) return
+          const shot = document.createElement('div'),
+            art = scenery(...scene.art)
+          shot.className = 'st-shot-now'
+          shot.append(art || (scene.night ? nightfall : (c) => c)(scenery(...scene.back)))
+          for (const c of scene.cast || []) {
+            const [sheet, k, side] = castOf(c),
+              who = document.createElement('div')
+            who.className = 'st-role ' + side
+            who.append(sprite(sheet, k, scene.night ? '#d9c6e6' : ''))
+            shot.append(who)
+          }
+          if (scene.shoe) shot.append(drawShoe())
+          shots.append(shot)
+          while (shots.children.length > 2) shots.firstChild.remove()
+        })
+      stage.innerHTML = scene.form
+        ? `<div class="st-form"><h2>학생 기초 조사서</h2><p><span>5학년 3반</span><b>${s.name}</b></p>
+            <p><span>내가 바라는 장래 희망</span><b class="pencil">돈 많은 백수</b></p>
+            <p><span>부모님이 바라는 장래 희망</span><b class="ink">의사</b></p></div>`
+        : scene.years
+          ? `<ol class="st-eight">${eight.map((v, k) => `<li style="--i:${k}">${v}</li>`).join('')}</ol>`
+          : ''
+      if (scene.noise) noise(scene.noise)
+      if (scene.shoe && !still()) later(620, () => noise('whoosh'))
+      if (scene.years && !still()) eight.forEach((_, k) => later(300 + k * 110, () => noise('tick')))
+      type(scene)
+    }
+    // 마지막 장. 강변을 걷는 두 사람 옆에서 묻는다.
+    const close = () => {
+      el.classList.add('last')
+      stage.innerHTML = line.innerHTML = ''
+      shots.innerHTML = '<canvas class="st-air"></canvas>'
+      ready(sheetsOf(journey[0]), () => {
+        const walk = yearLayer(journey[0], s.family)
+        shots.prepend(walk)
+        requestAnimationFrame(() => requestAnimationFrame(() => walk.classList.add('on')))
+      })
+      playAir(shots.querySelector('.st-air'), () => 'petal')
+      const end = document.createElement('div')
+      end.className = 'st-last'
+      end.innerHTML =
+        '<div><small>초5 3월, 졸업까지 8년</small><h1>이번 봄,<br />어떻게 보낼까?</h1></div>' +
+        '<button type="button" class="st-go st-next"><b>정하러 가기</b></button>'
+      el.append(end)
+      noise('jingle')
+      end.querySelector('button').addEventListener('click', leave)
+      end.querySelector('button').focus({ preventScroll: true })
+    }
+    const next = () => {
+      el.querySelector('.st-card')?.remove()
+      if (typing) return settle()
+      if (at >= tale.length) return
+      at++
+      el.classList.remove('wait')
+      if (at < tale.length) open(at)
+      else close()
+    }
+    const keys = (e) => {
+      if (!el.isConnected) return removeEventListener('keydown', keys, true)
+      if (e.key === 'Escape') return leave()
+      if (at < tale.length && ['Enter', ' ', 'ArrowRight'].includes(e.key) && !e.repeat) {
+        e.preventDefault()
+        if (e.target.classList?.contains('st-leave')) return leave()
+        next()
+      }
+    }
+    addEventListener('keydown', keys, true)
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('.st-leave')) leave()
+      else if (!e.target.closest('.st-last')) next()
+    })
+    noise('schoolbell')
+    later(still() ? 900 : 1500, () => at < 0 && next())
+  }
+  function begin() {
+    remember()
+    if (plan.goal === 'jump') return jumpIntro()
+    const old = kept()
+    if (old && typeof previousKey !== 'undefined') put(previousKey, old)
+    s = familyOf()
+    preview = false
+    miniRun = null
+    noise('success')
+    prologue()
+  }
+
+  // ── 하는 법 ───────────────────────────────────────────
+  const lessons3 = [
+    [
+      '방향을 정해요',
+      '석 달에 한 번, 아이와 내가 힘쓸 곳을 골라요.',
+      (p) => {
+        p('#ffe3ad', 0, 0, 96, 60)
+        const card = (x, y, col, up) => {
+          p('#2a1b33', x - 1, y - up - 1, 18, 26)
+          p('#fffdf3', x, y - up, 16, 24)
+          p(col, x + 2, y + 2 - up, 12, 12)
+          p('#d4ae85', x + 3, y + 17 - up, 10, 2)
+          p('#d4ae85', x + 3, y + 20 - up, 7, 2)
+        }
+        card(8, 12, '#90d4b5', 0)
+        card(29, 12, '#ffce72', 5)
+        card(50, 12, '#e98f86', 0)
+        card(71, 12, '#a9b8ec', 0)
+        p('#c35a36', 29, 33, 16, 2)
+        for (let i = 0; i < 7; i++) {
+          p('#2a1b33', 6 + i * 12, 43, 11, 12)
+          p(['#7a6694', '#ffce72', '#7a6694', '#90d4b5', '#ffce72', '#d9c6b0', '#d9c6b0'][i], 7 + i * 12, 44, 9, 10)
+        }
+      },
+    ],
+    [
+      '날짜가 흘러요',
+      '급하면 빠르게, 숨차면 멈춤을 눌러요.',
+      (p) => {
+        p('#a9daea', 0, 0, 96, 60)
+        p('#8cc06c', 0, 42, 96, 18)
+        p('#5b5570', 0, 46, 96, 9)
+        for (let i = 0; i < 8; i++) p('#ffe9b8', 2 + i * 12, 50, 7, 1)
+        const leaf = (x, y, n, col) => {
+          p('#2a1b33', x - 1, y - 1, 24, 24)
+          p('#fffdf3', x, y, 22, 22)
+          p(col, x, y, 22, 6)
+          for (let i = 0; i < n; i++) p('#765443', x + 3 + (i % 4) * 5, y + 9 + Math.floor(i / 4) * 4, 2, 2)
+        }
+        leaf(6, 10, 4, '#e98f86')
+        leaf(35, 6, 8, '#c9432f')
+        leaf(64, 10, 12, '#994235')
+        for (const x of [29, 58, 87]) {
+          p('#2a1b33', x, 19, 5, 2)
+          p('#2a1b33', x + 2, 17, 2, 6)
+        }
+        // 가방을 메고 걷는 아이
+        p('#2a1b33', 43, 34, 10, 9)
+        p('#ffd9b8', 45, 37, 7, 5)
+        p('#3a2a2c', 44, 34, 8, 4)
+        p('#e24a3b', 40, 42, 5, 8)
+        p('#4f9f63', 45, 42, 7, 8)
+        p('#3f4a7a', 45, 50, 3, 4)
+        p('#3f4a7a', 50, 50, 3, 3)
+      },
+    ],
+    [
+      '일이 생기면 골라요',
+      '몇 달 뒤에 돌아오는 일도 있어요.',
+      (p) => {
+        p('#6f5a86', 0, 0, 96, 60)
+        p('#2a1b33', 9, 6, 24, 24)
+        p('#fffdf3', 11, 8, 20, 18)
+        p('#2a1b33', 13, 28, 6, 4)
+        p('#fffdf3', 14, 26, 4, 4)
+        p('#c9432f', 19, 10, 4, 9)
+        p('#c9432f', 19, 21, 4, 3)
+        const choice = (y, on) => {
+          p('#2a1b33', 38, y - 1, 52, 17)
+          p(on ? '#ffce72' : '#fffdf3', 39, y, 50, 15)
+          p('#53446d', 42, y + 4, 7, 7)
+          p('#765443', 53, y + 4, 28, 2)
+          p(on ? '#195c57' : '#994235', 53, y + 9, 12, 2)
+        }
+        choice(11, 0)
+        choice(33, 1)
+        p('#2a1b33', 79, 42, 9, 13)
+        p('#ffd9b8', 81, 43, 3, 10)
+        p('#ffd9b8', 84, 47, 3, 6)
+      },
+    ],
+  ]
+  function help() {
+    modal(
+      '하는 법',
+      `<ol class="st-help">${lessons3
+        .map(([a, b]) => `<li><canvas width="96" height="60" aria-hidden="true"></canvas><div><b>${a}</b><p>${b}</p></div></li>`)
+        .join('')}</ol>
+      <details class="st-fold"><summary>저장은 어떻게 되나요?</summary><p>이 기기에 저절로 저장돼요. 다음에 들어오면
+        ‘이어하기’가 맨 위에 보여요. 브라우저 기록을 지우면 저장도 함께 지워져요.</p></details>
+      <details class="st-fold"><summary>입시 규칙은 진짜인가요?</summary><p>2028학년도 대입을 바탕으로 줄였어요. 학교와 대학
+        이름은 지어낸 거예요. 진짜 원서를 쓸 때는 그해 모집 요강을 꼭 보세요.</p></details>
+      <details class="st-fold"><summary>만든 방식과 글꼴</summary><p>도트 그림과 캔버스 효과, 합성음으로 만든 play land
+        게임이에요. 배경과 초상은 생성 도구로 만들었고, 조사 출처는 개발 문서에 있어요.</p>
+        <p><small>Galmuri © 2019–2025 Lee Minseo (quiple@quiple.dev) · SIL OFL 1.1</small></p></details>
+      ${btn('알겠어요', () => setClose(), 'gold wide')}`,
+    )
+    document.querySelectorAll('.st-help canvas').forEach((c, i) => lessons3[i][2](plot(c.getContext('2d'), 0, 0)))
+  }
+  return { home, prologue, help }
+})()

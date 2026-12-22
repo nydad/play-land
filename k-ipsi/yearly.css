@@ -1,0 +1,1929 @@
+/* 해마다 오는 일. 여름방학, 무대, 이사, 새 학년 카드와 떴다 사라지는 종이 */
+
+/* 화면을 통째로 쓴다 */
+#book[data-view^='yr-'] #shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  min-height: calc(100vh - 126px);
+}
+#book[data-view^='yr-'] #left {
+  position: static;
+}
+#book[data-view^='yr-'] #paper {
+  padding: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+}
+#book[data-view^='yr-'] #paper:before,
+#book[data-view^='yr-'] #caption:after,
+#book[data-view^='yr-'] #location,
+#book[data-view^='yr-'] .jump,
+#book[data-view='yr-fridge'] #left,
+#book[data-view='yr-town'] #left,
+#book[data-view='yr-photo'] #paper,
+#book[data-view='yr-noodle'] #paper,
+#book[data-view='yr-stay'] #paper {
+  display: none;
+}
+/* 카메라 화면은 무대 캔버스를 베껴 쓴다. 없애 버리면 그림이 멈추므로 안 보이는 크기로만 줄인다 */
+#book[data-view='yr-show'] #left,
+#book[data-view='yr-bow'] #left {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+#book[data-view^='yr-'] q,
+.yr-slip q,
+.yr-year q {
+  quotes: none;
+}
+#book[data-view^='yr-'] q:before,
+#book[data-view^='yr-'] q:after,
+.yr-slip q:before,
+.yr-slip q:after,
+.yr-year q:before,
+.yr-year q:after {
+  content: none;
+}
+/* 칸의 모양이 어떻든 photo 가 가운데를 맞춰 덮는다 */
+.yr-pic {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #6d5b8c;
+}
+.yr-pic > .photo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  aspect-ratio: auto;
+  transform: none;
+}
+.yr-face {
+  flex: none;
+  display: block;
+  line-height: 0;
+}
+.yr-face > * {
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+/* 말풍선 */
+.yr-ask {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.yr-ask p {
+  position: relative;
+  margin: 0;
+  padding: 11px 18px;
+  font: 700 clamp(17px, 1.7vw, 21px) / 1.45 Gal, monospace;
+  color: var(--ink);
+  background: #fffdf3;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+}
+.yr-ask p:before {
+  content: '';
+  position: absolute;
+  left: -13px;
+  top: 50%;
+  margin-top: -8px;
+  border: 8px solid transparent;
+  border-left: 0;
+  border-right: 11px solid var(--ink);
+}
+/* 무대 아래 칸은 굵은 글씨가 노랗다. 밝은 칩 위에서는 칩의 색을 따른다 */
+#book[data-view^='yr-'] #under .chipRow b {
+  color: inherit;
+}
+/* 하나뿐인 큰 단추 */
+#book[data-view^='yr-'] button.yr-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 54px;
+  margin-top: 16px;
+  font-size: 18px;
+  color: var(--ink);
+  background: var(--sun);
+  border-color: var(--ink);
+  box-shadow:
+    0 4px 0 #6e4654,
+    inset 0 2px #ffe6a4,
+    inset 0 -3px #e89f52;
+}
+#book[data-view^='yr-'] button.yr-go:hover:enabled {
+  background: #ffdb93;
+}
+#book[data-view^='yr-'] button.yr-go:active:enabled {
+  box-shadow: 0 1px 0 #6e4654;
+  transform: translateY(3px);
+}
+
+/* ── 냉장고 문 ── */
+#book[data-view='yr-fridge'] #shell,
+#book[data-view='yr-photo'] #shell {
+  position: relative;
+  padding: 26px 40px 34px 70px;
+  background:
+    linear-gradient(90deg, #ffffff66 0 10px, transparent 10px),
+    linear-gradient(#cdebdc, #a9d5c4);
+  border: 4px solid #1b2a3c;
+  border-radius: 20px 8px 8px 20px;
+  box-shadow:
+    inset 0 0 0 4px #e6f7ee,
+    inset -14px 0 0 #8fbfae,
+    0 7px 0 #14142b;
+}
+#book[data-view='yr-fridge'] #shell:before,
+#book[data-view='yr-photo'] #shell:before {
+  content: '';
+  position: absolute;
+  left: 26px;
+  top: 80px;
+  width: 17px;
+  height: 230px;
+  background: linear-gradient(90deg, #f8fdfb, #b7c9cd 55%, #7d939d);
+  border: 3px solid #1b2a3c;
+  border-radius: 9px;
+  box-shadow: 4px 5px 0 #6fa391;
+}
+.yr-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.yr-memo {
+  flex: none;
+  padding: 9px 16px 10px;
+  font: 400 13px/1.4 Gal, monospace;
+  color: #6a4a2b;
+  background: #ffe27a;
+  box-shadow: 3px 4px 0 #5d8d7c80;
+  transform: rotate(2.4deg);
+}
+.yr-memo b {
+  display: block;
+  font-size: 21px;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.yr-flyers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+  margin-top: 30px;
+}
+#paper button.yr-flyer {
+  --tilt: -1.5deg;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 12px 0;
+  text-align: left;
+  font-weight: 400;
+  color: var(--ink);
+  background: #fffaf0;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: 4px 6px 0 #4f8272a6;
+  transform: rotate(var(--tilt));
+  transition:
+    transform 0.2s cubic-bezier(0.3, 1.7, 0.5, 1),
+    box-shadow 0.2s;
+}
+#paper button.yr-flyer:nth-child(2) {
+  --tilt: 0.9deg;
+  background: #fff1c9;
+}
+#paper button.yr-flyer:nth-child(3) {
+  --tilt: 1.9deg;
+  background: #ffe9e0;
+}
+#paper button.yr-flyer:hover:enabled,
+#paper button.yr-flyer:focus-visible {
+  filter: none;
+  transform: translateY(-8px) scale(1.02);
+  box-shadow: 8px 14px 0 #4f827280;
+  z-index: 2;
+}
+#paper button.yr-flyer:active:enabled {
+  transform: translateY(1px);
+}
+.yr-magnet,
+#book[data-view='yr-photo'] .frame:before {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: -13px;
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  background: radial-gradient(circle at 34% 30%, #ffb9a0 0 14%, #e2583f 16% 100%);
+  border: 3px solid #4a1f2b;
+  border-radius: 50%;
+  box-shadow: 2px 4px 0 #00000030;
+}
+.yr-flyer:nth-child(2) .yr-magnet {
+  background: radial-gradient(circle at 34% 30%, #fff3b0 0 14%, #f2b233 16% 100%);
+}
+.yr-flyer:nth-child(3) .yr-magnet {
+  background: radial-gradient(circle at 34% 30%, #c6f3ff 0 14%, #3d86b8 16% 100%);
+}
+.yr-flyer .yr-pic {
+  aspect-ratio: 16/10.4;
+}
+.yr-flyer .yr-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 0 2px 16px;
+}
+.yr-ad {
+  position: relative;
+  margin: -17px 0 5px -14px;
+  padding: 5px 14px;
+  font: 700 14px/1.45 Gal, monospace;
+  color: #fff8e0;
+  background: #b23a33;
+}
+.yr-flyer:nth-child(2) .yr-ad {
+  background: #23645c;
+}
+.yr-flyer:nth-child(3) .yr-ad {
+  background: #53446d;
+}
+/* 값은 별 딱지로. 전단지에서 눈이 제일 먼저 가는 자리다 */
+.yr-cost {
+  position: absolute;
+  z-index: 2;
+  right: -14px;
+  top: 104px;
+  display: grid;
+  place-content: center;
+  width: 100px;
+  height: 100px;
+  font: 700 13px/1.15 Gal, monospace;
+  text-align: center;
+  color: #6b1f1b;
+  background: #ffd23f;
+  clip-path: polygon(
+    50% 0,
+    61% 12%,
+    76% 6%,
+    80% 21%,
+    95% 25%,
+    90% 40%,
+    100% 50%,
+    90% 60%,
+    95% 75%,
+    80% 79%,
+    76% 94%,
+    61% 88%,
+    50% 100%,
+    39% 88%,
+    24% 94%,
+    20% 79%,
+    5% 75%,
+    10% 60%,
+    0 50%,
+    10% 40%,
+    5% 25%,
+    20% 21%,
+    24% 6%,
+    39% 12%
+  );
+  transform: rotate(9deg);
+}
+#paper .yr-flyer .yr-cost b {
+  font-size: 25px;
+  line-height: 1.1;
+}
+.yr-flyer .yr-body > b {
+  font: 700 23px/1.35 Gal, monospace;
+}
+#paper .yr-flyer small {
+  margin: 0;
+  font-size: 14px;
+  color: #5e4d5d;
+}
+.yr-yes {
+  margin: auto -12px 0;
+  padding: 13px 14px 14px;
+  font: 700 18px/1.4 Gal, monospace;
+  text-align: center;
+  color: #7a2c22;
+  border-top: 3px dashed #b99a80;
+}
+#paper button.yr-flyer:hover:enabled .yr-yes {
+  background: #ffce72;
+}
+#paper button.yr-flyer:disabled {
+  opacity: 1;
+  background: #e3ddd3;
+}
+.yr-flyer:disabled .yr-pic,
+.yr-flyer:disabled .yr-ad,
+.yr-flyer:disabled .yr-cost {
+  filter: grayscale(0.85) opacity(0.7);
+}
+.yr-flyer:disabled .yr-yes {
+  font-size: 15px;
+  color: #7a2f2b;
+}
+/* 고른 것은 손에 들고, 나머지는 떨어진다 */
+#paper button.yr-took {
+  z-index: 3;
+  animation: yr-took 0.6s both;
+}
+#paper button.yr-fell {
+  animation: yr-fell 0.55s 0.05s cubic-bezier(0.5, 0, 0.9, 0.6) both;
+}
+@keyframes yr-took {
+  40% {
+    transform: translateY(-16px) scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-60px) scale(1.1);
+  }
+}
+@keyframes yr-fell {
+  to {
+    opacity: 0;
+    transform: translateY(420px) rotate(26deg);
+  }
+}
+
+/* ── 사진 한 장 ── */
+#book[data-view='yr-photo'] #left {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 22px 50px;
+  align-items: center;
+  padding: 14px 6px 12px 0;
+}
+#book[data-view='yr-photo'] .frame {
+  grid-row: 1/3;
+  box-sizing: content-box;
+  width: calc(100% - 34px);
+  max-height: none;
+  aspect-ratio: 16/10.6;
+  overflow: visible;
+  background: #fffdf5;
+  border: 17px solid #fffdf5;
+  border-bottom-width: 70px;
+  border-radius: 2px;
+  box-shadow: 5px 9px 0 #4f8272b0;
+  transform: rotate(-2deg);
+  animation: yr-stick 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+#book[data-view='yr-photo'] .frame:before {
+  content: '';
+  top: -34px;
+  width: 38px;
+  height: 38px;
+  margin-left: -19px;
+}
+#book[data-view='yr-photo'] .frame:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  animation: yr-flash 0.5s 0.15s;
+}
+#book[data-view='yr-photo'] #stage {
+  animation: yr-develop 1.7s 0.2s both;
+}
+#book[data-view='yr-photo'] #time {
+  inset: auto 0 -54px;
+  padding: 0;
+  font-size: 21px;
+  text-align: center;
+  color: #4b3b52;
+  background: none;
+  border: 0;
+}
+@keyframes yr-stick {
+  from {
+    opacity: 0;
+    transform: rotate(5deg) translateY(-40px) scale(1.08);
+  }
+}
+@keyframes yr-flash {
+  0%,
+  30% {
+    opacity: 1;
+  }
+}
+@keyframes yr-develop {
+  from {
+    filter: brightness(1.75) saturate(0) contrast(0.55);
+  }
+}
+#book[data-view='yr-photo'] #caption {
+  align-self: end;
+  margin: 0;
+  padding: 22px 22px 20px;
+  color: var(--ink);
+  background: #fff0a0;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: 4px 6px 0 #4f8272a6;
+  transform: rotate(1.2deg);
+}
+.yr-said {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 700 20px/1.55 Gal, monospace;
+}
+#book[data-view='yr-photo'] .yr-said {
+  margin-bottom: 12px;
+  color: #6c2a21;
+}
+#book[data-view='yr-photo'] #under {
+  align-self: start;
+}
+
+/* ── 무대 포스터 ── */
+#book[data-view='yr-poster'] #shell {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 52px;
+  align-items: center;
+  padding: 18px 26px;
+}
+#book[data-view='yr-poster'] #left {
+  position: relative;
+  padding: 17px 17px 22px;
+  text-align: center;
+  background: #fff6df;
+  box-shadow: 6px 8px 0 #14142b;
+  transform: rotate(-1.2deg);
+}
+#book[data-view='yr-poster'] #left:before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: -14px;
+  width: 116px;
+  height: 28px;
+  margin-left: -58px;
+  background: #ffe9a8d9;
+  transform: rotate(1.6deg);
+}
+#book[data-view='yr-poster'] .frame {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#book[data-view='yr-poster'] #time,
+#book[data-view='yr-poster'] #under {
+  display: none;
+}
+#book[data-view='yr-poster'] #caption {
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+#book[data-view='yr-poster'] #caption h1 {
+  margin: 18px 0 9px;
+  font: 700 clamp(25px, 3vw, 38px) / 1.3 Gal, monospace;
+  color: #8d2f27;
+}
+#book[data-view='yr-poster'] #caption p {
+  margin: 0 auto;
+  max-width: 27em;
+}
+#book[data-view='yr-poster'] #caption .yr-old {
+  display: flex;
+  gap: 9px;
+  max-width: none;
+  margin-top: 16px;
+  padding: 9px 13px;
+  text-align: left;
+  font-size: 14px;
+  background: #f3e2bd;
+  border-left: 4px solid #e1a75f;
+}
+.yr-acts {
+  display: grid;
+  gap: 15px;
+}
+.yr-acts .yr-ask {
+  margin-bottom: 6px;
+}
+#paper button.yr-act {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 98px;
+  align-items: center;
+  gap: 15px;
+  padding: 13px 12px 14px 14px;
+  text-align: left;
+  background: #fff8e3;
+  border-color: #17162d;
+  box-shadow:
+    0 5px 0 #14142b,
+    inset 0 -3px 0 #ecd0a2;
+}
+#paper button.yr-act:hover:enabled {
+  background: #ffe9ad;
+}
+#paper button.yr-act:active:enabled {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #14142b;
+}
+.yr-act .yr-body {
+  display: grid;
+  gap: 3px;
+}
+.yr-act b {
+  font: 700 21px/1.4 Gal, monospace;
+}
+.yr-act q {
+  font-size: 15px;
+  font-weight: 400;
+  color: #74483b;
+}
+.yr-nerve {
+  display: grid;
+  grid-template-columns: repeat(3, 17px);
+  gap: 4px;
+  justify-content: center;
+  text-align: center;
+}
+.yr-nerve i,
+.yr-beat i {
+  height: 16px;
+  background: #d9c4b0;
+  clip-path: polygon(50% 100%, 0 45%, 0 15%, 22% 0, 50% 18%, 78% 0, 100% 15%, 100% 45%);
+}
+.yr-nerve[data-n='1'] i:nth-child(-n + 1),
+.yr-nerve[data-n='2'] i:nth-child(-n + 2),
+.yr-nerve[data-n='3'] i {
+  background: #d9573f;
+}
+#paper .yr-nerve small {
+  grid-column: 1/4;
+  margin: 3px -24px 0;
+  white-space: nowrap;
+  color: #5e4d5d;
+}
+
+/* ── 부모석: 휴대폰 카메라 ── */
+#book[data-view='yr-show'] #road {
+  visibility: hidden;
+}
+.yr-cam {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 148px;
+  width: min(100%, calc((100vh - 168px) * 1.7778 + 168px));
+  margin: 0 auto;
+  padding: 16px 12px 16px 16px;
+  background: #15121f;
+  border: 4px solid #0b0914;
+  border-radius: 34px;
+  box-shadow:
+    0 0 0 3px #57506f,
+    0 9px 0 #0f0e22;
+}
+.yr-view {
+  position: relative;
+  overflow: hidden;
+  background: #120d22;
+  border-radius: 18px;
+}
+.yr-lens {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+/* 막은 두 폭이 양옆으로 몰리고, 교실 문은 옆으로 밀린다 */
+.yr-wing {
+  position: absolute;
+  inset: -2px 50% -2px -2px;
+  background: repeating-linear-gradient(90deg, #242a68 0 12px, #39429a 12px 22px, #2b3180 22px 34px, #1c2053 34px 40px);
+  border-bottom: 12px solid #e0a94b;
+  transform-origin: 0 50%;
+  transition: transform 0.75s cubic-bezier(0.6, 0, 0.2, 1);
+}
+.yr-wing + .yr-wing {
+  inset: -2px -2px -2px 50%;
+  transform-origin: 100% 50%;
+}
+[data-phase='open'] .yr-wing {
+  transform: scaleX(0.045);
+}
+[data-skin='door'] .yr-wing {
+  background:
+    linear-gradient(#bfe0e6, #e9f6f2) 50% 16%/62% 38% no-repeat,
+    linear-gradient(#c98f55, #a96c3c);
+  border: 8px solid #6f4327;
+}
+[data-skin='door'][data-phase='open'] .yr-wing {
+  transform: translateX(-101%);
+}
+[data-skin='door'][data-phase='open'] .yr-wing + .yr-wing {
+  transform: translateX(101%);
+}
+[data-skin='door'] .yr-wing + .yr-wing:after {
+  content: '발표 중\A 살살 여세요';
+  position: absolute;
+  left: 9%;
+  bottom: 15%;
+  padding: 9px 15px;
+  font: 700 clamp(14px, 1.7vw, 21px) / 1.45 Gal, monospace;
+  white-space: pre;
+  text-align: center;
+  color: #6b2a20;
+  background: #fffdf3;
+  box-shadow: 2px 4px 0 #0000003d;
+  transform: rotate(-3deg);
+}
+[data-skin='field'] .yr-wing {
+  background: #181030e0;
+  border: 0;
+  transition: opacity 0.3s;
+}
+[data-skin='field'][data-phase='open'] .yr-wing {
+  transform: none;
+  opacity: 0;
+}
+[data-phase='shut'] .yr-wing {
+  transition-duration: 0.45s;
+}
+.yr-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+}
+.yr-snapped .yr-flash {
+  animation: yr-flash 0.28s;
+}
+.yr-hud {
+  position: absolute;
+  inset: 13px 15px auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.yr-beat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px 6px 11px;
+  color: #ffe9e2;
+  background: #1a1230e0;
+  border-radius: 20px;
+}
+.yr-beat i {
+  width: 18px;
+  background: #f0604a;
+  animation: yr-beat var(--beat, 0.7s) infinite;
+}
+.yr-beat b {
+  min-width: 2.2ch;
+  font: 700 20px/1 Gal, monospace;
+}
+.yr-beat small {
+  color: #ecd6dd;
+}
+@keyframes yr-beat {
+  20% {
+    transform: scale(1.4);
+  }
+}
+.yr-clock {
+  flex: 1;
+  height: 9px;
+  overflow: hidden;
+  background: #1a1230b3;
+  border-radius: 5px;
+}
+.yr-clock i {
+  display: block;
+  height: 100%;
+  background: #ffce72;
+  transform-origin: left;
+}
+#paper .yr-say,
+#paper .yr-tip {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+}
+.yr-say {
+  left: 5%;
+  bottom: 26%;
+  max-width: 74%;
+  padding: 7px 13px;
+  font: 700 16px/1.4 Gal, monospace;
+  color: var(--ink);
+  background: #fffdf3;
+  border: 2px solid var(--ink);
+  border-radius: 11px 11px 11px 2px;
+  opacity: 0;
+}
+.yr-say.yr-now {
+  animation: yr-say 1.9s both;
+}
+@keyframes yr-say {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  10%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.yr-tip {
+  left: 50%;
+  top: 33%;
+  width: max-content;
+  max-width: 92%;
+  padding: 14px 30px 17px;
+  text-align: center;
+  color: #fff3c9;
+  background: #1a1230eb;
+  border: 3px solid #e0a94b;
+  border-radius: 6px;
+  transform: translateX(-50%);
+  transition: opacity 0.3s;
+}
+.yr-tip b {
+  font: 700 clamp(22px, 3vw, 38px) / 1.4 Gal, monospace;
+}
+#paper .yr-tip small {
+  display: block;
+  margin-bottom: 4px;
+  font: 400 clamp(15px, 1.6vw, 19px) / 1.5 Gal, monospace;
+  color: #ffd977;
+}
+[data-phase='open'] .yr-tip,
+[data-phase='shut'] .yr-tip {
+  opacity: 0;
+}
+.yr-keys {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0 0 12px;
+}
+.yr-shots {
+  display: grid;
+  gap: 11px;
+}
+.yr-shots span {
+  position: relative;
+  display: block;
+  width: 88px;
+  height: 88px;
+  background: #221c33;
+  border: 2px dashed #625a85;
+  border-radius: 8px;
+}
+.yr-shots canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  opacity: 0;
+}
+.yr-shots [data-kind] {
+  border: 3px solid #fff8e6;
+  animation: yr-pop 0.3s cubic-bezier(0.3, 1.9, 0.5, 1);
+}
+.yr-shots [data-kind] canvas {
+  opacity: 1;
+}
+.yr-shots b {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  padding: 2px 8px;
+  font: 700 13px/1.4 Gal, monospace;
+  white-space: nowrap;
+  color: #fff;
+  background: #6d6390;
+  border-radius: 4px;
+  transform: translateX(-50%) rotate(-4deg);
+}
+.yr-shots b:empty {
+  display: none;
+}
+.yr-shots [data-kind='best'] b {
+  color: #5b2415;
+  background: #ffce72;
+}
+.yr-shots [data-kind='clear'] b {
+  background: #1f7a68;
+}
+.yr-shots [data-kind='head'] b {
+  background: #a83a33;
+}
+@keyframes yr-pop {
+  from {
+    transform: scale(0.5) rotate(-10deg);
+  }
+}
+#paper button.yr-shutter {
+  display: grid;
+  place-items: center;
+  width: 106px;
+  height: 106px;
+  margin: 8px;
+  padding: 0;
+  font: 700 21px/1 Gal, monospace;
+  color: #7a2321;
+  background: #fff;
+  border: 6px solid #15121f;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px #fff;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#paper button.yr-shutter:hover:enabled {
+  transform: none;
+}
+#paper button.yr-shutter:active:enabled {
+  background: #ffd9c9;
+  transform: scale(0.9);
+}
+#paper button.yr-skip {
+  min-height: 48px;
+  padding: 5px 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #ded3ee;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.yr-cam[data-tense='1'] .yr-view {
+  animation: yr-shake 0.16s infinite;
+}
+@keyframes yr-shake {
+  25% {
+    transform: translate(1.5px, -1px);
+  }
+  75% {
+    transform: translate(-1.5px, 1px);
+  }
+}
+
+/* ── 막이 내린 뒤 ── */
+.yr-bow {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 54px;
+  align-items: center;
+  padding: 26px 30px;
+}
+.yr-shot {
+  position: relative;
+  margin: 0;
+  padding: 16px 16px 18px;
+  background: #fffdf5;
+  box-shadow: 6px 9px 0 #14142b;
+  transform: rotate(-2deg);
+  animation: yr-stick 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.yr-shot canvas {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+}
+.yr-shot figcaption {
+  padding: 14px 4px 0;
+  font: 400 17px/1.6 Gal, monospace;
+  color: #4b3b52;
+}
+/* 눈에만 담은 장면은 사진이 아니라서 테두리가 없다 */
+.yr-shot[data-eyes] {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+.yr-shot[data-eyes] canvas {
+  border: 5px solid #ffdf9a;
+  border-radius: 46% / 42%;
+  box-shadow: 0 0 34px #ffcf7a80;
+}
+.yr-shot[data-eyes] figcaption {
+  text-align: center;
+  color: #ffeccb;
+}
+.yr-seal {
+  position: absolute;
+  right: -22px;
+  top: -24px;
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  font: 700 27px/1 Gal, monospace;
+  color: #fff6d8;
+  background: #c8432f;
+  border: 5px double #ffe3ad;
+  border-radius: 50%;
+  transform: rotate(11deg);
+  animation: yr-seal 0.35s 0.45s cubic-bezier(0.3, 1.8, 0.5, 1) both;
+}
+[data-grade='ok'] .yr-seal {
+  background: #1f6d5f;
+}
+[data-grade='fail'] .yr-seal {
+  background: #a65a26;
+}
+@keyframes yr-seal {
+  from {
+    opacity: 0;
+    transform: rotate(-20deg) scale(2.4);
+  }
+}
+/* 색종이는 사진 앞, 글 뒤로 떨어진다 */
+.yr-news {
+  position: relative;
+  z-index: 4;
+  padding: 26px 26px 28px;
+  background: var(--paper);
+  border: 3px solid #291f37;
+  border-radius: 5px;
+  box-shadow:
+    0 6px #14142b,
+    inset 0 0 0 3px #ecc69a;
+}
+.yr-confetti {
+  position: absolute;
+  z-index: 3;
+  inset: -26px 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.yr-confetti i {
+  position: absolute;
+  top: -20px;
+  width: 10px;
+  height: 16px;
+  animation: yr-fall 2.8s linear both;
+}
+@keyframes yr-fall {
+  to {
+    transform: translateY(760px) rotate(600deg);
+  }
+}
+
+/* ── 부동산 유리창 ── */
+/* 동네를 바꿔 누를 때 유리창이 움직이지 않게 위에 붙여 둔다 */
+#book[data-view='yr-town'] #shell {
+  align-content: start;
+  padding-top: 8px;
+}
+#book[data-view='yr-town'] #paper {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.yr-window {
+  padding: 14px 14px 18px;
+  background:
+    linear-gradient(115deg, transparent 0 30%, #ffffff3d 30% 38%, transparent 38% 44%, #ffffff26 44% 47%, transparent 47%),
+    linear-gradient(#93c5cf, #6ea6b8);
+  border: 6px solid #3d2b3c;
+  border-radius: 4px;
+  box-shadow: 0 6px 0 #14142b;
+}
+.yr-sign {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+  margin: -14px -14px 15px;
+  padding: 10px 16px;
+  font-size: 14px;
+  color: #ffeec4;
+  background: #1f5a55;
+  border-bottom: 5px solid #3d2b3c;
+}
+.yr-sign b {
+  font: 700 23px/1.3 Gal, monospace;
+  color: #ffd977;
+}
+.yr-houses {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+#paper button.yr-house {
+  display: block;
+  padding: 6px 6px 9px;
+  text-align: left;
+  font-weight: 400;
+  background: #fffaf0;
+  border: 0;
+  border-radius: 2px;
+  box-shadow: 2px 4px 0 #2f546066;
+}
+#paper button.yr-house:hover:enabled {
+  background: #fff0c4;
+  transform: translateY(-3px) rotate(-1deg);
+}
+#paper button.yr-house[aria-pressed='true'] {
+  background: #ffe08a;
+  box-shadow: 0 0 0 4px #c35a36;
+}
+.yr-house .yr-pic {
+  height: 70px;
+}
+.yr-house b {
+  display: block;
+  margin: 7px 2px 2px;
+  font: 700 19px/1.3 Gal, monospace;
+}
+.yr-line {
+  display: block;
+  margin: 0 2px;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+.yr-line i {
+  margin-left: 6px;
+  font: 700 13px/1 Gal, monospace;
+}
+.yr-better {
+  color: var(--pine);
+}
+.yr-worse {
+  color: var(--rose);
+}
+#paper button.yr-ours {
+  opacity: 1;
+  color: #54434d;
+  background: #dcd2c8;
+}
+.yr-lunch {
+  display: grid;
+  place-content: center;
+  margin: 8px 6px;
+  font: 700 16px/1.5 Gal, monospace;
+  text-align: center;
+  color: #6a4a2b;
+  background: #ffe27a;
+  box-shadow: 2px 4px 0 #2f546066;
+  transform: rotate(-3deg);
+}
+.yr-lunch small {
+  font-weight: 400;
+  color: inherit;
+}
+.yr-deal {
+  position: relative;
+  padding: 20px 22px 12px;
+  background: var(--paper);
+  border: 3px solid #291f37;
+  border-radius: 5px;
+  box-shadow:
+    0 6px #14142b,
+    inset 0 0 0 3px #ecc69a;
+}
+#paper .yr-blank {
+  margin: 24px 0;
+  padding: 30px 10px;
+  text-align: center;
+  color: var(--brown);
+  border: 2px dashed var(--line);
+}
+#paper button.yr-close {
+  display: none;
+}
+.yr-spot {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+.yr-spot .yr-pic {
+  flex: none;
+  width: 128px;
+  height: 72px;
+}
+#paper .yr-spot h1 {
+  margin: 0;
+  font-size: 30px;
+}
+#paper .yr-word {
+  margin: 11px 0 9px;
+  font-size: 15px;
+}
+#paper .yr-facts p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 6px 0;
+  font-size: 15px;
+  border-top: 1px dotted #c9a983;
+}
+.yr-facts b,
+.yr-sum b {
+  font: 700 17px/1.45 Gal, monospace;
+  white-space: nowrap;
+}
+.yr-sum {
+  margin-top: 6px;
+  padding: 9px 15px;
+  background: #fffdf3;
+  border: 1px solid #d8b98d;
+}
+#paper .yr-sum p {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 3px 0;
+  font-size: 15px;
+}
+#paper .yr-sum .yr-total {
+  margin-top: 5px;
+  padding-top: 8px;
+  font-weight: 700;
+  border-top: 2px solid var(--ink);
+}
+.yr-sum .yr-total b {
+  font-size: 23px;
+}
+.yr-plus b {
+  color: var(--pine);
+}
+.yr-minus b {
+  color: var(--rose);
+}
+#paper .yr-month {
+  margin: 11px 0 0;
+  font-size: 15px;
+}
+#paper .yr-why {
+  margin: 12px 0 4px;
+  padding: 12px 14px;
+  font-weight: 700;
+  color: #742f31;
+  background: #ffdfcb;
+  border-radius: 4px;
+}
+
+/* ── 이삿날 ── */
+#book[data-view='yr-noodle'] #left,
+#book[data-view='yr-stay'] #left {
+  width: min(100%, 860px);
+  margin: 0 auto;
+}
+#book[data-view='yr-noodle'] #caption p {
+  margin-bottom: 10px;
+}
+#book[data-view='yr-noodle'] .yr-said,
+#book[data-view='yr-stay'] .yr-said {
+  color: #ffde99;
+}
+.yr-table {
+  position: absolute;
+  inset: auto 3% 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2%;
+}
+.yr-table span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(34px, 6.4vw, 66px);
+  background:
+    linear-gradient(90deg, transparent 44%, #e8c48f 44% 56%, transparent 56%),
+    linear-gradient(#cf9c61, #ad7a45);
+  border: 3px solid #4a2d22;
+  border-bottom: 0;
+}
+.yr-table svg {
+  position: absolute;
+  bottom: calc(100% - 4px);
+  width: 62%;
+}
+.yr-table b {
+  padding: 1px 9px;
+  font: 700 clamp(13px, 1.7vw, 19px) / 1.4 Gal, monospace;
+  color: #3b2430;
+  background: #fff6df;
+}
+
+/* ── 새 학년 카드 ── */
+.yr-year {
+  display: flex;
+  align-items: center;
+  gap: 17px;
+  max-width: min(470px, 88vw);
+  padding: 13px 26px 14px 16px;
+  color: var(--ink);
+  background: #fffdf1;
+  border: 4px solid var(--ink);
+  border-radius: 10px;
+  box-shadow:
+    0 6px 0 #1d1830,
+    inset 0 0 0 3px #ffce72;
+}
+.yr-year small {
+  display: block;
+  margin: 0;
+  font: 400 14px/1.3 Gal, monospace;
+  color: var(--pine);
+}
+.yr-year b {
+  font: 700 40px/1.1 Gal, monospace;
+  color: #8d2f27;
+}
+.yr-year p {
+  margin: 4px 0 0;
+  font: 700 18px/1.4 Gal, monospace;
+  word-break: keep-all;
+  text-wrap: balance;
+}
+
+/* ── 떴다 사라지는 종이. 휴대폰 무대(높이 약 200px) 안에도 들어가야 한다 ── */
+.yr-slip {
+  box-sizing: border-box;
+  width: 300px;
+  max-width: 100%;
+  padding: 11px 15px 12px;
+  color: var(--ink);
+  background: #fffdf3;
+  border-radius: 2px;
+}
+.yr-slip h3 {
+  margin: 0;
+  font: 700 16px/1.45 Gal, monospace;
+}
+.yr-slip p {
+  margin: 0;
+}
+.yr-slip em {
+  font: 700 12px/1.35 Gal, monospace;
+  font-style: normal;
+}
+.yr-up,
+.yr-down {
+  display: inline-block;
+  padding: 0 5px;
+  color: #fff;
+  background: var(--pine);
+  border-radius: 3px;
+  animation: yr-mark 0.26s calc(0.35s + var(--i, 0) * 0.13s) cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+.yr-down {
+  background: var(--rose);
+}
+@keyframes yr-mark {
+  from {
+    opacity: 0;
+    transform: scale(2.6) rotate(-14deg);
+  }
+}
+/* 가계부 */
+.yr-cash {
+  width: 282px;
+  background:
+    repeating-linear-gradient(transparent 0 27px, #e9d7b6 27px 28px) 0 38px no-repeat,
+    #fffdf3;
+}
+.yr-cash p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 28px;
+}
+.yr-cash small {
+  margin-left: 4px;
+  font-size: 12px;
+}
+.yr-cash b {
+  font: 700 17px/28px Gal, monospace;
+}
+.yr-cash .yr-only {
+  color: var(--rose);
+}
+.yr-cash .yr-total {
+  font-weight: 700;
+}
+.yr-cash .yr-total b {
+  font-size: 23px;
+}
+/* 시험지 */
+.yr-exam {
+  position: relative;
+  width: 330px;
+  padding: 10px 13px 11px;
+}
+.yr-exam h3 {
+  padding-right: 128px;
+}
+.yr-exam .yr-mean {
+  position: absolute;
+  right: 13px;
+  top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.yr-mean b {
+  padding: 0 3px 1px;
+  font: 700 25px/1 Gal, monospace;
+  color: #c0392b;
+  border-bottom: 4px double #c0392b;
+}
+/* 선생님 도장 */
+.yr-ink {
+  position: absolute;
+  left: 50%;
+  top: -9px;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  margin-left: -22px;
+  font: 700 12px/1.2 Gal, monospace;
+  font-style: normal;
+  text-align: center;
+  color: #2f6fae;
+  background: #fffdf3d9;
+  border: 3px double #2f6fae;
+  border-radius: 50%;
+  transform: rotate(-14deg);
+  animation: yr-ink 0.3s 1.15s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+.yr-ink[data-low] {
+  color: #c0392b;
+  border-color: #c0392b;
+  border-radius: 6px;
+}
+@keyframes yr-ink {
+  from {
+    opacity: 0;
+    transform: rotate(16deg) scale(2.8);
+  }
+}
+.yr-exam ul {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 7px 0 0;
+  padding: 5px 0 4px;
+  list-style: none;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid #c9a983;
+}
+.yr-exam li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-height: 72px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.yr-exam li + li {
+  border-left: 1px dotted #c9a983;
+}
+.yr-exam li b {
+  font: 700 20px/1.2 Gal, monospace;
+}
+.yr-exam li small {
+  font-size: 11px;
+  line-height: 1.3;
+}
+.yr-exam .yr-tail {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+/* 통지표 */
+.yr-note {
+  padding: 12px 17px 14px;
+  background: repeating-linear-gradient(#fffaf0 0 27px, #ead7b6 27px 28px) 0 7px;
+}
+.yr-note p {
+  font: 400 16px/28px Gal, monospace;
+  color: #4a3a35;
+}
+/* 문틀 */
+.yr-tall {
+  display: flex;
+  gap: 13px;
+  padding: 0 14px 0 0;
+}
+.yr-tall > i {
+  flex: none;
+  width: 34px;
+  min-height: 104px;
+  background:
+    linear-gradient(#c0392b, #c0392b) 0 34px/100% 3px no-repeat,
+    repeating-linear-gradient(transparent 0 7px, #6f4327 7px 8px) 0 0/11px 100% no-repeat,
+    linear-gradient(90deg, #c98f55, #dba970 60%, #a96c3c);
+}
+.yr-tall > div {
+  padding: 10px 0 12px;
+}
+.yr-cm {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 14px;
+}
+.yr-cm b {
+  font: 700 28px/1.3 Gal, monospace;
+}
+.yr-tall p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@media (max-width: 810px) {
+  #book[data-view^='yr-'] #shell {
+    min-height: 0;
+  }
+  .yr-ask {
+    gap: 14px;
+  }
+  .yr-ask p {
+    padding: 8px 13px;
+    font-size: 16px;
+  }
+  #book[data-view^='yr-'] button.yr-go {
+    min-height: 52px;
+    margin-top: 13px;
+    font-size: 17px;
+  }
+
+  #book[data-view='yr-fridge'] #shell,
+  #book[data-view='yr-photo'] #shell {
+    padding: 13px 14px 18px 30px;
+    border-radius: 14px 6px 6px 14px;
+    box-shadow:
+      inset 0 0 0 3px #e6f7ee,
+      inset -7px 0 0 #8fbfae,
+      0 5px 0 #14142b;
+  }
+  #book[data-view='yr-fridge'] #shell:before,
+  #book[data-view='yr-photo'] #shell:before {
+    left: 9px;
+    top: 26px;
+    width: 11px;
+    height: 128px;
+    border-width: 2px;
+    box-shadow: 2px 3px 0 #6fa391;
+  }
+  .yr-top {
+    gap: 9px;
+  }
+  .yr-top .yr-ask {
+    gap: 12px;
+  }
+  .yr-top .yr-ask p {
+    padding: 6px 11px;
+    font-size: 15px;
+  }
+  .yr-memo {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  .yr-memo b {
+    font-size: 15px;
+  }
+  .yr-flyers {
+    grid-template-columns: 1fr;
+    gap: 17px;
+    margin-top: 19px;
+  }
+  #paper button.yr-flyer {
+    --tilt: -0.7deg;
+    display: grid;
+    grid-template-columns: 29% minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    column-gap: 10px;
+    padding: 8px 7px 0 8px;
+  }
+  #paper button.yr-flyer:nth-child(2) {
+    --tilt: 0.6deg;
+  }
+  #paper button.yr-flyer:nth-child(3) {
+    --tilt: -0.5deg;
+  }
+  .yr-flyer .yr-pic {
+    grid-row: 1/3;
+    aspect-ratio: auto;
+    height: calc(100% - 8px);
+    min-height: 132px;
+  }
+  .yr-flyer .chipRow {
+    gap: 4px;
+  }
+  .yr-flyer .chipRow > * {
+    font-size: 12px;
+  }
+  .yr-flyer .chipRow > * > * {
+    padding-inline: 4px;
+  }
+  .yr-magnet {
+    left: 15%;
+    top: -11px;
+    width: 26px;
+    height: 26px;
+  }
+  .yr-flyer .yr-body {
+    gap: 4px;
+    padding: 0 0 8px;
+  }
+  .yr-ad {
+    margin: 0 0 2px;
+    padding: 2px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .yr-flyer .yr-body > b {
+    font-size: 18px;
+  }
+  #paper .yr-flyer .yr-body > small {
+    display: none;
+  }
+  .yr-cost {
+    left: -10px;
+    right: auto;
+    top: auto;
+    bottom: -2px;
+    width: 76px;
+    height: 76px;
+    font-size: 12px;
+    transform: rotate(-9deg);
+  }
+  #paper .yr-flyer .yr-cost b {
+    font-size: 19px;
+  }
+  .yr-yes {
+    margin: 0 -7px 0 -10px;
+    padding: 8px 8px 9px;
+    font-size: 16px;
+  }
+  .yr-flyer:disabled .yr-yes {
+    font-size: 13px;
+  }
+
+  #book[data-view='yr-photo'] #left {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 15px;
+    padding: 16px 0 0;
+  }
+  #book[data-view='yr-photo'] .frame {
+    grid-row: auto;
+    width: calc(100% - 22px);
+    border-width: 11px 11px 50px;
+  }
+  #book[data-view='yr-photo'] .frame:before {
+    top: -27px;
+    width: 30px;
+    height: 30px;
+    margin-left: -15px;
+  }
+  #book[data-view='yr-photo'] #time {
+    bottom: -39px;
+    font-size: 16px;
+  }
+  #book[data-view='yr-photo'] #caption {
+    padding: 13px 14px;
+  }
+  #book[data-view^='yr-'] .yr-said {
+    gap: 11px;
+    margin-bottom: 7px;
+    font-size: 17px;
+  }
+
+  #book[data-view='yr-poster'] #shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 17px;
+    padding: 12px 6px 0;
+  }
+  #book[data-view='yr-poster'] #left {
+    padding: 10px 10px 12px;
+  }
+  #book[data-view='yr-poster'] .frame {
+    aspect-ratio: 16/6.6;
+  }
+  #book[data-view='yr-poster'] #stage {
+    object-position: 50% 62%;
+  }
+  #book[data-view='yr-poster'] #caption h1 {
+    margin: 8px 0 3px;
+    font-size: 23px;
+  }
+  #book[data-view='yr-poster'] #caption p {
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  #book[data-view='yr-poster'] #caption .yr-old {
+    margin-top: 7px;
+    padding: 5px 9px;
+    font-size: 13px;
+  }
+  .yr-acts {
+    gap: 10px;
+  }
+  .yr-acts .yr-ask {
+    margin-bottom: 2px;
+  }
+  #paper button.yr-act {
+    grid-template-columns: auto minmax(0, 1fr) 86px;
+    gap: 10px;
+    padding: 7px 8px 8px;
+  }
+  .yr-act b {
+    font-size: 17px;
+    line-height: 1.3;
+  }
+  .yr-act q {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  #paper .yr-nerve small {
+    margin: 2px -16px 0;
+    font-size: 12px;
+  }
+
+  #book[data-view='yr-show'] #road {
+    display: none;
+  }
+  .yr-cam {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 11px 11px 14px;
+    border-radius: 28px;
+  }
+  .yr-lens {
+    height: min(calc((100vw - 54px) * 1.4), calc(100vh - 306px));
+    object-fit: cover;
+  }
+  .yr-keys {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 8px;
+    padding: 12px 0 0;
+  }
+  .yr-shots {
+    grid-column: 1/4;
+    display: flex;
+    justify-content: center;
+    gap: 14px;
+  }
+  .yr-shots span {
+    width: 76px;
+    height: 76px;
+  }
+  #paper button.yr-shutter {
+    grid-column: 2;
+    width: 92px;
+    height: 92px;
+    margin: 12px 0 4px;
+  }
+  #paper button.yr-skip {
+    justify-self: center;
+  }
+  .yr-say {
+    font-size: 14px;
+  }
+
+  .yr-bow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 18px 8px 6px;
+  }
+  .yr-shot {
+    padding: 11px 11px 13px;
+  }
+  .yr-shot figcaption {
+    padding: 10px 2px 0;
+    font-size: 15px;
+  }
+  .yr-shot {
+    transform: rotate(-1.2deg);
+  }
+  .yr-seal {
+    right: -3px;
+    top: -18px;
+    width: 82px;
+    height: 82px;
+    font-size: 21px;
+  }
+  .yr-news {
+    padding: 16px 15px 17px;
+  }
+
+  #book[data-view='yr-town'] #paper {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .yr-window {
+    padding: 11px 10px 13px;
+    border-width: 5px;
+  }
+  .yr-sign {
+    margin: -11px -10px 11px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  .yr-sign b {
+    font-size: 19px;
+  }
+  .yr-houses {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+  }
+  #paper button.yr-house {
+    padding: 5px 5px 7px;
+  }
+  .yr-house .yr-pic {
+    height: 35px;
+  }
+  .yr-house b {
+    margin: 3px 1px 0;
+    font-size: 17px;
+  }
+  .yr-line {
+    margin: 0 1px;
+    font-size: 12px;
+  }
+  .yr-line i {
+    margin-left: 3px;
+    font-size: 12px;
+  }
+  .yr-lunch {
+    font-size: 14px;
+  }
+  #book[data-view='yr-town'] #shell {
+    padding-top: 0;
+  }
+  .yr-deal {
+    padding: 12px 14px 9px;
+  }
+  .yr-deal:not([data-open]) .wide {
+    margin-top: 11px;
+  }
+  .yr-blank {
+    display: none;
+  }
+  /* 누르면 아래에서 계약서가 올라온다. 위쪽 동네는 계속 바꿔 누를 수 있다 */
+  .yr-deal[data-open] {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 0;
+    max-height: 76vh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(9px, env(safe-area-inset-bottom));
+    border-width: 4px 0 0;
+    border-radius: 16px 16px 0 0;
+    box-shadow:
+      0 -8px 0 #14142b80,
+      inset 0 3px 0 #ecc69a;
+    animation: yr-sheet 0.26s cubic-bezier(0.2, 1.1, 0.4, 1);
+  }
+  @keyframes yr-sheet {
+    from {
+      transform: translateY(70%);
+    }
+  }
+  [data-open] > button.yr-close,
+  #paper .yr-deal[data-open] button.yr-close {
+    position: absolute;
+    z-index: 1;
+    right: 12px;
+    top: 14px;
+    display: block;
+    min-width: 58px;
+    min-height: 44px;
+  }
+  .yr-spot .yr-pic {
+    width: 92px;
+    height: 54px;
+  }
+  #paper .yr-spot h1 {
+    font-size: 25px;
+  }
+  #paper .yr-word {
+    margin: 8px 0 6px;
+  }
+  #paper .yr-facts p {
+    padding: 4px 0;
+  }
+  .yr-sum {
+    padding: 6px 13px;
+  }
+  #paper .yr-sum p {
+    padding: 1px 0;
+  }
+
+  .yr-cash {
+    padding: 9px 14px 9px;
+    background:
+      repeating-linear-gradient(transparent 0 25px, #e9d7b6 25px 26px) 0 36px no-repeat,
+      #fffdf3;
+  }
+  .yr-cash p,
+  .yr-cash b {
+    line-height: 26px;
+  }
+  .yr-exam {
+    padding: 6px 11px 7px;
+  }
+  .yr-exam .yr-mean {
+    top: 4px;
+  }
+  .yr-ink {
+    top: -15px;
+  }
+  .yr-exam ul {
+    margin-top: 4px;
+    padding: 4px 0 3px;
+  }
+  .yr-exam li {
+    min-height: 64px;
+    line-height: 1.25;
+  }
+  .yr-exam li b {
+    line-height: 1.12;
+  }
+  .yr-exam .yr-tail {
+    margin-top: 4px;
+    line-height: 1.42;
+  }
+  .yr-year {
+    gap: 13px;
+    padding: 9px 18px 10px 11px;
+  }
+  .yr-year small {
+    font-size: 13px;
+  }
+  .yr-year b {
+    font-size: 32px;
+  }
+  .yr-year p {
+    font-size: 16px;
+  }
+}
+@media (max-width: 380px) {
+  .yr-line {
+    font-size: 11px;
+    letter-spacing: -0.4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #book[data-view^='yr-'] *,
+  #book[data-view^='yr-'] *:before,
+  #book[data-view^='yr-'] *:after,
+  .yr-slip * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

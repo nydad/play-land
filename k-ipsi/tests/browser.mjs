@@ -1,0 +1,229 @@
+// 화면 시험들이 함께 쓰는 뒷받침. 게임 폴더를 임시 서버로 띄우고, 화면에서 벌어지는 잘못을 모으고, 사람처럼 단추를 누른다.
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { createRequire } from 'node:module'
+import { extname, join, resolve, sep } from 'node:path'
+import { root } from '../web.mjs'
+import { flaws, ledger, stop } from './kit.mjs'
+
+const types = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+}
+// 폴더 하나를 빈 포트에 띄운다. index.html 이 부르는데 아직 없는 파일은 빈 파일로 대신하고 이름을 적어 둔다.
+export async function serve(dir = root) {
+  const blanks = new Set()
+  const server = createServer((req, res) => {
+    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname),
+      file = resolve(dir, '.' + (path.endsWith('/') ? path + 'index.html' : path))
+    const send = (code, body = '') => {
+      res.writeHead(code, { 'content-type': types[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' })
+      res.end(body)
+    }
+    if (!file.startsWith(dir + sep)) return send(403)
+    if (existsSync(file)) return send(200, readFileSync(file))
+    if (path === '/favicon.ico') return send(204)
+    if (!/^\/[\w-]+\.(js|css)$/.test(path)) return send(404)
+    blanks.add(path.slice(1))
+    send(200)
+  })
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok))
+  return { url: `http://127.0.0.1:${server.address().port}/`, blanks, close: () => server.close() }
+}
+function playwright() {
+  for (const from of [root, resolve(root, '../hub'), resolve(root, '..')])
+    try {
+      return createRequire(join(from, 'x.js'))('playwright')
+    } catch {}
+  stop('playwright 를 찾지 못했다. hub 폴더에서 npm ci 를 한 뒤 다시 돌린다.')
+}
+export const launch = () => playwright().chromium.launch()
+
+export const sizes = { PC: { width: 1280, height: 800 }, 휴대폰: { width: 390, height: 844 } }
+// 한 창에서 벌어지는 일을 지켜본다. faults 는 고쳐야 할 것, hints 는 눈으로 확인해 볼 것이다.
+export async function watch(browser, name, shots = '') {
+  const size = sizes[name],
+    phone = name === '휴대폰',
+    context = await browser.newContext({ viewport: size, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone }),
+    page = await context.newPage()
+  const faults = ledger(),
+    hints = ledger()
+  let where = '처음',
+    count = 0
+  const wrong = (what) => faults.add(what, where)
+  const short = (text) => text.replaceAll(/https?:\/\/[^/\s]+\//g, '')
+  page.on('pageerror', (e) => wrong('오류: ' + short(String(e.stack || e).split('\n').slice(0, 2).join(' '))))
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) wrong('콘솔 오류: ' + short(m.text()).slice(0, 200))
+  })
+  page.on('response', (r) => r.status() >= 400 && wrong(`받지 못한 파일: ${new URL(r.url()).pathname} (${r.status()})`))
+  page.on('requestfailed', (r) => {
+    if (r.failure()?.errorText !== 'net::ERR_ABORTED') wrong(`받지 못한 파일: ${short(r.url())} ${r.failure()?.errorText}`)
+  })
+  if (shots) mkdirSync(shots, { recursive: true })
+  const shoot = async (label) => {
+    if (!shots) return
+    const file = `${name}-${String(++count).padStart(2, '0')}-${label.replace(/[^\w가-힣]+/g, '-')}.png`
+    await page.screenshot({ path: join(shots, file) })
+  }
+  // 지금 화면의 글과 자리를 살핀다. 움직이다 만 것까지 잘못으로 세지 않게, 넘친 것은 두 번 봐서 그대로일 때만 적는다.
+  async function inspect() {
+    const first = await page.evaluate(survey, size.width)
+    for (const flaw of flaws(first.text || '-')) wrong('화면에 ' + flaw)
+    if (phone) for (const b of first.small) hints.add('손가락으로 누르기에 작은 단추 ' + b, where)
+    for (const b of first.cut) hints.add('글이 잘린 단추 ' + b, where)
+    if (!first.wide.length && first.over <= 1) return
+    await page.waitForTimeout(450)
+    const second = await page.evaluate(survey, size.width)
+    if (second.over > 1) wrong(`${size.width}px 에서 가로로 ${second.over}px 넘친다`)
+    for (const n of second.wide.filter((v) => first.wide.includes(v))) wrong(`${size.width}px 밖으로 나간 글이나 단추: ${n}`)
+  }
+  return {
+    name,
+    size,
+    page,
+    context,
+    faults,
+    hints,
+    shoot,
+    inspect,
+    wrong,
+    tap: (x, y) => (phone ? page.touchscreen.tap(x, y) : page.mouse.click(x, y)),
+    at: (text) => (where = `${name} ${text}`),
+    hint: (what, more = '') => hints.add(what, where + more),
+  }
+}
+// 페이지 안에서 도는 함수. 눈에 보이는 글, 가로로 넘친 폭, 화면 밖으로 나간 것, 작거나 글이 잘린 단추를 모은다.
+function survey(width) {
+  const shown = (n) => {
+    const box = n.getBoundingClientRect(),
+      look = getComputedStyle(n)
+    return box.width > 1 && box.height > 1 && look.visibility !== 'hidden' && +look.opacity > 0.05
+  }
+  // 옆으로 밀어 보는 칸 안에서는 화면 밖에 있어도 된다.
+  const slides = (n) => {
+    for (let p = n.parentElement; p && p !== document.body; p = p.parentElement)
+      if (/auto|scroll/.test(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth + 1) return true
+    return false
+  }
+  const tag = (n) => {
+    const words = (n.innerText || n.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 24),
+      first = typeof n.className === 'string' && n.className.trim().split(/\s+/)[0]
+    return `${n.tagName.toLowerCase()}${first ? '.' + first : ''} '${words}'`
+  }
+  const own = (n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.data.trim())
+  const seen = [...document.body.querySelectorAll('button, p, b, span, small, h1, h2, li, q')].filter(
+    (n) => (n.tagName === 'BUTTON' || own(n)) && !n.closest('[aria-hidden="true"]') && shown(n),
+  )
+  const wide = seen.filter((n) => {
+    const box = n.getBoundingClientRect()
+    return (box.right > width + 2 || box.left < -2) && !slides(n)
+  })
+  const buttons = seen.filter((n) => n.tagName === 'BUTTON'),
+    small = buttons.filter((n) => n.getBoundingClientRect().height < 40),
+    cut = buttons.filter((n) => n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflowX === 'hidden')
+  return {
+    text: document.body.innerText,
+    over: document.documentElement.scrollWidth - width,
+    wide: wide.slice(0, 5).map(tag),
+    small: small.map((n) => `${tag(n)} 높이 ${Math.round(n.getBoundingClientRect().height)}px`),
+    cut: cut.map(tag),
+  }
+}
+
+// 게임 규칙을 모르는 사람처럼 눈에 보이는 단추만 보고 누른다. 앞으로 가는 단추를 조금 더 좋아한다.
+const leave = /^(◀|뒤로|처음으로|처음 화면|수첩|하는 법|소리|아래로|닫기|접기|멈춤|흐르기|보통|빠르게|아주 빠르게|끼어들기|저녁 바꾸기|그냥 시작)/
+export function player(w, seed = 7) {
+  const { page } = w
+  let x = seed
+  const dice = () => (x = (x * 16807) % 2147483647) / 2147483647
+  const tried = new Map(),
+    blocked = new Map()
+  // 지금 누를 수 있는 단추들. 창이 떠 있으면 그 안의 것만 보고, 이야기가 나올 때는 옆에 붙은 가족 판을 뺀다.
+  const buttons = () =>
+    page.evaluate(() => {
+      const pop = document.querySelector('dialog[open]'),
+        away = 'header, footer' + (view === 'story' || view === 'flow' ? ', #paper' : '')
+      return [...document.querySelectorAll('button')].flatMap((n, i) => {
+        n.dataset.try = i
+        const box = n.getBoundingClientRect(),
+          look = getComputedStyle(n)
+        if (n.disabled || n.getAttribute('aria-disabled') === 'true' || (pop ? !pop.contains(n) : n.closest(away))) return []
+        if (box.width < 2 || box.height < 2 || look.visibility === 'hidden' || look.pointerEvents === 'none') return []
+        return {
+          i,
+          text: (n.innerText || n.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim(),
+          main: /\b(gold|primary|wide|fl-pick|fl-next|sn-main|sn-card|yr-|st-go|st-next)/.test(n.className),
+          below: Math.round(box.bottom - innerHeight),
+          inside: !!pop,
+        }
+      })
+    })
+  const choices = async () => (await buttons()).filter((b) => !leave.test(b.text))
+  return {
+    buttons,
+    choices,
+    forget() {
+      tried.clear()
+      blocked.clear()
+    },
+    // 단추가 아직 없을 때 글이 있는 자리를 눌러 재촉한다.
+    async hurry() {
+      const spot = await page.evaluate(() => {
+        const box = ['caption', 'paper', 'stage']
+          .map((id) => document.getElementById(id)?.getBoundingClientRect())
+          .find((b) => b?.height > 20 && b.top < innerHeight - 20 && b.bottom > 20)
+        if (!box) return null
+        const top = Math.max(4, box.top)
+        return [box.left + box.width / 2, top + (Math.min(box.bottom, innerHeight) - top) / 2]
+      })
+      if (spot) await w.tap(...spot)
+      await page.waitForTimeout(90)
+    },
+    // 하나를 골라 누르고, 누른 단추의 글을 돌려준다. 누를 것이 없으면 null.
+    async press(prefer = null) {
+      const all = await buttons(),
+        list = all.filter((b) => !leave.test(b.text)),
+        liked = prefer ? list.filter((b) => prefer.test(b.text)) : []
+      // 더 고를 것이 없는 창은 닫고 나온다.
+      const pool = (liked.length ? liked : list.length ? list : all.filter((b) => b.inside)).map((b) => ({
+        ...b,
+        weight: (b.main ? 6 : 1) / (1 + 3 * (tried.get(b.text) || 0)),
+      }))
+      if (!pool.length) return null
+      let at = dice() * pool.reduce((n, b) => n + b.weight, 0)
+      const pick = pool.find((b) => (at -= b.weight) <= 0) || pool.at(-1)
+      tried.set(pick.text, (tried.get(pick.text) || 0) + 1)
+      // 사람처럼 화면을 밀어 그 자리를 진짜로 누른다.
+      const spot = await page.evaluate((i) => {
+        const n = document.querySelector(`[data-try="${i}"]`)
+        if (!n) return null
+        const now = n.getBoundingClientRect()
+        if (now.top < 60 || now.bottom > innerHeight * 0.8) n.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })
+        const box = n.getBoundingClientRect(),
+          at = [box.left + box.width / 2, box.top + box.height / 2],
+          top = document.elementFromPoint(...at),
+          free = !top || n.contains(top) || top.contains(n)
+        return { at, cover: free ? '' : top.tagName.toLowerCase() + '.' + String(top.className).split(' ')[0] }
+      }, pick.i)
+      if (!spot) return pick.text
+      // 한 번 덮여 있는 것은 지나가는 막일 수 있다. 눌러도 또 덮여 있으면 사람은 누를 수 없는 단추다.
+      if (spot.cover) {
+        const times = (blocked.get(pick.text) || 0) + 1
+        blocked.set(pick.text, times)
+        if (times > 1) {
+          w.wrong(`${spot.cover} 가 덮고 있어 누를 수 없는 단추 '${pick.text.slice(0, 24)}'`)
+          await page.evaluate((i) => document.querySelector(`[data-try="${i}"]`)?.click(), pick.i)
+          return pick.text
+        }
+      }
+      await w.tap(...spot.at)
+      return pick.text
+    },
+  }
+}

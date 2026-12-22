@@ -10,13 +10,13 @@
 | 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.9부터 스무 스테이지·120웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
 | 고스트 슬러거 (GHOST SLUGGER) | [ghost-slugger/](ghost-slugger/) | 자정의 을지로부터 인왕산까지 여섯 거리를 달리며 배트로 귀신을 날리는 2D 벨트스크롤 액션. 타자 네 명 중 한 명을 골라 도깨비공을 되치고, 금관 사냥과 쉼터 사이를 달리며 보스 6명에게 도전한다. 기본 난도 일반 봇 기준 전투는 약 36분. 1인용, 키보드·패드·터치 | <https://nydad.github.io/play-land/ghost-slugger/> (APK에는 아직 없다) |
-| K-입시 (Road to Univ) | [k-ipsi/](k-ipsi/) | 초3 합창단의 토요일부터 대입까지 아이와 열 번의 봄을 보낸다. 월별 육성, 가족 이야기, 원서와 수능 미니게임 | [웹에서 플레이](https://nydad.github.io/play-land/k-ipsi/) |
+| K-입시 (Road to Univ) | [k-ipsi/](k-ipsi/) | 초5 봄부터 대학 원서까지 한국 학부모로 사는 육성 게임. 계절마다 방향만 정하면 날짜가 저절로 흐르고, 일이 벌어지면 멈춰서 고른다 | [웹에서 플레이](https://nydad.github.io/play-land/k-ipsi/)(공개판은 1.0.1, 이 저장소의 소스는 2.0) |
 
 ## K-입시 — Road to Univ
 
-[실행과 조작](k-ipsi/README.md) · [검색형 검증 노트](k-ipsi/docs/QA.html) · [검증 기록](k-ipsi/docs/verification.md) · [기획서와 조사 자료](k-ipsi/docs/fieldnotes.md) · [PDF](k-ipsi/docs/K-ipsi.pdf) · [데이터북](k-ipsi/docs/Events.xlsx) · [첫 기획안](k-ipsi/docs/design.md)
+[실행과 조작](k-ipsi/README.md) · [1.0.1 리뷰와 2.0의 방향](k-ipsi/docs/review.md) · [이미지 제작 요청서](k-ipsi/docs/art-brief.md) · [사건 모음](k-ipsi/docs/stories/README.md)
 
-초3부터 고3, 선택하면 재수까지 이어지는 한국 가족 육성 게임이다. [플레이 점검표](k-ipsi/docs/checklist.md)와 [출처별 반영 내역](k-ipsi/docs/research-todo.md)에서 가족의 선택과 제도 자료를 함께 볼 수 있다.
+초5 봄부터 고3, 선택하면 재수까지 이어지는 한국 가족 육성 게임이다. 1.0 때 쓴 기획서와 조사 자료, 검증 기록은 [k-ipsi/README.md](k-ipsi/README.md)의 끝에 모아 두었다.
 
 ## 기존 게임 개발
 
@@ -49,7 +49,7 @@ npm test                                    # site-dist/를 /play-land/ 아래�
 | `sw.js` | 사이트의 서비스 워커 하나(캐시 `play-land-v1`). 첫 줄의 `build …`는 받아 두는 파일 전체의 해시다 |
 | `acorn-guard/`, `tuna-land/` | 사이트용 게임 빌드(`PLAY_LAND_SITE=1`, Vite). 페이지가 허브의 매니페스트를 가리키고, 메뉴에 `← play land` 단추가 있다 |
 | `ghost-slugger/` | 고스트 슬러거의 사이트용 빌드. Vite가 아니라 게임의 `scripts/build.mjs`(esbuild)를 `PLAY_LAND_SITE=1 … --outDir`로 부른다. 페이지 하나(스크립트를 안에 넣음)와 `assets/`의 그림, 허브 카드의 간판 `card.webp`(제목 포스터와 로고를 2:1로 자른 도트 그림). 타이틀 메뉴 맨 아래에 `← play land`가 있다. 게임 폴더의 `dist/`와 `release/`는 건드리지 않는다 |
-| `k-ipsi/` | 가족 육성 게임의 웹 빌드. `web.mjs`가 실행 파일·그림·글꼴·라이선스·표지 18개를 준비한다. 기획서와 검사용 자료는 저장소에 남긴다. |
+| `k-ipsi/` | 가족 육성 게임의 웹 빌드. `web.mjs`가 실행 파일·그림·글꼴·라이선스·표지를 준비한다. 기획서와 검사용 자료는 저장소에 남긴다. |
 | `acorn-guard/sw.js` | v2.0이 깔아 둔 게임 전용 서비스 워커를 물리는 사본(`hub/acorn-guard-sw.js`) |
 | `apk/` | APK 파일(있을 때만) |
 | `.nojekyll` | Jekyll 끄기 |

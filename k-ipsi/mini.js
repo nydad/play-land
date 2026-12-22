@@ -1,505 +1,14 @@
 'use strict'
-// 미니게임은 조작 도중에 비용을 쓰지 않는다. 결과 확정 시에만 월간 기록에 한 번 반영한다.
+// 이야기 중간에 잠깐 손을 쓰는 놀이들. 한 판 20~40초.
+// 효과는 여기서 바로 주지 않는다. 결과 화면(receiptView)이 뜰 때 한 번만 들어간다.
 function award(title, body, fx, scene, next = null, keep = false) {
-  applyEffects(s, fx)
-  note(s, title, body, scene.place, keep)
-  complete(title, body, fx, scene, next, false)
+  const head = tell(s, title),
+    text = tell(s, body)
+  miniRun = null
+  note(s, head, text, scene.place, keep)
+  complete(head, text, fx, scene, next, false)
 }
-function clinicView() {
-  const booked = [1, 2, 3].includes(s.plan.lesson),
-    week = s.flags.clinicNext ? '다음 주' : '이번 주'
-  const scene = { place: 4, who: 'self', mood: 'quiet' }
-  show(
-    scene,
-    '피부과 대기실',
-    '“얼굴 얘기 다른 사람한테는 안 했으면 좋겠어. 선생님한텐 그냥 진료라고만 해 줘.”',
-  )
-  const hours = s.flags.clinicNext ? 2 : 0
-  const plans = [
-    [
-      week + ' 수요일 17시',
-      booked ? '수업 한 번 결석 · 수강료 유지' : '자습을 하루 접고 일찍 귀가',
-      '현금-4 시간+2 부모시간+' + hours + ' 피로-4 신뢰+3',
-      '진료가 끝난 뒤 함께 천천히 걸어왔다. 한 번으로 다 끝나진 않는다고 했다.',
-    ],
-    [
-      week + ' 수요일 17시 + 보강',
-      booked ? '다음 달 보강 3h · 이동비 1만' : '다음 달 미뤄 둔 자습 3h',
-      '현금-' + (booked ? 5 : 4) + ' 시간+2 부모시간+' + hours + ' 성실+2 피로+3',
-      '“다음 달에는 꼭 쉬는 시간도 남겨 줘.” 시간을 다시 잡아 달력에 옮겼다.',
-    ],
-    [
-      week + ' 토요일 10시',
-      '대기 포함 4h · 주말 일정 변경',
-      '현금-4 시간+4 부모시간+' + (2 + hours) + ' 체력-3 자율+2',
-      '앉아서 기다리는 사이 아이가 직접 물어보고 싶은 말을 메모했다.',
-    ],
-  ]
-  write(
-    header('일정 조율　/　' + week, '진료 예약과 빈자리') +
-      noteBox(
-        booked
-          ? '수요일 17시부터 ' +
-              lessons[s.plan.lesson].name +
-              ' 수업. 토요일에는 가족이 함께 쉬기로 했다.'
-          : '수요일 17시는 자습 시간. 토요일에는 함께 쉬기로 했다.',
-        'post',
-      ) +
-      stack(
-        plans
-          .map(([t, small, fx, line], i) =>
-            btn(
-              t + '<small>' + small + ' · ' + fx.split(' ')[0].replace('현금-', '') + '만</small>',
-              () => {
-                if (i === 0 && booked) {
-                  s.flags.missed = s.turn
-                  s.flags.missedLesson = s.plan.lesson
-                }
-                if (i === 1) s.flags.follow = s.turn + 1
-                queueKey(s, 'mirror', 1)
-                award(
-                  '진료를 마치고',
-                  line + (booked && i === 0 ? ' 이번 달 수업은 한 회 쉬고 보강을 잡지 않았다.' : ''),
-                  fx + ' 스트레스-4',
-                  scene,
-                  null,
-                  true,
-                )
-              },
-              'option',
-            ),
-          )
-          .join(''),
-      ) +
-      balanceLine() +
-      '<p class="sub">게임 속 시간과 비용입니다. 필수 진료 비용이 모자라면 다음 달로 이월합니다.</p>',
-  )
-}
-function talkView() {
-  const t = s.temper,
-    what = t.reason ? '어디까지 알려지는 건지부터 설명해 줘.' : '애들이 다 알게 될까 봐 무서워.'
-  const requests = t.reason
-    ? ['학교에 확인할 범위를 적어 보자', '많이 놀랐겠다. 오늘은 말없이 걸을까?']
-    : ['지금 얼마나 놀랐을지 상상이 안 가.', '다음번엔 누구에게 연락할지 정하자.']
-  const steps = [
-    [
-      '친구 얘기는 나중에 해도 돼? 내 말도 들어볼 거야?',
-      ['누구랑 있었는지부터 말해 봐.', '어디부터 이야기하고 싶어?'],
-      1,
-    ],
-    [what, requests, 0],
-    [
-      t.order
-        ? '또 그러면 어떻게 해야 할지 미리 정하고 싶어.'
-        : '지금 여기서 다 결정하는 건 조금 부담돼.',
-      ['학교 상담 일정을 같이 적어 보자.', '우선 연락할 한 사람만 정해 둘까?'],
-      t.order ? 0 : 1,
-    ],
-  ]
-  const scene = { place: 21, who: 'self', mood: 'quiet' }
-  const draw = (i, aligned) => {
-    if (i === steps.length) {
-      queueKey(s, 'smokeHelp', 1)
-      const reply =
-        aligned >= 2
-          ? '“같이 가 주면 좋겠어.” 아이가 먼저 학교 상담 이야기를 꺼냈다.'
-          : '“내 얘기 언제 들어 줄 거야?” 한참 있다 사과하고 학교 선생님과 다음에 얘기할 자리를 마련했다.'
-      return award(
-        '학교에 다시 전화한 날',
-        reply,
-        aligned === 3
-          ? '신뢰+7 스트레스-4 자율+2'
-          : aligned === 2
-            ? '신뢰+3 스트레스-2'
-            : '스트레스+3 신뢰-1',
-        scene,
-        null,
-        true,
-      )
-    }
-    const [text, choices, best] = steps[i]
-    show(scene, s.name, '“' + text + '”')
-    write(
-      header('가족 대화　/　' + (i + 1) + '번째 말', '지금 필요한 한마디') +
-        noteBox(
-          '아이의 말에서 지금 필요한 것을 찾아보세요. 짧은 대화를 마치면 학교와 상담 일정을 잡습니다.',
-          'post',
-        ) +
-        stack(
-          choices
-            .map((answer, j) =>
-              btn('“' + answer + '”', () => draw(i + 1, aligned + (best === j ? 1 : 0)), 'option'),
-            )
-            .join(''),
-        ) +
-        '<p class="sub">학교별 생활지도 절차와 상담 지원은 다릅니다. 학교 선생님과 상황을 확인하고 필요한 도움을 구할 수 있습니다.</p>',
-    )
-  }
-  draw(0, 0)
-}
-function rideMap(q) {
-  const rain = q.raining
-  const house = (x, y, w, color, top, windows) => {
-    let pane = ''
-    for (let j = y + 6; j < 61; j += 10)
-      for (let k = 5; k < w - 6; k += 10)
-        pane += `<rect x="${x + k}" y="${j}" width="6" height="7" fill="${(j + k) % 4 === 1 ? '#ffd77b' : windows}"/>`
-    return `<rect x="${x}" y="${y}" width="${w}" height="${72 - y}" fill="${color}"/><rect x="${x - 2}" y="${y - 4}" width="${w + 4}" height="5" fill="${top}"/>${pane}`
-  }
-  const trees = [5, 72, 184, 191, 266, 341]
-    .map(
-      (x) =>
-        `<path d="M${x} 76 v-18" stroke="#57434d" stroke-width="4"/><path d="M${x - 8} 59v-9h4v-5h9v4h4v11h-4v4h-10v-5Z" fill="#406559"/><path d="M${x - 7} 57v-7h4v-4h7v4h-4v7Z" fill="#8baf67"/>`,
-    )
-    .join('')
-  const drops = !rain
-    ? ''
-    : Array.from(
-        { length: 47 },
-        (_, i) =>
-          `<path d="M${(i * 169) % 360} ${(i * 41) % 71} l-2 5" stroke="#fff" opacity=".56" stroke-width="1.5"/>`,
-      ).join('')
-  const showBus = q.driver === 2
-  const car = showBus
-    ? `<path fill="#e7a346" stroke="#43394c" stroke-width="2" d="M2 75H47V81H51V96H2Z"/><path fill="#fbe073" d="M4 77H44V90H4Z"/><path stroke="#486276" stroke-width="8" d="M7 82H13M16 82H22M25 82H31M35 82H43"/>`
-    : `<path d="M1 96V85H7L12 79H31L37 85H45V88H49V96Z" fill="${q.driver ? '#efb655' : '#e5795a'}" stroke="#43394c" stroke-width="2"/><path d="M11 86L15 81H21V86ZM24 81H30L34 86H24Z" fill="#d8f0f3"/>`
-  const carX = q.margin >= 0 ? 225 : Math.round(50 + (110 * q.deadline) / q.time)
-  const positions = [
-    ['하교', 43],
-    ['식사', 138],
-    ['별관', 302],
-  ]
-  const labels = positions
-    .map(
-      ([name, x], i) =>
-        `<g transform="translate(${x} 7)"><rect x="-23" y="-2" width="46" height="21" rx="3" fill="${i === 1 && q.meal === 2 ? '#465370' : '#302c48'}"/><text text-anchor="middle" x="0" y="13" fill="#fff1bf" font-size="13" font-weight="700">${i === 1 && q.meal === 2 ? '간식' : name}</text></g>`,
-    )
-    .join('')
-  const progress = q.margin >= 0 ? '#24745d' : '#aa3e3a'
-  return `<div class="rideMap"><svg viewBox="0 0 360 106" role="img" aria-label="${q.bypass ? '우회 도로' : showBus ? '학원 셔틀' : '학교 앞 큰길'}로 가면 ${q.fmt} 도착" shape-rendering="crispEdges">
- <rect width="360" height="106" fill="${rain ? '#93adbd' : '#ffd28d'}"/>
- <path fill="${rain ? '#bbccd2' : '#ffe2ac'}" d="M0 24h70V19H108v-7h21v5h48v7h40v6h90v-5h40v-4h13v44H0Z"/>
- ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => house(i * 41 - 12, 38 - ((i * 11) % 20), 35, rain ? '#95a1b2' : '#cda197', '#ad8d96', rain ? '#bdd0d6' : '#f1be96')).join('')}
- ${house(13, 39, 56, '#f5ce8d', '#894253', '#648496')}
- <path d="M25 36v-4h8v-5h15v5h7v5" fill="#a55056"/><rect x="37" y="30" width="9" height="8" fill="#fff6cd"/>
- ${house(110, 46, 56, '#efd29c', '#783b50', '#8b6271')}
- <rect x="105" y="48" width="65" height="10" fill="#cc5a51"/>
- <path d="M109 53H168" stroke="#ffe5ac" stroke-dasharray="7 7" stroke-width="10"/>
- ${house(278, 31, 49, '#677994', '#38465f', '#accfe1')}
- <rect x="270" y="44" width="15" height="31" fill="#915261"/><rect x="271" y="45" width="12" height="26" fill="#f5b769"/>
- <rect x="0" y="72" width="360" height="34" fill="#57536a"/>
- <path d="M0 73H360" stroke="#e3d5bd" stroke-width="5"/><path d="M0 95H360" stroke="#e1c274" stroke-width="2" stroke-dasharray="15 8"/>
- <path d="M316 80H344" stroke="#faf4dc" stroke-width="18" stroke-dasharray="4 3"/>
- ${trees}<g transform="translate(${carX} 0)">${car}<path stroke="#fff5c7" stroke-width="4" d="M45 90h4"/><path stroke="#322e46" stroke-width="8" d="M8 96h9M35 96h9"/><path stroke="#c2c5cd" stroke-width="4" d="M10 96h5M37 96h5"/></g>
- ${drops}${labels}
- </svg><div class="ruler" aria-hidden="true"><span style="flex-basis:${(100 * q.ride) / 60}%"></span><span style="flex-basis:${(100 * q.eating) / 60}%"></span><span style="flex-basis:${(100 * q.walk) / 60}%"></span><b style="left:calc(${(q.deadline / 60) * 100}% - 2px);background:${progress}"></b></div>
- <div class="space"><small>이동 ${q.ride}분 · 식사 ${q.eating}분 · 도보 4분</small><b style="color:${progress}">${q.fmt}</b></div></div>`
-}
-function routeView() {
-  const scene = { place: 7, who: 'self' }
-  const draw = (mode, meal, late, detour = false, still = true) => {
-    const q = pickupPlan(s, mode, meal, late, detour)
-    show(
-      scene,
-      s.name + '의 문자',
-      '“17시 하교! 수업은 17시 30분, 별관까지 마지막 4분은 걸어가야 해.”',
-      '<div class="paperMini">' +
-        towns[s.area][0] +
-        '　' +
-        (q.raining ? '비가 와서 큰길은 4분 더 걸려요.' : '학교 앞 큰길이 한산합니다.') +
-        '</div>',
-      { still },
-    )
-    const modeBtns = q.modes
-      .map(([label, n], i) =>
-        btn(
-          label + '<small>' + n + '분</small>',
-          () => draw(i, meal, late, i !== 2 && q.bypass),
-          mode === i ? 'on' : '',
-          i === 1 && s.partner.hours - s.extra.동반시간 < 2,
-        ),
-      )
-      .join('')
-    const foodBtns = q.meals
-      .map(([label, n], i) =>
-        btn(
-          label + '<small>' + (n ? n + '분' : '지금은 간식') + '</small>',
-          () => draw(mode, i, late, q.bypass),
-          meal === i ? 'on' : '',
-        ),
-      )
-      .join('')
-    write(
-      header('라이딩 퍼즐　/　17시 출발', '30분 안에 도착할까?') +
-        rideMap(q) +
-        '<div class="three">' +
-        modeBtns +
-        '</div>' +
-        (mode === 2
-          ? '<p class="sub">셔틀은 정해진 노선으로만 달립니다.</p>'
-          : btn(
-              q.bypass
-                ? '큰길로 돌아가기'
-                : '우회 도로 · ' + (q.raining ? 8 : 4) + '분 단축, 1만 원 추가',
-              () => draw(mode, meal, late, !q.bypass),
-              'text wide',
-            )) +
-        '<div class="three">' +
-        foodBtns +
-        '</div>' +
-        noteBox(
-          field('도착 예상', q.fmt + ' · ' + q.cost + '만 원') +
-            field('입실 마감', late ? '18:00' : '17:30') +
-            field(q.margin >= 0 ? '남은 시간' : '늦는 시간', Math.abs(q.margin) + '분'),
-          q.margin >= 0 ? 'tip' : 'alert',
-        ) +
-        (q.reason ? noteBox(q.reason, 'alert') : '') +
-        row(
-          btn(late ? '원래 반으로' : '늦은 반 문의', () => draw(mode, meal, !late, q.bypass), 'pale') +
-            btn(
-              '일정 확정',
-              () => {
-                s.plan.drive = mode
-                award('별관에 도착한 시각', q.fmt + '. ' + q.result, q.fx, {
-                  place: meal === 1 ? 14 : 7,
-                  who: 'self',
-                  mood: q.margin >= 0 ? 'cheer' : 'kids',
-                })
-              },
-              'gold',
-              !!q.reason,
-            ),
-        ) +
-        '<p class="sub">오늘은 체험 수업입니다. 다음 달력에도 쓸 이동 수단은 나중에 바꿀 수 있어요. 늦은 반은 저녁 시간을 더 씁니다.</p>' +
-        (s.현금 < 4
-          ? btn(
-              '이번엔 체험만 쉬고 집에 가기',
-              () =>
-                award(
-                  '학원 앞 길을 익혔다',
-                  '오늘은 집에서 쉬고 학교 질문 시간을 알아보기로 했다.',
-                  '피로-3 신뢰+1',
-                  { place: 7, who: 'self' },
-                ),
-              'mint wide',
-            )
-          : ''),
-    )
-  }
-  draw(0, 0, false, false, false)
-}
-
-function rubricView() {
-  const senior = year(s) > 6,
-    scene = { place: 2, who: 'teacher' }
-  const clues = senior
-    ? ['자료의 출처', '수치 비교', '일반화의 한계']
-    : ['구체적인 장면', '자기 해석', '친구 질문에 답하기']
-  const answers = senior
-    ? [
-        ['우리 반 29명 익명 설문 · 4월 2일', 0],
-        ['셔틀 12명, 도보 9명, 기타 8명', 1],
-        ['다른 학년의 통학 방식은 더 살펴야 한다', 2],
-        ['우리 학교는 다 셔틀을 탄다', -1],
-        ['분홍색과 보라색 그래프', -1],
-        ['어디서 본 표에서 절반이 넘었다', -1],
-      ]
-    : [
-        ['마지막 쪽에서 주인공은 편지를 접었다', 0],
-        ['나는 미안하다는 말이 아직 어렵다고 읽었다', 1],
-        ['왜냐고? 문을 두 번 두드리고 물러났잖아', 2],
-        ['제목을 네 가지 색깔로 칠했다', -1],
-        ['뒷표지 해설을 그대로 읽었다', -1],
-        ['무슨 질문이든 답을 미리 외워 뒀다', -1],
-      ]
-  const cards = answers
-    .map((a, i) => ({ ...{ text: a[0], type: a[1] }, order: roll(s, 'rubric' + i) }))
-    .sort((a, b) => a.order - b.order)
-  const title = senior ? '우리 반은 어떻게 등교할까?' : '소설 한 편, 나만의 해석'
-  const draw = (chosen, still = false) => {
-    show(
-      scene,
-      '교실　·　' + s.name + '의 시점',
-      '“선생님이 나눠 준 채점표가 여기 있어. 준비한 말 중에 세 개만 골라야 해.”',
-      '',
-      { still },
-    )
-    write(
-      header((senior ? '고2 사회' : '중2 국어') + '　/　수업 중 발표', title) +
-        noteBox('<b>채점 기준</b><br>' + clues.join('　·　'), 'post') +
-        stack(
-          cards
-            .map((card, i) =>
-              btn(
-                (chosen.includes(i) ? '✓ ' : '') + card.text,
-                () => draw(chosen.includes(i) ? chosen.filter((j) => j !== i) : [...chosen, i], true),
-                chosen.includes(i) ? 'on option' : 'option',
-                !chosen.includes(i) && chosen.length >= 3,
-              ),
-            )
-            .join(''),
-        ) +
-        btn(
-          '발표하기　' + chosen.length + ' / 3',
-          () => {
-            const match = chosen.map((j) => cards[j].type),
-              miss = clues.filter((v, i) => !match.includes(i)),
-              n = 3 - miss.length
-            if (senior) {
-              s.portfolio += n * 0.33
-              s.flags.presentation = n
-            }
-            award(
-              title,
-              (n === 3
-                ? '“제시된 기준 세 가지를 모두 보여 줬네요.”'
-                : '선생님이 ‘' + miss.join(' · ') + '’ 옆에 연필로 동그라미를 쳤다.') +
-                (senior
-                  ? ' 이번 학기 사회 수행에 기록했다.'
-                  : ' 다음엔 내 말로 한 문장을 더 해 보겠단다.'),
-              '표현+' + Math.max(n, 1) + ' 성실+2' + (n >= 2 ? ' 열정+3' : ''),
-              { ...scene, mood: n === 3 ? 'cheer' : 'kids' },
-              null,
-              true,
-            )
-          },
-          'gold primary wide',
-          chosen.length !== 3,
-        ),
-    )
-  }
-  draw([])
-}
-function experimentView() {
-  const scene = { place: 11, who: 'child', mood: 'focus' }
-  const parts = [
-    [
-      '변인 통제',
-      '두 컵에서 단열재만 다르게 하려면?',
-      ['시작 온도와 물의 양을 맞춘다', '같은 컵을 쓰되 물의 양을 바꾼다', '한쪽에만 뚜껑을 닫는다'],
-      3,
-      '물의 양과 시작 온도, 뚜껑 상태를 같게 해야 비교할 수 있다.',
-    ],
-    [
-      '표와 단위',
-      '3분 간격으로 온도를 쟀다. 가로축과 세로축은?',
-      ['시간(분) · 온도(℃)', '회차 · 컵의 색', '온도(℃) · 시간(분)'],
-      3,
-      '시간에 따른 온도 변화라서 가로축에 시간, 세로축에 온도를 썼다.',
-    ],
-    [
-      '해석과 한계',
-      '6분에만 A의 온도가 급하게 떨어졌다. 친구가 그때 뚜껑을 열었다.',
-      [
-        '원자료와 상황을 남기고 재측정한다',
-        '6분 값을 3분과 9분 사이로 덮어쓴다',
-        'A의 단열재는 항상 열을 더 빨리 잃는다',
-      ],
-      4,
-      '이상값도 원래 기록에 남긴다. 뚜껑이 열린 조건의 영향을 따로 확인해야 한다.',
-    ],
-  ]
-  const draw = (i, score, feedback) => {
-    if (i >= 3) {
-      const data = labComponents(s, score),
-        { mid, oral } = data,
-        weighted = labTotal(data, 80)
-      const report = feedback.map((line) => '<p>' + line + '</p>').join('')
-      show(
-        { ...scene, mood: score >= 7 ? 'cheer' : 'kids' },
-        '실험 점수를 받은 날',
-        '“아, 점수가 이렇게 합쳐지는 거구나. 틀린 데는 연필로 써 둘래.”',
-      )
-      write(
-        header('평가 계획　/　가상의 1학기 통합과학', '기말이 80점이면 ' + weighted + '점') +
-          noteBox(
-            field('중간 ' + mid + ' × 30%', round(mid * 0.3)) +
-              field('기말 가정 80 × 30%', 24) +
-              field('구술 ' + oral + '/10 × 20%', oral * 2) +
-              field('실험 ' + score + '/10 × 20%', score * 2),
-            'tip',
-          ) +
-          '<small>기말 점수는 예시예요. 7월 성적표에는 실제 게임 속 기말 성적을 반영합니다.</small>' +
-          report +
-          btn(
-            '실험 노트 보관',
-            () => {
-              s.flags.labReport = data
-              s.portfolio += score * 0.17
-              award(
-                '단열재 실험 기록',
-                '실험 수행 ' +
-                  score +
-                  '/10점. 실험 1점은 학기 성적 2점이다. 다음에 비슷한 질문을 받으면 어떤 조건을 바꿨는지 설명할 수 있다.',
-                score >= 7 ? '성실+2 열정+3' : '자율+2',
-                scene,
-                null,
-                true,
-              )
-            },
-            'gold wide',
-          ),
-      )
-      return
-    }
-    const [name, q, options, points, why] = parts[i]
-    show(scene, s.name + '의 실험 노트', q)
-    const order = [0, 1, 2].sort((a, b) => roll(s, 'exp' + i + a) - roll(s, 'exp' + i + b))
-    write(
-      header('수행평가　/　' + (i + 1) + ' 단계 · ' + points + '점', name) +
-        noteBox(
-          '<table><tr><th>경과</th><td>0분</td><td>3분</td><td>6분</td><td>9분</td></tr><tr><th>A (℃)</th><td>80</td><td>76</td><td>61</td><td>60</td></tr><tr><th>B (℃)</th><td>80</td><td>74</td><td>69</td><td>65</td></tr></table>',
-          'post',
-        ) +
-        stack(
-          order
-            .map((j) =>
-              btn(
-                options[j],
-                () =>
-                  draw(i + 1, score + (j === 0 ? points : 0), [
-                    ...feedback,
-                    (j === 0 ? '✓ ' : '△ ') + why,
-                  ]),
-                'option',
-              ),
-            )
-            .join(''),
-        ) +
-        '<p class="sub">수업 시간 · 개인 기록지. 실험 점수 10점 중 변인 3점, 표와 단위 3점, 해석 4점입니다.</p>',
-    )
-  }
-  draw(0, 0, [])
-}
-function rushView() {
-  const dorm = s.repeatMode === 3 && monthInSchool(s) < 10
-  const scene = { place: 3, who: 'self', tag: '토요일 현강 · 접수 1분 전' }
-  show(
-    scene,
-    '우리 집 단체방',
-    dorm
-      ? '“기숙사 특강도 신청이 따로야. 오답반에 자리가 하나 났대!”'
-      : '“수학 오답반이 딱 한 자리 남았대! 오후에는 친구랑 약속했어.”',
-  )
-  const drive = dorm ? '기숙 프로그램에 포함' : '월 54만 원 · 학원가 편도 ' + towns[s.area][3] + '분'
-  write(
-    header('미니게임　/　온라인 수강 신청', '현강 접수 광클') +
-      noteBox(
-        '<b>토요일 오전 · 오답반</b><br>' +
-          drive +
-          '<br><small>접수 뒤 수강 여부는 가족이 정해요.</small>',
-        'post',
-      ) +
-      '<p>3초 뒤 문이 열립니다. 원하는 반을 찾고 <b>수강 신청 → 접수 확정</b>까지 5초 안에 누르세요. 다른 반을 누르면 시간이 줄어요.</p>' +
-      stack(
-        btn('광클 시작', () => runRush(true), 'gold primary') +
-          btn('시간 제한 없이 접수', () => runRush(false), 'mint') +
-          btn('지금 일정 유지', () => done(), 'pale'),
-      ) +
-      '<small>키보드는 숫자 1~4로 반을 고르고 Enter로 신청과 확정을 합니다. 시간 제한 없이도 같은 보상을 받을 수 있어요.</small>',
-  )
-}
-// 배경 탭으로 가거나 수첩을 읽는 동안은 반응 시간에서 뺀다.
+// 다른 탭으로 가거나 수첩을 읽는 동안은 놀이 시계도 멈춘다.
 function miniClock() {
   let pausedAt = null,
     skipped = 0
@@ -521,657 +30,3426 @@ function miniClock() {
 }
 document.addEventListener('visibilitychange', () => miniRun?.clock?.sync())
 document.getElementById('pop').addEventListener('close', () => miniRun?.clock?.sync())
-function runRush(timed) {
-  const list = [
-    '토요일 오전 · 오답반',
-    '토요일 오후 · 오답반',
-    '일요일 오전 · 오답반',
-    '토요일 오전 · 개념반',
-  ]
-  const order = [0, 1, 2, 3].sort((a, b) => roll(s, 'class' + a) - roll(s, 'class' + b))
-  const scene = { place: 1, who: 'self', tag: '현강 접수창' }
-  show(
-    scene,
-    '접수 도우미',
-    '토요일 오전 · 오답반을 찾아주세요. 신청과 확정까지 마쳐야 자리가 납니다.',
-    '',
-    { view: 'race', still: true },
-  )
-  const clock = miniClock(),
-    start = clock.now() + (timed ? 3000 : 0)
-  let step = 0,
-    penalty = 0,
-    last = -1
-  const remain = () => start + 5000 - clock.now() - penalty
-  const ready = () => clock.now() >= start
-  function finish(ok) {
-    if (view !== 'race') return
+// 놀이마다 쓰는 도구. 다른 파일과 이름이 겹치지 않게 한 묶음으로 둔다.
+const miniKit = (() => {
+  const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  const t = (text) => tell(s, text)
+  const el = (key) => document.querySelector('#paper [data-m="' + key + '"]')
+  const sfx = (name) => typeof Sound !== 'undefined' && Sound.sfx(name)
+  const talk = (scene, name, line) => show(scene, t(name), t(line))
+  // 놀이 앞의 한 장: 누가 뭐라고 했는지, 규칙 한 문장, 시작하는 방법.
+  function intro(o) {
     miniRun = null
-    chime(ok ? [523, 659, 784] : [392, 311], true)
-    rushResult(ok)
-  }
-  function attempt(i) {
-    if (!ready() || view !== 'race') return
-    if (timed && remain() <= 0) return finish(false)
-    if (!step && i !== 0) {
-      penalty += 700
-      $('feedback').textContent = timed
-        ? '다른 반입니다. 0.7초 차감'
-        : '다른 반입니다. 오전 오답반을 찾아보세요.'
-      return
-    }
-    if (++step === 3) return finish(true)
-    chime([590 + step * 80])
-    draw()
-  }
-  function draw() {
-    const body = step
-      ? btn(step === 1 ? '수강 신청' : '접수 확정', () => attempt(0), 'gold wide primary')
-      : '<div class="two" id="lecture">' +
-        order.map((i, k) => btn(k + 1 + '. ' + list[i], () => attempt(i), '', !ready())).join('') +
-        '</div>'
+    talk(o.scene, o.name, o.line)
+    const slow = o.slow
+      ? btn('천천히 하기<small>' + (o.slowNote || '시간 제한이 없어요') + '</small>', o.slow, 'mint')
+      : ''
     write(
-      header('실시간 접수　/　정원 1명', '토요일 오전 · 오답반') +
-        '<div id="counter" class="clock" aria-live="off">' +
-        (timed ? '3' : '접수 중') +
-        '</div>' +
-        '<div id="feedback" class="result">' +
-        (step === 1
-          ? '오전 오답반 · 자리 선택 완료'
-          : step === 2
-            ? '신청서 전송 완료 · 확정 대기'
-            : ready()
-              ? '지금 접수하세요.'
-              : '열릴 때까지 기다려 주세요.') +
-        '</div>' +
-        body +
-        btn('대기 신청으로', () => finish(false), 'text wide'),
+      header(t(o.tag), t(o.title)) +
+        '<p class="mini-rule">' +
+        t(o.rule) +
+        '</p>' +
+        (o.art || '') +
+        (o.picks || btn(t(o.start), o.go, 'gold primary wide')) +
+        '<div class="mini-pair mini-other">' +
+        slow +
+        btn(t(o.skip), o.pass, slow ? 'pale' : 'pale wide') +
+        '</div>',
     )
-    if (timed) update()
   }
-  function update() {
-    if (view !== 'race') return
-    const n = remain(),
-      left = Math.ceil(n / 100) / 10
-    if (n <= 0) return finish(false)
-    const counter = $('counter')
-    if (ready()) {
-      if ($('lecture')?.querySelector('button:disabled')) {
-        $('lecture')
-          .querySelectorAll('button')
-          .forEach((b) => (b.disabled = false))
-        $('feedback').textContent = '지금 접수하세요.'
-        chime([880])
-      }
-      counter.className = 'clock green'
-      counter.textContent = left.toFixed(1) + '초'
-    } else {
-      const tick = Math.ceil((start - clock.now()) / 1000)
-      if (tick !== last) {
-        chime([440])
-        last = tick
-      }
-      counter.textContent = tick
+  // 놀이판. 좁은 화면에서는 그림을 접어 한눈에 들어오게 한다.
+  function play(scene, name, line) {
+    show(scene, t(name), t(line), '', { view: 'race' })
+    miniRun = { clock: miniClock() }
+  }
+  function loop(step, key) {
+    const clock = miniClock(),
+      run = { clock, key }
+    let last = clock.now()
+    miniRun = run
+    const tick = () => {
+      if (miniRun !== run || view !== 'race') return
+      const now = clock.now(),
+        dt = Math.min(70, now - last)
+      last = now
+      if (dt > 0) step(dt)
+      if (miniRun === run) requestAnimationFrame(tick)
     }
+    requestAnimationFrame(tick)
+    return run
   }
-  miniRun = {
-    type: 'rush',
-    clock,
-    key: (key) => {
-      if (step && key === 'Enter') attempt(0)
-      else if (!step && ['1', '2', '3', '4'].includes(key)) attempt(order[+key - 1])
-    },
+  // 놀이를 그만두거나 다른 화면으로 가면 뒤늦게 터지지 않는다.
+  function after(ms, fn) {
+    const run = miniRun
+    setTimeout(() => {
+      if (miniRun === run && view === 'race') fn()
+    }, ms)
   }
-  draw()
-  if (timed) timer = setInterval(update, 32)
-}
-function rushResult(ok) {
-  const number = 1 + Math.floor(roll(s, 'number') * 8),
-    seat = ok || roll(s, 'waiting') < 0.52 - number * 0.035
-  const dorm = s.repeatMode === 3 && monthInSchool(s) < 10
-  const scene = { place: 3, who: 'child', mood: seat ? 'cheer' : 'kids' }
-  show(
-    scene,
-    '학원 문자',
-    ok
-      ? '오전반 접수 성공. 수강 의사를 확인해 주세요.'
-      : '대기 ' +
-          number +
-          '번입니다. ' +
-          (seat ? '잠시 뒤 취소 자리가 났습니다.' : '이번 달에는 자리가 나지 않았습니다.'),
-  )
-  function choose(yes) {
-    if (yes) {
-      if (dorm) {
-        s.examPractice += 0.7
-        s.extra.시간 += 4
-      } else {
-        s.flags.classUntil = s.turn + 2
-        s.plan.lesson = 3
-        s.plan.subject = 1
+  function pop(key, text, kind = '') {
+    const box = typeof key === 'string' ? el(key) : key
+    if (!box) return
+    const bit = document.createElement('span')
+    bit.className = 'mini-pop ' + kind
+    bit.textContent = text
+    bit.setAttribute('aria-hidden', 'true')
+    box.append(bit)
+    setTimeout(() => bit.remove(), 950)
+  }
+  function flash(key, cls, ms = 380) {
+    const box = typeof key === 'string' ? el(key) : key
+    if (!box) return
+    box.classList.remove(cls)
+    void box.offsetWidth
+    box.classList.add(cls)
+    setTimeout(() => box.classList.remove(cls), ms)
+  }
+  function shake(key) {
+    flash(key, 'mini-shake')
+    if (!quiet()) navigator.vibrate?.(35)
+  }
+  // 누르고 있는 동안만 켜지는 단추. 손가락이 밖으로 미끄러져도 놓친 것으로 치지 않는다.
+  function hold(key, on, off) {
+    const box = el(key)
+    box.addEventListener('pointerdown', (e) => {
+      e.preventDefault()
+      box.setPointerCapture?.(e.pointerId)
+      on()
+    })
+    for (const type of ['pointerup', 'pointercancel']) box.addEventListener(type, off)
+    box.addEventListener('contextmenu', (e) => e.preventDefault())
+  }
+  // 글자로 그린 작은 도트 그림. 한 글자가 한 칸이다.
+  function sprite(rows, colors, cls = '', label = '') {
+    const w = Math.max(...rows.map((r) => r.length))
+    let dots = ''
+    rows.forEach((r, y) => {
+      for (let x = 0; x < r.length; ) {
+        const c = r[x]
+        let n = 1
+        while (r[x + n] === c) n++
+        if (colors[c]) dots += `<rect x="${x}" y="${y}" width="${n}" height="1" fill="${colors[c]}"/>`
+        x += n
       }
-    }
-    const label = yes
-      ? dorm
-        ? '기숙사 오답 특강을 예약했다.'
-        : '이번 달부터 세 달간 현강을 선택할 수 있다. 수업료는 실제로 가는 달에만 지출한다.'
-      : seat
-        ? '자리를 다른 집에 넘기고 기존 수업을 이어 갔다.'
-        : '학교에서 수학 선생님께 질문할 시간을 받았다.'
-    award('토요일 오답반', label, yes ? '열정+3' : seat ? '자율+2' : '수학+1', scene)
+    })
+    return (
+      `<svg class="mini-dot ${cls}" viewBox="0 0 ${w} ${rows.length}" shape-rendering="crispEdges" ` +
+      (label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"') +
+      `>${dots}</svg>`
+    )
   }
-  write(
-    header(ok ? '마감 전 접수' : '대기 ' + number + '번', seat ? '한 자리 잡았다!' : '대기 마감') +
-      balanceLine() +
-      stack(
-        (seat
-          ? btn(
-              dorm ? '기숙 특강 참여 · 4h' : '현강 일정에 담기 · 월 54만',
-              () => choose(true),
-              'gold primary',
-            )
-          : '') + btn(seat ? '기존 일정 유지' : '교내 질문 시간 잡기', () => choose(false), 'mint'),
-      ),
-  )
-}
-document.addEventListener('keydown', (e) => {
-  if (
-    !miniRun?.key ||
-    view !== 'race' ||
-    $('pop').open ||
-    e.repeat ||
-    e.altKey ||
-    e.metaKey ||
-    e.ctrlKey
-  )
-    return
-  if (['1', '2', '3', '4', 'Enter', ' '].includes(e.key)) {
-    if ((miniRun.type === 'rush' && e.key === ' ') || (miniRun.type === 'pray' && e.key === 'Enter'))
-      return
+  // 아이의 상반신. up 고개를 든 얼굴, down 숙인 얼굴, talk 말하는 얼굴, hide 앞머리로 가린 얼굴
+  function bust(pose = 'up', cls = '') {
+    const long = s.family.girl,
+      h = (a, b) => (long ? a : b)
+    const top = [
+      '.....hhhhhh.....',
+      '...hhhhhhhhhh...',
+      '..hhhhhhhhhhhh..',
+      h('..hhhhhhhhhsHh..', '..hhhhhhhhhhhh..'),
+    ]
+    const neck = [
+      h('.hhh.ffffff.hhh.', '.....ffffff.....'),
+      h('.hh.cccccccc.hh.', '....cccccccc....'),
+      '...cccwwwwccc...',
+      '..cccccwwccccc..',
+      '..cccccccccccc..',
+    ]
+    const face =
+      pose === 'down'
+        ? [
+            '..hhhhhhhhhhhh..',
+            '..hhhhhhhhhhhh..',
+            h('..hhfhhffhhfhh..', '..hhfhhffhhfhh..'),
+            h('..hffffffffffh..', '..ffffffffffff..'),
+            h('..hflllfflllfh..', '..fflllfflllff..'),
+            h('..hhffffffffhh..', '...ffffffffff...'),
+          ]
+        : [
+            h('..hhfhhffhhfhh..', '..hhfhhffhhfhh..'),
+            pose === 'hide'
+              ? h('..hhhhhhhhhhhh..', '..hhhhhhhhhhhh..')
+              : h('..hffffffffffh..', '..ffffffffffff..'),
+            pose === 'hide'
+              ? h('..hhfhhhhhhfhh..', '..hhfhhhhhhfhh..')
+              : h('..hffeffffeffh..', '..fffeffffefff..'),
+            pose === 'hide'
+              ? h('..hffffffffffh..', '..ffffffffffff..')
+              : h('..hfbeffffebfh..', '..ffbeffffebff..'),
+            h('..hffffffffffh..', '...ffffffffff...'),
+            pose === 'talk'
+              ? h('..hhfffoofffhh..', '....ffoooff.....')
+              : h('..hhffffmmffhh..', '....ffffmmff....'),
+          ]
+    return sprite(
+      [...(pose === 'down' ? ['................'] : []), ...top, ...face, ...neck].slice(0, 15),
+      {
+        h: '#3d2c3c',
+        H: '#3d2c3c',
+        s: '#ffd057',
+        f: '#f6cfae',
+        b: '#eda38e',
+        e: '#2c2133',
+        l: '#7a5a58',
+        m: '#b0604f',
+        o: '#8c3d3a',
+        c: stage(s) ? '#3f4a6b' : '#e0a23a',
+        w: '#fffdf4',
+      },
+      cls,
+    )
+  }
+  // 손에 드는 작은 가방의 무늬
+  const weaves = {
+    check: ['.1..1.', '121212', '212121', '121212', '212121', '121212'],
+    line: ['.1..1.', '111111', '222222', '111111', '222222', '111111'],
+    heart: ['.1..1.', '121121', '122221', '122221', '112211', '111111'],
+    plain: ['.1..1.', '111111', '111111', '111111', '111111', '111111'],
+  }
+  // 까만 롱패딩을 입은 수험생. back 이면 뒷모습이고, 가방이 없으면 어른이다.
+  function kid(bag, look, back = false, cls = '') {
+    const face = back ? ['..hhhhhhhh..', '..hhhhhhhh..', '...hhhhhh...'] : ['..hhffffhh..', '..hfeffefh..', '...ffffff...']
+    const body = [
+      '...hhhhhh...',
+      '..hhhhhhhh..',
+      ...face,
+      '..cccccccc..',
+      '.pppppppppp.',
+      'pPPPPPPPPPPp',
+      'pppppppppppp',
+      'pPPPPPPPPPPp',
+      'ffpppppppppp',
+      '.PPPPPPPPP..',
+      '.ppppppppp..',
+      '.PPPPPPPPP..',
+      '..ppppppp...',
+      '...tt..tt...',
+      '...tt..tt...',
+      '..www..www..',
+    ]
+    const hands = bag && weaves[bag[1]]
+    const rows = body.map((r, y) => (hands && y >= 10 && y < 16 ? r.slice(0, 10) + hands[y - 10] : r + '....'))
+    return sprite(
+      rows,
+      {
+        h: look.hair,
+        f: '#f3c9a5',
+        e: '#33283c',
+        c: look.scarf,
+        p: look.coat || '#2a2733',
+        P: look.fold || '#403b4d',
+        t: '#55506a',
+        w: '#efe9dd',
+        1: bag?.[2],
+        2: bag?.[3],
+      },
+      cls,
+    )
+  }
+  const mix = (list, key) =>
+    list
+      .map((v, i) => [roll(s, key + '/' + i), v])
+      .sort((a, b) => a[0] - b[0])
+      .map((v) => v[1])
+  const keyHint = (text) => '<p class="mini-hint">' + text + '</p>'
+  const bar = '<div class="mini-bar"><i data-m="bar"></i></div>'
+  const drain = (ratio) => {
+    const b = el('bar')
+    if (!b) return
+    b.style.transform = 'scaleX(' + Math.max(0, Math.min(1, ratio)) + ')'
+    b.className = ratio < 0.3 ? 'low' : ''
+  }
+  const sir = () => (s.family.mom ? '어머님' : '아버님')
+  return {
+    quiet, t, el, sfx, talk, intro, play, loop, after, pop, flash, shake, hold, sprite, bust, kid, weaves, mix, keyHint, bar, drain, sir,
+  }
+})()
+// 놀이 중에만 받는 글쇠. 다른 단추에 초점이 있으면 그 단추가 먼저다.
+for (const type of ['keydown', 'keyup'])
+  document.addEventListener(type, (e) => {
+    if (!miniRun?.key || view !== 'race' || $('pop').open || e.altKey || e.metaKey || e.ctrlKey) return
+    if (!['1', '2', '3', '4', 'Enter', ' ', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return
+    const focus = document.activeElement?.closest?.('button, a, input, select, summary')
+    if ((e.key === 'Enter' || e.key === ' ') && focus && !focus.dataset.m) return
     e.preventDefault()
-    miniRun.key(e.key)
+    if (!e.repeat) miniRun.key(e.key, type === 'keydown')
+  })
+// 현강 접수. 10시 정각에 한 번, 기다리는 동안은 참기, 들어가면 빨리.
+function rushView() {
+  const { t, el, sfx, talk, intro, play, loop, after, pop, shake, mix, keyHint, sir } = miniKit
+  const dorm = s.repeatMode === 3 && s.turn % 12 < 10
+  const scene = { place: 'screen', who: 'me', face: 'uneasy', alarm: 'academy' }
+  // 자리를 잡으면 시간표의 어느 날이 바뀔지 먼저 보고, 그 요일 반을 찾게 한다.
+  const seatDay = () => {
+    if (dorm || typeof changeBoard !== 'function' || s.board.includes('live:1')) return -1
+    const copy = structuredClone(s)
+    copy.flags.classUntil = s.turn + 5
+    changeBoard(copy, '+live:1')
+    return copy.board.findIndex((k, i) => k === 'live:1' && s.board[i] !== k)
   }
-})
-
-const prayers = [
-  [
-    '절에서 기도하기',
-    18,
-    '산사 마당에 어제 내린 낙엽이 그대로다. 발걸음을 멈추고 아이 이름을 떠올렸다.',
-  ],
-  [
-    '성당에서 기도하기',
-    19,
-    '작은 촛불 앞에서 쥐고 있던 손을 폈다. 오늘 아침 잠이 덜 깬 아이 얼굴이 떠올랐다.',
-  ],
-  [
-    '교회에서 기도하기',
-    20,
-    '예배당 창으로 햇살이 기울었다. 조용히 기도한 뒤, 돌아가서 해 줄 말을 골랐다.',
-  ],
-  [
-    '집에서 편지 쓰기',
-    21,
-    '첫 공연 때 찍어 둔 사진을 꺼냈다. 빈 종이에 오래전 아이가 하던 말을 하나 적었다.',
-  ],
-]
-function prayView() {
-  const acted = s.actions.some((a) => a.key === 'luck')
-  const luck = actions.find((a) => a.key === 'luck')
-  show(
-    { place: 12, who: 'parents' },
-    parents(s)[1],
-    '“수능 전에는 우리도 마음을 좀 가라앉히자. 당신은 어디가 좋겠어?”',
-  )
-  const reason = acted ? '' : actionReason(s, luck)
-  write(
-    header('수능 전　/　마음 가다듬기', '나의 조용한 아침') +
-      noteBox(
-        '10월 부모 행동 한 칸 · 4시간' +
-          (acted ? ' 사용 중' : '') +
-          '<br>어느 곳을 골라도 작은 행운과 마음의 여유를 얻습니다.',
-        'post',
-      ) +
-      (reason ? noteBox(reason, 'alert') : '') +
-      stack(
-        prayers
-          .map(([label], i) =>
+  const day = seatDay(),
+    [mine, other] = day === 6 ? ['일요일', '토요일'] : ['토요일', '일요일'],
+    goal = mine + ' 오전 오답반'
+  const fee = !dorm && typeof slotCost === 'function' ? slotCost(s, 'live:1') : 0
+  const wrong = {
+    [mine + ' 오후 오답반']: '오후 반이에요. {친구}이랑/랑 약속 있는 시간이에요.',
+    [other + ' 오전 오답반']: other + ' 반이에요. 그날은 늦잠 자는 날이에요.',
+    [mine + ' 오전 개념반']: '개념반이에요. 작년에 두 번 들은 수업이에요.',
+  }
+  const classes = mix([goal, ...Object.keys(wrong)], 'rushRow')
+  const openFor = 12500
+  let time = -6400,
+    stage = 'wait',
+    slow = false,
+    busy = 0,
+    queue = 0,
+    waited = 0,
+    lead = 0,
+    agreed = false,
+    chances = 3,
+    lastSecond = null,
+    said = 0
+  const left = () =>
+    slow ? chances : time < 0 ? 40 : Math.ceil(40 * Math.max(0, 1 - time / openFor) ** 1.25)
+  const crowd = () => (1204 + Math.max(0, Math.floor((time + 6400) / 160)) * 13).toLocaleString('ko-KR')
+  const clockText = () => {
+    const at = 36000 + Math.floor(time / 1000)
+    return [Math.floor(at / 3600), Math.floor(at / 60) % 60, at % 60]
+      .map((n) => String(n).padStart(2, '0'))
+      .join(':')
+  }
+  const chat = (who, text) => {
+    const box = el('chat')
+    if (!box) return
+    sfx('chat')
+    box.innerHTML = '<b>' + t(who) + '</b><span>' + t(text) + '</span>'
+    box.classList.add('on')
+  }
+  const say = (text, bad) => {
+    const box = el('say')
+    if (!box) return
+    box.innerHTML = t(text)
+    box.className = 'mini-say' + (bad ? ' bad' : '')
+  }
+  function page(next) {
+    stage = next
+    const pages = {
+      wait: () =>
+        '<h2>주말 현강 접수</h2><p data-m="say" class="mini-say">아직 접수 시간이 아니에요.</p>' +
+        '<div class="mini-seat"><small>남은 자리</small><b>40</b></div>' +
+        '<div class="mini-seat"><small>지금 이 화면을 보는 사람</small><b data-m="crowd">' +
+        crowd() +
+        '</b></div>' +
+        btn('새로고침', refresh, 'gold primary wide'),
+      busy: () =>
+        '<h2>주말 현강 접수</h2><div class="mini-spin"><i></i></div>' +
+        '<p data-m="say" class="mini-say">불러오는 중이에요.</p>' +
+        btn('새로고침', () => {}, 'wide', true),
+      queue: () =>
+        '<h2>접속한 사람이 많아요</h2><p class="mini-say">내 앞에</p>' +
+        '<div class="mini-count" data-m="count">' +
+        queue +
+        '명</div><div class="mini-bar"><i data-m="bar"></i></div>' +
+        btn('새로고침<small>누르면 맨 뒤로 가요</small>', again, 'pale wide'),
+      list: () =>
+        '<h2>반을 골라 주세요</h2><p data-m="say" class="mini-say">신청할 반: <b>' +
+        goal +
+        '</b></p><div class="mini-list">' +
+        classes
+          .map((name, i) =>
             btn(
-              label,
-              () => {
-                if (!acted && !parentAction(s, luck)) return
-                s.flags.prayerOffered = true
-                s.queue[0] = { kind: 'pray', site: i }
-                save()
-                calmView(i)
-              },
-              'option',
-              !!reason,
+              '<span>' + name + '</span><i data-m="seat' + i + '">' + seatText(name, i) + '</i>',
+              () => choose(name),
+              'mini-class',
             ),
           )
-          .join('') + (acted ? '' : btn('지금은 넘어가기', () => done(), 'pale')),
-      ) +
-      (acted ? '' : '<p class="sub">이번 달 부모 행동 메뉴에서 다시 고를 수 있습니다.</p>'),
-  )
-}
-function calmView(site) {
-  const [name, place, line] = prayers[site],
-    scene = { place, who: 'prayer' }
-  show(scene, name, line)
-  write(
-    header('세 번의 호흡', '한 번은 나를 위해') +
-      noteBox(
-        '움직이는 표시가 초록색 구간에 들어올 때 버튼이나 스페이스 바를 누르세요. 세 번 중 몇 번 맞혀도 응원은 전해져요.',
-      ) +
-      stack(
-        btn('호흡 맞추기', () => timingView(site), 'gold primary') +
-          btn('시간제한 없이 한 줄씩', () => memoryView(site), 'mint'),
-      ),
-  )
-}
-function timingView(site) {
-  const [name, place, line] = prayers[site],
-    scene = { place, who: 'prayer' }
-  show(scene, name, line, '', { view: 'race', still: true })
-  const clock = miniClock()
-  let hits = 0,
-    turn = 0,
-    zero = clock.now()
-  const prompt = ['나도 잘하고 싶었어.', '여기까지 같이 왔구나.', '돌아오면 무슨 말부터 할까.']
-  const value = () =>
-    Math.min(
-      100,
-      Math.max(0, 50 - 49 * Math.cos(((clock.now() - zero) * Math.PI) / (1450 - turn * 130))),
+          .join('') +
+        '</div>',
+      form: () =>
+        '<h2>' +
+        goal +
+        '</h2><div class="mini-seat"><small>남은 자리</small><b data-m="left">' +
+        left() +
+        '</b></div><p data-m="say" class="mini-say">신청서를 확인해 주세요.</p>' +
+        btn((agreed ? '☑' : '☐') + ' 환불 규정을 읽었어요', agree, 'mini-check wide' + (agreed ? ' on' : '')) +
+        btn('신청하기', apply, 'gold primary wide'),
+      sure: () =>
+        '<h2>신청을 마칠까요?</h2><div class="mini-seat"><small>남은 자리</small><b data-m="left">' +
+        left() +
+        '</b></div><p data-m="say" class="mini-say">창을 닫으면 처음부터 다시 해야 해요.</p>' +
+        btn('신청 마치기', () => finish(true), 'pale wide') +
+        btn('처음으로', back, 'gold primary wide'),
+      closed: () =>
+        '<h2>접수가 끝났어요</h2><div class="mini-count">마감</div>' +
+        '<p class="mini-say bad">방금 마지막 자리가 나갔어요.</p>',
+    }
+    el('page').innerHTML = pages[next]()
+  }
+  const seatText = (name, i) =>
+    '남은 자리 ' + (name === goal ? left() : 18 + Math.floor(roll(s, 'seat' + i) * 40))
+  function refresh() {
+    lead = time
+    busy = 850
+    sfx('tap')
+    page('busy')
+  }
+  function again() {
+    queue += 240
+    waited = 0
+    sfx('bad')
+    shake('web')
+    pop('page', '+240명', 'bad')
+    said || chat('{이웃} 엄마', '새로고침 계속 누르면 들어가져요!! 저는 그랬어요 ㅎㅎ')
+    said = 1
+  }
+  function choose(name) {
+    if (name === goal) {
+      sfx('good')
+      return page('form')
+    }
+    sfx('bad')
+    shake('web')
+    if (slow) chances--
+    else time += 900
+    pop('page', slow ? '자리 하나가 나갔어요' : '-0.9초', 'bad')
+    say(wrong[name], true)
+    if (slow && !chances) finish(false)
+  }
+  function agree() {
+    agreed = !agreed
+    sfx('tap')
+    page('form')
+  }
+  function apply() {
+    if (agreed) {
+      sfx('tap')
+      return page('sure')
+    }
+    sfx('bad')
+    shake('web')
+    say('환불 규정에 체크해 주세요.', true)
+  }
+  function back() {
+    sfx('bad')
+    shake('web')
+    agreed = false
+    page('list')
+    say('처음 화면으로 돌아왔어요. 신청할 반: <b>' + goal + '</b>', true)
+  }
+  function finish(ok) {
+    if (stage === 'done') return
+    if (!ok) {
+      page('closed')
+      sfx('fail')
+      shake('web')
+      stage = 'done'
+      return after(1100, waiting)
+    }
+    stage = 'done'
+    sfx('success')
+    pop('page', '신청했어요!', 'good')
+    after(700, () => seated(slow ? '' : left()))
+  }
+  function start(calm) {
+    slow = calm
+    play(
+      scene,
+      '{이름}',
+      dorm
+        ? '“여기서는 휴대폰도 못 써. {나}이/가 대신 눌러 줘. ' + goal + '.”'
+        : '“' + goal + '이야. 오후는 안 돼, {친구}이랑/랑 약속 있어.”',
     )
-  const hit = () => {
-    if (view !== 'race' || clock.now() - zero < 220) return
-    const good = Math.abs(value() - 50) <= 15
-    if (good) hits++
-    chime(good ? [523, 783] : [392])
-    turn++
-    if (turn === 3) return prayerEnd(site, hits)
-    zero = clock.now()
-    $('repeat').textContent = prompt[turn]
-    $('breaths').textContent = turn + ' / 3　·　' + (good ? '고른 숨' : '다음 숨은 천천히')
-  }
-  write(
-    header('세 번의 호흡', '숨을 천천히 내쉬기') +
-      '<div id="repeat" class="post">' +
-      prompt[0] +
-      '</div><div class="track"><b></b><i id="pin"></i></div><div id="breaths">0 / 3</div>' +
-      btn('지금　·　Space', hit, 'gold primary wide') +
-      btn('글로 마음 전하기', () => memoryView(site), 'text wide'),
-  )
-  miniRun = {
-    type: 'pray',
-    clock,
-    key: (k) => {
-      if (k === ' ') hit()
-    },
-  }
-  timer = setInterval(() => {
-    $('pin').style.left = 'calc(' + value() + '% - 3px)'
-  }, 24)
-}
-function memoryView(site) {
-  const [name, place, line] = prayers[site],
-    scene = { place, who: 'prayer' }
-  const parts = ['시험이 끝나고', '네가 먼저 묻기 전엔', '점수보다 네 얘기를 들을게.']
-  const draw = (seq) => {
-    show(scene, name, line, '', { still: true })
     write(
-      header('우리 집의 한 줄', '응원의 문장을 이어요') +
-        noteBox(seq.map((x) => parts[x]).join(' ') || '시간 → 약속 → 하고 싶은 말', 'post') +
+      '<div class="mini-web" data-m="web"><div class="mini-url"><i></i><i></i><i></i><span>' +
+        (dorm ? '기숙 학원 특강 신청' : '학원 수강 신청') +
+        '</span></div>' +
+        (slow
+          ? ''
+          : '<div class="mini-server"><small>서버 시각</small><b data-m="clock">' +
+            clockText() +
+            '</b><span><i data-m="sec"></i></span></div>') +
+        '<div class="mini-page" data-m="page"></div></div>' +
+        '<div class="mini-toast" data-m="chat"></div>' +
+        btn('그만두고 나가기', () => skip(), 'text wide'),
+    )
+    if (slow) return page('list')
+    page('wait')
+    loop(step, (key, down) => {
+      if (!down) return
+      if (stage === 'list' && '1234'.includes(key)) choose(classes[+key - 1])
+      else if (['Enter', ' '].includes(key)) {
+        if (stage === 'wait') refresh()
+        else if (stage === 'form') agreed ? apply() : agree()
+        else if (stage === 'sure') finish(true)
+      }
+    })
+  }
+  function step(dt) {
+    if (stage === 'done') return
+    time += dt
+    const second = Math.floor(time / 1000)
+    el('clock').textContent = clockText()
+    el('sec').style.transform = 'scaleX(' + ((((time % 1000) + 1000) % 1000) / 1000).toFixed(3) + ')'
+    if (second !== lastSecond) {
+      lastSecond = second
+      if (second < 0) sfx('tick')
+      if (second === 0) {
+        sfx('schoolbell')
+        el('clock').classList.add('open')
+        if (stage === 'wait') say('접수가 시작됐어요. 새로고침을 눌러요!')
+      }
+      if (second === -4) chat('{이웃} 엄마', '저는 벌써 들어왔는데요? ㅎㅎ')
+    }
+    if (time > 0 && !left()) return finish(false)
+    if (stage === 'busy' && (busy -= dt) <= 0) {
+      if (lead < 0) {
+        page('wait')
+        say(time < 0 ? '아직 접수 시간이 아니에요. 조금 빨랐어요.' : '너무 빨리 눌렀어요. 다시 눌러요!', true)
+      } else {
+        queue = 40 + Math.floor(lead * 0.24)
+        waited = 0
+        page('queue')
+      }
+    }
+    if (stage === 'queue') {
+      waited += dt
+      const total = 1100 + Math.min(queue, 900) * 6.5,
+        part = Math.min(1, waited / total)
+      // 줄은 고르게 줄지 않는다. 뭉텅이로 줄었다가 멈춘다.
+      const steps = Math.floor(part * 9) / 9
+      const now = Math.max(0, Math.round(queue * (1 - steps) ** 1.4))
+      const text = now + '명'
+      if (el('count').textContent !== text) {
+        el('count').textContent = text
+        sfx('tick')
+      }
+      el('bar').style.transform = 'scaleX(' + part + ')'
+      if (part >= 1) {
+        sfx('good')
+        page('list')
+      }
+    }
+    if (stage === 'wait') el('crowd').textContent = crowd()
+    if (stage === 'list') el('seat' + classes.indexOf(goal)).textContent = seatText(goal)
+    if (el('left')) el('left').textContent = left()
+  }
+  function seated(rest) {
+    talk(
+      { place: dorm ? 'bootcamp' : 'academy', who: 'child', face: 'cheer' },
+      '{이름}',
+      '“됐어? 진짜? ' + (rest ? rest + '자리 남았을 때 들어간 거야?' : '한 번에?') + '”',
+    )
+    const price = fee ? ' 한 달에 ' + fee + '만 원이에요.' : ''
+    write(
+      header('접수 끝', mine + ' 오전, 한 자리 잡았어요') +
+        '<p class="mini-rule">' +
+        (dorm
+          ? '등록하면 이번 달 주말마다 오답 특강을 들어요.'
+          : '등록하면 여섯 달 동안 ' + mine + '마다 수학 현강이 있어요.' + price) +
+        '</p>' +
         stack(
-          [1, 2, 0]
-            .map((i) => btn(parts[i], () => draw([...seq, i]), 'option', seq.includes(i)))
-            .join(''),
-        ) +
-        row(
-          btn('다시 쓰기', () => draw([]), 'pale wide') +
-            btn(
-              '전하기',
-              () => prayerEnd(site, seq.filter((v, i) => v === i).length),
-              'gold wide',
-              seq.length < 3,
-            ),
+          btn('등록하고 다닌다', () => join(0), 'gold primary') +
+            btn(t('이 자리를 {친구}에게 넘긴다'), give, 'mint'),
         ),
     )
   }
-  draw([])
-}
-function prayerEnd(site, hits) {
-  miniRun = null
-  const [name, place] = prayers[site]
-  const message =
-    '“시험 끝나면 네 얘기부터 들을게.” 문자를 보낸 지 한참 만에 답이 왔다. “그럼 집에 올 때 붕어빵 좀.”'
-  s.flags.prayerOffered = true
-  award(
-    name,
-    message,
-    '행운+' + (4 + hits * 2) + ' 예민-6 스트레스-3 신뢰+1',
-    { place, who: 'prayer' },
-    null,
-    true,
-  )
-}
-function examView() {
-  const d = examDifficulty(s),
-    scene = { place: 27, who: 'child', mood: 'focus', tag: '수능 시험장　·　2교시' }
-  const needed = [3, 5, 7][d],
-    marks = 3 + Math.floor(roll(s, 'answers') * 3)
-  const c = s.성실 >= 73 ? 1 : 2
-  const draw = (a, b, still) => {
-    const last = 12 - a - b
-    show(
-      scene,
-      s.name + '의 시점',
-      '“수학 종료 12분 전. 답을 옮기고, 표시해 둔 문제와 수험번호도 다시 봐야 해.”',
-      '',
-      { still },
-    )
-    const alloc = (i, title, num, tip) =>
-      noteBox(
-        '<b>' +
-          title +
-          '</b><br><small>' +
-          tip +
-          '</small>' +
-          row(
-            btn('−', () => draw(i ? a : a - 1, i ? b - 1 : b, true), 'icon', num <= 0) +
-              '<b style="text-align:center">' +
-              num +
-              '분</b>' +
-              btn('＋', () => draw(i ? a : a + 1, i ? b + 1 : b, true), 'icon', last <= 0),
-          ),
-      )
-    write(
-      header('대학수학능력시험　/　남은 12분', '한 문제를 더 붙들까?') +
-        alloc(
-          0,
-          '표시한 문제',
-          a,
-          [
-            '식은 거의 끝났다. 적어도 3분.',
-            '다시 읽고 풀려면 5분쯤.',
-            '풀이가 낯설다. 7분은 걸릴 것 같다.',
-          ][d],
-        ) +
-        alloc(1, '답안지에 옮겨 적기', b, '남은 ' + marks * 3 + '개. 1분에 세 개까지 정확히.') +
-        noteBox(
-          field('검토 시간', last + '분') +
-            '<small>수험번호와 답 위치를 확인할 시간은 ' +
-            c +
-            '분쯤 필요하다.</small>',
-          last >= c ? 'tip' : 'post',
-        ) +
-        btn(
-          '시간 배분 확정',
-          () => {
-            const enough = b >= marks,
-              reviewed = last >= c,
-              solved = a >= needed
-            const score = limit((enough ? 1 : -1) + (solved ? 0.5 : 0) + (reviewed ? 0.5 : 0), -1, 2)
-            s.flags.examBonus = score
-            s.sat = csat(s)
-            const result =
-              (enough ? '마지막 줄까지 답을 옮겼다. ' : '끝나기 직전 몇 칸이 미처 채워지지 않았다. ') +
-              (solved ? '표시했던 문제의 풀이가 보였다. ' : '표시했던 문제는 끝까지 어려웠다. ') +
-              (reviewed ? '수험번호도 한 번 더 확인했다.' : '종소리가 먼저 났다.')
-            complete('시험장을 나서며', result + ' “일단 저녁부터 먹자.” 성적표는 12월에 받는다.', '', {
-              place: 28,
-              who: 'self',
-              mood: 'kids',
-            })
-          },
-          'gold primary wide',
-        ) +
-        '<small>시간 배분은 실전의 한 순간입니다. 이 선택 하나로 등급이 결정되지는 않아요.</small>',
+  function join(book) {
+    if (dorm) s.examPractice += 0.7
+    else {
+      s.flags.classUntil = s.turn + 5
+      s.flags.classSubject = 1
+      if (day >= 0) changeBoard(s, '+live:1')
+    }
+    award(
+      goal,
+      (book ? '교재는 세 권이었다. 그중 한 권은 우리 집에도 있는 책이었다. ' : '') +
+        '첫날 아침 7시 40분, {아이}이/가 양말을 짝짝이로 신고 나왔다. “오전이라며. 이건 새벽이잖아.”',
+      '열정+3 피로+2' + (book ? ' 현금-' + book : ''),
+      { place: dorm ? 'bootcamp' : 'liveClass', who: 'child', face: 'sleepy' },
+      null,
+      true,
     )
   }
-  draw(4, 4, false)
-}
-function interviewView() {
-  const memory = s.flags.experiment,
-    from =
-      memory === 'control'
-        ? '조건을 맞춰 다시 측정했다.'
-        : memory === 'explain'
-          ? '보고서에 한계를 적고 개선 방법을 발표했다.'
-          : '이상한 값이 나온 까닭을 따로 기록했다.'
-  const scene = { place: 5, who: 'teacher', tag: '학생부종합 면접장' }
-  const choices = [
-    '일회성 값은 빼고 결론만 말했습니다.',
-    '뚜껑이 열린 시점을 원자료에 적었습니다.',
-    '단열재가 항상 같은 온도를 만든다고 봤습니다.',
-  ]
-  const follow = (first) => {
-    show(scene, '면접위원', '“같은 실험을 다시 한다면 무엇을 바꾸고 싶나요?”')
-    const detail = [
-      '온도계를 바꾸고 물의 양도 다르게 하겠습니다.',
-      '보고서에 사진을 더 크게 넣고 싶습니다.',
-      '시작 온도를 맞추고 뚜껑을 닫은 채 반복해 보겠습니다.',
-    ]
+  function give() {
+    award(
+      '자리를 넘긴 날',
+      '전화를 받은 {친구}이/가 소리를 질렀다. 대기 31번이었다고 한다. {아이}은/는 ' + mine + '에 열한 시까지 잤다.',
+      '친구+4 피로-3',
+      { place: 'living', who: 'child', face: 'giggle' },
+    )
+  }
+  function skip() {
+    award(
+      '신청하지 않은 주말',
+      '“안 갈래. 지금이 좋아.” {아이}이/가 주말 알람을 껐다. 속이 시원한 건 나였다.',
+      '자율+2 피로-2',
+      { place: 'room', who: 'child', face: 'home' },
+    )
+  }
+  // 대기 번호의 배신. 줄어들던 숫자가 재원생 앞에서 다시 늘어난다.
+  function waiting() {
+    talk(
+      { place: 'academyDesk', who: 'choi', tone: 'awkward', alarm: 'academy' },
+      '최 실장',
+      '“' + sir() + ', 대기 2번이시면 거의 되신 거예요. 저희가 바로 연락드릴게요.”',
+    )
     write(
-      header('질문 2　/　진로와 경험', '다시 한다면') +
+      header('접수 마감', '대기 2번') +
+        '<p class="mini-rule">거의 다 왔어요. 어떻게 할까요?</p>' +
         stack(
-          detail
-            .map((word, i) =>
-              btn(
-                word,
-                () => {
-                  const n = first + Number(i === 2)
-                  s.flags.interview = n
-                  complete(
-                    '면접실 밖에서',
-                    n === 2
-                      ? '변인을 통제한 이유와 실패한 과정까지 자기 말로 설명했다.'
-                      : '“처음 질문은 괜찮았는데, 다시 한다면이 어려웠어.” 다음에 할 말을 공책에 적었다.',
-                    '설명한 근거 ' + n + ' / 2',
-                    { place: 8, who: 'child', mood: n === 2 ? 'cheer' : 'kids' },
-                  )
-                },
-                'option',
-              ),
+          btn('순서가 올 때까지 기다린다', line, 'gold primary') +
+            btn('최 실장에게 전화해 본다', call, 'option') +
+            btn('이번에는 접는다', skip, 'pale'),
+        ),
+    )
+  }
+  function line() {
+    const lucky = roll(s, 'waiting') < 0.3
+    play({ place: 'academyDesk', who: 'choi', tone: 'call' }, '대기 순서', '화면을 켜 둔 채 저녁을 차렸다.')
+    write(
+      header('접수 마감', '대기 순서') +
+        '<div class="mini-count big" data-m="count">2번</div><p class="mini-say" data-m="say">앞에 한 명 있어요.</p>',
+    )
+    const turn = (text, line, sound, bad) => {
+      el('count').textContent = text
+      say(line, bad)
+      sfx(sound)
+      bad ? shake('count') : pop('count', '▼', 'good')
+    }
+    after(1500, () => {
+      turn('1번', '다음 차례예요!', 'good')
+      after(1900, () => {
+        if (lucky) turn('0번', '전화가 울려요.', 'win')
+        else turn('14번', '재원생이 먼저예요.', 'lose', true)
+        after(1700, () => (lucky ? seated('') : betrayed()))
+      })
+    })
+  }
+  function call() {
+    talk(
+      { place: 'academyDesk', who: 'choi', tone: 'smile' },
+      '최 실장',
+      '“아, 자리가 하나 있긴 하세요. 그런데 교재비가 따로세요. 9만 원이세요.”',
+    )
+    write(
+      header('전화 상담', '돈에게도 높임말을 쓰는 사람') +
+        balanceLine() +
+        stack(
+          btn('9만 원을 내고 등록한다', () => join(9), 'gold primary', s.현금 < 9) +
+            btn('“교재만 따로 사면 안 되나요?”', betrayed, 'option'),
+        ),
+    )
+  }
+  function betrayed() {
+    award(
+      '대기 14번',
+      '“' +
+        sir() +
+        ', 재원생 먼저 받다 보니까요. 그래도 14번이면 희망이 있으세요.” 희망은 무료였다. ' +
+        '{아이}은/는 점심시간에 수학 선생님을 찾아갔다. 그것도 무료였다.',
+      '수학+1 스트레스+1',
+      { place: 'academyDesk', who: 'choi', tone: 'awkward' },
+    )
+  }
+  intro({
+    scene,
+    name: '{이름}',
+    line: dorm
+      ? '“여기서는 휴대폰도 못 써. {나}이/가 대신 눌러 줘. ' + goal + '이야.”'
+      : '“꼭 ' + mine + ' 오전이야. 오후는 안 돼, {친구}이랑/랑 약속 있어.”',
+    tag: '수강 신청',
+    title: '아침 10시에 열려요',
+    rule: '10시가 되는 순간 새로고침을 누르고, ‘' + goal + '’을 찾아 끝까지 신청해요.',
+    start: '시계 보며 신청하기',
+    go: () => start(false),
+    slowNote: '시계 없이 반부터 골라요',
+    slow: () => start(true),
+    skip: '이번에는 신청하지 않는다',
+    pass: skip,
+    art: keyHint('글쇠로 할 때는 스페이스가 큰 단추, 숫자 1~4가 반 고르기예요.'),
+  })
+}
+// 수능 날은 부모의 하루다. 새벽 부엌, 아침 교문, 기다리는 낮, 저녁 교문.
+// 하루의 선택은 점수에 아주 조금(examBonus -1~2), 아이와의 사이에는 크게 남는다.
+function examView(item) {
+  const { t, el, sfx, talk, intro, play, loop, after, pop, shake, flash, sprite, kid, weaves, mix } = miniKit
+  const again = year(s) === 10
+  const day = (item.day ||= { step: 0, slow: false })
+  const acts = [morning, gate, choosePlace, waitThrough, meet, evening]
+  const go = (n) => {
+    day.step = n
+    save()
+    acts[n]()
+  }
+  // 도시락에 들어가는 것들. 칸마다 색 글자 하나가 도트 한 점이다.
+  const foods = [
+    {
+      name: '밥',
+      room: 1,
+      max: 3,
+      dots: ['...oooooo...', '..owwwwwwo..', '.owwwWwwwwo.', 'owwwwwwwWwwo', 'owWwwwwwwwwo', 'oWWWWWWWWWWo', '.oooooooooo.'],
+      hue: { o: '#8d7c6c', w: '#fffdf4', W: '#dccfb4' },
+    },
+    {
+      name: '소고기뭇국',
+      room: 0,
+      max: 3,
+      dots: ['............', '.bbbbbbbbbb.', 'brrwwrrmmrrb', 'brmmrrwwrrrb', '.brrrrrrrrb.', '..bbbbbbbb..', '...bbbbbb...'],
+      hue: { b: '#7d8aa8', r: '#d9b27a', w: '#fffdf4', m: '#7a4a35' },
+    },
+    {
+      name: '계란말이',
+      room: 2,
+      max: 5,
+      dots: ['...yyyyyy...', '..yYYYYYYy..', '.yYYyyyyYYy.', '.yYyYgYYyYy.', '.yYyYyyYyYy.', '.yYYyYYrYYy.', '..yyyyyyyy..'],
+      hue: { y: '#dd9a26', Y: '#ffdf80', g: '#6fa35b', r: '#d9694a' },
+    },
+    {
+      name: '김치',
+      room: 2,
+      max: 1,
+      dots: ['.rrr...rrr..', 'rRRRrrrRRRr.', 'rRkRRRRRkRRr', '.rRRwRRwRRr.', '..rRwwwwRr..', '...rwwwwr...', '....wwww....'],
+      hue: { r: '#a62c1b', R: '#e2502f', k: '#ffb08a', w: '#ffe6c4' },
+    },
+    {
+      name: '불고기',
+      room: 2,
+      max: 2,
+      dots: ['............', '..mmm..mmm..', '.mMMmmmMMMm.', '.mMgMMmMMsm.', '..mMMsMMMm..', '...mmmmmm...', '............'],
+      hue: { m: '#6b3f2b', M: '#96603f', g: '#6fa35b', s: '#fff1cf' },
+    },
+    {
+      name: '귤',
+      room: 3,
+      max: 3,
+      dots: ['.....gg.....', '...ooGGoo...', '..oOOooOOo..', '..oOOOOOOo..', '..oOOOOOOo..', '..ooOOOOoo..', '....oooo....'],
+      hue: { o: '#e07b1f', O: '#ffa53d', g: '#3f7d4a', G: '#5fa862' },
+    },
+    {
+      name: '찹쌀떡',
+      room: 3,
+      max: 3,
+      dots: ['............', '...pppppp...', '..pPPPPPPp..', '.pPPPwPPPPp.', '.pPPPPPPPPp.', '..pppppppp..', '............'],
+      hue: { p: '#d8b9ae', P: '#fbeee6', w: '#ffffff' },
+    },
+    {
+      name: '초콜릿',
+      room: 3,
+      max: 3,
+      dots: ['............', '.cccccccccc.', '.cCCcCCcCCc.', '.cCCcCCcCCc.', '.cccccccccc.', '.ssssssssss.', '............'],
+      hue: { c: '#4a2a1c', C: '#7b4a30', s: '#d9b2e0' },
+    },
+  ]
+  const [rice, soup, egg, kimchi, , orange, cake, choco] = foods.map((_, i) => i)
+  // 어젯밤 아이가 한 부탁. [무엇, 몇 개, 어겼을 때 저녁에 하는 말]
+  const wishes = again
+    ? [
+        {
+          say: '“작년에 넣어 준 찹쌀떡은 빼자. 그건 작년에 썼잖아. 귤은 두 개, 국은 한 국자만.”',
+          hint: '“찹쌀떡 빼고, 귤 둘, 국 한 국자.”',
+          list: [
+            [cake, 0, '찹쌀떡 넣었더라. 작년 맛이 났어.'],
+            [orange, 2, '귤은 옆자리 애랑 나눠 먹었어. 걔는 세 번째래.'],
+            [soup, 1, '국은 딱 한 국자만 마시고 덮었어. 작년에 배웠거든.'],
+          ],
+          fine: '도시락 다 먹었어. 작년엔 한 입도 못 먹었는데.',
+        },
+      ]
+    : [
+        {
+          say: '“국은 한 국자만. 김치는 냄새 나니까 빼고. 계란말이는 꼭 세 개.”',
+          hint: '“국 한 국자, 김치 빼고, 계란말이 셋.”',
+          list: [
+            [soup, 1, '국 많이 줬더라. 영어 시간 내내 화장실 생각만 했어.'],
+            [kimchi, 0, '김치 넣었더라. 창가 자리여서 살았어.'],
+            [egg, 3, '계란말이 세 개라니까. 세어 봤어.'],
+          ],
+          fine: '계란말이 진짜 세 개더라. 먹기 전에 세어 봤어.',
+        },
+        {
+          say: '“찹쌀떡은 됐어, 체할 것 같아. 귤은 두 개. 하나는 {친구} 거야. 국은 한 국자만.”',
+          hint: '“찹쌀떡 빼고, 귤 둘, 국 한 국자.”',
+          list: [
+            [cake, 0, '찹쌀떡은 {친구} 줬어. 받자마자 다 먹었어. 체하지도 않아, 걔는.'],
+            [orange, 2, '귤은 하나씩 먹어야 되는데. {친구}이랑/랑 가위바위보 했어.'],
+            [soup, 1, '국 많이 줬더라. 영어 시간 내내 화장실 생각만 했어.'],
+          ],
+          fine: '귤 하나는 {친구} 줬어. {나}한테 고맙대.',
+        },
+        {
+          say: '“밥은 한 주걱만. 배부르면 영어 시간에 자. 초콜릿 세 개. 김치는 빼고.”',
+          hint: '“밥 한 주걱, 초콜릿 셋, 김치 빼고.”',
+          list: [
+            [rice, 1, '밥이 너무 많았어. 영어 듣기 자장가인 줄.'],
+            [choco, 3, '초콜릿은 과목마다 하나씩 먹으려고 했는데. 계산이 안 맞았어.'],
+            [kimchi, 0, '김치 넣었더라. 창가 자리여서 살았어.'],
+          ],
+          fine: '초콜릿 쉬는 시간마다 하나씩 먹었어. 딱 맞았어.',
+        },
+      ]
+  const wish = wishes[Math.floor(roll(s, 'wish') * wishes.length)]
+  // 도시락 가방. 저녁에 까만 패딩 사이에서 이 가방으로 아이를 찾는다. 무늬는 miniKit.weaves.
+  const bags = [
+    ['초록 체크', 'check', '#23806c', '#d8f3df'],
+    ['파란 줄무늬', 'line', '#3767b5', '#eaf2ff'],
+    ['노란 하트', 'heart', '#d99a1c', '#fffbe0'],
+  ]
+  const strangers = [
+    ['', 'check', '#b8402a', '#ffe0d4'],
+    ['', 'line', '#c2578b', '#ffe6f1'],
+    ['', 'heart', '#7a5fa5', '#efe6ff'],
+    ['', 'plain', '#7d7684', '#7d7684'],
+    ['', 'plain', '#b8402a', '#b8402a'],
+    ['', 'plain', '#2e4f46', '#2e4f46'],
+  ]
+  const bagArt = ([name, weave, a, b], cls = '') => sprite(weaves[weave], { 1: a, 2: b }, cls, name)
+  const grown = { hair: '#6b6470', scarf: '#c9b8a8', coat: '#7a5542', fold: '#93705a' }
+  const looks = [
+    { hair: '#33283c', scarf: '#d9d2e0' },
+    { hair: '#4a3140', scarf: '#c9d6df' },
+    { hair: '#5a4030', scarf: '#e3c9b0' },
+  ]
+  const mineLook = { hair: s.family.girl ? '#4a3140' : '#33283c', scarf: '#f1d8c0' }
+  // 교문 앞. 아침에는 푸르고 저녁에는 붉다.
+  function yard(late) {
+    const sky = late ? ['#4b3a66', '#8a4f74', '#d9775f', '#f5ab6b'] : ['#232a52', '#3a4676', '#7d7ba3', '#e2ad93']
+    const lamp = late ? '#ffd98a' : '#ffe9a8'
+    let glass = ''
+    for (let y = 0; y < 3; y++)
+      for (let x = 0; x < 11; x++)
+        glass += `<rect x="${54 + x * 21}" y="${44 + y * 17}" width="11" height="9" fill="${
+          (x * 3 + y * 5) % 4 ? lamp : '#4f4a6b'
+        }"/>`
+    return (
+      '<svg class="mini-yard" viewBox="0 0 340 250" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true">' +
+      sky.map((c, i) => `<rect y="${i * 24}" width="340" height="25" fill="${c}"/>`).join('') +
+      `<rect y="96" width="340" height="154" fill="${late ? '#6e5a63' : '#565a78'}"/>` +
+      `<rect x="42" y="32" width="256" height="72" fill="${late ? '#7b5a62' : '#454a70'}"/>${glass}` +
+      `<rect y="92" width="122" height="26" fill="#7a5b55"/><rect x="218" y="92" width="122" height="26" fill="#7a5b55"/>` +
+      `<path d="M122 118H218L322 250H18Z" fill="${late ? '#a98a80' : '#8d8fab'}"/>` +
+      `<rect x="106" y="74" width="18" height="50" fill="#d8b08a"/><rect x="216" y="74" width="18" height="50" fill="#d8b08a"/>` +
+      `<rect x="102" y="68" width="26" height="8" fill="#5d3f4a"/><rect x="212" y="68" width="26" height="8" fill="#5d3f4a"/>` +
+      '<rect x="128" y="70" width="84" height="18" fill="#fff6df"/>' +
+      '<text x="170" y="83" text-anchor="middle" font-size="11" font-weight="700" fill="#994235">수능 시험장</text>' +
+      '</svg>'
+    )
+  }
+
+  // 1막. 새벽 부엌
+  function morning() {
+    const start = (slow) => {
+      day.slow = slow
+      pack()
+    }
+    intro({
+      scene: { place: 'lunchbox', who: 'meOnly', tone: 'tired', alarm: 'calendar' },
+      name: '어젯밤 {이름}',
+      line: wish.say,
+      tag: again ? '두 번째 수능 날' : '수능 날',
+      title: '새벽 5시 40분, 부엌',
+      rule: '어젯밤에 들은 말대로 도시락을 싸요. 하루는 저녁 교문까지 이어져요.',
+      start: '도시락을 싼다',
+      go: () => start(false),
+      slow: () => start(true),
+      skip: '하루를 짧게 지나간다',
+      pass: brief,
+    })
+  }
+  function pack() {
+    const box = foods.map(() => 0),
+      rooms = ['국통', '밥통', '반찬 칸', '주머니']
+    let asked = false
+    play({ place: 'lunchbox', who: 'meOnly', tone: 'tired' }, '새벽 부엌', '밥솥이 울렸다. 집에서 나갈 시간은 7시.')
+    const draw = () => {
+      el('box').innerHTML = rooms
+        .map(
+          (name, r) =>
+            '<div class="mini-room-' +
+            r +
+            '"><small>' +
+            name +
+            '</small><div>' +
+            foods
+              .map((f, i) =>
+                f.room === r && box[i]
+                  ? Array.from({ length: box[i] }, () =>
+                      btn(sprite(f.dots, f.hue), () => take(i), 'mini-put', false, f.name + ' 빼기'),
+                    ).join('')
+                  : '',
+              )
+              .join('') +
+            '</div></div>',
+        )
+        .join('')
+    }
+    const put = (i) => {
+      if (box[i] >= foods[i].max) {
+        sfx('bad')
+        shake('box')
+        return pop('box', '더는 안 들어가요', 'bad')
+      }
+      box[i]++
+      sfx('pop')
+      draw()
+      pop('box', foods[i].name + ' ' + box[i], 'good')
+    }
+    const take = (i) => {
+      box[i]--
+      sfx('tap')
+      draw()
+    }
+    write(
+      '<div class="mini-top"><span>도시락 싸기</span><b>누르면 담고, 담은 것을 누르면 빼요</b></div>' +
+        '<div class="mini-lunch" data-m="box"></div><div class="mini-shelf">' +
+        foods
+          .map((f, i) => btn(sprite(f.dots, f.hue) + '<span>' + f.name + '</span>', () => put(i), 'mini-food'))
+          .join('') +
+        '</div><p class="mini-say" data-m="say"></p>' +
+        '<div class="mini-pair">' +
+        btn(t('{짝}에게 묻는다'), () => {
+          if (!asked) sfx('chat')
+          asked = true
+          el('say').innerHTML = t('자던 {짝}이/가 눈을 감은 채 말했다. ' + wish.hint)
+        }, 'pale') +
+        btn('다 담았다', () => {
+          if (!box[rice] && !box[soup] && !box[egg]) {
+            sfx('bad')
+            shake('box')
+            el('say').textContent = '아직 밥도 국도 없어요.'
+            return
+          }
+          day.box = box
+          lid()
+        }, 'gold') +
+        '</div>',
+    )
+    draw()
+  }
+  // 보온통 뚜껑. 헐거우면 새고, 너무 꽉 닫으면 아이가 못 연다.
+  function lid() {
+    let turns = 0,
+      grip = 0
+    const [low, high] = [58, 78]
+    const feel = () =>
+      grip < 34 ? '아직 헛돌아요.' : grip < low ? '손에 걸리기 시작했어요.' : grip <= high ? '딱 맞는 느낌이에요.' : '손목이 아파요.'
+    write(
+      '<div class="mini-top"><span>보온통 뚜껑 닫기</span><b>초록에서 멈춰요</b></div>' +
+        '<div class="mini-lid" data-m="lid"><svg viewBox="0 0 80 80" aria-hidden="true"><g data-m="cap">' +
+        '<circle cx="40" cy="40" r="34" fill="#5f7fa8" stroke="#2c3550" stroke-width="4"/>' +
+        '<circle cx="40" cy="40" r="22" fill="#86a5c9"/><path d="M40 8V22M40 58V72M8 40H22M58 40H72" stroke="#2c3550" stroke-width="5"/>' +
+        '</g></svg></div>' +
+        '<div class="mini-grip"><span style="left:' +
+        low +
+        '%;width:' +
+        (high - low) +
+        '%"></span><i data-m="needle"></i></div>' +
+        '<p class="mini-say" data-m="say">뚜껑을 올려놓았어요.</p><div class="mini-pair">' +
+        btn('한 번 더 돌린다', () => {
+          turns++
+          grip = Math.min(100, grip + 13 + Math.floor(roll(s, 'lid' + turns) * 13))
+          sfx('knock')
+          el('cap').style.transform = 'rotate(' + turns * 47 + 'deg)'
+          el('needle').style.left = grip + '%'
+          el('say').textContent = feel()
+          pop('lid', '끼릭')
+          if (grip > high) shake('lid')
+        }, 'gold') +
+        btn('이만하면 됐다', () => {
+          day.lid = grip < low ? 0 : grip <= high ? 1 : 2
+          sfx(day.lid === 1 ? 'good' : 'tap')
+          bagTime()
+        }, 'pale') +
+        '</div>',
+    )
+  }
+  function bagTime() {
+    write(
+      '<div class="mini-top"><span>어느 가방에 넣을까요?</span><b>7시</b></div>' +
+        '<p class="mini-rule">저녁에 교문에서 이 가방을 보고 찾을 거예요.</p><div class="mini-bags">' +
+        bags
+          .map((b, i) =>
+            btn(bagArt(b) + '<span>' + b[0] + '</span>', () => {
+              day.bag = i
+              sfx('pop')
+              go(1)
+            }),
+          )
+          .join('') +
+        '</div>',
+    )
+  }
+
+  // 2막. 교문까지 열 걸음. 머릿속에 떠도는 말 가운데 하나만 할 수 있다.
+  const words = [
+    again
+      ? { id: 'slip', say: '이번이 진짜 마지막이다.', back: '“…알아.” {아이}이/가 걸음을 빨리했다.', trust: -4, bonus: -0.5 }
+      : { id: 'slip', say: '실수만 하지 마.', back: '“…어.” {아이}이/가 걸음을 빨리했다.', trust: -4, bonus: -0.5 },
+    { id: 'check', say: '수험표 챙겼지? 신분증은?', back: '“{나}, 그거 세 번째야.” {아이}이/가 주머니를 두드렸다.', trust: -1, bonus: 0 },
+    again
+      ? { id: 'usual', say: '작년 생각은 하지 마.', back: '“방금 했잖아, {나} 때문에.” {아이}이/가 웃으면서 들어갔다.', trust: 1, bonus: 0 }
+      : { id: 'usual', say: '평소처럼만 해.', back: '“평소가 어땠더라?” {아이}이/가 웃다가 들어갔다.', trust: 1, bonus: 0.25 },
+    {
+      id: 'promise',
+      say: '시험 끝나면 네 얘기부터 들을게.',
+      back: '{아이}이/가 잠깐 멈췄다. “그럼 올 때 붕어빵 좀.”',
+      trust: 4,
+      bonus: 0.5,
+    },
+    { id: 'hand', say: '', act: '손을 꽉 잡는다', back: '“손 왜 이렇게 차? 시험은 {나}이/가 봐?”', trust: 3, bonus: 0.5 },
+  ]
+  const wave = { id: 'wave', back: '말은 못 하고 손만 흔들었다. {아이}이/가 교문 안에서 한 번 돌아봤다.', trust: 2, bonus: 0.25 }
+  const wordText = (w) => (w.act ? '(' + w.act + ')' : '“' + w.say + '”')
+  function gate() {
+    play({ place: 'dawn', who: 'me', face: 'quiet' }, '아침 7시 40분', '시험장 교문 앞. 까만 패딩들이 줄지어 들어간다.')
+    const stageHtml =
+      '<div class="mini-stage" data-m="stage">' +
+      yard(false) +
+      [0, 1, 2, 3]
+        .map(
+          (i) =>
+            `<div class="mini-ahead" style="--lane:${[36, 58, 44, 63][i]}%;--wait:${-i * 2.6}s">` +
+            kid(strangers[(i * 2 + 1) % 6], looks[i % 3], true) +
+            '</div>',
+        )
+        .join('') +
+      '<div class="mini-walk" data-m="walk">' +
+      kid(bags[day.bag], mineLook, true) +
+      '</div><div class="mini-walk me" data-m="me">' +
+      kid(null, grown, true) +
+      '</div><div class="mini-word" data-m="word"></div></div>'
+    const answer = (w) => {
+      if (!w || day.word) return
+      day.word = w.id
+      miniRun = { clock: miniClock() }
+      sfx(w.trust < 0 ? 'bad' : 'heart')
+      const bubble = el('word')
+      bubble.className = 'mini-word said'
+      bubble.innerHTML = t(w.id === 'wave' ? '(손을 흔든다)' : wordText(w))
+      el('walk').className = 'mini-walk gone'
+      el('me').classList.add('stop')
+      el('foot').innerHTML =
+        '<p class="mini-rule">' + t(w.back) + '</p>' + btn('교문을 돌아선다', () => go(2), 'gold wide')
+    }
+    if (day.word) {
+      // 여기서 저장하고 나갔다 온 경우: 이미 한 말은 되돌릴 수 없다.
+      return go(2)
+    }
+    if (day.slow) {
+      write(
+        '<div class="mini-top"><span>교문 앞 한마디</span><b>하나만 할 수 있어요</b></div>' +
+          stageHtml +
+          '<div data-m="foot">' +
+          stack([...words, wave].map((w) => btn(t(w.id === 'wave' ? '말없이 손을 흔든다' : wordText(w)), () => answer(w), 'option')).join('')) +
+          '</div>',
+      )
+      el('word').hidden = true
+      return
+    }
+    write(
+      '<div class="mini-top"><span>교문 앞 한마디</span><b data-m="steps">열 걸음</b></div>' +
+        stageHtml +
+        '<div data-m="foot"><p class="mini-rule">교문까지 열 걸음이에요. 하고 싶은 말이 떠올랐을 때 눌러요. 한마디만 할 수 있어요.</p>' +
+        btn('나란히 걷는다', walk, 'gold wide') +
+        '</div>',
+    )
+    el('word').hidden = true
+    function walk() {
+      const counts = ['교문', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열']
+      const span = 1850,
+        order = mix(words, 'gateWord')
+      let time = 0,
+        now = -1,
+        steps = 10
+      el('foot').innerHTML = btn('지금 이 말을 한다', () => answer(order[now]), 'gold wide mini-tall')
+      el('word').hidden = false
+      loop(
+        (dt) => {
+          time += dt
+          const i = Math.floor(time / span) % order.length
+          if (i !== now) {
+            now = i
+            el('word').innerHTML = t(wordText(order[i]))
+            flash('word', 'mini-hit', 300)
+            sfx('tick')
+          }
+          const left = 10 - Math.floor(time / 1500)
+          if (left !== steps) {
+            steps = left
+            sfx('step')
+            el('steps').textContent = left > 0 ? counts[left] + ' 걸음' : '교문'
+          }
+          for (const who of ['walk', 'me']) el(who).style.setProperty('--far', Math.min(1, time / 15000).toFixed(3))
+          if (time >= 15000) answer(wave)
+        },
+        (key, down) => down && ['Enter', ' '].includes(key) && answer(order[now]),
+      )
+    }
+  }
+
+  // 3막. 어디에서 기다릴까
+  const places = [
+    {
+      name: '회사에 간다',
+      place: 'office',
+      who: 'meOnly',
+      lines: [
+        '보고서 첫 줄을 세 번 읽었다. 1교시 지문도 이럴까.',
+        '옆자리에서 계산기를 두드렸다. 나도 모르게 “살살 좀”이라고 했다.',
+        '구내식당 국이 소고기뭇국이었다. 한 국자만 떴다.',
+        '창밖에 비행기가 하나도 없다. 영어 듣기 시간이다.',
+        '박 부장이 커피를 놓고 갔다. “오늘은 먼저 들어가.” 이런 날도 있다.',
+      ],
+      block: [
+        ['박 부장', '“잠깐 시간 돼요?”', '“네, 부장님.”'],
+        ['모르는 번호', '“고객님, 보험 하나만 보시고요.”', '전화를 끊는다'],
+      ],
+      fx: '체력-2',
+    },
+    {
+      name: '절에 간다',
+      place: 'temple',
+      who: 'meOnly',
+      lines: [
+        '방석이 모자랐다. 다들 손에 시험 시간표를 들고 있다.',
+        '절을 마흔한 번까지 셌다. 무릎은 그만 세자고 했다.',
+        '점심 줄에서 앞사람이 말했다. “우리 애도 지금 먹겠죠.”',
+        '처마 끝 종이 울렸다. 영어 듣기 시간이라 다 같이 종을 째려봤다.',
+        '신발장에 똑같은 등산화가 여섯 켤레였다. 내 것은 두 번째에 찾았다.',
+      ],
+      block: [
+        ['내 다리', '쥐가 났다.', '코에 침을 바른다'],
+        ['법당 한가운데', '벨이 울린다. 내 휴대폰이다.', '얼른 끈다'],
+      ],
+      fx: '체력-4 예민-4',
+    },
+    {
+      name: '성당에 간다',
+      place: 'cathedral',
+      who: 'meOnly',
+      lines: [
+        '초를 켜는 줄이 길었다. 앞사람은 세 개를 켰다. 세쌍둥이라고 했다.',
+        '묵주를 어디까지 돌렸는지 잊었다. 처음부터 다시 했다.',
+        '마당에서 도시락을 열었다. 누가 싸 온 미역국은 아무도 안 먹었다.',
+        '1시 10분이 되자 아무도 기침을 안 했다. 영어 듣기 시간이다.',
+        '옆 사람이 휴지를 건넸다. 내가 울고 있었나 보다.',
+      ],
+      block: [
+        ['내 배', '꼬르륵. 성당은 소리가 잘 울린다.', '배를 꾹 누른다'],
+        ['옆자리', '“몇 번 고사장이에요?”', '손가락으로 알려 준다'],
+      ],
+      fx: '체력-3 예민-4',
+    },
+    {
+      name: '교회에 간다',
+      place: 'church',
+      who: 'meOnly',
+      lines: [
+        '앞쪽 화면에 ‘1교시 국어’라고 떴다. 기도 제목도 시간표를 따라간다.',
+        '옆 사람은 “주여”를 불렀다. 나는 “21번”을 불렀다.',
+        '지하 식당에서 잔치국수가 나왔다. 면이 길어서 다들 좋아했다.',
+        '누가 피아노 뚜껑을 닫았다. 영어 듣기 시간이라고 했다.',
+        '맨 뒤에 아는 얼굴이 있었다. {이웃} 엄마가 혼자 울고 있었다.',
+      ],
+      block: [
+        ['옆자리', '“우리 손잡고 기도할까요?”', '손을 잡는다'],
+        ['내 휴대폰', '‘2교시 수학, 까다로워’ 속보가 떴다.', '안 보고 엎어 둔다'],
+      ],
+      fx: '체력-3 예민-4',
+    },
+    {
+      name: '집에서 기다린다',
+      place: 'living',
+      who: 'meOnly',
+      lines: [
+        '청소기를 돌렸다. 어제 돌린 자리였다.',
+        '냉장고를 열고 뭘 꺼내려 했는지 잊었다. 세 번째다.',
+        '남은 계란말이를 서서 먹었다. 많이도 부쳤다.',
+        '윗집에서 못을 박았다. 뛰어 올라가다가 여기는 시험장이 아니라는 걸 알았다.',
+        '{아이} 방에 들어가 침대에 앉았다. 이불에서 과자 부스러기가 나왔다.',
+      ],
+      block: [
+        ['내 휴대폰', '‘2교시 수학, 까다로워’ 속보가 떴다.', '안 보고 엎어 둔다'],
+        ['초인종', '“택배 왔습니다.”', '문을 연다'],
+      ],
+      fx: '체력-1 예민+2',
+    },
+  ]
+  function choosePlace() {
+    const word = [...words, wave].find((w) => w.id === day.word)
+    talk({ place: 'dawn', who: 'meOnly', tone: 'tired' }, '아침 8시 10분', '교문이 닫혔다. 닫힌 문 앞에 부모들만 남았다. 아무도 먼저 가지 않았다.')
+    write(
+      header('기다리는 하루', '저녁까지 어디에 있을까요?') +
+        (word?.id === 'promise' ? '<p class="mini-hint always">저녁에 붕어빵을 사 가기로 했어요.</p>' : '') +
+        stack(
+          places
+            .map((p, i) =>
+              btn(p.name, () => {
+                day.place = i
+                go(3)
+              }, 'option'),
             )
             .join(''),
         ),
     )
   }
-  show(scene, '면접위원', '“과학 실험에서 예상과 다른 값이 나왔네요. 그때 어떻게 기록했나요?”')
-  write(
-    header('학생부종합　/　질문 1', '기록에 남은 6분') +
-      noteBox('고1 실험 노트 · ' + from, 'post') +
-      stack(choices.map((word, i) => btn(word, () => follow(Number(i === 1)), 'option')).join('')),
-  )
-}
-function essayView() {
-  const scene = { place: 2, who: 'child', mood: 'focus', tag: '대학별 고사장' }
-  const lines = [
-    '다만 응답자는 한 반에 한정된다.',
-    '따라서 전체 학교의 수요는 추가 조사가 필요하다.',
-    '29명 가운데 12명이 셔틀을 이용했다.',
+  // 시계는 시험 시간표대로 흐른다. 마음은 세 번만 보낼 수 있다.
+  const periods = [
+    ['1교시 국어', 520, 600],
+    ['2교시 수학', 630, 730],
+    ['점심', 730, 780],
+    ['3교시 영어', 790, 860],
+    ['4교시 한국사와 탐구', 890, 1010],
   ]
-  const draw = (order) => {
-    show(
-      scene,
-      s.name + '의 시점',
-      '“위에 쓴 세 문장을 고쳐야 해. 근거와 주장 사이에 빠진 게 뭘까?”',
-      '',
-      { still: true },
-    )
-    write(
-      header('논술　/　자료 해석', '자료 → 한계 → 결론') +
-        noteBox(order.map((i) => lines[i]).join(' ') || '누른 순서대로 답안에 들어갑니다.', 'post') +
-        stack(
-          lines
-            .map((word, i) => btn(word, () => draw([...order, i]), 'option', order.includes(i)))
-            .join(''),
-        ) +
-        row(
-          btn('지우기', () => draw(order.slice(0, -1)), 'pale wide', !order.length) +
-            btn(
-              '제출하기',
-              () => {
-                const n = Number(order[0] === 2) + Number(order[2] === 1)
-                s.flags.essay = n
-                complete(
-                  '논술 답안',
-                  '자료에서 알 수 있는 범위를 밝히고, 한 반의 사례를 학교 전체로 넓히기 전에 무엇을 더 알아봐야 할지 설명했다.',
-                  '논리 연결 ' + n + ' / 2',
-                  { place: 8, who: 'self', mood: n === 2 ? 'cheer' : 'kids' },
-                )
-              },
-              'gold wide',
-              order.length !== 3,
-            ),
-        ),
-    )
+  const hourText = (m) => {
+    const h = Math.floor(m / 60)
+    return (h < 12 ? '오전 ' : '오후 ') + (h > 12 ? h - 12 : h) + '시 ' + (m % 60 ? (m % 60) + '분' : '')
   }
-  draw([])
-}
-
-// 세 상자, 같은 평균. 나이가 들면 균등 분배에서 등차 관계와 가중평균으로 문제가 바뀐다.
-function threeBoxes(s) {
-  const x = 3 + Math.floor(roll(s, '상자의 수') * 3)
-  if (year(s) < 4)
-    return {
-      x,
-      title: '색연필을 공평하게',
-      question:
-        '색연필 ' + 3 * x + '자루를 세 상자에 똑같이 나눠 담으려고 해. 상자 하나에 몇 자루씩 넣을까?',
-      hint: '합계가 ' + 3 * x + '가 될 때까지 세 상자에 한 자루씩 더해 봐.',
-      contents: (k) => [k, k, k],
-      goal: x * 3,
-      unit: '자루',
-      names: ['빨강', '노랑', '파랑'],
-    }
-  if (year(s) < 7)
-    return {
-      x,
-      title: '어제, 오늘, 내일',
-      question:
-        '사흘 동안 총 ' +
-        3 * x +
-        '장을 읽을 거야. 오늘은 어제보다 한 장 더, 내일은 오늘보다 한 장 더. 오늘은 몇 장일까?',
-      hint: '내일 한 장을 어제로 옮기면 똑같아져. 그래서 사흘치 합을 셋으로 나눴어.',
-      contents: (k) => [k - 1, k, k + 1],
-      goal: x * 3,
-      unit: '장',
-      names: ['어제', '오늘', '내일'],
-    }
-  return {
-    x,
-    title: '두 반을 합친 평균',
-    question:
-      '1반은 10명이고 2반은 20명이야. 2반이 평균 3점 더 높고 두 반을 합친 평균은 ' +
-      (x + 2) +
-      '점. 1반 평균은 몇 점일까?',
-    hint: '10명씩 세 묶음으로 나누면 2반은 두 번 들어가. 세 칸 합이 전체 평균의 세 배가 되어야 해.',
-    contents: (k) => [k, k + 3, k + 3],
-    goal: (x + 2) * 3,
-    unit: '점',
-    names: ['1반 10명', '2반 10명', '2반 10명'],
-  }
-}
-function boxesView() {
-  const puzzle = threeBoxes(s),
-    scene = { place: 10, who: 'tutor', mood: 'focus' }
-  let guess = 2,
-    hinted = false
-  function finish(auto) {
-    const answer = puzzle.contents(puzzle.x)
-    const story = auto
-      ? '아이에게 연필을 건넸다. 선생님에게 그림으로 설명하다가 스스로 답을 고쳤다.'
-      : s.temper.detail
-        ? '각 칸의 수를 손끝으로 한 번 더 세어 보았다. “진짜 맞네.”'
-        : '“이렇게 옮겨서 보니까 바로 보이잖아!” 아이가 종이를 뒤집어 자기가 낼 문제를 그렸다.'
-    award(
-      '다시 그린 세 상자',
-      story + ' ' + answer.join(' + ') + ' = ' + puzzle.goal + '. ' + puzzle.hint,
-      auto ? '자율+2 신뢰+1' : hinted ? '수학+1 표현+1' : '수학+1 집중+2',
-      { ...scene, mood: 'cheer' },
-    )
-  }
-  const draw = (feedback = '', still = false) => {
-    const boxes = puzzle.contents(guess),
-      total = sum(boxes)
-    show(scene, '과외 선생님과 ' + s.name, puzzle.question, '', { still })
-    const diagram = boxes
+  const cheers = [
+    ['지문이 길면 숨부터 쉬어.', '아는 글이 나왔으면.'],
+    ['막히면 다음 문제로 가.', '연필심 부러지지 마라.'],
+    ['천천히 씹어.', '국물은 다 안 마셔도 돼.'],
+    ['기침하는 사람 없기를.', '졸리면 발가락을 꼬집어.'],
+    ['거의 다 왔다.', '한 칸씩, 밀려 쓰지 말고.'],
+  ]
+  function waitThrough() {
+    const spot = places[day.place],
+      hearts = [0, 0, 0, 0, 0],
+      goodbye = () => {
+        day.hearts = hearts
+        go(4)
+      }
+    let left = 3,
+      minute = 515,
+      now = -2,
+      blocked = null,
+      taps = 0,
+      met = 0
+    play({ place: spot.place, who: spot.who, tone: 'listen' }, '기다리는 하루', '휴대폰은 꺼져 있다. {아이} 것도, 오늘은.')
+    const inside = () => periods.findIndex(([, a, b]) => minute >= a && minute < b)
+    const rowsHtml = periods
       .map(
-        (n, i) =>
-          '<div class="abacus"><small>' +
-          puzzle.names[i] +
-          '</small><div class="pencils">' +
-          Array(n).fill('<i></i>').join('') +
-          '</div><b>' +
-          n +
-          puzzle.unit +
-          '</b></div>',
+        ([name], i) =>
+          '<li data-m="row' + i + '"><span>' + name + '</span><b data-m="love' + i + '"></b><i data-m="fill' + i + '"></i></li>',
       )
       .join('')
     write(
-      header('거실 과외　/　한 번 더 설명하기', puzzle.title) +
-        '<div class="three">' +
-        diagram +
-        '</div>' +
-        noteBox(
-          '세 칸의 합　' +
-            boxes.join(' + ') +
-            ' = <b>' +
-            total +
-            '</b><br>' +
-            (feedback || '수를 한 칸씩 바꾸며 그림을 맞춰 봐요.'),
-          feedback ? 'post' : 'note',
-        ) +
-        row(
-          btn(
-            '하나 빼기',
-            () => {
-              guess--
-              draw('', true)
-            },
-            '',
-            guess <= 1,
-          ) +
-            btn(
-              '하나 더하기',
-              () => {
-                guess++
-                draw('', true)
-              },
-              '',
-              guess >= 8,
-            ),
-        ) +
-        btn(
-          '이대로 설명할래요',
-          () => {
-            if (guess === puzzle.x) finish(false)
-            else
-              draw(
-                '목표는 ' +
-                  puzzle.goal +
-                  '. 지금은 ' +
-                  Math.abs(total - puzzle.goal) +
-                  (total > puzzle.goal ? '만큼 많아.' : '만큼 모자라.'),
-                true,
-              )
-          },
-          'gold primary wide',
-        ) +
-        (hinted
-          ? noteBox(puzzle.hint, 'tip')
-          : btn(
-              '선생님께 힌트 듣기',
-              () => {
-                hinted = true
-                draw('', true)
-              },
-              'text wide',
-            )) +
-        btn('아이에게 연필 넘기기', () => finish(true), 'pale wide'),
+      '<div class="mini-top"><span>기다리는 하루</span><b data-m="hour"></b></div>' +
+        '<div class="mini-wait" data-m="wait"><svg class="mini-clock" viewBox="0 0 100 100" aria-hidden="true">' +
+        '<circle cx="50" cy="50" r="46" fill="#fffdf4" stroke="#382d44" stroke-width="5"/>' +
+        Array.from({ length: 12 }, (_, i) => `<path d="M50 9V16" stroke="#382d44" stroke-width="4" transform="rotate(${i * 30} 50 50)"/>`).join('') +
+        '<path data-m="hourHand" d="M50 54V28" stroke="#382d44" stroke-width="7"/><path data-m="minuteHand" d="M50 56V15" stroke="#994235" stroke-width="4"/>' +
+        '<circle cx="50" cy="50" r="5" fill="#382d44"/></svg><ol class="mini-periods">' +
+        rowsHtml +
+        '</ol></div><p class="mini-line" data-m="line"></p><div class="mini-act" data-m="act"></div>',
+    )
+    const heartText = () => '지금 마음 보내기<small>' + (left ? '♥'.repeat(left) + ' ' + left + '번 남았어요' : '다 보냈어요') + '</small>'
+    const button = () => {
+      el('act').innerHTML = blocked
+        ? '<div class="mini-block"><b>' + blocked[0] + '</b><span>' + blocked[1] + '</span></div>' +
+          btn(blocked[2] + '<small>' + (3 - taps) + '번 눌러요</small>', clear, 'deep wide mini-tall')
+        : btn(heartText(), send, 'gold wide mini-tall', !left) +
+          (day.slow ? btn('다음 시간으로', next, 'pale wide') : '')
+    }
+    function clear() {
+      taps++
+      sfx('tap')
+      shake('act')
+      if (taps >= 3) {
+        blocked = null
+        sfx('good')
+      }
+      button()
+    }
+    function send() {
+      const i = inside()
+      if (!left) return
+      if (i < 0) {
+        sfx('bad')
+        return pop('act', '쉬는 시간이에요', 'bad')
+      }
+      left--
+      hearts[i]++
+      sfx('heart')
+      el('love' + i).textContent = '♥'.repeat(hearts[i])
+      flash('row' + i, 'mini-hit', 320)
+      pop('wait', '♥ ' + cheers[i][hearts[i] > 1 ? 1 : 0], 'good')
+      button()
+    }
+    function show(i) {
+      if (i === now) return
+      now = i
+      periods.forEach((_, k) => (el('row' + k).className = k === i ? 'on' : k < i || (i < 0 && minute > periods[k][2] - 1) ? 'past' : ''))
+      if (i >= 0) {
+        sfx('schoolbell')
+        el('line').innerHTML = t(spot.lines[i])
+      }
+      if (day.slow) button()
+    }
+    function hands() {
+      el('hour').textContent = hourText(Math.floor(minute / 5) * 5)
+      el('hourHand').setAttribute('transform', `rotate(${(minute / 720) * 360} 50 50)`)
+      el('minuteHand').setAttribute('transform', `rotate(${(minute / 60) * 360} 50 50)`)
+      periods.forEach(([, a, b], k) => {
+        el('fill' + k).style.transform = 'scaleX(' + Math.max(0, Math.min(1, (minute - a) / (b - a))) + ')'
+      })
+    }
+    function next() {
+      const i = inside()
+      if (i === periods.length - 1) return goodbye()
+      minute = periods[i + 1][1]
+      hands()
+      show(i + 1)
+    }
+    if (day.slow) {
+      minute = periods[0][1]
+      hands()
+      return show(0)
+    }
+    button()
+    hands()
+    el('line').textContent = '8시 40분에 1교시가 시작돼요.'
+    loop(
+      (dt) => {
+        minute += dt * 0.0168
+        hands()
+        show(inside())
+        // 방해는 1교시와 4교시 중간에 온다. 비켜 주지 않으면 마음을 보낼 수 없다.
+        if (met < 2 && minute > [560, 925][met]) {
+          blocked = spot.block[met]
+          met++
+          taps = 0
+          sfx('alert')
+          button()
+        }
+        if (minute >= 1015) {
+          miniRun = { clock: miniClock() }
+          el('line').textContent = '끝났다. 다섯 시가 다 됐다.'
+          sfx('schoolbell')
+          el('act').innerHTML = btn('교문으로 간다', goodbye, 'gold wide mini-tall')
+        }
+      },
+      (key, down) => down && ['Enter', ' '].includes(key) && (blocked ? clear() : send()),
     )
   }
-  draw()
+
+  // 4막. 다 똑같이 까만 패딩이다. 아침에 들려 보낸 가방을 찾는다.
+  function meet() {
+    const mine = bags[day.bag]
+    play(
+      { place: 'gate', who: 'meOnly', tone: 'listen' },
+      '저녁 교문',
+      '문이 열리자 까만 패딩이 쏟아져 나왔다. 전부 우리 애 같고, 전부 우리 애가 아니다.',
+    )
+    const crowd = Array.from({ length: 13 }, (_, i) => ({
+      bag: strangers[i % strangers.length],
+      look: looks[i % 3],
+      lane: roll(s, 'lane' + i),
+      born: 200 + i * 640 + roll(s, 'born' + i) * 300,
+      pace: 4300 + roll(s, 'pace' + i) * 1500,
+    }))
+    const spot = 5 + Math.floor(roll(s, 'mineAt') * 5)
+    crowd[spot] = { ...crowd[spot], bag: mine, look: mineLook, mine: true, pace: 4600 }
+    let missed = 0,
+      closed = false
+    const end = (how) => {
+      if (closed) return
+      closed = true
+      day.found = how
+      day.wrong = missed
+      s.flags.examBonus = bonus()
+      s.sat = csat(s)
+      if (how) {
+        sfx('success')
+        pop('stage', '찾았다!', 'good')
+      } else sfx('chat')
+      const line = how
+        ? missed
+          ? '남의 집 아이를 ' + missed + '번 부른 다음이었다.'
+          : '걸음걸이만 보고 알았다고 우겼다. 실은 가방을 봤다.'
+        : '등 뒤에서 누가 패딩을 잡아당겼다. “{나}, 어딜 봐. 나 여기 있어.”'
+      miniRun = { clock: miniClock() }
+      el('foot').innerHTML = '<p class="mini-rule">' + t(line) + '</p>' + btn('나란히 걷는다', () => go(5), 'gold wide')
+    }
+    const pick = (c, box) => {
+      if (closed) return
+      if (c.mine) {
+        box.classList.add('found')
+        return end(true)
+      }
+      missed++
+      sfx('bad')
+      shake(box)
+      pop('stage', ['“죄송합니다.”', '“아, 우리 애인 줄 알고.”', '“미안해요, 패딩이 똑같아서.”'][Math.min(2, missed - 1)], 'bad')
+    }
+    write(
+      '<div class="mini-top"><span>' +
+        mine[0] +
+        ' 가방 찾기</span><b class="mini-want">' +
+        bagArt(mine) +
+        '</b></div><div class="mini-stage tall" data-m="stage">' +
+        yard(true) +
+        '</div><div data-m="foot"><p class="mini-rule">아침에 들려 보낸 ' +
+        mine[0] +
+        ' 가방을 든 아이를 눌러요.</p></div>',
+    )
+    const people = crowd.map((c, i) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.className = 'mini-kid'
+      b.dataset.kid = c.mine ? 'mine' : 'other'
+      b.setAttribute('aria-label', (c.mine ? mine[0] : ['빨간 체크', '분홍 줄무늬', '보라 하트', '회색', '빨간', '초록'][i % 6]) + ' 가방을 든 아이')
+      b.innerHTML = kid(c.bag, c.look)
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault()
+        pick(c, b)
+      })
+      b.addEventListener('click', (e) => e.detail === 0 && pick(c, b))
+      el('stage').append(b)
+      return b
+    })
+    const place = (b, x, far) => {
+      const size = 0.62 + far * 0.75
+      b.style.left = 50 + (x - 0.5) * (22 + far * 70) + '%'
+      b.style.top = 36 + far * 52 + '%'
+      b.style.transform = 'translate(-50%,-50%) scale(' + size.toFixed(3) + ')'
+      b.style.zIndex = Math.round(far * 90)
+    }
+    if (day.slow || miniKit.quiet()) {
+      // 움직이지 않는 단체 사진처럼 세워 둔다.
+      const spots = mix(people.map((_, i) => i), 'photo')
+      people.forEach((b, i) => {
+        const at = spots[i]
+        b.style.left = 12 + (at % 5) * 19 + '%'
+        b.style.top = 46 + Math.floor(at / 5) * 21 + '%'
+        b.style.transform = 'translate(-50%,-50%) scale(.95)'
+      })
+      return
+    }
+    let time = 0
+    people.forEach((b) => (b.hidden = true))
+    loop((dt) => {
+      if (closed) return
+      time += dt
+      crowd.forEach((c, i) => {
+        const far = (time - c.born) / c.pace
+        people[i].hidden = far < 0 || far > 1
+        if (far >= 0 && far <= 1) place(people[i], c.lane + Math.sin(time / 170 + i) * 0.006, far)
+      })
+      if (time > crowd[spot].born + crowd[spot].pace) end(false)
+    })
+  }
+
+  // 하루가 시험에 남긴 아주 작은 차이. 셈은 옛 규칙의 폭(-1~2)을 그대로 쓴다.
+  const kept = () => wish.list.filter(([i, n]) => day.box?.[i] === n).length
+  function bonus() {
+    const word = [...words, wave].find((w) => w.id === day.word)
+    return limit(
+      [-0.5, 0, 0.25, 0.5][kept()] + (day.lid === 1 ? 0.25 : -0.25) + (word?.bonus || 0) + (day.hearts?.[1] ? 0.5 : 0),
+      -1,
+      2,
+    )
+  }
+  // 5막. 아이가 먼저 꺼내는 시험 이야기. 과목마다 잘 본 날과 못 본 날의 말이 다르다.
+  function examTalk() {
+    const last = s.mock?.at(-1),
+      core = s.sat.scores.slice(0, 5)
+    const gap = core.map((r, i) => (last ? last.scores[i].grade - r.grade : 0))
+    const lines = [
+      [
+        ['국어 다 풀고 시계를 봤는데 7분이 남은 거야. 내가 뭘 빼먹은 줄 알았어.', '국어 지문이 재밌어서 문제 푸는 걸 까먹을 뻔했어.'],
+        ['국어 세 번째 지문은 한글인데 못 읽었어.', '국어 끝나고 화장실에서 아무도 말을 안 했어. 그게 제일 무서웠어.'],
+      ],
+      [
+        ['21번 풀었어. 답이 맞는지는 모르겠는데 풀긴 풀었어.', '수학 끝나고 뒤에 앉은 애가 한숨을 쉬었는데 나는 안 쉬었어.'],
+        ['수학은 20분 남기고 연필을 깎았어. 안 깎아도 됐는데.', '22번은 읽기만 했어. 문제는 참 잘 썼더라.'],
+      ],
+      [
+        ['영어는 시간이 남아서 앞사람 패딩 줄을 셌어. 열네 줄이야.', '듣기할 때 진짜 비행기 소리도 안 났어. 나라가 나 때문에 멈춘 줄.'],
+        ['듣기 3번 때 누가 기침을 했어. 그 사람도 오늘 종일 미안할 거야.', '영어 빈칸은 다섯 개가 다 말이 됐어. 그럼 다 맞는 걸로 해 주지.'],
+      ],
+      [
+        ['사회에 우리 동네 재개발 같은 게 나왔어. {나}이/가 매일 욕하던 거.', '사회는 아는 게 나와서 속으로 웃었어. 감독 선생님이 쳐다봤어.'],
+        ['사회 그래프가 지하철 노선도 같았어. 갈아타다 끝났어.', '사회는 두 개가 헷갈렸는데 둘 다 틀린 쪽을 고른 것 같아.'],
+      ],
+      [
+        [
+          s.flags.labReport ? '과학에 온도 문제가 나왔어. 우리가 부엌에서 양말 감아서 했던 거.' : '과학 마지막 문제, 어제 본 거였어. 진짜 어제.',
+          '과학은 다 풀고 한 번 더 봤어. 한 번 더 본 건 처음이야.',
+        ],
+        ['과학 마지막 장에서 답을 한 칸 밀려 쓸 뻔했어. 심장이 바닥에 떨어졌어.', '과학 그림이 개구리인지 심장인지 끝까지 몰랐어.'],
+      ],
+    ]
+    const steady = {
+      0: '다들 나오면서 쉬웠대. 그게 더 무서워.',
+      1: '모르겠어. 모의고사랑 똑같이 모르겠어.',
+      2: '나오는데 아무도 말을 안 했어. 신발 소리만 났어.',
+    }
+    const best = gap.indexOf(Math.max(...gap)),
+      worst = gap.indexOf(Math.min(...gap))
+    const up = gap[best] >= 1 && gap[best] >= -gap[worst]
+    const which = up ? best : worst
+    if (!up && gap[worst] > -1) return steady[s.sat.type]
+    return pickOne(s, 'examTalk', lines[which][up ? 0 : 1])
+  }
+  function lunchTalk() {
+    if (day.lid === 2) return '보온통이 안 열려서 감독 선생님이랑 둘이 잡고 열었어.'
+    const broken = wish.list.find(([i, n]) => day.box[i] !== n)
+    if (broken) return broken[2]
+    if (day.lid === 0) return '국이 가방에 샜어. 수험표는 살았어.'
+    return wish.fine
+  }
+  function evening() {
+    const two = day.hearts.indexOf(Math.max(...day.hearts)),
+      ear = day.hearts[two] > 1 ? ['국어 시간에', '수학 시간에', '점심 먹는데', '영어 시간에', '탐구 시간에'][two] + ' 귀가 간지럽더라. {나} 맞지? ' : ''
+    const promised = day.word === 'promise'
+    talk(
+      { place: 'gate', who: 'me', face: s.sat.type === 2 ? 'sleepy' : 'home', tone: 'listen' },
+      '{이름}',
+      '“' + lunchTalk() + '” 몇 걸음 더 가서 {아이}이/가 말했다. “' + ear + examTalk() + '”',
+    )
+    write(
+      header('저녁 5시 반', '뭐라고 할까요?') +
+        stack(
+          btn(promised ? '붕어빵을 건네고 끝까지 듣는다' : '“배고프지?” 붕어빵 봉투를 내민다', () => close('listen'), 'option') +
+            btn('말없이 가방을 받아 든다', () => close('bag'), 'option') +
+            btn('“수학은 몇 번까지 풀었어?”', () => close('ask'), 'option'),
+        ),
+    )
+  }
+  function close(how) {
+    const promised = day.word === 'promise',
+      word = [...words, wave].find((w) => w.id === day.word)
+    const ends = {
+      listen: promised
+        ? [6, '붕어빵 세 개를 먹는 동안 {아이}이/가 1교시부터 4교시까지 다 말했다. 나는 “그래서?”만 열한 번 했다.']
+        : [3, '붕어빵은 이미 식어 있었다. {아이}이/가 꼬리부터 먹고 머리는 나를 줬다. 팥은 머리에 있었다.'],
+      bag: [
+        promised ? 1 : 3,
+        promised
+          ? '가방이 아침보다 가벼웠다. 문제집을 다 버리고 왔다고 했다. “얘기 듣는다며. 붕어빵은?” 우리는 온 길을 되돌아갔다.'
+          : '가방이 아침보다 가벼웠다. 문제집을 교문 앞에 다 버리고 왔다고 했다. 나는 하나만 주워 오면 안 되냐고 물을 뻔했다.',
+      ],
+      ask: [
+        promised ? -7 : -4,
+        (promised ? '“내 얘기부터 듣는다며.” ' : '“수학부터 물어보네.” ') +
+          '{아이}이/가 앞서 걸었다. 차에서는 라디오가 등급 점수를 읽었다. 나는 끄는 단추를 한참 못 찾았다.',
+      ],
+    }
+    const [trust, text] = ends[how]
+    const total = Math.round(
+      trust + (word?.trust || 0) + kept() - (day.lid === 1 ? 0 : 1) + (day.hearts[2] ? 1 : 0) + (day.found ? 2 : 0),
+    )
+    s.flags.examDay = { word: day.word, place: day.place, lunch: kept(), end: how }
+    award(
+      how === 'ask' ? '수능 날 저녁, 앞서 걷는 아이' : '수능 날 저녁, 붕어빵 봉투',
+      text + ' 성적표는 12월에 나온다.',
+      (total < 0 ? '신뢰' + total : '신뢰+' + total) + ' 스트레스-' + (how === 'ask' ? 1 : 5) + ' ' + places[day.place].fx,
+      { place: 'wayHome', who: 'me', face: how === 'ask' ? 'sulky' : 'giggle' },
+      null,
+      true,
+    )
+  }
+  // 하루를 짧게: 결과는 가운데로 맞춘다.
+  function brief() {
+    s.flags.examBonus = 0
+    s.sat = csat(s)
+    s.flags.examDay = { word: 'wave', place: 0, lunch: 2, end: 'bag' }
+    award(
+      '수능 날',
+      '교문 앞에서 손만 흔들었다. 저녁에 나온 {아이}이/가 말했다. “' + examTalk() + '” 성적표는 12월에 나온다.',
+      '신뢰+2 스트레스-4 체력-3',
+      { place: 'gate', who: 'me', face: 'sleepy' },
+      null,
+      true,
+    )
+  }
+  acts[day.step]()
+}
+// 데리러 가는 길. 누르면 달리고 떼면 선다. 학교 앞과 빨간불, 뒷자리 떡볶이가 함께 움직인다.
+function routeView() {
+  const { t, el, sfx, talk, play, loop, after, pop, shake, hold, keyHint, sprite } = miniKit
+  const scene = { place: 'carFront', who: 'meOnly', tone: 'listen', alarm: 'chat' }
+  const texts = [
+    '“나 끝남!! 5시 반까지 별관!! 배고파!!”',
+    '“ㄲㄴ. 5시 반 별관. 배고픔”',
+    '“끝났어. 5시 반까지 별관 가야 돼. 뭐 좀 사다 줘.”',
+  ]
+  const age = year(s) < 4 ? 0 : year(s) < 7 ? 1 : 2,
+    line = texts[age],
+    rain = pickupPlan(s, 0).raining
+  // 뒷자리에서 하는 말. 길의 어디쯤에서 말하는지와 함께 둔다.
+  const chatter = [
+    ['“나 오늘 발표했다? 근데 한마디였어.”', '“{친구}은/는 벌써 도착했대. 걔는 날아다녀.”', '“저기다! 3층에 불 켜진 데!”'],
+    ['“오늘 급식 별로였어. 그래서 배고픈 거야.”', '“{친구}은/는 벌써 도착했대.”', '“여기서 내려 줘. 앞에 애들 있어.”'],
+    ['“10분만 자도 돼? 아니다, 먹을래.”', '“숙제는 신호 걸리면 할게.”', '“이건 저녁 아니야. 저녁은 이따 또 먹어.”'],
+  ][age]
+  const bites = [
+    '“이거 멸치 들었지. 방금 눈 마주쳤어.”',
+    '“꽁다리는 {나} 줄게. 제일 맛있는 거야.”',
+    '“국물 찰랑찰랑해. 살살 가 줘.”',
+  ]
+  // 간식 그림. 순서는 pickupSnacks 와 같다.
+  const plates = [
+    [
+      ['......oo......', '.....owwo.....', '....owwwwo....', '...owwwwwwo...', '..owwwWwwwwo..', '.owwwkkkkwwwo.', 'owwwwkkkkwwwwo', 'oWWWWkkkkWWWWo', '.oooooooooooo.'],
+      { o: '#8d7c6c', w: '#fffdf4', W: '#dccfb4', k: '#2f4a3c' },
+    ],
+    [
+      ['..kkk....kkk..', '.kwwwk..kwwwk.', 'kwwyrwkkwwyrwk', 'kwgpywkkwgpywk', 'kwwrgwkkwwrgwk', '.kwwwk..kwwwk.', '..kkk....kkk..'],
+      { k: '#2f4a3c', w: '#fffdf4', y: '#f4c842', r: '#e4573a', g: '#6fa35b', p: '#f2a0a0' },
+    ],
+    [
+      ['....rr..rr....', '..rrRwrrRwrr..', '.rRwwRRwwRRwr.', '.cccccccccccc.', '..cCCCCCCCCc..', '..cCrrrrrrCc..', '...cCCCCCCc...', '...cccccccc...'],
+      { r: '#c93a1f', R: '#f0633d', w: '#fff1dc', c: '#7d8aa8', C: '#eef1f6' },
+    ],
+  ]
+  let slow = false
+  function choose() {
+    miniRun = null
+    talk(scene, '{이름}의 문자', line)
+    write(
+      header('데리러 가는 길', '5시 반까지 학원 별관으로') +
+        '<p class="mini-rule">누르고 있으면 달리고, 떼면 서요. 빨간불과 학교 앞에서는 손을 떼요.</p>' +
+        keyHint('글쇠로 할 때는 스페이스를 누르고 있어요.') +
+        '<p class="mini-ask">' +
+        (rain ? '비가 와서 브레이크가 조금 밀려요. ' : '') +
+        '뭘 먹이면서 갈까요?</p><div class="mini-snacks">' +
+        pickupSnacks
+          .map((food, i) =>
+            btn(
+              sprite(...plates[i]) + '<b>' + food.name + '</b><small>' + food.note + '</small>',
+              () => (slow ? walkThrough(i) : drive(i)),
+              '',
+              s.현금 < food.cost,
+            ),
+          )
+          .join('') +
+        '</div><div class="mini-pair">' +
+        btn(
+          (slow ? '✓ ' : '') + '천천히 하기',
+          () => {
+            slow = !slow
+            choose()
+          },
+          slow ? 'mint' : 'pale',
+        ) +
+        btn('버스로 가라고 한다', bus, 'pale') +
+        '</div>',
+    )
+  }
+  function bus() {
+    award(
+      '혼자 탄 버스',
+      '{아이}은/는 버스에 서서 빵을 먹었다. “아무도 안 쳐다봤어.” 묻지도 않았는데 그 말부터 했다.',
+      '자율+3 피로+2 신뢰-1',
+      { place: 'busStop', who: 'child', face: 'school' },
+    )
+  }
+  // 길 위의 것들. 자리는 달마다 조금씩 다르다.
+  const jit = (key, n) => Math.round((roll(s, key) - 0.5) * n)
+  const zone = [90, 265 + jit('zone', 30)],
+    bumps = [180 + jit('bump1', 30), 500 + jit('bump2', 50)],
+    lamps = [375 + jit('lamp1', 30), 645 + jit('lamp2', 40), 850 + jit('lamp3', 30), 1030 + jit('lamp4', 30)],
+    goal = 1160
+  const cycle = [2700, 800, 2100],
+    turnOf = (i, time) => {
+      const at = (time + roll(s, 'phase' + i) * 5600) % 5600
+      return at < cycle[0] ? 0 : at < cycle[0] + cycle[1] ? 1 : 2
+    }
+  const clock = (min) => pickupPlan(s, 0, { minutes: Math.floor(min) }).arrive
+  const pxPerMeter = 1.6,
+    carX = 62
+  // 도트 풍경. 한 화면은 가로 340, 세로 196 점이다.
+  function paint(g, at, time, v, state) {
+    const box = (x, y, w, h, c) => {
+      g.fillStyle = c
+      g.fillRect(Math.round(x), Math.round(y), w, h)
+    }
+    const sky = rain ? ['#76889a', '#8d9eac', '#a5b3bd'] : ['#ffbf87', '#ffd2a0', '#ffe4bd']
+    sky.forEach((c, i) => box(0, i * 36, 340, 37, c))
+    const far = (at * pxPerMeter * 0.18) % 60
+    for (let i = -1; i < 7; i++) {
+      const h = 34 + ((i + 7) % 3) * 13
+      box(i * 60 - far, 104 - h, 40, h, rain ? '#7f8f9e' : '#eeb08d')
+    }
+    // 상가 줄. 같은 자리에서는 늘 같은 가게가 보인다.
+    const names = ['수학', '김밥', '영어', '태권도', '문구', '피아노', '논술', '약국'],
+      walls = ['#f2cf98', '#d9a08a', '#b9c4d6', '#e8dcc0', '#c9a7b8'],
+      signs = ['#994235', '#23806c', '#3767b5', '#7a5fa5', '#c2578b']
+    const near = at * pxPerMeter * 0.62,
+      first = Math.floor(near / 72)
+    g.textAlign = 'center'
+    g.font = '700 11px Gal, monospace'
+    for (let i = first - 1; i < first + 7; i++) {
+      const k = ((i % 40) + 40) % 40,
+        x = i * 72 - near,
+        h = 50 + (k % 4) * 9
+      box(x, 118 - h, 66, h, walls[k % 5])
+      for (let y = 0; y < Math.floor((h - 34) / 13); y++)
+        for (let w = 0; w < 4; w++) box(x + 7 + w * 14, 124 - h + y * 13, 8, 8, rain ? '#ffe39a' : '#8b6b7a')
+      box(x + 3, 84, 60, 15, signs[(k * 3) % 5])
+      g.fillStyle = '#fff6df'
+      g.fillText(names[k % 8], x + 33, 95.5)
+      box(x + 8, 101, 20, 17, '#5a4757')
+      box(x + 34, 101, 24, 13, '#ffe6b0')
+    }
+    // 길과 차선
+    box(0, 118, 340, 9, '#d9cbb6')
+    box(0, 127, 340, 69, '#57536a')
+    const px = (m) => carX + (m - at) * pxPerMeter
+    box(px(zone[0]), 127, (zone[1] - zone[0]) * pxPerMeter, 69, '#9c4a40')
+    const dash = (at * pxPerMeter) % 44
+    for (let i = -1; i < 9; i++) box(i * 44 - dash, 160, 24, 4, '#f0dba8')
+    g.font = '700 26px Gal, monospace'
+    g.fillStyle = '#fff3df'
+    for (const m of [zone[0] + 34, zone[1] - 40]) g.fillText('30', px(m), 183)
+    for (const [m, text] of [[zone[0], '어린이 보호구역'], [zone[1], '해제']]) {
+      const x = px(m)
+      box(x - 2, 74, 4, 50, '#6a6478')
+      box(x - 42, 58, 84, 18, m === zone[0] ? '#e0a526' : '#8a8496')
+      g.fillStyle = '#2f2538'
+      g.font = '700 11px Gal, monospace'
+      g.fillText(text, x, 71)
+    }
+    for (const m of bumps) {
+      const x = px(m)
+      for (let i = 0; i < 6; i++) box(x + i * 5, 128, 5, 66, i % 2 ? '#fff3df' : '#e0a526')
+    }
+    lamps.forEach((m, i) => {
+      const x = px(m),
+        on = turnOf(i, time)
+      for (let n = 0; n < 5; n++) box(x + 10 + n * 9, 129, 5, 64, '#efe7d8')
+      box(x, 128, 4, 66, '#fff')
+      box(x + 58, 62, 5, 64, '#4b4559')
+      box(x + 14, 58, 49, 5, '#4b4559')
+      box(x + 2, 50, 44, 18, '#29243a')
+      ;['#37d08a', '#ffd057', '#ff5b4d'].forEach((c, n) =>
+        box(x + 32 - n * 13, 54, 10, 10, on === n ? c : '#4a445c'),
+      )
+    })
+    const door = px(goal + 26)
+    box(door, 22, 120, 96, '#4b4a72')
+    for (let y = 0; y < 3; y++) for (let w = 0; w < 5; w++) box(door + 9 + w * 22, 54 + y * 16, 14, 9, '#ffe08a')
+    box(door + 14, 28, 92, 20, '#ff9e79')
+    g.fillStyle = '#2f2538'
+    g.font = '700 14px Gal, monospace'
+    g.fillText('학원 별관', door + 60, 43)
+    // 우리 차
+    const hop = state.hop > 0 ? Math.sin(state.hop * 0.03) * 6 : v > 4 ? Math.round(Math.sin(time * 0.02)) * 0.6 : 0,
+      y = 130 - hop
+    box(carX - 48, 174, 78, 4, '#3f3b52')
+    box(carX - 50, y + 17, 80, 22, '#d9694a')
+    box(carX - 36, y, 48, 18, '#d9694a')
+    box(carX - 32, y + 4, 19, 13, '#d8f0f3')
+    box(carX - 10, y + 4, 18, 13, '#d8f0f3')
+    box(carX - 27, y + 7, 9, 10, '#f3c9a5')
+    box(carX - 28, y + 4, 11, 5, '#4a3140')
+    box(carX - 4, y + 7, 9, 10, '#f3c9a5')
+    box(carX - 5, y + 4, 11, 5, '#6b6470')
+    if (state.spill) box(carX - 30, y + 14, 14, 4, '#e2331f')
+    box(carX + 24, y + 22, 6, 6, '#fff1a8')
+    box(carX - 50, y + 22, 5, 7, v < state.lastV - 0.2 || v < 1 ? '#ff3b30' : '#8c2f2a')
+    for (const w of [-34, 14]) {
+      box(carX + w - 8, y + 33, 17, 13, '#2a2733')
+      const spin = Math.floor(at / 6) % 2
+      box(carX + w - 2 - spin, y + 37 - spin, 5 + spin * 2, 5 + spin * 2, '#c9c4d4')
+    }
+    if (rain)
+      for (let i = 0; i < 46; i++) box((i * 97 - time * 0.12 - at * 0.8) % 340 + (i % 2 ? 340 : 0), (i * 41 + time * 0.36) % 196, 1, 7, '#dfeaf3aa')
+    // 남은 길
+    box(0, 191, 340, 5, '#2f2b42')
+    box(0, 191, 340 * Math.min(1, at / goal), 5, '#ffce72')
+    if (state.flash > 0) {
+      g.globalAlpha = Math.min(1, state.flash / 160)
+      box(0, 0, 340, 196, '#ffffff')
+      g.globalAlpha = 1
+    }
+  }
+  function board(snack) {
+    play(scene, '{이름}의 문자', line)
+    write(
+      '<div class="mini-top"><span>5시 30분까지 별관</span><b data-m="time">' +
+        clock(0) +
+        '</b></div><div class="mini-road" data-m="road">' +
+        '<canvas width="680" height="392" role="img" aria-label="학원까지 가는 길"></canvas>' +
+        '<div class="mini-speed" data-m="speed"></div></div>' +
+        '<p class="mini-back" data-m="back"></p><div data-m="foot"></div>',
+    )
+    const g = el('road').querySelector('canvas').getContext('2d')
+    g.scale(2, 2)
+    g.imageSmoothingEnabled = false
+    return g
+  }
+  // 뒷자리에서 들리는 말. 표지판을 가리지 않게 길 아래에 띄운다.
+  function voice(text, bad) {
+    const box = el('back')
+    if (!box) return
+    box.innerHTML = t(text)
+    box.className = 'mini-back' + (bad ? ' bad' : '')
+    miniKit.flash(box, 'mini-hit', 300)
+  }
+  const state = { hop: 0, flash: 0, spill: false, shots: 0, lastV: 0 }
+  function bumpHit(snack) {
+    state.hop = 105
+    shake('road')
+    sfx('bad')
+    if (snack === 2 && !state.spill) {
+      state.spill = true
+      voice('“{나}, 국물! 국물!”', true)
+    } else voice(['“주먹밥이 천장에 닿았어.”', '“나 단무지 떨어뜨렸어.”', '“이제 흘릴 국물도 없어.”'][snack], true)
+  }
+  function shot(text) {
+    state.shots++
+    state.flash = 260
+    sfx('stamp')
+    pop('road', '찰칵! 단속 카메라', 'bad')
+    voice(text, true)
+  }
+  function drive(snack) {
+    const g = board(snack),
+      top = rain ? 46 : 52
+    let at = 0,
+      v = 0,
+      time = 0,
+      on = false,
+      fast = 0,
+      caught = false,
+      told = 0,
+      said = 0
+    const talkAt = [
+      [300, chatter[0]],
+      [540, bites[snack]],
+      [760, chatter[1]],
+      [960, chatter[2]],
+    ]
+    el('foot').innerHTML = '<button type="button" class="gold wide mini-pedal" data-m="pedal" data-hold>누르고 있으면 달려요</button>'
+    const press = (down) => {
+      on = down
+      el('pedal')?.classList.toggle('down', down)
+    }
+    hold('pedal', () => press(true), () => press(false))
+    hold('road', () => press(true), () => press(false))
+    voice(['“출발! 나 여기까지 뛰어왔어!”', '“어, 가. 다 탔어.”', '“타자마자 살 것 같다. 가자.”'][age])
+    loop(
+      (dt) => {
+        const sec = dt / 1000,
+          before = at
+        time += dt
+        state.lastV = v
+        v = on ? Math.min(top, v + 46 * sec) : Math.max(0, v - (rain ? 62 : 82) * sec)
+        at = Math.min(goal, at + v * 1.36 * sec)
+        state.hop = Math.max(0, state.hop - dt)
+        state.flash = Math.max(0, state.flash - dt)
+        const crossed = (m) => before < m && at >= m
+        const inZone = at > zone[0] && at < zone[1]
+        if (crossed(zone[0] - 62)) voice('“여기 30이야. 우리 학교 앞이잖아.”')
+        fast = inZone && v > 35 ? fast + dt : 0
+        if (fast > 480 && !caught) {
+          caught = true
+          shot('“{나}, 방금 우리 교장 선생님 지나갔어.”')
+        }
+        for (const m of bumps) if (crossed(m) && v > 31) bumpHit(snack)
+        lamps.forEach((m, i) => {
+          if (crossed(m) && turnOf(i, time) === 2) shot('“방금 빨간불이었어.”')
+          if (!told && m - at < 90 && m > at && turnOf(i, time) === 1) {
+            told = 1
+            voice('“노란불은 서라는 거랬어.”')
+          }
+        })
+        while (said < talkAt.length && at > talkAt[said][0]) voice(talkAt[said++][1])
+        el('time').textContent = clock(time / 1000)
+        el('time').classList.toggle('mini-late', time > 27000)
+        const speed = el('speed')
+        speed.textContent = Math.round(v)
+        speed.className = 'mini-speed' + (inZone && v > 32 ? ' over' : '')
+        paint(g, at, time, v, state)
+        if (time > 45000 || at >= goal) arrive(snack, Math.min(40, Math.floor(time / 1000)))
+      },
+      (key, down) => key === ' ' && press(down),
+    )
+  }
+  function arrive(snack, minutes) {
+    miniRun = { clock: miniClock() }
+    const plan = pickupPlan(s, snack, { minutes, spill: state.spill, shots: state.shots })
+    sfx(plan.margin >= 0 ? 'success' : 'fail')
+    pop('road', plan.arrive + ' 도착', plan.margin >= 0 ? 'good' : 'bad')
+    el('foot').innerHTML =
+      '<p class="mini-rule">' +
+      (plan.margin > 0
+        ? '별관 앞이에요. ' + plan.margin + '분 남았어요.'
+        : plan.margin
+          ? '별관 앞이에요. ' + -plan.margin + '분 늦었어요.'
+          : '별관 앞이에요. 딱 맞춰 왔어요.') +
+      '</p>' +
+      btn('문을 열어 준다', () => finish(snack, plan), 'gold wide')
+  }
+  function finish(snack, plan) {
+    const good = [
+      '{아이}이/가 주먹밥을 두 입에 먹고 내렸다. “모양은 좀 그런데 맛있어.” 모양 얘기는 안 해도 됐다.',
+      '김밥 한 줄이 신호 세 번 만에 없어졌다. 꽁다리 두 개는 내 입에 들어왔다.',
+      '컵떡볶이 국물을 한 방울도 안 흘렸다. {아이}이/가 박수를 쳤다. 그 손이 빨갰다.',
+    ][snack]
+    const body =
+      plan.margin < 0
+        ? '“늦었다고 뭐라 하면 {나}이/가 전화해 줘.” {아이}이/가 뛰어 들어갔다. 나는 벌써 사과 문자를 쓰고 있었다.'
+        : state.spill
+          ? '뒷자리에 빨간 자국이 남았다. {아이}은/는 휴지를 반 통 썼고 나는 세차장 번호를 찾았다.'
+          : good
+    award(
+      plan.arrive + ', 별관 앞',
+      body + (state.shots ? ' 2주 뒤 고지서가 왔다. 사진 속의 나는 입을 벌리고 있었다. ' + plan.fine + '만 원.' : ''),
+      plan.fx,
+      { place: 'carsNight', who: 'child', face: plan.margin < 0 ? 'startled' : state.spill ? 'uneasy' : 'giggle' },
+    )
+  }
+  // 천천히 하기: 길에서 만나는 일마다 멈춰서 고른다.
+  function walkThrough(snack) {
+    const g = board(snack)
+    const stops = [
+      [zone[0] - 20, '학교 앞이에요. 아이들이 나오고 있어요.', '30 아래로 간다', 5, '그냥 달린다', () => shot('“{나}, 방금 우리 교장 선생님 지나갔어.”')],
+      [bumps[0] - 14, '방지턱이 있어요. {아이}이/가 먹고 있어요.', '살살 넘는다', 1, '그냥 넘는다', () => bumpHit(snack)],
+      [lamps[0] - 14, '노란불로 바뀌었어요.', '선다', 2, '빨리 지나간다', () => shot('“방금 빨간불이었어.”')],
+      [bumps[1] - 14, '방지턱이 또 있어요.', '살살 넘는다', 1, '그냥 넘는다', () => bumpHit(snack)],
+      [lamps[2] - 14, '빨간불이에요. 앞차가 없어요.', '기다린다', 2, '그냥 간다', () => shot('“방금 빨간불이었어.”')],
+    ]
+    let minutes = 6,
+      at = 0
+    const show = () => {
+      el('time').textContent = clock(minutes)
+      paint(g, at, 0, 0, state)
+    }
+    const step = (i) => {
+      if (i === stops.length) {
+        at = goal
+        show()
+        return arrive(snack, minutes)
+      }
+      const [where, text, safe, cost, rush, bad] = stops[i]
+      at = where
+      minutes += 2
+      state.hop = state.flash = 0
+      show()
+      el('foot').innerHTML =
+        '<p class="mini-rule">' +
+        t(text) +
+        '</p><div class="mini-pair">' +
+        btn(safe + '<small>' + cost + '분 더 걸려요</small>', () => {
+          minutes += cost
+          sfx('good')
+          step(i + 1)
+        }, 'mint') +
+        btn(rush, () => {
+          bad()
+          el('foot').innerHTML = ''
+          after(900, () => step(i + 1))
+        }, 'pale') +
+        '</div>'
+    }
+    step(0)
+  }
+  choose()
+}
+// 어렵게 꺼낸 이야기를 끝까지 듣는다. 고개를 숙이고 있으면 아직 할 말이 남은 것이다.
+// 흡연 이야기(id 에 smok 이 든 이야기)에서 왔으면 그 말을, 아니면 어느 고민에나 맞는 말을 한다.
+function talkView(item = {}) {
+  const { t, el, sfx, play, loop, pop, shake, flash, bust, keyHint } = miniKit
+  const smoke = /smok/.test(item.from || ''),
+    scene = { place: 'room', who: 'me', face: 'uneasy', tone: 'listen' }
+  // [먼저 하는 말, 뜸을 들인 뒤에 하는 말, 내 입에서 튀어나오려는 말]
+  const beats = smoke
+    ? [
+        ['학교 뒤에 선배들이 있었어.', '지나가려고 했는데 불렀어.', '거길 왜 갔는데?'],
+        ['두 번까지는 싫다고 했어.', '세 번째에는 그냥 받았어.', '그래서 피웠어?'],
+        ['목이 아프기만 했어.', '그런데 다음 날 또 부르더라.', '누구누구 있었어?'],
+        ['안 가면 될 줄 알았어.', '혼자 남는 게 더 무서웠어.', '그 선배들 이름 대 봐.'],
+        ['{나} 화났어?', '나 또 부르면 뭐라고 해야 돼?', '내가 지금 화 안 나게 생겼어?'],
+      ]
+    : [
+        ['별일은 아니야.', '좀 됐어. 말하려다가 계속 못 했어.', '무슨 일인데? 누가 그랬어?'],
+        ['학교에서는 그냥 웃었어.', '집에 오니까 눈물이 나.', '울 일은 아니지 않아?'],
+        ['이제 괜찮아.', '아니다. 안 괜찮아.', '그래, 괜찮으면 됐네.'],
+        ['선생님한테는 말 안 했어.', '일이 커질까 봐.', '왜 말을 안 해?'],
+        ['{나} 바빠?', '나 이거 어떻게 하면 돼?', '잠깐만, 이거 하나만 보내고.'],
+      ]
+  const steps = smoke
+    ? [
+        [
+          '“싫다고 하는 말, 같이 연습할래?”',
+          '자율+3',
+          '“‘나 목 아파’는 어때?” {아이}이/가 세 번 해 봤다. 세 번째 것은 나도 속을 뻔했다.',
+        ],
+        [
+          '“학교 상담에 같이 가자.”',
+          '신뢰+2 체력-2',
+          '학교에 전화해 목요일 4시로 잡았다. {아이}이/가 “문 앞까지만 같이 가” 했다.',
+        ],
+        [
+          '“보건소 금연 상담부터 받아 보자.”',
+          '스트레스-3 체력-2',
+          '보건소 금연 상담은 돈이 들지 않았다. 토요일 오전에 둘이 가기로 했다.',
+        ],
+      ]
+    : [
+        [
+          '“내일 선생님께 같이 말씀드리자.”',
+          '신뢰+2 체력-2',
+          '내일 4시에 학교로 가기로 했다. {아이}이/가 “들어가는 건 내가 먼저” 했다.',
+        ],
+        [
+          '“네가 먼저 해 볼래? 옆에 있을게.”',
+          '자율+3',
+          '{아이}이/가 할 말을 세 줄로 줄였다. 내일 점심시간에 말하고, 안 되면 바로 전화하기로 했다.',
+        ],
+        [
+          '“오늘은 여기까지. 밥부터 먹자.”',
+          '스트레스-4',
+          '된장찌개를 데웠다. {아이}이/가 두 그릇을 먹었다. 나머지는 내일 아침에 이야기하기로 했다.',
+        ],
+      ]
+  const counts = ['', '한', '두', '세', '네', '다섯']
+  let heard = 0
+  function board() {
+    play(scene, '{아이}의 방', '“화내지 말고 들어 줄 수 있어?”')
+    write(
+      '<div class="mini-top"><span>끝까지 듣기</span><b data-m="step"></b></div>' +
+        '<div class="mini-listen"><div data-m="kid"></div><p class="mini-line" data-m="said"></p></div>' +
+        '<div class="mini-pair mini-reply" data-m="act"></div>',
+    )
+  }
+  const face = (pose) => (el('kid').innerHTML = bust(pose))
+  function live(n = 0) {
+    if (n === beats.length) return next()
+    const [first, second, urge] = beats[n].map(t),
+      wait = 1500 + roll(s, 'hush' + n) * 1300
+    let time = 0,
+      shown = '',
+      over = false,
+      lifted = 0
+    el('step').textContent = n + 1 + ' / ' + beats.length
+    el('act').innerHTML =
+      btn('“' + urge + '”', () => cut(true), 'pale') + btn('“응.”', () => answer(), 'gold')
+    face('talk')
+    const say = (text) => {
+      if (text === shown) return
+      shown = text
+      el('said').textContent = text ? '“' + text + '”' : ''
+    }
+    const go = (line, ms) => {
+      over = true
+      miniRun = { clock: miniClock() }
+      el('act').innerHTML = ''
+      if (line) say(line)
+      miniKit.after(ms, () => live(n + 1))
+    }
+    function cut(mine) {
+      if (over) return
+      sfx('bad')
+      shake('said')
+      face('down')
+      go(mine ? '…아니야. 됐어.' : '…아직 말하는 중인데. 아니야, 됐어.', 1500)
+    }
+    function answer() {
+      if (over) return
+      if (!lifted) return cut(false)
+      heard++
+      sfx('good')
+      pop('kid', '끄덕', 'good')
+      go('', 750)
+    }
+    const a = first.length * 75,
+      b = a + wait,
+      c = b + second.length * 75
+    loop(
+      (dt) => {
+        if (over) return
+        time += dt
+        if (time < a) say(first.slice(0, Math.ceil(time / 75)))
+        else if (time < b) {
+          face('down')
+          say(first + ' …')
+        } else if (time < c) say(first + ' … ' + second.slice(0, Math.ceil((time - b) / 75)))
+        else if (time > c + 420) {
+          if (!lifted) {
+            lifted = time
+            say(first + ' … ' + second)
+            face('up')
+            flash('kid', 'mini-hit', 300)
+            sfx('tick')
+          }
+          if (time - lifted > 3400) {
+            sfx('sad')
+            go('…듣고 있어?', 1400)
+          }
+        }
+      },
+      (key, down) => down && ['Enter', ' '].includes(key) && answer(),
+    )
+  }
+  // 천천히 하기: 시계 없이 기다릴지 대답할지만 고른다.
+  function calmly(n = 0, more = false) {
+    if (n === beats.length) return next()
+    const [first, second, urge] = beats[n].map(t)
+    el('step').textContent = n + 1 + ' / ' + beats.length
+    face(more ? 'up' : 'down')
+    el('said').textContent = more ? '“' + first + ' … ' + second + '”' : '“' + first + ' …”'
+    const cut = () => {
+      sfx('bad')
+      el('said').textContent = '“…아니야. 됐어.”'
+      face('down')
+      el('act').innerHTML = btn('물을 한 잔 건넨다', () => calmly(n + 1), 'gold wide')
+    }
+    el('act').innerHTML = more
+      ? btn(
+          '“응.”',
+          () => {
+            heard++
+            sfx('good')
+            calmly(n + 1)
+          },
+          'gold wide',
+        )
+      : btn('더 기다린다', () => calmly(n, true), 'mint') + btn('“' + urge + '”', cut, 'pale')
+  }
+  function next() {
+    miniRun = { clock: miniClock() }
+    el('step').textContent = ''
+    face('up')
+    el('said').textContent = '“그럼 이제 어떻게 해?”'
+    el('act').innerHTML = steps
+      .map((v, i) => btn(t(v[0]), () => finish(i), 'option wide'))
+      .join('')
+  }
+  function finish(i) {
+    const [, fx, then] = steps[i],
+      grade = heard >= 4 ? 2 : heard >= 2 ? 1 : 0
+    const listened = [
+      '{아이}은/는 반만 말하고 이불을 덮었다. 나머지는 문밖에서 사과한 다음에 들었다. ',
+      '중간에 말이 ' + counts[beats.length - heard] + ' 번 끊겼다. 그 대목은 나중에 다시 들었다. ',
+      '{아이}이/가 다 말할 때까지 20분이 걸렸다. 나는 “응”만 ' + counts[heard] + ' 번 했다. ',
+    ][grade]
+    award(
+      ['다시 물어본 밤', '반쯤 들은 밤', '침대 끝에 앉은 밤'][grade],
+      listened + then,
+      ['스트레스+3 신뢰-1', '신뢰+3 스트레스-2', '신뢰+7 스트레스-4'][grade] + ' ' + fx,
+      { ...scene, face: grade ? 'home' : 'quiet' },
+      null,
+      grade === 2,
+    )
+  }
+  miniKit.intro({
+    scene,
+    name: '{이름}',
+    line: '방문이 손바닥만큼 열렸다. “화내지 말고 들어 줄 수 있어?”',
+    tag: '{아이}의 방',
+    title: '끝까지 듣기',
+    rule: '{아이}이/가 고개를 들 때까지 기다렸다가 “응.”을 눌러요.',
+    art:
+      '<div class="mini-poses"><span>' +
+      bust('down') +
+      '아직 할 말이 있어요</span><span>' +
+      bust('up') +
+      '지금이에요</span></div>' +
+      keyHint('스페이스를 눌러도 “응.”이에요.'),
+    start: '침대 끝에 앉는다',
+    go: () => {
+      board()
+      live()
+    },
+    slow: () => {
+      board()
+      calmly()
+    },
+    skip: '“내일 얘기하자”고 한다',
+    pass: () =>
+      award(
+        '내일로 미룬 이야기',
+        '{아이}이/가 “응” 하고 문을 닫았다. 다음 날 아침에 내가 먼저 그 방문을 두드렸다. 학교 상담은 목요일 4시로 잡았다.',
+        '신뢰-2 스트레스+2',
+        { ...scene, place: 'shutDoor', who: 'meOnly' },
+      ),
+  })
+}
+// 피부과. 여드름 얘기는 우리끼리만 하기로 했다. 문제는 내 목소리 크기다.
+function clinicView() {
+  const { t, el, sfx, play, loop, pop, shake, hold, bust, sprite, keyHint } = miniKit
+  const scene = { place: 'clinic', who: 'me', face: 'shy', tone: 'awkward' }
+  // [누구, 그 사람의 말, 내가 할 말, 알맞은 크기, 작을 때, 클 때]
+  const beats = [
+    [
+      '접수대',
+      '“어디가 불편해서 오셨어요?”',
+      '“여드름 때문에 왔어요.”',
+      [30, 50],
+      '“네? 어디요?”',
+      '대기실이 다 들었다. {아이}이/가 앞머리를 내렸다.',
+      '접수대 선생님이 고개만 끄덕였다. 아무도 안 돌아봤다.',
+    ],
+    [
+      '{이웃} 엄마',
+      '“어머, 여기서 만나네! 누가 아파요?”',
+      '“제가 볼 게 좀 있어서요.”',
+      [46, 66],
+      '“뭐라고요? 잘 안 들려요.”',
+      '너무 크게 말해서 더 수상해졌다. {아이}이/가 의자 뒤로 숨었다.',
+      '{이웃} 엄마가 내 얼굴을 보더니 “아, 네” 했다. {아이}이/가 웃음을 참았다.',
+    ],
+    [
+      '할머니 전화',
+      '“애 얼굴은 좀 어떠냐?”',
+      '“밖이에요. 이따 걸게요.”',
+      [62, 80],
+      '“뭐? 안 들린다. 크게 말해!”',
+      '할머니보다 내가 더 크게 말했다. 간호사 선생님이 손가락을 입에 댔다.',
+      '할머니가 “그래, 밥은 먹었고?” 했다. 그건 크게 대답해도 됐다.',
+    ],
+  ]
+  let at = 0,
+    inside = 1,
+    kept = 0,
+    slow = false
+  const people = ['#6b6470', '#4a3140', '#8a5a3a', '#33283c', '#a08a7a']
+  const crowd = (look, coat = '#8a7fa5', heads = people) =>
+    heads
+      .map((hair) =>
+        sprite(
+          [
+            '..hhhh..',
+            '.hhhhhh.',
+            '.hffffh.',
+            look ? '.wefwef.' : '.flffll.',
+            '.ffffff.',
+            '..ffff..',
+            '.cccccc.',
+            'cccccccc',
+          ],
+          { h: hair, f: '#f0c8a6', w: '#ffffff', e: '#2c2133', l: '#a87f6c', c: coat },
+        ),
+      )
+      .join('')
+  const face = (pose, look) => {
+    el('kid').innerHTML = bust(pose)
+    el('crowd').innerHTML = at < beats.length + inside ? crowd(look) : crowd(true, '#ffffff', ['#5a5464'])
+  }
+  function board() {
+    play(scene, '피부과 대기실', '“여드름 얘기 큰 소리로 하지 마. 진짜로.”')
+    write(
+      '<div class="mini-top"><span data-m="who"></span><b data-m="step"></b></div>' +
+        '<div class="mini-crowd" data-m="crowd"></div>' +
+        '<div class="mini-listen"><div data-m="kid"></div><p class="mini-line" data-m="said"></p></div>' +
+        '<div class="mini-voice"><small>작게</small><div><span data-m="zone"></span><i data-m="needle"></i></div>' +
+        '<small>크게</small></div><div data-m="act"></div>',
+    )
+    ask()
+  }
+  function ask(again = '') {
+    if (at === beats.length) return doctor()
+    const [who, line, mine, [low, high]] = beats[at]
+    el('who').innerHTML = t(who)
+    el('step').textContent = at + 1 + ' / 4'
+    if (!again) face('up', false)
+    el('said').innerHTML = t(again || line)
+    el('zone').style.left = low + '%'
+    el('zone').style.width = high - low + '%'
+    el('needle').style.left = '0%'
+    if (slow) {
+      el('act').innerHTML =
+        '<p class="mini-rule">' +
+        t(mine) +
+        '</p><div class="mini-pair three">' +
+        [
+          ['아주 작게', low - 12],
+          ['초록만큼', (low + high) / 2],
+          ['크게', high + 14],
+        ]
+          .map(([name, v]) => btn(name, () => said(v), 'pale'))
+          .join('') +
+        '</div>'
+      return
+    }
+    el('act').innerHTML =
+      '<button type="button" class="gold wide mini-pedal" data-m="mic">' +
+      t(mine) +
+      '<small>누르고 있으면 커져요. 초록에서 손을 떼요</small></button>'
+    talkLoud((v) => said(v))
+  }
+  // 누르고 있는 동안 목소리가 커진다. 커질수록 빨라져서 마음만큼 안 된다.
+  function talkLoud(end, limitMs = 0, out = null) {
+    let voice = 0,
+      on = false,
+      done = false,
+      time = 0
+    const press = (down) => {
+      if (done) return
+      if (down) on = true
+      else if (on) {
+        done = true
+        miniRun = { clock: miniClock() }
+        end(voice)
+      }
+      el('mic')?.classList.toggle('down', down)
+    }
+    hold('mic', () => press(true), () => press(false))
+    loop(
+      (dt) => {
+        if (done) return
+        time += dt
+        if (on) {
+          const before = Math.floor(voice / 12)
+          voice = Math.min(100, voice + dt * (0.034 + voice * 0.0007))
+          el('needle').style.left = voice + '%'
+          if (Math.floor(voice / 12) !== before) sfx('tick')
+          if (voice >= 100) press(false)
+        } else if (limitMs && time > limitMs) {
+          done = true
+          miniRun = { clock: miniClock() }
+          out()
+        }
+      },
+      (key, down) => key === ' ' && press(down),
+    )
+  }
+  function said(v) {
+    const [, , , [low, high], small, loud, fine] = beats[at]
+    el('needle').style.left = v + '%'
+    if (v < low) {
+      sfx('tap')
+      return ask(small)
+    }
+    const ok = v <= high
+    if (ok) kept++
+    sfx(ok ? 'good' : 'bad')
+    face(ok ? 'up' : 'hide', !ok)
+    ok ? pop('said', '딱 좋아요', 'good') : shake('crowd')
+    el('said').innerHTML = t(ok ? fine : loud)
+    at++
+    el('act').innerHTML = btn(at < beats.length ? '다음 사람' : '진료실로 들어간다', () => ask(), 'gold wide')
+  }
+  // 마지막 사람은 의사 선생님이다. 이번에는 내가 말할 차례가 아니다.
+  function doctor() {
+    const quiet = () => {
+      kept++
+      sfx('heart')
+      face('talk', false)
+      el('said').innerHTML = t('{아이}이/가 대답했다. “작년 겨울부터요. 마스크 쓰면서 심해졌어요.” 나는 처음 듣는 얘기였다.')
+      el('act').innerHTML = btn('끝까지 듣는다', finish, 'gold wide')
+    }
+    const butt = () => {
+      sfx('bad')
+      face('hide', false)
+      shake('said')
+      el('said').innerHTML = t('내가 먼저 대답했다. “한 1년 됐어요. 맨날 앞머리로 가려요.” {아이}이/가 바닥을 봤다.')
+      el('act').innerHTML = btn('진료실을 나온다', finish, 'gold wide')
+    }
+    inside = 0
+    el('who').textContent = '의사 선생님'
+    el('step').textContent = '4 / 4'
+    el('zone').style.width = '0'
+    el('needle').style.left = '0%'
+    face('up', false)
+    el('said').innerHTML = t('선생님이 {아이}을/를 보고 물었다. “언제부터 그랬어요?”')
+    if (slow) {
+      el('act').innerHTML =
+        '<div class="mini-pair">' +
+        btn(t('{아이}을/를 본다'), quiet, 'pale') +
+        btn('내가 대답한다', butt, 'pale') +
+        '</div>'
+      return
+    }
+    el('act').innerHTML =
+      '<button type="button" class="gold wide mini-pedal" data-m="mic">“한 1년 됐어요.”' +
+      '<small>말하려면 눌러요</small></button>'
+    talkLoud(butt, 3600, quiet)
+  }
+  function finish() {
+    const lines = [
+      '대기실에서 우리 얘기를 모르는 사람이 없었다. {아이}은/는 집까지 세 걸음 앞에서 걸었다.',
+      '{아이}이/가 약봉지를 나한테 안 맡기고 자기 가방에 넣었다. 처방은 하루 두 번, 다음 진료는 2주 뒤다.',
+      '“{나} 목소리 진짜 커. 그래도 두 번은 괜찮았어.” 다음 진료는 2주 뒤다.',
+      '“오늘은 괜찮았어.” {아이}이/가 말했다. 약은 하루 두 번, 다음 진료는 2주 뒤다.',
+      '“다음에도 같이 와.” 약은 하루 두 번, 다음 진료는 2주 뒤다. 나는 대답도 작게 했다.',
+    ]
+    award(
+      kept >= 3 ? '우리끼리만 아는 진료' : '목소리가 컸던 진료',
+      lines[kept],
+      '현금-4 스트레스-' + (kept >= 3 ? 5 : 3) + ' ' + ['신뢰-2', '', '신뢰+2', '신뢰+4', '신뢰+6'][kept] + ' 피로-2',
+      { place: 'pharmacy', who: 'me', face: kept >= 3 ? 'home' : 'sulky' },
+      null,
+      kept === 4,
+    )
+  }
+  const start = (easy) => {
+    slow = easy
+    board()
+  }
+  miniKit.intro({
+    scene,
+    name: '피부과 앞 {이름}',
+    line: '“여드름 얘기 큰 소리로 하지 마. {나} 목소리 진짜 커.”',
+    tag: '피부과',
+    title: '우리끼리만 아는 진료',
+    rule: '누르고 있으면 목소리가 커져요. 초록 칸에서 손을 떼요.',
+    art: keyHint('스페이스를 누르고 있어도 돼요.'),
+    start: '접수대로 간다',
+    go: () => start(false),
+    slow: () => start(true),
+    skip: '접수까지만 해 주고 밖에서 기다린다',
+    pass: () =>
+      award(
+        '혼자 들어간 진료실',
+        '{아이}이/가 혼자 들어갔다 나왔다. “약 하루 두 번. 2주 뒤에 또 오래.” 나는 결제만 했다.',
+        '현금-4 스트레스-3 자율+3 피로-2',
+        { place: 'pharmacy', who: 'me', face: 'home' },
+      ),
+  })
+}
+// 거실에서 하는 발표 연습. 글자가 곧 목소리다: 작아지고, 빨라지고, 종이만 본다.
+function rubricView() {
+  const { t, el, sfx, play, loop, pop, shake, flash, bust, mix, keyHint } = miniKit
+  const age = year(s) < 4 ? 0 : year(s) < 7 ? 1 : 2,
+    scene = { place: 'living', who: 'me', face: 'focus', tone: 'listen' }
+  const [name, lines] = [
+    [
+      '우리 동네 치킨집 조사',
+      [
+        '안녕하세요. 저는 우리 동네 치킨집을 조사했습니다.',
+        '걸어서 10분 안에 치킨집이 열한 개 있습니다.',
+        '그중 제가 먹어 본 곳은 아홉 개입니다.',
+        '두 개는 {나}이/가 비싸다고 했습니다.',
+        '제일 오래된 집은 19년 됐습니다. 저보다 어른입니다.',
+        '사장님은 하루에 닭을 마흔 마리 튀기십니다.',
+        '다음에는 떡볶이집을 조사하겠습니다.',
+      ],
+    ],
+    [
+      '소설 「소나기」 발표',
+      [
+        '안녕하세요. 저는 「소나기」를 세 번 읽었습니다.',
+        '소녀가 소년에게 “이 바보” 하고 조약돌을 던집니다.',
+        '그건 욕이 아닙니다. 저도 처음엔 욕인 줄 알았습니다.',
+        '소년은 그 조약돌을 주머니에 넣고 다닙니다.',
+        '마지막에 소년은 자는 척하면서 부모님 말을 듣습니다.',
+        '저도 가끔 자는 척하고 듣습니다.',
+        '이상입니다. 질문은 짝한테 해 주세요.',
+      ],
+    ],
+    [
+      '우리 반 등교 방법 조사',
+      [
+        '저는 우리 반 스물여섯 명의 아침을 조사했습니다.',
+        '열한 명은 걸어서, 일곱 명은 버스로 옵니다.',
+        '여덟 명은 부모님 차로 옵니다. 다섯 명은 늦잠 때문입니다.',
+        '저는 그 다섯 명 안에 들어갑니다.',
+        '차에서 나눈 말은 하루 평균 세 마디였습니다.',
+        '가장 많이 들은 말은 “빨리 내려”입니다.',
+        '10분 일찍 일어나면 다 풀립니다. 저는 못 합니다.',
+      ],
+    ],
+  ][age]
+  // 첫 줄은 누구나 떨려서 작다. ok 는 그냥 들으면 되는 줄이다.
+  const kinds = ['small', ...mix(['fast', 'down', 'ok', 'fast', 'small', 'down'], 'cue')],
+    signs = [
+      ['크게', 'small'],
+      ['천천히', 'fast'],
+      ['앞 보고', 'down'],
+    ]
+  let hits = 0
+  function board(slow) {
+    play(scene, name, '내일이 발표다. {아이}이/가 텔레비전 앞에 섰다.')
+    write(
+      '<div class="mini-top"><span>' +
+        name +
+        '</span><b data-m="step"></b></div>' +
+        '<div class="mini-listen"><div data-m="kid"></div><p class="mini-line" data-m="said"></p></div>' +
+        '<div data-m="act"></div>',
+    )
+    slow ? calmly(0) : live(0)
+  }
+  const step = (n) => (el('step').textContent = n + 1 + ' / ' + lines.length)
+  const dress = (kind) => {
+    el('said').className = 'mini-line mini-' + kind
+    el('kid').innerHTML = bust(kind === 'down' ? 'down' : 'talk')
+  }
+  function live(n) {
+    if (n === lines.length) return finish()
+    const line = t(lines[n]),
+      kind = kinds[n],
+      pace = kind === 'fast' ? 15 : 62,
+      open = Math.max(line.length * pace, 1700) + 900
+    let time = 0,
+      shown = -1,
+      fixed = 0,
+      over = false
+    step(n)
+    dress(kind)
+    el('act').innerHTML =
+      '<div class="mini-pair three">' + signs.map(([word], i) => btn(word, () => sign(i), 'gold')).join('') + '</div>'
+    const leave = (ms) => {
+      over = true
+      miniRun = { clock: miniClock() }
+      miniKit.after(ms, () => live(n + 1))
+    }
+    function sign(i) {
+      if (over || fixed) return
+      if (signs[i][1] === kind) {
+        hits++
+        fixed = time
+        sfx('good')
+        pop('said', '좋아', 'good')
+        dress('ok')
+        return
+      }
+      sfx('bad')
+      shake('kid')
+      pop('said', kind === 'ok' ? '잘하고 있었는데' : '그거 아니고', 'bad')
+      el('said').textContent = line
+      leave(1000)
+    }
+    loop(
+      (dt) => {
+        if (over) return
+        time += dt
+        const n2 = fixed
+          ? Math.floor(fixed / pace) + Math.floor((time - fixed) / 34)
+          : Math.floor(time / pace)
+        if (n2 !== shown && shown < line.length) {
+          shown = Math.min(line.length, n2)
+          el('said').textContent = line.slice(0, shown)
+        }
+        if (fixed && time - fixed > 950 && shown >= line.length) return leave(150)
+        if (time > open && !fixed) {
+          if (kind === 'ok') {
+            hits++
+            pop('said', '끄덕', 'good')
+            sfx('tap')
+          } else {
+            sfx('bad')
+            flash('said', 'mini-shake')
+          }
+          leave(500)
+        }
+      },
+      (key, down) => down && '123'.includes(key) && sign(+key - 1),
+    )
+  }
+  function calmly(n) {
+    if (n === lines.length) return finish()
+    step(n)
+    dress(kinds[n])
+    el('said').textContent = t(lines[n])
+    el('act').innerHTML =
+      '<div class="mini-pair">' +
+      [...signs, ['그냥 듣는다', 'ok']]
+        .map(([word, kind]) =>
+          btn(
+            word,
+            () => {
+              const ok = kind === kinds[n]
+              if (ok) hits++
+              sfx(ok ? 'good' : 'bad')
+              dress('ok')
+              el('act').innerHTML =
+                '<p class="mini-rule">' +
+                (ok ? '맞아요. 다시 읽으니 훨씬 나아요.' : '이번에는 ‘' + [...signs, ['그냥 듣는다', 'ok']].find((v) => v[1] === kinds[n])[0] + '’였어요.') +
+                '</p>' +
+                btn('다음 줄', () => calmly(n + 1), 'gold wide')
+            },
+            'pale',
+          ),
+        )
+        .join('') +
+      '</div>'
+  }
+  function finish() {
+    const n = hits >= 6 ? 3 : hits >= 4 ? 2 : hits >= 2 ? 1 : 0
+    if (year(s) > 6) s.portfolio += n * 0.33
+    s.flags.presentation = n
+    const after = [
+      '다음 날 {아이}이/가 말했다. “목소리가 작다고 선생님이 옆에 서 주셨어. 둘이 발표하는 것 같았어.”',
+      '“3분짜리를 1분 50초에 끝냈어. 우리 반 신기록이래.” {아이}이/가 웃었다. 나는 못 웃었다.',
+      '“중간에 빨라졌는데 {나} 손이 생각나서 줄였어.” 내 손은 아직도 천천히를 하고 있었다.',
+      '“끝까지 앞 봤어. 맨 뒤에 시계만 봤지만.” 박수는 {친구}이/가 제일 먼저 쳤다고 했다.',
+    ][n]
+    award(
+      ['둘이 한 발표', '1분 50초짜리 발표', '빨라졌다가 돌아온 발표', '끝까지 앞을 본 발표'][n],
+      after,
+      '표현+' + Math.max(n, 1) + ' 성실+2' + (n > 1 ? ' 열정+3' : ''),
+      { place: 'classroom', who: 'child', face: n > 1 ? 'proud' : 'school' },
+      null,
+      n === 3,
+    )
+  }
+  miniKit.intro({
+    scene,
+    name: '거실에 선 {이름}',
+    line: '“들어 봐. 웃으면 안 돼. 고칠 데 있으면 손으로만 해.”',
+    tag: '수행평가 전날',
+    title: '거실에서 하는 발표',
+    rule: '글자가 작아지면 ‘크게’, 빨라지면 ‘천천히’, 종이만 보면 ‘앞 보고’를 눌러요.',
+    art: keyHint('숫자 1, 2, 3으로도 돼요. 잘하고 있을 때는 그냥 들어요.'),
+    start: '소파에 앉는다',
+    go: () => board(false),
+    slow: () => board(true),
+    skip: '“{나}은/는 못 들어 줘. 거울 보고 해”',
+    pass: () => {
+      s.flags.presentation = 1
+      if (year(s) > 6) s.portfolio += 0.33
+      award(
+        '거울 앞에서 한 발표 연습',
+        '{아이}이/가 화장실 거울 앞에서 네 번 했다. 수도 요금 걱정에 문을 두드렸다가 혼났다.',
+        '표현+1 성실+2 신뢰-1',
+        { place: 'living', who: 'child', face: 'focus' },
+      )
+    },
+  })
+}
+// 부엌에서 하는 실험 연습. 3분마다 온도를 읽는데, 6분 직전에 누가 찬물을 붓는다.
+function experimentView() {
+  const { t, el, sfx, play, loop, pop, shake, keyHint } = miniKit
+  const scene = { place: 'kitchenNight', who: 'me', face: 'focus', tone: 'listen' }
+  const marks = [3, 6, 9],
+    span = 13000 / 10,
+    read = [null, null, null]
+  const cool = (k, min) => 22 + 58 * Math.exp(-k * min)
+  // 라면 물인 줄 알고 부은 찬물 때문에 양말 컵이 14도쯤 뚝 떨어진다.
+  const sock = (min) => (min >= 5.4 ? cool(0.045, min) - 13.6 : cool(0.045, min)),
+    bare = (min) => cool(0.085, min)
+  let points = 0
+  function board() {
+    play(scene, '밤 9시, 부엌', '컵 두 개에 뜨거운 물을 부었다. 하나에는 {나} 양말을 신겼다.')
+    write(
+      '<div class="mini-top"><span>3분마다 온도 읽기</span><b data-m="clock">0분</b></div>' +
+        '<div class="mini-lab" data-m="lab"><div class="mini-dial" data-m="dial"><svg viewBox="0 0 120 120" aria-hidden="true">' +
+        '<circle cx="60" cy="62" r="50" fill="#fffdf4" stroke="#382d44" stroke-width="5"/><rect x="53" y="2" width="14" height="10" fill="#382d44"/>' +
+        Array.from({ length: 10 }, (_, i) => {
+          const hot = marks.includes(i)
+          return `<path d="M60 ${hot ? 17 : 18}V${hot ? 33 : 25}" stroke="${hot ? '#d0532f' : '#b7a48e'}" stroke-width="${hot ? 7 : 3}" transform="rotate(${i * 36} 60 62)"/>`
+        }).join('') +
+        marks
+          .map((m) => {
+            const a = (m * 36 * Math.PI) / 180
+            return `<text x="${60 + Math.sin(a) * 25}" y="${67 - Math.cos(a) * 25}" text-anchor="middle" font-size="13" font-weight="700" fill="#994235">${m}</text>`
+          })
+          .join('') +
+        '<path data-m="hand" d="M60 66V18" stroke="#382d44" stroke-width="4"/><circle cx="60" cy="62" r="5" fill="#382d44"/></svg></div>' +
+        '<div class="mini-cups"><div><b data-m="sock">80.0</b><i class="cup sock"></i><small>양말 신긴 컵</small></div>' +
+        '<div><b data-m="bare">80.0</b><i class="cup"></i><small>그냥 컵</small></div></div></div>' +
+        '<ol class="mini-notes">' +
+        marks.map((m, i) => `<li data-m="note${i}"><span>${m}분</span><b></b></li>`).join('') +
+        '</ol><div data-m="act"></div>',
+    )
+  }
+  const paint = (min) => {
+    el('clock').textContent = Math.floor(min) + '분'
+    el('hand').setAttribute('transform', 'rotate(' + min * 36 + ' 60 62)')
+    el('sock').textContent = sock(min).toFixed(1)
+    el('bare').textContent = bare(min).toFixed(1)
+  }
+  function take(i, gap) {
+    const n = gap < 0.2 ? 2 : gap < 0.5 ? 1 : 0
+    points += n
+    const at = marks[i] + (n === 2 ? 0 : gap)
+    read[i] = sock(at).toFixed(1) + '도, ' + bare(at).toFixed(1) + '도'
+    const row = el('note' + i)
+    row.className = n ? 'on' : 'off'
+    row.querySelector('b').textContent = read[i]
+    sfx(n === 2 ? 'good' : n ? 'tap' : 'bad')
+    pop('dial', n === 2 ? '딱!' : n ? '조금 빗나갔어요' : '늦게 읽었어요', n === 2 ? 'good' : n ? '' : 'bad')
+    if (!n) shake('dial')
+  }
+  function live() {
+    let min = 0,
+      next = 0,
+      opened = false
+    const hit = () => {
+      if (next >= marks.length) return
+      const gap = Math.abs(min - marks[next])
+      if (min < marks[next] - 0.6) {
+        sfx('bad')
+        return pop('dial', '아직이에요', 'bad')
+      }
+      take(next++, gap)
+    }
+    el('act').innerHTML = btn('지금 읽는다!', hit, 'gold wide mini-tall')
+    loop(
+      (dt) => {
+        const before = Math.floor(min)
+        min = Math.min(10, min + dt / span)
+        if (Math.floor(min) !== before) sfx('tick')
+        if (!opened && min >= 5.4) {
+          opened = true
+          sfx('whoosh')
+          pop('sock', '쪼르르')
+        }
+        paint(min)
+        if (next < marks.length && min > marks[next] + 0.6) take(next++, 0.6)
+        if (min >= 10) wonder()
+      },
+      (key, down) => down && ['Enter', ' '].includes(key) && hit(),
+    )
+  }
+  function calmly() {
+    let min = 0,
+      next = 0
+    const draw = () => {
+      paint(min)
+      el('act').innerHTML =
+        '<div class="mini-pair">' +
+        btn(
+          '1분 더 기다린다',
+          () => {
+            sfx('tick')
+            min++
+            if (next < marks.length && min > marks[next]) take(next++, 1)
+            min > 9 ? wonder() : draw()
+          },
+          'pale',
+        ) +
+        btn(
+          '지금 읽는다',
+          () => {
+            if (next >= marks.length || min !== marks[next]) {
+              sfx('bad')
+              return pop('dial', '아직이에요', 'bad')
+            }
+            take(next++, 0)
+            if (next === marks.length) wonder()
+          },
+          'gold',
+        ) +
+        '</div>'
+    }
+    draw()
+  }
+  // 뜻밖의 값이 나왔을 때 무엇을 적느냐가 이 실험의 진짜 시험이다.
+  function wonder() {
+    miniRun = null
+    show(
+      { ...scene, who: 'family' },
+      t('6분에 뚝 떨어졌다'),
+      t('“왜 갑자기 14도가 떨어져?” 돌아보니 {짝}이/가 라면 봉지를 들고 서 있었다. “라면 물인 줄 알고 찬물을 좀 부었지.”'),
+    )
+    write(
+      header('과학 실험 수행평가', '6분 값을 어떻게 적을까요?') +
+        '<ol class="mini-notes">' +
+        marks
+          .map(
+            (m, i) =>
+              `<li class="${m === 6 ? 'odd' : 'on'}"><span>${m}분</span><b>${read[i]}</b></li>`,
+          )
+          .join('') +
+        '</ol>' +
+        stack(
+          btn('본 대로 적고 이유도 쓴다', () => finish(4), 'option') +
+            btn('66도쯤으로 고쳐 적는다', () => finish(0), 'option') +
+            btn('물을 끓여 처음부터 다시 한다', () => finish(2), 'option'),
+        ),
+    )
+  }
+  function finish(add) {
+    const score = Math.min(10, points + add)
+    s.flags.labReport = labComponents(s, score)
+    s.flags.labHonest = add === 4
+    s.portfolio += score * 0.17
+    const text = {
+      4: '‘6분에 {다른부모}이/가 찬물을 부음.’ 선생님이 그 줄에 동그라미를 두 개 쳤다. {짝}은/는 자기 얘기가 나왔다고 좋아했다.',
+      0: '선생님이 물었다. “여기 값이 참 예쁘네. 몇 번 쟀어?” {아이}은/는 대답을 못 했다. 66도로 고치라고 한 건 나였다.',
+      2: '물을 다시 끓이고 9분을 또 셌다. 이번에는 {짝}이/가 거실에서 라면을 부숴 먹었다. 값은 가지런했고 잠은 12시에 잤다.',
+    }[add]
+    award(
+      { 4: '찬물 부은 사람까지 적은 실험', 0: '값이 너무 예쁜 실험', 2: '두 번 끓인 물' }[add],
+      text + (points >= 5 ? '' : points >= 3 ? ' 읽는 때가 조금씩 어긋나서 표가 삐뚤빼뚤했다.' : ' 빈칸이 많아서 할 말도 적었다.'),
+      '성실+2 ' + (score >= 7 ? '열정+3' : '자율+2') + (add === 2 ? ' 체력-2 피로+2' : ''),
+      { place: 'lab', who: 'child', face: score >= 7 ? 'proud' : 'school' },
+      null,
+      score >= 9,
+    )
+  }
+  miniKit.intro({
+    scene,
+    name: '부엌의 {이름}',
+    line: '“내일 실험 시험이야. {나} 양말 하나만 빌려줘. 깨끗한 걸로.”',
+    tag: '과학 실험 수행평가',
+    title: '양말 신은 컵',
+    rule: '초시계 바늘이 3분, 6분, 9분에 닿는 순간 눌러요.',
+    art: keyHint('스페이스나 엔터를 눌러도 돼요.'),
+    start: '물을 붓는다',
+    go: () => {
+      board()
+      live()
+    },
+    slow: () => {
+      board()
+      calmly()
+    },
+    skip: '양말만 빌려주고 들어가서 잔다',
+    pass: () => {
+      s.flags.labReport = labComponents(s, 5)
+      s.portfolio += 0.8
+      award(
+        '양말만 빌려준 밤',
+        '아침에 부엌에 가 보니 컵 두 개와 내 양말이 놓여 있었다. 양말은 아직 축축했다. {아이}은/는 이미 학교에 갔다.',
+        '성실+1 자율+3 신뢰-1',
+        { place: 'kitchen', who: 'meOnly' },
+      )
+    },
+  })
+}
+// 식탁에서 하는 모의 면접. 어디선가 외워 온 말을 눌러 빼면 진짜 겪은 일만 남는다.
+function interviewView() {
+  const { t, el, sfx, play, loop, pop, shake, keyHint, bar, drain } = miniKit
+  const scene = { place: 'dinner', who: 'me', face: 'school', tone: 'listen' }
+  // [질문, 말 조각들]. 별표로 시작하는 조각이 외운 말이다.
+  const why = [
+    [
+      '*어릴 적부터 남다른 열정을 품고',
+      '반 단톡방 싸움을 말리다가',
+      '*인재상에 부합하고자 노력하여',
+      '같은 말을 다르게 듣는 게 신기했습니다.',
+      '*융합형 인재로 성장하고자',
+      '왜 그러는지 배우고 싶습니다.',
+    ],
+    s.flags.labHonest
+      ? [
+          '컵에 양말을 신기고 식는 시간을 쟀습니다.',
+          '*평소 과학에 깊은 흥미를 느껴',
+          '{다른부모}이/가 라면 물인 줄 알고 찬물을 부었는데',
+          '*미래 사회의 주역으로서',
+          '그 14도까지 그대로 적어 냈습니다.',
+          '*세계적인 인재가 되고자 합니다.',
+        ]
+      : [
+          '컵라면이 왜 3분인지 궁금했습니다.',
+          '*평소 과학에 깊은 흥미를 느껴',
+          '2분, 3분, 4분짜리를 다 먹어 봤습니다.',
+          '*미래 사회의 주역으로서',
+          '배는 불렀고 답은 아직 모릅니다.',
+          '*세계적인 인재가 되고자 합니다.',
+        ],
+    [
+      '*숭고한 사명감을 가슴에 품고',
+      '할머니 약 봉투 글씨가 너무 작아서',
+      '*아픈 이들의 희망이 되고자',
+      '제가 달력에 크게 다시 써 드렸습니다.',
+      '*글로벌 의료 인재로 거듭나',
+      '그때부터 약 이름이 궁금했습니다.',
+    ],
+    [
+      '*예술은 제 삶의 전부이며',
+      '중학교 무대에서 대사를 까먹었습니다.',
+      '*끊임없는 도전 정신으로',
+      '{친구}이/가 물건을 떨어뜨려서 시간을 벌어 줬습니다.',
+      '*창의적 인재로서 세계를 무대로',
+      '그 3초를 다시 만들어 보고 싶습니다.',
+    ],
+  ][mainTrack(s)]
+  const rounds = [
+    ['“우리 학과에 왜 지원했어요?”', why],
+    [
+      '“학교에서 기억에 남는 일은요?”',
+      [
+        '*투철한 리더십을 발휘하여',
+        '축제 때 부스를 열었는데 손님이 두 명이었습니다.',
+        '*협동의 소중함을 깨달았으며',
+        '한 명은 담임 선생님이었습니다.',
+        '*한층 더 성장하는 계기가 되어',
+        '다음 해에는 화장실 앞에 열었습니다.',
+      ],
+    ],
+    [
+      '“마지막으로 하고 싶은 말이 있나요?”',
+      [
+        '*뽑아 주신다면 뼈를 묻겠습니다.',
+        '아까 떨려서 이름을 두 번 말했습니다.',
+        '*학교의 명예를 드높이겠습니다.',
+        '점심에 돈가스 냄새가 났습니다.',
+        '*무엇이든 할 준비가 되어 있습니다.',
+        '내년에 먹어 보고 싶습니다.',
+      ],
+    ],
+  ]
+  let good = 0,
+    slips = 0,
+    slow = false
+  function round(n) {
+    if (n === rounds.length) return finish()
+    const [ask, raw] = rounds[n],
+      left = new Set(raw.flatMap((v, i) => (v[0] === '*' ? [i] : [])))
+    play(scene, '면접관이 된 {나}', ask)
+    write(
+      '<div class="mini-top"><span>외운 말 빼기</span><b data-m="step">' +
+        (n + 1) +
+        ' / ' +
+        rounds.length +
+        '</b></div>' +
+        (slow ? '' : bar) +
+        '<div class="mini-speech" data-m="speech"></div><div data-m="act">' +
+        (slow ? btn('이대로 말하게 한다', () => close(), 'gold wide') : '') +
+        '</div>',
+    )
+    let shown = 0,
+      time = 0,
+      over = false
+    const add = () => {
+      const i = shown++
+      el('speech').insertAdjacentHTML(
+        'beforeend',
+        btn(t(raw[i].replace('*', '')), () => pick(i), 'mini-bit').replace('<button', '<button data-m="bit' + i + '"'),
+      )
+      sfx('tick')
+    }
+    const pick = (i) => {
+      const bit = el('bit' + i)
+      if (over || bit.dataset.gone) return
+      if (left.delete(i)) {
+        good++
+        bit.dataset.gone = 1
+        bit.classList.add('gone')
+        bit.disabled = true
+        sfx('pop')
+        if (!left.size && shown === raw.length) close()
+        return
+      }
+      slips++
+      sfx('bad')
+      shake(bit)
+      pop(bit, '그건 진짜 있었던 일이야', 'bad')
+    }
+    function close() {
+      if (over) return
+      over = true
+      miniRun = { clock: miniClock() }
+      sfx(left.size ? 'tap' : 'good')
+      for (const i of left) el('bit' + i)?.classList.add('kept')
+      el('act').innerHTML =
+        '<p class="mini-rule">' +
+        t(
+          left.size
+            ? '외운 말이 ' + left.size + '개 남았어요. “이거 {나}이/가 넣으라고 한 말인데?”'
+            : ['“이제 내가 하는 말 같아.”', '“담임 선생님 얘기 해도 돼?”', '“돈가스는 진심이야.”'][n],
+        ) +
+        '</p>' +
+        btn(n < rounds.length - 1 ? '다음 질문' : '의자에서 일어난다', () => round(n + 1), 'gold wide')
+    }
+    if (slow) {
+      while (shown < raw.length) add()
+      return
+    }
+    // 말은 한 조각씩 흘러나온다. 다 나온 뒤 숨 돌릴 틈이 조금 있다.
+    const beat = 1050,
+      end = beat * raw.length + 2600
+    loop((dt) => {
+      if (over) return
+      time += dt
+      if (shown < raw.length && time > shown * beat) add()
+      drain(1 - time / end)
+      if (time > end || (!left.size && time > beat * raw.length)) close()
+    })
+  }
+  function finish() {
+    const net = good - slips,
+      n = net >= 8 ? 2 : net >= 5 ? 1 : 0
+    s.flags.interview = n
+    award(
+      ['외운 말이 남은 면접', '반은 내 말이었던 면접', '내 말로 한 면접'][n],
+      [
+        '“뼈를 묻겠다고 했더니 교수님이 웃으셨어. 묻을 필요는 없대.” 그 말을 넣자고 한 건 나였다.',
+        '“외운 데는 빨라지고 내 얘기는 느려지더라. 교수님도 아는 눈치였어.” 그래도 끝까지 눈은 봤다고 했다.',
+        '“손님 두 명 얘기에서 교수님이 진짜로 웃으셨어. 한 명이 담임이었다니까 더.” {아이}이/가 버스에서 세 번 다시 말했다.',
+      ][n],
+      '표현+' + (n + 1) + ' 신뢰+' + (n + 1) + ' 체력-2',
+      { place: 'interviewRoom', who: 'child', face: ['quiet', 'school', 'proud'][n] },
+      null,
+      n === 2,
+    )
+  }
+  miniKit.intro({
+    scene,
+    name: '식탁 앞 {이름}',
+    line: '“면접관 해 줘. 무서운 걸로. 근데 너무 무서우면 안 돼.”',
+    tag: '면접 전날',
+    title: '식탁에서 하는 면접',
+    rule: '외운 티가 나는 말을 눌러서 빼요.',
+    art: keyHint('진짜 겪은 일은 그대로 남겨요.'),
+    start: '“들어오세요.”',
+    go: () => round(0),
+    slow: () => {
+      slow = true
+      round(0)
+    },
+    skip: '“푹 자는 게 낫다”고 한다',
+    pass: () => {
+      s.flags.interview = 0
+      award(
+        '연습 없이 간 면접',
+        '{아이}은/는 아홉 시간을 자고 갔다. “첫 질문이 어젯밤에 물어보려던 거였어.” 그래도 얼굴은 좋아 보였다.',
+        '피로-6 신뢰+1',
+        { place: 'interviewRoom', who: 'child', face: 'home' },
+      )
+    },
+  })
+}
+// 논술 보는 날. 이름이 비슷한 건물 사이에서 수험표에 적힌 곳을 찾는다.
+function essayView() {
+  const { t, el, sfx, play, loop, pop, shake, flash, kid, mix, bar, drain } = miniKit
+  const scene = { place: 'univ', who: 'me', face: 'startled', tone: 'tired' }
+  const [goal, near] = [
+    ['제2인문관', ['제1인문관', '인문사회관', '제2사회관', '국제인문관', '인문대 도서관', '제2공학관', '인문학생회관']],
+    ['인문사회관', ['인문관', '사회과학관', '인문사회 별관', '제2인문관', '국제사회관', '인문대 식당', '사회교육관']],
+    ['국제인문관', ['국제관', '인문관', '국제교육관', '인문사회관', '국제학사', '제2인문관', '국제 기숙사']],
+  ][Math.floor(roll(s, 'hall') * 3)]
+  const room = 304 + Math.floor(roll(s, 'room') * 3) * 10,
+    ways = { 3: ['←', '↑', '→'], 4: ['←', '↖', '↗', '→'] }
+  // 갈림길마다 하나만 우리 건물이다. 뒤로 갈수록 표지판이 늘고, 사람들은 꼭 다른 쪽으로 뛴다.
+  const pool = mix(near, 'near')
+  const forks = [3, 3, 4, 4].map((count, n) => {
+    const right = Math.floor(roll(s, 'fork' + n) * count),
+      signs = Array.from({ length: count }, (_, i) => (i === right ? goal : pool[(n * 2 + i) % pool.length]))
+    const crowd = (right + 1 + Math.floor(roll(s, 'crowd' + n) * (count - 1))) % count
+    return { right, signs, crowd, marks: ways[count] }
+  })
+  const flip = Number(String(room)[0] + String(room)[2] + String(room)[1]),
+    doors = mix([room, room - 100, room + (room === 304 ? 10 : -10), flip === room ? room + 1 : flip], 'doors')
+  forks.push({
+    right: doors.indexOf(room),
+    signs: doors.map((v) => v + '호'),
+    crowd: -1,
+    marks: doors.map(() => '문'),
+  })
+  const words = [
+    '정문을 들어서자 표지판이 셋이다.',
+    '다들 한쪽으로 뛴다. 우리도 뛰고 싶어진다.',
+    '안내하는 학생이 손을 흔든다. 우리한테 흔드는 건 아니다.',
+    '언덕이다. {아이}이/가 나보다 먼저 숨이 찬 척을 해 줬다.',
+    '건물은 맞다. 이제 교실만 찾으면 된다.',
+  ]
+  const look = [
+    { hair: '#33283c', scarf: '#d9d2e0' },
+    { hair: '#5a4030', scarf: '#e3c9b0' },
+    { hair: '#4a3140', scarf: '#c9d6df' },
+  ]
+  let slow = false,
+    at = 0,
+    left = 18000,
+    wrong = 0
+  const total = 18000
+  function board() {
+    play(scene, '논술 보는 날', '입실은 8시 30분까지. 수험표에는 ‘' + goal + ' ' + room + '호’라고 되어 있다.')
+    write(
+      '<div class="mini-top"><span>' +
+        goal +
+        ' ' +
+        room +
+        '호 찾기</span><b data-m="step"></b></div>' +
+        (slow ? '' : bar) +
+        '<p class="mini-line" data-m="said"></p><div class="mini-signs" data-m="signs"></div><div data-m="act"></div>',
+    )
+    fork()
+  }
+  function fork() {
+    const { signs, crowd, marks } = forks[at]
+    el('step').textContent = at + 1 + ' / ' + forks.length
+    el('said').innerHTML = t(words[at])
+    el('signs').innerHTML = signs
+      .map((name, i) =>
+        btn(
+          '<i>' +
+            marks[i] +
+            '</i><b>' +
+            name +
+            '</b><span class="runners">' +
+            (i === crowd ? look.map((v) => kid(null, v, true)).join('') : '') +
+            '</span>',
+          () => go(i),
+        ),
+      )
+      .join('')
+  }
+  function go(i) {
+    const { right, signs } = forks[at],
+      node = el('signs').children[i]
+    if (i !== right) {
+      wrong++
+      left -= 3000
+      node.disabled = true
+      sfx('bad')
+      shake('signs')
+      pop(node, '여기가 아니다', 'bad')
+      el('said').innerHTML = t(
+        ['되돌아 나왔다. {아이}이/가 “괜찮아, 준비운동” 했다.', '문 앞까지 갔다가 돌아섰다. 내 뒤로 여섯 명이 따라 돌아섰다.'][wrong % 2],
+      )
+      return
+    }
+    sfx('step')
+    at++
+    if (at === forks.length) return arrive()
+    fork()
+    flash('signs', 'mini-hit', 260)
+  }
+  function start(easy) {
+    slow = easy
+    board()
+    if (slow) return
+    loop(
+      (dt) => {
+        left -= dt
+        drain(left / total)
+        if (left <= 0) arrive()
+      },
+      (key, down) => down && '1234'.includes(key) && el('signs').children[+key - 1]?.disabled === false && go(+key - 1),
+    )
+  }
+  function arrive() {
+    const n = slow ? (wrong > 2 ? 1 : 2) : left <= 0 ? 0 : left > total * 0.3 ? 2 : 1
+    miniRun = null
+    sfx(n ? 'success' : 'schoolbell')
+    s.flags.essay = n
+    award(
+      ['종이 울릴 때 들어간 논술', '계단을 두 칸씩 오른 논술', '걸어서 들어간 논술'][n],
+      [
+        '입실 종이 울릴 때 문이 닫히고 있었다. 안내하던 대학생이 끝까지 같이 뛰어 줬다. 이름은 못 물어봤다.',
+        '둘이서 계단을 두 칸씩 올랐다. 문 앞에서 {아이}이/가 말했다. “서론은 이미 다 썼어, 숨으로.”',
+        '12분이 남아서 자판기 코코아를 하나 뽑아 나눠 마셨다. {아이}이/가 들어가면서 말했다. “{나}, 여기서 길 잃지 마.”',
+      ][n],
+      '신뢰+' + (n + 1) + ' 체력-3' + (n ? '' : ' 스트레스+4'),
+      { place: 'univ', who: 'me', face: ['startled', 'giggle', 'home'][n] },
+      null,
+      n === 2,
+    )
+  }
+  miniKit.intro({
+    scene,
+    name: '정문 앞 {이름}',
+    line: '“여기 인문관이 도대체 몇 개야?”',
+    tag: '논술 보는 날',
+    title: '비슷한 이름, 다른 건물',
+    rule: '수험표에 적힌 건물 이름과 똑같은 표지판을 골라요.',
+    art:
+      '<div class="mini-ticket"><small>수험표</small><b>' +
+      goal +
+      ' ' +
+      room +
+      '호</b><span>8시 30분까지</span></div>',
+    start: '정문으로 들어간다',
+    go: () => start(false),
+    slow: () => start(true),
+    skip: '아이 혼자 들여보낸다',
+    pass: () => {
+      s.flags.essay = 0
+      award(
+        '정문에서 헤어진 날',
+        '{아이}이/가 혼자 들어갔다. 10분 뒤 문자가 왔다. “찾음. 세 번 물어봄.” 나는 정문 앞 카페에서 식은 커피를 두 잔 마셨다.',
+        '자율+3 신뢰-1',
+        { place: 'univ', who: 'child', face: 'focus' },
+      )
+    },
+  })
+}
+// 상자마다 연필을 똑같이 나누는 시합. 이길지, 져 줄지는 부모가 정한다.
+function boxesView() {
+  const { t, el, sfx, play, loop, after, pop, shake, bust, mix, bar, keyHint } = miniKit
+  const scene = { place: 'desk', who: 'me', face: 'giggle' }
+  const sets = [
+    [[3, -1, -2], [4, -3, -1], [-2, 4, -2]],
+    [[4, -1, -2, -1], [3, 2, -4, -1], [-3, 5, -1, -1]],
+  ]
+  const muse = ['“음…”', '“여기서 두 개 빼고…”', '“아니다. 다시.”', '“하나만 더 옮기면…”']
+  const results = []
+  let slow = false
+  function round(n) {
+    if (n === sets.length) return finish()
+    const goal = 5 + Math.floor(roll(s, 'goal' + n) * 2),
+      box = mix(pickOne(s, 'set' + n, sets[n]), 'box' + n).map((d) => goal + d),
+      span = limit(15500 - (s.수학 - 45) * 70 - (s.집중 - 50) * 40, 9000, 16000) + n * 3000
+    let held = -1,
+      time = 0,
+      over = false,
+      ready = false,
+      said = -1
+    play(scene, '{아이}의 문제', n ? '“이번엔 네 상자야. 아까 건 연습이었어.”' : '“세 상자에 연필을 똑같이! 진 사람이 설거지.”')
+    write(
+      '<div class="mini-top"><span>연필 똑같이 나누기</span><b>' +
+        (n + 1) +
+        ' / 2</b></div><div class="mini-boxes" style="--n:' +
+        box.length +
+        '" data-m="boxes"></div><div class="mini-listen"><div data-m="kid"></div><p class="mini-line" data-m="said"></p></div>' +
+        (slow ? '' : '<p class="mini-hint">' + t('{아이}이/가 푼 만큼') + '</p>' + bar) +
+        '<div data-m="act"></div>',
+    )
+    el('kid').innerHTML = bust('down')
+    const colors = ['#d9694a', '#2f8f7c', '#3767b5', '#a5579b']
+    const draw = () => {
+      ready = box.every((v) => v === goal)
+      el('boxes').innerHTML = box
+        .map((v, i) =>
+          btn(
+            '<span class="pencils" style="--pencil:' + colors[i] + '">' + '<i></i>'.repeat(v) + '</span><b>' + v + '</b>',
+            () => touch(i),
+            (i === held ? 'held ' : '') + (ready ? 'even' : ''),
+            over,
+          ),
+        )
+        .join('')
+      el('act').innerHTML =
+        ready && !over
+          ? '<div class="mini-pair">' +
+            btn('“다 했다!”', () => close('me'), 'gold') +
+            btn('모르는 척 하나 더 옮긴다', () => close('mercy'), 'pale') +
+            '</div>'
+          : over
+            ? ''
+            : '<p class="mini-ask">' + (held < 0 ? '많은 상자를 먼저 눌러요.' : '이제 적은 상자를 눌러요. 하나씩 옮겨져요.') + '</p>'
+    }
+    function touch(i) {
+      if (over) return
+      if (held < 0 || held === i) {
+        held = held === i ? -1 : i
+        sfx('tap')
+      } else if (!box[held]) {
+        sfx('bad')
+        shake('boxes')
+      } else {
+        box[held]--
+        box[i]++
+        sfx('pop')
+      }
+      draw()
+    }
+    // me 내가 먼저, child 아이가 먼저, mercy 져 준 것, caught 져 준 것을 들킴
+    function close(how) {
+      if (over) return
+      over = true
+      if (how === 'mercy' && (s.temper.detail || roll(s, 'caught' + n) < 0.3)) how = 'caught'
+      results.push(how)
+      held = -1
+      miniRun = { clock: miniClock() }
+      draw()
+      sfx(how === 'me' ? 'good' : 'cheer')
+      el('kid').innerHTML = bust(how === 'me' ? 'up' : 'talk')
+      el('said').innerHTML = t(
+        {
+          me: '“아, {나}! 어른이 왜 이렇게 열심히 해!”',
+          child: '“다 했다! 봐, 다 ' + goal + '개!”',
+          mercy: '“다 했다! {나} 손이 왜 이렇게 느려?”',
+          caught: '“다 했… 잠깐, {나} 아까 다 맞췄잖아. 왜 하나 더 옮겨?”',
+        }[how],
+      )
+      if (how !== 'me') pop('kid', '승!', 'good')
+      el('act').innerHTML = btn(n ? '설거지하러 간다' : '“한 판 더!”', () => round(n + 1), 'gold wide')
+    }
+    draw()
+    el('said').textContent = slow ? '“천천히 해. 나도 아직 세는 중이야.”' : muse[0]
+    if (slow) return
+    loop((dt) => {
+      if (over) return
+      time += dt
+      const part = time / span
+      el('bar').style.transform = 'scaleX(' + Math.min(1, part) + ')'
+      const now = Math.min(3, Math.floor(part * 4))
+      if (now !== said) {
+        said = now
+        el('said').textContent = muse[now]
+      }
+      if (part >= 1) close('child')
+    })
+  }
+  function finish() {
+    const has = (k) => results.includes(k),
+      last = results.at(-1)
+    const dishes =
+      last === 'me'
+        ? '설거지는 {아이}이/가 했다. 컵 두 개 닦는 데 20분이 걸렸다.'
+        : '설거지는 내가 했다. {아이}이/가 옆에서 “거기 거품 남았어” 했다.'
+    const trick = '“근데 다 더해서 넷으로 나누면 되잖아. 옮길 필요도 없네.” 나는 그 생각을 못 했다. '
+    award(
+      last === 'me' ? '봐주지 않은 저녁' : has('caught') ? '져 준 걸 들킨 저녁' : '설거지 내기에서 진 저녁',
+      trick + dishes,
+      '수학+' +
+        (has('me') && last === 'me' ? 2 : 1) +
+        (has('caught') ? ' 신뢰+2' : '') +
+        (last === 'me' ? (s.temper.competitive ? ' 열정+2' : ' 열정-1') : ' 열정+3 체력-1'),
+      { place: 'kitchen', who: 'me', face: last === 'me' ? 'sulky' : 'giggle' },
+    )
+  }
+  miniKit.intro({
+    scene,
+    name: '{이름}',
+    line: '“{나}, 이거 누가 빨리 하나 하자. 진 사람이 설거지.”',
+    tag: '거실 책상',
+    title: '연필 똑같이 나누기',
+    rule: '많은 상자를 누르고 적은 상자를 눌러, 모든 상자의 연필 수를 똑같이 만들어요.',
+    start: '“좋아, 봐주는 거 없다”',
+    go: () => round(0),
+    slow: () => {
+      slow = true
+      round(0)
+    },
+    skip: '“오늘은 네가 혼자 해 봐”',
+    pass: () =>
+      award(
+        '혼자 푼 연필 문제',
+        '{아이}이/가 혼자 풀고 답을 식탁에 두고 갔다. 설거지는 원래 내 차례였다.',
+        '수학+1 자율+2 신뢰-1',
+        { place: 'desk', who: 'child', face: 'focus' },
+      ),
+  })
+}
+// 기도. 딴생각은 털어 내고 아이 생각은 놔둔다. site 는 0 절, 1 성당, 2 교회, 3 집이다.
+const praySites = [
+  ['절에 간다', 'temple', '법당', '방석을 깔고 앉았다. 눈을 감자마자 딴생각이 났다.', 'candle'],
+  ['성당에 간다', 'cathedral', '성당', '초를 켜고 앉았다. 눈을 감자마자 딴생각이 났다.', 'candle'],
+  ['교회에 간다', 'church', '교회', '맨 뒷자리에 앉았다. 눈을 감자마자 딴생각이 났다.', 'book'],
+  ['집에서 한다', 'kitchen', '식탁', '식탁에 물 한 그릇을 떠 놓았다. 눈을 감자마자 딴생각이 났다.', 'bowl'],
+]
+function prayView() {
+  miniKit.intro({
+    scene: { place: 'kitchen', who: 'meOnly', tone: 'tired', alarm: 'calendar' },
+    name: '토요일, 부엌',
+    line: '{아이}은/는 아침부터 독서실에 갔다. 내가 대신 풀어 줄 수 있는 문제는 한 문제도 없다.',
+    tag: '빌기라도 하는 날',
+    title: '어디서 빌까요?',
+    rule: '딴생각은 눌러서 털어 내고, {아이} 생각은 놔둬요.',
+    picks:
+      '<div class="mini-pair">' + praySites.map(([name], i) => btn(name, () => calmView(i), 'gold')).join('') + '</div>',
+    skip: '그 시간에 낮잠을 잔다',
+    pass: () =>
+      award(
+        '코를 골며 잔 토요일',
+        '눕자마자 잠들었다. 일찍 들어온 {아이}이/가 “{나} 코 고는 소리 들으니까 떨리던 게 없어졌어” 했다.',
+        '체력+3 예민-3',
+        { place: 'living', who: 'me', face: 'giggle' },
+      ),
+  })
+}
+function calmView(site) {
+  const { t, el, sfx, play, loop, pop, shake, sprite, mix, quiet } = miniKit
+  const [, place, spot, line, lit] = praySites[site] || praySites[3],
+    scene = { place, who: 'meOnly', tone: 'listen' }
+  const kept = s.keepsakes?.at(-1),
+    photo = kept?.title?.length < 15 ? '‘' + kept.title + '’ 사진' : '배냇저고리 냄새'
+  const junk = ['가스 불 껐나?', '점심 뭐 먹지', '주차를 어디 했더라', '박 부장 전화 안 받았다', '{이웃}은/는 벌써 붙었다던데', '재활용 내놓는 날인데', '앞사람 패딩 얼마지', '무릎 아프다'],
+    dear = ['저녁은 먹었나', '덜 떨렸으면', photo, '웃는 얼굴', '올 때 뭐 사 갈까']
+  const thoughts = mix([...mix(junk, 'junk').slice(0, 7).map((v) => [t(v), 0]), ...dear.map((v) => [t(v), 1])], 'mind')
+  let right = 0,
+    noise = 0
+  const finish = () => {
+    const hits = Math.round((right / thoughts.length) * 4)
+    s.flags.prayerOffered = true
+    award(
+      noise > 3 ? '반은 딴생각이었던 기도' : '딴생각이 적었던 기도',
+      noise > 3
+        ? '눈을 뜨니 10분이 지나 있었다. 그중 6분은 주차한 자리를 찾는 데 썼다. 그래도 {아이} 얘기는 했다.'
+        : site === 3
+          ? '눈을 뜨니 10분이 지나 있었다. {아이}이/가 들어오면서 그 물을 벌컥벌컥 마셨다. “{나}, 물 떠 놨네. 고마워.”'
+          : '눈을 뜨니 10분이 지나 있었다. {아이}이/가 어디 다녀왔냐고 물었다. “장 보고 왔지.” 두 손이 다 비어 있었다.',
+      '행운+' + (4 + hits * 2) + ' 예민-' + (3 + hits) + ' 신뢰+1',
+      scene,
+    )
+  }
+  const lights = {
+    candle: ['...y....', '..yoy...', '..yoy...', '...k....', '..wwww..', '..wwWw..', '..wwWw..', '.bbbbbb.', 'bBBBBBBb'],
+    book: ['.............', '.wwwww.wwwww.', 'wkkkwwwwkkkww', 'wwwwwwwwwwwww', 'wkkkkwwwkkkkw', 'wwwwwwwwwwwww', 'wkkwwwwwkkkww', 'bbbbbbbbbbbbb', '.BBBBBBBBBBB.'],
+    bowl: ['............', '.cccccccccc.', 'wCCCCcCCCCCw', 'wwCCCCCcCCww', '.wwwwwwwwWw.', '.wwwwwwwwWw.', '..wwwwwwWw..', '...bbbbbb...', '............'],
+  }
+  const candle = sprite(lights[lit], {
+    y: '#ffd057',
+    o: '#ff8a3d',
+    k: '#382d44',
+    w: '#fff6df',
+    W: '#e3d2b4',
+    b: '#a5703c',
+    B: '#c98f52',
+    c: '#cdeaf5',
+    C: '#8fc4dc',
+  })
+  play(scene, spot, line)
+  if (quiet()) return oneByOne(0)
+  write(
+    '<div class="mini-top"><span>딴생각 털기</span><b data-m="step"></b></div>' +
+      '<div class="mini-sky" data-m="sky"><div class="candle">' +
+      candle +
+      '</div></div><div data-m="act">' +
+      btn('천천히 하기', () => oneByOne(0), 'pale wide') +
+      '</div>',
+  )
+  // 생각은 아래에서 떠올라 위로 사라진다. 딴생각이 끝까지 올라가면 소음이 된다.
+  const live = []
+  let time = 0,
+    next = 0
+  loop((dt) => {
+    time += dt
+    if (next < thoughts.length && time > next * 1350) {
+      const [text, good] = thoughts[next],
+        lane = next % 2,
+        node = document.createElement('button')
+      node.type = 'button'
+      node.className = 'mini-thought'
+      node.textContent = text
+      node.style.left = lane ? '51%' : '2%'
+      const bit = { node, good, y: 0, done: false }
+      node.addEventListener('pointerdown', (e) => {
+        e.preventDefault()
+        touch(bit)
+      })
+      node.addEventListener('click', (e) => e.detail === 0 && touch(bit))
+      el('sky').append(node)
+      live.push(bit)
+      next++
+      el('step').textContent = next + ' / ' + thoughts.length
+    }
+    for (const bit of live) {
+      if (bit.done) continue
+      bit.y += dt / 4600
+      bit.node.style.transform = 'translateY(' + -bit.y * 340 + 'px)'
+      if (bit.y >= 1) {
+        bit.done = true
+        bit.node.remove()
+        if (bit.good) right++
+        else {
+          noise++
+          sfx('bad')
+          shake('sky')
+        }
+      }
+    }
+    if (next === thoughts.length && live.every((b) => b.done)) finish()
+  })
+  function touch(bit) {
+    if (bit.done) return
+    bit.done = true
+    if (bit.good) {
+      noise++
+      sfx('bad')
+      pop('sky', '그 생각은 놔둘걸', 'bad')
+    } else {
+      right++
+      sfx('pop')
+      pop('sky', '털었다', 'good')
+    }
+    bit.node.remove()
+  }
+  function oneByOne(n) {
+    if (n === thoughts.length) return finish()
+    if (!n) {
+      right = 0
+      noise = 0
+      play(scene, spot, line)
+    }
+    const [text, good] = thoughts[n]
+    const say = (keep) => {
+      keep === !!good ? right++ : noise++
+      sfx(keep === !!good ? 'good' : 'bad')
+      oneByOne(n + 1)
+    }
+    write(
+      '<div class="mini-top"><span>딴생각 털기</span><b>' +
+        (n + 1) +
+        ' / ' +
+        thoughts.length +
+        '</b></div><p class="mini-line">' +
+        text +
+        '</p><div class="mini-pair">' +
+        btn('털어 낸다', () => say(false), 'pale') +
+        btn('놔둔다', () => say(true), 'gold') +
+        '</div>',
+    )
+  }
 }

@@ -1,0 +1,234 @@
+// 여러 가족을 여러 방식으로 초5 3월부터 졸업까지 굴려, 이야기가 끊기거나 엉키는 곳을 찾는다.
+//   node tests/flow.mjs [방식마다 가족 수] [--seconds 50] [--unseen]
+// 기본은 24가족 × 5방식. 정한 시간이 지나면 새 가족을 시작하지 않고 거기까지만 보고한다.
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { performance } from 'node:perf_hooks'
+import { root } from '../web.mjs'
+import { engine as e, familyOf, policyOf, sayMissing, ways } from './engine.mjs'
+import { countArg, flaws, ledger } from './kit.mjs'
+
+const wanted = countArg(24)
+const flag = (name, def) => {
+  const i = process.argv.indexOf('--' + name)
+  return i < 0 ? def : Number(process.argv[i + 1]) || def
+}
+const deadline = performance.now() + flag('seconds', 50) * 1000
+const TEST = 116 // 고3 11월, 수능 달
+const faults = ledger()
+const book = e.storyBook()
+const isCrisis = (id) => !!e.storyOf(id)?.crisis
+
+// 1. 글에 적힌 예약이 실제 이야기를 가리키는지. 고르는 순간에야 터지므로 미리 전부 본다.
+for (const story of book.all.values())
+  for (const p of story.pick || [])
+    for (const next of [p.next, p.risk?.next])
+      if (next && !e.storyOf(next.split(':')[0]))
+        faults.add(`없는 이야기 '${next.split(':')[0]}' 로 이어진다`, `${story.id} 의 “${p.say}”`)
+for (const file of readdirSync(root).filter((f) => f.endsWith('.js'))) {
+  const page = readFileSync(resolve(root, 'index.html'), 'utf8')
+  if (!page.includes(`src="${file}"`)) continue
+  for (const [, id] of readFileSync(resolve(root, file), 'utf8').matchAll(/queueKey\(\s*\w+,\s*['"]([\w-]+)['"]/g))
+    if (!e.storyOf(id)) faults.add(`없는 이야기 '${id}' 를 예약한다`, file)
+}
+
+// 2. 상태가 온전한지. 숫자는 0~100, 통장과 빚만 다르다.
+const numbers = [...e.bodyKeys, ...e.skills]
+const itemKinds = new Set([
+  ...Object.keys(e.agendaNames),
+  ...'story receipt notice shortlist deadline winterStage retake clash additional pray clinic talk route boxes wait'.split(' '),
+])
+function inspect(s, where) {
+  for (const k of numbers) {
+    const v = s[k]
+    if (!Number.isFinite(v)) faults.add(`${k} 값이 ${v}`, where())
+    else if (k !== '현금' && (v < 0 || v > 100)) faults.add(`${k} 이(가) 0~100을 벗어났다`, where() + ' ' + v)
+  }
+  for (const k of ['debt', '보증금', 'credits', 'portfolio', 'examPractice', 'commute'])
+    if (!(Number.isFinite(s[k]) && s[k] >= 0)) faults.add(`${k} 값이 ${s[k]}`, where())
+  if (!(s.week >= 0 && s.week <= 3)) faults.add(`week 가 ${s.week}`, where())
+  if (s.board.length !== 7) faults.add(`저녁이 ${s.board.length}칸이다`, where())
+  for (const key of s.board) if (!e.acts[key.split(':')[0]]) faults.add(`모르는 저녁 '${key}'`, where())
+  for (const q of s.queue) {
+    if (!itemKinds.has(q.kind)) faults.add(`모르는 일 '${q.kind}'`, where())
+    if (q.kind === 'story' && !e.storyOf(q.id)) faults.add(`없는 이야기 '${q.id}' 가 줄에 있다`, where())
+  }
+  for (const d of s.due) {
+    if (!e.storyOf(d.id)) faults.add(`없는 이야기 '${d.id}' 를 기다린다`, where())
+    if (!Number.isInteger(d.turn)) faults.add(`예약한 달이 ${d.turn}`, where() + ' ' + d.id)
+  }
+}
+// 저장 파일에 들어갈 상태 안쪽까지 훑는다. NaN 은 저장하는 순간 null 이 되어 다음 판에서 터진다.
+function digNaN(value, path, where) {
+  if (typeof value === 'number' && !Number.isFinite(value)) faults.add(`저장할 상태 ${path} 값이 ${value}`, where())
+  else if (value && typeof value === 'object')
+    for (const [k, v] of Object.entries(value)) digNaN(v, Array.isArray(value) ? path + '[]' : path + '.' + k, where)
+}
+const read = (text, what, where) => {
+  for (const flaw of flaws(text)) faults.add(`${what}: ${flaw}`, where() + ` “${String(text).slice(0, 60)}”`)
+}
+function readView(view, where) {
+  read(view.title, view.id + ' 제목', where)
+  read(view.text, view.id + ' 글', where)
+  for (const line of view.lines) for (const part of [line].flat()) if (typeof part !== 'number') read(part, view.id + ' 줄', where)
+  for (const p of view.picks) {
+    read(p.say, view.id + ' 선택지', where)
+    for (const t of [p.why, p.board]) if (t) read(t, view.id + ' 선택지 설명', where)
+    for (const c of p.chips) {
+      read(c.label, view.id + ' 효과 이름', where)
+      if (!Number.isFinite(c.n)) faults.add(`${view.id} 효과 ${c.key} 이(가) ${c.n}`, where())
+    }
+  }
+  if (view.picks.every((p) => p.why)) faults.add(`${view.id}: 고를 수 있는 선택지가 하나도 없다`, where())
+}
+
+// 3. 한 가족을 끝까지 굴린다.
+const met = new Map() // 이야기 id → 나온 판 수
+const totals = { runs: 0, months: 0, stops: 0, crises: 0, stories: 0, longest: 0, quiet2: 0, lines: 0, weeks: 0 }
+function live(way, i) {
+  const { options, seed } = familyOf(i),
+    base = policyOf(way)
+  const s = e.startFamily(options, seed)
+  const where = () => `${way} seed ${seed} ${e.stamp(s)} ${s.week + 1}주`
+  const seen = new Set()
+  const policy = {
+    ...base,
+    pick(z, view) {
+      readView(view, where)
+      return base.pick(z, view)
+    },
+  }
+  let events = 0,
+    quiet = 0,
+    steps = 0,
+    copy = null
+  const handle = (z, item) => {
+    if (item.kind === 'story' && !isCrisis(item.id)) {
+      if (seen.has(item.id)) faults.add(`${item.id} 이(가) 한 집에 두 번 나왔다`, where())
+      seen.add(item.id)
+    }
+    if (item.kind === 'story') {
+      met.set(item.id, (met.get(item.id) || new Set()).add(way + i))
+      if (isCrisis(item.id)) totals.crises += z.turn <= TEST
+      else totals.stories += z.turn <= TEST
+    }
+    const times = z.count[item.id] || 0
+    e.autoItem(z, item, policy)
+    if (item.kind === 'story') {
+      if ((z.count[item.id] || 0) === times) faults.add(`${item.id}: 고르지 못한 채 사라졌다`, where())
+      else read(z.log[0].body, item.id + ' 결과', where)
+    }
+    if (z.queue.includes(item)) faults.add(`끝낸 일 '${item.kind}' 이(가) 줄에 남았다`, where())
+  }
+  while (true) {
+    const item = e.current(s)
+    if (item) {
+      if (item.kind === 'end') break
+      if (item.kind !== 'season') events++
+      if (s.turn <= TEST) totals.stops++
+      if (++steps > 60) {
+        faults.add(`한 달에 일이 60번 넘게 이어진다 (${item.kind} ${item.id || ''})`, where())
+        break
+      }
+      handle(s, item)
+    } else {
+      if (s.week === 3 && s.queue.length)
+        for (const q of s.queue) faults.add(`${q.kind} ${q.id || ''} 이(가) 화면에 못 나오고 버려졌다`, where())
+      // 이사와 끼어들기도 흐르는 도중에 벌어진다.
+      if (i % 2 && s.week === 1 && s.turn % 2) {
+        const open = e.nudgeList(s).filter((n) => !n.why)
+        for (const n of open) for (const t of [n.name, n.hint]) if (t) read(t, `끼어들기 ${n.id}`, where)
+        const r = open.length && e.nudge(s, open[0].id)
+        if (r) read(r.then, `끼어들기 ${r.id} 결과`, where)
+      }
+      if (i % 5 === 3 && s.turn === 60 && s.week === 2) e.relocate(s, (s.area + 1 + (i % 9)) % e.towns.length, true)
+      const turn = s.turn,
+        beat = e.weekTick(s)
+      totals.weeks++
+      totals.lines += beat.lines.length
+      for (const l of beat.lines) read(l.text, '흐르는 줄 ' + l.act, where)
+      for (const slip of beat.slips)
+        for (const [k, v] of Object.entries(slip)) if (typeof v === 'string' && v) read(v, `종이 ${slip.kind}.${k}`, where)
+      if (beat.month) {
+        for (const [name, n] of beat.month.rows) {
+          read(e.tell(s, name), '가계부', where)
+          if (!Number.isFinite(n)) faults.add(`가계부 ${name} 이(가) ${n}`, where())
+        }
+        if (s.turn !== turn + 1) faults.add(`한 달이 끝났는데 ${turn} 다음이 ${s.turn}`, where())
+        if (turn <= TEST) totals.months++
+        // 계절 고르기 말고 아무 일도 없었던 달
+        quiet = events ? 0 : quiet + 1
+        totals.longest = Math.max(totals.longest, quiet)
+        if (quiet === 2) totals.quiet2++
+        if (quiet === 3) faults.add('두 달 넘게 아무 일도 없다', where())
+        events = 0
+        steps = 0
+        digNaN(s, 's', where)
+        // 저장했다가 다시 열어도 같은 이야기가 이어져야 한다.
+        if (s.turn === 70 && i < 4) copy = JSON.parse(JSON.stringify(s))
+      }
+    }
+    inspect(s, where)
+    if (s.turn > 131) {
+      faults.add('졸업하는 달이 지나도 끝나지 않는다', where())
+      break
+    }
+  }
+  if (copy) {
+    e.fastForward(copy, 100, base)
+    const again = e.fastForward(JSON.parse(JSON.stringify(copy)), 112, base)
+    e.fastForward(copy, 112, base)
+    if (JSON.stringify(again) !== JSON.stringify(copy)) {
+      const key = Object.keys(copy).find((k) => JSON.stringify(copy[k]) !== JSON.stringify(again[k]))
+      faults.add(`저장했다 열면 달라진다 (${key})`, `${way} seed ${seed}`)
+    }
+  }
+  // 넷 가운데 한 집은 재수까지 가 본다.
+  if (s.turn === 119 && i % 4 === 2) {
+    e.startRetake(s, Math.floor(i / 4) % 4)
+    e.issueMonth(s)
+    for (let guard = 0; guard < 900; guard++) {
+      const item = e.current(s)
+      if (item?.kind === 'end') break
+      if (item) handle(s, item)
+      else e.weekTick(s)
+      inspect(s, where)
+      if (guard === 899) faults.add('재수 한 해가 끝나지 않는다', where())
+    }
+  }
+  const ending = e.enroll(s, s.registered ?? -1)
+  if (!ending || !s.end) faults.add('결말이 나오지 않는다', where())
+  totals.runs++
+}
+
+sayMissing()
+const started = performance.now()
+let done = 0
+for (; done < wanted && performance.now() < deadline; done++)
+  for (const way of Object.keys(ways)) {
+    try {
+      live(way, done)
+    } catch (error) {
+      const lines = String(error.stack || error).split('\n')
+      faults.add('오류 ' + lines[0], `${way} seed ${familyOf(done).seed} ${(lines[1] || '').trim()}`)
+      totals.runs++
+    }
+  }
+const took = ((performance.now() - started) / 1000).toFixed(1)
+console.log(`\n가족 ${done} × 방식 ${Object.keys(ways).length} = ${totals.runs}판, ${took}초` + (done < wanted ? ` (시간이 다 되어 ${wanted}가족을 채우지 못했다)` : ''))
+const perMonth = (n) => (n / (totals.months || 1)).toFixed(2)
+console.log(
+  `수능 달까지 한 달에 멈춘 횟수 ${perMonth(totals.stops)} · 이야기 ${perMonth(totals.stories)} · 위기는 한 판에 ${(totals.crises / (totals.runs || 1)).toFixed(1)}번 · 흐르는 줄 한 주에 ${(totals.lines / (totals.weeks || 1)).toFixed(2)}`,
+)
+console.log(`가장 길게 조용했던 때 ${totals.longest}달 · 두 달 내리 조용했던 적 ${totals.quiet2}번`)
+const unseen = [...book.all.keys()].filter((id) => !met.has(id))
+console.log(`이야기 ${book.all.size}개 가운데 ${book.all.size - unseen.length}개가 나왔다.`)
+if (unseen.length) {
+  const all = process.argv.includes('--unseen')
+  console.log(`  한 번도 안 나온 것: ${(all ? unseen : unseen.slice(0, 24)).join(' ')}${!all && unseen.length > 24 ? ` … ${unseen.length - 24}개 더 (--unseen)` : ''}`)
+}
+if (faults.size) {
+  console.log(`\n찾은 문제 ${faults.size}가지`)
+  faults.print()
+  process.exitCode = 1
+} else console.log('\n문제를 찾지 못했다.')

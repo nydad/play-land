@@ -44,9 +44,9 @@ body {
   min-height: 100vh;
 }
 main {
-  width: min(1152px, 100%);
+  width: min(1240px, 100%);
   margin: 0 auto;
-  padding: clamp(10px, 1.6vw, 22px);
+  padding: clamp(10px, 1.3vw, 18px);
   padding-bottom: max(14px, env(safe-area-inset-bottom));
 }
 header,
@@ -67,7 +67,36 @@ nav,
 header {
   color: var(--cream);
   justify-content: space-between;
-  padding: 0 2px 16px;
+  flex-wrap: nowrap;
+  gap: 18px;
+  padding: 0 2px 14px;
+}
+header nav {
+  flex: none;
+  flex-wrap: nowrap;
+}
+header .word {
+  flex: none;
+}
+/* 대학까지 가는 길. 넓은 화면에서는 이름과 메뉴 사이에 놓인다. */
+#road {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 56px;
+  border: 3px solid #191830;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #35345a;
+  box-shadow: 0 0 0 2px #8b7591;
+}
+#roadmap {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+#book[data-view='start'] #road {
+  display: none;
 }
 .word,
 .cardFont,
@@ -139,7 +168,7 @@ summary,
 }
 #shell {
   display: grid;
-  grid-template-columns: 1.13fr 1fr;
+  grid-template-columns: clamp(500px, calc((100vh - 380px) * 1.7778), 60%) minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
@@ -158,13 +187,33 @@ summary,
   border-radius: 4px;
   overflow: hidden;
   background: #453955;
+  aspect-ratio: 16/9;
+  max-height: var(--stage, none);
+  width: 100%;
+  transition: max-height 0.25s;
 }
+/* 글이 길어 화면이 모자라면 무대가 위쪽부터 조금 잘린다. 인물은 아래에 서 있어서 그대로 보인다. */
 #stage {
   display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 88%;
   image-rendering: pixelated;
-  aspect-ratio: 16/9;
+}
+#stamp {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+#stamp:empty,
+#week:empty,
+#under:empty {
+  display: none;
 }
 #location,
 #time {
@@ -282,9 +331,12 @@ footer {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 22px;
+  margin-top: 14px;
   font-size: 12px;
   color: #d2bfd6;
+}
+footer:empty {
+  display: none;
 }
 button,
 select,
@@ -794,6 +846,15 @@ th {
   main {
     max-width: 600px;
     padding: 12px;
+  }
+  header {
+    flex-wrap: wrap;
+    gap: 9px;
+  }
+  #road {
+    order: 3;
+    flex-basis: 100%;
+    height: 50px;
   }
   #shell {
     grid-template-columns: 1fr;

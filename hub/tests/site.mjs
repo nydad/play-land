@@ -9,7 +9,7 @@
 //   STANDALONE=<dir>    a standalone Acorn Guard build to check (default: one is built into a temp folder)
 //   AG_CHROMIUM=<path>  a Chromium to use instead of Playwright's own
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -151,9 +151,13 @@ try {
     const listed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]);
     const familyFiles = listed.filter(url => url.startsWith('./k-ipsi/'));
     const familyPage = readFileSync(path.join(dist, 'k-ipsi', 'index.html'), 'utf8');
-    check('K-입시 page, card, 11 art sheets, two Korean fonts, hashed game files and return link',
+    // 그림은 뒤에 더 들어오므로 장수를 못 박지 않고, 게임 묶음에 적힌 그림이 모두 있는지 본다.
+    const familyGame = readdirSync(path.join(dist, 'k-ipsi')).find(file => /^game-[a-f0-9]{12}\.js$/.test(file));
+    const familyArt = Object.values(JSON.parse(readFileSync(path.join(dist, 'k-ipsi', familyGame), 'utf8').match(/^const packedArt=(\{.*\})$/m)[1]));
+    check('K-입시 page, card, every art sheet it names, two Korean fonts, hashed game files and return link',
       familyPage.includes('class="hubLink" href="../"') && ['./k-ipsi/', './k-ipsi/card.webp'].every(url => familyFiles.includes(url))
-      && familyFiles.filter(url => url.startsWith('./k-ipsi/assets/') && url.endsWith('.webp')).length === 11
+      && familyArt.length >= 11 && familyArt.every(file => familyFiles.includes('./k-ipsi/' + file))
+      && familyFiles.filter(url => url.startsWith('./k-ipsi/assets/') && url.endsWith('.webp')).length === familyArt.length
       && familyFiles.filter(url => url.endsWith('.woff2')).length === 2
       && familyFiles.filter(url => /game-[a-f0-9]{12}\.(css|js)$/.test(url)).length === 2
       && !familyFiles.some(url => /\/(?:docs|tests)\//.test(url)), `${familyFiles.length} files`);
@@ -310,7 +314,7 @@ try {
       await page.waitForFunction('Object.values(gallery).every(img=>img.naturalWidth>0)');
       await page.evaluate(() => document.fonts.ready);
       check('K-입시 opens offline with the Galmuri font', await page.evaluate(() => document.fonts.check('16px Gal'))
-        && await page.getByRole('button', { name: '우리 가족 시작' }).isVisible());
+        && await page.getByRole('button', { name: /^처음부터 시작하기/ }).isVisible());
     } finally {
       site.down = false;
       await ctx.setOffline(false);
@@ -473,14 +477,19 @@ try {
       const reply = await tab.reload();
       await tab.waitForFunction('Object.values(gallery).every(img=>img.naturalWidth>0)');
       check('K-입시 direct link opens offline', reply?.fromServiceWorker());
-      await tab.getByRole('button', { name: '아들', exact: true }).click();
-      await tab.getByRole('button', { name: '엄마', exact: true }).click();
-      await tab.getByRole('button', { name: '우리 가족 시작' }).click();
-      await tab.getByRole('button', { name: /맨 앞/ }).click();
-      const chosen = await tab.locator('#caption').innerText();
+      // 이름을 짓고 집과 동네까지 고른 뒤 첫날 이야기를 넘기면 가족이 저장된다.
+      await tab.getByRole('button', { name: /^처음부터 시작하기/ }).click();
+      await tab.getByRole('textbox', { name: '아이 이름' }).fill('하람');
+      for (let step = 0; step < 3; step++) await tab.locator('.st-next').click();
+      await tab.getByRole('button', { name: /^건너뛰기/ }).click();
+      await tab.waitForFunction("view!=='start'&&!!localStorage.getItem(slot)");
+      const chosen = await tab.evaluate('s.name+"/"+s.turn');
       await tab.reload();
-      await tab.getByRole('button', { name: /^이어하기/ }).click();
-      check('offline family slot survived a reload', (await tab.locator('#caption').innerText()) === chosen);
+      const resume = tab.getByRole('button', { name: /^이어하기/ });
+      const label = await resume.innerText();
+      await resume.click();
+      check('offline family slot survived a reload', label.includes('하람') && (await tab.evaluate('s.name+"/"+s.turn')) === chosen, label);
+      await tab.reload();
       await tab.locator('.hubLink').click();
       await tab.waitForURL(base);
       await tab.locator('.k-ipsi .play').click();

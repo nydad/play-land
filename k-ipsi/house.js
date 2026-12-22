@@ -1,629 +1,289 @@
 'use strict'
-// 교대표는 한 달의 왕복 횟수를 네 주로 나눈다. 시간과 이동비는 월 단위로 반올림한다.
-function ridesFor(s, p, trips, way) {
-  const schedule = p.drive === 3 ? p.shift || [0, 1, 0, 1] : Array(4).fill(p.drive)
-  const inUse = trips > 0 ? trips / 4 : 0
-  const cnt = [0, 1, 2].map((who) => schedule.filter((k) => k === who).length)
-  const driverHours = ((way * 2 * trips) / 60) * 1.5 + trips * 0.32
-  const driver = Math.ceil(driverHours),
-    mine = Math.ceil((driverHours * cnt[0]) / 4),
-    other = Math.ceil((driverHours * cnt[1]) / 4)
-  const bus = cnt[2] * inUse
-  const wait = Math.ceil((bus * 6) / 60)
-  const rush = !!(trips && schedule[s.partner.busy] === 1 && s.partner.money)
-  const fare = trips
-    ? Math.ceil((way * trips) / 38) + Math.ceil(((year(s) >= 4 ? 5 : 12) * cnt[2]) / 4)
-    : 0
-  return {
-    driver,
-    mine,
-    other: other + (rush ? 4 : 0),
-    bus,
-    wait,
-    rush,
-    fare,
-    split: !!(trips && cnt[0] && cnt[1]),
-    ridesWithMe: cnt[0] * inUse,
-  }
-}
-function shiftPanel() {
-  const parentsNow = parents(s),
-    names = [parentsNow[0], parentsNow[1], year(s) < 4 ? '셔틀' : '셔틀·버스']
-  const candidate = { ...s.plan, drive: 3, shift: [...(s.plan.shift || [0, 1, 0, 1])] }
-  const draw = () => {
-    const b = planPreview(s, candidate)
-    const prompt = s.partner.money
-      ? s.partner.busy +
-        1 +
-        '주차에 ' +
-        parentsNow[1] +
-        ' 추가 근무. 픽업을 맡으면 인수인계 4시간이 더 들어요.'
-      : parentsNow[1] + ' 일정 · ' + s.partner.line
-    const options = candidate.shift
-      .map(
-        (driver, i) =>
-          '<div class="duty"><span>' +
-          (i + 1) +
-          '주</span>' +
-          names
-            .map((name, j) =>
-              btn(
-                name,
-                () => {
-                  candidate.shift[i] = j
-                  draw()
-                },
-                driver === j ? 'icon on' : 'icon',
-                j === 1 && !s.partner.hours,
-              ),
-            )
-            .join('') +
-          '</div>',
-      )
-      .join('')
-    modal(
-      '저녁 라이딩 당번표',
-      noteBox(prompt, 'post') +
-        options +
-        noteBox(
-          field('나 · ' + parentsNow[0], b.spent + ' / ' + b.personalHours + 'h') +
-            field('배우자 · ' + parentsNow[1], b.shared + ' / ' + s.partner.hours + 'h') +
-            field('아이 시간', b.childHours + ' / ' + b.capacity + 'h') +
-            field('이동비 · 대기시간', b.rides + '만 · ' + b.transport.wait + 'h') +
-            (b.blocked
-              ? labelReason(b.blocked)
-              : b.transport.split
-                ? '둘이 한 주 이상씩 나눴습니다. 기력이 남으면 함께 쉬는 저녁이 생겨요.'
-                : '다른 주도 자유롭게 바꿔 보세요.'),
-          b.blocked ? 'alert' : 'tip',
-        ) +
-        row(
-          btn(
-            '셔틀로 시작',
-            () => {
-              candidate.shift = [2, 2, 2, 2]
-              draw()
-            },
-            'pale',
-          ) +
-            btn(
-              '당번표 붙이기',
-              () => {
-                s.plan.drive = 3
-                s.plan.shift = candidate.shift
-                save()
-                planner(true)
-              },
-              'gold',
-              !!b.blocked,
-            ),
-        ),
-    )
-  }
-  draw()
-}
-const gigs = [
-  {
-    name: '편의점 야간 당번',
-    hours: 11,
-    pay: 35,
-    irritation: 6,
-    place: 32,
-    line: '퇴근 뒤 편의점 교대를 맡았다.',
-  },
-  {
-    name: '집에서 교정 작업',
-    hours: 6,
-    pay: 15,
-    irritation: 3,
-    place: 10,
-    line: '집에 있으니까 같이 놀 수 있을 줄 알았던 아이가 조용히 방문을 닫았다.',
-  },
-  {
-    name: '주말 행사 진행',
-    hours: 17,
-    pay: 53,
-    irritation: 9,
-    place: 23,
-    line: '토요일 내내 체육관에서 안내를 마쳤다. 집에 오니 발바닥이 뜨거웠다.',
-  },
-]
-function gigOptions(s) {
-  const a = actions.find((t) => t.key === 'overtime')
-  return gigs.map((g, i) => ({ ...a, hours: g.hours, label: g.name, job: i }))
-}
-function jobPanel() {
-  const candidates = gigOptions(s)
-  modal(
-    '퇴근 후에 할 수 있는 일',
-    noteBox(
-      '중복 근무는 할 수 없어요. 부업 한 건이 부모 행동 한 칸입니다. 근무비는 지금 들어오고 피로는 월말에 함께 정산해요.',
-      'post',
-    ) +
-      stack(
-        candidates
-          .map((a, i) => {
-            const g = gigs[i],
-              reason = actionReason(s, a)
-            const msg =
-              reason ||
-              '예민함 +' +
-                g.irritation +
-                ' · ' +
-                (i === 0
-                  ? '야간 교대'
-                  : i === 1
-                    ? '아이와 같은 방에서 일한다'
-                    : '토요일 저녁까지 일한다')
-            return btn(
-              g.name + '　+' + g.pay + '만 · ' + g.hours + 'h<small>' + msg + '</small>',
-              () => takeAction(a),
-              'option',
-              !!reason,
-            )
-          })
-          .join('') + btn('다른 부모 행동', actionSheet, 'pale'),
-      ),
-  )
-}
-function takeAction(a) {
-  const action = parentAction(s, a)
-  if (!action) return
-  if (a.key === 'verify') {
-    s.queue.unshift({ kind: 'notice', check: bulletinOf(s), base: action.fx })
-    return render()
-  }
-  if (action.task) {
-    s.queue.push({ kind: 'pray' })
-    render()
-    return
-  }
-  s.notes.push(action.message)
-  const who =
-    a.key === 'swap'
-      ? 'parents'
-      : ['meet', 'overtime'].includes(a.key)
-        ? 'selfOnly'
-        : a.key === 'advice'
-          ? 'teacher'
-          : 'self'
-  const mood = action.fx.includes('신뢰-')
-    ? year(s) >= 4
-      ? 'crossed'
-      : 'quiet'
-    : a.key === 'study'
-      ? 'focus'
-      : 'kids'
-  s.queue.push({
-    kind: 'receipt',
-    title: a.label,
-    body: action.message,
-    fx: action.fx,
-    scene: { place: action.location, who, mood },
-  })
-  render()
-}
-
-// 2026 초3 방과후 이용권을 대입한 두 번의 화요일. 이 학교는 학교 안 수강료만 차감한다.
-// 두 시각 × 월 4회, 한 기수 3개월. 재료비와 사설 학원 수강료 등은 이 예에 넣지 않았다.
-const afternoon = [
-  [
-    ['보호자와 책 읽기', 0, 4, '신뢰+2 국어+1', '내가 앉자 읽던 책을 거꾸로 돌려 읽어 줬다.'],
-    ['학교 음악줄넘기', 14, 0, '친구+3 피로-2', '박자 맞춰 줄 넘는 법을 나한테도 가르쳐 줬다.'],
-    ['학교 로봇 교실', 26, 0, '자연+3 수학+1', '같은 바퀴를 끼운 줄 알았는데 자꾸 왼쪽으로 돈대.'],
-  ],
-  [
-    ['보호자와 놀이터', 0, 4, '열정+3 신뢰+1', '내가 그네를 밀면 아이가 발로 하늘을 찼다.'],
-    [
-      '학교 그림 동화',
-      18,
-      0,
-      '예술+3 표현+1',
-      '충분히 닮았는데 눈썹을 꼭 하나 더 그려야 나 같다고 한다.',
-    ],
-    ['학교 생태 실험', 24, 0, '의약+2 과학+1', '매주 같은 풀을 보겠다고 눈금 자를 필통에 넣었다.'],
-  ],
-]
-function remainingCare(s) {
-  return year(s) === 0 ? Math.max(0, 50 - (s.careUsed || 0)) : 0
-}
-function careBudget(s, ids) {
-  if (ids.length !== 2 || !ids.every((id, i) => Number.isInteger(id) && afternoon[i][id])) return null
-  const activities = ids.map((id, i) => afternoon[i][id]),
-    total = sum(activities.map((a) => a[1])),
-    covered = Math.min(total, remainingCare(s))
-  return {
-    activities,
-    total,
-    covered,
-    cash: total - covered,
-    parent: sum(activities.map((a) => a[2])),
-    child: 8,
-  }
-}
-function careHours(s) {
-  const c = s.afterSchool
-  if (!c || s.turn < c.start || s.turn > c.start + 2) return
-  s.extra.부모시간 += c.parent
-  s.extra.시간 += 8
-  s.notes.push('화요일 방과후 · ' + c.names.join(' → ') + ' · 나 ' + c.parent + 'h / 아이 8h')
-}
-function chooseCare(s, ids) {
-  const b = careBudget(s, ids)
-  if (!b || ![1, 6].includes(s.turn) || s.afterSchool?.start === s.turn || b.cash > Math.max(0, s.현금))
-    return null
-  s.careUsed = (s.careUsed || 0) + b.covered
-  s.현금 -= b.cash
-  s.costs.학비 += b.cash
-  s.afterSchool = { start: s.turn, parent: b.parent, names: b.activities.map((t) => t[0]) }
-  const effect = b.activities.map((t) => t[3]).join(' ')
-  const line = b.activities.map((t) => t[4]).join(' ')
-  applyEffects(s, effect)
-  careHours(s)
-  note(s, '화요일 2시 10분', line, 16, true)
-  return { line, effect, b }
-}
-function careView() {
-  const scene = { place: 16, who: 'self' },
-    term = s.turn === 1 ? '4~6월' : '9~11월'
-  const ids = [0, 0]
-  const draw = (still = false) => {
-    const b = careBudget(s, ids)
-    show(
-      scene,
-      s.name + '의 화요일',
-      s.turn === 1
-        ? '“수업은 두 시 십 분에 끝나. 네 시 십 분에 데리러 오면 그 전엔 누구랑 있어?”'
-        : '“선생님이 그러는데 지난번에 안 쓴 이용권이 남아 있을 수도 있대.”',
-      '',
-      { still },
-    )
-    const cells = afternoon
-      .map(
-        (slot, i) =>
-          '<div class="subhead">' +
-          (i ? '15:10~16:10' : '14:10~15:10') +
-          '</div><div class="three">' +
-          slot
-            .map(([name, cost, hrs], k) =>
-              btn(
-                name + '<small>' + (cost ? cost + '만' : '나 ' + hrs + 'h/월') + '</small>',
-                () => {
-                  ids[i] = k
-                  draw(true)
-                },
-                ids[i] === k ? 'on' : '',
-              ),
-            )
-            .join('') +
-          '</div>',
-      )
-      .join('')
-    write(
-      header('초3 방과후　/　' + term, '화요일의 두 시간') +
-        noteBox(
-          '학교 수강료에 쓸 수 있는 이용권 <b>' +
-            remainingCare(s) +
-            '만 원</b> · 연 50만 원 한도<br><small>강좌는 석 달치입니다. 가족이 함께하면 대신 내 시간이 들어요.</small>',
-          'post',
-        ) +
-        cells +
-        noteBox(
-          field('강좌 합계 · 이용권', b.total + '만 · ' + b.covered + '만') +
-            field(
-              '오늘 내는 돈 · 남는 이용권',
-              b.cash + '만 · ' + (remainingCare(s) - b.covered) + '만',
-            ) +
-            field('석 달간 매월', '나 ' + b.parent + 'h · 아이 8h'),
-          'tip',
-        ) +
-        btn(
-          b.cash > Math.max(0, s.현금) ? '자부담을 줄여 주세요' : '화요일 두 칸 확정',
-          () => {
-            const result = chooseCare(s, ids)
-            if (!result) return
-            complete(
-              '방과후 첫날',
-              result.line,
-              result.effect + '<br>이용권 ' + b.covered + '만 · 통장 지출 ' + b.cash + '만',
-              scene,
-              null,
-              false,
-            )
-          },
-          'gold primary wide',
-          b.cash > Math.max(0, s.현금),
-        ) +
-        '<small>2026년 초3 지원 사례를 적용한 가상 학교입니다. 학원비와 과외비에는 쓸 수 없어요.</small>',
-    )
-  }
-  draw()
-}
-
-// 공개 자료에 근거한 원칙과 가상의 사례를 함께 읽는 가족 정보전.
-// [대상 학년, 들은 말, 비교할 항목, 단서, 다른 해석, 해설]
+// 단톡방 소문. [시작 학년, 끝 학년, 말한 사람, 말, 맞는 말인가, 알려 주는 사실]
+// 학년은 year(s)와 같다: 2 초5, 3 초6, 4 중1, 5 중2, 6 중3, 7 고1, 8 고2, 9 고3, 10 재수.
+// prettier-ignore
 const bulletinChecks = [
-  [
-    0,
-    0,
-    '“초3이면 연 50만 원 나온대. 이걸로 다음 과외비 내면 되겠다.”',
-    '2026년 초3 방과후 지원 사례',
-    '학교 안 방과후 수강료부터 대조한다.',
-    '개인 과외비 영수증을 준비한다.',
-    '이 학교에서는 방과후 프로그램 수강료에서만 차감한다. 다른 사용처가 가능한지는 지역별 안내를 확인한다.',
-  ],
-  [
-    0,
-    3,
-    '“작년에도 돌봄이 열렸으니까 올여름에도 같은 시간이겠지.”',
-    '올해 7월 학교 알림장',
-    '방학 운영일과 입실 가능한 학년을 본다.',
-    '지난 학기 하교 시각을 그대로 쓴다.',
-    '급식 없는 날, 신청 대상과 실제 운영 시간을 한 줄씩 표시했다.',
-  ],
-  [
-    0,
-    3,
-    '“공개수업 날 신청하면 다 들을 수 있대.”',
-    '가상 학교 가정통신문 · 3일부터 신청, 정원 초과 시 추첨',
-    '신청 마감과 추첨 결과 발표일을 나눈다.',
-    '공개수업을 들으면 신청된 것으로 본다.',
-    '신청과 선발은 다르다. 결과가 나오기 전까지 귀가 계획을 하나 더 준비했다.',
-  ],
-  [
-    0,
-    3,
-    '“같은 상호니까 차도 거기서 타겠지?”',
-    '화요일 교습 안내 · 수업은 본관, 승차는 별관',
-    '수업 건물과 승차 지점을 따로 본다.',
-    '본관 앞에서 기다리라고 한다.',
-    '두 건물 사이에 횡단보도가 있었다. 정류장 사진을 아이에게도 보냈다.',
-  ],
-  [
-    0,
-    4,
-    '“이사만 가면 그 학교에 갈 수 있대.”',
-    '교육지원청의 배정 공고',
-    '학교급과 올해 주소 기준일, 배정 방법부터 본다.',
-    '집에서 제일 가까운 학교 이름을 쓴다.',
-    '학교급별·지역별 기준과 날짜를 대조했다. 학원가 이름만으로 배정이 결정되지 않는다.',
-  ],
-  [
-    4,
-    6,
-    '“요즘 수행은 집에서 다 만들어 오라던데?”',
-    '수업 중 수행평가 운영 원칙',
-    '교과 평가계획에서 수업 중 평가 기준을 살핀다.',
-    '완성본을 부모가 대신 만들기로 한다.',
-    '학교에서 실제로 평가하는 과정과 기준부터 확인했다. 아이는 정리한 질문을 가지고 수업에 갔다.',
-  ],
-  [
-    4,
-    8,
-    '“발표하는 날 결석하면 무조건 0점이래.”',
-    '학교의 교과별 결시자 처리 계획',
-    '추가 응시 가능 여부와 증빙 기한을 확인한다.',
-    '친구가 다니는 학교 점수를 그대로 적용한다.',
-    '같은 결시라도 사유와 평가계획에 따라 절차가 다르다. 제출 기한을 달력에 옮겼다.',
-  ],
-  [
-    4,
-    6,
-    '“1지망으로 적으면 무조건 붙는대.”',
-    '가상의 서울형 일반고 지망표',
-    '학교장 선발과 교육감 배정 대상을 먼저 나눈다.',
-    '그 학교 근처 학원 수강증을 찾는다.',
-    '이 게임의 서울형 지망은 단계별 전산 배정이다. 학원 수강 여부는 묻지 않는다.',
-  ],
-  [
-    5,
-    8,
-    '“선택과목은 40점 안 되면 졸업 못 한대.”',
-    '2026학년도 고교학점제 안내',
-    '공통·선택 구분과 과목 출석률을 본다.',
-    '모든 과목에 같은 점수 기준을 적용한다.',
-    '선택과목은 과목 출석률 3분의 2 이상이 이수 기준이다. 공통과목은 학업성취율도 40% 이상이어야 한다. 성적 기록은 별개다.',
-  ],
-  [
-    6,
-    8,
-    '“인문 쪽이면 과학은 수능에서 빼도 될걸?”',
-    '2028학년도 수능을 적용한 캠페인',
-    '통합사회와 통합과학을 모두 준비한다.',
-    '예전 선택 탐구 조합만 고른다.',
-    '이 게임의 일반계 캠페인에는 두 통합과목이 모두 나온다. 대학별 최저에서 어느 과목을 쓰는지는 다시 확인한다.',
-  ],
-  [
-    7,
-    10,
-    '“작년엔 9월 모평이었으니까 올해도 9월일 거야.”',
-    '2028학년도부터 바뀐 하반기 모의평가',
-    '8월 모의평가와 9월 수시 원서를 나눠 적는다.',
-    '9월 모평을 기다렸다가 원서를 쓴다.',
-    '2028학년도부터는 하반기 모의평가가 8월이다. 모평은 가늠용이고 실제 수능 최저는 본시험 결과로 본다.',
-  ],
-  [
-    7,
-    10,
-    '“교과전형에서 탐구 하나만 쓴대. 의예도 그럴 거야.”',
-    '가상 해솔국립대의 지역인재 전형',
-    '의예과와 약학과의 탐구 반영 칸을 따로 대조한다.',
-    '학교 이름만 확인한다.',
-    '해솔국립대 지역인재 의예는 탐구 평균, 약학은 상위 한 과목이다. 같은 대학 안에서도 최저를 계산하는 방식이 다르다.',
-  ],
-  [
-    8,
-    10,
-    '“수시 붙어도 등록만 안 하면 정시 쓰면 되지.”',
-    '일반대 수시 지원 시 유의 사항',
-    '최초·충원 합격 여부를 확인한다.',
-    '최초 등록금 납부 여부만 본다.',
-    '수시 최초·충원 합격자는 등록 의사와 관계없이 그해 정시·추가모집에 지원할 수 없다. 예비 순번만 받은 때는 다르다.',
-  ],
-  [
-    8,
-    10,
-    '“공통원서 저장했으면 끝이라는데?”',
-    '공통원서와 대학별 원서 확인',
-    '대학별 입력과 전형료 결제, 접수 결과를 확인한다.',
-    '공통원서 화면을 저장하고 닫는다.',
-    '공통원서 작성은 준비 단계다. 대학별로 최종 접수와 필요 서류 제출 여부까지 확인한다.',
-  ],
-  [
-    8,
-    10,
-    '“정시는 학교 서류 보지도 않는데 뭘.”',
-    '가상 영세대 모집단위별 전형방법',
-    '수능과 서류, 단계별 면접 유무를 확인한다.',
-    '수능 환산식만 확인한다.',
-    '영세대 일반 모집단위는 수능 90%, 서류 10%다. 의예과는 1단계 통과 뒤 면접까지 반영한다.',
-  ],
-  [
-    9,
-    10,
-    '“추합 문자를 받았어. 링크에서 바로 등록하래.”',
-    '충원 기간의 공식 입학처 공지',
-    '입학처에 직접 접속해 합격과 등록 시한을 확인한다.',
-    '발신인이 보낸 링크에 개인 정보를 적는다.',
-    '공식 창구에서 통지와 등록 의사를 확인했다. 먼저 등록한 대학이 있다면 포기 절차를 밟고 새 학교에 등록한다.',
-  ],
-  [
-    10,
-    10,
-    '“작년에 추천받았으니까 올해도 그대로 되겠지.”',
-    '졸업생의 학교장 추천 자격',
-    '올해 지원 학년도와 졸업예정자 제한을 다시 본다.',
-    '고3 때의 추천을 자동으로 가져온다.',
-    '게임의 추천 전형은 졸업예정자 전용이다. 실제 대학은 추천 가능 대상, 교내 절차와 일정이 각각 다르다.',
-  ],
+  [2, 3, '{이웃} 엄마', '수학여행은 어느 학교나 다 가죠~ 우리 애는 벌써 짐 싸요', false,
+    '2025년에 수학여행을 간 서울 초등학교는 백 곳 중 일곱 곳쯤이었어요.'],
+  [2, 3, '반 엄마', '키만 작으면 성장 주사는 다 건강보험이 된대요', false,
+    '성장호르몬이 모자란 병으로 진단받았을 때 보험이 돼요. 그냥 작은 키는 해당되지 않아요.'],
+  [2, 3, '반 엄마', '초6이면 남자아이도 자궁경부암 주사가 공짜래요', true,
+    '2026년 5월부터예요. 사람유두종바이러스 주사라고 하고, 보건소나 가까운 병원에서 맞아요.'],
+  [2, 4, '반 아빠', '중학교 가면 1등부터 꼴등까지 등수가 다 나온대요', false,
+    '중학교 성적표에는 A부터 E까지만 나와요. 전교 등수는 나오지 않아요.'],
+  [2, 5, '반 엄마', '이제 수업 시간에 휴대폰 쓰는 거 법으로 금지래요', true,
+    '2026년 3월부터예요. 쉬는 시간에 써도 되는지는 학교마다 달라요.'],
+  [2, 6, '반 아빠', '학교폭력은 117로 전화하면 된대요. 밤에도요', true,
+    '117은 스물네 시간 받아요. 신고가 아니라 상담만 해도 돼요.'],
+  [2, 6, '반 아빠', '체험학습 신청서를 미리 내면 여행을 가도 결석이 아니래요', true,
+    '다녀와서 보고서까지 내야 해요. 한 해에 며칠까지 되는지는 학교마다 달라요.'],
+  [2, 8, '반 아빠', '학교에서 다치면 치료비를 돌려받을 수 있대요', true,
+    '학교안전공제회에 신청해요. 영수증을 챙겨서 학교에 먼저 물어봐요.'],
+  [2, 8, '반 엄마', '피시방은 밤 10시가 넘으면 아이들을 내보내야 한대요', true,
+    '밤 10시부터 아침 9시까지는 아이들끼리 들어갈 수 없어요.'],
+  [2, 9, '{이웃} 엄마', '담임 선생님께 커피 쿠폰 정도는 괜찮대요~ 저는 벌써 보냈어요', false,
+    '아이를 맡은 담임 선생님께는 작은 선물도 안 돼요(청탁금지법). 손편지는 돼요.'],
+  [2, 9, '반 엄마', '학원비는 연말정산 때 돌려받는대요', false,
+    '초등 3학년부터는 학원비가 공제되지 않아요. 중고등학생 교복값은 한 해 50만 원까지 돼요.'],
+  [2, 9, '반 아빠', '독감이면 며칠 쉬어도 결석이 아니래요', true,
+    '출석한 걸로 쳐 줘요. 병원에서 떼어 준 종이를 학교에 내면 돼요.'],
+  [3, 3, '{이웃} 엄마', '중학교 배정은 서류를 먼저 낸 순서래요. 저는 새벽에 냈어요', false,
+    '서울은 사는 동네 학교 안에서 컴퓨터로 추첨해요. 일찍 낸다고 빨라지지 않아요.'],
+  [3, 4, '{이웃} 엄마', '교복은 나라에서 주니까 돈이 하나도 안 들어요 ㅎㅎ', false,
+    '지원금은 30만 원 안팎이에요. 생활복과 체육복까지 사면 30만 원쯤 더 들어요.'],
+  [3, 4, '반 엄마', '중1 때 한 학기는 중간고사 기말고사가 없대요', true,
+    '자유학기라고 불러요. 어느 학기인지는 학교가 알려 줘요.'],
+  [4, 6, '{이웃} 엄마', '돈만 더 내면 학원에서 새벽까지 봐 준대요', false,
+    '학원은 문 닫는 시간이 정해져 있어요. 서울 중학생은 밤 10시까지예요.'],
+  [4, 8, '반 아빠', '수행평가는 집에서 부모가 좀 도와줘도 된대요', false,
+    '수행평가는 학교 수업 시간 안에 하는 게 원칙이에요. 집에서는 연습을 들어 줄 수 있어요.'],
+  [4, 8, '반 엄마', '학교폭력 기록은 졸업하면 다 지워진대요', false,
+    '전학 같은 무거운 조치는 졸업하고도 4년 남아요. 대학도 그 기록을 봐요.'],
+  [5, 6, '{이웃} 엄마', '외고는 전 과목 성적을 다 본대요. 우리 애는 문제없지만요', false,
+    '처음에는 영어 성적과 결석을 보고, 그다음에 면접을 봐요.'],
+  [5, 6, '반 아빠', '과학고에 떨어져도 외고나 자사고를 또 쓸 수 있대요', true,
+    '과학고가 먼저 뽑아요. 떨어지면 외고, 국제고, 자사고 중 한 곳을 쓸 수 있어요.'],
+  [5, 7, '{이웃} 엄마', '고등학교 내신은 9등급이잖아요. 저는 다 외웠어요', false,
+    '지금은 5등급이에요. 앞에서 10퍼센트까지가 1등급이에요.'],
+  [5, 8, '반 아빠', '대학 갈 때 자기소개서는 이제 안 쓴대요', true,
+    '거의 모든 대학에서 없어졌어요. 외고나 자사고에 낼 때는 아직 써요.'],
+  [6, 7, '반 엄마', '고등학교에서 들을 과목은 학교가 알아서 정해 준대요', false,
+    '2학년부터는 들을 과목을 아이가 골라요(고교학점제).'],
+  [6, 7, '반 엄마', '일반 고등학교는 등록금이 없대요', true,
+    '수업료를 내지 않아요. 자사고와 사립 외고는 내요.'],
+  [6, 8, '{이웃} 엄마', '봉사는 밖에서 많이 할수록 대학에 좋대요 ㅎㅎ', false,
+    '따로 한 봉사는 대학에 보이지 않아요. 학교에서 함께 한 것만 보여요.'],
+  [6, 9, '반 엄마', '수능에서 사회를 고르면 과학은 안 봐도 된대요', false,
+    '지금 수능은 누구나 통합사회와 통합과학을 둘 다 봐요.'],
+  [6, 10, '반 아빠', '수능 영어는 90점만 넘으면 다 1등급이래요', true,
+    '영어는 다른 아이 점수와 상관없이 90점부터 1등급이에요.'],
+  [7, 8, '반 아빠', '선택과목은 출석을 3분의 2만 넘기면 학점이 나온대요', true,
+    '맞아요. 1학년 공통과목은 점수도 봐요. 성취율 40퍼센트를 넘어야 해요.'],
+  [7, 8, '{이웃} 엄마', '1학년 성적은 대학에서 안 본대요. 천천히 해도 돼요 ㅎㅎ', false,
+    '수시는 1학년 1학기 성적부터 들어가요. {이웃} 엄마도 그걸 모를 리는 없어요.'],
+  [7, 9, '반 엄마', '모의고사를 망치면 학교 내신도 내려간대요', false,
+    '모의고사는 연습이에요. 내신에도 원서에도 들어가지 않아요.'],
+  [7, 10, '반 아빠', '수능 한국사는 안 봐도 된대요', false,
+    '꼭 봐야 해요. 한국사를 안 보면 그날 본 다른 과목 성적도 안 나와요.'],
+  [8, 9, '반 엄마', '수시 원서는 여섯 장까지 쓸 수 있대요', true,
+    '4년제 대학은 여섯 번이에요. 전문대는 여섯 번에 들어가지 않아요.'],
+  [8, 10, '반 엄마', '수시에 하나라도 붙으면 정시는 못 쓴대요', true,
+    '등록을 안 해도 그해 정시는 쓸 수 없어요. 그래서 ‘수시 납치’라는 말이 있어요.'],
+  [8, 10, '반 엄마', '국가장학금은 대학에 붙은 다음에 신청하는 거래요', false,
+    '수능이 끝난 11월 말부터 신청을 받아요. 아직 붙은 대학이 없어도 돼요.'],
+  [9, 10, '반 아빠', '원서는 저장 눌러 두면 접수된 거래요', false,
+    '전형료까지 내야 접수돼요. 수험 번호가 나왔는지 꼭 봐요.'],
+  [9, 10, '{이웃} 엄마', '추가합격은 문자에 온 주소만 누르면 등록 끝이래요', false,
+    '문자 속 주소는 누르지 말고, 대학 입학처 누리집이나 전화로 확인해요.'],
+  [9, 10, '반 아빠', '숫자 나오는 전자시계는 수능 때 못 갖고 들어간대요', true,
+    '바늘 시계만 돼요. 스마트워치도 안 돼요.'],
+  [9, 10, '반 엄마', '여름 모의고사 두 번째 게 9월이 아니라 8월이래요', true,
+    '8월에 보고, 그 성적을 받은 다음 수시 원서를 써요.'],
+  [9, 10, '반 아빠', '수능 날 점심은 학교 급식이 나온대요', false,
+    '급식이 없어요. 도시락과 물을 싸 가야 해요.'],
+  [9, 10, '{이웃} 엄마', '예비 번호를 받으면 등록금부터 내야 자리가 난대요', false,
+    '차례가 와서 대학의 연락을 받은 다음에 내요. 먼저 내라는 말은 의심해요.'],
+  [9, 10, '반 엄마', '정시는 딱 세 군데 쓸 수 있대요', true,
+    '가군, 나군, 다군에 한 곳씩이에요.'],
+  [9, 10, '반 아빠', '재수하면 고등학교 내신은 싹 사라진대요', false,
+    '내신은 그대로 남아요. 다시 쓸 수 있는 건 수능 점수예요.'],
+  [9, 10, '반 엄마', '졸업했어도 6월 모의고사는 볼 수 있대요', true,
+    '졸업한 고등학교나 다니는 학원에서 신청해요. 접수 날짜가 짧아요.'],
+  [9, 10, '반 엄마', '수험표를 잃어버리면 수능을 못 본대요', false,
+    '원서에 붙인 것과 같은 사진과 신분증을 들고 시험장 본부에 가면 다시 줘요.'],
 ]
-function bulletinOf(s) {
-  const options = bulletinChecks
-    .map((r, i) => i)
-    .filter((i) => year(s) >= bulletinChecks[i][0] && year(s) <= bulletinChecks[i][1])
-  const fresh = options.filter((i) => !s.seen['notice' + i])
-  return pickOne(s, 'notice', fresh.length ? fresh : options)
+// 이 학년에 맞고 아직 못 본 소문부터 고른다.
+function bulletinOf(s, n = 3) {
+  const fits = bulletinChecks.flatMap((r, i) => (year(s) >= r[0] && year(s) <= r[1] ? [i] : []))
+  const order = (list) =>
+    list.map((i) => [roll(s, 'notice/' + i), i]).sort((a, b) => a[0] - b[0]).map((v) => v[1])
+  const fresh = order(fits.filter((i) => !s.seen['notice' + i]))
+  return [...fresh, ...order(fits.filter((i) => s.seen['notice' + i]))].slice(0, n)
 }
 function verificationView(item) {
-  const id = item.check ?? bulletinOf(s),
-    [, , heard, topic, yes, no, back] = bulletinChecks[id]
-  const scene = { place: 21, who: 'parents' }
-  show(
-    scene,
-    parents(s)[1] + '가 받은 메시지',
-    heard + '<br><small>단체방에 올라온 말이에요. 확인이 필요합니다.</small>',
+  const { t, el, sfx, pop, shake, flash, play, after, mix } = miniKit
+  const scene = { place: 'chat', who: 'meOnly', tone: 'tired', alarm: 'chat' }
+  // 저장하고 다시 들어와도 같은 소문이 나온다.
+  item.checks ||= bulletinOf(s)
+  const rows = item.checks.map((i) => bulletinChecks[i])
+  // 소문 앞뒤로 지나가는 말. 진짜 단톡방처럼 대부분은 소식이 아니다.
+  const hum = mix(
+    [
+      ['반 엄마', '넵'],
+      ['반 아빠', '넵 감사합니다'],
+      ['반 엄마', '혹시 오늘 숙제 뭔지 아시는 분…'],
+      ['반 아빠', '방을 잘못 들어왔습니다 죄송합니다'],
+      ['반 엄마', '물통 주인 찾아요. 파란색이에요'],
+      ['{이웃} 엄마', '다들 안 주무시죠? ㅎㅎ'],
+      ['반 아빠', '사진을 보냈습니다. 지웠습니다'],
+    ],
+    'hum',
   )
-  const order = roll(s, 'where-verification') < 0.5 ? [1, 0] : [0, 1]
-  write(
-    header('단톡방 팩트 체크　/　가족회의', '무엇을 확인할까?') +
-      noteBox(topic, 'post') +
-      stack(
-        order
-          .map((ok) =>
-            btn(
-              ok ? yes : no,
-              () => {
-                const effect = (item.base || '') + (ok ? ' 부부+2 집중+1' : '')
-                if (ok) applyEffects(s, '부부+2 집중+1')
-                s.seen['notice' + id] = true
-                complete(
-                  ok ? '두 사람이 같은 줄을 찾았다' : '배우자가 다른 줄을 짚었다',
-                  back + ' 다음 두 달까지는 들은 정보를 먼저 대조한다.',
-                  effect,
-                  scene,
-                )
-              },
-              'option',
-            ),
-          )
-          .join(''),
-      ) +
-      '<small>정답을 놓쳐도 공고를 확인한 효과는 유지돼요. 사례에 따라 공식 원칙과 가상의 학교 규정이 섞여 있습니다.</small>',
-  )
-}
-// 학원가에서 벌어지는 30분짜리 식사·픽업 퍼즐. 별관 앞은 도보로만 들어간다.
-function pickupPlan(s, driver, meal, late, detour = false) {
-  const raining = roll(s, 'rain') < 0.5
-  const minutes = Math.min(22, towns[s.area][3])
-  const bypass = detour && driver !== 2
-  const road = bypass ? minutes - 4 : minutes + (raining ? 4 : 0)
-  const modes = [
-    ['내가 태우기', road, 2, '부모시간+3 체력-3'],
-    [parents(s)[1] + '에게 부탁', road + 3, 2, '배우자-5 동반시간+2'],
-    ['셔틀 한 정거장', minutes + 8, 1, '자율+2'],
-  ]
-  const meals = [
-    ['미리 싼 주먹밥', 9, 0, '부모시간+1'],
-    ['분식집 한 끼', 22, 1, '친구+2'],
-    ['수업 뒤 저녁', 0, 2, '신뢰+2'],
-  ]
-  const walk = 4,
-    tr = modes[driver],
-    food = meals[meal]
-  const time = tr[1] + food[1] + walk,
-    deadline = late ? 60 : 30,
-    margin = deadline - time
-  const cost = tr[2] + food[2] + Number(bypass)
-  const fmt = 17 + Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0')
-  const fx =
-    tr[3] +
-    ' ' +
-    food[3] +
-    ' 현금-' +
-    cost +
-    (late ? ' 피로+4 시간+2' : ' 집중+2') +
-    (margin >= 0 ? ' 열정+2' : ' 스트레스+3') +
-    (meal === 2 ? ' 피로+2' : '')
-  const available = driver !== 1 || s.partner.hours - s.extra.동반시간 >= 2
-  const reason = !available
-    ? '배우자의 동행 시간이 부족해요.'
-    : cost > s.현금
-      ? '지금 통장 잔액이 부족해요.'
-      : ''
-  const result =
-    margin < 0
-      ? '늦는다고 미리 연락했다. 앞쪽 설명은 다음 수업 시작 전에 다시 듣기로 했다.'
-      : meal === 2
-        ? late
-          ? '저녁 약속이 한 반 더 늦어졌다. 기다리는 동안 챙겨 온 간식부터 먹었다.'
-          : '수업이 끝나면 뭘 먹을지 두 가지를 골라 문자로 보냈다.'
-        : late
-          ? '늦은 반 덕분에 밥을 다 먹고 들어갔다. 그만큼 귀가도 늦어졌다.'
-          : margin === 0
-            ? '신발 끈을 고쳐 매고 종이 울리는 순간 별관에 도착했다.'
-            : '가방을 벗고 숨을 고를 시간이 있었다.'
-  return {
-    raining,
-    modes,
-    meals,
-    walk,
-    driver,
-    meal,
-    bypass,
-    ride: tr[1],
-    eating: food[1],
-    time,
-    deadline,
-    margin,
-    cost,
-    fmt,
-    fx,
-    reason,
-    result,
+  // [맞는 말을 맞혔을 때, 헛소문을 잡았을 때, 맞는 말을 아니라고 했을 때, 헛소문을 믿었을 때]
+  const back = [
+    [
+      ['반 엄마', '저장했어요!'],
+      ['반 아빠', '오늘 처음으로 도움이 됐습니다'],
+    ],
+    [
+      ['{이웃} 엄마', '어머, 저는 분명히 들었는데~'],
+      ['반 엄마', '저 그거 벌써 친정 방에 올렸는데요…'],
+      ['반 아빠', '아내한테 아는 척했는데 큰일 났네요'],
+    ],
+    [
+      ['{이웃} 엄마', '저는 처음부터 알고 있었어요 ㅎㅎ'],
+      ['반 아빠', '아까 아니라고 하신 분…?'],
+    ],
+    [
+      ['반 엄마', '{아이} {나}이/가 맞다고 해서 저도 믿었어요'],
+      ['반 아빠', '방장님, 방금 것 지워 주세요'],
+    ],
+  ].map((list, i) => mix(list, 'back' + i))
+  const used = [0, 0, 0, 0]
+  let at = 0,
+    right = 0,
+    echo = null
+  function say([who, text], key = '') {
+    const bubble = document.createElement('div')
+    bubble.className = 'mini-talk' + (key ? '' : ' small')
+    if (key) bubble.dataset.m = key
+    bubble.innerHTML = '<b>' + t(who) + '</b><span>' + t(text) + '</span>'
+    const room = el('room')
+    room.append(bubble)
+    room.scrollTop = room.scrollHeight
+    sfx('chat')
   }
+  function ask() {
+    const [, , who, text] = rows[at]
+    echo = null
+    say([who, text], 'talk' + at)
+    el('step').textContent = at + 1 + ' / ' + rows.length
+    el('answer').innerHTML =
+      btn('맞는 말이에요', () => answer(true), 'mint') + btn('아니에요', () => answer(false), 'pale')
+  }
+  function answer(guess) {
+    const [, , , , real, why] = rows[at],
+      ok = guess === real,
+      bubble = el('talk' + at),
+      kind = (real ? 0 : 1) + (ok ? 0 : 2)
+    if (ok) right++
+    s.seen['notice' + item.checks[at]] = s.turn || 1
+    bubble.classList.add(real ? 'real' : 'fake')
+    bubble.insertAdjacentHTML(
+      'beforeend',
+      '<i class="mini-stamp">' + (real ? '맞음' : '헛소문') + '</i><p>' + t(why) + '</p>',
+    )
+    sfx(ok ? 'good' : 'bad')
+    pop(bubble, ok ? '맞혔어요' : '속았어요', ok ? 'good' : 'bad')
+    if (!ok) shake(bubble)
+    flash(bubble, 'mini-hit')
+    el('room').scrollTop = el('room').scrollHeight
+    at++
+    const list = back[kind]
+    echo = list[used[kind]++ % list.length]
+    after(650, () => echo && say(echo))
+    el('answer').innerHTML =
+      at < rows.length
+        ? btn('다음 말 보기', ask, 'gold wide')
+        : btn('휴대폰을 내려놓는다', () => close(), 'gold wide')
+  }
+  function close() {
+    const lines = [
+      [
+        '틀린 말 세 개를 이미 {짝}에게 보낸 뒤였다. {짝}은/는 그걸 회사 사람들에게 보낸 뒤였다.',
+        '셋 다 틀렸다. 이제부터 이 방에서는 “넵”만 하기로 했다. 그게 제일 안전했다.',
+      ],
+      [
+        '맞힌 건 하나였다. 나머지 둘은 지난주에 내가 직접 다른 방에 옮긴 말이었다.',
+        '하나만 맞혔다. 틀린 둘은 내가 {아이}에게 “다 그렇대”라고 말한 것들이었다.',
+      ],
+      [
+        '하나를 틀렸다. 하필 그 말에 내가 제일 먼저 하트를 눌러 놓았다.',
+        '둘을 맞혔다. 틀린 하나 때문에 할머니께 전화를 다시 드렸다. 할머니는 이미 두 분께 전하셨다.',
+      ],
+      [
+        '셋 다 맞혔다. {이웃} 엄마가 물었다. “어머, 그런 건 어디서 들으세요?” 교육청 누리집이라고 했더니 답이 없었다.',
+        '셋 다 맞혔다. {짝}이/가 “그 정신으로 공부했으면” 하길래 나도 “그러게” 했다.',
+      ],
+    ][right]
+    award(
+      right === rows.length ? '헛소문을 다 걸러 낸 밤' : ['다 믿어 버린 밤', '하나만 맞힌 밤', '하나에 속은 밤'][right],
+      pickOne(s, 'noticeEnd', lines),
+      '정보+' + (2 + right * 2) + (right === rows.length ? ' 예민-2' : ' 예민+' + (3 - right)),
+      scene,
+    )
+  }
+  function start() {
+    play(scene, '학부모 단톡방', '새 메시지가 47개 쌓였다.')
+    write(
+      '<div class="mini-top"><span>단톡방 말, 진짜일까?</span><b data-m="step"></b></div>' +
+        '<div class="mini-room" data-m="room"></div><div class="mini-pair" data-m="answer"></div>',
+    )
+    after(150, () => say(hum[0]))
+    after(480, () => say(hum[1]))
+    after(950, ask)
+  }
+  miniKit.intro({
+    scene,
+    name: '학부모 단톡방',
+    line: pickOne(s, 'noticeOpen', [
+      '설거지를 하고 왔더니 새 메시지가 47개다. 그중 31개는 “넵”이다.',
+      '회의 중에 휴대폰이 열두 번 울렸다. 박 부장이 나를 봤다. 새 메시지가 47개다.',
+      '밤 11시 40분, {이웃} 엄마가 “주무시는 분 없죠?”를 보냈다. 자던 사람도 깼다. 새 메시지가 47개다.',
+      '방 이름이 ‘정보만 올려요’로 바뀌었다. 첫 글은 강아지 사진이다. 새 메시지가 47개다.',
+    ]),
+    tag: '단톡방',
+    title: '이 말, 진짜일까?',
+    rule: '올라오는 말이 맞는 말인지 아닌지 골라요. 세 개만 보면 돼요.',
+    start: '단톡방을 연다',
+    go: start,
+    skip: '읽지 않고 알림을 끈다',
+    pass: () =>
+      award(
+        '알림을 끈 밤',
+        '알림을 껐더니 거실이 조용했다. {아이}이/가 물었다. “{나} 폰 고장 났어?”',
+        '예민-3',
+        { place: 'living', who: 'me', face: 'home' },
+      ),
+  })
 }
+// 데리러 가는 길의 셈. drive = { minutes 차로 걸린 분, spill 국물을 흘렸나, shots 단속 카메라에 찍힌 횟수 }
+// 5시 3분에 태워서 5시 30분까지 가야 한다.
+const pickupSnacks = [
+  { name: '주먹밥', note: '집에서 쌌어요', cost: 0, fx: '신뢰+2 체력-2' },
+  { name: '김밥', note: '1만 원, 안 흘려요', cost: 1, fx: '피로-3' },
+  { name: '컵떡볶이', note: '1만 원, 국물이 튀어요', cost: 1, fx: '열정+4' },
+]
+function pickupPlan(s, snack, drive = {}) {
+  const { minutes = 22, spill = false, shots = 0 } = drive
+  const food = pickupSnacks[snack],
+    at = minutes + 3,
+    margin = 30 - at,
+    fine = shots * 7,
+    cost = food.cost + fine + (spill ? 3 : 0)
+  const arrive = (at < 60 ? '5시 ' : '6시 ') + String(at % 60).padStart(2, '0') + '분'
+  const fx = [
+    food.fx,
+    cost ? '현금-' + cost : '',
+    margin >= 0 ? '집중+2' : '스트레스+3',
+    shots ? '예민+' + shots * 2 : '',
+    spill ? '신뢰+1' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return { raining: roll(s, 'rain') < 0.4, food, minutes, margin, arrive, fine, cost, fx }
+}
+// 이사하면 다달이 드는 돈과 학교 가는 길이 어떻게 바뀌는지, 옮기지 않고 미리 본다.
 function relocationPreview(s, index, loan) {
   const info = relocation(s, index, loan)
   if (!info.eligible) return null
   const copy = structuredClone(s)
   if (!relocate(copy, index, loan)) return null
-  const before = budget(s),
-    after = budget(copy)
   return {
     info,
-    before,
-    after,
-    school: copy.school || '배정 전',
+    before: budget(s),
+    after: budget(copy),
+    school: copy.school || '아직 정해지지 않았어요',
     commute: copy.commute,
     signUp: copy.registered,
   }

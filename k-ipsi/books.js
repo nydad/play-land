@@ -1,364 +1,443 @@
 'use strict'
-// 자동 저장과 책갈피를 분리한다. 새 경로에서도 타고난 성향과 같은 달의 난수는 보존한다.
-const bookmarkKey = 'kipsi-bookmarks-1',
-  previousKey = 'kipsi-previous-1'
-function canMakeCopy() {
-  return (
-    !preview &&
-    view !== 'start' &&
-    s &&
-    !s.end &&
-    (view === 'plan' || ['event', 'apply', 'regular', 'end'].includes(s.queue[0]?.kind))
-  )
-}
-function summaryOf(z) {
-  return z.name + ' · ' + parents(z)[0] + ' · ' + presets[z.family.diff].name + ' · ' + towns[z.area][0]
-}
-function returnTo(z, fromStart = false) {
-  const old = read(slot)
-  const resume = () => {
-    if (old) put(previousKey, old)
-    const copy = fromStart ? makeFamily(z.family, z.seed) : structuredClone(z)
-    if (fromStart) issueMonth(copy)
-    // 판을 구분하는 번호만 다르다. 한 앨범 안에서 여러 결말을 비교할 수 있다.
-    copy.edition = String(Date.now())
-    copy.rewind = stamp(copy)
-    s = copy
-    setup = { ...copy.family, random: false }
-    view = 'game'
-    preview = false
-    miniRun = null
-    render()
-  }
-  const where = fromStart ? '초3 3월 첫 공연' : stamp(z)
-  if (old)
-    ask(
-      '수첩을 바꿀까요?',
-      where +
-        '부터 다른 선택을 해 봅니다. 현재 자동 저장은 ‘직전 수첩’으로 옮깁니다. 책갈피 세 개와 졸업 앨범은 남아요.',
-      resume,
-      '이때부터 시작',
-    )
-  else resume()
-}
-function bookmarks(info = '') {
-  if (preview) return
-  const pinned = read(bookmarkKey, [null, null, null]),
-    previous = read(previousKey)
-  const can = canMakeCopy()
-  const keep = (i) => {
-    const pin = () => {
-      pinned[i] = structuredClone(s)
-      put(bookmarkKey, pinned)
-      bookmarks(problem || stamp(s) + '을 ' + (i + 1) + '번에 보관했어요.')
+// 졸업 앨범, 저장해 두는 자리, 두 이야기 견주기, 고등학생부터 시작하기.
+// 1.0 저장은 학년과 규칙이 달라 이어 할 수 없다. 앨범만 그대로 이어 쓴다.
+const bookmarkKey = 'kipsi-bookmarks-2',
+  previousKey = 'kipsi-previous-2'
+const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, compareLetters, jumpIntro } =
+  (() => {
+    // 앨범에는 최근 열두 권만 남는다. 한 번 본 결말은 따로 적어 두어 액자가 도로 비지 않게 한다.
+    const frameKey = 'kipsi-frames-2'
+    const wonText = (v) => (v < 0 ? '−' : '') + Math.abs(Math.round(v)).toLocaleString('ko-KR') + '만 원'
+    // 저장한 때를 구분하는 번호. 같은 아이로 다시 시작해도 앨범에서 다른 권이 된다.
+    const freshNumber = () => crypto.getRandomValues(new Uint32Array(1))[0]
+    const childOf = (r) => recordFamily(r).name
+
+    // ── 졸업 앨범 ──
+    function frames() {
+      const wall = read(frameKey, {})
+      for (const r of read(archiveKey, []))
+        if (endings[r.tie] && !wall[r.tie]) wall[r.tie] = { count: 1, name: childOf(r) }
+      return wall
     }
-    if (pinned[i])
-      ask(
-        '책갈피 바꾸기',
-        i + 1 + '번의 ' + stamp(pinned[i]) + '을 지금 장면으로 바꿉니다.',
-        pin,
-        '덮어쓰기',
-      )
-    else pin()
-  }
-  const list = pinned
-    .map((v, i) => {
-      const q = i + 1 + '번'
+    function wallCount() {
+      const wall = frames(),
+        ties = Object.keys(endings)
+      return { found: ties.filter((k) => wall[k]).length, all: ties.length }
+    }
+    function keepRecord(r) {
+      const old = read(archiveKey, []).filter((o) => o.runId !== r.runId)
+      const wall = frames()
+      wall[r.tie] = { count: (wall[r.tie]?.count || 0) + 1, name: childOf(r) }
+      put(archiveKey, [r, ...old].slice(0, 12))
+      put(frameKey, wall)
+    }
+    // 어떤 집에서 어디서부터 산 이야기인지
+    function lineage(r) {
+      if (!r.origin) return '예전에 남긴 이야기'
+      const z = recordFamily(r)
+      return `${tell(z, '{나}와/과 {딸}')}, ${presets[z.family.diff]?.name || '우리 집'}. ${
+        z.rewind ? z.rewind + '부터' : '처음부터'
+      } 함께`
+    }
+    function sameBeginning(a, b) {
       return (
-        '<div class="bookmark">' +
-        (v
-          ? '<b>' +
-            q +
-            '　' +
-            stamp(v) +
-            '</b><small>' +
-            summaryOf(v) +
-            ' · ' +
-            v.현금.toLocaleString('ko-KR') +
-            '만</small>'
-          : '<b>' + q + '　빈 책갈피</b>') +
-        row(
-          (can ? btn(v ? '지금으로 변경' : '여기에 보관', () => keep(i), v ? 'pale' : 'mint') : '') +
-            (v ? btn('여기서 계속', () => returnTo(v), 'gold') : ''),
-        ) +
-        '</div>'
+        a.origin &&
+        b.origin &&
+        a.origin.seed === b.origin.seed &&
+        ['girl', 'mom', 'diff'].every((k) => a.origin.family[k] === b.origin.family[k])
       )
-    })
-    .join('')
-  modal(
-    '우리 집 책갈피',
-    (info ? noteBox(info, 'tip') : '') +
-      noteBox(
-        can
-          ? '지금 수첩을 복사해 두세요. 나중에 이 달부터 같은 아이와 다른 선택을 할 수 있어요.'
-          : '가족 달력, 일상 사건, 원서 접수 또는 마지막 가족회의에서 새 책갈피를 남길 수 있어요.',
-        'post',
-      ) +
-      list +
-      (previous
-        ? btn(
-            '직전 수첩으로 돌아가기 <small>' +
-              stamp(previous) +
-              ' · ' +
-              summaryOf(previous) +
-              '</small>',
-            () => returnTo(previous),
-            'wide',
-          )
-        : '') +
-      '<p class="sub">기기에 저장된 세 칸은 새 가족을 시작해도 남습니다. 자동 저장을 바꿀 때 직전 수첩 한 권도 따로 남겨요. 브라우저 데이터를 지우면 사라집니다.</p>',
-  )
-}
-function lineage(r) {
-  const o = r.origin
-  return o
-    ? o.name +
-        ' · ' +
-        (o.family.mom ? '엄마' : '아빠') +
-        ' · ' +
-        presets[o.family.diff].name +
-        ' · ' +
-        (o.rewind ? o.rewind + '부터' : '첫 달부터')
-    : '이전 기록'
-}
-function sameBeginning(a, b) {
-  return (
-    a.origin &&
-    b.origin &&
-    a.origin.seed === b.origin.seed &&
-    ['girl', 'mom', 'diff'].every((k) => a.origin.family[k] === b.origin.family[k])
-  )
-}
-// 실제로 두 번 플레이한 사례는 사용자 앨범과 구별한다. 관람만 할 때는 아무것도 저장하지 않는다.
-function springIntro() {
-  const bookmark = springBookmark()
-  const own = read(archiveKey, []).filter((r) => sameBeginning(r, springStories[0]))
-  modal(
-    '고2 3월의 갈림길',
-    noteBox(
-      '<b>서윤 · 아빠 · 중급</b><br>' +
-        bookmark.school +
-        ' 2학년, 새 반에 들어간 첫 달입니다. 초3부터 함께 보낸 여덟 해가 냉장고에 남아 있어요.',
-      'tip',
-    ) +
-      noteBox(
-        '“아빠, ' +
-          wantedLine(bookmark) +
-          '”<br><br>과외 선생님은 이번 학기부터 복습을 늘려도 좋겠다고 합니다. 엄마가 메모를 남겼어요. “' +
-          partnerLine(bookmark) +
-          '” 오늘 저녁은 어떻게 보낼까요?',
-        'post',
-      ) +
-      childStats(bookmark) +
-      '<p class="sub">고3 졸업까지 24개월. 이전 성적과 가족의 약속이 이어집니다. 원하는 진학과 진로를 직접 고르세요. 재수와 비진학도 열려 있습니다.</p>' +
-      btn('내가 고2부터 해 보기', () => returnTo(bookmark), 'gold primary wide') +
-      '<hr><b>결말을 먼저 봐도 괜찮다면</b><p class="sub">같은 날부터 다른 대화 습관으로 끝까지 진행한 게임 기록입니다. 두 편지를 읽고 신뢰·성실·스트레스의 변화를 비교해 보세요.</p>' +
-      btn('두 번의 플레이 비교', () => springCompare(), 'mint wide') +
-      (own.length
-        ? btn('내 졸업 기록과 비교 · ' + own.length + '권', () => springCompare(own[0]), 'wide')
-        : '') +
-      btn('장면 목록으로', samples, 'text wide'),
-  )
-}
-function springCompare(selected) {
-  const own = read(archiveKey, []).filter((r) => sameBeginning(r, springStories[0]))
-  const entries = [
-    { ...springStories[0], guide: '말 끊지 않기' },
-    { ...springStories[1], guide: '다른 집 소식' },
-    ...own.map((r, i) => ({ ...r, guide: '내 기록 ' + (own.length - i) })),
-  ]
-  const index = selected ? entries.findIndex((r) => r.runId === selected.runId) : -1
-  compareLetters(entries, index >= 2 ? index : 0, index >= 2 ? 0 : 1)
-}
-function albumView() {
-  const entries = read(archiveKey, [])
-  const open = (r, i) =>
-    modal(
-      '우리 집의 후일담',
-      noteBox(lineage(r), 'tip') +
-        archiveStory(r) +
-        (sameBeginning(r, springStories[0])
-          ? btn('고2 갈림길 기록과 비교', () => springCompare(r), 'mint wide')
-          : '') +
-        (entries.length > 1
-          ? btn('두 기록 나란히 보기', () => compareLetters(entries, i), 'mint wide')
-          : '') +
-        (r.origin ? btn('같은 가족으로 다시 시작', () => returnTo(r.origin, true), 'wide') : '') +
-        btn('목록으로', albumView, 'text wide'),
-    )
-  modal(
-    '졸업 앨범',
-    entries.length
-      ? (entries.length > 1
-          ? btn('두 기록 나란히 보기', () => compareLetters(entries, 0), 'mint wide')
-          : '') +
-          stack(
-            entries
-              .map((r, i) =>
-                btn(
-                  '제' +
-                    (entries.length - i) +
-                    '권　' +
-                    r.title +
-                    '<small>' +
-                    lineage(r) +
-                    '<br>' +
-                    r.headline +
-                    ' · ' +
-                    endings[r.tie][0] +
-                    '</small>',
-                  () => open(r, i),
-                  'option',
+    }
+    const bookRow = (r, go) =>
+      btn(
+        `${albumImage(r.place)}<span><b>${childOf(r)}, ${r.title}</b><small>${
+          (endings[r.tie] || endings.repair)[0]
+        }</small><small>${lineage(r)}</small></span>`,
+        go,
+        'bookRow',
+      )
+    function openBook(entries, i) {
+      const r = entries[i]
+      modal(
+        tell(recordFamily(r), '{아이}네 이야기'),
+        `<p class="small">${lineage(r)}</p>` +
+          endingBook(r) +
+          '<hr>' +
+          (entries.length > 1 ? btn('다른 이야기와 견줘 보기', () => pickPair(entries, i), 'mint wide') : '') +
+          (r.origin ? btn('같은 아이를 다시 키워 보기', () => returnTo(r.origin, true), 'wide') : '') +
+          btn('앨범으로', albumView, 'text wide'),
+      )
+    }
+    // 아이가 준 상장. 이름만 모아 두고, 못 받은 것은 몇 장인지만 알려 준다.
+    function awardRow() {
+      if (typeof awardShelf !== 'function') return ''
+      const { found, all, names } = awardShelf()
+      if (!found) return ''
+      return (
+        `<h3>아이가 준 상장 ${found} / ${all}</h3><ul class="wallAwards">` +
+        names
+          .filter((v) => v.got)
+          .map((v) => `<li>${v.name}${v.got > 1 ? `<small>${v.got}번</small>` : ''}</li>`)
+          .join('') +
+        '</ul>'
+      )
+    }
+    function albumView() {
+      const entries = read(archiveKey, []),
+        wall = frames(),
+        { found, all } = wallCount()
+      const frame = ([tie, row]) => {
+        const seen = wall[tie]
+        if (!seen)
+          return `<li class="wallFrame empty"><span class="wallHint">${row[2]}</span><b>아직 못 본 결말</b></li>`
+        const at = entries.findIndex((r) => r.tie === tie)
+        const inside = `<span class="wallPicture">${albumImage(row[3])}</span><b>${row[0]}</b><small>${
+          seen.count > 1 ? seen.count + '번 만났어요' : tell({ ...recordFamily({}), name: seen.name }, '{아이}네 집')
+        }</small>`
+        // 오래된 권은 사라졌어도 액자는 남는다. 그때는 결말 글만 다시 읽는다.
+        return `<li class="wallFrame">${btn(
+          inside,
+          () =>
+            at >= 0
+              ? openBook(entries, at)
+              : modal(
+                  row[0],
+                  `<p>${tell({ ...recordFamily({}), name: seen.name }, row[1])}</p>` +
+                    btn('앨범으로', albumView, 'text wide'),
                 ),
-              )
-              .join(''),
-          )
-      : '<p>최근 열두 번의 졸업 이야기를 보관해요. 같은 가족으로 두 번 완주하면 서로 다른 선택의 흔적을 나란히 볼 수 있습니다.</p>',
-  )
-}
-function compareLetters(entries, left = 0, right = -1, key = 'trust') {
-  const a = entries[left]
-  if (right === -1) right = entries.findIndex((r, i) => i !== left && sameBeginning(a, r))
-  if (right === -1) right = left === 0 ? 1 : 0
-  const b = entries[right]
-  if (!a || !b || left === right) return
-  const same = sameBeginning(a, b)
-  const isSpring = !!a.guide
-  const names = {
-    trust: '나와 신뢰',
-    other: '배우자와 신뢰',
-    stress: '스트레스',
-    diligence: '성실',
-    drive: '열정',
-    tired: '피로',
-    bond: '부부',
-  }
-  const selectBook = (id, tag, selected, omit) =>
-    select(
-      id,
-      tag,
-      entries.flatMap((r, i) =>
-        i === omit
-          ? []
-          : [[i, r.guide || '제' + (entries.length - i) + '권 · ' + (r.origin?.name || r.title)]],
-      ),
-      selected,
-    )
-  const refreshChart = (next) => {
-    // 작은 화면에서 지표만 바꿔도 열어 본 표와 읽던 위치는 유지한다.
-    const offset = $('pop').scrollTop
-    const expanded = Array.from($('inside').querySelectorAll('details'), (el) => el.open)
-    compareLetters(entries, left, right, next)
-    $('inside')
-      .querySelectorAll('details')
-      .forEach((el, i) => {
-        el.open = expanded[i]
-      })
-    $('pop').scrollTop = offset
-    $('inside').querySelector('button.on')?.focus({ preventScroll: true })
-  }
-  const changes = Object.entries(names)
-    .map(([k, n]) => btn(n, () => refreshChart(k), key === k ? 'on' : ''))
-    .join('')
-  const overview = (r) =>
-    '<div class="comparison">' +
-    (r.guide ? '<strong>' + (r === a ? 'A' : 'B') + ' · ' + r.guide + '</strong>' : '') +
-    albumImage(r.place) +
-    '<b>' +
-    r.title +
-    '</b><small>' +
-    r.headline +
-    '</small><strong>' +
-    endings[r.tie][0] +
-    '</strong><p>' +
-    lineage(r) +
-    '</p></div>'
-  const table = (title, items) =>
-    '<table><thead><tr><th>' +
-    title +
-    '</th><th>A</th><th>B</th></tr></thead><tbody>' +
-    items
-      .map(
-        ([t, x, y]) =>
-          '<tr><th>' + t + '</th><td>' + (x ?? '—') + '</td><td>' + (y ?? '—') + '</td></tr>',
+        )}</li>`
+      }
+      modal(
+        '졸업 앨범',
+        `<p class="wallTop"><b>모은 결말 ${found} / ${all}</b><span class="wallBar"><i style="width:${
+          (found / all) * 100
+        }%"></i></span></p>` +
+          (found
+            ? ''
+            : '<p class="small">한 아이를 졸업시킬 때마다 액자가 하나씩 채워져요. 빈 액자에는 단서가 적혀 있어요.</p>') +
+          `<ul class="wall">${Object.entries(endings).map(frame).join('')}</ul>` +
+          awardRow() +
+          (entries.length
+            ? '<h3>졸업한 아이들</h3><p class="small">최근 열두 명까지 남아요.</p><div class="stack bookRows">' +
+              entries.map((r, i) => bookRow(r, () => openBook(entries, i))).join('') +
+              '</div>' +
+              (entries.length > 1 ? btn('두 이야기 견줘 보기', () => pickPair(entries), 'mint wide') : '')
+            : ''),
       )
-      .join('') +
-    '</tbody></table>'
-  const byGrade = Array.from(new Set([...(a.years || []), ...(b.years || [])].map((y) => y.label)))
-  const series = byGrade.map((label) => ({
-    label,
-    a: a.years?.find((y) => y.label === label)?.[key],
-    b: b.years?.find((y) => y.label === label)?.[key],
-  }))
-  const lines = [
-    ['a', 'A · ' + (a.guide || '제' + (entries.length - left) + '권'), '#126758', ''],
-    ['b', 'B · ' + (b.guide || '제' + (entries.length - right) + '권'), '#904171', '5 3'],
-  ]
-  const actions = [
-    ['들어준 바람', 'pledges'],
-    ['지키지 못한 약속', 'broken'],
-    ['픽업 횟수', 'rides'],
-    ['말 끊지 않기', 'listen'],
-    ['다른 집 소식', 'news'],
-    ['아이의 제안 수용', 'agreed'],
-  ]
-  const together = actions
-    .map(([label, k]) => [label, a.counts?.[k], b.counts?.[k]])
-    .filter(([, x, y]) => x != null || y != null)
-  const chart = series.length
-    ? '<div class="chips">' +
-      changes +
-      '</div><h3>학년별 ' +
-      names[key] +
-      '</h3>' +
-      drawHistory(series, lines) +
-      '<details><summary>학년별 수치 보기</summary>' +
-      table(
-        '학년',
-        series.map((y) => [y.label, y.a, y.b]),
-      ) +
-      '</details>'
-    : ''
-  modal(
-    '두 기록 나란히 보기',
-    (entries.length > 2
-      ? '<div class="two">' +
-        selectBook('which-a', '기록 A', left, right) +
-        selectBook('which-b', '기록 B', right, left) +
-        '</div>'
-      : '') +
-      noteBox(
-        isSpring
-          ? '두 완주 사례는 고2 3월부터 대화 습관이 달라졌어요. 같은 원칙으로 공부해도 그날의 몸과 마음에 따라 시간표가 바뀝니다.'
-          : same
-            ? '같은 아이, 같은 출발이에요. 어느 해부터 두 집의 기억이 달라졌나요?'
-            : '서로 다른 가족의 기록입니다. 이름이 같아도 출발점과 성향이 다를 수 있어요.',
-        'tip',
-      ) +
-      '<div class="two">' +
-      overview(a) +
-      overview(b) +
-      '</div>' +
-      chart +
-      (isSpring
-        ? '<details><summary>두 통의 안부 편지</summary>' +
-          [a, b]
+    }
+
+    // ── 저장해 두는 자리 ──
+    // 놀이를 하는 중에는 화면에만 있는 값이 있어 저장하지 않는다.
+    const canMakeCopy = () => !preview && view !== 'start' && !!s && !s.end && !miniRun
+    const summaryOf = (z) => `${tell(z, '{아이}네, {동네}')}. 통장에 ${wonText(z.현금)}`
+    // 시작 화면이 마지막으로 고른 집을 기억한다. 다른 가족으로 옮겨 갈 때 함께 바꿔 둔다.
+    const planOf = () => (typeof setup === 'undefined' ? {} : setup)
+    function moveInto(z) {
+      const old = read(slot)
+      if (old) put(previousKey, old)
+      s = z
+      if (typeof setup !== 'undefined') setup = { ...setup, ...z.family, name: z.name, area: z.area, random: false }
+      view = 'game'
+      preview = false
+      miniRun = null
+      setClose()
+      render()
+    }
+    function returnTo(z, fromStart = false) {
+      const old = read(slot)
+      const resume = () => {
+        const copy = fromStart
+          ? startFamily({ ...z.family, name: z.name, area: z.area }, z.seed)
+          : structuredClone(z)
+        copy.edition = String(freshNumber())
+        copy.rewind = fromStart ? '' : stamp(copy)
+        moveInto(copy)
+      }
+      if (!old) return resume()
+      ask(
+        fromStart ? '처음부터 다시 키울까요?' : stamp(z) + '로 돌아갈까요?',
+        `지금 하던 ${tell(old, '{아이}네')} 집(${stamp(old)})은 ‘바로 전 저장’으로 옮겨 둬요. ` +
+          '저장해 둔 세 칸과 졸업 앨범은 그대로 남아요.',
+        resume,
+        fromStart ? '처음부터 시작' : '이때로 가기',
+      )
+    }
+    function bookmarks(info = '') {
+      if (preview) return
+      const pinned = read(bookmarkKey, [null, null, null]),
+        previous = read(previousKey),
+        can = canMakeCopy()
+      const keep = (i) => {
+        const pin = () => {
+          pinned[i] = structuredClone(s)
+          put(bookmarkKey, pinned)
+          bookmarks(problem || `${i + 1}번 칸에 ${stamp(s)}을 저장했어요.`)
+        }
+        if (!pinned[i]) return pin()
+        ask(
+          `${i + 1}번 칸을 바꿀까요?`,
+          `여기 있던 ${tell(pinned[i], '{아이}네')} ${stamp(pinned[i])}은 지워져요.`,
+          pin,
+          '지금으로 바꾸기',
+        )
+      }
+      const slots = pinned
+        .map(
+          (v, i) =>
+            `<div class="slotCard${v ? '' : ' empty'}"><em>${i + 1}</em><div><b>${v ? stamp(v) : '빈칸'}</b><small>${
+              v ? summaryOf(v) : can ? '지금 이 순간을 넣어 둘 수 있어요.' : '게임 중에 저장할 수 있어요.'
+            }</small></div>` +
+            row(
+              (v ? btn('이때로 가기', () => returnTo(v), 'gold') : '') +
+                (can ? btn(v ? '지금으로 바꾸기' : '여기에 저장', () => keep(i), v ? 'pale' : 'mint') : ''),
+            ) +
+            '</div>',
+        )
+        .join('')
+      modal(
+        can ? '여기서 저장해 두기' : '저장해 둔 때',
+        (info ? noteBox(info, 'tip') : '') +
+          '<p class="small">큰 결정을 앞두고 저장해 두면, 나중에 그때로 돌아가 다르게 해 볼 수 있어요.</p>' +
+          slots +
+          (previous
+            ? btn(
+                `바로 전 저장으로 돌아가기<small>${stamp(previous)}, ${summaryOf(previous)}</small>`,
+                () => returnTo(previous),
+                'wide',
+              )
+            : '') +
+          '<p class="sub">이 기기에만 저장돼요. 브라우저 기록을 지우면 함께 사라져요.</p>',
+      )
+    }
+
+    // ── 두 이야기 견주기 ──
+    // 아이가 둘뿐이면 고를 것 없이 바로 나란히 놓는다.
+    function pickPair(entries, left = -1) {
+      if (entries.length === 2) return compareLetters(entries, Math.max(0, left), left === 1 ? 0 : 1)
+      const first = entries[left]
+      modal(
+        first ? tell(recordFamily(first), '{아이} 옆에 누구를 놓을까요?') : '먼저 볼 이야기를 골라 주세요',
+        '<div class="stack bookRows">' +
+          entries
             .map((r, i) =>
-              noteBox(
-                '<b>' + (i ? 'B' : 'A') + ' · ' + endings[r.tie][0] + '</b><br>' + endings[r.tie][1],
-                'post',
-              ),
+              i === left ? '' : bookRow(r, () => (first ? compareLetters(entries, left, i) : pickPair(entries, i))),
             )
             .join('') +
-          '</details>'
-        : '') +
-      (together.length ? table('함께 보낸 날들', together) : '') +
-      '<p class="sub">그래프는 학년별 월말 평균이에요. 재수는 그해를 보낸 쪽만 표시해요. 진학 학교와 가족의 안부는 별도로 결정됩니다.</p>' +
-      (isSpring
-        ? btn('고2 3월의 갈림길로', springIntro, 'mint wide')
-        : btn('앨범으로', albumView, 'wide')),
-  )
-  if (entries.length <= 2) return
-  $('which-a').onchange = (ev) => compareLetters(entries, +ev.target.value, right, key)
-  $('which-b').onchange = (ev) => compareLetters(entries, left, +ev.target.value, key)
-}
+          '</div>' +
+          btn('앨범으로', albumView, 'text wide'),
+      )
+    }
+    const measures = [
+      ['trust', '나와 사이'],
+      ['other', '{짝}과/와 사이'],
+      ['bond', '부부 사이'],
+      ['stress', '스트레스'],
+      ['tired', '피곤함'],
+      ['drive', '의욕'],
+      ['diligence', '꾸준함'],
+    ]
+    // 해마다의 평균을 선 두 줄로. 색을 못 가려도 알아보게 한 줄은 끊어 그리고 끝에 이름과 숫자를 단다.
+    function twoLines(rows, names) {
+      const W = 360,
+        H = 172,
+        right = 262
+      const X = (i) => (rows.length < 2 ? 140 : 26 + (i * (right - 26)) / (rows.length - 1)),
+        Y = (v) => 138 - v * 1.24
+      const grid = [0, 50, 100]
+        .map((v) => `<path class="grid" d="M22 ${Y(v)}H${right + 6}"/><text x="0" y="${Y(v) + 4}">${v}</text>`)
+        .join('')
+      const ends = [],
+        dots = []
+      const lines = ['a', 'b'].map((k, n) => {
+        const list = rows.flatMap((r, i) => (Number.isFinite(r[k]) ? [[X(i), Y(r[k]), r.label, r[k]]] : []))
+        if (!list.length) return ''
+        const [x, y, , v] = list.at(-1)
+        ends.push({ n, x, y, at: y, v })
+        dots.push(
+          ...list.map(
+            ([x, y, label, v]) =>
+              `<g><circle class="spot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13"/>` +
+              `<circle class="dot v${n}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"/><title>${names[n]}, ${label} ${v}</title></g>`,
+          ),
+        )
+        return `<polyline class="line v${n}" points="${list
+          .map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1))
+          .join(' ')}"/>`
+      })
+      // 두 선이 가까운 데서 끝나면 이름을 위아래로 벌리고 가는 선으로 잇는다.
+      ends.sort((a, b) => a.y - b.y)
+      if (ends.length === 2 && ends[1].y - ends[0].y < 17) {
+        const mid = (ends[0].y + ends[1].y) / 2
+        ends[0].at = mid - 9
+        ends[1].at = mid + 9
+      }
+      const tags = ends
+        .map(
+          (e) =>
+            `<path class="lead" d="M${(e.x + 6).toFixed(1)} ${e.y.toFixed(1)}L${(e.x + 14).toFixed(1)} ${e.at.toFixed(1)}"/>` +
+            `<text class="end" x="${(e.x + 18).toFixed(1)}" y="${(e.at + 4.5).toFixed(1)}">${names[e.n]} ${e.v}</text>`,
+        )
+        .join('')
+      const labels = rows
+        .map((r, i) => `<text x="${X(i).toFixed(1)}" y="162" text-anchor="middle">${r.label}</text>`)
+        .join('')
+      const spoken = names
+        .map((name, n) => `${name}: ` + rows.map((r) => `${r.label} ${r['ab'[n]] ?? '없음'}`).join(', '))
+        .join('. ')
+      return `<svg class="vsChart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${spoken}">${grid}${labels}${lines.join('')}${dots.join('')}${tags}</svg>`
+    }
+    // 가운데 이름을 두고 두 집의 값을 양쪽으로 뻗는다.
+    function twoBars(list) {
+      return (
+        '<ul class="vsRows">' +
+        list
+          .map(([name, x, y, show = (v) => v]) => {
+            const most = Math.max(1, Math.abs(x || 0), Math.abs(y || 0))
+            const side = (v, n) =>
+              `<b>${v == null ? '없음' : show(v)}</b><i><em class="v${n}" style="width:${Math.round(
+                (Math.abs(v || 0) / most) * 100,
+              )}%"></em></i>`
+            return `<li><div>${side(x, 0)}</div><span>${name}</span><div>${side(y, 1)}</div></li>`
+          })
+          .join('') +
+        '</ul>'
+      )
+    }
+    function compareLetters(entries, left = 0, right = -1, key = 'trust') {
+      const a = entries[left]
+      if (right === -1) right = entries.findIndex((r, i) => i !== left && sameBeginning(a, r))
+      if (right === -1) right = left === 0 ? 1 : 0
+      const b = entries[right]
+      if (!a || !b || left === right) return
+      const both = [a, b],
+        same = childOf(a) === childOf(b)
+      // 같은 아이를 두 번 키웠으면 이름 대신 순서로 부른다.
+      const names = both.map((r, i) => (same ? ['왼쪽', '오른쪽'][i] : childOf(r)))
+      const together = recordFamily(a).family.mom === recordFamily(b).family.mom
+      // 무엇을 볼지만 바꿔도 읽던 자리는 그대로 둔다.
+      const redraw = (next) => {
+        const at = $('pop').scrollTop
+        compareLetters(entries, left, right, next)
+        $('pop').scrollTop = at
+        $('inside').querySelector('.chips .on')?.focus({ preventScroll: true })
+      }
+      const labels = grades.filter((g) => both.some((r) => r.years?.some((y) => y.label === g)))
+      const rows = labels.map((label) => ({
+        label,
+        a: a.years?.find((y) => y.label === label)?.[key],
+        b: b.years?.find((y) => y.label === label)?.[key],
+      }))
+      const grown = (r) => (r.heights?.length > 1 ? round(r.heights.at(-1).cm - r.heights[0].cm) : null)
+      const deeds = [
+        ['아이 뜻대로 정한 계절', (r) => (r.counts?.seasons ? r.counts.pledges : null), (v) => v + '번'],
+        ['데리러 간 달', (r) => r.counts?.rides, (v) => v + '달'],
+        ['통장이 빈 달', (r) => r.counts?.red, (v) => v + '달'],
+        ['학원과 과외', (r) => r.money?.lessons, wonText],
+        ['키가 큰 만큼', grown, (v) => v + 'cm'],
+      ]
+        .map(([t, get, show]) => [t, get(a), get(b), show])
+        .filter(([, x, y]) => x != null || y != null)
+      modal(
+        '두 이야기 견줘 보기',
+        `<p class="small">${
+          sameBeginning(a, b)
+            ? '같은 아이로 시작한 두 이야기예요. 어느 해부터 달라졌는지 보세요.'
+            : '서로 다른 아이라서 처음부터 성격이 달라요.'
+        }</p>` +
+          '<div class="vs">' +
+          both
+            .map(
+              (r, i) =>
+                `<div class="vsCard v${i}">${same ? `<em>${names[i]}</em>` : ''}${albumImage(r.place)}<b>${childOf(r)}, ${r.title}</b><strong>${
+                  (endings[r.tie] || endings.repair)[0]
+                }</strong>${r.style ? `<span>${r.style.alias}</span>` : ''}<small>${lineage(r)}</small></div>`,
+            )
+            .join('') +
+          '</div>' +
+          (rows.length
+            ? '<h3>해마다 이렇게 달라졌어요</h3><div class="chips">' +
+              measures
+                .map(([k, name]) =>
+                  btn(
+                    together || k !== 'other' ? tell(recordFamily(a), name) : '남편·아내와 사이',
+                    () => redraw(k),
+                    key === k ? 'on' : '',
+                  ),
+                )
+                .join('') +
+              '</div>' +
+              twoLines(rows, names)
+            : '') +
+          (deeds.length ? '<h3>그동안 한 일</h3>' + twoBars(deeds) : '') +
+          (a.letter && b.letter
+            ? '<h3>편지의 마지막 줄</h3><div class="vs">' +
+              both.map((r) => `<div class="finLetter"><p>${r.letter.lines.at(-1)}</p></div>`).join('') +
+              '</div>'
+            : '') +
+          (entries.length > 2 ? btn('다른 이야기로 바꾸기', () => pickPair(entries), 'wide') : '') +
+          btn('앨범으로', albumView, 'text wide'),
+      )
+      for (const b of $('inside').querySelectorAll('.chips button'))
+        b.setAttribute('aria-pressed', b.classList.contains('on'))
+    }
+
+    // ── 고등학생부터 시작하기 ──
+    // 앞의 몇 해는 엔진이 저절로 흘려보낸다. 그동안의 사진과 성적과 통장을 그대로 물려받는다.
+    const jumps = [
+      [84, '고1 3월부터', '졸업까지 세 해예요. 첫 내신 시험과 과목 고르기부터 함께해요.'],
+      [96, '고2 3월부터', '졸업까지 두 해예요. 원서 쓰는 날까지 한 해 반 남았어요.'],
+    ]
+    const gauges = ['신뢰', '열정', '성실', '피로', '스트레스']
+    function grownFamily(plan, turn) {
+      const z = startFamily({ girl: 1, mom: 1, diff: 1, area: 0, ...plan, random: false }, freshNumber())
+      fastForward(z, turn)
+      z.rewind = stamp(z)
+      z.edition = String(freshNumber())
+      return z
+    }
+    function jumpReady(plan, turn) {
+      const z = grownFamily(plan, turn),
+        old = read(slot)
+      modal(
+        tell(z, `{아이}의 지난 ${['', '한', '두', '세', '네', '다섯', '여섯', '일곱'][year(z) - 2]} 해`),
+        `<div class="film">${keepsakesPanel(z.keepsakes)}</div>` +
+          `<p>${tell(z, `{아이}은/는 이제 ${grades[year(z)]}이고 {학교}에 다녀요. {강한과목}은/는 자신 있어 하고 {약한과목}은/는 책을 펴기까지 오래 걸려요. `)}` +
+          `통장에는 ${wonText(z.현금)}이 있어요.</p>` +
+          `<p class="small">${tell(z, '{아이}은/는 {나}을/를 이렇게 불러요.')} <b>‘${parentStyle(z).alias}’</b></p>` +
+          '<ul class="finWays gauge">' +
+          gauges
+            .map(
+              (k) =>
+                `<li><span>${statName(z, k)}</span><i><b class="${badWhenHigh.includes(k) ? 'bad' : ''}" style="width:${Math.round(
+                  z[k],
+                )}%"></b></i><em>${Math.round(z[k])}</em></li>`,
+            )
+            .join('') +
+          '</ul>' +
+          btn('여기서부터 시작하기', () => moveInto(z), 'gold primary wide') +
+          btn('다르게 지낸 집으로 바꾸기', () => jumpReady(plan, turn), 'wide') +
+          btn('학년 다시 고르기', () => jumpIntro(plan), 'text wide') +
+          (old && !old.end
+            ? `<p class="sub">하던 ${tell(old, '{아이}네')} 집(${stamp(old)})은 ‘바로 전 저장’에 남아요.</p>`
+            : ''),
+      )
+    }
+    function jumpIntro(plan = planOf()) {
+      const z = recordFamily({ origin: { family: { girl: 1, mom: 1, diff: 1, ...plan } } })
+      modal(
+        '고등학생부터 시작하기',
+        `<p>${tell(
+          { ...z, name: plan.name || '아이' },
+          plan.name
+            ? '초등학교와 중학교는 저절로 지나가요. {아이}이/가 그동안 어떻게 지냈는지는 사진으로 보여 드릴게요.'
+            : '초등학교와 중학교는 저절로 지나가요. 아이가 그동안 어떻게 지냈는지는 사진으로 보여 드릴게요.',
+        )}</p>` +
+          stack(
+            jumps
+              .map(([turn, name, info]) => btn(`<b>${name}</b><small>${info}</small>`, () => jumpReady(plan, turn), 'jumpCard'))
+              .join(''),
+          ),
+      )
+    }
+
+    return { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, compareLetters, jumpIntro }
+  })()

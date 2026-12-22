@@ -1,0 +1,664 @@
+/* 저절로 흐르는 화면, 사건, 결과 */
+/* 일이 찾아오는 표시 */
+.fl-alarm {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px 12px 16px;
+  font: 700 clamp(17px, 2vw, 22px) / 1.4 Gal, monospace;
+  color: var(--ink);
+  background: #fffdf1;
+  border: 4px solid var(--ink);
+  border-radius: 8px;
+  box-shadow:
+    0 5px 0 #1d1830,
+    inset 0 -4px 0 #f1d9a8;
+  animation: fl-knock 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) both;
+}
+.fl-alarm.hot {
+  color: #7a2321;
+  border-color: #7a2321;
+  background: #ffe6cf;
+  box-shadow:
+    0 5px 0 #3b1420,
+    inset 0 -4px 0 #f3b48c;
+}
+@keyframes fl-knock {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) rotate(-3deg);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.06) rotate(2deg);
+  }
+  60% {
+    transform: scale(0.99) rotate(-1.5deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* 멈추지 않고 떴다 사라지는 종이 */
+.fl-slip {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  max-width: min(330px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  color: var(--ink);
+  filter: drop-shadow(0 6px 0 #1a183088);
+  animation: fl-slip var(--stay, 2s) both;
+}
+@keyframes fl-slip {
+  0% {
+    opacity: 0;
+    transform: translateY(26px) rotate(3deg);
+  }
+  10%,
+  88% {
+    opacity: 1;
+    transform: rotate(-1deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+.fl-year {
+  animation: fl-knock 0.6s both;
+}
+
+/* 이번 주 저녁 일곱 칸 */
+.fl-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.fl-week li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 2px 5px;
+  color: #dfcfee;
+  background: #3a3559;
+  border: 2px solid #1a1a36;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px #62557d;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.fl-week b {
+  font: 400 12px/1.3 Gal, monospace;
+}
+.fl-week small {
+  color: inherit;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.fl-week i {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  width: 21px;
+  height: 21px;
+  display: grid;
+  place-items: center;
+  font: 700 13px/1 Gal, monospace;
+  color: #fff;
+  border-radius: 50%;
+  transform: scale(0);
+  transition: transform 0.22s cubic-bezier(0.3, 2, 0.5, 1);
+}
+.fl-week .past {
+  background: #574a75;
+  color: #fff4d5;
+}
+.fl-week .past i {
+  transform: none;
+}
+.fl-week .out2 i {
+  background: #1f7a68;
+}
+.fl-week .out1 i {
+  background: #6d79a8;
+}
+.fl-week .out0 i {
+  background: #b0652d;
+}
+.fl-week .out-1 i {
+  background: #a83a33;
+}
+.fl-week .outx i {
+  display: none;
+}
+.fl-week [data-kind='rest'] svg,
+.fl-week [data-kind='rest'] .icon {
+  opacity: 0.75;
+}
+
+/* 흐르는 한 줄 */
+#book[data-view='flow'] #caption {
+  height: 136px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+}
+#book[data-view='flow'] #caption:after {
+  display: none;
+}
+#book[data-view='flow'] #stage {
+  cursor: pointer;
+}
+.fl-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fl-lines li {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #b9a8c9;
+  padding: 2px 0;
+}
+/* 지난 줄은 한 줄로만 남긴다. 여러 줄이면 위에서 반쯤 잘려 보인다. */
+.fl-lines li:not(.now) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fl-lines li:not(.now) .chipRow {
+  display: none;
+}
+.fl-lines .now {
+  font-size: 17px;
+  line-height: 1.65;
+  color: #fff4d5;
+  animation: fl-in 0.32s both;
+}
+.fl-lines .soft {
+  color: #f7dbb6;
+}
+.fl-lines em {
+  font: 700 12px/1.4 Gal, monospace;
+  font-style: normal;
+  padding: 2px 7px;
+  border-radius: 9px;
+  color: #fff;
+  background: #6d79a8;
+  white-space: nowrap;
+}
+.fl-lines .out2 {
+  background: #1f7a68;
+}
+.fl-lines .out0 {
+  background: #b0652d;
+}
+.fl-lines .out-1 {
+  background: #a83a33;
+}
+@keyframes fl-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.fl-q {
+  quotes: none;
+  color: #ffde99;
+}
+.fl-q:before,
+.fl-q:after {
+  content: none;
+}
+
+/* 진행 단추 */
+.fl-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+#under .fl-bar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 6px 4px;
+  font-size: 14px;
+}
+#under .fl-bar .gold {
+  background: var(--sun);
+  color: var(--ink);
+}
+#under .fl-bar .fl-can {
+  box-shadow:
+    0 3px #16142e,
+    inset 0 0 0 2px #ffce72;
+}
+
+/* 사건 */
+#book[data-mood='crisis'] .frame {
+  box-shadow:
+    0 0 0 2px #e98468,
+    0 0 0 5px #5d1f2b,
+    0 5px 0 4px #191830;
+}
+#book[data-mood='crisis'] #caption {
+  background: #4d2838;
+  box-shadow:
+    inset 0 0 0 2px #c0705f,
+    0 4px #17172f;
+}
+#book[data-mood='big'] #caption {
+  box-shadow:
+    inset 0 0 0 2px #ffce72,
+    0 4px #17172f;
+}
+#book[data-view='story'] #caption .capHead {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+#book[data-view='story'] #caption:after {
+  display: none;
+}
+.fl-text {
+  margin: 0;
+  max-width: 62ch;
+}
+.fl-text .w {
+  animation: fl-word 0.2s both;
+  animation-delay: var(--d);
+}
+@keyframes fl-word {
+  from {
+    opacity: 0;
+  }
+}
+.fl-form {
+  font: 400 12px/1.4 Gal, monospace;
+  font-style: normal;
+  color: #2b2540;
+  background: #ffce72;
+  border-radius: 3px;
+  padding: 2px 7px;
+}
+.fl-echo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px -6px 9px;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #fbe6c5;
+  background: #574a75;
+  border-left: 4px solid #ffce72;
+}
+.fl-echo q {
+  quotes: none;
+  color: #ffde99;
+}
+.fl-said {
+  font: 400 14px/1.5 Gal, monospace;
+  color: #ffce72;
+  margin-bottom: 6px;
+}
+.fl-said:before {
+  content: '▸ ';
+}
+.fl-chat,
+.fl-bill,
+.fl-letter,
+.fl-call {
+  margin-top: 11px;
+}
+.fl-chat p,
+.fl-bill p,
+.fl-letter p,
+.fl-call p {
+  animation: fl-in 0.3s both;
+  animation-delay: calc(var(--i) * 0.28s + 0.3s);
+}
+.fl-chat {
+  display: grid;
+  gap: 7px;
+  padding: 11px;
+  background: #a9bfd2;
+  border-radius: 6px;
+}
+.fl-chat p {
+  margin: 0;
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+.fl-chat small {
+  color: #33425a;
+  font-size: 12px;
+}
+.fl-chat span {
+  max-width: 86%;
+  padding: 6px 11px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #2b2536;
+  background: #fff;
+  border-radius: 3px 11px 11px;
+}
+.fl-chat .mine {
+  justify-items: end;
+}
+.fl-chat .mine span {
+  background: #ffe27a;
+  border-radius: 11px 3px 11px 11px;
+}
+.fl-bill {
+  padding: 10px 14px 12px;
+  color: var(--ink);
+  background: #fffdf3;
+  border-radius: 2px;
+  background-image: linear-gradient(135deg, #37304e 5px, transparent 0), linear-gradient(-135deg, #37304e 5px, transparent 0);
+  background-position: top left;
+  background-size: 10px 6px;
+  background-repeat: repeat-x;
+}
+.fl-bill p {
+  margin: 0;
+  padding: 4px 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 15px;
+  line-height: 1.5;
+  border-bottom: 1px dashed #d4ae85;
+}
+.fl-bill p:last-child {
+  border: 0;
+}
+.fl-bill b {
+  font-family: Gal, monospace;
+  white-space: nowrap;
+}
+.fl-bill .total {
+  font-weight: 700;
+  color: #8d2f27;
+}
+.fl-letter {
+  padding: 13px 16px;
+  color: #4a3a35;
+  background: repeating-linear-gradient(#fffaf0 0 26px, #ead7b6 26px 27px);
+  border-radius: 2px;
+}
+.fl-letter p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 27px;
+}
+.fl-letter .fl-q {
+  color: #7a4330;
+}
+.fl-call {
+  display: grid;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 3px solid #90d4b5;
+}
+.fl-call p {
+  margin: 0;
+}
+
+/* 고르기 */
+.fl-picks {
+  display: grid;
+  gap: 9px;
+  animation: fl-rise 0.3s both;
+  animation-delay: var(--wait, 0ms);
+}
+@keyframes fl-rise {
+  from {
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+#under .fl-pick {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 56px;
+  padding: 7px 13px 9px 10px;
+  text-align: left;
+  color: var(--ink);
+  background: #fff8e3;
+  border-color: #1a1a36;
+  box-shadow:
+    0 4px 0 #16142e,
+    inset 0 2px 0 #fffef6,
+    inset 0 -3px 0 #ecd0a2;
+}
+#under .fl-pick:hover:enabled,
+#under .fl-pick:focus-visible {
+  background: #ffe9ad;
+}
+#under .fl-pick:active:enabled {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #16142e;
+}
+#under .fl-pick:disabled {
+  opacity: 1;
+  color: #75657a;
+  background: #cfc3cb;
+  box-shadow: 0 4px 0 #16142e;
+}
+.fl-n {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font: 700 16px/1 Gal, monospace;
+  color: #fff4d5;
+  background: var(--violet);
+  border-radius: 5px;
+}
+.fl-body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+#under .fl-body b {
+  font-size: 16px;
+  line-height: 1.45;
+  color: inherit;
+}
+#under .fl-body .fl-q {
+  color: #7a3b2f;
+}
+#under .fl-body small {
+  margin: 0;
+  font-size: 13px;
+  color: #67566b;
+}
+#under .fl-why {
+  color: #7a2f2b;
+}
+/* 움직이는 수치와 아이 마음을 한 줄에 잇는다. 줄이 짧을수록 그림이 커진다. */
+.fl-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 12px;
+}
+.fl-sum:empty {
+  display: none;
+}
+.fl-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 400 12px/1.4 Gal, monospace;
+  color: #54476a;
+}
+.fl-tag.warn,
+.fl-tag.bad {
+  color: #96352b;
+}
+.fl-tag.good {
+  color: #1b6555;
+}
+
+/* 고른 뒤 */
+.fl-result {
+  display: grid;
+  gap: 9px;
+  animation: fl-in 0.3s 0.35s both;
+}
+.fl-extra {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  margin: 0;
+  padding: 7px 11px;
+  font-size: 14px;
+  color: #f7e6cf;
+  background: #3a3559;
+  border-radius: 4px;
+}
+.fl-extra.learn {
+  color: #203c34;
+  background: #bfe6cf;
+}
+#under .fl-extra.learn b {
+  color: #195c57;
+}
+.fl-extra.later {
+  color: #ffde99;
+}
+#under .fl-next {
+  position: relative;
+  overflow: hidden;
+  margin: 0;
+  min-height: 50px;
+  font-size: 17px;
+  color: var(--ink);
+  background: var(--sun);
+  box-shadow:
+    0 4px 0 #16142e,
+    inset 0 2px #ffe6a4;
+}
+#under .fl-next:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 6px;
+  width: 100%;
+  background: #d8783f;
+  transform-origin: left;
+  animation: fl-count var(--wait) linear both;
+}
+#under .fl-next.still:after {
+  display: none;
+}
+@keyframes fl-count {
+  from {
+    transform: scaleX(0);
+  }
+}
+.held .fl-next:after,
+.held .fl-slip,
+.held .fl-lines .now {
+  animation-play-state: paused;
+}
+/* 글을 누르면 기다리지 않고 다 보여 준다 */
+.fl-all .fl-text .w,
+.fl-all .fl-picks,
+.fl-all .fl-chat p,
+.fl-all .fl-bill p,
+.fl-all .fl-letter p,
+.fl-all .fl-call p {
+  animation-delay: 0ms;
+  animation-duration: 0.01s;
+}
+.capHead .jump {
+  display: none;
+}
+
+@media (max-width: 810px) {
+  .capHead .jump {
+    display: block;
+  }
+  .fl-week {
+    gap: 4px;
+    margin-top: 11px;
+  }
+  .fl-week small {
+    display: none;
+  }
+  #book[data-view='flow'] #caption {
+    height: 128px;
+  }
+  .fl-lines .now {
+    font-size: 16px;
+  }
+  .fl-lines li {
+    font-size: 13px;
+  }
+  .fl-bar {
+    gap: 6px;
+  }
+  #under .fl-bar button {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 54px;
+    font-size: 12px;
+  }
+  .fl-slip {
+    right: 8px;
+    bottom: 8px;
+    max-width: calc(100% - 16px);
+  }
+  #under .fl-body b {
+    font-size: 15px;
+  }
+  .fl-picks {
+    gap: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fl-text .w,
+  .fl-picks,
+  .fl-result,
+  .fl-alarm,
+  .fl-year,
+  .fl-lines .now,
+  .fl-chat p,
+  .fl-bill p,
+  .fl-letter p,
+  .fl-call p {
+    animation: none;
+  }
+  .fl-slip {
+    animation-name: fl-still;
+  }
+  @keyframes fl-still {
+    from,
+    to {
+      opacity: 1;
+    }
+  }
+}

@@ -1,979 +1,662 @@
 'use strict'
-// 월초 사건 → 생활·학교 결정 → 월말 결산 순서. 같은 달에 사건이 겹쳐도 앞선 결정을 버리지 않는다.
-const stageLocations = [
-  23, 16, 2, 10, 24, 10, 13, 21, 3, 15, 21, 11, 16, 16, 21, 1, 2, 23, 10, 1, 3, 2, 2, 2, 13, 14, 5, 21,
-  2, 11, 2, 2, 2, 23, 22, 3, 21, 1, 5, 22, 21, 6, 5, 5, 1, 7,
-]
-const leads = [
-  [
-    '봄학기 작은 설명회',
-    '같은 반 부모가 학교 선택과목 설명회 얘기를 해 줬어. 토요일에 갈까?',
-    5,
-    '부모시간+4 자율+2 집중+2',
-    '성실+2',
-    '지역 교육청 자료집에 학교별 개설표가 있었다.',
-    '전화로 자료 신청만 했다.',
-  ],
-  [
-    '인기 반에 빈자리 하나',
-    '오늘 안에 등록하면 된대. 체험부터 해 볼까? 단톡방 얘기라 아직 확인은 못 했어.',
-    3,
-    '현금-8 피로+4 수학+1',
-    '스트레스-3',
-    '한 수업을 들었다. 모르는 단어를 따로 적어 왔다.',
-    '자기 속도에 맞는 반을 더 둘러보기로 했다.',
-  ],
-  [
-    '독서 모임 첫 자리',
-    '도서관에서 부모가 번갈아 진행하는 모임을 만든대. 시간 낼 수 있을까?',
-    15,
-    '부모시간+5 국어+1 친구+3',
-    '자율+2',
-    '친구들과 같은 책을 읽고도 다른 말을 하는 게 신기했단다.',
-    '대신 참여 도서 목록만 받았다.',
-  ],
-  [
-    '강의 잘한다는 분',
-    '개인 과외를 소개받았어. 첫 상담 비용이 든다는데 한 번 만나 볼까?',
-    10,
-    '현금-5 부모시간+2 열정+3',
-    '부부+2',
-    '칠판보다 질문을 받아 주는 방식이 눈에 들어왔다.',
-    '우선 지금 선생님께 막히는 단원을 물어보기로 했다.',
-  ],
-  [
-    '아는 집의 작년 원서표',
-    '작년 이 점수로 붙었다면서 추천해 준 전형이 있어. 올해도 같을까?',
-    21,
-    '부모시간+3 집중+4 자율+1',
-    '부부+3',
-    '모집단위와 최저 조건을 대조해 보니 학과가 달랐다.',
-    '지난해 사례로 아이를 재촉하지 않기로 했다.',
-  ],
-  [
-    '주말 공동 셔틀',
-    '근처 가족끼리 돌아가며 픽업하재. 우리 쪽만 매번 늦게 끝나면 어떡하지?',
-    7,
-    '부모시간+4 배우자+6 부부+3',
-    '예민-3',
-    '운전 당번인 주와 일찍 쉴 수 있는 주를 나눴다.',
-    '이번에는 우리 식구 시간표부터 안정시키기로 했다.',
-  ],
-  [
-    '새로 생긴 무료 특강',
-    '학교 선생님이 주말에 진로 체험 자리가 남는다고 했대. 아이한테 먼저 물어볼까?',
-    11,
-    '시간+3 과학+1 의약+2',
-    '친구+2',
-    '들고 온 팸플릿에 질문 표시가 세 개다.',
-    '친구들과 약속한 시간이 더 소중하다고 했다.',
-  ],
-  [
-    '중고 문제집 묶음',
-    '주민 모임에서 교재를 나눠 준대. 올해 교육과정과 맞는지 한번 볼까?',
-    0,
-    '부모시간+2 성실+2 현금+2',
-    '피로-2',
-    '필요한 판본만 골라 교재 예산 2만 원을 아꼈다.',
-    '책꽂이에 아직 해결하지 못한 문제집부터 보였다.',
-  ],
-  [
-    '마을 체육관 여름반',
-    '동네 체육관에 생존수영을 낯설어하는 아이를 위한 적응반이 있대. 같이 물어볼까?',
-    13,
-    '현금-3 부모시간+2 피로-5',
-    '자율+2',
-    '기다리는 내내 힘을 주던 발가락이 풀렸다. 다음번엔 물가에 조금 더 오래 있고 싶단다.',
-    '방금 학교에서 받은 수업 안내를 함께 읽었다.',
-    0,
-    3,
-  ],
-  [
-    '현관 앞 귀가 짝',
-    '같은 아파트 친구와 번갈아 데려다주재. 하교 시간이 달라도 괜찮을까?',
-    16,
-    '부모시간+4 친구+5 부부+2',
-    '예민-3',
-    '다른 날에는 누가 데려오는지 아이들 손에도 작은 표를 하나씩 쥐여 줬다.',
-    '가끔 하교 시간이 달라져 지금 방식대로 만나기로 했다.',
-    0,
-    3,
-  ],
-  [
-    '달력에 없는 임시 휴업일',
-    '개교기념일에 학교 안 돌봄이 열리는지 단체방에서 말이 달라. 확인해 볼까?',
-    21,
-    '부모시간+2 배우자+4',
-    '부모시간+4 신뢰+3',
-    '대상이 정해져 있어서 먼저 신청해야 했다. 사정을 공유하고 대기 명단도 확인했다.',
-    '그날만은 미리 반차를 내고 함께 먹을 점심을 골랐다.',
-    0,
-    3,
-  ],
-  [
-    '자유학기 공방 추첨',
-    '희망자가 많아 공방 반은 추첨한대. 떨어지면 어떤 활동이 좋은지 물어볼까?',
-    5,
-    '시간+2 자율+4 표현+1',
-    '신뢰+2',
-    '아이에게 두 번째 희망을 물어보니 생각도 못 한 라디오 방송 이야기가 나왔다.',
-    '친구들과 상의하고 학교에서 직접 정하겠단다.',
-    4,
-    4,
-  ],
-  [
-    '축제 날과 레벨 테스트',
-    '다른 중학교는 시험 끝난 주에 진단을 본대. 우리 학교는 축제랑 겹치는데 시간을 바꿀 수 있을까?',
-    23,
-    '부모시간+2 열정+3',
-    '친구+3',
-    '선생님이 다른 학교의 시험 주간도 받아 적더니 다음 회차를 안내했다.',
-    '“이번엔 축제를 끝까지 보고 싶어.” 참가 신청서에 직접 이름을 적었다.',
-    4,
-    6,
-  ],
-  [
-    '고등학교 수업 공개일',
-    '학교 설명회에만 가지 말고 실제 수업하는 걸 보러 가 보재. 평일 오후야.',
-    2,
-    '부모시간+5 자율+3 열정+2',
-    '부부+2',
-    '질문이 오가는 시간을 보자 어떤 수업에 들어가고 싶은지 감이 잡혔다.',
-    '아이와 함께 집에서 학교 교육과정표를 펴 보기로 했다.',
-    5,
-    6,
-  ],
-  [
-    '공동교육과정 장비 점검',
-    '헤드셋 대여가 된대. 집에서 실시간 수업을 들을 때 필요한 장비부터 확인해 볼까?',
-    10,
-    '부모시간+2 집중+3 자율+3',
-    '피로-4',
-    '소리가 안 들렸던 건 선이 빠져서였다. 다음 주에 일찍 접속해 보기로 했다.',
-    '교내의 학습 공간을 확인해 두고 그날은 일찍 잤다.',
-    7,
-    8,
-  ],
-  [
-    '공공 대입 상담 주간',
-    '학교 밖에서도 선생님께 전화로 원서 상담을 받을 수 있대. 질문을 정리해 볼까?',
-    5,
-    '부모시간+3 표현+1 예민-5',
-    '신뢰+2',
-    '“학과가 둘인데 최저가 같은가요?” 먼저 말문을 연 쪽은 아이였다.',
-    '학교 상담 때 먼저 물어보겠다고 메모장을 꺼냈다.',
-    8,
-    10,
-  ],
-  [
-    '돌봄 교실 귀가 명단',
-    '친구 할머니가 한 번 같이 데려오실 수 있대. 인계 가능한 사람이 정해져 있는지 확인해 볼까?',
-    16,
-    '부모시간+2 배우자+4 부부+2',
-    '체력-2 신뢰+3',
-    '정해진 신청서에 인계할 사람과 날짜를 썼다. 아이와도 만날 장소를 같이 확인했다.',
-    '그날은 내가 미리 퇴근하기로 했다. 아이는 현관에서 기다리겠다며 손가락을 걸었다.',
-    0,
-    2,
-  ],
-  [
-    '방학 중 문 닫는 도서관',
-    '아동 자료실이 공사한대. 아파트 작은 도서관 개방 시간이 바뀌었다던데 둘러볼까?',
-    15,
-    '시간+2 부모시간+2 국어+1',
-    '자율+2',
-    '열 시 전에는 문이 닫혀 있었다. 아이가 문 앞에 붙은 운영표에서 갈 수 있는 날을 찾았다.',
-    '친구와 한 권씩 바꿔 읽기로 했다. 다 읽을 때까지 표지에 끼울 책갈피 두 개를 골랐다.',
-    0,
-    3,
-    [6, 7, 12, 1],
-  ],
-  [
-    '수행평가가 몰린 주',
-    '단체방에서는 제출일이 목요일이래. 안내문에는 수업 중 개별 발표라고 적혀 있어. 같이 읽을까?',
-    21,
-    '부모시간+2 자율+3 성실+1',
-    '신뢰+2',
-    '반별 시간표가 달랐다. 아이가 자기 반 발표일과 준비물을 수첩에 따로 표시했다.',
-    '담당 선생님께 직접 물어보겠다고 내일 아침 알람에 한 줄 적었다.',
-    4,
-    8,
-    [4, 5, 6, 9, 10, 11],
-  ],
-  [
-    '축구부 친구가 쓰던 교복',
-    '졸업한 선배네 체육복이 남는대. 학교에서 여는 나눔 장터도 알아볼까?',
-    28,
-    '부모시간+3 현금+3 부부+1',
-    '자율+2',
-    '허리가 맞는 체육복 바지 한 벌을 찾았다. 이름표를 바꿔 달고 남은 옷은 다시 장터에 냈다.',
-    '작년에 입던 바지 단을 풀어 보겠단다. 한 뼘은 더 남았다며 발끝을 내밀었다.',
-    4,
-    8,
-    [2, 3, 4, 10, 11],
-  ],
-  [
-    '고교 과목 수요 조사',
-    '신청을 빨리 해야 자리가 난다는데 안내장에는 수요 조사라고 돼 있어. 아이와 같이 볼까?',
-    10,
-    '부모시간+3 자율+3 집중+2',
-    '피로-2',
-    '정식 수강 신청은 따로 있었다. 일단 배우고 싶은 것과 이유부터 쓰기로 했다.',
-    '“과목 이름부터 찾아볼래.” 아이가 학교 홈페이지에서 과목 소개를 읽었다.',
-    7,
-    8,
-    [4, 5, 6, 7, 8],
-  ],
-  [
-    '거점학교에 가는 저녁',
-    '다른 학교에서 듣는 과목은 우리 학교 시험이 끝난 뒤에도 수업이 있대. 두 학교 일정을 맞춰 볼까?',
-    22,
-    '부모시간+3 성실+2 예민-2',
-    '자율+2',
-    '다른 학교 시험 주간이 달랐다. 학원 보강을 잡으면 안 되는 날을 찾아 동그라미를 쳤다.',
-    '담당 선생님께 운영 달력을 먼저 요청하겠다고 학급방에 질문을 올렸다.',
-    7,
-    8,
-  ],
-  [
-    '졸업생도 접수하는 날',
-    '모평을 어디서 치는지 같이 확인해 줄까? 작년처럼 알아서 신청되는 건 아니잖아.',
-    5,
-    '부모시간+2 성실+2 자율+2',
-    '신뢰+3',
-    '모교와 지정 학원 공고를 대조해 접수처와 준비물을 적어 뒀다.',
-    '“내가 직접 전화해 봤어.” 작년에 쓰던 수첩에 통화 시간을 남겨 놨다.',
-    10,
-    10,
-    [3, 4, 5, 6, 7],
-  ],
-  [
-    '대학별 고사 셔틀',
-    '학교 정문까지 전철로 가면 빠르대. 근데 시험 보는 건물이 다른 캠퍼스라는데 같이 볼까?',
-    22,
-    '부모시간+3 예민-4 성실+2',
-    '자율+2',
-    '인터넷 지도에 같은 대학의 두 캠퍼스가 떴다. 고사장 공지에서 확인할 주소와 입실 마감을 같이 적었다.',
-    '수험표를 받으면 아이가 직접 경로를 정해 보고 교통편이 이상할 때만 같이 보기로 했다.',
-    9,
-    10,
-    [7, 8, 9, 10],
-  ],
-]
-function arcAt(s) {
-  const y = year(s),
-    m = month(s),
-    timing = roll(s, 'curve')
-  if (s.turn === 0) return null
-  if (s.turn === 91) {
-    if (s.seen.stay) return 'lateTrain'
-    if ((s.seen.part || s.seen.friendOnly) && roll(s, 'radioSong', 0) < 0.52) return 'sharedRadio'
+// 달마다 벌어질 일을 고르고, 한 번의 선택을 끝까지 책임진다.
+// 모든 일은 s.queue 에 week(0~3)와 함께 들어가고, 그 주가 되면 화면이 멈춰 선다.
+const lastWeek = 3
+function turnOf(text) {
+  const m = /^(초5|초6|중1|중2|중3|고1|고2|고3|재수)-(\d{1,2})$/.exec(text || '')
+  return m ? grades.indexOf(m[1]) * 12 + ((+m[2] + 9) % 12) : null
+}
+let storyIndex = null
+function storyBook() {
+  if (storyIndex) return storyIndex
+  const packs = [
+    typeof storiesA === 'undefined' ? [] : storiesA,
+    typeof storiesB === 'undefined' ? [] : storiesB,
+    typeof storiesC === 'undefined' ? [] : storiesC,
+    typeof storiesD === 'undefined' ? [] : storiesD,
+    typeof storiesE === 'undefined' ? [] : storiesE,
+    typeof storiesF === 'undefined' ? [] : storiesF,
+    typeof storiesZ === 'undefined' ? [] : storiesZ,
+  ].flat()
+  const book = { all: new Map(), fixed: new Map(), pool: [] }
+  for (const e of packs) {
+    book.all.set(e.id, e)
+    if (e.at)
+      for (const at of [e.at].flat()) {
+        const t = turnOf(at)
+        if (!book.fixed.has(t)) book.fixed.set(t, [])
+        book.fixed.get(t).push(e)
+      }
+    else if (e.from) book.pool.push({ e, a: turnOf(e.from), b: turnOf(e.to) })
   }
-  if (s.turn === 55 && (s.plan.hobby === 5 || s.flags.video >= 2) && timing < 0.75) return 'radioDay'
-  if (
-    y >= 1 &&
-    y <= 3 &&
-    [5, 7, 9].includes(m) &&
-    !s.seen.missedCall &&
-    (s.spouse.streak >= 2 ||
-      (s.flags.last_overtime >= s.turn - 1 &&
-        (s.partner.money || s.체력 < 50 || s.flags.last_meet >= s.turn - 2)))
-  )
-    return 'missedCall'
-  if (
-    y >= 3 &&
-    s.turn < 94 &&
-    !s.seen.myStory &&
-    !s.queue.length &&
-    s.flags.comparisons >= 3 &&
-    s.flags.lastComparison >= s.turn - 2 &&
-    (s.스트레스 >= 57 || s.신뢰 < 45)
-  )
-    return 'myStory'
-  if (s.turn === 27 && !s.seen.camera) return 'camera'
-  if (s.turn === 52 && roll(s, 'complexion', 0) <= 0.85 && !s.seen.acne) return 'acne'
-  if (s.turn === 61 && !s.seen.crush) return roll(s, 'affection', 0) > 0.82 ? 'friendOnly' : 'crush'
-  if (s.turn === 66 && roll(s, 'smoke', 0) < 0.08) return 'smoke'
-  if (!s.seen.health && [7, 8].includes(y) && [5, 10].includes(m) && s.피로 >= 67 && timing < 0.38)
-    return 'health'
-  if (!s.seen.spat && (s.부부 < 50 || s.spouse.streak >= 3 || s.예민 >= 59)) return 'spat'
-  if (!s.seen.work && s.costs.추가소득 >= 105) return 'work'
-  if (!s.seen.wish && (s.broken >= 2 || s.신뢰 < 45 || s.피로 > 85)) return 'wish'
-  const anchors = {
-    1: 'elder',
-    7: 'reading',
-    14: 'team',
-    21: 'career',
-    27: 'camera',
-    34: 'loan',
-    38: 'bus',
-    43: 'health',
-    49: 'path',
-    52: 'acne',
-    57: 'social',
-    61: 'crush',
-    66: 'peer',
-    73: 'club',
-    79: 'switch',
-    87: 'course',
-    93: 'prep',
-    99: 'bus',
-    103: 'prep',
-    121: 'mature',
-    124: 'dorm',
-  }
-  if (s.turn === 124 && s.repeatMode !== 3) return null
-  if (s.turn === 52 && roll(s, 'complexion', 0) > 0.85) return 'health'
-  const arc = anchors[s.turn]
-  if (
-    arc &&
-    !s.seen[arc] &&
-    (['acne', 'crush', 'career', 'camera', 'peer', 'mature', 'dorm'].includes(arc) || timing < 0.64)
-  )
-    return arc
-  return null
+  for (const e of typeof crises === 'undefined' ? [] : crises) book.all.set(e.id, e)
+  return (storyIndex = book)
 }
-function queueKey(s, k, delay = 0) {
-  if (k === 'dateResolve') k = roll(s, 'ourFuture') < 0.46 ? 'part' : 'stay'
-  const item = Object.hasOwn(branches, k) ? { kind: 'event', source: 'arc', id: k } : { kind: k }
-  if (delay > 0) {
-    s.due.push({ turn: s.turn + delay, ...item })
-    return
-  }
-  s.queue.push(item)
-}
-// 학년과 실제 모집 시기가 맞는 처음 듣는 정보만 뽑는다. 공고 대조는 별도 행동이다.
-function availableTips(s, turn = s.turn) {
-  const y = year({ turn }),
-    m = month({ turn })
-  if (y >= 9 && [1, 2, 11, 12].includes(m)) return []
-  return leads.flatMap((row, i) => {
-    const min = row[7] ?? (i === 4 ? 8 : i === 0 ? 5 : 0)
-    const max = row[8] ?? (i === 0 ? 8 : 10)
-    const season = row[9] || { 0: [2, 3, 4, 5], 8: [5, 6, 7], 11: [3, 4, 5, 6] }[i]
-    if (s.seen['tip' + i] || y < min || y > max || (season && !season.includes(m))) return []
-    return [i]
-  })
-}
-function dynamicArticle(s) {
-  const ids = availableTips(s)
-  if (!ids.length) return null
-  return { kind: 'event', source: 'tip', id: pickOne(s, 'tip', ids) }
-}
-// 무작위 일상에도 맥락이 있다. 특히 학원을 선택하지 않은 집에 학원 숙제를 배정하지 않는다.
-function dayFits(s, id) {
-  const y = year(s),
-    m = month(s),
-    school = y < 10
-  if (
-    school &&
-    [1, 8].includes(m) &&
-    [
-      2, 5, 6, 9, 12, 14, 15, 21, 22, 25, 27, 31, 32, 34, 36, 39, 40, 42, 43, 48, 49, 50, 51, 52, 54, 56,
-      61, 62,
-    ].includes(id)
-  )
-    return false
-  if ([17, 24, 38, 39, 46, 56].includes(id)) return [1, 3].includes(s.plan.lesson)
-  if (id === 0) return s.plan.lesson === 1
-  if (id === 5) return [4, 5, 6, 7, 9, 10].includes(m)
-  if (id === 21) return [3, 4, 8, 9].includes(m)
-  if (id === 33) return y === 4 && m >= 3 && m <= 7
-  if (id === 53) return y < 9
-  if (id === 70) return y === 8 || (y === 9 && [3, 4, 5].includes(m))
-  if ([40, 43, 51].includes(id)) return y !== 4 || [9, 10, 11, 12].includes(m)
+const storyOf = (id) => storyBook().all.get(id)
+const fits = (s, e) => !e.if || !!e.if(s)
+// 예전 화면이 쓰던 이름. 이야기 하나를 몇 달 뒤로 예약한다.
+function queueKey(s, id, delay = 0, from = null) {
+  if (!storyOf(id)) return false
+  if (s.due.some((d) => d.id === id) || s.queue.some((q) => q.id === id)) return false
+  if (delay) s.due.push({ turn: s.turn + delay, id, from })
+  else s.queue.push({ kind: 'story', id, week: s.week, from })
   return true
 }
-function issueMonth(s) {
-  s.queue = []
-  clearMonth(s)
-  const y = year(s),
-    m = month(s)
-  if (s.flags.unpack === s.turn) {
-    const call = s.친구 < 42
-    const msg = call
-      ? '이삿짐을 풀다가 예전 반 단체 사진이 나왔다. 주말에 친구와 영상 통화하기로 했다.'
-      : '체육복을 넣은 상자에 친구가 써 준 새 동네 버스 번호가 보인다. 첫날엔 같이 가 준단다.'
-    applyEffects(s, call ? '친구+2 신뢰+1' : '친구+1 피로-2')
-    s.notes.push(msg)
-    note(s, '두 번째부터는 달랐던 짐 정리', msg, 16)
-  }
-  if (y === 9 && m === 2) newMagnet(s, null)
-  if (y >= 9 && m === 2) {
-    if (s.admission === '정시') s.queue.push({ kind: 'decisions', regular: true })
-    else s.queue.push({ kind: 'end' })
-    return
-  }
-  const due = s.due
-    .filter((e) => e.turn <= s.turn)
-    .map((e) =>
-      e.id === 'dateResolve' ? { ...e, id: roll(s, 'ourFuture') < 0.46 ? 'part' : 'stay' } : e,
-    )
-  s.due = s.due.filter((e) => e.turn > s.turn)
-  s.queue.push(...due)
-  const remembered = finishPromise(s),
-    echo = memoryEcho(s)
-  if (remembered) s.queue.push(remembered)
-  if (echo) s.queue.push(echo)
-  if (s.holiday?.turn === s.turn) s.queue.push({ kind: 'holidayResult' })
-  if (y >= 9 && m === 10) {
-    s.flags.finalists = listFinalists(s)
-    if (s.picks.some((id) => hasInterview(colleges[id]))) s.queue.push({ kind: 'shortlist' })
-  }
-  const id = stories.findIndex((r) => r[0] === grades[y] && +r[1] === m)
-  if (id >= 0) {
-    const skipInterview =
-      y === 9 &&
-      m === 10 &&
-      !(
-        s.picks.some((i) => eligibleForTest(s, i) && colleges[i].kind === '종합') &&
-        s.picks.some((i) => eligibleForTest(s, i) && colleges[i].kind === '논술')
-      )
-    if (!skipInterview) s.queue.push({ kind: 'event', source: 'base', id })
-  }
-  const arc = arcAt(s)
-  if (arc && !s.seen[arc]) queueKey(s, arc)
-  const tip =
-    s.flags.info === s.turn ||
-    (s.turn > 0 &&
-      !s.queue.length &&
-      s.partner.label === '진학 정보 찾기' &&
-      roll(s, 'news') < 0.17 &&
-      s.turn - (s.flags.lastLead ?? -4) > 3)
-  if (tip) {
-    const news = dynamicArticle(s)
-    if (news) {
-      s.queue.push(news)
-      s.flags.lastLead = s.turn
-    }
-  }
-  // 재수는 고정 원서·시험 일정과 일상 사이에 비는 달이 없다.
-  // 일상끼리만 간격을 둔다. 수능 뒤에 ‘첫 휴일’이나 접수 이야기가 나오지 않게 한다.
-  const repeat = y === 10
-  const hasGap = s.turn - (repeat ? (s.flags.lastRepeatDay ?? -4) : (s.flags.lastFreeDay ?? -4)) > 1
-  const openForDay = repeat ? [5, 7, 9].includes(m) : !scheduledTasks(s).length
-  const everydayChance = y === 9 ? 0.26 : s.turn - s.lastEvent > 1 ? 0.55 : 0.33
-  if (!s.queue.length && hasGap && openForDay && roll(s, 'chance') < (repeat ? 0.76 : everydayChance)) {
-    const pool = everyday
-      .map((r, i) => [+r[0], i])
-      .filter(
-        ([stage, i]) =>
-          stage === (repeat ? 4 : y < 2 ? 0 : y < 4 ? 1 : y < 7 ? 2 : 3) &&
-          !s.seen['life' + i] &&
-          (!repeat || !((i === 72 && m !== 5) || (i === 74 && m === 7) || (i === 77 && m === 5))),
-      )
-    const fit = pool.filter(([, id]) => dayFits(s, id))
-    if (fit.length) {
-      // 학기와 시간표가 맞아야만 만나는 사건에 짧은 기회를 준다.
-      const narrow = fit.filter(([, i]) => [0, 5, 17, 21, 24, 33, 38, 39, 46, 56, 70].includes(i))
-      const first = pickOne(s, 'day', pool)[1]
-      const selected = dayFits(s, first) ? first : pickOne(s, 'otherDay', fit)[1]
-      const id =
-        narrow.length && roll(s, 'onlyThisMonth') < 0.4 ? pickOne(s, 'seasonDay', narrow)[1] : selected
-      s.queue.push({ kind: 'event', source: 'day', id })
-      if (repeat) s.flags.lastRepeatDay = s.turn
-      else s.flags.lastFreeDay = s.turn
-    }
-  }
-  const fixed = scheduledTasks(s)
-  if (fixed.includes('pray')) s.flags.prayerOffered = false
-  s.queue.push(...fixed.map((kind) => ({ kind })))
-  if (s.queue.length) s.lastEvent = s.turn
-}
-// 미리 보는 일정과 실제 월초의 공유 달력. 확정되지 않은 개인 사건은 예고하지 않는다.
 function scheduledTasks(s, turn = s.turn) {
   const y = year({ turn }),
     m = month({ turn }),
-    tasks = []
-  const task = (kind) => tasks.push(kind)
-  if ([1, 6].includes(turn)) task('care')
-  if (y < 9 && [7, 12].includes(m)) task('holiday')
-  if (y === 6 && m === 12) task('school')
-  if (y === 9 && m === 5) task('recommend')
-  if (y === 6 && m === 2) task('placement')
-  if (y < 9 && m === 2 && !s.keepsakes.some((r) => r.grade === y)) task('keep')
-  if ((y === 4 && m === 4) || (y === 7 && m === 3)) task('dream')
-  if ((y === 5 && m === 5) || (y === 8 && m === 4)) task('rubric')
-  if (y === 7 && m === 6) task('experiment')
-  if ([7, 8].includes(y) && m === 9) task('course')
-  if ([7, 8, 9].includes(y) && [7, 12].includes(m)) task('term')
-  if ((y === 7 && m === 11) || (y === 8 && m === 12)) task('rush')
+    tasks = [],
+    task = (kind, week) => tasks.push({ kind, week })
+  if (y < 9 && m === 7) task('holiday', 2)
+  if (y < 9 && m === 10) task('stageday', y >= 4 ? 3 : 2)
+  if (y < 9 && m === 2) task('photo', 3)
+  if (y === 5 && m === 5) task('rubric', 2)
+  if (y === 7 && m === 6) task('experiment', 2)
+  if (y === 6 && m === 12) task('school', 1)
+  if (y === 6 && m === 2) task('placement', 0)
+  if ((y === 7 || y === 8) && m === 9) task('course', 2)
+  if ((y === 7 || y === 8) && (m === 7 || m === 12)) task('term', 2)
+  if (y === 9 && m === 7) task('term', 2)
+  if ((y === 7 && m === 11) || (y === 8 && m === 12) || (y >= 9 && m === 8)) task('rush', 1)
+  if (y === 9 && m === 5) task('recommend', 2)
   if (y >= 9) {
-    if (m === 6 || m === 8) task('mock')
-    if (m === 8) task('rush')
-    if (m === 9) task('apply')
-    if (m === 10) task('pray')
-    if (m === 11) {
-      task('exam')
-      if (s.picks.some((i) => eligibleForTest(s, i) && colleges[i].kind === '종합')) task('interview')
-      if (s.picks.some((i) => eligibleForTest(s, i) && colleges[i].kind === '논술')) task('essay')
-      if (s.picks.some((i) => colleges[i].kind === '실기')) task('audition')
+    if (m === 6) task('mock', 0)
+    if (m === 9) {
+      task('mock', 0)
+      task('apply', 1)
     }
-    if (m === 12) task('decisions')
-    if (m === 1 && !s.offers.length) task('regular')
+    if (m === 11) {
+      task('exam', 2)
+      const kinds = (s.picks || []).filter((i) => eligibleForTest(s, i)).map((i) => colleges[i].kind)
+      if (kinds.includes('종합')) task('interview', 3)
+      if (kinds.includes('논술')) task('essay', 3)
+      if (kinds.includes('실기')) task('audition', 3)
+    }
+    if (m === 12) task('decisions', 2)
+    if (m === 1 && !s.offers?.length) task('regular', 1)
   }
   return tasks
 }
-const agendaNotes = {
-  care: ['방과후·돌봄', '이용권 잔액과 하교 뒤 가족이 올 때까지의 빈 시간을 살펴요.'],
-  holiday: ['방학 일정 고르기', '다음 달에 쓸 아이 시간과 부모 시간, 여행·특강 비용을 같이 생각해요.'],
-  school: ['고교 지망표', '생활권과 가능한 학교, 통학 시간과 선택과목을 비교해요.'],
-  recommend: ['학교장 추천', '내신과 학교 기준을 보고 교내 절차에 지원할지 정해요.'],
-  placement: ['고교 배정', '입학할 학교가 정해져요. 배정과 실제 통학을 구분해요.'],
-  keep: ['가족 자석', '올해의 기억과 봄에 지킬 약속을 하나 고릅니다.'],
-  dream: ['진로 탐색', '지금 좋아하는 분야를 묻고 다른 분야도 넓게 살펴봐요.'],
-  rubric: ['발표 수행', '수업 시간에 제시한 평가 기준과 친구의 질문을 챙겨요.'],
-  experiment: ['과학 실험', '변인은 하나만 바꾸고 원자료에 단위와 시간을 적어요.'],
-  course: ['선택과목', '희망 분야 외에 실제 개설 여부와 다른 학교까지의 거리도 봐요.'],
-  term: ['학기 성적표', '이수 기준과 부족한 학점, 보충 기회를 확인해요.'],
-  rush: ['현강 접수', '반 이름과 요일을 확인하고 신청 뒤 확정까지 눌러요. 천천히 하는 방식도 있어요.'],
-  mock: ['모의평가', '약한 영역을 찾아요. 수능 최저는 실제 수능에서 다시 따져요.'],
-  apply: ['수시 원서', '일반대 최대 6회. 합격하면 등록을 포기해도 그해 정시는 지원할 수 없어요.'],
-  pray: ['시험 전 응원', '한 번만 쓸 수 있어요. 절·성당·교회·집 모두 같은 보상이에요.'],
-  exam: ['수능', '남은 시간을 과목에 나눠요. 대학별 고사는 지원 내역에 따라 달라져요.'],
-  interview: ['면접', '본인의 수업 과정과 직접 맡은 일을 떠올려요.'],
-  essay: ['논술', '주장과 자료, 근거를 대조해요.'],
-  audition: ['실기', '컨디션과 준비 과정을 함께 살펴요.'],
-  decisions: ['수시 결과', '예비 순번과 충원 합격은 달라요. 입학처 공지를 대조해요.'],
-  regular: ['정시 지원 기회', '수시 합격이 없다면 가·나·다군에 한 장씩 지원할 수 있어요.'],
-  end: ['마지막 가족회의', '진학과 가족의 안부를 따로 돌아봐요.'],
+// 달력에 미리 적혀 있는 큰 고비
+const milestones = [
+  [47, '초등학교 졸업'],
+  [55, '태어나서 처음 보는 중간고사'],
+  [81, '고등학교 고르기'],
+  [84, '고등학교 입학'],
+  [102, '선택과목 정하기'],
+  [111, '6월 모의평가'],
+  [114, '수시 원서'],
+  [116, '수능'],
+  [117, '합격자 발표'],
+  [119, '졸업'],
+  [126, '두 번째 원서'],
+  [128, '두 번째 수능'],
+  [131, '두 번째 봄'],
+]
+function milestone(s) {
+  const next = milestones.find(([t]) => t > s.turn || (t === s.turn && s.week < 2))
+  if (!next || next[0] > lastTurn(s)) return null
+  const weeks = (next[0] - s.turn) * 4 + 2 - s.week
+  return { turn: next[0], name: next[1], months: next[0] - s.turn, weeks }
 }
-function comingUp(s) {
-  const result = []
-  for (let turn = s.turn + 1; turn <= (year(s) === 10 ? 131 : 119) && result.length < 3; turn++) {
-    const ids = scheduledTasks(s, turn)
-    if ([119, 131].includes(turn)) ids.push('end')
-    if (ids.length)
-      result.push({ turn, month: stamp({ turn }), entries: ids.map((k) => agendaNotes[k]) })
+const agendaNames = {
+  season: '방향 정하기',
+  holiday: '여름방학 계획',
+  stageday: '가을 무대',
+  photo: '올해의 사진 고르기',
+  rubric: '수행평가 발표',
+  experiment: '과학 실험 수행평가',
+  school: '고등학교 지망',
+  placement: '고등학교 배정',
+  course: '선택과목 정하기',
+  term: '학기말 성적표',
+  rush: '현강 접수',
+  recommend: '학교장 추천',
+  mock: '모의평가',
+  apply: '수시 원서',
+  exam: '수능',
+  interview: '면접',
+  essay: '논술',
+  audition: '실기',
+  decisions: '합격자 발표',
+  regular: '정시 원서',
+  end: '마지막 가족회의',
+}
+function comingUp(s, count = 4) {
+  const list = []
+  for (let turn = s.turn + 1; turn <= lastTurn(s) && list.length < count; turn++) {
+    const names = scheduledTasks(s, turn).map((t) => agendaNames[t.kind])
+    const exam = examName({ turn })
+    if (exam) names.unshift(exam)
+    if (turn === lastTurn(s)) names.push(agendaNames.end)
+    if (names.length) list.push({ turn, month: stamp({ turn }), names })
   }
-  return result
+  return list
 }
-function imageMode(id, body) {
-  if (
-    [
-      'crush',
-      'letters',
-      'dateExam',
-      'dates',
-      'stay',
-      'lateTrain',
-      'librarySeat',
-      'sharedRadio',
-      'noteAgain',
-    ].includes(id)
+function poolPick(s, taken, salt) {
+  const m = month(s),
+    book = storyBook()
+  const ready = book.pool.filter(
+    ({ e, a, b }) =>
+      s.turn >= a &&
+      s.turn <= b &&
+      !s.seen[e.id] &&
+      !taken.includes(e.id) &&
+      (!e.months || e.months.includes(m)) &&
+      !s.due.some((d) => d.id === e.id) &&
+      fits(s, e),
   )
-    return 'shy'
-  if (['wish', 'social', 'switch', 'myStory', 'compareAgain'].includes(id)) return 'crossed'
-  if (
-    [
-      'tutor',
-      'switch2',
-      'cut',
-      'reading',
-      'prep',
-      'tutor2',
-      'retakeScene',
-      'silence',
-      'patchAudio',
-      'credits',
-    ].includes(id) ||
-    /성적표|풀이|재측정|문제집|수학 노트|학습지|문장제|구구단|채점표|풀어|공식|탐구|조사|자료|수행평가|단어장|시험지|보고서|문제|과제|발표|분석|실험|계산|증명|그래프|연습|규정|공부|수학|수업표|집중/.test(
-      body,
-    )
-  )
-    return 'focus'
-  if (
-    [
-      'acne',
-      'smoke',
-      'social',
-      'part',
-      'wish',
-      'health',
-      'spat',
-      'peer',
-      'switch',
-      'smokeHelp',
-      'club',
-      'reconcile',
-      'makeup',
-      'missedCall',
-      'sideDish',
-      'stayFriends',
-    ].includes(id)
-  )
-    return 'quiet'
-  if (
-    [
-      'photo',
-      'cinema',
-      'crush',
-      'friendOnly',
-      'stay',
-      'dates',
-      'author',
-      'team2',
-      'tutor2',
-      'club2',
-      'elder2',
-      'promotion',
-      'togetherDinner',
-      'chalk',
-      'radioDay',
-      'endCredit',
-    ].includes(id) ||
-    /신나|기쁘|웃음|웃었|축하|즐거|박수|설렌|신기|칭찬|좋아하|반가|뿌듯|설레|자랑|경기|선물|축제|웃는|도전|반갑|해냈/.test(
-      body,
-    )
-  )
-    return 'cheer'
-  return /속상|어렵|눈물|고민|긴장|걱정|피곤|잠들|아프|서운|배가 아|힘들|아파|걸려|놀릴|곤란|멀어|겁이|겁나|무섭|속이|열이|떨려|울먹|탈락|실수|싫어|무거|지쳤|피해|울음|무서|한숨|갈등|불안|답답|거리다|싸웠|늦어|빼앗|밀린|떨어졌/.test(
-    body,
-  )
-    ? 'quiet'
-    : 'kids'
+  if (!ready.length) return null
+  const weight = ({ e, b }) =>
+    (e.weight || 1) *
+    (s.topics.slice(-4).includes(e.topic) ? 0.35 : 1) *
+    (e.if ? 1.35 : 1) *
+    (b - s.turn < 3 ? 1.6 : 1) *
+    (e.months ? 1.4 : 1) *
+    (s.flags.met?.includes(e.id) ? 0.15 : 1)
+  let at = roll(s, 'pool/' + salt) * sum(ready.map(weight))
+  for (const r of ready) if ((at -= weight(r)) <= 0) return r.e
+  return ready.at(-1).e
 }
-function article(s, item) {
-  const { source, id } = item
-  if (source === 'tip') {
-    const [title, text, place, fxA, fxB] = leads[id]
+function issueMonth(s) {
+  s.queue = []
+  s.week = 0
+  s.monthStart = s.현금
+  recordLocation(s)
+  s.partner = partnerMonth(s)
+  s.wish = wants(s)
+  if (s.holiday && s.holiday.turn < s.turn) s.holiday = null
+  const y = year(s),
+    m = month(s),
+    add = (item) => s.queue.push(item)
+  // 3학년 2학기 기록은 발표보다 먼저 조용히 마감한다.
+  if (y === 9 && m === 12 && s.academic.length < 6) {
+    recordTerm(s)
+    extraClass(s)
+  }
+  if (y >= 9 && m === 10) {
+    s.flags.finalists = listFinalists(s)
+    if (s.picks.some((id) => hasInterview(colleges[id]))) add({ kind: 'shortlist', week: 1 })
+  }
+  if (needsSeason(s)) {
+    s.wishDir = wantedDir(s)
+    const fresh = [48, 84, 120].includes(s.turn) || s.seasonAt < 0
+    const trouble = s.피로 >= 66 || s.현금 < 0 || s.board.some((k, d) => slotReason(s, k, d, s.board))
+    if (fresh || trouble || !(s.flags.keepUntil >= s.turn)) add({ kind: 'season', week: 0 })
+    else {
+      s.seasonAt = s.turn
+      s.since = { ...snapshot(s), turn: s.turn }
+    }
+  }
+  if (finished(s) || (y >= 9 && m === 12)) s.board = planBoard(s)
+  if (y >= 9 && m === 2 && s.admission === '정시') add({ kind: 'decisions', regular: true, week: 0 })
+  for (const { kind, week } of scheduledTasks(s)) add({ kind, week })
+  if (s.role === 'info' && s.turn % 3 === 1 && y < 10) add({ kind: 'notice', week: 1 })
+  const due = s.due.filter((d) => d.turn <= s.turn)
+  s.due = s.due.filter((d) => d.turn > s.turn)
+  const taken = []
+  for (const d of due) {
+    const e = storyOf(d.id)
+    if (!e) continue
+    if (!fits(s, e)) {
+      // 지금은 어울리지 않는 뒷이야기는 두 번까지 미룬다.
+      if ((d.tries || 0) < 2) s.due.push({ ...d, turn: s.turn + 1, tries: (d.tries || 0) + 1 })
+      continue
+    }
+    taken.push(d.id)
+    add({ kind: 'story', id: d.id, week: storyWeek(s, e), from: d.from })
+  }
+  for (const e of storyBook().fixed.get(s.turn) || [])
+    if (!s.seen[e.id] && !taken.includes(e.id) && fits(s, e)) {
+      taken.push(e.id)
+      add({ kind: 'story', id: e.id, week: storyWeek(s, e) })
+    }
+  // 정해진 일이 적은 달에만 뽑기 이야기를 더한다. 두 달 내리 조용하지는 않게 한다.
+  const busy = s.queue.filter((q) => q.kind !== 'season').length
+  const chance = [[1, 0.42], [0.5, 0], [0.12, 0]][busy] || [0, 0]
+  if (finished(s) && busy) chance[0] = 0
+  chance.forEach((p, i) => {
+    if (roll(s, 'more/' + i) >= p) return
+    const e = poolPick(s, taken, i)
+    if (!e) return
+    taken.push(e.id)
+    add({ kind: 'story', id: e.id, week: storyWeek(s, e) })
+  })
+  if (y >= 9 && m === 2) add({ kind: 'end', week: lastWeek })
+  // 주가 비어 있는 이야기를 서로 겹치지 않게 놓는다.
+  for (const item of s.queue) {
+    if (item.week != null) continue
+    const count = [0, 1, 2, 3].map((w) => s.queue.filter((q) => q.week === w).length + (w === 0 && s.turn === START ? 9 : 0))
+    const least = Math.min(...count),
+      open = [0, 1, 2, 3].filter((w) => count[w] === least)
+    item.week = pickOne(s, 'week/' + item.id, open)
+  }
+  s.queue = s.queue.map((q, i) => [q, i]).sort((a, b) => a[0].week - b[0].week || a[1] - b[1]).map(([q]) => q)
+}
+// 이야기가 몇째 주에 벌어지는지. 시험 이야기는 그 달 시험 치는 주에 맞춘다.
+function storyWeek(s, e) {
+  const exam = examWeek(s)
+  if (exam < 0) return typeof e.week === 'number' ? e.week : null
+  return { before: Math.max(0, exam - 1), exam, after: Math.min(3, exam + 1) }[e.week] ?? e.week ?? null
+}
+// 지금 멈춰 서서 봐야 할 일. 없으면 시간이 저절로 흐른다.
+const current = (s) => (s.queue[0] && (s.queue[0].week ?? 0) <= s.week ? s.queue[0] : null)
+function wants(s) {
+  if (s.피로 >= 67 || s.스트레스 > 71) return 0
+  if (s.친구 < 32) return 1
+  const love = [4, 2, 2, 5][mainTrack(s)]
+  return pickOne(s, 'wish', [love, love, s.temper.social ? 1 : 4, 3, 1])
+}
+// 부모의 방식과 아이의 성격. 처음에는 모르고, 한 번 겪으면 표정으로 보인다.
+const tastes = {
+  나서기: (t) => (t.social ? 1 : -1),
+  기다리기: (t) => (t.resilient ? 1 : t.sensitive ? -1 : 0),
+  밀기: (t) => (t.sensitive ? -1 : t.competitive ? 1 : 0),
+  쉬게: (t) => (t.sensitive ? 1 : t.competitive ? -1 : 0),
+  돈: (t) => (t.detail ? 0 : 1),
+  아끼기: (t) => (t.detail ? 1 : 0),
+  함께: (t) => (t.reason ? 0 : 1),
+  규칙: (t) => (t.order ? 1 : -1),
+  웃기: (t) => (t.reason ? -1 : 1),
+  묻기: (t) => (t.reason ? 1 : 0),
+  정보: (t) => (t.detail ? 1 : -1),
+  맡기기: (t) => (t.order ? 0 : 1),
+}
+const likes = (s, mark) => tastes[mark]?.(s.temper) ?? 0
+const learnedLines = {
+  나서기: ['{나}이/가 나서면 더 숨고 싶어 한다.', '{나}이/가 나서 주면 든든해한다.'],
+  기다리기: ['말없이 기다리면 화난 줄 안다.', '기다려 주면 제 발로 온다.'],
+  밀기: ['등을 떠밀면 그대로 멈춰 선다.', '조금 밀어 주면 눈이 반짝한다.'],
+  쉬게: ['쉬라고 하면 자기가 못한다는 말로 듣는다.', '쉬어도 된다는 말을 제일 좋아한다.'],
+  돈: ['돈으로 풀면 시큰둥하다.', '선물 하나에 세상이 환해진다.'],
+  아끼기: ['아끼자는 말에 입이 나온다.', '아끼자고 하면 자기가 먼저 계산기를 든다.'],
+  함께: ['옆에 붙어 있으면 답답해한다.', '옆에만 있어 줘도 풀린다.'],
+  규칙: ['규칙을 들이대면 빠져나갈 구멍부터 찾는다.', '정해 주면 오히려 마음을 놓는다.'],
+  웃기: ['농담으로 넘기면 무시당했다고 느낀다.', '실없는 농담에 제일 잘 넘어온다.'],
+  묻기: ['자꾸 물으면 입을 닫는다.', '이유를 물어 주면 끝까지 설명한다.'],
+  정보: ['자료를 내밀면 하품부터 한다.', '자료를 보여 주면 고개를 끄덕인다.'],
+  맡기기: ['다 맡기면 막막해한다.', '맡겨 주면 어깨가 펴진다.'],
+}
+function learn(s, mark) {
+  const like = likes(s, mark)
+  if (!like || s.known[mark]) return null
+  s.known[mark] = like
+  return { mark, like, text: tell(s, '{아이}은/는 ' + learnedLines[mark][like > 0 ? 1 : 0]) }
+}
+// 선택지 아래에 붙는 표. 누구의 무엇이 얼마나 움직이는지 고르기 전에 보여 준다.
+const statOwner = {
+  신뢰: 'bond',
+  다른신뢰: 'partner',
+  부부: 'couple',
+  체력: 'me',
+  예민: 'me',
+  정보: 'me',
+  배우자: 'partner',
+  현금: 'home',
+}
+const statSteps = { 현금: [20, 80], 국어: [2, 3], 수학: [2, 3], 영어: [2, 3], 사회: [2, 3], 과학: [2, 3], 표현: [2, 3] }
+function effectChips(s, fx) {
+  return readEffects(fx).map(([key, raw]) => {
+    const n = soften(s, key, raw),
+      size = Math.abs(n),
+      [mid, big] = statSteps[key] || (interestNames.includes(key) ? [2, 3] : [4, 7])
     return {
-      title,
-      text: '“' + text + '”',
-      place,
-      who: 'partnerOnly',
-      mood: 'kids',
-      options: [
-        [id === 4 ? '올해 기준을 확인한다' : '해 보자', fxA],
-        ['이번엔 넘어가자', fxB],
-      ],
+      key,
+      n,
+      owner: statOwner[key] || 'child',
+      label: statName(s, key),
+      level: size >= big ? 3 : size >= mid ? 2 : 1,
+      up: n > 0,
+      good: badWhenHigh.includes(key) ? n < 0 : n > 0,
+      text: key === '현금' ? (n > 0 ? '+' : '−') + size + '만' : '',
     }
+  })
+}
+const needWords = { 신뢰: '{아이}와의 사이', 정보: '입시 정보', 부부: '부부 사이', 현금: '통장', 자율: '{이름} 스스로 하기', 열정: '{이름} 의욕', 친구: '{이름} 친구 사이', 체력: '내 체력', 성실: '{이름} 꾸준함', 집중: '{이름} 집중력', 다른신뢰: '{이름}·{짝} 사이' }
+function pickReason(s, p) {
+  if (p.need) {
+    const [, raw, sign, value] = /^([가-힣]+)(>=|<=)(-?\d+)$/.exec(p.need) || []
+    const key = effectAlias[raw] || raw,
+      now = Math.round(s[key])
+    if (raw && !(sign === '>=' ? now >= +value : now <= +value))
+      return tell(s, (needWords[key] || key) + ' ' + value + (sign === '>=' ? ' 이상' : ' 이하') + '일 때 고를 수 있어요. 지금 ' + now)
   }
-  const row = source === 'base' ? stories[id] : source === 'day' ? everyday[id] : branches[id]
-  let [, place, title, text, a, fx, b, fy, nextA, nextB] = row
-  if (source === 'day') {
-    if (id === 55 && s.plan.lesson !== 3) {
-      text =
-        '내일은 학원가 공개 체험 수업이다. 신청자에게서 교재가 품절됐다는 연락이 왔다. 중고 가격은 두 배다.'
-      title = '공개 체험 수업의 교재'
-    }
-    if (id === 63 && ![1, 3].includes(s.plan.lesson)) {
-      text = '가방 안에서 빈 캔들이 굴러 나왔다. 자습하다가 자꾸 졸려서 샀단다.'
-      a = '오늘 저녁 공부 대신 수면'
-    }
-    if (id === 70 && year(s) === 8)
-      text =
-        '한 학년 위 선배가 학교 추천을 받았대. 우리 학교는 어떤 절차를 거치는지 지난해 안내를 찾았다.'
-    if (id === 71) {
-      place = 10
-      if (s.joints[year(s) - 8] !== 'online') {
-        title = '온라인 체험 수업'
-        text = '공동교육과정 맛보기 수업 도중에 집 인터넷이 끊겼다. 다음에 신청해도 될지 걱정이란다.'
-      }
-    }
+  const cost = -(readEffects(p.fx).find(([k]) => k === '현금')?.[1] || 0)
+  if (cost > 0 && s.현금 - cost < -150) return '통장이 모자라요. ' + cost + '만 원이 들어요.'
+  return ''
+}
+const riskOf = (s, p) => {
+  if (!p.risk) return 0
+  const base = typeof p.risk.p === 'function' ? p.risk.p(s) : p.risk.p
+  return limit(base, 0, 1) * (1 - s.정보 / 250)
+}
+function openStory(s, item) {
+  const e = storyOf(item.id)
+  if (!e) return null
+  const picks = e.pick.map((p, i) => ({
+    i,
+    say: tell(s, p.say),
+    mark: p.mark,
+    chips: effectChips(s, p.fx),
+    why: pickReason(s, p),
+    risk: riskOf(s, p) > 0.02,
+    board: p.board ? tell(s, boardWords(s, p.board)) : '',
+    like: s.known[p.mark] || 0,
+  }))
+  // 돈이 없어 모두 막히면 가장 싼 길은 열어 둔다.
+  if (picks.every((p) => p.why)) {
+    const cost = (i) => -(readEffects(e.pick[i].fx).find(([k]) => k === '현금')?.[1] || 0) + (e.pick[i].need ? 9999 : 0)
+    picks.sort((a, b) => cost(a.i) - cost(b.i))[0].why = ''
+    picks.sort((a, b) => a.i - b.i)
   }
-  if (source === 'day' && id === 72 && s.repeatMode !== 3) place = 0
-  if (source === 'day' && id === 74 && s.repeatMode === 3)
-    text = '정기 외출 날, 동창이 축제에 초대했다. 만나는 게 반갑고 또 겁난다.'
-  if (source === 'day' && id === 75 && s.repeatMode === 3) b = '외출 때 가족과 밥 먹기'
-  if (source === 'base') {
-    place = stageLocations[id]
-    if (id === 20 && ![1, 3].includes(s.plan.lesson)) {
-      text = '학교 시험 범위와 집에서 풀던 문제집의 단원 순서가 다르다. 교과서 귀퉁이에 별표가 있다.'
-      b = '학교 보충 수업 문의'
-    }
-    if (id === 2) {
-      if (![1, 3].includes(s.plan.lesson)) title = '책가방 속 가정통신문'
-      const covered = Math.min(remainingCare(s), 7)
-      a = '학교 바둑반 · 이용권 ' + covered + '만'
-      fx = (covered < 7 ? '현금-' + (7 - covered) + ' ' : '') + '수리+2'
-      text += ' 목요일 바둑반 수강료는 7만 원이다.'
-    }
-    if (id === 24)
-      text = '한 곳은 아침에 가깝고 다른 곳은 선택과목이 많다. 등굣길과 수업표가 자꾸 마음에 걸린다.'
-    if (id === 31 && s.plan.lesson !== 2) {
-      text = '수행평가 순서가 바뀌어 하교가 늦어질 수 있단다. 시간표에 이미 잡힌 저녁 약속과 겹친다.'
-      a = '저녁 약속 시간 바꾸기'
-      b = '오늘만 저녁 일정 비우기'
-    }
-    if (id === 32 && mainTrack(s) !== 1)
-      text =
-        '친구가 고른 과목은 석차가 안 나온대. 그런데 나는 ' +
-        ['사회문화', '물리학', '생명과학', '문학'][mainTrack(s)] +
-        '에 더 마음이 가.'
-    if (id === 34 && !s.crossTerms.length)
-      text =
-        '공동교육과정 안내를 보니 거점학교 수업이 끝나면 마지막 마을버스가 떠난다. 신청 전에 귀가 방법부터 알아볼까?'
-    if (id === 35 && s.area === 5)
-      text = '읍내 자습실에는 창가 자리만 남았다. 집에서는 고양이가 자꾸 책상에 올라온다.'
-  }
-  if (id === 'friendOnly' && !s.seen.crush)
-    text =
-      '“사실 좋아하던 애가 있었어.” 어제 처음 마음을 전했다는데, 친구는 지금처럼 지내고 싶다고 답했단다. “어색해도 인사는 해야겠지?”'
-  if (id === 'silence') {
-    text +=
-      (s.flags.comparisons || 0) === (s.flags.tablePromise || 0)
-        ? ' 아이가 먼저 앉는다. “진짜 한 번도 그 집 얘기 안 했네.”'
-        : ' 아이가 숟가락으로 그릇을 톡 건드린다. “지난주에 또 했잖아.”'
-  }
-  if (id === 'bus' && ![1, 3].includes(s.plan.lesson))
-    text =
-      '다음 달 들어가 볼 반의 시간표를 받아 왔다. 끝나고 정류장까지 걸으면 막차까지 6분밖에 안 남는다.'
-  if (id === 'acne' && [1, 2, 3].includes(s.plan.lesson)) text += ' 공교롭게도 빈 시간은 수업과 겹친다.'
-  if (id === 'tutor' && year(s) >= 7)
-    text =
-      '과외 선생님이 멈춰 섰다. “인원이 다른 두 반이잖아. 그런데 넌 왜 셋으로 나눴어?” 아이가 종이에 세 칸을 그린다.'
-  if (id === 'smoke' && s.신뢰 < 45)
-    text =
-      '생활교육 담당 선생님이 흡연 사실을 확인했다고 한다. 아이가 문을 닫으며 한마디 한다. “어차피 날 안 믿잖아.”'
-  if (source === 'base' && id === 0)
-    text =
-      '“' + parents(s)[0] + ', 합창할 때 나 보일까? 맨 뒷줄인데.” 토요일 대체 근무와 첫 공연이 겹쳤다.'
-  if (
-    [
-      'loan',
-      'career',
-      'spat',
-      'promotion',
-      'work',
-      'partnerJob',
-      'second',
-      'career2',
-      'reconcile',
-    ].includes(id)
-  )
-    return {
-      title,
-      text,
-      place: +place,
-      mood: id === 'spat' ? 'quiet' : 'kids',
-      who: 'parents',
-      upset: id === 'spat',
-      options: [
-        [a, fx, nextA],
-        [b, fy, nextB],
-      ],
-    }
-  const teacher = +place === 5 || id === 'health'
-  const friend =
-    year(s) >= 4 &&
-    [6, 14].includes(+place) &&
-    !['part', 'dateFuture', 'stayFriends', 'togetherDinner'].includes(id)
+  const lines = typeof e.lines === 'function' ? e.lines(s) : e.lines
   return {
-    title,
-    text,
-    place: +place,
-    mood: imageMode(id, title + ' ' + text),
-    who:
-      id === 'togetherDinner'
-        ? 'all'
-        : teacher
-          ? 'teacher'
-          : id === 'tutor' || id === 'tutor2'
-            ? 'tutor'
-            : friend
-              ? 'friend'
-              : 'self',
-    options: [
-      [a, fx, nextA],
-      [b, fy, nextB],
-    ],
+    id: e.id,
+    topic: e.topic,
+    title: tell(s, e.title),
+    text: tell(s, e.text),
+    form: e.form || 'scene',
+    lines: (lines || []).map((l) => (Array.isArray(l) ? [tell(s, l[0]), typeof l[1] === 'number' ? l[1] : tell(s, l[1])] : tell(s, l))),
+    place: e.place,
+    who: e.who,
+    face: e.face || '',
+    tone: e.tone || '',
+    alarm: e.alarm || 'talk',
+    big: !!e.big,
+    crisis: !!e.crisis,
+    level: e.level || 0,
+    photo: !!e.photo,
+    picks,
+    echo: item.from ? { ...item.from, when: stamp({ turn: item.from.turn }) } : null,
   }
 }
-// 기질은 행동에 드는 노력과 얻는 힘을 모두 바꾼다. 다음 대사와 분리해 장면에 없는 행동을 지어내지 않는다.
-function responseEffect(s, e, index) {
-  const t = s.temper,
-    what = e.options[index][0]
-  if (e.who === 'parents') return ''
-  if (/발표|연습|물어|상담|질문|직접 묻|함께|친구|만나|공연/.test(what))
-    return t.social ? '열정+2 집중-1' : '표현+1 피로+2'
-  if (/고친|과정|확인|조건|정하|점검|순서|계획|일정|절차|정리|표시/.test(what))
-    return t.order ? '집중+2 스트레스+1' : '자율+1 피로+1'
-  if (/그리|자체|다른|함께 검색|해석|만들/.test(what)) return t.detail ? '집중+2' : '표현+1'
-  if (/쉬|산책|위로|듣|안아/.test(what)) return t.sensitive ? '스트레스-3' : '피로-2'
-  if (roll(s, 'reply-' + e.title) < 0.28) return t.sensitive ? '스트레스+2' : '피로-2'
-  return t.reason ? (index ? '성실+1' : '자율+1') : index ? '신뢰+1' : '친구+1'
+function boardWords(s, ops) {
+  return ops
+    .split(/\s+/)
+    .map((op) =>
+      op === 'rest'
+        ? '힘든 저녁 하나를 쉬어요'
+        : op[0] === '-'
+          ? (op.includes(':') ? slotName(s, op.slice(1)) : acts[op.slice(1)].name) + ' 하나를 그만둬요'
+          : (op.includes(':') ? slotName(s, op.slice(1)) : acts[op.slice(1)].name) + ' 하나가 늘어요',
+    )
+    .join(', ')
 }
-function chooseArticle(s, item, index) {
-  const e = article(s, item),
-    [pick, fx, next] = e.options[index],
-    key = item.id
-  if (key === 'loan' && !index && s.현금 < 80) return null
-  let after = {
-    base: baseReplies[key],
-    day: dayReplies[key],
-    arc: privateLines[key] || sequelReplies[key],
-  }[item.source]?.[index]
-  let bonus = responseEffect(s, e, index)
-  if (item.source === 'tip') {
-    s.flags.lastTip = key
-    after = leads[key][index ? 6 : 5]
-    bonus = index ? '부부+1' : '부부+3'
-    if (
-      !index &&
-      [1, 2, 3, 5, 6, 8, 9, 11, 13].includes(key) &&
-      !(s.flags.checked >= s.turn) &&
-      roll(s, 'oldTip') < 0.27
-    ) {
-      after = '전화를 해 보니 지난달에 끝난 모집이었다. 배우자와 다음부터는 날짜부터 확인하기로 했다.'
-      bonus = '예민+4'
-      s.seen['tip' + key] = true
-      applyEffects(s, bonus)
-      note(s, e.title, after, e.place)
-      return { body: after, effect: bonus }
-    }
-    s.seen['tip' + key] = true
-  }
-  if (item.source === 'day') {
-    s.seen['life' + key] = true
-    if (+everyday[key][1] === 26) s.flags.video = (s.flags.video || 0) + 1
-  }
-  if (item.source === 'base') {
-    if (!key) {
-      s.flags.memory = index ? '근무 뒤 같이 본 공연 영상' : '첫 합창 때 맨 앞줄에서 찍은 사진'
-    }
-    if (key === 2 && !index) {
-      const used = Math.min(7, remainingCare(s))
-      s.careUsed = (s.careUsed || 0) + used
-      s.costs.학비 += 7 - used
-    }
-    if (key === 29) s.flags.experiment = index ? 'explain' : 'control'
-    if (key === 39 && !index) {
-      s.flags.skipExam = true
-      s.queue.splice(1, 0, { kind: 'clash' })
+function putFlags(s, text) {
+  for (const word of String(text || '').split(/\s+/).filter(Boolean)) {
+    if (word[0] === '-') delete s.flags[word.slice(1)]
+    else {
+      const [name, months] = word.split('@')
+      s.flags[name] = months ? s.turn + Number(months) - 1 : true
     }
   }
-  if (item.source === 'arc') {
-    s.seen[key] = true
-    if (key === 'loan') {
-      if (index) s.flags.bump = s.turn + 3
-      else {
-        s.보증금 += 80
-        s.현금 -= 80
+}
+// 고른 대로 한 번에 처리하고, 화면이 보여 줄 결과를 돌려준다.
+function choose(s, item, i) {
+  const e = storyOf(item.id),
+    p = e?.pick[i]
+  if (!p) return null
+  const view = openStory(s, item)
+  if (view.picks[i].why) return null
+  const times = s.count[e.id] || 0
+  const slipped = roll(s, 'risk/' + e.id + i + '/' + times) < riskOf(s, p)
+  const r = slipped ? { ...p.risk, flag: p.risk.flag ?? p.flag, next: p.risk.next ?? p.next } : p
+  const moved = applyEffects(s, r.fx)
+  const like = likes(s, p.mark)
+  if (like > 0) applyEffects(s, '신뢰+1.5 의욕+1')
+  if (like < 0) applyEffects(s, '신뢰-1.5 스트레스+1')
+  const learned = learn(s, p.mark)
+  s.style[p.mark] = (s.style[p.mark] || 0) + 1
+  putFlags(s, r.flag)
+  const board = p.board ? changeBoard(s, p.board).map((t) => tell(s, t)) : []
+  const say = tell(s, p.say),
+    then = tell(s, r.then)
+  let later = false
+  if (r.next) {
+    const [id, months] = r.next.split(':'),
+      from = { title: view.title, say, turn: s.turn }
+    if (!s.seen[id] || storyOf(id)?.crisis) {
+      later = +months > 0
+      if (later) s.due.push({ turn: s.turn + Number(months), id, from })
+      else s.queue.splice(1, 0, { kind: 'story', id, week: s.week, from })
+    }
+  }
+  s.seen[e.id] = s.turn
+  s.count[e.id] = times + 1
+  s.topics.push(e.topic)
+  s.topics = s.topics.slice(-8)
+  if (e.crisis) s.flags.lastCrisis = s.turn
+  const entry = note(s, view.title, say.replace(/[“”]/g, '') + ' → ' + then, r.place || e.place, !!e.photo)
+  if (e.photo) Object.assign(entry, { who: r.who || e.who, face: r.face || p.face || e.face || '' })
+  const at = s.queue.indexOf(item)
+  if (at >= 0) s.queue.splice(at, 1)
+  const mini = slipped ? p.risk.mini : p.mini
+  if (mini) s.queue.unshift({ kind: mini, week: s.week, from: e.id })
+  return {
+    say,
+    then,
+    moved,
+    like,
+    learned,
+    slipped,
+    board,
+    later,
+    mini: mini || '',
+    face: r.face || (slipped ? '' : p.face) || e.face || '',
+    tone: r.tone || p.tone || e.tone || '',
+    who: r.who || p.who || e.who,
+    place: r.place || p.place || e.place,
+  }
+}
+// 큰 고비. 한 달에 하나, 나쁜 일이 연달아 덮치지는 않게 한다.
+function findCrisis(s) {
+  if (typeof crises === 'undefined' || (year(s) >= 9 && monthInSchool(s) >= 8 && year(s) === 9 && !s.sat && s.week === 1)) return null
+  if (s.queue.some((q) => q.crisis || (q.week === s.week && storyOf(q.id)?.big))) return null
+  const rest = s.turn - (s.flags.lastCrisis ?? -9)
+  const ready = crises.filter((e) => {
+    const last = s.seen[e.id]
+    if (last != null && s.turn - last < e.gap) return false
+    if (rest < (e.level >= 3 ? 1 : 2)) return false
+    return !!e.crisis(s)
+  })
+  if (!ready.length) return null
+  const worst = Math.max(...ready.map((e) => e.level || 1))
+  const pool = ready.filter((e) => (e.level || 1) === worst)
+  return pool[Math.floor(roll(s, 'crisis/' + s.week) * pool.length)]
+}
+// 흐르는 화면에 부모가 한 달에 한 번 끼어드는 일
+function nudgeList(s) {
+  if (typeof nudges === 'undefined' || s.flags.nudged === s.turn || finished(s)) return []
+  return nudges
+    .filter((n) => !n.if || n.if(s))
+    .map((n, i) => ({ n, order: roll(s, 'nudge/' + i) + (s.count['n:' + n.id] || 0) * 0.08 }))
+    .sort((a, b) => a.order - b.order)
+    .slice(0, 4)
+    .map(({ n }) => ({
+      id: n.id,
+      icon: n.icon,
+      name: tell(s, n.name),
+      hint: tell(s, n.hint),
+      chips: effectChips(s, n.fx),
+      why: pickReason(s, n),
+      risk: riskOf(s, n) > 0.02,
+      like: s.known[n.mark] || 0,
+    }))
+}
+function nudge(s, id) {
+  const n = nudgeList(s).find((x) => x.id === id && !x.why)
+  if (!n) return null
+  const raw = nudges.find((x) => x.id === id),
+    times = s.count['n:' + id] || 0
+  const slipped = roll(s, 'nudge/risk/' + id) < riskOf(s, raw),
+    r = slipped ? raw.risk : raw
+  const moved = applyEffects(s, r.fx),
+    like = likes(s, raw.mark),
+    learned = learn(s, raw.mark)
+  if (like) applyEffects(s, like > 0 ? '신뢰+1 의욕+1' : '신뢰-1')
+  s.count['n:' + id] = times + 1
+  s.flags.nudged = s.turn
+  s.style[raw.mark] = (s.style[raw.mark] || 0) + 1
+  const lines = [r.then].flat()
+  const then = tell(s, lines[(times + Math.floor(roll(s, 'nudge/start/' + id, 0) * lines.length)) % lines.length])
+  note(s, n.name, then, raw.place)
+  return { id, name: n.name, then, moved, like, learned, slipped, place: raw.place, who: raw.who || 'me', face: r.face || raw.face || '' }
+}
+// 해마다 10월, 남들 앞에 서는 날
+const stageDayOf = (s) => (typeof stageDays === 'undefined' ? null : stageDays.find((d) => d.year === year(s)) || null)
+function stageChance(s, act) {
+  const known = skills.includes(act.stat),
+    base = known ? (s[act.stat] - gradeNorm[year(s)]) * 1.3 + 14 : (s[act.stat] - 50) * 0.5 + 14
+  const practice = act.hob ? s.history.slice(-12).filter((h) => h.board?.includes('hobby:' + act.hob)).length * 3 : 0
+  return base + Math.min(24, practice) + (s.열정 - 50) * 0.2 - Math.max(0, s.피로 - 50) * 0.3
+}
+const stageHint = (s, act) => {
+  const v = stageChance(s, act) + 20
+  return v >= 44 ? '자신 있어 보여요' : v >= 28 ? '해 볼 만해요' : '많이 떨려 해요'
+}
+function playStage(s, key) {
+  const day = stageDayOf(s),
+    act = day?.acts.find((a) => a.key === key)
+  if (!act) return null
+  const v = stageChance(s, act) + roll(s, 'stage/' + key) * 42
+  const grade = v >= 46 ? 'win' : v >= 24 ? 'ok' : 'fail'
+  const fx = { win: '의욕+8 신뢰+4 피로+4 친구+3', ok: '의욕+4 신뢰+3 피로+3', fail: '의욕-2 신뢰+5 스트레스+4 피로+3' }[grade]
+  const moved = applyEffects(s, fx)
+  if (skills.includes(act.stat)) applyEffects(s, act.stat + (grade === 'fail' ? '+1' : '+2'))
+  const text = tell(s, act[grade])
+  ;(s.flags.stages ||= []).push({ turn: s.turn, name: day.name, act: act.name, grade })
+  note(s, tell(s, day.name), text, day.place, true)
+  return { grade, text, moved, name: tell(s, day.name), place: day.place }
+}
+// 여름방학
+const vacationTypes = [
+  { title: '동네에서 빈둥거리기', cost: 0, place: 'playground', effect: '피로-12 스트레스-8 스스로+3 집중-2', hint: '푹 쉬어요. 대신 공부는 멈춰요.', line: '“{나}, 나 오늘 하루 종일 아무것도 안 했다? 진짜 대단하지.”' },
+  { title: '구청 영어 캠프', cost: 28, place: 'classroom', effect: '영어+2 표현+1 친구+3 피로+4', hint: '영어와 친구가 늘어요.', line: '“원어민 선생님이 내 이름을 못 불러서 그냥 ‘제이’가 됐어.”' },
+  { title: '방학 특강 4주', cost: 96, place: 'academy', effect: '피로+12 스트레스+8 의욕-3', weak: 3, hint: '모자란 과목이 확 늘어요. 많이 지쳐요.', line: '“방학인데 왜 학기 중보다 일찍 일어나?”' },
+  { title: '2주 해외 어학연수', cost: 640, place: 'airport', effect: '영어+4 스스로+6 표현+2 피로+5 신뢰-2', hint: '영어와 혼자 하는 힘이 자라요. 많이 비싸요.', line: '“영어는 모르겠고, 라면 끓이는 건 확실히 늘었어.”' },
+  { title: '가족 여행 2박 3일', cost: 110, place: 'train', effect: '부부+6 신뢰+6 피로-8 스트레스-8', hint: '셋이 가까워져요.', line: '“사진 찍을 때 {나} 배 집어넣는 거 다 봤어.”' },
+  { title: '할머니 댁에서 일주일', cost: 12, place: 'grandma', effect: '피로-9 신뢰+2 스스로+3 스트레스-6 집중-2', hint: '돈이 적게 들고 살이 쪄서 와요.', line: '“할머니가 밥을 네 번 줬어. 하루에.”' },
+  { title: '도서관과 수영장', cost: 7, place: 'library', effect: '국어+1 피로-4 스스로+4 스트레스-3', hint: '아이 혼자 하루를 짜 봐요.', line: '“오전엔 만화책, 오후엔 수영. 저녁엔 또 만화책.”' },
+]
+function holidayChoices(s) {
+  const ids = [0, 1, 2, 3, 4, 5, 6].filter((i) => {
+    if (i === 3) return s.현금 > 1000 && year(s) < 7
+    if (i === 1) return year(s) < 6
+    if (i === 5) return year(s) < 7
+    return true
+  })
+  const cheap = ids.filter((i) => vacationTypes[i].cost < 20),
+    rest = ids.filter((i) => !cheap.includes(i))
+  // 통장이 비어 있으면 돈이 안 드는 여름이 반드시 하나는 있어야 한다.
+  const first = s.현금 < 60 ? 0 : pickOne(s, 'holiday/cheap', cheap)
+  const others = rest.map((i) => [roll(s, 'holiday/' + i), i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i)
+  return [first, ...others.slice(0, 2)].map((i) => {
+    const v = vacationTypes[i],
+      fx = v.effect + (v.weak ? ' ' + skills[weakOrder(s)[0]] + '+' + v.weak : '') + (v.cost ? ' 현금-' + v.cost : '')
+    return { i, title: v.title, place: v.place, cost: v.cost, hint: v.hint, chips: effectChips(s, fx), fx, why: pickReason(s, { fx }) }
+  })
+}
+function takeHoliday(s, i) {
+  const pick = holidayChoices(s).find((h) => h.i === i && !h.why)
+  if (!pick) return null
+  const v = vacationTypes[i],
+    moved = applyEffects(s, pick.fx),
+    text = tell(s, v.line)
+  s.holiday = { kind: i, turn: s.turn + 1 }
+  s.holidayHistory.push({ turn: s.turn, kind: i })
+  note(s, '여름방학: ' + v.title, text, v.place, true)
+  return { title: v.title, text, moved, place: v.place }
+}
+// 화면 없이 혼자 진행한다. '고1부터 시작하기'와 밸런스 시험이 함께 쓴다.
+const plainPolicy = {
+  season: (s) => ({ dir: roll(s, 'auto/dir') < 0.5 ? s.wishDir : 'balance', role: ['near', 'us', 'info'][Math.floor(roll(s, 'auto/role') * 3)] }),
+  pick: (s, view) => {
+    const open = view.picks.filter((p) => !p.why)
+    return open[Math.floor(roll(s, 'auto/' + view.id) * open.length)].i
+  },
+}
+function autoItem(s, item, policy = plainPolicy) {
+  const drop = () => {
+    const i = s.queue.indexOf(item)
+    if (i >= 0) s.queue.splice(i, 1)
+  }
+  switch (item.kind) {
+    case 'season':
+      setSeason(s, policy.season(s))
+      break
+    case 'story': {
+      const view = openStory(s, item)
+      if (view && choose(s, item, policy.pick(s, view))) return
+      break
+    }
+    case 'holiday': {
+      const open = holidayChoices(s).filter((h) => !h.why)
+      takeHoliday(s, (policy.holiday?.(s, open) ?? open[Math.floor(roll(s, 'auto/holiday') * open.length)]).i)
+      break
+    }
+    case 'stageday': {
+      const day = stageDayOf(s)
+      if (day) playStage(s, day.acts[Math.floor(roll(s, 'auto/stage') * day.acts.length)].key)
+      break
+    }
+    case 'photo': {
+      const mine = s.album.filter((r) => year(r) === year(s))
+      const r = mine.length ? pickOne(s, 'auto/photo', mine) : s.log[0]
+      if (r && !s.keepsakes.some((k) => k.grade === year(s)))
+        s.keepsakes.push({ grade: year(s), turn: r.turn, title: r.title, body: r.body, place: r.place, line: '' })
+      applyEffects(s, '신뢰+3 부부+1')
+      break
+    }
+    case 'school':
+      s.flags.preferences = schoolOptions(s).map((v) => v.slice(0, 2))
+      break
+    case 'placement':
+      assignSchool(s, s.flags.preferences || schoolOptions(s).map((v) => v.slice(0, 2)))
+      break
+    case 'course':
+      courseChoice(s, (policy.course?.(s) ?? mainTrack(s)) + s.subjects.length * 4)
+      break
+    case 'term':
+      recordTerm(s)
+      extraClass(s)
+      break
+    case 'mock':
+      mockTest(s)
+      break
+    case 'rubric':
+      applyEffects(s, '표현+2 꾸준+2 의욕+2')
+      s.portfolio += 0.6
+      break
+    case 'experiment':
+      s.flags.labReport = labComponents(s, 7)
+      s.portfolio += 1.2
+      break
+    case 'rush':
+      if (roll(s, 'auto/rush') < 0.5) {
+        s.flags.classUntil = s.turn + 5
+        s.flags.classSubject = 1
       }
-      after = index ? '네 달 동안 주거비가 3만 원씩 오른다.' : '통장의 80만 원이 보증금으로 옮겨 갔다.'
-      bonus = ''
-    }
-    if (key === 'promotion') s.salary[0] += 22
-    if (key === 'partnerJob') s.flags.partnerJob = s.turn + 1
-    if (key === 'camera' || key === 'cut' || key === 'cinema') s.flags.video = (s.flags.video || 0) + 1
-    if (key === 'dates') s.flags.dateUntil = s.turn + 12
-    if (key === 'stay') s.flags.dateUntil = 91
-    if (key === 'lateTrain') s.flags.dateUntil = s.turn + (index ? 1 : 2)
-    if (key === 'librarySeat' || key === 'noteAgain') s.flags.dateUntil = s.turn + 11
-    if (['part', 'stayFriends'].includes(key)) s.flags.dateUntil = -1
-    if (key === 'myStory' && !index) s.flags.tablePromise = s.flags.comparisons || 0
-    if (key === 'silence') {
-      const held = (s.flags.comparisons || 0) === (s.flags.tablePromise || 0)
-      bonus += held ? ' 신뢰+6 스트레스-5' : ' 신뢰-3 스트레스+3'
-      after += held
-        ? ' 오랜만에 아이가 자기 얘기를 먼저 꺼냈다.'
-        : ' “다음엔 약속부터 지켜 줘.” 아직 시간이 필요해 보였다.'
-      s.flags.keptDinner = held
-    }
-    if (key === 'radioDay' || key === 'patchAudio' || key === 'endCredit')
-      s.flags.video = (s.flags.video || 0) + 1
-    if (key === 'course2') s.portfolio += 1
-    if (key === 'health') {
-      // 초·중학교 때의 결시가 몇 년 뒤 고교 첫 학기 출석부로 넘어가지 않는다.
-      if (year(s) >= 7 && year(s) < 10) s.flags.schoolMiss = (s.flags.schoolMiss || 0) + 1
-      after = index
-        ? '배우자는 병원에 필요한 서류를 물었고 나는 담임에게 연락했다. 약 봉투 옆에 제출 날짜를 적어 뒀다.'
-        : '교과 선생님이 평가 계획에서 결시 조항을 짚어 주셨다. “회복하고 나면 발표 날짜부터 다시 잡자.”'
-    }
-    if (key === 'acne') {
-      s.flags.clinicNext = !!index
-      bonus = '스트레스+6'
-      after = index
-        ? '“사진은 그대로 찍을게. 다음 주에는 내가 시간 고를래.” 아이가 예약표를 자기 쪽으로 당겼다.'
-        : '“이번 주에 같이 가 줘. 금방 안 나아도 괜찮아.” 금요일 옆에 그려 놓았던 먹구름을 조금 지웠다.'
-    }
-    if (key === 'smoke') {
-      bonus = '스트레스+5'
-      after = index
-        ? '“내가 먼저 설명해도 돼?” 학교에 함께 가서 아이가 기억하는 일을 들었다. 생활지도와 별개로 집에서도 이야기하기로 했다.'
-        : '“다 말할 때까지 잠깐만 기다려 줘.” 아이의 얘기를 끝까지 듣고 선생님께 전화를 걸었다. 학교의 생활지도 절차도 확인했다.'
-    }
-    if (privateLines[key]) {
-      after = privateLines[key][index]
-      bonus = s.temper.reason ? (index ? '자율+1' : '신뢰+1') : index ? '신뢰+1' : '스트레스-1'
-    }
+      break
+    case 'recommend':
+      s.recommendations = policy.recommend?.(s) || []
+      break
+    default:
+      policy.other?.(s, item)
   }
-  if (!after) throw Error('빠진 대사 ' + item.source + '/' + key)
-  const effect = fx + ' ' + bonus
-  applyEffects(s, effect)
-  if (next) {
-    const [delay, k] = next.split(':')
-    if (+delay > 0) s.due.push({ turn: s.turn + +delay, kind: 'event', source: 'arc', id: k })
-    else s.queue.splice(1, 0, { kind: k })
-  }
-  note(
-    s,
-    e.title,
-    pick + ' · ' + after,
-    e.place,
-    item.source === 'arc' || (item.source === 'base' && [0, 15, 29, 40].includes(key)),
-  )
-  return { body: after, effect }
+  drop()
 }
-const privateLines = {
-  smokeHelp: [
-    '교문에서 기다리니 아이가 먼저 우산 안으로 들어왔다.',
-    '그 자리에서 다음 상담 날짜를 직접 정했다.',
-  ],
-  smokeLater: [
-    '“그럼 다음에도 전화해도 돼?” 연락처 맨 위에 두 사람 이름이 올라갔다.',
-    '한 블록 더 걸었지만 마음은 가벼웠다.',
-  ],
-  peer: [
-    '“한마디 하고 그냥 가도 되는구나.” 짧은 말이 한결 편하단다.',
-    '믿을 수 있는 친구 한 명과 선생님 한 분의 이름을 종이에 적었다.',
-  ],
-  part: [
-    '방문 앞에 빈 접시가 나와 있었다. 쪽지에는 짧게 고맙다고 적혀 있었다.',
-    '한참 뒤 양말을 신은 채 현관으로 따라왔다.',
-  ],
-  social: [
-    '아이와 합의한 사람에게만 상황을 공유했다.',
-    '조용한 자리에서 원하지 않는 사진임을 분명히 알렸다.',
-  ],
-  social2: [
-    '아이의 첫 문장을 서두르지 않고 기다렸다.',
-    '상담이 끝날 무렵 아이가 들어와도 된다고 손짓했다.',
-  ],
-  mirror: [
-    '“친구 엄마랑도 얘기 안 하기다.” 새끼손가락을 내민다.',
-    '궁금한 걸 두 개 적고 나서 스스로 공책을 덮었다.',
-  ],
-  photo: ['나란히 찍은 두 사람 밑에 오늘 날짜를 적었다.', '좋아하는 책 사이에 사진을 끼워 놓았다.'],
-  crush: [
-    '“급식에서 내가 못 먹는 거, 걔는 기억하더라.”',
-    '몇 분 뒤 “이거 진짜 비밀이야” 하며 더 가까이 온다.',
-  ],
-  letters: ['이번에는 몇 번 지워도 끝까지 기다려 줬다.', '전송 버튼을 누를지 말지 스스로 정했다.'],
-  dateExam: ['늦게 답해도 괜찮다고 서로 말해 두었다.', '상대가 시험을 망칠까 자기도 걱정됐다고 했다.'],
-  dates: [
-    '영화 제목보다 집에 오는 길 이야기가 더 길었다.',
-    '영화 대신 짧은 산책을 골랐다. 정류장까지 함께 걸었단다.',
-  ],
-  stay: ['둘의 시험표에는 같은 날에 작게 별이 그려져 있었다.', '늦지 않게 버스를 탔다는 문자가 왔다.'],
-  dateFuture: [
-    '마침내 둘이 먼저 이야기를 해 보겠단다.',
-    '가방에 달린 뱃지를 만지작거리다 고개를 끄덕였다.',
-  ],
-  friendOnly: [
-    '바로 괜찮아지지는 않았지만 내일 인사는 할 수 있겠단다.',
-    '“솔직하게 말해 줘서 고맙다고 하려고.”',
-  ],
-  spat: ['배우자가 당번표를 다시 썼다. 다른 색도 조금씩 보인다.', '셔틀이 다니지 않는 금요일만 남았다.'],
-  reconcile: [
-    '아이는 그날부터 저녁 다시 먹자고 두 사람을 불렀다.',
-    '한 사람은 물기를 닦고 한 사람은 접시를 포갰다.',
-  ],
-  work2: ['“내가 돈 얘기 물어봐도 되는 거지?”', '아이 입에서 과외보다 필요한 시간이 뭔지 처음 들었다.'],
-  tutor: [
-    '연필 소리가 났다. 아이가 세 개의 상자를 나란히 그렸다.',
-    '선생님이 나가자 보란 듯이 공책을 내밀었다.',
-  ],
-  tutor2: ['“이제 그림 없이도 할 수 있어.”', '비슷한 문제를 하나 더 만들고 둘이 답을 확인했다.'],
+function fastForward(s, until, policy = plainPolicy) {
+  for (let guard = 0; s.turn < until && guard < 9000; guard++) {
+    const item = current(s)
+    if (item) autoItem(s, item, policy)
+    else weekTick(s)
+  }
+  return s
+}
+function startFamily(options, seed) {
+  const s = makeFamily(options, seed)
+  s.wish = wants(s)
+  s.board = planBoard(s, 'balance')
+  issueMonth(s)
+  return s
 }

@@ -1,4 +1,6 @@
 'use strict'
+// 그림 층. 무대 캔버스(1120x630), 흐르는 화면, 길 그림, 아이콘, 얼굴 사진을 맡는다.
+// 인물은 한 칸 443px 짜리 4x2, 장소는 한 칸 557x313 짜리 3x3 이다. 새 그림은 artlist.js 에 적힌 것만 쓴다.
 const assets = [
   'kids',
   'quiet',
@@ -57,242 +59,2846 @@ const gallery = {},
 let tableau = null,
   frameId = 0,
   quietMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-function artLoad() {
-  for (const name of assets) {
+const {
+  artLoad,
+  setScene,
+  setRun,
+  paint,
+  drawRoad,
+  icon,
+  avatar,
+  photo,
+  albumImage,
+  cardArt,
+  placeName,
+  portrait,
+  spriteRect,
+} = (() => {
+  const W = 1120,
+    H = 630,
+    CELL = 443.5,
+    INK = '#2a1b33'
+  const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x))
+  const ease = (x) => 1 - (1 - clamp(x)) ** 3
+  const step = (a, b, x) => {
+    const t = clamp((x - a) / (b - a))
+    return t * t * (3 - 2 * t)
+  }
+  // 자리마다 늘 같은 값이 나오는 흔들림. 눈송이와 꽃잎의 자리를 정한다.
+  const noise = (n) => {
+    const x = Math.sin(n * 127.1 + 11.7) * 43758.5453
+    return x - Math.floor(x)
+  }
+  const sheetOf = (w, h) => {
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    return c
+  }
+
+  // ── 장소 ──────────────────────────────────────────────
+  // 빛: d 낮, s 노을, l 등불, n 밤, x 네온과 눈, m 어두운 실내, c 새벽
+  const lightOf = 'sndnddsnddldxdlddnsmddsmddxdsmdlmmdd'
+  const tints = { s: '#ffe0cc', l: '#f8d6c0', n: '#b3a4de', x: '#c1acea', m: '#d3c5ea', c: '#bcc0ec' }
+  // 열쇠말: 보이는 이름, 지금 그림 번호, 새 그림(1부터 세는 칸), 새 그림의 빛, 지금 그림을 다시 칠하는 법
+  const places = {
+    living: ['우리 집 거실', 0, 'daily:1', 'd'],
+    room: ['아이 방', 1, 'rooms:1', 'n'],
+    roomDay: ['아이 방', 1, 'daily:4', 'd'],
+    desk: ['거실 공부 책상', 10],
+    kitchen: ['부엌', 21],
+    kitchenNight: ['늦은 밤 부엌', 21, 'daily:2', 'l', { light: 'lamp' }],
+    door: ['현관', 0, 'daily:3', 'l'],
+    shutDoor: ['닫힌 방문 앞', 1, 'moments:3', 'n', { draw: 'shutDoor' }],
+    dinner: ['저녁 밥상', 21, 'moments:8', 'l', { light: 'lamp', shot: [0.26, 0.24, 0.74] }],
+    paper: ['식탁 위', 10, 'moments:6', 'l', { shot: [0.1, 0.36, 0.64] }],
+    chat: ['단톡방', 21, 'moments:5', 'l', { draw: 'chat' }],
+    fridge: ['냉장고 앞', 21, 'moments:9', 'd', { draw: 'fridge' }],
+    screen: ['노트북 앞', 10, 'moments:2', 'l', { draw: 'screen' }],
+    street: ['학원가', 3],
+    academy: ['학원 교실', 29, 'daily:5', 'l', { shot: [0, 0.2, 0.8] }],
+    academyDesk: ['학원 상담실', 5, 'daily:6', 'd'],
+    carsNight: ['밤 열 시 학원 앞', 3, 'daily:7', 'n'],
+    carFront: ['학원 앞', 3, 'moments2:2', 'n'],
+    carBack: ['차 뒷자리', 7, 'moments2:1', 'n'],
+    wayHome: ['집에 가는 길', 7],
+    shadows: ['밤 산책길', 6, 'moments:7', 'n', { light: 'night' }],
+    umbrella: ['비 오는 길', 7, 'moments2:3', 'n'],
+    studyCafe: ['스터디카페', 15, 'daily:8', 'l', { light: 'lamp' }],
+    liveClass: ['현강 강의실', 29],
+    busStop: ['마을버스 정류장', 12, 'daily:9', 'x'],
+    subway: ['지하철', 22],
+    playground: ['아파트 놀이터', 16],
+    river: ['강변 산책로', 6],
+    riverBike: ['강변 자전거길', 34],
+    snack: ['분식집', 14],
+    store: ['편의점', 32],
+    library: ['동네 도서관', 15],
+    pharmacy: ['약국', 25],
+    clinic: ['동네 병원', 4],
+    hospital: ['진료실', 24],
+    er: ['응급실', 24, 'outing:4', 'm', { light: 'night' }],
+    office: ['회사', 33],
+    bank: ['은행', 33, 'outing:5', 'd'],
+    pcRoom: ['PC방', 26, 'outing:6', 'x', { shot: [0.42, 0.3, 0.56] }],
+    elevator: ['아파트 엘리베이터', 0, 'outing:7', 'd', { draw: 'elevator' }],
+    moving: ['이사하는 날', 0, 'outing:3', 'd'],
+    grandma: ['할머니 댁', 31, 'outing:1', 'l'],
+    train: ['기차 안', 22],
+    airport: ['공항', 9],
+    moms: ['동네 카페', 30],
+    gate: ['학교 정문', 28, 'campus:1', 'd'],
+    classroom: ['학교 교실', 2],
+    meeting: ['학부모 총회', 2, 'campus:2', 'd'],
+    hallway: ['학교 복도', 2, 'campus:3', 's'],
+    lab: ['과학실', 11],
+    field: ['학교 운동장', 13],
+    club: ['학교 방송실', 26, 'campus:4', 'l'],
+    cafeteria: ['급식실', 14, 'campus:5', 'd'],
+    nurse: ['보건실', 24, 'campus:6', 'd'],
+    gym: ['학교 체육관', 23, 'campus:7', 'd'],
+    hall: ['학교 강당', 23],
+    counsel: ['학교 상담실', 5],
+    tripBus: ['수학여행 버스', 7, 'campus:9', 'd'],
+    editRoom: ['편집실', 26],
+    examRoom: ['시험장', 27],
+    interviewRoom: ['면접장', 5, 'campus:8', 'd'],
+    dawn: ['수능 날 새벽', 28, 'moments:1', 'c', { light: 'dawn' }],
+    lunchbox: ['수능 전날 밤', 21, 'moments2:5', 'l', { light: 'lamp' }],
+    graduation: ['졸업식', 28, 'moments:4', 'd'],
+    univ: ['대학 교정', 8],
+    univSpring: ['봄의 대학 캠퍼스', 35],
+    dorm: ['기숙사 앞', 8, 'moments2:6', 'd'],
+    bootcamp: ['기숙 학원', 17],
+    temple: ['절', 18],
+    cathedral: ['성당', 19],
+    church: ['교회', 20],
+    // 열쇠말 표에는 없지만 요청서의 그림을 바로 부를 수 있게 둔 자리
+    title: ['학교 가는 길', 35, 'title:1', 'd'],
+    emptyRoom: ['아이가 떠난 방', 1, 'rooms:9', 'd'],
+    restStop: ['고속도로 휴게소', 14, 'outing:8', 'd'],
+    stars: ['별 보는 날', 12, 'outing:9', 'n'],
+    ward: ['병실', 24, 'moments2:7', 'm', { light: 'night' }],
+    drawer: ['책상 서랍', 10, 'moments2:8', 'l', { shot: [0.1, 0.36, 0.64] }],
+    ruler: ['문틀의 키 눈금', 0, 'moments2:9', 'd'],
+  }
+  // 이름만 알고 부르는 'works:3' 같은 자리. 그림이 없을 때 대신할 번호와 이름이다.
+  const spare = {
+    works: [
+      [24, '밤의 병동'],
+      [11, '연구실'],
+      [26, '공장'],
+      [23, '무대 뒤'],
+      [14, '시장 골목 가게'],
+      [33, '책 만드는 사무실'],
+      [26, '촬영 현장'],
+      [34, '하천 관측소'],
+      [13, '저녁 체육관'],
+    ],
+    moments3: [
+      [1, '짧아진 바짓단'],
+      [13, '출발선'],
+      [11, '관찰 일지'],
+      [26, '블록 영상'],
+      [0, '첫 교복'],
+      [34, '바닷가'],
+      [21, '설날 아침'],
+      [34, '둔산동'],
+      [16, '봉선동'],
+    ],
+    regions: [
+      [16, '은평구'],
+      [3, '대치동'],
+      [34, '목동'],
+      [3, '중계동'],
+      [34, '분당'],
+      [3, '평촌'],
+      [6, '수성구'],
+      [6, '해운대'],
+      [34, '남해'],
+    ],
+  }
+  // 동네 번호(0 은평 … 10 봉선)를 동네 그림의 칸으로
+  const areaArt =
+    'regions:1 regions:2 regions:3 regions:5 regions:7 regions:9 regions:8 regions:4 regions:6 moments3:8 moments3:9'.split(
+      ' ',
+    )
+  // 바깥 풍경인 그림에는 비와 눈이 화면 가득 내린다. 나머지는 창유리 자리(꼭짓점 x, y)에만 내린다.
+  const outside = new Set([3, 6, 8, 12, 13, 16, 18, 28, 34, 35])
+  const panes = {
+    0: [0.32, 0.05, 0.82, 0.05, 0.82, 0.5, 0.68, 0.5, 0.64, 0.55, 0.33, 0.5],
+    1: [0.345, 0.02, 0.735, 0.02, 0.735, 0.42, 0.345, 0.42],
+    2: [0.03, 0, 0.49, 0, 0.49, 0.5, 0.03, 0.56],
+    4: [0.01, 0.06, 0.2, 0.04, 0.2, 0.25, 0.15, 0.45, 0.01, 0.52],
+    5: [0.69, 0.04, 1, 0.02, 1, 0.5, 0.69, 0.47],
+    7: [0.13, 0.16, 0.86, 0.16, 0.86, 0.3, 0.78, 0.34, 0.77, 0.52, 0.25, 0.52, 0.23, 0.34, 0.13, 0.3],
+    9: [0.24, 0.1, 0.5, 0.02, 1, 0, 1, 0.55, 0.24, 0.6],
+    10: [0.93, 0, 1, 0, 1, 0.4, 0.93, 0.38],
+    11: [0, 0, 0.49, 0.03, 0.49, 0.38, 0, 0.44],
+    14: [0.6, 0, 1, 0, 1, 0.25, 0.6, 0.22],
+    15: [
+      [
+        0.636, 0, 1, 0, 1, 0.5, 0.97, 0.48, 0.957, 0.55, 0.936, 0.525, 0.925, 0.558, 0.905, 0.545, 0.905, 0.53,
+        0.888, 0.506, 0.868, 0.503, 0.848, 0.52, 0.843, 0.548, 0.872, 0.555, 0.872, 0.614, 0.636, 0.614,
+      ],
+      [0.655, 0.572, 0.66, 0.552, 0.68, 0.548, 0.692, 0.572, 0.678, 0.58, 0.678, 0.612, 0.668, 0.612, 0.668, 0.58],
+      [0.7, 0.57, 0.71, 0.546, 0.734, 0.546, 0.746, 0.57, 0.73, 0.58, 0.728, 0.612, 0.718, 0.612, 0.718, 0.58],
+      [0.782, 0.572, 0.79, 0.55, 0.81, 0.55, 0.82, 0.572, 0.808, 0.58, 0.806, 0.612, 0.798, 0.612, 0.798, 0.58],
+    ],
+    17: [0.35, 0.03, 0.56, 0.03, 0.56, 0.47, 0.35, 0.47],
+    20: [0, 0.03, 0.19, 0.1, 0.19, 0.5, 0, 0.6],
+    21: [
+      [
+        0.63, 0.094, 0.773, 0.077, 0.773, 0.458, 0.739, 0.458, 0.735, 0.43, 0.725, 0.424, 0.713, 0.432, 0.711, 0.458,
+        0.696, 0.458, 0.704, 0.412, 0.692, 0.38, 0.672, 0.382, 0.664, 0.344, 0.645, 0.33, 0.636, 0.345, 0.63, 0.34,
+      ],
+      [
+        0.788, 0.07, 0.858, 0.062, 0.864, 0.118, 0.876, 0.122, 0.874, 0.15, 0.863, 0.178, 0.874, 0.205, 0.872, 0.232,
+        0.884, 0.24, 0.884, 0.275, 0.86, 0.3, 0.868, 0.326, 0.896, 0.33, 0.914, 0.31, 0.945, 0.3, 0.945, 0.37,
+        0.918, 0.35, 0.9, 0.352, 0.885, 0.39, 0.856, 0.388, 0.838, 0.425, 0.818, 0.42, 0.803, 0.44, 0.806, 0.458,
+        0.788, 0.458,
+      ],
+    ],
+    22: [0.19, 0.21, 0.82, 0.21, 0.82, 0.57, 0.19, 0.57],
+    24: [0.01, 0.06, 0.38, 0.04, 0.38, 0.42, 0.01, 0.5],
+    25: [0, 0.06, 0.34, 0.1, 0.34, 0.42, 0, 0.5],
+    27: [0.06, 0, 0.38, 0.02, 0.38, 0.48, 0.06, 0.55],
+    29: [0, 0.06, 0.44, 0.1, 0.44, 0.47, 0, 0.49],
+    30: [0.47, 0, 1, 0, 1, 0.55, 0.47, 0.5],
+    31: [0.41, 0.09, 0.83, 0.09, 0.83, 0.62, 0.41, 0.66],
+    32: [0.23, 0.16, 0.83, 0.16, 0.83, 0.25, 0.23, 0.25],
+    33: [0.31, 0, 1, 0, 1, 0.3, 0.82, 0.3, 0.82, 0.4, 0.31, 0.34],
+  }
+
+  // ── 불러오기 ──────────────────────────────────────────
+  const extra = typeof extraArt === 'undefined' ? [] : extraArt
+  const packed = typeof packedArt === 'undefined' ? null : packedArt
+  // 배포판이 넣어 준 표에 없으면 없는 그림으로 친다.
+  const listed = (name) => (packed ? !!packed[name] : assets.includes(name) || extra.includes(name))
+  const inHand = new Set()
+  const lost = new Set()
+  let queue = [],
+    loading = 0,
+    announce = () => {}
+  const srcOf = (name) => (packed ? packed[name] : 'assets/' + name + '.webp')
+  function fetchArt(name, hurry = false) {
+    if (!listed(name) || gallery[name]) return
     const pic = new Image()
     gallery[name] = pic
-    pic.onload = () => paint(frameId)
-    pic.src = typeof packedArt === 'undefined' ? 'assets/' + name + '.webp' : packedArt[name]
-  }
-}
-function albumImage(i = 0) {
-  const src = gallery[bgName(i)].src
-  // 빌드판에서도 대용량 주소를 반복 삽입하지 않도록 배경을 문서에서 공유한다.
-  if (!document.body.style.getPropertyValue('--' + bgName(i)))
-    document.body.style.setProperty('--' + bgName(i), 'url("' + src + '")')
-  return `<span class="photo" role="img" aria-label="${locationNames[i]}" style="background-image:var(--${bgName(i)});background-position:${(i % 3) * 50}% ${Math.floor((i % 9) / 3) * 50}%"></span>`
-}
-function portrait(pic, idx, x, h, flipped = false) {
-  const img = gallery[pic]
-  if (!img?.naturalWidth) return
-  const w = img.naturalWidth / 4,
-    k = img.naturalHeight / 2
-  const dx = (idx % 4) * w + 4,
-    dy = Math.floor(idx / 4) * k + (pic === 'focus' && idx > 3 ? 16 : 5)
-  pen.save()
-  if (flipped) {
-    pen.translate(x + h, 0)
-    pen.scale(-1, 1)
-  }
-  pen.drawImage(
-    img,
-    dx,
-    dy,
-    w - 8,
-    k - (pic === 'focus' && idx > 3 ? 16 : 9),
-    flipped ? 0 : x,
-    316 - h,
-    h,
-    h,
-  )
-  pen.restore()
-}
-function spriteRect(x, y, w, h, col) {
-  pen.fillStyle = col
-  pen.fillRect(Math.round(x), Math.round(y), w, h)
-}
-function glow(x, y, t, kind) {
-  const col = kind === 'pink' ? '#ffc7dc' : kind === 'spark' ? '#fff2a1' : '#fff8e8'
-  spriteRect(x, y, 3, 3, col)
-  if (kind === 'spark' && t % 16 < 5) {
-    spriteRect(x - 3, y + 1, 9, 1, col)
-    spriteRect(x + 1, y - 3, 1, 9, col)
-  } else if (kind === 'pink') {
-    spriteRect(x + 2, y + 2, 4, 2, '#ffafbb')
-    spriteRect(x - 1, y, 3, 2, '#ffe8db')
-  }
-}
-function drawProps(t) {
-  const { place: loc, mood } = tableau
-  if ([6, 8, 12, 18, 35].includes(loc) || ([13, 16].includes(loc) && [3, 4].includes(tableau.month)))
-    for (let n = 0; n < 18; n++) {
-      const x = (n * 147 + Math.sin(t * 0.08 + n) * 11 + 560) % 560,
-        y = ((n * 43 + t * (1 + (n % 3))) % 330) - 7
-      glow(x, y, t + n, loc === 12 ? 'white' : loc === 8 || loc === 18 || loc === 35 ? 'spark' : 'pink')
+    if (hurry) pic.fetchPriority = 'high'
+    pic.decoding = 'async'
+    loading++
+    const done = (ok) => {
+      loading--
+      ;(ok ? inHand : lost).add(name)
+      if (ok) arrived(name)
+      announce()
+      pump()
     }
-  if (loc === 7 || loc === 3)
-    for (let i = 0; i < 33; i++) {
-      const x = (i * 173 - t * 3 + 560 * 60) % 560,
-        y = (i * 37 + t * 10) % 310
-      spriteRect(x, y, 1, 5, '#a2c9ff70')
-      spriteRect(x - 1, y + 4, 1, 5, '#a2c9ff70')
-    }
-  if (loc === 14 || loc === 10 || loc === 21) {
-    for (const x of loc === 14 ? [260, 282, 399] : loc === 21 ? [253] : [196]) {
-      for (let k = 0; k < 16; k++)
-        spriteRect(
-          x + Math.cos(t / 3 + k / 5) * 4,
-          (loc === 14 ? 172 : loc === 21 ? 218 : 167) - k * 3 - (t % 5),
-          3,
-          3,
-          'rgba(255,251,239,' + (0.48 - k * 0.027) + ')',
-        )
-    }
+    // 크게 그리기 전에 미리 풀어 두면 장면이 바뀔 때 멈칫하지 않는다.
+    pic.onload = () => (pic.decode ? pic.decode().catch(() => {}) : Promise.resolve()).then(() => done(true))
+    pic.onerror = () => done(false)
+    pic.src = srcOf(name)
   }
-  if ([18, 19, 20].includes(loc))
-    for (let i = 0; i < 14; i++) glow((i * 83 + 7) % 560, 296 - ((i * 41 + t * 2) % 232), t + i, 'spark')
-  if (mood === 'cheer' && loc !== 4)
-    for (let n = 0; n < 6; n++) glow(65 + n * 82, 65 + ((t + 19 * n) % 52), t + n, 'spark')
-}
-function paint(t) {
-  if (!tableau) return
-  const { place, who, mood, age, girl, mom, late, upset } = tableau
-  const bg = gallery[bgName(place)]
-  pen.imageSmoothingEnabled = false
-  if (bg?.naturalWidth) {
-    const w = bg.naturalWidth / 3,
-      h = bg.naturalHeight / 3
-    pen.drawImage(
-      bg,
-      (place % 3) * w + 2,
-      Math.floor((place % 9) / 3) * h + 2,
-      w - 4,
-      h - 4,
-      0,
-      0,
-      560,
-      315,
-    )
-  } else spriteRect(0, 0, 560, 315, '#6e5575')
-  drawProps(t)
-  const special = age >= 2 && ['shy', 'crossed'].includes(mood)
-  const sheet = special ? 'phone' : gallery[mood] ? mood : mood === 'crossed' ? 'quiet' : 'kids'
-  const child = special
-      ? age - 2 + (girl ? 0 : 2) + (mood === 'crossed' ? 4 : 0)
-      : age + (!girl ? 4 : 0),
-    size = [196, 217, 235, 250][age],
-    adult = mom ? 0 : 2
-  const familySheet = upset ? 'years' : 'family'
-  const pIndex = adult + (late ? 1 : 0),
-    qIndex = 2 - adult + (late ? 1 : 0)
-  if (who === 'none') return
-  if (who === 'parents') {
-    portrait(familySheet, pIndex, -3, 249)
-    portrait(familySheet, qIndex, 314, 249, true)
-    return
+  function pump() {
+    while (loading < 2 && queue.length) fetchArt(queue.shift())
   }
-  if (who === 'selfOnly') {
-    portrait(familySheet, pIndex, 20, 250)
-    return
+  const later = (names) => {
+    queue = [...new Set([...names.filter((n) => listed(n) && !gallery[n]), ...queue])]
+    if (started) pump()
   }
-  if (who === 'all') {
-    portrait('family', pIndex, 0, 222)
-    portrait('family', qIndex, 335, 230, true)
-    portrait(sheet, child, 188, size - 14)
-    return
-  }
-  if (who === 'later' || who === 'grad') {
-    portrait('years', (girl ? 4 : 6) + (who === 'later' ? 1 : 0), 15, 258)
-    return
-  }
-  if (who === 'prayer') {
-    portrait('years', pIndex, -4, 209)
-    return
-  }
-  const peer = { partner: qIndex, self: pIndex, friend: girl ? 6 : 7, tutor: 4, teacher: 5 }[who]
-  if (peer != null)
-    portrait(
-      peer > 3 ? 'family' : familySheet,
-      peer,
-      who === 'friend' ? 335 : 304,
-      who === 'friend' ? 225 : 250,
-      true,
-    )
-  if (who === 'partnerOnly') {
-    portrait(familySheet, qIndex, 30, 246)
-    return
-  }
-  portrait(sheet, child, peer == null ? 45 : 10, size)
-}
-function setScene(
-  s,
-  { place = 0, who = 'self', mood = 'kids', tag = '', upset = false, turn = s.turn } = {},
-) {
-  const age = stage({ turn }),
-    f = s.family,
-    m = month({ turn })
-  if (![3, 4].includes(m)) {
-    if (place === 0) place = [1, 2, 12].includes(m) ? 31 : 21
-    if (place === 6) place = [6, 7, 8, 9, 5].includes(m) ? 34 : [10, 11].includes(m) ? 28 : 12
-    if (place === 2 && [10, 11, 12, 1, 2].includes(m)) place = 27
-    if (place === 2 && [5, 6, 7, 8, 9].includes(m) && tag === '모의평가') place = 27
-  }
-  if ((m === 1 || m === 2) && place === 13) place = 28
-  tableau = {
-    place,
-    who,
-    age,
-    month: m,
-    mood,
-    girl: f.girl,
-    mom: f.mom,
-    late: year({ turn }) >= 5,
-    upset: upset || (['quiet', 'worry'].includes(mood) && ['parents', 'self', 'partner'].includes(who)),
-  }
-  document.querySelector('#location').textContent = tag || locationNames[place]
-  const [me, partner] = parents(s)
-  const learner =
-    (year({ turn }) >= 10 ? '재수생' : age === 3 ? '고등학생' : age === 2 ? '중학생' : '초등학생') +
-    ' ' +
-    s.name
-  const people = {
-    none: '',
-    selfOnly: me,
-    partnerOnly: partner,
-    parents: me + ', ' + partner,
-    prayer: me,
-    child: learner,
-    all: learner + ', ' + me + ', ' + partner,
-    self: learner + ', ' + me,
-    partner: learner + ', ' + partner,
-    teacher: learner + ', 선생님',
-    tutor: learner + ', 과외 선생님',
-    friend: learner + ', 친구',
-    grad: '졸업한 ' + s.name,
-    later: '몇 해 뒤의 ' + s.name,
-  }
-  const description = people[who] ?? learner
-  board.setAttribute('aria-label', locationNames[place] + (description ? ' · ' + description : ''))
-  paint(frameId)
-}
-let synth,
-  hasSound = false
-function chime(notes = [523, 659], long = false) {
-  if (!hasSound) return
-  try {
-    synth ??= new (window.AudioContext || window.webkitAudioContext)()
-    if (synth.state === 'suspended') synth.resume()
-    notes.forEach((note, i) => {
-      const o = synth.createOscillator(),
-        v = synth.createGain(),
-        time = synth.currentTime + i * (long ? 0.16 : 0.07)
-      o.type = 'triangle'
-      o.frequency.value = note
-      v.gain.setValueAtTime(0.0001, time)
-      v.gain.exponentialRampToValueAtTime(0.065, time + 0.009)
-      v.gain.exponentialRampToValueAtTime(0.0001, time + (long ? 0.5 : 0.18))
-      o.connect(v)
-      v.connect(synth.destination)
-      o.start(time)
-      o.stop(time + (long ? 0.55 : 0.22))
+  let started = false
+  // 처음 화면에 필요한 그림부터 부르고, 다 오면 알린다. 나머지는 두 장씩 이어서 부른다.
+  function artLoad() {
+    started = true
+    const first = tableau ? wanted(tableau) : ['town', 'family', 'kids']
+    first.forEach((name) => fetchArt(name, true))
+    // 표지가 보여 주는 차례대로 이어 받는다.
+    later(['season', 'phone', 'cheer', 'quiet', 'after', 'years', ...assets, 'icons', 'cards'])
+    return new Promise((resolve) => {
+      const check = () => {
+        if (first.every((n) => !listed(n) || inHand.has(n) || lost.has(n))) resolve()
+      }
+      announce = check
+      check()
     })
-  } catch {
-    hasSound = false
   }
-}
-setInterval(() => {
-  if (!document.hidden && !quietMotion && tableau) {
-    frameId = (frameId + 1) % 5600
-    paint(frameId)
+
+  // ── 철 따라 칠하기 ────────────────────────────────────
+  // 장소를 바꾸지 않고 잎과 꽃만 골라 그 철의 색으로 옮긴다. 좌표는 553x310 칸 기준이다.
+  const CW = 553,
+    CH = 310
+  const ramps = {
+    green: '21402b 3a6b34 68a03e aacd5c e6f0a6',
+    fall: '4a1f22 8f3a22 d3702a f2ae42 ffe39a',
+    snow: '4c5079 7a81ab adb6d9 dde5f8 ffffff',
+    straw: '4d3d35 80694a b49a63 d9c48a f4e8bb',
+    petal: '7a2f55 b5537f e58aae ffbdd1 fff0f4',
+    bare: '5b4874 725d8c 8b74a1 a58bb2 c2a6c4',
   }
-}, 115)
+  const stops = [0, 0.3, 0.55, 0.8, 1]
+  const lutOf = (() => {
+    const made = {}
+    return (name) => {
+      if (made[name]) return made[name]
+      const c = ramps[name].split(' ').map((h) => [0, 2, 4].map((k) => parseInt(h.slice(k, k + 2), 16)))
+      const lut = new Uint8Array(256 * 3)
+      for (let i = 0; i < 256; i++) {
+        let j = 0
+        while (j < 3 && i / 255 > stops[j + 1]) j++
+        const t = clamp((i / 255 - stops[j]) / (stops[j + 1] - stops[j]))
+        for (let k = 0; k < 3; k++) lut[i * 3 + k] = c[j][k] + (c[j + 1][k] - c[j][k]) * t
+      }
+      return (made[name] = lut)
+    }
+  })()
+  const blossom = { hue: [296, 378], sat: 0.09, val: 0.42, lum: [0.35, 0.97], white: true }
+  const greens = { hue: [48, 165], sat: 0.22, val: 0.08, lum: [0.05, 0.85] }
+  const golds = { hue: [16, 62], sat: 0.42, val: 0.3, lum: [0.1, 0.9] }
+  const turned = { summer: 'green', fall: 'fall', winter: 'snow' }
+  const leaves = {
+    0: [
+      {
+        ...blossom,
+        area: ['178,21 186,21 186,120 178,120', '194,21 262,21 262,60 250,118 232,122 194,126'],
+        rough: 0.05,
+        to: turned,
+      },
+    ],
+    2: [
+      {
+        ...blossom,
+        area: ['27,9 133,28 132,134 19,134 24,60', '95,0 131,0 131,9 95,3', '46,141 76,141 76,160 46,160'],
+        to: turned,
+      },
+      {
+        ...blossom,
+        white: false,
+        area: ['147,33 186,40 186,80 174,84 172,112 147,124', '147,0 192,0 187,18 147,14'],
+        to: turned,
+      },
+    ],
+    6: [
+      {
+        ...blossom,
+        area: ['0,0 316,0 318,26 298,58 262,70 242,88 210,104 186,122 190,160 150,164 100,168 0,168'],
+        keep: ['102,84 130,84 130,114 102,114', '78,132 92,132 92,152 78,152', '150,132 163,132 163,152 150,152'],
+        rough: 0.12,
+        to: turned,
+      },
+    ],
+    8: [
+      {
+        ...golds,
+        area: ['0,0 300,0 300,60 205,132 205,236 0,236', '430,0 553,0 553,120 470,64', '205,150 553,150 553,236 205,236'],
+        keep: ['116,92 132,92 132,128 116,128', '492,118 508,118 508,146 492,146', '215,40 470,40 470,206 215,206'],
+        to: { spring: 'petal', summer: 'green', winter: 'snow' },
+      },
+      { ...golds, area: ['0,236 553,236 553,310 0,310'], to: { spring: 'petal', summer: 'bare', winter: 'snow' } },
+    ],
+    13: [
+      { ...greens, to: { fall: 'fall', winter: 'snow' } },
+      { ...greens, area: ['0,176 553,176 553,226 0,226'], to: { fall: 'straw', winter: 'straw' } },
+      { ...blossom, white: false, sat: 0.3, area: ['0,210 145,210 145,310 0,310'], to: { fall: 'fall', winter: 'snow' } },
+    ],
+    16: [
+      { ...greens, to: { fall: 'fall', winter: 'snow' } },
+      { ...blossom, hue: [225, 300], sat: 0.2, area: ['0,196 150,196 150,310 0,310'], to: { fall: 'fall', winter: 'snow' } },
+    ],
+    21: [
+      {
+        ...blossom,
+        area: ['372,26 426,24 426,104 390,110 372,90', '434,30 480,20 478,36 452,60 434,66'],
+        to: turned,
+      },
+    ],
+    28: [
+      {
+        ...golds,
+        area: [
+          '0,0 262,0 262,40 205,62 130,86 126,125 0,130',
+          '196,48 312,48 312,196 196,196',
+          '0,176 132,176 132,224 0,224',
+          '498,176 553,176 553,224 498,224',
+        ],
+        to: { spring: 'petal', summer: 'green', winter: 'snow' },
+      },
+      { ...golds, area: ['0,226 553,226 553,310 0,310'], to: { spring: 'petal', summer: 'bare', winter: 'snow' } },
+    ],
+    34: [
+      { ...greens, to: { fall: 'fall', winter: 'snow' } },
+      { ...greens, area: ['120,168 553,176 553,310 230,310'], to: { fall: 'straw', winter: 'straw' } },
+    ],
+  }
+  const termOf = (m) => (m === 3 || m === 4 ? 'spring' : m > 4 && m < 10 ? 'summer' : m > 9 && m < 12 ? 'fall' : 'winter')
+  const homeTerm = { 0: 'spring', 2: 'spring', 6: 'spring', 21: 'spring', 8: 'fall', 28: 'fall' }
+  const maskOf = (areas, w = CW, h = CH) => {
+    const g = sheetOf(w, h).getContext('2d', { willReadFrequently: true })
+    for (const text of areas) {
+      g.beginPath()
+      text.split(' ').forEach((p) => g.lineTo(...p.split(',').map(Number)))
+      g.fill()
+    }
+    return g.getImageData(0, 0, w, h).data
+  }
+  const repainted = new Map()
+  function seasonal(no, term) {
+    const rules = (leaves[no] || []).filter((r) => r.to[term])
+    if (!rules.length || homeTerm[no] === term) return null
+    const key = no + term
+    if (repainted.has(key)) return repainted.get(key)
+    const c = sheetOf(CW, CH),
+      g = c.getContext('2d', { willReadFrequently: true }),
+      pic = gallery[bgName(no)]
+    drawCell(g, pic, no % 9, 0, 0, CW, CH)
+    let made = null
+    try {
+      const shot = g.getImageData(0, 0, CW, CH),
+        d = shot.data,
+        n = CW * CH,
+        lum = new Float32Array(n)
+      for (let i = 0; i < n; i++) lum[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255
+      // 매끈한 하늘과 자글자글한 꽃잎을 가른다.
+      const busy = (i) => {
+        const x = i % CW,
+          y = (i / CW) | 0
+        let lo = 1,
+          hi = 0
+        for (let v = Math.max(0, y - 2); v <= Math.min(CH - 1, y + 2); v++)
+          for (let u = Math.max(0, x - 2); u <= Math.min(CW - 1, x + 2); u++) {
+            const l = lum[v * CW + u]
+            if (l < lo) lo = l
+            if (l > hi) hi = l
+          }
+        return hi - lo
+      }
+      const src = new Uint8ClampedArray(d)
+      for (const r of rules) {
+        const inside = r.area && maskOf(r.area),
+          kept = r.keep && maskOf(r.keep),
+          lut = lutOf(r.to[term])
+        for (let i = 0; i < n; i++) {
+          const j = i * 4
+          if ((inside && !inside[j + 3]) || (kept && kept[j + 3])) continue
+          const R = src[j],
+            G = src[j + 1],
+            B = src[j + 2],
+            hi = Math.max(R, G, B),
+            gap = hi - Math.min(R, G, B),
+            sat = hi ? gap / hi : 0
+          const pale = r.white && sat < 0.12 && hi > 219
+          if (!pale) {
+            if (sat < r.sat || hi < r.val * 255) continue
+            const hue =
+              60 * (hi === R ? ((G - B) / gap + 6) % 6 : hi === G ? (B - R) / gap + 2 : (R - G) / gap + 4)
+            if ((hue - r.hue[0] + 360) % 360 > r.hue[1] - r.hue[0]) continue
+          }
+          if (r.rough && busy(i) < r.rough) continue
+          const at = Math.round(clamp((lum[i] - r.lum[0]) / (r.lum[1] - r.lum[0])) * 255) * 3
+          d[j] = lut[at]
+          d[j + 1] = lut[at + 1]
+          d[j + 2] = lut[at + 2]
+        }
+      }
+      g.putImageData(shot, 0, 0)
+      made = c
+    } catch {
+      // 파일을 바로 연 화면에서는 그림의 색을 읽을 수 없다. 원래 그림으로 둔다.
+    }
+    repainted.set(key, made)
+    if (repainted.size > 8) repainted.delete(repainted.keys().next().value)
+    return made
+  }
+
+  // ── 배경 ──────────────────────────────────────────────
+  // 3x3 장소 그림에서 한 칸. 칸 사이가 번진 두 줄은 잘라 낸다.
+  function drawCell(g, pic, cell, x, y, w, h, shot = [0, 0, 1]) {
+    const cw = pic.naturalWidth / 3 - 4,
+      ch = pic.naturalHeight / 3 - 4
+    g.drawImage(
+      pic,
+      ((cell % 3) * pic.naturalWidth) / 3 + 2 + shot[0] * cw,
+      (Math.floor(cell / 3) * pic.naturalHeight) / 3 + 2 + shot[1] * ch,
+      cw * shot[2],
+      ch * shot[2],
+      x,
+      y,
+      w,
+      h,
+    )
+  }
+  function facts(s, turn = s.turn) {
+    const y = Math.floor(turn / 12)
+    return {
+      turn,
+      year: y,
+      month: ((turn + 2) % 12) + 1,
+      girl: !!s.family.girl,
+      mom: !!s.family.mom,
+      late: y >= 5,
+      name: s.name,
+      area: s.area,
+      // 새 그림의 열(초5–6, 중, 고, 스무 살)과 지금 그림의 열(초3–4, 초5–6, 중, 고)
+      now: y < 4 ? 0 : y < 7 ? 1 : y < 10 ? 2 : 3,
+      old: y < 2 ? 0 : y < 4 ? 1 : y < 7 ? 2 : 3,
+    }
+  }
+  // 거실만 달에 따라 그림이 바뀐다. 이야기가 정한 다른 장소는 그대로 두고 잎 색만 옮긴다.
+  function findPlace(place, o) {
+    let key = place === 0 || place == null || place === '' ? 'living' : place
+    const m = o.month,
+      cold = m > 10 || m < 3
+    if (typeof key === 'string' && key.startsWith('area:')) key = areaArt[+key.slice(5)] || areaArt[0]
+    if (typeof key === 'number') {
+      const no = clamp(Math.round(key), 0, 35)
+      return { key: no, no, name: locationNames[no], light: lightOf[no], bare: true }
+    }
+    const [lib, cell] = key.split(':')
+    if (cell) {
+      const [no, name] = spare[lib]?.[cell - 1] || [0, locationNames[0]]
+      return { key, no, name, art: [lib, cell - 1], glow: 'd', light: lightOf[no] }
+    }
+    const row = places[key] || places.living
+    let [name, no, art, glow, fix = {}] = row
+    if (key === 'living') {
+      if (cold) return { key, no: 31, name, light: 'l' }
+      if (m === 3 || m === 4) return { key, no: 0, name, light: 's' }
+    }
+    if (key === 'room') art = 'rooms:' + (o.year >= 10 ? 8 : (o.girl ? 1 : 4) + Math.min(o.now, 2))
+    // 눈 덮인 정류장은 겨울에만 어울린다. 다른 철에는 밤거리로 대신한다.
+    if (key === 'busStop' && m < 12 && m > 2) no = 3
+    if (key === 'gate' && m !== 3 && m !== 4 && m !== 5) art = null
+    const spot = { key, no, name, light: lightOf[no], ...fix }
+    if (fix.light) {
+      spot.wash = fix.light
+      spot.light = { dawn: 'c', lamp: 'l' }[fix.light] || 'n'
+    }
+    if (art) {
+      const [sheet, i] = art.split(':')
+      spot.art = [sheet, i - 1]
+      spot.glow = glow
+    }
+    return spot
+  }
+  // 새 그림이 손에 있으면 그것을, 아니면 지금 그림이나 코드로 그린 장면을 고른다.
+  function settle(spot) {
+    if (spot.art && listed(spot.art[0])) {
+      if (inHand.has(spot.art[0]))
+        return { ...spot, sheet: spot.art[0], cell: spot.art[1], fresh: true, light: spot.glow, wash: '', shot: null }
+      fetchArt(spot.art[0], true)
+    }
+    return { ...spot, sheet: bgName(spot.no), cell: spot.no % 9, fresh: false }
+  }
+  const backs = new Map()
+  function backdrop(spot, term, sky) {
+    const drawn = !spot.fresh && spot.draw && sketches[spot.draw]
+    const wash = [spot.wash, sky].filter(Boolean).join('+')
+    const key = [drawn ? spot.draw : spot.sheet + spot.cell, spot.fresh ? '' : term, wash, spot.shot || ''].join('/')
+    const old = backs.get(key)
+    if (old) {
+      backs.delete(key)
+      backs.set(key, old)
+      return old
+    }
+    const c = sheetOf(W, H),
+      g = c.getContext('2d')
+    g.imageSmoothingEnabled = false
+    if (drawn) drawn(g)
+    else {
+      const pic = gallery[spot.sheet]
+      if (!pic || !inHand.has(spot.sheet)) return null
+      const painted = !spot.fresh && seasonal(spot.no, term)
+      if (painted) {
+        const [x, y, k] = spot.shot || [0, 0, 1]
+        g.drawImage(painted, x * CW, y * CH, k * CW, k * CH, 0, 0, W, H)
+      } else drawCell(g, pic, spot.cell, 0, 0, W, H, spot.shot || undefined)
+    }
+    if (!spot.fresh && !drawn && outside.has(spot.no) && spot.no !== 12) {
+      if (term === 'winter') cover(g, '#e2e8fb', 'multiply')
+      if (term === 'fall') cover(g, '#fff0dc', 'multiply')
+    }
+    for (const kind of new Set(wash.split('+'))) repaintLight(g, kind, spot)
+    backs.set(key, c)
+    if (backs.size > 6) backs.delete(backs.keys().next().value)
+    return c
+  }
+  function cover(g, col, mode = 'source-over', alpha = 1) {
+    g.save()
+    g.globalCompositeOperation = mode
+    g.globalAlpha = alpha
+    g.fillStyle = col
+    g.fillRect(0, 0, W, H)
+    g.restore()
+  }
+  function halo(g, x, y, r, col, alpha = 1) {
+    const light = g.createRadialGradient(x, y, 0, x, y, r)
+    light.addColorStop(0, col)
+    light.addColorStop(1, 'rgba(0,0,0,0)')
+    g.save()
+    g.globalCompositeOperation = 'screen'
+    g.globalAlpha = alpha
+    g.fillStyle = light
+    g.fillRect(x - r, y - r, r * 2, r * 2)
+    g.restore()
+  }
+  const slope = (g, ...cols) => {
+    const line = g.createLinearGradient(0, 0, 0, H)
+    cols.forEach((c, i) => line.addColorStop(i / (cols.length - 1), c))
+    return line
+  }
+  // 밤으로 바꿀 때 켤 등불 [x, y, 반지름]과 불 켜진 창 [x, y]. 553x310 칸 기준이다.
+  const lamps = {
+    21: { lamp: [[430, 176, 170], [290, 4, 70]], lit: [[437, 62], [446, 62], [458, 78], [474, 62], [448, 91], [474, 92]] },
+    15: { lamp: [[258, 170, 100], [328, 176, 70], [403, 182, 80], [486, 168, 90]], lit: [] },
+    6: { lamp: [[116, 100, 90], [85, 142, 46], [156, 141, 46], [214, 136, 30], [264, 136, 30]], lit: [] },
+    24: { lamp: [[320, 6, 200]], lit: [[60, 78], [78, 92], [170, 100]] },
+    0: { lamp: [[410, 90, 150]], lit: [] },
+    2: { lamp: [[455, 10, 190]], lit: [] },
+    5: { lamp: [[300, 60, 170]], lit: [] },
+    16: { lamp: [[78, 96, 90]], lit: [[176, 118], [250, 120], [300, 90], [372, 60], [420, 96], [460, 40], [505, 74]] },
+    13: { lamp: [[330, 100, 120]], lit: [[376, 96], [402, 92], [440, 88]] },
+    28: { lamp: [[152, 137, 60], [494, 132, 60]], lit: [] },
+    30: { lamp: [[152, 20, 110], [212, 34, 110]], lit: [] },
+  }
+  const K = W / CW
+  // 창유리 자리만 남기고 가린다. 화분과 스탠드는 구멍으로 빼 둔다.
+  function glass(g, spot) {
+    const [sx, sy, sk] = (!spot.fresh && spot.shot) || [0, 0, 1],
+      list = panes[spot.no]
+    g.beginPath()
+    for (const one of Array.isArray(list[0]) ? list : [list]) {
+      for (let i = 0; i < one.length; i += 2)
+        g[i ? 'lineTo' : 'moveTo'](((one[i] - sx) / sk) * W, ((one[i + 1] - sy) / sk) * H)
+      g.closePath()
+    }
+    g.clip('evenodd')
+  }
+  // 등을 켠 부엌과 자습실. 창밖만 밤이고 식탁 둘레는 환하다.
+  function lampLight(g, spot, at, zoom) {
+    const { lamp = [], lit = [] } = lamps[spot.no] || {}
+    if (panes[spot.no]) {
+      g.save()
+      glass(g, spot)
+      cover(g, '#4c56a6', 'multiply')
+      cover(g, '#232a66', 'source-over', 0.42)
+      for (const [x, y] of lit) {
+        g.fillStyle = '#ffd982'
+        g.fillRect(...at(x, y), 6 * zoom, 7 * zoom)
+      }
+      g.restore()
+    }
+    const [[lx, ly]] = lamp.length ? lamp : [[CW / 2, CH / 2]],
+      [x, y] = at(lx, ly)
+    const pool = g.createRadialGradient(x, y, 40, x, y, W * 0.86)
+    pool.addColorStop(0, '#fff0cf')
+    pool.addColorStop(0.36, '#f0c4a2')
+    pool.addColorStop(0.72, '#a9809c')
+    pool.addColorStop(1, '#75618f')
+    cover(g, pool, 'multiply')
+    halo(g, x, y, 420, '#7a4218', 0.8)
+  }
+  function repaintLight(g, kind, spot) {
+    const dark = 'nxlm'.includes(lightOf[spot.no]) && !spot.fresh
+    const [sx, sy, sk] = (!spot.fresh && spot.shot) || [0, 0, 1],
+      at = (x, y) => [((x / CW - sx) / sk) * W, ((y / CH - sy) / sk) * H]
+    if (kind === 'lamp') return lampLight(g, spot, at, K / sk)
+    if (kind === 'night' && !dark) {
+      cover(g, slope(g, '#40418a', '#565098', '#4a3f7c'), 'multiply')
+      const { lamp = [], lit = [] } = (!spot.fresh && lamps[spot.no]) || {}
+      for (const [x, y] of lit) {
+        g.fillStyle = '#ffd982'
+        g.fillRect(...at(x, y), (6 * K) / sk, (7 * K) / sk)
+      }
+      for (const [x, y, r] of lamp) {
+        halo(g, ...at(x, y), (r * K) / sk, '#c9762f', 0.95)
+        halo(g, ...at(x, y), (r * K * 0.45) / sk, '#ffcf80', 0.55)
+      }
+    }
+    if (kind === 'dusk' && !dark && lightOf[spot.no] !== 's') {
+      cover(g, slope(g, '#ffb68a', '#f4a08c', '#c98aa6'), 'multiply')
+      halo(g, W * 0.72, H * 0.3, 460, '#a4502a', 0.7)
+    }
+    if (kind === 'dawn') {
+      cover(g, slope(g, '#4a5596', '#c98f94', '#5d5a92'), 'multiply')
+      halo(g, W * 0.42, H * 0.52, 420, '#8a4a30', 0.8)
+    }
+    if (kind === 'rain') cover(g, dark ? '#b7bbdb' : slope(g, '#8d97bd', '#a4a8c6', '#8f8fb4'), 'multiply')
+    if (kind === 'snow') cover(g, dark ? '#dfe4fa' : '#ccd6f2', 'multiply')
+  }
+  // 코드로 그린 장면
+  const sketches = {}
+
+  // ── 인물 ──────────────────────────────────────────────
+  // 칸마다 가까운 눈 상자, 먼 눈 상자, 정수리, 턱, 아래 끝. 웃느라 감은 눈은 얼굴 가운데만 적는다.
+  // 새 그림은 눈 자리를 모르니 눈을 깜빡이지 않는다. 여기에 줄을 더하면 깜빡인다.
+  const faces = {
+    kids: `217 188 259 223 303 179 332 213 53 300 435 / 207 150 249 183 290 145 319 177 29 268 435 /
+      223 155 268 187 305 170 332 201 17 278 435 / 200 136 245 166 287 136 316 165 8 258 435 /
+      210 178 251 212 299 169 327 204 36 300 434 / 204 148 247 178 289 160 315 189 13 278 435 /
+      204 146 245 175 284 163 312 191 9 280 434 / 203 134 246 157 288 145 319 165 4 272 434`,
+    quiet: `209 242 256 263 294 243 322 265 51 328 437 / 203 209 249 233 286 215 315 238 33 300 437 /
+      218 214 265 239 298 225 326 247 5 320 437 / 217 157 259 183 299 148 329 172 14 268 437 /
+      207 224 253 249 293 225 322 250 29 322 440 / 203 184 248 210 284 198 311 221 7 297 439 /
+      211 188 253 214 287 209 315 231 9 308 439 / 222 145 266 163 304 164 330 183 4 283 439`,
+    cheer: `260 37 300 439 / 179 148 225 184 265 126 297 159 13 272 439 / 280 12 295 439 /
+      177 134 224 168 269 116 302 142 8 268 439 / 261 18 297 441 / 187 140 232 177 273 129 305 163 6 283 440 /
+      240 5 290 441 / 187 132 230 168 278 118 313 151 5 275 441`,
+    phone: `242 195 287 225 313 217 340 243 8 288 440 / 203 181 249 211 280 198 308 223 14 290 440 /
+      202 191 247 218 276 211 303 234 13 298 440 / 207 178 251 202 283 200 310 219 11 293 440 /
+      236 166 279 193 307 188 334 211 3 277 442 / 209 147 251 174 282 169 310 193 3 272 442 /
+      209 150 246 175 276 178 303 200 3 276 442 / 218 141 261 166 292 168 319 190 3 276 442`,
+    focus: `222 252 265 282 303 257 331 285 59 340 442 / 217 229 260 260 296 236 325 264 47 325 442 /
+      244 238 290 269 321 253 350 278 17 335 443 / 238 224 285 253 320 237 349 262 32 322 442 /
+      217 236 261 268 298 245 326 272 44 322 442 / 214 222 256 253 288 237 317 263 26 322 442 /
+      218 219 261 248 293 241 320 262 25 326 442 / 238 216 281 242 316 236 342 255 22 328 442`,
+    family: `217 162 259 194 298 152 326 182 33 280 437 / 220 169 260 197 296 154 324 183 30 287 437 /
+      214 155 253 175 293 145 320 164 19 283 437 / 215 155 252 177 291 144 318 168 16 282 437 /
+      222 147 260 175 300 142 327 172 17 279 439 / 207 152 245 183 287 141 316 171 26 283 439 /
+      202 150 245 182 285 141 314 172 16 278 439 / 230 163 273 194 313 149 341 180 14 281 439`,
+    years: `234 181 277 204 313 166 340 189 33 297 438 / 229 182 269 205 306 165 331 190 27 297 438 /
+      220 164 261 187 298 153 325 174 16 292 438 / 233 196 273 211 311 190 333 205 16 310 438 /
+      214 148 259 178 299 139 329 168 14 272 442 / 217 145 257 173 296 131 324 160 16 268 442 /
+      209 144 245 169 286 140 312 165 6 276 442 / 215 134 252 155 290 133 316 156 6 272 442`,
+  }
+  for (const [name, text] of Object.entries(faces))
+    faces[name] = text.split('/').map((row) => {
+      const n = row.trim().split(/\s+/).map(Number)
+      if (n.length < 11) return { cx: n[0], top: n[1], chin: n[2], bot: n[3] }
+      return { near: n.slice(0, 4), far: n.slice(4, 8), cx: (n[0] + n[6]) / 2 - 8, top: n[8], chin: n[9], bot: n[10] }
+    })
+  function faceOf(sheet, idx) {
+    if (sheet !== 'hood') return faces[sheet]?.[idx] || { cx: 245, top: 18, chin: 285, bot: 434 }
+    const [from, i, dx, dy] = sewing[idx],
+      f = faces[from][i],
+      move = (e) => e && [e[0] + dx, e[1] + dy, e[2] + dx, e[3] + dy]
+    return { near: move(f.near), far: move(f.far), cx: f.cx + dx, top: f.top + dy, chin: f.chin + dy, bot: 436 }
+  }
+  // 칸에서 잘라 올 자리. focus 아랫줄은 윗칸 그림이 번져 있어 조금 더 내려 자른다.
+  function cellBox(sheet, idx) {
+    const pic = gallery[sheet],
+      w = pic.naturalWidth / 4,
+      h = pic.naturalHeight / 2,
+      skip = sheet === 'focus' && idx > 3 ? 16 : 4
+    return [(idx % 4) * w + 3, Math.floor(idx / 4) * h + skip, w - 6, h - skip - 1, skip, CELL / w]
+  }
+  // ── 집 옷 ─────────────────────────────────────────────
+  // 중고등학생이 집에서도 교복을 입지 않게 한다. 새 그림이 오기 전에는 후드 차림의 몸에 얼굴만 옮겨 붙인다.
+  // [얼굴 시트, 칸, 옮길 거리 x, y, 오릴 자리, 몸 시트, 칸, 몸을 내릴 거리, 덧칠할 색과 자리]
+  const sewing = {
+    g2smile: [
+      'kids', 2, 20, -8,
+      `0,0 444,0 444,302 318,302 316,284 300,263 284,274 262,279 254,284 250,300 244,311 234,309 205,294 180,281
+       176,266 160,268 152,268 146,284 134,300 128,314 104,322 88,332 78,342 64,342 40,320 0,320`,
+      'kids', 1, 0,
+    ],
+    g2laugh: [
+      'cheer', 2, -12, -12,
+      `0,0 444,0 444,318 345,318 340,292 326,300 300,300 296,304 288,322 270,328 248,325 232,314 213,300 211,290
+       190,284 160,274 148,290 142,312 128,326 112,336 98,354 88,370 80,388 73,404 66,416 58,421 34,408 8,370 0,340`,
+      'kids', 1, 14,
+    ],
+    g2worry: [
+      'quiet', 2, 26, -20,
+      `0,0 444,0 444,330 312,330 316,300 312,274 300,286 280,303 262,316 250,317 238,312 232,326 228,335 212,323
+       195,311 178,300 176,280 170,262 150,262 140,276 134,300 120,314 98,326 80,336 66,348 56,356 40,330 30,300 0,300`,
+      'kids', 1, 24,
+      [
+        ['#fbbd93', '246,298 256,288 268,297 268,322 248,322'],
+        ['#d08d6c', '238,277 262,292 274,296 272,303 262,309 250,304'],
+        ['#2a1622', '198,324 198,262 200,234 204,234 203,262 202,324'],
+        ['#2a1622', '271,295 275,295 274,308 272,326 268,326 270,308'],
+      ],
+    ],
+    b2smile: [
+      'kids', 6, 12, 4,
+      `0,0 444,0 444,204 318,204 312,214 302,240 286,260 262,283 238,284 222,277 205,267 188,254 178,243 168,226
+       156,222 149,246 148,268 144,268 138,250 124,214 100,190 0,190`,
+      'kids', 5, 0,
+    ],
+    b2laugh: [
+      'cheer', 6, 9, -3,
+      `0,0 444,0 444,236 320,236 316,250 304,272 290,288 262,294 240,290 212,282 194,274 176,266 163,256 155,262
+       154,294 146,296 134,284 112,274 84,256 0,252`,
+      'kids', 5, 0,
+    ],
+    b2worry: [
+      'quiet', 6, 10, -10,
+      `0,0 444,0 444,262 312,262 300,272 284,288 262,306 248,314 234,313 220,307 205,297 190,284 178,268 163,268
+       157,257 144,262 133,250 118,222 100,200 0,200`,
+      'kids', 5, 16,
+      [['#1c1019', '148,247 156,238 164,249 167,262 164,297 158,297 159,262']],
+    ],
+    g3smile: [
+      'kids', 3, 8, 14,
+      `0,0 444,0 444,330 352,330 336,262 300,250 288,262 262,262 244,258 222,248 204,240 190,228 186,262 178,274
+       160,290 140,304 118,316 96,328 0,330`,
+      'quiet', 3, 0,
+    ],
+    g3laugh: [
+      'cheer', 3, 18, 4,
+      `0,0 444,0 444,196 344,196 340,262 312,270 300,271 242,271 222,265 200,256 184,247 178,262 178,296 160,316
+       140,322 110,322 88,332 0,340`,
+      'quiet', 3, 0,
+    ],
+    g3focus: [
+      'focus', 3, 8, -30,
+      `0,0 444,0 444,262 382,266 377,272 378,300 384,330 368,390 348,390 346,300 343,272 334,284 312,306 290,321
+       276,325 262,323 248,314 236,305 222,293 210,280 203,262 188,262 172,272 158,284 140,292 110,296 92,294
+       74,282 62,262 0,262`,
+      'quiet', 3, 24,
+      [
+        ['#1c1019', '159,257 178,243 196,228 209,228 206,240 202,254 202,265 186,265 172,264'],
+        ['#cd8765', '208,229 212,229 218,243 229,260 243,275 258,287 270,297 262,296 250,292 236,287 222,279 210,271 200,265 202,252 206,240'],
+        ['#1c1019', '298,291 316,277 320,284 310,293'],
+      ],
+    ],
+    b3smile: [
+      'kids', 7, 9, 12,
+      `0,0 444,0 444,190 324,190 322,214 312,240 296,260 284,274 262,276 246,272 222,262 200,249 186,237 176,222
+       161,219 160,240 158,262 152,262 146,248 140,226 120,200 0,200`,
+      'quiet', 7, 0,
+    ],
+    b3laugh: [
+      'cheer', 7, 4, 6,
+      `0,0 444,0 444,222 336,222 334,240 322,266 306,280 262,281 240,275 212,267 194,260 180,250 169,254 164,270
+       155,282 140,268 112,258 80,240 0,240`,
+      'quiet', 7, 0,
+    ],
+    b3focus: [
+      'focus', 7, -6, -20,
+      `0,0 444,0 444,262 352,262 336,280 314,300 298,312 284,322 272,331 258,331 240,323 226,312 212,299 200,284
+       191,268 186,260 166,260 161,252 157,246 130,230 0,230`,
+      'quiet', 7, 18,
+      [
+        ['#cd8765', '162,232 181,232 185,245 192,258 203,272 196,269 187,259 181,247 162,247'],
+        ['#1c1019', '157,237 163,237 162,256 160,286 155,288 158,262'],
+      ],
+    ],
+  }
+  // 몸 쪽의 본. front 는 얼굴 앞으로 다시 덮는 후드, off 는 몸에서 떼어 낼 원래 머리, dye 는 물들일 옷이다.
+  const patterns = {
+    kids1: {
+      front: `58,444 60,434 64,420 72,404 80,397 72,388 66,376 68,356 76,336 86,326 100,319 104,298 110,291 122,285
+              140,281 164,281 180,287 200,297 216,307 232,319 244,328 254,334 264,336 276,335 272,328 266,320 268,306
+              272,297 280,299 292,304 304,308 310,318 316,323 326,322 334,330 343,342 344,352 352,360 362,378 374,402
+              382,424 386,444`,
+      neck: '198,232 240,262 272,274 270,300 266,320 272,332 262,338 250,335 230,320 204,302 198,298',
+      dye: ['#7f9fcd', '0,0 444,0 444,444 0,444'],
+    },
+    kids5: {
+      off: `0,0 444,0 444,284 262,284 247,279 232,272 215,265 200,255 188,243 177,226 168,224 160,240 159,258 160,266
+            159,278 148,274 0,270`,
+      dye: [
+        '#5476c4',
+        `0,444 0,266 148,266 159,277 160,291 180,297 200,308 224,323 240,334 246,326 243,318 246,298 252,288 444,284
+         444,444`,
+      ],
+    },
+    quiet3: {
+      front: `54,444 58,420 64,395 66,383 62,370 62,350 66,336 80,322 86,305 92,290 102,277 112,274 160,275 178,281
+              200,292 220,306 240,322 262,342 284,342 270,330 274,310 278,299 290,299 302,305 318,305 334,311 346,325
+              352,339 364,351 371,366 369,376 380,387 396,409 412,440 412,444`,
+    },
+    quiet7: {
+      off: '0,0 444,0 444,268 292,268 262,262 240,256 215,246 192,232 182,214 164,214 158,266 148,270 0,268',
+    },
+  }
+  const PADX = 14
+  const trace = (g, text, dx, dy) => {
+    for (const [i, p] of text.trim().split(/\s+/).entries()) {
+      const [x, y] = p.split(',').map(Number)
+      g[i ? 'lineTo' : 'moveTo'](PADX + x + dx, y + dy)
+    }
+    g.closePath()
+  }
+  function pasteCell(g, name, i, dx = 0, dy = 0) {
+    const [sx, sy, sw, sh, skip, k] = cellBox(name, i)
+    g.drawImage(gallery[name], sx, sy, sw, sh, PADX + 3 * k + dx, skip * k + dy, sw * k, sh * k)
+  }
+  function stitch(g, key) {
+    const [sheet, idx, dx, dy, face, body, at, low, mend = []] = sewing[key],
+      { front, off, neck, dye } = patterns[body + at]
+    const cloth = sheetOf(g.canvas.width, g.canvas.height),
+      c = cloth.getContext('2d')
+    pasteCell(c, body, at, 0, low)
+    if (dye) {
+      // 자란 아이는 어릴 때와 다른 색 후드를 입는다. 밝기와 주름은 그대로 둔다.
+      c.save()
+      c.beginPath()
+      trace(c, dye[1], 0, low)
+      c.clip()
+      c.globalCompositeOperation = 'color'
+      c.fillStyle = dye[0]
+      c.fillRect(0, 0, cloth.width, cloth.height)
+      c.restore()
+      c.globalCompositeOperation = 'destination-in'
+      pasteCell(c, body, at, 0, low)
+    }
+    const put = (draw, area, x, y, flip) => {
+      g.save()
+      g.beginPath()
+      if (flip) g.rect(0, 0, cloth.width, cloth.height)
+      trace(g, area, x, y)
+      g.clip(flip ? 'evenodd' : 'nonzero')
+      draw()
+      g.restore()
+    }
+    const wear = () => g.drawImage(cloth, 0, 0)
+    if (off) put(wear, off, 0, low, true)
+    else if (neck) {
+      g.beginPath()
+      trace(g, neck, 0, low)
+      g.fillStyle = '#fbbd93'
+      g.fill()
+      g.fillStyle = '#2a1622'
+      g.fillRect(PADX + 198, 240 + low, 4, 60)
+    } else wear()
+    put(() => pasteCell(g, sheet, idx, dx, dy), face, dx, dy)
+    for (const [col, area] of mend) {
+      g.beginPath()
+      trace(g, area, 0, 0)
+      g.fillStyle = col
+      g.fill()
+    }
+    if (front) put(wear, front, 0, low)
+  }
+  const baked = new Map()
+  // 인물 한 칸에 그림자, 장소의 빛, 눈꺼풀, 홍조까지 얹어 구워 둔다. 매 장면 다시 칠하지 않는다.
+  function bake(sheet, idx, { tint = '', lids = 0, blush = false, tear = false } = {}) {
+    const key = [sheet, idx, tint, lids, blush, tear].join()
+    const old = baked.get(key)
+    if (old) {
+      baked.delete(key)
+      baked.set(key, old)
+      return old
+    }
+    const c = sheetOf(Math.ceil(CELL) + PADX * 2, Math.ceil(CELL)),
+      g = c.getContext('2d')
+    if (sheet === 'hood') stitch(g, idx)
+    else pasteCell(g, sheet, idx)
+    const f = faceOf(sheet, idx)
+    if (f.near && lids) for (const eye of [f.near, f.far]) shutEye(g, eye, lids)
+    if (f.near && blush) for (const [i, eye] of [f.near, f.far].entries()) redden(g, eye, i)
+    if (f.near && tear) weep(g, f.near)
+    if (tint) {
+      const m = sheetOf(c.width, c.height),
+        t = m.getContext('2d')
+      t.drawImage(c, 0, 0)
+      t.globalCompositeOperation = 'multiply'
+      t.fillStyle = tint
+      t.fillRect(0, 0, m.width, m.height)
+      t.globalCompositeOperation = 'destination-in'
+      t.drawImage(c, 0, 0)
+      g.clearRect(0, 0, c.width, c.height)
+      g.drawImage(m, 0, 0)
+    }
+    // 배경과 떨어져 보이도록 옅은 그림자를 뒤에 깐다.
+    const shade = sheetOf(c.width, c.height),
+      d = shade.getContext('2d')
+    d.drawImage(c, 0, 0)
+    d.globalCompositeOperation = 'source-in'
+    d.fillStyle = '#1d1230'
+    d.fillRect(0, 0, c.width, c.height)
+    g.globalCompositeOperation = 'destination-over'
+    g.globalAlpha = 0.26
+    g.drawImage(shade, -9, 6)
+    baked.set(key, c)
+    if (baked.size > 28) baked.delete(baked.keys().next().value)
+    return c
+  }
+  // 눈꺼풀. 뺨의 살색을 끌어올려 덮고, 속눈썹 줄을 아래로 옮겨 그린다. 1 반쯤, 2 감음.
+  function shutEye(g, [x0, y0, x1, y1], lids) {
+    const w = x1 - x0,
+      h = y1 - y0,
+      lash = h * 0.34,
+      drop = lids === 2 ? h * 0.52 : h * 0.24
+    const from = sheetOf(w, Math.ceil(h)),
+      f = from.getContext('2d')
+    f.drawImage(g.canvas, PADX + x0, y0, w, h, 0, 0, w, h)
+    const cover = lids === 2 ? h * 1.02 : drop + lash * 0.5
+    g.drawImage(g.canvas, PADX + x0 + w * 0.12, y1 + 3, w * 0.76, 3, PADX + x0, y0, w, cover)
+    if (lids === 2) {
+      // 감은 눈은 속눈썹을 뒤집어 아래로 처지게 한다.
+      g.save()
+      g.translate(PADX + x0, y0 + drop + lash)
+      g.scale(1, -1)
+      g.drawImage(from, 0, 0, w, lash, 0, 0, w, lash)
+      g.restore()
+    } else g.drawImage(from, 0, 0, w, lash, PADX + x0, y0 + drop, w, lash)
+  }
+  function redden(g, [x0, , x1, y1], far) {
+    g.save()
+    g.strokeStyle = '#f0625f'
+    g.globalAlpha = 0.6
+    g.lineWidth = 2.4
+    const n = far ? 3 : 4,
+      gap = (x1 - x0) / (n + 1.5)
+    g.beginPath()
+    for (let i = 0; i < n; i++) {
+      const x = PADX + x0 + gap * (i + 1)
+      g.moveTo(x + 6, y1 + 10)
+      g.lineTo(x - 3, y1 + 22)
+    }
+    g.stroke()
+    g.restore()
+  }
+  function weep(g, [x0, , , y1]) {
+    const x = PADX + x0 + 9
+    g.fillStyle = '#9fd4f5'
+    g.fillRect(x - 3, y1 + 2, 6, 11)
+    g.fillRect(x - 5, y1 + 8, 10, 7)
+    g.fillStyle = '#ffffff'
+    g.fillRect(x - 3, y1 + 8, 3, 4)
+  }
+  // 인물을 가로 띠로 나눠 그린다. 몸은 붙박이고 어깨와 고개만 움직여 이음매가 보이지 않는다.
+  function drawStrips(g, img, x, base, size, flip, bend, alpha = 1) {
+    const k = size / CELL,
+      top = base - size,
+      left = x - size / 2 - PADX * k,
+      w = img.width * k,
+      gap = 4
+    g.save()
+    g.globalAlpha *= alpha
+    g.imageSmoothingEnabled = true
+    if (flip) {
+      g.translate(x * 2, 0)
+      g.scale(-1, 1)
+    }
+    let y = Math.floor(top - 16)
+    const at = (v) => {
+      const u = (base - v) / size,
+        [dx, dy] = bend(u)
+      return [dx, (v - dy - top) / k]
+    }
+    let [dx, from] = at(y)
+    for (; y < H; y += gap) {
+      const [nx, to] = at(y + gap)
+      if (to > 0 && from < CELL && to > from) g.drawImage(img, 0, from, img.width, to - from, left + dx, y, w, gap)
+      dx = nx
+      from = to
+    }
+    g.restore()
+  }
+  // 배역의 그림 후보. 앞의 것일수록 좋고, 아직 없으면 다음 것을 쓴다.
+  const people = {
+    teacher: { art: () => [['family', 5]], sad: () => [['people1', 5]] },
+    teacherM: { art: () => [['people1', 4]] },
+    tutor: { art: () => [['family', 4]] },
+    crush: { art: (o) => [['family', o.girl ? 6 : 7]] },
+    friend: { art: (o) => [['buddy', o.now + (o.girl ? 0 : 4)], ['family', o.girl ? 7 : 6]], grows: true },
+    grandma: { art: () => [['people1', 0]], sad: () => [['people1', 1]] },
+    grandpa: { art: () => [['people2', 0]] },
+    choi: { art: () => [['people1', 2]] },
+    moms: { art: () => [['people1', 3]] },
+    boss: { art: () => [['people1', 6]] },
+    neighborDad: { art: () => [['people1', 7]] },
+    doctor: { art: () => [['people2', 1]] },
+    discipline: { art: () => [['people2', 2]] },
+    nurse: { art: () => [['people2', 3]] },
+    interviewer: { art: () => [['people2', 4]] },
+    counselor: { art: () => [['people2', 5]] },
+    consultant: { art: () => [['people2', 6]] },
+    cook: { art: () => [['people2', 7]] },
+    rival: { art: (o) => [['buddy2', (o.girl ? 0 : 2) + (o.now > 1 ? 1 : 0)]] },
+    mate: { art: (o) => [['buddy2', o.girl ? 4 : 5]] },
+  }
+  const sad = new Set(['listen', 'tired', 'awkward', 'tears', 'upset'])
+  // 새 표정 그림이 없을 때 부모가 쓸 얼굴. 중년 엄마의 옛 언짢은 그림은 화난 얼굴이라 위로하는 자리에 쓰지 않는다.
+  const tones = {
+    smile: ['', 0, 'family family family family'],
+    listen: ['momdad1', 0, 'years family years years'],
+    tired: ['momdad1', 4, 'years family years years'],
+    awkward: ['momdad2', 0, 'family family years family'],
+    tears: ['momdad2', 4, 'years family years years'],
+    nag: ['momdad3', 0, 'years years years years'],
+    call: ['momdad3', 4, 'family family family family'],
+    upset: ['', 0, 'years years years years'],
+    think: ['momdad4', 0, 'years family years years'],
+    work: ['momdad4', 4, 'family family family family'],
+  }
+  function parentArt(o, mine, tone, atWork) {
+    const i = (mine === o.mom ? 0 : 2) + (o.late ? 1 : 0)
+    const [sheet, shift, olds] = tones[tone] || tones.smile
+    const list = []
+    if (atWork && (tone === 'smile' || !tones[tone])) list.push(['momdad4', i + 4])
+    if (sheet) list.push([sheet, i + shift])
+    const old = olds.split(' ')[i]
+    list.push([old, i, { lids: old === 'family' && tone === 'tired' ? 1 : 0, tear: tone === 'tears' }])
+    return list
+  }
+  const homely = new Set(
+    `living room roomDay desk kitchen kitchenNight door shutDoor dinner paper chat fridge screen elevator moving
+     grandma carBack wayHome shadows umbrella playground river riverBike store snack lunchbox ward ruler drawer`.split(/\s+/),
+  )
+  // 책상 앞에서 조는 아이는 책을 펴 둔 채 눈이 감긴다.
+  const seated = new Set('academy academyDesk liveClass studyCafe library classroom lab editRoom examRoom'.split(' '))
+  function childArt(o, face, home, desk) {
+    const row = o.girl ? 0 : 4,
+      fresh = (sheet) => [sheet, o.now + row],
+      old = (sheet, look) => [sheet, o.old + row, look],
+      phone = (low) => (o.old > 1 ? [['phone', o.old - 2 + (o.girl ? 0 : 2) + (low ? 4 : 0)]] : []),
+      // 스무 살이 교복을 입고 나오지 않게 한다. 집 옷 그림이 오기 전에는 후드 차림에서 얼굴만 바꾼다.
+      casual = home || o.year >= 10
+    const own = (look) => {
+      const key = (o.girl ? 'g' : 'b') + o.old + look
+      return casual && sewing[key] ? [['hood', key]] : []
+    }
+    switch (face) {
+      case 'uneasy':
+        return [fresh('uneasy'), ...own('worry'), old('quiet')]
+      case 'sulky':
+        return [fresh('sulky'), ...(o.year >= 10 ? [] : phone(true)), ...own('worry'), old('quiet')]
+      case 'sleepy':
+        if (desk) return [fresh('sleepy'), old('focus', { lids: 2 })]
+        return [fresh('sleepy'), ...own('worry').map(([a, b]) => [a, b, { lids: 1 }]), old('quiet', { lids: 1 })]
+      case 'giggle':
+        return [fresh('giggle'), ...(o.year >= 10 ? own('laugh') : phone(false)), old('cheer')]
+      case 'focus':
+        return casual ? [fresh('homefocus'), ...own('focus'), old('focus')] : [old('focus')]
+      case 'quiet':
+        return [...own('worry'), old('quiet')]
+      case 'cheer':
+        return [...own('laugh'), old('cheer')]
+      case 'proud':
+        return [fresh('proud'), ...own('laugh'), old('cheer')]
+      case 'startled':
+        return [fresh('startled'), ...own('worry'), old('quiet')]
+      case 'shy':
+        return [...(o.year >= 10 ? own('smile') : phone(false)), old('kids')].map(([a, b]) => [a, b, { blush: true }])
+      case 'school':
+        // 아침 식탁처럼 집이어도 학교 갈 차림일 때가 있다.
+        if (o.year < 10) return [old('kids')]
+      // 재수생은 교복이 없으니 집 옷으로 이어진다.
+      default:
+        return casual ? [fresh('home'), ...own('smile'), old('kids')] : [old('kids')]
+    }
+  }
+  // ── 배역과 자리 ───────────────────────────────────────
+  const oldWho = { self: 'me', parents: 'couple', selfOnly: 'meOnly', all: 'family' }
+  // 왼쪽에 설 사람부터. 셋이면 아이가 가운데 앞에 선다.
+  const casts = {
+    me: 'me child',
+    partner: 'partner child',
+    couple: 'me partner',
+    meOnly: 'me',
+    partnerOnly: 'partner',
+    family: 'me child partner',
+    child: 'child',
+    friend: 'child friend',
+    crush: 'child crush',
+    rival: 'child rival',
+    mate: 'child mate',
+    teacher: 'teacher child',
+    teacherMe: 'teacher me',
+    teacherM: 'teacherM me',
+    tutor: 'tutor child',
+    grandma: 'grandma child',
+    grandmaMe: 'grandma me',
+    grandpa: 'grandpa child',
+    choi: 'choi me',
+    moms: 'moms me',
+    boss: 'boss me',
+    neighborDad: 'neighborDad me',
+    doctor: 'doctor child',
+    nurse: 'nurse child',
+    discipline: 'discipline child',
+    interviewer: 'interviewer child',
+    counselor: 'counselor child',
+    consultant: 'consultant me',
+    cook: 'cook me',
+    none: '',
+    grad: 'grad',
+    later: 'later',
+    prayer: 'me',
+  }
+  const roleNames = {
+    teacher: '선생님',
+    teacherM: '선생님',
+    tutor: '과외 선생님',
+    friend: '친구',
+    crush: '좋아하는 아이',
+    grandma: '할머니',
+    grandpa: '할아버지',
+    choi: '최 실장',
+    moms: '이웃 엄마',
+    boss: '박 부장',
+    neighborDad: '이웃집 아빠',
+    doctor: '의사 선생님',
+    nurse: '보건 선생님',
+    discipline: '학생부 선생님',
+    interviewer: '면접관',
+    counselor: '상담 선생님',
+    consultant: '원서 상담사',
+    cook: '아주머니',
+    rival: '전교 일등',
+    mate: '점심 짝',
+  }
+  const schoolish = new Set(
+    `street academy academyDesk carsNight liveClass studyCafe library subway busStop gate classroom meeting hallway
+     lab field club cafeteria nurse gym hall counsel tripBus editRoom examRoom interviewRoom bootcamp`.split(/\s+/),
+  )
+  const homelyNo = new Set([0, 1, 6, 7, 9, 10, 14, 16, 18, 19, 20, 21, 31, 32, 34])
+  const oldMood = { quiet: 'quiet', worry: 'quiet', cheer: 'cheer', phone: 'giggle', focus: 'focus', shy: 'shy', crossed: 'sulky' }
+  const moodOf = { giggle: 'phone', sulky: 'crossed', uneasy: 'quiet', sleepy: 'quiet', startled: 'quiet', proud: 'cheer' }
+  const usable = ([sheet, idx]) =>
+    sheet === 'hood' ? listed(sewing[idx][0]) && listed(sewing[idx][5]) : listed(sheet)
+  const ready = ([sheet, idx]) =>
+    sheet === 'hood' ? inHand.has(sewing[idx][0]) && inHand.has(sewing[idx][5]) : inHand.has(sheet)
+  const sheetsOf = ([sheet, idx]) => (sheet === 'hood' ? [sewing[idx][0], sewing[idx][5]] : [sheet])
+  function artOf(role, t, o, tone) {
+    const home = homely.has(t.key) || homelyNo.has(t.key)
+    if (role === 'child') return childArt(o, t.face, home, seated.has(t.key))
+    if (role === 'me' || role === 'partner') return parentArt(o, role === 'me', tone, t.key === 'office')
+    if (role === 'grad') return [['years', o.girl ? 4 : 6]]
+    if (role === 'later') {
+      const own = t.job == null ? [] : [['grown', (o.girl ? 0 : 4) + t.job]]
+      return [...own, ['years', o.girl ? 5 : 7]]
+    }
+    const row = people[role]
+    return [...(row.sad && sad.has(tone) ? row.sad(o) : []), ...row.art(o)]
+  }
+  // 말하는 사람. 따로 알려 주지 않으면 집에서는 아이, 부부끼리면 짝, 그 밖에는 찾아온 사람이다.
+  function speakerOf(who, names, t) {
+    if (t.speaker && names.includes(t.speaker)) return t.speaker
+    if (t.tone === 'nag' || t.tone === 'call') return names.includes('me') && who !== 'couple' ? 'me' : 'partner'
+    if (who === 'couple') return 'partner'
+    if (who === 'me' || who === 'partner' || who === 'family') return 'child'
+    return names.find((n) => n !== 'child' && n !== 'me') || names[0]
+  }
+  const childSize = [430, 470, 505, 530]
+  function makeCast(t, o) {
+    const who = oldWho[t.who] || t.who,
+      all = (casts[who] ?? casts.me).split(' ').filter(Boolean),
+      speaker = speakerOf(who, all, t)
+    const cast = all
+      .map((role) => {
+        const loud = t.tone === 'nag' || t.tone === 'call'
+        const tone = loud && role !== speaker ? 'listen' : t.tone
+        return { role, art: artOf(role, t, o, tone).filter(usable), front: role === speaker }
+      })
+      .filter((a) => a.art.length)
+    const n = cast.length
+    cast.forEach((a, i) => {
+      const kid = a.role === 'child',
+        peer = ['friend', 'crush', 'rival', 'mate'].includes(a.role)
+      a.size = kid || peer ? childSize[o.old] : 520
+      if (who === 'prayer') a.size = 430
+      a.flip = n > 1 && i === n - 1
+      if (n === 1) {
+        a.x = t.run ? 440 : 400
+        a.size += 25
+      } else if (n === 2) a.x = i ? 836 : 284
+      else {
+        a.x = [208, 548, 918][i]
+        a.size -= kid ? 34 : 46
+        a.front = kid || a.front
+      }
+      // 말하는 쪽이 한 발 나오고, 듣는 쪽은 조금 물러선다.
+      if (n > 1 && !t.run) {
+        a.size *= a.front ? 1.05 : 0.965
+        a.x += a.front ? (i ? -14 : 14) * (n === 2) : 0
+        a.dim = !a.front
+      }
+      a.seed = role2seed(a.role)
+    })
+    return cast.sort((a, b) => a.front - b.front)
+  }
+  const role2seed = (role) => [...role].reduce((v, c) => (v * 31 + c.charCodeAt(0)) % 997, 7)
+
+  // ── 장면 차리기 ───────────────────────────────────────
+  let play = null,
+    staged = null,
+    cut = null
+  const clock = () => performance.now()
+  // 그림을 부르는 순서를 정한다. 지금 화면에 서는 것부터 부른다.
+  function wanted(t) {
+    const o = t.facts || factsOf(t),
+      spot = findPlace(t.key ?? t.place, o)
+    const names = spot.art && listed(spot.art[0]) ? [spot.art[0]] : [bgName(spot.no)]
+    for (const a of makeCast(t, o)) names.push(...sheetsOf(a.art[0]))
+    return [...new Set(names)]
+  }
+  // 시험 도구가 옛 모양의 tableau 를 직접 넣어도 그릴 수 있게 빈 곳을 채운다.
+  function factsOf(t) {
+    const old = t.age ?? 1
+    return {
+      turn: 24,
+      year: [1, 2, 5, 8][old],
+      month: t.month || 4,
+      girl: !!t.girl,
+      mom: !!t.mom,
+      late: !!t.late,
+      now: [0, 0, 1, 2][old],
+      old,
+    }
+  }
+  function perform(t) {
+    const o = t.facts || factsOf(t),
+      spot = findPlace(t.key ?? t.place, o),
+      now = clock(),
+      last = play
+    const mark = [t.run ? 'run' : 'scene', t.key ?? t.place, t.who, t.face, t.tone, t.act, t.emote, t.light, o.turn].join('/')
+    // 같은 장면을 다시 부르면 처음부터 다시 움직이지 않는다.
+    if (last && last.mark === mark && !t.alarm && staged === last.tableau) {
+      last.tableau = staged = t
+      return
+    }
+    const same = last && last.spot.key === spot.key && last.sky === (t.light || '')
+    if (last && !quietMotion && !document.hidden) keepOld(now, same ? 130 : t.run ? 220 : 320)
+    const cast = makeCast(t, o),
+      before = new Map(same ? last.cast.map((a) => [a.role, a]) : [])
+    const wait = t.big ? 1050 : same ? 0 : 90
+    for (const a of cast) {
+      const b = before.get(a.role)
+      a.now = b ? b.now : { x: a.x, size: a.size, dim: a.dim ? 1 : 0 }
+      a.born = b ? b.born : now + wait
+      a.look = a.art.map((v) => v.slice(0, 2).join(':')).join()
+      a.hop = b && b.look !== a.look ? now : b ? b.hop : 0
+    }
+    play = {
+      mark,
+      tableau: t,
+      o,
+      spot,
+      cast,
+      term: termOf(o.month),
+      sky: t.light && t.light !== 'day' ? t.light : '',
+      weather: weatherOf(spot, o, t.light),
+      act: t.act || '',
+      emote: t.emote || '',
+      run: !!t.run,
+      big: t.big ? now : 0,
+      alarm: t.alarm && signs[t.alarm] ? now : 0,
+      sign: signs[t.alarm],
+      born: now,
+      still: quietMotion || t.still,
+    }
+    staged = t
+    later(cast.flatMap((a) => a.art.flatMap(sheetsOf)))
+    draw(now)
+    due = 0
+    wake()
+  }
+  function describe(t, o, s) {
+    const title = placeName(t.key ?? t.place, s)
+    const who = oldWho[t.who] || t.who,
+      level = o.year >= 10 ? '재수생' : ['초등학생', '중학생', '고등학생'][o.now] || '',
+      kid = s?.name || o.name || '아이',
+      [me, partner] = typeof parents === 'function' && s?.family ? parents(s) : ['엄마', '아빠']
+    const call = { child: `${level} ${kid}`, me, partner, grad: `졸업한 ${kid}`, later: `몇 해 뒤의 ${kid}`, ...roleNames }
+    const names = (casts[who] ?? casts.me).split(' ').filter(Boolean).map((r) => call[r])
+    return names.length ? `${title}. ${names.join(', ')}` : title
+  }
+  function setScene(s, scene = {}) {
+    stageUp(s, scene, {
+      act: '',
+      face: scene.face || oldMood[scene.mood] || '',
+      emote: scene.emote || '',
+      big: !!scene.big,
+      alarm: scene.alarm && scene.alarm !== 'talk' ? scene.alarm : '',
+    })
+  }
+  const motions = new Set('walk write doze sleep cheer phone down ride talk rest'.split(' '))
+  // 하루 줄의 act 는 일의 종류(school, academy…)일 때도 있다. 장소가 비어 있으면 그것으로 고른다.
+  const errands = {
+    school: 'classroom',
+    academy: 'academy',
+    tutor: 'desk',
+    live: 'liveClass',
+    study: 'studyCafe',
+    online: 'room',
+    self: 'room',
+    hobby: 'playground',
+    family: 'living',
+    rest: 'living',
+    ride: 'carBack',
+    bus: 'busStop',
+    partner: 'kitchen',
+    me: 'office',
+    money: 'paper',
+    friend: 'snack',
+    sleep: 'room',
+    morning: 'kitchen',
+    weekend: 'playground',
+    exam: 'studyCafe',
+    vacation: 'roomDay',
+    weather: 'street',
+    grandma: 'grandma',
+    neighbor: 'elevator',
+  }
+  // 어른 표정을 적지 않은 장면. 시무룩한 아이 옆에서 부모가 활짝 웃지 않게 한다.
+  const mirror = { uneasy: 'listen', quiet: 'listen', startled: 'listen', sulky: 'listen', sleepy: 'listen' }
+  const alone = { ...mirror, sulky: 'upset', sleepy: 'tired', focus: 'work' }
+  const actTone = { down: 'tired', doze: 'tired', sleep: 'tired', phone: 'call', write: 'work' }
+  function toneFor(who, face, act) {
+    if ((casts[who] ?? casts.me).includes('child')) return mirror[face] || ''
+    return alone[face] || actTone[act] || ''
+  }
+  const actFace = { write: 'focus', doze: 'sleepy', sleep: 'sleepy', cheer: 'cheer', phone: 'giggle', down: 'quiet' }
+  // 날짜가 저절로 흐르는 화면. beat.act 는 몸짓이고, 하루 줄을 통째로 넘기면 beat.run 을 몸짓으로 읽는다.
+  function setRun(s, beat = {}) {
+    const act = motions.has(beat.run) ? beat.run : motions.has(beat.act) ? beat.act : 'walk'
+    const kind = String(beat.run ? beat.act : '').split('-')
+    const who = beat.who && beat.who !== 'child' ? beat.who : { me: 'meOnly', money: 'meOnly', partner: 'partnerOnly' }[kind[0]]
+    const errand = kind[0] === 'ride' && kind[1] === 'bus' ? 'busStop' : errands[kind[0]]
+    stageUp(
+      s,
+      { ...beat, place: beat.place || errand || 'living', who: who || beat.who || 'child' },
+      {
+        run: true,
+        act,
+        face: beat.face || actFace[act] || '',
+        emote: beat.emote || { doze: 'zzz', sleep: 'zzz' }[act] || '',
+        big: false,
+        alarm: '',
+      },
+    )
+  }
+  function stageUp(s, scene, how) {
+    const o = s ? facts(s, scene.turn ?? s.turn) : factsOf(scene),
+      spot = findPlace(scene.place, o)
+    const who = scene.who || (schoolish.has(spot.key) ? 'child' : 'me')
+    tableau = {
+      ...how,
+      key: spot.key,
+      place: spot.no,
+      who,
+      mood: scene.mood || moodOf[how.face] || (['quiet', 'cheer', 'focus', 'shy'].includes(how.face) ? how.face : 'kids'),
+      tone: scene.tone || (scene.upset ? 'upset' : toneFor(oldWho[who] || who, scene.face || how.face, how.act)),
+      speaker: scene.speaker || '',
+      light: scene.light || '',
+      still: !!scene.still,
+      job: scene.job,
+      facts: o,
+      month: o.month,
+      age: o.old,
+      girl: o.girl,
+      mom: o.mom,
+      late: o.late,
+      upset: !!scene.upset,
+    }
+    const label = document.querySelector('#location')
+    if (label) label.textContent = scene.tag || placeName(spot.key, s)
+    board.setAttribute('aria-label', describe(tableau, o, s))
+    perform(tableau)
+  }
+
+  // ── 날씨와 작은 움직임 ────────────────────────────────
+  function weatherOf(spot, o, light) {
+    if (light === 'rain' || light === 'snow') return light
+    const term = termOf(o.month),
+      open = outside.has(spot.no)
+    if (spot.art && inHand.has(spot.art[0])) {
+      if (/^(carsNight|umbrella)$/.test(spot.key)) return 'rain'
+      return ''
+    }
+    if (spot.no === 3 || spot.no === 7) return term === 'winter' ? 'snow' : 'rain'
+    if (spot.no === 12) return 'snow'
+    if (spot.no === 31) return 'snow'
+    if ([18, 19, 20].includes(spot.no)) return 'spark'
+    if (!open) return ''
+    return { spring: 'petal', fall: 'leaf', winter: 'snow' }[term] || ''
+  }
+  const dot = (x, y, w, h, col) => {
+    pen.fillStyle = col
+    pen.fillRect(Math.round(x), Math.round(y), w, h)
+  }
+  function drawWeather(kind, now, spot) {
+    if (!kind) return
+    const t = now / 1000,
+      full = spot.fresh || outside.has(spot.no) || spot.no === 3,
+      pane = panes[spot.no]
+    if (!full && !pane && kind !== 'spark') return
+    const whole = full || kind === 'spark',
+      spots = whole ? [0, 0, 1, 1] : pane.flat(),
+      [sx, sy, sk] = (!whole && spot.shot) || [0, 0, 1]
+    const xs = spots.filter((_, i) => i % 2 === 0).map((v) => ((v - sx) / sk) * W),
+      ys = spots.filter((_, i) => i % 2).map((v) => ((v - sy) / sk) * H)
+    const x0 = Math.min(...xs),
+      y0 = Math.min(...ys),
+      w = Math.max(...xs) - x0,
+      h = Math.max(...ys) - y0
+    const many = full ? 1 : 0.55
+    pen.save()
+    if (!whole) glass(pen, spot)
+    const wrap = (v, m) => ((v % m) + m) % m
+    if (kind === 'rain')
+      for (let i = 0; i < 74 * many; i++) {
+        const fast = 760 + noise(i) * 420,
+          y = y0 + wrap(noise(i + 90) * h + t * fast, h + 40) - 30,
+          x = x0 + wrap(noise(i + 7) * w * 1.3 - t * 150 - y * 0.12, w + 20) - 10
+        const far = i % 3 === 0
+        dot(x, y, 2, far ? 8 : 14, far ? '#c4d6ff4d' : '#d5e3ff80')
+        dot(x - 2, y + (far ? 8 : 14), 2, far ? 6 : 10, far ? '#c4d6ff3d' : '#d5e3ff66')
+      }
+    if (kind === 'snow')
+      for (let i = 0; i < 58 * many; i++) {
+        const near = i % 4 === 0,
+          size = near ? 7 : i % 2 ? 4 : 5,
+          y = y0 + wrap(noise(i + 40) * h + t * (near ? 88 : 46 + noise(i) * 20), h + 16) - 10,
+          x = x0 + wrap(noise(i + 3) * w + Math.sin(t * 0.9 + i) * 16 - t * 9, w)
+        dot(x, y, size, size, near ? '#ffffffe6' : '#eef3ffb8')
+      }
+    if (kind === 'petal')
+      for (let i = 0; i < 24; i++) {
+        const y = wrap(noise(i + 21) * H + t * (34 + noise(i) * 30), H + 30) - 20,
+          x = wrap(noise(i + 5) * W - t * 26 + Math.sin(t * 1.3 + i * 2) * 26, W + 30) - 15,
+          turn = Math.floor(t * 3 + i) % 3
+        dot(x, y, turn ? 9 : 5, turn === 1 ? 4 : 7, '#ffc3d6')
+        dot(x + 2, y + 2, turn ? 4 : 2, 2, '#fff0f5')
+      }
+    if (kind === 'leaf')
+      for (let i = 0; i < 18; i++) {
+        const y = wrap(noise(i + 33) * H + t * (44 + noise(i) * 34), H + 30) - 20,
+          x = wrap(noise(i + 9) * W - t * 34 + Math.sin(t * 1.7 + i) * 34, W + 30) - 15,
+          turn = Math.floor(t * 3.4 + i) % 4
+        const col = ['#e8923a', '#d8642c', '#f0b545'][i % 3]
+        dot(x, y + 2, turn === 1 ? 5 : 11, 5, col)
+        dot(x + 3, y, turn === 2 ? 3 : 5, 9, col)
+        dot(x + (turn > 1 ? 9 : -2), y + 6, 4, 2, '#8a4a26')
+      }
+    if (kind === 'spark')
+      for (let i = 0; i < 16; i++) {
+        const y = H - wrap(noise(i + 60) * H + t * (12 + noise(i) * 14), H),
+          x = noise(i + 13) * W + Math.sin(t * 0.7 + i) * 12,
+          wink = (Math.sin(t * 2.2 + i * 1.7) + 1) / 2
+        if (wink < 0.25) continue
+        dot(x, y, 4, 4, '#fff2b8')
+        if (wink > 0.8) {
+          dot(x - 4, y + 1, 12, 2, '#fff2b8b0')
+          dot(x + 1, y - 4, 2, 12, '#fff2b8b0')
+        }
+      }
+    pen.restore()
+  }
+  // 김이 오르는 자리. 553x310 칸 기준.
+  const steams = { 14: [[257, 169], [278, 169], [394, 169]], 10: [[188, 150]], 21: [[163, 148]] }
+  function drawSteam(now, spot) {
+    if (spot.fresh || spot.draw || spot.shot) return
+    for (const [n, [x, y]] of (steams[spot.no] || []).entries())
+      for (let i = 0; i < 7; i++) {
+        const up = (now / 1000 / 2.4 + i / 7 + n * 0.3) % 1
+        const r = 6 + up * 8
+        dot(x * K + Math.sin(up * 7 + i + n) * 8 - r / 2, y * K - up * 74, r, r, `rgba(255,250,240,${0.42 * (1 - up)})`)
+      }
+  }
+
+  // ── 몸짓 ──────────────────────────────────────────────
+  // u 는 발치 0 에서 정수리 1. 어깨 아래는 붙박이고 고개만 흔들린다.
+  const still = () => [0, 0]
+  function bendOf(act, now, seed, front, quick) {
+    const t = now / 1000 + seed * 0.37,
+      neck = (u) => step(0.24, 0.42, u),
+      chest = (u) => step(0, 0.32, u),
+      lift = (u) => step(0, 0.2, u)
+    const breath = Math.sin((t * 2 * Math.PI) / 3.4) * 2.3
+    if (act === 'walk') {
+      const beat = t * Math.PI * 1.75,
+        up = -Math.abs(Math.sin(beat)) * 9,
+        sway = Math.sin(beat) * 5
+      return (u) => [sway * (0.35 + 0.65 * u), up * lift(u) - neck(u) * Math.cos(beat * 2) * 1.6]
+    }
+    if (act === 'write') {
+      // 한참 쓰다가 잠깐 멈춰 읽는다.
+      const busy = t % 3.6 < 2.7,
+        pen2 = busy ? Math.sin(t * 24) * 1.6 : 0,
+        read = Math.sin((t * 2 * Math.PI) / 3.6) * 2.6
+      return (u) => [pen2 * (1 - step(0.05, 0.3, u)) + read * neck(u) * 0.8, breath * 0.6 * chest(u) + neck(u) * read * 0.7]
+    }
+    if (act === 'doze') {
+      const c = t % 4.4,
+        fall = c < 3.1 ? (c / 3.1) ** 2 * 30 : 30 * Math.max(0, 1 - (c - 3.1) / 0.16) - (c < 3.5 ? 4 * Math.sin(((c - 3.1) / 0.4) * Math.PI) : 0)
+      return (u) => [fall * 0.5 * neck(u) * u, breath * 0.6 * chest(u) + fall * neck(u)]
+    }
+    if (act === 'sleep') {
+      const slow = Math.sin((t * 2 * Math.PI) / 4.8) * 4
+      return (u) => [15 * neck(u) * u, slow * chest(u) + 30 * neck(u)]
+    }
+    if (act === 'cheer') {
+      const c = (t % 1.9) / 0.38,
+        hop = c < 3 ? -Math.abs(Math.sin(c * Math.PI)) * 30 : 0
+      return (u) => [Math.sin(t * 6.6) * 4 * neck(u), hop * lift(u) + (hop ? 0 : 3 * chest(u))]
+    }
+    if (act === 'phone') {
+      const giggle = t % 3.2 < 0.7 ? Math.sin(t * 34) * 2 : 0
+      return (u) => [giggle * 0.6 * neck(u), breath * chest(u) + giggle * chest(u) + 4 * neck(u)]
+    }
+    if (act === 'down') {
+      const sigh = Math.max(0, Math.sin((t * 2 * Math.PI) / 5.2)) * 7
+      return (u) => [5 * neck(u) * u, 8 * chest(u) + sigh * chest(u) + 9 * neck(u)]
+    }
+    if (act === 'ride') {
+      const road = Math.sin(t * 31) * 1.1,
+        lean = Math.sin(t * 0.9) * 6
+      return (u) => [lean * u, road + Math.sin(t * 5.3) * 1.5 * chest(u)]
+    }
+    if (act === 'talk' || quick) {
+      const say = Math.abs(Math.sin(t * 7.4)) * (Math.sin(t * 2.3) > -0.4 ? 1 : 0.15)
+      return (u) => [Math.sin(t * 2.1) * 3 * neck(u), breath * chest(u) - say * 4.4 * neck(u)]
+    }
+    if (act === 'rest') {
+      const slow = Math.sin((t * 2 * Math.PI) / 4.6)
+      return (u) => [slow * 4 * neck(u), slow * 3.2 * chest(u) + 3 * neck(u)]
+    }
+    // 가만히 있을 때. 듣는 사람은 이따금 고개를 끄덕인다.
+    const c = (t + seed) % 6.4,
+      nod = !front && c < 0.9 ? Math.sin((c / 0.9) * Math.PI * 2) * 4 + 3 : 0
+    return (u) => [Math.sin((t * 2 * Math.PI) / 5.6) * 1.6 * neck(u), breath * chest(u) + nod * neck(u)]
+  }
+  function blink(now, seed) {
+    const round = 2600 + noise(seed + Math.floor(now / 4100)) * 1300,
+      c = (now + seed * 97) % round
+    return c < 60 || (c > 130 && c < 190) ? 1 : c < 130 ? 2 : 0
+  }
+  function lightOn(p, spot) {
+    if (spot.fresh) return tints[spot.light] || (p.sky === 'night' ? tints.n : '')
+    if (p.sky === 'night') return spot.light === 'd' || spot.light === 's' ? tints.n : tints[spot.light]
+    if (p.sky === 'dusk' && spot.light === 'd') return tints.s
+    if ((p.sky === 'rain' || p.sky === 'snow') && spot.light === 'd') return '#dcdff0'
+    return tints[spot.light] || ''
+  }
+  const mix2 = (a, b) => {
+    if (!a || !b) return a || b
+    const n = (h, i) => parseInt(h.slice(i, i + 2), 16)
+    return '#' + [1, 3, 5].map((i) => Math.round((n(a, i) * n(b, i)) / 255).toString(16).padStart(2, '0')).join('')
+  }
+  // 흐르는 화면에서 부모가 일부러 멈추면 아이도 걸음을 멈춘다.
+  const book = document.querySelector('#book')
+  const halted = () => !!book && book.classList.contains('held')
+  const minis = { walk: [0, 1], write: [2], doze: [3], sleep: [4], cheer: [5], phone: [6], down: [7], talk: [0], rest: [6] }
+  function drawActor(a, now, p, spot) {
+    const age = p.still ? 1e5 : now - a.born
+    if (age < 0) return null
+    const pick = a.art.find(ready)
+    if (!pick) return null
+    const [sheet, idx, look = {}] = pick
+    const only = ['doze', 'sleep', 'write', 'phone', 'down', 'cheer'].includes(p.act) && a.role !== 'child' && p.cast.length > 1
+    let act = only ? '' : p.act
+    if (halted() && ['walk', 'ride', 'cheer'].includes(act)) act = ''
+    const come = ease(age / 340),
+      live = a.now
+    for (const key of ['x', 'size']) live[key] += (a[key] - live[key]) * (p.still ? 1 : 0.28)
+    live.dim += ((a.dim ? 1 : 0) - live.dim) * (p.still ? 1 : 0.28)
+    const f = faceOf(sheet, idx),
+      k = live.size / CELL,
+      base = H + (CELL - f.bot + 4) * k
+    let lids = look.lids || 0
+    if (act === 'sleep') lids = 2
+    else if (act === 'doze') lids = (now / 1000 + a.seed * 0.37) % 4.4 < 3.1 ? 2 : 1
+    else if (!p.still) lids = Math.max(lids, blink(now, a.seed))
+    const tint = mix2(lightOn(p, spot), live.dim > 0.5 ? '#dcd6e8' : '')
+    const img = bake(sheet, idx, { ...look, lids, tint })
+    const hop = !p.still && now - a.hop < 260 ? -Math.sin(((now - a.hop) / 260) * Math.PI) * 11 : 0
+    const chat = !p.run && a.front && p.cast.length > 1 && age < 2100
+    const pose = p.still ? still : bendOf(act, now, a.seed, a.front, chat)
+    // 발치는 늘 화면 밑에 붙어 있어야 잘린 자리가 드러나지 않는다.
+    const bend = hop ? (u) => [pose(u)[0], pose(u)[1] + hop * step(0, 0.2, u)] : pose
+    const side = a.flip || (p.cast.length === 1 && live.x > W / 2) ? 1 : -1
+    const x = live.x + (1 - come) * 70 * side
+    drawStrips(pen, img, x, base, live.size, a.flip, bend, clamp(age / 180))
+    const [, sink] = bend(0.95)
+    return { x, k, f, dir: a.flip ? -1 : 1, crown: base - live.size + f.top * k + sink, face: x + (f.cx - CELL / 2) * k * (a.flip ? -1 : 1), age }
+  }
+  // 온몸이 보이는 작은 그림이 있으면 그것으로 걷고 앉고 존다.
+  function miniOf(a, p) {
+    if (!p.run || p.act === 'ride') return null
+    const kid = a.role === 'child'
+    if (!kid && a.role !== 'me' && a.role !== 'partner') return null
+    const sheet = kid ? `mini-${p.o.girl ? 'girl' : 'boy'}${p.o.now > 1 ? 3 : p.o.now + 1}` : 'mini-parents'
+    if (!listed(sheet)) return null
+    if (!inHand.has(sheet)) {
+      fetchArt(sheet, true)
+      return null
+    }
+    const mom = (a.role === 'me') === p.o.mom
+    return { sheet, row: kid ? 0 : mom ? 0 : 4, kid }
+  }
+  function drawMini(a, mini, now, p, i) {
+    const pic = gallery[mini.sheet],
+      cw = pic.naturalWidth / 4,
+      ch = pic.naturalHeight / 2,
+      t = (now - p.born) / 1000
+    const halt = p.still || (halted() && p.act === 'walk')
+    let frame = 0,
+      x = 420 + i * 230,
+      y = 0,
+      flip = false,
+      lean = 0
+    if (mini.kid) {
+      const set = minis[p.act] || minis.walk
+      frame = set[halt ? 0 : Math.floor(t * 5) % set.length]
+    } else frame = { walk: Math.floor(t * 5) % 2, talk: 2, phone: 2, rest: 3, sleep: 3, doze: 3 }[p.act] ?? 0
+    if (p.act === 'walk' && !p.still) {
+      // 화면을 가로질러 걷다가 끝에서 돌아선다.
+      const span = 640,
+        far = (t * 104) % (span * 2)
+      flip = far > span
+      x = 210 + i * 150 + (flip ? span * 2 - far : far)
+      y = frame ? -5 : 0
+    } else if (p.act === 'cheer' && !halt) y = -Math.abs(Math.sin(t * 6)) * 34
+    else if (p.act === 'doze' && !halt) lean = Math.sin(t * 1.4) * 3
+    else if (p.act === 'write' && !halt) lean = Math.sin(t * 19) * 0.8
+    else if (!halt) y = Math.sin(t * 1.9) * 1.6
+    const size = mini.kid ? [330, 360, 385][Math.min(p.o.now, 2)] : 400,
+      floor = H - 22 + (20 / CELL) * size
+    const cell = frame + mini.row
+    pen.fillStyle = '#1d123059'
+    pen.beginPath()
+    pen.ellipse(x, H - 24, size * 0.2 * (1 + y / 160), 9, 0, 0, 7)
+    pen.fill()
+    pen.save()
+    pen.translate(x, floor + y)
+    if (flip) pen.scale(-1, 1)
+    pen.imageSmoothingEnabled = true
+    pen.drawImage(pic, (cell % 4) * cw + 2, Math.floor(cell / 4) * ch + 2, cw - 4, ch - 4, -size / 2 + lean, -size, size, size)
+    pen.restore()
+    return { x, k: 0.55, f: null, dir: flip ? -1 : 1, crown: floor + y - size * 0.75, face: x, age: now - p.born, small: true }
+  }
+
+  // ── 머리 위 기호 ──────────────────────────────────────
+  const marks = {
+    '!': ['#e0483e', '.XX.', '.XX.', '.XX.', '.XX.', '.XX.', '....', '.XX.', '.XX.'],
+    '?': ['#4a63c0', '.XXXX.', 'XX..XX', '....XX', '...XX.', '..XX..', '......', '..XX..', '..XX..'],
+    '♪': ['#57418f', '...XXX.', '...X.XX', '...X..X', '...X...', '...X...', '.XXX...', 'XXXX...', '.XX....'],
+    '♥': ['#e0483e', '.XX.XX.', 'XoXXXXX', 'XoXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'],
+    욱: ['#d8332e', '..X..X..', '..X..X..', 'XXX..XXX', '........', '........', 'XXX..XXX', '..X..X..', '..X..X..'],
+    돈: ['#c98a1e', '..XXXX..', '.XyyyyX.', 'XyXyyXyX', 'XyXXXXyX', 'XyXyyXyX', 'XyyXXyyX', '.XyyyyX.', '..XXXX..'],
+    z: ['#fffdf5', 'XXXXX', '...X.', '..X..', '.X...', 'XXXXX'],
+    땀: ['#6db7ee', '..X..', '..X..', '.XXX.', 'XXXXX', 'XoXXX', '.XXX.'],
+    반짝: ['#ffe27a', '...X...', '...X...', '..XoX..', 'XXoooXX', '..XoX..', '...X...', '...X...'],
+  }
+  function drawMark(name, x, y, px, { rim = false, alpha = 1 } = {}) {
+    const [col, ...rows] = marks[name]
+    const w = rows[0].length * px,
+      h = rows.length * px,
+      x0 = Math.round(x - w / 2),
+      y0 = Math.round(y - h / 2)
+    pen.save()
+    pen.globalAlpha *= alpha
+    const put = (dx, dy, only) =>
+      rows.forEach((row, j) => {
+        for (let i = 0; i < row.length; i++) {
+          if (row[i] === '.') continue
+          pen.fillStyle = only || (row[i] === 'o' ? '#ffffff' : row[i] === 'y' ? '#ffd35c' : col)
+          pen.fillRect(x0 + i * px + dx, y0 + j * px + dy, px, px)
+        }
+      })
+    if (rim) for (const [dx, dy] of [[-px, 0], [px, 0], [0, -px], [0, px]]) put(dx, dy, INK)
+    put(0, 0)
+    pen.restore()
+  }
+  // 도트 말풍선. 꼬리는 말하는 얼굴 쪽으로 난다.
+  function drawBubble(x, y, w, h, dir, px = 5) {
+    const x0 = Math.round(x - w / 2),
+      y0 = Math.round(y - h / 2)
+    const body = (g, col) => {
+      pen.fillStyle = col
+      pen.fillRect(x0 + px * 2 - g, y0 - g, w - px * 4 + g * 2, h + g * 2)
+      pen.fillRect(x0 - g, y0 + px * 2 - g, w + g * 2, h - px * 4 + g * 2)
+      pen.fillRect(x0 + px - g, y0 + px - g, w - px * 2 + g * 2, h - px * 2 + g * 2)
+      for (let i = 0; i < 3; i++)
+        pen.fillRect(Math.round(x - dir * (w * 0.2 + i * px) - px) - g, y0 + h + i * px - g, px * (3 - i) + g * 2, px + g * 2)
+    }
+    body(px, INK)
+    body(0, '#fffdf5')
+    pen.fillStyle = '#e4dcef'
+    pen.fillRect(x0 + px * 2, y0 + h - px, w - px * 4, px)
+  }
+  function drawEmote(name, at, now, p) {
+    if (!name || !at) return
+    const t = now / 1000,
+      age = p.still ? 9e3 : at.age - 220
+    if (age < 0) return
+    const pop = age < 180 ? 0.4 + (age / 180) * 0.75 : age < 260 ? 1.15 - ((age - 180) / 80) * 0.15 : 1,
+      bob = p.still ? 0 : Math.round(Math.sin(t * 3.1) * 3),
+      far = (at.small ? 74 : 150) * at.k * (at.small ? 1 : 1.18)
+    const hx = at.face,
+      top = at.crown
+    if (name === 'zzz') {
+      for (let i = 0; i < 3; i++) {
+        const up = p.still ? i / 3 + 0.15 : (t / 3 + i / 3) % 1
+        drawMark('z', hx + at.dir * (far * 0.7 + up * 74), Math.max(54, top + 66) - up * 96, 4 + Math.round(up * 5), {
+          rim: true,
+          alpha: up > 0.8 ? (1 - up) * 5 : clamp(up * 6),
+        })
+      }
+      return
+    }
+    if (name === '땀') {
+      const slide = p.still ? 0.3 : (t / 1.5) % 1,
+        x = hx - at.dir * far * 0.72
+      drawMark('땀', x, top + 74 * at.k * 1.6 + slide * 56, 6, { rim: true, alpha: slide > 0.75 ? (1 - slide) * 4 : 1 })
+      if (!at.small) drawMark('땀', x - at.dir * 40, top + 44 + slide * 26, 4, { rim: true, alpha: slide > 0.7 ? 0 : 0.95 })
+      return
+    }
+    if (name === '반짝') {
+      for (const [i, [dx, dy]] of [[1.15, 0.12], [-0.95, 0.3], [0.5, -0.14], [-0.35, -0.08]].entries()) {
+        const wink = p.still ? 1 : (Math.sin(t * 3.4 + i * 1.9) + 1) / 2
+        if (wink < 0.3) continue
+        drawMark('반짝', hx + at.dir * dx * far, Math.max(40, top + dy * 260 * at.k), wink > 0.75 ? 6 : 4, { rim: true })
+      }
+      return
+    }
+    const w = name === '...' ? 104 : 84,
+      h = 74,
+      x = clamp(hx + at.dir * (far + 38), w / 2 + 16, W - w / 2 - 16),
+      y = clamp(top + 12, 92, H) + bob
+    pen.save()
+    pen.translate(x, y + h / 2)
+    pen.scale(pop, pop)
+    pen.translate(-x, -y - h / 2)
+    drawBubble(x, y, w, h, at.dir)
+    if (name === '...') {
+      const shown = p.still ? 3 : Math.floor(t * 3) % 4
+      for (let i = 0; i < 3; i++) dot(x - 33 + i * 27, y - 6 + (i === shown ? -5 : 0), 12, 12, i <= shown ? INK : '#c9bfd6')
+    } else if (marks[name]) drawMark(name, x + (name === '♥' ? Math.sin(t * 6) : 0), y, name === '욱' ? 6 : 6)
+    pen.restore()
+  }
+
+  // ── 큰일과 알림 ───────────────────────────────────────
+  const signs = {
+    bell: ['띵동', '#ffd35c'],
+    phone: ['따르릉', '#ff9d7a'],
+    chat: ['카톡', '#ffe27a'],
+    letter: ['팔랑', '#fff4d5'],
+    knock: ['똑똑', '#ffc98a'],
+    calendar: ['오늘!', '#9fd4f5'],
+    pay: ['띠링', '#ffd35c'],
+    academy: ['띠링', '#a5e3c0'],
+    alert: ['!!', '#ff7a66'],
+  }
+  function drawSign(p, now) {
+    const age = now - p.alarm
+    if (!p.alarm || p.still || age > 950) return
+    const [word, col] = p.sign,
+      pop = age < 120 ? 0.5 + (age / 120) * 0.7 : age < 200 ? 1.2 - ((age - 120) / 80) * 0.2 : 1
+    pen.save()
+    pen.globalAlpha = age > 720 ? (950 - age) / 230 : 1
+    pen.translate(W / 2 + (age < 520 ? Math.sin(age / 17) * 6 : 0), 168 - Math.max(0, age - 620) * 0.09)
+    pen.rotate(-0.09 + (age < 520 ? Math.sin(age / 23) * 0.025 : 0))
+    pen.scale(pop, pop)
+    pen.font = '700 72px Gal, sans-serif'
+    pen.textAlign = 'center'
+    pen.textBaseline = 'middle'
+    pen.lineJoin = 'round'
+    pen.lineWidth = 20
+    pen.strokeStyle = INK
+    pen.strokeText(word, 0, 6)
+    pen.fillStyle = '#b0453e'
+    pen.fillText(word, 0, 6)
+    pen.lineWidth = 12
+    pen.strokeText(word, 0, 0)
+    pen.fillStyle = col
+    pen.fillText(word, 0, 0)
+    pen.restore()
+  }
+
+  // ── 바꿔 치기 ─────────────────────────────────────────
+  // 장면이 바뀔 때 옛 화면을 도트 무늬로 흩어 보낸다.
+  const bayer = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22, 3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21]
+  const veils = []
+  function veil(level) {
+    if (veils[level]) return veils[level]
+    const c = sheetOf(48, 48),
+      g = c.getContext('2d')
+    for (let i = 0; i < 64; i++) if (bayer[i] >= level * 4) g.fillRect((i % 8) * 6, Math.floor(i / 8) * 6, 6, 6)
+    return (veils[level] = c)
+  }
+  const oldFrame = sheetOf(W, H),
+    worn = sheetOf(W, H)
+  function keepOld(now, span) {
+    const g = oldFrame.getContext('2d')
+    g.clearRect(0, 0, W, H)
+    g.drawImage(board, 0, 0)
+    cut = { now, span }
+  }
+  function drawCut(now) {
+    if (!cut) return
+    const level = Math.floor(clamp((now - cut.now) / cut.span) * 16)
+    if (level >= 16) {
+      cut = null
+      return
+    }
+    const g = worn.getContext('2d')
+    g.globalCompositeOperation = 'copy'
+    g.drawImage(oldFrame, 0, 0)
+    g.globalCompositeOperation = 'destination-in'
+    g.fillStyle = g.createPattern(veil(level), 'repeat')
+    g.fillRect(0, 0, W, H)
+    pen.drawImage(worn, 0, 0)
+  }
+
+  // ── 한 장 그리기 ──────────────────────────────────────
+  let due = 0,
+    raf = 0,
+    onScreen = true
+  function draw(now) {
+    const p = play
+    if (!p) return
+    if (staged !== tableau && tableau) return perform(tableau)
+    const age = p.still ? 1e5 : now - p.born
+    pen.save()
+    pen.setTransform(1, 0, 0, 1, 0, 0)
+    pen.globalAlpha = 1
+    pen.globalCompositeOperation = 'source-over'
+    const spot = settle(p.spot),
+      pic = backdrop(spot, p.term, p.sky === 'day' ? '' : p.sky)
+    const reveal = p.big && !p.still ? now - p.big : 1e5
+    const walking = p.run && !p.still && (p.act === 'walk' || p.act === 'ride') && !p.cast.some((a) => miniOf(a, p))
+    let zoom = 1,
+      slide = 0.5
+    if (reveal < 1e5) zoom = 1.03 + 0.05 * ease(reveal / 2600)
+    else if (walking) {
+      zoom = 1.12
+      slide = 0.5 + 0.5 * Math.sin((age / 1000) * (p.act === 'ride' ? 0.5 : 0.28) - Math.PI / 2)
+    }
+    if (pic) {
+      pen.imageSmoothingEnabled = zoom !== 1
+      pen.drawImage(pic, -W * (zoom - 1) * slide, -H * (zoom - 1) * 0.6, W * zoom, H * zoom)
+    } else {
+      pen.fillStyle = slope(pen, '#3d3764', '#7d6590', '#c9908c')
+      pen.fillRect(0, 0, W, H)
+    }
+    drawWeather(p.weather, p.still ? 4000 : now, spot)
+    if (!p.still) drawSteam(now, spot)
+    let lead = null
+    p.cast.forEach((a, i) => {
+      const mini = miniOf(a, p)
+      const at = mini ? drawMini(a, mini, now, p, i) : drawActor(a, now, p, spot)
+      if (at && (a.role === 'child' || !lead)) lead = at
+    })
+    if (outside.has(spot.no) && !spot.fresh && p.weather !== 'spark') drawFront(p.weather, now, p)
+    drawEmote(p.emote || (p.act === 'talk' ? '...' : ''), lead, now, p)
+    if (reveal < 1500) {
+      // 큰일은 장소부터 보여 준다. 띠가 걷히며 사람이 들어온다.
+      const bar = 46 * (reveal < 1050 ? ease(reveal / 260) : 1 - ease((reveal - 1050) / 320))
+      dot(0, 0, W, Math.ceil(bar), '#120d1f')
+      dot(0, H - bar, W, Math.ceil(bar) + 1, '#120d1f')
+    }
+    drawSign(p, now)
+    drawCut(now)
+    pen.restore()
+    frameId++
+  }
+  // 사람 앞을 스치는 큰 조각 몇 개. 무대에 깊이가 생긴다.
+  function drawFront(kind, now, p) {
+    if (!kind || p.still) return
+    const t = now / 1000
+    for (let i = 0; i < 5; i++) {
+      const y = (((noise(i + 71) * H + t * (kind === 'rain' ? 1300 : 92 + i * 9)) % (H + 60)) + H + 60) % (H + 60) - 40,
+        x = (((noise(i + 77) * W - t * (kind === 'rain' ? 210 : 44) + Math.sin(t + i) * 30) % (W + 60)) + W + 60) % (W + 60) - 30
+      if (kind === 'rain') dot(x, y, 3, 26, '#e2ecff70')
+      else if (kind === 'snow') dot(x, y, 10, 10, '#ffffffd9')
+      else if (kind === 'petal') {
+        dot(x, y, 14, 7, '#ffb4cc')
+        dot(x + 3, y + 2, 6, 3, '#ffe9f0')
+      } else if (kind === 'leaf') {
+        dot(x, y + 3, 16, 7, '#d8642c')
+        dot(x + 5, y, 7, 13, '#e8923a')
+      }
+    }
+  }
+  function paint(t) {
+    if (!tableau) return
+    if (staged !== tableau) {
+      staged = tableau
+      play = null
+      cut = null
+      const plain = { ...tableau, still: true }
+      tableau = plain
+      perform(plain)
+      return
+    }
+    draw(t == null ? clock() : clock())
+  }
+  // 새 그림이 도착하면 흩어지듯 바꿔 끼운다.
+  function arrived(name) {
+    if (name === 'icons') dressIcons()
+    if (!play) return
+    const uses =
+      play.spot.art?.[0] === name ||
+      (!play.spot.fresh && bgName(play.spot.no) === name) ||
+      play.cast.some((a) => a.art.some((v) => sheetsOf(v).includes(name))) ||
+      name.startsWith('mini-')
+    if (!uses) return
+    play.weather = weatherOf(play.spot, play.o, play.tableau.light)
+    if (play.still || document.hidden) return draw(clock())
+    if (clock() - play.born > 300 && !cut) keepOld(clock(), 160)
+    due = 0
+    wake()
+  }
+  const awake = () => !document.hidden && !quietMotion && (onScreen || roads.size > 0)
+  function tick() {
+    raf = 0
+    if (!awake()) return
+    const now = clock()
+    if (play && onScreen && now >= due) {
+      draw(now)
+      const busy = cut || play.alarm + 950 > now || play.born + 700 > now || play.big + 1700 > now
+      due = now + (busy ? 26 : play.run ? 60 : 78)
+    }
+    for (const r of roads.values()) walkRoad(r, now)
+    raf = requestAnimationFrame(tick)
+  }
+  function wake() {
+    if (!raf && awake()) raf = requestAnimationFrame(tick)
+  }
+  document.addEventListener('visibilitychange', wake)
+  if (typeof IntersectionObserver === 'function')
+    new IntersectionObserver((list) => {
+      onScreen = list[list.length - 1].isIntersecting
+      wake()
+    }).observe(board)
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => {
+    quietMotion = e.matches
+    if (play) {
+      play.still = quietMotion || !!play.tableau.still
+      draw(clock())
+    }
+    wake()
+  })
+
+  // ── 도트 아이콘 ───────────────────────────────────────
+  // 16x16 글자 도트. 앞의 서른두 개는 icons 그림의 칸 순서와 같다.
+  const inks = {
+    k: '#2a1b33', w: '#fffdf5', c: '#ffe9c2', y: '#ffd35c', o: '#f5903d', r: '#e0483e', R: '#a12c3a', p: '#ff9db0',
+    P: '#d95f86', b: '#5b9bea', B: '#2f5fb3', n: '#2c3768', s: '#b5e0f7', g: '#5cb56a', G: '#2c7a55', m: '#a5e3c0',
+    t: '#c98a4e', T: '#84512f', f: '#fdc69a', F: '#e29a6e', v: '#8f74d8', V: '#57418f', l: '#cdbcf2', a: '#d3d0de',
+    A: '#9792ab', D: '#5f5a78',
+  }
+  const drawings = [
+    ['의욕 피로 스트레스 성실 신뢰 체력', `
+................ ................ ................ ................ ................ ................
+.......kk....... ..........bbbbb. .....kkkk....... ..kkkkkkkkkkk... ................ ................
+......krrk...... .............b.. ....kAAAAkkk.... .kBwwwwwwwwwwk.. ......kk.kk..... ................
+......krrrk..... ....kkkkkk..b... ..kkAAaaAAAAk... kaBwwwwwwwwwwk.. .....kffkffk.... .kkkkkkkkkkkkk..
+.....krrrrk..... ..kkTTTTTTkb.... .kAAAaaAAAAAAkk. .kBwwaaaaaawwk.. ....kfffkfffkk.. kwwwwwwwwwwwwwk.
+.kk..krrorrk.kk. .kTTTTTTTTTbbbbb kAAAAAAAAAAAAAAk kaBwwwwwwwwwkgk. kkkkfffffkfffFkk kwkkkkkkkkkkkwk.
+krrkkrroorrkkrrk .kTTTTTTTTTk.... kDAAAAAAAAAAAADk .kBwwaaaaawkggk. mmmkffffffkfFkoo kwkmmkmmkDDDkwkk
+krrrrroooorrrrrk kTTTffTTffTTTk.. kDDDDAAAADDDDDDk kaBwwwwwwwkgggk. mmmkffffffffkkoo kwkggkggkDDDkwak
+krrrroooyoorrrrk kTffffffffffTk.. .kkDDDDDDDDDDkk. .kBwkgkwwkgggk.. mmmkfffffffffkoo kwkggkggkDDDkwak
+krrooooyyoooorrk kfffffffffffFk.. ...kkkkkkykkk... kaBwkggkkgggkk.. mmmkkffkffkfFkoo kwkggkggkDDDkwak
+krrooyyyyyyoorrk kfkkffffkkfFFk.. ..b...kyykk..b.. .kBwkgggggggkk.. mmmkfkffkffkFkoo kwkGGkGGkDDDkwkk
+krrooyywwyyoorrk kffkkkfffkkkFk.. .bb..kyyyyk.bb.. kaBwwkgggggkwk.. GGGkffkffkffkkRR kwkkkkkkkkkkkwk.
+.krroywwwwyorrk. .kpffffffffpk... .b....kkyyk.b... .kBwwwkgggkwwk.. kkkkkffkffkkkkkk kaaaaaaaaaaaaak.
+.krrroywwyorrrk. .kffffkkffFFk... ...b...kyk....b. kaBwwwwkgkwwwk.. .....kkkkkk..... .kkkkkkkkkkkkk..
+..kkrroooorrkk.. ..kkfffffFkk.... ..bb...kk....bb. .kBBBBBBkBBBBk.. ................ ................
+....kkkkkkkk.... ....kkkkkk...... ..b....k.....b.. ..kkkkkkkkkkk... ................ ................
+`],
+    ['예민 부부 국어 수학 영어 사회', `
+.....A...A...... ......kk.kk..... ................ ................ ................ ................
+....A...A...A... .....krrkrrk.... ..kkkk....kkkk.. .k..........kkk. ..kkkkkkkkkkkk.. .........kkkk...
+.....A...A.A.... .....krrrrrk.... .kwwwwkkkkwwwwk. .kk........kkbkk .kbbbbbbbbbbbbk. ........krrrrk..
+................ ......krrrk..... kwwwwwwkkwwwwwwk .kyk.......kbbbk kbbbbbbwwbbbbbbk .kkkk..krrwwrrk.
+......kkkk...... .......krk...... kwwwwwwakwwwwwwk .kyyk......kkbkk kbbbbbwwwwbbbbbk kmmmmkkkrwwwwrkk
+.....krrrrk..... ........k....... kwrrrrwakwaaaawk .kyoyk......kkk. kbbbbbwbbwbbbbbk kmmmmgcckrwwrkmk
+....kkkkkkkk.... .kkkkkkk.kkkkkk. kwwwwrwakwwwwwwk .kyyyyk......... kbbbbwwbbwwbbbbk kmmbmgccckrrkmmk
+.kkkorrrrrrRk.kk kooooookkbbbbbbk kwwwwrwakwaaaawk .kyoyyyk........ kbbbbwwwwwwbbbbk kmbbmgcccckkmmmk
+kork.orrrrrrRkrk kwooook.kwbbbbkb kwwwwrwakwwwwwwk .kyyykyyk..kkkk. kbbbwwwwwwwwbbbk kbbmmgcyccgmmbmk
+.krrkrrrrrrrRkrk kwoooookkwbbbbkb kwwwwwwakwaaaawk .kyokkkyyk.krrk. kbbbwwbbbbwwbbbk kbmmmgycccgmbbmk
+..krrwrrrrrrRkrk okooook.kbbbbbkb kwwwwwwakwwwwwwk .kyykykkyyk.kk.. kBBwwwBBBBwwwBBk kmmmmgcyycgmbmmk
+...krwrrrrrrRkk. okoooookkbbbbbkk kwcccwwakwwcccwk .kyokkkkkyyk.... .kBBBBBBBBBBBBk. kmmmmgccccgmmmmk
+...krrrrrrrrRk.. .kooook.kbbbbk.. kckkkkcakckkkkck .kyyyyyyyyyyk... ..kkkkBBkkkkkk.. kggmmkkkcckkmmgk
+...kRRRRRRRRRk.. .kRRRRk.kBBBBk.. okkooookkooookko .kyoyoyoyoyoyk.. .....kBBk....... .kkkk...kk..kkk.
+....kkkkkkkkk... ..kkkk...kkkk... .ooooookkoooooo. .kkkkkkkkkkkkkk. .....kBk........ ................
+................ ................ ......kkkk...... ................ .....kk......... ................
+`],
+    ['과학 표현 현금 시간 bell phone', `
+................ ................ ................ .....kkkkkk..... .......kk....... ................
+.....kkkkkk..... ............kk.. ................ .....kTTTTk..... ......kyyk...... .b..........b...
+.....kwwwak..... ....kkkkk..kTTk. kkkkkkkkkkkkkk.. ....kkkkkkkk.... .....kkkkkk..... b..kkkkkkkk..b..
+......kwak...... ..kkcccccckkTTk. kmmmmmmmmmmmmk.. ...kyyyyyyyyk... ...kkyyyyyokk... b.krrrrrrrrk.b..
+......kwak...... .kccrrcccckTtk.. kmggggggggggmk.. ..kywwwwwwwwyk.. ...kywyyyyyok... .krrrrrrrrrrk...
+......kwak...... kcccrrccckTtkk.. kmggmmkkggggmk.. .kywwwwkwwwwwyk. ..kywyyyyyyyok.. krrrkkkkkkrrrk..
+.....kwwaak..... kcccccccckttkck. kmgmmfffkgkkkk.. .kywwwwkwwwwwykk ..kywyyyyyyyok.. krrkk.kk.kkrrk..
+....kwwwwaak.... kcbbccckkakkcck. kmgmmfffkkyyyyk. .kywwwwkwwwwwyok b.kywyyyyyyyok.b krrk.krrk.krrk..
+...kwggggggak... kcbbcckaakyyccck kmggmkkkkyyooyyk .kywwwwkkkkwwykk b.kyyyyyyyyyok.b kkkkkrrrrkkkkk..
+..kwggwggggGak.. kcccccckkcyyccck kmggggggkyoyyoyk .kywwwwwwwwwwyk. b.kyyyyyyyyyok.b ...krrwwrrk.....
+.kwgggggggwgGak. kcccckkccccccck. kmmmmmmmkyoyyoyk .kywwwwwwwwwwyk. .kyyyyyyyyyyyok. ..krrwkkwrrk....
+.kwgwgggggggGak. kcggcckkcvvcck.. kkkkkkkkkyoyyoyk ..kywwwwwwwwyk.. kyyyyyyyyyyyyyok .krrwkkkkwrrk...
+.kwgggggggggGak. .kggccccvvkkk... ........kyyooyyk ...kyyyyyyyyk... koooooooooooooRk .krrrwkkwrrRk...
+.kwwGGGGGGGGaak. ..kkcccckkk..... .........kyyyyk. ....kkkkkkkk.... .kkkkkkkkkkkkkk. .kRRRRwwRRRRk...
+..kkkkkkkkkkkk.. ....kkkk........ ..........kkkk.. .....kTTTTk..... .....krrrrk..... .kkkkkkkkkkkk...
+................ ................ ................ .....kkkkkk..... ......kkkk...... ................
+`],
+    ['chat letter knock calendar pay academy', `
+................ ................ ................ ................ ................ ................
+..kkkkkkkkkk.... ..kkkkkkkkk..... .....kkkkkkkkkk. ...kk......kk... ...kkkkkkkkkk... ..kkkkkkkkk.....
+.kyyyyyyyyyyk... ..kwwwwwwwkk.... .....kttttttttk. ..kakk....kakk.. ...kggggggggk... ..kBBBBBBBk.....
+kywyyyyyyyyyyk.. ..kwwwwwwwkak... .o...ktTTTTTTtk. kkkakkkkkkkakkkk ...kgmmkkmmgk... .kkkkkkkkkkkkkk.
+kyyyyyyyyyyyyk.. ..kwrrrwwwkaak.. ..o..ktTttttTtk. krrkkrrrrrrkkrrk ...kgmkmmkmgk... .kbbbbbbbbbkrrk.
+kyykkykkykkyyk.. ..kwwwwwwwkkkk.. .....ktTttttTtk. krrrrrrrrrrrrrrk .kkkkkkkkkkkkkk. .kbyybyybybkwrk.
+kyykkykkykkyykk. ..kwaaaaaaaawk.. oo...ktTTTTTTtk. kRRRRRRRRRRRRRRk .kttttttttttttk. .kbyybyybybkrrk.
+kyyyyyyyyykkkwwk ..kwwwwwwwwwwk.. .....kttttttttk. kwwwwwwwwwwwwwwk .kTttttttttttTk. .kbbbbbbbbbkrwk.
+kyyyyyyyykwwwwwk ..kwaaaaaaaawk.. ..o..kykttttttk. kwaawaawaawaawwk .ktTttttttttTtk. .kbyybyybybkrrk.
+.kyyyyyykwwwwwwk ..kwwwwwwwwwwk.. .o...kkkttttttk. kwwwwwwwrrrwwwwk .kttTtttttTtttk. .kbyybyybybkwrk.
+..kkyykkkwaawaak ..kwaaaawwrrwk.. .....ktTTTTTTtk. kwaawaarwwarawwk .ktttTTTTTttttk. .kbbbbbbbbbkrrk.
+...kyk..kwwwwwwk ..kwwwwwwrwwrk.. .....ktTttttTtk. kwwwwwwrwwwrwwwk .kttttttttttttk. .kbyybkkkybkkkk.
+...kk...kwwwwwwk ..kwwwwwwrwwrk.. .....ktTttttTtk. kwaawaarwwarwwwk .kttcccccccctTk. .kbyybkTkybk....
+.........kkkwwk. ..kwwwwwwwrrwk.. .....ktTTTTTTtk. kwwwwwwwrrrwwwwk .kttttttttttTTk. .kbbbbkTkbbk....
+............kwk. ..kkkkkkkkkkkk.. .....kttttttttk. kkkkkkkkkkkkkkkk .kkkkkkkkkkkkkk. kkkkkkkkkkkkkkk.
+.............kk. ................ ....kkkkkkkkkkkk ................ ................ ................
+`],
+    ['play fast pause compass hand album', `
+................ ................ ................ .......kk....... ......kkk....... ................
+....kkkkkkkk.... ................ ..kkkkk..kkkkk.. ......kyyk...... ...kkkfffkkk.... .kkkkkkkkkkkkkk.
+..kkggggggggkk.. .kk.....kk...... .kwbbbBkkwbbbBk. ....kkkkkkkk.... ..kffkffFkffk... kTttttttttttttTk
+.kgmmggggggggGk. .kokk...kokk.... .kwbbbBkkwbbbBk. ...kttttttttk... ..kffkffFkffkkk. kTtwwwwwwwwwwtTk
+.kgmgkkggggggGk. .kyookk.kyookk.. .kwbbbBkkwbbbBk. ..ktwwwwwwwwtk.. ..kffkffFkffkffk kTtwssssssssstTk
+kgmggkwkkggggGGk .kyyoookkyyoookk .kwbbbBkkwbbbBk. .ktwwwwwwwkkwtk. ..kffkffFkffkffk kTtwsssyyssswtTk
+kgmggkwwwkkggGGk .kyyyooookyyyook .kwbbbBkkwbbbBk. .ktwwwwwwkrkwtk. ..kffkffFkffkffk kTtwssyyyysswtTk
+kggggkwwwwwkgGGk .kyyyyoooooyyyoo .kwbbbBkkwbbbBk. kttwwwwwkrrkwttk ..kffffffffffffk kTtwggsyysggwtTk
+kggggkwwwwwkgGGk .kyyyooookyyyook .kwbbbBkkwbbbBk. kTtwwwwkrrkwwtTk kkkfffffffffffFk kTtwgggssggGwtTk
+kggggkwwwkkggGGk .kyyoookkyyoookk .kwbbbBkkwbbbBk. kTtwwkkakkwwwtTk kffkffffffffffFk kTtwGggggGGGwtTk
+kggggkwkkgggGGGk .kyookk.kyookk.. .kwbbbBkkwbbbBk. .ktwwkaakwwwwtk. kfffffffffffffFk kTtwwwwwwwwwwtTk
+.kgggkkggggGGGk. .kokk...kokk.... .kwbbbBkkwbbbBk. .ktwkaakwwwwwtk. .kffffffffffffFk kTtttttkkttttTTk
+.kGggggggGGGGGk. .kk.....kk...... .kbBBBBkkbBBBBk. ..ktkkkwwwwwtk.. ..kffffffffffFk. kTtttkkrrkktttTk
+..kkGGGGGGGGkk.. ................ ..kkkkk..kkkkk.. ...kttttttttk... ...kffffffffFk.. kTtttkrrrrktttTk
+....kkkkkkkk.... ................ ................ ....kkTTTTkk.... ....kFFFFFFFk... .kkkkkkrrkkkkkk.
+................ ................ ................ ......kkkk...... .....kkkkkkk.... .......kk.......
+`],
+    ['bookmark gear 집중 자율 친구 정보', `
+................ ......kkkk...... .............kk. ................ ................ ................
+...kkkkkkkkkk... ......kaak...... ....kkkkkk..kyk. ....kkk....kkkk. ................ .kkkkkkkkkk.....
+...krrrrrrrRk... ..kk.kkaakk.kk.. ..kkrrrrrrkkyyok ..kkgmgkkkkmmgk. ..kkkkk......... .kwwwwwwwwk.....
+...krpprrrrRk... .kaakaaaaaakaak. .krrwwwwwrkykkk. .kgmmggkkmmgggk. .kTTTTTk.kkkkk.. .kwbbbbbbwk.....
+...krprrrrrRk... .kaaaaaaaaaaAAk. .krwwwwwwkykwrk. .kgmggggkmggGk.. kTTTTTTTkTTTTTk. .kwwwwwwwwk.....
+...krrryyrrRk... ..kaaakkkkaaAk.. krwwrrrrkykrwwrk .kGggggkkkGGk... kTTffTTkTTTTTTTk .kwaaakkkkkk....
+...krryyyyrRk... .kkaak....kaAkk. krwwrrwkykwrwwrk ..kGGGkGk.kk.... kTffffTkTffTTTTk .kwwwkssssssk...
+...kryyyyyyRk... kaaak......kAAAk krwrrwkykwrrwrrk ...kkkkGk....... kfkfkffkfffffTTk .kwakswwssssbk..
+...krryyyyrRk... kaaak......kAAAk krwrrwwkwwrrwrrk ......kGk....... kfkfkffkfkffkfTk .kwwkswsssssbk..
+...krryrryrRk... .kkaak....kaAkk. krwrrwwwwrrwwrrk ......kGk....... kfffffFkfkffkfFk .kwaksssssssbk..
+...krrrrrrrRk... ..kaaakkkkaAAk.. krwwrrrrrrwwrrk. ...kkkkkkkkkk... .kfwwfkkfffffFk. .kwwkssssssbbk..
+...krrrkkrrRk... .kaaaaaaaAAAAAk. .krwwrrrrwwrrRk. ...kooooooook... kkkFFkkkkfwwfkk. .kwwkbsssbbbkk..
+...krrk..krRk... .kaakAAAAAAkAAk. .krrwwwwwwrrRk.. ...kkooooooRkk.. kmmmmmmkokFFkook .kkkkkbbbbbkkTk.
+...krk....kRk... ..kk.kkAAkk.kk.. ..kkrrrrrRRkk... ....koooooRk.... kmmmmmmkoooooook ......kkkkkkTTTk
+...kk......kk... ......kAAk...... ....kkkkkkk..... ....kooooRRk.... kGmmmmGkRooooRRk ............kTTk
+................ ......kkkk...... ................ ....kkkkkkkk.... kkkkkkkkkkkkkkkk .............kk.
+`],
+    ['배우자 행운 heart rest family hobby', `
+................ ................ ................ ................ ................ ................
+................ ...kkkk..kkkk... ................ ......kkkk...... .......kk....... .....kkkkkk.....
+................ ..kmmggkkmmggk.. ..kkkkk..kkkkk.. ....kkyyyk...... ......krrk.kkk.. ...kkwwwwwwkk...
+.kkkkkkkkkkkkk.. .kmggggggggggGk. .krrrrrkkrrrrrk. ...kyyyykk.bbbb. .....krrrrkkTk.. ..kwwkwwwwkwak..
+kwwwwwwwwwwwwwk. .kmgggggggggGGk. krpwrrrrrrrrrrRk ..kyyyyk......b. ....krrrrrrkTk.. .kwwwkkwwkkwwak.
+kwkkkkkkkkkkkwk. .kggggggggggGGk. krwprrrrrrrrrrRk ..kyyyk......b.. ...krrrrrrrrkk.. .kkwwwwkkwwwwkk.
+kwkvvkkvkkvvkwkk ..kkgggGGgggkk.. krprrrrrrrrrrrRk .kyywyk.....b... ..krrrrrrrrrrk.. kkkwwwkkkkwwwkkk
+kwkvkppkppkvkwak ...kggGGGGggk... krrrrrrrrrrrrrRk .kyywyk....bbbb. .krrrrrrrrrrrrk. kwkwwkkkkkkwwkak
+kwkvkpppppkvkwak ..kkgggGGgggkk.. krrrrrrrrrrrrRRk .kyywyk......... kkkcccccccccckkk kwwwwkkkkkkwwwak
+kwkvvkpppkvvkwak .kmggggggggggGk. .krrrrrrrrrrRRk. .kyywyyk........ ..kccrrccrrcck.. kwwwwwkkkkwwwaak
+kwkVVVkpkVVVkwkk .kmgggggggggGGk. ..krrrrrrrrRRk.. .kyyywyyk...kk.. ..kcrrrrrrrrck.. kwkkwwwwwwwwkkak
+kwkkkkkkkkkkkwk. .kggggggkgggGGk. ...krrrrrrRRk... ..kyyywyykkkok.. ..kccrrrrrrcck.. .kkkkwwwwwwkkkk.
+kaaaaaaaaaaaaak. ..kGGGkGkGGGGk.. ....krrrrRRk.... ..kyyyyyyyyook.. ..kcccrrrrccck.. .kkkwwwkkwwwkak.
+.kkkkkkkkkkkkk.. ...kkk.kGkkkk... .....krrRRk..... ...kkyyyyyokk... ..kccccrrcccck.. ..kwwwkkkkwwak..
+................ .......kGGk..... ......kRRk...... .....kkkkkk..... ..kkkkkkkkkkkk.. ...kkwwkkaakk...
+................ ........kkk..... .......kk....... ................ ................ .....kkkkkk.....
+`],
+    ['tutor live study online self ride', `
+................ ................ ................ ................ ................ ................
+....kkkkkk...... kkkkkkkkkkkkkkkk ...kkkk..kkkk... .kkkkkkkkkkkkkk. ......kkkkk..... ................
+...kTTTTTTk..... kttttttttttttttk ..kTTTTkkTTTTk.. .knnnnnnnnnnnnk. ....kkbbbBkkk... ....kkkkkkkk....
+..kTTTTTTTTk.... ktGGGGGGGGGGGGtk .kTTTTTkkTTTTTk. .knssssssssssnk. ...kbbbbBBkAAk.. ...kssskssssk...
+..kTTTTTTTTk.... ktGwwwGGGGGGGGtk .kTfffTkkTfffTk. .knsswksssssbnk. ..kbbbbBBk.kAAk. ..ksssskssssbk..
+..kTffTTfffk.... ktGGGGGGkkkGGGtk .kfkfkfkkfkfkfk. .knsswwksssbbnk. ..kkkBBBk...kAk. .kssssskssssbbk.
+..kkkkffkkkkk... ktGwwGGkTTTkGGtk .kfffffkkfffffk. .knsswwwkssbbnk. ..kwwkkk....kAk. kkkkkkkkkkkkkkkk
+..kwwkkkwwkkk... ktGGGGGkfffkGGtk ..kfrfk..kfrfk.. .knsswwwkssbbnk. .kwyyyk....kAk.. krrrrrrrrrrrrrrk
+..kwkkfkwkkfk... ktGwwwwfkfkkGGtk .kkkkkkkkkkkkkk. .knsswwksssbbnk. .yyyyyk...kAk... kyrrrkkrrrrrrrok
+..kkkkffkkkk.ky. ktGGGGGkbbbkGGtk kwwwwwwkkwwwwwwk .knsswkssbbbbnk. yyyyyy...kAk.... krrrrrrrrrrrrrRk
+...kffffffk.kyok ktttttkbbbbbkttk kwaaaawkkwaaaawk .knssssbbbbbbnk. yyyyyyy.kAk..... kRRkkkkRRkkkkRRk
+...kkfrrfk.kyok. kkkkkkkkkkkkkkkk kwwwwwwkkwwwwwwk .knnnnnnnnnnnnk. .kkkkkkkkAkkkkk. kkkkaakkkkaakkkk
+..kvvkffkvkyok.. .kTTk.kTTk.kTTk. kwaaaawkkwaaaawk .kkkkkkkkkkkkkk. kwwwwwkwwwwwkDDk ...kaak..kaak...
+.kvvvvkkvvkTk... kTTTTkTTTTkTTTTk kccccwwkkwwcccck kaaaaaaaaaaaaaak kwaaawkwaaawkDDk ...kkkk..kkkk...
+.kvVvvvvvvVkk... kTTTTkTTTTkTTTTk okkkkkkcckkkkkko kAAAAkaaaakAAAAk kwwwwwkwwwwwkkkk ................
+.kkkkkkkkkkkk... kkkkkkkkkkkkkkkk .ooooookkoooooo. kkkkkkkkkkkkkkkk .kkkkkkkkkkkk... ................
+`],
+    ['bus alert talk up down save', `
+................ .......kk....... .....kkkkkkkkk.. ................ ................ ................
+.kkkkkkkkkkkkkk. ......krrk...... ....kwwwwwwwwwk. .......kk....... ....kkkkkkkk.... ................
+kggggggggggggggk ......krrk...... ...kwwwwwwwwwwwk ......krrk...... ....kbbbbbBk.... ......yyy.......
+kgkkkkkkkkkkkkgk .....krrrrk..... ...kwwkwwkwwkwwk .....krrrrk..... ....ksbbbbBk.... .....kyoyk......
+kgksskssksskskgk .....krwwrk..... ...kwwkwwkwwkwwk ....krprrrrk.... ....ksbbbbBk.... ...kkkkkkkkk....
+kgksskssksskskgk ....krrwwrrk.... ...kwwwwwwwwwwwk ...krprrrrrRk... ....ksbbbbBk.... .kkppppppppPkkk.
+kgksskssksskskgk ....krrwwrrk.... ....kwwwwwwwwwk. ..krprrrrrrrRk.. ....kbbbbbBk.... .kpPkkkkkppppPPk
+kgkkkkkkkkkkskgk ...krrrwwrrrk... ..kkkkwwkkkkkk.. .krrrrrrrrrrrRk. kkkkkbbbbbBkkkkk .kpppppppppppppk
+kggggggggggkskgk ...krrrwwrrrk... .kTTTkwk........ kkkkkrrrrrRkkkkk .kbbbbbbbbbbbBk. kkppkppppppppppk
+kwwwwwwwwwwkskwk ..krrrrwwrrrrk.. kTTTTTk......... ....krrrrrRk.... ..kbbbbbbbbbBk.. kpppppppppppppPk
+kyggggggggGkskok ..krrrrrrrrrrk.. kTffffTk........ ....krrrrrRk.... ...kbbbbbbbBk... kpkpppppppppppPk
+kGGkkkkGGkkkkGGk .krrrrrwwrrrrrk. kfkffkfk........ ....krrrrrRk.... ....kbbbbbBk.... kkppppppppppPPk.
+kkkkaakkkkaakkkk .krrrrrwwrrrrRk. kffffffk........ ....krrrrrRk.... .....kbbbBk..... ..kkpppppppPPk..
+...kaak..kaak... kRRRRRRRRRRRRRRk .kfrrfk......... ....kRRRRRRk.... ......kbBk...... ...kPPkkkkPPk...
+...kkkk..kkkk... kkkkkkkkkkkkkkkk kmmkkmmk........ ....kkkkkkkk.... .......kk....... ...kPPk..kPPk...
+................ ................ kkkkkkkk........ ................ ................ ...kkkk..kkkk...
+`],
+    ['smile ask lock dice sound mute', `
+................ ................ ................ ................ ................ ................
+....kkkkkkkk.... ....kkkkkkkk.... .....kkkkkk..... ................ .......kk...k... .......kk.......
+..kkyyyyyyyykk.. ..kkvvvvvvvvkk.. ....kaaaaaak.... ...kkkkkkkkkk... ......kak....k.. ......kak.......
+.kyyyyyyyyyyyyk. .kvvvvvvvvvvvvk. ...kaakkkkaak... ..kwwwwwwwwwwk.. .....kaak.k...k. .....kaak.......
+.kywyyyyyyyyyyk. .kvvvwwwwwwvvvk. ...kaak..kaAk... .kwwwwwwwwwwwwk. .kkkkaaak..k..k. .kkkkaaak.......
+kyykkkyyyykkkyyk kvvvwwvvvwwvvVVk ...kaak..kaAk... .kwwrrwwwwkkwwk. kaaakaaak..k...k kaaakaaakrr..rr.
+kykyyykyykyyykyk kvvvvvvvvwwvvVVk ..kkkkkkkkkkkk.. .kwwrrwwwwkkwak. kaaakaaak...k..k kaaakaaak.rrrr..
+kyyyyyyyyyyyyyyk kvvvvvvwwwvvvVVk ..kyyyyyyyyyok.. .kwwwwwwwwwwwak. kaaakaaak...k..k kaaakaaak..rr...
+kypyyyyyyyyyypyk kvvvvvwwvvvvvVVk ..kywyykkyyyok.. .kwwwwwkkwwwwak. kaaakaaak...k..k kaaakaaak.rrrr..
+kyyykkkkkkkkyyok kvvvvvwwvvvvvVVk ..kyyykkkkyyok.. .kwwwwwkkwwwwak. kAAAkAAAk..k...k kAAAkAAAkrr..rr.
+kyyykrrrrrrkyyok .kvvvvvvvvvvVVk. ..kyyykkkkyyok.. .kwwkkwwwwkkwak. .kkkkAAAk..k..k. .kkkkAAAk.......
+.kyyykrrrrkyyok. .kvvvvwwvvvVVVk. ..kyyyykkyyyok.. .kwwkkwwwwkkaak. .....kAAk.k...k. .....kAAk.......
+.kyyyykkkkyyook. ..kkvvwwvvVVkk.. ..kyyyykkyyyok.. .kwwwwwwwaaaaak. ......kAk....k.. ......kAk.......
+..kkyyyyyooookk. ....kkkVVkkk.... ..kooooooooook.. ..kaaaaaaaaaak.. .......kk...k... .......kk.......
+....kkkkkkkk.... ......kVk....... ..kkkkkkkkkkkk.. ...kkkkkkkkkk... ................ ................
+................ ......kk........ ................ ................ ................ ................
+`],
+    ['camera cap spring summer fall winter', `
+................ ................ ................ .......yy....... .......kk....... .......bb.......
+................ .......kk....... ......kkkk...... ..y....yy....y.. ......krrk...... ....b..bb..b....
+.....kkkkkk..... .....kknnkk..... .....kpppPk..... ...y........y... ..kk..krrk..kk.. ....bb.bb.bb....
+.kkkkkaaaakkkkk. ...kknnnnnnkk... ....kppppppk.... .....kkkkkk..... ..krkkrrrrkkrk.. .b...bbbbbb...b.
+kaaaaaaaaaaaaaak .kknnnnnnnnnnkk. .kkkkpppppPkkkk. ....kyyyyyyk.... ..krrkrrrrkrrk.. .bbb..bbbb..bbb.
+kakkaakkkkaaarrk knnnnnnyynnnnnnk kpppPkpppPkppppk ...kywyyyyyok... kkkrrrrrrrrrrkkk ...bb..bb..bb...
+kaaaakssssknaaak .kknnnnnynnnnkk. kpppppkppkpppppk ..kywyyyyyyyok.. krrrrrrryrrrrrRk bb.bbb.bb.bbb.bb
+kDDDksswsssknDDk ...kknnnnynkkyk. kppppppyyppppppk yykyyyyyyyyyokyy .krrryrryrryrRk. bbbbbbbbbbbbbbbb
+kDDDkswsssbkkDDk ...knkknnkkyk.y. .kPppppyyppppPk. yykyyyyyyyyyokyy ..krrryryryrRk.. bbbbbbbbbbbbbbbb
+kDDDkssssbbkkDDk ...kBBBkkBBBk.y. ..kkkpkppkpkkk.. ..kyyyyyyyyyok.. .krrrrryyyrrrRk. bb.bbb.bb.bbb.bb
+kDDDkssssbbkkDDk ...kBBBBBBBBk.y. ...kppkppkppk... ...kyyyyyyook... krrrrrryyrrrrRRk ...bb..bb..bb...
+kDDDDkssbbknDDDk ...kBBBBBBBBkkyk ..kppppkkppppk.. ....kooooook.... kkkkrrryrrrRkkkk .bbb..bbbb..bbb.
+kAAAAnkkkknAAAAk ....kkBBBBkk.kok ..kppppkkppppk.. .....kkkkkk..... ...kkkkykkkkk... .b...bbbbbb...b.
+kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk....... ....bb.bb.bb....
+................ ..............k. ...kkkk..kkkk... ..y....yy....y.. ......kok....... ....b..bb..b....
+................ ................ ................ .......yy....... .......k........ .......bb.......
+`],
+  ]
+  const icons = {}
+  for (const [names, text] of drawings) {
+    const rows = text.trim().split('\n').map((r) => r.split(' '))
+    names.split(' ').forEach((name, i) => (icons[name] = { no: Object.keys(icons).length, rows: rows.map((r) => r[i]) }))
+  }
+  // 다른 이름으로 불러도 같은 그림이 나온다.
+  const iconAlias = {
+    열정: '의욕',
+    꾸준: '성실',
+    꾸준함: '성실',
+    피곤: '피로',
+    피곤함: '피로',
+    짜증: '예민',
+    집중력: '집중',
+    스스로: '자율',
+    운: '행운',
+    돈: '현금',
+    통장: '현금',
+    debt: 'pay',
+    짝: '배우자',
+    짝신뢰: 'heart',
+    다른신뢰: 'heart',
+    짝체력: '배우자',
+    사이: '부부',
+    예체능: '표현',
+    나서기: 'hand',
+    기다리기: '시간',
+    밀기: 'fast',
+    쉬게: 'rest',
+    아끼기: 'save',
+    함께: '신뢰',
+    규칙: '성실',
+    웃기: 'smile',
+    묻기: 'ask',
+    맡기기: '자율',
+    school: 'cap',
+    exam: 'letter',
+    money: '현금',
+    friend: '친구',
+    friends: '친구',
+    house: 'family',
+    home: 'family',
+    sleep: 'rest',
+    partner: '배우자',
+    me: '체력',
+    'ride-me': 'ride',
+    'ride-partner': 'ride',
+    'ride-bus': 'bus',
+    morning: 'summer',
+    weekend: 'family',
+    vacation: 'summer',
+    note: 'letter',
+    month: 'calendar',
+    settings: 'gear',
+    dice: 'dice',
+  }
+  const shapes = {}
+  // 같은 색끼리 모아 한 길로 그린다. 가로로 이어진 도트는 한 획이다.
+  function shapeOf(name) {
+    if (shapes[name]) return shapes[name]
+    const lines = {}
+    icons[name].rows.forEach((row, y) => {
+      for (let x = 0; x < 16; x++) {
+        const c = row[x]
+        if (c === '.') continue
+        let n = 1
+        while (row[x + n] === c) n++
+        lines[c] = (lines[c] || '') + `M${x} ${y}h${n}v1h-${n}z`
+        x += n - 1
+      }
+    })
+    return (shapes[name] = Object.entries(lines).map(([c, d]) => `<path fill="${inks[c]}" d="${d}"/>`).join(''))
+  }
+  const iconKey = (name) => {
+    const key = typeof name === 'number' ? skills5[name] : name
+    return icons[key] ? key : icons[iconAlias[key]] ? iconAlias[key] : 'ask'
+  }
+  const skills5 = ['국어', '수학', '영어', '사회', '과학', '표현']
+  function icon(name, size = 24, label = '') {
+    const key = iconKey(name),
+      no = icons[key].no
+    const said = label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'
+    return `<svg class="icon" data-ico="${no}" width="${size}" height="${size}" viewBox="0 0 16 16" ${said} shape-rendering="crispEdges">${shapeOf(key)}</svg>`
+  }
+  // 아이콘 그림이 오면 이미 화면에 있는 것까지 한꺼번에 갈아입힌다.
+  function dressIcons() {
+    const css = document.createElement('style')
+    css.textContent =
+      '.icon[data-ico]{background-repeat:no-repeat}' +
+      Array.from({ length: 32 }, (_, i) => {
+        const at = `.icon[data-ico="${i}"]`
+        return `${at}{${crop('icons', 8, 4, i)}}${at}>*{display:none}`
+      }).join('')
+    document.head.append(css)
+  }
+
+  // ── 그림을 CSS 로 자르기 ──────────────────────────────
+  // 큰 주소를 되풀이해 적지 않도록 그림마다 변수 하나에 담아 문서 전체가 나눠 쓴다.
+  function sharedUrl(name) {
+    const key = '--art-' + name,
+      root = document.documentElement.style
+    if (!root.getPropertyValue(key)) root.setProperty(key, `url("${new URL(srcOf(name), document.baseURI).href}")`)
+    return `var(${key})`
+  }
+  // cols x rows 로 나뉜 그림에서 한 칸, 또는 그 칸 안의 [x, y, 너비, 높이](0~1)만 보이게 한다.
+  function cropBox(cols, rows, cell, [x, y, w, h] = [0, 0, 1, 1]) {
+    const left = ((cell % cols) + x) / cols,
+      top = (Math.floor(cell / cols) + y) / rows,
+      wide = w / cols,
+      tall = h / rows
+    const n = (v) => +v.toFixed(3)
+    return [
+      `${n(100 / wide)}% ${n(100 / tall)}%`,
+      `${n((left / (1 - wide || 1)) * 100)}% ${n((top / (1 - tall || 1)) * 100)}%`,
+    ]
+  }
+  function crop(name, cols, rows, cell, part) {
+    const [size, at] = cropBox(cols, rows, cell, part)
+    return `background-image:${sharedUrl(name)};background-size:${size};background-position:${at}`
+  }
+  const inner = 2 / 557
+  const placePart = (shot) => {
+    const [x, y, k] = shot || [0, 0, 1],
+      side = 1 - inner * 2
+    return [inner + x * side, inner + y * side, k * side, k * side]
+  }
+  const stack = (layers, more = '') => {
+    const pick = (i) => layers.map((l) => l[i]).join(',')
+    return `background-image:${pick(0)};background-size:${pick(1)};background-position:${pick(2)}${more}`
+  }
+  // 칸의 비율이 어떻든 그림이 찌그러지지 않게, 16:9 조각을 가운데 맞춰 칸을 덮는다.
+  const frameOf = (css, label) =>
+    `<span class="photo" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'} style="container-type:size;overflow:hidden;background:#6d5b8c"><i style="${css}"></i></span>`
+  {
+    const css = document.createElement('style')
+    css.textContent =
+      '.photo>i{display:block;width:max(100cqw,177.8cqh);height:max(100cqh,56.25cqw);' +
+      'margin:calc(50cqh - max(50cqh,28.13cqw)) 0 0 calc(50cqw - max(50cqw,88.9cqh));' +
+      'background-repeat:no-repeat;image-rendering:auto}'
+    document.head.append(css)
+  }
+  // 장소 그림을 배경으로 까는 CSS. 새 그림이 있으면 위에 얹고, 받는 동안에는 지금 그림이 보인다.
+  function photoCss(place, s) {
+    const o = s ? (typeof s === 'object' ? facts(s) : { ...factsOf({ month: ((s + 2) % 12) + 1 }) }) : factsOf({}),
+      spot = findPlace(place, o),
+      layers = []
+    if (spot.art && listed(spot.art[0])) {
+      later([spot.art[0]])
+      layers.push([sharedUrl(spot.art[0]), ...cropBox(3, 3, spot.art[1], placePart())])
+    }
+    if (!layers.length || !inHand.has(spot.art[0])) {
+      if (!layers.length && spot.wash && spot.light !== 'l')
+        layers.push([
+          spot.wash === 'dawn' ? 'linear-gradient(#8f97d6,#eab0a0)' : 'linear-gradient(#8487cf,#a58ec6)',
+          '100% 100%',
+          '0 0',
+        ])
+      layers.push([sharedUrl(bgName(spot.no)), ...cropBox(3, 3, spot.no % 9, placePart(spot.shot))])
+    }
+    return stack(layers, layers[0][0].startsWith('linear') ? ';background-blend-mode:multiply' : '')
+  }
+  // 장소 사진 한 장. s 나 달 번호를 주면 그달의 거실이 나온다. CSS 만 필요하면 photo.css 를 부른다.
+  const photo = Object.assign((place = 0, s) => frameOf(photoCss(place, s), placeName(place)), { css: photoCss })
+  // 앨범과 기록이 부르던 옛 이름
+  const albumImage = photo
+  // 방향 카드 1~9. 카드 그림이 오기 전에는 뜻이 통하는 장소를 쓴다.
+  const cardPlaces = [[17, [0.3, 0.16, 0.7]], [21], [26], [34], [15], [10, [0.02, 0.1, 0.8]], [33], [30], [32]]
+  function cardCss(n) {
+    const i = clamp(Math.round(n) || 1, 1, 9) - 1,
+      [no, shot] = cardPlaces[i]
+    const layers = [[sharedUrl(bgName(no)), ...cropBox(3, 3, no % 9, placePart(shot))]]
+    if (listed('cards')) {
+      later(['cards'])
+      layers.unshift([sharedUrl('cards'), ...cropBox(3, 3, i, placePart())])
+      if (inHand.has('cards')) layers.length = 1
+    }
+    return stack(layers)
+  }
+  const cardArt = Object.assign((n) => frameOf(cardCss(n)), { css: cardCss })
+  function placeName(place, s) {
+    const o = s ? facts(s) : factsOf({}),
+      spot = findPlace(place, o)
+    if (s && ['room', 'roomDay'].includes(spot.key)) return `${s.name} 방`
+    return spot.name
+  }
+  // 얼굴만 네모나게 자른 조각. 동그랗게 쓰려면 그 자리에서 border-radius 를 준다.
+  function avatar(s, who = 'child', face = '', size = 48) {
+    const o = s ? facts(s) : factsOf({ girl: 1, mom: 1 })
+    const adult = who === 'me' || who === 'partner'
+    const t = { key: adult ? 'living' : 'living', face: adult ? '' : face }
+    const list = artOf(who, t, o, adult ? face || 'smile' : '').filter((v) => v[0] !== 'hood' && listed(v[0]))
+    const pick = list.find(ready) || list[0]
+    if (!pick) return icon(who, size)
+    list.slice(0, 1).forEach((v) => later(sheetsOf(v)))
+    const f = faceOf(pick[0], pick[1]),
+      tall = f.chin - f.top,
+      side = Math.min(tall * 0.94, 262),
+      x = f.cx - side / 2 - 2,
+      y = f.chin + 15 - side
+    const [me, partner] = typeof parents === 'function' && s?.family ? parents(s) : ['엄마', '아빠']
+    const name = { child: s?.name || '아이', me, partner, ...roleNames }[who] || ''
+    const css = crop(pick[0], 4, 2, pick[1], [x / CELL, y / CELL, side / CELL, side / CELL])
+    return `<span class="mug" role="img" aria-label="${name}" style="display:inline-block;flex:none;width:${size}px;height:${size}px;background-color:#e9c7a2;background-repeat:no-repeat;${css}"></span>`
+  }
+
+  // ── 대학까지 가는 길 ──────────────────────────────────
+  // 화면 위쪽의 긴 길. 초5 봄에서 시작해 졸업까지, 재수를 하면 한 해가 더 붙는다.
+  const heads = {
+    // 단발, 묶은 머리, 긴 머리 / 짧은 머리와 안경
+    g0: `....kkkkkk....
+         ..kkhhhhhhkk..
+         .khhhhTThhhhk.
+         .khhhhhhhhhhk.
+         khyyhhhhhhhhhk
+         khyyhhhffhfhhk
+         khhhhffffffffk
+         khhhfffkffkffk
+         khhhfffkffkffk
+         khhkfpfffffpk.
+         .kk.kkffffkk..`,
+    g1: `....kkkkkkk...
+         .kkhhhhhhhhk..
+         khhkhhTThhhhk.
+         khhkhhhhhhhhk.
+         khhhkyyhhhhhhk
+         khhhkyyffhfhhk
+         khhk.kffffffhk
+         khhk.kfkffkffk
+         .khk.kfkffkffk
+         .khk.kpffffpk.
+         ..kk..kffffk..`,
+    g2: `....kkkkkk....
+         ..kkhhhhhhkk..
+         .khhhhTThhhhk.
+         .khhhhhhhhhhk.
+         khhyyhhhhhhhhk
+         khhyyhhffhfhhk
+         khhhhffffffffk
+         khhhfffkffkffk
+         khhhfffkffkffk
+         khhhfpfffffphk
+         khhhkkffffkkhk`,
+    b0: `....kkkkkkk...
+         ..kkhhhhhhhkk.
+         .khhhTThhhhhhk
+         .khhhhhhhhhhhk
+         .khhhhhhhhhhhk
+         .khhhhhfhfhhhk
+         .khhffDDfDDfk.
+         .kfkfDfkDfkDk.
+         .kfffDfkDfkDk.
+         .kkfffDDfDDk..
+         ...kkffffffk..`,
+    b2: `...kk.kkkkk...
+         ..khhkhhhhhkk.
+         .khhhTThhhhhhk
+         .khhhhhhhhhhhk
+         khhhhhhhffhhhk
+         .khhhhhffffhhk
+         .khhffDDfDDfk.
+         .kfkfDfkDfkDk.
+         .kfffDfkDfkDk.
+         .kkfffDDfDDk..
+         ...kkffffffk..`,
+  }
+  const coats = {
+    hood: `...kXXwwXXk...
+           ..kXXXXXXXXk..
+           ..kxXXXXXXxk..
+           ..kfXXXXXXfk..`,
+    vest: `...kwwrrwwk...
+           ..kwccrrccwk..
+           ..kwccccccwk..
+           ..kfcctccccfk.`,
+    coat: `...knwrrwnk...
+           ..knnwrrwnnk..
+           ..knnnynnnnk..
+           ..kfnnynnnfk..`,
+  }
+  const steps = {
+    pants: [
+      `...kLLLLLLk...
+       ..kLLk.kLLLk..
+       ..kkk...kkkk..`,
+      `...kLLLLLLk...
+       ....kLLLLk....
+       ....kkkkkk....`,
+    ],
+    skirt: [
+      `..kLLLLLLLLk..
+       ..kffk.kfffk..
+       ..kkk...kkkk..`,
+      `..kLLLLLLLLk..
+       ....kfkffk....
+       ....kkkkkk....`,
+    ],
+  }
+  // [머리, 웃옷, 아랫도리, 웃옷 색, 그늘, 아랫도리 색]. 초, 중, 고, 재수 차례.
+  const outfits = {
+    g: [
+      ['g0', 'hood', 'pants', '#8fc49a', '#5f9a78', '#4a63a8'],
+      ['g1', 'vest', 'skirt', '', '', '#3b4270'],
+      ['g2', 'coat', 'skirt', '', '', '#5a4a72'],
+      ['g2', 'hood', 'pants', '#b79be0', '#8f74c4', '#4c4668'],
+    ],
+    b: [
+      ['b0', 'hood', 'pants', '#e0584c', '#b03a3c', '#4a63a8'],
+      ['b0', 'vest', 'pants', '', '', '#3b4270'],
+      ['b2', 'coat', 'pants', '', '', '#4c4668'],
+      ['b2', 'hood', 'pants', '#4f8a7c', '#356658', '#4c4668'],
+    ],
+  }
+  const walker = new Map()
+  // 길 위의 아이. 도트 하나를 px 크기로 그려 둔다.
+  function kidDots(o, frame, px) {
+    const key = [o.girl, o.now, frame, px].join()
+    if (walker.has(key)) return walker.get(key)
+    const [head, top, legs, X, x, L] = outfits[o.girl ? 'g' : 'b'][o.now]
+    const rows = [heads[head], coats[top], steps[legs][frame]].flatMap((t) => t.trim().split(/\s+/))
+    const c = sheetOf(16 * px, (rows.length + 2) * px),
+      g = c.getContext('2d'),
+      own = { h: '#46303a', T: '#8a5a44', D: '#a58a86', X, x, L }
+    const put = (dx, dy, only) =>
+      rows.forEach((row, j) => {
+        for (let i = 0; i < 14; i++) {
+          if (row[i] === '.' || !row[i]) continue
+          g.fillStyle = only || own[row[i]] || inks[row[i]]
+          g.fillRect((i + 1 + dx) * px, (j + 1 + dy) * px, px, px)
+        }
+      })
+    // 밝은 테를 둘러 어떤 배경에서도 또렷하게 한다.
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) put(dx, dy, '#fff4d5')
+    put(0, 0)
+    walker.set(key, c)
+    return c
+  }
+  const roads = new Map()
+  const milestones = [
+    [46, '배정', '중학교 배정', '#8fd0a8'],
+    [55, '첫 시험', '첫 중간고사', '#ffd35c'],
+    [81, '고입', '고등학교 원서', '#7fb6f2'],
+    [114, '수시', '수시 원서', '#ff9db0'],
+    [116, '수능', '수능', '#ff7a5c'],
+    [119, '졸업', '졸업', '#fff4d5'],
+  ]
+  const secondTry = [
+    [126, '수시', '다시 쓰는 수시 원서', '#ff9db0'],
+    [128, '수능', '두 번째 수능', '#ff7a5c'],
+    [131, '새 봄', '새 봄', '#fff4d5'],
+  ]
+  function drawRoad(canvas, s) {
+    if (!canvas || !s) return
+    const r = roads.get(canvas) || { canvas, at: null, beat: 0, due: 0 }
+    r.s = s
+    r.scene = null
+    roads.set(canvas, r)
+    for (const one of roads.keys()) if (one !== canvas && !one.isConnected) roads.delete(one)
+    if (!r.font && document.fonts?.load) {
+      r.font = true
+      Promise.all(['12px Gal', '700 12px Gal'].map((f) => document.fonts.load(f, '초중고'))).then(() => {
+        r.scene = null
+        walkRoad(r, clock(), true)
+      })
+    }
+    walkRoad(r, clock(), true)
+    wake()
+  }
+  // 지금 폭에 맞춰 자리와 배율을 잰다. band 는 학년 이름이 적히는 길의 두께다.
+  function measure(r) {
+    const { canvas, s } = r
+    const wide = canvas.clientWidth || 600,
+      tall = canvas.clientHeight || 64,
+      dpr = Math.min(3, window.devicePixelRatio || 1)
+    const px = Math.max(1, Math.floor((tall < 60 ? 1.34 : 1.5) * dpr + 0.5))
+    canvas.width = Math.round(wide * dpr)
+    canvas.height = Math.round(tall * dpr)
+    const o = facts(s),
+      again = o.turn >= 120 || !!s.retake,
+      last = again ? 132 : 120
+    const narrow = wide < 640
+    const left = Math.round((narrow ? 12 : 22) * dpr),
+      right = canvas.width - Math.round((narrow ? 26 : 50) * dpr)
+    return {
+      dpr,
+      px,
+      o,
+      last,
+      narrow,
+      left,
+      right,
+      band: Math.round(17 * dpr),
+      ground: Math.round((tall - 17) * dpr),
+      xAt: (turn) => left + ((turn - 24) / (last - 24)) * (right - left),
+      goals: again ? [...milestones.slice(0, 5), ...secondTry] : milestones,
+    }
+  }
+  const skies = {
+    spring: ['#6563a3', '#b791c0', '#efbccb', '#ffc3d6', '#e58aae'],
+    summer: ['#4668ab', '#76a6d2', '#c2e3e6', '#7cc566', '#46905a'],
+    fall: ['#5d5390', '#c08a86', '#f4c795', '#f0a03e', '#c4602f'],
+    winter: ['#565c94', '#93a1ca', '#d5def1', '#f4f8ff', '#bcc7e4'],
+  }
+  function roadScene(r) {
+    const v = measure(r),
+      { canvas } = r,
+      { px, dpr, xAt, ground, band, o, last, narrow } = v,
+      wide = canvas.width
+    const c = sheetOf(wide, canvas.height),
+      g = c.getContext('2d'),
+      sky = skies[termOf(o.month)],
+      [, , , leaf, shade] = sky
+    const box = (x, y, w, h, col) => {
+      g.fillStyle = col
+      g.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h)))
+    }
+    // 하늘은 세 겹의 띠와 그 사이의 도트 무늬로 칠한다.
+    const third = Math.ceil(ground / px / 3) * px
+    for (let i = 0; i < 3; i++) box(0, third * i, wide, third, sky[i])
+    for (let i = 1; i < 3; i++)
+      for (let x = 0; x < wide; x += px * 4) {
+        box(x, third * i - px, px * 2, px, sky[i])
+        box(x + px * 2, third * i, px * 2, px, sky[i - 1])
+        box(x, third * i - px * 3, px, px, sky[i])
+      }
+    for (let i = 0; i < wide / (px * 90); i++) {
+      const x = (30 + i * 90 + noise(i + 3) * 44) * px,
+        y = (3 + noise(i + 8) * 4) * px
+      for (const [dx, dy, w] of [[2, 0, 6], [0, 1, 11], [-2, 2, 15]]) box(x + dx * px, y + dy * px, w * px, px, '#ffffff66')
+    }
+    // 멀리 보이는 언덕과 동네. 대학에 가까울수록 건물이 높아진다.
+    for (let x = 0; x < wide; x += px) {
+      const h = Math.round(8 + Math.sin(x / (px * 23)) * 3 + Math.sin(x / (px * 9.3)) * 1.4) * px
+      box(x, ground - h, px, h, '#8b7bb0')
+    }
+    for (let x = 0, i = 0; x < wide; x += px * 13, i++) {
+      if (noise(i + 20) < 0.36) continue
+      const near = clamp((x - v.left) / (v.right - v.left)),
+        w = (6 + Math.floor(noise(i) * 5)) * px,
+        h = (4 + Math.floor(noise(i + 50) * 4 + near * 6)) * px
+      box(x, ground - h, w, h, '#63578c')
+      box(x + px, ground - h - px, w - px * 3, px, '#63578c')
+      for (let a = px; a < w - px; a += px * 2)
+        for (let b = px; b < h - px; b += px * 2) if (noise(i * 31 + a / px + b) > 0.6) box(x + a, ground - h + b, px, px, '#ffdf96')
+    }
+    // 길가의 나무는 지금 철의 색을 입는다.
+    for (let i = 0; i < wide / (px * 37); i++) {
+      const x = (15 + i * 37 + noise(i + 5) * 14) * px
+      const tree = ['..ll..', '.llll.', 'llllls', 'llllss', '.lsss.', '..tt..', '..tt..']
+      tree.forEach((row, j) => {
+        for (let k = 0; k < 6; k++)
+          if (row[k] !== '.') box(x + k * px, ground - (7 - j) * px, px, px, { l: leaf, s: shade, t: '#5a3b42' }[row[k]])
+      })
+    }
+    // 길. 지나온 길은 볕이 들고 남은 길은 아직 저녁이다. 학년 이름을 길 위에 적는다.
+    const now = xAt(o.turn)
+    box(0, ground, wide, band, '#443b6b')
+    box(0, ground, now, band, '#dba268')
+    box(0, ground, wide, px, '#231a38')
+    box(0, ground + px, now, px, '#f6cf92')
+    box(now, ground + px, wide, px, '#6a5f96')
+    const names = ['초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3', '재수']
+    g.textAlign = 'center'
+    g.textBaseline = 'alphabetic'
+    for (let t = 24, i = 0; t < last; t += 12, i++) {
+      const a = i ? Math.round(xAt(t)) : 0,
+        b = Math.round(xAt(t + 12)),
+        here = o.turn >= t && o.turn < t + 12
+      if (here) box(a, ground + px, b - a, band - px, '#ffd35c')
+      if (i) box(a, ground + px, px, band, here || o.turn > t ? '#8a5a3c' : '#2c244a')
+      if (here) box(b, ground + px, px, band, '#8a5a3c')
+      g.font = `${here ? 700 : 400} ${Math.round(12 * dpr)}px Gal, sans-serif`
+      g.fillStyle = here ? '#2b2540' : o.turn > t ? '#54343a' : '#cdbfe6'
+      g.fillText(names[i], Math.round((a + b) / 2 + px / 2), canvas.height - Math.round(3 * dpr))
+    }
+    drawCampus(box, wide - Math.round((narrow ? 25 : 42) * dpr), ground, px, leaf)
+    // 큰 고비의 깃발
+    v.next = v.goals.find(([t]) => t >= o.turn)
+    const taken = []
+    const names2 = v.next ? [v.next, ...v.goals.filter((one) => one !== v.next)] : v.goals
+    for (const goal of names2) {
+      const [t, name, , col] = goal,
+        x = Math.round(xAt(t)),
+        done = t < o.turn,
+        up = (narrow ? 8 : 10) * px
+      if (goal !== v.next) {
+        box(x - px, ground - up - px, px * 6, px * 5, '#2a1b33')
+        box(x - px, ground - up, px * 3, up, '#2a1b33')
+        box(x, ground - up, px, up, done ? '#cbb9c4' : '#fff4d5')
+        box(x + px, ground - up, px * 4, px * 3, done ? '#a393b4' : col)
+      }
+      if (narrow) continue
+      // 이름은 깃발 위 하늘에 적는다. 다음 고비가 먼저 자리를 잡고, 겹치는 이름은 적지 않는다.
+      const text = goal === v.next ? `${name}${t > o.turn ? `까지 ${t - o.turn}달` : ' 이번 달'}` : name
+      g.font = `${goal === v.next ? 700 : 400} ${Math.round(12 * dpr)}px Gal, sans-serif`
+      const w = g.measureText(text).width,
+        ahead = t % 12 === 6 || (goal === v.next && x > v.right - w),
+        kid = 11 * px,
+        away = goal === v.next && x - w < now + kid && x + w > now - kid
+      let x0 = clamp(ahead ? x - w + 5 * dpr : x - 2 * dpr, 4 * dpr, wide - w - 4 * dpr)
+      // 아이 머리에 글자가 가리지 않게 비켜 적는다.
+      if (away && x0 < now + kid && x0 + w > now - kid)
+        x0 = [now + kid, now - kid - w].find((a) => a > 4 * dpr && a + w < v.right + 8 * dpr) ?? x0
+      if (taken.some(([a, b]) => x0 < b + 3 * dpr && x0 + w > a - 3 * dpr)) continue
+      taken.push([x0, x0 + w])
+      write2(g, text, x0, Math.round(13 * dpr), dpr, goal === v.next ? '#ffe9a8' : done ? '#d9cbe6' : '#fffdf5')
+    }
+    v.back = c
+    return v
+  }
+  function write2(g, text, x, y, dpr, col) {
+    g.textAlign = 'left'
+    g.textBaseline = 'alphabetic'
+    g.lineJoin = 'round'
+    g.lineWidth = Math.max(3, 3.4 * dpr)
+    g.strokeStyle = '#2a2145'
+    g.strokeText(text, Math.round(x), y)
+    g.fillStyle = col
+    g.fillText(text, Math.round(x), y)
+  }
+  // 길 끝의 대학 정문
+  function drawCampus(box, x, ground, px, leaf) {
+    const rows = `.......k.......
+                  ......kyk......
+                  .....kwwwk.....
+                  ....kwkkkwk....
+                  ....kwkykwk....
+                  ....kwwkwwk....
+                  .kkkkwwwwwkkkk.
+                  krrrkwBwBwkrrrk
+                  kwwwkwwwwwkwwwk
+                  kwBwkwBwBwkwBwk
+                  kwwwkwwwwwkwwwk
+                  kwBwkwkkkwkwBwk
+                  kwwwkwkTkwkwwwk
+                  kwwwkwkTkwkwwwk`
+      .trim()
+      .split(/\s+/)
+    const fit = px
+    rows.forEach((row, j) => {
+      for (let i = 0; i < 15; i++) if (row[i] !== '.') box(x + i * fit, ground - (rows.length - j) * fit, fit, fit, inks[row[i]])
+    })
+    box(x - fit * 4, ground - fit * 7, fit * 4, fit * 4, leaf)
+    box(x - fit * 3, ground - fit * 3, fit, fit * 3, '#5a3b42')
+  }
+  // 아이가 걷는다. 멈춘 동안에는 제자리에 서서 숨만 쉰다.
+  function walkRoad(r, now, force = false) {
+    if (!r.canvas.isConnected || !r.canvas.clientWidth) return
+    if (!force && now < r.due) return
+    r.due = now + 170
+    const s = r.s
+    if (!r.scene || r.scene.o.turn !== s.turn) r.scene = roadScene(r)
+    const v = r.scene,
+      { px, dpr, xAt, ground, o } = v
+    const goal = xAt(Math.min(v.last - 0.6, s.turn + (s.week || 0) / 4.6))
+    if (r.at == null || force === 'jump' || Math.abs(goal - r.at) > r.canvas.width * 0.2) r.at = goal
+    const moving = Math.abs(goal - r.at) > px * 0.6
+    r.at = quietMotion ? goal : r.at + (goal - r.at) * 0.16
+    const going = !quietMotion && (moving || (book?.dataset.view === 'flow' && !halted()))
+    if (going) r.beat++
+    const g = r.canvas.getContext('2d')
+    g.imageSmoothingEnabled = false
+    g.drawImage(v.back, 0, 0)
+    const frame = going ? r.beat % 2 : 1,
+      kid = kidDots(o, frame, px),
+      hop = going && frame ? Math.round(px * 0.7) : 0,
+      x = Math.round(r.at - kid.width / 2)
+    drawNext(g, v, now, x, kid.width)
+    g.fillStyle = '#1912304d'
+    g.fillRect(x + px * 3, ground, px * 10, px)
+    g.drawImage(kid, x, ground + px - kid.height - hop)
+    const left = v.next ? v.next[0] - o.turn : 0
+    const say = `지금 ${['초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3', '재수'][o.year - 2] || ''} ${o.month}월이에요.`
+    r.canvas.setAttribute('aria-label', say + (v.next ? (left ? ` ${v.next[2]}까지 ${left}달 남았어요.` : ` 이번 달에 ${v.next[2]}이 있어요.`) : ''))
+  }
+  // 다음 고비의 깃발만 크게 펄럭인다. 좁은 화면에서는 이름도 여기에 적는다.
+  function drawNext(g, v, now, kidX, kidW) {
+    if (!v.next) return
+    const [t, name, , col] = v.next,
+      { px, dpr, xAt, ground, o, narrow } = v
+    const x = Math.round(xAt(t)),
+      up = (narrow ? 11 : 15) * px,
+      wave = quietMotion ? 0 : Math.floor(now / 340) % 2
+    const box = (a, b, w, h, c) => {
+      g.fillStyle = c
+      g.fillRect(a, b, w, h)
+    }
+    box(x - px, ground - up - px, px * 3, up + px, INK)
+    box(x + px, ground - up - px, px * 8, px * 7, INK)
+    box(x, ground - up, px, up, '#fff4d5')
+    for (let i = 0; i < 7; i++) box(x + px * (1 + i), ground - up + ((i + wave) % 4 > 1 ? px : 0), px, px * (i > 5 ? 3 : 4), col)
+    if (!narrow) return
+    const text = t > o.turn ? `${name}까지 ${t - o.turn}달` : `${name} 이번 달`
+    g.font = `700 ${Math.round(12 * dpr)}px Gal, sans-serif`
+    const w = g.measureText(text).width,
+      wide = g.canvas.width,
+      gap = 5 * dpr
+    // 깃발 오른쪽, 왼쪽, 아이 왼쪽 차례로 빈자리를 찾는다.
+    const free = [x + px * 10, x - px * 3 - w, kidX - gap - w, kidX + kidW + gap].find(
+      (a) => a > 2 * dpr && a + w < wide - 2 * dpr && (a > kidX + kidW || a + w < kidX),
+    )
+    if (free != null) write2(g, text, free, Math.round(13 * dpr), dpr, '#ffe9a8')
+  }
+
+  // ── 시험 도구가 쓰는 옛 이름 ──────────────────────────
+  // 좌표는 560x315 기준. 큰 캔버스에서는 부르는 쪽이 pen.scale(2, 2) 를 먼저 건다.
+  function portrait(pic, idx, x, h, flipped = false) {
+    if (!inHand.has(pic)) return
+    const [sx, sy, sw, sh] = cellBox(pic, idx)
+    pen.save()
+    if (flipped) {
+      pen.translate(x + h, 0)
+      pen.scale(-1, 1)
+    }
+    pen.drawImage(gallery[pic], sx, sy, sw, sh, flipped ? 0 : x, 316 - h, h, h)
+    pen.restore()
+  }
+  function spriteRect(x, y, w, h, col) {
+    pen.fillStyle = col
+    pen.fillRect(Math.round(x), Math.round(y), w, h)
+  }
+  return {
+    artLoad,
+    setScene,
+    setRun,
+    paint,
+    drawRoad,
+    icon,
+    avatar,
+    photo,
+    albumImage,
+    cardArt,
+    placeName,
+    portrait,
+    spriteRect,
+  }
+})()

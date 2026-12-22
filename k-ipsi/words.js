@@ -1,0 +1,132 @@
+'use strict'
+// 화면에 나가는 글은 모두 tell()을 거친다. 이름표를 사람 이름으로 바꾸고 조사를 받침에 맞춘다.
+const hasTail = (word) => {
+  const code = String(word).trim().charCodeAt(String(word).trim().length - 1)
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 > 0
+  return /[0136-8lmnrLMNR]$/.test(word)
+}
+const tailIsRieul = (word) => {
+  const code = String(word).charCodeAt(String(word).length - 1)
+  return code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 === 8
+}
+function particle(word, pair) {
+  const [closed, open] = pair.split('/')
+  if (closed === '으로') return hasTail(word) && !tailIsRieul(word) ? closed : open
+  return hasTail(word) ? closed : open
+}
+// 우리말에서 받침 있는 이름은 이야기 속에서 '서윤이'가 된다. 부를 때만 '서윤아'다.
+const calledName = (name) => (hasTail(name) && /[가-힣]$/.test(name) ? name + '이' : name)
+const friendNames = [
+  ['도윤', '시우', '준서', '지안'],
+  ['하린', '소율', '나은', '채원'],
+]
+const crushNames = [
+  ['서아', '유나', '다인'],
+  ['은우', '이안', '태오'],
+]
+function otherName(s, pool, key) {
+  const names = pool.filter((n) => n !== s.name)
+  return names[Math.floor(randomAt(s.seed, 'name/' + key) * names.length)]
+}
+const buddyName = (s) => otherName(s, friendNames[s.family.girl ? 1 : 0], 'buddy')
+const crushName = (s) => otherName(s, crushNames[s.family.girl ? 1 : 0], 'crush')
+const neighborName = (s) => (s.name === '민준' ? '현우' : '민준')
+function subjectBy(s, best) {
+  const core = [0, 1, 2, 3, 4].map((i) => [s[skills[i]] ?? 0, i])
+  core.sort((a, b) => (best ? b[0] - a[0] : a[0] - b[0]))
+  return skills[core[0][1]]
+}
+const nameTags = {
+  아이: (s) => calledName(s.name),
+  이름: (s) => s.name,
+  나: (s) => (s.family.mom ? '엄마' : '아빠'),
+  다른부모: (s) => (s.family.mom ? '아빠' : '엄마'),
+  짝: (s) => (s.family.mom ? '남편' : '아내'),
+  딸: (s) => (s.family.girl ? '딸' : '아들'),
+  친구: (s) => calledName(buddyName(s)),
+  친구이름: (s) => buddyName(s),
+  그애: (s) => calledName(crushName(s)),
+  그애이름: (s) => crushName(s),
+  이웃: (s) => calledName(neighborName(s)),
+  이웃이름: (s) => neighborName(s),
+  동네: (s) => townShort(s.area),
+  학교: (s) => s.school || '고등학교',
+  약한과목: (s) => subjectBy(s, false),
+  강한과목: (s) => subjectBy(s, true),
+  친정: (s) => (s.family.mom ? '친정' : '본가'),
+  시댁: (s) => (s.family.mom ? '시댁' : '처가'),
+}
+const townShort = (i) =>
+  ['은평구', '대치동', '목동', '분당', '수성구', '남해', '해운대', '중계동', '평촌', '둔산동', '봉선동'][i]
+const tagPattern =
+  /\{([가-힣]+)\}(이에요\/예요|이랑\/랑|으로\/로|이네\/네|이야\/야|이라\/라|이다\/다|이\/가|은\/는|을\/를|과\/와|아\/야)?/g
+// extra 는 그 자리에서만 쓰는 이름표다. 예: tell(s, '{과목} 학원', { 과목: '수학' })
+function tell(s, text, extra = null) {
+  const body = typeof text === 'function' ? text(s) : text
+  return String(body ?? '').replace(tagPattern, (whole, tag, pair) => {
+    const word = extra?.[tag] ?? nameTags[tag]?.(s)
+    if (word == null) return whole
+    return word + (pair ? particle(word, pair) : '')
+  })
+}
+// 이야기의 조건과 글에서 함께 쓰는 짧은 물음
+const has = (s, slot) =>
+  (s.board || []).some((k) => k === slot || (!slot.includes(':') && k.split(':')[0] === slot))
+const lessonKinds = ['academy', 'tutor', 'live', 'study', 'online']
+const lessonsOf = (s) => (s.board || []).filter((k) => ['academy', 'tutor', 'live'].includes(k.split(':')[0])).length
+const on = (s, flag) => {
+  const v = s.flags?.[flag]
+  return v === true || (typeof v === 'number' && v >= s.turn)
+}
+// 효과 글: '신뢰+3 현금-5'. 이야기에서는 화면 이름을, 코드에서는 예전 이름을 쓴다.
+const effectAlias = {
+  의욕: '열정',
+  기분: '열정',
+  피곤: '피로',
+  짜증: '예민',
+  꾸준: '성실',
+  스스로: '자율',
+  운: '행운',
+  짝신뢰: '다른신뢰',
+  짝체력: '배우자',
+  돈: '현금',
+  수리: '수학',
+  언어: '국어',
+  탐구: '과학',
+}
+const statNames = {
+  열정: '{이름} 의욕',
+  피로: '{이름} 피곤함',
+  스트레스: '{이름} 스트레스',
+  성실: '{이름} 꾸준함',
+  집중: '{이름} 집중력',
+  자율: '{이름} 스스로 하기',
+  친구: '{이름} 친구 사이',
+  신뢰: '{이름}·나 사이',
+  다른신뢰: '{이름}·{짝} 사이',
+  부부: '우리 부부 사이',
+  체력: '내 체력',
+  예민: '내 짜증',
+  배우자: '{짝} 체력',
+  행운: '수능 날 운',
+  정보: '입시 정보',
+  현금: '통장',
+  국어: '국어',
+  수학: '수학',
+  영어: '영어',
+  사회: '사회',
+  과학: '과학',
+  표현: '예체능',
+  인문: '글과 사회에 관심',
+  자연: '수학과 과학에 관심',
+  의약: '생명과 건강에 관심',
+  예술: '예체능에 관심',
+}
+const badWhenHigh = ['피로', '스트레스', '예민']
+function readEffects(str) {
+  return [...String(str || '').matchAll(/([가-힣]+)([+-]\d+(?:\.\d+)?)/g)].map(([, k, n]) => [
+    effectAlias[k] || k,
+    Number(n),
+  ])
+}
+const statName = (s, key) => tell(s, statNames[key] || key)

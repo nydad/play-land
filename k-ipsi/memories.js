@@ -1,521 +1,473 @@
 'use strict'
-// 열 번의 봄. 2월에 고른 작은 약속, 3~5월 행동, 몇 년 뒤 돌아올 장면을 같은 물건에 연결한다.
-// [이름, 아이가 건넨 말, 바람 A/B, 다시 꺼내는 달, 나중의 한마디, 장소]
-const memoryRows = [
-  [
-    '합창단의 토요일',
-    '공연 끝나고 맨 처음 누구 얼굴을 찾았게?',
-    'family',
-    'listen',
-    27,
-    '종이 사진 밑에 카메라를 그렸다. “다음번에는 내가 찍어 주면 어때?”',
-    23,
-  ],
-  [
-    '손잡이 닳은 줄넘기',
-    '계속 걸리는 날엔 일찍 가고 싶어. 잘되는 날엔 같이 한 번만 더.',
-    'move',
-    'rest',
-    48,
-    '새 교복을 입고 나서 줄을 늘려 봤다. 예전에는 매듭을 세 번 묶어야 맞았다.',
-    13,
-  ],
-  [
-    '38초의 첫 영상',
-    '찍히기 싫은 친구가 있으면 꺼 줄 수 있어야 하잖아.',
-    'create',
-    'listen',
-    57,
-    '사진을 올리기 전 물어봐 주기로 한 약속을 이번엔 자기가 친구에게 먼저 얘기했다.',
-    26,
-  ],
-  [
-    '아파트 열쇠고리',
-    '서로 다른 학교에 가도 같이 만날 날을 만들어 줬으면 좋겠어.',
-    'friend',
-    'calendar',
-    79,
-    '단톡방에 처음 보는 교복이 많아졌다. 사진 뒷배경의 놀이터는 다 똑같았다.',
-    16,
-  ],
-  [
-    '점심방송 대본',
-    '남들 앞에서 잘하는 것도 중요한데, 내 얘기를 끝까지 써 보고 싶어.',
-    'book',
-    'advice',
-    96,
-    '학교 축제 때 틀었던 방송을 꺼냈다. 한참 고민하다 지운 첫 줄을 정확히 기억하고 있었다.',
-    23,
-  ],
-  [
-    '둘이 먹던 떡볶이',
-    '누구랑 놀았는지 내가 먼저 말할 때까지 기다려 줄래?',
-    'listen',
-    'friend',
-    102,
-    '시험이 끝나고 오랜만에 간 분식집. 옆자리에 앉았던 사람 얘기를 아이가 먼저 꺼냈다.',
-    14,
-  ],
-  [
-    '첫 통학 교통카드',
-    '아침에는 멀어도 괜찮을 것 같은데, 돌아올 때 너무 피곤할까 봐.',
-    'swap',
-    'rest',
-    109,
-    '지갑에 여전히 그 카드가 있다. “대학 고를 때도 집까지 오는 길을 한 번은 가 보자.”',
-    22,
-  ],
-  [
-    '실험 노트의 물 자국',
-    '친구들이 내 답을 고치려고 할 때 내가 한 말 기억해? 한 번 더 재 보자고 했잖아.',
-    'experiment',
-    'study',
-    115,
-    '6분 옆에 동그라미가 있다. 해석에 실패한 날 배운 것을 면접 준비 첫 문장으로 골랐다.',
-    11,
-  ],
-  [
-    '반으로 접은 원서표',
-    '다들 좋은 데 가라고만 해. 내가 가고 싶은 데부터 적을래.',
-    'check',
-    'honor',
-    117,
-    '원서표를 펴 놓고 처음 접었던 선을 짚었다. “우리 이 날 진짜 오래 얘기했지.”',
-    21,
-  ],
-  [
-    '새 주소가 적힌 편지',
-    '다음에 여기 오는 건 학생일 때랑 좀 다르겠지?',
-    '',
-    '',
-    -1,
-    '열 번의 봄이 지나도 가족이 쓰는 냉장고 달력의 크기는 그대로였다.',
-    35,
-  ],
-]
-const magnetTasks = {
-  family: [
-    '가족 나들이 한 번',
-    1,
-    '신뢰+3 부부+4',
-    '같이 찍은 사진이 하나 늘었다.',
-    '덜 바쁜 날을 찾다가 꽃이 졌다.',
-  ],
-  listen: [
-    '부모 행동으로 두 달간 말 끊지 않기',
-    2,
-    '신뢰+5 스트레스-4',
-    '아이 얘기를 전보다 한 마디 더 들었다.',
-    '말을 꺼내려던 아이가 그냥 자기 방으로 갔다.',
-  ],
-  move: [
-    '운동·산책 두 달',
-    2,
-    '피로-6 성실+2',
-    '운동화 끈 길이까지 스스로 맞춘다.',
-    '한쪽 손잡이가 다시 서랍 구석으로 밀렸다.',
-  ],
-  rest: [
-    '온전히 쉬는 시간 두 달',
-    2,
-    '피로-7 열정+4',
-    '친구들보다 늦게 일어나는 날도 좋단다.',
-    '집에서도 시계를 자꾸 본다.',
-  ],
-  create: [
-    '그림·영상 두 달',
-    2,
-    '표현+1 예술+2',
-    '영상 마지막에 가족 이름이 한 줄 올라갔다.',
-    '영상 프로젝트의 수정 날짜가 두 달 전이다.',
-  ],
-  friend: [
-    '친구와 약속 두 달',
-    2,
-    '친구+6 자율+2',
-    '서로 다른 학교의 급식 메뉴를 줄줄 외운다.',
-    '메시지 창에 다음에 보자는 말만 남았다.',
-  ],
-  calendar: [
-    '부모 행동으로 학부모 모임 한 번',
-    1,
-    '친구+4 부부+2',
-    '가족들이 함께 비울 수 있는 오후를 찾았다.',
-    '다른 가족들 달력을 끝내 맞추지 못했다.',
-  ],
-  book: [
-    '글쓰기·독서 두 달',
-    2,
-    '국어+1 표현+1',
-    '짧은 글 하나를 고쳐서 남겼다.',
-    '책을 펴니 지난번에 접은 쪽이 그대로다.',
-  ],
-  advice: [
-    '부모 행동으로 학교 상담 한 번',
-    1,
-    '자율+4 열정+3',
-    '어떤 역할을 했는지 동아리 선생님께 들었다.',
-    '선생님과 얘기할 날짜를 자꾸 놓쳤다.',
-  ],
-  swap: [
-    '부모 행동으로 배우자와 두 번 교대',
-    2,
-    '배우자+6 부부+5',
-    '가족 셋이 색연필을 하나씩 쥐고 표를 고쳤다.',
-    '당번표는 여전히 한 사람의 색으로 가득하다.',
-  ],
-  experiment: [
-    '작은 실험 두 달',
-    2,
-    '과학+1 자연+1',
-    '실패한 값도 선을 긋지 않고 남겨 뒀다.',
-    '실험 재료가 아까워질 만큼 시간이 지났다.',
-  ],
-  study: [
-    '부모 행동으로 함께 문제 보기 두 번',
-    2,
-    '집중+4 성실+3',
-    '내가 틀린 걸 아이가 고쳐 주다가 둘 다 웃었다.',
-    '풀어 보자던 문제가 식탁에 그대로 남았다.',
-  ],
-  check: [
-    '부모 행동으로 공고 확인 한 번',
-    1,
-    '자율+4 예민-4',
-    '작년 시각이 적힌 메모를 바꿨다.',
-    '공고를 보자는 말만 몇 번 했다.',
-  ],
-  honor: [
-    '두 달 동안 아이의 쪽지대로',
-    2,
-    '열정+4 신뢰+4',
-    '“내가 계획해도 되는 시간이 생겼어.”',
-    '어른들이 적은 달력에는 아이의 색이 없었다.',
-  ],
-}
-const iconPixels = [
-  [
-    '..............',
-    '.....rr.......',
-    '.bbbbbbbbbbb..',
-    '.bwwwwwwwwwb..',
-    '.bwuuyuuuuwb..',
-    '.bwuyyyuuuwb..',
-    '.bwuuuuuguwb..',
-    '.bwgguggggwb..',
-    '.bwgggggggwb..',
-    '.bwwwwwwwwwb..',
-    '.bwwwrrwwwrb..',
-    '.bbbbbbbbbbb..',
-  ],
-  [
-    '...bbbbbbb....',
-    '..br......b...',
-    '.br.......br..',
-    '.br.......br..',
-    '.br.......br..',
-    '..br......br..',
-    '..br......br..',
-    '..bbyb..bybb..',
-    '..byyb..byyb..',
-    '..byyb..byyb..',
-    '..bbbb..bbbb..',
-    '..............',
-  ],
-  [
-    '..............',
-    '.....bbbb.....',
-    '..bbbyyyyb....',
-    '.brrrbbbbbbb..',
-    '.bybbbuubbub..',
-    '.byybuuuuwub..',
-    '.byybuwuuuub..',
-    '.byybbuuuubb..',
-    '.brrrbbbbbrb..',
-    '.bbbbbbbbbbb..',
-    '..............',
-    '..............',
-  ],
-  [
-    '....bbb.......',
-    '...byyyb......',
-    '..byywyyb.....',
-    '..byy.byb.....',
-    '..byybyyb.....',
-    '...byyyyb.....',
-    '....bbbbbb....',
-    '.......bybb...',
-    '........bybb..',
-    '.........byyb.',
-    '..........bb..',
-    '..............',
-  ],
-  [
-    '.....bbb......',
-    '....bwwwb.....',
-    '...buuuuub....',
-    '...bwwwwwb....',
-    '...buuuuub....',
-    '...bwwwwwb....',
-    '....brrrb.....',
-    '.....bub......',
-    '.....bub......',
-    '.....bbb......',
-    '....brrrb.....',
-    '...bbbbbbb....',
-  ],
-  [
-    '...w....w.....',
-    '....w..w......',
-    '...wrw..w.....',
-    '...ryrryry....',
-    '..byrryryrb...',
-    '.bwwwwwwwwwb..',
-    '..brrrwrrrb...',
-    '..brrwwwrrb...',
-    '...brrwrrb....',
-    '....bbbbb.....',
-    '..............',
-    '..............',
-  ],
-  [
-    '..............',
-    '..bbbbbbbbb...',
-    '.bgggggggggb..',
-    '.bgwwwwwwwgb..',
-    '.bguuuuuuugb..',
-    '.bgwwwwwwwgb..',
-    '.bgggggggggb..',
-    '.byygggggyyb..',
-    '..bbbbbbbbb...',
-    '...bb...bb....',
-    '..............',
-    '..............',
-  ],
-  [
-    '......bbbbbb..',
-    '......bwwwwb..',
-    '.......b..b...',
-    '......bw.b....',
-    '......bw.b....',
-    '.....buwb.....',
-    '.....buub.....',
-    '....buwb......',
-    '...buuub......',
-    '...bwub.......',
-    '....bb........',
-    '..............',
-  ],
-  [
-    '.....bbbb.....',
-    '.....brrb.....',
-    '....bbbbbb....',
-    '...bwwbwwwb...',
-    '..bwwwbwwwb...',
-    '..bwwwbbbwb...',
-    '..bwwwwwwwb...',
-    '...bwwwwwb....',
-    '....bbbbbb....',
-    '.....brrb.....',
-    '.....bbbb.....',
-    '..............',
-  ],
-  [
-    '..............',
-    '.....bb.......',
-    '....brrb......',
-    '...byyyyb.....',
-    '..byyyyyyb....',
-    '.bbbbbbbbbb...',
-    '.bwbbwwwbbwb..',
-    '.bwwbbbbbwwb..',
-    '.bwwwbbbwwwb..',
-    '.bwwwwwwwwwb..',
-    '.bbbbbbbbbbb..',
-    '..............',
-  ],
-]
-function magnetIcon(id) {
-  const palette = { y: '#ffcd64', b: '#392f4d', r: '#e47a68', g: '#62b699', w: '#fffbea', u: '#82b8ea' }
-  let pixels = ''
-  iconPixels[id].forEach((str, y) =>
-    [...str].forEach((ch, x) => {
-      if (palette[ch])
-        pixels += '<rect width="1" height="1" x="' + x + '" y="' + y + '" fill="' + palette[ch] + '"/>'
-    }),
-  )
-  return '<svg viewBox="0 0 14 12" aria-hidden="true" shape-rendering="crispEdges">' + pixels + '</svg>'
-}
-function currentPromise(s) {
-  return s.keepsakes.find((r) => r.key && r.resolved == null)
-}
-function newMagnet(s, key) {
-  const grade = year(s),
-    config = memoryRows[grade]
-  if (!config || s.keepsakes.some((row) => row.grade === grade)) return false
-  if (key && ![config[2], config[3]].includes(key)) return false
-  const thing = grade === 0 && s.flags.memory ? s.flags.memory : config[0]
-  s.keepsakes.push({ grade, turn: s.turn, thing, key, done: 0, resolved: key ? null : 'open' })
-  note(
-    s,
-    thing,
-    key ? '봄에 할 일 · ' + magnetTasks[key][0] : '약속을 얹지 않고 추억만 남겼다.',
-    config[6],
-    true,
-  )
-  return true
-}
-function checkMagnet(s, b) {
-  const r = currentPromise(s)
-  if (!r || s.turn <= r.turn || s.turn > r.turn + 3) return
-  const hobby = { family: 7, move: 3, rest: 0, create: 5, friend: 1, book: 4, experiment: 2 }
-  const action = { calendar: 'meet', check: 'verify' }[r.key] || r.key
-  const progress =
-    r.key === 'honor'
-      ? b.honor
-      : Object.hasOwn(hobby, r.key)
-        ? s.plan.hobby === hobby[r.key]
-        : s.actions.some((a) => a.key === action)
-  if (progress) r.done++
-}
-function finishPromise(s) {
-  const r = currentPromise(s)
-  if (!r || s.turn < r.turn + 4) return null
-  const [task, count, reward, good, bad] = magnetTasks[r.key]
-  r.resolved = r.done >= count ? 'kept' : 'missed'
-  const ok = r.resolved === 'kept',
-    line = ok ? good : bad,
-    fx = ok ? reward : '신뢰-3 스트레스+2'
-  if (ok && r.key === 'create') s.flags.video = (s.flags.video || 0) + 1
-  if (ok && r.key === 'experiment') s.portfolio += 0.6
-  if (!ok) s.broken++
-  applyEffects(s, fx)
-  note(s, r.thing + ' · ' + (ok ? '지킨 약속' : '미안한 저녁'), line, 21, true)
-  return {
-    kind: 'receipt',
-    title: task + '　' + r.done + '/' + count,
-    body: line,
-    fx,
-    scene: { place: 21, who: 'self', mood: ok ? 'cheer' : 'quiet' },
-  }
-}
-function memoryEcho(s) {
-  const entry = s.keepsakes.find((m) => memoryRows[m.grade][4] === s.turn && !m.echoed)
-  if (!entry) return null
-  entry.echoed = true
-  const row = memoryRows[entry.grade],
-    ok = entry.resolved === 'kept',
-    missed = entry.resolved === 'missed'
-  const extra = ok
-    ? ' “그때 했던 약속도 진짜 지켜 줬잖아.”'
-    : missed
-      ? ' “그 봄에는 좀 서운했어. 오늘은 잠깐 얘기해도 돼?”'
-      : ''
-  const fx = ok ? '신뢰+2 열정+2' : missed ? '자율+2' : '열정+1'
-  applyEffects(s, fx)
-  note(s, '꺼내 본 ' + entry.thing, row[5] + extra, row[6], true)
-  return {
-    kind: 'receipt',
-    title: evidenceLabel(entry),
-    body: row[5] + extra,
-    fx,
-    scene: { place: row[6], who: 'self', mood: ok ? 'cheer' : 'kids' },
-  }
-}
-const evidenceLabel = (r) => grades[r.grade] + '의 기억 · ' + r.thing
+// 2월마다 그해에 있었던 일 하나를 골라 냉장고에 붙이고, 3월마다 문틀에 키를 잰다.
+// 고른 사진과 그때 아이가 한 말은 졸업한 뒤 편지에서 다시 나온다.
+const { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesPanel, heightMark, doorFrame } = (() => {
+  const stageOf = (grade) => (grade < 4 ? 0 : grade < 7 ? 1 : 2)
+  const spread = (s) => (s.신뢰 >= 64 ? 'warm' : s.신뢰 >= 42 ? 'plain' : 'cold')
 
-function fridgeLine(r) {
-  if (!r.key) return '이야기만 간직한 날'
-  const task = magnetTasks[r.key]
-  return (
-    task[0] + ' · ' + ({ kept: '약속을 지켰다', missed: '다음으로 미뤘다' }[r.resolved] || '기록 중')
+  // 냉장고에 붙이며 아이가 하는 한마디. 학년과 사이에 따라 고르고, 한 번 한 말은 다시 하지 않는다.
+  const says = [
+    {
+      warm: [
+        '“이거 나 눈 감았는데. {나} 웃는 게 웃기니까 봐줄게.”',
+        '“자석은 딸기로 해 줘. 바나나는 힘이 약해서 자꾸 떨어져.”',
+        '“여기 붙이면 물 마실 때마다 보이잖아. 나 물 많이 마셔야겠다.”',
+        '“내 키에 맞춰 붙여야지. 거기면 {나} 혼자만 보잖아.”',
+        '“{친구} 오면 이거부터 보여 줘야지. 걔는 우리 집 오면 냉장고부터 열거든.”',
+      ],
+      plain: [
+        '“똑바로 붙인 거 맞아? 왼쪽이 좀 내려갔는데.”',
+        '“이날 나 양말 짝짝이였어. 아무도 몰랐지?”',
+        '“좀 크게 뽑지. 할머니 눈 안 좋으시잖아.”',
+        '“이거 말고 갈비 먹은 날은 없어? 그날이 진짜였는데.”',
+      ],
+      cold: [
+        '“마음대로 해. 어차피 {나} 냉장고잖아.”',
+        '“이날 {나} 화났었잖아. 사진 찍을 때만 웃은 거야.”',
+        '“붙여도 되는데 내 얼굴 위에 자석 놓지 마.”',
+        '“나 안 나온 건 없어? 그거 붙이면 되잖아.”',
+      ],
+      wish: [
+        '“역시 {나}은/는 보는 눈이 있어. 내가 계속 쳐다본 거 알았지?”',
+        '“나랑 똑같은 거 골랐다! 이건 내가 붙일래. 까치발 들면 돼.”',
+        '“앗싸. 나 이거 안 고르면 밤에 몰래 바꿔 놓으려고 했어.”',
+      ],
+    },
+    {
+      warm: [
+        '“친구 오면 떼도 되지? …아니다, 그냥 놔둬.”',
+        '“앞머리 봐. 저때 왜 아무도 안 말렸어?”',
+        '“{나} 이거 프로필 사진으로 쓰지 마. 저번에 쓴 거 애들이 다 봤어.”',
+        '“인정. 올해는 이거지.”',
+        '“뭐 이런 걸 붙여. 근데 잘 나왔네.”',
+      ],
+      plain: [
+        '“아무거나 해. 나 지금 나가야 돼.”',
+        '“여기다 붙이면 문 열 때마다 떨어져. 더 위로.”',
+        '“왜 하필 이거야. 딴것도 많은데.”',
+        '“찍는 줄 알았으면 좀 웃었지.”',
+      ],
+      cold: [
+        '“…붙이든가.”',
+        '“이날 얘기는 안 하기로 했잖아.”',
+        '“내 사진 말고 {나} 사진을 붙여.”',
+        '“응.” 물만 한 컵 마시고 방으로 들어갔다.',
+      ],
+      wish: [
+        '“어떻게 알았어? 나 아무 말도 안 했는데.”',
+        '“오. {나} 좀 하네.”',
+        '“이거 붙일 줄 알고 자석 미리 빼 놨어.”',
+      ],
+    },
+    {
+      warm: [
+        '“나 대학 가도 이거 떼지 마. 검사하러 올 거야.”',
+        '“{친구}한테 보내야지. 이거 보면 걔 또 배고프다고 한다.”',
+        '“{나}도 저때는 좀 젊었네.”',
+        '“올해는 붙일 게 없을 줄 알았는데 있긴 있네.”',
+        '“나중에 이거 내가 가져간다. 미리 말했다.”',
+      ],
+      plain: [
+        '“이거 보니까 배고프다. 냉장고에 뭐 있어?”',
+        '“나중에 이삿짐 쌀 때 이거 누가 챙겨?”',
+        '“냉장고에 자리 얼마 안 남았네.”',
+        '“나 이날 세 시간 자고 간 거였어. 티 안 나지?”',
+      ],
+      cold: [
+        '“이제 이런 거 안 해도 되지 않아?”',
+        '“붙여 놓으면 {나} 마음이 좀 편해져?”',
+        '“사진은 좋네. 그날 말고 사진만.”',
+        '“나 없을 때 붙이지. 그럼 그냥 봤을 텐데.”',
+      ],
+      wish: [
+        '“나도 이거 생각했는데. 말하기 좀 그래서 보고만 있었어.”',
+        '“이날은 나도 안 잊어버리고 싶더라.”',
+        '“이건 인정. 한 장 더 뽑아서 나 줘.”',
+      ],
+    },
+  ]
+  // 성격이 보이는 말. 가끔 끼어든다.
+  const habits = [
+    [(t) => t.detail, '“여기 구석에 {다른부모} 손가락 나왔다. 매년 나오네.”'],
+    [(t) => t.order, '“작년 거보다 한 칸 아래. 줄 맞춰서 붙이자.”'],
+    [(t) => t.competitive, '“내년에는 상 받은 사진으로 붙인다. 두고 봐.”'],
+    [(t) => t.social, '“단톡방에 올려도 돼? 애들 반응이 벌써 보여.”'],
+    [(t) => !t.social, '“크게 떠들 일은 아니고. 그냥 좋네.”'],
+    [(t) => t.sensitive, '“사진인데 그날 냄새가 나는 것 같아.”'],
+  ]
+  // 아이 얼굴이 없을 만한 자리에서는 사진 속 모습을 두고 하는 말을 쓰지 않는다.
+  const grownPlaces = new Set('kitchenNight office bank paper academyDesk moms chat screen fridge 30 33'.split(' '))
+  const aboutFace = /눈 감았|앞머리|양말|얼굴|웃었지|나 안 나온|세 시간 자고|프로필/
+  // 앓거나 다툰 자리는 냉장고에 붙일 사진이 아니다.
+  const sorePlaces = new Set(
+    'er hospital clinic ward nurse pharmacy counsel shutDoor examRoom interviewRoom office bank paper academyDesk chat screen'.split(
+      ' ',
+    ),
   )
-}
-function keepsakesPanel(items) {
-  return items.length
-    ? items
-        .slice()
-        .reverse()
-        .map((r) => {
-          const task = magnetTasks[r.key]
-          return (
-            '<div class="memento">' +
-            magnetIcon(r.grade) +
-            '<div><b>' +
-            evidenceLabel(r) +
-            '</b><br><span>' +
-            memoryRows[r.grade][1] +
-            '</span><br><small>' +
-            (r.resolved ? fridgeLine(r) : task[0] + ' · ' + r.done + '/' + task[1]) +
-            '</small>' +
-            (r.echoed ? '<p>' + memoryRows[r.grade][5] + '</p>' : '') +
-            '</div></div>'
-          )
-        })
-        .join('')
-    : noteBox(
-        '초3 2월에 냉장고에 첫 자석을 붙여요. 첫 공연에서 어떤 선택을 했는지 기억해 두세요.',
-        'post',
-      )
-}
-function magnetStrip() {
-  const r = currentPromise(s),
-    task = r ? magnetTasks[r.key] : null
-  let label = r
-    ? '5월까지 · ' + task[0] + ' ' + r.done + '/' + task[1]
-    : '우리 집 냉장고 · ' + s.keepsakes.length + '/10'
-  const shelf = memoryRows
-    .map((m, i) => {
-      const item = s.keepsakes.find((r) => r.grade === i)
-      return (
-        '<span class="magnet ' +
-        (item ? item.resolved || 'active' : 'empty') +
-        '">' +
-        (item ? magnetIcon(i) : grades[i]) +
-        '</span>'
-      )
-    })
-    .join('')
-  return btn(
-    '<span class="fridgeTitle">' + label + '　›</span><span class="magnetRow">' + shelf + '</span>',
-    () =>
-      modal(
-        '우리 집 냉장고',
-        noteBox(
-          '매년 2월 한 가지 추억을 붙이고, 원하면 새 학기 약속을 더합니다. 약속은 3월부터 5월까지 한 달에 한 번씩 기록하고 6월에 돌아봐요.',
-          'post',
-        ) + keepsakesPanel(s.keepsakes),
-      ),
-    'fridge',
-  )
-}
-function keepView() {
-  const i = year(s),
-    card = memoryRows[i],
-    label = i === 0 && s.flags.memory ? s.flags.memory : card[0]
-  show({ place: 31, who: 'self', mood: 'kids' }, s.name + '의 겨울 정리', '“' + card[1] + '”')
-  const saveKey = (key) => {
-    newMagnet(s, key)
-    done()
+
+  // 일지에는 '고른 말 → 벌어진 일'로 적힌다. 사진 밑에는 벌어진 일만 쓰고, 내가 한 말은 편지와 자막에서 다시 꺼낸다.
+  function photoRecord(r) {
+    const text = String(r.body || ''),
+      at = text.indexOf(' → ')
+    if (at < 0) return r
+    const chosen = text.slice(0, at)
+    return { ...r, body: text.slice(at + 3), [/다$/.test(chosen) ? 'did' : 'said']: chosen }
   }
-  const keyOption = (key) => btn(magnetTasks[key][0], () => saveKey(key), 'option')
-  const changes = s.record.slice(-11)
-  const results = changes.length
-    ? noteBox(
-        field('이번 학년 평균 피로', Math.round(mean(changes.map((r) => r.tired)))) +
-          field('이번 학년 평균 열정', Math.round(mean(changes.map((r) => r.drive)))) +
-          field('아이와 보낸 달', s.record.length + '개월'),
-        'tip',
+
+  // 그해 일이 셋도 안 되면 채워 넣는 평범한 날들. 아무 일 없는 해에도 냉장고는 비지 않는다.
+  const plainDays = [
+    [0, '새 반 첫날', '교실 뒷문에 붙은 명단에서 {아이} 이름을 내가 먼저 찾았다. {아이}은/는 이미 자리에 앉아 있었다.', 'gate'],
+    [4, '여름 저녁 산책', '아이스크림이 녹는 속도와 걷는 속도가 비슷했다. {아이}이/가 이겼다.', 'river'],
+    [8, '첫눈 오던 날', '{아이}이/가 장갑 한 짝을 잃어버리고 들어와서 귤을 네 개 먹었다.', 'living'],
+  ]
+  // 사진에 아이가 같이 있던 날만 '내가 한 말'을 남긴다. 다른 어른에게 한 말을 아이가 기억할 수는 없다.
+  const withChild = new Set(['me', 'child', 'family', 'friend', 'classmates', 'partner', 'teacherMe', 'grandmaMe', 'crush'])
+  function slim(r) {
+    const { turn, title, body, place, said, who } = photoRecord(r)
+    return { turn, title, body, place, ...(said && withChild.has(who) ? { said } : {}) }
+  }
+
+  // 한 해를 봄, 여름, 겨울로 나눠 하나씩 고른다. 앨범에 남은 일이 먼저고 모자라면 그해 일지에서 채운다.
+  function photoChoices(s) {
+    const from = year(s) * 12
+    const list = [],
+      seen = new Set(s.keepsakes.map((r) => r.title))
+    const add = (r) => {
+      if (list.length >= 3 || !r?.title || !r.body || seen.has(r.title)) return
+      seen.add(r.title)
+      list.push(slim(r))
+    }
+    const hard = new Set((typeof crises === 'undefined' ? [] : crises).filter((e) => e.level > 1).map((e) => tell(s, e.title)))
+    const thisYear = (rows) => rows.filter((r) => r.turn >= from && r.turn <= s.turn)
+    const calmDays = thisYear(s.log).filter((r) => !sorePlaces.has(String(r.place)) && !hard.has(r.title))
+    for (const rows of [thisYear(s.album), calmDays]) {
+      const parts = [0, 1, 2].map((part) =>
+        rows.filter((r) => Math.floor((r.turn - from) / 4) === part && !seen.has(r.title)),
       )
-    : ''
-  write(
-    header(grades[i] + '　/　냉장고 속 한 해', label) +
-      '<div class="memento hero">' +
-      magnetIcon(i) +
-      '<p>다음 봄에 함께할 약속 하나를 붙일까요? <b>3월부터 5월까지</b> 생활에 반영돼요.</p></div>' +
-      stack(
-        keyOption(card[2]) + keyOption(card[3]) + btn('일단 추억만 남기자', () => saveKey(null), 'pale'),
-      ) +
-      results,
-  )
-}
+      parts.forEach((part, i) => part.length && add(pickOne(s, 'photo/' + list.length + i, part)))
+      for (let n = 0; n < rows.length && list.length < 3; n++)
+        add(rows[Math.floor(roll(s, 'photo/more' + n) * rows.length)])
+      rows.forEach(add)
+    }
+    for (const [n, title, body, place] of plainDays) add({ turn: from + n, title, body: tell(s, body), place })
+    return list.sort((a, b) => a.turn - b.turn)
+  }
+  // 셋 가운데 아이가 속으로 고른 사진
+  const wishOf = (s, list) => Math.floor(roll(s, 'photo/wish') * list.length)
+
+  function lineFor(s, item, wished) {
+    const pool = says[stageOf(year(s))]
+    const mood = spread(s)
+    const fits = (t) => !grownPlaces.has(String(item.place)) || !aboutFace.test(t)
+    const fresh = (t) => fits(t) && !s.keepsakes.some((r) => r.line === tell(s, t))
+    const habit = habits.filter(([ok]) => ok(s.temper)).map((row) => row[1])
+    const base = wished && mood !== 'cold' ? pool.wish : pool[mood]
+    const list = roll(s, 'photo/habit') < 0.24 && mood !== 'cold' && !wished ? habit : base
+    const usable = [list, base, pool[mood], pool.plain].map((v) => v.filter(fresh)).find((v) => v.length)
+    return tell(s, pickOne(s, 'photo/line', usable || pool[mood]))
+  }
+
+  // 화면 없이도 쓸 수 있다. 앞 시간을 자동으로 흘려보낼 때와 시험에서 부른다.
+  function keepPhoto(s, index = wishOf(s, photoChoices(s))) {
+    const grade = year(s)
+    if (s.keepsakes.some((r) => r.grade === grade)) return null
+    const list = photoChoices(s),
+      item = list[index],
+      wish = wishOf(s, list)
+    if (!item) return null
+    const wished = index === wish
+    const kept = { grade, ...item, line: lineFor(s, item, wished), wished }
+    // 아이가 붙이고 싶어 했던 사진은 나중에 편지 봉투에서 나온다.
+    if (!wished) kept.left = list[wish]
+    s.keepsakes.push(kept)
+    return { kept, wished, moved: applyEffects(s, wished ? '신뢰+4 의욕+2' : '신뢰+2 부부+2') }
+  }
+
+  // 장식용 자석. 학년마다 하나씩, 9×9 점으로 그린다.
+  const tones = {
+    k: '#392f4d',
+    r: '#e0604f',
+    y: '#ffcd64',
+    g: '#4fa583',
+    w: '#fffbea',
+    b: '#5f8fd0',
+    n: '#c98a4b',
+    p: '#ef8fa6',
+  }
+  const magnets = [
+    '...g.g...|..ggggg..|.krrrrrk.|krryrrrrk|krrrryrrk|krryrrrrk|.krrrryk.|..krrrk..|...kkk...',
+    '.......kk|......kyk|.....kyyk|....kyyyk|...kyyyk.|.kkyyyyk.|kyyyyyk..|.kkyykk..|...kk....',
+    '.........|..kkkk..k|.knnnnkkn|knknnnnnk|knnnnynnk|knyynnnnk|.knnnnkkn|..kkkk..k|.........',
+    '....k....|...kyk...|...kyk...|kkkyyykkk|.kyyyyyk.|..kyyyk..|..kyyyk..|.kyykyyk.|.kkk.kkk.',
+    '.........|.kkkkkkk.|kgwwgwwgk|kgwwgwwgk|kgggggggk|kggggggyk|kkkkkkkkk|.kwk.kwk.|..k...k..',
+    '..kkkk...|.kwwwwkk.|kwwwwwwwk|kwwyyywwk|kwyyyyywk|kwwyyywwk|.kwwwwwk.|.kkwwwk..|...kkk...',
+    '....k....|..kkbkk..|.kbbbbbk.|kbbbbbbbk|kkbkkkbkk|....k....|....k....|..k.k....|...k.....',
+    '....k....|..kkbkk..|kkbbbbbkk|.kkbbbkk.|..kbbbk.y|..kbbbk.y|...kkk.yy|.........|.........',
+    '.........|.kk...kk.|kppk.kppk|kpppkpppk|kpppppppk|.kpppppk.|..kpppk..|...kpk...|....k....',
+  ]
+  function magnet(grade) {
+    const rows = (magnets[grade - 2] || magnets[8]).split('|')
+    const dots = rows
+      .flatMap((row, y) =>
+        [...row].map((c, x) =>
+          tones[c] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${tones[c]}"/>` : '',
+        ),
+      )
+      .join('')
+    return `<svg class="fridgePin" viewBox="0 0 9 9" aria-hidden="true" shape-rendering="crispEdges">${dots}</svg>`
+  }
+
+  // 1.0 에서 모은 자석은 이름만 남아 있다. 옛 앨범에서도 빈칸으로 보이지 않게 같은 틀에 담는다.
+  const nameOf = (r) => r.title || r.thing || '이름 없는 사진'
+  const oldLine = (r) =>
+    r.resolved === 'kept'
+      ? '봄에 한 약속을 지킨 날'
+      : r.resolved === 'missed'
+        ? '못 지킨 약속이 하나 남은 해'
+        : '그해 냉장고에 붙어 있던 것'
+  const picture = (r) => (r.place == null ? '<span class="photo blank"></span>' : albumImage(r.place))
+
+  function fridgeStrip(s) {
+    const last = s.turn >= 120 ? 10 : 9
+    const cells = []
+    for (let grade = 2; grade <= last; grade++) {
+      const r = s.keepsakes.find((v) => v.grade === grade)
+      cells.push(
+        `<span class="fridgeCell${r ? '' : ' empty'}">${r ? magnet(grade) + picture(r) : '<i></i>'}<em>${
+          grades[grade]
+        }</em></span>`,
+      )
+    }
+    const count = s.keepsakes.length
+    return btn(
+      `<span class="fridgeRow">${cells.join('')}</span>`,
+      () =>
+        modal(
+          '냉장고에 붙인 사진',
+          `<p class="small">해마다 2월에 그해 사진을 한 장 붙여요. 지금까지 ${count}장 모았어요.</p>` +
+            keepsakesPanel(s.keepsakes),
+        ),
+      'fridgeStrip',
+      false,
+      '냉장고에 붙인 사진 크게 보기',
+    )
+  }
+  function keepsakesPanel(items = []) {
+    if (!items.length)
+      return '<p class="small">아직 붙인 사진이 없어요. 2월이 되면 그해 사진을 한 장 고를 수 있어요.</p>'
+    return (
+      '<div class="snaps">' +
+      items
+        .map(
+          (r) =>
+            `<figure class="snap">${magnet(r.grade)}${picture(r)}<figcaption><small>${grades[r.grade]}</small><b>${nameOf(
+              r,
+            )}</b><span>${r.line || (r.title && r.body ? photoRecord(r).body : oldLine(r))}</span></figcaption></figure>`,
+        )
+        .join('') +
+      '</div>'
+    )
+  }
+
+  const chips = (moved) =>
+    typeof chipRow === 'function' && typeof movedChips === 'function'
+      ? chipRow(movedChips(s, moved))
+      : '<div class="fxRow">' +
+        moved
+          .map(([k, n]) => {
+            const good = badWhenHigh.includes(k) ? n < 0 : n > 0
+            return `<span class="${good ? 'up' : 'down'}">${statName(s, k)} ${n > 0 ? '▲' : '▼'}</span>`
+          })
+          .join('') +
+        '</div>'
+  // 초5부터 고2까지 해마다 하는 말. 사이가 멀 때는 하는 말도 짧다.
+  const askLines = [
+    '“올해 사진 하나만 붙이는 거지? 나도 골라도 돼?”',
+    '“초등학교 마지막 사진이네. 이건 신중하게 골라야 돼.”',
+    '“또 그날이야? 빨리 골라. 나 나가야 돼.”',
+    '“내 얼굴 크게 나온 건 빼 줘. 부탁이야.”',
+    '“중학교도 끝이네. 냉장고에 자리 모자라지 않아?”',
+    '“이거 언제까지 할 거야. …근데 올해는 뭐 있어?”',
+    '“내년 2월에는 졸업 사진이겠네. 올해는 뭐 붙여?”',
+  ]
+  const coldAsk = ['“아무거나 붙여. 나 들어간다.”', '“아직도 해, 그거?”', '“올해는 붙일 거 없지 않아?”']
+  // 고른 뒤 창을 닫았다가 다시 열어도 같은 자리에서 이어지도록 item 에 결과를 남긴다.
+  function photoView(item = {}) {
+    const grade = year(s)
+    if (!item.result && s.keepsakes.some((r) => r.grade === grade)) return done()
+    if (item.result) {
+      const { kept, moved, wished } = item.result
+      show({ place: 'fridge', who: 'me', face: wished ? 'cheer' : 'home' }, s.name, kept.line)
+      write(
+        header('2월　/　올해의 사진', grades[grade] + '는 이 한 장') +
+          `<figure class="snap big drop">${magnet(grade)}${albumImage(kept.place)}<figcaption><small>${stamp(
+            kept,
+          )}</small><b>${kept.title}</b><span>${kept.body}</span></figcaption></figure>` +
+          chips(moved) +
+          fridgeStrip(s) +
+          btn('냉장고 문 닫기', () => done(), 'gold primary wide'),
+      )
+      return
+    }
+    const list = photoChoices(s),
+      wish = list[wishOf(s, list)],
+      far = spread(s) === 'cold'
+    show(
+      { place: 'fridge', who: 'me', face: far ? 'quiet' : ['giggle', 'home', 'home'][stageOf(grade)] },
+      s.name,
+      far ? pickOne(s, 'photo/ask', coldAsk) : askLines[limit(grade - 2, 0, 6)],
+    )
+    write(
+      header('2월　/　올해의 사진', '냉장고에 붙일 한 장') +
+        `<p>${tell(s, `올해 있었던 일 가운데 셋이에요. {아이}은/는 아까부터 <b>‘${wish.title}’</b> 쪽을 보고 있어요.`)}</p>` +
+        '<div class="snapPick">' +
+        list
+          .map((r, i) =>
+            btn(
+              `${albumImage(r.place)}<span><small>${stamp(r)}</small><b>${r.title}</b><em>${r.body}</em></span>`,
+              () => {
+                item.result = keepPhoto(s, i)
+                if (typeof sfx === 'function') sfx('stamp')
+                save()
+                photoView(item)
+              },
+              'snapCard',
+            ),
+          )
+          .join('') +
+        '</div><p class="sub">한 장만 붙일 수 있어요. 졸업할 때까지 냉장고에 남아요.</p>',
+    )
+  }
+
+  // 2025년 학생 건강검사 평균 근처의 키(cm). 초3부터 재수까지.
+  const average = [
+    [134, 140, 146.4, 152.6, 161.4, 167.4, 170.9, 172.8, 173.7, 174.1, 174.3],
+    [133, 140.2, 147, 152.9, 157.4, 159.8, 160.8, 161.2, 161.4, 161.5, 161.5],
+  ]
+  // 어른 키를 먼저 정하고, 빨리 크는 아이와 늦게 크는 아이를 나눈다. 해가 바뀌어도 줄어들지 않는다.
+  function heightAt(s, grade) {
+    const table = average[s.family.girl ? 1 : 0]
+    const spread = (roll(s, 'height/a', 0) + roll(s, 'height/b', 0) - 1) * 9
+    const early = (roll(s, 'height/early', 0) - 0.5) * (s.family.girl ? 1 : 1.5)
+    const at = limit(grade + early, 0, table.length - 1),
+      low = Math.floor(at)
+    const base = table[low] + (table[Math.min(low + 1, table.length - 1)] - table[low]) * (at - low)
+    return base + spread + (roll(s, 'height/' + grade, 0) - 0.5) * 0.5
+  }
+  const myHeight = (s) =>
+    Math.round((s.family.mom ? 158.5 + roll(s, 'height/me', 0) * 6 : 170 + roll(s, 'height/me', 0) * 7) * 10) / 10
+  // [조건, 말]. 위에서부터 맞는 것 가운데 아직 안 쓴 말을 고른다.
+  const measured = [
+    [
+      (r) => r.over,
+      [
+        '“어? {나}, 이리 와 봐. 등 대 봐. …나 {나}보다 커.”',
+        '“이제 {나}이/가 나 올려다봐야 돼. 앞으로 말조심해.”',
+      ],
+    ],
+    [
+      (r) => r.diff >= 6.5,
+      [
+        '“작년에 산 바지 어디 갔냐고? 반바지 됐어.”',
+        '“나 이제 냉장고 위가 보여. 저기 먼지 장난 아니야.”',
+        '“무릎이 밤마다 아프더니 이거였네.”',
+        '“{친구}한테 전화해야지. 걔가 작년에 나보다 컸거든.”',
+      ],
+    ],
+    [
+      (r) => r.first,
+      [
+        '“까치발 안 했어. 진짜야.”',
+        '“머리는 눌러도 되는데 너무 세게 누르진 마. 나 줄어들어.”',
+        '“여기에 내 이름도 써. 나중에 딴 사람이 자기 거라고 하면 어떡해.”',
+      ],
+    ],
+    [
+      (r) => r.diff < 1 && r.grade >= 6,
+      [
+        '“…다시 재 봐. 아침에 재면 더 나온대.”',
+        '“이 정도면 볼펜 두께 아니야? 그래도 컸다고 써 줘.”',
+        '“이제 다 컸나 봐. 밥은 계속 줄 거지?”',
+        '“{나}, 나 이제 옆으로만 커.”',
+      ],
+    ],
+    [
+      (r) => r.diff < 3.5,
+      [
+        '“연필 좀 뾰족하게 깎아 봐. 지금 심 두께만큼 손해 봤어.”',
+        '“{이웃}이/가 우유 먹지 말고 줄넘기를 하래. 근데 걔도 별로 안 컸어.”',
+        '“양말 벗으면 억울하니까 신고 잴래.”',
+        '“괜찮아. {친구}도 멈췄대. 우리 같이 멈추기로 했어.”',
+      ],
+    ],
+    [
+      () => true,
+      [
+        '“봐. 급식 두 번 받은 게 다 이리로 갔잖아.”',
+        '“작년 선이 이렇게 밑이었어? 나 엄청 쪼그맸네.”',
+        '“{다른부모}도 불러 봐. 이런 건 증인이 있어야 돼.”',
+        '“까치발 아니라니까. 뒤꿈치 봐 봐.”',
+        '“이대로 크면 천장까지 몇 년 걸려?”',
+      ],
+    ],
+  ]
+  function heightMark(s) {
+    s.heights ||= []
+    const grade = year(s),
+      old = s.heights.find((r) => r.grade === grade)
+    if (old) return old
+    const before = s.heights.at(-1)
+    const cm = Math.round(Math.max(heightAt(s, grade), (before?.cm || 0) + 0.1) * 10) / 10
+    // 중간 학년부터 시작한 집도 한 해 치만큼만 자란 것으로 말한다.
+    const last = before?.grade === grade - 1 ? before.cm : null
+    const mark = { grade, turn: s.turn, cm, diff: last == null ? 0 : Math.round((cm - last) * 10) / 10 }
+    mark.first = last == null
+    mark.over = cm > myHeight(s) && !s.heights.some((r) => r.over || r.cm > myHeight(s))
+    const pool = measured.find(([fits]) => fits(mark))[1]
+    const fresh = pool.filter((t) => !s.heights.some((r) => r.line === tell(s, t)))
+    mark.line = tell(s, pickOne(s, 'height/line', fresh.length ? fresh : pool))
+    s.heights.push(mark)
+    return mark
+  }
+
+  // 문틀 그림. 고등학생 때는 선이 겹치므로 이름만 간격을 벌리고 가는 선으로 잇는다.
+  function doorFrame(s, heights = s.heights || []) {
+    if (!heights.length) return ''
+    const mine = myHeight(s)
+    const all = [...heights.map((r) => r.cm), mine]
+    const low = Math.min(...all) - 3,
+      high = Math.max(...all) + 2.5
+    const tall = Math.max(150, 24 + (heights.length + 1) * 19),
+      Y = (cm) => tall - 8 - ((cm - low) / (high - low)) * (tall - 20)
+    const tags = [
+      ...heights.map((r) => ({ y: Y(r.cm), text: grades[r.grade] + '　' + r.cm.toFixed(1), now: r === heights.at(-1) })),
+      { y: Y(mine), text: tell(s, '{나}') + '　' + mine.toFixed(1), me: true },
+    ].sort((a, b) => b.y - a.y)
+    // 아래 이름부터 자리를 잡고, 위로 넘치면 전체를 다시 내린다.
+    tags.forEach((t, i) => (t.at = i ? Math.min(t.y, tags[i - 1].at - 17) : Math.min(t.y, tall - 8)))
+    const spill = 10 - tags.at(-1).at
+    if (spill > 0)
+      for (let i = tags.length - 1, floor = 10; i >= 0; i--) {
+        tags[i].at = Math.max(tags[i].at, floor)
+        floor = tags[i].at + 17
+      }
+    const lines = tags
+      .map(
+        (t) =>
+          `<g class="${t.now ? 'now' : t.me ? 'mine' : ''}"><path d="M34 ${t.y.toFixed(1)}H84L104 ${t.at.toFixed(1)}H112"/>` +
+          `<text x="117" y="${(t.at + 4.4).toFixed(1)}">${t.text}</text></g>`,
+      )
+      .join('')
+    const ruler = Array.from({ length: Math.ceil(high - low) }, (_, i) => Math.ceil(low) + i)
+      .map((cm) => `<path class="tick" d="M34 ${Y(cm).toFixed(1)}h${cm % 5 ? 4 : 8}"/>`)
+      .join('')
+    const label = heights.map((r) => grades[r.grade] + ' ' + r.cm + 'cm').join(', ')
+    return (
+      `<svg class="doorFrame" viewBox="0 0 220 ${tall}" role="img" aria-label="문틀에 잰 키. ${label}">` +
+      `<rect class="wood" x="6" y="0" width="28" height="${tall}"/><rect class="grain" x="13" y="0" width="3" height="${tall}"/>` +
+      `<rect class="edge" x="31" y="0" width="3" height="${tall}"/>${ruler}${lines}</svg>`
+    )
+  }
+
+  return { photoRecord, photoChoices, keepPhoto, photoView, fridgeStrip, keepsakesPanel, heightMark, doorFrame }
+})()

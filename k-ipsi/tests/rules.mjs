@@ -1,29 +1,30 @@
+// 입시와 살림의 규칙. 값을 손으로 계산할 수 있는 것만 못 박아 둔다. 글귀와 대학 이름에는 기대지 않는다.
+//   node tests/rules.mjs
 import assert from 'node:assert/strict'
-import { loadEngine } from './engine.mjs'
-const e = loadEngine()
-let n = 0
-const test = (name, fn) => {
-  fn()
-  console.log('✓', name)
-  n++
-}
-const fresh = (seed = 0, opts = {}) => {
-  const s = e.makeFamily(opts, seed)
-  e.clearMonth(s)
+import { engine as e, sayMissing } from './engine.mjs'
+import { suite } from './kit.mjs'
+
+const { test, finish } = suite('규칙')
+sayMissing()
+const same = (a, b, why) => assert.equal(JSON.stringify(a), JSON.stringify(b), why)
+const copy = (s) => structuredClone(s)
+const near = (a, b, why) => assert(Math.abs(a - b) < 0.05, `${why || ''} ${a} / ${b}`)
+// 그달 첫 주에 서 있는 가족
+function at(turn, seed = 1, options = {}) {
+  const s = e.makeFamily(options, seed)
+  s.turn = turn
+  s.board = e.planBoard(s, 'balance')
+  e.issueMonth(s)
   return s
 }
-const exam = (...numbers) => ({ scores: numbers.map((grade) => ({ grade, raw: 0, point: 0 })) })
-const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b))
+const terms = [88, 93, 100, 105, 112, 117]
+// 공부 잘하는 고3 졸업생
 function graduate(seed = 12) {
-  const s = fresh(seed)
+  const s = e.makeFamily({}, seed)
   for (const k of e.skills) s[k] = 92
-  s.집중 = 86
-  s.자율 = 83
-  s.성실 = 80
-  s.portfolio = 4
-  s.subjects = [2, 6]
-  s.recommendations = ['고람대']
-  for (const t of [88, 93, 100, 105, 112, 117]) {
+  Object.assign(s, { 집중: 86, 자율: 83, 성실: 80, portfolio: 4, subjects: [2, 6], joints: ['local', 'local'] })
+  s.recommendations = [e.colleges[6].school]
+  for (const t of terms) {
     s.turn = t
     e.recordTerm(s)
   }
@@ -31,269 +32,342 @@ function graduate(seed = 12) {
   s.sat = e.csat(s)
   return s
 }
-test('가족 네 조합의 출발과 승급', () => {
-  const ref = fresh(81)
+const exam = (...grades) => ({ scores: grades.map((grade) => ({ grade, raw: 0, point: 0 })) })
+const marks = (grade, point) => ({ scores: Array.from({ length: 6 }, () => ({ grade, point, raw: point })) })
+// 48(중1 3월)부터 졸업까지 한 달도 빠짐없이 산 기록
+function lived(s, areaAt) {
+  for (s.turn = 48; s.turn < 120; s.turn++) {
+    s.area = s.schoolArea = areaAt(s.turn)
+    e.recordLocation(s)
+  }
+  s.turn = 119
+  return s
+}
+
+// ── 가족 ──
+test('엄마와 아빠, 딸과 아들을 바꿔도 돈과 성격은 그대로다', () => {
+  const ref = e.makeFamily({}, 81)
   for (const mom of [0, 1])
     for (const girl of [0, 1]) {
-      const s = fresh(81, { mom, girl })
-      same(s.salary, ref.salary)
-      same(s.temper, ref.temper)
-      assert.equal(s.aptitude, ref.aptitude)
-      assert.equal(e.parents(s)[0], mom ? '엄마' : '아빠')
-      assert.equal(e.familyName(s), girl ? '딸' : '아들')
-      s.turn = 11
-      assert.equal(e.stamp(s), '초3 2월')
-      s.turn = 12
-      assert.equal(e.stamp(s), '초4 3월')
-      s.turn = 119
-      assert.equal(e.stamp(s), '고3 2월')
-      s.turn = 120
-      assert.equal(e.stamp(s), '재수 3월')
+      const s = e.makeFamily({ mom, girl }, 81)
+      for (const key of ['salary', 'temper', 'aptitude', 'affinity', 'interests', '현금', '신뢰']) same(s[key], ref[key], key)
+      same(e.parents(s), mom ? ['엄마', '아빠'] : ['아빠', '엄마'])
+      assert.equal(e.tell(s, '{딸}'), girl ? '딸' : '아들')
     }
 })
-test('숨은 성향 고정과 양면적인 반응', () => {
-  const s = fresh(12),
-    t = structuredClone(s.temper)
-  for (; s.turn < 105; s.turn++) {
-    e.clearMonth(s)
-    s.plan.hobby = s.wish
-    if (!e.safePlan(s)) throw Error('안전한 계획 없음')
-    assert(e.settlePlan(s))
+test('초5 3월에 시작해 고3 2월에 끝나고, 재수는 3월에 다시 시작한다', () => {
+  assert.equal(e.START, 24)
+  const names = { 24: '초5 3월', 35: '초5 2월', 36: '초6 3월', 48: '중1 3월', 84: '고1 3월', 116: '고3 11월', 119: '고3 2월', 120: '재수 3월', 131: '재수 2월' }
+  for (const [turn, name] of Object.entries(names)) assert.equal(e.stamp({ turn: +turn }), name)
+  same([24, 48, 84, 120].map((turn) => e.stage({ turn })), [0, 1, 2, 3])
+  same([24, 119, 120].map((turn) => e.lastTurn({ turn })), [119, 119, 131])
+})
+test('성격 조합 128가지가 모두 태어나고, 형편이나 성별과 엮이지 않는다', () => {
+  const kinds = new Set()
+  for (let seed = 0; seed < 2048; seed++) {
+    const s = e.makeFamily({ diff: seed % 3 }, seed)
+    kinds.add(JSON.stringify(s.temper))
+    assert(s.aptitude >= 0.92 && s.aptitude <= 1.08)
+    same(e.makeFamily({ diff: (seed + 1) % 3, girl: 0, mom: 1 }, seed).temper, s.temper)
   }
-  same(t, s.temper)
-  const a = fresh(11),
-    b = fresh(11)
-  a.temper.competitive = true
-  b.temper.competitive = false
-  for (const z of [a, b])
-    e.parentAction(
-      z,
-      e.actions.find((a) => a.key === 'success'),
-    )
-  assert(a.열정 > b.열정 && a.신뢰 > b.신뢰)
+  assert.equal(kinds.size, 128)
 })
-test('각 난이도의 소득 및 무작위 시작의 재현성', () => {
-  const starts = [0, 1, 2].map((diff) => fresh(3, { diff }))
-  assert(
-    e.sum(starts[0].salary) > e.sum(starts[1].salary) &&
-      e.sum(starts[1].salary) > e.sum(starts[2].salary),
-  )
-  same(fresh(93, { random: true }), fresh(93, { random: true }))
-  const types = new Set()
-  for (let i = 0; i < 512; ++i) {
-    const s = fresh(i)
-    types.add(e.vibe(s))
-    assert(s.aptitude > 0)
-  }
-  assert.equal(types.size, 16)
+test('형편이 어려울수록 월급과 통장이 적고, 뽑기로 시작해도 같은 번호는 같은 집이다', () => {
+  const [rich, middle, tight] = [0, 1, 2].map((diff) => e.makeFamily({ diff }, 3))
+  for (const f of [(s) => e.sum(s.salary), (s) => s.현금]) assert(f(rich) > f(middle) && f(middle) > f(tight))
+  same(e.makeFamily({ random: true }, 93), e.makeFamily({ random: true }, 93))
+  assert.equal(new Set(Array.from({ length: 60 }, (_, i) => e.makeFamily({ random: true }, i).area)).size > 5, true)
 })
-test('이사비, 보증금, 부채, 다음 달 장면', () => {
-  const s = fresh(8)
-  s.현금 = 1000
-  const initial = s.현금 + s.보증금 - s.debt
-  assert.equal(e.relocate(s, 1, false), false)
-  const o = e.relocation(s, 1, true)
-  assert(o.draw > 0 && o.eligible)
-  assert(e.relocate(s, 1, true))
-  assert.equal(s.현금 + s.보증금 - s.debt, initial - o.cost)
-  assert(!e.relocate(s, 0, false))
-  const debit = s.debt
-  assert(e.settlePlan(s))
-  assert.equal(s.debt, debit - 20)
-  s.turn++
-  e.issueMonth(s)
-  assert(s.queue.some((v) => v.id === 'moved' && v.kind === 'event'))
+test('이름에는 글자만 남고 여섯 글자에서 끊긴다', () => {
+  const name = (text) => e.makeFamily({ name: text }, 1).name
+  assert.equal(name(' 서 윤! '), '서윤')
+  assert.equal(name('<b>Jay</b>'), 'bJayb')
+  assert(name('가나다라마바사아').length <= 6)
+  assert(/^[가-힣]{2,}$/.test(name('')) && /^[가-힣]{2,}$/.test(name('123 !?')))
 })
-test('부모 세 칸의 시간과 중복 행동, 실제 픽업자', () => {
-  const s = fresh()
-  for (const key of ['listen', 'meet', 'overtime'])
-    assert(
-      e.parentAction(
-        s,
-        e.actions.find((a) => a.key === key),
-      ),
-    )
-  assert(!e.parentAction(s, e.actions[0]))
-  assert(!e.parentAction(s, e.actions[3]))
-  assert.equal(s.actions.length, 3)
-  assert.equal(s.현금, 1850 + 35 - 2)
-  assert.equal(e.budget(s).spent, 20)
-  s.turn++
-  e.clearMonth(s)
-  s.plan.lesson = 1
-  s.plan.drive = 1
-  s.partner.hours = 0
-  assert.equal(e.budget(s).blocked, 'partner')
-  assert(e.safePlan(s))
-  assert(e.settlePlan(s))
-  assert.notEqual(s.history.at(-1).driver, 0)
+test('겪는 동안 성격은 바뀌지 않는다', () => {
+  const s = e.startFamily({}, 12),
+    before = copy(s.temper)
+  e.fastForward(s, 60)
+  same(s.temper, before)
 })
-test('부부 관계와 미룬 약속의 후속 효과', () => {
-  const f = fresh(9),
-    g = fresh(9)
-  f.부부 = 92
-  g.부부 = 31
-  assert(e.planPreview(f).tension < e.planPreview(g).tension)
-  f.wish = 4
-  f.plan.intent = 2
-  assert(e.settlePlan(f))
-  f.turn++
-  e.clearMonth(f)
-  assert.equal(f.wish, 4)
-  assert(e.planPreview(f).missed)
-  assert(e.settlePlan(f))
-  assert.equal(f.broken, 1)
+
+// ── 저녁과 계절 ──
+test('현강은 고등학교부터, 주말에만, 자리가 있어야 들어간다', () => {
+  const s = at(60)
+  assert(e.slotReason(s, 'live:1', 5))
+  s.turn = 90
+  assert(e.slotReason(s, 'live:1', 5))
+  s.flags.classUntil = 95
+  assert(!e.slotReason(s, 'live:1', 5) && !e.slotReason(s, 'live:1', 6) && e.slotReason(s, 'live:1', 2))
 })
-test('서사 데이터 양쪽 선택과 후속 장면 유효성', () => {
-  const valid = new Set(['clinic', 'route', 'talk', 'clash'])
-  for (const [source, rows] of [
-    ['arc', e.branchRows],
-    ['day', e.everyday],
-    ['base', e.stories],
-    ['tip', e.leads],
-  ]) {
-    for (const [i, r] of rows.entries()) {
-      const item = { kind: 'event', source, id: source === 'arc' ? r[0] : i }
-      for (const choice of [0, 1]) {
-        const s = fresh(19)
-        s.queue.push(item)
-        const a = e.article(s, item)
-        assert(a.place >= 0 && a.place < 36)
-        assert(a.title && a.text && a.options[choice][0])
-        for (const tag of a.options[choice][1].trim().split(/\s+/))
-          assert(/^[가-힣]+[+-]\d+$/.test(tag), source + ' ' + item.id + ' ' + tag)
-        assert(e.chooseArticle(s, item, choice))
-        for (const event of s.due) assert(event.id === 'dateResolve' || e.branches[event.id])
-        for (const immediate of s.queue.slice(1)) assert(valid.has(immediate.kind))
+test('통장이 마이너스면 새 학원은 못 넣고, 다니던 학원은 다닌다', () => {
+  const s = at(40)
+  s.현금 = -500
+  s.board = ['academy:1', 'rest', 'rest', 'rest', 'rest', 'rest', 'rest']
+  assert(!e.slotReason(s, 'academy:1', 0))
+  assert(e.slotReason(s, 'academy:2', 1))
+  assert(!e.slotReason(s, 'self:1', 1))
+})
+test('어떤 방향을 골라도 저녁은 일곱 칸이고, 넣을 수 있는 일로만 채운다', () => {
+  for (const turn of [24, 45, 60, 87, 111, 123])
+    for (let seed = 0; seed < 12; seed++) {
+      const s = at(turn, seed, { diff: seed % 3 })
+      for (const dir of Object.keys(e.childDirs)) {
+        const board = e.planBoard(s, dir)
+        assert.equal(board.length, 7)
+        board.forEach((k, day) => assert(!e.slotReason(s, k, day), `${dir} ${k}: ${e.slotReason(s, k, day)}`))
       }
     }
+})
+test('미리 보는 셈은 가족을 건드리지 않는다', () => {
+  for (const turn of [24, 60, 99]) {
+    const s = at(turn, 7),
+      before = JSON.stringify(s)
+    for (const dir of Object.keys(e.childDirs)) e.forecast(s, { dir, board: e.planBoard(s, dir) })
+    e.monthMoney(s)
+    e.comingUp(s)
+    e.pressure(s)
+    assert.equal(JSON.stringify(s), before)
   }
 })
-test('세대별 지망 중복 제한과 학교 유지', () => {
-  const s = fresh()
-  const schools = e.schoolOptions(s),
-    pairs = schools.map((names) => names.slice(0, 2))
-  assert(!e.assignSchool(s, [pairs[0], [pairs[1][0], pairs[1][0]]]))
-  assert(e.assignSchool(s, pairs))
-  assert(s.school)
-  assert(e.courseChoice(s, 3))
-  assert(!e.courseChoice(s, 3))
+test('아이가 바란 쪽을 고르면 사이가 가까워지고, 계속 안 들으면 더 멀어진다', () => {
+  const s = at(27)
+  s.wishDir = 'easy'
+  const yes = copy(s),
+    no = copy(s)
+  assert.equal(e.setSeason(yes, { dir: 'easy', role: 'near' }).heard, true)
+  assert(yes.신뢰 > s.신뢰 && yes.열정 > s.열정 && yes.unheard === 0)
+  const drop = [1, 2, 3].map(() => {
+    const before = no.신뢰
+    assert.equal(e.setSeason(no, { dir: 'study', role: 'near' }).heard, false)
+    return before - no.신뢰
+  })
+  assert(drop[0] > 0 && drop[2] > drop[0], drop.join())
 })
-test('192학점, 출석 경계와 선택과목 성취 차이, 학기 중복 정산', () => {
+test('계절 중간에 말없이 학원을 늘리면 사이가 멀어지고, 줄이면 숨을 돌린다', () => {
+  const s = at(30),
+    more = copy(s),
+    less = copy(s)
+  more.board = Array(7).fill('rest')
+  e.changeCourse(more, { board: ['academy:1', 'academy:2', 'rest', 'rest', 'rest', 'rest', 'rest'] })
+  assert(more.신뢰 < s.신뢰)
+  less.board = ['academy:1', 'academy:2', 'rest', 'rest', 'rest', 'rest', 'rest']
+  e.changeCourse(less, { board: Array(7).fill('rest') })
+  assert(less.스트레스 < s.스트레스 && less.신뢰 === s.신뢰)
+})
+test('감당할 수 없이 채우면 배우는 힘이 떨어지고 몸과 마음이 먼저 상한다', () => {
+  for (let seed = 0; seed < 12; seed++) {
+    const full = at(75, seed),
+      half = copy(full)
+    full.board = ['academy:1', 'academy:2', 'tutor:0', 'academy:1', 'academy:4', 'tutor:1', 'academy:3']
+    half.board = ['academy:1', 'rest', 'academy:2', 'hobby:3', 'self:0', 'rest', 'family']
+    for (const s of [full, half]) for (let i = 0; i < 24; i++) e.passWeek(s, false)
+    assert(full.피로 > half.피로 + 15 && full.스트레스 > half.스트레스 + 10)
+    assert(e.learningPower(full) < e.learningPower(half) * 0.8)
+    assert(full.신뢰 < half.신뢰)
+  }
+})
+
+// ── 돈과 이사 ──
+test('한 달 통장: 셈한 만큼만, 한 번만 움직인다', () => {
+  for (let diff = 0; diff < 3; diff++) {
+    const s = at(24, 3, { diff }),
+      first = s.현금
+    let total = 0
+    for (let i = 0; i < 14; i++) {
+      e.applyEffects(s, '현금-3')
+      const money = e.monthMoney(s)
+      assert.equal(money.net, money.income - money.spent)
+      assert.equal(e.sum(money.rows.map(([, v]) => v)), money.net, '줄을 더한 값')
+      const before = s.현금,
+        debt = s.debt
+      e.closeMonth(s)
+      const row = s.history.at(-1)
+      assert.equal(s.현금, before + money.net)
+      assert.equal(row.change, money.net - 3)
+      assert.equal(row.cash, s.현금)
+      assert.equal(s.debt, debt - money.repay)
+      total += row.change
+    }
+    assert.equal(s.현금, first + total)
+  }
+})
+test('이사: 이사비만큼만 줄고, 한 달에 두 번은 못 한다', () => {
+  const s = at(40, 8)
+  s.현금 = 2000
+  const worth = (x) => x.현금 + x.보증금 - x.debt
+  assert.equal(e.relocate(s, 1, false), false, '돈이 모자라면 못 간다')
+  assert.equal(e.relocate(s, s.area, true), false, '같은 동네')
+  const plan = e.relocation(s, 1, true),
+    before = worth(s)
+  assert(plan.draw > 0 && plan.eligible)
+  assert(e.relocate(s, 1, true))
+  assert.equal(worth(s), before - plan.cost)
+  assert.equal(s.보증금, e.towns[1][1])
+  assert.equal(e.relocate(s, 0, false), false, '같은 달에 또')
+  const debt = s.debt
+  e.closeMonth(s)
+  assert.equal(s.debt, debt - 20)
+})
+
+// ── 학교 성적 ──
+test('학점은 출석 3분의 2가 먼저다. 공통과목은 40점도 넘어야 한다', () => {
   assert(e.coursePass(true, 32 / 48, 40))
   assert(!e.coursePass(true, 32 / 48, 39))
   assert(e.coursePass(false, 32 / 48, 39))
   assert(!e.coursePass(false, 31 / 48, 99))
-  for (const [r, b] of [
-    [20, 1],
-    [21, 2],
-    [68, 2],
-    [69, 3],
-    [132, 3],
-    [133, 4],
-    [180, 4],
-    [181, 5],
-  ])
-    assert.equal(e.classBand(r), b)
+})
+test('다섯 등급의 경계는 10·34·66·90퍼센트다', () => {
+  for (const [rank, band] of [[1, 1], [20, 1], [21, 2], [68, 2], [69, 3], [132, 3], [133, 4], [180, 4], [181, 5], [200, 5]])
+    assert.equal(e.classBand(rank), band, rank + '등')
+})
+test('여섯 학기에 192학점. 같은 달 성적표를 다시 열어도 늘지 않는다', () => {
   const s = graduate()
   assert.equal(s.credits, 192)
+  assert.equal(s.academic.length, 6)
   s.turn = 117
   e.recordTerm(s)
-  assert.equal(s.credits, 192)
-  const f = fresh()
-  f.turn = 88
-  f.flags.schoolMiss = 20
-  e.recordTerm(f)
-  assert(f.credits < 32)
-  e.extraClass(f)
-  e.extraClass(f)
-  assert.equal(f.credits, 32)
+  same([s.credits, s.academic.length], [192, 6])
 })
-test('학생부의 공동교육과정·예체능·사회 융합선택 석차', () => {
-  const s = fresh()
-  s.turn = 91
-  e.courseChoice(s, 2, true)
-  s.turn = 100
-  const row = e.recordTerm(s)
-  assert.equal(row.rows[4].band, null)
-  assert(row.rows[5].art && !row.rows[5].band)
-  const t = fresh()
-  t.turn = 100
-  t.subjects = [0]
-  assert(!e.recordTerm(t).rows[3].band)
+test('많이 빠지면 학점이 비고, 보충 수업으로 한 번만 채운다', () => {
+  const s = e.makeFamily({}, 0)
+  s.turn = 88
+  s.flags.schoolMiss = 20
+  e.recordTerm(s)
+  assert(s.credits < 32)
+  e.extraClass(s)
+  e.extraClass(s)
+  assert.equal(s.credits, 32)
+  assert(!s.flags.schoolMiss, '결석은 다음 학기로 넘어가지 않는다')
 })
-test('지원 6회, 같은 전형 중복, 추천, 같은 군, 수시 합격 후 정시 제한', () => {
-  const s = graduate()
-  assert(!e.canApply(s, 0))
-  assert(e.canApply(s, 5, [0]))
-  assert(e.canApply(s, 3, [0, 2, 4, 6, 9, 10]))
-  assert(e.canApply(s, 1))
-  assert(!e.canApply(s, 6))
-  assert(e.validRegular(s, [0, 1, 12]))
-  assert(!e.validRegular(s, [1, 2]))
-  s.offers = [2]
-  s.registered = null
-  assert(!e.validRegular(s, [6]))
-  e.startRetake(s, 1)
-  assert(e.canApply(s, 6))
-  assert(!s.sat)
-  assert(s.lastExam)
-  assert.equal(s.credits, 192)
+test('예체능, 사회 융합선택, 다른 학교에서 들은 과목에는 등급이 없다', () => {
+  const joint = e.makeFamily({}, 0)
+  joint.turn = 91
+  assert(e.courseChoice(joint, 2, true))
+  assert(!e.courseChoice(joint, 2), '같은 과목을 두 번')
+  joint.turn = 100
+  const { rows } = e.recordTerm(joint)
+  assert.equal(rows[4].band, null)
+  assert(rows[5].art && rows[5].band == null)
+  assert(rows[0].band >= 1 && rows[0].band <= 5)
+  const social = e.makeFamily({}, 0)
+  Object.assign(social, { turn: 100, subjects: [0], joints: ['local'] })
+  assert.equal(e.recordTerm(social).rows[3].band, null)
 })
-test('3합 4의 수학 필수, 탐구 평균, 상위 1, 한국사 경계', () => {
-  assert(e.gate(e.colleges[0], exam(1, 5, 1, 2, 4, 5)))
-  assert(!e.gate(e.colleges[0], exam(1, 5, 1, 2, 4, 6)))
-  assert(!e.gate(e.colleges[25], exam(1, 5, 1, 1, 1, 1)))
-  assert(!e.gate(e.colleges[24], exam(1, 2, 4, 1, 2, 4)))
-  assert(e.gate(e.colleges[25], exam(1, 2, 4, 1, 2, 4)))
-  assert(e.gate(e.colleges[6], exam(2, 3, 6, 4, 5, 5)))
-  assert(!e.gate(e.colleges[6], exam(3, 3, 6, 4, 5, 5)))
-  assert(e.gate(e.colleges[4], exam(1, 2, 3, 2, 8, 4)))
-  assert(!e.gate(e.colleges[4], exam(1, 2, 4, 2, 8, 4)))
+test('수행평가 셈: 중간 30, 기말 30, 발표 20, 실험 20', () => {
+  assert.equal(e.labTotal({ mid: 88, oral: 9, practical: 8 }, 92), 88)
+  assert.equal(e.labTotal({ mid: 88, oral: 9, practical: 9 }, 92), 90)
+  assert.equal(e.labTotal({ mid: 0, oral: 0, practical: 0 }, 0), 0)
+  assert.equal(e.labTotal({ mid: 100, oral: 10, practical: 10 }, 100), 100)
+})
+test('고등학교 배정: 두 지망은 서로 달라야 하고 그 지역 학교여야 한다', () => {
+  for (const area of [0, 1, 3, 5, 10]) {
+    const s = at(83, 5, { area }),
+      lists = e.schoolOptions(s),
+      pairs = lists.map((names) => names.slice(0, 2))
+    assert(!e.assignSchool(s, lists.map((names) => [names[0], names[0]])))
+    assert(!e.assignSchool(s, lists.map(() => ['없는 학교', '또 없는 학교'])))
+    assert(!s.school)
+    assert(e.assignSchool(s, pairs))
+    assert(e.towns.some((t) => t[5].includes(s.school)))
+    assert([12, 28, 48].includes(s.commute))
+  }
 })
 
-test('비수도권 중학교 이력과 고교 권역, 농어촌 6년 거주', () => {
-  const s = fresh()
-  for (s.turn = 48; s.turn < 120; s.turn++) {
-    s.area = s.turn < 84 ? 4 : 6
-    e.recordLocation(s)
-  }
-  assert(!e.eligibility(s, e.colleges[24]))
-  assert(e.eligibility(s, e.colleges[26]))
-  assert(e.eligibility(s, e.colleges[29]))
-  s.residences[12].area = 0
-  assert(e.eligibility(s, e.colleges[24]))
-  const f = fresh()
-  f.area = 5
-  for (f.turn = 48; f.turn < 120; f.turn++) e.recordLocation(f)
-  assert(!e.eligibility(f, e.colleges[29]))
-  f.area = 0
-  e.recordLocation(f)
-  assert(!e.eligibility(f, e.colleges[29]))
-  f.residences[59].school = 4
-  assert(e.eligibility(f, e.colleges[29]))
-})
-test('수능 난도와 원점수, 영어 및 한국사 절대평가, 새로고침 불변', () => {
-  const types = new Set()
+// ── 수능 ──
+test('수능: 점수와 등급이 범위 안이고, 영어와 한국사는 점수로 등급을 준다', () => {
+  const kinds = new Set()
   for (let i = 0; i < 80; i++) {
-    const s = fresh(i)
+    const s = e.makeFamily({}, i)
     s.turn = 116
     for (const k of e.skills) s[k] = i + 20
-    types.add(e.examDifficulty(s))
-    same(e.csat(s), e.csat(structuredClone(s)))
-    for (const force of [0, 1, 2]) {
-      const sc = e.csat(s, 'real', force).scores
-      sc.forEach((q, j) => {
-        assert(q.raw >= 0 && q.raw <= (j > 2 ? 50 : 100))
-        assert(q.grade >= 1 && q.grade <= 9)
+    kinds.add(e.examDifficulty(s))
+    same(e.csat(s), e.csat(copy(s)), '다시 열어도 같은 점수')
+    for (const level of [0, 1, 2]) {
+      const { scores } = e.csat(s, 'real', level)
+      assert.equal(scores.length, 6)
+      scores.forEach((q, k) => {
+        assert(q.raw >= 0 && q.raw <= (k > 2 ? 50 : 100), q.name + ' ' + q.raw)
+        assert(Number.isInteger(q.grade) && q.grade >= 1 && q.grade <= 9)
       })
-      assert.equal(sc[2].grade, Math.max(1, Math.min(9, Math.ceil((100 - sc[2].raw) / 10))))
-      assert.equal(sc[5].grade, Math.max(1, Math.min(9, 1 + Math.ceil((40 - sc[5].raw) / 5))))
+      const by = (n) => Math.max(1, Math.min(9, n))
+      assert.equal(scores[2].grade, by(Math.ceil((100 - scores[2].raw) / 10)), '영어')
+      assert.equal(scores[5].grade, by(1 + Math.ceil((40 - scores[5].raw) / 5)), '한국사')
     }
   }
-  assert.equal(types.size, 3)
+  assert.equal(kinds.size, 3, '쉬운 해, 보통 해, 어려운 해가 다 나온다')
 })
-test('지원 때 고정한 기록, 대학별 고사 결시, 예비와 충원 구분', () => {
+test('실력이 오르면 수능 점수도 오른다', () => {
+  for (let i = 0; i < 20; i++) {
+    const [low, high] = [55, 75].map((v) => {
+      const s = e.makeFamily({}, i)
+      s.turn = 116
+      for (const k of e.skills) s[k] = v
+      return e.csat(s).mean
+    })
+    assert(high > low + 10)
+  }
+})
+test('최저 기준: 수학 필수, 탐구 평균, 잘 본 과목만, 한국사 경계', () => {
+  const yes = (id, ...g) => assert.equal(e.gate(e.colleges[id], exam(...g)), true, `${id}: ${g} 는 되어야 한다`)
+  const no = (id, ...g) => assert.equal(e.gate(e.colleges[id], exam(...g)), false, `${id}: ${g} 는 안 되어야 한다`)
+  // 셋을 더해 4, 한국사 5등급까지
+  yes(0, 1, 5, 1, 2, 4, 5)
+  no(0, 1, 5, 1, 2, 4, 6)
+  // 수학이 반드시 들어간다. 25는 탐구 하나, 24는 두 과목 평균
+  no(25, 1, 5, 1, 1, 1, 1)
+  yes(25, 1, 2, 4, 1, 2, 4)
+  no(24, 1, 2, 4, 1, 2, 4)
+  // 둘을 더해 5
+  yes(6, 2, 3, 6, 4, 5, 5)
+  no(6, 3, 3, 6, 4, 5, 5)
+  // 영어 3등급까지, 국어·수학·탐구를 더해 5
+  yes(4, 1, 2, 3, 2, 8, 4)
+  no(4, 1, 2, 4, 2, 8, 4)
+  for (const [id, ok] of [[24, false], [25, true], [4, false]]) assert.equal(e.gate(e.colleges[id], exam(3, 2, 1, 1, 3, 4)), ok)
+  assert.equal(e.gate(e.colleges[0], null), null, '수능 전에는 모른다')
+  assert(e.colleges.filter((c) => c.min === '없음').every((c) => e.gate(c, exam(9, 9, 9, 9, 9, 9))))
+})
+
+// ── 원서 ──
+test('수시는 여섯 장, 같은 학교 같은 전형은 한 장, 추천이 있어야 하는 곳이 있다', () => {
+  const s = graduate()
+  assert(!e.canApply(s, 0))
+  assert(e.canApply(s, 0, [0]), '이미 쓴 곳')
+  assert(e.canApply(s, 5, [0]), '같은 학교 같은 전형')
+  assert(e.canApply(s, 3, [0, 2, 4, 6, 9, 10]), '일곱 번째')
+  assert(e.canApply(s, 1), '추천을 못 받은 곳')
+  assert(!e.canApply(s, 6), '추천을 받은 곳')
+  assert(e.canApply(s, 999))
+})
+test('정시는 군마다 한 장, 수시에 붙으면 못 쓴다', () => {
+  const s = graduate()
+  assert(e.validRegular(s, [0, 1, 12]))
+  assert(!e.validRegular(s, [1, 2]), '같은 군')
+  same([...new Set([0, 1, 12].map((i) => e.colleges[i].group))].length, 3)
+  s.offers = [2]
+  assert(!e.validRegular(s, [6]))
+})
+test('지역인재는 중학교 내내 지방, 고등학교 내내 그 권역이어야 한다', () => {
+  const s = lived(e.makeFamily({}, 0), (t) => (t < 84 ? 4 : 6))
+  assert(!e.eligibility(s, e.colleges[24]))
+  assert(e.eligibility(s, e.colleges[26]), '다른 권역')
+  assert(e.eligibility(s, e.colleges[29]), '농어촌이 아니다')
+  s.residences[12].area = 0
+  assert(e.eligibility(s, e.colleges[24]), '한 달이라도 서울에 살았다')
+})
+test('농어촌 전형은 여섯 해 내내 그 자리여야 하고, 졸업한 뒤의 이사는 세지 않는다', () => {
+  const s = lived(e.makeFamily({}, 0), () => 5)
+  assert(!e.eligibility(s, e.colleges[29]))
+  s.turn = 121
+  s.area = 0
+  e.recordLocation(s)
+  assert(!e.eligibility(s, e.colleges[29]))
+  s.residences[59].school = 4
+  assert(e.eligibility(s, e.colleges[29]))
+})
+test('원서를 낸 날의 점수로 굳고, 시험에 안 가면 떨어지고, 조금 모자라면 예비다', () => {
   const s = graduate()
   s.picks = [0]
   s.scoreFreeze = { 0: 94 }
@@ -304,17 +378,40 @@ test('지원 때 고정한 기록, 대학별 고사 결시, 예비와 충원 구
   assert.equal(e.evaluateOffers(s)[0].score, 94)
   s.flags.forgone = 0
   e.captureOffers(s, false)
-  assert(!s.offers.length)
-  assert(!s.pending.length)
+  assert(!s.offers.length && !s.pending.length)
   s.flags.forgone = null
   s.scoreFreeze[0] = s.outcomes[0].cut - 1
   e.captureOffers(s, false)
   assert(s.outcomes[0].wait && !s.offers.length)
-  assert(e.validRegular(s, [0]))
-  s.offers.push(0)
-  assert(!e.validRegular(s, [0]))
+  assert(e.validRegular(s, [0]), '예비만 있으면 정시를 쓸 수 있다')
 })
-test('일반대 정시 등록 유지 시 추가모집 금지', () => {
+test('면접이 없는 종합전형은 시험 날이 겹치지 않는다', () => {
+  const s = graduate(),
+    paper = e.colleges.filter((c) => c.kind === '종합' && !e.hasInterview(c))
+  same(paper.map((c) => c.id), [12, 15, 23, 31])
+  s.picks = paper.map((c) => c.id)
+  same(e.listFinalists(s), [])
+  assert(paper.every((c) => !e.eligibleForTest(s, c.id)))
+})
+test('정시 단계형은 수능으로 먼저 추리고, 남은 아이만 면접 점수가 들어간다', () => {
+  const s = graduate(),
+    high = marks(1, 99),
+    low = marks(6, 61),
+    c = e.colleges[1]
+  same([1, 4, 7, 24, 25, 30, 12].map((i) => e.regularType(e.colleges[i])), ['단계형', '서류', '서류', '충실도', '충실도', '충실도', '수능'])
+  const a = e.regularParts(s, c, high),
+    b = e.regularParts(s, c, low)
+  assert(a.invited && !b.invited)
+  assert.equal(e.mixRegular(a, 100) - e.mixRegular(a, 60), 2)
+  s.regular = [1]
+  s.flags.winterInterview = 100
+  for (const [sat, win] of [[low, false], [high, true]]) {
+    s.sat = sat
+    s.winterFreeze = e.freezeRegular(s)
+    assert.equal(!!e.evaluateOffers(s, true)[0].win, win)
+  }
+})
+test('추가모집은 정시까지 끝나고 등록한 곳이 없을 때만', () => {
   const s = graduate()
   s.admission = '수시'
   assert(!e.canJoinExtra(s))
@@ -324,449 +421,303 @@ test('일반대 정시 등록 유지 시 추가모집 금지', () => {
   s.registered = null
   assert(e.canJoinExtra(s))
   assert(e.extraResults(s, e.lastVacancies(s)[0]))
+  assert.equal(e.extraResults(s, 0), null, '자리가 안 난 곳')
 })
-test('같은 한국대 의예과에서도 가족 관계 일곱 갈래를 독립 재현', () => {
-  const cases = [
-    [87, 88, 20, 90, 0, 'home'],
-    [14, 21, 36, 45, 0, 'distance'],
-    [54, 55, 35, 51, 0, 'repair'],
-    [85, 88, 67, 85, 0, 'breath'],
-    [35, 91, 23, 62, 0, 'uneven'],
-    [67, 69, 15, 67, 0, 'separate'],
-    [88, 88, 22, 80, 17, 'listener'],
-  ]
-  for (const [trust, other, stress, bond, rides, want] of cases) {
-    const s = graduate()
-    s.신뢰 = trust
-    s.다른신뢰 = other
-    s.스트레스 = stress
-    s.부부 = bond
-    s.history = Array.from({ length: rides }, () => ({ driver: 0 }))
-    s.record = Array.from({ length: 119 }, () => ({
-      trust,
-      other,
-      stress,
-      bond,
-      drive: 70,
-      diligence: 72,
-      tired: 19,
-    }))
-    s.admission = '수시'
-    s.offers = [0]
-    s.registered = 0
-    assert(e.enroll(s, 0))
-    assert(!e.enroll(s, 0))
-    assert.equal(s.end.tie, want)
-    for (const id of [-1, 3, 16, 21]) assert.equal(e.epilogue(s, id).tie, want)
-  }
-})
-test('마지막 한 달로 관계 기록을 덮지 않으며 진학하지 않아도 창작자 경로 가능', () => {
-  let creator = false
-  for (let seed = 0; seed < 40; seed++) {
-    const s = graduate(seed)
-    s.신뢰 = 0
-    s.다른신뢰 = 0
-    s.record = Array.from({ length: 119 }, () => ({
-      trust: 95,
-      other: 96,
-      stress: 15,
-      bond: 89,
-      drive: 80,
-      diligence: 75,
-      tired: 19,
-    }))
-    s.history = Array.from({ length: 21 }, () => ({ hobby: 5 }))
-    const ep = e.epilogue(s, -1)
-    assert.notEqual(ep.tie, 'distance')
-    if (ep.headline === '구독자 십만 번째 밤') creator = true
-  }
-  assert(creator)
-})
-test('부족한 잔액, 192학점과 등록 조건, 등록금 한 번만 정산', () => {
-  const s = graduate()
-  assert(!e.enroll(s, 3))
-  s.offers = [3]
-  assert(!e.enroll(s, 3))
-  s.registered = 3
-  s.현금 = 10
-  s.credits = 191
-  assert(!e.enroll(s, 3))
-  s.credits = 192
-  assert(e.enroll(s, 3))
-  assert.equal(s.end.loan, s.end.cost.total - 10)
-  assert.equal(s.현금, 0)
-  assert(!e.enroll(s, 3))
-})
-test('224개 사건의 448개 선택에서 반응과 연결을 확인', () => {
-  const sets = {
-    arc: Object.keys(e.branches),
-    base: e.stories.map((r, i) => i),
-    day: e.everyday.map((r, i) => i),
-    tip: e.leads.map((r, i) => i),
-  }
-  assert.equal(Object.values(sets).flat().length, 224)
-  assert.equal(e.baseReplies.length, e.stories.length)
-  assert.equal(e.dayReplies.length, e.everyday.length)
-  for (const [source, keys] of Object.entries(sets))
-    for (const id of keys) {
-      for (const i of [0, 1]) {
-        const s = fresh(861)
-        const task = { kind: 'event', source, id }
-        s.queue.push(task)
-        const article = e.article(s, task)
-        assert(article.place >= 0 && article.place < 36)
-        const result = e.chooseArticle(s, task, i)
-        assert(result.body && result.body.length >= 8, source + ' ' + id + ' ' + i)
-        assert(!/undefined|NaN|null|aptitude|아이큐|IQ/.test(JSON.stringify(result)))
-        for (const d of s.due) assert(d.id === 'dateResolve' || e.branches[d.id], d.id)
+test('서른여섯 학과: 만점이면 모두 붙고 바닥이면 모두 떨어진다', () => {
+  assert.equal(e.colleges.length, 36)
+  let checked = 0
+  for (const c of e.colleges)
+    for (const high of [true, false]) {
+      const v = high ? 100 : 20,
+        s = lived(e.makeFamily({}, 3), () => (c.special === '농어촌 6년' ? 5 : c.area))
+      for (const k of [...e.skills, '자율', '성실', '집중', '열정']) s[k] = v
+      Object.assign(s, { portfolio: high ? 15 : 0, subjects: [c.field, c.field + 4], joints: ['local', 'local'], recommendations: [c.school] })
+      for (const t of terms) {
+        s.turn = t
+        e.recordTerm(s)
+      }
+      Object.assign(s, { turn: 119, credits: 192, sat: marks(high ? 1 : 9, v) })
+      s.flags.winterInterview = v
+      assert.equal(e.canApply(s, c.id), '', c.title)
+      assert(e.validRegular(s, [c.id]), c.title)
+      s.picks = [c.id]
+      s.regular = [c.id]
+      s.scoreFreeze = e.freezeApplication(s)
+      s.winterFreeze = e.freezeRegular(s)
+      for (const regular of [false, true]) {
+        const r = e.evaluateOffers(s, regular)[0]
+        assert(Number.isFinite(r.score) && Number.isFinite(r.cut))
+        assert.equal(!!r.win, high, `${c.title} ${regular ? '정시' : '수시'} ${r.score}/${r.cut}`)
+        assert(!r.wait)
+        checked++
+      }
+      if (c.special) {
+        s.residences.splice(12, 1)
+        assert(e.eligibility(s, c) && !e.validRegular(s, [c.id]) && !e.evaluateOffers(s)[0].win, '기록이 빠지면 못 쓴다')
       }
     }
+  assert.equal(checked, 144)
 })
-test('학교 첫 합창, 해마다 자석 한 개, 봄의 약속과 몇 년 후 회상은 한 번씩', () => {
-  for (const good of [false, true]) {
-    const s = fresh(123)
-    e.chooseArticle(s, { source: 'base', id: 0 }, 1)
-    s.turn = 11
-    assert(e.newMagnet(s, 'family'))
-    assert(!e.newMagnet(s, 'listen'))
-    assert.match(s.keepsakes[0].thing, /영상/)
-    for (s.turn = 12; s.turn < 15; s.turn++) {
-      e.clearMonth(s)
-      s.plan.hobby = good && s.turn === 13 ? 7 : 0
-      assert(e.settlePlan(s))
-      assert(!e.finishPromise(s))
-    }
-    assert(e.finishPromise(s))
-    assert(!e.finishPromise(s))
-    assert.equal(s.broken, good ? 0 : 1)
-    assert.equal(s.keepsakes[0].resolved, good ? 'kept' : 'missed')
-    s.turn = 27
-    assert(e.memoryEcho(s))
-    assert(!e.memoryEcho(s))
-  }
-})
-test('피로 누적 시 아이가 먼저 제안하고, 수용과 고수는 다른 결과를 한 번만 남긴다', () => {
-  const s = fresh(9)
-  s.plan.lesson = 2
-  s.plan.pace = 2
-  s.피로 = 82
-  s.스트레스 = 67
-  const d = structuredClone(s)
-  assert.equal(e.counterOffer(s).offer.lesson, 5)
-  assert(e.respondToOffer(s, true))
-  assert(e.respondToOffer(d, false))
-  assert(!e.respondToOffer(s, true) && !e.respondToOffer(d, false))
-  assert(e.settlePlan(s) && e.settlePlan(d))
-  assert(s.피로 < d.피로 && s.신뢰 > d.신뢰)
-  assert(s.현금 > d.현금)
-})
-test('주별 라이딩, 집안 교대와 부업은 같은 시간 예산을 쓴다', () => {
-  const s = fresh(17, { mom: 1 })
-  s.partner.hours = 15
-  s.partner.money = 23
-  s.partner.busy = 2
-  s.plan.lesson = 1
-  const mine = e.budget(s)
-  s.plan.drive = 3
-  s.plan.shift = [0, 1, 1, 2]
-  const split = e.budget(s)
-  assert(split.transport.rush && split.transport.split)
-  assert(mine.spent > split.spent)
-  assert(split.shared > 0 && split.transport.wait > 0)
-  const old = s.현금
-  assert(e.parentAction(s, e.gigOptions(s)[1]))
-  assert(!e.parentAction(s, e.gigOptions(s)[0]))
-  assert.equal(s.현금, old + 15)
-  const hrs = s.partner.hours
-  assert(
-    e.parentAction(
-      s,
-      e.actions.find((a) => a.key === 'swap'),
-    ),
-  )
-  assert.equal(s.partner.hours, hrs + 5)
-  assert(
-    e.parentAction(
-      s,
-      e.actions.find((a) => a.key === 'listen'),
-    ),
-  )
-  assert(e.actionReason(s, e.actions[0]))
-  assert(e.safePlan(s))
-  assert(e.settlePlan(s))
-})
-test('초3 방과후 한도를 학원비와 분리하고 같은 기수에 이중 차감하지 않기', () => {
-  const s = fresh(0)
-  s.turn = 1
-  e.clearMonth(s)
-  const bank = s.현금
-  const spring = e.chooseCare(s, [2, 2])
-  assert.equal(spring.b.total, 50)
-  assert.equal(s.현금, bank)
-  assert.equal(e.remainingCare(s), 0)
-  assert.equal(s.extra.시간, 8)
-  assert(!e.chooseCare(s, [2, 2]))
-  s.turn = 2
-  e.clearMonth(s)
-  assert.equal(s.extra.시간, 8)
-  s.turn = 4
-  e.clearMonth(s)
-  assert.equal(s.extra.시간, 0)
-  s.turn = 6
-  e.clearMonth(s)
-  const autumn = e.chooseCare(s, [1, 0])
-  assert.equal(autumn.b.cash, 14)
-  assert.equal(s.extra.부모시간, 4)
-  s.plan.lesson = 1
-  assert.equal(e.budget(s).paid, e.lessons[1].cost)
-  const other = fresh(223)
-  other.turn = 6
-  e.clearMonth(other)
-  e.chooseArticle(other, { source: 'base', id: 2 }, 0)
-  assert.equal(e.remainingCare(other), 43)
-  assert.equal(e.chooseCare(other, [2, 2]).b.cash, 7)
-  other.turn = 12
-  assert.equal(e.remainingCare(other), 0)
-})
-test('정시 단계형은 수능을 먼저, 서류와 겨울 면접은 통과자에게만', () => {
-  const s = graduate()
-  const high = { scores: Array.from({ length: 6 }, () => ({ grade: 1, point: 99 })) }
-  const low = { scores: Array.from({ length: 6 }, () => ({ grade: 6, point: 61 })) }
-  const task = e.colleges[1]
-  assert.equal(e.regularType(task), '단계형')
-  const a = e.regularParts(s, task, high),
-    b = e.regularParts(s, task, low)
-  assert(a.invited && !b.invited)
-  assert.equal(e.mixRegular(a, 100) - e.mixRegular(a, 60), 2)
-  assert.equal(e.regularType(e.colleges[7]), '서류')
-  assert.equal(e.regularType(e.colleges[4]), '서류')
-  s.regular = [1]
-  s.sat = low
-  s.winterFreeze = e.freezeRegular(s)
-  s.flags.winterInterview = 100
-  assert.equal(e.evaluateOffers(s, true)[0].result, '수능 1단계 마감')
-  s.sat = high
-  s.winterFreeze = e.freezeRegular(s)
-  assert(e.evaluateOffers(s, true)[0].win)
-})
-test('재수 때 고교 기록과 전년도 모평은 남고 올해 모평과 학생부는 섞이지 않는다', () => {
-  const s = graduate()
-  s.turn = 119
-  s.mock = [{ turn: 113, mean: 27 }]
-  e.startRetake(s, 0)
-  const before = e.earlyScore(s, e.colleges[2]),
-    last = e.roadmap(s).학종
-  assert.equal(s.lastMock.length, 1)
-  assert.equal(s.mock.length, 0)
-  assert.equal(e.roadmap(s).ready, false)
-  s.성실 = 15
-  s.표현 = 100
-  s.자율 = 10
-  s.portfolio = 9
-  s.국어 = 50
-  s.수학 = 45
-  assert.equal(last, e.roadmap(s).학종)
-  assert.equal(e.earlyScore(s, e.colleges[2]), before)
-  s.turn = 123
-  const now = e.mockTest(s)
-  assert.equal(e.roadmap(s).정시, now.mean)
-})
-test('보고서의 수행평가 계산과 전형별 최저 사례를 그대로 재현', () => {
-  const parts = { mid: 88, oral: 9, practical: 8 }
-  assert.equal(e.labTotal(parts, 92), 88)
-  assert.equal(e.labTotal({ ...parts, practical: 9 }, 92), 90)
-  const scores = exam(3, 2, 1, 1, 3, 4)
-  assert(!e.gate(e.colleges[24], scores))
-  assert(e.gate(e.colleges[25], scores))
-  assert(!e.gate(e.colleges[4], scores))
-})
-test('서류 일괄전형에는 대학별 면접이 없고 정시 충실도와는 별도', () => {
-  const s = graduate()
-  const records = e.colleges.filter((c) => c.kind === '종합' && !e.hasInterview(c))
-  same(
-    records.map((v) => v.id),
-    [12, 15, 23, 31],
-  )
-  s.picks = records.map((v) => v.id)
-  assert.equal(e.listFinalists(s).length, 0)
-  assert(records.every((c) => !e.eligibleForTest(s, c.id) && e.admissionLabel(c) === '종합 · 서류형'))
-  for (const i of [24, 25, 30]) assert.equal(e.regularType(e.colleges[i]), '충실도')
-  assert.equal(e.regularType(e.colleges[12]), '수능')
-})
-test('중급 가정의 월 43만 원, 이동 9시간과 부모 당번 18시간', () => {
-  const s = fresh(7, { diff: 1 })
-  s.turn = 48
-  e.clearMonth(s)
-  s.partner.money = 0
-  const b = e.budget(s, { ...s.plan, lesson: 1, hobby: 1, drive: 0 })
-  same(
-    [b.fixed, b.housing, b.paid, b.rides, b.net, b.travel, b.transport.mine],
-    [352, 92, 33, 7, 43, 9, 18],
-  )
-})
-test('아이가 가져온 원서는 자격을 확인하고 약속은 지원 여부로만 판단', () => {
-  assert(e.colleges.every((c) => e.wishLines[c.major].length === 2))
-  for (const regular of [true, false])
+test('아이가 가져온 원서: 약속을 지켰는지는 붙었는지가 아니라 썼는지로 본다', () => {
+  assert(e.colleges.every((c) => e.wishLines[c.major]?.length === 2), '학과마다 아이가 하는 말이 두 줄')
+  for (const regular of [false, true])
     for (let i = 0; i < 24; i++) {
       const s = graduate(110 + i)
       s.turn = regular ? 118 : 114
-      e.clearMonth(s)
       s.interests[i % 4] = 100
-      const pick = e.childCard(s, regular)
-      assert(pick && pick.field === i % 4)
-      assert(!e.eligibility(s, pick))
-      if (!regular) assert(!e.canApply(s, pick.id, []))
+      const c = e.childCard(s, regular)
+      assert.equal(c.field, i % 4)
+      assert(regular ? !e.eligibility(s, c) : !e.canApply(s, c.id, []))
       assert(e.discussApplication(s, regular, true))
-      assert(!e.discussApplication(s, regular, true))
-      assert.equal(s.extra.부모시간, 2)
-      const both = structuredClone(s),
-        loose = structuredClone(s)
-      assert(e.resolveApplicationTalk(both, regular, [pick.id]))
-      both.offers = []
-      const before = both.신뢰
-      assert(!e.resolveApplicationTalk(both, regular, []))
-      assert.equal(both.신뢰, before)
-      assert(e.resolveApplicationTalk(loose, regular, []))
-      assert.equal(both.broken + 1, loose.broken)
-      assert(both.신뢰 > loose.신뢰 && both.스트레스 < loose.스트레스)
-      assert(e.applicationEcho(both, -1).includes(pick.title))
-      assert(e.applicationEcho(both, pick.id).includes('수업표'))
-      assert(e.applicationEcho(loose, -1).includes('지원 얘기'))
+      assert(!e.discussApplication(s, regular, true), '한 번만 이야기한다')
+      const kept = copy(s),
+        broke = copy(s)
+      assert(e.resolveApplicationTalk(kept, regular, [c.id]))
+      assert(!e.resolveApplicationTalk(kept, regular, []), '한 번만 정산한다')
+      assert(e.resolveApplicationTalk(broke, regular, []))
+      assert.equal(broke.broken, kept.broken + 1)
+      assert(kept.신뢰 > broke.신뢰 && kept.스트레스 < broke.스트레스)
+      const words = [e.applicationEcho(kept, -1), e.applicationEcho(kept, c.id), e.applicationEcho(broke, -1)]
+      assert.equal(new Set(words).size, 3)
+      assert(words.every((w) => w.includes(c.title)))
     }
 })
-test('11개 생활권의 라이딩 퍼즐과 식사·우회비·시각 계산', () => {
-  const skies = new Set()
-  for (let seed = 0; seed < 32; seed++)
-    for (let area = 0; area < e.towns.length; area++) {
-      const s = fresh(seed)
-      s.area = area
-      for (const meal of [0, 1, 2])
-        for (const driver of [0, 1, 2]) {
-          const q = e.pickupPlan(s, driver, meal, false, false)
-          const bypass = e.pickupPlan(s, driver, meal, false, true)
-          const late = e.pickupPlan(s, driver, meal, true, true)
-          skies.add(q.raining)
-          assert.equal(q.time, q.eating + q.ride + 4)
-          assert.equal(q.time - bypass.time, driver === 2 ? 0 : q.raining ? 8 : 4)
-          assert.equal(bypass.cost - q.cost, Number(driver !== 2))
-          assert.equal(late.margin, bypass.margin + 30)
-          assert(late.margin >= 0)
-          assert.match(q.fmt, /^17:[0-5][0-9]$/)
-          s.partner.hours = 0
-          assert(e.pickupPlan(s, 1, meal, false).reason)
-        }
+test('접수 연습에서 틀리고 또 눌러도 돈은 안 나가고, 진짜 접수증은 한 번만 나온다', () => {
+  for (const turn of [114, 118, 126, 130]) {
+    const s = at(turn),
+      regular = e.month(s) === 1,
+      item = e.submissionPractice(s, regular, [0, 1])
+    s.queue = [item]
+    const bank = s.현금
+    for (let step = 0; step < 4; step++) {
+      Object.assign(item, { step, missed: [] })
+      for (const i of [2, 1, 0]) {
+        assert(e.checkRoll(s, item, i))
+        assert(!e.checkRoll(s, item, i), '같은 칸을 두 번')
+        assert.equal(item.explain.correct, i === 0)
+        item.explain = null
+        if (i) assert(!e.checkRoll(s, item, i), '틀린 칸을 다시')
+      }
     }
-  assert.equal(skies.size, 2)
-})
-test('이사 가견적에 실제 계약과 동일한 월말 수지·이동 시간·등록 유지를 적용', () => {
-  const s = fresh(31, { diff: 0 })
-  s.turn = 113
-  s.현금 = 5400
-  s.school = e.towns[s.area][5][1]
-  s.schoolArea = s.area
-  s.plan.lesson = 3
-  s.flags.classUntil = 116
-  e.clearMonth(s)
-  const original = structuredClone(s)
-  for (let i = 0; i < e.towns.length; i++) {
-    if (i === s.area) continue
-    const proposal = e.relocationPreview(s, i, false)
-    const copy = structuredClone(s)
-    assert(e.relocate(copy, i, false))
-    same(proposal.after, e.budget(copy))
-    same(s, original)
+    assert.equal(item.mistakes, 8)
+    assert.equal(s.현금, bank)
+    assert(!s.submissions)
+    const r = e.issueReceipts(s, regular, [0, 1], 5)
+    assert.equal(r.amount, 10)
+    assert(!e.issueReceipts(s, regular, [1], 5))
+    assert.equal(new Set(r.applications.map((a) => a.code)).size, 2)
   }
-  assert.equal(e.relocationPreview(s, s.area, false), null)
-  const medical = fresh(0)
-  medical.area = 6
-  medical.schoolArea = 6
-  medical.school = e.towns[6][5][0]
-  medical.현금 = 4000
-  for (medical.turn = 48; medical.turn < 117; medical.turn++) e.recordLocation(medical)
-  medical.registered = 24
-  medical.offers = [24]
-  assert.equal(e.relocationPreview(medical, 0, false).signUp, null)
-  assert.equal(e.relocationPreview(medical, 5, false).signUp, 24)
-  assert.equal(medical.registered, 24)
 })
-test('운동과 휴식의 피로 예상은 상하한을 반영한다', () => {
-  const s = fresh(9)
-  for (const h of [0, 3, 6])
-    for (const f of [2, 40, 95]) {
-      s.plan.hobby = h
-      s.피로 = f
-      const b = e.planPreview(s)
-      const expected = Math.min(100, Math.max(0, f + b.fatigue))
-      assert.equal(e.estimateTired(s, b), Math.max(0, expected - (h === 3 ? 3 : 0)) - f)
-    }
-})
-test('25개 전공의 두 가지 후일담 모두 도달하고 학교 이름만 바꿔도 동일하다', () => {
-  const unique = new Set()
-  for (const major of new Set(e.colleges.map((c) => c.major))) {
-    const c = e.colleges.find((c) => c.major === major)
-    const pages = e.workingLives[major].slice(1)
-    assert.equal(pages.length, 2)
-    const seen = new Set()
-    for (let seed = 0; seed < 140; seed++) {
-      const z = fresh(seed)
-      z.interests[c.field] = 100
-      const record = seed % 2 === 0
-      z.성실 = record ? 79 : 50
-      z.열정 = record ? 78 : 60
-      z.과학 = record ? 81 : 55
-      z.표현 = record ? 65 : 75
-      const m = e.endingMetrics(z),
-        result = e.careerEnding(z, c, m)
-      same(result, e.careerEnding(z, { ...c, school: '다른 이름' }, m))
-      assert(result[2] >= 0 && result[2] < 36 && result[1].length > 18)
-      seen.add(result[0])
-      unique.add(result[0])
-    }
-    assert(
-      pages.every((p) => seen.has(p[0])),
-      major + '의 후일담 누락',
-    )
-  }
-  assert.equal(unique.size, 50)
-})
-test('비진학 뒤에도 이어 온 취미와 관계가 각각 남는다', () => {
+
+// ── 재수 ──
+test('재수하면 학교 성적은 굳고, 모의고사와 수능은 새로 센다', () => {
   const s = graduate()
-  s.열정 = 83
-  s.성실 = 67
-  for (const [hobby, name] of [
-    [4, '서점 한쪽의 첫 책'],
-    [3, '운동장의 저녁 반'],
-    [2, '오늘도 시제품'],
-    [0, '첫 월급의 쓰임'],
-  ]) {
-    s.history = Array.from({ length: 23 }, () => ({ hobby }))
-    const a = e.epilogue(s, -1)
-    assert.equal(a.headline, name)
-    assert.equal(a.tie, e.epilogue(s, 0).tie)
+  s.mock = [{ turn: 113, mean: 27 }]
+  const sat = s.sat
+  e.startRetake(s, 0)
+  e.issueMonth(s)
+  same([s.credits, s.mock.length, s.lastMock.length, s.sat, s.picks.length], [192, 0, 1, null, 0])
+  assert.equal(s.lastExam, sat)
+  assert(e.canApply(s, 6), '추천은 고3만')
+  const score = e.earlyScore(s, e.colleges[2]),
+    record = e.roadmap(s).학종
+  Object.assign(s, { 성실: 15, 표현: 100, 자율: 10, portfolio: 9, 국어: 50, 수학: 45 })
+  assert.equal(e.roadmap(s).학종, record)
+  assert.equal(e.earlyScore(s, e.colleges[2]), score)
+  s.turn = 123
+  near(e.mockTest(s).mean, e.roadmap(s).정시)
+})
+test('재수 네 가지: 기숙 학원에서는 밖에 못 나가고, 돈이 모자라도 한 해가 끝까지 간다', () => {
+  for (const mode of [0, 1, 2, 3]) {
+    const s = graduate(31)
+    s.현금 = 4
+    e.startRetake(s, mode)
+    e.issueMonth(s)
+    assert.equal(e.monthMoney(s).repeat, e.repeatOptions[mode].fee)
+    if (mode === 3) {
+      assert(e.slotReason(s, 'academy:1', 0) && !e.slotReason(s, 'self:1', 0))
+      assert.equal(e.monthMoney(s).rides, 0)
+    }
+    e.fastForward(s, 128, { ...e.plainPolicy, other: () => {} })
+    assert.equal(s.turn, 128)
   }
 })
-test('운동·나들이·귀가 대화를 포함한 월말 상태를 회고록에 기록한다', () => {
-  let rides = 0
-  for (let seed = 0; seed < 36; seed++) {
-    for (const hobby of [3, 7]) {
-      const s = fresh(seed)
-      Object.assign(s.plan, { lesson: 1, pace: 0, drive: 0, hobby })
-      Object.assign(s, { 신뢰: 85, 피로: 32, 부부: 61, 체력: 82 })
-      const result = e.settlePlan(s)
-      assert(result)
-      if (result.message.includes('돌아오는 차')) rides++
-      same(s.record.at(-1), {
-        turn: s.turn,
-        trust: s.신뢰,
-        other: s.다른신뢰,
-        stress: s.스트레스,
-        diligence: s.성실,
-        drive: s.열정,
-        bond: s.부부,
-        tired: s.피로,
-      })
+
+// ── 달력 ──
+test('정해진 날은 제달에 온다', () => {
+  const days = {
+    28: ['holiday'], 31: ['stageday'], 35: ['photo'], 62: ['rubric'], 81: ['school'], 83: ['placement'], 87: ['experiment'],
+    88: ['term'], 90: ['course'], 93: ['term'], 100: ['term'], 102: ['course'], 105: ['term'], 110: ['recommend'], 111: ['mock'],
+    112: ['term'], 114: ['mock', 'apply'], 116: ['exam'], 117: ['decisions'], 118: ['regular'], 123: ['mock'], 126: ['mock', 'apply'], 128: ['exam'], 129: ['decisions'], 130: ['regular'],
+  }
+  for (const [turn, kinds] of Object.entries(days)) {
+    const s = at(+turn)
+    for (const kind of kinds) {
+      assert(e.scheduledTasks(s).some((t) => t.kind === kind), `${e.stamp(s)} ${kind}`)
+      assert(s.queue.some((q) => q.kind === kind), `${e.stamp(s)} ${kind} 이 줄에 없다`)
     }
   }
-  assert(rides > 0)
+  // 현강 접수는 해마다 한 번 이상
+  for (const [from, to] of [[84, 96], [96, 108], [108, 120]])
+    assert(Array.from({ length: to - from }, (_, i) => from + i).some((turn) => e.scheduledTasks({ turn }).some((t) => t.kind === 'rush')))
 })
-console.log(n + '개 규칙 묶음 통과')
+test('앞으로의 일정은 실제로 벌어질 일과 같고, 모든 일정에 이름이 있다', () => {
+  for (let turn = e.START; turn < 132; turn++) {
+    const s = at(turn),
+      before = JSON.stringify(s),
+      plan = e.comingUp(s)
+    assert.equal(JSON.stringify(s), before)
+    if (turn === 119 || turn === 131) {
+      assert.equal(plan.length, 0)
+      continue
+    }
+    assert(plan.length > 0 && plan.every((d) => d.turn > turn && d.turn <= e.lastTurn(s)))
+    for (const d of plan) assert(d.names.length && d.names.every((n) => typeof n === 'string' && n), `${d.month} ${d.names}`)
+    // 줄은 주 순서대로 서 있다.
+    const weeks = s.queue.map((q) => q.week)
+    assert(weeks.every((w) => Number.isInteger(w) && w >= 0 && w <= 3))
+    same(weeks, [...weeks].sort((a, b) => a - b))
+  }
+})
+test('정기고사는 중1 2학기부터 고3 1학기까지 있다', () => {
+  const list = []
+  for (let turn = e.START; turn < 132; turn++) if (e.examName({ turn })) list.push(turn)
+  same(list, [55, 57, 61, 64, 67, 69, 73, 76, 79, 81, 85, 88, 91, 93, 97, 100, 103, 105, 109, 112])
+})
+
+// ── 선택 ──
+// 시험용 이야기를 책에 잠깐 끼워 넣는다. 실제 이야기가 바뀌어도 규칙 시험은 흔들리지 않는다.
+const book = e.storyBook()
+function tale(id, more = {}) {
+  const pick = (say, extra) => ({ say, mark: '웃기', fx: '신뢰+3', then: '그랬다.', ...extra })
+  const story = { id: 'test-' + id, topic: 'home', place: 'living', who: 'child', title: '시험', text: '시험.', pick: [pick('가'), pick('나')], ...more }
+  if (more.pick) story.pick = more.pick.map(([say, extra]) => pick(say, extra))
+  book.all.set(story.id, story)
+  return story
+}
+const ask = (s, story) => {
+  const item = { kind: 'story', id: story.id, week: 0 }
+  s.queue.unshift(item)
+  return item
+}
+test('고르면 적힌 만큼만 움직이고 줄에서 빠진다', () => {
+  const s = at(40)
+  s.temper.reason = true
+  const story = tale('once', { pick: [['가', { mark: '함께', fx: '신뢰+3 현금-7' }], ['나']] }),
+    item = ask(s, story),
+    bank = s.현금,
+    trust = s.신뢰
+  const r = e.choose(s, item, 0)
+  same(r.moved, [['신뢰', 3], ['현금', -7]])
+  same([s.현금, s.신뢰], [bank - 7, trust + 3])
+  assert(!s.queue.includes(item) && s.seen[story.id] === 40 && s.count[story.id] === 1)
+})
+test('조건이 모자라면 못 고르고, 모두 막히면 가장 싼 길 하나는 열린다', () => {
+  const s = at(40)
+  Object.assign(s, { 현금: 0, 정보: 5 })
+  const story = tale('need', { pick: [['비싼 길', { fx: '현금-300' }], ['아는 길', { need: '정보>=30' }], ['열린 길']] })
+  const view = e.openStory(s, ask(s, story))
+  same(view.picks.map((p) => !p.why), [false, false, true])
+  assert.equal(e.choose(s, s.queue[0], 0), null)
+  const all = tale('stuck', { pick: [['비싼 길', { fx: '현금-900' }], ['덜 비싼 길', { fx: '현금-400' }], ['아는 길', { need: '정보>=30' }]] })
+  same(e.openStory(s, ask(s, all)).picks.map((p) => !p.why), [false, true, false])
+})
+test('기간이 붙은 깃발은 제때 내려가고, 뒷이야기는 약속한 달에 온다', () => {
+  const s = at(40),
+    later = tale('later'),
+    first = tale('first', { pick: [['가', { flag: '시험깃발@3 오래깃발', next: later.id + ':2' }], ['나']] })
+  assert(e.choose(s, ask(s, first), 0).later)
+  same([40, 41, 42, 43].map((turn) => ((s.turn = turn), !!e.on(s, '시험깃발'))), [true, true, true, false])
+  assert(e.on(s, '오래깃발'))
+  s.turn = 41
+  e.issueMonth(s)
+  assert(!s.queue.some((q) => q.id === later.id))
+  s.turn = 42
+  e.issueMonth(s)
+  const item = s.queue.find((q) => q.id === later.id)
+  assert(item, '두 달 뒤에 와야 한다')
+  assert.equal(e.openStory(s, item).echo.turn, 40)
+})
+test('같은 방식도 아이 성격에 따라 다르게 받아들이고, 한 번 겪으면 표가 난다', () => {
+  const story = tale('taste', { pick: [['농담', { mark: '웃기', fx: '' }], ['나']] })
+  const [warm, cool] = [false, true].map((reason) => {
+    const s = at(40)
+    s.temper.reason = reason
+    const before = s.신뢰,
+      r = e.choose(s, ask(s, story), 0)
+    assert(r.learned && s.known.웃기)
+    assert.equal(e.openStory(s, ask(s, story)).picks[0].like, s.known.웃기)
+    assert(!e.choose(s, s.queue[0], 0).learned, '두 번째부터는 새로 알게 될 것이 없다')
+    return s.신뢰 - before
+  })
+  assert(warm > 0 && cool < 0)
+})
+
+// ── 결말 ──
+const memory = (n, row) => Array.from({ length: n }, (_, i) => ({ turn: 24 + i, trust: 80, other: 80, stress: 25, bond: 75, drive: 70, diligence: 65, tired: 30, ...row }))
+function ready(row, more = {}) {
+  const s = graduate()
+  s.record = memory(95, row)
+  s.history = Array.from({ length: 95 }, (_, i) => ({ turn: 24 + i, driver: -1, withMe: 0, cash: 100, board: Array(7).fill('rest'), hobby: 0 }))
+  const r = s.record[0]
+  Object.assign(s, { 신뢰: r.trust, 다른신뢰: r.other, 스트레스: r.stress, 부부: r.bond, 열정: r.drive, 성실: r.diligence, 피로: r.tired, 현금: 3000 }, more)
+  return s
+}
+const tieOf = (s, id) => e.epilogue(s, id).tie
+test('사이가 나쁘면 붙어도 떨어져도 따뜻한 결말이 아니고, 사이가 좋으면 떨어져도 식탁이 남는다', () => {
+  const cold = ready({ trust: 15, other: 20, bond: 45, stress: 40 }),
+    warm = ready({ trust: 86, other: 85, bond: 80, stress: 20 })
+  const bad = [tieOf(cold, 0), tieOf(cold, -1)],
+    good = [tieOf(warm, 0), tieOf(warm, -1)]
+  assert(!good.some((t) => bad.includes(t)), `${bad} / ${good}`)
+  // 어느 대학에 갔는지는 가족 사이를 바꾸지 않는다.
+  for (const s of [cold, warm]) assert.equal(new Set([0, 3, 16, 21, 35].map((id) => tieOf(s, id))).size, 1)
+})
+test('마지막 한 달만 잘하거나 망쳐서는 결말이 바뀌지 않는다', () => {
+  const warm = ready({ trust: 88, other: 88, bond: 84, stress: 18 }),
+    cold = ready({ trust: 12, other: 15, bond: 40, stress: 60 })
+  const was = [tieOf(warm, 0), tieOf(cold, 0)]
+  Object.assign(warm, { 신뢰: 45, 다른신뢰: 45 })
+  Object.assign(cold, { 신뢰: 60, 다른신뢰: 60 })
+  assert.notEqual(tieOf(warm, 0), was[1])
+  assert.equal(tieOf(cold, 0), was[1])
+})
+test('등록: 붙은 곳에 등록하고 192학점을 채워야 하며, 등록금은 한 번만 낸다', () => {
+  const s = ready({})
+  assert(!e.enroll(s, 3), '붙지 않은 곳')
+  s.offers = [3]
+  assert(!e.enroll(s, 3), '등록하지 않은 곳')
+  s.registered = 3
+  s.credits = 191
+  assert(!e.enroll(s, 3), '학점이 모자란다')
+  s.credits = 192
+  s.현금 = 10
+  assert(e.enroll(s, 3))
+  assert.equal(s.end.loan, s.end.cost.total - 10)
+  assert.equal(s.현금, 0)
+  assert(!e.enroll(s, 3), '두 번')
+  const free = ready({})
+  assert(e.enroll(free, -1))
+  same([free.현금, free.end.cost], [3000, null])
+})
+test('결말 글에는 이름표나 빈 값이 남지 않는다', () => {
+  for (let seed = 0; seed < 30; seed++) {
+    const s = ready({ trust: 20 + seed * 2.5, other: 85 - seed * 2, bond: 40 + seed * 1.5, stress: 75 - seed * 2 }, { seed, name: ['서윤', '지우', 'Jay'][seed % 3] })
+    for (const id of [-1, seed]) {
+      const text = JSON.stringify(e.epilogue(s, id))
+      const bad = /\{[가-힣]+\}|이\/가|은\/는|을\/를|으로\/로|undefined|NaN/.exec(text)
+      assert(!bad, `${seed}/${id}: …${text.slice(Math.max(0, bad?.index - 40), bad?.index + 30)}…`)
+    }
+  }
+})
+
+// ── 저장 ──
+test('저장했다가 다시 열어도 앞날이 같다', () => {
+  for (const turn of [24, 47, 83, 113, 118]) {
+    const s = e.fastForward(e.startFamily({ name: '솔' }, 77), turn),
+      back = JSON.parse(JSON.stringify(s))
+    for (const x of [s, back]) e.fastForward(x, Math.min(119, turn + 7))
+    same(back, JSON.parse(JSON.stringify(s)), e.stamp({ turn }))
+  }
+})
+finish()

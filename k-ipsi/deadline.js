@@ -1,5 +1,6 @@
 'use strict'
-// 가상의 접수 화면에서 원서 순서와 상태를 읽는 연습. 실제 전형료와 결과는 대학별로 제출을 확정할 때만 기록한다.
+// 원서 마지막 날 오후. 두 학교의 창을 오가며 네 번 고른다. 여기서는 순서만 맞히고 돈은 나가지 않는다.
+// 접수 번호는 원서를 정말 낼 때 issueReceipts 가 한 번만 만든다.
 function submissionPractice(s, regular, entries = []) {
   const one = entries[0] ?? 0
   const two =
@@ -10,99 +11,100 @@ function submissionPractice(s, regular, entries = []) {
     (one + 3) % colleges.length
   return { kind: 'deadline', regular, ids: [one, two], step: 0, mistakes: 0, missed: [], explain: null }
 }
+// 선택지의 첫 줄이 맞는 답이다. 화면에서는 순서를 섞는다.
 function checkDesk(item) {
   const [a, b] = item.ids.map((i) => colleges[i].title)
   return [
     {
       clock: '16:36',
       heading: '어느 창부터 열까?',
-      speech: '“한 군데는 저녁까지 아닌가? 화면 두 개를 띄웠더니 헷갈려.”',
+      speech:
+        '“둘 다 오늘까지인데 시간이 달라.” {아이}이/가 창 두 개를 나란히 띄웠다. 손은 두 개인데 마우스는 하나다.',
       board: [
-        [a, '18시 마감 · 임시 저장'],
-        [b, '17시 마감 · 추가 항목 미입력'],
+        [a, '저녁 6시까지. 쓰다가 저장해 뒀다'],
+        [b, '저녁 5시까지. 빈칸이 남았다', 'hot'],
       ],
       choices: [
         [
-          '17시 마감 원서를 먼저 열기',
-          '같은 기간에도 대학별 마감 시각은 다를 수 있다. 시간이 빠듯한 원서부터 남은 항목을 확인했다.',
+          '5시까지인 {급한곳}부터 연다',
+          '급한 것부터 열었다. “{나}, 방금 좀 든든했어.” 칭찬인지 놀리는 건지 모르겠지만 받아 뒀다.',
         ],
         [
-          '목록 맨 위 원서를 먼저 결제하기',
-          '둘 다 같은 날에 마감하지만 한 시간 차이가 난다. 시각과 남은 절차부터 다시 보자.',
+          '맨 위에 있는 {남은곳}부터 돈을 낸다',
+          '거기는 6시까지다. 위에 있다고 급한 건 아니다. {짝}이/가 “시간, 시간” 하고 창을 두드렸다.',
         ],
         [
-          '공통원서 한 번만 저장하고 창 닫기',
-          '공통원서 저장만으로 대학별 원서가 접수되지는 않는다. 마감 시각과 상태를 같이 보자.',
+          '저장했으니까 둘 다 닫는다',
+          '저장은 낸 게 아니다. 학교마다 ‘내기’를 따로 눌러야 한다. 해마다 이걸로 우는 집이 있다고 한다.',
         ],
       ],
     },
     {
       clock: '16:41',
-      heading: '바꾼 연락처가 안 보여',
-      speech: '“집 전화번호를 고쳤는데 여기에는 예전 번호야. 저장했으니까 알아서 바뀌겠지?”',
+      heading: '전화번호가 옛날 거다',
+      speech:
+        '“어? 이거 나 중3 때 번호인데.” 여기로 합격 전화가 가면 모르는 사람이 대신 합격한다. {아이}이/가 웃다가 말았다.',
       board: [
-        ['공통원서', '새 연락처로 저장됨'],
-        [b, '이전 연락처 · 추가 항목 미입력'],
+        ['이름과 연락처', '모든 학교가 같이 보는 종이. 새 번호로 고쳤다'],
+        [b, '옛날 번호 그대로. 빈칸도 하나 남았다', 'hot'],
       ],
       choices: [
         [
-          '최신 정보 가져오기와 대학별 항목 확인',
-          '가져오기를 한 뒤 연락처가 맞는지 다시 읽었다. 대학별 추가 항목까지 채웠다.',
+          '새 번호를 불러오고 빈칸도 채운다',
+          '불러오기를 누르고 번호를 소리 내어 읽었다. {아이}이/가 읽고 {짝}이/가 맞다고 했다. 번호 하나를 셋이 확인했다.',
         ],
         [
-          '다른 대학 원서를 고치기',
-          '수정이 필요한 화면은 지금 내려고 하는 대학의 원서다. 창 위의 모집단위를 확인하자.',
+          '{남은곳} 창에 가서 고친다',
+          '급한 창은 거기가 아니다. 창이 두 개면 꼭 딴 창을 고치게 된다. 맨 위에 적힌 학교 이름부터 다시 읽었다.',
         ],
         [
-          '예전 번호로 결제하고 나중에 고치기',
-          '제출 뒤에는 바꾸기 어려운 항목이 있다. 결제 전에 이 대학 원서에 반영됐는지 보자.',
+          '일단 돈부터 내고 나중에 고친다',
+          '한번 내면 못 고치는 칸이 있다. 손가락이 먼저 갔는데 {아이}이/가 내 손목을 잡았다.',
         ],
       ],
     },
     {
       clock: '16:49',
-      heading: '결제 중 화면이 멈췄다',
-      speech: '“문자는 왔어. 근데 화면이 하얘. 한 번 더 누르면 두 번 나가는 거야?”',
+      heading: '돈을 냈는데 화면이 멈췄다',
+      speech:
+        '“하얘. 화면이 하얘.” 돈이 나갔다는 문자는 왔다. {짝}이/가 “한 번 더 눌러 봐” 하면서 손을 뻗었다.',
       board: [
-        [b, '결제 요청 · 결과 미확인'],
-        ['학부모 단체방', '작년에도 연장했대!'],
+        [b, '돈은 나갔다. 냈는지는 모른다', 'hot'],
+        ['학부모 단톡방', '“작년에는 하루 늘려 줬대요!”'],
       ],
       choices: [
         [
-          '접수 내역과 공식 공지를 확인하고 즉시 문의',
-          '오류 시각과 화면을 남기고 접수처에 확인했다. 이번에는 결제와 접수가 함께 완료됐다. 장애 구제와 마감 연장은 사안마다 다르다.',
+          '접수 내역을 열어 보고 바로 전화한다',
+          '내역에 이름이 있었다. 들어간 거였다. 전화는 열두 번 만에 됐는데 “네, 접수됐습니다” 한마디에 셋이 의자에 털썩 앉았다.',
         ],
         [
-          '연장된다는 소식을 믿고 내일까지 기다리기',
-          '어떤 해의 장애 조치가 다음에도 적용된다는 보장은 없다. 마감 전 공식 안내를 확인하자.',
+          '내일까지 늘려 준다는 말을 믿는다',
+          '작년에 늘려 줬다고 올해도 늘려 주지는 않는다. 단톡방은 원서를 받아 주는 데가 아니다.',
         ],
         [
-          '상태 확인 없이 결제 버튼을 계속 누르기',
-          '중복 요청이나 미완료가 생길 수 있다. 접수 내역과 공식 문의처에서 현재 상태부터 확인하자.',
+          '될 때까지 다시 누른다',
+          '두 번 나갈 수도 있고 한 번도 안 들어갔을 수도 있다. 누르기 전에 내역부터 봐야 한다. {짝}의 손은 내가 깔고 앉았다.',
         ],
       ],
     },
     {
       clock: '17:08',
-      heading: '아직 한 줄이 비었다',
-      speech: '“아까 확인한 거 다 끝났지? 수험표 두 장만 출력하면 돼?”',
+      heading: '아직 한 장이 남았다',
+      speech: '“끝났다! 치킨 시키자.” {짝}이/가 말했다. {아이}이/가 말없이 창 하나를 가리켰다.',
       board: [
-        [b, '접수 완료 · 모의번호 101'],
-        [a, '18시 마감 · 결제 전'],
+        [b, '접수됐다. 번호가 나왔다'],
+        [a, '저녁 6시까지. 돈을 아직 안 냈다', 'hot'],
       ],
       choices: [
         [
-          '18시 마감 원서의 전형료와 접수 완료 확인',
-          '두 원서의 접수 완료 표시를 확인했다. 서류 제출처와 기한은 대학별로 따로 적었다.',
+          '{남은곳}도 돈을 내고 번호를 받는다',
+          '두 번째 번호가 나왔다. {아이}이/가 번호 두 개를 나란히 찍었다. 그제야 치킨을 시켰다. 한 시간 걸린다고 했다.',
         ],
         [
-          '모의번호 하나로 두 곳 모두 접수했다고 표시',
-          '접수 완료 표시는 한 대학에만 있다. 나머지 한 곳의 결제 상태가 다르다.',
+          '번호가 나왔으니 둘 다 된 걸로 친다',
+          '번호는 학교마다 따로 나온다. 하나는 냈고 하나는 아직이다. {짝}이/가 전화기를 도로 내려놓았다.',
         ],
-        [
-          '공통원서를 처음부터 다시 작성하기',
-          '이미 입력한 내용을 지울 필요가 없다. 마감이 남은 대학의 결제 상태를 확인하자.',
-        ],
+        ['둘 다 처음부터 다시 쓴다', '이미 쓴 걸 지우면 시간만 간다. 남은 건 {남은곳} 한 장이다.'],
       ],
     },
   ][item.step]
@@ -125,85 +127,120 @@ function checkRoll(s, item, index) {
   return true
 }
 function deadlineView(item) {
-  const round = checkDesk(item)
-  const scene = {
-    place: 10,
-    who: 'self',
-    mood: item.explain?.correct ? 'cheer' : item.step === 2 ? 'quiet' : 'focus',
-  }
+  const K = admitKit,
+    now = checkDesk(item),
+    said = item.explain,
+    names = { 남은곳: colleges[item.ids[0]].title, 급한곳: colleges[item.ids[1]].title }
+  const T = (text) => tell(s, text, names)
+  // 잘못 고를 때마다 1분씩 간다. 그래도 다섯 시는 넘지 않는다.
+  const [h, m] = now.clock.split(':').map(Number),
+    time = h * 60 + m + item.mistakes,
+    limitAt = item.step < 3 ? 1020 : 1080
   show(
-    scene,
-    '가상 접수 연습　/　' + round.clock,
-    round.speech,
-    noteBox(
-      '연습용 원서 두 장 · 시각은 예시예요.<br>담아 둔 원서와 전형료는 그대로입니다.',
-      'paperMini',
-    ),
+    {
+      place: 'screen',
+      who: 'family',
+      face: said ? (said.correct ? 'giggle' : 'startled') : item.step === 2 ? 'startled' : 'focus',
+      tone: said ? (said.correct ? 'smile' : 'awkward') : item.step === 2 ? 'upset' : 'listen',
+    },
+    T(item.step === 3 ? '{짝}' : '{이름}'),
+    T(said ? said.line : now.speech),
+    '',
+    { still: !!said },
   )
-  function proceed() {
-    if (item.explain.correct && item.step === 3) {
-      const perfect = !item.mistakes
+  K.music('tense')
+  const proceed = () => {
+    if (said.correct && item.step === 3) {
+      const n = item.mistakes
       s.flags.practiceTurn = s.turn
-      const message = perfect
-        ? '“내가 날짜 읽을게. 옆에서 학교 이름 좀 봐 줘.” 접수 번호와 서류 마감일을 나란히 적었다.'
-        : '한 번 더 짚어 본 줄이 ' +
-          item.mistakes +
-          '개. “다행이다. 이제 어떤 표시를 봐야 하는지 알겠어.”'
-      award(
-        '접수 연습 완료 · 실제 제출은 별도',
-        message,
-        perfect ? '예민-3 스트레스-2' : '예민-2',
-        scene,
+      const [body, fx] = !n
+        ? [
+            '한 번도 안 틀렸다. “우리 집 좀 하는데?” {아이}이/가 말했다. 닭다리 두 개의 주인은 묻지도 않고 정해졌다.',
+            '부부+3 신뢰+2 스트레스+2',
+          ]
+        : n < 4
+          ? [
+              '중간에 {번} 번 헛손질했다. “내년에 또 하라면 나 못 해.” {짝}이/가 말했다. 내년에 또 하는 일은 없어야 한다.',
+              '부부+1 스트레스+4',
+            ]
+          : [
+              '손이 {번} 번 딴 데를 눌렀다. {아이}이/가 마우스를 가져갔다. “{나}은/는 이제 앉아만 있어.” 그 뒤로는 안 틀렸다.',
+              '자율+3 스트레스+5 예민+2',
+            ]
+      const text = tell(s, body, { 번: K.count[n] || n })
+      note(s, '원서 마지막 날 오후', text, 'screen', true)
+      return complete(
+        '두 장을 먼저 냈다',
+        text,
+        fx,
+        { place: 'dinner', who: 'family', face: 'giggle', tone: 'smile' },
+        null,
+        false,
       )
-      return
     }
-    if (item.explain.correct) {
+    if (said.correct) {
       item.step++
       item.missed = []
     }
     item.explain = null
+    K.hear('page')
     render()
   }
-  const offset = Math.floor(roll(s, '원서 연습' + item.step) * 3)
+  const turnBy = Math.floor(roll(s, '원서 연습' + item.step) * 3)
+  const picks = [0, 1, 2].map((n) => (turnBy + n) % 3)
   write(
     header(
-      (item.regular ? '정시' : '수시') + ' 접수 연습　/　' + (item.step + 1) + ' of 4',
-      round.heading,
+      (item.regular ? '정시' : '수시') + ' 마지막 날',
+      T(said ? (said.correct ? '됐다' : '아니, 잠깐') : now.heading),
     ) +
-      '<div class="deadlineBoard">' +
-      round.board
-        .map(([label, value]) => '<div><b>' + label + '</b><span>' + value + '</span></div>')
+      '<div class="ad-clock mid' +
+      (limitAt - time < 16 ? ' late' : '') +
+      '"><small>오후</small><b>' +
+      K.clock(time) +
+      '</b><small>' +
+      (limitAt - time) +
+      '분 남았다</small></div><div class="ad-sheets">' +
+      now.board
+        .map(
+          ([name, state, hot]) =>
+            '<div class="ad-sheet ' +
+            (hot || '') +
+            '"><b>' +
+            name +
+            '</b><span>' +
+            state +
+            '</span></div>',
+        )
         .join('') +
       '</div>' +
-      (item.explain
-        ? noteBox(item.explain.line, item.explain.correct ? 'tip' : 'alert') +
-          btn(
-            item.explain.correct ? (item.step === 3 ? '연습 마치기' : '다음 확인') : '이 줄 다시 보기',
-            proceed,
-            'mint primary wide',
+      (said
+        ? K.foot(
+            btn(
+              said.correct ? (item.step === 3 ? '치킨을 기다린다' : '다음 창을 본다') : '다시 고른다',
+              proceed,
+              'gold primary wide',
+            ),
           )
         : stack(
-            [0, 1, 2]
-              .map((n) => {
-                const i = (offset + n) % 3
-                return btn(
-                  round.choices[i][0],
+            picks
+              .map((i) =>
+                btn(
+                  T(now.choices[i][0]),
                   () => {
-                    if (checkRoll(s, item, i)) render()
+                    if (!checkRoll(s, item, i)) return
+                    K.hear(i ? 'bad' : 'good')
+                    render()
                   },
                   'option',
                   item.missed.includes(i),
-                )
-              })
+                ),
+              )
               .join(''),
-          )) +
-      '<p class="sub">시간제한은 없습니다. 실제 지원할 때는 대학의 최신 모집요강과 원서 접수처 공지를 확인하세요.</p>' +
-      btn(s.sample === 'deadline' ? '연습 닫기' : '원서 회의로 돌아가기', () => done(), 'text wide'),
+          )),
   )
 }
 function issueReceipts(s, regular, entries, fee) {
-  const type = regular ? '정시' : '수시'
-  const group = datesFor(s).year + '학년도 ' + type
+  const group = datesFor(s).year + '학년도 ' + (regular ? '정시' : '수시')
   const records = (s.submissions ??= [])
   if (records.some((x) => x.group === group)) return null
   const receipt = {
@@ -222,7 +259,7 @@ function issueReceipts(s, regular, entries, fee) {
 function receiptBook(s) {
   if (!s.submissions?.length) return ''
   return (
-    '<details><summary>원서 접수 내역 · 가상 번호</summary>' +
+    '<details><summary>우리가 낸 원서</summary>' +
     s.submissions
       .slice()
       .reverse()
@@ -230,14 +267,14 @@ function receiptBook(s) {
         noteBox(
           '<b>' +
             r.group +
-            ' · ' +
-            (r.applications.length ? '접수 완료' : '건너뜀') +
             '</b>' +
-            r.applications.map((a) => field(a.label, a.code)).join('') +
-            field('전형료', r.amount + '만 원'),
+            (r.applications.length
+              ? r.applications.map((a) => field(a.label, a.code)).join('') +
+                field('원서값', r.amount + '만 원')
+              : '<br>이해에는 내지 않았어요.'),
         ),
       )
       .join('') +
-    '<small>대학별 접수와 별도 서류 제출, 합격과 등록은 각각 다른 단계입니다.</small></details>'
+    '</details>'
   )
 }

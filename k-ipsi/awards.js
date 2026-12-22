@@ -1,0 +1,122 @@
+'use strict'
+// 졸업하는 날 아이가 부모에게 주는 상장. 그 집이 실제로 보낸 시간만 보고 고른다.
+// 한 판에 세 장. 받은 상장은 앨범의 상장 모음에 쌓인다.
+const { awardsOf, awardPaper, awardShelf } = (() => {
+  const shelfKey = 'kipsi-awards-2'
+  const won = (n) => {
+    const v = Math.round(n)
+    return v >= 10000
+      ? Math.floor(v / 10000) + '억' + (v % 10000 >= 100 ? ' ' + (Math.round((v % 10000) / 100) * 100).toLocaleString('ko-KR') + '만' : '') + ' 원'
+      : (Math.round(v / 10) * 10).toLocaleString('ko-KR') + '만 원'
+  }
+  const gradeWords = { 2: '초5', 3: '초6', 4: '중1', 5: '중2', 6: '중3', 7: '고1', 8: '고2', 9: '고3', 10: '재수할' }
+  function tally(s) {
+    const rows = s.history || [],
+      marks = s.record || [],
+      style = s.style || {}
+    const months = (f) => rows.filter(f).length,
+      low = marks.reduce((a, r) => (r.trust < a.trust ? r : a), { trust: 101, turn: 0 })
+    const ups = (s.flags?.stages || []).filter((x) => x.grade === 'win').length,
+      downs = (s.flags?.stages || []).filter((x) => x.grade === 'fail').length
+    return {
+      s,
+      n: Math.max(1, rows.length),
+      years: Math.max(1, Math.round(rows.length / 12)),
+      rides: sum(rows.map((r) => r.withMe || 0)),
+      bill: s.costs?.학비 || 0,
+      red: months((r) => r.cash < 0),
+      work: months((r) => r.role === 'work'),
+      near: months((r) => r.role === 'near'),
+      us: months((r) => r.role === 'us'),
+      info: months((r) => r.role === 'info'),
+      dinner: months((r) => r.board?.includes('family')),
+      empty: months((r) => r.board?.every((k) => !/^(academy|tutor|live|study|online|self)/.test(k))),
+      desk: sum(rows.map((r) => (r.board || []).filter((k) => /^(self|online)/.test(k)).length)) * 4,
+      lessons: rows.length ? mean(rows.map((r) => lessonCount(r.board || []))) : 0,
+      picks: (k) => style[k] || 0,
+      share: (k) => (style[k] || 0) / Math.max(1, sum(Object.values(style))),
+      known: Object.keys(s.known || {}).filter((k) => !k.includes(':')).length,
+      trips: (s.holidayHistory || []).filter((h) => h.kind === 4).length,
+      crises: sum(Object.entries(s.count || {}).map(([id, c]) => (typeof storyOf === 'function' && storyOf(id)?.crisis ? c : 0))),
+      moves: new Set((s.residences || []).map((r) => r.area)).size - 1,
+      low,
+      rift: marks.filter((r) => r.bond < 40).length,
+      ups,
+      downs,
+    }
+  }
+  // [열쇠, 이름, 얼마나 어울리나(0 이면 못 받는다), 상장 글]
+  const list = [
+    // 부모가 가장 자주 고른 방식
+    ['laugh', '부장님 개그상', (z) => z.share('웃기') * 9, (z) => `위 사람은 “수학을 포기하면 수포자, 밥을 포기하면 밥포자” 같은 말을 ${z.years}년 동안 했습니다. 저는 딱 한 번 웃었습니다. 언제인지는 비밀입니다.`],
+    ['ask', '질문왕', (z) => z.share('묻기') * 9, () => '위 사람은 “왜 그렇게 생각해?”를 끝없이 물었습니다. 귀찮았습니다. 그런데 요즘 제가 친구들한테 그러고 있습니다.'],
+    ['wait', '방문 앞 대기상', (z) => z.share('기다리기') * 9, () => '위 사람은 제가 문을 닫아도 두드리지 않았습니다. 그런데 문 밑으로 발이 다 보였습니다. 다음에는 슬리퍼를 벗고 서 계세요.'],
+    ['beside', '옆자리상', (z) => z.share('함께') * 9, () => '위 사람은 제가 공부할 때 옆에서 같이 책을 폈습니다. 대체로 4쪽에서 졸았습니다. 그 책은 아직도 4쪽입니다.'],
+    ['rule', '소등상', (z) => z.share('규칙') * 9, () => '위 사람은 밤마다 불을 껐습니다. 이불 속에서 본 웹툰이 모두 214편입니다. 죄송합니다. 재미있었습니다.'],
+    ['card', '카드 긁기상', (z) => z.share('돈') * 10, () => '위 사람은 제가 울면 지갑부터 찾았습니다. 솔직히 말하면 효과가 있었습니다. 대부분은 치킨이었습니다.'],
+    ['coupon', '원 플러스 원 발굴상', (z) => z.share('아끼기') * 10, () => '위 사람 덕분에 우리 집 간식은 언제나 두 개씩 있었습니다. 저는 세상 모든 음료수가 원래 두 개씩 파는 건 줄 알았습니다.'],
+    ['paper', '설명회 자료상', (z) => z.share('정보') * 9, () => '위 사람은 설명회 자료를 4킬로그램 모았습니다. 어떻게 아냐면 재활용 버리는 날 제가 들고 나갔습니다.'],
+    ['trust', '네가 알아서 해상', (z) => z.share('맡기기') * 9, () => '위 사람은 “네가 알아서 해”라고 했습니다. 처음에는 무서웠고 나중에는 좋았습니다. 그런데 세탁기 돌리는 법은 아직도 모릅니다.'],
+    ['push', '등 떠밀기상', (z) => z.share('밀기') * 9, () => '위 사람은 제 등을 하도 밀어서 이제 저는 앞으로는 잘 갑니다. 손을 뗄 때는 뗀다고 말해 주세요. 자전거 배울 때도 말 안 했잖아요.'],
+    ['blanket', '이불 덮어 주기상', (z) => z.share('쉬게') * 9, () => '위 사람은 “오늘은 그냥 자”라는 말을 할 줄 압니다. 영어 단어는 거의 다 까먹었는데 이 말은 안 까먹었습니다.'],
+    ['phonecall', '학교에 전화하기상', (z) => z.share('나서기') * 9, () => '위 사람은 학교에도 학원에도 급식실에도 전화했습니다. 창피했습니다. 그리고 다음 날 돈가스가 두꺼워졌습니다.'],
+    // 살아온 모양
+    ['driver', '모범 운전자상', (z) => (z.rides >= 260 ? 1.1 + z.rides / 900 : 0), (z) => `위 사람은 학원 앞에 비상등을 켜고 ${Math.round(z.rides / 10) * 10}번 서 있었습니다. 뒷자리에서 자는 척하면서 노래 부르는 거 다 들었습니다.`],
+    ['tuition', '학원비 대상', (z) => (z.bill >= 7000 ? 1 + z.bill / 14000 : 0), (z) => `위 사람은 제 학원비로 모두 ${won(z.bill)}을 냈습니다. 계산해 보니 자동차가 ${Math.max(2, Math.round(z.bill / 3200))}대입니다. 저는 자동차를 먹고 자랐습니다.`],
+    ['saver', '짠돌이상', (z) => (z.s.현금 >= 8000 ? 1.5 : 0), (z) => `위 사람은 영수증을 버리지 않고 모아서 통장에 ${won(z.s.현금)}을 남겼습니다. 용돈 이야기를 다시 하고 싶습니다.`],
+    ['minus', '마이너스의 손상', (z) => (z.red >= 4 ? 1.4 + z.red / 30 : 0), (z) => `우리 집 통장이 빨간색이었던 달이 ${z.red}번입니다. 그런데 저는 밥을 한 번도 안 굶었습니다. 어떻게 한 건지 아직도 모릅니다.`],
+    ['night', '야근상', (z) => (z.work >= 18 ? 1.2 + z.work / 60 : 0), (z) => `위 사람은 ${z.work}달 동안 밤늦게 들어와 불 꺼진 거실에서 양말을 벗었습니다. 제가 자는 줄 알았죠. 안 잤습니다.`],
+    ['seminar', '설명회 개근상', (z) => (z.info >= 15 ? 1.1 + z.info / 70 : 0), () => '위 사람이 입시 설명회에서 받아 온 볼펜은 모두 서른두 자루입니다. 이 상장도 그 볼펜으로 썼습니다. 잘 안 나옵니다.'],
+    ['walk', '동네 한 바퀴상', (z) => (z.us >= 15 ? 1.1 + z.us / 70 : 0), () => '두 분이 산책하고 온 날은 집이 조용했습니다. 앞으로도 많이 다녀오세요. 저는 안 데려가도 됩니다. 진짜입니다.'],
+    ['table', '밥상', (z) => (z.dinner / z.n >= 0.6 ? 1.1 + z.dinner / z.n / 2 : 0), (z) => `상 중에 제일 좋은 상입니다. 셋이 앉아 먹은 저녁이 ${Math.round((z.dinner * 4) / 10) * 10}번쯤 됩니다. 반찬 투정한 날은 이 상으로 없던 일로 해 주세요.`],
+    ['free', '방목상', (z) => (z.empty >= 18 ? 1.3 + z.empty / 60 : 0), () => '위 사람은 저를 그냥 뒀습니다. 심심해서 혼자 할 줄 아는 게 많아졌습니다. 라면은 이제 제가 더 잘 끓입니다.'],
+    ['tour', '학원 순례상', (z) => (z.lessons >= 4.2 ? 1 + z.lessons / 8 : 0), () => '저는 동네 학원 차 기사님들과 모두 인사하는 사이가 됐습니다. 그중 한 분은 제 졸업식 날짜도 물어보셨습니다.'],
+    ['desk', '책상', (z) => (z.desk >= 600 ? 0.8 + z.desk / 2200 : 0), () => '상 이름이 책상입니다. 제가 여기서 제일 오래 앉아 있었습니다. 사 줘서 고맙습니다. 밑에 붙은 껌은 모른 척해 주세요.'],
+    ['expert', '제 사용 설명서상', (z) => (z.known >= 9 ? 1.2 + z.known / 20 : 0), () => '위 사람은 제가 무슨 말을 들으면 문을 닫고 무슨 말을 들으면 나오는지 거의 다 알아냈습니다. 나머지는 저도 모릅니다.'],
+    ['belly', '배 집어넣기상', (z) => (z.trips >= 2 ? 1.1 + z.trips / 8 : 0), (z) => `위 사람은 가족 여행 ${z.trips}번, 사진마다 배를 집어넣었습니다. 전부 성공했습니다. 동영상은 실패했습니다.`],
+    ['front', '객석 맨 앞상', (z) => (z.downs >= 1 ? 1.1 + z.downs / 5 : 0), () => '위 사람은 제가 무대에서 망한 날 제일 크게 박수를 쳤습니다. 제발 그러지 않았으면 했습니다. 영상은 이제 지워 주세요.'],
+    ['shaky', '흔들린 카메라상', (z) => (z.ups >= 3 ? 1 + z.ups / 8 : 0), (z) => `제가 무대에서 잘한 날이 ${z.ups}번인데 제대로 찍힌 영상이 없습니다. 박수를 치면서 찍었기 때문입니다.`],
+    ['tough', '맷집상', (z) => (z.crises >= 4 ? 1 + z.crises / 14 : 0), (z) => `우리 집에 큰일이 ${z.crises}번 났습니다. 그중 대부분은 제가 냈습니다. 그런데 다음 날 아침에는 늘 밥이 있었습니다.`],
+    // 사이
+    ['bread', '붕어빵 화해상', (z) => (z.low.trust < 38 && z.s.신뢰 >= 58 ? 2.6 : 0), (z) => `${gradeWords[Math.floor(z.low.turn / 12)] || '그'} 때 우리는 카톡으로만 말했습니다. 먼저 붕어빵을 사 온 쪽은 {나}입니다. 팥이 다 식어 있었는데 맛있었습니다.`],
+    ['best', '제일 친한 사람상', (z) => (z.s.신뢰 >= 82 ? 2 : 0), () => '친구한테 하려던 얘기를 {나}한테 먼저 한 적이 많습니다. {나}은/는 입이 가벼웠습니다. 그래도 또 했습니다.'],
+    ['attend', '참가상', (z) => (z.s.신뢰 < 45 ? 2.2 : 0), () => '말을 안 하고 지낸 날이 더 많았습니다. 그래도 아침마다 식탁에 뭐가 있었습니다. 안 먹는 척하고 먹었습니다.'],
+    ['interpreter', '통역사상', (z) => (z.rift >= 6 ? 2 : 0), () => '“{다른부모}한테 밥 먹으라고 해.” “{나}한테 안 먹는다고 해.” 이 상은 제가 저한테 줍니다. 상금도 주세요.'],
+    ['hands', '아직도 손잡는 부부상', (z) => (z.s.부부 >= 80 ? 1.4 : 0), () => '두 분이 손잡고 마트에 가는 걸 제 친구들이 봤습니다. 저는 모르는 사람이라고 했습니다. 다음에도 모르는 사람입니다.'],
+    ['apple', '버럭상', (z) => (z.s.예민 >= 55 ? 1.6 : 0), () => '위 사람은 소리를 지르고 나면 10분 뒤에 사과를 깎아 왔습니다. 우리 집에서는 그게 사과입니다.'],
+    ['nap', '안 잤어상', (z) => (z.s.체력 < 38 ? 1.6 : 0), () => '위 사람은 드라마를 틀고 5분이면 잤습니다. 끄면 바로 말했습니다. “나 안 잤어.” 이 말을 제일 많이 들었습니다.'],
+    ['boxes', '이삿짐상', (z) => (z.moves >= 1 ? 1.3 + z.moves / 6 : 0), () => '위 사람은 이삿날 제 일기장 상자만 직접 들었습니다. 고맙습니다. 그런데 읽었죠.'],
+    ['again', '한 번 더상', (z) => (z.s.repeatMode > 0 || z.n > 100 ? 2.2 : 0), () => '제가 한 번 더 하겠다고 한 날 위 사람은 아무 말도 안 하고 삼겹살을 구웠습니다. 그 고기를 잊지 않겠습니다. 비계가 많았습니다.'],
+    // 누구나 받을 수 있는 상
+    ['wake', '아침마다 깨우기상', () => 0.62, (z) => `위 사람은 ${z.years}년 동안 하루도 빠지지 않고 저를 깨웠습니다. 한 번에 일어난 날은 소풍날뿐입니다.`],
+    ['raise', '용돈 인상', () => 0.5, (z) => `상 이름이 인상입니다. 용돈은 ${z.years}년 동안 세 번 올랐습니다. 네 번째를 바라며 이 상을 드립니다.`],
+    ['search', '리모컨 찾기상', () => 0.45, () => '위 사람은 엉덩이 밑에 리모컨을 깔고 앉아 온 집을 찾게 했습니다. 모두 여든일곱 번입니다. 제가 다 셌습니다.'],
+  ]
+  function awardsOf(s) {
+    const z = tally(s)
+    const ready = list
+      .map(([id, name, fit, text], i) => ({ id, name, text, w: fit(z) * (0.82 + randomAt(s.seed, 'award/' + id) * 0.36), kind: i < 12 ? 'way' : 'life' }))
+      .filter((a) => a.w > 0.35)
+      .sort((a, b) => b.w - a.w)
+    // 방식 상은 한 장만. 나머지 두 장은 살아온 모양에서 고른다.
+    const way = ready.find((a) => a.kind === 'way'),
+      life = ready.filter((a) => a.kind === 'life').slice(0, way ? 2 : 3)
+    return [way, ...life]
+      .filter(Boolean)
+      .sort((a, b) => a.w - b.w)
+      .map(({ id, name, text }) => ({ id, name, text: tell(s, text(z)) }))
+  }
+  // 상장 한 장. 뉘어서 겹쳐 놓을 수 있게 기울기를 준다.
+  const awardPaper = (s, a, i = 0) =>
+    `<article class="aw" style="--i:${i}"><small>상장</small><h3>${a.name}</h3><p class="aw-to">${tell(s, '{나}')}</p><p>${a.text}</p>` +
+    `<p class="aw-from">${tell(s, '{딸} {이름}')}<i class="aw-seal">${tell(s, '{이름}').slice(0, 2)}</i></p></article>`
+  function awardShelf(add = null) {
+    const got = read(shelfKey, {})
+    if (add) {
+      for (const a of add) got[a.id] = (got[a.id] || 0) + 1
+      put(shelfKey, got)
+    }
+    return { found: list.filter(([id]) => got[id]).length, all: list.length, names: list.map(([id, name]) => ({ id, name, got: got[id] || 0 })) }
+  }
+  return { awardsOf, awardPaper, awardShelf }
+})()

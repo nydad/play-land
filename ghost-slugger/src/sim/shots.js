@@ -307,6 +307,7 @@ export function updateHazards(w, dt) {
                 color: h.color,
                 school: h.school,
                 charm: h.charm,
+                tick: true,
               })
               if (h.kind === 'flame') procs.burn(w, e, h.dps * 0.6, 2, h.charm)
             }

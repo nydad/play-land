@@ -802,6 +802,13 @@ export class World {
     if (info.breaks && e.def.shield && !(e.guardBroken && this.time < e.guardT)) this.breakGuard(e)
     if (e.affix?.has('iron') && !info.proc) dmg *= 0.7
     if (this.belt && e.def.boss) dmg = duelDamage(this, e, info, dmg)
+    // a fire or a twister bites in small ticks: on the street what rounding leaves over goes into
+    // the next one, so they add up to the number on the card
+    if (info.tick && regular(this, e)) {
+      const due = dmg + (e.tickOwe || 0)
+      dmg = Math.max(1, Math.round(due))
+      e.tickOwe = Math.max(-1, due - dmg)
+    }
     // the bat and the bodies it sends grow with the streets. `own`: the hit without that, for what
     // the body lands on the next one with (it grows there) and for the score.
     const grow = batGrow(this, e, info)
@@ -1028,9 +1035,9 @@ export class World {
       return
     }
     if (info.proc && !info.launch && info.kind !== 'fly') return
-    const armored =
-      (e.def.heavy && e.st === 'tell' && !info.breaks && info.kind !== 'special') || e.st === 'grabbed'
-    if (e.st === 'grabbed') return
+    // a blow to a ghost in her hands leaves it there, unless a charm has lit it: a knee sends that one
+    if (e.st === 'grabbed' && !info.sent) return
+    const armored = e.def.heavy && e.st === 'tell' && !info.breaks && info.kind !== 'special'
     // Its recovery is the batter's opening, and her charms go off by themselves (AFTERIMAGE a second
     // after every roll): their blasts hurt an armoured ghost there but never throw it clear of her.
     const open = e.def.heavy && e.st === 'rec'

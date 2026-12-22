@@ -265,7 +265,9 @@ export function roomStart(w) {
 export function tick(w, dt) {
   const burnTick = (e) => {
     e.burnTickT = (e.burnTickT || 0) + dt
-    if (e.burnTickT >= 0.5) {
+    // thirty 1/60ths add up to a hair under half a second. On the street that counts as the half,
+    // so a 3 s burn has its six ticks; a boss's fire keeps the 31 frames its fights were timed with.
+    if (e.burnTickT >= (regular(w, e) ? 0.499 : 0.5)) {
       e.burnTickT = 0
       w.hit(e, {
         dmg: e.burnDps * 0.5,
@@ -276,6 +278,7 @@ export function tick(w, dt) {
         stun: 0,
         color: '#ff8a3d',
         burnTick: true,
+        tick: true,
         charm: e.burnCharm,
       })
       if (has(w, 'wildfire') && w.fxr.chance(0.35)) {
@@ -739,6 +742,8 @@ export function flyHit(w, flyer, victim) {
     proc: true,
     combo: true,
     body: true,
+    // it had been lit by a charm (loaded.js sendOff)
+    litBody: !!flyer.fly.school,
     dir: Math.sign(flyer.vx) || 1,
     launch: [Math.min(320, speed * 0.6), 150],
     breaks: clean,

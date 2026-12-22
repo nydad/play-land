@@ -3,6 +3,7 @@
 // a returned ball, a SPECIAL, a thrown thing) sends it off as a clean line drive. Left alone, it
 // falls to ash where it stands. So a charm sets the shot up and the bat always gets to hit it.
 import { procMul } from '../data/charms.js'
+import { STAGE_SCALE } from '../data/enemies.js'
 
 // seconds one stays lit; the glow beats faster over the last LOAD_LATE of them (view/loaded.js)
 export const LOAD_TIME = 1.6
@@ -19,11 +20,15 @@ export const regular = (w, e) => !!w.belt && !w.arena && !e.def.boss && !e.bount
 export const charmHit = (info) =>
   info.kind === 'proc' && !!(info.school || info.zap || info.burnTick || info.loads)
 
-// The bat grows with the streets as their HP does (data/charms.js procMul), and so does what it
-// throws: her swings, a throw, and a body she sent into another or into the wall.
+// The bat grows with the streets (data/charms.js procMul), and so does what it throws: her swings, a
+// throw, and a body she sent into another or into the wall. Two grow by all of their HP: a HOME RUN
+// and the body of a lit one. Each is worth on the last street what it was on the first.
 const HERS = new Set(['bat', 'charge', 'air', 'throw'])
-export const batGrow = (w, e, info) =>
-  regular(w, e) && (HERS.has(info.kind) || info.body || info.wall) ? procMul(w.stage) : 1
+export function batGrow(w, e, info) {
+  if (!regular(w, e)) return 1
+  if ((info.homer && info.kind === 'charge') || info.litBody) return STAGE_SCALE[Math.min(5, w.stage)].hp
+  return HERS.has(info.kind) || info.body || info.wall ? procMul(w.stage) : 1
+}
 
 // A charm's hit has taken the last of its life: light it. False for a body already flying off the
 // bat, which the fire may finish on the way: that one has been hit.

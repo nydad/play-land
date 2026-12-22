@@ -26,7 +26,7 @@ export const PROC_DMG = new Set(
 PROC_DMG.delete('soul_special') // the second pass, in percent
 PROC_DMG.add('wind_swing')
 // the share of that number a street regular takes, whatever set the charm off. The card prints it.
-export const STREET = 0.6
+export const STREET = 0.75
 
 export const SLOTS = { bat: 'BAT', swing: 'SWING', dodge: 'DODGE', special: 'SPECIAL' }
 export const RARITY = [

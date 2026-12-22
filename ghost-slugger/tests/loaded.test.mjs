@@ -11,10 +11,20 @@ import { Bot } from '../src/sim/bot.js'
 import { defaults } from '../src/save.js'
 import { captureStreet } from '../src/sim/checkpoint.js'
 import { spawnEnemy } from '../src/sim/enemy.js'
-import { bolt, burn, chain, explode, wisp, soulBall, kunai, flyHit } from '../src/sim/procs.js'
+import {
+  bolt,
+  burn,
+  chain,
+  explode,
+  wisp,
+  soulBall,
+  kunai,
+  flyHit,
+  tick as procTick,
+} from '../src/sim/procs.js'
 import { contactPause } from '../src/sim/contact.js'
 import { LOAD_TIME, charmHit, batGrow } from '../src/sim/loaded.js'
-import { procMul, STREET, describe, charmById, duoById } from '../src/data/charms.js'
+import { procMul, STREET, PROC_DMG, describe, charmValue, charmById, duoById } from '../src/data/charms.js'
 import { setupNight, teachTip, learn, lesson, bankLessons } from '../src/sim/teach.js'
 
 const tap = { a: true, pa: true }
@@ -249,6 +259,30 @@ test('in her hands the clock holds, and the throw is what sends it', () => {
   assert.equal(e.fly?.by, 'throw')
 })
 
+test('a knee sends the lit one she has hold of down the lane, not to the floor at her feet', () => {
+  for (const char of ['danbi', 'taejin', 'sori', 'gangsoe']) {
+    const t = lab(char)
+    const e = glow(t, 70, { hp: 20 })
+    const next = t.add(120, 'talgwi', { ...standing, hp: 300, max: 300 })
+    // walking into one is enough to get hold of it
+    t.until((p) => p.st === 'grab', { x: 1 }, 90)
+    assert.equal(e.st, 'grabbed', char)
+    run(t, 4)
+    t.step(tap)
+    t.until(() => e.dead, {}, 30)
+    assert.ok(e.fly?.clean && Math.abs(e.vx) >= 400, char + ' vx ' + e.vx)
+    t.until(() => next.hp < 300, {}, 40)
+    assert.ok(next.hp < 300, char)
+  }
+  // a plain one stays in her hands
+  const t = lab()
+  const e = t.add(18, 'talgwi', { ...standing, hp: 200, max: 200 })
+  t.until((p) => p.st === 'grab', { x: 1 })
+  run(t, 4)
+  t.step(tap)
+  assert.ok(e.hp < 200 && e.st === 'grabbed')
+})
+
 test('a shield, armour and an elite are lit and sent like the rest', () => {
   const t = lab()
   const e = glow(t, 34, { elite: true, dir: -1, def: { ...glow(lab()).def, shield: true, heavy: true } })
@@ -341,6 +375,56 @@ test('on the street the bat, a throw and a flying body grow with the STAGE; a ch
     assert.ok(describe({ id: 'rod' }).includes('번개 ' + n + ' '))
   }
 })
+test('every level of a damage charm prints a bigger number', () => {
+  for (const id of PROC_DMG)
+    for (const r of [0, 1, 2]) {
+      const n = [1, 2, 3, 4].map(
+        (lv) =>
+          +describe({ id, r, lv })
+            .match(/\d+/g)
+            .at(id === 'fire_bat' ? 0 : -1)
+      )
+      assert.ok(
+        n.every((v, i) => !i || v > n[i - 1]),
+        id + ' ' + n
+      )
+    }
+})
+test('a fire and a twister add up to the number on the card, small ticks and all', () => {
+  const per = (c) => +describe(c).match(/초당 (\d+)/)[1]
+  for (const stage of [0, 5])
+    for (const r of [0, 1, 2]) {
+      let last = 0
+      for (const lv of [1, 2, 3, 4]) {
+        const { w, e } = at(stage)
+        const c = { id: 'fire_bat', r, lv }
+        burn(w, e, charmValue(c), 3, true)
+        for (let i = 0; i < 240; i++) procTick(w, 1 / 60)
+        const n = 9000 - e.hp
+        assert.ok(Math.abs(n - 3 * per(c)) <= 1.5 && n > last, 'burn ' + [r, lv, n, 3 * per(c), last])
+        last = n
+      }
+      const { w, e } = at(stage)
+      const c = { id: 'wind_swing', r, lv: 1 }
+      // the bites of one second of it, with her out of the way
+      for (let i = 0; i < 4; i++)
+        w.hit(e, {
+          dmg: charmValue(c) / 4,
+          kind: 'proc',
+          proc: true,
+          school: 'wind',
+          charm: true,
+          tick: true,
+        })
+      assert.ok(Math.abs(9000 - e.hp - per(c)) <= 1, 'twister ' + [r, 9000 - e.hp, per(c)])
+    }
+  // a boss's fire is as it was: 31 frames a tick, each rounded on its own
+  const { w, e } = at(5)
+  e.bounty = { k: 'x' }
+  burn(w, e, 5, 3, true)
+  for (let i = 0; i < 240; i++) procTick(w, 1 / 60)
+  assert.equal(9000 - e.hp, 5 * Math.round(2.5 * procMul(5)))
+})
 test('a named foe takes the bat as it did, and a charm times the STAGE', () => {
   const { w, e, took } = at(5)
   e.bounty = { k: 'x' }
@@ -362,6 +446,33 @@ test('of two fires the hotter one burns, whoever lit it', () => {
     burn(w, e, item, 3)
     assert.deepEqual([e.burnCharm, e.burnDps], [charm, charm ? 7 : item])
   }
+})
+test('a HOME RUN off the beat takes the same share of a heavy on every street', () => {
+  const share = (stage) => {
+    const { w, e, took } = at(stage)
+    e.def = { ...e.def, heavy: true }
+    w.b.crit = 0
+    const max = spawnEnemy(w, 'guard', 0, 0).max
+    return took({ kind: 'charge', homer: true, fin: true, launch: [580, 230], dmg: 46 }) / max
+  }
+  for (const stage of [1, 2, 3, 4, 5])
+    assert.ok(Math.abs(share(stage) - share(0)) < 0.02, stage + ': ' + share(stage) + ' / ' + share(0))
+})
+test('the body of a lit one takes the same share of the next on every street', () => {
+  const share = (stage) => {
+    const { w, e } = at(stage)
+    const o = w.spawn({ type: 'talgwi', side: 'R' })
+    const max = o.max
+    Object.assign(o, { st: 'move', inv: 0, hp: 9000, x: e.x + 30, y: e.y, door: 0, approach: null })
+    e.hp = 5
+    w.hit(e, fire)
+    w.hit(e, { kind: 'bat', proc: true, dmg: 10, dir: 1 })
+    flyHit(w, e, o)
+    return (9000 - o.hp) / max
+  }
+  assert.ok(share(0) >= 1, 'a light one is out on the first street: ' + share(0))
+  for (const stage of [1, 2, 3, 4, 5])
+    assert.ok(Math.abs(share(stage) - share(0)) < 0.03, stage + ': ' + share(stage) + ' / ' + share(0))
 })
 test('a flying body grows once, not once for the swing and again for the landing', () => {
   const landed = (stage) => {
@@ -489,18 +600,32 @@ function lit(profile, o = {}) {
   }
   return { w, e, say, run, hit: () => w.hit(e, fire) }
 }
-test('the first glow gets one line, once per profile, and the first one sent ends it', () => {
+test('the first glow gets one line, once per profile, and one sent off ends it once it is read', () => {
   const s = save({ taught: { charge: 1 } })
   const a = lit(s)
   assert.notEqual(a.say(), '빛나면 날려라')
   a.hit()
   assert.equal(a.say(), '빛나면 날려라')
+  // the next jab of the string sends it: the line still stays long enough to read, and no longer
   a.w.hit(a.e, { kind: 'bat', dmg: 5, dir: 1 })
-  assert.equal(a.say(), undefined)
+  assert.equal(a.say(60), '빛나면 날려라')
+  assert.ok(!bankLessons(s, a.run) && !s.taught.loaded)
+  assert.equal(a.say(60), undefined)
   assert.ok(bankLessons(s, a.run) && s.taught.loaded)
   const b = lit(s)
   b.hit()
   assert.notEqual(b.say(), '빛나면 날려라')
+  // nothing sent yet: it stays up its full time
+  const c = lit(save({ taught: { charge: 1 } }))
+  c.hit()
+  assert.equal(c.say(240), '빛나면 날려라')
+  // some sent off before the line could come up: it is still told, and not taken as taught unread
+  const u = save({ taught: { charge: 1 } })
+  const d = lit(u)
+  d.run.tally.sent = 5
+  assert.ok(!bankLessons(u, d.run) && !u.taught.loaded)
+  d.hit()
+  assert.equal(d.say(), '빛나면 날려라')
   // a profile from before this rule is told too; DAILY never is
   const old = lit(save({ runs: 40, taught: { charge: 1, special: 1 }, seenBatTips: true }))
   old.hit()

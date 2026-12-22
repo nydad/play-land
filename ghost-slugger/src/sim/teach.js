@@ -232,7 +232,7 @@ export function bankLessons(save, run) {
     }
   }
   for (const id of BASICS)
-    if (!taught[id] && (l.shown?.[id] != null || (id === 'loaded' && run.tally.sent >= USED))) {
+    if (!taught[id] && l.shown?.[id] != null) {
       taught[id] = 1
       changed = true
     }
@@ -396,12 +396,12 @@ function nextLine(w, l, rookie) {
     w.shots.some((s) => s.owner !== 'p' && s.reflect && !s.gone)
   )
     return 'reflect'
-  // a charm has just lit one, on any profile that has not read this yet
+  // a charm has just lit one, on any profile that has not read this yet. One already sent off does
+  // not hold it back: the first is mostly the next jab of a string, and nobody meant it.
   if (
     run.basics &&
     !run.basics.loaded &&
     shown.loaded == null &&
-    !(run.tally.sent > 0) &&
     w.enemies.some((e) => e.loaded && !e.dead && w.onScreen(e.x, 12))
   )
     return 'loaded'
@@ -425,7 +425,7 @@ function retired(w, id) {
   if (id === 'dodge') return l.dodge
   if (id === 'reflect') return l.reflect
   if (id === 'special') return run.tally.spells > 0 || run.tally.greatSpells > 0
-  if (id === 'loaded') return run.tally.sent > 0
+  if (id === 'loaded') return l.shown?.loaded != null && run.tally.sent > 0
   return false
 }
 function lineOf(w, id, k, sweet) {

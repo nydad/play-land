@@ -74,11 +74,13 @@ const midHud = document.createElement('canvas')
 const hudCtx = midHud.getContext('2d')
 let sharpOn = false
 let dev = 1 // device pixels to a game pixel
-// On a phone the picture runs a little under the controls, up to so many CSS px of it at the left and
-// at the right, and the street is shown close up (view/closeup.js), for as long as a game pixel stays
-// under PHONE CSS px. A tablet or a laptop is big enough without either.
+// A phone is where a game pixel clear of the controls is under PHONE CSS px. There the picture runs a
+// little under them, up to so many CSS px of it at the left and at the right, and the street is shown
+// close up (view/closeup.js). A tablet or a laptop is big enough without either. With the pad up it is
+// drawn at FINE device pixels to a CSS px at most: a third is past seeing and costs as much again.
 const UNDER = [40, 56],
-  PHONE = 1.75
+  PHONE = 1.75,
+  FINE = 2
 // Side controls on a phone, a lower deck on a squarer screen. rails: the picture's width with the
 // controls clear of it, which is what places them; s: the scale it really gets
 function padFit(vw, vh) {
@@ -87,10 +89,10 @@ function padFit(vw, vh) {
   const side = Math.min(Math.max(1, vw - l - r) / W, vh / H)
   const deck = Math.min(vw / W, (vh - 186) / H)
   const below = deck > side
-  let s = wholeStep(Math.max(side, deck))
-  const rails = Math.floor(W * s)
-  if (!below && s < PHONE) s = Math.max(s, Math.min(PHONE, (vw - l - r + UNDER[0] + UNDER[1]) / W, vh / H))
-  return { r, below, rails, s, phone: vw >= vh && !below && s < PHONE }
+  const clear = wholeStep(Math.max(side, deck))
+  const phone = vw >= vh && !below && clear < PHONE
+  const grown = Math.min(PHONE, (vw - l - r + UNDER[0] + UNDER[1]) / W, vh / H)
+  return { r, below, rails: Math.floor(W * clear), s: phone ? Math.max(clear, grown) : clear, phone }
 }
 const wholeStep = (s) => (Math.floor(s) >= 2 && s - Math.floor(s) < 0.35 ? Math.floor(s) : s)
 function fit() {
@@ -126,11 +128,11 @@ function fit() {
   wrap.style.setProperty('--stick-scale', (below ? 1 : Math.min(1, (gx + dx) / 104)) + '')
   wrap.classList.toggle('deck', below)
   const px = ch / H
-  const dpr = window.devicePixelRatio || 1
-  dev = px * dpr
-  const whole = Math.abs(dev - Math.round(dev)) < 0.01
   game.phone = game.touchMode && p.phone
   const near = padOn && game.phone
+  const dpr = Math.min(window.devicePixelRatio || 1, near ? FINE : Infinity)
+  dev = px * dpr
+  const whole = Math.abs(dev - Math.round(dev)) < 0.01
   wrap.classList.toggle('phone', near)
   thumbs(near, px)
   wrap.style.setProperty('--px', px + 'px')
@@ -143,16 +145,16 @@ function fit() {
   out.height = Math.round(ch * dpr)
   out.style.width = cw + 'px'
   out.style.height = ch + 'px'
-  const k = Math.max(1, Math.floor(dev + 0.01))
+  const k = blow(dev)
   mid.width = W * k
   mid.height = H * k
   if (game.phone) {
     midHud.width = W * k
     midHud.height = H * k
     hudCtx.imageSmoothingEnabled = false
-    // a window is at most a pixel wider and higher than it looks, at one more step of the scale
-    mid.width = Math.max(mid.width, out.width + 4 * k)
-    mid.height = Math.max(mid.height, out.height + 4 * k)
+    // a window is up to two pixels wider and higher than it looks, at up to half a step more
+    mid.width = out.width + W / 2 + 4 * k
+    mid.height = out.height + H / 2 + 4 * k
   }
   midCtx.imageSmoothingEnabled = false
   outCtx.imageSmoothingEnabled = true
@@ -174,11 +176,14 @@ function thumbs(near, px) {
   g.rim.ry = Math.round((keys.top - c.top) / px)
   game.under = { l: g.rim.l / ZOOM, r: g.rim.r / ZOOM }
 }
+// The whole multiple a picture is blown up to first. On a phone the nearest one, which is a little
+// over as often as under: 2.95 is all but 3, and stopping at 2 blurs every edge.
+const blow = (at) => Math.max(1, game.phone ? Math.round(at) : Math.floor(at + 0.01))
 function present() {
   if (!sharpOn) return
   const hud = g.sheetOver()
   if (hud) return presentClose(hud)
-  const k = Math.max(1, Math.floor(dev + 0.01))
+  const k = blow(dev)
   midCtx.drawImage(canvas, 0, 0, W * k, H * k)
   outCtx.drawImage(mid, 0, 0, W * k, H * k, 0, 0, out.width, out.height)
 }
@@ -189,7 +194,7 @@ function presentClose(hud) {
   const at = dev * z
   const x = Math.min(Math.round(g.lens.x * at) / at, W - W / z),
     y = Math.min(Math.round(g.lens.y * at) / at, H - H / z)
-  const k = Math.max(1, Math.floor(at + 0.01))
+  const k = blow(at)
   const x0 = Math.floor(x),
     y0 = Math.floor(y)
   const w = Math.min(W - x0, Math.ceil(W / z) + 1),

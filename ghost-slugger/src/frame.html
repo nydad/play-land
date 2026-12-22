@@ -247,7 +247,12 @@
       #wrap.phone #pad .b-c { --veil: #22705590; }
       #wrap.phone #pad .b-d { --veil: #136a9490; }
       #wrap.phone #pad .btns .b-d.charged { --veil: #bf5519a0; }
-      #wrap.phone #pad .base:not(.on) { opacity: 0.6; }
+      #wrap.phone #pad .base {
+        background: radial-gradient(circle,#24264270 0 42%,#15183148 43% 65%,#35355070 66%);
+        border-color: #a3a5c8;
+        box-shadow: 0 0 0 1px #0d0b1c80, inset 0 0 0 1px #0d0b1c80;
+        opacity: 1;
+      }
       #pad.bat-only .zone, #pad.bat-only .btns button:not(.b-a) {
         display: none;
       }

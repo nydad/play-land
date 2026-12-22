@@ -8,7 +8,9 @@ import { Closeup, CLOSE, NEAR, needs, whole } from '../src/view/closeup.js'
 import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
 import { Bot } from '../src/sim/bot.js'
-import { VW, VH, ZOOM } from '../src/core/util.js'
+import { STAGES } from '../src/data/stages.js'
+import { ENEMIES } from '../src/data/enemies.js'
+import { VW, VH, H, ZOOM } from '../src/core/util.js'
 
 const TIGHT = VW / CLOSE
 const DT = 1 / 60
@@ -96,19 +98,77 @@ test('a crowd at both ends opens it, at once; it comes back later and slower', (
   assert.ok(back > 2 * out && back < 300, 'back in ' + back + ' frames')
 })
 
-test('heads: a jump off the back lane and a boss are not cut', () => {
-  const w = street({ player: { x: 200, y: 132, z: 0, dir: 1 } })
-  const c = run(new Closeup(), w, 1)
-  const top = () => c.b - ((VH - 26) * c.v) / VW // the row under the top bar
-  assert.ok(132 - 62 > top())
-  for (let i = 0; i < 45; i++) {
-    w.player.z = 42 * Math.sin((Math.PI * i) / 45)
-    c.step(w, DT, PAD)
-    assert.ok(132 - w.player.z - 62 >= top() - 3, 'frame ' + i)
+// the row under the top bar
+const top = (c) => c.b - ((VH - 26) * c.v) / VW
+
+test('a jump tilts the window and never changes its size; her head stays out from under the bar', () => {
+  // from the kerb to the front row: a few units of hair may go from the kerb itself
+  for (const [y, hair] of [
+    [142, 10],
+    [152, 1],
+    [170, 0],
+    [214, 0],
+  ]) {
+    const w = street({ player: { x: 200, y, z: 0, dir: 1 }, enemies: [ghost(260)] })
+    const c = run(new Closeup(), w, 1)
+    assert.ok(y - 62 > top(c))
+    for (let i = 0; i < 90; i++) {
+      w.player.z = Math.max(0, 42 * Math.sin((Math.PI * i) / 45))
+      c.step(w, DT, PAD)
+      near(c.v, TIGHT)
+      assert.ok(y - w.player.z - 62 >= top(c) - hair, `lane ${y}, frame ${i}`)
+    }
   }
-  const b = street({ enemies: [boss(270, { y: 145 })] })
-  run(c, b, 1)
-  assert.ok(needs(b).t >= top() - 0.5 && b.player.y < c.b)
+})
+
+test('a hit stop holds the picture still, and a HOME RUN opens it all the same', () => {
+  const w = street({ enemies: [ghost(250)] })
+  const c = run(new Closeup(), w, 1)
+  w.enemies.push(ghost(40, { st: 'tell' }))
+  run(c, w, 0.05)
+  w.hitstop = 6
+  const old = { ...c }
+  run(c, w, 0.1)
+  assert.deepEqual({ ...c }, old)
+  w.shot = { word: 'HOME RUN!', victims: [ghost(250)] }
+  c.step(w, DT, PAD)
+  assert.ok(c.v > old.v)
+})
+
+test('ghosts milling about on both sides do not swing it; one who winds up does, at once', () => {
+  const w = street({ player: { x: 200, y: 200, z: 0, dir: 1 }, enemies: [ghost(370)] })
+  const c = run(new Closeup(), w, 1)
+  const at = c.x
+  // the one on the right leaves and one comes in on the left: a beat first
+  w.enemies[0] = ghost(355)
+  w.enemies.push(ghost(20))
+  c.way = 1
+  c.still = 0
+  run(c, w, 0.3)
+  near(c.x, at, 1)
+  run(c, w, 0.5)
+  assert.ok(c.x < at - 10)
+  // the same turn for somebody who matters
+  run(c, w, 1)
+  const left = c.x
+  w.enemies = [ghost(380, { st: 'tell' })]
+  c.way = -1
+  c.still = 0
+  run(c, w, 0.1)
+  assert.ok(c.x > left + 5)
+})
+
+test('the train crowd: its side is in the window from the first light of its lane', () => {
+  for (const dir of [1, -1]) {
+    const lane = { kind: 'lane', rush: true, x: dir > 0 ? -40 : VW + 40, y: 172, dir }
+    const w = street({ hazards: [lane] })
+    const c = run(new Closeup(), w, 0.6)
+    assert.ok(dir > 0 ? c.x < 1 : c.x + c.v > VW - 1)
+    w.hazards = [{ kind: 'rush', x: dir > 0 ? 260 : 140, y: 172, dir }]
+    assert.ok(needs(w).l > 100 && needs(w).r < 300, 'past her it no longer counts')
+    w.hazards = [{ ...lane, y: 215 }]
+    assert.ok(needs(w).l > 100 && needs(w).r < 300, 'nor on a row far from hers')
+  }
 })
 
 test('she stands clear of the thumbs where the street has room', () => {
@@ -226,9 +286,10 @@ test('it reads a fight and never writes to it; the same fight gives the same win
 
 // each time a module of its own: the part after # is another address for the same text
 let copies = 0
-const gfx = async () => {
+const here = path.dirname(new URL(import.meta.url).pathname)
+const gfx = async (more = '') => {
   const r = await esbuild.build({
-    entryPoints: [path.join(path.dirname(new URL(import.meta.url).pathname), '../src/core/gfx.js')],
+    stdin: { contents: "export * from '../src/core/gfx.js'\n" + more, resolveDir: here },
     bundle: true,
     format: 'esm',
     platform: 'node',
@@ -260,6 +321,31 @@ test('off, the screen is where it always was; on, a place and its way back agree
   near(g.atX(w, g.leftOf(w)), 0, 1e-9)
   near(g.atX(w, g.rightOf(w)), VW * ZOOM, 1e-9)
   near(g.atY(w, g.topOf(w, 42)), 42 * ZOOM, 1e-9)
+})
+
+test('no boss loses his head to the bar, at any lane, and his red ! hangs under it', async () => {
+  const g = await gfx("export { stands, markRow } from '../src/view/world.js'")
+  for (const { boss: type, mid } of STAGES)
+    for (const id of [type, mid].filter(Boolean))
+      for (const y of [140, 150, 165, 200]) {
+        const def = { ...ENEMIES[id], boss: id === type }
+        const e = ghost(280, { type: id, def, bounty: id === mid && {}, scale: id === mid ? 1.3 : 1, y })
+        const w = street({ enemies: [e], foe: null })
+        const c = run(new Closeup(g.stands), w, 2)
+        const tall = g.stands(w, e)
+        assert.ok(tall >= def.h * 0.6, 'the drawing, not the body')
+        assert.ok(y - tall >= top(c) - 4, `${id} at ${y}: ${y - tall} under ${top(c)}`)
+        assert.ok(c.window(), `${id} at ${y} is still close up`)
+        for (const foe of [null, {}]) {
+          g.closeup(c.window())
+          const row = g.markRow({ ...w, foe }, 0)
+          assert.ok(g.atY(w, row - 12) >= (foe ? 54 : 30), 'the mark is clear of the bar')
+          assert.ok(g.atY(w, row) < H / 3)
+        }
+      }
+  g.closeup(null)
+  // off, it is where it always was
+  assert.equal(g.markRow({ cam: { y: 7 }, foe: null }, 0), 7 + 30 / ZOOM + 13)
 })
 
 test('the HUD sheet knows its lowest row, and a call it does not know is the whole sheet', async () => {

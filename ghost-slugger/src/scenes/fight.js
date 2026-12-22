@@ -9,7 +9,7 @@ import { StreetWorld } from '../sim/street.js'
 import { captureStreet, restoreStreet } from '../sim/checkpoint.js'
 import { rememberBall, syncFeats } from '../save.js'
 import { drawItinerary } from '../view/itinerary.js'
-import { drawWorld } from '../view/world.js'
+import { drawWorld, stands } from '../view/world.js'
 import { Closeup } from '../view/closeup.js'
 import { trackMisses } from '../view/footwork.js'
 import { drawHud, tipPlate, toastPlate, gimPlate } from '../view/hud.js'
@@ -53,7 +53,7 @@ export class Fight {
     // { ready: false } starts the world at once (a test or a tool that drives the fight itself).
     this.ready = node.kind === 'street' && !this.demo && o.ready !== false ? 0 : -1
     this.back = !!o.snapshot
-    this.close = new Closeup()
+    this.close = new Closeup(stands)
   }
   checkpoint(game) {
     const w = this.w

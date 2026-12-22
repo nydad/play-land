@@ -16,11 +16,14 @@ const BAR = 26 // the top bar at its own size, in units of the view: whatever is
 const SLOT = 54 // the bar and the enemy's slot under it, the same way
 const FOOT = 221 // the lowest row shown at rest: the floor ends at 215
 const DIP = 207 // ...and as far up as the window may go for a head: the front row's feet go with it
+const HOP = 200 // a little further while she is in the air
 // units a second
 const OUT = 330,
   BACK = 46,
   SLIDE = 560
+const PULL = 13 // how hard it is drawn to its place: it sets off softly and is there in a third of a second
 const HOLD = 0.9 // seconds the wider view stays after the last thing that needed it
+const TURN = 0.35 // seconds it stands before it goes back the way it came
 
 const NONE = { l: 0, r: 0 }
 const TELLING = new Set(['tell', 'act', 'sig', 'mv', 'air', 'airswing'])
@@ -36,8 +39,9 @@ export function whole(w) {
 
 // What must be seen, in units from the view's corner: sides, the highest head, the lowest foot. And
 // what is better seen than not: from and to are the sides of everybody on their feet in the view.
-// One box, filled anew each time: a step leaves nothing for the collector.
-const box = { l: 0, r: 0, t: 0, b: 0, from: 0, to: 0, lane: 0 }
+// up: her raised hands while she is in the air. One box, filled anew each time: a step leaves nothing for
+// the collector.
+const box = { l: 0, r: 0, t: 0, b: 0, from: 0, to: 0, lane: 0, up: 0 }
 let cx = 0,
   cy = 0,
   px = 0
@@ -56,7 +60,8 @@ function tall(y, z, h) {
 function by(a, half) {
   if (a && Math.abs(a.x - px) < NEAR) see(a.x, half)
 }
-export function needs(w) {
+// stands: how tall a ghost is drawn, its headdress with it (view/world.js)
+export function needs(w, stands = (_, e) => bodyH(e)) {
   const p = w.player
   cx = w.cam.x
   cy = w.cam.y
@@ -66,9 +71,12 @@ export function needs(w) {
   box.t = VH
   box.lane = p.y - cy
   see(p.x, 34)
-  // in the air her hands and the bat are over her head; over the bar's foot nothing shows anyway
-  tall(p.y, p.z || 0, p.z > 0 ? 76 : 62)
-  box.t = Math.max(box.t, BAR)
+  // a jump tilts the window (low) and never changes its size: JUMP is not a zoom button. In the air her
+  // hands and the bat are over her head
+  const air = p.z > 0
+  tall(p.y, p.z || 0, 62)
+  box.up = air ? Math.max(BAR, box.t - 14) : VH
+  box.t = Math.max(box.t, air ? DIP - rows(TIGHT) : BAR)
   for (const e of w.enemies) {
     if (e.dead || e.hidden || e.ally || e.gone || e.away) continue
     const big = e.def.boss || e.bounty || e.mid
@@ -79,7 +87,7 @@ export function needs(w) {
     }
     if (!big && !TELLING.has(e.st) && Math.abs(e.x - px) > NEAR) continue
     see(e.x, bodyW(e) + 12)
-    if (big && !(e.z > 0)) tall(e.y, 0, bodyH(e) - 8)
+    if (big && !(e.z > 0)) tall(e.y, 0, stands(w, e) - 3) // (the last pixels of a plume may go)
   }
   for (const s of w.shots) {
     if (s.gone || s.owner !== 'e') continue
@@ -89,6 +97,9 @@ export function needs(w) {
   for (const h of w.hazards) {
     if (h.gone || h.owner === 'p' || h.friendly) continue
     if (h.r > 0 && Math.abs(h.x - px) < h.r + 46) see(h.x, Math.min(h.r, 60) + 4)
+    // the train crowd: the side it comes from, from its lane's first light until it is past her
+    if ((h.rush || h.kind === 'rush') && (px - h.x) * h.dir >= 0 && Math.abs(p.y - h.y) < 40)
+      see(h.dir > 0 ? cx + 14 : cx + VW - 14, 14)
   }
   const orb = w.belt?.orb
   if (orb && orb.phase !== 'fade') {
@@ -130,18 +141,24 @@ function hold(x, v, l, r) {
 // The window over one fight. pad: how much of the view the phone's controls lie over at each side, in
 // units at full size; the window keeps her clear of them where the street leaves it the room.
 export class Closeup {
-  constructor() {
+  constructor(stands) {
+    this.stands = stands
     this.w = null // the world it was last fitted to
     this.v = VW // how many units wide it is, its left side and its lowest row in the view
     this.x = 0
     this.b = VH
     this.stay = 0
+    this.vx = 0 // units a second, the way it last set off and the seconds since it stopped
+    this.way = 0
+    this.still = 0
     this.win = { z: 1, x: 0, y: 0 }
   }
   step(w, dt, pad = NONE) {
-    const n = whole(w) ? null : needs(w)
-    const want = n ? size(n) : VW
+    const n = whole(w) ? null : needs(w, this.stands)
     const cut = this.w !== w
+    // a hit stop holds the whole picture still for the blow
+    if (n && !cut && w.hitstop > 0) return
+    const want = n ? size(n) : VW
     const was = this.v
     this.w = w
     if (cut) {
@@ -157,17 +174,32 @@ export class Closeup {
     } else this.stay = HOLD
     const x = this.across(n, pad),
       b = this.low(n)
-    if (cut) ((this.x = x), (this.b = b))
+    if (cut) ((this.x = x), (this.b = b), (this.vx = 0), (this.way = 0))
     else {
-      const most = SLIDE * dt
       // it opens and closes about the place it is wanted at, so a wall she stands by stays its side
       if (this.v < VW) this.x += ((was - this.v) * x) / (VW - this.v)
-      this.x += clamp((x - this.x) * Math.min(1, dt * 7), -most, most)
-      this.b += clamp((b - this.b) * Math.min(1, dt * 9), -most, most)
+      const out = !!n && (n.l < this.x || n.r > this.x + this.v)
+      const off = this.waits(x, out, dt) ? 0 : x - this.x
+      this.vx = clamp(this.vx + PULL * (PULL * off - 2 * this.vx) * dt, -SLIDE, SLIDE)
+      this.x += this.vx * dt
+      this.b += (b - this.b) * Math.min(1, dt * 9)
     }
     // it never leaves the view, whatever size it is at
     this.x = clamp(this.x, 0, VW - this.v)
     this.b = clamp(this.b, (VH * this.v) / VW, VH)
+  }
+  // Ghosts milling about on both sides of her must not swing the street: before it goes back the way it
+  // has just come it stands a beat, unless somebody who matters is out of it.
+  waits(x, out, dt) {
+    const way = Math.abs(x - this.x) > 0.5 ? Math.sign(x - this.x) : 0
+    const back = way && way === -this.way && this.still < TURN
+    if (!way || (back && !out)) {
+      this.still += dt
+      return true
+    }
+    this.way = way
+    this.still = 0
+    return false
   }
   // for drawWorld: its corner in the picture's pixels and how many times its size it is shown; null
   // when it is the whole of it
@@ -197,6 +229,7 @@ export class Closeup {
     const rest = FOOT + (VH - FOOT) * ((v - TIGHT) / (VW - TIGHT))
     // at the back of the floor it stands a little higher: her head is out from under the enemy's bar
     const head = n.lane - 62 + ((VH - SLOT) * v) / VW
-    return clamp(Math.min(n.t + rows(v), head), Math.max(DIP, n.b), rest)
+    const top = Math.min(n.t, n.up)
+    return clamp(Math.min(top + rows(v), head), Math.max(n.up < VH ? HOP : DIP, n.b), rest)
   }
 }

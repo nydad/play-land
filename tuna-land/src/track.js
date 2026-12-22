@@ -28,6 +28,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // 궤도가 놓일 수 있는 안쪽 사각형
 const IN = { x0: FIELD.x0 + 0.8, x1: FIELD.x1 - 0.8, z0: STATION.z, z1: FIELD.z1 - 0.8 };
+// 떠난 뒤에는 이 줄 북쪽으로 올라오지 않는다: 역 지붕과 승강장 위로 다른 굽이가 지나가지 않게
+const YARD = 39.4;
 // 도는 몸의 반지름
 const R = TRACK.speed / TRACK.turn;
 
@@ -144,7 +146,11 @@ function arcs([x, z, h], [ex, ez, eh]) {
       for (let i = 1, n = Math.ceil(run / 1.2); i < n; i++) pts.push([qx + (Math.sin(m) * run * i) / n, 0, qz + (Math.cos(m) * run * i) / n]);
       arc(c1, m, s1, b);
       let out = 0;
-      for (const [px, , pz] of pts) out = Math.max(out, IN.x0 - px, px - IN.x1, IN.z0 - pz, pz - IN.z1);
+      for (const [px, , pz] of pts) {
+        out = Math.max(out, IN.x0 - px, px - IN.x1, IN.z0 - pz, pz - IN.z1);
+        // 역 앞을 가로질러 돌아오지 않는다(서쪽에서만 들어온다)
+        if (pz < YARD - 1.2 && px > STATION.x - STATION.half) out = 1;
+      }
       const cost = (s0 + s1) * R + run + (out > 0.05 ? 1000 : 0);
       if (cost < best.cost) best = { cost, pts };
     }
@@ -185,6 +191,7 @@ export class Drawer {
     this.hills = [];
     this.homing = null;
     this.done = false;
+    this.z0 = IN.z0; // 지금 올라갈 수 있는 북쪽 끝. 역 앞을 벗어나는 만큼 YARD까지 내려온다
   }
 
   get left() {
@@ -210,6 +217,8 @@ export class Drawer {
     if (mag > 0.15) want = Math.atan2(wx, wz);
     // 출발하자마자 역 앞 곧은 길에서 꺾이지 않게
     if (this.s < STATION.half) want = Math.PI / 2;
+    // 역 앞을 벗어날 때까지는 동쪽과 남쪽 사이로만 간다
+    if (this.z0 < YARD) want = clamp(want < -Math.PI * 0.75 ? Math.PI : want, 0, Math.PI / 2);
     const v = TRACK.speed * dt;
     let turn = clamp(wrapPi(want - this.h) * 5, -TRACK.turn, TRACK.turn);
     // 눈밭 끝: 이대로 가면 어느 쪽으로 힘껏 돌아도 나가게 될 때만 손을 넘겨받아, 아직 안에서 돌 수 있는 쪽으로 돌린다.
@@ -219,7 +228,9 @@ export class Drawer {
       turn = TRACK.turn * (this.canTurn(this.x, this.z, this.h, 1, 0.3) ? 1 : -1);
     }
     this.h = wrapPi(this.h + turn * dt);
-    this.move(clamp(this.x + Math.sin(this.h) * v, IN.x0, IN.x1), clamp(this.z + Math.cos(this.h) * v, IN.z0, IN.z1));
+    this.move(clamp(this.x + Math.sin(this.h) * v, IN.x0, IN.x1), clamp(this.z + Math.cos(this.h) * v, this.z0, IN.z1));
+    const room = Math.abs(Math.sin(this.h)) * R - R;
+    this.z0 = clamp(this.z + room, this.z0, YARD);
   }
 
   // 이 자리에서 side 쪽(+1: h가 커지는 쪽)으로 한 바퀴 돌아도 눈밭 안인가
@@ -227,7 +238,7 @@ export class Drawer {
     const cx = x + Math.cos(h) * R * side;
     const cz = z - Math.sin(h) * R * side;
     const r = R - slack;
-    return cx - r >= IN.x0 && cx + r <= IN.x1 && cz - r >= IN.z0 - 0.01 && cz + r <= IN.z1;
+    return cx - r >= IN.x0 && cx + r <= IN.x1 && cz - r >= this.z0 - 0.01 && cz + r <= IN.z1;
   }
 
   move(x, z) {

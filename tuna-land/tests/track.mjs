@@ -69,6 +69,9 @@ function inspect(T) {
     minR = Math.min(minR, 1 / Math.max(1e-6, Math.abs(P.bend(i * P.ds, 0.75))));
     P.dir(i * P.ds, O);
     slope = Math.max(slope, Math.abs(O.y));
+    // 역 지붕(x -1.6~6.6, z 36.3까지) 앞에는 역에 드나드는 곧은 길뿐이다
+    const s = i * P.ds;
+    if (s > 9 && s < P.length - 9 && x > -2.2 && x < 7.2 && q < 37.6) bad.push(`역 앞 ${s.toFixed(0)}`);
   }
   for (let i = 0; i < P.n; i += 2) {
     for (let j = i + 2; j < P.n; j += 2) {

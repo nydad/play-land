@@ -122,7 +122,7 @@ try {
     check('hub page: no {{token}} left', !/\{\{\w+\}\}/.test(html));
     check('고스트 슬러거 is site only: no ghost-slugger/ folder, no card (the APK is not rebuilt with it yet)',
       !files.some(file => file.startsWith('ghost-slugger/')) && !html.includes('ghost-slugger'));
-    check('K-입시 is site only: no k-ipsi/ folder or card',
+    check('학부모 1회차 is site only: no k-ipsi/ folder or card',
       !files.some(file => file.startsWith('k-ipsi/')) && !html.includes('k-ipsi'));
   });
 

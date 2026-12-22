@@ -1,3 +1,4 @@
+'use strict'
 // 우리 집 약속. 이 보기를 고르면 종이로 적혀 냉장고에 붙고, months 달 동안 다달이 keep 만큼 값을 한다.
 // line 은 지키느라 벌어진 일(한 번만), fade 는 기한이 되어 흐지부지된 날의 한 줄이다. 붙이고 떼는 일은 calendar.js 가 한다.
 const homeRules = [

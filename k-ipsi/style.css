@@ -115,12 +115,10 @@ summary {
   color: #ffda8d;
   text-shadow: 2px 2px #1e182d;
 }
+/* 제목의 뒷말. 로고에서 표지판에 적힌 말이라 표지판 색으로 쓴다. */
 .word i {
-  font-size: 12px;
   font-style: normal;
-  color: #f7e3cc;
-  letter-spacing: 1px;
-  font-weight: 400;
+  color: #a9e6cf;
 }
 .crest {
   width: 4px;
@@ -710,9 +708,6 @@ th {
   .word {
     font-size: 21px;
   }
-  .word i {
-    font-size: 11px;
-  }
   #paper {
     padding: 18px 15px;
   }
@@ -867,8 +862,7 @@ summary {
     grid-row: 1/3;
   }
   .word i {
-    font-size: 9px;
-    letter-spacing: 0.1px;
+    font-size: 14px;
     margin-top: -4px;
   }
   header {
@@ -925,7 +919,9 @@ summary {
     14px/1.4 Gal,
     sans-serif;
   display: inline-flex;
+  flex: none;
   align-items: center;
+  white-space: nowrap;
   min-height: 36px;
   color: #ffdfac;
   padding: 4px 8px;
@@ -952,11 +948,6 @@ summary {
   .hubLink ~ nav {
     justify-content: flex-end;
     margin-left: auto;
-  }
-}
-@media (max-width: 335px) {
-  .hubLink + .word i {
-    font-size: 10px;
   }
 }
 

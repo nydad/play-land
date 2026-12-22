@@ -755,10 +755,7 @@ const {
       '자기 신발은 안 산 {나}',
       '{아이} 건 그날 바로 샀고 내 건 할인 문자가 올 때까지 미뤘다. 내 구두 밑창이 떨어진 건 {아이}이/가 먼저 봤다.',
     ],
-    '돈 함께': [
-      '지갑도 시간도 낸 {나}',
-      '사 주고 데려다주고 같이 먹었다. 돈보다 내 허리가 먼저 나갔다.',
-    ],
+    '돈 함께': ['지갑도 시간도 낸 {나}', '사 주고 데려다주고 같이 먹었다. 돈보다 내 허리가 먼저 나갔다.'],
     '돈 규칙': [
       '계약서 쓰는 {나}',
       '“이번 시험 잘 보면”으로 시작하는 약속이 많았다. {아이}은/는 중학교 때 이미 흥정을 할 줄 알았다.',
@@ -1226,7 +1223,12 @@ const {
     if (cost?.need > 0) {
       const spent = `대학 첫 학기${cost.deposit ? ' 비용과 자취방 보증금으로' : '에'} ${won(cost.need)}이 나갔다. `
       list.push(
-        spent + (loan >= cost.need ? '전부 빌린 돈이다.' : loan ? `그중 ${won(loan)}은 빌렸다.` : '안 빌리고 냈다.'),
+        spent +
+          (loan >= cost.need
+            ? '전부 빌린 돈이다.'
+            : loan
+              ? `그중 ${won(loan)}은 빌렸다.`
+              : '안 빌리고 냈다.'),
       )
     }
     if (lent)
@@ -2049,11 +2051,7 @@ const {
       '할머니 용돈은 가계부에서 지우는 거 아니라고 했잖아. 나 월급날마다 첫 줄에 {나} 용돈부터 써. 얼마 안 돼. 젤리값이야.',
       '',
     ],
-    [
-      '뛰는 척을 해 봤다',
-      '횡단보도에서 {나}이/가 뛰는 척한 거 있잖아. 다 티 났어. 알면서 손잡은 거야.',
-      '',
-    ],
+    ['뛰는 척을 해 봤다', '횡단보도에서 {나}이/가 뛰는 척한 거 있잖아. 다 티 났어. 알면서 손잡은 거야.', ''],
     [
       '누가 창피하대?',
       '손잡고 가다가 {친구} 온다고 {나}이/가 신발 끈 묶는 척했잖아. 그날 {나} 신발에 끈 없었어.',
@@ -2064,7 +2062,11 @@ const {
       '셋이 손잡고 분식집까지 간 거, {친구}이/가 아직도 얘기해. {나} 손이 자기네 {나}보다 뜨겁대.',
       '',
     ],
-    ['졌어. 지금 감', '일주일에 한 번은 PC방 가도 된다고 했잖아. 허락받고 가니까 PC방이 재미없어졌어. 그게 작전이었지?', ''],
+    [
+      '졌어. 지금 감',
+      '일주일에 한 번은 PC방 가도 된다고 했잖아. 허락받고 가니까 PC방이 재미없어졌어. 그게 작전이었지?',
+      '',
+    ],
   ]
   // 일지에 남은 일 가운데 편지에 쓸 수 있는 말을 모두 모은다. 고2 때 쓴 편지에는 그 뒤의 일이 나오면 안 된다.
   function echoesOf(s, sad, list) {
@@ -2381,9 +2383,7 @@ const {
     for (let n = 0; n < rest.length && list.length < 3; n++)
       add(rest[Math.floor(roll(s, 'letter/keep' + n, 0) * rest.length)])
     ;[...rest, ...s.keepsakes, ...s.album].forEach(add)
-    return list
-      .sort((a, b) => a.turn - b.turn)
-      .map((r) => ({ ...r, stamp: stamp(r), lead: leadOf(s, r) }))
+    return list.sort((a, b) => a.turn - b.turn).map((r) => ({ ...r, stamp: stamp(r), lead: leadOf(s, r) }))
   }
   // 기록에는 고른 뒤의 일만 남는다. 무슨 날이었는지 그 이야기의 첫 문장을 찾아 사진 글 앞에 붙인다.
   function leadOf(s, r) {
@@ -2791,7 +2791,10 @@ const {
       [!t.order, '“빨래를 한꺼번에 돌렸더니 전부 분홍색이 됐어. 나 내일 뭐 입어?”'],
       [t.reason, '“전기장판 하루 종일 켜 놓으면 한 달에 얼마 나와? 아니, 그냥 계산해 보려고.”'],
       [m.bond >= 74, '“두 사람 아직도 밤에 부엌에서 라면 끓여 먹어? 나 없이 먹으니까 맛있어?”'],
-      [s.keepsakes.length && m.self > 60, '“오늘 저녁 뭐 먹었어? 아니, 반찬 이름 하나씩 다 불러 봐. 듣기만 할게.”'],
+      [
+        s.keepsakes.length && m.self > 60,
+        '“오늘 저녁 뭐 먹었어? 아니, 반찬 이름 하나씩 다 불러 봐. 듣기만 할게.”',
+      ],
       [t.detail, '“내 물병에 {나}이/가 붙인 이름표 아직 있어. 볼 때마다 다들 물어봐.”'],
       [home.near > 0.4, '“비 오는데 우산이 없어서 서 있었거든. 나도 모르게 {나} 차를 찾고 있더라.”'],
       [s.costs.학비 >= 3000, '“학원 끝나고 먹던 붕어빵 있잖아. 여기 붕어빵은 그 맛이 안 나.”'],
@@ -3012,6 +3015,7 @@ const {
                   '이제 직업 칸을 채워 달라고 했더니 {아이}이/가 연필로 썼다. “또 바뀔 수도 있잖아.”',
           )
         : '',
+      round: s.round,
       runId: [s.seed, s.turn, s.family.mom, s.family.girl, s.family.diff, s.edition || ''].join('-'),
       title: c
         ? c.title + ' 입학'
@@ -3093,7 +3097,8 @@ const {
     ...r?.origin,
   })
   // 기록에 붙은 사진 한 장. 아이 방과 철이 그 집과 그달의 것으로 나온다. 달이 없는 옛 기록은 그림 그대로 보여 준다.
-  const shot = (r, { place, turn }) => albumImage(place, turn == null ? undefined : { ...recordFamily(r), turn })
+  const shot = (r, { place, turn }) =>
+    albumImage(place, turn == null ? undefined : { ...recordFamily(r), turn })
   // 어른이 된 아이의 일터 사진. 구석에 그 아이 얼굴을 끼운다. 달이 없는 옛 기록에는 얼굴도 없다.
   const workShot = (r) =>
     `<span class="workShot">${shot(r, r)}${
@@ -3224,7 +3229,8 @@ const {
       ['자취방 보증금', r.cost?.deposit || 0],
     ].filter(([, v]) => v)
     const total = sum(rows.map(([, v]) => v))
-    const plain = (name, text, cls = '') => `<li class="${cls}"><span>${name}</span><i></i><b>${text}</b></li>`
+    const plain = (name, text, cls = '') =>
+      `<li class="${cls}"><span>${name}</span><i></i><b>${text}</b></li>`
     const line = (name, v, cls) => plain(name, won(v), cls)
     return (
       '<div class="finBill"><h3>키운 값</h3><ul>' +
@@ -3241,7 +3247,9 @@ const {
     )
   }
   const billNotes = (r) =>
-    r.money?.notes?.length ? `<div class="finOwed">${r.money.notes.map((t) => `<p>${t}</p>`).join('')}</div>` : ''
+    r.money?.notes?.length
+      ? `<div class="finOwed">${r.money.notes.map((t) => `<p>${t}</p>`).join('')}</div>`
+      : ''
   const styleStory = (v) => v.lines.map((t) => `<p>${t}</p>`).join('')
   function wayBars(v) {
     if (!v.top.length) return ''
@@ -3442,7 +3450,8 @@ const {
     play(far ? 'sad' : 'ending')
     ring(madeIt(r) ? 'cheer' : 'schoolbell')
     // 다음 장들에서 쓸 그림을 졸업 날부터 받아 둔다.
-    if (typeof artLoad === 'function') artLoad(['momdad4', 'grown', 'years', 'works', 'momdad2', 'moments2', 'outing'])
+    if (typeof artLoad === 'function')
+      artLoad(['momdad4', 'grown', 'years', 'works', 'momdad2', 'moments2', 'outing'])
   }
   // 아이가 부모에게 주는 상장. 한 장씩 뒤집는다.
   function awardPage(r, z, part) {
@@ -3474,9 +3483,11 @@ const {
           ? '‘국어 시간에 쓴 거. 버려도 됨.’'
           : '방문 안쪽에서 목소리가 났다. “…다 읽었어?”'
         : left
-          ? ['“수상자, 자세 똑바로.”', '“아직 안 끝났어. 앉지 마.”', '“이제 하나 남았어. 그게 제일 큰 거야.”'][
-              Math.min(2, 3 - left)
-            ]
+          ? [
+              '“수상자, 자세 똑바로.”',
+              '“아직 안 끝났어. 앉지 마.”',
+              '“이제 하나 남았어. 그게 제일 큰 거야.”',
+            ][Math.min(2, 3 - left)]
           : '“이상으로 시상식을 마치겠습니다. 상금은 없습니다.”',
       '그날 저녁',
       header(
@@ -3546,7 +3557,15 @@ const {
   function laterPage(r, z, part) {
     paper(
       part,
-      { place: r.place, who: 'later', job: r.job, turn: r.turn ?? 110, light: r.light, tag: r.tag, big: true },
+      {
+        place: r.place,
+        who: 'later',
+        job: r.job,
+        turn: r.turn ?? 110,
+        light: r.light,
+        tag: r.tag,
+        big: true,
+      },
       '어른이 된 ' + z.name,
       r.grownWords,
       '몇 년 뒤',
@@ -3780,8 +3799,22 @@ const {
         'family',
         'giggle',
       ],
-      [38, '처음 혼자 탄 버스', '{아이}이/가 내릴 때까지 나는 그 버스 뒤를 택시로 따라갔다.', 'busStop', 'child', 'proud'],
-      [48, '교복 치수', '삼 년 입힐 생각으로 큰 걸 샀다. 소매에서 손이 안 나왔다.', 'moments3:1', 'child', 'shy'],
+      [
+        38,
+        '처음 혼자 탄 버스',
+        '{아이}이/가 내릴 때까지 나는 그 버스 뒤를 택시로 따라갔다.',
+        'busStop',
+        'child',
+        'proud',
+      ],
+      [
+        48,
+        '교복 치수',
+        '삼 년 입힐 생각으로 큰 걸 샀다. 소매에서 손이 안 나왔다.',
+        'moments3:1',
+        'child',
+        'shy',
+      ],
       far
         ? [
             53,
@@ -3816,7 +3849,14 @@ const {
             'me',
             'home',
           ],
-      [79, '할머니 댁 감나무', '{아이}이/가 감을 따다가 떨어뜨린 걸 할머니가 다 주워 드셨다.', 'grandma', 'grandma', 'giggle'],
+      [
+        79,
+        '할머니 댁 감나무',
+        '{아이}이/가 감을 따다가 떨어뜨린 걸 할머니가 다 주워 드셨다.',
+        'grandma',
+        'grandma',
+        'giggle',
+      ],
       rest
         ? [
             97,

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { createContext, runInContext, runInNewContext, Script } from 'node:vm'
 
 export const root = dirname(fileURLToPath(import.meta.url))
-export const title = 'K-입시 · Road to Univ'
+export const title = '학부모 1회차 · 대학 가는 길 8년'
 export const description =
   '초5 봄부터 대학 원서까지. 방향을 정하면 날짜가 흐르고, 일이 벌어진다. 한국 학부모로 사는 육성 게임.'
 
@@ -250,7 +250,7 @@ if (isSecureContext && 'serviceWorker' in navigator && location.protocol !== 'fi
     <meta property="og:description" content="${description}" />
     <meta property="og:url" content="https://nydad.github.io/play-land/k-ipsi/" />
     <meta property="og:image" content="https://nydad.github.io/play-land/k-ipsi/card.webp" />
-    <meta property="og:image:alt" content="벚꽃 핀 학교 가는 길, 아이의 가방 끈을 고쳐 매 주는 부모의 손과 K-입시 로고" />
+    <meta property="og:image:alt" content="벚꽃 핀 학교 가는 길, 아이의 가방 끈을 고쳐 매 주는 부모의 손과 학부모 1회차 로고" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="apple-mobile-web-app-title" content="play land" />
     <link rel="icon" href="../icon.svg" type="image/svg+xml" />

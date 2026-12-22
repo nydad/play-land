@@ -471,8 +471,8 @@ header:has(.hubLink) ~ #shell .st-front {
 }
 /* 가로로 긴 창에서는 표지판이 그림 속 아빠의 머리(위에서 75vh - 12.1vw) 바로 위에서 끝나는 폭까지만 키운다. */
 .st-logo canvas {
-  width: min(900px, 48vw, 82vh, max(50vh, (75vh - 12.1vw - var(--pad) - 4px) * 1.7));
-  aspect-ratio: 260 / 158;
+  width: min(900px, 48vw, 82vh, max(50vh, (75vh - 12.1vw - var(--pad) - 4px) * 1.6));
+  aspect-ratio: 260 / 168;
   height: auto;
 }
 /* 단추는 길바닥 위에 한 줄로 놓는다. 그림 속 사람들이 단추 뒤로 숨지 않는다. */

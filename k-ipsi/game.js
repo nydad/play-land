@@ -47,6 +47,7 @@ function save() {
   if (taken()) return giveUp()
   if (!seated) put(seatKey, windowId)
   seated = true
+  s.round ||= roundOf(s)
   put(slot, s)
 }
 function giveUp() {
@@ -118,7 +119,9 @@ function fitStage() {
     ratio = frame.getBoundingClientRect().width / frame.offsetWidth || 1,
     full = (frame.clientWidth * 9) / 16,
     others = [...left.children].filter((n) => n !== frame && n.offsetHeight).at(-1),
-    below = others ? (others.getBoundingClientRect().bottom - frame.getBoundingClientRect().bottom) / ratio : 0,
+    below = others
+      ? (others.getBoundingClientRect().bottom - frame.getBoundingClientRect().bottom) / ratio
+      : 0,
     top = $('shell').offsetTop,
     phone = matchMedia('(max-width: 810px)').matches,
     reading = phone && $('book').dataset.view === 'story',
@@ -140,7 +143,8 @@ function fitStage() {
   frame.style.transition = stage < frame.offsetHeight ? 'none' : ''
   frame.style.setProperty('--stage', stage + 'px')
   // 그림을 다 키우고도 자리가 남으면 접힌 가족 줄을 화면 맨 아래로 내린다.
-  if (fold) $('paper').style.setProperty('--rest', Math.max(0, Math.floor(room - stage) - (reading ? 10 : 3)) + 'px')
+  if (fold)
+    $('paper').style.setProperty('--rest', Math.max(0, Math.floor(room - stage) - (reading ? 10 : 3)) + 'px')
   if (over && !headUp) window.scrollTo(0, over)
   headUp = over > 0
   if (!two || phone) return
@@ -194,7 +198,11 @@ function bounced(e, b) {
   if (!e.detail || view === 'race') return false
   const { clientX: x, clientY: y, timeStamp: t } = e,
     bar = !!b.closest('.fl-bar'),
-    twice = t - lastTap.t < 300 && Math.hypot(x - lastTap.x, y - lastTap.y) < 24 && b !== lastTap.b && !(bar && lastTap.bar)
+    twice =
+      t - lastTap.t < 300 &&
+      Math.hypot(x - lastTap.x, y - lastTap.y) < 24 &&
+      b !== lastTap.b &&
+      !(bar && lastTap.bar)
   if (!twice) lastTap = { t, x, y, b, bar }
   return twice
 }
@@ -219,7 +227,8 @@ document.addEventListener('click', (e) => {
 // 엔터를 누르고 있으면 새로 뜬 화면의 버튼까지 줄줄이 눌린다.
 document.addEventListener(
   'keydown',
-  (e) => e.repeat && e.key === 'Enter' && view !== 'race' && e.target.matches?.('button') && e.preventDefault(),
+  (e) =>
+    e.repeat && e.key === 'Enter' && view !== 'race' && e.target.matches?.('button') && e.preventDefault(),
   true,
 )
 function goHome() {
@@ -238,12 +247,11 @@ function soundToggle() {
   if (Sound.on()) sfx('good')
 }
 function navBar() {
-  const sound = btn(
-    '<span id="sound-toggle">' + soundName() + '</span>',
-    soundToggle,
-  )
+  const sound = btn('<span id="sound-toggle">' + soundName() + '</span>', soundToggle)
   $('nav').innerHTML =
-    (view === 'start' ? btn('하는 법', help) : btn('수첩', () => notebook()) + btn('메뉴', () => menuView())) + sound
+    (view === 'start'
+      ? btn('하는 법', help)
+      : btn('수첩', () => notebook()) + btn('메뉴', () => menuView())) + sound
   // 진행 중에는 저장이 막혔을 때만 아래 줄을 쓴다. 하는 법은 수첩에도 있다.
   $('foot').innerHTML = problem
     ? '<span>' + problem + '</span>' + btn('하는 법', help)
@@ -266,7 +274,10 @@ function menuView(at) {
   const lent = !!read('kipsi-hand', false),
     now = flow.speed ?? 1
   const speeds = speedNames.map((name, n) =>
-    btn(name, () => setPace(n), n === now ? 'on' : '').replace('>', ` role="radio" aria-checked="${n === now}">`),
+    btn(name, () => setPace(n), n === now ? 'on' : '').replace(
+      '>',
+      ` role="radio" aria-checked="${n === now}">`,
+    ),
   )
   const hand = btn(
     `<span><b>${tell(s, '작은 일은 {짝}에게 맡기기')}</b><small>${tell(
@@ -313,7 +324,8 @@ function show(scene, who, line, extra = '', opts = {}) {
 }
 // 시험이나 원서 화면에는 가족 판이 없다. 자리가 넉넉하면 그림 아래에 세 식구의 형편을 한 줄로 보여 준다.
 const roomy = matchMedia('(min-width: 1100px) and (min-height: 740px)')
-const homeLine = () => (s && !s.end && view === 'game' && roomy.matches && typeof familyStrip === 'function' ? familyStrip(s) : '')
+const homeLine = () =>
+  s && !s.end && view === 'game' && roomy.matches && typeof familyStrip === 'function' ? familyStrip(s) : ''
 // 지금 일을 마치고 다음으로. front 를 주면 그 일이 바로 이어진다.
 function done(front) {
   s.queue.shift()
@@ -321,10 +333,20 @@ function done(front) {
   miniRun = null
   render()
 }
-function complete(title, body, fx = '', scene = { place: 'living', who: 'me' }, next = null, saveNote = true) {
+function complete(
+  title,
+  body,
+  fx = '',
+  scene = { place: 'living', who: 'me' },
+  next = null,
+  saveNote = true,
+) {
   if (saveNote) note(s, tell(s, title), tell(s, body), scene.place ?? 'living')
   if (next)
-    s.queue.splice(1, 0, { week: s.week, ...(typeof next === 'string' ? (storyOf(next) ? { kind: 'story', id: next } : { kind: next }) : next) })
+    s.queue.splice(1, 0, {
+      week: s.week,
+      ...(typeof next === 'string' ? (storyOf(next) ? { kind: 'story', id: next } : { kind: next }) : next),
+    })
   s.queue[0] = { kind: 'receipt', week: s.week, title: tell(s, title), body, fx, scene }
   render()
 }
@@ -373,6 +395,7 @@ const viewTable = () => ({
 function render() {
   if (view === 'start') view = 'game'
   save()
+  document.querySelector('.word i').textContent = roundOf(s) + '회차'
   if (s.end) return endingView()
   const item = current(s)
   if (!item) return flowView()
@@ -391,7 +414,20 @@ function render() {
 }
 // 화면 하나가 잘못돼도 게임은 이어진다. 그 일을 처음 생겼을 때 모습으로 되돌려 한 번 더 열어 보고,
 // 그래도 안 되면 건너뛴다. 이미 받은 결과(moved)는 남겨야 두 번 받지 않는다.
-const bornWith = ['kind', 'week', 'id', 'from', 'crisis', 'regular', 'ids', 'title', 'body', 'fx', 'scene', 'moved']
+const bornWith = [
+  'kind',
+  'week',
+  'id',
+  'from',
+  'crisis',
+  'regular',
+  'ids',
+  'title',
+  'body',
+  'fx',
+  'scene',
+  'moved',
+]
 let retried = null
 function rescue(error, item) {
   console.error(error)
@@ -416,9 +452,50 @@ function adoptOld(old) {
     const z = makeFamily({ ...old.family, name: old.name, area: old.area }, old.seed)
     const keep = [
       ...skills,
-      ...['현금', 'debt', '체력', '배우자', '부부', '예민', '신뢰', '다른신뢰', '열정', '피로', '스트레스', '집중', '자율', '친구', '성실', '행운'],
-      ...['temper', 'aptitude', 'affinity', 'interests', 'salary', 'school', 'schoolArea', 'commute', 'subjects', 'joints', 'crossTerms'],
-      ...['academic', 'grades', 'marks', 'mock', 'portfolio', 'review', 'credits', 'attendance', 'examPractice', 'aid', 'residences'],
+      ...[
+        '현금',
+        'debt',
+        '체력',
+        '배우자',
+        '부부',
+        '예민',
+        '신뢰',
+        '다른신뢰',
+        '열정',
+        '피로',
+        '스트레스',
+        '집중',
+        '자율',
+        '친구',
+        '성실',
+        '행운',
+      ],
+      ...[
+        'temper',
+        'aptitude',
+        'affinity',
+        'interests',
+        'salary',
+        'school',
+        'schoolArea',
+        'commute',
+        'subjects',
+        'joints',
+        'crossTerms',
+      ],
+      ...[
+        'academic',
+        'grades',
+        'marks',
+        'mock',
+        'portfolio',
+        'review',
+        'credits',
+        'attendance',
+        'examPractice',
+        'aid',
+        'residences',
+      ],
       ...['recommendations', 'album', 'log'],
     ]
     for (const k of keep) if (old[k] !== undefined) z[k] = structuredClone(old[k])

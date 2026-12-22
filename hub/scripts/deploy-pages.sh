@@ -20,7 +20,7 @@
 #     kept game's folder would change. It then polls ghost-slugger/ and sw.js for this build.
 #
 #   hub/scripts/deploy-pages.sh [--dry-run] --k-ipsi <version> "<summary>"
-#     Only K-입시 and the hub. Keeps the current three other games and the APKs from origin/gh-pages.
+#     Only 학부모 1회차 (k-ipsi/) and the hub. Keeps the current three other games and the APKs from origin/gh-pages.
 #
 # The normal mode refuses, before building anything, when hub/apk/acorn-guard.apk or hub/apk/play-land.apk is missing,
 # is older than 2 hours, or has another versionName than <version>. versionName comes from `aapt dump badging` (the
@@ -70,7 +70,7 @@ SITE="$ROOT/site-dist"
 PAGES=https://nydad.github.io/play-land
 if [ $KIPSI = 1 ]; then
   GAME=k-ipsi
-  SUBJECT="Deploy play land with K-입시 $VERSION: $SUMMARY"
+  SUBJECT="Deploy play land with 학부모 1회차 $VERSION: $SUMMARY"
 elif [ $WEB = 1 ]; then
   GAME=ghost-slugger
   SUBJECT="Deploy play land with 고스트 슬러거 $VERSION: $SUMMARY"

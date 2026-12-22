@@ -225,7 +225,7 @@ def register(names):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='K-입시 새 그림 검사')
+    ap = argparse.ArgumentParser(description='학부모 1회차 새 그림 검사')
     ap.add_argument('--preview', help='합성 미리보기를 저장할 PNG 경로')
     ap.add_argument('--only', help='쉼표로 나눈 이름만 검사')
     ap.add_argument('--slim', action='store_true', help='큰 그림을 품질 85 로 한 번만 다시 저장')

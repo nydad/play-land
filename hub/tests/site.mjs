@@ -154,7 +154,7 @@ try {
     // 그림은 뒤에 더 들어오므로 장수를 못 박지 않고, 게임 묶음에 적힌 그림이 모두 있는지 본다.
     const familyGame = readdirSync(path.join(dist, 'k-ipsi')).find(file => /^game-[a-f0-9]{12}\.js$/.test(file));
     const familyArt = Object.values(JSON.parse(readFileSync(path.join(dist, 'k-ipsi', familyGame), 'utf8').match(/^const packedArt=(\{.*\})$/m)[1]));
-    check('K-입시 page, card, every art sheet it names, two Korean fonts, hashed game files and return link',
+    check('학부모 1회차 page, card, every art sheet it names, two Korean fonts, hashed game files and return link',
       familyPage.includes('class="hubLink" href="../"') && ['./k-ipsi/', './k-ipsi/card.webp'].every(url => familyFiles.includes(url))
       && familyArt.length >= 11 && familyArt.every(file => familyFiles.includes('./k-ipsi/' + file))
       && familyFiles.filter(url => url.startsWith('./k-ipsi/assets/') && url.endsWith('.webp')).length === familyArt.length
@@ -186,7 +186,7 @@ try {
       image: card.querySelector('.banner img')?.naturalWidth,
     })));
     check('four game cards', cards.length === 4, JSON.stringify(cards.map(c => c.name)));
-    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['고스트 슬러거', 'ghost-slugger'], ['K-입시', 'k-ipsi']];
+    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['고스트 슬러거', 'ghost-slugger'], ['학부모 1회차', 'k-ipsi']];
     want.forEach(([name, game], i) => {
       const card = cards[i] || {};
       check(`${name} card: name, one line, version v${versionOf(game)}, thumbnail`,
@@ -194,7 +194,7 @@ try {
       check(`${name} card: 플레이 goes to ./${game}/`, card.play === base + game + '/' && card.playText === '플레이', card.play);
     });
     check('고스트 슬러거 card: English name GHOST SLUGGER', cards[2]?.en === 'GHOST SLUGGER', String(cards[2]?.en));
-    check('K-입시 card: English name Road to Univ', cards[3]?.en === 'Road to Univ', String(cards[3]?.en));
+    check('학부모 1회차 card: English name Parent, Round One', cards[3]?.en === 'Parent, Round One', String(cards[3]?.en));
     const banner = await page.$eval('.ghost-slugger .banner', el => {
       const img = el.querySelector('img').getBoundingClientRect(); // inside the banner's bottom border
       return { w: el.clientWidth, h: el.clientHeight, iw: img.width, ih: img.height };
@@ -282,7 +282,7 @@ try {
       `${ghostListed.filter(p => !have.includes(p)).length} of ${ghostListed.length} missing`);
     const familyListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(url => url.startsWith('./k-ipsi/'))
       .map(url => BASE + url.slice(2));
-    check('installing stored every listed K-입시 file', familyListed.every(p => have.includes(p)),
+    check('installing stored every listed 학부모 1회차 file', familyListed.every(p => have.includes(p)),
       `${familyListed.filter(p => !have.includes(p)).length} of ${familyListed.length} missing`);
     check('nothing stored from apk/, no worker script, no og.jpg', !have.some(p => p.startsWith(BASE + 'apk/') || p.endsWith('/sw.js') || p.endsWith('og.jpg')));
   });
@@ -313,7 +313,7 @@ try {
       await page.goto(base + 'k-ipsi/');
       await page.waitForFunction(() => Object.values(gallery).every(img => img.naturalWidth > 0));
       await page.evaluate(() => document.fonts.ready);
-      check('K-입시 opens offline with the Galmuri font', await page.evaluate(() => document.fonts.check('16px Gal'))
+      check('학부모 1회차 opens offline with the Galmuri font', await page.evaluate(() => document.fonts.check('16px Gal'))
         && await page.getByRole('button', { name: /^처음부터 시작하기/ }).isVisible());
     } finally {
       site.down = false;
@@ -463,7 +463,7 @@ try {
     }
   });
 
-  await section('K-입시: direct link, offline start and resume, hub and card', async () => {
+  await section('학부모 1회차: direct link, offline start and resume, hub and card', async () => {
     const direct = await context('family-direct');
     try {
       const tab = await direct.newPage();
@@ -471,12 +471,12 @@ try {
       await tab.goto(base + 'k-ipsi/');
       const ready = await poll(() => byRoot(tab));
       const w = await workers(tab);
-      check('K-입시 alone installs the shared worker', ready && w.scopes.length === 1 && w.scopes[0] === base, JSON.stringify(w));
+      check('학부모 1회차 alone installs the shared worker', ready && w.scopes.length === 1 && w.scopes[0] === base, JSON.stringify(w));
       site.down = true;
       await direct.setOffline(true);
       const reply = await tab.reload();
       await tab.waitForFunction(() => Object.values(gallery).every(img => img.naturalWidth > 0));
-      check('K-입시 direct link opens offline', reply?.fromServiceWorker());
+      check('학부모 1회차 direct link opens offline', reply?.fromServiceWorker());
       // 이름을 짓고 집과 동네까지 고른 뒤 첫날 이야기를 넘기면 가족이 저장된다.
       await tab.getByRole('button', { name: /^처음부터 시작하기/ }).click();
       await tab.getByRole('textbox', { name: '아이 이름' }).fill('하람');
@@ -494,7 +494,7 @@ try {
       await tab.waitForURL(base);
       await tab.locator('.k-ipsi .play').click();
       await tab.waitForURL(base + 'k-ipsi/');
-      check('back to the hub and into K-입시 offline', await tab.getByRole('button', { name: /^이어하기/ }).isVisible());
+      check('back to the hub and into 학부모 1회차 offline', await tab.getByRole('button', { name: /^이어하기/ }).isVisible());
     } finally {
       site.down = false;
       await direct.close();

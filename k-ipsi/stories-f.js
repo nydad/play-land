@@ -516,7 +516,7 @@ const storiesF = [
     if: (s) => s.area !== 5 && s.flags.moved == null,
     topic: '이웃',
     place: 'dinner',
-    who: 'me',
+    who: 'rival',
     face: 'giggle',
     tone: 'smile',
     alarm: 'phone',

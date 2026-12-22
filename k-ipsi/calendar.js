@@ -180,6 +180,8 @@ function poolPick(s, taken, salt) {
 const arcs = ['할머니', '이웃', '친구', '직장']
 // 어느 집이든 겪는 날. 둘째 아이 때도 빠지지 않는다.
 const everyHome = ['a-assign', 'a-graduation', 'b-exam-low', 'b-exam-mid', 'b-exam-high', 'c-fork', 'e-eve', 'e-graduation']
+// 처음 키우는 부모라면 꼭 겪는 날. 교복을 맞추고, 첫 성적표를 받고, 밤 열 시에 학원 앞에 차를 댄다.
+const firstTime = ['a-open', 'a-bill', 'b-uniform', 'b-cars', 'b-report', 'b-parents', 'c-first-day', 'd-trip', 'd-gosam']
 function comesTo(s, e) {
   const met = s.flags.met || []
   if (e.arc) {
@@ -198,6 +200,8 @@ function comesTo(s, e) {
   if (e.big) return !known || everyHome.includes(e.id) || luck < 0.45
   // 재수하는 해는 한 해뿐이라 웬만하면 온다.
   if (year(s) >= 10) return luck < (known ? 0.35 : 0.75)
+  // 처음 키울 때는 정해진 달의 일이 웬만하면 온다. 두 번째 아이부터는 못 본 이야기에 자리를 내준다.
+  if (!met.length) return firstTime.includes(e.id) || luck < 0.75
   return luck < (known ? 0.2 : 0.55)
 }
 // 한 달에 멈춰 서는 횟수의 목표. 고3은 원서와 시험이 몰려 저절로 바쁘다.

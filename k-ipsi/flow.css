@@ -23,6 +23,11 @@
     0 5px 0 #3b1420,
     inset 0 -4px 0 #f3b48c;
 }
+/* 얼굴을 가리지 않게 가슴 높이에 띄운다. */
+#stamp:has(.fl-alarm) {
+  align-items: end;
+  padding-bottom: 5%;
+}
 @keyframes fl-knock {
   0% {
     opacity: 0;

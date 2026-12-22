@@ -1,5 +1,5 @@
 // 낮잠 물범(src/seal.js): 오는 때(시장 뒤 · 플레이어가 멀리 · 두둑한 더미 · 큰 사건과 대왕 참치·금빛 물결이 없을 때 · 금고는 아니다 · 4단계에는 안 온다),
-// 돈더미가 오늘과 똑같이 다 플레이어에게 가는지, 여섯 더미(2단계 다섯과 섬)에서 흘린 동전이 다 걸어서 닿는 자리에 있고 합이 정한 값인지,
+// 돈더미가 오늘과 똑같이 다 플레이어에게 가는지, 여섯 더미(2단계 다섯과 섬)에서 흘린 동전이 다 걸어서 닿는 자리에 있고(살 패드 위는 아니다) 합이 정한 값인지,
 // 안 주우면 조용히 사라지는지, 사건·금고·배에 그냥 물러나는지, 난수를 안 쓰고 그린 판과 머리 없는 판이 같은지, 그림 예산, 끄면(?nofun) 없는지.
 // 한 구역만: OFFLINE=1 ONLY=P3 node tests/regress.mjs
 export const title = 'P3. 낮잠 물범';
@@ -183,14 +183,14 @@ export default async function ({ open, check }) {
         }
         window.__walk(null);
         for (const f of undo) f();
-        const reach = coins.every((c) => g.walkable(c.x, c.z, 0.38));
+        const reach = coins.every((c) => g.walkable(c.x, c.z, 0.38) && !g.allPads.some((p) => p.visible && !p.done && p.inside(c.x, c.z)));
         return { i, slept, left: cp.total, pile: got.pile, seal: got.seal, rev: got.rev, n: coins.length, sum: coins.reduce((s, c) => s + c.v, 0), got: S.got, reach, gap: Math.min(...coins.slice(1).map((c, k) => Math.hypot(c.x - coins[k].x, c.z - coins[k].z))), t };
       });
     }, piles);
     for (const r of rows) {
       // 40장 × $40 = $1,600: 동전 합은 그 10%, 분당 매출 $6,000의 8%(480)보다 작다
       const ok = r.slept && r.left === 0 && r.pile === 1600 && r.n === 6 && r.sum === 160 && r.got === 6 && r.seal === 160 && r.rev === 160 && r.reach && r.gap > 0.5;
-      check(`P3 물범: ${stage}단계 ${r.i + 1}번 돈더미는 $1,600을 그대로 다 주고, 동전 여섯($160)은 걸어서 닿는다`, ok, JSON.stringify(r));
+      check(`P3 물범: ${stage}단계 ${r.i + 1}번 돈더미는 $1,600을 그대로 다 주고, 동전 여섯($160)은 걸어서 닿고 살 패드 위가 아니다`, ok, JSON.stringify(r));
     }
     check(`P3 물범-2(${stage}단계): 콘솔 에러 없음`, errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();

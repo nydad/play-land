@@ -6,6 +6,7 @@ import { CAMERA, DECK_Y, terrainSdf } from './config.js';
 import { makeSeal, makeTrailCoins } from './art/critters.js';
 import { BILL } from './art/items.js';
 import { aside, ease, turn } from './fx.js';
+import { SIZE } from './pads.js';
 
 // share·min: 더미가 분당 매출의 이만큼(적어도 $min)이면 올라온다. far·away: 플레이어가 far 밖에 away초 떨어져 있을 때만.
 // every: 앞 물범이 간 뒤 쉬는 초. slide·coins: 동전 coins닢을 slide에 걸쳐 고르게 흘리고 past만큼 더 가서 앉는다(마지막 동전을 주운 플레이어의 짐에 가리지 않게). speed: 미끄러지는 빠르기.
@@ -15,6 +16,8 @@ const STEP = 0.1;
 const TAU = Math.PI * 2;
 // 두 방향 사이의 각(0~π)
 const between = (a, b) => Math.abs(turn(0, a - b, 1));
+// 패드 위인가(가장자리에 조금 여유를 둔다)
+const onPad = (p, x, z) => Math.max(Math.abs(p.x - x), Math.abs(p.z - z)) < SIZE / 2 + 0.15;
 
 const _v = new THREE.Vector3();
 const _m = new THREE.Matrix4();
@@ -29,6 +32,7 @@ export class Seal {
     // 찾아온 차례(0부터): 셋마다 배로 자는 물범 · 누워 자는 물범 · 아기 물범
     this.n = -1;
     this.rest = 0;
+    this.zz = 0;
     this.art = null;
     this.reset();
   }
@@ -41,6 +45,7 @@ export class Seal {
     this.nearT = 0;
     this.pile = null;
     this.coins = [];
+    this.pads = [];
     this.gain = 0;
     if (this.art) this.art.seal.mesh.visible = this.art.coins.visible = false;
   }
@@ -62,6 +67,13 @@ export class Seal {
     return !this.game.isLate() && this.game.eventLive() === null;
   }
 
+  // 플레이어를 보는 각. 화면에 등만 보이지 않게 카메라에서 1.1 넘게는 돌리지 않는다
+  gaze() {
+    const p = this.game.player;
+    const a = turn(0, Math.atan2(p.x - this.x, p.z - this.z) - CAMERA.yaw, 1);
+    return CAMERA.yaw + Math.max(-1.1, Math.min(1.1, a));
+  }
+
   go(state) {
     this.state = state;
     this.t = 0;
@@ -69,14 +81,13 @@ export class Seal {
 
   update(dt, t) {
     const g = this.game;
-    const p = g.player;
     this.t += dt;
     if (this.state === 'off') this.look(dt);
     else if (this.state === 'sleep') this.sleep(dt);
     else if (this.state === 'slide') this.slide(dt);
     else if (this.state === 'sit' || this.state === 'bye') {
       // 앉아서도 손뼉을 치면서도 플레이어를 본다
-      this.yaw = turn(this.yaw, Math.atan2(p.x - this.x, p.z - this.z), 1 - Math.exp(-dt * 9));
+      this.yaw = turn(this.yaw, this.gaze(), 1 - Math.exp(-dt * 9));
       if (!this.calm || (this.state === 'bye' && this.t >= SEAL.clap)) this.away();
       else if (this.state === 'sit' && !this.target()) this.bye();
     } else if (this.state === 'leave' && this.t >= SEAL.leave) {
@@ -121,7 +132,6 @@ export class Seal {
     // 얼굴이 화면 쪽을 보게 눕는다(누워 자는 물범은 머리가 화면 위쪽으로)
     this.yaw = CAMERA.yaw + (this.back ? Math.PI - 0.5 : 0.55);
     this.worth = most;
-    this.zz = 0;
     this.go('sleep');
   }
 
@@ -131,18 +141,12 @@ export class Seal {
   }
 
   sleep(dt) {
-    const g = this.game;
     const cp = this.pile;
     this.y += (this.top() - this.y) * Math.min(1, dt * 12);
     // 돈을 챙기기 시작했다
     if (cp.got > 0) return this.wake();
     if (!this.calm || cp.auto || cp.total === 0) return this.away();
     this.worth = cp.total;
-    this.zz -= dt;
-    if (this.zz <= 0 && Math.hypot(this.x - g.player.x, this.z - g.player.z) < 9) {
-      this.zz = 4;
-      this.say('쿨쿨');
-    }
     return undefined;
   }
 
@@ -161,17 +165,21 @@ export class Seal {
     this.dropped = 0;
     this.got = 0;
     this.go('slide');
-    this.say('뿌?');
     if (g.ui.headless) return;
     const k = 0.09 * g.audio.near(this.x, this.z);
     const f = this.size < 1 ? 450 : 300;
     for (const i of [0, 1]) g.audio.tone({ freq: f * (1 + 0.4 * i), slide: f * 0.12, type: 'triangle', dur: 0.12, gain: k, delay: i * 0.13, lp: 1800 });
   }
 
+  // 물범이 지나갈 수 있는 자리인가. 살 패드는 비켜 간다: 동전을 줍다 뜻 없이 돈을 내지 않게
+  clear(x, z) {
+    return this.game.walkable(x, z, 0.45) && !this.pads.some((p) => onPad(p, x, z));
+  }
+
   // (x, z)에서 a 쪽으로 몇 칸이나 트였나(9칸까지)
   free(x, z, a) {
     let d = 0;
-    while (d < 9 && this.game.walkable(x + Math.sin(a) * (d + STEP), z + Math.cos(a) * (d + STEP), 0.45)) d += STEP;
+    while (d < 9 && this.clear(x + Math.sin(a) * (d + STEP), z + Math.cos(a) * (d + STEP))) d += STEP;
     return d;
   }
 
@@ -187,23 +195,24 @@ export class Seal {
     return to;
   }
 
-  // 돈더미에서 미끄러질 길: 4칸 넘게 트인 쪽 가운데 목표 화살표(화살표가 이 더미면 다음 패드)에 가장 가까운 쪽으로. 막히면 가장 트인 쪽으로 꺾는다
+  // 돈더미에서 미끄러질 길: 5칸 반 넘게 트인 쪽 가운데 목표 화살표(화살표가 이 더미면 다음 패드)에 가장 가까운 쪽으로. 없으면 가장 트인 쪽으로
   trail() {
     const g = this.game;
     let { x, z } = this;
     let goal = g.arrow.visible ? g.arrow.position : null;
     if (!goal || Math.hypot(goal.x - x, goal.z - z) < 2) goal = g.goalPad;
     const want = goal && Math.atan2(goal.x - x, goal.z - z);
+    this.pads = g.allPads.filter((p) => p.visible && !p.done && !onPad(p, x, z));
     const me = Math.atan2(g.player.x - x, g.player.z - z);
     // 되도록 플레이어 발밑으로는 지나가지 않는다
-    let a = this.freest(x, z, (b, d) => (d < 4 ? d - 100 : (goal ? -between(b, want) : d) - (between(b, me) < 0.6 ? 2 : 0)));
+    let a = this.freest(x, z, (b, d) => (d < 5.5 ? d - 100 : (goal ? -between(b, want) : d) - (between(b, me) < 0.6 ? 2 : 0)));
     const path = [{ x, z, a }];
     while (path.length * STEP < SEAL.slide + SEAL.past) {
       if (this.free(x, z, a) === 0) {
-        // 동전을 다 흘린 뒤에 막히면 거기 앉는다. 되돌아오지 않게 조금만 꺾는 쪽을 고른다
-        if (path.length * STEP > SEAL.slide) break;
-        a = this.freest(x, z, (b, d) => Math.min(d, 3) - between(b, a) * 0.8);
-        if (this.free(x, z, a) < 0.3) break;
+        // 막히면 조금만 꺾어 간다. 되돌아오는 길밖에 없으면 거기 앉는다
+        const from = a;
+        a = this.freest(x, z, (b, d) => Math.min(d, 3) - between(b, from) * 0.8);
+        if (this.free(x, z, a) < 0.3 || between(a, from) > 2) break;
       }
       x += Math.sin(a) * STEP;
       z += Math.cos(a) * STEP;
@@ -220,7 +229,7 @@ export class Seal {
       // 깜짝 놀라 튀어 오르며 플레이어를 보고, 이내 갈 쪽으로 돈다
       const top = this.pile.stack.count ? this.top() : DECK_Y;
       this.y += (top - this.y) * Math.min(1, dt * 12);
-      const to = k < 0.6 ? Math.atan2(g.player.x - this.x, g.player.z - this.z) : P[0].a;
+      const to = k < 0.6 ? this.gaze() : P[0].a;
       this.yaw = turn(this.yaw, to, 1 - Math.exp(-dt * 16));
       return;
     }
@@ -288,8 +297,6 @@ export class Seal {
     this.go('bye');
     this.happy = this.got === SEAL.coins;
     if (!this.happy || g.ui.headless) return;
-    // 주운 돈 글씨가 먼저 떠오른 다음에
-    g.after(0.3, () => this.say('짝짝짝!'));
     for (const i of [0, 1, 2]) g.after(i * 0.28, () => g.audio.pop(this.x, this.z));
     if (!g.reduceMotion) g.juice.ring(this.x, DECK_Y, this.z, 1.7, '#ffe08a', { dur: 0.6 });
   }
@@ -317,9 +324,14 @@ export class Seal {
   }
 
   // ───────────── 그림 ─────────────
-  // 물범 머리 위의 한마디
-  say(text) {
-    this.game.ui.floatText(_v.set(this.x, this.y + 1.1 * this.size, this.z), text, 'up');
+  // 물범 머리 위의 한마디(말풍선 하나가 물범을 따라다닌다). 쿨쿨은 다가온 동안 4초에 한 번만 잠깐, '돈이 가득 찼어요'가 뜬 더미에서는 참는다
+  words(dt) {
+    const p = this.game.player;
+    this.zz = this.state === 'sleep' && !this.pile.full && Math.hypot(this.x - p.x, this.z - p.z) < 9 ? this.zz + dt : 0;
+    if (this.zz % 4 > 0.2 && this.zz % 4 < 1.5) return '쿨쿨';
+    if (this.state === 'slide' && this.t < SEAL.wake) return '뿌?';
+    if (this.state === 'bye' && this.happy) return '짝짝짝!';
+    return this.teach && this.target() && (this.state === 'slide' || this.state === 'sit') ? '동전을 따라가요' : null;
   }
 
   draw(dt, t) {
@@ -332,11 +344,11 @@ export class Seal {
       this.art = { seal: makeSeal(), coins: makeTrailCoins(SEAL.coins) };
       g.scene.add(this.art.seal.mesh, this.art.coins);
     }
-    this.drawSeal(t);
+    this.drawSeal(dt, t);
     this.drawCoins(t);
   }
 
-  drawSeal(t) {
+  drawSeal(dt, t) {
     const g = this.game;
     const { mesh, pose } = this.art.seal;
     mesh.visible = this.state !== 'off';
@@ -372,15 +384,16 @@ export class Seal {
       if (E.wet) pitch = -0.7 + w * 1.9;
       else k *= Math.min(1, (1 - w) * 2);
     } else {
-      // 앉은 순간 한 번 출렁인다
-      if (this.state === 'sit') tall = still ? 1 : 1 + Math.sin(this.t * 14) * 0.14 * Math.exp(-this.t * 5);
+      // 앉은 순간 한 번 출렁이고, 기다리는 동안 숨을 쉰다
+      if (this.state === 'sit' && !still) tall = 1 + Math.sin(this.t * 14) * 0.14 * Math.exp(-this.t * 5) + Math.sin(this.t * 3) * 0.03;
       const beat = Math.floor(this.t / 0.14) % 2 === 1;
       pose(this.state === 'sit' ? 'sit' : this.happy ? (beat ? 'clap' : 'apart') : beat ? 'sit' : 'wave');
     }
     mesh.position.set(x, y, z);
     mesh.rotation.set(pitch, yaw, roll);
     mesh.scale.set(k * (1.5 - tall / 2), k * tall, k * (1.5 - tall / 2));
-    if (this.teach && this.s > 3 && this.target()) g.ui.bubble('seal', _v.set(x, y + 1.75 * this.size, z), '동전을 따라가요');
+    const words = this.words(dt);
+    if (words) g.ui.bubble('seal', _v.set(x, y + 1.75 * this.size, z), words);
   }
 
   drawCoins(t) {

@@ -989,6 +989,16 @@ function rec(e, m, t) {
 function face(e, p) {
   e.dir = Math.sign(p.x - e.x) || e.dir
 }
+// GLOAT, seen for the whole of it: head thrown back and shoulders shaking where it stands, and
+// between the steps when it struts back in. No wind-up looks like it.
+function laugh(e) {
+  if (e.vx || e.vy) {
+    if (e.frame === e.def.sprite[0]) e.frame = e.def.fall[0]
+  } else {
+    e.frame = e.def.fall[0]
+    e.bob = (Math.floor(e.t * 9) % 2) * 2
+  }
+}
 // stride, pass, stride, pass, with the passing beats a pixel higher
 function walk(e, dt) {
   e.walk = (e.walk || 0) + dt * 7
@@ -1157,13 +1167,11 @@ export function updateBoss(w, e, dt) {
             ? Math.sign(p.x - e.x) * e.speed * (close ? B.close.speed : 1)
             : 0
       e.vy = Math.abs(p.y - e.y) > 3 ? Math.sign(p.y - e.y) * e.speed * 0.6 : 0
-      // the first beat of a gloat it stands there, shoulders shaking (unless it is running back in)
-      if (e.gloat && !close && e.t < 0.5) {
-        e.vx = e.vy = 0
-        e.frame = e.def.sprite[0]
-        e.bob = (Math.floor(e.t * 10) % 2) * 2
-      } else if (e.vx || e.vy) walk(e, dt)
+      // the first beat of a gloat it laughs where it stands (unless it is running back in)
+      if (e.gloat && !close && e.t < 0.5) e.vx = e.vy = 0
+      if (e.vx || e.vy) walk(e, dt)
       else e.frame = e.def.sprite[0]
+      if (e.gloat) laugh(e)
       const playerDown = p.st === 'down' || p.st === 'knock' || p.st === 'out' || p.st === 'dead'
       if (e.moveCd <= 0 && !playerDown) {
         const al = Math.abs(p.y - e.y)
@@ -1180,6 +1188,7 @@ export function updateBoss(w, e, dt) {
           )
         e.history.push(pick)
         e.mv = { id: pick, step: 0, t: 0, hit: false, signature: !!SIGNATURE[pick], hurt0: w.stats.hurt }
+        e.gloat = false
         e.st = 'mv'
         e.t = 0
         e.vx = 0
@@ -1216,6 +1225,11 @@ export function updateBoss(w, e, dt) {
         // its guard down (duel.js gloatOf)
         const landed = w.stats.hurt > m.hurt0
         e.gloat = landed && gloatOf(e) > 0
+        e.gloatHit = false
+        if (e.gloat && !e.gloatTold) {
+          e.gloatTold = true
+          w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, 'OPEN', '#ffed7d')
+        }
         if (landed) e.moveCd += B.gloat?.[e.phase - 1] ?? B.gloat ?? 0.8
       }
       break

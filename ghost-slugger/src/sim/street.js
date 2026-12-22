@@ -930,8 +930,11 @@ export class StreetWorld extends World {
       this.run.coins -= fee
       this.run.tolls = (this.run.tolls || 0) + 1
       this.heal(12)
+      // the price, beside the points it bought: it climbs (Run.toll)
+      this.pop(p.x, p.y - 82, 'COIN -' + fee, '#ffcf3f', { prio: 1 })
       this.sfx('heal')
       this.belt.coinAt = this.time
+      this.belt.coinFee = fee
     }
   }
 }

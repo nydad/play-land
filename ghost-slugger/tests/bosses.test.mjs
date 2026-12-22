@@ -64,6 +64,33 @@ test('a boss whose move landed gloats with its guard down until the next one', (
     assert.ok(e.moveCd > 1, 'stage ' + stage + ' ' + e.moveCd)
     assert.equal(duelDamage(w, e, { kind: 'bat' }, 100), 100 * gloatOf(e))
     assert.ok(gloatOf(e) > guardOf(e) * 1.3)
+    // an aimed one bites as hard as on a READ, and never less than a loose one
+    for (const aimed of [
+      { kind: 'bat', precise: true },
+      { kind: 'charge' },
+      { kind: 'throw' },
+      { kind: 'bat', counter: true },
+    ])
+      assert.equal(duelDamage(w, e, aimed, 100), 100 * Math.max(GUARD.read, gloatOf(e)))
+    assert.ok(duelDamage(w, e, { kind: 'item' }, 100) >= duelDamage(w, e, { kind: 'bat' }, 100))
+    assert.ok(gloatOf(e) < GUARD.read)
+    // the first one of the fight says so, and it laughs where it stands (once it has run back in)
+    assert.ok(w.fx.some((f) => f.text === 'OPEN'))
+    let at
+    for (let i = 0; i < 180 && at !== e.x; i++) {
+      at = e.x
+      w.step(blankFrame())
+    }
+    assert.ok(!e.mv)
+    assert.equal(e.frame, e.def.fall[0], 'stage ' + stage)
+    // the first swing it takes rings where the guard would have clanked, once a gloat
+    e.gloatHit = false
+    w.sounds.length = 0
+    for (let i = 0; i < 3; i++) duelDamage(w, e, { kind: 'bat' }, 100)
+    assert.deepEqual(
+      w.sounds.map((s) => s[0]),
+      ['accent']
+    )
     // its next move brings the guard back up
     for (let i = 0; i < 600 && !e.mv; i++) w.step(blankFrame())
     assert.ok(e.mv)

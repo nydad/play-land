@@ -4,6 +4,7 @@ import { clamp, Rng } from '../core/util.js'
 import { CHARMS, charmById, duoById, SCHOOLS } from '../data/charms.js'
 import { RELICS, relicById } from '../data/relics.js'
 import { availableDuos } from './build.js'
+import { HER_RUN, vanish } from './crew.js'
 import { roadGift, bossLine, taken } from './treasures.js'
 // a street begun before the pair (belt.pairs) keeps its one drop out of these
 const GIFTS = [
@@ -113,17 +114,26 @@ export function dropSeal(w, x, y) {
 }
 
 // The pair before a boss: on the two rows at the end of the quiet road, up once the coin runner is
-// out of the way, with about three seconds of running to read both.
-export const AHEAD = 500
+// out of the way, with this many seconds of her own running to read both. About 500 px.
+export const READ = 2.95
+export const readAhead = (w) => READ * HER_RUN * w.b.speed
 const ROWS = [17, 72]
+// on the ground, waiting for her: not the one already on its way into her hand
+export const onRoad = (k) => k.road != null && !k.magnet && !k.gone
 export function roadStep(w) {
   const { belt: b, player: p } = w
   const x = Math.max(w.room.end - 20, p.x + 180)
-  if (b.loot?.road && x - p.x <= AHEAD && !w.queue.length && !w.enemies.some(isRunner)) layRoad(w, x)
+  if (b.loot?.road && x - p.x <= readAhead(w) && !w.queue.length) {
+    // the runner, if she is still batting it about: its time is up, and hers to read is not cut short
+    const late = w.enemies.find((e) => e.type === 'goldbag' && !e.dead && !e.gone)
+    if (late?.st !== 'grabbed') {
+      if (late) vanish(w, late)
+      layRoad(w, x)
+    }
+  }
   // each keeps its row of the floor as the street climbs, so both can always be walked
-  for (const k of w.pickups) if (k.road != null) k.y = w.floor[0] + k.road
+  for (const k of w.pickups) if (onRoad(k)) k.y = w.floor[0] + k.road
 }
-const isRunner = (e) => e.type === 'goldbag' && !e.dead && !e.gone
 function layRoad(w, x) {
   const p = w.player,
     gift = w.belt.loot
@@ -131,7 +141,7 @@ function layRoad(w, x) {
   const near = p.y - w.floor[0] <= (ROWS[0] + ROWS[1]) / 2 ? 0 : 1
   const lay = (id, road) => {
     const k = { kind: 'seal', x, y: w.floor[0] + road, z: 0, vx: 0, vz: 0, t: 0, catchAt: 0.26, value: 0 }
-    Object.assign(k, { loot: { type: 'relic', id }, road })
+    Object.assign(k, { loot: { type: relicById[id] ? 'relic' : 'duo', id }, road })
     w.pickups.push(k)
     return k
   }
@@ -160,12 +170,12 @@ export function passSeal(w, k) {
     p = w.player
   // on the road nothing is taken for her: she runs through one, or stands and reads
   if (k.road != null) {
-    if (k.other || p.dying || p.x < k.x - 8) return
+    if (k.other || !onRoad(k) || p.dying || p.x < k.x - 8) return
     const one = !b || closerSeal(k, p.y) ? k : b
     const left = one === k ? b : k
     if (left) leave(w, left)
     one.magnet = true
-    one.pair = one.road = null
+    one.pair = null
     return
   }
   if (!b || k.other || b.gone || k.gone || p.dying) return
@@ -197,13 +207,13 @@ export function fieldItem(w, k) {
   w.b = run.build
   p.hp = run.hp
   p.dodges += w.b.dodges - spares
-  taken(w, gift.id)
   if (gift.id === 'bell') {
     p.shield = 1
     p.ironUntil = 0
   }
   const color = SCHOOLS[c.school]?.color || '#ffcf3f'
-  w.addFx({ type: 'ring', x: p.x, y: p.y, z: 24, color, life: 0.46, r: 38 })
+  if (k.road != null) taken(w, gift)
+  else w.addFx({ type: 'ring', x: p.x, y: p.y, z: 24, color, life: 0.46, r: 38 })
   const level = run.owned(gift.id)?.lv
   const receipt = { text: c.name + (level ? '  LV' + level : ''), color, t: w.time, life: 1.95 }
   const b = w.belt

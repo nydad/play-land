@@ -249,6 +249,7 @@ export const CHARMS = [
 ]
 
 // dmg: a DUO's STAGE 1 damage (sim/procs.js deals it), printed where its desc has #
+// street: its words on a road sign (view/pickups.js), where desc is too long to run past
 export const DUOS = [
   {
     id: 'plasma',
@@ -257,6 +258,7 @@ export const DUOS = [
     en: 'FLASHFIRE',
     dmg: 40,
     desc: '불붙은 적이 번개에 맞으면 폭발 #',
+    street: '불붙은 적이 번개에 맞으면 폭발',
   },
   {
     id: 'willo',
@@ -285,6 +287,7 @@ export const DUOS = [
     name: '혼비백산',
     en: 'SOUL SCATTER',
     desc: '연쇄 번개 +3 · 혼불 +50% · 혼불 배트 없으면 4타마다 혼불',
+    street: '연쇄 번개 +3 · 혼불 +50%',
   },
   {
     id: 'rod',
@@ -293,6 +296,7 @@ export const DUOS = [
     en: 'LIGHTNING ROD',
     dmg: 30,
     desc: '맞으면 주변 적 넷에게 번개 # · 받는 피해 -20%',
+    street: '맞으면 적 넷에게 번개 · 받는 피해 -20%',
   },
   {
     id: 'thunderrun',
@@ -301,6 +305,7 @@ export const DUOS = [
     en: 'THUNDER RUN',
     dmg: 26,
     desc: 'DODGE 시작과 끝에 벼락 #',
+    street: 'DODGE 시작과 끝에 벼락',
   },
   {
     id: 'guardian',
@@ -308,6 +313,7 @@ export const DUOS = [
     name: '조상님',
     en: 'ANCESTORS',
     desc: '조상님이 3초마다 탄 하나를 막아 준다 · RETURN 피해 +50%',
+    street: '3초마다 탄 하나를 막아 준다',
   },
   {
     id: 'legion',
@@ -322,6 +328,7 @@ export const DUOS = [
     name: '직선타',
     en: 'LINE DRIVE',
     desc: '날린 적이 빨라져 전부 뚫는다 · 충돌 피해 +50%',
+    street: '날린 적이 빨라져 전부 뚫는다',
   },
 ]
 

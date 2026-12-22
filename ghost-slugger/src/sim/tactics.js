@@ -2,6 +2,7 @@
 // A route is chosen once per visible signal. Misses, interrupts and an
 // abandoned attempt all return the controls to ordinary combat.
 import { relicById } from '../data/relics.js'
+import { onRoad } from './street-loot.js'
 
 const steer = (distance, dead = 2) => (Math.abs(distance) > dead ? Math.sign(distance) : 0)
 const approach = (p, o, dx = 25, dy = 3) => ({ x: steer(o.x - p.x, dx), y: steer(o.y - p.y, dy) })
@@ -248,10 +249,12 @@ const HABIT = {
   item: (s) => s.special * 0.6,
   blood: () => 0.5,
 }
+const FUSION = 0.5 // two charms made one: no habit of its own
 export function roadPick(bot, w) {
-  const k = w.pickups.find((k) => k.road != null && !k.other && !k.gone)
+  const k = w.pickups.find((k) => onRoad(k) && !k.other)
   if (!k?.pair || !bot.s.safe || k.t < bot.s.react + 0.5) return
   const taste = ({ loot }) => {
+    if (loot.type === 'duo') return FUSION ** 2
     const { move, fans } = relicById[loot.id].road
     return (HABIT[move](bot.base) * (fans?.includes(w.run.char) ? 1.4 : 1)) ** 2
   }

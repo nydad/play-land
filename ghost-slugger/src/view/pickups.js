@@ -2,10 +2,10 @@
 // Both effects ride on the sprite itself, away from red marks on the floor.
 import * as g from '../core/gfx.js'
 import { ZOOM, W, clamp } from '../core/util.js'
-import { closerSeal } from '../sim/street-loot.js'
-import { SCHOOLS, charmById, fieldLabel } from '../data/charms.js'
+import { closerSeal, onRoad } from '../sim/street-loot.js'
+import { SCHOOLS, charmById, duoById, fieldLabel } from '../data/charms.js'
 import { relicById } from '../data/relics.js'
-import { icon } from './ui.js'
+import { icon, talisman } from './ui.js'
 import { COLD } from '../data/food.js'
 import { CARD_COLORS } from './treasure.js'
 
@@ -39,24 +39,39 @@ function steam(x, y, t) {
 const GOLD = '#ffcf3f',
   CREAM = '#fff1bc',
   PRICED = '#ff5b62',
-  SIGN_H = 32
+  SIGN_H = 29 // the lower row's sign stops short of the ring under the upper one
+// a treasure is its picture, a fusion the two charms it is made of. cam: the street's, unless it is
+// drawn on a sign
+function emblem(loot, x, y, cam = null) {
+  if (loot.type !== 'duo') return icon(relicById[loot.id].icon, x, y, 26)
+  // paper is drawn a pixel a pixel, on the road as on a sign
+  const at = Math.round(g.toScreenX(x)) - 12,
+    top = Math.round(g.toScreenY(y)) - 8
+  const o = { w: 11, h: 17, f: 'm', band: 2, fold: 2, frame: false }
+  g.camera(null)
+  duoById[loot.id].need.forEach((s, i) => talisman(at + 13 * i, top, SCHOOLS[s], o))
+  g.camera(cam)
+}
 export function roadSigns(w) {
-  const first = w.pickups.find((k) => k.road != null && !k.other && !k.gone)
+  const first = w.pickups.find((k) => onRoad(k) && !k.other)
   if (!first) return false
   const p = w.player
   const me = (p.x - w.cam.x) * ZOOM
   for (const k of [first, first.pair]) {
     if (!k) continue
-    const r = relicById[k.loot.id]
-    const near = !k.pair || closerSeal(k, p.y)
     const at = (k.x - w.cam.x) * ZOOM
-    const len = 38 + Math.max(g.measure(r.street, 'm'), g.measure(r.en, 's'))
+    // reached: the sign is out of her way before she is on it
+    const seen = clamp((at - me - 12) / 30, 0, 1)
+    if (!seen) continue
+    const r = relicById[k.loot.id] || duoById[k.loot.id]
+    const line = r.street || r.desc
+    const near = !k.pair || closerSeal(k, p.y)
+    const len = 38 + Math.max(g.measure(line, 'm'), g.measure(r.en, 's'))
     const come = Math.max(0, 1 - k.t * 5)
     const x = Math.round(Math.min(at - 15, W - 17 - len) + come * come * len)
-    const y = Math.round((k.y - w.cam.y) * ZOOM) - 62
+    const y = Math.round((k.y - w.cam.y) * ZOOM) - 58
     const trim = r.boss ? PRICED : GOLD
-    // reached: the sign is out of her way before she is on it
-    g.alpha(clamp((at - me - 12) / 30, 0, 1))
+    g.alpha(seen)
     g.rect(x - 2, y - 2, len + 4, SIGN_H + 4, '#100d22')
     g.rect(x - 1, y - 1, len + 2, SIGN_H + 2, near ? CREAM : trim)
     g.rect(x, y, len, SIGN_H, near ? CREAM : '#1d1433')
@@ -67,16 +82,17 @@ export function roadSigns(w) {
       g.rect(x + len + 1 + j, y - 1 + j * 1.5, 1, h, near ? CREAM : trim)
     }
     g.rect(x + 1, y + 1, 30, SIGN_H - 2, '#100d22')
-    icon(r.icon, x + 16, y + SIGN_H / 2, 26)
-    g.text(r.en, x + 36, y + 4, { f: 's', c: near ? (r.boss ? '#a3122c' : '#6b4300') : trim })
-    g.text(r.street, x + 36, y + 16, { f: 'm', c: near ? '#1c1022' : '#fff5de' })
+    emblem(k.loot, x + 16, y + 15)
+    g.alpha(seen) // an atlas picture leaves it at 1
+    g.text(r.en, x + 36, y + 3, { f: 's', c: near ? (r.boss ? '#a3122c' : '#6b4300') : trim })
+    g.text(line, x + 36, y + 14, { f: 'm', c: near ? '#1c1022' : '#fff5de' })
   }
   g.alpha(1)
   return true
 }
 
-// The first time a treasure's move comes off (sim/treasures.js felt): its picture jumps over the
-// batter's head, big, then its own size, and blinks out.
+// Taken off the road, and again the first time its move comes off (sim/treasures.js taken, felt):
+// its picture jumps over the batter's head, big, then its own size, and blinks out.
 export function treasurePop(w, f) {
   const p = w.player
   if (f.life - f.t < 0.3 && Math.floor(f.t * 20) % 2) return
@@ -85,7 +101,11 @@ export function treasurePop(w, f) {
   const x = clamp(p.x + f.dx, w.cam.x + 20, w.cam.x + W / ZOOM - 20)
   g.star(x, y, 17 + 2 * Math.sin(f.t * 16), 9, 8, f.t * 1.4, f.t < 0.12 ? '#ffffff' : GOLD)
   g.ellipse(x, y, 12, 11, '#1d1433')
-  icon(f.icon, x, y, f.t < 0.09 ? 39 : 26)
+  // big for its first frames: the atlas has no such size, so its pictures are scaled up
+  const art = f.t < 0.09 && relicById[f.loot.id]?.icon
+  if (art == null || art === false) emblem(f.loot, x, y, w.cam)
+  else if (typeof art === 'number') icon(art, x, y, 26, { scale: 1.5 })
+  else icon(art, x, y, 39)
 }
 // PAPER CRANE's flock: folded paper, two beats of the wing, a pixel a pixel
 const FOLD = [
@@ -133,10 +153,10 @@ function seal(w, k, y, t) {
   }
   if (k.road != null) {
     const near = !k.pair || closerSeal(k, w.player.y)
-    const rim = near ? CREAM : relicById[id].boss ? PRICED : GOLD
+    const rim = near ? CREAM : relicById[id]?.boss ? PRICED : GOLD
     g.ellipse(k.x, y, 17, 5, '#160d28')
     g.oval(k.x, y, 17, 5, rim)
-    icon(relicById[id].icon, k.x, y - 13 + Math.round(Math.sin(t * 5)), 26)
+    emblem(k.loot, k.x, y - 13 + Math.round(Math.sin(t * 5)), w.cam)
     if (near) gleam(k.x + 9, y - 25, t, CREAM)
     return
   }

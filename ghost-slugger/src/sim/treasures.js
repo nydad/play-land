@@ -3,10 +3,13 @@
 import { Rng, bodyW } from '../core/util.js'
 import { RELICS, relicById } from '../data/relics.js'
 import { ENEMIES } from '../data/enemies.js'
+import { availableDuos } from './build.js'
 import { RULES } from './boss.js'
 
 const PRICED_FROM = 2 // STAGE 3: a treasure with a price turns up beside a free one
 const FAN = 2.2 // how much likelier a treasure her own kit plays to is
+// fusions stand in for treasures once those run out; these two are about the DODGE
+const fusion = (d) => ({ id: d.id, road: { move: ['thunderrun', 'legion'].includes(d.id) ? 'dodge' : d.id } })
 
 // The pair for this street. Its own RNG, one draw per treasure whatever is held or locked, so
 // nothing she took or passed up rerolls the rest of the night. DAILY deals every batter the same.
@@ -17,22 +20,27 @@ export function roadGift(w) {
   const order = RELICS.filter((r) => r.road)
     .map((r) => {
       const weight = !run.daily && r.road.fans?.includes(run.char) ? FAN : 1
-      // one she left lying comes back only when the rest are gone
-      return { r, at: rng.next() ** (1 / weight) - (run.passed?.includes(r.id) ? 1 : 0) }
+      return { r, at: rng.next() ** (1 / weight) }
     })
     .sort((a, b) => b.at - a.at)
     .map((o) => o.r)
     .filter((r) => !has(r.id) && !run.isLocked(r.id) && !r.road.off?.some(has))
   const flip = rng.chance(0.5)
   const clash = (a, b) => a.road.move === b.road.move || a.road.off?.includes(b.id)
+  const left = (r) => run.passed?.includes(r.id)
   const free = order.filter((r) => !r.boss)
-  // never on a first night, and not on every street. Each is put to her once; after that two free
-  // ones make the pair, and one she passed fills in only when there is nothing else
+  const fresh = free.filter((r) => !left(r))
+  // never on a first night, and not on every street; each is put to her once
   const dear = stage >= PRICED_FROM && run.night?.n !== 1 ? order.filter((r) => r.boss) : []
-  const priced = rng.chance(0.75) && dear.find((r) => !run.passed?.includes(r.id))
-  const a = priced ? free.find((r) => !clash(r, priced)) : free[0]
+  const priced = rng.chance(0.75) && dear.find((r) => !left(r))
+  // Late in a night there is less left she has not seen. Then a fusion of two charms she holds lies
+  // beside a treasure, and one she left behind comes back only when there is nothing newer.
+  const fused = rng.shuffle(availableDuos(run).filter((d) => !run.isLocked(d.id) && !left(d))).map(fusion)
+  const again = free.filter(left)
+  const a = [...fresh, ...fused, ...again].find((r) => !priced || !clash(r, priced))
   if (!a) return
-  const b = priced || [...free, ...dear].find((r) => r !== a && !clash(a, r))
+  const rest = [...fresh, ...dear.filter((r) => !left(r)), ...(fused.includes(a) ? [] : fused), ...again]
+  const b = priced || [...rest, ...dear].find((r) => r !== a && !clash(a, r))
   const [near, far] = flip && b ? [b, a] : [a, b]
   return { type: 'relic', id: near.id, or: far?.id, road: true }
 }
@@ -55,14 +63,15 @@ export function felt(w, id, dx = 0) {
   run.count('t_' + id)
   if (run.felt?.includes(id)) return
   run.felt = [...(run.felt || []), id]
-  w.addFx({ type: 'treasure', icon: relicById[id].icon, x: p.x, y: p.y, dx, life: 1.15 })
+  w.addFx({ type: 'treasure', loot: { type: 'relic', id }, x: p.x, y: p.y, dx, life: 1.15 })
   w.sfx('chime')
 }
 
-// SPIKED CLEATS: the POUND shakes the floor, and whoever stands round it goes up as well.
+// SPIKED CLEATS: the bat meets the floor, in a POUND or a spike out of the air, and whoever stands
+// round it goes up as well. True when it did, so the spike's own smaller shock stays out of it.
 const CLEATS = 46
 export function cleats(w, p, x) {
-  if (!w.b.has.has('spikes')) return
+  if (!w.b.has.has('spikes')) return false
   w.addFx({ type: 'ring', x, y: p.y, z: 0, life: 0.32, color: '#ffcf3f', r: CLEATS, flat: true })
   w.shake = Math.max(w.shake, 5)
   for (const e of w.enemies) {
@@ -80,16 +89,26 @@ export function cleats(w, p, x) {
     w.addFx({ type: 'dust', x: e.x, y: e.y, life: 0.3 })
   }
   felt(w, 'spikes')
+  return true
 }
 
 // CATCHER'S MITT: a full CHARGE held past the SWEET SPOT gets another, every MITT_BEAT seconds.
+// With an SP bar to spend the hold turns into her DRIVE (drive.js) and is left to it.
 export const MITT_BEAT = 1.2
 export function mittBeat(w, p) {
-  if (!w.b.has.has('mitt') || !w.b.sweetWin || p.sweetT < MITT_BEAT) return
+  if (!w.b.has.has('mitt') || !w.b.sweetWin || p.focus > 0 || p.sweetT < MITT_BEAT) return
   p.sweetT = 0
   w.sfx('charge', { lvl: 2 })
   w.addFx({ type: 'ring', x: p.x, y: p.y, z: 30, life: 0.3, color: '#ffcf3f', r: 24 })
 }
+
+// CORKED BAT: a light bat swung hard. Its HOME RUN cannot be a SWEET one (x2.4), so it carries some
+// of that weight itself, and the bat is back on her shoulder sooner.
+const CORK = { dmg: 1.45, rec: 11 }
+export const corked = (w, a) =>
+  a.homer && a.kind === 'charge' && w.b.has.has('cork')
+    ? { ...a, dmg: a.dmg * CORK.dmg, rec: Math.min(a.rec, CORK.rec) }
+    : a
 
 // CORKED BAT: the bat gives where it was drilled.
 export function corkPop(w, p) {
@@ -144,8 +163,11 @@ export function rebound(w, e) {
 export const BLADE = '#ff3f52'
 export const edgeOut = (w) => w.b.has.has('blade') && w.player.hp > 0 && w.player.hp < w.b.maxHp / 2
 
-// what taking one does there and then: DUCT TAPE comes with something to hold
-export function taken(w, id) {
+// Run through one and the street catches its breath: the thing itself goes up over her head.
+// DUCT TAPE comes with something to hold.
+export function taken(w, loot) {
   const p = w.player
-  if (id === 'tape' && !p.held) p.held = { kind: 'ball', uses: 1 + w.b.itemUses }
+  w.addFx({ type: 'treasure', loot: { ...loot }, x: p.x, y: p.y, dx: 0, life: 0.8 })
+  w.hitstop = Math.max(w.hitstop, 5)
+  if (loot.id === 'tape' && !p.held) p.held = { kind: 'ball', uses: 1 + w.b.itemUses }
 }

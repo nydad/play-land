@@ -25,9 +25,13 @@ export const CHASE = {
   off: 1.8,
 }
 // Where two treasures wait up the road (street-loot.js roadStep) it is off sooner. The chase is
-// shorter, so it tires sooner too and drops faster: the same purse, and as fair a catch.
-export const SHORT = { ...CHASE, run: 0.8, breath: 0.4, coin: 0.85, exit: 900, off: 2.4 }
-const HER_RUN = 170
+// shorter, so it is a little slower, tires sooner and drops faster: about the same purse.
+export const SHORT = { ...CHASE, run: 0.8, breath: 0.3, coin: 0.72, exit: 960, off: 2.6 }
+export const HER_RUN = 170
+export function vanish(w, e) {
+  e.gone = true
+  w.addFx({ type: 'puff', x: e.x, y: e.y, z: 25, life: 0.3, color: '#ffe14d' })
+}
 function chaseBrain(w, e, dt, seek) {
   const C = w.belt.pairs ? SHORT : CHASE
   const p = w.player,
@@ -47,8 +51,7 @@ function chaseBrain(w, e, dt, seek) {
   // run past, it turns tail
   const lost = !way.y && gap < -16 && !c.limp
   if ((leaving && e.x > w.right - 12) || (!way.y && e.x < w.left + 6)) {
-    e.gone = true
-    w.addFx({ type: 'puff', x: e.x, y: e.y, z: 25, life: 0.3, color: '#ffe14d' })
+    vanish(w, e)
     return
   }
   let v = C.run

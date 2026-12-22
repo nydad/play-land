@@ -6,7 +6,8 @@ import { blankFrame } from '../src/core/input.js'
 import { VW } from '../src/core/util.js'
 import { ROSTER } from '../src/data/characters.js'
 import { ENEMIES } from '../src/data/enemies.js'
-import { FEATS, SCOUT } from '../src/data/feats.js'
+import { DUOS, duoById } from '../src/data/charms.js'
+import { FEATS, SCOUT, lockedIds } from '../src/data/feats.js'
 import { RELICS, relicById } from '../src/data/relics.js'
 import { STAGES } from '../src/data/stages.js'
 import { Bot, SKILLS } from '../src/sim/bot.js'
@@ -15,10 +16,9 @@ import { callPlay } from '../src/sim/showdowns.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { CHASE, SHORT } from '../src/sim/crew.js'
 import { ahead } from '../src/sim/path.js'
-import { GROW } from '../src/sim/build.js'
 import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
-import { AHEAD } from '../src/sim/street-loot.js'
+import { onRoad, readAhead } from '../src/sim/street-loot.js'
 import { lean, roadPick } from '../src/sim/tactics.js'
 import { roadGift } from '../src/sim/treasures.js'
 import { dropWave } from '../src/sim/procs.js'
@@ -47,7 +47,7 @@ function road(o = {}, old = false) {
   return w
 }
 const pairOf = (w) => {
-  const k = w.pickups.find((k) => k.road != null && !k.other)
+  const k = w.pickups.find((k) => onRoad(k) && !k.other)
   return k && [k, k.pair]
 }
 const onward = (w) => w.step({ ...blankFrame(), ...ahead(w) })
@@ -178,6 +178,65 @@ test('a treasure with a price is put to her once, and again only to fill a pair'
   assert.ok(ids.includes('tape') && ids.some((id) => relicById[id].boss), ids.join())
 })
 
+const charmed = (o) => {
+  const r = run(o)
+  for (const id of ['fire_bat', 'thunder_swing', 'soul_dodge', 'iron_special'])
+    r.take({ type: 'charm', id, r: 0 })
+  return r
+}
+test('when the unseen run out a fusion lies beside a treasure, before two she has left already', () => {
+  let fused = 0
+  for (let seed = 1; seed <= 40; seed++) {
+    const r = charmed({ seed, stage: 5 })
+    r.passed = POOL.map((x) => x.id)
+    const g = roadGift({ run: r, stage: 5 })
+    const duos = [g.id, g.or].filter((id) => duoById[id])
+    assert.equal(duos.length, 1, [g.id, g.or].join())
+    assert.ok(duoById[duos[0]].need.every((s) => ['fire', 'thunder', 'soul', 'iron'].includes(s)))
+    fused++
+    // one she left as well is not put to her again, and none comes while there is something new
+    r.passed.push(...DUOS.map((d) => d.id))
+    const late = roadGift({ run: r, stage: 5 })
+    assert.ok(relicById[late.id] && relicById[late.or])
+    r.passed = []
+    const early = roadGift({ run: r, stage: 5 })
+    assert.ok(relicById[early.id] && relicById[early.or])
+  }
+  assert.equal(fused, 40)
+})
+test('a night always finds a pair, on a new save too, and seldom two she left both of', () => {
+  let stale = 0,
+    n = 0
+  for (const o of [{}, { locked: lockedIds({}, []) }])
+    for (let seed = 1; seed <= 60; seed++) {
+      const r = charmed({ seed, ...o })
+      for (let stage = 0; stage < 6; stage++) {
+        r.stage = stage
+        const g = roadGift({ run: r, stage })
+        assert.ok(g?.or, `STAGE ${stage + 1}: ${g?.id}`)
+        const old = [g.id, g.or].filter((id) => r.passed?.includes(id)).length
+        assert.ok(stage > 3 || old === 0, `STAGE ${stage + 1}`)
+        stale += old === 2
+        n++
+        const [take, leave] = seed % 2 ? [g.id, g.or] : [g.or, g.id]
+        r.take({ type: relicById[take] ? 'relic' : 'duo', id: take })
+        r.passed = [...(r.passed || []), leave]
+      }
+    }
+  assert.ok(stale < n * 0.02, `${stale} of ${n}`)
+})
+test('a fusion is taken like anything else on the road, and a reload in between keeps it', () => {
+  let w = road({ seed: 4 })
+  const [k] = toPair(w)
+  Object.assign(k, { loot: { type: 'duo', id: 'willo' } })
+  Object.assign(k.pair, { loot: { type: 'duo', id: 'willo' } })
+  w = reload(w)
+  for (let f = 0; f < 300 && pairOf(w); f++) onward(w)
+  hold(w, 30)
+  assert.deepEqual(w.run.duos, ['willo'])
+  assert.deepEqual(w.run.passed, ['willo'])
+})
+
 // ---------- on the road ----------
 for (const char of ROSTER)
   test(char + ' has time to read both, with the coin runner gone', () => {
@@ -186,7 +245,8 @@ for (const char of ROSTER)
       const [a, b] = toPair(w)
       assert.ok(!w.enemies.some((e) => e.type === 'goldbag'))
       const far = a.x - w.player.x
-      assert.ok(far > 380 && far <= AHEAD, `S${stage + 1} ${far}`)
+      assert.ok(far > readAhead(w) - 8 && far <= readAhead(w), `S${stage + 1} ${far}`)
+      assert.ok(far > 440 && far < 560, `S${stage + 1} ${far}`)
       assert.equal(a.x, b.x)
       assert.ok(Math.abs(a.y - b.y) > 40)
       let n = 0
@@ -195,12 +255,30 @@ for (const char of ROSTER)
         // the floor climbs under them; they stay where feet can go
         for (const k of pairOf(w) || []) assert.ok(k.y >= w.floor[0] && k.y <= w.floor[1])
       }
-      assert.ok(n >= 130 && n < 240, `S${stage + 1} read ${n / 60}`)
+      assert.ok(n >= 156 && n < 200, `S${stage + 1} read ${n / 60}`)
       for (let f = 0; f < 20; f++) onward(w)
       assert.equal(w.run.relics.length, 1)
       assert.equal(w.run.passed.length, 1)
     }
   })
+test('whoever is still batting the coin runner about when the pair is due loses no time to read it', () => {
+  let late = 0
+  for (let seed = 1; seed <= 16; seed++) {
+    const w = road({ seed, char: ROSTER[seed % 4], stage: seed % 6 })
+    const bot = new Bot(['average', 'expert'][seed % 2], seed)
+    let near = false
+    for (let f = 0; f < 1500 && !pairOf(w); f++) {
+      near = w.enemies.some((e) => e.type === 'goldbag' && !e.dead && !e.gone)
+      w.step(bot.frame(w))
+    }
+    late += near
+    assert.ok(!w.enemies.some((e) => e.type === 'goldbag' && !e.dead && !e.gone))
+    let n = 0
+    for (; pairOf(w); n++) onward(w)
+    assert.ok(n / 60 > 2.6, `${seed} read ${n / 60}`)
+  }
+  assert.ok(late > 0, 'none of them was still at it')
+})
 test('standing still takes nothing, however long', () => {
   const w = road({ seed: 4 })
   toPair(w)
@@ -222,6 +300,21 @@ test('either row can be had by walking it, and the other goes', () => {
     assert.ok(!w.pickups.some((k) => k.loot?.type === 'relic'))
     assert.deepEqual(w.run.passed, [pair.map((k) => k.loot.id).find((id) => id !== want)])
   }
+})
+test('taking one shows: the street holds a beat and the thing goes up over her head', () => {
+  const w = road({ seed: 4 })
+  const ids = toPair(w).map((k) => k.loot.id)
+  const pop = () => w.fx.find((f) => f.type === 'treasure')
+  for (let f = 0; f < 300 && !w.run.relics.length; f++) (assert.ok(!pop()), onward(w))
+  assert.ok(ids.includes(w.run.relics[0]))
+  assert.equal(pop().loot.id, w.run.relics[0])
+  assert.ok(w.hitstop >= 4)
+  // and it is still that treasure while it flies to her, not the plain chest of the old drops
+  const v = road({ seed: 4 })
+  toPair(v)
+  while (pairOf(v)) onward(v)
+  const k = v.pickups.find((k) => k.magnet && k.loot)
+  if (k) assert.ok(k.road != null)
 })
 test('a reload on the road keeps the pair and its one choice', () => {
   const w = road({ seed: 4 })
@@ -255,6 +348,8 @@ test('both signs fit the view with room for her, and every letter has a glyph', 
     // what it costs is on the sign
     if (r.boss) assert.match(r.street, / · /)
   }
+  for (const d of DUOS)
+    assert.ok(wide(d.street || d.desc, m) <= 200 && !(d.street || d.desc).includes('#'), d.id)
   for (const st of STAGES)
     for (const id of rulesFor(st.boss)) {
       const line = 'BOSS ' + ENEMIES[st.boss].name + '  ' + RULES[id].kr.split('.')[0]
@@ -280,6 +375,22 @@ test('NO BRAKES brings the rush whenever there is ground for it', () => {
   assert.ok(same < 2)
 })
 
+test('HOT CORNER brings fire from the first answer on; without it none before RAGE', () => {
+  const fires = (rule) => {
+    const e = { type: STAGES[1].boss, rule, phase: 1, turn: 0, history: [], lastForm: 1 }
+    let n = 0
+    for (let i = 0; i < 9; i++) {
+      const k = callPlay(e, new Set(['club', 'leap', 'tackle', ...(rule ? ['fire'] : [])]))
+      e.history.push(k)
+      n += k === 'fire'
+      if (!i) assert.equal(k === 'fire', rule === 'hotcorner')
+    }
+    return n
+  }
+  assert.ok(fires('hotcorner') >= 3)
+  assert.equal(fires(null), 0)
+})
+
 // ---------- what each one does ----------
 test('SPIKED CLEATS: a POUND throws up whoever stands round the body', () => {
   const up = (id) => {
@@ -290,6 +401,33 @@ test('SPIKED CLEATS: a POUND throws up whoever stands round the body', () => {
     hold(w, 2, { a: true })
     let z = 0
     for (let i = 0; i < 40; i++) (hold(w, 1), (z = Math.max(z, list[1].z)))
+    return z
+  }
+  assert.ok(up('spikes') > 15)
+  assert.equal(up(null), 0)
+})
+test('SPIKED CLEATS: so does a body driven into the floor out of the air', () => {
+  const up = (id) => {
+    const { w, p, list } = ring(id, [['talgwi', 62, 14]])
+    const foe = list[0]
+    // the last frames of a bound spike, her own shock ring not in it
+    p.st = 'atk'
+    p.t = 0
+    p.hitSet = new Set()
+    p.atk = {
+      pose: [9, 11, 8],
+      start: 0,
+      active: 2,
+      rec: 20,
+      dmg: 0,
+      reach: 0,
+      back: 0,
+      depth: 0,
+      kind: 'air',
+    }
+    Object.assign(p.atk, { spike: true, bound: true, lunge: 0, hs: 0 })
+    let z = 0
+    for (let i = 0; i < 40; i++) (hold(w, 1), (z = Math.max(z, foe.z)))
     return z
   }
   assert.ok(up('spikes') > 15)
@@ -322,6 +460,17 @@ test("CATCHER'S MITT: a missed SWEET SPOT comes round again", () => {
   assert.equal(spots(null), 1)
   assert.ok(spots('mitt') >= 2)
 })
+test("CATCHER'S MITT leaves a DRIVE that is ready alone", () => {
+  const { w, p } = ring('mitt', [['talgwi', 150, 0]])
+  let first = null
+  for (let i = 0; i < 300; i++) {
+    p.sp = 100
+    w.step({ ...blankFrame(), a: true, pa: i === 0 })
+    if (p.focus === 1) first ??= i
+    if (first != null) assert.equal(p.focus, 1, 'taken back at ' + i)
+  }
+  assert.ok(first > 0 && first < 150)
+})
 test('PAPER CRANE slows a JUST DODGE for longer; OFF THE WALL sends a body back ringing', () => {
   const slow = (id) => {
     const { w, p, list } = ring(id, [['talgwi', 40, 0]])
@@ -343,17 +492,6 @@ test('PAPER CRANE slows a JUST DODGE for longer; OFF THE WALL sends a body back 
   hold(w, 14)
   assert.ok(list[0].fly.bounced && list[0].vx < 0)
   assert.equal(w.run.tally.t_ball, 1)
-})
-test('each treasure is a little more HP to carry it, on the street', () => {
-  const w = road({ seed: 1 })
-  const [k] = toPair(w)
-  k.loot.id = 'kunai'
-  k.pair.loot.id = 'ball'
-  const max = w.b.maxHp
-  assert.equal(w.player.hp, max)
-  for (let f = 0; f < 300 && !w.run.relics.length; f++) onward(w)
-  assert.equal(w.b.maxHp, max + GROW)
-  assert.equal(w.player.hp, max + GROW, 'a full bar stays full')
 })
 test('DUCT TAPE: something to hold at once, and a knockdown does not shake it loose', () => {
   const w = road({ seed: 1 })
@@ -389,6 +527,83 @@ test('CORKED BAT: a HOME RUN off half a CHARGE, and the cork flies', () => {
   assert.ok(!half(null).homer)
   assert.ok(half('cork').homer && half('cork').chips >= 5)
 })
+test('CORKED BAT: its HOME RUN outweighs one let go late, not a SWEET one, and the bat is back sooner', () => {
+  // a HOME RUN let go `late` frames after the bat is full; bare hands miss the SWEET SPOT by then
+  const one = (id, late) => {
+    const { w, p, list } = ring(id, [['talgwi', 150, 0]])
+    let f = 0
+    for (; f < 200 && !(p.chargeLvl >= 2); f++) w.step({ ...blankFrame(), a: true, pa: f === 0 })
+    for (let i = 0; i < late; i++) w.step({ ...blankFrame(), a: true })
+    w.b.crit = 0
+    Object.assign(list[0], { x: p.x + 40, y: p.y, z: 0, vx: 0, st: 'move', hp: 900, max: 900 })
+    for (let i = 0; i < 20 && !p.atk; i++) w.step({ ...blankFrame(), ra: i === 0 })
+    assert.ok(p.atk?.homer)
+    const { sweet, atk } = p
+    // the blow itself, not the wall it flies into
+    for (let i = 0; i < 20 && list[0].hp === 900; i++) w.step(blankFrame())
+    return { dmg: 900 - list[0].hp, f, sweet, rec: atk.rec }
+  }
+  const sweet = one(null, 0),
+    late = one(null, 30),
+    cork = one('cork', 0)
+  assert.ok(sweet.sweet && !late.sweet && !cork.sweet)
+  assert.ok(cork.f < late.f * 0.8, `${cork.f} ${late.f}`)
+  assert.ok(cork.dmg > late.dmg * 1.35 && cork.dmg < sweet.dmg * 0.6, `${cork.dmg} ${late.dmg} ${sweet.dmg}`)
+  assert.ok(cork.rec < late.rec)
+})
+test('STRAW SANDALS: every roll sets off a DODGE charm in full, as a JUST DODGE does without them', () => {
+  const zap = (id, just) => {
+    const r = run()
+    r.take({ type: 'charm', id: 'thunder_dodge', r: 0 })
+    if (id) r.addRelic(id)
+    const w = new StreetWorld(r)
+    Object.assign(w, { queue: [{ delay: 999, type: 'talgwi' }], props: [], device: null, items: [] })
+    w.enemies.length = 0
+    w.spawn({ type: 'talgwi', side: 'R' })
+    const e = w.enemies[0],
+      p = w.player
+    const stand = () =>
+      Object.assign(e, { x: p.x - 50, y: p.y, z: 0, st: 'move', cd: 99, hp: 900, max: 900 }, still)
+    const still = { arriving: false, approach: null, door: 0 }
+    stand()
+    hold(w, 20)
+    stand()
+    w.step({ ...blankFrame(), c: true, pc: true, x: -1 })
+    if (just) w.hurt(9, e, {})
+    assert.equal(!!p.perfected, just && !id)
+    for (let i = 0; i < 12; i++) w.step(blankFrame())
+    return 900 - e.hp
+  }
+  assert.ok(zap(null, true) > zap(null, false) * 1.5)
+  assert.ok(Math.abs(zap('sandals', false) - zap(null, true)) <= 1)
+})
+test('STRAW SANDALS: the attack out of any roll is the one a JUST DODGE gives', () => {
+  const blow = (id, just) => {
+    const { w, p, list } = ring(id, [['talgwi', 78, 0, { hp: 900, max: 900, speed: 0 }]])
+    w.b.crit = 0
+    hold(w, 20)
+    list[0].x = p.x + 78
+    hold(w, 2, { c: true, x: 1 })
+    if (just) w.hurt(9, list[0], {})
+    for (let i = 0; i < 70 && list[0].hp === 900; i++)
+      w.step({ ...blankFrame(), x: 1, a: true, pa: i % 6 === 0 })
+    return 900 - list[0].hp
+  }
+  const plain = blow(null, false),
+    clean = blow('sandals', false)
+  assert.ok(plain > 0 && clean > plain * 1.5, `${clean} ${plain}`)
+})
+test('PAPER CRANE: the whole roll is a JUST DODGE', () => {
+  const late = (id) => {
+    const { w, p, list } = ring(id, [['talgwi', 40, 0]])
+    hold(w, 2, { c: true, x: -1 })
+    while (p.st === 'dodge' && p.t < 0.2) w.step(blankFrame())
+    assert.equal(p.st, 'dodge')
+    w.hurt(9, list[0], {})
+    return !!p.perfected
+  }
+  assert.ok(late('crane') && !late(null))
+})
 test('SHAMAN BLADE: the swing cuts red under half HP, and only there', () => {
   const smear = (hp) => {
     const { w, p } = ring('blade', [['talgwi', 34, 0]])
@@ -413,6 +628,12 @@ test('the first use shows the treasure once, and every use is counted', () => {
 })
 
 // ---------- nothing left behind ----------
+test('no feat holds a treasure of the road back: a new save sees all eleven', () => {
+  const shut = lockedIds({}, [])
+  for (const r of POOL) assert.ok(!shut.includes(r.id), r.id)
+  for (const id of ['wallball', 'moonlit', 'srank', 'score300'])
+    assert.ok(FEATS.find((f) => f.id === id).title)
+})
 test('no feat opens a treasure the street no longer gives', () => {
   for (const f of FEATS) {
     // CURSED BAT is DUEOKSINI's own, not one of the pair

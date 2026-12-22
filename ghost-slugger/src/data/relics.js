@@ -81,7 +81,7 @@ export const RELICS = [
     en: 'PAPER CRANE',
     desc: 'JUST DODGE 판정 +60%',
     price: 150,
-    street: 'JUST DODGE 넓게 · 더 오래 느려진다',
+    street: '구르는 내내 JUST DODGE · 더 느려진다',
     road: { move: 'dodge', off: ['sandals'], fans: ['taejin', 'sori'] },
   },
   {
@@ -120,7 +120,7 @@ export const RELICS = [
     en: "CATCHER'S MITT",
     desc: 'SWEET SPOT 판정 2배 · CHARGE 속도 +25%',
     price: 160,
-    street: 'SWEET SPOT 2배 · 놓쳐도 또 온다',
+    street: 'SWEET SPOT 2배 · CHARGE가 빠르다',
     road: { move: 'charge', off: ['cork'], fans: ['danbi', 'sori'] },
   },
   {
@@ -140,7 +140,7 @@ export const RELICS = [
     en: 'SPIKED CLEATS',
     desc: 'POUND와 내려찍기 피해 +80% · 이동 속도 +5%',
     price: 150,
-    street: 'POUND에 옆 놈까지 뜬다',
+    street: 'POUND·땅볼에 옆 놈까지 뜬다',
     road: { move: 'pound', fans: ['gangsoe', 'danbi'] },
   },
   {

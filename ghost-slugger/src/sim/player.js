@@ -45,7 +45,7 @@ import * as procs from './procs.js'
 import { FUNGO, HEAVE, TOSS } from '../data/item-swings.js'
 import { tryItem, release, batItems, dropHeld } from './items.js'
 import { sweepShot } from './yagwang.js'
-import { felt, cleats, mittBeat, corkPop, edgeOut, BLADE } from './treasures.js'
+import { felt, cleats, mittBeat, corked, corkPop, edgeOut, BLADE } from './treasures.js'
 
 // pose: [startup, active, recovery] frame indices on the character sheet
 export const sweetAtRelease = (p, b, lead = 0) => p.chargeLvl === 2 && p.sweetT + lead < 0.16 * b.sweetWin
@@ -663,8 +663,7 @@ export function updatePlayer(w, p, dt) {
         if ((a.slam || (a.otg && b.has.has('spikes'))) && !p.slammed) slamFloor(w, p, a)
       } else p.frame = a.pose[3] != null && f > a.start + a.active + a.rec * 0.45 ? a.pose[3] : a.pose[2]
       if (a.spike && f >= a.start + a.active - 1 && !p.slammed) {
-        slamFloor(w, p, a)
-        if (!a.bound) spikeFloor(w, p)
+        if (!slamFloor(w, p, a) && !a.bound) spikeFloor(w, p)
       }
       // TAEJIN can DODGE out of a swing the moment it lands
       const canCancel = f >= a.start + a.active || (p.dodgeChain && f >= a.start && p.hitSet.size > 0)
@@ -1293,6 +1292,7 @@ function startAttack(w, p, id) {
   if (w.belt && (atPlate(w.belt.orb, p) || meetsShot(w, p, a))) a = plateSwing(a)
   const t = !a.airLink && aimTarget(w, p, a, p.dir)
   if (t && !a.weave && Math.abs(t.y - p.y) > 2) p.y += clamp(t.y - p.y, -4, 4)
+  a = corked(w, a)
   p.st = 'atk'
   p.t = 0
   p.atk = a
@@ -1364,7 +1364,8 @@ function startDive(w, p) {
   w.sfx('swing')
   if (p.vz > 80) p.vz = 80
 }
-// SLAM: the bat meets the floor whether or not anything lies there
+// SLAM: the bat meets the floor whether or not anything lies there. True when SPIKED CLEATS threw
+// up whoever stood round it.
 function slamFloor(w, p, a) {
   p.slammed = true
   const x = p.x + p.dir * 26
@@ -1387,7 +1388,7 @@ function slamFloor(w, p, a) {
   w.kick(p.dir, 3, 7)
   w.shake = Math.max(w.shake, 3)
   w.sfx('heavy')
-  if (a.otg) cleats(w, p, x)
+  return cleats(w, p, x)
 }
 function startDodge(w, p) {
   // how long she stood set before this roll (procs.js perfectDodge, kunai); a chained roll is not
@@ -1541,7 +1542,7 @@ function strike(w, p, a) {
       continue
     }
     const sweet = p.sweet
-    const just = w.belt && (a.weave || a.rollUp) && p.perfected
+    const just = w.belt && (a.weave || a.rollUp) && procs.cleanRoll(w)
     const lastPass = a.rehit && p.pass >= Math.floor((a.active - 1) / a.rehit)
     const launch = lastPass && a.lastLaunch ? a.lastLaunch : a.launch
     // a multi-pass finisher is only a finisher on its last pass

@@ -312,7 +312,7 @@ const BOSSES = {
       club: { cond: (e, p, dx) => dx < 72, w: 3 },
       tackle: { cond: (e, p, dx) => dx > 80, w: 2 },
       leap: { w: 1.4 },
-      fire: { cond: (e, p, dx) => (e.phase >= 2 || rule(e, 'hotcorner')) && dx > 90, w: 2 },
+      fire: { cond: (e, p, dx) => (rule(e, 'hotcorner') ? dx > 40 : e.phase >= 2 && dx > 90), w: 2 },
     },
     rules: ['hotcorner', 'highfly', 'tempo'],
     run: {

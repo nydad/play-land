@@ -39,6 +39,9 @@ export const deliberate = (info) =>
     info.kind === 'throw' ||
     info.kind === 'special'
   )
+// a roll whose charms, and the attack out of it, land in full: a JUST DODGE, or any at all in STRAW
+// SANDALS, which have none
+export const cleanRoll = (w) => w.player.perfected || has(w, 'sandals')
 // a body sent off by one of those verbs, rather than the end of a mashed string
 const cleanFlight = (f) => !!(f.clean || f.returned || f.by === 'throw' || f.by === 'charge')
 
@@ -269,7 +272,7 @@ function decoy(w, x, y, dmg) {
       x: x + (n === 1 ? 0 : i ? 27 : -27),
       y,
       dmg,
-      plain: onStreet(w),
+      plain: onStreet(w) && !has(w, 'sandals'),
       life: 1.0,
       t: 0,
       frame: w.player.sheet + ':0',
@@ -406,12 +409,12 @@ export function onDodge(w) {
   const p = w.player
   if (has(w, 'soul_dodge')) decoy(w, p.x, p.y, val(w, 'soul_dodge'))
   else if (has(w, 'legion')) decoy(w, p.x, p.y, 7 * procScale(w))
-  if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26 * procScale(w), true)
+  if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26 * procScale(w), !has(w, 'sandals'))
   p.flashSet = new Set()
 }
 export function onDodgeEnd(w) {
   const p = w.player
-  if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26 * procScale(w), !p.perfected)
+  if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26 * procScale(w), !cleanRoll(w))
   if (has(w, 'iron_dodge') && p.ironCd <= 0) {
     // A well-timed steel step covers the counterattack. A permanent
     // bell charge must never be shortened by stepping.
@@ -430,7 +433,7 @@ export function onDodgeEnd(w) {
 // called every frame while dodging (from shots.js hazards update) for trail/flash effects
 export function dodgeTick(w, p) {
   if (has(w, 'fire_dodge') && Math.floor(p.t * 60) % 4 === 0)
-    trail(w, p.x, p.y, val(w, 'fire_dodge'), 2, undefined, !p.perfected)
+    trail(w, p.x, p.y, val(w, 'fire_dodge'), 2, undefined, !cleanRoll(w))
   if (has(w, 'thunder_dodge')) {
     for (const e of w.enemies) {
       if (e.dead || p.flashSet?.has(e)) continue
@@ -444,7 +447,7 @@ export function dodgeTick(w, p) {
           stun: 0.5,
           color: '#ffe14d',
           zap: true,
-          plain: !p.perfected,
+          plain: !cleanRoll(w),
         })
         w.sfx('zap')
       }
@@ -508,7 +511,7 @@ export function dropWave(w, p) {
 // KUNAI: a pair of blades on every attack out of a roll. Off a roll made from a set stance or a
 // JUST DODGE they hit in full; off a roll thrown out of a string they are plain.
 export function kunai(w, p) {
-  const plain = cut(w, !(p.perfected || (p.rollSet ?? 0) >= SET_TIME))
+  const plain = cut(w, !(cleanRoll(w) || (p.rollSet ?? 0) >= SET_TIME))
   felt(w, 'kunai')
   for (const dy of [-6, 6])
     w.shots.push({

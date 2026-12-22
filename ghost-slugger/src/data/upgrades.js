@@ -75,7 +75,7 @@ export const UPGRADES = [
     gate: [2],
     desc: () => '첫 CREDIT의 LIFE +1',
   },
-  // variety, not power: each level puts one charm or treasure a feat still holds back into the
+  // variety, not power: each level puts one charm a feat still holds back into the
   // pools early (data/feats.js SCOUT). No gate.
   {
     id: 'scout',
@@ -84,7 +84,7 @@ export const UPGRADES = [
     max: 3,
     cost: [100, 160, 240],
     gate: [0, 0, 0],
-    desc: () => '잠긴 부적이나 보물 하나를 먼저 푼다',
+    desc: () => '잠긴 부적 하나를 먼저 푼다',
   },
 ]
 export const upgradeById = Object.fromEntries(UPGRADES.map((u) => [u.id, u]))

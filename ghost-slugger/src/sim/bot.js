@@ -757,7 +757,9 @@ export class Bot {
       let want = 0
       // a boss on its last legs is worth a HOME RUN to finish it (CLUB SEIZED on DUEOKSINI)
       const last = boss && tg.hp < tg.max * 0.08
-      if ((open || last) && adx < (boss ? 90 : 100)) want = s.charge * 1.2
+      // half a CHARGE is quick enough for a CORKED BAT to fit into the end of a boss's move
+      const gap = boss && has.has('cork') && tg.mv?.punish
+      if ((open || last || gap) && adx < (boss ? 90 : 100)) want = s.charge * 1.2
       else if (!boss && tg.st === 'move' && adx > reach + 6 && adx < reach + 110 && Math.abs(dy) < 16)
         want = derby ? Math.min(1, s.charge * 1.6 + 0.1) : s.charge * 0.6
       else if (tg.st === 'air' && tg.fly && adx > 50 && !boss) want = s.charge * 0.5
@@ -813,7 +815,8 @@ export class Bot {
     this.chg = {
       tg,
       f: 0,
-      rel: Math.max(0, 0.04 + s.react * 0.3 + g * s.sweet),
+      // (with no SWEET SPOT to wait for, a CORKED BAT goes as soon as it can)
+      rel: w.b.sweetWin ? Math.max(0, 0.04 + s.react * 0.3 + g * s.sweet) : 0,
       early: this.rng.chance(s.early) ? this.rng.range(0.34, 0.72) : null,
       max: this.rng.range(1.6, 2.4),
       drive:

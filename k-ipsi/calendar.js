@@ -310,6 +310,13 @@ const tastes = {
   맡기기: (t) => (t.order ? 0 : 1),
 }
 const likes = (s, mark) => tastes[mark]?.(s.temper) ?? 0
+// 아이가 그 자리에 있거나 아이 마음이 움직이는 일이라야 좋고 싫음이 갈린다. 누가 쓰러진 날에는 그런 걸 따지지 않는다.
+const adultsOnly = new Set(
+  'couple partnerOnly meOnly grandmaMe choi moms boss neighborDad teacherM teacherMe consultant cook none prayer'.split(' '),
+)
+const childCares = (e, p) =>
+  (e.level || 0) < 2 &&
+  (!adultsOnly.has(p.who || e.who) || readEffects(p.fx).some(([k]) => (statOwner[k] || 'bond') === 'bond'))
 // 아이가 좋아하는 방식이면 덤이 붙고, 싫어하는 방식이면 그만큼 깎인다.
 const likeFx = { 1: '신뢰+1.5 의욕+1', '-1': '신뢰-1.5 스트레스+1' }
 // 두 번에 나눠 움직인 수치를 하나로 더한다.
@@ -401,11 +408,11 @@ function openStory(s, item) {
       say: tell(s, p.say),
       mark: p.mark,
       // 아이가 좋아하거나 싫어하는 줄 알게 된 방식은 그 몫까지 넣어 보여 준다.
-      chips: effectChips(s, [p.fx, likeFx[s.known[p.mark]]].filter(Boolean).join(' ')),
+      chips: effectChips(s, [p.fx, childCares(e, p) && likeFx[s.known[p.mark]]].filter(Boolean).join(' ')),
       why: pickReason(s, p),
       risk: riskOf(s, p) > 0.02,
       board: p.board ? tell(s, boardWords(s, p.board)) : '',
-      like: s.known[p.mark] || 0,
+      like: (childCares(e, p) && s.known[p.mark]) || 0,
     }))
     .sort((a, b) => seat[a.i] - seat[b.i])
   // 돈이 없어 모두 막히면 가장 싼 길은 열어 둔다.
@@ -435,16 +442,21 @@ function openStory(s, item) {
     echo: item.from ? { ...item.from, when: stamp({ turn: item.from.turn }) } : null,
   }
 }
+// 고르면 시간표가 어떻게 바뀌는지 미리 적는다. 그만둘 저녁이 없으면 아무 말도 하지 않는다.
 function boardWords(s, ops) {
+  const has = (what) => s.board.some((k) => k === what || splitSlot(k)[0] === what),
+    tired = s.board.some((k) => acts[splitSlot(k)[0]].load > 0),
+    name = (what) => (what.includes(':') ? slotName(s, what) : acts[what].name)
   return ops
     .split(/\s+/)
     .map((op) =>
       op === 'rest'
-        ? '힘든 저녁 하나를 쉬어요'
+        ? tired && '힘든 저녁 하나를 쉬어요'
         : op[0] === '-'
-          ? (op.includes(':') ? slotName(s, op.slice(1)) : acts[op.slice(1)].name) + ' 하나를 그만둬요'
-          : (op.includes(':') ? slotName(s, op.slice(1)) : acts[op.slice(1)].name) + ' 하나가 늘어요',
+          ? has(op.slice(1)) && name(op.slice(1)) + ' 하나를 그만둬요'
+          : name(op.slice(1)) + ' 하나가 늘어요',
     )
+    .filter(Boolean)
     .join(', ')
 }
 function putFlags(s, text) {
@@ -485,9 +497,10 @@ function choose(s, item, i) {
   const times = s.count[e.id] || 0
   const slipped = roll(s, 'risk/' + e.id + i + '/' + times) < riskOf(s, p)
   const r = slipped ? { ...p.risk, flag: p.risk.flag ?? p.flag, next: p.risk.next ?? p.next } : p
-  const like = likes(s, p.mark),
+  const cares = childCares(e, p),
+    like = cares ? likes(s, p.mark) : 0,
     moved = joinMoved(applyEffects(s, r.fx), applyEffects(s, likeFx[like]))
-  const learned = learn(s, p.mark)
+  const learned = cares ? learn(s, p.mark) : null
   s.style[p.mark] = (s.style[p.mark] || 0) + 1
   putFlags(s, r.flag)
   const board = p.board ? changeBoard(s, p.board).map((t) => tell(s, t)) : []
@@ -542,6 +555,7 @@ function findCrisis(s) {
   const rest = s.turn - (s.flags.lastCrisis ?? -9)
   const ready = crises.filter((e) => {
     const last = s.seen[e.id]
+    if (e.if && !e.if(s)) return false
     if (last != null && s.turn - last < e.gap) return false
     // 같은 고비를 세 번 네 번 겪게 하지는 않는다.
     if ((s.count[e.id] || 0) >= (e.gap < 20 ? 3 : 2)) return false
@@ -571,7 +585,7 @@ function nudgeList(s) {
       chips: effectChips(s, n.fx),
       why: pickReason(s, n),
       risk: riskOf(s, n) > 0.02,
-      like: s.known[n.mark] || 0,
+      like: (childCares(n, n) && s.known[n.mark]) || 0,
     }))
 }
 function nudge(s, id) {
@@ -581,9 +595,10 @@ function nudge(s, id) {
     times = s.count['n:' + id] || 0
   const slipped = roll(s, 'nudge/risk/' + id) < riskOf(s, raw),
     r = slipped ? raw.risk : raw
-  const like = likes(s, raw.mark),
+  const cares = childCares(raw, raw),
+    like = cares ? likes(s, raw.mark) : 0,
     moved = joinMoved(applyEffects(s, r.fx), applyEffects(s, { 1: '신뢰+1 의욕+1', '-1': '신뢰-1' }[like])),
-    learned = learn(s, raw.mark)
+    learned = cares ? learn(s, raw.mark) : null
   s.count['n:' + id] = times + 1
   s.flags.nudged = s.turn
   s.style[raw.mark] = (s.style[raw.mark] || 0) + 1

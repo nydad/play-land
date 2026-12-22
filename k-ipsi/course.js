@@ -905,9 +905,21 @@ function wantedDir(s) {
   return pickOne(s, 'wishDir', pool)
 }
 const talkLines = (kind) => (typeof seasonTalk === 'undefined' ? [] : seasonTalk[kind] || [])
-function talkLine(s, kind, test, fallback) {
-  const list = talkLines(kind).filter((r) => (!r.st || r.st.includes(stage(s))) && test(r) && (!r.if || r.if(s)))
-  return tell(s, list.length ? pickOne(s, 'talk/' + kind, list).t : fallback)
+// 한 번 한 말은 다른 말이 떨어질 때까지 다시 하지 않는다. 보기만 해서는 아무것도 바뀌지 않고, 계절을 정할 때 remember 가 적어 둔다.
+function freshLine(s, kind, list) {
+  const when = (r) => s.said?.[kind + talkLines(kind).indexOf(r)] ?? -1,
+    now = list.find((r) => when(r) === s.turn)
+  if (now || !list.length) return now || null
+  const oldest = Math.min(...list.map(when))
+  return pickOne(s, 'talk/' + kind, list.filter((r) => when(r) === oldest))
+}
+const talkRow = (s, kind, test) =>
+  freshLine(s, kind, talkLines(kind).filter((r) => (!r.st || r.st.includes(stage(s))) && test(r) && (!r.if || r.if(s))))
+const openRow = (s) => talkRow(s, 'open', (r) => r.season === seasonOf(s))
+const wishRow = (s) => talkRow(s, 'wish', (r) => r.dir === s.wishDir)
+function remember(s, kind, row) {
+  if (row) (s.said ||= {})[kind + talkLines(kind).indexOf(row)] = s.turn
+  return row
 }
 const needsSeason = (s) => s.turn % 3 === 0 && s.seasonAt !== s.turn && !finished(s) && !(year(s) >= 9 && month(s) === 12)
 // 계절을 여는 화면에 필요한 모든 것
@@ -916,10 +928,10 @@ function openSeason(s) {
   return {
     label: seasonLabel(s),
     season: seasonOf(s),
-    open: talkLine(s, 'open', (r) => r.season === seasonOf(s), '새 계절이다.'),
+    open: tell(s, openRow(s)?.t || '새 계절이다.'),
     wish: {
       dir: s.wishDir,
-      text: talkLine(s, 'wish', (r) => r.dir === s.wishDir, '“이번에는 ' + { study: '진짜 공부해 볼게.' , balance: '지금처럼 하면 좋겠어.', like: '내가 좋아하는 거 더 하고 싶어.', easy: '조금만 쉬면 안 돼?', save: '학원 하나는 안 다녀도 돼.' }[s.wishDir] + '”'),
+      text: tell(s, wishRow(s)?.t || '“이번에는 ' + { study: '진짜 공부해 볼게.' , balance: '지금처럼 하면 좋겠어.', like: '내가 좋아하는 거 더 하고 싶어.', easy: '조금만 쉬면 안 돼?', save: '학원 하나는 안 다녀도 돼.' }[s.wishDir] + '”'),
     },
     report: s.since ? seasonReport(s) : null,
     dirs: Object.entries(childDirs).map(([key, d]) => {
@@ -947,6 +959,13 @@ function seasonHeart(s, { dir = s.dir, board } = {}) {
   return { heard, full, fx }
 }
 function setSeason(s, choice = {}) {
+  remember(s, 'open', openRow(s))
+  remember(s, 'wish', wishRow(s))
+  if (s.since) {
+    const { row, fit } = lookBack(s)
+    remember(s, 'review', row)
+    if (fit) s.known[fit.key] = fit.good ? 1 : -1
+  }
   s.dir = childDirs[choice.dir] ? choice.dir : s.dir
   s.role = meRoles[choice.role] ? choice.role : s.role
   s.board = allowed(s, choice.board?.length === 7 ? choice.board : planBoard(s, s.dir))
@@ -959,13 +978,18 @@ function setSeason(s, choice = {}) {
   if (choice.keep) s.flags.keepUntil = s.turn + 11
   else s.flags.keepUntil = undefined
   const child = heard
-    ? talkLine(s, 'yes', (r) => r.dir === s.dir, '“진짜? 약속했다.”')
+    ? tell(s, remember(s, 'yes', talkRow(s, 'yes', (r) => r.dir === s.dir))?.t || '“진짜? 약속했다.”')
     : s.dir === s.wishDir
       ? '“말로만 들어준 거잖아. 학원은 더 늘었는데.”'
       : full && lessonCount(s.board) === 7
         ? '“나 그럼 언제 놀아? …아, 안 노는 거구나.”'
-        : talkLine(s, 'no', (r) => r.dir === s.dir, '“…알았어. 어차피 정해 놓고 물어본 거잖아.”')
-  return { heard, moved, child, partner: talkLine(s, 'partner', (r) => r.role === s.role, '“그래, 그렇게 해 보자.”') }
+        : tell(
+            s,
+            remember(s, 'no', talkRow(s, 'no', (r) => r.dir === s.dir))?.t ||
+              '“…알았어. 어차피 정해 놓고 물어본 거잖아.”',
+          )
+  const partner = remember(s, 'partner', talkRow(s, 'partner', (r) => r.role === s.role))
+  return { heard, moved, child, partner: tell(s, partner?.t || '“그래, 그렇게 해 보자.”') }
 }
 // 계절 중간에 저녁이나 내 일을 바꾼다. 말없이 학원을 늘리면 아이가 안다.
 function changeCourse(s, choice = {}) {
@@ -985,7 +1009,8 @@ const courseToll = (s, more) =>
     : more < 0 && s.flags.eased !== s.turn
       ? '스트레스-' + Math.min(3, 1 - more)
       : ''
-function seasonReport(s) {
+// 지난 석 달을 되짚는다. 한 계절을 겪으면 무엇이 잘 맞는지 드러난다.
+function lookBack(s) {
   const d = {
     피로: round(s.피로 - s.since.피로),
     스트레스: round(s.스트레스 - s.since.스트레스),
@@ -995,26 +1020,29 @@ function seasonReport(s) {
     현금: Math.round(s.현금 - s.since.현금),
     과목합: round(sum(skills.map((k) => s[k] - s.since[k]))),
   }
-  const grown = skills.map((k, i) => [i, round(s[k] - s.since[k])]).sort((a, b) => b[1] - a[1])
-  const lines = talkLines('review').filter((r) => !r.if || r.if(s, d))
-  // 한 계절을 겪으면 무엇이 잘 맞는지 드러난다.
-  let fit = null
-  for (const type of ['academy', 'tutor', 'study', 'self', 'online', 'live']) {
-    const key = 'fit:' + type,
-      n = s.history.slice(-3).filter((h) => h.board?.some((k) => k.startsWith(type))).length
-    if (n >= 2 && !s.known[key]) {
-      const good = fitOf(s, type) >= 1.03
-      s.known[key] = good ? 1 : -1
-      fit = { type, good, text: tell(s, '{아이}은/는 ' + fixParticles(acts[type].name + '이/가 ') + (good ? '잘 맞는다.' : '잘 안 맞는 것 같다.')) }
-      break
-    }
+  const type = ['academy', 'tutor', 'study', 'self', 'online', 'live'].find(
+    (type) =>
+      !s.known['fit:' + type] &&
+      s.history.slice(-3).filter((h) => h.board?.some((k) => k.startsWith(type))).length >= 2,
+  )
+  return {
+    d,
+    row: freshLine(s, 'review', talkLines('review').filter((r) => !r.if || r.if(s, d))),
+    fit: type ? { key: 'fit:' + type, type, good: fitOf(s, type) >= 1.03 } : null,
   }
+}
+function seasonReport(s) {
+  const { d, row, fit } = lookBack(s),
+    grown = skills.map((k, i) => [i, round(s[k] - s.since[k])]).sort((a, b) => b[1] - a[1])
   return {
     ...d,
     best: grown[0],
     worst: grown.at(-1),
-    text: lines.length ? tell(s, pickOne(s, 'review', lines).t) : '',
-    fit,
+    text: row ? tell(s, row.t) : '',
+    fit: fit && {
+      ...fit,
+      text: tell(s, '{아이}은/는 ' + fixParticles(acts[fit.type].name + '이/가 ') + (fit.good ? '잘 맞는다.' : '잘 안 맞는 것 같다.')),
+    },
   }
 }
 // 이사

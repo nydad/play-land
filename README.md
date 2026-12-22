@@ -10,7 +10,7 @@
 | 도토리 수비대 (Acorn Guard) | [acorn-guard/](acorn-guard/) | 가을 숲에서 도토리를 줍고 초소를 키우는 3D 타워 디펜스. 3.0.9부터 스무 스테이지·120웨이브다. 네 굴에서 합류하는 길을 지키고 마지막 대왕 곰을 막는다 | <https://nydad.github.io/play-land/acorn-guard/> · [안드로이드 APK(게임 하나)](https://nydad.github.io/play-land/apk/acorn-guard.apk) · <https://acorn-defense.web.app/> (Firebase) |
 | 참치랜드 (Tuna Land) | [tuna-land/](tuna-land/) | 참치를 잡아 손질하고 팔아서 작은 캠프를 참치랜드로 키우는 3D 아케이드 경영 게임 | <https://nydad.github.io/play-land/tuna-land/> · <https://tuna-land.web.app/> (Firebase) |
 | 고스트 슬러거 (GHOST SLUGGER) | [ghost-slugger/](ghost-slugger/) | 자정의 을지로부터 인왕산까지 여섯 거리를 달리며 배트로 귀신을 날리는 2D 벨트스크롤 액션. 타자 네 명 중 한 명을 골라 도깨비공을 되치고, 금관 사냥과 쉼터 사이를 달리며 보스 6명에게 도전한다. 기본 난도 일반 봇 기준 전투는 약 36분. 1인용, 키보드·패드·터치 | <https://nydad.github.io/play-land/ghost-slugger/> (APK에는 아직 없다) |
-| 학부모 1회차 | [k-ipsi/](k-ipsi/) | 초5 봄부터 대학 원서까지 한국 학부모로 사는 육성 게임. 계절마다 방향만 정하면 날짜가 저절로 흐르고, 일이 벌어지면 멈춰서 고른다 | [웹에서 플레이](https://nydad.github.io/play-land/k-ipsi/)(공개판은 1.0.1, 이 저장소의 소스는 2.0) |
+| 학부모 1회차 | [k-ipsi/](k-ipsi/) | 초5 봄부터 대학 원서까지 한국 학부모로 사는 육성 게임. 계절마다 방향만 정하면 날짜가 저절로 흐르고, 일이 벌어지면 멈춰서 고른다 | [웹에서 플레이](https://nydad.github.io/play-land/k-ipsi/)(2.0) |
 
 ## 학부모 1회차
 

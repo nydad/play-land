@@ -88,7 +88,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       face: 'cheer',
     },
     {
-      ad: ['선착순 30명, 9시 1분 마감', '중학생 환영 (작년에 0명)'],
+      ad: ['선착순 30명, 9시 1분 마감', '중학생 환영 (아직 0명)'],
       yes: '“알람 맞췄어.”',
       place: 'gym',
       who: 'friend',
@@ -125,17 +125,17 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   // 사진 밑에 붙는 뒷이야기. 초·중·고 순서이고, 두 개뿐이면 돌려 쓴다.
   const aftermath = [
     [
-      '냉장고의 하드 열두 개가 사흘 만에 없어졌다.',
+      '냉동실에 넣어 둔 하드 열두 개가 사흘 만에 없어졌다.',
       '오후 세 시에 “잘 잤어?” 하고 물었다. 그게 아침 인사였다.',
       '하루는 나도 옆에 누웠다가 박 부장 전화를 두 통 못 받았다.',
     ],
     [
-      '집에 와서도 사흘은 ‘제이’라고 불러야 대답했다.',
-      '마지막 날 영어 연극을 했다. 대사는 “예스” 하나였는데 제일 컸다.',
+      '집에 와서도 사흘은 영어 이름 ‘제이’로 불러야 대답했다.',
+      '마지막 날 영어 연극을 했다. 대사는 “예스” 하나였는데 목소리는 제일 컸다.',
     ],
     [
-      '{약한과목} 공책이 세 권 늘었고, 아침 알람도 세 개 늘었다.',
-      '{친구}이/가 방학 때 어디 갔다 왔냐고 물었다. “학원.” 둘이 같은 대답을 했다.',
+      '특강 공책이 세 권 늘었고, 아침 알람도 세 개 늘었다.',
+      '개학 날 {친구}이/가 {아이}한테 방학 때 어디 갔다 왔냐고 물었다. “학원. 너는?” “학원.” 얘기가 거기서 끝났다.',
       '마지막 날 최 실장이 말했다. “이제 2학기 진도 시작하셔야죠.”',
     ],
     [
@@ -143,16 +143,16 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       '제일 많이 쓴 영어는 “디스 원 플리즈”였다고 한다. 햄버거는 늘 맞게 나왔다.',
     ],
     [
-      '사진 214장 가운데 셋 다 눈을 뜬 건 이 한 장이다.',
+      '사진 214장 가운데 셋이 같이 나온 건 이 한 장이다. 나머지는 거의 음식이다.',
       '{짝}이/가 찾은 맛집에 40분을 줄 섰는데, 알고 보니 옆 가게 줄이었다.',
-      '고속도로에서 {아이}은/는 네 시간을 잤다. 호두과자 냄새에 딱 한 번 깼다.',
+      '차에서 {아이}은/는 네 시간을 잤다. 호두과자 냄새에 딱 한 번 깼다.',
     ],
     [
-      '올라오는 차에는 김치 세 통과 참기름 두 병이 같이 탔다.',
+      '돌아오는 차에는 김치 세 통과 참기름 두 병이 같이 탔다.',
       '할머니가 용돈 봉투에 ‘{나} 주지 마라’라고 써 놓으셨다.',
     ],
     [
-      '대출증에 만화책만 서른한 권이 찍혔다.',
+      '도서관에서 빌린 책이 서른한 권인데 전부 만화책이었다.',
       '수영 모자 자국이 개학 날까지 이마에 남았다.',
       '자리는 열람실에 맡아 놓고 매점에 있었다. 거기서 {친구}도 만났다.',
     ],
@@ -160,12 +160,12 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   // 해마다 아이가 하는 말. 방학은 갈수록 짧아지고 부탁은 갈수록 짧지 않다.
   const summerAsk = {
     2: '방학 때 뭐 해? 하나만 골라 줘!',
-    3: '초등학교 마지막 방학이야. 잘 골라야 돼.',
+    3: '초등학교 마지막 여름방학이야. 잘 골라야 돼.',
     4: '중학교는 방학이 더 짧대. 나만 몰랐어?',
-    5: '또 학원이야? 하나만 해.',
+    5: '셋 다 귀찮아. 제일 덜 귀찮은 걸로 해.',
     6: '고등학교 가면 방학도 없다던데. 이번에 놀아야 돼.',
-    7: '방학 3주래. 하나밖에 못 해.',
-    8: '내년엔 고3이잖아. 그럼 이게 마지막 방학 아니야?',
+    7: '방학이 한 달도 안 된대. 하나밖에 못 해.',
+    8: '내년엔 고3이잖아. 그럼 이게 마지막 여름방학 아니야?',
   }
   // 지난여름들. 냉장고에 작은 사진으로 남아 있고, 한 번 해 본 전단지에는 아이가 한마디 써 놓는다.
   const pastSummers = () => (s.holidayHistory || []).filter((h) => summers[h.kind] && h.turn < s.turn)
@@ -246,7 +246,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   const falls = {
     2: {
       paper:
-        '{아이} 가방 밑에서 젖은 종이가 나왔다. 학예회 신청서였다. 받은 건 2주 전이고 내는 건 내일이다. 물병 뚜껑은 내일부터 잘 닫겠다고 한다.',
+        '{아이} 가방 맨 밑에서 젖은 종이가 나왔다. 학예회 신청서였다. 받은 건 방학 전이고 내는 건 내일이다. 물병 뚜껑은 내일부터 잘 닫겠다고 한다.',
       sheet: [
         ['여는 말씀', '교장 선생님'],
         ['나비 춤', '1학년 열두 명'],
@@ -270,9 +270,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       just: '순서지에 ‘짧게’라고 적힌 말씀이 11분 만에 끝났다. 돗자리마다 박수가 나왔다. 끝나서 치는 박수였다.',
       sit: '돗자리에서 일어나기',
       seat: 'shout',
-      tip: ['운동장이 너무 시끄러워서 안 들려요', '마구 눌러서 목청껏!'],
+      tip: ['시끄러워서 {아이}한테 안 들려요', '마구 눌러서 목청껏!'],
       hit: '소리 지르기',
-      hush: '끝났다. 운동장이 잠깐 조용해졌다.',
+      hush: '끝났다. 운동장 스피커에서 삐 소리만 난다.',
     },
     4: {
       paper:
@@ -285,9 +285,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       just: '바로 앞이 구구단 랩이었다. 칠 단에서 막히자 부모들이 대신 외워 줬다. 제일 크게 외운 사람은 {짝}이다/다.',
       sit: '교실 맨 뒤에 서기',
       seat: 'word',
-      tip: ['{아이}이/가 할 말을 자꾸 까먹어요', '맞는 말을 입모양으로!'],
+      tip: ['{아이}이/가 할 말을 자꾸 까먹어요', '맞는 말을 입 모양으로!'],
       hit: '…',
-      hush: '끝났다. 교실이 조용하다. 뒤에서 의자가 삐걱했다.',
+      hush: '끝났다. 교실이 조용하다. 다음 순서인 ‘내가 만든 의자’가 혼자 삐걱했다.',
     },
     5: {
       ago: 3,
@@ -303,14 +303,14 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       just: '바로 앞 댄스부가 앙코르를 두 번 받고 내려갔다. {짝}이/가 모자를 더 눌러썼다. “우리 애가 다음이지? 하필.”',
       sit: '기둥 뒤로 숨기',
       seat: 'peek',
-      tip: ['누르고 있으면 보여요', '이쪽을 보면 손을 떼세요!'],
+      tip: ['누르고 있으면 보여요', '{아이}이/가 이쪽을 보면 손을 떼세요!'],
       hit: '고개 내밀기',
-      hush: '끝났다. 체육관이 조용하다. 지금 손뼉을 치면 들킨다.',
+      hush: '끝났다. 지금 손뼉을 치면 들킨다.',
       clap: '에라, 박수 치기',
     },
     6: {
       paper:
-        '{아이}이/가 양말을 한 짝만 신고 물었다. “나 합창 대회 때 뭐 할까?” 나한테 뭘 물어본 건 여름 뒤로 처음이다. 아침밥 푸던 주걱을 내려놨다.',
+        '{아이}이/가 양말을 한 짝만 신고 물었다. “나 합창 대회 때 뭐 할까?” 나한테 뭘 물어본 게 얼마 만인지 모르겠다. 아침밥 푸던 주걱을 내려놨다.',
       at: 'kitchen',
       sheet: [
         ['1반', '보라색 나비넥타이'],
@@ -343,14 +343,14 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     },
     8: {
       paper:
-        '{아이}이/가 밥상에 신청서를 펴 놓고 세 번을 지웠다 썼다. 김치에 지우개 가루가 떨어졌다. “이번이 마지막이란 말이야.”',
+        '{아이}이/가 밥상에 신청서를 펴 놓고 종이가 얇아질 때까지 지웠다 썼다. 김치에 지우개 가루가 떨어졌다. “이번이 마지막이란 말이야.”',
       at: 'kitchen',
       sheet: [
         ['타로 보는 교실', '연애운만 봐 드림'],
         ['식혜 가게', '한 컵 천 원'],
         ['마지막 청소', '쓰레기는 각자 집으로'],
       ],
-      just: '옆 반 식혜 가게는 벌써 줄이 계단까지 섰다. 한 컵 사서 들고 왔더니 {아이}이/가 말했다. “거기 거를 사 왔어?”',
+      just: '옆 반 식혜 가게는 벌써 줄이 계단까지 섰다. 한 컵 사서 들고 왔더니 {아이}이/가 말했다. “거기 걸 왜 사 와?”',
       sit: '내준 의자에 앉기',
       seat: 'three',
       few: true,
@@ -391,8 +391,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       'cheer',
     ],
     cheer: [
-      '호루라기를 사 달라고 해서 사 줬다. 천 원이었다. 사흘 뒤에 아랫집에서 올라왔다. 호루라기를 뺏었더니 입으로 “삐익” 하기 시작했다.',
-      '아랫집에 귤 갖다주기',
+      '호루라기를 사 달라고 해서 사 줬다. 천 원이었다. 사흘 뒤에 옆집에서 찾아왔다. 호루라기를 뺏었더니 입으로 “삐익” 하기 시작했다.',
+      '옆집에 사과 갖다주기',
       'living',
       'child',
       'cheer',
@@ -439,21 +439,21 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       'meOnly',
     ],
     mc: [
-      '거울 앞에서 칫솔을 들고 사회를 봤다. “자, 다음 순서는요!” 하고 입을 헹궜다. 나한테는 여전히 “어”, “아니”, “몰라” 셋만 한다.',
+      '거울 앞에서 칫솔을 들고 사회를 봤다. “자, 다음 순서는요!” 하고 입을 헹궜다. 연습하는 거냐고 물었더니 나한테는 “어.” 한마디였다.',
       '나도 “어.” 하고 지나가기',
       'living',
       'child',
       'cheer',
     ],
     baton: [
-      '젓가락을 쥐면 먹지는 않고 저었다. 하도 저어서 {짝}도 따라서 고개를 흔들었다. 생선은 두 번 데웠다.',
+      '젓가락만 쥐면 밥은 안 먹고 지휘를 했다. 보고 있던 {짝}도 박자에 맞춰 고개를 까딱거렸다. 생선은 두 번 데웠다.',
       '젓가락 대신 숟가락 주기',
       'kitchenNight',
       'family',
       'school',
     ],
     piano: [
-      '밤 아홉 시가 넘으면 식탁을 건반처럼 쳤다. 아랫집에는 안 들리는 연습이다. 식탁을 못 치워서 두 달 동안 서서 커피를 마셨다.',
+      '밤 아홉 시가 넘으면 식탁을 건반처럼 쳤다. 옆집에는 안 들리는 연습이다. 식탁을 뺏겨서 두 달 동안 서서 커피를 마셨다.',
       '서서 마저 마시기',
       'kitchenNight',
       'child',
@@ -488,14 +488,14 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       'cheer',
     ],
     food: [
-      '주말마다 떡볶이를 만들었다. 연습이라고 했다. 두 달 동안 주말마다 먹었다. 나 매운 거 못 먹는다는 말을 아직 못 했다.',
+      '주말마다 떡볶이를 만들었다. 연습이라고 했다. 맛은 늘 내가 봤다. 나 매운 거 못 먹는다는 말을 아직 못 했다.',
       '한 그릇 더 달라고 하기',
       'kitchen',
       'child',
       'cheer',
     ],
     radio: [
-      '방에서 낮은 목소리가 들렸다. 누구랑 통화하나 싶어 문 앞에 한참 서 있었다. “지금까지 {아이}이었습니다.” 방송 연습이었다. 발소리를 죽이고 돌아왔다.',
+      '방에서 낮은 목소리가 들렸다. 누구랑 통화하나 싶어 문 앞에 한참 서 있었다. “지금까지 {이름}이었습니다.” 방송 연습이었다. 발소리를 죽이고 돌아왔다.',
       '못 들은 척하기',
       'shutDoor',
       'meOnly',
@@ -511,8 +511,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   // stageHint 는 말로만 알려 주므로 그 말에서 얼굴과 자신감 칸을 고른다.
   const nerves = {
     '자신 있어 보여요': [3, 'cheer', ['이건 눈 감고도 해.', '나 이거 잘하는 거 알지?', '연습 안 해도 될걸?']],
-    '해 볼 만해요': [2, 'school', ['연습하면 될 것 같은데.', '틀려도 티 안 나겠지?', '이거면 뭐, 해 볼게.']],
-    '많이 떨려 해요': [1, 'uneasy', ['벌써 배 아파.', '이거 하면 {나}은/는 오지 마.', '…나 진짜 이거 해?']],
+    '해 볼 만해요': [2, 'school', ['연습하면 될 것 같은데.', '망해도 놀리지 마.', '이거면 뭐, 해 볼게.']],
+    '많이 떨고 있어요': [1, 'uneasy', ['벌써 배 아파.', '이거 하면 {나}은/는 오지 마.', '…나 진짜 이거 해?']],
   }
   function stageDayView(item = {}) {
     const day = stageDayOf(s)
@@ -535,7 +535,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
         face: ['cheer', 'school', 'school'][level()],
         turn: s.turn - ago,
       },
-      counts[ago] + ' 달 전',
+      months[ago] + ' 달 전',
     )
     $('caption').innerHTML = `<p>${quote(tell(s, fall.paper))}</p>${wall()}`
     write(
@@ -721,27 +721,27 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     peek: {
       safe: ['끝날 때까지는 안 들켰다. 저녁에 {아이}이/가 물었다. “기둥 뒤에 모자 쓴 사람, {다른부모}지?”', '신뢰+2'],
       once: ['한 번 들켰다. 얼른 기둥에 붙은 종이를 읽는 척했다. ‘기대지 마시오’였다. 기대고 있었다.', '신뢰+1'],
-      seen: ['{번} 번 들켰다. 마지막에는 {아이}이/가 그냥 손을 흔들어 줬다.', '부부+1'],
-      wall: ['거의 기둥만 봤다. 페인트를 두 번 칠한 기둥이다.'],
+      seen: ['{번} 번 들켰다. 마지막에는 {짝}이랑/랑 둘이 대놓고 손을 흔들었다. {아이}도 포기하고 흔들어 줬다.', '부부+1'],
+      wall: ['거의 기둥만 봤다. 집에 와서 보니 소매에 페인트가 묻어 있었다.'],
     },
     tears: {
       dry: ['안 울었다. 대신 강당 천장에 전등이 열네 개라는 걸 알게 됐다. 하나는 나갔다.', '신뢰+2'],
       once: ['딱 한 방울이었는데 {아이}이/가 봤다. “울기 금지라고 했지.” 하품이라고 했다.', '신뢰+1'],
-      wet: ['휴지 한 통을 {짝}이랑/랑 다 썼다. 누가 먼저 울었는지는 아직도 서로 우긴다.', '부부+2'],
+      wet: ['휴지 한 통을 {짝}이랑/랑 다 썼다. 누가 먼저 울었냐고 물으면 아직도 서로를 가리킨다.', '부부+2'],
       lamp: ['안 울려고 천장만 봤다. 노래는 다 들었다. 얼굴은 {짝}이/가 찍어 둔 걸로 봤다.'],
     },
     sit: {
-      firm: ['{짝}은/는 끝까지 못 일어났다. 셔츠 한쪽 소매가 늘어났다. 아직도 그 셔츠를 입는다.', '신뢰+2'],
-      once: ['딱 한 번 놓쳤다. “우리 애예요!” 온 부모가 여섯 명뿐이라 아주 잘 들렸다.', '신뢰+1'],
-      loose: ['{번} 번이나 일어났다. 마지막에는 선생님이 {짝} 의자를 맨 앞으로 옮겨 주셨다.', '부부+1'],
+      firm: ['{짝}은/는 끝까지 못 일어났다. 내가 붙잡고 있던 쪽 소매만 늘어났다. 아직도 그 옷을 입는다.', '신뢰+2'],
+      once: ['딱 한 번 놓쳤다. “우리 애예요!” 부모가 여섯 명밖에 안 와서 아주 잘 들렸다.', '신뢰+1'],
+      loose: ['{짝}이/가 {번} 번이나 벌떡 일어났다. 보다 못한 선생님이 의자를 맨 앞으로 옮겨 주셨다.', '부부+1'],
     },
     three: {
       best: ['셋 다 눈을 떴다. {아이}이/가 한참 보더니 자기한테도 보내 달라고 했다.', '신뢰+2'],
       me: ['나만 눈을 감았다. {아이}은/는 그 사진이 제일 좋다고 한다. 이유는 안 알려 준다.', '신뢰+1'],
       mate: ['{짝}만 눈을 감았다. 다시 찍자니까 {아이}이/가 그냥 두라고 했다. “원래 저 표정이잖아.”', '신뢰+1'],
-      kid: ['{아이}만 눈을 감았다. 지워 달라고 해서 지웠다고 했다. 아직 있다.', '부부+1'],
+      kid: ['{아이}만 눈을 감았다. 지워 달라고 해서 지웠다고 했다. 아직 있다. {짝} 폰에도 있다.', '부부+1'],
       two: ['셋 중에 둘이 눈을 감았다. 이렇게 찍기가 더 어려운 거라고 {짝}이/가 우긴다.', '부부+1'],
-      late: ['찍자는 말을 언제 할까 재다가 끝났다. 대신 의자에 앉아서 끝까지 봤다.'],
+      late: ['셋이 웃는 얼굴로 폰만 보다가 끝났다. “찍은 거 맞지?” {아이}이/가 물었다. 한 장도 없었다.'],
     },
     still: ['아무것도 안 하고 끝까지 봤다. “{나} 오늘 얌전하더라.” {아이}이/가 말했다. 칭찬이었다.', '신뢰+1'],
   }
@@ -915,7 +915,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
           mood: asking() || t - doneAt > 1.5 ? '' : got[on] === 'late' ? 'quiet' : 'cheer',
           talk: !asking() && t - doneAt < 0.6 && got[on] !== 'late',
         }),
-        gauge: () => ['입모양', starts.map((_, i) => (got[i] === 'good' ? 'good' : got[i] ? 'miss' : ''))],
+        gauge: () => ['입 모양', starts.map((_, i) => (got[i] === 'good' ? 'good' : got[i] ? 'miss' : ''))],
         end() {
           const n = (kind) => got.filter((x) => x === kind).length,
             wrong = n('wrong'),
@@ -2750,7 +2750,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       seal: '박수',
       face: 'smile',
       title: '짝짝짝짝짝!',
-      go: ['“잘했어!” 세 번 말하기', '“뭐, 잘하던데?” 하기', '“고생했어.” 한마디만 하기'],
+      go: ['“잘했어!” 세 번 말하기', '“뭐, 잘하던데?” 하기', '“배 안 고파?” 물어보기'],
       noise: 'success',
     },
     fail: {
@@ -2844,11 +2844,11 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     const hobs = [...new Set(next.acts.filter((a) => a.hob).map((a) => hobbies[a.hob][0]))].join(', '),
       subs = [...new Set(next.acts.filter((a) => !a.hob).map((a) => subjectName(skills.indexOf(a.stat))))].join(', ')
     const ways = [
-      hobs && `저녁에 ${particleOn(hobs)} 해 두${subs ? '거나' : '면'}`,
+      hobs && `‘일주일 저녁’에 ${particleOn(hobs)} 넣어 두${subs ? '거나' : '면'}`,
       subs && `${particleOn(subs)} 잘하면`,
     ].filter(Boolean)
     return (
-      `<p class="yr-next"><b>내년 가을은 ${tell(s, next.name)}</b>` + `<span>${ways.join(' ')} 덜 떨어요.</span></p>`
+      `<p class="yr-next"><b>내년 가을은 ${tell(s, next.name)}</b>` + `<span>${ways.join(' ')} 남들 앞에서 덜 떨어요.</span></p>`
     )
   }
   const particleOn = (word) => word + particle(word, '을/를')
@@ -2902,7 +2902,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   const moveAsk = (size) => say('partner', 'smile', size, '한 집만 물어보고 가자. 묻는 건 공짜잖아.')
   const moveFear = [
     '이사 가면 {친구}이랑/랑 학교 같이 못 가?',
-    '전학은 아니지? {친구}한테 뭐라 그래.',
+    '전학은 아니지? {친구}한테는 뭐라고 말해?',
     '전학은 싫어. 급식 자리 이제 겨우 잡았어.',
   ]
   const dealIntro = () =>
@@ -2949,7 +2949,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       // 보증금을 돌려받으면 은행이 먼저 줄을 선다. 이 줄이 빠지면 남는 돈이 안 맞아 보인다.
       (cash.repaid > 0 ? line('남은 대출 갚기', signed(-cash.repaid)) : '') +
       line('새 집 보증금', signed(-towns[i][1])) +
-      line('이삿짐과 복비', signed(-cash.cost)) +
+      line('이사비와 복비', signed(-cash.cost)) +
       (deal.draw ? line('은행에서 빌리는 돈', signed(deal.draw)) : '') +
       line(
         deal.after < 0 ? '모자라는 돈' : '이사하고 남는 돈',
@@ -2978,7 +2978,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     return chips(effectChips(s, toll.map(([k, d]) => k + (d > 0 ? '+' : '') + d).join(' ')))
   }
   // 이사 뒤의 보통 달. 진짜로 옮기지 않고 복사본에서만 셈한다. 몇 달이나 버티는지가 진짜로 궁금한 것이다.
-  const months = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열']
+  const months = ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열']
   function laterMonth(i, deal) {
     const after = structuredClone(s)
     Object.assign(after, { area: i, debt: deal.debt, 현금: deal.after })
@@ -2993,7 +2993,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   }
   const laterLines = (m, deal, line) =>
     line(
-      '그다음부터 다달이',
+      '매달 남는 돈',
       `${signed(monthMoney(s, true).net)} → <span class="yr-${m.net < 0 ? 'worse' : 'better'}">${signed(m.net)}</span>`,
     ) +
     (deal.debt
@@ -3028,7 +3028,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     noodleView(movedFrom(before, s))
   }
   const noodleSaid = [
-    '여기 내 방이야? {나}, 나 창문 쪽!',
+    '여기 내 방이야? {나}, 침대는 창문 쪽!',
     '그래서 와이파이 비밀번호 뭐야?',
     '학교까지 몇 분 걸려? 아, 나 방금 {나} 같았다.',
   ]
@@ -3077,14 +3077,14 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   // ── 새 학년 ───────────────────────────────────────────
   const yearLines = {
     2: '실내화가 또 작아졌다',
-    3: '최고 학년이 됐다. 급식도 1등이다',
+    3: '최고 학년이 됐다. 위에는 선생님뿐이다',
     4: '교복이 크다. 3년 입을 거라서',
     5: '“노크 좀”이 인사말이 됐다',
     6: '크다던 그 교복이 이제 짧다',
     7: '이번 교복은 딱 맞게 샀다. 우리도 배웠다',
-    8: '선배도 후배도 생겼다. 시간만 없다',
-    9: '달력을 뒤집어 걸었다',
-    10: '교복 없는 3월은 처음이다',
+    8: '선배도 있고 후배도 있다. 시간만 없다',
+    9: '텔레비전 소리가 반으로 줄었다',
+    10: '교복 없는 3월은 7년 만이다',
   }
   const yearCard = (z) =>
     `<div class="yr-year">${face('child', year(z) < 9 ? 'cheer' : 'school', narrow() ? 64 : 84, z)}` +

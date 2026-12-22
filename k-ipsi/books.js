@@ -99,7 +99,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
         const home = { ...recordFamily(entries[at]), turn: row[6] || 109 }
         const inside = `<span class="wallPicture">${albumImage(row[3], home)}</span><b>${row[0]}</b><small>${
           seen.count > 1
-            ? seen.count + '번 만났어요'
+            ? seen.count + '번 봤어요'
             : tell({ ...recordFamily({}), name: seen.name }, '{아이}네 집')
         }</small>`
         // 오래된 권은 사라졌어도 액자는 남는다. 그때는 결말 글만 다시 읽는다.
@@ -119,7 +119,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
           (found / all) * 100
         }%"></i></span></p>` +
           (found < all
-            ? '<p class="small">한 아이를 졸업시킬 때마다 액자가 하나씩 채워져요. 빈 액자 밑에 단서를 적어 뒀어요.</p>'
+            ? '<p class="small">새로운 결말을 볼 때마다 액자가 하나씩 채워져요. 빈 액자 밑에 단서를 적어 뒀어요.</p>'
             : '') +
           `<ul class="wall">${Object.entries(endings).map(frame).join('')}</ul>` +
           awardRow() +
@@ -163,7 +163,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       if (!old) return resume()
       ask(
         fromStart ? '처음부터 다시 키울까요?' : stamp(z) + '로 돌아갈까요?',
-        `지금 하던 ${tell(old, '{아이}네')} 집(${stamp(old)})은 ‘바로 전 저장’으로 옮겨 둬요. ` +
+        `지금 하던 ${tell(old, '{아이}네')} 이야기(${stamp(old)})는 ‘바로 전 저장’으로 옮겨 둬요. ` +
           '저장해 둔 세 칸과 졸업 앨범은 그대로 남아요.',
         resume,
         fromStart ? '처음부터 시작' : '이때로 가기',
@@ -193,7 +193,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
           (v, i) =>
             `<div class="slotCard${v ? '' : ' empty'}"><em>${i + 1}</em>` +
             `<div><b>${v ? stamp(v) : '빈칸'}</b><small>` +
-            (v ? summaryOf(v) : can ? '지금 이 순간을 넣어 둘 수 있어요.' : '게임 중에 저장할 수 있어요.') +
+            (v ? summaryOf(v) : can ? '지금 이 순간을 넣어 둘 수 있어요.' : '게임 중에만 저장할 수 있어요.') +
             '</small></div>' +
             row(
               (v ? btn('이때로 가기', () => returnTo(v), 'gold') : '') +
@@ -238,13 +238,13 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       )
     }
     const measures = [
-      ['trust', '나와 사이'],
-      ['other', '{짝}과/와 사이'],
+      ['trust', '나와 아이 사이'],
+      ['other', '{짝}과/와 아이 사이'],
       ['bond', '부부 사이'],
-      ['stress', '스트레스'],
-      ['tired', '피곤함'],
-      ['drive', '의욕'],
-      ['diligence', '꾸준함'],
+      ['stress', '아이 스트레스'],
+      ['tired', '아이 피곤함'],
+      ['drive', '아이 의욕'],
+      ['diligence', '아이 꾸준함'],
     ]
     // 해마다의 평균을 선 두 줄로. 색을 못 가려도 알아보게 한 줄은 끊어 그리고 끝에 이름과 숫자를 단다.
     function twoLines(rows, names) {
@@ -350,9 +350,9 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       const deeds = [
         ['아이 뜻대로 정한 계절', (r) => (r.counts?.seasons ? r.counts.pledges : null), (v) => v + '번'],
         ['데리러 간 달', (r) => r.counts?.rides, (v) => v + '달'],
-        ['통장이 빈 달', (r) => r.counts?.red, (v) => v + '달'],
+        ['통장이 마이너스였던 달', (r) => r.counts?.red, (v) => v + '달'],
         ['학원과 과외', (r) => r.money?.lessons, wonText],
-        ['키가 큰 만큼', grown, (v) => v + 'cm'],
+        ['그동안 자란 키', grown, (v) => v + 'cm'],
       ]
         .map(([t, get, show]) => [t, get(a), get(b), show])
         .filter(([, x, y]) => x != null || y != null)
@@ -380,7 +380,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
               measures
                 .map(([k, name]) =>
                   btn(
-                    together || k !== 'other' ? tell(recordFamily(a), name) : '남편·아내와 사이',
+                    together || k !== 'other' ? tell(recordFamily(a), name) : '남편·아내와 아이 사이',
                     () => redraw(k),
                     key === k ? 'on' : '',
                   ),
@@ -390,7 +390,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
               twoLines(rows, names) +
               '</div>'
             : '') +
-          (deeds.length ? '<div><h3>그동안 한 일</h3>' + twoBars(deeds) + '</div>' : '') +
+          (deeds.length ? '<div><h3>그동안 있었던 일</h3>' + twoBars(deeds) + '</div>' : '') +
           '</div>' +
           (a.letter && b.letter
             ? '<h3>편지의 마지막 줄</h3><div class="vs">' +
@@ -407,8 +407,8 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
     // ── 고등학생부터 시작하기 ──
     // 앞의 몇 해는 엔진이 저절로 흘려보낸다. 그동안의 사진과 성적과 통장을 그대로 물려받는다.
     const jumps = [
-      [84, '고1 3월부터', '졸업까지 세 해예요. 첫 내신 시험과 과목 고르기부터 함께해요.'],
-      [96, '고2 3월부터', '졸업까지 두 해예요. 원서 쓰는 날까지 한 해 반 남았어요.'],
+      [84, '고1 3월부터', '졸업까지 3년이에요. 첫 내신 시험과 과목 고르기부터 함께해요.'],
+      [96, '고2 3월부터', '졸업까지 2년이에요. 원서 쓰는 날까지 1년 반 남았어요.'],
     ]
     const gauges = ['신뢰', '열정', '성실', '피로', '스트레스']
     function grownFamily(plan, turn) {
@@ -449,11 +449,11 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
             .join('') +
           '</ul></div>' +
           '<div class="bookDeeds">' +
-          btn('다르게 지낸 집으로 바꾸기', () => jumpReady(plan, turn)) +
+          btn('지난 이야기 다시 뽑기', () => jumpReady(plan, turn)) +
           btn('여기서부터 시작하기', () => moveInto(z), 'gold primary') +
           '</div>' +
           (old && !old.end
-            ? `<p class="sub">하던 ${tell(old, '{아이}네')} 집(${stamp(old)})은 ‘바로 전 저장’에 남아요.</p>`
+            ? `<p class="sub">하던 ${tell(old, '{아이}네')} 이야기(${stamp(old)})는 ‘바로 전 저장’에 남아요.</p>`
             : '') +
           btn('학년 다시 고르기', () => jumpIntro(plan), 'text wide'),
       )

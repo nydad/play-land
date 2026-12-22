@@ -15,14 +15,14 @@ const acts = {
 const weekdays = ['월', '화', '수', '목', '금', '토', '일']
 const childDirs = {
   study: { name: '공부에 힘준다', line: '학원을 늘리고 진도를 당긴다.', good: '성적이 빨리 올라요', bad: '피곤하고 스트레스가 쌓여요' },
-  balance: { name: '골고루 간다', line: '공부도 놀기도 적당히.', good: '탈 없이 꾸준해요', bad: '눈에 띄게 오르지는 않아요' },
-  like: { name: '좋아하는 걸 밀어준다', line: '하고 싶은 일에 저녁을 더 준다.', good: '신이 나고 재능이 자라요', bad: '성적은 천천히 올라요' },
+  balance: { name: '골고루 한다', line: '공부도 놀기도 적당히.', good: '탈 없이 꾸준해요', bad: '눈에 띄게 오르지는 않아요' },
+  like: { name: '좋아하는 걸 밀어준다', line: '좋아하는 과목과 취미에 저녁을 더 쓴다.', good: '신이 나고 재능이 자라요', bad: '성적은 천천히 올라요' },
   easy: { name: '쉬엄쉬엄 간다', line: '학원을 줄이고 푹 쉰다.', good: '피곤이 풀려요', bad: '성적이 뒤로 밀려요' },
   save: { name: '돈을 아낀다', line: '인강과 혼자 공부로 버틴다.', good: '돈이 덜 들어요', bad: '혼자 하는 힘이 있어야 해요' },
 }
 const meRoles = {
-  near: { name: '아이 옆에 있는다', line: '저녁마다 데리러 가고 숙제를 봐준다.', good: '아이와 가까워져요', bad: '내 체력이 빠져요' },
-  work: { name: '돈을 더 번다', line: '야근과 주말 일을 받는다. 한 달에 45만 원.', good: '한 달 45만 원 더 벌어요', bad: '지치고 아이와 멀어져요' },
+  near: { name: '아이 옆에 있어 준다', line: '저녁마다 데리러 가고 공부할 때 간식을 챙긴다.', good: '아이와 가까워져요', bad: '내 체력이 빠져요' },
+  work: { name: '돈을 더 번다', line: '야근도 하고 주말 일도 받는다. 한 달에 45만 원.', good: '한 달 45만 원 더 벌어요', bad: '지치고 아이와 멀어져요' },
   info: { name: '정보를 모은다', line: '설명회와 모임에 나간다.', good: '배치표가 잘 보이고 학원을 잘 골라요', bad: '내 체력이 조금 빠져요' },
   us: { name: '우리 둘을 챙긴다', line: '부부가 같이 산책하고 밥을 먹는다.', good: '부부가 가까워지고 기운이 나요', bad: '한 달 8만 원 들어요' },
 }
@@ -443,15 +443,15 @@ function forecast(s, choice = {}, weeks = 12) {
   // 급한 것부터 적는다. 화면에는 앞의 둘만 보인다.
   if (lessons > ok + 1)
     warns.push(leak ? `수업이 너무 많아요. 한 달에 ${Math.round(money.tuition)}만 원을 내고 절반은 흘려요.` : '저녁마다 수업이에요. 아이와 멀어져요.')
-  if (s.현금 < 0) warns.push(net < 0 ? '통장이 벌써 마이너스예요. 이대로면 더 깊어져요.' : '통장이 마이너스예요. 이대로면 조금씩 메워요.')
+  if (s.현금 < 0) warns.push(net < 0 ? '통장이 벌써 마이너스예요. 이대로면 마이너스가 더 커져요.' : '통장이 마이너스예요. 이대로면 조금씩 메워져요.')
   else if (s.현금 + net * months < 0)
     warns.push(months > 3 ? Math.max(1, Math.ceil(s.현금 / -net)) + '달이면 통장이 비어요.' : '석 달 안에 통장이 마이너스가 돼요.')
-  if (z.피로 >= 72) warns.push('이대로면 코피가 나거나 쓰러질 수 있어요.')
-  else if (leak && lessons <= ok + 1) warns.push('너무 지쳐서 배워도 절반은 흘려요.')
-  else if (z.피로 >= 62) warns.push('많이 지쳐요. 시험 기간이 겹치면 탈이 나요.')
-  if (z.스트레스 >= 65) warns.push('스트레스가 위험해요. 학원을 빠지거나 문을 잠글 수 있어요.')
+  if (z.피로 >= 72) warns.push('이대로면 아이가 코피를 쏟거나 쓰러질 수 있어요.')
+  else if (leak && lessons <= ok + 1) warns.push('너무 지쳐서 배워도 절반은 흘려들어요.')
+  else if (z.피로 >= 62) warns.push('아이가 많이 지쳐요. 시험 기간이 겹치면 탈이 나요.')
+  if (z.스트레스 >= 65) warns.push('아이 스트레스가 너무 심해요. 학원을 빠지거나 문을 잠글 수 있어요.')
   if (z.체력 < 38) warns.push('내가 먼저 쓰러지겠어요.')
-  if (s.repeatMode !== 3 && z.board.filter((k) => /^(self|online)/.test(k)).length > 4) warns.push('혼자 하는 저녁이 너무 길어요. 금방 지루해져요.')
+  if (s.repeatMode !== 3 && z.board.filter((k) => /^(self|online)/.test(k)).length > 4) warns.push('혼자 공부하는 저녁이 너무 많아요. 금방 지루해져요.')
   if (s.현금 >= 0 && s.현금 + net * months >= 0 && net < 0) {
     // 다달이 새는 집과, 보통 달에는 남는데 보험이나 명절이 끼어 모자라는 계절은 다르다.
     const big = [...Array(months).keys()]
@@ -564,7 +564,7 @@ function monthMoney(s, plain = false) {
       ['생활비', -living],
       ['월세와 관리비', -housing],
       ['학원과 과외', -tuition],
-      ['놀고 먹고 배우는 데', -play],
+      ['취미와 가족 저녁', -play],
       ['차비', -rides],
       ['재수 비용', -repeat],
       [bill?.[0] || '', -(bill?.[1] || 0)],
@@ -715,7 +715,7 @@ function feedLine(s, act, extra = {}) {
     if (r.hob != null && r.hob !== extra.hob) continue
     if (r.if && !r.if(s)) continue
     const last = s.feed[i]
-    if (last != null && s.turn - last < 14) continue
+    if (last != null && (extra.fresh || s.turn - last < 30)) continue
     const score =
       roll(s, 'feed/' + s.week + '/' + act + i) +
       (last == null ? 2 : 0) +
@@ -803,8 +803,8 @@ function weekLines(s, nights) {
     s.week === 3 ? 'money' : 'sleep',
     [1, 2, 5, 9].includes(m) ? 'grandma' : 'neighbor',
   ]
-  if (roll(s, 'other/' + s.week) < 0.62 || !lines.length) {
-    const first = Math.floor(roll(s, 'other/kind/' + s.week) * others.length)
+  if (when === 0 || roll(s, 'other/' + s.week) < 0.62 || !lines.length) {
+    const first = when === 0 ? 1 : Math.floor(roll(s, 'other/kind/' + s.week) * others.length)
     for (let i = 0; i < others.length; i++) if (put(feedLine(s, others[(first + i) % others.length], { when }))) break
   }
   return lines
@@ -1332,13 +1332,13 @@ function relocate(s, index, loan) {
   // 초등과 중학교는 이사하면 전학이다. 고등학교는 먼 도시로 갈 때만 옮긴다.
   if (stage(s) < 2 || s.schoolArea !== was) s.flags.newSchool = s.turn
   applyEffects(s, '친구-9 피로+6 짝체력-8 체력-6')
-  note(s, towns[index][0] + '에서 맞은 첫날', '이사비로 ' + q.cost + '만 원이 들었다. 짜장면은 네 그릇을 시켰다.', 'moving', true)
+  note(s, towns[index][0] + '에서 맞은 첫날', '이사비로 ' + q.cost + '만 원이 들었다. 짜장면이 냉장고보다 먼저 집에 들어왔다.', 'moving', true)
   // 옛 동네에서 벌어지던 일은 두고 온다. 뒷이야기를 기다리던 사람에게는 그렇다고 말해 준다.
   const left = [...s.queue, ...s.due].filter((d) => d.id && storyOf(d.id) && !fits(s, storyOf(d.id)))
   s.queue = s.queue.filter((d) => !left.includes(d))
   s.due = s.due.filter((d) => !left.includes(d))
   const cut = left.find((d) => d.from)
-  if (cut) (s.papers ||= []).push({ kind: 'note', title: '두고 온 이야기', text: '‘' + cut.from.title + '’, 그다음은 이제 모른다.' })
+  if (cut) (s.papers ||= []).push({ kind: 'note', title: '두고 온 이야기', text: '‘' + cut.from.title + '’ 뒷이야기는 이제 들을 데가 없다.' })
   queueKey(s, 'z-moved', 1)
   // 최 실장은 이사 간 집에도 전화를 건다. 그 뒤로 다시 나와도 이상하지 않다.
   queueKey(s, 'z-moved-choi', 2)

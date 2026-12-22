@@ -4,7 +4,7 @@ const menus = [
   {
     name: '사회문제 탐구',
     field: 0,
-    topic: '우리 동네 버스는 왜 10시 반에 끊길까?',
+    topic: '우리 동네 막차는 왜 이렇게 빨리 끊길까?',
     exam: 3,
     rank: false,
   },
@@ -72,7 +72,7 @@ function assignSchool(s, pairs) {
   const way = {
     12: '걸어서 12분이다. 아침에 몇 분 더 잘 수 있는지부터 셌다.',
     28: '버스로 28분이다. 앉아서 가려면 7시 버스를 타야 한다.',
-    48: '지하철을 갈아타고 48분이다. 지망을 쓸 때는 아무도 그걸 안 세어 봤다.',
+    48: '지하철을 갈아타고 48분이다. 지망을 쓸 때는 아무도 시간을 안 재 봤다.',
   }[s.commute]
   note(s, s.school + ' 배정', tell(s, wish + ' ' + way), 'gate', true)
   return true
@@ -849,7 +849,7 @@ function startRetake(s, mode) {
     tell(
       s,
       [
-        '친구들이 입학식에 간 날 {아이}은/는 아홉 시에 책상에 앉았다. 열 시에 냉장고를 두 번 열었다.',
+        '친구들이 입학식에 간 날 {아이}은/는 아홉 시에 책상에 앉았다. 열 시가 되기 전에 냉장고를 두 번 열었다.',
         '{아이}이/가 독서실 자리를 끊어 왔다. 창가 자리는 비싸서 화장실 옆으로 했다고 한다.',
         '{아이}이/가 학원 첫날 도시락 두 개를 싸 갔다. 하나는 점심이고 하나는 저녁이다.',
         '기숙 학원 앞에 {아이} 짐을 내려 주고 왔다. 휴대폰을 맡기기 전에 온 문자는 “휴지 넣었어?”였다.',
@@ -865,7 +865,7 @@ const repeatOptions = [
   {
     title: '집에서 혼자',
     fee: 0,
-    info: '아침에 깨우는 사람이 나예요. 몸은 편한데 실력은 제일 더디게 늘어요.',
+    info: '아침에 깨우는 사람이 나예요. 아이 몸은 편한데 실력은 제일 더디게 늘어요.',
   },
   {
     title: '단과와 독서실',
@@ -968,7 +968,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
   // 처음과 마지막 시험처럼 한 번뿐인 날(first: 2)은 그보다 더 먼저다.
   function sayOnce(s, box, key, list, x) {
     const used = (s.flags[box] ??= []),
-      open = list.map((r, i) => ({ ...r, i })).filter((r) => !r.if || r.if(x, s))
+      open = list.map((r, i) => ({ ...r, i })).filter((r) => (!r.if || r.if(x, s)) && !(s.flags.separate >= s.turn && /[{]짝/.test(r.t)))
     const fresh = open.filter((r) => !used.includes(r.i)),
       pool = fresh.length ? fresh : open
     const most = Math.max(...pool.map((r) => +(r.first || 0)))
@@ -1004,7 +1004,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       first: 2,
       if: (x) => x.debut && x.mean < x.avg - 8,
-      t: '첫 시험이다. {짝}이/가 “처음이니까 괜찮아” 했다. 듣기 좋은 말인데 세 번이나 했다.',
+      t: '첫 시험이다. {짝}이/가 “처음이니까 괜찮아” 했다. {아이}한테 한 말인지 나한테 한 말인지 모르겠다.',
     },
     // 고등학교 첫 시험
     {
@@ -1020,7 +1020,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     // 마지막 시험
     {
       first: 2,
-      if: (x) => x.turn === 81,
+      if: (x) => x.turn === 80,
       t: '중학교 시험지를 다 버린다기에 한 장을 몰래 뺐다. 제일 잘 본 거다. 나도 사람이다.',
     },
     {
@@ -1047,7 +1047,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       first: true,
       if: (x, s) => steadyDay(x) && lessonsOf(s) >= 4,
-      t: '학원을 일주일에 {학원수} 번 가는데 점수는 그대로다. 최 실장은 “하나만 더 들으면 올라요” 한다.',
+      t: '일주일에 {학원수} 번을 돈 내고 배우는데 점수는 그대로다. 최 실장은 “하나만 더 들으면 올라요” 한다.',
     },
     {
       first: true,
@@ -1079,7 +1079,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.diff >= 4,
-      t: '“자랑 아니고 그냥 말하는 거야.” {오른}이/가 {오른차}점 올랐다. 그냥 말하기를 저녁에만 네 번 했다.',
+      t: '“자랑 아니고 그냥 말하는 거야.” {오른}이/가 {오른차}점 올랐다. {짝}이/가 들어오자 그냥 한 번 더 말했다.',
     },
     {
       if: (x, s) => x.diff >= 4 && lessonsOf(s) > 0,
@@ -1117,7 +1117,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       first: true,
       face: 'proud',
       if: (x) => !x.high && x.rows.every((r) => r.grade === 'A'),
-      t: '다섯 과목이 다 A다. “우리 반에 나 말고 네 명 더 있어.” 안 물어봤다.',
+      t: '다섯 과목이 다 A다. {짝}한테 사진을 찍어 보냈더니 “이거 우리 애 거 맞아?” 하고 답이 왔다.',
     },
     {
       if: (x) => x.high && x.diff >= 4,
@@ -1201,7 +1201,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       t: '집에서 채점한 것보다 3점 낮게 나왔다. 축하 치킨은 어제 벌써 다 먹었다.',
     },
     {
-      if: (x) => x.diff > -4,
+      if: (x) => x.diff > -4 && x.diff < 3,
       t: '“점수 먼저 들을래, 밥 먼저 먹을래?” 밥이라고 했다. 밥을 다 먹을 때까지는 사이가 좋았다.',
     },
     // 과목마다 있는 일
@@ -1227,7 +1227,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.rows[3].score >= 80,
-      t: '사회는 전날 외운 게 다 나왔다. “하루만 늦었으면 까먹었어.” 사흘 뒤에 물으니 정말이었다.',
+      t: '사회는 전날 외운 게 다 나왔다. “시험이 하루만 늦었어도 까먹었을걸.” 사흘 뒤에 물으니 정말이었다.',
     },
     {
       face: 'home',
@@ -1237,7 +1237,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     // 평균 이야기
     {
       if: (x) => x.avg <= 65 && x.mean < 84,
-      t: '“전교 평균이 {전교}점이래. 다 같이 망했어.” {아이}은/는 그게 위로가 된다. 솔직히 나도 된다.',
+      t: '“전교 평균이 {전교}점이래. 다 같이 망했어.” {아이}은/는 그게 위로가 된다고 한다. 솔직히 나도 그렇다.',
     },
     {
       if: (x) => Math.abs(x.mean - x.avg) < 3.5,
@@ -1272,11 +1272,11 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       face: 'sleepy',
       if: (x) => x.high,
-      t: '시험 끝난 날 {아이}은/는 열네 시간을 잤다. 깨워서 점수를 묻고 싶은 걸 다섯 번 참았다.',
+      t: '시험 끝난 날 {아이}은/는 열네 시간을 잤다. 점수를 물어보려고 깎아 둔 사과가 누렇게 변했다.',
     },
     {
       if: (x) => x.high,
-      t: '“{최저}은/는 {최저급}등급쯤 나올 거야.” 친구들끼리 벌써 계산을 끝냈다. 위로할 틈을 안 준다.',
+      t: '“{최저}은/는 {최저급}등급쯤 나올 거야.” 친구들끼리 벌써 계산을 끝냈다. 내가 낄 틈이 없다.',
     },
     {
       if: (x) => x.high && x.diff <= 0 && x.turn < 108,
@@ -1288,7 +1288,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.mean < x.avg + 6,
-      t: '{친구}이/가 전화해서 제 점수부터 불렀다. 그 덕에 {아이}도 말했다. 고마운 친구다.',
+      t: '{친구}이/가 전화해서 자기 점수부터 불렀다. 그 덕에 {아이}도 말했다. 고마운 친구다.',
     },
     {
       if: (x) => x.mean < 88,
@@ -1436,11 +1436,11 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x, s) => s.temper.social,
-      t: '선생님 말씀에 ‘친구가 많고 활발함’이라고 나왔다. 수업 시간에도 활발했다는 뜻이다.',
+      t: '선생님이 ‘친구가 많고 활발함’이라고 써 주셨다. 수업 시간에도 활발했다는 뜻이다.',
     },
     {
       if: (x, s) => s.자율 < 62,
-      t: '선생님 말씀에 ‘맡은 일을 끝까지 해냄’이라고 나왔다. 집에서는 본 적 없는 사람 얘기다.',
+      t: '성적표에는 ‘맡은 일을 끝까지 해냄’이라고 적혀 있다. 집에서는 본 적 없는 사람 얘기다.',
     },
     {
       if: (x, s) => s.temper.reason,
@@ -1456,7 +1456,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.count < 3 && x.rows.some((r) => r.grade === 'C'),
-      t: '“C가 몇 등이냐?” 등수는 없다고 했다. “그럼 잘한 거네.” 할머니 셈이 제일 좋다.',
+      t: '“C는 우리 때로 치면 ‘미’네.” {짝}이/가 말했다. “아름다울 미?” {아이}이/가 물었다. 틀린 말은 아니다.',
     },
     {
       if: (x) => x.low.grade === 'E',
@@ -1683,7 +1683,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       weight: 2,
       if: (s) => s.신뢰 >= 74,
-      t: '집에서 있었던 일을 발표 시간에 즐겨 말함. {나}이/가 방귀 뀐 일은 우리 반이 모두 앎.',
+      t: '집에서 있었던 일을 발표 시간에 즐겨 말함. ‘{나} 방귀 사건’은 우리 반이 모두 앎.',
     },
     {
       if: (s) => s.국어 > normOf(s) + 4,
@@ -1691,7 +1691,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (s) => s.성실 >= 58,
-      t: '숙제를 한 번도 빠뜨리지 않음. 친구들 숙제도 빠뜨리지 않게 불러 주다가 자리를 세 번 옮김.',
+      t: '숙제를 한 번도 빠뜨리지 않음. 친구들 숙제도 빠뜨리지 않게 불러 주다가 선생님 바로 앞자리로 옮김.',
     },
   ]
   // 성격과 요즘 상태에 맞는 두 문장. 같은 달에 다시 부르면 같은 글이, 다음 학기에는 다른 글이 나온다.

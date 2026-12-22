@@ -603,7 +603,7 @@ const { home, prologue, help } = (() => {
       kid: [57, 34, 1],
       ask: '저기, 도시락은…',
       say: '말 걸지 마. 외운 거 샌다.',
-      poke: ['수험표 챙겼지?', '세 번째 물어봤어.'],
+      poke: ['수험표 챙겼지?', '아까도 물어봤잖아.'],
     },
     {
       when: '스무 살 봄',
@@ -1044,7 +1044,7 @@ const { home, prologue, help } = (() => {
     const el = paint(
       `<div class="st st-make" data-step="${n}">
         <div class="st-top">${btn('◀ 뒤로', () => back(), 'st-small st-back-step')}
-          <ol class="st-road" aria-label="세 걸음 가운데 ${n + 1}번째">${stepNames
+          <ol class="st-road" aria-label="세 단계 가운데 ${n + 1}단계">${stepNames
             .map(
               (v, i) =>
                 `<li class="${i < n ? 'past' : ''}"${i === n ? ' aria-current="step"' : ''}>${v}</li>`,
@@ -1073,7 +1073,7 @@ const { home, prologue, help } = (() => {
   const calling = () => plan.name || givenNames[plan.girl][plan.pick[plan.girl]]
   const high = () => plan.goal === 'jump'
   // 우리말 이름은 '서윤이로', 영어 이름은 읽는 법을 알 수 없어 조사 없이 쓴다.
-  const settled = (n) => (/^[a-z]+$/i.test(n) ? `‘${n}’ 이름으로 할게요` : calledName(n) + '로 할게요')
+  const settled = (n) => (/^[a-z]+$/i.test(n) ? `‘${n}’, 이 이름으로 할게요` : calledName(n) + '로 할게요')
 
   // 첫 걸음. 새 교과서에 이름을 쓴다.
   // 지은 이름을 듣고 아이가 하는 말. 앞에 걸리는 것부터 쓴다.
@@ -1610,7 +1610,7 @@ const { home, prologue, help } = (() => {
     if (left < 0 && high()) return '고1이면 벌써 마이너스 통장이에요.'
     if (left < 0) return dry ? `이대로면 ${dry}에 통장이 비어요.` : '숨만 쉬어도 다달이 모자라요.'
     const n = Math.floor(left / lesson())
-    if (!n) return `학원은 일주일에 한 번만 가도 ${lesson()}만 원이에요.`
+    if (!n) return `학원은 일주일에 한 번만 가도 한 달에 ${lesson()}만 원이에요.`
     return n > 6 ? '날마다 학원에 보내도 남아요.' : `학원은 일주일에 ${times[n]} 번까지 보낼 수 있어요.`
   }
   const tone = (left) => (left < lesson() ? 'low' : left < lesson() * 7 ? 'mid' : 'high')
@@ -1671,7 +1671,7 @@ const { home, prologue, help } = (() => {
       $$('.st-about h2').textContent = pins[i][4]
       $$('.st-about p').textContent = v[6]
       $$('.st-ride p').innerHTML =
-        `버스로 <b>${v[3]}분</b>. 밤 10시에 끝나면 <b>${late < 23 * 60 ? 10 : 11}시 ${late % 60}분</b>에 와요.`
+        `큰 학원가까지 <b>${v[3]}분</b>. 밤 10시에 끝나면 <b>${late < 23 * 60 ? 10 : 11}시 ${late % 60}분</b>에 와요.`
       // 월급 한 줄을 생활비와 월세가 차례로 먹고, 남는 만큼이 학원비다. 모자라면 월세가 줄 밖으로 넘친다.
       const whole = Math.max(pay, base + rent),
         share = (n) => (Math.max(0, n) / whole) * 100 + '%'
@@ -1688,13 +1688,13 @@ const { home, prologue, help } = (() => {
           ? `<span>학원비는커녕</span> <b>▼ ${manwon(left)} 모자라요</b>`
           : `<span>학원비로 쓸 돈</span> <b>${left < lesson() ? '▼' : '▲'} ${manwon(left)}</b>`
       $$('.st-verdict').textContent =
-        verdict(cost) + (lent ? ' 모자란 보증금은 할머니가 보태 주세요. 이사 나올 때 돌려드려요.' : '')
+        verdict(cost) + (lent ? ' 모자란 보증금은 할머니가 보태 주신대요. 이사 나올 때 돌려드려요.' : '')
       postcard($$('.st-shot canvas'), i)
       // 버스는 새 길을 다시 달린다.
       const road = $$('.st-ride canvas').cloneNode()
       $$('.st-ride canvas').replaceWith(road)
       drawRide(road, v[3])
-      $$('.st-next b').textContent = v[0] + (high() ? '로 정했어요' : '에서 시작하기')
+      $$('.st-next b').textContent = v[0] + (high() ? '에 살았어요' : '에서 시작하기')
     }
     spots.forEach((b, i) =>
       b.addEventListener('click', () => {
@@ -2165,7 +2165,7 @@ const { home, prologue, help } = (() => {
     {
       ...couple,
       turns: ['left', 'right', 'left'],
-      text: '“여보, 옆 동 {이웃} 엄마가 그러는데 지금 시작해도 늦었대.”\n“뭘?” “…그건 못 물어봤어.”',
+      text: '“여보, {이웃} 엄마가 그러는데 지금 시작해도 늦었대.”\n“뭘?” “…그건 못 물어봤어.”',
     },
     {
       ...couple,
@@ -2532,7 +2532,7 @@ const { home, prologue, help } = (() => {
     ],
     [
       '일이 생기면 골라요',
-      '몇 달 뒤에 돌아오는 일도 있어요. 작은 일은 남편이나 아내에게 맡겨도 돼요.',
+      '내가 고른 것 때문에 몇 달 뒤에 또 일이 생기기도 해요. 작은 일은 남편이나 아내에게 맡겨도 돼요.',
       (p) => {
         p('#6f5a86', 0, 0, 96, 60)
         p('#2a1b33', 9, 6, 24, 24)
@@ -2568,10 +2568,10 @@ const { home, prologue, help } = (() => {
         .join('')}</ol>
       <details class="st-fold"><summary>저장은 어떻게 되나요?</summary><p>이 기기에 저절로 저장돼요. 다음에 들어오면
         ‘이어하기’가 맨 위에 보여요. 브라우저 기록을 지우면 저장도 함께 지워져요.</p></details>
-      <details class="st-fold"><summary>입시 규칙은 진짜인가요?</summary><p>2028학년도 대입을 바탕으로 줄였어요. 학교와 대학
+      <details class="st-fold"><summary>입시 규칙은 진짜인가요?</summary><p>2028학년도 대입 규칙을 간단하게 줄였어요. 학교와 대학
         이름은 지어낸 거예요. 진짜 원서를 쓸 때는 그해 모집 요강을 꼭 보세요.</p></details>
       <details class="st-fold"><summary>만든 방식과 글꼴</summary><p>도트 그림과 캔버스 효과, 합성음으로 만든 play land
-        게임이에요. 배경과 초상은 생성 도구로 만들었고, 조사 출처는 개발 문서에 있어요.</p>
+        게임이에요. 배경과 인물 그림은 이미지 생성 도구로 만들었고, 조사한 자료의 출처는 개발 문서에 있어요.</p>
         <p><small>Galmuri © 2019–2025 Lee Minseo (quiple@quiple.dev) · SIL OFL 1.1</small></p></details>
       ${btn('알겠어요', () => setClose(), 'gold wide')}`,
     )

@@ -142,10 +142,10 @@ function flowButtons() {
       flowToggle,
       'fl-play' + (flow.playing ? '' : ' gold'),
       false,
-      '스페이스 바로도 돼요',
+      '키보드 스페이스바를 눌러도 돼요',
     ) +
     btn(icon('fast', 22) + '<span>' + speedNames[flow.speed] + '</span>', flowFaster, 'speed' + flow.speed) +
-    btn(icon('hand', 22) + '<span>끼어들기</span>', nudgeSheet, can ? 'fl-can' : '', !can, can ? '이번 달에 한 번' : '다음 달에 다시 할 수 있어요') +
+    btn(icon('hand', 22) + '<span>끼어들기</span>', nudgeSheet, can ? 'fl-can' : '', !can, can ? '한 달에 한 번 할 수 있어요' : '다음 달에 다시 할 수 있어요') +
     btn(icon('compass', 22) + '<span>저녁 바꾸기</span>', () => seasonSheet(), '', s.repeatMode === 3 || finished(s)) +
     '</div>' +
     fridgeDoor(s)
@@ -240,7 +240,7 @@ function runWeek() {
   const slips = [...beat.slips]
   if (beat.month) slips.push({ kind: 'month', ...beat.month })
   if (beat.month?.cut?.length && !s.due.some((d) => d.id === 'h-limit'))
-    slips.push({ kind: 'note', title: '통장이 끝까지 찼다', text: '이번 달부터 못 다녀요: ' + (s.flags.cutNames || '학원') })
+    slips.push({ kind: 'note', title: '마이너스 통장이 한도까지 찼다', text: '이번 달부터 못 다녀요: ' + (s.flags.cutNames || '학원') })
   s.papers = [...slips, ...(s.papers || [])]
   save()
   flowWait(Math.max(span, showSlips(span * 0.94)), () => endWeek(beat))
@@ -290,10 +290,10 @@ function endWeek(beat) {
 // 말을 거는 일은 누가 먼저 부르는지에 맞춘다. 부르는 사람이 없는 장면은 '어?' 하고 멈춘다.
 const callers = {
   partner: '{짝}이/가 부른다',
-  partnerOnly: '{짝}이/가 있다',
+  partnerOnly: '{짝}이/가 집에 있다',
   grandma: '할머니가 부르신다',
   grandmaMe: '할머니가 부르신다',
-  boss: '부장님이 부른다',
+  boss: '박 부장이 부른다',
   moms: '누가 말을 건다',
   doctor: '진료실에서 부른다',
   couple: '어?',
@@ -307,7 +307,7 @@ const alarmWords = {
   letter: ['letter', 'letter', () => '종이 한 장이 왔다'],
   knock: ['knock', 'knock', () => '똑똑똑'],
   calendar: ['calendar', 'calendar', () => '달력에 동그라미가 있다'],
-  pay: ['pay', 'pay', () => '문자가 왔다. 돈 이야기다'],
+  pay: ['pay', 'pay', () => '돈 이야기다'],
   academy: ['academy', 'academy', () => '학원에서 연락이 왔다'],
   alert: ['alert', 'alert', () => '급한 연락이다'],
 }
@@ -342,7 +342,7 @@ const letterNames = { academy: '학원 알림', chat: '메시지', phone: '메�
 // 나 말고 둘 이상이 떠들면 단톡방이고, 하나면 그냥 메시지다.
 const formName = (v) =>
   v.form !== 'chat'
-    ? (v.form === 'letter' && letterNames[v.alarm]) || formNames[v.form]
+    ? (v.form === 'letter' && !v.crisis && letterNames[v.alarm]) || formNames[v.form]
     : new Set(v.lines.map(([from]) => from).filter((from) => !['나', parents(s)[0]].includes(from))).size > 1
       ? '단톡방'
       : '메시지'
@@ -587,7 +587,7 @@ function nudgeSheet() {
   resetView('story', false)
   navBar()
   sfx('page')
-  $('caption').innerHTML = `<div class="capHead">이번 달, 한 번은 끼어들 수 있다</div><p class="fl-text">${tell(s, '흘러가는 하루에 손을 하나 얹는다. 어떤 손을 {아이}이/가 좋아하는지는 해 봐야 안다.')}</p>`
+  $('caption').innerHTML = `<div class="capHead">이번 달, 한 번은 끼어들 수 있다</div><p class="fl-text">${tell(s, '보고만 있기 답답하면 하나를 골라서 한다. {아이}이/가 좋아할지 싫어할지는 해 봐야 안다.')}</p>`
   $('under').innerHTML =
     '<div class="fl-picks" style="--wait:0ms">' +
     list

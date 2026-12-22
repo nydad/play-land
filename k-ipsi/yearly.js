@@ -710,11 +710,14 @@ const {
   function pinnedForm(day, act) {
     const fall = fallOf(day),
       week = weekNames[scheduledTasks(s, s.turn + 1).find((t) => t.kind === 'stageday')?.week ?? 3],
+      // 가리키는 이름은 흐르는 화면의 단추 이름과 같아야 찾는다.
       way = act.hob
-        ? `그때까지 ‘일주일 저녁’ 표에 ${particleOn(hobbies[act.hob][0])} 넣어 두면 덜 떨어요.`
+        ? s.board.includes('hobby:' + act.hob)
+          ? `지금처럼 저녁에 ${particleOn(hobbies[act.hob][0])} 계속하면 {아이}이/가 무대에서 덜 떨어요.`
+          : `그때까지 ‘시간표 바꾸기’에서 저녁에 ${particleOn(hobbies[act.hob][0])} 넣어 두면 {아이}이/가 무대에서 덜 떨어요.`
         : skills.includes(act.stat)
-          ? `그때까지 ${subjectName(skills.indexOf(act.stat))} 실력이 오르면 덜 떨어요.`
-          : '너무 지친 채로 무대에 서지 않게만 해 주면 돼요.'
+          ? `그때까지 ${subjectName(skills.indexOf(act.stat))} 실력이 오르면 {아이}이/가 무대에서 덜 떨어요.`
+          : '{아이}이/가 너무 지친 채로 무대에 서지 않게만 해 주면 돼요.'
     enter(
       'form',
       { place: fall.at || 'living', who: fall.who || 'child', face: ['cheer', 'school', 'school'][level()] },
@@ -723,8 +726,8 @@ const {
     $('caption').innerHTML = `<p>${quote(tell(s, fall.paper))}</p>${wall()}`
     write(
       `<div class="yr-form yr-done"><h1>${tell(s, day.name)} 신청서</h1>` +
-        actCard(act, 0, () => {}).replace('yr-act', 'yr-act yr-signed') +
-        `<p class="yr-next"><b>무대는 10월 ${week}예요</b><span>${way}</span></p>` +
+        actCard(act, day.acts.indexOf(act), () => {}).replace('yr-act', 'yr-act yr-signed') +
+        `<p class="yr-next"><b>무대는 10월 ${week}예요</b><span>${tell(s, way)}</span></p>` +
         btn('냉장고에 붙이기', () => done(), 'yr-go') +
         '</div>',
     )
@@ -2982,11 +2985,11 @@ const {
     const hobs = [...new Set(next.acts.filter((a) => a.hob).map((a) => hobbies[a.hob][0]))].join(', '),
       subs = [...new Set(next.acts.filter((a) => !a.hob).map((a) => subjectName(skills.indexOf(a.stat))))].join(', ')
     const ways = [
-      hobs && `‘일주일 저녁’ 표에 ${particleOn(hobs)} 넣어 두${subs ? '거나' : '면'}`,
+      hobs && `‘시간표 바꾸기’에서 저녁에 ${particleOn(hobs)} 넣어 두${subs ? '거나' : '면'}`,
       subs && `${particleOn(subs)} 잘하면`,
     ].filter(Boolean)
     return (
-      `<p class="yr-next"><b>내년 가을은 ${tell(s, next.name)}</b>` + `<span>${ways.join(' ')} 남들 앞에서 덜 떨어요.</span></p>`
+      `<p class="yr-next"><b>내년 가을은 ${tell(s, next.name)}</b>` + `<span>${ways.join(' ')} ${tell(s, '{아이}이/가 무대에서 덜 떨어요.')}</span></p>`
     )
   }
   const particleOn = (word) => word + particle(word, '을/를')

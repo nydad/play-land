@@ -123,9 +123,12 @@
     justify-content: end;
     grid-template-columns: auto auto;
   }
+  /* 까닭이 없어도 긴 말은 네 줄이 되어 ‘나와 아이 사이’ 글을 덮는다. 낮은 창에서는 늘 줄인다. */
+  .fp .fp-top > .fp-say,
   .fp .fp-top > .fp-say:has(.fp-why b) {
     padding: 2px 8px 3px;
   }
+  .fp .fp-top > .fp-say .fp-words,
   .fp .fp-top > .fp-say:has(.fp-why b) .fp-words {
     font-size: 13px;
     line-height: 1.24;

@@ -139,12 +139,20 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     easy: '쉬게 웃기 기다리기 함께',
     save: '아끼기',
   }
+  // 아이한테 맡긴 것도 공부를 시킨 것도 아닌 날에는 다른 말로 댄다. 병원에 가면서 아이한테 맡겨 본다고 하지 않는다.
+  const wordsOf = (mark, chips) => {
+    const up = (...keys) => !chips || chips.some((c) => c.good && keys.includes(c.key))
+    if (mark === '맡기기' && !up('자율')) return ['내가 다 할 수는 없어서', '혼자 다 하려면 힘들어서']
+    if (mark === '밀기' && !up(...subjectKeys, '집중', '성실', '정보')) return ['이번에는 내 뜻대로 해 보려고', '지금 아니면 못 할 것 같아서']
+    return markWords[mark]
+  }
   const say = (s, key, list) => tell(s, pickOne(s, 'mind/why/' + key, [list].flat()))
   function reasonFor(s, key, cat, { t, way, asked, mark, free, chips }) {
-    const hot = (k) => t[k] > 0.25,
+    const ownWords = wordsOf(mark, chips),
+      hot = (k) => t[k] > 0.25,
       // 어떤 말은 그런 방식으로 골랐을 때만 맞다. 심각한 날에 신나 할 것 같다고 하지 않는다.
       only = (marks, ...words) => (marks.split(' ').includes(mark) ? words : []),
-      fitting = (marks, words) => (marks.split(' ').includes(mark) || !markWords[mark] ? words : markWords[mark]),
+      fitting = (marks, words) => (marks.split(' ').includes(mark) || !ownWords ? words : ownWords),
       name = {
         only: '고를 수 있는 게 이것뿐이라서',
         피로: hot('피로') ? ['{아이}이/가 많이 지쳐서', '{아이}이/가 피곤해 보여서'] : ['무리하지 않으려고', '덜 피곤한 쪽으로'],
@@ -152,7 +160,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         열정: hot('열정') ? ['{아이}이/가 기운이 없어서', '{아이} 기를 살려 주려고'] : ['{아이}이/가 힘을 냈으면 해서', '{아이} 기를 살려 주려고', ...only('웃기 돈 쉬게 함께', '기분이 좋아야 뭐든 하니까'), ...only('웃기 돈', '{아이}이/가 신나 할 것 같아서')],
         신뢰: hot('신뢰')
           ? ['{아이}과/와 서먹해서', '{아이}이/가 말을 안 해서', '더 멀어지기 전에']
-          : ['{아이} 편이 되어 주려고', '{아이}과/와 더 가까워지려고', ...only('웃기 돈', '{아이}한테 점수 좀 따려고'), ...(markWords[mark] || []), ...(markWords[mark] || [])],
+          : ['{아이} 편이 되어 주려고', '{아이}과/와 더 가까워지려고', ...only('웃기 돈', '{아이}한테 점수 좀 따려고'), ...(ownWords || []), ...(ownWords || [])],
         다른신뢰: ['{아이}이/가 {짝}과/와도 친해지라고'],
         부부: hot('부부') ? ['부부 사이가 서먹해서', '우리 부부도 챙겨야 해서'] : ['부부 사이도 챙기려고', '우리 부부가 편해야 집이 편해서', '{짝}이/가 서운해할까 봐'],
         체력: hot('체력') ? ['내가 너무 지쳐서', '나부터 쓰러질 것 같아서'] : ['내 몸도 챙기려고', '내가 덜 힘든 쪽으로', ...only('쉬게 기다리기 맡기기', '나도 좀 쉬고 싶어서')],
@@ -176,7 +184,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         약속: ['미리 정해 두면 편해서'],
       }[cat]
     // 급한 일이 아니면 절반은 무엇을 하는지에 맞는 말로 한다. 수치만 보고 대면 일과 겉돌 때가 있다.
-    if (name && t[cat] != null && markWords[mark] && roll(s, 'mind/plain/' + key) < (hot(cat) ? 0.2 : 0.5)) return say(s, key, markWords[mark])
+    if (name && t[cat] != null && ownWords && roll(s, 'mind/plain/' + key) < (hot(cat) ? 0.2 : 0.5)) return say(s, key, ownWords)
     if (name) return say(s, key, name)
     // 아이와 상관없는 일에 아이 말이라고 하거나, 성적과 상관없는 일에 공부 때문이라고 하지 않는다.
     const about = { study: [...subjectKeys, '집중', '성실', '정보'], like: ['신뢰', '열정', '스트레스', '피로', '자율', '친구'] }[way],
@@ -187,8 +195,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         ? wayWords.heart
         : roll(s, 'mind/voice/' + key) < 0.5
           ? wayWords[way]
-          : markWords[mark]
-      : markWords[mark] || (asked === 'heart' ? wayWords.heart : wayWords[way])
+          : ownWords
+      : ownWords || (asked === 'heart' ? wayWords.heart : wayWords[way])
     return say(s, key, words)
   }
 
@@ -252,13 +260,14 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       const mine = best.put[cat] || 0,
         mark = best.p.mark
       // 덤으로 붙은 것을 까닭으로 대면 엉뚱하게 들린다. 아이 얘기를 다 들어 준 날에 부부 사이 때문이라고 하지 않는다.
-      if (aside.has(cat) && mine < Math.max(...Object.keys(best.put).filter((k) => !silent.has(k)).map((k) => best.put[k]))) continue
+      if (aside.has(cat) && (best.p.chips?.[0]?.key !== cat || mine < Math.max(...Object.keys(best.put).filter((k) => !silent.has(k)).map((k) => best.put[k])))) continue
+      if (cat === '싫어함' && mark) continue
       // 돈 얘기는 돈을 아끼는 보기에만 한다.
       if (cat === '현금' && ['묻기', '맡기기', '웃기', '함께', '나서기', '쉬게'].includes(mark)) continue
       const
         gain = mine - mean(rest.map((r) => r.put[cat] || 0))
       // 고른 보기에 없는 것을 까닭으로 대려면 남들이 그만큼 나빠야 한다.
-      const heard = ['현금', '탈', '싫어함', '늘림'].includes(cat) ? gain : Math.min(gain, mine)
+      const heard = ['현금', '탈'].includes(cat) ? gain : Math.min(gain, mine)
       if (heard > 0.8) causes.push([cat, heard * (vague.has(cat) ? 0.7 : 1)])
     }
     if (!causes.length) return '방식'

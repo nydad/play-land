@@ -2899,10 +2899,18 @@
     flex: none;
     height: 9px;
   }
-  /* 하트 밑의 말이 아이 말과 겹친다. 떨리는 마음은 아이가 이미 말했으니 하트만 제목 옆에 둔다. */
+  /* 하트 밑의 말이 아이 말과 겹친다. 하트를 제목 옆으로 올리고, 무엇을 세는 하트인지 이름만 짧게 단다. */
   .yr-nerve {
     align-self: start;
-    margin-top: 5px;
+    row-gap: 2px;
+    margin-top: 3px;
+  }
+  .yr-nerve:before {
+    content: '자신감';
+    grid-column: 1/4;
+    font-size: 12px;
+    line-height: 1.3;
+    color: #5e4d5d;
   }
   #paper .yr-nerve small {
     position: absolute;

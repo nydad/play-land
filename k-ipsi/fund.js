@@ -34,7 +34,7 @@ function fundMonth(s, n) {
     fundBook(s, 0, '', 'miss')
     if (f.missed === 1 || f.missed === 3) f.say = 'miss' + f.missed
   }
-  // 1월을 닫을 때 넣는다. 말은 설이 있는 2월에 나온다.
+  // 설날이 든 1월을 닫을 때 넣는다. 말은 설을 쇠고 난 2월에 나온다.
   if (month(s) === 1) {
     s.대학통장 += 10
     fundBook(s, 10, '세뱃돈', 'gift')

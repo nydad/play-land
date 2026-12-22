@@ -573,13 +573,36 @@ function pickReason(s, p) {
   if (cost > 0 && s.현금 - cost < -150) return '통장에 돈이 모자라요. ' + cost + '만 원이 들어요.'
   return ''
 }
-// 탈이 나면 가장 아프게 잃는 것 하나. 과태료 사만 원과 육십만 원이 같은 말로 보이면 망설일 까닭이 없다.
-function lossOf(s, fx) {
-  const worst = effectChips(s, fx)
-    .filter((c) => !c.good)
-    .sort((a, b) => b.level - a.level || Math.abs(b.n) - Math.abs(a.n))[0]
-  if (!worst) return '일이 잘못될 수도 있어요'
-  return '일이 잘못되면 ' + worst.label + ' ' + (worst.text || (worst.up ? '▲' : '▼').repeat(worst.level))
+// 일이 잘못되면 보통 결과보다 가장 크게 나빠지는 것 하나. 어차피 잃는 것을 되풀이하면 두 번 잃는 줄 안다.
+// plain 은 보통 때 바뀌는 값이다. word 는 ‘지면’, ‘떨어지면’처럼 그 일에 맞는 말이고, 없으면 ‘일이 잘못되면’이다.
+function lossOf(s, risk, plain) {
+  const was = new Map(effectChips(s, plain).map((c) => [c.key, c])),
+    now = new Map(effectChips(s, risk.fx).map((c) => [c.key, c]))
+  const worse = []
+  for (const key of new Set([...now.keys(), ...was.keys()])) {
+    const a = was.get(key),
+      b = now.get(key),
+      gap = (b?.n || 0) - (a?.n || 0)
+    if (!gap || badWhenHigh.includes(key) !== gap > 0) continue
+    const { label, up } = a || b,
+      size = Math.abs(gap),
+      // 돈은 십만 원만 더 나가도 짜증 조금보다 먼저 알아야 한다.
+      [mid, big] = moneyKeys.includes(key) ? [10, 50] : statSteps[key] || [4, 7],
+      more = size >= big ? 3 : size >= mid ? 2 : 1
+    if (b && !b.good) {
+      // 화살표 수가 보통 때와 같으면 보는 사람에게는 같은 말이다.
+      if (!b.text && a && !a.good && a.level >= b.level) continue
+      const also = b.text && a && !a.good ? '까지' : ''
+      worse.push([more + 0.5, size, label + ' ' + (b.text || (b.up ? '▲' : '▼').repeat(b.level)) + also])
+    } else if (more > 1) {
+      const still = label + particle(label, '은/는') + ' 그대로예요',
+        less = label + particle(label, '이/가') + ' 덜 ' + (/사이$/.test(label) ? '좋아져요' : up ? '올라요' : '줄어요')
+      const cash = b ? `통장에 ${b.n}만 원만 들어와요` : '들어올 돈이 안 들어와요'
+      worse.push([more, size, (b || a).text ? cash : b ? less : still])
+    }
+  }
+  if (!worse.length) return '일이 잘못될 수도 있어요'
+  return tell(s, risk.word || '일이 잘못되면') + ' ' + worse.sort((a, b) => b[0] - a[0] || b[1] - a[1])[0][2]
 }
 const riskOf = (s, p) => {
   if (!p.risk) return 0
@@ -591,19 +614,17 @@ function openStory(s, item) {
   if (!e) return null
   // 먼저 적힌 보기가 늘 좋은 답이 되지 않도록 집마다 차례를 섞는다. i 는 이야기에 적힌 자리다.
   const seat = e.pick.map((_, i) => roll(s, 'seat/' + e.id + i, 0))
+  // 아이가 좋아하거나 싫어하는 줄 알게 된 방식은 그 몫까지 넣어 보여 준다.
+  const liked = (p) => (childCares(s, e, p) && likeFx[s.known[p.mark]]) || ''
   const picks = e.pick
     .map((p, i) => ({
       i,
       say: tell(s, p.say),
       mark: p.mark,
-      // 아이가 좋아하거나 싫어하는 줄 알게 된 방식은 그 몫까지 넣어 보여 준다.
-      chips: effectChips(
-        s,
-        [p.fx, childCares(s, e, p) && likeFx[s.known[p.mark]]].filter(Boolean).join(' '),
-      ).filter((c) => Math.abs(c.n) > 0.5),
+      chips: effectChips(s, p.fx + ' ' + liked(p)).filter((c) => Math.abs(c.n) > 0.5),
       why: pickReason(s, p),
-      risk: riskOf(s, p) > 0.02 && lossOf(s, p.risk.fx),
-      board: p.board ? tell(s, boardWords(s, p.board)) : '',
+      risk: riskOf(s, p) > 0.02 && lossOf(s, p.risk, p.fx),
+      board: p.board ? tell(s, boardWords(s, boardOps(p))) : '',
       rule: ruleRow(e.id, i)?.months || 0,
       bond: bondOf(p.fx),
       like: (childCares(s, e, p) && s.known[p.mark]) || 0,
@@ -641,6 +662,8 @@ function openStory(s, item) {
     echo: item.from ? { ...item.from, when: stamp({ turn: item.from.turn }) } : null,
   }
 }
+// 글에 요일이 적힌 보기는 boardDay 로 그 요일을 정해 둔다.
+const boardOps = (p) => (p.boardDay == null ? p.board : p.board + '@' + p.boardDay)
 // 고르면 시간표가 어떻게 바뀌는지 미리 적는다. 그만둘 저녁이 없으면 아무 말도 하지 않는다.
 function boardWords(s, ops) {
   const has = (what) => s.board.some((k) => k === what || splitSlot(k)[0] === what),
@@ -658,6 +681,9 @@ function boardWords(s, ops) {
     name(op.slice(1)) +
     (list.length > 2 ? ' 전부 그만둬요' : ' 둘 다 그만둬요') +
     ` (달마다 ${sum(list.map((k) => slotCost(s, k)))}만 원 덜)`
+  // 요일이 정해진 저녁은 요일까지 적는다.
+  const more = (what, day) =>
+    name(what) + particle(name(what), '이/가') + (day ? ` ${weekdays[day]}요일에` : ' 일주일에') + ' 하루 늘어요' + monthly(what)
   return [...new Set(all)]
     .map((op) =>
       op[0] === '-' && gone(op).length > 1
@@ -666,7 +692,7 @@ function boardWords(s, ops) {
           ? tired && '제일 힘든 요일 하루는 저녁에 쉬어요'
           : op[0] === '-'
             ? has(op.slice(1)) && name(op.slice(1)) + ' 하나를 그만둬요' + monthly(op.slice(1), true)
-            : name(op.slice(1)) + particle(name(op.slice(1)), '이/가') + ' 일주일에 하루 늘어요' + monthly(op.slice(1)),
+            : more(...op.slice(1).split('@')),
     )
     .filter(Boolean)
     .join(', ')
@@ -821,7 +847,7 @@ function choose(s, item, i, his = false) {
   if (s.fund) fundMoved(s, moved, view.title.replace(/[“”]/g, ''))
   const rule = slipped ? null : addRule(s, e.id, i)
   if (r.goal) s.goal = { id: goalOf(s), turn: s.turn, ...(r.goal === 'near' ? { near: nearGoal(s) } : {}) }
-  const board = p.board ? changeBoard(s, p.board).map((t) => tell(s, t)) : []
+  const board = p.board ? changeBoard(s, boardOps(p)).map((t) => tell(s, t)) : []
   const told = his && handedRow(e),
     say = told ? '' : tell(s, p.say),
     then = tell(s, told ? told.did : r.then)
@@ -935,7 +961,7 @@ function nudgeList(s) {
       hint: tell(s, n.hint),
       chips: effectChips(s, n.fx),
       why: pickReason(s, n),
-      risk: riskOf(s, n) > 0.02 && lossOf(s, n.risk.fx),
+      risk: riskOf(s, n) > 0.02 && lossOf(s, n.risk, n.fx),
       like: (childCares(s, n, n) && s.known[n.mark]) || 0,
     }))
 }

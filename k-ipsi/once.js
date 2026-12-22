@@ -366,20 +366,23 @@ function onceOffer(s) {
   // 돈이 거의 안 드는 카드는 통장이 마이너스인 집에도 온다.
   return onceDirs.find((c) => c.when(s) && (onceCost(c) < 13 || s.현금 > onceCost(c) + 60)) || null
 }
-// 한정 카드가 앉을 자리. 석 달을 셈해 보고 가장 못한 카드를 내보낸다.
-// 아이가 바란 카드, 돈 아끼는 카드, 지난 계절에 고른 카드, 힘든 철에 힘이 되는 카드는 그대로 둔다.
+// 한정 카드가 앉을 자리. 석 달을 셈해 보고 지금 이 집에 가장 덜 필요한 카드를 내보낸다.
+// 공부 카드는 언제나 남긴다. 아이가 바란 카드, 지난 계절에 고른 카드, 힘든 철에 힘이 되는 카드도 그대로 둔다.
+// 돈 아끼는 카드는 통장이 얇거나 다달이 모자라는 집에만 꼭 있어야 한다.
 function onceSeat(s, rows) {
-  const helps = spellOf(s)?.help?.dir || []
+  const helps = spellOf(s)?.help?.dir || [],
+    tight = s.현금 < 200 || rows.some((r) => r.key === s.dir && r.net < 0),
+    must = ['study', s.wishDir, ...(tight ? ['save'] : [])]
   const worth = (r) =>
     r.total / 2 +
     r.change.열정 / 8 +
     r.change.신뢰 / 4 -
     (r.change.피로 + r.change.스트레스) / 8 +
     r.net / 60
-  const keep = (list) => rows.filter((r) => !list.includes(r.key)),
-    must = [s.wishDir, 'save', s.dir],
-    open = keep([...must, ...helps])
-  return (open.length ? open : keep(must)).reduce((a, b) => (worth(b) < worth(a) ? b : a)).key
+  const open = [[...must, s.dir, ...helps], [...must, s.dir], must]
+    .map((list) => rows.filter((r) => !list.includes(r.key)))
+    .find((list) => list.length)
+  return open.reduce((a, b) => (worth(b) < worth(a) ? b : a)).key
 }
 // 고른 그 자리에서 돈을 내고, 뒷이야기를 부른다. 안 고른 카드는 앨범에 한 줄로 남는다.
 function settleOnce(s, key) {
@@ -437,7 +440,7 @@ const betDeeds = [
   [
     '제 밥그릇은 제가 치우기',
     '“대신 내 밥그릇은 내가 치울게. 컵도.”',
-    '밥그릇은 석 달 내내 제가 치웠다. {짝} 그릇까지 들고 가면서 말했다. “이건 서비스.”',
+    '{아이}은/는 석 달 내내 자기 밥그릇을 스스로 치웠다. {짝} 그릇까지 들고 가면서 말했다. “이건 서비스.”',
     '밥그릇은 싱크대 근처까지 왔다. 컵은 책상 위에 네 개가 모여 있었다.',
   ],
   [
@@ -634,7 +637,7 @@ const storiesOnce = [
         say: '“천장에 있는 등을 보고 가 봐”',
         mark: '밀기',
         fx: '집중+4 꾸준+4 의욕-3',
-        then: '{아이}은/는 거실에 누워 형광등을 보면서 팔을 돌렸다. 9월에 다시 갔을 때는 똑바로 헤엄쳤다. 대신 끝에서 벽에 머리를 박았다. 등은 봤는데 벽은 못 봤다고 한다.',
+        then: '{아이}은/는 거실에 누워 형광등을 보면서 팔을 돌렸다. 다음 주에 다시 갔을 때는 똑바로 헤엄쳤다. 대신 끝에서 벽에 머리를 박았다. 등은 봤는데 벽은 못 봤다고 한다.',
         place: 'living',
         face: 'giggle',
       },

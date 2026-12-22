@@ -35,7 +35,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
         ? '입시 정보를 모으면 보여요'
         : look.near && look.gap && look.now < look.top
           ? `${rungs[look.now + 1][0]}까지 ${look.gap}점 더`
-          : `또래 100명 중 ${look.rank}등쯤`
+          : `또래 ${crowd}명 중 ${look.rank}등쯤`
   function ladderRow(s, pace) {
     if (!pinned(s)) return ''
     const look = ladder(s, pace),
@@ -199,7 +199,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
       [spot, mood] = words[look.greed]
     return (
       `<div class="fr-sheet"><div class="fr-side"><p class="fr-now">${headline(s, look)}${
-        look.clear && still && !sent ? `이에요. 또래 100명 중 ${look.rank}등쯤 해요.` : ''
+        look.clear && still && !sent ? `이에요. 또래 ${crowd}명 중 ${look.rank}등쯤 해요.` : ''
       }</p>` +
       (still
         ? `<p class="fr-wish"><i class="fr-magnet">♥</i><span>하트 자석은 <b>내 욕심</b>이에요. ${

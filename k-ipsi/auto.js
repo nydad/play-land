@@ -230,7 +230,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       const why = yes
         ? ['어디서 본 것 같아서', '다들 그렇게 말해서', '맞는 말 같아서']
         : ['아무래도 이상해서', '처음 듣는 얘기라서', '그럴 리가 없어서']
-      return { el: two[yes ? 0 : 1], why: pickOne(s, 'auto/rumor/' + n, why) }
+      // 하나는 같이 생각해 보고, 나머지 둘은 빨리 넘긴다. 보기만 하는 사람에게는 길다.
+      return { el: two[yes ? 0 : 1], why: pickOne(s, 'auto/rumor/' + n, why), quick: n > 0 }
     },
     clash(item) {
       const r = mind(item)

@@ -140,12 +140,33 @@ function drawLines(hint = '') {
         const now = i === flow.lines.length - 1,
           mark = l.out == null ? '' : `<em class="out${l.out}">${nightMarks[l.out][1]}</em>`
         const chips = now && l.moved?.length && typeof chipRow === 'function' ? chipRow(movedChips(s, l.moved)) : ''
-        // 지난 줄은 끝 문장만 남긴다.
-        return `<li class="${now ? 'now' : ''}">${quoted(now ? l.text : sentences(l.text).at(-1))} ${mark}${chips}</li>`
+        return `<li class="${now ? 'now' : 'past'}">${quoted(l.text)} ${mark}${chips}</li>`
       })
       .join('') +
     (hint ? `<li class="now soft">${hint}</li>` : '') +
     '</ul>'
+  fitLines()
+}
+// 지난 줄은 통째로 흐리게 남긴다. 칸 높이는 그대로 두고, 자리가 모자라면 뒤 문장부터 뺀다.
+// 남은 글이 늘 첫 문장에서 시작해 문장 끝에서 끝나야 무슨 일이었는지 읽힌다.
+function fitLines() {
+  const box = $('caption'),
+    list = box.querySelector('.fl-lines'),
+    past = list.querySelector('.past')
+  if (!list.offsetHeight) return
+  const room = box.clientHeight - parseFloat(getComputedStyle(box).paddingBottom) - 5
+  if (past) {
+    const row = parseFloat(getComputedStyle(past).lineHeight),
+      most = innerWidth > 810 ? 3 : 2,
+      over = () => list.offsetHeight > room || Math.round((past.offsetHeight - 4) / row) > most
+    for (const parts = sentences(flow.lines[0].text); over() && parts.length > 1; ) {
+      parts.pop()
+      past.innerHTML = quoted(parts.join('').trim())
+    }
+    if (over()) past.remove()
+  }
+  // 그래도 넘치는 긴 줄은 글자를 조금 줄인다.
+  list.classList.toggle('snug', list.offsetHeight > room)
 }
 // 따옴표 안의 말만 색을 달리한다.
 // 닫는 따옴표 뒤에 바로 붙은 말(“싫어”라고)은 다음 줄로 떨어지지 않게 묶는다.
@@ -166,7 +187,15 @@ function flowButtons() {
       false,
       '키보드 스페이스바를 눌러도 돼요',
     ) +
-    btn(icon('fast', 22) + '<span>' + speedNames[flow.speed] + '</span>', flowFaster, 'speed' + flow.speed) +
+    // 지금 얼마나 빠른지를 불 켜진 화살표 수로 보여 준다. 이름만 적으면 누르면 그렇게 되는 단추로 읽힌다.
+    btn(
+      `<i class="fl-gear" aria-hidden="true">${speedNames.map((_, n) => `<u${n <= flow.speed ? ' class="lit"' : ''}></u>`).join('')}</i>` +
+        `<span class="fl-pace"><small>빠르기</small> <b>${speedNames[flow.speed]}</b></span>`,
+      flowFaster,
+      'speed' + flow.speed,
+      false,
+      `지금 빠르기는 ‘${speedNames[flow.speed]}’예요. 누르면 ‘${speedNames[(flow.speed + 1) % 4]}’로 바뀌어요`,
+    ) +
     btn(icon('hand', 22) + '<span>끼어들기</span>', nudgeSheet, can ? 'fl-can' : '', !can, can ? '한 달에 한 번 할 수 있어요' : '다음 달에 다시 할 수 있어요') +
     btn(icon('compass', 22) + '<span>시간표 바꾸기</span>', () => seasonSheet(), '', s.repeatMode === 3 || finished(s)) +
     '</div>' +

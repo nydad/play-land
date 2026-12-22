@@ -326,7 +326,7 @@ const {
             [atSchool, '실내화 한 짝을 학교에 두고 왔다'],
             '젤리 하나를 셋으로 나눠 준다',
             '{친구} 집 저녁 반찬까지 안다',
-            '가방 바닥에서 지난달 가정통신문이 나왔다',
+            '가방 밑에서 지난달 안내문이 나왔다',
             '우산을 세 개째 잃어버렸다',
           ],
         ],
@@ -1007,21 +1007,47 @@ const {
   // 숫자가 왜 이런지. 이야기에서 크게 움직인 것은 calendar.js 의 choose 가 s.why 에 적어 둔다.
   // 적힌 것이 없으면 엔진이 그 수치를 끌고 가는 까닭을 같은 조건에서 읽는다.
   const recent = ['이번 달', '지난달', '두 달 전']
-  // 얼굴 밑은 한두 줄뿐이라 긴 제목은 띄어 쓴 자리에서 끊는다. 따옴표가 한쪽만 남지 않게 한다.
-  const shorten = (name) => {
-    if (name.length <= 11) return name
-    const space = name.lastIndexOf(' ', 10),
-      head = name.slice(0, space > 4 ? space : 10).replace(/[,. ]+$/, '')
-    const open = ['“”', '‘’'].find(([a, b]) => head.lastIndexOf(a) > head.lastIndexOf(b))
-    return head + '…' + (open?.[1] || '')
+  // 얼굴 밑은 한두 줄뿐이다. 이야기 제목이 다 안 들어가면 자르지 않고, 무엇에 관한 일이었는지만 말한다.
+  const topicWords = {
+    학교: '학교 일로',
+    가족: '가족 일로',
+    돈: '돈 문제로',
+    이웃: '이웃 일로',
+    학원: '학원 일로',
+    친구: '친구 일로',
+    몸: '건강 문제로',
+    부부: '우리 부부 일로',
+    집: '집에 생긴 일로',
+    꿈: '진로 이야기로',
+    입시: '입시 이야기로',
+    놀이: '놀다가 생긴 일로',
+    직장: '회사 일로',
+    사춘기: '사춘기 일로',
+    폰: '휴대폰 일로',
+    할머니: '할머니 일로',
+    사랑: '좋아하는 애 일로',
+    명절: '명절에 있던 일로',
   }
+  // s.why 에는 제목만 남아 있어 이야기책에서 주제를 되찾는다. 전에 저장한 판도 그대로 읽힌다.
+  const topics = new Map()
+  const topicOf = (s, name) => {
+    const at = s.seed + '/' + name
+    if (!topics.has(at))
+      topics.set(at, [...storyBook().all.values()].find((e) => e.title === name || tell(s, e.title) === name)?.topic)
+    return topics.get(at)
+  }
+  // 띄어쓰기와 따옴표는 반 글자가 안 된다. 상자 한 줄과 말풍선 두 줄에 들어가는 만큼만 제목을 쓴다.
+  const wide = (text) => text.replace(/[ ‘’“”.,]/g, '').length + text.replace(/[^ ‘’“”.,]/g, '').length * 0.35
+  const roomy = { child: 14.5, me: 9.6, partner: 9.6, couple: 13 }
   // 짧은 이름이면 '지난달 야근 때문에', 이야기 제목이면 따옴표로 묶어 '지난달 ‘전단지 돌리는 {아이}’ 일로'.
-  const because = (s, { say, from }) => {
+  const because = (s, { say, from }, who) => {
     const when = recent[limit(s.turn - from, 0, 2)],
-      name = tell(s, say)
-    if (/^[가-힣 ]{1,7}$/.test(name) && !/([다요까니고서며면지기]|[^가-힣]달)$/.test(name)) return `${when} ${name} 때문에`
-    const title = shorten(name)
-    return `${when} ${/[“”‘’]/.test(title) ? title : `‘${title}’`} 일로`
+      name = tell(s, say),
+      plain = /^[가-힣 ]{1,7}$/.test(name) && !/([다요까니고서며면지기]|[^가-힣]달)$/.test(name),
+      full = when + ' ' + (plain ? name + ' 때문에' : (/[“”‘’]/.test(name) ? name : `‘${name}’`) + ' 일로')
+    if (wide(full) <= roomy[who]) return full
+    const topic = topicWords[topicOf(s, name)]
+    return topic ? when + ' ' + topic : when + '에 있던 일로'
   }
   const outings = (s) => s.board.filter((k) => acts[splitSlot(k)[0]].out).length
   const roots = {
@@ -1065,7 +1091,7 @@ const {
     부부: (s) => [
       [apart(s), '따로 지내서'],
       [s.현금 < 0, '돈 때문에'],
-      [monthsSince(s, 'us') >= 5, `둘이 외출 못 한 지 ${monthsSince(s, 'us')}달 돼서`],
+      [monthsSince(s, 'us') >= 5, `둘이 외출한 지 ${monthsSince(s, 'us')}달 돼서`],
       [s.role === 'work', '야근 때문에'],
     ],
   }
@@ -1077,7 +1103,7 @@ const {
       .map((key) => [key, s.why?.[key]])
       .filter(([key, w]) => w?.say && s.turn <= w.until && (hurts(key, w.by) || state(key, s[key]) === 'good'))
       .sort(([a, x], [b, y]) => hurts(b, y.by) - hurts(a, x.by) || Math.abs(y.by) - Math.abs(x.by))[0]
-    if (told) return [told[0], told[1].by > 0, because(s, told[1])]
+    if (told) return [told[0], told[1].by > 0, because(s, told[1], who)]
     const rank = (key) => ['good', 'mid', 'bad'].indexOf(state(key, s[key]))
     for (const key of [...keys].sort((a, b) => rank(b) - rank(a))) {
       const root = rank(key) && roots[key](s).find(([ok]) => ok)
@@ -2097,7 +2123,7 @@ const {
     const cards = rows.map(
       (r) =>
         `<li><span>${subject(r.sub)}</span><b>${r.score}</b>` +
-        `<em>${r.grade ?? ''}</em>${change(r.diff)}</li>`,
+        `<em>${/등급쯤$/.test(r.grade ?? '') ? '내신 ' : ''}${r.grade ?? ''}</em>${change(r.diff)}</li>`,
     )
     return `<ul class="fp-marks" style="--n:${rows.length}">${cards.join('')}</ul>`
   }

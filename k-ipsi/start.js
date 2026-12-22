@@ -1712,7 +1712,7 @@ const { home, prologue, help, careerStep } = (() => {
         left < 0
           ? `<span>학원비는커녕</span> <b>▼ ${manwon(left)} 모자라요</b>`
           : `<span>학원비로 쓸 돈</span> <b>${cost.nights ? '▲' : '▼'} ${manwon(left)}</b>`
-      $$('.st-verdict').textContent = verdict(cost) + (lent ? ' 모자란 보증금은 할머니가 빌려주신대요.' : '')
+      $$('.st-verdict').textContent = verdict(cost) + (lent ? ' 모자란 보증금은 할머니가 빌려주세요. 다달이 갚지 않고 이사 나갈 때 돌려드려요.' : '')
       postcard($$('.st-shot canvas'), i)
       // 버스는 새 길을 다시 달린다.
       const road = $$('.st-ride canvas').cloneNode()

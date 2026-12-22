@@ -280,13 +280,8 @@
   color: #b9a8c9;
   padding: 2px 0;
 }
-/* 지난 줄은 한 줄로만 남긴다. 여러 줄이면 위에서 반쯤 잘려 보인다. */
-.fl-lines li:not(.now) {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.fl-lines li:not(.now) :is(.chipRow, em) {
+/* 지난 줄은 몇 줄까지 남길지 flow.js 의 fitLines 가 정한다. */
+.fl-lines .past em {
   display: none;
 }
 .fl-lines .now {
@@ -294,6 +289,10 @@
   line-height: 1.65;
   color: #fff4d5;
   animation: fl-in 0.32s both;
+}
+.fl-lines.snug .now {
+  font-size: 15px;
+  line-height: 1.5;
 }
 .fl-lines .soft {
   color: #f7dbb6;
@@ -360,6 +359,34 @@
   min-height: 48px;
   padding: 6px 4px;
   font-size: 14px;
+}
+/* 지금 빠르기. 작은 글이 이름이고 큰 글이 지금 값이다. */
+.fl-gear {
+  display: flex;
+  gap: 3px;
+}
+.fl-gear u {
+  width: 8px;
+  height: 14px;
+  background: #6d6390;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.fl-gear .lit {
+  background: #ff9d3c;
+}
+.fl-pace {
+  display: grid;
+  justify-items: center;
+  line-height: 1.15;
+}
+#under .fl-pace small {
+  margin: 0;
+  font-size: 11px;
+  color: #cbc2e2;
+}
+#under .fl-pace b {
+  font: inherit;
+  white-space: nowrap;
 }
 #under .fl-bar .gold {
   background: var(--sun);
@@ -874,8 +901,16 @@
   .fl-week small {
     display: none;
   }
+  /* 지금 줄 셋에 지난 줄 둘까지 들어가는 높이 */
   #book[data-view='flow'] #caption {
-    height: 128px;
+    height: 148px;
+  }
+  .fl-gear {
+    margin-bottom: 3px;
+  }
+  .fl-gear u {
+    width: 7px;
+    height: 12px;
   }
   /* 짝이 봐 준 일은 띠를 낮추고 그만큼 글 자리를 키운다 */
   .fl-pass.over {
@@ -885,7 +920,7 @@
   }
   #book[data-view='flow']:has(.fl-pass.over) #caption {
     height: auto;
-    min-height: calc(128px + var(--tall, 64px) - 54px);
+    min-height: calc(148px + var(--tall, 64px) - 54px);
   }
   .fl-lines .now {
     font-size: 16px;

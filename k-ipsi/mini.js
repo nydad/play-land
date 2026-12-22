@@ -3543,8 +3543,12 @@ function rubricView(item = {}) {
       ['천천히', 'fast'],
       ['앞 보고', 'down'],
     ]
-  let hits = 0
+  let hits = 0,
+    signed = 0, // 손짓을 한 번이라도 했나
+    helped = 0, // 그 가운데 맞은 손짓
+    timed = false
   function board(slow) {
+    timed = !slow
     play(scene, name, '내일이 발표다. {아이}이/가 텔레비전 앞에 섰다.')
     write(
       '<div class="mini-top"><span>' +
@@ -3584,8 +3588,10 @@ function rubricView(item = {}) {
     }
     function sign(i) {
       if (over || fixed) return
+      signed++
       if (signs[i][1] === kind) {
         hits++
+        helped++
         fixed = time
         sfx('good')
         pop('said', '좋아', 'good')
@@ -3661,6 +3667,16 @@ function rubricView(item = {}) {
     const n = hits >= 6 ? 3 : hits >= 4 ? 2 : hits >= 2 ? 1 : 0
     if (year(s) > 6) s.portfolio += n * 0.33
     s.flags.presentation = n
+    // 구경만 했거나 손짓이 다 틀렸으면 아이는 고칠 데를 모르는 채로 끝난다.
+    if (timed && !helped)
+      return award(
+        signed ? '손짓이 다 틀린 발표 연습' : '구경만 한 발표 연습',
+        signed
+          ? '내가 손짓을 할 때마다 {아이}이/가 발표를 멈췄다. “그거 아니라니까.” 맞게 한 손짓이 하나도 없었다. {아이}은/는 방에 들어가서 처음부터 혼자 다시 했다.'
+          : '발표가 끝날 때까지 나는 손짓을 한 번도 안 했다. {아이}이/가 물었다. “{나}, 듣긴 들은 거야?” 어디를 고쳐야 할지 모르겠다면서 방에 들어가 밤늦게까지 혼자 연습했다.',
+        '성실+2 스트레스+3',
+        { place: 'living', who: 'child', face: 'sulky' }
+      )
     const after = [
       '다음 날 {아이}이/가 말했다. “목소리가 작다고 선생님이 옆에 서 주셨어. 둘이 발표하는 것 같았어.”',
       '“3분짜리를 1분 50초에 끝냈어. 우리 반 신기록이래.” {아이}이/가 웃었다. 나는 못 웃었다.',
@@ -3721,7 +3737,8 @@ function experimentView() {
   // 라면 물인 줄 알고 부은 찬물 때문에 양말 컵이 14도쯤 뚝 떨어진다.
   const sock = (min) => (min >= 5.4 ? cool(0.045, min) - 13.6 : cool(0.045, min)),
     bare = (min) => cool(0.085, min)
-  let points = 0
+  let points = 0,
+    asleep = false // 시계가 도는 판에서 한 번도 안 눌렀나
   function board() {
     play(scene, '밤 9시, 부엌', '컵 두 개에 뜨거운 물을 부었다. 하나에는 내 양말을 신겼다.')
     write(
@@ -3780,7 +3797,9 @@ function experimentView() {
     let min = 0,
       next = 0,
       opened = false
+    asleep = true
     const hit = () => {
+      asleep = false
       if (next >= marks.length) return
       const gap = Math.abs(min - marks[next])
       if (min < marks[next] - 0.6) {
@@ -3889,8 +3908,10 @@ function experimentView() {
           ? ''
           : points >= 3
             ? ' 다만 온도를 제때 못 읽어서 나머지 숫자는 들쭉날쭉했다.'
-            : ' 다만 온도 잴 때를 거의 다 놓쳐서 그 줄 말고는 볼 게 없었다.'),
-      '성실+2 ' + (score >= 7 ? '열정+3' : '자율+2') + (add === 2 ? ' 체력-2 피로+2' : ''),
+            : asleep
+              ? ' 다만 온도는 한 번도 제때 못 읽어서 그 줄 말고는 볼 게 없었다.'
+              : ' 다만 온도 잴 때를 거의 다 놓쳐서 그 줄 말고는 볼 게 없었다.'),
+      '성실+2' + (score >= 7 ? ' 열정+3' : asleep ? '' : ' 자율+2') + (add === 2 ? ' 체력-2 피로+2' : ''),
       { place: 'lab', who: 'child', face: score >= 7 ? 'proud' : 'school' },
       null,
       score >= 9
@@ -4249,6 +4270,14 @@ function interviewView() {
     const net = good - slips,
       n = net >= 8 ? 2 : net >= 5 ? 1 : 0
     s.flags.interview = n
+    // 말이 흘러나오는 동안 하나도 안 빼 줬으면 외운 말을 그대로 들고 간다.
+    if (!slow && !good)
+      return award(
+        '외운 말을 다 하고 온 면접',
+        '연습 때 나는 외운 말을 하나도 안 빼 줬다. {아이}은/는 면접에 가서 그 말을 다 했다고 한다. “교수님이 그건 누가 써 줬냐고 물으셨어.” 뭐라고 대답했냐고 물었더니 {아이}이/가 나를 봤다.',
+        '체력-2 스트레스+3',
+        { place: 'interviewRoom', who: 'child', face: 'quiet' }
+      )
     award(
       ['외운 말이 남은 면접', '반은 내 말이었던 면접', '내 말로 한 면접'][n],
       (again
@@ -4508,7 +4537,8 @@ function boxesView() {
   ]
   const muse = ['“음…”', '“여기서 두 개 빼고…”', '“아니다. 다시.”', '“하나만 더 옮기면…”']
   const results = []
-  let slow = false
+  let slow = false,
+    moved = 0 // 내가 옮긴 연필
   function round(n) {
     if (n === sets.length) return finish()
     const goal = 5 + Math.floor(roll(s, 'goal' + n) * 2),
@@ -4577,6 +4607,7 @@ function boxesView() {
         sfx('bad')
         shake('boxes')
       } else {
+        moved++
         box[held]--
         box[i]++
         sfx('pop')
@@ -4622,6 +4653,13 @@ function boxesView() {
     })
   }
   function finish() {
+    if (!slow && !moved)
+      return award(
+        '{아이} 혼자 두 판을 푼 저녁',
+        '나는 연필을 한 자루도 안 옮겼다. 두 판 다 {아이}이/가 이겼는데 좋아하지는 않았다. “{나}은/는 안 했잖아. 그건 이긴 게 아니지.” 설거지는 내가 했다.',
+        '수학+1 체력-1',
+        { place: 'kitchen', who: 'me', face: 'quiet' }
+      )
     const has = (k) => results.includes(k),
       last = results.at(-1)
     const dishes =
@@ -4760,11 +4798,22 @@ function calmView(site) {
           '{짝}이/가 들어오면서 그 물을 벌컥벌컥 마셨다. “어, 물 떠 놨네. 고마워.”',
         ]
   let right = 0,
-    noise = 0
+    noise = 0,
+    idle = true // 떠오르는 생각을 한 번도 안 건드렸나
   const finish = () => {
     // 아무거나 다 눌러 터는 손에는 운이 덜 붙는다.
     const hits = Math.max(0, 4 - noise)
     s.flags.prayerOffered = true
+    if (idle)
+      return award(
+        '딴생각만 한 기도',
+        '눈을 뜨니 10분이 지나 있었다. 카드값이랑 재활용 내놓는 날이랑 점심 메뉴를 생각했다. {아이} 시험 잘 보게 해 달라는 말은 {빈자리}에야 겨우 했다.'.replace(
+          '{빈자리}',
+          home ? '일어나기 직전' : '나오는 길'
+        ),
+        '행운+1 예민-2',
+        scene
+      )
     award(
       noise > 3 ? '반은 딴생각이었던 기도' : '딴생각이 적었던 기도',
       '눈을 뜨니 10분이 지나 있었다. ' +
@@ -4884,6 +4933,7 @@ function calmView(site) {
   function touch(bit) {
     if (bit.done) return
     bit.done = true
+    idle = false
     if (bit.good) {
       noise++
       sfx('bad')
@@ -4901,6 +4951,7 @@ function calmView(site) {
     if (!n) {
       right = 0
       noise = 0
+      idle = false
       play(scene, spot, line)
     }
     const [text, good] = thoughts[n]

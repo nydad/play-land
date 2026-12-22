@@ -1183,7 +1183,7 @@ const {
                 '“학원비만 <학원비>. 이거 차로 치면 뭔지 알아? …말하지 말걸. 나도 지금 알았네.”',
               ],
               [
-                money.extra >= 500,
+                money.own >= 500,
                 '“당신 야근 자청한 거 {아이}한테는 회사가 바쁘다고 했지? 걔 다 알아. 그날마다 방 불 끄고 자는 척했어.”',
               ],
               [
@@ -1217,6 +1217,17 @@ const {
             ],
       ),
     )
+  }
+
+  // 월급 말고 더 번 돈을 번 사람마다 나눈다. 내가 고르지 않은 야근을 내가 했다고 하면 안 된다.
+  function earnings(s) {
+    const mine = earnedByMe(s),
+      both = s.costs.주말일 || 0
+    return [
+      ['내가 야근해서 더 번 돈', mine],
+      ['둘이 주말 일로 더 번 돈', both],
+      [tell(s, '{짝}이/가 일해서 더 번 돈'), Math.max(0, s.costs.추가소득 - mine - both)],
+    ].filter(([, v]) => v)
   }
 
   // 영수증 밑에 적는 두 줄. 오늘 나간 돈이 어디서 왔는지, 쉬던 연금은 어떻게 됐는지.
@@ -3025,7 +3036,7 @@ const {
       apart: livedAs(s).apart,
       keepsakes: s.keepsakes,
       heights: s.heights || [],
-      cost: c ? offerCosts(s, c) : null,
+      cost: c ? offerCosts(s, c) : s.junior ? offerCosts(s, s.junior) : null,
       signature: day,
       trait: tell(s, trait),
       echo: tell(s, habit),
@@ -3072,6 +3083,8 @@ const {
       rides: s.costs.이동,
       fun: s.costs.여가,
       extra: s.costs.추가소득,
+      own: earnedByMe(s),
+      earned: earnings(s),
       lent: s.flags.lent || 0,
     })
     money.notes = moneyNotes(s, s.end.cost, s.end.loan || 0, money.lent)
@@ -3268,7 +3281,8 @@ const {
       line('모두 더하면', total, 'total') +
       '</ul><ul>' +
       // 더 번 돈은 키운 값에서 빼지 않는다. 빼면 빠듯한 집은 아이를 키워 돈을 번 것처럼 나온다.
-      (m.extra ? line('밤과 주말에 더 번 돈', m.extra) : '') +
+      // 예전에 끝난 가족에게는 누가 벌었는지 적은 칸이 없다.
+      (m.earned || [['밤과 주말에 더 번 돈', m.extra]]).map(([k, v]) => (v ? line(k, v) : '')).join('') +
       (m.cash >= 1 ? line('통장에 남은 돈', m.cash) : plain('통장에 남은 돈', '없음')) +
       line('집 보증금', m.deposit) +
       (m.lent ? line('그 가운데 할머니 돈', m.lent, 'part') : '') +

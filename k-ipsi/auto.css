@@ -117,12 +117,7 @@ html.au[data-au='play'] main {
 html.au[data-au='play'] .ad-foot {
   bottom: var(--au);
 }
-/* 넓은 화면의 가족 판은 제자리에 있으므로 건드리지 않는다. */
-@media (min-width: 811px) and (max-height: 779px) {
-  html.au[data-au='play'] #paper .sn-acts:not(.sn-go) {
-    bottom: var(--au);
-  }
-}
+/* 넓은 화면의 가족 판은 제자리에 있으므로 건드리지 않는다. 계절 화면에서는 띠가 왼쪽 칸에만 있어서 오른쪽 단추도 올리지 않는다. */
 @media (max-width: 810px) {
   html.au[data-au='play'] #paper:has(> .fp),
   html.au[data-au='play'] #book[data-view='season'] #under {
@@ -144,9 +139,25 @@ html.au[data-au='play'] .ad-foot {
 /* 넓은 화면에서는 왼쪽 칸 아래에 놓는다. 오른쪽 가족 판은 바닥까지 글이 있어서 가운데에 두면 덮는다. */
 @media (min-width: 1100px) {
   html.au[data-au='play'] #auto {
-    left: calc(50% - 604px * var(--zoom, 1));
+    left: max(12px, 50% - 604px * var(--zoom, 1));
     width: 500px;
     transform: none;
+  }
+}
+/* 계절 화면의 오른쪽에는 저녁 칸과 단추가 바닥까지 있다. 좁은 창에서도 띠를 왼쪽 칸에 놓는다. */
+@media (min-width: 811px) and (max-width: 1219px) {
+  html.au[data-au='play']:has(#book[data-view='season']) #auto {
+    left: 12px;
+    width: clamp(330px, 41vw - 12px, 500px);
+    transform: none;
+  }
+}
+@media (min-width: 811px) {
+  html.au[data-au='play'] #book[data-view='season']:is([data-sn='hello'], [data-sn='pick']) {
+    padding-bottom: 0;
+  }
+  html.au[data-au='play'] #book[data-view='season']:is([data-sn='report'], [data-sn='react']) #shell {
+    min-height: calc(100vh / var(--zoom, 1) - 186px - var(--au));
   }
 }
 
@@ -303,16 +314,24 @@ html.au .fl-picks {
 #auto-spot .au-chip {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 44px;
+  position: relative;
+  gap: 5px;
+  min-height: 0;
   margin: 0;
-  padding: 4px 11px 6px 9px;
-  font-size: 14px;
+  padding: 2px 8px 3px 6px;
+  font-size: 13px;
+  line-height: 1.5;
   color: #fff4d5;
   background: #2b2747e6;
   border: 2px solid #17162d;
   border-radius: 8px;
   box-shadow: none;
+}
+/* 그림 속 사람을 가리지 않게 작게 그리되, 손가락이 닿는 자리는 넓게 둔다. */
+#auto-spot .au-chip::before {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
 }
 
 #auto-spot .au-live {

@@ -440,7 +440,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
   const daySay = {
     evening: {
       good: ['“이참에 {과목} 하는 날도 만들까?”', '잘된 김에 {과목} 하는 저녁을 하루 늘린다', '“{과목} 하는 날만 하루 늘리면 되겠다”'],
-      bad: ['{과목} 하는 저녁을 하루 늘린다', '“{과목} 하는 날을 하루 만들자”', '저녁 시간표를 펴고 {과목}을/를 넣는다'],
+      bad: ['{과목} 하는 저녁을 하루 늘린다', '“{과목} 하는 저녁을 늘려 보자”', '저녁 시간표를 펴고 {과목}을/를 넣는다'],
     },
     hear: {
       good: ['“{과목}은/는 어떻게 올린 거야?”', '{과목} 얘기를 끝까지 듣는다', '“{과목} 비결이 뭐야?” 하고 묻는다'],
@@ -1361,6 +1361,21 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
     return why.length ? why.join(', ') + ' 더 나왔어요.' : ''
   }
 
+  // 다 뒤집은 뒤에도 남는 한 줄. 시험 전날 밤에 고른 것이 점수에 얼마나 보탬이 됐는지 적는다.
+  function nightPaid(slip) {
+    const e = s.eve
+    if (e?.turn !== slip.turn || !e.pick) return ''
+    if (e.pick === 'study')
+      return e.add && slip.rows[e.sub]?.score < 100
+        ? `시험 전날 같이 본 ${slip.rows[e.sub].sub}에서 ${e.add}점 더 나왔어요.`
+        : ''
+    if (e.pick === 'sleep') {
+      const back = sum((e.back || []).filter((_, k) => slip.rows[k]?.score < 100))
+      return back > 0 ? `시험 전날 일찍 재운 덕에 다섯 과목을 합쳐 ${back}점 더 나왔어요.` : ''
+    }
+    return tell(s, '시험 전날 갖다준 과일로 점수가 오르지는 않았지만, {아이}이/가 고마워했어요.')
+  }
+
   function marksView(item) {
     const slip = item.slip?.rows ? item.slip : lostSlip(s)
     if (!slip) return done()
@@ -1486,7 +1501,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
             (help ? `<p class="ed-help">${icon('hand', 18)} <span>${help}</span></p>` : ''),
         )
       })
-      const more = help ? 700 : 0
+      const more = help ? 1100 : 0
       wait(roll + (more + (rest ? 600 + said.length * 28 : 1300)) * pace(), rest ? '다음 장 뒤집기' : '다 봤다')
     }
 
@@ -1538,6 +1553,9 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
             ? `<div class="ed-learnt">${chipRow(movedChips(s, heard.moved))}` +
               (heard.tip ? `<p class="fl-extra learn">${icon('hand', 18)} <span>${heard.tip}</span></p>` : '') +
               '</div>'
+            : (nightPaid(slip) && `<p class="ed-help">${icon('hand', 18)} <span>${nightPaid(slip)}</span></p>`)) +
+          (heard
+            ? ''
             : won
               ? `<div class="ed-learnt">${chipRow(movedChips(s, day.won.moved))}` +
                 `<p class="fl-extra">${icon('calendar', 18)} <span>` +

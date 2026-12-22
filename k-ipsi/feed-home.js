@@ -4,9 +4,9 @@
 //   hush  무거운 일이 있던 주의 줄       away  아이가 어학연수나 기숙 캠프에 가 있는 동안의 줄
 //   spell 힘든 철(spells.js)에 보이는 줄   grew  한 과목이 한 칸 올라선 달의 줄
 // 끝에는 feed.js 의 하는 일(exam, school, study 들)에 보태는 줄이 있다. 저장한 판이 줄 번호를 기억해서 새 줄은 맨 뒤에 넣는다.
-// 명절 줄은 명절이 든 주에만 나온다. 그달에 명절 이야기를 겪는 집에는 안 나온다. 집마다 추석이 한 번이다.
+// 명절 줄은 명절이 든 주(설날은 1월 넷째 주, 추석은 9월 넷째 주)에만 나온다. 그달에 명절 이야기를 겪는 집에는 안 나온다. 집마다 추석이 한 번이다.
 const feastWeek = (s) =>
-  (month(s) === 9 ? s.week === 3 : s.week <= 1) &&
+  s.week === 3 &&
   ![...s.queue.map((q) => q.id), ...Object.keys(s.seen).filter((id) => s.seen[id] === s.turn)].some(
     (id) => id === 'f-envelopes' || storyOf(id)?.topic === '명절',
   )
@@ -581,7 +581,7 @@ const homeLines = [
   { act: 'mood', mood: '부부--', st: [0, 1, 2], place: 'room', who: 'family', face: 'sleepy', run: 'sleep',
     emote: '...', light: 'night',
     t: '밤에 {아이}이/가 열이 났다. {짝}과/와 며칠 만에 말을 했다. “약은?” “먹였어.” 새벽에 열이 내리자 할 말도 없어졌다.' },
-  { act: 'mood', mood: '부부--', st: [0, 1, 2], months: [2, 9], if: feastWeek, place: 'door', who: 'family',
+  { act: 'mood', mood: '부부--', st: [0, 1, 2], months: [1, 9], if: feastWeek, place: 'door', who: 'family',
     face: 'uneasy', run: 'rest', emote: '...', light: 'day',
     t: '명절 아침이다. {짝}은/는 {시댁}에, 나는 {친정}에 따로 가기로 했다. 신발을 신은 {아이}이/가 물었다. “나는 누구 따라가?”' },
   { act: 'mood', mood: '부부--', place: 'kitchen', who: 'meOnly', run: 'rest', emote: '...', light: 'dusk',
@@ -1060,7 +1060,7 @@ const homeLines = [
   { act: 'mood', mood: '처짐', st: [0], place: 'library', who: 'me', face: 'shy', run: 'rest', emote: '...',
     fx: '신뢰+1',
     t: '도서관에서 {아이}이/가 4학년 {약한과목} 책을 골라 표지가 안 보이게 뒤집어 들었다. 나는 요리책을 골라 그 위에 얹었다.' },
-  { act: 'mood', mood: '처짐', st: [0], months: [3, 4, 9, 10], place: 'paper', who: 'meOnly', run: 'rest',
+  { act: 'mood', mood: '처짐', st: [0], months: [3, 4, 9, 10], place: 'kitchen', who: 'meOnly', run: 'rest',
     emote: '!',
     t: '{약한과목}을/를 방과 후에 더 가르쳐 준다는 안내문을 {아이}이/가 손톱만 하게 접어 왔다. 펴서 식탁에 뒀더니 아침에 도로 접혀 있다.' },
   { act: 'mood', mood: '처짐', st: [0, 1], place: 'grandma', who: 'grandma', face: 'shy', run: 'talk',
@@ -1231,7 +1231,7 @@ const homeLines = [
   { act: 'hush', st: [0], months: [2, 3, 4, 5, 6, 7, 9, 10, 11, 12], place: 'gate', who: 'me', face: 'quiet',
     run: 'walk', light: 'day', fx: '신뢰+1',
     t: '교문까지 {아이} 손을 잡고 걸었다. 다른 날은 {아이}이/가 모퉁이에서 손을 뺀다. 오늘은 교문 앞에서 내가 먼저 놓았다.' },
-  { act: 'hush', st: [0], place: 'paper', who: 'me', face: 'focus', run: 'rest',
+  { act: 'hush', st: [0], place: 'living', who: 'me', face: 'focus', run: 'rest',
     t: '식탁에 퍼즐을 펴고 {아이}과/와 둘이 맞췄다. 다 맞췄는데 {아이}이/가 며칠만 그대로 두자고 했다. 저녁은 거실 바닥에서 먹었다.' },
   { act: 'hush', st: [0], place: 'door', who: 'me', face: 'quiet', run: 'walk', light: 'dusk',
     t: '회사에서 두 시간 일찍 나왔다. {아이}이/가 왜 벌써 왔냐고 물었다. 그냥 왔다고 했더니 내 가방을 받아 들었다.' },
@@ -1354,7 +1354,7 @@ const homeLines = [
     light: 'night',
     t: '{짝} 외투 주머니에서 주말 일자리 전단지가 나왔다. 반듯하게 접혀 있었다. 도로 넣어 두고, 헐거운 단추만 새로 달아 줬다.' },
   { act: 'spell', spell: 'money', phase: 1, st: [0, 1], months: [3, 4, 5, 6, 7, 9, 10, 11, 12],
-    place: 'paper', who: 'me', face: 'uneasy', run: 'talk', emote: '돈',
+    place: 'living', who: 'me', face: 'uneasy', run: 'talk', emote: '돈',
     t: '{아이}이/가 체험 학습비 안내문을 {짝} 말고 나한테 줬다. “{다른부모} 요즘 피곤하잖아.” 벌써 다 아는 얼굴이었다.' },
   { act: 'spell', spell: 'money', phase: 2, place: 'office', who: 'meOnly', run: 'rest', emote: '♥',
     light: 'day', fx: '부부+1',
@@ -1532,7 +1532,7 @@ const homeLines = [
   { act: 'grew', st: [1], sub: 0, lv: 4, place: 'living', who: 'family', face: 'proud', run: 'talk',
     emote: '!', light: 'night',
     t: '탐정 영화를 보던 {아이}이/가 “저 사람 거짓말해. 아까 창문이 닫혀 있었잖아” 했다. 영화가 끝나기 전에 그 사람이 잡혔다.' },
-  { act: 'grew', st: [2, 3], sub: 0, lv: 4, if: (s) => s.repeatMode !== 3 || s.sat, place: 'paper', who: 'me',
+  { act: 'grew', st: [2, 3], sub: 0, lv: 4, if: (s) => s.repeatMode !== 3 || s.sat, place: 'living', who: 'me',
     face: 'focus', run: 'talk', emote: '반짝',
     t: '{아이}이/가 보험 약관을 소리 내어 읽었다. 보험금이 나오는 것과 안 나오는 것을 갈라 줬다. 가입한 지 6년 만에 무슨 보험인지 알았다.' },
   // 수학

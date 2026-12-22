@@ -382,63 +382,129 @@
 .sn-spell[data-state='gone'] {
   background: #e6dfd3;
 }
-/* 이대로 가면 원서 쓸 때 어디쯤인지. 냉장고 배치표를 줄인 것이다. */
+/* 이대로 가면 원서 쓸 때 어디쯤인지. 냉장고 배치표를 줄인 것이다. 노란 칸은 아직 갈 수 있는 곳, 빨간 바늘은 지금 이대로의 자리다. */
 .sn-reach {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 8px 0 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  gap: 5px 10px;
+  margin: 9px 0 0;
 }
 .sn-reach[hidden] {
   display: none;
 }
-.sn-reach .sn-cap {
+.sn-reach p {
+  margin: 0;
+  font: 400 13px/1.4 Gal, monospace;
   white-space: nowrap;
+  color: #e6d3e4;
 }
+#book .sn-reach b,
 .sn-reach b {
-  margin-left: auto;
-  font: 700 14px/1.4 Gal, monospace;
+  font: 700 1em/1.4 Gal, monospace;
   color: #ffde99;
+}
+#book .sn-rank[data-way='up'] b,
+.sn-rank[data-way='up'] b {
+  color: #9be3bd;
+}
+#book .sn-rank[data-way='down'] b,
+.sn-rank[data-way='down'] b {
+  color: #ffab98;
+}
+.sn-lamps {
+  grid-column: 1/-1;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.sn-lamps i {
+  overflow: hidden;
+  margin-left: -2px;
+  font: 400 11px/15px Gal, monospace;
+  text-align: center;
   white-space: nowrap;
+  color: #8f87a6;
+  background: #1f1e39;
+  border: 2px solid #17162d;
+}
+.sn-lamps i:first-child {
+  margin-left: 0;
+}
+.sn-lamps i[data-state='lit'] {
+  color: #33254a;
+  background: #ffd98a;
+}
+.sn-lamps i[data-state='safe'] {
+  color: #d9d0e0;
+  background: #5b5474;
+}
+.sn-lamps i[data-now] {
+  font-weight: 700;
+  background: #ff9d3c;
+}
+/* 바늘은 칸 이름을 가리지 않게 아래에서 가리킨다. */
+.sn-pin {
+  position: absolute;
+  left: var(--at);
+  top: calc(100% - 3px);
+  border: 7px solid transparent;
+  border-top: 0;
+  border-bottom: 9px solid #ff7a5c;
+  filter: drop-shadow(0 -1px 0 #17162d) drop-shadow(0 1px 0 #17162d);
+  translate: -50% 0;
+  transition: left 0.5s cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+.sn-reach[data-clear=''] .sn-pin {
+  display: none;
 }
 /* 좁은 자리에서는 책과 사이를 나란히 두고 그 밑에 깐다. */
 .sn-slim .sn-reach {
   grid-column: 1/-1;
   order: 1;
+  gap: 3px 6px;
   margin-top: 0;
+}
+.sn-slim .sn-reach p {
+  font-size: 12px;
+  line-height: 15px;
+}
+.sn-slim .sn-lamps {
+  margin-bottom: 4px;
+}
+.sn-slim .sn-lamps i {
+  line-height: 14px;
+}
+.sn-slim .sn-pin {
+  border-width: 0 6px 7px;
 }
 .sn-slim :is(.sn-warn, .sn-hush) {
   order: 2;
 }
-.sn-lamps {
-  display: flex;
-  gap: 4px;
-}
-.sn-lamps i {
-  width: 17px;
-  height: 14px;
-  background: #1f1e39;
-  border: 2px solid #17162d;
-}
-.sn-lamps i[data-state='lit'] {
-  background: #ffd98a;
-}
-.sn-lamps i[data-state='safe'] {
-  background: #8b8391;
-}
-.sn-lamps i[data-now] {
-  outline: 2px solid #ff8f78;
-}
-/* 좁은 판에서는 등을 줄여 끝의 이름이 테두리 밖으로 나가지 않게 한다. */
-@container snlater (max-width: 380px) {
-  .sn-reach {
-    gap: 7px;
+/* 좁은 판에서는 줄여 적는다. */
+@container snlater (max-width: 400px) {
+  .sn-rank span {
+    display: none;
   }
-  .sn-lamps {
-    gap: 2px;
+  .sn-reach p {
+    font-size: 12px;
+    letter-spacing: -0.4px;
   }
   .sn-lamps i {
-    width: 11px;
+    letter-spacing: -0.8px;
+  }
+}
+@container snslim (max-width: 350px) {
+  .sn-aim span {
+    display: none;
+  }
+}
+@container snslim (max-width: 400px) {
+  .sn-rank span {
+    display: none;
+  }
+  .sn-lamps i {
+    letter-spacing: -0.6px;
   }
 }
 /* 작은 창에서 저녁을 고칠 때는 단추 밑에 깔린다. 같은 배치표가 창 뒤의 냉장고에 있다. */
@@ -1149,21 +1215,69 @@ button.sn-day[data-kind='free']:hover:enabled {
   font: 400 13px/1.4 Gal, monospace;
   color: #e6d3e4;
 }
+/* 피곤함과 스트레스. 이름, 막대, 숫자가 한 줄씩이다. */
 .sn-tired {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: end;
-  margin-top: 7px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+  margin-top: 6px;
 }
-.sn-num {
+.sn-num,
+.sn-num2 {
   font: 400 13px/1.4 Gal, monospace;
+  text-align: right;
+  white-space: nowrap;
   color: #ffde99;
 }
+.sn-num {
+  grid-area: 1/3;
+}
+.sn-tired .sn-cap {
+  white-space: nowrap;
+}
+.sn-tired .sn-cap2 {
+  grid-area: 2/1;
+}
+.sn-num2 {
+  grid-area: 2/3;
+}
+.sn-strain {
+  grid-area: 2/2;
+  position: relative;
+  height: 11px;
+  margin: 0 4px 0 12px;
+  overflow: hidden;
+  background: linear-gradient(90deg, #1f1e39 var(--zone), #5e1c2c var(--zone));
+  border: 2px solid #17162d;
+  border-radius: 6px;
+}
+.sn-strain i {
+  display: block;
+  width: var(--sto);
+  height: 100%;
+  background: #d9a06a;
+  transition: width 0.4s;
+}
+.sn-strain:after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 var(--sfrom);
+  width: 3px;
+  margin-left: -1px;
+  background: #fff4d7;
+}
+.sn-tired[data-tense='1'] .sn-strain i {
+  background: repeating-linear-gradient(-45deg, #d8543f 0 5px, #b13a35 5px 10px);
+}
+.sn-tired[data-tense='1'] .sn-num2 {
+  color: #ffa48c;
+}
 .sn-track {
-  grid-column: 1/-1;
+  grid-area: 1/2;
   position: relative;
   height: 18px;
-  margin: 16px 22px 14px 14px;
+  margin: 14px 4px 16px 12px;
   background: linear-gradient(90deg, #6fbf9b, #d8cf8d 46%, #f0b56a var(--zone));
   border: 3px solid #17162d;
   border-radius: 9px;
@@ -1264,11 +1378,11 @@ button.sn-day[data-kind='free']:hover:enabled {
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
-  height: 41px;
+  height: 33px;
 }
 .sn-stack i {
   width: 30px;
-  height: 10px;
+  height: 8px;
   background: var(--book, #e0795b);
   border: 2px solid #17162d;
   border-bottom-width: 1px;
@@ -1432,6 +1546,7 @@ button.sn-day[data-kind='free']:hover:enabled {
 }
 /* 좁으면 말은 빼고 화살표만 남긴다. */
 @container snlater (max-width: 430px) {
+  .sn-cash .sn-cap span,
   .sn-pair ~ b span,
   .sn-bar ~ b span {
     display: none;
@@ -1487,25 +1602,20 @@ button.sn-day[data-kind='free']:hover:enabled {
 }
 .sn-slim .sn-tired {
   grid-column: 1/-1;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0 14px;
   margin: 0;
 }
 .sn-slim .sn-track {
-  grid-column: 2;
-  grid-row: 1;
   height: 14px;
-  margin: 11px 4px 10px 12px;
+  margin: 9px 4px 9px 12px;
+}
+.sn-slim .sn-strain {
+  height: 9px;
 }
 .sn-slim .sn-zone {
   font-size: 11px;
   line-height: 8px;
 }
-.sn-slim .sn-num {
-  grid-column: 3;
-}
-.sn-slim :is(.sn-num, .sn-cap) {
+.sn-slim :is(.sn-num, .sn-num2, .sn-cap) {
   font-size: 12px;
 }
 .sn-slim .sn-books {
@@ -1518,11 +1628,11 @@ button.sn-day[data-kind='free']:hover:enabled {
   border-top-width: 2px;
 }
 .sn-slim .sn-stack {
-  height: 26px;
+  height: 21px;
 }
 .sn-slim .sn-stack i {
   width: 22px;
-  height: 7px;
+  height: 5px;
   border-width: 1px;
 }
 .sn-slim .sn-cells {
@@ -1580,8 +1690,8 @@ button.sn-day[data-kind='free']:hover:enabled {
   }
 }
 @container snslim (max-width: 340px) {
-  .sn-slim .sn-num {
-    display: none;
+  .sn-slim .sn-tired {
+    column-gap: 6px;
   }
   .sn-slim :is(.sn-books, .sn-cells) {
     grid-column: 1/-1;
@@ -1751,6 +1861,18 @@ button.sn-day[data-kind='free']:hover:enabled {
 .sn-vow i {
   font-style: normal;
   color: var(--dim);
+}
+/* 약속이 두 줄이 되어도 확인 단추까지 한 화면에 들어온다. */
+@media (min-width: 811px) {
+  .sn-vow {
+    margin-top: 6px;
+    font-size: 13px;
+    letter-spacing: -0.4px;
+    line-height: 1.35;
+  }
+  .sn-vow ~ .sn-acts {
+    margin-top: 8px;
+  }
 }
 .sn-swap {
   color: var(--ink);
@@ -2132,13 +2254,62 @@ dialog:has(.sn-none) {
     background: linear-gradient(transparent, var(--paper) 9px);
   }
 }
+/* 낮은 화면에서 네 칸에 그림까지 넣으면 경고가 화면 밖으로 밀린다. 말과 화살표만 남긴다. */
+@media (min-width: 811px) and (max-height: 767px) {
+  #under .sn-cells :is(.sn-pair, .sn-bar, .sn-coin, .sn-papers) {
+    display: none;
+  }
+}
+/* 자동 플레이의 띠는 왼쪽 칸 맨 아래에 놓인다. 그만큼 네 칸의 그림을 빼고, 더 낮으면 무대도 줄인다. */
+@media (min-width: 811px) and (max-height: 830px) {
+  html.au[data-au='play'] #under .sn-cells :is(.sn-pair, .sn-bar, .sn-coin, .sn-papers) {
+    display: none;
+  }
+}
+@media (min-width: 811px) and (max-height: 767px) {
+  html.au[data-au='play'] #book[data-view='season']:is([data-sn='hello'], [data-sn='pick']) {
+    .frame {
+      max-height: min(var(--stage, 108px), 108px);
+    }
+    .sn-bubble {
+      top: 5px;
+      padding: 4px 11px 6px;
+    }
+    .sn-bubble small {
+      display: none;
+    }
+    .sn-bubble p {
+      font-size: 15px;
+      line-height: 1.42;
+    }
+  }
+}
+/* 좁고 낮은 창에서는 카드의 글이 석 줄씩 된다. 그림과 설명을 빼야 저녁 칸이 확인 단추에 안 덮인다. */
+@media (min-width: 811px) and (max-width: 1240px) and (max-height: 703px) {
+  #paper .sn-hand .sn-pic {
+    flex: none;
+    height: 24px;
+    aspect-ratio: auto;
+  }
+  #paper .sn-line {
+    display: none;
+  }
+  #paper .sn-hand {
+    min-height: 0;
+    padding-block: 13px 3px;
+  }
+  /* 그림이 낮아 두 딱지가 겹치면 이름을 가린다. 지난번에 고른 것은 되풀이 단추에도 적혀 있다. */
+  #paper .sn-peek ~ .sn-was {
+    display: none;
+  }
+}
 @media (min-width: 811px) and (max-height: 703px) {
   .sn-hand {
     min-height: 214px;
     padding-bottom: 8px;
   }
   .sn-hand[data-n='5'] .sn-pic {
-    aspect-ratio: 5/2;
+    aspect-ratio: 3/1;
   }
   .sn-card {
     gap: 3px;
@@ -2484,6 +2655,12 @@ dialog:has(.sn-none) {
     font-size: 12px;
   }
 }
+/* 자동 플레이의 띠가 아래 판 밑에 한 줄 더 있다. 그만큼 더 내릴 수 있어야 저녁 칸이 판 위로 올라온다. */
+@media (max-width: 810px) {
+  html.au[data-au='play'] #book[data-view='season'] {
+    padding-bottom: var(--au);
+  }
+}
 /* 키가 작은 휴대폰에서는 무대와 아래 판을 더 줄인다. */
 @media (max-width: 810px) and (max-height: 740px) {
   #book[data-view='season']:is([data-sn='hello'], [data-sn='pick']) .frame {
@@ -2517,8 +2694,8 @@ dialog:has(.sn-none) {
   #under .sn-warn > :nth-child(n + 2) {
     display: none;
   }
-  /* 배치표 줄은 흐르는 화면의 냉장고에도 있다. 여기서는 카드가 가리지 않는 쪽이 먼저다. */
-  #under .sn-reach {
+  /* 배치표 칸은 흐르는 화면의 냉장고에도 있다. 여기서는 카드가 가리지 않는 쪽이 먼저라 등수만 적는다. */
+  #under .sn-lamps {
     display: none;
   }
   #under .sn-warn {
@@ -2674,7 +2851,7 @@ dialog:has(.sn-none) {
     letter-spacing: -0.8px;
   }
   .sn-week .sn-own {
-    bottom: -13px;
+    bottom: -14px;
   }
   #under .sn-same:has(.sn-pang) {
     font-size: 13px;
@@ -2831,6 +3008,38 @@ dialog:has(.sn-none) {
   align-self: flex-end;
   margin: -20px -4px -3px 0;
 }
+/* 한정 카드가 온 계절에는 다섯 장 가운데 한 장이 빠진다. 무엇이 빠졌는지 넓은 화면은 제목 옆에, 휴대폰은 그 카드에 적는다. */
+.sn-top {
+  position: relative;
+}
+.sn-gone {
+  position: absolute;
+  top: 0;
+  right: 0;
+  max-width: 235px;
+  margin: 0;
+  font: 400 12px/1.35 Gal, monospace;
+  text-align: right;
+  word-break: keep-all;
+  color: #7a4a2c;
+}
+@media (max-width: 1099px) {
+  .sn-gone {
+    display: none;
+  }
+}
+@media (min-width: 1100px) {
+  .sn-hand .sn-instead {
+    display: none;
+  }
+}
+.sn-instead {
+  margin: auto 0 0;
+  padding-top: 3px;
+  font: 400 11px/1.3 Gal, monospace;
+  color: #6d5247;
+  word-break: keep-all;
+}
 .sn-hand .sn-once {
   animation: sn-arrive 0.6s cubic-bezier(0.25, 1.35, 0.5, 1) backwards;
   animation-delay: 0.42s;
@@ -2971,15 +3180,20 @@ dialog:has(.sn-none) {
   border-radius: 0;
 }
 .sn-day[data-own='1'] {
+  align-content: start;
   overflow: visible;
   background: #ffe48f;
   color: var(--ink);
+}
+.sn-day[data-own='1'] > i + * {
+  margin-block: -3px -2px;
+  scale: 0.84;
 }
 .sn-own {
   position: absolute;
   z-index: 3;
   left: 50%;
-  bottom: -9px;
+  bottom: -17px;
   display: flex;
   align-items: center;
   gap: 1px;
@@ -3147,7 +3361,7 @@ dialog:has(.sn-none) {
     display: none;
   }
   .sn-own {
-    bottom: -8px;
+    bottom: -13px;
     padding: 0 3px;
     font-size: 10px;
     letter-spacing: -0.5px;

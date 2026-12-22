@@ -140,7 +140,7 @@ async function controls(w, p) {
   }
   // 가장 빠르게까지 올려 두고 다시 흐르게 한다.
   w.at('다시 계속 가기')
-  for (const name of ['보통', '빠르게']) await p.tapOn(name)
+  for (const name of ['빠르기', '빠르기']) await p.tapOn(name)
   if (!(await p.tapOn('계속 가기'))) w.wrong('멈춘 뒤에 다시 흐르게 하는 단추가 없다')
   else if (!(await stand(page)).playing) w.wrong('계속 가기를 눌러도 다시 흐르지 않는다')
   return true

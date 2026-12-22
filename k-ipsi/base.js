@@ -223,7 +223,7 @@ function standing(s, sub) {
     k = typeof sub === 'number' ? sub : skills.indexOf(sub),
     // 고등학생부터는 모의고사 등급이 부모가 제일 잘 알아듣는 말이다. 수능을 봤으면 그 등급이 남는다.
     grade = k >= 0 && k < 5 && stage(s) > 1 && (s.sat || s.mock?.at(-1))?.scores?.[k]?.grade
-  return { level, gap: round(gap), word: grade ? (s.sat ? '수능 ' + grade + '등급' : grade + '등급쯤') : standingWords[level] }
+  return { level, gap: round(gap), word: grade ? (s.sat ? '수능 ' + grade + '등급' : '모의고사 ' + grade + '등급쯤') : standingWords[level] }
 }
 function note(s, title, body = '', place = 'living', keep = false) {
   const entry = { turn: s.turn, title, body, place, stamp: stamp(s) }

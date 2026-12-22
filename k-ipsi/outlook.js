@@ -13,8 +13,14 @@ const rungs = [
 const rungOf = (score) => rungs.reduce((best, [, from], i) => (score >= from ? i : best), 0)
 // 다섯 과목이 같은 학년 보통보다 몇 점 앞서나
 const aheadBy = (s) => mean([0, 1, 2, 3, 4].map((k) => s[skills[k]])) - normOf(s)
-// 또래 백 명 가운데 몇 번째쯤인지
-const rankOf = (s) => limit(Math.round(100 / (1 + Math.exp(aheadBy(s) / 4.6))), 1, 99)
+// 석 달에 pace 점씩 늘면 months 달 뒤 또래보다 얼마나 더 앞서 있나. 또래도 그동안 자란다.
+const gainOn = (s, pace, months) =>
+  pace == null ? 0 : (pace * months) / 3 + normOf(s) - normOf({ ...s, turn: s.turn + months })
+// 한 학년 삼백 명 가운데 몇 번째쯤인지. pace 를 주면 그 빠르기로 months 달을 보낸 뒤의 자리다.
+// 백 명으로 세면 석 달에 한두 등밖에 안 움직여서, 어느 카드를 눌러도 같은 등수로 보인다.
+const crowd = 300
+const rankOf = (s, pace, months = 3) =>
+  limit(Math.round(crowd / (1 + Math.exp((aheadBy(s) + gainOn(s, pace, months)) / 4.6))), 1, crowd - 1)
 // 고3 9월에 대학이 볼 점수의 어림(대학 기준 점수와 같은 자). 예순네 집을 끝까지 돌려 맞춘 식이다.
 // pace 는 석 달에 한 과목이 몇 점씩 느는지. 방향을 바꾸면 여기가 바뀐다.
 function outlook(s, pace = s.pace ?? 1.5) {
@@ -59,8 +65,16 @@ function paceWord(s) {
   const grade = Math.round(mean(s.mock.slice(-2).flatMap((m) => m.scores.slice(0, 5).map((r) => r.grade))))
   return '요즘 모의고사로는 ' + grade + '등급쯤이에요'
 }
+// 지금 칸 안에서 어디쯤인지(0~7). 원서 쓸 때의 어림에 앞으로 months 달 동안 또래보다 앞서는 만큼을 더한다.
+// 카드를 바꿔도 칸 이름은 좀처럼 안 바뀌지만, 이 자리는 등수와 같은 쪽으로 조금씩 움직인다.
+function spotOf(s, mid, pace, months) {
+  const i = rungOf(mid),
+    from = i ? rungs[i][1] : 30,
+    to = rungs[i + 1]?.[1] ?? 91
+  return i + limit((mid + gainOn(s, pace, months) - from) / (to - from), 0.1, 0.9)
+}
 // 화면에 그릴 일곱 칸. 정보가 모자라면 지금 자리는 흐릿하다.
-function ladder(s, pace) {
+function ladder(s, pace, months) {
   const { mid, high, low, left } = outlook(s, pace),
     now = rungOf(mid),
     top = rungOf(high),
@@ -75,6 +89,8 @@ function ladder(s, pace) {
     top,
     left,
     rank: rankOf(s),
+    then: rankOf(s, pace, months),
+    spot: spotOf(s, mid, pace, months),
     wish: wishRung(s),
     greed: greedOf(s),
     dream: s.goal ? rungOf(colleges[s.goal.id].bar) : -1,

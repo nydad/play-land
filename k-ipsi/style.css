@@ -317,7 +317,8 @@ dialog {
   background: #191931;
   border-color: #211832;
 }
-#under b {
+/* 칩처럼 제 색이 있는 글자를 덮지 않게 가장 약하게 건다. */
+:where(#under) b {
   color: #ffde99;
 }
 #under .paperMini {
@@ -696,8 +697,9 @@ details[open] {
   padding: 3px 7px;
 }
 dialog {
+  zoom: var(--zoom, 1);
   width: min(540px, calc(100% - 22px));
-  max-height: 88vh;
+  max-height: calc(88vh / var(--zoom, 1));
   overscroll-behavior: contain;
   color: var(--ink);
   padding: 22px;
@@ -1402,10 +1404,8 @@ details.ahead p b {
   nav button,
   #under button,
   .chips button,
-  .college button,
-  button.icon,
-  .admitSubmit summary {
-    min-height: 40px;
+  button.icon {
+    min-height: 44px;
   }
   .chips {
     gap: 8px;

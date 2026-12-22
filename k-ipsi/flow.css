@@ -444,17 +444,37 @@
     align-items: start;
     gap: 18px;
   }
-  .fl-two > div {
-    margin-top: 2px;
+  /* 종이가 길면 그림 위로 끌어 올린다. 얼마나 올릴지는 fitStage 가 정한다. */
+  .fl-two > :last-child {
+    margin-top: calc(2px - var(--lift, 0px));
+  }
+  .fl-two.up > :last-child {
+    box-shadow:
+      0 0 0 3px #17162d,
+      0 5px 0 3px rgba(23, 22, 45, 0.55);
+  }
+  #book[data-view='story'] #caption {
+    z-index: 2;
+  }
+  #caption .fl-hand {
+    margin-left: auto;
+    min-height: 30px;
+    padding: 2px 10px 4px;
+    font-size: 13px;
+  }
+  #caption .fl-two .fl-hand {
+    margin: 9px 0 0;
+  }
+  #under .fl-picks > .fl-hand:not(.on) {
+    display: none;
+  }
+  .fl-picks > .fl-hand.on {
+    order: -1;
   }
 }
-/* 노트북처럼 낮은 화면에서는 선택지를 두 줄로 나란히 놓는다. low 는 game.js 의 fitZoom 이 붙인다. */
+/* 노트북처럼 낮은 화면에서는 줄 사이를 좁힌다. low 는 game.js 의 fitZoom 이 붙인다. */
 .low .fl-picks {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.low .fl-picks > :only-child,
-.low .fl-picks > .fl-both {
-  grid-column: 1 / -1;
+  gap: 8px;
 }
 .low #book[data-view='story'] #caption {
   margin: 11px 0 9px;
@@ -472,8 +492,8 @@
   padding: 7px 14px;
 }
 .low #under .fl-pick {
-  align-content: center;
-  padding: 5px 9px 8px 8px;
+  min-height: 50px;
+  padding: 4px 10px 7px 8px;
 }
 .low #under .fl-hand {
   align-self: center;
@@ -536,7 +556,7 @@
   }
 }
 /* 작은 일 맡기기 */
-#under .fl-hand {
+#book .fl-hand {
   position: relative;
   justify-self: center;
   display: flex;
@@ -551,8 +571,8 @@
   border: 2px dashed #6a5f8c;
   box-shadow: none;
 }
-#under .fl-hand:hover:enabled,
-#under .fl-hand:focus-visible {
+#book .fl-hand:hover:enabled,
+#book .fl-hand:focus-visible {
   color: #fff4d6;
   border-color: var(--sun);
 }
@@ -597,10 +617,20 @@
   background: var(--violet);
   border-radius: 5px;
 }
+/* 할 말과 아이 마음이 첫 줄, 움직이는 수치가 둘째 줄이다. 보기 셋을 위아래로 견줄 수 있다. */
 .fl-body {
-  display: grid;
-  gap: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 12px;
   min-width: 0;
+}
+.fl-body > b {
+  flex: 1 1 auto;
+}
+.fl-body > small,
+.fl-body > .chipRow {
+  flex: 1 0 100%;
 }
 #under .fl-body b {
   font-size: 16px;
@@ -618,15 +648,11 @@
 #under .fl-why {
   color: #7a2f2b;
 }
-/* 움직이는 수치와 아이 마음을 한 줄에 잇는다. 줄이 짧을수록 그림이 커진다. */
-.fl-sum {
+.fl-tags {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px 12px;
-}
-.fl-sum:empty {
-  display: none;
+  gap: 2px 12px;
 }
 .fl-tag {
   display: inline-flex;
@@ -727,6 +753,19 @@
 @media (max-width: 810px) {
   .capHead .jump {
     display: block;
+  }
+  #caption .fl-hand {
+    display: none !important;
+  }
+  /* 일이 벌어지면 길 그림을 접어 보기를 끌어 올린다. */
+  #book[data-view='story'] #road {
+    display: none;
+  }
+  .fl-two .fl-chat,
+  .fl-two .fl-bill,
+  .fl-two .fl-letter,
+  .fl-two .fl-call {
+    margin-top: 8px;
   }
   .fl-week {
     gap: 4px;

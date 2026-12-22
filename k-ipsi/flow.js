@@ -373,9 +373,9 @@ function pickButton(p, fn, n) {
       ? `<span class="fl-tag ${p.like > 0 ? 'good' : 'bad'}">${icon(likeFace[p.like][0], 16)} <span><i>${tell(s, '{아이}이/가 ')}</i>${likeFace[p.like][1]}</span></span>`
       : '')
   return btn(
-    `<span class="fl-n">${n}</span><span class="fl-body"><b>${quoted(p.say)}</b>${
+    `<span class="fl-n">${n}</span><span class="fl-body"><b>${quoted(p.say)}</b>${tags && `<span class="fl-tags">${tags}</span>`}${
       p.why ? `<small class="fl-why">${p.why}</small>` : p.hint ? `<small>${p.hint}</small>` : ''
-    }<span class="fl-sum">${typeof chipRow === 'function' ? chipRow(p.chips) : ''}${tags}</span></span>`,
+    }${typeof chipRow === 'function' ? chipRow(p.chips) : ''}</span>`,
     fn,
     'fl-pick',
     !!p.why,
@@ -471,19 +471,22 @@ function storyView(item) {
   $('week').innerHTML = ''
   $('stamp').innerHTML = ''
   const text = revealed(quoted(v.text), flow.speed > 1 ? 14 : 28)
-  const box = formBox(v)
+  const box = formBox(v),
+    hand = handRow(v),
+    // 넓은 화면에서는 꺼져 있는 단추를 제목 줄 끝에 둔다. 보기 셋이 한 화면에 들어온다.
+    aside = hand && !v.big && !v.crisis && !handed()
   $('caption').innerHTML =
     (v.echo
       ? `<div class="fl-echo">${icon('album', 18)} <span>${v.echo.when}에 고른 것: ${quoted(v.echo.say)}</span></div>`
       : '') +
-    `<div class="capHead">${v.form !== 'scene' ? `<i class="fl-form">${formName(v)}</i>` : ''}${v.title}</div>` +
-    (box ? '<div class="fl-two">' : '') +
+    `<div class="capHead">${v.form !== 'scene' ? `<i class="fl-form">${formName(v)}</i>` : ''}<span>${v.title}</span>${aside && !box ? handRow(v) : ''}</div>` +
+    (box ? '<div class="fl-two"><div>' : '') +
     `<p class="fl-text" style="--wait:${Math.round(text.ms)}ms">${text.html}</p>` +
-    (box ? box + '</div>' : '')
+    (box ? (aside ? handRow(v) : '') + '</div>' + box + '</div>' : '')
   $('under').innerHTML =
     `<div class="fl-picks" style="--wait:${Math.min(2600, Math.round(text.ms * 0.75))}ms">` +
     v.picks.map((p, n) => pickButton(p, () => pickStory(item, v, p.i), n + 1)).join('') +
-    handRow(v) +
+    hand +
     '</div>'
   write(typeof familyPanel === 'function' ? familyPanel(s) : '')
   hintPicks(v.picks)

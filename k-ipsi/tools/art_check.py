@@ -17,48 +17,50 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / 'assets'
 
-# 이름: (종류, 가로 칸, 세로 칸, 차수)
+# 이름: (종류, 가로 칸, 세로 칸, 묶음). 한 판에 많이 나오는 순서다.
 SPEC = {
-    # 1차
-    'icons': ('icon', 8, 4, 1),
-    'cards': ('scene', 3, 3, 1),
+    # 먼저 만들 12장
+    'daily': ('scene', 3, 3, 1),
     'mini-girl1': ('mini', 4, 2, 1),
     'mini-boy1': ('mini', 4, 2, 1),
     'mini-girl2': ('mini', 4, 2, 1),
     'mini-boy2': ('mini', 4, 2, 1),
     'mini-girl3': ('mini', 4, 2, 1),
     'mini-boy3': ('mini', 4, 2, 1),
-    'mini-parents': ('mini', 4, 2, 1),
-    'daily': ('scene', 3, 3, 1),
-    'moments': ('scene', 3, 3, 1),
     'home': ('portrait', 4, 2, 1),
-    'uneasy': ('portrait', 4, 2, 1),
-    'sulky': ('portrait', 4, 2, 1),
-    'sleepy': ('portrait', 4, 2, 1),
-    'giggle': ('portrait', 4, 2, 1),
-    'homefocus': ('portrait', 4, 2, 1),
-    'momdad1': ('portrait', 4, 2, 1),
+    'moments': ('scene', 3, 3, 1),
     'momdad2': ('portrait', 4, 2, 1),
-    'momdad3': ('portrait', 4, 2, 1),
-    'people1': ('portrait', 4, 2, 1),
-    'buddy': ('portrait', 4, 2, 1),
-    'campus': ('scene', 3, 3, 1),
-    'regions': ('scene', 3, 3, 1),
+    'momdad1': ('portrait', 4, 2, 1),
     'title': ('single', 1, 1, 1),
-    # 2차
+    # 이어서 10장
     'rooms': ('scene', 3, 3, 2),
-    'outing': ('scene', 3, 3, 2),
-    'moments2': ('scene', 3, 3, 2),
+    'cards': ('scene', 3, 3, 2),
+    'regions': ('scene', 3, 3, 2),
+    'icons': ('icon', 8, 4, 2),
+    'mini-parents': ('mini', 4, 2, 2),
+    'giggle': ('portrait', 4, 2, 2),
+    'buddy': ('portrait', 4, 2, 2),
     'proud': ('portrait', 4, 2, 2),
-    'startled': ('portrait', 4, 2, 2),
-    'momdad4': ('portrait', 4, 2, 2),
-    'people2': ('portrait', 4, 2, 2),
-    'buddy2': ('portrait', 4, 2, 2),
-    # 3차
-    'grown': ('portrait', 4, 2, 3),
-    'works': ('scene', 3, 3, 3),
-    'moments3': ('scene', 3, 3, 3),
+    'people1': ('portrait', 4, 2, 2),
+    'uneasy': ('portrait', 4, 2, 2),
+    # 여유가 있으면 8장
+    'homefocus': ('portrait', 4, 2, 3),
+    'outing': ('scene', 3, 3, 3),
+    'moments2': ('scene', 3, 3, 3),
+    'startled': ('portrait', 4, 2, 3),
+    'sleepy': ('portrait', 4, 2, 3),
+    'campus': ('scene', 3, 3, 3),
+    'sulky': ('portrait', 4, 2, 3),
+    'momdad3': ('portrait', 4, 2, 3),
+    # 맨 나중 6장
+    'moments3': ('scene', 3, 3, 4),
+    'momdad4': ('portrait', 4, 2, 4),
+    'people2': ('portrait', 4, 2, 4),
+    'buddy2': ('portrait', 4, 2, 4),
+    'grown': ('portrait', 4, 2, 4),
+    'works': ('scene', 3, 3, 4),
 }
+GROUPS = ['먼저 만들 12장', '이어서 만들 10장', '여유가 있을 때 만들 8장', '맨 나중 6장']
 RATIO = {'portrait': 2.0, 'mini': 2.0, 'icon': 2.0, 'scene': 16 / 9, 'single': 16 / 9}
 MIN_WIDTH = {'portrait': 1760, 'mini': 1760, 'icon': 1020, 'scene': 1660, 'single': 1660}
 
@@ -190,7 +192,7 @@ def main():
     ap.add_argument('--register', action='store_true', help='통과한 그림을 artlist.js 에 등록')
     args = ap.parse_args()
     names = args.only.split(',') if args.only else list(SPEC)
-    found, passed, bad, missing = [], [], 0, {1: [], 2: [], 3: []}
+    found, passed, bad, missing = [], [], 0, {1: [], 2: [], 3: [], 4: []}
     for name in names:
         if name not in SPEC:
             sys.exit(f'요청서에 없는 이름: {name}')
@@ -208,7 +210,7 @@ def main():
             print('        -', line)
     for step, rest in missing.items():
         if rest:
-            print(f'{step}차에서 아직 없는 그림 {len(rest)}장:', ', '.join(rest))
+            print(f'{GROUPS[step - 1]} 가운데 아직 없는 그림 {len(rest)}장:', ', '.join(rest))
     if args.preview and found:
         preview(found, args.preview)
     if args.register and args.only:

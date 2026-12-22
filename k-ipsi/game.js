@@ -93,9 +93,20 @@ function fitStage() {
     top = $('shell').offsetTop,
     phone = matchMedia('(max-width: 810px)').matches,
     height = innerHeight / big,
-    room = height - top - below - (phone ? 14 : 20),
-    least = phone ? 150 : height > 800 ? 210 : 172
-  frame.style.setProperty('--stage', Math.round(Math.max(least, Math.min(full, room))) + 'px')
+    // 글 옆의 종이가 길어 보기가 화면 밖으로 밀리면, 종이를 그림 위로 끌어 올린다. 휴대폰에서는 그림을 더 낮춘다.
+    two = $('caption').querySelector('.fl-two'),
+    lifted = two?.lift || 0,
+    room = height - top - below - lifted - (phone ? 14 : 20),
+    least = phone ? (two ? 112 : 150) : height < 700 ? 150 : height > 800 ? 210 : 172,
+    stage = Math.round(Math.max(least, Math.min(full, room)))
+  frame.style.setProperty('--stage', stage + 'px')
+  if (!two || phone) return
+  const [text, box] = two.children,
+    lift = Math.round(Math.max(0, Math.min(least - room, box.offsetHeight - text.offsetHeight, stage - 56)))
+  if (Math.abs(lift - lifted) < 2) return
+  two.lift = lift
+  two.style.setProperty('--lift', lift + 'px')
+  two.classList.toggle('up', lift > 0)
 }
 function modal(title, body) {
   $('inside').innerHTML =

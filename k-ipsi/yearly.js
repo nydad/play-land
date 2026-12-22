@@ -33,6 +33,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       tall = innerHeight / (parseFloat(getComputedStyle(root).getPropertyValue('--zoom')) || 1)
     root.classList.toggle('yr-low', !narrow() && tall <= 860)
     root.classList.toggle('yr-lower', !narrow() && tall <= 790)
+    root.classList.toggle('yr-lowest', !narrow() && tall <= 730)
   }
   addEventListener('resize', () => requestAnimationFrame(measure))
   let visit = 0
@@ -65,6 +66,12 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       if (!e.repeat) grip(true)
       return
     }
+    // 말이 두 개인 해에는 왼쪽 오른쪽 화살표와 1, 2 로도 고른다.
+    const side = ['ArrowLeft', 'ArrowRight'].indexOf(e.key) % 2
+    if (at === 'yr-show' && grip && /^(Arrow(Left|Right)|[12])$/.test(e.key)) {
+      if (!e.repeat) grip(true, side < 0 ? e.key - 1 : side)
+      return
+    }
     if (/^[1-9]$/.test(e.key)) document.querySelectorAll('.yr-flyer, .yr-act')[e.key - 1]?.click()
     else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON')
       document.querySelector('#shell .yr-go')?.click()
@@ -78,16 +85,39 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   })
 
   // ── 여름방학 ──────────────────────────────────────────
-  // 번호는 calendar.js 의 vacationTypes 와 같다. ad 는 전단지의 허풍, yes 는 부모의 대답.
+  // 번호는 calendar.js 의 vacationTypes 와 같다. ad 는 전단지의 허풍(초·중·고), yes 는 부모의 대답.
   // 캠프는 마지막 날 연극을 하는 강당 사진을 쓴다. 교실 사진은 창밖에 벚꽃이 피어 있어 7월과 안 맞는다.
   const summers = [
-    { ad: '입장료 0원, 준비물 없음', yes: '“그래, 쉬자.”', face: 'cheer' },
-    { ad: '선착순 30명, 9시 1분 마감', yes: '“알람 맞췄어.”', place: 'hall', who: 'friend', face: 'cheer' },
-    { ad: '3주째 마감 임박!', yes: '“등록할게요.”', face: 'sleepy' },
-    { ad: '2주면 귀가 뚫려요 (개인차)', yes: '“여권부터 찾자.”', face: 'cheer' },
-    { ad: '오션뷰 (화장실 창문 기준)', yes: '“짐 싸자.”', who: 'family', face: 'cheer' },
     {
-      ad: '하루 네 끼, 간식 별도',
+      ad: ['입장료 0원, 준비물 없음', '늦잠 무료, 낮잠도 무료', '고등학생은 눈치 별도'],
+      yes: '“그래, 쉬자.”',
+      face: 'cheer',
+    },
+    {
+      ad: ['선착순 30명, 9시 1분 마감', '중학생 환영 (작년에 0명)'],
+      yes: '“알람 맞췄어.”',
+      place: 'hall',
+      who: 'friend',
+      face: 'cheer',
+    },
+    {
+      ad: ['3주째 마감 임박!', '2학기를 8월에 끝냅니다', '밥 먹는 시간 빼고 다 합니다'],
+      yes: '“등록할게요.”',
+      face: 'sleepy',
+    },
+    {
+      ad: ['2주면 귀가 뚫려요 (개인차)', '한국말 쓰면 벌금 1달러'],
+      yes: '“여권부터 찾자.”',
+      face: 'cheer',
+    },
+    {
+      ad: ['오션뷰 (화장실 창문 기준)', '사춘기 동반 가능', '셋이 시간 되는 날, 딱 사흘'],
+      yes: '“짐 싸자.”',
+      who: 'family',
+      face: 'cheer',
+    },
+    {
+      ad: ['하루 네 끼, 간식 별도', '와이파이 없음, 고기 있음'],
       yes: '“할머니, 저희 가요.”',
       who: 'grandma',
       face: 'cheer',
@@ -96,7 +126,11 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       spare: 'dinner',
       look: '--yr-zoom:1.36;--yr-at:62% 100%',
     },
-    { ad: '에어컨 공짜, 만화책 무제한', yes: '“회원증 챙겨.”', face: 'giggle' },
+    {
+      ad: ['에어컨 공짜, 만화책 무제한', '열람실 바로 옆이 매점', '아침 7시면 자리 있음 (거의)'],
+      yes: '“회원증 챙겨.”',
+      face: 'giggle',
+    },
   ]
   // 사진 밑에 붙는 뒷이야기. 초·중·고 순서이고, 두 개뿐이면 돌려 쓴다.
   const aftermath = [
@@ -133,16 +167,36 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       '자리는 열람실에 맡아 놓고 매점에 있었다. 거기서 {친구}도 만났다.',
     ],
   ]
-  const summerAsk = [
-    '방학 때 뭐 해? 하나만 골라 줘!',
-    '또 학원이야? 하나만 해.',
-    '방학 3주래. 하나밖에 못 해.',
-  ]
+  // 해마다 아이가 하는 말. 방학은 갈수록 짧아지고 부탁은 갈수록 짧지 않다.
+  const summerAsk = {
+    2: '방학 때 뭐 해? 하나만 골라 줘!',
+    3: '초등학교 마지막 방학이야. 잘 골라야 돼.',
+    4: '중학교는 방학이 더 짧대. 나만 몰랐어?',
+    5: '또 학원이야? 하나만 해.',
+    6: '고등학교 가면 방학도 없다던데. 이번에 놀아야 돼.',
+    7: '방학 3주래. 하나밖에 못 해.',
+    8: '내년엔 고3이잖아. 그럼 이게 마지막 방학 아니야?',
+  }
+  // 지난여름들. 냉장고에 작은 사진으로 남아 있고, 한 번 해 본 전단지에는 아이가 한마디 써 놓는다.
+  const pastSummers = () => (s.holidayHistory || []).filter((h) => summers[h.kind] && h.turn < s.turn)
+  function didBefore(i) {
+    const last = pastSummers().findLast((h) => h.kind === i)
+    if (!last) return ''
+    const y = year(last)
+    return `<span class="yr-again">${y === year(s) - 1 ? '작년에도 했잖아' : grades[y] + ' 때 했잖아'}</span>`
+  }
+  const summerWall = () =>
+    `<span class="yr-past">${pastSummers()
+      .map(({ kind, turn }) => {
+        const look = summers[kind]
+        return `<i>${pic(summerPlace(look, vacationTypes[kind].place), stoodIn(look) ? look.look : '')}<b>${grades[year({ turn })]}</b></i>`
+      })
+      .join('')}</span>`
   function holidayView(item = {}) {
     if (item.taken) return holidayPhoto(item)
     enter('fridge', { place: 'fridge', who: 'child', face: 'cheer' })
     write(
-      `<div class="yr-top">${say('child', 'giggle', narrow() ? 52 : 72, summerAsk[level()])}` +
+      `<div class="yr-top">${say('child', 'giggle', narrow() ? 52 : 72, summerAsk[year(s)] || summerAsk[8])}${summerWall()}` +
         `<span class="yr-memo">통장에<b>${man(s.현금)}</b></span></div>` +
         `<div class="yr-flyers">${holidayChoices(s)
           .map((h, n) => flyer(h, () => pickHoliday(item, h.i, n)))
@@ -154,9 +208,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   function flyer(h, fn) {
     const look = summers[h.i] || {}
     return btn(
-      `<i class="yr-magnet"></i>${pic(summerPlace(look, h.place), stoodIn(look) ? look.look : '')}` +
+      `<i class="yr-magnet"></i>${didBefore(h.i)}${pic(summerPlace(look, h.place), stoodIn(look) ? look.look : '')}` +
         `<span class="yr-cost">${h.cost ? `<b>${comma(h.cost)}</b>만 원` : '<b>공짜</b>'}</span>` +
-        `<span class="yr-body"><span class="yr-ad">${look.ad || ''}</span><b>${h.title}</b><small>${h.hint}</small>` +
+        `<span class="yr-body"><span class="yr-ad">${look.ad?.[Math.min(level(), look.ad.length - 1)] || ''}</span><b>${h.title}</b><small>${h.hint}</small>` +
         chips(h.chips.filter((c) => c.key !== '현금')) +
         `</span><span class="yr-yes">${h.why || look.yes || '“이걸로 하자.”'}</span>`,
       fn,
@@ -180,7 +234,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   function holidayPhoto(item) {
     const r = item.taken,
       look = summers[r.i] || {},
-      lines = aftermath[r.i] || ['']
+      lines = aftermath[r.i] || [''],
+      // 같은 여름을 두 번 보내도 뒷이야기는 다르다.
+      nth = level() + pastSummers().filter((h) => h.kind === r.i && stage(h) === stage(s)).length
     enter('photo', {
       place: summerPlace(look, r.place),
       who: look.who || 'child',
@@ -190,7 +246,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     $('time').textContent = grades[year(s)] + ' 여름, ' + r.title
     $('caption').innerHTML =
       `<div class="yr-said">${face('child', look.face || 'cheer', narrow() ? 52 : 64)}<q>${r.text}</q></div>` +
-      `<p>${quote(tell(s, lines[level() % lines.length]))}</p>`
+      `<p>${quote(tell(s, lines[nth % lines.length]))}</p>`
     $('under').innerHTML = movedRow(r.moved) + btn(sign('album', 22) + '앨범에 끼우기', () => done(), 'yr-go')
     later(180, () => sound('tick'))
   }
@@ -240,9 +296,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       ],
       just: '바로 앞이 구구단 랩이었다. 칠 단에서 막히자 부모들이 대신 외워 줬다. 제일 크게 외운 사람은 {짝}이다/다.',
       sit: '교실 맨 뒤에 서기',
-      seat: 'nod',
-      tip: ['{아이}이/가 가끔 이쪽을 봐요', '눈이 마주치면 끄덕!'],
-      hit: '끄덕',
+      seat: 'word',
+      tip: ['{아이}이/가 할 말을 자꾸 까먹어요', '맞는 말을 입모양으로!'],
+      hit: '…',
       hush: '끝났다. 교실이 조용하다. 뒤에서 의자가 삐걱했다.',
     },
     5: {
@@ -629,10 +685,15 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       low: ['소리를 지른다고 질렀는데 바로 옆 {짝}도 못 들었다.'],
       mute: ['한 번도 못 질렀다. 대신 {짝} 목이 다 쉬었다.'],
     },
-    nod: {
-      all: ['네 번 눈이 마주쳤고 네 번 다 끄덕였다. 집에 와서 {아이}이/가 물었다. “목 안 아파?”', '신뢰+2'],
-      some: ['{번} 번 놓쳤다. 그때 {아이}은/는 {짝}을/를 봤다고 한다. {짝}은/는 졸고 있었다.', '신뢰+1'],
-      none: ['“{나}, 나 안 보고 뭐 봤어?” 다 봤다. {아이}이/가 나를 볼 때만 빼고.'],
+    word: {
+      all: ['세 번 까먹었고 세 번 다 알려 줬다. 집에 와서 {아이}이/가 말했다. “{나} 입 되게 크더라.”', '신뢰+2'],
+      wrong: [
+        '{번} 번은 내가 엉뚱한 말을 알려 줬다. {아이}은/는 믿고 그대로 말했다. 박수는 거기서 제일 크게 나왔다.',
+        '신뢰+1',
+      ],
+      joke: ['세 번 다 엉뚱한 말이었다. {짝}은/는 웃다가 복도로 나갔다. 선생님이 개그반이냐고 물으셨다.', '부부+1'],
+      late: ['{번} 번은 늦었다. {아이}은/는 “그거 있잖아요”로 넘어갔다. 신기하게 다들 알아들었다.', '신뢰+1'],
+      none: ['입만 벌리고 있다가 끝났다. “{나}, 아까 하품했어?” {아이}이/가 물었다.'],
     },
     peek: {
       safe: ['끝날 때까지는 안 들켰다. 저녁에 {아이}이/가 물었다. “기둥 뒤에 모자 쓴 사람, {다른부모}지?”', '신뢰+2'],
@@ -684,6 +745,24 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     relay: ['{이름}아/야!', '뛰어!', '다 왔어!', '더 빨리!'],
     cheer: ['{이름}아/야!', '멋있다!', '이쪽 봐!', '한 번 더!'],
     mic: ['{이름}아/야!', '잘한다!', '목소리 좋다!', '더 크게!'],
+  }
+  // 중1이 까먹는 말. [아이가 하다 만 말, 맞는 말, 입모양이 비슷한 엉뚱한 말]
+  const prompts = {
+    bake: [
+      ['빵을 부풀게 하는 건 바로…', '효모', '효자'],
+      ['그런데 너무 뜨거우면 효모가…', '죽어요', '졸려요'],
+      ['그래서 물은 꼭…', '미지근하게', '미안하게'],
+    ],
+    map: [
+      ['지도에서 위쪽은 언제나…', '북쪽', '부엌'],
+      ['그리고 진짜 동네를 작게…', '줄였어요', '졸였어요'],
+      ['건널목을 건널 때는 꼭…', '손 들고', '소 들고'],
+    ],
+    play: [
+      ['헬로! 하우\u00a0아…', '유?', '우유?'],
+      ['투 비, 오어 낫\u00a0투…', '비!', '비누!'],
+      ['굿바이, 마이…', '프렌드!', '프라이팬!'],
+    ],
   }
   // 앞사람이 움직이는 길. [초, 비켜난 만큼]. 0 이면 아이를 다 가린다. 거리는 아이 그림 크기를 1로 센다.
   function blockerPath() {
@@ -759,48 +838,64 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
         end: () => ({ kind: top > 0.98 ? 'loud' : top > 0.45 ? 'half' : n ? 'low' : 'mute', t: 5.2, cry: top }),
       }
     },
-    nod(c) {
-      const looks = spread([1.1, 2.5, 4, 5.4], 'look', 0.3),
-        WIDE = 0.85,
-        got = []
-      let dipAt = -9,
-        gladAt = -9,
-        sadAt = -9
-      const now = (t) => looks.findIndex((at) => t >= at && t < at + WIDE)
+    // 신호를 보고 누르는 놀이가 아니라 말을 고르는 놀이다. 틀리면 아이가 믿고 그대로 크게 말한다.
+    word(c) {
+      const starts = [0.3, 2.3, 4.3],
+        WIDE = 1.4,
+        list = prompts[c.show.key] || prompts.bake,
+        got = [],
+        sides = starts.map((_, i) => +(roll(s, 'yr/word/' + i) < 0.5))
+      let on = -1,
+        doneAt = -9,
+        cry = ''
+      const asking = () => on >= 0 && !got[on]
+      function answer(kind, word, t) {
+        got[on] = kind
+        doneAt = t
+        c.line(list[on][0], word, kind)
+        c.words()
+        if (kind === 'good') return sound('good')
+        sound(kind === 'wrong' ? 'bad' : 'tap')
+        if (kind !== 'wrong') return
+        cry ||= word
+        later(260, () => {
+          sound('cheer')
+          c.fly('푸하하', 0.5, 0.1, 0.8)
+          c.fly('하하하', 0.5, 0.9, 0.86)
+        })
+      }
       return {
-        press(t) {
-          if (t - dipAt < 0.4) return
-          dipAt = t
-          const i = now(t)
-          if (i >= 0 && !got[i]) {
-            got[i] = 1
-            gladAt = t
-            sound('good')
-            c.fly('끄덕', 0.35, 0.2)
-          } else {
-            sound('pop')
-            c.say(pick(['“…네, 안녕하세요.”', '“저요? 네, 안녕하세요.”'], 'hello'))
-          }
+        press(t, side) {
+          if (!asking() || side < 0) return
+          const right = side === sides[on],
+            word = list[on][right ? 1 : 2]
+          answer(right ? 'good' : 'wrong', word, t)
         },
         step(dt, t) {
-          looks.forEach((at, i) => {
-            if (got[i] != null || t < at + WIDE) return
-            got[i] = 0
-            sadAt = t
-            sound('tap')
-          })
+          const i = starts.findLastIndex((at) => t >= at)
+          if (i !== on) {
+            on = i
+            c.line(list[i][0])
+            c.words(sides[i] ? [list[i][2], list[i][1]] : [list[i][1], list[i][2]])
+            sound('pop')
+          } else if (asking() && t > starts[i] + WIDE) answer('late', '그거 있잖아요', t)
         },
-        look: (t) => ({
-          look: now(t) >= 0 && !got[now(t)],
-          glad: t - gladAt < 0.8,
-          sad: t - sadAt < 0.6,
-          dip: dipOf(t - dipAt),
-        }),
-        gauge: () => ['눈 맞춤', looks.map((_, i) => (got[i] ? 'good' : got[i] === 0 ? 'miss' : ''))],
-        cue: (t) => (now(t) >= 0 && !got[now(t)] ? 'go' : ''),
+        // 읽고 고르는 동안은 무대도 천천히 간다.
+        rate: () => (asking() ? 0.6 : 1.2),
+        // 엉뚱한 말도 아이는 맞는 줄 알고 씩씩하게 한다.
+        look: (t) => ({ ask: asking(), mood: asking() || t - doneAt > 1.5 ? '' : got[on] === 'late' ? 'quiet' : 'cheer' }),
+        gauge: () => ['입모양', starts.map((_, i) => (got[i] === 'good' ? 'good' : got[i] ? 'miss' : ''))],
         end() {
-          const hits = got.filter(Boolean).length
-          return { kind: hits > 3 ? 'all' : hits ? 'some' : 'none', n: 4 - hits, t: 5.2, look: hits < 1, glad: hits > 0, dip: 0 }
+          const n = (kind) => got.filter((x) => x === kind).length,
+            wrong = n('wrong'),
+            late = 3 - n('good') - wrong
+          return {
+            kind: wrong > 2 ? 'joke' : wrong ? 'wrong' : late > 2 ? 'none' : late ? 'late' : 'all',
+            n: wrong || late,
+            t: 5.2,
+            mood: 'cheer',
+            cry,
+          }
         },
       }
     },
@@ -962,8 +1057,6 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     },
   }
   const bestOf = (shots, order) => [...shots].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))[0]
-  // 고개를 한 번 내렸다 올린다.
-  const dipOf = (k) => (still() || k < 0 || k > 0.42 ? 0 : Math.sin((k / 0.42) * Math.PI))
   // 스페이스와 엔터도 손가락과 똑같이 눌렸다 떼어진다.
   let grip = null
 
@@ -971,7 +1064,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     const fall = fallOf(day),
       show = { ...item.show, loud: '', mood: '', few: fall.few },
       tall = narrow(),
-      film = ['shoot', 'three'].includes(fall.seat)
+      film = ['shoot', 'three'].includes(fall.seat),
+      pair = fall.seat === 'word'
     enter('show', { place: day.place, who: 'none' })
     write(
       `<div class="yr-cam ${film ? 'yr-phone' : 'yr-seat'}" data-seat="${fall.seat}" data-skin="${skinOf(day.place)}" data-phase="wait"` +
@@ -981,12 +1075,14 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
         '<i class="yr-wing"></i><i class="yr-wing"></i><i class="yr-flash"></i>' +
         '<div class="yr-hud"><span class="yr-beat"><i></i><b>86</b><small>내 심장</small></span>' +
         '<span class="yr-clock"><i></i></span><span class="yr-gauge"></span></div><p class="yr-say"></p>' +
-        `<p class="yr-tip"><small>${tell(s, fall.tip[0])}</small><b>${tell(s, fall.tip[1])}</b><i>누르면 시작해요</i></p></div>` +
+        `<p class="yr-tip"><small>${tell(s, fall.tip[0])}</small><b>${tell(s, fall.tip[1])}</b><i>누르면 시작해요</i></p>` +
+        (pair ? '<p class="yr-gap"></p>' : '') +
+        '</div>' +
         '<div class="yr-keys">' +
         (film
           ? `<div class="yr-shots">${'<span><canvas width="132" height="132"></canvas><b></b></span>'.repeat(3)}</div>`
           : '') +
-        `<button type="button" class="yr-hit"><b>${fall.hit}</b></button>` +
+        `<button type="button" class="yr-hit"><b>${fall.hit}</b></button>`.repeat(pair ? 2 : 1) +
         `${btn(film ? '폰 내리고<br>그냥 보기' : '가만히 보기', watch, 'yr-skip')}</div></div>`,
     )
     music('wait')
@@ -994,7 +1090,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       find = (q) => root.querySelector(q),
       lens = find('.yr-lens'),
       g = lens.getContext('2d'),
-      hit = find('.yr-hit'),
+      hits = [...root.querySelectorAll('.yr-hit')],
+      hit = hits[0],
       mine = visit,
       left = new AbortController(),
       signal = left.signal
@@ -1021,6 +1118,20 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
         const bubble = find('.yr-say')
         bubble.textContent = tell(s, text)
         again(bubble, 'yr-now')
+      },
+      // 아이가 하는 말. 막힌 자리는 빈칸으로 두었다가 고른 말로 채운다.
+      line(text, word = '', kind = '') {
+        const bubble = find('.yr-gap'),
+          cut = text.lastIndexOf(' ') + 1
+        bubble.dataset.kind = kind
+        // 빈칸이 바로 앞말과 떨어져 줄이 바뀌면 읽다가 걸린다.
+        bubble.innerHTML = `“${text.slice(0, cut)}<span>${text.slice(cut)} <b>${word || '&nbsp;'}</b>”</span>`
+        again(bubble, 'yr-now')
+      },
+      // 두 단추에 적히는 말. 비우면 다음 말을 기다린다.
+      words(pair) {
+        root.dataset.ask = pair ? '1' : ''
+        hits.forEach((n, i) => (n.firstChild.textContent = pair ? pair[i] : '…'))
       },
       // 내 자리에서 무대 쪽으로 날아가는 글자. power 가 클수록 크고 멀리 간다.
       fly(text, power, x = 0.36 + Math.random() * 0.28, y = 0.92) {
@@ -1052,11 +1163,12 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       phase = root.dataset.phase = next
       rest = 0
     }
-    function press() {
+    // side 는 두 단추 가운데 어느 쪽인지. 단추가 아닌 데를 눌렀으면 -1.
+    function press(side = -1) {
       held = true
       // 첫 손길은 시작 신호로만 쓴다.
       if (phase === 'wait') t = Math.max(t, -0.35)
-      else if (phase === 'open' && !watched) play.press(t)
+      else if (phase === 'open' && !watched) play.press(t, side)
       else if (phase === 'hush' && rest > 0.8) clap()
       else if (phase === 'clap') clapAt = clock
     }
@@ -1114,7 +1226,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       if (tense && !root.dataset.tense) sound('heart')
       root.dataset.tense = tense ? '1' : ''
       find('.yr-clock i').style.transform = `scaleX(${Math.max(0, 1 - at / SHOW)})`
-      if (phase === 'open' && !watched) {
+      if (phase === 'open' && !watched && !pair) {
         const cue = play.cue?.(t) || ''
         if (root.dataset.cue !== cue) root.dataset.cue = cue
         const label = cue === 'stop' ? (fall.seat === 'peek' ? '손 떼기!' : '이제 떼기') : fall.hit
@@ -1160,7 +1272,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
           if (t >= 0 && phase === 'wait') {
             to('open')
             sound('whoosh')
-            if (held && play.lift) play.press(0)
+            if (held && play.lift) play.press(0, -1)
           }
           if (phase === 'open' && !watched) play.step?.(dt, t)
           if (t >= SHOW) finish()
@@ -1186,19 +1298,21 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       if (e.button || !e.target.closest('.yr-hit, .yr-view')) return
       e.preventDefault()
       touched = performance.now()
-      press()
+      press(hits.indexOf(e.target.closest('.yr-hit')))
     })
     for (const name of ['pointerup', 'pointercancel', 'blur']) addEventListener(name, lift, { signal })
     root.addEventListener('contextmenu', (e) => e.preventDefault())
     // 화면 읽어 주는 도구는 누름 없이 click 만 보낸다.
-    hit.addEventListener('click', () => {
-      if (performance.now() - touched < 900) return
-      press()
-      later(700, lift)
-    })
-    grip = (down) => {
+    hits.forEach((n, side) =>
+      n.addEventListener('click', () => {
+        if (performance.now() - touched < 900) return
+        press(side)
+        later(700, lift)
+      }),
+    )
+    grip = (down, side = hits.indexOf(document.activeElement)) => {
       touched = performance.now()
-      down ? press() : lift()
+      down ? press(side) : lift()
     }
     hit.focus({ preventScroll: true })
     requestAnimationFrame(frame)
@@ -1266,17 +1380,14 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
         inkText(g, tell(s, big ? '{이름}아/야아아아!' : '{이름}아/야!'), w / 2, h * 0.17, h * (big ? 0.13 : 0.09))
       }
     },
-    nod(g, t, { look, glad, sad, dip }, show) {
-      const { width: w, height: h } = g.canvas
-      g.fillStyle = '#1c1433'
-      g.fillRect(0, 0, w, h)
-      g.save()
-      // 내 고개가 내려가면 보이는 것은 위로 올라간다.
-      g.translate(0, -dip * h * 0.07)
-      stagePic(g, t, show, { mood: glad ? 'cheer' : sad ? 'quiet' : '', flip: look || glad })
+    word(g, t, { ask, mood, cry }, show) {
+      const { width: w, height: h } = g.canvas,
+        { size, bottom } = kidBox(w, h)
+      // 말이 막히면 몸을 돌려 뒤에 선 나를 찾는다.
+      stagePic(g, t, show, { mood, flip: ask })
       crowd(g, t, show.loud, show.few)
-      g.restore()
-      if (look) gaze(g, t)
+      if (ask) inkText(g, '…?', w / 2 + size * 0.3, bottom - size * 0.76, size * 0.22)
+      if (cry) inkText(g, `“${cry}”`, w / 2, h * 0.17, h * 0.1)
     },
     peek(g, t, { out, look, warn, mad }, show) {
       const { width: w, height: h } = g.canvas,
@@ -1452,22 +1563,6 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     g.globalAlpha = Math.min(1, (1 - k) * 3)
     inkText(g, text, w * (x + (0.5 - x) * far * 0.25), h * (y - up * far), Math.min(w, h) * size * (0.75 + far * 0.4))
     g.globalAlpha = 1
-  }
-  // 아이 눈길이 나한테 닿는 길
-  function gaze(g, t) {
-    const { width: w, height: h } = g.canvas,
-      { size, bottom } = kidBox(w, h),
-      x = w / 2 - size * 0.1,
-      y = bottom - size * 0.62
-    for (let i = 1; i < 9; i++) {
-      const k = (i + (still() ? 0.5 : (t * 5) % 1)) / 9,
-        dot = 6 + k * 14
-      g.fillStyle = ink.k
-      g.fillRect(x + (w / 2 - x) * k - dot / 2 - 3, y + (h - y) * k - dot / 2 - 3, dot + 6, dot + 6)
-      g.fillStyle = '#ffe58a'
-      g.fillRect(x + (w / 2 - x) * k - dot / 2, y + (h - y) * k - dot / 2, dot, dot)
-    }
-    inkText(g, '!', w / 2 + size * 0.32, bottom - size * 0.74, size * 0.28)
   }
   // 체육관 기둥. 고개를 내밀면 왼쪽으로 물러난다. 모자 쓴 짝이 뒤에 같이 붙어 있다.
   function pillar(g, t, out) {
@@ -1945,8 +2040,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     const over = () => document.documentElement.scrollHeight - innerHeight
     if (narrow() && over() > g.canvas.clientHeight - 140) $('paper').firstElementChild.classList.add('yr-tight')
     if (narrow() && over() > 0) {
-      const tall = Math.max(120, g.canvas.clientHeight - over())
+      const tall = Math.max(104, g.canvas.clientHeight - over())
       g.canvas.height = Math.floor((g.canvas.width * tall) / g.canvas.clientWidth)
+      g.canvas.style.height = tall + 'px'
     }
     // 그림이 늦게 오는 휴대폰을 위해 몇 번 다시 그린다.
     const develop = (again) => {
@@ -2228,7 +2324,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   const yearCard = (z) =>
     `<div class="yr-year">${face('child', year(z) < 9 ? 'cheer' : 'school', narrow() ? 64 : 84, z)}` +
     `<div><small>${year(z) > 9 ? '다시 3월' : '3월, 새 학년'}</small><b>${year(z) > 9 ? '재수' : grades[year(z)]}</b>` +
-    `<p>${quote(yearLines[year(z)] || '새 학년이 됐다')}</p></div></div>`
+    `<p>${quote(yearLines[year(z)] || '새 학년이 됐다').replace('. ', '.<br>')}</p></div></div>`
 
   // ── 떴다 사라지는 종이 ────────────────────────────────
   function monthSlip(m) {

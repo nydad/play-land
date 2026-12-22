@@ -185,6 +185,51 @@
   justify-content: space-between;
   gap: 16px;
 }
+/* 지난여름마다 한 장씩 남은 작은 사진 */
+.yr-past {
+  display: flex;
+  flex: none;
+  gap: 9px;
+  margin-left: auto;
+  padding-right: 8px;
+}
+.yr-past i {
+  flex: none;
+  width: 68px;
+  padding: 4px 4px 3px;
+  text-align: center;
+  background: #fffdf3;
+  box-shadow: 2px 3px 0 #5d8d7c80;
+  transform: rotate(-3deg);
+}
+.yr-past i:nth-child(even) {
+  transform: translateY(4px) rotate(2.6deg);
+}
+.yr-past .yr-pic {
+  height: 38px;
+}
+.yr-past b {
+  display: block;
+  font:
+    700 13px/1.35 Gal,
+    monospace;
+  color: #6a4a2b;
+}
+/* 해 본 적 있는 전단지에는 아이가 사인펜으로 써 놓는다 */
+.yr-again {
+  position: absolute;
+  z-index: 3;
+  left: -9px;
+  top: 17px;
+  padding: 4px 11px 5px;
+  font:
+    700 15px/1.3 Gal,
+    monospace;
+  color: #a83a33;
+  background: #fffdf3;
+  border: 2px solid #a83a33;
+  transform: rotate(-5deg);
+}
 .yr-memo {
   flex: none;
   padding: 9px 16px 10px;
@@ -985,6 +1030,81 @@
   transform: none;
   opacity: 0;
 }
+/* 중1. 아이가 하다 만 말이 가슴께에 뜨고, 아래 두 단추가 내 입모양이다 */
+#paper .yr-gap {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: max-content;
+  max-width: 94%;
+  margin: 0;
+  padding: 11px 22px 13px;
+  font:
+    700 clamp(20px, 2.3vw, 28px) / 1.5 Gal,
+    monospace;
+  text-align: center;
+  word-break: keep-all;
+  text-wrap: balance;
+  color: var(--ink);
+  background: #fffdf3;
+  border: 4px solid var(--ink);
+  border-radius: 14px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.yr-gap:before {
+  content: '';
+  position: absolute;
+  left: calc(50% - 11px);
+  top: -13px;
+  width: 22px;
+  height: 22px;
+  background: inherit;
+  border: solid var(--ink);
+  border-width: 4px 0 0 4px;
+  transform: rotate(45deg);
+}
+.yr-gap span {
+  white-space: nowrap;
+}
+.yr-gap b {
+  display: inline-block;
+  min-width: 3.4em;
+  padding: 0 8px;
+  color: #a83a33;
+  background: #ffe9b8;
+  border-bottom: 4px solid #e0a94b;
+}
+.yr-gap[data-kind='good'] b {
+  color: #175c4f;
+  background: #cdeedd;
+  border-color: #1f7a68;
+}
+.yr-gap[data-kind='wrong'] b {
+  font-size: 1.3em;
+  background: #ffd3c6;
+  border-color: #d5472f;
+}
+.yr-gap.yr-now {
+  animation: yr-gap 0.24s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+@keyframes yr-gap {
+  from {
+    transform: translateX(-50%) scale(0.86);
+  }
+}
+.yr-gap:empty,
+[data-idle] .yr-gap,
+.yr-cam:not([data-phase='open']) .yr-gap,
+:is([data-phase='hush'], [data-phase='clap'], [data-phase='shut']) .yr-hit + .yr-hit {
+  display: none;
+}
+#paper [data-seat='word']:is([data-phase='open'], [data-phase='wait']) button.yr-hit {
+  transition: opacity 0.12s;
+}
+#paper [data-seat='word'][data-phase='open']:not([data-ask='1']) button.yr-hit {
+  opacity: 0.45;
+}
 [data-phase='shut'] .yr-wing {
   transition-duration: 0.45s;
 }
@@ -1473,7 +1593,7 @@
 /* 결과 화면에서는 벽에 막 한 장 붙은 참이다 */
 .yr-bow .yr-wall {
   grid-column: 1;
-  margin: 0 4px;
+  margin: 9px 4px 0;
   padding: 0;
   border: 0;
 }
@@ -1842,6 +1962,8 @@
   color: var(--pine);
 }
 .yr-year b {
+  display: block;
+  margin-top: 5px;
   font:
     700 40px/1.1 Gal,
     monospace;
@@ -1854,6 +1976,22 @@
     monospace;
   word-break: keep-all;
   text-wrap: balance;
+}
+
+.yr-lower #book[data-view='yr-fridge'] #shell {
+  padding-top: 16px;
+  padding-bottom: 22px;
+}
+.yr-lower .yr-flyers {
+  margin-top: 21px;
+}
+
+.yr-lower .yr-shot {
+  width: min(100%, calc((100vh / var(--zoom, 1) - 360px) * 1.36 + 32px));
+  justify-self: end;
+}
+.yr-lower .yr-bow {
+  row-gap: 16px;
 }
 
 /* ── 떴다 사라지는 종이. 휴대폰 무대(높이 약 200px) 안에도 들어가야 한다 ── */
@@ -2073,6 +2211,9 @@
 
 /* 작은 노트북과 세워 둔 태블릿 */
 @media (min-width: 811px) and (max-width: 1060px) {
+  .yr-past {
+    display: none;
+  }
   .yr-deal .yr-ask {
     gap: 14px;
   }
@@ -2127,7 +2268,7 @@
 }
 /* 키가 작은 화면에서는 계약서의 줄 사이를 좁혀 도장 찍는 단추까지 한눈에 넣는다 */
 :where(.yr-low) .yr-deal {
-  padding: 14px 20px 6px;
+  padding: 11px 20px 4px;
 }
 :where(.yr-low) .yr-spot .yr-pic {
   width: 104px;
@@ -2153,7 +2294,7 @@
   margin-top: 5px;
 }
 :where(.yr-low) #book[data-view='yr-town'] button.yr-go {
-  margin-top: 10px;
+  margin-top: 6px;
 }
 :where(.yr-lower) .yr-deal[data-open] {
   padding: 8px 20px 3px;
@@ -2170,6 +2311,31 @@
 }
 :where(.yr-lower) .yr-deal > .text {
   min-height: 40px;
+}
+.yr-lowest .yr-house .yr-pic {
+  height: 54px;
+}
+.yr-lowest .yr-deal .yr-spot .yr-pic {
+  width: 60px;
+  height: 32px;
+}
+.yr-lowest .yr-deal .yr-spot h1 {
+  font-size: 24px;
+}
+.yr-lowest #paper .yr-facts p {
+  padding: 1px 0;
+}
+.yr-lowest #paper .yr-sum p {
+  padding: 0;
+  line-height: 1.35;
+}
+.yr-lowest #book[data-view='yr-town'] button.yr-go {
+  min-height: 46px;
+  margin-top: 6px;
+}
+.yr-lowest .yr-deal > .text {
+  min-height: 34px;
+  margin: 0;
 }
 
 @media (max-width: 810px) {
@@ -2220,6 +2386,17 @@
   .yr-top .yr-ask p {
     padding: 6px 11px;
     font-size: 15px;
+  }
+  .yr-past {
+    display: none;
+  }
+  .yr-again {
+    left: -4px;
+    top: 14px;
+    max-width: 92px;
+    padding: 2px 5px 3px;
+    font-size: 13px;
+    word-break: keep-all;
   }
   .yr-memo {
     padding: 6px 9px;
@@ -2502,8 +2679,15 @@
     flex-wrap: wrap;
     gap: 7px 10px;
   }
+  /* 눈금은 늘 다음 줄로 내린다. 같은 줄에 두면 시간 막대가 손톱만 해진다 */
+  .yr-gauge {
+    margin-right: auto;
+  }
   .yr-gauge[data-kind='bar'] {
     flex: 1 0 100%;
+  }
+  .yr-clock {
+    flex: 1 0 calc(100% - 150px);
   }
   [data-phase='hush'] .yr-tip {
     top: 20%;
@@ -2542,6 +2726,18 @@
   .yr-shots span {
     width: 76px;
     height: 76px;
+  }
+  /* 두 단추는 나란히 두고 '가만히 보기'만 다음 줄로 */
+  .yr-seat[data-seat='word'] .yr-keys {
+    flex-flow: row wrap;
+    justify-content: center;
+  }
+  #paper .yr-seat[data-seat='word'] button.yr-hit {
+    flex: 1 1 38%;
+    padding-inline: 8px;
+  }
+  #paper .yr-seat[data-seat='word']:is([data-phase='hush'], [data-phase='clap'], [data-phase='shut']) button.yr-hit {
+    flex-basis: 100%;
   }
   #paper .yr-phone button.yr-hit,
   #paper :is([data-phase='hush'], [data-phase='clap'], [data-phase='shut']).yr-phone button.yr-hit {
@@ -2903,6 +3099,25 @@
   }
   #paper .yr-word {
     display: none;
+  }
+}
+/* 낮은 휴대폰에서는 부모의 대답을 접어 전단지 석 장을 한 화면에 넣는다. 못 고르는 까닭은 남긴다 */
+@media (max-width: 810px) and (max-height: 745px) {
+  .yr-flyers {
+    gap: 12px;
+  }
+  .yr-flyer:not(:disabled) .yr-yes,
+  .yr-wall,
+  .yr-bow .yr-next span {
+    display: none;
+  }
+}
+@media (max-width: 810px) and (max-height: 650px) {
+  .yr-bow .yr-next {
+    display: none;
+  }
+  .yr-phone .yr-lens {
+    height: calc(100vh - 316px);
   }
 }
 @media (max-width: 380px) {

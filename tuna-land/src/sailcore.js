@@ -417,6 +417,11 @@ export class Voyage {
     if (i < 0) return;
     const poly = this.rope.poly(i, q.x, q.z);
     this.loop(poly, polyArea(poly));
+    this.cut();
+  }
+
+  // 줄을 걷는다. 묶을 자리는 줄의 점을 가리키므로 함께 비운다
+  cut() {
     this.rope.clear();
     this.assist = null;
   }
@@ -587,7 +592,7 @@ export class Voyage {
     b.spin = SPILL.spin;
     b.off = SPILL.off;
     b.v *= 0.3;
-    this.rope.clear();
+    this.cut();
     this.breakChain();
     if (this.deep) this.clock -= DEEP.spill;
     const kg = Math.min(SPILL.max, this.kg * SPILL.share);
@@ -846,7 +851,7 @@ export class Voyage {
     this.clock += deepTime(this.depth);
     this.depth++;
     this.pit = null;
-    this.rope.clear();
+    this.cut();
     this.rope.x = undefined;
     this.fish.clear();
     this.floes.length = this.jellies.length = this.whirls.length = this.floats.length = 0;
@@ -898,7 +903,6 @@ export class Voyage {
     this.why = why;
     this.breakChain();
     this.dropGates();
-    this.assist = null;
     this.pit = null;
     const b = this.boat;
     const L = SEA.lane;
@@ -908,7 +912,7 @@ export class Voyage {
     const off = ids.length > 1 ? PICK.apart / 2 : 0;
     // 화면에서 왼쪽에 보이는 부표가 첫째다(내려올 때도 화면의 왼쪽은 서쪽이다)
     this.picks = this.deep ? null : { list: ids.map((id, i) => ({ id, x: L.x + (i ? off : -off), z: L.pick, took: 0 })), done: !ids.length };
-    this.rope.clear();
+    this.cut();
     b.off = b.spin = 0;
     this.go('home');
     this.on('home', { why, picks: this.picks });

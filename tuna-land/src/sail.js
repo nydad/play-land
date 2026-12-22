@@ -17,7 +17,7 @@ import { Voyage, botStick, payFor, wrap, clamp, centerOf, inPoly } from './sailc
 import { FishView } from './seafish.js';
 import { Marks, Tells, Wake, RopeView, LoopFx, Drops, Spears, heartGeo, MARK, rnd, spread, tint } from './render/ropefx.js';
 import { seaHeight } from './render/sea.js';
-import { boatView, seaProps, holes } from './sailprops.js';
+import { SeaProps } from './sailprops.js';
 import { SailHud } from './sailhud.js';
 import { SeaSound } from './sailsound.js';
 import { quiet } from './fx.js';
@@ -35,7 +35,6 @@ const C = {
   ice: tint('#a8ecff', 1.2),
   pink: tint('#ff8fc4', 1.2),
   heart: tint('#ffa3bd', 1.35),
-  deep: tint('#0e7fb8', 0.9),
   shoal: tint('#4fd8e6', 1),
 };
 const _a = new THREE.Vector3();
@@ -54,8 +53,9 @@ function buildKit(game) {
   const old = new Set(scene.children);
   const sea = game.world.sea.mat;
   const marks = new Marks(scene, sea);
+  const props = new SeaProps(scene, game.world.sea);
   const kit = {
-    boat: boatView(),
+    boat: props.boat,
     marks,
     tells: new Tells(marks),
     fish: new FishView(scene, sea),
@@ -65,7 +65,7 @@ function buildKit(game) {
     drops: new Drops(scene),
     hearts: new Drops(scene, 60, heartGeo()),
     spears: new Spears(scene),
-    props: seaProps(scene, game.world.sea),
+    props,
     hud: new SailHud(game),
     sound: new SeaSound(game.audio),
     said: new Set(), // 처음 한 번만 하는 말
@@ -76,7 +76,6 @@ function buildKit(game) {
   let warm = [];
   for (const o of scene.children) if (!old.has(o)) o.traverse((m) => m.isMesh && !m.visible && warm.push(m));
   let frames = 0;
-  scene.add(kit.boat.root);
   kit.boat.root.visible = false;
   // 바다에 나가 있지 않을 때 부두에 묶인 배가 저 혼자 까딱인다
   game.drawHooks.push(() => {
@@ -90,6 +89,7 @@ function buildKit(game) {
     kit.boat.set({ steer: 0, speed: 0, reel: 0 });
     kit.boat.ride(SEA.dock.x, SEA.dock.z, Math.PI + Math.sin(game.t * 0.4) * 0.04, Math.sin(game.t * 0.9) * 0.03, 0);
     kit.boat.update(dt, game.t);
+    props.foam.update(dt, game.t);
   });
   return kit;
 }
@@ -230,7 +230,7 @@ export class Sail {
 
   cutRope() {
     this.kit.rope.pop(this.boat.x, this.boat.z, false);
-    this.v.rope.clear();
+    this.v.cut();
   }
 
   say(text, sec = 2.4) {
@@ -700,12 +700,7 @@ export class Sail {
       M.put(MARK.ripple, r.x, r.z, { r: r.r, w: 1, k, a: 0.85 * (1 - r.t / r.dur), c: r.c, s: r.s });
     }
     this.rings.length = w;
-    // 얼음·해파리·부표가 물에 닿는 거품
-    for (const f of v.floes) M.put(MARK.ripple, f.x, f.z, { r: f.r + 0.35, w: 0.5, k: 0.86 + 0.06 * Math.sin(t * 2 + f.h), a: 0.7, c: C.foam, s: f.h });
-    for (const j of v.jellies) M.put(MARK.glow, j.x, j.z, { r: 1.9, a: 0.34 + 0.1 * Math.sin(t * 3.4 + j.ph), c: C.pink });
-    if (!this.kit.props.whirls) for (const w2 of holes(v)) M.put(MARK.whirl, w2.x, w2.z, { r: w2.r, k: w2.k, c: C.deep });
     if (v.pit) M.put(MARK.dots, v.pit.x, v.pit.z, { r: 4.2, a: clamp(v.pit.t * 1.4, 0, 1), c: C.guide, p0: -t * 3 });
-    if (v.gates) for (const q of v.gates.list) if (!q.took) M.put(MARK.ripple, q.x, q.z, { r: 2.3, w: 0.6, k: 0.9, a: 0.5, c: C.foam, s: q.z });
     if (v.state === 'home' && v.picks && !v.picks.done) for (const q of v.picks.list) M.put(MARK.dots, q.x, q.z, { r: 1.6, a: 0.9, c: C.gold });
     // 떼가 있는 물은 밝게 비치고, 날뛰면 잔물결이 인다: 멀리서도 떼가 한 덩어리로 읽힌다
     for (const s of v.fish.list) {
@@ -761,9 +756,9 @@ export class Sail {
       const c = centerOf(A.poly);
       H.tag('n', c.x, 1.7, c.z, `${A.n}마리`, 'count');
     }
-    if (v.gates && !v.gates.took && v.gates.t > 0.25) for (const q of v.gates.list) H.tag(`g${q.id}`, q.x, this.kit.props.tagY[0], q.z, GIFTS[q.id].name);
+    if (v.gates && !v.gates.took && v.gates.t > 0.25) for (const q of v.gates.list) H.tag(`g${q.id}`, q.x, 0.2, q.z, GIFTS[q.id].name);
     const P = v.state === 'home' && v.picks;
-    if (P && !P.done) for (const q of P.list) H.tag(`p${q.id}`, q.x, this.kit.props.tagY[1], q.z, PICKS[q.id].name);
+    if (P && !P.done) for (const q of P.list) H.tag(`p${q.id}`, q.x, -0.3, q.z, PICKS[q.id].name);
   }
 
   // 마지막 열을 센다

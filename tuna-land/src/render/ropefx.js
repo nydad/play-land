@@ -60,7 +60,7 @@ const dyn = (n, size) => {
 
 // ───────────── 물 위의 표식 ─────────────
 // 네모 한 장을 인스턴스로 깔고 모양은 셰이더가 그린다. begin → put… → end를 프레임마다 부른다
-export const MARK = { strip: 0, disc: 1, ring: 2, arc: 3, lane: 4, dots: 5, glow: 6, dot: 7, ripple: 8, whirl: 9 };
+export const MARK = { strip: 0, disc: 1, ring: 2, arc: 3, lane: 4, dots: 5, glow: 6, dot: 7, ripple: 8, ink: 9 };
 const MARK_VS = /* glsl */ `
 attribute vec4 a0;
 attribute vec4 a1;
@@ -189,22 +189,15 @@ void main() {
     th *= 0.45 + br;
     a = (1.0 - smoothstep(th * 0.6 - px, th + px, abs(len - R))) * smoothstep(k * 0.62 - 0.12, k * 0.62 + 0.16, br);
     a = max(a, (1.0 - smoothstep(0.0, R + 0.01, len)) * 0.18 * (1.0 - k));
-  } else if (kind == 9) {
-    // 소용돌이: 안으로 감기는 거품 팔, 가운데로 갈수록 깊은 물빛. k: 열린 정도
-    float q = len / r;
-    float sp = ang * 3.0 + log(q + 0.06) * 5.5 + uTime * 5.0;
-    float n = vn(vec2(sp * 0.9, q * 6.0 - uTime * 1.5)) * 0.5;
-    float arm = smoothstep(0.25, 0.95, sin(sp) * 0.5 + 0.5 + n - 0.35 * q);
-    float in0 = 1.0 - smoothstep(0.86 * k, 1.0 * k + 0.001, q);
-    float hole = 1.0 - smoothstep(0.0, 0.55, q);
-    col = mix(vC, vC * 0.22, hole);
-    col = mix(col, vec3(0.96, 1.0, 1.0), arm * (0.35 + 0.65 * smoothstep(0.12, 0.5, q)));
-    a = in0 * max(arm * 0.95, 0.35 + 0.6 * hole);
   } else {
-    // 거품 자국
-    float n = vn(p * 1.9 + v3.z * 13.0) * 0.6 + vn(p * 4.3 - v3.z * 7.0) * 0.4;
-    float e = saturate(1.0 - len / r);
-    a = smoothstep(0.62, 0.9, n + e * (1.15 - k) - k * 0.55);
+    // 먹물: 물에 번지는 걸쭉한 웅덩이. 가장자리는 몽글몽글하고 겉에 반들거리는 빛이 흐른다. k: 번진 정도
+    float n = vn(p * 1.1 + v3.z * 13.0 + uTime * 0.12) * 0.65 + vn(p * 2.7 - v3.z * 7.0 - uTime * 0.2) * 0.35;
+    float e = len / r + (0.5 - n) * 0.5 - k;
+    float body = 1.0 - smoothstep(-0.05, 0.03, e);
+    float gloss = smoothstep(0.62, 0.74, vn(p * vec2(0.8, 2.2) + v3.z * 5.0 + uTime * 0.25)) * (1.0 - smoothstep(-0.5, -0.1, e));
+    float lip = (1.0 - smoothstep(0.0, 0.09, abs(e + 0.05))) * 0.5;
+    col = mix(vC, vC * 3.2 + vec3(0.10, 0.06, 0.18), saturate(gloss * 0.55 + lip));
+    a = max(body * 0.93, (1.0 - smoothstep(0.0, 0.28, e)) * 0.4);
   }
   a *= v2.y;
   if (a < 0.004) discard;

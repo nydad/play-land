@@ -263,12 +263,12 @@ export function roadPick(bot, w) {
 const LEAN = {
   cork: { charge: 1.9, early: 0 },
   mitt: { charge: 1.7 },
-  ball: { charge: 1.4 },
+  ball: { charge: 1.7 },
   beads: { air: 1.8 },
   spikes: { pound: 1.5 },
   kunai: { dodgeAtk: 1.6 },
   crane: { perfect: 1.9 },
-  sandals: { perfect: 0 }, // no JUST DODGE to wait for
+  sandals: { perfect: 0, dodgeAtk: 1.5 }, // no JUST DODGE to wait for
 }
 export function lean(base, has) {
   const s = { ...base }

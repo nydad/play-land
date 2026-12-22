@@ -71,7 +71,7 @@ export const MOODS = {
   },
 };
 
-const STAGE_MOOD = { 1: 'camp', 2: 'market', 3: 'kingdom', 4: 'park' };
+const STAGE_MOOD = { 1: 'camp', 2: 'market', 3: 'kingdom' };
 const _c = new THREE.Color();
 const flat = (p) => {
   const o = {};
@@ -85,6 +85,8 @@ const flat = (p) => {
 };
 const FLAT = Object.fromEntries(Object.entries(MOODS).map(([k, v]) => [k, flat(v)]));
 const KEYS = Object.keys(MOODS.camp);
+// 4단계 밤의 깊이: 문을 연 직후, 친구 하나, 둘, 셋
+const NIGHT = [0.15, 0.5, 0.85, 1];
 const copy = (from) => Object.fromEntries(KEYS.map((k) => [k, from[k].slice()]));
 
 export class Mood {
@@ -102,13 +104,17 @@ export class Mood {
     this.lamps = [];
     this.lampT = 0;
     this.flash = 0; // 번개(0~1). 저절로 잦아든다
+    // 오로라는 상이다: 셋째 친구를 사귈 때까지 어느 하늘에도 켜지 않는다(0). 켜질 때는 천천히 번진다
+    this.auroraK = 0;
+    this.auroraTo = 0;
     this.dirty = true;
     // 단계의 문을 열면 그 단계의 하늘로 흐른다(불러오거나 건너뛸 때는 바로)
     game.on('unlock', (id, animate) => {
       const S = STAGES.find((q) => q.door === id);
       if (S && this.stage < S.n) {
         this.stage = S.n;
-        this.set(STAGE_MOOD[S.n] || 'park', animate ? 5 : 0);
+        if (S.n >= 4) this.setNight(0, animate ? 5 : 0);
+        else this.set(STAGE_MOOD[S.n], animate ? 5 : 0);
       }
     });
   }
@@ -118,6 +124,28 @@ export class Mood {
     if (!FLAT[name]) return;
     this.name = name;
     if (!this.over) this.go(name, dur);
+  }
+
+  // 4단계 캠프의 밤: 노을에서 밤으로 친구 수만큼 깊어진다(문을 연 직후 0, 친구 1·2·3). 오로라는 셋째 친구부터
+  setNight(friends, dur = 4) {
+    const n = Math.max(0, Math.min(3, friends | 0));
+    const name = `night${n}`;
+    if (!FLAT[name]) {
+      const w = NIGHT[n];
+      const mix = (FLAT[name] = {});
+      for (const k of KEYS) mix[k] = FLAT.kingdom[k].map((v, i) => v + (FLAT.park[k][i] - v) * w);
+      mix.aurora = FLAT.park.aurora.slice();
+    }
+    this.stage = 4;
+    this.lightAurora(n >= 3, dur);
+    this.set(name, dur);
+  }
+
+  lightAurora(on, dur = 6) {
+    this.auroraTo = on ? 1 : 0;
+    this.auroraV = dur > 0 && !(this.g.ui && this.g.ui.headless) ? 1 / dur : 0;
+    if (!this.auroraV) this.auroraK = this.auroraTo;
+    this.dirty = true;
   }
 
   // 바다의 하늘로 덮는다(null이면 단계의 하늘로 돌아온다)
@@ -161,6 +189,11 @@ export class Mood {
     if (this.k < 1) {
       this.k = Math.min(1, this.k + dt / this.dur);
       this.step(this.k * this.k * (3 - 2 * this.k));
+    }
+    if (this.auroraK !== this.auroraTo) {
+      const s = Math.sign(this.auroraTo - this.auroraK) * dt * this.auroraV;
+      this.auroraK = Math.abs(this.auroraTo - this.auroraK) <= Math.abs(s) ? this.auroraTo : this.auroraK + s;
+      this.dirty = true;
     }
     if (this.dirty) this.apply();
     MOOD[M_BASE + 2] = t;
@@ -265,8 +298,9 @@ export class Mood {
     MOOD[M_SUN + 1] = c.dir[1] * inv;
     MOOD[M_SUN + 2] = c.dir[2] * inv;
     MOOD[M_SUN + 3] = c.spark[0];
-    if (w.sea) w.sea.setMood(c, f);
-    if (w.skyDome) w.skyDome.setMood(c, f);
+    const au = c.aurora[0] * this.auroraK;
+    if (w.sea) w.sea.setMood(c, f, au);
+    if (w.skyDome) w.skyDome.setMood(c, f, au);
     if (g.scene.background && g.scene.background.isColor) g.scene.background.setRGB(...c.fog);
     // 물 위에 비치는 참치 그늘: 해 반대쪽으로 누운 만큼, 색은 짙은 바다
     const T = tunaMaterials(w.env);

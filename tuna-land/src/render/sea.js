@@ -274,7 +274,7 @@ export function makeSea({ sdfTex, rect, shore, sunDir }) {
     mesh,
     mat,
     bed,
-    setMood(c, flash) {
+    setMood(c, flash, au = 0) {
       u.uDeep.value.setRGB(...c.deep);
       u.uMid.value.setRGB(...c.mid);
       u.uShallow.value.setRGB(...c.shallow);
@@ -284,7 +284,7 @@ export function makeSea({ sdfTex, rect, shore, sunDir }) {
       u.uTop.value.setRGB(...c.high);
       u.uLow.value.setRGB(...c.low);
       u.uSunDir.value.set(...c.dir).normalize();
-      u.uAurora.value = c.aurora[0];
+      u.uAurora.value = au;
       SWELL = u.uSwell.value = c.swell[0];
     },
     // 물결 시각. 물 면은 카메라를 따라 격자 칸만큼 옮겨 어디로 나가도 끝이 보이지 않는다
@@ -389,7 +389,7 @@ export function makeSky() {
     const fwd = new THREE.Vector3();
     return {
       mesh,
-      setMood(c, flash) {
+      setMood(c, flash, au = 0) {
         const f = 1 + flash * 2.5;
         u.uTop.value.setRGB(c.top[0] * f, c.top[1] * f, c.top[2] * f);
         u.uHigh.value.setRGB(c.high[0] * f, c.high[1] * f, c.high[2] * f);
@@ -398,7 +398,7 @@ export function makeSky() {
         u.uSunDir.value.set(...c.dir).normalize();
         const k = Math.min(1.4, c.sunI[0] / 2.4);
         u.uSunCol.value.setRGB(c.sun[0] * k, c.sun[1] * k, c.sun[2] * k);
-        u.uAurora.value = c.aurora[0];
+        u.uAurora.value = au;
         u.uStars.value = c.stars[0];
         u.uCloud.value = Math.max(0, 1 - c.aurora[0]);
       },

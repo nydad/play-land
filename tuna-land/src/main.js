@@ -9,6 +9,7 @@ import { initPlanUI } from './treeui.js';
 import { CARD_IDS, buildStageCards, anyCardOpen } from './cards.js';
 import { adminStage, initAdmin, restartForAdmin, buyAdminDoor } from './admin.js';
 import { initPlayLand } from './playland.js';
+import { startVoyage } from './sail.js';
 // 메뉴 설정과 낮은 세로 화면의 완성 카드 간격
 import './css/menu.css';
 // 4단계 딱지·완성 카드 테·할 일 줄
@@ -554,6 +555,11 @@ async function init() {
       taint();
       fn({ ECON, UNLOCKS });
       for (const p of game.pads) p.redraw();
+    },
+    // 점검용: 4단계 없이 바로 바다로 나간다. sail({ sea, voyage, hearts, friends, ups, bait, deep })
+    sail: (o = {}) => {
+      taint();
+      return startVoyage(game, { sea: 1, voyage: 2, hearts: [0, 0, 0], friends: 0, ups: {}, bait: [0, 0, 0], onHome: (r) => game.addMoney(r.money), ...o });
     },
     // 점검용: cam({x,z,y,dist,yaw,pitch}) 각도는 도 단위, cam(null)로 해제
     cam: (c) => {

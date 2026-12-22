@@ -158,7 +158,7 @@ function gather([wanted, homes]) {
     }
   }
   // 아무 집도 만나지 못한 화면은 바로 펴 본다. 정시 원서는 수시에 다 떨어진 집이라야 쓰고, 앞선 화면이 있어야 열리는 것은 뺀다.
-  const follows = ['story', 'season', 'deadline', 'winterStage', 'retake', 'clash', 'additional', 'wait']
+  const follows = ['story', 'season', 'receipt', 'deadline', 'winterStage', 'retake', 'clash', 'additional', 'wait']
   for (const kind of Object.keys(viewTable()))
     if (!spots[kind] && !follows.includes(kind))
       spots[kind] = { ...structuredClone(months[kind === 'regular' ? 118 : 66]), offers: [], registered: null, queue: [{ kind, week: 0 }] }
@@ -194,7 +194,8 @@ async function perform(name) {
       if (at.end || at.view === 'flow' || at.kind === 'story' || at.kind === 'season') break
       if (at.kind) met.add(at.kind)
       w.at(`${at.kind || kind} ${step}번째`)
-      if (step > 90 || Date.now() - since > 120000) {
+      // 수능 날은 도시락부터 교문까지 이어져서 누를 것이 많다.
+      if (step > (kind === 'exam' ? 220 : 120) || Date.now() - since > 120000) {
         w.wrong(`'${kind}' 에서 빠져나오지 못했다. 보이는 단추: ` + ((await p.buttons()).map((b) => `'${b.text.slice(0, 16)}'`).join(' ') || '없음'))
         await w.shoot(kind + '-갇힌-곳')
         break

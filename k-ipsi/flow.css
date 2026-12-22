@@ -849,6 +849,7 @@
 @media (max-width: 810px) {
   .capHead .jump {
     display: block;
+    min-height: 40px;
   }
   #caption .fl-hand {
     display: none !important;

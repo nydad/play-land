@@ -4564,7 +4564,9 @@ function boxesView() {
             ? ''
             : '<p class="mini-ask">' +
               (held < 0 ? '많은 상자를 먼저 눌러요.' : '이제 적은 상자를 눌러요. 하나씩 옮겨져요.') +
-              '</p>'
+              '</p>' +
+              // 시간 제한이 없는 판에서도 막히면 넘어갈 수 있어야 한다.
+              (slow ? btn('“나는 못 하겠다. 네가 해 봐”', () => close('child'), 'pale wide') : '')
     }
     function touch(i) {
       if (over) return

@@ -149,3 +149,9 @@
     justify-items: center;
   }
 }
+
+/* 배와 놀이기구에 있는 동안 캠프의 딱지와 할 일은 쉰다(항해는 css/sail.css가 더 걷는다) */
+body.piloting :is(#status, .todo, #btn-plan, #run-clock) {
+  opacity: 0 !important;
+  pointer-events: none;
+}

@@ -2523,7 +2523,7 @@ export class Game {
   // 자동 플레이 판도 사람 판과 같다: 카드를 닫을 사람이 없는 도구는 1~3단계 카드처럼 제가 닫는다.
   cardTick() {
     const c = this.cardsDue[0];
-    if (!c || this.stats.time < c.at) return;
+    if (!c || this.stats.time < c.at || this.pilot) return;
     this.cardsDue.shift();
     this.showStageCardFor(c.n);
   }
@@ -4347,7 +4347,9 @@ export class Game {
       this.audio.listen(this.player.x, this.player.z);
       this.playTheme();
       // 대왕 참치는 튜토리얼이 끝난 뒤에만 다가온다(로봇팔은 튜토리얼 뒤에 산다: 불러온 판의 첫 프레임에도 맞게)
-      if (this.giant && this.tut >= 4) this.giant.update(dt, t);
+      // 배·놀이기구에 있는 동안(pilot) 때맞춰 오는 일의 시계는 멈춘다: 캠프를 비운 사이 놓치는 것이 없다
+      const here = !this.pilot;
+      if (here && this.giant && this.tut >= 4) this.giant.update(dt, t);
       this.harpoon.update(dt, t);
       for (const a of this.arms) a.update(dt, t);
       for (const n of this.nets) n.update(dt, t);
@@ -4373,7 +4375,7 @@ export class Game {
       // 요리 마당·주문 썰매·금빛 물결은 저마다 돈다. 손으로 옮기기(interact)보다 먼저 돌린다.
       if (this.kitchen) this.kitchen.update(dt, t);
       if (this.orders) this.orders.update(dt, t);
-      if (this.tide) this.tide.update(dt, t);
+      if (here && this.tide) this.tide.update(dt, t);
       if (this.market) this.market.update(dt, t);
       // 항구는 시장 뒤에: 3번 더미를 같이 쓰는 일꾼 3호(시장)가 먼저 움직인다(포장 일꾼과 번갈아 받는 셈이 그 차례에 기댄다)
       if (this.harbor) this.harbor.update(dt, t);
@@ -4381,7 +4383,7 @@ export class Game {
       // 참치 왕 차림(왕홀)이 몸을 따라간다
       this.outfit.update();
       // 대왕 고래(왕국 뒤): 튜토리얼이 끝난 판에서만(왕국은 늘 그 뒤다)
-      if (this.whale && this.tut >= 4) this.whaleCall('update', dt, t);
+      if (here && this.whale && this.tut >= 4) this.whaleCall('update', dt, t);
       // 축제 완성 카드를 닫고 돌아온 순간: 2단계를 한 번 알린다. 시장 패드는 1단계 설비를 다 산 뒤에 뜬다: 옛 규칙으로 축제를
       // 먼저 연 판(1단계에 빈 곳이 남은 판)에는 남은 설비부터라고 먼저 알리고, 시장 패드가 뜨면 그때 시장을 알린다
       // 알림은 실제로 뜰 때 적는다(notifyOnce): 다른 알림 뒤에서 기다리거나 버려져도 그다음 프레임에 다시 띄운다

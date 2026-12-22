@@ -194,6 +194,7 @@ function toggleMenu(force) {
   syncPause();
   $('reset-confirm').hidden = true;
   $('btn-reset').hidden = false;
+  $('btn-ashore').hidden = !(game.pilot && game.pilot.canHome);
   if (open) {
     const best = bestTime();
     const best3 = best3Time();
@@ -368,6 +369,12 @@ for (const [id, near] of [['btn-view-far', false], ['btn-view-near', true]]) {
 }
 $('btn-menu').addEventListener('click', () => toggleMenu(true));
 $('btn-resume').addEventListener('click', () => toggleMenu(false));
+// 바다에 나가 있을 때만 보인다: 잡은 것을 다 싣고 바로 돌아온다
+$('btn-ashore').addEventListener('click', () => {
+  const p = game && game.pilot;
+  if (p && p.canHome) p.goHome('menu');
+  toggleMenu(false);
+});
 $('btn-reset').addEventListener('click', () => {
   $('reset-confirm').hidden = false;
   $('btn-reset').hidden = true;

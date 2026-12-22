@@ -1377,7 +1377,7 @@ export class Kingdom {
     for (const pen of this.pens) if (pen) pen.update(dt, t);
     if (this.bar) this.bar.update(dt, t);
     if (this.feeder) this.feeder.update(dt, t);
-    if (this.royal) this.royal.update(dt, t);
+    if (this.royal && !this.game.pilot) this.royal.update(dt, t);
     if (this.boat) {
       this.boat.position.y = Math.sin(t * 1.3) * 0.05;
       this.boat.rotation.z = Math.sin(t * 0.9) * 0.04;

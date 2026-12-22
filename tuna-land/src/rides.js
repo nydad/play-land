@@ -1228,11 +1228,12 @@ class Reveal {
 // ───────────── 공원 ─────────────
 // opts: { ground(x, z) → 땅 높이, onBuilt(n), onRide(n, { got, total }) }
 export class Park {
-  constructor(game, { ground = () => DECK_Y, onBuilt = null, onRide = null } = {}) {
+  constructor(game, { ground = () => DECK_Y, onBuilt = null, onRide = null, onTicket = null } = {}) {
     this.g = game;
     this.ground = ground;
     this.onBuilt = onBuilt;
     this.onRide = onRide;
+    this.onTicket = onTicket;
     this.friends = 0;
     this.lettersOn = 0;
     this.line = null;
@@ -1562,6 +1563,7 @@ export class Park {
     this.coins.pop(n - 1, show.lead ? 7 : 4);
     const T = this.trays[n - 1];
     this.g.audio.coin(T[0], T[2]);
+    if (this.onTicket) this.onTicket(n);
     this.waits[n - 1] = quiet(() => 25 + Math.random() * 15);
     if (!show.lead) return;
     this.lanterns.clear();

@@ -23,11 +23,24 @@ export const UNLOCKS_LAND = [
   { id: 'ridewhale', step: S(2), name: '고래 물기둥', desc: '첫 바다 친구를 사귀면 공원에 서요', cost: 0, by: 'play', pad: [-5.0, 21.0], requires: ['seagate'], icon: 'whale' },
   { id: 'rideocto', step: S(3), name: '문어 회전그네', desc: '둘째 바다 친구를 사귀면 공원에 서요', cost: 0, by: 'play', pad: [8.0, 21.0], requires: ['ridewhale'], icon: 'octo' },
   { id: 'rideribbon', step: S(4), name: '산갈치 하늘열차', desc: '셋째 바다 친구를 사귀면 공원에 서요', cost: 0, by: 'play', pad: [1.0, 32.0], requires: ['rideocto'], icon: 'ribbon' },
-  { id: 'grandnight', step: S(5), name: '개장의 밤', desc: `${GAME_NAME} 문을 활짝 열어요 · 마지막 단계 끝!`, cost: 100000, pad: [1.0, 24.0], requires: ['rideribbon'], icon: 'festival', needs: LAND_NEEDS },
+  { id: 'grandnight', step: S(5), name: '개장의 밤', desc: `${GAME_NAME} 문을 활짝 열어요 · 마지막 단계 끝!`, cost: 1000000, pad: [1.0, 24.0], requires: ['rideribbon'], icon: 'festival', needs: LAND_NEEDS },
 ];
 
 // 한 마디에 하나뿐이라 마디 차례 그대로 권한다
 export const RECOMMEND_LAND = UNLOCKS_LAND.map((u) => u.id);
+
+// 바다마다의 말. go: 처음 나갈 때, again: 만난 뒤 다시 갈 때, wait: 사귄 친구가 부두에서 기다릴 때
+export const SEAS = [
+  { name: '햇살 바다', friend: '달님이', go: FIRST, again: '눈 뜬 섬을 다시 만나요', wait: '달님이가 부두에서 기다려요' },
+  { name: '폭풍 바다', friend: '먹돌이', go: '폭풍 바다로 나가 봐요', again: '먹돌이와 또 놀아요', wait: '먹돌이가 부두에서 기다려요' },
+  { name: '별 바다', friend: '은비', go: '별 바다로 나가 봐요', again: '은비를 또 만나요', wait: '은비가 부두에서 기다려요' },
+];
+
+// 매표소: 놀이기구가 한 바퀴(every분에 한 번쯤) 돌 때 캠프 분당 벌이의 share만큼을 번다
+export const TICKET = { share: 0.1, every: 0.5 };
+
+// 부두에 서면 화면 과녁이 여기까지 간다(배와 바다가 보이게)
+export const LAND_VIEW = { pierX: -9, pierZ: -9.5 };
 
 // padHint: 앞 단계를 다 지어 문 패드가 떴을 때 '4단계가 열렸어요!' 밑의 한 줄(방향은 화면 기준). first: 문을 산 뒤의 첫 줄,
 // goalHint: '4단계 목표: 개장의 밤!' 밑의 한 줄

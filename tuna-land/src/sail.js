@@ -174,6 +174,12 @@ export class Sail {
     for (let i = 0; i < n; i++) v.step(h / n, sx, sz);
     if (this.fight) this.runFight(h);
     if (v.state === 'end') return this.finish();
+    if (this.hop) {
+      this.tally();
+      g.mood.cover(null, 2.5);
+      this.finish(this.boat);
+      return this.hop();
+    }
     this.body(h);
     if (!g.ui.headless) this.show(h);
     return undefined;
@@ -270,8 +276,19 @@ export class Sail {
     }
   }
 
+  // 메뉴의 '캠프로 돌아가기'가 보일 때
+  get canHome() {
+    return this.v.state === 'hunt' || this.v.state === 'giant' || this.v.state === 'reveal';
+  }
+
   goHome(why = 'giant') {
     if (this.v.state !== 'home' && this.v.state !== 'pay') this.v.goHome(why);
+  }
+
+  // 친구의 등에 옮겨 탄다: 이 걸음이 끝나면 셈을 마치고 항해를 접은 뒤 then을 부른다. 배는 저 혼자 부두로 돌아가 있고,
+  // 주인공은 배가 있던 바다 위에 남는다(이어서 부르는 쪽이 태워 간다)
+  aboard(then) {
+    this.hop = then;
   }
 
   // ── 일어난 일 → 보이고 들리는 것 ──
@@ -784,18 +801,24 @@ export class Sail {
   }
 
   // ── 돌아와서: 잡은 것이 갑판에서 캠프로 날아간다 ──
-  land() {
+  // 잡은 것의 값을 셈해 host에게 넘긴다
+  tally() {
     const v = this.v;
     const H = this.host;
     const money = payFor(v.kg, this.game.rate(false), !!H.first || !!v.won);
     const kg = Math.round(v.kg);
     this.result = { kg, best: kg, loops: v.loops, biggest: v.biggest, money, bait: v.baitLeft(), depth: v.deep ? v.depth * DEEP.drop : 0, sea: v.sea, why: v.why };
-    this.game.mood.cover(null, 2.5);
     if (H.onHome) H.onHome(this.result);
+    return kg;
+  }
+
+  land() {
+    const kg = this.tally();
+    this.game.mood.cover(null, 2.5);
     if (this.game.ui.headless) return;
     this.kit.hud.ashore();
     const n = Math.min(40, Math.ceil(kg / 14));
-    const to = H.haulTo || { x: -3, y: 0.7, z: -2 };
+    const to = this.host.haulTo || { x: -3, y: 0.7, z: -2 };
     for (let i = 0; i < n; i++) this.haul.push({ t: -0.15 - (i / n) * 1.05, dur: spread(0.75, 0.9), to: { x: to.x + spread(-1.6, 1.6), y: to.y, z: to.z + spread(-1.2, 1.2) }, top: spread(3.4, 5.2), ph: rnd() * 6, len: spread(1.2, 1.6), x: 0, y: -9, z: 0, yaw: 0, pitch: 0, roll: 0, i });
     this.sound.gift();
     this.pop(this.boat.x, 4.1, this.boat.z, `<span>${kg.toLocaleString('en-US')}kg</span>`, 't2', 1.9);
@@ -865,7 +888,8 @@ export class Sail {
   }
 
   // ── 끝 ──
-  finish() {
+  // at: 설 자리(없으면 부두 또는 배를 탄 자리)
+  finish(at = null) {
     const g = this.game;
     const p = g.player;
     if (this.fight) this.fight.dispose();
@@ -873,7 +897,7 @@ export class Sail {
     this.kit.hud.show(false);
     this.clearCamp(false);
     this.quietDown();
-    const s = this.host.shore || this.from;
+    const s = at || this.host.shore || this.from;
     p.x = s.x;
     p.z = s.z;
     p.root.position.set(s.x, this.from.y, s.z);

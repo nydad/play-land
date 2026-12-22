@@ -606,7 +606,7 @@ check('패드는 기본 0.45초를 서 있어야 돈을 받는다(길목 패드�
   check('놀이기구 자리와 개장의 밤 패드가 공원 터 안이고 서로 안 겹친다, 끝 패드는 광장 가운데', spots.every((u) => inFloor(u, PARK)) && spots.every((a, i) => spots.every((b, j) => j <= i || !overlap(a, b))) && byId.grandnight.pad.join() === PARK.plaza.join(), spots.map((u) => `${u.id} ${u.pad}`).join(' · '));
   // 값: 단계 안에서 끝 패드가 가장 비싸다
   const costs = LAND.map((id) => byId[id].cost);
-  check('4단계 값: 출항 $50,000, 개장의 밤 $100,000이 가장 비싸다', byId.seagate.cost === 50000 && byId.grandnight.cost === 100000 && Math.max(...costs) === byId.grandnight.cost, costs.join('/'));
+  check('4단계 값: 출항 $50,000, 개장의 밤 $1,000,000이 가장 비싸다', byId.seagate.cost === 50000 && byId.grandnight.cost === 1000000 && Math.max(...costs) === byId.grandnight.cost, costs.join('/'));
   // 끝 조건 칸은 통계(stages.js FINALE_STATS)의 세는 수이고 안내 말(NEED_WORDS)이 있다. 조건은 놀이기구 수와 같다(친구 하나에 놀이기구 하나)
   const needs = byId.grandnight.needs;
   check('개장의 밤 조건: 바다 친구 3, 통계 칸과 안내 말이 있다', JSON.stringify(needs) === '{"friends":3}' && needs === LAND_NEEDS && needs.friends === play.length && Object.keys(needs).every((k) => SM.FINALE_STATS[k] === 'n' && SM.NEED_WORDS[k]) && SM.FINALE_STATS[L.timeStat] === 'v', JSON.stringify(needs));

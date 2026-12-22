@@ -1,7 +1,8 @@
-// 4단계 참치랜드(뼈대): 문 앞에는 아무것도 없고, 출항 뒤 첫 줄·할 일, 바다 친구를 사귄 만큼 놀이기구가 서고(패드 없이), 첫 친구부터 공원에 걸어 들어가고,
-// 셋이 차면 광장의 끝 패드가 떠서 게임이 끝난다. 저장 → 불러오기, 문 뒤의 왕실 행차(총애·간격·값), 계산 전 바구니, 폰 상태 딱지 두 줄,
-// 문 뒤 패드가 설비의 칸에 걸치지 않고 걸어서 닿는지, 콘솔 에러
+// 4단계 참치랜드: 문 앞에는 아무것도 없고, 출항 뒤 첫 줄, 부두 끝에 서면 배가 나가고(항해 한 번을 끝까지), 친구를 사귀면 그 친구가 태워 와 놀이기구가 서고,
+// 첫 친구부터 공원에 걸어 들어가고, 셋이 차면 광장의 끝 패드가 떠서 단계가 끝난다. 항해 결과(돈·하트·먹이·강화·이야기·깊은 바다), 저장 → 불러오기
+// (기다리는 친구, 손댄 저장), 문 뒤의 왕실 행차(총애·간격·값), 폰 상태 딱지 두 줄, 문 뒤 패드 자리, 콘솔 에러
 import { ECON, PARK, STAGES, STAGE_IDS, UNLOCKS } from '../../src/config.js';
+import { BAIT, HEARTS } from '../../src/config/sail.js';
 
 export const title = 'Z4. 4단계 참치랜드';
 
@@ -50,7 +51,7 @@ const REACH = `((x, z) => {
 })`;
 
 export default async function ({ open, check }) {
-  // ───── 1. 문 앞 → 출항 → 친구 셋 → 개장의 밤 ─────
+  // ───── 1. 문 앞 → 출항 → 항해 한 번 → 친구 셋 → 개장의 밤 ─────
   {
     const { ctx, page, errors } = await open('?nosave&nofx&fixed');
     await page.evaluate(SETUP(4));
@@ -65,21 +66,44 @@ export default async function ({ open, check }) {
       g.unlock(door, true);
       window.__calm();
       g.simulate(3);
-      const a = g.arrow;
-      out.door = { mod: !!g.mods.land, late: g.isLate(), pads: seen(), plaza: reach(...plaza), text: g.ui.goalShown, teach: !!g.ui.goalTeach, arrow: a.visible, todo: g.mods.land.todo().map((t) => t.text) };
-      g.simulate(25);
-      out.after = { text: g.ui.goalShown, rec: g.recommend ? (g.recommend() || {}).id || null : null };
       const L = g.mods.land;
+      const a = g.arrow;
+      out.door = { mod: !!L, late: g.isLate(), pads: seen(), plaza: reach(...plaza), text: g.ui.goalShown, teach: !!g.ui.goalTeach, arrow: a.visible, pier: L.pier.on, todo: L.todo() };
+      const dock = L.navSpots()[0];
+      out.dock = [reach(dock.x, dock.z), L.navSpots().length];
+      g.simulate(25);
+      out.after = g.ui.goalShown;
+
+      // 부두 끝에 서면 배가 나가고, 봇이 몬 항해 한 번이 끝까지 돈다. 배에 있는 동안은 큰 사건이 온 것으로 치고, 돌아오면 다시 걷는다
+      T.teleport(dock.x, dock.z);
+      const m0 = g.money;
+      const states = new Set();
+      let t = 0;
+      for (; t < 4 && !g.pilot; t += 0.25) g.simulate(0.25);
+      out.board = { on: !!g.pilot, busy: L.busy(), wait: t };
+      for (t = 0; t < 200 && g.pilot; t += 0.25) {
+        if (g.pilot.v) states.add(g.pilot.v.state);
+        g.simulate(0.25);
+      }
+      out.voyage = { sec: Math.round(t), states: [...states], money: Math.round(g.money - m0), voyages: L.voyages, isle: L.isle, friends: L.friends, walk: g.walkable(g.player.x, g.player.z, 0.3), pilot: !!g.pilot, busy: L.busy(), next: L.nextVoyage() };
+
+      // 친구가 되면 그 친구가 태워 와 놀이기구가 선다
       out.friends = [];
       for (let n = 1; n <= rides.length; n++) {
-        L.befriend(n);
-        g.simulate(1);
-        out.friends.push([g.stats.friends, rides.filter((id) => g.unlocked.has(id)).length, reach(...plaza), seen().join()]);
+        let hop = 0;
+        L.met(n, { aboard: (then) => (hop++, then()) });
+        const owed = L.owed;
+        const early = L.friends;
+        let s = 0;
+        for (; s < 90 && (g.pilot || L.friends < n); s += 0.25) g.simulate(0.25);
+        g.simulate(0.5);
+        out.friends.push({ hop, owed, early, sec: Math.round(s), n: L.friends, left: L.owed, rides: rides.filter((id) => g.unlocked.has(id)).length, plaza: reach(...plaza), pads: seen().join(), walk: g.walkable(g.player.x, g.player.z, 0.3), sea: JSON.stringify(L.nextVoyage()) });
       }
       // 되돌아가거나 넘치지 않는다
       L.befriend(0);
       L.befriend(99);
       out.clamp = g.stats.friends;
+      out.spots = L.navSpots().filter((p) => !reach(p.x, p.z)).map((p) => p.name);
       // 울타리 줄에서 못 서는 폭: 한 걸음(가장 느린 프레임에서도 0.6 m 아래)에 건너뛸 수 없게 0.9 m가 넘는다
       const blocked = (x) => {
         let n = 0;
@@ -97,11 +121,18 @@ export default async function ({ open, check }) {
       return out;
     })(${JSON.stringify({ rides: RIDES, park: PARK, door: S4.door, finale: S4.finale })})`);
     check('Z4: 문을 사기 전에는 단계 모듈도 공원 길도 없고, 보이는 패드는 출항 하나', !r.before.mod && !r.before.late && r.before.pads.join() === S4.door && !r.before.plaza, JSON.stringify(r.before));
-    check(`Z4: 출항 뒤 첫 줄 '${S4.first}'(큰 글씨·화살표·할 일 줄), 놀이기구 패드는 뜨지 않고 공원은 아직 닫혀 있다`,
-      r.door.mod && r.door.late && r.door.text === S4.first && r.door.teach && r.door.arrow && r.door.todo.join() === S4.first && r.door.pads.length === 0 && !r.door.plaza, JSON.stringify(r.door));
-    check('Z4: 첫 줄이 끝난 뒤에는 돈이 많아도 설치하러 가라고 하지 않고 바다 친구 수를 말한다', /바다 친구 0\/3/.test(r.after.text) && !/설치/.test(r.after.text), JSON.stringify(r.after));
-    check('Z4: 친구 하나에 놀이기구 하나, 첫 친구부터 공원 광장까지 걸어간다, 끝 패드는 셋이 다 서면 뜬다',
-      r.friends.every(([n, rides, plaza], i) => n === i + 1 && rides === i + 1 && plaza) && r.friends.map((f) => f[3]).join('|') === `||${S4.finale}` && r.clamp === RIDES.length && r.todo === null, JSON.stringify(r));
+    check(`Z4: 출항 뒤 첫 줄 '${S4.first}'(큰 글씨·화살표), 부두가 서고 놀이기구 패드는 뜨지 않으며 공원은 아직 닫혀 있다`,
+      r.door.mod && r.door.late && r.door.text === S4.first && r.door.teach && r.door.arrow && r.door.pier && r.door.todo === null && r.door.pads.length === 0 && !r.door.plaza, JSON.stringify(r.door));
+    check('Z4: 배 타는 자리까지 걸어간다', r.dock.join() === 'true,1', JSON.stringify(r.dock));
+    check('Z4: 첫 줄이 끝난 뒤에는 돈이 많아도 설치하러 가라고 하지 않고 바다로 가라고 한다', /하트 0\/2/.test(r.after) && !/설치/.test(r.after), r.after);
+    check('Z4: 부두 끝에 서면 배가 나가고, 그동안은 큰 사건이 와 있는 것으로 친다', r.board.on && r.board.busy, JSON.stringify(r.board));
+    check('Z4: 첫 항해가 끝까지 돈다: 섬이 눈을 뜨고, 잡은 값을 받고, 걸을 수 있는 자리로 돌아온다',
+      !r.voyage.pilot && !r.voyage.busy && r.voyage.walk && r.voyage.money > 0 && r.voyage.voyages === 1 && r.voyage.isle && r.voyage.friends === 0 && r.voyage.sec <= 150 && r.voyage.states.includes('reveal') && r.voyage.next.sea === 1 && !r.voyage.next.scene, JSON.stringify(r.voyage));
+    check('Z4: 친구가 되면 배에서 옮겨 타고 와 놀이기구가 하나 선다: 오는 동안은 owed로 적히고, 내린 뒤에 해금된다',
+      r.friends.every((f, i) => f.hop === 1 && f.owed === i + 1 && f.early === i && f.n === i + 1 && f.left === 0 && f.rides === i + 1 && f.walk && f.sec <= 60), JSON.stringify(r.friends));
+    check('Z4: 첫 친구부터 공원 광장까지 걸어가고, 끝 패드는 셋이 다 서면 뜬다. 바다는 햇살 → 폭풍(왕관) → 별 → 깊은 바다',
+      r.friends.every((f) => f.plaza) && r.friends.map((f) => f.pads).join('|') === `||${S4.finale}` && r.clamp === RIDES.length && r.friends.map((f) => f.sea).join() === '{"sea":2,"scene":"theft"},{"sea":3},{"sea":3,"deep":true}' && r.todo.length === 1, JSON.stringify([r.friends, r.todo]));
+    check('Z4: 부두·끝 패드·놀이기구 발판에 다 걸어서 닿는다', r.spots.length === 0, r.spots.join());
     check('Z4: 울타리는 토막 난 자리로만 지나간다', r.gap.join() === 'true,true,true,true,false', JSON.stringify(r.gap));
     check('Z4: 끝 패드는 공원 광장에 있고 걸어서 닿으며, 밟고 서서 사면 4단계가 끝난다',
       r.pad.join() === `true,${PARK.plaza.join()},true` && !r.card0 && r.end.join() === 'true,true,0', JSON.stringify([r.pad, r.card0, r.end]));
@@ -109,15 +140,24 @@ export default async function ({ open, check }) {
     await ctx.close();
   }
 
-  // ───── 2. 저장 → 불러오기: 친구 수·놀이기구·열린 공원이 그대로, 돈은 늘지도 줄지도 않는다. 계산 전 바구니의 스테이크는 판매대로 한 번만 ─────
-  for (const n of [0, 2]) {
+  // ───── 2. 저장 → 불러오기: 바다의 진행(하트·먹이·강화·이야기·기다리는 친구·선로)이 그대로, 돈은 늘지도 줄지도 않는다. 계산 전 바구니의 스테이크는 판매대로 한 번만 ─────
+  const SAVES = [
+    { n: 0, d: { voyages: 2, hearts: [1, 0, 0], bait: [3, 0, 0], ups: { bow: 1 }, isle: true, theft: false, owed: 0 } },
+    { n: 0, d: { voyages: 3, hearts: [HEARTS[1], 0, 0], bait: [0, 0, 0], ups: {}, isle: true, theft: false, owed: 1 } }, // 태워 오는 길에 창을 닫은 판
+    { n: 2, d: { voyages: 7, hearts: [HEARTS[1], HEARTS[2], 1], bait: [0, 0, 2], ups: {}, isle: true, theft: true, owed: 0 } },
+  ];
+  for (const { n, d } of SAVES) {
+    const tag = `친구 ${n}${d.owed ? ' · 하나 기다림' : ''}`;
     const { ctx, page, errors } = await open('?nosave&nofx&fixed');
     await page.evaluate(SETUP(4));
-    const a = await page.evaluate(`((n) => {
+    const a = await page.evaluate(`(({ n, d }) => {
       const g = window.tunaDock.game;
       g.unlock('${S4.door}', false);
       window.__calm();
-      g.mods.land.befriend(n);
+      const L = g.mods.land;
+      L.befriend(n);
+      Object.assign(L, JSON.parse(JSON.stringify(d)));
+      L.wearCrown();
       g.simulate(5);
       const sh = g.tables[0].shop;
       const drop = (s) => s.clear((m) => g.pools.release(m));
@@ -128,27 +168,87 @@ export default async function ({ open, check }) {
       const base = g.serialize().tables[0];
       sh.queue[0].basket.refill([1], 'steak');
       const save = JSON.parse(JSON.stringify(g.serialize()));
-      return { base, save, piles: g.cashPiles().map((p) => p.total), vaults: g.cashPiles().filter((p) => p.auto).length, money: g.money };
-    })(${n})`);
-    check(`Z4 저장(친구 ${n}): 판은 { friends: ${n} }만 적고, 계산 전 바구니의 황금 스테이크는 판매대 몫으로 적는다`, JSON.stringify(a.save.mods.land) === JSON.stringify({ friends: n }) && a.save.tables[0].join() === [...a.base, 1].join(), JSON.stringify([a.save.mods, a.base, a.save.tables[0]]));
+      return { base, save, crown: g.kingdom.playerCrown ? g.kingdom.playerCrown.visible : null, piles: g.cashPiles().map((p) => p.total), vaults: g.cashPiles().filter((p) => p.auto).length, money: g.money };
+    })(${JSON.stringify({ n, d })})`);
+    const want = JSON.stringify({ friends: n, ...d });
+    const land = ({ track, ...o }) => JSON.stringify(o);
+    check(`Z4 저장(${tag}): 바다의 진행을 다 적고, 계산 전 바구니의 황금 스테이크는 판매대 몫으로 적는다`, land(a.save.mods.land) === want && a.save.tables[0].join() === [...a.base, 1].join(), JSON.stringify([a.save.mods, a.base, a.save.tables[0]]));
     await ctx.close();
     const b = await open('?nosave&nofx&fixed', `window.claude = { hot: { data: { save: ${JSON.stringify(a.save)} } } };`);
     const back = await b.page.evaluate(`(() => {
-      const g = window.tunaDock.game;
+      const T = window.tunaDock;
+      const g = T.game;
       const reach = ${REACH};
-      const out = { friends: g.stats.friends, rides: ${JSON.stringify(RIDES)}.filter((id) => g.unlocked.has(id)).length, late: g.isLate(), plaza: reach(${PARK.plaza.join()}), piles: g.cashPiles().map((p) => p.total), vaults: g.cashPiles().filter((p) => p.auto).length, money: g.money, table: g.serialize().tables[0], mod: g.serialize().mods.land };
-      window.tunaDock.game.ui.headless = true;
-      window.tunaDock.start();
+      const L = g.mods.land;
+      const out = { friends: g.stats.friends, rides: ${JSON.stringify(RIDES)}.filter((id) => g.unlocked.has(id)).length, late: g.isLate(), plaza: reach(${PARK.plaza.join()}), piles: g.cashPiles().map((p) => p.total), vaults: g.cashPiles().filter((p) => p.auto).length, money: g.money, table: g.serialize().tables[0], mod: g.serialize().mods.land, crown: g.kingdom.playerCrown ? g.kingdom.playerCrown.visible : null };
+      g.ui.headless = true;
+      T.start();
+      g.tut = 4;
+      for (const x of [g.whale, g.tide, g.giant, g.kingdom.royal, g.orders, g.market.tour]) if (x) x.t = 1e9;
       g.simulate(5);
+      // 기다리는 친구가 있으면 부두에서 배 대신 그 친구가 태워 온다
+      if (L.owed) {
+        const dock = L.navSpots()[0];
+        out.line = L.line();
+        T.teleport(dock.x, dock.z);
+        let t = 0;
+        for (; t < 90 && (g.pilot || !L.friends); t += 0.25) g.simulate(0.25);
+        out.owed = { sec: Math.round(t), friends: L.friends, left: L.owed, voyages: L.voyages, ride: g.unlocked.has('${RIDES[0]}') };
+      }
       out.he = g.hookErrors || 0;
       return out;
     })()`);
-    check(`Z4 불러오기(친구 ${n}): 친구·놀이기구·공원 길이 그대로고 돈·돈다발·금고도 그대로다`,
-      back.friends === n && back.rides === n && back.late && back.plaza === n > 0 && JSON.stringify(back.mod) === JSON.stringify({ friends: n }) && back.money === Math.floor(a.money) && back.piles.join() === a.piles.join() && back.vaults === a.vaults && a.vaults > 0,
+    check(`Z4 불러오기(${tag}): 친구·놀이기구·공원 길·바다의 진행이 그대로고 돈·돈다발·금고도 그대로다`,
+      back.friends === n && back.rides === n && back.late && back.plaza === n > 0 && land(back.mod) === want && back.money === Math.floor(a.money) && back.piles.join() === a.piles.join() && back.vaults === a.vaults && a.vaults > 0,
       JSON.stringify({ back, piles: a.piles, vaults: a.vaults, money: a.money }));
-    check(`Z4 불러오기(친구 ${n}): 바구니에 있던 스테이크는 판매대에 한 번만 돌아온다`, back.table.join() === a.save.tables[0].join(), JSON.stringify(back.table));
-    check(`Z4-2(친구 ${n}): 훅 오류·콘솔 에러 없음`, back.he === 0 && errors.length === 0 && b.errors.length === 0, [...errors, ...b.errors].slice(0, 3).join(' | '));
+    check(`Z4 불러오기(${tag}): 문어가 가져간 동안만 왕관이 머리에 없다`, a.crown === back.crown && back.crown === (!d.theft || n >= 2), JSON.stringify([a.crown, back.crown]));
+    check(`Z4 불러오기(${tag}): 바구니에 있던 스테이크는 판매대에 한 번만 돌아온다`, back.table.join() === a.save.tables[0].join(), JSON.stringify(back.table));
+    if (d.owed) check(`Z4 불러오기(${tag}): 부두에 서면 배가 아니라 기다리던 친구가 태워 와 놀이기구가 선다`, /기다려요/.test(back.line) && back.owed.friends === 1 && back.owed.left === 0 && back.owed.ride && back.owed.voyages === d.voyages, JSON.stringify([back.line, back.owed]));
+    check(`Z4-2(${tag}): 훅 오류·콘솔 에러 없음`, back.he === 0 && errors.length === 0 && b.errors.length === 0, [...errors, ...b.errors].slice(0, 3).join(' | '));
     await b.ctx.close();
+  }
+
+  // ───── 2-1. 항해가 돌려주는 것과 손댄 저장: 하트·먹이·강화는 상한까지만, 이야기는 잃지 않고, 깊은 바다 기록은 저장하는 판에서만 기기에 남는다 ─────
+  {
+    const { ctx, page, errors } = await open('?nosave&nofx&fixed');
+    await page.evaluate(SETUP(4));
+    const r = await page.evaluate(({ door }) => {
+      const g = window.tunaDock.game;
+      g.unlock(door, false);
+      window.__calm();
+      const L = g.mods.land;
+      const crown = () => g.kingdom.playerCrown.visible;
+      const out = {};
+      const m0 = g.money;
+      L.home({ money: 777, bait: 999 }, { sea: 1, scene: 'reveal' });
+      out.home = [g.money - m0, L.bait[0], L.isle];
+      L.befriend(1);
+      const c0 = crown();
+      L.home({ money: 0, bait: 0 }, { sea: 2, scene: 'theft' });
+      out.theft = [c0, L.theft, crown()];
+      L.owed = 2;
+      L.wearCrown();
+      out.given = crown(); // 돌려받은 뒤(태워 오는 길)부터 다시 쓴다
+      L.befriend(3);
+      L.home({ money: 5, depth: 812.4 }, { sea: 3, deep: true });
+      L.home({ money: 5, depth: 300 }, { sea: 3, deep: true });
+      out.deep = [L.deep, localStorage.getItem('tuna-camp-deep-v1'), L.todo()[0].text];
+      const bad = [null, 7, { hearts: 'x', bait: [NaN, -3, 1e9], ups: { bow: 99, nope: 3, __proto__: { hook: 5 } }, voyages: 'a', owed: 2, isle: 1, theft: 'y', track: { p: 'no' } }];
+      out.bad = bad.map((d) => {
+        L.restore(d);
+        const { hearts, bait, ups, voyages, owed, friends } = L;
+        return { hearts, bait, ups, voyages, owed, friends };
+      });
+      g.simulate(2);
+      out.he = g.hookErrors || 0;
+      return out;
+    }, { door: S4.door });
+    check('Z4 항해 결과: 값은 받은 만큼, 먹이는 상한까지, 장면이 끝나기 전에 돌아와도 이야기는 본 것이 된다', r.home.join() === `777,${BAIT[1]},true`, JSON.stringify(r.home));
+    check('Z4 왕관: 문어가 가져가면 머리에서 사라지고, 친구가 된 순간부터 돌아온다', r.theft.join() === 'true,true,false' && r.given === true, JSON.stringify([r.theft, r.given]));
+    check('Z4 깊은 바다: 가장 깊은 기록만 남고, 저장하지 않는 판은 기기에 적지 않는다', r.deep[0] === 812 && r.deep[1] === null && /812m/.test(r.deep[2]), JSON.stringify(r.deep));
+    check('Z4 손댄 저장: 모르는 값은 버리고 상한 안으로 들인다', r.bad.every((b) => b.friends === 3 && b.owed === 0 && b.voyages === 0 && b.hearts.join() === '0,0,0' && b.bait.every((v, i) => v >= 0 && v <= BAIT[i + 1]) && !('nope' in b.ups) && !(b.ups.bow > 9)) && r.he === 0, JSON.stringify(r.bad));
+    check('Z4-2-1: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
+    await ctx.close();
   }
 
   // ───── 3. 문 뒤의 왕실 행차: 3단계 행차 그대로(간격·접시 수)이고, 만족할 때마다 총애가 하나 올라 값과 섬 장식이 커진다(상한 8) ─────

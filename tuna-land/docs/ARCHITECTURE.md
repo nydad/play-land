@@ -35,8 +35,12 @@
 | `giant.js` | 대왕 참치 출몰과 잡기(잡은 참치는 해체쇼 무대가 받아 간다). |
 | `market.js` `harbor.js` | 2단계 시장(초밥 바·해체쇼·관광 썰매)과 항구(포장대·수출선·크레인). |
 | `kingdom.js` `royal.js` | 3단계 섬(다리·정어리·가두리·대뱃살 바·왕실 행차·대관식)과 왕실 등급. 4단계 왕실 총애(행차 보상과 섬 장식)도 `kingdom.js`가 맡는다. |
-| `land.js` | 4단계 참치랜드. 지금은 뼈대다: 문·공원 터·바다 친구 수·놀이기구 해금·끝 조건. 바다 놀이는 친구를 사귄 순간 `befriend(n)`을 부른다. 봇이 친구를 저절로 얻는 `botPlay`는 바다 놀이가 들어오면 지운다. |
-| `lane.js` | 레인(`Lane`): 길을 따라 물건을 실어 나르는 띠. 지금 쓰는 곳은 없고 4단계 놀이기구가 쓸 수 있게 둔다. |
+| `land.js` | 4단계 참치랜드. 이야기의 차례와 저장만 맡는다: 어느 바다로 나갈지, 하트·먹이·배 강화, 태워 올 친구(`owed`), 끝 조건. |
+| `pier.js` | 눈더미에서 배가 나오는 장면, 부두, 배 타는 발판. |
+| `sail.js` `sailcore.js` `seafish.js` | 항해 한 번. `sailcore.js`(배·줄·작살·장애물·문·시계)와 `seafish.js` 앞쪽(떼)은 그림 없이 돈다: `tests/sail.mjs`가 통째로 돌린다. `sail.js`는 화면·소리·카메라와 캠프를 잇는다. 값은 `config/sail.js`. |
+| `giants.js` `giantcore.js` `giantstage.js` `seascenes.js` | 바다 친구 셋과의 만남과 이야기 장면(섬·왕관), 따라다니는 친구. `giantcore.js`는 그림 없이 돈다(`tests/giants.mjs`). 값은 `config/giants.js`. |
+| `rides.js` `track.js` | 공원(`Park`): 친구가 태워 오는 길(`ferry`), 놀이기구 셋, 손님. `RailRide`는 길을 따라 나는 것 하나로 이동·놀이기구·개장의 밤이 함께 쓴다. `track.js`는 그린 선을 선로로 바꾼다. |
+| `grandnight.js` | 「개장의 밤」. 끝 패드를 사면 `game.celebrate`가 `Land.opening()`으로 연다. 저장하지 않는다: 도중에 닫으면 다 열린 판으로 선다. |
 | `fireworks.js` | 불꽃: 자리와 발 수를 받아 쏘아 올린다. 게임 난수를 쓰지 않는다. |
 | `whale.js` | 대왕 고래 줄다리기, 황금 고래. |
 | `mastery.js` | 강화 패드, 설비 위 별 줄. |
@@ -51,9 +55,11 @@
 | `ui.js` `input.js` | 알림·배너·말풍선·HUD, 조이스틱과 키보드. |
 | `money.js` `josa.js` | 돈 표기(`$1.23M`처럼 줄여 쓰기), 조사 고르기. |
 | `cards.js` `treeui.js` | 완성 카드(마지막 카드의 판 전체 기록), 캠프 계획 화면. |
+| `render/mood.js` `render/shade.js` | 하늘과 빛의 분위기. 단계·바다마다 한 벌(`MOODS`)이고 사이를 흐른다. `shade.js`가 three.js의 셰이더 조각을 고쳐 모든 재질이 칸 하나(`uMood`)를 읽는다: 등불 여덟, 안개, 테두리 빛, 불 꺼진 땅. 빛을 새로 두지 않는다. |
+| `render/juice.js` `render/life.js` `render/ropefx.js` `render/skyfire.js` | 손맛(고리·반짝·물보라), 떠다니는 것들, 바다 효과, 불꽃놀이. |
 | `world.js` `noise.js` `render/lighting.js` | 바다 셰이더, 눈 지형(해안선·눈 언덕 노이즈), 섬이 솟는 것. 빛과 환경맵. |
 | `fx.js` `postfx.js` | 파티클·연출과 `quiet`/`aside` 난수(아래), 후처리(잉크 외곽선·블룸·AO). |
-| `art/` | 모든 모델을 코드로 깎는다. 색과 크기 기준은 `art/palette.js` 한 곳. `art/park.js`는 4단계 공원에 쓸 그림(부두·등대·불꽃 무대·돌등·깃발)이고, `art/shared.js`는 여러 곳이 함께 쓰는 조각이다. |
+| `art/` | 모든 모델을 코드로 깎는다. 색과 크기 기준은 `art/palette.js` 한 곳. `art/park.js`는 4단계 공원, `art/boat.js`는 배와 부두, `art/giants.js`는 바다 친구 셋이고(패드 그림은 `art/parkicons.js`), `art/shared.js`는 여러 곳이 함께 쓰는 조각이다. |
 | `models.js` `textures.js` `winter.js` `stack.js` `pools.js` | 작은 모델, 패드·구역 텍스처, 눈, 쌓기 배치, 물건 층(인스턴스). |
 | `audio.js` | 효과음과 배경음. 파일 없이 Web Audio로 합성한다. |
 | `style.css` `css/` | 화면 꾸밈. |

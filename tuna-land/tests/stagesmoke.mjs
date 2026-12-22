@@ -1,5 +1,5 @@
 // 모든 단계 빠른 연기 검사(몇 분): 가장 뒤의 준비된 단계 시작(tunaDock.jump) → 지금 바닥에 뜬 패드만 마디 차례로
-// 다 사고(사람처럼: 준비 안 된 단계 패드는 뜨지 않아 사지 않는다) → 봇 2분(놀아서 여는 해금 by: 'play'는 패드가 없어 봇이 놀아서 연다)
+// 다 사고(사람처럼: 준비 안 된 단계 패드는 뜨지 않아 사지 않는다) → 봇이 바다 친구 셋을 다 사귈 때까지(많아야 10분. 놀아서 여는 해금 by: 'play'는 패드가 없어 봇이 놀아서 연다)
 // → 그사이 뜬 패드를 마저 사고 → 저장(serialize)을 새 페이지의 localStorage에 넣고 다시 연다.
 // 기대: 다 지음(allBuilt), 준비된 단계 모두 끝, 산 패드 수 = 총수, 묶여 오는 것까지 해금이 다 있음, 모듈 훅 오류(hookErrors) 0, 페이지 에러 0, 다시 열어도 같은 해금 수.
 // 사용: npx vite build && OFFLINE=1 node tests/stagesmoke.mjs [dist/index.html]
@@ -64,6 +64,8 @@ const r = await page.evaluate((NS) => {
   buyAll();
   T.bot(true, 'full');
   g.simulate(120);
+  // 놀아서 여는 해금(바다 친구 셋)이 다 설 때까지: 봇은 항해 다섯 번에 셋을 다 사귄다(게임 시간 7분쯤)
+  for (let i = 0; i < 48 && (g.pilot || g.mods.land.friends < 3); i++) g.simulate(10);
   buyAll();
   g.simulate(5);
   return {

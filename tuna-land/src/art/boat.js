@@ -1269,7 +1269,9 @@ uniform float uK;
 varying vec2 vQ;
 varying vec3 vWp;
 #ifndef saturate
+#ifndef saturate
 #define saturate(a) clamp(a, 0.0, 1.0)
+#endif
 #endif
 ${MOOD_PARS}
 void main() {

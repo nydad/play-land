@@ -125,8 +125,8 @@ function inspect({ applied, req, E, legacyFest, steps }) {
   want('주문 썰매', !!g.orders === has('orders'), !!g.orders);
   want('금빛 물결', !!g.tide === has('netB'), !!g.tide);
   // 축제: 부두 어귀 한 장, 부두 시장: 부두와 시장 두 장, 참치 왕국: 섬 바닥과 다리 두 장, 가두리마다 부잔교 한 장
-  // 첫 바다 친구: 공원 한 장
-  const floors = 1 + has('expand1') + has('yard') + has('festival') + 2 * has('market') + has('harbor') + 2 * has('kingdom') + has('pen') + has('pen2') + has('ridewhale');
+  // 출항: 배 부두 한 장. 첫 바다 친구: 공원과 물가 선착장 두 장
+  const floors = 1 + has('expand1') + has('yard') + has('festival') + 2 * has('market') + has('harbor') + 2 * has('kingdom') + has('pen') + has('pen2') + has('seagate') + 2 * has('ridewhale');
   want('걷는 바닥', g.walkRects.length === floors, `${g.walkRects.length} (${floors})`);
   // 3단계 섬 설비: 산 것만큼(선행이 다 있으니 산 것은 다 선다)
   want('참치 왕국', !!g.kingdom === has('kingdom'), !!g.kingdom);

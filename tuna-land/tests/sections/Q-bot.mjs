@@ -187,10 +187,12 @@ export default async function ({ open, check }) {
       const out = {};
       try {
         run(450);
-        const f0 = g.stats.friends;
+        const L = g.mods.land;
+        const at = () => JSON.stringify([L.serialize(), !!g.pilot, g.money]);
+        const a = at();
         for (let i = 0; i < 300; i++) g.autopilot.decide();
-        out.pure = g.stats.friends === f0;
-        out.friends = f0;
+        out.pure = at() === a;
+        out.voyages = L.voyages;
       } catch (e) {
         err = String((e && e.stack) || e).slice(0, 300);
       }
@@ -198,7 +200,7 @@ export default async function ({ open, check }) {
       return { ...out, err, mods: g.modList().length, whys: [...whys], hooks: g.hookErrors || 0 };
     });
     check('Q4: 4단계 봇이 45초 동안 판단을 멈추지 않는다(던지지 않는다)', !r.err && r.mods >= 1 && r.whys.length > 0, JSON.stringify(r));
-    check('Q4: 봇의 판단(decide)은 바다 친구 수를 바꾸지 않는다', r.pure === true && r.friends >= 1, JSON.stringify(r));
+    check('Q4: 봇은 걸어가 배를 타고, 판단(decide)만으로는 바다의 진행이 바뀌지 않는다', r.pure === true && r.voyages >= 1 && r.whys.includes('sail'), JSON.stringify(r));
     check('Q4: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
   }

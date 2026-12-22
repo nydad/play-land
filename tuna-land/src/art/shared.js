@@ -1,4 +1,4 @@
-// 여러 곳이 함께 쓰는 그림 조각: 레일(lane.js), 등롱 줄 · 왕관 깃발 · 만국기 줄(kingdom.js 총애 장식, 4단계 공원).
+// 여러 곳이 함께 쓰는 그림 조각: 등롱 줄 · 왕관 깃발 · 만국기 줄(kingdom.js 총애 장식, 4단계 공원).
 // 덩어리는 정점 색 한 묶음으로 합친다(그리기 수: 하나가 대개 한두 번). 부르는 쪽이 quiet 안에서 짓는다(fx.js: 그림만 짓는 난수)
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -45,71 +45,6 @@ const cyl = (rt, rb, h, x = 0, y = 0, z = 0, seg = 14) => {
   return g;
 };
 const top = (n) => 0.82 + 0.18 * Math.max(0, n.y);
-
-// ───────────── 레일(기둥 위로 도는 벨트) ─────────────
-// path: [[x, z], …], h: 벨트 높이, gap: 기둥 사이. 돌려주는 것: { root, at(s, out): 길이 s의 자리, len }
-export function makeRail(path, h, gap = 1.9, { supports, shadow = true } = {}) {
-  const root = new THREE.Group();
-  const P = parts();
-  const segs = [];
-  let len = 0;
-  for (let i = 0; i < path.length - 1; i++) {
-    const [ax, az] = path[i];
-    const [bx, bz] = path[i + 1];
-    const l = Math.hypot(bx - ax, bz - az);
-    segs.push({ ax, az, bx, bz, l, s0: len });
-    len += l;
-    const yaw = Math.atan2(bx - ax, bz - az);
-    const belt = box(0.44, 0.08, l + 0.4, 0, 0, 0, 0.03);
-    belt.rotateY(yaw);
-    belt.translate((ax + bx) / 2, h, (az + bz) / 2);
-    P.add(belt, '#3d4a5c', top);
-    for (const s of [-1, 1]) {
-      const rim = box(0.05, 0.12, l + 0.4, s * 0.24, 0, 0, 0.02);
-      rim.rotateY(yaw);
-      rim.translate((ax + bx) / 2, h + 0.04, (az + bz) / 2);
-      P.add(rim, '#e6b84a', top);
-    }
-    const n = supports ? -1 : Math.max(1, Math.round(l / gap));
-    for (let k = 0; k <= n; k++) {
-      if (i > 0 && k === 0) continue;
-      const x = ax + ((bx - ax) * k) / n;
-      const z = az + ((bz - az) * k) / n;
-      P.add(cyl(0.06, 0.08, h, x, h / 2, z, 8), '#8a6a52', top);
-    }
-  }
-  for (const [x, z] of supports || []) P.add(cyl(0.06, 0.08, h, x, h / 2, z, 8), '#8a6a52', top);
-  const mesh = new THREE.Mesh(P.done(), vmat({ roughness: 0.5 }));
-  mesh.castShadow = shadow;
-  root.add(mesh);
-  const at = (s, out) => {
-    s = Math.max(0, Math.min(len, s));
-    for (const g of segs) {
-      if (s <= g.s0 + g.l + 1e-6) {
-        const k = g.l > 0 ? (s - g.s0) / g.l : 0;
-        return out.set(g.ax + (g.bx - g.ax) * k, h + 0.04 + HALF, g.az + (g.bz - g.az) * k);
-      }
-    }
-    const g = segs[segs.length - 1];
-    return out.set(g.bx, h + 0.04 + HALF, g.bz);
-  };
-  const offsetAt = (x, z) => {
-    let best = Infinity;
-    let s = 0;
-    for (const g of segs) {
-      const dx = g.bx - g.ax;
-      const dz = g.bz - g.az;
-      const k = Math.max(0, Math.min(1, ((x - g.ax) * dx + (z - g.az) * dz) / (g.l * g.l)));
-      const d = (x - g.ax - dx * k) ** 2 + (z - g.az - dz * k) ** 2;
-      if (d < best) {
-        best = d;
-        s = g.s0 + g.l * k;
-      }
-    }
-    return s;
-  };
-  return { root, at, len, offsetAt };
-}
 
 // ───────────── 등롱 줄 ─────────────
 // 기둥 둘 사이에 건 줄과 붉은·노란 등롱. runs: [[a, b], …], h: 줄 높이. userData.lit: 등롱 재질(emissiveIntensity로 켠다)

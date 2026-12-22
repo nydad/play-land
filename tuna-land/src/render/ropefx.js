@@ -219,7 +219,7 @@ export class Marks {
       g.setAttribute(`a${i}`, at);
       return at;
     });
-    this.mesh = new THREE.Mesh(g, overlay(sea, { vs: MARK_VS, fs: `#define saturate(a) clamp(a, 0.0, 1.0)\n${MARK_FS}` }));
+    this.mesh = new THREE.Mesh(g, overlay(sea, { vs: MARK_VS, fs: `#ifndef saturate\n#define saturate(a) clamp(a, 0.0, 1.0)\n#endif\n${MARK_FS}` }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 4;
     this.mesh.visible = false;
@@ -660,7 +660,7 @@ export class LoopFx {
       }
       g.setIndex(idx);
       const u = { uT: { value: 0 }, uBig: { value: 0 }, uTint: { value: new THREE.Color() }, uMid: sea.uniforms.uMid };
-      const mesh = new THREE.Mesh(g, overlay(sea, { vs: RIBBON_VS, fs: `#define saturate(a) clamp(a, 0.0, 1.0)\n${LOOP_FS}`, uniforms: u }));
+      const mesh = new THREE.Mesh(g, overlay(sea, { vs: RIBBON_VS, fs: `#ifndef saturate\n#define saturate(a) clamp(a, 0.0, 1.0)\n#endif\n${LOOP_FS}`, uniforms: u }));
       mesh.frustumCulled = false;
       mesh.renderOrder = 6;
       mesh.visible = false;

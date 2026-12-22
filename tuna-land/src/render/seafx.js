@@ -22,7 +22,9 @@ uniform vec3 uShallow;
 uniform vec3 uFoam;
 uniform sampler2D uPat;
 #ifndef saturate
+#ifndef saturate
 #define saturate(a) clamp(a, 0.0, 1.0)
+#endif
 #endif
 ${MOOD_PARS}`;
 const OUT = `#include <tonemapping_fragment>

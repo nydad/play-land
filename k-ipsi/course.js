@@ -113,7 +113,8 @@ function pressure(s) {
   const st = stage(s),
     y = year(s),
     t = s.temper,
-    board = s.board
+    board = s.board,
+    home = presets[s.family.diff].load
   const n = (k) => board.filter((x) => x === k || x.split(':')[0] === k).length
   const lessons = lessonCount(board),
     // 한 칸 욕심까지는 버틴다. 그다음부터는 학원비를 내고 마음을 잃는다.
@@ -159,7 +160,8 @@ function pressure(s) {
       (s.예민 - 30) * 0.1 +
       (t.sensitive ? 4 : 0) -
       (on(s, 'cat') ? 3 : 0) +
-      ({ study: 3, easy: -4 }[s.dir] || 0) -
+      ({ study: 3, easy: -4 }[s.dir] || 0) +
+      home.hope[st] -
       (done ? 14 : 0),
   )
   const W = limit(
@@ -189,8 +191,8 @@ function pressure(s) {
       Math.max(0, s.예민 - 30) * 0.2 -
       (on(s, 'closed') ? 8 : 0),
   )
-  const H = limit(74 - (y - 2) * 0.7 - rides * (near ? 2.4 : 0.8) - work * 17 - info * 5 + us * 7 - (on(s, 'separate') ? 9 : 0))
-  const P = limit(75 - (y - 2) * 0.7 - rides * (near ? 0.6 : 2) - work * 8 + us * 7)
+  const H = limit(74 + home.parents - (y - 2) * 0.7 - rides * (near ? 2.4 : 0.8) - work * 17 - info * 5 + us * 7 - (on(s, 'separate') ? 9 : 0))
+  const P = limit(75 + home.parents - (y - 2) * 0.7 - rides * (near ? 0.6 : 2) - work * 8 + us * 7)
   const I = limit(18 + Math.max(0, 52 - s.체력) * 0.6 + Math.max(0, 45 - s.부부) * 0.4 + (s.현금 < 0 ? 12 : 0) + Math.max(0, s.스트레스 - 50) * 0.2)
   const B = limit(
     57 +
@@ -223,7 +225,7 @@ function pressure(s) {
         0.03,
       ],
       자율: [
-        limit(40 + st * 4 + n('self') * 6 + n('online') * 2 + n('hobby') * 2 + n('rest') - over * 5 + (t.order ? 4 : 0) + (s.dir === 'easy' ? 3 : 0)),
+        limit(40 + home.alone + st * 4 + n('self') * 6 + n('online') * 2 + n('hobby') * 2 + n('rest') - over * 5 + (t.order ? 4 : 0) + (s.dir === 'easy' ? 3 : 0)),
         0.016,
       ],
       집중: [

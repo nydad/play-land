@@ -81,7 +81,7 @@ export async function watch(browser, name, { shots = '', kind = name } = {}) {
     if (!first.wide.length && first.over <= 1) return
     await page.waitForTimeout(450)
     const second = await page.evaluate(survey, size.width)
-    if (second.over > 1) wrong(`${size.width}px 에서 가로로 ${second.over}px 넘친다`)
+    if (second.over > 1) wrong(`${size.width}px 에서 가로로 ${second.over}px 넘친다. 밀고 나간 것: ${second.push.join(' ') || '알 수 없다'}`)
     for (const n of second.wide.filter((v) => first.wide.includes(v))) wrong(`${size.width}px 밖으로 나간 글이나 단추: ${n}`)
   }
   return {
@@ -128,9 +128,14 @@ function survey(width) {
   const buttons = seen.filter((n) => n.tagName === 'BUTTON'),
     small = buttons.filter((n) => n.getBoundingClientRect().height < 40),
     cut = buttons.filter((n) => n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflowX === 'hidden')
+  // 부모는 안에 있는데 혼자 밖으로 나간 것이 화면을 옆으로 민다.
+  const over = document.documentElement.scrollWidth - width,
+    out = (n) => n.getBoundingClientRect().right > width + 1
+  const push = over > 1 ? [...document.body.querySelectorAll('*')].filter((n) => out(n) && !out(n.parentElement) && !slides(n)) : []
   return {
     text: document.body.innerText,
-    over: document.documentElement.scrollWidth - width,
+    over,
+    push: push.slice(0, 4).map(tag),
     wide: wide.slice(0, 5).map(tag),
     small: small.map((n) => `${tag(n)} 높이 ${Math.round(n.getBoundingClientRect().height)}px`),
     cut: cut.map(tag),

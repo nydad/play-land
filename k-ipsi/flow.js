@@ -295,8 +295,10 @@ function formBox(v) {
       '<div class="fl-chat">' +
       v.lines
         .map(([from, text], i) => {
-          const mine = ['나', parents(s)[0]].includes(from)
-          return `<p class="${mine ? 'mine' : ''}" style="--i:${i}">${mine ? '' : `<small>${from}</small>`}<span>${text}</span></p>`
+          const mine = ['나', parents(s)[0]].includes(from),
+            // 같은 사람이 이어 말하면 이름은 한 번만 나온다.
+            again = v.lines[i - 1]?.[0] === from
+          return `<p class="${mine ? 'mine' : ''}${again ? ' again' : ''}" style="--i:${i}">${mine || again ? '' : `<small>${from}</small>`}<span>${text}</span></p>`
         })
         .join('') +
       '</div>'
@@ -307,9 +309,9 @@ function formBox(v) {
     return (
       '<div class="fl-bill">' +
       v.lines
-        .map(([name, n], i) => `<p style="--i:${i}"><span>${name}</span><b>${typeof n === 'number' ? won(n) : n}</b></p>`)
+        .map(([name, n], i) => `<p style="--i:${i}"><span>${name}</span><b>${typeof n === 'number' ? price(n) : n}</b></p>`)
         .join('') +
-      (nums.length > 1 ? `<p class="total" style="--i:${v.lines.length}"><span>모두</span><b>${won(total)}</b></p>` : '') +
+      (nums.length > 1 ? `<p class="total" style="--i:${v.lines.length}"><span>모두</span><b>${price(total)}</b></p>` : '') +
       '</div>'
     )
   }
@@ -321,6 +323,8 @@ function formBox(v) {
     )
   return ''
 }
+// 명세서에 적힌 값에는 더하기 표시를 붙이지 않는다.
+const price = (n) => (n < 0 ? '−' : '') + Math.abs(Math.round(n)).toLocaleString('ko-KR') + '만'
 const won = (n) => (n < 0 ? '−' : n > 0 ? '+' : '') + Math.abs(Math.round(n)).toLocaleString('ko-KR') + '만'
 const likeFace = { 1: ['heart', '좋아한다'], '-1': ['alert', '싫어한다'] }
 function pickButton(p, fn, n) {
@@ -328,7 +332,7 @@ function pickButton(p, fn, n) {
     (p.board ? `<span class="fl-tag">${icon('calendar', 16)} ${p.board}</span>` : '') +
     (p.risk ? `<span class="fl-tag warn">${icon('alert', 16)} 탈이 날 수도 있어요</span>` : '') +
     (p.like
-      ? `<span class="fl-tag ${p.like > 0 ? 'good' : 'bad'}">${icon(likeFace[p.like][0], 16)} ${tell(s, '{아이}이/가 ')}${likeFace[p.like][1]}</span>`
+      ? `<span class="fl-tag ${p.like > 0 ? 'good' : 'bad'}">${icon(likeFace[p.like][0], 16)} <span><i>${tell(s, '{아이}이/가 ')}</i>${likeFace[p.like][1]}</span></span>`
       : '')
   return btn(
     `<span class="fl-n">${n}</span><span class="fl-body"><b>${quoted(p.say)}</b>${
@@ -346,10 +350,53 @@ function hintPicks(picks) {
   nodes.forEach((n, i) => {
     const show = () => panelHint(picks[i].chips),
       hide = () => panelHint(null)
+    // 마우스로 살펴보기 시작하면 짝이 고르려던 손을 거둔다.
+    n.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && (e.movementX || e.movementY) && handBack())
     n.addEventListener('pointerenter', show)
     n.addEventListener('focus', show)
     n.addEventListener('pointerleave', hide)
     n.addEventListener('blur', hide)
+  })
+}
+// 작은 일은 짝에게 맡길 수 있다. 켜 두면 큰일에서만 멈춰 선다.
+const handKey = 'kipsi-hand'
+const handed = () => !!read(handKey, false)
+function handRow(v) {
+  // 첫 달은 직접 고르며 익힌다. 따로 지내는 동안에는 맡길 사람이 집에 없다.
+  if (s.turn <= START || on(s, 'separate')) return ''
+  if (v.big || v.crisis) return handed() ? `<p class="fl-both">${tell(s, '큰일이라 {짝}도 나만 본다.')}</p>` : ''
+  const flip = () => {
+    put(handKey, !handed())
+    sfx('tap')
+    render()
+    $('book').classList.add('fl-all')
+  }
+  return btn(
+    `<span>${tell(s, handed() ? '{짝}이/가 고르는 중' : '작은 일은 {짝}에게 맡기기')}</span>${handed() ? '<b>내가 고를래</b>' : ''}`,
+    flip,
+    'fl-hand' + (handed() ? ' on' : ''),
+    false,
+    handed() ? '' : '큰일이 아니면 알아서 고르고 넘어가요. 언제든 다시 끌 수 있어요',
+  )
+}
+function handBack() {
+  const bar = $('under').querySelector('.fl-hand.on')
+  if (!bar || bar.classList.contains('still')) return
+  flowClear()
+  bar.classList.add('still')
+  bar.querySelector('span').textContent = tell(s, '{짝}이/가 기다린다')
+}
+function handWork(item, v, ms) {
+  const bar = $('under').querySelector('.fl-hand.on'),
+    i = bar ? partnerPick(s, item) : -1
+  if (i < 0) return
+  const letters = sum(v.picks.map((p) => p.say.length)),
+    wait = Math.max(4200, Math.min(12000, ms + 1500 + letters * 45)) * (flow.speed === 1 ? 1 : flow.speed === 2 ? 0.66 : 0.45)
+  bar.style.setProperty('--wait', wait + 'ms')
+  flowWait(wait, () => {
+    $('under').querySelectorAll('.fl-pick')[i]?.classList.add('his')
+    sfx('pick')
+    flowWait(1000 * pace(), () => pickStory(item, v, i, true))
   })
 }
 // 전에 키운 아이와 겪은 이야기를 적어 둔다. 다음 아이에게는 되도록 다른 이야기가 온다.
@@ -369,6 +416,8 @@ function meetStory(id) {
 function storyView(item) {
   const v = openStory(s, item)
   if (!v) return done()
+  // 무엇을 골라도 똑같이 좋아하면 그 표시는 고르는 데 도움이 안 된다.
+  if (v.picks.every((p) => p.like === v.picks[0].like)) for (const p of v.picks) p.like = 0
   meetStory(v.id)
   resetView('story')
   navBar()
@@ -378,27 +427,32 @@ function storyView(item) {
   $('week').innerHTML = ''
   $('stamp').innerHTML = ''
   const text = revealed(quoted(v.text), flow.speed > 1 ? 14 : 28)
+  const box = formBox(v)
   $('caption').innerHTML =
     (v.echo
       ? `<div class="fl-echo">${icon('album', 18)} <span>${v.echo.when}, <q>${v.echo.say.replace(/[“”]/g, '')}</q>고 했던 그 일</span></div>`
       : '') +
     `<div class="capHead">${v.form !== 'scene' ? `<i class="fl-form">${formNames[v.form]}</i>` : ''}${v.title}</div>` +
+    (box ? '<div class="fl-two">' : '') +
     `<p class="fl-text" style="--wait:${Math.round(text.ms)}ms">${text.html}</p>` +
-    formBox(v)
+    (box ? box + '</div>' : '')
   $('under').innerHTML =
     `<div class="fl-picks" style="--wait:${Math.min(2600, Math.round(text.ms * 0.75))}ms">` +
     v.picks.map((p, i) => pickButton(p, () => pickStory(item, v, i), i + 1)).join('') +
+    handRow(v) +
     '</div>'
   write(typeof familyPanel === 'function' ? familyPanel(s) : '')
   hintPicks(v.picks)
   tune(v.crisis ? 'tense' : v.tone === 'tears' ? 'sad' : seasonTune(s))
   flowSync()
+  handWork(item, v, text.ms)
 }
-function pickStory(item, v, i) {
+function pickStory(item, v, i, his = false) {
   const r = choose(s, item, i)
   if (!r) return
+  if (his) s.flags.handed = (s.flags.handed || 0) + 1
   save()
-  resultView({ title: v.title, ...r })
+  resultView({ title: v.title, his, ...r })
 }
 // 고른 뒤에 벌어진 일. 다 읽을 만큼 기다렸다가 저절로 넘어간다.
 function resultView(r, next = render) {
@@ -411,7 +465,7 @@ function resultView(r, next = render) {
   const text = revealed(quoted(r.then), flow.speed > 1 ? 12 : 24)
   $('stamp').innerHTML = r.slipped ? `<div class="fl-alarm hot">${icon('alert', 30)}<b>탈이 났다</b></div>` : ''
   $('caption').innerHTML =
-    (r.say ? `<div class="fl-said">${quoted(r.say)}</div>` : `<div class="capHead">${r.title}</div>`) +
+    (r.say ? `<div class="fl-said">${quoted(r.say)}${r.his ? `<small>${tell(s, '{짝}이/가 골랐다')}</small>` : ''}</div>` : `<div class="capHead">${r.title}</div>`) +
     `<p class="fl-text">${text.html}</p>`
   const extra =
     (r.board || []).map((b) => `<p class="fl-extra">${icon('calendar', 18)} ${b}</p>`).join('') +

@@ -193,6 +193,21 @@ test('한 달 통장: 셈한 만큼만, 한 번만 움직인다', () => {
     assert.equal(s.현금, first + total)
   }
 })
+test('마이너스 통장에는 한도가 있고, 끝까지 차면 비싼 수업부터 끊긴다', () => {
+  for (const diff of [0, 1, 2]) {
+    const s = at(60, 3, { diff }),
+      line = -e.overdraft(s)
+    s.board = ['tutor:1', 'academy:2', 'rest', 'academy:3', 'self', 'rest', 'hobby:1']
+    const dear = [0, 1, 3].sort((a, b) => e.slotCost(s, s.board[b]) - e.slotCost(s, s.board[a]))[0]
+    s.현금 = line
+    same(e.cutLessons(s), [], '한도까지는 다닌다')
+    s.현금 = line - 1
+    const cut = e.cutLessons(s)
+    assert(cut.length > 0 && s.board[dear] === 'rest', `형편 ${diff}: 가장 비싼 수업이 남았다 ${s.board}`)
+    // 다달이 남거나, 더 끊을 수업이 없을 때까지 끊는다.
+    assert(e.monthMoney(s, true).net >= 0 || !s.board.some((k) => e.acts[k.split(':')[0]].paid), `형편 ${diff}`)
+  }
+})
 test('이사: 이사비만큼만 줄고, 한 달에 두 번은 못 한다', () => {
   const s = at(40, 8)
   s.현금 = 2000
@@ -603,6 +618,7 @@ const ask = (s, story) => {
 test('고르면 적힌 만큼만 움직이고 줄에서 빠진다', () => {
   const s = at(40)
   s.temper.reason = true
+  s.신뢰 = 50
   const story = tale('once', { pick: [['가', { mark: '함께', fx: '신뢰+3 현금-7' }], ['나']] }),
     item = ask(s, story),
     bank = s.현금,
@@ -611,6 +627,17 @@ test('고르면 적힌 만큼만 움직이고 줄에서 빠진다', () => {
   same(r.moved, [['신뢰', 3], ['현금', -7]])
   same([s.현금, s.신뢰], [bank - 7, trust + 3])
   assert(!s.queue.includes(item) && s.seen[story.id] === 40 && s.count[story.id] === 1)
+})
+test('사이와 의욕은 60을 넘으면 같은 일로는 덜 오르고, 내려갈 때는 그대로 내려간다', () => {
+  const s = at(40),
+    shift = (key, from, text) => ((s[key] = from), e.applyEffects(s, key + text)[0][1])
+  for (const key of ['신뢰', '다른신뢰', '부부', '열정']) {
+    same([shift(key, 40, '+6'), shift(key, 60, '+6')], [6, 6], key)
+    const rise = [70, 80, 90].map((from) => shift(key, from, '+6'))
+    assert(rise[0] < 6 && rise[0] > rise[1] && rise[1] > rise[2] && rise[2] >= 1, `${key} ${rise}`)
+    same([shift(key, 90, '-6'), shift(key, 40, '-6')], [-6, -6], key)
+  }
+  assert.equal(shift('체력', 80, '+6'), 6)
 })
 test('조건이 모자라면 못 고르고, 모두 막히면 가장 싼 길 하나는 열린다', () => {
   const s = at(40)

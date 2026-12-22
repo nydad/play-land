@@ -56,7 +56,7 @@ const miniKit = (() => {
         '<div class="mini-pair mini-other">' +
         slow +
         btn(t(o.skip), o.pass, slow ? 'pale' : 'pale wide') +
-        '</div>',
+        '</div>'
     )
   }
   // 놀이판. 좁은 화면에서는 그림을 접어 한눈에 들어오게 한다.
@@ -134,7 +134,8 @@ const miniKit = (() => {
       }
     })
     return (
-      `<svg class="mini-dot ${cls}" viewBox="0 0 ${w} ${rows.length}" shape-rendering="crispEdges" ` +
+      `<svg class="mini-dot ${cls}" viewBox="0 0 ${w} ${rows.length}"` +
+      ` shape-rendering="crispEdges" ` +
       (label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"') +
       `>${dots}</svg>`
     )
@@ -197,7 +198,7 @@ const miniKit = (() => {
         c: stage(s) ? '#3f4a6b' : '#e0a23a',
         w: '#fffdf4',
       },
-      cls,
+      cls
     )
   }
   // 손에 드는 작은 가방의 무늬
@@ -209,7 +210,9 @@ const miniKit = (() => {
   }
   // 까만 롱패딩을 입은 수험생. back 이면 뒷모습이고, 가방이 없으면 어른이다.
   function kid(bag, look, back = false, cls = '') {
-    const face = back ? ['..hhhhhhhh..', '..hhhhhhhh..', '...hhhhhh...'] : ['..hhffffhh..', '..hfeffefh..', '...ffffff...']
+    const face = back
+      ? ['..hhhhhhhh..', '..hhhhhhhh..', '...hhhhhh...']
+      : ['..hhffffhh..', '..hfeffefh..', '...ffffff...']
     const body = [
       '...hhhhhh...',
       '..hhhhhhhh..',
@@ -229,7 +232,9 @@ const miniKit = (() => {
       '..www..www..',
     ]
     const hands = bag && weaves[bag[1]]
-    const rows = body.map((r, y) => (hands && y >= 10 && y < 16 ? r.slice(0, 10) + hands[y - 10] : r + '....'))
+    const rows = body.map((r, y) =>
+      hands && y >= 10 && y < 16 ? r.slice(0, 10) + hands[y - 10] : r + '....'
+    )
     return sprite(
       rows,
       {
@@ -244,7 +249,7 @@ const miniKit = (() => {
         1: bag?.[2],
         2: bag?.[3],
       },
-      cls,
+      cls
     )
   }
   const mix = (list, key) =>
@@ -262,7 +267,28 @@ const miniKit = (() => {
   }
   const sir = () => (s.family.mom ? '어머님' : '아버님')
   return {
-    quiet, t, el, sfx, talk, intro, play, loop, after, pop, flash, shake, hold, sprite, bust, kid, weaves, mix, keyHint, bar, drain, sir,
+    quiet,
+    t,
+    el,
+    sfx,
+    talk,
+    intro,
+    play,
+    loop,
+    after,
+    pop,
+    flash,
+    shake,
+    hold,
+    sprite,
+    bust,
+    kid,
+    weaves,
+    mix,
+    keyHint,
+    bar,
+    drain,
+    sir,
   }
 })()
 // 놀이 중에만 받는 글쇠. 다른 단추에 초점이 있으면 그 단추가 먼저다.
@@ -277,7 +303,7 @@ for (const type of ['keydown', 'keyup'])
   })
 // 현강 접수. 10시 정각에 한 번, 기다리는 동안은 참기, 들어가면 빨리.
 function rushView() {
-  const { t, el, sfx, talk, intro, play, loop, after, pop, shake, mix, keyHint, sir } = miniKit
+  const { t, el, sfx, talk, intro, play, loop, after, pop, flash, shake, mix, keyHint, sir } = miniKit
   const dorm = s.repeatMode === 3 && s.turn % 12 < 10
   const scene = { place: 'screen', who: 'me', face: 'uneasy', alarm: 'academy' }
   // 자리를 잡으면 시간표의 어느 날이 바뀔지 먼저 보고, 그 요일 반을 찾게 한다.
@@ -361,8 +387,8 @@ function rushView() {
             btn(
               '<span>' + name + '</span><i data-m="seat' + i + '">' + seatText(name, i) + '</i>',
               () => choose(name),
-              'mini-class',
-            ),
+              'mini-class'
+            )
           )
           .join('') +
         '</div>',
@@ -372,7 +398,11 @@ function rushView() {
         '</h2><div class="mini-seat"><small>남은 자리</small><b data-m="left">' +
         left() +
         '</b></div><p data-m="say" class="mini-say">신청서를 확인해 주세요.</p>' +
-        btn((agreed ? '☑' : '☐') + ' 환불 규정을 읽었어요', agree, 'mini-check wide' + (agreed ? ' on' : '')) +
+        btn(
+          (agreed ? '☑' : '☐') + ' 환불 규정을 읽었어요',
+          agree,
+          'mini-check wide' + (agreed ? ' on' : '')
+        ) +
         btn('신청하기', apply, 'gold primary wide'),
       sure: () =>
         '<h2>신청을 마칠까요?</h2><div class="mini-seat"><small>남은 자리</small><b data-m="left">' +
@@ -458,7 +488,7 @@ function rushView() {
       '{이름}',
       dorm
         ? '“여기서는 휴대폰도 못 써. {나}이/가 대신 눌러 줘. ' + goal + '.”'
-        : '“' + goal + '이야. 오후는 안 돼, {친구}이랑/랑 약속 있어.”',
+        : '“' + goal + '이야. 오후는 안 돼, {친구}이랑/랑 약속 있어.”'
     )
     write(
       '<div class="mini-web" data-m="web"><div class="mini-url"><i></i><i></i><i></i><span>' +
@@ -471,7 +501,7 @@ function rushView() {
             '</b><span><i data-m="sec"></i></span></div>') +
         '<div class="mini-page" data-m="page"></div></div>' +
         '<div class="mini-toast" data-m="chat"></div>' +
-        btn('그만두고 나가기', () => skip(), 'text wide'),
+        btn('그만두고 나가기', () => skip(), 'text wide')
     )
     if (slow) return page('list')
     page('wait')
@@ -538,7 +568,7 @@ function rushView() {
     talk(
       { place: dorm ? 'bootcamp' : 'academy', who: 'child', face: 'cheer' },
       '{이름}',
-      '“됐어? 진짜? ' + (rest ? rest + '자리 남았을 때 들어간 거야?' : '한 번에?') + '”',
+      '“됐어? 진짜? ' + (rest ? rest + '자리 남았을 때 들어간 거야?' : '한 번에?') + '”'
     )
     const price = fee ? ' 한 달에 ' + fee + '만 원이에요.' : ''
     write(
@@ -550,8 +580,8 @@ function rushView() {
         '</p>' +
         stack(
           btn('등록하고 다닌다', () => join(0), 'gold primary') +
-            btn(t('이 자리를 {친구}에게 넘긴다'), give, 'mint'),
-        ),
+            btn(t('이 자리를 {친구}에게 넘긴다'), give, 'mint')
+        )
     )
   }
   function join(book) {
@@ -568,15 +598,17 @@ function rushView() {
       '열정+3 피로+2' + (book ? ' 현금-' + book : ''),
       { place: dorm ? 'bootcamp' : 'liveClass', who: 'child', face: 'sleepy' },
       null,
-      true,
+      true
     )
   }
   function give() {
     award(
       '자리를 넘긴 날',
-      '전화를 받은 {친구}이/가 소리를 질렀다. 대기 31번이었다고 한다. {아이}은/는 ' + mine + '에 열한 시까지 잤다.',
+      '전화를 받은 {친구}이/가 소리를 질렀다. 대기 31번이었다고 한다. {아이}은/는 ' +
+        mine +
+        '에 열한 시까지 잤다.',
       '친구+4 피로-3',
-      { place: 'living', who: 'child', face: 'giggle' },
+      { place: 'living', who: 'child', face: 'giggle' }
     )
   }
   function skip() {
@@ -586,7 +618,7 @@ function rushView() {
         ? '전화로 그러자고 했더니 {아이}이/가 말했다. “그럼 그 시간에 빨래할래.” 빨래가 두 주 치라고 했다.'
         : '하지 말자고 했더니 {아이}이/가 딱 3초 생각했다. “그럼 토요일에 늦잠 자도 돼?” 나보다 결정이 빨랐다.',
       '자율+2 피로-2',
-      { place: dorm ? 'dorm' : 'room', who: 'child', face: 'home' },
+      { place: dorm ? 'dorm' : 'room', who: 'child', face: 'home' }
     )
   }
   // 대기 번호의 배신. 줄어들던 숫자가 재원생 앞에서 다시 늘어난다.
@@ -594,7 +626,7 @@ function rushView() {
     talk(
       { place: 'academyDesk', who: 'choi', tone: 'awkward', alarm: 'academy' },
       '최 실장',
-      '“' + sir() + ', 대기 2번이시면 거의 되신 거예요. 저희가 바로 연락드릴게요.”',
+      '“' + sir() + ', 대기 2번이시면 거의 되신 거예요. 저희가 바로 연락드릴게요.”'
     )
     write(
       header('접수 마감', '대기 2번') +
@@ -602,8 +634,8 @@ function rushView() {
         stack(
           btn('순서가 올 때까지 기다린다', line, 'gold primary') +
             btn('최 실장에게 전화해 본다', call, 'option') +
-            btn('이번에는 접는다', skip, 'pale'),
-        ),
+            btn('이번에는 접는다', skip, 'pale')
+        )
     )
   }
   function line() {
@@ -611,13 +643,14 @@ function rushView() {
     play({ place: 'academyDesk', who: 'choi', tone: 'call' }, '대기 순서', '화면을 켜 둔 채 저녁을 차렸다.')
     write(
       header('접수 마감', '대기 순서') +
-        '<div class="mini-count big" data-m="count">2번</div><p class="mini-say" data-m="say">앞에 한 명 있어요.</p>',
+        '<div class="mini-count big" data-m="count">2번</div>' +
+        '<p class="mini-say" data-m="say">앞에 한 명 있어요.</p>'
     )
     const turn = (text, line, sound, bad) => {
       el('count').textContent = text
       say(line, bad)
       sfx(sound)
-      bad ? shake('count') : pop('count', '▼', 'good')
+      bad ? shake('count') : flash('count', 'mini-hit', 300)
     }
     after(1500, () => {
       turn('1번', '다음 차례예요!', 'good')
@@ -632,17 +665,19 @@ function rushView() {
     talk(
       { place: 'academyDesk', who: 'choi', tone: 'smile' },
       '최 실장',
-      '“아, 자리가 하나 있긴 하세요. 그런데 교재비가 따로세요. 9만 원이세요.”',
+      '“아, 자리가 하나 있긴 하세요. 그런데 교재비가 따로세요. 9만 원이세요.”'
     )
     write(
       header('전화 상담', '돈에게도 높임말을 쓰는 사람') +
         '<p class="mini-hint always">' +
-        (s.현금 >= 9 ? '통장에 ' + Math.floor(s.현금).toLocaleString('ko-KR') + '만 원이 있어요.' : '통장이 비어 있어요.') +
+        (s.현금 >= 9
+          ? '통장에 ' + Math.floor(s.현금).toLocaleString('ko-KR') + '만 원이 있어요.'
+          : '통장이 비어 있어요.') +
         '</p>' +
         stack(
           btn('9만 원을 내고 등록한다', () => join(9), 'gold primary', s.현금 < 9) +
-            btn('“교재만 따로 사면 안 되나요?”', betrayed, 'option'),
-        ),
+            btn('“교재만 따로 사면 안 되나요?”', betrayed, 'option')
+        )
     )
   }
   function betrayed() {
@@ -653,7 +688,7 @@ function rushView() {
         ', 재원생 먼저 받다 보니까요. 그래도 14번이면 희망이 있으세요.” 희망은 무료였다. ' +
         '{아이}은/는 점심시간에 수학 선생님을 찾아갔다. 그것도 무료였다.',
       '수학+1 스트레스+1',
-      { place: 'academyDesk', who: 'choi', tone: 'awkward' },
+      { place: 'academyDesk', who: 'choi', tone: 'awkward' }
     )
   }
   intro({
@@ -692,56 +727,120 @@ function examView(item) {
       name: '밥',
       room: 1,
       max: 3,
-      dots: ['...oooooo...', '..owwwwwwo..', '.owwwWwwwwo.', 'owwwwwwwWwwo', 'owWwwwwwwwwo', 'oWWWWWWWWWWo', '.oooooooooo.'],
+      dots: [
+        '...oooooo...',
+        '..owwwwwwo..',
+        '.owwwWwwwwo.',
+        'owwwwwwwWwwo',
+        'owWwwwwwwwwo',
+        'oWWWWWWWWWWo',
+        '.oooooooooo.',
+      ],
       hue: { o: '#8d7c6c', w: '#fffdf4', W: '#dccfb4' },
     },
     {
       name: '소고기뭇국',
       room: 0,
       max: 3,
-      dots: ['............', '.bbbbbbbbbb.', 'brrwwrrmmrrb', 'brmmrrwwrrrb', '.brrrrrrrrb.', '..bbbbbbbb..', '...bbbbbb...'],
+      dots: [
+        '............',
+        '.bbbbbbbbbb.',
+        'brrwwrrmmrrb',
+        'brmmrrwwrrrb',
+        '.brrrrrrrrb.',
+        '..bbbbbbbb..',
+        '...bbbbbb...',
+      ],
       hue: { b: '#7d8aa8', r: '#d9b27a', w: '#fffdf4', m: '#7a4a35' },
     },
     {
       name: '계란말이',
       room: 2,
       max: 5,
-      dots: ['...yyyyyy...', '..yYYYYYYy..', '.yYYyyyyYYy.', '.yYyYgYYyYy.', '.yYyYyyYyYy.', '.yYYyYYrYYy.', '..yyyyyyyy..'],
+      dots: [
+        '...yyyyyy...',
+        '..yYYYYYYy..',
+        '.yYYyyyyYYy.',
+        '.yYyYgYYyYy.',
+        '.yYyYyyYyYy.',
+        '.yYYyYYrYYy.',
+        '..yyyyyyyy..',
+      ],
       hue: { y: '#dd9a26', Y: '#ffdf80', g: '#6fa35b', r: '#d9694a' },
     },
     {
       name: '김치',
       room: 2,
       max: 1,
-      dots: ['.rrr...rrr..', 'rRRRrrrRRRr.', 'rRkRRRRRkRRr', '.rRRwRRwRRr.', '..rRwwwwRr..', '...rwwwwr...', '....wwww....'],
+      dots: [
+        '.rrr...rrr..',
+        'rRRRrrrRRRr.',
+        'rRkRRRRRkRRr',
+        '.rRRwRRwRRr.',
+        '..rRwwwwRr..',
+        '...rwwwwr...',
+        '....wwww....',
+      ],
       hue: { r: '#a62c1b', R: '#e2502f', k: '#ffb08a', w: '#ffe6c4' },
     },
     {
       name: '불고기',
       room: 2,
       max: 2,
-      dots: ['............', '..mmm..mmm..', '.mMMmmmMMMm.', '.mMgMMmMMsm.', '..mMMsMMMm..', '...mmmmmm...', '............'],
+      dots: [
+        '............',
+        '..mmm..mmm..',
+        '.mMMmmmMMMm.',
+        '.mMgMMmMMsm.',
+        '..mMMsMMMm..',
+        '...mmmmmm...',
+        '............',
+      ],
       hue: { m: '#6b3f2b', M: '#96603f', g: '#6fa35b', s: '#fff1cf' },
     },
     {
       name: '귤',
       room: 3,
       max: 3,
-      dots: ['.....gg.....', '...ooGGoo...', '..oOOooOOo..', '..oOOOOOOo..', '..oOOOOOOo..', '..ooOOOOoo..', '....oooo....'],
+      dots: [
+        '.....gg.....',
+        '...ooGGoo...',
+        '..oOOooOOo..',
+        '..oOOOOOOo..',
+        '..oOOOOOOo..',
+        '..ooOOOOoo..',
+        '....oooo....',
+      ],
       hue: { o: '#e07b1f', O: '#ffa53d', g: '#3f7d4a', G: '#5fa862' },
     },
     {
       name: '찹쌀떡',
       room: 3,
       max: 3,
-      dots: ['............', '...pppppp...', '..pPPPPPPp..', '.pPPPwPPPPp.', '.pPPPPPPPPp.', '..pppppppp..', '............'],
+      dots: [
+        '............',
+        '...pppppp...',
+        '..pPPPPPPp..',
+        '.pPPPwPPPPp.',
+        '.pPPPPPPPPp.',
+        '..pppppppp..',
+        '............',
+      ],
       hue: { p: '#d8b9ae', P: '#fbeee6', w: '#ffffff' },
     },
     {
       name: '초콜릿',
       room: 3,
       max: 3,
-      dots: ['............', '.cccccccccc.', '.cCCcCCcCCc.', '.cCCcCCcCCc.', '.cccccccccc.', '.ssssssssss.', '............'],
+      dots: [
+        '............',
+        '.cccccccccc.',
+        '.cCCcCCcCCc.',
+        '.cCCcCCcCCc.',
+        '.cccccccccc.',
+        '.ssssssssss.',
+        '............',
+      ],
       hue: { c: '#4a2a1c', C: '#7b4a30', s: '#d9b2e0' },
     },
   ]
@@ -817,7 +916,9 @@ function examView(item) {
   const mineLook = { hair: s.family.girl ? '#4a3140' : '#33283c', scarf: '#f1d8c0' }
   // 교문 앞. 아침에는 푸르고 저녁에는 붉다.
   function yard(late) {
-    const sky = late ? ['#4b3a66', '#8a4f74', '#d9775f', '#f5ab6b'] : ['#232a52', '#3a4676', '#7d7ba3', '#e2ad93']
+    const sky = late
+      ? ['#4b3a66', '#8a4f74', '#d9775f', '#f5ab6b']
+      : ['#232a52', '#3a4676', '#7d7ba3', '#e2ad93']
     const lamp = late ? '#ffd98a' : '#ffe9a8'
     let glass = ''
     for (let y = 0; y < 3; y++)
@@ -826,16 +927,22 @@ function examView(item) {
           (x * 3 + y * 5) % 4 ? lamp : '#4f4a6b'
         }"/>`
     return (
-      '<svg class="mini-yard" viewBox="0 0 340 250" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<svg class="mini-yard" viewBox="0 0 340 250" preserveAspectRatio="none"' +
+      ' shape-rendering="crispEdges" aria-hidden="true">' +
       sky.map((c, i) => `<rect y="${i * 24}" width="340" height="25" fill="${c}"/>`).join('') +
       `<rect y="96" width="340" height="154" fill="${late ? '#6e5a63' : '#565a78'}"/>` +
-      `<rect x="42" y="32" width="256" height="72" fill="${late ? '#7b5a62' : '#454a70'}"/>${glass}` +
-      `<rect y="92" width="122" height="26" fill="#7a5b55"/><rect x="218" y="92" width="122" height="26" fill="#7a5b55"/>` +
+      `<rect x="42" y="32" width="256" height="72"` +
+      ` fill="${late ? '#7b5a62' : '#454a70'}"/>${glass}` +
+      `<rect y="92" width="122" height="26" fill="#7a5b55"/>` +
+      `<rect x="218" y="92" width="122" height="26" fill="#7a5b55"/>` +
       `<path d="M122 118H218L322 250H18Z" fill="${late ? '#a98a80' : '#8d8fab'}"/>` +
-      `<rect x="106" y="74" width="18" height="50" fill="#d8b08a"/><rect x="216" y="74" width="18" height="50" fill="#d8b08a"/>` +
-      `<rect x="102" y="68" width="26" height="8" fill="#5d3f4a"/><rect x="212" y="68" width="26" height="8" fill="#5d3f4a"/>` +
+      `<rect x="106" y="74" width="18" height="50" fill="#d8b08a"/>` +
+      `<rect x="216" y="74" width="18" height="50" fill="#d8b08a"/>` +
+      `<rect x="102" y="68" width="26" height="8" fill="#5d3f4a"/>` +
+      `<rect x="212" y="68" width="26" height="8" fill="#5d3f4a"/>` +
       '<rect x="128" y="70" width="84" height="18" fill="#fff6df"/>' +
-      '<text x="170" y="83" text-anchor="middle" font-size="11" font-weight="700" fill="#994235">수능 시험장</text>' +
+      '<text x="170" y="83" text-anchor="middle" font-size="11" font-weight="700"' +
+      ' fill="#994235">수능 시험장</text>' +
       '</svg>'
     )
   }
@@ -864,7 +971,11 @@ function examView(item) {
     const box = foods.map(() => 0),
       rooms = ['국통', '밥통', '반찬 칸', '주머니']
     let asked = false
-    play({ place: 'lunchbox', who: 'meOnly', tone: 'tired' }, '새벽 부엌', '밥솥이 울렸다. 집에서 나갈 시간은 7시.')
+    play(
+      { place: 'lunchbox', who: 'meOnly', tone: 'tired' },
+      '새벽 부엌',
+      '밥솥이 울렸다. 집에서 나갈 시간은 7시.'
+    )
     const draw = () => {
       el('box').innerHTML = rooms
         .map(
@@ -878,12 +989,12 @@ function examView(item) {
               .map((f, i) =>
                 f.room === r && box[i]
                   ? Array.from({ length: box[i] }, () =>
-                      btn(sprite(f.dots, f.hue), () => take(i), 'mini-put', false, f.name + ' 빼기'),
+                      btn(sprite(f.dots, f.hue), () => take(i), 'mini-put', false, f.name + ' 빼기')
                     ).join('')
-                  : '',
+                  : ''
               )
               .join('') +
-            '</div></div>',
+            '</div></div>'
         )
         .join('')
     }
@@ -907,26 +1018,36 @@ function examView(item) {
       '<div class="mini-top"><span>도시락 싸기</span><b>누르면 담고, 담은 것을 누르면 빼요</b></div>' +
         '<div class="mini-lunch" data-m="box"></div><div class="mini-shelf">' +
         foods
-          .map((f, i) => btn(sprite(f.dots, f.hue) + '<span>' + f.name + '</span>', () => put(i), 'mini-food'))
+          .map((f, i) =>
+            btn(sprite(f.dots, f.hue) + '<span>' + f.name + '</span>', () => put(i), 'mini-food')
+          )
           .join('') +
         '</div><p class="mini-say" data-m="say"></p>' +
         '<div class="mini-pair">' +
-        btn(t('{짝}에게 묻는다'), () => {
-          if (!asked) sfx('chat')
-          asked = true
-          el('say').innerHTML = t('자던 {짝}이/가 눈을 감은 채 말했다. ' + wish.hint)
-        }, 'pale') +
-        btn('다 담았다', () => {
-          if (!box[rice] && !box[soup] && !box[egg]) {
-            sfx('bad')
-            shake('box')
-            el('say').textContent = '아직 밥도 국도 없어요.'
-            return
-          }
-          day.box = box
-          lid()
-        }, 'gold') +
-        '</div>',
+        btn(
+          t('{짝}에게 묻는다'),
+          () => {
+            if (!asked) sfx('chat')
+            asked = true
+            el('say').innerHTML = t('자던 {짝}이/가 눈을 감은 채 말했다. ' + wish.hint)
+          },
+          'pale'
+        ) +
+        btn(
+          '다 담았다',
+          () => {
+            if (!box[rice] && !box[soup] && !box[egg]) {
+              sfx('bad')
+              shake('box')
+              el('say').textContent = '아직 밥도 국도 없어요.'
+              return
+            }
+            day.box = box
+            lid()
+          },
+          'gold'
+        ) +
+        '</div>'
     )
     draw()
   }
@@ -936,12 +1057,20 @@ function examView(item) {
       grip = 0
     const [low, high] = [58, 78]
     const feel = () =>
-      grip < 34 ? '아직 헛돌아요.' : grip < low ? '손에 걸리기 시작했어요.' : grip <= high ? '딱 맞는 느낌이에요.' : '손목이 아파요.'
+      grip < 34
+        ? '아직 헛돌아요.'
+        : grip < low
+          ? '손에 걸리기 시작했어요.'
+          : grip <= high
+            ? '딱 맞는 느낌이에요.'
+            : '손목이 아파요.'
     write(
       '<div class="mini-top"><span>보온통 뚜껑 닫기</span><b>초록에서 멈춰요</b></div>' +
-        '<div class="mini-lid" data-m="lid"><svg viewBox="0 0 80 80" aria-hidden="true"><g data-m="cap">' +
+        '<div class="mini-lid" data-m="lid"><svg viewBox="0 0 80 80" aria-hidden="true">' +
+        '<g data-m="cap">' +
         '<circle cx="40" cy="40" r="34" fill="#5f7fa8" stroke="#2c3550" stroke-width="4"/>' +
-        '<circle cx="40" cy="40" r="22" fill="#86a5c9"/><path d="M40 8V22M40 58V72M8 40H22M58 40H72" stroke="#2c3550" stroke-width="5"/>' +
+        '<circle cx="40" cy="40" r="22" fill="#86a5c9"/>' +
+        '<path d="M40 8V22M40 58V72M8 40H22M58 40H72" stroke="#2c3550" stroke-width="5"/>' +
         '</g></svg></div>' +
         '<div class="mini-grip"><span style="left:' +
         low +
@@ -949,22 +1078,30 @@ function examView(item) {
         (high - low) +
         '%"></span><i data-m="needle"></i></div>' +
         '<p class="mini-say" data-m="say">뚜껑을 올려놓았어요.</p><div class="mini-pair">' +
-        btn('한 번 더 돌린다', () => {
-          turns++
-          grip = Math.min(100, grip + 13 + Math.floor(roll(s, 'lid' + turns) * 13))
-          sfx('knock')
-          el('cap').style.transform = 'rotate(' + turns * 47 + 'deg)'
-          el('needle').style.left = grip + '%'
-          el('say').textContent = feel()
-          pop('lid', '끼릭')
-          if (grip > high) shake('lid')
-        }, 'gold') +
-        btn('이만하면 됐다', () => {
-          day.lid = grip < low ? 0 : grip <= high ? 1 : 2
-          sfx(day.lid === 1 ? 'good' : 'tap')
-          bagTime()
-        }, 'pale') +
-        '</div>',
+        btn(
+          '한 번 더 돌린다',
+          () => {
+            turns++
+            grip = Math.min(100, grip + 13 + Math.floor(roll(s, 'lid' + turns) * 13))
+            sfx('knock')
+            el('cap').style.transform = 'rotate(' + turns * 47 + 'deg)'
+            el('needle').style.left = grip + '%'
+            el('say').textContent = feel()
+            pop('lid', '끼릭')
+            if (grip > high) shake('lid')
+          },
+          'gold'
+        ) +
+        btn(
+          '이만하면 됐다',
+          () => {
+            day.lid = grip < low ? 0 : grip <= high ? 1 : 2
+            sfx(day.lid === 1 ? 'good' : 'tap')
+            bagTime()
+          },
+          'pale'
+        ) +
+        '</div>'
     )
   }
   function bagTime() {
@@ -977,22 +1114,52 @@ function examView(item) {
               day.bag = i
               sfx('pop')
               go(1)
-            }),
+            })
           )
           .join('') +
-        '</div>',
+        '</div>'
     )
   }
 
   // 2막. 교문까지 열 걸음. 머릿속에 떠도는 말 가운데 하나만 할 수 있다.
   const words = [
     again
-      ? { id: 'slip', say: '이번이 진짜 마지막이다.', back: '“…알아.” {아이}이/가 걸음을 빨리했다.', trust: -4, bonus: -0.5 }
-      : { id: 'slip', say: '실수만 하지 마.', back: '“…어.” {아이}이/가 걸음을 빨리했다.', trust: -4, bonus: -0.5 },
-    { id: 'check', say: '수험표 챙겼지? 신분증은?', back: '“{나}, 그거 세 번째야.” {아이}이/가 주머니를 두드렸다.', trust: -1, bonus: 0 },
+      ? {
+          id: 'slip',
+          say: '이번이 진짜 마지막이다.',
+          back: '“…알아.” {아이}이/가 걸음을 빨리했다.',
+          trust: -4,
+          bonus: -0.5,
+        }
+      : {
+          id: 'slip',
+          say: '실수만 하지 마.',
+          back: '“…어.” {아이}이/가 걸음을 빨리했다.',
+          trust: -4,
+          bonus: -0.5,
+        },
+    {
+      id: 'check',
+      say: '수험표 챙겼지? 신분증은?',
+      back: '“{나}, 그거 세 번째야.” {아이}이/가 주머니를 두드렸다.',
+      trust: -1,
+      bonus: 0,
+    },
     again
-      ? { id: 'usual', say: '작년 생각은 하지 마.', back: '“방금 했잖아, {나} 때문에.” {아이}이/가 웃으면서 들어갔다.', trust: 1, bonus: 0 }
-      : { id: 'usual', say: '평소처럼만 해.', back: '“평소가 어땠더라?” {아이}이/가 웃다가 들어갔다.', trust: 1, bonus: 0.25 },
+      ? {
+          id: 'usual',
+          say: '작년 생각은 하지 마.',
+          back: '“방금 했잖아, {나} 때문에.” {아이}이/가 웃으면서 들어갔다.',
+          trust: 1,
+          bonus: 0,
+        }
+      : {
+          id: 'usual',
+          say: '평소처럼만 해.',
+          back: '“평소가 어땠더라?” {아이}이/가 웃다가 들어갔다.',
+          trust: 1,
+          bonus: 0.25,
+        },
     {
       id: 'promise',
       say: '시험 끝나면 네 얘기부터 들을게.',
@@ -1000,12 +1167,28 @@ function examView(item) {
       trust: 4,
       bonus: 0.5,
     },
-    { id: 'hand', say: '', act: '손을 꽉 잡는다', back: '“손 왜 이렇게 차? 시험은 {나}이/가 봐?”', trust: 3, bonus: 0.5 },
+    {
+      id: 'hand',
+      say: '',
+      act: '손을 꽉 잡는다',
+      back: '“손 왜 이렇게 차? 시험은 {나}이/가 봐?”',
+      trust: 3,
+      bonus: 0.5,
+    },
   ]
-  const wave = { id: 'wave', back: '말은 못 하고 손만 흔들었다. {아이}이/가 교문 안에서 한 번 돌아봤다.', trust: 2, bonus: 0.25 }
+  const wave = {
+    id: 'wave',
+    back: '말은 못 하고 손만 흔들었다. {아이}이/가 교문 안에서 한 번 돌아봤다.',
+    trust: 2,
+    bonus: 0.25,
+  }
   const wordText = (w) => (w.act ? '(' + w.act + ')' : '“' + w.say + '”')
   function gate() {
-    play({ place: 'dawn', who: 'me', face: 'quiet' }, '아침 7시 40분', '시험장 교문 앞. 까만 패딩들이 줄지어 들어간다.')
+    play(
+      { place: 'dawn', who: 'me', face: 'quiet' },
+      '아침 7시 40분',
+      '시험장 교문 앞. 까만 패딩들이 줄지어 들어간다.'
+    )
     const stageHtml =
       '<div class="mini-stage" data-m="stage">' +
       yard(false) +
@@ -1014,7 +1197,7 @@ function examView(item) {
           (i) =>
             `<div class="mini-ahead" style="--lane:${[36, 58, 44, 63][i]}%;--wait:${-i * 2.6}s">` +
             kid(strangers[(i * 2 + 1) % 6], looks[i % 3], true) +
-            '</div>',
+            '</div>'
         )
         .join('') +
       '<div class="mini-walk" data-m="walk">' +
@@ -1044,8 +1227,14 @@ function examView(item) {
         '<div class="mini-top"><span>교문 앞 한마디</span><b>하나만 할 수 있어요</b></div>' +
           stageHtml +
           '<div data-m="foot">' +
-          stack([...words, wave].map((w) => btn(t(w.id === 'wave' ? '말없이 손을 흔든다' : wordText(w)), () => answer(w), 'option')).join('')) +
-          '</div>',
+          stack(
+            [...words, wave]
+              .map((w) =>
+                btn(t(w.id === 'wave' ? '말없이 손을 흔든다' : wordText(w)), () => answer(w), 'option')
+              )
+              .join('')
+          ) +
+          '</div>'
       )
       el('word').hidden = true
       return
@@ -1055,7 +1244,7 @@ function examView(item) {
         stageHtml +
         '<div data-m="foot"><p class="mini-rule">교문까지 열 걸음, 하고 싶은 말이 떠올랐을 때 한 번만 눌러요.</p>' +
         btn('나란히 걷는다', walk, 'gold wide') +
-        '</div>',
+        '</div>'
     )
     el('word').hidden = true
     function walk() {
@@ -1083,10 +1272,11 @@ function examView(item) {
             sfx('step')
             el('steps').textContent = left > 0 ? counts[left] + ' 걸음' : '교문'
           }
-          for (const who of ['walk', 'me']) el(who).style.setProperty('--far', Math.min(1, time / 15000).toFixed(3))
+          for (const who of ['walk', 'me'])
+            el(who).style.setProperty('--far', Math.min(1, time / 15000).toFixed(3))
           if (time >= 15000) answer(wave)
         },
-        (key, down) => down && ['Enter', ' '].includes(key) && answer(order[now]),
+        (key, down) => down && ['Enter', ' '].includes(key) && answer(order[now])
       )
     }
   }
@@ -1181,20 +1371,28 @@ function examView(item) {
   ]
   function choosePlace() {
     const word = [...words, wave].find((w) => w.id === day.word)
-    talk({ place: 'dawn', who: 'meOnly', tone: 'tired' }, '아침 8시 10분', '교문이 닫혔다. 닫힌 문 앞에 부모들만 남았다. 아무도 먼저 가지 않았다.')
+    talk(
+      { place: 'dawn', who: 'meOnly', tone: 'tired' },
+      '아침 8시 10분',
+      '교문이 닫혔다. 닫힌 문 앞에 부모들만 남았다. 아무도 먼저 가지 않았다.'
+    )
     write(
       header('기다리는 하루', '저녁까지 어디에 있을까요?') +
         (word?.id === 'promise' ? '<p class="mini-hint always">저녁에 붕어빵을 사 가기로 했어요.</p>' : '') +
         stack(
           places
             .map((p, i) =>
-              btn(p.name, () => {
-                day.place = i
-                go(3)
-              }, 'option'),
+              btn(
+                p.name,
+                () => {
+                  day.place = i
+                  go(3)
+                },
+                'option'
+              )
             )
-            .join(''),
-        ),
+            .join('')
+        )
     )
   }
   // 시계는 시험 시간표대로 흐른다. 마음은 세 번만 보낼 수 있다.
@@ -1229,28 +1427,54 @@ function examView(item) {
       blocked = null,
       taps = 0,
       met = 0
-    play({ place: spot.place, who: spot.who, tone: 'listen' }, '기다리는 하루', '휴대폰은 꺼져 있다. {아이} 것도, 오늘은.')
+    play(
+      { place: spot.place, who: spot.who, tone: 'listen' },
+      '기다리는 하루',
+      '휴대폰은 꺼져 있다. {아이} 것도, 오늘은.'
+    )
     const inside = () => periods.findIndex(([, a, b]) => minute >= a && minute < b)
     const rowsHtml = periods
       .map(
         ([name], i) =>
-          '<li data-m="row' + i + '"><span>' + name + '</span><b data-m="love' + i + '"></b><i data-m="fill' + i + '"></i></li>',
+          '<li data-m="row' +
+          i +
+          '"><span>' +
+          name +
+          '</span><b data-m="love' +
+          i +
+          '"></b><i data-m="fill' +
+          i +
+          '"></i></li>'
       )
       .join('')
     write(
       '<div class="mini-top"><span>기다리는 하루</span><b data-m="hour"></b></div>' +
-        '<div class="mini-wait" data-m="wait"><svg class="mini-clock" viewBox="0 0 100 100" aria-hidden="true">' +
+        '<div class="mini-wait" data-m="wait">' +
+        '<svg class="mini-clock" viewBox="0 0 100 100" aria-hidden="true">' +
         '<circle cx="50" cy="50" r="46" fill="#fffdf4" stroke="#382d44" stroke-width="5"/>' +
-        Array.from({ length: 12 }, (_, i) => `<path d="M50 9V16" stroke="#382d44" stroke-width="4" transform="rotate(${i * 30} 50 50)"/>`).join('') +
-        '<path data-m="hourHand" d="M50 54V28" stroke="#382d44" stroke-width="7"/><path data-m="minuteHand" d="M50 56V15" stroke="#994235" stroke-width="4"/>' +
+        Array.from(
+          { length: 12 },
+          (_, i) =>
+            `<path d="M50 9V16" stroke="#382d44" stroke-width="4" transform="rotate(${i * 30} 50 50)"/>`
+        ).join('') +
+        '<path data-m="hourHand" d="M50 54V28" stroke="#382d44" stroke-width="7"/>' +
+        '<path data-m="minuteHand" d="M50 56V15" stroke="#994235" stroke-width="4"/>' +
         '<circle cx="50" cy="50" r="5" fill="#382d44"/></svg><ol class="mini-periods">' +
         rowsHtml +
-        '</ol></div><p class="mini-line" data-m="line"></p><div class="mini-act" data-m="act"></div>',
+        '</ol></div><p class="mini-line" data-m="line"></p>' +
+        '<div class="mini-act" data-m="act"></div>'
     )
-    const heartText = () => '지금 마음 보내기<small>' + (left ? '♥'.repeat(left) + ' ' + left + '번 남았어요' : '다 보냈어요') + '</small>'
+    const heartText = () =>
+      '지금 마음 보내기<small>' +
+      (left ? '♥'.repeat(left) + ' ' + left + '번 남았어요' : '다 보냈어요') +
+      '</small>'
     const button = () => {
       el('act').innerHTML = blocked
-        ? '<div class="mini-block"><b>' + blocked[0] + '</b><span>' + blocked[1] + '</span></div>' +
+        ? '<div class="mini-block"><b>' +
+          blocked[0] +
+          '</b><span>' +
+          blocked[1] +
+          '</span></div>' +
           btn(blocked[2] + '<small>' + (3 - taps) + '번 눌러요</small>', clear, 'deep wide mini-tall')
         : btn(heartText(), send, 'gold wide mini-tall', !left) +
           (day.slow ? btn('다음 시간으로', next, 'pale wide') : '')
@@ -1283,7 +1507,11 @@ function examView(item) {
     function show(i) {
       if (i === now) return
       now = i
-      periods.forEach((_, k) => (el('row' + k).className = k === i ? 'on' : k < i || (i < 0 && minute > periods[k][2] - 1) ? 'past' : ''))
+      periods.forEach(
+        (_, k) =>
+          (el('row' + k).className =
+            k === i ? 'on' : k < i || (i < 0 && minute > periods[k][2] - 1) ? 'past' : '')
+      )
       if (i >= 0) {
         sfx('schoolbell')
         el('line').innerHTML = t(spot.lines[i])
@@ -1333,7 +1561,7 @@ function examView(item) {
           el('act').innerHTML = btn('교문으로 간다', goodbye, 'gold wide mini-tall')
         }
       },
-      (key, down) => down && ['Enter', ' '].includes(key) && (blocked ? clear() : send()),
+      (key, down) => down && ['Enter', ' '].includes(key) && (blocked ? clear() : send())
     )
   }
 
@@ -1343,7 +1571,7 @@ function examView(item) {
     play(
       { place: 'gate', who: 'meOnly', tone: 'listen' },
       '저녁 교문',
-      '문이 열리자 까만 패딩이 쏟아져 나왔다. 전부 우리 애 같고, 전부 우리 애가 아니다.',
+      '문이 열리자 까만 패딩이 쏟아져 나왔다. 전부 우리 애 같고, 전부 우리 애가 아니다.'
     )
     const crowd = Array.from({ length: 13 }, (_, i) => ({
       bag: strangers[i % strangers.length],
@@ -1373,7 +1601,8 @@ function examView(item) {
           : '걸음걸이만 보고 알았다고 우겼다. 실은 가방을 봤다.'
         : '등 뒤에서 누가 패딩을 잡아당겼다. “{나}, 어딜 봐. 나 여기 있어.”'
       miniRun = { clock: miniClock() }
-      el('foot').innerHTML = '<p class="mini-rule">' + t(line) + '</p>' + btn('나란히 걷는다', () => go(5), 'gold wide')
+      el('foot').innerHTML =
+        '<p class="mini-rule">' + t(line) + '</p>' + btn('나란히 걷는다', () => go(5), 'gold wide')
     }
     const pick = (c, box) => {
       if (closed) return
@@ -1384,7 +1613,13 @@ function examView(item) {
       missed++
       sfx('bad')
       shake(box)
-      pop('stage', ['“죄송합니다.”', '“아, 우리 애인 줄 알고.”', '“미안해요, 패딩이 똑같아서.”'][Math.min(2, missed - 1)], 'bad')
+      pop(
+        'stage',
+        ['“죄송합니다.”', '“아, 우리 애인 줄 알고.”', '“미안해요, 패딩이 똑같아서.”'][
+          Math.min(2, missed - 1)
+        ],
+        'bad'
+      )
     }
     write(
       '<div class="mini-top"><span>' +
@@ -1395,14 +1630,18 @@ function examView(item) {
         yard(true) +
         '</div><div data-m="foot"><p class="mini-rule">아침에 들려 보낸 ' +
         mine[0] +
-        ' 가방을 든 아이를 눌러요.</p></div>',
+        ' 가방을 든 아이를 눌러요.</p></div>'
     )
     const people = crowd.map((c, i) => {
       const b = document.createElement('button')
       b.type = 'button'
       b.className = 'mini-kid'
       b.dataset.kid = c.mine ? 'mine' : 'other'
-      b.setAttribute('aria-label', (c.mine ? mine[0] : ['빨간 체크', '분홍 줄무늬', '보라 하트', '회색', '빨간', '초록'][i % 6]) + ' 가방을 든 아이')
+      b.setAttribute(
+        'aria-label',
+        (c.mine ? mine[0] : ['빨간 체크', '분홍 줄무늬', '보라 하트', '회색', '빨간', '초록'][i % 6]) +
+          ' 가방을 든 아이'
+      )
       b.innerHTML = kid(c.bag, c.look)
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault()
@@ -1421,7 +1660,10 @@ function examView(item) {
     }
     if (day.slow || miniKit.quiet()) {
       // 움직이지 않는 단체 사진처럼 세워 둔다.
-      const spots = mix(people.map((_, i) => i), 'photo')
+      const spots = mix(
+        people.map((_, i) => i),
+        'photo'
+      )
       people.forEach((b, i) => {
         const at = spots[i]
         b.style.left = 12 + (at % 5) * 19 + '%'
@@ -1449,9 +1691,12 @@ function examView(item) {
   function bonus() {
     const word = [...words, wave].find((w) => w.id === day.word)
     return limit(
-      [-0.5, 0, 0.25, 0.5][kept()] + (day.lid === 1 ? 0.25 : -0.25) + (word?.bonus || 0) + (day.hearts?.[1] ? 0.5 : 0),
+      [-0.5, 0, 0.25, 0.5][kept()] +
+        (day.lid === 1 ? 0.25 : -0.25) +
+        (word?.bonus || 0) +
+        (day.hearts?.[1] ? 0.5 : 0),
       -1,
-      2,
+      2
     )
   }
   // 5막. 아이가 먼저 꺼내는 시험 이야기. 과목마다 잘 본 날과 못 본 날의 말이 다르다.
@@ -1461,27 +1706,53 @@ function examView(item) {
     const gap = core.map((r, i) => (last ? last.scores[i].grade - r.grade : 0))
     const lines = [
       [
-        ['국어 다 풀고 시계를 봤는데 7분이 남은 거야. 내가 뭘 빼먹은 줄 알았어.', '국어 지문이 재밌어서 문제 푸는 걸 까먹을 뻔했어.'],
-        ['국어 세 번째 지문은 한글인데 못 읽었어.', '국어 끝나고 화장실에서 아무도 말을 안 했어. 그게 제일 무서웠어.'],
-      ],
-      [
-        ['21번 풀었어. 답이 맞는지는 모르겠는데 풀긴 풀었어.', '수학 끝나고 뒤에 앉은 애가 한숨을 쉬었는데 나는 안 쉬었어.'],
-        ['수학은 20분 남기고 연필을 깎았어. 안 깎아도 됐는데.', '22번은 읽기만 했어. 문제는 참 잘 썼더라.'],
-      ],
-      [
-        ['영어는 시간이 남아서 앞사람 패딩 줄을 셌어. 열네 줄이야.', '듣기할 때 진짜 비행기 소리도 안 났어. 나라가 나 때문에 멈춘 줄.'],
-        ['듣기 3번 때 누가 기침을 했어. 그 사람도 오늘 종일 미안할 거야.', '영어 빈칸은 다섯 개가 다 말이 됐어. 그럼 다 맞는 걸로 해 주지.'],
-      ],
-      [
-        ['사회에 우리 동네 재개발 같은 게 나왔어. {나}이/가 매일 욕하던 거.', '사회는 아는 게 나와서 속으로 웃었어. 감독 선생님이 쳐다봤어.'],
-        ['사회 그래프가 지하철 노선도 같았어. 갈아타다 끝났어.', '사회는 두 개가 헷갈렸는데 둘 다 틀린 쪽을 고른 것 같아.'],
+        [
+          '국어 다 풀고 시계를 봤는데 7분이 남은 거야. 내가 뭘 빼먹은 줄 알았어.',
+          '국어 지문이 재밌어서 문제 푸는 걸 까먹을 뻔했어.',
+        ],
+        [
+          '국어 세 번째 지문은 한글인데 못 읽었어.',
+          '국어 끝나고 화장실에서 아무도 말을 안 했어. 그게 제일 무서웠어.',
+        ],
       ],
       [
         [
-          s.flags.labReport ? '과학에 온도 문제가 나왔어. 우리가 부엌에서 양말 감아서 했던 거.' : '과학 마지막 문제, 어제 본 거였어. 진짜 어제.',
+          '21번 풀었어. 답이 맞는지는 모르겠는데 풀긴 풀었어.',
+          '수학 끝나고 뒤에 앉은 애가 한숨을 쉬었는데 나는 안 쉬었어.',
+        ],
+        ['수학은 20분 남기고 연필을 깎았어. 안 깎아도 됐는데.', '22번은 읽기만 했어. 문제는 참 잘 썼더라.'],
+      ],
+      [
+        [
+          '영어는 시간이 남아서 앞사람 패딩 줄을 셌어. 열네 줄이야.',
+          '듣기할 때 진짜 비행기 소리도 안 났어. 나라가 나 때문에 멈춘 줄.',
+        ],
+        [
+          '듣기 3번 때 누가 기침을 했어. 그 사람도 오늘 종일 미안할 거야.',
+          '영어 빈칸은 다섯 개가 다 말이 됐어. 그럼 다 맞는 걸로 해 주지.',
+        ],
+      ],
+      [
+        [
+          '사회에 우리 동네 재개발 같은 게 나왔어. {나}이/가 매일 욕하던 거.',
+          '사회는 아는 게 나와서 속으로 웃었어. 감독 선생님이 쳐다봤어.',
+        ],
+        [
+          '사회 그래프가 지하철 노선도 같았어. 갈아타다 끝났어.',
+          '사회는 두 개가 헷갈렸는데 둘 다 틀린 쪽을 고른 것 같아.',
+        ],
+      ],
+      [
+        [
+          s.flags.labReport
+            ? '과학에 온도 문제가 나왔어. 우리가 부엌에서 양말 감아서 했던 거.'
+            : '과학 마지막 문제, 어제 본 거였어. 진짜 어제.',
           '과학은 다 풀고 한 번 더 봤어. 한 번 더 본 건 처음이야.',
         ],
-        ['과학 마지막 장에서 답을 한 칸 밀려 쓸 뻔했어. 심장이 바닥에 떨어졌어.', '과학 그림이 개구리인지 심장인지 끝까지 몰랐어.'],
+        [
+          '과학 마지막 장에서 답을 한 칸 밀려 쓸 뻔했어. 심장이 바닥에 떨어졌어.',
+          '과학 그림이 개구리인지 심장인지 끝까지 몰랐어.',
+        ],
       ],
     ]
     const steady = {
@@ -1505,20 +1776,28 @@ function examView(item) {
   }
   function evening() {
     const two = day.hearts.indexOf(Math.max(...day.hearts)),
-      ear = day.hearts[two] > 1 ? ['국어 시간에', '수학 시간에', '점심 먹는데', '영어 시간에', '탐구 시간에'][two] + ' 귀가 간지럽더라. {나} 맞지? ' : ''
+      ear =
+        day.hearts[two] > 1
+          ? ['국어 시간에', '수학 시간에', '점심 먹는데', '영어 시간에', '탐구 시간에'][two] +
+            ' 귀가 간지럽더라. {나} 맞지? '
+          : ''
     const promised = day.word === 'promise'
     talk(
       { place: 'gate', who: 'me', face: s.sat.type === 2 ? 'sleepy' : 'home', tone: 'listen' },
       '{이름}',
-      '“' + lunchTalk() + '” 몇 걸음 더 가서 {아이}이/가 말했다. “' + ear + examTalk() + '”',
+      '“' + lunchTalk() + '” 몇 걸음 더 가서 {아이}이/가 말했다. “' + ear + examTalk() + '”'
     )
     write(
       header('저녁 5시 반', '뭐라고 할까요?') +
         stack(
-          btn(promised ? '붕어빵을 건네고 끝까지 듣는다' : '“배고프지?” 붕어빵 봉투를 내민다', () => close('listen'), 'option') +
+          btn(
+            promised ? '붕어빵을 건네고 끝까지 듣는다' : '“배고프지?” 붕어빵 봉투를 내민다',
+            () => close('listen'),
+            'option'
+          ) +
             btn('말없이 가방을 받아 든다', () => close('bag'), 'option') +
-            btn('“수학은 몇 번까지 풀었어?”', () => close('ask'), 'option'),
-        ),
+            btn('“수학은 몇 번까지 풀었어?”', () => close('ask'), 'option')
+        )
     )
   }
   function close(how) {
@@ -1526,7 +1805,10 @@ function examView(item) {
       word = [...words, wave].find((w) => w.id === day.word)
     const ends = {
       listen: promised
-        ? [6, '붕어빵 세 개를 먹는 동안 {아이}이/가 1교시부터 4교시까지 다 말했다. 나는 “그래서?”만 열한 번 했다.']
+        ? [
+            6,
+            '붕어빵 세 개를 먹는 동안 {아이}이/가 1교시부터 4교시까지 다 말했다. 나는 “그래서?”만 열한 번 했다.',
+          ]
         : [3, '붕어빵은 이미 식어 있었다. {아이}이/가 꼬리부터 먹고 머리는 나를 줬다. 팥은 머리에 있었다.'],
       bag: [
         promised ? 1 : 3,
@@ -1542,16 +1824,25 @@ function examView(item) {
     }
     const [trust, text] = ends[how]
     const total = Math.round(
-      trust + (word?.trust || 0) + kept() - (day.lid === 1 ? 0 : 1) + (day.hearts[2] ? 1 : 0) + (day.found ? 2 : 0),
+      trust +
+        (word?.trust || 0) +
+        kept() -
+        (day.lid === 1 ? 0 : 1) +
+        (day.hearts[2] ? 1 : 0) +
+        (day.found ? 2 : 0)
     )
     s.flags.examDay = { word: day.word, place: day.place, lunch: kept(), end: how }
     award(
       how === 'ask' ? '수능 날 저녁, 앞서 걷는 아이' : '수능 날 저녁, 붕어빵 봉투',
       text + ' 성적표는 12월에 나온다.',
-      (total < 0 ? '신뢰' + total : '신뢰+' + total) + ' 스트레스-' + (how === 'ask' ? 1 : 5) + ' ' + places[day.place].fx,
+      (total < 0 ? '신뢰' + total : '신뢰+' + total) +
+        ' 스트레스-' +
+        (how === 'ask' ? 1 : 5) +
+        ' ' +
+        places[day.place].fx,
       { place: 'wayHome', who: 'me', face: how === 'ask' ? 'sulky' : 'giggle' },
       null,
-      true,
+      true
     )
   }
   // 하루를 짧게: 결과는 가운데로 맞춘다.
@@ -1561,11 +1852,13 @@ function examView(item) {
     s.flags.examDay = { word: 'wave', place: 0, lunch: 2, end: 'bag' }
     award(
       '수능 날',
-      '교문 앞에서 손만 흔들었다. 저녁에 나온 {아이}이/가 말했다. “' + examTalk() + '” 성적표는 12월에 나온다.',
+      '교문 앞에서 손만 흔들었다. 저녁에 나온 {아이}이/가 말했다. “' +
+        examTalk() +
+        '” 성적표는 12월에 나온다.',
       '신뢰+2 스트레스-4 체력-3',
       { place: 'gate', who: 'me', face: 'sleepy' },
       null,
-      true,
+      true
     )
   }
   acts[day.step]()
@@ -1584,10 +1877,23 @@ function routeView() {
     rain = pickupPlan(s, 0).raining
   // 뒷자리에서 하는 말. 길의 어디쯤에서 말하는지와 함께 둔다.
   const chatter = [
-    ['“나 오늘 발표했다? 근데 한마디였어.”', '“{친구}은/는 벌써 도착했대. 걔는 날아다녀.”', '“저기다! 3층에 불 켜진 데!”'],
-    ['“오늘 급식 별로였어. 그래서 배고픈 거야.”', '“{친구}은/는 벌써 도착했대.”', '“여기서 내려 줘. 앞에 애들 있어.”'],
-    ['“10분만 자도 돼? 아니다, 먹을래.”', '“숙제는 신호 걸리면 할게.”', '“이건 저녁 아니야. 저녁은 이따 또 먹어.”'],
+    [
+      '“나 오늘 발표했다? 근데 한마디였어.”',
+      '“{친구}은/는 벌써 도착했대. 걔는 날아다녀.”',
+      '“저기다! 3층에 불 켜진 데!”',
+    ],
+    [
+      '“오늘 급식 별로였어. 그래서 배고픈 거야.”',
+      '“{친구}은/는 벌써 도착했대.”',
+      '“여기서 내려 줘. 앞에 애들 있어.”',
+    ],
+    [
+      '“10분만 자도 돼? 아니다, 먹을래.”',
+      '“숙제는 신호 걸리면 할게.”',
+      '“이건 저녁 아니야. 저녁은 이따 또 먹어.”',
+    ],
   ][age]
+  const hello = ['“출발! 나 여기까지 뛰어왔어!”', '“어, 가. 다 탔어.”', '“타자마자 살 것 같다. 가자.”'][age]
   const bites = [
     '“이거 멸치 들었지. 방금 눈 마주쳤어.”',
     '“꽁다리는 {나} 줄게. 제일 맛있는 거야.”',
@@ -1596,15 +1902,42 @@ function routeView() {
   // 간식 그림. 순서는 pickupSnacks 와 같다.
   const plates = [
     [
-      ['......oo......', '.....owwo.....', '....owwwwo....', '...owwwwwwo...', '..owwwWwwwwo..', '.owwwkkkkwwwo.', 'owwwwkkkkwwwwo', 'oWWWWkkkkWWWWo', '.oooooooooooo.'],
+      [
+        '......oo......',
+        '.....owwo.....',
+        '....owwwwo....',
+        '...owwwwwwo...',
+        '..owwwWwwwwo..',
+        '.owwwkkkkwwwo.',
+        'owwwwkkkkwwwwo',
+        'oWWWWkkkkWWWWo',
+        '.oooooooooooo.',
+      ],
       { o: '#8d7c6c', w: '#fffdf4', W: '#dccfb4', k: '#2f4a3c' },
     ],
     [
-      ['..kkk....kkk..', '.kwwwk..kwwwk.', 'kwwyrwkkwwyrwk', 'kwgpywkkwgpywk', 'kwwrgwkkwwrgwk', '.kwwwk..kwwwk.', '..kkk....kkk..'],
+      [
+        '..kkk....kkk..',
+        '.kwwwk..kwwwk.',
+        'kwwyrwkkwwyrwk',
+        'kwgpywkkwgpywk',
+        'kwwrgwkkwwrgwk',
+        '.kwwwk..kwwwk.',
+        '..kkk....kkk..',
+      ],
       { k: '#2f4a3c', w: '#fffdf4', y: '#f4c842', r: '#e4573a', g: '#6fa35b', p: '#f2a0a0' },
     ],
     [
-      ['....rr..rr....', '..rrRwrrRwrr..', '.rRwwRRwwRRwr.', '.cccccccccccc.', '..cCCCCCCCCc..', '..cCrrrrrrCc..', '...cCCCCCCc...', '...cccccccc...'],
+      [
+        '....rr..rr....',
+        '..rrRwrrRwrr..',
+        '.rRwwRRwwRRwr.',
+        '.cccccccccccc.',
+        '..cCCCCCCCCc..',
+        '..cCrrrrrrCc..',
+        '...cCCCCCCc...',
+        '...cccccccc...',
+      ],
       { r: '#c93a1f', R: '#f0633d', w: '#fff1dc', c: '#7d8aa8', C: '#eef1f6' },
     ],
   ]
@@ -1625,8 +1958,8 @@ function routeView() {
               sprite(...plates[i]) + '<b>' + food.name + '</b><small>' + food.note + '</small>',
               () => (slow ? walkThrough(i) : drive(i)),
               '',
-              s.현금 < food.cost,
-            ),
+              s.현금 < food.cost
+            )
           )
           .join('') +
         '</div><div class="mini-pair">' +
@@ -1636,10 +1969,10 @@ function routeView() {
             slow = !slow
             choose()
           },
-          slow ? 'mint' : 'pale',
+          slow ? 'mint' : 'pale'
         ) +
         btn('버스로 가라고 한다', bus, 'pale') +
-        '</div>',
+        '</div>'
     )
   }
   function bus() {
@@ -1647,7 +1980,7 @@ function routeView() {
       '혼자 탄 버스',
       '{아이}은/는 버스에 서서 빵을 먹었다. “아무도 안 쳐다봤어.” 묻지도 않았는데 그 말부터 했다.',
       '자율+3 피로+2 신뢰-1',
-      { place: 'busStop', who: 'child', face: 'school' },
+      { place: 'busStop', who: 'child', face: 'school' }
     )
   }
   // 길 위의 것들. 자리는 달마다 조금씩 다르다.
@@ -1708,7 +2041,10 @@ function routeView() {
     g.font = '700 26px Gal, monospace'
     g.fillStyle = '#fff3df'
     for (const m of [zone[0] + 34, zone[1] - 40]) g.fillText('30', px(m), 183)
-    for (const [m, text] of [[zone[0], '어린이 보호구역'], [zone[1], '해제']]) {
+    for (const [m, text] of [
+      [zone[0], '어린이 보호구역'],
+      [zone[1], '해제'],
+    ]) {
       const x = px(m)
       box(x - 2, 74, 4, 50, '#6a6478')
       box(x - 42, 58, 84, 18, m === zone[0] ? '#e0a526' : '#8a8496')
@@ -1729,18 +2065,20 @@ function routeView() {
       box(x + 14, 58, 49, 5, '#4b4559')
       box(x + 2, 50, 44, 18, '#29243a')
       ;['#37d08a', '#ffd057', '#ff5b4d'].forEach((c, n) =>
-        box(x + 32 - n * 13, 54, 10, 10, on === n ? c : '#4a445c'),
+        box(x + 32 - n * 13, 54, 10, 10, on === n ? c : '#4a445c')
       )
     })
     const door = px(goal + 26)
     box(door, 22, 120, 96, '#4b4a72')
-    for (let y = 0; y < 3; y++) for (let w = 0; w < 5; w++) box(door + 9 + w * 22, 54 + y * 16, 14, 9, '#ffe08a')
+    for (let y = 0; y < 3; y++)
+      for (let w = 0; w < 5; w++) box(door + 9 + w * 22, 54 + y * 16, 14, 9, '#ffe08a')
     box(door + 14, 28, 92, 20, '#ff9e79')
     g.fillStyle = '#2f2538'
     g.font = '700 14px Gal, monospace'
     g.fillText('학원 별관', door + 60, 43)
     // 우리 차
-    const hop = state.hop > 0 ? Math.sin(state.hop * 0.03) * 6 : v > 4 ? Math.round(Math.sin(time * 0.02)) * 0.6 : 0,
+    const hop =
+        state.hop > 0 ? Math.sin(state.hop * 0.03) * 6 : v > 4 ? Math.round(Math.sin(time * 0.02)) * 0.6 : 0,
       y = 130 - hop
     box(carX - 48, 174, 78, 4, '#3f3b52')
     box(carX - 50, y + 17, 80, 22, '#d9694a')
@@ -1760,7 +2098,14 @@ function routeView() {
       box(carX + w - 2 - spin, y + 37 - spin, 5 + spin * 2, 5 + spin * 2, '#c9c4d4')
     }
     if (rain)
-      for (let i = 0; i < 46; i++) box((i * 97 - time * 0.12 - at * 0.8) % 340 + (i % 2 ? 340 : 0), (i * 41 + time * 0.36) % 196, 1, 7, '#dfeaf3aa')
+      for (let i = 0; i < 46; i++)
+        box(
+          ((i * 97 - time * 0.12 - at * 0.8) % 340) + (i % 2 ? 340 : 0),
+          (i * 41 + time * 0.36) % 196,
+          1,
+          7,
+          '#dfeaf3aa'
+        )
     // 남은 길
     box(0, 191, 340, 5, '#2f2b42')
     box(0, 191, 340 * Math.min(1, at / goal), 5, '#ffce72')
@@ -1778,7 +2123,7 @@ function routeView() {
         '</b></div><div class="mini-road" data-m="road">' +
         '<canvas width="680" height="392" role="img" aria-label="학원까지 가는 길"></canvas>' +
         '<div class="mini-speed" data-m="speed"></div></div>' +
-        '<p class="mini-back" data-m="back"></p><div data-m="foot"></div>',
+        '<p class="mini-back" data-m="back"></p><div data-m="foot"></div>'
     )
     const g = el('road').querySelector('canvas').getContext('2d')
     g.scale(2, 2)
@@ -1801,7 +2146,8 @@ function routeView() {
     if (snack === 2 && !state.spill) {
       state.spill = true
       voice('“{나}, 국물! 국물!”', true)
-    } else voice(['“주먹밥이 천장에 닿았어.”', '“나 단무지 떨어뜨렸어.”', '“이제 흘릴 국물도 없어.”'][snack], true)
+    } else
+      voice(['“주먹밥이 천장에 닿았어.”', '“나 단무지 떨어뜨렸어.”', '“이제 흘릴 국물도 없어.”'][snack], true)
   }
   function shot(text) {
     state.shots++
@@ -1827,14 +2173,23 @@ function routeView() {
       [760, chatter[1]],
       [960, chatter[2]],
     ]
-    el('foot').innerHTML = '<button type="button" class="gold wide mini-pedal" data-m="pedal" data-hold>누르고 있으면 달려요</button>'
+    el('foot').innerHTML =
+      '<button type="button" class="gold wide mini-pedal" data-m="pedal" data-hold>누르고 있으면 달려요</button>'
     const press = (down) => {
       on = down
       el('pedal')?.classList.toggle('down', down)
     }
-    hold('pedal', () => press(true), () => press(false))
-    hold('road', () => press(true), () => press(false))
-    voice(['“출발! 나 여기까지 뛰어왔어!”', '“어, 가. 다 탔어.”', '“타자마자 살 것 같다. 가자.”'][age])
+    hold(
+      'pedal',
+      () => press(true),
+      () => press(false)
+    )
+    hold(
+      'road',
+      () => press(true),
+      () => press(false)
+    )
+    voice(hello)
     loop(
       (dt) => {
         const sec = dt / 1000,
@@ -1870,7 +2225,7 @@ function routeView() {
         paint(g, at, time, v, state)
         if (time > 45000 || at >= goal) arrive(snack, Math.min(40, Math.floor(time / 1000)))
       },
-      (key, down) => key === ' ' && press(down),
+      (key, down) => key === ' ' && press(down)
     )
   }
   function arrive(snack, minutes) {
@@ -1902,20 +2257,48 @@ function routeView() {
           : good
     award(
       plan.arrive + ', 별관 앞',
-      body + (state.shots ? ' 2주 뒤 고지서가 왔다. 사진 속의 나는 입을 벌리고 있었다. ' + plan.fine + '만 원.' : ''),
+      body +
+        (state.shots
+          ? ' 2주 뒤 고지서가 왔다. 사진 속의 나는 입을 벌리고 있었다. ' + plan.fine + '만 원.'
+          : ''),
       plan.fx,
-      { place: 'carsNight', who: 'child', face: plan.margin < 0 ? 'startled' : state.spill ? 'uneasy' : 'giggle' },
+      {
+        place: 'carsNight',
+        who: 'child',
+        face: plan.margin < 0 ? 'startled' : state.spill ? 'uneasy' : 'giggle',
+      }
     )
   }
   // 천천히 하기: 길에서 만나는 일마다 멈춰서 고른다.
   function walkThrough(snack) {
     const g = board(snack)
     const stops = [
-      [zone[0] - 20, '학교 앞이에요. 아이들이 나오고 있어요.', '30 아래로 간다', 5, '그냥 달린다', () => shot('“{나}, 방금 우리 교장 선생님 지나갔어.”')],
-      [bumps[0] - 14, '방지턱이 있어요. {아이}이/가 먹고 있어요.', '살살 넘는다', 1, '그냥 넘는다', () => bumpHit(snack)],
+      [
+        zone[0] - 20,
+        '학교 앞이에요. 아이들이 나오고 있어요.',
+        '30 아래로 간다',
+        5,
+        '그냥 달린다',
+        () => shot('“{나}, 방금 우리 교장 선생님 지나갔어.”'),
+      ],
+      [
+        bumps[0] - 14,
+        '방지턱이 있어요. {아이}이/가 먹고 있어요.',
+        '살살 넘는다',
+        1,
+        '그냥 넘는다',
+        () => bumpHit(snack),
+      ],
       [lamps[0] - 14, '노란불로 바뀌었어요.', '선다', 2, '빨리 지나간다', () => shot('“방금 빨간불이었어.”')],
       [bumps[1] - 14, '방지턱이 또 있어요.', '살살 넘는다', 1, '그냥 넘는다', () => bumpHit(snack)],
-      [lamps[2] - 14, '빨간불이에요. 앞차가 없어요.', '기다린다', 2, '그냥 간다', () => shot('“방금 빨간불이었어.”')],
+      [
+        lamps[2] - 14,
+        '빨간불이에요. 앞차가 없어요.',
+        '기다린다',
+        2,
+        '그냥 간다',
+        () => shot('“방금 빨간불이었어.”'),
+      ],
     ]
     let minutes = 6,
       at = 0
@@ -1924,6 +2307,7 @@ function routeView() {
       paint(g, at, 0, 0, state)
     }
     const step = (i) => {
+      state.hop = state.flash = 0
       if (i === stops.length) {
         at = goal
         show()
@@ -1932,22 +2316,30 @@ function routeView() {
       const [where, text, safe, cost, rush, bad] = stops[i]
       at = where
       minutes += 2
-      state.hop = state.flash = 0
       show()
+      voice([hello, chatter[0], bites[snack], chatter[1], chatter[2]][i])
       el('foot').innerHTML =
         '<p class="mini-rule">' +
         t(text) +
         '</p><div class="mini-pair">' +
-        btn(safe + '<small>' + cost + '분 더 걸려요</small>', () => {
-          minutes += cost
-          sfx('good')
-          step(i + 1)
-        }, 'mint') +
-        btn(rush, () => {
-          bad()
-          el('foot').innerHTML = ''
-          after(900, () => step(i + 1))
-        }, 'pale') +
+        btn(
+          safe + '<small>' + cost + '분 더 걸려요</small>',
+          () => {
+            minutes += cost
+            sfx('good')
+            step(i + 1)
+          },
+          'mint'
+        ) +
+        btn(
+          rush,
+          () => {
+            bad()
+            el('foot').innerHTML = ''
+            after(900, () => step(i + 1))
+          },
+          'pale'
+        ) +
         '</div>'
     }
     step(0)
@@ -2017,8 +2409,9 @@ function talkView(item = {}) {
     play(scene, '{아이}의 방', '“화내지 말고 들어 줄 수 있어?”')
     write(
       '<div class="mini-top"><span>끝까지 듣기</span><b data-m="step"></b></div>' +
-        '<div class="mini-listen near"><div data-m="kid"></div><p class="mini-line" data-m="said"></p></div>' +
-        '<div class="mini-pair mini-reply" data-m="act"></div>',
+        '<div class="mini-listen near"><div data-m="kid"></div>' +
+        '<p class="mini-line" data-m="said"></p></div>' +
+        '<div class="mini-pair mini-reply" data-m="act"></div>'
     )
   }
   const face = (pose) => (el('kid').innerHTML = bust(pose))
@@ -2091,7 +2484,7 @@ function talkView(item = {}) {
           }
         }
       },
-      (key, down) => down && ['Enter', ' '].includes(key) && answer(),
+      (key, down) => down && ['Enter', ' '].includes(key) && answer()
     )
   }
   // 천천히 하기: 시계 없이 기다릴지 대답할지만 고른다.
@@ -2115,7 +2508,7 @@ function talkView(item = {}) {
             sfx('good')
             calmly(n + 1)
           },
-          'gold wide',
+          'gold wide'
         )
       : btn('더 기다린다', () => calmly(n, true), 'mint') + btn('“' + urge + '”', cut, 'pale')
   }
@@ -2124,9 +2517,7 @@ function talkView(item = {}) {
     el('step').textContent = ''
     face('up')
     el('said').textContent = '“그럼 이제 어떻게 해?”'
-    el('act').innerHTML = steps
-      .map((v, i) => btn(t(v[0]), () => finish(i), 'option wide'))
-      .join('')
+    el('act').innerHTML = steps.map((v, i) => btn(t(v[0]), () => finish(i), 'option wide')).join('')
   }
   function finish(i) {
     const [, fx, then] = steps[i],
@@ -2142,7 +2533,7 @@ function talkView(item = {}) {
       ['스트레스+3 신뢰-1', '신뢰+3 스트레스-2', '신뢰+7 스트레스-4'][grade] + ' ' + fx,
       { ...scene, face: grade ? 'home' : 'quiet' },
       null,
-      grade === 2,
+      grade === 2
     )
   }
   miniKit.intro({
@@ -2174,7 +2565,7 @@ function talkView(item = {}) {
         '내일로 미룬 이야기',
         '{아이}이/가 “응” 하고 문을 닫았다. 다음 날 아침에 내가 먼저 그 방문을 두드렸다. 학교 상담은 목요일 4시로 잡았다.',
         '신뢰-2 스트레스+2',
-        { ...scene, place: 'shutDoor', who: 'meOnly' },
+        { ...scene, place: 'shutDoor', who: 'meOnly' }
       ),
   })
 }
@@ -2231,8 +2622,8 @@ function clinicView() {
             '.cccccc.',
             'cccccccc',
           ],
-          { h: hair, f: '#f0c8a6', w: '#ffffff', e: '#2c2133', l: '#a87f6c', c: coat },
-        ),
+          { h: hair, f: '#f0c8a6', w: '#ffffff', e: '#2c2133', l: '#a87f6c', c: coat }
+        )
       )
       .join('')
   const face = (pose, look) => {
@@ -2244,9 +2635,11 @@ function clinicView() {
     write(
       '<div class="mini-top"><span data-m="who"></span><b data-m="step"></b></div>' +
         '<div class="mini-crowd" data-m="crowd"></div>' +
-        '<div class="mini-listen"><div data-m="kid"></div><p class="mini-line" data-m="said"></p></div>' +
-        '<div class="mini-voice"><small>작게</small><div><span data-m="zone"></span><i data-m="needle"></i></div>' +
-        '<small>크게</small></div><div data-m="act"></div>',
+        '<div class="mini-listen"><div data-m="kid"></div><p class="mini-line" data-m="said">' +
+        '</p></div>' +
+        '<div class="mini-voice"><small>작게</small><div><span data-m="zone"></span>' +
+        '<i data-m="needle"></i></div>' +
+        '<small>크게</small></div><div data-m="act"></div>'
     )
     ask()
   }
@@ -2297,7 +2690,11 @@ function clinicView() {
       }
       el('mic')?.classList.toggle('down', down)
     }
-    hold('mic', () => press(true), () => press(false))
+    hold(
+      'mic',
+      () => press(true),
+      () => press(false)
+    )
     loop(
       (dt) => {
         if (done) return
@@ -2314,7 +2711,7 @@ function clinicView() {
           out()
         }
       },
-      (key, down) => key === ' ' && press(down),
+      (key, down) => key === ' ' && press(down)
     )
   }
   function said(v) {
@@ -2339,14 +2736,18 @@ function clinicView() {
       kept++
       sfx('heart')
       face('talk', false)
-      el('said').innerHTML = t('{아이}이/가 대답했다. “작년 겨울부터요. 마스크 쓰면서 심해졌어요.” 나는 처음 듣는 얘기였다.')
+      el('said').innerHTML = t(
+        '{아이}이/가 대답했다. “작년 겨울부터요. 마스크 쓰면서 심해졌어요.” 나는 처음 듣는 얘기였다.'
+      )
       el('act').innerHTML = btn('끝까지 듣는다', finish, 'gold wide')
     }
     const butt = () => {
       sfx('bad')
       face('hide', false)
       shake('said')
-      el('said').innerHTML = t('내가 먼저 대답했다. “한 1년 됐어요. 맨날 앞머리로 가려요.” {아이}이/가 바닥을 봤다.')
+      el('said').innerHTML = t(
+        '내가 먼저 대답했다. “한 1년 됐어요. 맨날 앞머리로 가려요.” {아이}이/가 바닥을 봤다.'
+      )
       el('act').innerHTML = btn('진료실을 나온다', finish, 'gold wide')
     }
     inside = 0
@@ -2380,10 +2781,14 @@ function clinicView() {
     award(
       kept >= 3 ? '우리끼리만 아는 진료' : '목소리가 컸던 진료',
       lines[kept],
-      '현금-4 스트레스-' + (kept >= 3 ? 5 : 3) + ' ' + ['신뢰-2', '', '신뢰+2', '신뢰+4', '신뢰+6'][kept] + ' 피로-2',
+      '현금-4 스트레스-' +
+        (kept >= 3 ? 5 : 3) +
+        ' ' +
+        ['신뢰-2', '', '신뢰+2', '신뢰+4', '신뢰+6'][kept] +
+        ' 피로-2',
       { place: 'pharmacy', who: 'me', face: kept >= 3 ? 'home' : 'sulky' },
       null,
-      kept === 4,
+      kept === 4
     )
   }
   const start = (easy) => {
@@ -2407,7 +2812,7 @@ function clinicView() {
         '혼자 들어간 진료실',
         '{아이}이/가 혼자 들어갔다 나왔다. “약 하루 두 번. 2주 뒤에 또 오래.” 나는 결제만 했다.',
         '현금-4 스트레스-3 자율+3 피로-2',
-        { place: 'pharmacy', who: 'me', face: 'home' },
+        { place: 'pharmacy', who: 'me', face: 'home' }
       ),
   })
 }
@@ -2468,8 +2873,9 @@ function rubricView() {
       '<div class="mini-top"><span>' +
         name +
         '</span><b data-m="step"></b></div>' +
-        '<div class="mini-listen near"><div data-m="kid"></div><p class="mini-line" data-m="said"></p></div>' +
-        '<div data-m="act"></div>',
+        '<div class="mini-listen near"><div data-m="kid"></div>' +
+        '<p class="mini-line" data-m="said"></p></div>' +
+        '<div data-m="act"></div>'
     )
     slow ? calmly(0) : live(0)
   }
@@ -2491,7 +2897,9 @@ function rubricView() {
     step(n)
     dress(kind)
     el('act').innerHTML =
-      '<div class="mini-pair three">' + signs.map(([word], i) => btn(word, () => sign(i), 'gold')).join('') + '</div>'
+      '<div class="mini-pair three">' +
+      signs.map(([word], i) => btn(word, () => sign(i), 'gold')).join('') +
+      '</div>'
     const leave = (ms) => {
       over = true
       miniRun = { clock: miniClock() }
@@ -2537,7 +2945,7 @@ function rubricView() {
           leave(500)
         }
       },
-      (key, down) => down && '123'.includes(key) && sign(+key - 1),
+      (key, down) => down && '123'.includes(key) && sign(+key - 1)
     )
   }
   function calmly(n) {
@@ -2558,12 +2966,16 @@ function rubricView() {
               dress('ok')
               el('act').innerHTML =
                 '<p class="mini-rule">' +
-                (ok ? '맞아요. 다시 읽으니 훨씬 나아요.' : '이번에는 ‘' + [...signs, ['그냥 듣는다', 'ok']].find((v) => v[1] === kinds[n])[0] + '’였어요.') +
+                (ok
+                  ? '맞아요. 다시 읽으니 훨씬 나아요.'
+                  : '이번에는 ‘' +
+                    [...signs, ['그냥 듣는다', 'ok']].find((v) => v[1] === kinds[n])[0] +
+                    '’였어요.') +
                 '</p>' +
                 btn('다음 줄', () => calmly(n + 1), 'gold wide')
             },
-            'pale',
-          ),
+            'pale'
+          )
         )
         .join('') +
       '</div>'
@@ -2584,7 +2996,7 @@ function rubricView() {
       '표현+' + Math.max(n, 1) + ' 성실+2' + (n > 1 ? ' 열정+3' : ''),
       { place: 'classroom', who: 'child', face: n > 1 ? 'proud' : 'school' },
       null,
-      n === 3,
+      n === 3
     )
   }
   miniKit.intro({
@@ -2606,7 +3018,7 @@ function rubricView() {
         '거울 앞에서 한 발표 연습',
         '{아이}이/가 화장실 거울 앞에서 네 번 했다. 수도 요금 걱정에 문을 두드렸다가 혼났다.',
         '표현+1 성실+2 신뢰-1',
-        { place: 'living', who: 'child', face: 'focus' },
+        { place: 'living', who: 'child', face: 'focus' }
       )
     },
   })
@@ -2627,24 +3039,36 @@ function experimentView() {
     play(scene, '밤 9시, 부엌', '컵 두 개에 뜨거운 물을 부었다. 하나에는 {나} 양말을 신겼다.')
     write(
       '<div class="mini-top"><span>3분마다 온도 읽기</span><b data-m="clock">0분</b></div>' +
-        '<div class="mini-lab" data-m="lab"><div class="mini-dial" data-m="dial"><svg viewBox="0 0 120 120" aria-hidden="true">' +
-        '<circle cx="60" cy="62" r="50" fill="#fffdf4" stroke="#382d44" stroke-width="5"/><rect x="53" y="2" width="14" height="10" fill="#382d44"/>' +
+        '<div class="mini-lab" data-m="lab"><div class="mini-dial" data-m="dial">' +
+        '<svg viewBox="0 0 120 120" aria-hidden="true">' +
+        '<circle cx="60" cy="62" r="50" fill="#fffdf4" stroke="#382d44" stroke-width="5"/>' +
+        '<rect x="53" y="2" width="14" height="10" fill="#382d44"/>' +
         Array.from({ length: 10 }, (_, i) => {
           const hot = marks.includes(i)
-          return `<path d="M60 ${hot ? 17 : 18}V${hot ? 33 : 25}" stroke="${hot ? '#d0532f' : '#b7a48e'}" stroke-width="${hot ? 7 : 3}" transform="rotate(${i * 36} 60 62)"/>`
+          return (
+            `<path d="M60 ${hot ? 17 : 18}V${hot ? 33 : 25}"` +
+            ` stroke="${hot ? '#d0532f' : '#b7a48e'}" stroke-width="${hot ? 7 : 3}"` +
+            ` transform="rotate(${i * 36} 60 62)"/>`
+          )
         }).join('') +
         marks
           .map((m) => {
             const a = (m * 36 * Math.PI) / 180
-            return `<text x="${60 + Math.sin(a) * 21}" y="${67 - Math.cos(a) * 21}" text-anchor="middle" font-size="12" font-weight="700" fill="#994235">${m}</text>`
+            return (
+              `<text x="${60 + Math.sin(a) * 21}" y="${67 - Math.cos(a) * 21}"` +
+              ` text-anchor="middle" font-size="12" font-weight="700"` +
+              ` fill="#994235">${m}</text>`
+            )
           })
           .join('') +
-        '<path data-m="hand" d="M60 66V18" stroke="#382d44" stroke-width="3.4"/><circle cx="60" cy="62" r="5" fill="#382d44"/></svg></div>' +
-        '<div class="mini-cups"><div><b data-m="sock">80.0</b><i class="cup sock"></i><small>양말 신긴 컵</small></div>' +
+        '<path data-m="hand" d="M60 66V18" stroke="#382d44" stroke-width="3.4"/>' +
+        '<circle cx="60" cy="62" r="5" fill="#382d44"/></svg></div>' +
+        '<div class="mini-cups"><div><b data-m="sock">80.0</b><i class="cup sock"></i>' +
+        '<small>양말 신긴 컵</small></div>' +
         '<div><b data-m="bare">80.0</b><i class="cup"></i><small>그냥 컵</small></div></div></div>' +
         '<ol class="mini-notes">' +
         marks.map((m, i) => `<li data-m="note${i}"><span>${m}분</span><b></b></li>`).join('') +
-        '</ol><div data-m="act"></div>',
+        '</ol><div data-m="act"></div>'
     )
   }
   const paint = (min) => {
@@ -2693,7 +3117,7 @@ function experimentView() {
         if (next < marks.length && min > marks[next] + 0.6) take(next++, 0.6)
         if (min >= 10) wonder()
       },
-      (key, down) => down && ['Enter', ' '].includes(key) && hit(),
+      (key, down) => down && ['Enter', ' '].includes(key) && hit()
     )
   }
   function calmly() {
@@ -2711,7 +3135,7 @@ function experimentView() {
             if (next < marks.length && min > marks[next]) take(next++, 1)
             min > 9 ? wonder() : draw()
           },
-          'pale',
+          'pale'
         ) +
         btn(
           '지금 읽는다',
@@ -2723,7 +3147,7 @@ function experimentView() {
             take(next++, 0)
             if (next === marks.length) wonder()
           },
-          'gold',
+          'gold'
         ) +
         '</div>'
     }
@@ -2735,23 +3159,22 @@ function experimentView() {
     show(
       { ...scene, who: 'family' },
       t('6분에 나온 이상한 숫자'),
-      t('“어? 왜 갑자기 확 식었어?” 돌아보니 {짝}이/가 라면 봉지를 들고 서 있었다. “라면 물인 줄 알고 찬물을 좀 부었지.”'),
+      t(
+        '“어? 왜 갑자기 확 식었어?” 돌아보니 {짝}이/가 라면 봉지를 들고 서 있었다. “라면 물인 줄 알고 찬물을 좀 부었지.”'
+      )
     )
     write(
       header('과학 실험 수행평가', '6분 값을 어떻게 적을까요?') +
         '<ol class="mini-notes">' +
         marks
-          .map(
-            (m, i) =>
-              `<li class="${m === 6 ? 'odd' : 'on'}"><span>${m}분</span><b>${read[i]}</b></li>`,
-          )
+          .map((m, i) => `<li class="${m === 6 ? 'odd' : 'on'}"><span>${m}분</span><b>${read[i]}</b></li>`)
           .join('') +
         '</ol>' +
         stack(
           btn('본 대로 적고 이유도 쓴다', () => finish(4), 'option') +
             btn('66도쯤으로 고쳐 적는다', () => finish(0), 'option') +
-            btn('물을 끓여 처음부터 다시 한다', () => finish(2), 'option'),
-        ),
+            btn('물을 끓여 처음부터 다시 한다', () => finish(2), 'option')
+        )
     )
   }
   function finish(add) {
@@ -2766,11 +3189,16 @@ function experimentView() {
     }[add]
     award(
       { 4: '찬물 부은 사람까지 적은 실험', 0: '값이 너무 예쁜 실험', 2: '두 번 끓인 물' }[add],
-      text + (points >= 5 ? '' : points >= 3 ? ' 읽는 때가 조금씩 어긋나서 표가 삐뚤빼뚤했다.' : ' 빈칸이 많아서 할 말도 적었다.'),
+      text +
+        (points >= 5
+          ? ''
+          : points >= 3
+            ? ' 읽는 때가 어긋나서 표가 삐뚤빼뚤했다.'
+            : ' 빈칸이 많아서 할 말도 적었다.'),
       '성실+2 ' + (score >= 7 ? '열정+3' : '자율+2') + (add === 2 ? ' 체력-2 피로+2' : ''),
       { place: 'lab', who: 'child', face: score >= 7 ? 'proud' : 'school' },
       null,
-      score >= 9,
+      score >= 9
     )
   }
   miniKit.intro({
@@ -2798,7 +3226,7 @@ function experimentView() {
         '양말만 빌려준 밤',
         '아침에 부엌에 가 보니 컵 두 개와 내 양말이 놓여 있었다. 양말은 아직 축축했다. {아이}은/는 이미 학교에 갔다.',
         '성실+1 자율+3 신뢰-1',
-        { place: 'kitchen', who: 'meOnly' },
+        { place: 'kitchen', who: 'meOnly' }
       )
     },
   })
@@ -2893,7 +3321,7 @@ function interviewView() {
         (slow ? '' : bar) +
         '<div class="mini-speech" data-m="speech"></div><div data-m="act">' +
         (slow ? btn('이대로 말하게 한다', () => close(), 'gold wide') : '') +
-        '</div>',
+        '</div>'
     )
     let shown = 0,
       time = 0,
@@ -2902,7 +3330,10 @@ function interviewView() {
       const i = shown++
       el('speech').insertAdjacentHTML(
         'beforeend',
-        btn(t(raw[i].replace('*', '')), () => pick(i), 'mini-bit').replace('<button', '<button data-m="bit' + i + '"'),
+        btn(t(raw[i].replace('*', '')), () => pick(i), 'mini-bit').replace(
+          '<button',
+          '<button data-m="bit' + i + '"'
+        )
       )
       sfx('tick')
     }
@@ -2934,7 +3365,7 @@ function interviewView() {
         t(
           left.size
             ? '외운 말이 ' + left.size + '개 남았어요. “이거 {나}이/가 넣으라고 한 말인데?”'
-            : ['“이제 내가 하는 말 같아.”', '“담임 선생님 얘기 해도 돼?”', '“돈가스는 진심이야.”'][n],
+            : ['“이제 내가 하는 말 같아.”', '“담임 선생님 얘기 해도 돼?”', '“돈가스는 진심이야.”'][n]
         ) +
         '</p>' +
         btn(n < rounds.length - 1 ? '다음 질문' : '의자에서 일어난다', () => round(n + 1), 'gold wide')
@@ -2968,7 +3399,7 @@ function interviewView() {
       '표현+' + (n + 1) + ' 신뢰+' + (n + 1) + ' 체력-2',
       { place: 'interviewRoom', who: 'child', face: ['quiet', 'school', 'proud'][n] },
       null,
-      n === 2,
+      n === 2
     )
   }
   miniKit.intro({
@@ -2991,7 +3422,7 @@ function interviewView() {
         '연습 없이 간 면접',
         '{아이}은/는 아홉 시간을 자고 갔다. “첫 질문이 어젯밤에 물어보려던 거였어.” 그래도 얼굴은 좋아 보였다.',
         '피로-6 신뢰+1',
-        { place: 'interviewRoom', who: 'child', face: 'home' },
+        { place: 'interviewRoom', who: 'child', face: 'home' }
       )
     },
   })
@@ -3001,8 +3432,14 @@ function essayView() {
   const { t, el, sfx, play, loop, pop, shake, flash, kid, mix, bar, drain } = miniKit
   const scene = { place: 'univ', who: 'me', face: 'startled', tone: 'tired' }
   const [goal, near] = [
-    ['제2인문관', ['제1인문관', '인문사회관', '제2사회관', '국제인문관', '인문대 도서관', '제2공학관', '인문학생회관']],
-    ['인문사회관', ['인문관', '사회과학관', '인문사회 별관', '제2인문관', '국제사회관', '인문대 식당', '사회교육관']],
+    [
+      '제2인문관',
+      ['제1인문관', '인문사회관', '제2사회관', '국제인문관', '인문대 도서관', '제2공학관', '인문학생회관'],
+    ],
+    [
+      '인문사회관',
+      ['인문관', '사회과학관', '인문사회 별관', '제2인문관', '국제사회관', '인문대 식당', '사회교육관'],
+    ],
     ['국제인문관', ['국제관', '인문관', '국제교육관', '인문사회관', '국제학사', '제2인문관', '국제 기숙사']],
   ][Math.floor(roll(s, 'hall') * 3)]
   const room = 304 + Math.floor(roll(s, 'room') * 3) * 10,
@@ -3016,7 +3453,10 @@ function essayView() {
     return { right, signs, crowd, marks: ways[count] }
   })
   const flip = Number(String(room)[0] + String(room)[2] + String(room)[1]),
-    doors = mix([room, room - 100, room + (room === 304 ? 10 : -10), flip === room ? room + 1 : flip], 'doors')
+    doors = mix(
+      [room, room - 100, room + (room === 304 ? 10 : -10), flip === room ? room + 1 : flip],
+      'doors'
+    )
   forks.push({
     right: doors.indexOf(room),
     signs: doors.map((v) => v + '호'),
@@ -3041,7 +3481,11 @@ function essayView() {
     wrong = 0
   const total = 18000
   function board() {
-    play(scene, '논술 보는 날', '입실은 8시 30분까지. 수험표에는 ‘' + goal + ' ' + room + '호’라고 되어 있다.')
+    play(
+      scene,
+      '논술 보는 날',
+      '입실은 8시 30분까지. 수험표에는 ‘' + goal + ' ' + room + '호’라고 되어 있다.'
+    )
     write(
       '<div class="mini-top"><span>' +
         goal +
@@ -3049,7 +3493,8 @@ function essayView() {
         room +
         '호 찾기</span><b data-m="step"></b></div>' +
         (slow ? '' : bar) +
-        '<p class="mini-line" data-m="said"></p><div class="mini-signs" data-m="signs"></div><div data-m="act"></div>',
+        '<p class="mini-line" data-m="said"></p><div class="mini-signs" data-m="signs"></div>' +
+        '<div data-m="act"></div>'
     )
     fork()
   }
@@ -3067,8 +3512,8 @@ function essayView() {
             '</b><span class="runners">' +
             (i === crowd ? look.map((v) => kid(null, v, true)).join('') : '') +
             '</span>',
-          () => go(i),
-        ),
+          () => go(i)
+        )
       )
       .join('')
   }
@@ -3083,7 +3528,10 @@ function essayView() {
       shake('signs')
       pop(node, '여기가 아니다', 'bad')
       el('said').innerHTML = t(
-        ['되돌아 나왔다. {아이}이/가 “괜찮아, 준비운동” 했다.', '문 앞까지 갔다가 돌아섰다. 내 뒤로 여섯 명이 따라 돌아섰다.'][wrong % 2],
+        [
+          '되돌아 나왔다. {아이}이/가 “괜찮아, 준비운동” 했다.',
+          '문 앞까지 갔다가 돌아섰다. 내 뒤로 여섯 명이 따라 돌아섰다.',
+        ][wrong % 2]
       )
       return
     }
@@ -3103,7 +3551,8 @@ function essayView() {
         drain(left / total)
         if (left <= 0) arrive()
       },
-      (key, down) => down && '1234'.includes(key) && el('signs').children[+key - 1]?.disabled === false && go(+key - 1),
+      (key, down) =>
+        down && '1234'.includes(key) && el('signs').children[+key - 1]?.disabled === false && go(+key - 1)
     )
   }
   function arrive() {
@@ -3121,7 +3570,7 @@ function essayView() {
       '신뢰+' + (n + 1) + ' 체력-3' + (n ? '' : ' 스트레스+4'),
       { place: 'univ', who: 'me', face: ['startled', 'giggle', 'home'][n] },
       null,
-      n === 2,
+      n === 2
     )
   }
   miniKit.intro({
@@ -3147,7 +3596,7 @@ function essayView() {
         '정문에서 헤어진 날',
         '{아이}이/가 혼자 들어갔다. 10분 뒤 문자가 왔다. “찾음. 세 번 물어봄.” 나는 정문 앞 카페에서 식은 커피를 두 잔 마셨다.',
         '자율+3 신뢰-1',
-        { place: 'univ', who: 'child', face: 'focus' },
+        { place: 'univ', who: 'child', face: 'focus' }
       )
     },
   })
@@ -3157,8 +3606,16 @@ function boxesView() {
   const { t, el, sfx, play, loop, after, pop, shake, bust, mix, bar, keyHint } = miniKit
   const scene = { place: 'desk', who: 'me', face: 'giggle' }
   const sets = [
-    [[3, -1, -2], [4, -3, -1], [-2, 4, -2]],
-    [[4, -1, -2, -1], [3, 2, -4, -1], [-3, 5, -1, -1]],
+    [
+      [3, -1, -2],
+      [4, -3, -1],
+      [-2, 4, -2],
+    ],
+    [
+      [4, -1, -2, -1],
+      [3, 2, -4, -1],
+      [-3, 5, -1, -1],
+    ],
   ]
   const muse = ['“음…”', '“여기서 두 개 빼고…”', '“아니다. 다시.”', '“하나만 더 옮기면…”']
   const results = []
@@ -3173,15 +3630,20 @@ function boxesView() {
       over = false,
       ready = false,
       said = -1
-    play(scene, '{아이}의 문제', n ? '“이번엔 네 상자야. 아까 건 연습이었어.”' : '“세 상자에 연필을 똑같이! 진 사람이 설거지.”')
+    play(
+      scene,
+      '{아이}의 문제',
+      n ? '“이번엔 네 상자야. 아까 건 연습이었어.”' : '“세 상자에 연필을 똑같이! 진 사람이 설거지.”'
+    )
     write(
       '<div class="mini-top"><span>연필 똑같이 나누기</span><b>' +
         (n + 1) +
         ' / 2</b></div><div class="mini-boxes" style="--n:' +
         box.length +
-        '" data-m="boxes"></div><div class="mini-listen"><div data-m="kid"></div><p class="mini-line" data-m="said"></p></div>' +
-        (slow ? '' : '<p class="mini-hint">' + t('{아이}이/가 푼 만큼') + '</p>' + bar) +
-        '<div data-m="act"></div>',
+        '" data-m="boxes"></div><div class="mini-listen"><div data-m="kid"></div>' +
+        '<p class="mini-line" data-m="said"></p></div>' +
+        (slow ? '' : '<p class="mini-hint always">' + t('{아이}이/가 푼 만큼') + '</p>' + bar) +
+        '<div data-m="act"></div>'
     )
     el('kid').innerHTML = bust('down')
     const colors = ['#d9694a', '#2f8f7c', '#3767b5', '#a5579b']
@@ -3190,11 +3652,17 @@ function boxesView() {
       el('boxes').innerHTML = box
         .map((v, i) =>
           btn(
-            '<span class="pencils" style="--pencil:' + colors[i] + '">' + '<i></i>'.repeat(v) + '</span><b>' + v + '</b>',
+            '<span class="pencils" style="--pencil:' +
+              colors[i] +
+              '">' +
+              '<i></i>'.repeat(v) +
+              '</span><b>' +
+              v +
+              '</b>',
             () => touch(i),
             (i === held ? 'held ' : '') + (ready ? 'even' : ''),
-            over,
-          ),
+            over
+          )
         )
         .join('')
       el('act').innerHTML =
@@ -3205,7 +3673,9 @@ function boxesView() {
             '</div>'
           : over
             ? ''
-            : '<p class="mini-ask">' + (held < 0 ? '많은 상자를 먼저 눌러요.' : '이제 적은 상자를 눌러요. 하나씩 옮겨져요.') + '</p>'
+            : '<p class="mini-ask">' +
+              (held < 0 ? '많은 상자를 먼저 눌러요.' : '이제 적은 상자를 눌러요. 하나씩 옮겨져요.') +
+              '</p>'
     }
     function touch(i) {
       if (over) return
@@ -3239,7 +3709,7 @@ function boxesView() {
           child: '“다 했다! 봐, 다 ' + goal + '개!”',
           mercy: '“다 했다! {나} 손이 왜 이렇게 느려?”',
           caught: '“다 했… 잠깐, {나} 아까 다 맞췄잖아. 왜 하나 더 옮겨?”',
-        }[how],
+        }[how]
       )
       if (how !== 'me') pop('kid', '승!', 'good')
       el('act').innerHTML = btn(n ? '설거지하러 간다' : '“한 판 더!”', () => round(n + 1), 'gold wide')
@@ -3275,7 +3745,7 @@ function boxesView() {
         (has('me') && last === 'me' ? 2 : 1) +
         (has('caught') ? ' 신뢰+2' : '') +
         (last === 'me' ? (s.temper.competitive ? ' 열정+2' : ' 열정-1') : ' 열정+3 체력-1'),
-      { place: 'kitchen', who: 'me', face: last === 'me' ? 'sulky' : 'giggle' },
+      { place: 'kitchen', who: 'me', face: last === 'me' ? 'sulky' : 'giggle' }
     )
   }
   miniKit.intro({
@@ -3297,7 +3767,7 @@ function boxesView() {
         '혼자 푼 연필 문제',
         '{아이}이/가 혼자 풀고 답을 식탁에 두고 갔다. 설거지는 원래 내 차례였다.',
         '수학+1 자율+2 신뢰-1',
-        { place: 'desk', who: 'child', face: 'focus' },
+        { place: 'desk', who: 'child', face: 'focus' }
       ),
   })
 }
@@ -3317,14 +3787,16 @@ function prayView() {
     title: '어디서 빌까요?',
     rule: '딴생각은 눌러서 털어 내고, {아이} 생각은 놔둬요.',
     picks:
-      '<div class="mini-pair">' + praySites.map(([name], i) => btn(name, () => calmView(i), 'gold')).join('') + '</div>',
+      '<div class="mini-pair">' +
+      praySites.map(([name], i) => btn(name, () => calmView(i), 'gold')).join('') +
+      '</div>',
     skip: '그 시간에 낮잠을 잔다',
     pass: () =>
       award(
         '코를 골며 잔 토요일',
         '눕자마자 잠들었다. 일찍 들어온 {아이}이/가 “{나} 코 고는 소리 들으니까 떨리던 게 없어졌어” 했다.',
         '체력+3 예민-3',
-        { place: 'living', who: 'me', face: 'giggle' },
+        { place: 'living', who: 'me', face: 'giggle' }
       ),
   })
 }
@@ -3334,9 +3806,26 @@ function calmView(site) {
     scene = { place, who: 'meOnly', tone: 'listen' }
   const kept = s.keepsakes?.at(-1),
     photo = kept?.title?.length < 15 ? '‘' + kept.title + '’ 사진' : '배냇저고리 냄새'
-  const junk = ['가스 불 껐나?', '점심 뭐 먹지', '주차를 어디 했더라', '박 부장 전화 안 받았다', '{이웃}은/는 벌써 붙었다던데', '재활용 내놓는 날인데', '앞사람 패딩 얼마지', '무릎 아프다'],
+  const junk = [
+      '가스 불 껐나?',
+      '점심 뭐 먹지',
+      '주차를 어디 했더라',
+      '박 부장 전화 안 받았다',
+      '{이웃}은/는 벌써 붙었다던데',
+      '재활용 내놓는 날인데',
+      '앞사람 패딩 얼마지',
+      '무릎 아프다',
+    ],
     dear = ['저녁은 먹었나', '덜 떨렸으면', photo, '웃는 얼굴', '올 때 뭐 사 갈까']
-  const thoughts = mix([...mix(junk, 'junk').slice(0, 7).map((v) => [t(v), 0]), ...dear.map((v) => [t(v), 1])], 'mind')
+  const thoughts = mix(
+    [
+      ...mix(junk, 'junk')
+        .slice(0, 7)
+        .map((v) => [t(v), 0]),
+      ...dear.map((v) => [t(v), 1]),
+    ],
+    'mind'
+  )
   let right = 0,
     noise = 0
   const finish = () => {
@@ -3350,13 +3839,43 @@ function calmView(site) {
           ? '눈을 뜨니 10분이 지나 있었다. {아이}이/가 들어오면서 그 물을 벌컥벌컥 마셨다. “{나}, 물 떠 놨네. 고마워.”'
           : '눈을 뜨니 10분이 지나 있었다. {아이}이/가 어디 다녀왔냐고 물었다. “장 보고 왔지.” 두 손이 다 비어 있었다.',
       '행운+' + (4 + hits * 2) + ' 예민-' + (3 + hits) + ' 신뢰+1',
-      scene,
+      scene
     )
   }
   const lights = {
-    candle: ['...y....', '..yoy...', '..yoy...', '...k....', '..wwww..', '..wwWw..', '..wwWw..', '.bbbbbb.', 'bBBBBBBb'],
-    book: ['.............', '.wwwww.wwwww.', 'wkkkwwwwkkkww', 'wwwwwwwwwwwww', 'wkkkkwwwkkkkw', 'wwwwwwwwwwwww', 'wkkwwwwwkkkww', 'bbbbbbbbbbbbb', '.BBBBBBBBBBB.'],
-    bowl: ['............', '.cccccccccc.', 'wCCCCcCCCCCw', 'wwCCCCCcCCww', '.wwwwwwwwWw.', '.wwwwwwwwWw.', '..wwwwwwWw..', '...bbbbbb...', '............'],
+    candle: [
+      '...y....',
+      '..yoy...',
+      '..yoy...',
+      '...k....',
+      '..wwww..',
+      '..wwWw..',
+      '..wwWw..',
+      '.bbbbbb.',
+      'bBBBBBBb',
+    ],
+    book: [
+      '.............',
+      '.wwwww.wwwww.',
+      'wkkkwwwwkkkww',
+      'wwwwwwwwwwwww',
+      'wkkkkwwwkkkkw',
+      'wwwwwwwwwwwww',
+      'wkkwwwwwkkkww',
+      'bbbbbbbbbbbbb',
+      '.BBBBBBBBBBB.',
+    ],
+    bowl: [
+      '............',
+      '.cccccccccc.',
+      'wCCCCcCCCCCw',
+      'wwCCCCCcCCww',
+      '.wwwwwwwwWw.',
+      '.wwwwwwwwWw.',
+      '..wwwwwwWw..',
+      '...bbbbbb...',
+      '............',
+    ],
   }
   const candle = sprite(lights[lit], {
     y: '#ffd057',
@@ -3372,13 +3891,14 @@ function calmView(site) {
   play(scene, spot, line)
   if (quiet()) return oneByOne(0)
   write(
-    '<div class="mini-top"><span>딴생각 털기</span><b data-m="step"></b></div><p class="mini-hint always">' +
+    '<div class="mini-top"><span>딴생각 털기</span><b data-m="step"></b></div>' +
+      '<p class="mini-hint always">' +
       t('딴생각만 눌러요. {아이} 생각은 놔둬요.') +
       '</p><div class="mini-sky" data-m="sky"><div class="candle">' +
       candle +
       '</div></div><div data-m="act">' +
       btn('천천히 하기', () => oneByOne(0), 'pale wide') +
-      '</div>',
+      '</div>'
   )
   // 생각은 아래에서 떠올라 위로 사라진다. 딴생각이 끝까지 올라가면 소음이 된다.
   const live = []
@@ -3459,7 +3979,7 @@ function calmView(site) {
         '</p><div class="mini-pair">' +
         btn('털어 낸다', () => say(false), 'pale') +
         btn('놔둔다', () => say(true), 'gold') +
-        '</div>',
+        '</div>'
     )
   }
 }

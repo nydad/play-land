@@ -17,7 +17,7 @@ function live(way, i) {
   const { options, seed } = familyOf(i)
   const s = e.startFamily({ ...options, area: undefined }, seed),
     policy = policyOf(way),
-    row = { stops: 0, seasons: 0, stories: 0, crises: 0, months: 0, lowest: s.현금, red: 0, marks: {} }
+    row = { stops: 0, seasons: 0, stories: 0, crises: 0, months: 0, lowest: s.현금, red: 0, gift: 0, marks: {} }
   while (s.turn < TEST) {
     const item = e.current(s)
     if (!item) {
@@ -33,7 +33,9 @@ function live(way, i) {
     row.stops++
     if (item.kind === 'season') row.seasons++
     if (item.kind === 'story') e.storyOf(item.id)?.crisis ? row.crises++ : row.stories++
+    const before = core(s)
     e.autoItem(s, item, policy)
+    row.gift += core(s) - before
   }
   const record = (k) => mean(s.record.map((r) => r[k]))
   return {
@@ -112,11 +114,12 @@ print([
 ])
 console.log('\n실력이 자라는 길과 형편')
 print([
-  ['방식', '중1 시작', '고1 시작', '고3 시작', '수능 달', '넉넉한 집 통장', '맞벌이 집 통장', '빠듯한 집 통장'],
+  ['방식', '중1 시작', '고1 시작', '고3 시작', '수능 달', '일이 바로 올려 준 점수', '넉넉한 집 통장', '맞벌이 집 통장', '빠듯한 집 통장'],
   ...Object.entries(table).map(([way, rows]) => [
     way,
     ...[48, 84, 108].map((t) => mean(rows.map((r) => r.marks[t])).toFixed(1)),
     mean(rows.map((r) => r.power)).toFixed(1),
+    mean(rows.map((r) => r.gift)).toFixed(1),
     ...[0, 1, 2].map((d) => won(mean(rows.filter((r) => r.diff === d).map((r) => r.cash)))),
   ]),
 ])

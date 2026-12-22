@@ -20,6 +20,8 @@ const { home, prologue, help } = (() => {
     extras[name].src = src
   }
   const fresh = (name) => [gallery[name], extras[name]].find((p) => p?.complete && p.naturalWidth)
+  // '3,9 31,5' 처럼 줄여 적은 자리와 색의 묶음
+  const rows = (text) => text.split(' ').map((v) => v.split(',').map((n) => (isNaN(n) ? n : +n)))
 
   // 화면이 바뀌면 번호가 올라가고, 앞 화면이 걸어 둔 시계는 저절로 버려진다.
   let turn = 0
@@ -81,7 +83,8 @@ const { home, prologue, help } = (() => {
     const box = (x, y, w, h) => g.fillRect(x, y, w, h)
     const slant = (x0, y0, x1, y1, w) => {
       const n = Math.abs(y1 - y0)
-      for (let i = 0; i <= n; i++) box(Math.round(x0 + ((x1 - x0) * i) / n), y0 + Math.sign(y1 - y0) * i, w, 1)
+      for (let i = 0; i <= n; i++)
+        box(Math.round(x0 + ((x1 - x0) * i) / n), y0 + Math.sign(y1 - y0) * i, w, 1)
     }
     const ring = (cx, cy, far, near) => {
       for (let y = -10; y <= 10; y++)
@@ -130,10 +133,12 @@ const { home, prologue, help } = (() => {
     cap(g, 5, 2 + drop[0])
     board(g, 21, 51)
   }
-  const plot = (g, x, y) => (col, a, b, w = 1, h = 1) => {
-    g.fillStyle = col
-    g.fillRect(x + a, y + b, w, h)
-  }
+  const plot =
+    (g, x, y) =>
+    (col, a, b, w = 1, h = 1) => {
+      g.fillStyle = col
+      g.fillRect(x + a, y + b, w, h)
+    }
   // K와 입 사이의 줄표는 연필이다.
   function pencil(g, x, y) {
     const p = plot(g, x, y)
@@ -281,7 +286,17 @@ const { home, prologue, help } = (() => {
       skip = sheet === 'focus' && i > 3 ? 16 : 4
     const c = make(SPRITE, SPRITE),
       g = c.getContext('2d')
-    g.drawImage(pic, (i % 4) * w + 3, Math.floor(i / 4) * h + skip, w - 6, h - skip - 1, 3, skip, w - 6, h - skip - 1)
+    g.drawImage(
+      pic,
+      (i % 4) * w + 3,
+      Math.floor(i / 4) * h + skip,
+      w - 6,
+      h - skip - 1,
+      3,
+      skip,
+      w - 6,
+      h - skip - 1,
+    )
     if (tint) {
       const m = make(SPRITE, SPRITE),
         t = m.getContext('2d')
@@ -316,7 +331,16 @@ const { home, prologue, help } = (() => {
       kid: ['kids', 1, 5],
       say: '급식에 돈가스 나왔어! 그리고 짝 바뀌었는데 걔가 있잖아…',
     },
-    { when: '중2 여름', back: ['season', 7], at: 0.05, air: 'dust', kid: ['phone', 4, 6], late: 1, gap: 2, say: '몰라.' },
+    {
+      when: '중2 여름',
+      back: ['season', 7],
+      at: 0.05,
+      air: 'dust',
+      kid: ['phone', 4, 6],
+      late: 1,
+      gap: 2,
+      say: '몰라.',
+    },
     {
       when: '고1 가을',
       back: ['season', 1],
@@ -397,7 +421,9 @@ const { home, prologue, help } = (() => {
     const hill = (col, base, high, wide, shift) => {
       g.fillStyle = col
       for (let x = 0; x < w; x++) {
-        const y = Math.round(base - high * (0.6 + 0.4 * Math.sin((x + shift) / wide) + 0.12 * Math.sin((x + shift) / 5)))
+        const y = Math.round(
+          base - high * (0.6 + 0.4 * Math.sin((x + shift) / wide) + 0.12 * Math.sin((x + shift) / 5)),
+        )
         g.fillRect(x, y, 1, h - y)
       }
     }
@@ -481,7 +507,12 @@ const { home, prologue, help } = (() => {
       now = null,
       covered = false,
       patience = 14
-    const pairs = pair ? [pair] : [{ girl: 1, mom: 1 }, { girl: 0, mom: 0 }]
+    const pairs = pair
+      ? [pair]
+      : [
+          { girl: 1, mom: 1 },
+          { girl: 0, mom: 0 },
+        ]
     const show = () => {
       // 제목 그림이 오는 중이면 잠깐만 기다린다. 늦으면 한 바퀴 돌고 나서 보여 준다.
       if (!i && extras.title && !fresh('title') && patience-- > 0) return later(180, show)
@@ -549,7 +580,8 @@ const { home, prologue, help } = (() => {
 
   // 화살표로도 옮겨 다닌다. 그쪽에서 가장 가까운 단추를 찾으므로 지도에서도 방향대로 간다.
   addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !$('pop').open && !e.isComposing) return document.querySelector('.st-back-step')?.click()
+    if (e.key === 'Escape' && !$('pop').open && !e.isComposing)
+      return document.querySelector('.st-back-step')?.click()
     const way = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key],
       el = document.querySelector('.st:not(.st-tale)')
     if (!way || !el || $('pop').open || (way[0] && e.target.matches('input'))) return
@@ -579,7 +611,8 @@ const { home, prologue, help } = (() => {
     resetView('start', !again)
     $('book').dataset.view = 'start'
     const old = kept(),
-      pins = typeof bookmarks === 'function' && typeof bookmarkKey !== 'undefined' ? read(bookmarkKey, []) : [],
+      pins =
+        typeof bookmarks === 'function' && typeof bookmarkKey !== 'undefined' ? read(bookmarkKey, []) : [],
       spare = pins.some(Boolean) || (typeof previousKey !== 'undefined' && read(previousKey)),
       wall = typeof wallCount === 'function' ? wallCount() : null
     $('nav').innerHTML =
@@ -588,7 +621,9 @@ const { home, prologue, help } = (() => {
         : btn(`<span id="sound-toggle">${Sound.on() ? '소리 켬' : '소리 끔'}</span>`, soundToggle)
     const more = [
       typeof jumpIntro === 'function' ? btn('고1부터 시작하기', () => stepName('jump')) : '',
-      typeof albumView === 'function' ? btn('졸업 앨범' + (wall?.found ? ` ${wall.found}/${wall.all}` : ''), albumView) : '',
+      typeof albumView === 'function'
+        ? btn('졸업 앨범' + (wall?.found ? ` ${wall.found}/${wall.all}` : ''), albumView)
+        : '',
       btn('하는 법', help),
       spare ? btn('저장해 둔 때로 가기', () => bookmarks()) : '',
     ]
@@ -608,10 +643,12 @@ const { home, prologue, help } = (() => {
         )
       : ''
     const el = paint(
-      `<div class="st st-title${again ? ' again' : ''}">
-        <div class="st-world" aria-hidden="true"><canvas class="st-dawn"></canvas><canvas class="st-air"></canvas></div>
+      `<div class="st st-title${again ? ' again' : ''}${resume ? ' kept' : ''}">
+        <div class="st-world" aria-hidden="true">
+          <canvas class="st-dawn"></canvas><canvas class="st-air"></canvas></div>
         <div class="st-front">
-          <h1 class="st-logo"><canvas width="${LW}" height="${LH}" role="img" aria-label="K-입시, Road to Univ"></canvas></h1>
+          <h1 class="st-logo">
+            <canvas width="${LW}" height="${LH}" role="img" aria-label="K-입시, Road to Univ"></canvas></h1>
           <div class="st-menu">${resume}${btn(
             `<span><b>처음부터 시작하기</b><small>${
               old && !old.end ? tell(old, '{아이}네는 ‘바로 전 저장’에 남아요') : '초5 3월, 새 학년 첫날부터'
@@ -685,7 +722,10 @@ const { home, prologue, help } = (() => {
       `<div class="st st-make" data-step="${n}">
         <div class="st-top">${btn('◀ 뒤로', () => back(), 'st-small st-back-step')}
           <ol class="st-road" aria-label="세 걸음 가운데 ${n + 1}번째">${stepNames
-            .map((v, i) => `<li class="${i < n ? 'past' : ''}"${i === n ? ' aria-current="step"' : ''}>${v}</li>`)
+            .map(
+              (v, i) =>
+                `<li class="${i < n ? 'past' : ''}"${i === n ? ' aria-current="step"' : ''}>${v}</li>`,
+            )
             .join('')}</ol>
           ${btn('그냥 시작 ▶▶', () => quick(n), 'st-small', false, '나머지는 추천대로 정해요')}</div>
         <h1 class="st-ask">${ask}</h1>
@@ -695,7 +735,8 @@ const { home, prologue, help } = (() => {
     )
     el.style.backgroundImage = wood()
     // 자판을 쓰는 사람은 바로 이어 갈 수 있게 한다. 휴대폰에서는 자판이 튀어 올라오므로 두지 않는다.
-    if (n && matchMedia('(pointer: fine)').matches) el.querySelector('.st-next').focus({ preventScroll: true })
+    if (n && matchMedia('(pointer: fine)').matches)
+      el.querySelector('.st-next').focus({ preventScroll: true })
     return el
   }
   function quick(n) {
@@ -733,13 +774,15 @@ const { home, prologue, help } = (() => {
       0,
       '새 교과서에 아이 이름을 써 주세요',
       `<div class="st-den" aria-hidden="true"><canvas></canvas></div><i class="st-edge"></i>
-      ${seat('me', pair('mom', '나는', [[1, '엄마'], [0, '아빠']]))}
-      ${seat('kid', pair('girl', '아이는', [[1, '딸'], [0, '아들']]))}
+      ${seat('me', pair('mom', '나는', rows('1,엄마 0,아빠')))}
+      ${seat('kid', pair('girl', '아이는', rows('1,딸 0,아들')))}
       <div class="st-book"><canvas class="st-cover" aria-hidden="true"></canvas>
         <p class="st-subject" aria-hidden="true"><b>국어</b><i>5-1</i></p>
-        <label class="st-label"><span>5학년 3반 12번</span><span class="st-line"><i>이름</i><input type="text" autocomplete="off"
-          autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="아이 이름" /></span></label>
-        <button type="button" class="st-dice" aria-label="다른 이름 뽑기"><canvas width="22" height="22"></canvas></button>
+        <label class="st-label"><span>5학년 3반 12번</span><span class="st-line"><i>이름</i>
+          <input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"
+            aria-label="아이 이름" /></span></label>
+        <button type="button" class="st-dice" aria-label="다른 이름 뽑기">
+          <canvas width="22" height="22"></canvas></button>
       </div>`,
       '',
       () => stepHome(),
@@ -771,8 +814,12 @@ const { home, prologue, help } = (() => {
     const refresh = (quiet) => {
       const n = calling()
       input.placeholder = givenNames[plan.girl][plan.pick[plan.girl]]
-      el.querySelectorAll('[data-mom]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.mom === plan.mom))
-      el.querySelectorAll('[data-girl]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.girl === plan.girl))
+      el.querySelectorAll('[data-mom]').forEach((b) =>
+        b.setAttribute('aria-pressed', +b.dataset.mom === plan.mom),
+      )
+      el.querySelectorAll('[data-girl]').forEach((b) =>
+        b.setAttribute('aria-pressed', +b.dataset.girl === plan.girl),
+      )
       speak(mine, particle(n, '아/야') === '' ? n : n + particle(n, '아/야') + '!')
       const joke = jokes.find(([test]) => test.test(n))
       speak(kids, joke ? joke[1](n) : answers[asked % answers.length])
@@ -812,9 +859,18 @@ const { home, prologue, help } = (() => {
       typed()
     })
     input.addEventListener('input', () => typed())
-    input.addEventListener('focus', () => input.select())
+    // 추천 이름은 지우지 않고 바로 새로 쓸 수 있어야 한다. 휴대폰은 골라 놓으면 복사 메뉴가 떠서 비워 준다.
+    const offer = () => {
+      if (plan.name) return
+      if (!matchMedia('(pointer: fine)').matches) return (input.value = '')
+      // 이미 골라 놓은 글자를 누르면 브라우저가 누름이 끝난 뒤에 풀어 버린다.
+      input.setSelectionRange(0, 99)
+      later(0, () => plan.name || input.setSelectionRange(0, 99))
+    }
+    input.addEventListener('focus', offer)
+    input.addEventListener('click', offer)
     input.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' || e.isComposing) return
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return
       e.preventDefault()
       // 휴대폰에서는 자판부터 내려 이름이 써진 책을 보여 준다.
       if (matchMedia('(pointer: fine)').matches) el.querySelector('.st-next').click()
@@ -892,8 +948,16 @@ const { home, prologue, help } = (() => {
     p('#fffdf3', 2, 2, 18, 18)
     p('#e7c9a4', 2, 17, 18, 3)
     p('#e7c9a4', 17, 2, 3, 18)
-    const at = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }[n]
-    for (const i of at) p(n === 1 ? '#c9432f' : '#53446d', 4 + (i % 3) * 4 + 0, 4 + Math.floor(i / 3) * 4, 3, 3)
+    const at = {
+      1: [4],
+      2: [2, 6],
+      3: [2, 4, 6],
+      4: [0, 2, 6, 8],
+      5: [0, 2, 4, 6, 8],
+      6: [0, 2, 3, 5, 6, 8],
+    }[n]
+    for (const i of at)
+      p(n === 1 ? '#c9432f' : '#53446d', 4 + (i % 3) * 4 + 0, 4 + Math.floor(i / 3) * 4, 3, 3)
   }
   function drawCover(c) {
     c.width = 150
@@ -906,13 +970,14 @@ const { home, prologue, help } = (() => {
     p('#ffd873', 107, 7, 10, 20)
     p('#ffd873', 102, 12, 20, 10)
     p('#fff0bd', 107, 11, 5, 4)
-    for (const [x, y, w] of [[60, 12, 18], [64, 9, 9], [126, 24, 16], [131, 21, 7]]) p('#d9f0e6', x, y, w, 4)
+    for (const [x, y, w] of rows('60,12,18 64,9,9 126,24,16 131,21,7')) p('#d9f0e6', x, y, w, 4)
     g.fillStyle = '#5fb58a'
-    for (let x = 0; x < 150; x++) g.fillRect(x, Math.round(48 - 9 * Math.sin((x + 20) / 26) - 2 * Math.sin(x / 7)), 1, 60)
+    for (let x = 0; x < 150; x++)
+      g.fillRect(x, Math.round(48 - 9 * Math.sin((x + 20) / 26) - 2 * Math.sin(x / 7)), 1, 60)
     g.fillStyle = '#3f9a6f'
     for (let x = 0; x < 150; x++) g.fillRect(x, Math.round(58 - 6 * Math.sin((x - 30) / 19)), 1, 50)
     // 종이비행기
-    const wing = [[0, 3], [1, 6], [2, 8], [3, 10], [4, 12], [6, 7], [6, 4], [6, 2]]
+    const wing = rows('0,3 1,6 2,8 3,10 4,12 6,7 6,4 6,2')
     wing.forEach(([x, w], y) => p(y < 5 ? '#ffffff' : '#a9c3d6', 84 + x, 24 + y, w))
     for (let i = 0; i < 6; i++) p('#d9f0e6', 76 - i * 7, 29 + [0, 1, 3, 4, 3, 1][i], 3)
     // 책등과 닳은 모서리
@@ -928,14 +993,15 @@ const { home, prologue, help } = (() => {
     return startFamily({ girl, mom, diff, area, name: name || calling() }, seed)
   }
   const netOf = (over) => monthMoney(familyOf(over), true).net
+  const mark = (n) => (n < 0 ? '<i class="down">▼</i>' : '<i class="up">▲</i>')
   const balance = (n) =>
-    `<strong class="st-net ${n < 0 ? 'down' : 'up'}"><small>한 달에</small> <i>${n < 0 ? '▼' : '▲'}</i> ${manwon(n)} ${
-      n < 0 ? '모자라요' : '남아요'
+    `<strong class="st-net ${n < 0 ? 'down' : 'up'}"><small>한 달에</small> ${mark(n)} ${
+      manwon(n) + (n < 0 ? ' 모자라요' : ' 남아요')
     }</strong>`
   const evenings = [
-    { back: ['town', 0], cast: [['family', 0, 2, 0.02, 0.92], ['cheer', 1, 5, 0.4, 1]] },
-    { back: ['town', 1], cast: [['focus', 1, 5, 0.34, 1]] },
-    { back: ['after', 1], cast: [['years', 0, 2, 0.28, 1]] },
+    { back: ['town', 0], cast: rows('family,0,2,0.02,0.92 cheer,1,5,0.4,1') },
+    { back: ['town', 1], cast: rows('focus,1,5,0.34,1') },
+    { back: ['after', 1], cast: rows('years,0,2,0.28,1') },
   ]
   function snap(c, i) {
     const { back, cast } = evenings[i]
@@ -958,19 +1024,19 @@ const { home, prologue, help } = (() => {
   }
   function stepHome() {
     remember()
+    const homes = presets.map(
+      (v, i) =>
+        `<button type="button" class="st-home" data-home="${i}"><span class="st-photo"><canvas></canvas>${
+          i === 1 ? '<em>처음이면 여기</em>' : ''
+        }</span><span class="st-words"><b>${v.name}</b><span>${v.tag}</span>${balance(
+          netOf({ diff: i, area: 0 }),
+        )}</span></button>`,
+    )
+    const tip = '은평구에 산다고 치고 계산했어요.<span> 동네는 다음에 골라요.</span>'
     const el = table(
       1,
       '어떤 집에서 키울까요?',
-      `<div class="st-homes">${presets
-        .map(
-          (v, i) =>
-            `<button type="button" class="st-home" data-home="${i}"><span class="st-photo"><canvas></canvas>${
-              i === 1 ? '<em>처음이면 여기</em>' : ''
-            }</span><span class="st-words"><b>${v.name}</b><span>${v.tag}</span>${balance(
-              netOf({ diff: i, area: 0 }),
-            )}</span></button>`,
-        )
-        .join('')}</div><p class="st-tip">은평구에 산다고 치고 계산했어요. 동네는 다음에 골라요.</p>`,
+      `<div class="st-homes">${homes.join('')}</div><p class="st-tip">${tip}</p>`,
       '',
       () => stepTown(),
     )
@@ -996,10 +1062,11 @@ const { home, prologue, help } = (() => {
     MH = 116
   const at = (lon, lat) => [4 + (lon - 125.9) * 16, 6 + (38.7 - lat) * 20]
   const coast =
-    '126.1,37.75 126.7,37.95 127.1,38.2 127.8,38.32 128.35,38.62 128.6,38.2 128.95,37.75 129.35,37.2 129.45,36.8 ' +
-    '129.4,36.3 129.6,36.02 129.45,35.6 129.35,35.35 129.2,35.13 128.85,35.05 128.65,34.75 128.4,34.82 128,34.68 ' +
-    '127.7,34.62 127.35,34.45 126.95,34.4 126.5,34.25 126.15,34.5 126.35,34.9 126.25,35.2 126.45,35.6 126.6,35.95 ' +
-    '126.45,36.35 126.1,36.7 126.45,36.95 126.8,37 126.6,37.35 126.35,37.55'
+    '126.1,37.75 126.7,37.95 127.1,38.2 127.8,38.32 128.35,38.62 128.6,38.2 128.95,37.75 129.35,37.2 ' +
+    '129.45,36.8 129.4,36.3 129.6,36.02 129.45,35.6 129.35,35.35 129.2,35.13 128.85,35.05 128.65,34.75 ' +
+    '128.4,34.82 128,34.68 127.7,34.62 127.35,34.45 126.95,34.4 126.5,34.25 126.15,34.5 126.35,34.9 ' +
+    '126.25,35.2 126.45,35.6 126.6,35.95 126.45,36.35 126.1,36.7 126.45,36.95 126.8,37 126.6,37.35 ' +
+    '126.35,37.55'
   // 동네 번호: 지도 위 자리, 이름표를 옮길 만큼, 정식 이름
   const pins = [
     [83, 19, 0, 0, '서울 은평구'],
@@ -1026,7 +1093,7 @@ const { home, prologue, help } = (() => {
     m.beginPath()
     m.ellipse(15, 107, 7, 3.4, -0.15, 0, 7)
     m.fill()
-    for (const [x, y] of [[8, 97], [12, 100], [6, 91], [30, 97], [46, 93]]) m.fillRect(x, y, 2, 2)
+    for (const [x, y] of rows('8,97 12,100 6,91 30,97 46,93')) m.fillRect(x, y, 2, 2)
     const d = m.getImageData(0, 0, MW, MH).data
     const land = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH && d[(y * MW + x) * 4 + 3] > 120
     const near = (x, y, r) => {
@@ -1044,7 +1111,7 @@ const { home, prologue, help } = (() => {
         else p(y % 7 === 3 && (x + y * 3) % 23 < 5 ? '#8fc6cf' : '#7cb9c6', x, y)
       }
     // 산줄기와 큰길
-    for (const [x, y] of [[50, 22], [53, 29], [49, 34], [54, 41], [46, 47], [41, 54], [38, 62], [33, 70], [44, 27], [36, 47]]) {
+    for (const [x, y] of rows('50,22 53,29 49,34 54,41 46,47 41,54 38,62 33,70 44,27 36,47')) {
       p('#8fae66', x, y, 1, 1)
       p('#8fae66', x - 1, y + 1, 3, 1)
       p('#a9c47c', x + 1, y + 2, 1, 1)
@@ -1052,7 +1119,8 @@ const { home, prologue, help } = (() => {
     const road = (a, b) => {
       const n = Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]))
       for (let i = 0; i < n; i += 1)
-        if (i % 3 < 2) p('#fffaf0', Math.round(a[0] + ((b[0] - a[0]) * i) / n), Math.round(a[1] + ((b[1] - a[1]) * i) / n))
+        if (i % 3 < 2)
+          p('#fffaf0', Math.round(a[0] + ((b[0] - a[0]) * i) / n), Math.round(a[1] + ((b[1] - a[1]) * i) / n))
     }
     const seoul = at(126.98, 37.5)
     road(seoul, pins[9])
@@ -1097,7 +1165,17 @@ const { home, prologue, help } = (() => {
         else {
           const river = 28 + Math.sin((x - 70) / 7) * 2.4,
             wet = Math.abs(y - river) < 1.9
-          p(wet ? '#7cb9c6' : Math.abs(y - river) < 2.9 ? '#b4c980' : (x + y) % 2 && y % 4 === 0 ? '#e2ecb8' : '#eaf2c6', x, y)
+          p(
+            wet
+              ? '#7cb9c6'
+              : Math.abs(y - river) < 2.9
+                ? '#b4c980'
+                : (x + y) % 2 && y % 4 === 0
+                  ? '#e2ecb8'
+                  : '#eaf2c6',
+            x,
+            y,
+          )
         }
       }
     // 돋보기에 비친 빛
@@ -1114,6 +1192,11 @@ const { home, prologue, help } = (() => {
     const z = { turn: START + Math.floor(presets[plan.diff].bank / -n) }
     return z.turn < 120 ? `${grades[year(z)]} ${month(z)}월` : ''
   }
+  const pin = (name, [x, y, dx, dy], net, i) => {
+    const spot = `left:${((x + dx) / MW) * 100}%;top:${((y + dy) / MH) * 100}%`
+    return `<button type="button" class="st-pin" data-town="${i}" style="${spot}">
+      <span>${mark(net)}${name}</span></button>`
+  }
   function stepTown() {
     remember()
     const nets = towns.map((_, area) => netOf({ area }))
@@ -1121,14 +1204,7 @@ const { home, prologue, help } = (() => {
       2,
       '어디에 살까요?',
       `<div class="st-map"><canvas aria-hidden="true"></canvas>
-        ${towns
-          .map(
-            (v, i) =>
-              `<button type="button" class="st-pin" data-town="${i}" style="left:${
-                ((pins[i][0] + pins[i][2]) / MW) * 100
-              }%;top:${((pins[i][1] + pins[i][3]) / MH) * 100}%"><span><i class="${nets[i] < 0 ? 'down' : 'up'}">${nets[i] < 0 ? '▼' : '▲'}</i>${v[0]}</span></button>`,
-          )
-          .join('')}
+        ${towns.map((v, i) => pin(v[0], pins[i], nets[i], i)).join('')}
         <p class="st-key"><span><i class="up">▲</i> 다달이 남아요</span><span><i class="down">▼</i> 모자라요</span></p>
         <canvas class="st-token" aria-hidden="true"></canvas></div>
       <section class="st-town" aria-live="polite"></section>`,
@@ -1160,11 +1236,12 @@ const { home, prologue, help } = (() => {
         <div class="st-ride"><canvas aria-hidden="true"></canvas>
           <p>버스로 <b>${v[3]}분</b>. 밤 10시에 끝나면 <b>${late < 23 * 60 ? 10 : 11}시 ${late % 60}분</b>에 와요.</p></div>
         <div class="st-cost"><span>월세 <b>${manwon(v[2])}</b></span>${balance(n)}${
-          dry ? `<small>이대로면 ${dry}쯤 통장이 비어요. 그래도 살 수는 있어요.</small>` : ''
+          dry ? `<small>${dry}쯤 통장이 비어요.<span> 그래도 살 수는 있어요.</span></small>` : ''
         }</div>`
       postcard(card.querySelector('.st-shot canvas'), i)
       drawRide(card.querySelector('.st-ride canvas'), v[3])
-      el.querySelector('.st-next b').textContent = v[0] + (plan.goal === 'jump' ? '로 정했어요' : '에서 시작하기')
+      el.querySelector('.st-next b').textContent =
+        v[0] + (plan.goal === 'jump' ? '로 정했어요' : '에서 시작하기')
     }
     el.querySelectorAll('.st-pin').forEach((b, i) =>
       b.addEventListener('click', () => {
@@ -1259,7 +1336,8 @@ const { home, prologue, help } = (() => {
     }
     const water = (y, col, light, h = PH - y) => {
       p(col, 0, y, PW, h)
-      for (let i = 0; i < 34; i++) p(light, Math.floor(any() * PW), y + 1 + Math.floor(any() * (h - 1)), 2 + Math.floor(any() * 5))
+      for (let i = 0; i < 34; i++)
+        p(light, Math.floor(any() * PW), y + 1 + Math.floor(any() * (h - 1)), 2 + Math.floor(any() * 5))
     }
     // 도트 글꼴은 12픽셀로 그려야 칸이 딱 맞는다.
     const word = (text, x, y, col) => {
@@ -1268,7 +1346,8 @@ const { home, prologue, help } = (() => {
       t.font = '12px Gal, monospace'
       t.fillText(text, 0, 11)
       const d = t.getImageData(0, 0, w, 14).data
-      for (let v = 0; v < 14; v++) for (let u = 0; u < w; u++) if (d[(v * w + u) * 4 + 3] > 120) p(col, x + u, y + v)
+      for (let v = 0; v < 14; v++)
+        for (let u = 0; u < w; u++) if (d[(v * w + u) * 4 + 3] > 120) p(col, x + u, y + v)
     }
     const sign = (text, x, y, w, back) => {
       p('#2a1b33', x - 1, y - 1, w + 2, 15)
@@ -1281,9 +1360,11 @@ const { home, prologue, help } = (() => {
     // 은평구: 바위산 아래 붉은 벽돌집과 초록 마을버스
     (k) => {
       k.sky('#8ecbe6', '#a9daea', '#cdeaec', '#eef4df')
-      k.range('#8f8fa8', '#d9d6df', 40, [[30, 6, 1.1], [44, 11, 1.3], [66, 4, 0.95], [86, 13, 1.2]])
-      k.range('#4f8a5b', '#74ad6a', 44, [[14, 25, 0.5], [50, 27, 0.35], [84, 24, 0.45], [108, 27, 0.6]])
-      for (const [x, y, w, c] of [[2, 32, 21, '#b8614b'], [26, 35, 18, '#a85340'], [47, 31, 22, '#c47052'], [72, 34, 18, '#ad5945'], [93, 30, 19, '#bd6850']]) {
+      k.range('#8f8fa8', '#d9d6df', 40, rows('30,6,1.1 44,11,1.3 66,4,0.95 86,13,1.2'))
+      k.range('#4f8a5b', '#74ad6a', 44, rows('14,25,0.5 50,27,0.35 84,24,0.45 108,27,0.6'))
+      for (const [x, y, w, c] of rows(
+        '2,32,21,#b8614b 26,35,18,#a85340 47,31,22,#c47052 72,34,18,#ad5945 93,30,19,#bd6850',
+      )) {
         k.flats(x, y, w, 21, c, '#8d4438', '#f7dcb8', 0.35)
         k.p('#5f7f9a', x + 3, y - 4, 5, 3)
       }
@@ -1306,25 +1387,38 @@ const { home, prologue, help } = (() => {
       k.sign('과학', 85, 12, 26, '#7a4fb0')
       k.sign('수학', 85, 29, 26, '#c9432f')
       k.road(52, '#3b3553')
-      for (const [x, c] of [[1, '#d8d3e6'], [15, '#8b3f45'], [29, '#e9e4f2'], [43, '#4a5a86'], [57, '#ffce4f'], [71, '#dcd6ea'], [85, '#6b7390'], [99, '#a94b3f']]) k.car(x, 49, c, true)
+      for (const [x, c] of rows(
+        '1,#d8d3e6 15,#8b3f45 29,#e9e4f2 43,#4a5a86 57,#ffce4f 71,#dcd6ea 85,#6b7390 99,#a94b3f',
+      ))
+        k.car(x, 49, c, true)
     },
     // 목동: 큰 나무 사이 아파트, 꽉 찬 주차장
     (k) => {
       k.sky('#f6c08e', '#fbd3a0', '#ffe6b8', '#fff1cf')
-      for (const [x, y] of [[3, 9], [31, 5], [59, 10], [87, 6]]) k.flats(x, y, 21, 44, '#e9d6bf', '#c9ad95', '#9fb7c4', 0.3)
+      for (const [x, y] of rows('3,9 31,5 59,10 87,6'))
+        k.flats(x, y, 21, 44, '#e9d6bf', '#c9ad95', '#9fb7c4', 0.3)
       for (const x of [2, 26, 55, 82, 110]) k.tree(x, 33, 9, '#38703f', '#58964d', '#8bbf60')
       k.p('#2a1b33', 0, 44, PW)
       k.p('#6b667e', 0, 45, PW, 18)
       for (let i = 0; i < 8; i++) {
         k.p('#f4ead2', i * 14, 45, 1, 9)
-        k.car(2 + i * 14, 46, ['#e9e4f2', '#53627f', '#a94b3f', '#d8d3e6', '#3b3553', '#e8c15a', '#8fa9b8', '#e9e4f2'][i])
-        k.car(2 + i * 14, 56, ['#53627f', '#e9e4f2', '#d8d3e6', '#8b3f45', '#d8d3e6', '#6b7390', '#e9e4f2', '#4f8a6a'][i])
+        k.car(
+          2 + i * 14,
+          46,
+          ['#e9e4f2', '#53627f', '#a94b3f', '#d8d3e6', '#3b3553', '#e8c15a', '#8fa9b8', '#e9e4f2'][i],
+        )
+        k.car(
+          2 + i * 14,
+          56,
+          ['#53627f', '#e9e4f2', '#d8d3e6', '#8b3f45', '#d8d3e6', '#6b7390', '#e9e4f2', '#4f8a6a'][i],
+        )
       }
     },
     // 분당: 탄천 징검다리와 광역버스
     (k) => {
       k.sky('#9bd4ea', '#b8e2ec', '#dcf0e8')
-      for (const [x, y, w] of [[4, 8, 13], [20, 2, 14], [38, 12, 13], [70, 4, 14], [88, 9, 14]]) k.flats(x, y, w, 30, '#dfe6ee', '#aebccc', '#7fa3bd', 0.1)
+      for (const [x, y, w] of rows('4,8,13 20,2,14 38,12,13 70,4,14 88,9,14'))
+        k.flats(x, y, w, 30, '#dfe6ee', '#aebccc', '#7fa3bd', 0.1)
       k.p('#2a1b33', 0, 27, PW, 1)
       k.p('#c9c2cc', 0, 28, PW, 5)
       k.p('#8f8798', 0, 33, PW, 1)
@@ -1352,11 +1446,12 @@ const { home, prologue, help } = (() => {
     (k) => {
       k.sky('#5fb8e0', '#8fd0e6', '#ffe9b0')
       k.sun(91, 12, 8, '#ffb347', '#fff0a8')
-      for (const [x, y] of [[91, 0], [104, 12], [78, 12], [82, 3], [100, 3], [82, 21], [100, 21]]) k.p('#ffb347', x - 1, y, 2, 2)
-      k.range('#5c8a6d', '#7fac7a', 36, [[22, 16, 0.55], [58, 21, 0.5], [98, 25, 0.6]])
-      for (const [x, y, w] of [[2, 22, 12], [16, 18, 13], [31, 24, 11], [66, 23, 12], [80, 27, 11]]) k.flats(x, y, w, 15, '#f1e3d0', '#cdb49c', '#94aebf', 0.1)
+      for (const [x, y] of rows('91,0 104,12 78,12 82,3 100,3 82,21 100,21')) k.p('#ffb347', x - 1, y, 2, 2)
+      k.range('#5c8a6d', '#7fac7a', 36, rows('22,16,0.55 58,21,0.5 98,25,0.6'))
+      for (const [x, y, w] of rows('2,22,12 16,18,13 31,24,11 66,23,12 80,27,11'))
+        k.flats(x, y, w, 15, '#f1e3d0', '#cdb49c', '#94aebf', 0.1)
       k.water(37, '#58a9c9', '#a5dcea')
-      for (const [x, y, d] of [[24, 45, 1], [66, 50, 1], [92, 42, 0]]) {
+      for (const [x, y, d] of rows('24,45,1 66,50,1 92,42,0')) {
         k.p('#2a1b33', x - 1, y + 2, 16, 6)
         k.p('#fff6df', x, y + 3, 14, 4)
         k.p('#2a1b33', x + 9, y - 5, 6, 8)
@@ -1372,7 +1467,7 @@ const { home, prologue, help } = (() => {
       k.sky('#ffd9a0', '#ffe7bd', '#d9efe6')
       k.sun(26, 19, 5, '#ffb347', '#fff3c4')
       k.water(24, '#4fa3c4', '#a5dcea')
-      for (const [x, y, w, h] of [[2, 21, 17, 5], [40, 20, 24, 6], [48, 17, 10, 4]]) k.p('#5c8a7d', x, y, w, h)
+      for (const [x, y, w, h] of rows('2,21,17,5 40,20,24,6 48,17,10,4')) k.p('#5c8a7d', x, y, w, h)
       k.p('#ffffff', 20, 33, 1, 5)
       k.p('#fff6df', 21, 34, 3, 3)
       k.p('#994235', 16, 38, 11, 2)
@@ -1414,12 +1509,12 @@ const { home, prologue, help } = (() => {
       k.p('#f3dfb0', 0, 48, PW, 15)
       k.p('#fff7e2', 0, 47, PW, 2)
       for (let i = 0; i < 26; i++) k.p('#dcc28e', Math.floor(k.any() * PW), 51 + Math.floor(k.any() * 11), 2)
-      for (const [x, y] of [[20, 8], [30, 5], [58, 9]]) {
+      for (const [x, y] of rows('20,8 30,5 58,9')) {
         k.p('#ffffff', x, y, 3)
         k.p('#ffffff', x + 4, y, 3)
         k.p('#ffffff', x + 3, y + 1)
       }
-      for (const [x, c] of [[14, '#e24a3b'], [44, '#ffce4f']]) {
+      for (const [x, c] of rows('14,#e24a3b 44,#ffce4f')) {
         k.p('#2a1b33', x + 5, 50, 1, 9)
         k.p(c, x, 49, 11, 3)
         k.p(c, x + 2, 47, 7, 2)
@@ -1428,7 +1523,7 @@ const { home, prologue, help } = (() => {
     // 중계동: 은행나무 사거리와 간판
     (k) => {
       k.sky('#8fbfe6', '#b5d8ec', '#f3ecd2')
-      k.range('#7d8f9a', '#c9cdd3', 34, [[56, 5, 0.75], [38, 14, 0.9], [78, 13, 0.8]])
+      k.range('#7d8f9a', '#c9cdd3', 34, rows('56,5,0.75 38,14,0.9 78,13,0.8'))
       k.flats(0, 12, 34, 42, '#d9c7b4', '#b39c89', '#8fa6b6', 0.3)
       k.flats(77, 9, 35, 45, '#cbb9ac', '#a58f82', '#8fa6b6', 0.3)
       k.sign('수학', 3, 16, 26, '#c9432f')
@@ -1455,7 +1550,7 @@ const { home, prologue, help } = (() => {
       k.p('#fff0cf', 35, 45, 44, 9)
       for (let i = 0; i < 11; i++) k.p(i % 2 ? '#fff6df' : '#d5483a', 35 + i * 4, 37, 4, 5)
       k.word('떡볶이', 39, 43, '#c9432f')
-      for (const [x, c] of [[23, '#4a5a86'], [83, '#3f7a5c'], [92, '#8b3f45']]) {
+      for (const [x, c] of rows('23,#4a5a86 83,#3f7a5c 92,#8b3f45')) {
         k.p('#2a1b33', x - 1, 43, 7, 13)
         k.p('#4a3038', x, 44, 5, 3)
         k.p('#ffd9b8', x, 46, 5, 3)
@@ -1465,9 +1560,15 @@ const { home, prologue, help } = (() => {
     // 둔산동: 넓은 길, 연구소, 과학 학원
     (k) => {
       k.sky('#7cc3ea', '#a6d8ee', '#def0ea')
-      k.range('#7fae86', '#a5c990', 40, [[20, 26, 0.35], [84, 24, 0.4]])
+      k.range('#7fae86', '#a5c990', 40, rows('20,26,0.35 84,24,0.4'))
       k.flats(4, 24, 37, 25, '#e6edf2', '#b5c4d2', '#7fb4cf', 0.1)
-      for (let v = 0; v < 9; v++) k.p(v < 3 ? '#ffffff' : '#cbd8e2', 14 + Math.max(0, 5 - v * 1.6), 15 + v, 17 - Math.max(0, 5 - v * 1.6) * 2)
+      for (let v = 0; v < 9; v++)
+        k.p(
+          v < 3 ? '#ffffff' : '#cbd8e2',
+          14 + Math.max(0, 5 - v * 1.6),
+          15 + v,
+          17 - Math.max(0, 5 - v * 1.6) * 2,
+        )
       k.p('#2a1b33', 22, 9, 1, 6)
       k.p('#e24a3b', 21, 7, 3, 2)
       k.flats(72, 13, 38, 36, '#dcd0c2', '#b6a593', '#8fa6b6', 0.2)
@@ -1479,7 +1580,8 @@ const { home, prologue, help } = (() => {
       k.p('#dff4f8', 54, 23, 3, 6)
       for (let v = 0; v < 12; v++) {
         k.p('#2a1b33', 53 - Math.ceil(v * 0.6), 28 + v, 5 + Math.ceil(v * 0.6) * 2)
-        if (v < 11) k.p(v > 4 ? '#e36aa0' : '#dff4f8', 54 - Math.ceil(v * 0.6), 28 + v, 3 + Math.ceil(v * 0.6) * 2)
+        if (v < 11)
+          k.p(v > 4 ? '#e36aa0' : '#dff4f8', 54 - Math.ceil(v * 0.6), 28 + v, 3 + Math.ceil(v * 0.6) * 2)
       }
       k.p('#ffc3d6', 53, 34, 2, 2)
       k.p('#2a1b33', 55, 40, 1, 9)
@@ -1491,9 +1593,9 @@ const { home, prologue, help } = (() => {
     // 봉선동: 다 아는 사이인 단지 안 교습소 골목
     (k) => {
       k.sky('#f5a987', '#fbc497', '#ffe0b0')
-      k.range('#8f7f9a', '#b3a0b4', 36, [[60, 9, 0.42], [30, 20, 0.5], [92, 19, 0.5]])
-      for (const [x, y] of [[3, 12], [88, 10]]) k.flats(x, y, 20, 30, '#eedcc6', '#cbb198', '#a3b6bf', 0.45)
-      const shops = [['수학', '#c9432f'], ['수학', '#2f6fae'], ['수학', '#2f8f6a']]
+      k.range('#8f7f9a', '#b3a0b4', 36, rows('60,9,0.42 30,20,0.5 92,19,0.5'))
+      for (const [x, y] of rows('3,12 88,10')) k.flats(x, y, 20, 30, '#eedcc6', '#cbb198', '#a3b6bf', 0.45)
+      const shops = rows('수학,#c9432f 수학,#2f6fae 수학,#2f8f6a')
       shops.forEach(([text, col], i) => {
         const x = 2 + i * 37
         k.p('#2a1b33', x - 1, 28, 36, 28)
@@ -1510,7 +1612,9 @@ const { home, prologue, help } = (() => {
     },
   ]
   // 새 동네 그림이 들어오면 그 사진을 쓴다. 칸 순서는 그림 요청서를 따른다.
-  const albumOf = 'regions 0,regions 1,regions 2,regions 4,regions 6,regions 8,regions 7,regions 3,regions 5,moments3 7,moments3 8'
+  const albumOf =
+    'regions 0,regions 1,regions 2,regions 4,regions 6,regions 8,' +
+    'regions 7,regions 3,regions 5,moments3 7,moments3 8'
   function postcard(c, i) {
     const [sheet, cell] = albumOf.split(',')[i].split(' '),
       shot = scenery(sheet, +cell)
@@ -1571,13 +1675,13 @@ const { home, prologue, help } = (() => {
     back: ['dream', 3],
     art: ['daily', 1],
     night: 1,
-    cast: [['years', 'me', 'left'], ['family', 'partner', 'right']],
+    cast: rows('years,me,left family,partner,right'),
   }
   const tale = [
     {
       back: ['town', 0],
       art: ['daily', 2],
-      cast: [['cheer', 1, 5, 'mid']],
+      cast: rows('cheer,1,5,mid'),
       shoe: 1,
       noise: 'bell',
       turns: ['mid'],
@@ -1604,7 +1708,7 @@ const { home, prologue, help } = (() => {
     {
       back: ['town', 1],
       art: ['moments', 2],
-      cast: [['kids', 1, 5, 'mid']],
+      cast: rows('kids,1,5,mid'),
       noise: 'knock',
       turns: ['mid'],
       text: '밤 열 시에 방문이 열렸다.\n“{나}, 나 내일 리코더 가져가야 돼.”',
@@ -1634,7 +1738,16 @@ const { home, prologue, help } = (() => {
     'kSSSSSSSSSSSSSSSSSSSSSSSSk',
     '.kkkkkkkkkkkkkkkkkkkkkkkk.',
   ]
-  const shoeInk = { k: '#2a1b33', w: '#fffdf3', r: '#e2503f', d: '#b2352f', b: '#ffd0c4', p: '#6d2b38', s: '#fff6e2', S: '#d9b98f' }
+  const shoeInk = {
+    k: '#2a1b33',
+    w: '#fffdf3',
+    r: '#e2503f',
+    d: '#b2352f',
+    b: '#ffd0c4',
+    p: '#6d2b38',
+    s: '#fff6e2',
+    S: '#d9b98f',
+  }
   function drawShoe() {
     const c = make(26, 15),
       p = plot(c.getContext('2d'), 0, 0)
@@ -1854,7 +1967,13 @@ const { home, prologue, help } = (() => {
         p('#c35a36', 29, 33, 16, 2)
         for (let i = 0; i < 7; i++) {
           p('#2a1b33', 6 + i * 12, 43, 11, 12)
-          p(['#7a6694', '#ffce72', '#7a6694', '#90d4b5', '#ffce72', '#d9c6b0', '#d9c6b0'][i], 7 + i * 12, 44, 9, 10)
+          p(
+            ['#7a6694', '#ffce72', '#7a6694', '#90d4b5', '#ffce72', '#d9c6b0', '#d9c6b0'][i],
+            7 + i * 12,
+            44,
+            9,
+            10,
+          )
         }
       },
     ],
@@ -1919,7 +2038,11 @@ const { home, prologue, help } = (() => {
     modal(
       '하는 법',
       `<ol class="st-help">${lessons3
-        .map(([a, b]) => `<li><canvas width="96" height="60" aria-hidden="true"></canvas><div><b>${a}</b><p>${b}</p></div></li>`)
+        .map(
+          ([a, b]) =>
+            `<li><canvas width="96" height="60" aria-hidden="true"></canvas>
+              <div><b>${a}</b><p>${b}</p></div></li>`,
+        )
         .join('')}</ol>
       <details class="st-fold"><summary>저장은 어떻게 되나요?</summary><p>이 기기에 저절로 저장돼요. 다음에 들어오면
         ‘이어하기’가 맨 위에 보여요. 브라우저 기록을 지우면 저장도 함께 지워져요.</p></details>
@@ -1930,7 +2053,9 @@ const { home, prologue, help } = (() => {
         <p><small>Galmuri © 2019–2025 Lee Minseo (quiple@quiple.dev) · SIL OFL 1.1</small></p></details>
       ${btn('알겠어요', () => setClose(), 'gold wide')}`,
     )
-    document.querySelectorAll('.st-help canvas').forEach((c, i) => lessons3[i][2](plot(c.getContext('2d'), 0, 0)))
+    document
+      .querySelectorAll('.st-help canvas')
+      .forEach((c, i) => lessons3[i][2](plot(c.getContext('2d'), 0, 0)))
   }
   return { home, prologue, help }
 })()

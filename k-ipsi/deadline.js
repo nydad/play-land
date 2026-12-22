@@ -24,6 +24,10 @@ function checkDesk(item) {
         [a, '저녁 6시까지. 쓰다가 저장해 뒀다'],
         [b, '저녁 5시까지. 빈칸이 남았다', 'hot'],
       ],
+      after: [
+        [b, '맨 앞에 열었다. 저녁 5시까지', 'hot'],
+        [a, '뒤로 보냈다. 저녁 6시까지'],
+      ],
       choices: [
         [
           '5시까지인 {급한곳}부터 연다',
@@ -47,6 +51,10 @@ function checkDesk(item) {
       board: [
         ['이름과 연락처', '모든 학교가 같이 보는 종이. 새 번호로 고쳤다'],
         [b, '옛날 번호 그대로. 빈칸도 하나 남았다', 'hot'],
+      ],
+      after: [
+        ['이름과 연락처', '새 번호. 셋이 확인했다', 'ok'],
+        [b, '새 번호로 바뀌었다. 빈칸도 다 찼다', 'ok'],
       ],
       choices: [
         [
@@ -72,6 +80,10 @@ function checkDesk(item) {
         [b, '돈은 나갔다. 냈는지는 모른다', 'hot'],
         ['학부모 단톡방', '“작년에는 하루 늘려 줬대요!”'],
       ],
+      after: [
+        [b, '접수됐다. 번호가 나왔다', 'ok'],
+        ['학부모 단톡방', '“올해는 안 늘려 준대요 ㅠㅠ”'],
+      ],
       choices: [
         [
           '접수 내역을 열어 보고 바로 전화한다',
@@ -92,8 +104,12 @@ function checkDesk(item) {
       heading: '아직 한 장이 남았다',
       speech: '“끝났다! 치킨 시키자.” {짝}이/가 말했다. {아이}이/가 말없이 창 하나를 가리켰다.',
       board: [
-        [b, '접수됐다. 번호가 나왔다'],
+        [b, '접수됐다. 번호가 나왔다', 'ok'],
         [a, '저녁 6시까지. 돈을 아직 안 냈다', 'hot'],
+      ],
+      after: [
+        [b, '접수됐다. 번호가 나왔다', 'ok'],
+        [a, '접수됐다. 번호가 나왔다', 'ok'],
       ],
       choices: [
         [
@@ -200,7 +216,7 @@ function deadlineView(item) {
       '</b><small>' +
       (limitAt - time) +
       '분 남았다</small></div><div class="ad-sheets">' +
-      now.board
+      (said?.correct ? now.after : now.board)
         .map(
           ([name, state, hot]) =>
             '<div class="ad-sheet ' +
@@ -212,31 +228,36 @@ function deadlineView(item) {
             '</span></div>',
         )
         .join('') +
-      '</div>' +
-      (said
-        ? K.foot(
-            btn(
-              said.correct ? (item.step === 3 ? '치킨을 기다린다' : '다음 창을 본다') : '다시 고른다',
-              proceed,
-              'gold primary wide',
-            ),
-          )
-        : stack(
-            picks
-              .map((i) =>
-                btn(
-                  T(now.choices[i][0]),
-                  () => {
-                    if (!checkRoll(s, item, i)) return
-                    K.hear(i ? 'bad' : 'good')
-                    render()
-                  },
-                  'option',
-                  item.missed.includes(i),
-                ),
-              )
-              .join(''),
-          )),
+      '</div>',
+  )
+  if (said)
+    return K.turn(
+      K.foot(
+        btn(
+          said.correct ? (item.step === 3 ? '치킨을 기다린다' : '다음 창을 본다') : '다시 고른다',
+          proceed,
+          'gold primary wide',
+        ),
+      ),
+    )
+  K.turn(
+    stack(
+      picks
+        .map((i) =>
+          btn(
+            T(now.choices[i][0]),
+            () => {
+              if (!checkRoll(s, item, i)) return
+              K.hear(i ? 'bad' : 'good')
+              render()
+            },
+            'option',
+            item.missed.includes(i),
+          ),
+        )
+        .join(''),
+    ),
+    '어떻게 할까?',
   )
 }
 function issueReceipts(s, regular, entries, fee) {

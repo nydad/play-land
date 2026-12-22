@@ -315,20 +315,20 @@
     display: none;
   }
   .sn-card {
-    flex: 0 0 150px;
+    flex: 0 0 158px;
     gap: 3px;
     padding-bottom: 8px;
     scroll-snap-align: center;
   }
   .sn-card b {
-    font-size: 15px;
+    min-height: 0;
+    font-size: 14px;
+    letter-spacing: -0.3px;
+    white-space: nowrap;
   }
   .sn-card .sn-pic,
   .sn-hand[data-n='4'] .sn-pic {
     aspect-ratio: 2/1;
-  }
-  .sn-hand[data-n='4'] b {
-    min-height: 0;
   }
 }
 
@@ -675,7 +675,7 @@ button.sn-day[data-kind='free']:hover:enabled {
 }
 .sn-subs {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr));
   gap: 6px;
   min-height: 44px;
   margin-top: 8px;
@@ -720,6 +720,7 @@ button.sn-day[data-kind='free']:hover:enabled {
   .sn-kind b {
     font-size: 12px;
     letter-spacing: -0.4px;
+    word-spacing: -3px;
   }
   .sn-kind small {
     min-height: 15px;
@@ -734,7 +735,10 @@ button.sn-day[data-kind='free']:hover:enabled {
     gap: 0;
     padding: 4px 0;
     font-size: 12px;
-    white-space: nowrap;
+    line-height: 1.2;
+    letter-spacing: -0.4px;
+    word-spacing: -3px;
+    word-break: keep-all;
   }
   .sn-tell {
     min-height: 40px;
@@ -1274,7 +1278,8 @@ button.sn-day[data-kind='free']:hover:enabled {
 .sn-bubble[data-who='mail'] {
   background: #dcf3e2;
 }
-.sn-bubble[data-who='mail']:is(:before, :after) {
+.sn-bubble[data-who='mail']:before,
+.sn-bubble[data-who='mail']:after {
   display: none;
 }
 @keyframes sn-bub {
@@ -1685,7 +1690,7 @@ dialog:has(.sn-none) {
     flex-direction: column;
     align-items: stretch;
     align-content: normal;
-    gap: 12px;
+    gap: 9px;
     padding-top: 0;
     min-height: calc(100svh - 58px);
   }
@@ -1715,7 +1720,7 @@ dialog:has(.sn-none) {
     line-height: 1.6;
   }
   #book[data-view='season'] #paper {
-    padding: 9px 14px 10px;
+    padding: 8px 14px;
   }
   /* 아래에 붙은 판 */
   #book[data-view='season'] #under {

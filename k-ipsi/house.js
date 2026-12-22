@@ -96,7 +96,10 @@ const bulletinChecks = [
 function bulletinOf(s, n = 3) {
   const fits = bulletinChecks.flatMap((r, i) => (year(s) >= r[0] && year(s) <= r[1] ? [i] : []))
   const order = (list) =>
-    list.map((i) => [roll(s, 'notice/' + i), i]).sort((a, b) => a[0] - b[0]).map((v) => v[1])
+    list
+      .map((i) => [roll(s, 'notice/' + i), i])
+      .sort((a, b) => a[0] - b[0])
+      .map((v) => v[1])
   const fresh = order(fits.filter((i) => !s.seen['notice' + i]))
   return [...fresh, ...order(fits.filter((i) => s.seen['notice' + i]))].slice(0, n)
 }
@@ -117,7 +120,7 @@ function verificationView(item) {
       ['{이웃} 엄마', '다들 안 주무시죠? ㅎㅎ'],
       ['반 아빠', '사진을 보냈습니다. 지웠습니다'],
     ],
-    'hum',
+    'hum'
   )
   // [맞는 말을 맞혔을 때, 헛소문을 잡았을 때, 맞는 말을 아니라고 했을 때, 헛소문을 믿었을 때]
   const back = [
@@ -171,7 +174,7 @@ function verificationView(item) {
     bubble.classList.add(real ? 'real' : 'fake')
     bubble.insertAdjacentHTML(
       'beforeend',
-      '<i class="mini-stamp">' + (real ? '맞음' : '헛소문') + '</i><p>' + t(why) + '</p>',
+      '<i class="mini-stamp">' + (real ? '맞음' : '헛소문') + '</i><p>' + t(why) + '</p>'
     )
     sfx(ok ? 'good' : 'bad')
     pop(bubble, ok ? '맞혔어요' : '속았어요', ok ? 'good' : 'bad')
@@ -207,17 +210,19 @@ function verificationView(item) {
       ],
     ][right]
     award(
-      right === rows.length ? '헛소문을 다 걸러 낸 밤' : ['다 믿어 버린 밤', '하나만 맞힌 밤', '하나에 속은 밤'][right],
+      right === rows.length
+        ? '헛소문을 다 걸러 낸 밤'
+        : ['다 믿어 버린 밤', '하나만 맞힌 밤', '하나에 속은 밤'][right],
       pickOne(s, 'noticeEnd', lines),
       '정보+' + (2 + right * 2) + (right === rows.length ? ' 예민-2' : ' 예민+' + (3 - right)),
-      scene,
+      scene
     )
   }
   function start() {
     play(scene, '학부모 단톡방', '새 메시지가 47개 쌓였다.')
     write(
       '<div class="mini-top"><span>단톡방 말, 진짜일까?</span><b data-m="step"></b></div>' +
-        '<div class="mini-room" data-m="room"></div><div class="mini-pair" data-m="answer"></div>',
+        '<div class="mini-room" data-m="room"></div><div class="mini-pair" data-m="answer"></div>'
     )
     after(150, () => say(hum[0]))
     after(480, () => say(hum[1]))
@@ -243,7 +248,7 @@ function verificationView(item) {
         '알림을 끈 밤',
         '알림을 껐더니 거실이 조용했다. {아이}이/가 물었다. “{나} 폰 고장 났어?”',
         '예민-3',
-        { place: 'living', who: 'me', face: 'home' },
+        { place: 'living', who: 'me', face: 'home' }
       ),
   })
 }

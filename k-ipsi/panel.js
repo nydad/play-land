@@ -568,7 +568,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '형광펜을 다섯 색으로 샀다',
             '“그 학교는 말이야”로 말을 시작한다',
             '뉴스에 입시 얘기만 나오면 소리를 키운다',
-            '학원 비교표를 만들어 냉장고에 붙였다',
+            '학원 비교표를 만들었다. 열네 곳이다',
             '{아이}한테 전형 이름을 퀴즈로 낸다',
           ],
         ],
@@ -1077,26 +1077,37 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     const tag = document.createElement('span')
     tag.className = cls
     tag.setAttribute('aria-hidden', 'true')
-    tag.innerHTML = (named ? `<i>${label(key)}</i>` : '') + text
+    const about = named ? label(key) : ['bond', 'other', 'couple'].includes(ownerOf(key)) ? '♥' : ''
+    tag.innerHTML = (about && `<i>${about}</i>`) + text
     return tag
   }
-  // 한 자리에서 여럿이 뜨면 위로 쌓는다.
-  function floater(root, key, n, piles) {
+  // 바뀌는 숫자는 가리지 않는다. 막대는 숫자 왼쪽, 나머지는 위쪽 모서리에 앉고, 서로 겹치면 위로 비킨다.
+  function perch(root, at, tag, taken) {
+    const beside = at.classList.contains('fp-bar'),
+      face = at.classList.contains('fp-frame'),
+      cash = at.dataset.k === '현금'
+    const r = root.getBoundingClientRect(),
+      a = (beside || cash ? at.querySelector('.fp-n') : at).getBoundingClientRect(),
+      high = tag.offsetHeight,
+      half = tag.offsetWidth / 2
+    const x = limit(a.left - r.left + (beside ? -half - 3 : a.width / 2), half - 5, r.width - half + 5)
+    let y = a.top - r.top + (beside ? (a.height - high) / 2 : face ? -4 : 5 - high)
+    if (!beside) {
+      for (const t of taken.sort((p, q) => q.y - p.y))
+        if (Math.abs(t.x - x) < t.half + half + 1 && Math.abs(t.y - y) < high + 2) y = t.y - high - 2
+      taken.push({ x, y, half })
+    }
+    tag.classList.toggle('low', !face || !!at.closest('.fp-strip'))
+    tag.style.top = y + 'px'
+    tag.style.left = x + 'px'
+  }
+  function floater(root, key, n, taken) {
     const { at, named } = spotOf(root, key)
     if (!at) return
-    const good = better(key, n),
-      r = root.getBoundingClientRect(),
-      a = (at.querySelector('.fp-n') || at).getBoundingClientRect(),
-      pile = piles.get(at) || 0
-    piles.set(at, pile + 1)
+    const good = better(key, n)
     const tag = badge('fp-up ' + (good ? 'good' : 'bad'), key, signed(n, key === '현금' ? '만' : ''), named)
     root.append(tag)
-    const half = tag.offsetWidth / 2,
-      beside = at.classList.contains('fp-bar')
-    tag.classList.toggle('low', beside)
-    tag.style.top = a.top - r.top - pile * (tag.offsetHeight + 2) + 'px'
-    tag.style.left =
-      limit(a.left - r.left + (beside ? -half - 2 : a.width / 2), half - 4, r.width - half + 4) + 'px'
+    perch(root, at, tag, taken)
     setTimeout(() => tag.remove(), 1500)
     for (const el of root.querySelectorAll(`[data-k="${key}"]`)) again(el, good ? 'fp-good' : 'fp-bad', 900)
     const who = faceSpot(root, key)
@@ -1125,10 +1136,10 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     if (goal === s.현금 && !turning) purse = s.현금 - (list.find(([key]) => key === '현금')?.[1] || 0)
     if (purse !== s.현금) goal = null
     panelRefresh()
-    const piles = new Map()
+    const taken = []
     list
       .slice(0, 6)
-      .forEach(([key, n], i) => setTimeout(() => root.isConnected && floater(root, key, n, piles), i * 90))
+      .forEach(([key, n], i) => setTimeout(() => root.isConnected && floater(root, key, n, taken), i * 90))
     const told = list.slice(0, 6).map(([key, n]) => aloud(s, key) + ' ' + signed(n))
     if (told.length) root.querySelector('.fp-voice').textContent = told.join(', ')
   }
@@ -1143,7 +1154,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     root.querySelectorAll('.fp-point').forEach((el) => el.remove())
     if (!chips?.length || !ready()) return
     root.classList.add('fp-hinting')
-    const piles = new Map()
+    const taken = []
     for (const c of chips) {
       const cls = [c.good ? 'good' : 'bad', c.up ? 'rise' : 'fall']
       for (const el of root.querySelectorAll(`[data-k="${c.key}"]`)) el.classList.add('fp-hint', ...cls)
@@ -1151,20 +1162,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       if (!at) continue
       const point = badge('fp-point ' + cls.join(' '), c.key, c.text || arrow(c.up, c.level), named)
       root.append(point)
-      const r = root.getBoundingClientRect(),
-        a = (at.querySelector('.fp-n') || at).getBoundingClientRect(),
-        half = point.offsetWidth / 2,
-        pile = piles.get(at) || 0
-      piles.set(at, pile + 1)
-      // 막대에는 숫자 앞에, 하트와 얼굴에는 머리 위에 붙인다.
-      const beside = at.classList.contains('fp-bar')
-      point.style.top =
-        a.top -
-        r.top +
-        (beside ? (a.height - point.offsetHeight) / 2 : -13 - pile * (point.offsetHeight + 2)) +
-        'px'
-      point.style.left =
-        limit(a.left - r.left + (beside ? -half - 3 : a.width / 2), half - 6, r.width - half + 6) + 'px'
+      perch(root, at, point, taken)
     }
   }
 
@@ -1231,6 +1229,8 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     strip.setAttribute('aria-expanded', now)
     strip.setAttribute('aria-label', now ? '가족 판 접기' : '가족 판 펼치기')
     if (now) root.querySelector('.fp-full').scrollTop = 0
+    // 펼친 판이 이야기를 가리는 동안 시간을 세울지는 흐름이 정한다.
+    if (typeof flowSync === 'function') flowSync()
   }
   // ── 수첩 ────────────────────────────────────────────
   const tabs = { 아이: '자율', '우리 집': '현금', 기록: 'album', 학교: 'cap' }
@@ -1676,9 +1676,14 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   }
   const noise = (name) => typeof sfx === 'function' && sfx(name)
   // 판은 화면이 바뀌어도 살아 있어서, 화면마다 새로 매기는 단추 번호를 쓰지 않고 스스로 듣는다.
-  if (typeof document !== 'undefined')
+  if (typeof document !== 'undefined') {
+    const opened = () => box()?.dataset.open === 'true'
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && opened() && !document.querySelector('dialog[open]')) fold(false)
+    })
     document.addEventListener('click', (e) => {
       const b = e.target.closest?.('[data-fp]')
+      if (!b && opened() && !e.target.closest('.fp, dialog')) fold(false)
       if (!b || !ready()) return
       const [what, name] = b.dataset.fp.split(':')
       if (what === 'fold') {
@@ -1699,5 +1704,6 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
         chart.querySelector('.fp-read').textContent = b.dataset.read
       }
     })
+  }
   return { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, moodOf, notebook }
 })()

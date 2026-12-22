@@ -12,13 +12,19 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   const sign = (name, size = 18) => (typeof icon === 'function' ? icon(name, size) : '')
   const pic = (place, look = '') =>
     `<span class="yr-pic" style="${look}">${typeof photo === 'function' ? photo(place, s) : ''}</span>`
+  // 새로 그린 그림이 들어왔는지. 들어오면 대신 쓰던 장소를 저절로 물린다.
+  const arrived = (sheet) =>
+    typeof packedArt !== 'undefined'
+      ? !!packedArt[sheet]
+      : typeof extraArt !== 'undefined' && extraArt.includes(sheet)
   const chips = (list) => (list?.length && typeof chipRow === 'function' ? chipRow(list) : '')
   const movedRow = (list) => (typeof movedChips === 'function' ? chips(movedChips(s, list || [])) : '')
   const comma = (n) => Math.abs(Math.round(n)).toLocaleString('ko-KR')
   const man = (n) => (n < 0 ? '−' : '') + comma(n) + '만 원'
   const signed = (n) => (n < 0 ? '−' : n > 0 ? '+' : '') + comma(n) + '만'
   const quote = (text) => String(text).replace(/“[^”]*”/g, (q) => `<q>${q}</q>`)
-  const say = (who, mood, size, text) => `<div class="yr-ask">${face(who, mood, size)}<p><q>“${text}”</q></p></div>`
+  const say = (who, mood, size, text) =>
+    `<div class="yr-ask">${face(who, mood, size)}<p><q>“${text}”</q></p></div>`
   // 초등 0, 중학교 1, 고등학교 2. 재수도 고등학교 말투를 쓴다.
   const level = () => Math.min(2, stage(s))
   let visit = 0
@@ -40,7 +46,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     const at = $('book').dataset.view || ''
     if (!at.startsWith('yr-') || e.ctrlKey || e.metaKey || e.altKey || $('pop').open) return
     if (/^[1-9]$/.test(e.key)) document.querySelectorAll('.yr-flyer, .yr-act')[e.key - 1]?.click()
-    else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') document.querySelector('#shell .yr-go')?.click()
+    else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON')
+      document.querySelector('#shell .yr-go')?.click()
   })
 
   // ── 여름방학 ──────────────────────────────────────────
@@ -52,7 +59,16 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     { ad: '3주째 마감 임박!', yes: '“등록할게요.”', face: 'sleepy' },
     { ad: '2주면 귀가 뚫려요 (개인차)', yes: '“여권부터 찾자.”', face: 'cheer' },
     { ad: '오션뷰 (화장실 창문 기준)', yes: '“짐 싸자.”', who: 'family', face: 'cheer' },
-    { ad: '하루 네 끼, 간식 별도', yes: '“할머니, 저희 가요.”', who: 'grandma', face: 'cheer' },
+    {
+      ad: '하루 네 끼, 간식 별도',
+      yes: '“할머니, 저희 가요.”',
+      who: 'grandma',
+      face: 'cheer',
+      // 지금 있는 할머니 댁 그림은 창밖에 눈이 온다. 명절 그림이 새로 오기 전에는 밥상을 보여 준다.
+      until: 'outing',
+      spare: 'dinner',
+      look: '--zoom:1.36;--at:62% 100%',
+    },
     { ad: '에어컨 공짜, 만화책 무제한', yes: '“회원증 챙겨.”', face: 'giggle' },
   ]
   // 사진 밑에 붙는 뒷이야기. 초·중·고 순서이고, 두 개뿐이면 돌려 쓴다.
@@ -90,7 +106,11 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       '자리는 열람실에 맡아 놓고 매점에 있었다. 거기서 {친구}도 만났다.',
     ],
   ]
-  const summerAsk = ['방학 때 뭐 해? 하나만 골라 줘!', '또 학원이야? 하나만 해.', '방학 3주래. 하나밖에 못 해.']
+  const summerAsk = [
+    '방학 때 뭐 해? 하나만 골라 줘!',
+    '또 학원이야? 하나만 해.',
+    '방학 3주래. 하나밖에 못 해.',
+  ]
   function holidayView(item = {}) {
     if (item.taken) return holidayPhoto(item)
     enter('fridge', { place: 'fridge', who: 'child', face: 'cheer' })
@@ -102,10 +122,12 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
           .join('')}</div>`,
     )
   }
+  const stoodIn = (look) => look.spare && !arrived(look.until)
+  const summerPlace = (look, place) => (stoodIn(look) ? look.spare : look.place || place)
   function flyer(h, fn) {
     const look = summers[h.i] || {}
     return btn(
-      `<i class="yr-magnet"></i>${pic(look.place || h.place)}` +
+      `<i class="yr-magnet"></i>${pic(summerPlace(look, h.place), stoodIn(look) ? look.look : '')}` +
         `<span class="yr-cost">${h.cost ? `<b>${comma(h.cost)}</b>만 원` : '<b>공짜</b>'}</span>` +
         `<span class="yr-body"><span class="yr-ad">${look.ad || ''}</span><b>${h.title}</b><small>${h.hint}</small>` +
         chips(h.chips.filter((c) => c.key !== '현금')) +
@@ -132,7 +154,12 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     const r = item.taken,
       look = summers[r.i] || {},
       lines = aftermath[r.i] || ['']
-    enter('photo', { place: look.place || r.place, who: look.who || 'child', face: look.face || 'cheer', tone: 'smile' })
+    enter('photo', {
+      place: summerPlace(look, r.place),
+      who: look.who || 'child',
+      face: look.face || 'cheer',
+      tone: 'smile',
+    })
     $('time').textContent = grades[year(s)] + ' 여름, ' + r.title
     $('caption').innerHTML =
       `<div class="yr-said">${face('child', look.face || 'cheer', narrow() ? 52 : 64)}<q>${r.text}</q></div>` +
@@ -143,8 +170,13 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
 
   // ── 남들 앞에 서는 날 ─────────────────────────────────
   const outdoor = ['field', 'playground', 'river', 'riverBike', 'gate', 'hallway']
-  const skinOf = (place) => (outdoor.includes(place) ? 'field' : ['hall', 'gym'].includes(place) ? 'curtain' : 'door')
-  const stageAsk = ['나 뭐 나갈까? 하나만 골라 줘!', '뭐가 제일 덜 창피해?', '빨리 끝나는 걸로 골라 줘. 농담이고.']
+  const skinOf = (place) =>
+    outdoor.includes(place) ? 'field' : ['hall', 'gym'].includes(place) ? 'curtain' : 'door'
+  const stageAsk = [
+    '나 뭐 나갈까? 하나만 골라 줘!',
+    '뭐가 제일 덜 창피해?',
+    '빨리 끝나는 걸로 골라 줘. 농담이고.',
+  ]
   // stageHint 는 말로만 알려 주므로 그 말에서 얼굴과 자신감 칸을 고른다.
   const nerves = {
     '자신 있어 보여요': [3, 'cheer', ['이건 눈 감고도 해.', '나 이거 잘하는 거 알지?', '연습 안 해도 될걸?']],
@@ -202,8 +234,18 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   }
   // 아이 둘레에 떠다닐 것. 이름이 없는 순서는 과목을 보고 고른다.
   const flairs = {
-    song: 'note', drum: 'note', baton: 'note', piano: 'note', lyrics: 'note', relay: 'run', magic: 'card',
-    foam: 'bubble', bake: 'bread', ghost: 'ghost', food: 'cup', cafe: 'coffee',
+    song: 'note',
+    drum: 'note',
+    baton: 'note',
+    piano: 'note',
+    lyrics: 'note',
+    relay: 'run',
+    magic: 'card',
+    foam: 'bubble',
+    bake: 'bread',
+    ghost: 'ghost',
+    food: 'cup',
+    cafe: 'coffee',
   }
   const flairOf = (act) =>
     flairs[act.key] ||
@@ -220,11 +262,16 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     CRISIS = [3.9, 4.7],
     POSE = [4.7, 5.9]
   const crowdLines = {
-    open: ['“거기 태블릿 좀 내려 주세요.”', '“안 보여요, 앞에!”', '“우리 애 어디 있어?”', '“배터리 3퍼센트야, 어떡해.”'],
+    open: [
+      '“거기 태블릿 좀 내려 주세요.”',
+      '“안 보여요, 앞에!”',
+      '“우리 애 어디 있어?”',
+      '“배터리 3퍼센트야, 어떡해.”',
+    ],
     mid: ['“쟤가 누구 집 애야?”', '“어머, 많이 컸다.”', '“쉿, 시작했어.”', '“{이웃}은/는 언제 나와요?”'],
     win: ['“와아아아!”', '“쟤 누구야? 너무 잘한다.”'],
     ok: ['“잘한다!”', '“아이고, 예뻐라.”'],
-    fail: ['“괜찮아! 괜찮아!”', '“천천히 해!”'],
+    fail: ['“괜찮아! 괜찮아!”', '“괜찮아, 다시 해!”'],
   }
   const shotNames = { best: '인생 사진', clear: '건졌다', half: '반쪽', head: '태블릿' }
   const shotSound = { best: 'success', clear: 'good', half: 'pop', head: 'bad' }
@@ -243,7 +290,10 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     keys.push([SHOW + 1, 0])
     const jump = still()
     return (t) => {
-      const i = Math.max(1, keys.findIndex(([at]) => at >= t)),
+      const i = Math.max(
+          1,
+          keys.findIndex(([at]) => at >= t),
+        ),
         [a, x] = keys[i - 1],
         [b, y] = keys[i],
         k = Math.max(0, Math.min(1, (t - a) / (b - a)))
@@ -326,7 +376,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     }
     function frame(now) {
       if (mine !== visit || $('book').dataset.view !== 'yr-show') return
-      const dt = last ? Math.min(0.05, (now - last) / 1000) : 0
+      // 느린 기계에서도 무대는 제시간에 끝난다. 다른 창에 갔다 온 시간만 잘라 낸다.
+      const dt = last ? Math.min(0.2, (now - last) / 1000) : 0
       last = now
       // 석 장을 다 쓰면 나머지는 빨리 지나간다.
       if (!$('pop').open && !document.hidden && !over) t += dt * (shots.length > 2 ? 1.8 : 1)
@@ -433,7 +484,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   function drawKid(g, mood, x, y, size) {
     // 그 표정 그림이 아직 안 왔으면 먼저 온 얼굴로 그린다. 무대에 아무도 없는 것보다 낫다.
     const sheet =
-      typeof gallery !== 'undefined' && [mood, 'kids', 'cheer'].map((n) => gallery[n]).find((p) => p?.naturalWidth)
+      typeof gallery !== 'undefined' &&
+      [mood, 'kids', 'cheer'].map((n) => gallery[n]).find((p) => p?.naturalWidth)
     if (!sheet) return
     const cw = sheet.naturalWidth / 4,
       ch = sheet.naturalHeight / 2,
@@ -441,12 +493,42 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     g.drawImage(sheet, col * cw + 4, (s.family.girl ? 0 : ch) + 6, cw - 8, ch - 10, x, y, size, size)
   }
   // 아이 둘레에 띄우는 작은 도트. 글자 하나가 도트 하나다.
-  const ink = { k: '#2a1b33', w: '#fffdf3', r: '#e4543f', o: '#f2a03d', t: '#c98a4e', T: '#7a4a2b', y: '#ffe08a', b: '#5b9bea' }
+  const ink = {
+    k: '#2a1b33',
+    w: '#fffdf3',
+    r: '#e4543f',
+    o: '#f2a03d',
+    t: '#c98a4e',
+    T: '#7a4a2b',
+    y: '#ffe08a',
+    b: '#5b9bea',
+  }
   const floats = {
-    ghost: ['..kkkk..', '.kwwwwk.', 'kwwwwwwk', 'kwkwwkwk', 'kwkwwkwk', 'kwwwwwwk', 'kwwwwwwk', 'kwkwwkwk', '.k.kk.k.'],
+    ghost: [
+      '..kkkk..',
+      '.kwwwwk.',
+      'kwwwwwwk',
+      'kwkwwkwk',
+      'kwkwwkwk',
+      'kwwwwwwk',
+      'kwwwwwwk',
+      'kwkwwkwk',
+      '.k.kk.k.',
+    ],
     card: ['.kkkkkk.', 'kwwwwwwk', 'kwrwwrwk', 'kwrrrrwk', 'kwrrrrwk', 'kwwrrwwk', 'kwwwwwwk', '.kkkkkk.'],
     bread: ['...kkkk...', '.kkttttkk.', 'kttTttTttk', 'ktTttTtttk', 'kttttttttk', 'kTTTTTTTTk', '.kkkkkkkk.'],
-    cup: ['......TT..', '..kk.TTk..', '.krrkTorrk', 'krrorrrork', 'krorrrorrk', 'kwwwwwwwwk', '.kwrrrrwk.', '.kwwwwwwk.', '..kwwwwk..', '..kkkkkk..'],
+    cup: [
+      '......TT..',
+      '..kk.TTk..',
+      '.krrkTorrk',
+      'krrorrrork',
+      'krorrrorrk',
+      'kwwwwwwwwk',
+      '.kwrrrrwk.',
+      '.kwwwwwwk.',
+      '..kwwwwk..',
+      '..kkkkkk..',
+    ],
     coffee: ['....kbk.', '....kbk.', 'kkkkkbkk', 'kwwwwwwk', '.kTTTTk.', '.kTTTTk.', '.kTTTTk.', '..kkkk..'],
   }
   function stampDots(g, rows, x, y, k) {
@@ -461,7 +543,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   // 무엇을 하는 중인지 아이 둘레에 띄운다. 노래는 음표, 말은 말풍선, 달리기는 바람.
   function drawFlair(g, w, h, t, kind, size, bottom) {
     const cx = w / 2,
-      top = bottom - size * 0.72
+      top = bottom - size * 0.72,
+      // 세워 든 휴대폰은 옆이 좁다. 화면 밖으로 나가지 않을 만큼만 퍼진다.
+      reach = Math.min(size * 0.26, cx - size * 0.42 - 34)
     g.lineWidth = 8
     g.strokeStyle = ink.k
     g.textAlign = 'center'
@@ -472,7 +556,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
         [-1, 2],
       ]) {
         if ((turn + k) % 5 < 2) continue
-        const x = cx + side * size * 0.62 - 62,
+        const x = Math.max(12, Math.min(w - 136, cx + side * size * 0.62 - 62)),
           y = top - 30 + k * 12
         g.fillStyle = ink.k
         g.fillRect(x - 5, y - 5, 134, 74)
@@ -486,7 +570,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     for (let i = 0; i < 6; i++) {
       const life = (t * (kind === 'ghost' ? 0.28 : 0.5) + i / 6) % 1,
         side = i % 2 ? 1 : -1,
-        x = cx + side * size * (0.42 + life * 0.26) + Math.sin(life * 9 + i) * 10,
+        x = cx + side * (size * 0.42 + life * reach) + Math.sin(life * 9 + i) * 10,
         y = top + size * 0.3 - life * size * 0.62
       g.globalAlpha = Math.min(1, (1 - life) * 2.4, life * 8)
       if (floats[kind]) stampDots(g, floats[kind], x, y, i % 3 ? 6 : 8)
@@ -506,7 +590,12 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
         g.fillRect(x - r * 0.4, y - r * 0.5, r * 0.4, r * 0.3)
       } else {
         g.fillStyle = '#fff6d8'
-        g.fillRect(cx - size * 0.95 - life * 90, bottom - size * (0.2 + i * 0.11), 60 + i * 12, 6)
+        g.fillRect(
+          Math.max(-20, cx - size * 0.95) - life * 40,
+          bottom - size * (0.2 + i * 0.11),
+          90 + i * 14,
+          6,
+        )
       }
       g.globalAlpha = 1
     }
@@ -526,7 +615,17 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       g.globalAlpha = 1
     }
   }
-  const palm = [' x x x  ', ' x x x x', ' x x x x', ' xxxxx x', ' xxxxxxx', ' xxxxxx ', '  xxxx  ', '  xxxx  ', '  xxxx  ']
+  const palm = [
+    ' x x x  ',
+    ' x x x x',
+    ' x x x x',
+    ' xxxxx x',
+    ' xxxxxxx',
+    ' xxxxxx ',
+    '  xxxx  ',
+    '  xxxx  ',
+    '  xxxx  ',
+  ]
   // 앞줄 부모들의 뒤통수. 작은 판에 그려 키워서 그림의 도트와 굵기를 맞춘다.
   function crowd(g, w, h, t, x, grade) {
     const lw = Math.round(w / DOT),
@@ -549,7 +648,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       ]) {
         p.fillStyle = col
         if (hair === 'perm')
-          for (let i = -2; i < 3; i++) blob(cx + i * r * 0.4, top + r * (0.62 + Math.abs(i) * 0.2) + up, r * 0.44, r * 0.46)
+          for (let i = -2; i < 3; i++)
+            blob(cx + i * r * 0.4, top + r * (0.62 + Math.abs(i) * 0.2) + up, r * 0.44, r * 0.46)
         if (hair === 'bun') blob(cx + r * 0.1, top - r * 0.24 + up, r * 0.4, r * 0.38)
         blob(cx, top + r + up, r * 0.9, r * 1.05)
         blob(cx, top + r * 3.5 + up, r * 1.7, r * 1.5)
@@ -577,7 +677,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
             p.lineTo(cx + side * r * 1.75 + 5 + up, lh)
             p.lineTo(cx + side * r * 1.75 - 5 - up, lh)
             p.fill()
-            palm.forEach((row, y) => [...row].forEach((c, x) => c > ' ' && p.fillRect(hx - 4 + x, hy - 4 + y - up, 1, 1)))
+            palm.forEach((row, y) =>
+              [...row].forEach((c, x) => c > ' ' && p.fillRect(hx - 4 + x, hy - 4 + y - up, 1, 1)),
+            )
           }
         }
       }
@@ -663,7 +765,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     enter('bow', { place: day.place, who: 'none' })
     write(
       `<div class="yr-bow" data-grade="${r.grade}">` +
-        (r.grade === 'win' && !still() ? `<div class="yr-confetti" aria-hidden="true">${confetti()}</div>` : '') +
+        (r.grade === 'win' && !still()
+          ? `<div class="yr-confetti" aria-hidden="true">${confetti()}</div>`
+          : '') +
         `<figure class="yr-shot"${eyes ? ' data-eyes' : ''}><canvas width="640" height="${narrow() ? 400 : 540}" role="img" ` +
         `aria-label="${tell(s, '무대에 선 {아이}')}"></canvas><b class="yr-seal">${by.seal}</b>` +
         `<figcaption>${quote(tell(s, shotLines[shot.kind]))}</figcaption></figure>` +
@@ -691,7 +795,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   // 서울에서 남쪽으로 내려가는 차례
   const townOrder = [0, 7, 2, 1, 3, 8, 9, 4, 10, 6, 5]
   const townPics =
-    'regions:1 regions:2 regions:3 regions:5 regions:7 regions:9 regions:8 regions:4 regions:6 moments3:8 moments3:9'.split(' ')
+    'regions:1 regions:2 regions:3 regions:5 regions:7 regions:9 regions:8 regions:4 regions:6 moments3:8 moments3:9'.split(
+      ' ',
+    )
   // 동네 그림이 오기 전에는 넉 장을 열한 동네가 나눠 쓴다. 저마다 다른 데를 당겨 보여 같은 사진 같지 않게 한다.
   const townCrops = {
     1: [2.1, '20% 34%'],
@@ -706,9 +812,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     10: [2.1, '96% 62%'],
   }
   function townPic(i) {
-    const sheet = townPics[i].split(':')[0],
-      here =
-        typeof packedArt !== 'undefined' ? packedArt[sheet] : typeof extraArt !== 'undefined' && extraArt.includes(sheet),
+    const here = arrived(townPics[i].split(':')[0]),
       [zoom, at] = (!here && townCrops[i]) || [1, '50% 50%']
     return pic(townPics[i], `--zoom:${zoom};--at:${at}`)
   }
@@ -727,7 +831,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   }
   // 같은 동네에서 방을 줄여 옮긴 집은 월세가 싸다. 표에 적힌 월세가 아니라 진짜로 내는 돈을 견준다.
   const rent = () => monthMoney(s, true).housing
-  const versus = (n) => (n ? `<i class="yr-${n > 0 ? 'worse' : 'better'}">${n > 0 ? '▲' : '▼'}${comma(n)}</i>` : '')
+  const versus = (n) =>
+    n ? `<i class="yr-${n > 0 ? 'worse' : 'better'}">${n > 0 ? '▲' : '▼'}${comma(n)}</i>` : ''
   function houseCard(i) {
     const to = towns[i],
       ours = i === s.area
@@ -780,7 +885,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       line('월세와 관리비', `${rent()}만 → ${towns[i][2]}만`) +
       `<p>${tell(s, moveSchool(i))}</p></div>${why ? '' : moveToll(i, !plain)}` +
       '<div class="yr-sum">' +
-      line('지금 통장', comma(s.현금) + '만') +
+      line('지금 통장', signed(s.현금).replace('+', '')) +
       line('돌려받는 보증금', signed(s.보증금)) +
       line('새 집 보증금', signed(-towns[i][1])) +
       line('이삿짐과 복비', signed(-cash.cost)) +
@@ -819,7 +924,10 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     delete after.flags.small
     const m = monthMoney(after, true),
       last = m.net < 0 ? Math.floor(deal.after / -m.net) : 99
-    m.warn = last > 24 ? '' : `이대로면 통장이 ${last ? (months[last] || last) + ' 달 만에 바닥나요' : '한 달을 못 버텨요'}.`
+    m.warn =
+      last > 24
+        ? ''
+        : `이대로면 통장이 ${last ? (months[last] || last) + ' 달 만에 바닥나요' : '한 달을 못 버텨요'}.`
     return m
   }
   const laterLines = (m, deal, line) =>
@@ -827,7 +935,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       '그다음부터 다달이',
       `${signed(monthMoney(s, true).net)} → <span class="yr-${m.net < 0 ? 'worse' : 'better'}">${signed(m.net)}</span>`,
     ) +
-    (deal.debt ? line(`은행에 다달이 갚는 돈 <small>이자 ${m.interest}만</small>`, comma(m.repay + m.interest) + '만') : '') +
+    (deal.debt
+      ? line(`은행에 다달이 갚는 돈 <small>이자 ${m.interest}만</small>`, comma(m.repay + m.interest) + '만')
+      : '') +
     (m.warn ? `<p class="yr-worse">${m.warn}</p>` : '')
   function blockedMove(cash, loan) {
     if (s.flags.moved === s.turn) return '이번 달에 벌써 한 번 이사했어요. 이삿짐센터도 말려요.'
@@ -856,7 +966,11 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     sound('stamp')
     noodleView(movedFrom(before, s))
   }
-  const noodleSaid = ['여기 내 방이야? {나}, 나 창문 쪽!', '그래서 와이파이 비밀번호 뭐야?', '학교까지 몇 분 걸려? 아, 나 방금 {나} 같았다.']
+  const noodleSaid = [
+    '여기 내 방이야? {나}, 나 창문 쪽!',
+    '그래서 와이파이 비밀번호 뭐야?',
+    '학교까지 몇 분 걸려? 아, 나 방금 {나} 같았다.',
+  ]
   function noodleView(moved) {
     enter('noodle', { place: 'moving', who: 'family', face: 'cheer', tone: 'smile' })
     $('stamp').innerHTML =
@@ -933,13 +1047,18 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   // 지난번과의 차이는 점수 아래에 도장으로 하나씩 찍히고, 많이 움직였으면 큰 도장이 마지막에 찍힌다.
   function examSlip(slip) {
     const gap = Math.round(slip.diff || 0),
-      seal = gap >= 4 || slip.mean >= 92 ? '참 잘<br>했어요' : gap <= -4 || slip.mean < 50 ? '부모님<br>확인' : ''
+      seal =
+        gap >= 4 || slip.mean >= 92 ? '참 잘<br>했어요' : gap <= -4 || slip.mean < 50 ? '부모님<br>확인' : ''
     const rows = slip.rows || []
     const mark = (d, i) =>
-      d ? `<em class="yr-${d > 0 ? 'up' : 'down'}" style="--i:${i}">${d > 0 ? '▲' : '▼'}${round(Math.abs(d))}</em>` : '<em></em>'
+      d
+        ? `<em class="yr-${d > 0 ? 'up' : 'down'}" style="--i:${i}">${d > 0 ? '▲' : '▼'}${round(Math.abs(d))}</em>`
+        : '<em></em>'
     return (
       `<div class="yr-slip yr-exam"><h3>${slip.name || '성적표'}</h3>` +
-      (slip.mean == null ? '' : `<p class="yr-mean">평균 <b>${Math.round(slip.mean)}</b>${mark(gap, rows.length)}</p>`) +
+      (slip.mean == null
+        ? ''
+        : `<p class="yr-mean">평균 <b>${Math.round(slip.mean)}</b>${mark(gap, rows.length)}</p>`) +
       (seal ? `<i class="yr-ink"${gap < 0 || slip.mean < 50 ? ' data-low' : ''}>${seal}</i>` : '') +
       `<ul>${rows
         .map((r, i) => {

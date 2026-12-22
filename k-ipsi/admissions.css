@@ -23,6 +23,150 @@
 .ad-more {
   margin-top: 12px;
 }
+#paper .text.wide {
+  min-height: 44px;
+}
+
+/* 고를 말이 놓이는 자리. 넓은 화면에서는 장면 글 바로 아래, 휴대폰에서는 종이 다음이다. */
+.ad-turn {
+  counter-reset: ad-n;
+}
+.ad-turn .ad-ask {
+  margin: 0 2px 8px;
+  color: #ffde99;
+  font:
+    700 15px/1.5 Gal,
+    monospace;
+}
+.ad-turn .stack {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+}
+#under .ad-turn button {
+  margin: 0;
+}
+#under .ad-turn button.option {
+  position: relative;
+  min-height: 56px;
+  padding: 9px 13px 11px 51px;
+  border-color: #1a1a36;
+  background: #fff8e3;
+  box-shadow:
+    0 4px 0 #16142e,
+    inset 0 2px 0 #fffef6,
+    inset 0 -3px 0 #ecd0a2;
+  color: var(--ink, #382d44);
+  font-size: 16px;
+  line-height: 1.45;
+  text-align: left;
+}
+#under .ad-turn button.option:hover:enabled,
+#under .ad-turn button.option:focus-visible {
+  background: #ffe9ad;
+}
+#under .ad-turn button.option:disabled {
+  background: #cfc3cb;
+  color: #6a5b70;
+  opacity: 1;
+}
+#under .ad-turn button.option::before {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0;
+  border-radius: 5px;
+  background: var(--violet, #53446d);
+  color: #fff4d5;
+  font:
+    700 16px/1 Gal,
+    monospace;
+  content: counter(ad-n);
+  counter-increment: ad-n;
+}
+#under .ad-turn button.option:disabled::before {
+  background: #8d8096;
+}
+#under .ad-turn button.option small {
+  margin: 2px 0 0;
+  color: var(--brown, #765443);
+  font-size: 13px;
+  line-height: 1.5;
+}
+#under .ad-turn button.option .ad-chips {
+  margin: 3px 0 0;
+}
+#under .ad-turn .ad-foot {
+  position: static;
+  margin: 12px 0 0;
+  padding: 0;
+  background: none;
+}
+#under .ad-turn .gold,
+#under .ad-turn .gold:hover:enabled {
+  background: var(--sun, #ffce72);
+  box-shadow:
+    0 3px #16142e,
+    inset 0 2px #ffe6a4,
+    inset 0 -3px #e89f52;
+  color: var(--ink, #382d44);
+}
+#under .ad-turn .text:hover:enabled {
+  background: none;
+}
+#under .ad-turn .text {
+  min-height: 44px;
+  background: none;
+  box-shadow: none;
+  color: #ffe0a6;
+}
+.ad-turn button:hover:enabled,
+.ad-foot button:hover:enabled {
+  transform: none;
+}
+
+/* 고른 뒤에 돌아온 말 */
+.ad-after {
+  padding: 5px 15px 9px;
+  border: 3px solid #17162d;
+  border-radius: 6px;
+  background: var(--paper, #fff6df);
+  box-shadow:
+    inset 0 0 0 2px #d4ae85,
+    0 4px #17172f;
+  color: var(--ink, #382d44);
+  font-size: 16px;
+}
+#under .ad-after b {
+  color: var(--brown, #765443);
+}
+
+/* 봉투를 올려 두는 책상 */
+.ad-table {
+  padding: 10px 14px 14px;
+  border: 3px solid #17162d;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(0deg, #0000 0 21px, #5b382a55 21px 23px),
+    linear-gradient(100deg, #9a6a48, #865a3c 55%, #94643f);
+  box-shadow:
+    inset 0 0 0 2px #b98a63,
+    0 4px #17172f;
+}
+.ad-table p {
+  margin: 0 0 7px;
+  color: #fff4d7;
+  font:
+    700 14px/1.5 Gal,
+    monospace;
+}
+.ad-table .ad-envs {
+  margin: 0;
+}
 
 /* 엄지로 누르는 자리. 글이 길어도 화면 아래에 붙어 있다. */
 .ad-foot {
@@ -81,12 +225,6 @@
   font-weight: 400;
   animation: none;
 }
-button.option .ad-chips.pre {
-  margin-left: 18px;
-}
-button.option > small {
-  margin-left: 18px;
-}
 .ad-after,
 .ad-floor,
 .ad-row {
@@ -141,7 +279,7 @@ button.option > small {
   gap: 9px;
   margin: 14px 0 10px;
 }
-button.ad-tile {
+.ad-tile {
   position: relative;
   display: grid;
   grid-template-columns: auto auto;
@@ -154,6 +292,7 @@ button.ad-tile {
   padding: 8px 4px;
   border: 2px solid #6d5a8c;
   background: repeating-linear-gradient(45deg, #5d4d7b 0 7px, #665686 7px 14px);
+  border-radius: 5px;
   box-shadow: 0 3px 0 #3c3154;
   color: #fff4d7;
 }
@@ -187,7 +326,7 @@ button.ad-tile {
   font-size: 13px;
   font-style: normal;
 }
-button.ad-tile.open {
+.ad-tile.open {
   border-color: #d4ae85;
   background: #fffdf4;
   box-shadow: 0 2px 0 #d9bd95;
@@ -272,6 +411,13 @@ button.ad-tile.open {
 }
 .ad-sum b.big {
   font-size: 26px;
+}
+.ad-sum > span {
+  white-space: nowrap;
+}
+.ad-sum b.got {
+  display: inline-block;
+  animation: ad-stamp 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
 .ad-floor.fresh em,
 .ad-floor.fresh .big {
@@ -589,6 +735,7 @@ button.ad-press:hover:enabled {
   text-shadow: 0 0 16px #5fe0a055;
 }
 .ad-clock small {
+  color: #cfc6e6;
   font-size: 16px;
 }
 .ad-clock.late {
@@ -754,7 +901,8 @@ button.ad-card:disabled::before {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .ad-env,
-button.ad-env {
+button.ad-env,
+#under button.ad-env {
   position: relative;
   display: grid;
   align-content: end;
@@ -763,14 +911,17 @@ button.ad-env {
   min-height: 84px;
   margin: 0;
   padding: 28px 5px 7px;
-  border: 2px solid #c9a578;
+  border: 2px solid var(--edge, #c9a578);
   border-radius: 4px;
-  background: #fbe9c6;
-  box-shadow: 0 2px 0 #d8b98c;
+  background: var(--fill, #fbe9c6);
+  box-shadow: 0 2px 0 #0000002e;
   color: var(--ink, #382d44);
   font-weight: 400;
   line-height: 1.35;
   text-align: center;
+}
+#under button.ad-env:hover:enabled {
+  background: #fff1cf;
 }
 .ad-env::before {
   position: absolute;
@@ -782,9 +933,11 @@ button.ad-env {
   clip-path: polygon(0 0, 100% 0, 50% 100%);
   content: '';
 }
-.ad-env b {
+.ad-env b,
+#under .ad-env b {
   overflow: hidden;
   max-width: 100%;
+  color: var(--ink, #382d44);
   font:
     700 14px/1.35 Gal,
     monospace;
@@ -821,23 +974,24 @@ button.ad-env {
 }
 .ad-env u {
   position: absolute;
+  top: 25px;
   right: 6px;
-  bottom: 5px;
   color: #cf4e63;
   font-size: 13px;
   text-decoration: none;
 }
-.ad-env.empty {
+.ad-env.empty,
+#under .ad-env.empty {
+  --fill: #fff8e6;
   border-style: dashed;
-  background: #fff8e6;
   box-shadow: none;
 }
 .ad-env.empty::before {
   background: #f6e6c6;
 }
 .ad-env.now {
-  border-color: #53446d;
-  background: #f3ecfb;
+  --edge: #53446d;
+  --fill: #f3ecfb;
 }
 .ad-env.now::before {
   background: #b7a5d3;
@@ -1082,6 +1236,9 @@ h3.ad-group {
 .ad-sheet.hot {
   border-color: #cf8a77;
 }
+.ad-sheet.ok {
+  border-color: #6fb298;
+}
 .ad-sheet b {
   font:
     700 15px/1.4 Gal,
@@ -1263,13 +1420,83 @@ button.ad-path {
     box-shadow: 0 0 0 16px #35b27a00;
   }
 }
-/* 휴대폰에서는 길을 접어 글과 단추에 자리를 준다. */
+/* 넓은 화면에서는 설명과 달라질 것을 한 줄에 이어 놓아 네 가지도 한 화면에 들어온다. */
+@media (min-width: 811px) {
+  #under .ad-turn button.option small:has(+ .ad-chips) {
+    display: inline;
+    margin-right: 12px;
+  }
+  #under .ad-turn button.option small:has(+ .ad-chips)::before {
+    content: '\A';
+    white-space: pre;
+  }
+  #under .ad-turn button.option small + .ad-chips {
+    display: inline-flex;
+    margin: 0;
+  }
+}
+
+/* 휴대폰에서는 길을 접고 무대를 낮춰 글과 단추에 자리를 준다. */
 @media (max-width: 810px) {
-  #book:has(#paper .tag ~ [class^='ad-']) #road {
+  #book:has([class^='ad-']) #road {
+    display: none;
+  }
+  #book:has([class^='ad-']) .frame {
+    max-height: 156px;
+  }
+  /* 종이를 먼저 읽고 말을 고른다. 책상(ad-table)은 원래 자리, 종이 앞에 둔다. */
+  #book:has(#under > .ad-turn) #left {
+    display: contents;
+  }
+  #book:has(#under > .ad-turn) #caption {
+    margin-top: -3px;
+  }
+  #book:has(#under > .ad-turn) #paper {
+    order: 1;
+  }
+  #book:has(#under > .ad-turn) #under {
+    order: 2;
+    margin-top: 0;
+  }
+  .ad-table {
+    padding: 8px 10px 12px;
+  }
+  /* 종이가 바로 밑에 있어서 '아래로' 단추가 할 일이 없다. */
+  #book:has([class^='ad-']) .jump {
     display: none;
   }
 }
 @media (max-width: 480px) {
+  /* 이미 다 나온 성적표는 한 줄로 세워 고를 말이 바로 보이게 한다. */
+  .ad-tiles.line {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .ad-tiles.line .ad-tile {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    min-height: 88px;
+    padding: 6px 1px;
+  }
+  .ad-tiles.line .ad-tile span,
+  .ad-tiles.line .ad-tile small,
+  .ad-tiles.line .ad-tile i {
+    margin: 0;
+    font-size: 12px;
+    letter-spacing: -0.04em;
+  }
+  .ad-tiles.line .ad-tile b {
+    font-size: 26px;
+  }
+  .ad-tiles.line .ad-tile i {
+    display: none;
+  }
+  .ad-tiles.line .ad-tile em {
+    top: auto;
+    right: 3px;
+    bottom: 30px;
+    font-size: 11px;
+  }
   .ad-clock b {
     font-size: 54px;
   }
@@ -1277,7 +1504,7 @@ button.ad-path {
     min-height: 232px;
     padding: 15px 13px 17px;
   }
-  button.ad-tile {
+  .ad-tile {
     min-height: 92px;
   }
 }
@@ -1286,6 +1513,7 @@ button.ad-path {
   .ad-tile.fresh,
   .ad-floor.fresh em,
   .ad-floor.fresh .big,
+  .ad-sum b.got,
   .ad-result b,
   .ad-numbers b.fresh,
   .ad-env.fresh,

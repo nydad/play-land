@@ -399,6 +399,25 @@ function putFlags(s, text) {
     }
   }
 }
+// 작은 일을 짝에게 맡기면 이번 계절의 방향을 따라 고른다. 제 몸 힘든 건 슬쩍 피한다.
+const handTaste = {
+  study: { 실력: 3, 성실: 1, 집중: 1, 정보: 0.6, 스트레스: -0.3, 피로: -0.3 },
+  balance: { 실력: 1.6, 신뢰: 1, 열정: 0.7, 자율: 0.6, 스트레스: -0.6, 피로: -0.5 },
+  like: { 실력: 0.8, 열정: 1.3, 신뢰: 1, 친구: 0.8, 스트레스: -0.5, 피로: -0.4 },
+  easy: { 신뢰: 0.9, 열정: 0.5, 스트레스: -1.1, 피로: -1.1 },
+  save: { 현금: 0.24, 실력: 0.8, 자율: 0.8, 신뢰: 0.6, 스트레스: -0.4 },
+}
+function partnerPick(s, item) {
+  const e = storyOf(item.id),
+    taste = { 배우자: 0.8, 부부: 0.6, 현금: 0.06, ...(handTaste[s.dir] || handTaste.balance) }
+  const score = (p) =>
+    sum(readEffects(e.pick[p.i].fx).map(([k, n]) => n * ((skills.includes(k) ? taste.실력 : taste[k]) || 0))) +
+    p.like * 3 +
+    // 사이가 나쁘면 제 마음대로 고른다.
+    roll(s, 'hand/' + e.id + p.i) * (s.부부 < 50 ? 16 : 5)
+  const open = openStory(s, item).picks.filter((p) => !p.why)
+  return open.length ? open.map((p) => [score(p), p.i]).sort((a, b) => b[0] - a[0])[0][1] : -1
+}
 // 고른 대로 한 번에 처리하고, 화면이 보여 줄 결과를 돌려준다.
 function choose(s, item, i) {
   const e = storyOf(item.id),

@@ -318,6 +318,13 @@
 .fl-said:before {
   content: '▸ ';
 }
+#caption .fl-said small {
+  margin-left: 9px;
+  padding: 1px 7px 2px;
+  font-size: 12px;
+  color: #2d2544;
+  background: #ffce72;
+}
 .fl-chat,
 .fl-bill,
 .fl-letter,
@@ -344,8 +351,11 @@
   justify-items: start;
   gap: 2px;
 }
-.fl-chat small {
-  color: #33425a;
+.fl-chat .again {
+  margin-top: -3px;
+}
+#caption .fl-chat small {
+  color: #2c3a52;
   font-size: 12px;
 }
 .fl-chat span {
@@ -419,6 +429,55 @@
   margin: 0;
 }
 
+/* 넓은 화면에서는 글 옆에 종이를 놓아 선택지가 한 화면에 들어오게 한다.
+   화면이 낮아도 글 칸은 좁히지 않는다. 무대 높이는 fitStage 가 맞춘다. */
+@media (min-width: 811px) {
+  #book:is([data-view='flow'], [data-view='story']) #shell {
+    grid-template-columns: minmax(500px, 60%) minmax(0, 1fr);
+  }
+  .fl-two {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+  }
+  .fl-two > div {
+    margin-top: 2px;
+  }
+}
+/* 노트북처럼 낮은 화면에서는 선택지를 두 줄로 나란히 놓는다 */
+@media (min-width: 1100px) and (max-height: 800px) {
+  .fl-picks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fl-picks > :only-child,
+  .fl-picks > .fl-both {
+    grid-column: 1 / -1;
+  }
+  #book[data-view='story'] #caption {
+    margin: 11px 0 9px;
+    padding: 9px 16px 10px;
+    line-height: 1.6;
+  }
+  .fl-two .fl-chat {
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  .fl-two .fl-bill p {
+    padding: 2px 0;
+  }
+  .fl-two .fl-letter {
+    padding: 7px 14px;
+  }
+  #under .fl-pick {
+    align-content: center;
+    padding: 5px 9px 8px 8px;
+  }
+  #under .fl-hand {
+    align-self: center;
+  }
+}
+
 /* 고르기 */
 .fl-picks {
   display: grid;
@@ -463,6 +522,69 @@
   color: #75657a;
   background: #cfc3cb;
   box-shadow: 0 4px 0 #16142e;
+}
+/* 짝이 고른 칸 */
+#under .fl-pick.his {
+  background: #ffe9ad;
+  outline: 3px solid var(--sun);
+  animation: fl-his 0.32s steps(3) 2;
+}
+@keyframes fl-his {
+  50% {
+    transform: translateX(6px);
+  }
+}
+/* 작은 일 맡기기 */
+#under .fl-hand {
+  position: relative;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 14px 8px;
+  overflow: hidden;
+  font-size: 14px;
+  color: #cbc2e2;
+  background: transparent;
+  border: 2px dashed #6a5f8c;
+  box-shadow: none;
+}
+#under .fl-hand:hover:enabled,
+#under .fl-hand:focus-visible {
+  color: #fff4d6;
+  border-color: var(--sun);
+}
+#under .fl-hand.on {
+  justify-self: stretch;
+  justify-content: space-between;
+  color: #fff4d6;
+  background: #3b3357;
+  border-style: solid;
+}
+#under .fl-hand b {
+  font: inherit;
+  color: var(--sun);
+}
+#under .fl-hand.on:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 5px;
+  width: 100%;
+  background: #d8783f;
+  transform-origin: left;
+  animation: fl-count var(--wait, 6s) linear both;
+}
+#under .fl-hand.still:after {
+  display: none;
+}
+.fl-both {
+  margin: 0;
+  font: 400 13px/1.5 Gal, monospace;
+  text-align: center;
+  color: #b9afd2;
 }
 .fl-n {
   display: grid;
@@ -518,6 +640,9 @@
 }
 .fl-tag.good {
   color: #1b6555;
+}
+.fl-tag i {
+  font-style: normal;
 }
 
 /* 고른 뒤 */
@@ -580,6 +705,7 @@
   }
 }
 .held .fl-next:after,
+.held #under .fl-hand.on:after,
 .held .fl-slip {
   animation-play-state: paused;
 }
@@ -636,6 +762,14 @@
   }
   .fl-picks {
     gap: 9px;
+  }
+  /* 좁은 화면에서는 “서윤이가 좋아한다” 대신 “좋아한다”만 남긴다 */
+  .fl-tag i {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 @media (prefers-reduced-motion: reduce) {

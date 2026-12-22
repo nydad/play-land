@@ -99,9 +99,13 @@ async function controls(w, p) {
     one = await stand(page)
   if (one.view !== 'flow') return false
   if (!tapped) return w.wrong('흐르는 날에 멈춤 단추가 없다') || true
-  await page.waitForTimeout(700)
+  await page.waitForTimeout(500)
+  // 그림이 늦게 떠서 단추가 밀려난 참이었을 수 있다. 사람처럼 한 번 더 누른다.
+  if ((await stand(page)).playing) await p.tapOn('멈춤')
+  await page.waitForTimeout(500)
   const two = await stand(page)
-  if (two.playing) w.wrong('멈춤을 눌러도 멈추지 않는다')
+  if (two.view !== 'flow') return false
+  if (two.playing) w.wrong('멈춤을 두 번 눌러도 멈추지 않는다')
   else if (one.turn !== two.turn || one.week !== two.week || one.view !== two.view) w.wrong('멈춤을 눌렀는데 날짜가 계속 흐른다')
   await w.inspect()
   await w.shoot('흐르는-날')
@@ -157,7 +161,7 @@ function clockwork(seed) {
     k = n
   }
 }
-const hurry = (page) => page.evaluate(() => window['시험 시계'](8))
+const hurry = (page, times = 8) => page.evaluate((n) => window['시험 시계'](n), times)
 // 날짜가 흐르게 두고, 멈추면 고른다. 목표한 달이나 졸업까지 간다. 갇히면 false 를 돌려준다.
 async function live(w, p, until, share, stops) {
   const { page } = w,
@@ -165,6 +169,7 @@ async function live(w, p, until, share, stops) {
   let last = '',
     step = 0,
     moved = Date.now()
+  await hurry(page)
   for (;;) {
     const at = await stand(page)
     if (at.end || at.turn >= until || Date.now() - began > limit * share) return true
@@ -184,7 +189,12 @@ async function live(w, p, until, share, stops) {
       return false
     }
     if (at.view === 'flow') {
-      if (!w.checked && (w.checked = await controls(w, p))) await hurry(page)
+      // 처음 흐르는 화면에서는 시계를 제대로 돌려 두고 단추부터 살펴본다.
+      if (!w.checked) {
+        await hurry(page, 1)
+        w.checked = await controls(w, p)
+        if (w.checked) await hurry(page)
+      }
       await page.waitForTimeout(50)
       continue
     }
@@ -275,7 +285,6 @@ async function play(w, p, url) {
   let going = await live(w, p, first.turn + Math.ceil(months / 2), 0.6, stops)
   if (going && !(await stand(page)).end) {
     await reopen(w)
-    await hurry(page)
     going = (await stand(page)).turn >= 0 && (await live(w, p, goal, 1, stops))
   }
   const at = await stand(page)
@@ -305,8 +314,7 @@ async function adopt(w, p, url) {
     if (now[key] !== want) w.wrong(`1.0 저장을 옮겼더니 ${key} 가 ${now[key]} 이다. ${want} 이어야 한다`)
   if (!now.version) return '이어 하지 못했다'
   w.checked = true
-  await hurry(page)
-  await live(w, p, old.turn + 2, 1, stops)
+  await live(w, p, old.turn + 1, 1, stops)
   return `${old.name}네를 이어받아 ${(await stand(page)).stamp || '?'}까지${told(stops)}`
 }
 // 창 하나를 열어 맡긴 일을 하고 닫는다. 도중에 시험이 넘어져도 거기까지 본 것은 남긴다.

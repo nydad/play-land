@@ -80,8 +80,9 @@ function fitStage() {
     below = others ? others.getBoundingClientRect().bottom - frame.getBoundingClientRect().bottom : 0,
     top = $('shell').offsetTop,
     phone = matchMedia('(max-width: 810px)').matches,
-    room = innerHeight - top - below - (phone ? 14 : 20)
-  frame.style.setProperty('--stage', Math.round(Math.max(phone ? 150 : 210, Math.min(full, room))) + 'px')
+    room = innerHeight - top - below - (phone ? 14 : 20),
+    least = phone ? 150 : innerHeight > 800 ? 210 : 172
+  frame.style.setProperty('--stage', Math.round(Math.max(least, Math.min(full, room))) + 'px')
 }
 function modal(title, body) {
   $('inside').innerHTML =

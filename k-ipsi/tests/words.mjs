@@ -81,7 +81,11 @@ function particleFlaws(s, raw, extra) {
   const found = []
   for (const [whole, tag, tail] of raw.matchAll(barePattern)) {
     const word = extra?.[tag] ?? e.nameTags[tag]?.(s)
-    if (word != null && e.particle(word, bare[tail]) !== tail) found.push(`'${whole}' 은 이름에 따라 '${word}${tail}' 이 된다. '${bare[tail]}' 로 적는다`)
+    if (word == null) continue
+    // tell() 이 알아서 바로잡는 조사도 있다. 실제로 나온 글을 보고 가린다.
+    const said = e.tell(s, whole, extra),
+      right = word + e.particle(word, bare[tail])
+    if (said !== right) found.push(`'${whole}' 은 이름에 따라 '${said}' 이 된다. '${bare[tail]}' 로 적는다`)
   }
   const twice = /\{(아이|이름|친구|친구이름|그애|그애이름|이웃|이웃이름)\}이(가|는|를|와|랑|도|만|한테|의|네)(?![가-힣/])/.exec(raw)
   if (twice) found.push(`'${twice[0]}' 는 이름에 따라 '이' 가 겹치거나 남는다`)

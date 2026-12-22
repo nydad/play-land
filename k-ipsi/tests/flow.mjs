@@ -28,8 +28,9 @@ for (const story of book.all.values())
 for (const file of readdirSync(root).filter((f) => f.endsWith('.js'))) {
   const page = readFileSync(resolve(root, 'index.html'), 'utf8')
   if (!page.includes(`src="${file}"`)) continue
-  for (const [, id] of readFileSync(resolve(root, file), 'utf8').matchAll(/queueKey\(\s*\w+,\s*['"]([\w-]+)['"]/g))
-    if (!e.storyOf(id)) faults.add(`없는 이야기 '${id}' 를 예약한다`, file)
+  const code = readFileSync(resolve(root, file), 'utf8')
+  for (const way of [/queueKey\(\s*\w+,\s*['"]([\w-]+)['"]/g, /due\.push\(\{[^}]*\bid:\s*['"]([\w-]+)['"]/g])
+    for (const [, id] of code.matchAll(way)) if (!e.storyOf(id)) faults.add(`없는 이야기 '${id}' 를 예약한다`, file)
 }
 
 // 2. 상태가 온전한지. 숫자는 0~100, 통장과 빚만 다르다.

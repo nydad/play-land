@@ -26,7 +26,9 @@
   align-items: baseline;
   gap: 10px;
   margin-bottom: 10px;
-  font: 700 15px/1.45 Gal, monospace;
+  font:
+    700 15px/1.45 Gal,
+    monospace;
 }
 .mini-top b {
   color: #994235;
@@ -86,10 +88,19 @@
   border-radius: 5px;
   background: #fff8e2;
   color: #382d44;
-  font: 700 16px/1.4 Gal, monospace;
+  font:
+    700 16px/1.4 Gal,
+    monospace;
   white-space: nowrap;
   pointer-events: none;
   animation: mini-rise 0.95s ease-out both;
+}
+/* 줄 선 사람 수와 남은 자리를 가리지 않게 위쪽에 띄운다. */
+.mini-page > .mini-pop {
+  top: 6px;
+}
+.mini-road > .mini-pop {
+  top: 64%;
 }
 .mini-pop.good {
   background: #b9efcf;
@@ -202,7 +213,9 @@
 }
 .mini-server b {
   text-align: right;
-  font: 700 27px/1.1 Gal, monospace;
+  font:
+    700 27px/1.1 Gal,
+    monospace;
   letter-spacing: 1px;
   font-variant-numeric: tabular-nums;
 }
@@ -256,7 +269,9 @@
   margin-bottom: 8px;
 }
 .mini-seat b {
-  font: 700 24px/1.2 Gal, monospace;
+  font:
+    700 24px/1.2 Gal,
+    monospace;
   color: #994235;
   font-variant-numeric: tabular-nums;
 }
@@ -264,7 +279,9 @@
   position: relative;
   padding: 6px 0;
   text-align: center;
-  font: 700 38px/1.3 Gal, monospace;
+  font:
+    700 38px/1.3 Gal,
+    monospace;
   font-variant-numeric: tabular-nums;
   color: #53446d;
 }
@@ -285,7 +302,9 @@
   text-align: left;
 }
 .mini-class i {
-  font: 400 13px/1.3 'Noto Sans CJK KR', sans-serif;
+  font:
+    400 13px/1.3 'Noto Sans CJK KR',
+    sans-serif;
   color: #994235;
   white-space: nowrap;
 }
@@ -417,7 +436,9 @@ button.mini-check.on {
   border-radius: 5px;
   background: #fffdf4;
   color: #1f7a63;
-  font: 700 15px/1.3 Gal, monospace;
+  font:
+    700 15px/1.3 Gal,
+    monospace;
   transform: rotate(9deg);
   animation: mini-stamp 0.28s ease-in both;
 }
@@ -815,7 +836,9 @@ button.mini-kid[hidden] {
   border-radius: 5px;
   background: #fff8e2;
   text-align: right;
-  font: 700 24px/1.25 Gal, monospace;
+  font:
+    700 24px/1.25 Gal,
+    monospace;
   font-variant-numeric: tabular-nums;
 }
 .mini-speed:after {
@@ -1052,7 +1075,9 @@ button.mini-pedal.down {
 .mini-cups b {
   position: relative;
   display: block;
-  font: 700 19px/1.4 Gal, monospace;
+  font:
+    700 19px/1.4 Gal,
+    monospace;
   font-variant-numeric: tabular-nums;
 }
 .mini-cups small {
@@ -1071,8 +1096,7 @@ button.mini-pedal.down {
   background: linear-gradient(#fffdf4 0 16%, #8fc4dc 16%);
 }
 .mini-cups .cup.sock {
-  background:
-    repeating-linear-gradient(0deg, #d9694a 0 7px, #fff1dc 7px 14px);
+  background: repeating-linear-gradient(0deg, #d9694a 0 7px, #fff1dc 7px 14px);
 }
 .mini-notes {
   display: grid;
@@ -1107,7 +1131,9 @@ button.mini-pedal.down {
 }
 .mini-notes span {
   display: block;
-  font: 700 14px/1.4 Gal, monospace;
+  font:
+    700 14px/1.4 Gal,
+    monospace;
 }
 /* 모의 면접 */
 .mini-speech {
@@ -1162,7 +1188,9 @@ button.mini-bit.kept {
   background: #fffdf4;
 }
 .mini-ticket b {
-  font: 700 22px/1.4 Gal, monospace;
+  font:
+    700 22px/1.4 Gal,
+    monospace;
 }
 .mini-ticket span,
 .mini-ticket small {
@@ -1193,7 +1221,9 @@ button.mini-bit.kept {
   background: #8a8496;
 }
 .mini-signs i {
-  font: 700 24px/1 Gal, monospace;
+  font:
+    700 24px/1 Gal,
+    monospace;
   text-align: center;
 }
 .mini-signs b {
@@ -1244,10 +1274,18 @@ button.mini-bit.kept {
   width: 9px;
   height: 36px;
   border-radius: 1px;
-  background: linear-gradient(#382d44 0 4px, #ffe9c9 4px 9px, var(--pencil, #d9694a) 9px 30px, #c9c4d4 30px 33px, #f2a0a0 33px);
+  background: linear-gradient(
+    #382d44 0 4px,
+    #ffe9c9 4px 9px,
+    var(--pencil, #d9694a) 9px 30px,
+    #c9c4d4 30px 33px,
+    #f2a0a0 33px
+  );
 }
 .mini-boxes b {
-  font: 700 22px/1.3 Gal, monospace;
+  font:
+    700 22px/1.3 Gal,
+    monospace;
 }
 /* 기도 */
 .mini-sky {

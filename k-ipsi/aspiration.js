@@ -147,7 +147,7 @@ function childCard(s, regular) {
     }[c.major]
     const recent = s.history.slice(-18).filter((r) => r.hobby === ownWork).length
     // 통장이 모자란 집 아이는 말하지 않아도 등록금부터 본다. 싼 학교에 마음이 더 간다.
-    const short = s.현금 < (cost.either?.room ?? cost.total)
+    const short = s.현금 + s.대학통장 < (cost.either?.room ?? cost.total)
     const thrift = !short || cost.fee > 410 ? 0 : c.free ? 3 : 1.5
     // 꿈이라도 점수에서 너무 먼 곳은 좀처럼 입 밖에 내지 않는다.
     return (

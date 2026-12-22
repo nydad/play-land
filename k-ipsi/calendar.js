@@ -92,7 +92,8 @@ function scheduledTasks(s, turn = s.turn) {
       if (kinds.includes('실기')) task('audition', 3)
     }
     if (m === 12) task('decisions', 2)
-    if (m === 1 && !s.offers?.length) task('regular', 1)
+    // 전문대 수시도 하나라도 붙으면 그해 정시는 쓸 수 없다.
+    if (m === 1 && !s.offers?.length && !juniorWon(s)) task('regular', 1)
   }
   return tasks
 }

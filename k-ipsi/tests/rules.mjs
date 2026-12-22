@@ -522,8 +522,8 @@ test('추가모집은 정시까지 끝나고 등록한 곳이 없을 때만', ()
   assert(e.extraResults(s, e.lastVacancies(s)[0]))
   assert.equal(e.extraResults(s, 0), null, '자리가 안 난 곳')
 })
-test('마흔아홉 학과: 만점이면 모두 붙고 바닥이면 모두 떨어진다', () => {
-  assert.equal(e.colleges.length, 49)
+test('쉰여섯 학과: 만점이면 모두 붙고 바닥이면 모두 떨어진다', () => {
+  assert.equal(e.colleges.length, 56)
   let checked = 0
   for (const c of e.colleges)
     for (const high of [true, false]) {
@@ -555,7 +555,7 @@ test('마흔아홉 학과: 만점이면 모두 붙고 바닥이면 모두 떨어
         assert(e.eligibility(s, c) && !e.validRegular(s, [c.id]) && !e.evaluateOffers(s)[0].win, '기록이 빠지면 못 쓴다')
       }
     }
-  assert.equal(checked, 196)
+  assert.equal(checked, 224)
 })
 test('아이가 가져온 원서: 약속을 지켰는지는 붙었는지가 아니라 썼는지로 본다', () => {
   assert(e.colleges.every((c) => e.wishLines[c.major]?.length === 2), '학과마다 아이가 하는 말이 두 줄')
@@ -894,7 +894,7 @@ test('전문대: 원서 여섯 장과 따로 세 학과를 권하고, 등록금�
     same(e.juniorPlaces(s), list, '다시 열어도 같은 세 곳')
     assert(list.some((c) => c.field === e.mainTrack(s)), '아이가 관심 있는 쪽이 하나는 있다')
     for (const c of list) {
-      assert([2, 3].includes(c.years) && c.fee > 200 && c.fee < 500, JSON.stringify(c))
+      assert([2, 3, 4].includes(c.years) && c.fee > 200 && c.fee < 500, JSON.stringify(c))
       assert(e.offerCosts(s, c).local, '집에서 다닌다')
       const z = copy(s)
       z.junior = c
@@ -1013,15 +1013,15 @@ test('대학 통장: 다달이 들어가고, 모자란 달은 거르고, 졸업�
   assert.equal(s.대학통장, 0, '든 것보다 더 꺼낼 수는 없다')
   // 붙은 학교에 낼 돈은 대학 통장, 살림 통장, 대출 차례로 나간다.
   s.turn = 119
-  s.registered = 0
-  const need = e.offerCosts(s, e.colleges[0]).need,
-    debt = s.debt
+  const cost = e.offerCosts(s, e.colleges[0]),
+    need = cost.need
   s.대학통장 = 100
   e.fundBook(s, 100, '모은 돈', 'back')
   s.현금 = 50
-  const paid = e.payFirstTuition(s)
+  const paid = e.settleTuition(s, cost)
   same([paid.from, paid.cash, paid.loan], [100, 50, need - 150])
-  same([s.대학통장, s.현금, s.debt], [0, 0, debt + need - 150])
+  same([s.대학통장, s.현금], [0, 0])
+  assert(e.fundWaits(s), '결말 앞에서 통장을 정리하러 간다')
   const rows = e.fundRows(s)
   assert.equal(rows.at(-1).have, 0, '통장에 찍힌 마지막 줄이 남은 돈과 같다')
 })

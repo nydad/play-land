@@ -57,11 +57,25 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
       '</span>'
     )
   }
+  // 아이가 건 약속. 그 과목 저녁을 늘려서 보낸 주마다 바를 정(正) 자가 한 획씩 그어진다.
+  const promised = (s) => (typeof betNote === 'function' ? betNote(s) : null)
+  const strokes = ['M3 3H21', 'M12 3V20', 'M12 11H19', 'M6 11V20', 'M2 20H22']
+  const tally = (n) =>
+    n
+      ? `<svg class="fr-tally" viewBox="0 0 24 23" role="img" aria-label="저녁을 늘려 보낸 ${n}주">` +
+        strokes.slice(0, n).map((d) => `<path d="${d}"/>`).join('') +
+        '</svg>'
+      : ''
+  function betTag(s) {
+    const bet = promised(s)
+    return bet ? `<span class="fr-bet"><b>${bet.name}</b>${bet.near}${tally(bet.weeks)}</span>` : ''
+  }
   // 휴대폰의 접힌 가족 판에 들어가는 두 줄. 칸만 있으면 무슨 표인지 모른다.
   function ladderStrip(s) {
     if (!pinned(s)) return ''
     const look = ladder(s)
-    return `<span class="fr-head"><span>${headline(s, look)}</span>${key(s, look)}</span>${ladderRow(s)}`
+    // 약속을 걸어 둔 동안에는 그 쪽지가 자석 설명 자리에 붙는다.
+    return `<span class="fr-head"><span>${headline(s, look)}</span>${betTag(s) || key(s, look)}</span>${ladderRow(s)}`
   }
   // 배치표가 붙기 전 한 달은 급식표가 그 자리에 있다.
   const lunch = (s) =>
@@ -77,7 +91,13 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
   const until = ({ left }) => (left <= 1 ? '이번 달까지예요' : `${months[left] ? months[left] + ' 달' : left + '달'} 남았어요`)
   // 요즘 어떤 철인지. 힘든 철이 없으면 식구들이 정한 약속을, 그것도 없으면 오래 미룬 일을 적어 둔다.
   function memo(s) {
-    const note = typeof spellNote === 'function' ? spellNote(s) : null
+    const note = typeof spellNote === 'function' ? spellNote(s) : null,
+      bet = promised(s)
+    if (bet)
+      return (
+        `<b class="fr-goal">${bet.name}</b><span>${bet.left}${tally(bet.weeks)}</span>` +
+        (note?.state === 'on' ? `<small>요즘 ${note.name}</small>` : '')
+      )
     if (note?.state === 'on') return `<b>요즘 ${note.name}</b><span>${note.aid}</span>`
     if (finished(s) || s.registered != null) return ''
     const rule = promisesOf(s).at(-1)

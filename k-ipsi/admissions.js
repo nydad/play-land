@@ -6092,7 +6092,7 @@ function endChoice() {
   // 얼마가 나가고 얼마를 빌리는지는 엔진에 똑같이 시켜 보고 그대로 적는다. 셈이 바뀌어도 글이 틀리지 않는다.
   const trial = ready ? JSON.parse(JSON.stringify(s)) : null
   const loan = (trial && enroll(trial, id) && Math.round(trial.end.loan)) || 0,
-    keep = trial ? Math.round(s.현금 - trial.현금 + loan - cost.total) : 0
+    keep = trial ? cost.deposit : 0
   const path = (cls, title, lines, fn, off = false) =>
     btn(
       '<b>' +
@@ -6172,6 +6172,7 @@ function endChoice() {
           K.won(cost.total) +
           ' 들어요.',
         keep > 0 ? '방 보증금 ' + K.won(keep) + '도 있어야 해요. 나올 때 돌려받아요.' : '',
+        s.대학통장 >= 10 ? '대학 통장에 ' + K.won(s.대학통장) + ' 모아 뒀어요.' : '',
         loan ? purseLine() + ' ' + K.won(loan) + '은 빌려요.' : '통장에서 낼 수 있어요.',
       ]
     : ['졸업까지 모아야 하는 학점이 모자라서 입학할 수 없어요.']

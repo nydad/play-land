@@ -3095,3 +3095,22 @@ dialog:has(.sn-none) {
     box-shadow: 0 0 0 4px var(--sun);
   }
 }
+/* 되풀이 단추에 적힌 아이 말. 두 줄이 되어도 단추 높이는 그대로다. */
+.sn-side small[data-nay='1'] {
+  color: #8c3a2c;
+  line-height: 1.2;
+  letter-spacing: -0.4px;
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.sn-side:has(small[data-nay='1']) {
+  padding-block: 2px;
+}
+.sn-side:has(small[data-nay='1']) > span {
+  line-height: 1.2;
+}
+@container sn (max-width: 560px) {
+  .sn-card.sn-once .sn-pic {
+    aspect-ratio: 16/10;
+  }
+}

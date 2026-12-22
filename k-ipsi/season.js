@@ -553,8 +553,10 @@ const { seasonView, seasonSheet } = (() => {
     const [first, ...rest] = f.warns.filter((w) => !allDay() || !w.startsWith('혼자 공부')),
       nay = nayLine()
     // 아이 차례에는 아이가 뭐라고 하는지부터, 내 차례에는 내가 미룬 일부터 말한다.
+    // 휴대폰에서는 통장 칸에 이미 적힌 돈 이야기를 빼서 아이 말이 들어갈 줄을 만든다.
+    const fits = (w) => w && !(nay && phone() && /^(매달|보통 달)/.test(w))
     const lines = mine ? [...more, first, nay, ...rest] : [nay, first, ...rest]
-    return lines.filter(Boolean).slice(0, 2)
+    return lines.filter(fits).slice(0, 2)
   }
   // 바라던 것과 다른 카드를 고르는 첫 번째부터 아이 말과 떨어질 마음을 적는다.
   function nayLine() {
@@ -717,7 +719,9 @@ const { seasonView, seasonSheet } = (() => {
   function drawInfo(box, f) {
     const at = (key) => box.querySelector(`[data-cell="${key}"]`),
       cells = ['us', 'couple', 'body'],
-      shown = !passed() && (v.role === 'info' || Math.abs(f.info) >= 4)
+      // 휴대폰의 아이 차례에는 칸이 둘뿐이라 내 차례에만 보인다.
+      room = !(phone() || v.sheet) || box.dataset.step === 'me',
+      shown = room && !passed() && (v.role === 'info' || Math.abs(f.info) >= 4)
     const moves = { us: f.change.신뢰 * 2, couple: f.change.부부 * 2, body: f.change.체력 }
     const still = cells.reduce((a, b) => (Math.abs(moves[b]) < Math.abs(moves[a]) ? b : a))
     for (const key of cells) at(key).hidden = shown && key === still
@@ -824,7 +828,7 @@ const { seasonView, seasonSheet } = (() => {
   // 이번 계절에만 나오는 카드. 다른 넉 장은 카드 묶음에서 나왔고, 이 한 장은 밖에서 누가 들고 온 종이다.
   function onceHtml(c, fact, i) {
     const { price, monthly } = c.only,
-      cost = price ? price + '만 원' : monthly ? `한 달 ${monthly}만 원` : '돈 안 듦'
+      cost = price ? price + '만 원' : monthly ? `한 달 ${monthly}만 원` : '0원'
     const body = `
       <span class="sn-ribbon">이번 ${nowSeason()}에만</span>
       <span class="sn-pic">${onlyArt(c.only)}</span>
@@ -1101,7 +1105,7 @@ const { seasonView, seasonSheet } = (() => {
     const now = { ...v.o.now, board: boardOf(v.o.now.dir), once: '' },
       nay = !passed() && !heart(now).heard && wishShort() + ' · ' + pangs(now)[0],
       word = gaps ? `빈 저녁 ${count[gaps]} 칸 채워서` : words({ key: v.o.now.dir, ...childDirs[v.o.now.dir] }).name
-    return `<small ${bad || nay ? 'data-bad="1"' : ''}>${bad || nay || word}</small>`
+    return `<small ${bad ? 'data-bad="1"' : nay ? 'data-nay="1"' : ''}>${bad || nay || word}</small>`
   }
   const sameKnob = () =>
     repeats() ? knob('sn-side sn-same', 'same', '', `<span>지난${pastSeason()}처럼</span>${lastTime()}`) : ''

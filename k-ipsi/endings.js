@@ -1232,6 +1232,7 @@ const {
               : '안 빌리고 냈다.'),
       )
     }
+    if (fundEnding(s)) list.push(fundEnding(s))
     if (lent)
       list.push(
         `집 보증금에는 할머니 돈 ${won(lent)}이 들어 있다. 언제 갚으면 되냐고 전화했더니 “뭘?” 하셨다.`,
@@ -2765,7 +2766,7 @@ const {
   function resultLine(s, c) {
     const when = year(s) === 10 ? '한 해 더 준비해서' : '고3 겨울에'
     if (c && c === s.junior)
-      return `${when} 전문대에 붙었다. 원서는 2월에 따로 냈다. ${c.years === 3 ? 3 : 2}년 과정이다.`
+      return `${when} 전문대에 붙었다. 원서는 ${c.sent || '2월'}에 따로 냈다. ${c.years || 2}년 과정이다.`
     if (!c)
       return tell(
         s,
@@ -3054,12 +3055,9 @@ const {
     )
       return false
     s.end = epilogue(s, id)
-    if (s.end.cost) {
-      // 첫 학기 돈에 자취방 보증금까지 통장에서 나가고, 모자라면 빌린다.
-      const net = s.현금 - s.end.cost.need
-      s.end.loan = Math.max(0, -net)
-      s.현금 = Math.max(0, net)
-    }
+    // 첫 학기 돈에 자취방 보증금까지 대학 통장과 살림 통장에서 나가고, 모자라면 빌린다.
+    const paid = settleTuition(s, s.end.cost)
+    if (s.end.cost) s.end.loan = paid.loan
     const money = (s.end.money = {
       cash: Math.max(0, s.현금),
       // s.보증금 은 우리 돈만 센 값이다. 할머니가 보탠 돈까지 더해야 집주인에게 맡긴 돈이 된다.

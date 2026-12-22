@@ -1569,7 +1569,9 @@ function seasonDirs(s) {
     ...{ key: 'once', only, base, name: tell(s, name), line: tell(s, line), good, bad, board, wished: false },
     ...forecast(s, { dir: base, board, ...onceWith(s, only.key) }),
   }
-  return rows.map((r) => (r.key === seat ? card : r))
+  // 가운데에 놓아야 휴대폰에서도 어느 카드를 보고 있든 옆에 걸려 보인다.
+  const others = rows.filter((r) => r.key !== seat)
+  return [...others.slice(0, 2), card, ...others.slice(2)]
 }
 const needsSeason = (s) =>
   s.turn % 3 === 0 && s.seasonAt !== s.turn && !finished(s) && !(year(s) >= 9 && month(s) === 12)

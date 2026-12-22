@@ -145,41 +145,36 @@ function fundRows(s) {
 }
 const fundReach = (have) => fundGoals.findLast(([v]) => have >= v)
 const fundMan = (n) => Math.round(n).toLocaleString('ko-KR') + '만'
-// 첫 등록금. 붙은 학교에 낼 돈을 통장, 살림 통장, 학자금 대출 차례로 낸다.
-function payFirstTuition(s) {
-  const c = s.registered != null ? colleges[s.registered] : null,
-    at = c && offerCosts(s, c),
-    need = at ? at.need : 0,
-    had = s.대학통장,
+// 졸업하는 날. 봄에 갈 학교에 낼 돈을 대학 통장, 살림 통장, 학자금 대출 차례로 낸다. endings.js 의 enroll 이 부른다.
+function settleTuition(s, cost) {
+  const need = cost?.need || 0,
+    had = s.대학통장 || 0,
     from = Math.min(had, need),
-    rest = need - from,
-    cash = Math.min(rest, Math.max(0, s.현금)),
-    loan = rest - cash
-  if (from) fundBook(s, -from, '첫 등록금' + (at.deposit ? '과 자취방 보증금' : at.local ? '' : '과 기숙사비'), 'pay')
-  s.대학통장 -= from
+    cash = Math.min(need - from, Math.max(0, s.현금)),
+    loan = need - from - cash
+  if (from) fundBook(s, -from, '첫 등록금' + (cost.deposit ? '과 자취방 보증금' : ''), 'pay')
+  s.대학통장 = had - from
   s.현금 -= cash
-  s.debt += loan
-  s.fund.closed = { turn: s.turn, need, had, from, cash, loan, left: s.대학통장 }
-  return s.fund.closed
+  const paid = { turn: s.turn, need, had, from, cash, loan, left: s.대학통장 }
+  if (s.fund) s.fund.closed = paid
+  return paid
 }
-// 결말과 앨범에서 쓰는 한 줄
+// 결말의 돈 이야기에 붙는 한 줄
 function fundEnding(s) {
   const f = s.fund?.closed
-  if (!f) return ''
-  if (!f.need) return f.had >= 100 ? `대학 통장에는 ${fundMan(f.had)} 원이 그대로 있다. 어디에 쓸지는 {아이}이/가 정하기로 했다.` : ''
-  if (f.loan) return `첫 등록금은 ${f.had ? '대학 통장을 다 털고도 모자라서 ' : ''}학자금 대출을 ${fundMan(f.loan)} 원 받아서 냈다.`
-  if (f.cash) return f.had ? '첫 등록금은 대학 통장을 다 털고 모자란 돈을 살림에서 보태서 냈다.' : '첫 등록금은 살림하는 통장에서 냈다.'
+  if (!f || !f.had) return ''
+  if (!f.need)
+    return f.had >= 100 ? `대학 통장에는 ${fundMan(f.had)} 원이 그대로 있다. 어디에 쓸지는 {아이}이/가 정하기로 했다.` : ''
+  if (f.loan) return '대학 통장을 다 털고도 모자랐다.'
   const reach = fundReach(f.left)
   return reach
-    ? `첫 등록금을 내고도 대학 통장에 ${reach[1]} 등록금이 남았다.`
-    : '첫 등록금은 대학 통장에서 냈다. 초6 봄부터 부은 돈이다.'
+    ? `등록금을 내고도 대학 통장에 ${reach[1]} 등록금이 더 남았다.`
+    : f.cash
+      ? '대학 통장을 다 털고, 모자란 돈은 살림에서 보탰다.'
+      : `${stamp({ turn: s.fund.from })}부터 부은 대학 통장에서 냈다.`
 }
 // 한 번이라도 돈을 넣은 집만 은행에 간다.
-const fundWaits = (s) => !!s.fund && !s.fund.closed?.seen && (s.fund.closed || s.fund.book.some((r) => r.n > 0))
-// 화면 없이 돌릴 때
-function autoFund(s) {
-  if (s.fund && !s.fund.closed) payFirstTuition(s)
-}
+const fundWaits = (s) => !!s.fund?.closed && !s.fund.closed.seen && s.fund.book.some((r) => r.n > 0)
 
 const storiesFund = [
   {
@@ -611,11 +606,9 @@ function fundSheet() {
 }
 // 졸업한 뒤 결말 앞에서 한 번. 한 줄씩 찍히는 통장을 보고, 첫 등록금을 낸다.
 function fundView() {
-  const rows = fundRows(s),
-    f = s.fund,
-    paid = f.closed || payFirstTuition(s)
-  save()
-  const c = s.registered != null ? colleges[s.registered] : null
+  const paid = s.fund.closed,
+    all = fundRows(s),
+    c = paid.need ? s.junior || colleges[s.registered] : null
   resetView('story')
   navBar()
   setScene(s, { place: 'bank', who: 'couple', tone: 'listen', tag: '은행 통장정리기 앞' })
@@ -623,10 +616,6 @@ function fundView() {
   $('week').innerHTML = ''
   $('stamp').innerHTML = ''
   write(typeof familyPanel === 'function' ? familyPanel(s) : '')
-  const last = c
-    ? { when: stamp(s), why: '첫 등록금' + (paid.from < paid.need ? '에 보탬' : ''), n: -paid.from, kind: 'pay', have: paid.left }
-    : null
-  const all = last && paid.from ? [...rows.filter((r) => r.kind !== 'pay'), last] : rows
   $('caption').innerHTML =
     `<div class="capHead">통장 정리</div><p class="fl-text">${tell(s, `은행 기계에 {아이} 대학 통장을 밀어 넣었다. 드르륵 소리가 나더니 ${stamp({ turn: s.fund.from })}부터 넣고 뺀 돈이 한 줄씩 찍혀 나온다.`)}</p>` +
     `<div class="fd-book fd-live">${fundTable(all, 'live')}</div>`

@@ -3252,6 +3252,7 @@ const {
       lesson = (m.tuition || 0) + (m.repeat || 0),
       fees = cost('고등학교 등록금'),
       debt = cost('대출 갚기') + cost('이자'),
+      fund = cost('대학 통장에 넣기'),
       // ‘설날 세뱃돈과 차례상’은 칸이 좁아 ‘설날’만 적는다.
       extraBill = only ? [only[0].split(/과 |와 | 세뱃| 차례/)[0], only[1]] : ['', 0]
     const parts = [
@@ -3260,7 +3261,9 @@ const {
       ['생활비', living],
       ['학원비', lesson],
       ['등록금', fees],
-      ['취미와 차비', m.spent - rent - living - lesson - fees - debt - extraBill[1]],
+      // 칸이 여덟이면 긴 이름이 한 줄에 못 선다.
+      [fees && debt && fund ? '그 밖에' : '취미와 차비', m.spent - rent - living - lesson - fees - debt - fund - extraBill[1]],
+      ['대학 통장', fund],
       ['빚 갚기', debt],
       extraBill,
     ].filter(([k, v]) => v || k === '학원비')
@@ -3300,7 +3303,7 @@ const {
       `<div class="yr-slip yr-exam"><h3>${slip.name || '성적표'}</h3>` +
       (slip.mean == null
         ? ''
-        : `<p class="yr-mean">평균 <b>${Math.round(slip.mean)}</b><span>${mark(gap, rows.length)}${than}</span></p>`) +
+        : `<p class="yr-mean"><i>평균</i> <b>${Math.round(slip.mean)}</b><span>${mark(gap, rows.length)}${than}</span></p>`) +
       (seal ? `<i class="yr-ink"${gap < 0 || slip.mean < 50 ? ' data-low' : ''}>${seal}</i>` : '') +
       `<ul>${rows
         .map((r, i) => {
@@ -3311,8 +3314,12 @@ const {
               ? `<small class="yr-parts">시험 ${Math.round(r.paper)}<br>수행 ${Math.round(r.work)}</small>`
               : ''
           // 등급은 과목 이름 옆에, 오르내린 점수는 점수 옆에 적는다. 줄이 늘면 낮은 그림 밖으로 종이가 잘린다.
-          const grade = r.grade ? ` <small>${String(r.grade).replace('쯤', '')}</small>` : ''
-          return `<li><span>${sub}${grade}</span><p><b>${r.score}</b>${mark(r.diff, i)}</p>${parts}</li>`
+          const unit = r.grade === '등급',
+            grade = r.grade ? `<small>${String(r.grade).replace('쯤', '')}</small>` : ''
+          return (
+            `<li><span>${sub}${unit ? '' : ' ' + grade}</span>` +
+            `<p><b>${r.score}</b>${unit ? grade : ''}${mark(r.diff, i)}</p>${parts}</li>`
+          )
         })
         .join('')}</ul>${slip.line ? `<p class="yr-tail">${quote(slip.line)}</p>` : ''}</div>`
     )

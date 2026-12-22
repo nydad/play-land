@@ -381,6 +381,12 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
     hear: {
       good: ['“{과목}은/는 어떻게 올린 거야?”', '{과목} 얘기를 끝까지 듣는다', '“{과목} 비결이 뭐야?” 하고 묻는다'],
       bad: ['{과목}은/는 왜 틀렸는지 듣는다', '“{과목}은/는 어디서 막혔어?”', '혼내지 않고 {과목} 얘기를 듣는다'],
+      // 약속을 못 지킨 날에는 듣고 나서 정한다
+      lost: [
+        '정하기 전에 {과목} 얘기부터 듣는다',
+        '“{과목}은/는 어디서 막혔어?” 하고 먼저 묻는다',
+        '혼내지 않고 {과목} 얘기부터 듣는다',
+      ],
     },
     fridge: {
       good: ['한가운데 붙이고 치킨을 시킨다', '“붙이자. 오늘은 치킨이다”', '냉장고에 붙이고 치킨을 시킨다'],
@@ -1059,7 +1065,7 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
             (p.chips?.length ? chipRow(mainChips(p.chips)) : '') +
             '</span>',
           (e) => p.go(e),
-          'fl-pick ed-pick' + ((p.chips?.length || 0) + (p.hint ? 1 : 0) > 2 ? ' wide' : ''),
+          'fl-pick ed-pick' + ((p.chips?.length || 0) + (p.hint || p.board ? 1 : 0) > 2 ? ' ed-wide' : ''),
         ),
       )
       .join('') +
@@ -1369,9 +1375,13 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
             ? `<em class="same">전교 평균 ${mean(slip.avg)}</em>`
             : `<em class="${swayed(gap)}">${slip.than || '지난 시험보다'} ${arrow(gap)}</em>`) +
           `<i class="ed-seal ${seal[0]}"${first ? '' : ' style="animation:none"'}>${seal[1]}<br>${seal[2]}</i></p><p class="fl-text">${text.html}</p>` +
-          (heard?.tip ? `<p class="fl-extra learn ed-tip">${icon('hand', 18)} <span>${heard.tip}</span></p>` : '') +
-          (won && !heard ? chipRow(movedChips(s, day.won.moved)) : '') +
-          (heard ? chipRow(movedChips(s, heard.moved)) : ''),
+          (heard
+            ? `<div class="ed-learnt">${chipRow(movedChips(s, heard.moved))}` +
+              (heard.tip ? `<p class="fl-extra learn">${icon('hand', 18)} <span>${heard.tip}</span></p>` : '') +
+              '</div>'
+            : won
+              ? chipRow(movedChips(s, day.won.moved))
+              : ''),
       )
       const picks = lost ? lostPicks(heard) : dayPicks(tone, low, high, star, fell)
       $('under').innerHTML = thingRow(picks, Math.min(2200, text.ms * 0.6 + (first ? 500 : 0)))
@@ -1384,7 +1394,9 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
         about = { 과목: slip.rows[tone === 'good' ? high : low].sub }
       return {
         evening: lost ? '' : fresh(s, 'say-evening-' + face, daySay.evening[face], { 과목: slip.rows[low].sub }),
-        hear: fresh(s, 'say-hear-' + face, daySay.hear[face], lost ? { 과목: five[bet.sub] } : about),
+        hear: lost
+          ? fresh(s, 'say-hear-lost', daySay.hear.lost, { 과목: five[bet.sub] })
+          : fresh(s, 'say-hear-' + face, daySay.hear[face], about),
         fridge: lost ? '' : fresh(s, 'say-fridge-' + face, daySay.fridge[face]),
       }
     }
@@ -1435,7 +1447,6 @@ const { examPlanned, examStops, examGuess, eveView, marksView, autoExamDay } = (
               {
                 art: 'hear',
                 say: day.says.hear,
-                hint: '듣고 나서 정할 수 있어요.',
                 chips: effectChips(s, tell(s, why.why.fx, why.words)),
                 go: () => {
                   day.heard = hear(s, slip, bet.sub, false)

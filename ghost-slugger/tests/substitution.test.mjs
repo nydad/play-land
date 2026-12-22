@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { GROW } from '../src/sim/build.js'
 import { CHARACTERS, ROSTER } from '../src/data/characters.js'
 import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
@@ -72,7 +73,8 @@ for (const from of ROSTER)
       assert.equal(near.hp, near.max - 1) // standard respawn push
       assert.equal(w.rng.s, seed)
       assert.equal(p.hp, w.b.maxHp)
-      assert.equal(p.hp, CHARACTERS[to].arcadeHp)
+      // the gloves are a treasure off the road, and bring a little HP with them (build.js GROW)
+      assert.equal(p.hp, CHARACTERS[to].arcadeHp + GROW)
       assert.equal(p.moves.special, CHARACTERS[to].moves.special)
       assert.equal(r.char, to)
       assert.equal(p.sheet, CHARACTERS[to].sheet)

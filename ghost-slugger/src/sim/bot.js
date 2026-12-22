@@ -932,7 +932,11 @@ export class Bot {
       return false
     }
     out.x = Math.sign(dx) || p.dir
-    if (Math.abs(dy) > 1) out.y = Math.sign(dy)
+    // a step up or down is a pass, not a grab (player.js tryGrab): in GLOVES it squares up once, then
+    // pushes straight
+    if (Math.abs(dy) < 2) pl.square = w.b.has.has('gloves')
+    else if (Math.abs(dy) > 6) pl.square = false
+    if (Math.abs(dy) > 1 && !pl.square) out.y = Math.sign(dy)
     return true
   }
   grabStep(w, p, out, threat) {

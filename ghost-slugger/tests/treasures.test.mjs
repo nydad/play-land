@@ -13,13 +13,15 @@ import { Bot, SKILLS } from '../src/sim/bot.js'
 import { RULES, rulesFor } from '../src/sim/boss.js'
 import { callPlay } from '../src/sim/showdowns.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
-import { CHASE } from '../src/sim/crew.js'
+import { CHASE, SHORT } from '../src/sim/crew.js'
 import { ahead } from '../src/sim/path.js'
+import { GROW } from '../src/sim/build.js'
 import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
 import { AHEAD } from '../src/sim/street-loot.js'
 import { lean, roadPick } from '../src/sim/tactics.js'
 import { roadGift } from '../src/sim/treasures.js'
+import { dropWave } from '../src/sim/procs.js'
 import { Repeat } from './lib/repeat.mjs'
 
 const POOL = RELICS.filter((r) => r.road)
@@ -65,6 +67,7 @@ function ring(id, foes, o = {}) {
   w.enemies.length = 0
   w.queue = []
   w.props = []
+  w.device = null
   w.items = []
   const p = w.player
   const list = foes.map(([type, dx, dy, more]) => {
@@ -108,7 +111,8 @@ test('a treasure with a price waits for STAGE 3, beside a free one, and never co
       const first = roadGift({ run: r, stage })
       assert.ok(!relicById[first.id].boss && !relicById[first.or].boss)
     }
-  assert.ok(priced > 100)
+  // most streets of the 160, not all of them
+  assert.ok(priced > 100 && priced < 145, priced)
 })
 test('nothing held is offered again, and nothing that cancels it', () => {
   for (let seed = 1; seed <= 60; seed++)
@@ -161,6 +165,17 @@ test('one left on the road comes back only when the rest are gone, and a dry poo
   assert.ok([late.id, late.or].some((id) => r.passed.includes(id)))
   for (const x of POOL) if (!r.relics.includes(x.id)) r.addRelic(x.id)
   assert.equal(roadGift({ run: r, stage: 5 }), undefined)
+})
+
+test('a treasure with a price is put to her once, and again only to fill a pair', () => {
+  const r = run({ seed: 3, stage: 5 })
+  r.passed = ['cork', 'blade', 'sandals']
+  const g = roadGift({ run: r, stage: 5 })
+  assert.ok(!relicById[g.id].boss && !relicById[g.or].boss)
+  for (const x of POOL) if (!x.boss && x.id !== 'tape') r.addRelic(x.id)
+  const last = roadGift({ run: r, stage: 5 })
+  const ids = [last.id, last.or]
+  assert.ok(ids.includes('tape') && ids.some((id) => relicById[id].boss), ids.join())
 })
 
 // ---------- on the road ----------
@@ -225,7 +240,7 @@ test('a street begun before the pair keeps its one drop and the late runner', ()
   for (let f = 0; f < 1500 && !v.run.relics.length; f++) onward(v)
   assert.equal(v.run.relics.length, 1)
   assert.ok(!v.run.passed)
-  assert.ok(CHASE.early > CHASE.exit)
+  assert.ok(SHORT.exit > CHASE.exit)
 })
 
 // ---------- the words ----------
@@ -329,6 +344,17 @@ test('PAPER CRANE slows a JUST DODGE for longer; OFF THE WALL sends a body back 
   assert.ok(list[0].fly.bounced && list[0].vx < 0)
   assert.equal(w.run.tally.t_ball, 1)
 })
+test('each treasure is a little more HP to carry it, on the street', () => {
+  const w = road({ seed: 1 })
+  const [k] = toPair(w)
+  k.loot.id = 'kunai'
+  k.pair.loot.id = 'ball'
+  const max = w.b.maxHp
+  assert.equal(w.player.hp, max)
+  for (let f = 0; f < 300 && !w.run.relics.length; f++) onward(w)
+  assert.equal(w.b.maxHp, max + GROW)
+  assert.equal(w.player.hp, max + GROW, 'a full bar stays full')
+})
 test('DUCT TAPE: something to hold at once, and a knockdown does not shake it loose', () => {
   const w = road({ seed: 1 })
   const [k] = toPair(w)
@@ -339,6 +365,29 @@ test('DUCT TAPE: something to hold at once, and a knockdown does not shake it lo
   const uses = w.player.held.uses
   w.hurt(9, null, { down: true })
   assert.equal(w.player.held?.uses, uses)
+})
+test('PRAYER BEADS: the drop shakes a wider floor, across the lanes too', () => {
+  const down = (id, dx, dy) => {
+    const { w, p, list } = ring(id, [['talgwi', dx, dy]])
+    dropWave(w, p)
+    hold(w, 6)
+    return list[0].z > 0
+  }
+  assert.ok(down(null, 24, 0))
+  assert.ok(!down(null, 24, 18) && down('beads', 24, 18))
+  assert.ok(!down(null, 58, 0) && down('beads', 58, 0))
+})
+test('CORKED BAT: a HOME RUN off half a CHARGE, and the cork flies', () => {
+  const half = (id) => {
+    const { w, p } = ring(id, [['talgwi', 60, 0]])
+    let f = 0
+    for (; f < 200 && p.charge < 0.41 * w.b.chargeSpeed; f++)
+      w.step({ ...blankFrame(), a: true, pa: f === 0 })
+    w.step({ ...blankFrame(), ra: true })
+    return { homer: !!p.atk?.homer, chips: w.fx.filter((x) => x.type === 'chip').length }
+  }
+  assert.ok(!half(null).homer)
+  assert.ok(half('cork').homer && half('cork').chips >= 5)
 })
 test('SHAMAN BLADE: the swing cuts red under half HP, and only there', () => {
   const smear = (hp) => {
@@ -402,6 +451,25 @@ test('a steady hand goes to the row of its choice; a weak one and the masher tak
       assert.equal(r.got, r.near)
     }
   }
+})
+test('a bot in WORK GLOVES goes for a heavy, and never without them', () => {
+  const grabs = (id) => {
+    let n = 0
+    for (let seed = 1; seed <= 4; seed++) {
+      const { w, p } = ring(id, [['guard', 46, 0]])
+      const bot = new Bot('expert', seed)
+      for (let f = 0; f < 90; f++) {
+        w.step(bot.frame(w))
+        if (p.st === 'grab') {
+          n++
+          break
+        }
+      }
+    }
+    return n
+  }
+  assert.ok(grabs('gloves') >= 2, String(grabs('gloves')))
+  assert.equal(grabs(null), 0)
 })
 test('what it holds it reaches for', () => {
   const s = SKILLS.average

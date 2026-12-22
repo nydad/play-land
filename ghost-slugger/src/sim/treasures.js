@@ -26,11 +26,13 @@ export function roadGift(w) {
   const flip = rng.chance(0.5)
   const clash = (a, b) => a.road.move === b.road.move || a.road.off?.includes(b.id)
   const free = order.filter((r) => !r.boss)
-  // never on a first night
-  const priced = stage >= PRICED_FROM && run.night?.n !== 1 && order.find((r) => r.boss)
+  // never on a first night, and not on every street. Each is put to her once; after that two free
+  // ones make the pair, and one she passed fills in only when there is nothing else
+  const dear = stage >= PRICED_FROM && run.night?.n !== 1 ? order.filter((r) => r.boss) : []
+  const priced = rng.chance(0.75) && dear.find((r) => !run.passed?.includes(r.id))
   const a = priced ? free.find((r) => !clash(r, priced)) : free[0]
   if (!a) return
-  const b = priced || free.find((r) => r !== a && !clash(a, r))
+  const b = priced || [...free, ...dear].find((r) => r !== a && !clash(a, r))
   const [near, far] = flip && b ? [b, a] : [a, b]
   return { type: 'relic', id: near.id, or: far?.id, road: true }
 }

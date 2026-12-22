@@ -22,15 +22,19 @@ export const CHASE = {
   coin: 1.2,
   worth: 3,
   exit: 150, // px of street left when it breaks for the door
-  early: 900, // the same, where two treasures wait up the road (street-loot.js roadStep)
+  off: 1.8,
 }
+// Where two treasures wait up the road (street-loot.js roadStep) it is off sooner. The chase is
+// shorter, so it tires sooner too and drops faster: the same purse, and as fair a catch.
+export const SHORT = { ...CHASE, run: 0.8, breath: 0.4, coin: 0.85, exit: 900, off: 2.4 }
 const HER_RUN = 170
 function chaseBrain(w, e, dt, seek) {
+  const C = w.belt.pairs ? SHORT : CHASE
   const p = w.player,
     own = HER_RUN * w.b.speed,
     gap = e.x - p.x,
     way = w.room.rest ? ahead(w) : { x: 1, y: 0 }
-  const c = (e.chase ??= { breath: CHASE.breath, coin: 0.5, bolt: 0, limp: 0, gifts: 0, t: 0 })
+  const c = (e.chase ??= { breath: C.breath, coin: 0.5, bolt: 0, limp: 0, gifts: 0, t: 0 })
   c.t += dt
   if (c.gifts !== (e.gifts || 0)) {
     c.gifts = e.gifts
@@ -39,8 +43,7 @@ function chaseBrain(w, e, dt, seek) {
   c.limp = Math.max(0, c.limp - dt)
   c.bolt = Math.max(0, c.bolt - dt)
   // off for good once the street runs out, and never part of the crowd's fight
-  const leaving = (c.off ||=
-    !w.room.rest || (!way.y && w.room.end - w.cam.x < (w.belt.pairs ? CHASE.early : CHASE.exit)))
+  const leaving = (c.off ||= !w.room.rest || (!way.y && w.room.end - w.cam.x < C.exit))
   // run past, it turns tail
   const lost = !way.y && gap < -16 && !c.limp
   if ((leaving && e.x > w.right - 12) || (!way.y && e.x < w.left + 6)) {
@@ -48,19 +51,19 @@ function chaseBrain(w, e, dt, seek) {
     w.addFx({ type: 'puff', x: e.x, y: e.y, z: 25, life: 0.3, color: '#ffe14d' })
     return
   }
-  let v = CHASE.run
+  let v = C.run
   if (lost && !leaving) v = -0.7
-  else if (leaving) v = 1.8
-  else if (c.limp > 0) v = CHASE.limp
+  else if (leaving) v = C.off
+  else if (c.limp > 0) v = C.limp
   else {
-    if (gap < CHASE.near && c.breath > 0 && !c.bolt) {
-      c.bolt = CHASE.breath / 2
+    if (gap < C.near && c.breath > 0 && !c.bolt) {
+      c.bolt = C.breath / 2
       c.breath -= c.bolt
       w.sfx('dodge')
       w.addFx({ type: 'dust', x: e.x - 8, y: e.y, life: 0.3 })
     }
-    if (c.bolt > 0) v = CHASE.bolt
-    else v *= clamp((CHASE.wait - gap) / (CHASE.wait - CHASE.lead), 0, 1)
+    if (c.bolt > 0) v = C.bolt
+    else v *= clamp((C.wait - gap) / (C.wait - C.lead), 0, 1)
   }
   v *= own
   const [lo, hi] = w.floor
@@ -84,9 +87,9 @@ function chaseBrain(w, e, dt, seek) {
   else if (c.limp > 0) e.frame = e.def.sprite[2]
   c.coin -= dt
   if (c.coin > 0 || lost || !w.room.rest || !w.onScreen(e.x, 8)) return
-  c.coin = CHASE.coin
+  c.coin = C.coin
   w.drop(e.x - 10, e.y, 'coins')
-  Object.assign(w.pickups.at(-1), { value: CHASE.worth, vx: 0 })
+  Object.assign(w.pickups.at(-1), { value: C.worth, vx: 0 })
 }
 
 export function crewBrain(w, e, dt, down, seek, startTell) {

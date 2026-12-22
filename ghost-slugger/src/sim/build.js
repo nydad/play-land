@@ -3,6 +3,11 @@ import { charmById, charmValue, duoById, DUOS, modOn } from '../data/charms.js'
 import { boonById } from '../data/boons.js'
 import { CHARACTERS } from '../data/characters.js'
 import { UPGRADES } from '../data/upgrades.js'
+import { relicById } from '../data/relics.js'
+
+// MAX HP with each treasure off the road (sim/treasures.js). They change a move and add no numbers,
+// so this stands in for the HP and healing of the plain ones they pushed off the street.
+export const GROW = 6
 
 export function computeBuild(run) {
   const ch = CHARACTERS[run.char]
@@ -78,6 +83,7 @@ export function computeBuild(run) {
   if (h('gale')) s.flyMul *= 1.5
   // relics
   if (h('pouch')) s.maxHp += 25
+  if (run.arcade) s.maxHp += GROW * run.relics.filter((id) => relicById[id]?.road).length
   if (h('claw')) s.crit += 0.15
   if (h('coin')) s.coinMul += 0.4
   if (h('beads')) {

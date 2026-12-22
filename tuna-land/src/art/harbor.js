@@ -133,7 +133,7 @@ function crateTexture(gold) {
 }
 
 function crateGeometry() {
-  const geo = new RoundedBoxGeometry(CRATE_W, CRATE_H, CRATE_D, 1, 0.03).toNonIndexed();
+  const geo = new RoundedBoxGeometry(CRATE_W, CRATE_H, CRATE_D, 1, 0.03);
   for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal') geo.deleteAttribute(k);
   const pos = geo.attributes.position;
   const nrm = geo.attributes.normal;

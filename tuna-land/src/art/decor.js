@@ -290,7 +290,8 @@ function make(kind, seed) {
 }
 
 // pick(줄): 이 줄을 세울지(없으면 다). 순번은 목록 전체의 순번 그대로라 골라 세워도 모양(씨앗)이 같다
-function build(list, obstacles, pick = null) {
+// game을 주면 등불 기둥의 불을 분위기(render/mood.js)에 등록한다: 노을부터 둘레를 비춘다
+function build(list, obstacles, pick = null, game = null) {
   const root = new THREE.Group();
   list.forEach((row, i) => {
     if (pick && !pick(row)) return;
@@ -300,6 +301,7 @@ function build(list, obstacles, pick = null) {
     o.rotation.y = ry;
     root.add(o);
     if (r) obstacles.push({ x, z, r });
+    if (game && kind === 'lantern') game.mood.addLamp({ x: x + Math.cos(ry) * 0.38, y: DECK_Y + 1.92, z: z - Math.sin(ry) * 0.38, w: 1.1, r: 5.8 });
   });
   root.traverse((o) => {
     if (o.isMesh) {
@@ -339,7 +341,7 @@ export function buildDecor(game) {
   // 같은 씨앗의 1~3단계 판이 그대로이게 짓는 차례와 묶음을 지킨다. three 물체의 uuid는 Math.random을 쓰고
   // 장애물 차례는 미끄러지는 길을 정한다. 'w'(3단계 다리 어귀) 소품도 처음에는 바탕 묶음에 넣는다.
   const baseObs = [];
-  let base = build(LAYOUT, baseObs, (row) => row[5] !== 'ne');
+  let base = build(LAYOUT, baseObs, (row) => row[5] !== 'ne', game);
   game.scene.add(base);
   game.obstacles.push(...baseObs);
   // 축제 때 치우는 북동쪽 구석 소품(생선 상자): 따로 세우고 장애물도 따로 들고 있다
@@ -393,21 +395,21 @@ export function buildDecor(game) {
     },
     // 남쪽 마당이 열릴 때 소품을 붙인다
     addYard(animate) {
-      const y = build(YARD, game.obstacles);
+      const y = build(YARD, game.obstacles, null, game);
       game.scene.add(y);
       if (animate) game.popIn(y, 0.6);
       return y;
     },
     // 부두 시장이 열릴 때 구석에 상자·통·랜턴을 둔다
     addMarket(animate) {
-      const y = build(MARKET_PROPS, game.obstacles);
+      const y = build(MARKET_PROPS, game.obstacles, null, game);
       game.scene.add(y);
       if (animate) game.popIn(y, 0.6);
       return y;
     },
     // 요리 마당이 열릴 때 새 울타리 모서리에 랜턴을 세운다
     addYard2(animate) {
-      const y = build(YARD2, game.obstacles);
+      const y = build(YARD2, game.obstacles, null, game);
       game.scene.add(y);
       if (animate) game.popIn(y, 0.6);
       return y;

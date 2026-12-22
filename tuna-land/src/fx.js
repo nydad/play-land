@@ -21,6 +21,7 @@ export class Tweens {
   constructor() {
     this.flights = [];
     this.anims = [];
+    this.squashed = 0;
   }
 
   // 부모 로컬 좌표 기준으로 포물선 비행. 부모가 움직여도(플레이어 품) 따라간다.
@@ -46,6 +47,14 @@ export class Tweens {
   }
 
   cancel(obj, snap = false) {
+    // 내려앉아 눌리던 것은 제 크기로 돌려놓고 다음 일을 한다(fly가 지금 크기를 출발 크기로 읽는다)
+    const q = obj.userData._squash;
+    if (q) {
+      q.dead = true;
+      obj.userData._squash = null;
+      obj.scale.setScalar(1);
+      this.squashed--;
+    }
     const f = obj.userData._flight;
     if (!f) return;
     f.dead = true;
@@ -55,6 +64,22 @@ export class Tweens {
       if (f.toQ) obj.quaternion.copy(f.toQ);
       if (f.toS != null) obj.scale.setScalar(f.toS);
     }
+  }
+
+  // 더미에 내려앉은 물건이 살짝 눌렸다 펴진다(그림만. 한꺼번에 너무 많이 돌리지 않는다)
+  squash(obj, amp = 0.24) {
+    if (this.squashed >= 14 || obj.userData._squash) return;
+    this.squashed++;
+    obj.userData._squash = this.animate(0.17, (k) => {
+      const s = Math.sin(k * Math.PI) * amp;
+      obj.scale.set(1 + s * 0.45, 1 - s, 1 + s * 0.45);
+    }, {
+      onDone: () => {
+        obj.userData._squash = null;
+        obj.scale.setScalar(1);
+        this.squashed--;
+      },
+    });
   }
 
   animate(dur, fn, { delay = 0, onDone = null, ease: e = ease.linear } = {}) {

@@ -113,8 +113,11 @@ export class Land extends StageModule {
 
   // 임시: 바다 놀이가 없는 동안 봇 판(tests: stagesmoke·끝까지 가는 판)이 게임을 끝낼 수 있게, 봇이 켜져 있으면 때마다 친구를 하나 준다.
   // 봇의 decide()는 안내 힌트도 부르므로(사람 판) botIntents가 아니라 여기서 한다. 바다 놀이가 들어오면 지운다.
+  // 살 순서(route)를 받은 봇은 그 순서의 다음 것이 놀이기구일 때만 친구를 받는다(빈 순서면 아무것도 열지 않는다)
   botPlay(dt) {
     if (this.friends >= RIDES.length) return;
+    const { route } = this.game.autopilot;
+    if (route && route.find((id) => !this.game.unlocked.has(id)) !== RIDES[this.friends]) return;
     this.botT += dt;
     if (this.botT < BOT_EVERY) return;
     this.botT = 0;

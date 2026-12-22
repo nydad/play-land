@@ -293,7 +293,6 @@ export class UI {
     if (txt !== this.el.moneyNum.textContent) this.el.moneyNum.textContent = txt;
   }
 
-  // gained: 이번에 번 돈(클수록 크게 튄다). force: 돈다발을 다 주운 마무리처럼 꼭 보여야 하는 튀김
   // 챙긴 돈이 돈 알약으로 날아간다: from(월드 자리)에서 지폐 몇 장이 곡선을 그리며 들어가고, 닿을 때마다 알약이 튄다.
   // 돈 자체는 이미 더해져 있다(그림만). 노드 스물넷을 돌려 쓴다
   flyMoney(from, gained) {
@@ -333,6 +332,7 @@ export class UI {
     }
   }
 
+  // gained: 이번에 번 돈(클수록 크게 튄다). force: 돈다발을 다 주운 마무리처럼 꼭 보여야 하는 튀김
   bumpMoney(gained = 0, force = false) {
     if (this.headless) return;
     const m = this.el.money;
@@ -802,7 +802,6 @@ export class UI {
     return out;
   }
 
-  // force: floatMute 둘레여도 띄운다(줄다리기 자신의 글)
   thinWarns(edged) {
     const warns = this.warns || (this.warns = []);
     warns.length = 0;
@@ -829,6 +828,7 @@ export class UI {
     }
   }
 
+  // force: floatMute 둘레여도 띄운다(줄다리기 자신의 글)
   floatText(pos, html, cls = '', force = false) {
     if (this.headless || (!force && this.hush())) return;
     // floatMute { x, z, r }: 대왕 고래 줄다리기 동안 플레이어 둘레의 판매 숫자가 '놓아요!' 말풍선을 가리지 않게(whale.js가 켜고 끈다)

@@ -212,7 +212,13 @@ export default async function ({ open, check, base, browser }) {
       g.updateStatus = () => {};
       g.ui.setStatus({ late: true, rate: '1분에 $1,234,567', ev4: '파티 타임 0:42', order: '주문 썰매 김밥 12', gourmet: '미식가 3' });
     });
-    await page.waitForTimeout(1500);
+    // 띠는 딱지가 뜬 다음 프레임부터 0.25초 미끄러진다. 소프트웨어 렌더링은 한 프레임이 0.5초를 넘기도 해서 시간 대신 그려진 프레임을 센다
+    await page.evaluate(() => new Promise((done) => {
+      let n = 0;
+      const t0 = performance.now();
+      const step = () => (++n >= 6 && performance.now() - t0 >= 1500 ? done() : requestAnimationFrame(step));
+      requestAnimationFrame(step);
+    }));
     const m = await page.evaluate(`({ todo: ${rectOf('#todo')}, goal: ${rectOf('#goal')}, status: ${rectOf('#status')}, money: ${rectOf('#money')}, buttons: ${rectOf('.hud-buttons')},
       rows: [...document.querySelectorAll('#todo .todo-t')].map((t) => t.scrollWidth <= t.clientWidth + 1), vw: innerWidth })`);
     const hit = (a, b) => !!a && !!b && a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];

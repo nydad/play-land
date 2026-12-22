@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { setShadowDir } from '../fx.js';
 import { STAGES } from '../config.js';
 import { tunaMaterials } from '../art/tuna.js';
-import { MOOD, M_BASE, M_RIM, M_FOG, M_FOGR, M_SHADE, M_SUN, M_LAMP, M_LAMPC, LAMPS } from './shade.js';
+import { MOOD, M_BASE, M_RIM, M_FOG, M_FOGR, M_SHADE, M_SUN, M_LITE, M_LAMP, M_LAMPC, LAMPS } from './shade.js';
 
 // 색은 '#rrggbb', 수는 수, 방향은 [x, y, z]
 //   sun·sunI·dir 해 / sky·ground·hemiI 하늘빛 / env 반사 / deep·mid·shallow·foam 바다 / top·high·low 하늘(위·가운데·지평선)
@@ -87,6 +87,8 @@ const FLAT = Object.fromEntries(Object.entries(MOODS).map(([k, v]) => [k, flat(v
 const KEYS = Object.keys(MOODS.camp);
 // 4단계 밤의 깊이: 문을 연 직후, 친구 하나, 둘, 셋
 const NIGHT = [0.15, 0.5, 0.85, 1];
+// 가벼운 그림(가장 낮은 화질)에서 켜는 등불 수
+const LITE_LAMPS = 3;
 const copy = (from) => Object.fromEntries(KEYS.map((k) => [k, from[k].slice()]));
 
 export class Mood {
@@ -198,6 +200,14 @@ export class Mood {
     if (this.dirty) this.apply();
     MOOD[M_BASE + 2] = t;
     const g = this.g;
+    // 후처리를 다 내렸거나 아예 없는 기기는 픽셀마다 드는 셈도 줄인다
+    const lite = !g.post || g.lowGeo || g.post.level >= 3;
+    if (lite !== this.lite) {
+      this.lite = lite;
+      MOOD[M_LITE] = lite ? 1 : 0;
+      this.dirty = true;
+      this.lampT = 0;
+    }
     const c = this.cur;
     // 안개는 카메라 거리의 배수다(세로 화면은 카메라가 더 멀다)
     const d = g.camDist * (g.camZoom || 1);
@@ -218,7 +228,7 @@ export class Mood {
   // 화면 가운데에서 가까운 등불부터 여덟. 자리가 바뀌는 칸은 어두워졌다가 새 자리에서 밝아진다(툭 튀지 않게)
   pickLamps() {
     const T = this.g.camTarget;
-    const n = this.g.mobile ? 5 : LAMPS;
+    const n = this.lite ? LITE_LAMPS : this.g.mobile ? 5 : LAMPS;
     const list = this.lamps;
     for (const l of list) l.d = Math.hypot(l.x - T.x, l.z - T.z) + (l.slot >= 0 ? -1.5 : 0);
     const near = list.filter((l) => l.d < 26 && (!l.on || l.on())).sort((a, b) => a.d - b.d).slice(0, n);
@@ -260,7 +270,7 @@ export class Mood {
       MOOD[q] = l.c[0];
       MOOD[q + 1] = l.c[1];
       MOOD[q + 2] = l.c[2];
-      MOOD[q + 3] = l.r;
+      MOOD[q + 3] = 1 / (l.r * l.r * 1.08);
       if (MOOD[o + 3] > 0.002) top = i + 1;
     }
     MOOD[M_FOGR + 3] = top;
@@ -289,7 +299,7 @@ export class Mood {
     };
     MOOD[M_BASE] = c.ramp[0];
     MOOD[M_BASE + 1] = c.glow[0];
-    MOOD[M_BASE + 3] = c.cloud[0];
+    MOOD[M_BASE + 3] = this.lite ? 0 : c.cloud[0];
     put(M_RIM, c.rim, c.rimI[0]);
     put(M_FOG, c.fog, c.fogM[0]);
     MOOD[M_FOGR + 2] = c.flat[0];

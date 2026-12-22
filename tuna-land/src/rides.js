@@ -228,7 +228,7 @@ export class Sequence {
 }
 
 // 지금 자리에서 to까지 폴짝 뛴다
-export class Hop {
+class Hop {
   constructor(park, to, { dur = 0.7, high = 1.6, zoom = 1.15 } = {}) {
     this.park = park;
     this.to = to;
@@ -914,9 +914,9 @@ class SwingShow extends Show {
     return false;
   }
 
-  // 화면과 얼굴이 플레이어의 의자를 따라 도는 정도. 타고 내릴 때는 걷는 화면이 보는 쪽(FACE_YAW)에 있다
+  // 화면과 얼굴이 플레이어의 의자를 따라 도는 정도. 타고 내릴 때는 걷는 화면이 보는 쪽(FACE_YAW)에 있다. 동작 줄이기에서는 돌지 않고 앞에 서서 본다
   get follow() {
-    if (!this.lead || !this.on || this.phase !== 'run') return 0;
+    if (this.g.reduceMotion || !this.lead || !this.on || this.phase !== 'run') return 0;
     return smooth(this.t / 1.6) * (this.stop ? 1 - smooth((this.stop.t / this.stop.dur) * 1.2) : 1);
   }
 
@@ -969,16 +969,16 @@ class SwingShow extends Show {
     const [cx, cz] = PARK.swing;
     const up = portrait(this.g);
     const view = DOCK[1];
-    if (this.g.reduceMotion) return view;
     const r = up ? 13.4 : 12;
     if (this.t < 0.1) this.orbit = FACE_YAW;
+    const calm = this.g.reduceMotion;
     const k = this.follow;
     this.orbit += wrap(lerp(FACE_YAW, FACE_YAW + wrap(this.dir(0) - 0.24 - FACE_YAW), k) - this.orbit) * (1 - Math.exp(-dt * lerp(4, 24, k)));
     const a = this.orbit;
-    const y = seatY(this.lift[0]);
+    const y = calm ? 3 : seatY(this.lift[0]);
     this.eye.set(cx + Math.sin(a) * r, DECK_Y + 6.4 + (y - 3) * 0.42, cz + Math.cos(a) * r);
     this.look.set(cx - Math.sin(a) * 1.2, DECK_Y + 3.1 + (y - 3) * 0.4, cz - Math.cos(a) * 1.2);
-    return { ...view, eye: this.eye, look: this.look, fov: up ? 62 : 48, roll: -0.05 * (this.w / SWING.spin) };
+    return { ...view, eye: this.eye, look: this.look, fov: up ? 62 : 48, roll: calm ? 0 : -0.05 * (this.w / SWING.spin) };
   }
 }
 

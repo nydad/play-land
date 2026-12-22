@@ -50,7 +50,9 @@ function scheduledTasks(s, turn = s.turn) {
   if (y < 9 && m === 7) task('holiday', 2)
   if (y < 9 && m === 10) task('stageday', y >= 4 ? 3 : 2)
   if (y < 9 && m === 2) task('photo', 3)
+  // 고2 4월 발표는 7월 성적표의 사회 수행평가로 돌아온다.
   if (y === 5 && m === 5) task('rubric', 2)
+  if (y === 8 && m === 4) task('rubric', 1)
   if (y === 7 && m === 6) task('experiment', 2)
   if (y === 6 && m === 12) task('school', 1)
   if (y === 6 && m === 2) task('placement', 0)
@@ -61,6 +63,7 @@ function scheduledTasks(s, turn = s.turn) {
   if (y === 9 && m === 5) task('recommend', 2)
   if (y >= 9) {
     if (m === 6) task('mock', 0)
+    if (m === 10) task('pray', 2)
     if (m === 9) {
       task('mock', 0)
       task('apply', 1)
@@ -116,6 +119,7 @@ const agendaNames = {
   recommend: '학교장 추천',
   mock: '모의고사',
   apply: '수시 원서',
+  pray: '빌기라도 하는 날',
   exam: '수능',
   interview: '면접',
   essay: '논술',
@@ -732,6 +736,7 @@ function autoItem(s, item, policy = plainPolicy) {
     case 'rubric':
       applyEffects(s, '표현+2 꾸준+2 의욕+2')
       s.portfolio += 0.6
+      s.flags.presentation = 1 + Math.floor(roll(s, 'auto/rubric') * 3)
       break
     case 'experiment':
       s.flags.labReport = labComponents(s, 7)
@@ -740,7 +745,7 @@ function autoItem(s, item, policy = plainPolicy) {
     case 'rush':
       if (roll(s, 'auto/rush') < 0.5) {
         s.flags.classUntil = s.turn + 5
-        s.flags.classSubject = 1
+        s.flags.classSubject = [0, 1, 2].sort((a, b) => s[skills[a]] - s[skills[b]])[0]
       }
       break
     case 'recommend':

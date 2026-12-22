@@ -312,7 +312,9 @@ for (const file of files.filter((f) => f !== 'feed.js')) {
     if (e.if && typeof e.if !== 'function') errors.push(`${at}: if는 함수여야 한다`)
     checkKey(at, 'topic', e.topic, false)
     checkKey(at, 'place', e.place, false)
-    checkKey(at, 'who', e.who, false)
+    // 누가 나오는지는 집 형편에 따라 달라질 수 있다.
+    for (const who of typeof e.who === 'function' ? new Set(turns.slice(0, 12).flatMap((n) => [0, 1, 2, 3, 4, 5].map((i) => e.who(sampleState(n, i))))) : [e.who])
+      checkKey(at, 'who', who, false)
     checkKey(at, 'face', e.face)
     checkKey(at, 'tone', e.tone)
     checkKey(at, 'alarm', e.alarm)

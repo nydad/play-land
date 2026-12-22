@@ -311,7 +311,7 @@ const alarmWords = {
 function arrive(item) {
   const e = item.kind === 'story' ? storyOf(item.id) : null
   const [pic, noise, words] = alarmWords[e?.alarm || (e ? 'talk' : 'calendar')] || alarmWords.talk
-  const who = typeof e?.who === 'function' ? e.who(s) : e?.who
+  const who = e && castOf(s, e)
   const text =
     item.kind === 'season' ? seasons[seasonOf(s)] + '이 왔다' : e ? words(s, who) : agendaNames[item.kind] || words(s)
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]

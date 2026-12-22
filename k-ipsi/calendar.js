@@ -333,9 +333,11 @@ const likes = (s, mark) => tastes[mark]?.(s.temper) ?? 0
 const adultsOnly = new Set(
   'couple partnerOnly meOnly grandmaMe choi moms boss neighborDad teacherM teacherMe consultant cook none prayer'.split(' '),
 )
-const childCares = (e, p) =>
+// 누가 나오는지는 집 형편에 따라 달라질 수 있다. 따로 지내는 짝은 그 자리에 없다.
+const castOf = (s, e) => (typeof e.who === 'function' ? e.who(s) : e.who)
+const childCares = (s, e, p) =>
   (e.level || 0) < 2 &&
-  (!adultsOnly.has(p.who || e.who) || readEffects(p.fx).some(([k]) => (statOwner[k] || 'bond') === 'bond'))
+  (!adultsOnly.has(p.who || castOf(s, e)) || readEffects(p.fx).some(([k]) => (statOwner[k] || 'bond') === 'bond'))
 // 아이가 좋아하는 방식이면 덤이 붙고, 싫어하는 방식이면 그만큼 깎인다.
 const likeFx = { 1: '신뢰+1.5 의욕+1', '-1': '신뢰-1.5 스트레스+1' }
 // 두 번에 나눠 움직인 수치를 하나로 더한다.
@@ -427,11 +429,11 @@ function openStory(s, item) {
       say: tell(s, p.say),
       mark: p.mark,
       // 아이가 좋아하거나 싫어하는 줄 알게 된 방식은 그 몫까지 넣어 보여 준다.
-      chips: effectChips(s, [p.fx, childCares(e, p) && likeFx[s.known[p.mark]]].filter(Boolean).join(' ')),
+      chips: effectChips(s, [p.fx, childCares(s, e, p) && likeFx[s.known[p.mark]]].filter(Boolean).join(' ')),
       why: pickReason(s, p),
       risk: riskOf(s, p) > 0.02,
       board: p.board ? tell(s, boardWords(s, p.board)) : '',
-      like: (childCares(e, p) && s.known[p.mark]) || 0,
+      like: (childCares(s, e, p) && s.known[p.mark]) || 0,
     }))
     .sort((a, b) => seat[a.i] - seat[b.i])
   // 돈이 없어 모두 막히면 가장 싼 길은 열어 둔다.
@@ -449,7 +451,7 @@ function openStory(s, item) {
     lines: (lines || []).map((l) => (Array.isArray(l) ? [tell(s, l[0]), typeof l[1] === 'number' ? l[1] : tell(s, l[1])] : tell(s, l))),
     place: e.place,
     tag: tell(s, e.tag || ''),
-    who: e.who,
+    who: castOf(s, e),
     face: e.face || '',
     tone: e.tone || '',
     alarm: e.alarm || 'talk',
@@ -516,7 +518,7 @@ function choose(s, item, i) {
   const times = s.count[e.id] || 0
   const slipped = roll(s, 'risk/' + e.id + i + '/' + times) < riskOf(s, p)
   const r = slipped ? { ...p.risk, flag: p.risk.flag ?? p.flag, next: p.risk.next ?? p.next } : p
-  const cares = childCares(e, p),
+  const cares = childCares(s, e, p),
     like = cares ? likes(s, p.mark) : 0,
     moved = joinMoved(applyEffects(s, r.fx), applyEffects(s, likeFx[like]))
   const learned = cares ? learn(s, p.mark) : null
@@ -542,7 +544,7 @@ function choose(s, item, i) {
   s.topics = s.topics.slice(-8)
   if (e.crisis) s.flags.lastCrisis = s.turn
   const entry = note(s, view.title, say.replace(/[“”]/g, '') + ' → ' + then, r.place || e.place, !!e.photo)
-  if (e.photo) Object.assign(entry, { who: r.who || e.who, face: r.face || p.face || e.face || '' })
+  if (e.photo) Object.assign(entry, { who: r.who || castOf(s, e), face: r.face || p.face || e.face || '' })
   const at = s.queue.indexOf(item)
   if (at >= 0) s.queue.splice(at, 1)
   const mini = slipped ? p.risk.mini : p.mini
@@ -559,7 +561,7 @@ function choose(s, item, i) {
     mini: mini || '',
     face: r.face || (slipped ? '' : p.face) || e.face || '',
     tone: r.tone || p.tone || e.tone || '',
-    who: r.who || p.who || e.who,
+    who: r.who || p.who || castOf(s, e),
     place: r.place || p.place || e.place,
     // 자리를 옮기지 않았으면 처음 장면의 이름표를 그대로 쓴다.
     tag: tell(s, r.tag || (slipped && r.place ? '' : p.tag) || (r.place || p.place ? '' : e.tag) || ''),
@@ -579,6 +581,8 @@ function findCrisis(s) {
     // 같은 고비를 세 번 네 번 겪게 하지는 않는다.
     if ((s.count[e.id] || 0) >= (e.gap < 20 ? 3 : 2)) return false
     if (rest < [0, 5, 3, 1][e.level || 1]) return false
+    // 고3 10월은 원서 뒤 할 일과 기도만으로도 바쁘다. 급하지 않은 고비는 미룬다.
+    if (year(s) === 9 && monthInSchool(s) === 7 && (e.level || 1) < 2) return false
     return !!e.crisis(s)
   })
   if (!ready.length) return null
@@ -606,7 +610,7 @@ function nudgeList(s) {
       chips: effectChips(s, n.fx),
       why: pickReason(s, n),
       risk: riskOf(s, n) > 0.02,
-      like: (childCares(n, n) && s.known[n.mark]) || 0,
+      like: (childCares(s, n, n) && s.known[n.mark]) || 0,
     }))
 }
 function nudge(s, id) {
@@ -616,7 +620,7 @@ function nudge(s, id) {
     times = s.count['n:' + id] || 0
   const slipped = roll(s, 'nudge/risk/' + id) < riskOf(s, raw),
     r = slipped ? raw.risk : raw
-  const cares = childCares(raw, raw),
+  const cares = childCares(s, raw, raw),
     like = cares ? likes(s, raw.mark) : 0,
     moved = joinMoved(applyEffects(s, r.fx), applyEffects(s, { 1: '신뢰+1 의욕+1', '-1': '신뢰-1' }[like])),
     learned = cares ? learn(s, raw.mark) : null

@@ -2,6 +2,9 @@
 // icon: a cell of the icon atlas (scripts/art.mjs; 16 and 17 are re-graded copies so no two
 // treasures share a picture), 'coin' for the 엽전 drawn by src/view/coin.js, or a name drawn as
 // pixels by src/view/relicart.js (the ones that came after the atlas).
+// street: the words the road and BUILD use on the street, what the hand does and what it costs.
+// road: one of the pair before a boss (sim/treasures.js). move: the move it changes, so a pair never
+// names the same one twice; off: what it cancels, or what cancels it; fans: whose kit plays to it.
 export const RELICS = [
   { id: 'pouch', icon: 4, name: '복주머니', en: 'LUCKY POUCH', desc: '최대 HP +25', price: 150 },
   {
@@ -31,6 +34,8 @@ export const RELICS = [
     en: 'PRAYER BEADS',
     desc: '공중 내려찍기 피해 +60% · 충격파 2배',
     price: 160,
+    street: '내려찍기 충격파가 2배',
+    road: { move: 'air', fans: ['taejin', 'sori'] },
   },
   {
     id: 'kunai',
@@ -39,6 +44,8 @@ export const RELICS = [
     en: 'THROWING KNIFE',
     desc: 'DODGE ATTACK에 비수 2개가 함께 날아간다',
     price: 160,
+    street: 'DODGE ATTACK에 비수 2개',
+    road: { move: 'dodge', fans: ['taejin', 'sori'] },
   },
   {
     id: 'soda',
@@ -55,6 +62,8 @@ export const RELICS = [
     en: 'OFF THE WALL',
     desc: '날린 적이 화면 끝에서 튕겨 돌아온다',
     price: 170,
+    street: '날린 적이 벽에서 튕겨 온다',
+    road: { move: 'launch', fans: ['danbi', 'gangsoe'] },
   },
   {
     id: 'mask',
@@ -65,7 +74,16 @@ export const RELICS = [
     desc: 'SP 획득 +40% · 전투마다 SP +0.5',
     price: 180,
   },
-  { id: 'crane', icon: 5, name: '종이학', en: 'PAPER CRANE', desc: 'JUST DODGE 판정 +60%', price: 150 },
+  {
+    id: 'crane',
+    icon: 5,
+    name: '종이학',
+    en: 'PAPER CRANE',
+    desc: 'JUST DODGE 판정 +60%',
+    price: 150,
+    street: 'JUST DODGE 넓게 · 더 오래 느려진다',
+    road: { move: 'dodge', off: ['sandals'], fans: ['taejin', 'sori'] },
+  },
   {
     id: 'bento',
     icon: 12,
@@ -102,6 +120,8 @@ export const RELICS = [
     en: "CATCHER'S MITT",
     desc: 'SWEET SPOT 판정 2배 · CHARGE 속도 +25%',
     price: 160,
+    street: 'SWEET SPOT 2배 · 놓쳐도 또 온다',
+    road: { move: 'charge', off: ['cork'], fans: ['danbi', 'sori'] },
   },
   {
     id: 'gloves',
@@ -110,6 +130,8 @@ export const RELICS = [
     en: 'WORK GLOVES',
     desc: '던지기 피해 +60% · 날린 적 충돌 피해 +30%',
     price: 150,
+    street: '덩치도 잡아 던진다',
+    road: { move: 'throw', fans: ['gangsoe', 'danbi'] },
   },
   {
     id: 'spikes',
@@ -118,6 +140,8 @@ export const RELICS = [
     en: 'SPIKED CLEATS',
     desc: 'POUND와 내려찍기 피해 +80% · 이동 속도 +5%',
     price: 150,
+    street: 'POUND에 옆 놈까지 뜬다',
+    road: { move: 'pound', fans: ['gangsoe', 'danbi'] },
   },
   {
     id: 'horn',
@@ -134,6 +158,8 @@ export const RELICS = [
     en: 'DUCT TAPE',
     desc: '주운 물건 사용 횟수 +2 · 물건 피해 +40%',
     price: 140,
+    street: '든 물건은 안 놓친다 · 사용 +2',
+    road: { move: 'item', fans: ['danbi', 'sori'] },
   },
   { id: 'honey', icon: 'honey', name: '꿀단지', en: 'HONEY POT', desc: '모든 회복 +50%', price: 170 },
   {
@@ -162,6 +188,8 @@ export const RELICS = [
     en: 'CORKED BAT',
     desc: '반만 모아도 HOME RUN · SWEET SPOT 없음',
     price: 200,
+    street: '반만 모아도 HOME RUN · SWEET SPOT 없음',
+    road: { move: 'charge', off: ['mitt'], fans: ['danbi', 'gangsoe'] },
   },
   {
     id: 'blade',
@@ -171,6 +199,8 @@ export const RELICS = [
     en: 'SHAMAN BLADE',
     desc: 'HP 절반 아래에서 피해 +40% · 회복 -50%',
     price: 200,
+    street: 'HP 절반 아래 피해 +40% · 회복 절반',
+    road: { move: 'blood' },
   },
   {
     id: 'sandals',
@@ -180,6 +210,8 @@ export const RELICS = [
     en: 'STRAW SANDALS',
     desc: 'DODGE +2 · JUST DODGE 없음',
     price: 200,
+    street: 'DODGE +2 · JUST DODGE 없음',
+    road: { move: 'dodge', off: ['crane', 'iron_dodge'], fans: ['taejin', 'sori'] },
   },
 ]
 export const relicById = Object.fromEntries(RELICS.map((r) => [r.id, r]))

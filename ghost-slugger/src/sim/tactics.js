@@ -1,6 +1,8 @@
 // The demo and balance harness steer the same four buttons as a player.
 // A route is chosen once per visible signal. Misses, interrupts and an
 // abandoned attempt all return the controls to ordinary combat.
+import { relicById } from '../data/relics.js'
+
 const steer = (distance, dead = 2) => (Math.abs(distance) > dead ? Math.sign(distance) : 0)
 const approach = (p, o, dx = 25, dy = 3) => ({ x: steer(o.x - p.x, dx), y: steer(o.y - p.y, dy) })
 
@@ -234,8 +236,54 @@ export function readLanding(bot, w) {
   return { x: Math.sign(near.x - p.x) || p.dir, y: steer(near.y - p.y, 16), a: !bot.prev.a }
 }
 
+// A pair on the road: a steady hand reads both and runs to the one it would use, by how often it
+// makes that move and whose kit plays to it. A weaker one never looks: it runs on through the nearer.
+const HABIT = {
+  charge: (s) => s.charge * 1.4,
+  launch: (s) => 0.3 + s.charge * 0.5,
+  throw: (s) => s.grab * 0.7,
+  pound: (s) => s.pound * 0.7,
+  air: (s) => s.air * 1.5,
+  dodge: (s) => 0.15 + s.dodgeAtk * 0.65,
+  item: (s) => s.special * 0.6,
+  blood: () => 0.5,
+}
+export function roadPick(bot, w) {
+  const k = w.pickups.find((k) => k.road != null && !k.other && !k.gone)
+  if (!k?.pair || !bot.s.safe || k.t < bot.s.react + 0.5) return
+  const taste = ({ loot }) => {
+    const { move, fans } = relicById[loot.id].road
+    return (HABIT[move](bot.base) * (fans?.includes(w.run.char) ? 1.4 : 1)) ** 2
+  }
+  const a = taste(k)
+  return bot.chance(k, 'road', a / (a + taste(k.pair))) ? k : k.pair
+}
+
+// What it carries changes what it reaches for: the move a treasure works on comes out more often.
+const LEAN = {
+  cork: { charge: 1.9, early: 0 },
+  mitt: { charge: 1.7 },
+  ball: { charge: 1.4 },
+  beads: { air: 1.8 },
+  spikes: { pound: 1.5 },
+  kunai: { dodgeAtk: 1.6 },
+  crane: { perfect: 1.9 },
+  sandals: { perfect: 0 }, // no JUST DODGE to wait for
+}
+export function lean(base, has) {
+  const s = { ...base }
+  for (const id in LEAN) if (has.has(id)) for (const k in LEAN[id]) s[k] = Math.min(0.97, s[k] * LEAN[id][k])
+  return s
+}
+
 export function takeLane(bot, w, out) {
   const b = w.belt
+  const to = w.phase === 'go' && roadPick(bot, w)
+  if (to) {
+    out.x = 1
+    out.y = steer(to.y - w.player.y, 6)
+    return
+  }
   if (!b?.fork || !(w.phase === 'go' || b.rushing) || w.time - b.fork.since < bot.s.react) return
   const a = b.fork
   const p = w.player

@@ -28,10 +28,11 @@ export const FEATS = [
   // the event's, for old saves.
   { id: 'dueok', en: 'CLUB SEIZED', kr: '두억시니를 HOME RUN으로 끝낸다', unlock: ['relic', 'cursedbat'] },
   { id: 'moonlit', en: 'MOONLIT', kr: 'CONTINUE 없이 월하까지 이긴다', unlock: ['relic', 'crane'] },
-  { id: 'srank', en: 'RANK S', kr: 'STAGE 4부터 RANK S 다섯 번', n: 5, unlock: ['relic', 'fang'] },
+  // these two opened RED STITCH and MVP STAR, which left the street with the other plain numbers
+  { id: 'srank', en: 'RANK S', kr: 'STAGE 4부터 RANK S 다섯 번', n: 5, title: 'ACE', tier: 4.5 },
   { id: 'bounty', en: 'BOUNTY HUNTER', kr: '한 판에 현상범 5명', n: 5, unlock: ['duo', 'thunderrun'] },
   { id: 'fullset', en: 'FULL SET', kr: 'CREDIT 하나로 야구 카드 다섯 장', unlock: ['duo', 'legion'] },
-  { id: 'score300', en: '600K', kr: 'CREDIT 하나로 600,000점', n: 600000, unlock: ['relic', 'star'] },
+  { id: 'score300', en: '600K', kr: 'CREDIT 하나로 600,000점', n: 600000, title: 'SLUGGER', tier: 3.5 },
   { id: 'toad', en: 'GOLD TOAD', kr: '한 판에 금두꺼비 셋', n: 3, title: 'LUCKY', tier: 1 },
   {
     id: 'watch',
@@ -65,8 +66,8 @@ export function lockedIds(feats = profile.feats, scout = profile.scout) {
   )
 }
 // DOJO SCOUT opens these early, one a level, in this order: the charms and treasures behind feats
-// of play style. The ones that crown a feat of mastery (MOONLIT, 600K) and the duos stay earned.
-export const SCOUT = ['bigfly', 'wallball', 'matador', 'srank', 'fifty', 'backatyou']
+// of play style. The one that crowns a feat of mastery (MOONLIT) and the duos stay earned.
+export const SCOUT = ['bigfly', 'wallball', 'matador', 'fifty', 'backatyou']
 // the unlock the next SCOUT level opens, or null when the feats already gave them all
 export function scoutNext(feats, scout = []) {
   const locked = lockedIds(feats || {}, scout)

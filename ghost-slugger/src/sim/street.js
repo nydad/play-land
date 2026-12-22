@@ -49,7 +49,7 @@ import { rankRoom } from './arcade.js'
 import { rulesFor, TAPE } from './boss.js'
 import { startEvent, waveEvent, finishEvent, looseChange, streetEventStep } from './street-events.js'
 import { fetchStrays } from './stray.js'
-import { dropSeal, fieldItem, passSeal, selectLoot } from './street-loot.js'
+import { dropSeal, fieldItem, passSeal, roadStep, selectLoot } from './street-loot.js'
 import { setPieceLine } from './teach.js'
 
 // seconds after a district's FIGHT in which every spawn walks in from ahead (nextWave)
@@ -341,6 +341,8 @@ export class StreetWorld extends World {
       started: 0,
       firstFrame: 0,
       cleared: 0,
+      // the two treasures before the boss; a street saved before them has no such flag
+      pairs: true,
     }
     this.cap.melee += 1
     this.left = LEFT
@@ -610,6 +612,7 @@ export class StreetWorld extends World {
     // A steaming meal can leave the walkable lane long before its
     // sprite leaves the screen. Use the same rule around a bend, even
     // for a drop that was still in flight when the camera stopped.
+    roadStep(this)
     for (const k of this.pickups)
       if (k.x < this.left - 8 || k.y < this.floor[0] - 1 || k.y > this.floor[1] + 1) {
         // Keep a meal reachable while it is fresh, or at critical HP.
@@ -648,9 +651,14 @@ export class StreetWorld extends World {
     // Keep equipment, money and nearby dishes on the run. Distant
     // meals remain where they landed for a player who turns back.
     for (const k of this.pickups)
-      if (!k.pair && (k.meal == null || Math.hypot(k.x - this.player.x, k.y - this.player.y) < 84))
+      if (
+        !k.pair &&
+        k.road == null &&
+        (k.meal == null || Math.hypot(k.x - this.player.x, k.y - this.player.y) < 84)
+      )
         k.magnet = true
-    if (b.loot) this.fieldDrop(this.player.x + 38, this.player.y)
+    // the pair before a boss waits up the road (street-loot.js roadStep)
+    if (b.loot && !b.loot.road) this.fieldDrop(this.player.x + 38, this.player.y)
     if (!carry && !(this.player.relay?.until > this.time)) this.endCombo()
     this.phase = 'go'
     this.phaseT = 0
@@ -934,7 +942,7 @@ export class StreetWorld extends World {
     dropSeal(this, x, y)
   }
   updatePickups(dt) {
-    for (const k of this.pickups) if (k.pair) passSeal(this, k)
+    for (const k of this.pickups) if (k.pair || k.road != null) passSeal(this, k)
     super.updatePickups(dt)
   }
   takeFieldItem(k) {

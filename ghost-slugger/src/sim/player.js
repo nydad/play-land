@@ -45,6 +45,7 @@ import * as procs from './procs.js'
 import { FUNGO, HEAVE, TOSS } from '../data/item-swings.js'
 import { tryItem, release, batItems, dropHeld } from './items.js'
 import { sweepShot } from './yagwang.js'
+import { felt, cleats, mittBeat, corkPop, edgeOut, BLADE } from './treasures.js'
 
 // pose: [startup, active, recovery] frame indices on the character sheet
 export const sweetAtRelease = (p, b, lead = 0) => p.chargeLvl === 2 && p.sweetT + lead < 0.16 * b.sweetWin
@@ -659,7 +660,7 @@ export function updatePlayer(w, p, dt) {
             })
         }
         strike(w, p, a)
-        if (a.slam && !p.slammed) slamFloor(w, p, a)
+        if ((a.slam || (a.otg && b.has.has('spikes'))) && !p.slammed) slamFloor(w, p, a)
       } else p.frame = a.pose[3] != null && f > a.start + a.active + a.rec * 0.45 ? a.pose[3] : a.pose[2]
       if (a.spike && f >= a.start + a.active - 1 && !p.slammed) {
         slamFloor(w, p, a)
@@ -807,7 +808,10 @@ export function updatePlayer(w, p, dt) {
           r: 16,
         })
       }
-      if (lvl === 2) p.sweetT += dt
+      if (lvl === 2) {
+        p.sweetT += dt
+        mittBeat(w, p)
+      }
       if (inp.a && w.belt) focusBat(w, p)
       // TWISTER at EPIC/LV3: no slowdown while the bat is back
       const cw = b.mods.has('wind_swing') ? 1 : w.belt ? 0.62 : 0.35
@@ -841,6 +845,8 @@ export function updatePlayer(w, p, dt) {
           drive ? (p.moves.drive ?? (p.armor ? 'comet' : 'doublecut')) : lvl === 2 ? 'c2' : 'c1'
         )
         p.sweet = sweet
+        if (sweet) felt(w, 'mitt')
+        if (lvl === 2) corkPop(w, p)
         p.pitchY = inp.y
         procs.onCharge(w, lvl)
       }
@@ -1309,6 +1315,11 @@ function startAttack(w, p, id) {
       lastLaunch: a.lastLaunch ?? a.launch,
       volt: true,
     }
+  // SHAMAN BLADE: the smear says the edge is out
+  if (edgeOut(w)) {
+    p.atk = { ...p.atk, smearColor: BLADE }
+    felt(w, 'blade')
+  }
   p.pass = -1
   p.running = false
   p.runReq = 0
@@ -1376,6 +1387,7 @@ function slamFloor(w, p, a) {
   w.kick(p.dir, 3, 7)
   w.shake = Math.max(w.shake, 3)
   w.sfx('heavy')
+  if (a.otg) cleats(w, p, x)
 }
 function startDodge(w, p) {
   // how long she stood set before this roll (procs.js perfectDodge, kunai); a chained roll is not
@@ -1388,6 +1400,8 @@ function startDodge(w, p) {
   const landing = 0.15
   p.vz = p.z > 0 ? Math.min(p.vz, 0, (GRAV * landing) / 2 - p.z / landing) : 0
   p.dodges--
+  // STRAW SANDALS: a roll past what her own feet have
+  if (p.dodges < 2) felt(w, 'sandals')
   p.dodgeCd = 0
   p.st = 'dodge'
   p.t = 0
@@ -1654,11 +1668,14 @@ function tryGrab(w, p, dt) {
   // it into the corner and is walking back out from under it).
   const leaving = inp.x > 0 ? p.x - w.left <= 46 : w.right - p.x <= 46
   const ahead = (e) => (e.x - p.x) * inp.x >= (leaving ? 6 : 0)
+  const strong = w.b.has.has('gloves')
   const e = w.enemies.find(
     (e) =>
       !e.dead &&
-      // a boss only while it reels from an OPENING; a heavy never
-      (e.def.boss ? e.st === 'stagger' && ahead(e) : !e.def.heavy && (e.st === 'move' || e.st === 'hurt')) &&
+      // a boss only while it reels from an OPENING; a heavy only in WORK GLOVES
+      (e.def.boss
+        ? e.st === 'stagger' && ahead(e)
+        : (!e.def.heavy || strong) && (e.st === 'move' || e.st === 'hurt')) &&
       (!e.bounty || e.open) &&
       !e.ally &&
       !(e.slip > w.time) &&
@@ -1825,6 +1842,7 @@ function heaveStep(w, p, g, dt) {
 function letFly(w, p, dir, suplex = false, spun = false, sup = false) {
   const e = p.grab.e
   const twin = sup && p.grab.twin
+  felt(w, 'gloves')
   p.grab = null
   p.st = 'atk'
   p.t = 0

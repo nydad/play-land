@@ -105,7 +105,7 @@ export function computeBuild(run) {
   }
   if (h('spikes')) {
     s.poundMul += 0.8
-    s.speed += 0.05
+    if (!run.arcade) s.speed += 0.05
   }
   if (h('horn')) s.comboTime += 1.5
   if (h('tape')) {

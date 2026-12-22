@@ -53,7 +53,9 @@ export function callPlay(e, choices) {
     return PLAYS[e.type][0]
   }
   if (choices.has('summon') && e.turn === 1) return 'summon'
-  const order = plan[e.turn++]
+  let order = plan[e.turn++]
+  // NO BRAKES is about its rush: with ground to run on, it runs
+  if (e.rule === 'brakes' && e.phase >= 2) order = ['rush', ...order]
   const last = e.history[e.history.length - 1]
   return order.find((k) => choices.has(k) && k !== last) || order.find((k) => choices.has(k))
 }

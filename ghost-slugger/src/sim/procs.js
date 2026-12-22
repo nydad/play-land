@@ -9,6 +9,7 @@ import { pitchBack } from './bonus.js'
 import { featById } from '../data/feats.js'
 import { procMul, PROC_DMG } from '../data/charms.js'
 import { SET_TIME } from './marks.js'
+import { felt, flock } from './treasures.js'
 
 const has = (w, k) => w.b.has.has(k)
 // Proc damage grows with the STAGE (data/charms.js procMul, which the cards print from too). Only
@@ -464,6 +465,7 @@ export function perfectDodge(w, src, direct = true) {
   w.pop(p.x, p.y - 84, 'JUST DODGE', '#ffe14d', { big: true })
   w.sfx('just')
   w.addFx({ type: 'ring', x: p.x, y: p.y, z: 30, life: 0.4, color: '#ffe14d', r: 30 })
+  flock(w)
   p.dodges = Math.min(w.b.dodges, p.dodges + 1)
   for (const h of w.hazards) if (h.kind === 'decoy' && h.t < 0.3) h.plain = false
   // bosses: a just dodge chips their poise; on a rush it leaves them wide open
@@ -475,11 +477,23 @@ export function perfectDodge(w, src, direct = true) {
 }
 export function dropWave(w, p) {
   const r = 30 * w.b.wave
-  w.addFx({ type: 'ring', x: p.x, y: p.y, z: 0, life: 0.3, color: '#fff6e0', r, flat: true })
+  felt(w, 'beads')
+  // PRAYER BEADS: wider both ways, as the ring is drawn
+  const wide = has(w, 'beads')
+  w.addFx({
+    type: 'ring',
+    x: p.x,
+    y: p.y,
+    z: 0,
+    life: 0.3,
+    color: wide ? '#ffcf3f' : '#fff6e0',
+    r,
+    flat: true,
+  })
   w.shake = Math.max(w.shake, 3)
   for (const e of w.enemies) {
     if (e.dead || p.hitSet?.has(e)) continue
-    if (Math.abs(e.x - p.x) < r + bodyW(e) && Math.abs(e.y - p.y) < 13 && (e.z || 0) < 10)
+    if (Math.abs(e.x - p.x) < r + bodyW(e) && Math.abs(e.y - p.y) < (wide ? 22 : 13) && (e.z || 0) < 10)
       w.hit(e, {
         dmg: 8,
         kind: 'air',
@@ -495,6 +509,7 @@ export function dropWave(w, p) {
 // JUST DODGE they hit in full; off a roll thrown out of a string they are plain.
 export function kunai(w, p) {
   const plain = cut(w, !(p.perfected || (p.rollSet ?? 0) >= SET_TIME))
+  felt(w, 'kunai')
   for (const dy of [-6, 6])
     w.shots.push({
       owner: 'p',

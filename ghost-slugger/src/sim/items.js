@@ -14,6 +14,7 @@
 import { clamp, bodyW } from '../core/util.js'
 import { GRAV } from './world.js'
 import * as procs from './procs.js'
+import { felt } from './treasures.js'
 
 export const ITEMS = {
   ball: { en: 'BASEBALL', kr: '야구공', uses: 3 },
@@ -137,6 +138,7 @@ export function release(w, p, a) {
   }
   const h = p.held
   if (!h) return
+  felt(w, 'tape')
   const coal = h.kind === 'coal'
   w.shots.push({
     owner: 'p',
@@ -166,6 +168,7 @@ export function release(w, p, a) {
 function toss(w, p) {
   const h = p.held
   if (!h) return
+  felt(w, 'tape')
   const dir = p.dir
   if (h.kind === 'cracker') {
     // lit as it leaves her hand; it lands a long step ahead and fizzes, or at her feet with
@@ -514,6 +517,8 @@ export function batItems(w, p, x0, x1, a) {
 // a hit that knocks you down makes you drop what you hold
 export function dropHeld(w, p) {
   if (!p.held) return
+  // DUCT TAPE: it stays in her hand
+  if (w.b.has.has('tape')) return felt(w, 'tape')
   dropItem(w, p.x, p.y, p.held.kind, { uses: p.held.uses, vx: -p.dir * 60, vz: 180, z: 30 })
   p.held = null
 }

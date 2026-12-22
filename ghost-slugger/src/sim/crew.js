@@ -22,6 +22,7 @@ export const CHASE = {
   coin: 1.2,
   worth: 3,
   exit: 150, // px of street left when it breaks for the door
+  early: 900, // the same, where two treasures wait up the road (street-loot.js roadStep)
 }
 const HER_RUN = 170
 function chaseBrain(w, e, dt, seek) {
@@ -38,7 +39,8 @@ function chaseBrain(w, e, dt, seek) {
   c.limp = Math.max(0, c.limp - dt)
   c.bolt = Math.max(0, c.bolt - dt)
   // off for good once the street runs out, and never part of the crowd's fight
-  const leaving = (c.off ||= !w.room.rest || (!way.y && w.room.end - w.cam.x < CHASE.exit))
+  const leaving = (c.off ||=
+    !w.room.rest || (!way.y && w.room.end - w.cam.x < (w.belt.pairs ? CHASE.early : CHASE.exit)))
   // run past, it turns tail
   const lost = !way.y && gap < -16 && !c.limp
   if ((leaving && e.x > w.right - 12) || (!way.y && e.x < w.left + 6)) {

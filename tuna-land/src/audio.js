@@ -1,40 +1,11 @@
 // 효과음과 배경음은 전부 Web Audio로 합성한다. 파일 0개.
 // 멀리서 나는 소리(레이저, 손님, 물보라, 그릴)는 플레이어와의 거리만큼 작아진다.
 
+import { Music, THEMES } from './music.js';
+
 const PREF = 'tuna-dock-muted';
 const MASTER = 0.9;
-// 배경음: C–Am–F–G 위의 마림바 가락(8분음표 8칸 × 8마디, 0은 쉼표). A A B A로 돈다(약 1분 14초에 한 바퀴).
-const CHORDS = [
-  [48, [60, 64, 67]],
-  [45, [57, 60, 64]],
-  [41, [57, 60, 65]],
-  [43, [55, 59, 62]],
-];
-const TUNE_A = [
-  [76, 0, 79, 0, 76, 74, 72, 0],
-  [69, 0, 72, 0, 76, 0, 74, 72],
-  [69, 0, 72, 0, 77, 0, 76, 74],
-  [74, 0, 67, 0, 71, 0, 74, 0],
-  [76, 0, 79, 0, 84, 0, 79, 76],
-  [81, 0, 79, 0, 76, 0, 72, 0],
-  [77, 0, 76, 0, 72, 0, 69, 72],
-  [74, 0, 0, 0, 71, 0, 67, 0],
-];
-const TUNE_B = [
-  [72, 0, 0, 76, 0, 0, 79, 0],
-  [76, 0, 0, 72, 0, 0, 69, 0],
-  [77, 0, 0, 72, 0, 0, 69, 0],
-  [71, 0, 74, 0, 79, 0, 74, 0],
-  [72, 0, 0, 76, 0, 0, 79, 0],
-  [84, 0, 0, 81, 0, 0, 76, 0],
-  [77, 0, 76, 0, 72, 0, 69, 0],
-  [67, 0, 71, 0, 74, 0, 0, 0],
-];
-const SONG = [TUNE_A, TUNE_A, TUNE_B, TUNE_A];
-const BPM = 104;
-const STEP = 60 / BPM / 2;
 const MUSIC_GAIN = 1.3;
-const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 // 계속 나는 지글 소리: 세기 1일 때의 게인(고역만 남긴 흰소음이라 바다 소리 0.045보다 조금 낮게)
 const SIZZLE_GAIN = 0.04;
 // 양수 세기가 이만큼(ms) 안 들어오면 지글 노드를 멈춘다: 그릴이 한 접시 사이 한 프레임 쉬어도 끊지 않고,
@@ -50,6 +21,8 @@ export class Sound {
     this.szSeen = 0;
     this.szWatch = 0;
     this.muted = false;
+    this.theme = 'camp';
+    this.heat = 0;
     // 듣는 사람(플레이어) 자리. 자리를 넘긴 소리는 여기서 먼 만큼 작아진다
     this.lx = 0;
     this.lz = 0;
@@ -252,24 +225,26 @@ export class Sound {
     lfo.start();
   }
 
-  // 배경음악: 마림바 가락 + 베이스 + 셰이커. 미리 0.3초씩 예약해 끊김 없이.
+  // 배경음악(곡은 music.js). 미리 0.3초씩 예약해 끊김 없이.
   startMusic() {
     const c = this.ctx;
     this.music = c.createGain();
     this.music.gain.value = 0.0001;
     this.music.gain.exponentialRampToValueAtTime(MUSIC_GAIN, c.currentTime + 3);
     this.music.connect(this.master);
+    this.band = new Music(c, this.music, this.noiseBuf);
+    this.band.want = this.theme;
+    this.band.heat = this.heat;
     this.mNext = c.currentTime + 0.3;
-    this.mStep = 0;
     // 오프라인 렌더는 시계가 없다: 테스트가 scheduleMusic(끝 시각)을 한 번 부른다
     if (this.offline) return;
     const tick = () => {
       if (!this.ctx || c.state !== 'running') return;
       if (this.mNext < c.currentTime) {
         // 메인 스레드가 멈췄다 풀려도 밀린 박자를 한꺼번에 몰아 치지 않는다(가락의 자리는 그만큼 건너뛴다)
-        const miss = Math.ceil((c.currentTime - this.mNext) / STEP);
-        this.mNext += miss * STEP;
-        this.mStep += miss;
+        const miss = Math.ceil((c.currentTime - this.mNext) / this.band.step);
+        this.mNext += miss * this.band.step;
+        this.band.n += miss;
       }
       this.scheduleMusic(c.currentTime + 0.3);
     };
@@ -278,71 +253,27 @@ export class Sound {
   }
 
   scheduleMusic(until) {
-    while (this.mNext < until) {
-      this.musicStep(this.mStep, this.mNext);
-      this.mNext += STEP;
-      this.mStep++;
-    }
+    while (this.mNext < until) this.mNext += this.band.play(this.mNext);
   }
 
-  pluck(m, t, g = 0.06, d = 0.35) {
-    const c = this.ctx;
-    for (const [mul, type, gg] of [[1, 'sine', g], [4, 'sine', g * 0.18], [2, 'triangle', g * 0.25]]) {
-      const o = c.createOscillator();
-      o.type = type;
-      o.frequency.value = hz(m) * mul;
-      const e = c.createGain();
-      e.gain.setValueAtTime(0.0001, t);
-      e.gain.exponentialRampToValueAtTime(gg, t + 0.006);
-      e.gain.exponentialRampToValueAtTime(0.0001, t + d / mul);
-      o.connect(e);
-      e.connect(this.music);
-      o.start(t);
-      o.stop(t + d + 0.05);
-    }
+  // 곡(music.js THEMES)과 열기(0~1). 엔진이 깨기 전에 불러도 기억해 둔다. 곡은 다음 마디 머리에서 넘어간다
+  setTheme(name, heat = 0) {
+    this.heat = heat;
+    if (THEMES.includes(name)) this.theme = name;
+    if (!this.band) return;
+    this.band.want = this.theme;
+    this.band.heat = heat;
   }
 
-  // 한 칸(8분음표)을 시각 t에 예약한다
-  musicStep(n, t) {
-    const c = this.ctx;
-    const bar = Math.floor(n / 8);
-    const beat = n % 8;
-    const [root, triad] = CHORDS[bar % 4];
-    const tune = SONG[Math.floor(bar / 8) % SONG.length][bar % 8];
-    if (beat === 0 || beat === 4) {
-      // 베이스: 근음, 5도
-      const o = c.createOscillator();
-      o.type = 'triangle';
-      o.frequency.value = hz(root - 12 + (beat === 4 ? 7 : 0));
-      const e = c.createGain();
-      e.gain.setValueAtTime(0.0001, t);
-      e.gain.exponentialRampToValueAtTime(0.07, t + 0.02);
-      e.gain.exponentialRampToValueAtTime(0.0001, t + STEP * 3.5);
-      o.connect(e);
-      e.connect(this.music);
-      o.start(t);
-      o.stop(t + STEP * 4);
-    }
-    if (beat === 0) for (const m of triad) this.pluck(m, t, 0.018, 0.9);
-    const m = tune[beat];
-    if (m) this.pluck(m, t, 0.046 + (beat === 0 ? 0.008 : 0) + Math.random() * 0.006, 0.44);
-    if (beat % 2 === 1) {
-      // 셰이커(뒷박을 조금 세게)
-      const s = c.createBufferSource();
-      s.buffer = this.noiseBuf;
-      const f = c.createBiquadFilter();
-      f.type = 'highpass';
-      f.frequency.value = 7000;
-      const e = c.createGain();
-      e.gain.setValueAtTime(0.0001, t);
-      e.gain.exponentialRampToValueAtTime(beat === 3 || beat === 7 ? 0.014 : 0.009, t + 0.005);
-      e.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-      s.connect(f);
-      f.connect(e);
-      e.connect(this.music);
-      s.start(t, Math.random());
-      s.stop(t + 0.08);
-    }
+  // 큰 소리(해금·팡파르)가 나는 동안 음악이 잠깐 비켜선다
+  duck(sec = 0.5, to = 0.45) {
+    if (!this.live() || !this.music) return;
+    const t = this.now();
+    const g = this.music.gain;
+    if (t < 3.5) return;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(MUSIC_GAIN * to, t, 0.04);
+    g.setTargetAtTime(MUSIC_GAIN, t + sec, 0.25);
   }
 
   pick(i) {
@@ -388,6 +319,23 @@ export class Sound {
     this.noise({ dur: 0.18, gain: 0.05 * this.near(x, z), freq: 2600, q: 6 });
   }
 
+  // 작살이 꽂히는 몸통 소리
+  thunk(x, z) {
+    if (!this.ok('thunk', 90)) return;
+    const k = this.near(x, z);
+    this.tone({ freq: 96, type: 'sine', dur: 0.14, gain: 0.3 * k, slide: -48 });
+    this.tone({ freq: 300, type: 'triangle', dur: 0.05, gain: 0.08 * k, slide: -140 });
+  }
+
+  // 겨눔이 딱 맞았다: 이어질수록 한 음씩 오른다(1·2·3번째)
+  nail(n = 1) {
+    if (!this.ok('nail', 90)) return;
+    const f = [784, 988, 1175][Math.max(0, Math.min(2, n - 1))];
+    this.tone({ freq: f, type: 'triangle', dur: 0.12, gain: 0.16 });
+    this.tone({ freq: f * 1.5, type: 'sine', dur: 0.28, gain: 0.1, delay: 0.06 });
+    if (n >= 3) this.sparkleNotes(0.12);
+  }
+
   // 레이저가 한 토막 써는 소리. 한 판에 수천 번 나는 기계 소리라 곁에 있을 때만 또렷하고 멀면 거의 안 들린다
   chop(x, z) {
     if (!this.ok('chop', 70)) return;
@@ -419,6 +367,7 @@ export class Sound {
   // tier: 값에 따라 0(싼 것) · 1(중간) · 2(큰 것). 비쌀수록 아래에 몸통이 붙고, 가장 큰 것은 한 옥타브 위로 한 번 더 올라간다
   unlock(tier = 0) {
     if (!this.ok('unlock', 300)) return;
+    this.duck(0.5 + tier * 0.2, 0.5);
     // 다 찼다는 딸깍(패드에 돈 들어가던 소리의 끝)
     this.tone({ freq: 2093, type: 'triangle', dur: 0.05, gain: 0.05 });
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone({ freq: f, type: 'triangle', dur: 0.32, gain: 0.13, delay: i * 0.075 }));
@@ -444,6 +393,7 @@ export class Sound {
 
   fanfare() {
     if (!this.live()) return;
+    this.duck(1.8, 0.3);
     const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5];
     notes.forEach((f, i) => this.tone({ freq: f, type: 'triangle', dur: 0.4, gain: 0.14, delay: i * 0.12 }));
     [261.63, 329.63, 392].forEach((f) => this.tone({ freq: f, type: 'sine', dur: 1.6, gain: 0.08, delay: 0.84, attack: 0.05 }));

@@ -286,6 +286,9 @@ export class Bot {
       }
     }
     const ctr = !jump && !wait && this.counterRead(w, p)
+    // nothing hit in a quarter of a minute: rolling a lane away from every hop of the last frog would
+    // go on for ever, so it stands its ground
+    if (threat?.rush && t - this.dmgAt > 15) threat = null
     // ----- respond -----
     const free = ['idle', 'walk', 'atk', 'charge'].includes(p.st)
     const reading =

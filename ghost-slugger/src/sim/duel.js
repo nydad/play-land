@@ -192,15 +192,25 @@ export function strongResponse(info) {
 // lays it open (READ): that window is where a boss fight is won. The front of
 // a committed move turns the bat harder still (FRONT, a share of the guard);
 // its back is open. A thrown item and a gold return land in full; the fire an
-// item leaves behind burns like a charm's and only chips.
-export const GUARD = { guard: 0.4, back: 1.12, read: 1.6, punish: 1.12 }
+// item leaves behind burns like a charm's and only chips. After a blow that landed it gloats with
+// its guard down (GLOAT) until its next move: whoever was hit has a chance to hit back.
+export const GUARD = { guard: 0.4, back: 1.12, read: 1.6, punish: 1.12, gloat: 1 }
 const FRONT = { bat: 0.75, special: 0.85, fin: 0.95 }
 // Per boss. The general guards less and a read pays less: knowing its trick
 // helps without deciding the fight. The king's reads pay half and he is up
 // sooner, so the last fight is not over after two knockdowns.
-const BOSS = { jangseung: { guard: 0.6, cash: 0.6 }, heukbeom: { cash: 0.5, hold: 1.1 } }
+// The general gloats widest. The king never lowers his guard.
+const BOSS = {
+  jangseung: { guard: 0.6, cash: 0.6, gloat: 1.7 },
+  dueok: { gloat: 0.8 },
+  wolha: { gloat: 1.2 },
+  bulgasari: { gloat: 1.2 },
+  heukbeom: { cash: 0.5, hold: 1.1, gloat: 0 },
+}
 export const guardOf = (e) => BOSS[e.type]?.guard ?? GUARD.guard
 export const cashOf = (e) => BOSS[e.type]?.cash ?? 1
+// what a loose swing is worth on a gloating boss; 0: this one never gloats
+export const gloatOf = (e) => BOSS[e.type]?.gloat ?? GUARD.gloat
 // seconds a countered boss stays down past a normal knockdown (boss.js READ_HOLD)
 export const holdOf = (e, base) => BOSS[e.type]?.hold ?? base
 // What a guarded hit looks and sounds like: a dull spark where the bat met it,
@@ -241,6 +251,7 @@ export function duelDamage(w, e, info, dmg) {
   const direct = info.kind === 'bat' || info.kind === 'air' || info.kind === 'special'
   const front = (w.player.x - e.x) * e.dir >= -6
   if (m && direct && !front) return dmg * GUARD.back
+  if (!m && e.gloat) return dmg * gloatOf(e)
   const guard = guardOf(e)
   if (m && direct && front && (m.signature || m.rush || m.strike)) {
     guarded(w, e, '#8ab4fa', 0.2)

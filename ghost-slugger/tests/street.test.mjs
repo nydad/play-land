@@ -8,7 +8,7 @@ import { VW } from '../src/core/util.js'
 import { ENEMIES } from '../src/data/enemies.js'
 import { CAST } from '../src/data/route.js'
 import { serve } from '../src/data/food.js'
-import { Run } from '../src/sim/run.js'
+import { Run, TOLL } from '../src/sim/run.js'
 import { StreetWorld, makeStreet } from '../src/sim/street.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { PLAYS, playPose } from '../src/sim/showdowns.js'
@@ -393,10 +393,10 @@ test('two simultaneous prizes fan out before a single bite pays HP or full-healt
   assert.equal(w.run.score - before, 2500)
 })
 
-test('gold is banked at full health, first aid spends once, inflation charges 150', () => {
+test('gold is banked at full health, first aid spends once, inflation charges a quarter more', () => {
   for (const gate of [0, 2]) {
     const w = new StreetWorld(new Run({ seed: 5, arcade: true, gate }))
-    const cost = gate ? 150 : 120
+    const cost = TOLL.first * (gate ? 1.25 : 1)
     w.run.coins = cost
     w.spendCoins()
     assert.equal(w.run.coins, cost)

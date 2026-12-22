@@ -5,7 +5,7 @@ import { VW } from '../src/core/util.js'
 import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
 import { LEFT } from '../src/sim/world.js'
-import { duelDamage, GUARD, guardOf } from '../src/sim/duel.js'
+import { duelDamage, GUARD, guardOf, gloatOf } from '../src/sim/duel.js'
 import { READ_HOLD } from '../src/sim/boss.js'
 import { openingTime } from '../src/sim/knockdown.js'
 
@@ -43,6 +43,44 @@ test('a boss on its feet shrugs off loose swings; its own counter lays it open',
   e.opening = { cue: 'ram', extra: false, spent: true }
   assert.equal(duelDamage(w, e, { kind: 'bat' }, 100), 100 * GUARD.read)
   assert.ok(GUARD.read / GUARD.guard >= 3)
+})
+
+test('a boss whose move landed gloats with its guard down until the next one', () => {
+  for (let stage = 0; stage < 6; stage++) {
+    const w = arena(stage),
+      e = w.boss,
+      p = w.player
+    p.hp = 9999
+    // stand there and take it
+    for (let i = 0; i < 1500 && !(e.st === 'move' && w.stats.hurt); i++) w.step(blankFrame())
+    // the king never lowers his
+    if (stage === 5) {
+      assert.ok(!e.gloat)
+      assert.equal(duelDamage(w, e, { kind: 'bat' }, 100), 100 * guardOf(e))
+      continue
+    }
+    assert.ok(e.gloat, 'stage ' + stage)
+    // time to get up and swing back, and a loose swing bites
+    assert.ok(e.moveCd > 1, 'stage ' + stage + ' ' + e.moveCd)
+    assert.equal(duelDamage(w, e, { kind: 'bat' }, 100), 100 * gloatOf(e))
+    assert.ok(gloatOf(e) > guardOf(e) * 1.3)
+    // its next move brings the guard back up
+    for (let i = 0; i < 600 && !e.mv; i++) w.step(blankFrame())
+    assert.ok(e.mv)
+    e.dir = Math.sign(p.x - e.x) || 1
+    assert.ok(duelDamage(w, e, { kind: 'bat' }, 100) < 100)
+  }
+  // a move that missed gives nothing away, and a knockdown ends a gloat
+  const w = arena(0),
+    e = w.boss
+  e.st = 'move'
+  e.mv = null
+  assert.equal(duelDamage(w, e, { kind: 'bat' }, 100), 100 * guardOf(e))
+  e.gloat = true
+  e.forceStagger = true
+  w.step(blankFrame())
+  assert.equal(e.st, 'stagger')
+  assert.ok(!e.gloat)
 })
 
 test('a hunt lands once per pass, however many shadows run', () => {

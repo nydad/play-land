@@ -28,6 +28,10 @@ export const GATES = [
   { en: 'LAST LIFE', desc: '시작 LIFE -1' },
 ]
 export const MAX_GATE = GATES.length - 1
+// the points on one credit that pay the street's one early one-up (Run.nextExtend)
+export const ONE_UP = 300000
+// coins for the first top-up on a credit, and what each one after it adds (Run.toll)
+export const TOLL = { first: 80, step: 20 }
 
 export const NODE = {
   fight: { en: 'FIGHT', color: '#fff6e0' },
@@ -88,6 +92,7 @@ export class Run {
     this.extendAt = 0
     this.extends = 0
     this.extScore = 0 // this credit's points without the GATE bonus: EXTEND reads these
+    this.tolls = 0 // top-ups paid for on this credit (toll)
     this.eliteWins = 0 // every other ELITE pays a treasure (reward.js)
     this.mids = [] // the stages whose MID BOSS is down (sim/bounty.js)
     this.time = 0 // seconds played
@@ -124,17 +129,23 @@ export class Run {
       this.hp = hpFrac <= 0 ? 0 : clamp(Math.round(hpFrac * this.build.maxHp), 1, this.build.maxHp)
   }
   // ---------- arcade ----------
-  nextExtend() {
-    const star = this.relics.includes('star')
-    // On the street a one-up is paid for in points on one credit: every
-    // 2,200,000 (the crown's points and a bank past its cap never count:
-    // addScore ext false). The free one at 100,000 was a third stock life for
-    // everyone, handed back on every credit, so a ONE CREDIT CLEAR asked for
-    // little. The route map keeps its early one.
-    // A suspended game keeps its next posted threshold.
-    const step = this.arcade ? (this.stitches ? 2200000 : 1800000) : 1000000
-    const every = step * (star ? 0.75 : 1)
-    const steps = this.arcade ? [every] : [star ? 75000 : 100000, every * 0.6]
+  // `from`: the points already paid for on this credit
+  nextExtend(from = this.extScore || 0) {
+    const star = this.relics.includes('star') ? 0.75 : 1
+    if (this.arcade) {
+      // The street pays one early one-up a night, at ONE_UP points on a credit. It is spent once
+      // and a CONTINUE never hands it back: handed back on every credit it was a third stock life
+      // for everyone, and a ONE CREDIT CLEAR asked for little. After it the next is at 3,000,000
+      // on one credit, past what a clean night scores: at 2,200,000 one expert run in five got a
+      // second. The crown's points and a bank past its cap never count (addScore ext false). A
+      // suspended game keeps its next posted threshold.
+      const every = (this.stitches ? 3000000 : 1800000) * star
+      this.extendAt = this.extendsTotal ? (Math.floor(from / every) + 1) * every : ONE_UP * star
+      return
+    }
+    // the route map keeps its early one on every credit
+    const every = 1000000 * star
+    const steps = [100000 * star, every * 0.6]
     const n = this.extends
     this.extendAt = n < steps.length ? steps[n] : steps[steps.length - 1] + every * (n - steps.length + 1)
   }
@@ -150,7 +161,7 @@ export class Run {
       this.extends++
       this.extendsTotal = (this.extendsTotal || 0) + 1
       this.lives++
-      this.nextExtend()
+      this.nextExtend(this.extendAt)
       this.onExtend?.()
     }
   }
@@ -226,6 +237,11 @@ export class Run {
   relief(continues = this.continues) {
     return this.arcade && !this.gate && !this.daily && continues >= 3 ? 3 : 0
   }
+  // What the street takes for a top-up (street.js spendCoins). It climbs with each one on the same
+  // credit: a long credit pays more to stay on its feet. A CONTINUE starts it over.
+  get toll() {
+    return Math.round((TOLL.first + TOLL.step * (this.tolls || 0)) * (this.gate >= 2 ? 1.25 : 1))
+  }
   baseLives() {
     return (
       (this.arcade ? 2 : 1) +
@@ -263,6 +279,7 @@ export class Run {
     this.cards = [0, 0, 0, 0, 0] // the card set is collected within one credit
     this.extends = 0
     this.nextExtend()
+    this.tolls = 0
     this.lives = this.baseLives()
     this.hp = this.build.maxHp
     this.sp = 100

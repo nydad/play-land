@@ -15,7 +15,7 @@ function stubClipboard() {
   });
 }
 
-const hashOf = (payload) => '#r=' + Buffer.from(JSON.stringify({ v: 1, n: '', t: [600], r: 0, c: 0, f: 0, ...payload })).toString('base64url');
+const hashOf = (payload) => '#r=' + Buffer.from(JSON.stringify({ v: 2, n: '', t: [600], r: 0, c: 0, f: 0, ...payload })).toString('base64url');
 const ready = (page) => page.waitForFunction(() => window.tunaDock && !document.getElementById('btn-start').disabled);
 const started = (page) => page.evaluate(() => window.tunaDock.game.started);
 
@@ -105,7 +105,7 @@ export default async function ({ open, check, base, browser }) {
           const copy = await copyShare(page, card);
           const { payload } = copy;
           const textPattern = new RegExp('^(.+의 )?참치랜드 기록 · ' + n + '단계 ' + fest + ' \\S+ · 매출 \\$[\\d,]+$');
-          const record = payload.v === 1 && payload.n === '' && payload.f === 0 && payload.r === 1234567 && payload.c === 42
+          const record = payload.v === 2 && payload.n === '' && payload.f === 0 && payload.r === 1234567 && payload.c === 42
             && Array.isArray(payload.t) && payload.t.length === n && payload.t.every((t, i) => t === (i + 1) * 601);
           const validUrl = copy.url === prefix + copy.hash;
           if (record && validUrl && !links.has(n)) links.set(n, copy.hash);
@@ -159,7 +159,7 @@ export default async function ({ open, check, base, browser }) {
 
     await reopen(page, hashOf({ f: 1 }));
     const fair = await readShared(page);
-    await reopen(page, links.get(6) || hashOf({ t: [600, 1200, 1800, 2400, 3000, 3600] }));
+    await reopen(page, links.get(STAGES.length) || hashOf({ t: STAGES.map((s) => s.n * 600) }));
     const full = await readShared(page);
     const fest = STAGES[2].fest;
     const stageRows = STAGES.slice(0, 3).map((s) => s.n + '단계 ' + s.fest);
@@ -167,16 +167,27 @@ export default async function ({ open, check, base, browser }) {
       && practice.title === '친구의 참치랜드 기록' && practice.rows.includes('처음부터 ' + fest + '까지')
       && stageRows.every((row) => practice.rows.includes(row)) && practice.rows.includes('총 매출')
       && practice.note.startsWith('연습 판 기록이에요 · ') && fair.visible && fair.note === NOTE
-      && full.visible && full.kicker === '여섯 단계를 다 끝낸 기록' && full.rows.includes('처음부터 끝까지');
+      && full.visible && full.kicker === '네 단계를 다 끝낸 기록' && full.rows.includes('처음부터 끝까지')
+      && full.rows.includes(STAGES.at(-1).n + '단계 ' + STAGES.at(-1).fest);
     check('R: 받은 카드에 단계와 매출, 연습 판 안내와 완주 문구가 나온다', received,
       received ? '' : JSON.stringify({ third, practice, fair, full }));
+
+    // 여섯 단계이던 때(4.1.0까지, v 1) 나눈 링크도 열리고, 그때의 단계 이름으로 보인다
+    await reopen(page, hashOf({ v: 1, t: [600, 1200, 1800, 2400, 3000, 3600] }));
+    const old6 = await readShared(page);
+    await reopen(page, hashOf({ v: 1, t: [600, 1200, 1800, 2400] }));
+    const old4 = await readShared(page);
+    check('R: 여섯 단계이던 때의 링크(v 1)도 그때 단계 이름으로 열린다', old6.visible && old6.kicker === '여섯 단계를 다 끝낸 기록' && old6.rows.includes('6단계 대연회') && old6.rows.includes('4단계 왕의 파티')
+      && old4.visible && old4.kicker === '4단계 왕의 파티까지 간 기록' && !old4.rows.includes('처음부터 끝까지'), JSON.stringify({ old6, old4 }));
 
     const broken = [
       ['잘못된 base64', '#r=abcdefghijklm'],
       ['JSON 아님', '#r=' + Buffer.from('not a JSON value').toString('base64url')],
-      ['다른 버전', hashOf({ v: 2 })],
+      ['다른 버전', hashOf({ v: 3 })],
+      ['이름뿐인 버전', hashOf({ v: 'constructor' })],
       ['빈 시간 목록', hashOf({ t: [] })],
-      ['일곱 단계', hashOf({ t: [1, 2, 3, 4, 5, 6, 7] })],
+      ['다섯 단계', hashOf({ t: [1, 2, 3, 4, 5] })],
+      ['옛 링크의 일곱 단계', hashOf({ v: 1, t: [1, 2, 3, 4, 5, 6, 7] })],
       ['거꾸로 된 시간', hashOf({ t: [600, 500] })],
       ['0초', hashOf({ t: [0] })],
       ['음수 시간', hashOf({ t: [-1] })],

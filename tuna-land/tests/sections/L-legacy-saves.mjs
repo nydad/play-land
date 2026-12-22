@@ -124,8 +124,8 @@ export default async function ({ open, check }) {
       const d = JSON.parse(localStorage.getItem('tuna-camp-save-v1'));
       return { rules: d.rules, v: d.v, legacy: g.run.legacy, id: g.run.id };
     });
-    // 지금 판은 규칙 번호 7, 저장 꼴 v4(모듈 칸 mods)로 쓴다
-    check('지금 판의 저장에는 규칙 번호가 있다(v4, rules 7)', fresh.v === 4 && fresh.rules === 7 && fresh.legacy === false, JSON.stringify(fresh));
+    // 지금 판은 규칙 번호 8, 저장 꼴 v5(4단계가 새로 바뀐 판)로 쓴다
+    check('지금 판의 저장에는 규칙 번호가 있다(v5, rules 8)', fresh.v === 5 && fresh.rules === 8 && fresh.legacy === false, JSON.stringify(fresh));
     await a.page.reload();
     await a.page.waitForFunction(() => window.tunaDock && !document.getElementById('btn-start').disabled, null, { timeout: 180000 });
     const again = await a.page.evaluate(() => {
@@ -155,7 +155,7 @@ export default async function ({ open, check }) {
     await a.page.reload();
     await a.page.waitForFunction(() => window.tunaDock && !document.getElementById('btn-start').disabled, null, { timeout: 180000 });
     const after = await a.page.evaluate(() => window.tunaDock.game.run.legacy);
-    check('규칙 번호 없이 열린 판은 다시 저장한 뒤에도 예전 판이다', kept && old.before === true && old.rules === 7 && old.savedLegacy === true && after === true, JSON.stringify({ old, after }));
+    check('규칙 번호 없이 열린 판은 다시 저장한 뒤에도 예전 판이다', kept && old.before === true && old.rules === 8 && old.savedLegacy === true && after === true, JSON.stringify({ old, after }));
     check('규칙 번호: 콘솔 에러 없음', a.errors.length === 0, a.errors.slice(0, 3).join(' | '));
     await a.ctx.close();
   }
@@ -245,8 +245,8 @@ export default async function ({ open, check }) {
         JSON.stringify(r),
       );
       check(
-        `${name} 저장: 지금 마디는 새 해금이 낀 15마디(나눔 일꾼 패드가 뜬다) → 나눔 일꾼을 사면 캠프 조 승진 마디(${STEP.promo1}마디: 포장 일꾼 18마디 뒤로 옮겼다) → 사면 박람회 마디(${STEP.expo})로, 다시 저장하면 규칙 7이지만 예전 판으로 남는다, 콘솔 에러 없음`,
-        r.step === 15 && r.hauler && r.stepAfterHauler === STEP.promo1 && r.promo1 && r.stepAfterPromo === STEP.expo && r.resave.rules === 7 && r.resave.legacy === true && r.errors === 0,
+        `${name} 저장: 지금 마디는 새 해금이 낀 15마디(나눔 일꾼 패드가 뜬다) → 나눔 일꾼을 사면 캠프 조 승진 마디(${STEP.promo1}마디: 포장 일꾼 18마디 뒤로 옮겼다) → 사면 박람회 마디(${STEP.expo})로, 다시 저장하면 규칙 8이지만 예전 판으로 남는다, 콘솔 에러 없음`,
+        r.step === 15 && r.hauler && r.stepAfterHauler === STEP.promo1 && r.promo1 && r.stepAfterPromo === STEP.expo && r.resave.rules === 8 && r.resave.legacy === true && r.errors === 0,
         JSON.stringify({ step: r.step, hauler: r.hauler, after: r.stepAfterHauler, promo1: r.promo1, afterPromo: r.stepAfterPromo, resave: r.resave, errors: r.errText }),
       );
       if (name === '규칙 5') check(`박람회 전에도 덮밥 강화 Lv.5 값에 늦은 배율 ×${donTrack.costLate[1]}이 붙는다($${donLv5Cost.toLocaleString('en-US')})`, r.donLv5.cost === donLv5Cost && r.donLv5.expo === false, JSON.stringify(r.donLv5));

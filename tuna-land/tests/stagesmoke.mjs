@@ -1,9 +1,11 @@
-// 여섯 단계 빠른 연기 검사(몇 분): 가장 뒤의 준비된 단계 시작(tunaDock.jump) → 지금 바닥에 뜬 패드만 마디 차례로
-// 다 사고(사람처럼: 준비 안 된 단계 패드는 뜨지 않아 사지 않는다) → 봇 2분 → 저장(serialize)을 새 페이지의 localStorage에 넣고 다시 연다.
+// 모든 단계 빠른 연기 검사(몇 분): 가장 뒤의 준비된 단계 시작(tunaDock.jump) → 지금 바닥에 뜬 패드만 마디 차례로
+// 다 사고(사람처럼: 준비 안 된 단계 패드는 뜨지 않아 사지 않는다) → 봇 2분(놀아서 여는 해금 by: 'play'는 패드가 없어 봇이 놀아서 연다)
+// → 그사이 뜬 패드를 마저 사고 → 저장(serialize)을 새 페이지의 localStorage에 넣고 다시 연다.
 // 기대: 다 지음(allBuilt), 준비된 단계 모두 끝, 해금 수 = 총수, 모듈 훅 오류(hookErrors) 0, 페이지 에러 0, 다시 열어도 같은 해금 수.
 // 사용: npx vite build && OFFLINE=1 node tests/stagesmoke.mjs [dist/index.html]
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { STAGES } from '../src/config.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -34,30 +36,36 @@ const check = (name, ok, detail = '') => {
 
 const page = await ctx.newPage();
 await open(page);
-const r = await page.evaluate(() => {
+const NS = STAGES.map((s) => s.n);
+const r = await page.evaluate((NS) => {
   const T = window.tunaDock;
   const g = T.game;
   g.ui.headless = true;
   T.start();
-  const ready = [1, 2, 3, 4, 5, 6].filter((n) => g.stageReady(n));
+  const ready = NS.filter((n) => g.stageReady(n));
   const last = Math.max(...ready);
   T.jump(last);
   const bought = [];
-  for (let round = 0; round < 80; round++) {
-    g.simulate(0.2);
-    const vis = g.pads.filter((p) => p.visible && !g.unlocked.has(p.def.id) && p.def.step).sort((a, b) => a.def.step - b.def.step);
-    if (!vis.length) break;
-    for (const p of vis) {
-      try {
-        g.unlock(p.def.id, false);
-        bought.push(p.def.id);
-      } catch (e) {
-        bought.push(p.def.id + '!' + e.message);
+  const buyAll = () => {
+    for (let round = 0; round < 80; round++) {
+      g.simulate(0.2);
+      const vis = g.pads.filter((p) => p.visible && !g.unlocked.has(p.def.id) && p.def.step).sort((a, b) => a.def.step - b.def.step);
+      if (!vis.length) break;
+      for (const p of vis) {
+        try {
+          g.unlock(p.def.id, false);
+          bought.push(p.def.id);
+        } catch (e) {
+          bought.push(p.def.id + '!' + e.message);
+        }
       }
     }
-  }
+  };
+  buyAll();
   T.bot(true, 'full');
   g.simulate(120);
+  buyAll();
+  g.simulate(5);
   return {
     ready,
     last,
@@ -70,7 +78,7 @@ const r = await page.evaluate(() => {
     hookErrors: g.hookErrors || 0,
     saved: JSON.stringify(g.serialize()),
   };
-});
+}, NS);
 const { saved, ...show } = r;
 console.log('RUN', JSON.stringify(show));
 check('가장 뒤 단계까지 남은 패드를 사는 동안 예외 없음', r.boughtBad.length === 0, r.boughtBad.join(', '));
@@ -83,14 +91,14 @@ await page.close();
 const page2 = await ctx.newPage();
 await page2.addInitScript(([k, v]) => localStorage.setItem(k, v), [SAVE_KEY, saved]);
 await open(page2);
-const r2 = await page2.evaluate(() => {
+const r2 = await page2.evaluate((NS) => {
   const T = window.tunaDock;
   const g = T.game;
   g.ui.headless = true;
   T.start();
   g.simulate(10);
-  return { size: g.unlocked.size, allBuilt: g.allBuilt(), done: [1, 2, 3, 4, 5, 6].filter((n) => g.stageReady(n)).map((n) => g.stageDone(n)), hookErrors: g.hookErrors || 0 };
-});
+  return { size: g.unlocked.size, allBuilt: g.allBuilt(), done: NS.filter((n) => g.stageReady(n)).map((n) => g.stageDone(n)), hookErrors: g.hookErrors || 0 };
+}, NS);
 console.log('RELOAD', JSON.stringify(r2));
 check('다시 열어도 같은 해금 수·다 지음·단계 끝', r2.size === r.size && r2.allBuilt && r2.done.every(Boolean), JSON.stringify(r2));
 check('다시 연 판 모듈 훅 오류 0', r2.hookErrors === 0, String(r2.hookErrors));

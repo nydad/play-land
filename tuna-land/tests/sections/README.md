@@ -5,7 +5,7 @@
 
 ```bash
 npm run build
-OFFLINE=1 ONLY=Z7 node tests/regress.mjs
+OFFLINE=1 ONLY=Z6 node tests/regress.mjs
 ```
 
 구역 파일의 꼴:

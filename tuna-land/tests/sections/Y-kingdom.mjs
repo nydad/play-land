@@ -1,10 +1,7 @@
 // 3단계 참치 왕국: 박람회 뒤 '참치 왕국' 패드(보통 패드, 장난 창은 뺐다) → 왕국,
 // 섬 사슬(정어리 → 가두리 → 해체 → 오마카세), 일손·제자리 업그레이드, 왕실 행차(만족·놓침), 대관식과 3단계 완성 카드,
 // 저장·불러오기, 옛 판에서 장난 창을 본 저장
-import { UNLOCKS, ECON, KINGDOM, STAGE3_IDS, LAST_STEP2, STAGE_READY } from '../../src/config.js';
-
-// 4단계가 다 지어졌나(갈래 B가 끝내기 전에는 대관식 뒤에 4단계 문이 뜨지 않는다)
-const READY4 = !!STAGE_READY[4];
+import { UNLOCKS, ECON, KINGDOM, STAGE3_IDS, LAST_STEP2 } from '../../src/config.js';
 
 export const title = 'Y. 3단계 참치 왕국';
 
@@ -39,14 +36,14 @@ export default async function ({ open, check }) {
         at: [kp.x, kp.z],
         cost: kp.def.cost,
         total: g.unlockTotal(),
-        // 3단계까지의 해금 수(4·5단계는 대관식·거인 잔치 뒤에 더한다)
+        // 3단계까지의 해금 수(4단계는 대관식 뒤에 더한다)
         all: g.pads.filter((p) => p.def.step <= g.padById.get('coronation').def.step).length,
         money: g.money,
         goal: document.getElementById('goal-text').textContent,
       };
     });
     check('Y1: 박람회 뒤 2단계를 다 사면 21차례이고 시장 동쪽 끝에 "참치 왕국" 보통 패드가 뜬다(값이 있다, 장난 패드는 없다)', door.step === LAST_STEP2 + 1 && door.kingdomPad && door.cost > 0, JSON.stringify(door));
-    check('Y1: 박람회 뒤 해금 칩의 전체는 3단계까지의 해금(4·5단계는 그 앞 단계 끝 뒤에 더한다)', door.total === door.all, JSON.stringify(door));
+    check('Y1: 박람회 뒤 해금 칩의 전체는 3단계까지의 해금(4단계는 대관식 뒤에 더한다)', door.total === door.all, JSON.stringify(door));
     // 섬은 왕국을 열 때 솟는다: 그 전의 지도(땅·구운 거리장·참치 서쪽 구역·넷째 얼음 덩어리·걸을 곳·화면 서쪽 끝)에는 섬이 없다
     const mapAt = () =>
       page.evaluate(() => {
@@ -576,15 +573,12 @@ export default async function ({ open, check }) {
       const gs = G ? G.state : null;
       if (G) G.state = 'off';
       window.tunaDock.teleport(0.4, 0.1);
-      // 대관식 뒤에는 4단계 문(참치 파티 패드)이 뜨고 안내 띠가 그쪽을 가리킨다. 그다음 4~6단계까지 다 지은 판으로 잰다
-      const door4 = g.padById.get('partygate').visible && !g.padById.get('partygate').done;
+      // 대관식 뒤에는 4단계 문(출항 패드)이 뜨고 안내 띠가 그쪽을 가리킨다. 그다음 4단계까지 다 지은 판으로 잰다
+      const door4 = g.padById.get('seagate').visible && !g.padById.get('seagate').done;
       g.money = 0;
       const next4 = read().text;
       for (const p of g.pads) if (!g.unlocked.has(p.def.id)) g.unlock(p.def.id, false);
-      for (const n of [4, 5, 6]) g.lateSeen[n] = true;
-      // 4~6단계 모듈의 첫 안내(파티 pt1·pt2, 페스티벌 ft1~ft3: 손님에게 처음 낸 판에서 끝난다)도 끝낸 것으로: 다 지은 판으로 건너뛴 이 판은
-      // 연회 손님이 0명이라(대연회 조건 60명을 채운 진짜 판과 달리) '모둠을 연회 차림대에 놓아요'가 강화·매출 줄 앞에 선다
-      for (const k of ['pt1', 'pt2', 'ft1', 'ft2', 'ft3']) g.firsts.add(k);
+      g.lateSeen[4] = true;
       const mp = g.mastery.cheapest();
       g.money = 0;
       const poor = read();
@@ -599,8 +593,8 @@ export default async function ({ open, check }) {
       return { door4, next4, poor, rich, idle, want: mp ? `${mp.track.name} Lv.${mp.level + 1}` : null, at: mp ? [mp.x, mp.z] : null, all: g.allBuilt() };
     });
     check(
-      'Y3: 대관식 뒤 안내 띠는 4단계 문(참치 파티)을 가리키고, 6단계까지 다 지은 뒤 강화할 돈이 있으면 "강화할 수 있어요 · 이름 Lv.n"(가만히 서 있으면 화살표가 그 패드를, 돈이 없으면 "참치랜드 장사 중" 매출 줄)',
-      (READY4 ? post.door4 && /참치 파티/.test(post.next4) : !post.door4) && post.all && !!post.want && post.rich.text === `강화할 수 있어요 · ${post.want}` && /참치랜드 장사 중/.test(post.poor.text) && post.idle.arrow && Math.hypot(post.idle.ax - post.at[0], post.idle.az - post.at[1]) < 0.01,
+      'Y3: 대관식 뒤 안내 띠는 4단계 문(출항)을 가리키고, 4단계까지 다 지은 뒤 강화할 돈이 있으면 "강화할 수 있어요 · 이름 Lv.n"(가만히 서 있으면 화살표가 그 패드를, 돈이 없으면 "참치랜드 장사 중" 매출 줄)',
+      post.door4 && /출항/.test(post.next4) && post.all && !!post.want && post.rich.text === `강화할 수 있어요 · ${post.want}` && /참치랜드 장사 중/.test(post.poor.text) && post.idle.arrow && Math.hypot(post.idle.ax - post.at[0], post.idle.az - post.at[1]) < 0.01,
       JSON.stringify(post),
     );
     // 대관식을 연 판은 불러와도 왕관을 쓴 채로 선다

@@ -389,7 +389,7 @@ export default async function ({ open, check }) {
   check('J8: 승진을 사도 이미 대 있던 배의 주문은 그대로(10개)고, 다음 배부터 깔판 목록(ECON.core.pallet.wants)대로 산다', p3b.kept === 10 && p3b.state === 'moored' && p3b.next === WANTS[2] && p3b.arrived.state === 'moored' && p3b.arrived.want === WANTS[2], JSON.stringify(p3b));
   check('J8: 깔판 주문 목록이 없으면(키 없음) 승진 뒤에도 예전 목록대로 산다', p3b.noKey === p3b.ship[p3b.ship.length - 1], JSON.stringify(p3b));
 
-  // ── J9(값 먼저, game.tierKeep): 4단계 문(참치 파티, partygate) 뒤에도 그릴 등급은 그대로(포장대 아래)다. 4단계 일꾼은 등급이 아니라 모자란 곳(party.js crewJobs)으로 고른다.
+  // ── J9(값 먼저, game.tierKeep): 4단계 문(출항, seagate) 뒤에도 그릴 등급은 그대로(포장대 아래)다.
   //    그래서 그릴 쟁반이 굶어도 반장은 먼 더미에 donorMin장만 남기고 다 집는다(문 전·문 뒤·쟁반이 찬 뒤 모두 같다) ──
   const j9 = await B.page.evaluate(() => {
     const g = window.tunaDock.game;
@@ -407,11 +407,11 @@ export default async function ({ open, check }) {
     const read = () => [job(ph, 'packFar1').stock(ph), job(w3, 'sushiFar1').stock(w3), M.crewKeep(M.lineC.source.stack, ph), g.board.topAbove(heapA, g.tierOf('packer'))];
     const before = read();
     // 4단계 문을 산 것처럼(4단계 설비는 짓지 않고 해금 표시만: 그릴 일의 등급은 살아 있게 읽힌다)
-    g.unlocked.add('partygate');
+    g.unlocked.add('seagate');
     const hungry = read();
     while (!K.grill.in.full) J0.put(K.grill.in, 'steak', [0]);
     const fed = read();
-    g.unlocked.delete('partygate');
+    g.unlocked.delete('seagate');
     J0.drop(K.grill.in);
     const back = read();
     // 값은 설정에서 읽는다(조정 값: 먼 더미 바닥 = 나눔 일꾼 donorMin, 윗 등급 몫 = 승진 reserve)
@@ -592,37 +592,28 @@ export default async function ({ open, check }) {
   const pline = `일판 ${pct(after.worker3.share)} · ${pct(after.packhand.share)} → 반장 ${pct(promoIdle.worker3.share)} · ${pct(promoIdle.packhand.share)}`;
   console.log(`   J5 쉰 몫(승진 뒤 120초): ${pline}`);
   check('J5: 반장(승진 뒤)은 일판일 때보다 덜 쉰다(먼 더미·깔판 일)', mean(promoIdle) < mean(after), pline);
-  const demand = await B.page.evaluate(() => {
+  // 4단계 문을 진짜로 사도(단계 모듈이 선다) 1~3단계 일꾼의 일 목록과 고르는 차례는 그대로다: 바다는 일꾼의 일을 바꾸지 않는다
+  const door = await B.page.evaluate(() => {
     const g = window.tunaDock.game;
     const J0 = window.J0;
-    g.unlock('partygate', false);
-    const P = g.mods.party;
-    const K = g.kitchen;
-    const A = P.units.A.shop;
-    const D = K.counter.shop;
+    const jobs = () => Object.fromEntries([...g.crew].map(([id, h]) => [id, h.planner.jobs.map((j) => j.id).join()]));
     const worker = g.crew.get('worker1');
-    for (const h of g.crew.values()) g.board.release(h);
-    for (const st of [A.stack, K.grill.in, D.stacks.gui, P.roller.ins.steak]) J0.drop(st);
-    for (const line of g.lines.slice(0, 2)) J0.put(line.source.stack, 'steak', Array(20).fill(0));
-    const aQueue = A.queue;
-    const dQueue = D.queue;
-    A.queue = [{ ready: true, kind: 'kimbap', got: 0, want: 1 }];
-    D.queue = [{ ready: true, kind: 'gui', got: 0, want: 1 }];
-    const plan = (h) => {
-      h.lastJob = null;
-      const pick = h.planner.plan(h);
-      h.planner.release(h);
+    const plan = () => {
+      for (const h of g.crew.values()) g.board.release(h);
+      worker.lastJob = null;
+      const pick = worker.planner.plan(worker);
+      worker.planner.release(worker);
       return pick?.id;
     };
-    const out = { hungry: P.grillShort(), kimbap: plan(worker), prep: plan(K.prep), tableJobs: worker.planner.jobs.filter((j) => /^table/.test(j.id)).length };
-    A.queue = aQueue;
-    out.grill = plan(worker);
-    J0.put(K.grill.in, 'steak', Array(K.grill.in.capacity).fill(0));
-    D.queue = dQueue;
-    out.fed = P.grillShort();
-    return out;
+    // 1번 판매대와 그릴이 다 비고 앞 두 더미는 넉넉하다
+    for (const st of [g.tables[0].shop.stack, g.kitchen.grill.in]) J0.drop(st);
+    for (const line of g.lines.slice(0, 2)) J0.put(line.source.stack, 'steak', Array(20).fill(0));
+    const before = { jobs: jobs(), pick: plan() };
+    g.unlock('seagate', false);
+    const after = { jobs: jobs(), pick: plan(), mod: !!g.mods.land };
+    return { before, after };
   });
-  check('J9: 파티 문 뒤 A는 김밥만 팔아(말이대가 채운다) 1호에게 판매대 일이 없고, 구이 수요에 그릴이 비면 1호와 주방 보조는 그릴 먼저', demand.hungry && demand.tableJobs === 0 && demand.kimbap === 'grill' && demand.grill === 'grill' && demand.prep === 'grill' && !demand.fed, JSON.stringify(demand));
+  check('J9: 4단계 문을 사도 일꾼마다 일 목록이 그대로고 1호가 고르는 일도 같다', door.after.mod && !!door.before.pick && door.before.pick === door.after.pick && Object.keys(door.before.jobs).length >= 3 && JSON.stringify(door.before.jobs) === JSON.stringify(door.after.jobs), JSON.stringify(door));
   check('J: 일판 판(B): 콘솔 에러 없음', quiet(B.errors).length === 0, quiet(B.errors).slice(0, 3).join(' | '));
   const log60 = B.out.at60;
   await B.ctx.close();

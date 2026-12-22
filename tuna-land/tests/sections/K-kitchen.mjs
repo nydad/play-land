@@ -338,34 +338,6 @@ export default async function ({ open, check }) {
     });
     check('K5 맨 앞 미식가가 덮밥을 기다려도 그 뒤 구이 손님이 2초 안에 받고, 미식가는 계속 기다린다', k5.setup && k5.shelf.gui === 0 && k5.shelf.jeon === 0 && k5.dinerGot >= 1 && k5.gourmetIn && k5.gourmetGot === 0 && !k5.gourmetMissed, JSON.stringify(k5));
 
-    const partial = await ev(() => {
-      const g = window.tunaDock.game;
-      const K0 = window.K0;
-      const S = g.kitchen.counter.shop;
-      const gm = S.queue.find((c) => c.gourmet && c.ready && c.got === 0);
-      if (!gm) return null;
-      gm.want = 3;
-      gm.waitT = 0;
-      K0.drop(gm.basket);
-      K0.put(S.stacks.jeon, 'jeon', [0]);
-      const expected = S.priceOf(S.stacks.jeon.items[0]) + S.cfg.gourmet.tip;
-      S.update(0.1, g.t);
-      const bowls = gm.basket.count;
-      gm.waitT = S.cfg.gourmet.patience - 0.15;
-      let paid = 0;
-      const onPaid = S.cfg.onPaid;
-      S.cfg.onPaid = (c, total) => {
-        if (c === gm) paid += total;
-        onPaid(c, total);
-      };
-      S.update(0.1, g.t);
-      const waiting = S.queue.includes(gm);
-      for (let i = 0; i < 6; i++) S.update(0.1, g.t);
-      S.cfg.onPaid = onPaid;
-      return { waiting, paid, expected, bowls, got: gm.got, left: !S.queue.includes(gm), missed: gm.missed };
-    });
-    check('K5 여러 그릇을 바라는 미식가는 한 그릇만 받아도 기다리다가 기한이 지나면 받은 몫을 계산하고 떠난다', partial?.waiting && partial.left && !partial.missed && partial.got === 1 && partial.bowls === 1 && partial.paid === partial.expected, JSON.stringify(partial));
-
     // K6 주문 썰매: 다 채우면 1.8배 이상이 1번 돈 자리로, 시간이 다 되면 실은 만큼 제값
     // 값이 어느 돈 자리로 가는지 보려고 썰매가 값을 치르는 동안 두 돈 자리에 얹히는 지폐를 센다(검사용 감시, 제품 코드는 그대로)
     const k6a = await ev(() => {
@@ -983,7 +955,7 @@ export default async function ({ open, check }) {
     const k = snap.save.kitchen || {};
     const folded = ['grillIn', 'grillOut', 'potIn', 'potOut', 'counterGui', 'counterJeon'].every((key) => same(k[key], snap.expect[key]));
     // 지금 저장 꼴은 v4(모듈 칸이 mods 아래: game.js SAVE_V). 요리 마당 칸(kitchen)의 꼴은 v3과 같다
-    check('K9 저장(v4)은 석쇠·솥 안을 앞 단계로, 서빙 품·안 낸 바구니를 창구로 접는다(황금 포함)', snap.save.v === 4 && folded && snap.save.carryKind === 'gui' && same(snap.save.carry, [1, 0, 1, 0]), JSON.stringify({ kitchen: k, expect: snap.expect, carryKind: snap.save.carryKind }));
+    check('K9 저장(v5)은 석쇠·솥 안을 앞 단계로, 서빙 품·안 낸 바구니를 창구로 접는다(황금 포함)', snap.save.v === 5 && folded && snap.save.carryKind === 'gui' && same(snap.save.carry, [1, 0, 1, 0]), JSON.stringify({ kitchen: k, expect: snap.expect, carryKind: snap.save.carryKind }));
     await first.ctx.close();
 
     const second = await boot(snap.save);

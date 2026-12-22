@@ -8,7 +8,7 @@
 // 2단계의 양념 꼬치·주방 보조·쌍집게 로봇팔, 3단계의 황금 그물·플라즈마 레이저·쾌속 썰매, 왕실 등급의 금고·표시), 구경꾼 덩어리가 제자리,
 // 3단계 섬 설비가 산 것만큼.
 // 순서마다 중간 한 곳에서 저장 → 새 페이지에서 불러오기도 한다(불러온 뒤에도 같은 검사).
-import { UNLOCKS, LEGACY_REQUIRES, ECON, STEPS, stageOf, stageReadyOf } from '../../src/config.js';
+import { UNLOCKS, LEGACY_REQUIRES, ECON, PARK, STAGES, STEPS } from '../../src/config.js';
 
 export const title = 'T. 해금 순서 무작위·예전 저장(자유 테크트리)';
 
@@ -74,7 +74,7 @@ const S3_TAILS = [
   ['kingdom', 'royaldiner', 'sardine', 'pen', 'omakase', 'palace', 'royal', 'coronation', 'boat', 'feeder', 'royalsushi', 'pen2', 'cutter', 'goldpen', 'dogsled', 'royalport', 'plasma', 'royalstand', 'goldnet'],
 ];
 S3_TAILS.forEach((tail, i) => HAZARDS[i].push(...tail));
-// 4·5단계(대관식 뒤): 위험 순서마다 남은 해금을 표 순서(위상 순서)대로 붙인다. 단계 모듈이 늘린 해금도 저절로 따라온다
+// 4단계(대관식 뒤): 위험 순서마다 남은 해금을 표 순서(위상 순서)대로 붙인다. 단계 모듈이 늘린 해금도 저절로 따라온다
 for (const H of HAZARDS) for (const u of UNLOCKS) if (!H.includes(u.id)) H.push(u.id);
 
 // 페이지 안에서 도는 검사(스스로 닫힌 함수: Playwright가 글자로 넘긴다)
@@ -122,10 +122,9 @@ function inspect({ applied, req, E, legacyFest, steps }) {
   want('주문 썰매', !!g.orders === has('orders'), !!g.orders);
   want('금빛 물결', !!g.tide === has('netB'), !!g.tide);
   // 축제: 부두 어귀 한 장, 부두 시장: 부두와 시장 두 장, 참치 왕국: 섬 바닥과 다리 두 장, 가두리마다 부잔교 한 장
-  // 1~3단계 바닥은 정확히 세고, 4~6단계 모듈이 더한 바닥은 그 모듈이 정한다: 그 단계 해금이 있으면 그 이상만 본다
-  const base123 = 1 + has('expand1') + has('yard') + has('festival') + 2 * has('market') + has('harbor') + 2 * has('kingdom') + has('pen') + has('pen2');
-  const late = applied.some((id) => !E.s123.includes(id));
-  want('걷는 바닥', late ? g.walkRects.length >= base123 : g.walkRects.length === base123, `${g.walkRects.length} (1~3단계 ${base123})`);
+  // 첫 바다 친구: 공원 한 장
+  const floors = 1 + has('expand1') + has('yard') + has('festival') + 2 * has('market') + has('harbor') + 2 * has('kingdom') + has('pen') + has('pen2') + has('ridewhale');
+  want('걷는 바닥', g.walkRects.length === floors, `${g.walkRects.length} (${floors})`);
   // 3단계 섬 설비: 산 것만큼(선행이 다 있으니 산 것은 다 선다)
   want('참치 왕국', !!g.kingdom === has('kingdom'), !!g.kingdom);
   // 섬은 왕국을 산(불러온) 판에서만 솟아 있다: 그 전의 지도에는 섬이 없다(참치 서쪽 구역 x -28)
@@ -144,6 +143,9 @@ function inspect({ applied, req, E, legacyFest, steps }) {
     want('황금 가두리', K.goldPen === has('goldpen'), K.goldPen);
   }
   want('대관식', !!g.coroDone === has('coronation'), !!g.coroDone);
+  want('4단계 모듈', !!g.mods.land === has('seagate') && g.isLate() === has('seagate'), `${!!g.mods.land} ${g.isLate()}`);
+  want('바다 친구', !g.mods.land || g.stats.friends === has('ridewhale') + has('rideocto') + has('rideribbon'), g.stats.friends);
+  want('개장의 밤', g.stageDone(4) === has('grandnight'), g.stageDone(4));
   // 3단계 제자리 업그레이드: 황금 그물(큰 그물 둘), 플라즈마(레이저 셋, 나중에 놓은 3번 레이저도)
   for (const n of g.nets) want(`그물 ${n.line.id} 황금 그물`, !!n.goldNet === has('goldnet'), !!n.goldNet);
   // 강화는 지금 있는 기계와 나중에 놓은 기계에 다 붙는다
@@ -163,7 +165,7 @@ function inspect({ applied, req, E, legacyFest, steps }) {
   // 털장화와 3단계 쾌속 썰매(dogsled)는 곱한다(어느 쪽을 먼저 샀든)
   want('방한화·쾌속 썰매', g.player.speedMult === (has('boots') ? E.bootsMult : 1) * (has('dogsled') ? E.dogSpeed : 1), g.player.speedMult);
   // 3단계 왕실 등급: 그 설비 돈다발이 금고(auto: 바닥에 지폐가 없다)다. 2번 판매대 돈 자리는 식당 돈도 쌓이는 곳이라 식당을 올려도 금고다
-  const auto = (c) => !!c.auto && !!c.chest && (has('partygate') || (c.stack.count === 0 && c.overflow === 0));
+  const auto = (c) => !!c.auto && !!c.chest && (has('seagate') || (c.stack.count === 0 && c.overflow === 0));
   const plain = (c) => !c.auto && !c.chest;
   const asWant = (c, on) => (on ? auto(c) : plain(c));
   want('왕실 판매대·식당 돈 자리', g.tables.every((t, i) => asWant(t.cash, has('royalstand') || (i === 1 && has('royaldiner')))), g.tables.map((t) => `${!!t.cash.auto}/${t.cash.stack.count}`).join());
@@ -174,12 +176,11 @@ function inspect({ applied, req, E, legacyFest, steps }) {
   // 구경꾼 덩어리: 깃발 36명(1번), 2번 판매대 39명(2번, 요리 마당을 열면 3번 자리로)
   const crowd = [0, 0, 0, 0];
   for (const c of g.crowd) crowd[c.block]++;
-  want('구경꾼 덩어리', has('partygate') ? g.crowd.length === 20 : crowd[1] === (has('flags') ? 36 : 0) && crowd[2] === (has('tableB') && !has('yard') ? 39 : 0) && crowd[3] === (has('yard') ? 39 : 0), crowd.join('/'));
+  want('구경꾼 덩어리', has('seagate') ? g.crowd.length <= 20 && g.crowd.every(({ a: { root: { position: p } } }) => p.x < E.park.x0 || p.x > E.park.x1 || p.z < E.park.z0) : crowd[1] === (has('flags') ? 36 : 0) && crowd[2] === (has('tableB') && !has('yard') ? 39 : 0) && crowd[3] === (has('yard') ? 39 : 0), crowd.join('/'));
   want('축제 전구', !!g.festLights === has('festival') && g.finale === has('festival'), `${!!g.festLights} ${g.finale}`);
   // 보이는 패드 = 지금 마디(안 산 패드가 남은 첫 마디)의 안 산 패드 가운데 선행을 갖춘 것.
   // 해금이 듬성듬성한 판(옛 규칙의 저장)도 빈 곳이 남은 첫 마디부터 채운다. 조건 면제 판의 축제만 마디와 상관없이 옛 선행으로 보인다
-  const advanced = (id) => !!E.advance[id] && has(E.advance[id]);
-  const cur = steps.findIndex((ids) => ids.some((id) => !has(id) && !advanced(id))) + 1 || steps.length + 1;
+  const cur = steps.findIndex((ids) => ids.some((id) => !has(id))) + 1 || steps.length + 1;
   want('지금 마디', g.stepNow() === cur, `${g.stepNow()} / ${cur}`);
   for (const p of g.pads) {
     const id = p.def.id;
@@ -190,9 +191,8 @@ function inspect({ applied, req, E, legacyFest, steps }) {
     }
     const ready = requires.every(has);
     const waived = !!legacyFest && id === 'festival' && g.prepWaived && legacyFest.every(has);
-    // 준비 안 된 단계(4·5단계 갈래가 끝나기 전)의 패드는 뜨지 않는다
-    const shown = p.def.step === cur || (p.def.step < cur && advanced(id));
-    const exp = !has(id) && !E.notReady.includes(id) && ((ready && shown) || waived);
+    // 놀아서 여는 해금(by: 'play')은 바닥에 패드가 뜨지 않는다
+    const exp = !has(id) && p.def.by !== 'play' && ((ready && p.def.step === cur) || waived);
     want(`패드 ${id} 보임`, p.visible === exp && p.done === has(id), `${p.visible}/${p.done} (마디 ${p.def.step}, 지금 ${cur})`);
   }
   const shown = g.pads.filter((p) => p.visible && !p.done);
@@ -207,10 +207,10 @@ function inspect({ applied, req, E, legacyFest, steps }) {
   const x0 = -38.6;
   // 2단계 항구 부두 북쪽 끝(z -12.2)까지
   const z0 = -13.0;
-  // 5단계 나라 항구 새 부두(x 30~38, 여객선 2호·손님 배 패드 (36, -9.3))와 그 끝(봇 길 격자 x 43.4)까지(navmap x1 43.0과 같다).
-  const nx = Math.round((43.5 - x0) / cs) + 1;
-  // 요리 마당 남쪽 울타리(z 14.5)와 ㄷ자 가판 남 주머니 손님 줄(z 14.2) 너머까지
-  const nz = Math.round((15.5 - z0) / cs) + 1;
+  // 항구 부두 동쪽 끝(x 33)까지
+  const nx = Math.round((34.5 - x0) / cs) + 1;
+  // 공원 남쪽 끝(z 36)까지
+  const nz = Math.round((E.park.z1 + 1 - z0) / cs) + 1;
   const geometry = JSON.stringify([g.walkRects, g.obstacles]);
   if (window.__fuzzWalk?.geometry !== geometry) {
     const grid = new Uint8Array(nx * nz);
@@ -270,11 +270,6 @@ function inspect({ applied, req, E, legacyFest, steps }) {
     near(`판매대 ${t.cfg.id}`, ...t.cfg.stand, 0.5);
     near(`돈 ${t.cfg.id}`, t.cash.zone.x, t.cash.zone.z);
   }
-  if (has('partygate')) {
-    const pile = g.mods.party.overflowCash;
-    want('스테이크 초과 판매금은 돈다발로', !pile.auto, pile.auto);
-    near('스테이크 초과 판매금', pile.zone.x, pile.zone.z, pile.zone.r);
-  }
   for (const n of g.nets) near(`그물 ${n.line.id}`, n.zone.x, n.zone.z);
   near('작살', g.harpoon.zone.x, g.harpoon.zone.z);
   if (g.orders) near('주문 칸', ...g.orders.stand, 0.5);
@@ -304,10 +299,8 @@ function inspect({ applied, req, E, legacyFest, steps }) {
 
 export default async function ({ open, check, browser, base }) {
   const E = { laserMult: ECON.laserMult, turboLaser: ECON.turboLaser, turboMult: ECON.turboMult, twinMult: ECON.twinMult, carry: ECON.carry, carryBag: ECON.carryBag, carryBag2: ECON.carryBag2, carryBag3: ECON.carryBag3, carryBag4: ECON.kingdom.carryBag4, plasma: ECON.kingdom.laserMult, bootsMult: ECON.bootsMult, dogSpeed: ECON.kingdom.dogSpeed };
-  // 1~3단계 해금(걷는 바닥을 정확히 세는 몫)
-  E.s123 = UNLOCKS.filter((u) => stageOf(u.id) <= 3).map((u) => u.id);
-  E.notReady = UNLOCKS.filter((u) => !stageReadyOf(u.id)).map((u) => u.id);
-  E.advance = Object.fromEntries(UNLOCKS.filter((u) => u.advanceWith).map((u) => [u.id, u.advanceWith]));
+  E.park = PARK;
+  const finales = STAGES.map((s) => s.finale);
   const steps = STEPS.map((ids) => [...ids]);
   {
     const { ctx, page } = await open('?nosave&nofx&fixed', STOP);
@@ -317,25 +310,26 @@ export default async function ({ open, check, browser, base }) {
       const g = T.game;
       g.ui.headless = true;
       T.start();
-      T.jump(6);
-      for (const id of ['festgate', 'roaststage', 'tasting']) g.unlock(id, false);
-      const pad = g.padById.get('roastmaster');
+      // 4단계 끝 앞: 바다 친구 셋을 다 사귀어 공원에 '개장의 밤' 패드가 떠 있다(이 규칙은 4단계 문 뒤에만 있다)
+      T.jump(4);
+      for (const id of ['seagate', 'ridewhale', 'rideocto', 'rideribbon']) g.unlock(id, false);
+      const pad = g.padById.get('grandnight');
       T.bot(true, 'full', []);
       g.autopilot.update = () => {};
-      g.autopilot.goal = { x: pad.x, z: pad.z, why: 'roastTurn' };
-      g.money = 450000;
+      g.autopilot.goal = { x: pad.x, z: pad.z, why: 'chores' };
+      g.money = 14000;
       T.teleport(pad.x + 1.2, pad.z);
       g.simulate(0.2);
       T.teleport(pad.x, pad.z);
       const before = g.stats.time;
       g.simulate(2);
       const off = { open: g.padOpen(pad), armed: pad.armed, inside: pad.inside(g.player.x, g.player.z), paid: pad.paid, time: g.stats.time - before };
-      T.bot(true, 'full', ['roastmaster']);
+      T.bot(true, 'full', ['grandnight']);
       g.autopilot.goal = { x: pad.x, z: pad.z, why: 'pad' };
       g.simulate(2);
       return { ...off, planned: pad.paid };
     });
-    check('T: 빈 해금 순서의 봇은 통구이를 돌려도 장인 패드에 돈을 내지 않는다',
+    check('T: 빈 해금 순서의 봇은 다른 일로 패드 위에 서 있어도 돈을 내지 않는다(제 순서의 패드로 갔을 때만 낸다)',
       turned.open && turned.armed && turned.inside && turned.time >= 1.99 && turned.paid === 0 && turned.planned > 0, JSON.stringify(turned));
     await ctx.close();
   }
@@ -380,11 +374,11 @@ export default async function ({ open, check, browser, base }) {
       applied.push(id);
       await page.evaluate(([id, an, sec]) => {
         const g = window.tunaDock.game;
-        // 단계 끝(축제·박람회·대관식·왕의 파티·참치 나라의 날·대연회)은 그리지 않고 연다(완성 카드가 뜨면 게임이 멈춘다: 축제 연출은 C 구역,
-        // 박람회는 X 구역, 대관식은 Y 구역, 4~6단계 끝은 그 단계 구역, 4~6단계 카드의 게임 시계는 A-late가 따로 본다)
-        g.unlock(id, an && !['festival', 'expo', 'coronation', 'kingparty', 'nationday', 'banquet'].includes(id));
+        // 단계 끝(축제·박람회·대관식·개장의 밤)은 그리지 않고 연다(완성 카드가 뜨면 게임이 멈춘다: 축제 연출은 C 구역,
+        // 박람회는 X 구역, 대관식은 Y 구역, 개장의 밤과 그 카드의 게임 시계는 A-late가 따로 본다)
+        g.unlock(id, an);
         g.simulate(sec);
-      }, [id, animate, STEP_SEC]);
+      }, [id, animate && !finales.includes(id), STEP_SEC]);
       const bad = await page.evaluate(inspect, { applied, req: REQ, E, legacyFest: null, steps });
       if (bad.length) fails.push(`${i + 1}.${id}: ${bad.length}건 ${bad.slice(0, 4).join(' | ')}`);
       if (i + 1 === cut) save = await page.evaluate(() => JSON.parse(JSON.stringify(window.tunaDock.game.serialize())));
@@ -448,8 +442,8 @@ export default async function ({ open, check, browser, base }) {
     const b = await boot(v3);
     const s2 = await state(b.page);
     await b.ctx.close();
-    // 지금 저장 꼴은 v4(game.js SAVE_V): 변수 이름 v3은 'v2를 지금 꼴로 다시 저장한 것'이라는 뜻이다
-    check('T: 그 판을 지금 꼴(v4)로 다시 저장해 불러도 요리 마당 없는 축제가 남는다', v3.v === 4 && s2.unlocked.length === 17 && s2.unlocked.includes('festival') && !s2.unlocked.includes('yard') && s2.legacy === true && s2.prepWaived === true && b.errors.length === 0, `${JSON.stringify(s2)} ${b.errors.slice(0, 2).join(' | ')}`);
+    // 지금 저장 꼴은 v5(game.js SAVE_V): 변수 이름 v3은 'v2를 지금 꼴로 다시 저장한 것'이라는 뜻이다
+    check('T: 그 판을 지금 꼴(v5)로 다시 저장해 불러도 요리 마당 없는 축제가 남는다', v3.v === 5 && s2.unlocked.length === 17 && s2.unlocked.includes('festival') && !s2.unlocked.includes('yard') && s2.legacy === true && s2.prepWaived === true && b.errors.length === 0, `${JSON.stringify(s2)} ${b.errors.slice(0, 2).join(' | ')}`);
   }
   // L2: 황금 레이저까지 산 v2 판(축제 전) → 조건 면제, 요리 마당 없이 축제 패드가 보이고 돈을 받는다(나눠 낸 돈도 그대로).
   // 다른 패드는 마디 차례로: 그 판에 빠진 첫 마디(마디 2의 주문 썰매)만 뜬다

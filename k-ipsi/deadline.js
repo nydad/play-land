@@ -108,7 +108,7 @@ function deadlineView(item) {
         min: 9,
       },
     ])
-    choose('white', options, next('다음 창을 본다', 'chicken'))
+    choose('white', options, next('접수증을 냉장고에 붙인다', 'chicken'))
   }
 
   // 5시 8분. 접수증 한 장이 모자란 걸 알아채면 여기서 끝나고, 못 알아채면 5시 52분에 다시 만난다.
@@ -131,7 +131,7 @@ function deadlineView(item) {
       K.stay(item),
     )
     write(
-      K.head(tag, got ? '마지막 번호도 나왔다' : '치킨부터 시킬까?') +
+      K.head(tag, got ? '마지막 접수 번호도 나왔다' : '치킨부터 시킬까?') +
         clock(got ? 1032 : 1028, 1080) +
         sheets([
           [soon, '접수됐다. 번호가 나왔다', 'ok'],
@@ -143,7 +143,7 @@ function deadlineView(item) {
         say: '“접수증 한 장이 비는데?”',
         cost: '',
         fx: '신뢰+3 부부+2 현금-2',
-        then: '셋이 동시에 {남은곳} 창을 봤다. 저장만 해 놓고 돈을 안 냈다. 5시 12분에 번호를 받고 나서 치킨을 시켰다. 여섯 시 넘어서 온다고 했다. 이제 그래도 괜찮았다.',
+        then: '셋이 동시에 {남은곳} 창을 봤다. 저장만 해 놓고 돈을 안 냈다. 5시 12분에 접수 번호를 받고 나서 치킨을 시켰다. 여섯 시 넘어서 온다고 했다. 이제 그래도 괜찮았다.',
       },
       {
         say: '“두 마리 시켜. 오늘은 그래도 돼.”',
@@ -359,7 +359,7 @@ function deadlineView(item) {
     )
     K.music(won ? 'warm' : 'sad')
     write(
-      K.head(tag + ', 오후 6시', won ? '마지막 번호도 나왔다' : '한 장을 못 냈다') +
+      K.head(tag + ', 오후 6시', won ? '마지막 접수 번호도 나왔다' : '한 장을 못 냈다') +
         K.chips(item.fx) +
         sheets([
           [soon, '접수됐다. 번호가 나왔다', 'ok'],
@@ -390,7 +390,7 @@ function deadlineView(item) {
           then: '{아이}은/는 대답을 안 했다. {짝}이/가 치킨 상자를 접었다. 아직 다섯 조각이 남아 있었다.',
         },
       ]),
-      () => btn('상자를 치운다', finish, 'gold primary wide'),
+      () => btn('치킨 상자를 치운다', finish, 'gold primary wide'),
     )
   }
 

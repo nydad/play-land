@@ -460,7 +460,7 @@ const {
             '집에 오는 날 먹을 것 일곱 가지를 불러 줬다',
             '기숙 학원 돈가스가 종이처럼 얇다고 한다',
             '빨래 한 가방을 메고 집에 왔다',
-            '밤 열두 시면 불이 꺼진다고 한다',
+            '기숙 학원은 열두 시에 불을 끈다고 한다',
             '같은 방 친구 코 고는 소리를 흉내 낸다',
             '전화 끝에 “밥은 먹었어?”라고 나한테 묻는다',
           ],
@@ -520,7 +520,7 @@ const {
             '외식하자는 말에 냉장고 속을 읊었다',
             '통장은 비었고 커피 쿠폰은 여덟 칸 찼다',
             '통장 앱 비밀번호를 까먹고 싶다',
-            '청첩장을 받고 봉투부터 걱정했다',
+            '청첩장을 받고 축의금부터 걱정했다',
             '마트 떨이 시간을 분 단위로 안다',
             '집 안 물건이 다 중고 값으로 보인다',
             [(s) => !away(s), '영상 구독을 끊었다. 3분 만에 들켰다'],
@@ -569,7 +569,7 @@ const {
           'smile',
           [
             '저녁에 뭐 먹을지 아침부터 고민한다',
-            '회사에서도 집에서도 나를 찾는다',
+            '회사에서도 집에서도 나만 찾는다',
             '운동화를 샀다. 산책은 아직이다',
             '10분만 눕겠다고 한 게 한 시간 전이다',
             '{아이} 어릴 때 사진을 보다 버스를 놓쳤다',
@@ -982,7 +982,7 @@ const {
   // 이번 계절에 하기로 한 일. 짝은 달마다 스스로 정한다.
   const enrolled = (s) => s.registered != null
   const plans = {
-    child: (s) => ['이번 ' + seasons[seasonOf(s)], enrolled(s) ? '실컷 논다' : childDirs[s.dir]?.name],
+    child: (s) => ['이번 ' + seasons[seasonOf(s)], enrolled(s) ? '실컷 논다' : onceNow(s)?.name || childDirs[s.dir]?.name],
     // 기숙 학원에 보낸 동안에는 옆에 있어 줄 수가 없다. 계절 화면의 카드와 같은 말로 적는다.
     me: (s) => [
       '이번 ' + seasons[seasonOf(s)],
@@ -1007,12 +1007,21 @@ const {
   // 숫자가 왜 이런지. 이야기에서 크게 움직인 것은 calendar.js 의 choose 가 s.why 에 적어 둔다.
   // 적힌 것이 없으면 엔진이 그 수치를 끌고 가는 까닭을 같은 조건에서 읽는다.
   const recent = ['이번 달', '지난달', '두 달 전']
-  // 짧은 이름이면 '지난달 야근 때문에', 이야기 제목이면 따옴표로 묶어 '지난달 ‘전단지 알바’'.
+  // 얼굴 밑은 한두 줄뿐이라 긴 제목은 띄어 쓴 자리에서 끊는다. 따옴표가 한쪽만 남지 않게 한다.
+  const shorten = (name) => {
+    if (name.length <= 11) return name
+    const space = name.lastIndexOf(' ', 10),
+      head = name.slice(0, space > 4 ? space : 10).replace(/[,. ]+$/, '')
+    const open = ['“”', '‘’'].find(([a, b]) => head.lastIndexOf(a) > head.lastIndexOf(b))
+    return head + '…' + (open?.[1] || '')
+  }
+  // 짧은 이름이면 '지난달 야근 때문에', 이야기 제목이면 따옴표로 묶어 '지난달 ‘전단지 돌리는 {아이}’ 일로'.
   const because = (s, { say, from }) => {
     const when = recent[limit(s.turn - from, 0, 2)],
       name = tell(s, say)
-    if (/^[가-힣 ]{1,7}$/.test(name) && !/[다요까]$/.test(name)) return `${when} ${name} 때문에`
-    return `${when} ${/[“”]/.test(name) ? name : `‘${name}’`}`
+    if (/^[가-힣 ]{1,7}$/.test(name) && !/([다요까니고서며면지기]|[^가-힣]달)$/.test(name)) return `${when} ${name} 때문에`
+    const title = shorten(name)
+    return `${when} ${/[“”‘’]/.test(title) ? title : `‘${title}’`} 일로`
   }
   const outings = (s) => s.board.filter((k) => acts[splitSlot(k)[0]].out).length
   const roots = {
@@ -1020,7 +1029,7 @@ const {
       [s.role === 'work', `이번 ${seasons[seasonOf(s)]} 야근 때문에`],
       [apart(s), '혼자 다 하느라'],
       [s.role === 'near' && outings(s) >= 3, '학원에 데려다주느라'],
-      [monthsSince(s, 'us') >= 8, '한참 못 쉬어서'],
+      [monthsSince(s, 'us') >= 8, '오래 못 쉬어서'],
     ],
     예민: (s) => [
       [s.현금 < 0, '통장이 비어서'],
@@ -1050,13 +1059,13 @@ const {
     ],
     신뢰: (s) => [
       [lessonCount(s.board) > comfort(s), '학원이 너무 많아서'],
-      [monthsSince(s, 'near') >= 5, '한참 옆에 못 있어서'],
+      [monthsSince(s, 'near') >= 5, '옆에 오래 못 있어 줘서'],
       [year(s) >= 4 && year(s) <= 6, '사춘기라서'],
     ],
     부부: (s) => [
       [apart(s), '따로 지내서'],
       [s.현금 < 0, '돈 때문에'],
-      [monthsSince(s, 'us') >= 5, `둘이 못 나간 지 ${monthsSince(s, 'us')}달이라`],
+      [monthsSince(s, 'us') >= 5, `둘이 외출한 지 ${monthsSince(s, 'us')}달 돼서`],
       [s.role === 'work', '야근 때문에'],
     ],
   }
@@ -1463,7 +1472,7 @@ const {
     const text = !left.length
       ? ''
       : gone
-        ? `아래에 ${['', '하나', '둘', '셋', '넷'][gone] || gone + '개'} 더`
+        ? `고를 게 아래에 ${['', '하나', '둘', '셋', '넷'][gone] || gone + '개'} 더`
         : left[0].el.querySelector('.chipRow')
           ? '바뀌는 게 더 있어요'
           : '아래에 더 있어요'
@@ -1788,15 +1797,15 @@ const {
     함께: '옆에 붙어 있으면?',
     쉬게: '쉬라고 하면?',
     웃기: '농담으로 넘기면?',
-    맡기기: '다 맡겨 보면?',
+    맡기기: '알아서 하라고 맡기면?',
     묻기: '이유를 물어보면?',
     규칙: '규칙을 정해 주면?',
     기다리기: '말없이 기다리면?',
     나서기: '내가 나서 주면?',
     밀기: '등을 떠밀면?',
-    돈: '돈으로 풀면?',
+    돈: '선물이나 돈으로 달래면?',
     아끼기: '아끼자고 하면?',
-    정보: '이것저것 알아 오면?',
+    정보: '내가 이것저것 알아 오면?',
   }
   const ways6 = ['academy', 'tutor', 'study', 'self', 'online', 'live']
   function manual(s) {
@@ -1883,7 +1892,7 @@ const {
       )
     })
     const ways = Object.entries(habits).map(([key, words]) => trait(s, key, saying(words, s[key])))
-    ways.push(trait(s, '행운', '수능 날 찍은 문제가 맞을 운이에요. 통하는 건 한 과목뿐이에요'))
+    ways.push(trait(s, '행운', '수능 날 찍은 문제가 맞을 운이에요. 이 운은 한 과목에만 통해요'))
     return (
       '<div class="fp-intro"><span class="fp-frame">' +
       `<span class="fp-pic">${face(s, 'child', mood.face, 84)}</span></span>` +
@@ -1965,7 +1974,7 @@ const {
       (s.fund
         ? btn(
             tell(s, `<b>{아이} 대학 통장 ${man(s.대학통장)}</b> `) +
-              `<small>${s.fund.closed ? '졸업했어요' : s.fund.each ? `다달이 ${s.fund.each}만 원씩 넣고 있어요` : '아직 안 넣고 있어요'}</small>`,
+              `<small>${s.fund.closed ? '이제 더 안 넣어요' : s.fund.each ? `다달이 ${s.fund.each}만 원씩 넣고 있어요` : '아직 안 넣고 있어요'}</small>`,
             fundSheet,
             'wide fd-open',
           )

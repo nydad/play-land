@@ -46,7 +46,7 @@ function eligibility(s, c) {
   for (let t = 48; t <= Math.min(s.turn, 119); t++) if (!present.has(t)) return '사는 곳 기록이 끊겼어요'
   if (c.special === '농어촌 6년') {
     // 한 집에 함께 사는 부모와 아이. 학생만 전입하는 경우는 지원하지 않는다.
-    if (!a.every((row) => row.area === 5 && row.school === 5)) return '중1부터 남해에 살아야 써요'
+    if (!a.every((row) => row.area === 5 && row.school === 5)) return '중1부터 남해에 살아야 쓸 수 있어요'
     return ''
   }
   const middle = a.filter((row) => row.turn < 84),
@@ -54,13 +54,13 @@ function eligibility(s, c) {
   if (
     !middle.every((row) => regions[row.school] !== '수도권' && regions[row.area] === regions[row.school])
   )
-    return '중학교를 지방에서 다녀야 써요'
+    return '중학교를 지방에서 다녀야 쓸 수 있어요'
   if (
     !high.every(
       (row) => regions[row.school] === regions[c.area] && regions[row.area] === regions[row.school],
     )
   )
-    return regions[c.area] + ' 고등학교를 다녀야 써요'
+    return regions[c.area] + ' 고등학교를 다녀야 쓸 수 있어요'
   return ''
 }
 // 지금까지 산 기록으로 두 전형이 아직 열려 있는지 본다. why 는 지역 학생 전형이 닫힌 까닭이다.

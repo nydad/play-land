@@ -13,7 +13,7 @@ const auto = {
 }
 const autoOn = () => auto.on
 // 아주 빠르게는 자동일 때만 더 줄인다. 손으로 할 때의 빠르기는 그대로다.
-const autoHurry = () => (auto.on && flow.speed === 3 ? 0.55 : 1)
+const autoHurry = (by) => (auto.on && flow.speed === 3 ? by : 1)
 const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   const wayOf = (key) => autoWays.find((w) => w.key === key) || autoWays[1]
   const wayPics = { study: 'study', balance: 'smile', like: 'heart', easy: 'rest', save: '현금', heart: 'dice' }
@@ -78,7 +78,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       if (step === 'react') {
         const next = button('skip')
         // 대답은 저절로 넘어간다. 여기서는 읽을 만큼 지났을 때 한 번 재촉만 한다.
-        return next ? { el: next, why: '' } : { el: $('paper').querySelector('.sn'), quiet: true, long: flow.speed > 1 ? 1300 : 6500 }
+        return next ? { el: next, why: '' } : { el: $('paper').querySelector('.sn'), quiet: true, long: flow.speed > 2 ? 700 : flow.speed > 1 ? 1500 : 6500 }
       }
       const pick = (kind, key, why) => {
         const card = all(`button[data-sn="${kind}"]`).find((b) => b.dataset.key === key)
@@ -237,8 +237,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     const next = all('#under .fl-next')[0]
     if (next) return flow.jobs.length && !next.matches('.still') ? { wait: true } : { el: next, quiet: true }
     // 끼어들려고 연 화면은 부모의 것이다. 오래 두면 그냥 닫는다.
-    if (view === 'story' && item?.kind !== 'story' && all('#under > .text.wide').length && all('.fl-pick').length)
-      return { el: all('#under > .text.wide')[0], long: 40000, quiet: true, theirs: true }
+    if (nudging()) return { el: nudging(), long: 40000, quiet: true, theirs: true }
     if ($('book').dataset.view === 'yr-town' || $('paper').querySelector('.yr-window')) return town()
     if (!item) return plain()
     if (hands === item) return { wait: true, theirs: true }
@@ -251,12 +250,13 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (games.includes(item.kind)) {
       // 놀이를 손으로 시작했으면 끝까지 부모가 한다.
       if (view === 'race') return { wait: true, theirs: true }
-      return { el: all('#paper .gold.primary')[0] || go(), why: mind(item).why || bareWhy(item), run: true }
+      return { el: all('#paper .gold.primary')[0] || go() || all('#paper button')[0], why: mind(item).why || bareWhy(), run: true }
     }
     const own = ways[item.kind]?.(item)
     if (own && (own.wait || own.el)) return own
     return plain(null, item)
   }
+  const nudging = () => view === 'story' && $('under').querySelector('.fl-pick') && all('#under > .text.wide')[0]
   const bareWhy = () => tell(s, '{아이}에게 맡기고')
   function popPlan() {
     const step = $('inside').querySelector('.sn-sheet')
@@ -325,7 +325,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     const time = p.quick ? limit(250 + size * 14, 350, 2600) : limit(1100 + size * (p.page ? 34 : 30), 1300, p.page ? 15000 : 8500)
     return time * reading()
   }
-  const aimTime = (p) => (p.quiet ? 0 : (p.quick ? 900 : 2500) * reading())
+  // 아무리 빨라도 무엇을 골랐는지는 눈에 들어와야 한다.
+  const aimTime = (p) => (p.quiet ? 0 : p.quick ? Math.max(260, 900 * reading()) : Math.max(700, 2500 * reading()))
 
   // ── 손과 띠 ─────────────────────────────────────────
   // 소매 색은 나(엄마 아빠)의 옷 색이다. 검지로 버튼을 짚는다.
@@ -410,9 +411,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   }
   function giveBack() {
     // 부모가 하던 놀이나 끼어들기 화면이면 거기서 접고 넘어간다.
-    const nudge = all('#under > .text.wide')[0]
     if (view === 'race') return finish(at)
-    if (at?.kind !== 'story' && nudge) return nudge.click()
+    if (nudging()) return nudging().click()
     hands = null
     auto.pause = ''
     lent = at
@@ -604,6 +604,12 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       return
     }
     auto.clock += dt
+    // 부모가 먼저 눌러 화면이 바뀌었으면 손을 거둔다.
+    if (plan?.el && !vis(plan.el)) {
+      drop()
+      plan = null
+      drawBar()
+    }
     // 손을 댄 직후에는 잠깐 기다린다. 읽거나 밀어 보는 중일 수 있다.
     if (now2() < touched) return
     const item = outside || !s || s.end ? null : current(s)
@@ -628,10 +634,6 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (doing && (doing.item !== at || !$('paper').querySelector('.au-doing'))) doing = null
     if (doing) return goOn(dt)
     if (rest > 0) return void (rest -= dt)
-    if (plan?.el && !vis(plan.el)) {
-      drop()
-      plan = null
-    }
     if (!plan || plan.wait) {
       const next = auto.mode === 'mine' && lent && lent === at ? asAll(look) : look()
       if (!next?.el) {
@@ -753,7 +755,10 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   const autoLabel = () => (auto.mode === 'mine' ? '방향은 내가 정해요.' : `‘${label()}’ 부모가 골라요.`)
   const autoRoom = () => (auto.on && bar && view !== 'start' && view !== 'prologue' ? bar.offsetHeight : 0)
   function autoBoot() {
-    const old = read(autoKey, null)
+    const old = read(autoKey, null),
+      kept = read('kipsi-speed', null)
+    // 흐르는 화면을 한 번 거치기 전에도 골라 둔 빠르기를 따른다.
+    if ([0, 1, 2, 3].includes(kept)) flow.speed = kept
     make()
     addEventListener(
       'pointerdown',

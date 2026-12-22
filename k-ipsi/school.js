@@ -79,8 +79,8 @@ function assignSchool(s, pairs) {
     : level < 0
       ? '추첨에서 밀려 집 근처 학교로'
       : level
-        ? '우리 동네 학군에서 쓴 학교'
-        : '서울 전체에서 쓴 학교'
+        ? '집 근처에서 고른 학교'
+        : '서울 전체에서 고른 학교'
   const wish =
     level < 0
       ? '추첨에서 밀리고 밀리다 집 근처로 배정됐다. {짝}이/가 “가까운 게 최고야”를 세 번 말했다.'
@@ -760,9 +760,9 @@ function canApply(s, id, prior = s.picks) {
   if (c.special && eligibility(s, c)) return eligibility(s, c)
   if (prior.length >= 6) return '원서 여섯 장을 다 썼어요'
   if (c.recommended && year(s) === 10) return '고3만 쓸 수 있어요'
-  if (c.recommended && !s.recommendations.includes(c.school)) return '학교 추천을 받아야 써요'
+  if (c.recommended && !s.recommendations.includes(c.school)) return '학교 추천을 받아야 쓸 수 있어요'
   if (prior.some((i) => colleges[i].school === c.school && colleges[i].kind === c.kind))
-    return '이 대학에는 같은 방식으로 한 장만 써요'
+    return '이 대학에는 같은 방식으로 한 장만 쓸 수 있어요'
   return ''
 }
 // 대학은 학교 점수를 그대로 쓰지 않는다. 지원한 아이들끼리 견줘 다시 매긴 점수(환산 점수)로 뽑는다.
@@ -1088,7 +1088,7 @@ function startRetake(s, mode) {
       s,
       [
         '친구들이 입학식에 간 날 {아이}은/는 아홉 시에 책상에 앉았다. 열 시가 되기 전에 냉장고를 두 번 열었다.',
-        '{아이}이/가 독서실 자리를 끊어 왔다. 창가 자리는 비싸서 화장실 옆으로 했다고 한다.',
+        '{아이}이/가 독서실에 등록하고 왔다. 창가 자리는 비싸서 화장실 옆으로 했다고 한다.',
         '{아이}이/가 학원 첫날 도시락 두 개를 싸 갔다. 하나는 점심이고 하나는 저녁이다.',
         '기숙 학원 앞에 {아이} 짐을 내려 주고 왔다. 휴대폰을 맡기기 전에 온 문자는 “휴지 넣었어?”였다.',
       ][mode],
@@ -1381,7 +1381,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.diff <= -4,
-      t: '시험지가 세 번 접힌 채 나왔다. {내린} {내린점}점. {아이}은/는 양치하러 가서 안 나온다.',
+      t: '가방에서 시험지가 세 번 접힌 채 나왔다. {내린} {내린점}점. {아이}은/는 양치하러 가서 안 나온다.',
     },
     {
       if: (x) => x.diff <= -4,
@@ -1525,7 +1525,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.high,
-      t: '띄어쓰기로 깎인 0.4점에 등급이 달렸다. {아이}은/는 그날부터 문자도 또박또박 띄어 보낸다.',
+      t: '띄어쓰기로 깎인 0.4점 때문에 등급이 갈렸다. {아이}은/는 그날부터 문자도 또박또박 띄어 보낸다.',
     },
     {
       if: (x) => x.mean < x.avg + 6,

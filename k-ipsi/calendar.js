@@ -304,7 +304,7 @@ function issueMonth(s) {
     ;(s.papers ||= []).push({
       kind: 'note',
       title: slotName(s, k) + '이 끝났다',
-      text: weekdays[day] + '요일 저녁이 비었다. 이제 혼자 복습하기로 했다.',
+      text: '이제 ' + weekdays[day] + '요일 저녁에는 학원에 안 간다. 집에서 혼자 복습하기로 했다.',
     })
   })
   if (needsSeason(s)) {
@@ -362,7 +362,8 @@ function issueMonth(s) {
       comesTo(s, e) &&
       fits(s, e) &&
       around(e) &&
-      (e.big || e.must || !crowded())
+      // 초등 두 해는 달마다 정해 둔 이야기만으로 꽉 찬다. 셋에 하나는 거르고 그 자리에 다른 이야기를 부른다.
+      (e.big || e.must || (!crowded() && (y > 3 || roll(s, 'plan/' + e.id) < 0.66)))
     ) {
       taken.push(e.id)
       add({ kind: 'story', id: e.id, week: storyWeek(s, e) })
@@ -471,18 +472,18 @@ function joinMoved(...lists) {
   return [...total].filter(([, d]) => d)
 }
 const learnedLines = {
-  나서기: ['{나}이/가 나서면 더 숨고 싶어 한다.', '{나}이/가 나서 주면 든든해한다.'],
-  기다리기: ['말없이 기다리면 화난 줄 안다.', '기다려 주면 제 발로 온다.'],
+  나서기: ['{나}이/가 대신 나서면 더 숨고 싶어 한다.', '{나}이/가 대신 나서 주면 든든해한다.'],
+  기다리기: ['{나}이/가 말없이 기다리면 화난 줄 안다.', '{나}이/가 기다려 주면 제 발로 온다.'],
   밀기: ['등을 떠밀면 그대로 멈춰 선다.', '더 해 보라고 하면 눈이 반짝한다.'],
   쉬게: ['쉬라고 하면 자기가 못한다는 말로 듣는다.', '쉬어도 된다는 말을 제일 좋아한다.'],
-  돈: ['돈으로 풀면 시큰둥하다.', '선물 하나면 금세 풀린다.'],
+  돈: ['돈으로 달래면 시큰둥하다.', '선물 하나면 금세 기분이 풀린다.'],
   아끼기: ['아끼자는 말에 입이 나온다.', '아끼자고 하면 자기가 먼저 계산기를 든다.'],
-  함께: ['옆에 붙어 있으면 답답해한다.', '옆에만 있어 줘도 기분이 풀린다.'],
+  함께: ['{나}이/가 옆에 붙어 있으면 답답해한다.', '{나}이/가 옆에만 있어 줘도 기분이 풀린다.'],
   규칙: ['규칙을 들이대면 빠져나갈 구멍부터 찾는다.', '규칙을 정해 주면 오히려 마음을 놓는다.'],
   웃기: ['농담으로 넘기면 무시당했다고 느낀다.', '실없는 농담에 제일 잘 넘어온다.'],
   묻기: ['자꾸 물으면 입을 닫는다.', '이유를 물어 주면 끝까지 설명한다.'],
   정보: ['{나}이/가 이것저것 알아 오면 하품부터 한다.', '{나}이/가 이것저것 알아 오면 고개를 끄덕인다.'],
-  맡기기: ['다 맡기면 막막해한다.', '맡겨 주면 어깨가 펴진다.'],
+  맡기기: ['혼자 해 보라고 맡기면 막막해한다.', '혼자 해 보라고 맡기면 어깨가 펴진다.'],
 }
 function learn(s, mark) {
   const like = likes(s, mark)
@@ -662,10 +663,10 @@ function boardWords(s, ops) {
       op[0] === '-' && gone(op).length > 1
         ? cut(op, gone(op))
         : op === 'rest'
-          ? tired && '제일 힘든 저녁 하나를 쉬어요'
+          ? tired && '제일 힘든 요일 하루는 저녁에 쉬어요'
           : op[0] === '-'
             ? has(op.slice(1)) && name(op.slice(1)) + ' 하나를 그만둬요' + monthly(op.slice(1), true)
-            : name(op.slice(1)) + ' 하나가 늘어요' + monthly(op.slice(1)),
+            : name(op.slice(1)) + particle(name(op.slice(1)), '이/가') + ' 일주일에 하루 늘어요' + monthly(op.slice(1)),
     )
     .filter(Boolean)
     .join(', ')
@@ -1153,6 +1154,8 @@ function holidayChoices(s) {
       )
     if (i === 1) return year(s) < 6
     if (i === 5) return year(s) < 7
+    // 따로 지내는 동안에는 셋이 가는 여행을 꺼내지 않는다.
+    if (i === 4) return !on(s, 'separate')
     return true
   })
   const cheap = ids.filter((i) => vacationTypes[i].cost < 20),

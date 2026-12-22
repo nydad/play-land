@@ -190,11 +190,11 @@ function resolveApplicationTalk(s, regular, entries) {
     s,
     t.sent
       ? entries.length > 1
-        ? '“진짜 넣었네.” {아이}이/가 접수증에서 그 줄만 캡처했다. 나머지 줄은 보지도 않았다.'
+        ? '“진짜 넣었네.” {아이}이/가 접수증에서 자기가 고른 대학만 캡처했다. 나머지는 보지도 않았다.'
         : '“진짜 넣었네.” {아이}이/가 접수증을 캡처했다. 배경 화면으로는 안 한다고 했다.'
-      : '“빠진 거 봤어. 안 되면 안 된다고 그때 말하지.” {아이}은/는 화를 내지 않았다. 그게 더 마음에 걸렸다.',
+      : '“내가 고른 데 빠진 거 봤어. 안 되면 안 된다고 그때 말하지.” {아이}은/는 화를 내지 않았다. 그게 더 마음에 걸렸다.',
   )
-  note(s, t.sent ? '약속한 한 장' : '접수증에 없는 이름', line, 'paper', true)
+  note(s, t.sent ? '약속대로 낸 한 장' : '약속하고 안 낸 한 장', line, 'paper', true)
   return line
 }
 // 몇 년 뒤에 아이가 꺼내는 그때 그 원서 얘기
@@ -206,9 +206,9 @@ function applicationEcho(s, finalId) {
   if (!v) return ''
   const name = '“' + colleges[v.id].title
   if (!v.sent && (v.promise || v.turnedDown))
-    return name + ' 지원 얘기 기억나? 나 그때 서운했어. 이제는 아닌데 그래도 한 번은 말하고 싶었어.”'
+    return name + ' 원서 안 낸 거 기억나? 나 그때 서운했어. 이제는 아닌데 그래도 한 번은 말하고 싶었어.”'
   if (v.sent && v.id === finalId)
-    return name + ', 내가 넣자고 했잖아. 그때 학교 지도를 하도 봐서 입학하는 날 아무한테도 길을 안 물어봤어.”'
-  if (v.sent) return name + ', 그때 넣어 봐서 후회는 없어. 지금도 그 앞을 지나가면 괜히 한 번 보긴 해.”'
+    return name + ', 내가 원서 넣자고 했잖아. 그때 학교 지도를 하도 봐서 입학하는 날 아무한테도 길을 안 물어봤어.”'
+  if (v.sent) return name + ', 그때 원서 넣어 봐서 후회는 없어. 지금도 그 앞을 지나가면 괜히 한 번 보긴 해.”'
   return name + ' 얘기하다가 새벽 한 시 넘긴 날 있잖아. 나 그날 먹은 라면까지 기억나.”'
 }

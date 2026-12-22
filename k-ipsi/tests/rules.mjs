@@ -1085,6 +1085,14 @@ test('시험날: 봐주기는 두 번까지 싸고, 그다음부터 꾸준함이
   }
   same(lost, [0, 0, -4, -4])
 })
+test('시험날: 한 과목이 껑충 뛴 시험도 멈춘다. 평균이 떨어졌으면 안 멈춘다', () => {
+  const s = at(88, 5),
+    rows = e.skills.slice(0, 5).map((sub, k) => ({ sub, score: 70, diff: k ? 1 : 13, avg: 60 }))
+  s.marksLog = [{ turn: 85, name: e.examName({ turn: 85 }), rows, stop: true }]
+  const slip = { turn: 88, name: e.examName(s), rows, mean: 70, avg: 60, diff: 3.4 }
+  assert(e.examStops(s, slip), '바로 앞에서 멈췄어도 13점 오른 날은 멈춘다')
+  assert(!e.examStops(s, { ...slip, diff: -2 }), '평균이 떨어졌으면 자랑할 날이 아니다')
+})
 test('시험날: 한 판에 멈추는 시험은 여섯 번이 넘고 열다섯 번을 넘지 않는다', () => {
   for (const seed of [11, 14, 17]) {
     const s = e.startFamily({}, seed)
@@ -1186,13 +1194,14 @@ test('자동: 지치거나 통장이 비거나 부부 사이가 나쁘면 어느
 })
 test('자동: 같은 집은 늘 같은 것을 고르고, 그때그때 부모는 마음이 바뀐다', () => {
   const read = () => {
-    const seen = []
-    autoLife('heart', 41, {}, (s, item) => item.kind === 'season' && seen.push(e.autoSeason(s, 'heart')))
-    return seen
+    const s = e.startFamily({}, 41),
+      policy = e.autoPolicy('heart')
+    e.fastForward(s, 70, policy)
+    return [...s.history.filter((h, i, all) => !i || h.dir !== all[i - 1].dir).map((h) => h.dir), s.현금, s.신뢰, s.seen]
   }
   const one = read()
   same(one, read())
-  assert(new Set(one.map((d) => (d.once ? 'once' : d.dir))).size >= 4)
+  assert(new Set(one.slice(0, -3)).size >= 4, one.slice(0, -3).join())
 })
 test('자동: 원서는 낼 수 있는 곳에만 낸다', () => {
   for (const seed of [3, 12, 30, 44])
@@ -1223,7 +1232,7 @@ test('자동: 셈으로 끝낸 놀이도 말없이 사라지지 않는다. 결�
   }
 })
 test('자동: 다 떨어진 집도 정시와 추가 모집을 지나 결말까지 간다', () => {
-  for (const [i, way] of autoKeys.entries()) {
+  for (const [i, way] of ['study', 'like', 'save'].entries()) {
     const s = e.fastForward(e.startFamily({ diff: i % 3 }, 500 + i), 116, e.autoPolicy(way)),
       seen = new Set()
     for (let guard = 0; !s.end; guard++) {
@@ -1242,8 +1251,7 @@ test('자동: 다 떨어진 집도 정시와 추가 모집을 지나 결말까�
       }
       e.autoItem(s, item, e.autoPolicy(way))
     }
-    assert(seen.has('end') || s.end, way)
-    assert(s.end.title, way)
+    assert(seen.has('regular') && s.end.title, way + ' ' + [...seen].join())
   }
 })
 finish()

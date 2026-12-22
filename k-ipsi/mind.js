@@ -117,15 +117,15 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     heart: ['오늘은 마음이 그래서', '오늘은 이러고 싶어서', '왠지 이게 좋아서'],
   }
   const markWords = {
-    나서기: ['이럴 때는 나서야 해서', '보고만 있을 수 없어서'],
-    기다리기: ['조금 기다려 주려고', '재촉하면 더 안 할까 봐'],
+    나서기: ['이럴 때는 나서야 해서', '보고만 있을 수 없어서', '내가 해야 할 일이라서'],
+    기다리기: ['조금 기다려 주려고', '재촉하면 더 안 할까 봐', '오늘은 그냥 두려고'],
     밀기: ['이번엔 밀어 보려고', '조금만 더 하면 될 것 같아서'],
     쉬게: ['좀 쉬게 하려고', '쉴 때는 쉬어야 해서'],
-    돈: ['이럴 때 쓰려고 번 돈이라서', '이건 돈을 써도 될 것 같아서'],
+    돈: ['이럴 때 쓰려고 번 돈이라서', '이건 돈을 써도 될 것 같아서', '이런 데는 안 아끼려고'],
     아끼기: ['돈을 아껴 두려고', '꼭 필요한 돈은 아니라서'],
     함께: ['같이 하는 게 좋아서', '옆에 있어 주려고'],
     규칙: ['정한 건 지켜야 해서', '한 번 봐주면 끝이 없어서'],
-    웃기: ['웃고 넘기려고', '심각할 일이 아니라서'],
+    웃기: ['웃고 넘기려고', '심각할 일이 아니라서', '한번 웃고 시작하려고'],
     묻기: ['먼저 물어보려고', '속마음이 궁금해서'],
     정보: ['알아보고 정하려고', '모르면 손해라서'],
     맡기기: ['{아이}한테 맡겨 보려고', '스스로 해 봐야 해서'],
@@ -139,26 +139,29 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     save: '아끼기',
   }
   const say = (s, key, list) => tell(s, pickOne(s, 'mind/why/' + key, [list].flat()))
-  function reasonFor(s, key, cat, { t, way, asked, mark, free }) {
+  function reasonFor(s, key, cat, { t, way, asked, mark, free, chips }) {
     const hot = (k) => t[k] > 0.25,
+      // 어떤 말은 그런 방식으로 골랐을 때만 맞다. 심각한 날에 신나 할 것 같다고 하지 않는다.
+      only = (marks, ...words) => (marks.split(' ').includes(mark) ? words : []),
+      fitting = (marks, words) => (marks.split(' ').includes(mark) || !markWords[mark] ? words : markWords[mark]),
       name = {
         only: '고를 수 있는 게 이것뿐이라서',
         피로: hot('피로') ? ['{아이}이/가 많이 지쳐서', '{아이}이/가 피곤해 보여서'] : ['무리하지 않으려고', '덜 피곤한 쪽으로'],
-        스트레스: hot('스트레스') ? ['{아이}이/가 힘들어해서', '{아이} 얼굴이 어두워서'] : ['마음 편하게 해 주려고', '부담을 덜어 주려고', '별일 아닌 듯 넘기려고'],
-        열정: hot('열정') ? ['{아이}이/가 기운이 없어서', '{아이} 기를 살려 주려고'] : ['{아이}이/가 신나 할 것 같아서', '하고 싶은 마음이 먼저라서', '기분이 좋아야 뭐든 하니까'],
+        스트레스: hot('스트레스') ? ['{아이}이/가 힘들어해서', '{아이} 얼굴이 어두워서'] : ['마음 편하게 해 주려고', '부담을 덜어 주려고', ...only('웃기 기다리기 쉬게', '별일 아닌 듯 넘기려고')],
+        열정: hot('열정') ? ['{아이}이/가 기운이 없어서', '{아이} 기를 살려 주려고'] : ['{아이}이/가 힘을 냈으면 해서', '{아이} 기를 살려 주려고', ...only('웃기 돈 쉬게 함께', '기분이 좋아야 뭐든 하니까'), ...only('웃기 돈', '{아이}이/가 신나 할 것 같아서')],
         신뢰: hot('신뢰')
           ? ['{아이}과/와 서먹해서', '{아이}이/가 말을 안 해서', '더 멀어지기 전에']
-          : ['{아이} 편이 되어 주려고', '{아이}과/와 더 가까워지려고', '{아이}한테 점수 좀 따려고', ...(markWords[mark] || []), ...(markWords[mark] || [])],
+          : ['{아이} 편이 되어 주려고', '{아이}과/와 더 가까워지려고', ...only('웃기 돈', '{아이}한테 점수 좀 따려고'), ...(markWords[mark] || []), ...(markWords[mark] || [])],
         다른신뢰: ['{짝}과/와도 친해지라고'],
         부부: hot('부부') ? ['부부 사이가 서먹해서', '우리 둘도 챙겨야 해서'] : ['부부 사이도 챙기려고', '둘이 편해야 집이 편해서', '{짝}이/가 서운해할까 봐'],
-        체력: hot('체력') ? ['내가 너무 지쳐서', '나부터 쓰러질 것 같아서'] : ['내 몸도 챙기려고', '내가 덜 힘든 쪽으로', '나도 좀 쉬고 싶어서'],
+        체력: hot('체력') ? ['내가 너무 지쳐서', '나부터 쓰러질 것 같아서'] : ['내 몸도 챙기려고', '내가 덜 힘든 쪽으로', ...only('쉬게 기다리기 맡기기', '나도 좀 쉬고 싶어서')],
         배우자: ['{짝}도 힘들어 보여서'],
         예민: hot('예민') ? ['내가 요즘 날카로워서'] : ['화낼 일을 줄이려고', '큰소리 내기 싫어서'],
         친구: hot('친구') ? ['친구가 없어서 걱정이라'] : ['친구도 중요해서', '친구랑 잘 지냈으면 해서'],
-        성실: ['버릇을 들이려고', '꾸준한 게 제일이라서', '매일 조금씩 하라고'],
+        성실: fitting('규칙 밀기 맡기기', ['버릇을 들이려고', '꾸준한 게 제일이라서', '매일 조금씩 하라고']),
         집중: ['집중하게 도와주려고', '한 가지만 제대로 하라고'],
-        자율: ['혼자 하는 힘을 기르려고', '스스로 해 봐야 해서', '이제 혼자 해 볼 나이라서'],
-        정보: ['알아 두면 쓸 데가 있어서', '모르면 손해라서'],
+        자율: ['혼자 하는 힘을 기르려고', ...only('맡기기 기다리기 묻기 규칙', '스스로 해 봐야 해서', '이제 혼자 해 볼 나이라서')],
+        정보: fitting('정보 묻기 나서기', ['알아 두면 쓸 데가 있어서', '모르면 손해라서']),
         행운: ['뭐라도 해 보고 싶어서'],
         관심: ['{아이}이/가 관심 있어 해서'],
         실력: way === 'study' ? wayWords.study : ['공부에 도움이 돼서', '실력이 느는 쪽으로'],
@@ -171,8 +174,13 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         줄임: ['돈', '아끼기'].includes(mark) ? markWords.아끼기 : hot('현금') && !hot('피로') ? ['학원비가 부담돼서'] : hot('피로') || hot('스트레스') ? ['{아이}이/가 많이 지쳐서', '저녁이 너무 빡빡해서'] : ['저녁을 좀 비워 주려고'],
         약속: ['집에서 정해 두면 편해서'],
       }[cat]
+    // 급한 일이 아니면 절반은 무엇을 하는지에 맞는 말로 한다. 수치만 보고 대면 일과 겉돌 때가 있다.
+    if (name && t[cat] != null && markWords[mark] && roll(s, 'mind/plain/' + key) < (hot(cat) ? 0.2 : 0.5)) return say(s, key, markWords[mark])
     if (name) return say(s, key, name)
-    const mine = wayMarks[way]?.split(' ').includes(mark) && (mark !== '아끼기' || free)
+    // 아이와 상관없는 일에 아이 말이라고 하거나, 성적과 상관없는 일에 공부 때문이라고 하지 않는다.
+    const about = { study: [...subjectKeys, '집중', '성실', '정보'], like: ['신뢰', '열정', '스트레스', '피로', '자율', '친구'] }[way],
+      suited = !about || !chips || chips.some((c) => c.good && about.includes(c.key))
+    const mine = wayMarks[way]?.split(' ').includes(mark) && (mark !== '아끼기' || free) && (suited || asked === 'heart')
     const words = mine
       ? asked === 'heart'
         ? wayWords.heart
@@ -266,7 +274,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       all = open.map((p) => rows.find((r) => r.p === p) || weigh(s, p, way, t, key))
     const cause = rows.length < 2 ? '현금' : topCause(s, best, all, key),
       cheap = !best.cost && all.some((r) => r.cost)
-    return { p: best.p, why: reasonFor(s, key, cause, { t, way, asked: asked || way, mark: best.p.mark, free: cheap }) }
+    return { p: best.p, why: reasonFor(s, key, cause, { t, way, asked: asked || way, mark: best.p.mark, free: cheap, chips: best.p.chips }) }
   }
   function autoPick(s, v, asked) {
     const { p, why } = chooseFrom(s, v.picks, asked, v.id + '/' + (s.count?.[v.id] || 0))
@@ -294,6 +302,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     반긴한정: ['{아이}이/가 해 보고 싶어 해서', '지금 아니면 못 해서'],
     고3: ['이제 고3이라서', '수능이 얼마 안 남아서'],
     재수: ['올해가 마지막이라서'],
+    여유: ['모아 둔 돈이 있어서', '쓸 때는 써야 해서'],
     공부: ['성적이 오르는 쪽으로', '배운 게 남는 쪽으로'],
     변화: ['지난번과 달리 해 보려고', '한 가지만 하면 지루해서'],
   }
@@ -317,6 +326,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         put = {},
         add = (cat, n) => (put[cat] = (put[cat] || 0) + n)
       add('방향', lean[way][base])
+      // 아끼는 집도 모일 만큼 모였으면 아이한테 쓴다.
+      if (way === 'save' && base !== 'save' && base !== 'easy') add('여유', over(s.현금, 1500, 5000) * 3)
       add('공부', r.total * wantGrow[way])
       // 이미 지친 아이에게는 더 지치는 석 달을 고르지 않는다. 멀쩡해도 쓰러질 만큼은 피한다.
       add('피로', (-Math.max(0, r.after.피로 - 58) / 6) * (way === 'study' ? 0.7 : 1) - ((r.after.피로 - 45) / 7) * t.피로)
@@ -699,7 +710,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     return { id, why: tell(s, id === like ? '{아이}이/가 가고 싶다고 해서' : '붙을 것 같은 쪽으로') }
   }
   function additional(s, asked) {
-    if (!canJoinExtra(s)) return { id: null, why: '잡아 둔 자리가 있어서' }
+    if (!canJoinExtra(s)) return { id: null, why: '등록해 둔 대학이 있어서' }
     const way = wayNow(s, asked, 'additional')
     if (roll(s, 'mind/extra') > { study: 0.75, balance: 0.85, like: 0.7, easy: 0.7, save: 0.8 }[way]) return { id: null, why: '여기까지 한 걸로 충분해서' }
     const rows = lastVacancies(s).map((id) => ({ id, ...fitAt(s, colleges[id], true), c: colleges[id] })),
@@ -969,7 +980,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         result: {
           title: grade ? '시간 맞춰 데려다준 날' : '조금 늦은 날',
           body: grade
-            ? '김밥을 사서 데리러 갔다. {아이}은/는 차에서 다 먹고 5분을 잤다. 내릴 때 눈이 떠져 있었다.'
+            ? '김밥을 사서 데리러 갔다. {아이}은/는 차에서 다 먹고 5분을 잤다. 내릴 때는 눈이 또렷했다.'
             : '빨간불마다 걸려서 5분 늦었다. {아이}은/는 뒷자리에서 김밥을 먹다가 뛰어 들어갔다. 김밥 하나가 의자에 남았다.',
           fx: grade ? '현금-1 피로-3 집중+2' : '현금-1 피로-3 스트레스+3',
           scene: { place: 'wayHome', who: 'me', face: grade ? 'giggle' : 'startled' },
@@ -1064,7 +1075,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       const call = item.now?.id,
         ids = call != null ? [call, ...(s.registered != null ? [s.registered] : [])] : s.offers
       const best = bestPlace(s, ids, way, !!item.regular)
-      if (call != null && best.id === s.registered) return { id: null, why: '잡아 둔 데가 더 마음에 들어서' }
+      if (call != null && best.id === s.registered) return { id: null, why: '먼저 등록한 대학이 더 마음에 들어서' }
       return best
     },
     winterStage(s, item, way) {
@@ -1244,9 +1255,9 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       })
     const { why } = bestPlace(s, [id, ...s.offers.filter((v) => v !== id)], asked, isRegular)
     return hand(s, item, {
-      title: colleges[id].title + '에 자리를 잡았다',
+      title: colleges[id].title + particle(colleges[id].title, '으로/로') + ' 정했다',
       body: moves.length
-        ? '추가 합격 전화가 왔다. {아이}이/가 “네”를 세 번 하고 끊었다. ' + (before != null || moves.length > 1 ? '먼저 잡아 둔 자리는 취소하고 옮겼다.' : '셋이 식탁을 두드렸다.')
+        ? '추가 합격 전화가 왔다. {아이}이/가 “네”를 세 번 하고 끊었다. ' + (before != null || moves.length > 1 ? '먼저 등록한 대학은 취소하고 옮겼다.' : '셋이 식탁을 두드렸다.')
         : s.offers.length > 1
           ? '붙은 곳이 ' + s.offers.length + '곳이라 저녁 내내 이야기했다. ' + why.replace(/서$/, '서') + ' 여기로 정했다.'
           : '붙은 곳이 하나라 고를 것이 없었다. 등록 버튼은 {아이}이/가 눌렀다.',
@@ -1480,7 +1491,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       case 'regular':
         return d.ids?.length ? (item.kind === 'apply' ? '수시' : '정시') + ' 원서 ' + d.ids.length + '장을 냈다' : ''
       case 'wait':
-        return d.id == null || s.pending.length ? '' : colleges[d.id].title + '에 자리를 잡았다'
+        return d.id == null || s.pending.length ? '' : colleges[d.id].title + particle(colleges[d.id].title, '으로/로') + ' 정했다'
       case 'end':
         return { college: d.id != null ? colleges[d.id].school + '에 가기로 했다' : '', junior: '전문대에 가기로 했다', retake: '한 해 더 하기로 했다', other: '대학에 안 가기로 했다' }[d.go] || ''
       default:

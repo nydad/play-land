@@ -52,9 +52,9 @@ function flowSync() {
   else flow.jobs.forEach(flowArm)
 }
 
-const pace = () => [1.6, 1, 0.45, 0.2][flow.speed]
+const pace = () => [1.6, 1, 0.45, 0.2][flow.speed] * autoHurry(0.6)
 // 멈춰 서서 읽는 자리는 흐르는 자리만큼 줄이지 않는다.
-const reading = () => [1.4, 1, 0.64, 0.4][flow.speed] * autoHurry()
+const reading = () => [1.4, 1, 0.64, 0.4][flow.speed] * autoHurry(0.42)
 const speedNames = ['천천히', '보통', '빠르게', '아주 빠르게']
 const weekStrip = (board, camp = s && atCamp(s)) =>
   '<ol class="fl-week" aria-label="이번 주 저녁">' +

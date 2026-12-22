@@ -52,7 +52,7 @@ const {
     const z = recordFamily(r)
     return (
       `${tell(z, '{나}과/와 {딸}')}, ${presets[z.family.diff]?.name || '우리 집'}` +
-      (z.rewind ? `. ${z.rewind}부터 함께` : '')
+      (z.rewind ? `. ${z.rewind}부터 키웠어요` : '')
     )
   }
   function sameBeginning(a, b) {

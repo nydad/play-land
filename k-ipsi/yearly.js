@@ -311,7 +311,7 @@ const {
         pastSummers().filter((h) => h.kind === r.i && h.turn < s.turn - 1 && stage(h) === stage(s)).length
     enter('photo', {
       place: summerPlace(r.i),
-      // 따로 지내는 동안에는 셋이 선 사진이 나올 수 없다. 앨범에도 내 얼굴만 남는다.
+      // 따로 지내는 동안에는 셋이 선 사진이 나올 수 없다. 나와 아이만 선다.
       who: look.who === 'family' && on(s, 'separate') ? 'me' : look.who || 'child',
       face: look.face || 'cheer',
       tone: 'smile',
@@ -342,7 +342,7 @@ const {
       seat: 'shoot',
       tip: ['앞사람 태블릿이 무대를 다 가려요', '비킬 때 찰칵!'],
       hit: '찰칵',
-      hush: '끝났다. 강당이 조용하다. 아무도 먼저 안 움직인다.',
+      hush: '끝났다. 강당이 조용하다. 아무도 먼저 손뼉을 안 친다.',
     },
     3: {
       paper:
@@ -361,7 +361,7 @@ const {
     },
     4: {
       paper:
-        '빨래를 널다가 교복 주머니에서 종이를 찾았다. 발표회 신청서였는데 글씨가 반은 날아갔다. 그래서 칸이 세 개만 보인다.',
+        '빨래를 널다가 교복 주머니에서 종이를 찾았다. 발표회 신청서였는데 글씨가 반은 날아갔다. 그래서 읽을 수 있는 칸이 세 개뿐이다.',
       sheet: [
         ['꽃 이름 40개 외우기', '2반'],
         ['구구단 랩', '3반'],
@@ -370,7 +370,7 @@ const {
       just: '바로 앞이 구구단 랩이었다. 칠 단에서 막히자 부모들이 대신 외워 줬다. 제일 크게 외운 사람은 {짝}이다/다.',
       sit: '교실 맨 뒤에 서기',
       seat: 'word',
-      tip: ['{아이}이/가 할 말을 자꾸 까먹어요', '맞는 말을 입 모양으로!'],
+      tip: ['{아이}이/가 할 말을 자꾸 까먹어요', '맞는 말을 입 모양으로 알려 주기!'],
       hit: '…',
       hush: '끝났다. 교실이 조용하다. 다음 순서인 ‘내가 만든 의자’가 혼자 삐걱했다.',
     },
@@ -435,7 +435,7 @@ const {
         ['마지막 청소', '쓰레기는 각자 집으로'],
       ],
       just: '옆 반 식혜 가게는 벌써 줄이 계단까지 섰다. 한 컵 사서 들고 왔더니 {아이}이/가 말했다. “거기 걸 왜 사 와?”',
-      sit: '내준 의자에 앉기',
+      sit: '{아이}이/가 내준 의자에 앉기',
       seat: 'three',
       few: true,
       tip: ['셋이 나오는 사진, 딱 석 장만', '셋 다 눈을 떴을 때 찰칵!'],
@@ -711,10 +711,10 @@ const {
     const fall = fallOf(day),
       week = weekNames[scheduledTasks(s, s.turn + 1).find((t) => t.kind === 'stageday')?.week ?? 3],
       way = act.hob
-        ? `그때까지 ‘일주일 저녁’에 ${particleOn(hobbies[act.hob][0])} 넣어 두면 덜 떨어요.`
+        ? `그때까지 ‘일주일 저녁’ 표에 ${particleOn(hobbies[act.hob][0])} 넣어 두면 덜 떨어요.`
         : skills.includes(act.stat)
           ? `그때까지 ${subjectName(skills.indexOf(act.stat))} 실력이 오르면 덜 떨어요.`
-          : '너무 지친 채로 서지 않게만 해 주면 돼요.'
+          : '너무 지친 채로 무대에 서지 않게만 해 주면 돼요.'
     enter(
       'form',
       { place: fall.at || 'living', who: fall.who || 'child', face: ['cheer', 'school', 'school'][level()] },
@@ -893,13 +893,13 @@ const {
   }
   const shotNames = {
     best: '인생 사진',
-    clear: '건졌다',
-    half: '반쪽',
-    head: '태블릿',
+    clear: '한 장 건짐',
+    half: '반만 나옴',
+    head: '태블릿 찍힘',
     me: '나 눈 감음',
     mate: '{짝} 눈 감음',
-    kid: '{아이} 눈 감음',
-    two: '둘 다 눈 감음',
+    kid: '아이 눈 감음',
+    two: '둘이 눈 감음',
   }
   const shotSound = { best: 'success', clear: 'good', head: 'bad' }
   const yells = {
@@ -2978,11 +2978,11 @@ const {
   function nextFall(day) {
     const next = stageDays.find((d) => d.year === day.year + 1)
     if (!next)
-      return '<p class="yr-next"><b>내년 가을에는 무대가 없어요</b><span>고3이라서요. 이게 마지막이었어요.</span></p>'
+      return '<p class="yr-next"><b>내년 가을에는 무대가 없어요</b><span>고3이라서요. 이번이 마지막 무대였어요.</span></p>'
     const hobs = [...new Set(next.acts.filter((a) => a.hob).map((a) => hobbies[a.hob][0]))].join(', '),
       subs = [...new Set(next.acts.filter((a) => !a.hob).map((a) => subjectName(skills.indexOf(a.stat))))].join(', ')
     const ways = [
-      hobs && `‘일주일 저녁’에 ${particleOn(hobs)} 넣어 두${subs ? '거나' : '면'}`,
+      hobs && `‘일주일 저녁’ 표에 ${particleOn(hobs)} 넣어 두${subs ? '거나' : '면'}`,
       subs && `${particleOn(subs)} 잘하면`,
     ].filter(Boolean)
     return (
@@ -3047,7 +3047,7 @@ const {
   const moveFear = [
     '이사 가면 {친구}이랑/랑 학교 같이 못 가?',
     '전학은 아니지? {친구}한테는 뭐라고 말해?',
-    '전학은 싫어. 급식 자리 이제 겨우 잡았어.',
+    '전학은 싫어. 급식 같이 먹을 애들 이제 겨우 생겼어.',
   ]
   const dealIntro = () =>
     moveAsk(64) +
@@ -3287,7 +3287,7 @@ const {
     const n = Math.round(m.net),
       word = n > 0 ? '남았다' : n < 0 ? '모자랐다' : '딱 맞게 썼다'
     return (
-      `<div class="yr-slip yr-line-slip" data-n="${Math.sign(n)}">${sign('현금', 22)}<p>${month(m)}월, ` +
+      `<div class="yr-slip yr-line-slip" data-n="${Math.sign(n)}">${sign('현금', 22)}<p>${month(m)}월 살림, ` +
       `${n ? `<b>${comma(n)}만 원</b> ${word}` : `<b>${word}</b>`}</p></div>`
     )
   }

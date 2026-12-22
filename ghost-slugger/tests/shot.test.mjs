@@ -164,13 +164,13 @@ test('a row ahead: the body bowls it on the lane first, and hits nobody once it 
   assert.ok(hit >= 3, 'before it went up: ' + hit)
 })
 
-test('GRAND SLAM!! takes the place of the word, in the same shot', () => {
+test('GRAND SLAM! takes the place of the word, in the same shot', () => {
   const w = street()
   w.hit(foe(w), sweet)
   thaw(w)
   step(w, 5)
-  assert.equal(w.pop(100, 100, 'GRAND SLAM!!  +4,000', '#ffcf3f', { big: true }), null)
-  assert.match(shotWord(w), /^GRAND SLAM/)
+  assert.equal(w.pop(100, 100, 'GRAND SLAM!!', '#ffcf3f', { big: true }), null)
+  assert.equal(shotWord(w), 'GRAND SLAM!')
   assert.deepEqual(words(w), [])
 })
 

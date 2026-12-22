@@ -149,7 +149,7 @@ export function drawSky(w, list, body) {
 // ---------- the word ----------
 // One place for all of them, under the top bar; a room with a clock there has it a step lower.
 const wordTop = (w) => (w.room.timer && w.phase === 'fight' ? 88 : 30)
-const SLOT = 145 // where the target's bar ends on the left
+const SLOT = 141 // where the target's bar ends on the left
 export function wordBox(w) {
   const word = shotWord(w)
   // K.O. and CLEAR come up in the same place: from there on they are the word

@@ -85,7 +85,7 @@ export const shotHolds = (w) => !!(w.shot?.word && w.shot.free == null) || !!sho
 // Four bodies off one HOME RUN is a GRAND SLAM: the same place, the bigger word.
 export function shotCall(w, text) {
   if (!shotWord(w)) return false
-  w.shot.word = text
+  w.shot.word = text.replace(/!+$/, '!') // (the second mark ran into the HITS line)
   w.shot.wordAt = w.frames
   return true
 }

@@ -468,7 +468,7 @@ test('locking either alley cannot change a single mural, stair or floor already 
     }
 })
 
-test('the street pays one early one-up a night, then every 2,200,000 on a credit, and honours an old posted threshold', () => {
+test('the street pays one early one-up a night, then every 3,000,000 on a credit, and honours an old posted threshold', () => {
   const r = new Run({ seed: 18, char: 'sori', arcade: true, gate: 2 })
   const lives = r.lives
   assert.equal(r.extendAt, ONE_UP)
@@ -476,15 +476,15 @@ test('the street pays one early one-up a night, then every 2,200,000 on a credit
   assert.equal(r.lives, lives)
   r.addScore(1)
   assert.equal(r.lives, lives + 1)
-  assert.equal(r.extendAt, 2200000)
-  r.addScore(2200000 - ONE_UP - 1)
+  assert.equal(r.extendAt, 3000000)
+  r.addScore(3000000 - ONE_UP - 1)
   assert.equal(r.lives, lives + 1)
   r.addScore(1)
   assert.equal(r.lives, lives + 2)
-  assert.equal(r.extendAt, 4400000)
+  assert.equal(r.extendAt, 6000000)
   // spent for the night: a CONTINUE does not hand the early one back
   r.continueRun()
-  assert.equal(r.extendAt, 2200000)
+  assert.equal(r.extendAt, 3000000)
   const again = r.lives
   r.addScore(ONE_UP)
   assert.equal(r.lives, again)
@@ -498,7 +498,7 @@ test('the street pays one early one-up a night, then every 2,200,000 on a credit
   star.addRelic('star')
   assert.equal(star.extendAt, ONE_UP * 0.75)
   star.addScore(ONE_UP * 0.75)
-  assert.equal(star.extendAt, 1650000)
+  assert.equal(star.extendAt, 2250000)
   // a 7.0 save posted its first one-up at 100,000: it still pays there, as the night's early one
   const v7 = Run.fromJSON({
     ...JSON.parse(JSON.stringify(new Run({ seed: 18, arcade: true }))),
@@ -507,13 +507,14 @@ test('the street pays one early one-up a night, then every 2,200,000 on a credit
   const had = v7.lives
   v7.addScore(100000)
   assert.equal(v7.lives, had + 1)
-  assert.equal(v7.extendAt, 2200000)
+  assert.equal(v7.extendAt, 3000000)
   // the route map keeps its early one
   assert.equal(new Run({ seed: 18 }).extendAt, 100000)
   // a suspend from before the ball (no stitches) keeps the old 1,800,000 step
   const v6 = JSON.parse(JSON.stringify(r))
   delete v6.stitches
   v6.extScore = 0
+  v6.extendAt = 2200000
   const old = Run.fromJSON(v6)
   old.addScore(2200000)
   assert.equal(old.extends, 1)
@@ -521,7 +522,7 @@ test('the street pays one early one-up a night, then every 2,200,000 on a credit
   old.newStage()
   old.addScore(1400000)
   assert.equal(old.extends, 2)
-  assert.equal(old.extendAt, 4400000)
+  assert.equal(old.extendAt, 6000000)
 })
 
 test('a top-up on the street costs more each time on one credit, and a CONTINUE starts the toll over', () => {

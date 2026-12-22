@@ -135,10 +135,11 @@ export class Run {
     if (this.arcade) {
       // The street pays one early one-up a night, at ONE_UP points on a credit. It is spent once
       // and a CONTINUE never hands it back: handed back on every credit it was a third stock life
-      // for everyone, and a ONE CREDIT CLEAR asked for little. After it they are paid for in
-      // points on one credit, every 2,200,000 (the crown's points and a bank past its cap never
-      // count: addScore ext false). A suspended game keeps its next posted threshold.
-      const every = (this.stitches ? 2200000 : 1800000) * star
+      // for everyone, and a ONE CREDIT CLEAR asked for little. After it the next is at 3,000,000
+      // on one credit, past what a clean night scores: at 2,200,000 one expert run in five got a
+      // second. The crown's points and a bank past its cap never count (addScore ext false). A
+      // suspended game keeps its next posted threshold.
+      const every = (this.stitches ? 3000000 : 1800000) * star
       this.extendAt = this.extendsTotal ? (Math.floor(from / every) + 1) * every : ONE_UP * star
       return
     }

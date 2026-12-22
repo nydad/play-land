@@ -1,5 +1,0 @@
-// Do the three kinds of cards stand about level?   node tools/family.mjs [nights=8] [heat=1] [from=301] ; ONLY=bomb,wall,put
-import { createNight } from '../src/sim/sim.js'; import { createBot, PLAYERS } from '../src/sim/bot.js'; import * as D from '../src/sim/data.js';
-for (const kv of (process.env.SET || '').split(',').filter(Boolean)) { const [k, v] = kv.split('='), [a, b] = k.split('.'); D[a][b] = +v; }
-const [n = 8, heat = 1, from = 301] = process.argv.slice(2).map(Number);
-for (const draft of (process.env.ONLY || 'bomb,wall,put').split(',')) { let won = 0, t = 0, m = 0; const lost = []; for (let seed = from; seed < from + n; seed++) { const sim = createNight({ seed, heat }), s = sim.state, bot = createBot(sim, { ...PLAYERS.expert, draft }, seed); let g = 0; while (s.phase !== 'lost' && s.phase !== 'dawn' && g++ < 30 * 540) { bot.tick(); sim.step(); sim.drain(); } if (s.phase === 'dawn') won++; else lost.push(Math.round(s.t)); t += s.t / n; m += s.merit / n; } console.log(draft.padEnd(5), `dawn ${won}/${n}`, `mean ${t.toFixed(0)}s`, `merit ${m.toFixed(0)}`, 'lost at', lost.join(' ')); }

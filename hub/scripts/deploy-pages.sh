@@ -20,8 +20,7 @@
 #     kept game's folder would change. It then polls ghost-slugger/ and sw.js for this build.
 #
 #   hub/scripts/deploy-pages.sh [--dry-run] --k-ipsi <version> "<summary>"
-#   hub/scripts/deploy-pages.sh [--dry-run] --boom <version> "<summary>"
-#     Only K-입시, or only 우르르 쾅, and the hub. Keeps the other live games and the APKs from origin/gh-pages.
+#     Only 학부모 1회차 (k-ipsi/) and the hub. Keeps the current three other games and the APKs from origin/gh-pages.
 #
 # The normal mode refuses, before building anything, when hub/apk/acorn-guard.apk or hub/apk/play-land.apk is missing,
 # is older than 2 hours, or has another versionName than <version>. versionName comes from `aapt dump badging` (the
@@ -44,21 +43,20 @@ set -euo pipefail
 
 DRY=0
 WEB=0
-ONLY=''
+KIPSI=0
 ARGS=()
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY=1 ;;
     --web-only) WEB=1 ;;
-    --k-ipsi) WEB=1; ONLY=k-ipsi ;;
-    --boom) WEB=1; ONLY=boom ;;
+    --k-ipsi) WEB=1; KIPSI=1 ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
     --*) echo "deploy-pages: unknown flag $arg" >&2; exit 2 ;;
     *) ARGS+=("$arg") ;;
   esac
 done
 if [ "${#ARGS[@]}" -ne 2 ]; then
-  echo 'usage: hub/scripts/deploy-pages.sh [--dry-run] [--web-only|--k-ipsi|--boom] <version> "<summary>"' >&2
+  echo 'usage: hub/scripts/deploy-pages.sh [--dry-run] [--web-only|--k-ipsi] <version> "<summary>"' >&2
   exit 2
 fi
 VERSION=${ARGS[0]}
@@ -70,12 +68,9 @@ fail() { echo "deploy-pages: $*" >&2; exit 1; }
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 SITE="$ROOT/site-dist"
 PAGES=https://nydad.github.io/play-land
-if [ "$ONLY" = boom ]; then
-  GAME=boom
-  SUBJECT="Deploy play land with 우르르 쾅 $VERSION: $SUMMARY"
-elif [ "$ONLY" = k-ipsi ]; then
+if [ $KIPSI = 1 ]; then
   GAME=k-ipsi
-  SUBJECT="Deploy play land with K-입시 $VERSION: $SUMMARY"
+  SUBJECT="Deploy play land with 학부모 1회차 $VERSION: $SUMMARY"
 elif [ $WEB = 1 ]; then
   GAME=ghost-slugger
   SUBJECT="Deploy play land with 고스트 슬러거 $VERSION: $SUMMARY"
@@ -200,11 +195,11 @@ echo "  gh-pages: $(git -C "$GHP" log -1 --format='%h %s')"
 # 3. The copy. --delete drops files the new site no longer has; .git stays (and apk/ with --web-only).
 EXCLUDE=(--exclude .git)
 [ $WEB = 1 ] && EXCLUDE+=(--exclude /apk/)
-if [ -n "$ONLY" ]; then
-  # Narrow sync for a site-only game: only its generated directory and the hub's text files go into the worktree.
-  [ -f "$SITE/$ONLY/index.html" ] && [ -d "$GHP/.git" -o -f "$GHP/.git" ] || fail 'missing build or Pages worktree'
-  if [ -d "$GHP/$ONLY" ]; then mv "$GHP/$ONLY" "$TMP/previous-$ONLY"; fi
-  cp -a "$SITE/$ONLY" "$GHP/"
+if [ $KIPSI = 1 ]; then
+  # Narrow sync for the family game. Only its generated directory and hub files go into the worktree.
+  [ -f "$SITE/k-ipsi/index.html" ] && [ -d "$GHP/.git" -o -f "$GHP/.git" ] || fail 'missing build or Pages worktree'
+  if [ -d "$GHP/k-ipsi" ]; then mv "$GHP/k-ipsi" "$TMP/previous-k-ipsi"; fi
+  cp -a "$SITE/k-ipsi" "$GHP/"
   for name in index.html hub.css hub.js manifest.webmanifest sw.js; do cp "$SITE/$name" "$GHP/$name"; done
 elif command -v rsync >/dev/null; then
   rsync -a --delete "${EXCLUDE[@]}" "$SITE/" "$GHP/"

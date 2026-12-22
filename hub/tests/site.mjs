@@ -1,6 +1,6 @@
 // play land site check. Serves ../site-dist (npm run site) under /play-land/ on port 5303 and checks, in
 // headless Chromium: the hub and its cards, the manifest and its icons, the root service worker on
-// localhost, the hub and the five games with the network cut after one online visit, a server error and a
+// localhost, the hub and the four games with the network cut after one online visit, a server error and a
 // missing file, the retirement of Acorn Guard v2.0's own worker (with no reload loop), the back-to-hub
 // buttons in every game (and Tuna Land's menu on a landscape phone, 고스트 슬러거's title menu item) and none in the
 // standalone Acorn Guard build, the install steps per phone, and that no page logs an error.
@@ -9,7 +9,7 @@
 //   STANDALONE=<dir>    a standalone Acorn Guard build to check (default: one is built into a temp folder)
 //   AG_CHROMIUM=<path>  a Chromium to use instead of Playwright's own
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -26,6 +26,10 @@ const packageVersion = game => JSON.parse(readFileSync(path.join(root, game, 'pa
 // kept a live game as it is (deploy-pages.sh --web-only).
 const builtHeader = existsSync(path.join(dist, 'sw.js')) ? readFileSync(path.join(dist, 'sw.js'), 'utf8').split('\n')[0] : '';
 const versionOf = game => builtHeader.match(new RegExp(` · ${game} ([0-9][^ ]*) `))?.[1];
+// Every game of this site, in order. A web-only build also keeps live games this branch does not know (hub/build.mjs).
+const SITE_GAMES = [...builtHeader.matchAll(/ · ([a-z][a-z0-9-]*) [0-9]+\.[^ ]*(?= )/g)].map(m => m[1]);
+const OWN_GAMES = ['acorn-guard', 'tuna-land', 'ghost-slugger', 'k-ipsi'];
+const EXTRA_GAMES = SITE_GAMES.filter(game => !OWN_GAMES.includes(game));
 
 let fails = 0;
 function check(name, ok, detail = '') {
@@ -115,8 +119,6 @@ const ghostColours = page => page.evaluate(() => {
   for (let i = 0; i < data.length; i += 4 * 7) seen.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
   return seen.size;
 });
-// 우르르 쾅 (WebGL2 canvas): its title night is running.
-const boomReady = page => page.waitForFunction(() => window.__jc?.mode === 'title' && window.__jc.sim?.state.t > 0, null, { timeout: 180000 });
 // Every picture the page lists (window.GS_ASSETS) answers, from the network or the worker's copy.
 const ghostAssets = page => page.evaluate(async () => {
   const urls = Object.values(window.GS_ASSETS || {});
@@ -126,7 +128,7 @@ const ghostAssets = page => page.evaluate(async () => {
 
 try {
   await section('site files', async () => {
-    for (const game of ['acorn-guard', 'tuna-land', 'ghost-slugger', 'k-ipsi', 'boom']) {
+    for (const game of OWN_GAMES) {
       const html = readFileSync(path.join(dist, game, 'index.html'), 'utf8');
       check(`${game} page: the hub's manifest, iPhone icon and name`, html.includes('rel="manifest" href="../manifest.webmanifest"')
         && html.includes('rel="apple-touch-icon" href="../apple-touch-icon.png"') && html.includes('name="apple-mobile-web-app-title" content="play land"'));
@@ -136,7 +138,7 @@ try {
     const sw = readFileSync(path.join(dist, 'sw.js'), 'utf8');
     check("sw.js: cache play-land-v1 and the site's file list", /const CACHE = 'play-land-v1';/.test(sw) && /const PRECACHE = \["\.\/",/.test(sw));
     check('sw.js: a build hash of the stored files on its first line', /^\/\/ play land .* · build [0-9a-f]{12} /.test(sw));
-    for (const game of ['ghost-slugger', 'k-ipsi', 'boom']) {
+    for (const game of ['ghost-slugger', 'k-ipsi']) {
       const built = !process.env.PLAY_LAND_KEEP || game === (process.env.PLAY_LAND_GAME || 'ghost-slugger');
       const planned = built ? packageVersion(game) : readFileSync(path.join(process.env.PLAY_LAND_KEEP, 'sw.js'), 'utf8')
         .split('\n')[0].match(new RegExp(` · ${game} ([0-9][^ ]*) `))?.[1];
@@ -153,17 +155,16 @@ try {
     const listed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]);
     const familyFiles = listed.filter(url => url.startsWith('./k-ipsi/'));
     const familyPage = readFileSync(path.join(dist, 'k-ipsi', 'index.html'), 'utf8');
-    check('K-입시 page, card, 11 art sheets, two Korean fonts, hashed game files and return link',
+    // 그림은 뒤에 더 들어오므로 장수를 못 박지 않고, 게임 묶음에 적힌 그림이 모두 있는지 본다.
+    const familyGame = readdirSync(path.join(dist, 'k-ipsi')).find(file => /^game-[a-f0-9]{12}\.js$/.test(file));
+    const familyArt = Object.values(JSON.parse(readFileSync(path.join(dist, 'k-ipsi', familyGame), 'utf8').match(/^const packedArt=(\{.*\})$/m)[1]));
+    check('학부모 1회차 page, card, every art sheet it names, two Korean fonts, hashed game files and return link',
       familyPage.includes('class="hubLink" href="../"') && ['./k-ipsi/', './k-ipsi/card.webp'].every(url => familyFiles.includes(url))
-      && familyFiles.filter(url => url.startsWith('./k-ipsi/assets/') && url.endsWith('.webp')).length === 11
+      && familyArt.length >= 11 && familyArt.every(file => familyFiles.includes('./k-ipsi/' + file))
+      && familyFiles.filter(url => url.startsWith('./k-ipsi/assets/') && url.endsWith('.webp')).length === familyArt.length
       && familyFiles.filter(url => url.endsWith('.woff2')).length === 2
       && familyFiles.filter(url => /game-[a-f0-9]{12}\.(css|js)$/.test(url)).length === 2
       && !familyFiles.some(url => /\/(?:docs|tests)\//.test(url)), `${familyFiles.length} files`);
-    const boomPage = readFileSync(path.join(dist, 'boom', 'index.html'), 'utf8');
-    check('우르르 쾅: one page and its card, the link back, a link preview, nothing meant for another host',
-      ['./boom/', './boom/card.webp'].every(url => listed.includes(url)) && listed.filter(url => url.startsWith('./boom/')).length === 2
-      && boomPage.includes('id="home" href="../"') && boomPage.includes('property="og:image" content="https://nydad.github.io/play-land/boom/card.webp"')
-      && !/claude|진천뢰|<!--(HEAD|CSS|JS)-->/i.test(boomPage));
     const ghostFiles = listed.filter(url => url.startsWith('./ghost-slugger/'));
     check('sw.js lists ghost-slugger: its page, card.webp and every picture, no og.jpg',
       ['./ghost-slugger/', './ghost-slugger/card.webp'].every(url => listed.includes(url))
@@ -188,16 +189,21 @@ try {
       playText: card.querySelector('a.play')?.textContent,
       image: card.querySelector('.banner img')?.naturalWidth,
     })));
-    check('five game cards', cards.length === 5, JSON.stringify(cards.map(c => c.name)));
-    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['고스트 슬러거', 'ghost-slugger'], ['K-입시', 'k-ipsi'], ['우르르 쾅', 'boom']];
+    check(`a card for each of the site's ${SITE_GAMES.length} games`, cards.length === SITE_GAMES.length && OWN_GAMES.every(g => SITE_GAMES.includes(g)), JSON.stringify(cards.map(c => c.name)));
+    const want = [['도토리 수비대 2', 'acorn-guard'], ['참치랜드', 'tuna-land'], ['고스트 슬러거', 'ghost-slugger'], ['학부모 1회차', 'k-ipsi']];
     want.forEach(([name, game], i) => {
       const card = cards[i] || {};
       check(`${name} card: name, one line, version v${versionOf(game)}, thumbnail`,
         card.name === name && !!card.line && card.version === 'v' + versionOf(game) && card.image > 0, JSON.stringify(card));
       check(`${name} card: 플레이 goes to ./${game}/`, card.play === base + game + '/' && card.playText === '플레이', card.play);
     });
+    for (const game of EXTRA_GAMES) {
+      const card = cards.find(c => c.play === base + game + '/') || {};
+      check(`${game} (kept live) card: name, version v${versionOf(game)}, thumbnail, and its page is on the site`,
+        !!card.name && card.version === 'v' + versionOf(game) && card.image > 0 && existsSync(path.join(dist, game, 'index.html')), JSON.stringify(card));
+    }
     check('고스트 슬러거 card: English name GHOST SLUGGER', cards[2]?.en === 'GHOST SLUGGER', String(cards[2]?.en));
-    check('K-입시 card: English name Road to Univ', cards[3]?.en === 'Road to Univ', String(cards[3]?.en));
+    check('학부모 1회차 card: English name Parent, Round One', cards[3]?.en === 'Parent, Round One', String(cards[3]?.en));
     const banner = await page.$eval('.ghost-slugger .banner', el => {
       const img = el.querySelector('img').getBoundingClientRect(); // inside the banner's bottom border
       return { w: el.clientWidth, h: el.clientHeight, iw: img.width, ih: img.height };
@@ -274,9 +280,9 @@ try {
     const hubFiles = (await page.$$eval('link[rel="stylesheet"], script[src]', list => list.map(n => n.href || n.src)))
       .map(url => new URL(url).pathname + new URL(url).search);
     const need = ['', 'manifest.webmanifest', 'icon-192.png', 'acorn-guard/', 'acorn-guard/jua.woff2', 'acorn-guard/logo.webp',
-      'tuna-land/', 'tuna-land/logo.webp', 'ghost-slugger/', 'ghost-slugger/card.webp', 'k-ipsi/', 'k-ipsi/card.webp', 'boom/', 'boom/card.webp']
+      'tuna-land/', 'tuna-land/logo.webp', 'ghost-slugger/', 'ghost-slugger/card.webp', 'k-ipsi/', 'k-ipsi/card.webp', ...EXTRA_GAMES.map(game => game + '/')]
       .map(p => BASE + p).concat(hubFiles);
-    check('installing stored the hub (its hub.css?v= and hub.js?v=) and the five games', hubFiles.length === 2
+    check('installing stored the hub (its hub.css?v= and hub.js?v=) and every game', hubFiles.length === 2
       && need.every(p => have.includes(p)), need.filter(p => !have.includes(p)).join());
     const sw = readFileSync(path.join(dist, 'sw.js'), 'utf8');
     const ghostListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(url => url.startsWith('./ghost-slugger/'))
@@ -285,7 +291,7 @@ try {
       `${ghostListed.filter(p => !have.includes(p)).length} of ${ghostListed.length} missing`);
     const familyListed = JSON.parse(sw.match(/^const PRECACHE = (.*);$/m)[1]).filter(url => url.startsWith('./k-ipsi/'))
       .map(url => BASE + url.slice(2));
-    check('installing stored every listed K-입시 file', familyListed.every(p => have.includes(p)),
+    check('installing stored every listed 학부모 1회차 file', familyListed.every(p => have.includes(p)),
       `${familyListed.filter(p => !have.includes(p)).length} of ${familyListed.length} missing`);
     check('nothing stored from apk/, no worker script, no og.jpg', !have.some(p => p.startsWith(BASE + 'apk/') || p.endsWith('/sw.js') || p.endsWith('og.jpg')));
   });
@@ -297,7 +303,7 @@ try {
     try {
       await page.goto(base);
       await imagesLoaded(page);
-      check('hub opens offline with its cards', (await page.locator('.game').count()) === 5);
+      check('hub opens offline with its cards', (await page.locator('.game').count()) === SITE_GAMES.length);
       await page.goto(base + 'acorn-guard/');
       await acornTitle(page);
       const acorn = await page.evaluate(async () => {
@@ -314,14 +320,10 @@ try {
       check('고스트 슬러거 opens offline (PRESS START drawn, every picture from the cache)', ghost.colours > 8
         && ghost.assets.count >= 40 && ghost.assets.missing.length === 0, JSON.stringify(ghost));
       await page.goto(base + 'k-ipsi/');
-      await page.waitForFunction('Object.values(gallery).every(img=>img.naturalWidth>0)');
+      await page.waitForFunction(() => Object.values(gallery).every(img => img.naturalWidth > 0));
       await page.evaluate(() => document.fonts.ready);
-      check('K-입시 opens offline with the Galmuri font', await page.evaluate(() => document.fonts.check('16px Gal'))
-        && await page.getByRole('button', { name: '우리 가족 시작' }).isVisible());
-      await page.goto(base + 'boom/');
-      await boomReady(page);
-      check('우르르 쾅 opens offline (its title, its brush font, a drawn pass)', await page.getByRole('button', { name: /^오늘 밤을 막는다/ }).isVisible()
-        && await page.evaluate(() => document.fonts.check('40px JB', '쾅') && window.__jc.sim.state.n > 0));
+      check('학부모 1회차 opens offline with the Galmuri font', await page.evaluate(() => document.fonts.check('16px Gal'))
+        && await page.getByRole('button', { name: /^처음부터 시작하기/ }).isVisible());
     } finally {
       site.down = false;
       await ctx.setOffline(false);
@@ -334,7 +336,7 @@ try {
     try {
       const res = await page.goto(base);
       await imagesLoaded(page);
-      check('a 503 for the hub opens the stored hub', res.status() === 200 && (await page.locator('.game').count()) === 5, String(res.status()));
+      check('a 503 for the hub opens the stored hub', res.status() === 200 && (await page.locator('.game').count()) === SITE_GAMES.length, String(res.status()));
     } finally {
       site.clearOverrides();
     }
@@ -470,7 +472,7 @@ try {
     }
   });
 
-  await section('K-입시: direct link, offline start and resume, hub and card', async () => {
+  await section('학부모 1회차: direct link, offline start and resume, hub and card', async () => {
     const direct = await context('family-direct');
     try {
       const tab = await direct.newPage();
@@ -478,63 +480,34 @@ try {
       await tab.goto(base + 'k-ipsi/');
       const ready = await poll(() => byRoot(tab));
       const w = await workers(tab);
-      check('K-입시 alone installs the shared worker', ready && w.scopes.length === 1 && w.scopes[0] === base, JSON.stringify(w));
+      check('학부모 1회차 alone installs the shared worker', ready && w.scopes.length === 1 && w.scopes[0] === base, JSON.stringify(w));
       site.down = true;
       await direct.setOffline(true);
       const reply = await tab.reload();
-      await tab.waitForFunction('Object.values(gallery).every(img=>img.naturalWidth>0)');
-      check('K-입시 direct link opens offline', reply?.fromServiceWorker());
-      await tab.getByRole('button', { name: '아들', exact: true }).click();
-      await tab.getByRole('button', { name: '엄마', exact: true }).click();
-      await tab.getByRole('button', { name: '우리 가족 시작' }).click();
-      await tab.getByRole('button', { name: /맨 앞/ }).click();
-      const chosen = await tab.locator('#caption').innerText();
+      await tab.waitForFunction(() => Object.values(gallery).every(img => img.naturalWidth > 0));
+      check('학부모 1회차 direct link opens offline', reply?.fromServiceWorker());
+      // 이름을 짓고 집과 동네까지 고른 뒤 첫날 이야기를 넘기면 가족이 저장된다.
+      await tab.getByRole('button', { name: /^처음부터 시작하기/ }).click();
+      await tab.getByRole('textbox', { name: '아이 이름' }).fill('하람');
+      // 게임은 같은 자리를 0.3초 안에 또 누르면 잘못 누른 것으로 보고 버린다. 사람만큼 천천히 누른다.
+      for (let step = 0; step < 3; step++) {
+        await tab.locator('.st-next').click();
+        await tab.waitForTimeout(450);
+      }
+      await tab.getByRole('button', { name: /^건너뛰기/ }).click();
+      await tab.waitForFunction(() => view !== 'start' && !!localStorage.getItem(slot));
+      const chosen = await tab.evaluate('s.name+"/"+s.turn');
       await tab.reload();
-      await tab.getByRole('button', { name: /^이어하기/ }).click();
-      check('offline family slot survived a reload', (await tab.locator('#caption').innerText()) === chosen);
+      const resume = tab.getByRole('button', { name: /^이어하기/ });
+      const label = await resume.innerText();
+      await resume.click();
+      check('offline family slot survived a reload', label.includes('하람') && (await tab.evaluate('s.name+"/"+s.turn')) === chosen, label);
+      await tab.reload();
       await tab.locator('.hubLink').click();
       await tab.waitForURL(base);
       await tab.locator('.k-ipsi .play').click();
       await tab.waitForURL(base + 'k-ipsi/');
-      check('back to the hub and into K-입시 offline', await tab.getByRole('button', { name: /^이어하기/ }).isVisible());
-    } finally {
-      site.down = false;
-      await direct.close();
-    }
-  });
-
-  await section('우르르 쾅: direct link, a night offline, the record, and back to the hub', async () => {
-    const direct = await context('boom-direct');
-    try {
-      const tab = await direct.newPage();
-      await tab.goto(base + 'boom/');
-      await boomReady(tab);
-      const ready = await poll(() => byRoot(tab));
-      const w = await workers(tab);
-      check('우르르 쾅 alone installs the shared worker', ready && w.scopes.length === 1 && w.scopes[0] === base, JSON.stringify(w));
-      site.down = true;
-      await direct.setOffline(true);
-      const reply = await tab.reload();
-      await boomReady(tab);
-      check('우르르 쾅 direct link opens offline', reply?.fromServiceWorker());
-      await tab.getByRole('button', { name: /^오늘 밤을 막는다/ }).click();
-      await delay(1500);
-      const box = await tab.locator('#c').boundingBox();
-      await tab.mouse.move(box.width * 0.2, box.height * 0.5);
-      await tab.mouse.down();
-      await tab.mouse.move(box.width * 0.8, box.height * 0.5, { steps: 12 });
-      await tab.mouse.up();
-      const played = await tab.evaluate(() => ({ mode: __jc.mode, walls: __jc.sim.state.stats.walls, ammo: __jc.sim.state.ammo }));
-      check('a night starts and a stroke builds a wall', played.mode === 'play' && played.walls > 3 && played.ammo === 3, JSON.stringify(played));
-      await tab.locator('#pause').click();
-      await tab.locator('#quit').click();
-      check('the run is kept on this device', await tab.evaluate(() => JSON.parse(localStorage.getItem('boom:v1')).runs === 1));
-      await tab.locator('#home').click();
-      await tab.waitForURL(base);
-      await tab.locator('.boom .play').click();
-      await tab.waitForURL(base + 'boom/');
-      await boomReady(tab);
-      check('back to the hub and into 우르르 쾅 offline', await tab.locator('#title').isVisible());
+      check('back to the hub and into 학부모 1회차 offline', await tab.getByRole('button', { name: /^이어하기/ }).isVisible());
     } finally {
       site.down = false;
       await direct.close();
@@ -691,8 +664,8 @@ self.addEventListener('fetch', e => {
       await page.goto(base);
       check('the root worker installs and takes the hub anyway', !!await poll(() => byRoot(page)));
       const have = await stored(page);
-      check('the hub and the five games are stored, the missing file is not',
-        [BASE, BASE + 'acorn-guard/', BASE + 'tuna-land/', BASE + 'ghost-slugger/', BASE + 'k-ipsi/', BASE + 'boom/'].every(p => have.includes(p)) && !have.includes(missing), `${have.length} files`);
+      check('the hub and the four games are stored, the missing file is not',
+        [BASE, BASE + 'acorn-guard/', BASE + 'tuna-land/', BASE + 'ghost-slugger/', BASE + 'k-ipsi/'].every(p => have.includes(p)) && !have.includes(missing), `${have.length} files`);
     } finally {
       site.clearOverrides();
     }

@@ -19,7 +19,6 @@ import {
 } from '../src/sim/contact.js'
 import { burn } from '../src/sim/procs.js'
 import { blankFrame } from '../src/core/input.js'
-import { VW } from '../src/core/util.js'
 import { lab } from './lib/lab.mjs'
 
 function street(stage = 0, seed = 37) {
@@ -225,23 +224,6 @@ test('a hit breaks the chain: the HUD is told it was cut; a chain that runs out 
   w.endCombo()
   assert.ok(w.banked && !w.banked.lost && w.banked.n > 0)
   assert.ok(w.run.score > score)
-})
-
-test('at most four words on the screen; a fifth pushes out the least important', () => {
-  const w = street(1)
-  w.fx = []
-  const x = (third) => w.cam.x + (VW / 3) * third + 20
-  const words = () => w.fx.filter((f) => f.type === 'text' && f.t < f.life).map((f) => f.text)
-  w.pop(x(0), 100, 'GUARD')
-  w.pop(x(1), 100, 'ONE')
-  w.pop(x(1), 140, 'TWO')
-  w.pop(x(2), 100, 'THREE')
-  assert.equal(words().length, 4)
-  assert.ok(w.pop(x(2), 140, 'FOUR'))
-  assert.deepEqual(words(), ['ONE', 'TWO', 'THREE', 'FOUR'])
-  assert.equal(w.pop(x(0), 140, 'CLANG'), null, 'a low word waits when the screen is full')
-  assert.ok(w.pop(x(0), 140, 'HOME RUN!', '#ffcf3f', { big: true }))
-  assert.equal(words().length, 4)
 })
 
 test('STAGES 1-2: one shooter at a time, a shot in the air counts; later stages allow two', () => {

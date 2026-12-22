@@ -3,6 +3,7 @@ import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
 import { sweetAtRelease } from '../sim/player.js'
 import { learn as teachLearn, teachTip } from '../sim/teach.js'
+import { calling } from '../sim/words.js'
 import { World } from '../sim/world.js'
 import { StreetWorld } from '../sim/street.js'
 import { captureStreet, restoreStreet } from '../sim/checkpoint.js'
@@ -242,7 +243,8 @@ export class Fight {
   }
   draw(game) {
     const w = this.w
-    const tip = !this.paused && !this.demo && !w.banner && !toastPlate(w, this.run) && fightTip(game, w)
+    const free = !this.paused && !this.demo && !w.banner && !calling(w) && !toastPlate(w, this.run)
+    const tip = free && fightTip(game, w)
     const half = tip && Math.ceil(g.measure(tip.text, 'm') / 2) + 10
     w.tipBox = tip ? tipPlate(w, 2 * half) : null
     drawWorld(w, { hit: btn(game, 'a'), shake: game.settings.shake, paused: this.paused })

@@ -7,6 +7,7 @@ import { ACTS } from '../data/passages.js'
 import { CHARMS, DUOS } from '../data/charms.js'
 import { RELICS } from '../data/relics.js'
 import { SEAMS, SEAM_IDS } from '../data/seams.js'
+import { moveName } from '../sim/words.js'
 
 // The top line stands on the life bar: an 'm' glyph's last row is NAME_Y + 10 and the bar's ink
 // rim starts two rows over BAR_Y, so a name one pixel lower loses its feet.
@@ -471,7 +472,8 @@ export function readouts(w, run, o = {}) {
   const hits = w.combo >= 3 && hudOn(run, 'hits')
   if (o.relay) list.push('relay')
   if (hits) list.push('hits')
-  if (hits && !o.relay && w.belt && p.call && w.time - p.call.t < 0.58) list.push('call')
+  // (a teaching line, or a boss's move still being taught, is worth more than the name of hers)
+  if (hits && !o.relay && !o.taught && w.belt && moveName(w)) list.push('call')
   if (!hits && !o.relay && o.bank) list.push('bank')
   if (o.payout) list.push('payout')
   if (w.room.timer && w.phase === 'fight') list.push('timer')

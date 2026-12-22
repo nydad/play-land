@@ -7,7 +7,7 @@ import { STREET_Y, streetFloor } from './passage.js'
 import { ENEMIES, enemyDef } from '../data/enemies.js'
 import { StreetWorld, makeStreet } from './street.js'
 
-const OMIT = new Set(['run', 'b', 'blocks', 'room', 'sounds', 'rng', 'fxr', 'tipBox'])
+const OMIT = new Set(['run', 'b', 'blocks', 'room', 'sounds', 'rng', 'fxr', 'tipBox', 'shot'])
 export function captureStreet(w) {
   const records = []
   const index = new Map()

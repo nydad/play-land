@@ -106,6 +106,33 @@ export function offset(x, y, draw) {
     ctx.restore()
   }
 }
+// Draws a few things on a sheet of their own, lays a colour over just them and puts them down: a
+// part of the picture in the dark while its neighbours are not.
+let sheet = null
+export function shaded(fns, color, a) {
+  sheet ||= offscreen(W, H)
+  const [c, x] = sheet,
+    main = ctx
+  x.setTransform(1, 0, 0, 1, 0, 0)
+  x.clearRect(0, 0, W, H)
+  ctx = x
+  try {
+    unplace()
+    for (const fn of fns) fn()
+  } finally {
+    ctx = main
+  }
+  x.setTransform(1, 0, 0, 1, 0, 0)
+  x.globalCompositeOperation = 'source-atop'
+  x.globalAlpha = a
+  x.fillStyle = color
+  x.fillRect(0, 0, W, H)
+  x.globalCompositeOperation = 'source-over'
+  x.globalAlpha = 1
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.drawImage(c, 0, 0)
+  unplace()
+}
 // Point the context at a sprite's pivot; false when it is well off the screen (nothing to draw).
 function place(x, y, o, w, h, sc) {
   const tx = sx_(x) + (o.ox || 0) + baseX,

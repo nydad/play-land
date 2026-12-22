@@ -114,7 +114,10 @@ export class Chip {
     lim.connect(ac.destination)
     this.mus = ac.createGain()
     this.fxBus = ac.createGain()
-    this.mus.connect(this.master)
+    // a HOME RUN leans on the band for a moment (below); its own gain, clear of the volume setting
+    this.dip = ac.createGain()
+    this.mus.connect(this.dip)
+    this.dip.connect(this.master)
     this.fxBus.connect(this.master)
     // the enemies' long cues go through their own gain, which dips under each of her knocks
     this.cueBus = ac.createGain()
@@ -209,7 +212,11 @@ export class Chip {
       g.gain.setValueAtTime(0.001, t)
       g.gain.exponentialRampToValueAtTime(vol, t + dur * o.swell)
     } else g.gain.setValueAtTime(vol, t)
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur)
+    if (o.hold) {
+      // a crowd: stays up to this share of its length, then falls in a straight line
+      g.gain.setValueAtTime(vol, t + dur * o.hold)
+      g.gain.linearRampToValueAtTime(0.001, t + dur)
+    } else g.gain.exponentialRampToValueAtTime(0.001, t + dur)
     src.connect(filt)
     filt.connect(g)
     g.connect(dest)
@@ -339,6 +346,15 @@ export class Chip {
       g.cancelScheduledValues(at)
       g.setValueAtTime(0.5, at)
       g.linearRampToValueAtTime(1, at + 0.2)
+    }
+    if (name === 'homerun') {
+      // 6 dB off the band for 0.4 s: the crack and the park have it
+      const g = this.dip.gain,
+        at = now + (o.delay || 0)
+      g.cancelScheduledValues(at)
+      g.setValueAtTime(0.5, at)
+      g.setValueAtTime(0.5, at + 0.3)
+      g.linearRampToValueAtTime(1, at + 0.4)
     }
     fn(this, now + (o.delay || 0), o, CUE.has(name) ? this.cueBus : this.fxBus)
   }
@@ -645,9 +661,11 @@ export const SFX = {
     // off the SWEET SPOT the crack is the clean one; the park answers under both
     SFX[o.sweet ? 'sweetcrack' : 'crack'](c, t, o, d)
     c.tone(d, t, 82, 0.34, 0.4, { type: 'sine', slide: 32 })
-    ;[0, 4, 7, 12, 16].forEach((s, i) =>
-      c.tone(d, t + 0.08 + i * 0.045, 523 * Math.pow(2, s / 12), 0.09, 0.16, { duty: 0.25 })
-    )
+    // on its feet, then down again inside a second: under the next swing's crack, not over it
+    const roar = { filter: 'bandpass', swell: 0.2, hold: 0.45 }
+    c.noise(d, t + 0.04, 0.96, 0.5, { ...roar, f: 1150, fTo: 950, q: 0.8 })
+    c.noise(d, t + 0.1, 0.8, 0.35, { ...roar, f: 520, q: 0.9 })
+    c.noise(d, t + 0.14, 0.7, 0.12, { ...roar, f: 2600, q: 0.5 })
   },
   reflect(c, t, o, d) {
     c.tone(d, t, 1600, 0.12, 0.22, { duty: 0.125, slide: 2400 })
@@ -1236,7 +1254,7 @@ Object.assign(SFX, {
     }
   },
   sweetspot(c, t, o, d) {
-    // LAST PITCH's: the crack, then a run past the HOME RUN's with the top note held
+    // LAST PITCH's: the crack, then a run up with the top note held
     SFX.sweetcrack(c, t, o, d)
     ;[0, 4, 7, 12, 16, 19, 24].forEach((s, i) =>
       c.tone(d, t + 0.1 + i * 0.04, 659 * Math.pow(2, s / 12), i < 6 ? 0.08 : 0.5, 0.12, {

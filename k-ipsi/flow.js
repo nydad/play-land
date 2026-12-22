@@ -482,7 +482,9 @@ function storyView(item) {
   resetView('story')
   navBar()
   $('book').dataset.mood = v.crisis ? 'crisis' : v.big ? 'big' : ''
-  setScene(s, { place: v.place, tag: v.tag, who: v.who, face: v.face, tone: v.tone, alarm: v.alarm, big: v.big || v.crisis })
+  // 전화나 문자면 보낸 사람의 얼굴이 함께 뜬다.
+  const caller = v.form === 'call' ? v.lines?.map((l) => l[0]).find((name) => name !== '나') : ''
+  setScene(s, { place: v.place, tag: v.tag, who: v.who, face: v.face, tone: v.tone, alarm: v.alarm, big: v.big || v.crisis, caller })
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
   $('week').innerHTML = ''
   $('stamp').innerHTML = ''

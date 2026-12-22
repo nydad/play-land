@@ -329,6 +329,8 @@ const evenLuck = (power) => {
     low = limit((0.52 - power * 0.62) / 0.5, 0, 1)
   return nightLuck[0] * low + nightLuck[1] * (top - low) + nightLuck[2] * (1 - top)
 }
+// 과목마다 느는 빠르기. 수학은 같은 저녁을 써도 더디고, 사회와 과학은 외운 만큼 는다.
+const subjectPace = [1, 0.8, 0.95, 1.06, 1.06, 1]
 // 방향마다 배우는 빠르기가 다르다. 좋아하는 걸 밀어주는 동안 다른 과목은 조금 느리다.
 const dirPace = (s, sub) =>
   sub === s.affinity ? (s.dir === 'like' ? 1.3 : s.dir === 'study' ? 1.3 : 1.12) : s.dir === 'like' ? 0.9 : s.dir === 'study' ? 1.18 : 1
@@ -348,7 +350,7 @@ function passWeek(s, luck) {
       const chance = luck ? roll(s, 'night/' + s.week + '/' + day) : 0.5,
         skip = Math.max(0, s.스트레스 - 62) * 0.005 + Math.max(0, 42 - s.신뢰) * 0.005
       out = luck && lessonKind(key) && chance < skip ? -1 : nightMark(power, chance)
-      grown[sub] += 0.092 * gains[day] * power * (luck ? (nightLuck[out] ?? 0) : even) * s.aptitude * dirPace(s, sub)
+      grown[sub] += 0.092 * gains[day] * power * (luck ? (nightLuck[out] ?? 0) : even) * s.aptitude * subjectPace[sub] * dirPace(s, sub)
     } else if (type === 'hobby')
       for (const [k, v] of Object.entries(hobbyGrowth[n] || {})) grown[skills.indexOf(k)] += v * (s.dir === 'like' ? 1.6 : 1)
     nights.push({ day, key, type, sub, out })
@@ -810,7 +812,8 @@ function planBoard(s, dir = s.dir) {
   if (finished(s)) return ['hobby:1', 'rest', hobby, 'rest', 'family', 'hobby:1', 'family']
   const seat = st >= 2 && s.flags.classUntil >= s.turn && s.flags.classSubject != null ? 'live:' + s.flags.classSubject : ''
   // 수학, 영어, 국어, 그다음 뒤처진 과목. 다섯 과목을 한 번씩 넣고 나서야 겹친다.
-  const order = [...new Set([1, 2, 0, ...weak])],
+  // 학원을 하나만 보내는 쉬엄쉬엄에서는 국영수 가운데 그때 가장 처진 과목을 보낸다.
+  const order = [...new Set([...(dir === 'easy' ? weak.filter((k) => k < 3) : [1, 2, 0]), ...weak])],
     sub = (i) => order[i] ?? weak[(i - order.length) % weak.length]
   const lesson = (i) => (s.temper.social || s.현금 < 1500 || i % 2 ? 'academy:' : 'tutor:') + sub(i),
     alone = (i) => 'self:' + sub(i)

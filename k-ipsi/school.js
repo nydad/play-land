@@ -275,7 +275,7 @@ function examDifficulty(s, mod = 'real') {
 }
 // 등급은 같은 시험을 본 아이들과 견준 자리다. 수학은 다들 몇 년씩 다니고 와서 같은 점수라도 등급이 박하고,
 // 통합사회와 통합과학은 다들 늦게 시작해서 조금 후하다. 점수는 그대로라 정시 셈은 바뀌지 않는다.
-const rivals = [0, 4, 0, -6, -6, 0]
+const rivals = [0, 2, 0, -6, -6, 0]
 function csat(s, mod = 'real', override) {
   const type = override ?? examDifficulty(s, mod),
     w = weatherDB[type],

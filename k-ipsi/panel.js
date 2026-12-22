@@ -1,6 +1,16 @@
 'use strict'
 // 가족 판과 수첩. 수치는 언제나 주인의 얼굴 곁에, 두 사람 사이의 일은 둘을 잇는 줄에 보인다.
-const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, moodOf, notebook } = (() => {
+const {
+  familyPanel,
+  familyStrip,
+  panelMoved,
+  panelHint,
+  panelRefresh,
+  chipRow,
+  movedChips,
+  moodOf,
+  notebook,
+} = (() => {
   // 수치마다 [주인, 판에 쓰는 이름, 걱정할 선, 위험한 선]. 위험한 선은 달마다 큰 고비를 세는 선과 같다.
   const meta = {
     열정: ['child', '의욕', 45, 25],
@@ -68,7 +78,8 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   const arrow = (up, level = 1) => (up ? '▲' : '▼').repeat(level)
   const face = (s, who, look, size) => (typeof avatar === 'function' ? avatar(s, who, look, size) : '')
   const pic = (name, size) => (typeof icon === 'function' ? icon(name, size) : '')
-  const snap = (place) => (typeof albumImage === 'function' ? albumImage(place) : '')
+  // 달 번호를 함께 주면 그 철의 사진이 나온다.
+  const snap = (r) => (typeof albumImage === 'function' ? albumImage(r.place, r.turn) : '')
   const still = () =>
     typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -991,7 +1002,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
         { level, word } = standing(s, key)
       return (
         `<span class="fp-sub" data-k="${key}" data-lv="${shades[level]}" ` +
-        `style="--v:${limit(v)};--p:${gradeNorm[year(s)]}">` +
+        `style="--v:${limit(v)};--p:${normOf(s)}">` +
         `<i>${subject(key)}</i>${number(v)}${track}<em>${word}</em></span>`
       )
     })
@@ -1084,23 +1095,49 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       `${strip(s)}<div class="fp-full" id="fp-full">` +
       `${home(s)}${subjects(s)}${bank(s)}<div data-next>${nextGoal(s)}</div></div>` +
       '<p class="fp-sr fp-voice" role="status"></p></section>'
+    glide(s)
+    return html
+  }
+  // 붙은 다음 화면에서 지금 값으로 미끄러진다.
+  function glide(s) {
     if (shown.s !== s) {
       Object.assign(shown, { s, v: {} })
       purse = null
     }
     release()
-    // 붙은 다음 화면에서 지금 값으로 미끄러진다.
     if (typeof requestAnimationFrame === 'function')
       requestAnimationFrame(() => requestAnimationFrame(settle))
+  }
+  // 시험이나 원서처럼 오른쪽 종이를 다른 일에 쓰는 화면에서 그림 아래에 놓는 납작한 줄
+  function familyStrip(s) {
+    if (!s?.family) return ''
+    const v = seenValue(s, '현금')
+    const one = (who) =>
+      `<span class="fp-one" data-who="${who}">${frame(s, who, 56)}${tagged(s, who, names(s)[who])}</span>`
+    const html =
+      '<section class="fp fp-lean" aria-label="우리 가족"><div class="fp-crew">' +
+      `${one('me')}<span class="fp-near">${heart(s, '신뢰')}<span data-word="신뢰"><i>나랑</i> ` +
+      `<b>${between('신뢰', seenValue(s, '신뢰'))}</b></span></span>` +
+      `${one('child')}${bar(s, '피로')}${one('partner')}` +
+      `<span class="fp-till" data-k="현금" data-lv="${state('현금', v)}"><i>통장</i>` +
+      `<b class="fp-n" data-cash>${man(v)}</b></span></div>` +
+      `<p class="fp-mutter">${mutter(s)}</p><p class="fp-sr fp-voice" role="status"></p></section>`
+    glide(s)
     return html
   }
 
   // ── 움직임 ──────────────────────────────────────────
-  const box = () => (typeof document === 'undefined' ? null : document.querySelector('.fp'))
+  // 가족 판이 있으면 그 판, 없으면 그림 아래의 납작한 줄
+  const box = () =>
+    typeof document === 'undefined'
+      ? null
+      : document.querySelector('.fp:not(.fp-lean)') || document.querySelector('.fp-lean')
   const ready = () => typeof s !== 'undefined' && !!s?.family
   // 접힌 줄과 펼친 판에 같은 수치가 있다. 지금 눈에 보이는 쪽만 고른다.
-  const seen = (root, query) =>
-    [...root.querySelectorAll(query)].find((el) => el.getClientRects().length && !el.closest('.fp-ropes'))
+  const seen = (root, query) => {
+    const skip = root.dataset.open === 'true' ? '.fp-ropes, .fp-strip' : '.fp-ropes'
+    return [...root.querySelectorAll(query)].find((el) => el.getClientRects().length && !el.closest(skip))
+  }
   const again = (el, cls, ms) => {
     el.classList.remove(cls)
     void el.offsetWidth
@@ -1153,7 +1190,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     el.style.setProperty('--v', limit(v))
     el.dataset.lv = own ? shades[standing(s, key).level] : state(key, v)
     if (own) {
-      el.style.setProperty('--p', gradeNorm[year(s)])
+      el.style.setProperty('--p', normOf(s))
       el.querySelector('em').textContent = standing(s, key).word
     }
     const n = el.querySelector('.fp-n')
@@ -1238,7 +1275,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   // 휴대폰에서는 접힌 줄이 선택지를 통째로 가릴 때가 있다. 제목이 안 보이는 것만 센다.
   function behind() {
     const root = box()
-    if (!root?.querySelector('.fp-strip').getClientRects().length || root.dataset.open === 'true') return []
+    if (!root?.querySelector('.fp-strip')?.getClientRects().length || root.dataset.open === 'true') return []
     const edge = root.getBoundingClientRect().top - 28
     return [...document.querySelectorAll('#under .fl-pick, #under .fl-next')].filter(
       (el) => el.getBoundingClientRect().top > edge,
@@ -1285,12 +1322,8 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   // 숫자가 뜰 자리. 접힌 줄은 막대가 가늘어 주인 얼굴 위에 이름까지 붙여 띄운다.
   function spotOf(root, key) {
     const bare = seen(root, `[data-k="${key}"]`),
-      line = bare?.classList.contains('fp-line'),
-      cash = key === '현금'
-    return {
-      at: (!line && bare) || faceSpot(root, key),
-      named: cash ? !!bare?.closest('.fp-strip') : !bare || line,
-    }
+      line = bare?.classList.contains('fp-line')
+    return { at: (!line && bare) || faceSpot(root, key), named: !bare || line }
   }
   function badge(cls, key, text, named) {
     const tag = document.createElement('span')
@@ -1301,28 +1334,48 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     return tag
   }
   // 바뀌는 숫자는 가리지 않는다. 막대는 숫자 왼쪽, 나머지는 위쪽 모서리에 앉고, 곁의 것과 겹치면 위로 비킨다.
-  // 접힌 줄에서는 위에 있는 단추를 덮지 않게 줄 안에 앉는다. 통장은 숫자 아래 ‘펼치기’ 자리다.
+  // 휴대폰의 접힌 줄은 글자가 촘촘해서, 얼굴 그림 위와 하트 머리와 '통장' 글자 왼쪽의 빈자리만 쓴다.
   function perch(root, at, tag, taken) {
     const beside = at.classList.contains('fp-bar'),
       face = at.classList.contains('fp-frame'),
+      heart = at.classList.contains('fp-heart'),
       cash = at.dataset.k === '현금',
+      cell = at.classList.contains('fp-sub'),
       inside = !!at.closest('.fp-strip')
+    // 접힌 줄과 납작한 줄의 통장은 '통장' 글자 왼쪽이 빈다.
+    const title = cash && !at.classList.contains('fp-bank') && at.querySelector('i'),
+      open = title && title.getClientRects().length > 0
+    tag.classList.toggle('slim', beside || cash || cell || (inside && heart))
+    tag.classList.toggle('tall', inside && face)
+    // 큰 모니터에서는 판이 통째로 커진다. 화면에서 잰 길이를 판 안의 길이로 되돌린다.
     const r = root.getBoundingClientRect(),
-      part = beside ? '.fp-n' : cash ? (inside ? 'em' : '.fp-n') : '',
-      a = (part ? at.querySelector(part) : at).getBoundingClientRect()
-    tag.classList.toggle('slim', beside)
+      scale = r.width / root.offsetWidth || 1
+    const spot = (el) => {
+      const q = el.getBoundingClientRect()
+      const [x, y, w, h] = [q.left - r.left, q.top - r.top, q.width, q.height].map((n) => n / scale)
+      return { x, y, w, h }
+    }
     const high = tag.offsetHeight,
-      half = tag.offsetWidth / 2
+      half = tag.offsetWidth / 2,
+      inner = cash && inside ? 'em' : cash || beside ? '.fp-n' : '',
+      a = spot(open ? title : inner ? at.querySelector(inner) : at)
+    // 판의 통장은 숫자 오른쪽에 자리가 있으면 거기에, 없으면 칸 위에 뜬다.
+    const net = cash && at.querySelector('.fp-net'),
+      after = net && spot(net).x - a.x - a.w > half * 2 + 8
     // 판 밖으로 5px 까지는 나가도 되지만, 튀어 오르며 커졌을 때 화면에서 잘리면 안 된다.
     const wide = half * 1.2
     const x = limit(
-      a.left - r.left + (beside ? -half - 3 : a.width / 2),
-      Math.max(half - 5, wide - r.left),
-      Math.min(r.width - half + 5, innerWidth - r.left - wide),
+      a.x + (beside || open ? -half - 3 : after ? a.w + half + 5 : a.w / 2),
+      Math.max(half - 5, wide - r.left / scale),
+      Math.min(r.width / scale - half + 5, (innerWidth - r.left) / scale - wide),
     )
-    // 과목 칸은 이름이 맨 위에 있어 표 바깥 틈으로 올린다.
-    const above = (at.classList.contains('fp-sub') ? 1 : 5) - high
-    let y = a.top - r.top + (beside ? (a.height - high) / 2 : inside ? 0 : face ? -4 : above)
+    let y = a.y + (a.h - high) / 2
+    if (inside && face) y = spot(at.parentElement.querySelector('.fp-name')).y - high + 2
+    else if (inside && heart) y = a.y - high + 5
+    else if (face) y = a.y - 4
+    // 과목은 이름이, 통장은 숫자가 맨 위에 있어 칸 바깥 틈으로 올린다.
+    else if (!beside && !inside && !open && !after)
+      y = a.y - high + (cell ? 3 : cash ? 1 : 5)
     if (!beside && !inside) {
       for (const t of taken.sort((p, q) => q.y - p.y))
         if (Math.abs(t.x - x) < t.half + half + 1 && Math.abs(t.y - y) < high + 2) y = t.y - high - 2
@@ -1336,11 +1389,10 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   // 한자리에는 하나씩 차례로 뜬다. 잇달아 불러도 겹치지 않고, 너무 밀리면 작은 것은 건너뛴다.
   const lanes = new WeakMap()
   function inTurn(at, run) {
-    const spot = at.closest('.fp-chain') || at,
-      lane = lanes.get(spot) || { due: 0 },
+    const lane = lanes.get(at) || { due: 0 },
       now = performance.now(),
       due = Math.max(now, lane.due)
-    lanes.set(spot, lane)
+    lanes.set(at, lane)
     if (due - now > 2300) return
     lane.due = due + 780
     setTimeout(() => {
@@ -1632,7 +1684,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   }
   function pageChild(s) {
     const mood = moodOf(s, 'child'),
-      norm = gradeNorm[year(s)]
+      norm = normOf(s)
     // 이번 계절 저녁 가운데 이 과목에 쓰는 날
     const lessons = (i) => {
       const all = s.board
@@ -1723,7 +1775,9 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           ),
         )
       : soft('한 달이 지나면 여기에 통장이 그려져요.')
-    const town = towns[s.area],
+    // 형편보다 비싼 동네에서 시작한 집. s.보증금 에는 우리 돈만 들어 있다.
+    const lent = s.flags.lent || 0,
+      town = towns[s.area],
       canMove = typeof moveView === 'function' && !s.repeatMode && !finished(s)
     return (
       `<div class="fp-passbook">${pic('현금', 40)}<div><span>통장에 있는 돈</span>` +
@@ -1742,10 +1796,24 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       section('지난 열두 달', chart) +
       section(
         '집과 빚',
-        line('집주인에게 맡긴 보증금', man(s.보증금)) +
+        line('집주인에게 맡긴 보증금', man(s.보증금 + lent)) +
+          (lent ? line('그중 할머니가 보태 주신 보증금', man(lent)) : '') +
           line('갚을 대출', s.debt > 0 ? man(s.debt) : '없어요') +
-          line('통장과 보증금에서 대출을 뺀 돈', man(s.현금 + s.보증금 - s.debt), 'total'),
-        s.debt > 0 ? '한 달에 20만 원까지 갚고, 이자는 따로 나가요.' : '',
+          line(
+            !lent
+              ? '통장과 보증금에서 대출을 뺀 돈'
+              : s.debt > 0
+                ? '할머니 돈과 대출을 다 갚으면 남는 돈'
+                : '할머니 돈을 돌려드리면 남는 돈',
+            man(s.현금 + s.보증금 - s.debt),
+            'total',
+          ),
+        [
+          s.debt > 0 && '대출은 한 달에 20만 원까지 갚고, 이자는 따로 나가요.',
+          lent && '할머니 돈은 이 집에서 이사 나갈 때 돌려드려요.',
+        ]
+          .filter(Boolean)
+          .join(' '),
       ) +
       section(
         townName(s),
@@ -1763,7 +1831,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       // 고른 말과 그 뒤에 벌어진 일이 한 줄에 화살표로 이어져 있다.
       const [did, ...then] = r.body.split(' → ')
       return (
-        `<li class="fp-post">${r.place != null ? `<span class="fp-shot">${snap(r.place)}</span>` : ''}<div>` +
+        `<li class="fp-post">${r.place != null ? `<span class="fp-shot">${snap(r)}</span>` : ''}<div>` +
         `<small>${r.stamp || stamp(r)}</small><b>${r.title}</b>` +
         `${then.length ? `<p class="fp-did">${did}</p><p>${then.join(' ')}</p>` : `<p>${did}</p>`}</div></li>`
       )
@@ -1788,7 +1856,10 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
         : s.keepsakes.length
           ? heap(s.keepsakes, 9)
           : soft('2월마다 그해 사진을 한 장 골라요.')
-    const album = s.album.slice().reverse()
+    const album = s.album.slice().reverse(),
+      // 앨범에 꽂힌 일은 아래에서 또 적지 않는다.
+      kept = new Set(album.map((r) => r.turn + r.title)),
+      lately = s.log.filter((r) => !kept.has(r.turn + r.title))
     return (
       (typeof bookmarks === 'function' && !preview
         ? btn('여기서 저장해 두기', () => bookmarks(), 'mint wide fp-save')
@@ -1803,9 +1874,9 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       ) +
       section(
         '요즘 있었던 일',
-        s.log.length
+        lately.length
           ? heap(
-              s.log.slice(0, 40).map((r) => ({ ...r, place: null })),
+              lately.slice(0, 40).map((r) => ({ ...r, place: null })),
               6,
               (n) => `지난 일 ${n}개 더 보기`,
             )
@@ -1900,11 +1971,36 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       section('지난 시험', tests) +
       (high ? (high.tested ? '' : high.mocks) + high.terms : '') +
       (cards.length ? section('중학교 성적표', cards.join('')) : '') +
+      livedIn(s) +
       (!s.school
         ? ''
         : year(s) === 10
           ? section('졸업한 학교', line(s.school, '졸업했어요'))
           : section('다니는 학교', line(s.school, '집에서 ' + s.commute + '분')))
+    )
+  }
+  // 어디에서 자랐는지로 원서를 낼 수 있는 전형. 앞에 굵은 이름이 있는 줄만 전형이고 나머지는 설명이다.
+  function livedIn(s) {
+    const notes = typeof qualificationNotes === 'function' ? qualificationNotes(s) : []
+    if (!notes?.length) return ''
+    const ways = [],
+      hints = []
+    for (const text of notes) {
+      const [, name, rest] = /^<b>(.+?)<\/b> (.+)$/.exec(text) || []
+      if (!name) {
+        hints.push(text)
+        continue
+      }
+      const [, now, why] = /^(못 써요|아직 쓸 수 있어요|쓸 수 있어요)\. ?(.*)$/.exec(rest) || [0, '쓸 수 있어요', rest],
+        no = now === '못 써요'
+      ways.push(
+        `<li class="${no ? 'no' : 'yes'}"><b>${name}</b>` +
+          `<em>${no ? '✕' : '○'} ${now}</em><small>${why}</small></li>`,
+      )
+    }
+    return section(
+      '사는 곳을 보는 대학 전형',
+      (ways.length ? list('fp-ways', ways) : '') + list('fp-hints', hints.map((text) => `<li>${text}</li>`)),
     )
   }
   function highSchool(s) {
@@ -2030,5 +2126,15 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       }
     })
   }
-  return { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, moodOf, notebook }
+  return {
+    familyPanel,
+    familyStrip,
+    panelMoved,
+    panelHint,
+    panelRefresh,
+    chipRow,
+    movedChips,
+    moodOf,
+    notebook,
+  }
 })()

@@ -1111,6 +1111,8 @@ const storiesF = [
         mark: '규칙',
         fx: '스스로+4 체력+2 신뢰-4',
         then: '저녁에 {아이}이/가 화분을 들고 왔다. {친구}이/가 제 페트병을 잘라 줘서 반쪽씩 심었다고 한다. 그 뒤로 {아이}은/는 밤 아홉 시마다 알림장을 큰 소리로 읽는다. 나 들으라고.',
+        place: 'moments3:3',
+        tag: '저녁, 창가',
         face: 'sulky',
       },
       {
@@ -2365,7 +2367,8 @@ const storiesF = [
     week: 0,
     if: (s) => s.seen['f-mail'],
     topic: '꿈',
-    place: 'living',
+    place: 'peek',
+    tag: '아이 방',
     who: 'meOnly',
     tone: 'awkward',
     alarm: 'talk',

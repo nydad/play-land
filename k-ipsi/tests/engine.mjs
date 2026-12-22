@@ -9,7 +9,8 @@ import { stop } from './kit.mjs'
 // 읽는 것만으로는 화면(DOM)을 건드리지 않는 파일. 순서는 index.html 에서 가져온다.
 const plain = new Set(
   `base words locations school aspiration careers endings memories
-  stories-a stories-b stories-c stories-d stories-e stories-f stories-z feed crises course calendar awards deadline`.split(/\s+/),
+  stories-a stories-b stories-c stories-d stories-e stories-f stories-z feed feed-home crises
+  spells outlook course calendar awards deadline`.split(/\s+/),
 )
 export const missing = []
 // 상장 모음은 저장 칸을 읽는다. 화면 없이 돌 때는 늘 빈 칸이다.

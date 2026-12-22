@@ -1,6 +1,7 @@
 'use strict'
 // 결말은 진학, 아이의 일, 우리 집 사이를 따로 정한다. 어느 대학에 갔는지가 가족 사이를 바꾸지 않는다.
-// [제목, 몇 년 뒤 우리 집, 앨범의 빈 액자에 적는 단서, 장소, 서 있는 사람, 어른 표정]
+// [제목, 몇 년 뒤 우리 집, 앨범의 빈 액자에 적는 단서, 장소, 서 있는 사람, 어른 표정, 달(없으면 109, 사월), 장소 이름표]
+// 글에서 아이가 집에 와 있으면 어른이 된 아이도 함께 선다. reunion 셋이서, visit 나와 둘이서, feast 할머니까지.
 const endings = {
   home: [
     '우리 집 금요일',
@@ -9,7 +10,7 @@ const endings = {
       '{아이}이/가 못 오는 금요일이면 {짝}이/가 냉장고를 열고 그 말을 대신 한다.',
     '금요일마다 저녁을 같이 먹던 집이 있었다.',
     'kitchen',
-    'couple',
+    'reunion',
     'smile',
   ],
   listener: [
@@ -19,7 +20,7 @@ const endings = {
       '답을 알려 주고 싶은 걸 참고 거울만 본다. 내릴 때 {아이}이/가 묻는다. “기사님, 오늘은 얼마예요?”',
     '학원이 끝나면 늘 차에서 기다리던 부모가 있었다.',
     'wayHome',
-    'meOnly',
+    'visit',
     'listen',
   ],
   table: [
@@ -30,8 +31,9 @@ const endings = {
       '{아이}은/는 그날도 밥을 두 그릇 먹었다. 설거지는 명문대 다니는 사촌이 했다.',
     '합격 전화는 안 왔는데 밥상은 시끄러운 집이 있었다.',
     'grandma',
-    'couple',
+    'feast',
     'smile',
+    119,
   ],
   couple: [
     '둘이 남은 식탁',
@@ -50,7 +52,7 @@ const endings = {
       '들어와 보니 소파 쿠션까지 반듯하게 세워 놓고 갔다. {짝}이/가 그걸 다시 눕혔다.',
     '무엇이든 혼자 정하던 아이가 있었다.',
     'elevator',
-    'couple',
+    'reunion',
     'smile',
   ],
   debt: [
@@ -72,7 +74,7 @@ const endings = {
       '있다고 대답하는 내 목소리가 너무 커서 둘 다 놀랐다.',
     '지친 아이에게 쉬어도 된다고 말한 집이 있었다.',
     'roomDay',
-    'meOnly',
+    'visit',
     'listen',
   ],
   comeback: [
@@ -83,8 +85,9 @@ const endings = {
       '그다음 달부터 통장에 이천 원씩 들어온다. 보낸 사람 이름이 ‘현관불’이다.',
     '밤늦게 아이를 찾아다닌 집이 있었다.',
     'door',
-    'meOnly',
-    'listen',
+    'visit',
+    'smile',
+    119,
   ],
   twohomes: [
     '케이크가 두 개인 생일',
@@ -92,8 +95,8 @@ const endings = {
       '올해는 {아이}이/가 가게를 잡았다. “두 사람 다 와. 싸우면 나 계산 안 해.” ' +
       '마주 앉은 {짝}의 옆머리가 하얬다. 나를 보는 눈을 보니 나도 그런 모양이었다. 그날 케이크는 하나였다.',
     '집이 두 군데인 아이가 있었다.',
-    'snack',
-    'couple',
+    'moms',
+    'reunion',
     'awkward',
   ],
   myside: [
@@ -115,7 +118,7 @@ const endings = {
     '아이가 한 사람에게만 전화하는 집이 있었다.',
     'living',
     'couple',
-    'awkward',
+    'call',
   ],
   repair: [
     '일요일 밤 십 분',
@@ -157,9 +160,11 @@ const endings = {
       '깨끗하게 씻겨 있었고 안에 쪽지가 있었다. ‘장조림은 맛있었어.’ {짝}한테 세 번 읽어 줬다. ' +
       '세 번째에는 {짝}이/가 그만하라면서 물을 마시러 갔다.',
     '반찬통만 오가는 집이 있었다.',
-    'fridge',
+    'lunchbox',
     'couple',
     'tears',
+    109,
+    '반찬 싸는 부엌',
   ],
 }
 
@@ -390,6 +395,102 @@ const {
         'office',
       ]
     return atWork()
+  }
+
+  // 어른이 된 아이가 서 있는 그림. 일마다 글에 나온 곳, 일할 때 입는 옷, 달이 다르다.
+  // 제목: '장소 옷 달 이름표'. 옷은 0 흰 가운, 1 셔츠와 사원증, 2 작업 조끼, 3 앞치마, - 재킷이고, 2월은 14로 적는다.
+  // 흰 가운에는 청진기가 그려져 있어서 치과와 약국, 연구실에서는 셔츠를 입는다.
+  // 글에 철이 안 나오는 일은 모두 5월이고, 그 집 글에 다른 달이 나오면 그 달로 바꾼다.
+  const workplaces = {
+    '주사 놓는 쪽': 'clinic 0 5 동네 소아과',
+    '두 번 설명하는 의사': 'hospital 0 5',
+    '보라색 틀니 통': 'regions:9 1 5 바닷가 마을',
+    '제일 시끄러운 것부터': 'clinic 1 5 동네 치과',
+    '모내기철의 허리': 'regions:9 0 4 바닷가 마을',
+    '침은 10분, 얘기는 40분': 'clinic 0 10 한의원',
+    '서른일곱 번째 실험': 'works:2 1 5',
+    '밥 먹고 바로': 'pharmacy 1 5 동네 약국',
+    '여벌 양말': 'regions:1 2 6 오늘 갈 집들',
+    '새벽 네 시의 벨': 'works:1 1 5',
+    '앞니 빠진 합창단': 'gym 1 5 학교 강당',
+    '다섯 줄짜리 가정통신문': 'classroom 1 4',
+    '눈 오는 날의 지도': 'busStop - 14 미끄러운 길',
+    '첫 손님 열세 명': 'office - 5',
+    '다섯 걸음 옮긴 매대': 'works:5 1 5 전통 시장',
+    '수요일 낮 공연': 'works:4 1 5 작은 극장',
+    '밤 열 시의 사람들': 'carsNight 2 5',
+    '자르지 않은 11초': 'editRoom 2 5',
+    '서점 한쪽의 첫 책': 'library - 10 동네 서점',
+    '사전에 없는 말': 'works:5 - 5 전통 시장',
+    '막차 한 대의 값': 'busStop 1 5',
+    '저녁값을 빼먹은 가계부': 'classroom 1 10',
+    '사흘에 한 번 찍히는 점': 'works:3 1 5 반도체 공장',
+    '물고기가 사는 설명서': 'works:3 2 5 반도체 공장',
+    '토요일의 자전거': 'riverBike 2 5',
+    '소리 날 때까지요': 'busStop 2 10',
+    '1층으로 내려온 상담실': 'counsel 1 5 복지관 상담실',
+    '한 장짜리 신청서': 'bank 1 5 구청 민원실',
+    '아무도 안 두리번거리는 역': 'subway - 5',
+    '표지에 놓인 빈 의자': 'works:6 1 5 출판사',
+    '제일 먼저 웃는 목소리': 'works:7 2 5',
+    '이름이 나온 2초': 'works:7 2 5',
+    '네 번 접은 소매': 'field 2 5',
+    '모두가 공을 만지는 규칙': 'works:9 2 5 학교 체육관',
+    '비 온 다음 날의 운동화': 'works:8 2 4',
+    '상추 열한 장': 'field 2 6',
+    '간단하다는 말': 'works:2 1 5',
+    '어제 뭐 먹었어요': 'univ 1 10',
+    '고친 사람 이름': 'office 1 5',
+    '장바구니를 든 회의': 'office 1 5',
+    '관객 열아홉 명': 'works:4 2 5 작은 극장',
+    '극장의 마지막 밤': 'works:4 2 5 동네 극장',
+    '카레에 숨긴 브로콜리': 'cafeteria 3 5',
+    '더 없어요?': 'kitchen 3 5',
+    '할머니 말을 알아듣는 기계': 'works:5 1 5 전통 시장',
+    '당당하게 틀리는 기계': 'classroom 1 5',
+    '‘혼자’라는 칸': 'works:6 1 5 청소년 연구소',
+    '말 안 하는 40분': 'counsel 1 5 상담실',
+    '아무도 안 외친 앙코르': 'works:4 - 5 첫 단독 공연',
+    '분식집 종소리': 'snack - 5',
+    '오늘 볼 건 다 봤어': 'classroom 3 4 유치원',
+    '요구르트 서른 개': 'regions:1 2 10 오늘 갈 집들',
+    '새벽 두 시의 미역국': 'store 1 5',
+    '까만 봉지 속 64만 원': 'works:5 1 10 전통 시장',
+    '네 동에서 나온 박수': 'playground 2 8 정전된 아파트',
+    '어떤 덜덜인가요': 'works:3 2 5 정비소',
+    '날개 옆 창가 자리': 'airport 2 5',
+    '글씨 두 배 단추': 'office 1 5',
+    '다섯 걸음부터': 'hospital 1 5 물리치료실',
+    '손으로 하는 대답': 'clinic 1 5 동네 치과',
+    '두 번 다시 잰 피': 'works:2 1 5 병원 검사실',
+    '발톱 깎기의 비결': 'clinic 3 5 동물병원',
+    '양파 40킬로그램': 'kitchen 3 5 주방',
+    '맨 뒤에서 우는 사람': 'works:7 2 5',
+    '아침 여섯 시 반의 막내': 'regions:8 2 8 바다 수영 대회',
+    '6센티 낮은 조리대': 'snack 2 5 세 평짜리 김밥집',
+    '뜨는 법부터 배운 사람': 'river - 8',
+    '구독자 십만 번째 밤': 'editRoom - 5',
+    '다리 길이가 다른 의자': 'living 3 6',
+    '운동장의 저녁 반': 'works:9 2 5 저녁 반',
+    '오늘도 시제품': 'works:3 2 5 작업실',
+    '안전모를 쓴 셋': 'works:3 2 5 현장',
+    '첫 월급날의 소고기': 'snack 2 5 첫 월급날',
+    '줄이 길던 가게': 'works:5 3 5 주말에만 여는 가게',
+    '둘이 빌린 가게': 'works:5 3 5 주말에만 여는 가게',
+    '정류장 앞 가게': 'works:5 3 4 정류장 앞 가게',
+    '전공은 식탁 밑에': 'office 1 5',
+  }
+  function workOf(title, home, free) {
+    // 표에 없는 일은 그 장소에 어울리는 옷을 art.js 가 고른다.
+    const [place, dress, month, ...tag] = (workplaces[title] || home + ' - 5').split(' ')
+    return {
+      place,
+      job: workplaces[title] && [0, dress === '-' ? undefined : +dress],
+      turn: 105 + (month === '5' ? free : +month),
+      // 놀이터는 한여름 밤에 불이 나간 아파트 하나뿐이다.
+      light: place === 'playground' ? 'night' : '',
+      tag: tag.join(' '),
+    }
   }
 
   // ── 당신은 어떤 부모였나 ──
@@ -2499,7 +2600,8 @@ const {
     const again = year(s) === 10,
       far = cold(tie, m),
       made = !!c
-    // 열쇠마다 [그날 일, {아이}의 말]을 두 벌씩 둔다.
+    // 열쇠마다 [그날 일, {아이}의 말]을 두 벌씩 둔다. 셋이 꽃을 들고 선 졸업식이나 거실 그림과
+    // 안 맞는 날에는 셋째 자리에 그날의 장면을 적는다.
     const rows = {
       two: [
         [
@@ -2549,6 +2651,7 @@ const {
           '{아이}이/가 합격 화면을 식탁에 올려놓고 방으로 들어갔다. 화면이 꺼질 때까지 {짝}이랑/랑 둘이 봤다. ' +
             '{짝}이/가 방문 앞에 가서 축하한다고 했다. “응.” 문은 안 열렸다.',
           '“축하는 됐고. 나 이번 주말에 방 보러 가.”',
+          { place: 'kitchenNight', who: 'couple' },
         ],
       ],
       againFarNot: [
@@ -2556,6 +2659,7 @@ const {
           '{아이}이/가 한 해 동안 푼 문제집을 혼자 묶어서 내려갔다. 같이 들려고 신발을 신는데 벌써 올라오고 있었다. ' +
             '손바닥에 끈 자국이 나 있었다. 아프냐고 물었더니 안 아프다고 했다.',
           '“끝났어. 이제 대학 얘기 하지 마.”',
+          { place: 'door' },
         ],
       ],
       farMade: [
@@ -2568,6 +2672,7 @@ const {
           '강당 맨 뒤에 서 있었다. {아이}이/가 졸업장을 받고 내려오다가 이쪽을 봤다. 손을 흔들었더니 고개만 까딱했다. ' +
             '“봤어?” {짝}이/가 물었다. 봤다고 했다. 집에 가는 길에 한 번 더 물었다.',
           '“사진은 {친구}이랑/랑 찍었어. 보내 줄게.”',
+          { place: 'gym', who: 'couple', tag: '강당 맨 뒤' },
         ],
       ],
       farNot: [
@@ -2580,6 +2685,7 @@ const {
           '열 시 반에 {아이}한테서 문자가 왔다. ‘안 와도 돼.’ 그때 우리는 이미 교문 앞이었다. 꽃다발은 차에 두고 서 있었다. ' +
             '나오던 {아이}이랑/랑 눈이 마주쳤다.',
           '“…왔으면서 꽃은 왜 안 들고 왔어?”',
+          { place: 'gate', who: 'couple' },
         ],
       ],
       made: [
@@ -2613,7 +2719,8 @@ const {
         ? 'twoAgain'
         : 'two'
       : word.map((w, n) => (n ? w[0].toUpperCase() + w.slice(1) : w)).join('')
-    return pickOne(s, 'day', rows[key], 0).map((t) => tell(s, t))
+    const [text, words, spot] = pickOne(s, 'day', rows[key], 0)
+    return [tell(s, text), tell(s, words), spot]
   }
   const applied = (s) => !!(s.outcomes?.length || s.lastOutcomes?.length)
   const kinds = { 종합: '학생부종합', 교과: '학생부교과', 논술: '논술', 실기: '실기' }
@@ -2723,7 +2830,7 @@ const {
   // 남해에는 지하철도 엘리베이터도 없고 버스는 한 시간에 한 대다. 결말에서 그 말과 자리만 바꾼다.
   const seaside = {
     separate: ['엘리베이터 문이 닫힐 때까지', '버스가 모퉁이를 돌 때까지', 'door'],
-    trophy: ['지하철에서', '밤에 부엌에 서서', 'kitchenNight'],
+    trophy: ['지하철에서', '밤에 부엌에 서서', 'chat'],
     quiet: ['버스를 두 대 보냈다.', '버스를 그냥 보냈다. 다음 버스는 한 시간 뒤다.', 'busStop'],
   }
   function epilogue(s, id) {
@@ -2733,7 +2840,7 @@ const {
     const [headline, body, place] = careerEnding(s, c, metrics)
     const sea = s.area === 5 && seaside[tie]
     const t = s.temper,
-      [day, dayWords] = dayOf(s, metrics, tie, c),
+      [day, dayWords, daySpot] = dayOf(s, metrics, tie, c),
       letter = letterOf(s, metrics, tie)
     const habit = cold(tie, metrics)
       ? pickOne(s, 'after/far', [
@@ -2801,7 +2908,8 @@ const {
       chosen: applicationEcho(s, id),
       headline: tell(s, headline),
       body: tell(s, body),
-      place,
+      // 어른이 된 아이가 서 있는 그림. turn 은 그 그림의 달이고 앨범도 이 달로 보여 준다.
+      ...workOf(headline, place, habit.includes('지금은 10월') ? 10 : 5),
       tie,
       // 졸업할 때는 같이 살고 있던 집이면 그 뒤 일을 한 줄 먼저 알려 준다.
       scene: tell(
@@ -2813,6 +2921,7 @@ const {
       homePlace: sea ? sea[2] : endings[tie][3],
       day,
       dayWords,
+      daySpot,
       grownWords: tell(
         s,
         pickOne(
@@ -2903,7 +3012,7 @@ const {
         turn: s.turn,
         title: grade === 10 ? '두 번째 2월' : '졸업하는 날',
         body: s.end.day,
-        place: grade === 10 ? 'living' : 'graduation',
+        place: s.end.daySpot?.place || (grade === 10 ? 'living' : 'graduation'),
         line: s.end.dayWords,
       })
     return true
@@ -2935,10 +3044,17 @@ const {
     temper: {},
     ...r?.origin,
   })
+  // 기록에 붙은 사진 한 장. 아이 방과 철이 그 집과 그달의 것으로 나온다. 달이 없는 옛 기록은 그림 그대로 보여 준다.
+  const shot = (r, { place, turn }) => albumImage(place, turn == null ? undefined : { ...recordFamily(r), turn })
+  // 어른이 된 아이의 일터 사진. 구석에 그 아이 얼굴을 끼운다. 달이 없는 옛 기록에는 얼굴도 없다.
+  const workShot = (r) =>
+    `<span class="workShot">${shot(r, r)}${
+      r.turn == null ? '' : avatar({ ...recordFamily(r), turn: r.turn }, 'later', r.job?.[1] ?? '', 40)
+    }</span>`
   const play = (name) => typeof tune === 'function' && tune(name)
   const ring = (name) => typeof sfx === 'function' && sfx(name)
-  const small = (r) =>
-    `<figure class="snap">${albumImage(r.place, r.turn)}<figcaption><small>${r.stamp || stamp(r)}</small><b>${
+  const small = (r, z) =>
+    `<figure class="snap">${shot(z, r)}<figcaption><small>${r.stamp || stamp(r)}</small><b>${
       r.title
     }</b><span>${photoRecord(r).body}</span></figcaption></figure>`
   const letterPaper = (l) =>
@@ -2953,7 +3069,7 @@ const {
             : r.letter.kind === 'drawer'
               ? '편지 사이에 끼어 있던 사진'
               : '봉투에 같이 들어 있던 사진'
-        }</h3><div class="finSnaps">${r.memories.map(small).join('')}</div>`
+        }</h3><div class="finSnaps">${r.memories.map((v) => small(v, r)).join('')}</div>`
       : ''
   const voiceList = (r) =>
     r.voices
@@ -2989,7 +3105,7 @@ const {
             word = words.find(([g]) => g === grade)
           return (
             `<section><h3>${grades[grade]}</h3>` +
-            (kept?.title ? `${albumImage(kept.place, kept.turn)}<b>${kept.title}</b>` : '') +
+            (kept?.title ? `${shot(r, kept)}<b>${kept.title}</b>` : '') +
             (kept?.line ? `<p>${kept.line}</p>` : '') +
             (word ? `<p class="mine"><small>${tell(z, '{나}')}, ${word[1]}</small>“${word[2]}”</p>` : '') +
             (gate?.grade === grade
@@ -3136,7 +3252,7 @@ const {
       part(
         2,
         `<h3>몇 년 뒤, ${tell(z, '{아이}')}</h3>` +
-          `<div class="entry">${albumImage(r.place)}<div><b>${r.headline}</b><p>${r.body}</p></div></div>` +
+          `<div class="entry">${workShot(r)}<div><b>${r.headline}</b><p>${r.body}</p></div></div>` +
           (r.card ? `<p>${r.card}</p>` : '') +
           `<h3>몇 년 뒤, 우리 집</h3><p><b>${home[0]}</b></p><p>${r.scene || tell(z, home[1])}</p>` +
           (r.duo ? `<p>${r.duo}</p>` : ''),
@@ -3162,13 +3278,15 @@ const {
       part(
         6,
         fold('엔딩 크레딧', r.credits ? `<div class="finRoll still">${creditRoll(r)}</div>` : '') +
-          fold('냉장고에 붙인 사진', r.keepsakes?.length ? keepsakesPanel(r.keepsakes) : '') +
+          fold('냉장고에 붙인 사진', r.keepsakes?.length ? keepsakesPanel(r.keepsakes, z) : '') +
           fold('문틀에 잰 키', grownBy(r.heights) ? doorCard(z, r.heights) : '') +
           fold('키운 값 영수증', r.money ? bill(r) + billNotes(r) : ''),
       ) +
       '</div></div>'
     )
   }
+  // 졸업 앨범의 목록과 견주기에서도 같은 사진을 쓴다.
+  endingBook.workShot = workShot
   // 예전 기록에는 made 가 없다.
   const madeIt = (r) => r.made ?? r.id >= 0
   const stampRow = (r) =>
@@ -3223,15 +3341,16 @@ const {
   }
   function dayPage(r, z, part) {
     const again = year(z) === 10,
-      // 2월 졸업식 그림이 들어오기 전에는 단풍 든 교문 대신 강당을 쓴다.
-      winter = typeof extraArt !== 'undefined' && extraArt.includes('moments')
+      far = cold(r.tie, r.metrics)
     paper(
       part,
       {
-        place: again ? 'living' : winter ? 'graduation' : 'hall',
+        place: again ? 'living' : 'graduation',
         who: 'family',
-        face: cold(r.tie, r.metrics) ? 'quiet' : 'cheer',
-        tone: r.tie === 'twohomes' || cold(r.tie, r.metrics) ? 'awkward' : 'smile',
+        face: far ? 'quiet' : 'cheer',
+        tone: r.tie === 'twohomes' || far ? 'awkward' : 'smile',
+        big: true,
+        ...r.daySpot,
       },
       z.name,
       r.dayWords,
@@ -3239,8 +3358,10 @@ const {
       stampRow(r) + `<p>${r.day}</p><h3>그날 온 문자</h3>` + voiceList(r),
       awardStack(r, z) ? '집에 와 보니' : '그날 밤',
     )
-    play(cold(r.tie, r.metrics) ? 'sad' : 'ending')
+    play(far ? 'sad' : 'ending')
     ring(madeIt(r) ? 'cheer' : 'schoolbell')
+    // 다음 장들에서 쓸 그림을 졸업 날부터 받아 둔다.
+    if (typeof artLoad === 'function') artLoad(['momdad4', 'grown', 'years', 'works', 'momdad2', 'moments2', 'outing'])
   }
   // 아이가 부모에게 주는 상장. 한 장씩 뒤집는다.
   function awardPage(r, z, part) {
@@ -3264,7 +3385,7 @@ const {
     paper(
       part,
       far
-        ? { place: 'paper', who: 'none' }
+        ? { place: left ? 'kitchenNight' : 'shutDoor', who: 'none' }
         : { place: 'living', who: r.apart ? 'me' : 'family', face: left ? 'giggle' : 'proud', tone: 'smile' },
       far && left ? '포스트잇' : z.name,
       far
@@ -3322,10 +3443,29 @@ const {
     play(cold(r.tie, r.metrics) ? 'sad' : 'night')
     ring('coin')
   }
+  // 초5의 얼굴이 어떻게 어른이 됐는지 증명사진 넉 장으로 한눈에 보여 준다. 멀어진 집에는 지금 사진이 없다.
+  const idPhotos = (r, z) =>
+    '<h3>지갑에 넣고 다니는 증명사진</h3><ol class="finFaces">' +
+    [
+      ['초5', 24, 'cheer'],
+      ['중2', 60, 'sulky'],
+      ['고3', 108, 'home'],
+      ['지금', 120, r.job?.[1] ?? '', 'later'],
+    ]
+      .map(
+        ([name, turn, face, who = 'child']) =>
+          `<li>${
+            who === 'later' && cold(r.tie, r.metrics)
+              ? '<i class="mug">아직 못 받았다</i>'
+              : avatar({ ...z, turn }, who, face, 96)
+          }<b>${name}</b></li>`,
+      )
+      .join('') +
+    '</ol>'
   function laterPage(r, z, part) {
     paper(
       part,
-      { place: r.place, who: 'later' },
+      { place: r.place, who: 'later', job: r.job, turn: r.turn ?? 110, light: r.light, tag: r.tag, big: true },
       '어른이 된 ' + z.name,
       r.grownWords,
       '몇 년 뒤',
@@ -3334,22 +3474,30 @@ const {
         (r.card ? `<p>${r.card}</p>` : '') +
         (r.chosen ? noteBox(r.chosen, 'post') : ''),
       '우리 집은',
+      { side: idPhotos(r, z) },
     )
     play('warm')
     ring('page')
   }
+  // 몇 년 뒤 우리 집 그림의 달. 결말 글이 설날이면 겨울이고, 나머지는 봄이다.
+  const homeTurn = (tie) => endings[tie]?.[6] || 109
   function homePage(r, z, part) {
-    const home = endings[r.tie]
+    const home = endings[r.tie],
+      // 결말 글부터 아이와 통화하는 이야기면 전화 저쪽의 얼굴도 보여 준다.
+      onPhone = home[4] === 'meOnly' && home[5] === 'call'
     paper(
       part,
       {
         place: r.homePlace || home[3],
         who: home[4],
         tone: home[5],
-        upset: ['tired', 'tears'].includes(home[5]),
-        turn: 108,
+        caller: onPhone && { name: z.name, role: 'later' },
+        turn: homeTurn(r.tie),
+        tag: home[7],
+        big: true,
       },
-      r.call[0],
+      // 그림은 결말 글의 한때이고, 그림 밑의 말은 다른 날 걸려 온 전화다.
+      (/전화$/.test(r.call[0]) ? icon('phone', 18) + ' ' : '') + r.call[0],
       r.call[1],
       '몇 년 뒤',
       header('몇 년 뒤　/　우리 집', home[0]) + `<p>${r.scene}</p><p>${r.duo}</p>`,
@@ -3366,10 +3514,12 @@ const {
     paper(
       part,
       {
-        place: drawer ? 'emptyRoom' : 'living',
+        // 자취방에서 온 편지에는 짐을 들고 나가던 날의 뒷모습을 함께 보여 준다.
+        place: { drawer: 'drawer', room: 'dorm' }[r.letter.kind] || 'living',
         who: r.apart || r.tie === 'twohomes' ? 'meOnly' : 'couple',
         tone: 'tears',
-        turn: 108,
+        tag: { drawer: tell(z, '{아이} 책상 서랍'), room: '짐을 들고 나가던 날' }[r.letter.kind],
+        turn: 109,
       },
       drawer ? '방을 치우다가' : '그날 저녁',
       r.letter.lead,
@@ -3382,13 +3532,15 @@ const {
     ring('letter')
   }
   function creditPage(r, z, part) {
+    // 나란히 걷는 두 그림자. 따로 살거나 앞 장에서 이미 보여 준 집은 살던 동네를 보여 준다.
+    const alone = r.apart || r.tie === 'twohomes'
     paper(
       part,
       {
-        place: 'shadows',
-        who: r.apart || r.tie === 'twohomes' ? 'meOnly' : 'couple',
+        place: alone || r.homePlace === 'shadows' ? 'area:' + z.area : 'shadows',
+        who: alone ? 'meOnly' : 'couple',
         tone: cold(r.tie, r.metrics) ? 'listen' : 'smile',
-        turn: 108,
+        turn: 109,
       },
       cold(r.tie, r.metrics) ? tell(z, '{짝}') : z.name,
       cold(r.tie, r.metrics)
@@ -3409,7 +3561,7 @@ const {
       pinned = !preview && read(bookmarkKey, []).some(Boolean)
     paper(
       part,
-      { place: 'emptyRoom', who: 'meOnly', tone: far ? 'tired' : 'smile', turn: 108 },
+      { place: 'emptyRoom', who: 'meOnly', tone: far ? 'tired' : 'smile', turn: 109 },
       z.name,
       tell(
         z,
@@ -3436,7 +3588,7 @@ const {
         tail:
           (preview
             ? noteBox('보기로 만든 집이에요. 앨범에는 남지 않아요.', 'tip')
-            : `<div class="finFrame">${albumImage(home[3])}<p>졸업 앨범에 <b>‘${home[0]}’</b> 액자가 걸렸어요.<br>` +
+            : `<div class="finFrame">${shot(r, { place: home[3], turn: homeTurn(r.tie) })}<p>졸업 앨범에 <b>‘${home[0]}’</b> 액자가 걸렸어요.<br>` +
               `<small>모은 결말 ${wall.found} / ${wall.all}</small></p></div>`) +
           '<div class="finMore">' +
           btn(preview ? '다른 집 보기' : '졸업 앨범 보기', preview ? others : albumView, 'mint') +
@@ -3517,10 +3669,10 @@ const {
         33,
         '붕어빵 세 마리',
         '꼬리부터 먹는 사람과 머리부터 먹는 사람이 싸웠다. {짝}이/가 가운데부터 먹어서 끝났다.',
-        'street',
+        'works:5',
       ],
       [38, '처음 혼자 탄 버스', '{아이}이/가 내릴 때까지 나는 그 버스 뒤를 택시로 따라갔다.', 'busStop'],
-      [50, '교복 치수', '삼 년 입힐 생각으로 큰 걸 샀다. 소매에서 손이 안 나왔다.', 'gate'],
+      [50, '교복 치수', '삼 년 입힐 생각으로 큰 걸 샀다. 소매에서 손이 안 나왔다.', 'moments3:1'],
       far
         ? [
             57,

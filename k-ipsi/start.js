@@ -10,10 +10,10 @@ const { home, prologue, help } = (() => {
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
   const noise = (name) => typeof Sound !== 'undefined' && Sound.sfx(name)
   const music = (name) => typeof Sound !== 'undefined' && Sound.bgm(name)
-  // 새로 들어온 그림(title, regions)은 여기서만 쓰므로 직접 부른다.
+  // 곧 쓸 그림을 먼저 부른다. art.js 가 벌써 받고 있으면 그것을 기다린다.
   const extras = {}
   function grab(name) {
-    if (extras[name] || typeof extraArt === 'undefined' || !extraArt.includes(name)) return
+    if (gallery[name] || extras[name] || typeof extraArt === 'undefined' || !extraArt.includes(name)) return
     const src = typeof packedArt === 'undefined' ? 'assets/' + name + '.webp' : packedArt[name]
     if (!src) return
     extras[name] = new Image()
@@ -504,12 +504,16 @@ const { home, prologue, help } = (() => {
   // ── 여덟 해를 걷는 길 ─────────────────────────────────
   // 칸 하나는 가로 넷 세로 둘. 위쪽이 딸, 아래쪽이 아들이다.
   const SPRITE = 443
+  // 아이 그림은 윗줄이 딸, 아랫줄이 아들이다. 이 두 장은 어린 시절 칸이 맨 앞에 하나 더 있다.
+  const kidCell = (sheet, girl, grown) =>
+    (girl ? 0 : 4) + (sheet === 'kids' || sheet === 'cheer' ? 1 : 0) + (grown ? 2 : 0)
+  const parentCell = (mom, grown) => (mom ? 0 : 2) + (grown ? 1 : 0)
   function sprite(sheet, i, tint) {
     const pic = fresh(sheet)
     if (!pic) return null
     const w = pic.naturalWidth / 4,
       h = pic.naturalHeight / 2,
-      skip = sheet === 'focus' && i > 3 ? 16 : 4
+      skip = 4
     const c = make(SPRITE, SPRITE),
       g = c.getContext('2d')
     g.drawImage(
@@ -546,88 +550,120 @@ const { home, prologue, help } = (() => {
     g.drawImage(pic, (i % 3) * w + 2, Math.floor(i / 3) * h + 2, w - 4, h - 4, 0, 0, 553, 310)
     return c
   }
-  // 나는 해마다 같은 말을 묻고, 아이의 대답은 짧아진다. 스무 살이 되면 아이가 먼저 묻는다.
-  // poke 는 사람을 눌렀을 때 하는 말이다. 앞이 나, 뒤가 아이다.
+  // 부모는 늘 뒷모습을 본다. 우산 속, 닫힌 문, 차 뒷자리, 시험장 문. 스무 살이 되어서야 아이가 돌아본다.
+  // 나는 해마다 같은 말을 묻고, 아이의 대답은 짧아지다가 마지막에는 아이가 먼저 묻는다.
+  // art 는 그림 칸. mid 와 tall 은 넓은 화면과 휴대폰에서 가운데에 둘 자리(%).
+  // me 와 kid 는 말풍선 꼬리가 닿는 자리(%)다. 셋째 값이 있으면 글이 꼬리의 오른쪽으로 펼쳐진다.
+  // 휴대폰에서는 표지판 아래에 한 사람씩 말한다. 거기에 얼굴이나 우산이 있으면 low 로 말을 그림 아래쪽에 둔다.
+  // poke 는 눌렀을 때 하는 말이다. 앞이 나, 뒤가 아이다.
   const journey = [
     {
       when: '초5 봄',
-      back: ['town', 6],
-      at: 0.02,
+      art: ['moments2', 2],
+      mid: 50,
+      tall: 51,
+      low: 1,
       air: 'petal',
-      tint: '#ffe9dc',
-      kid: ['kids', 1, 5],
+      me: [34, 60],
+      kid: [61, 46, 1],
       say: '급식에 돈가스 나왔어! 그리고 짝 바뀌었는데 걔가 있잖아…',
       poke: ['알림장부터 꺼내 봐.', '실내화 한 짝 못 봤어?'],
     },
     {
       when: '중2 여름',
-      back: ['season', 7],
-      at: 0.05,
+      art: ['moments', 2],
+      mid: 55,
+      tall: 54,
       air: 'dust',
-      kid: ['phone', 4, 6],
-      late: 1,
-      gap: 2,
+      me: [33, 61],
+      kid: [66, 60, 1],
       say: '몰라.',
       poke: ['문은 왜 닫아?', '아 왜.'],
     },
     {
       when: '고1 가을',
-      back: ['season', 1],
-      at: 0.3,
-      air: 'leaf',
-      tint: '#ffe6d2',
-      kid: ['kids', 3, 7],
-      late: 1,
-      gap: 2,
+      art: ['moments2', 0],
+      flip: 1,
+      mid: 61,
+      tall: 59,
+      low: 1,
+      air: 'none',
+      me: [26, 61],
+      kid: [66, 20, 1],
       say: '배고파.',
       poke: ['성적표 나왔다며?', '밥부터.'],
     },
     {
       when: '고3 겨울',
-      back: ['after', 3],
-      at: 0.5,
+      art: ['moments', 0],
+      mid: 54,
+      tall: 53,
       air: 'snow',
-      tint: '#d5c8f0',
-      kid: ['quiet', 3, 7],
-      late: 1,
-      gap: 1,
+      me: [34, 64, 1],
+      kid: [57, 34, 1],
+      ask: '저기, 도시락은…',
       say: '말 걸지 마. 외운 거 샌다.',
-      poke: ['…사과 깎아 놨어.', '며칠 남았는지 말하지 마.'],
+      poke: ['수험표 챙겼지?', '세 번째 물어봤어.'],
     },
     {
       when: '스무 살 봄',
-      back: ['season', 8],
-      at: 0.62,
+      art: ['season', 8],
+      mid: 62,
+      tall: 60,
       air: 'petal',
-      kid: ['years', 4, 6],
-      late: 1,
-      gap: 1,
+      faces: [
+        ['momdad2', 5, 7],
+        ['years', 4, 6],
+      ],
       say: '{나}는? 밥 먹었어?',
       poke: ['열쇠는 챙겼어?', '나 오늘 늦어. 먼저 자.'],
     },
   ]
-  const sheetsOf = (y) => [y.back[0], y.kid[0], 'family']
+  const sheetsOf = (y) => [y.art[0], ...(y.faces || []).map((f) => f[0])]
   function yearLayer(y, pair) {
-    const box = document.createElement('div')
+    const box = document.createElement('div'),
+      cut = document.createElement('div'),
+      cell = scenery(...y.art),
+      // 그림 왼쪽에 뒤집은 그림을 이어 붙인다. 제목을 피해 그림을 오른쪽으로 밀어도 빈 데가 없다.
+      back = make(1106, 310),
+      g = back.getContext('2d'),
+      // 휴대폰에서는 그림을 낮게 까느라 위가 남는다. 그림 맨 윗줄의 색을 펴서 잇는다.
+      above = make(2, 1)
     box.className = 'st-year'
-    box.style.setProperty('--at', y.at)
-    box.dataset.gap = y.gap || 0
-    const back = scenery(...y.back)
+    cut.className = 'st-cut' + (y.low ? ' st-low' : '')
+    cut.style.setProperty('--mid', y.mid)
+    cut.style.setProperty('--tall', y.tall)
     back.className = 'st-back'
-    const me = sprite('family', (pair.mom ? 0 : 2) + (y.late ? 1 : 0), y.tint),
-      kid = sprite(y.kid[0], y.kid[pair.girl ? 1 : 2], y.tint)
+    above.className = 'st-above'
+    above.getContext('2d').drawImage(cell, 0, 0, 553, 9, 0, 0, 2, 1)
+    for (const side of [1, -1]) {
+      g.setTransform(side, 0, 0, 1, 553, 0)
+      g.drawImage(cell, y.flip ? -553 : 0, 0)
+    }
+    if (y.flip) above.style.scale = '-1 1'
+    cut.append(back, above)
+    box.append(cut)
     const actors = document.createElement('div')
-    actors.className = 'st-actors'
-    const stand = (c, cls, words, poke) => {
+    actors.className = y.faces ? 'st-actors' : 'st-talk'
+    // 얼굴이 있으면 그 위에, 없으면 그림 속 사람 위에 말풍선을 띄운다.
+    const stand = (cls, face, words, poke) => {
       const b = document.createElement('div')
       b.className = 'st-one ' + cls
-      const body = document.createElement('div')
-      body.className = 'st-body'
-      body.append(c)
+      if (face) {
+        const body = document.createElement('div')
+        body.className = 'st-body'
+        body.append(face)
+        b.append(body)
+      } else {
+        const [x, at, right] = y[cls === 'st-me' ? 'me' : 'kid']
+        b.style.setProperty('--x', x + '%')
+        b.style.setProperty('--y', at + '%')
+        if (right) b.classList.add('st-right')
+      }
       const say = document.createElement('p')
       say.className = 'st-say'
       say.textContent = words
-      b.append(body, say)
+      b.append(say)
       // 사람을 누르면 폴짝 뛰고 다른 말을 한다.
       b.addEventListener('click', () => {
         say.textContent = say.textContent === poke ? words : poke
@@ -643,9 +679,10 @@ const { home, prologue, help } = (() => {
       })
       actors.append(b)
     }
-    stand(me, 'st-me', '오늘 학교 어땠어?', y.poke[0])
-    stand(kid, 'st-kid', y.say.replace('{나}', pair.mom ? '엄마' : '아빠'), y.poke[1])
-    box.append(back, actors)
+    const face = (i, first) => y.faces && sprite(y.faces[i][0], y.faces[i][first ? 1 : 2])
+    stand('st-me', face(0, pair.mom), y.ask || '오늘 학교 어땠어?', y.poke[0])
+    stand('st-kid', face(1, pair.girl), y.say.replace('{나}', pair.mom ? '엄마' : '아빠'), y.poke[1])
+    ;(y.faces ? box : cut).append(actors)
     return box
   }
   // 그림이 오기 전에도 온전해 보이도록 하늘과 언덕을 먼저 그려 둔다.
@@ -686,6 +723,7 @@ const { home, prologue, help } = (() => {
     leaf: { cols: ['#ffc04a', '#f08a33', '#c9502c'], vx: 0.3, vy: 0.36, sway: 0.6, big: 2 },
     snow: { cols: ['#ffffff', '#dfe6ff'], vx: 0.08, vy: 0.42, sway: 0.25, big: 1 },
     dust: { cols: ['#fff6c0', '#ffffff'], vx: 0.12, vy: -0.06, sway: 0.3, big: 0 },
+    none: { cols: ['transparent'], vx: 0, vy: 0, sway: 0, big: 0 },
   }
   function playAir(c, kindOf) {
     const g = c.getContext('2d'),
@@ -740,12 +778,11 @@ const { home, prologue, help } = (() => {
       draw()
     })
   }
-  // 새 제목 그림에는 사람이 이미 그려져 있다. 그림만 크게 펴고 다섯 해 앞에 세운다.
+  // 제목 그림. 가방끈을 여며 주는 손에서 시작해 학교 가는 길 전체로 물러난다.
   function coverLayer() {
     const box = document.createElement('div'),
       art = fresh('title').cloneNode()
-    box.className = 'st-year st-cover-art'
-    art.className = 'st-back'
+    box.className = 'st-year st-hello'
     art.alt = ''
     box.append(art)
     return box
@@ -782,6 +819,7 @@ const { home, prologue, help } = (() => {
       const old = now
       now = next
       world.dataset.air = cover ? 'petal' : y.air
+      world.dataset.now = cover ? 'cover' : 'year'
       stops.forEach((n, k) => n.classList.toggle('on', !cover && k === i % journey.length))
       requestAnimationFrame(() => requestAnimationFrame(() => next.classList.add('on')))
       // 앞 장면은 새 장면이 다 덮을 때까지 밑에 깔아 둔다. 먼저 지우면 빈 언덕이 비친다.
@@ -791,7 +829,7 @@ const { home, prologue, help } = (() => {
         i++
         shown++
       }
-      if (!still()) soon(cover ? 8000 : 5600)
+      if (!still()) soon(cover ? 7600 : 5600)
     }
     // 사람을 눌렀으면 대답을 읽을 동안 더 머문다.
     world.addEventListener('click', (e) => !still() && e.target.closest('.st-one') && soon(5600))
@@ -1072,16 +1110,24 @@ const { home, prologue, help } = (() => {
     [/\p{Extended_Pictographic}/u, '이모티콘은 선생님이 못 읽어.'],
     [/./u, '한글이나 영어로 써 줘.'],
   ]
+  // 대답과 그때의 얼굴
   const answers = {
     child: [
-      '왜~',
-      '나 아무것도 안 했어!',
-      '응, 왜?',
-      '숙제 다 했어!',
-      '지금 끄려고 했어!',
-      '잠깐만, 이것만 하고.',
+      ['왜~', 'kids'],
+      ['나 아무것도 안 했어!', 'startled'],
+      ['응, 왜?', 'home'],
+      ['숙제 다 했어!', 'proud'],
+      ['지금 끄려고 했어!', 'uneasy'],
+      ['잠깐만, 이것만 하고.', 'homefocus'],
     ],
-    teen: ['왜.', '어.', '노크 좀.', '이따가.', '왜 또.', '밥이야?'],
+    teen: [
+      ['왜.', 'home'],
+      ['어.', 'homefocus'],
+      ['노크 좀.', 'startled'],
+      ['이따가.', 'sleepy'],
+      ['왜 또.', 'sulky'],
+      ['밥이야?', 'giggle'],
+    ],
   }
   // 이름을 자꾸 다시 뽑으면 아이도 할 말이 있다.
   const tired = {
@@ -1092,8 +1138,8 @@ const { home, prologue, help } = (() => {
     19: '나 그냥 12번이라고 불러.',
   }
   function stepName(goal) {
-    // 뒤에 나올 동네 사진과 첫날 배경을 미리 부른다.
-    ;['regions', 'moments3', 'daily', 'moments'].forEach(grab)
+    // 뒤에 나올 집 사진과 동네 사진을 미리 부른다.
+    ;['daily', 'momdad4', 'rooms', 'homefocus', 'regions', 'moments3'].forEach(grab)
     if (typeof goal === 'string')
       plan = { girl: 1, mom: 1, diff: 1, area: 0, name: '', pick: [0, 0], seed: Date.now(), goal }
     const pair = (key, tag, names) =>
@@ -1133,6 +1179,12 @@ const { home, prologue, help } = (() => {
         g.clearRect(0, 0, SPRITE, SPRITE)
         g.drawImage(sprite(sheet, i), 0, 0)
       })
+    const mother = () => draw(mine, 'family', parentCell(plan.mom, high()))
+    // 그 얼굴이 아직 안 왔으면 웃는 얼굴로 둔다.
+    const child = (mood) => {
+      const sheet = fresh(mood) ? mood : 'kids'
+      draw(kids, sheet, kidCell(sheet, plan.girl, high()))
+    }
     const replay = (n, name) => {
       n.classList.remove(name)
       void n.offsetWidth
@@ -1151,17 +1203,16 @@ const { home, prologue, help } = (() => {
         )
     }
     // 지금 이름으로 부르고, 아이가 대답한다. word 가 있으면 그 말을 한다.
-    const call = (word) => {
+    const call = (word, mood = 'sulky') => {
       const n = calling()
       input.placeholder = givenNames[plan.girl][plan.pick[plan.girl]]
       nextText.textContent = settled(n)
       speak(mine, /[가-힣]$/.test(n) ? n + particle(n, '아/야') + '!' : n + '!')
-      const joke = jokes.find(([test]) => test.test(n))
-      speak(kids, word || (plan.name && joke ? joke[1](n) : replies[asked++ % replies.length]))
+      const joke = plan.name && jokes.find(([test]) => test.test(n))
+      const [said, face] = word ? [word, mood] : joke ? [joke[1](n), 'cheer'] : replies[asked++ % replies.length]
+      speak(kids, said)
+      child(face)
     }
-    const mother = () => draw(mine, 'family', (plan.mom ? 0 : 2) + (high() ? 1 : 0))
-    const child = (glad) =>
-      draw(kids, glad && fresh('cheer') ? 'cheer' : 'kids', (plan.girl ? 1 : 5) + (high() ? 2 : 0))
     // 비워 두면 뽑아 둔 이름이 다시 들어온다. 쓸 수 없는 글자는 칸을 떠날 때 지운다.
     const suggest = () => {
       input.value = calling()
@@ -1219,7 +1270,6 @@ const { home, prologue, help } = (() => {
           return replay(mine.querySelector('.st-bust'), 'hop')
         }
         if (!plan.name) suggest()
-        child()
         call()
         replay(kids.querySelector('.st-bust'), 'hop')
       }),
@@ -1248,10 +1298,8 @@ const { home, prologue, help } = (() => {
         rolling = false
         dice.classList.remove('roll')
         noise('pop')
-        child(!tired[rolls])
         call(tired[rolls])
         replay(kids.querySelector('.st-bust'), 'hop')
-        later(1500, () => child())
       }
       spin(still() ? 0 : 6)
     })
@@ -1266,7 +1314,6 @@ const { home, prologue, help } = (() => {
     drawCover(el.querySelector('.st-cover'))
     if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true })
     mother()
-    child()
     press()
     call()
   }
@@ -1327,28 +1374,27 @@ const { home, prologue, help } = (() => {
     const { girl, mom, diff, area, seed } = plan
     return startFamily({ girl, mom, diff, area, name: calling() }, seed)
   }
-  const evenings = [
-    { back: ['town', 0], cast: rows('family,0,2,0.02,0.92 cheer,1,5,0.4,1') },
-    { back: ['town', 1], cast: rows('focus,1,5,0.34,1') },
-    { back: ['after', 1], cast: rows('years,0,2,0.28,1') },
+  // 셋이 함께 있는 거실, 혼자 숙제하는 방, 영수증을 들여다보는 부엌
+  const evenings = () => [
+    ['#e9b894', ['town', 0], rows('family,0.02,0.92 cheer,0.4,1')],
+    ['#4a4270', ['rooms', (plan.girl ? 0 : 3) + (high() ? 2 : 0)], rows('homefocus,0.32,1')],
+    ['#8a5f4a', ['daily', 1], rows('momdad4,0.26,1')],
   ]
   function snap(c, i) {
-    const { back, cast } = evenings[i]
+    const [color, back, cast] = evenings()[i]
     c.width = 320
     c.height = 224
     const g = c.getContext('2d')
-    g.fillStyle = ['#e9b894', '#4a4270', '#8a5f4a'][i]
+    g.fillStyle = color
     g.fillRect(0, 0, 320, 224)
     ready([back[0], ...cast.map((v) => v[0])], () => {
       g.imageSmoothingEnabled = false
       g.drawImage(scenery(...back), -40, 0, 400, 224)
       g.imageSmoothingEnabled = true
-      for (const [sheet, a, b, x, k] of cast) {
-        const child = sheet === 'focus' || sheet === 'cheer',
-          who = (child ? plan.girl : plan.mom) ? a : b,
-          older = high() ? (child ? 2 : 1) : 0
-        const body = sprite(sheet, who + older, i === 1 ? '#c3b6e6' : '')
-        g.drawImage(body, x * 320, 230 - 208 * k, 208 * k, 208 * k)
+      for (const [sheet, x, k] of cast) {
+        const grown = high(),
+          i = /^(family|momdad4)$/.test(sheet) ? parentCell(plan.mom, grown) : kidCell(sheet, plan.girl, grown)
+        g.drawImage(sprite(sheet, i), x * 320, 230 - 208 * k, 208 * k, 208 * k)
       }
       c.classList.add('on')
     })
@@ -1605,7 +1651,7 @@ const { home, prologue, help } = (() => {
     const token = el.querySelector('.st-token'),
       spots = el.querySelectorAll('.st-pin'),
       $$ = (q) => el.querySelector(q)
-    face(token, 'kids', (plan.girl ? 1 : 5) + (high() ? 2 : 0))
+    face(token, 'kids', kidCell('kids', plan.girl, high()))
     const refresh = (first) => {
       const i = plan.area,
         v = towns[i],
@@ -2077,30 +2123,23 @@ const { home, prologue, help } = (() => {
       })
   }
   // ── 초5 첫날 ──────────────────────────────────────────
-  // back 은 지금 있는 그림, art 는 들어오면 대신 쓸 새 그림이다. cast 의 숫자는 딸과 아들이 있는 칸이다.
-  const couple = {
-    back: ['dream', 3],
-    art: ['daily', 1],
-    night: 1,
-    cast: rows('years,me,left family,partner,right'),
-  }
+  // 해가 지는 거실, 저녁 식탁, 밤 부엌, 아이 방 순서로 하루가 간다. art 의 셋째 값은 아들일 때의 칸이다.
+  const couple = { art: ['daily', 1], cast: rows('years,me,left family,partner,right') }
   const tale = [
     {
-      back: ['town', 0],
-      art: ['daily', 2],
-      cast: rows('cheer,1,5,mid'),
+      art: ['town', 0],
+      cast: rows('cheer,kid,mid'),
       shoe: 1,
       noise: 'bell',
       turns: ['mid'],
       text: '“{나}, 나 이제 5학년이야! 위에 6학년밖에 없어!”\n신발 한 짝은 벌써 거실까지 날아갔다.',
     },
     {
-      back: ['after', 1],
-      art: ['moments', 5],
+      art: ['after', 1],
       form: 1,
       noise: 'page',
       text: '가방에서 나온 가정통신문이 열한 장, 전부 내일까지다.\n부모 칸만 비었다. 뭐라고 쓸까?',
-      peek: ['kids', 1, 5],
+      peek: 'kids',
       // 내가 쓴 것, 주고받은 말, 앨범에 남을 내 말과 그 뒤
       picks: [
         [
@@ -2135,20 +2174,15 @@ const { home, prologue, help } = (() => {
       text: '고3까지 손가락을 꼽으니 여덟 개였다.\n둘이 동시에 말했다.',
     },
     {
-      back: ['town', 1],
-      art: ['moments', 2],
-      cast: rows('kids,1,5,mid'),
+      art: ['rooms', 0, 3],
+      night: 1,
+      cast: rows('uneasy,kid,mid'),
       noise: 'knock',
       turns: ['mid'],
       text: '밤 열 시에 방문이 열렸다.\n“{나}, 나 내일 리코더 가져가야 돼.”',
     },
   ]
   const eight = ['초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3']
-  function castOf([sheet, a, b, side]) {
-    if (typeof a === 'number') return [sheet, s.family.girl ? a : b, side]
-    const mom = a === 'me' ? s.family.mom : !s.family.mom
-    return [sheet, mom ? 0 : 2, b]
-  }
   // 벗어 던진 신발 한 짝
   const shoeRows = [
     '.kkkk.......kkkk..........',
@@ -2184,64 +2218,17 @@ const { home, prologue, help } = (() => {
     c.className = 'st-shoe'
     return c
   }
-  // 부엌은 아직 낮 그림뿐이라 밤으로 고쳐 칠한다. 창밖은 더 어둡게 하고 건너편 아파트 창 몇 칸에 불을 켠다.
-  const panes = ['350,28 427,22 427,142 350,142', '434,21 522,14 522,142 434,142'],
-    flats = '434,57 456,57 457,47 476,44 477,57 522,57 522,142 434,142',
-    lit = rows(
-      '441,63,3,7 452,63,4,7 471,61,4,8 452,74,4,9 459,73,6,8 478,73,5,8 442,87,5,6 471,86,4,8 459,98,5,5',
-    ),
-    pots = rows('474,14,50,99 331,102,41,50 366,118,24,34 442,128,19,24 463,119,24,33 484,105,44,47')
-  // 창 앞의 덩굴과 화분은 방 안 물건이다. 노랑과 초록만 골라 따로 떠 둔다.
-  function potted(c) {
-    const m = make(553, 310),
-      g = m.getContext('2d'),
-      from = make(553, 310).getContext('2d', { willReadFrequently: true })
-    from.drawImage(c, 0, 0)
-    for (const [x, y, w, h] of pots) {
-      const shot = from.getImageData(x, y, w, h),
-        d = shot.data
-      for (let i = 0; i < d.length; i += 4)
-        d[i + 3] = 255 * Math.min(1, Math.max(0, 3.6 - (5 * d[i + 2]) / Math.max(d[i], d[i + 1])))
-      g.putImageData(shot, x, y)
-    }
-    return m
-  }
-  function nightfall(c) {
-    const g = c.getContext('2d')
-    const tint = (points, col) => {
-      g.fillStyle = col
-      g.beginPath()
-      points.split(' ').forEach((v) => g.lineTo(...v.split(',')))
-      g.fill()
-    }
-    let plants = null
-    try {
-      plants = potted(c)
-    } catch {
-      // 파일로 바로 열면 픽셀을 읽지 못한다. 화분도 같이 어두워질 뿐이다.
-    }
-    const sky = g.createLinearGradient(0, 14, 0, 142)
-    sky.addColorStop(0, '#46559c')
-    sky.addColorStop(1, '#a29ad6')
+  // 방 그림의 창밖은 저녁놀이다. 밤 열 시에는 책상 등 둘레만 밝게 남긴다.
+  function dim(c, night) {
+    if (!night) return c
+    const g = c.getContext('2d'),
+      lamp = g.createRadialGradient(470, 120, 20, 470, 120, 330)
+    lamp.addColorStop(0, '#ffe9c4')
+    lamp.addColorStop(0.5, '#7d72b4')
+    lamp.addColorStop(1, '#5a5296')
     g.globalCompositeOperation = 'multiply'
-    panes.forEach((v) => tint(v, sky))
-    tint(flats, '#7f7bab')
-    g.globalCompositeOperation = 'source-over'
-    if (plants) g.drawImage(plants, 0, 0)
-    g.globalCompositeOperation = 'multiply'
-    g.fillStyle = '#8b74ad'
-    g.fillRect(0, 0, 553, 310)
-    g.globalCompositeOperation = 'soft-light'
-    const lamp = g.createRadialGradient(250, 70, 10, 250, 90, 300)
-    lamp.addColorStop(0, '#ffd48a')
-    lamp.addColorStop(1, '#ffd48a00')
     g.fillStyle = lamp
     g.fillRect(0, 0, 553, 310)
-    g.globalCompositeOperation = 'source-over'
-    lit.forEach((v, i) => {
-      g.fillStyle = i % 4 === 3 ? '#fff0bf' : '#ffd27d'
-      g.fillRect(...v)
-    })
     return c
   }
   function prologue() {
@@ -2283,11 +2270,12 @@ const { home, prologue, help } = (() => {
       who.classList.add('talk')
       noise('pop')
     }
-    const actor = ([sheet, k, side], tint) => {
-      const who = document.createElement('div')
-      who.className = 'st-role ' + side
-      who.append(sprite(sheet, k, tint))
-      return who
+    const { girl, mom } = s.family
+    const actor = ([sheet, who, side], tint) => {
+      const box = document.createElement('div')
+      box.className = 'st-role ' + side
+      box.append(sprite(sheet, who === 'kid' ? kidCell(sheet, girl) : parentCell((who === 'me') === !!mom), tint))
+      return box
     }
     // 글이 다 나왔다. 고를 것이 있으면 물어보고, 동시에 할 말이 있으면 말한다.
     const settle = () => {
@@ -2345,10 +2333,9 @@ const { home, prologue, help } = (() => {
         // 졸업할 때 그해에 한 말로 다시 나올 수 있게 앨범에 남긴다.
         note(s, '부모님이 바라는 장래 희망', said + ' → ' + tell(s, then), 'paper', true)
         save()
-        ready([peek[0]], () => {
+        ready([peek], () => {
           if (tale[at]?.peek !== peek || !stage.firstChild) return
-          const kid = actor(castOf([...peek, 'peek']))
-          stage.prepend(kid)
+          stage.prepend(actor([peek, 'kid', 'peek']))
           stage.classList.add('talked')
         })
         later(still() ? 0 : 620, () => type(reply, ['peek', '', 'peek']))
@@ -2365,15 +2352,15 @@ const { home, prologue, help } = (() => {
     }
     const open = (i) => {
       const scene = tale[i],
-        same = i && tale[i - 1].back === scene.back
+        same = i && tale[i - 1].art === scene.art,
+        [sheet, cell, boy] = scene.art
       if (!same)
-        ready([scene.back[0], ...(scene.cast || []).map((c) => c[0])], () => {
+        ready([sheet, ...(scene.cast || []).map((c) => c[0])], () => {
           if (at !== i) return
-          const shot = document.createElement('div'),
-            art = scenery(...scene.art)
+          const shot = document.createElement('div')
           shot.className = 'st-shot-now'
-          shot.append(art || (scene.night ? nightfall : (c) => c)(scenery(...scene.back)))
-          for (const c of scene.cast || []) shot.append(actor(castOf(c), scene.night ? '#d9c6e6' : ''))
+          shot.append(dim(scenery(sheet, girl ? cell : (boy ?? cell)), scene.night))
+          for (const c of scene.cast || []) shot.append(actor(c, scene.night ? '#d9c6e6' : ''))
           if (scene.shoe) shot.append(drawShoe())
           shots.append(shot)
           while (shots.children.length > 2) shots.firstChild.remove()

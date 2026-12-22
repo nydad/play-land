@@ -74,8 +74,6 @@
   border-radius: 0;
   box-shadow: none;
   aspect-ratio: auto;
-  transform: scale(var(--yr-zoom, 1));
-  transform-origin: var(--yr-at, 50% 50%);
 }
 .yr-face {
   flex: none;
@@ -580,6 +578,27 @@
   border-radius: 0;
   box-shadow: none;
 }
+/* 막이 오르기 전의 객석. 사진 위에 겹쳐 그린다 */
+.yr-wait {
+  display: none;
+}
+#book[data-view='yr-day'] .yr-wait {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 62%;
+  image-rendering: pixelated;
+  /* 뒤의 그림이 무대로 다 바뀐 다음에 객석이 찬다. */
+  animation: yr-seats 0.3s 0.75s both;
+}
+@keyframes yr-seats {
+  from {
+    opacity: 0;
+  }
+}
 #book[data-view='yr-day'] #time,
 #book[data-view='yr-form'] #under,
 #book[data-view='yr-day'] #under {
@@ -1033,10 +1052,10 @@
 /* 중1. 아이가 하다 만 말이 가슴께에 뜨고, 아래 두 단추가 내 입모양이다 */
 #paper .yr-gap {
   position: absolute;
-  left: 50%;
-  bottom: 6%;
+  left: 69%;
+  bottom: 5%;
   width: max-content;
-  max-width: 94%;
+  max-width: 57%;
   margin: 0;
   padding: 11px 22px 13px;
   font:
@@ -1219,8 +1238,8 @@
   pointer-events: none;
 }
 .yr-say {
-  left: 5%;
-  bottom: 26%;
+  left: 4%;
+  bottom: 49%;
   max-width: 74%;
   padding: 8px 15px;
   font:
@@ -1233,8 +1252,12 @@
   opacity: 0;
 }
 /* 짝이 하는 말은 짝의 얼굴을 가리지 않게 가슴께에 뜬다 */
-#paper [data-seat='sit'] .yr-say {
+#paper [data-seat='sit']:is([data-phase='wait'], [data-phase='open']) .yr-say {
   bottom: 5%;
+}
+/* 사진을 찍는 동안에는 우리 얼굴이 없다. 앞줄에서 나는 말이라 앞줄에 붙인다 */
+#paper [data-seat='shoot'][data-phase='open'] .yr-say {
+  bottom: 23%;
 }
 .yr-say.yr-now {
   animation: yr-say 1.9s both;
@@ -1816,6 +1839,38 @@
   margin: 0;
   font-size: 30px;
 }
+/* 자리가 넉넉하면 고른 동네를 창밖처럼 넓게 보여 준다 */
+@media (min-width: 811px) {
+  :root:not(.yr-lowest) .yr-spot {
+    position: relative;
+    display: block;
+  }
+  :root:not(.yr-lowest) .yr-spot .yr-pic {
+    width: 100%;
+    height: 156px;
+  }
+  .yr-low:not(.yr-lowest) .yr-spot .yr-pic {
+    height: 116px;
+  }
+  .yr-lower:not(.yr-lowest) .yr-spot .yr-pic {
+    height: 96px;
+  }
+  :root:not(.yr-lowest) .yr-spot .photo {
+    inset: 50% 0 auto;
+    height: auto;
+    aspect-ratio: 16/9;
+    transform: translateY(-50%);
+  }
+  :root:not(.yr-lowest) #paper .yr-spot h1 {
+    position: absolute;
+    left: 12px;
+    bottom: 11px;
+    padding: 3px 14px 5px;
+    font-size: 26px;
+    background: #fffdf3;
+    border: 3px solid var(--ink);
+  }
+}
 #paper .yr-word {
   margin: 11px 0 9px;
   font-size: 15px;
@@ -2270,10 +2325,6 @@
 :where(.yr-low) .yr-deal {
   padding: 11px 20px 4px;
 }
-:where(.yr-low) .yr-spot .yr-pic {
-  width: 104px;
-  height: 56px;
-}
 :where(.yr-low) #paper .yr-word {
   margin: 7px 0 6px;
 }
@@ -2304,10 +2355,6 @@
 }
 :where(.yr-lower) #paper .yr-word {
   display: none;
-}
-:where(.yr-lower) .yr-deal .yr-spot .yr-pic {
-  width: 84px;
-  height: 44px;
 }
 :where(.yr-lower) .yr-deal > .text {
   min-height: 40px;
@@ -2754,7 +2801,21 @@
     min-height: 44px;
   }
   .yr-say {
+    bottom: 35%;
     font-size: 17px;
+  }
+  #paper [data-seat='shoot'][data-phase='open'] .yr-say {
+    bottom: 40%;
+  }
+  #paper [data-seat='sit']:is([data-phase='wait'], [data-phase='open']) .yr-say {
+    left: auto;
+    right: 3%;
+    bottom: 3%;
+  }
+  #paper .yr-gap {
+    left: 50%;
+    bottom: 33%;
+    max-width: 94%;
   }
 
   .yr-bow {

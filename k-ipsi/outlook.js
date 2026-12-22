@@ -1,0 +1,136 @@
+'use strict'
+// 냉장고에 붙인 배치표. 이대로 자라면 원서 쓰는 가을에 어디쯤일지 어림하고, 아직 불이 켜진 칸을 고른다.
+// 화면은 fridge.js 가 그린다. 여기서는 셈만 한다.
+const rungs = [
+  ['전문대', 0],
+  ['지방', 57],
+  ['수도권', 64],
+  ['거점 국립', 70],
+  ['서울', 76],
+  ['서울 상위', 81],
+  ['최상위', 85],
+]
+const rungOf = (score) => rungs.reduce((best, [, from], i) => (score >= from ? i : best), 0)
+// 다섯 과목이 같은 학년 보통보다 몇 점 앞서나
+const aheadBy = (s) => mean([0, 1, 2, 3, 4].map((k) => s[skills[k]])) - normOf(s)
+// 또래 백 명 가운데 몇 번째쯤인지
+const rankOf = (s) => limit(Math.round(100 / (1 + Math.exp(aheadBy(s) / 4.6))), 1, 99)
+// 고3 9월에 대학이 볼 점수의 어림(대학 기준 점수와 같은 자). 예순네 집을 끝까지 돌려 맞춘 식이다.
+// pace 는 석 달에 한 과목이 몇 점씩 느는지. 방향을 바꾸면 여기가 바뀐다.
+function outlook(s, pace = s.pace ?? 1.5) {
+  const t = s.turn,
+    again = year(s) >= 10
+  let mid, left
+  // 수능을 본 뒤로는 시험 점수가 말한다. 재수하는 해에는 올해 본 모의고사가 먼저다.
+  const exam = (again || s.sat) && ([...s.mock].reverse().find((m) => again && m.turn >= 120) || s.sat || s.mock.at(-1))
+  if (exam) {
+    // 정시 기준은 수시보다 석 점쯤 높다.
+    mid = mean(colleges.filter((c) => c.regular === '수능').map((c) => regularScore(s, c, exam))) - 3.5
+    left = again && !finished(s) ? Math.max(0, 128 - t) : 0
+    return { mid, high: mid + 1 + left * 1.3, low: mid - 1 - left * 0.5, left }
+  }
+  left = Math.max(0, 114 - t)
+  if (s.marks.length)
+    mid = 73 - Math.max(0, t - 93) * 0.2 + 1.95 * (mean(s.marks) - 73) + 0.8 * (pace - 1.3)
+  else
+    mid =
+      65.8 +
+      (t - 24) * 0.035 +
+      aheadBy(s) +
+      (6.6 - (t - 24) * 0.055) * ((s.성실 - 55) / 10) +
+      (3.6 - (t - 24) * 0.015) * (pace - 1.5)
+  // 어릴수록 위아래로 멀리까지 열려 있다.
+  return { mid, high: mid + 1.5 + left * 0.25, low: mid - 1.5 - left * 0.17, left }
+}
+// 자석을 지금보다 몇 칸 위에 붙였나. 한 칸 위가 제일 힘이 나고, 멀어질수록 아이가 눌린다.
+const wishRung = (s) => s.magnet ?? 4
+// 배치표는 초5 4월에 냉장고에 붙는다.
+const pinned = (s) => s.flags.chart != null || s.turn > START + 3
+function greedOf(s) {
+  if (finished(s) || !pinned(s)) return 0
+  return limit(wishRung(s) - rungOf(outlook(s).mid), -2, 4)
+}
+const greedStress = [-4, -2, 0, 2, 5, 9, 12],
+  greedWill = [-4, -2, 0, 3, 0, -4, -7],
+  greedPower = [0.97, 0.985, 1, 1.02, 1.035, 1.045, 1.05]
+// 지금 이대로 시험을 보면 몇 등급쯤인지. 고비 옆에 붙는 짧은 말이라 등급을 매기는 시험이 있는 때만 적는다.
+function paceWord(s) {
+  if (finished(s) || stage(s) < 2 || !s.mock.length) return ''
+  const grade = Math.round(mean(s.mock.slice(-2).flatMap((m) => m.scores.slice(0, 5).map((r) => r.grade))))
+  return '요즘 모의고사로는 ' + grade + '등급쯤이에요'
+}
+// 화면에 그릴 일곱 칸. 정보가 모자라면 지금 자리는 흐릿하다.
+function ladder(s, pace) {
+  const { mid, high, low, left } = outlook(s, pace),
+    now = rungOf(mid),
+    top = rungOf(high),
+    // 원서를 낸 뒤로는 낸 곳과 붙은 곳이 보인다.
+    sent = (year(s) >= 10 && s.regular?.length ? s.regular : [...(s.picks || []), ...(s.regular || [])]).map((id) => colleges[id]).filter(Boolean),
+    home = colleges[s.registered]
+  return {
+    mid,
+    now: home ? rungOf(home.bar) : now,
+    top,
+    left,
+    rank: rankOf(s),
+    wish: wishRung(s),
+    greed: greedOf(s),
+    dream: s.goal ? rungOf(colleges[s.goal.id].bar) : -1,
+    clear: s.정보 >= 20 || year(s) >= 9,
+    near: s.정보 >= 45 || year(s) >= 9,
+    // 다음 칸까지 몇 점
+    gap: now < 6 ? Math.max(1, Math.round(rungs[now + 1][1] - mid)) : 0,
+    cells: rungs.map(([name, from], i) => ({
+      name,
+      mail: sent.filter((c) => rungOf(c.bar) === i).length,
+      won: !!home && rungOf(home.bar) === i,
+      state: home ? (rungOf(home.bar) === i ? 'lit' : 'off') : i > top ? 'off' : (rungs[i + 1]?.[1] ?? 200) <= low ? 'safe' : 'lit',
+    })),
+  }
+}
+// 달이 바뀔 때 맨 위의 불이 꺼지거나 다시 켜지면 그 주에 한 줄로 알린다.
+function checkLamps(s) {
+  if (finished(s) || year(s) >= 10 || !pinned(s)) return
+  const top = rungOf(outlook(s).high),
+    was = s.lamp ?? top
+  s.lamp = top
+  if (top !== was) s.lampNews = { from: was, to: top, turn: s.turn }
+}
+const lampLines = {
+  off: [
+    ['‘{칸}’ 칸의 불이 꺼졌다. 내 자석은 아직 거기 붙어 있다.', 'worry', 'me', (s, k) => wishRung(s) === k],
+    ['‘{칸}’ 칸의 불이 꺼졌다. 냉장고 문을 열 때마다 보인다.', 'worry', 'me'],
+    ['‘{칸}’ 칸의 불이 꺼졌다. {짝}이/가 냉장고 앞에 오래 서 있었다. 물은 안 꺼냈다.', 'tired', 'partner'],
+    ['배치표에서 ‘{칸}’이 어두워졌다. {아이}은/는 못 본 것 같다. 나만 두 번 봤다.', 'worry', 'me'],
+    ['배치표에서 ‘{칸}’이 어두워졌다. {아이}이/가 그 위에 피자 쿠폰을 붙였다.', 'calm', 'child'],
+    ['‘{칸}’ 불이 꺼진 걸 {짝}도 봤다. 저녁 먹는 동안 우리 둘 다 그 얘기는 안 했다.', 'calm', 'partner'],
+  ],
+  on: [
+    ['배치표에 ‘{칸}’ 불이 다시 켜졌다. 냉장고를 괜히 한 번 더 열었다.', 'cheer', 'me'],
+    ['‘{칸}’ 칸이 다시 밝다. {짝}한테 사진을 찍어 보냈더니 하트가 다섯 개 왔다.', 'cheer', 'me'],
+    ['‘{칸}’ 불이 켜진 걸 {아이}이/가 먼저 봤다. “{나}, 이거 고장 난 거 아니지?”', 'cheer', 'child'],
+  ],
+}
+function lampLine(s) {
+  const news = s.lampNews
+  if (!news || s.turn !== news.turn) return null
+  s.lampNews = null
+  const up = news.to > news.from,
+    cell = up ? news.to : news.from,
+    pool = lampLines[up ? 'on' : 'off'].filter(([, , , ok]) => !ok || ok(s, cell)),
+    [t, face, who] = pickOne(s, 'lamp/' + cell, pool)
+  return {
+    act: 'lamp',
+    text: tell(s, t, { 칸: rungs[cell][0] }),
+    out: null,
+    day: null,
+    key: '',
+    place: 'kitchen',
+    who,
+    face,
+    run: up ? 'cheer' : 'walk',
+    emote: up ? '반짝' : '',
+    light: '',
+    moved: [],
+  }
+}

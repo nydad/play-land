@@ -90,13 +90,6 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
 .st-world {
   overflow: hidden;
 }
-.st-world:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(90deg, #2a1b33b8, #2a1b3370 32%, transparent 56%);
-}
 .st-dawn,
 .st-air,
 .st-back {
@@ -116,20 +109,86 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
 .st-year.on {
   opacity: 1;
 }
-.st-back {
-  --wide: max(124vw, 179vh);
+/* 제목 그림. 손에서 시작해 학교 가는 길 전체로 물러난다. 손과 아이 뒷모습은 오른쪽 아래에 있다. */
+.st-hello img {
   position: absolute;
-  top: 0;
-  left: calc((100vw - var(--wide)) * var(--at));
-  width: var(--wide);
+  inset: 0;
+  width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 100% 75%;
+  transform-origin: 82% 74%;
+  animation: st-pull 5.4s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+@keyframes st-pull {
+  from {
+    transform: scale(1.42);
+  }
+}
+@keyframes st-slide {
+  to {
+    transform: translateX(26vw);
+  }
+}
+/* 한 해의 그림. 보여 줄 곳(--mid)이 제목 오른쪽 빈자리 한가운데에 온다. */
+.st-cut {
+  --w: 180vh;
+  position: absolute;
+  bottom: 0;
+  left: calc(66vw - var(--w) * var(--mid) / 100);
+  width: var(--w);
+  height: calc(var(--w) * 0.5606);
   animation: st-pan 7s linear both;
 }
+.st-back {
+  position: absolute;
+  left: -100%;
+  width: 200%;
+  height: 100%;
+}
+.st .st-above {
+  display: none;
+}
+/* 로고 쪽만 어둡게 덮는다. 말풍선은 이 위에 놓인다. */
+.st-cut:after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--w) * var(--mid) / 100 - 70vw);
+  width: 108vw;
+  background: linear-gradient(90deg, #2a1b3394, #2a1b3352 32%, transparent 52%);
+}
+.last .st-cut:after {
+  display: none;
+}
 @keyframes st-pan {
-  to {
-    transform: translateX(-9vw);
+  from {
+    transform: translateX(2vw);
   }
+  to {
+    transform: translateX(-2vw);
+  }
+}
+.st-talk {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+}
+.st-talk .st-one {
+  left: var(--x);
+  top: var(--y);
+  bottom: auto;
+  width: 0;
+  height: 0;
+  aspect-ratio: auto;
+}
+/* 그림 속 사람을 눌러도 말한다 */
+.st-talk .st-one:before {
+  content: '';
+  position: absolute;
+  left: -11vh;
+  width: 22vh;
+  height: 40vh;
 }
 .st-actors {
   position: absolute;
@@ -157,16 +216,8 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   height: 80%;
 }
 .st-me {
-  left: -2%;
-  height: 60%;
-}
-.st-year[data-gap='1'] .st-me {
   left: -5%;
   height: 54%;
-}
-.st-year[data-gap='2'] .st-me {
-  left: -7%;
-  height: 49%;
 }
 .st-body {
   height: 100%;
@@ -276,15 +327,44 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
 .st-me .st-say:after {
   left: calc(18% + 3px);
 }
-/* 부모 키가 아이보다 작아진 해에는 묻는 말이 표지판에 닿지 않게 비켜선다 */
+/* 묻는 말이 표지판에 닿지 않게 비켜선다 */
 @media (min-width: 811px) {
-  .st-year[data-gap='1'] .st-me .st-say {
+  .st-actors .st-me .st-say {
     left: 55%;
   }
 }
 .st-kid .st-say {
   right: 16%;
   bottom: calc(100% + 12px);
+}
+/* 그림 속 사람의 말풍선. 꼬리가 머리에 닿고 글은 바깥쪽으로 펼쳐진다. */
+.st-talk .st-say {
+  left: auto;
+  right: -34px;
+}
+.st-talk .st-say:before {
+  left: auto;
+  right: 26px;
+}
+.st-talk .st-say:after {
+  left: auto;
+  right: 29px;
+}
+.st-talk .st-right .st-say {
+  left: -34px;
+  right: auto;
+}
+.st-talk .st-right .st-say:before {
+  left: 26px;
+  right: auto;
+}
+.st-talk .st-right .st-say:after {
+  left: 29px;
+  right: auto;
+}
+/* 스무 살이 된 아이는 돌아서서 부모를 본다 */
+.st-kid canvas {
+  scale: -1 1;
 }
 /* 버스 노선도처럼 이은 다섯 정류장. 누르면 그해로 간다. */
 .st-stops {
@@ -303,6 +383,19 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
     0 3px #2a1b33,
     -3px 0 #2a1b33,
     3px 0 #2a1b33;
+}
+/* 제목 그림에서는 가방에 달린 별을 가리지 않게 비켜 있는다. 움직임을 끄면 저절로 넘어가지 않으니 남겨 둔다. */
+@media (min-width: 811px) and (prefers-reduced-motion: no-preference) {
+  .st-stops {
+    transition:
+      opacity 0.3s,
+      transform 0.3s;
+  }
+  .st-world:not([data-now='year']) .st-stops {
+    opacity: 0;
+    transform: translateY(16px);
+    pointer-events: none;
+  }
 }
 .st-stops li {
   position: relative;
@@ -360,12 +453,13 @@ main:is([data-view='start'], [data-view='prologue']) #paper:before {
   align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
-  padding: clamp(24px, 6vh, 64px) 0 clamp(24px, 7vh, 64px) max(32px, 5vw);
+  --pad: clamp(24px, 6vh, 64px);
+  padding: var(--pad) 0 clamp(24px, 7vh, 64px) max(32px, 5vw);
   pointer-events: none;
 }
 /* 공개판에는 왼쪽 위에 게임 목록으로 가는 링크가 있다. 로고가 그 아래로 내려간다. */
 header:has(.hubLink) ~ #shell .st-front {
-  padding-top: max(56px, calc(env(safe-area-inset-top) + 50px), min(6vh, 64px));
+  --pad: max(56px, calc(env(safe-area-inset-top) + 50px), min(6vh, 64px));
 }
 .st-front > * {
   pointer-events: auto;
@@ -375,16 +469,23 @@ header:has(.hubLink) ~ #shell .st-front {
   line-height: 0;
   cursor: pointer;
 }
+/* 가로로 긴 창에서는 표지판이 그림 속 아빠의 머리(위에서 75vh - 12.1vw) 바로 위에서 끝나는 폭까지만 키운다. */
 .st-logo canvas {
-  width: min(900px, 48vw, 82vh);
+  width: min(900px, 48vw, 82vh, max(50vh, (75vh - 12.1vw - var(--pad) - 4px) * 1.7));
   aspect-ratio: 260 / 158;
   height: auto;
 }
+/* 단추는 길바닥 위에 한 줄로 놓는다. 그림 속 사람들이 단추 뒤로 숨지 않는다. */
 .st-menu {
-  width: 408px;
-  display: grid;
-  gap: 15px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  max-width: min(740px, 92vw);
   animation: st-rise 0.4s 0.35s both;
+}
+.st-menu .st-go {
+  width: 300px;
 }
 .again .st-menu {
   animation: none;
@@ -2047,11 +2148,90 @@ header:has(.hubLink) ~ #shell .st-front {
   .st-world {
     height: calc(100% - var(--menu, 220px) + 6px);
   }
-  .st-world:after {
-    background: linear-gradient(#2a1b3380, transparent 40%);
+  /* 세로 화면에서는 그림의 가운데 띠만 보인다. 그림을 조금 낮게 깔아 사람들 머리가 표지판 아래로 나온다. */
+  .st-hello img {
+    left: auto;
+    right: 0;
+    width: calc((100vh - var(--menu, 220px) + 6px) * 1.78);
+    animation-name: st-slide;
+    animation-duration: 7.4s;
   }
-  .st-back {
-    --wide: max(124vw, calc((100vh - var(--menu, 220px)) * 1.79));
+  .st-cut {
+    --w: calc((100vh - var(--menu, 220px) + 6px) * 1.32);
+    left: calc(50vw - var(--w) * var(--tall) / 100);
+  }
+  .st .st-above {
+    display: block;
+    position: absolute;
+    bottom: 80%;
+    width: 100%;
+    height: 70%;
+    mask-image: linear-gradient(#000 70%, transparent);
+  }
+  .st-cut:after {
+    inset-block: -40% 0;
+    left: calc(var(--w) * var(--tall) / 100 - 54vw);
+    background: linear-gradient(#2a1b3380, transparent 56%);
+  }
+  /* 말풍선은 그림을 따라가지 않는다. 묻는 말이 사라지고 나서 그 자리에 대답이 나온다. */
+  .st-talk {
+    left: calc(var(--w) * var(--tall) / 100 - 50vw);
+    right: auto;
+    width: 100vw;
+  }
+  .st-talk .st-one {
+    left: 0;
+    top: calc(100% - 100vh + var(--menu, 220px) + var(--sky, 240px) + 6px);
+    width: 100%;
+  }
+  .st-low .st-one {
+    top: calc(100% - 126px);
+  }
+  .st-talk .st-say {
+    bottom: auto;
+    top: 0;
+  }
+  .st-talk .st-me .st-say {
+    left: 16px;
+    right: auto;
+  }
+  .st-talk .st-kid .st-say {
+    left: auto;
+    right: 16px;
+  }
+  .st-year.on .st-talk .st-me .st-say {
+    animation:
+      st-pop 0.28s 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) both,
+      st-gone 0.2s 2s forwards;
+  }
+  .st-year.on .st-talk .st-kid .st-say {
+    animation-delay: 2.2s;
+  }
+  .st-low .st-say:before {
+    top: auto;
+    bottom: 100%;
+    transform: scaleY(-1);
+  }
+  .st-low .st-say:after {
+    top: auto;
+    bottom: calc(100% - 3px);
+    transform: scaleY(-1);
+  }
+  .st-talk .st-me .st-say:before {
+    left: 26px;
+    right: auto;
+  }
+  .st-talk .st-me .st-say:after {
+    left: 29px;
+    right: auto;
+  }
+  .st-talk .st-kid .st-say:before {
+    left: auto;
+    right: 46px;
+  }
+  .st-talk .st-kid .st-say:after {
+    left: auto;
+    right: 49px;
   }
   .st-actors {
     right: calc(50% - min(50vw, 270px));
@@ -2066,8 +2246,7 @@ header:has(.hubLink) ~ #shell .st-front {
   .st-kid .st-say {
     right: max(16%, calc(9vw + 14px));
   }
-  .st-me,
-  .st-year[data-gap] .st-me {
+  .st-actors .st-me {
     left: -17%;
     height: min(66%, 68vw, 340px);
   }
@@ -2100,6 +2279,7 @@ header:has(.hubLink) ~ #shell .st-front {
   }
   .st-menu {
     width: 100%;
+    max-width: none;
     gap: 13px;
     padding: 19px 18px max(20px, env(safe-area-inset-bottom));
     background: #2c2947;
@@ -2107,7 +2287,11 @@ header:has(.hubLink) ~ #shell .st-front {
       0 -4px #2a1b33,
       inset 0 3px #6b5a86;
   }
+  .st-menu .st-go {
+    width: 100%;
+  }
   .st-more {
+    flex: 1 1 100%;
     gap: 12px;
   }
   .st-more button {
@@ -2224,16 +2408,18 @@ header:has(.hubLink) ~ #shell .st-front {
     object-fit: cover;
     object-position: 50% 30%;
   }
+  /* 사진이 작아서 이름표와 도장이 얼굴을 가린다. 이름표는 카드 위로, 도장은 집 이름 옆으로 뺀다. */
   .st-photo em {
     left: -14px;
-    top: 7px;
+    top: -19px;
     padding: 2px 8px 3px;
     font-size: 12px;
   }
   .st-home[aria-pressed='true'] .st-photo:after {
-    right: -9px;
-    bottom: 5px;
-    padding: 5px 8px 6px;
+    right: calc(174px - 100vw);
+    top: -14px;
+    bottom: auto;
+    padding: 4px 8px 5px;
     font-size: 15px;
     border-width: 3px;
   }
@@ -2582,6 +2768,17 @@ header:has(.hubLink) ~ #shell .st-front {
     width: 330px;
     gap: 11px;
   }
+  .st-menu .st-go {
+    width: 100%;
+  }
+  /* 표지판과 단추 사이에 묻는 말을 놓을 자리가 없다. 대답만 남긴다. */
+  .st-talk .st-me {
+    display: none;
+  }
+  .st-talk .st-say {
+    max-width: 210px;
+    font-size: 14px;
+  }
   .st-more {
     gap: 9px;
   }
@@ -2621,8 +2818,7 @@ header:has(.hubLink) ~ #shell .st-front {
   header:has(.hubLink) ~ #shell .st-front {
     padding-top: 22px;
   }
-  .st-me,
-  .st-year[data-gap] .st-me {
+  .st-actors .st-me {
     left: 9%;
   }
   .st-ask {

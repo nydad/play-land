@@ -39,9 +39,19 @@ function otherName(s, pool, key) {
   const names = pool.filter((n) => n !== s.name)
   return names[Math.floor(randomAt(s.seed, 'name/' + key) * names.length)]
 }
-const buddyName = (s) => otherName(s, friendNames[s.family.girl ? 1 : 0], 'buddy')
+// 전학을 가면 단짝이 새로 생긴다. 옛 동네 단짝의 이야기를 할 때만 {옛친구}라고 적는다.
+const oldBuddy = (s) => otherName(s, friendNames[s.family.girl ? 1 : 0], 'buddy'),
+  buddyAt = (s, turn) =>
+    s.flags?.newSchool == null || turn < s.flags.newSchool
+      ? oldBuddy(s)
+      : otherName(s, friendNames[s.family.girl ? 1 : 0].filter((n) => n !== oldBuddy(s)), 'buddy/' + s.flags.newSchool)
+const buddyName = (s) => buddyAt(s, s.turn)
 const crushName = (s) => otherName(s, crushNames[s.family.girl ? 1 : 0], 'crush')
-const neighborName = (s) => (s.name === '민준' ? '현우' : '민준')
+// 이웃도 이사를 가면 바뀐다. 카레 사진을 보고 따라 이사 온 집만 옛 이웃 그대로다.
+const neighborName = (s) => {
+  const old = s.name === '민준' ? '현우' : '민준'
+  return s.flags?.moved == null || s.seen?.['z-moved-neighbor'] != null ? old : ['현우', '건우'].find((n) => n !== old && n !== s.name)
+}
 function subjectBy(s, best) {
   const core = [0, 1, 2, 3, 4].map((i) => [s[skills[i]] ?? 0, i])
   core.sort((a, b) => (best ? b[0] - a[0] : a[0] - b[0]))
@@ -56,12 +66,18 @@ const nameTags = {
   딸: (s) => (s.family.girl ? '딸' : '아들'),
   친구: (s) => calledName(buddyName(s)),
   친구이름: (s) => buddyName(s),
+  // 우리 집 냉장고를 처음 연 날의 단짝. 그 뒤로 전학을 가도 이 아이 이야기는 이 아이 이야기다.
+  단짝: (s) => calledName(buddyAt(s, s.seen?.['f-fridge'] ?? s.turn)),
+  옛친구: (s) => calledName(oldBuddy(s)),
   그애: (s) => calledName(crushName(s)),
   그애이름: (s) => crushName(s),
   이웃: (s) => calledName(neighborName(s)),
   이웃이름: (s) => neighborName(s),
   동네: (s) => townShort(s.area),
   학교: (s) => s.school || '고등학교',
+  // 고1 봄에 아이가 책상 앞에 붙인 대학과, 그 옆에 붙인 조금 가까운 대학
+  목표: (s) => colleges[goalOf(s)].title,
+  가까운목표: (s) => colleges[nearGoal(s)].title,
   약한과목: (s) => subjectBy(s, false),
   강한과목: (s) => subjectBy(s, true),
   친정: (s) => (s.family.mom ? '친정' : '본가'),

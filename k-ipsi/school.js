@@ -283,7 +283,7 @@ function csat(s, mod = 'real', override) {
   // 그해 문제가 쉬웠는지는 모두에게 같다. 영어와 한국사는 점수로, 나머지는 다른 아이들과 견줘 등급을 준다.
   const condition = limit((s.열정 + s.집중 + s.성실 - s.스트레스 - s.피로 - 120) * 0.035, -4, 2.5)
   const fortuity = real ? (roll(s, 'luckyDay') < Math.min(0.68, 0.06 + s.행운 * 0.01) ? 1.2 : 0) : 0
-  const skillBonus = Math.min(3, s.examPractice * 0.45)
+  const skillBonus = Math.min(3, s.examPractice * 0.45) + (real ? (roll(s, '그날') + roll(s, '그날 아침') - 1) * 4 : 0)
   const scores = mockSubjects.map((name, k) => {
     const rawBase = k === 5 ? Math.min(100, s.사회 * 0.64 + s.국어 * 0.36 + 5) : s[skills[k]]
     const coping = type === 2 ? (s.집중 - 48) * 0.04 : type === 0 ? (s.성실 - 55) * 0.035 : 0
@@ -341,7 +341,7 @@ function mockTest(s) {
 function completedSchool(s) {
   const 내신 = round(mean(s.marks))
   const 학종 = round(
-    내신 * 0.6 + s.표현 * 0.16 + s.성실 * 0.12 + s.자율 * 0.12 + Math.min(s.portfolio, 7),
+    내신 * 0.72 + s.표현 * 0.1 + s.성실 * 0.09 + s.자율 * 0.09 + Math.min(s.portfolio, 7),
   )
   return { 내신, 학종, 성실: s.성실, fields: patterns.map((t) => mean(t.map((k) => s[skills[k]]))) }
 }
@@ -350,7 +350,7 @@ function roadmap(s) {
   const 학종 =
     year(s) === 10 && s.transcript
       ? s.transcript.학종
-      : round(내신 * 0.6 + s.표현 * 0.16 + s.성실 * 0.12 + s.자율 * 0.12 + Math.min(s.portfolio, 7))
+      : round(내신 * 0.72 + s.표현 * 0.1 + s.성실 * 0.09 + s.자율 * 0.09 + Math.min(s.portfolio, 7))
   const 정시 = s.mock.length
     ? round(mean(s.mock.slice(-2).map((t) => t.mean)))
     : round(mean(skills.slice(0, 5).map((t) => s[t])))
@@ -451,6 +451,19 @@ const colleges = (() => {
     ['gyeryong', '초등교육', '종합', 0, '나', 79, 83, '교과'],
     ['pyeongchon', '심리학', '교과', 0, '가', 76, 81, '교과'],
     ['bulam', '실용음악', '실기', 3, '다', 71, 73, '없음'],
+    ['duryu', '심리학', '종합', 0, '가', 65, 69, '없음'],
+    ['geumjeong', '국어국문', '교과', 0, '나', 73, 77, '교과'],
+    ['bulam', '경영학', '교과', 0, '다', 81, 84, '교과'],
+    ['pyeongchon', '소프트웨어', '종합', 1, '나', 68, 71, '없음'],
+    ['nakdong', '컴퓨터공학', '교과', 1, '나', 77, 81, '교과'],
+    ['pangyo', '기계공학', '종합', 1, '다', 79, 83, '없음'],
+    ['dalseong', '간호학', '종합', 2, '가', 66, 70, '없음'],
+    ['bulam', '간호학', '종합', 2, '다', 76, 80, '없음'],
+    ['geumjeong', '간호학', '교과', 2, '다', 79, 82, '교과'],
+    ['deoksu', '간호학', '교과', 2, '나', 82, 85, '교과'],
+    ['nakdong', '체육교육', '실기', 3, '나', 74, 77, '없음'],
+    ['hyehwa', '실용음악', '실기', 3, '가', 80, 82, '없음'],
+    ['cheonggye', '시각디자인', '실기', 3, '나', 84, 86, '없음'],
   ].map(([key, major, kind, field, group, bar, cut, min, special = '', way = '', pick = false], id) => {
     const [school, tier, area, national] = campus[key]
     return {
@@ -597,6 +610,9 @@ function canApply(s, id, prior = s.picks) {
     return '이 대학에는 같은 방식으로 한 장만 써요'
   return ''
 }
+// 대학은 학교 점수를 그대로 쓰지 않는다. 지원한 아이들끼리 견줘 다시 매긴 점수(환산 점수)로 뽑는다.
+// 또래 한가운데가 68점쯤이고, 거기서 멀어질수록 차이가 벌어진다.
+const placed = (x, middle) => limit(round(68 + (x - middle) * 1.7))
 function earlyScore(s, c) {
   const profile = roadmap(s),
     t = patterns[c.field],
@@ -607,21 +623,23 @@ function earlyScore(s, c) {
       ? record.fields[c.field]
       : mean(t.map((k) => s[skills[k]]))
   if (c.special && c.kind === '교과')
-    return round(
+    return placed(
       profile.내신 * 0.8 +
         (0.4 * field + 0.35 * profile.내신 + 0.25 * (record?.성실 ?? s.성실) + fit) * 0.2,
+      73,
     )
-  if (c.kind === '교과') return round(profile.내신 * 0.84 + field * 0.16)
+  if (c.kind === '교과') return placed(profile.내신 * 0.84 + field * 0.16, 73)
   if (c.kind === '실기')
-    return round(
+    return placed(
       s.표현 * 0.5 +
         profile.내신 * 0.32 +
         s.성실 * 0.18 +
         Math.min(9, s.history.filter((h) => [3, 5].includes(h.hobby)).length * 0.4),
+      75,
     )
   if (c.kind === '논술')
-    return round(s.국어 * 0.35 + s.표현 * 0.28 + field * 0.37 + (s.flags.essay || 0))
-  return round(profile.학종 * 0.8 + field * 0.2 + fit + (hasInterview(c) ? s.flags.interview || 0 : 0))
+    return placed(s.국어 * 0.35 + s.표현 * 0.28 + field * 0.37 + (s.flags.essay || 0), 70)
+  return placed(profile.학종 * 0.8 + field * 0.2 + fit + (hasInterview(c) ? s.flags.interview || 0 : 0), 74)
 }
 const subjectWeights = [
   [0.38, 0.23, 0.24, 0.15],
@@ -636,18 +654,18 @@ function regularType(c) {
 function regularParts(s, c, exam = s.sat) {
   const [a, b, e, f, g, h] = exam.scores,
     weights = subjectWeights[c.field]
-  const test = round(
+  const test = placed(
     sum([a, b, f, g].map((t, i) => t.point * weights[i])) -
       Math.max(0, e.grade - 1) * 1.35 -
       Math.max(0, h.grade - 4),
+    65,
   )
   const doc = s.transcript || completedSchool(s)
-  const file = round(
-    limit(
-      doc.학종 * 0.72 +
-        doc.fields[c.field] * 0.28 +
-        (s.subjects.some((i) => menus[i].field === c.field) ? 2 : 0),
-    ),
+  const file = placed(
+    doc.학종 * 0.72 +
+      doc.fields[c.field] * 0.28 +
+      (s.subjects.some((i) => menus[i].field === c.field) ? 2 : 0),
+    74,
   )
   const type = regularType(c)
   const threshold =
@@ -677,6 +695,8 @@ function freezeRegular(s) {
   for (const id of s.regular) results[id] = regularParts(s, colleges[id])
   return results
 }
+// 해마다 붙는 점수가 얼마나 흔들리나. 학교 성적으로만 뽑는 교과전형은 작년과 비슷하고, 서류와 면접, 실기, 논술은 까 봐야 안다.
+const swayOf = (c, regular) => (regular ? 4 : { 교과: 4, 종합: 10, 논술: 16, 실기: 10 }[c.kind])
 function evaluateOffers(s, regular = false) {
   const ids = regular ? s.regular : s.picks
   return ids.map((id) => {
@@ -696,7 +716,9 @@ function evaluateOffers(s, regular = false) {
           ? round(saved + bonus)
           : earlyScore(s, c),
       pass = regular || gate(c, s.sat)
-    const uncertainty = (roll(s, '경쟁' + id + (regular ? '정' : '수')) - 0.5) * 4
+    const uncertainty =
+      (roll(s, '경쟁' + id + (regular ? '정' : '수')) - 0.5) * swayOf(c, regular) +
+      (roll(s, regular ? '올해 정시' : '올해 수시', year(s) * 12) - 0.5) * 4
     const cut = round((regular ? c.cut : c.bar) + uncertainty)
     const stageMiss = regular
         ? frozen.type === '단계형' && !frozen.invited
@@ -705,7 +727,7 @@ function evaluateOffers(s, regular = false) {
       missed = !regular && s.flags.forgone === id,
       gap = round(score - cut),
       qualified = s.credits >= 160 && !excluded && !stageMiss,
-      wait = pass && qualified && !missed && gap < 0 && gap >= -2
+      wait = pass && qualified && !missed && gap < 0 && gap >= -3
     const direct = pass && qualified && !missed && gap >= 0
     return {
       id,
@@ -730,7 +752,7 @@ function evaluateOffers(s, regular = false) {
                     : '불합격',
       win: direct,
       wait,
-      call: wait && roll(s, '충원' + id + (regular ? '정' : '수')) < 0.77 + gap * 0.24,
+      call: wait && roll(s, '충원' + id + (regular ? '정' : '수')) < 0.8 + gap * 0.22,
     }
   })
 }
@@ -815,6 +837,8 @@ function startRetake(s, mode) {
   s.board = ['self:1', 'self:0', 'self:2', 'rest', 'self:1', 'rest', 'rest']
   s.dir = 'balance'
   s.week = 0
+  // 졸업한 달에 쓰던 돈이 재수 첫 달 가계부에 섞이지 않게 한다.
+  s.meter = null
   s.pledge = null
   s.행운 = Math.min(22, s.행운)
   // 고3 겨울에 고른 일의 뒷이야기는 재수하는 동안 벌어진다. 나머지 약속은 졸업과 함께 끝난다.

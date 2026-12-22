@@ -115,10 +115,10 @@ const {
   const places = {
     living: ['우리 집 거실', 0, 'daily:1', 'd'],
     room: ['아이 방', 1, 'rooms:1', 'n'],
-    roomDay: ['아이 방', 1, 'daily:4', 'd', { noon: true }],
+    roomDay: ['아이 방', 1, 'rooms:1', 'n'],
     desk: ['거실 공부 책상', 10],
     kitchen: ['부엌', 21],
-    kitchenNight: ['늦은 밤 부엌', 21, 'daily:2', 'l', { light: 'lamp' }],
+    kitchenNight: ['부엌', 21, 'daily:2', 'l', { light: 'lamp' }],
     door: ['현관', 0, 'daily:3', 'l', { draw: 'door' }],
     shutDoor: ['닫힌 방문 앞', 1, 'moments:3', 'n', { draw: 'shutDoor' }],
     dinner: ['저녁 밥상', 21, 'moments:8', 'l', { light: 'lamp', shot: [0.26, 0.24, 0.74] }],
@@ -347,53 +347,179 @@ const {
   const packed = typeof packedArt === 'undefined' ? null : packedArt
   // 배포판이 넣어 준 표에 없으면 없는 그림으로 친다.
   const listed = (name) => (packed ? !!packed[name] : assets.includes(name) || extra.includes(name))
-  const inHand = new Set()
-  const lost = new Set()
+  const inHand = new Set(),
+    asked = new Set()
   let queue = [],
-    loading = 0,
-    announce = () => {}
+    loading = 0
   const srcOf = (name) => (packed ? packed[name] : 'assets/' + name + '.webp')
   function fetchArt(name, hurry = false) {
-    if (!listed(name) || gallery[name]) return
-    const pic = new Image()
+    if (!listed(name) || asked.has(name)) return
+    // 웹 빌드가 미리 띄워 둔 표지가 있으면 그것을 그대로 쓴다.
+    const pic = document.querySelector(`img[data-art="${name}"]`) || gallery[name] || new Image()
     gallery[name] = pic
     if (hurry) pic.fetchPriority = 'high'
+    // 급해도 두 장씩만 받는다. 느린 회선에서 여러 장을 한꺼번에 부르면 모두 늦게 온다.
+    if (hurry && loading > 1) return later([name])
+    asked.add(name)
     pic.decoding = 'async'
     loading++
-    const done = (ok) => {
+    pic.onload = async () => {
       loading--
-      ;(ok ? inHand : lost).add(name)
-      if (ok) arrived(name)
-      announce()
+      pump()
+      // 지금 장면이 기다리던 그림이면 쓸 칸부터 오려 놓고 바꿔 끼운다.
+      if (tableau) await cutOut(cellsOf(tableau, name))
+      inHand.add(name)
+      arrived(name)
+    }
+    // 회선이 끊겨 못 받았으면, 5초 지나 그 그림이 또 나올 때 다시 부른다.
+    pic.onerror = () => {
+      loading--
+      setTimeout(() => asked.delete(name), 5000)
       pump()
     }
-    // 크게 그리기 전에 미리 풀어 두면 장면이 바뀔 때 멈칫하지 않는다.
-    pic.onload = () => (pic.decode ? pic.decode().catch(() => {}) : Promise.resolve()).then(() => done(true))
-    pic.onerror = () => done(false)
-    pic.src = srcOf(name)
+    if (!pic.complete) return
+    if (pic.naturalWidth) queueMicrotask(pic.onload)
+    else pic.src = srcOf(name)
   }
+  // 앞의 것을 다 부른 다음에 줄을 설 묶음. 아이 그림은 딸인지 아들인지 정해진 뒤에 고른다.
+  const bundles = [
+    // 첫 석 달에 자주 나오는 것
+    () => [
+      kidSheet(),
+      ...words('momdad1 mini-parents momdad2 people1 proud buddy moments campus startled sulky sleepy season'),
+    ],
+    // 나머지. 다른 학년의 아이 그림은 그 학년이 다가올 때 받는다.
+    () => [...assets, ...extra.filter((name) => !name.startsWith('mini-'))],
+  ]
   function pump() {
-    while (loading < 2 && queue.length) fetchArt(queue.shift())
+    while (started && loading < 2 && (queue.length || bundles.length))
+      if (queue.length) fetchArt(queue.shift())
+      else later(bundles.shift()())
+    // 다 받았다고 알린다. 웹 빌드는 이때부터 오프라인에 쓸 파일을 챙긴다.
+    if (started && !loading) dispatchEvent(new Event('artdone'))
   }
-  const later = (names) => {
-    queue = [...new Set([...names.filter((n) => listed(n) && !gallery[n]), ...queue])]
-    if (started) pump()
+  // 줄 맨 앞에 세운다. 줄에 선 그림도 gallery 에 빈 채로 넣어 두어, 다른 화면이 같은 것을 또 부르지 않게 한다.
+  function later(names) {
+    names = names.filter((name) => listed(name) && !asked.has(name))
+    for (const name of names) gallery[name] ||= new Image()
+    queue = [...new Set([...names, ...queue])]
+    pump()
   }
   let started = false
-  // 처음 화면에 필요한 그림부터 부르고, 다 오면 알린다. 나머지는 두 장씩 이어서 부른다.
-  function artLoad() {
+  // 제목 그림부터 부르고 나머지는 두 장씩 이어서 받는다. 이름을 주면 그 그림들을 줄 맨 앞에 세운다.
+  function artLoad(names) {
+    if (names) return later(names)
     started = true
-    const first = tableau ? wanted(tableau) : ['town', 'family', 'kids']
-    first.forEach((name) => fetchArt(name, true))
-    // 표지가 보여 주는 차례대로 이어 받는다.
-    later(['season', 'phone', 'cheer', 'quiet', 'after', 'years', ...assets, 'icons', 'cards'])
-    return new Promise((resolve) => {
-      const check = () => {
-        if (first.every((n) => !listed(n) || inHand.has(n) || lost.has(n))) resolve()
+    fetchArt('title', true)
+    // 제목 화면에는 굵은 글꼴만 나온다. 다음 화면의 글이 딴 글꼴로 떴다 바뀌지 않게 보통 글꼴도 부른다.
+    document.fonts?.load?.('12px Gal').catch(() => {})
+    // 하던 집이 있으면 자주 나오는 장소와 아이 얼굴(다른 얼굴이 올 때까지 대신 서는 kids)부터 받는다.
+    // 처음이면 나오는 차례대로 받는다: 이름 짓기, 우리 집, 동네(regions), 첫날 이야기, 계절 계획(home 부터).
+    const old = typeof read === 'function' && read(slot)
+    later(
+      old?.family && !old.end
+        ? [...words('home daily kids startled'), kidSheet(), ...words('momdad1 momdad4 mini-parents season after')]
+        : [
+            ...words('family kids town daily momdad4 cheer rooms homefocus regions after years uneasy'),
+            ...words('home dream cards moments2 icons giggle moments3'),
+          ],
+    )
+  }
+  // 지금 키우는 아이의 온몸 그림. ahead 는 몇 달 뒤인지다.
+  // 게임을 열기 전에는 방금 고른 아이를, 아직 안 골랐으면 하던 집의 아이를 본다.
+  function kidSheet(ahead = 0) {
+    const picked = typeof setup === 'undefined' ? null : setup.girl,
+      old = picked == null && typeof read === 'function' ? read(slot) : null,
+      home = (typeof s !== 'undefined' && s) || old,
+      girl = home?.family?.girl ?? picked ?? true
+    return miniSheet('child', facts({ turn: (home?.turn ?? 24) + ahead, family: { girl } }))
+  }
+
+  // ── 칸 오려 두기 ──────────────────────────────────────
+  // 시트를 무대에 바로 그리면 처음 한 번은 50ms 쯤 멈추고, 다 풀린 그림이 한 장에 6MB 를 차지한다.
+  // 그래서 장면에 쓸 칸만 뒤에서 오려 풀어 두고, 오래 안 쓴 칸은 버린다.
+  const cuts = new Map(),
+    files = new Map()
+  // 꺼낸 것은 맨 뒤로 옮긴다. 앞에 있을수록 오래 안 쓴 것이다.
+  function recall(map, key) {
+    const old = map.get(key)
+    if (old) map.delete(key), map.set(key, old)
+    return old
+  }
+  // 오래 안 쓴 것부터 버린다. 휴대폰이 자리를 바로 돌려받게 캔버스는 크기를 0 으로 줄인다.
+  function trim(map, room) {
+    for (const [key, old] of map) {
+      if (map.size <= room) return
+      map.delete(key)
+      if (old?.getContext) old.width = 0
+      else old?.job.then(() => old.pic?.close())
+    }
+  }
+  function cutOut(cells) {
+    const fresh = {}
+    for (const [name, i] of cells)
+      if (!recall(cuts, name + ':' + i)) {
+        const bit = { i, pic: null }
+        cuts.set(name + ':' + i, bit)
+        ;(fresh[name] ||= []).push(bit)
       }
-      announce = check
-      check()
-    })
+    for (const [name, bits] of Object.entries(fresh)) {
+      const job = snip(name, bits)
+      for (const bit of bits) bit.job = job
+    }
+    const jobs = cells.map(([name, i]) => cuts.get(name + ':' + i).job)
+    trim(cuts, 24)
+    return Promise.all(jobs)
+  }
+  // 시트를 뒤에서 한 번 풀어 칸들을 오리고, 시트는 바로 버린다.
+  async function snip(name, bits) {
+    try {
+      if (!files.has(name)) files.set(name, fetch(srcOf(name)).then((r) => r.blob()))
+      const all = await createImageBitmap(await files.get(name))
+      for (const bit of bits) {
+        const { x, y, w, h } = cellIn(name, bit.i),
+          [l, t] = [Math.floor(x), Math.floor(y)]
+        // 표지는 칸을 나누지 않은 한 장이다.
+        if (name === 'title') bit.pic = all
+        else bit.pic = await createImageBitmap(all, l, t, Math.ceil(x + w) - l, Math.ceil(y + h) - t)
+      }
+      if (name !== 'title') all.close()
+    } catch {
+      // 파일을 바로 연 화면이나 오래된 브라우저에서는 오리지 못한다. 그때는 시트를 그대로 그린다.
+    }
+  }
+  // 시트에서 그 칸이 놓인 자리. 인물은 4x2, 장소는 3x3 이다.
+  function cellIn(name, i) {
+    const pic = gallery[name],
+      [cols, rows] = pic.width > pic.height * 1.9 ? [4, 2] : [3, 3],
+      w = pic.width / cols,
+      h = pic.height / rows
+    return { pic, x: (i % cols) * w, y: Math.floor(i / cols) * h, w, h }
+  }
+  // 그 칸을 그릴 재료. 오려 둔 것이 없으면 이번에는 시트에서 그리고, 다음에 쓰게 오려 둔다.
+  function cellOf(name, i) {
+    const cell = cellIn(name, i),
+      cut = cuts.get(name + ':' + i)
+    if (!cut) cutOut([[name, i]])
+    return cut?.pic ? { ...cell, pic: cut.pic, x: cell.x % 1, y: cell.y % 1 } : cell
+  }
+  // 이 장면에 그릴 칸들. coming 은 방금 와서 아직 손에 넣기 전인 그림이다.
+  function cellsOf(t, coming) {
+    const o = t.facts,
+      spot = findPlace(t.key, o, t.light),
+      cast = makeCast(t, o),
+      have = (name) => inHand.has(name) || name === coming,
+      list = [spot.art && have(spot.art[0]) ? spot.art : [bgName(spot.no), spot.no % 9]]
+    // 아이 방은 창을 다른 칸에서 빌린다.
+    if (list[0][0] === 'rooms') list.push(['rooms', 6], ...(spot.noon ? [['daily', 0], ['daily', 3]] : []))
+    const small = fitsSmall(t, cast) && cast.every((a) => have(miniSheet(a.role, o)))
+    for (const { role, art, mug } of cast) {
+      const [sheet, idx] = (mug || art).find((v) => sheetsOf(v).every(have)) || []
+      if (small)
+        list.push(...posesOf(role, t.act, t.face).map((i) => [miniSheet(role, o), i + rowOf(role, o)]))
+      else if (sheet) list.push(...partsOf([sheet, idx]))
+    }
+    return list.filter(([name]) => have(name))
   }
 
   // ── 철 따라 칠하기 ────────────────────────────────────
@@ -407,6 +533,10 @@ const {
     straw: '4d3d35 80694a b49a63 d9c48a f4e8bb',
     petal: '7a2f55 b5537f e58aae ffbdd1 fff0f4',
     bare: '5b4874 725d8c 8b74a1 a58bb2 c2a6c4',
+    // 방 안의 것을 옮길 때 쓰는 색: 밤하늘, 불 끈 커튼, 딸의 이불
+    sky: '1b2454 1f2a60 243069 2a3772 303e7c',
+    shade: '5c3d70 8f6299 a578a8 b98fb8 c8a2c4',
+    lilac: '8f66b4 b389d0 c9a3da e6c2e6 fbe6f0',
   }
   const stops = [0, 0.3, 0.55, 0.8, 1]
   const lutOf = (() => {
@@ -531,6 +661,7 @@ const {
     21: [
       {
         ...blossom,
+        lum: [0.3, 1.08],
         area: ['372,26 426,24 426,104 390,110 372,90', '434,30 480,20 478,36 452,60 434,66'],
         to: turned,
       },
@@ -577,9 +708,10 @@ const {
     ],
   }
   // 창밖으로 나무가 보이는 방. 창유리 자리의 초록만 그 철의 색으로 옮긴다.
-  for (const no of [4, 5, 11, 15, 24, 25, 30]) {
+  for (const no of [4, 5, 11, 15, 21, 24, 25, 30]) {
     const list = Array.isArray(panes[no][0]) ? panes[no] : [panes[no]]
     leaves[no] = [
+      ...(leaves[no] || []),
       {
         ...greens,
         area: list.map((one) =>
@@ -588,8 +720,505 @@ const {
         // 약국 선반에 늘어진 화분은 방 안의 것이다.
         ...(no === 25 && { keep: ['0,18 52,18 52,84 0,84'] }),
         to: { fall: 'fall', winter: 'snow' },
+        // 부엌 창밖의 노란 나무는 가을에만 노랗다.
+        ...(no === 21 && { hue: [36, 165], sat: 0.14, lum: [0, 1.06], to: turned }),
       },
     ]
+  }
+  // 새 그림은 'outing:3' 같은 이름으로 적는다. 꽃은 창틀과 담장도 보랏빛이라 색을 더 좁게 고른다.
+  const petals = { hue: [296, 356], sat: 0.16, val: 0.55, lum: [0.35, 0.97] }
+  const inPane = { ...petals, sat: 0.1, white: true }
+  const snowed = { hue: [212, 330], sat: 0.02, val: 0.5, lum: [0.3, 1.05], white: true }
+  const cold = { fall: 'fall', winter: 'snow' }
+  Object.assign(leaves, {
+    // 아이 방의 낮 창밖으로 빌려 쓰는 두 창
+    'daily:1': [{ ...greens, hue: [56, 165], area: ['300,21 412,21 412,138 300,138'], to: cold }],
+    'daily:4': [{ ...greens, hue: [52, 165], area: ['290,10 385,10 385,113 290,113'], to: cold }],
+    'daily:3': [
+      { ...greens, area: ['244,54 317,54 317,164 244,164', '244,166 286,166 286,226 244,226'], to: cold },
+    ],
+    'daily:6': [
+      { ...greens, area: ['0,0 76,0 76,62 62,76 52,100 58,124 66,140 60,160 0,166'], to: cold },
+    ],
+    'daily:7': [
+      {
+        ...greens,
+        area: [
+          '0,0 122,0 122,60 84,60 84,140 60,140 40,170 0,190',
+          '306,24 470,24 470,200 306,200',
+          '0,250 66,250 66,310 0,310',
+          '492,120 553,120 553,152 492,152',
+        ],
+        to: cold,
+      },
+    ],
+    'daily:9': [
+      {
+        ...greens,
+        area: [
+          '0,0 250,0 250,104 206,104 118,150 118,206 138,206 138,262 0,300',
+          '250,40 553,40 553,152 500,124 330,122 276,136 250,136',
+        ],
+        to: cold,
+      },
+    ],
+    // 노트북 뒤 창밖의 눈송이는 겨울에만 날린다.
+    'moments:2': [
+      {
+        hue: [180, 340],
+        sat: 0,
+        val: 0.34,
+        lum: [0.2, 1],
+        area: ['88,0 172,0 172,24 144,74 144,100 100,100', '166,0 470,0 470,100 362,100 362,72 166,72'],
+        to: { spring: 'sky', summer: 'sky', fall: 'sky' },
+      },
+    ],
+    'moments:7': [
+      { hue: [38, 62], sat: 0.7, val: 0.4, lum: [0.2, 0.8], to: { spring: 'petal', summer: 'green', winter: 'bare' } },
+    ],
+    // 시험 전날 밤, 딸의 방에는 딸의 이불을 덮어 둔다.
+    'rooms:7': [
+      {
+        hue: [0, 360],
+        sat: 0,
+        val: 0.3,
+        lum: [0.1, 0.72],
+        area: [
+          `32,217 80,192 100,183 112,181 195,181 228,185 240,191 249,208 252,222 249,231 239,250 231,267
+            221,287 215,299 210,299 196,289 191,285 150,285 150,242 32,242`,
+        ],
+        to: { girl: 'lilac' },
+      },
+    ],
+    // 해가 진 뒤에는 커튼과 마루에 노을이 남지 않는다.
+    'rooms:8': [
+      {
+        hue: [0, 360],
+        sat: 0,
+        val: 0.3,
+        lum: [0.25, 0.9],
+        area: ['144,8 300,8 300,158 143,156'],
+        to: { night: 'shade' },
+      },
+    ],
+    // 할머니 댁 창밖의 눈 쌓인 소나무
+    'outing:1': [
+      {
+        ...snowed,
+        area: ['117,8 229,20 229,98 117,98', '117,138 229,138 229,167 117,167'],
+        to: { spring: 'green', summer: 'green', fall: 'green' },
+      },
+    ],
+    'outing:3': [
+      {
+        ...petals,
+        area: ['216,24 300,24 308,60 306,88 262,96 262,116 240,122 216,118'],
+        rough: 0.12,
+        to: turned,
+      },
+    ],
+    'outing:5': [
+      {
+        ...greens,
+        area: ['0,0 212,40 212,132 0,150'],
+        keep: ['0,78 40,70 96,84 98,130 70,176 20,176 0,160'],
+        to: cold,
+      },
+    ],
+    // 기차 창밖. 논은 가을에만 누렇다.
+    'outing:8': [
+      { ...greens, hue: [66, 165], area: ['200,30 553,8 553,216 220,206 200,180'], to: cold },
+      {
+        ...golds,
+        hue: [38, 66],
+        area: ['200,60 553,60 553,216 220,206 200,190'],
+        to: { spring: 'green', summer: 'green', winter: 'snow' },
+      },
+    ],
+    // 오월의 교문에는 벚꽃이 없다.
+    'campus:1': [
+      {
+        ...inPane,
+        area: ['0,0 300,0 296,26 256,50 160,84 120,90 60,96 0,98', '200,104 300,100 300,126 260,140 200,140'],
+        keep: ['246,40 300,34 300,66 256,66'],
+        to: turned,
+      },
+      {
+        ...petals,
+        hue: [296, 366],
+        area: ['200,104 350,104 350,176 200,176', '404,96 440,96 440,134 404,134'],
+        to: turned,
+      },
+      {
+        ...greens,
+        hue: [44, 165],
+        area: [
+          '0,86 150,64 300,20 320,60 334,112 346,150 322,170 240,184 200,196 0,190',
+          '0,196 104,196 104,250 0,250',
+          '496,196 553,196 553,250 496,250',
+          '440,0 553,0 553,140 520,140 500,80 440,40',
+          '396,98 452,98 452,186 396,186',
+        ],
+        keep: ['60,84 160,84 160,190 60,190', '270,56 356,52 356,108 300,108 270,84'],
+        to: cold,
+      },
+      {
+        ...golds,
+        hue: [30, 62],
+        area: ['440,0 553,0 553,140 520,140 500,80 440,40'],
+        to: { summer: 'green', winter: 'snow' },
+      },
+    ],
+    'campus:3': [
+      {
+        ...inPane,
+        area: ['0,0 97,38 97,160 0,160', '139,46 178,68 178,150 139,150', '195,92 206,98 206,140 195,140'],
+        to: turned,
+      },
+      {
+        ...greens,
+        area: [
+          '0,120 97,130 97,206 0,210',
+          '139,120 178,130 178,184 139,184',
+          '226,122 274,122 274,160 226,160',
+        ],
+        keep: ['50,150 97,150 97,206 50,206'],
+        to: cold,
+      },
+    ],
+    'campus:5': [
+      {
+        ...greens,
+        area: ['0,6 102,24 102,108 0,110', '132,36 224,46 224,108 132,108'],
+        keep: ['76,84 100,84 100,108 76,108'],
+        to: cold,
+      },
+    ],
+    'campus:6': [
+      {
+        ...inPane,
+        area: ['0,4 95,18 95,150 0,152', '98,20 152,32 152,146 98,146'],
+        keep: ['86,98 146,98 146,150 86,150'],
+        to: turned,
+      },
+      {
+        ...greens,
+        area: ['0,60 95,60 95,150 0,152', '98,40 152,40 152,146 98,146'],
+        keep: ['86,98 146,98 146,150 86,150'],
+        to: cold,
+      },
+    ],
+    'campus:8': [
+      {
+        ...snowed,
+        area: ['144,0 444,0 444,113 144,113'],
+        keep: ['264,36 352,30 352,100 306,100 264,66'],
+        to: { spring: 'green', summer: 'green', fall: 'fall' },
+      },
+    ],
+    'moments2:3': [
+      {
+        ...petals,
+        sat: 0.2,
+        area: [
+          '0,0 250,0 200,60 200,110 0,120',
+          '0,135 40,125 104,150 104,200 70,215 0,205',
+          '400,126 480,126 480,152 400,152',
+          '496,140 553,140 553,172 496,172',
+        ],
+        to: { summer: 'green', fall: 'fall', winter: 'bare' },
+      },
+    ],
+    'moments2:6': [
+      {
+        ...petals,
+        area: ['0,0 262,0 262,50 220,80 214,96 130,140 0,140', '0,120 200,130 205,190 110,200 100,300 0,300'],
+        keep: ['62,206 172,206 172,310 62,310'],
+        to: turned,
+      },
+      {
+        ...petals,
+        hue: [300, 400],
+        sat: 0.05,
+        val: 0.7,
+        area: ['520,164 553,160 553,262 520,250'],
+        rough: 0.2,
+        to: turned,
+      },
+      {
+        ...greens,
+        area: [
+          '0,100 226,120 226,200 100,300 0,300',
+          '296,140 356,140 356,250 296,250',
+          '508,0 553,0 553,270 508,270',
+        ],
+        keep: ['62,206 226,206 226,310 62,310'],
+        to: cold,
+      },
+    ],
+    'moments2:7': [
+      {
+        ...inPane,
+        area: ['0,0 109,0 109,80 0,80', '136,0 222,0 222,80 136,80', '252,0 304,0 304,78 252,78'],
+        to: turned,
+      },
+      {
+        ...greens,
+        sat: 0.1,
+        area: ['0,0 109,0 109,80 0,80', '136,0 222,0 222,80 136,80', '252,0 304,0 304,78 252,78'],
+        to: cold,
+      },
+    ],
+    'moments3:2': [{ ...greens, area: ['314,20 553,30 553,106 314,106'], to: cold }],
+    'moments3:3': [
+      { ...inPane, area: ['228,0 452,0 440,74 228,48'], to: turned },
+      { ...greens, area: ['420,40 553,40 553,90 440,80'], to: cold },
+    ],
+    // 사는 동네. 어느 달에나 나오므로 잎과 꽃을 그 철로 옮긴다.
+    'regions:1': [
+      {
+        ...greens,
+        area: ['0,0 553,0 553,200 400,216 384,250 334,256 270,280 240,310 0,310'],
+        keep: ['484,160 508,160 508,190 484,190'],
+        to: cold,
+      },
+      { ...petals, area: ['0,160 96,160 96,246 0,246'], to: turned },
+      {
+        ...golds,
+        hue: [34, 62],
+        area: ['0,0 246,0 242,30 200,34 166,68 130,46 96,52 80,108 52,108 50,62 0,94'],
+        to: { spring: 'green', ...turned },
+      },
+    ],
+    'regions:2': [
+      {
+        ...greens,
+        hue: [44, 165],
+        area: [
+          '0,140 26,140 30,172 60,172 60,200 40,206 34,236 18,236 0,214',
+          '184,146 206,136 240,140 240,200 220,206 220,222 206,222 206,206 184,204',
+          '252,158 278,150 300,152 300,206 284,210 280,222 268,222 262,206 252,200',
+          '304,172 334,172 334,204 304,206',
+          '350,170 384,176 384,206 350,204',
+          '504,140 530,128 530,82 553,80 553,216 532,216 532,196 504,196',
+        ],
+        keep: ['520,118 534,118 534,310 520,310', '240,158 256,158 256,200 240,200'],
+        to: cold,
+      },
+    ],
+    'regions:3': [
+      {
+        ...greens,
+        area: ['0,0 553,0 553,300 500,284 430,230 330,200 290,200 160,310 0,310'],
+        keep: ['126,30 162,30 162,72 126,72', '362,158 414,158 414,310 362,310'],
+        to: cold,
+      },
+      {
+        ...petals,
+        hue: [280, 366],
+        area: ['0,180 60,180 140,206 140,226 200,214 200,268 126,310 0,310'],
+        to: turned,
+      },
+      // 자전거 탄 아이의 반팔은 여름에만 어울린다.
+      {
+        hue: [0, 360],
+        sat: 0,
+        val: 0.35,
+        lum: [0.2, 1],
+        area: [
+          '369,197 379,197 378,221 370,223 362,231 357,235 352,235 353,229 359,218 360,214 365,202',
+          '399,197 404,204 410,215 412,223 411,241 406,236 405,217 401,205',
+          '367,249 382,252 380,274 374,274 370,262',
+          '394,255 402,250 402,263 394,263',
+        ],
+        to: { spring: 'sky', fall: 'sky', winter: 'sky' },
+      },
+    ],
+    // 은행잎은 가을에만 노랗다. 길에 떨어진 잎은 다른 철에 길의 색으로 덮는다.
+    'regions:4': [
+      { ...greens, hue: [64, 165], area: ['290,30 480,30 480,200 290,200'], to: { winter: 'snow' } },
+      {
+        ...golds,
+        hue: [24, 64],
+        val: 0.5,
+        area: [
+          `0,0 234,0 206,26 206,34 186,58 162,64 160,86 146,92 134,106 126,124 134,166 130,192 104,200
+            0,200`,
+          '296,128 350,124 366,164 414,176 420,204 380,208 330,216 296,196',
+          '436,166 462,146 494,168 494,200 470,214 440,206',
+          '462,0 553,0 553,156 536,146 490,142 484,112 462,100',
+        ],
+        keep: ['68,150 86,150 86,172 68,172'],
+        to: { spring: 'green', summer: 'green', winter: 'snow' },
+      },
+      {
+        ...golds,
+        hue: [20, 64],
+        area: ['0,274 156,274 186,290 206,262 260,256 260,310 0,310'],
+        to: { spring: 'bare', summer: 'bare', winter: 'snow' },
+      },
+    ],
+    'regions:5': [
+      { ...greens, hue: [54, 165], to: cold },
+      {
+        ...petals,
+        hue: [300, 380],
+        area: ['44,194 96,194 96,224 44,224', '150,190 244,196 244,238 180,232 150,208'],
+        to: turned,
+      },
+    ],
+    'regions:6': [
+      {
+        ...greens,
+        hue: [54, 165],
+        area: [
+          '0,66 40,74 56,130 48,170 30,204 0,210',
+          '0,240 34,240 34,262 0,262',
+          '130,120 162,120 162,138 130,138',
+          '138,178 250,178 250,216 138,232',
+          '300,178 470,178 470,226 400,230 300,214',
+          '398,98 553,70 553,206 516,170 478,140 398,140',
+        ],
+        to: cold,
+      },
+    ],
+    'regions:7': [
+      // 여름 잎은 벚꽃보다 짙다.
+      ...[{ summer: 'green' }, cold].map((to) => ({
+        ...petals,
+        hue: [318, 366],
+        sat: 0.13,
+        lum: [0.35, to.summer ? 1.25 : 0.97],
+        area: [
+          `0,0 306,0 306,28 280,30 276,64 236,60 200,64 200,98 186,112 186,152 130,160 100,176
+            0,176`,
+          '10,180 66,180 66,208 10,208',
+        ],
+        keep: ['74,44 108,44 108,82 74,82', '130,98 148,98 148,126 130,126'],
+        rough: 0.08,
+        to,
+      })),
+      {
+        ...greens,
+        area: [
+          '140,80 553,40 553,170 140,170',
+          '0,176 100,176 116,310 0,310',
+          '160,184 206,184 206,214 160,214',
+        ],
+        keep: ['412,150 446,150 446,176 412,176'],
+        to: cold,
+      },
+    ],
+    // 남해는 눈이 드물다. 가을에만 다랑논이 누렇게 익는다.
+    'regions:9': [
+      { ...greens, to: { fall: 'fall' } },
+      {
+        ...greens,
+        hue: [48, 70],
+        lum: [-0.7, 0.95],
+        area: ['174,170 250,120 430,40 553,44 553,96 400,100 340,176 260,200 180,206'],
+        to: { fall: 'fall' },
+      },
+      {
+        ...petals,
+        hue: [310, 372],
+        area: ['0,180 60,180 106,214 106,310 0,310', '526,150 553,150 553,270 526,270'],
+        to: { fall: 'fall' },
+      },
+    ],
+    'moments3:8': [
+      {
+        ...greens,
+        area: [
+          '0,0 320,0 320,40 226,70 226,120 553,120 553,176 0,190',
+          '0,180 160,186 553,240 553,310 260,310 140,240 0,230',
+        ],
+        to: cold,
+      },
+      { ...petals, area: ['0,218 80,218 124,280 124,310 0,310', '96,178 176,178 176,202 96,202'], to: turned },
+    ],
+    'moments3:9': [
+      {
+        ...greens,
+        hue: [42, 165],
+        area: [
+          '0,0 96,0 96,40 118,52 118,70 74,96 60,130 0,150',
+          '0,182 48,182 48,226 30,242 0,244',
+          '18,248 80,248 80,284 18,284',
+          '146,242 186,242 186,272 146,272',
+          '172,80 200,80 252,130 250,180 210,210 172,190',
+          '192,254 252,254 252,290 192,290',
+          '262,172 312,172 312,200 346,206 346,250 262,246',
+          '350,206 452,206 452,284 262,290 262,262 350,250',
+          '452,78 553,78 553,310 510,310 510,262 474,250 474,200 452,160',
+        ],
+        to: cold,
+      },
+    ],
+    'works:5': [{ ...petals, area: ['498,6 553,0 553,120 500,104'], rough: 0.1, to: turned }],
+    'works:8': [
+      {
+        ...inPane,
+        area: ['0,0 206,0 200,24 176,64 120,92 0,110', '0,186 60,186 84,250 124,300 124,310 0,310'],
+        keep: ['90,60 180,60 180,100 90,100'],
+        to: turned,
+      },
+      {
+        ...greens,
+        area: [
+          '0,96 100,108 100,150 0,160',
+          '264,96 553,96 553,150 264,146',
+          '0,150 553,150 553,310 0,310',
+        ],
+        keep: ['140,236 226,236 226,290 140,290'],
+        to: cold,
+      },
+    ],
+  })
+  // 뒷모습 그림 속 아이는 초등학생 키다. 중학생과 고등학생이 되면 그 아이만 오려 발끝을 붙잡고 키운다.
+  // at 은 발끝, by 는 두 번의 키, hide 는 삐져나올 옛 소매를 덮을 조각 [x, y, 너비, 높이, 옮길 x, y].
+  const growing = {
+    'moments3:6': {
+      at: [275, 254],
+      by: [1.2, 1.34],
+      hide: [
+        [241, 188, 11, 15, 241, 174],
+        [295, 191, 11, 14, 298, 177],
+      ],
+      body: `262,144 261,140 262,137 264,134 266,131 269,129 281,129 284,131 285,134 288,137 288,143 286,146
+        290,149 291,152 293,154 293,159 296,161 298,168 299,172 304,178 308,181 308,185 302,190 297,190
+        295,187 293,187 293,203 289,206 288,228 286,230 285,240 286,245 286,252 285,255 270,255 270,240
+        268,235 265,232 262,214 262,206 257,202 257,188 256,186 247,187 243,182 242,175 250,174 252,168
+        254,163 258,160 258,153 260,150 262,148`,
+    },
+    'moments2:3': {
+      at: [320, 310],
+      by: [1.1, 1.2],
+      hide: [[353, 238, 7, 14, 346, 238]],
+      body: `312,120 303,123 296,131 291,138 289,144 289,152 291,160 293,163 292,170 289,174 285,184 282,194
+        280,203 281,211 284,216 289,221 290,245 293,252 298,253 299,275 300,295 302,310 342,310 342,253
+        348,250 351,244 352,230 356,224 359,214 359,203 355,192 351,182 346,174 346,165 343,161 336,158
+        337,142 334,135 330,128 323,121 318,120`,
+    },
+  }
+  function grownUp(spot, base) {
+    const { at, by, hide, body } = growing[spot.sheet + ':' + (spot.cell + 1)],
+      k = by[spot.tall - 1],
+      c = sheetOf(CW, CH),
+      kid = sheetOf(CW, CH),
+      g = c.getContext('2d'),
+      q = kid.getContext('2d')
+    if (base) g.drawImage(base, 0, 0)
+    else drawCell(g, spot.sheet, spot.cell, 0, 0, CW, CH)
+    q.beginPath()
+    words(body).forEach((p) => q.lineTo(...p.split(',').map(Number)))
+    q.clip()
+    q.drawImage(c, 0, 0)
+    for (const [x, y, w, h, u, v] of hide) g.drawImage(c, x, y, w, h, u, v, w, h)
+    g.imageSmoothingEnabled = false
+    g.drawImage(kid, at[0] * (1 - k), at[1] * (1 - k), CW * k, CH * k)
+    kid.width = 0
+    return c
   }
   const termOf = (m) =>
     m === 3 || m === 4 ? 'spring' : m > 4 && m < 10 ? 'summer' : m > 9 && m < 12 ? 'fall' : 'winter'
@@ -603,27 +1232,46 @@ const {
     }
     return g.getImageData(0, 0, w, h).data
   }
+  // 오래 걸리는 칠은 줄 몇 개마다 쉬어 갈 수 있게(yield) 적는다. 급하면 한 번에 끝낸다.
+  function rush(job) {
+    let r = job.next()
+    while (!r.done) r = job.next()
+    return r.value
+  }
+  // 한 번에 8ms 쯤만 칠하고 화면에 자리를 내준다.
+  const slowly = (job, rest) =>
+    new Promise((done) => {
+      const go = () => {
+        const end = clock() + 8
+        let r = job.next()
+        while (!r.done && clock() < end) r = job.next()
+        if (r.done) done(r.value)
+        else rest(go)
+      }
+      rest(go)
+    })
   const repainted = new Map()
   const stash = (key, made) => {
     repainted.set(key, made)
-    if (repainted.size > 26) repainted.delete(repainted.keys().next().value)
+    trim(repainted, 16)
     return made
   }
-  function seasonal(no, term) {
+  function* leafSteps(no, term) {
     const rules = (leaves[no] || []).filter((r) => r.to[term])
     if (!rules.length || homeTerm[no] === term) return null
     const key = no + term
-    if (repainted.has(key)) return repainted.get(key)
+    if (repainted.has(key)) return recall(repainted, key)
     const c = sheetOf(CW, CH),
       g = c.getContext('2d', { willReadFrequently: true }),
-      pic = gallery[bgName(no)]
-    drawCell(g, pic, no % 9, 0, 0, CW, CH)
+      [sheet, cell] = no >= 0 ? [bgName(no), (no % 9) + 1] : no.split(':')
+    drawCell(g, sheet, cell - 1, 0, 0, CW, CH)
     let made = null
     try {
       const shot = g.getImageData(0, 0, CW, CH),
         d = shot.data,
         n = CW * CH,
         lum = new Float32Array(n)
+      yield
       for (let i = 0; i < n; i++) lum[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255
       // 매끈한 하늘과 자글자글한 꽃잎을 가른다.
       const busy = (i) => {
@@ -645,6 +1293,7 @@ const {
           kept = r.keep && maskOf(r.keep),
           lut = lutOf(r.to[term])
         for (let i = 0; i < n; i++) {
+          if (i % (CW * 12) === 0) yield
           const j = i * 4
           if ((inside && !inside[j + 3]) || (kept && kept[j + 3])) continue
           const R = src[j],
@@ -675,7 +1324,7 @@ const {
     return stash(key, made)
   }
 
-  // 밤 그림뿐인 아이 방과 사무실의 낮. 방에서 보랏빛을 덜어 내고 창밖을 낮으로 바꾼다.
+  // 밤 그림뿐인 사무실의 낮. 방에서 보랏빛을 덜어 내고 창밖을 낮으로 바꾼다.
   // [값, 색] 사이를 이어 붙인 색 사다리
   const ladder = (list) => {
     const stops = list.split(' ').map((v) => {
@@ -692,21 +1341,6 @@ const {
   }
   // 창의 한 점을 낮의 색으로 돌려준다. 창이 아니면 비워 둔다. near 는 햇빛이 드는 창 앞이다.
   const noonViews = {
-    1: () => {
-      const walls = ladder('.1:6d86a6 .165:8aa3bf .215:c2b6bd .27:e3d5ca .34:f4e9da .5:fffaf0'),
-        lamps = ladder('.12:8f93a8 .24:b9b4bb .42:cfcfd2 .7:bcd0dc .95:e4eef2'),
-        sky = ladder('.03:7cc4f2 .09:bfe6fb')
-      return {
-        near: [0.53, 0.3],
-        floor: true,
-        look(u, v, lum, r, gr, b) {
-          const pane = (u > 0.334 && u < 0.517) || (u > 0.5425 && u < 0.718)
-          if (!pane || v <= 0.037 || v >= 0.412 || (u > 0.683 && v > 0.372)) return null
-          const roof = u < 0.375 ? 0.083 : u < 0.672 ? 0.066 : 0.088
-          return v < roof && lum < 0.26 ? sky(v) : (r > b * 1.02 ? lamps : walls)(lum)
-        },
-      }
-    },
     33: () => {
       const gain = [1.13, 1.04, 0.93]
       const sky = ladder('0:86c6ee .12:a9d8f3 .3:d3ecf6 .5:eef4ee'),
@@ -743,18 +1377,19 @@ const {
       }
     },
   }
-  const noonShots = new Map()
-  function noonOf(no) {
-    if (noonShots.has(no) || !inHand.has(bgName(no))) return noonShots.get(no)
-    noonShots.set(no, null)
+  function* noonSteps(no) {
+    const key = 'noon' + no
+    if (repainted.has(key)) return recall(repainted, key)
+    let made = null
     const c = sheetOf(CW, CH),
       g = c.getContext('2d', { willReadFrequently: true })
-    drawCell(g, gallery[bgName(no)], no % 9, 0, 0, CW, CH)
+    drawCell(g, bgName(no), no % 9, 0, 0, CW, CH)
     try {
-      const { near: sun, floor, look, gain = [1.06, 1.02, 0.95] } = noonViews[no](),
+      const { near: sun, look, gain } = noonViews[no](),
         shot = g.getImageData(0, 0, CW, CH),
         d = shot.data
       for (let i = 0; i < CW * CH; i++) {
+        if (i % (CW * 12) === 0) yield
         const u = (i % CW) / CW,
           v = Math.floor(i / CW) / CH,
           [r, gr, b] = [d[i * 4] / 255, d[i * 4 + 1] / 255, d[i * 4 + 2] / 255],
@@ -768,25 +1403,195 @@ const {
           const gray = out[0] * 0.3 + out[1] * 0.59 + out[2] * 0.11,
             pale = clamp((r - b - 0.18) / 0.4) * 0.42
           out = out.map((x, k) => x + (gray * [1.04, 0.99, 0.9][k] - x) * pale)
-          // 바닥에 누운 햇살 두 조각
-          const slant = u + (v - 0.8) * 0.42
-          if (
-            floor &&
-            v > 0.802 &&
-            v < 0.965 &&
-            ((slant > 0.452 && slant < 0.502) || (slant > 0.516 && slant < 0.566))
-          )
-            out = out.map((x, k) => x * [1.2, 1.15, 0.98][k] + 0.045)
           out = out.map((x) => Math.min(1, x) * 255)
         }
         for (let k = 0; k < 3; k++) d[i * 4 + k] = out[k]
       }
       g.putImageData(shot, 0, 0)
-      noonShots.set(no, c)
+      made = c
     } catch {
       // 파일을 바로 연 화면에서는 그림의 색을 읽을 수 없다. 밤 그림으로 둔다.
     }
-    return noonShots.get(no)
+    return stash(key, made)
+  }
+  // 아이 방 그림은 창밖이 거의 저녁이다. 창만 갈아 끼워 밤과 낮을 만든다.
+  // [일곱째 칸보다 왼쪽으로 밀린 만큼, 앞에 놓인 물건을 비킨 창 자리]
+  const roomPanes = [
+    [0, '227,9 404,9 404,142 227,142'],
+    [3, '224,9 401,9 401,142 224,142'],
+    [3, '224,9 401,9 401,130 394,130 394,142 224,142'],
+    [0, '227,9 405,9 405,142 227,142'],
+    [2, '225,9 402,9 402,142 225,142'],
+    [3, '224,9 401,9 401,112 368,112 368,142 224,142'],
+    [0, '227,9 404,9 404,142 227,142'],
+    [2, '301,9 402,9 402,137 301,137'],
+  ]
+  const clipTo = (g, area) => {
+    g.beginPath()
+    words(area).forEach((p) => g.lineTo(...p.split(',').map(Number)))
+    g.clip()
+  }
+  // 창 앞에 아무것도 없는 일곱째 칸(시험 전날)의 밤 창을 옮겨 붙인다.
+  function nightPane(g, cell) {
+    const [shift, area] = roomPanes[cell]
+    g.save()
+    clipTo(g, area)
+    drawCell(g, 'rooms', 6, -shift, 0, CW, CH)
+    g.restore()
+  }
+  // 낮의 창밖은 낮에 그린 여름 거실(1)과 아이 방(4)의 창에서 빌린다. 나무는 그 철의 색이다.
+  function* dayView(g, from, term, x, y, k) {
+    const made = yield* leafSteps('daily:' + from, term)
+    if (made) g.drawImage(made, x, y, CW * k, CH * k)
+    else drawCell(g, 'daily', from - 1, x, y, CW * k, CH * k)
+  }
+  function* roomNoon(cell, term) {
+    const key = 'noon' + cell + term
+    if (repainted.has(key)) return recall(repainted, key)
+    const c = sheetOf(CW, CH),
+      g = c.getContext('2d', { willReadFrequently: true }),
+      [shift, area] = roomPanes[cell],
+      lift = (x) => (x > 1 ? 1 : x * (1.3 - 0.3 * x))
+    drawCell(g, 'rooms', cell, 0, 0, CW, CH)
+    nightPane(g, cell)
+    let made = null
+    try {
+      const shot = g.getImageData(0, 0, CW, CH),
+        d = shot.data
+      for (let i = 0; i < CW * CH; i++) {
+        if (i % (CW * 12) === 0) yield
+        const j = i * 4,
+          r = d[j] / 255,
+          gr = d[j + 1] / 255,
+          b = d[j + 2] / 255,
+          // 벽과 가구에서는 보랏빛을 걷고, 이불처럼 본래 푸른 것은 제 색을 남긴다.
+          blue = clamp((b / (r || 0.001) - 0.98) / 0.22),
+          u = ((i % CW) / CW - 0.57) / 0.42,
+          v = (i / CW / CH - 0.24) / 0.62,
+          // 창 앞이 가장 환하다.
+          near = 237 + 33 * Math.exp(-u * u - v * v),
+          x = lift(r * (1.3 - 0.18 * blue)),
+          y = lift(gr * (1.62 - 0.24 * blue)),
+          z = lift(b * (1 + 0.06 * blue)),
+          gray = x * 0.3 + y * 0.59 + z * 0.11,
+          // 켜 둔 스탠드는 낮이라 노란빛이 옅다.
+          pale = clamp((r - b - 0.3) / 0.5) * 0.5
+        d[j] = (x + (gray * 1.05 - x) * pale) * near
+        d[j + 1] = (y + (gray - y) * pale) * near
+        d[j + 2] = (z + (gray * 0.92 - z) * pale) * near
+      }
+      g.putImageData(shot, 0, 0)
+      for (const [from, x, w, ...at] of [
+        [4, 228, 88, -124, 2, 1.21],
+        [1, 328, 74, -39, -9.5, 1.07],
+      ]) {
+        g.save()
+        clipTo(g, area)
+        g.translate(-shift, 0)
+        g.beginPath()
+        g.rect(x, 14, w, 8)
+        g.rect(x, 30, w, 107)
+        g.clip()
+        yield* dayView(g, from, term, ...at)
+        g.restore()
+      }
+      made = c
+    } catch {
+      // 파일을 바로 연 화면에서는 그림의 색을 읽을 수 없다. 밤 그림으로 둔다.
+    }
+    return stash(key, made)
+  }
+  // 아침 현관. 열린 문 밖만 낮으로 바꾼다.
+  function* doorNoon(term) {
+    const key = 'noon' + term
+    if (repainted.has(key)) return recall(repainted, key)
+    const c = sheetOf(CW, CH),
+      g = c.getContext('2d')
+    yield* dayView(g, 3, term, 0, 0, 1)
+    g.save()
+    clipTo(g, '245,163 318,163 318,227 245,227')
+    cover(g, '#8c98a0', 'screen')
+    g.restore()
+    clipTo(g, '245,55 340,55 318,65 318,163 245,163')
+    yield* dayView(g, 4, term, -69, 44, 1.08)
+    return stash(key, c)
+  }
+  // 낮의 거실. 노을 지는 창밖에서 하늘과 산, 아파트만 낮의 색으로 옮긴다. 나무는 그 철의 색이다.
+  function* livingNoon(term) {
+    const key = 'noonLiving' + term
+    if (repainted.has(key)) return recall(repainted, key)
+    const c = sheetOf(CW, CH),
+      g = c.getContext('2d', { willReadFrequently: true }),
+      // 본래 봄 그림이다. 다른 철로 칠했을 때 색이 바뀌는 자리가 나무다.
+      tree = yield* leafSteps(0, term === 'spring' ? 'summer' : term),
+      read = () => g.getImageData(0, 0, CW, CH)
+    let made = null
+    try {
+      drawCell(g, bgName(0), 0, 0, 0, CW, CH)
+      const raw = read()
+      g.drawImage(tree, 0, 0)
+      const leafy = read(),
+        shot = term === 'spring' ? raw : leafy,
+        [was, leaf, d] = [raw.data, leafy.data, shot.data],
+        glass = maskOf([
+          '179,22 187,22 187,132 176,132',
+          `194,22 263,22 263,205 224,205 223,192 232,186 238,174 241,158 232,146 221,133 211,127 199,130
+            194,127`,
+          '269,22 288,22 288,205 269,205',
+          `296,22 410,19 410,164 399,164 399,174 387,174 376,166 370,170 358,164 358,180 362,205 350,205
+            352,189 350,177 340,167 326,163 312,164 299,170 296,174`,
+          '426,22 459,22 459,132 449,130 442,140 437,149 440,158 437,164 426,164',
+        ]),
+        above = maskOf([
+          `178,20 460,20 460,79 451,79 451,74 440,74 440,81 430,81 430,87 402,87 390,84 380,81 370,78
+            363,76 358,78 350,79 340,81 332,84 320,87 310,89 296,91 178,93`,
+        ]),
+        hill = maskOf([
+          `178,93 296,91 310,89 320,87 332,84 340,81 350,79 358,78 363,76 370,78 380,81 390,84 402,87
+            409,87 409,95 403,97 393,97 393,89 382,89 382,96 373,97 367,90 354,90 354,97 348,98 348,106
+            340,106 339,99 331,91 322,92 320,99 312,99 312,106 303,106 301,100 296,100 287,105 282,98
+            273,98 270,104 258,104 250,100 232,97 178,97`,
+        ]),
+        sky = ladder('.06:5ea6e6 .18:8cc4f0 .3:c4e2f4'),
+        slope = ladder('.3:6f9c90 .45:86b09c .7:a8cbb0'),
+        blocks = ladder('.12:52647f .28:7488a4 .42:9dafc5 .56:c2cfdc .75:e4ebf0 1:ffffff')
+      for (let i = 0; i < CW * CH; i++) {
+        if (i % (CW * 12) === 0) yield
+        const j = i * 4,
+          r = was[j],
+          gr = was[j + 1],
+          b = was[j + 2],
+          lum = (r * 0.3 + gr * 0.59 + b * 0.11) / 255
+        if (!glass[j + 3]) {
+          // 방 안에서는 노을빛을 조금 덜어 낸다.
+          d[j] *= 0.985
+          d[j + 1] *= 1.03
+          d[j + 2] *= 1.07
+          continue
+        }
+        if (leaf[j] !== r || leaf[j + 1] !== gr || leaf[j + 2] !== b) continue
+        let out = null
+        if (above[j + 3]) {
+          const cloud = clamp((lum - 0.7) / 0.2) * 0.85
+          if (lum > 0.36) out = sky(i / CW / CH).map((v) => v + (254 - v) * cloud)
+        } else if (hill[j + 3]) out = lum > 0.25 && slope(lum)
+        // 화분의 잎과 어두운 창틀은 그대로 둔다.
+        else if (lum > 0.16 && !(gr > b * 1.3 && gr > r * 0.85)) out = blocks(lum)
+        if (out) for (let k = 0; k < 3; k++) d[j + k] = out[k]
+      }
+      g.putImageData(shot, 0, 0)
+      made = c
+    } catch {
+      // 파일을 바로 연 화면에서는 그림의 색을 읽을 수 없다. 저녁 그림으로 둔다.
+    }
+    return stash(key, made)
+  }
+  // 낮 그림이 따로 없는 곳의 낮
+  function* noonOf(spot, term) {
+    if (spot.key === 'living') return yield* livingNoon(term)
+    if (!spot.fresh) return noonViews[spot.no] ? yield* noonSteps(spot.no) : null
+    if (spot.sheet === 'rooms') return yield* roomNoon(spot.cell, term)
+    return spot.key === 'door' ? yield* doorNoon(term) : null
   }
   // 겨울 거실의 눈 내리는 창에 한지 문을 닫아, 어느 철에 가도 어울리는 할머니 댁으로 바꾼다.
   const patches = {
@@ -856,13 +1661,14 @@ const {
 
   // ── 배경 ──────────────────────────────────────────────
   // 3x3 장소 그림에서 한 칸. 칸 사이가 번진 두 줄은 잘라 낸다.
-  function drawCell(g, pic, cell, x, y, w, h, shot = [0, 0, 1]) {
-    const cw = pic.naturalWidth / 3 - 4,
-      ch = pic.naturalHeight / 3 - 4
+  function drawCell(g, name, cell, x, y, w, h, shot = [0, 0, 1]) {
+    const from = cellOf(name, cell),
+      cw = from.w - 4,
+      ch = from.h - 4
     g.drawImage(
-      pic,
-      ((cell % 3) * pic.naturalWidth) / 3 + 2 + shot[0] * cw,
-      (Math.floor(cell / 3) * pic.naturalHeight) / 3 + 2 + shot[1] * ch,
+      from.pic,
+      from.x + 2 + shot[0] * cw,
+      from.y + 2 + shot[1] * ch,
       cw * shot[2],
       ch * shot[2],
       x,
@@ -886,13 +1692,14 @@ const {
       late: y >= 5,
       name: s.name,
       area: s.area,
+      sat: !!s.sat,
       // 새 그림의 열(초5–6, 중, 고, 스무 살)과 지금 그림의 열(초3–4, 초5–6, 중, 고)
       now: y < 4 ? 0 : y < 7 ? 1 : y < 10 ? 2 : 3,
       old: y < 2 ? 0 : y < 4 ? 1 : y < 7 ? 2 : 3,
     }
   }
-  // 거실만 달에 따라 그림이 바뀐다. 이야기가 정한 다른 장소는 그대로 두고 잎 색만 옮긴다.
-  function findPlace(place, o) {
+  // 거실은 달에 따라, 거실과 아이 방은 낮과 밤에 따라 그림이 바뀐다. 다른 장소는 잎 색만 옮긴다.
+  function findPlace(place, o, light = '') {
     let key = place === 0 || place == null || place === '' ? 'living' : place
     const m = o.month,
       // 십일월은 아직 눈 대신 단풍이다.
@@ -906,23 +1713,40 @@ const {
     }
     const [lib, cell] = key.split(':')
     if (cell) {
-      const [no, name, glow = 'd'] = spare[lib]?.[cell - 1] || [0, locationNames[0]]
+      // 표에 이름이 있는 그림을 칸 번호로 불러도 그 이름과 빛을 쓴다.
+      const own = Object.values(places).find((row) => row[2] === key)
+      const [no, name, glow = 'd'] =
+        spare[lib]?.[cell - 1] || (own ? [own[1], own[0], own[3]] : [0, locationNames[0]])
       const spot = { key, no, name, art: [lib, cell - 1], glow, light: lightOf[no] }
       return glow === 'l' ? { ...spot, wash: 'lamp', light: 'l' } : spot
     }
     const row = places[key] || places.living
     let [name, no, art, glow, fix = {}] = row
     if (key === 'living') {
-      if (cold) return { key, no: 31, name, light: 'l' }
-      if (m === 3 || m === 4 || m === 11) return { key, no: 0, name, light: 's' }
+      const noon = light === 'day'
+      if (cold && !noon) return { key, no: 31, name, light: 'l' }
+      // 선풍기를 튼 거실은 여름 낮에만 쓴다. 다른 철의 낮에는 노을 진 거실의 창밖만 바꾼다.
+      if (termOf(m) !== 'summer' || /night|dusk/.test(light))
+        return { key, no: 0, name, light: noon ? 'd' : 's', noon }
     }
-    if (key === 'room') art = 'rooms:' + (o.year >= 10 ? 8 : (o.girl ? 1 : 4) + Math.min(o.now, 2))
-    // 수능 전날 밤의 방
-    if (key === 'room' && o.year === 9 && m === 11) art = 'rooms:7'
-    // 눈 덮인 정류장은 겨울에만 어울린다. 다른 철에는 밤거리로 대신한다.
-    if (key === 'busStop' && m < 12 && m > 2) no = 3
+    if (key === 'room' || key === 'roomDay') {
+      const noon = (light === 'day' || (key === 'roomDay' && !/night|dusk/.test(light))) && inHand.has('daily'),
+        // 고3 십일월, 수능을 치르기 전까지는 입고 갈 옷을 걸어 둔 시험 전날 밤의 방이다.
+        eve = !noon && o.year === 9 && m === 11 && !o.sat
+      art = 'rooms:' + (o.year > 9 ? 8 : eve ? 7 : (o.girl ? 1 : 4) + Math.min(o.now, 2))
+      fix = { noon, mood: eve && o.girl ? 'girl' : light === 'dusk' ? 'dusk' : 'night' }
+      if (noon) glow = 'd'
+    }
+    if (key === 'door' && light === 'day') [fix, glow] = [{ ...fix, noon: true }, 'd']
+    // 눈 덮인 옛 정류장은 겨울에만 쓴다. 다른 철에는 새 그림을, 받는 동안에는 밤거리를 보여 준다.
+    if (key === 'busStop') {
+      // 두 그림이 모두 저녁이라, 낮에는 버스가 오는 동네 길을 빌린다. 남해는 남해의 정류장이다.
+      if (light === 'day') return { ...findPlace(o.area === 5 ? 'regions:9' : 'regions:1', o), name }
+      cold ? (art = null) : (no = 3)
+    }
     if (key === 'river' && termOf(m) === 'fall') [art, glow] = ['outing:2', 's']
-    if (key === 'gate' && m !== 3 && m !== 4 && m !== 5) art = null
+    // 봄꽃 핀 교문에는 교복 입은 아이들이 서 있다. 초등학생과 재수생에게는 쓰지 않는다.
+    if (key === 'gate' && ((light !== 'day' && (m < 3 || m > 5)) || o.year < 4 || o.year > 9)) art = null
     const spot = { key, no, name, light: lightOf[no], ...fix }
     if (fix.light) {
       spot.wash = fix.light
@@ -933,6 +1757,7 @@ const {
       const [sheet, i] = art.split(':')
       spot.art = [sheet, i - 1]
       spot.glow = glow
+      if (growing[art] && o.year > 3) spot.tall = o.year < 7 ? 1 : 2
     }
     return spot
   }
@@ -949,48 +1774,62 @@ const {
     const painted = sketches[spot.draw]
     if (painted)
       return { ...spot, sheet: 'sketch', cell: spot.draw, fresh: true, light: spot.glow, wash: '', painted }
-    fetchArt(bgName(spot.no), true)
+    // 옛 그림은 새 그림이 올 때까지만 쓰는 것이라, 그것까지 받느라 새 그림을 늦추지 않는다.
+    if (!listed(spot.art?.[0])) fetchArt(bgName(spot.no), true)
     return { ...spot, sheet: bgName(spot.no), cell: spot.no % 9, fresh: false }
   }
-  const backs = new Map()
-  function backdrop(spot, term, sky) {
+  const backs = new Map(),
+    easels = new Map()
+  // rest 를 주면 틈틈이 칠하고 다 된 때를 알려 준다. 벌여 놓은 칠이 있으면 남은 줄부터 잇는다.
+  function backdrop(spot, term, sky, rest) {
     const wash = [spot.wash, sky].filter(Boolean).join('+')
     const key = [
       spot.sheet + spot.cell,
-      spot.fresh ? '' : term + (spot.noon || '') + (spot.patch || ''),
+      [term, spot.noon, spot.mood, spot.fresh ? spot.tall : spot.patch].join('.'),
       wash,
       spot.shot || '',
     ].join('/')
-    const old = backs.get(key)
-    if (old) {
-      backs.delete(key)
-      backs.set(key, old)
-      return old
+    const old = recall(backs, key)
+    if (old) return old
+    const job = easels.get(key) || paintBack(spot, term, wash)
+    easels.set(key, job)
+    const done = (c) => {
+      easels.delete(key)
+      if (c) backs.set(key, c), trim(backs, 4)
+      return c
     }
-    const c = paintBack(spot, term, wash)
-    if (!c) return null
-    backs.set(key, c)
-    if (backs.size > 6) backs.delete(backs.keys().next().value)
-    return c
+    return rest ? slowly(job, rest).then(done) : done(rush(job))
   }
   // 장소 한 곳을 큰 캔버스에 그린다. 바탕 그림이 아직 없으면 null 이다.
-  function paintBack(spot, term, wash) {
+  function* paintBack(spot, term, wash) {
+    if (!spot.painted && !inHand.has(spot.sheet)) return null
     const c = sheetOf(W, H),
       g = c.getContext('2d')
     g.imageSmoothingEnabled = false
     const lamp = !spot.fresh && spot.no in lampRooms && /lamp|night/.test(wash)
     let dusky = null
-    if (spot.painted) g.drawImage(spot.painted(), 0, 0, W, H)
+    if (spot.painted) g.drawImage(yield* spot.painted(), 0, 0, W, H)
     else {
-      const pic = gallery[spot.sheet]
-      if (!pic || !inHand.has(spot.sheet)) return null
-      const noon = spot.noon && !spot.fresh && !wash.includes('night') && noonOf(spot.no)
-      dusky = lamp && evening(spot.no, term)
-      const painted = noon || dusky || (!spot.fresh && seasonal(spot.no, term))
+      const noon = spot.noon && !wash.includes('night') && (yield* noonOf(spot, term)),
+        room = spot.fresh && spot.sheet === 'rooms' && spot.cell < 8
+      dusky = lamp && (yield* eveningSteps(spot.no, term))
+      const leafy =
+          noon ||
+          dusky ||
+          (yield* leafSteps(spot.fresh ? `${spot.sheet}:${spot.cell + 1}` : spot.no, room ? spot.mood : term)),
+        tall = spot.fresh && spot.tall && grownUp(spot, leafy),
+        painted = tall || leafy
       if (painted) {
         const [x, y, k] = spot.shot || [0, 0, 1]
         g.drawImage(painted, x * CW, y * CH, k * CW, k * CH, 0, 0, W, H)
-      } else drawCell(g, pic, spot.cell, 0, 0, W, H, spot.shot || undefined)
+        if (tall) tall.width = 0
+      } else drawCell(g, spot.sheet, spot.cell, 0, 0, W, H, spot.shot || undefined)
+      if (room && !noon && spot.mood !== 'dusk') {
+        g.save()
+        g.scale(W / CW, H / CH)
+        nightPane(g, spot.cell)
+        g.restore()
+      }
       if (spot.patch && !spot.fresh) patches[spot.patch](g)
     }
     if (!spot.fresh && outside.has(spot.no) && spot.no !== 12) {
@@ -1171,21 +2010,25 @@ const {
     ],
   }
   // 불 켠 저녁의 방. 창밖을 밤으로 바꾸고 벽과 가구에 비친 햇살을 지운다.
-  function evening(no, term) {
+  function* eveningSteps(no, term) {
     const key = 'night' + no + term
-    if (repainted.has(key)) return repainted.get(key)
+    if (repainted.has(key)) return recall(repainted, key)
     const c = sheetOf(CW, CH),
       g = c.getContext('2d', { willReadFrequently: true }),
-      base = seasonal(no, term),
       n = CW * CH
-    drawCell(g, gallery[bgName(no)], no % 9, 0, 0, CW, CH)
+    drawCell(g, bgName(no), no % 9, 0, 0, CW, CH)
     let made = null
     try {
-      const raw = g.getImageData(0, 0, CW, CH).data
+      const raw = g.getImageData(0, 0, CW, CH).data,
+        base = yield* leafSteps(no, term)
       if (base) g.drawImage(base, 0, 0)
       const shot = g.getImageData(0, 0, CW, CH),
         d = shot.data
-      for (const rule of sunlit[no] || []) unshine(raw, d, rule)
+      for (const rule of sunlit[no] || []) {
+        yield
+        unshine(raw, d, rule)
+      }
+      yield
       const m = sheetOf(CW, CH).getContext('2d', { willReadFrequently: true })
       m.scale(CW / W, CH / H)
       if (panes[no]) {
@@ -1200,6 +2043,7 @@ const {
         for (let j = 0; j < n * 4; j += 4)
           if (zone[j + 3] > 127 && !leafy(raw[j], raw[j + 1], raw[j + 2])) leaf[j / 4] = 0
       for (let i = 0; i < n; i++) {
+        if (i % (CW * 40) === 0) yield
         const j = i * 4
         let a = pane[j + 3] / 255
         if (zone && a < 1 && zone[j + 3] > 127) {
@@ -1380,12 +2224,13 @@ const {
       },
       grid = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
     // 네모난 방 안. 안쪽 벽(box)을 마주 보고 선다. look 은 [바탕색, 빛] 을 돌려준다.
-    function room(box, vx, vy, look, steps = 13) {
+    function* room(box, vx, vy, look, steps = 13) {
       const c = sheetOf(SW, SH),
         g = c.getContext('2d'),
         shot = g.createImageData(SW, SH),
         [l, t, r, b] = box
-      for (let y = 0; y < SH; y++)
+      for (let y = 0; y < SH; y++) {
+        if (y % 8 === 0) yield
         for (let x = 0; x < SW; x++) {
           const sides = {
             back: 1,
@@ -1409,12 +2254,15 @@ const {
           for (let n = 0; n < 3; n++) shot.data[i + n] = 255 * Math.min(1, tone[n] * (put * 0.72 + 0.28))
           shot.data[i + 3] = 255
         }
+      }
       g.putImageData(shot, 0, 0)
       return c
     }
     const once = (make) => {
       let c = null
-      return () => (c ||= make())
+      return function* () {
+        return (c ||= yield* make())
+      }
     }
     // 그림 위에 네모를 얹는 붓. tilt 는 옆벽에 걸린 것의 기울기다.
     const brushOn = (c) => {
@@ -1438,14 +2286,14 @@ const {
       )
 
     // 어두운 복도 끝의 아이 방. 문 밑으로 불빛이 샌다.
-    const shutDoor = once(() => {
+    const shutDoor = once(function* () {
       const box = [146, 14, 424, 262],
         door = [226, 48, 354, 262],
         paper = rgb('b9a3c4'),
         wood = rgb('c78a5c'),
         trim = rgb('e6cdb4'),
         plank = rgb('b87a50')
-      const c = room(box, 290, 142, (side, u, v, far, x, y) => {
+      const c = yield* room(box, 290, 142, (side, u, v, far, x, y) => {
         const gap = Math.max(door[0] - u, 0, u - door[2]),
           low = Math.max(0, 262 - v),
           reach = Math.hypot(gap, low * 0.9, far),
@@ -1550,12 +2398,12 @@ const {
     })
 
     // 아파트 엘리베이터 안. 문을 보고 선다.
-    const elevator = once(() => {
+    const elevator = once(function* () {
       const box = [150, 22, 410, 268],
         steel = rgb('b4bccb'),
         warm = rgb('dfae86'),
         stone = rgb('8a7396')
-      const c = room(box, 280, 138, (side, u, v, far, x, y) => {
+      const c = yield* room(box, 280, 138, (side, u, v, far, x, y) => {
         const lamp = Math.exp(-Math.pow((v - 20) / 190, 2)),
           deep = 0.94 - (far / 300) * 0.2,
           light = [0.6 + lamp * 0.5, 0.55 + lamp * 0.47, 0.7 + lamp * 0.27].map((n) => n * deep),
@@ -1637,7 +2485,7 @@ const {
     })
 
     // 센서등이 켜진 현관. 거실 쪽에서 문을 본다.
-    const door = once(() => {
+    const door = once(function* () {
       const box = [170, 20, 396, 246],
         gate = [218, 46, 340, 246],
         paper = rgb('d9bfae'),
@@ -1646,7 +2494,7 @@ const {
         closet = rgb('f0dfca'),
         tile = rgb('cbb9b4'),
         plank = rgb('c58a58')
-      const c = room(box, 282, 132, (side, u, v, far, x, y) => {
+      const c = yield* room(box, 282, 132, (side, u, v, far, x, y) => {
         // 등은 문 바로 앞 천장에 있다. 멀어질수록 보랏빛 저녁이 된다.
         const d = Math.hypot(u - 280, (v - 18) * 0.72, (far - 46) * 1.15),
           lamp = 1.66 / (1 + (d / 112) ** 2),
@@ -1789,8 +2637,8 @@ const {
   })()
 
   // ── 인물 ──────────────────────────────────────────────
-  // 칸마다 가까운 눈 상자, 먼 눈 상자, 정수리, 턱, 아래 끝. 웃느라 감은 눈은 얼굴 가운데만 적는다.
-  // 새 그림은 눈 자리를 모르니 눈을 깜빡이지 않는다. 여기에 줄을 더하면 깜빡인다.
+  // 칸마다 가까운 눈 상자, 먼 눈 상자, 정수리, 턱, 아래 끝.
+  // 웃느라 감은 눈과 눈물 고인 눈은 깜빡이지 않게 얼굴 가운데만 적는다.
   const faces = {
     kids: `217 188 259 223 303 179 332 213 53 300 435 / 207 150 249 183 290 145 319 177 29 268 435 /
       223 155 268 187 305 170 332 201 17 278 435 / 200 136 245 166 287 136 316 165 8 258 435 /
@@ -1819,6 +2667,73 @@ const {
       220 164 261 187 298 153 325 174 16 292 438 / 233 196 273 211 311 190 333 205 16 310 438 /
       214 148 259 178 299 139 329 168 14 272 442 / 217 145 257 173 296 131 324 160 16 268 442 /
       209 144 245 169 286 140 312 165 6 276 442 / 215 134 252 155 290 133 316 156 6 272 442`,
+    home: `215 177 261 208 303 172 331 202 21 296 442 / 233 180 280 212 315 183 345 214 21 292 442 / 224 171
+      271 202 308 178 336 205 22 291 442 / 217 154 263 185 300 154 328 182 21 275 442 / 212 176 258 208 300
+      178 328 209 21 297 442 / 226 175 269 201 304 182 334 207 21 296 442 / 219 168 264 193 299 177 327 201
+      20 292 442 / 217 155 259 178 297 166 325 189 21 286 442`,
+    uneasy: `225 188 272 218 311 180 339 205 22 302 442 / 247 198 291 227 323 192 351 218 22 300 442 / 237
+      185 281 213 320 177 347 205 22 298 442 / 228 166 272 192 308 154 336 180 21 281 442 / 230 190 274 221
+      311 186 338 213 20 305 442 / 237 181 281 209 317 180 345 205 20 298 442 / 235 176 279 200 311 174 339
+      200 20 297 442 / 228 165 272 188 305 163 330 187 25 290 442`,
+    sulky: `206 214 250 238 291 202 320 227 21 305 442 / 236 215 280 239 312 214 340 236 21 302 442 / 223
+      207 267 233 302 201 330 225 21 298 442 / 228 185 272 209 304 179 331 203 22 282 442 / 203 203 247 228
+      284 201 312 223 20 303 442 / 205 196 249 219 282 200 310 221 20 300 442 / 212 187 256 209 286 195 315
+      216 21 300 442 / 212 174 256 195 289 183 316 204 20 294 442`,
+    sleepy: `216 221 260 240 303 210 333 229 21 321 442 / 240 223 288 245 325 218 355 240 21 317 442 / 224
+      204 276 227 315 203 344 223 21 308 442 / 218 191 266 215 303 190 333 213 35 300 442 / 210 208 256 231
+      298 207 329 229 21 315 442 / 231 207 275 227 310 208 339 230 21 315 442 / 219 198 268 218 307 205 333
+      224 20 311 442 / 221 191 264 211 299 198 328 220 33 304 442`,
+    giggle: `222 209 267 241 303 220 332 251 21 321 442 / 240 222 284 251 313 235 341 264 22 327 442 / 232
+      209 279 238 311 224 340 249 22 323 442 / 227 198 271 226 305 212 336 241 21 318 442 / 213 200 260 232
+      295 209 324 244 21 317 442 / 230 199 273 231 296 210 326 241 21 318 442 / 218 193 262 218 297 208 326
+      233 21 316 442 / 234 191 273 215 307 203 336 228 24 315 442`,
+    homefocus: `209 228 252 259 280 235 315 260 30 318 442 / 230 229 276 260 304 238 336 267 21 321 442 /
+      213 220 262 251 292 230 325 260 31 310 442 / 216 212 266 242 294 218 327 247 28 301 442 / 220 210 266
+      240 302 225 330 249 20 317 442 / 225 213 266 240 301 228 329 251 23 322 442 / 229 205 272 232 300 215
+      331 244 22 312 442 / 237 205 281 232 309 214 338 241 30 313 442`,
+    proud: `203 172 248 202 289 166 317 194 21 290 442 / 237 173 280 201 314 177 342 203 21 291 442 / 222
+      156 269 187 305 161 333 188 21 278 442 / 212 146 258 176 296 145 325 172 21 266 442 / 198 168 244 198
+      283 169 312 198 21 294 442 / 220 165 262 192 298 173 327 199 20 292 442 / 217 158 259 185 289 165 319
+      191 20 286 442 / 216 145 257 168 294 158 322 179 20 282 442`,
+    startled: `212 162 262 201 300 158 329 196 21 292 442 / 242 166 288 205 321 166 348 204 21 291 442 / 228
+      151 277 189 313 150 341 188 21 284 442 / 222 141 270 179 306 139 335 178 21 271 442 / 210 163 260 203
+      297 164 326 202 20 296 442 / 233 158 280 195 316 163 345 200 20 296 442 / 227 150 275 187 310 158 338
+      194 20 292 442 / 226 138 271 173 310 147 337 183 21 286 442`,
+    momdad1: `228 183 274 215 304 169 331 196 21 302 442 / 236 183 281 214 309 169 340 197 22 300 442 / 236
+      180 280 206 315 168 345 194 21 306 442 / 243 185 282 212 315 178 340 201 22 312 442 / 242 188 281 212
+      308 173 334 192 20 299 442 / 231 188 276 210 310 173 340 193 21 300 442 / 236 180 287 204 317 170 347
+      189 20 303 442 / 240 187 281 211 314 173 345 194 21 305 442`,
+    momdad2: `214 181 264 210 298 163 330 191 22 302 442 / 230 183 277 212 303 166 336 194 21 304 442 / 223
+      177 271 205 303 165 335 191 21 304 442 / 232 179 282 207 309 170 342 198 21 312 442 / 268 20 301 442 /
+      270 21 301 442 / 277 20 301 442 / 280 20 305 442`,
+    momdad3: `231 186 276 215 304 172 334 199 21 309 442 / 239 187 285 217 311 170 342 199 21 308 442 / 240
+      181 282 208 312 167 340 194 22 310 442 / 242 187 284 213 312 177 343 202 22 315 442 / 241 185 282 216
+      307 169 338 197 21 303 442 / 240 184 285 212 313 166 344 194 21 307 442 / 244 175 286 205 318 164 346
+      190 21 305 442 / 242 182 283 208 315 170 343 194 20 310 442`,
+    momdad4: `226 211 281 238 304 212 335 238 21 315 442 / 234 215 281 240 309 216 341 242 21 322 442 / 232
+      205 275 229 300 212 331 237 21 320 442 / 241 215 284 240 310 221 341 245 21 323 442 / 255 177 298 207
+      322 176 353 203 21 305 442 / 251 181 295 212 319 175 351 203 21 307 442 / 242 170 290 200 320 166 351
+      197 20 309 442 / 256 184 299 211 323 182 356 211 21 317 442`,
+    people1: `266 21 279 442 / 236 182 280 207 304 170 332 193 21 296 442 / 207 161 251 186 286 147 316 172
+      22 280 442 / 234 171 277 196 300 163 332 189 22 280 442 / 226 156 266 183 292 148 321 175 20 275 442 /
+      219 155 259 178 289 140 319 165 20 268 441 / 232 142 276 168 298 134 325 154 20 269 441 / 231 136 275
+      160 295 130 323 150 21 267 441`,
+    people2: `286 22 298 442 / 218 156 261 182 294 145 323 170 22 285 442 / 221 150 263 175 288 143 322 170
+      24 285 442 / 206 148 250 178 282 138 312 165 21 280 442 / 221 159 266 188 295 150 326 177 20 276 442 /
+      217 154 255 177 284 140 316 164 20 283 442 / 225 140 267 166 288 134 322 160 28 273 442 / 268 20 281
+      442`,
+    buddy: `221 166 270 199 316 148 344 180 27 288 442 / 209 158 259 189 302 148 330 178 21 284 442 / 216
+      164 264 195 308 154 336 183 21 287 442 / 212 152 261 181 304 141 332 170 21 278 442 / 216 155 263 185
+      308 147 336 177 21 286 442 / 212 142 259 169 306 141 334 168 21 278 441 / 213 146 260 170 304 143 332
+      166 20 279 441 / 213 137 261 162 303 135 331 157 20 274 441`,
+    buddy2: `213 187 257 211 297 175 329 199 21 301 442 / 233 176 275 199 314 167 342 188 21 295 442 / 231
+      179 271 203 306 170 334 191 22 299 442 / 226 174 266 197 300 168 328 187 21 299 442 / 221 186 266 221
+      301 172 329 202 20 311 442 / 211 169 256 194 297 159 325 185 20 301 442 / 242 217 289 244 328 219 356
+      244 21 320 442 / 256 210 305 237 337 213 369 241 20 322 442`,
+    grown: `212 150 255 178 289 145 316 169 21 259 442 / 215 150 257 177 291 145 319 170 21 259 442 / 212
+      151 255 178 288 145 315 169 21 259 442 / 213 150 256 178 290 143 318 170 21 259 442 / 216 141 256 164
+      281 141 311 165 21 260 441 / 215 141 255 164 280 141 310 165 21 260 442 / 215 141 255 164 279 141 310
+      165 21 260 441 / 212 141 253 164 277 141 307 165 21 260 441`,
   }
   for (const [name, text] of Object.entries(faces))
     faces[name] = text.split('/').map((row) => {
@@ -1833,7 +2748,7 @@ const {
         bot: n[10],
       }
     })
-  // 새로 들어온 그림은 정수리와 발치를 투명도로 재어 쓴다. 잴 수 없으면 흔한 자리로 어림한다.
+  // 온몸 그림은 정수리와 발치를 투명도로 재어 쓴다.
   const sizes = new Map()
   function sizeUp(sheet, idx) {
     const key = sheet + idx
@@ -1843,10 +2758,8 @@ const {
     try {
       const n = 56,
         g = sheetOf(n, n).getContext('2d'),
-        pic = gallery[sheet],
-        w = pic.naturalWidth / 4,
-        h = pic.naturalHeight / 2
-      g.drawImage(pic, (idx % 4) * w + 2, Math.floor(idx / 4) * h + 2, w - 4, h - 4, 0, 0, n, n)
+        { pic, x, y, w, h } = cellOf(sheet, idx)
+      g.drawImage(pic, x + 2, y + 2, w - 4, h - 4, 0, 0, n, n)
       const dots = g.getImageData(0, 0, n, n).data,
         rows = []
       for (let y = 0; y < n; y++) {
@@ -1868,14 +2781,9 @@ const {
     return out
   }
   function faceOf(sheet, idx) {
-    if (sheet !== 'hood') {
-      const known = faces[sheet]?.[idx]
-      if (known) return known
-      const m = sizeUp(sheet, idx) || { top: 18, bot: 436 }
-      return { cx: 258, top: m.top, chin: m.top + 273, bot: Math.min(m.bot, 442) }
-    }
-    const [from, i, dx, dy] = sewing[idx],
-      f = faces[from][i],
+    const worn = sheet === 'sewn' && sewing[idx],
+      { face = [sheet, idx], dx = 0, dy = 0 } = worn || {},
+      f = faces[face[0]]?.[face[1]] || { cx: 258, top: 20, chin: 296, bot: 442 },
       move = (e) => e && [e[0] + dx, e[1] + dy, e[2] + dx, e[3] + dy]
     return {
       near: move(f.near),
@@ -1883,326 +2791,180 @@ const {
       cx: f.cx + dx,
       top: f.top + dy,
       chin: f.chin + dy,
-      bot: 436,
+      bot: worn ? 442 : f.bot,
     }
   }
   // 칸에서 잘라 올 자리. focus 아랫줄은 윗칸 그림이 번져 있어 조금 더 내려 자른다.
   function cellBox(sheet, idx) {
-    const pic = gallery[sheet],
-      w = pic.naturalWidth / 4,
-      h = pic.naturalHeight / 2,
+    const { pic, x, y, w, h } = cellOf(sheet, idx),
       skip = sheet === 'focus' && idx > 3 ? 16 : 4
-    return [(idx % 4) * w + 3, Math.floor(idx / 4) * h + skip, w - 6, h - skip - 1, skip, CELL / w]
+    return [pic, x + 3, y + skip, w - 6, h - skip - 1, skip, CELL / w]
   }
-  // ── 집 옷 ─────────────────────────────────────────────
-  // 중고등학생이 집에서도 교복을 입지 않게 한다. 새 그림이 오기 전에는 후드 차림의 몸에 얼굴만 옮겨 붙인다.
-  // [얼굴 시트, 칸, 옮길 거리 x, y, 오릴 자리, 몸 시트, 칸, 몸을 내릴 거리, 덧칠할 색과 자리]
-  const sewing = {
-    g2smile: [
-      'kids',
-      2,
-      20,
-      -8,
-      `0,0 444,0 444,302 318,302 316,284 300,263 284,274 262,279 254,284 250,300 244,311 234,309 205,294
-        180,281
-       176,266 160,268 152,268 146,284 134,300 128,314 104,322 88,332 78,342 64,342 40,320 0,320`,
-      'kids',
-      1,
-      0,
-    ],
-    g2laugh: [
-      'cheer',
-      2,
-      -12,
-      -12,
-      `0,0 444,0 444,318 345,318 340,292 326,300 300,300 296,304 288,322 270,328 248,325 232,314 213,300
-        211,290
-       190,284 160,274 148,290 142,312 128,326 112,336 98,354 88,370 80,388 73,404 66,416 58,421 34,408
-         8,370 0,340`,
-      'kids',
-      1,
-      14,
-    ],
-    g2worry: [
-      'quiet',
-      2,
-      26,
-      -20,
-      `0,0 444,0 444,330 312,330 316,300 312,274 300,286 280,303 262,316 250,317 238,312 232,326 228,335
-        212,323
-       195,311 178,300 176,280 170,262 150,262 140,276 134,300 120,314 98,326 80,336 66,348 56,356 40,330
-         30,300 0,300`,
-      'kids',
-      1,
-      24,
-      [
-        ['#fbbd93', '246,298 256,288 268,297 268,322 248,322'],
-        ['#d08d6c', '238,277 262,292 274,296 272,303 262,309 250,304'],
-        ['#2a1622', '198,324 198,262 200,234 204,234 203,262 202,324'],
-        ['#2a1622', '271,295 275,295 274,308 272,326 268,326 270,308'],
-      ],
-    ],
-    b2smile: [
-      'kids',
-      6,
-      12,
-      4,
-      `0,0 444,0 444,204 318,204 312,214 302,240 286,260 262,283 238,284 222,277 205,267 188,254 178,243
-        168,226
-       156,222 149,246 148,268 144,268 138,250 124,214 100,190 0,190`,
-      'kids',
-      5,
-      0,
-    ],
-    b2laugh: [
-      'cheer',
-      6,
-      9,
-      -3,
-      `0,0 444,0 444,236 320,236 316,250 304,272 290,288 262,294 240,290 212,282 194,274 176,266 163,256
-        155,262
-       154,294 146,296 134,284 112,274 84,256 0,252`,
-      'kids',
-      5,
-      0,
-    ],
-    b2worry: [
-      'quiet',
-      6,
-      10,
-      -10,
-      `0,0 444,0 444,262 312,262 300,272 284,288 262,306 248,314 234,313 220,307 205,297 190,284 178,268
-        163,268
-       157,257 144,262 133,250 118,222 100,200 0,200`,
-      'kids',
-      5,
-      16,
-      [['#1c1019', '148,247 156,238 164,249 167,262 164,297 158,297 159,262']],
-    ],
-    g3smile: [
-      'kids',
-      3,
-      8,
-      14,
-      `0,0 444,0 444,330 352,330 336,262 300,250 288,262 262,262 244,258 222,248 204,240 190,228 186,262
-        178,274
-       160,290 140,304 118,316 96,328 0,330`,
-      'quiet',
-      3,
-      0,
-    ],
-    g3laugh: [
-      'cheer',
-      3,
-      18,
-      4,
-      `0,0 444,0 444,196 344,196 340,262 312,270 300,271 242,271 222,265 200,256 184,247 178,262 178,296
-        160,316
-       140,322 110,322 88,332 0,340`,
-      'quiet',
-      3,
-      0,
-    ],
-    g3focus: [
-      'focus',
-      3,
-      8,
-      -30,
-      `0,0 444,0 444,262 382,266 377,272 378,300 384,330 368,390 348,390 346,300 343,272 334,284 312,306
-        290,321
-       276,325 262,323 248,314 236,305 222,293 210,280 203,262 188,262 172,272 158,284 140,292 110,296 92,294
-       74,282 62,262 0,262`,
-      'quiet',
-      3,
-      24,
-      [
-        ['#1c1019', '159,257 178,243 196,228 209,228 206,240 202,254 202,265 186,265 172,264'],
-        [
-          '#cd8765',
-          `208,229 212,229 218,243 229,260 243,275 258,287 270,297 262,296 250,292 236,287 222,279 210,271
-            200,265 202,252 206,240`,
-        ],
-        ['#1c1019', '298,291 316,277 320,284 310,293'],
-      ],
-    ],
-    b3smile: [
-      'kids',
-      7,
-      9,
-      12,
-      `0,0 444,0 444,190 324,190 322,214 312,240 296,260 284,274 262,276 246,272 222,262 200,249 186,237
-        176,222
-       161,219 160,240 158,262 152,262 146,248 140,226 120,200 0,200`,
-      'quiet',
-      7,
-      0,
-    ],
-    b3laugh: [
-      'cheer',
-      7,
-      4,
-      6,
-      `0,0 444,0 444,222 336,222 334,240 322,266 306,280 262,281 240,275 212,267 194,260 180,250 169,254
-        164,270
-       155,282 140,268 112,258 80,240 0,240`,
-      'quiet',
-      7,
-      0,
-    ],
-    b3focus: [
-      'focus',
-      7,
-      -6,
-      -20,
-      `0,0 444,0 444,262 352,262 336,280 314,300 298,312 284,322 272,331 258,331 240,323 226,312 212,299
-        200,284
-       191,268 186,260 166,260 161,252 157,246 130,230 0,230`,
-      'quiet',
-      7,
-      18,
-      [
-        ['#cd8765', '162,232 181,232 185,245 192,258 203,272 196,269 187,259 181,247 162,247'],
-        ['#1c1019', '157,237 163,237 162,256 160,286 155,288 158,262'],
-      ],
-    ],
+  // ── 갈아입기 ──────────────────────────────────────────
+  // 표정 그림은 한 표정에 옷이 한 벌뿐이고 손에 휴대폰이나 종이를 들고 있기도 하다. 그래서 집 옷, 교복,
+  // 출근 옷을 빈손으로 입은 몸에 얼굴만 옮겨 붙인다. 한 벌마다 몸 시트와 칸, 얼굴 시트와 칸,
+  // 얼굴을 옮길 거리 x y, 왼쪽에서 오른쪽으로 가는 이음선의 점들을 적는다. 선 위가 얼굴이다.
+  const sewing = {}
+  for (const row of `
+    home 0 giggle 0 6 -11 0,314 68,314 72,300 80,294 104,292 134,278 150,278 178,320 204,332 228,356 240,356
+    252,352 258,340 266,340 340,266 360,256 442,254 / home 1 giggle 1 10 -14 0,382 64,382 88,386 96,392
+    112,374 132,376 144,366 158,368 164,362 180,362 192,364 198,370 212,370 224,382 264,386 270,374 296,358
+    306,338 306,324 336,296 442,298 / home 2 giggle 2 4 -6 0,266 60,266 88,284 98,284 106,276 128,284
+    146,284 176,312 174,318 186,330 200,334 220,348 234,368 262,364 282,340 288,324 296,316 312,314 338,288
+    360,286 370,280 442,280 / home 3 giggle 3 16 -20 0,276 66,276 88,280 96,286 122,280 154,282 158,278
+    178,278 198,260 206,260 212,276 232,296 232,306 256,332 268,332 284,314 300,304 336,302 354,286 378,286
+    390,280 442,280 / home 4 giggle 4 16 3 0,272 146,272 166,278 188,274 226,322 228,334 242,348 252,350
+    278,330 290,330 300,324 328,290 442,290 / home 5 giggle 5 22 8 0,320 138,320 154,328 168,342 188,344
+    192,336 224,334 240,338 260,330 270,334 302,334 340,296 442,296 / home 6 giggle 6 16 -2 0,268 158,268
+    172,282 190,288 242,342 254,342 276,326 294,322 336,284 442,284 / home 7 giggle 7 11 -5 0,274 154,274
+    174,290 182,290 198,300 242,344 264,344 286,314 306,314 312,304 318,304 338,284 442,284 / home 0 proud 0
+    11 4 0,328 86,328 100,296 108,296 114,290 140,290 168,274 204,278 232,300 300,304 312,290 326,284
+    330,262 338,250 362,232 376,228 442,228 / home 1 proud 1 0 9 0,286 76,284 80,288 102,288 110,296 158,298
+    168,308 198,308 214,318 238,318 262,308 274,308 294,312 318,336 442,336 / home 2 proud 2 -2 11 0,260
+    66,260 82,268 90,278 134,274 168,286 186,282 214,290 234,290 240,296 266,298 272,294 298,296 304,292
+    352,234 442,236 / home 3 proud 3 2 6 0,268 90,270 94,264 130,254 152,256 168,252 188,256 198,266 238,266
+    264,284 300,290 360,258 442,258 / home 4 proud 4 16 10 0,286 172,288 182,278 190,278 202,282 246,324
+    256,328 282,328 296,310 442,310 / home 5 proud 5 8 7 0,270 162,270 170,258 184,256 232,304 256,310
+    442,310 / home 6 proud 6 10 6 0,278 184,280 200,292 224,294 234,304 442,304 / home 7 proud 7 4 4 0,270
+    158,270 164,260 164,248 174,246 186,250 224,288 234,286 254,294 442,296 / home 1 startled 1 -4 3 0,288
+    68,290 76,278 108,274 124,260 146,258 166,244 184,260 212,268 224,290 236,290 250,304 284,302 326,342
+    442,342 / home 2 startled 2 -6 10 0,268 62,268 78,274 90,258 104,258 114,246 124,246 136,236 152,234
+    168,256 192,256 202,270 216,270 228,282 238,282 258,298 278,304 294,302 322,272 342,266 352,256 442,256
+    / home 5 startled 5 -11 3 0,280 166,280 170,276 170,262 176,256 184,256 210,290 222,296 230,294 244,306
+    262,302 270,308 442,308 / home 6 startled 6 -10 2 0,278 156,278 162,282 204,282 218,276 244,302 260,298
+    276,304 442,304 / home 3 startled 3 -5 3 0,80 106,80 138,52 142,64 164,80 166,92 166,106 144,132 146,164
+    140,172 140,182 148,190 146,206 150,216 164,240 202,250 242,286 272,278 298,280 342,224 442,224 / home 7
+    startled 7 -7 -1 0,286 158,286 164,290 208,290 238,300 266,292 280,296 442,296 / home 0 quiet 1 13 -5
+    0,320 82,320 116,282 130,276 138,282 158,284 174,296 196,298 202,292 218,290 222,294 234,292 248,304
+    300,300 330,268 340,244 342,224 356,206 370,214 442,214 / home 1 quiet 2 22 7 0,278 72,278 84,262
+    140,264 158,252 172,252 206,268 214,296 242,330 250,326 294,326 310,330 332,344 442,342 / startled 2
+    quiet 3 7 -9 0,248 68,248 88,252 98,242 108,216 122,214 130,222 160,224 174,244 198,246 206,258 212,258
+    248,294 278,304 288,288 318,284 326,276 328,258 350,230 360,234 442,234 / home 4 quiet 5 30 9 0,272
+    146,272 160,274 166,280 208,278 242,310 266,312 284,312 288,308 442,308 / home 5 quiet 6 30 14 0,270
+    164,270 170,256 178,254 192,268 210,312 234,338 258,326 278,332 442,332 / startled 6 quiet 7 18 17 0,270
+    164,270 172,250 184,244 198,258 212,286 234,282 254,302 270,298 288,306 442,306 / home 1 cheer 2 16 20
+    0,438 66,438 78,418 84,396 100,374 100,366 118,356 146,322 168,322 190,314 204,302 206,290 216,290
+    230,302 236,302 244,332 258,338 280,358 286,358 314,334 352,336 358,342 442,342 / home 5 cheer 6 10 27
+    0,314 150,314 162,316 170,324 204,322 216,334 230,338 276,332 442,332 / startled 1 home 1 4 -6 0,284
+    64,284 70,290 80,290 92,282 116,288 148,288 158,276 172,274 176,282 192,280 202,296 224,296 240,310
+    252,298 286,298 330,340 442,340 / startled 2 home 2 5 -13 0,248 108,250 114,244 124,244 142,222 154,220
+    174,246 200,250 246,286 260,284 278,294 302,290 320,274 342,274 348,268 442,268 / startled 5 home 5 8 -4
+    0,264 170,264 180,254 192,252 234,294 246,294 258,304 442,306 / startled 6 home 6 10 1 0,280 184,280
+    198,290 228,292 234,298 248,296 254,300 268,296 280,302 442,302 / startled 1 uneasy 1 -1 -6 0,284 68,284
+    74,280 84,284 94,272 122,278 128,272 154,270 164,260 184,256 200,260 208,268 210,286 236,308 250,310
+    288,298 330,340 442,340 / startled 2 uneasy 2 -1 -9 0,386 28,386 44,362 56,364 78,334 90,308 102,302
+    130,270 186,272 200,286 216,292 250,292 268,308 276,304 284,290 300,294 310,306 324,308 344,306 378,290
+    442,290 / startled 5 uneasy 5 4 -14 0,260 164,260 174,250 184,250 202,260 254,314 266,304 442,306 /
+    startled 6 uneasy 6 -3 -4 0,252 154,252 164,240 182,240 250,316 256,316 272,300 442,302 / startled 1
+    sleepy 1 -2 -26 0,264 54,264 62,258 74,266 94,234 108,234 136,252 154,252 168,238 178,238 198,256
+    232,272 252,266 304,274 340,238 442,234 / startled 2 sleepy 2 6 -23 0,224 70,224 88,248 98,250 108,250
+    118,238 148,234 168,246 182,246 188,252 208,244 222,254 224,262 242,260 274,266 300,266 314,254 352,260
+    442,258 / startled 5 sleepy 5 8 -16 0,268 172,268 182,252 190,252 196,258 216,254 238,270 270,278
+    294,278 316,256 328,252 340,256 442,256 / startled 6 sleepy 6 10 -18 0,246 148,246 160,256 168,256
+    182,242 204,260 220,254 230,264 250,264 268,272 284,272 306,256 316,256 328,264 442,264 / startled 1
+    giggle 1 17 -22 0,282 62,282 84,262 102,262 126,274 134,282 138,298 152,298 166,286 178,300 198,310
+    218,308 236,318 250,318 268,306 282,306 290,312 316,312 344,284 356,278 366,258 442,258 / startled 2
+    giggle 2 17 -21 0,276 64,276 72,270 82,270 86,264 104,268 114,258 132,262 174,260 186,248 194,248
+    208,252 218,262 220,278 228,288 250,310 258,310 262,306 318,300 340,282 344,272 356,270 364,260 380,256
+    442,256 / startled 5 giggle 5 28 -12 0,280 180,280 184,264 192,260 202,262 212,272 214,282 244,312
+    254,308 312,312 346,278 442,278 / startled 6 giggle 6 22 5 0,274 164,274 178,284 204,288 250,332 264,322
+    286,326 298,316 318,316 342,292 442,292 / startled 1 proud 1 4 0 0,284 68,284 78,274 88,276 98,266
+    118,266 132,252 148,258 184,252 192,260 194,282 212,300 214,308 252,314 274,300 316,300 336,278 354,242
+    442,240 / startled 2 proud 2 7 3 0,316 46,316 78,324 102,300 120,302 142,282 190,270 216,270 230,274
+    240,284 256,282 284,292 306,284 326,284 336,274 338,262 346,252 346,236 352,226 360,226 368,234 442,234
+    / startled 5 proud 5 16 2 0,286 196,286 214,294 226,306 244,310 262,304 276,308 442,308 / startled 6
+    proud 6 16 4 0,284 212,284 220,286 234,300 250,298 272,306 442,306 / momdad1 0 momdad4 4 -5 3 0,332
+    36,332 40,328 62,332 90,318 116,324 146,302 168,300 184,304 192,296 202,300 226,298 248,310 282,308
+    298,318 316,316 328,308 356,308 364,316 376,316 390,326 442,326 / momdad1 1 momdad4 5 2 5 0,300 142,300
+    154,290 168,288 180,296 192,296 200,304 214,304 222,312 256,308 268,316 286,314 296,320 442,320 /
+    momdad1 2 momdad4 6 11 -2 0,282 172,282 180,286 192,278 222,308 246,310 272,330 280,330 298,312 442,314
+    / momdad1 3 momdad4 7 7 -5 0,280 176,282 190,274 224,314 238,316 248,326 262,330 272,330 288,318 294,324
+    302,320 442,320 / momdad4 4 momdad1 0 7 0 0,330 44,330 52,326 68,332 100,324 108,318 122,322 144,300
+    174,298 188,302 196,294 204,294 212,298 230,296 252,308 270,306 280,312 302,312 312,320 314,332 332,352
+    358,348 368,342 376,348 442,348 / momdad4 5 momdad1 1 -1 -3 0,298 142,298 150,288 204,282 214,284
+    234,304 254,304 274,312 282,308 292,314 442,314 / momdad4 6 momdad1 2 -11 1 0,282 160,282 172,286
+    182,280 210,308 242,314 258,330 268,330 286,314 442,316 / momdad4 7 momdad1 3 -6 8 0,286 170,286 182,278
+    218,320 236,320 256,338 264,338 280,326 288,330 442,328 / momdad4 4 momdad2 0 7 3 0,330 44,330 48,326
+    70,330 98,316 120,322 138,306 154,300 194,304 200,298 220,300 236,296 254,308 272,306 284,314 292,310
+    306,314 318,334 318,346 330,354 348,354 362,360 442,360 / momdad4 5 momdad2 1 6 -2 0,298 156,298 160,288
+    178,276 188,280 206,276 218,288 228,288 234,294 242,292 274,312 442,314 / momdad4 6 momdad2 2 -7 1 0,282
+    180,282 224,318 244,326 268,326 286,312 294,316 442,316 / momdad4 7 momdad2 3 -8 6 0,286 176,288 196,308
+    212,310 236,330 260,338 290,324 442,326 / momdad4 4 momdad3 0 9 -5 0,330 44,330 54,326 66,342 114,334
+    126,324 170,330 182,316 188,296 212,276 222,276 248,300 260,298 278,310 294,308 316,316 336,316 358,308
+    368,320 384,318 394,330 442,330 / momdad4 5 momdad3 1 -5 -8 0,292 138,292 182,284 204,290 222,304
+    256,302 268,312 282,308 292,314 442,314 / momdad4 6 momdad3 2 -12 4 0,286 168,288 176,284 194,294
+    222,320 240,322 260,338 270,338 284,322 442,322 / momdad4 7 momdad3 3 -7 3 0,286 170,288 180,284 188,286
+    212,310 234,318 250,334 264,334 280,326 442,326 / buddy 4 buddy2 2 2 -9 0,282 194,280 210,296 244,296
+    254,292 274,304 442,304 / buddy2 5 buddy 5 0 24 0,296 164,296 174,308 204,306 236,314 256,310 262,302
+    276,302 292,310 442,310 / buddy2 5 buddy 6 -1 23 0,290 170,290 208,314 240,314 244,308 256,310 262,302
+    292,310 442,310 / buddy2 5 buddy2 7 -10 8 0,294 166,294 170,304 182,304 204,316 220,316 248,356 268,354
+    282,346 442,346 / buddy2 5 buddy2 2 -13 13 0,294 168,294 180,298 204,318 224,318 250,344 266,344 270,348
+    278,342 442,342 / buddy2 5 buddy2 3 -7 12 0,302 168,302 172,306 182,304 204,318 236,318 248,330 276,338
+    442,336 / buddy2 5 buddy 1 1 0 0,318 160,318 200,304 218,304 230,306 250,322 262,322 268,308 276,302
+    292,310 442,310 / buddy2 5 buddy 2 -18 10 0,340 134,340 146,328 160,328 194,298 230,304 256,296 284,306
+    280,336 286,342 442,344 / buddy2 5 buddy2 6 -10 3 0,324 142,324 144,328 224,324 242,342 258,338 276,348
+    442,348 / buddy 1 buddy2 6 -5 -12 0,318 138,318 170,308 198,312 214,306 228,308 246,326 272,314 294,328
+    314,332 442,332 / buddy 5 buddy2 7 -8 -17 0,270 168,270 170,278 218,292 256,330 268,328 282,318 296,322
+    442,322 / buddy 4 buddy2 7 -8 -7 0,264 168,264 182,252 190,252 200,262 202,290 250,338 274,328 278,332
+    442,332`.split('/')) {
+    const [body, at, face, from, dx, dy, ...seam] = words(row)
+    sewing[[body, at, face, from].join(' ')] = {
+      body: [body, +at],
+      face: [face, +from],
+      dx: +dx,
+      dy: +dy,
+      seam,
+    }
   }
-  // 몸 쪽의 본. front 는 얼굴 앞으로 다시 덮는 후드, off 는 몸에서 떼어 낼 원래 머리, dye 는 물들일 옷이다.
-  const patterns = {
-    kids1: {
-      front: `58,444 60,434 64,420 72,404 80,397 72,388 66,376 68,356 76,336 86,326 100,319 104,298 110,291
-        122,285
-              140,281 164,281 180,287 200,297 216,307 232,319 244,328 254,334 264,336 276,335 272,328
-              266,320 268,306
-              272,297 280,299 292,304 304,308 310,318 316,323 326,322 334,330 343,342 344,352 352,360
-              362,378 374,402
-              382,424 386,444`,
-      neck: '198,232 240,262 272,274 270,300 266,320 272,332 262,338 250,335 230,320 204,302 198,298',
-      dye: ['#7f9fcd', '0,0 444,0 444,444 0,444'],
-    },
-    kids5: {
-      off: `0,0 444,0 444,284 262,284 247,279 232,272 215,265 200,255 188,243 177,226 168,224 160,240
-        159,258 160,266
-            159,278 148,274 0,270`,
-      dye: [
-        '#5476c4',
-        `0,444 0,266 148,266 159,277 160,291 180,297 200,308 224,323 240,334 246,326 243,318 246,298
-          252,288 444,284
-         444,444`,
-      ],
-    },
-    quiet3: {
-      front: `54,444 58,420 64,395 66,383 62,370 62,350 66,336 80,322 86,305 92,290 102,277 112,274 160,275
-        178,281
-              200,292 220,306 240,322 262,342 284,342 270,330 274,310 278,299 290,299 302,305 318,305
-              334,311 346,325
-              352,339 364,351 371,366 369,376 380,387 396,409 412,440 412,444`,
-    },
-    quiet7: {
-      off: `0,0 444,0 444,268 292,268 262,262 240,256 215,246 192,232
-          182,214 164,214 158,266 148,270 0,268`,
-    },
-  }
+  // 갈아입은 그림은 몸과 얼굴 두 칸으로 되어 있다. 얼굴이 뒤에 온다.
+  const partsOf = ([sheet, idx]) => (sheet === 'sewn' ? [sewing[idx].body, sewing[idx].face] : [[sheet, idx]])
   const PADX = 14
-  const trace = (g, text, dx, dy) => {
-    for (const [i, p] of words(text).entries()) {
-      const [x, y] = p.split(',').map(Number)
-      g[i ? 'lineTo' : 'moveTo'](PADX + x + dx, y + dy)
-    }
-    g.closePath()
-  }
   function pasteCell(g, name, i, dx = 0, dy = 0) {
-    const [sx, sy, sw, sh, skip, k] = cellBox(name, i)
-    g.drawImage(gallery[name], sx, sy, sw, sh, PADX + 3 * k + dx, skip * k + dy, sw * k, sh * k)
+    const [pic, sx, sy, sw, sh, skip, k] = cellBox(name, i)
+    g.drawImage(pic, sx, sy, sw, sh, PADX + 3 * k + dx, skip * k + dy, sw * k, sh * k)
   }
-  function stitch(g, key) {
-    const [sheet, idx, dx, dy, face, body, at, low, mend = []] = sewing[key],
-      { front, off, neck, dye } = patterns[body + at]
-    const cloth = sheetOf(g.canvas.width, g.canvas.height),
-      c = cloth.getContext('2d')
-    if (dye) {
-      c.fillStyle = INK
-      c.fillRect(0, 0, cloth.width, cloth.height)
-    }
-    pasteCell(c, body, at, 0, low)
-    if (dye) {
-      // 자란 아이는 어릴 때와 다른 색 후드를 입는다. 밝기와 주름은 그대로 둔다.
+  function stitch(g, { body, face, dx, dy, seam }) {
+    const top = sheetOf(g.canvas.width, g.canvas.height),
+      h = top.getContext('2d'),
+      above = new Path2D(`M${-PADX},0V${seam[0].split(',')[1]}L${seam.join('L')}H${CELL + PADX}V0Z`)
+    pasteCell(g, ...body)
+    pasteCell(h, ...face, dx, dy)
+    for (const [c, rule] of [
+      [g, 'destination-out'],
+      [h, 'destination-in'],
+    ]) {
       c.save()
-      c.beginPath()
-      trace(c, dye[1], 0, low)
-      c.clip()
-      c.globalCompositeOperation = 'color'
-      c.fillStyle = dye[0]
-      c.fillRect(0, 0, cloth.width, cloth.height)
+      c.translate(PADX, 0)
+      c.globalCompositeOperation = rule
+      c.fill(above)
       c.restore()
-      c.globalCompositeOperation = 'destination-in'
-      pasteCell(c, body, at, 0, low)
     }
-    const put = (draw, area, x, y, flip) => {
-      g.save()
-      g.beginPath()
-      if (flip) g.rect(0, 0, cloth.width, cloth.height)
-      trace(g, area, x, y)
-      g.clip(flip ? 'evenodd' : 'nonzero')
-      draw()
-      g.restore()
-    }
-    const wear = () => g.drawImage(cloth, 0, 0)
-    if (off) put(wear, off, 0, low, true)
-    else if (neck) {
-      g.beginPath()
-      trace(g, neck, 0, low)
-      g.fillStyle = '#fbbd93'
-      g.fill()
-      g.fillStyle = '#2a1622'
-      g.fillRect(PADX + 198, 240 + low, 4, 60)
-    } else wear()
-    put(() => pasteCell(g, sheet, idx, dx, dy), face, dx, dy)
-    for (const [col, area] of mend) {
-      g.beginPath()
-      trace(g, area, 0, 0)
-      g.fillStyle = col
-      g.fill()
-    }
-    if (front) put(wear, front, 0, low)
+    // 이은 자리가 비치지 않게 두 조각의 가장자리를 더한다.
+    g.globalCompositeOperation = 'lighter'
+    g.drawImage(top, 0, 0)
+    g.globalCompositeOperation = 'source-over'
   }
   const baked = new Map()
   // 인물 한 칸에 그림자, 장소의 빛, 눈꺼풀, 홍조까지 얹어 구워 둔다. 매 장면 다시 칠하지 않는다.
   function bake(
     sheet,
     idx,
-    { tint = '', lids = 0, blush = false, tear = false, sigh = false, sweat = false, rim = '' } = {},
+    { tint = '', lids = 0, blush = false, tear = false, rim = '' } = {},
   ) {
-    const key = [sheet, idx, tint, lids, blush, tear, sigh, sweat, rim].join()
-    const old = baked.get(key)
-    if (old) {
-      baked.delete(key)
-      baked.set(key, old)
-      return old
-    }
+    const key = [sheet, idx, tint, lids, blush, tear, rim].join()
+    const old = recall(baked, key)
+    if (old) return old
     const c = sheetOf(Math.ceil(CELL) + PADX * 2, Math.ceil(CELL)),
       g = c.getContext('2d')
-    if (sheet === 'hood') stitch(g, idx)
+    if (sheet === 'sewn') stitch(g, sewing[idx])
     else pasteCell(g, sheet, idx)
     const f = faceOf(sheet, idx)
     if (f.near && lids) {
-      const thin = glasses.has(sheet === 'hood' ? sewing[idx][0] + sewing[idx][1] : sheet + idx)
+      const thin = glasses.has(partsOf([sheet, idx]).at(-1).join(''))
       for (const [i, eye] of [f.near, f.far].entries()) shutEye(g, eye, lids, i, thin)
-      if (sheet + idx === 'family1') {
-        // 눈꺼풀에 가려진 안경 윗테를 다시 긋는다.
-        g.save()
-        g.translate(PADX, 0)
-        g.lineWidth = 2.8
-        g.strokeStyle = '#5a2130'
-        g.stroke(
-          new Path2D('M216 186Q219 173 232 171.5L258 169.5Q270 170 275 180M297 178Q298 165 306 161L318 159'),
-        )
-        g.restore()
-      }
     }
     if (f.near && blush) for (const [i, eye] of [f.near, f.far].entries()) redden(g, eye, i)
-    if (sigh && lips[sheet + idx]) downturn(g, lips[sheet + idx])
     if (f.near && tear) weep(g, f.near)
-    if (f.near && sweat) sweatDrop(g, f.near)
     if (tint) {
       const m = sheetOf(c.width, c.height),
         t = m.getContext('2d')
@@ -2230,14 +2992,18 @@ const {
     g.globalAlpha = 0.26
     g.drawImage(shade, -9, 6)
     baked.set(key, c)
-    if (baked.size > 28) baked.delete(baked.keys().next().value)
+    trim(baked, 20)
     return c
   }
   // 눈꺼풀. 1 반쯤, 2 감음. 살색을 가장자리가 번지게 덮고 속눈썹을 다시 긋는다.
   // 안경 낀 얼굴은 테가 지워지지 않게 좁게 덮는다.
   const glasses = new Set(
-    words(`kids6 kids7 quiet6 quiet7 cheer7 phone2 phone3 phone6 phone7 focus6 focus7 family1 family3
-      family4 family5 years1 years3 years6 years7`),
+    words(`kids:67 quiet:67 cheer:7 phone:2367 focus:67 family:1345 years:1367 momdad1:1357 momdad2:1357
+      momdad3:1357 momdad4:1357 people1:5 people2:4 buddy2:0123 grown:4567 home:567 uneasy:567 sulky:567
+      sleepy:567 giggle:567 homefocus:567 proud:567 startled:567`).flatMap((row) => {
+      const [sheet, cells] = row.split(':')
+      return [...cells].map((i) => sheet + i)
+    }),
   )
   function softPatch(g, x, y, w, h, soft, col, hardFoot) {
     const m = sheetOf(Math.ceil(w), Math.ceil(h)),
@@ -2353,44 +3119,6 @@ const {
     g.drawImage(thin, 0, 0)
     g.restore()
   }
-  // 웃는 그림밖에 없는 얼굴을 걱정하는 얼굴로 바꾼다. 입을 살색으로 덮고 처진 입을 그린다.
-  const lips = { family1: [258, 226, 58, 30] }
-  function downturn(g, [x, y, w, h]) {
-    g.drawImage(g.canvas, PADX + x, y + h + 1, w, 4, PADX + x, y, w, h)
-    g.save()
-    g.translate(PADX + x, y)
-    g.fillStyle = '#ee9d82'
-    g.globalAlpha = 0.75
-    g.beginPath()
-    g.ellipse(w * 0.52, h * 0.68, 11, 3, -0.06, 0, 7)
-    g.fill()
-    g.globalAlpha = 1
-    g.strokeStyle = '#35161f'
-    g.lineWidth = 3
-    g.beginPath()
-    g.moveTo(w * 0.2, h * 0.66)
-    g.quadraticCurveTo(w * 0.52, h * 0.26, w * 0.86, h * 0.54)
-    g.stroke()
-    g.restore()
-  }
-  // 난감한 웃음에는 관자놀이에 땀 한 방울.
-  function sweatDrop(g, [x0, y0]) {
-    const x = PADX + x0 - 15,
-      y = y0 - 9
-    const drop = (r, col) => {
-      g.fillStyle = col
-      g.beginPath()
-      g.moveTo(x, y - 9 - r)
-      g.quadraticCurveTo(x + 6 + r, y + 3, x + 5 + r, y + 8)
-      g.arc(x, y + 8, 5 + r, 0, Math.PI)
-      g.quadraticCurveTo(x - 6 - r, y + 3, x, y - 9 - r)
-      g.fill()
-    }
-    drop(2.4, '#5b86b8')
-    drop(0, '#cfe8fb')
-    g.fillStyle = '#ffffff'
-    g.fillRect(x - 3, y + 4, 3, 5)
-  }
   function weep(g, [x0, , , y1]) {
     const x = PADX + x0 + 9
     g.fillStyle = '#9fd4f5'
@@ -2429,19 +3157,24 @@ const {
     }
     g.restore()
   }
+  // 담임은 학교에만 있다. 학원 선생님, 체육관 코치, 집에 온 과외 선생님은 저마다 다른 사람이다.
+  // 전화는 우리 집에서 받으니 누가 걸었는지만 본다.
+  const teachers = [
+    ['academy academyDesk bootcamp liveClass hall', ['people1', 4]],
+    ['gym field', ['people2', 2]],
+    ['door kitchen living room desk', ['family', 4]],
+  ].map(([row, cell]) => [new Set(words(row)), cell])
+  const otherTeacher = ({ key, caller }) => !caller && teachers.find(([places]) => places.has(key))?.[1]
   // 배역의 그림 후보. 앞의 것일수록 좋고, 아직 없으면 다음 것을 쓴다.
   const people = {
-    teacher: { art: () => [['family', 5]], sad: () => [['people1', 5]] },
+    teacher: {
+      art: (o, t) => [otherTeacher(t) || ['family', 5]],
+      sad: (o, t) => (otherTeacher(t) ? [] : [['people1', 5]]),
+    },
     teacherM: { art: () => [['people1', 4]] },
     tutor: { art: () => [['family', 4]] },
     crush: { art: (o) => [['family', o.girl ? 6 : 7]] },
-    friend: {
-      art: (o) => [
-        ['buddy', o.now + (o.girl ? 0 : 4)],
-        ['family', o.girl ? 7 : 6],
-      ],
-      sad: (o) => (o.now === 2 ? [['buddy2', o.girl ? 6 : 7]] : []),
-    },
+    friend: { art: friendArt },
     grandma: { art: () => [['people1', 0]], sad: () => [['people1', 1]] },
     grandpa: { art: () => [['people2', 0]] },
     choi: { art: () => [['people1', 2]] },
@@ -2455,103 +3188,107 @@ const {
     counselor: { art: () => [['people2', 5]] },
     consultant: { art: () => [['people2', 6]] },
     cook: { art: () => [['people2', 7]] },
-    rival: { art: (o) => [['buddy2', (o.girl ? 0 : 2) + (o.now > 1 ? 1 : 0)]] },
+    leader: { art: () => [['people2', 3]] },
+    upstairs: { art: () => [['people2', 5]] },
+    guard: { art: () => [['people2', 0]] },
+    principal: { art: () => [['people2', 4]] },
+    rival: { art: rivalArt },
     mate: { art: (o) => [['buddy2', o.girl ? 4 : 5]] },
   }
+  // 그 몸에 그 얼굴을 얹은 그림. 둘 다 [시트, 칸] 이고, 옮겨 둔 것이 없으면 빈 목록이다.
+  function dressed(body, face, look) {
+    const key = [...body, ...face].join(' ')
+    return sewing[key] ? [['sewn', key, look]] : []
+  }
+  // 중고등학생은 학교에서 늘 교복을 입고, 학원과 길에서는 방학이 아닐 때 입는다.
+  // 셋째 줄은 또래와 함께 있을 때만 교복이다. 나머지는 모두 집 옷이다.
+  const uniforms = [
+    'gate classroom meeting hallway lab field club cafeteria nurse gym hall counsel graduation',
+    `street academy academyDesk carsNight carFront liveClass studyCafe library subway busStop
+      regions:2`,
+    'snack store wayHome playground pcRoom river riverBike umbrella',
+  ].map((row) => new Set(words(row)))
+  function inUniform({ key, face, who }, o) {
+    if (o.now !== 1 && o.now !== 2) return false
+    if (face === 'school' || uniforms[0].has(key)) return true
+    return ![1, 2, 8].includes(o.month) && (uniforms[1].has(key) || (peers.has(who) && uniforms[2].has(key)))
+  }
+  // 단짝은 아이와 함께 갈아입고, 아이가 풀 죽은 장면에서는 같이 걱정한다.
+  function friendArt(o, t, uniform) {
+    const i = o.now + (o.girl ? 0 : 4),
+      own = ['buddy', i],
+      low = o.now < 3 && /uneasy|quiet|tears/.test(t.face) && ['buddy2', o.girl ? 6 : 7],
+      body = o.now % 3 && !uniform ? ['buddy2', 5] : own
+    return [...dressed(body, low || own), low && o.now === 2 ? low : own, ['family', o.girl ? 7 : 6]]
+  }
+  // 경쟁하는 친구는 딸이든 아들이든 같은 아이, 이웃집 아들이다.
+  function rivalArt(o, t, uniform) {
+    const face = ['buddy2', o.now > 1 ? 3 : 2]
+    return [...(uniform ? [] : dressed(o.now ? ['buddy2', 5] : ['buddy', 4], face)), face]
+  }
   const sad = new Set(['listen', 'tired', 'awkward', 'tears', 'upset'])
-  // 새 표정 그림이 없을 때 부모가 쓸 얼굴. 중년 엄마의 옛 언짢은 그림은 화난 얼굴이라 위로하는 자리에 쓰지 않는다.
+  // 어른 표정을 적지 않은 장면. 시무룩한 아이 옆에서 부모가 활짝 웃지 않게 한다.
+  const mirror = Object.fromEntries(
+    words('uneasy quiet startled sulky sleepy tears').map((face) => [face, 'listen']),
+  )
+  // 부모의 표정마다 [시트, 첫 칸, 회사에서 웃옷 입은 몸에 옮길 얼굴].
+  // 칸은 젊은 엄마, 중년 엄마, 젊은 아빠, 중년 아빠 차례다.
   const tones = {
-    smile: ['', 0, 'family family family family'],
-    listen: ['momdad1', 0, 'years family years years'],
-    tired: ['momdad1', 4, 'years family years years'],
-    awkward: ['momdad2', 0, 'family family family family'],
-    tears: ['momdad2', 4, 'years family years years'],
-    nag: ['momdad3', 0, 'years years years years'],
-    call: ['momdad3', 4, 'family family family family'],
-    upset: ['', 0, 'years years years years'],
-    think: ['momdad4', 0, 'years family years years'],
-    work: ['momdad4', 4, 'family family family family'],
+    smile: ['momdad4', 4],
+    listen: ['momdad1', 0, 'momdad1'],
+    tired: ['momdad1', 4, 'momdad1'],
+    awkward: ['momdad2', 0, 'momdad2'],
+    tears: ['momdad2', 4, 'momdad1'],
+    nag: ['momdad3', 0, 'momdad3'],
+    call: ['momdad3', 4],
+    upset: ['years', 0, 'momdad3'],
+    think: ['momdad4', 0, 'momdad1'],
+    work: ['momdad4', 4],
   }
-  function parentArt(o, mine, tone, atWork) {
-    const i = (mine === o.mom ? 0 : 2) + (o.late ? 1 : 0)
-    const [sheet, shift, olds] = tones[tone] || tones.smile
-    const list = []
-    if (atWork && (tone === 'smile' || !tones[tone])) list.push(['momdad4', i + 4])
-    if (sheet) list.push([sheet, i + shift])
-    const old = olds.split(' ')[i],
-      grin = old === 'family'
-    list.push([
-      old,
-      i,
-      {
-        lids: grin && tone === 'tired' ? 1 : 0,
-        tear: tone === 'tears',
-        sigh: grin && ['listen', 'tired', 'tears'].includes(tone),
-        sweat: grin && tone === 'awkward',
-      },
-    ])
-    return list
+  function parentArt(o, mine, { key, face }, tone) {
+    const i = (mine === o.mom ? 0 : 2) + (o.late ? 1 : 0),
+      mood = tones[tone] ? tone : 'smile',
+      [sheet, first, coat] = tones[mood],
+      cell = [sheet, i + first],
+      weep = mood === 'tears' && { tear: true },
+      // 새 그림이 오기 전에는 웃거나 언짢은 옛 얼굴로 선다.
+      old = [sad.has(mood) || mood === 'nag' ? 'years' : 'family', i]
+    if (key === 'office') return [...(coat ? dressed(['momdad4', i + 4], [coat, i], weep) : []), cell, old]
+    // 활짝 웃는 얼굴은 출근 차림으로만 그려져 있다.
+    if (mood === 'smile') return [...dressed(['momdad1', i], cell), old]
+    // 우는 그림은 웃으면서 운다. 아이가 풀 죽은 장면에서는 걱정하는 얼굴에 눈물을 얹는다.
+    return [weep && mirror[face] ? ['momdad1', i, weep] : cell, old]
   }
-  const homely = new Set(
-    words(`living room roomDay desk kitchen kitchenNight door shutDoor dinner paper chat fridge screen
-      elevator moving grandma carBack wayHome shadows umbrella playground river riverBike store snack
-      lunchbox ward ruler drawer beach train airport moms bank pcRoom
-      temple cathedral church restStop stars`),
-  )
-  // 책상 앞에서 조는 아이는 책을 펴 둔 채 눈이 감긴다.
-  const seated = new Set(
-    words('academy academyDesk liveClass studyCafe library classroom lab editRoom examRoom'),
-  )
-  function childArt(o, face, home, desk) {
+  function childArt(o, { face, tone, hold }, uniform) {
     const row = o.girl ? 0 : 4,
-      fresh = (sheet) => [sheet, o.now + row],
-      old = (sheet, look) => [sheet, o.old + row, look],
-      phone = (low) => (o.old > 1 ? [['phone', o.old - 2 + (o.girl ? 0 : 2) + (low ? 4 : 0)]] : []),
-      // 스무 살이 교복을 입고 나오지 않게 한다. 집 옷 그림이 오기 전에는 후드 차림에서 얼굴만 바꾼다.
-      casual = home || o.year >= 10
-    const own = (look) => {
-      const key = (o.girl ? 'g' : 'b') + o.old + look
-      return casual && sewing[key] ? [['hood', key]] : []
+      at = o.now + row,
+      was = o.old + row,
+      body = [uniform ? 'startled' : 'home', at],
+      // 놀란 얼굴과 뿌듯한 얼굴만 교복 차림이고, 나머지 새 얼굴은 집 옷 차림으로 그려져 있다.
+      fits = (sheet) => (/startled|proud/.test(sheet) && o.now ? uniform : !uniform),
+      // 손에 휴대폰이나 종이, 연필을 든 그림은 그럴 만한 장면(holding)에서만 그대로 쓴다.
+      show = (sheet) =>
+        fits(sheet) && (hold || !/giggle|proud/.test(sheet)) ? [[sheet, at]] : dressed(body, [sheet, at]),
+      phone = (low) => [['phone', o.now - 1 + (o.girl ? 0 : 2) + (low ? 4 : 0)]],
+      worn = (sheet) => [...dressed(body, [sheet, was]), [sheet, was]],
+      // 고등학생부터는 눈을 뜨고 웃는다. 울면서 웃는 졸업식에서만 옛 얼굴을 쓴다.
+      grin = o.now > 1 && !(uniform && tone === 'tears')
+    const drawn = {
+      uneasy: () => show('uneasy'),
+      sleepy: () => show('sleepy'),
+      startled: () => show('startled'),
+      proud: () => show('proud'),
+      sulky: () => (uniform ? phone(true) : show('sulky')),
+      giggle: () => (uniform && hold ? phone() : show('giggle')),
+      shy: () => (uniform && hold ? phone() : show('home')),
+      focus: () => (!hold ? show('home') : uniform ? [['focus', was]] : show('homefocus')),
+      cheer: () => (grin ? dressed(body, ['proud', at]) : worn('cheer')),
+      quiet: () => worn('quiet'),
+      tears: () => worn('quiet'),
     }
-    switch (face) {
-      case 'uneasy':
-        return [fresh('uneasy'), ...own('worry'), old('quiet')]
-      case 'sulky':
-        return [fresh('sulky'), ...(o.year >= 10 ? [] : phone(true)), ...own('worry'), old('quiet')]
-      case 'sleepy':
-        if (desk) return [fresh('sleepy'), old('focus', { lids: 2 })]
-        return [
-          fresh('sleepy'),
-          ...own('worry').map(([a, b]) => [a, b, { lids: 1 }]),
-          old('quiet', { lids: 1 }),
-        ]
-      case 'giggle':
-        return [fresh('giggle'), ...(o.year >= 10 ? own('laugh') : phone(false)), old('cheer')]
-      case 'focus':
-        return casual ? [fresh('homefocus'), ...own('focus'), old('focus')] : [old('focus')]
-      case 'quiet':
-        return [...own('worry'), old('quiet')]
-      case 'tears':
-        return [...own('worry'), old('quiet')].map(([a, b]) => [a, b, { tear: true }])
-      case 'cheer':
-        return [...own('laugh'), old('cheer')]
-      case 'proud':
-        return [fresh('proud'), ...own('laugh'), old('cheer')]
-      case 'startled':
-        return [fresh('startled'), ...own('worry'), old('quiet')]
-      case 'shy':
-        return [...(o.year >= 10 ? own('smile') : phone(false)), old('kids')].map(([a, b]) => [
-          a,
-          b,
-          { blush: true },
-        ])
-      case 'school':
-        // 아침 식탁처럼 집이어도 학교 갈 차림일 때가 있다.
-        if (o.year < 10) return [old('kids')]
-      // 재수생은 교복이 없으니 집 옷으로 이어진다.
-      default:
-        return casual ? [fresh('home'), ...own('smile'), old('kids')] : [old('kids')]
-    }
+    const old = mirror[face] ? 'quiet' : /giggle|proud|cheer/.test(face) ? 'cheer' : 'kids',
+      look = { shy: { blush: true }, tears: { tear: true } }[face]
+    return [...(drawn[face] || (() => show('home')))(), [old, was]].map(([a, b]) => [a, b, look])
   }
   // ── 배역과 자리 ───────────────────────────────────────
   const oldWho = { self: 'me', parents: 'couple', selfOnly: 'meOnly', all: 'family' }
@@ -2586,14 +3323,22 @@ const {
     counselor: 'counselor child',
     consultant: 'consultant me',
     cook: 'cook me',
+    leader: 'leader me',
+    upstairs: 'upstairs me',
+    guard: 'guard child',
+    principal: 'principal me',
     none: '',
     grad: 'grad',
     later: 'later',
+    // 어른이 되어 집에 온 아이
+    reunion: 'me later partner',
+    visit: 'me later',
+    feast: 'grandma later me',
     prayer: 'me',
   }
   const roleNames = {
     teacher: '선생님',
-    teacherM: '담임 선생님',
+    teacherM: '선생님',
     tutor: '과외 선생님',
     friend: '친구',
     crush: '좋아하는 아이',
@@ -2610,258 +3355,18 @@ const {
     counselor: '상담 선생님',
     consultant: '원서 상담사',
     cook: '아주머니',
+    leader: '반장 엄마',
+    upstairs: '윗집 아저씨',
+    guard: '경비 아저씨',
+    principal: '교장 선생님',
     rival: '전교 일등',
     mate: '점심 짝',
   }
-  // 아직 그림이 없는 사람의 얼굴. 26x26 도트로 머리, 옷, 소품을 겹쳐 그린다.
-  // [바탕, 머리 모양, 머리 색, 옷 모양, 옷 색, 안쪽 색, 소품들]
-  const cards = {
-    grandma: ['#cfe3d4', 'perm', '#e4e0ea', 'cardigan', '#9a78bd', '#f6e6d2', 'flowers wrinkle blush smileEyes'],
-    grandpa: ['#d8dcc4', 'hat', '#cfcbd6', 'cardigan', '#6f8a63', '#f3ead8', 'wrinkle whiteBrow'],
-    choi: ['#f6dcc3', 'bob', '#4b2f38', 'suit', '#8f93a8', '#fffdf5', 'lips blush folder'],
-    moms: ['#f3d6cf', 'long', '#7c4a35', 'suit', '#d9b98a', '#fbf3e6', 'shades lips'],
-    boss: ['#cdd6e6', 'thin', '#6a6472', 'suit', '#3e4a78', '#fffdf5', 'tie brow wrinkle'],
-    neighborDad: ['#cfe2ee', 'cap', '#3a2830', 'zip', '#a7abba', '#5f7fb0', 'stubble'],
-    doctor: ['#d2ece6', 'bun', '#4b2f38', 'suit', '#fffdf5', '#7cc4b8', 'scope'],
-    teacherM: ['#dfe6c8', 'short', '#3a2830', 'vest', '#5f7fa8', '#fffdf5', 'glasses lanyard'],
-    nurse: ['#dff0dc', 'bun', '#6a4030', 'cardigan', '#8fcfae', '#fffdf5', 'blush'],
-    discipline: ['#d6d3dc', 'short', '#2f2430', 'zip', '#8a8d9c', '#4a4f66', 'brow'],
-    interviewer: ['#d5d3e2', 'bob', '#5b5260', 'suit', '#37304c', '#fffdf5', 'glasses flat'],
-    counselor: ['#d9e4f0', 'short', '#4a3a3c', 'shirt', '#a9cbe8', '#8fb4d6', 'lanyard'],
-    consultant: ['#efe0bd', 'slick', '#3a2830', 'suit', '#6b4f86', '#fffdf5', 'goldTie brow'],
-    cook: ['#f8dcb8', 'scarf', '#5a4048', 'apron', '#fbf3e6', '#d9604f', 'blush wrinkle smileEyes'],
-    rival: ['#d9e0f2', 'student', '#3a2830', 'uniform', '#d9c39a', '#fffdf5', 'glasses'],
-    stranger: ['#d5d0de', 'short', '#8d86a0', 'shirt', '#8d86a0', '#8d86a0', 'shadow'],
-    mate: ['#e2ddd6', 'student', '#4b332f', 'zip', '#a5a3b0', '#8a8896', 'blush'],
-  }
-  const faceShots = new Map()
-  function cardFace(role, o, mood = '') {
-    const key = [role, o.girl, mood].join()
-    if (faceShots.has(key)) return faceShots.get(key)
-    const [ground, hair, hue, coat, cloth, inner, more] = cards[role],
-      has = new Set(words(more)),
-      N = 26,
-      map = Array.from({ length: N }, () => Array(N).fill('')),
-      down = (col, k = 0.76) =>
-        '#' +
-        [1, 3, 5]
-          .map((i) =>
-            Math.round(parseInt(col.slice(i, i + 2), 16) * k)
-              .toString(16)
-              .padStart(2, '0'),
-          )
-          .join('')
-    const box = (x, y, w, h, col) => {
-      for (let j = Math.max(0, y); j < Math.min(N, y + h); j++)
-        for (let i = Math.max(0, x); i < Math.min(N, x + w); i++) map[j][i] = col
-    }
-    // 줄마다 [y, 왼쪽, 오른쪽]
-    const rows = (text, col) =>
-      words(text).forEach((row) => {
-        const [y, l, r] = row.split(',').map(Number)
-        box(l, y, r - l + 1, 1, col)
-      })
-    const skin = '#fdc69a',
-      shade = '#e8a67c',
-      dark = '#3a2230',
-      low = down(hue)
-    // 뒤에 오는 머리
-    if (hair === 'long') rows('5,6,19 6,5,20 7,4,21 8,4,21', hue), box(4, 9, 18, 13, low)
-    if (hair === 'bob') rows('5,6,19 6,5,20 7,5,20', hue), box(5, 8, 16, 10, low)
-    if (hair === 'student' && o.girl) box(5, 8, 16, 14, low)
-    // 어깨와 옷
-    rows('20,6,19 21,4,21 22,3,22 23,2,23 24,2,23 25,2,23', cloth)
-    rows('21,18,21 22,19,22 23,20,23 24,20,23 25,20,23', down(cloth, 0.86))
-    box(11, 17, 4, 4, shade)
-    if (coat === 'suit' || coat === 'cardigan')
-      rows('20,10,15 21,10,15 22,11,14 23,11,14 24,12,13 25,12,13', inner)
-    if (coat === 'suit')
-      rows('21,9,9 22,10,10 23,10,10 24,11,11 21,16,16 22,15,15 23,15,15 24,14,14', down(cloth, 0.7))
-    if (coat === 'cardigan') rows('23,12,13 25,12,13', down(cloth, 0.7))
-    if (coat === 'zip') rows('20,9,16 21,10,15', inner), box(12, 22, 2, 4, down(cloth, 0.7))
-    if (coat === 'vest' || coat === 'uniform') {
-      rows('20,8,17 21,8,17 22,9,16 23,10,15 24,11,14', inner)
-      box(2, 23, 3, 3, inner)
-      box(21, 23, 3, 3, down(inner, 0.88))
-    }
-    if (coat === 'uniform') box(12, 21, 2, 4, '#3e4a78')
-    if (coat === 'shirt') rows('20,9,11 20,14,16 21,10,11 21,14,15', '#fffdf5')
-    if (coat === 'apron') box(8, 21, 10, 5, inner), box(8, 20, 2, 2, inner), box(16, 20, 2, 2, inner)
-    if (has.has('flowers'))
-      for (const [x, y] of [
-        [5, 23],
-        [8, 24],
-        [18, 23],
-        [21, 24],
-      ])
-        box(x, y, 1, 1, '#ffd35c'), box(x + 1, y, 1, 1, '#ffc2d6'), box(x, y + 1, 1, 1, '#ffc2d6')
-    if (has.has('tie')) {
-      box(12, 21, 2, 1, '#a12c3a')
-      box(12, 22, 2, 4, '#d9503f')
-      box(13, 23, 1, 3, '#a12c3a')
-    }
-    if (has.has('goldTie')) box(12, 21, 2, 5, '#e8b23f'), box(13, 23, 1, 3, '#b07d22')
-    if (has.has('lanyard')) {
-      rows('21,9,9 22,10,10 23,11,11 21,16,16 22,15,15 23,14,14', '#d9503f')
-      box(11, 24, 4, 2, '#fff')
-    }
-    if (has.has('scope')) {
-      rows('21,9,9 22,9,9 23,9,9 21,16,16 22,16,16 23,16,16 24,16,16', '#4a5670')
-      box(8, 24, 3, 2, '#c4cede')
-    }
-    if (has.has('folder')) box(3, 23, 8, 3, '#e8925a'), box(3, 23, 8, 1, '#ffc48a')
-    // 얼굴
-    rows('6,8,17 7,7,18 16,8,17 17,9,16', skin)
-    box(7, 8, 12, 8, skin)
-    box(17, 9, 2, 6, '#f5b588')
-    rows('16,14,17 17,11,16', shade)
-    if (!['long', 'bob'].includes(hair) && !(hair === 'student' && o.girl))
-      box(6, 11, 1, 3, shade), box(19, 11, 1, 3, shade)
-    // 앞머리
-    if (hair === 'perm') {
-      rows('3,9,11 3,14,16 4,7,18 5,5,20 6,5,20 7,4,21', hue)
-      rows('8,4,8 8,16,21 9,4,6 9,19,21 10,4,6 10,19,21 11,4,5 11,20,21 12,5,5 12,20,20', hue)
-      for (const [x, y] of [
-        [7, 5],
-        [11, 5],
-        [15, 5],
-        [18, 6],
-        [9, 7],
-        [13, 7],
-        [5, 8],
-        [20, 9],
-        [5, 11],
-        [17, 8],
-      ])
-        box(x, y, 1, 1, low), box(x + 1, y + 1, 1, 1, low)
-    }
-    if (hair === 'long' || hair === 'bob') {
-      rows('3,9,16 4,7,18 5,6,19 6,5,20 7,5,20', hue)
-      rows('8,5,11 8,17,20 9,5,9 9,18,20 10,5,7 10,19,20', hue)
-      box(5, 11, 2, hair === 'long' ? 10 : 6, hue)
-      box(19, 11, 2, hair === 'long' ? 10 : 6, low)
-      rows('5,9,13 6,8,10', lift(hue))
-    }
-    if (hair === 'bun') {
-      rows('1,11,15 2,10,16 3,9,16 4,7,18 5,6,19 6,6,19 7,6,19', hue)
-      rows('8,6,9 8,16,19 9,6,7 9,18,19 10,6,6 10,19,19', hue)
-      rows('2,14,16 3,10,15', low)
-      rows('5,9,13', lift(hue))
-    }
-    if (hair === 'short' || hair === 'student') {
-      rows('3,9,16 4,7,18 5,6,19 6,6,19 7,6,19', hue)
-      rows('8,6,8 8,10,12 8,15,19 9,6,7 9,18,19 10,6,6 10,19,19', hue)
-      rows('5,9,13 6,8,9', lift(hue))
-      if (hair === 'student' && o.girl) box(5, 9, 2, 11, hue), box(19, 9, 2, 11, low), rows('8,7,18', hue)
-    }
-    if (hair === 'slick') {
-      rows('3,8,17 4,7,18 5,6,19 6,6,19 7,6,8 7,17,19 8,6,6 8,19,19 9,6,6 9,19,19', hue)
-      rows('4,9,16 6,9,16', lift(hue))
-    }
-    if (hair === 'thin') {
-      rows('5,8,17 4,9,16', skin)
-      rows(
-        '3,10,15 4,8,10 4,15,17 5,7,8 5,17,18 6,6,7 6,18,19 7,6,6 7,19,19 8,6,6 8,19,19 9,6,6 9,19,19',
-        hue,
-      )
-      rows('4,11,14', low)
-    }
-    if (hair === 'hat') {
-      rows('8,6,7 8,18,19 9,6,6 9,19,19 10,6,6 10,19,19', hue)
-      rows('1,9,16 2,8,17 3,8,17 4,8,17', '#8a6a52')
-      rows('5,8,17', '#4a3540')
-      rows('6,4,21 7,5,20', '#6e5342')
-      rows('2,9,12', '#ab8867')
-    }
-    if (hair === 'cap') {
-      rows('8,6,7 8,18,19 9,6,6 9,19,19', hue)
-      rows('2,9,16 3,7,18 4,6,19 5,6,19', '#4a78c0')
-      rows('3,9,12', '#7fa8e2')
-      rows('6,5,20 7,7,18', '#2f5596')
-    }
-    if (hair === 'scarf') {
-      rows('7,6,8 7,17,19 8,6,6 8,19,19 9,6,6 9,19,19', hue)
-      rows('2,9,16 3,7,18 4,6,19 5,6,19 6,6,19', '#d9503f')
-      for (const x of [8, 12, 16]) box(x, 4, 1, 1, '#fff4d5'), box(x + 2, 5, 1, 1, '#fff4d5')
-      rows('6,6,19', '#a83a35')
-    }
-    if (has.has('shades')) {
-      box(7, 4, 5, 3, dark), box(14, 4, 5, 3, dark), box(12, 4, 2, 1, dark)
-      box(8, 4, 2, 1, '#8f7fb8'), box(15, 4, 2, 1, '#8f7fb8')
-    }
-    // 눈썹, 눈, 입
-    const worried = mood === 'sad',
-      brow = has.has('whiteBrow') ? '#f1eef4' : has.has('brow') ? '#2a1b28' : down(hue, 0.7),
-      eye = (x) => {
-        if (has.has('smileEyes') && !worried) {
-          box(x, 12, 1, 1, dark), box(x + 1, 11, 1, 1, dark), box(x + 2, 12, 1, 1, dark)
-          return
-        }
-        box(x + 1, 11, 1, 3, dark), box(x + 2, 11, 1, 3, dark), box(x + 1, 11, 1, 1, '#fff')
-      }
-    if (worried) rows('9,10,10 10,8,9 9,15,15 10,16,17', brow)
-    else if (has.has('brow')) rows('9,8,10 9,15,17 10,10,10 10,15,15', brow)
-    else rows('9,8,10 9,15,17', brow)
-    eye(8), eye(15)
-    if (has.has('glasses'))
-      for (const x of [7, 14]) {
-        box(x, 10, 5, 1, '#5a4a66'), box(x, 14, 5, 1, '#5a4a66')
-        box(x, 10, 1, 5, '#5a4a66'), box(x + 4, 10, 1, 5, '#5a4a66')
-      }
-    if (has.has('glasses')) box(12, 11, 2, 1, '#5a4a66')
-    box(13, 13, 1, 1, shade)
-    if (has.has('blush') || role === 'moms') box(7, 14, 2, 1, '#ff9f98'), box(17, 14, 2, 1, '#ff9f98')
-    if (has.has('wrinkle')) {
-      box(7, 13, 1, 1, shade)
-      box(18, 13, 1, 1, '#d98f68')
-      box(9, 15, 1, 1, shade)
-      box(16, 15, 1, 1, shade)
-    }
-    if (has.has('stubble'))
-      for (const x of [9, 11, 13, 15])
-        box(x, 17, 1, 1, '#b98a78'), box(x + 1, 16, 1, 1, '#cf9c80')
-    const lip = has.has('lips') ? '#d4474f' : '#a8505a'
-    if (worried) rows('15,11,14', lip), rows('16,10,10 16,15,15', lip)
-    else if (has.has('flat')) rows('15,11,14', lip)
-    else rows('15,11,14', lip), rows('14,10,10 14,15,15', lip)
-    // 누군지 모르는 사람은 얼굴 없이 그림자만 보인다.
-    if (has.has('shadow')) for (const row of map) row.forEach((v, i) => v && (row[i] = '#8d86a0'))
-    // 바깥 테두리와 바탕
-    const c = sheetOf(N, N),
-      g = c.getContext('2d')
-    g.fillStyle = ground
-    g.fillRect(0, 0, N, N)
-    g.fillStyle = '#ffffff59'
-    g.fillRect(0, 0, N, 9)
-    g.fillStyle = '#ffffff40'
-    g.fillRect(0, 9, N, 5)
-    for (let y = 0; y < N; y++)
-      for (let x = 0; x < N; x++) {
-        const near = [map[y - 1]?.[x], map[y + 1]?.[x], map[y][x - 1], map[y][x + 1]].some(Boolean)
-        const col = map[y][x] || (near ? INK : '')
-        if (!col) continue
-        g.fillStyle = col
-        g.fillRect(x, y, 1, 1)
-      }
-    faceShots.set(key, c)
-    return c
-  }
-  // 머리카락에 얹는 밝은 결
-  const lift = (col) =>
-    '#' +
-    [1, 3, 5]
-      .map((i) =>
-        Math.min(255, Math.round(parseInt(col.slice(i, i + 2), 16) * 1.25 + 14))
-          .toString(16)
-          .padStart(2, '0'),
-      )
-      .join('')
   const schoolish = new Set(
     words(`street academy academyDesk carsNight liveClass studyCafe library subway busStop gate classroom
       meeting hallway lab field club cafeteria nurse gym hall counsel tripBus editRoom examRoom
       interviewRoom bootcamp`),
   )
-  const homelyNo = new Set([0, 1, 6, 7, 9, 10, 14, 16, 18, 19, 20, 21, 31, 32, 34])
   const oldMood = {
     quiet: 'quiet',
     worry: 'quiet',
@@ -2871,15 +3376,13 @@ const {
     shy: 'shy',
     crossed: 'sulky',
   }
-  const usable = ([sheet, idx]) =>
-    sheet === 'hood' ? listed(sewing[idx][0]) && listed(sewing[idx][5]) : listed(sheet)
-  const ready = ([sheet, idx]) =>
-    sheet === 'hood' ? inHand.has(sewing[idx][0]) && inHand.has(sewing[idx][5]) : inHand.has(sheet)
-  const sheetsOf = ([sheet, idx]) => (sheet === 'hood' ? [sewing[idx][0], sewing[idx][5]] : [sheet])
+  const sheetsOf = (v) => partsOf(v).map(([sheet]) => sheet)
+  const usable = (v) => sheetsOf(v).every(listed)
+  const ready = (v) => sheetsOf(v).every((name) => inHand.has(name))
   function artOf(role, t, o, tone) {
-    const home = homely.has(t.key) || homelyNo.has(t.key)
-    if (role === 'child') return childArt(o, t.face, home, seated.has(t.key))
-    if (role === 'me' || role === 'partner') return parentArt(o, role === 'me', tone, t.key === 'office')
+    const uniform = inUniform(t, o)
+    if (role === 'child') return childArt(o, t, uniform)
+    if (role === 'me' || role === 'partner') return parentArt(o, role === 'me', t, tone)
     if (role === 'grad') return [['years', o.girl ? 4 : 6]]
     if (role === 'later') {
       const own = t.job == null ? [] : [['grown', (o.girl ? 0 : 4) + t.job]]
@@ -2887,7 +3390,7 @@ const {
     }
     const row = people[role]
     if (!row) return []
-    return [...(row.sad && sad.has(tone) ? row.sad(o) : []), ...row.art(o)]
+    return [...(row.sad && sad.has(tone) ? row.sad(o, t) : []), ...row.art(o, t, uniform)]
   }
   // 말하는 사람. 따로 알려 주지 않으면 집에서는 아이, 부부끼리면 짝, 그 밖에는 찾아온 사람이다.
   function speakerOf(who, names, t) {
@@ -2914,21 +3417,23 @@ const {
           role,
           art: artOf(role, t, o, tone).filter(usable),
           front: role === speaker,
-          // 그림이 아직 없는 사람은 얼굴 카드로 나온다.
-          card: cards[role] && { name: t.names?.[role] || roleNames[role], mood: sad.has(tone) ? 'sad' : '' },
+          // 그림을 아직 못 받은 사람은 이름을 단 그림자로 나온다.
+          card: roleNames[role] && { name: t.names?.[role] || roleNames[role] },
         }
       })
       .filter((a) => a.art.length || a.card)
-    // 전화 건 사람은 곁에 서 있지 않다. 이름을 단 얼굴 카드로 바꾼다.
-    if (t.caller) {
-      const card = { name: t.caller.name, mood: sad.has(t.tone) ? 'sad' : '', phone: true },
-        there = cast.find((a) => a.role === t.caller.role)
+    // 전화 건 사람은 곁에 서 있지 않다. 이름을 단 얼굴 카드로 나온다.
+    // 부모가 안 보이고 건 사람이 보이면 전화 저쪽의 모습이다. 그때는 그대로 선다.
+    const call = t.caller,
+      there = call && cast.find((a) => a.role === call.role)
+    if (call && cast.length < 3 && (!there || cast.some((a) => a.role === 'me' || a.role === 'partner'))) {
+      const card = { name: call.name, phone: true }
       for (const a of cast) a.front = false
       if (there) Object.assign(there, { mug: there.art, art: [], card, front: true })
-      else if (cast.length === 1) {
-        const mug = artOf(t.caller.role, { ...t, face: t.face }, o, t.tone).filter(usable)
-        cast.push({ role: t.caller.role, mug, art: [], card, front: true })
-      } else cast.at(-1).front = true
+      else {
+        const mug = artOf(call.role, t, o, t.tone).filter(usable)
+        cast.splice(1, 0, { role: call.role, mug, art: [], card, front: true })
+      }
     }
     const n = cast.length
     cast.forEach((a, i) => {
@@ -2944,7 +3449,7 @@ const {
       else {
         a.x = [208, 548, 918][i]
         a.size -= kid ? 34 : 46
-        a.front = kid || a.front
+        a.front = a.front || (kid && !call)
       }
       // 말하는 쪽이 한 발 나오고, 듣는 쪽은 조금 물러선다.
       if (n > 1 && !t.run) {
@@ -3018,32 +3523,89 @@ const {
   let play = null,
     cut = null
   const clock = () => performance.now()
-  // 그림을 부르는 순서를 정한다. 지금 화면에 서는 것부터 부른다.
-  function wanted(t) {
-    const o = t.facts,
-      spot = findPlace(t.key, o)
-    const names = spot.art && listed(spot.art[0]) ? [spot.art[0]] : [bgName(spot.no)]
-    for (const a of makeCast(t, o))
-      names.push(...[...a.art.slice(0, 1), ...(a.mug || []).slice(0, 1)].flatMap(sheetsOf))
-    return [...new Set(names)]
+  // 온몸 그림이 설 수 있는 곳. 여기 없는 곳과 적히지 않은 몸짓은 표정이 보이는 상반신으로 나온다.
+  // tall 고등학생의 키, wide 보여 줄 너비, y 발 닿는 높이. 모두 배경을 1로 친 값이다.
+  // go 걷는 길(어디서 어디로, 끝에서 높이가 다르면 그 높이), up 서기와 뛰기, low 바닥에 앉기,
+  // desk 책상이 그려진 쓰기, 졸기, 자기. 자리 둘은 같은 그림이 곧 되풀이될 때 번갈아 쓴다.
+  // suit 출근 차림 부모도 다니는 곳, home 교복 차림이 어색한 집 안, wet 발밑이 비치는 젖은 길.
+  const grounds = {
+    street: { tall: 0.42, wide: 0.8, y: 0.945, go: [0.12, 0.6], up: [0.3, 0.54], suit: 1, wet: 1 },
+    busStop: { tall: 0.47, wide: 0.88, y: 0.97, go: [0.14, 0.62, 0.92], up: [0.2, 0.54], suit: 1 },
+    snowStop: { tall: 0.47, wide: 0.86, y: 0.97, go: [0.48, 0.84], up: [0.58, 0.72], suit: 1, wet: 1 },
+    gate: { tall: 0.52, wide: 0.9, y: 0.985, go: [0.14, 0.6], up: [0.3, 0.6], suit: 1 },
+    hallway: { tall: 0.62, wide: 0.92, y: 0.985, go: [0.22, 0.68], up: [0.4, 0.58] },
+    door: { tall: 0.6, wide: 0.94, y: 0.99, go: [0.2, 0.5, 0.89], up: [0.3, 0.6], suit: 1 },
+    elevator: { tall: 0.7, wide: 0.96, y: 0.995, up: [0.42, 0.6], suit: 1 },
+    store: { tall: 0.58, wide: 0.9, y: 0.965, go: [0.14, 0.46], up: [0.34, 0.44], suit: 1 },
+    subway: { tall: 0.56, wide: 0.9, y: 0.985, up: [0.4, 0.62], suit: 1 },
+    playground: { tall: 0.46, wide: 0.84, y: 0.98, go: [0.24, 0.66], up: [0.36, 0.54], low: [0.4, 0.54] },
+    river: { tall: 0.46, wide: 0.84, y: 0.98, go: [0.24, 0.62], up: [0.34, 0.5], low: [0.38, 0.5] },
+    riverBike: { tall: 0.46, wide: 0.86, y: 0.985, go: [0.18, 0.6], up: [0.3, 0.5], low: [0.3, 0.5] },
+    field: { tall: 0.46, wide: 0.86, y: 0.94, go: [0.36, 0.8], up: [0.46, 0.62], low: [0.46, 0.62] },
+    gym: { tall: 0.5, wide: 0.88, y: 0.95, go: [0.16, 0.62], up: [0.36, 0.56], low: [0.36, 0.56] },
+    living: { tall: 0.62, wide: 0.92, y: 0.99, go: [0.16, 0.66], up: [0.54, 0.5], low: [0.54, 0.5], home: 1 },
+    room: { tall: 0.66, wide: 0.9, y: 0.985, up: [0.55, 0.5], low: [0.55, 0.5], desk: [0.78, 0.78], home: 1 },
+    roomDay: { tall: 0.66, wide: 0.9, y: 0.985, up: [0.55, 0.5], low: [0.55, 0.5], desk: [0.78, 0.78], home: 1 },
+    academy: { tall: 0.62, wide: 0.9, y: 0.99, desk: [0.54, 0.26] },
+    classroom: { tall: 0.62, wide: 0.9, y: 0.99, desk: [0.42, 0.66] },
+    examRoom: { tall: 0.62, wide: 0.9, y: 0.99, desk: [0.44, 0.68] },
+    studyCafe: { tall: 0.62, wide: 0.9, y: 0.99, desk: [0.84, 0.2] },
+    // 낮에 걷는 동네 길: 은평, 대치, 목동, 중계, 수성, 해운대, 남해, 봉선. 나머지 동네는 디딜 길이 좁다.
+    'regions:1': { tall: 0.38, wide: 0.76, y: 0.985, go: [0.5, 0.9], up: [0.6, 0.8], suit: 1 },
+    'regions:2': { tall: 0.4, wide: 0.82, y: 0.985, go: [0.2, 0.72], up: [0.36, 0.62], suit: 1, wet: 1 },
+    'regions:3': { tall: 0.48, wide: 0.86, y: 0.985, go: [0.18, 0.5], up: [0.34, 0.46], suit: 1 },
+    'regions:4': { tall: 0.4, wide: 0.82, y: 0.97, go: [0.2, 0.74], up: [0.36, 0.62], suit: 1 },
+    'regions:7': { tall: 0.45, wide: 0.84, y: 0.985, go: [0.22, 0.52], up: [0.32, 0.46], suit: 1 },
+    'regions:8': { tall: 0.4, wide: 0.8, y: 0.985, go: [0.5, 0.9], up: [0.66, 0.82], suit: 1 },
+    'regions:9': { tall: 0.42, wide: 0.82, y: 0.985, go: [0.4, 0.8], up: [0.5, 0.68], suit: 1 },
+    'moments3:9': { tall: 0.42, wide: 0.84, y: 0.98, go: [0.26, 0.76], up: [0.42, 0.62], suit: 1 },
   }
-  // 온몸 그림이 어울리지 않는 자리다. 책상이나 종이를 크게 잡은 그림과 차 안.
-  const closeUp = new Set(
-    words(`desk paper chat fridge screen dinner lunchbox drawer ruler shutDoor carBack carFront wayHome
-      tripBus`),
-  )
-  // 부모의 온몸 그림에는 걷기, 통화, 졸기뿐이다. 그 밖의 몸짓은 표정이 보이는 상반신이 낫다.
-  function fitsSmall(t, spot, cast) {
-    if (!t.run || t.act === 'ride' || closeUp.has(t.key) || (!spot.fresh && [7, 10].includes(spot.no)))
-      return false
-    const roles = cast.map((a) => a.role)
-    if (roles.some((r) => !['child', 'me', 'partner'].includes(r))) return false
-    if (!roles.includes('child')) return ['walk', 'phone', 'doze', 'sleep'].includes(t.act)
-    return roles.length === 1 || t.act === 'walk'
+  // 정류장은 겨울에만 다른 그림이다.
+  // 낮 정류장처럼 다른 곳의 그림을 빌리는 자리는 빌린 그림의 바닥을 딛는다.
+  function groundOf(t) {
+    const { month } = t.facts,
+      key = t.floor ? '' : findPlace(t.key, t.facts, t.light).key
+    return (t.floor ||= grounds[key === 'busStop' && (month > 11 || month < 3) ? 'snowStop' : key])
+  }
+  const stance = {
+    walk: 'go',
+    talk: 'up',
+    rest: 'up',
+    cheer: 'up',
+    phone: 'low',
+    down: 'low',
+    write: 'desk',
+    doze: 'desk',
+    sleep: 'desk',
+  }
+  // 온몸 그림에서 쓰는 칸. 적히지 않은 몸짓은 걷는 두 칸으로 그린다. 부모는 걷기와 통화뿐이다.
+  const poses = { write: [2], doze: [3, 2], sleep: [4], cheer: [5, 0, 1], phone: [6], down: [7] }
+  // 신나게 걸어온 아이는 닿은 자리에서 깡충 뛴다.
+  const hops = (role, act, face) => role === 'child' && act === 'walk' && face === 'cheer'
+  const posesOf = (role, act, face) =>
+    hops(role, act, face) ? [0, 1, 5] : (role === 'child' ? poses[act] : act === 'phone' && [2]) || [0, 1]
+  // 온몸 그림으로 보여 줄 장면이면 자리의 이름을, 아니면 빈 글을 준다.
+  function fitsSmall(t, cast) {
+    const g = groundOf(t),
+      kid = cast.length === 1 && cast[0].role === 'child',
+      call = cast.length === 1 && !kid && t.act === 'phone',
+      kind = call ? 'up' : stance[t.act]
+    if (!t.run || !g?.[kind] || !cast.length || !cast.every((a) => miniSheet(a.role, t.facts))) return ''
+    // 집에서는 책가방을 멘 채 가만히 서 있지 않는다.
+    if (kid) return g.home && (t.facts.now || /^(rest|talk)$/.test(t.act)) ? '' : kind
+    return g.suit && (call || kind === 'go') ? kind : ''
+  }
+  // 요즘 나온 장면. 같은 곳의 같은 그림이 곧 되풀이되면 서는 쪽을 바꾼다.
+  const lately = []
+  function timesLately(name) {
+    const n = lately.filter((v) => v === name).length
+    lately.push(name)
+    if (lately.length > 5) lately.shift()
+    return n
   }
   function perform(t) {
     const o = t.facts,
-      spot = findPlace(t.key, o),
+      spot = findPlace(t.key, o, t.light),
       now = clock(),
       last = play
     const mark = [
@@ -3053,24 +3615,39 @@ const {
       t.face,
       t.tone,
       t.act,
+      t.hold,
       t.emote,
       t.light,
       t.caller?.name,
+      t.job,
       o.turn,
+      o.girl,
+      o.mom,
     ].join('/')
     // 같은 장면을 다시 부르면 처음부터 다시 움직이지 않는다.
     if (last && last.mark === mark && !t.alarm) {
       last.tableau = t
       return
     }
+    // 학년이 바뀌면 지난 학년의 얼굴은 다시 쓰지 않는다. 방금 마련한 것만 남긴다.
+    if (last && last.o.now !== o.now) trim(baked, 4), trim(cuts, 8)
     const same = last && last.spot.key === spot.key && last.sky === (t.light || '')
     if (last && !quietMotion && !document.hidden) keepOld(now, same ? 130 : t.run ? 220 : 320)
     lookAgain()
     const cast = makeCast(t, o),
+      small = fitsSmall(t, cast),
+      again = t.run ? timesLately(t.key + small) : 0,
+      // 큰 상반신은 바깥에서만 걷는다. 안에서는 서서 말하고, 차 안에서는 앉아서 간다.
+      indoors = !small && !outside.has(spot.no),
+      act = t.act !== 'walk' || !indoors ? t.act : spot.no === 7 ? 'ride' : cast[1] ? 'talk' : 'rest',
       before = new Map(same ? last.cast.map((a) => [a.role, a]) : [])
+    // 같은 곳에서 상반신이 되풀이되면 건너편에 서서 반대쪽을 본다.
+    if (t.run && !small && cast.length === 1 && again % 2)
+      Object.assign(cast[0], { x: W - cast[0].x, flip: true })
     const wait = t.big ? 1050 : same ? 0 : 90
     for (const a of cast) {
-      const b = before.get(a.role)
+      const was = before.get(a.role),
+        b = was && was.flip === a.flip ? was : null
       a.now = b ? b.now : { dim: a.dim ? 1 : 0 }
       a.born = b ? b.born : now + wait
       a.look = a.art.map((v) => v.slice(0, 2).join(':')).join()
@@ -3085,10 +3662,13 @@ const {
       term: termOf(o.month),
       sky: t.light && t.light !== 'day' ? t.light : '',
       weather: weatherOf(spot, o, t.light),
-      act: t.act || '',
+      act,
       emote: t.emote || '',
       run: !!t.run,
-      small: fitsSmall(t, spot, cast),
+      small,
+      again,
+      way: small && wayOf(t, small, again, last, cast.length),
+      held: 0,
       big: t.big ? now : 0,
       // 화면이 알림판을 이미 띄웠으면 무대에서 같은 소리를 두 번 내지 않는다.
       alarm: t.alarm && signs[t.alarm] && !document.querySelector('.fl-alarm') ? now : 0,
@@ -3099,45 +3679,29 @@ const {
     // 지금 필요한 얼굴은 바로 부르고, 대신할 얼굴은 줄에 세운다.
     const heads = (a) => (a.mug ? a.mug : a.art)
     for (const a of cast) heads(a).slice(0, 1).flatMap(sheetsOf).forEach((name) => fetchArt(name, true))
-    later(cast.flatMap((a) => heads(a).flatMap(sheetsOf)))
     draw(now)
     due = 0
     wake()
     warmUp()
   }
-  // 색을 옮긴 배경은 만드는 데 시간이 걸린다. 자주 가는 곳은 쉬는 틈에 한 장씩 미리 만들어 장면이 끊기지 않게 한다.
-  let chores = [],
-    warmed = '',
-    resting = 0
-  function warmUp() {
-    const { term, o } = play
-    if (warmed !== term) {
-      warmed = term
-      const have = (no, job) => () => inHand.has(bgName(no)) && job(no),
-        green = (no) => have(no, () => seasonal(no, term)),
-        dark = (no) => have(no, () => evening(no, term)),
-        own = (key) => !places[key][2] || !listed(places[key][2].split(':')[0])
-      chores = [
-        o.month > 11 || o.month < 3 ? null : green(0),
-        green(21),
-        own('kitchenNight') && dark(21),
-        own('door') && sketches.door,
-        green(2),
-        own('shutDoor') && sketches.shutDoor,
-        have(33, noonOf),
-        green(16),
-        own('studyCafe') && dark(15),
-        own('roomDay') && have(1, noonOf),
-        own('elevator') && sketches.elevator,
-        ...[28, 6, 13, 15, 30, 5, 34].map(green),
-      ].filter(Boolean)
+  // 잎 색을 옮긴 배경은 칠하는 데 시간이 걸린다. 자주 가는 곳은 쉬는 틈에 조금씩 미리 칠해 둔다.
+  let warmed = ''
+  async function warmUp() {
+    const { term, o } = play,
+      list = [o.month > 11 || o.month < 3 ? 21 : 0, 21, 2, 33, 16, 28, 6, 13, 15, 30, 5, 34],
+      // 철이 바뀌거나 장소 그림이 새로 오면 처음부터 다시 센다.
+      mine = term + ['town', 'after', 'dream', 'season'].filter((name) => inHand.has(name))
+    if (warmed === mine) return
+    warmed = mine
+    for (const no of list) {
+      if (!inHand.has(bgName(no))) continue
+      await cutOut([[bgName(no), no % 9]])
+      if (warmed !== mine) return
+      await slowly(no === 33 ? noonSteps(no) : leafSteps(no, term), whenIdle)
+      // 다 칠했으면 원래 칸은 버린다. 지금 장면의 칸이 밀려나지 않는다.
+      cuts.get(bgName(no) + ':' + (no % 9))?.pic?.close()
+      cuts.delete(bgName(no) + ':' + (no % 9))
     }
-    if (!resting && chores.length)
-      resting = whenIdle(() => {
-        resting = 0
-        chores.shift()?.()
-        if (chores.length) warmUp()
-      })
   }
   function describe(t, o, s) {
     const title = placeName(t.key, s)
@@ -3197,10 +3761,9 @@ const {
     grandma: 'grandma',
     neighbor: 'elevator',
   }
-  // 어른 표정을 적지 않은 장면. 시무룩한 아이 옆에서 부모가 활짝 웃지 않게 한다.
-  const mirror = { uneasy: 'listen', quiet: 'listen', startled: 'listen', sulky: 'listen', sleepy: 'listen' }
-  const alone = { ...mirror, sulky: 'upset', sleepy: 'tired', focus: 'work' }
-  const actTone = { down: 'tired', doze: 'tired', sleep: 'tired', phone: 'call', write: 'work' }
+  // 아이 없이 어른만 있는 장면
+  const alone = { ...mirror, sulky: 'upset', sleepy: 'tired', focus: 'think' }
+  const actTone = { down: 'tired', doze: 'tired', sleep: 'tired', phone: 'call', write: 'think' }
   function toneFor(who, face, act) {
     if ((casts[who] ?? casts.me).includes('child')) return mirror[face] || ''
     return alone[face] || actTone[act] || ''
@@ -3213,6 +3776,40 @@ const {
     phone: 'giggle',
     down: 'quiet',
   }
+  // 휴대폰이나 종이를 든 그림을 쓸 만한 글
+  const onPhone = /휴대폰|핸드폰|(^|[^쿠드])폰|톡방|카톡|톡으로|문자|전화|답장|메시지|영상/,
+    grips = {
+      giggle: onPhone,
+      shy: onPhone,
+      proud: /종이|시험지|성적표|상장|봉투|편지|계획표|공책|명함|목록|쪽지|통장|영수증/,
+    },
+    desks = new Set(
+      words(`desk room roomDay living kitchen kitchenNight dinner paper screen office snack academy
+        academyDesk liveClass studyCafe bootcamp classroom library lab club examRoom`),
+    )
+  // 연필은 책상이 있는 자리나 읽고 쓰는 글에서만 든다. 흐르는 줄은 setRun 이 미리 골라 둔다.
+  function holding({ face, act }, place, text) {
+    if (face === 'focus') return !!act || desks.has(place) || bookish.test(text)
+    return act === 'phone' || !!grips[face]?.test(text)
+  }
+  // 걸을 길이 없는 곳을 걷는다고 하면 그리로 가는 길을 보여 준다. 집이면 현관이다.
+  const routes = {
+    academy: 'street',
+    studyCafe: 'street',
+    library: 'street',
+    liveClass: 'busStop',
+    classroom: 'gate',
+    lab: 'gate',
+    desk: 'door',
+    room: 'door',
+    roomDay: 'door',
+    kitchen: 'door',
+    dinner: 'door',
+  }
+  // ‘몰두’는 공책을 펴고 연필을 쥔 그림이다. 읽고 쓰는 글이 아니면 몸짓에 맞는 얼굴로 바꾼다.
+  const bookish = /책(?![상장])|노트|문제|시험지|숙제|외[우운웠]|인강|수업|풀이|읽|적[었어는]|썼|펜|요점|자습|설명/
+  // 어른만 있는 줄에 표정이 없으면 말풍선을 따른다. 빈 운동화를 보면서 활짝 웃지 않게 한다.
+  const bubbles = { '...': 'listen', 땀: 'awkward', 욱: 'upset' }
   // 날짜가 저절로 흐르는 화면. beat.act 는 몸짓이고, 하루 줄을 통째로 넘기면 beat.run 을 몸짓으로 읽는다.
   function setRun(s, beat = {}) {
     const act = motions.has(beat.run) ? beat.run : motions.has(beat.act) ? beat.act : 'walk'
@@ -3221,14 +3818,24 @@ const {
       beat.who && beat.who !== 'child'
         ? beat.who
         : { me: 'meOnly', money: 'meOnly', partner: 'partnerOnly' }[kind[0]]
-    const errand = kind[0] === 'ride' && kind[1] === 'bus' ? 'busStop' : errands[kind[0]]
+    const errand = kind[0] === 'ride' && kind[1] === 'bus' ? 'busStop' : errands[kind[0]],
+      there = beat.place || errand || 'living',
+      road = (act === 'walk' && routes[there]) || there,
+      // 학원가 그림은 늘 네온이 켜진 밤이다. 낮의 길은 지금 사는 동네의 그림으로 보여 준다.
+      place = road === 'street' && beat.light === 'day' ? 'area:' + s?.area : road,
+      idle = beat.face === 'focus' && act !== 'write' && !bookish.test(beat.text || ''),
+      face = idle ? '' : beat.face,
+      grown = who && !(casts[who] || '').includes('child'),
+      tone = grown && !face && !actTone[act] ? bubbles[beat.emote] : ''
     stageUp(
       s,
-      { ...beat, place: beat.place || errand || 'living', who: who || beat.who || 'child' },
+      { ...beat, face, tone, place, who: who || beat.who || 'child' },
       {
         run: true,
         act,
-        face: beat.face || actFace[act] || '',
+        // 이 줄을 읽는 데 걸리는 시간(초). 걷는 빠르기를 여기에 맞춘다.
+        span: clamp(0.9 + (beat.text || '').length * 0.066, 1.9, 6.4),
+        face: face || actFace[act] || '',
         emote: beat.emote || { doze: 'zzz', sleep: 'zzz' }[act] || '',
         big: false,
         alarm: '',
@@ -3237,11 +3844,12 @@ const {
   }
   // 전화 건 사람의 이름(‘할머니’, ‘최 실장’, 아이 이름)으로 배역을 찾는다. 모르는 사람은 그림자 얼굴이다.
   function callerOf(s, name) {
-    if (!name) return null
+    // 어른이 된 아이처럼 배역을 이미 아는 사람은 그대로 쓴다.
+    if (!name || name.role) return name || null
     const say = (text) => (s?.family && typeof tell === 'function' ? tell(s, text) : text),
       other = typeof parents === 'function' && s?.family ? parents(s)[1] : ''
     const role =
-      { 할머니: 'grandma', 할아버지: 'grandpa', '박 부장': 'boss', '학원 선생님': 'tutor' }[name] ||
+      { 할머니: 'grandma', 할아버지: 'grandpa', '박 부장': 'boss', '학원 선생님': 'teacherM' }[name] ||
       (name === s?.name || name === say('{아이}') ? 'child' : '') ||
       (name === say('{친구}') || name === say('{친구이름}') ? 'friend' : '') ||
       (name === say('{이웃} 엄마') ? 'moms' : '') ||
@@ -3249,27 +3857,19 @@ const {
       (/실장/.test(name) ? 'choi' : /담임/.test(name) ? 'teacher' : /보건/.test(name) ? 'nurse' : 'stranger')
     return { name, role }
   }
-  // 어른이 된 아이의 일터와 옷(grown 의 칸). 두 그림이 들어오면 저절로 바뀐다.
-  const jobs = {
-    hospital: [1, 0],
-    clinic: [0, 0],
-    pharmacy: [0, 0],
-    lab: [2, 0],
-    hall: [4, 2],
-    snack: [5, 3],
-    store: [5, 3],
-    kitchen: [0, 3],
-    office: [6, 1],
-    bank: [0, 1],
-    classroom: [0, 1],
-    editRoom: [7, 2],
-    river: [8, 2],
-    field: [9, 2],
-    gym: [9, 2],
-  }
+  // 어른이 된 아이의 일터(works 의 칸, 0이면 그 장소 그대로)와 옷(grown 의 칸).
+  // 같은 곳이라도 하는 일이 다르면 결말이 job 에 [일터, 옷]을 따로 적는다. 옷이 없으면 재킷 차림이다.
+  const jobs = Object.fromEntries(
+    words(`hospital:10 clinic:00 pharmacy:00 lab:20 classroom:01 counsel:01 univ:01 bank:01 office:61 snack:01
+      store:01 street:01 busStop:01 subway:01 kitchen:03 cafeteria:03 hall:42 editRoom:72 carsNight:02
+      wayHome:02 airport:02 riverBike:02 carFront:32 river:82 field:01 gym:91`).map((row) => {
+      const [place, cells] = row.split(':')
+      return [place, [...cells].map(Number)]
+    }),
+  )
   function stageUp(s, scene, how) {
     const o = facts(s, scene.turn),
-      work = scene.who === 'later' && jobs[scene.place],
+      work = scene.who === 'later' && (scene.job || jobs[scene.place]),
       named = findPlace(scene.place, o),
       spot = work?.[0] && listed('works') ? findPlace('works:' + work[0], o) : named
     const who = scene.who || (schoolish.has(named.key) ? 'child' : 'me')
@@ -3281,17 +3881,99 @@ const {
         scene.tone || (scene.upset ? 'upset' : toneFor(oldWho[who] || who, scene.face || how.face, how.act)),
       speaker: scene.speaker || '',
       caller: callerOf(s, scene.caller),
+      hold: holding(how, spot.key, scene.text || ''),
       names: s?.family && typeof tell === 'function' ? { moms: tell(s, '{이웃} 엄마') } : {},
       light: scene.light || '',
       still: !!scene.still,
-      job: scene.job ?? work?.[1],
+      job: work?.[1],
       facts: o,
     }
     const label = document.querySelector('#location')
-    if (label) label.textContent = scene.tag || placeName(named.key, s)
+    if (label) label.textContent = scene.tag || placeName(spot.key, s)
     board.setAttribute('aria-label', describe(tableau, o, s))
-    perform(tableau)
+    getReady(tableau)
     followRoad(s)
+  }
+  // 쓸 칸과 배경을 뒤에서 마련한 다음 장면을 연다. 그동안은 앞 장면이 남아 있다.
+  // 마련하는 사이에 장면이 또 바뀌면 지나간 것은 건너뛴다. 1초 넘게 밀리면 마련된 것부터 보여 준다.
+  let upNext = null,
+    since = 0
+  const passed = () => upNext && clock() - since < 1000
+  async function getReady(t) {
+    upNext = t
+    if (since) return
+    since = clock()
+    try {
+      while (upNext) {
+        t = upNext
+        upNext = null
+        // 3초가 지나도 안 되거나 마련하다 틀어지면 시트에서 바로 그린다.
+        const work = prepare(t).catch(() => []),
+          blinks = await Promise.race([work, new Promise((late) => setTimeout(late, 3000, []))])
+        if (!blinks) continue
+        perform(t)
+        // 깜박이는 눈은 장면을 연 다음 한 장씩 굽는다. 다음 장면이 오면 그만둔다.
+        for (const one of blinks) {
+          await new Promise((f) => setTimeout(f, 40))
+          if (upNext) break
+          bake(...one)
+        }
+        since = clock()
+      }
+    } finally {
+      since = 0
+    }
+  }
+  // 장면을 연 뒤에 구울 얼굴을 돌려준다. 그사이 지나간 장면이라 그만두었으면 null 이다.
+  async function prepare(t) {
+    // 다음 학년의 아이 그림은 두 달 앞서 받는다.
+    later([kidSheet(2)])
+    const o = t.facts,
+      sky = t.light === 'day' ? '' : t.light,
+      soon = (f) => setTimeout(f, 0)
+    // 배경이 아직 오는 중이면 앞 장면을 조금 더 보여 준다. 그사이 장면이 또 바뀌면 그쪽을 기다린다.
+    const has = (place) => ((place = settle(place)), place.painted || inHand.has(place.sheet)),
+      place = findPlace(t.key, o, t.light)
+    while (play && !has(place) && has(play.spot) && clock() - since < 2500) {
+      if (upNext) return null
+      await new Promise((f) => setTimeout(f, 60))
+    }
+    await cutOut(cellsOf(t))
+    if (passed()) return null
+    const spot = settle(findPlace(t.key, o, t.light))
+    await backdrop(spot, termOf(o.month), sky, soon)
+    // 사람도 한 장씩 쉬어 가며 구워 둔다. 온몸 그림은 걷는 쪽에 맞춰 두 자세를 굽는다.
+    const cast = makeCast(t, o),
+      small = fitsSmall(t, cast),
+      light = lightOn({ sky }, spot),
+      list = [],
+      blinks = []
+    if (small) {
+      const again = t.run ? lately.filter((v) => v === t.key + small).length : 0,
+        rim = beamOn({ sky }, spot, wayOf(t, small, again, play, cast.length).dir < 0)
+      for (const { role } of cast)
+        for (const i of posesOf(role, t.act, t.face))
+          list.push([miniSheet(role, o), rowOf(role, o) + i, { tint: halfOf(light), rim }])
+    } else
+      for (const { role, art, dim, flip } of cast) {
+        const [sheet, idx, look] = art.find(ready) || []
+        if (!sheet) continue
+        const face = (lids) => {
+          const tint = mix2(light, dim ? '#e6e0f0' : '')
+          return [sheet, idx, { ...look, lids, tint, rim: beamOn({ sky }, spot, flip) }]
+        }
+        const asleep = role === 'child' && /sleep|doze/.test(t.act)
+        list.push(face(asleep ? 2 : look?.lids || 0))
+        if (!t.still && faceOf(sheet, idx).near) blinks.push(face(1), ...(asleep ? [] : [face(2)]))
+      }
+    for (const one of list) {
+      await new Promise(soon)
+      if (passed()) return null
+      bake(...one)
+    }
+    // 마지막 얼굴을 굽는 일과 장면을 여는 일이 한 덩어리로 붙지 않게 한 번 쉰다.
+    await new Promise(soon)
+    return blinks
   }
 
   // ── 날씨와 작은 움직임 ────────────────────────────────
@@ -3300,7 +3982,11 @@ const {
     if (/^(carsNight|umbrella)$/.test(spot.key)) return 'rain'
     const term = termOf(o.month),
       open = outside.has(spot.no)
-    if (spot.art && inHand.has(spot.art[0])) return ''
+    // 새 그림은 하늘이 트인 곳에만 꽃잎과 낙엽, 눈을 날린다.
+    if (spot.art && inHand.has(spot.art[0]))
+      return /^(gate|dorm|univSpring|regions:\d)$/.test(spot.key)
+        ? { spring: 'petal', fall: 'leaf', winter: 'snow' }[term] || ''
+        : ''
     if (spot.no === 3 || spot.no === 7) return term === 'winter' ? 'snow' : 'rain'
     if (spot.no === 12) return 'snow'
     if (spot.no === 31) return spot.patch ? '' : 'snow'
@@ -3607,17 +4293,6 @@ const {
   // 흐르는 화면에서 부모가 일부러 멈추면 아이도 걸음을 멈춘다.
   const book = document.querySelector('#book')
   const halted = () => !!book && book.classList.contains('held')
-  const minis = {
-    walk: [0, 1],
-    write: [2],
-    doze: [3],
-    sleep: [4],
-    cheer: [5],
-    phone: [6],
-    down: [7],
-    talk: [0],
-    rest: [6],
-  }
   function drawActor(a, now, p, spot) {
     const age = p.still ? 1e5 : now - a.born
     if (age < 0) return null
@@ -3641,7 +4316,8 @@ const {
     let lids = look.lids || 0
     if (act === 'sleep') lids = 2
     else if (act === 'doze') lids = (now / 1000 + a.seed * 0.37) % 4.4 < 3.1 ? 2 : 1
-    else if (!p.still) lids = Math.max(lids, blink(now, a.seed))
+    // 장면이 열리는 동안에는 깜박이지 않는다. 그사이 감은 얼굴을 구워 둔다.
+    else if (!p.still && age > 500) lids = Math.max(lids, blink(now, a.seed))
     const tint = mix2(lightOn(p, spot), live.dim > 0.5 ? '#e6e0f0' : '')
     const img = bake(sheet, idx, { ...look, lids, tint, rim: beamOn(p, spot, a.flip) })
     const hop = !p.still && now - a.hop < 260 ? -Math.sin(((now - a.hop) / 260) * Math.PI) * 11 : 0
@@ -3663,34 +4339,41 @@ const {
       age,
     }
   }
-  // 새 그림이 오기 전까지 할머니, 최 실장, 박 부장 같은 사람은 이름을 단 얼굴 카드로 무대에 나온다.
+  // 위의 이름표에 가리지 않는 가장 큰 자리. 낮은 화면에서는 카드가 가운데로 조금 들어온다.
+  function cardSpot(home, label, tab, step) {
+    for (let px = 9; ; px--)
+      for (let i = 0; i < 5; i++) {
+        const w = 30 * px - 4,
+          half = Math.max(w, label) / 2 + 24,
+          mid = clamp(home + i * step, seen.x + half, seen.x + seen.w - half),
+          roof = topAt(mid - w / 2 - 24, mid + w / 2 + 24) + 10,
+          tall = 29 * px + tab
+        if (roof + tall <= seen.y + seen.h || (px < 6 && i > 3))
+          return { px, w, mid, y: Math.round(Math.max(roof, seen.y + (seen.h - tall) / 2)) }
+      }
+  }
+  // 전화 건 사람의 얼굴 카드. 누구인지 모르거나 그림을 아직 못 받았으면 그림자로 보인다.
   function drawCard(a, now, p, age) {
-    const px = Math.max(5, Math.floor(Math.min(seen.h * 0.6, 246) / 26)),
-      face = 26 * px,
-      rim = px * 2 - 2,
-      w = face + rim * 2,
+    const trio = p.cast.length > 2,
+      side = a.flip ? 1 : -1,
       // 작은 화면에서도 이름이 읽히게 글자는 화면에 보이는 크기로 맞춘다.
       type = Math.round(clamp(14 / seen.k, 30, 46)),
-      tab = Math.round(type * 1.5),
-      h = w + Math.round(tab * 0.55)
+      tab = Math.round(type * 1.5)
+    pen.save()
     pen.font = `700 ${type}px Gal, sans-serif`
-    const label = Math.max(w * 0.7, pen.measureText(a.card.name).width + type * 1.1),
+    const name = pen.measureText(a.card.name).width + type * 1.1,
+      spot = cardSpot(seen.x + (a.x / W) * seen.w, name, tab, trio ? 0 : -60 * side),
+      { px, w, mid } = spot,
+      face = 26 * px,
+      rim = px * 2 - 2,
+      label = Math.max(w * 0.7, name),
       come = p.still ? 1 : ease(age / 340),
-      side = a.flip ? 1 : -1
-    const mid = clamp(
-        seen.x + (a.x / W) * seen.w,
-        seen.x + Math.max(w, label) / 2 + 24,
-        seen.x + seen.w - Math.max(w, label) / 2 - 24,
-      ),
       x = Math.round(mid - w / 2 + (1 - come) * 90 * side),
-      roof = topAt(mid - w / 2, mid + w / 2) + 12,
-      bob = p.still ? 0 : Math.round(Math.sin(now / 620 + a.seed) * 3),
-      y = Math.round(Math.min(Math.max(roof, seen.y + (seen.h - h) / 2), seen.y + seen.h - h - 6)) + bob
+      y = spot.y + (p.still ? 0 : Math.round(Math.sin(now / 620 + a.seed) * 3))
     const slab = (g, col) => {
       dot(x - g, y + px - g, w + g * 2, w - px * 2 + g * 2, col)
       dot(x + px - g, y - g, w - px * 2 + g * 2, w + g * 2, col)
     }
-    pen.save()
     pen.globalAlpha = clamp(age / 160)
     pen.fillStyle = '#1d12304d'
     pen.fillRect(x + 6, y + 14, w + 8, w + 4)
@@ -3698,28 +4381,37 @@ const {
     slab(0, a.front ? '#fffdf5' : '#e6dcea')
     const own = a.mug?.find(ready)
     if (own) {
-      const [sx, sy, side] = headBox(own)
+      const [sx, sy, size] = headBox(own)
       dot(x + rim, y + rim, face, face, '#e9d3c0')
       pen.imageSmoothingEnabled = true
       const mug = bake(own[0], own[1], own[2] || {})
-      pen.drawImage(mug, PADX + sx, sy, side, side, x + rim, y + rim, face, face)
+      pen.drawImage(mug, PADX + sx, sy, size, size, x + rim, y + rim, face, face)
     } else {
-      pen.imageSmoothingEnabled = false
-      const face26 = cardFace(cards[a.role] ? a.role : 'stranger', p.o, a.card.mood)
-      pen.drawImage(face26, x + rim, y + rim, face, face)
+      dot(x + rim, y + rim, face, face, '#d5d0de')
+      for (const [l, t, wide, high] of [
+        [9, 4, 8, 13],
+        [8, 5, 10, 11],
+        [10, 16, 6, 4],
+        [6, 19, 14, 7],
+        [4, 21, 18, 5],
+        [3, 23, 20, 3],
+      ])
+        dot(x + rim + l * px, y + rim + t * px, wide * px, high * px, '#8d86a0')
     }
     if (a.card.phone) {
       // 전화로 하는 말이라는 표시
       const s = Math.max(3, px - 4),
-        at = side < 0 ? x - s * 6 : x + w - s * 10,
+        at = side < 0 ? x - s * 8 : x + w - s * 8,
         ring = !p.still && now % 1500 < 420 ? Math.round(Math.sin(now / 26) * 3) : 0
       icons.phone.rows.forEach((row, j) => {
         for (let i = 0; i < 16; i++)
-          if (row[i] !== '.') dot(at + i * s + ring, y - s * 5 + j * s, s, s, inks[row[i]])
+          if (row[i] !== '.') dot(at + i * s + ring, y - s * 2 + j * s, s, s, inks[row[i]])
       })
     }
-    const tx = Math.round(x + w / 2 - label / 2),
-      ty = y + h - tab
+    // 이름은 턱을 가리지 않게 얼굴 바로 밑에 붙이고, 길면 마주 선 사람의 반대쪽으로 늘인다.
+    const over = trio ? 0 : Math.max(0, label - w) / 2,
+      tx = Math.round(x + w / 2 - label / 2 + over * side),
+      ty = y + rim + face
     dot(tx - px, ty, label + px * 2, tab, INK)
     dot(tx, ty - px, label, tab + px * 2, INK)
     dot(tx, ty, label, tab, '#57418f')
@@ -3727,9 +4419,9 @@ const {
     pen.fillStyle = '#ffe9a8'
     pen.textAlign = 'center'
     pen.textBaseline = 'middle'
-    pen.fillText(a.card.name, Math.round(x + w / 2), ty + tab / 2 + 3)
+    pen.fillText(a.card.name, Math.round(tx + label / 2), ty + tab / 2 + 3)
     // 말하는 사람에게는 말풍선이 붙는다.
-    if (a.front && !p.run) {
+    if (a.front && !p.run && !trio) {
       const bx = side < 0 ? x + w + 34 : x - 34,
         by = Math.max(topAt(bx - 42, bx + 42) + 40, y + 30)
       drawBubble(bx, by, 84, 54, -side, 4)
@@ -3745,78 +4437,329 @@ const {
       side = Math.min((f.chin - f.top) * 0.94, 262)
     return [f.cx - side / 2 - 2, f.chin + 15 - side, side]
   }
-  // 온몸이 보이는 작은 그림이 있으면 그것으로 걷고 앉고 존다.
-  const miniSheet = (role, o) =>
-    role === 'child' ? `mini-${o.girl ? 'girl' : 'boy'}${o.now > 1 ? 3 : o.now + 1}` : 'mini-parents'
-  function miniOf(a, p) {
-    if (!p.small) return null
+
+  // ── 작은 온몸 그림 ────────────────────────────────────
+  // 재수생에게는 아직 교복 아닌 온몸 그림이 없다. mini-girl4, mini-boy4 가 들어오면 저절로 쓴다.
+  function miniSheet(role, o) {
+    const name =
+      role === 'child'
+        ? `mini-${o.girl ? 'girl' : 'boy'}${o.now + 1}`
+        : role === 'me' || role === 'partner'
+          ? 'mini-parents'
+          : ''
+    return listed(name) ? name : ''
+  }
+  // 부모 그림은 윗줄이 엄마, 아랫줄이 아빠다.
+  const rowOf = (role, o) => (role === 'child' || (role === 'me') === o.mom ? 0 : 4)
+  // 온몸 그림이 다 들어왔는지. 아직이면 불러 두고, 큰 사람과 작은 사람이 섞이지 않게 모두 상반신으로 선다.
+  function miniReady(p) {
+    const need = p.small ? p.cast.map((a) => miniSheet(a.role, p.o)) : []
+    need.forEach((name) => fetchArt(name, true))
+    return need.length > 0 && need.every((name) => inHand.has(name))
+  }
+  // 어디서 어디로 가는지. 같은 곳이 이어지면 있던 자리에서 이어 가고, 길 끝이면 돌아선다.
+  function wayOf(t, kind, again, last, heads) {
+    const { y, [kind]: spots } = groundOf(t),
+      [a, b, yb = y] = spots,
+      door = t.key === 'door',
+      // 현관에서는 낮이면 문으로 나가고, 저녁이면 문에서 들어온다. 다른 곳은 번갈아 오간다.
+      odd = door ? t.light !== 'day' : again % 2 > 0,
+      here = last?.small && groundOf(last.tableau) === groundOf(t) && last.way.left != null,
+      on = here && !(door && kind === 'go') && last.way
+    if (kind !== 'go') {
+      const stay = on && last.act !== t.act && kind !== 'desk' && last.small !== 'desk'
+      if (stay) return { x: on.x, y: on.y, dir: on.dir, from: on.left }
+      // 방 책상은 늘 벽을 본다. 화면 끝에 앉으면 가운데를 본다.
+      const x = odd ? b : a
+      return { x, y, dir: a === b || x < 0.22 ? 1 : odd || x > 0.72 ? -1 : 1 }
+    }
+    const ends = [Math.min(a, b), Math.max(a, b)],
+      room = on && (on.dir > 0 ? ends[1] - on.x : on.x - ends[0]),
+      dir = on ? (room > 0.14 ? on.dir : -on.dir) : odd ? Math.sign(a - b) : Math.sign(b - a),
+      x1 = ends[dir > 0 ? 1 : 0],
+      [y0, y1] = x1 === b ? [y, yb] : [yb, y]
+    if (on) return { x0: on.x, y0: on.y, x1, y1, dir, from: on.left, beat: on.step % 2 || 0 }
+    // 여럿이면 뒤에 오는 사람까지 보이게 조금 들어와서 시작한다.
+    return { x0: (x1 === b ? a : b) + dir * (heads - 1) * 0.1, y0, x1, y1, dir, beat: 0 }
+  }
+  // 걷는 그림은 두 칸뿐이다. 다리를 모았다 벌려 그 사이를 채운다. 그림 한 칸(443) 안의 자리다.
+  // 칸마다 가랑이, 뒷발, 앞발의 x 와 기운 윗몸을 세우는 값. HIP 아래가 다리이고 FOOT 이 발바닥이다.
+  const legs = [
+    [227, 172, 284, 0],
+    [213, 148, 272, 13],
+  ]
+  const HIP = 332,
+    FOOT = 423,
+    CROWN = 112,
+    STRIDE = 118
+  const tread = sheetOf(Math.ceil(CELL) + PADX * 2, Math.ceil(CELL))
+  // step 은 걸은 걸음 수. 정수에서 다리가 가장 벌어지고 그 가운데서 모인다. 0.43 이면 서 있는 몸이 된다.
+  // short 는 그림의 보폭을 얼마나 쓰는지다.
+  function strideOf(pose, step, rise, lift, short = 1) {
+    const turn = step % 2,
+      cell = turn >= 0.5 && turn < 1.5 ? 1 : 0,
+      open = Math.abs(1 - 2 * (step % 1)),
+      closing = step % 1 < 0.5
+    const img = pose(cell),
+      g = tread.getContext('2d'),
+      [mid, back, front, fix] = legs[cell],
+      up = Math.round(rise * (1 - open)),
+      hip = HIP - up
+    g.clearRect(0, 0, tread.width, tread.height)
+    // 가까운 쪽 다리를 나중에 그린다.
+    for (const fore of cell ? [1, 0] : [0, 1]) {
+      const raised = closing === !fore ? lift * (1 - open) : 0,
+        grow = 1 + (up - raised) / (FOOT - HIP),
+        x = fore ? PADX + mid : 100,
+        w = fore ? 270 - mid + 100 : PADX + mid - 100,
+        pull = (mid - (fore ? front : back)) * (1 - open * short)
+      for (let y = hip - 3; y < tread.height; y += 3) {
+        const from = HIP + (y - hip) / grow
+        if (from > CELL - 5) break
+        g.drawImage(img, x, from, w, 3 / grow, x + fix + (pull * (from - HIP)) / (FOOT - HIP), y, w, 3)
+      }
+    }
+    const waist = fix ? 215 : HIP
+    g.drawImage(img, 0, 0, tread.width, waist, 0, -up, tread.width, waist)
+    for (let y = waist; y < HIP; y += 3)
+      g.drawImage(img, 60, y, 340, 3, 60 + (fix * (y - waist)) / (HIP - waist), y - up, 340, 3)
+    return tread
+  }
+  // 온몸 그림은 늘 웃으며 걷는다. 시무룩한 장면에서는 입을 다물린다. 입 가운데의 자리다.
+  const smiles = {
+    'mini-girl1': [263, 201],
+    'mini-girl2': [260, 215],
+    'mini-girl3': [262, 202],
+    'mini-boy1': [255, 214],
+    'mini-boy2': [249, 223],
+    'mini-boy3': [252, 222],
+    'mini-parents0': [252, 210],
+    'mini-parents4': [255, 205],
+  }
+  const glum = new Set(words('uneasy sulky quiet sleepy focus'))
+  const hushed = new WeakMap()
+  function hush(img, [x, y], tint) {
+    if (hushed.has(img)) return hushed.get(img)
+    const c = sheetOf(img.width, img.height),
+      g = c.getContext('2d'),
+      left = PADX + x
+    g.drawImage(img, 0, 0)
+    g.drawImage(img, left - 25, y - 11, 8, 22, left - 13, y - 11, 25, 22)
+    g.strokeStyle = mix2('#7a3a30', tint)
+    g.lineWidth = 2.6
+    g.beginPath()
+    g.moveTo(left - 5, y)
+    g.quadraticCurveTo(left + 1, y - 3.4, left + 7, y - 1)
+    g.stroke()
+    hushed.set(img, c)
+    return c
+  }
+  // 뛰는 칸에는 책가방이 없다. 걷는 칸의 가방 옆자락을 등 뒤에 끼워 준다.
+  const bagged = new WeakMap()
+  function shoulder(img, from, tint) {
+    if (bagged.has(img)) return bagged.get(img)
+    const c = sheetOf(img.width, img.height),
+      g = c.getContext('2d')
+    g.fillStyle = mix2(INK, tint)
+    g.fillRect(PADX + 168, 301, 24, 5)
+    g.drawImage(from, PADX + 136, 238, 30, 66, PADX + 161, 236, 30, 66)
+    g.drawImage(img, 0, 0)
+    bagged.set(img, c)
+    return c
+  }
+  // 얼굴에 맞는 걸음. 1초에 걷는 걸음 수와 몸이 오르내리는 폭이다.
+  const gaits = {
+    cheer: [2.1, 11],
+    giggle: [2, 10],
+    proud: [1.85, 10],
+    startled: [2.8, 10],
+    uneasy: [1.5, 6],
+    sulky: [1.7, 6],
+    quiet: [1.35, 5],
+    sleepy: [1.2, 5],
+  }
+  const miniTime = (p, now) => (p.still ? 0 : (now - p.born - p.held) / 1000)
+  function miniSize(a, p, y, z) {
+    const grown = a.role === 'child' ? [0.86, 0.94, 1, 1][p.o.now] : 1.03,
+      high = groundOf(p.tableau).tall * H * z * grown * (1 + (y - 0.96) * 2.2)
+    return (Math.min(high, seen.h * 0.8) * CELL) / (FOOT - CROWN)
+  }
+  // 온몸 그림일 때 배경의 어디를 얼마나 크게 볼지. 바닥이 보이게 아래에 맞추고, 걷는 사람을 따라 옆으로 간다.
+  function viewOf(p, now) {
+    // 바닥에 앉으면 작아지므로 조금 다가가서 본다.
+    const wide = groundOf(p.tableau).wide * (p.small === 'low' ? 0.8 : 1),
+      way = p.way,
+      t = miniTime(p, now),
+      go = p.small === 'go',
+      z = Math.round((seen.w / (W * wide)) * (go ? 1 : 1 + 0.035 * ease(t / 7)) * 560) / 560,
+      width = seen.w / (W * z)
+    const leftAt = (x, share) => clamp(x - width * (way.dir > 0 ? share : 1 - share), 0, 1 - width),
+      // 같은 곳에서 이어지면 보던 자리에서 시작한다. 앉으면 새로 맞춘다.
+      kept = way.from == null || p.small === 'low' ? null : clamp(way.from, 0, 1 - width)
+    let left
+    if (go) {
+      const lead = p.cast.find((a) => a.role === 'child') || p.cast.at(-1),
+        full = (STRIDE * miniSize(lead, p, (way.y0 + way.y1) / 2, z)) / CELL / (W * z)
+      // 짧은 길은 보폭을 줄여 종종걸음으로 간다.
+      way.short ??= clamp(Math.abs(way.x1 - way.x0) / full / 4.43, 0.6, 0.86)
+      const reach = full * way.short,
+        [brisk, rise] = gaits[p.tableau.face] || [1.75, 8],
+        // 서 있는 몸으로 끝나도록 걸음 수를 맞춘다.
+        far = (Math.abs(way.x1 - way.x0) / reach + way.beat - 0.43) / 2,
+        all = Math.max(1, Math.round(far)) * 2 + 0.43 - way.beat,
+        // 글이 길면 걸음을 늦춰 다 읽을 때쯤 닿는다.
+        pace = clamp(all / ((way.span ??= p.tableau.span) - 0.8), Math.max(1.2, brisk * 0.72), brisk),
+        over = all / pace + 0.25,
+        rest = over - t
+      const step = p.still
+        ? Math.floor(all)
+        : rest > 0.5
+          ? t * pace
+          : all - pace * Math.max(0, rest) ** 2
+      const done = step / all
+      Object.assign(way, { step: step + way.beat, all, rise, done, over, moving: !p.still && rest > 0 })
+      // 새로 시작하는 길은 멈출 자리에 맞춰 거꾸로 센다. 여럿이어도 끝에서 화면 밖으로 나가지 않는다.
+      if (way.from == null) way.x0 = way.x1 - way.dir * all * reach
+      way.x = way.x0 + way.dir * step * reach
+      way.y = way.y0 + (way.y1 - way.y0) * done
+      const from = kept ?? leftAt(way.x0, 0.2),
+        to = leftAt(way.x1, 0.62)
+      left = from + (to - from) * done * done * (3 - 2 * done)
+    } else left = kept ?? leftAt(way.x, 0.42)
+    way.left = left
+    return { z, x: seen.x - left * W * z, y: seen.y + seen.h - H * z }
+  }
+  // 온몸 그림의 숨과 고갯짓. nape 는 칸마다 고개가 시작되는 높이다.
+  const nape = [0.47, 0.47, 0.44, 0.41, 0.35, 0.5, 0.32, 0.31]
+  function nodOf(act, t, cell) {
+    const from = nape[cell],
+      neck = (u) => step(from, from + 0.07, u),
+      chest = (u) => step(0.18, 0.4, u),
+      breath = Math.sin((t * 2 * Math.PI) / 3.4) * 1.5
+    if (act === 'write') {
+      const read = Math.sin(t * 1.9)
+      return (u) => [read * 2.4 * neck(u), (1.6 + Math.sin(t * 3.1) * 1.4) * neck(u)]
+    }
+    if (act === 'doze') {
+      const c = t % 3.3,
+        back = c - 2.62,
+        fall = c < 2.5 ? (c / 2.5) ** 2 * 13 : back < 0 ? -3.8 - back * 140 : -3.8 * (1 - back / 0.68)
+      return (u) => [fall * 0.35 * neck(u), fall * neck(u)]
+    }
+    if (act === 'sleep') return (u) => [0, Math.sin((t * 2 * Math.PI) / 4.4) * 2.8 * neck(u)]
+    if (act === 'down') return (u) => [0, Math.max(0, Math.sin((t * 2 * Math.PI) / 4.6)) * 5 * neck(u)]
+    if (act === 'phone') {
+      const laugh = t % 2.8 < 0.6 ? Math.sin(t * 32) * 1.6 : 0
+      return (u) => [Math.sin(t * 1.3) * neck(u), (breath + laugh) * neck(u)]
+    }
+    if (act === 'talk') {
+      const say = Math.abs(Math.sin(t * 7.4)) * (Math.sin(t * 2.3) > -0.4 ? 1 : 0.15)
+      return (u) => [Math.sin(t * 2.1) * 2 * neck(u), breath * chest(u) - say * 3.2 * neck(u)]
+    }
+    return (u) => [Math.sin(t * 1.4) * 1.8 * neck(u), breath * chest(u)]
+  }
+  const halfOf = (hex) =>
+    hex.replace(/[0-9a-f]{2}/g, (v) => ((parseInt(v, 16) + 255) >> 1).toString(16).padStart(2, '0'))
+  function drawMini(a, now, p, spot, view) {
     const kid = a.role === 'child',
       sheet = miniSheet(a.role, p.o),
-      all = p.cast.map((b) => miniSheet(b.role, p.o))
-    // 한 사람 것만 들어왔으면 큰 사람과 작은 사람이 섞이지 않게 모두 상반신으로 둔다.
-    if (!all.every(listed)) return null
-    if (!all.every((name) => inHand.has(name))) {
-      all.forEach((name) => fetchArt(name, true))
-      return null
+      row = rowOf(a.role, p.o),
+      way = p.way,
+      flip = way.dir < 0,
+      size = miniSize(a, p, way.y, view.z),
+      k = size / CELL,
+      t = miniTime(p, now) + (kid ? 0 : 0.7)
+    // 작은 그림은 어두운 배경에 묻히기 쉬워 장소의 빛을 반만 입힌다.
+    const tint = halfOf(lightOn(p, spot)),
+      rim = beamOn(p, spot, flip),
+      shut = kid ? glum.has(p.tableau.face) : !!p.tableau.tone,
+      mouth = smiles[kid ? sheet : sheet + row]
+    const pose = (n) => {
+      const img = bake(sheet, row + n, { tint, rim })
+      return shut && n < 2 ? hush(img, mouth, tint) : img
     }
-    const mom = (a.role === 'me') === p.o.mom
-    return { sheet, row: kid ? 0 : mom ? 0 : 4, kid }
-  }
-  function drawMini(a, mini, now, p, i) {
-    const pic = gallery[mini.sheet],
-      cw = pic.naturalWidth / 4,
-      ch = pic.naturalHeight / 2,
-      t = (now - p.born) / 1000
-    const halt = p.still || (halted() && p.act === 'walk')
-    let frame = 0,
-      x = seen.x + seen.w * 0.375 + i * 230,
-      y = 0,
-      flip = false,
-      lean = 0
-    if (mini.kid) {
-      const set = minis[p.act] || minis.walk
-      frame = set[halt ? 0 : Math.floor(t * 5) % set.length]
-    } else frame = { phone: 2, sleep: 3, doze: 3 }[p.act] ?? (halt ? 0 : Math.floor(t * 5) % 2)
-    if (p.act === 'walk' && !p.still) {
-      // 화면을 가로질러 걷다가 끝에서 돌아선다.
-      const span = seen.w * 0.57,
-        far = (t * 104) % (span * 2)
-      flip = far > span
-      x = seen.x + seen.w * 0.19 + i * 150 + (flip ? span * 2 - far : far)
-      y = frame ? -5 : 0
-    } else if (p.act === 'cheer' && !halt) y = -Math.abs(Math.sin(t * 6)) * 34
-    else if (p.act === 'doze' && !halt) lean = Math.sin(t * 1.4) * 3
-    else if (p.act === 'write' && !halt) lean = Math.sin(t * 19) * 0.8
-    else if (!halt) y = Math.sin(t * 1.9) * 1.6
-    const size = Math.min(mini.kid ? [330, 360, 385][Math.min(p.o.now, 2)] : 400, seen.h * 0.94),
-      ground = seen.y + seen.h - 22,
-      floor = ground + (20 / CELL) * size
-    const cell = frame + mini.row
-    pen.fillStyle = '#1d123059'
-    pen.beginPath()
-    pen.ellipse(x, ground - 2, size * 0.2 * (1 + y / 160), 9, 0, 0, 7)
-    pen.fill()
-    pen.save()
-    pen.translate(x, floor + y)
-    if (flip) pen.scale(-1, 1)
-    pen.imageSmoothingEnabled = true
-    pen.drawImage(
-      pic,
-      (cell % 4) * cw + 2,
-      Math.floor(cell / 4) * ch + 2,
-      cw - 4,
-      ch - 4,
-      -size / 2 + lean,
-      -size,
-      size,
-      size,
-    )
-    pen.restore()
-    const m = sizeUp(mini.sheet, cell) || { top: CELL * 0.26, mid: CELL / 2 },
-      dir = flip ? -1 : 1
-    const crown = floor + y - size * (1 - m.top / CELL),
-      face = x + (m.mid / CELL - 0.5) * size * dir
-    return { x, k: 0.55, f: null, dir, crown, face, age: now - p.born, small: true }
+    // 여럿이 걸으면 아이가 앞서고 부모가 반걸음 뒤에서 따라간다.
+    const ahead = (b) => b !== a && (b.role === 'child' || a.role === 'partner'),
+      rank = kid ? 0 : p.cast.filter(ahead).length,
+      x = view.x + way.x * W * view.z - way.dir * rank * size * 0.44,
+      ground = view.y + (way.y - rank * 0.006) * H * view.z
+    const [first, second] = posesOf(a.role, p.act)
+    let cell = first,
+      air = 0,
+      wide = { desk: 0.29, low: 0.19 }[p.small] || 0.15,
+      img = null,
+      bend = null
+    if (p.small === 'go' && (way.moving || p.still) && !halted()) {
+      // 다리 길이가 달라도 함께 가도록 걸음 수를 맞춘다.
+      const own = miniSize(p.cast.find((b) => b.role === 'child') || p.cast.at(-1), p, way.y, view.z) / size,
+        all = Math.max(1, Math.round((way.all * own - 0.43) / 2)) * 2 + 0.43,
+        beat = kid || own === 1 ? way.step : way.done * all
+      img = strideOf(pose, beat, way.rise, 12, way.short)
+      wide += 0.05 * Math.abs(1 - 2 * (beat % 1))
+    } else if (p.act === 'cheer' || (!way.moving && hops(a.role, p.act, p.tableau.face))) {
+      // 무릎을 굽혔다가 뛰어오르고, 내려앉아 한숨 돌린다.
+      const c = p.still ? 0.45 : p.act === 'cheer' ? (t + 0.08) % 1.5 : (t - way.over) % 2.2,
+        up = clamp((c - 0.16) / 0.6)
+      if (up > 0 && up < 1) {
+        air = 4 * up * (1 - up)
+        img = shoulder(pose(5), pose(0), tint)
+      } else {
+        const squat = c < 0.16 ? c / 0.16 : Math.max(0, 1 - (c - 0.76) / 0.16)
+        cell = 0
+        img = strideOf(pose, 0.43, 6, 0)
+        bend = (u) => [0, squat * 15 * u]
+      }
+    } else if (cell === 0) img = strideOf(pose, 0.43, 6, 0)
+    // 졸다가 고개를 번쩍 드는 짧은 동안은 눈을 뜬 그림으로 바꾼다.
+    else img = pose(p.act === 'doze' && !p.still && t % 3.3 > 2.56 ? second : cell)
+    if (!bend && !p.still && !air && !(p.small === 'go' && way.moving && !halted())) {
+      const nod = nodOf(p.act === 'walk' ? 'rest' : p.act, t, cell)
+      bend = (u) => nod(u).map((v) => v * k)
+    }
+    pen.fillStyle = '#1d1230'
+    for (const [grow, dark] of [
+      [1.22, 0.16],
+      [1, 0.24],
+    ]) {
+      pen.globalAlpha = dark * (1 - air * 0.35)
+      pen.beginPath()
+      pen.ellipse(x, ground, size * wide * grow * (1 - air * 0.3), size * 0.028 * grow, 0, 0, 7)
+      pen.fill()
+    }
+    pen.globalAlpha = 1
+    const base = ground + (CELL - FOOT) * k - air * size * 0.17
+    const stand = () => {
+      if (bend) return drawStrips(pen, img, x, base, size, flip, bend)
+      pen.save()
+      pen.translate(x, base - size)
+      if (flip) pen.scale(-1, 1)
+      pen.imageSmoothingEnabled = true
+      pen.drawImage(img, -size / 2 - PADX * k, 0, img.width * k, img.height * k)
+      pen.restore()
+    }
+    if (groundOf(p.tableau).wet) {
+      pen.save()
+      pen.beginPath()
+      pen.rect(0, ground, W, H)
+      pen.clip()
+      pen.globalAlpha = 0.3
+      pen.translate(0, ground * 2)
+      pen.scale(1, -1)
+      stand()
+      pen.restore()
+    }
+    stand()
+    const m = sizeUp(sheet, row + cell) || { top: CROWN, mid: 240 }
+    return {
+      x,
+      k,
+      f: null,
+      dir: way.dir,
+      crown: base - size + m.top * k,
+      face: x + (m.mid - CELL / 2) * k * way.dir,
+      age: now - p.born,
+      small: true,
+    }
   }
 
   // ── 머리 위 기호 ──────────────────────────────────────
@@ -3908,7 +4851,7 @@ const {
     if (age < 0) return
     const pop = age < 180 ? 0.4 + (age / 180) * 0.75 : age < 260 ? 1.15 - ((age - 180) / 80) * 0.15 : 1,
       bob = p.still ? 0 : Math.round(Math.sin(t * 3.1) * 3),
-      far = (at.small ? 74 : 150) * at.k * (at.small ? 1 : 1.18)
+      far = (at.small ? 80 : 177) * at.k
     const hx = at.face,
       top = at.crown
     if (name === 'zzz') {
@@ -3925,7 +4868,7 @@ const {
     if (name === '땀') {
       const slide = p.still ? 0.3 : (t / 1.5) % 1,
         x = hx - at.dir * far * 0.72
-      drawMark('땀', x, top + 74 * at.k * 1.6 + slide * 56, 6, {
+      drawMark('땀', x, top + (at.small ? 34 : 118) * at.k + slide * 56, 6, {
         rim: true,
         alpha: slide > 0.75 ? (1 - slide) * 4 : 1,
       })
@@ -4059,6 +5002,18 @@ const {
   let due = 0,
     raf = 0,
     onScreen = true
+  // 크게 본 배경은 한 번 늘려 두고 옮겨 그린다. 장마다 다시 늘리면 느린 기계에서 걸음이 끊긴다.
+  const loupe = { of: null, z: 0, sheet: null }
+  function closer(pic, z) {
+    if (z === 1) return pic
+    if (loupe.of !== pic || loupe.z !== z) {
+      loupe.sheet ||= sheetOf(W * 1.5, H * 1.5)
+      const g = loupe.sheet.getContext('2d')
+      g.drawImage(pic, 0, 0, W * z, H * z)
+      Object.assign(loupe, { of: pic, z })
+    }
+    return loupe.sheet
+  }
   function draw(now) {
     const p = play
     if (!p) return
@@ -4070,8 +5025,10 @@ const {
     const spot = settle(p.spot),
       pic = backdrop(spot, p.term, p.sky === 'day' ? '' : p.sky)
     const reveal = p.big && !p.still ? now - p.big : 1e5
-    const walking =
-      p.run && !p.still && (p.act === 'walk' || p.act === 'ride') && !p.cast.some((a) => miniOf(a, p))
+    if (halted()) p.held += now - (p.drawn ?? now)
+    p.drawn = now
+    const view = miniReady(p) ? viewOf(p, now) : null
+    const walking = p.run && !p.still && !view && (p.act === 'walk' || p.act === 'ride')
     const down = drop(spot)
     // 얼굴 없는 장면은 그림 하나로 말한다. 그 위에 사람을 세우지 않는다.
     const alone =
@@ -4085,25 +5042,31 @@ const {
     else if (walking) {
       zoom = 1.12
       slide = 0.5 + 0.5 * Math.sin((age / 1000) * (p.act === 'ride' ? 0.5 : 0.28) - Math.PI / 2)
+    } else if (p.run && !p.still) {
+      // 가만히 있는 장면도 아주 조금씩 다가간다. 되풀이될 때는 더 가까이에서 다른 쪽을 본다.
+      zoom = (p.again % 2 ? 1.13 : 1.02) + 0.03 * ease(age / 8000)
+      slide = p.again % 2 ? 0.1 : 0.7
     }
-    if (pic) {
-      pen.imageSmoothingEnabled = zoom !== 1
+    if (pic && view) pen.drawImage(closer(pic, view.z), Math.round(view.x), Math.round(view.y))
+    else if (pic) {
+      zoom = Math.round(zoom * 560) / 560
+      const near = closer(pic, zoom)
       for (const y of down ? [0, down] : [0])
-        pen.drawImage(pic, -W * (zoom - 1) * slide, y - H * (zoom - 1) * 0.6, W * zoom, H * zoom)
+        pen.drawImage(near, Math.round(-W * (zoom - 1) * slide), Math.round(y - H * (zoom - 1) * 0.6))
     } else {
       pen.fillStyle = slope(pen, '#3d3764', '#7d6590', '#c9908c')
       pen.fillRect(0, 0, W, H)
     }
     pen.save()
-    pen.translate(0, down)
+    pen.translate(view?.x || 0, view?.y ?? down)
+    if (view) pen.scale(view.z, view.z)
     drawWeather(p.weather, p.still ? 4000 : now, spot)
-    if (!p.still) drawSteam(now, spot)
+    if (pic && !p.still) drawSteam(now, spot)
     pen.restore()
     if (spot.key === 'chat' && !spot.fresh && p.cast.length < 2) drawPhone(now, p)
     let lead = null
-    for (const [i, a] of alone ? [] : p.cast.entries()) {
-      const mini = miniOf(a, p)
-      const at = mini ? drawMini(a, mini, now, p, i) : drawActor(a, now, p, spot)
+    for (const a of alone ? [] : p.cast) {
+      const at = view ? drawMini(a, now, p, spot, view) : drawActor(a, now, p, spot)
       if (at && (a.role === 'child' || !lead)) lead = at
     }
     if (outside.has(spot.no) && !spot.fresh && p.weather !== 'spark') drawFront(p.weather, now, p)
@@ -4151,8 +5114,6 @@ const {
   // 새 그림이 도착하면 흩어지듯 바꿔 끼운다.
   function arrived(name) {
     if (name === 'icons') dressIcons()
-    // 장소 그림이 새로 오면 미리 칠해 둘 것을 다시 센다.
-    warmed = ''
     develop()
     if (!play) return
     const uses =
@@ -4175,7 +5136,7 @@ const {
     if (play && onScreen && now >= due) {
       draw(now)
       const busy = cut || play.alarm + 950 > now || play.born + 700 > now || play.big + 1700 > now
-      due = now + (busy ? 26 : play.run ? 60 : 78)
+      due = now + (busy || play.way?.moving ? 26 : play.run ? 50 : 78)
     }
     for (const r of roads.values()) walkRoad(r, now)
     raf = requestAnimationFrame(tick)
@@ -4630,9 +5591,10 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
   const prints = new Map(),
     darkroom = [],
     whenIdle = (f) => window.requestIdleCallback?.(f, { timeout: 500 }) || setTimeout(f, 30)
-  let developing = 0
+  let developing = false
   function printVar(spot, term) {
-    const key = [spot.no, spot.draw, spot.noon, spot.patch, spot.wash, spot.shot, term].join('|')
+    const { art, tall, no, draw, noon, mood, patch, wash, shot } = spot,
+      key = [art, tall, no, draw, noon, mood, patch, wash, shot, term].join('|')
     if (!prints.has(key)) {
       prints.set(key, '--print' + prints.size)
       darkroom.push([prints.get(key), spot, term])
@@ -4640,56 +5602,76 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
     }
     return prints.get(key)
   }
-  function develop() {
-    developing ||= whenIdle(() => {
-      developing = 0
+  async function develop() {
+    if (developing) return
+    developing = true
+    for (;;) {
       // 바탕 그림이 아직 안 온 것은 도착할 때 다시 뜬다.
-      const i = darkroom.findIndex(([, spot]) => sketches[spot.draw] || inHand.has(bgName(spot.no)))
-      if (i < 0) return
+      const i = darkroom.findIndex(([, { art, draw, no }]) =>
+        art && listed(art[0]) ? inHand.has(art[0]) : sketches[draw] || inHand.has(bgName(no)),
+      )
+      if (i < 0) break
       const [[name, spot, term]] = darkroom.splice(i, 1)
       try {
-        const c = sheetOf(CW, CH),
-          g = c.getContext('2d'),
-          real = settle({ ...spot, art: null })
+        const real = settle(spot)
+        if (!real.painted) await cutOut([[real.sheet, real.cell]])
+        const big = await slowly(paintBack(real, term, real.wash || ''), whenIdle),
+          c = sheetOf(CW, CH),
+          g = c.getContext('2d')
         g.imageSmoothingQuality = 'high'
-        g.drawImage(paintBack(real, term, real.wash || ''), 0, 0, CW, CH)
+        g.drawImage(big, 0, 0, CW, CH)
+        big.width = 0
+        const file = await new Promise((done) => c.toBlob(done, 'image/jpeg', 0.9)),
+          url = await new Promise((done) => {
+            const r = new FileReader()
+            r.onload = () => done(r.result)
+            r.readAsDataURL(file)
+          })
         const root = document.documentElement.style
-        root.setProperty(name, `url(${c.toDataURL('image/jpeg', 0.9)})`)
+        root.setProperty(name, `url(${url})`)
         root.setProperty(name + 's', '100% 100%')
         root.setProperty(name + 'p', '0 0')
         root.setProperty(name + 'b', 'normal')
       } catch {
         // 파일을 바로 연 화면에서는 그림을 떠낼 수 없다. 색만 누른 지금 그림으로 둔다.
       }
-      develop()
-    })
+    }
+    developing = false
   }
   const shades = {
     dawn: 'linear-gradient(#8f97d6,#eab0a0)',
     lamp: 'linear-gradient(#c99a8a,#8d6f96)',
     night: 'linear-gradient(#8487cf,#a58ec6)',
   }
-  // 장소 그림을 배경으로 까는 CSS. 새 그림이 있으면 위에 얹고, 받는 동안에는 지금 그림이 보인다.
+  // 장소 그림을 배경으로 까는 CSS. 새 그림이 오는 동안에는 옛 그림이 밑에서 보인다.
+  // 옛 그림은 이미 받아 둔 것만 깐다. 잠깐 보자고 받으면 정작 새 그림이 늦어진다.
   function photoCss(place, s) {
     const o = typeof s === 'number' ? facts(null, s) : facts(s),
       spot = findPlace(place, o),
       // 언제 찍은 사진인지 모르면 두 달뿐인 벚꽃 대신 초록을 보여 준다.
       term = s != null ? termOf(o.month) : homeTerm[spot.no] === 'spring' ? 'summer' : ''
     const layers = [[sharedUrl(bgName(spot.no)), ...cropBox(3, 3, spot.no % 9, placePart(spot.shot))]]
-    if (spot.art && listed(spot.art[0])) {
+    const fresh = spot.art && listed(spot.art[0])
+    if (fresh) {
       const [sheet, cell] = spot.art
       later([sheet])
       layers.unshift([sharedUrl(sheet), ...cropBox(3, 3, cell, placePart(wholeOf(sheet)))])
-      return stack(inHand.has(sheet) ? layers.slice(0, 1) : layers)
+      if (inHand.has(sheet) || !inHand.has(bgName(spot.no))) layers.length = 1
     }
-    const grown = homeTerm[spot.no] !== term && (leaves[spot.no] || []).some((r) => r.to[term])
-    if (!spot.draw && !spot.noon && !spot.wash && !spot.patch && !grown) return stack(layers)
-    if (spot.wash) layers.unshift([shades[spot.wash], '100% 100%', '0 0'])
-    const v = printVar(spot, grown ? term : ''),
+    const no = fresh ? `${spot.art[0]}:${spot.art[1] + 1}` : spot.no,
+      turns =
+        // 낮으로 바꾸거나 이불을 바꾼 아이 방
+        (spot.art?.[0] === 'rooms' && (spot.noon || spot.mood === 'girl')) ||
+        (homeTerm[no] !== term && (leaves[no] || []).some((r) => r.to[term])),
+      asIs = fresh ? !spot.tall : !spot.draw && !spot.noon && !spot.wash && !spot.patch
+    if (asIs && !turns) return stack(layers)
+    if (spot.wash && !fresh) layers.unshift([shades[spot.wash], '100% 100%', '0 0'])
+    const v = printVar(spot, turns ? term : ''),
+      mix = fresh ? 'normal' : 'multiply',
       pick = (i) => layers.map((l) => l[i]).join(',')
     return (
       `background-image:var(${v},${pick(0)});background-size:var(${v}s,${pick(1)});` +
-      `background-position:var(${v}p,${pick(2)});background-blend-mode:var(${v}b,multiply)`
+      `background-position:var(${v}p,${pick(2)});background-blend-mode:var(${v}b,${mix})`
     )
   }
   // 장소 사진 한 장. s 나 달 번호를 주면 그달의 거실이 나온다. CSS 만 필요하면 photo.css 를 부른다.
@@ -4717,7 +5699,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
     if (listed('cards')) {
       later(['cards'])
       layers.unshift([sharedUrl('cards'), ...cropBox(3, 3, i, placePart())])
-      if (inHand.has('cards')) layers.length = 1
+      if (inHand.has('cards') || !inHand.has(bgName(no))) layers.length = 1
     }
     return stack(layers)
   }
@@ -4729,7 +5711,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
     return spot.name
   }
   // 얼굴만 네모나게 자른 조각. 동그랗게 쓰려면 그 자리에서 border-radius 를 준다.
-  // 시트에 없는 얼굴(눈물, 지친 눈, 땀)은 무대에서 고쳐 그린 그림을 작게 떠서 쓴다.
+  // 시트에 없는 얼굴(눈물, 붉어진 볼)은 무대에서 고쳐 그린 그림을 작게 떠서 쓴다.
   // 파일로 바로 연 화면처럼 그림을 떠낼 수 없는 곳에서는 시트의 얼굴을 그대로 쓴다.
   const mugs = new Map()
   function mugCss([sheet, idx, look], x, y, side) {
@@ -4753,19 +5735,17 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
       who = (casts[oldWho[who] || who] || '').split(' ')[0] || who
     const adult = who === 'me' || who === 'partner'
     const t = { key: 'living', face: adult ? '' : oldMood[face] || face }
-    const list = artOf(who, t, o, adult ? face || 'smile' : '').filter((v) => v[0] !== 'hood' && listed(v[0]))
+    // 어른이 된 아이는 표정이 하나라서 표정 자리에 옷 번호를 받는다.
+    if (who === 'later' && face !== '') t.job = face
+    // 얼굴만 보이니 갈아입은 그림은 얼굴이 온 칸을 그대로 자른다.
+    const list = artOf(who, t, o, adult ? face || 'smile' : '')
+      .filter(usable)
+      .map((v) => [...partsOf(v).at(-1), v[2]])
     const pick = list.find(ready) || list[0]
     const [me, partner] = typeof parents === 'function' && s?.family ? parents(s) : ['엄마', '아빠']
     const name = { child: s?.name || '아이', me, partner, ...roleNames }[who] || '',
       box = `display:inline-block;flex:none;width:${size}px;height:${size}px`
-    if (!pick && !cards[who]) return icon('tutor', size)
-    if (!pick) {
-      const shot = cardFace(who, o, sad.has(face) || mirror[face] ? 'sad' : '').toDataURL()
-      return (
-        `<span class="mug" role="img" aria-label="${name}" style="${box};` +
-        `background:url(${shot}) 0 0/100% 100%;image-rendering:pixelated"></span>`
-      )
-    }
+    if (!pick) return icon('tutor', size)
     list.slice(0, 1).forEach((v) => later(sheetsOf(v)))
     const [x, y, side] = headBox(pick)
     const redrawn = Object.values(pick[2] || {}).some(Boolean) && ready(pick)

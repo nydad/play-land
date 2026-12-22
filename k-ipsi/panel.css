@@ -1148,9 +1148,9 @@ button.fp-next:hover:enabled {
 .fp-purse em:after {
   content: "펼치기 ▲";
 }
-/* 가장 힘든 사람의 한마디와 다음 고비. 자리가 남는 화면에서만 나온다. */
+/* 가장 힘든 사람의 한마디와 배치표. 자리가 남는 화면에서만 나온다. */
 .fp-mutter,
-.fp-soon {
+.fp-ladder {
   display: none;
   grid-column: 1/3;
   align-items: center;
@@ -1179,27 +1179,6 @@ button.fp-next:hover:enabled {
   background: var(--own);
   border-radius: 3px;
 }
-.fp-soon {
-  justify-content: space-between;
-  padding: 5px 9px 6px;
-  color: #fff4d7;
-  background: var(--violet);
-}
-.fp-soon i {
-  font:
-    400 12px/1.3 Gal,
-    monospace;
-  color: #e9d6ee;
-}
-.fp-soon :is(b, em) {
-  font:
-    700 13px/1.3 Gal,
-    monospace;
-}
-.fp-soon em {
-  white-space: nowrap;
-  color: var(--sun);
-}
 /* 이야기를 읽고 고르는 화면과 낮은 화면에서는 글과 단추가 먼저라 줄이 얇아진다. */
 @media (max-width: 810px) {
   #book:not([data-view="flow"]) .fp:not([data-open="true"]) .fp-strip {
@@ -1222,15 +1201,15 @@ button.fp-next:hover:enabled {
     padding-block: 5px 4px;
   }
 }
-/* 흐르는 화면은 길이가 남는 만큼 더 보인다. 한마디, 다음 고비, 그다음 모든 막대.
+/* 흐르는 화면은 길이가 남는 만큼 더 보인다. 배치표, 한마디, 그다음 모든 막대.
    화면이 넓으면 그림이 커져 단추가 아래로 내려가니 더 길어야 한다. */
-@media (max-width: 480px) and (min-height: 760px), (max-width: 810px) and (min-height: 880px) {
-  [data-view="flow"] .fp:not([data-open="true"]) .fp-mutter {
-    display: flex;
+@media (max-width: 480px) and (min-height: 700px), (max-width: 810px) and (min-height: 840px) {
+  [data-view="flow"] .fp:not([data-open="true"]) .fp-ladder {
+    display: block;
   }
 }
 @media (max-width: 480px) and (min-height: 800px), (max-width: 810px) and (min-height: 915px) {
-  [data-view="flow"] .fp:not([data-open="true"]) .fp-soon {
+  [data-view="flow"] .fp:not([data-open="true"]) .fp-mutter {
     display: flex;
   }
 }

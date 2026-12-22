@@ -193,7 +193,7 @@ const {
         ],
         [
           (s) => s.열정 <= 43,
-          'uneasy',
+          'quiet',
           [
             '“이거 왜 해야 돼?”라고 묻는다',
             '문제집이 서점에 있던 그대로 깨끗하다',
@@ -225,7 +225,7 @@ const {
         ],
         [
           (s) => s.신뢰 <= 45,
-          'uneasy',
+          'sulky',
           [
             '묻는 말에 반만 대답한다',
             '“괜찮아” 한마디 하고 방에 들어간다',
@@ -479,7 +479,7 @@ const {
         ],
         [
           (s) => s.현금 < 0,
-          'listen',
+          'think',
           [
             '월급이 하루 자고 나갔다',
             '장바구니에서 딸기를 뺐다',
@@ -644,7 +644,7 @@ const {
         [apart, 'call', ['금요일 밤차로 온다', '저녁을 영상 통화로 같이 먹는다', '일요일 저녁이면 가방을 싼다']],
         [
           (s) => on(s, 'jobless'),
-          'listen',
+          'think',
           ['이력서를 세 번 고쳤다', '낮에 장을 봐서 저녁을 차린다', '“금방 구해”라고 하루에 한 번 말한다'],
         ],
       ],
@@ -677,7 +677,7 @@ const {
         ],
         [
           (s) => s.partner.mode === 'study',
-          'listen',
+          'think',
           [
             '입시 카페를 새벽 한 시까지 읽는다',
             '설명회 영상을 두 배속으로 본다',
@@ -739,11 +739,12 @@ const {
     },
   }
   // 표정 그림만으로 모자란 형편은 얼굴 귀퉁이의 만화 기호가 알려 준다.
+  const spellFace = { child: 'quiet', me: 'tired', partner: 'tired' }
   const signFor = {
     sleepy: '졸림',
     tired: '졸림',
     uneasy: '땀',
-    listen: '땀',
+    think: '땀',
     awkward: '땀',
     nag: '욱',
     upset: '욱',
@@ -765,6 +766,9 @@ const {
     const { heavy, light } = who === 'child' && away(s) ? moods.away : moods[who]
     const rank = heavy.findIndex(([when]) => when(s)),
       key = [who, s.turn, rank, who === 'partner' ? s.partner.mode : ''].join('/')
+    // 힘든 철에는 두 달에 한 번쯤 그 얘기를 한다.
+    const hard = rank < 0 && typeof spellSays === 'function' ? spellSays(s, who) : ''
+    if (hard) return { face: spellFace[who], text: together(tell(s, hard)), sign: signFor[spellFace[who]], heavy: true }
     if (!spent.now.has(key)) {
       const used = spent.used[who]
       const pool = (rank < 0 ? light.filter(([when]) => when(s)) : [heavy[rank]])
@@ -814,7 +818,7 @@ const {
     me: {
       tired: ['“앉으면 못 일어나는데.”', '“커피, 커피부터.”', '“눈 뜨고 있어. 자는 거 아니야.”'],
       nag: ['“나 화 안 났다니까.”', '“좋게 말할 때 누르지 마.”', '“누가 양말을 여기 뒀어.”'],
-      listen: ['“이번 달 카드값이 얼마더라.”', '“월급날이 언제지.”', '“천 원이라도 아끼자.”'],
+      think: ['“이번 달 카드값이 얼마더라.”', '“월급날이 언제지.”', '“천 원이라도 아끼자.”'],
       any: [
         '“나? 나까지 챙겨 주는 거야?”',
         '“흰머리 아니야. 조명이야.”',
@@ -1072,6 +1076,8 @@ const {
     const goal = milestone(s)
     return goal ? ahead(goal) : ''
   }
+  // 좁은 화면에서는 다음 고비 대신 배치표를 붙인다. 다음 고비는 맨 위 길에 적혀 있다.
+  const rungsOf = (s) => (typeof ladderRow === 'function' ? ladderRow(s) : soon(s))
   // 휴대폰에서 접혀 있는 한 줄. 펼친 판처럼 아이가 가운데고 내가 왼쪽, 짝이 오른쪽이다.
   function strip(s) {
     const v = seenValue(s, '현금')
@@ -1083,7 +1089,7 @@ const {
       `${mini(s, 'partner', 44)}<span class="fp-both">${heart(s, '부부')}<i>부부</i></span></span>` +
       `<span class="fp-purse" data-k="현금" data-lv="${state('현금', v)}"><i>통장</i>` +
       `<b class="fp-n" data-cash style="--len:${man(v).length}">${man(v)}</b><em></em></span>` +
-      `<span class="fp-mutter">${mutter(s)}</span><span class="fp-soon">${soon(s)}</span></button>`
+      `<span class="fp-mutter">${mutter(s)}</span><span class="fp-ladder" data-ladder>${rungsOf(s)}</span></button>`
     )
   }
   function familyPanel(s) {
@@ -1093,7 +1099,7 @@ const {
       '<button type="button" class="fp-below" data-fp="below" tabindex="-1" ' +
       'aria-hidden="true" hidden></button>' +
       `${strip(s)}<div class="fp-full" id="fp-full">` +
-      `${home(s)}${subjects(s)}${bank(s)}<div data-next>${nextGoal(s)}</div></div>` +
+      `${home(s)}${subjects(s)}${typeof fridgeDoor === 'function' ? fridgeDoor(s) : ''}${bank(s)}<div data-next>${nextGoal(s)}</div></div>` +
       '<p class="fp-sr fp-voice" role="status"></p></section>'
     glide(s)
     return html
@@ -1266,7 +1272,8 @@ const {
     put('[data-debt]', owed(s))
     put('[data-next]', nextGoal(s))
     put('.fp-mutter', mutter(s))
-    put('.fp-soon', soon(s))
+    put('[data-ladder]', rungsOf(s))
+    if (typeof fridgeRefresh === 'function') fridgeRefresh()
     put('.fp-child > .fp-name', plate(s, 'child'))
     peek()
     // 새 화면은 그림 높이가 정해진 뒤에 한 번 더 잰다.

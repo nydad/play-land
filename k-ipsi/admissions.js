@@ -523,7 +523,7 @@ function schoolView(item = s.queue[0]) {
   show(
     wide
       ? { place: 'counsel', who: 'teacherMe', tone: 'listen' }
-      : { place: 'dinner', who: 'family', face: 'home', tone: 'smile' },
+      : { place: 'kitchenNight', who: 'family', face: 'home', tone: 'smile' },
     T(wide ? '담임 선생님' : '{이름}'),
     T(
       wide
@@ -898,9 +898,9 @@ function termView(item = s.queue[0]) {
   item.set ??= s.academic.slice(0, now).filter((_, i) => moodOf(i) === mood).length % sets.length
   show(
     {
-      place: 'dinner',
+      place: 'kitchenNight',
       who: 'family',
-      face: { first: 'uneasy', up: 'proud', same: 'home', down: 'quiet' }[mood],
+      face: { first: 'uneasy', up: 'cheer', same: 'home', down: 'quiet' }[mood],
       tone: mood === 'down' ? 'listen' : 'smile',
     },
     T('{이름}'),
@@ -2034,7 +2034,7 @@ function applicationDesk(regular) {
         regular && entries.some((id) => s.winterFreeze?.[id]?.type === '단계형') ? 'winterStage' : null
     const shown = item.shown
     show(
-      { place: 'screen', who: 'family', face: shown && burst ? 'startled' : 'uneasy', tone: 'listen' },
+      { place: 'living', who: 'family', face: shown && burst ? 'startled' : 'uneasy', tone: 'listen' },
       T(shown && burst ? '{짝}' : '{이름}'),
       T(
         !shown
@@ -2360,7 +2360,7 @@ function auditionView(item = s.queue[0]) {
         0: '“힘이 먼저 다 빠졌어.” 그래도 끝까지는 했다. 집에 오는 차에서 신호등 두 개 만에 잠들었다.',
       }[good],
       { 3: '열정+3 피로+3', 1: '피로+3 열정+1', 0: '피로+4 스트레스+3' }[good],
-      { place: 'carBack', who: 'child', face: good === 3 ? 'proud' : good ? 'giggle' : 'sleepy' },
+      { place: 'wayHome', who: 'me', face: good === 3 ? 'cheer' : good ? 'home' : 'sleepy' },
       null,
       true,
     )
@@ -2409,7 +2409,7 @@ const admitLines = (() => {
       {
         line: '“잠깐만. 지금 떴대. 차 좀 세워 봐.”',
         text: '마트 주차장으로 들어가다 말고 비상등을 켰다. 뒤차가 두 번 빵빵거렸다. 여기 세우면 안 되는 건 나도 안다.',
-        place: 'carFront',
+        place: 'wayHome',
       },
       {
         line: '“밥 먹고 볼까? …아니다. 지금 볼래.”',
@@ -2455,7 +2455,7 @@ const admitLines = (() => {
       {
         line: '“라디오 꺼 줘. …아니다, 켜 둬.”',
         text: '집 앞에 다 와서 시동을 못 껐다. 라디오에서는 남의 사연이 나왔다.',
-        place: 'carBack',
+        place: 'wayHome',
       },
       {
         by: '{짝}',
@@ -3321,7 +3321,7 @@ function decisionsView(item) {
     }[mood]
     show(
       {
-        place: 'paper',
+        place: all ? 'desk' : 'paper',
         who: 'family',
         face: !all ? 'uneasy' : { Up: 'proud', Same: 'home', Down: 'quiet' }[mood],
         tone: all && mood === 'Up' ? 'tears' : 'listen',
@@ -3444,7 +3444,7 @@ function decisionsView(item) {
           : '{아이}이/가 다시 더했다. 또 더했다. {짝}이/가 “한 번만 더 해 보자” 했다. 세 번 다 같았다.'
     show(
       {
-        place: 'paper',
+        place: 'desk',
         who: 'family',
         face: !n ? 'focus' : done ? (alive ? 'home' : 'quiet') : now.ok ? 'cheer' : 'quiet',
         tone: 'listen',
@@ -3642,7 +3642,10 @@ function decisionsView(item) {
       const { state } = item.now
       show(
         {
-          place: open.place === 'shutDoor' && state === 'win' ? 'living' : open.place,
+          // 노트북과 밥상 그림에는 얼굴이 없다. 결과를 본 얼굴이 보이는 자리로 옮긴다.
+          place:
+            { screen: 'living', dinner: 'kitchenNight' }[open.place] ||
+            (open.place === 'shutDoor' && state === 'win' ? 'living' : open.place),
           who: state === 'win' ? 'family' : open.who || 'me',
           face: { win: 'cheer', wait: 'uneasy', fail: 'quiet' }[state],
           tone: { win: 'tears', wait: 'awkward', fail: 'listen' }[state],
@@ -3719,7 +3722,7 @@ function decisionsView(item) {
             : '“정시 있잖아.” {아이}이/가 먼저 말했다. 내가 하려고 아껴 둔 말이었다.'
     show(
       {
-        place: offers ? 'dinner' : 'kitchenNight',
+        place: 'kitchenNight',
         who: 'family',
         face: offers ? 'cheer' : waits ? 'uneasy' : 'quiet',
         tone: offers ? 'smile' : 'tired',
@@ -3833,7 +3836,7 @@ function waitView(item) {
       got = item.picked,
       home = offerCosts(s, colleges[mate]).local
     show(
-      { place: 'dinner', who: 'family', face: got ? 'home' : 'cheer', tone: 'smile' },
+      { place: 'kitchenNight', who: 'family', face: got ? 'home' : 'cheer', tone: 'smile' },
       T('{이름}'),
       got
         ? T(got.then)
@@ -4048,7 +4051,7 @@ function waitView(item) {
       // 한 번 놓치고 다시 받으면 3분이 지나 있다.
       time = now && now.at + (item.again ? 3 : 0)
     // 겨울 해는 다섯 시가 넘으면 진다. 낮에 걸려 온 전화는 낮 부엌에서 받는다.
-    const at = (t) => (t > 1020 ? 'dinner' : 'kitchen')
+    const at = (t) => (t > 1020 ? 'kitchenNight' : 'kitchen')
     const clock = (t, cls = '') =>
       '<div class="ad-clock ' +
       cls +
@@ -4350,7 +4353,7 @@ function waitView(item) {
       missed = waits.filter((r) => !s.offers.includes(r.id))
     const quiet = !got && !s.offers.length
     show(
-      { place: 'dinner', who: 'family', face: got ? 'home' : 'quiet', tone: got ? 'smile' : 'listen' },
+      { place: 'kitchenNight', who: 'family', face: got ? 'home' : 'quiet', tone: got ? 'smile' : 'listen' },
       T('{이름}'),
       T(
         got
@@ -4456,7 +4459,7 @@ function winterStageView(item) {
   const q = item.position,
     lead = ['선생님께 먼저 말한다고 했지요.', '먼저 물어본다고 했지요.', '본인이 먼저 한다고 했지요.'][q]
   show(
-    { place: 'interviewRoom', who: 'child', face: 'focus' },
+    { place: 'interviewRoom', who: 'interviewer', face: 'focus' },
     '면접관',
     second
       ? '“' +
@@ -4613,7 +4616,7 @@ function additionalView(item) {
     const left = lastVacancies(s),
       free = (id) => K.count[1 + Math.floor(roll(s, '남은 자리' + id) * 3)]
     show(
-      { place: 'screen', who: 'family', face: 'focus', tone: 'listen' },
+      { place: 'living', who: 'family', face: 'focus', tone: 'listen' },
       T('{이름}'),
       T(
         '“{몇} 명 뽑는데 벌써 사백 명이 봤대.” {아이}이/가 조회 수를 가리켰다. 그 사백 명 중에 셋이 우리다.',
@@ -4693,7 +4696,7 @@ function additionalView(item) {
     const win = item.result === 'win',
       a = s.outcomes[0]
     show(
-      { place: 'screen', who: 'family', face: win ? 'cheer' : 'quiet', tone: win ? 'tears' : 'listen' },
+      { place: 'living', who: 'family', face: win ? 'cheer' : 'quiet', tone: win ? 'tears' : 'listen' },
       T('{이름}'),
       T(
         win
@@ -4764,7 +4767,7 @@ function endChoice() {
   const like = c && c.field === mainTrack(s)
   show(
     {
-      place: c ? 'dinner' : 'kitchenNight',
+      place: 'kitchenNight',
       who: 'family',
       face: like ? 'cheer' : 'home',
       tone: c ? 'smile' : 'listen',
@@ -4893,7 +4896,7 @@ function endChoice() {
   // 전문대 학과 셋. 넷째 길이 아니라 그냥 봄에 갈 수 있는 학교로 다룬다.
   function near() {
     show(
-      { place: 'screen', who: 'family', face: 'home', tone: 'smile' },
+      { place: 'living', who: 'family', face: 'home', tone: 'smile' },
       T('{이름}'),
       T(
         '“여기는 첫 주부터 실습이래.” {아이}이/가 실습실 사진을 두 손가락으로 키웠다. {짝}이/가 안경을 이마로 올리고 같이 봤다.',

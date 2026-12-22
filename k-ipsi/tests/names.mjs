@@ -31,7 +31,7 @@ const browser = new Set(
   cancelAnimationFrame addEventListener removeEventListener dispatchEvent innerWidth innerHeight devicePixelRatio scrollTo
   scrollBy scrollX scrollY getComputedStyle Image Audio AudioContext webkitAudioContext OfflineAudioContext HTMLElement
   HTMLCanvasElement Element Node Event CustomEvent KeyboardEvent PointerEvent MouseEvent MutationObserver ResizeObserver
-  IntersectionObserver OffscreenCanvas Path2D ImageData DOMParser DOMMatrix FileReader File visualViewport alert confirm
+  IntersectionObserver OffscreenCanvas createImageBitmap Path2D ImageData DOMParser DOMMatrix FileReader File visualViewport alert confirm
   prompt print open close focus isSecureContext caches self parent top frames Notification speechSynthesis arguments
   packedArt undefined NaN Infinity`.split(/\s+/),
 )

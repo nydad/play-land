@@ -154,9 +154,10 @@ function deadlineView(item) {
     limitAt = item.step < 3 ? 1020 : 1080
   show(
     {
-      place: 'screen',
+      // 노트북 그림은 처음 한 번만. 그다음은 셋의 얼굴이 보이는 책상이다.
+      place: item.step || said || item.missed.length ? 'desk' : 'screen',
       who: 'family',
-      face: said ? (said.correct ? 'giggle' : 'startled') : item.step === 2 ? 'startled' : 'focus',
+      face: said ? (said.correct ? 'cheer' : 'startled') : item.step === 2 ? 'startled' : 'focus',
       tone: said ? (said.correct ? 'smile' : 'awkward') : item.step === 2 ? 'upset' : 'listen',
     },
     T(item.step === 3 ? '{짝}' : '{이름}'),
@@ -189,7 +190,7 @@ function deadlineView(item) {
         '두 장을 먼저 냈다',
         text,
         fx,
-        { place: 'dinner', who: 'family', face: 'giggle', tone: 'smile' },
+        { place: 'kitchenNight', who: 'family', face: 'cheer', tone: 'smile' },
         null,
         false,
       )

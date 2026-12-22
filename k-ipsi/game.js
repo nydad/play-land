@@ -10,9 +10,13 @@ let s = null,
   timer = null,
   miniRun = null,
   problem = '',
-  locked = false
+  locked = false,
+  // 휴대폰에서 긴 이야기를 볼 때 맨 윗줄을 넘겨 두었나, 접힌 가족 줄의 높이는 얼마인가
+  headUp = false,
+  barSize = 0
 // 저장 공간이 잠겨도 창을 열어 둔 동안은 이어서 할 수 있다.
-const volatileCopies = new Map()
+const volatileCopies = new Map(),
+  blockedNote = '이 브라우저는 저장을 막고 있어요. 창을 닫으면 진행한 내용이 사라질 수 있어요.'
 function read(k, def = null) {
   if (volatileCopies.has(k)) return structuredClone(volatileCopies.get(k))
   try {
@@ -28,12 +32,43 @@ function put(k, obj) {
     if (!volatileCopies.size) problem = ''
   } catch {
     volatileCopies.set(k, structuredClone(obj))
-    problem = '이 브라우저는 저장을 막고 있어요. 창을 닫으면 진행한 내용이 사라질 수 있어요.'
+    problem = blockedNote
   }
 }
+// 같은 게임을 창 둘로 열면 나중에 이어 한 창만 저장한다. 옛 창은 가만히 두어도 날짜가 흐르므로,
+// 그대로 두면 새 창에서 키운 몇 달을 옛 기록으로 덮어 버린다.
+const seatKey = 'kipsi-seat',
+  windowId = [...crypto.getRandomValues(new Uint32Array(2))].join('-')
+let seated = false,
+  leaving = false
+const taken = () => seated && ![null, windowId].includes(read(seatKey))
 function save() {
-  if (!preview && s && view !== 'start') put(slot, s)
+  if (preview || !s || view === 'start') return
+  if (taken()) return giveUp()
+  if (!seated) put(seatKey, windowId)
+  seated = true
+  put(slot, s)
 }
+function giveUp() {
+  if (leaving) return
+  leaving = true
+  // 부른 쪽이 하던 일을 마친 다음에 화면을 바꾼다.
+  setTimeout(() => {
+    leaving = false
+    if (view === 'start') return
+    flowClear()
+    miniRun = null
+    home(true)
+    modal(
+      '다른 창에서 이어 하고 있어요',
+      '<p>그래서 이 창은 멈췄어요. ‘이어하기’를 누르면 그 창에서 하던 데부터 이어서 할 수 있어요.</p>' +
+        btn('알겠어요', () => setClose(), 'gold wide'),
+    )
+  })
+}
+addEventListener('storage', (e) => e.key === seatKey && taken() && giveUp())
+// 뒤로 가기로 되살아난 창은 위의 알림을 못 받는다.
+addEventListener('pageshow', (e) => e.persisted && taken() && giveUp())
 function btn(text, fn, cls = '', disabled = false, title = '') {
   const n = H.push(fn) - 1
   return `<button type="button" data-click="${n}" class="${cls}" ${disabled ? 'disabled' : ''} ${title ? 'title="' + title + '"' : ''}>${text}</button>`
@@ -56,7 +91,11 @@ function resetView(type = 'game', top = true) {
   $('book').dataset.view = type
   $('book').classList.remove('fl-all')
   delete $('book').dataset.mood
-  if (top) window.scrollTo(0, 0)
+  if (type === 'start') seated = false
+  if (top || headUp) window.scrollTo(0, 0)
+  headUp = false
+  // 새 글의 길이를 재기 전에 화면이 먼저 그려지면 그림이 한 번 출렁인다.
+  if (type === 'story') requestAnimationFrame(fitStage)
 }
 function write(html) {
   $('paper').innerHTML = html
@@ -82,18 +121,26 @@ function fitStage() {
     below = others ? (others.getBoundingClientRect().bottom - frame.getBoundingClientRect().bottom) / ratio : 0,
     top = $('shell').offsetTop,
     phone = matchMedia('(max-width: 810px)').matches,
+    reading = phone && $('book').dataset.view === 'story',
+    fold = reading && $('paper').querySelector('.fp'),
     height = innerHeight / big,
     // 글 옆의 종이가 길어 보기가 화면 밖으로 밀리면, 종이를 그림 위로 끌어 올린다. 휴대폰에서는 그림을 더 낮춘다.
     two = $('caption').querySelector('.fl-two'),
-    lifted = two?.lift || 0,
-    room = height - top - below - lifted - (phone ? 14 : 20),
-    least = phone ? (two ? 112 : 150) : height < 700 ? 150 : height > 800 ? 210 : 172,
-    stage = Math.round(Math.max(least, Math.min(full, room)))
+    pulled = two?.lift || 0
+  // 휴대폰에서는 접힌 가족 줄이 화면 맨 아래를 덮는다. 그만큼은 없는 자리로 친다.
+  if (fold && fold.dataset.open !== 'true') barSize = fold.parentElement.offsetHeight
+  const room = height - top - below - pulled - (fold ? barSize : 0) - (phone ? 14 : 20),
+    // 이야기가 길면 맨 윗줄을 화면 위로 넘겨 자리를 번다. 손으로 끌어 내리면 다시 보인다.
+    over = reading && room < full - top + 6 ? top - 6 : 0,
+    least = phone ? (two || over ? 112 : 150) : height < 700 ? 150 : height > 800 ? 210 : 172,
+    stage = Math.round(Math.max(least, Math.min(full, room + over)))
   frame.style.setProperty('--stage', stage + 'px')
+  if (over && !headUp) window.scrollTo(0, over)
+  headUp = over > 0
   if (!two || phone) return
   const [text, box] = two.children,
     lift = Math.round(Math.max(0, Math.min(least - room, box.offsetHeight - text.offsetHeight, stage - 56)))
-  if (Math.abs(lift - lifted) < 2) return
+  if (Math.abs(lift - pulled) < 2) return
   two.lift = lift
   two.style.setProperty('--lift', lift + 'px')
   two.classList.toggle('up', lift > 0)
@@ -133,19 +180,42 @@ function ask(title, text, fn, ok = '확인') {
       ),
   )
 }
+// 손이 두 번 닿으면 둘째 누름이 바뀐 화면의 같은 자리 버튼에 들어가 한 걸음을 통째로 건너뛴다.
+// 방금 누른 자리에 새로 놓인 버튼은 잠깐 못 누르게 한다. 놀이는 빨리 누르는 게 일이라 그대로 두고,
+// 흐르는 화면의 네 버튼은 누를 때마다 다시 그려지니 저희끼리는 이어 눌러도 된다.
+let lastTap = { t: -1e4, x: 0, y: 0 }
+function bounced(e, b) {
+  if (!e.detail || view === 'race') return false
+  const { clientX: x, clientY: y, timeStamp: t } = e,
+    bar = !!b.closest('.fl-bar'),
+    twice = t - lastTap.t < 300 && Math.hypot(x - lastTap.x, y - lastTap.y) < 24 && b !== lastTap.b && !(bar && lastTap.bar)
+  if (!twice) lastTap = { t, x, y, b, bar }
+  return twice
+}
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-click]')
-  if (!b || b.disabled || locked || !b.isConnected) return
+  if (!b || b.disabled || locked || !b.isConnected || bounced(e, b)) return
   const handle = H[+b.dataset.click]
   if (!handle) return
   locked = true
   try {
     if (view !== 'race') sfx('tap')
     handle()
+  } catch (error) {
+    // 버튼이 다시 그린 화면이 잘못됐을 때도 게임이 멎지 않게 한다. 창 안의 일은 뒤에 있는 화면과 상관없다.
+    const item = s && !$('pop').open && !['start', 'prologue'].includes(view) && current(s)
+    if (!item) throw error
+    rescue(error, item)
   } finally {
     locked = false
   }
 })
+// 엔터를 누르고 있으면 새로 뜬 화면의 버튼까지 줄줄이 눌린다.
+document.addEventListener(
+  'keydown',
+  (e) => e.repeat && e.key === 'Enter' && view !== 'race' && e.target.matches?.('button') && e.preventDefault(),
+  true,
+)
 function goHome() {
   save()
   home()
@@ -167,13 +237,51 @@ function navBar() {
     soundToggle,
   )
   $('nav').innerHTML =
-    (view === 'start' ? btn('하는 법', help) : btn('수첩', () => notebook()) + btn('처음으로', goHome)) + sound
+    (view === 'start' ? btn('하는 법', help) : btn('수첩', () => notebook()) + btn('메뉴', menuView)) + sound
   // 진행 중에는 저장이 막혔을 때만 아래 줄을 쓴다. 하는 법은 수첩에도 있다.
   $('foot').innerHTML = problem
     ? '<span>' + problem + '</span>' + btn('하는 법', help)
     : view === 'start'
       ? '<span>PLAY LAND</span>'
       : ''
+}
+// 글 빠르기와 맡기기는 이 기기에서 하는 모든 판에 함께 쓰인다. 저장 이름은 flow.js 와 같다.
+const paceNames = ['천천히', '보통', '빠르게', '아주 빠르게']
+function setPace(n) {
+  const was = pace()
+  flow.speed = n
+  put('kipsi-speed', n)
+  // 창이 떠 있는 동안 서 있던 일도 새 빠르기를 따라간다.
+  if (flow.held) for (const j of flow.jobs) j.left *= pace() / was
+  if (view === 'flow') flowButtons()
+  menuView()
+}
+function menuView() {
+  const on = !!read('kipsi-hand', false),
+    now = flow.speed ?? 1
+  const speeds = paceNames.map((name, n) =>
+    btn(name, () => setPace(n), n === now ? 'on' : '').replace('>', ` role="radio" aria-checked="${n === now}">`),
+  )
+  const hand = btn(
+    `<span><b>${tell(s, '작은 일은 {짝}에게 맡기기')}</b><small>${tell(
+      s,
+      '준비물이나 반찬 같은 작은 일은 {짝}이/가 알아서 정해요. 큰일이 나면 그때는 나한테 물어봐요. 맡긴 만큼 {짝}의 체력이 조금씩 줄어요.',
+    )}</small></span><i aria-hidden="true"></i>`,
+    () => {
+      put('kipsi-hand', !on)
+      menuView()
+    },
+    'mn-switch' + (on ? ' on' : ''),
+  ).replace('>', ` role="switch" aria-checked="${on}">`)
+  modal(
+    '메뉴',
+    `<div class="mn"><p id="mn-pace">글이 흐르는 빠르기</p><div class="mn-pace" role="radiogroup" aria-labelledby="mn-pace">${speeds.join(
+      '',
+    )}</div>${hand}<div class="mn-go">${btn('하는 법', help)}${btn('저장해 두기', () => bookmarks())}${btn(
+      '첫 화면으로',
+      goHome,
+    )}</div><p class="small">지금까지 한 것은 저절로 저장돼요. 첫 화면에서 ‘이어하기’를 누르면 여기로 돌아와요.</p></div>`,
+  )
 }
 function show(scene, who, line, extra = '', opts = {}) {
   resetView(opts.view || 'game', !opts.still)
@@ -265,8 +373,32 @@ function render() {
     s.queue.shift()
     return render()
   }
-  if (item.kind === 'pray' && Number.isInteger(item.site)) return calmView(item.site)
-  open(item)
+  try {
+    if (item.kind === 'pray' && Number.isInteger(item.site)) return calmView(item.site)
+    open(item)
+  } catch (error) {
+    rescue(error, item)
+  }
+}
+// 화면 하나가 잘못돼도 게임은 이어진다. 그 일을 처음 생겼을 때 모습으로 되돌려 한 번 더 열어 보고,
+// 그래도 안 되면 건너뛴다. 이미 받은 결과(moved)는 남겨야 두 번 받지 않는다.
+const bornWith = ['kind', 'week', 'id', 'from', 'crisis', 'regular', 'ids', 'title', 'body', 'fx', 'scene', 'moved']
+let retried = null
+function rescue(error, item) {
+  console.error(error)
+  miniRun = null
+  if (retried !== item) {
+    retried = item
+    for (const k of Object.keys(item)) if (!bornWith.includes(k)) delete item[k]
+    return render()
+  }
+  s.queue = s.queue.filter((q) => q !== item)
+  render()
+  modal(
+    '장면 하나를 건너뛰었어요',
+    `<p>문제가 생겨서 ‘${agendaNames[item.kind] || item.title || '이번 일'}’ 화면을 열지 못했어요. 그동안 한 것은 그대로 있어요.</p>` +
+      btn('알겠어요', () => setClose(), 'gold wide'),
+  )
 }
 // 1.0 에서 하던 가족을 새 달력으로 옮긴다. 원서 철에 들어선 가족은 옮기지 못한다.
 function adoptOld(old) {
@@ -293,6 +425,29 @@ function adoptOld(old) {
   } catch {
     return null
   }
+}
+// 첫 화면에서 알려 줄 말. 저장이 막혔거나, 1.0 에서 키우던 집을 이어서 할 수 없을 때만 나온다.
+function homeNote() {
+  if (problem) return problem
+  const old = !read(slot) && read(oldSlot)
+  if (!old?.family || !old.name || adoptOld(old)) return ''
+  return `예전 판에서 키우던 ${calledName(old.name)}네(${stamp(old)})는 원서를 낸 뒤라 이어서 할 수 없어요. 졸업 앨범은 그대로 남아 있어요.`
+}
+// 1.0 에서 저장해 둔 세 칸과 바로 전 저장을 새 달력으로 한 번 옮긴다.
+if (!read(bookmarkKey) && read('kipsi-bookmarks-1')) {
+  const pins = read('kipsi-bookmarks-1').map((v) => adoptOld(v))
+  if (pins.some(Boolean)) put(bookmarkKey, pins)
+}
+if (!read(previousKey) && read('kipsi-previous-1')) {
+  const before = adoptOld(read('kipsi-previous-1'))
+  if (before) put(previousKey, before)
+}
+// 저장이 막혔는지는 몇 시간 뒤가 아니라 첫 화면에서 알아야 한다.
+try {
+  localStorage.setItem('kipsi-try', '1')
+  localStorage.removeItem('kipsi-try')
+} catch {
+  problem = blockedNote
 }
 {
   const watch = new ResizeObserver(fitStage)

@@ -597,6 +597,56 @@ button.fridgeStrip:hover:enabled {
 #under .finSnaps .snap figcaption {
   padding: 7px 3px 0;
 }
+/* 증명사진 넉 장: 사진관 하늘색 바탕에 흰 테두리 */
+.finFaces {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 8px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.finFaces li {
+  padding: 6px 6px 5px;
+  background: #fffdf6;
+  box-shadow: 0 3px 8px #15102680;
+  text-align: center;
+}
+.finFaces li:nth-child(odd) {
+  transform: rotate(-1.2deg);
+}
+.finFaces li:nth-child(even) {
+  transform: rotate(0.9deg);
+}
+.finFaces .mug {
+  display: block !important;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1;
+  background-color: #b9d6ec !important;
+}
+#under .finFaces i,
+.finFaces i.mug {
+  display: grid !important;
+  place-items: center;
+  padding: 6px;
+  outline: 2px dashed #a58c7a;
+  outline-offset: -5px;
+  background: #f3ead9 !important;
+  color: #6d5548;
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+#under .finFaces b,
+.finFaces b {
+  display: block;
+  margin-top: 4px;
+  color: var(--brown);
+  font-family: Gal, monospace;
+  font-size: 13px;
+}
 .finCard,
 .finDoor {
   margin: 10px 0 14px;
@@ -1285,6 +1335,23 @@ dialog:has(.bookWide) {
 .bookRow b {
   font-size: 15px;
 }
+/* 일터 사진 구석에 끼운 그 아이의 얼굴 */
+.workShot {
+  position: relative;
+  display: block;
+}
+.workShot .mug {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 42% !important;
+  height: auto !important;
+  max-width: 62px;
+  aspect-ratio: 1;
+  border: 2px solid #fffdf6;
+  background-color: #b9d6ec !important;
+  box-shadow: 0 2px 5px #4b2b4f66;
+}
 
 .wallAwards {
   display: flex;
@@ -1677,10 +1744,10 @@ button.jumpCard {
     grid-template-columns: 172px 1fr;
     gap: 2px 14px;
   }
-  .vsCard .photo {
+  .vsCard .workShot {
     grid-row: 1 / span 6;
   }
-  .vsCard > :not(.photo) {
+  .vsCard > :not(.workShot) {
     grid-column: 2;
   }
   /* 편지는 글이 길다. 종이를 넓혀서 스크롤 없이 한 장에 읽게 한다. */
@@ -1757,6 +1824,30 @@ button.jumpCard {
     margin: 0 -6px -8px;
     padding: 12px 6px 8px;
     background: linear-gradient(transparent, var(--paper) 12px);
+  }
+}
+/* 문틀 기록과 방법 표를 줄인 만큼 위에 있는 그림이 커진다. */
+@media (min-width: 811px) and (max-height: 779px) {
+  #under .finDoor,
+  #under .finCard {
+    padding: 8px 14px;
+  }
+  .finDoor {
+    grid-template-columns: 205px 1fr;
+    gap: 14px;
+  }
+  .finDoor ul {
+    gap: 3px;
+    margin-top: 6px;
+  }
+  .finDoor li:nth-child(2):not(:last-child) {
+    display: none;
+  }
+  .finWays {
+    gap: 3px;
+  }
+  .finCard .sub {
+    margin-top: 3px;
   }
 }
 .low #under .finSnaps {

@@ -50,7 +50,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
     }
     const bookRow = (r, go) =>
       btn(
-        `${albumImage(r.place)}<span><b>${childOf(r)}, ${r.title}</b><small>${
+        `${endingBook.workShot(r)}<span><b>${childOf(r)}, ${r.title}</b><small>${
           (endings[r.tie] || endings.repair)[0]
         }</small><small>${lineage(r)}</small></span>`,
         go,
@@ -95,7 +95,9 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
             `<small>${row[2]}</small></li>`
           )
         const at = entries.findIndex((r) => r.tie === tie)
-        const inside = `<span class="wallPicture">${albumImage(row[3])}</span><b>${row[0]}</b><small>${
+        // 액자 속 달은 결말 화면의 우리 집과 같다.
+        const home = { ...recordFamily(entries[at]), turn: row[6] || 109 }
+        const inside = `<span class="wallPicture">${albumImage(row[3], home)}</span><b>${row[0]}</b><small>${
           seen.count > 1
             ? seen.count + '번 만났어요'
             : tell({ ...recordFamily({}), name: seen.name }, '{아이}네 집')
@@ -365,7 +367,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
           both
             .map(
               (r, i) =>
-                `<div class="vsCard v${i}">${same ? `<em>${names[i]}</em>` : ''}${albumImage(r.place)}` +
+                `<div class="vsCard v${i}">${same ? `<em>${names[i]}</em>` : ''}${endingBook.workShot(r)}` +
                 `<b>${childOf(r)}, ${r.title}</b><strong>${(endings[r.tie] || endings.repair)[0]}</strong>` +
                 (r.style ? `<span>${r.style.alias}</span>` : '') +
                 `<small>${lineage(r)}</small></div>`,
@@ -428,7 +430,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
         poor = (k) => (badWhenHigh.includes(k) ? z[k] >= 55 : z[k] < 42)
       modal(
         tell(z, `{아이}의 지난 ${['', '한', '두', '세', '네', '다섯', '여섯', '일곱'][year(z) - 2]} 해`),
-        `<div class="film bookWide" style="--n:${z.keepsakes.length}">${keepsakesPanel(z.keepsakes)}</div>` +
+        `<div class="film bookWide" style="--n:${z.keepsakes.length}">${keepsakesPanel(z.keepsakes, z)}</div>` +
           `<div class="jumpInfo"><div><p>${tell(
             z,
             `{아이}은/는 이제 ${grades[year(z)]}이고 {학교}에 다녀요. {강한과목}은/는 자신 있어 하고 {약한과목}은/는 책을 펴기까지 오래 걸려요. `,

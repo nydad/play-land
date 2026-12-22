@@ -133,10 +133,11 @@ const {
       0,
       '새 반 첫날',
       '교실 뒷문에 붙은 명단에서 {아이} 이름을 내가 먼저 찾았다. {아이}은/는 이미 자리에 앉아 있었다.',
-      'gate',
+      'classroom',
     ],
     [4, '여름 저녁 산책', '아이스크림이 녹는 속도와 걷는 속도가 비슷했다. {아이}이/가 이겼다.', 'river'],
-    [8, '첫눈 오던 날', '{아이}이/가 장갑 한 짝을 잃어버리고 들어와서 귤을 네 개 먹었다.', 'living'],
+    // 십이월 거실 그림에는 눈이 오고 귤이 놓여 있다.
+    [9, '첫눈 오던 날', '{아이}이/가 장갑 한 짝을 잃어버리고 들어와서 귤을 네 개 먹었다.', 'living'],
   ]
   // 사진에 아이가 같이 있던 날만 '내가 한 말'을 남긴다. 다른 어른에게 한 말을 아이가 기억할 수는 없다.
   const withChild = new Set([
@@ -259,7 +260,11 @@ const {
       : r.resolved === 'missed'
         ? '못 지킨 약속이 하나 남은 해'
         : '그해 냉장고에 붙어 있던 것'
-  const picture = (r) => (r.place == null ? '<span class="photo blank"></span>' : albumImage(r.place, r.turn))
+  // z 는 그 사진이 찍힌 집. 앨범에서 다른 집을 펼칠 때만 준다. 아이 방 그림이 딸과 아들이 다르다.
+  const picture = (r, z = s) =>
+    r.place == null
+      ? '<span class="photo blank"></span>'
+      : albumImage(r.place, z && r.turn != null ? { ...z, turn: r.turn } : r.turn)
 
   function fridgeStrip(s) {
     const last = s.turn >= 120 ? 10 : 9
@@ -286,7 +291,7 @@ const {
       '냉장고에 붙인 사진 크게 보기',
     )
   }
-  function keepsakesPanel(items = []) {
+  function keepsakesPanel(items = [], z) {
     if (!items.length)
       return '<p class="small">아직 붙인 사진이 없어요. 2월이 되면 그해 사진을 한 장 고를 수 있어요.</p>'
     return (
@@ -294,7 +299,7 @@ const {
       items
         .map(
           (r) =>
-            `<figure class="snap">${magnet(r.grade)}${picture(r)}` +
+            `<figure class="snap">${magnet(r.grade)}${picture(r, z)}` +
             `<figcaption><small>${grades[r.grade]}</small><b>${nameOf(r)}</b>` +
             `<span>${r.line || (r.title && r.body ? photoRecord(r).body : oldLine(r))}</span>` +
             '</figcaption></figure>',
@@ -335,7 +340,7 @@ const {
       show({ place: 'fridge', who: 'me', face: wished ? 'cheer' : 'home' }, s.name, kept.line)
       write(
         header('2월　/　올해의 사진', grades[grade] + particle(grades[grade], '은/는') + ' 이 한 장') +
-          `<figure class="snap big drop">${magnet(grade)}${albumImage(kept.place, kept.turn)}<figcaption><small>${stamp(
+          `<figure class="snap big drop">${magnet(grade)}${picture(kept)}<figcaption><small>${stamp(
             kept,
           )}</small><b>${kept.title}</b><span>${kept.body}</span></figcaption></figure>` +
           chips(moved) +
@@ -362,7 +367,7 @@ const {
         list
           .map((r, i) =>
             btn(
-              albumImage(r.place, r.turn) +
+              picture(r) +
                 `<span><small>${stamp(r)}</small><b>${r.title}</b><em>${r.body}</em></span>`,
               () => {
                 item.result = keepPhoto(s, i)

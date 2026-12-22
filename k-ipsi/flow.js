@@ -104,6 +104,7 @@ function runScene(line) {
     act: line.run || 'walk',
     emote: line.emote || '',
     light: line.light || '',
+    text: line.text,
   })
 }
 function showLine(line) {
@@ -146,7 +147,8 @@ function flowButtons() {
     btn(icon('fast', 22) + '<span>' + speedNames[flow.speed] + '</span>', flowFaster, 'speed' + flow.speed) +
     btn(icon('hand', 22) + '<span>끼어들기</span>', nudgeSheet, can ? 'fl-can' : '', !can, can ? '이번 달에 한 번' : '다음 달에 다시 할 수 있어요') +
     btn(icon('compass', 22) + '<span>저녁 바꾸기</span>', () => seasonSheet(), '', s.repeatMode === 3 || finished(s)) +
-    '</div>'
+    '</div>' +
+    fridgeDoor(s)
   if (at >= 0) $('under').querySelectorAll('.fl-bar button')[at]?.focus({ preventScroll: true })
 }
 function flowToggle() {
@@ -233,6 +235,7 @@ function runWeek() {
   flowWait(span * 0.82, () => {
     const big = beat.moved.filter(([k, d]) => k !== '현금' && Math.abs(d) >= 2.5).slice(0, 3)
     if (typeof panelMoved === 'function') panelMoved(big)
+    fridgeRefresh()
   })
   const slips = [...beat.slips]
   if (beat.month) slips.push({ kind: 'month', ...beat.month })
@@ -384,7 +387,7 @@ const likeFace = { 1: ['heart', '좋아한다'], '-1': ['alert', '싫어한다']
 function pickButton(p, fn, n) {
   const tags =
     (p.board ? `<span class="fl-tag">${icon('calendar', 16)} ${p.board}</span>` : '') +
-    (p.risk ? `<span class="fl-tag warn">${icon('alert', 16)} 탈이 날 수도 있어요</span>` : '') +
+    (p.risk ? `<span class="fl-tag warn">${icon('alert', 16)} ${p.risk}</span>` : '') +
     (p.like
       ? `<span class="fl-tag ${p.like > 0 ? 'good' : 'bad'}">${icon(likeFace[p.like][0], 16)} <span><i>${tell(s, '{아이}이/가 ')}</i>${likeFace[p.like][1]}</span></span>`
       : '')
@@ -484,7 +487,7 @@ function storyView(item) {
   $('book').dataset.mood = v.crisis ? 'crisis' : v.big ? 'big' : ''
   // 전화나 문자면 보낸 사람의 얼굴이 함께 뜬다.
   const caller = v.form === 'call' ? v.lines?.map((l) => l[0]).find((name) => name !== '나') : ''
-  setScene(s, { place: v.place, tag: v.tag, who: v.who, face: v.face, tone: v.tone, alarm: v.alarm, big: v.big || v.crisis, caller })
+  setScene(s, { ...v, big: v.big || v.crisis, caller, text: [v.text, ...v.lines].join(' ') })
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
   $('week').innerHTML = ''
   $('stamp').innerHTML = ''
@@ -524,7 +527,9 @@ function resultView(r, next = render) {
   resetView('story', false)
   navBar()
   $('book').dataset.mood = r.slipped ? 'crisis' : ''
-  setScene(s, { place: r.place, tag: r.tag, who: r.who, face: r.face, tone: r.tone })
+  // 전화가 끝난 뒤에 여럿이 나오는 장면이면 수화기를 내려놓는다.
+  const hung = r.tone === 'call' && !/Only/.test(r.who) && !/전화|통화|수화기|스피커폰|여보세요|끊/.test(r.then)
+  setScene(s, { place: r.place, tag: r.tag, who: r.who, face: r.face, tone: hung ? '' : r.tone, light: r.light, text: r.then })
   const chips = typeof movedChips === 'function' ? movedChips(s, r.moved || []) : [],
     weight = sum(chips.map((c) => (c.good ? 1 : -1) * c.level))
   const text = revealed(quoted(r.then), flow.speed > 1 ? 12 : 24)
@@ -535,6 +540,7 @@ function resultView(r, next = render) {
   const extra =
     (r.board || []).map((b) => `<p class="fl-extra">${icon('calendar', 18)} ${b}</p>`).join('') +
     (r.learned ? `<p class="fl-extra learn">${icon('bookmark', 18)} <b>새로 알았다</b> ${r.learned.text}</p>` : '') +
+    (r.tip ? `<p class="fl-extra learn">${icon('hand', 18)} ${r.tip}</p>` : '') +
     (r.later ? `<p class="fl-extra later">${icon('chat', 18)} 이 일은 여기서 끝나지 않는다.</p>` : '')
   const wait = Math.max(2400, Math.min(8200, text.ms + 900 + r.then.length * 26 + extra.length * 0.6)) * (flow.speed === 1 ? 1 : flow.speed === 2 ? 0.66 : 0.45)
   $('under').innerHTML =

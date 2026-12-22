@@ -6,6 +6,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Script } from 'node:vm'
+import { gunzipSync } from 'node:zlib'
 import { single } from '../build.mjs'
 import { build, description, gather, globalNames, root, title } from '../web.mjs'
 import { suite } from './kit.mjs'
@@ -27,7 +28,7 @@ const page = `<!doctype html>
     <link rel="stylesheet" href="two.css" />
   </head>
   <body>
-    <main><header><b>K-입시</b></header></main>
+    <main id="book"><header><b>K-입시</b></header><section id="paper" tabindex="-1"></section></main>
     <script src="words.js"></script>
     <script src="artlist.js"></script>
     <script src="art.js"></script>
@@ -116,9 +117,12 @@ test('그림은 art.js 와 artlist.js 두 곳 것을 모두 싣고, 글꼴과 �
   const css = read(out, only(out, /\.css$/))
   for (const [, path] of css.matchAll(/url\((assets\/[^)]+)\)/g)) assert(existsSync(join(out, path)), path)
   assert(/url\(assets\/font-[a-f0-9]{12}\.woff2\)/.test(css) && css.includes('url(data:image/png'))
-  // 표지 그림이 있으면 그것부터 미리 받는다.
-  const early = [...read(out, 'index.html').matchAll(/rel="preload" href="assets\/(\w+)-/g)].map((m) => m[1])
-  assert.deepEqual(early, ['title', 'town', 'cheer'])
+  // 표지 그림 하나만 미리 받고, 게임이 올 때까지 그것을 보여 준다.
+  const html = read(out, 'index.html'),
+    early = [...html.matchAll(/rel="preload" href="assets\/(\w+)-/g)].map((m) => m[1])
+  assert.deepEqual(early, ['title'])
+  assert(html.includes(`<img src="${packed.title}" data-art="title"`) && html.includes('data-view="start"'))
+  assert(!read(make({ 'artlist.js': 'const extraArt = []\n' }).out, 'index.html').includes('data-view'))
 })
 test('허브 빌드에는 돌아가는 링크, 오프라인 저장, 허브가 찾는 세 태그가 하나씩 있다', () => {
   const { out, error } = make({}, true)
@@ -203,11 +207,13 @@ test('한 파일로 만든 게임은 바깥 파일을 하나도 찾지 않는다
   assert.ifError(quiet(() => single(file, g.dir)).error)
   const html = read(file)
   assert(!/\bsrc="|<link\b|url\(["']?assets/.test(html))
-  // 글 속에 든 닫는 태그가 스크립트를 끊지 않는다.
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1])
-  assert.equal(scripts.length, 5)
-  scripts.forEach((body) => new Script(body))
-  assert.equal(new Script(scripts.join('\n;\n') + '\n;answer()').runInNewContext(), '</script><!-- 글 -->13')
+  // 스타일과 스크립트는 눌러 담겨 있고, 풀면 글 속의 닫는 태그까지 그대로다.
+  const [art, unpack] = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]),
+    [css, code] = gunzipSync(Buffer.from(/id="packed">([^<]*)</.exec(html)[1], 'base64')).toString().split('\0')
+  new Script(unpack)
+  assert(css.includes('data:font/woff2') && !/url\(["']?assets/.test(css))
+  assert(code.startsWith("'use strict'"))
+  assert.equal(new Script(art + '\n;\n' + code + '\n;answer()').runInNewContext(), '</script><!-- 글 -->13')
   assert(quiet(() => single(join(g.dir, 'index.html'), g.dir)).error, '소스 위에 쓰려 했다')
 })
 test('진짜 게임: 있는 파일을 모두 부르고, 버전과 설명이 갖춰져 있다', () => {

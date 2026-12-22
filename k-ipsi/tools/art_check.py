@@ -4,11 +4,13 @@
   python3 k-ipsi/tools/art_check.py                    들어온 그림만 규격 검사
   python3 k-ipsi/tools/art_check.py --preview out.png  실제 게임 크기로 합성한 미리보기까지 저장
   python3 k-ipsi/tools/art_check.py --only home,daily  이름을 골라 검사
+  python3 k-ipsi/tools/art_check.py --slim             큰 그림을 눈에 안 띄게 가볍게 다시 저장 (한 번만)
   python3 k-ipsi/tools/art_check.py --register         통과한 그림을 게임에 등록 (artlist.js 를 고쳐 쓴다)
 
 필요한 것은 Pillow 하나다. 요구사항은 k-ipsi/docs/art-brief.md 에 있다.
 """
 import argparse
+import io
 import sys
 from pathlib import Path
 
@@ -63,6 +65,9 @@ SPEC = {
 GROUPS = ['먼저 만들 12장', '이어서 만들 10장', '여유가 있을 때 만들 8장', '맨 나중 6장']
 RATIO = {'portrait': 2.0, 'mini': 2.0, 'icon': 2.0, 'scene': 16 / 9, 'single': 16 / 9}
 MIN_WIDTH = {'portrait': 1760, 'mini': 1760, 'icon': 1020, 'scene': 1660, 'single': 1660}
+# 이 크기(KB)를 넘는 그림만 줄인다. 줄인 그림에는 표시를 남겨, 다시 돌려도 또 줄이지 않는다.
+SLIM_OVER = {'portrait': 300, 'mini': 160, 'icon': 240, 'scene': 400, 'single': 300}
+SLIM_MARK = 'k-ipsi slim q85'
 
 
 def cells(im, cols, rows):
@@ -118,6 +123,26 @@ def check(name, path):
     if kind == 'mini' and bottoms and max(bottoms) - min(bottoms) > 8:
         faults.append(f'발 높이가 칸마다 다름 (차이 {max(bottoms) - min(bottoms)}px)')
     return im, faults
+
+
+def slim(name, path):
+    """품질 85 로 다시 저장한다. 투명한 정도(알파)는 한 점도 바뀌지 않게 그대로 둔다."""
+    before = path.stat().st_size
+    im = Image.open(path)
+    im.load()
+    if before <= SLIM_OVER[SPEC[name][0]] * 1024 or im.getexif().get(305) == SLIM_MARK:
+        return None
+    exif = Image.Exif()
+    exif[305] = SLIM_MARK
+    out = io.BytesIO()
+    im.save(out, 'WEBP', quality=85, alpha_quality=100, method=6, exif=exif)
+    if out.tell() >= before:
+        return None
+    # 쓰다 만 파일을 게임이 읽지 않게, 다 쓴 뒤에 이름을 바꾼다.
+    part = path.with_suffix('.part')
+    part.write_bytes(out.getvalue())
+    part.replace(path)
+    return before, out.tell()
 
 
 def stage(place=21):
@@ -189,9 +214,15 @@ def main():
     ap = argparse.ArgumentParser(description='K-입시 새 그림 검사')
     ap.add_argument('--preview', help='합성 미리보기를 저장할 PNG 경로')
     ap.add_argument('--only', help='쉼표로 나눈 이름만 검사')
+    ap.add_argument('--slim', action='store_true', help='큰 그림을 품질 85 로 한 번만 다시 저장')
     ap.add_argument('--register', action='store_true', help='통과한 그림을 artlist.js 에 등록')
     args = ap.parse_args()
     names = args.only.split(',') if args.only else list(SPEC)
+    if args.slim:
+        for name in names:
+            path = ASSETS / f'{name}.webp'
+            if name in SPEC and path.exists() and (done := slim(name, path)):
+                print(f'줄임   {name}.webp {done[0] // 1024}KB → {done[1] // 1024}KB', flush=True)
     found, passed, bad, missing = [], [], 0, {1: [], 2: [], 3: [], 4: []}
     for name in names:
         if name not in SPEC:

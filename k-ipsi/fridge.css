@@ -1,0 +1,401 @@
+/* 냉장고 문: 배치표와 쪽지가 자석으로 붙어 있다. */
+#under .fr-door,
+.fr-door {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 13px;
+  margin-top: 16px;
+  padding: 17px 14px 15px 36px;
+  background:
+    linear-gradient(90deg, #ffffff66 0 5px, transparent 5px),
+    #cfdcdb;
+  border: 3px solid #16142e;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 -6px #afc1c1,
+    0 4px #16142e;
+}
+/* 손잡이 */
+.fr-door:before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 16px;
+  bottom: 20px;
+  width: 10px;
+  background: linear-gradient(90deg, #f6faf9 0 3px, #8ea3a5 3px);
+  border: 2px solid #4a5a62;
+  border-radius: 3px;
+}
+#under button.fr-chart,
+.fp button.fr-chart {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 9px 12px 11px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  box-shadow:
+    0 3px #16142e,
+    inset 0 0 0 2px #e9d3ad;
+  text-align: left;
+  font-weight: 400;
+}
+#under button.fr-chart:hover:enabled,
+.fp button.fr-chart:hover:enabled {
+  background: #fffbee;
+}
+.fr-head {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin-bottom: 7px;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.fr-head > i {
+  flex: none;
+  padding: 1px 7px 2px;
+  background: var(--violet);
+  color: var(--cream);
+  font:
+    12px/1.5 Gal,
+    sans-serif;
+}
+.fr-chart .fr-head b,
+.fr-head b {
+  color: var(--rose);
+  font:
+    700 15px/1.3 Gal,
+    sans-serif;
+}
+#under .fr-head small,
+.fr-head small {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 13px;
+  text-align: right;
+}
+.fr-rungs {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+/* 밤에 본 아파트 창문처럼, 갈 수 있는 칸에만 불이 켜져 있다. */
+.fr-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 42px;
+  padding: 3px 1px;
+  background: #33304f;
+  color: #a7a0bd;
+  border: 2px solid #26233f;
+  text-align: center;
+  transition:
+    background-color 0.6s,
+    color 0.6s;
+}
+.fr-rungs .fr-cell b {
+  color: inherit;
+  font:
+    12px/1.25 Gal,
+    sans-serif;
+}
+.fr-cell[data-state="lit"] {
+  background: #ffd98a;
+  color: var(--ink);
+  border-color: #b98436;
+  box-shadow: 0 0 9px #ffce7280;
+}
+.fr-cell[data-state="safe"] {
+  background: #f1e3c4;
+  color: #75684f;
+  border-color: #cdb78c;
+}
+.fr-cell[data-now] {
+  outline: 3px solid var(--rose);
+  outline-offset: -1px;
+}
+.fr-cell[data-now]:after {
+  content: "지금";
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  padding: 0 5px;
+  background: var(--rose);
+  color: #fff;
+  font:
+    11px/14px Gal,
+    sans-serif;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.fr-cell[data-won] {
+  background: #ffe9b5;
+  outline: 3px solid var(--rose);
+}
+.fr-rungs[data-hazy] .fr-cell {
+  filter: saturate(0.7);
+}
+.fr-magnet {
+  position: absolute;
+  right: -4px;
+  top: -8px;
+  color: #d5453a;
+  font: 17px/1 sans-serif;
+  text-shadow:
+    0 1px #7c1f1a,
+    0 0 3px #fff8;
+}
+.fr-mail {
+  position: absolute;
+  left: 2px;
+  top: -7px;
+  padding: 0 3px;
+  background: #fff;
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  font: 11px/13px sans-serif;
+}
+.fr-door .fr-memo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  width: 208px;
+  margin: 0;
+  padding: 10px 13px 11px;
+  background: #ffe48f;
+  color: var(--ink);
+  box-shadow: 0 4px 0 -1px #16142e88;
+  font-size: 13.5px;
+  line-height: 1.4;
+  transform: rotate(0.7deg);
+}
+.fr-door .fr-memo[hidden] {
+  display: none;
+}
+.fr-memo b {
+  color: var(--ink);
+  font:
+    700 14px/1.35 Gal,
+    sans-serif;
+}
+/* 종이를 붙잡고 있는 동그란 자석 */
+.fr-chart:before,
+.fr-memo:before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 6px);
+  top: -8px;
+  width: 13px;
+  height: 13px;
+  background: #3f7f9f;
+  border: 2px solid #1d3f56;
+  border-radius: 4px;
+  box-shadow: inset 2px 2px #8cc6dd;
+}
+.fr-memo:before {
+  background: #3d8c6c;
+  border-color: #1c4d3a;
+  box-shadow: inset 2px 2px #92d2b4;
+}
+/* 큰 배치표 */
+.fr-now {
+  margin: 0 0 10px;
+}
+.fr-list {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fr-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  min-height: 48px;
+  padding: 3px 8px 5px 11px;
+  background: #ece2cf;
+  border: 2px solid transparent;
+}
+.fr-row[data-state="off"] {
+  background: #ddd6d6;
+  color: #665d6d;
+}
+.fr-row[data-now] {
+  border-color: var(--rose);
+}
+.fr-lamp {
+  width: 26px;
+  height: 26px;
+  background: #33304f;
+  border: 2px solid #26233f;
+}
+.fr-row[data-state="lit"] .fr-lamp {
+  background: #ffd98a;
+  border-color: #b98436;
+  box-shadow: 0 0 8px #ffce72;
+}
+.fr-row[data-state="safe"] .fr-lamp {
+  background: #f7edd6;
+  border-color: #cdb78c;
+}
+.fr-name {
+  display: grid;
+  line-height: 1.35;
+}
+.fr-name b {
+  font:
+    700 15px/1.35 Gal,
+    sans-serif;
+}
+.fr-name em {
+  margin-left: 5px;
+  color: var(--dim);
+  font:
+    400 13px/1.35 'Apple SD Gothic Neo',
+    'Noto Sans CJK KR',
+    'Malgun Gothic',
+    sans-serif;
+}
+.fr-row[data-now] .fr-name em {
+  color: var(--rose);
+  font-weight: 700;
+}
+.fr-name small {
+  font-size: 13px;
+}
+#pop .fr-put {
+  min-width: 62px;
+  min-height: 38px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+#pop .fr-put[aria-pressed="true"] {
+  background: #fff;
+  color: #d5453a;
+  font-size: 20px;
+}
+.fr-wish {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 7px 12px;
+  background: #ffe9b5;
+}
+.fr-hope {
+  background: #efe3f3;
+}
+/* 아이가 책상 앞에 붙여 둔 포스트잇 */
+.fr-dream {
+  position: absolute;
+  left: 2px;
+  top: -8px;
+  padding: 0 3px;
+  background: #ffe95e;
+  color: var(--ink);
+  border: 1px solid #b38a1e;
+  font:
+    700 11px/13px Gal,
+    sans-serif;
+  transform: rotate(-6deg);
+}
+.fr-wish .fr-dream {
+  position: static;
+  align-self: start;
+  justify-self: start;
+  margin-top: 5px;
+}
+.fr-lunch {
+  display: block;
+  padding: 6px 0 2px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.fp-ladder:empty {
+  display: none !important;
+}
+.fr-wish .fr-magnet {
+  position: static;
+  font-size: 21px;
+}
+.fr-help {
+  margin: 9px 0 0;
+  color: var(--dim);
+  font-size: 13.5px;
+}
+/* 휴대폰에서 펼친 가족 판: 쪽지가 배치표 아래로 내려간다. */
+.fp .fr-door {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 0;
+  padding: 15px 11px 14px 32px;
+}
+.fp .fr-memo {
+  width: auto;
+}
+.fp .fr-chart .fr-rungs {
+  gap: 3px;
+}
+.fp .fr-chart .fr-cell b {
+  font-size: 11px;
+}
+/* 휴대폰: 가족 판의 접힌 줄 안에 들어가는 배치표 */
+.fp-strip .fr-rungs {
+  gap: 3px;
+}
+.fp-strip .fr-cell {
+  min-height: 31px;
+  padding: 1px 0;
+}
+.fp-strip .fr-cell b {
+  font-size: 11px;
+  line-height: 1.15;
+}
+.fp-strip .fr-head {
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.fp-strip .fr-head > i {
+  display: none;
+}
+@media (max-width: 810px) {
+  .fl-bar + .fr-door {
+    display: none;
+  }
+}
+@media (min-width: 811px) {
+  .fp .fr-door {
+    display: none;
+  }
+}
+@media (min-width: 811px) and (max-height: 715px) {
+  #under .fr-door {
+    margin-top: 12px;
+    padding-block: 11px 11px;
+  }
+  #under button.fr-chart {
+    padding: 6px 11px 11px;
+  }
+  .fr-cell {
+    min-height: 36px;
+  }
+  .fr-memo {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fr-cell {
+    transition: none;
+  }
+}

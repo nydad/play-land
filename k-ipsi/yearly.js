@@ -10,13 +10,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   const face = (who, mood, size, z = s) =>
     `<span class="yr-face">${typeof avatar === 'function' ? avatar(z, who, mood, size) : ''}</span>`
   const sign = (name, size = 18) => (typeof icon === 'function' ? icon(name, size) : '')
-  const pic = (place, look = '') =>
-    `<span class="yr-pic" style="${look}">${typeof photo === 'function' ? photo(place, s) : ''}</span>`
-  // 새로 그린 그림이 들어왔는지. 들어오면 대신 쓰던 장소를 저절로 물린다.
-  const arrived = (sheet) =>
-    typeof packedArt !== 'undefined'
-      ? !!packedArt[sheet]
-      : typeof extraArt !== 'undefined' && extraArt.includes(sheet)
+  const pic = (place) => `<span class="yr-pic">${typeof photo === 'function' ? photo(place, s) : ''}</span>`
   const chips = (list) => (list?.length && typeof chipRow === 'function' ? chipRow(list) : '')
   const movedRow = (list) => (typeof movedChips === 'function' ? chips(movedChips(s, list || [])) : '')
   const comma = (n) => Math.abs(Math.round(n)).toLocaleString('ko-KR')
@@ -86,7 +80,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
 
   // ── 여름방학 ──────────────────────────────────────────
   // 번호는 calendar.js 의 vacationTypes 와 같다. ad 는 전단지의 허풍(초·중·고), yes 는 부모의 대답.
-  // 캠프는 마지막 날 연극을 하는 강당 사진을 쓴다. 교실 사진은 창밖에 벚꽃이 피어 있어 7월과 안 맞는다.
+  // 캠프는 마지막 날 연극을 한 강당 사진을 쓴다.
   const summers = [
     {
       ad: ['입장료 0원, 준비물 없음', '늦잠 무료, 낮잠도 무료', '고등학생은 눈치 별도'],
@@ -96,7 +90,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     {
       ad: ['선착순 30명, 9시 1분 마감', '중학생 환영 (작년에 0명)'],
       yes: '“알람 맞췄어.”',
-      place: 'hall',
+      place: 'gym',
       who: 'friend',
       face: 'cheer',
     },
@@ -121,10 +115,6 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       yes: '“할머니, 저희 가요.”',
       who: 'grandma',
       face: 'cheer',
-      // 지금 있는 할머니 댁 그림은 창밖에 눈이 온다. 명절 그림이 새로 오기 전에는 밥상을 보여 준다.
-      until: 'outing',
-      spare: 'dinner',
-      look: '--yr-zoom:1.36;--yr-at:62% 100%',
     },
     {
       ad: ['에어컨 공짜, 만화책 무제한', '열람실 바로 옆이 매점', '아침 7시면 자리 있음 (거의)'],
@@ -187,10 +177,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   }
   const summerWall = () =>
     `<span class="yr-past">${pastSummers()
-      .map(({ kind, turn }) => {
-        const look = summers[kind]
-        return `<i>${pic(summerPlace(look, vacationTypes[kind].place), stoodIn(look) ? look.look : '')}<b>${grades[year({ turn })]}</b></i>`
-      })
+      .map(({ kind, turn }) => `<i>${pic(summerPlace(kind))}<b>${grades[year({ turn })]}</b></i>`)
       .join('')}</span>`
   function holidayView(item = {}) {
     if (item.taken) return holidayPhoto(item)
@@ -203,12 +190,13 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
           .join('')}</div>`,
     )
   }
-  const stoodIn = (look) => look.spare && !arrived(look.until)
-  const summerPlace = (look, place) => (stoodIn(look) ? look.spare : look.place || place)
+  // 가족 여행은 해운대 바다로 간다. 해운대에 사는 집은 남해로 간다.
+  const summerPlace = (i) =>
+    i === 4 ? (s.area === 6 ? 'regions:9' : 'regions:8') : summers[i]?.place || vacationTypes[i].place
   function flyer(h, fn) {
     const look = summers[h.i] || {}
     return btn(
-      `<i class="yr-magnet"></i>${didBefore(h.i)}${pic(summerPlace(look, h.place), stoodIn(look) ? look.look : '')}` +
+      `<i class="yr-magnet"></i>${didBefore(h.i)}${pic(summerPlace(h.i))}` +
         `<span class="yr-cost">${h.cost ? `<b>${comma(h.cost)}</b>만 원` : '<b>공짜</b>'}</span>` +
         `<span class="yr-body"><span class="yr-ad">${look.ad?.[Math.min(level(), look.ad.length - 1)] || ''}</span><b>${h.title}</b><small>${h.hint}</small>` +
         chips(h.chips.filter((c) => c.key !== '현금')) +
@@ -238,7 +226,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       // 같은 여름을 두 번 보내도 뒷이야기는 다르다.
       nth = level() + pastSummers().filter((h) => h.kind === r.i && stage(h) === stage(s)).length
     enter('photo', {
-      place: summerPlace(look, r.place),
+      place: summerPlace(r.i),
       who: look.who || 'child',
       face: look.face || 'cheer',
       tone: 'smile',
@@ -356,7 +344,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     8: {
       paper:
         '{아이}이/가 밥상에 신청서를 펴 놓고 세 번을 지웠다 썼다. 김치에 지우개 가루가 떨어졌다. “이번이 마지막이란 말이야.”',
-      at: 'dinner',
+      at: 'kitchen',
       sheet: [
         ['타로 보는 교실', '연애운만 봐 드림'],
         ['식혜 가게', '한 컵 천 원'],
@@ -372,9 +360,6 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       clap: '혼자라도 박수 치기',
     },
   }
-  const outdoor = ['field', 'playground', 'river', 'riverBike', 'beach', 'gate', 'hallway']
-  const skinOf = (place) =>
-    outdoor.includes(place) ? 'field' : ['hall', 'gym'].includes(place) ? 'curtain' : 'door'
   const fallOf = (day) => falls[day.year] || falls[2]
   // 무대에 서기까지 집에서 벌어진 일. [글, 단추, 장소, 누가, 얼굴]
   const rehearsals = {
@@ -387,21 +372,21 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     magic: [
       '집에서 동전이 자꾸 없어졌다. 사라지게 하는 건 다 된다고 한다. 도로 나오게 하는 건 아직 배우는 중이다. 지금까지 2,300원이 사라졌다.',
       '2,300원은 모르는 척하기',
-      'dinner',
+      'kitchen',
       'child',
-      'giggle',
+      'cheer',
     ],
     skit: [
       '토요일마다 {친구}이/가 와서 둘이 방문을 닫았다. 웃는 소리만 두 시간씩 났다. 대사는 언제 외우느냐고 물었더니 웃는 게 대사라고 한다.',
       '문 앞에 과자 놓고 오기',
-      'room',
+      'roomDay',
       'friend',
       'cheer',
     ],
     relay: [
       '아침마다 학교까지 뛰어갔다. 안 늦었는데도 뛰었다. 실내화 가방이 바통이라고 한다. 그 바통을 집에 두 번 놓고 갔다.',
       '바통 들고 따라 뛰기',
-      'gate',
+      'area',
       'child',
       'cheer',
     ],
@@ -415,9 +400,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     mic: [
       '저녁을 먹는데 숟가락을 들고 중계를 시작했다. “아, {나} 선수, 김치를 집습니다. 놓칩니다!” 두 달째 반찬을 마음 편히 못 집는다.',
       '김치 다시 집어 보기',
-      'dinner',
+      'kitchenNight',
       'family',
-      'giggle',
+      'cheer',
     ],
     bake: [
       '주말마다 부엌에서 밀가루를 반죽했다. 실험이라 먹으면 안 된다고 했다. 먹고 싶게 생기지도 않아서 다행이었다.',
@@ -431,21 +416,21 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       '말없이 휴지 건네기',
       'door',
       'child',
-      'giggle',
+      'cheer',
     ],
     play: [
       '밥 먹다 말고 영어로 중얼거렸다. 무슨 역할이냐고 물었더니 스포일러라 말 못 한다고 했다. 그 말만 한국말이었다.',
       '알아들은 척 끄덕이기',
-      'dinner',
+      'kitchen',
       'family',
       'school',
     ],
     drum: [
       '식탁에서 젓가락으로 드럼을 쳤다. 냄비 뚜껑이 심벌이다. 시끄럽다고 했더니 냄비 뚜껑을 하나 더 꺼내 왔다. 석 달째 국이 식는다.',
       '국 한 번 더 데우기',
-      'dinner',
+      'kitchen',
       'family',
-      'giggle',
+      'cheer',
     ],
     ghost: [
       '밤마다 {아이} 방에서 비명이 났다. 연습이라고 한다. 세 번은 뛰어갔고 네 번째부터는 안 갔다. 네 번째는 진짜 벌레였다.',
@@ -463,14 +448,14 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     baton: [
       '젓가락을 쥐면 먹지는 않고 저었다. 하도 저어서 {짝}도 따라서 고개를 흔들었다. 생선은 두 번 데웠다.',
       '젓가락 대신 숟가락 주기',
-      'dinner',
+      'kitchenNight',
       'family',
       'school',
     ],
     piano: [
       '밤 아홉 시가 넘으면 식탁을 건반처럼 쳤다. 아랫집에는 안 들리는 연습이다. 식탁을 못 치워서 두 달 동안 서서 커피를 마셨다.',
       '서서 마저 마시기',
-      'dinner',
+      'kitchenNight',
       'child',
       'school',
     ],
@@ -479,7 +464,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       '네 번째는 안 물어보기',
       'room',
       'child',
-      'giggle',
+      'cheer',
     ],
     foam: [
       '토요일마다 과학실에 갔다. 집에 오면 소매에서 세제 냄새가 났다. 빨래를 도와준 줄 알고 칭찬할 뻔했다.',
@@ -491,7 +476,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     court: [
       '말끝마다 “이의 있습니다”라고 했다. 설거지에도, 용돈에도, 그만 자라는 말에도. 판사는 나인데 지는 것도 나다.',
       '“기각합니다.” 하기',
-      'dinner',
+      'kitchen',
       'family',
       'school',
     ],
@@ -500,7 +485,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       '일정표 새로 뽑아 오기',
       'room',
       'child',
-      'giggle',
+      'cheer',
     ],
     food: [
       '주말마다 떡볶이를 만들었다. 연습이라고 했다. 두 달 동안 주말마다 먹었다. 나 매운 거 못 먹는다는 말을 아직 못 했다.',
@@ -532,6 +517,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   function stageDayView(item = {}) {
     const day = stageDayOf(s)
     if (!day) return done()
+    artLoad([kidMini(), ...cast])
+    // 무대 그림을 줄 맨 앞에 세운다. 순서지 옆 사진이 열릴 때 이미 와 있어야 한다.
+    photo.css(setOf().place, s)
     if (!item.show) return formView(item, day)
     return item.show.shot ? bowView(item, day) : dayView(item, day)
   }
@@ -616,7 +604,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   function homeView(item, day) {
     const [text, go, place, who, look] = rehearsals[item.show.key] || []
     if (!text) return dayView(item, day)
-    enter('home', { place, who, face: look || 'smile', turn: s.turn - 1 }, '그동안 집에서는')
+    // area 는 지금 사는 동네의 길이다.
+    const at = place === 'area' ? 'area:' + s.area : place
+    enter('home', { place: at, who, face: look || 'smile', turn: s.turn - 1 }, '그동안 집에서는')
     $('caption').innerHTML = `<p>${quote(tell(s, text))}</p>`
     $('under').innerHTML = btn(go, () => dayView(item, day), 'yr-go')
   }
@@ -624,7 +614,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   function dayView(item, day) {
     const fall = fallOf(day),
       [first, just, after] = fall.sheet
-    enter('day', { place: day.place, who: 'none' })
+    enter('day', { place: setOf().place, who: 'none' })
     $('caption').innerHTML = `<h1>${tell(s, day.name)}</h1><p>${quote(tell(s, day.text))}</p>`
     const row = ([what, who], cls = '') => `<li class="${cls}"><b>${what}</b><span>${who}</span></li>`
     const mine = [item.show.act, fall.group ? tell(s, '{아이}네 반') : s.name]
@@ -634,6 +624,39 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     )
     squeeze()
     sound('schoolbell')
+    waitView(item.show)
+  }
+  // 막이 오르기 전의 객석. 그날 사진 위에 겹쳐 그리고, 다른 화면에서는 CSS 가 감춘다.
+  function waitView(show) {
+    const frame = $('stage').parentNode,
+      from = performance.now()
+    let c = frame.querySelector('.yr-wait')
+    if (!c) {
+      ;[c] = leaf(960, 540)
+      c.className = 'yr-wait'
+      c.setAttribute('aria-hidden', 'true')
+      frame.append(c)
+    }
+    const g = c.getContext('2d')
+    // 부모석에서 쓸 얼굴도 이때 한 장씩 오려 둔다. 막이 오른 뒤에 하면 그 순간 멈칫한다.
+    let n = 0
+    const draw = () => {
+      // 휴대폰에서는 사진 위쪽이 잘려서 현수막이 반만 남는다.
+      waiting(g, (performance.now() - from) / 1000, { ...show, plain: narrow() })
+      const [sheet, i] = faces()[n++] || []
+      if (sheet) cut(sheet, i)
+      later(still() ? 300 : 50, draw)
+    }
+    draw()
+  }
+  const cast = 'startled uneasy sulky cheer momdad1 momdad2 momdad3 buddy buddy2'.split(' ')
+  const faces = () => {
+    const kid = level() + (s.family.girl ? 0 : 4)
+    return [
+      ...['startled', 'uneasy', 'sulky'].map((name) => [name, kid]),
+      ...Object.values(looks).flatMap(([name, row]) => [true, false].map((me) => [name, parentNo(me) + row])),
+      ...[5, 2, 7, 3].map((i) => [kidMini(), i]),
+    ]
   }
   // 아이 둘레에 떠다닐 것. 이름이 없는 순서는 과목을 보고 고른다.
   const flairs = {
@@ -800,7 +823,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
         press(t) {
           if (shots.length > 2) return
           const x = path(t),
-            kind = shotKind(c.lens, x, t)
+            kind = shotKind(x, t)
           shots.push({ t, x, kind })
           c.snap(shots.length - 1, kind)
         },
@@ -815,13 +838,16 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       let power = 0,
         top = 0,
         n = 0,
-        heard = 0
+        heard = 0,
+        last = -9
       return {
         press(t) {
+          last = t
           power = Math.min(1, power + 0.095)
           top = Math.max(top, power)
           const loud = power > 0.75
-          c.fly(loud && n % 2 ? '{이름}아/야아아아!' : words[n % words.length], power, [0.2, 0.8, 0.26, 0.74][n % 4])
+          const cry = loud && n % 2 ? '{이름}아/야아아아!' : words[n % words.length]
+          c.fly(cry, power, [0.3, 0.42, 0.24, 0.36][n % 4], 0.62)
           n++
           sound('up')
           if (power < 1 || heard) return
@@ -832,7 +858,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
         step(dt) {
           power = Math.max(heard ? 0.8 : 0, power - dt * 0.26)
         },
-        look: (t) => ({ chin: heard ? t - heard : 0 }),
+        look: (t) => ({ chin: heard ? t - heard : 0, yell: t - last < 0.3 }),
         gauge: () => ['목청', power, power < 0.45 ? '모기 소리' : power < 0.85 ? '옆 돗자리까지' : '운동장 끝까지'],
         cue: () => 'go',
         end: () => ({ kind: top > 0.98 ? 'loud' : top > 0.45 ? 'half' : n ? 'low' : 'mute', t: 5.2, cry: top }),
@@ -883,7 +909,12 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
         // 읽고 고르는 동안은 무대도 천천히 간다.
         rate: () => (asking() ? 0.6 : 1.2),
         // 엉뚱한 말도 아이는 맞는 줄 알고 씩씩하게 한다.
-        look: (t) => ({ ask: asking(), mood: asking() || t - doneAt > 1.5 ? '' : got[on] === 'late' ? 'quiet' : 'cheer' }),
+        look: (t) => ({
+          ask: asking(),
+          since: t - starts[Math.max(0, on)],
+          mood: asking() || t - doneAt > 1.5 ? '' : got[on] === 'late' ? 'quiet' : 'cheer',
+          talk: !asking() && t - doneAt < 0.6 && got[on] !== 'late',
+        }),
         gauge: () => ['입모양', starts.map((_, i) => (got[i] === 'good' ? 'good' : got[i] ? 'miss' : ''))],
         end() {
           const n = (kind) => got.filter((x) => x === kind).length,
@@ -1066,9 +1097,9 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       tall = narrow(),
       film = ['shoot', 'three'].includes(fall.seat),
       pair = fall.seat === 'word'
-    enter('show', { place: day.place, who: 'none' })
+    enter('show', { place: setOf().place, who: 'none' })
     write(
-      `<div class="yr-cam ${film ? 'yr-phone' : 'yr-seat'}" data-seat="${fall.seat}" data-skin="${skinOf(day.place)}" data-phase="wait"` +
+      `<div class="yr-cam ${film ? 'yr-phone' : 'yr-seat'}" data-seat="${fall.seat}" data-skin="${setOf().skin}" data-phase="wait"` +
         ` aria-live="off"><div class="yr-view">` +
         `<canvas class="yr-lens" width="${tall ? 720 : 960}" height="${tall ? 1008 : 540}" role="img" ` +
         `aria-label="${tell(s, '무대에 선 {아이}')}"></canvas>` +
@@ -1197,7 +1228,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       to('clap')
       clapAt = clock
       sound('knock')
-      c.fly('짝!', 0.45, 0.5, 1.12)
+      c.fly('짝!', 0.45, tall ? 0.5 : 0.27, tall ? 0.72 : 0.62)
       if (late) c.say('옆 사람이 먼저 쳤다.')
       const many = { win: 11, ok: 7, fail: 4 }[show.grade] || 7
       later(620, () => {
@@ -1208,8 +1239,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       for (let i = 0; i < many; i++)
         later(640 + i * 105, () => {
           sound('tick')
-          // 양옆에서만 올라온다. 가운데는 아이 얼굴이다.
-          c.fly('짝', Math.random() * 0.3, (i % 2 ? 0.04 : 0.8) + Math.random() * 0.16, 0.9)
+          // 우리 얼굴과 아이 얼굴을 비켜 오른쪽 객석에서 올라온다.
+          c.fly('짝', Math.random() * 0.3, 0.62 + Math.random() * 0.34, tall ? 0.7 : 0.96)
         })
     }
     function hud(now) {
@@ -1242,17 +1273,22 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       const words = () => flying.forEach((f) => flyText(g, f, (clock - f.at) / f.life))
       flying = flying.filter((f) => clock - f.at < f.life)
       if (phase === 'wait' || phase === 'open') {
-        if (watched) stagePic(g, at, show)
+        if (watched) quietly(g, at, show)
         else paints[fall.seat](g, at, { ...play.look(at), behind: words }, show)
         if (watched || fall.seat !== 'shout') words()
       } else {
-        // 끝나고 꾸벅 인사한다.
-        const bend = phase === 'hush' && !still() ? Math.sin(Math.min(1, Math.max(0, rest - 0.25)) * Math.PI) : 0
-        const mood = phase !== 'hush' && rest > 0.6 && show.grade !== 'fail' ? 'cheer' : 'kids'
-        stagePic(g, at, { ...show, mood }, { hop: -bend * 60, dark: phase === 'hush' })
+        // 끝나고 꾸벅 인사한다. 박수가 터지면 아이가 뛰어오르고 객석의 우리도 따라 웃는다.
+        const quiet = phase === 'hush',
+          act = acts[show.key] || acts.song,
+          bend = quiet && !still() ? Math.sin(Math.min(1, Math.max(0, rest - 0.25)) * Math.PI) : 0,
+          glad = !quiet && rest > 0.6 && show.grade !== 'fail',
+          pose = glad ? 'hop' : act.sit ? (bend > 0.2 ? 'nod' : 'desk') : 'up'
+        stagePic(g, at, show, { pose, mood: glad ? 'cheer' : 'kids', squat: bend, dark: quiet, face: [] })
         crowd(g, clock, show.loud, show.few)
         if (fall.seat === 'peek') pillar(g, clock, 1)
-        if (phase !== 'hush') myHands(g, clock - clapAt)
+        const mine = quiet || rest < 0.6 ? 'watch' : { win: 'cry', ok: 'smile' }[show.grade] || 'sorry',
+          me = ours(g, mine, mine, quiet ? 0 : Math.min(1, rest * 4) * lens.height * 0.05)
+        if (!quiet) myHands(g, clock - clapAt, me)
         words()
       }
     }
@@ -1340,11 +1376,108 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   // ── 부모석에서 보이는 것 ──────────────────────────────
   // 결과 화면의 사진도 이 함수로 다시 그리므로 저장에는 숫자 몇 개만 남는다.
   const DOT = 3
-  const kidBox = (w, h) => ({ size: Math.min(w * 0.86, h * 0.7), bottom: h * 0.9 })
-  const square = ({ width: w, height: h }) => {
-    const k = kidBox(w, h),
-      size = Math.min(w, h, k.size * 1.16)
-    return [(w - size) / 2, Math.max(0, k.bottom - k.size * 1.05), size, size]
+  const within = (v, a, b) => Math.max(a, Math.min(b, v))
+  // 해마다 다른 곳에 선다. at 은 배경에서 볼 곳 [가운데 x, 높이], kid 는 아이가 선 자리 [x, 바닥]이고, 배경 그림의
+  // 너비와 높이를 1로 센다. low 는 그 바닥이 화면 어디쯤에 오는지, dim 은 둘레를 덮는 어둠, pit 은 객석 쪽 바닥색이다.
+  // bust 는 실험대 뒤에 서는 해라 윗몸만 크게, pan 은 달리기를 따라 옆으로 움직이는 폭, hide 는 기둥이 가리는 폭이다.
+  const sets = {
+    2: {
+      place: 'hall',
+      skin: 'curtain',
+      at: [0.5, 0.8],
+      kid: [0.55, 0.672],
+      dim: 0.5,
+      pit: '#1d1638',
+      sign: ['학예회', 0.31, 0.27],
+    },
+    3: {
+      place: 'field',
+      skin: 'field',
+      at: [0.44, 0.76],
+      kid: [0.52, 0.85],
+      pan: 0.16,
+      dim: 0.1,
+      pit: '#5b4660',
+    },
+    4: {
+      place: 'classroom',
+      skin: 'door',
+      at: [0.7, 0.62],
+      kid: [0.79, 0.7],
+      low: 0.92,
+      dim: 0.24,
+      pit: '#3a2a48',
+    },
+    5: {
+      place: 'works:4',
+      skin: 'curtain',
+      at: [0.6, 0.78],
+      kid: [0.66, 0.69],
+      hide: 0.17,
+      dim: 0.36,
+      pit: '#150f2c',
+    },
+    6: {
+      place: 'gym',
+      skin: 'curtain',
+      at: [0.7, 0.6],
+      kid: [0.73, 0.54],
+      dim: 0.42,
+      pit: '#221838',
+      sign: ['합창 대회', 0.74, 0.16],
+    },
+    7: {
+      place: 'lab',
+      skin: 'door',
+      at: [0.45, 0.84],
+      kid: [0.38, 0.7],
+      low: 0.68,
+      bust: true,
+      dim: 0.2,
+      pit: '#33284c',
+    },
+    8: {
+      place: 'hallway',
+      skin: 'door',
+      at: [0.42, 0.8],
+      kid: [0.47, 0.83],
+      dim: 0.24,
+      pit: '#33284c',
+    },
+  }
+  const setOf = () => sets[year(s)] || sets[2]
+  // 배경의 어디를 얼마나 크게 볼지. 세워 든 휴대폰에서는 위가 무대, 아래가 객석이다.
+  function camera({ width: w, height: h }, t = 0) {
+    const set = setOf(),
+      calmly = still(),
+      tall = h > w,
+      deep = tall ? h * 0.64 : h,
+      // 납작한 사진에서는 배경 너비를 넘지 않게 그만큼 당겨 본다.
+      near = calmly ? 1 : 1 + Math.min(1, t / SHOW) * 0.06,
+      high = Math.min(set.at[1] * (tall ? 0.92 : 1), (deep * 16) / 9 / w) / near,
+      wide = (high * w * 9) / 16 / deep,
+      pan = calmly ? 0 : (set.pan || 0) * (Math.min(1, t / POSE[0]) - 0.5),
+      left = within((tall ? set.kid[0] : set.at[0]) + pan - wide / 2, 0, 1 - wide),
+      // 위쪽에 눈금이 두 줄 놓이는 휴대폰에서는 아이를 조금 낮춰 세운다.
+      top = within(set.kid[1] - high * ((set.low || 0.83) + (tall ? 0.07 : 0)), 0, 1 - high)
+    const x = (v) => ((v - left) / wide) * w,
+      y = (v) => ((v - top) / high) * deep
+    return { tall, deep, left, top, wide, high, pan, x, y }
+  }
+  // 화면에서 아이가 선 자리. size 는 아이 그림 한 칸의 크기, face 는 얼굴 가운데의 높이다.
+  function kidAt(canvas, t = 0) {
+    const { bust, kid } = setOf(),
+      cam = camera(canvas, t),
+      size = Math.min(cam.deep * (bust ? 0.6 : 0.86), canvas.width * 0.78),
+      floor = cam.y(kid[1]),
+      // 반짝임이 얼굴을 덮지 않고 둘러설 만큼의 크기
+      halo = size * (bust ? 1.7 : 1)
+    return { cam, x: cam.x(kid[0] + cam.pan), floor, size, halo, face: floor - size * 0.55 }
+  }
+  // 찰칵 하고 남는 네모. 아이가 가운데 온다.
+  const square = (lens) => {
+    const { x, floor, size } = kidAt(lens)
+    return [x - size * 0.42, floor - size * 0.8, size * 0.84, size * 0.84]
   }
   // 셋이 찍은 사진은 옆으로 길게 다 들어가야 한다.
   const together = ({ width: w, height: h }) => {
@@ -1352,51 +1485,50 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       tall = Math.min(h, wide)
     return [(w - wide) / 2, h - tall, wide, tall]
   }
-  function shotKind({ width: w, height: h }, x, t) {
-    const cover = Math.max(0, Math.min(1, (0.57 - Math.abs(x)) / 0.42))
+  function shotKind(x, t) {
+    const cover = within((0.57 - Math.abs(x)) / 0.42, 0, 1)
     if (cover > 0.6) return 'head'
     if (cover > 0.12) return 'half'
     return t > POSE[0] && t < POSE[1] + 0.2 ? 'best' : 'clear'
   }
-  function moodAt(t, { grade, mood }) {
-    if (mood) return mood
-    if (t < CRISIS[0]) return 'kids'
-    if (t < CRISIS[1]) return grade === 'win' ? 'kids' : 'quiet'
-    return grade === 'fail' && t < POSE[1] ? 'kids' : 'cheer'
-  }
   const paints = {
     shoot(g, t, { x }, show) {
-      stagePic(g, t, show)
+      stagePic(g, t, show, { face: [] })
       crowd(g, t, show.loud, show.few)
       tablet(g, t, x, show)
     },
-    shout(g, t, { chin, cry, behind }, show) {
+    shout(g, t, { chin, cry, yell, behind }, show) {
       const { width: w, height: h } = g.canvas
       // 다 들린 순간, 손은 안 흔들고 턱만 한 번 든다. 외침은 아이 뒤로 지나간다.
-      stagePic(g, t, show, { behind, hop: chin > 0 && chin < 0.5 ? Math.sin(chin * 6.28) * 34 : 0 })
+      stagePic(g, t, show, { behind, lift: chin > 0 && chin < 0.5 ? Math.sin(chin * 6.28) * 34 : 0 })
       crowd(g, t, show.loud, show.few)
+      ours(g, yell || cry ? 'call' : 'smile', 'smile')
       if (cry) {
-        const big = cry > 0.98
-        inkText(g, tell(s, big ? '{이름}아/야아아아!' : '{이름}아/야!'), w / 2, h * 0.17, h * (big ? 0.13 : 0.09))
+        const big = cry > 0.98,
+          size = Math.min(h, w * 0.9) * (big ? 0.12 : 0.09)
+        inkText(g, tell(s, big ? '{이름}아/야아아아!' : '{이름}아/야!'), w * 0.46, h * 0.16, size)
       }
     },
-    word(g, t, { ask, mood, cry }, show) {
+    word(g, t, { ask, since = 9, mood, talk, cry }, show) {
       const { width: w, height: h } = g.canvas,
-        { size, bottom } = kidBox(w, h)
+        { cam, x, size } = kidAt(g.canvas, t)
       // 말이 막히면 몸을 돌려 뒤에 선 나를 찾는다.
-      stagePic(g, t, show, { mood, flip: ask })
+      const face = ask ? ['uneasy', since / 0.2, true] : mood ? [mood, 1] : cry ? ['cheer', 1] : []
+      stagePic(g, t, show, { flip: ask, face })
       crowd(g, t, show.loud, show.few)
-      if (ask) inkText(g, '…?', w / 2 + size * 0.3, bottom - size * 0.76, size * 0.22)
+      const mate = ask || mood === 'quiet' ? 'watch' : 'smile'
+      ours(g, talk ? 'call' : mate, mate)
+      if (ask) inkText(g, '…?', x - size * 0.3, cam.deep * (cam.tall ? 0.4 : 0.3), size * 0.16)
       if (cry) inkText(g, `“${cry}”`, w / 2, h * 0.17, h * 0.1)
     },
     peek(g, t, { out, look, warn, mad }, show) {
-      const { width: w, height: h } = g.canvas,
-        { size, bottom } = kidBox(w, h)
-      stagePic(g, t, show, { mood: mad ? 'mad' : '', flip: look })
+      const kid = kidAt(g.canvas, t)
+      stagePic(g, t, show, { flip: look, face: mad ? ['sulky', 1, true] : [] })
       crowd(g, t, show.loud, show.few)
       pillar(g, t, out)
       // 기둥 뒤에 있어도 언제 다시 내다봐도 되는지는 보여야 한다.
-      if (look || warn) inkText(g, look ? '!' : '…?', w / 2 + size * 0.3, bottom - size * 0.76, size * 0.24)
+      if (look || warn)
+        inkText(g, look ? '!' : '…?', kid.x + kid.size * 0.24, kid.floor - kid.size * 0.72, kid.size * 0.2)
     },
     tears(g, t, { up, tear, drop }, show) {
       const { width: w, height: h } = g.canvas
@@ -1405,18 +1537,19 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       if (up > 0.02) ceiling(g, t)
       stagePic(g, t, show)
       crowd(g, t, show.loud, show.few)
+      ours(g, '', t > CRISIS[0] ? 'cry' : 'smile')
       g.restore()
       if (tear > 0.02) water(g, t, tear)
       if (drop < 1) stampDots(g, floats.sweat, w * 0.8, h * (0.2 + drop * 0.7), Math.round(h / 60))
     },
     sit(g, t, { rise, mad, grab = 9 }, show) {
       const { width: w, height: h } = g.canvas,
-        size = Math.min(h * 0.86, w * 0.84),
-        x = w / h > 1.5 ? w * 0.03 : -size * 0.14,
-        y = h - size * (0.27 + rise * 0.6)
-      stagePic(g, t, show, { mood: mad ? 'mad' : '', flip: mad })
+        size = Math.min(h * 0.8, w * 0.8),
+        x = w > h ? w * 0.01 : -size * 0.14,
+        y = h - size * (0.3 + rise * 0.56)
+      stagePic(g, t, show, { mood: mad ? 'startled' : '', flip: mad })
       crowd(g, t, show.loud, show.few)
-      drawSprite(g, 'family', parentNo(false), x, y, size)
+      drawSprite(g, ...looksOf(mad ? 'call' : 'smile', false), x, y, size)
       if (rise > 0.3) phoneUp(g, x + size * 0.93, y + size * 0.42, size * 0.3)
       // 어깨를 꾹 누르는 내 손
       if (grab < 0.5) myHand(g, x + size * 0.66, h - size * 0.3, size / 32, 1, -0.7)
@@ -1426,78 +1559,686 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
         size = Math.min(h * 0.66, w * 0.56),
         y = h - size * 0.86,
         // 좁은 화면에서는 어깨를 화면 밖으로 밀어 가운데 아이 얼굴을 비워 둔다.
-        edge = w / h > 1.5 ? w * 0.02 : -size * 0.17,
-        kid = stagePic(g, t, show, { shut: eyes[2] })
+        edge = w > h ? w * 0.02 : -size * 0.17,
+        big = Math.min(w * 0.86, h * 0.68),
+        [kx, ky] = [(w - big) / 2, h * 0.93 - big]
+      setting(g, t, show, 0.3)
+      drawFlair(g, t, show.flair, { x: w / 2, size: big, floor: h * 0.93 })
+      // 사진을 찍을 때는 놀라지 않는다. 눈을 감긴 그림도 웃는 얼굴 두 장에만 있다.
+      drawKid(g, t < CRISIS[1] ? 'kids' : 'cheer', kx, ky, big, { shut: eyes[2] })
       drawSprite(g, 'family', parentNo(true), edge, y, size, { shut: eyes[0] })
       drawSprite(g, 'family', parentNo(false), w - edge - size, y, size, { shut: eyes[1], flip: true })
       if (!boxes) return
       frameMarks(g, eyes.some(Boolean) ? '#fffdf3' : '#8ff0b8')
-      faceBox(g, kid.x + kid.size * 0.39, kid.y + kid.size * 0.24, kid.size * 0.4, eyes[2])
+      faceBox(g, kx + big * 0.39, ky + big * 0.24, big * 0.4, eyes[2])
       faceBox(g, edge + size * 0.42, y + size * 0.26, size * 0.4, eyes[0])
       faceBox(g, w - edge - size * 0.82, y + size * 0.26, size * 0.4, eyes[1])
     },
   }
-  // 무대와 아이. 여기까지는 어느 해나 같고, 부모석마다 그 위에 덧그린다.
-  function stagePic(g, t, show, { mood = '', flip = false, shut = false, hop = 0, dark = false, behind } = {}) {
+  // 윗몸을 크게 그리는 고등학생의 얼굴. 시무룩한 그림은 집에서 입는 옷이라 교복 입은 얼굴만 쓴다.
+  function moodAt(t, { grade }) {
+    if (t > CRISIS[0] && t < CRISIS[1] && grade !== 'win') return 'startled'
+    return t < CRISIS[1] || (grade === 'fail' && t < POSE[1]) ? 'kids' : 'cheer'
+  }
+  // 온몸 그림의 몸짓. up 은 두 팔 들고 서기, hop 은 뛰어오르기, desk 는 책상 앞, nod 는 고개 숙이기, down 은 웅크리기다.
+  function poseAt(t, { grade }, act) {
+    const work = act.sit ? 'desk' : act.run ? 'hop' : 'up'
+    if (t < CRISIS[0]) return work
+    if (grade === 'fail' && t < POSE[1]) return act.sit && !act.fall ? 'nod' : 'down'
+    return t < POSE[0] ? work : 'hop'
+  }
+  // 크게 끼워 넣는 얼굴. [표정, 얼마나 열렸는지]
+  function faceAt(t, { grade }) {
+    if (t < POSE[0]) return grade === 'win' ? [] : ['startled', (t - CRISIS[0]) / 0.16]
+    return [grade === 'fail' ? 'uneasy' : 'cheer', Math.min((t - POSE[0]) / 0.16, (POSE[1] + 0.3 - t) / 0.16)]
+  }
+  // 그해의 무대. 배경과 걸린 글씨, 뒤에 선 것까지 그리고 아이 둘레만 환하게 남긴다.
+  function setting(g, t, show, dim) {
+    const { width: w, height: h } = g.canvas,
+      kid = kidAt(g.canvas, t),
+      { cam } = kid,
+      place = $('stage'),
+      { pit, sign: hung } = setOf()
+    g.imageSmoothingEnabled = false
+    g.fillStyle = pit
+    g.fillRect(0, 0, w, h)
+    g.drawImage(
+      place,
+      ...[cam.left * place.width, cam.top * place.height, cam.wide * place.width, cam.high * place.height],
+      ...[0, 0, w, cam.deep],
+    )
+    ;(acts[show.key] || acts.song).back?.(g, kid, t, show)
+    const { x, face, size } = kid,
+      light = g.createRadialGradient(x, face, size * 0.2, x, face, Math.max(w, cam.deep) * 0.72)
+    light.addColorStop(0, 'rgba(255,226,160,.2)')
+    light.addColorStop(0.4, `rgba(60,34,80,${dim * 0.2})`)
+    light.addColorStop(1, `rgba(20,14,40,${dim})`)
+    g.fillStyle = light
+    g.fillRect(0, 0, w, cam.deep)
+    // 세워 든 휴대폰에서는 눈금이 놓이는 자리라 걸지 않는다.
+    const hang = (acts[show.key] || acts.song).sign || hung || [],
+      [text, bx, by, cloth = '#fff6e4', col = '#a83a33'] = hang
+    if (text && !cam.tall && !show.plain) banner(g, text, cam.x(bx), cam.y(by), cam.deep * 0.075, cloth, col)
+    return kid
+  }
+  // 무대 위의 아이까지 그린다. 부모석마다 그 위에 덧그린다. face 는 [표정, 열린 정도, 뒤집기]이고 비우면 때를 보고 고른다.
+  function stagePic(g, t, show, look = {}) {
+    let { pose, mood, face, flip = false, lift = 0, squat = 0, dark = false, behind } = look
     const { width: w, height: h } = g.canvas,
       { grade, flair } = show,
-      place = $('stage'),
+      { bust, dim, pit } = setOf(),
+      act = acts[show.key] || acts.song,
       calmly = still(),
-      zoom = 1.16 + (calmly ? 0 : Math.min(1, t / SHOW) * 0.06),
-      tense = dark || (t > CRISIS[0] && t < CRISIS[1])
-    let sw = place.width / zoom,
-      sh = (sw * h) / w
-    if (sh > place.height / zoom) {
-      sh = place.height / zoom
-      sw = (sh * w) / h
-    }
-    g.imageSmoothingEnabled = false
-    g.drawImage(place, (place.width - sw) / 2, (place.height - sh) * 0.4, sw, sh, 0, 0, w, h)
-    const { size, bottom } = kidBox(w, h),
-      bob = calmly || tense ? 0 : Math.abs(Math.sin(t * 5)) * (flair === 'run' ? 18 : 7),
-      sway = calmly ? 0 : Math.sin(t * 1.7) * w * 0.012
-    // 아이만 환하게 두고 둘레를 한 겹 어둡게 덮는다. 위기에는 빛이 더 좁아진다.
-    const light = g.createRadialGradient(w / 2, h * 0.5, size * 0.3, w / 2, h * 0.5, w * 0.72)
-    light.addColorStop(0, 'rgba(255,226,160,.26)')
-    light.addColorStop(0.42, 'rgba(60,34,80,.12)')
-    light.addColorStop(1, `rgba(20,14,40,${tense ? 0.9 : 0.6})`)
-    g.fillStyle = light
-    g.fillRect(0, 0, w, h)
-    if (!tense) drawFlair(g, w, h, t, flair, size, bottom)
+      tense = dark || (t > CRISIS[0] && t < CRISIS[1]),
+      kid = setting(g, t, show, tense ? 0.88 : dim),
+      { cam, x, floor, size } = kid
+    if (!tense) drawFlair(g, t, flair, kid)
     behind?.()
-    const kid = { x: w / 2 + sway - size / 2, y: bottom - size - bob - hop, size }
-    drawKid(g, mood || moodAt(t, show), kid.x, kid.y, size, { flip, shut })
-    // 실수한 뒤의 얼굴 그림은 따로 없다. 땀방울 두 개로 머쓱해진다.
+    face ||= dark || bust ? [] : faceAt(t, show)
+    if (face[0] && face[1] > 0) cutIn(g, t, kid, face[0], calmly ? 1 : Math.min(1, face[1]), face[2])
+    pose ||= poseAt(t, show, act)
+    const beat = calmly || tense ? 0 : Math.abs(Math.sin(t * (act.run ? 8 : pose === 'hop' ? 4.4 : 5))),
+      up = lift + beat * size * ({ hop: 0.07, up: 0.016, desk: 0.008 }[pose] || 0)
+    if (bust)
+      drawKid(g, mood || moodAt(t, show), x - size / 2, floor - size - lift - beat * 6, size, { flip })
+    const low = pose === 'down'
+    if (low) act.front?.(g, kid, t, show, 0)
+    if (!bust) {
+      body(g, pose, low && act.sit ? { ...kid, x: x - size * 0.12 } : kid, { flip, lift: up, squat })
+      if (!low) act.hold?.(g, kid, t, pose === 'hop' ? up : -size * 0.025, flip)
+    }
+    if (!low) act.front?.(g, kid, t, show, up)
+    // 실수한 뒤에는 땀방울 두 개로 머쓱해진다.
     if (grade === 'fail' && t > CRISIS[0])
-      for (const [side, k, up] of [
-        [0.27, 6, 0.82],
-        [-0.33, 4, 0.7],
+      for (const [side, k, late] of [
+        [0.2, 6, 0.82],
+        [-0.24, 4, 0.3],
       ]) {
-        const slide = calmly ? 0.4 : (t * 0.8 + up) % 1
+        const slide = calmly ? 0.4 : (t * 0.8 + late) % 1
         g.globalAlpha = Math.min(1, (1 - slide) * 3)
-        stampDots(g, floats.sweat, w / 2 + sway + side * size, bottom - size * (up - slide * 0.12) - bob, k)
+        stampDots(g, floats.sweat, x + side * size, kid.face - size * (0.08 - slide * 0.14), k)
         g.globalAlpha = 1
       }
-    const shade = g.createLinearGradient(0, h * 0.62, 0, h * 0.93)
-    shade.addColorStop(0, 'rgba(18,12,36,0)')
-    shade.addColorStop(1, 'rgba(18,12,36,.95)')
+    const shade = g.createLinearGradient(0, cam.deep * 0.72, 0, cam.tall ? cam.deep : h)
+    shade.addColorStop(0, pit + '00')
+    shade.addColorStop(1, pit + 'f2')
     g.fillStyle = shade
-    g.fillRect(0, h * 0.6, w, h * 0.4)
-    if (t > POSE[0] && !dark && grade !== 'fail') sparkle(g, w, h, t, grade === 'win' ? 18 : 7)
+    g.fillRect(0, cam.deep * 0.72, w, h)
+    if (t > POSE[0] && !dark && grade !== 'fail') sparkle(g, t, grade === 'win' ? 18 : 7, kid)
     return kid
+  }
+  // 아이의 온몸. 시트에는 가방 없이 선 그림이 없어서, 만세 하는 윗몸에 책상 밑 두 다리를 이어 붙여 세운다.
+  const kidMini = () => `mini-${s.family.girl ? 'girl' : 'boy'}${year(s) < 4 ? 1 : year(s) < 7 ? 2 : 3}`
+  // 윗옷이나 치마가 끝나는 높이와, 그 아래에서 뒤로 찬 발을 잘라 낼 왼쪽 끝
+  const hems = {
+    'mini-girl1': [307, 0],
+    'mini-girl2': [338, 176],
+    'mini-girl3': [336, 174],
+    'mini-boy1': [310, 0],
+    'mini-boy2': [307, 0],
+    'mini-boy3': [310, 169],
+  }
+  function stood(sheet) {
+    const key = sheet + ':up'
+    if (cuts.has(key)) return cuts.get(key)
+    const top = cut(sheet, 5),
+      legs = cut(sheet, 2)
+    if (!top || !legs) return null
+    const [hem, left] = hems[sheet],
+      skirt = hem > 330,
+      from = skirt ? 364 : 350,
+      [c, g] = leaf(436, 434),
+      at = hem + 6
+    g.drawImage(legs, 197, from, 82, 387 - from, 202, at, 82, 387 - at)
+    g.drawImage(legs, 197, 387, 82, 31, 202, 387, 82, 31)
+    g.drawImage(top, 0, 0, 436, Math.min(hem, 304), 0, 11, 436, Math.min(hem, 304))
+    if (hem > 304) g.drawImage(top, left, 304, 436, hem - 304, left, 315, 436, hem - 304)
+    cuts.set(key, c)
+    return c
+  }
+  const FOOT = 0.963
+  function body(g, pose, { x, floor, size }, { flip = false, lift = 0, squat = 0 } = {}) {
+    const sheet = kidMini(),
+      seated = pose === 'desk' || pose === 'nod',
+      img = pose === 'up' ? stood(sheet) : cut(sheet, { hop: 5, desk: 2, nod: 3, down: 7, walk: 0 }[pose])
+    // 온몸 그림이 아직 안 왔으면 먼저 온 얼굴로 그린다. 무대에 아무도 없는 것보다 낫다.
+    if (!img) return drawKid(g, 'kids', x - size * 0.4, floor - size * 0.8 - lift, size * 0.8, { flip })
+    // 책상은 앞에 놓는 물건이 가리므로 윗몸만 그린다.
+    const part = seated ? 0.69 : 1,
+      high = size * (1 - squat * 0.1)
+    if (!seated) {
+      const thin = 1 - Math.min(0.5, (lift / size) * 4)
+      g.fillStyle = 'rgba(20,12,36,.36)'
+      g.beginPath()
+      g.ellipse(x, floor, size * 0.16 * thin, size * 0.024 * thin, 0, 0, 7)
+      g.fill()
+    }
+    g.save()
+    g.translate(Math.round(x), Math.round(floor - lift))
+    if (pose === 'up' && !still()) g.rotate(Math.sin(performance.now() / 420) * 0.02)
+    if (flip) g.scale(-1, 1)
+    g.drawImage(img, 0, 0, 436, 434 * part, -size * 0.52, -high * FOOT, size, high * part)
+    g.restore()
+  }
+  // 결정적인 순간에 얼굴을 크게 끼워 넣는다. 아이 뒤로 비스듬히 들어온다.
+  function cutIn(g, t, { x, size, cam }, mood, open, flip) {
+    const joy = mood === 'cheer',
+      right = x - size * (cam.tall ? 0.02 : 0.16),
+      // 기둥 뒤에서 보는 해에는 기둥이 가린 만큼 비켜 앉힌다.
+      hid = setOf().hide && !cam.tall ? g.canvas.width * setOf().hide : 0,
+      top = cam.deep * (cam.tall ? 0.2 : 0.14),
+      high = cam.deep * 0.4,
+      lean = high * 0.14,
+      mid = [hid + (right - hid) * 0.46, top + high * 0.55]
+    const frame = () => {
+      g.beginPath()
+      g.moveTo(-40, top)
+      g.lineTo(right + lean, top)
+      g.lineTo(right - lean, top + high)
+      g.lineTo(-40, top + high)
+      g.closePath()
+    }
+    g.save()
+    g.translate((open - 1) * (right + lean + 30), 0)
+    frame()
+    g.fillStyle = joy ? '#f2a23a' : '#33245a'
+    g.fill()
+    g.save()
+    g.clip()
+    g.fillStyle = joy ? '#ffd36e' : '#4d3a86'
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + (still() ? 0 : t * 0.4)
+      g.beginPath()
+      g.moveTo(...mid)
+      g.lineTo(mid[0] + Math.cos(a) * right * 1.5, mid[1] + Math.sin(a) * right * 1.5)
+      g.lineTo(mid[0] + Math.cos(a + 0.17) * right * 1.5, mid[1] + Math.sin(a + 0.17) * right * 1.5)
+      g.fill()
+    }
+    drawKid(g, mood, mid[0] - high * 0.74, top + high * 0.04, high * 1.48, { flip })
+    g.restore()
+    g.lineJoin = 'miter'
+    for (const [col, line] of [
+      [ink.k, 16],
+      ['#fffdf3', 8],
+    ]) {
+      g.strokeStyle = col
+      g.lineWidth = (line * cam.deep) / 560
+      frame()
+      g.stroke()
+    }
+    g.restore()
+  }
+  // 객석의 우리 둘. 짝이 바깥, 내가 무대 쪽에 앉는다. 비워 둔 사람은 그리지 않는다.
+  const looks = {
+    smile: ['family', 0],
+    watch: ['momdad1', 0],
+    cry: ['momdad2', 4],
+    sorry: ['momdad2', 0],
+    call: ['momdad3', 0],
+  }
+  // 그 얼굴이 아직 안 왔으면 늘 있는 얼굴로 대신한다.
+  function looksOf(name, me) {
+    const [sheet, row] = looks[name],
+      no = parentNo(me)
+    return cut(sheet, no + row) ? [sheet, no + row] : ['family', no]
+  }
+  function ours(g, mine, mate, up = 0) {
+    const { width: w, height: h } = g.canvas,
+      size = h > w ? h * 0.36 : Math.min(h * 0.5, w * 0.3),
+      y = h - size * 0.92
+    if (mate) drawSprite(g, ...looksOf(mate, false), -size * 0.16, y, size)
+    if (mine) drawSprite(g, ...looksOf(mine, true), size * 0.5, y - up, size)
+    return { x: size * 1.02, y: y - up, size }
+  }
+  // ── 무대에 놓는 것 ────────────────────────────────────
+  // 작은 판에 그려 키운다. 배경 그림의 도트와 굵기가 맞는다.
+  function dotted(g, draw) {
+    const { width: w, height: h } = g.canvas,
+      p = dots(Math.round(w / DOT), Math.round(h / DOT))
+    p.save()
+    p.scale(1 / DOT, 1 / DOT)
+    draw(p)
+    p.restore()
+    g.imageSmoothingEnabled = false
+    g.drawImage(p.canvas, 0, 0, p.canvas.width, p.canvas.height, 0, 0, w, h)
+  }
+  const fill = (p, col, ...box) => {
+    p.fillStyle = col
+    p.fillRect(...box)
+  }
+  // 검은 테두리를 두른 네모와 동그라미
+  const slab = (p, col, x, y, w, h) => {
+    fill(p, ink.k, x - DOT, y - DOT, w + DOT * 2, h + DOT * 2)
+    fill(p, col, x, y, w, h)
+  }
+  const disc = (p, col, x, y, rx, ry = rx) => {
+    for (const [c, grow] of [
+      [ink.k, DOT],
+      [col, 0],
+    ]) {
+      p.fillStyle = c
+      p.beginPath()
+      p.ellipse(x, y, rx + grow, ry + grow, 0, 0, 7)
+      p.fill()
+    }
+  }
+  function print(g, text, x, y, size, col) {
+    g.font = `700 ${Math.round(size)}px Gal, monospace`
+    g.textAlign = 'center'
+    g.fillStyle = col
+    g.fillText(text, x, y)
+  }
+  // 천을 씌운 책상. 아이가 앉은 책상과 공책을 다 가린다. wide 는 오른쪽으로 뻗는 길이다.
+  function table(p, { x, floor, size: u }, col, lip = '#fff3d0', wide = 0.54) {
+    const left = x - u * 0.25,
+      top = floor - u * 0.285
+    slab(p, col, left, top, u * wide, u * 0.285)
+    for (let i = 1; i < wide * 13; i++)
+      fill(p, '#0000001f', left + u * 0.078 * i, top + u * 0.05, u * 0.02, u * 0.235)
+    slab(p, lip, left - u * 0.015, top - u * 0.015, u * (wide + 0.03), u * 0.035)
+  }
+  function micStand(p, x, y, high, lean = 0.05) {
+    fill(p, ink.k, x - 5, y - high * 0.94, 10, high * 0.94)
+    fill(p, '#8d86a8', x - 2, y - high * 0.94, 4, high * 0.94)
+    disc(p, '#4b4465', x, y - 4, high * 0.13, 5)
+    disc(p, '#d8d3e6', x - high * lean, y - high, high * 0.045, high * 0.055)
+    fill(p, '#8d86a8', x - high * lean - high * 0.045, y - high * 0.985, high * 0.09, 4)
+  }
+  // 책상 위에 놓는 마이크
+  function deskMic(p, x, y, u) {
+    fill(p, ink.k, x - 4, y - u * 0.1, 8, u * 0.1)
+    disc(p, '#4b4465', x, y - 3, u * 0.045, 5)
+    disc(p, '#d8d3e6', x - u * 0.01, y - u * 0.12, u * 0.026, u * 0.034)
+  }
+  // 현수막. 무대 뒷벽에 줄로 매단다.
+  function banner(g, text, x, y, size, cloth, col) {
+    g.font = `700 ${Math.round(size)}px Gal, monospace`
+    const half = g.measureText(text).width / 2 + size * 0.7
+    dotted(g, (p) => {
+      for (const side of [-1, 1]) fill(p, '#00000066', x + side * half * 0.86, y - size * 2.4, 4, size * 1.5)
+      slab(p, cloth, x - half, y - size * 1.06, half * 2, size * 1.5)
+      for (const up of [-0.98, 0.3]) fill(p, col + '55', x - half + 6, y + size * up, half * 2 - 12, 4)
+    })
+    print(g, text, x, y + size * 0.06, size, col)
+  }
+  // 칠판 글씨. 칠판이 비스듬해서 글씨도 같이 기운다.
+  function chalk(g, { cam }, lines) {
+    const x = cam.x(0.845),
+      size = Math.min(cam.deep * 0.085, g.canvas.width * 0.07)
+    g.save()
+    g.transform(1, -0.1, 0, 1, x, cam.y(0.262))
+    print(g, lines[0], 0, 0, size, '#f4fbef')
+    print(g, lines[1], 0, size * 1.2, size * 0.72, '#ffe9a8')
+    g.restore()
+  }
+  // 팻말 뒤에 줄지어 선 같은 반 아이들. 윗몸만 보인다.
+  const singers = [
+    ['buddy2', 2],
+    ['buddy', 1],
+    ['buddy2', 0],
+    ['buddy', 5],
+    ['buddy2', 2],
+    ['buddy', 1],
+  ]
+  function choir(g, { cam, floor, size: u }, t) {
+    const [from, to] = [cam.x(0.53), cam.x(0.95)],
+      size = u * 0.46,
+      step = (to - from) / 5
+    singers.forEach(([sheet, i], n) => {
+      const up = still() ? 0 : Math.max(0, Math.sin(t * 3.4 + n * 0.5)) * size * 0.035
+      drawSprite(g, sheet, i, from + step * n - size / 2, floor - u * 0.17 - size - up, size, { flip: n > 2 })
+    })
+    dotted(g, (p) => {
+      slab(p, '#f7ead0', from - size * 0.45, floor - u * 0.2, to - from + size * 0.9, u * 0.19)
+      fill(p, '#d5472f', from - size * 0.45, floor - u * 0.03, to - from + size * 0.9, u * 0.02)
+    })
+    for (const at of [0.6, 0.875]) print(g, '3학년 3반', cam.x(at), floor - u * 0.08, u * 0.075, '#a83a33')
+  }
+  // 앞에서 본 드럼. 큰북, 작은북 둘, 심벌 둘
+  function drums(p, { x, floor: y, size: u }, t) {
+    const cx = x + u * 0.05,
+      shake = still() ? 0 : Math.sin(t * 26) * u * 0.006
+    for (const [side, high] of [
+      [-0.33, 0.45],
+      [0.33, 0.5],
+    ]) {
+      fill(p, ink.k, cx + side * u - 4, y - high * u, 8, high * u)
+      disc(p, '#f0b84a', cx + side * u, y - high * u + shake, u * 0.11, u * 0.017)
+    }
+    for (const side of [-0.27, 0.24]) {
+      slab(p, '#c8432f', cx + side * u - u * 0.075, y - u * 0.23, u * 0.15, u * 0.17)
+      disc(p, '#f6ecd8', cx + side * u, y - u * 0.23, u * 0.078, u * 0.024)
+    }
+    for (const side of [-0.095, 0.095]) {
+      slab(p, '#c8432f', cx + side * u - u * 0.075, y - u * 0.36, u * 0.15, u * 0.09)
+      disc(p, '#f6ecd8', cx + side * u, y - u * 0.36, u * 0.078, u * 0.026)
+    }
+    disc(p, '#c8432f', cx, y - u * 0.145, u * 0.145)
+    disc(p, '#f6ecd8', cx, y - u * 0.145, u * 0.115)
+  }
+  // 먹을거리 가게. 줄무늬 천막 아래에 판매대가 있다.
+  function booth(p, k, cols, front) {
+    const { x, floor: y, size: u } = k,
+      left = x - u * 0.42
+    for (const side of [0, 0.86]) slab(p, '#a96c3c', left + u * side - 4, y - u * 0.84, 8, u * 0.84)
+    for (let i = 0; i < 9; i++) {
+      const at = left - u * 0.03 + u * 0.1022 * i
+      slab(p, cols[i % 2], at, y - u * 0.9, u * 0.1022, u * 0.1)
+      disc(p, cols[i % 2], at + u * 0.051, y - u * 0.8, u * 0.05, u * 0.03)
+    }
+    slab(p, front, left, y - u * 0.285, u * 0.86, u * 0.285)
+    slab(p, '#fff3d0', left - u * 0.02, y - u * 0.3, u * 0.9, u * 0.035)
+  }
+  // 두 손의 자리. 만세 하는 그림에서 [왼손, 오른손] 이다. up 은 떠오른 만큼.
+  const handsOf = ({ x, floor, size: u }, up, flip) =>
+    [-0.21, 0.19].map((side) => [x + (flip ? -side : side) * u, floor - u * 0.595 - up])
+  const label = (text, col = '#5b3a2c', size = 0.075) => (g, { x, floor, size: u }) =>
+    print(g, text, x + u * 0.02, floor - u * 0.14, u * size, col)
+  // 순서마다 앞뒤에 놓는 것과 손에 든 것. sit 은 책상 앞에 앉아서 하고, fall 은 실수하면 바닥에 쪼그려 앉는다.
+  const acts = {
+    song: { front: (g, k) => dotted(g, (p) => micStand(p, k.x + k.size * 0.13, k.floor, k.size * 0.46)) },
+    magic: {
+      sit: 1,
+      fall: 1,
+      front(g, k) {
+        const { x, floor: y, size: u } = k
+        dotted(g, (p) => {
+          table(p, k, '#5b3fa6', '#ffd977')
+          for (const [a, b] of [
+            [-0.18, 0.2],
+            [-0.02, 0.1],
+            [0.13, 0.18],
+            [0.23, 0.08],
+          ]) {
+            fill(p, '#ffe58a', x + u * a - 3, y - u * b - 9, 6, 18)
+            fill(p, '#ffe58a', x + u * a - 9, y - u * b - 3, 18, 6)
+          }
+          slab(p, '#2f2748', x + u * 0.14, y - u * 0.43, u * 0.11, u * 0.13)
+          fill(p, '#d5472f', x + u * 0.14, y - u * 0.345, u * 0.11, u * 0.025)
+          slab(p, '#2f2748', x + u * 0.1, y - u * 0.318, u * 0.19, u * 0.018)
+        })
+      },
+    },
+    skit: {
+      sit: 1,
+      front(g, k, t) {
+        const { x, floor: y, size: u } = k,
+          nod = still() ? 0 : Math.max(0, Math.sin(t * 4)) * u * 0.02
+        const no = s.family.girl ? 0 : 4
+        drawSprite(g, 'buddy', no, x + u * 0.24, y - u * 0.7 - nod, u * 0.46, { flip: true })
+        dotted(g, (p) => {
+          table(p, k, '#fff6e4', '#e98a78', 1)
+          for (let i = 1; i < 13; i += 2)
+            fill(p, '#e98a78', x - u * (0.25 - i * 0.077), y - u * 0.24, u * 0.077, u * 0.03)
+        })
+      },
+    },
+    relay: {
+      run: 1,
+      hold(g, k, t, up, flip) {
+        const [, [x, y]] = handsOf(k, up, flip)
+        dotted(g, (p) => {
+          slab(p, '#fffdf3', x - 5, y - k.size * 0.1, 10, k.size * 0.14)
+          fill(p, '#d5472f', x - 5, y - k.size * 0.06, 10, k.size * 0.06)
+        })
+      },
+      // 결승선 끈
+      front(g, k, t, show, up) {
+        if (t < CRISIS[1] || show.grade === 'fail') return
+        const { x, floor: y, size: u } = k,
+          at = y - u * 0.36 - up
+        dotted(g, (p) => {
+          for (let i = -9; i < 10; i++) {
+            const far = Math.max(0, Math.abs(i) - 1),
+              drop = far * u * 0.012 + (far && !still() ? Math.sin(t * 14 + i) * 4 : 0)
+            slab(p, i % 2 ? '#fffdf3' : '#d5472f', x + i * u * 0.052, at + drop, u * 0.052, u * 0.045)
+          }
+        })
+      },
+    },
+    cheer: {
+      hold(g, k, t, up, flip) {
+        const u = k.size,
+          shake = still() ? 0 : Math.sin(t * 18) * 0.25
+        // 응원 수술. 짙은 가닥을 먼저 깔고 밝은 가닥을 얹는다.
+        dotted(g, (p) =>
+          handsOf(k, up, flip).forEach(([x, y], n) => {
+            for (const [line, cols] of [
+              [15, [ink.k]],
+              [8, [['#ffd34d', '#fff1a8', '#f2a03d'], ['#5b9bea', '#a5dcff', '#3f6fc4']][n]],
+            ])
+              for (let i = 0; i < 17; i++) {
+                const a = i * 2.4 + shake,
+                  far = u * (0.05 + ((i * 7) % 5) * 0.009)
+                p.strokeStyle = cols[i % cols.length]
+                p.lineWidth = line
+                p.beginPath()
+                p.moveTo(x, y)
+                p.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far)
+                p.stroke()
+              }
+          }),
+        )
+      },
+    },
+    mic: {
+      sit: 1,
+      front(g, k) {
+        dotted(g, (p) => {
+          table(p, k, '#3f76b8')
+          deskMic(p, k.x + k.size * 0.17, k.floor - k.size * 0.3, k.size)
+        })
+        label('방송석', '#fffdf3')(g, k)
+      },
+    },
+    bake: {
+      sit: 1,
+      back: (g, k) => chalk(g, k, ['빵은 왜', '부풀까?']),
+      front(g, k, t, { grade }) {
+        const { x, floor: y, size: u } = k,
+          // 반죽은 천천히 부풀고, 망치면 푹 꺼진다.
+          risen = 0.035 + within(t / POSE[0], 0, 1) * (grade === 'win' ? 0.075 : 0.045),
+          swell = grade === 'fail' && t > CRISIS[0] ? 0.02 : risen
+        dotted(g, (p) => {
+          disc(p, '#fff6e4', x + u * 0.17, y - u * 0.37, u * 0.075, u * swell)
+          slab(p, '#7fb8d8', x + u * 0.085, y - u * 0.37, u * 0.17, u * 0.07)
+          table(p, k, '#fffaf0', '#e0a94b')
+        })
+        label('발효 실험')(g, k)
+      },
+    },
+    map: {
+      sit: 1,
+      back(g, k) {
+        const { cam } = k,
+          [x, y, w, h] = [cam.x(0.745), cam.y(0.235), cam.x(0.9) - cam.x(0.745), cam.y(0.44) - cam.y(0.235)]
+        dotted(g, (p) => {
+          slab(p, '#f7e6bf', x, y, w, h)
+          for (const [a, b, c, d] of [
+            [0, 0.3, 1, 0.07],
+            [0, 0.68, 1, 0.07],
+            [0.26, 0, 0.06, 1],
+            [0.7, 0, 0.06, 1],
+          ])
+            fill(p, '#fffdf3', x + w * a, y + h * b, w * c, h * d)
+          fill(p, '#8fc8a0', x + w * 0.36, y + h * 0.42, w * 0.3, h * 0.2)
+          fill(p, '#8fc8e8', x, y + h * 0.84, w, h * 0.16)
+          for (const [a, b] of [
+            [0.28, 0.3],
+            [0.72, 0.68],
+            [0.72, 0.3],
+          ])
+            disc(p, '#d5472f', x + w * a, y + h * b, w * 0.045)
+        })
+      },
+      front(g, k) {
+        dotted(g, (p) => table(p, k, '#b98a5c', '#d9ad78'))
+        label('우리 동네 지도', '#fff6e4', 0.06)(g, k)
+      },
+    },
+    play: {
+      back: (g, k) => chalk(g, k, ['ENGLISH', 'DRAMA']),
+      hold(g, k, t, up) {
+        const { x, floor: y, size: u } = k
+        // 금종이 왕관
+        dotted(g, (p) => {
+          const at = y - u * 0.71 - up
+          for (const side of [-0.075, -0.02, 0.035]) {
+            p.fillStyle = ink.k
+            p.beginPath()
+            p.moveTo(x + u * side - 6, at + 4)
+            p.lineTo(x + u * (side + 0.0275), at - u * 0.09)
+            p.lineTo(x + u * (side + 0.055) + 6, at + 4)
+            p.fill()
+            p.fillStyle = '#ffd34d'
+            p.beginPath()
+            p.moveTo(x + u * side, at)
+            p.lineTo(x + u * (side + 0.0275), at - u * 0.07)
+            p.lineTo(x + u * (side + 0.055), at)
+            p.fill()
+          }
+          slab(p, '#f0b02a', x - u * 0.075, at - 2, u * 0.165, u * 0.03)
+        })
+      },
+    },
+    drum: {
+      sit: 1,
+      front(g, k, t) {
+        dotted(g, (p) => drums(p, k, t))
+        print(g, '밴드', k.x + k.size * 0.05, k.floor - k.size * 0.165, k.size * 0.06, '#c8432f')
+      },
+    },
+    ghost: { sign: ['귀신의 집', 0.5, 0.3, '#2a1430', '#ff9d86'] },
+    mc: {
+      sit: 1,
+      fall: 1,
+      front(g, k) {
+        dotted(g, (p) => {
+          table(p, k, '#8a5a3c', '#c98f55')
+          deskMic(p, k.x + k.size * 0.17, k.floor - k.size * 0.3, k.size)
+        })
+        label('사회', '#ffe9b8', 0.085)(g, k)
+      },
+    },
+    baton: {
+      back: choir,
+      hold(g, k, t, up, flip) {
+        const [, [x, y]] = handsOf(k, up, flip),
+          sway = still() ? 0 : Math.sin(t * 5) * 0.4
+        g.strokeStyle = ink.k
+        g.lineCap = 'round'
+        for (const [col, line] of [
+          [ink.k, 10],
+          ['#fffdf3', 5],
+        ]) {
+          g.strokeStyle = col
+          g.lineWidth = line
+          g.beginPath()
+          g.moveTo(x, y)
+          g.lineTo(x + k.size * 0.13 * Math.cos(sway - 0.9), y + k.size * 0.13 * Math.sin(sway - 0.9))
+          g.stroke()
+        }
+      },
+    },
+    piano: {
+      sit: 1,
+      back: choir,
+      front(g, k) {
+        const { x, floor: y, size: u } = k
+        dotted(g, (p) => {
+          slab(p, '#4a2f3c', x - u * 0.3, y - u * 0.29, u * 0.62, u * 0.27)
+          slab(p, '#5f3f4c', x - u * 0.25, y - u * 0.235, u * 0.52, u * 0.16)
+          slab(p, '#7a5162', x - u * 0.33, y - u * 0.315, u * 0.68, u * 0.03)
+        })
+      },
+    },
+    lyrics: { back: choir, front: (g, k) => acts.song.front(g, k) },
+    foam: {
+      front(g, k, t, { grade }) {
+        const { cam } = k,
+          [x, y] = [cam.x(0.711), cam.y(0.505)],
+          from = { win: 4.4, ok: 5 }[grade] || 99,
+          high = within((t - from) / 0.45, 0, 1) * (y - cam.y(0.1))
+        if (!high) return
+        dotted(g, (p) => {
+          for (let i = 0; i < 26; i++) {
+            const up = i / 26,
+              side = Math.sin(i * 2.4 + t * 3) * (0.25 + up) * k.size * 0.17
+            disc(p, i % 3 ? '#fffdf8' : '#ffd6ea', x + side, y - up * high, k.size * (0.05 + up * 0.035))
+          }
+        })
+      },
+    },
+    court: {
+      front(g, k) {
+        const { x, floor: y, size: u } = k
+        dotted(g, (p) => slab(p, '#fffdf3', x - u * 0.26, y - u * 0.02, u * 0.52, u * 0.17))
+        print(g, '변호인', x, y + u * 0.105, u * 0.12, '#5b3a2c')
+      },
+    },
+    lunch: {
+      back(g, { cam }) {
+        const [x, y, w, h] = [cam.x(0.56), cam.y(0.15), cam.x(0.86) - cam.x(0.56), cam.y(0.5) - cam.y(0.15)]
+        dotted(g, (p) => {
+          slab(p, '#fffdf8', x, y, w, h)
+          ;[0.59, 0.28, 0.38, 0.18].forEach((v, i) =>
+            fill(p, i ? '#9fa6c8' : '#e4543f', x + w * (0.1 + i * 0.22), y + h * (0.92 - v), w * 0.14, h * v),
+          )
+          fill(p, ink.k, x + w * 0.05, y + h * 0.92, w * 0.9, 4)
+        })
+        print(g, '돈가스 28번', x + w * 0.64, y + h * 0.24, w * 0.1, '#c8432f')
+      },
+    },
+    food: { sit: 1, front: stall('떡볶이 2,000원', ['#d5472f', '#fff6e4'], '#e4a04a', 'cup') },
+    radio: {
+      sit: 1,
+      front(g, k) {
+        dotted(g, (p) => {
+          table(p, k, '#2b6b78')
+          deskMic(p, k.x + k.size * 0.17, k.floor - k.size * 0.3, k.size)
+        })
+        label('복도 라디오', '#fffdf3')(g, k)
+      },
+    },
+    cafe: { sit: 1, front: stall('ENGLISH ONLY', ['#1f7a68', '#fff6e4'], '#c98f55', 'coffee') },
+  }
+  function stall(text, cols, front, item) {
+    return (g, k) => {
+      const { x, floor: y, size: u } = k
+      dotted(g, (p) => booth(p, k, cols, front))
+      for (const at of [0.2, 0.32])
+        stampDots(g, floats[item], x + u * at, y - u * 0.355, Math.max(3, Math.round(u / 92)))
+      print(g, text, x + u * 0.01, y - u * 0.1, u * 0.085, '#4a2a20')
+    }
+  }
+  // 시트에서 쓸 칸만 오려 둔다. 큰 시트에서 바로 그리면 휴대폰이 버벅인다.
+  const cuts = new Map()
+  const leaf = (w, h) => {
+    const c = document.createElement('canvas')
+    ;[c.width, c.height] = [w, h]
+    return [c, c.getContext('2d')]
+  }
+  function cut(sheet, i) {
+    const key = sheet + ':' + i
+    if (cuts.has(key)) return cuts.get(key)
+    const from = typeof gallery === 'undefined' ? null : gallery[sheet]
+    if (!from?.naturalWidth) return null
+    const cw = from.naturalWidth / 4,
+      ch = from.naturalHeight / 2,
+      [c, g] = leaf(436, 434)
+    g.drawImage(from, (i % 4) * cw + 4, Math.floor(i / 4) * ch + 6, cw - 8, ch - 10, 0, 0, 436, 434)
+    cuts.set(key, c)
+    return c
   }
   // 네 칸 두 줄짜리 인물 시트에서 한 사람. shut 이면 눈을 감긴다.
   function drawSprite(g, sheet, i, x, y, size, { flip = false, shut = false } = {}) {
-    const from = typeof gallery === 'undefined' ? null : gallery[sheet]
-    if (!from?.naturalWidth) return false
-    const cw = from.naturalWidth / 4,
-      ch = from.naturalHeight / 2,
-      // focus 아랫줄은 윗줄 그림이 번져 있어 조금 더 내려 자른다.
-      skip = sheet === 'focus' && i > 3 ? 16 : 6
+    const from = cut(sheet, i)
+    if (!from) return false
     g.save()
+    g.imageSmoothingEnabled = size < 640
     g.translate(flip ? x + size : x, y)
     g.scale(((flip ? -1 : 1) * size) / 436, size / 434)
-    g.drawImage(from, (i % 4) * cw + 4, Math.floor(i / 4) * ch + skip, cw - 8, ch - skip - 4, 0, 0, 436, 434)
+    g.drawImage(from, 0, 0)
     if (shut) for (const eye of lids[sheet]?.[i] || []) shutEye(g, eye)
     g.restore()
     return true
@@ -1516,7 +2257,6 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     },
     kids: { 3: twoEyes('200 136 245 166 287 136 316 165'), 7: twoEyes('203 134 246 157 288 145 319 165') },
     cheer: { 3: twoEyes('177 134 224 168 269 116 302 142'), 7: twoEyes('187 132 230 168 278 118 313 151') },
-    quiet: { 3: twoEyes('217 157 259 183 299 148 329 172'), 7: twoEyes('222 145 266 163 304 164 330 183') },
   }
   function shutEye(g, [a, b, c, d]) {
     const x = (a + c) / 2 - 4,
@@ -1536,13 +2276,12 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   }
   // 나와 짝이 시트의 몇 번째 칸인지
   const parentNo = (me) => (me === !!s.family.mom ? 0 : 2) + (year(s) >= 5 ? 1 : 0)
+  // 먼저 있던 표정 세 장은 맨 앞에 초등학교 3학년 칸이 하나 더 있다. 그 표정이 아직 안 왔으면 먼저 온 얼굴로 그린다.
   function drawKid(g, mood, x, y, size, look = {}) {
-    const col = year(s) < 4 ? 1 : year(s) < 7 ? 2 : 3,
-      no = col + (s.family.girl ? 0 : 4)
-    // 팔짱 낀 그림은 중학생부터 있다.
-    if (mood === 'mad' && col > 1 && drawSprite(g, 'phone', col + (s.family.girl ? 2 : 4), x, y, size, look)) return
-    // 그 표정 그림이 아직 안 왔으면 먼저 온 얼굴로 그린다. 무대에 아무도 없는 것보다 낫다.
-    ;[mood, 'kids', 'cheer'].some((name) => drawSprite(g, name, no, x, y, size, look))
+    const no = level() + (s.family.girl ? 0 : 4)
+    ;[mood, 'kids', 'cheer'].some((name) =>
+      drawSprite(g, name, no + ['kids', 'cheer', 'quiet'].includes(name), x, y, size, look),
+    )
   }
   function inkText(g, text, x, y, size, col = '#ffe58a') {
     g.font = `700 ${Math.round(size)}px Gal, monospace`
@@ -1754,11 +2493,12 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     )
   }
   // 무엇을 하는 중인지 아이 둘레에 띄운다. 노래는 음표, 말은 말풍선, 달리기는 바람.
-  function drawFlair(g, w, h, t, kind, size, bottom) {
-    const cx = w / 2,
+  function drawFlair(g, t, kind, { x: cx, size: u, floor: bottom }) {
+    const { width: w } = g.canvas,
+      size = u * 0.8,
       top = bottom - size * 0.72,
       // 세워 든 휴대폰은 옆이 좁다. 화면 밖으로 나가지 않을 만큼만 퍼진다.
-      reach = Math.min(size * 0.26, cx - size * 0.42 - 34)
+      reach = Math.min(size * 0.34, w - cx - size * 0.42 - 34)
     g.lineWidth = 8
     g.strokeStyle = ink.k
     g.textAlign = 'center'
@@ -1813,13 +2553,13 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       g.globalAlpha = 1
     }
   }
-  function sparkle(g, w, h, t, n) {
+  function sparkle(g, t, n, kid) {
     for (let i = 0; i < n; i++) {
       const life = (t * 1.3 + i * 0.37) % 1,
         a = i * 2.4,
-        r = (0.18 + life * 0.3) * Math.min(w, h),
-        x = w / 2 + Math.cos(a) * r * 1.3,
-        y = h * 0.46 + Math.sin(a) * r,
+        r = (0.24 + life * 0.36) * kid.halo,
+        x = kid.x + Math.cos(a) * r * 1.3,
+        y = kid.face + Math.sin(a) * r,
         k = DOT * (life < 0.5 ? 3 : 2)
       g.fillStyle = ['#ffe58a', '#fff6d8', '#ffb3c4'][i % 3]
       g.globalAlpha = 1 - life * 0.8
@@ -1876,14 +2616,19 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       lw = Math.round(w / DOT),
       lh = Math.round(h / DOT),
       p = dots(lw, lh),
-      many = w > h * 1.2 ? 7 : 4,
+      tall = h > w,
+      many = tall ? 6 : 7,
       r = lw / many / 2.7,
-      calmly = still()
+      calmly = still(),
+      // 낮에 하는 해에는 뒤통수도 덜 어둡다.
+      bright = setOf().dim < 0.3,
+      [one, two, rim] = bright ? ['#3b2f55', '#463862', '#b79ac4'] : ['#1c1433', '#231a3e', '#7f6bb0']
     for (let i = 0; i < many + 1; i++) {
       if (few && (i < many * 0.42 || i > many - 0.5)) continue
       const cx = (i + 0.02 + (i % 2) * 0.1) * (lw / many),
-        top = lh * 0.83 + ((i * 7) % 5) + (calmly ? 0 : Math.sin(t * 1.4 + i * 1.9) * 1.6),
-        dark = i % 2 ? '#1c1433' : '#231a3e'
+        nod = calmly ? 0 : Math.sin(t * 1.4 + i * 1.9) * 1.6,
+        top = lh * (tall ? 0.61 : 0.83) + ((i * 7) % 5) + nod,
+        dark = i % 2 ? one : two
       if (loud === 'win' || (loud === 'ok' && i % 2) || (loud === 'fail' && i === 1)) {
         p.fillStyle = dark
         const wave = calmly ? 0 : Math.round(Math.sin(t * 13 + i * 2) * r * 0.3)
@@ -1891,7 +2636,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
           const hx = Math.round(cx + side * r * 0.95 + wave),
             hy = Math.round(top - r * 0.95)
           for (const [col, up] of [
-            ['#7f6bb0', 1],
+            [rim, 1],
             [dark, 0],
           ]) {
             p.fillStyle = col
@@ -1907,7 +2652,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
           }
         }
       }
-      person(p, cx, top, r, ['perm', '', 'bun', '', 'perm', 'bun', '', ''][i], dark, '#7f6bb0')
+      person(p, cx, top, r, ['perm', '', 'bun', '', 'perm', 'bun', '', ''][i], dark, rim)
     }
     g.drawImage(p.canvas, 0, 0, lw, lh, 0, 0, w, h)
   }
@@ -1916,13 +2661,14 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     const { width: w, height: h } = g.canvas,
       lw = Math.round(w / DOT),
       lh = Math.round(h / DOT),
-      kid = kidBox(w, h).size / DOT,
-      cx = lw / 2 + x * kid,
-      tw = Math.round(kid * 0.74),
+      kid = kidAt(g.canvas, t),
+      far = Math.min(w * 0.86, h * 0.7) / DOT,
+      cx = kid.x / DOT + x * far,
+      tw = Math.round(far * 0.62),
       th = Math.round(tw * 0.66),
       tx = Math.round(cx - tw / 2),
-      ty = Math.round(lh * 0.44 - th / 2 + (still() ? 0 : Math.sin(t * 2.3) * 1.5)),
-      r = lw / (w > h * 1.2 ? 7 : 4) / 2.7
+      ty = Math.round((kid.floor - kid.size * 0.44) / DOT - th / 2 + (still() ? 0 : Math.sin(t * 2.3) * 1.5)),
+      r = lw / (h > w ? 4 : 7) / 2.7
     if (tx > lw + 4 || tx + tw < -4) return
     const p = dots(lw, lh)
     for (const side of [-1, 1])
@@ -1951,15 +2697,16 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     g.beginPath()
     g.rect(mx, my, mw, mh)
     g.clip()
-    g.drawImage($('stage'), 240, 110, 640, 420, mx, my, mw, mh)
-    drawKid(g, moodAt(t, show), mx + mw * 0.26, my + mh * 0.28, mh * 0.74)
+    g.drawImage($('stage'), 400, 110, 480, 316, mx, my, mw, mh)
+    const pose = poseAt(t, show, acts[show.key] || acts.song)
+    body(g, pose, { x: mx + mw / 2, floor: my + mh * 1.02, size: mh * 1.25 })
     g.fillStyle = 'rgba(190,220,255,.14)'
     g.fillRect(mx, my, mw, mh)
     g.fillStyle = '#e4543f'
     g.fillRect(mx + 9, my + 9, 12, 12)
     g.restore()
   }
-  // 내 손 하나. 파란 소매는 늘 나다.
+  // 내 손 하나. 소매는 그때 입고 있는 내 옷이다.
   function myHand(g, x, y, k, side, turn) {
     g.save()
     g.translate(x, y)
@@ -1967,7 +2714,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     g.scale(side, 1)
     g.fillStyle = ink.k
     g.fillRect(-k * 3.4, k * 8, k * 6.8, k * 14)
-    g.fillStyle = '#5f7fb8'
+    g.fillStyle = ['#a2553b', '#e08a35', '#2f7f6a', '#2f4f7c'][parentNo(true)]
     g.fillRect(-k * 2.6, k * 9, k * 5.2, k * 14)
     for (const [col, grow] of [
       [ink.k, k * 0.55],
@@ -1982,13 +2729,12 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     }
     g.restore()
   }
-  // 객석에서 제일 먼저 부딪히는 두 손. since 는 마지막으로 친 뒤 지난 시간이다.
-  function myHands(g, since) {
-    const { width: w, height: h } = g.canvas,
-      k = Math.round(Math.min(w, h) / 46),
+  // 객석에서 제일 먼저 부딪히는 내 두 손. since 는 마지막으로 친 뒤 지난 시간, me 는 내가 앉은 자리다.
+  function myHands(g, since, me) {
+    const k = me.size / 40,
       gap = Math.min(1, since / 0.14)
     for (const side of [-1, 1])
-      myHand(g, w / 2 + side * k * (3.6 + gap * 5), h - k * 15, k, side, side * (0.12 + gap * 0.2))
+      myHand(g, me.x + side * k * (3.6 + gap * 5), me.y + me.size * 0.7, k, side, side * (0.12 + gap * 0.2))
   }
 
   // 막이 내린 뒤. 제목은 객석에서 들린 소리이고, 단추는 부모가 하는 말이다. 클수록 모르는 척해 줘야 한다.
@@ -2015,13 +2761,49 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       noise: 'heart',
     },
   }
+  // 시작하기 전. 아이는 커튼 틈이나 운동장 끝에서 우리를 찾고, 고등학생은 벌써 자리에 있다.
+  function waiting(g, t, show) {
+    const { height: h } = g.canvas,
+      y = year(s),
+      kid = setting(g, 0, show, setOf().dim * 0.8),
+      { cam } = kid
+    if (y === 2) {
+      const peep = still() ? 1 : within(Math.sin(t * 1.25 + 0.4) * 1.7 + 0.5, 0, 1)
+      g.save()
+      // 오른쪽 막의 앞자락. 이 선 왼쪽으로 나온 만큼만 보인다.
+      g.beginPath()
+      g.moveTo(0, 0)
+      g.lineTo(cam.x(0.828), 0)
+      g.lineTo(cam.x(0.862), cam.y(0.72))
+      g.lineTo(0, cam.y(0.72))
+      g.clip()
+      body(g, 'walk', { ...kid, x: cam.x(0.85) + kid.size * (0.24 - peep * 0.22) }, { flip: true })
+      g.restore()
+    }
+    if (y === 3) body(g, 'walk', { x: cam.x(0.66), floor: cam.y(0.69), size: h * 0.3 }, { flip: true })
+    if (y > 6) {
+      const act = acts[show.key] || acts.song
+      if (setOf().bust) drawKid(g, 'kids', kid.x - kid.size / 2, kid.floor - kid.size, kid.size)
+      else body(g, 'desk', kid)
+      act.front?.(g, kid, 0, { ...show, grade: 'fail' }, 0)
+    }
+    crowd(g, t, '', fallOf({ year: y }).few)
+    if (y === 5) pillar(g, t, 1)
+    else ours(g, 'smile', 'smile')
+  }
+  // 아무것도 안 하고 끝까지 본 무대
+  function quietly(g, t, show) {
+    stagePic(g, t, show)
+    crowd(g, t, show.loud, show.few)
+    ours(g, t > POSE[0] ? 'cry' : t > CRISIS[0] ? 'watch' : 'smile', t > CRISIS[0] ? 'watch' : 'smile')
+  }
   function bowView(item, day) {
     const r = item.show,
       shot = r.shot || { seat: 'shoot', kind: 'late', t: 5.3, x: 9 },
       by = bows[r.grade] || bows.ok,
       eyes = shot.kind === 'eyes',
       [line] = outcomeOf(shot)
-    enter('bow', { place: day.place, who: 'none' })
+    enter('bow', { place: setOf().place, who: 'none' })
     write(
       `<div class="yr-bow" data-grade="${r.grade}">` +
         (r.grade === 'win' && !still()
@@ -2046,7 +2828,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     }
     // 그림이 늦게 오는 휴대폰을 위해 몇 번 다시 그린다.
     const develop = (again) => {
-      if (eyes || !paints[shot.seat]) stagePic(g, shot.t, r)
+      if (eyes || !paints[shot.seat]) quietly(g, shot.t, r)
       else paints[shot.seat](g, shot.t, shot, { ...r, loud: r.grade, few: fallOf(day).few })
       if (again) later(260, () => develop(again - 1))
     }
@@ -2086,24 +2868,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     'regions:1 regions:2 regions:3 regions:5 regions:7 regions:9 regions:8 regions:4 regions:6 moments3:8 moments3:9'.split(
       ' ',
     )
-  // 동네 그림이 오기 전에는 넉 장을 열한 동네가 나눠 쓴다. 저마다 다른 데를 당겨 보여 같은 사진 같지 않게 한다.
-  const townCrops = {
-    1: [2.1, '20% 34%'],
-    2: [2.3, '55% 84%'],
-    3: [2.1, '4% 82%'],
-    4: [1.8, '6% 30%'],
-    5: [2.4, '80% 48%'],
-    6: [2, '100% 34%'],
-    7: [2.2, '100% 88%'],
-    8: [1.7, '74% 30%'],
-    9: [2, '0% 0%'],
-    10: [2.1, '96% 62%'],
-  }
-  function townPic(i) {
-    const here = arrived(townPics[i].split(':')[0]),
-      [near, at] = (!here && townCrops[i]) || [1, '50% 50%']
-    return pic(townPics[i], `--yr-zoom:${near};--yr-at:${at}`)
-  }
+  const townPic = (i) => pic(townPics[i])
   function moveView() {
     if (year(s) >= 9) return stayPut()
     enter('town', { place: 'living', who: 'none' })

@@ -23,7 +23,10 @@ const known = {
   'stories-z.js': 'storiesZ',
   'crises.js': 'crises',
   'feed.js': 'feedLines',
+  'feed-home.js': 'homeLines',
 }
+// 흐르는 한 줄을 모아 둔 파일
+const isLines = (f) => f.startsWith('feed')
 const wanted = args.filter((a) => a.endsWith('.js')).map((a) => a.split('/').at(-1))
 const files = (wanted.length ? wanted : Object.keys(known)).filter((f) => existsSync(join(root, f)))
 if (!files.length) {
@@ -34,7 +37,7 @@ const grades = ['초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', 
 const keyText = {
   place:
     'living room roomDay desk kitchen kitchenNight door shutDoor dinner paper chat fridge screen peek street academy academyDesk carsNight carFront carBack wayHome shadows umbrella studyCafe liveClass busStop subway playground river riverBike beach snack store library pharmacy clinic hospital er office bank pcRoom elevator moving grandma train airport moms gate classroom meeting hallway lab field club cafeteria nurse gym hall counsel tripBus editRoom examRoom interviewRoom dawn lunchbox graduation univ univSpring dorm bootcamp temple cathedral church',
-  who: 'me child partner couple meOnly partnerOnly family friend crush teacher teacherMe teacherM tutor rival grandma grandmaMe choi moms boss neighborDad doctor none',
+  who: 'me child partner couple meOnly partnerOnly family friend crush teacher teacherMe teacherM tutor rival grandma grandmaMe choi moms leader boss neighborDad upstairs guard principal cook consultant discipline interviewer mate doctor nurse none',
   face: 'home school uneasy sulky sleepy giggle focus quiet cheer proud startled shy',
   tone: 'smile listen tired awkward tears nag call upset',
   alarm: 'talk bell phone chat letter knock calendar pay academy alert',
@@ -49,7 +52,7 @@ const keyText = {
 const keys = Object.fromEntries(Object.entries(keyText).map(([k, v]) => [k, new Set(v.split(' '))]))
 const emotes = new Set(['!', '?', '...', 'zzz', '♪', '♥', '땀', '욱', '반짝', '돈'])
 const feedActs = new Set(
-  'academy tutor live study online self hobby family rest school ride-me ride-partner ride-bus partner me money friend sleep morning weekend exam vacation weather grandma neighbor'.split(
+  'academy tutor live study online self hobby family rest school ride-me ride-partner ride-bus partner me money friend sleep morning weekend exam vacation weather grandma neighbor town mood hush away spell grew'.split(
     ' ',
   ),
 )
@@ -177,6 +180,7 @@ const prelude = `
 const skills = ['국어','수학','영어','사회','과학','표현']
 const grades = ${JSON.stringify(grades)}
 const year = (s) => Math.floor(s.turn / 12), month = (s) => ((s.turn + 2) % 12) + 1, monthInSchool = (s) => s.turn % 12
+const isVacation = (s) => [1, 7, 8].includes(month(s)), breakStart = () => true, breakEnd = () => true, schoolOut = (s) => month(s) === 2, atCamp = () => false
 const stage = (s) => (year(s) < 4 ? 0 : year(s) < 7 ? 1 : year(s) < 10 ? 2 : 3)
 const limit = (x, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, x))
 const round = (v) => Math.round(10 * v) / 10
@@ -185,6 +189,8 @@ function randomAt(seed, key) { let h = seed | 0; for (const ch of String(key)) h
 const roll = (s, key, t = s.turn) => randomAt(s.seed, t + '/' + key)
 const pickOne = (s, key, pool, t = s.turn) => pool[Math.floor(roll(s, key, t) * pool.length)]
 const lessonFee = { academy: [16, 19, 24, 24], tutor: [30, 36, 45, 45], live: [0, 0, 34, 34], study: [2, 2, 2, 2], online: [4, 4, 5, 5] }
+const monthsSince = (s, role) => (s.role === role ? 0 : s.turn - (s.tended?.[role] ?? s.turn - 9))
+const tookBefore = (s, kind, from = 0, to = s.turn) => s.history.some((h) => h.turn >= from && h.turn < to && h.board.some((k) => kind.split('|').includes(k.split(':')[0])))
 const feeOf = (s) => s.board.reduce((a, k) => a + (lessonFee[k.split(':')[0]]?.[stage(s)] || 0), 0)
 `
 const errors = [],
@@ -207,7 +213,7 @@ for (const file of Object.keys(known).filter((f) => existsSync(join(root, f)))) 
   }
 }
 const allStories = Object.entries(loaded)
-  .filter(([f]) => f !== 'feed.js')
+  .filter(([f]) => !isLines(f))
   .flatMap(([f, list]) => (Array.isArray(list) ? list.map((e) => ({ f, e })) : []))
 const ids = new Map()
 for (const { f, e } of allStories) {
@@ -278,7 +284,7 @@ let quoted = 0,
   options = 0,
   nounEnd = 0
 const marks = {}
-for (const file of files.filter((f) => f !== 'feed.js')) {
+for (const file of files.filter((f) => !isLines(f))) {
   const list = loaded[file]
   if (!Array.isArray(list)) continue
   const prefix = file === 'crises.js' ? 'h-' : file.match(/stories-(\w)/)[1] + '-'
@@ -320,6 +326,7 @@ for (const file of files.filter((f) => f !== 'feed.js')) {
     checkKey(at, 'face', e.face)
     checkKey(at, 'tone', e.tone)
     checkKey(at, 'alarm', e.alarm)
+    checkKey(at, 'light', e.light)
     checkKey(at, 'form', e.form)
     if (!e.title || plain(e.title).length > 22) errors.push(`${at}: 제목 '${e.title}'`)
     else if (plain(e.title).length > 18) warns.push(`${at}: 제목이 길다 '${e.title}'`)
@@ -418,7 +425,7 @@ for (const file of files.filter((f) => f !== 'feed.js')) {
         told.add(then)
         if (typeof p.then !== 'function') break
       }
-      for (const n of ['face', 'tone', 'who', 'place', 'mini']) checkKey(w, n, p[n])
+      for (const n of ['face', 'tone', 'who', 'place', 'mini', 'light']) checkKey(w, n, p[n])
       if (p.need && !/^[가-힣]+(>=|<=)-?\d+$/.test(p.need)) errors.push(`${w}: need 모양 '${p.need}'`)
       if (p.flag && !/^(-?[a-zA-Z][\w-]*(@\d+)?)(\s+-?[a-zA-Z][\w-]*(@\d+)?)*$/.test(p.flag))
         errors.push(`${w}: flag 모양 '${p.flag}'`)
@@ -437,7 +444,7 @@ for (const file of files.filter((f) => f !== 'feed.js')) {
       }
       if (p.risk) {
         checkFx(`${w} risk.fx`, p.risk.fx)
-        for (const n of ['face', 'tone', 'who', 'place', 'mini']) checkKey(`${w} risk`, n, p.risk[n])
+        for (const n of ['face', 'tone', 'who', 'place', 'mini', 'light']) checkKey(`${w} risk`, n, p.risk[n])
         const bad = new Set()
         for (const s of readers) {
           const prob = typeof p.risk.p === 'function' ? p.risk.p(s) : p.risk.p
@@ -464,11 +471,12 @@ for (const file of files.filter((f) => f !== 'feed.js')) {
     shown.push(e)
   }
 }
-if (files.includes('feed.js') && Array.isArray(loaded['feed.js'])) {
-  const lines = loaded['feed.js'],
+for (const file of files.filter((f) => isLines(f) && Array.isArray(loaded[f]))) {
+  // feed-home.js 는 읽힐 때 feed.js 뒤에 붙는다. 저마다 제 몫만 센다.
+  const lines = file === 'feed.js' ? loaded[file].filter((r) => !loaded['feed-home.js']?.includes(r)) : loaded[file],
     dup = new Set()
   lines.forEach((r, i) => {
-    const w = `feed ${i} (${r.act})`
+    const w = `${file.slice(0, -3)} ${i} (${r.act})`
     if (!feedActs.has(r.act)) errors.push(`${w}: act '${r.act}'`)
     checkText(w, typeof r.t === 'function' ? r.t(sampleState(40, i % 4)) : r.t, 14, 88)
     checkKey(w, 'place', r.place)
@@ -494,7 +502,7 @@ if (files.includes('feed.js') && Array.isArray(loaded['feed.js'])) {
   })
   const table = {}
   for (const r of lines) for (const st of r.st || [0, 1, 2, 3]) ((table[r.act] ||= [0, 0, 0, 0])[st]++)
-  console.log('\n흐르는 한 줄', lines.length + '개 · 종류별 [초, 중, 고, 재수]')
+  console.log('\n' + file + ' 흐르는 한 줄', lines.length + '개 · 종류별 [초, 중, 고, 재수]')
   for (const [k, v] of Object.entries(table)) console.log('  ' + k.padEnd(13), v.join(' / '))
 }
 if (rows.length) {

@@ -197,16 +197,15 @@ export function build({ dir = root, out = resolve(root, 'dist'), site = false } 
   output.set('assets/LICENSE.txt', raw('assets/LICENSE.txt'))
   output.set('card.webp', raw('card.webp'))
   const parts = ["'use strict';\nconst packedArt=" + JSON.stringify(images), ...source.scripts.map((v) => v.body)]
+  // 오프라인 저장은 허브의 모든 게임을 한꺼번에 받는다. 처음 온 사람이 볼 그림을 다 받은 다음에 시작한다.
   if (site)
     parts.push(`
 if (isSecureContext && 'serviceWorker' in navigator && location.protocol !== 'file:') {
-  addEventListener('load',()=>navigator.serviceWorker.register('../sw.js').catch(()=>{}),{once:true})
+  addEventListener('artdone',()=>navigator.serviceWorker.register('../sw.js').catch(()=>{}),{once:true})
 }`)
   const bundle = parts.join('\n;\n')
   new Script(bundle)
   const js = hashed('game.js', bundle)
-  // 첫 화면에 바로 쓰는 그림. 표지 그림이 들어오면 그것부터 받는다.
-  const early = ['title', 'town', 'family', 'cheer'].filter((name) => images[name]).slice(0, 3)
   let page = shell(source.page)
   page = swap(page, /<\/body>/, '  <script src="' + js + '"></script>\n  </body>')
   page = swap(
@@ -215,10 +214,31 @@ if (isSecureContext && 'serviceWorker' in navigator && location.protocol !== 'fi
     `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'" />
     <title>${title}</title>
     <meta name="description" content="${description}" />
-    ${early.map((name) => `<link rel="preload" href="${images[name]}" as="image" />`).join('\n    ')}
     <link rel="stylesheet" href="${css}" />
     <link rel="author" href="./assets/LICENSE.txt" title="글꼴 이용 조건" />`,
   )
+  if (images.title) {
+    // 게임이 다 오기 전에 표지부터 보여 준다. 시작 화면(start.css)의 모양을 그대로 써서 뜰 때 이어진다.
+    // 이때는 굵은 글꼴만 쓰므로 나머지 글꼴이 게임과 회선을 나눠 갖지 않는다.
+    page = swap(
+      page,
+      /^(?= *<link rel="stylesheet")/m,
+      `    <link rel="preload" href="${images.title}" as="image" fetchpriority="high" />
+    <style>
+      .st-hello:only-child img { animation-play-state: paused }
+      .st-dawn + .st-hello { opacity: 1; transition: none }
+      .st-wait { position: absolute; left: 24px; bottom: 24px; margin: 0; padding: 6px 14px 8px; background: #2a1b33; color: #fff4d7; font: 700 16px/1.4 Gal, monospace }
+      noscript { position: fixed; z-index: 9; inset: 0 0 auto; padding: 12px; background: #fff4d7 }
+    </style>
+`,
+    )
+    page = swap(page, /<main id="book">/, '<main id="book" data-view="start">')
+    page = swap(
+      page,
+      /(?<=<section id="paper"[^>]*>)(?=<\/section>)/,
+      `<div class="st"><div class="st-world"><div class="st-year st-hello on"><img src="${images.title}" data-art="title" alt="" /></div></div><p class="st-wait">게임을 펼치고 있어요</p></div>`,
+    )
+  }
   if (site) {
     page = swap(
       page,

@@ -306,6 +306,91 @@
   border: 2px solid var(--ink);
   border-radius: 2px;
 }
+/* 오래 미룬 일 */
+.sn-late {
+  background: #8a5a16;
+}
+.sn-late[data-late='2'] {
+  background: #a3372a;
+}
+/* 요즘 겪는 힘든 철에 힘이 되는 카드에는 노란 띠가 붙는다. */
+.sn-aid {
+  margin: auto -8px -10px;
+  padding: 3px 4px 6px;
+  font: 700 13px/1.35 Gal, monospace;
+  text-align: center;
+  color: var(--ink);
+  background: #ffe48f;
+  border-top: 2px dashed #c79a3c;
+  border-radius: 0 0 5px 5px;
+}
+.sn-spell {
+  display: grid;
+  gap: 3px;
+  margin: 12px 3px 0;
+  padding: 9px 14px 11px;
+  font-size: 15px;
+  line-height: 1.5;
+  background: #ffe48f;
+  box-shadow: 0 4px 0 -1px #16142e55;
+  rotate: -0.4deg;
+}
+.sn-spell b {
+  font: 700 15px/1.4 Gal, monospace;
+}
+.sn-spell[data-state='eased'] {
+  background: #d9efc9;
+}
+.sn-spell[data-state='gone'] {
+  background: #e6dfd3;
+}
+/* 이대로 가면 원서 쓸 때 어디쯤인지. 냉장고 배치표를 줄인 것이다. */
+.sn-reach {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 0;
+}
+.sn-reach[hidden] {
+  display: none;
+}
+.sn-reach .sn-cap {
+  white-space: nowrap;
+}
+.sn-reach b {
+  margin-left: auto;
+  font: 700 14px/1.4 Gal, monospace;
+  color: #ffde99;
+  white-space: nowrap;
+}
+/* 좁은 자리에서는 책과 사이를 나란히 두고 그 밑에 깐다. */
+.sn-slim .sn-reach {
+  grid-column: 1/-1;
+  order: 1;
+  margin-top: 0;
+}
+.sn-slim :is(.sn-warn, .sn-hush) {
+  order: 2;
+}
+.sn-lamps {
+  display: flex;
+  gap: 4px;
+}
+.sn-lamps i {
+  width: 17px;
+  height: 14px;
+  background: #1f1e39;
+  border: 2px solid #17162d;
+}
+.sn-lamps i[data-state='lit'] {
+  background: #ffd98a;
+}
+.sn-lamps i[data-state='safe'] {
+  background: #8b8391;
+}
+.sn-lamps i[data-now] {
+  outline: 2px solid #ff8f78;
+}
 /* 지난 계절의 카드를 아이가 또 바라면 두 이름표가 겹치지 않게 아래로 내린다. */
 .sn-peek ~ .sn-was {
   top: 21px;
@@ -1281,6 +1366,7 @@ button.sn-day[data-kind='free']:hover:enabled {
 .sn-slim :is(.sn-title, .sn-from, .sn-pair, .sn-bar, .sn-coin),
 .sn-slim[data-step='child'] :is([data-cell='couple'], [data-cell='body'], .sn-bond b span, .sn-cap span),
 .sn-slim[data-step='me'] .sn-books,
+.sn-slim[data-step='me'] .sn-reach,
 .sn-slim[data-empty='1'] {
   display: none;
 }
@@ -2028,6 +2114,13 @@ dialog:has(.sn-none) {
   #book[data-view='season']:is([data-sn='hello'], [data-sn='pick']) #stage {
     object-position: 50% 46%;
   }
+  /* 날짜가 왼쪽 위에 있으면 이마를 가린다. */
+  #book[data-view='season']:is([data-sn='hello'], [data-sn='pick']) #time {
+    top: auto;
+    right: 6px;
+    bottom: 6px;
+    left: auto;
+  }
   #book[data-view='season'] #caption {
     flex: none;
     margin: 0;
@@ -2400,4 +2493,13 @@ dialog:has(.sn-none) {
   .sn-timer:after {
     display: none;
   }
+}
+/* 지난 계절 결산의 '지금 43, 보통이에요' */
+.sn-tiles em {
+  color: var(--dim);
+  font:
+    400 13px/1.4 'Apple SD Gothic Neo',
+    'Noto Sans CJK KR',
+    'Malgun Gothic',
+    sans-serif;
 }

@@ -103,6 +103,17 @@ const wishLines = {
     '그동안 이불 뒤집어쓰고 불렀잖아. 이제 이불 걷고 부르고 싶어.',
   ],
 }
+// 고1 봄, 책상 앞에 붙은 종이. 지금 자리보다 한두 칸 위에서 고르고, 옆에 붙이는 한 장은 지금 자리에서 고른다.
+function dreamCollege(s, from, to) {
+  const { mid } = outlook(s),
+    mine = colleges.filter((c) => c.field === mainTrack(s) && !c.special),
+    near = mine.filter((c) => c.bar >= mid + from && c.bar <= mid + to),
+    far = (c) => Math.abs(c.bar - mid - (from + to) / 2),
+    list = near.length ? near : [...mine].sort((a, b) => far(a) - far(b)).slice(0, 1)
+  return list[Math.floor(roll(s, '책상 앞 종이' + from) * list.length)].id
+}
+const goalOf = (s) => s.goal?.id ?? dreamCollege(s, 5, 14)
+const nearGoal = (s) => s.goal?.near ?? dreamCollege(s, -4, 3)
 function currentApplicationTalk(s, regular) {
   return s.conversations?.find((v) => v.year === year(s) && v.regular === regular)
 }

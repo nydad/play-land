@@ -201,7 +201,7 @@ for (const [i, row] of (optional('feedLines') || []).entries())
 const each = (where, text, options = {}) =>
   homes.forEach((_, h) => {
     const turn = options.turn?.(h) ?? 24 + ((h * 13) % 90)
-    read(where, stateFor(shots[h], turn, options.if && ((z) => options.if(z, options.report))), text)
+    read(where, stateFor(shots[h], turn, options.if && ((z) => options.if(z, options.report))), text, options.extra)
   })
 const stageTurn = (st) => (h) => [30, 55, 90, 124][st ? st[h % st.length] : h % 4]
 const quarter = { 피로: 0, 스트레스: 0, 신뢰: 0, 의욕: 0, 부부: 0, 현금: 0, 과목합: 3 }
@@ -212,7 +212,10 @@ for (const n of optional('nudges') || [])
   for (const [part, text] of [['이름', n.name], ['설명', n.hint], ...[n.then].flat().map((t) => ['결과', t]), ...[n.risk?.then ?? []].flat().map((t) => ['탈', t])])
     if (text != null) each(`nudges ${n.id} ${part}`, text, { if: n.if })
 for (const [mark, pair] of Object.entries(e.learnedLines)) for (const line of pair) each(`learnedLines.${mark}`, '{아이}은/는 ' + line)
-const done = new Set(['feedLines', 'crises', 'seasonTalk', 'nudges', 'learnedLines', ...Object.keys(e).filter((name) => /^stories[A-Z]$/.test(name))])
+// 배치표의 칸 이름은 줄을 내보낼 때 들어간다.
+for (const [way, sets] of Object.entries(optional('lampLines') || {}))
+  for (const [i, [line]] of sets.entries()) each(`lampLines.${way} ${i + 1}번째`, line, { extra: { 칸: '서울' } })
+const done = new Set(['feedLines', 'homeLines', 'lampLines', 'crises', 'seasonTalk', 'nudges', 'learnedLines', ...Object.keys(e).filter((name) => /^stories[A-Z]$/.test(name))])
 function* lines(node, path, seen = new Set()) {
   if (typeof node === 'string') {
     if (/[가-힣]/.test(node)) yield [path, node]

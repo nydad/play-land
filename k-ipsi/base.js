@@ -42,7 +42,7 @@ const presets = [
     hard: '둘 다 바빠서 우리 기운이 빨리 떨어져요',
     load: { hope: [0, 0, 0, 0], parents: -7, alone: 3 },
     salary: [330, 250],
-    bank: 2000,
+    bank: 1800,
     base: 350,
     area: 0,
   },
@@ -328,6 +328,20 @@ function makeFamily(options, seed) {
     board: [],
     dir: 'balance',
     role: 'near',
+    // 네 가지 일을 저마다 마지막으로 챙긴 달. 오래 미루면 탈이 난다.
+    tended: { near: START, work: START, info: START, us: START },
+    // 이야기에서 든 정과 서운함. 천천히 옅어진다.
+    root: { 신뢰: 0, 부부: 0 },
+    // 지금 지나는 힘든 철과, 챙겨서 넘었는지(1) 모르고 지났는지(-1)
+    spell: null,
+    spells: {},
+    // 냉장고 배치표: 내 욕심을 붙인 칸, 켜진 맨 윗칸, 지금 방향으로 석 달에 느는 점수
+    magnet: 4,
+    lamp: null,
+    lampNews: null,
+    pace: 1.5,
+    // 고1 때 아이가 책상 앞에 붙인 대학
+    goal: null,
     seasonAt: -1,
     since: null,
     wishDir: 'like',
@@ -392,7 +406,7 @@ function makeFamily(options, seed) {
     lastPlan: null,
     costs: { 학비: 0, 이동: 0, 여가: 0, 추가소득: 0 },
   }
-  const start = [33, 32, 30, 29, 29, 34]
+  const start = [32, 28, 27, 29, 29, 34]
   skills.forEach((k, i) => (s[k] = start[i] + Math.floor(r('skill' + i) * 7) + (i === s.affinity ? 5 : 0)))
   s.interests[[0, 1, 0, 0, 2, 3][s.affinity]] += 4
   if (typeof metStories === 'function') s.flags.met = metStories()

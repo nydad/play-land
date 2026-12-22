@@ -32,4 +32,9 @@ const extraArt = [
   'sulky',
   'momdad3',
   'moments3',
+  'momdad4',
+  'people2',
+  'buddy2',
+  'grown',
+  'works',
 ]

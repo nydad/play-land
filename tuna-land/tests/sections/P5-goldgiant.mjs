@@ -121,6 +121,24 @@ export default async function ({ open, check }) {
   });
   check('P5 강철 작살: 두 번 다 완벽이면 황금', steel.gold && steel.golden === G.steaks && steel.texts.includes('완벽! ●○') && steel.texts.includes('완벽! ●●'), J(steel));
 
+  // 셋에 둘을 맞혀 두고 강철 작살을 산다(두 번이면 끝난다): 다음 완벽에 오류 없이 황금으로 끝난다
+  const mid = await page.evaluate(() => {
+    const g = window.tunaDock.game;
+    g.unlocked.delete('harpoon2');
+    const N = g.giant;
+    const hit = N.hit;
+    N.hit = function (...a) {
+      hit.apply(this, a);
+      if (this.hits === 2) g.unlocked.add('harpoon2');
+    };
+    try {
+      return window.__hunt([0.05, 0.05, 0.05]);
+    } finally {
+      delete N.hit;
+    }
+  });
+  check('P5 맞히는 도중 강철 작살을 사도 황금으로 끝난다', mid.caught === 1 && mid.gold && mid.golden === G.steaks, J(mid));
+
   // 머리 없는 판과 봇은 겨누지 않는다
   const quiet = await page.evaluate(() => {
     const g = window.tunaDock.game;

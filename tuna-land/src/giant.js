@@ -71,8 +71,9 @@ const SWIM_Y = -0.05;
 const HAUL_T = 1.1;
 const CUT_T = 1.0;
 const GONE_T = 2.2;
-// 황금 대왕 참치의 공중돌기: 끌려 나오는 동안(0~1)의 언제부터 언제까지 도나, 그사이 황금으로 바뀌는 때
-const TURN = { from: 0.24, to: 0.72, gold: 0.42 };
+// 황금 대왕 참치의 공중돌기: 끌려 나오는 동안(0~1)의 언제부터 언제까지 도나, 그사이 황금으로 바뀌는 때(머리를 들고 등을 보이는 때).
+// arc: 이때는 조금 낮게 난다. 가로로 긴 화면에서 꼬리가 위로 잘리지 않게
+const TURN = { from: 0.24, to: 0.72, gold: 0.58, arc: 2.4 };
 const GOLDS = ['#ffd23a', '#fff0b0', '#f6a81c'];
 // 다시 열었을 때 다음 출몰이 다시 안 열었을 때보다 한 프레임이라도 일찍 오지 않게 더하는 여유(초: 단계가 프레임 끝에서 넘어가는 몫)
 const RESUME_SAFE = 0.1;
@@ -254,7 +255,7 @@ export class GiantTuna {
         const e = ease.inOutCubic(k);
         const m = this.mesh;
         m.position.lerpVectors(this.from, this.land, e);
-        m.position.y += Math.sin(k * Math.PI) * 3.2;
+        m.position.y += Math.sin(k * Math.PI) * (this.gold ? TURN.arc : 3.2);
         m.rotation.set(Math.sin(t * 18) * 0.35 * (1 - k), -Math.atan2(this.land.z - this.from.z, this.land.x - this.from.x), Math.sin(t * 14) * 0.25 * (1 - k));
         m.userData.tail.rotation.y = Math.sin(t * 28) * 0.6;
         if (Math.random() < dt * 18) g.particles.emit(m.position, { count: 3, colors: ['#ffffff', '#cdeffa'], speed: 1.6, up: 2.5, size: 0.08, life: 0.6 });
@@ -317,7 +318,9 @@ export class GiantTuna {
       g.scene.add(this.mesh);
       disposeTuna(m);
       this.rippleT = 0;
-      g.juice.star(x, y, z, 6, '#fff0b0', { dur: 0.45 });
+      // 번쩍임은 몸에 가리지 않게 카메라 쪽으로 당긴다
+      _p.subVectors(g.camera.position, m.position).setLength(2.5).add(m.position);
+      g.juice.star(_p.x, _p.y, _p.z, 6, '#fff0b0', { dur: 0.45 });
       g.juice.ring(x, 0.05, z, 5, '#ffd23a', { add: 1, dur: 0.6 });
       g.juice.puffs(x, y, z, { n: 12, r: 1, size: 0.45, color: '#ffd23a', out: 4, up: 1 });
       g.punch(0.14, 0.05);

@@ -103,7 +103,8 @@ export class Harpoon {
     const gold = row >= goal;
     this.perfect = true;
     g.firsts.add('aim');
-    const dots = row ? ` ${'●'.repeat(row)}${'○'.repeat(goal - row)}` : '';
+    // 두 번 맞힌 뒤에 강철 작살을 사면 row가 goal을 넘는다
+    const dots = row ? ` ${'●'.repeat(row)}${'○'.repeat(Math.max(0, goal - row))}` : '';
     // 대왕 참치는 머리 위에 제 말풍선이 있어 몸 앞쪽에 띄운다. 황금이라는 말은 끌어올린 뒤에 한다(giant.js spill): 여기서는 점만 다 채운다
     g.ui.floatText(k > 1 ? _p.set(f.x, 0.3, f.z + 1.6) : _p.set(f.x, 1.3, f.z), gold && k <= 1 ? '황금 참치!' : `완벽!${dots}`, 'aim');
     g.juice.ring(f.x, 0.05, f.z, 2.4 * k, '#ffd23a', { add: 1, dur: 0.5 });
@@ -115,8 +116,8 @@ export class Harpoon {
   }
 
   // 아직 한 번도 못 맞춰 본 사람에게만
-  tip(x, y, z) {
-    this.game.ui.bubble('aim-tip', _p.set(x, y, z), '고리가 겹칠 때 <b>톡!</b>', 'now');
+  tip(x, y, z, cls = 'now') {
+    this.game.ui.bubble('aim-tip', _p.set(x, y, z), '고리가 겹칠 때 <b>톡!</b>', cls);
   }
 
   nailFish() {
@@ -287,7 +288,7 @@ export class Harpoon {
         const left = (BIG.close - this.t) / (g.unlocked.has('harpoon2') ? ECON.harpoon2.speed : 1);
         this.aim.show(f.x, f.z, left);
         this.aim.mesh.scale.setScalar(this.ring * BIG.size);
-        if (!g.firsts.has('aim')) this.tip(f.x, 0.1, f.z + 2.8);
+        if (!g.firsts.has('aim')) this.tip(f.x, 0.1, f.z + 2.2, 'now below');
         this.closed = left <= 0;
         if (g.tap && left <= AIM.early) this.nailGiant();
         if (g.tap || this.closed) this.launch('gthrow');

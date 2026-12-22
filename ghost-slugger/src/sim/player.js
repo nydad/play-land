@@ -45,7 +45,7 @@ import * as procs from './procs.js'
 import { FUNGO, HEAVE, TOSS } from '../data/item-swings.js'
 import { tryItem, release, batItems, dropHeld } from './items.js'
 import { sweepShot } from './yagwang.js'
-import { felt, cleats, mittBeat, corked, corkPop, edgeOut, BLADE } from './treasures.js'
+import { felt, cleats, mittBeat, corked, corkPop, cleanRoll, edgeOut, BLADE } from './treasures.js'
 
 // pose: [startup, active, recovery] frame indices on the character sheet
 export const sweetAtRelease = (p, b, lead = 0) => p.chargeLvl === 2 && p.sweetT + lead < 0.16 * b.sweetWin
@@ -1542,7 +1542,7 @@ function strike(w, p, a) {
       continue
     }
     const sweet = p.sweet
-    const just = w.belt && (a.weave || a.rollUp) && procs.cleanRoll(w)
+    const just = w.belt && (a.weave || a.rollUp) && cleanRoll(w)
     const lastPass = a.rehit && p.pass >= Math.floor((a.active - 1) / a.rehit)
     const launch = lastPass && a.lastLaunch ? a.lastLaunch : a.launch
     // a multi-pass finisher is only a finisher on its last pass

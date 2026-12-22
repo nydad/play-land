@@ -127,6 +127,10 @@ export function corkPop(w, p) {
   felt(w, 'cork')
 }
 
+// STRAW SANDALS have no JUST DODGE, but every roll in them is a clean one: the charms it sets off and
+// the attack out of it land the way they do after a JUST DODGE.
+export const cleanRoll = (w) => w.player.perfected || w.b.has.has('sandals')
+
 // PAPER CRANE: the slow moment after a JUST DODGE lasts, with a flock through it.
 export function flock(w) {
   if (!w.b.has.has('crane')) return

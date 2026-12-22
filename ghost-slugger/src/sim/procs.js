@@ -9,7 +9,7 @@ import { pitchBack } from './bonus.js'
 import { featById } from '../data/feats.js'
 import { procMul, PROC_DMG } from '../data/charms.js'
 import { SET_TIME } from './marks.js'
-import { felt, flock } from './treasures.js'
+import { felt, flock, cleanRoll } from './treasures.js'
 
 const has = (w, k) => w.b.has.has(k)
 // Proc damage grows with the STAGE (data/charms.js procMul, which the cards print from too). Only
@@ -39,9 +39,6 @@ export const deliberate = (info) =>
     info.kind === 'throw' ||
     info.kind === 'special'
   )
-// a roll whose charms, and the attack out of it, land in full: a JUST DODGE, or any at all in STRAW
-// SANDALS, which have none
-export const cleanRoll = (w) => w.player.perfected || has(w, 'sandals')
 // a body sent off by one of those verbs, rather than the end of a mashed string
 const cleanFlight = (f) => !!(f.clean || f.returned || f.by === 'throw' || f.by === 'charge')
 

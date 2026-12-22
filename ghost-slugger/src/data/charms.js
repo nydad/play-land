@@ -249,7 +249,6 @@ export const CHARMS = [
 ]
 
 // dmg: a DUO's STAGE 1 damage (sim/procs.js deals it), printed where its desc has #
-// street: its words on a road sign (view/pickups.js), where desc is too long to run past
 export const DUOS = [
   {
     id: 'plasma',
@@ -258,6 +257,7 @@ export const DUOS = [
     en: 'FLASHFIRE',
     dmg: 40,
     desc: '불붙은 적이 번개에 맞으면 폭발 #',
+    // its words on a road sign (view/pickups.js), where desc is too long to run past
     street: '불붙은 적이 번개에 맞으면 폭발',
   },
   {

@@ -134,7 +134,11 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       }
       if (step === 'child') return pick('dir', kept.once ? 'once' : kept.dir, kept.why)
       if (step === 'me')
-        return pick('role', kept.role, kept.role === s.role ? '하던 대로' : roleWhy[kept.role] || '')
+        return pick(
+          'role',
+          kept.role,
+          kept.role === s.role && s.history.length ? '하던 대로' : roleWhy(kept.role)
+        )
     },
     story(item) {
       const v = openStory(s, item),
@@ -181,7 +185,9 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       const next = want.find((n) => !have.includes(n))
       const card = named('#paper .ad-card:not(.on)', next)
       if (!card && more()) return { el: more(), why: '', quick: true }
-      return card && { el: card, why: r.why, quick: have.length > 0 }
+      return (
+        card && { el: card, why: r.whys[item.round][want.indexOf(next)] || '', quick: have.length > 0 }
+      )
     },
     course(item) {
       const r = mind(item),
@@ -234,6 +240,12 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     wait: (item) => seat(item),
     additional: (item) => seat(item),
     end(item) {
+      // 다 정한 밤에 안 간 대학의 봉투가 놓인다. 하나만 열어 보고 나머지는 덮는다.
+      const roads = all('#paper button.ad-road')
+      if (item.roads && (roads.length || item.opened?.length))
+        return item.opened?.length
+          ? { el: go(), why: '이제 그만 보려고' }
+          : { el: roads[0], why: '하나만 열어 보려고' }
       const r = mind(item),
         near = all('.ad-card')
       // 전문대 학과를 고르는 장
@@ -285,19 +297,47 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   }
   let strays = {} // 기도하다가 못 털어 낸 딴생각
   const dear = /저녁은 먹었나|덜 떨렸으면|사진|배냇저고리|웃는 얼굴|뭐부터 묻지|뭐 해 줄까|뭐 사 갈까/
-  const roleWhy = {
-    near: '옆에 있고 싶어서',
-    us: '우리도 쉬어야 해서',
-    info: '모르는 게 많아서',
-    work: '돈이 있어야 해서',
+  // 계절마다 한 번씩 나오는 말이라 돌려 쓴다.
+  const roleWords = {
+    near: [
+      '옆에 있고 싶어서',
+      '저녁에 얼굴 좀 보려고',
+      '아직 내가 필요할 때라서',
+      '요즘 뭐 하고 지내는지 궁금해서',
+      '이러다 훌쩍 클 것 같아서',
+    ],
+    us: [
+      '우리도 쉬어야 해서',
+      '{짝}과/와 얘기 좀 하려고',
+      '둘이 밥 먹은 지 오래돼서',
+      '나도 숨 좀 돌리려고',
+      '부부끼리도 챙겨야 해서',
+    ],
+    alone: ['나도 쉬어야 해서', '나도 숨 좀 돌리려고', '내 몸도 챙겨야 해서'],
+    info: [
+      '모르는 게 많아서',
+      '남들은 다 아는 것 같아서',
+      '미리 알아 둬야 할 것 같아서',
+      '입시가 해마다 바뀐다고 해서',
+      '설명회라도 가 봐야 할 것 같아서',
+    ],
+    work: [
+      '돈이 있어야 해서',
+      '앞으로 돈 들 일이 많아서',
+      '회사 일이 밀려서',
+      '통장을 좀 채워 두려고',
+      '회사에서도 자리를 지켜야 해서',
+    ],
   }
+  const roleWhy = (role) =>
+    tell(s, pickOne(s, 'auto/role', roleWords[role === 'us' && on(s, 'separate') ? 'alone' : role] || ['']))
   // 봉투를 다시 열지 않는다. 다 모았으면 넘기고, 언제 낼지 물으면 오늘 낸다.
   function desk(item) {
     const next = go(),
       card = all('#paper .option')[0]
     return next
-      ? { el: next, why: /모은다|이대로 간다/.test(words(next)) ? mind(item).why : '' }
-      : { el: card, why: (card && saying(card)) || '미루면 더 떨려서' }
+      ? { el: next, why: /모은다|이대로 간다|이대로 정한다/.test(words(next)) ? mind(item).why : '' }
+      : { el: card, why: card && spoken(card) ? '' : '미루면 더 떨려서' }
   }
   // 붙은 곳이 여럿이면 마음 정한 곳의 카드를 고른다.
   function seat(item) {
@@ -310,15 +350,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     return el && !tried.get(words(el)) ? { el, why: r.why } : undefined
   }
   // 건넬 말을 고르는 자리는 따로 셈하지 않는다. 얼굴 보고 나오는 말이다.
-  const saying = (n) =>
-    /^“/.test(words(n))
-      ? pickOne(s, 'auto/say/' + words(n).slice(0, 8), [
-          '그 말이 먼저 나와서',
-          '표정을 보니까',
-          '지금은 이 말이 나을 것 같아서',
-          '그냥 넘어가면 안 될 것 같아서',
-        ])
-      : ''
+  const spoken = (n) => /^“/.test(words(n))
   // 보통 차례: 넘어가는 금색 버튼, 없으면 아직 안 눌러 본 보기.
   function plain(root, item) {
     const list = all(
@@ -341,7 +373,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     const cards = fresh.filter((n) => !n.matches('.text, .pale, .finBack'))
     const mindful = cards[r.i ?? r.n ?? -1],
       pick = mindful || cards[0] || fresh[0]
-    return { el: pick, why: mindful ? r.why : saying(pick) }
+    return { el: pick, why: mindful ? r.why : '' }
   }
 
   // ── 지금 화면을 보고 무엇을 할지 정한다 ───────────────
@@ -433,8 +465,9 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   }
   // 첫 화면과 초5 첫날. 이름을 짓는 자리에서는 부모가 손을 대면 기다린다.
   function opening() {
-    if (auto.mode !== 'all') return { wait: true }
     const step = $('paper').querySelector('.st-make')
+    // 방향을 내가 정하는 집에서도 첫날 이야기는 저절로 넘어간다. 장래 희망을 고르는 자리에서만 기다린다.
+    if (auto.mode !== 'all' && (view !== 'prologue' || all('.st-picks button').length)) return { wait: true }
     // 이름을 짓거나 동네를 고르기 시작했으면 끝까지 부모가 정한다.
     if (step)
       return byHand
@@ -454,7 +487,9 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   }
   // 졸업 장면은 읽을 만큼 두고 넘긴다. 마지막 장에서는 선다.
   function finale() {
-    if ($('paper').querySelector('.finDots li:last-child.on')) return { wait: true, over: true }
+    // 마지막 장은 넘길 것이 없다. 휴대폰에서는 결론이 화면 밖에 있으니 끝까지 내려 주고 선다.
+    if ($('paper').querySelector('.finDots li:last-child.on'))
+      return { el: $('paper').lastElementChild, quiet: true, page: true, over: true, stay: true }
     const next = all('#paper .finNav .gold')[0]
     if (next) return { el: next, quiet: true, page: true }
     return plain()
@@ -705,7 +740,11 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     noted.add(item)
     const v = item.kind === 'story' ? openStory(s, item) : null,
       text = autoDeed(s, item, item.kind === 'season' && kept?.item === item ? kept : mind(item), v)
-    if (text) s.flags.autoDeeds = [...(s.flags.autoDeeds || []), { when: stamp(s), text, why }].slice(-12)
+    const list = s.flags.autoDeeds || [],
+      when = stamp(s)
+    // 같은 달에 같은 곳을 두 번 정하는 화면이 있다. 한 번만 적는다.
+    if (text && !list.some((d) => d.when === when && d.text === text))
+      s.flags.autoDeeds = [...list, { when, text, why }].slice(-80)
   }
 
   // ── 한 박자 ─────────────────────────────────────────
@@ -916,7 +955,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       seeIt(plan.el)
     }
     if (presses > 60 || still > 120000) return unstick()
-    if (plan.spent < plan.read) return
+    if (plan.stay) still = 0
+    if (plan.spent < plan.read || plan.stay) return
     if (!plan.shown && !plan.quiet) {
       // 글이 아직 나오는 중이면 마저 나오게 한다.
       if (getComputedStyle(plan.el).visibility === 'hidden') return

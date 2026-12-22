@@ -79,7 +79,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
   }
   // 배치표가 붙기 전 한 달은 급식표가 그 자리에 있다.
   const lunch = (s) =>
-    `<span class="fr-head"><i>${month(s)}월 급식표</i></span><span class="fr-lunch">${tell(s, '금요일 돈가스에 동그라미가 세 개 쳐져 있다. {아이} 글씨다.')}</span>`
+    `<span class="fr-head"><i>${month(s)}월 급식표</i></span><span class="fr-lunch">${tell(s, s.turn % 2 ? '수요일 가지볶음에 엑스가 쳐져 있다. 그날은 밥만 먹고 온다고 한다.' : '금요일 돈가스에 동그라미가 세 개 쳐져 있다. {아이}이/가 그렸다.')}</span>`
   const chart = (s, pace) => {
     if (!pinned(s)) return lunch(s)
     const look = ladder(s, pace)
@@ -109,7 +109,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
     ]
       .filter(([k, n]) => n >= 6 && k !== s.role && !on(s, 'separate'))
       .sort((a, b) => b[1] - a[1])[0]
-    return late ? `<b>${late[2]}</b><span>안 한 지 ${late[1]}달째예요</span>` : ''
+    return late ? `<b>${late[2]}</b><span>${late[1]}달째 못 했어요</span>` : ''
   }
   // 흐르는 화면의 왼쪽 아래. 휴대폰에서는 가족 판의 접힌 줄에 배치표만 들어간다.
   function fridgeDoor(s) {

@@ -129,7 +129,7 @@ const milestones = [
 ]
 function milestone(s) {
   // 이번 달 일이라도 벌써 해낸 것은 건너뛴다. 방금 낸 지망을 또 내라고 하지 않는다.
-  const left = (kind) => !kind || !s.queue?.length || s.queue.some((q) => q.kind === kind)
+  const left = (kind) => !kind || !!s.queue?.some((q) => q.kind === kind)
   const next = milestones.find(
     ([t, , week, kind]) => t > s.turn || (t === s.turn && s.week <= week && left(kind)),
   )
@@ -578,8 +578,8 @@ function lossOf(s, fx) {
   const worst = effectChips(s, fx)
     .filter((c) => !c.good)
     .sort((a, b) => b.level - a.level || Math.abs(b.n) - Math.abs(a.n))[0]
-  if (!worst) return '탈이 날 수도 있어요'
-  return '탈이 나면 ' + worst.label + ' ' + (worst.text || (worst.up ? '▲' : '▼').repeat(worst.level))
+  if (!worst) return '일이 잘못될 수도 있어요'
+  return '일이 잘못되면 ' + worst.label + ' ' + (worst.text || (worst.up ? '▲' : '▼').repeat(worst.level))
 }
 const riskOf = (s, p) => {
   if (!p.risk) return 0

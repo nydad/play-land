@@ -6079,7 +6079,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
   }
   const roads = new Map()
   const milestones = [
-    [46, '배정', '중학교 배정', '#8fd0a8'],
+    [46, '중학교', '중학교 배정', '#8fd0a8'],
     [55, '첫 시험', '첫 중간고사', '#ffd35c'],
     [81, '고입', '고등학교 원서', '#7fb6f2'],
     [114, '수시', '수시 원서', '#ff9db0'],
@@ -6257,6 +6257,12 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
         kid = 11 * px,
         away = goal === v.next && x - w < now + kid && x + w > now - kid
       let x0 = clamp(ahead ? x - w + 5 * dpr : x - 2 * dpr, 4 * dpr, wide - w - 4 * dpr)
+      // 다음 고비의 깃발은 크게 펄럭이며 글 위에 그려진다. 깃발 옆 빈자리에 적는다.
+      if (goal === v.next)
+        x0 =
+          [x + px * 10, x - px * 3 - w].find(
+            (a) => a > 4 * dpr && a + w < v.right + 8 * dpr && (a > now + kid || a + w < now - kid),
+          ) ?? x0
       // 아이 머리에 글자가 가리지 않게 비켜 적는다.
       if (away && x0 < now + kid && x0 + w > now - kid)
         x0 = [now + kid, now - kid - w].find((a) => a > 4 * dpr && a + w < v.right + 8 * dpr) ?? x0

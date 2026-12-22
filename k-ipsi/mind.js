@@ -154,7 +154,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
           ? ['{아이}과/와 서먹해서', '{아이}이/가 말을 안 해서', '더 멀어지기 전에']
           : ['{아이} 편이 되어 주려고', '{아이}과/와 더 가까워지려고', ...only('웃기 돈', '{아이}한테 점수 좀 따려고'), ...(markWords[mark] || []), ...(markWords[mark] || [])],
         다른신뢰: ['{아이}이/가 {짝}과/와도 친해지라고'],
-        부부: hot('부부') ? ['부부 사이가 서먹해서', '우리 둘도 챙겨야 해서'] : ['부부 사이도 챙기려고', '둘이 편해야 집이 편해서', '{짝}이/가 서운해할까 봐'],
+        부부: hot('부부') ? ['부부 사이가 서먹해서', '우리 부부도 챙겨야 해서'] : ['부부 사이도 챙기려고', '우리 부부가 편해야 집이 편해서', '{짝}이/가 서운해할까 봐'],
         체력: hot('체력') ? ['내가 너무 지쳐서', '나부터 쓰러질 것 같아서'] : ['내 몸도 챙기려고', '내가 덜 힘든 쪽으로', ...only('쉬게 기다리기 맡기기', '나도 좀 쉬고 싶어서')],
         배우자: ['{짝}도 힘들어 보여서'],
         예민: hot('예민') ? ['내가 요즘 날카로워서'] : ['화낼 일을 줄이려고', '큰소리 내기 싫어서'],
@@ -170,7 +170,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         벌이: hot('현금') ? ['통장에 돈이 얼마 없어서', '이번 달이 빠듯해서'] : ['돈도 있어야 해서'],
         좋아함: ['{아이}이/가 이런 걸 좋아해서', '{아이}한테는 이게 잘 통해서'],
         싫어함: ['{아이}이/가 싫어하는 건 피하려고'],
-        탈: ['탈이 날까 봐', '탈이 안 날 것 같아서', '괜히 일을 키울까 봐'],
+        탈: ['제일 무난할 것 같아서', '괜히 일을 키울까 봐'],
         늘림: way === 'study' ? wayWords.study : ['지금은 더 해도 될 것 같아서'],
         줄임: ['돈', '아끼기'].includes(mark) ? markWords.아끼기 : hot('현금') && !hot('피로') ? ['학원비가 부담돼서'] : hot('피로') || hot('스트레스') ? ['{아이}이/가 많이 지쳐서', '저녁이 너무 빡빡해서'] : ['저녁에 좀 쉬게 해 주려고'],
         약속: ['미리 정해 두면 편해서'],
@@ -217,7 +217,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     if (p.like) add(p.like > 0 ? '좋아함' : '싫어함', p.like * w.좋아함)
     if (p.rule) add('약속', w.약속 * 0.4)
     // 저녁이 늘고 주는 것은 글로 적혀 있다.
-    const more = /늘어요/.test(p.board),
+    // 가족 저녁이나 노는 저녁이 느는 것은 공부가 느는 것이 아니다.
+    const more = (p.board || '').split(', ').some((v) => /늘어요/.test(v) && !/^(가족|쉬는|취미)/.test(v)),
       less = /그만둬요|쉬어요/.test(p.board)
     if (more) {
       const room = lessonCount(s.board) <= comfort(s) && t.피로 < 0.3 && t.스트레스 < 0.4 && t.현금 < 0.6
@@ -239,7 +240,9 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     return { p, put, cost, total: sum(Object.values(put)) }
   }
   // 고른 것이 다른 보기보다 무엇에서 가장 앞섰는지 찾는다.
-  const vague = new Set(['신뢰', '부부', '스트레스', '좋아함'])
+  const vague = new Set(['신뢰', '부부', '스트레스', '좋아함']),
+    aside = new Set(['부부', '배우자', '다른신뢰', '친구', '체력', '예민']),
+    silent = new Set(['버릇', '기분', '방식', '약속'])
   function topCause(s, best, rows, key) {
     const rest = rows.filter((r) => r !== best),
       cats = new Set(rows.flatMap((r) => Object.keys(r.put)))
@@ -247,6 +250,12 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     for (const cat of cats) {
       if (cat === '버릇' || cat === '기분') continue
       const mine = best.put[cat] || 0,
+        mark = best.p.mark
+      // 덤으로 붙은 것을 까닭으로 대면 엉뚱하게 들린다. 아이 얘기를 다 들어 준 날에 부부 사이 때문이라고 하지 않는다.
+      if (aside.has(cat) && mine < Math.max(...Object.keys(best.put).filter((k) => !silent.has(k)).map((k) => best.put[k]))) continue
+      // 돈 얘기는 돈을 아끼는 보기에만 한다.
+      if (cat === '현금' && ['묻기', '맡기기', '웃기', '함께', '나서기', '쉬게'].includes(mark)) continue
+      const
         gain = mine - mean(rest.map((r) => r.put[cat] || 0))
       // 고른 보기에 없는 것을 까닭으로 대려면 남들이 그만큼 나빠야 한다.
       const heard = ['현금', '탈', '싫어함', '늘림'].includes(cat) ? gain : Math.min(gain, mine)
@@ -307,6 +316,26 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     공부: ['성적이 오르는 쪽으로', '더 많이 배우는 쪽으로'],
     변화: ['지난번과 다르게 해 보려고', '한 가지만 하면 지루해서'],
   }
+  // 이번 계절에만 있는 카드는 하나하나가 큰일이다. 왜 골랐는지도 저마다 다르다.
+  const onceWhy = {
+    swim: '큰 물에서 한번 헤엄쳐 보라고',
+    cook: '밥은 할 줄 알아야 해서',
+    vote: '사람들 앞에 서 보는 것도 공부라서',
+    contest: '어디까지 하나 보고 싶어서',
+    jonghap: '중학교 가서 헤맬까 봐',
+    band: '좋아하는 게 하나는 있어야 해서',
+    ride: '같이 달릴 날이 얼마 안 남아서',
+    phone: '이제 스스로 조절해 봐야 해서',
+    tour: '직접 보고 정해야 할 것 같아서',
+    granny: '할머니도 {아이}을/를 보고 싶어 하셔서',
+    dawn: '밤보다 아침이 나을 것 같아서',
+    swap: '가르쳐 보면 더 잘 알게 돼서',
+    savings: '셋이 기다릴 일이 하나 있으면 해서',
+    teach: '남을 가르쳐 보면 느는 게 있어서',
+    desk: '셋이 거실에 모이면 덜 딴짓할 것 같아서',
+    solo: '{아이}이/가 혼자 해 보겠다고 해서',
+    lunch: '밥이라도 제대로 먹이고 싶어서',
+  }
   // 최근에 같은 방향으로 보낸 계절 수
   function sameRun(s, dir) {
     let n = 0
@@ -356,7 +385,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       top = [best.base === way || best.base === 'study' ? '방향' : '무리', 0]
     const own = asked === 'heart' ? wayWords.heart : wayWords[best.base === way ? way : best.base]
     if (best.r.only && ['방향', '바람', '공부', '고3'].includes(top[0])) top[0] = onceGlad(s, best.r.only) ? '반긴한정' : '한정'
-    const why = say(s, key, top[0] === '무리' ? ['무리하지 않으려고', '숨 돌릴 틈이 필요해서'] : seasonWords[top[0]] || own)
+    const own1 = best.r.only && ['한정', '반긴한정'].includes(top[0]) && onceWhy[best.r.only.key]
+    const why = own1 ? tell(s, own1) : say(s, key, top[0] === '무리' ? ['무리하지 않으려고', '숨 돌릴 틈이 필요해서'] : seasonWords[top[0]] || own)
     return {
       dir: best.base,
       role: roleFor(s, way, t, helps, best.r.net),
@@ -490,22 +520,28 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       (n === wish ? { study: 0.4, balance: 1, like: 4, easy: 1.2, save: 0.8 }[way] : 0) +
       (lab(n) === science ? { study: 1.5, balance: 0.7, like: 0.4, easy: 0.1, save: 0.3 }[way] : 0) +
       roll(s, 'mind/school/' + n) * 0.9
-    const prefs = lists.map((names) => [...names].sort((a, b) => score(b) - score(a)).slice(0, 2)),
-      first = prefs.at(-1)[0]
-    const why = say(
-      s,
-      'school',
-      first === wish && way !== 'study' && way !== 'easy'
+    const prefs = lists.map((names) => [...names].sort((a, b) => score(b) - score(a)).slice(0, 2))
+    // 학교마다 까닭이 다르다. 둘째로 적은 학교에 첫째 학교의 까닭을 대지 않는다.
+    const whyOf = (n) => [
+      ...(n === wish && way !== 'study' && way !== 'easy'
         ? s.temper.social
           ? ['{친구}이/가 거기 쓴다고 해서']
           : ['{아이}이/가 버스를 싫어해서']
-        : first === local[0]
-          ? ['걸어서 다닐 수 있어서', '아침에 더 잘 수 있어서']
-          : lab(first) === science
-            ? [science ? '과학 동아리가 유명해서' : '책 읽는 동아리가 좋아서']
-            : ['버스로 다닐 만해서'],
-    )
-    return { prefs, why }
+        : []),
+      ...(lab(n) === science && (way === 'study' || n !== local[0]) ? [science ? '과학 동아리가 유명해서' : '책 읽는 동아리가 좋아서'] : []),
+      ...(n === local[0] ? ['걸어서 다닐 수 있어서', '아침에 더 잘 수 있어서'] : n === local[1] ? ['버스로 다닐 만해서'] : ['조금 멀어도 다닐 만해서']),
+    ]
+    // 한 번 댄 까닭은 다시 대지 않는다.
+    const whys = prefs.map((two) => {
+      const said = new Set()
+      return two.map((n) => {
+        const why = whyOf(n).find((v) => !said.has(v)) || ''
+        said.add(why)
+        return tell(s, why)
+      })
+    })
+    const why = whys.at(-1)[0]
+    return { prefs, whys, why }
   }
   function course(s, asked) {
     const way = wayNow(s, asked, 'course'),
@@ -935,7 +971,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
             }
           : {
               title: '주말 강의는 안 듣기로 했다',
-              body: '접수가 열리는 시각에 {아이}은/는 자고 있었다. 깨울까 하다가 그냥 뒀다. 일어나서 하는 말이 “잘했어”였다.',
+              body: '이번에는 신청하지 말자고 했다. {아이}은/는 잠깐 말이 없다가 “그럼 토요일 아침에는 집에서 풀게” 했다.',
               fx: '자율+2 피로-2',
               scene: { place: dorm ? 'dorm' : 'room', who: 'child', face: 'home' },
             },

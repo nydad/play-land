@@ -9,9 +9,9 @@ const onceDirs = [
     key: 'swim',
     when: (s) => s.turn === 27,
     name: '수영 대회에 나간다',
-    line: '구청 어린이 수영 대회가 8월이다. 날마다 저녁 여섯 시에 수영장으로 간다.',
+    line: '구청 어린이 수영 대회가 8월이다. 일주일에 사흘은 저녁에 수영장으로 간다.',
     good: '신나고 몸이 튼튼해져요',
-    bad: '학원 하나를 쉬어요',
+    bad: '공부하는 저녁이 줄어요',
     art: 'pool',
     base: 'like',
     glad: true,
@@ -48,7 +48,7 @@ const onceDirs = [
     key: 'vote',
     when: (s) => s.turn === 36,
     name: '전교 회장에 나간다',
-    line: '띠를 두르고 아침마다 교문 앞에 선다. 공약은 셋이 식탁에서 썼다.',
+    line: '띠를 두르고 아침마다 교문 앞에 선다. 포스터는 밤마다 식탁에서 그린다.',
     good: '친구가 많아져요',
     bad: '떨어지면 속상해요',
     place: 'campus:7',
@@ -107,13 +107,13 @@ const onceDirs = [
     key: 'band',
     when: (s) => s.turn === 48,
     name: '밴드부에 들어간다',
-    line: '한 학기 동안 시험이 없다. 방과 후마다 음악실에서 기타를 배운다.',
+    line: '한 학기 동안 시험이 없다. 학교 끝나고 음악실에서 기타를 배운다.',
     good: '신나고 친구가 생겨요',
     bad: '공부는 뒤로 밀려요',
     place: 'works:4',
     base: 'like',
     glad: true,
-    board: (s) => [...someLessons(s, 1), 'self:1', 'academy:5', 'hobby:1', 'hobby:1', 'family'],
+    board: (s) => [...someLessons(s, 1), 'self:1', 'self:5', 'hobby:1', 'hobby:1', 'family'],
     price: 19,
     bill: '중고 기타',
     fx: '의욕+5 친구+5 꾸준-3',
@@ -134,6 +134,7 @@ const onceDirs = [
     base: 'easy',
     glad: true,
     board: (s) => [...someLessons(s, 1), 'self:' + weakOrder(s)[1], ...sameNights('hobby:3', 2), 'hobby:7'],
+    days: { 5: 'hobby:3', 6: 'hobby:7' },
     price: 38,
     bill: '자전거 두 대 빌리기',
     fx: '신뢰+4 스트레스-3 체력-5',
@@ -171,6 +172,7 @@ const onceDirs = [
     base: 'balance',
     glad: true,
     board: (s) => [...someLessons(s, 3), 'self:' + weakOrder(s)[0], 'hobby:7', 'family'],
+    days: { 5: 'hobby:7' },
     price: 7,
     bill: '차비와 분식값',
     fx: '정보+9 의욕+2 체력-5',
@@ -230,12 +232,8 @@ const onceDirs = [
     place: 'moments4:8',
     base: 'balance',
     glad: true,
-    board: (s) => [
-      ...someLessons(s, 1),
-      'study:' + weakOrder(s)[0],
-      'study:' + weakOrder(s)[1],
-      ...['self:1', 'hobby:1', 'family'],
-    ],
+    board: (s) => [...someLessons(s, 1), 'study:1', 'study:3', 'self:1', 'hobby:1', 'family'],
+    days: { 1: 'study:1', 3: 'study:3' },
     fx: '친구+5 표현+1 집중-2',
     push: { 친구: 8 },
     child: '“{친구}이/가 선생님이래. 웃겨. …나도 선생님이지만.”',
@@ -247,7 +245,7 @@ const onceDirs = [
     key: 'savings',
     when: (s) => s.turn === 99 && !on(s, 'separate'),
     name: '셋이 여행 적금을 든다',
-    line: '한 달에 20만 원. 수능이 끝나면 그 돈으로 떠난다. 그때까지는 안 깬다.',
+    line: '석 달 동안 한 달에 20만 원씩 넣는다. 수능이 끝나면 그 돈으로 떠난다. 그때까지는 안 깬다.',
     good: '셋이 같은 날을 기다려요',
     bad: '60만 원이 묶여요',
     place: 'moments4:3',
@@ -272,7 +270,8 @@ const onceDirs = [
     place: 'library',
     base: 'balance',
     glad: true,
-    board: (s) => [...someLessons(s, 2), 'self:1', 'study:' + weakOrder(s)[0], 'hobby:1', 'family'],
+    board: (s) => [...someLessons(s, 2), 'study:1', 'self:' + weakOrder(s)[0], 'hobby:1', 'family'],
+    days: { 5: 'study:1' },
     fx: '의욕+4 스스로+5 표현+1 피로+2',
     push: { 피로: 4, 열정: 6 },
     child: '“걔가 나를 선생님이라고 부른대. 나 셔츠 입어야 돼?”',
@@ -351,8 +350,15 @@ function onceNow(s) {
 // 고르기 전에 석 달을 어림할 때 넣어 보는 값
 const onceWith = (s, key) => (key ? { once: { ...s.once, [key]: s.turn }, seasonAt: s.turn } : {})
 const onceCost = (c) => (c?.price || 0) + (c?.monthly || 0) * 3
-const onceBoard = (s, c) =>
-  arrangeWeek(cheaper(s, c.board ? c.board(s) : planBoard(s, c.base).filter((k) => k !== 'rest')))
+// 카드 글에 요일이 적힌 저녁(days)은 그 요일로 옮긴다. ‘토요일마다’라는 일이 화요일에 놓이면 안 된다.
+function onceBoard(s, c) {
+  const week = arrangeWeek(cheaper(s, c.board ? c.board(s) : planBoard(s, c.base).filter((k) => k !== 'rest')))
+  for (const [day, key] of Object.entries(c.days || {})) {
+    const at = week[day] === key ? +day : week.findIndex((k, d) => k === key && c.days[d] !== k)
+    if (at >= 0) [week[day], week[at]] = [week[at], week[day]]
+  }
+  return week
+}
 const onceGlad = (s, c) => c.base === s.wishDir || (typeof c.glad === 'function' ? !!c.glad(s) : !!c.glad)
 // 이번 계절에 나온 한정 카드 한 장. 통장이 빈 집에는 돈 드는 카드가 나오지 않는다.
 function onceOffer(s) {
@@ -614,13 +620,13 @@ const storiesOnce = [
     face: 'sulky',
     alarm: 'talk',
     title: '남의 레인으로 들어온 아이',
-    text: '수영 대회 배영 50미터. {아이}은/는 천장만 보고 가다가 옆 레인으로 넘어갔다. 4번에서 출발해 5번으로 들어왔고, 둘 다 실격이다. 집에 와서도 수건을 쓰고 있던 {아이}이/가 물었다. “그래도 끝까지 갔잖아. 그건 쳐줘?”',
+    text: '수영 대회 배영 50미터. {아이}은/는 천장만 보고 가다가 옆 레인으로 넘어갔다. 4번에서 출발해 5번으로 들어왔으니 실격이다. 5번 레인 아이는 다시 헤엄쳐야 했다. 집에 와서도 수건을 쓰고 있던 {아이}이/가 물었다. “그래도 끝까지 갔잖아. 그건 쳐줘?”',
     pick: [
       {
         say: '종이에 상장을 만들어 준다',
         mark: '웃기',
         fx: '의욕+6 신뢰+4 꾸준-2',
-        then: '{짝}이/가 ‘남보다 멀리 간 상’이라고 썼다. {아이}은/는 그걸 방문에 붙였다. 이틀 뒤에 5번 레인 아이네 집에서 전화가 왔다. 그 상, 하나만 더 써 줄 수 있느냐고 하신다.',
+        then: '{짝}이/가 ‘남보다 멀리 간 상’이라고 썼다. {아이}은/는 그걸 방문에 붙였다. 소문이 났는지 이틀 뒤에 5번 레인 아이네 집에서 전화가 왔다. “우리 애는 두 번 헤엄쳤는데, 상 하나만 더 써 주실 수 있어요?”',
         place: 'room',
         face: 'cheer',
       },
@@ -636,7 +642,7 @@ const storiesOnce = [
         say: '5번 레인 아이한테 사과하러 간다',
         mark: '함께',
         fx: '친구+7 체력-3 현금-2',
-        then: '{아이}이/가 고개를 숙이자 그 애가 말했다. “괜찮아. 나 꼴찌 할 뻔했는데.” 둘은 매점에서 컵라면을 먹었다. 알고 보니 같은 학교 5학년이었다. 교실도 바로 위층이었다.',
+        then: '{아이}이/가 고개를 숙이자 그 애가 말했다. “괜찮아. 너 때문에 한 번 더 했는데 그때가 더 빨랐어.” 둘은 매점에서 컵라면을 먹었다. 알고 보니 같은 학교 5학년이었다. 교실도 바로 위층이었다.',
         place: 'snack',
         who: 'friend',
         face: 'giggle',
@@ -1390,7 +1396,7 @@ const moreTalk = (() => {
       ]),
       ...partner('work', home, [
         '“당신이 늦으면 벌레는 누가 잡아? 애가 나보다 더 무서워해. …아니다, 내가 더.”',
-        '“애 생일만 비워 놔. 그날은 사장님이 붙잡아도 나와야 돼.”',
+        '“애 생일에는 일 잡지 마. 그날은 사장님이 붙잡아도 나와야 돼.”',
       ]),
       ...partner('work', away, [
         '“애 옷은 내가 사서 보낼게. 치수만 알려 줘. 또 컸지?”',

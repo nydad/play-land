@@ -325,7 +325,7 @@ for (const file of files.filter((f) => !isLines(f))) {
         x.e.pick?.some((p) => [p.next, p.risk?.next].some((n) => n && n.split(':')[0] === e.id)),
       )
       // 계절 한정 카드(once.js)를 고르면 오는 뒷이야기는 카드가 부모다.
-      const card = readFileSync(join(root, 'once.js'), 'utf8').includes(`back: '${e.id}'`)
+      const card = readFileSync(join(root, 'once.js'), 'utf8').split('\n').some((l) => /^\s*back: /.test(l) && l.includes(`'${e.id}'`))
       if (!parent && !card) warns.push(`${at}: 이 사건으로 이어지는 선택이 없다`)
       turns = turns.length ? turns : [30, 60, 95, 112, 124]
     }

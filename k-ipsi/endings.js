@@ -2368,7 +2368,7 @@ const {
   }
   // 점수를 걸고 약속한 집에는 아이가 그 얘기를 다시 꺼낸다.
   function betSay(s) {
-    const all = s.betLog || [],
+    const all = (s.betLog || []).filter((r) => !r.deed),
       lost = all.filter((r) => !r.won),
       eased = lost.filter((r) => r.forgave).length
     if (!all.length) return ''

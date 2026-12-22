@@ -399,7 +399,8 @@ const { seasonView, seasonSheet } = (() => {
   function askChild() {
     if (passed()) return '수능이 끝났다. 이제 뭘 할까?'
     if (year(s) >= 9) return (s.turn === 120 ? '다시 ' : '수능까지 ') + count[examIn()] + ' 달, 어떻게 지낼까?'
-    return say('이번 ' + nowSeason() + ', {아이}은/는 어떻게 지낼까?')
+    // 휴대폰에서는 말풍선이 무대의 날짜표를 덮는다. 몇 학년인지는 제목에서 보이게 한다.
+    return say(v.o.label + ', {아이}은/는 어떻게 지낼까?')
   }
   // 기숙 학원에 간 아이 옆에는 있어 줄 수 없고, 나가 있는 짝과는 밖에서 만난다. 같은 역할을 그 상황의 말로 바꾼다.
   function words(card) {
@@ -513,7 +514,7 @@ const { seasonView, seasonSheet } = (() => {
     return applyEffects(z, heart(pick).fx)
       .map(([k, n]) => [{ 열정: '의욕', 신뢰: '사이' }[k] || k, Math.round(n)])
       .filter(([, n]) => n)
-      .map(([k, n]) => `${k} ${n > 0 ? '+' : '−'}${Math.abs(n)}`)
+      .map(([k, n]) => `${k}\u00a0${n > 0 ? '+' : '−'}${Math.abs(n)}`)
   }
   // 카드에 적는 좋은 점과 나쁜 점. 손으로 적어 두면 아래 예보와 어긋난다. 그래서 카드마다 석 달을 셈해 보고
   // 다른 카드보다 가장 나은 것과 가장 못한 것을 하나씩 뽑는다. 그 셈으로 참말이 아니면 다음 것을 적는다.
@@ -522,6 +523,9 @@ const { seasonView, seasonSheet } = (() => {
     ...{ 피로: -f.change.피로 / 8, 스트레스: -f.change.스트레스 / 8, 의욕: f.change.열정 / 8 },
     ...{ 신뢰: f.change.신뢰 / 4, 부부: f.change.부부 / 4, 체력: f.change.체력 / 8 },
   })
+  // 내 몸이 정말 쓰러지는 것은 체력이 스물대로 떨어진 뒤다. 그 위에서는 바닥나 간다고만 적는다.
+  const falls = 27,
+    spentWords = (f) => (f.after.체력 < falls ? '내가 쓰러져요' : f.after.체력 < 38 ? '내 체력이 바닥나요' : '')
   const praise = {
     성적: (f, top) => (top ? '성적이 가장 빨리 올라요' : f.total >= 3.2 && '성적이 꾸준히 올라요'),
     재주: (f) => f.growth[5] >= 0.9 && '예체능 솜씨가 늘어요',
@@ -540,7 +544,7 @@ const { seasonView, seasonSheet } = (() => {
     의욕: (f) => f.change.열정 <= -3 && '의욕이 떨어져요',
     신뢰: (f) => f.change.신뢰 <= -2 && '{아이}과/와 멀어져요',
     부부: (f) => f.change.부부 <= -2 && '부부 사이가 멀어져요',
-    체력: (f) => (f.after.체력 < 38 ? '내가 쓰러져요' : f.change.체력 <= -3 && '내 체력이 빠져요'),
+    체력: (f) => spentWords(f) || (f.change.체력 <= -3 && '내 체력이 빠져요'),
   }
   // 내 카드는 하는 일이 곧 좋은 점이다. 사이가 멀어지는 철에는 가까워진다고 말하지 않는다.
   const myGood = {
@@ -573,7 +577,8 @@ const { seasonView, seasonSheet } = (() => {
       const { key, only } = list[i]
       if (only) return { good: only.good, bad: only.bad }
       // 지쳐서 배운 게 새는 집에는 공부에 힘준다는 카드도 성적이 오른다고 적지 않는다.
-      if (key === 'study' && seen.some((g) => g.total > f.total + 0.05))
+      // 수업이 더 많지도 않은 카드가 눈에 띄게 앞설 때만 이렇게 말한다.
+      if (key === 'study' && seen.some((g) => g.total > f.total + 0.3 && g.lessons <= f.lessons))
         return { good: f.total >= 3.2 ? '학원 숙제는 안 밀려요' : '학원 진도는 따라가요', bad: '지금은 더 시켜도 성적이 안 올라요' }
       const mine = myGood[key],
         good = kind === 'dir' ? find(praise, 1) || plainGood(key, f, seen) : mine && say(mine(f))
@@ -640,7 +645,7 @@ const { seasonView, seasonSheet } = (() => {
           : n > 12
             ? `${Math.floor(n / 4)}년째 {아이} 말을 안 들어줬어요`
             : n > 2
-              ? `${count[n]} 계절째 거절이에요. {아이}은/는 ${wishShort()}`
+              ? `${count[n]} 계절째 거절이에요` + (phone() ? '' : `. {아이}은/는 ${wishShort()}`)
               : '{아이}은/는 ' + wishShort()
     return { nay: true, text: say(told) + (cost ? ' · ' + cost : '') }
   }
@@ -757,7 +762,7 @@ const { seasonView, seasonSheet } = (() => {
     body.style.setProperty('--was', Math.round(s.체력) + '%')
     body.style.setProperty('--fill', limit(f.after.체력) + '%')
     body.querySelector('b').innerHTML = worn
-      ? '▼▼▼ <span>쓰러져요</span>'
+      ? `▼▼▼ <span>${f.after.체력 < falls ? '쓰러져요' : '바닥나요'}</span>`
       : `${arrow(f.change.체력, [3, 12, 20])} <span>${bodyWords[way(f.change.체력, 3)]}</span>`
     drawInfo(box, f)
     const cash = box.querySelector('[data-cell="cash"]')
@@ -802,7 +807,7 @@ const { seasonView, seasonSheet } = (() => {
     const w = way(f.info, 1)
     news.dataset.way = w
     news.querySelector('.sn-papers').innerHTML = [...Array(limit(Math.round((s.정보 + f.info) / 16), 1, 6))]
-      .map((_, k) => `<i style="--k:${k}">${pic('info', 24)}</i>`)
+      .map((_, k) => `<i style="--k:${k}"></i>`)
       .join('')
     news.querySelector('b').innerHTML = `${arrow(f.info, [1, 4, 9])} <span>${newsWords[w]}</span>`
   }
@@ -840,7 +845,7 @@ const { seasonView, seasonSheet } = (() => {
     row.querySelector('.sn-lamps').innerHTML = look.cells
       .map((c, i) => `<i data-state="${c.state}"${look.clear && i === look.now ? ' data-now' : ''}></i>`)
       .join('')
-    row.querySelector('b').textContent = look.clear ? rungs[look.now][0] + '쯤' : '아직 알 수 없어요'
+    row.querySelector('b').textContent = look.clear ? rungs[look.now][0] + '쯤' : '아직 몰라요'
   }
   // 요즘 겪는 힘든 철. 고른 카드 가운데 몇 장이 힘이 되나
   const hard = () => (!v.sheet && !passed() && v.o?.spell?.state === 'on' ? v.o.spell : null)
@@ -890,7 +895,7 @@ const { seasonView, seasonSheet } = (() => {
       <span class="sn-pic">${art(c.key)}</span>
       <b>${c.name}</b>
       ${dealt(fact.good || c.good, fact.bad || c.bad)}
-      ${helps ? '<span class="sn-aid">요즘 힘이 되는 일</span>' : ''}`
+      ${helps ? '<span class="sn-aid">요즘 힘이 돼요</span>' : ''}`
     return knob('sn-card', kind, c.key, body, `${picked(cardKey(kind) === c.key)} style="--i:${i}"`)
   }
   const dealt = (good, bad) =>
@@ -929,12 +934,12 @@ const { seasonView, seasonSheet } = (() => {
     const left = card.offsetLeft - (box.clientWidth - card.offsetWidth) / 2
     box.scrollTo({ left, behavior: calm() ? 'auto' : 'smooth' })
   }
-  // 작은 휴대폰에서는 저녁 일곱 칸이 아래 판에 가린다. 채워지는 것이 보이게 머리말만큼까지만 밀어 올린다.
+  // 작은 휴대폰에서는 저녁 일곱 칸이 아래 판에 가린다. 채워지는 것이 보이게 제목 앞까지는 밀어 올린다.
   function showWeek() {
     if (v.sheet || !phone()) return
     const under = $('under').getBoundingClientRect().top,
       hidden = v.root.querySelector('.sn-week').getBoundingClientRect().bottom + 8 - under,
-      top = Math.min(hidden, $('shell').getBoundingClientRect().top - 6)
+      top = Math.min(hidden, $('paper').getBoundingClientRect().top - 6)
     if (top > 0) window.scrollBy({ top, behavior: calm() ? 'auto' : 'smooth' })
   }
   const factsKey = () => (v.step === 'me' ? v.dir + v.once + v.board : '')
@@ -969,7 +974,8 @@ const { seasonView, seasonSheet } = (() => {
     const [type, n] = key.split(':')
     if (type === 'family') return ['가족', '저녁']
     if (type === 'day') return ['학원', '밤 10시']
-    if (type === 'rest') return ['쉬는', '저녁']
+    // 가장 좁은 휴대폰에서는 아랫줄을 감춘다. 윗줄만 남아도 말이 되게 '쉬기'로 바꿔 낀다.
+    if (type === 'rest') return ['<span class="sn-long">쉬는</span><span class="sn-brief">쉬기</span>', '저녁']
     if (type === 'hobby') return slotName(s, key).split(/[ ·]/)
     return [subjectName(+n), type === 'self' ? '혼자<span> 공부</span>' : acts[type].name]
   }
@@ -1167,18 +1173,13 @@ const { seasonView, seasonSheet } = (() => {
           ? '쓰러질 수 있어요'
           : f.after.피로 >= danger
             ? '많이 지쳐요'
-            : f.after.체력 < 38
-              ? '내가 쓰러져요'
-              : s.현금 < 0
-                ? '통장이 마이너스'
-                : s.현금 + f.net * 3 < 0
-                  ? '통장이 비어요'
-                  : ''
+            : spentWords(f) || (s.현금 < 0 ? '통장이 마이너스' : s.현금 + f.net * 3 < 0 ? '통장이 비어요' : '')
     // 아이가 바라는 것과 다르면 카드를 고를 때와 똑같은 말을 단추에도 적는다.
     const now = { ...v.o.now, board: boardOf(v.o.now.dir), once: '' },
-      nay = !passed() && !heart(now).heard && `<i>${wishShort()}</i> <i>${pangs(now)[0]}</i>`,
+      nay = !passed() && !heart(now).heard && wishShort(),
       word = gaps ? `빈 저녁 ${count[gaps]} 칸 채워서` : words({ key: v.o.now.dir, ...childDirs[v.o.now.dir] }).name
-    return `<small ${bad ? 'data-bad="1"' : nay ? 'data-nay="1"' : ''}>${bad || nay || word}</small>`
+    const small = `<small ${bad ? 'data-bad="1"' : nay ? 'data-nay="1"' : ''}>${bad || nay || word}</small>`
+    return nay ? `<em class="sn-pang">${pangs(now)[0]}</em>${small}` : small
   }
   const sameKnob = () =>
     repeats() ? knob('sn-side sn-same', 'same', '', `<span>지난${pastSeason()}처럼</span>${lastTime()}`) : ''
@@ -1326,10 +1327,10 @@ const { seasonView, seasonSheet } = (() => {
       <ul class="sn-tiles">
         ${
           grew
-            ? tileOf(best, '많이 오른 과목', `${subjectName(sub)} ▲ ${Math.round(grown)}`, '지금 ' + place, grown, false, 0)
+            ? tileOf(best, '많이 오른 과목', `${subjectName(sub)} ▲ ${Math.round(grown)}`, '<span class="sn-roomy">지금 </span>' + place, grown, false, 0)
             : tileOf(best, '다섯 과목 성적', '그대로', subjectName(sub) + ' ' + place, 0, false, 0)
         }
-        ${tileOf(pic('heart', 40), say('{아이}과/와 나 사이'), move(r.신뢰), now('신뢰'), r.신뢰, false, 1)}
+        ${tileOf(pic('heart', 40), say('{아이}과/와 나<span class="sn-roomy"> 사이</span>'), move(r.신뢰), now('신뢰'), r.신뢰, false, 1)}
         ${tileOf(...bodyTile(r, mood, move, now), 2)}
         ${tileOf(pic('현금', 40), '통장', move(r.현금, '만'), now('현금') + '만', r.현금, false, 3)}
       </ul>
@@ -1358,7 +1359,7 @@ const { seasonView, seasonSheet } = (() => {
   function reportActs() {
     const wait = `style="--wait:${reportWait()}ms"`
     const only = onceCard() ? `<em class="sn-tab">카드 한 장은 이번 ${nowSeason()}에만</em>` : ''
-    const go = knob('sn-main sn-timer', 'next', '', `이번 ${nowSeason()} 방향을 정한다`, wait)
+    const go = knob('sn-main sn-timer', 'next', '', `<span class="sn-roomy">이번 ${nowSeason()} </span>방향을 정한다`, wait)
     return `<div class="sn-acts" data-n="${repeats() ? 2 : 1}">${sameKnob()}${go}${only}</div>`
   }
 

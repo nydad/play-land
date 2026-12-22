@@ -95,7 +95,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
       bet = promised(s)
     if (bet)
       return (
-        `<b class="fr-goal">${bet.name}</b><span>${bet.left}${tally(bet.weeks)}</span>` +
+        `<b class="fr-goal"${bet.name.length > 11 ? ' data-long' : ''}>${bet.name}</b><span>${bet.left}${tally(bet.weeks)}</span>` +
         (note?.state === 'on' ? `<small>요즘 ${note.name}</small>` : '')
       )
     if (note?.state === 'on') return `<b>요즘 ${note.name}</b><span>${note.aid}</span>`

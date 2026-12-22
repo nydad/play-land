@@ -125,7 +125,7 @@
   content: "지금";
   position: absolute;
   left: 50%;
-  bottom: -9px;
+  bottom: -13px;
   padding: 0 5px;
   background: var(--rose);
   color: #fff;
@@ -493,6 +493,11 @@
   letter-spacing: -0.5px;
   white-space: nowrap;
 }
+/* 두 줄짜리 이름 밑에 ‘지금’이 붙을 자리를 남긴다. */
+.fr-cell[data-now] b {
+  position: relative;
+  top: -1px;
+}
 /* 휴대폰: 가족 판의 접힌 줄 안에 들어가는 배치표 */
 .fp-strip .fr-rungs {
   gap: 3px;
@@ -566,12 +571,19 @@
   text-decoration: underline wavy #c8372d 2px;
   text-underline-offset: 5px;
 }
+/* 할 일 약속은 이름이 길다. 두 줄로 접히면 냉장고가 화면 밖으로 밀린다. */
+.fr-memo .fr-goal[data-long] {
+  font-size: 15px;
+  letter-spacing: -0.4px;
+  white-space: nowrap;
+}
 .fr-memo:has(.fr-goal) span {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-top: 5px;
 }
+#under .fr-memo small,
 .fr-memo small {
   margin: 0;
   padding-top: 4px;
@@ -590,6 +602,11 @@
 .fr-tally path:last-child {
   stroke-dasharray: 24;
   animation: fr-stroke 0.4s 0.3s linear backwards;
+}
+@media (min-width: 811px) and (max-height: 715px) {
+  #under .fr-memo .fr-goal ~ small {
+    display: none;
+  }
 }
 @keyframes fr-stroke {
   from {

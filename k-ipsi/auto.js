@@ -16,11 +16,42 @@ const autoOn = () => auto.on
 const autoHurry = (by) => (auto.on && flow.speed === 3 ? by : 1)
 const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   const wayOf = (key) => autoWays.find((w) => w.key === key) || autoWays[1]
-  const wayPics = { study: 'study', balance: 'smile', like: 'heart', easy: 'rest', save: '현금', heart: 'dice' }
+  const wayPics = {
+    study: 'study',
+    balance: 'smile',
+    like: 'heart',
+    easy: 'rest',
+    save: '현금',
+    heart: 'dice',
+  }
   // 여기서는 부모가 방향을 정한다. ‘방향은 내가’일 때 멈춰 선다.
-  const mine = ['season', 'school', 'course', 'move', 'apply', 'regular', 'decisions', 'wait', 'additional', 'end', 'retake']
+  const mine = [
+    'season',
+    'school',
+    'course',
+    'move',
+    'apply',
+    'regular',
+    'decisions',
+    'wait',
+    'additional',
+    'end',
+    'retake',
+  ]
   // 손으로 맞추는 놀이. 자동일 때는 첫 장을 보여 준 다음 셈으로 끝내고, 어떻게 됐는지 한 장으로 보여 준다.
-  const games = ['exam', 'rush', 'rubric', 'experiment', 'interview', 'essay', 'audition', 'talk', 'clinic', 'route', 'boxes']
+  const games = [
+    'exam',
+    'rush',
+    'rubric',
+    'experiment',
+    'interview',
+    'essay',
+    'audition',
+    'talk',
+    'clinic',
+    'route',
+    'boxes',
+  ]
   const wayNow = () => (auto.mode === 'all' ? auto.way : null)
   const vis = (n) => {
     if (!n?.isConnected || n.disabled) return false
@@ -29,7 +60,11 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   }
   const all = (q, root = document) => [...root.querySelectorAll(q)].filter(vis)
   const words = (n) => (n?.innerText || '').replace(/\s+/g, ' ').trim()
-  const bare = (html) => String(html ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
+  const bare = (html) =>
+    String(html ?? '')
+      .replace(/<[^>]*>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
 
   let bar = null,
     hand = null,
@@ -73,12 +108,22 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       const step = $('paper').querySelector('.sn')?.dataset.step,
         button = (q) => all(`button[data-sn="${q}"]`)[0]
       const bet = all('button[data-sn="bet"]')
-      if (bet.length) return { el: bet.find((b) => b.dataset.key === (kept.bet === false ? 'no' : 'yes')) || bet[0], why: kept.bet === false ? '부담 주기 싫어서' : '먼저 말해 줘서' }
+      if (bet.length)
+        return {
+          el: bet.find((b) => b.dataset.key === (kept.bet === false ? 'no' : 'yes')) || bet[0],
+          why: kept.bet === false ? '부담 주기 싫어서' : '먼저 말해 줘서',
+        }
       if (step === 'report') return { el: button('next'), why: '', quiet: true }
       if (step === 'react') {
         const next = button('skip')
         // 대답은 저절로 넘어간다. 여기서는 읽을 만큼 지났을 때 한 번 재촉만 한다.
-        return next ? { el: next, why: '' } : { el: $('paper').querySelector('.sn'), quiet: true, long: flow.speed > 2 ? 700 : flow.speed > 1 ? 1500 : 6500 }
+        return next
+          ? { el: next, why: '' }
+          : {
+              el: $('paper').querySelector('.sn'),
+              quiet: true,
+              long: flow.speed > 2 ? 700 : flow.speed > 1 ? 1500 : 6500,
+            }
       }
       const pick = (kind, key, why) => {
         const card = all(`button[data-sn="${kind}"]`).find((b) => b.dataset.key === key)
@@ -86,7 +131,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
         return { el: button('main'), why: card ? why : '', quick: true }
       }
       if (step === 'child') return pick('dir', kept.once ? 'once' : kept.dir, kept.why)
-      if (step === 'me') return pick('role', kept.role, kept.role === s.role ? '하던 대로' : roleWhy[kept.role] || '')
+      if (step === 'me')
+        return pick('role', kept.role, kept.role === s.role ? '하던 대로' : roleWhy[kept.role] || '')
     },
     story(item) {
       const v = openStory(s, item),
@@ -143,14 +189,18 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     },
     recommend(item) {
       const r = mind(item)
-      return r.id == null ? { el: go() || all('#paper .pale')[0], why: r.why } : { el: placeName('#paper button', r.id), why: r.why }
+      return r.id == null
+        ? { el: go() || all('#paper .pale')[0], why: r.why }
+        : { el: placeName('#paper button', r.id), why: r.why }
     },
     // 식구들이 봉투를 놓기 전에 마음 정한 곳을 먼저 적어 둔다. 그러면 여섯 장이 놓인 식탁이 열린다.
     apply: (item) => desk(item),
     regular: (item) => desk(item),
     eve(item) {
       const r = mind(item)
-      return all('.ed-pick').length ? { el: named('.ed-pick', item.says?.[r.pick]) || nth('.ed-pick', 0), why: r.why } : undefined
+      return all('.ed-pick').length
+        ? { el: named('.ed-pick', item.says?.[r.pick]) || nth('.ed-pick', 0), why: r.why }
+        : undefined
     },
     marks(item) {
       const list = all('.ed-pick'),
@@ -171,12 +221,26 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
         near = all('.ad-card')
       // 전문대 학과를 고르는 장
       if (r.go === 'junior' && near.length && !all('.ad-path').length)
-        return { el: named('.ad-card', juniorPlaces(s).find((v) => v.key === r.key)?.title) || near[0], why: r.why }
-      const road = all({ college: '.ad-path.go', junior: '.ad-path.near', retake: '.ad-path.again', other: '.ad-path.other' }[r.go] || '.ad-path')[0]
+        return {
+          el: named('.ad-card', juniorPlaces(s).find((v) => v.key === r.key)?.title) || near[0],
+          why: r.why,
+        }
+      const road = all(
+        {
+          college: '.ad-path.go',
+          junior: '.ad-path.near',
+          retake: '.ad-path.again',
+          other: '.ad-path.other',
+        }[r.go] || '.ad-path'
+      )[0]
       if (road) return { el: road, why: r.why }
       // 갈 곳이 정해진 집에서 다른 마음을 먹었으면 다른 길부터 편다.
       const open = r.go !== 'college' && all('#paper .text').find((n) => /다른 길도/.test(words(n)))
-      return open && !tried.get(words(open)) ? { el: open, why: r.why } : r.go === 'college' && go() ? { el: go(), why: r.why } : undefined
+      return open && !tried.get(words(open))
+        ? { el: open, why: r.why }
+        : r.go === 'college' && go()
+          ? { el: go(), why: r.why }
+          : undefined
     },
     retake(item) {
       const r = mind(item)
@@ -187,18 +251,28 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       // 한 가지씩 떠오르면 아이 생각만 남기고 딴생각은 턴다.
       const thought = all('.mini-line')[0],
         [shake, keep] = all('.mini-pair button')
-      if (thought && keep && !all('.mini-sky').length) return { el: dear.test(words(thought)) ? keep : shake, quick: true }
+      if (thought && keep && !all('.mini-sky').length)
+        return { el: dear.test(words(thought)) ? keep : shake, quick: true }
       const slow = all('.mini-sky').length && all('#paper button').find((n) => /천천히 하기/.test(words(n)))
       if (slow) return { el: slow, quick: true }
-      return all('.mini-top, .mini-sky').length ? undefined : { el: nth('#paper .stack button, #paper .gold', r.site ?? 0), why: r.why }
+      return all('.mini-top, .mini-sky').length
+        ? undefined
+        : { el: nth('#paper .stack button, #paper .gold', r.site ?? 0), why: r.why }
     },
   }
   const dear = /저녁은 먹었나|덜 떨렸으면|사진|배냇저고리|웃는 얼굴|뭐부터 묻지|뭐 해 줄까|뭐 사 갈까/
-  const roleWhy = { near: '옆에 있고 싶어서', us: '우리도 쉬어야 해서', info: '모르는 게 많아서', work: '돈이 있어야 해서' }
+  const roleWhy = {
+    near: '옆에 있고 싶어서',
+    us: '우리도 쉬어야 해서',
+    info: '모르는 게 많아서',
+    work: '돈이 있어야 해서',
+  }
   // 봉투를 다시 열지 않는다. 다 모았으면 넘기고, 언제 낼지 물으면 오늘 낸다.
   function desk(item) {
     const next = go()
-    return next ? { el: next, why: /모은다|이대로 간다/.test(words(next)) ? mind(item).why : '' } : { el: all('#paper .option')[0], why: '기다리면 더 떨려서' }
+    return next
+      ? { el: next, why: /모은다|이대로 간다/.test(words(next)) ? mind(item).why : '' }
+      : { el: all('#paper .option')[0], why: '기다리면 더 떨려서' }
   }
   // 붙은 곳이 여럿이면 마음 정한 곳의 카드를 고른다.
   function seat(item) {
@@ -213,13 +287,25 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   // 건넬 말을 고르는 자리는 따로 셈하지 않는다. 얼굴 보고 나오는 말이다.
   const saying = (n) =>
     /^“/.test(words(n))
-      ? pickOne(s, 'auto/say/' + words(n).slice(0, 8), ['그 말이 먼저 나와서', '표정을 보니까', '지금은 이 말이 맞아서', '그냥 두면 안 될 것 같아서', '나도 듣고 싶던 말이라서'])
+      ? pickOne(s, 'auto/say/' + words(n).slice(0, 8), [
+          '그 말이 먼저 나와서',
+          '표정을 보니까',
+          '지금은 이 말이 맞아서',
+          '그냥 두면 안 될 것 같아서',
+          '나도 듣고 싶던 말이라서',
+        ])
       : ''
   // 보통 차례: 넘어가는 금색 버튼, 없으면 아직 안 눌러 본 보기.
   function plain(root, item) {
     const list = all(
-      root === $('inside') ? '#inside button:not(:disabled)' : '#under button:not(:disabled), #paper button:not(:disabled), #stamp button',
-    ).filter((n) => !n.closest('.fp, .fp-strip, .fl-pass, .fridge, .fr-door, header') && !n.matches('.icon, .jump, .text.small'))
+      root === $('inside')
+        ? '#inside button:not(:disabled)'
+        : '#under button:not(:disabled), #paper button:not(:disabled), #stamp button'
+    ).filter(
+      (n) =>
+        !n.closest('.fp, .fp-strip, .fl-pass, .fridge, .fr-door, header') &&
+        !n.matches('.icon, .jump, .text.small')
+    )
     if (!list.length) return null
     const count = (n) => tried.get(words(n)) || 0,
       least = Math.min(...list.map(count)),
@@ -259,28 +345,38 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (games.includes(item.kind)) {
       // 놀이를 손으로 시작했으면 끝까지 부모가 한다.
       if (view === 'race') return { wait: true, theirs: true }
-      return { el: all('#paper .gold.primary')[0] || go() || all('#paper button')[0], why: mind(item).why || bareWhy(), run: true }
+      return {
+        el: all('#paper .gold.primary')[0] || go() || all('#paper button')[0],
+        why: mind(item).why || bareWhy(),
+        run: true,
+      }
     }
     const own = ways[item.kind]?.(item)
     if (own && (own.wait || own.el)) return own
     return plain(null, item)
   }
-  const nudging = () => view === 'story' && $('under').querySelector('.fl-pick') && all('#under > .text.wide')[0]
+  const nudging = () =>
+    view === 'story' && $('under').querySelector('.fl-pick') && all('#under > .text.wide')[0]
   const bareWhy = () => tell(s, '{아이}에게 맡기고')
   function popPlan() {
     const step = $('inside').querySelector('.sn-sheet')
     if (step) {
       // 시험지를 보고 저녁을 바꾸는 창. 짚어 준 저녁을 눌러 그 과목으로 바꾼다.
       const apply = all('#inside .sn-acts .sn-main')[0],
-        slot = all('#inside button[data-sn="slot"], #inside button[data-sn="kind"]').find((n) => n.getAttribute('aria-pressed') !== 'true' && !tried.get(words(n))),
-        day = all('#inside .sn-day[data-tip], #inside .sn-day[data-hint], #inside .sn-day').find((n) => !tried.get(words(n)))
+        slot = all('#inside button[data-sn="slot"], #inside button[data-sn="kind"]').find(
+          (n) => n.getAttribute('aria-pressed') !== 'true' && !tried.get(words(n))
+        ),
+        day = all('#inside .sn-day[data-tip], #inside .sn-day[data-hint], #inside .sn-day').find(
+          (n) => !tried.get(words(n))
+        )
       if (apply) return { el: apply, quick: true }
       if (slot || day) return { el: slot || day, quick: true }
     }
     const r = at?.kind === 'course' ? mind(at) : {}
     if (at?.kind === 'course') {
       const two = all('#inside .option')
-      if (two.length) return { el: two[r.online ? 1 : 0] || two[0], why: r.online ? '오가면 지치니까' : '직접 가 보라고' }
+      if (two.length)
+        return { el: two[r.online ? 1 : 0] || two[0], why: r.online ? '오가면 지치니까' : '직접 가 보라고' }
     }
     return { el: all('#inside .row button:last-child')[0] || plain($('inside')).el, quick: true }
   }
@@ -288,7 +384,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     const r = mind({ kind: 'move' }),
       deal = $('paper').querySelector('.yr-deal[data-open], .yr-deal')
     if (auto.mode === 'mine') return { wait: true, ask: true }
-    if (r.index == null) return { el: all('#paper button').find((n) => /여기 살자/.test(words(n))) || plain().el, why: r.why }
+    if (r.index == null)
+      return { el: all('#paper button').find((n) => /여기 살자/.test(words(n))) || plain().el, why: r.why }
     const sign = deal && all('.yr-deal .yr-go')[0],
       house = named('#paper .yr-house', townShort(r.index))
     if (sign && house?.getAttribute('aria-pressed') === 'true') return { el: sign, why: r.why }
@@ -299,13 +396,17 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (auto.mode !== 'all') return { wait: true }
     const step = $('paper').querySelector('.st-make')
     // 이름을 짓거나 동네를 고르기 시작했으면 끝까지 부모가 정한다.
-    if (step) return byHand ? { wait: true } : { el: all('.st-foot .st-go')[0] || all('.st-top .st-small').at(-1), why: '추천대로', long: 5000 }
+    if (step)
+      return byHand
+        ? { wait: true }
+        : { el: all('.st-foot .st-go')[0] || all('.st-top .st-small').at(-1), why: '추천대로', long: 5000 }
     if (view !== 'prologue') {
       byHand = false
       return { wait: true }
     }
     const pick = all('.st-picks button')
-    if (pick.length) return { el: pick[Math.floor(roll(s, 'auto/hope') * pick.length)], why: '그때는 진심이라서' }
+    if (pick.length)
+      return { el: pick[Math.floor(roll(s, 'auto/hope') * pick.length)], why: '그때는 진심이라서' }
     const end = all('.st-last button')[0]
     if (end) return { el: end, why: '' }
     const tale = $('paper').querySelector('.st-tale.wait .st-more-tell')
@@ -332,11 +433,16 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     news.forEach((v) => seen.add(v))
     const size = sum(news.map((v) => v.length))
     // 계절 카드는 석 달마다 같은 얼굴이 온다. 처음 보는 글처럼 오래 읽지 않는다.
-    const time = p.skim ? limit(900 + size * 11, 1200, 4200) : p.quick ? limit(250 + size * 14, 350, 2600) : limit(1100 + size * (p.page ? 34 : 30), 1300, p.page ? 15000 : 8500)
+    const time = p.skim
+      ? limit(900 + size * 11, 1200, 4200)
+      : p.quick
+        ? limit(250 + size * 14, 350, 2600)
+        : limit(1100 + size * (p.page ? 34 : 30), 1300, p.page ? 15000 : 8500)
     return time * reading()
   }
   // 아무리 빨라도 무엇을 골랐는지는 눈에 들어와야 한다.
-  const aimTime = (p) => (p.quiet ? 0 : p.quick ? Math.max(260, 900 * reading()) : Math.max(700, 2500 * reading()))
+  const aimTime = (p) =>
+    p.quiet ? 0 : p.quick ? Math.max(260, 900 * reading()) : Math.max(620, 2500 * reading())
 
   // ── 손과 띠 ─────────────────────────────────────────
   // 소매 색은 나(엄마 아빠)의 옷 색이다. 검지로 버튼을 짚는다.
@@ -364,8 +470,18 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   ]
   function handArt() {
     const mom = s?.family?.mom ?? 1,
-      ink = { k: '#2d2238', f: '#ffd9b3', d: '#e7ab84', c: mom ? '#c8694a' : '#4d8a72', s: mom ? '#a24d35' : '#376b57' }
-    const dots = drawn.flatMap((row, y) => [...row].map((c, x) => (ink[c] ? `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${ink[c]}"/>` : '')))
+      ink = {
+        k: '#2d2238',
+        f: '#ffd9b3',
+        d: '#e7ab84',
+        c: mom ? '#c8694a' : '#4d8a72',
+        s: mom ? '#a24d35' : '#376b57',
+      }
+    const dots = drawn.flatMap((row, y) =>
+      [...row].map((c, x) =>
+        ink[c] ? `<rect x="${x}" y="${y}" width="1.03" height="1.03" fill="${ink[c]}"/>` : ''
+      )
+    )
     return `<svg viewBox="0 0 16 20" shape-rendering="crispEdges" aria-hidden="true">${dots.join('')}</svg>`
   }
   function make() {
@@ -386,7 +502,17 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   function drawBar() {
     const p = plan || {},
       wide = view !== 'start' && view !== 'prologue'
-    const state = p.over ? 'over' : p.ask ? 'ask' : p.theirs ? 'theirs' : flow.held && !ownPop ? 'held' : p.el && !p.quiet && !p.still ? 'pick' : 'go'
+    const state = p.over
+      ? 'over'
+      : p.ask
+        ? 'ask'
+        : p.theirs
+          ? 'theirs'
+          : flow.held && !ownPop
+            ? 'held'
+            : p.el && !p.quiet && !p.still
+              ? 'pick'
+              : 'go'
     const key = [state, label(), wide, auto.on, view === 'flow'].join('|')
     if (key === face) return
     face = key
@@ -406,8 +532,16 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
           : ''
     bar.dataset.state = state
     bar.innerHTML =
-      btn(`${icon(auto.mode === 'mine' ? 'compass' : wayPics[auto.way] || 'heart', 26)}<span><b>자동 · ${label()}</b><small>${said}</small></span>`, () => autoSheet(), 'au-who', false, '자동 플레이를 바꾸거나 꺼요') + act
-    bar.querySelector('.au-who').setAttribute('aria-label', `자동 플레이, ${label()}. ${said}. 누르면 바꾸거나 꺼요`)
+      btn(
+        `${icon(auto.mode === 'mine' ? 'compass' : wayPics[auto.way] || 'heart', 26)}<span><b>자동 · ${label()}</b><small>${said}</small></span>`,
+        () => autoSheet(),
+        'au-who',
+        false,
+        '자동 플레이를 바꾸거나 꺼요'
+      ) + act
+    bar
+      .querySelector('.au-who')
+      .setAttribute('aria-label', `자동 플레이, ${label()}. ${said}. 누르면 바꾸거나 꺼요`)
   }
   let lent = null // ‘방향은 내가’인데 이번 일만 맡긴 것
   function takeOver() {
@@ -438,9 +572,18 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   function place() {
     if (!plan?.el?.isConnected || plan.quiet) return
     const box = $('left').querySelector('.frame'),
-      by = view === 'start' || view === 'prologue' ? 1 : zoom / (box.getBoundingClientRect().width / box.offsetWidth || 1),
+      by =
+        view === 'start' || view === 'prologue'
+          ? 1
+          : zoom / (box.getBoundingClientRect().width / box.offsetWidth || 1),
       raw = plan.el.getBoundingClientRect(),
-      r = { left: raw.left * by, right: raw.right * by, top: raw.top * by, bottom: raw.bottom * by, width: raw.width * by },
+      r = {
+        left: raw.left * by,
+        right: raw.right * by,
+        top: raw.top * by,
+        bottom: raw.bottom * by,
+        width: raw.width * by,
+      },
       num = plan.el.querySelector('.fl-n')?.getBoundingClientRect(),
       size = hand.offsetWidth
     // 이야기의 보기는 번호를 짚고, 나머지는 오른쪽 아래 모서리를 짚는다.
@@ -457,10 +600,17 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     const slide = calm() ? 'auto' : 'smooth',
       lane = el.closest('.sn-hand'),
       b = el.getBoundingClientRect()
-    if (lane && (b.left < 8 || b.right > innerWidth - 8)) lane.scrollBy({ left: b.left - (innerWidth - b.width) / 2, behavior: slide })
+    if (lane && (b.left < 8 || b.right > innerWidth - 8))
+      lane.scrollBy({ left: b.left - (innerWidth - b.width) / 2, behavior: slide })
     if (el.closest('#inside')) return el.scrollIntoView({ block: 'nearest', behavior: slide })
-    const floors = [...document.querySelectorAll('.ad-foot, #under, #paper, .sn-acts, .yr-deal[data-open]')].filter(
-      (n) => !n.contains(el) && vis(n) && ['sticky', 'fixed'].includes(getComputedStyle(n).position) && getComputedStyle(n).bottom !== 'auto',
+    const floors = [
+      ...document.querySelectorAll('.ad-foot, #under, #paper, .sn-acts, .yr-deal[data-open]'),
+    ].filter(
+      (n) =>
+        !n.contains(el) &&
+        vis(n) &&
+        ['sticky', 'fixed'].includes(getComputedStyle(n).position) &&
+        getComputedStyle(n).bottom !== 'auto'
     )
     const low = Math.min(innerHeight - autoRoom(), ...floors.map((n) => n.getBoundingClientRect().top)) - 14,
       head = 40
@@ -507,7 +657,15 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   // 놀이는 셈으로 끝내지만 말없이 지나가지 않는다. 그날 있었던 일이 한 줄씩 적히고 나서 결과가 나온다.
   // 잘했는지 못했는지는 결과가 말하므로 여기에는 어느 쪽이든 맞는 일만 적는다.
   const scenes = {
-    exam: ['도시락을 들려 보냈다', '1교시 국어', '2교시 수학', '점심시간', '3교시 영어', '4교시 한국사와 탐구', '교문이 열렸다'],
+    exam: [
+      '도시락을 들려 보냈다',
+      '1교시 국어',
+      '2교시 수학',
+      '점심시간',
+      '3교시 영어',
+      '4교시 한국사와 탐구',
+      '교문이 열렸다',
+    ],
     interview: ['식탁 의자를 마주 놓았다', '첫 번째 질문', '두 번째 질문', '마지막으로 하고 싶은 말'],
     essay: ['수험표에 적힌 건물 이름을 읽었다', '표지판 앞에 섰다', '시험 보는 건물에 도착했다'],
     audition: ['번호표를 받았다', '대기실에서 몸을 풀었다', '이름이 불렸다', '문이 닫혔다'],
@@ -531,7 +689,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
         .join('')}</ol>`
     $('under').innerHTML = ''
     const top = $('paper').getBoundingClientRect().top
-    if (top > innerHeight * 0.55) window.scrollBy({ top: top - innerHeight * 0.4, behavior: calm() ? 'auto' : 'smooth' })
+    if (top > innerHeight * 0.55)
+      window.scrollBy({ top: top - innerHeight * 0.4, behavior: calm() ? 'auto' : 'smooth' })
   }
   function goOn(dt) {
     if ((doing.left -= dt) > 0) return
@@ -578,7 +737,11 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   // 일이 시작될 때 한 번 손봐 둘 것
   function enterItem(item) {
     if (!item || (auto.mode === 'mine' && lent !== item)) return
-    if (['apply', 'regular'].includes(item.kind) && !item.minded && (item.kind === 'apply' || (s.sat && !s.offers.length))) {
+    if (
+      ['apply', 'regular'].includes(item.kind) &&
+      !item.minded &&
+      (item.kind === 'apply' || (s.sat && !s.offers.length))
+    ) {
       const ids = mind(item).ids
       item.minded = true
       if (!ids?.length) return
@@ -720,7 +883,11 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   const lasts = ['3시간', '2시간', '1시간 10분', '25분']
   function autoSheet(mode = auto.mode, way = auto.way) {
     const card = (on, pic, name, line, fn, cls) =>
-      btn(`${pic}<span><b>${name}</b>${line && `<small>${line}</small>`}</span>`, fn, cls + (on ? ' on' : '')).replace('>', ` role="radio" aria-checked="${on}">`)
+      btn(
+        `${pic}<span><b>${name}</b>${line && `<small>${line}</small>`}</span>`,
+        fn,
+        cls + (on ? ' on' : '')
+      ).replace('>', ` role="radio" aria-checked="${on}">`)
     const again = (m, w) => {
       const top = $('pop').scrollTop
       autoSheet(m, w)
@@ -732,36 +899,49 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       ['all', 'play', '끝까지 맡기기', '졸업하는 날까지 알아서 골라요. 드라마처럼 보면 돼요.'],
     ]
     const time = `졸업까지 보통 빠르기로 약 ${lasts[1]}, 아주 빠르게로 약 ${lasts[3]} 걸려요. 언제든 끼어들거나 끌 수 있어요.`
-    const start = btn(auto.on ? '이대로 바꾸기' : view === 'start' ? '자동으로 켜 두기' : '자동으로 보기', () => {
-      setClose()
-      turn(true, mode, way)
-      sfx('good')
-      if (view === 'start') home(true)
-    }, 'gold wide')
+    const start = btn(
+      auto.on ? '이대로 바꾸기' : view === 'start' ? '자동으로 켜 두기' : '자동으로 보기',
+      () => {
+        setClose()
+        turn(true, mode, way)
+        sfx('good')
+        if (view === 'start') home(true)
+      },
+      'gold wide'
+    )
     const off = auto.on
-      ? btn('자동 끄기', () => {
-          setClose()
-          turn(false)
-          if (view === 'start') home(true)
-          else if (view === 'flow') render()
-        }, 'wide pale')
+      ? btn(
+          '자동 끄기',
+          () => {
+            setClose()
+            turn(false)
+            if (view === 'start') home(true)
+            else if (view === 'flow') render()
+          },
+          'wide pale'
+        )
       : ''
     modal(
       '자동 플레이',
-      `<div class="au-sheet"><p>${view === 'start' ? '안 보이는 부모가 대신 고르고 눌러요. 무엇을 왜 골랐는지는 그때그때 보여요.' : '대신 고르고 눌러 줘요. 무엇을 왜 골랐는지는 그때그때 보여요.'}</p>` +
+      `<div class="au-sheet"><p>대신 고르고 눌러 줘요. 무엇을 왜 골랐는지는 그때그때 보여요.</p>` +
         `<div class="au-modes" role="radiogroup" aria-label="얼마나 맡길까">${modes
-          .map(([key, pic, name, line]) => card(mode === key, icon(pic, 30), name, line, () => again(key, way), 'au-mode'))
+          .map(([key, pic, name, line]) =>
+            card(mode === key, icon(pic, 30), name, line, () => again(key, way), 'au-mode')
+          )
           .join('')}</div>` +
         (mode === 'all'
           ? `<h3>어떤 부모로 볼까요?</h3><div class="au-ways" role="radiogroup" aria-label="어떤 부모로 볼까">${autoWays
-              .map((w) => card(way === w.key, icon(wayPics[w.key], 28), w.name, '', () => again(mode, w.key), 'au-way'))
+              .map((w) =>
+                card(way === w.key, icon(wayPics[w.key], 28), w.name, '', () => again(mode, w.key), 'au-way')
+              )
               .join('')}</div><p class="au-line">${wayOf(way).line}</p>`
           : `<p class="au-line">학교와 과목을 고르고, 이사하고, 원서를 쓰는 날에도 멈춰서 기다려요.</p>`) +
-        `<p class="small">${time}</p>${start}${off}</div>`,
+        `<p class="small">${time}</p>${start}${off}</div>`
     )
   }
   // 흐르는 화면의 그림 구석에 놓는 작은 버튼. 켜져 있으면 아래 띠가 대신한다.
-  const autoChip = () => (auto.on ? '' : btn(icon('play', 16) + '<span>자동 플레이</span>', () => autoSheet(), 'au-chip'))
+  const autoChip = () =>
+    auto.on ? '' : btn(icon('play', 16) + '<span>자동 플레이</span>', () => autoSheet(), 'au-chip')
   const autoLabel = () => (auto.mode === 'mine' ? '방향은 내가 정해요.' : `‘${label()}’ 부모가 골라요.`)
   const autoRoom = () => (auto.on && bar && view !== 'start' && view !== 'prologue' ? bar.offsetHeight : 0)
   function autoBoot() {
@@ -777,7 +957,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
         if (e.target.closest('.st-make')) byHand = true
         touched = performance.now() + (e.target.closest('#auto') ? 0 : 1300)
       },
-      true,
+      true
     )
     addEventListener(
       'keydown',
@@ -786,7 +966,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
         if (e.target.closest?.('.st-make')) byHand = true
         touched = performance.now() + 1300
       },
-      true,
+      true
     )
     addEventListener('wheel', () => auto.on && (touched = performance.now() + 900), { passive: true })
     if (old?.on) turn(true, old.mode === 'mine' ? 'mine' : 'all', wayOf(old.way).key)

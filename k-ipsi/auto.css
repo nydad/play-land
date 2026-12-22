@@ -114,13 +114,20 @@ html.au[data-au='prologue'] #auto :is(.au-who small, .au-take) {
 html.au[data-au='play'] main {
   padding-bottom: calc(var(--au) + 10px);
 }
-html.au[data-au='play'] #paper:has(> .fp),
-html.au[data-au='play'] .ad-foot,
-html.au[data-au='play'] #book[data-view='season'] #under,
-html.au[data-au='play'] #paper .sn-acts:not(.sn-go) {
+html.au[data-au='play'] .ad-foot {
   bottom: var(--au);
 }
+/* 넓은 화면의 가족 판은 제자리에 있으므로 건드리지 않는다. */
+@media (min-width: 811px) and (max-height: 779px) {
+  html.au[data-au='play'] #paper .sn-acts:not(.sn-go) {
+    bottom: var(--au);
+  }
+}
 @media (max-width: 810px) {
+  html.au[data-au='play'] #paper:has(> .fp),
+  html.au[data-au='play'] #book[data-view='season'] #under {
+    bottom: var(--au);
+  }
   html.au[data-au='play'] #book[data-view='yr-town'] .yr-deal[data-open] {
     bottom: var(--au);
   }
@@ -131,6 +138,15 @@ html.au[data-au='play'] #paper .sn-acts:not(.sn-go) {
   html.au #auto {
     border-radius: 0;
     border-inline: 0;
+  }
+}
+
+/* 낮은 노트북: 저절로 가는 동안에는 물을 것이 없으니 띠를 줄여 가족 판의 글을 덮지 않는다. */
+@media (min-width: 811px) and (max-height: 779px) {
+  html.au[data-au='play'] #auto[data-state='go'] {
+    left: calc(50% - 128px);
+    width: 246px;
+    transform: none;
   }
 }
 

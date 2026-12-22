@@ -496,7 +496,7 @@ const dirPaces = {
   // [가장 좋아하는 과목, 나머지]
   study: [1.38, 1.27],
   balance: [1.18, 1.085],
-  like: [1.18, 0.72],
+  like: [1.18, 0.79],
 }
 // 세 계절 내리 하고 싶은 대로만 하면 하기 싫은 과목은 자꾸 내일로 밀린다. 한 번 거절하면 처음부터 다시 센다.
 const slackOf = (s) => limit((s.heardRow || 0) - 2, 0, 5)
@@ -504,7 +504,7 @@ const slackOf = (s) => limit((s.heardRow || 0) - 2, 0, 5)
 const pushPace = (s, n) => (s.dir === 'study' ? 1 + (n - 1) * limit(0.4 + s.열정 / 100, 0.55, 1) : n)
 const dirPace = (s, sub) =>
   pushPace(s, (dirPaces[s.dir] || [1.12, 1])[sub === s.affinity ? 0 : 1]) *
-  (sub === s.affinity ? 1 : 1 - slackOf(s) * 0.034)
+  (sub === s.affinity ? 1 : 1 - slackOf(s) * 0.022)
 // 한 주를 보낸다. luck 이 없으면 평균으로만 흘러 앞날을 어림할 때 쓴다.
 function passWeek(s, luck) {
   const p = pressure(s),
@@ -614,7 +614,7 @@ function forecast(s, choice = {}, weeks = 12) {
   else if (leak && lessons <= ok + 1) warns.push('너무 지쳐서 배워도 절반은 흘려들어요.')
   else if (z.피로 >= 62) warns.push('아이가 많이 지쳐요. 시험 기간이 겹치면 탈이 나요.')
   if (z.스트레스 >= 65) warns.push('아이 스트레스가 너무 심해요. 학원을 빠지거나 문을 잠글 수 있어요.')
-  if (z.체력 < 38) warns.push('내가 먼저 쓰러지겠어요.')
+  if (z.체력 < 38) warns.push(z.체력 < 27 ? '내가 먼저 쓰러지겠어요.' : '내 체력이 바닥나요. 나도 하루는 쉬어야 해요.')
   if (![2, 3].includes(s.repeatMode) && z.board.filter((k) => /^(self|online)/.test(k)).length > 4)
     warns.push('혼자 공부하는 저녁이 너무 많아요. 금방 지루해져요.')
   if (s.현금 >= 0 && s.현금 + net * months >= 0 && net < 0) {

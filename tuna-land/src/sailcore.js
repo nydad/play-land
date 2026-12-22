@@ -179,7 +179,9 @@ export const twistOf = (d) => DEEP.twists[(d - 1) % DEEP.twists.length];
 
 // ───────────── 항해 ─────────────
 export class Voyage {
-  // o: { sea, voyage, hearts, friends, ups, bait, deep, halfW(화면에 보이는 반폭) }, on(name, data): 일어난 일을 듣는다
+  // o: { sea, voyage, hearts, friends, ups, bait(거인을 부르는 마릿수), deep, halfW(화면에 보이는 반폭),
+  //   scene: 거인 대신 이야기 장면('reveal' 섬이 눈을 뜬다 · 'theft' 문어가 왕관을 가져간다). 안 적으면 첫 항해만 'reveal' }
+  // on(name, data): 일어난 일을 듣는다
   constructor(o = {}, on = () => {}) {
     this.sea = o.sea || 1;
     this.voyage = o.voyage || 1;
@@ -191,6 +193,7 @@ export class Voyage {
     const D = SEA.dock;
     this.boat = makeBoatState(D.x, D.z, Math.PI);
     this.rope = new Rope();
+    this.halfW = o.halfW || 14;
     this.fish = new Schools(this, o.halfW);
     this.run = {}; // 이번 항해에서 지난 문
     this.state = 'dock';
@@ -201,8 +204,9 @@ export class Voyage {
     this.kg = 0;
     this.gauge = 0;
     // 지난 항해에서 반쯤 채운 먹이 막대가 이어진다
-    this.need = this.deep || this.hearts >= HEARTS[this.sea] ? 0 : BAIT[this.sea];
-    this.gauge = Math.min(this.need * 0.8, (o.bait && o.bait[this.sea - 1]) || 0);
+    this.scene = this.deep || this.hearts ? null : o.scene !== undefined ? o.scene : this.voyage === 1 && this.sea === 1 ? 'reveal' : null;
+    this.need = this.deep || this.hearts >= HEARTS[this.sea] ? 0 : this.scene ? CLOCK.scene.fish : BAIT[this.sea];
+    this.gauge = this.scene ? 0 : Math.min(this.need * 0.8, (o.bait && o.bait[this.sea - 1]) || 0);
     this.loops = 0;
     this.biggest = 0;
     this.chain = 0;
@@ -229,12 +233,14 @@ export class Voyage {
     this.guardT = 0;
     this.southT = 0;
     this.assist = null; // 묶을 수 있는 자리 { i, poly, n }
+    this.poor = 0; // 거푸 헛돈 횟수
     this.lost = 0;
     // 첫 항해의 가르침: 1 첫 떼가 기다린다, 0 끝났다
     this.teach = this.voyage === 1 && !this.deep ? 1 : 0;
     this.teachT = 0;
     this.revealed = false;
     this.fight = null;
+    this.isle = null; // 떼가 피해 나타날 큰 것 { x, z }
   }
 
   go(state) {
@@ -335,19 +341,21 @@ export class Voyage {
     if (this.southT > 1.4) this.goHome('early');
   }
 
-  // 막대가 다 차면 그 바다의 거인이 온다. 첫 항해에는 섬이 눈을 뜬다
+  // 막대가 다 차면 그 바다의 거인이 온다. 이야기 장면은 덜 잡아도 때가 되면 온다
   meet() {
-    if (this.voyage === 1 && this.sea === 1 && !this.hearts) {
-      const W = CLOCK.reveal;
-      if (this.huntT < W.least || (this.kg < W.kg && this.huntT < W.sec)) return false;
+    if (this.scene) {
+      const W = CLOCK.scene;
+      if (this.huntT < W.least || (this.gauge < this.need && this.huntT < W.sec)) return false;
       this.dropGates();
+      this.floes.length = this.jellies.length = this.whirls.length = 0;
       this.go('reveal');
       return true;
     }
     if (!this.need || this.gauge < this.need || this.huntT < 4) return false;
     this.dropGates();
     this.floes.length = this.jellies.length = this.whirls.length = 0;
-    this.clock = this.clockFull = CLOCK.giant[this.sea];
+    // 늦게 만났으면 시계가 짧다: 항해는 늘 170초 안에 끝난다
+    this.clock = this.clockFull = Math.min(CLOCK.giant[this.sea], CLOCK.cap - CLOCK.finale - this.t);
     this.go('giant');
     return true;
   }
@@ -358,7 +366,10 @@ export class Voyage {
     const m = Math.hypot(sx, sz);
     let want = m > 0.02 ? Math.atan2(sx, sz) : null;
     const gas = Math.min(1, m / BOAT.full);
+    const had = this.assist;
     this.assist = this.findAssist();
+    // 거의 다 돌고도 묶지 못하고 지나쳤다
+    if (had && !this.assist) this.poor++;
     if (want !== null && this.assist && this.assist.n > 0) {
       const p = this.rope.p[this.assist.i];
       want += wrap(Math.atan2(p.x - b.x, p.z - b.z) - want) * ROPE.help.k;
@@ -413,10 +424,15 @@ export class Voyage {
 
   closeRope() {
     const q = this.bowPoint();
-    const i = this.rope.closable(q.x, q.z, this.friends >= 2 ? ROPE.closeFriend : ROPE.close);
+    const i = this.rope.closable(q.x, q.z, this.friends >= 2 ? ROPE.closeFriend : this.poor >= 2 ? ROPE.closePoor : ROPE.close);
     if (i < 0) return;
     const poly = this.rope.poly(i, q.x, q.z);
     this.loop(poly, polyArea(poly));
+    this.cut();
+  }
+
+  // 줄을 걷는다. 묶을 자리는 줄의 점을 가리키므로 함께 비운다
+  cut() {
     this.rope.clear();
     this.assist = null;
   }
@@ -430,6 +446,7 @@ export class Voyage {
     const jelly = this.jellies.filter((j) => inPoly(poly, j.x, j.z, 0.2));
     const heart = this.fight ? this.fight.onLoop(poly, area) : false;
     const n = got.length;
+    this.poor = heart || n >= 3 ? 0 : this.poor + 1;
     const spoiled = jelly.length > 0 && n > 0;
     const bonus = spoiled ? { k: 1, tier: n >= 5 ? 1 : 0, text: '' } : bonusOf(n);
     if (n >= CHAIN.min) {
@@ -535,7 +552,6 @@ export class Voyage {
   gain(kg) {
     this.kg += kg;
     this.depthKg += kg;
-    if (this.need) this.gauge = Math.min(this.need, this.gauge + kg);
     return kg;
   }
 
@@ -547,6 +563,7 @@ export class Voyage {
       if (a.t < a.dur) continue;
       this.air.splice(i, 1);
       this.gain(a.kg);
+      if (!a.back) this.gauge = Math.min(this.need, this.gauge + 1);
       this.on('deck', a);
     }
   }
@@ -587,12 +604,11 @@ export class Voyage {
     b.spin = SPILL.spin;
     b.off = SPILL.off;
     b.v *= 0.3;
-    this.rope.clear();
+    this.cut();
     this.breakChain();
     if (this.deep) this.clock -= DEEP.spill;
     const kg = Math.min(SPILL.max, this.kg * SPILL.share);
     this.kg -= kg;
-    this.gauge = Math.max(0, this.gauge - (this.need ? kg : 0));
     this.depthKg = Math.max(0, this.depthKg - kg);
     const n = kg < 1 ? 0 : Math.min(SPILL.n, Math.max(3, Math.round(kg / 6)));
     const a0 = R() * 6.28;
@@ -617,7 +633,7 @@ export class Voyage {
       f.z += f.vz * dt;
       const near = f.t > 0.7 && Math.hypot(f.x - b.x, f.z - b.z) < SPILL.reach;
       if (near) {
-        this.air.push({ f: { k: 'tuna', x: f.x, z: f.z, ph: f.ph }, x: f.x, z: f.z, t: 0, dur: 0.28, kg: f.kg });
+        this.air.push({ f: { k: 'tuna', x: f.x, z: f.z, ph: f.ph }, x: f.x, z: f.z, t: 0, dur: 0.28, kg: f.kg, back: true });
         this.on('again', f);
       } else if (f.t > SPILL.sec) this.lost += f.kg;
       if (near || f.t > SPILL.sec) this.floats.splice(i, 1);
@@ -846,7 +862,7 @@ export class Voyage {
     this.clock += deepTime(this.depth);
     this.depth++;
     this.pit = null;
-    this.rope.clear();
+    this.cut();
     this.rope.x = undefined;
     this.fish.clear();
     this.floes.length = this.jellies.length = this.whirls.length = this.floats.length = 0;
@@ -866,9 +882,9 @@ export class Voyage {
     const F = this.fight;
     this.sailing(dt, sx, sz);
     this.fish.keep(SCHOOL.keepFight, dt);
-    const over = F && (F.state === 'friend' || F.state === 'heart');
+    const over = F && (F.state === 'friend' || F.state === 'heart' || F.state === 'stay');
     if (!over) this.clock = Math.max(0, this.clock - dt);
-    if (F && F.state === 'friend') {
+    if (F && (F.state === 'friend' || F.state === 'stay')) {
       if (!this.won) {
         this.won = true;
         this.on('friend', GIANT[this.sea]);
@@ -886,10 +902,10 @@ export class Voyage {
     if (!F || this.byeT > 2.2) this.goHome('giant');
   }
 
-  // 섬이 눈을 뜬다. 끝은 sail.js가 goHome으로 알린다. 오래 걸려도 저절로 끝난다
+  // 이야기 장면. 끝은 sail.js가 goHome으로 알린다. 오래 걸려도 저절로 끝난다
   reveal(dt, sx, sz) {
     this.sailing(dt, sx, sz);
-    if (this.st > 16) this.goHome('reveal');
+    if (this.st > CLOCK.scene.max) this.goHome('reveal');
   }
 
   // ── 집으로 ──
@@ -898,7 +914,6 @@ export class Voyage {
     this.why = why;
     this.breakChain();
     this.dropGates();
-    this.assist = null;
     this.pit = null;
     const b = this.boat;
     const L = SEA.lane;
@@ -908,7 +923,7 @@ export class Voyage {
     const off = ids.length > 1 ? PICK.apart / 2 : 0;
     // 화면에서 왼쪽에 보이는 부표가 첫째다(내려올 때도 화면의 왼쪽은 서쪽이다)
     this.picks = this.deep ? null : { list: ids.map((id, i) => ({ id, x: L.x + (i ? off : -off), z: L.pick, took: 0 })), done: !ids.length };
-    this.rope.clear();
+    this.cut();
     b.off = b.spin = 0;
     this.go('home');
     this.on('home', { why, picks: this.picks });

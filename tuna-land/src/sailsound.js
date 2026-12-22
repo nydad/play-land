@@ -14,7 +14,6 @@ const CHORDS = [
   [72, 76, 79],
   [77, 81, 84],
 ];
-const STEP = 60 / 104 / 2;
 
 export class SeaSound {
   constructor(audio) {
@@ -23,7 +22,6 @@ export class SeaSound {
     this.idle = 0;
     this.washT = 0;
     this.creakT = 0;
-    this.step = null;
   }
 
   tone(o) {
@@ -35,7 +33,7 @@ export class SeaSound {
     quiet(() => this.a.noise(o));
   }
 
-  update(dt, { speed = 0, turn = 0, near = 9, beat = 0 }) {
+  update(dt, { speed = 0, turn = 0, near = 9 }) {
     this.idle += dt;
     if (this.idle > 1.6) this.i = 0;
     // 뱃전의 물소리
@@ -50,23 +48,6 @@ export class SeaSound {
       const k = 1 - near / 5;
       this.creakT = 0.15 - 0.07 * k;
       this.tone({ freq: 190 + 260 * k, type: 'triangle', dur: 0.07, gain: 0.05 + 0.05 * k, slide: 50 });
-    }
-    this.drums(beat);
-  }
-
-  // 배경 음악의 8분음표에 맞춰 북과 흔들이를 얹는다. beat 0: 없음, 1: 사냥, 2: 거인
-  drums(beat) {
-    const a = this.a;
-    if (!beat || a.mNext === undefined || !a.live()) return;
-    if (this.step === null || a.mStep - this.step > 8 || a.mStep < this.step) this.step = a.mStep;
-    for (; this.step < a.mStep; this.step++) {
-      const n = this.step % 16;
-      const delay = a.mNext - (a.mStep - this.step) * STEP - a.now();
-      if (delay < 0) continue;
-      if (n % 8 === 0 || n % 8 === 3 || (beat > 1 && n % 8 === 6)) this.tone({ freq: 118, dur: 0.16, gain: 0.1, slide: -62, delay });
-      if (n % 4 === 2) this.noise({ dur: 0.09, gain: 0.032, freq: 2300, q: 0.9, delay });
-      this.noise({ dur: 0.04, gain: n % 2 ? 0.012 : 0.02, freq: 6800, q: 1.2, delay });
-      if (beat > 1 && n % 8 === 7) this.tone({ freq: hz(48 + (n > 8 ? 7 : 5)), type: 'triangle', dur: 0.2, gain: 0.05, delay });
     }
   }
 
@@ -155,6 +136,32 @@ export class SeaSound {
 
   bell() {
     this.a.bell();
+  }
+
+  // ── 거인들의 목소리 ── 고래는 낮게 길게, 문어는 통통, 산갈치는 유리처럼
+  // up: 음이 올라가면 묻는 듯, 내려가면 한숨처럼 들린다
+  whale(up = 60, freq = 150, dur = 1.1) {
+    this.tone({ freq, type: 'triangle', dur, gain: 0.2, slide: up, attack: 0.18, lp: 900 });
+    this.tone({ freq: freq * 1.5, dur: dur * 0.9, gain: 0.08, slide: up * 1.5, attack: 0.25, delay: 0.05 });
+  }
+
+  bloop(n = 2, base = 210) {
+    for (let i = 0; i < n; i++) this.tone({ freq: base + i * 55, dur: 0.12, gain: 0.17, slide: 130, delay: i * 0.1 });
+  }
+
+  glass(n = 3) {
+    for (let i = 0; i < n; i++) this.tone({ freq: hz(84 + PENTA[i % 5]), dur: 0.7, gain: 0.05, delay: i * 0.09 });
+  }
+
+  // 큰 몸이 물을 친다
+  slam(k = 1) {
+    this.tone({ freq: 84, dur: 0.36, gain: 0.3 * k, slide: -44 });
+    this.noise({ dur: 0.7, gain: 0.2 * k, freq: 900, to: 260, q: 0.6 });
+  }
+
+  // 틈이 났다: 지금이라는 밝은 두 음
+  open() {
+    [79, 84].forEach((m, i) => this.tone({ freq: hz(m), type: 'triangle', dur: 0.4, gain: 0.12, delay: i * 0.12 }));
   }
 
   // 큰 것이 온다: 낮게 우르릉

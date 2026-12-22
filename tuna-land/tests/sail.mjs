@@ -111,7 +111,7 @@ const HANDS = { 봇: undefined, '떨리는 손': shaky, 가만히: () => ({ x: 0
     for (const sea of [1, 2, 3]) {
       for (const voyage of [1, 4]) {
         for (const hearts of [[0, 0, 0], [2, 3, 3]]) {
-          const { v } = play(sea * 10 + voyage, { sea, voyage, hearts, bait: [240, 390, 590] }, hand);
+          const { v } = play(sea * 10 + voyage, { sea, voyage, hearts, bait: [24, 29, 34] }, hand);
           if (v.state !== 'end' || v.t > CLOCK.cap) late.push(`${name} 바다${sea} 항해${voyage}: ${v.state} ${v.t.toFixed(0)}초`);
         }
       }
@@ -141,8 +141,8 @@ const HANDS = { 봇: undefined, '떨리는 손': shaky, 가만히: () => ({ x: 0
   // 먹이 막대: 다 차면 거인이 오고, 못 채우면 절반이 남는다
   const full = play(2, { sea: 2, voyage: 4, bait: [0, BAIT[2] * 0.75, 0] });
   check('먹이 막대가 차면 거인이 온다', full.ev.some((e) => e[1] === 'state' && e[2] === 'giant'));
-  const half = play(2, { sea: 3, voyage: 4, bait: [0, 0, 100] }, HANDS.가만히);
-  check('못 채운 막대는 절반이 남는다', Math.abs(half.v.baitLeft() - half.v.gauge / 2) <= 0.5 && half.v.gauge >= 100);
+  const half = play(2, { sea: 3, voyage: 4, bait: [0, 0, 20] }, HANDS.가만히);
+  check('못 채운 막대는 절반이 남는다', Math.abs(half.v.baitLeft() - half.v.gauge / 2) <= 0.5 && half.v.gauge >= 20);
 }
 
 // ───── 물고기는 줄을 넘지 못한다 ─────

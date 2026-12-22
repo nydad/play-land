@@ -215,7 +215,7 @@ const storiesD = (() => {
     },
     {
       id: 'd-grade-lie',
-      at: '고2-7',
+      at: '고2-6',
       week: 1,
       if: (s) => (s.academic?.at(-1)?.rows?.[1]?.band ?? 4) > 1,
       topic: '이웃',
@@ -633,9 +633,10 @@ const storiesD = (() => {
     },
     {
       id: 'd-gosam',
-      at: '고2-12',
-      week: 1,
+      at: '고2-11',
+      week: 3,
       if: together,
+      must: true,
       topic: '가족',
       place: 'kitchenNight',
       tag: '저녁 식탁',
@@ -643,7 +644,7 @@ const storiesD = (() => {
       face: 'sulky',
       alarm: 'calendar',
       title: '“이제 네가 고3이야”',
-      text: '“아직 고2거든? 두 달 남았거든?” 수능이 끝나자마자 어른들이 {아이}을/를 고3이라고 부른다. 셋이 식탁에 앉았다. 내년에는 여행도 모임도 줄여야 한다. 대신 무슨 일이 있어도 지킬 것을 딱 하나만 정하기로 했다.',
+      text: '“아직 고2거든? 석 달 남았거든?” 수능이 끝나자마자 어른들이 {아이}을/를 고3이라고 부른다. 셋이 식탁에 앉았다. 내년에는 여행도 모임도 줄여야 한다. 대신 무슨 일이 있어도 지킬 것을 딱 하나만 정하기로 했다.',
       pick: [
         {
           say: '“일요일 저녁은 무조건 셋이 먹자”',

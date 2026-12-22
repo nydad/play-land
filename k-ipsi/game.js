@@ -132,11 +132,13 @@ function fitStage() {
   const room = height - top - below - pulled - (fold ? barSize : 0) - (reading ? 14 : phone ? 24 : 20),
     // 이야기가 길면 맨 윗줄을 화면 위로 넘겨 자리를 번다. 손으로 끌어 내리면 다시 보인다.
     over = reading && room < full - top + 6 ? top - 6 : 0,
-    least = phone ? (two || over || fold ? 112 : 150) : height < 700 ? 150 : height > 800 ? 210 : 172,
+    // 흐르는 화면은 네 버튼이 먼저다. 아주 작은 휴대폰에서는 그림이 더 줄어든다.
+    small = fold && !reading ? 84 : two || over || fold ? 112 : 150,
+    least = phone ? small : height < 700 ? 150 : height > 800 ? 210 : 172,
     stage = Math.round(Math.max(least, Math.min(full, room + over)))
   frame.style.setProperty('--stage', stage + 'px')
   // 그림을 다 키우고도 자리가 남으면 접힌 가족 줄을 화면 맨 아래로 내린다.
-  if (fold) $('paper').style.setProperty('--rest', Math.max(0, Math.floor(room - stage)) + 'px')
+  if (fold) $('paper').style.setProperty('--rest', Math.max(0, Math.floor(room - stage) - (reading ? 10 : 3)) + 'px')
   if (over && !headUp) window.scrollTo(0, over)
   headUp = over > 0
   if (!two || phone) return
@@ -456,7 +458,7 @@ try {
 }
 {
   const watch = new ResizeObserver(fitStage)
-  for (const id of ['left', 'week', 'caption', 'under']) watch.observe($(id))
+  for (const id of ['left', 'week', 'caption', 'under', 'paper']) watch.observe($(id))
   addEventListener('resize', () => {
     fitZoom()
     fitStage()

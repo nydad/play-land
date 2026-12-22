@@ -300,8 +300,13 @@ const {
   for (const who of 'choi moms boss neighborDad cook'.split(' ')) inFrame[who] = ['me', who]
   const bright = /cheer|giggle|home|proud|shy|smile/
   // z 는 그 사진이 찍힌 집. 앨범에서 다른 집을 펼칠 때만 준다. 아이 방 그림이 딸과 아들이 다르다.
+  // 저절로 고른 사진에는 누가 있었는지가 빠져 있어서, 앨범에서 같은 날을 찾아 채운다.
   function picture(r, z = s) {
     if (r.place == null) return '<span class="photo blank"></span>'
+    if (!r.who) {
+      const day = z?.album?.find((v) => v.turn === r.turn && v.title === r.title)
+      if (day?.who) r = { ...r, who: day.who, face: day.face }
+    }
     const then = z && r.turn != null ? { ...z, turn: r.turn } : null,
       frame = albumImage(r.place, then || r.turn),
       people = (then && typeof avatar === 'function' && inFrame[r.who]) || []

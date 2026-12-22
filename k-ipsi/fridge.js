@@ -34,7 +34,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
       : !look.clear
         ? '입시 정보를 모으면 보여요'
         : look.near && look.gap && look.now < look.top
-          ? `${rungs[look.now + 1][0]}까지 ${look.gap}점`
+          ? `${rungs[look.now + 1][0]}까지 ${look.gap}점 더`
           : `또래 100명 중 ${look.rank}등쯤`
   function ladderRow(s, pace) {
     if (!pinned(s)) return ''
@@ -75,11 +75,13 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
   const months = ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
   const promisesOf = (s) => (typeof rulesOf === 'function' ? rulesOf(s) : [])
   const until = ({ left }) => (left <= 1 ? '이번 달까지예요' : `${months[left] ? months[left] + ' 달' : left + '달'} 남았어요`)
-  // 요즘 어떤 철인지. 힘든 철이 없으면 오래 미룬 일을, 그것도 없으면 식구들이 정한 약속을 적어 둔다.
+  // 요즘 어떤 철인지. 힘든 철이 없으면 식구들이 정한 약속을, 그것도 없으면 오래 미룬 일을 적어 둔다.
   function memo(s) {
     const note = typeof spellNote === 'function' ? spellNote(s) : null
     if (note?.state === 'on') return `<b>요즘 ${note.name}</b><span>${note.aid}</span>`
     if (finished(s) || s.registered != null) return ''
+    const rule = promisesOf(s).at(-1)
+    if (rule) return `<b>${rule.say}</b><span>우리 집 약속, ${until(rule)}</span>`
     const late = [
       ['us', monthsSince(s, 'us'), tell(s, '{짝}과/와 단둘이')],
       ['near', monthsSince(s, 'near'), tell(s, '{아이} 옆에 앉기')],
@@ -87,9 +89,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
     ]
       .filter(([k, n]) => n >= 6 && k !== s.role && !on(s, 'separate'))
       .sort((a, b) => b[1] - a[1])[0]
-    if (late) return `<b>${late[2]}</b><span>안 한 지 ${late[1]}달째예요</span>`
-    const rule = promisesOf(s).at(-1)
-    return rule ? `<b>${rule.say}</b><span>우리 집 약속, ${until(rule)}</span>` : ''
+    return late ? `<b>${late[2]}</b><span>안 한 지 ${late[1]}달째예요</span>` : ''
   }
   // 흐르는 화면의 왼쪽 아래. 휴대폰에서는 가족 판의 접힌 줄에 배치표만 들어간다.
   function fridgeDoor(s) {
@@ -147,7 +147,9 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
         const mine = i === look.wish
         return (
           `<li class="fr-row" data-state="${c.state}"${here || c.won ? ' data-now' : ''}><span class="fr-lamp"></span>` +
-          `<span class="fr-name"><b>${c.name}${i === look.dream && still ? '<i class="fr-dream">꿈</i>' : ''}</b><em>${word}</em>` +
+          `<span class="fr-name"><b>${c.name}${i === look.dream && still ? '<i class="fr-dream">꿈</i>' : ''}</b><em>${word}</em>${
+            c.mail && still ? `<em>원서 ${c.mail}장을 냈어요</em>` : ''
+          }` +
           `${known ? `<small>${schools(i)}</small>` : ''}</span>` +
           (still
             ? `<button type="button" class="fr-put" data-fr="wish:${i}" aria-pressed="${mine}" aria-label="${c.name}에 내 자석 붙이기">` +
@@ -165,7 +167,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
     return list.length
       ? '<div class="fr-rules"><h3>우리 집 약속</h3>' +
           list
-            .map((r) => `<p><b>${r.say}</b><small>지키는 동안 달마다, ${until(r)}</small>${chips(s, r.fx)}</p>`)
+            .map((r) => `<p><b>${r.say}</b><small>${until(r)}. 달마다 이만큼 달라져요.</small>${chips(s, r.fx)}</p>`)
             .join('') +
           '</div>'
       : ''

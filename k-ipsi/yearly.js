@@ -3110,7 +3110,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       cost = (name) => -(rows.find(([k]) => k === name)?.[1] || 0),
       // 야근과 주말 일로 더 들어온 돈
       extra = rows.filter(([k, v]) => /야근|주말 일/.test(k) && v > 0),
-      more = extra.length && `${extra.length > 1 ? '야근과 주말 일' : tell(s, extra[0][0])} ${comma(sum(extra.map(([, v]) => v)))}만 포함`
+      extraName = extra.length > 1 ? '야근과 주말 일' : tell(s, extra[0]?.[0] || ''),
+      more = extra.length && `${extraName} ${comma(sum(extra.map(([, v]) => v)))}만 포함`
     // 나간 돈을 덩어리로 나눈다. 빠듯한 집은 학원비가 아니라 월세가 범인일 때가 많다.
     const rent = cost('월세와 관리비'),
       lesson = (m.tuition || 0) + (m.repeat || 0),
@@ -3124,14 +3125,13 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       ['빚 갚기', debt],
       extraBill,
     ].filter(([k, v]) => v || k === '학원비')
+    const part = ([k, v]) => `<li><small>${k}</small><b>${v ? comma(v) + '만' : '0원'}</b></li>`
     const line = (name, n, cls = '') => `<p class="${cls}"><span>${name}</span><b>${signed(n)}</b></p>`
     return (
       `<div class="yr-slip yr-cash"><h3>${now}월 가계부</h3>` +
       line(`들어온 돈${more ? ` <small>${more}</small>` : ''}`, m.income) +
       line('나간 돈', -m.spent) +
-      (rows.length
-        ? `<ul>${parts.map(([k, v]) => `<li><small>${k}</small><b>${v ? comma(v) + '만' : '0원'}</b></li>`).join('')}</ul>`
-        : '') +
+      (rows.length ? `<ul>${parts.map(part).join('')}</ul>` : '') +
       line(m.net < 0 ? '모자란 돈' : '남은 돈', m.net, 'yr-total ' + (m.net < 0 ? 'yr-minus' : 'yr-plus')) +
       '</div>'
     )

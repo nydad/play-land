@@ -1219,6 +1219,9 @@ function examView(item) {
     },
   ]
   const [rice, soup, egg, kimchi, , orange, cake, choco] = foods.map((_, i) => i)
+  // 단짝이 요리 학교로 간 뒤에는 시험장에 같이 갈 사람이 같은 반 친구다.
+  const [seatmate, withMate] =
+    s.seen['f-culinary'] == null ? ['{친구}', '{친구}이랑/랑'] : ['우리 반 애', '우리 반 애랑']
   // 어젯밤 아이가 한 부탁. [무엇, 몇 개, 어겼을 때 저녁에 하는 말]
   const wishes = again
     ? [
@@ -1245,14 +1248,14 @@ function examView(item) {
           fine: '계란말이 진짜 세 개더라. 먹기 전에 세어 봤어.',
         },
         {
-          say: '“찹쌀떡은 됐어, 체할 것 같아. 귤은 두 개. 하나는 {친구} 거야. 국은 한 국자만.”',
+          say: '“찹쌀떡은 됐어, 체할 것 같아. 귤은 두 개. 하나는 ' + seatmate + ' 거야. 국은 한 국자만.”',
           hint: '“찹쌀떡 빼고, 귤 둘, 국 한 국자.”',
           list: [
-            [cake, 0, '찹쌀떡은 {친구} 줬어. 받자마자 다 먹었어. 체하지도 않아, 걔는.'],
-            [orange, 2, '귤은 하나씩 먹어야 되는데. {친구}이랑/랑 가위바위보 했어.'],
+            [cake, 0, '찹쌀떡은 ' + seatmate + ' 줬어. 받자마자 다 먹었어. 체하지도 않아, 걔는.'],
+            [orange, 2, '귤은 하나씩 먹어야 되는데. ' + withMate + ' 가위바위보 했어.'],
             [soup, 1, '국 많이 줬더라. 영어 시간 내내 화장실 생각만 했어.'],
           ],
-          fine: '귤 하나는 {친구} 줬어. {나}한테 고맙대.',
+          fine: '귤 하나는 ' + seatmate + ' 줬어. {나}한테 고맙대.',
         },
         {
           say: '“밥은 한 주걱만. 배부르면 영어 시간에 졸려. 초콜릿 세 개. 김치는 빼고.”',
@@ -2253,7 +2256,7 @@ function examView(item) {
     [egg]: '계란말이 어디 갔어? 칸칸이 다 열어 봤어.',
     [orange]: again
       ? '귤 없더라. 옆자리 애한테 하나 준다고 말까지 해 놨는데.'
-      : '귤 없더라. 하나는 {친구} 거라니까. 걔가 점심 내내 내 가방만 봤어.',
+      : '귤 없더라. 하나는 ' + seatmate + ' 거라니까. 걔가 점심 내내 내 가방만 봤어.',
     [choco]: '초콜릿 없더라. 쉬는 시간마다 빈 주머니만 뒤졌어.',
   }
   function lunchTalk() {
@@ -2380,13 +2383,16 @@ function examView(item) {
 // 데리러 가는 길. 누르면 달리고 떼면 선다. 학교 앞과 빨간불, 뒷자리 떡볶이가 함께 움직인다.
 function routeView() {
   const { t, el, sfx, talk, play, loop, after, pop, shake, hold, keyHint, sprite } = miniKit
-  const scene = { place: 'carFront', who: 'meOnly', tone: 'listen', alarm: 'chat' }
   // 고등학생은 밤에 태워서 집으로 온다. 같은 길을 밤 모습으로 바꿔 쓴다.
   const night = year(s) >= 7,
     small = year(s) < 4,
     rain = pickupPlan(s, 0).raining,
     // 짝과 따로 사는 달에는 집에 기다리는 사람이 없다.
     apart = on(s, 'separate')
+  // 밤에는 둘이 탄 차 안, 낮에는 학교 앞에서 기다리는 아이다.
+  const scene = night
+    ? { place: 'wayHome', who: 'me', face: 'home', tone: 'smile', alarm: 'chat' }
+    : { place: 'gate', who: 'child', face: 'school', light: 'day', alarm: 'chat' }
   const w = night
     ? {
         name: '밤 12시 15분, {이름}',
@@ -2464,7 +2470,7 @@ function routeView() {
         spill: '뒷자리에 빨간 자국이 남았다. {아이}은/는 휴지를 반 통 썼고 나는 세차장 번호를 찾았다.',
         mop: ' 뒷자리 빨간 자국은 이튿날 3만 원을 내고 지웠다.',
         fine: ' 2주 뒤 고지서가 왔다. 사진 속의 나는 입을 벌리고 있었다. ',
-        end: { place: 'carsNight', who: 'child' },
+        end: { place: 'academy', who: 'child' },
       }
   // 간식 그림. 순서는 pickupSnacks 와 같다.
   const plates = [
@@ -4099,7 +4105,7 @@ function interviewView() {
       again
         ? weave(
             [
-              '작년에는 떨어진 게 운이라고 했습니다.',
+              '작년에는 떨어진 게 다 운 탓이라고 했습니다.',
               '올해는 틀린 문제부터 남한테 보여 줬습니다.',
               '모르는 걸 모른다고 하는 게 가장 많이 늘었습니다.',
             ],
@@ -4130,7 +4136,7 @@ function interviewView() {
       weave(
         again
           ? [
-              '답을 하나 더 외워 왔는데 안 물어보셨습니다.',
+              '답을 하나 더 준비해 왔는데 안 물어보셨습니다.',
               '‘떨어지면 어떻게 할 거예요?’입니다.',
               '학생 식당에서 점심을 먹고 간다고 하려고 했습니다.',
             ]
@@ -4668,7 +4674,7 @@ function prayView() {
       : again
         ? '{아이}은/는 올해도 토요일이 없다. 내가 대신 풀어 줄 수 있는 문제도 없다. 그건 작년에 확인했다.'
         : '{아이}은/는 오늘도 아침부터 문제를 푼다. 내가 대신 풀어 줄 수 있는 문제는 하나도 없다.',
-    tag: again ? '올해도 빌기라도 하는 날' : '빌기라도 하는 날',
+    tag: again ? '두 번째 10월' : '빌기라도 하는 날',
     title: again ? '올해는 어디서 빌까요?' : '어디서 빌까요?',
     rule: '딴생각은 눌러서 털어 내고, {아이} 생각은 놔둬요.',
     picks:

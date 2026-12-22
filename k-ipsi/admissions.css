@@ -118,7 +118,8 @@
 #under .ad-turn .text:hover:enabled {
   background: none;
 }
-#paper:has([class^='ad-']) button.text {
+#paper:has([class^='ad-']) button.text,
+#paper:has([class^='ad-']) button.wide {
   min-height: 44px;
 }
 #under .ad-turn .text {
@@ -1117,7 +1118,7 @@ button.ad-env,
   animation: ad-flip 0.4s ease-out both;
 }
 
-/* 갈래 단추와 묶음 제목 */
+/* 갈래 버튼과 묶음 제목 */
 .ad-kinds {
   display: flex;
   flex-wrap: wrap;
@@ -1421,6 +1422,40 @@ button.ad-rate.pick:focus-visible {
 .ad-rate.empty strong {
   color: #126b5f;
 }
+.ad-rate span small {
+  display: inline;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+}
+/* 여섯 장을 다 내면 표가 길다. 작년 숫자를 이름 옆으로 올려 한 줄을 줄인다. */
+.ad-rates.many .ad-rate {
+  grid-template-columns: auto 1fr auto auto;
+  gap: 0 8px;
+  margin: 6px 0;
+  padding: 5px 12px 6px;
+}
+.ad-rates.many .ad-rate :is(b, span, strong, i) {
+  grid-row: 1;
+}
+.ad-rates.many .ad-rate b {
+  grid-column: 1;
+}
+.ad-rates.many .ad-rate strong {
+  font-size: 24px;
+}
+.ad-rates.many .ad-rate :is(p, em) {
+  margin: 2px 0 0;
+  padding-top: 0;
+  border-top: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+@media (max-width: 810px) {
+  .ad-rates.many .ad-rate span small {
+    display: none;
+  }
+}
 
 /* 성적표의 네 줄 */
 .ad-facts {
@@ -1711,7 +1746,7 @@ button.ad-path {
   }
 }
 
-/* 휴대폰에서는 길을 접고 무대를 낮춰 글과 단추에 자리를 준다. */
+/* 휴대폰에서는 길을 접고 무대를 낮춰 글과 버튼에 자리를 준다. */
 @media (max-width: 810px) {
   #book:has([class^='ad-']) #road {
     display: none;
@@ -1767,8 +1802,8 @@ button.ad-path {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 5px;
   }
-  .ad-table.ad-seats button.ad-env,
-  #under .ad-table.ad-seats button.ad-env {
+  .ad-table.ad-seats .ad-env,
+  #under .ad-table.ad-seats .ad-env {
     min-height: 58px;
     padding: 22px 1px 5px;
   }
@@ -1789,7 +1824,7 @@ button.ad-path {
   .ad-table.ad-seats .ad-envs.ad-six .ad-env s {
     display: none;
   }
-  /* 종이가 바로 밑에 있어서 '아래로' 단추가 할 일이 없다. */
+  /* 종이가 바로 밑에 있어서 '아래로' 버튼이 할 일이 없다. */
   #book:has([class^='ad-']) .jump {
     display: none;
   }
@@ -2094,6 +2129,10 @@ button.ad-key.check {
 }
 .ad-slip b {
   color: #a5402f;
+}
+.ad-rush .ad-clock b {
+  min-width: 1.2em;
+  text-align: center;
 }
 /* 작은 휴대폰에서는 그림을 접어야 초와 버튼이 한눈에 들어온다. */
 @media (max-width: 480px) and (max-height: 760px) {

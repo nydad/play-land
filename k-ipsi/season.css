@@ -512,6 +512,13 @@
   .sn-peek ~ .sn-was {
     top: 23px;
   }
+  /* 좁은 카드에서 두 줄이 되면 제목을 덮는다. */
+  .sn-was {
+    padding: 0 5px;
+    font-size: 11px;
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+  }
   .sn-card .sn-pic,
   .sn-hand[data-n='4'] .sn-pic {
     aspect-ratio: 2/1;
@@ -2467,6 +2474,25 @@ dialog:has(.sn-none) {
   #under .sn-warn:not([data-bad='1']),
   #under .sn-warn > :nth-child(n + 2) {
     display: none;
+  }
+  /* 배치표 줄은 흐르는 화면의 냉장고에도 있다. 여기서는 카드가 가리지 않는 쪽이 먼저다. */
+  #under .sn-reach {
+    display: none;
+  }
+  #under .sn-warn {
+    font-size: 12px;
+    letter-spacing: -0.3px;
+  }
+  .sn-seat {
+    gap: 5px;
+    padding: 0;
+  }
+  .sn-seat span:last-child {
+    padding: 0 2px;
+    letter-spacing: -0.4px;
+  }
+  .sn-card b {
+    min-height: 0;
   }
   #under :is(.sn-main, .sn-side) {
     min-height: 46px;

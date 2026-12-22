@@ -2,9 +2,12 @@
 // 원서 마지막 날 오후. 창 두 개를 오가다 두 번 고르고, 한 장을 잊은 집은 마지막 60초를 진짜로 센다.
 // 접수 번호는 원서를 정말 낼 때 issueReceipts 가 한 번만 만든다. 못 낸 한 장은 그 전에 봉투에서 뺀다.
 function submissionPractice(s, regular, entries = []) {
-  const one = entries[0] ?? 0
+  // 아이가 넣고 싶다고 한 곳은 급한 창에 둔다. 거기는 어떻게 해도 들어간다.
+  const wish = currentApplicationTalk(s, regular)?.id,
+    list = [...entries].sort((a, b) => (a === wish) - (b === wish))
+  const one = list[0] ?? 0
   const two =
-    entries[1] ??
+    (list.length > 1 && list.includes(wish) ? wish : list[1]) ??
     colleges.find(
       (c) => c.school !== colleges[one].school && (!regular || c.group !== colleges[one].group),
     )?.id ??
@@ -50,7 +53,8 @@ function deadlineView(item) {
 
   // 4시 49분. 돈은 나갔는데 화면이 하얗다. 무엇을 누르느냐에 따라 돈이나 시간이 나간다.
   function white() {
-    const got = item.said
+    const got = item.said,
+      rest = Math.max(0, s[item.regular ? 'regular' : 'picks'].length - 2)
     show(
       {
         // 노트북 그림은 처음 한 번만. 그다음은 셋의 얼굴이 보이는 책상이다.
@@ -70,7 +74,10 @@ function deadlineView(item) {
     )
     write(
       K.head(tag, got ? '접수 번호가 나왔다' : '돈을 냈는데 화면이 하얗다') +
-        K.small(T('5시까지인 {급한곳}부터 썼다. 옛날 전화번호가 남아 있어서 셋이 새 번호를 소리 내어 읽고 고쳤다.')) +
+        K.small(
+          (rest ? '나머지 ' + K.count[rest] + ' 장은 세 시 전에 냈다. ' : '') +
+            T('5시까지인 {급한곳}부터 썼다. 옛날 전화번호가 남아 있어서 셋이 새 번호를 소리 내어 읽고 고쳤다.'),
+        ) +
         clock(1009 + (got?.min || 0), 1020) +
         sheets([
           got ? [soon, '접수됐다', 'ok'] : [soon, '돈은 나갔다. 원서가 들어갔는지는 모른다', 'hot'],
@@ -104,7 +111,7 @@ function deadlineView(item) {
     choose('white', options, next('다음 창을 본다', 'chicken'))
   }
 
-  // 5시 8분. 접수증이 한 장뿐인 걸 알아채면 여기서 끝나고, 못 알아채면 5시 52분에 다시 만난다.
+  // 5시 8분. 접수증 한 장이 모자란 걸 알아채면 여기서 끝나고, 못 알아채면 5시 52분에 다시 만난다.
   function chicken() {
     const got = item.said
     show(
@@ -117,14 +124,14 @@ function deadlineView(item) {
       T(got ? '{이름}' : '{짝}'),
       T(
         got
-          ? '“두 장이다. 이제 진짜 두 장.” {아이}이/가 접수증을 나란히 붙이고 사진을 찍었다.'
-          : '“끝났다! 치킨 시키자.” {짝}은/는 벌써 배달 앱을 열었다. {아이}은/는 접수증을 냉장고에 붙이고 있었다. 한 장이었다.',
+          ? '“다 있다. 이제 진짜 다 냈다.” {아이}이/가 접수증을 나란히 붙이고 사진을 찍었다.'
+          : '“끝났다! 치킨 시키자.” {짝}은/는 벌써 배달 앱을 열었다. {아이}은/는 접수증을 냉장고에 붙이고 있었다. 한 장이 모자랐다.',
       ),
       '',
       K.stay(item),
     )
     write(
-      K.head(tag, got ? '두 번째 번호도 나왔다' : '치킨부터 시킬까?') +
+      K.head(tag, got ? '마지막 번호도 나왔다' : '치킨부터 시킬까?') +
         clock(got ? 1032 : 1028, 1080) +
         sheets([
           [soon, '접수됐다. 번호가 나왔다', 'ok'],
@@ -133,10 +140,10 @@ function deadlineView(item) {
     )
     const options = texts([
       {
-        say: '“접수증이 왜 한 장이야?”',
+        say: '“접수증 한 장이 비는데?”',
         cost: '',
-        fx: '신뢰+3 부부+2 스트레스-2',
-        then: '셋이 동시에 {남은곳} 창을 봤다. 저장만 해 놓고 돈을 안 냈다. 5시 12분에 번호를 받고 나서 치킨을 시켰다. 한 시간 걸린다고 했다. 한 시간쯤은 괜찮았다.',
+        fx: '신뢰+3 부부+2 현금-2',
+        then: '셋이 동시에 {남은곳} 창을 봤다. 저장만 해 놓고 돈을 안 냈다. 5시 12분에 번호를 받고 나서 치킨을 시켰다. 여섯 시 넘어서 온다고 했다. 이제 그래도 괜찮았다.',
       },
       {
         say: '“두 마리 시켜. 오늘은 그래도 돼.”',
@@ -146,8 +153,8 @@ function deadlineView(item) {
       },
       {
         say: '“6시까지면 멀었네. 먹고 마저 하자.”',
-        cost: '치킨은 한 시간쯤 걸린대요.',
-        fx: '현금-4 피로-2',
+        cost: '치킨은 5시 40분쯤 온대요.',
+        fx: '현금-2 피로-2',
         step: 'awake',
       },
     ])
@@ -160,7 +167,7 @@ function deadlineView(item) {
       { place: 'desk', who: 'family', face: 'startled', tone: 'upset' },
       T('{이름}'),
       T(
-        '5시 52분에 {아이}이/가 방에서 뛰어나왔다. “{남은곳} 안 냈잖아!” 셋 다 한 손에 닭다리를 들고 있었다.',
+        '5시 52분에 {아이}이/가 벌떡 일어났다. “{남은곳} 안 냈잖아!” 셋 다 치킨을 한 조각씩 들고 있었다.',
       ),
       '',
       K.stay(item),
@@ -345,7 +352,7 @@ function deadlineView(item) {
     )
     K.music(won ? 'warm' : 'sad')
     write(
-      K.head(tag + ', 오후 6시', won ? '두 번째 번호도 나왔다' : '한 장을 못 냈다') +
+      K.head(tag + ', 오후 6시', won ? '마지막 번호도 나왔다' : '한 장을 못 냈다') +
         K.chips(item.fx) +
         sheets([
           [soon, '접수됐다. 번호가 나왔다', 'ok'],
@@ -353,7 +360,7 @@ function deadlineView(item) {
         ]) +
         (won
           ? ''
-          : K.small('안 낸 원서라 돈은 나가지 않아요. 나머지 ' + K.count[left] + ' 장은 그대로 내요.')),
+          : K.small('안 낸 원서라 돈은 나가지 않아요. 나머지 ' + K.count[left] + ' 장은 잘 들어갔어요.')),
     )
     if (won) return K.turn(K.foot(btn('이제 숨을 쉰다', finish, 'gold primary wide')))
     K.words(

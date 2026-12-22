@@ -404,7 +404,8 @@ const { seasonView, seasonSheet } = (() => {
   const blame = {
     성적: (f, last) => (f.total < 2 ? '성적이 제자리예요' : last ? '성적이 가장 더디게 올라요' : f.total < 6 && '성적은 천천히 올라요'),
     돈: (f, last) => (f.net <= -5 ? `한 달에 ${-f.net}만 원 모자라요` : last && '돈이 가장 많이 들어요'),
-    피로: (f) => (f.after.피로 >= 72 ? '쓰러질 만큼 지쳐요' : f.after.피로 >= danger ? '많이 지쳐요' : f.change.피로 >= 4 && '더 피곤해져요'),
+    피로: ({ after, change }) =>
+      after.피로 >= 72 ? '쓰러질 만큼 지쳐요' : after.피로 >= danger ? '많이 지쳐요' : change.피로 >= 4 && '더 피곤해져요',
     스트레스: (f) => f.change.스트레스 >= 4 && '스트레스가 쌓여요',
     의욕: (f) => f.change.열정 <= -3 && '의욕이 떨어져요',
     신뢰: (f) => f.change.신뢰 <= -2 && '{아이}과/와 멀어져요',
@@ -420,21 +421,24 @@ const { seasonView, seasonSheet } = (() => {
     const kind = slotOf(),
       list = cardsOf()
     if (passed() || (kind === 'role' && !v.board)) return []
-    const seen = list.map((c) => ahead({ keep: false, ...(kind === 'dir' ? { dir: c.key, board: boardOf(c.key) } : { role: c.key }) })),
+    const pickOf = (key) => (kind === 'dir' ? { dir: key, board: boardOf(key) } : { role: key }),
+      seen = list.map((c) => ahead({ keep: false, ...pickOf(c.key) })),
       marks = seen.map(marksOf),
       keys = Object.keys(marks[0]),
       usual = Object.fromEntries(keys.map((k) => [k, sum(marks.map((m) => m[k])) / marks.length]))
     return seen.map((f, i) => {
       const edge = (k) => marks[i][k] - usual[k],
         find = (words, sign) => {
-          for (const k of keys.filter((k) => words[k] && edge(k) * sign > 0).sort((a, b) => (edge(b) - edge(a)) * sign)) {
+          const strong = keys.filter((k) => words[k] && edge(k) * sign > 0)
+          for (const k of strong.sort((a, b) => (edge(b) - edge(a)) * sign)) {
             const text = words[k](f, marks.every((m) => m[k] * sign <= marks[i][k] * sign))
             if (text) return say(text)
           }
         }
       // 지쳐서 배운 게 새는 집에는 공부에 힘준다는 카드도 성적이 오른다고 적지 않는다.
       const plain = list[i].key === 'study' && f.total < 3.2 && '학원 진도는 따라가요'
-      const good = kind === 'dir' ? find(praise, 1) || plain : myGood[list[i].key] && say(myGood[list[i].key](f))
+      const mine = myGood[list[i].key],
+        good = kind === 'dir' ? find(praise, 1) || plain : mine && say(mine(f))
       return { good, bad: find(blame, -1) }
     })
   }
@@ -457,7 +461,8 @@ const { seasonView, seasonSheet } = (() => {
       late = mine && forgotten(),
       more = []
     // 내 차례에는 내가 미룬 일을, 아이 차례에는 아이 말을 안 들어준 것을 먼저 말한다.
-    if (mine && hard() && !easing()) more.push(hard().name + particle(hard().name, '을/를') + ' 모르고 지나치면 두 계절을 가요.')
+    if (mine && hard() && !easing())
+      more.push(hard().name + particle(hard().name, '을/를') + ' 모르고 지나치면 두 계절을 가요.')
     if (late && late.key !== v.role) more.push(say(longAgo(late.since) + ' ' + neglect[late.key]))
     if (!v.sheet && !heart().heard) {
       const n = s.unheard + 1
@@ -634,8 +639,11 @@ const { seasonView, seasonSheet } = (() => {
     tone: away() ? alone : partnerTone(),
   })
   // 고르기 전에 마주 앉은 얼굴. 지친 아이가 웃으며 앉아 있지 않는다.
-  const nowFace = () =>
-    passed() ? 'giggle' : s.turn === 120 ? 'quiet' : s.피로 >= danger ? 'sleepy' : s.스트레스 >= 60 ? 'uneasy' : s.신뢰 < 35 ? 'quiet' : 'home'
+  function nowFace() {
+    if (passed()) return 'giggle'
+    if (s.turn === 120) return 'quiet'
+    return s.피로 >= danger ? 'sleepy' : s.스트레스 >= 60 ? 'uneasy' : s.신뢰 < 35 ? 'quiet' : 'home'
+  }
   function speak() {
     if (v.step === 'me') bubble('partner', partnerName(), askPartner())
     else bubble('child', say('{아이}'), passed() ? winter[v.o.wish.dir].wish : v.o.wish.text)
@@ -647,12 +655,13 @@ const { seasonView, seasonSheet } = (() => {
   function cardHtml(raw, i) {
     const c = words(raw),
       fact = v.facts[i] || {},
+      wishWord = cardWords[stage(s)][Math.floor(s.turn / 3) % 4],
       kind = slotOf(),
       was = repeats() && v.o.now[kind] === c.key,
       late = kind === 'role' && !passed() && c.since > 5,
       helps = eases(kind, c.key)
     const body = `
-      ${c.wished ? `<span class="sn-peek">${face('child', 'giggle', 52)}<em>${cardWords[stage(s)][Math.floor(s.turn / 3) % 4]}</em></span>` : ''}
+      ${c.wished ? `<span class="sn-peek">${face('child', 'giggle', 52)}<em>${wishWord}</em></span>` : ''}
       ${was ? `<span class="sn-was">지난${pastSeason()}</span>` : ''}
       ${late ? `<span class="sn-was sn-late" data-late="${c.since > 8 ? 2 : 1}">${longAgo(c.since)} 미룸</span>` : ''}
       <span class="sn-pic">${art(c.key)}</span>
@@ -730,7 +739,8 @@ const { seasonView, seasonSheet } = (() => {
     if (!key) return `<span class="sn-day" data-kind="none"><i>${weekdays[d]}</i><b>?</b></span>`
     const [a, b = ''] = shortName(key),
       off = finished(s) || v.still || locked(d)
-    const body = `<i>${weekdays[d]}</i>${pic(locked(d) ? 'academy' : slotIcon(key), 28)}<b>${a}</b><small>${b}</small>`
+    const art = pic(locked(d) ? 'academy' : slotIcon(key), 28),
+      body = `<i>${weekdays[d]}</i>${art}<b>${a}</b><small>${b}</small>`
     const name = 'sn-day' + (pop ? ' pop' : ''),
       look = `data-kind="${locked(d) ? 'lesson' : kindOf(key)}" style="--d:${d}"`
     if (off) return `<span class="${name}" ${look}>${body}</span>`
@@ -755,9 +765,10 @@ const { seasonView, seasonSheet } = (() => {
     }
     // 재수 학원비는 저녁마다 매긴 값에 들어 있지 않아 따로 더한다.
     const again = year(s) >= 10 && !passed(),
-      cost = v.board ? boardCost(s, board) + (again ? s.repeatFee : 0) : 0
+      cost = v.board ? boardCost(s, board) + (again ? s.repeatFee : 0) : 0,
+      label = !again ? '학원비 한 달' : phone() ? '재수하는 데 한 달' : '재수 비용까지 한 달'
     box.querySelector('.sn-cost').innerHTML = v.board
-      ? `<span>${!again ? '학원비 한 달' : phone() ? '재수하는 데 한 달' : '재수 비용까지 한 달'} </span>${cost ? cost.toLocaleString('ko-KR') + '만 원' : '0원'}`
+      ? `<span>${label} </span>${cost ? cost.toLocaleString('ko-KR') + '만 원' : '0원'}`
       : ''
     const back = box.querySelector('.sn-back')
     back.hidden = !v.board || sameBoard(v.board, plannedBoard())
@@ -811,13 +822,14 @@ const { seasonView, seasonSheet } = (() => {
       third = none ? [] : type === 'hobby' ? [1, 2, 3, 4, 5] : subjectsFor(type)
     const cost = slotCost(s, now),
       price = cost ? ` 한 달 ${cost}만 원.` : '',
-      swap = swapLine()
+      swap = swapLine(),
+      told = swap ? `<span class="sn-swap">${swap}</span>` : kindLines[type]
     fill(
       box,
       `<div class="sn-trayhead"><h2>${weekdays[v.day]}요일 저녁에는</h2><span>다른 요일을 눌러도 돼요.</span></div>
       <div class="sn-kinds">${kinds.filter((t) => t !== 'live' || stage(s) > 1).map(kind).join('')}</div>
       <div class="sn-subs" style="--n:${third.length || 6}">${third.map(sub).join('')}</div>
-      <p class="sn-tell" role="status"><b>${slotName(s, now, true)}</b>${price} ${swap ? `<span class="sn-swap">${swap}</span>` : kindLines[type]}</p>`,
+      <p class="sn-tell" role="status"><b>${slotName(s, now, true)}</b>${price} ${told}</p>`,
     )
   }
   // 바꾸기 전과 견주는 한 줄. 무엇이 나아지고 무엇을 치르는지 말한다.
@@ -835,7 +847,8 @@ const { seasonView, seasonSheet } = (() => {
       less = gap.filter(([, g]) => g <= -0.2),
       tired = b.after.피로 - a.after.피로,
       cost = boardCost(s, v.board) - boardCost(s, v.was)
-    const learn = [more.length && names(more) + ' 더 늘', less.length && names(less) + ' 덜 늘'].filter(Boolean).join('고 '),
+    const both = [more.length && names(more) + ' 더 늘', less.length && names(less) + ' 덜 늘'],
+      learn = both.filter(Boolean).join('고 '),
       body = Math.abs(tired) >= 2 ? (tired > 0 ? '더' : '덜') + ' 피곤' : '',
       money = cost ? `한 달에 ${Math.abs(cost)}만 원 ${cost > 0 ? '더' : '덜'} 들어요.` : ''
     if (!learn && !body) return money ? '바꾸기 전과 달라지는 건 돈뿐이에요. ' + money : '바꾸기 전과 거의 같아요.'
@@ -959,7 +972,16 @@ const { seasonView, seasonSheet } = (() => {
   // ── 지난 계절 ───────────────────────────────────────
   // 숫자를 읽기 전에 식구들 얼굴이 지난 석 달을 먼저 말한다.
   const familyFace = (r) =>
-    r.신뢰 <= -5 && s.turn !== 120 ? 'sulky' : s.피로 >= 50 ? 'sleepy' : r.신뢰 >= 5 && s.신뢰 >= 50 && s.turn !== 120 ? 'cheer' : 'home'
+    // 재수를 시작하는 달에는 뿌루퉁하지도 신나지도 않는다.
+    s.피로 >= 50 && r.신뢰 > -5
+      ? 'sleepy'
+      : s.turn === 120
+        ? 'home'
+        : r.신뢰 <= -5
+          ? 'sulky'
+          : r.신뢰 >= 5 && s.신뢰 >= 50
+            ? 'cheer'
+            : 'home'
   // 얼마 전에 한 말은 다른 말이 떨어질 때까지 미룬다. 무슨 말을 했는지는 방향을 정할 때 적어 둔다.
   function freshWant(list) {
     const old = (s.wantSaid || []).filter((w) => list.includes(w)),
@@ -981,7 +1003,11 @@ const { seasonView, seasonSheet } = (() => {
     const five = Math.round(r.five),
       got = r.five < 0 ? '오히려 내려갔어요' : five < 1 ? '1점도 안 올랐어요' : five + '점 올랐어요',
       leak = r.five < 4 && s.피로 >= danger
-    return `<p class="sn-worth" data-bad="${r.five < 4 ? 1 : ''}">${pic('현금', 24)}<span>학원비 <b>${size(r.paid)}만 원</b>을 냈고, 다섯 과목을 다 합쳐 <b>${got}</b>.${leak ? ' 너무 지쳐서 배워도 남지 않아요.' : ''}</span></p>`
+    return (
+      `<p class="sn-worth" data-bad="${r.five < 4 ? 1 : ''}">${pic('현금', 24)}<span>` +
+      `학원비 <b>${size(r.paid)}만 원</b>을 냈고, 다섯 과목을 다 합쳐 <b>${got}</b>.` +
+      `${leak ? ' 너무 지쳐서 배워도 남지 않아요.' : ''}</span></p>`
+    )
   }
   function reportHtml(r) {
     const [sub, grown] = r.best
@@ -1007,7 +1033,7 @@ const { seasonView, seasonSheet } = (() => {
       <ul class="sn-tiles">
         ${
           grew
-            ? tileOf(best, '많이 오른 과목', subjectName(sub) + ' ▲ ' + Math.round(grown), '지금 ' + place, grown, false, 0)
+            ? tileOf(best, '많이 오른 과목', `${subjectName(sub)} ▲ ${Math.round(grown)}`, '지금 ' + place, grown, false, 0)
             : tileOf(best, '다섯 과목 성적', '그대로', subjectName(sub) + ' ' + place, 0, false, 0)
         }
         ${tileOf(pic('heart', 40), say('{아이}과/와 나 사이'), move(r.신뢰), now('신뢰'), r.신뢰, false, 1)}
@@ -1047,7 +1073,8 @@ const { seasonView, seasonSheet } = (() => {
     const vows = typeof rulesOf === 'function' && !passed() ? rulesOf(s).sort((a, b) => a.left - b.left) : []
     if (!vows.length) return ''
     const one = ({ say, left }) => `${say} <i>(${count[left] ? count[left] + ' 달' : '1년 넘게'} 남음)</i>`
-    return `<p class="sn-vow"><b>지키는 약속</b> ${vows.slice(0, 2).map(one).join(', ')}${vows.length > 2 ? ' 말고도 하나 더' : ''}</p>`
+    const rest = vows.length > 2 ? ` 말고도 ${vows.length - 2}개 더` : ''
+    return `<p class="sn-vow"><b>지키는 약속</b> ${vows.slice(0, 2).map(one).join(', ')}${rest}</p>`
   }
 
   // ── 화면 ────────────────────────────────────────────

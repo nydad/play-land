@@ -1988,7 +1988,7 @@ const {
     )
     return `<ul class="fp-marks" style="--n:${rows.length}">${cards.join('')}</ul>`
   }
-  const counts = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
+  const counts = ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
   // 많이 알수록 고른 일이 틀어질 확률이 준다(calendar.js 의 riskOf).
   const rumors = [
     [80, '{이웃} 엄마가 나한테 물어봐요'],
@@ -2010,13 +2010,14 @@ const {
   function pageSchool(s) {
     const now = thisMonth(s),
       soon = comingUp(s, now.length ? 5 : 6)
-    // 학교 일에는 안 들어 있어도 가족 판이 ‘다음 고비’로 세는 모의고사는 여기에도 적는다.
+    // 학교 일에는 안 들어 있어도 가족 판이 세는 모의고사와 졸업식은 여기에도 적는다.
     const end = soon.at(-1)?.turn ?? 0
     for (const [turn, name] of milestones) {
-      if (turn <= s.turn || turn > end || !name.includes('모의고사')) continue
+      const word = ['모의고사', '졸업식'].find((w) => name.includes(w))
+      if (!word || turn <= s.turn || turn > end) continue
       const row = soon.find((r) => r.turn === turn)
-      if (!row) soon.push({ turn, month: stamp({ turn }), names: ['모의고사'] })
-      else if (!row.names.some((n) => plain(n).includes('모의고사'))) row.names.unshift('모의고사')
+      if (!row) soon.push({ turn, month: stamp({ turn }), names: [word] })
+      else if (!row.names.some((n) => plain(n).includes(word))) row.names.unshift(word)
     }
     soon.sort((a, b) => a.turn - b.turn).splice(now.length ? 5 : 6)
     if (now.length) soon.unshift({ turn: s.turn, month: stamp(s), names: now })

@@ -940,6 +940,7 @@ const { home, prologue, help } = (() => {
       pins =
         typeof bookmarks === 'function' && typeof bookmarkKey !== 'undefined' ? read(bookmarkKey, []) : [],
       note = typeof homeNote === 'function' ? homeNote() : '',
+      warn = note && `<p class="st-note" role="status">${note}</p>`,
       spare = pins.some(Boolean) || (typeof previousKey !== 'undefined' && read(previousKey)),
       wall = typeof wallCount === 'function' ? wallCount() : null
     $('nav').innerHTML =
@@ -985,7 +986,7 @@ const { home, prologue, help } = (() => {
             }</small></span>`,
             () => wipe(() => stepName('')),
             'st-go' + (old ? '' : ' st-first'),
-          )}<div class="st-more">${more.join('')}</div>${note ? `<p class="st-note" role="status">${note}</p>` : ''}</div>
+          )}<div class="st-more">${more.join('')}</div>${warn}</div>
         </div>
       </div>`,
     )
@@ -1440,7 +1441,8 @@ const { home, prologue, help } = (() => {
       (v, i) =>
         `<button type="button" class="st-home" data-home="${i}"><span class="st-photo"><canvas></canvas>${
           i === 1 ? '<em>처음이면 여기</em>' : ''
-        }<q class="st-quip">${homeWords()[i]}</q></span><span class="st-words"><b>${v.name}</b><span class="st-tag">${v.tag}</span>
+        }<q class="st-quip">${homeWords()[i]}</q></span>
+          <span class="st-words"><b>${v.name}</b><span class="st-tag">${v.tag}</span>
           <span class="st-purse"><span><i>월급</i>${sum(v.salary[0] + v.salary[1])}</span>
             <span><i>통장</i>${sum(v.bank)}<canvas aria-hidden="true"></canvas></span></span>
           <span class="st-pros"><i class="up">▲</i>${v.good}</span>
@@ -2087,7 +2089,8 @@ const { home, prologue, help } = (() => {
       shot = scenery(sheet, +cell)
     // 사진은 저마다 찍은 철이 다르다. 삼월에 시작하는 집이라 봄 잎으로 바꾼 그림을 위에 덮는다.
     const tint = c.nextElementSibling
-    if (tint && shot && typeof photo === 'function') tint.style.cssText = photo.css(sheet + ':' + (+cell + 1), START)
+    if (tint && shot && typeof photo === 'function')
+      tint.style.cssText = photo.css(sheet + ':' + (+cell + 1), START)
     c.width = shot ? 553 : PW
     c.height = shot ? 310 : PH
     const g = c.getContext('2d')

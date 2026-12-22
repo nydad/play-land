@@ -295,7 +295,7 @@ export class Prince {
     if (this.given) {
       // 왕과 발판의 말풍선 오른쪽 옆에 띄운다(접시 수를 가리지 않게)
       const p = g.player;
-      this.position.set(p.x + 1.9, DECK_Y, p.z);
+      this.position.set(p.x + 2.4, DECK_Y, p.z);
       this.say(`+${this.given}접시`);
     }
     this.avatar.cheer(1.2);

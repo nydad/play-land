@@ -284,8 +284,20 @@ function endWeek(beat) {
   next()
 }
 // 일이 찾아오는 순간. 화면이 바뀌기 전에 소리와 표시가 먼저 온다.
+// 말을 거는 일은 누가 먼저 부르는지에 맞춘다. 부르는 사람이 없는 장면은 '어?' 하고 멈춘다.
+const callers = {
+  partner: '{짝}이/가 부른다',
+  partnerOnly: '{짝}이/가 있다',
+  grandma: '할머니가 부르신다',
+  grandmaMe: '할머니가 부르신다',
+  boss: '부장님이 부른다',
+  moms: '누가 말을 건다',
+  doctor: '진료실에서 부른다',
+  couple: '어?',
+  meOnly: '어?',
+}
 const alarmWords = {
-  talk: ['talk', 'talk', (z) => tell(z, '{아이}이/가 부른다')],
+  talk: ['talk', 'talk', (z, who) => tell(z, callers[who] || '{아이}이/가 부른다')],
   bell: ['bell', 'bell', () => '초인종이 울렸다'],
   phone: ['phone', 'phone', () => '전화가 왔다'],
   chat: ['chat', 'chat', () => '카톡!'],
@@ -299,7 +311,9 @@ const alarmWords = {
 function arrive(item) {
   const e = item.kind === 'story' ? storyOf(item.id) : null
   const [pic, noise, words] = alarmWords[e?.alarm || (e ? 'talk' : 'calendar')] || alarmWords.talk
-  const text = item.kind === 'season' ? seasons[seasonOf(s)] + '이 왔다' : e ? words(s) : agendaNames[item.kind] || words(s)
+  const who = typeof e?.who === 'function' ? e.who(s) : e?.who
+  const text =
+    item.kind === 'season' ? seasons[seasonOf(s)] + '이 왔다' : e ? words(s, who) : agendaNames[item.kind] || words(s)
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
   $('stamp').innerHTML = `<div class="fl-alarm${e?.crisis || e?.big ? ' hot' : ''}">${icon(pic, 34)}<b>${text}</b></div>`
   sfx(noise)

@@ -34,7 +34,7 @@ const grades = ['초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', 
 const keyText = {
   place:
     'living room roomDay desk kitchen kitchenNight door shutDoor dinner paper chat fridge screen street academy academyDesk carsNight carFront carBack wayHome shadows umbrella studyCafe liveClass busStop subway playground river riverBike snack store library pharmacy clinic hospital er office bank pcRoom elevator moving grandma train airport moms gate classroom meeting hallway lab field club cafeteria nurse gym hall counsel tripBus editRoom examRoom interviewRoom dawn lunchbox graduation univ univSpring dorm bootcamp temple cathedral church',
-  who: 'me child partner couple meOnly partnerOnly family friend crush teacher teacherMe teacherM tutor grandma grandmaMe choi moms boss neighborDad doctor none',
+  who: 'me child partner couple meOnly partnerOnly family friend crush teacher teacherMe teacherM tutor rival grandma grandmaMe choi moms boss neighborDad doctor none',
   face: 'home school uneasy sulky sleepy giggle focus quiet cheer proud startled shy',
   tone: 'smile listen tired awkward tears nag call upset',
   alarm: 'talk bell phone chat letter knock calendar pay academy alert',
@@ -150,6 +150,28 @@ function sampleState(turn, i) {
     partner: { mode: 'care', label: '저녁 챙기기', line: '' },
     commute: 12,
   }
+}
+// 조건과 글이 읽는 앞일을 찾아서, 그 일을 겪은 집과 겪지 않은 집을 섞어 만든다.
+function readsOf(e) {
+  const parts = [e.if, e.text, e.lines, ...(e.pick || []).flatMap((p) => [p.then, p.no, p.risk?.then, p.risk?.p])]
+  const code = parts.filter((f) => typeof f === 'function').join(' ')
+  const grab = (re) => [...code.matchAll(re)].map((m) => m[1])
+  return {
+    seen: [...new Set([...grab(/seen\??\.?\['([^']+)'\]/g), ...grab(/seen\.(\w+)/g)])],
+    flags: [...new Set([...grab(/on\(\w+, '([^']+)'\)/g), ...grab(/flags\??\.([\w가-힣]+)/g), ...grab(/flags\['([^']+)'\]/g)])],
+  }
+}
+function livedState(turn, i, { seen, flags }) {
+  const s = sampleState(turn, i),
+    coin = (k) => (Math.abs(Math.sin(i * 41.17 + k * 9.73 + turn)) * 1000) % 1 < 0.5
+  seen.forEach((id, k) => coin(k) && (s.seen[id] = turn - 2 - (k % 5)))
+  // met 은 앞에 키운 아이가 겪은 일의 목록이라 따로 둔다.
+  flags.forEach((name, k) => name !== 'met' && coin(k + 50) && (s.flags[name] = true))
+  if (turn >= 116 && i % 3 === 1) s.registered = 0
+  if (turn >= 120) s.repeatMode = i % 4
+  if (i % 5 === 2) s.board = ['academy:1', 'academy:0', 'tutor:2', 'live:1', 'self:1', 'hobby:3', 'family']
+  if (i % 7 === 3) s.부부 = 30
+  return s
 }
 const prelude = `
 const skills = ['국어','수학','영어','사회','과학','표현']
@@ -299,6 +321,18 @@ for (const file of files.filter((f) => f !== 'feed.js')) {
     else if (plain(e.title).length > 18) warns.push(`${at}: 제목이 길다 '${e.title}'`)
     const states = turns.filter((t) => t != null).slice(0, 12).flatMap((t) => [0, 1, 2, 3].map((i) => sampleState(t, i)))
     if (!states.length) states.push(sampleState(40, 1))
+    // 앞 이야기를 겪은 집도 본다. 그래야 한 번만 나오는 글까지 다 읽는다.
+    const reads = readsOf(e),
+      lived = turns.filter((t) => t != null).slice(0, 12)
+    if (lived.length) for (let i = 0; i < 160; i++) states.push(livedState(lived[i % lived.length], i, reads))
+    const fit = states.filter((s) => {
+      try {
+        return !e.if || e.if(s)
+      } catch {
+        return false
+      }
+    })
+    const readers = fit.length ? fit.slice(0, 60) : states.slice(0, 8)
     let possible = 0
     for (const s of states) {
       try {
@@ -312,7 +346,7 @@ for (const file of files.filter((f) => f !== 'feed.js')) {
     if (e.week != null && ![0, 1, 2, 3, 'before', 'exam', 'after'].includes(e.week)) errors.push(`${at}: week '${e.week}'`)
     if (e.if && !possible) warns.push(`${at}: 표본 상태에서 조건이 한 번도 맞지 않았다`)
     const seenText = new Set()
-    for (const s of states.slice(0, 8)) {
+    for (const s of readers) {
       let text
       try {
         text = typeof e.text === 'function' ? e.text(s) : e.text
@@ -367,7 +401,8 @@ for (const file of files.filter((f) => f !== 'feed.js')) {
         costless++
         warns.push(`${w}: 잃는 것이 없다 (${p.fx})`)
       }
-      for (const s of states.slice(0, 6)) {
+      const told = new Set()
+      for (const s of readers) {
         let then
         try {
           then = typeof p.then === 'function' ? p.then(s) : p.then
@@ -375,7 +410,8 @@ for (const file of files.filter((f) => f !== 'feed.js')) {
           errors.push(`${w}: then 함수 오류 — ${err.message}`)
           break
         }
-        checkText(`${w} then`, then, 40, 150)
+        if (!told.has(then)) checkText(`${w} then`, then, 40, 150)
+        told.add(then)
         if (typeof p.then !== 'function') break
       }
       for (const n of ['face', 'tone', 'who', 'place', 'mini']) checkKey(w, n, p[n])
@@ -397,11 +433,18 @@ for (const file of files.filter((f) => f !== 'feed.js')) {
       }
       if (p.risk) {
         checkFx(`${w} risk.fx`, p.risk.fx)
-        const s = states[0],
-          prob = typeof p.risk.p === 'function' ? p.risk.p(s) : p.risk.p
-        if (!(prob >= 0 && prob <= 1)) errors.push(`${w}: risk.p ${prob}`)
-        const then = typeof p.risk.then === 'function' ? p.risk.then(s) : p.risk.then
-        checkText(`${w} risk.then`, then, 40, 150)
+        for (const n of ['face', 'tone', 'who', 'place', 'mini']) checkKey(`${w} risk`, n, p.risk[n])
+        const bad = new Set()
+        for (const s of readers) {
+          const prob = typeof p.risk.p === 'function' ? p.risk.p(s) : p.risk.p
+          if (!(prob >= 0 && prob <= 1)) {
+            errors.push(`${w}: risk.p ${prob}`)
+            break
+          }
+          const then = typeof p.risk.then === 'function' ? p.risk.then(s) : p.risk.then
+          if (!bad.has(then)) checkText(`${w} risk.then`, then, 40, 150)
+          bad.add(then)
+        }
       }
     })
     if (new Set(e.pick.map((p) => p.mark)).size === 1) warns.push(`${at}: 두 선택의 방식(mark)이 같다`)

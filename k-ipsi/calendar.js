@@ -176,18 +176,23 @@ function poolPick(s, taken, salt) {
 // 정해진 달의 이야기도 집마다 다 오지는 않는다. 그래야 둘째 아이의 십 년이 첫째와 다르다.
 // 크게 걸린 일과 재수하는 해의 일은 언제나 온다. 전에 겪은 이야기는 덜 온다.
 const arcs = ['할머니', '이웃', '친구', '직장']
+// 어느 집이든 겪는 날. 둘째 아이 때도 빠지지 않는다.
+const everyHome = ['a-assign', 'a-graduation', 'b-exam-low', 'b-exam-mid', 'b-exam-high', 'c-fork', 'e-eve', 'e-graduation']
 function comesTo(s, e) {
   const met = s.flags.met || []
   if (e.arc) {
-    // 여러 해 이어지는 갈래는 통째로 오거나 통째로 빠진다. 넷 가운데 하나가 빠지고, 겪어 본 갈래부터 빠진다.
+    // 여러 해 이어지는 갈래는 통째로 오거나 통째로 빠진다. 넷 가운데 하나가 빠지고, 다 겪어 본 집은 둘이 빠진다.
     if (!arcs.includes(e.arc)) return true
+    const known = arcs.filter((arc) => met.some((id) => storyOf(id)?.arc === arc))
     const rank = (arc) =>
       // 남해 집에는 같은 동 이웃이 없다.
-      arc === '이웃' && s.area === 5 ? -1 : roll(s, 'arc/' + arc, 0) + (met.some((id) => storyOf(id)?.arc === arc) ? 0 : 1)
-    return e.arc !== [...arcs].sort((a, b) => rank(a) - rank(b))[0]
+      arc === '이웃' && s.area === 5 ? -1 : roll(s, 'arc/' + arc, 0) + (known.includes(arc) ? 0 : 1)
+    const gone = [...arcs].sort((a, b) => rank(a) - rank(b)).slice(0, known.length > 2 ? 2 : 1)
+    return !gone.includes(e.arc)
   }
-  if (e.big || e.must || year(s) >= 10) return true
-  return roll(s, 'comes/' + e.id, 0) < (met.includes(e.id) ? 0.25 : 0.6)
+  if (e.must || year(s) >= 10) return true
+  if (e.big) return !met.includes(e.id) || everyHome.includes(e.id) || roll(s, 'comes/' + e.id, 0) < 0.45
+  return roll(s, 'comes/' + e.id, 0) < (met.includes(e.id) ? 0.2 : 0.55)
 }
 // 한 달에 멈춰 서는 횟수의 목표. 고3은 원서와 시험이 몰려 저절로 바쁘다.
 const stopsWanted = (s) => (year(s) >= 10 ? 1.9 : year(s) === 9 ? 2.1 : 1.55)
@@ -433,7 +438,7 @@ function openStory(s, item) {
     form: e.form || 'scene',
     lines: (lines || []).map((l) => (Array.isArray(l) ? [tell(s, l[0]), typeof l[1] === 'number' ? l[1] : tell(s, l[1])] : tell(s, l))),
     place: e.place,
-    tag: e.tag || '',
+    tag: tell(s, e.tag || ''),
     who: e.who,
     face: e.face || '',
     tone: e.tone || '',
@@ -547,7 +552,7 @@ function choose(s, item, i) {
     who: r.who || p.who || e.who,
     place: r.place || p.place || e.place,
     // 자리를 옮기지 않았으면 처음 장면의 이름표를 그대로 쓴다.
-    tag: r.tag || p.tag || (r.place || p.place ? '' : e.tag || ''),
+    tag: tell(s, r.tag || (slipped && r.place ? '' : p.tag) || (r.place || p.place ? '' : e.tag) || ''),
   }
 }
 // 큰 고비. 한 달에 하나, 나쁜 일이 연달아 덮치지는 않게 한다. 반가운 일(level 1)은 띄엄띄엄 와야 반갑다.
@@ -570,7 +575,9 @@ function findCrisis(s) {
   const worst = Math.max(...ready.map((e) => e.level || 1))
   const same = ready.filter((e) => (e.level || 1) === worst),
     fresh = same.filter((e) => s.seen[e.id] == null),
-    pool = fresh.length ? fresh : same
+    // 앞에 키운 아이와 겪지 않은 고비가 있으면 그것부터 온다.
+    unmet = fresh.filter((e) => !s.flags.met?.includes(e.id)),
+    pool = [unmet, fresh, same].find((list) => list.length)
   return pool[Math.floor(roll(s, 'crisis/' + s.week) * pool.length)]
 }
 // 흐르는 화면에 부모가 한 달에 한 번 끼어드는 일

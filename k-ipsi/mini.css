@@ -918,10 +918,67 @@ button.mini-pedal.down {
 }
 .mini-listen > div {
   position: relative;
-  padding: 8px 8px 0;
   border: 3px solid #382d44;
   border-radius: 6px;
-  background: #cfe0d6;
+}
+/* 아이 얼굴. 고개를 숙이면 크게 당겨서 앞머리만 보이게 한다. */
+.mini-mug {
+  display: block;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--wall, #cfe0d6);
+}
+.mini-mug .mug {
+  display: block !important;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1;
+  background-color: transparent !important;
+  animation: mini-lift 0.3s ease-out;
+}
+.mini-mug.bow .mug {
+  transform: rotate(-8deg) scale(1.9) translateY(20%);
+  filter: brightness(0.86);
+  animation: mini-bow 0.26s ease-out;
+}
+.mini-mug.speak .mug {
+  animation: mini-speak 0.17s ease-in-out infinite alternate;
+}
+.night {
+  --wall: #a99fcb;
+}
+@keyframes mini-lift {
+  0% {
+    transform: rotate(-6deg) scale(1.6) translateY(16%);
+  }
+  70% {
+    transform: scale(1.05) translateY(-2%);
+  }
+}
+@keyframes mini-bow {
+  0% {
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes mini-speak {
+  to {
+    transform: translateY(-2.5%);
+  }
+}
+/* 면접: 제목 줄에 아이 얼굴을 둔다. */
+.mini-chair {
+  align-items: center;
+  gap: 10px;
+}
+.mini-chair i {
+  flex: none;
+  width: 58px;
+  border: 3px solid #382d44;
+  border-radius: 6px;
+}
+.mini-chair > span {
+  flex: 1;
 }
 .mini-listen .mini-line {
   min-height: 118px;
@@ -976,7 +1033,7 @@ button.mini-pedal.down {
   gap: 10px;
   margin-bottom: 14px;
 }
-.mini-poses span {
+.mini-poses > span {
   display: grid;
   grid-template-columns: 50px 1fr;
   align-items: center;
@@ -1351,7 +1408,10 @@ button.mini-bit.kept {
   .mini-ahead {
     display: none;
   }
-  .mini-reply button.itch {
+  .mini-reply button.itch,
+  .mini-mug .mug,
+  .mini-mug.bow .mug,
+  .mini-mug.speak .mug {
     animation: none;
   }
   .mini-lid g,

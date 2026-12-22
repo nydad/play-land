@@ -27,10 +27,19 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     `<div class="yr-ask ${cls}">${face(who, mood, size)}<p><q>“${text}”</q></p></div>`
   // 초등 0, 중학교 1, 고등학교 2. 재수도 고등학교 말투를 쓴다.
   const level = () => Math.min(2, stage(s))
+  // 판을 줄여야 할 만큼 낮은 화면인지. 큰 모니터에서는 game.js 가 키운 만큼을 빼고 잰다.
+  function measure() {
+    const root = document.documentElement,
+      tall = innerHeight / (parseFloat(getComputedStyle(root).getPropertyValue('--zoom')) || 1)
+    root.classList.toggle('yr-low', !narrow() && tall <= 860)
+    root.classList.toggle('yr-lower', !narrow() && tall <= 790)
+  }
+  addEventListener('resize', () => requestAnimationFrame(measure))
   let visit = 0
   // 화면을 통째로 쓴다. 모양은 data-view 를 보고 yearly.css 가 바꾼다.
   function enter(name, scene, date) {
     visit++
+    measure()
     show(scene, '', '', '', { view: 'yr-' + name, date })
     $('caption').innerHTML = ''
     write('')
@@ -67,7 +76,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       // 지금 있는 할머니 댁 그림은 창밖에 눈이 온다. 명절 그림이 새로 오기 전에는 밥상을 보여 준다.
       until: 'outing',
       spare: 'dinner',
-      look: '--zoom:1.36;--at:62% 100%',
+      look: '--yr-zoom:1.36;--yr-at:62% 100%',
     },
     { ad: '에어컨 공짜, 만화책 무제한', yes: '“회원증 챙겨.”', face: 'giggle' },
   ]
@@ -839,8 +848,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   }
   function townPic(i) {
     const here = arrived(townPics[i].split(':')[0]),
-      [zoom, at] = (!here && townCrops[i]) || [1, '50% 50%']
-    return pic(townPics[i], `--zoom:${zoom};--at:${at}`)
+      [near, at] = (!here && townCrops[i]) || [1, '50% 50%']
+    return pic(townPics[i], `--yr-zoom:${near};--yr-at:${at}`)
   }
   function moveView() {
     if (year(s) >= 9) return stayPut()

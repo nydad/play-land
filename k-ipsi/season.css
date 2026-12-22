@@ -1,9 +1,17 @@
 /* 방향 정하기: 카드 두 장과 일주일 저녁. #book 의 data-sn 이 지금 단계다(report hello pick react). */
+
+/* 큰 모니터에서는 흐르는 화면과 같은 비율로 커진다. 계절이 바뀔 때 화면이 줄었다 늘지 않는다. */
+@media (min-width: 811px) {
+  #book[data-view='season'],
+  dialog:has(.sn-sheet) {
+    zoom: var(--zoom, 1);
+  }
+}
 #book[data-sn='hello'][data-view='season'] #shell,
 #book[data-sn='pick'][data-view='season'] #shell {
   grid-template-columns: clamp(330px, 41%, 500px) minmax(0, 1fr);
   /* 키가 큰 화면에서는 조금 내려와 앉는다. 고르는 동안 높이가 달라져도 자리는 그대로다. */
-  padding-top: clamp(0px, (100vh - 800px) * 0.4, 150px);
+  padding-top: clamp(0px, (100vh / var(--zoom, 1) - 800px) * 0.4, 150px);
 }
 #book[data-view='season'] #time {
   left: 10px;
@@ -35,7 +43,7 @@
 #book[data-view='season']:is([data-sn='report'], [data-sn='react']) #shell {
   align-content: center;
   align-items: stretch;
-  min-height: calc(100vh - 176px);
+  min-height: calc(100vh / var(--zoom, 1) - 176px);
 }
 #book[data-view='season']:is([data-sn='report'], [data-sn='react']) #left {
   position: static;
@@ -282,7 +290,7 @@
 .sn-peek ~ .sn-was {
   top: 21px;
 }
-.sn-hand.deal .sn-card {
+.sn-hand .sn-card {
   animation: sn-deal 0.32s cubic-bezier(0.3, 1.4, 0.5, 1) backwards;
   animation-delay: calc(var(--i) * 55ms);
 }
@@ -1576,7 +1584,7 @@ body:has(dialog[open]) .sn-timer:after {
 dialog:has(.sn-sheet) {
   position: fixed;
   width: min(760px, calc(100% - 14px));
-  max-height: 94vh;
+  max-height: calc(94vh / var(--zoom, 1));
 }
 .sn-sheet {
   display: grid;
@@ -1702,16 +1710,19 @@ dialog:has(.sn-none) {
   }
   /* 글이 짧아도 단추는 늘 화면 맨 아래 같은 자리에 있다. */
   #book[data-view='season'] {
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
     padding-bottom: 0;
   }
   #book[data-view='season'][data-sn] #shell {
+    flex: 1;
     display: flex;
     flex-direction: column;
     align-items: stretch;
     align-content: normal;
     gap: 9px;
     padding-top: 0;
-    min-height: calc(100svh - 58px);
   }
   #book[data-view='season'] #left {
     display: contents !important;

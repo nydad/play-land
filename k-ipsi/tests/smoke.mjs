@@ -1,9 +1,9 @@
 // 처음 온 사람처럼 게임을 켜서 몇 달을 살아 본다. 게임 규칙은 모르고, 눈에 보이는 단추만 누른다.
 //   node tests/smoke.mjs [달 수=12]
-//     --from 고3-6    시작 화면을 건너뛰고 그달부터. 그 앞은 셈으로만 빨리 지나간다
+//     --from 고3-6    시작 화면을 건너뛰고 그달부터. 그 앞은 셈으로만 빨리 지나간다. 재수-3 처럼 재수도 된다
 //     --only 휴대폰   하나만. 보통은 PC, 휴대폰, 그리고 1.0 저장을 이어 하는 '예전 저장'을 나란히 돌린다
 //     --seconds 55    이만큼 지나면 간 데까지만 보고 끝낸다
-//     --seed 3        다른 집, 다른 손버릇으로
+//     --seed 3        다른 집, 다른 손버릇으로. 홀수는 졸업하고 짝수는 재수한다
 //     --built         빌드한 결과물로. 내용 보안 규칙까지 함께 본다
 //     --site          허브에 올릴 모양으로. 게임 목록으로 돌아가는 링크까지 함께 본다
 //     --url 주소      이미 떠 있는 게임으로
@@ -111,10 +111,10 @@ async function controls(w, p) {
   await w.shoot('흐르는-날')
   for (const name of ['수첩', '저녁 바꾸기']) {
     w.at(name)
-    if (!(await p.tapOn(name))) {
-      w.hint(`'${name}' 단추가 없다`)
-      continue
-    }
+    // 기숙 학원에 있는 해처럼 바꿀 수 없는 때에는 단추가 꺼져 있다.
+    const hit = await p.tapOn(name)
+    if (hit === false) w.wrong(`'${name}' 단추가 없다`)
+    if (!hit) continue
     await page.waitForTimeout(350)
     if (!(await opened())) {
       w.wrong(`'${name}' 을 눌러도 아무것도 열리지 않는다`)
@@ -123,9 +123,7 @@ async function controls(w, p) {
     await w.inspect()
     await w.shoot(name)
     // 갈피가 있으면 하나씩 넘겨 본다.
-    const tabs = pop.locator('[role=tab], [aria-pressed]')
-    for (let i = 1; name === '수첩' && i < Math.min(5, await tabs.count()); i++) {
-      await tabs.nth(i).click({ timeout: 3000 })
+    for (let i = 1; name === '수첩' && i < 5 && (await p.tapOn('', 'dialog[open] :is([role=tab], [aria-pressed])', i)); i++) {
       await page.waitForTimeout(300)
       await w.inspect()
       await w.shoot(`${name}-${i + 1}`)
@@ -214,7 +212,8 @@ async function live(w, p, until, share, stops) {
       await page.waitForTimeout(500)
       await w.shoot(label + (step ? '-' + (step + 1) : ''))
     }
-    await p.press()
+    // 마지막 가족회의에서 홀수 집은 졸업하고 짝수 집은 재수한다. 그래야 두 길을 다 본다.
+    await p.press(at.kind !== 'end' ? null : seed % 2 ? /에 간다|가지 않는다|입학한다/ : /한 해 더/)
     step++
     await page.waitForTimeout(40)
   }
@@ -223,12 +222,18 @@ async function live(w, p, until, share, stops) {
 async function reopen(w) {
   const { page } = w
   w.at('다시 열기')
-  const before = await page.evaluate(() => (save(), JSON.stringify(s)))
+  // 날짜가 흐르는 중에 닫을 수도 있다. 창이 닫히는 순간의 저장을 옆에 적어 두고 견준다.
+  await page.evaluate(() => {
+    save()
+    addEventListener('pagehide', () => sessionStorage.setItem('닫을 때', localStorage.getItem(slot)))
+  })
   await page.reload()
   await page.waitForTimeout(600)
   await w.inspect()
   await w.shoot('다시-연-첫-화면')
-  if ((await page.evaluate(() => localStorage.getItem(slot))) !== before) w.wrong('다시 열기만 했는데 저장한 내용이 달라졌다')
+  const [before, stored] = await page.evaluate(() => [sessionStorage.getItem('닫을 때'), localStorage.getItem(slot)])
+  if (!before) return w.wrong('닫을 때 저장된 것이 없다')
+  if (stored !== before) w.wrong('다시 열기만 했는데 저장한 내용이 달라졌다')
   const resume = page.getByRole('button', { name: /이어하기|이어서/ }).first()
   if (!(await resume.isVisible().catch(() => false))) return w.wrong('다시 열었는데 이어하기 단추가 없다')
   await resume.click()
@@ -271,8 +276,14 @@ async function play(w, p, url) {
   if (from)
     await page.evaluate(
       ([text, n]) => {
+        const turn = /^\d+$/.test(text) ? +text : turnOf(text)
         s = startFamily({ name: '하람', girl: n % 2, mom: 1 }, 20260301 + n)
-        fastForward(s, /^\d+$/.test(text) ? +text : turnOf(text))
+        fastForward(s, Math.min(turn, 119))
+        if (turn > 119) {
+          startRetake(s, n % 4)
+          issueMonth(s)
+          fastForward(s, turn)
+        }
         view = 'game'
         render()
       },

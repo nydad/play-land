@@ -219,7 +219,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       const first = entries[left]
       modal(
         first ? tell(recordFamily(first), '{아이} 옆에 누구를 놓을까요?') : '먼저 볼 이야기를 골라 주세요',
-        '<div class="stack bookRows">' +
+        '<div class="stack bookRows bookWide">' +
           entries
             .map((r, i) =>
               i === left

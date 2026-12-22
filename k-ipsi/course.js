@@ -32,7 +32,7 @@ const subjectName = (i) => (i === 5 ? '예체능' : skills[i])
 // 학원은 실력에 따라 반이 갈린다. 높은 반은 더 배우고 더 힘들다.
 const classNames = ['기초반', '기본반', '심화반', '최상위반']
 function classLevel(s, sub) {
-  const gap = s[skills[sub]] - gradeNorm[year(s)]
+  const gap = s[skills[sub]] - normOf(s)
   return gap < -9 ? 0 : gap < 5 ? 1 : gap < 15 ? 2 : 3
 }
 function slotName(s, key, long = false) {
@@ -57,8 +57,7 @@ function slotCost(s, key) {
   return acts[type].fee[stage(s)]
 }
 const boardCost = (s, board = s.board) => sum(board.map((k) => slotCost(s, k)))
-// 이야기 글이 쓰는 값: 학원비 표와 지금 시간표의 한 달 합계
-const lessonFee = Object.fromEntries(['academy', 'tutor', 'live', 'study', 'online'].map((k) => [k, acts[k].fee]))
+// 이야기 글이 쓰는 값: 지금 시간표의 한 달 합계
 const feeOf = (s) => boardCost(s)
 function slotLoad(s, key) {
   const [type, n] = splitSlot(key)
@@ -108,6 +107,17 @@ function slotReason(s, key, day, board = s.board) {
     return '통장이 마이너스라 새로 등록할 수 없어요.'
   return ''
 }
+// 고른 시간표에서 넣을 수 없는 저녁을 비운다. 통장이 비었으면 다니던 만큼까지만 다닌다.
+function allowed(s, next) {
+  const had = {},
+    used = {}
+  for (const k of s.board) had[k] = (had[k] || 0) + 1
+  return next.map((k, d) => {
+    if (slotReason(s, k, d)) return 'rest'
+    used[k] = (used[k] || 0) + 1
+    return acts[splitSlot(k)[0]].paid && s.현금 < -200 && used[k] > (had[k] || 0) ? 'rest' : k
+  })
+}
 // 시간표가 만드는 힘. 수치마다 '이대로 가면 닿는 곳'을 정해 두고 매주 조금씩 다가간다.
 function pressure(s) {
   const st = stage(s),
@@ -119,6 +129,8 @@ function pressure(s) {
   const lessons = lessonCount(board),
     // 한 칸 욕심까지는 버틴다. 그다음부터는 학원비를 내고 마음을 잃는다.
     over = Math.max(0, lessons - comfort(s) - 1),
+    // 혼자 하는 저녁은 사흘까지가 약이다. 그보다 길면 지루하고 외롭다.
+    alone = Math.max(0, n('self') + n('online') - 3),
     hub = towns[s.area][7],
     rides = board.filter((k) => acts[k.split(':')[0]].out).length
   const load = sum(board.map((k) => slotLoad(s, k))) * [1, 0.88, 0.7, 0.7][st]
@@ -127,7 +139,7 @@ function pressure(s) {
     done = finished(s),
     sprint = lastSprint(s) ? 1 : 0
   const school =
-    st === 3 ? [9, 15, 25, 31][s.repeatMode] : done ? 6 : [14, 19, 22][st] - (vacation ? 8 : 0)
+    done ? 6 : st === 3 ? [9, 15, 25, 31][s.repeatMode] : [14, 19, 22][st] - (vacation ? 8 : 0)
   const F = limit(
     school +
       load +
@@ -140,6 +152,8 @@ function pressure(s) {
       Math.max(0, s.commute - 12) * 0.1,
   )
   const near = s.role === 'near' ? 1 : 0,
+    // 기숙 학원에 들어가 있으면 곁에 있고 싶어도 못 있는다.
+    beside = near * (st === 3 && s.repeatMode === 3 && !done ? 0.4 : 1),
     work = s.role === 'work' ? 1 : 0,
     us = s.role === 'us' ? 1 : 0,
     info = s.role === 'info' ? 1 : 0
@@ -151,7 +165,8 @@ function pressure(s) {
       sprint * 9 +
       (hub - 0.5) * 7 +
       Math.max(0, F - 55) * 0.5 +
-      over * 2 -
+      over * 2 +
+      alone -
       n('family') * 5 -
       n('rest') * 2 -
       n('hobby') * 4 -
@@ -160,7 +175,7 @@ function pressure(s) {
       (s.예민 - 30) * 0.1 +
       (t.sensitive ? 4 : 0) -
       (on(s, 'cat') ? 3 : 0) +
-      ({ study: 3, easy: -4 }[s.dir] || 0) +
+      ({ study: 3, balance: -2, easy: -4 }[s.dir] || 0) +
       home.hope[st] -
       (done ? 14 : 0),
   )
@@ -172,7 +187,8 @@ function pressure(s) {
       ({ like: 4, balance: 2, study: -2 }[s.dir] || 0) -
       Math.max(0, s.피로 - 57) * 0.55 -
       Math.max(0, s.스트레스 - 50) * 0.5 -
-      over * 4 +
+      over * 4 -
+      alone * 3 +
       (s.신뢰 - 50) * 0.15 -
       (on(s, 'burnout') ? 16 : 0),
   )
@@ -182,16 +198,18 @@ function pressure(s) {
     49 +
       n('family') * 4 +
       n('rest') * 0.5 +
-      near * 21 -
+      beside * 21 -
       work * 6 -
       info +
       us -
       growing -
-      over * 4 -
+      over * 8 -
+      // 짓눌린 아이는 제일 가까운 사람부터 미워한다.
+      Math.max(0, s.스트레스 - 58) * 0.25 -
       Math.max(0, s.예민 - 30) * 0.2 -
       (on(s, 'closed') ? 8 : 0),
   )
-  const H = limit(74 + home.parents - (y - 2) * 0.7 - rides * (near ? 2.4 : 0.8) - work * 17 - info * 5 + us * 7 - (on(s, 'separate') ? 9 : 0))
+  const H = limit(74 + home.parents - (y - 2) * 0.7 - near * 4 - rides * (near ? 2.4 : 0.8) - work * 17 - info * 5 + us * 7 - (on(s, 'separate') ? 9 : 0))
   const P = limit(75 + home.parents - (y - 2) * 0.7 - rides * (near ? 0.6 : 2) - work * 8 + us * 7)
   const I = limit(18 + Math.max(0, 52 - s.체력) * 0.6 + Math.max(0, 45 - s.부부) * 0.4 + (s.현금 < 0 ? 12 : 0) + Math.max(0, s.스트레스 - 50) * 0.2)
   const B = limit(
@@ -221,18 +239,18 @@ function pressure(s) {
       배우자: [P, 0.15],
       예민: [I, 0.18],
       친구: [
-        limit(46 + (t.social ? 7 : 0) + n('hobby:1') * 13 + n('study') * 4 + n('hobby:3') * 4 - over * 4 + (on(s, 'phone') ? 4 : 0)),
+        limit(46 + (t.social ? 7 : 0) + n('hobby:1') * 13 + n('study') * 4 + n('hobby:3') * 4 - over * 4 - alone * 4 + (on(s, 'phone') ? 4 : 0)),
         0.03,
       ],
       자율: [
-        limit(40 + home.alone + st * 4 + n('self') * 6 + n('online') * 2 + n('hobby') * 2 + n('rest') - over * 5 + (t.order ? 4 : 0) + (s.dir === 'easy' ? 3 : 0)),
+        limit(40 + home.alone + st * 4 + Math.min(3, n('self')) * 5 + Math.min(2, n('online')) * 2 + n('hobby') * 2 + n('rest') - over * 5 + (t.order ? 4 : 0) + (s.dir === 'easy' ? 3 : 0)),
         0.016,
       ],
       집중: [
         limit(58 - Math.max(0, s.피로 - 50) * 0.5 - Math.max(0, s.스트레스 - 50) * 0.35 + n('self') * 1.5 + n('hobby:3') * 3 - (on(s, 'phone') ? 5 : 0)),
         0.06,
       ],
-      성실: [limit(50 + (t.order ? 6 : 0) + n('self') * 2.5 + (s.열정 - 55) * 0.2 - (on(s, 'burnout') ? 8 : 0)), 0.02],
+      성실: [limit(50 + (t.order ? 6 : 0) + (s.dir === 'balance' ? 5 : 0) + n('self') * 2.5 + (s.열정 - 55) * 0.2 - (on(s, 'burnout') ? 8 : 0)), 0.02],
     },
   }
 }
@@ -244,7 +262,9 @@ function learningPower(s) {
     Math.max(0, s.스트레스 - 52) * 0.0085 +
     (s.열정 - 60) * 0.0035 +
     (s.집중 - 52) * 0.0025 +
-    (s.성실 - 50) * 0.0015
+    (s.성실 - 50) * 0.0015 +
+    // 집에 내 편이 있는 아이가 오래 버틴다.
+    (s.신뢰 - 62) * 0.003
   return limit(power, 0.15, 1.25) * (on(s, 'burnout') ? 0.5 : 1)
 }
 // 같은 방식도 아이에 따라 맞고 안 맞는다.
@@ -264,20 +284,54 @@ function slotGain(s, key) {
     hub = towns[s.area][7]
   if (!acts[type].gain) return 0
   let g = acts[type].gain
-  if (type === 'self') g = (0.18 + s.자율 * 0.0062) * (s.role === 'near' ? (s.신뢰 < 45 ? 0.92 : 1.12) : 1)
-  if (type === 'online') g = 0.26 + s.자율 * 0.0056
-  if (type === 'academy') g *= [0.94, 1, 1.07, 1.13][classLevel(s, +n)] * (0.9 + 0.14 * hub)
-  if (type === 'live') g *= 0.96 + 0.08 * hub
+  // 혼자 하는 공부는 스스로 할 줄 아는 만큼만 남는다.
+  if (type === 'self') g = (0.06 + s.자율 * 0.0064) * (s.role === 'near' ? (s.신뢰 < 45 ? 0.92 : 1.12) : 1)
+  if (type === 'online') g = 0.14 + s.자율 * 0.0062
+  // 큰 학원가에는 고를 수 있는 반이 많다. 비싼 월세를 내는 까닭이다.
+  if (type === 'academy') g *= [0.94, 1, 1.07, 1.13][classLevel(s, +n)] * (0.84 + 0.26 * hub)
+  if (type === 'live') g *= 0.92 + 0.16 * hub
   return g * fitOf(s, type)
 }
 const hobbyGrowth = { 2: { 과학: 0.05 }, 3: { 표현: 0.05 }, 4: { 국어: 0.09, 사회: 0.03 }, 5: { 표현: 0.1 } }
 const growthRoom = (x) => 1 - 0.78 * (x / 100) ** 2
+// 저녁마다 배우는 몫. 같은 과목을 겹치거나 혼자 하는 저녁이 길어지면 갈수록 덜 는다.
+// 요일 차례가 아니라 많이 배우는 저녁부터 센다.
+const sameAgain = [1, 0.88, 0.5, 0.25, 0.12, 0.08, 0.05],
+  aloneAgain = [1, 0.88, 0.6, 0.4, 0.25, 0.15, 0.1]
+function nightGains(s) {
+  const gains = s.board.map((key) => slotGain(s, key)),
+    same = {}
+  let alone = 0
+  for (const day of [...gains.keys()].sort((a, b) => gains[b] - gains[a] || a - b)) {
+    const [type, n] = splitSlot(s.board[day])
+    if (n == null || type === 'hobby') continue
+    same[n] = (same[n] || 0) + 1
+    gains[day] *= sameAgain[same[n] - 1] * (type === 'self' || type === 'online' ? aloneAgain[alone++] : 1)
+  }
+  return gains
+}
+// 그날 얼마나 배워 오는지: 끙끙 0.62, 그럭저럭 1, 술술 1.28
+const nightLuck = [0.62, 1, 1.28]
+const nightMark = (power, chance) => {
+  const mark = power * 0.62 + chance * 0.5
+  return mark >= 0.86 ? 2 : mark >= 0.52 ? 1 : 0
+}
+// 운을 모를 때 쓰는 그날 몫의 평균
+const evenLuck = (power) => {
+  const top = limit((0.86 - power * 0.62) / 0.5, 0, 1),
+    low = limit((0.52 - power * 0.62) / 0.5, 0, 1)
+  return nightLuck[0] * low + nightLuck[1] * (top - low) + nightLuck[2] * (1 - top)
+}
+// 방향마다 배우는 빠르기가 다르다. 좋아하는 걸 밀어주는 동안 다른 과목은 조금 느리다.
+const dirPace = (s, sub) =>
+  sub === s.affinity ? (s.dir === 'like' ? 1.3 : s.dir === 'study' ? 1.3 : 1.12) : s.dir === 'like' ? 0.9 : s.dir === 'study' ? 1.18 : 1
 // 한 주를 보낸다. luck 이 없으면 평균으로만 흘러 앞날을 어림할 때 쓴다.
 function passWeek(s, luck) {
   const p = pressure(s),
     power = learningPower(s),
     grown = [0, 0, 0, 0, 0, 0],
-    used = {},
+    gains = nightGains(s),
+    even = evenLuck(power),
     nights = []
   s.board.forEach((key, day) => {
     const [type, n] = splitSlot(key),
@@ -286,19 +340,8 @@ function passWeek(s, luck) {
     if (sub != null) {
       const chance = luck ? roll(s, 'night/' + s.week + '/' + day) : 0.5,
         skip = Math.max(0, s.스트레스 - 62) * 0.005 + Math.max(0, 42 - s.신뢰) * 0.005
-      const mark = power * 0.62 + chance * 0.5
-      out = luck && lessonKind(key) && chance < skip ? -1 : mark >= 0.86 ? 2 : mark >= 0.52 ? 1 : 0
-      used[sub] = (used[sub] || 0) + 1
-      const again = [1, 0.88, 0.5, 0.25, 0.12, 0.08, 0.05][used[sub] - 1]
-      grown[sub] +=
-        0.092 *
-        slotGain(s, key) *
-        again *
-        power *
-        (luck ? [0.62, 1, 1.28][out] ?? 0 : 1) *
-        s.aptitude *
-        (sub === s.affinity ? (s.dir === 'like' ? 1.3 : 1.12) : 1) *
-        (s.dir === 'study' ? 1.08 : 1)
+      out = luck && lessonKind(key) && chance < skip ? -1 : nightMark(power, chance)
+      grown[sub] += 0.092 * gains[day] * power * (luck ? (nightLuck[out] ?? 0) : even) * s.aptitude * dirPace(s, sub)
     } else if (type === 'hobby')
       for (const [k, v] of Object.entries(hobbyGrowth[n] || {})) grown[skills.indexOf(k)] += v * (s.dir === 'like' ? 1.6 : 1)
     nights.push({ day, key, type, sub, out })
@@ -308,7 +351,7 @@ function passWeek(s, luck) {
   const daily = finished(s)
     ? 0
     : st === 3
-      ? [0.012, 0.034, 0.062, 0.072][s.repeatMode]
+      ? [0, 0.06, 0.17, 0.21][s.repeatMode]
       : isVacation(s)
         ? 0
         : 0.027
@@ -337,6 +380,8 @@ function forecast(s, choice = {}) {
   z.turn = s.turn
   const money = monthMoney(z, true)
   const bills = sum([0, 1, 2].map((i) => yearlyBills[month({ turn: s.turn + i })]?.[1] || 0))
+  // 명절과 보험료처럼 그 석 달에 나갈 돈까지 넣어 다달이 얼마가 남는지 말한다.
+  const net = Math.round(money.net - bills / 3)
   const growth = skills.map((k, i) => round(z[k] - start[i]))
   const warns = []
   const lessons = lessonCount(z.board),
@@ -346,11 +391,12 @@ function forecast(s, choice = {}) {
   if (lessons > ok + 1) warns.push('학원이 너무 많아요. 배워도 절반은 흘려요.')
   if (z.스트레스 >= 65) warns.push('스트레스가 위험해요. 학원을 빠지거나 문을 잠글 수 있어요.')
   if (z.체력 < 38) warns.push('내가 먼저 쓰러지겠어요.')
-  if (s.현금 + money.net * 3 - bills < 0) warns.push('석 달 안에 통장이 마이너스가 돼요.')
-  else if (money.net < 0) warns.push('매달 ' + -money.net + '만 원씩 통장이 줄어요.')
+  if (z.board.filter((k) => /^(self|online)/.test(k)).length > 4) warns.push('혼자 하는 저녁이 너무 길어요. 금방 지루해져요.')
+  if (s.현금 + net * 3 < 0) warns.push('석 달 안에 통장이 마이너스가 돼요.')
+  else if (net < 0) warns.push('매달 ' + -net + '만 원씩 통장이 줄어요.')
   return {
     cost: money.tuition + money.play,
-    net: money.net,
+    net,
     lessons,
     comfort: ok,
     growth,
@@ -372,14 +418,31 @@ const yearlyBills = {
   11: ['김장과 겨울옷', 28],
   12: ['자동차 보험', 55],
 }
+// 지금 시간표와 역할로 한 달을 보낼 때 드나드는 돈
+function runningCosts(s) {
+  const kind = (k) => splitSlot(k)[0],
+    paid = s.board.filter((k) => acts[kind(k)].paid || ['study', 'online'].includes(kind(k))),
+    boarding = s.repeatMode === 3 && year(s) === 10
+  return {
+    tuition: sum(paid.map((k) => slotCost(s, k))),
+    play: sum(s.board.filter((k) => !paid.includes(k)).map((k) => slotCost(s, k))),
+    rides: boarding ? 0 : s.board.filter((k) => acts[kind(k)].out).length * (towns[s.area][3] > 30 ? 2.2 : 1.4),
+    side: s.role === 'work' ? 45 : 0,
+    manners: (s.role === 'us' ? 8 : 0) - (s.dir === 'save' ? 15 : 0),
+  }
+}
 // 한 달 살림. plain 이면 달마다 다른 돈을 빼고 보통 달을 셈한다.
+// 달 중간에 시간표를 바꿨으면 지나간 주는 그때 시간표로, 남은 주는 지금 시간표로 낸다.
 function monthMoney(s, plain = false) {
+  const now = runningCosts(s),
+    past = plain ? null : s.meter,
+    share = (k) => Math.round(past ? (past[k] + now[k] * (4 - past.weeks)) / 4 : now[k])
   const st = stage(s),
     y = year(s),
     town = towns[s.area],
     jobless = on(s, 'jobless')
   const salary = [s.salary[0], Math.round(s.salary[1] * (jobless ? 0.5 : 1))]
-  const side = s.role === 'work' ? 45 : 0,
+  const side = share('side'),
     partnerSide = s.partner.mode === 'work' && !jobless ? 22 : 0,
     weekend = on(s, 'moonlight') ? 64 : 0
   const living =
@@ -388,16 +451,13 @@ function monthMoney(s, plain = false) {
     (on(s, 'phone') ? 3 : 0) +
     (on(s, 'cat') ? 6 : 0) +
     (on(s, 'separate') ? 42 : 0) +
-    (s.role === 'us' ? 8 : 0) -
-    (s.dir === 'save' ? 15 : 0) -
+    share('manners') -
     (on(s, 'tight') ? 22 : 0)
   // small: 같은 동네에서 방 하나를 줄여 옮긴 집
   const housing = Math.round(town[2] * (s.flags.small ? 0.62 : 1)) + (s.flags.bump >= s.turn ? s.flags.bumpBy || 5 : 0)
-  const paid = s.board.filter((k) => acts[splitSlot(k)[0]].paid || ['study', 'online'].includes(splitSlot(k)[0]))
-  const boarding = s.repeatMode === 3 && y === 10
-  const tuition = sum(paid.map((k) => slotCost(s, k))),
-    play = sum(s.board.filter((k) => !paid.includes(k)).map((k) => slotCost(s, k)))
-  const rides = boarding ? 0 : Math.round(s.board.filter((k) => acts[splitSlot(k)[0]].out).length * (town[3] > 30 ? 2.2 : 1.4))
+  const tuition = share('tuition'),
+    play = share('play'),
+    rides = share('rides')
   const repeat = y === 10 && !finished(s) ? s.repeatFee : 0
   const repay = Math.min(20, s.debt),
     interest = Math.ceil(s.debt * 0.004) + (s.현금 < 0 ? Math.ceil(-s.현금 * 0.008) : 0)
@@ -448,7 +508,8 @@ function partnerMonth(s) {
   let mode = pickOne(s, 'partner', ['care', 'care', 'study', 'talk', 'work'])
   if (s.배우자 < 34) mode = 'off'
   else if (on(s, 'separate')) mode = 'talk'
-  else if (s.부부 < 40) mode = 'work'
+  // 사이가 나쁘면 야근을 핑계로 늦게 들어오는 달이 많다.
+  else if (s.부부 < 40) mode = roll(s, 'partner/late') < 0.55 ? 'work' : 'talk'
   else if (s.현금 < 150) mode = roll(s, 'partner/money') < 0.6 ? 'work' : 'care'
   else if (s.피로 > 66) mode = 'care'
   const { label, lines } = partnerModes[mode]
@@ -584,7 +645,13 @@ const weekNames = ['첫째 주', '둘째 주', '셋째 주', '넷째 주']
 function weekTick(s) {
   const before = snapshot(s),
     beat = { turn: s.turn, week: s.week, label: stamp(s) + ' ' + weekNames[s.week], month: null, story: null }
-  const passed = passWeek(s, true)
+  // 수능이 끝난 다음 날부터는 학원 갈 저녁이 없다.
+  if (finished(s) && s.board.some((k) => slotSubject(k) != null && splitSlot(k)[0] !== 'hobby')) s.board = planBoard(s)
+  const passed = passWeek(s, true),
+    now = runningCosts(s),
+    meter = (s.meter ||= { weeks: 0, ...Object.fromEntries(Object.keys(now).map((k) => [k, 0])) })
+  for (const k of Object.keys(now)) meter[k] += now[k]
+  meter.weeks++
   beat.nights = passed.nights
   beat.power = round(passed.power)
   beat.slips = weekSlips(s)
@@ -645,6 +712,7 @@ function cutLessons(s) {
 function closeMonth(s) {
   const money = monthMoney(s),
     start = s.monthStart ?? s.현금
+  s.meter = null
   adjust(s, '현금', money.net)
   s.debt = Math.max(0, s.debt - money.repay)
   s.costs.학비 += money.tuition + money.repeat
@@ -730,24 +798,32 @@ function planBoard(s, dir = s.dir) {
     free = s.repeatMode === 3 && st === 3
   if (finished(s)) return ['hobby:1', 'rest', hobby, 'rest', 'family', 'hobby:1', 'family']
   const seat = st >= 2 && s.flags.classUntil >= s.turn && s.flags.classSubject != null ? 'live:' + s.flags.classSubject : ''
-  const lesson = (i) => {
-    const sub = [1, 2, 0, weak[0], weak[1], 4, 3][i] ?? 1
-    return (s.temper.social || s.현금 < 1500 ? 'academy:' : i % 2 ? 'academy:' : 'tutor:') + sub
-  }
+  // 수학, 영어, 국어, 그다음 뒤처진 과목. 다섯 과목을 한 번씩 넣고 나서야 겹친다.
+  const order = [...new Set([1, 2, 0, ...weak])],
+    sub = (i) => order[i] ?? weak[(i - order.length) % weak.length]
+  const lesson = (i) => (s.temper.social || s.현금 < 1500 || i % 2 ? 'academy:' : 'tutor:') + sub(i),
+    alone = (i) => 'self:' + sub(i)
   let list
   if (free) {
     list = { study: 6, balance: 5, like: 4, easy: 3, save: 5 }[dir]
     list = [0, 1, 2, 3, 4, 5].slice(0, list).map((i) => 'self:' + [1, 0, 2, 4, 3, 1][i])
     if (dir === 'like') list.push(hobby)
-  } else if (dir === 'study') list = [...Array(Math.min(6, ok + 1)).keys()].map(lesson).concat('self:' + weak[0])
-  else if (dir === 'balance')
-    list = [...Array(Math.max(2, ok - 1)).keys()].map(lesson).concat(['self:' + weak[0], 'family', hobby])
-  else if (dir === 'like') {
+  } else if (dir === 'study') {
+    const n = Math.min(5, ok + 1)
+    list = [...Array(n).keys()].map(lesson).concat([alone(n)])
+  } else if (dir === 'balance') {
+    const n = Math.max(2, ok - 1)
+    list = [...Array(n).keys()].map(lesson).concat([alone(n), 'family', hobby])
+  } else if (dir === 'like') {
     const love = s.affinity === 5 || mainTrack(s) === 3 ? 5 : s.affinity
-    list = ['academy:' + love, lesson(0), hobby, hobby, 'self:' + love, 'family']
-  } else if (dir === 'easy') list = [lesson(0), 'self:' + weak[0], hobby, 'family']
-  else list = ['online:1', 'online:2', 'self:' + weak[0], 'self:1', hobby, 'family']
-  if (seat && dir === 'study') list[0] = seat
+    list = ['academy:' + love, lesson(love === 1 ? 1 : 0), hobby, hobby, 'self:' + love, 'family']
+  } else if (dir === 'easy') list = [lesson(0), alone(1), hobby, 'family']
+  else list = ['online:1', 'online:2', alone(2), alone(3), hobby, 'family']
+  if (seat && dir === 'study') {
+    // 현강에서 듣는 과목은 학원에서 뺀다.
+    const twin = list.findIndex((k) => lessonKind(k) && slotSubject(k) === s.flags.classSubject)
+    list[twin < 0 ? 0 : twin] = seat
+  }
   // 돈이 모자라면 학원부터 인강으로 바꾼다.
   while (list.some((k) => acts[splitSlot(k)[0]].paid) && s.현금 + 6 * monthMoney({ ...s, board: list }, true).net < -150) {
     const i = list.findLastIndex((k) => acts[splitSlot(k)[0]].paid)
@@ -777,7 +853,6 @@ function arrangeWeek(list) {
 function changeBoard(s, ops) {
   const said = []
   for (const op of String(ops || '').split(/\s+/).filter(Boolean)) {
-    const before = [...s.board]
     if (op === 'rest') {
       let hard = -1
       s.board.forEach((k, i) => {
@@ -809,7 +884,6 @@ function changeBoard(s, ops) {
         s.board[days[0]] = key
       }
     }
-    if (before.join() !== s.board.join()) s.flags.boardChanged = s.turn
   }
   return said.map((line) => fixParticles(line))
 }
@@ -855,41 +929,60 @@ function openSeason(s) {
     money,
   }
 }
+// 방향을 정한 그 자리에서 아이 마음이 움직이는 만큼. 화면이 미리 보여 주는 어림도 이 셈을 쓴다.
+function seasonHeart(s, { dir = s.dir, board } = {}) {
+  const plan = planBoard(s, dir),
+    lessons = lessonCount(board?.length === 7 ? board : plan),
+    // 이름만 아이가 바란 방향이고 학원은 더 늘었으면 들어준 게 아니다.
+    heard = dir === s.wishDir && lessons <= lessonCount(plan) + 1,
+    full = Math.max(0, lessons - comfort(s) - 1),
+    toll = full && full + 1
+  const [will, trust, stress] = heard ? [6, 2, 0] : s.unheard >= 2 ? [-5, -5, 4] : [-3, -1, 0]
+  const fx = Object.entries({ 의욕: will, 신뢰: trust - toll, 스트레스: stress + toll })
+    .filter(([, n]) => n)
+    .map(([k, n]) => k + (n > 0 ? '+' : '') + n)
+    .join(' ')
+  return { heard, full, fx }
+}
 function setSeason(s, choice = {}) {
   s.dir = childDirs[choice.dir] ? choice.dir : s.dir
   s.role = meRoles[choice.role] ? choice.role : s.role
-  s.board = (choice.board?.length === 7 ? choice.board : planBoard(s, s.dir)).map((k, d) => (slotReason(s, k, d, s.board) ? 'rest' : k))
+  s.board = allowed(s, choice.board?.length === 7 ? choice.board : planBoard(s, s.dir))
   s.seasonAt = s.turn
   s.since = { ...snapshot(s), turn: s.turn }
-  const heard = s.dir === s.wishDir
-  let moved
-  if (heard) {
-    s.unheard = 0
-    s.pledges++
-    moved = applyEffects(s, '의욕+6 신뢰+2')
-  } else {
-    s.unheard++
-    moved = applyEffects(s, s.unheard >= 3 ? '의욕-5 신뢰-5 스트레스+4' : '의욕-3 신뢰-1')
-  }
+  const { heard, full, fx } = seasonHeart(s, s),
+    moved = applyEffects(s, fx)
+  s.unheard = heard ? 0 : s.unheard + 1
+  if (heard) s.pledges++
   if (choice.keep) s.flags.keepUntil = s.turn + 11
   else s.flags.keepUntil = undefined
   const child = heard
     ? talkLine(s, 'yes', (r) => r.dir === s.dir, '“진짜? 약속했다.”')
-    : talkLine(s, 'no', (r) => r.dir === s.dir, '“…알았어. 어차피 정해 놓고 물어본 거잖아.”')
+    : s.dir === s.wishDir
+      ? '“말로만 들어준 거잖아. 학원은 더 늘었는데.”'
+      : full && lessonCount(s.board) === 7
+        ? '“나 그럼 언제 놀아? …아, 안 노는 거구나.”'
+        : talkLine(s, 'no', (r) => r.dir === s.dir, '“…알았어. 어차피 정해 놓고 물어본 거잖아.”')
   return { heard, moved, child, partner: talkLine(s, 'partner', (r) => r.role === s.role, '“그래, 그렇게 해 보자.”') }
 }
 // 계절 중간에 저녁이나 내 일을 바꾼다. 말없이 학원을 늘리면 아이가 안다.
 function changeCourse(s, choice = {}) {
-  const before = lessonCount(s.board),
-    was = s.board.join()
+  const before = lessonCount(s.board)
   if (meRoles[choice.role]) s.role = choice.role
-  if (choice.board?.length === 7) s.board = choice.board.map((k, d) => (slotReason(s, k, d, s.board) ? 'rest' : k))
+  if (choice.board?.length === 7) s.board = allowed(s, choice.board)
   if (childDirs[choice.dir]) s.dir = choice.dir
   const more = lessonCount(s.board) - before
-  const moved = applyEffects(s, more > 0 ? '신뢰-2 스트레스+2' : more < 0 ? '스트레스-2' : '')
-  if (was !== s.board.join()) s.flags.boardChanged = s.turn
+  const moved = applyEffects(s, courseToll(s, more))
+  if (more < 0) s.flags.eased = s.turn
   return { moved, more }
 }
+// 학원을 뺐다 넣었다 해도 마음이 놓이는 것은 한 달에 한 번이다.
+const courseToll = (s, more) =>
+  more > 0
+    ? `신뢰-${Math.min(4, 1 + more)} 스트레스+${Math.min(4, 1 + more)}`
+    : more < 0 && s.flags.eased !== s.turn
+      ? '스트레스-' + Math.min(3, 1 - more)
+      : ''
 function seasonReport(s) {
   const d = {
     피로: round(s.피로 - s.since.피로),
@@ -925,17 +1018,20 @@ function seasonReport(s) {
 // 이사
 function relocation(s, index, loan = false) {
   const to = towns[index],
-    cost = nearby(s.area, index) ? 180 : 260
-  const balance = s.현금 + s.보증금 - to[1] - cost
-  const room = Math.min(2600 - s.debt, Math.floor(to[1] * 0.65) - s.debt)
+    cost = nearby(s.area, index) ? 180 : 260,
+    // 돌려받은 보증금으로 남은 대출부터 갚고, 모자라면 새로 빌린다.
+    repaid = s.debt
+  const balance = s.현금 + s.보증금 - repaid - to[1] - cost
+  const room = Math.min(2600, Math.floor(to[1] * 0.65))
   const draw = loan ? Math.max(0, Math.min(room, 200 - balance)) : 0
   return {
     index,
     cost,
+    repaid,
     draw,
     after: balance + draw,
-    interest: Math.ceil((s.debt + draw) * 0.004),
-    debt: s.debt + draw,
+    interest: Math.ceil(draw * 0.004),
+    debt: draw,
     monthly: to[2] - towns[s.area][2],
     eligible: s.area !== index && balance + draw >= 0 && s.flags.moved !== s.turn,
   }
@@ -948,6 +1044,7 @@ function relocate(s, index, loan) {
   s.현금 = q.after
   s.area = index
   s.보증금 = towns[index][1]
+  delete s.flags.lent
   delete s.flags.small
   delete s.flags.smallDone
   afterRelocation(s, index)

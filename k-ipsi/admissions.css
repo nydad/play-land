@@ -1422,6 +1422,10 @@ button.ad-path {
 }
 /* 넓은 화면에서는 설명과 달라질 것을 한 줄에 이어 놓아 네 가지도 한 화면에 들어온다. */
 @media (min-width: 811px) {
+  .ad-card .ad-meta,
+  .ad-card .ad-why:not(.ok, .no, .lack, .own) {
+    display: inline;
+  }
   #under .ad-turn button.option small:has(+ .ad-chips) {
     display: inline;
     margin-right: 12px;
@@ -1501,8 +1505,18 @@ button.ad-path {
     font-size: 54px;
   }
   .ad-page {
-    min-height: 232px;
-    padding: 15px 13px 17px;
+    min-height: 226px;
+    padding: 12px 13px 14px;
+  }
+  .ad-page h2 {
+    margin-bottom: 9px;
+  }
+  .ad-form {
+    gap: 5px;
+    margin-bottom: 11px;
+  }
+  .ad-form div {
+    padding: 6px 12px;
   }
   .ad-tile {
     min-height: 92px;

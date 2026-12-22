@@ -1,13 +1,24 @@
 'use strict'
 // 화면에 나가는 글은 모두 tell()을 거친다. 이름표를 사람 이름으로 바꾸고 조사를 받침에 맞춘다.
-const hasTail = (word) => {
-  const code = String(word).trim().charCodeAt(String(word).trim().length - 1)
+// 뒤에 붙은 괄호와 따옴표는 소리 내어 읽지 않는다.
+const spoken = (word) =>
+  String(word)
+    .trim()
+    .replace(/(\([^)]*\)|[”’"'」』》\]\s])+$/, '')
+// 영어 이름은 우리말로 적었을 때의 받침을 따른다. Jack은 잭, Scott은 스콧, David는 데이비드다.
+const latinTail = (word) =>
+  /^[A-Z0-9]+$/.test(word) ? /[LMNR]$/.test(word) : /([lmn]|ng|[aeiou](t|tt|k|ck|p|b|bb|c|g))$/i.test(word)
+const hasTail = (text) => {
+  const word = spoken(text),
+    code = word.charCodeAt(word.length - 1)
   if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 > 0
-  return /[0136-8lmnrLMNR]$/.test(word)
+  return /\d$/.test(word) ? /[013678]$/.test(word) : latinTail(word)
 }
-const tailIsRieul = (word) => {
-  const code = String(word).charCodeAt(String(word).length - 1)
-  return code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 === 8
+const tailIsRieul = (text) => {
+  const word = spoken(text),
+    code = word.charCodeAt(word.length - 1)
+  if (code >= 0xac00 && code <= 0xd7a3) return (code - 0xac00) % 28 === 8
+  return /[178]$/.test(word) || (/[A-Za-z]$/.test(word) && /l$/i.test(word))
 }
 function particle(word, pair) {
   const [closed, open] = pair.split('/')
@@ -75,7 +86,6 @@ function tell(s, text, extra = null) {
 // 이야기의 조건과 글에서 함께 쓰는 짧은 물음
 const has = (s, slot) =>
   (s.board || []).some((k) => k === slot || (!slot.includes(':') && k.split(':')[0] === slot))
-const lessonKinds = ['academy', 'tutor', 'live', 'study', 'online']
 const lessonsOf = (s) => (s.board || []).filter((k) => ['academy', 'tutor', 'live'].includes(k.split(':')[0])).length
 const on = (s, flag) => {
   const v = s.flags?.[flag]

@@ -1755,18 +1755,51 @@ const { home, prologue, help } = (() => {
     c.className = 'st-shoe'
     return c
   }
-  // 새 그림이 오기 전까지는 낮의 부엌에 밤을 입힌다. 창밖은 더 어둡게 하고 건너편 집에 불을 켠다.
+  // 부엌은 아직 낮 그림뿐이라 밤으로 고쳐 칠한다. 창밖은 더 어둡게 하고 건너편 아파트 창 몇 칸에 불을 켠다.
+  const panes = ['350,28 427,22 427,142 350,142', '434,21 522,14 522,142 434,142'],
+    flats = '434,57 456,57 457,47 476,44 477,57 522,57 522,142 434,142',
+    lit = rows(
+      '441,63,3,7 452,63,4,7 471,61,4,8 452,74,4,9 459,73,6,8 478,73,5,8 442,87,5,6 471,86,4,8 459,98,5,5',
+    ),
+    pots = rows('474,14,50,99 331,102,41,50 366,118,24,34 442,128,19,24 463,119,24,33 484,105,44,47')
+  // 창 앞의 덩굴과 화분은 방 안 물건이다. 노랑과 초록만 골라 따로 떠 둔다.
+  function potted(c) {
+    const m = make(553, 310),
+      g = m.getContext('2d')
+    for (const [x, y, w, h] of pots) {
+      const shot = c.getContext('2d').getImageData(x, y, w, h),
+        d = shot.data
+      for (let i = 0; i < d.length; i += 4)
+        d[i + 3] = 255 * Math.min(1, Math.max(0, 3.6 - (5 * d[i + 2]) / Math.max(d[i], d[i + 1])))
+      g.putImageData(shot, x, y)
+    }
+    return m
+  }
   function nightfall(c) {
     const g = c.getContext('2d')
+    const tint = (points, col) => {
+      g.fillStyle = col
+      g.beginPath()
+      points.split(' ').forEach((v) => g.lineTo(...v.split(',')))
+      g.fill()
+    }
+    let plants = null
+    try {
+      plants = potted(c)
+    } catch {
+      // 파일로 바로 열면 픽셀을 읽지 못한다. 화분도 같이 어두워질 뿐이다.
+    }
+    const sky = g.createLinearGradient(0, 14, 0, 142)
+    sky.addColorStop(0, '#46559c')
+    sky.addColorStop(1, '#a29ad6')
+    g.globalCompositeOperation = 'multiply'
+    panes.forEach((v) => tint(v, sky))
+    tint(flats, '#7f7bab')
+    g.globalCompositeOperation = 'source-over'
+    if (plants) g.drawImage(plants, 0, 0)
     g.globalCompositeOperation = 'multiply'
     g.fillStyle = '#8b74ad'
     g.fillRect(0, 0, 553, 310)
-    g.fillStyle = '#34367e'
-    for (const pane of ['350,28 427,22 427,142 350,142', '434,21 522,14 522,142 434,142']) {
-      g.beginPath()
-      pane.split(' ').forEach((v) => g.lineTo(...v.split(',')))
-      g.fill()
-    }
     g.globalCompositeOperation = 'soft-light'
     const lamp = g.createRadialGradient(250, 70, 10, 250, 90, 300)
     lamp.addColorStop(0, '#ffd48a')
@@ -1774,9 +1807,10 @@ const { home, prologue, help } = (() => {
     g.fillStyle = lamp
     g.fillRect(0, 0, 553, 310)
     g.globalCompositeOperation = 'source-over'
-    g.fillStyle = '#ffd98a'
-    for (const v of '441,62 454,62 448,75 460,73 470,61 478,74 470,87 441,88 460,98'.split(' '))
-      g.fillRect(...v.split(','), 5, 8)
+    lit.forEach((v, i) => {
+      g.fillStyle = i % 4 === 3 ? '#fff0bf' : '#ffd27d'
+      g.fillRect(...v)
+    })
     return c
   }
   function prologue() {

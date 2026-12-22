@@ -106,10 +106,10 @@ export function survey(width) {
       look = getComputedStyle(n)
     return box.width > 1 && box.height > 1 && look.visibility !== 'hidden' && +look.opacity > 0.05
   }
-  // 옆으로 밀어 보는 칸 안에서는 화면 밖에 있어도 된다.
+  // 옆으로 밀어 보는 칸이나 끝을 … 로 줄인 칸 안에서는 화면 밖에 있어도 보이지 않으니 괜찮다.
   const slides = (n) => {
     for (let p = n.parentElement; p && p !== document.body; p = p.parentElement)
-      if (/auto|scroll/.test(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth + 1) return true
+      if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX) && p.getBoundingClientRect().right <= width + 2) return true
     return false
   }
   const tag = (n) => {
@@ -181,19 +181,19 @@ export function player(w, seed = 7) {
       blocked.clear()
       steps = 0
     },
-    // 이름이 똑같은 단추를 바로 누른다. 흐르는 화면은 금방 바뀌므로 기다리지 않는다. 없으면 false.
-    async tapOn(name) {
-      const spot = await page.evaluate((name) => {
-        const n = [...document.querySelectorAll('button')].find(
-          (n) => !n.disabled && n.offsetWidth && (n.innerText.trim() || n.getAttribute('aria-label')) === name,
-        )
-        if (!n) return null
+    // 이름이 똑같은 단추를 바로 누른다. 흐르는 화면은 금방 바뀌므로 기다리지 않는다.
+    // css 를 주면 그 가운데 nth 번째를 이름에 상관없이 누른다. 없으면 false, 꺼져 있으면 null.
+    async tapOn(name, css = 'button', nth = 0) {
+      const spot = await page.evaluate(([name, css, nth]) => {
+        const said = (n) => n.innerText.trim() || n.getAttribute('aria-label')
+        const n = [...document.querySelectorAll(css)].filter((n) => n.offsetWidth && (!name || said(n) === name))[nth]
+        if (!n || n.disabled) return n ? null : false
         n.scrollIntoView({ block: 'nearest', behavior: 'instant' })
         const box = n.getBoundingClientRect()
         return [box.left + box.width / 2, box.top + box.height / 2]
-      }, name)
+      }, [name, css, nth])
       if (spot) await w.tap(...spot)
-      return !!spot
+      return spot && true
     },
     // 단추가 아직 없을 때 글이 있는 자리를 눌러 재촉한다.
     async hurry() {

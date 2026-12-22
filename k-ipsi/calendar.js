@@ -78,26 +78,28 @@ function scheduledTasks(s, turn = s.turn) {
   return tasks
 }
 // 달력에 미리 적혀 있는 큰 고비
+// [달, 이름, 몇째 주]
 const milestones = [
-  [47, '초등학교 졸업'],
-  [55, '태어나서 처음 보는 중간고사'],
-  [81, '고등학교 고르기'],
-  [84, '고등학교 입학'],
-  [102, '선택과목 정하기'],
-  [111, '6월 모의고사'],
-  [114, '수시 원서'],
-  [116, '수능'],
-  [117, '합격자 발표'],
-  [119, '졸업'],
-  [126, '두 번째 원서'],
-  [128, '두 번째 수능'],
-  [131, '두 번째 봄'],
+  [47, '초등학교 졸업', 3],
+  [55, '태어나서 처음 보는 중간고사', 1],
+  [81, '고등학교 고르기', 1],
+  [84, '고등학교 입학', 0],
+  [90, '고2 선택과목 정하기', 2],
+  [102, '고3 선택과목 정하기', 2],
+  [111, '6월 모의고사', 0],
+  [114, '수시 원서', 1],
+  [116, '수능', 2],
+  [117, '합격자 발표', 2],
+  [119, '졸업', 3],
+  [126, '두 번째 원서', 1],
+  [128, '두 번째 수능', 2],
+  [131, '두 번째 봄', 3],
 ]
 function milestone(s) {
-  const next = milestones.find(([t]) => t > s.turn || (t === s.turn && s.week < 2))
+  const next = milestones.find(([t, , week]) => t > s.turn || (t === s.turn && s.week <= week))
   if (!next || next[0] > lastTurn(s)) return null
-  const weeks = (next[0] - s.turn) * 4 + 2 - s.week
-  return { turn: next[0], name: next[1], months: next[0] - s.turn, weeks }
+  const [turn, name, week] = next
+  return { turn, name, months: turn - s.turn, weeks: (turn - s.turn) * 4 + week - s.week }
 }
 const agendaNames = {
   season: '방향 정하기',
@@ -153,8 +155,12 @@ function poolPick(s, taken, salt) {
     for (let turn = s.turn; turn <= b && n < 6; turn++) if (!e.months || e.months.includes(month({ turn }))) n++
     return n
   }
+  // 사는 동네의 이야기는 한 해에 한 번쯤은 온다. 어디 사는지가 느껴져야 한다.
+  const local = (id) => id.startsWith('z-'),
+    longAgo = s.turn - Math.max(START, ...Object.keys(s.seen).filter(local).map((id) => s.seen[id])) >= 9
   const weight = (r) =>
     (r.e.weight || 1) *
+    (longAgo && local(r.e.id) ? 6 : 1) *
     (s.topics.slice(-4).includes(r.e.topic) ? 0.35 : 1) *
     (r.e.if ? 1.35 : 1) *
     ([0, 2.6, 1.9, 1.5, 1.25, 1.1][chances(r)] || 1) *
@@ -199,6 +205,16 @@ function issueMonth(s) {
     s.flags.finalists = listFinalists(s)
     if (s.picks.some((id) => hasInterview(colleges[id]))) add({ kind: 'shortlist', week: 1 })
   }
+  // 현강은 자리가 있는 동안만 다닌다. 자리가 끝나면 그 저녁은 혼자 복습하는 날이 된다.
+  s.board.forEach((k, day) => {
+    if (!k.startsWith('live') || !slotReason(s, k, day)) return
+    s.board[day] = 'self:' + splitSlot(k)[1]
+    ;(s.papers ||= []).push({
+      kind: 'note',
+      title: slotName(s, k) + '이 끝났다',
+      text: weekdays[day] + '요일 저녁이 비었다. 이제 혼자 복습하기로 했다.',
+    })
+  })
   if (needsSeason(s)) {
     s.wishDir = wantedDir(s)
     const fresh = [48, 84, 120].includes(s.turn) || s.seasonAt < 0
@@ -218,7 +234,8 @@ function issueMonth(s) {
   const taken = []
   for (const d of due) {
     const e = storyOf(d.id)
-    if (!e) continue
+    // 두 군데에서 부른 뒷이야기도 한 번만 겪는다.
+    if (!e || taken.includes(d.id) || (d.from && s.seen[d.id] != null && !e.crisis)) continue
     if (!fits(s, e)) {
       // 지금은 어울리지 않는 뒷이야기는 두 번까지 미룬다.
       if ((d.tries || 0) < 2) s.due.push({ ...d, turn: s.turn + 1, tries: (d.tries || 0) + 1 })
@@ -227,8 +244,11 @@ function issueMonth(s) {
     taken.push(d.id)
     add({ kind: 'story', id: d.id, week: storyWeek(s, e), from: d.from })
   }
-  for (const e of storyBook().fixed.get(s.turn) || [])
-    if (!s.seen[e.id] && !taken.includes(e.id) && comesTo(s, e) && fits(s, e)) {
+  // 고3은 원서와 시험만으로도 바쁘다. 벌써 세 번 멈추는 달에는 꼭 겪을 일만 더한다.
+  const crowded = () => y === 9 && s.queue.filter((q) => q.kind !== 'season').length >= 3
+  const planned = (storyBook().fixed.get(s.turn) || []).slice().sort((a, b) => !!(b.big || b.must) - !!(a.big || a.must))
+  for (const e of planned)
+    if (!s.seen[e.id] && !taken.includes(e.id) && comesTo(s, e) && fits(s, e) && (e.big || e.must || !crowded())) {
       taken.push(e.id)
       add({ kind: 'story', id: e.id, week: storyWeek(s, e) })
     }
@@ -288,6 +308,14 @@ const tastes = {
   맡기기: (t) => (t.order ? 0 : 1),
 }
 const likes = (s, mark) => tastes[mark]?.(s.temper) ?? 0
+// 아이가 좋아하는 방식이면 덤이 붙고, 싫어하는 방식이면 그만큼 깎인다.
+const likeFx = { 1: '신뢰+1.5 의욕+1', '-1': '신뢰-1.5 스트레스+1' }
+// 두 번에 나눠 움직인 수치를 하나로 더한다.
+function joinMoved(...lists) {
+  const total = new Map()
+  for (const [k, d] of lists.flat()) total.set(k, round((total.get(k) || 0) + d))
+  return [...total].filter(([, d]) => d)
+}
 const learnedLines = {
   나서기: ['{나}이/가 나서면 더 숨고 싶어 한다.', '{나}이/가 나서 주면 든든해한다.'],
   기다리기: ['말없이 기다리면 화난 줄 안다.', '기다려 주면 제 발로 온다.'],
@@ -321,7 +349,9 @@ const statOwner = {
 }
 const statSteps = { 현금: [20, 80], 국어: [2, 3], 수학: [2, 3], 영어: [2, 3], 사회: [2, 3], 과학: [2, 3], 표현: [2, 3] }
 function effectChips(s, fx) {
-  return readEffects(fx).map(([key, raw]) => {
+  const total = new Map()
+  for (const [key, n] of readEffects(fx)) total.set(key, (total.get(key) || 0) + n)
+  return [...total].map(([key, raw]) => {
     const n = soften(s, key, raw),
       size = Math.abs(n),
       [mid, big] = statSteps[key] || (interestNames.includes(key) ? [2, 3] : [4, 7])
@@ -361,21 +391,25 @@ const riskOf = (s, p) => {
 function openStory(s, item) {
   const e = storyOf(item.id)
   if (!e) return null
-  const picks = e.pick.map((p, i) => ({
-    i,
-    say: tell(s, p.say),
-    mark: p.mark,
-    chips: effectChips(s, p.fx),
-    why: pickReason(s, p),
-    risk: riskOf(s, p) > 0.02,
-    board: p.board ? tell(s, boardWords(s, p.board)) : '',
-    like: s.known[p.mark] || 0,
-  }))
+  // 먼저 적힌 보기가 늘 좋은 답이 되지 않도록 집마다 차례를 섞는다. i 는 이야기에 적힌 자리다.
+  const seat = e.pick.map((_, i) => roll(s, 'seat/' + e.id + i, 0))
+  const picks = e.pick
+    .map((p, i) => ({
+      i,
+      say: tell(s, p.say),
+      mark: p.mark,
+      // 아이가 좋아하거나 싫어하는 줄 알게 된 방식은 그 몫까지 넣어 보여 준다.
+      chips: effectChips(s, [p.fx, likeFx[s.known[p.mark]]].filter(Boolean).join(' ')),
+      why: pickReason(s, p),
+      risk: riskOf(s, p) > 0.02,
+      board: p.board ? tell(s, boardWords(s, p.board)) : '',
+      like: s.known[p.mark] || 0,
+    }))
+    .sort((a, b) => seat[a.i] - seat[b.i])
   // 돈이 없어 모두 막히면 가장 싼 길은 열어 둔다.
   if (picks.every((p) => p.why)) {
-    const cost = (i) => -(readEffects(e.pick[i].fx).find(([k]) => k === '현금')?.[1] || 0) + (e.pick[i].need ? 9999 : 0)
-    picks.sort((a, b) => cost(a.i) - cost(b.i))[0].why = ''
-    picks.sort((a, b) => a.i - b.i)
+    const cost = ({ i }) => -(readEffects(e.pick[i].fx).find(([k]) => k === '현금')?.[1] || 0) + (e.pick[i].need ? 9999 : 0)
+    picks.reduce((a, b) => (cost(b) < cost(a) ? b : a)).why = ''
   }
   const lines = typeof e.lines === 'function' ? e.lines(s) : e.lines
   return {
@@ -386,6 +420,7 @@ function openStory(s, item) {
     form: e.form || 'scene',
     lines: (lines || []).map((l) => (Array.isArray(l) ? [tell(s, l[0]), typeof l[1] === 'number' ? l[1] : tell(s, l[1])] : tell(s, l))),
     place: e.place,
+    tag: e.tag || '',
     who: e.who,
     face: e.face || '',
     tone: e.tone || '',
@@ -444,14 +479,12 @@ function choose(s, item, i) {
     p = e?.pick[i]
   if (!p) return null
   const view = openStory(s, item)
-  if (view.picks[i].why) return null
+  if (view.picks.find((v) => v.i === i).why) return null
   const times = s.count[e.id] || 0
   const slipped = roll(s, 'risk/' + e.id + i + '/' + times) < riskOf(s, p)
   const r = slipped ? { ...p.risk, flag: p.risk.flag ?? p.flag, next: p.risk.next ?? p.next } : p
-  const moved = applyEffects(s, r.fx)
-  const like = likes(s, p.mark)
-  if (like > 0) applyEffects(s, '신뢰+1.5 의욕+1')
-  if (like < 0) applyEffects(s, '신뢰-1.5 스트레스+1')
+  const like = likes(s, p.mark),
+    moved = joinMoved(applyEffects(s, r.fx), applyEffects(s, likeFx[like]))
   const learned = learn(s, p.mark)
   s.style[p.mark] = (s.style[p.mark] || 0) + 1
   putFlags(s, r.flag)
@@ -462,7 +495,8 @@ function choose(s, item, i) {
   if (r.next) {
     const [id, months] = r.next.split(':'),
       from = { title: view.title, say, turn: s.turn }
-    if (!s.seen[id] || storyOf(id)?.crisis) {
+    const waiting = s.due.some((d) => d.id === id) || s.queue.some((q) => q !== item && q.id === id)
+    if ((!s.seen[id] || storyOf(id)?.crisis) && !waiting) {
       later = +months > 0
       if (later) s.due.push({ turn: s.turn + Number(months), id, from })
       else s.queue.splice(1, 0, { kind: 'story', id, week: s.week, from })
@@ -493,11 +527,15 @@ function choose(s, item, i) {
     tone: r.tone || p.tone || e.tone || '',
     who: r.who || p.who || e.who,
     place: r.place || p.place || e.place,
+    // 자리를 옮기지 않았으면 처음 장면의 이름표를 그대로 쓴다.
+    tag: r.tag || p.tag || (r.place || p.place ? '' : e.tag || ''),
   }
 }
 // 큰 고비. 한 달에 하나, 나쁜 일이 연달아 덮치지는 않게 한다. 반가운 일(level 1)은 띄엄띄엄 와야 반갑다.
 function findCrisis(s) {
-  if (typeof crises === 'undefined' || (year(s) >= 9 && monthInSchool(s) >= 8 && year(s) === 9 && !s.sat && s.week === 1)) return null
+  if (typeof crises === 'undefined') return null
+  // 수능을 앞둔 몇 주에는 다른 고비가 끼어들지 않는다.
+  if (year(s) >= 9 && !s.sat && (monthInSchool(s) === 8 || (monthInSchool(s) === 7 && s.week > 1))) return null
   if (s.queue.some((q) => q.crisis || (q.week === s.week && storyOf(q.id)?.big))) return null
   const rest = s.turn - (s.flags.lastCrisis ?? -9)
   const ready = crises.filter((e) => {
@@ -541,10 +579,9 @@ function nudge(s, id) {
     times = s.count['n:' + id] || 0
   const slipped = roll(s, 'nudge/risk/' + id) < riskOf(s, raw),
     r = slipped ? raw.risk : raw
-  const moved = applyEffects(s, r.fx),
-    like = likes(s, raw.mark),
+  const like = likes(s, raw.mark),
+    moved = joinMoved(applyEffects(s, r.fx), applyEffects(s, { 1: '신뢰+1 의욕+1', '-1': '신뢰-1' }[like])),
     learned = learn(s, raw.mark)
-  if (like) applyEffects(s, like > 0 ? '신뢰+1 의욕+1' : '신뢰-1')
   s.count['n:' + id] = times + 1
   s.flags.nudged = s.turn
   s.style[raw.mark] = (s.style[raw.mark] || 0) + 1
@@ -557,7 +594,7 @@ function nudge(s, id) {
 const stageDayOf = (s) => (typeof stageDays === 'undefined' ? null : stageDays.find((d) => d.year === year(s)) || null)
 function stageChance(s, act) {
   const known = skills.includes(act.stat),
-    base = known ? (s[act.stat] - gradeNorm[year(s)]) * 1.3 + 14 : (s[act.stat] - 50) * 0.5 + 14
+    base = known ? (s[act.stat] - normOf(s)) * 1.3 + 14 : (s[act.stat] - 50) * 0.5 + 14
   const practice = act.hob ? s.history.slice(-12).filter((h) => h.board?.includes('hobby:' + act.hob)).length * 3 : 0
   return base + Math.min(24, practice) + (s.열정 - 50) * 0.2 - Math.max(0, s.피로 - 50) * 0.3
 }
@@ -572,8 +609,7 @@ function playStage(s, key) {
   const v = stageChance(s, act) + roll(s, 'stage/' + key) * 42
   const grade = v >= 46 ? 'win' : v >= 24 ? 'ok' : 'fail'
   const fx = { win: '의욕+8 신뢰+4 피로+4 친구+3', ok: '의욕+4 신뢰+3 피로+3', fail: '의욕-2 신뢰+5 스트레스+4 피로+3' }[grade]
-  const moved = applyEffects(s, fx)
-  if (skills.includes(act.stat)) applyEffects(s, act.stat + (grade === 'fail' ? '+1' : '+2'))
+  const moved = joinMoved(applyEffects(s, fx), applyEffects(s, skills.includes(act.stat) ? act.stat + (grade === 'fail' ? '+1' : '+2') : ''))
   const text = tell(s, act[grade])
   ;(s.flags.stages ||= []).push({ turn: s.turn, name: day.name, act: act.name, grade })
   note(s, tell(s, day.name), text, day.place, true)
@@ -581,13 +617,13 @@ function playStage(s, key) {
 }
 // 여름방학
 const vacationTypes = [
-  { title: '동네에서 빈둥거리기', cost: 0, place: 'playground', effect: '피로-12 스트레스-8 스스로+3 집중-2', hint: '푹 쉬어요. 대신 공부는 멈춰요.', line: '“{나}, 나 오늘 하루 종일 아무것도 안 했다? 진짜 대단하지.”' },
-  { title: '구청 영어 캠프', cost: 28, place: 'classroom', effect: '영어+2 표현+1 친구+3 피로+4', hint: '영어와 친구가 늘어요.', line: '“원어민 선생님이 내 이름을 못 불러서 그냥 ‘제이’가 됐어.”' },
-  { title: '방학 특강 4주', cost: 96, byStage: [64, 96, 150], place: 'academy', effect: '피로+12 스트레스+8 의욕-3', weak: 3, hint: '모자란 과목이 확 늘어요. 많이 지쳐요.', line: '“방학인데 왜 학기 중보다 일찍 일어나?”' },
-  { title: '2주 해외 어학연수', cost: 640, place: 'airport', effect: '영어+4 스스로+6 표현+2 피로+5 신뢰-2', hint: '영어와 혼자 하는 힘이 자라요. 많이 비싸요.', line: '“영어는 모르겠고, 라면 끓이는 건 확실히 늘었어.”' },
-  { title: '가족 여행 2박 3일', cost: 110, place: 'train', effect: '부부+6 신뢰+6 피로-8 스트레스-8', hint: '셋이 가까워져요.', line: '“사진 찍을 때 {나} 배 집어넣는 거 다 봤어.”' },
-  { title: '할머니 댁에서 일주일', cost: 12, place: 'grandma', effect: '피로-9 신뢰+2 스스로+3 스트레스-6 집중-2', hint: '돈이 적게 들고 살이 쪄서 와요.', line: '“할머니가 밥을 네 번 줬어. 하루에.”' },
-  { title: '도서관과 수영장', cost: 7, place: 'library', effect: '국어+1 피로-4 스스로+4 스트레스-3', hint: '아이 혼자 하루를 짜 봐요.', line: '“오전엔 만화책, 오후엔 수영. 저녁엔 또 만화책.”' },
+  { title: '동네에서 빈둥거리기', cost: 0, place: 'playground', effect: '피로-12 스트레스-8 스스로+3 집중-2', hint: '푹 쉬어요. 대신 공부는 멈춰요.', lines: ['“{나}, 나 오늘 하루 종일 아무것도 안 했다? 진짜 대단하지.”', '“오늘 세 시에 일어났는데 아직도 졸려. 나 이거 재능인가 봐.”', '“나 오늘 하루 종일 천장 봤어. 우리 집 천장에 무늬 있는 거 알았어?”'] },
+  { title: '구청 영어 캠프', cost: 28, place: 'classroom', effect: '영어+2 표현+1 친구+3 피로+4', hint: '영어와 친구가 늘어요.', lines: ['“원어민 선생님이 내 이름을 못 불러서 그냥 ‘제이’가 됐어.”', '“중학생은 나 하나였어. 애들이 나보고 선생님이래.”'] },
+  { title: '방학 특강 4주', cost: 96, byStage: [64, 96, 150], place: 'academy', effect: '피로+12 스트레스+8 의욕-3', weak: 3, hint: '모자란 과목이 확 늘어요. 많이 지쳐요.', lines: ['“방학인데 왜 학기 중보다 일찍 일어나?”', '“특강 끝났다! …근데 내일이 개학이야.”', '“자습실에 내 자리 생겼어. 방석도 갖다 놨어. 이제 거기가 내 방이야.”'] },
+  { title: '2주 해외 어학연수', cost: 640, place: 'airport', effect: '영어+4 스스로+6 표현+2 피로+5 신뢰-2', hint: '영어와 혼자 하는 힘이 자라요. 많이 비싸요.', lines: ['“영어는 모르겠고, 라면 끓이는 건 확실히 늘었어.”', '“거기도 다 한국 애들이었어. 대치동 애가 셋이야.”'] },
+  { title: '가족 여행 2박 3일', cost: 110, place: 'train', effect: '부부+6 신뢰+6 피로-8 스트레스-8', hint: '셋이 가까워져요.', lines: ['“사진 찍을 때 {나} 배 집어넣는 거 다 봤어.”', '“나 사진마다 눈 감았어. 일부러 그런 거 아니야. …몇 장은 일부러야.”', '“휴게소 떡볶이가 제일 맛있었어. 아, 바다도 좋았고.”'] },
+  { title: '할머니 댁에서 일주일', cost: 12, place: 'grandma', effect: '피로-9 신뢰+2 스스로+3 스트레스-6 집중-2', hint: '돈이 적게 들고 살이 쪄서 와요.', lines: ['“할머니가 밥을 네 번 줬어. 하루에.”', '“이 더위에 이불 세 겹 덮고 잤어. 할머니가 자꾸 덮어 줘.”'] },
+  { title: '도서관과 수영장', cost: 7, place: 'library', effect: '국어+1 피로-4 스스로+4 스트레스-3', hint: '아이 혼자 하루를 짜 봐요.', lines: ['“오전엔 만화책, 오후엔 수영. 저녁엔 또 만화책.”', '“도서관 에어컨이 우리 집보다 세. 나 거기서 살래.”', '“열람실 아저씨가 나 보고 고생한대. 나 만화책 보고 있었는데.”'] },
 ]
 function holidayChoices(s) {
   const ids = [0, 1, 2, 3, 4, 5, 6].filter((i) => {
@@ -614,7 +650,7 @@ function takeHoliday(s, i) {
   if (!pick) return null
   const v = vacationTypes[i],
     moved = applyEffects(s, pick.fx),
-    text = tell(s, v.line)
+    text = tell(s, v.lines[Math.min(stage(s), v.lines.length - 1)])
   s.holiday = { kind: i, turn: s.turn + 1 }
   s.holidayHistory.push({ turn: s.turn, kind: i })
   note(s, '여름방학: ' + v.title, text, v.place, true)
@@ -704,6 +740,8 @@ function fastForward(s, until, policy = plainPolicy) {
     if (item) autoItem(s, item, policy)
     else weekTick(s)
   }
+  // 화면 없이 지나간 달의 알림은 남겨 두지 않는다.
+  s.papers = []
   return s
 }
 function startFamily(options, seed) {

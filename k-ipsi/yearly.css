@@ -1,11 +1,16 @@
 /* 해마다 오는 일. 여름방학, 무대, 이사, 새 학년 카드와 떴다 사라지는 종이 */
 
-/* 화면을 통째로 쓴다 */
+/* 화면을 통째로 쓴다. 큰 모니터에서는 흐르는 화면과 같은 비율로 커진다 */
+@media (min-width: 811px) {
+  #book[data-view^='yr-'] {
+    zoom: var(--zoom, 1);
+  }
+}
 #book[data-view^='yr-'] #shell {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: center;
-  min-height: calc(100vh - 126px);
+  min-height: calc(100vh / var(--zoom, 1) - 126px);
 }
 #book[data-view^='yr-'] #left {
   position: static;
@@ -69,8 +74,8 @@
   border-radius: 0;
   box-shadow: none;
   aspect-ratio: auto;
-  transform: scale(var(--zoom, 1));
-  transform-origin: var(--at, 50% 50%);
+  transform: scale(var(--yr-zoom, 1));
+  transform-origin: var(--yr-at, 50% 50%);
 }
 .yr-face {
   flex: none;
@@ -638,7 +643,7 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 148px;
-  width: min(100%, calc((100vh - 168px) * 1.7778 + 168px));
+  width: min(100%, calc((100vh / var(--zoom, 1) - 168px) * 1.7778 + 168px));
   margin: 0 auto;
   padding: 16px 12px 16px 16px;
   background: #15121f;
@@ -1665,54 +1670,50 @@
   }
 }
 /* 키가 작은 화면에서는 계약서의 줄 사이를 좁혀 도장 찍는 단추까지 한눈에 넣는다 */
-@media (min-width: 811px) and (max-height: 860px) {
-  .yr-deal {
-    padding: 14px 20px 6px;
-  }
-  .yr-spot .yr-pic {
-    width: 104px;
-    height: 56px;
-  }
-  #paper .yr-word {
-    margin: 7px 0 6px;
-  }
-  #paper .yr-facts p {
-    padding: 4px 0;
-  }
-  .yr-sum {
-    padding: 6px 14px;
-  }
-  #paper .yr-sum p {
-    padding: 1px 0;
-  }
-  #paper .yr-sum .yr-total {
-    margin-top: 3px;
-    padding-top: 5px;
-  }
-  #paper .yr-later {
-    margin-top: 5px;
-  }
-  #book[data-view='yr-town'] button.yr-go {
-    margin-top: 10px;
-  }
+:where(.yr-low) .yr-deal {
+  padding: 14px 20px 6px;
 }
-@media (min-width: 811px) and (max-height: 790px) {
-  .yr-deal[data-open] {
-    padding: 8px 20px 3px;
-  }
-  #paper .yr-later {
-    margin-top: 3px;
-  }
-  #paper .yr-word {
-    display: none;
-  }
-  .yr-deal .yr-spot .yr-pic {
-    width: 84px;
-    height: 44px;
-  }
-  .yr-deal > .text {
-    min-height: 40px;
-  }
+:where(.yr-low) .yr-spot .yr-pic {
+  width: 104px;
+  height: 56px;
+}
+:where(.yr-low) #paper .yr-word {
+  margin: 7px 0 6px;
+}
+:where(.yr-low) #paper .yr-facts p {
+  padding: 4px 0;
+}
+:where(.yr-low) .yr-sum {
+  padding: 6px 14px;
+}
+:where(.yr-low) #paper .yr-sum p {
+  padding: 1px 0;
+}
+:where(.yr-low) #paper .yr-sum .yr-total {
+  margin-top: 3px;
+  padding-top: 5px;
+}
+:where(.yr-low) #paper .yr-later {
+  margin-top: 5px;
+}
+:where(.yr-low) #book[data-view='yr-town'] button.yr-go {
+  margin-top: 10px;
+}
+:where(.yr-lower) .yr-deal[data-open] {
+  padding: 8px 20px 3px;
+}
+:where(.yr-lower) #paper .yr-later {
+  margin-top: 3px;
+}
+:where(.yr-lower) #paper .yr-word {
+  display: none;
+}
+:where(.yr-lower) .yr-deal .yr-spot .yr-pic {
+  width: 84px;
+  height: 44px;
+}
+:where(.yr-lower) .yr-deal > .text {
+  min-height: 40px;
 }
 
 @media (max-width: 810px) {

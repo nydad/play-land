@@ -26,31 +26,33 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   const aloud = (s, key) =>
     ({ 신뢰: tell(s, '{아이}이랑/랑 나 사이'), 다른신뢰: tell(s, '{아이}이랑/랑 {짝} 사이') })[key] ||
     statName(s, key)
-  // 좋음 good, 걱정 mid, 위험 bad
-  function state(key, v) {
+  // 좋음 good, 걱정 mid, 위험 bad. 화면에 적힌 숫자와 어긋나지 않게 반올림한 값으로 본다.
+  function state(key, exact) {
+    const v = Math.round(exact)
     if (key === '현금') return v < 0 ? 'bad' : v < 150 ? 'mid' : 'good'
     const [, , warn, danger] = meta[key] || [0, 0, 0, 0]
     const past = (line) => line > 0 && (badWhenHigh.includes(key) ? v >= line : v <= line)
     return past(danger) ? 'bad' : past(warn) ? 'mid' : 'good'
   }
-  // 두 사람 사이를 한마디로 [이 값부터, 말]
+  // 두 사람 사이를 한마디로 [이 값부터, 말]. 앞에 '나랑', '아내랑', '우리 부부'가 붙는다.
   const bondWords = [
     [85, '단짝이다'],
     [70, '가깝다'],
-    [55, '괜찮다'],
-    [43, '서먹하다'],
-    [36, '말이 짧다'],
-    [0, '말이 없다'],
+    [55, '잘 지낸다'],
+    [43, '그저 그렇다'],
+    [36, '서먹하다'],
+    [0, '말을 안 한다'],
   ]
   const coupleWords = [
     [85, '신혼 같다'],
     [70, '사이좋다'],
-    [55, '무난하다'],
-    [43, '데면데면하다'],
-    [31, '말이 짧다'],
+    [51, '무난하다'],
+    [41, '데면데면하다'],
+    [31, '말수가 줄었다'],
     [0, '냉전 중이다'],
   ]
-  const between = (key, v) => (key === '부부' ? coupleWords : bondWords).find(([from]) => v >= from)[1]
+  const between = (key, v) =>
+    (key === '부부' ? coupleWords : bondWords).find(([from]) => Math.round(v) >= from)[1]
   // 만 원 단위의 돈. 12345 는 '1억 2,345만'
   function man(n) {
     const all = Math.abs(Math.round(n)),
@@ -74,10 +76,21 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   // [언제, 표정, 줄들]. heavy 는 위에서부터 처음 맞는 것 하나만, 걸리는 게 없으면 light 에서 맞는 것을 다 섞는다.
   // 줄 하나에 [언제, 글]을 쓰면 그때만 나온다.
   const calm = (s) => s.열정 >= 58 && s.피로 <= 46 && s.스트레스 <= 46
-  const examNow = (s) => typeof examName === 'function' && !!examName(s)
   const does = (key) => (s) => has(s, key)
   const goes = (s) => lessonCount(s.board) > 0
-  const pupil = (s) => stage(s) < 3
+  const older = (s) => stage(s) > 0
+  const pupil = (s) => stage(s) < 3 && !finished(s)
+  const atSchool = (s) => pupil(s) && !isVacation(s)
+  const phone = (s) => on(s, 'phone')
+  // 시험 앞은 -1, 시험 치는 주는 0, 끝난 뒤 한 주는 1
+  const exam =
+    (...times) =>
+    (s) =>
+      typeof examPhase === 'function' && times.includes(examPhase(s))
+  // 기숙 학원에 들어간 재수생은 휴대폰을 맡기고 한 달에 한 번 집에 온다.
+  const away = (s) => s.repeatMode === 3 && stage(s) === 3 && !finished(s)
+  const apart = (s) => on(s, 'separate')
+  const under = (s) => !apart(s)
   const moods = {
     child: {
       heavy: [
@@ -89,7 +102,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '좋아하던 것도 “그냥 그래”라고 한다',
             '밥을 반만 먹고 일어난다',
             '알람이 다 울려도 이불 속에 있다',
-            '쉬게 해 줘야 할 때다',
+            '지금은 쉬게 해 줘야 한다',
           ],
         ],
         [
@@ -98,24 +111,25 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           [
             '눈 밑이 까맣다',
             '책상에 엎드려 잔다',
-            '버스에서 졸다 두 정거장을 더 갔다',
             '숟가락을 든 채로 존다',
-            '알람 다섯 개를 다 끄고 잔다',
-            '코피가 났다. 오늘은 일찍 재워야 한다',
+            '칫솔을 입에 물고 존다',
             '문제집을 베고 잠들었다',
+            '알람 다섯 개를 다 끄고 잔다',
+            [older, '버스에서 졸다 두 정거장을 더 갔다'],
+            [pupil, '지금은 숙제보다 잠이 급하다'],
           ],
         ],
         [
           (s) => on(s, 'closed') || s.신뢰 <= 35,
           'sulky',
           [
-            '말을 안 한다',
             '방문을 두드리면 “왜”만 나온다',
             '“어”랑 “아니”로만 대답한다',
-            '내가 들어가면 휴대폰을 엎는다',
+            '내 발소리가 들리면 방 불이 꺼진다',
             '밥 먹자고 하면 나중에 먹는다고 한다',
-            '학교 이야기를 {짝}한테만 한다',
-            '카톡을 보내면 ‘ㅇㅇ’이 온다',
+            [phone, '내가 들어가면 휴대폰을 엎는다'],
+            [phone, '카톡을 보내면 ‘ㅇㅇ’이 온다'],
+            [(s) => atSchool(s) && s.다른신뢰 >= 50, '학교에서 있던 일을 {짝}한테만 말한다'],
           ],
         ],
         [
@@ -124,10 +138,10 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           [
             '손톱을 다 물어뜯었다',
             '별말 아닌데 눈물이 고인다',
-            '시험 말만 나오면 배가 아프다고 한다',
-            '밥 먹다가 한숨을 쉰다',
-            '잠꼬대로 시험 범위를 말했다',
             '“나 망했어”로 아침을 시작한다',
+            [(s) => !older(s), '밥 먹다가 한숨을 쉰다. 아직 초등학생이다'],
+            [older, '시험 말만 나오면 배가 아프다고 한다'],
+            [older, '잠꼬대로 시험 범위를 말했다'],
           ],
         ],
         [
@@ -135,10 +149,10 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           'quiet',
           [
             '뭘 물어도 “그냥”이라고 한다',
-            '숙제장이 사흘째 같은 쪽이다',
-            '하고 싶은 게 없다고 한다',
+            '문제집이 사흘째 37쪽이다',
+            '하고 싶은 거 있냐니까 “없는데”라고 한다',
             '주말에 나가자고 해도 고개를 젓는다',
-            '좋아하던 이야기를 꺼내도 웃지 않는다',
+            '제일 좋아하는 떡볶이를 남겼다',
           ],
         ],
         [
@@ -158,11 +172,11 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           (s) => s.스트레스 >= 58,
           'uneasy',
           [
-            '말투에 가시가 있다',
+            '밥 먹으라니까 “알았다고!”가 온다',
             '지우개를 콩알만 하게 뜯어 놨다',
             '“알아서 할게”가 부쩍 늘었다',
             '문 닫는 소리가 커졌다',
-            '양말 한 짝 때문에 나랑 싸웠다',
+            '양말 한 짝 때문에 나랑 10분 싸웠다',
             '말끝마다 “아, 왜”가 나온다',
           ],
         ],
@@ -171,7 +185,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           'uneasy',
           [
             '“이거 왜 해야 돼?”라고 묻는다',
-            '문제집이 새것처럼 깨끗하다',
+            '문제집이 서점에 있던 그대로 깨끗하다',
             '책상 앞에서 의자만 돌린다',
             '연필만 여섯 자루째 깎는다',
             '숙제했냐고 물으면 물을 마시러 간다',
@@ -183,8 +197,10 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           'quiet',
           [
             '요즘 친구 이야기를 안 한다',
-            [pupil, '급식을 누구랑 먹었는지 말을 돌린다'],
             '주말에 약속이 없다고 한다',
+            [atSchool, '급식을 누구랑 먹었냐고 하면 말을 돌린다'],
+            [atSchool, '쉬는 시간에 뭐 했냐니까 잤다고 한다'],
+            [(s) => stage(s) === 3, '친구 전화를 안 받고 울리게 둔다'],
           ],
         ],
         [
@@ -193,28 +209,30 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           [
             '아직 기운이 다 안 돌아왔다',
             '저녁에 죽을 반 그릇 먹었다',
-            [pupil, '오늘은 체육을 쉬었다고 한다'],
+            [atSchool, '오늘은 체육을 쉬었다고 한다'],
           ],
         ],
         [
           (s) => s.신뢰 <= 45,
           'uneasy',
           [
-            '눈이 마주치면 휴대폰을 본다',
             '묻는 말에 반만 대답한다',
-            '“괜찮아” 한마디로 넘어가려 한다',
-            '옆에 앉으면 이어폰을 낀다',
+            '“괜찮아” 한마디 하고 방에 들어간다',
+            '용돈 이야기만 먼저 꺼낸다',
+            '내가 웃기려고 하면 창밖을 본다',
+            [older, '옆에 앉으면 이어폰을 낀다'],
+            [phone, '눈이 마주치면 휴대폰을 본다'],
           ],
         ],
         [
-          examNow,
+          exam(-1, 0),
           'focus',
           [
             '시험 범위를 어제 알았다고 한다',
             '시험 기간이라 방 청소부터 한다',
             '오답 공책을 베개 밑에 넣고 잔다',
             '벼락치기 계획을 다섯 색으로 짰다',
-            '밥 먹으면서 영어 단어를 본다',
+            '영어 단어를 외우다 국을 흘렸다',
             '“내일부터 한다”고 한다. 어제도 그랬다',
             '형광펜을 칠하다 보니 책이 다 노랗다',
             '“이거 시험에 나와?”를 나한테 묻는다',
@@ -227,37 +245,52 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       ],
       light: [
         [
+          exam(1),
+          'giggle',
+          [
+            '시험 끝난 날 열네 시간을 잤다',
+            '교과서를 베고 낮잠을 잔다. 딱 맞는다',
+            '“끝난 걸 왜 맞춰 봐”라고 한다',
+            '노래방에서 목이 쉬어서 왔다',
+            '학원 가방에서 만화책이 세 권 나왔다',
+          ],
+        ],
+        [
           calm,
           'cheer',
           [
-            '요즘 신났다',
+            '엘리베이터 거울 앞에서 춤을 춘다',
             '콧노래를 부르며 양말을 신는다',
             '묻지도 않은 이야기를 20분째 한다',
             '현관에서부터 “있잖아”로 시작한다',
             '밥을 두 그릇 먹고 과일을 찾는다',
             '토요일인데 나보다 일찍 일어났다',
-            '숙제를 끝냈다고 자랑하러 왔다',
-            '부르면 바로 온다. 처음 있는 일이다',
+            '부르면 바로 온다. 부른 내가 놀랐다',
             '어깨를 주물러 준다고 왔다. 3초 했다',
-            '욕실에서 노래를 두 곡 부른다',
+            '욕실에서 노래를 두 곡 부르고 나온다',
             '{친구}이랑/랑 통화하다 배를 잡고 웃는다',
+            [pupil, '숙제를 끝냈다고 자랑하러 왔다'],
           ],
         ],
         [
           (s) => !calm(s),
           'home',
           [
-            [goes, '학교, 학원, 집. 평소대로다'],
             '별일 없다고 한다. 진짜 없는 것 같다',
-            '숙제는 있는데 앉기 전이라고 한다',
             '소파에서 나랑 자리싸움을 한다',
             '냉장고 문을 열고 서서 생각한다',
+            [pupil, '숙제는 있는데 앉기 전이라고 한다'],
+            [(s) => atSchool(s) && goes(s), '학교, 학원, 집. 평소대로다'],
           ],
         ],
         [
           () => true,
           'home',
-          ['저녁 반찬부터 물어본다', '“뭐 먹어?”가 첫마디다', '양말을 한 짝씩 다른 방에 벗어 놓는다'],
+          [
+            '저녁 반찬부터 물어본다',
+            '지나간 방마다 불이 켜져 있다',
+            '양말을 한 짝씩 다른 방에 벗어 놓는다',
+          ],
         ],
         [
           (s) => stage(s) === 0,
@@ -270,6 +303,8 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '실내화 한 짝을 학교에 두고 왔다',
             '젤리 하나를 셋으로 나눠 준다',
             '{친구} 집 저녁 반찬까지 안다',
+            '엘리베이터 단추는 꼭 자기가 누른다',
+            '우산을 세 개째 잃어버렸다',
           ],
         ],
         [
@@ -282,18 +317,20 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '친구 앞에서는 나를 모르는 척한다',
             '방에 들어올 때 노크하라고 한다',
             '말은 짧아지고 샤워는 길어졌다',
+            '“몰라” 하고 갔다가 와서 다 말한다',
           ],
         ],
         [(s) => stage(s) === 1 && !s.family.girl, 'home', ['목소리가 굵어졌다. 전화 받고 놀랐다']],
         [
-          (s) => stage(s) === 2,
+          (s) => stage(s) === 2 && !finished(s),
           'home',
           [
             '밤 열 시 반에 들어와 라면을 찾는다',
             '등급 계산은 나보다 빠르다',
             '편의점 새 과자를 다 먹어 봤다',
             '“다녀왔습니다” 대신 “배고파”라고 한다',
-            '체육복이 교복이 됐다',
+            '아침밥을 포기하고 10분을 더 잔다',
+            [atSchool, '체육복이 교복이 됐다'],
           ],
         ],
         [
@@ -325,29 +362,31 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           (s) => stage(s) === 3 && !finished(s),
           'focus',
           [
-            '아침 여덟 시에 나가 밤 열 시에 온다',
             '농담이 늘었다. 미안할 때 그런다',
             '친구들 엠티 사진을 보다 덮는다',
             '작년 문제집은 보기 싫다고 한다',
-            '도시락을 밥풀 하나 안 남기고 온다',
+            [(s) => s.repeatMode === 0, '아홉 시에 책상으로, 열 시에 냉장고로 출근한다'],
+            [(s) => s.repeatMode === 1, '독서실 옆자리 사람 코 고는 시간을 안다'],
+            [(s) => s.repeatMode === 2, '아침 여덟 시에 나가 밤 열 시에 온다'],
+            [(s) => s.repeatMode > 0, '도시락을 밥풀 하나 안 남기고 온다'],
           ],
         ],
         [
           (s) => isVacation(s),
           'giggle',
-          ['방학이라 하루 종일 잠옷이다', '점심이 첫 끼다', '방학 숙제는 개학 전날 하는 거라고 한다'],
+          [
+            '방학이라 하루 종일 잠옷이다',
+            '점심이 첫 끼다',
+            [(s) => stage(s) < 2, '방학 숙제는 개학 전날 하는 거라고 한다'],
+          ],
         ],
         [
           (s) => month(s) === 3 && year(s) < 10,
           'home',
           ['새 학기라 볼펜을 열두 자루 샀다', '옆자리에 누가 앉는지 이틀째 말한다'],
         ],
-        [(s) => on(s, 'cat'), 'giggle', ['고양이한테는 말을 잘한다', '고양이 사진만 182장이다']],
-        [
-          (s) => on(s, 'phone'),
-          'giggle',
-          ['이불 속에서 휴대폰 불빛이 샌다', '밥상 밑에서 엄지손가락이 바쁘다'],
-        ],
+        [(s) => on(s, 'cat'), 'giggle', ['고양이한테는 말을 잘한다', [phone, '고양이 사진만 182장이다']]],
+        [phone, 'giggle', ['이불 속에서 휴대폰 불빛이 샌다', '밥상 밑에서 엄지손가락이 바쁘다']],
         [does('hobby:1'), 'giggle', ['친구들이랑 먹은 떡볶이를 10분째 설명한다']],
         [does('hobby:2'), 'home', ['냉동실에 실험 중인 컵이 세 개다']],
         [does('hobby:3'), 'cheer', ['뛰고 와서 밥을 세 그릇 먹었다']],
@@ -356,7 +395,51 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
         [
           does('family'),
           'home',
-          [[(s) => stage(s) < 2, '저녁 먹고 셋이 끝말잇기를 하자고 한다'], '셋이 걸으면 꼭 가운데에 선다'],
+          ['셋이 걸으면 꼭 가운데에 선다', [(s) => stage(s) < 2, '저녁 먹고 셋이 끝말잇기를 하자고 한다']],
+        ],
+      ],
+    },
+    // 기숙 학원에 간 아이. 전화와 집에 오는 하루로만 안다.
+    away: {
+      heavy: [
+        [
+          (s) => on(s, 'burnout') || s.피로 >= 66,
+          'sleepy',
+          [
+            '집에 온 날 열네 시간을 잤다',
+            '전화하다 하품을 네 번 했다',
+            '집에 와서 신발을 신은 채 앉아 있다',
+          ],
+        ],
+        [
+          (s) => s.신뢰 <= 45,
+          'sulky',
+          [
+            '전화가 3분을 안 넘는다',
+            '전화를 받으면 “왜”부터 나온다',
+            [(s) => s.다른신뢰 >= 50, '집에 오는 날을 {짝}한테만 말했다'],
+          ],
+        ],
+        [
+          (s) => s.스트레스 >= 58,
+          'uneasy',
+          ['전화로 “괜찮아”를 세 번 했다', '모의고사 이야기를 하다 말이 끊겼다', '주말에 데리러 오면 안 되냐고 한다'],
+        ],
+        [(s) => s.열정 <= 43, 'quiet', ['집에 가고 싶다는 말을 두 번 했다', '전화로 할 말이 없다고 한다']],
+      ],
+      light: [
+        [
+          () => true,
+          'focus',
+          [
+            '10분 통화가 일주일 치 소식이다',
+            '집에 오는 날 먹을 것 일곱 가지를 불러 줬다',
+            '기숙 학원 돈가스가 종이처럼 얇다고 한다',
+            '빨래 한 가방을 메고 집에 왔다',
+            '밤 열두 시면 불이 꺼진다고 한다',
+            '같은 방 친구 코 고는 소리를 흉내 낸다',
+            '전화 끝에 “밥은 먹었어?”를 먼저 묻는다',
+          ],
         ],
       ],
     },
@@ -387,15 +470,15 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           (s) => s.현금 < 0,
           'listen',
           [
-            '월급날만 세고 있다',
+            '월급이 하루 자고 나갔다',
             '장바구니에서 딸기를 뺐다',
             '카드값 문자를 못 본 척했다',
             '회식이 있다는 말에 반가웠다',
-            '마트에서 두부 값을 견줘 봤다',
+            '두부 두 모를 들고 값을 견줘 봤다',
             '택시 대신 세 정거장을 걸었다',
             '실내 자전거를 중고로 내놨다. 새것이다',
             '외식하자는 말에 냉장고 속을 읊었다',
-            '커피 쿠폰이 다 차기만 기다린다',
+            '커피 쿠폰 도장이 두 칸 남아 든든하다',
             '통장 앱 비밀번호를 까먹고 싶다',
           ],
         ],
@@ -407,7 +490,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '설거지하다 존다',
             '소파에 앉으면 못 일어난다',
             '냉장고를 열고 왜 열었는지 잊었다',
-            '리모컨을 찾는데 냉동실에 있었다',
+            '리모컨이 냉동실에서 나왔다',
             '영양제를 먹고 하품한다',
           ],
         ],
@@ -415,10 +498,10 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           (s) => s.예민 >= 30,
           'awkward',
           [
-            '“숙제했어?”를 간신히 삼켰다',
             '한숨을 쉬었더니 둘 다 나를 본다',
             '“나 화 안 났어”를 크게 말했다',
             '닦은 식탁을 또 닦고 있다',
+            [pupil, '“숙제했어?”를 간신히 삼켰다'],
           ],
         ],
       ],
@@ -440,7 +523,6 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           'smile',
           [
             '저녁에 뭐 먹을지 아침부터 고민한다',
-            [goes, '학원비 문자를 보고 눈을 비볐다'],
             '회사에서도 집에서도 나를 찾는다',
             '운동화를 샀다. 산책은 아직이다',
             '10분만 눕겠다고 한 게 한 시간 전이다',
@@ -449,16 +531,19 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '마트에서 {아이} 좋아하는 젤리를 집었다',
             '동창 모임에서 애 이야기만 하다 왔다',
             '주말인데 여섯 시에 눈이 떠진다',
+            '주차장에서 노래 한 곡을 다 듣고 올라왔다',
+            '{이웃} 엄마가 탄 엘리베이터를 그냥 보냈다',
+            [goes, '학원비 문자를 보고 눈을 비볐다'],
           ],
         ],
         [
           (s) => s.role === 'near',
           'smile',
           [
-            [goes, '학원 앞 차 댈 자리를 세 군데 안다'],
-            '숙제를 봐주다 답안지를 찾는다',
             '차 뒷자리에 과자 부스러기가 산다',
-            '“오늘 뭐 했어?”를 참고 “배고프지?”라고 했다',
+            [goes, '학원 앞 차 댈 자리를 세 군데 안다'],
+            [pupil, '숙제를 봐주다 답안지를 찾는다'],
+            [(s) => !away(s), '“오늘 뭐 했어?”를 참고 “배고프지?”라고 했다'],
           ],
         ],
         [
@@ -490,11 +575,18 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '{짝} 손을 잡았다. 주차장까지만',
           ],
         ],
+        [exam(-1, 0), 'listen', ['시험은 애가 보는데 잠은 내가 설친다', '“시험 잘 봤어?”를 하루 참기로 했다']],
         [
           (s) => year(s) === 9 && !s.sat,
           'listen',
-          ['도시락 반찬을 석 달째 고민한다', '달력을 볼 때마다 숫자가 줄어 있다'],
+          ['도시락 반찬을 석 달째 고민한다', '며칠 남았는지 안 묻기로 하고 혼자 센다'],
         ],
+        [
+          (s) => stage(s) === 3 && !finished(s),
+          'listen',
+          ['친척 전화는 벨이 끊길 때까지 보고만 있다'],
+        ],
+        [(s) => finished(s), 'smile', ['도시락을 안 싸는 아침이 어색하다']],
         [(s) => stage(s) === 0, 'smile', ['초등 수학을 다시 배우는 중이다', '하교 시간이 되면 창밖을 본다']],
       ],
     },
@@ -504,27 +596,26 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           (s) => s.배우자 <= 28,
           'tired',
           [
-            '소파에서 자고 아침에 방으로 간다',
             '말을 걸면 “응” 하고 눈을 감는다',
             '외투를 입은 채로 잠들었다',
             '주말 내내 누워 있었다. 그럴 만했다',
+            [under, '소파에서 자고 아침에 방으로 간다'],
+            [apart, '전화기 너머로 코 고는 소리가 난다'],
           ],
         ],
         [
           (s) => s.부부 <= 33,
           'upset',
           [
-            '할 말을 카톡으로 한다. 옆방에서',
             '“알았어” 하고 말을 끊는다',
-            '나랑 눈이 마주치면 냉장고를 연다',
-            '밥을 따로 먹은 지 일주일이다',
+            [under, '할 말을 카톡으로 한다. 옆방에서'],
+            [under, '나랑 눈이 마주치면 냉장고를 연다'],
+            [under, '밥을 따로 먹은 지 일주일이다'],
+            [apart, '영상 통화가 1분 만에 끝난다'],
+            [apart, '이번 주말에는 못 온다는 문자가 왔다'],
           ],
         ],
-        [
-          (s) => on(s, 'separate'),
-          'call',
-          ['금요일 밤차로 온다', '저녁을 영상 통화로 같이 먹는다', '일요일 저녁이면 가방을 싼다'],
-        ],
+        [apart, 'call', ['금요일 밤차로 온다', '저녁을 영상 통화로 같이 먹는다', '일요일 저녁이면 가방을 싼다']],
         [
           (s) => on(s, 'jobless'),
           'listen',
@@ -578,19 +669,19 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
           [
             '카레를 끓였다. 나흘 치다',
             '저녁은 맡기라더니 배달 앱을 켠다',
-            '숙제를 봐주다 같이 틀렸다',
-            [goes, '학원 앞에 10분 일찍 가 있다'],
             '김치볶음밥에 달걀을 두 개 올렸다',
             '된장찌개를 끓였다. 두부가 없다',
             '설거지를 해 놓고 봤냐고 묻는다',
             '빨래를 갰다. 양말 짝이 안 맞는다',
             '장을 보러 가서 맥주를 먼저 담았다',
-            '{아이} 운동화를 빨아 널었다',
-            '{아이} 가방을 대신 메고 들어온다',
+            [pupil, '숙제를 봐주다 같이 틀렸다'],
+            [goes, '학원 앞에 10분 일찍 가 있다'],
+            [(s) => !away(s), '{아이} 운동화를 빨아 널었다'],
+            [atSchool, '{아이} 가방을 대신 메고 들어온다'],
           ],
         ],
         [
-          (s) => s.partner.mode === 'talk',
+          (s) => s.partner.mode === 'talk' && !away(s),
           'smile',
           [
             '둘이 편의점에 갔다. 나만 빼고',
@@ -602,6 +693,11 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
             '둘이 라면을 끓였다. 냄비는 내가 닦는다',
             '둘이 웹툰 하나를 같이 본다',
           ],
+        ],
+        [
+          (s) => s.partner.mode === 'talk' && away(s),
+          'smile',
+          ['{아이} 전화를 먼저 받으려고 뛴다', '{아이} 방 창문을 하루 한 번 연다'],
         ],
         [
           (s) => s.부부 >= 68,
@@ -631,12 +727,15 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   const elder = (s) => (s.family.mom ? '엄마' : '아버지')
   // 수와 단위가 줄 끝에서 갈라지지 않게 붙인다.
   const together = (text) =>
-    text.replace(/(^| )(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열두|몇) (?=[가-힣])/g, '$1$2\u00a0')
+    text.replace(
+      /(^| )(한|두|세|석|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두|열네|몇) (?=[가-힣])/g,
+      '$1$2\u00a0',
+    )
   // 한 달 동안은 같은 줄을 보이고, 달이 바뀌면 요즘 안 쓴 줄로 넘어간다.
   const spent = { s: null, now: new Map(), used: {} }
   function moodOf(s, who = 'child') {
     if (spent.s !== s) Object.assign(spent, { s, now: new Map(), used: { child: [], me: [], partner: [] } })
-    const { heavy, light } = moods[who]
+    const { heavy, light } = who === 'child' && away(s) ? moods.away : moods[who]
     const rank = heavy.findIndex(([when]) => when(s)),
       key = [who, s.turn, rank, who === 'partner' ? s.partner.mode : ''].join('/')
     if (!spent.now.has(key)) {
@@ -658,10 +757,11 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       face: look,
       text: together(tell(s, text, { 어른: elder(s) })),
       sign: rank >= 0 ? signFor[look] || '' : look === 'cheer' ? '음표' : '',
+      heavy: rank >= 0,
     }
   }
 
-  // 얼굴을 누르면 한마디 한다. 표정에 맞는 줄이 있으면 그것부터 쓴다.
+  // 얼굴을 누르면 한마디 한다. 표정에 맞는 줄이 있으면 그것부터 쓰고, 아이는 나이에 맞는 줄을 섞는다.
   const quips = {
     child: {
       sulky: ['“왜.”', '“노크 좀.”', '“나중에.”', '“나가 있어 줘.”'],
@@ -669,15 +769,12 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       uneasy: ['“아, 왜.”', '“지금 말 걸지 마.”', '“할 거야. 할 거라고.”', '“나 뭐 잘못했어?”'],
       quiet: ['“그냥.”', '“몰라.”', '“괜찮아.”', '“응.”'],
       focus: ['“이것만 풀고.”', '“말 시키면 까먹어.”', '“지금 37번이야.”', '“쉿.”'],
-      any: [
-        '“{나}, 이거 봐 봐!”',
-        '“나 500원만.”',
-        '“간지러워!”',
-        '“오늘 저녁 뭐야?”',
-        '“얼굴 누르지 마.”',
-        '“나 키 큰 것 같지 않아?”',
-        '“왜, 왜, 왜?”',
-        '“잠깐만. 지금 딱 재밌는 데야.”',
+      any: ['“왜, 왜, 왜?”', '“나 키 큰 것 같지 않아?”', '“오늘 저녁 뭐야?”', '“잠깐만. 지금 딱 재밌는 데야.”'],
+      age: [
+        ['“{나}, 이거 봐 봐!”', '“간지러워!”', '“나 500원만.”', '“한 번 더 눌러 봐. 이번엔 안 웃을게.”'],
+        ['“아, 뭐야.”', '“앞머리 건드리지 마.”', '“나 5천 원만.”', '“친구 있을 때는 하지 마.”'],
+        ['“왜, 용돈 주게?”', '“나 이제 애 아니거든.”', '“배고파서 그러는데 5분만 있다가.”', '“얼굴 누를 시간에 라면을.”'],
+        ['“나 공부하던 거 맞아.”', '“올해는 진짜야.”', '“누르면 1점씩 올라?”', '“커피 사 왔어?”'],
       ],
     },
     me: {
@@ -710,8 +807,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   let pokes = 0
   function quip(s, who) {
     const set = quips[who],
-      own = set[moodOf(s, who).face],
-      lines = own || set.any
+      lines = set[moodOf(s, who).face] || [...(set.age?.[stage(s)] || []), ...set.any]
     return tell(s, lines[(s.turn + pokes++) % lines.length])
   }
 
@@ -813,7 +909,8 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   const plans = {
     child: (s) => ['이번 ' + seasons[seasonOf(s)], childDirs[s.dir]?.name],
     me: (s) => ['이번 ' + seasons[seasonOf(s)], meRoles[s.role]?.name],
-    partner: (s) => ['이번 달', s.partner.label],
+    // 일자리를 잃은 동안에는 엔진이 야근을 골라도 그렇게 적지 않는다.
+    partner: (s) => ['이번 달', on(s, 'jobless') ? '일자리 찾기' : s.partner.label],
   }
   const planText = (s, who) => {
     const [when, what] = plans[who](s)
@@ -901,27 +998,40 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       m = months % 12
     return [y && y + '년', m && m + (y ? '개월' : '달')].filter(Boolean).join(' ') + ' 남았어요'
   }
+  const ahead = (goal) =>
+    `<span><i>다음 고비</i> <b>${plain(goal.name)}</b></span><em>${left(goal)}</em>`
   function nextGoal(s) {
     const goal = milestone(s)
-    if (!goal) return ''
-    return door(
-      'fp-next' + (goal.weeks <= 8 ? ' soon' : ''),
-      '학교',
-      '다가오는 일을 봐요',
-      `${pic('calendar', 24)}<span><i>다음 고비</i> <b>${plain(goal.name)}</b></span><em>${left(goal)}</em>`,
-    )
+    return goal ? door('fp-next', '학교', '다가오는 일을 봐요', pic('calendar', 24) + ahead(goal)) : ''
   }
-  // 접힌 줄에는 한 사람에 하나씩만 이름을 붙여 보인다. 가장 걱정되는 것, 다 괜찮으면 첫째 것이다.
+  // 접힌 줄에는 한 사람에 하나씩, 가장 걱정되는 것만 보인다. 다 괜찮으면 첫째 것이다.
+  // 화면이 길어 자리가 남으면 나머지도 다 보인다(panel.css).
   const theirs = { me: ['체력', '예민'], child: ['열정', '피로', '스트레스'], partner: ['배우자'] }
   const grave = (s, key) => ['good', 'mid', 'bad'].indexOf(state(key, s[key]))
   const worst = (s, who) => theirs[who].reduce((a, b) => (grave(s, b) > grave(s, a) ? b : a))
   function mini(s, who, size) {
-    const key = worst(s, who)
-    return (
-      `<span class="fp-mini" data-who="${who}">${frame(s, who, size)}${tagged(s, who, names(s)[who])}` +
-      `<span class="fp-line" data-of="${who}" ${gauge(s, key)}><i>${meta[key][1]}</i>` +
-      `${number(seenValue(s, key))}${track}</span></span>`
+    const now = worst(s, who)
+    const lines = theirs[who].map(
+      (key) =>
+        `<span class="fp-line${key === now ? ' on' : ''}" ${gauge(s, key)}><i>${meta[key][1]}</i>` +
+        `${number(seenValue(s, key))}${track}</span>`,
     )
+    return (
+      `<span class="fp-mini" data-who="${who}">${frame(s, who, size)}` +
+      `${tagged(s, who, names(s)[who])}${lines.join('')}</span>`
+    )
+  }
+  // 접힌 줄의 한마디는 지금 가장 힘든 사람 것이다. 다 괜찮으면 아이 것이다.
+  const cares = { child: ['열정', '피로', '스트레스', '신뢰'], me: ['체력', '예민', '현금'], partner: ['배우자', '부부'] }
+  const strain = (s, who) =>
+    Math.max(...cares[who].map((key) => grave(s, key))) + (moodOf(s, who).heavy ? 0.5 : 0)
+  function mutter(s) {
+    const who = ['child', 'me', 'partner'].reduce((a, b) => (strain(s, b) > strain(s, a) ? b : a))
+    return `<i data-of="${who}">${names(s)[who]}</i><span>${moodOf(s, who).text}</span>`
+  }
+  const soon = (s) => {
+    const goal = milestone(s)
+    return goal ? ahead(goal) : ''
   }
   // 휴대폰에서 접혀 있는 한 줄. 펼친 판처럼 아이가 가운데고 내가 왼쪽, 짝이 오른쪽이다.
   function strip(s) {
@@ -934,7 +1044,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       `${mini(s, 'partner', 44)}<span class="fp-both">${heart(s, '부부')}<i>부부</i></span></span>` +
       `<span class="fp-purse" data-k="현금" data-lv="${state('현금', v)}"><i>통장</i>` +
       `<b class="fp-n" data-cash style="--len:${man(v).length}">${man(v)}</b><em></em></span>` +
-      `<span class="fp-mutter" data-mood="child"><span>${moodOf(s, 'child').text}</span></span></button>`
+      `<span class="fp-mutter">${mutter(s)}</span><span class="fp-soon">${soon(s)}</span></button>`
     )
   }
   function familyPanel(s) {
@@ -948,7 +1058,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     }
     // 붙은 다음 화면에서 지금 값으로 미끄러진다.
     if (typeof requestAnimationFrame === 'function')
-      requestAnimationFrame(() => requestAnimationFrame(panelRefresh))
+      requestAnimationFrame(() => requestAnimationFrame(settle))
     return html
   }
 
@@ -991,16 +1101,13 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     }
     turning = requestAnimationFrame(step)
   }
-  // 접힌 줄의 막대를 다른 수치로 바꾼다. 남의 값에서 미끄러지지 않게 자리부터 옮긴다.
-  function feature(line, key, from) {
-    if (line.dataset.k !== key) {
-      line.dataset.k = key
-      line.toggleAttribute('data-high', badWhenHigh.includes(key))
-      line.style.setProperty('--z', meta[key][3])
-      line.querySelector('i').textContent = meta[key][1]
-      again(line, 'fp-pop', 400)
+  // 접힌 줄에서 한 사람의 어느 수치를 보일지 바꾼다.
+  function spotlight(mini, key) {
+    for (const line of mini.querySelectorAll('.fp-line')) {
+      const now = line.dataset.k === key
+      if (now && !line.classList.contains('on')) again(line, 'fp-pop', 400)
+      line.classList.toggle('on', now)
     }
-    if (from != null) jump(line, from)
   }
   function jump(el, v) {
     el.classList.add('fp-jump')
@@ -1046,20 +1153,29 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   }
   // 판을 다시 그리지 않고 지금 값으로 맞춘다.
   function panelRefresh() {
+    release()
+    settle()
+  }
+  // 월말에는 값이 먼저 바뀌고 종이는 조금 뒤에 뜬다. 그 사이 통장 숫자는 종이를 기다린다.
+  let waiting = 0
+  function release() {
+    clearTimeout(waiting)
+    waiting = 0
+  }
+  function settle() {
     const root = box()
     if (!root || !ready()) return
-    for (const line of root.querySelectorAll('.fp-line')) {
-      const key = worst(s, line.dataset.of)
-      if (!line.busy && line.dataset.k !== key) feature(line, key, seenValue(s, key))
-    }
+    for (const mini of root.querySelectorAll('.fp-mini'))
+      if (!mini.busy) spotlight(mini, worst(s, mini.dataset.who))
     for (const el of root.querySelectorAll('[data-k]')) {
       const key = el.dataset.k
+      if (key === '현금' && waiting) continue
       if (key === '현금') el.dataset.lv = state(key, s[key])
       else setValue(el, key, s[key])
       shown.v[key] = s[key]
     }
     shown.s = s
-    rollCash(root, s.현금)
+    if (!waiting) rollCash(root, s.현금)
     for (const el of root.querySelectorAll('[data-word]'))
       el.querySelector('b').textContent = between(el.dataset.word, s[el.dataset.word])
     for (const el of root.querySelectorAll('[data-mood]'))
@@ -1078,6 +1194,8 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     put('[data-net]', monthly(s))
     put('[data-debt]', owed(s))
     put('[data-next]', nextGoal(s))
+    put('.fp-mutter', mutter(s))
+    put('.fp-soon', soon(s))
     put('.fp-child > .fp-name', plate(s, 'child'))
   }
   // 움직인 것을 합치고 큰 것부터 줄 세운다. 과목은 한 점이 크고, 돈은 한 자리가 다르다.
@@ -1093,11 +1211,15 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     meta[key] ? tell(s, meta[key][1]) : six.includes(key) ? subject(key) : statName(s, key)
   const faceSpot = (root, key) =>
     seen(root, `[data-who=${{ me: 'me', partner: 'partner' }[ownerOf(key)] || 'child'}] .fp-frame`)
-  // 숫자가 뜰 자리. 접힌 줄에서는 이름 없는 가는 막대 대신 주인 얼굴 위에 이름까지 붙여 띄운다.
+  // 숫자가 뜰 자리. 접힌 줄은 막대가 가늘어 주인 얼굴 위에 이름까지 붙여 띄운다.
   function spotOf(root, key) {
     const bare = seen(root, `[data-k="${key}"]`),
-      line = bare?.classList.contains('fp-line')
-    return { at: (!line && bare) || faceSpot(root, key), named: key !== '현금' && (!bare || line) }
+      line = bare?.classList.contains('fp-line'),
+      cash = key === '현금'
+    return {
+      at: (!line && bare) || faceSpot(root, key),
+      named: cash ? !!bare?.closest('.fp-strip') : !bare || line,
+    }
   }
   function badge(cls, key, text, named) {
     const tag = document.createElement('span')
@@ -1107,37 +1229,56 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     tag.innerHTML = (about && `<i>${about}</i>`) + text
     return tag
   }
-  // 바뀌는 숫자는 가리지 않는다. 막대는 숫자 왼쪽, 나머지는 위쪽 모서리에 앉고, 서로 겹치면 위로 비킨다.
+  // 바뀌는 숫자는 가리지 않는다. 막대는 숫자 왼쪽, 나머지는 위쪽 모서리에 앉고, 곁의 것과 겹치면 위로 비킨다.
+  // 접힌 줄에서는 위에 있는 단추를 덮지 않게 줄 안에 앉는다. 통장은 숫자 아래 ‘펼치기’ 자리다.
   function perch(root, at, tag, taken) {
     const beside = at.classList.contains('fp-bar'),
       face = at.classList.contains('fp-frame'),
-      cash = at.dataset.k === '현금'
+      cash = at.dataset.k === '현금',
+      inside = !!at.closest('.fp-strip')
     const r = root.getBoundingClientRect(),
-      a = (beside || cash ? at.querySelector('.fp-n') : at).getBoundingClientRect(),
-      high = tag.offsetHeight,
+      part = beside ? '.fp-n' : cash ? (inside ? 'em' : '.fp-n') : '',
+      a = (part ? at.querySelector(part) : at).getBoundingClientRect()
+    tag.classList.toggle('slim', beside)
+    const high = tag.offsetHeight,
       half = tag.offsetWidth / 2
     const x = limit(a.left - r.left + (beside ? -half - 3 : a.width / 2), half - 5, r.width - half + 5)
-    let y = a.top - r.top + (beside ? (a.height - high) / 2 : face ? -4 : 5 - high)
-    if (!beside) {
+    let y = a.top - r.top + (beside ? (a.height - high) / 2 : inside ? 0 : face ? -4 : 5 - high)
+    if (!beside && !inside) {
       for (const t of taken.sort((p, q) => q.y - p.y))
         if (Math.abs(t.x - x) < t.half + half + 1 && Math.abs(t.y - y) < high + 2) y = t.y - high - 2
-      taken.push({ x, y, half })
     }
-    tag.classList.toggle('low', !face || !!at.closest('.fp-strip'))
+    tag.spot = { x, y, half }
+    taken.push(tag.spot)
+    tag.classList.toggle('low', !face || inside)
     tag.style.top = y + 'px'
     tag.style.left = x + 'px'
   }
-  function floater(root, key, n, taken) {
+  // 한자리에는 하나씩 차례로 뜬다. 잇달아 불러도 겹치지 않고, 너무 밀리면 작은 것은 건너뛴다.
+  const lanes = new WeakMap()
+  function inTurn(at, run) {
+    const lane = at.closest('.fp-chain') || at,
+      now = performance.now(),
+      due = Math.max(now, lanes.get(lane) || 0)
+    if (due - now > 2300) return
+    lanes.set(lane, due + 740)
+    setTimeout(run, due - now)
+  }
+  function floater(root, key, n) {
     const { at, named } = spotOf(root, key)
     if (!at) return
     const good = better(key, n)
-    const tag = badge('fp-up ' + (good ? 'good' : 'bad'), key, signed(n, key === '현금' ? '만' : ''), named)
-    root.append(tag)
-    perch(root, at, tag, taken)
-    setTimeout(() => tag.remove(), 1500)
-    for (const el of root.querySelectorAll(`[data-k="${key}"]`)) again(el, good ? 'fp-good' : 'fp-bad', 900)
-    const who = faceSpot(root, key)
-    if (who && !['home', 'bond', 'other', 'couple'].includes(ownerOf(key))) again(who, 'fp-hop', 420)
+    inTurn(at, () => {
+      if (!at.isConnected || !at.getClientRects().length) return
+      const near = [...root.querySelectorAll('.fp-up')].map((el) => el.spot)
+      const tag = badge('fp-up ' + (good ? 'good' : 'bad'), key, signed(n, key === '현금' ? '만' : ''), named)
+      root.append(tag)
+      perch(root, at, tag, near)
+      setTimeout(() => tag.remove(), 1200)
+      for (const el of root.querySelectorAll(`[data-k="${key}"]`)) again(el, good ? 'fp-good' : 'fp-bad', 900)
+      const who = faceSpot(root, key)
+      if (who && !['home', 'bond', 'other', 'couple'].includes(ownerOf(key))) again(who, 'fp-hop', 420)
+    })
   }
   function panelMoved(moved) {
     const root = box()
@@ -1145,27 +1286,30 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     const list = tidy(moved)
     panelHint(null)
     // 접힌 줄은 방금 가장 크게 움직인 것을 잠깐 보여 준다.
-    for (const line of root.querySelectorAll('.fp-line')) {
-      const [key, n] = list.find(([k]) => theirs[line.dataset.of].includes(k)) || []
+    for (const mini of root.querySelectorAll('.fp-mini')) {
+      const [key] = list.find(([k]) => theirs[mini.dataset.who].includes(k)) || []
       if (!key) continue
-      feature(line, key, s[key] - n)
-      clearTimeout(line.busy)
-      line.busy = setTimeout(() => {
-        line.busy = 0
-        if (line.isConnected) panelRefresh()
+      spotlight(mini, key)
+      clearTimeout(mini.busy)
+      mini.busy = setTimeout(() => {
+        mini.busy = 0
+        if (mini.isConnected) settle()
       }, 3200)
     }
     // 누가 먼저 판을 새로 그렸어도 이전 자리에서 출발한다.
     for (const [key, n] of list)
       if (key !== '현금' && Math.abs((shown.v[key] ?? s[key]) - s[key]) < 0.01)
         for (const el of root.querySelectorAll(`[data-k="${key}"]`)) jump(el, s[key] - n)
-    if (goal === s.현금 && !turning) purse = s.현금 - (list.find(([key]) => key === '현금')?.[1] || 0)
-    if (purse !== s.현금) goal = null
-    panelRefresh()
-    const taken = []
+    const [, cash] = list.find(([key]) => key === '현금') || []
+    release()
+    if (cash) {
+      if (goal === s.현금 && !turning) purse = s.현금 - cash
+      if (purse !== s.현금) goal = null
+    } else if (purse != null && Math.abs(purse - s.현금) >= 1) waiting = setTimeout(panelRefresh, 12000)
+    settle()
     list
       .slice(0, 6)
-      .forEach(([key, n], i) => setTimeout(() => root.isConnected && floater(root, key, n, taken), i * 90))
+      .forEach(([key, n], i) => setTimeout(() => root.isConnected && floater(root, key, n), i * 90))
     const told = list.slice(0, 6).map(([key, n]) => aloud(s, key) + ' ' + signed(n))
     if (told.length) root.querySelector('.fp-voice').textContent = told.join(', ')
   }
@@ -1180,12 +1324,15 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     root.querySelectorAll('.fp-point').forEach((el) => el.remove())
     if (!chips?.length || !ready()) return
     root.classList.add('fp-hinting')
-    const taken = []
+    const taken = [],
+      pointed = new Set()
     for (const c of chips) {
       const cls = [c.good ? 'good' : 'bad', c.up ? 'rise' : 'fall']
       for (const el of root.querySelectorAll(`[data-k="${c.key}"]`)) el.classList.add('fp-hint', ...cls)
       const { at, named } = spotOf(root, c.key)
-      if (!at) continue
+      // 접힌 줄에서는 한 얼굴에 하나만 붙인다. 쌓으면 고르는 단추를 덮는다.
+      if (!at || (at.closest('.fp-strip') && pointed.has(at))) continue
+      pointed.add(at)
       const point = badge('fp-point ' + cls.join(' '), c.key, c.text || arrow(c.up, c.level), named)
       root.append(point)
       perch(root, at, point, taken)
@@ -1193,7 +1340,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   }
 
   // ── 칩 ───────────────────────────────────────────────
-  // 앞의 이름표가 누구 것인지, 뒤가 무엇이 어떻게 되는지다.
+  // 주인별로 묶어 이름은 한 번만 적는다. 이름표가 누구 것인지, 그 뒤가 무엇이 어떻게 되는지다.
   function chipName(key) {
     const child = s.name,
       mate = tell(s, '{짝}')
@@ -1207,7 +1354,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
         행운: [child, '수능 날 운'],
         정보: ['나', '입시 정보'],
       }[key] || [
-        { me: '나', partner: mate, child: six.includes(key) ? '' : child }[ownerOf(key)],
+        { me: '나', partner: mate, child }[ownerOf(key)],
         meta[key]
           ? meta[key][1]
           : six.includes(key)
@@ -1217,27 +1364,31 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     )
   }
   const spoken = ['', '조금', '꽤', '많이']
+  function chip(c, what) {
+    const sign = c.text
+      ? `<b>${c.text}</b>`
+      : `<b aria-hidden="true">${arrow(c.up, c.level)}</b>` +
+        `<span class="fp-sr">${spoken[c.level]} ${c.up ? '올라요' : '내려가요'}</span>`
+    return `<span class="fp-chip ${c.good ? 'good' : 'bad'}">${what && `<span>${what}</span> `}${sign}</span>`
+  }
   function chipRow(chips) {
     if (!chips?.length || !ready()) return ''
-    return (
-      '<span class="chipRow fp-chips">' +
-      chips
-        .map((c) => {
-          const [owner, what] = chipName(c.key)
-          const sign = c.text
-            ? `<span class="fp-amt">${c.text}</span>`
-            : `<span class="fp-amt" aria-hidden="true">${arrow(c.up, c.level)}</span>` +
-              `<span class="fp-sr">${spoken[c.level]} ${c.up ? '올라요' : '내려가요'}</span>`
-          return (
-            `<span class="fp-chip ${c.good ? 'good' : 'bad'}" data-owner="${ownerOf(c.key)}">` +
-            (owner && `<i>${owner}</i>`) +
-            (what && `<span>${what}</span>`) +
-            `${sign}</span>`
-          )
-        })
-        .join(' ') +
-      '</span>'
-    )
+    const sets = new Map()
+    // 좋아지는 것을 앞에 모아 두면 얻는 것과 잃는 것이 한눈에 갈린다.
+    for (const c of [...chips].sort((a, b) => b.good - a.good)) {
+      const [owner, what] = chipName(c.key)
+      if (!sets.has(owner)) sets.set(owner, { of: ownerOf(c.key), list: [] })
+      sets.get(owner).list.push(chip(c, what))
+    }
+    const first = ['child', 'bond', 'me', 'other', 'partner', 'couple', 'home']
+    const rows = [...sets]
+      .sort(([, a], [, b]) => first.indexOf(a.of) - first.indexOf(b.of))
+      .map(
+        ([owner, { of, list }]) =>
+          `<span class="fp-set" data-owner="${of}"><i>${owner}</i> ` +
+          `<span class="fp-segs">${list.join(' ')}</span></span>`,
+      )
+    return `<span class="chipRow fp-chips">${rows.join(' ')}</span>`
   }
   // 실제로 움직인 만큼을 숫자로 적은 칩. 큰 것부터.
   function movedChips(s, moved) {
@@ -1280,7 +1431,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   const trait = (s, key, text, name = meta[key][1]) =>
     `<li data-lv="${state(key, s[key])}" style="--v:${limit(s[key])}">${pic(key, 22)}<b>${name}</b>` +
     `${track}${number(s[key])}<small>${tell(s, text)}</small></li>`
-  const saying = (words, v) => words.find(([from]) => v >= from)[1]
+  const saying = (words, v) => words.find(([from]) => Math.round(v) >= from)[1]
 
   // 버릇마다 지금 어느 정도인지 [이 값부터, 말]
   const habits = {
@@ -1307,8 +1458,8 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     ],
     친구: [
       [75, '주말마다 약속이 있어요'],
-      [62, '전화벨이 자주 울려요'],
-      [48, '급식을 같이 먹는 친구가 있어요'],
+      [62, '집에 같이 오는 친구가 있어요'],
+      [48, '밥을 같이 먹는 친구가 있어요'],
       [32, '요즘은 친구 이야기가 드물어요'],
       [0, '쉬는 시간에 혼자일 때가 많은 것 같아요'],
     ],
@@ -1407,7 +1558,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       section(
         '과목',
         list('fp-list fp-lessons', rows),
-        `막대의 세로줄은 ${grades[year(s)]} 보통 실력인 ${Math.round(norm)}점이에요.`,
+        `막대의 세로줄은 ${year(s) === 10 ? '재수생' : grades[year(s)]} 보통 실력인 ${Math.round(norm)}점이에요.`,
       ) +
       section('버릇과 마음', list('fp-list', ways)) +
       manual(s)
@@ -1583,15 +1734,27 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     [20, '설명회에서 받은 물티슈가 서랍 하나를 채웠어요'],
     [0, '“학종” 하면 학 접던 종이가 떠올라요'],
   ]
-  const when = (gap) => (gap < 2 ? '다음 달' : counts[gap] ? counts[gap] + ' 달 뒤' : '내년')
+  const when = (gap) =>
+    gap < 1 ? '이번 달' : gap < 2 ? '다음 달' : counts[gap] ? counts[gap] + ' 달 뒤' : '내년'
+  // comingUp 은 다음 달부터 센다. 이번 달에 아직 안 치른 일은 줄 서 있는 일에서 찾는다.
+  function thisMonth(s) {
+    const names = (s.queue || []).filter((q) => q.kind !== 'season').map((q) => agendaNames[q.kind]),
+      test = examName(s)
+    if (test && !(s.marksLog || []).some((r) => r.turn === s.turn)) names.unshift(test)
+    if (s.turn === lastTurn(s)) names.push(agendaNames.end)
+    return [...new Set(names.filter(Boolean))]
+  }
   function pageSchool(s) {
-    const soon = comingUp(s, 6).map(
+    const now = thisMonth(s),
+      soon = comingUp(s, now.length ? 5 : 6)
+    if (now.length) soon.unshift({ turn: s.turn, month: stamp(s), names: now })
+    const days = soon.map(
       (r) =>
-        `<li><b>${r.month}</b><span>${r.names.map(plain).join(', ')}</span>` +
-        `<em>${when(r.turn - s.turn)}</em></li>`,
+        `<li${r.turn === s.turn ? ' class="now"' : ''}><b>${r.month}</b>` +
+        `<span>${r.names.map(plain).join(', ')}</span><em>${when(r.turn - s.turn)}</em></li>`,
     )
-    const agenda = soon.length
-      ? `<ol class="fp-agenda">${soon.join('')}</ol>`
+    const agenda = days.length
+      ? `<ol class="fp-agenda">${days.join('')}</ol>`
       : soft('이제 남은 학교 일이 없어요.')
     const exams = s.marksLog || [],
       last = exams.at(-1)
@@ -1606,9 +1769,9 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
         `${marks(last.rows)}${quote(last.line)}</div>` +
         (exams.length > 2
           ? columns(
-              exams.slice(-12).map((r) => ({
+              exams.slice(-12).map((r, i, all) => ({
                 v: r.mean,
-                foot: grades[year(r)],
+                foot: month(r) + (year(r) === year(all[i - 1] || {}) ? '' : `<em>${grades[year(r)]}</em>`),
                 read: `${stamp(r)} ${r.name} 평균 ${Math.round(r.mean)}점`,
               })),
               '지난 시험 평균',
@@ -1631,13 +1794,22 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       section('지난 시험', tests) +
       (high ? high.mocks + high.terms : '') +
       (cards.length ? section('중학교 성적표', cards.join('')) : '') +
-      (s.school ? section('다니는 학교', line(s.school, '집에서 ' + s.commute + '분')) : '')
+      (!s.school
+        ? ''
+        : year(s) === 10
+          ? section('졸업한 학교', line(s.school, '졸업했어요'))
+          : section('다니는 학교', line(s.school, '집에서 ' + s.commute + '분')))
     )
   }
   function highSchool(s) {
     const terms = s.academic
       .map((r, i) => {
-        const rows = r.rows.map((q) => [q.name, q.score, q.level, q.band ? q.band + '등급' : '–'])
+        const rows = r.rows.map((q) => [
+          q.name,
+          Math.round(q.score),
+          q.level,
+          q.band ? q.band + '등급' : '–',
+        ])
         return more(
           `고${Math.floor(i / 2) + 1} ${(i % 2) + 1}학기, 평균 ${Math.round(r.score)}점`,
           table(['과목', '점수', '성취도', '등급'], rows) +
@@ -1647,21 +1819,17 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       })
       .reverse()
       .join('')
-    const papers = [
-      ...(s.lastMock || []),
-      ...s.mock,
-      ...[s.lastExam, month(s) === 11 ? null : s.sat].filter(Boolean),
-    ]
-    const sat = (t) => t === s.sat || t === s.lastExam
-    const rows = papers
-      .reverse()
+    // 수능 등급은 성적표가 오는 12월부터 보인다.
+    const sats = [s.lastExam, month(s) === 11 ? null : s.sat].filter(Boolean)
+    const rows = [...(s.lastMock || []), ...s.mock, ...sats]
+      .sort((a, b) => b.turn - a.turn)
       .map((t) => [
-        (t.turn >= 120 ? '재수 ' : '') + (sat(t) ? '수능' : month(t) + '월'),
+        `${grades[year(t)]} ${sats.includes(t) ? '수능' : month(t) + '월'}`,
         ...t.scores.slice(0, 5).map((q) => q.grade + '등급'),
       ])
     const mocks = rows.length
       ? `<div class="fp-wide">${table(['시험', '국어', '수학', '영어', '사회', '과학'], rows)}</div>`
-      : soft('고3 6월에 첫 모의고사를 봐요.')
+      : soft('고3 6월 모의고사부터 등급이 여기에 쌓여요.')
     const way = typeof roadmap === 'function' && s.academic.length ? roadmap(s) : null
     const power = way
       ? section(
@@ -1683,7 +1851,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     const chosen = s.subjects.map((i) => menus[i]?.name).filter(Boolean)
     return {
       power,
-      mocks: section('모의고사', mocks),
+      mocks: section(sats.length ? '모의고사와 수능' : '모의고사', mocks),
       terms: section(
         '고등학교 성적',
         line('졸업까지 모은 학점', `${s.credits}/192`) +

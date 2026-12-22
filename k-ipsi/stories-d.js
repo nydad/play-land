@@ -6,11 +6,13 @@ const storiesD = [
     id: 'd-myplan',
     at: '고2-3',
     week: 1,
+    if: (s) => !on(s, 'separate'),
     topic: '학교',
     place: 'living',
     who: 'family',
     face: 'proud',
     alarm: 'talk',
+    photo: true,
     title: '질문은 발표 끝나고 받을게',
     text: '“질문은 발표 끝나고 받을게.” {아이}이/가 종이 석 장을 들고 텔레비전 앞에 섰다. 제목은 ‘고2 운영 계획’. 과목별 시간표, 자는 시간, 그리고 셋째 장이 부모님 협조 사항이다. ‘공부하라는 말은 하루에 한 번까지만 받습니다.’',
     pick: [
@@ -78,6 +80,7 @@ const storiesD = [
     id: 'd-bet',
     at: '고2-5',
     week: 2,
+    if: (s) => !on(s, 'separate'),
     topic: '입시',
     place: 'dinner',
     who: 'family',
@@ -116,6 +119,7 @@ const storiesD = [
     id: 'd-bet-july',
     chain: true,
     week: 3,
+    if: (s) => !on(s, 'separate'),
     topic: '입시',
     place: 'paper',
     who: 'me',
@@ -229,6 +233,7 @@ const storiesD = [
     id: 'd-winter',
     at: '고2-10',
     week: 2,
+    if: (s) => !on(s, 'separate'),
     topic: '학원',
     big: true,
     place: 'academyDesk',
@@ -279,6 +284,7 @@ const storiesD = [
   {
     id: 'd-winter-camp',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '학원',
     place: 'bootcamp',
     who: 'child',
@@ -324,6 +330,7 @@ const storiesD = [
   {
     id: 'd-winter-call',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '학원',
     place: 'kitchenNight',
     who: 'me',
@@ -386,7 +393,7 @@ const storiesD = [
         fx: '스스로+6 짜증+5',
         place: 'door',
         face: 'shy',
-        then: '밤에 {아이}이/가 그 봉지를 들고 들어왔다. “왔었어? 몇 시에?” 세 시라고 했더니 귀까지 빨개졌다. 다음 날부터 저녁은 집에 와서 먹는다. 휴게실에 있으면 또 올까 봐 그런다고 한다.',
+        then: '밤에 {아이}이/가 그 봉지를 들고 들어왔다. “왔었어? 몇 시에?” 세 시라고 했더니 귀까지 빨개졌다. 다음 날부터 저녁은 집에 와서 먹는다. “휴게실에 있으면 {나} 또 올 거잖아.”',
       },
       {
         say: '“내일부터 네 시간만 있다가 와”',
@@ -402,6 +409,7 @@ const storiesD = [
     id: 'd-gosam',
     at: '고2-12',
     week: 1,
+    if: (s) => !on(s, 'separate'),
     topic: '가족',
     place: 'dinner',
     who: 'family',
@@ -439,12 +447,14 @@ const storiesD = [
   {
     id: 'd-fine-jar',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '가족',
     place: 'dinner',
     who: 'family',
     face: 'home',
     tone: 'awkward',
     alarm: 'talk',
+    photo: true,
     title: '일요일 벌금통을 열었다',
     text: '“다 해서 23만 원. 그중에 17만 원이 {나} 거야.” 겨울에 정한 일요일 저녁 벌금통을 {아이}이/가 식탁에 쏟았다. 6만 원은 {짝}이/가 냈다. 고3은 한 번도 안 빠졌다.',
     pick: [
@@ -483,7 +493,7 @@ const storiesD = [
     tone: 'awkward',
     alarm: 'calendar',
     title: '앞자리부터 차는 총회',
-    text: '초등학교 때는 반대표 시킬까 봐 다들 뒤에 앉았는데 고3 총회는 앞자리부터 찬다. 선생님이 작년에 어디 갔는지 적힌 표를 띄우는 순간 휴대폰이 울렸다. 오늘 고3 첫 모의고사를 본 {아이}이다/다. ‘망함. 저녁 뭐야’',
+    text: '초등학교 때는 반대표 시킬까 봐 다들 뒤에 앉았는데 고3 총회는 앞자리부터 찬다. 선생님이 작년 졸업생들이 간 대학 표를 띄우는 순간 휴대폰이 울렸다. 오늘 고3 첫 모의고사를 본 {아이}이다/다. ‘망함. 저녁 뭐야’',
     pick: [
       {
         say: '‘김치찜’ 하고 답장부터 한다',
@@ -514,6 +524,16 @@ const storiesD = [
     id: 'd-cherry',
     at: '고3-4',
     week: 1,
+    // 4월에는 벚꽃과 졸업 사진 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/4월',
+        ['d-cherry', 'd-cherry', 'd-cherry', 'd-yearbook', 'd-yearbook'].filter(
+          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
+        ),
+      ) === 'd-cherry',
+    must: true,
     topic: '가족',
     place: 'carFront',
     who: 'me',
@@ -640,6 +660,7 @@ const storiesD = [
   {
     id: 'd-checkup',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '몸',
     place: 'hospital',
     who: 'doctor',
@@ -677,6 +698,15 @@ const storiesD = [
     id: 'd-june',
     at: '고3-6',
     week: 0,
+    // 6월에는 모의평가 날 저녁과 약 소문 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/6월',
+        [...(!on(s, 'separate') ? ['d-june', 'd-june', 'd-june'] : []), 'd-pill', 'd-pill'].filter(
+          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
+        ),
+      ) === 'd-june',
     topic: '입시',
     place: 'dinner',
     who: 'family',
@@ -698,7 +728,7 @@ const storiesD = [
         fx: '의욕+5 신뢰+3 집중-3',
         face: 'giggle',
         tone: 'smile',
-        then: '“뭘?” 셋이 축하할 거리를 찾는 동안 한쪽이 탔다. {짝}이/가 겨우 하나 찾았다. “3년 동안 지각 안 한 거.” 두 번 했다고 {아이}이/가 고쳐 줬다. 그래서 두 번 뺀 만큼 {짝}이/가 두 점을 가져갔다.',
+        then: '“뭘?” 셋이 축하할 거리를 찾는 동안 한쪽이 탔다. {짝}이/가 겨우 하나 찾았다. “3년 동안 지각 안 한 거.” “두 번 했는데?” {짝}은/는 그럼 두 점 뺀다며 제일 큰 걸로 두 점을 집어 갔다.',
       },
       {
         say: '시험지를 식탁에 펴 놓고 같이 본다',
@@ -714,6 +744,16 @@ const storiesD = [
     id: 'd-lastexam',
     at: '고3-7',
     week: 2,
+    // 7월에는 마지막 내신, 수시냐 정시냐, 교복 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/7월',
+        [
+          ...(!on(s, 'separate') ? ['d-lastexam', 'd-lastexam', 'd-lastexam', 'd-susi', 'd-susi'] : []),
+          'd-uniform',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-lastexam',
     topic: '입시',
     place: 'paper',
     who: 'family',
@@ -721,7 +761,11 @@ const storiesD = [
     tone: 'awkward',
     alarm: 'letter',
     title: '셋이 계산한 평균이 다 다르다',
-    text: '“이제 진짜 끝이야.” 기말고사를 마지막으로 수시에 들어가는 학교 성적이 다 나왔다. 더 오르지도 내리지도 않는다. 다섯 학기 평균을 셋이 따로 계산했는데 답이 셋 다 다르다. {짝} 답이 제일 좋다.',
+    // 고2 때 수능에만 걸겠다고 한 아이에게는 버렸던 성적이다
+    text: (s) =>
+      on(s, 'jeongsi')
+        ? '“버린 건데 왜 떨려?” 고2 때 학교 시험은 버리고 수능에만 걸겠다던 {아이}의 마지막 기말고사가 끝났다. 그래도 궁금해서 다섯 학기 평균을 셋이 따로 계산했다. 답이 셋 다 다르다. {짝} 답이 제일 좋다.'
+        : '“이제 진짜 끝이야.” 기말고사를 마지막으로 수시에 들어가는 학교 성적이 다 나왔다. 더 오르지도 내리지도 않는다. 다섯 학기 평균을 셋이 따로 계산했는데 답이 셋 다 다르다. {짝} 답이 제일 좋다.',
     pick: [
       {
         say: '{짝} 계산이 맞는 걸로 한다',
@@ -757,7 +801,11 @@ const storiesD = [
     alarm: 'phone',
     big: true,
     title: '상담 두 번에 팔십만 원',
-    text: '“아무한테나 안 알려 주는 데예요.” 반장 엄마가 준 번호로 전화하니 두 번 상담에 80만 원이라고 한다. 생기부를 읽고 원서 여섯 장을 짜 준다. 입금은 오늘까지다. {짝}이/가 말했다. “담임 선생님은 공짜잖아.”',
+    text: (s) =>
+      '“아무한테나 안 알려 주는 데예요.” 반장 엄마가 준 번호로 전화하니 두 번 상담에 80만 원이라고 한다. 생기부를 읽고 원서 여섯 장을 짜 준다. 입금은 오늘까지다. ' +
+      (on(s, 'separate')
+        ? '{짝}한테서 문자가 왔다. ‘담임 선생님은 공짜잖아.’'
+        : '{짝}이/가 말했다. “담임 선생님은 공짜잖아.”'),
     pick: [
       {
         say: '오늘 입금한다',
@@ -796,6 +844,18 @@ const storiesD = [
     id: 'd-laundry',
     at: '고3-9',
     week: 0,
+    // 9월에는 세탁기와 원서 이야기 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/9월',
+        [
+          ...(!on(s, 'separate') ? ['d-laundry', 'd-laundry', 'd-laundry'] : []),
+          'd-wonseo-moms',
+          'd-wonseo-moms',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-laundry',
+    must: true,
     topic: '입시',
     place: 'living',
     who: 'meOnly',
@@ -890,7 +950,20 @@ const storiesD = [
     id: 'd-chicken-car',
     at: '고3-10',
     week: 2,
-    if: (s) => s.부부 >= 40 && !on(s, 'separate'),
+    // 10월에는 넷 가운데 하나만 온다. 부부 사이가 틀어진 집에는 d-until 이 대신 온다
+    if: (s) =>
+      (s.부부 >= 40 || !!on(s, 'separate')) &&
+      pickOne(
+        s,
+        'd/10월',
+        [
+          ...(!on(s, 'separate')
+            ? ['d-chicken-car', 'd-chicken-car', 'd-chicken-car', 'd-banner', 'd-clock']
+            : []),
+          'd-bucket',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-chicken-car',
+    must: true,
     topic: '부부',
     place: 'carFront',
     who: 'couple',
@@ -1032,6 +1105,7 @@ const storiesD = [
     to: '고3-3',
     months: [3, 9],
     weight: 1.4,
+    if: (s) => !on(s, 'separate'),
     topic: '학교',
     place: 'paper',
     who: 'me',
@@ -1123,6 +1197,7 @@ const storiesD = [
     id: 'd-translate',
     from: '고2-4',
     to: '고2-10',
+    if: (s) => !on(s, 'separate'),
     topic: '학교',
     place: 'kitchenNight',
     who: 'couple',
@@ -1170,7 +1245,7 @@ const storiesD = [
     to: '고3-5',
     months: [5, 7, 10, 12],
     if: (s) => [2, 4].includes(s.academic?.at(-1)?.rows?.[1]?.band ?? 4),
-    weight: 1.2,
+    weight: 1.7,
     topic: '이웃',
     place: 'chat',
     who: 'meOnly',
@@ -1254,7 +1329,7 @@ const storiesD = [
     id: 'd-lovelaw',
     from: '고2-3',
     to: '고3-4',
-    weight: 1.3,
+    weight: 0.9,
     if: (s) => !on(s, 'separate'),
     topic: '사랑',
     place: 'dinner',
@@ -1301,6 +1376,7 @@ const storiesD = [
   {
     id: 'd-eight-hours',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '사랑',
     place: 'door',
     who: 'me',
@@ -1332,10 +1408,10 @@ const storiesD = [
   },
   {
     id: 'd-umbrella',
-    from: '고2-6',
+    from: '고2-4',
     to: '고3-7',
-    months: [6, 7],
-    weight: 1.6,
+    months: [4, 5, 6, 7, 8, 9, 10, 11],
+    weight: 1.7,
     topic: '사랑',
     place: 'umbrella',
     who: 'me',
@@ -1386,6 +1462,7 @@ const storiesD = [
     id: 'd-stream',
     from: '고2-3',
     to: '고3-5',
+    weight: 1.1,
     topic: '폰',
     place: 'room',
     who: 'me',
@@ -1427,6 +1504,7 @@ const storiesD = [
     from: '고2-4',
     to: '고3-6',
     if: (s) => {
+      if (on(s, 'separate')) return false
       const rows = s.academic?.at(-1)?.rows?.filter((r) => !r.art)
       if (!rows?.length) return true
       const rank = rows.reduce((a, r) => a + r.rank, 0) / rows.length
@@ -1457,7 +1535,7 @@ const storiesD = [
         place: 'studyCafe',
         who: 'child',
         face: 'focus',
-        then: '등받이가 더 높은 데로 골랐다. 사흘 뒤에 {아이}이/가 말했다. “거기 우리 학교 29등도 있어. 자습실은 숨소리까지 들려서 못 하겠대.” 학교 자습실은 지금 아홉 자리가 비어 있다고 한다.',
+        then: '등받이가 더 높은 데로 골랐다. 사흘 뒤에 {아이}이/가 말했다. “거기 우리 학교 29등도 있어. 자습실은 숨소리까지 들려서 못 하겠대.” 학교 자습실은 지금 아홉 자리가 비었다.',
       },
       {
         say: '학교에 전화해서 따진다',
@@ -1504,7 +1582,7 @@ const storiesD = [
         place: 'kitchenNight',
         who: 'me',
         face: 'sleepy',
-        then: '“밥 먹어!” 한마디에 벌떡 일어났다고 한다. 옆에서 자던 애 둘도 같이 일어났다고 한다. 집에 온 {아이}이/가 부엌부터 봤다. “…밥은?” 없었다. 새벽 한 시 반에 밥을 안쳤다.',
+        then: '“밥 먹어!” 한마디에 {아이}이/가 벌떡 일어났다. 옆에서 자던 애 둘도 같이 일어났다고 한다. 집에 온 {아이}이/가 부엌부터 봤다. “…밥은?” 없었다. 새벽 한 시 반에 밥을 안쳤다.',
       },
       {
         say: '“30분만 더 재워 주시면 안 될까요?”',
@@ -1519,9 +1597,9 @@ const storiesD = [
   },
   {
     id: 'd-cleanup',
-    from: '고2-7',
+    from: '고2-4',
     to: '고3-7',
-    months: [7, 10, 12],
+    months: [4, 7, 10, 12],
     week: 'before',
     weight: 1.7,
     topic: '집',
@@ -1547,7 +1625,7 @@ const storiesD = [
         fx: '꾸준+4 집중+3 신뢰-4 스트레스+3',
         face: 'sulky',
         tone: 'nag',
-        then: '{아이}은/는 책을 폈다. 그러고는 형광펜을 무지개 순서로 놓고, 샤프심을 세고, 지우개를 깨끗한 쪽으로 돌려놨다. 책은 두 장 넘어갔다. 그래도 그 두 장에서 문제가 하나 나왔다고 한다.',
+        then: '{아이}은/는 책을 폈다. 그러고는 형광펜을 무지개 순서로 놓고, 샤프심을 세고, 지우개를 깨끗한 쪽으로 돌려놨다. 책은 두 장 넘어갔다. 이튿날 {아이}이/가 뛰어 들어왔다. “그 두 장에서 하나 나왔어!”',
       },
       {
         say: '“그 마음 알지” 하고 부엌으로 간다',
@@ -1564,6 +1642,7 @@ const storiesD = [
     id: 'd-upstairs',
     from: '고2-4',
     to: '고3-4',
+    weight: 0.8,
     if: (s) => s.flags.moved == null && s.area !== 5,
     months: [4, 7, 10, 12],
     week: 'exam',
@@ -1592,11 +1671,11 @@ const storiesD = [
           place: 'living',
           who: 'me',
           face: 'sleepy',
-          then: '“날짜를 다 잡아 놨어요.” 문이 닫혔다. 이튿날 아침 아홉 시에 드릴이 울렸다. 그런데 한 시부터 세 시까지는 소리가 뚝 끊겼다. 시험을 치고 온 {아이}이/가 낮잠을 자는 시간이다. 올라가서 한 말이 그거였다.',
+          then: '“날짜를 다 잡아 놨어요.” 문이 닫혔다. 이튿날 아침 아홉 시에 드릴이 울렸다. 그런데 한 시부터 세 시까지는 소리가 뚝 끊겼다. 문이 닫히기 전에 내가 겨우 한마디 한 게 “한 시에는 와서 자거든요”였다.',
         },
         place: 'door',
         who: 'neighborDad',
-        then: '윗집 아저씨가 문을 열고 말했다. “우리 애 고3 때는 그 집 피아노를 1년 들었어요.” {아이}이/가 초등학교 때 일이다. 들고 간 귤이 갑자기 무거웠다. 그래도 이틀을 미뤄 줬다. 미안하다는 말은 내가 하고 내려왔다.',
+        then: '윗집 아저씨가 문을 열고 말했다. “우리 애 고3 때는 그 집 피아노를 1년 들었어요.” {아이}이/가 초등학교 때 일이다. 미뤄 달라는 말이 쏙 들어가서 들고 간 빵만 드리고 내려왔다. 이튿날 보니 종이에 쓴 날짜가 이틀 뒤로 고쳐져 있었다.',
       },
       {
         say: '“낮에는 도서관에서 하자”',
@@ -1623,7 +1702,7 @@ const storiesD = [
     from: '고2-3',
     to: '고3-7',
     weight: 1.5,
-    if: (s) => has(s, 'academy') && lessonsOf(s) >= 2,
+    if: (s) => has(s, 'academy') && lessonsOf(s) >= 2 && !on(s, 'separate'),
     topic: '학원',
     place: 'dinner',
     who: 'family',
@@ -1653,7 +1732,7 @@ const storiesD = [
         fx: '신뢰+4 스트레스-4 스스로+3 의욕-2',
         board: '-academy',
         face: 'quiet',
-        then: '제일 싫은 걸 끊을 줄 알았는데 제일 좋아하는 걸 골랐다. “싫은 건 끊으면 나 혼자 절대 안 할 거잖아.” {짝}이/가 고개를 끄덕였다. 말이 되는데 좀 슬펐다. 좋아하는 건 혼자 해 보겠다고 한다.',
+        then: '제일 싫은 걸 끊을 줄 알았는데 제일 좋아하는 걸 골랐다. “좋아하는 건 혼자서도 하잖아. 싫은 건 끊으면 절대 안 해.” {짝}이/가 고개를 끄덕였다. 말이 되는데 좀 슬펐다.',
       },
       {
         say: '“무슨 일 있었어?” 하고 묻는다',
@@ -1669,6 +1748,7 @@ const storiesD = [
   {
     id: 'd-quitall-after',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '학원',
     place: 'paper',
     who: 'family',
@@ -1702,7 +1782,8 @@ const storiesD = [
     id: 'd-hongsam',
     from: '고2-12',
     to: '고3-9',
-    weight: 1.2,
+    weight: 0.9,
+    if: (s) => !on(s, 'separate'),
     topic: '몸',
     place: 'fridge',
     who: 'family',
@@ -1742,6 +1823,8 @@ const storiesD = [
     id: 'd-neck',
     from: '고2-9',
     to: '고3-6',
+    weight: 0.7,
+    if: (s) => !on(s, 'separate'),
     topic: '몸',
     place: 'hospital',
     who: 'doctor',
@@ -1757,7 +1840,7 @@ const storiesD = [
         place: 'clinic',
         who: 'me',
         face: 'shy',
-        then: '“학생, 휴대폰 몇 시간 봐요?” 치료 선생님이 목을 잡고 물었다. “공부하느라…” 목에서 뚝 소리가 났다. “네 시간이요.” 2년 동안 못 들은 대답이 첫날에 나왔다. 나도 허리가 아프다고 할까 하다가 물어볼 게 겁나서 그만뒀다.',
+        then: '“학생, 휴대폰 몇 시간 봐요?” 치료 선생님이 목을 잡고 물었다. “공부하느라…” 목에서 뚝 소리가 났다. “네 시간이요.” 2년 동안 못 들은 대답이 첫날에 나왔다. 나도 목이 아픈데 나한테는 뭘 물어볼지 겁나서 말을 안 했다.',
       },
       {
         say: '하루 10분씩 벽에 서게 한다',
@@ -1785,6 +1868,8 @@ const storiesD = [
     id: 'd-run',
     from: '고2-9',
     to: '고3-6',
+    weight: 1,
+    if: (s) => !on(s, 'separate'),
     topic: '몸',
     place: 'living',
     who: 'family',
@@ -1834,6 +1919,8 @@ const storiesD = [
     id: 'd-delivery',
     from: '고2-9',
     to: '고3-10',
+    weight: 1.4,
+    if: (s) => !on(s, 'separate'),
     topic: '돈',
     place: 'living',
     who: 'family',
@@ -1872,7 +1959,7 @@ const storiesD = [
         mark: '아끼기',
         fx: '현금+14 꾸준+3 짜증+5',
         face: 'startled',
-        then: '셋이 한자리에서 지웠다. 이틀 만에 {아이} 방에서 목소리가 들렸다. “순한맛 하나요. 네, 맨날 거기요.” 마라탕집에 전화를 하고 있었다. 영어 단어는 안 외워져도 그 번호는 외워진다고 한다.',
+        then: '셋이 한자리에서 지웠다. 이틀 만에 {아이} 방에서 목소리가 들렸다. “순한맛 하나요. 네, 맨날 거기요.” 마라탕집에 전화를 하고 있었다. “단어는 안 외워지는데 이 번호는 한 번에 외워지더라.”',
       },
     ],
   },
@@ -1880,7 +1967,7 @@ const storiesD = [
     id: 'd-ambulance',
     from: '고2-11',
     to: '고3-8',
-    weight: 1.3,
+    weight: 1.5,
     topic: '가족',
     place: 'wayHome',
     who: 'me',
@@ -1977,7 +2064,7 @@ const storiesD = [
         place: 'snack',
         who: 'me',
         face: 'cheer',
-        then: '세 사람이 여섯 가지를 시켰다. 총무님은 먹으면서도 허리를 안 굽혔다. “군대에서 제일 많이 하는 생각이 뭔지 알아? 독서실 에어컨.” {아이}은/는 그날부터 독서실 자리 투정을 안 한다.',
+        then: '세 사람이 여섯 가지를 시켰다. 총무님은 5분 만에 다 먹고 허리를 폈다. “이제 시험을 안 보니까 그 문제가 재밌더라. 밤에 누우면 생각나.” {아이}이/가 젓가락을 든 채로 물었다. “…저랑 바꾸실래요?”',
       },
       {
         say: '{아이}이/가 그 문제를 설명하게 한다',
@@ -2035,16 +2122,24 @@ const storiesD = [
         place: 'liveClass',
         who: 'child',
         face: 'home',
-        then: '{아이}은/는 아홉 시까지 자고 맨 뒤에 앉았다. “칠판 글씨가 개미야.” 다음 주에는 공연 볼 때 쓰던 쌍안경을 챙겨 갔다. 옆에 앉은 애가 한쪽만 빌려 달라고 해서 둘이 한 눈씩 봤다고 한다.',
+        then: '{아이}은/는 아홉 시까지 자고 맨 뒤에 앉았다. “칠판 글씨가 개미야.” 다음 주에는 공연 볼 때 쓰던 쌍안경을 챙겨 갔다. 옆에 앉은 애가 한쪽만 빌려 달라고 했다. 둘이 한 눈씩 대고 두 시간을 봤다.',
       },
     ],
   },
   {
     id: 'd-yearend',
-    from: '고2-1',
-    to: '고2-1',
-    weight: 2.4,
-    if: (s) => has(s, 'academy'),
+    at: '고2-1',
+    week: 1,
+    // 1월에는 여행과 연말정산 가운데 하나만 온다
+    if: (s) =>
+      !on(s, 'separate') &&
+      pickOne(
+        s,
+        'd/1월',
+        ['d-lasttrip', 'd-lasttrip', ...(has(s, 'academy') ? ['d-yearend'] : [])].filter(
+          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
+        ),
+      ) === 'd-yearend',
     topic: '돈',
     place: 'kitchenNight',
     who: 'family',
@@ -2081,9 +2176,18 @@ const storiesD = [
   },
   {
     id: 'd-lasttrip',
-    from: '고2-1',
-    to: '고2-2',
-    weight: 1.8,
+    at: '고2-1',
+    week: 2,
+    // 1월에는 여행과 연말정산 가운데 하나만 온다
+    if: (s) =>
+      !on(s, 'separate') &&
+      pickOne(
+        s,
+        'd/1월',
+        ['d-lasttrip', 'd-lasttrip', ...(has(s, 'academy') ? ['d-yearend'] : [])].filter(
+          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
+        ),
+      ) === 'd-lasttrip',
     topic: '가족',
     place: 'living',
     who: 'family',
@@ -2101,7 +2205,7 @@ const storiesD = [
         place: 'train',
         face: 'cheer',
         tone: 'smile',
-        then: '겨울 바다는 5분을 보니까 추웠다. 나머지는 방에서 고스톱을 쳤다. {아이}이/가 4만 원을 땄다. 돌아오는 길에 {짝}이/가 말했다. “고스톱은 집에서도 칠 수 있잖아.” 그래 놓고 집에서는 한 번도 안 쳤다.',
+        then: '겨울 바다는 5분 보니까 추웠다. 나머지는 방에서 고스톱을 쳤다. {아이}이/가 4만 원을 땄다. 돌아오는 길에 {짝}이/가 말했다. “고스톱은 집에서도 칠 수 있잖아.” 그래 놓고 집에서는 한 번도 안 쳤다.',
       },
       {
         say: '당일로 바다만 보고 온다',
@@ -2148,7 +2252,7 @@ const storiesD = [
           p: 0.35,
           fx: '신뢰+3 피로+5 꾸준-4',
           face: 'sulky',
-          then: '끝나기 1분 전에 한 골을 먹었다. 셋이 소리도 못 내고 소파 쿠션만 때렸다. 이튿날 쿠션에서 솜이 나왔다. {아이}은/는 학교에서 다들 목이 쉬었는데 저만 멀쩡했다고 한다.',
+          then: '끝나기 1분 전에 한 골을 먹었다. 셋이 소리도 못 내고 소파 쿠션만 때렸다. 이튿날 쿠션에서 솜이 나왔다. 학교에 갔더니 다들 목이 쉬었는데 {아이}만 멀쩡했다.',
         },
       },
       {
@@ -2157,7 +2261,7 @@ const storiesD = [
         fx: '집중+4 꾸준+3 신뢰-3 의욕-2',
         place: 'shutDoor',
         who: 'partnerOnly',
-        then: '방문이 닫혔다. 조금 있다가 벽 너머에서 또 와 하는 소리가 났다. 방 안에서 {아이}이/가 외쳤다. “2대 0!” {짝}이/가 문에 대고 작게 말했다. “아니야. 지금 건 먹은 거야.”',
+        then: '방문이 닫혔다. 조금 있다가 온 동네가 또 소리를 질렀다. 방 안에서 {아이}이/가 외쳤다. “2대 0!” {짝}이/가 문에 대고 작게 말했다. “아니야. 지금 건 먹은 거야.”',
       },
       {
         say: '텔레비전을 끈다',
@@ -2173,6 +2277,7 @@ const storiesD = [
     id: 'd-ingang',
     from: '고2-3',
     to: '고3-10',
+    if: (s) => !on(s, 'separate'),
     topic: '학교',
     place: 'dinner',
     who: 'family',
@@ -2210,9 +2315,9 @@ const storiesD = [
   // ── 그달에 뽑히는 일 · 고3
   {
     id: 'd-omr',
-    from: '고3-5',
+    from: '고3-3',
     to: '고3-10',
-    months: [5, 7, 10],
+    months: [3, 5, 7, 10],
     weight: 1.4,
     topic: '학교',
     place: 'door',
@@ -2254,7 +2359,7 @@ const storiesD = [
     id: 'd-youtube',
     from: '고3-3',
     to: '고3-9',
-    weight: 1.3,
+    weight: 1.4,
     if: (s) => !on(s, 'separate'),
     topic: '부부',
     place: 'living',
@@ -2296,9 +2401,9 @@ const storiesD = [
   },
   {
     id: 'd-search',
-    from: '고3-4',
+    from: '고3-3',
     to: '고3-10',
-    weight: 1.4,
+    weight: 1.5,
     topic: '폰',
     place: 'living',
     who: 'me',
@@ -2336,9 +2441,18 @@ const storiesD = [
   },
   {
     id: 'd-yearbook',
-    from: '고3-4',
-    to: '고3-6',
-    weight: 2,
+    at: '고3-4',
+    week: 2,
+    // 4월에는 벚꽃과 졸업 사진 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/4월',
+        ['d-cherry', 'd-cherry', 'd-cherry', 'd-yearbook', 'd-yearbook'].filter(
+          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
+        ),
+      ) === 'd-yearbook',
+    must: true,
     topic: '학교',
     place: 'living',
     who: 'me',
@@ -2362,7 +2476,7 @@ const storiesD = [
           place: 'field',
           who: 'child',
           face: 'giggle',
-          then: '새벽까지 단 새우 눈이 사진을 찍기 5분 전에 다 떨어졌다고 한다. 사진에는 그냥 분홍 이불이 서 있다. 그 밑에 반 애들이 이름표를 새로 써 줬다. ‘명란젓’이었다. {아이}은/는 그게 더 마음에 든다고 한다.',
+          then: '새벽까지 단 새우 눈이 사진을 찍기 5분 전에 다 떨어졌다고 한다. 사진에는 그냥 분홍 이불이 서 있다. 그 밑에 반 애들이 이름표를 새로 써 줬다. ‘명란젓’이었다. {아이}이/가 사진을 보면서 고개를 끄덕였다. “이게 더 낫다.”',
         },
       },
       {
@@ -2387,7 +2501,7 @@ const storiesD = [
   },
   {
     id: 'd-poster',
-    from: '고3-4',
+    from: '고3-3',
     to: '고3-7',
     weight: 1.4,
     if: (s) => !on(s, 'separate'),
@@ -2431,6 +2545,7 @@ const storiesD = [
   {
     id: 'd-circle',
     chain: true,
+    if: (s) => !on(s, 'separate'),
     topic: '꿈',
     place: 'room',
     who: 'me',
@@ -2468,9 +2583,9 @@ const storiesD = [
   },
   {
     id: 'd-selfworth',
-    from: '고3-5',
+    from: '고3-3',
     to: '고3-9',
-    weight: 1.5,
+    weight: 1.6,
     if: (s) => !on(s, 'separate'),
     topic: '가족',
     place: 'room',
@@ -2509,9 +2624,17 @@ const storiesD = [
   },
   {
     id: 'd-pill',
-    from: '고3-4',
-    to: '고3-9',
-    weight: 1.8,
+    at: '고3-6',
+    week: 2,
+    // 6월에는 모의평가 날 저녁과 약 소문 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/6월',
+        [...(!on(s, 'separate') ? ['d-june', 'd-june', 'd-june'] : []), 'd-pill', 'd-pill'].filter(
+          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
+        ),
+      ) === 'd-pill',
     topic: '몸',
     place: 'chat',
     who: 'me',
@@ -2534,7 +2657,7 @@ const storiesD = [
         next: 'd-clinic:1',
         place: 'living',
         face: 'quiet',
-        then: '제일 빠른 날이 3주 뒤라고 했다. 요새 고3이 많다고 한다. 통화를 듣던 {아이}이/가 물었다. “나 어디 아픈 거야?” 모르니까 물어보러 가는 거라고 했다. 그날은 셋 다 열두 시 전에 누웠다.',
+        then: '제일 빠른 날이 3주 뒤라고 했다. 요새 고3이 많다고 한다. 통화를 듣던 {아이}이/가 물었다. “나 어디 아픈 거야?” 모르니까 물어보러 가는 거라고 했다. 그날은 온 집이 열두 시 전에 불을 껐다.',
       },
       {
         say: '“저녁 하나를 빼고 좀 자자”',
@@ -2587,10 +2710,18 @@ const storiesD = [
   },
   {
     id: 'd-susi',
-    from: '고3-7',
-    to: '고3-8',
-    weight: 2.2,
-    if: (s) => !on(s, 'separate'),
+    at: '고3-7',
+    week: 3,
+    // 7월에는 마지막 내신, 수시냐 정시냐, 교복 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/7월',
+        [
+          ...(!on(s, 'separate') ? ['d-lastexam', 'd-lastexam', 'd-lastexam', 'd-susi', 'd-susi'] : []),
+          'd-uniform',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-susi',
     topic: '부부',
     place: 'kitchenNight',
     who: 'family',
@@ -2628,10 +2759,17 @@ const storiesD = [
   },
   {
     id: 'd-park',
-    from: '고3-7',
-    to: '고3-8',
-    weight: 2,
-    if: (s) => !on(s, 'separate'),
+    at: '고3-8',
+    week: 0,
+    // 8월에는 백 일 떡, 공원, 할머니의 기도 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/8월',
+        ['d-baekil', 'd-baekil', ...(!on(s, 'separate') ? ['d-park'] : []), 'd-grandma-pray'].filter(
+          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
+        ),
+      ) === 'd-park',
     topic: '직장',
     place: 'office',
     who: 'boss',
@@ -2675,9 +2813,17 @@ const storiesD = [
   },
   {
     id: 'd-baekil',
-    from: '고3-8',
-    to: '고3-8',
-    weight: 3,
+    at: '고3-8',
+    week: 1,
+    // 8월에는 백 일 떡, 공원, 할머니의 기도 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/8월',
+        ['d-baekil', 'd-baekil', ...(!on(s, 'separate') ? ['d-park'] : []), 'd-grandma-pray'].filter(
+          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
+        ),
+      ) === 'd-baekil',
     topic: '학교',
     place: 'carFront',
     who: 'meOnly',
@@ -2695,7 +2841,7 @@ const storiesD = [
         who: 'child',
         face: 'shy',
         tone: 'smile',
-        then: '복도까지 웃음소리가 났다고 한다. 그날부터 {아이} 별명은 ‘백일이’다. 담임 선생님도 출석을 부르다가 한 번 그렇게 부르셨다고 한다. 집에 온 {아이}은/는 이마에 그 스티커를 붙인 채로 밥을 먹었다.',
+        then: '복도까지 웃음소리가 났다고 한다. 그날부터 {아이} 별명은 ‘백일이’다. 담임 선생님도 출석을 부르다가 한 번 그렇게 부르셨다. 집에 온 {아이}은/는 이마에 그 스티커를 붙인 채로 밥을 먹었다.',
       },
       {
         say: '차에 앉아 스티커를 하나씩 뗀다',
@@ -2705,16 +2851,24 @@ const storiesD = [
         who: 'me',
         face: 'giggle',
         tone: 'smile',
-        then: '서른 장을 다 떼고 나니 손톱 밑이 까맸다. 저녁에 {아이}이/가 웃으면서 들어왔다. 떡은 맛있었다고 한다. “근데 뚜껑 안쪽은 못 봤어?” 상자마다 안쪽에 아기가 하나씩 웃고 있었다고 한다.',
+        then: '서른 장을 다 떼고 나니 손톱 밑이 까맸다. 저녁에 {아이}이/가 웃으면서 들어왔다. 떡은 맛있었다고 한다. “근데 뚜껑 안쪽은 못 봤어? 아기가 하나씩 웃고 있던데.”',
       },
     ],
   },
   {
     id: 'd-uniform',
-    from: '고3-7',
-    to: '고3-9',
-    months: [7, 9],
-    weight: 1.6,
+    at: '고3-7',
+    week: 2,
+    // 7월에는 마지막 내신, 수시냐 정시냐, 교복 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/7월',
+        [
+          ...(!on(s, 'separate') ? ['d-lastexam', 'd-lastexam', 'd-lastexam', 'd-susi', 'd-susi'] : []),
+          'd-uniform',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-uniform',
     topic: '학교',
     place: 'living',
     who: 'me',
@@ -2729,7 +2883,7 @@ const storiesD = [
         mark: '아끼기',
         fx: '친구+4 스스로+3 체력-2 스트레스+2',
         face: 'startled',
-        then: '두 벌을 다 냈다. 이튿날 아침 {아이}이/가 옷장 앞에 서 있었다. 아직 이렇게 더운데 입고 갈 게 없었다. 그날부터 체육복만 입고 다닌다. 반에 그런 애가 아홉 명이라고 한다.',
+        then: '두 벌을 다 냈다. 이튿날 아침 {아이}이/가 옷장 앞에 서 있었다. 아직 이렇게 더운데 입고 갈 게 없었다. 그날부터 체육복만 입고 다닌다. 반에 그런 애가 아홉 명이다.',
       },
       {
         say: '한 벌은 빼서 내 옷장에 넣는다',
@@ -2752,9 +2906,9 @@ const storiesD = [
   },
   {
     id: 'd-bell',
-    from: '고3-5',
+    from: '고3-3',
     to: '고3-10',
-    weight: 1.4,
+    weight: 1.2,
     topic: '이웃',
     place: 'door',
     who: 'me',
@@ -2798,9 +2952,22 @@ const storiesD = [
   },
   {
     id: 'd-bucket',
-    from: '고3-7',
-    to: '고3-10',
-    weight: 1.6,
+    at: '고3-10',
+    week: 3,
+    // 10월에는 넷 가운데 하나만 온다. 부부 사이가 틀어진 집에는 d-until 이 대신 온다
+    if: (s) =>
+      (s.부부 >= 40 || !!on(s, 'separate')) &&
+      pickOne(
+        s,
+        'd/10월',
+        [
+          ...(!on(s, 'separate')
+            ? ['d-chicken-car', 'd-chicken-car', 'd-chicken-car', 'd-banner', 'd-clock']
+            : []),
+          'd-bucket',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-bucket',
+    must: true,
     topic: '가족',
     place: 'desk',
     who: 'meOnly',
@@ -2823,7 +2990,11 @@ const storiesD = [
         place: 'dinner',
         who: 'family',
         face: 'shy',
-        then: '저녁을 먹다가 {아이}이/가 젓가락을 멈췄다. “…15번 봤지?” 거꾸로 끼워져 있었다고 한다. 봤다고 했다. “지금 하면 눈물 나니까 끝나고 할게.” {짝}이/가 15번이 뭐냐고 물었다. 둘 다 밥만 먹었다.',
+        then: (s) =>
+          '저녁을 먹다가 {아이}이/가 젓가락을 멈췄다. “…15번 봤지?” 거꾸로 끼워져 있었다고 한다. 봤다고 했다. “지금 하면 눈물 나니까 끝나고 할게.” ' +
+          (on(s, 'separate')
+            ? '그러고는 둘 다 밥만 먹었다. 밥이 잘 안 넘어갔다.'
+            : '{짝}이/가 15번이 뭐냐고 물었다. 둘 다 밥만 먹었다.'),
       },
       {
         say: '맨 밑에 24번을 몰래 써 넣는다',
@@ -2847,9 +3018,9 @@ const storiesD = [
   },
   {
     id: 'd-bongtu',
-    from: '고3-8',
+    from: '고3-4',
     to: '고3-10',
-    weight: 1.4,
+    weight: 0.9,
     topic: '돈',
     place: 'paper',
     who: 'me',
@@ -2870,7 +3041,7 @@ const storiesD = [
         fx: '수학+2 의욕+4 현금-37 피로+4',
         place: 'desk',
         face: 'sleepy',
-        then: '시즌 1은 다 풀었다. 시즌 2는 봉투째 베개 밑에 있다. 베고 자면 머리에 들어온다고 한다. 시즌 3은 시간이 없어서 첫 회하고 마지막 회만 풀었다. 어떻게 끝나는지는 봐야 되지 않겠냐고 한다.',
+        then: '시즌 1은 다 풀었다. 시즌 2는 봉투째 베개 밑에 있다. 베고 자면 머리에 들어온다고 한다. 시즌 3은 시간이 없어서 첫 회하고 마지막 회만 풀었다. “어떻게 끝나는지는 봐야지.”',
       },
       {
         say: '“하나만 사서 두 번 풀어”',
@@ -2893,9 +3064,17 @@ const storiesD = [
   },
   {
     id: 'd-grandma-pray',
-    from: '고3-8',
-    to: '고3-10',
-    weight: 1.6,
+    at: '고3-8',
+    week: 3,
+    // 8월에는 백 일 떡, 공원, 할머니의 기도 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/8월',
+        ['d-baekil', 'd-baekil', ...(!on(s, 'separate') ? ['d-park'] : []), 'd-grandma-pray'].filter(
+          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
+        ),
+      ) === 'd-grandma-pray',
     topic: '할머니',
     place: 'temple',
     who: 'grandmaMe',
@@ -2928,16 +3107,26 @@ const storiesD = [
         place: 'grandma',
         who: 'grandma',
         tone: 'smile',
-        then: '방석이 아주 좋다고 하셨다. 텔레비전 앞에 펴 놓고 절을 하신다고 한다. 드라마가 시작하면 방석에 앉아서 보시고, 광고가 나오면 일어나서 또 하신다. 다음 주에 고모가 보니 방석에서 낮잠도 주무셨다고 한다.',
+        then: '방석이 아주 좋다고 하셨다. 텔레비전 앞에 펴 놓고 절을 하신다고 한다. 드라마가 시작하면 방석에 앉아서 보시고, 광고가 나오면 일어나서 또 하신다. 며칠 뒤에 고모가 사진을 보냈다. 방석에서 낮잠을 주무시는 중이었다.',
       },
     ],
   },
   {
     id: 'd-wonseo-moms',
-    from: '고3-9',
-    to: '고3-9',
+    at: '고3-9',
     week: 2,
-    weight: 2.6,
+    // 9월에는 세탁기와 원서 이야기 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/9월',
+        [
+          ...(!on(s, 'separate') ? ['d-laundry', 'd-laundry', 'd-laundry'] : []),
+          'd-wonseo-moms',
+          'd-wonseo-moms',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-wonseo-moms',
+    must: true,
     topic: '이웃',
     place: 'playground',
     who: 'moms',
@@ -2970,7 +3159,7 @@ const storiesD = [
     id: 'd-goodnight',
     from: '고3-3',
     to: '고3-10',
-    weight: 1.5,
+    weight: 1.6,
     if: (s) => !on(s, 'separate'),
     topic: '가족',
     place: 'living',
@@ -3017,9 +3206,22 @@ const storiesD = [
   },
   {
     id: 'd-clock',
-    from: '고3-9',
-    to: '고3-10',
-    weight: 1.8,
+    at: '고3-10',
+    week: 1,
+    // 10월에는 넷 가운데 하나만 온다. 부부 사이가 틀어진 집에는 d-until 이 대신 온다
+    if: (s) =>
+      (s.부부 >= 40 || !!on(s, 'separate')) &&
+      pickOne(
+        s,
+        'd/10월',
+        [
+          ...(!on(s, 'separate')
+            ? ['d-chicken-car', 'd-chicken-car', 'd-chicken-car', 'd-banner', 'd-clock']
+            : []),
+          'd-bucket',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-clock',
+    must: true,
     topic: '학교',
     place: 'living',
     who: 'me',
@@ -3050,15 +3252,28 @@ const storiesD = [
         fx: '정보+5 신뢰+2 스트레스+4',
         place: 'paper',
         face: 'startled',
-        then: '시계 말고도 못 가져가는 게 한 줄이었다. 이어폰, 전자사전, 그리고 샤프. 샤프는 시험장에서 나눠 준다고 한다. {아이}은/는 그 줄에서 제일 놀랐다. 중학교 때부터 쓴 샤프가 있다고 한다.',
+        then: '시계 말고도 못 가져가는 게 한 줄이었다. 이어폰, 전자사전, 그리고 샤프. 샤프는 시험장에서 나눠 준다고 한다. “내 샤프는?” 중학교 때부터 쓴 거다. 남의 샤프에 익숙해져야 된다며 그날부터 내 샤프를 가져다 쓴다.',
       },
     ],
   },
   {
     id: 'd-banner',
-    from: '고3-9',
-    to: '고3-10',
-    weight: 1.8,
+    at: '고3-10',
+    week: 1,
+    // 10월에는 넷 가운데 하나만 온다. 부부 사이가 틀어진 집에는 d-until 이 대신 온다
+    if: (s) =>
+      (s.부부 >= 40 || !!on(s, 'separate')) &&
+      pickOne(
+        s,
+        'd/10월',
+        [
+          ...(!on(s, 'separate')
+            ? ['d-chicken-car', 'd-chicken-car', 'd-chicken-car', 'd-banner', 'd-clock']
+            : []),
+          'd-bucket',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-banner',
+    must: true,
     topic: '학교',
     place: 'paper',
     who: 'couple',
@@ -3196,7 +3411,7 @@ const storiesD = [
         fx: '신뢰+6 스트레스-5 체력-5',
         place: 'river',
         face: 'quiet',
-        then: '여섯 시부터 벤치에 앉아 있었다. 한 시간쯤 지나서 할머니 한 분이 혼자 오셨다. “감자 찾아요? 발을 다쳐서 집에 있어.” {아이}이/가 주머니에서 강아지 간식을 꺼내 드렸다. 나흘 동안 넣고 다녔다고 한다.',
+        then: '여섯 시부터 벤치에 앉아 있었다. 한 시간쯤 지나서 할머니 한 분이 혼자 오셨다. “감자 찾아요? 발을 다쳐서 집에 있어.” {아이}이/가 주머니에서 강아지 간식을 꺼내 드렸다. 나흘 동안 넣고 다녀서 봉지가 다 구겨져 있었다.',
       },
       {
         say: '“네 공부부터 해. 감자도 그걸 바랄걸”',
@@ -3214,7 +3429,7 @@ const storiesD = [
     id: 'd-family-chat',
     from: '고2-3',
     to: '고3-10',
-    weight: 1.5,
+    weight: 1.2,
     if: (s) => !on(s, 'separate'),
     topic: '폰',
     place: 'living',
@@ -3235,7 +3450,7 @@ const storiesD = [
         say: '다시 초대한다',
         mark: '밀기',
         fx: '부부+4 정보+2 신뢰-4',
-        then: '1분 만에 또 나갔다. 다시 불렀다. 또 나갔다. 세 번째에는 {짝}도 같이 나갔다. 손이 미끄러졌다고 했다. 지금 그 방에는 나 혼자 있다. 장 볼 거 써 놓기에는 아주 좋다.',
+        then: '1분 만에 또 나갔다. 다시 불렀다. 또 나갔다. 세 번째에는 {짝}도 같이 나갔다. 잘못 눌렀다고 했다. 지금 그 방에는 나 혼자 있다. 장 볼 거 써 놓기에는 아주 좋다.',
       },
       {
         say: '밥 얘기만 하는 방을 새로 만든다',
@@ -3263,7 +3478,7 @@ const storiesD = [
     to: '고3-7',
     months: [5, 7, 10, 12],
     week: 3,
-    weight: 1.6,
+    weight: 1.7,
     topic: '친구',
     place: 'desk',
     who: 'me',
@@ -3271,7 +3486,7 @@ const storiesD = [
     tone: 'listen',
     alarm: 'talk',
     title: '내 필기로 1등급을 받은 애',
-    text: '“내 필기 빌려 간 애가 1등급이래. 나는 2등급이고.” {아이}이/가 가방에서 성적표보다 공책을 먼저 꺼내 던졌다. 그 애는 오늘 또 빌려 달라고 했다고 한다. 다음 시험 범위 거다. 대답은 내일 하기로 했다.',
+    text: '“내 필기 빌려 간 애가 1등급이래. 나는 아니고.” {아이}이/가 가방에서 성적표보다 공책을 먼저 꺼내 던졌다. 그 애는 오늘 또 빌려 달라고 했다. {아이}은/는 내일 대답해 준다고 하고 왔다.',
     pick: [
       {
         say: '“다음부터는 빌려주지 마”',
@@ -3281,7 +3496,7 @@ const storiesD = [
         who: 'child',
         face: 'quiet',
         tone: 'awkward',
-        then: '공책을 사물함에 넣고 잠갔다. 그 애는 알았다고 했다. 다음 시험에서 둘 다 한 등급씩 떨어졌다. 알고 보니 {아이}이/가 모르는 건 늘 그 애가 가르쳐 줬다고 한다. 이번에는 둘 다 말을 안 걸었다.',
+        then: '공책을 사물함에 넣고 잠갔다. 그 애는 알았다고만 했다. 다음 시험에서는 둘 다 점수가 떨어졌다. {아이}이/가 그제야 말했다. “사실 나도 모르는 건 다 걔한테 물어봤거든.”',
       },
       {
         say: '“빌려주고 치킨을 얻어먹어”',
@@ -3291,14 +3506,59 @@ const storiesD = [
         who: 'child',
         face: 'giggle',
         tone: 'smile',
-        then: '그 애가 닭 다리를 두 개 다 양보하면서 말했다고 한다. “나 너 필기 없으면 4등급이야.” {아이}은/는 그날 공책 맨 앞에 제 이름을 매직으로 크게 썼다. 그 밑에 작은 글씨도 있었다. ‘대여료 한 마리.’',
+        then: '그 애는 닭 다리를 두 개 다 {아이}한테 줬다. “나 너 필기 없으면 4등급이야.” 그날 {아이}은/는 공책 맨 앞에 제 이름을 매직으로 크게 썼다. 그 밑에 작은 글씨도 있었다. ‘대여료 한 마리.’',
       },
       {
         say: '“그 애가 어떻게 보는지 옆에서 봐”',
         mark: '정보',
         fx: '집중+6 친구+3 스트레스+3',
         face: 'focus',
-        then: '그 애는 읽지를 않고 손으로 가리고 외웠다고 한다. {아이}은/는 형광펜을 세 가지나 써서 예쁘게 만들어 놓고 한 번도 안 가려 봤다. 이튿날부터 {아이} 공책에 손바닥만 한 까만 종이가 끼어 있다.',
+        then: '“걔는 안 읽어. 손으로 가리고 외워.” {아이}은/는 형광펜 세 가지로 예쁘게 써 놓기만 하고 한 번도 안 가려 봤다. 이튿날 보니 {아이} 공책에 손바닥만 한 까만 종이가 끼어 있었다.',
+      },
+    ],
+  },
+  {
+    // 초등학교 때 발표까지 해서 데려온 고양이(a-cat)가 있는 집
+    id: 'd-cat',
+    from: '고2-9',
+    to: '고3-8',
+    if: (s) => on(s, 'cat') && !on(s, 'separate'),
+    weight: 3,
+    topic: '가족',
+    place: 'living',
+    who: 'child',
+    face: 'uneasy',
+    tone: 'listen',
+    alarm: 'talk',
+    photo: true,
+    title: '“기숙사에 고양이 돼?”',
+    text: '“기숙사에 고양이 돼?” 대학 책자를 보던 {아이}이/가 물었다. 안 된다고 했더니 책자 세 권을 덮었다. 초등학교 때 발표까지 해서 데려온 고양이 ‘진짜’가 무릎에서 자고 있다. 덮은 책자 중에는 제일 가고 싶다던 데도 있다.',
+    pick: [
+      {
+        say: '“진짜는 우리가 잘 볼게”',
+        mark: '나서기',
+        fx: '의욕+6 신뢰+3 체력-3',
+        who: 'family',
+        face: 'giggle',
+        tone: 'smile',
+        then: '“화장실은 누가 치우는데?” {짝}이/가 손을 들었다. 데려올 때 제일 반대한 사람이다. {아이}이/가 책자 한 권을 도로 폈다. “그럼 하루에 한 번은 영상 통화 하는 거야.” 우리는 좋다고 했다. 고양이랑 한다는 말이었다.',
+      },
+      {
+        say: '“고양이 때문에 대학을 바꿔?”',
+        mark: '밀기',
+        fx: '꾸준+5 정보+3 신뢰-6',
+        face: 'sulky',
+        tone: 'awkward',
+        then: '“{나}은/는 뭐 보고 골랐는데?” 나는 집에서 제일 먼 데로 썼다. 할머니가 아직도 그 얘기를 하신다. 대답을 못 하고 있으니 {아이}이/가 고양이를 안고 들어갔다. 고양이만 나를 돌아봤다.',
+      },
+      {
+        say: '고양이가 되는 방은 얼마인지 찾아본다',
+        mark: '정보',
+        fx: '정보+5 신뢰+4 스트레스+4',
+        who: 'me',
+        face: 'giggle',
+        tone: 'smile',
+        then: '월세가 8만 원 더 비쌌다. “진짜 비싸다.” {아이}이/가 말하자 고양이가 눈을 떴다. “진짜 어떡하지.” 이번에는 일어나서 왔다. 이름을 ‘진짜’로 지으면 이럴 때 곤란하다. 셋 다 저녁 내내 그 말을 참았다.',
       },
     ],
   },

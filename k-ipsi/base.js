@@ -10,8 +10,15 @@ const patterns = [
   [4, 2, 1],
   [5, 0, 2],
 ]
-// 그 학년 아이들의 보통 실력. 성적표의 말과 반 배정이 여기에서 나온다.
+// 그 학년 아이들의 보통 실력(9월 기준). 성적표의 말과 반 배정이 여기에서 나온다.
 const gradeNorm = [26, 31, 36, 42, 47, 52, 56, 60, 64, 68, 72]
+// 보통 실력은 한 해 동안 조금씩 오른다. 3월에 한꺼번에 올리면 하루아침에 아랫반이 된다.
+function normOf(s) {
+  const y = year(s),
+    away = monthInSchool(s) - 6,
+    next = gradeNorm[limit(y + Math.sign(away), 0, 10)]
+  return gradeNorm[y] + ((next - gradeNorm[y]) * Math.abs(away)) / 12
+}
 // good 과 hard 는 시작 화면에 보인다. load 는 이 집에서 먼저 바닥나는 것:
 // hope 기대가 주는 스트레스(초·중·고·재수), parents 두 어른의 체력, alone 아이 스스로 하는 힘
 const presets = [
@@ -211,15 +218,13 @@ function pickOne(s, key, pool, t = s.turn) {
   return pool[Math.floor(roll(s, key, t) * pool.length)]
 }
 const parents = (s) => (s.family.mom ? ['엄마', '아빠'] : ['아빠', '엄마'])
-const familyName = (s) => (s.family.girl ? '딸' : '아들')
 const indexMax = (arr) => arr.indexOf(Math.max(...arr)),
   mainTrack = (s) => indexMax(s.interests)
-const chooseSubject = (s) => patterns[mainTrack(s)][0]
 const trackText = (s) => ['글과 사회', '수학과 과학', '생명과 건강', '그림과 운동'][mainTrack(s)]
 // 같은 학년 아이들과 견준 실력을 말로 옮긴다.
 const standingWords = ['많이 처졌어요', '조금 처졌어요', '보통이에요', '잘하는 편', '아주 잘해요']
 function standing(s, sub) {
-  const gap = s[typeof sub === 'number' ? skills[sub] : sub] - gradeNorm[year(s)]
+  const gap = s[typeof sub === 'number' ? skills[sub] : sub] - normOf(s)
   const level = gap < -13 ? 0 : gap < -5 ? 1 : gap < 6 ? 2 : gap < 15 ? 3 : 4
   return { level, gap: round(gap), word: standingWords[level] }
 }
@@ -304,7 +309,8 @@ function makeFamily(options, seed) {
     living: level.base,
     area,
     현금: level.bank,
-    보증금: towns[area][1],
+    // 형편보다 비싼 동네에서 시작하면 모자란 보증금은 할머니가 빌려주신다. 이사 나올 때 돌려드리는 돈이다.
+    보증금: Math.min(towns[area][1], towns[level.area][1]),
     debt: 0,
     체력: 78,
     배우자: 77,
@@ -336,7 +342,7 @@ function makeFamily(options, seed) {
     seen: {},
     count: {},
     topics: [],
-    flags: {},
+    flags: towns[area][1] > towns[level.area][1] ? { lent: towns[area][1] - towns[level.area][1] } : {},
     streak: { tired: 0, stress: 0, cold: 0, low: 0, worn: 0, wornPartner: 0, rift: 0, red: 0, good: 0 },
     // 부모가 고른 방식의 횟수와, 겪어 보고 알게 된 아이의 반응
     style: {},
@@ -396,9 +402,4 @@ function makeFamily(options, seed) {
   s.interests[[0, 1, 0, 0, 2, 3][s.affinity]] += 4
   if (typeof metStories === 'function') s.flags.met = metStories()
   return s
-}
-// 옛 화면의 기질 표시. 수첩의 '아이 사용 설명서'에서만 쓴다.
-function vibe(s) {
-  const t = s.temper
-  return (t.social ? 'E' : 'I') + (t.detail ? 'S' : 'N') + (t.reason ? 'T' : 'F') + (t.order ? 'J' : 'P')
 }

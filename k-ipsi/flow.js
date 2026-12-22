@@ -8,6 +8,8 @@ const flow = {
   lines: [],
   hush: 0,
   yearShown: -1,
+  seed: null, // 어느 가족의 화면인지
+  shownAt: 0,
   warp: 1, // 시험할 때만 줄인다
 }
 const sfx = (name) => typeof Sound !== 'undefined' && Sound.sfx(name)
@@ -129,7 +131,9 @@ function drawLines(hint = '') {
 // 따옴표 안의 말만 색을 달리한다.
 const quoted = (text) => String(text).replace(/“[^”]*”/g, (q) => `<q class="fl-q">${q}</q>`)
 function flowButtons() {
-  const can = nudgeList(s).length > 0
+  const can = nudgeList(s).length > 0,
+    // 단추를 새로 그려도 키보드로 고른 자리는 그대로 둔다.
+    at = [...$('under').querySelectorAll('.fl-bar button')].indexOf(document.activeElement)
   $('under').innerHTML =
     '<div class="fl-bar">' +
     btn(
@@ -143,6 +147,7 @@ function flowButtons() {
     btn(icon('hand', 22) + '<span>끼어들기</span>', nudgeSheet, can ? 'fl-can' : '', !can, can ? '이번 달에 한 번' : '다음 달에 다시 할 수 있어요') +
     btn(icon('compass', 22) + '<span>저녁 바꾸기</span>', () => seasonSheet(), '', s.repeatMode === 3 || finished(s)) +
     '</div>'
+  if (at >= 0) $('under').querySelectorAll('.fl-bar button')[at]?.focus({ preventScroll: true })
 }
 function flowToggle() {
   flow.playing = !flow.playing
@@ -152,8 +157,19 @@ function flowToggle() {
   if (flow.playing && view === 'flow' && !flow.jobs.length) flowWait(150, runWeek)
 }
 function flowFaster() {
+  const was = pace()
   flow.speed = (flow.speed % 3) + 1
   put('kipsi-speed', flow.speed)
+  // 기다리던 일도 새 빠르기를 따라간다.
+  const by = pace() / was
+  for (const j of flow.jobs) {
+    if (flow.held) j.left *= by
+    else {
+      clearTimeout(j.id)
+      j.left = Math.max(0, j.due - performance.now()) * by
+      flowArm(j)
+    }
+  }
   sfx('tick')
   flowButtons()
 }
@@ -169,8 +185,8 @@ function flowView() {
   $('stamp').innerHTML = ''
   flowRoad()
   runScene({ ...nightScene(s.board.map((key, day) => ({ day, key, out: null }))) , run: 'walk' })
+  if (flow.seed !== s.seed) Object.assign(flow, { seed: s.seed, lines: [], hush: 0, yearShown: -1 })
   const first = !s.history.length && s.week === 0 && flow.hush < 1
-  if (first) flow.lines = []
   drawLines(first || !flow.lines.length ? '날짜는 저절로 흘러요. 일이 생기면 알아서 멈춰요.' : '')
   flowButtons()
   write(typeof familyPanel === 'function' ? familyPanel(s) : '')
@@ -178,7 +194,25 @@ function flowView() {
   flow.hush++
   flowSync()
   const item = current(s)
-  flowWait(first ? 1500 : 420 * pace() + 60, item ? () => arrive(item) : runWeek)
+  // 보다 만 성적표나 명세서가 있으면 그것부터 마저 보여 준다.
+  const at = showSlips(first ? 1500 : 420 * pace() + 60)
+  flowWait(at, item ? () => arrive(item) : runWeek)
+}
+// 받아 둔 종이를 한 장씩 보여 준다. 다 보여 준 종이만 치운다.
+function showSlips(at) {
+  for (const slip of [...(s.papers || [])]) {
+    // 점수 다섯 칸에 한마디까지 있으면 읽을 틈을 더 준다.
+    const words = String(slip.line || slip.text || '').length,
+      base = { month: 1500, height: 1700 }[slip.kind] || 1500 + (slip.rows?.length || 0) * 160
+    const stay = (base + words * 58) * (flow.speed === 1 ? 1 : flow.speed === 2 ? 0.62 : 0.34)
+    flowWait(at, () => showSlip(slip, stay))
+    at += stay
+    flowWait(at - 1, () => {
+      s.papers = s.papers.filter((p) => p !== slip)
+      save()
+    })
+  }
+  return at
 }
 function runWeek() {
   if (view !== 'flow') return
@@ -200,20 +234,13 @@ function runWeek() {
     const big = beat.moved.filter(([k, d]) => k !== '현금' && Math.abs(d) >= 2.5).slice(0, 3)
     if (typeof panelMoved === 'function') panelMoved(big)
   })
-  let at = span * 0.94
   const slips = [...beat.slips]
   if (beat.month) slips.push({ kind: 'month', ...beat.month })
   if (beat.month?.cut?.length && !s.due.some((d) => d.id === 'h-limit'))
     slips.push({ kind: 'note', title: '통장이 끝까지 찼다', text: '이번 달부터 못 다녀요: ' + (s.flags.cutNames || '학원') })
-  for (const slip of slips) {
-    // 점수 다섯 칸에 한마디까지 있으면 읽을 틈을 더 준다.
-    const words = String(slip.line || slip.text || '').length,
-      base = { month: 1500, height: 1700 }[slip.kind] || 1500 + (slip.rows?.length || 0) * 160
-    const stay = (base + words * 58) * (flow.speed === 1 ? 1 : flow.speed === 2 ? 0.62 : 0.34)
-    flowWait(at, () => showSlip(slip, stay))
-    at += stay
-  }
-  flowWait(Math.max(span, at), () => endWeek(beat))
+  s.papers = [...slips, ...(s.papers || [])]
+  save()
+  flowWait(Math.max(span, showSlips(span * 0.94)), () => endWeek(beat))
 }
 function showSlip(slip, stay) {
   const make = {
@@ -230,7 +257,7 @@ function showSlip(slip, stay) {
   if (slip.kind === 'month') {
     sfx(slip.net >= 0 ? 'coin' : 'spend')
     if (typeof panelMoved === 'function') panelMoved([['현금', slip.net]])
-  } else sfx(slip.kind === 'exam' ? 'stamp' : 'page')
+  } else sfx(['exam', 'report'].includes(slip.kind) ? 'stamp' : 'page')
 }
 function endWeek(beat) {
   if (view !== 'flow') return
@@ -356,8 +383,12 @@ function hintPicks(picks) {
       hide = () => panelHint(null)
     // 마우스로 살펴보기 시작하면 짝이 고르려던 손을 거둔다.
     n.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && (e.movementX || e.movementY) && handBack())
+    n.addEventListener('pointerdown', () => handBack())
     n.addEventListener('pointerenter', show)
-    n.addEventListener('focus', show)
+    n.addEventListener('focus', () => {
+      show()
+      if (n.matches(':focus-visible')) handBack()
+    })
     n.addEventListener('pointerleave', hide)
     n.addEventListener('blur', hide)
   })
@@ -370,7 +401,8 @@ function handRow(v) {
   if (s.turn <= START || on(s, 'separate')) return ''
   if (v.big || v.crisis) return handed() ? `<p class="fl-both">${tell(s, '큰일이라 {짝}도 나만 본다.')}</p>` : ''
   const flip = () => {
-    put(handKey, !handed())
+    // 살펴보느라 멈춘 동안에는 끄지 않고 다시 맡긴다.
+    if (!$('under').querySelector('.fl-hand.still')) put(handKey, !handed())
     sfx('tap')
     render()
     $('book').classList.add('fl-all')
@@ -389,6 +421,7 @@ function handBack() {
   flowClear()
   bar.classList.add('still')
   bar.querySelector('span').textContent = tell(s, '{짝}이/가 기다린다')
+  bar.querySelector('b').textContent = '다시 맡길게'
 }
 function handWork(item, v, ms) {
   const bar = $('under').querySelector('.fl-hand.on'),
@@ -398,7 +431,7 @@ function handWork(item, v, ms) {
     wait = Math.max(4200, Math.min(12000, ms + 1500 + letters * 45)) * (flow.speed === 1 ? 1 : flow.speed === 2 ? 0.66 : 0.45)
   bar.style.setProperty('--wait', wait + 'ms')
   flowWait(wait, () => {
-    $('under').querySelectorAll('.fl-pick')[i]?.classList.add('his')
+    $('under').querySelectorAll('.fl-pick')[v.picks.findIndex((p) => p.i === i)]?.classList.add('his')
     sfx('pick')
     flowWait(1000 * pace(), () => pickStory(item, v, i, true))
   })
@@ -426,7 +459,7 @@ function storyView(item) {
   resetView('story')
   navBar()
   $('book').dataset.mood = v.crisis ? 'crisis' : v.big ? 'big' : ''
-  setScene(s, { place: v.place, who: v.who, face: v.face, tone: v.tone, alarm: v.alarm, big: v.big || v.crisis })
+  setScene(s, { place: v.place, tag: v.tag, who: v.who, face: v.face, tone: v.tone, alarm: v.alarm, big: v.big || v.crisis })
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
   $('week').innerHTML = ''
   $('stamp').innerHTML = ''
@@ -442,7 +475,7 @@ function storyView(item) {
     (box ? box + '</div>' : '')
   $('under').innerHTML =
     `<div class="fl-picks" style="--wait:${Math.min(2600, Math.round(text.ms * 0.75))}ms">` +
-    v.picks.map((p, i) => pickButton(p, () => pickStory(item, v, i), i + 1)).join('') +
+    v.picks.map((p, n) => pickButton(p, () => pickStory(item, v, p.i), n + 1)).join('') +
     handRow(v) +
     '</div>'
   write(typeof familyPanel === 'function' ? familyPanel(s) : '')
@@ -463,7 +496,7 @@ function resultView(r, next = render) {
   resetView('story', false)
   navBar()
   $('book').dataset.mood = r.slipped ? 'crisis' : ''
-  setScene(s, { place: r.place, who: r.who, face: r.face, tone: r.tone })
+  setScene(s, { place: r.place, tag: r.tag, who: r.who, face: r.face, tone: r.tone })
   const chips = typeof movedChips === 'function' ? movedChips(s, r.moved || []) : [],
     weight = sum(chips.map((c) => (c.good ? 1 : -1) * c.level))
   const text = revealed(quoted(r.then), flow.speed > 1 ? 12 : 24)
@@ -480,9 +513,10 @@ function resultView(r, next = render) {
     '<div class="fl-result">' +
     (typeof chipRow === 'function' ? chipRow(chips) : '') +
     extra +
-    btn('계속', () => next(), 'gold wide fl-next') +
+    btn('계속', () => performance.now() - flow.shownAt > 400 * flow.warp && next(), 'gold wide fl-next') +
     '</div>'
   const button = $('under').querySelector('.fl-next')
+  flow.shownAt = performance.now()
   button.style.setProperty('--wait', wait + 'ms')
   button.classList.toggle('still', !flow.playing)
   if (typeof familyPanel === 'function') {
@@ -549,8 +583,10 @@ function flowBoot() {
   })
 }
 function flowKeys(e) {
-  if (e.metaKey || e.ctrlKey || e.altKey || $('pop').open || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return
-  if (e.code === 'Space' && view === 'flow') {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || $('pop').open || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return
+  // 단추에 가 있을 때 스페이스는 그 단추를 누른다.
+  const onButton = e.target.tagName === 'BUTTON' && e.target.matches(':focus-visible')
+  if (e.code === 'Space' && view === 'flow' && !onButton) {
     e.preventDefault()
     return flowToggle()
   }
@@ -564,7 +600,7 @@ function flowKeys(e) {
   }
   if (pick && !pick.disabled) return pick.click()
   const next = $('under').querySelector('.fl-next')
-  if (next && (e.key === 'Enter' || e.code === 'Space') && e.target.tagName !== 'BUTTON') {
+  if (next && (e.key === 'Enter' || e.code === 'Space') && !onButton) {
     e.preventDefault()
     next.click()
   }

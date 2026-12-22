@@ -16,6 +16,11 @@ main[data-view='start'] header > * {
 main[data-view='start'] nav {
   margin-left: auto;
 }
+/* 집 만들기와 첫날 이야기가 머리글을 덮는다. 덮인 단추에 자판 초점이 가지 않게 한다. */
+main[data-view='prologue'] header,
+header:has(~ #shell .st-make) {
+  visibility: hidden;
+}
 /* 벚꽃 위에서도 읽히게 소리 단추와 목록으로 가는 링크에 바탕을 깐다 */
 main[data-view='start'] :is(nav button, .hubLink) {
   min-height: 38px;
@@ -1360,11 +1365,10 @@ header:has(.hubLink) ~ #shell .st-front {
 }
 .st-more-tell {
   position: absolute;
-  right: 12px;
-  bottom: 10px;
-  min-height: 0;
-  width: 34px;
-  height: 34px;
+  right: 7px;
+  bottom: 5px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   background: none;
@@ -1598,6 +1602,9 @@ header:has(.hubLink) ~ #shell .st-front {
 .st-fold p {
   margin: 2px 2px 12px;
   font-size: 15px;
+}
+.st-fold ~ button {
+  min-height: 46px;
 }
 
 /* 큰 모니터에서는 글과 카드도 함께 키운다 */

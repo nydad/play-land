@@ -305,21 +305,23 @@ const { seasonView, seasonSheet } = (() => {
       <span class="sn-lose"><i role="img" aria-label="잃는 것">▼</i>${c.bad}</span>`
     return knob('sn-card', kind, c.key, body, `${picked(v[kind] === c.key)} style="--i:${i}"`)
   }
-  function drawHand(deal = true) {
-    const box = v.root.querySelector('.sn-hand')
+  function drawHand() {
+    const box = v.root.querySelector('.sn-hand'),
+      turn = (v.dealt = {})
     fill(box, cardsOf().map(cardHtml).join(''))
     box.dataset.n = cardsOf().length
-    box.classList.toggle('deal', deal)
     v.root.querySelector('.sn-ask').textContent = v.step === 'me' ? '그동안 나는 뭘 할까?' : askChild()
-    centerCard(deal)
+    if (calm()) return centerCard()
+    // 카드를 다 돌린 뒤에 민다. 돌리는 동안 밀면 멈출 자리가 어긋난다.
+    setTimeout(() => v.dealt === turn && box.isConnected && centerCard(), 580)
   }
   // 휴대폰에서는 고른 카드나 아이가 바라는 카드가 가운데 오게 줄을 민다.
-  function centerCard(soft) {
+  function centerCard() {
     const box = v.root.querySelector('.sn-hand'),
       card = box.querySelector('[aria-pressed="true"]') || box.querySelector('.sn-peek')?.parentNode
     if (!card || box.scrollWidth <= box.clientWidth + 2) return
     const left = card.offsetLeft - (box.clientWidth - card.offsetWidth) / 2
-    box.scrollTo({ left, behavior: soft && !calm() ? 'smooth' : 'auto' })
+    box.scrollTo({ left, behavior: calm() ? 'auto' : 'smooth' })
   }
   function markHand() {
     for (const card of v.root.querySelectorAll('.sn-card'))
@@ -526,7 +528,7 @@ const { seasonView, seasonSheet } = (() => {
     if (!again) sfx('pick')
     v.moved = true
     refresh()
-    if (!v.sheet) centerCard(true)
+    if (!v.sheet) centerCard()
   }
   function goStep(step) {
     v.step = step

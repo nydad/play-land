@@ -1227,6 +1227,10 @@ dialog:has(.bookWide) {
 .wallFrame.empty small {
   color: #5f4d3f;
 }
+/* 창 제목 바로 밑에 오는 목록은 닫기 단추와 붙지 않게 띄운다. */
+.bookRows.bookWide {
+  margin-top: 14px;
+}
 .bookRows button.bookRow {
   display: grid;
   grid-template-columns: 92px 1fr;

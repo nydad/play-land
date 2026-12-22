@@ -87,8 +87,7 @@ main { padding-top: 16px; padding-bottom: 28px; }
 /* 고스트 슬러거: its pixel key art fills the banner (logo and poster in one picture, ghost-slugger/card.webp). */
 .ghost-slugger .banner { background: #05040e; }
 .k-ipsi .banner { background: #272441; }
-.boom .banner { background: #14171b; }
-.ghost-slugger .banner img, .k-ipsi .banner img, .boom .banner img { inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; }
+.ghost-slugger .banner img, .k-ipsi .banner img { inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; }
 
 .body { display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 14px 16px 16px; }
 .body h2 { margin: 0; font-size: 27px; line-height: 1.15; }

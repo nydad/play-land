@@ -86,13 +86,32 @@ export default async function ({ open, check }) {
     R.run(g, 1 / 60);
     out.loaded = p.rideOn;
     g.pools.release(p.carry.take());
-    // 앞 4m 안에 일터가 있으면 타지 않는다: 작살 발판 바로 앞에서 끝나는 길
+    // 곧 설 일터가 앞에 있으면 타지 않는다: 작살 발판에 막 들어선 발도 폴짝 뛰지 않는다
     const spot = g.harpoon.zone;
-    T.teleport(spot.x - 4.2, spot.z + 0.4);
+    T.teleport(spot.x - 3.6, spot.z + 0.4);
     let near = 0;
     R.push(g, 1, 0);
-    R.run(g, 0.62, () => (near += p.rideOn ? 1 : 0));
-    out.near = near;
+    R.run(g, 0.7, () => (near += p.rideOn ? 1 : 0));
+    out.near = [near, Math.hypot(p.x - spot.x, p.z - spot.z)];
+    stop();
+    // 타고 온 일터 칸 안에서는 걷는 빠르기이고, 도로 빨라지지 않는다
+    T.teleport(spot.x - 8, spot.z + 0.4);
+    R.push(g, 1, 0);
+    let rode = 0;
+    let fast = 0;
+    R.run(g, 2, () => {
+      rode += p.rideOn ? 1 : 0;
+      if (Math.hypot(p.x - spot.x, p.z - spot.z) < spot.r) fast = Math.max(fast, p.rideK);
+    });
+    out.into = [rode, fast];
+    stop();
+    // 멈춰 선 동안에는 금빛이 되지 않는다
+    T.teleport(1.2, 1.2);
+    R.push(g, -1, 0);
+    R.run(g, 0.6);
+    p.rideT = 1.45;
+    stop();
+    out.still = [p.rideT, p.avatar.cheerHold];
     // 제자리 옮기기(불러오기·배에서 내리기와 같은 길)는 탄 것을 지운다
     T.teleport(1.2, 1.2);
     R.push(g, -1, 0);
@@ -107,7 +126,9 @@ export default async function ({ open, check }) {
   check('P2-1: 탄 동안 발은 썰매 바닥 위, 썰매는 발밑, 줄은 감춘다. speedMult는 그대로', near(a.ride.y, DECK_Y + 0.25, 1e-6) && a.ride.gap < 0.5 && !a.ride.rope && a.ride.mult === 1, JSON.stringify(a.ride));
   check('P2-1: 손을 떼면 걸을 때보다 0.1m 넘게 더 미끄러지지 않고, 내려서 썰매를 뒤에 끈다', a.slide < a.walkSlide + 0.1 && !a.after.on && a.after.pose === 0 && near(a.after.y, DECK_Y, 1e-6) && near(a.after.gap, 1.45, 0.05) && a.after.rope, `${a.slide.toFixed(2)} · 걷기 ${a.walkSlide.toFixed(2)} ${JSON.stringify(a.after)}`);
   check('P2-1: 짐을 들면 타지 않고, 타다가 들면 바로 내린다', a.cargo === 0 && a.before && !a.loaded, JSON.stringify([a.cargo, a.before, a.loaded]));
-  check('P2-1: 곧 설 일터가 앞에 있으면 타지 않는다', a.near === 0, a.near);
+  check('P2-1: 곧 설 일터가 앞에 있으면 타지 않고, 칸에 들어서도 폴짝 뛰지 않는다', a.near[0] === 0 && a.near[1] < 0.95, JSON.stringify(a.near));
+  check('P2-1: 타고 온 일터 칸 안에서는 걷는 빠르기다', a.into[0] > 20 && a.into[1] > 0 && a.into[1] < 1.03, JSON.stringify(a.into));
+  check('P2-1: 멈춰 선 동안에는 금빛이 되지 않는다', a.still[0] < 1.5 && !(a.still[1] > 0), JSON.stringify(a.still));
   check('P2-1: 자리를 옮기면 탄 것이 지워진다', !a.reset.on && a.reset.pose === 0 && a.reset.k === 1, JSON.stringify(a.reset));
   check('P2-1: 콘솔 에러 없음', A.errors.length === 0, A.errors.slice(0, 3).join(' | '));
   await A.ctx.close();
@@ -144,6 +165,11 @@ export default async function ({ open, check }) {
     p.rideT = 1.45;
     R.run(g, 0.4);
     const out = { bridge: R.now(g), cheer: p.avatar.cheerHold > 0 };
+    // 잇달아 금빛이 되어도 팔은 가끔만 든다
+    p.rideT = 1.45;
+    p.avatar.cheerHold = 0;
+    R.run(g, 0.2);
+    out.again = p.avatar.cheerHold > 0;
     // 아무 스틱: 씨앗 난수로 방향·세기·떼기를 바꾸며 몸만 움직인다
     let s = 9;
     const rnd = () => {
@@ -189,8 +215,8 @@ export default async function ({ open, check }) {
   }, KINGDOM.bridge);
   const top = ECON.playerSpeed * ECON.bootsMult;
   check('P2-3: 다리 위 빠르기는 얼음길 배율 하나뿐이다(×1.6, 썰매 배율과 곱하지 않는다)', b.bridge.on && b.bridge.k > 1.2 && near(b.bridge.speed, top * ECON.kingdom.bridgeSpeed, 0.05) && b.bridge.mult === ECON.bootsMult, JSON.stringify(b.bridge));
-  check('P2-3: 1.5초를 타면 두 팔을 번쩍 든다', b.cheer);
-  check('P2-4: 아무 스틱 1000판: 썰매는 걷는 땅 위, 발밑에서 떨어지지 않고, 타고 내리는 동안 한 프레임에 0.65m 넘게 튀지 않는다', b.fuzz.rides > 200 && b.fuzz.nan === 0 && b.fuzz.off === 0 && b.fuzz.loose < 1 && b.fuzz.jump < 0.65, JSON.stringify(b.fuzz));
+  check('P2-3: 1.5초를 타면 두 팔을 번쩍 들고, 곧바로 또 들지는 않는다', b.cheer && !b.again, JSON.stringify([b.cheer, b.again]));
+  check('P2-4: 아무 스틱 1000판: 썰매는 걷는 땅 위, 발밑에서 떨어지지 않고, 타고 내리는 동안 한 프레임에 0.6m 넘게 튀지 않는다', b.fuzz.rides > 200 && b.fuzz.nan === 0 && b.fuzz.off === 0 && b.fuzz.loose < 1 && b.fuzz.jump < 0.6, JSON.stringify(b.fuzz));
   check('P2: 콘솔 에러 없음', B.errors.length + N.errors.length === 0, [...B.errors, ...N.errors].slice(0, 3).join(' | '));
   await B.ctx.close();
 }

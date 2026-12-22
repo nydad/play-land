@@ -293,9 +293,9 @@ const {
       return m.bond >= 72 ? 'couple' : 'separate'
     }
     if (!made) return 'table'
-    if (home.near > 0.3 && home.share('함께', '기다리기', '묻기') >= 0.34) return 'listener'
-    if (m.bond >= 64 && home.share('맡기기', '쉬게', '웃기', '아끼기') >= 0.27) return 'couple'
-    if (s.자율 >= 82 && together < 0.34) return 'separate'
+    if (home.near > 0.26 && home.share('함께', '기다리기', '묻기') >= 0.34) return 'listener'
+    if (m.bond >= 60 && home.share('맡기기', '쉬게', '웃기', '아끼기') >= 0.26) return 'couple'
+    if (s.자율 >= 82 && together < 0.37) return 'separate'
     return 'home'
   }
   // [제목, 이야기, 장소]. 전공으로 정해지는 일은 careers.js 에 있고, 여기에는 샛길로 간 아이들이 있다.

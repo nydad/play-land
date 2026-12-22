@@ -876,7 +876,7 @@ const fitNames = ['무리', '소신', '적정', '안정']
 // 소신은 열에 하나쯤, 무리는 거의 없다. 넣는 대로 다 붙으면 발표 날이 떨리지 않는다.
 const fitLevel = (c, delta, regular) => {
   const w = swayOf(c, regular) / 2
-  return delta >= w * 0.6 ? 3 : delta >= -w * 0.6 ? 2 : delta >= -(w + 2.5) ? 1 : 0
+  return delta >= w * 0.3 ? 3 : delta >= -w * 0.7 ? 2 : delta >= -(w + 2.5) ? 1 : 0
 }
 // 담임 선생님이 짚는 자리. 점수에 지난 모의고사로 본 수능 최저까지 따져 0 무리부터 3 안정까지 준다.
 function fitAt(s, c, regular = false) {
@@ -956,7 +956,7 @@ function evaluateOffers(s, regular = false) {
     const uncertainty =
       (roll(s, '경쟁' + id + (regular ? '정' : '수')) - 0.5) * swayOf(c, regular) +
       // 그해 지원자가 몰리면 여섯 장이 함께 밀린다. 다 붙는 해도 있고, 믿었던 데까지 떨어지는 해도 있다.
-      (roll(s, regular ? '올해 정시' : '올해 수시', year(s) * 12) - 0.5) * (regular ? 5 : 10)
+      (roll(s, regular ? '올해 정시' : '올해 수시', year(s) * 12) - 0.5) * (regular ? 6 : 14)
     const cut = round((regular ? c.cut : c.bar) + uncertainty)
     const stageMiss = regular
         ? frozen.type === '단계형' && !frozen.invited

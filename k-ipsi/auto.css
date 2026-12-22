@@ -315,6 +315,23 @@ html.au .fl-picks {
   box-shadow: none;
 }
 
+#auto-spot .au-live {
+  display: none;
+}
+/* 낮은 노트북의 흐르는 화면은 바닥까지 배치표가 있다. 띠를 접고 그림 구석의 버튼으로 켜져 있는 것을 알린다. */
+@media (min-width: 811px) and (max-height: 779px) {
+  html.au:has(#book[data-view='flow']) #auto {
+    display: none;
+  }
+  html.au[data-au='play']:has(#book[data-view='flow']) main {
+    padding-bottom: 10px;
+  }
+  #auto-spot .au-live {
+    display: flex;
+    color: #ffda8d;
+  }
+}
+
 /* 고르는 창 */
 .au-sheet > p {
   margin: 4px 0 12px;
@@ -392,6 +409,37 @@ html.au .fl-picks {
 }
 .au-sheet p.small {
   margin: 12px 0 8px;
+}
+/* 키가 작은 휴대폰에서도 여섯 부모가 한눈에 들어오게 줄인다. */
+@media (max-width: 810px) and (max-height: 740px) {
+  .au-sheet > p:first-child {
+    display: none;
+  }
+  .au-sheet .au-mode {
+    padding: 6px 8px 8px;
+  }
+  .au-sheet h3 {
+    margin: 9px 0 5px;
+  }
+  .au-ways {
+    gap: 6px;
+  }
+  .au-sheet button.au-way {
+    gap: 1px;
+    padding: 4px 2px 5px;
+  }
+  .au-sheet button.au-way svg {
+    width: 22px;
+    height: 22px;
+  }
+  .au-sheet button.au-way b {
+    font-size: 13px;
+    letter-spacing: -0.4px;
+  }
+  .au-sheet p.au-line {
+    margin-top: 6px;
+    font-size: 14px;
+  }
 }
 .au-deeds {
   display: grid;

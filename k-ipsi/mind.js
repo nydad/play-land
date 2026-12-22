@@ -111,14 +111,14 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
   // ── 까닭 ─────────────────────────────────────────────
   const wayWords = {
     study: ['공부 먼저라서', '공부가 급해서', '성적이 걸린 일이라서'],
-    balance: ['한쪽만 볼 수 없어서', '골고루 챙기려고', '이것도 저것도 필요해서'],
+    balance: ['한쪽만 챙길 수는 없어서', '골고루 챙기려고', '이것도 저것도 필요해서'],
     like: ['{아이} 마음이 먼저라서', '{아이} 말을 들어주려고', '{아이}한테 맞춰 주려고'],
     easy: ['쉬엄쉬엄 가려고', '서두를 일이 아니라서', '마음 편한 게 먼저라서'],
-    save: ['한 푼이라도 아끼려고', '돈 안 드는 쪽으로', '나중을 생각해서'],
+    save: ['한 푼이라도 아끼려고', '돈 안 드는 쪽으로', '나중에 돈 들 일을 생각해서'],
     heart: ['오늘은 마음이 그래서', '오늘은 이러고 싶어서', '왠지 이게 좋아서'],
   }
   const markWords = {
-    나서기: ['이럴 때는 나서야 해서', '보고만 있을 수 없어서', '내가 해야 할 일이라서'],
+    나서기: ['이럴 때는 내가 나서야 해서', '보고만 있을 수 없어서', '내가 해야 할 일이라서'],
     기다리기: ['조금 기다려 주려고', '재촉하면 더 안 할까 봐', '오늘은 그냥 두려고'],
     밀기: ['이번에는 좀 시켜 보려고', '조금만 더 하면 될 것 같아서'],
     쉬게: ['좀 쉬게 하려고', '쉴 때는 쉬어야 해서'],
@@ -153,7 +153,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         신뢰: hot('신뢰')
           ? ['{아이}과/와 서먹해서', '{아이}이/가 말을 안 해서', '더 멀어지기 전에']
           : ['{아이} 편이 되어 주려고', '{아이}과/와 더 가까워지려고', ...only('웃기 돈', '{아이}한테 점수 좀 따려고'), ...(markWords[mark] || []), ...(markWords[mark] || [])],
-        다른신뢰: ['{짝}과/와도 친해지라고'],
+        다른신뢰: ['{아이}이/가 {짝}과/와도 친해지라고'],
         부부: hot('부부') ? ['부부 사이가 서먹해서', '우리 둘도 챙겨야 해서'] : ['부부 사이도 챙기려고', '둘이 편해야 집이 편해서', '{짝}이/가 서운해할까 봐'],
         체력: hot('체력') ? ['내가 너무 지쳐서', '나부터 쓰러질 것 같아서'] : ['내 몸도 챙기려고', '내가 덜 힘든 쪽으로', ...only('쉬게 기다리기 맡기기', '나도 좀 쉬고 싶어서')],
         배우자: ['{짝}도 힘들어 보여서'],
@@ -173,7 +173,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         탈: ['탈이 날까 봐', '탈이 안 날 것 같아서', '괜히 일을 키울까 봐'],
         늘림: way === 'study' ? wayWords.study : ['지금은 더 해도 될 것 같아서'],
         줄임: ['돈', '아끼기'].includes(mark) ? markWords.아끼기 : hot('현금') && !hot('피로') ? ['학원비가 부담돼서'] : hot('피로') || hot('스트레스') ? ['{아이}이/가 많이 지쳐서', '저녁이 너무 빡빡해서'] : ['저녁에 좀 쉬게 해 주려고'],
-        약속: ['집에서 정해 두면 편해서'],
+        약속: ['미리 정해 두면 편해서'],
       }[cat]
     // 급한 일이 아니면 절반은 무엇을 하는지에 맞는 말로 한다. 수치만 보고 대면 일과 겉돌 때가 있다.
     if (name && t[cat] != null && markWords[mark] && roll(s, 'mind/plain/' + key) < (hot(cat) ? 0.2 : 0.5)) return say(s, key, markWords[mark])
@@ -304,7 +304,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     고3: ['이제 고3이라서', '수능이 얼마 안 남아서'],
     재수: ['올해가 마지막이라서'],
     여유: ['모아 둔 돈이 있어서', '쓸 때는 써야 해서'],
-    공부: ['성적이 오르는 쪽으로', '배운 게 남는 쪽으로'],
+    공부: ['성적이 오르는 쪽으로', '더 많이 배우는 쪽으로'],
     변화: ['지난번과 다르게 해 보려고', '한 가지만 하면 지루해서'],
   }
   // 최근에 같은 방향으로 보낸 계절 수
@@ -605,7 +605,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       keep: ['약속은 약속이라서', '한 번 봐주면 끝이 없어서'],
       hear: ['점수보다 얘기가 궁금해서', '왜 그런지 듣고 싶어서'],
       fridge: diff > 2 ? ['자랑하고 싶어서', '오른 게 기특해서'] : ['못 봤다고 숨길 일은 아니라서'],
-      evening: ['처진 과목이 걱정돼서', '지금 잡아야 할 것 같아서'],
+      evening: ['처진 과목이 걱정돼서', '더 처지기 전에 잡아 주려고'],
     }[picks[0]]
     return { pick: picks[0], picks, why: say(s, 'marks', why) }
   }
@@ -721,7 +721,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
             : way === 'easy' && offerCosts(s, c).local
               ? '집에서 다닐 수 있어서'
               : way === 'study'
-                ? '합격 점수가 제일 높아서'
+                ? '합격선이 제일 높은 곳이라서'
                 : c.field === mainTrack(s)
                   ? '{아이}이/가 배우고 싶어 해서'
                   : '그중에 제일 나아서'
@@ -788,17 +788,17 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       const spare = s.sat ? regularScore(s, c) - c.cut : -9,
         more = { study: spare > 5 ? 0.7 : 0.35, balance: 0.25, like: 0.15, easy: 0, save: 0 }[way]
       if (again && spare > (way === 'study' ? -4 : 5) && t.스트레스 < 0.5 && s.현금 > 200 && roll(s, 'mind/again') < more)
-        return { go: 'retake', id: null, key: null, why: '더 갈 수 있을 것 같아서' }
-      return { go: 'college', id: c.id, key: null, why: tell(s, c.field === mainTrack(s) ? '{아이}이/가 배우고 싶어 해서' : '붙은 곳이 고마워서') }
+        return { go: 'retake', id: null, key: null, why: '더 높은 곳도 갈 수 있을 것 같아서' }
+      return { go: 'college', id: c.id, key: null, why: tell(s, c.field === mainTrack(s) ? '{아이}이/가 배우고 싶어 해서' : '붙여 준 게 고마워서') }
     }
-    if (won) return { go: 'junior', id: null, key: won.key, why: '9월에 넣어 둔 곳이 붙어서' }
+    if (won) return { go: 'junior', id: null, key: won.key, why: '9월에 원서를 넣은 곳에 붙어서' }
     const love = juniors.filter((v) => v.field === mainTrack(s)),
       near = (love.length ? love : juniors).slice().sort((a, b) => offerCosts(s, a).total - offerCosts(s, b).total)[0]
     const chance = { study: 0.8, balance: 0.5, like: s.열정 > 52 ? 0.55 : 0.2, easy: 0.22, save: 0.3 }[way] * (1 - t.스트레스 * 0.5) * (s.현금 < 0 ? 0.5 : 1)
     if (again && roll(s, 'mind/again') < chance) return { go: 'retake', id: null, key: null, why: say(s, 'again', ['한 번만 더 해 보려고', '이대로 끝내기 아쉬워서']) }
     if (near && roll(s, 'mind/near') < { study: 0.75, balance: 0.7, like: love.length ? 0.6 : 0.25, easy: 0.55, save: 0.8 }[way])
       return { go: 'junior', id: null, key: near.key, why: tell(s, love.length ? '{아이}이/가 배우고 싶어 해서' : '빨리 일을 배울 수 있어서') }
-    return { go: 'other', id: null, key: null, why: tell(s, way === 'like' || way === 'easy' ? '{아이}이/가 하고 싶은 게 있어서' : '대학만 길은 아니라서') }
+    return { go: 'other', id: null, key: null, why: tell(s, way === 'like' || way === 'easy' ? '{아이}이/가 하고 싶은 게 있어서' : '길이 대학만 있는 건 아니라서') }
   }
 
   // ── 손으로 하는 놀이 ──────────────────────────────────
@@ -817,7 +817,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       const again = year(s) > 9
       return {
         grade: gradeOf(s, 'exam', s.신뢰, 2),
-        why: '이제 기다리는 수밖에 없어서',
+        why: '해 줄 게 도시락밖에 없어서',
         result: {
           title: '수능 날',
           body: again
@@ -1110,7 +1110,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     shortlist(s, item, way) {
       const w = wayNow(s, way, 'shortlist'),
         yes = s.picks.some((id) => hasInterview(colleges[id]) && eligibleForTest(s, id))
-      if (!yes) return { i: w === 'study' ? 0 : 1, why: w === 'study' ? '이제 수능이 남아서' : tell(s, '{아이} 기를 살려 주려고') }
+      if (!yes) return { i: w === 'study' ? 0 : 1, why: w === 'study' ? '아직 수능이 남아서' : tell(s, '{아이} 기를 살려 주려고') }
       const i = w === 'study' && s.현금 > 300 ? 1 : w === 'easy' ? 2 : 0
       return { i, why: [tell(s, '{아이}과/와 같이 연습하려고'), '제대로 배워 보라고', '너무 떨지 않게 하려고'][i] }
     },

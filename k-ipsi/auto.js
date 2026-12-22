@@ -293,10 +293,11 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   }
   // 봉투를 다시 열지 않는다. 다 모았으면 넘기고, 언제 낼지 물으면 오늘 낸다.
   function desk(item) {
-    const next = go()
+    const next = go(),
+      card = all('#paper .option')[0]
     return next
       ? { el: next, why: /모은다|이대로 간다/.test(words(next)) ? mind(item).why : '' }
-      : { el: all('#paper .option')[0], why: '미루면 더 떨려서' }
+      : { el: card, why: (card && saying(card)) || '미루면 더 떨려서' }
   }
   // 붙은 곳이 여럿이면 마음 정한 곳의 카드를 고른다.
   function seat(item) {
@@ -335,7 +336,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       fresh = list.filter((n) => count(n) === least)
     const gold = fresh.find((n) => n.matches('.gold.primary, .yr-go, .sn-main, .fl-next, .gold, .primary'))
     const r = item ? mind(item) : {}
-    if (gold) return { el: gold, why: presses ? '' : r.why }
+    // 넘어가는 버튼에 고른 까닭을 붙이면 엉뚱하게 읽힌다. 그 버튼을 누르는 까닭일 때만 붙인다.
+    if (gold) return { el: gold, why: !presses && /조회|단톡방을 연다/.test(words(gold)) ? r.why : '' }
     const cards = fresh.filter((n) => !n.matches('.text, .pale, .finBack'))
     const mindful = cards[r.i ?? r.n ?? -1],
       pick = mindful || cards[0] || fresh[0]
@@ -369,9 +371,19 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (games.includes(item.kind)) {
       // 놀이를 손으로 시작했으면 끝까지 부모가 한다.
       if (view === 'race') return { wait: true, theirs: true }
+      const r = mind(item),
+        // 안 듣기로 한 강의를 신청하러 가지 않는다.
+        skip = item.kind === 'rush' && !r.grade && all('#paper button').find((n) => /신청하지 않는다/.test(words(n)))
       return {
-        el: all('#paper .gold.primary')[0] || go() || all('#paper button')[0],
-        why: mind(item).why || bareWhy(),
+        // 실기 시험 날은 보기가 종이가 아니라 그림 아래에 놓인다. 맨 끝이 ‘이제 들어가’다.
+        el:
+          skip ||
+          all('#paper .gold.primary')[0] ||
+          go() ||
+          all('#paper button')[0] ||
+          all('#under .option').at(-1) ||
+          all('#under button')[0],
+        why: r.why || bareWhy(),
         run: true,
       }
     }
@@ -472,8 +484,11 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
         ? limit(250 + size * 14, 350, 2600)
         : picks.length
           ? limit(1500 + size * 32, 4500, 13000)
-          : limit(1100 + size * (p.page ? 34 : 30), 1300, p.page ? 15000 : 8500)
-    return time * reading()
+          : p.page
+            ? limit(2000 + size * 55, 3500, 28000)
+            : limit(1100 + size * 30, 1300, 8500)
+    // 8년을 본 끝에 나오는 졸업 장면은 아주 빠르게로 보던 사람도 읽을 수 있게 덜 줄인다.
+    return time * (p.page ? Math.max(0.45, reading()) : reading())
   }
   // 아무리 빨라도 무엇을 골랐는지는 눈에 들어와야 한다.
   const aimTime = (p) =>
@@ -652,10 +667,20 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     const low = Math.min(innerHeight - autoRoom(), ...floors.map((n) => n.getBoundingClientRect().top)) - 14,
       head = 40,
       // 고르지 않은 보기도 되도록 함께 보인다. 무엇을 두고 골랐는지 알아야 한다.
-      last = [...(el.closest('.fl-picks')?.querySelectorAll('.fl-pick, .ed-pick') || [])].at(-1),
+      last = [...el.parentElement.children].filter((n) => n.tagName === 'BUTTON' && !n.matches('.fl-hand, .text')).at(-1),
       down = Math.max(b.bottom - low, last ? Math.min(last.getBoundingClientRect().bottom - low, b.top - head - 30) : 0)
     if (down > 0) window.scrollBy({ top: Math.min(down, b.top - head), behavior: slide })
     else if (b.top < head) window.scrollBy({ top: b.top - head, behavior: slide })
+  }
+  // 졸업 장면은 휴대폰 한 화면에 다 안 들어온다. 읽는 빠르기에 맞춰 아래로 내려간다. 손으로 밀면 그만둔다.
+  function glide(p) {
+    if (plan !== p || !p.el.isConnected || now2() < touched) return
+    const from = (p.from ??= scrollY),
+      goal = p.el.getBoundingClientRect().bottom + scrollY - innerHeight + autoRoom() + 14,
+      part = limit((p.spent / p.read - 0.2) / 0.68, 0, 1),
+      to = from + Math.max(0, goal - from) * (calm() ? Math.ceil(part * 3) / 3 : part)
+    if (!flow.held && to - scrollY > 0.6) window.scrollTo(0, calm() ? to : scrollY + Math.max(1, (to - scrollY) * 0.08))
+    requestAnimationFrame(() => glide(p))
   }
   function follow() {
     if (!plan?.shown) return
@@ -882,6 +907,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       plan.read = readTime(plan)
       plan.aim = aimTime(plan)
       drawBar()
+      if (plan.page) glide(plan)
     }
     plan.spent += dt
     // 보기가 화면 아래에 가려 있으면 글을 웬만큼 읽은 뒤에 내려가서 보기도 읽게 한다.
@@ -954,7 +980,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       ['mine', 'compass', '방향은 내가', '석 달마다 정하는 방향과 큰일만 내가 골라요. 나머지는 저절로 가요.'],
       ['all', 'play', '끝까지 맡기기', '졸업하는 날까지 전부 대신 골라요. 드라마처럼 보기만 하면 돼요.'],
     ]
-    const time = `졸업까지 빠르기 ‘보통’으로는 약 ${lasts.normal}, ‘아주 빠르게’로는 약 ${lasts.fast} 걸려요. 언제든 끼어들거나 끌 수 있어요.`
+    const time = `빠르기가 ‘보통’이면 졸업까지 약 ${lasts.normal}, ‘아주 빠르게’면 약 ${lasts.fast} 걸려요. 보다가 언제든 직접 고르거나 끌 수 있어요.`
     const start = btn(
       auto.on ? '이대로 바꾸기' : view === 'start' ? '자동으로 켜 두기' : '자동으로 보기',
       () => {
@@ -1002,9 +1028,13 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
         '</div>'
     )
   }
-  // 흐르는 화면의 그림 구석에 놓는 작은 버튼. 켜져 있으면 아래 띠가 대신한다.
+  // 흐르는 화면의 그림 구석에 놓는 작은 버튼. 켜져 있으면 아래 띠가 대신하고, 띠를 놓을 자리가 없는 낮은 노트북에서만 남는다.
   const autoChip = () =>
-    auto.on ? '' : btn(icon('play', 16) + '<span>자동 플레이</span>', () => autoSheet(), 'au-chip')
+    btn(
+      icon('play', 16) + `<span>${auto.on ? '자동 · ' + label() : '자동 플레이'}</span>`,
+      () => autoSheet(),
+      'au-chip' + (auto.on ? ' au-live' : '')
+    )
   const autoLabel = () => (auto.mode === 'mine' ? '방향은 내가 정해요.' : `‘${label()}’ 부모가 골라요.`)
   const autoRoom = () => (auto.on && bar && view !== 'start' && view !== 'prologue' ? bar.offsetHeight : 0)
   function autoBoot() {

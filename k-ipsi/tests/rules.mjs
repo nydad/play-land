@@ -469,12 +469,12 @@ test('농어촌 전형은 여섯 해 내내 그 자리여야 하고, 졸업한 �
 test('원서를 낸 날의 점수로 굳고, 시험에 안 가면 떨어지고, 조금 모자라면 예비다', () => {
   const s = graduate()
   s.picks = [0]
-  s.scoreFreeze = { 0: 94 }
+  s.scoreFreeze = { 0: 98 }
   s.sat = exam(1, 2, 2, 1, 1, 4)
   e.captureOffers(s, false)
   same(s.offers, [0])
   s.수학 = 10
-  assert.equal(e.evaluateOffers(s)[0].score, 94)
+  assert.equal(e.evaluateOffers(s)[0].score, 98)
   s.flags.forgone = 0
   e.captureOffers(s, false)
   assert(!s.offers.length && !s.pending.length)
@@ -1202,6 +1202,38 @@ test('자동: 같은 집은 늘 같은 것을 고르고, 그때그때 부모는 
   const one = read()
   same(one, read())
   assert(new Set(one.slice(0, -3)).size >= 4, one.slice(0, -3).join())
+})
+test('자동: 화면 없이 돌려도 화면에서처럼 다니던 저녁을 이어 간다', () => {
+  const s = e.startFamily({ diff: 1 }, 77),
+    policy = e.autoPolicy('study')
+  let same = 0
+  while (s.turn < 100) {
+    const item = e.current(s)
+    if (item?.kind === 'season' && s.since) {
+      const was = [...s.board],
+        d = policy.season(copy(s))
+      if (d.dir === s.dir && !d.once) {
+        same++
+        was.forEach((k, i) => assert(k === 'rest' || [k, 'rest'].includes(d.board[i]), e.stamp(s) + ' ' + k + ' → ' + d.board[i]))
+      }
+    }
+    if (item) e.autoItem(s, item, policy)
+    else e.weekTick(s)
+  }
+  assert(same > 3, '같은 방향을 이어 간 계절 ' + same)
+})
+test('자동: 소문은 정한 만큼만 맞히고, 못 턴 딴생각만큼 운이 덜 붙는다', () => {
+  const right = new Set()
+  for (let seed = 1; seed < 13; seed++) {
+    const s = e.startFamily({}, seed * 7),
+      rumor = e.autoOther(s, { kind: 'notice', week: 0 }, 'balance'),
+      pray = e.autoOther(s, { kind: 'pray', week: 0 }, 'balance')
+    assert.equal(new Set(rumor.known).size, rumor.grade)
+    assert(rumor.known.every((n) => [0, 1, 2].includes(n)))
+    right.add(rumor.grade)
+    assert(pray.result.fx.startsWith('행운+' + (12 - pray.noise * 2) + ' '), pray.result.fx)
+  }
+  assert(right.size > 1, '늘 같은 개수를 맞힌다')
 })
 test('자동: 원서는 낼 수 있는 곳에만 낸다', () => {
   for (const seed of [3, 12, 30, 44])

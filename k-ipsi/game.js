@@ -122,17 +122,17 @@ function fitStage() {
     top = $('shell').offsetTop,
     phone = matchMedia('(max-width: 810px)').matches,
     reading = phone && $('book').dataset.view === 'story',
-    fold = reading && $('paper').querySelector('.fp'),
+    fold = phone && ['story', 'flow'].includes($('book').dataset.view) && $('paper').querySelector('.fp'),
     height = innerHeight / big,
     // 글 옆의 종이가 길어 보기가 화면 밖으로 밀리면, 종이를 그림 위로 끌어 올린다. 휴대폰에서는 그림을 더 낮춘다.
     two = $('caption').querySelector('.fl-two'),
     pulled = two?.lift || 0
   // 휴대폰에서는 접힌 가족 줄이 화면 맨 아래를 덮는다. 그만큼은 없는 자리로 친다.
   if (fold && fold.dataset.open !== 'true') barSize = fold.parentElement.offsetHeight
-  const room = height - top - below - pulled - (fold ? barSize : 0) - (phone ? 14 : 20),
+  const room = height - top - below - pulled - (fold ? barSize : 0) - (reading ? 14 : phone ? 24 : 20),
     // 이야기가 길면 맨 윗줄을 화면 위로 넘겨 자리를 번다. 손으로 끌어 내리면 다시 보인다.
     over = reading && room < full - top + 6 ? top - 6 : 0,
-    least = phone ? (two || over ? 112 : 150) : height < 700 ? 150 : height > 800 ? 210 : 172,
+    least = phone ? (two || over || fold ? 112 : 150) : height < 700 ? 150 : height > 800 ? 210 : 172,
     stage = Math.round(Math.max(least, Math.min(full, room + over)))
   frame.style.setProperty('--stage', stage + 'px')
   if (over && !headUp) window.scrollTo(0, over)

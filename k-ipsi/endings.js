@@ -277,12 +277,12 @@ const {
     }
     if (warmth < 46 || Math.max(m.self, m.partner) < 42) return made && m.self < 38 ? 'trophy' : 'distance'
     if (home.ran) return 'comeback'
-    // 아이가 싫다는 방식으로 잘해 준 집. 미움을 산 것은 아닌데 할 말이 줄었다.
-    if (hated) return 'repair'
     // 짝이 겉돌면 나만 아는 얘기가 쌓인다.
     if (gap < -18 && (m.partner < 57 || gap < -30)) return 'myside'
     if (home.burnt || home.sick) return warmth >= 50 ? 'breath' : 'repair'
     if (home.owes >= 700 && warmth >= 52) return 'debt'
+    // 아이가 싫다는 방식으로 잘해 준 집. 미움을 산 것은 아닌데 할 말이 줄었다.
+    if (hated && m.self < 66) return 'repair'
     // 싸운 적은 없는데 내가 옆에 없던 집. 아이는 옆에 있던 사람한테 먼저 말한다.
     if (gap >= 2 && home.near < 0.15 && together < 0.27 && warmth < 64) return pushy ? 'repair' : 'uneven'
     if (warmth < 61) {
@@ -326,7 +326,7 @@ const {
       ]
     if (creative >= 18 && m.steady >= 54 && s.표현 >= 68 && risk < 0.32 + s.행운 * 0.002)
       return [
-        '구독자 십만 번째 밤',
+        '구독자 십만 명이 된 날',
         '급식 먹고 찍던 영상이 시작이었다. 첫 영상의 조회 수 열한 번 가운데 아홉 번은 나였다. ' +
           (far
             ? '이제는 십만 명이 본다. 나는 새 영상이 올라오면 제일 먼저 보고 댓글은 안 단다.'
@@ -358,7 +358,7 @@ const {
         '오늘도 시제품',
         far
           ? '손바닥만 한 기계가 처음 돌아가는 영상을 {아이}이/가 인터넷에 올렸다. 삼 초 뒤에 연기가 났다. ' +
-            '밑에 ‘이번에는 어디가 탔는지 알겠다’라고 쓰여 있었다. 댓글을 썼다가 지웠다. 내 이름이 보일 것 같았다.'
+            '밑에 ‘이번에는 어디가 탔는지 알겠다’라고 적혀 있었다. 댓글을 썼다가 지웠다. 내 이름이 보일 것 같았다.'
           : '손바닥만 한 기계가 처음 돌아간 날, {아이}이/가 영상을 보냈다. 삼 초 뒤에 연기가 났다. 그 영상도 보냈다. ' +
             '“이번에는 어디가 탔는지 알겠어.”',
         'lab',
@@ -473,17 +473,17 @@ const {
     '네 동에서 나온 박수': 'playground 2 8 정전된 아파트',
     '어떤 덜덜인가요': 'works:3 2 5 정비소',
     '날개 옆 창가 자리': 'airport 2 5',
-    '글씨 두 배 단추': 'office 1 5',
+    '글씨 두 배 버튼': 'office 1 5',
     '다섯 걸음부터': 'hospital 1 5 물리치료실',
     '손으로 하는 대답': 'clinic 1 5 동네 치과',
-    '두 번 다시 잰 피': 'works:2 1 5 병원 검사실',
+    '두 번 더 잰 피': 'works:2 1 5 병원 검사실',
     '발톱 깎기의 비결': 'clinic 3 5 동물병원',
     '양파 40킬로그램': 'kitchen 3 5 주방',
     '맨 뒤에서 우는 사람': 'works:7 2 5',
-    '아침 여섯 시 반의 막내': 'regions:8 2 8 바다 수영 대회',
+    '새벽 수영반의 막내': 'regions:8 2 8 바다 수영 대회',
     '6센티 낮은 조리대': 'snack 2 5 세 평짜리 김밥집',
     '뜨는 법부터 배운 사람': 'river - 8',
-    '구독자 십만 번째 밤': 'editRoom - 5',
+    '구독자 십만 명이 된 날': 'editRoom - 5',
     '다리 길이가 다른 의자': 'living 3 6',
     '운동장의 저녁 반': 'works:9 2 5 저녁 반',
     '오늘도 시제품': 'works:3 2 5 작업실',
@@ -1283,7 +1283,7 @@ const {
     나서기: [
       [
         '무슨 일만 생기면 {나}이/가 학교로 왔잖아. 그때는 창피해서 복도 끝으로 도망갔는데, 며칠 전에 ' +
-          '억울한 일이 생기니까 제일 먼저 {나} 생각이 났어. 오지는 마.',
+          '억울한 일이 생기니까 {나} 번호부터 누르고 있더라. 오지는 마.',
         '{나}이/가 전화로 따지는 소리, 나 문 뒤에서 다 들었어. 지난달에 환불받을 일이 있어서 ' +
           '전화했는데 내 말투가 {나}이랑/랑 똑같은 거야. 환불은 받았어.',
         '{나}은/는 전화하면 꼭 적었잖아. 받은 사람 이름, 시간, 뭐라고 했는지. 나 회사에서 똑같이 해. 그거 적어 두면 나중에 아무도 말을 못 바꿔.',
@@ -1574,7 +1574,7 @@ const {
       '그날부터 약은 내가 발라 준다',
       '머리에 약 발라 주던 때 있잖아. {나}이/가 일부러 조금씩 짜서 여러 번 바르는 거 나 알고 있었어. ' +
         '나도 할 얘기 떨어지면 어제 한 얘기를 또 했어.',
-      '머리에 약 발라 주던 거, 다 나으니까 그 시간도 없어졌어. 나 학교 얘기 그때만 했는데.',
+      '머리에 약 발라 주던 거, 다 나으니까 그 시간도 없어졌어. 나 하루 얘기 그때만 했는데.',
     ],
     [
       '깜빡하고 모자를 안 쓰고',
@@ -2051,7 +2051,7 @@ const {
     ],
     [
       '뛰는 척을 해 봤다',
-      '횡단보도에서 {나}이/가 뛰는 척한 거 있잖아. 다 티 났어. 알면서 손 잡은 거야.',
+      '횡단보도에서 {나}이/가 뛰는 척한 거 있잖아. 다 티 났어. 알면서 손잡은 거야.',
       '',
     ],
     [
@@ -2580,7 +2580,7 @@ const {
       ],
       [
         !c,
-        '졸업하고 며칠 뒤 {아이}이/가 명함을 만들어 왔다. 직함 자리에 ‘준비 중’이라고 쓰여 있었다. {짝}이/가 열 장을 달라고 했다.',
+        '졸업하고 며칠 뒤 {아이}이/가 명함을 만들어 왔다. 직함 자리에 ‘준비 중’이라고 적혀 있었다. {짝}이/가 열 장을 달라고 했다.',
       ],
       [
         !c,
@@ -2592,7 +2592,7 @@ const {
       ],
       [
         true,
-        '박 부장 딸이 중학생이 됐다. 박 부장이 의자를 끌고 내 자리로 왔다. “여섯 시에 나가려면 뭐라고 해야 돼?”',
+        '박 부장 둘째가 고3이 됐다. 박 부장이 의자를 끌고 내 자리로 왔다. “여섯 시에 나가려면 뭐라고 해야 돼?”',
       ],
       [
         s.친구 >= 55 && s.seen?.['e-enlist'] == null,
@@ -2741,7 +2741,7 @@ const {
   function resultLine(s, c) {
     const when = year(s) === 10 ? '한 해 더 준비해서' : '고3 겨울에'
     if (c && c === s.junior)
-      return `${when} 전문대에 따로 원서를 내서 붙었다. ${c.years === 3 ? '세' : '두'} 해를 다닌다.`
+      return `${when} 전문대에 붙었다. 원서는 2월에 따로 냈다. ${c.years === 3 ? 3 : 2}년 과정이다.`
     if (!c)
       return tell(
         s,
@@ -2797,11 +2797,17 @@ const {
     const [who, line] = lines[tie] || ['{아이}한테서 온 전화', lastWords(s, m)]
     return [tell(s, who), tell(s, line)]
   }
+  // 명함 대신 표가 나오는 일
+  const showtime = /공연|관객|극장|앙코르/
   const grownWords = [
     [(s, m) => m.self < 45, '“잘 지내. 요즘 좀 바빠. 또 연락할게.”'],
     [(s, m) => m.self < 45, '“응. 먹었어. …{나}은/는?”'],
     [(s, m) => m.self < 45, '“별일 없어. 번호 바뀌어서 알려 주는 거야.”'],
-    [(s, m) => m.self >= 45, '“명함 나왔어. 첫 장은 {나} 거야. 근데 보여 주고 다니지는 마.”'],
+    [
+      (s, m, job) => m.self >= 45 && !once(s, 'blank-card') && !showtime.test(job),
+      '“명함 나왔어. 첫 장은 {나} 거야. 근데 보여 주고 다니지는 마.”',
+    ],
+    [(s, m, job) => m.self >= 45 && showtime.test(job), '“표 나왔어. 첫 장은 {나} 거야.”'],
     [(s, m) => m.self >= 45, '“나 오늘 후배한테 {나}이랑/랑 똑같이 말했어. 말하고 나서 깜짝 놀랐어.”'],
     [(s, m) => m.self >= 45 && m.spirit >= 55, '“일은 재밌는데 점심 메뉴 고르는 게 제일 힘들어.”'],
     [(s, m) => m.self >= 45 && m.spirit < 55, '“월요일마다 그만두고 싶은데 금요일마다 또 괜찮아.”'],
@@ -2955,7 +2961,7 @@ const {
         pickOne(
           s,
           'ending/grown',
-          grownWords.filter(([ok]) => ok(s, metrics)),
+          grownWords.filter(([ok]) => ok(s, metrics, headline)),
         )[1],
       ),
       duo: tell(
@@ -3329,7 +3335,7 @@ const {
   // ── 결말 화면 ──
   // 여덟 장이다. 창을 닫았다 열어도 보던 장에서 이어진다.
   const pages = [
-    ['졸업하는 날', dayPage],
+    ['졸업식 날', dayPage],
     ['시상식', awardPage],
     ['그날 밤', nightPage],
     ['몇 년 뒤', laterPage],
@@ -3371,13 +3377,41 @@ const {
       ahead = next ? btn(next, go || (() => finaleView(part + 1)), 'gold primary') : ''
     write(dots + body + (wide ? '' : aside) + tail + `<div class="finNav">${back}${ahead}</div>`)
   }
+  // 결말은 표가 아니라 2월 마지막 밤의 냉장고 앞에서 열린다. [제목, 그날을 떠올리게 된 까닭]
+  function dayLead(r, z, far) {
+    const first = z.keepsakes[0]
+    if (year(z) === 10)
+      return [
+        '묵은 달력을 떼다가',
+        '한 해 동안 냉장고에 붙어 있던 달력을 뗐다. 뗀 자리만 네모나게 하얬다. 며칠 전 저녁이 생각났다.',
+      ]
+    if (far)
+      return [
+        '물 마시러 나왔다가',
+        '물을 마시러 나왔다가 냉장고 앞에 한참 서 있었다. 졸업식 날이 생각났다. 물은 결국 안 마셨다.',
+      ]
+    if (r.apart)
+      return [
+        '사진은 두 장',
+        '졸업 사진을 두 장 뽑았다. 한 장은 냉장고에 붙이고 한 장은 {짝}한테 줄 봉투에 넣었다. 그날이 생각났다.',
+      ]
+    return [
+      '졸업 사진을 붙이다가',
+      first?.title && first.turn < z.turn
+        ? `냉장고에 졸업 사진을 붙이려는데 자리가 없었다. ${grades[first.grade]} 때 붙인 ‘${first.title}’부터 ` +
+          '한 칸씩 옆으로 밀었다. 그러다 그날 생각을 한참 했다.'
+        : '냉장고에 졸업 사진을 붙이다가 그날 생각을 한참 했다.',
+    ]
+  }
   function dayPage(r, z, part) {
     const again = year(z) === 10,
-      far = cold(r.tie, r.metrics)
+      far = cold(r.tie, r.metrics),
+      [title, lead] = dayLead(r, z, far)
     paper(
       part,
       {
-        place: again ? 'living' : 'graduation',
+        // 졸업식 그림 가운데의 뒷모습은 단발머리 여학생이다. 아들이면 강당에 셋을 세운다.
+        place: again ? 'living' : z.family.girl ? 'graduation' : 'hall',
         who: 'family',
         face: far ? 'quiet' : 'cheer',
         tone: r.tie === 'twohomes' || far ? 'awkward' : 'smile',
@@ -3386,9 +3420,13 @@ const {
       },
       z.name,
       r.dayWords,
-      again ? '두 번째 2월' : '졸업하는 날',
-      stampRow(r) + `<p>${r.day}</p><h3>그날 온 문자</h3>` + voiceList(r),
-      awardStack(r, z) ? '그날 저녁' : '그날 밤',
+      again ? '두 번째 2월' : '졸업식 날',
+      header('2월 마지막 밤　/　냉장고 앞', title) +
+        (z.keepsakes.length ? fridgeStrip(z) : '') +
+        `<p>${tell(z, lead)}</p><p>${r.day}</p><h3>그날 온 문자</h3>` +
+        voiceList(r) +
+        stampRow(r),
+      awardStack(r, z) ? (again ? '그날 저녁' : '그날 집에 와 보니') : '그날 밤',
     )
     play(far ? 'sad' : 'ending')
     ring(madeIt(r) ? 'cheer' : 'schoolbell')
@@ -3505,7 +3543,7 @@ const {
         `<p>${r.body}</p><p>${r.echo}</p>` +
         (r.card ? `<p>${r.card}</p>` : '') +
         (r.chosen ? noteBox(r.chosen, 'post') : ''),
-      '우리 집은',
+      '우리 집은 요즘',
       { side: idPhotos(r, z) },
     )
     play('warm')
@@ -3679,7 +3717,7 @@ const {
           ? { 웃기: 26, 묻기: 22, 아끼기: 14, 맡기기: 9, 정보: 1 }
           : rest
             ? { 기다리기: 29, 쉬게: 25, 함께: 13, 밀기: 11 }
-            : { 함께: 27, 웃기: 23, 묻기: 15, 규칙: 8, 돈: 6 },
+            : { 함께: 32, 웃기: 17, 묻기: 16, 규칙: 8, 돈: 6 },
     })
     z.flags.video = creator ? 5 : 0
     if (rest) {
@@ -3696,27 +3734,35 @@ const {
         '운동회에서 넘어진 날',
         '{아이}은/는 넘어지고도 끝까지 뛰었다. 나는 박수를 치다가 결승선을 못 찍었다.',
         'field',
+        'child',
+        'proud',
       ],
       [
         33,
         '붕어빵 세 마리',
         '꼬리부터 먹는 사람과 머리부터 먹는 사람이 싸웠다. {짝}이/가 가운데부터 먹어서 끝났다.',
         'works:5',
+        'family',
+        'giggle',
       ],
-      [38, '처음 혼자 탄 버스', '{아이}이/가 내릴 때까지 나는 그 버스 뒤를 택시로 따라갔다.', 'busStop'],
-      [48, '교복 치수', '삼 년 입힐 생각으로 큰 걸 샀다. 소매에서 손이 안 나왔다.', 'moments3:1'],
+      [38, '처음 혼자 탄 버스', '{아이}이/가 내릴 때까지 나는 그 버스 뒤를 택시로 따라갔다.', 'busStop', 'child', 'proud'],
+      [48, '교복 치수', '삼 년 입힐 생각으로 큰 걸 샀다. 소매에서 손이 안 나왔다.', 'moments3:1', 'child', 'shy'],
       far
         ? [
-            57,
+            53,
             '못 간 바다',
             '트렁크에 담요까지 실었는데 회사에서 전화가 왔다. {아이}은/는 담요를 다시 내렸다.',
             'door',
+            'child',
+            'quiet',
           ]
         : [
-            57,
+            53,
             '비 오는 바다',
             '기껏 갔더니 비가 왔다. 셋이 차 안에서 컵라면을 먹었다. {아이}은/는 제일 맛있었다고 했다.',
-            'carBack',
+            'beach',
+            'family',
+            'giggle',
           ],
       creator
         ? [
@@ -3724,14 +3770,18 @@ const {
             '발자국 소리',
             '{아이}이/가 빈 복도를 걸으며 자기 발소리를 녹음했다. 첫 영상의 첫 소리가 됐다.',
             'hallway',
+            'child',
+            'focus',
           ]
         : [
             66,
             '밤 열 시의 엘리베이터',
             '1층에서 12층까지 올라가는 동안 오늘 있었던 일을 다섯 개 들었다.',
             'elevator',
+            'me',
+            'home',
           ],
-      [79, '할머니 댁 감나무', '{아이}이/가 감을 따다가 떨어뜨린 걸 할머니가 다 주워 드셨다.', 'grandma'],
+      [79, '할머니 댁 감나무', '{아이}이/가 감을 따다가 떨어뜨린 걸 할머니가 다 주워 드셨다.', 'grandma', 'grandma', 'giggle'],
       rest
         ? [
             97,
@@ -3744,6 +3794,8 @@ const {
             '새벽 두 시의 라면',
             '{아이}이/가 라면을 끓이다 나를 깨웠다. 두 개를 끓여 놓고 하나는 실수라고 했다.',
             'kitchenNight',
+            'me',
+            'sleepy',
           ],
       [
         116,
@@ -3797,13 +3849,14 @@ const {
         role: close ? 'near' : 'work',
         cash: z.현금,
         hobby: weeks[week].includes('hobby:5') ? 5 : 0,
-        driver: close && turn % 2 ? 0 : 2,
-        withMe: close && turn % 3 === 0 ? 1 : 0,
+        // 첫째 집은 차가 아니라 식탁에서 친해졌다.
+        driver: close && (index ? turn % 2 : turn % 5 === 0) ? 0 : 2,
+        withMe: close && index && turn % 3 === 0 ? 1 : 0,
       })
       z.turn = turn
       if (turn % 12 === 0) heightMark(z)
       const day = days.find((row) => row[0] === turn)
-      if (day) note(z, day[1], tell(z, day[2]), day[3], true)
+      if (day) Object.assign(note(z, day[1], tell(z, day[2]), day[3], true), { who: day[4], face: day[5] })
       if (turn % 12 === 11) keepPhoto(z)
     }
     // 사진을 붙이며 오른 만큼은 빼고 위에서 정한 값으로 맞춘다.

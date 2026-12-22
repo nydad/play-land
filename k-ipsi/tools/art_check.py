@@ -61,8 +61,20 @@ SPEC = {
     'buddy2': ('portrait', 4, 2, 4),
     'grown': ('portrait', 4, 2, 4),
     'works': ('scene', 3, 3, 4),
+    # 두 번째 요청서(docs/art-brief-2.md) 11장
+    'teachers': ('portrait', 4, 2, 5),
+    'house': ('scene', 3, 3, 5),
+    'places': ('scene', 3, 3, 5),
+    'mini-girl4': ('mini', 4, 2, 5),
+    'mini-boy4': ('mini', 4, 2, 5),
+    'moments4': ('scene', 3, 3, 5),
+    'mini-parents2': ('mini', 4, 2, 5),
+    'momdad5': ('portrait', 4, 2, 5),
+    'crush': ('portrait', 4, 2, 5),
+    'buddy3': ('portrait', 4, 2, 5),
+    'people3': ('portrait', 4, 2, 5),
 }
-GROUPS = ['먼저 만들 12장', '이어서 만들 10장', '여유가 있을 때 만들 8장', '맨 나중 6장']
+GROUPS = ['먼저 만들 12장', '이어서 만들 10장', '여유가 있을 때 만들 8장', '맨 나중 6장', '두 번째 요청서 11장']
 RATIO = {'portrait': 2.0, 'mini': 2.0, 'icon': 2.0, 'scene': 16 / 9, 'single': 16 / 9}
 MIN_WIDTH = {'portrait': 1760, 'mini': 1760, 'icon': 1020, 'scene': 1660, 'single': 1660}
 # 이 크기(KB)를 넘는 그림만 줄인다. 줄인 그림에는 표시를 남겨, 다시 돌려도 또 줄이지 않는다.
@@ -223,7 +235,7 @@ def main():
             path = ASSETS / f'{name}.webp'
             if name in SPEC and path.exists() and (done := slim(name, path)):
                 print(f'줄임   {name}.webp {done[0] // 1024}KB → {done[1] // 1024}KB', flush=True)
-    found, passed, bad, missing = [], [], 0, {1: [], 2: [], 3: [], 4: []}
+    found, passed, bad, missing = [], [], 0, {n + 1: [] for n in range(len(GROUPS))}
     for name in names:
         if name not in SPEC:
             sys.exit(f'요청서에 없는 이름: {name}')

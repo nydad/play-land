@@ -1051,7 +1051,7 @@ const {
     })
     // 숫자만 여섯 개 있으면 누구 점수인지 모른다. 얼굴 아래 이름표와 같은 색으로 주인을 적는다.
     return (
-      `<div class="fp-grades"><span class="fp-whose">${s.name} 실력</span>` +
+      `<div class="fp-grades"><span class="fp-whose">${s.name}의 과목 실력</span>` +
       `${door('fp-subs', '아이', '세로줄은 같은 학년 보통 실력이에요. 누르면 자세히 볼 수 있어요.', cells.join(''))}</div>`
     )
   }
@@ -1140,7 +1140,7 @@ const {
     return goal ? ahead(goal) : ''
   }
   // 좁은 화면에서는 다음 고비 대신 배치표를 붙인다. 다음 고비는 맨 위 길에 적혀 있다.
-  const rungsOf = (s) => (typeof ladderRow === 'function' ? ladderRow(s) : soon(s))
+  const rungsOf = (s) => (typeof ladderStrip === 'function' ? ladderStrip(s) : soon(s))
   // 휴대폰에서 접혀 있는 한 줄. 펼친 판처럼 아이가 가운데고 내가 왼쪽, 짝이 오른쪽이다.
   function strip(s) {
     const v = seenValue(s, '현금')

@@ -267,6 +267,12 @@ const givenNames = [
   ['지호', '도현', '우진', '하준', '유찬', '재윤', '건우', '시윤', '은찬', '태민'],
   ['서윤', '지우', '하은', '수아', '예린', '다은', '윤서', '채은', '가온', '소민'],
 ]
+// 새 칸이 생기기 전에 저장한 집도 빠진 칸 없이 이어서 한다.
+function mendSave(z) {
+  const fresh = makeFamily({ ...z.family, name: z.name, area: z.area }, z.seed)
+  for (const k of Object.keys(fresh)) if (z[k] === undefined) z[k] = fresh[k]
+  return z
+}
 function makeFamily(options, seed) {
   const cfg = { girl: 1, mom: 0, diff: 1, random: false, ...options }
   if (cfg.random) {

@@ -2533,23 +2533,26 @@ function auditionView(item = s.queue[0]) {
 // 발표와 추가 합격 날의 말. 같은 해에 같은 말이 두 번 나오지 않게 차례대로 꺼내 쓴다.
 const admitLines = (() => {
   // 누르기 전 장면. 여기 글은 결과를 몰라야 하므로 이미 본 결과만 알고 쓴다.
+  // when 은 그 장면에 어울리는 시각이다. 0 은 오전 10시, 3 은 해가 지는 오후 5시.
   const before = {
     early: [
       {
         line: '“{나}, 옆에 있어. 근데 말은 하지 마.”',
-        text: '{때}에 뜬다는데 {아이}은/는 10분 전부터 새로고침을 눌렀다. 열한 번째에 조회 단추가 생겼다.',
+        text: '{때}에 뜬다는데 {아이}은/는 10분 전부터 새로고침을 눌렀다. 열한 번째에 조회 버튼이 생겼다.',
         place: 'screen',
       },
       {
         line: '“잠깐만. 지금 떴대. 차 좀 세워 봐.”',
         text: '마트 주차장으로 들어가다 말고 비상등을 켰다. 뒤차가 두 번 빵빵거렸다. 여기 세우면 안 되는 건 나도 안다.',
         place: 'wayHome',
+        when: [3],
       },
       {
         line: '“밥 먹고 볼까? …아니다. 지금 볼래.”',
-        text: '된장찌개가 끓는데 아무도 불을 안 껐다. {짝}은/는 숟가락을 든 채로 멈췄다.',
+        text: '된장찌개가 끓는데 아무도 불을 안 껐다. 일찍 들어온 {짝}은/는 숟가락을 든 채로 멈췄다.',
         place: 'dinner',
         who: 'family',
+        when: [3],
       },
       {
         line: '“혼자 볼래. 들어오지 마.”',
@@ -2562,11 +2565,13 @@ const admitLines = (() => {
         text: '{짝}이/가 발표 4분 전에 현관문을 열었다. 신발은 한 짝만 벗었다.',
         place: 'living',
         who: 'family',
+        when: [1, 2, 3],
       },
       {
         line: '“여기서 볼래. 떨어져도 떡볶이는 먹잖아.”',
         text: '떡볶이 2인분이 나왔다. 둘 다 젓가락만 쪼개 놓고 휴대폰을 봤다.',
         place: 'snack',
+        when: [1, 2],
       },
     ],
     again: [
@@ -2579,17 +2584,20 @@ const admitLines = (() => {
         line: '“지금 떴대. 집까지 못 참겠어. 여기서 보자.”',
         text: '패딩 주머니에서 귤 두 개가 나왔다. 하나는 내 거라고 했다. 둘 다 손에 쥐고만 있었다.',
         place: 'street',
+        when: [1, 2, 3],
       },
       {
         line: '“이번엔 {나}가 눌러 봐. 작년엔 내가 눌러서 그랬나 봐.”',
         text: '손을 뻗었다가 말았다. 내가 눌러서 안 되면 그건 또 누구 탓인가.',
         place: 'kitchenNight',
         who: 'family',
+        when: [2, 3],
       },
       {
         line: '“라디오 꺼 줘. …아니다, 켜 둬.”',
         text: '집 앞에 다 와서 시동을 못 껐다. 라디오에서는 남의 사연이 나왔다.',
         place: 'wayHome',
+        when: [3],
       },
       {
         by: '{짝}',
@@ -2597,12 +2605,14 @@ const admitLines = (() => {
         text: '{짝}이/가 든 휴대폰은 화면이 꺼져 있었다. {아이}이/가 먼저 알아채고 웃었다.',
         place: 'living',
         who: 'family',
+        when: [2, 3],
       },
       {
         line: '“좀 이따 눌러도 되지? 어차피 결과는 안 도망가.”',
         text: '작년에는 셋 다 서 있었다. 올해는 의자를 하나씩 가져왔다.',
         place: 'screen',
         who: 'family',
+        when: [2, 3],
       },
     ],
     regular: [
@@ -2660,6 +2670,7 @@ const admitLines = (() => {
     back: '“…합격이래. 합격이래, {나}.” 목소리가 두 번 갈라졌다.',
     again: '“{나}, 나 이제 재수생 아니야.” 연습이라도 해 둔 말처럼 바로 나왔다.',
     loud: '“됐어! {나}, 됐다고!” 내 팔을 잡고 하도 흔들어서 화면에 뭐라고 쓰여 있는지 못 읽었다.',
+    car: '“됐어! {나}, 됐다고!” {아이}이/가 벌떡 일어나다가 차 천장에 머리를 박았다. 아픈 줄도 몰랐다.',
     shy: '{아이}이/가 화면에 손가락을 댔다. “이거 내 이름 맞지?” 세 번 물었다.',
     more: [
       '“어, 여기도 됐네.” 두 번째라고 벌써 여유를 부린다.',
@@ -2688,7 +2699,6 @@ const admitLines = (() => {
       '“번호 제대로 넣었어?” 내가 물었다. “세 번 넣었어.” {아이}이/가 말했다.',
       '“나 이제 그 학교 앞에서는 안 내릴 거야.”',
       '“떨어지는 것도 하다 보니 느네.” 웃으라고 한 말인데 아무도 못 웃었다.',
-      '“그래.” {아이}이/가 노트북을 닫았다. “밥 먹자.”',
     ],
     again: [
       '“나 작년보다는 덜 놀라네.” {아이}이/가 말했다. 덜 놀란 얼굴은 아니었다.',
@@ -2696,7 +2706,6 @@ const admitLines = (() => {
       '“괜찮아. 나 이거 잘해.” 조회 창을 닫는 {아이} 손이 정말 빨랐다.',
       '“{나}, 표정 관리 좀.” 떨어진 건 {아이}인데 내가 혼났다.',
       '“없대.” 두 글자를 말하고 {아이}이/가 물을 마시러 갔다.',
-      '“그래.” {아이}이/가 노트북을 닫았다. “밥 먹자.”',
     ],
     all: '“다 봤네.” {아이}이/가 창을 하나씩 닫았다. {장} 번을 닫는 동안 아무도 말을 안 했다.',
     one: '“끝났네.” 창 하나 닫는 데 1분이 걸렸다.',
@@ -2843,6 +2852,24 @@ const admitLines = (() => {
         },
       ],
     ],
+    // 아이가 넣고 싶다고 했던 바로 그곳에 붙었을 때
+    wish: [
+      {
+        say: '“네가 넣자고 한 데 맞지?”',
+        fx: '신뢰+5 열정+2 예민+2',
+        then: '“내가 {때}부터 말했잖아.” {아이}이/가 그날 쓴 메모를 찾아왔다. 맨 위에 이 학교 이름이 있었다.',
+      },
+      {
+        say: '“솔직히 {나}는 안 될 줄 알았어.”',
+        fx: '자율+4 스트레스-3 신뢰-3',
+        then: '“알아. 원서 쓰던 날 얼굴에 다 쓰여 있었어.” {아이}은/는 화도 안 냈다. 오늘은 무슨 말을 해도 봐준다고 했다.',
+      },
+      {
+        say: '아무 말도 못 하고 안는다',
+        fx: '신뢰+4 피로+3',
+        then: '“숨 막혀.” 그러면서 {아이}이/가 내 등을 두드려 줬다. 위로는 내가 받았다.',
+      },
+    ],
     back: [
       {
         say: '“고생했어.”',
@@ -2971,7 +2998,7 @@ const admitLines = (() => {
         {
           say: '“아직 끝난 거 아니야.”',
           fx: '열정+3 스트레스+2',
-          then: '“수시 때도 그 말 했어.” {아이}은/는 기억력이 좋다. 이럴 때만 좋다.',
+          then: '“축구 볼 때도 {나}가 그 말 하면 꼭 지던데.” 말은 그렇게 해 놓고 {아이}이/가 조회 화면을 한 번 더 열어 봤다.',
         },
         {
           say: '일단 안아 준다',
@@ -3376,6 +3403,9 @@ function decisionsView(item) {
     d = datesFor(s),
     again = year(s) >= 10
   const talk = currentApplicationTalk(s, regular)
+  const hours = ['오전 10시', '오후 2시', '오후 4시', '오후 5시'],
+    pool = regular ? L.before.regular : again ? L.before.again : L.before.early
+  const scene = (n) => pool[(n + Math.floor(roll(s, '발표 자리') * pool.length)) % pool.length]
   const closed = (r) => {
     const c = colleges[r.id]
     if (eligibility(s, c)) return '우리 집은 쓸 수 없는 곳이었어요'
@@ -3397,17 +3427,27 @@ function decisionsView(item) {
   if (!item.calculated) {
     captureOffers(s, regular)
     item.calculated = true
-    // 발표 날짜는 결과와 상관없이 정한다. 아이가 고른 곳만 맨 뒤에 둔다.
-    const end = regular ? parseInt(d.register.split('.')[1]) - 2 : parseInt(d.early.split('.')[1]) - 3
-    const width = regular ? 5 : 8
-    item.order = s.outcomes
-      .filter((r) => !closed(r))
-      .map(({ id }) => ({
-        id,
-        day: talk?.id === id ? end : end - 1 - Math.floor(roll(s, '발표일' + id) * (width - 1)),
-        time: ['오전 10시', '오후 2시', '오후 4시', '오후 5시'][Math.floor(roll(s, '발표시' + id) * 4)],
-      }))
-      .sort((a, b) => a.day - b.day || a.id - b.id)
+    // 등록 첫날 바로 앞부터 거꾸로 평일만 센다. 하루에 한 곳씩, 아이가 고른 곳은 맨 뒤에 둔다.
+    const [month, first] = (regular ? d.register : d.early).split('~')[0].split('.').map(Number),
+      days = []
+    for (let n = first - 1; days.length < (regular ? 4 : 7); n--) {
+      const at = new Date(d.year - (regular ? 0 : 1), month - 1, n).getDay()
+      if (at % 6) days.push([n, '일월화수목금토'[at]])
+    }
+    const live = s.outcomes.filter((r) => !closed(r)),
+      wish = live.find((r) => r.id === talk?.id),
+      free = days.slice(wish ? 1 : 0).sort((a, b) => roll(s, '발표일' + a[0]) - roll(s, '발표일' + b[0]))
+    item.order = live
+      .map((r) => {
+        const [day, name] = r === wish ? days[0] : free.pop()
+        return { id: r.id, day, name }
+      })
+      .sort((a, b) => a.day - b.day)
+    item.order.forEach((v, i) => {
+      // 마지막 한 장은 세 식구가 모여서 본다. 회사에 간 사람이 돌아올 시각이어야 한다.
+      const fit = i && i === live.length - 1 ? [2, 3] : scene(i).when || [0, 1, 2, 3]
+      v.time = hours[fit[Math.floor(roll(s, '발표시' + v.id) * fit.length)]]
+    })
     item.at = 0
     item.step = !regular && s.sat ? 'paper' : item.order.length ? 'look' : 'sum'
     save()
@@ -3496,7 +3536,15 @@ function decisionsView(item) {
         )
       })
       .join('')
-    const picks = s.picks.length ? K.count[s.picks.length] + ' 군데에 낸 수시 발표도 곧 나와요.' : ''
+    // 10월 서류와 11월 시험에서 끝난 봉투는 세지 않는다.
+    const alive = s.picks.filter(living).length,
+      gone = s.picks.length - alive
+    const picks = alive
+      ? '봉투 ' +
+        K.count[alive] +
+        ' 장이 아직 수시 발표를 기다려요.' +
+        (gone ? ' 나머지 ' + K.count[gone] + ' 장은 벌써 끝났어요.' : '')
+      : (gone ? '수시 봉투는 10월에 다 닫혔어요. ' : '') + '이 숫자로 1월에 정시 원서를 써요.'
     write(
       K.head(K.day(d.score), '수능 성적표') +
         K.visit() +
@@ -3504,11 +3552,9 @@ function decisionsView(item) {
         tiles +
         '</div>' +
         (all
-          ? (last
-              ? K.small(
-                  '화살표는 ' + (((last.turn + 2) % 12) + 1) + '월 모의고사와 비교한 거예요. ' + picks,
-                )
-              : '') +
+          ? K.small(
+              (last ? '화살표는 ' + (((last.turn + 2) % 12) + 1) + '월 모의고사와 비교한 거예요. ' : '') + picks,
+            ) +
             K.words(item, 'paper', L.said['paper' + mood], () =>
               btn(
                 floorList().length
@@ -3539,17 +3585,17 @@ function decisionsView(item) {
     )
   }
 
-  // 아직 살아 있던 봉투 가운데 수능 최저가 있는 곳
+  // 서류에서 떨어지거나 시험을 포기한 곳을 뺀, 아직 살아 있는 봉투
+  function living(id) {
+    const c = colleges[id]
+    return (
+      s.flags.forgone !== id &&
+      !eligibility(s, c) &&
+      !(hasInterview(c) && s.flags.finalists && !s.flags.finalists.includes(id))
+    )
+  }
   function floorList() {
-    return s.picks.filter((id) => {
-      const c = colleges[id]
-      return (
-        c.min !== '없음' &&
-        s.flags.forgone !== id &&
-        !eligibility(s, c) &&
-        !(hasInterview(c) && s.flags.finalists && !s.flags.finalists.includes(id))
-      )
-    })
+    return s.picks.filter((id) => colleges[id].min !== '없음' && living(id))
   }
   // 조건이 같은 곳은 한 번만 더한다. 같은 덧셈을 세 번 시키면 아무도 안 본다.
   function floor() {
@@ -3561,7 +3607,9 @@ function decisionsView(item) {
       done = n >= groups.length
     const results = groups.map(([id]) => K.floorOf(colleges[id], s.sat))
     const lost = sum(groups.map((g, i) => (results[i].ok ? 0 : g.length))),
-      alive = list.length - lost
+      alive = list.length - lost,
+      // 최저가 없는 봉투는 수능과 상관없이 그대로 있다.
+      rest = s.picks.filter(living).length - list.length
     const now = n ? results[n - 1] : null
     const line = done
       ? !lost
@@ -3569,8 +3617,11 @@ function decisionsView(item) {
         : alive
           ? '여기서 봉투 {장} 장이 끝났다. {아이}이/가 그 봉투를 맨 아래로 내렸다. “아직 남았어.”'
           : list.length === 1
-            ? '“1년을 준비했는데 덧셈 한 번에 끝나네.” {아이}이/가 계산기를 껐다.'
-            : '“한 장은 안 될 줄 알았는데 다 안 될 줄은 몰랐어.” {아이}이/가 계산기를 껐다.'
+            ? '“1년을 준비했는데 덧셈 한 번에 끝나네.” {아이}이/가 계산기를 껐다.' +
+              (rest ? ' 최저가 없는 {남} 장은 그대로 있었다.' : '')
+            : rest
+              ? '“최저 있는 데는 하나쯤 될 줄 알았는데.” {아이}이/가 봉투 {장} 장을 뒤집었다. 최저가 없는 {남} 장은 그대로 있었다.'
+              : '“한 장은 안 될 줄 알았는데 다 안 될 줄은 몰랐어.” {아이}이/가 계산기를 껐다.'
       : !n
         ? '“이거부터 해야 돼.” {아이}이/가 계산기를 가져왔다. 한 자리 숫자 덧셈인데 셋 다 못 믿어서.'
         : now.ok
@@ -3584,7 +3635,7 @@ function decisionsView(item) {
         tone: 'listen',
       },
       T('{이름}'),
-      T(line, { 장: K.count[lost] }),
+      T(line, { 장: K.count[lost], 남: K.count[rest] }),
       '',
       K.stay(item),
     )
@@ -3684,8 +3735,18 @@ function decisionsView(item) {
     if (list.length === 1) return L.before.only
     if (n === list.length - 1)
       return regular ? L.before.lastRegular : seen.includes('win') ? L.before.lastGood : L.before.lastBad
-    const pool = regular ? L.before.regular : again ? L.before.again : L.before.early
-    return pool[(n + Math.floor(roll(s, '발표 자리') * pool.length)) % pool.length]
+    return scene(n)
+  }
+  // 낮에 뜬 발표는 낮 그림에서 본다. 결과를 본 뒤에는 세 사람 얼굴이 서는 자리로 옮긴다.
+  function placeOf(open, dusk, state) {
+    if (open.place === 'screen')
+      return dusk ? (state ? 'living' : 'screen') : open.who === 'family' ? 'living' : 'roomDay'
+    if (open.place === 'dinner') return state ? 'kitchenNight' : 'dinner'
+    if (open.place === 'kitchenNight') return dusk ? 'kitchenNight' : 'kitchen'
+    if (open.place !== 'shutDoor' || !state) return open.place
+    // 사이가 멀면 붙었을 때만 문이 열린다.
+    if (s.신뢰 < 38) return state === 'win' ? 'living' : 'shutDoor'
+    return dusk ? 'room' : 'roomDay'
   }
   function compose() {
     const { id } = item.order[item.at],
@@ -3700,21 +3761,24 @@ function decisionsView(item) {
     const number = Math.max(1, Math.ceil((r.cut - r.score) * 5))
     const nth = (list, i) => list[Math.min(i, list.length - 1)]
     const base = regular ? r.score - c.cut : (s.scoreFreeze?.[id] ?? r.score) - c.bar
+    const back = !n && !wish && seen.filter((v) => v === 'fail').length > 1
     const child = {
       win: () =>
         cold
           ? L.win.cold
-          : n
-            ? nth(L.win.more, n - 1)
-            : seen.filter((v) => v === 'fail').length > 1
-              ? L.win.back
-              : wish
-                ? L.win.wish
+          : wish
+            ? L.win.wish
+            : n
+              ? nth(L.win.more, n - 1)
+              : back
+                ? L.win.back
                 : again
                   ? L.win.again
-                  : s.temper.social
-                    ? L.win.loud
-                    : L.win.shy,
+                  : opening().place === 'wayHome'
+                    ? L.win.car
+                    : s.temper.social
+                      ? L.win.loud
+                      : L.win.shy,
       wait: () =>
         cold ? L.wait.cold : n ? nth(L.wait.more, n - 1) : number === 1 ? L.wait.next : L.wait.first,
       fail: () =>
@@ -3736,9 +3800,9 @@ function decisionsView(item) {
     const mate = mates.find((v) => !told.includes(v))
     if (mate) told.push(mate)
     const sets = regular && state === 'fail' ? L.said.failRegular : L.said[state]
-    const words =
-      state === 'win' && !n && seen.filter((v) => v === 'fail').length > 1 ? L.said.back : sets[n]
+    const words = state !== 'win' ? sets[n] : wish && !cold ? L.said.wish : back ? L.said.back : sets[n]
     const extra = {
+      때: regular ? '1월' : '9월',
       앞: K.count[number - 1] || number - 1,
       장: K.count[item.order.length],
       떨: K.count[n + 1],
@@ -3749,6 +3813,7 @@ function decisionsView(item) {
     return {
       state,
       number,
+      tears: state === 'win' && back,
       child: T(child, extra),
       mate: mate ? T(mate, extra) : '',
       words: words?.map((v) => ({ ...v, say: T(v.say, extra), then: T(v.then, extra) })),
@@ -3758,7 +3823,9 @@ function decisionsView(item) {
     const entry = item.order[item.at],
       c = colleges[entry.id],
       after = item.phase === 'after' && item.now,
-      open = opening()
+      open = opening(),
+      dusk = entry.time === hours[3],
+      light = dusk ? '' : 'day'
     const code = s.submissions?.flatMap((r) => r.applications).findLast((a) => a.id === c.id)?.code || ''
     const slots = item.order.map((v, i) => [
       v.id,
@@ -3766,7 +3833,7 @@ function decisionsView(item) {
     ])
     if (!after)
       show(
-        { place: open.place, who: open.who || 'me', face: 'uneasy', tone: 'listen' },
+        { place: placeOf(open, dusk), light, who: open.who || 'me', face: 'uneasy', tone: 'listen' },
         T(open.by || '{이름}'),
         T(open.line + ' ' + open.text, { 때: entry.time, 끝: again ? '재수' : '고3' }),
         '',
@@ -3776,13 +3843,12 @@ function decisionsView(item) {
       const { state } = item.now
       show(
         {
-          // 노트북과 밥상 그림에는 얼굴이 없다. 결과를 본 얼굴이 보이는 자리로 옮긴다.
-          place:
-            { screen: 'living', dinner: 'kitchenNight' }[open.place] ||
-            (open.place === 'shutDoor' && state === 'win' ? 'living' : open.place),
-          who: state === 'win' ? 'family' : open.who || 'me',
+          place: placeOf(open, dusk, state),
+          light,
+          who: open.who || 'me',
           face: { win: 'cheer', wait: 'uneasy', fail: 'quiet' }[state],
-          tone: { win: 'tears', wait: 'awkward', fail: 'listen' }[state],
+          // 두 번 넘게 떨어지고 나서 붙은 날만 운다. 나머지는 다 같이 웃는다.
+          tone: { win: item.now.tears ? 'tears' : 'smile', wait: 'awkward', fail: 'listen' }[state],
         },
         T('{이름}'),
         item.now.child,
@@ -3793,7 +3859,7 @@ function decisionsView(item) {
     K.music(after ? { win: 'warm', wait: 'wait', fail: 'sad' }[item.now.state] : 'wait')
     write(
       K.head(
-        (regular ? '2월 ' : '12월 ') + entry.day + '일 ' + entry.time,
+        (regular ? '2월 ' : '12월 ') + entry.day + '일' + (entry.name ? '(' + entry.name + ') ' : ' ') + entry.time,
         (regular ? '정시' : '수시') + ' 발표 ' + (item.at + 1) + ' / ' + item.order.length,
       ) +
         (regular && !item.at && !after ? K.visit() : '') +
@@ -3895,20 +3961,39 @@ function decisionsView(item) {
           ? ''
           : '1월에 수능 점수로 내는 원서가 세 장 더 있어요(정시).'
     write(
-      K.head(regular ? '2월, 정시' : '12월, 수시', applied ? '봉투를 한데 모았다' : '낸 원서가 없다') +
+      K.head(
+        regular ? '2월, 정시' : '12월, 수시',
+        applied > 1 ? '봉투를 한데 모았다' : applied ? '봉투는 한 장이었다' : '낸 원서가 없다',
+      ) +
         '<div class="ad-all">' +
         rows +
         '</div>' +
         (tip ? noteBox(tip, 'tip') : '') +
         K.foot(
           btn(
-            offers ? '어디로 갈지 이야기한다' : waits ? '번호가 줄기를 기다린다' : '다음 달력으로',
-            () => done({ kind: 'wait', regular, step: 'notice' }),
+            offers
+              ? '어디로 갈지 이야기한다'
+              : waits
+                ? '번호가 줄기를 기다린다'
+                : regular
+                  ? '2월 달력으로 돌아간다'
+                  : '12월 달력으로 돌아간다',
+            // 추가 합격 전화는 그 주가 와야 온다. 붙은 곳이 있으면 어디로 갈지부터 정한다.
+            () =>
+              offers || !waits
+                ? done({ kind: 'wait', regular, step: 'notice' })
+                : openLater({ kind: 'wait', regular, step: 'count', week: regular ? 2 : 3 }),
             'gold primary wide',
           ),
         ),
     )
   }
+}
+// 지금 일을 끝내고, 정한 주가 오면 열릴 일을 그 주 차례에 끼운다.
+function openLater(front) {
+  const at = s.queue.findIndex((q, i) => i && (q.week ?? 0) >= front.week)
+  s.queue.splice(at < 0 ? s.queue.length : at, 0, front)
+  done()
 }
 // 합격한 곳을 고르고, 예비 번호가 줄기를 기다리고, 마지막 날 전화를 받는다.
 function waitView(item) {

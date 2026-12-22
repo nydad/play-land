@@ -144,13 +144,41 @@
 }
 .fr-magnet {
   position: absolute;
-  right: -4px;
-  top: -8px;
-  color: #d5453a;
-  font: 17px/1 sans-serif;
-  text-shadow:
-    0 1px #7c1f1a,
-    0 0 3px #fff8;
+  right: -5px;
+  top: -9px;
+  padding: 0 4px;
+  background: #c33f35;
+  color: #fff;
+  border: 1px solid #7c1f1a;
+  border-radius: 7px;
+  font:
+    700 11px/14px Gal,
+    sans-serif;
+  white-space: nowrap;
+}
+.fr-magnet u {
+  margin-left: 2px;
+  text-decoration: none;
+}
+/* 자석과 스티커가 누구 것인지 */
+.fr-key {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--dim);
+  font-size: 12.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.fr-key i {
+  position: static !important;
+}
+.fr-key .fr-dream {
+  margin-left: 7px;
+}
+.fr-key small {
+  margin: 0 0 0 auto;
+  font-size: 12.5px;
 }
 .fr-mail {
   position: absolute;
@@ -206,24 +234,35 @@
   border-color: #1c4d3a;
   box-shadow: inset 2px 2px #92d2b4;
 }
-/* 큰 배치표 */
+/* 큰 배치표. 넓은 화면에서는 왼쪽에 표, 오른쪽에 쪽지들이 붙는다. */
+.fr-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+}
+.fr-side {
+  display: contents;
+}
 .fr-now {
-  margin: 0 0 10px;
+  margin: 0;
+}
+.fr-now b {
+  color: var(--rose);
 }
 .fr-list {
   display: grid;
   gap: 5px;
-  margin: 0;
+  margin: 3px 0 0;
   padding: 0;
   list-style: none;
 }
 .fr-row {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
   align-items: center;
   gap: 11px;
-  min-height: 48px;
-  padding: 3px 8px 5px 11px;
+  min-height: 52px;
+  padding: 3px 6px 5px 11px;
   background: #ece2cf;
   border: 2px solid transparent;
 }
@@ -232,6 +271,7 @@
   color: #665d6d;
 }
 .fr-row[data-now] {
+  background: #fff3d2;
   border-color: var(--rose);
 }
 .fr-lamp {
@@ -250,52 +290,130 @@
   border-color: #cdb78c;
 }
 .fr-name {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 9px;
   line-height: 1.35;
 }
 .fr-name b {
   font:
     700 15px/1.35 Gal,
     sans-serif;
+  white-space: nowrap;
 }
 .fr-name em {
-  margin-left: 5px;
   color: var(--dim);
-  font:
-    400 13px/1.35 'Apple SD Gothic Neo',
-    'Noto Sans CJK KR',
-    'Malgun Gothic',
-    sans-serif;
+  font-size: 13px;
+  font-style: normal;
 }
 .fr-row[data-now] .fr-name em {
   color: var(--rose);
   font-weight: 700;
 }
 .fr-name small {
+  flex: 1 0 100%;
   font-size: 13px;
 }
+.fr-name u {
+  text-decoration: none;
+}
+@media (max-width: 810px) {
+  .fr-name {
+    column-gap: 7px;
+  }
+  .fr-name u {
+    display: none;
+  }
+}
+.fr-name .fr-dream {
+  position: static;
+  display: inline-block;
+  margin-left: 6px;
+}
 #pop .fr-put {
-  min-width: 62px;
-  min-height: 38px;
-  padding: 4px 10px;
+  min-width: 68px;
+  min-height: 44px;
+  padding: 4px 9px;
   font-size: 13px;
 }
 #pop .fr-put[aria-pressed="true"] {
-  background: #fff;
-  color: #d5453a;
-  font-size: 20px;
+  padding: 2px 6px 4px;
+  background: #c33f35;
+  color: #fff;
+  border-color: #7c1f1a;
+  box-shadow: inset 0 2px #e27a68;
+  font-size: 15px;
+  line-height: 1;
+}
+.fr-put span {
+  display: block;
+  font-size: 12px;
+  line-height: 1.3;
 }
 .fr-wish {
   position: relative;
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
   gap: 8px;
-  margin: 0 0 8px;
-  padding: 7px 12px;
+  margin: 0;
+  padding: 7px 12px 8px;
   background: #ffe9b5;
+  font-size: 15px;
+  line-height: 1.55;
 }
 .fr-hope {
   background: #efe3f3;
+}
+/* 식구들이 정한 약속을 적은 쪽지 */
+.fr-rules {
+  order: 1;
+}
+.fr-rules h3 {
+  margin: 6px 0;
+}
+.fr-rules p {
+  margin: 0 0 7px;
+  padding: 8px 12px 10px;
+  background: #fff0a8;
+  box-shadow: 0 2px #d9c06c;
+  line-height: 1.45;
+}
+.fr-rules p:nth-child(odd) {
+  background: #d9efd9;
+  box-shadow: 0 2px #a9cba9;
+}
+.fr-rules b {
+  font-size: 15px;
+}
+.fr-rules small {
+  display: block;
+  margin: 1px 0 6px;
+}
+.fr-rules .fp-chip b {
+  font-size: inherit;
+}
+@media (min-width: 811px) {
+  dialog:has(.fr-sheet) {
+    width: min(900px, calc(100% - 22px));
+  }
+  .fr-sheet {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 12px 20px;
+  }
+  .fr-list {
+    grid-row: 1;
+    margin: 0;
+  }
+  .fr-side {
+    display: grid;
+    grid-column: 2;
+    gap: 10px;
+  }
+  .fr-help {
+    grid-column: 1/3;
+  }
 }
 /* 아이가 책상 앞에 붙여 둔 포스트잇 */
 .fr-dream {
@@ -311,11 +429,11 @@
     sans-serif;
   transform: rotate(-6deg);
 }
-.fr-wish .fr-dream {
+.fr-wish :is(.fr-dream, .fr-magnet) {
   position: static;
   align-self: start;
   justify-self: start;
-  margin-top: 5px;
+  margin-top: 4px;
 }
 .fr-lunch {
   display: block;
@@ -326,20 +444,42 @@
 .fp-ladder:empty {
   display: none !important;
 }
-.fr-wish .fr-magnet {
-  position: static;
-  font-size: 21px;
-}
 .fr-help {
-  margin: 9px 0 0;
+  order: 1;
+  margin: 0;
   color: var(--dim);
   font-size: 13.5px;
+  line-height: 1.5;
 }
 /* 휴대폰에서 펼친 가족 판: 쪽지가 배치표 아래로 내려간다. */
 .fp .fr-door {
   grid-template-columns: minmax(0, 1fr);
   margin-top: 0;
-  padding: 15px 11px 14px 32px;
+  padding: 15px 9px 14px 27px;
+}
+.fp .fr-door:before {
+  left: 8px;
+}
+.fp button.fr-chart {
+  padding-inline: 8px;
+}
+.fp .fr-key {
+  display: flex;
+  margin-top: 13px;
+}
+.fp .fr-chart .fr-head small {
+  display: none;
+}
+.fp .fr-chart .fr-head {
+  margin-bottom: 11px;
+}
+/* 칸이 좁아 하트만 남기고, 뜻은 표 아래에 적는다. */
+.fp .fr-cell .fr-magnet {
+  right: -4px;
+  padding: 0 3px;
+}
+.fp .fr-cell u {
+  display: none;
 }
 .fp .fr-memo {
   width: auto;
@@ -347,8 +487,14 @@
 .fp .fr-chart .fr-rungs {
   gap: 3px;
 }
+.fp .fr-chart .fr-cell {
+  padding-inline: 0;
+  border-width: 1px;
+}
 .fp .fr-chart .fr-cell b {
   font-size: 11px;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
 }
 /* 휴대폰: 가족 판의 접힌 줄 안에 들어가는 배치표 */
 .fp-strip .fr-rungs {
@@ -363,14 +509,30 @@
   line-height: 1.15;
 }
 .fp-strip .fr-head {
-  margin-bottom: 6px;
+  justify-content: space-between;
+  margin-bottom: 9px;
   font-size: 13px;
 }
-.fp-strip .fr-head > i {
+.fp-strip .fr-head b {
+  font-size: 13px;
+}
+.fp-strip .fr-key {
+  margin-top: 0;
+}
+.fp-strip .fr-key small {
   display: none;
 }
+.fp-strip .fr-head span {
+  white-space: nowrap;
+}
 @media (max-width: 810px) {
-  .fl-bar + .fr-door {
+  #under .fl-bar + .fr-door {
+    display: none;
+  }
+}
+/* 낮은 휴대폰에서는 칸만 남긴다. */
+@media (max-width: 480px) and (max-height: 799px) {
+  .fp-strip .fr-head {
     display: none;
   }
 }

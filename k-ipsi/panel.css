@@ -669,13 +669,22 @@ button.fp-subs:hover:enabled {
 /* 누구 실력인지 적은 이름표. 칸 사이의 틈에 걸쳐 자리를 따로 차지하지 않는다. */
 .fp-grades {
   position: relative;
+  margin-top: 7px;
+}
+@media (min-width: 811px) and (max-height: 740px) {
+  .fp-grades {
+    margin-top: 0;
+  }
+  .fp-whose {
+    display: none;
+  }
 }
 .fp-whose {
   position: absolute;
   z-index: 1;
   left: 9px;
-  top: -10px;
-  padding: 1px 7px 2px;
+  top: -16px;
+  padding: 1px 7px 3px;
   font:
     700 12px/1.25 Gal,
     monospace;
@@ -899,6 +908,9 @@ button.fp-next:hover:enabled {
   }
   .fp-boxes {
     gap: 8px;
+  }
+  .fp-grades {
+    margin-top: 13px;
   }
   .fp-sub > em {
     padding: 0 1px;
@@ -1128,10 +1140,12 @@ button.fp-next:hover:enabled {
   font-size: 12px;
   line-height: 1.2;
 }
+/* 이름은 길어도 자르지 않는다. 하트의 뾰족한 아래쪽 빈자리로 조금 넘어간다. */
 .fp-mini .fp-name[data-long] {
-  max-width: 60px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  z-index: 1;
+  padding-inline: 3px;
+  font-size: 11px;
+  letter-spacing: -0.5px;
 }
 .fp-chain .fp-heart,
 .fp-chain .fp-heart svg {

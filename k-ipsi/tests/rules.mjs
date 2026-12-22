@@ -581,24 +581,22 @@ test('아이가 가져온 원서: 약속을 지켰는지는 붙었는지가 아�
       assert(words.every((w) => w.includes(c.title)))
     }
 })
-test('접수 연습에서 틀리고 또 눌러도 돈은 안 나가고, 진짜 접수증은 한 번만 나온다', () => {
+test('마감 날 못 낸 한 장만 봉투에서 빠지고, 접수증은 한 번만 나온다', () => {
   for (const turn of [114, 118, 126, 130]) {
     const s = at(turn),
       regular = e.month(s) === 1,
+      key = regular ? 'regular' : 'picks',
       item = e.submissionPractice(s, regular, [0, 1])
-    s.queue = [item]
+    s[key] = [0, 1]
     const bank = s.현금
-    for (let step = 0; step < 4; step++) {
-      Object.assign(item, { step, missed: [] })
-      for (const i of [2, 1, 0]) {
-        assert(e.checkRoll(s, item, i))
-        assert(!e.checkRoll(s, item, i), '같은 칸을 두 번')
-        assert.equal(item.explain.correct, i === 0)
-        item.explain = null
-        if (i) assert(!e.checkRoll(s, item, i), '틀린 칸을 다시')
-      }
-    }
-    assert.equal(item.mistakes, 8)
+    assert.deepEqual([...item.ids], [0, 1])
+    // 한 군데만 썼어도 견줄 다른 학교가 하나 있어야 이야기가 된다.
+    const [one, two] = e.submissionPractice(s, regular, [4]).ids
+    assert(one === 4 && e.colleges[two].school !== e.colleges[one].school)
+    e.missDeadline(s, item)
+    e.missDeadline(s, item)
+    assert.deepEqual([...s[key]], [1])
+    assert.equal(s.flags.missedMail.id, 0)
     assert.equal(s.현금, bank)
     assert(!s.submissions)
     const r = e.issueReceipts(s, regular, [0, 1], 5)

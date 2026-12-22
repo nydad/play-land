@@ -1,15 +1,16 @@
 'use strict'
 // 냉장고 문. 배치표에는 아직 갈 수 있는 칸에만 불이 켜져 있고, 하트 자석은 부모의 욕심이다.
 // 옆에는 요즘 우리 집이 어떤 철인지 적은 쪽지가 붙는다.
-const { fridgeDoor, ladderRow, fridgeRefresh, fridgeSheet } = (() => {
+const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() => {
+  // 자석이 지금 자리에서 얼마나 떨어져 있나: [어디에, 그래서 아이가 어떤지]
   const words = {
-    '-2': '아이보다 한참 낮게 붙였어요. 마음은 편한데 의욕이 빠져요.',
-    '-1': '아이보다 한 칸 낮아요. 마음은 편한데 의욕이 조금 빠져요.',
-    0: '지금 그 자리예요. 편하지도 급하지도 않아요.',
-    1: '딱 한 칸 위예요. 의욕이 제일 잘 올라요.',
-    2: '두 칸 위예요. 조금 더 배우고, 스트레스도 쌓여요.',
-    3: '세 칸 위예요. 아이가 눌려서 의욕이 떨어져요.',
-    4: '너무 멀어요. 스트레스가 많이 쌓이고 의욕이 뚝 떨어져요.',
+    '-2': ['지금 자리보다 한참 아래', '{아이} 마음은 편한데 의욕이 빠져요.'],
+    '-1': ['지금 자리보다 한 칸 아래', '{아이} 마음은 편한데 의욕이 조금 빠져요.'],
+    0: ['지금 자리와 같은 칸', '{아이}은/는 편하지도 급하지도 않아요.'],
+    1: ['지금 자리보다 딱 한 칸 위', '{아이} 의욕이 가장 잘 올라요.'],
+    2: ['지금 자리보다 두 칸 위', '{아이}이/가 조금 더 배우는 대신 스트레스가 쌓여요.'],
+    3: ['지금 자리보다 세 칸 위', '{아이}이/가 눌려서 의욕이 떨어져요.'],
+    4: ['지금 자리에서 너무 먼 칸', '{아이} 스트레스가 많이 쌓이고 의욕이 뚝 떨어져요.'],
   }
   const place = (look) => rungs[look.now][0]
   // 표 위에 붙는 한마디
@@ -20,6 +21,13 @@ const { fridgeDoor, ladderRow, fridgeRefresh, fridgeSheet } = (() => {
     if (!look.clear) return '우리 자리는 아직 흐릿해요'
     return `지금 이대로면 <b>${place(look)}</b>쯤`
   }
+  // 자석과 스티커가 누구 것인지 적은 줄. 칸이 좁아 이름을 못 붙이는 휴대폰에서만 보인다.
+  const key = (s, look) =>
+    finished(s) || s.registered != null
+      ? ''
+      : `<span class="fr-key"><i class="fr-magnet">♥</i>내 욕심${
+          look.dream >= 0 ? '<i class="fr-dream">꿈</i>아이 꿈' : ''
+        }<small>${tail(s, look)}</small></span>`
   const tail = (s, look = ladder(s)) =>
     s.registered != null || finished(s)
       ? ''
@@ -32,7 +40,7 @@ const { fridgeDoor, ladderRow, fridgeRefresh, fridgeSheet } = (() => {
     if (!pinned(s)) return ''
     const look = ladder(s, pace),
       over = finished(s) || s.registered != null
-    const said = look.cells.map((c, i) => c.name + (c.state === 'off' ? ' 꺼짐' : '') + (look.clear && !over && i === look.now ? ' 지금 이대로면 여기' : '') + (i === look.wish ? ' 내 자석' : '') + (i === look.dream ? ' 아이의 꿈' : ''))
+    const said = look.cells.map((c, i) => c.name + (c.state === 'off' ? ' 꺼짐' : '') + (look.clear && !over && i === look.now ? ' 지금 이대로면 여기' : '') + (i === look.wish ? ' 내 욕심' : '') + (i === look.dream ? ' 아이의 꿈' : ''))
     return (
       `<span class="fr-rungs" role="img" aria-label="${said.join(', ')}"${look.clear ? '' : ' data-hazy'}>` +
       look.cells
@@ -40,8 +48,8 @@ const { fridgeDoor, ladderRow, fridgeRefresh, fridgeSheet } = (() => {
           (c, i) =>
             `<span class="fr-cell" data-state="${c.state}"${look.clear && !over && i === look.now ? ' data-now' : ''}${c.won ? ' data-won' : ''}>` +
             `<b>${c.name.replace(' ', '<br>')}</b>` +
-            (i === look.wish && !over ? '<i class="fr-magnet">♥</i>' : '') +
-            (i === look.dream && !over ? '<i class="fr-dream">꿈</i>' : '') +
+            (i === look.wish && !over ? '<i class="fr-magnet" title="내 욕심">♥<u>욕심</u></i>' : '') +
+            (i === look.dream && !over ? `<i class="fr-dream" title="${tell(s, '{아이}이/가 가고 싶은 곳')}">꿈</i>` : '') +
             (c.mail ? `<i class="fr-mail">✉${c.mail > 1 ? c.mail : ''}</i>` : '') +
             '</span>',
         )
@@ -49,19 +57,29 @@ const { fridgeDoor, ladderRow, fridgeRefresh, fridgeSheet } = (() => {
       '</span>'
     )
   }
+  // 휴대폰의 접힌 가족 판에 들어가는 두 줄. 칸만 있으면 무슨 표인지 모른다.
+  function ladderStrip(s) {
+    if (!pinned(s)) return ''
+    const look = ladder(s)
+    return `<span class="fr-head"><span>${headline(s, look)}</span>${key(s, look)}</span>${ladderRow(s)}`
+  }
   // 배치표가 붙기 전 한 달은 급식표가 그 자리에 있다.
   const lunch = (s) =>
     `<span class="fr-head"><i>${month(s)}월 급식표</i></span><span class="fr-lunch">${tell(s, '금요일 돈가스에 동그라미가 세 개 쳐져 있다. {아이} 글씨다.')}</span>`
   const chart = (s, pace) => {
     if (!pinned(s)) return lunch(s)
     const look = ladder(s, pace)
-    return `<span class="fr-head"><i>배치표</i><span>${headline(s, look)}</span><small>${tail(s, look)}</small></span>${ladderRow(s, pace)}`
+    return `<span class="fr-head"><i>배치표</i><span>${headline(s, look)}</span><small>${tail(s, look)}</small></span>${ladderRow(s, pace)}${key(s, look)}`
   }
-  // 요즘 어떤 철인지. 힘든 철이 없으면 오래 미룬 일을 적어 둔다.
+  // 달 수를 읽는 대로 적는다.
+  const months = ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
+  const promisesOf = (s) => (typeof rulesOf === 'function' ? rulesOf(s) : [])
+  const until = ({ left }) => (left <= 1 ? '이번 달까지예요' : `${months[left] ? months[left] + ' 달' : left + '달'} 남았어요`)
+  // 요즘 어떤 철인지. 힘든 철이 없으면 오래 미룬 일을, 그것도 없으면 식구들이 정한 약속을 적어 둔다.
   function memo(s) {
     const note = typeof spellNote === 'function' ? spellNote(s) : null
     if (note?.state === 'on') return `<b>요즘 ${note.name}</b><span>${note.aid}</span>`
-    if (finished(s)) return ''
+    if (finished(s) || s.registered != null) return ''
     const late = [
       ['us', monthsSince(s, 'us'), tell(s, '{짝}과/와 단둘이')],
       ['near', monthsSince(s, 'near'), tell(s, '{아이} 옆에 앉기')],
@@ -69,7 +87,9 @@ const { fridgeDoor, ladderRow, fridgeRefresh, fridgeSheet } = (() => {
     ]
       .filter(([k, n]) => n >= 6 && k !== s.role && !on(s, 'separate'))
       .sort((a, b) => b[1] - a[1])[0]
-    return late ? `<b>${late[2]}</b><span>안 한 지 ${late[1]}달째예요</span>` : ''
+    if (late) return `<b>${late[2]}</b><span>안 한 지 ${late[1]}달째예요</span>`
+    const rule = promisesOf(s).at(-1)
+    return rule ? `<b>${rule.say}</b><span>우리 집 약속, ${until(rule)}</span>` : ''
   }
   // 흐르는 화면의 왼쪽 아래. 휴대폰에서는 가족 판의 접힌 줄에 배치표만 들어간다.
   function fridgeDoor(s) {
@@ -96,9 +116,11 @@ const { fridgeDoor, ladderRow, fridgeRefresh, fridgeSheet } = (() => {
     })
   }
   // 누르면 열리는 큰 배치표. 자석은 여기서 옮긴다.
-  const schools = (s, i) => {
+  const schools = (i) => {
     const list = [...new Set(colleges.filter((c) => !c.special && rungOf(c.bar) === i).map((c) => c.school))]
-    return i === 0 ? '집에서 다니는 전문대 세 곳' : list.slice(0, 3).join(', ') + (list.length > 3 ? ' …' : '')
+    if (i === 0) return '집에서 다니는 전문대 세 곳'
+    // 셋째는 넓은 화면에서만 보인다.
+    return list.slice(0, 2).join(', ') + (list[2] ? `<u>, ${list[2]}</u>` : '') + (list.length > 3 ? ' 등' : '')
   }
   function rows(s) {
     const look = ladder(s),
@@ -106,25 +128,30 @@ const { fridgeDoor, ladderRow, fridgeRefresh, fridgeSheet } = (() => {
       still = !finished(s) && s.registered == null
     return look.cells
       .map((c, i) => {
-        const here = look.clear && still && i === look.now,
-          word = !still
-            ? c.won
-              ? '여기로 가요'
+        const here = look.clear && still && i === look.now
+        const word = !still
+          ? c.won
+            ? '여기로 가요'
+            : c.mail
+              ? `원서 ${c.mail}장을 냈어요`
               : ''
+          : here
+            ? '이대로면 여기쯤이에요'
             : c.state === 'off'
-              ? '불이 꺼졌어요'
-              : here
-                ? '이대로면 여기쯤이에요'
-                : c.state === 'safe'
-                  ? '이제 여기로 내려갈 일은 없어요'
-                  : i > look.now
-                    ? '아직 갈 수 있어요'
-                    : '흔들리면 여기까지 내려가요'
+              ? '지금은 멀어요'
+              : c.state === 'safe'
+                ? '여기보다는 위예요'
+                : i > look.now || !look.clear
+                  ? '아직 갈 수 있어요'
+                  : '삐끗하면 여기예요'
+        const mine = i === look.wish
         return (
-          `<li class="fr-row" data-state="${c.state}"${here ? ' data-now' : ''}><span class="fr-lamp"></span>` +
-          `<span class="fr-name"><b>${c.name} <em>${word}</em></b>${known ? `<small>${schools(s, i)}</small>` : ''}</span>` +
+          `<li class="fr-row" data-state="${c.state}"${here || c.won ? ' data-now' : ''}><span class="fr-lamp"></span>` +
+          `<span class="fr-name"><b>${c.name}${i === look.dream && still ? '<i class="fr-dream">꿈</i>' : ''}</b><em>${word}</em>` +
+          `${known ? `<small>${schools(i)}</small>` : ''}</span>` +
           (still
-            ? `<button type="button" class="fr-put" data-fr="wish:${i}" aria-pressed="${i === look.wish}" aria-label="${c.name}에 자석 붙이기">${i === look.wish ? '♥' : '붙이기'}</button>`
+            ? `<button type="button" class="fr-put" data-fr="wish:${i}" aria-pressed="${mine}" aria-label="${c.name}에 내 자석 붙이기">` +
+              `${mine ? '♥<span>내 욕심</span>' : '붙이기'}</button>`
             : '') +
           '</li>'
         )
@@ -132,18 +159,41 @@ const { fridgeDoor, ladderRow, fridgeRefresh, fridgeSheet } = (() => {
       .reverse()
       .join('')
   }
+  const chips = (s, fx) => (typeof chipRow === 'function' ? chipRow(effectChips(s, fx)) : '')
+  const rules = (s) => {
+    const list = promisesOf(s)
+    return list.length
+      ? '<div class="fr-rules"><h3>우리 집 약속</h3>' +
+          list
+            .map((r) => `<p><b>${r.say}</b><small>지키는 동안 달마다, ${until(r)}</small>${chips(s, r.fx)}</p>`)
+            .join('') +
+          '</div>'
+      : ''
+  }
   const sheet = (s) => {
     const look = ladder(s),
-      still = !finished(s) && s.registered == null
+      still = !finished(s) && s.registered == null,
+      sent = look.cells.some((c) => c.mail),
+      [spot, mood] = words[look.greed]
     return (
-      `<div class="fr-sheet"><p class="fr-now">${headline(s, look)}${look.clear && still ? `, 또래 100명 중 ${look.rank}등쯤` : ''}</p>` +
+      `<div class="fr-sheet"><div class="fr-side"><p class="fr-now">${headline(s, look)}${
+        look.clear && still && !sent ? `이에요. 또래 100명 중 ${look.rank}등쯤 해요.` : ''
+      }</p>` +
       (still
-        ? `<p class="fr-wish"><i class="fr-magnet">♥</i><span><b>내 욕심</b> ${look.clear ? words[look.greed] : '우리 자리가 흐릿해서 욕심이 큰지 작은지 아직 몰라요.'}</span></p>`
+        ? `<p class="fr-wish"><i class="fr-magnet">♥</i><span>하트 자석은 <b>내 욕심</b>이에요. ${
+            look.clear
+              ? `${spot}에 붙어 있어요. ${tell(s, mood)}`
+              : '우리 자리가 흐릿해서 욕심이 큰지 작은지 아직 몰라요.'
+          }</span></p>`
         : '') +
-      (s.goal && still ? `<p class="fr-wish fr-hope"><i class="fr-dream">꿈</i><span>${tell(s, '{아이}이/가 책상 앞에 붙여 둔 곳은 ')}<b>${colleges[s.goal.id].title}</b>${s.goal.near != null ? ', 그 옆은 ' + colleges[s.goal.near].title : ''}</span></p>` : '') +
-      `<ol class="fr-list">${rows(s)}</ol>` +
+      (s.goal && still
+        ? `<p class="fr-wish fr-hope"><i class="fr-dream">꿈</i><span>${tell(s, '{아이}은/는 ')}<b>${
+            colleges[s.goal.id].title
+          }</b>에 가고 싶대요.${s.goal.near != null ? ` 그 옆에 ${colleges[s.goal.near].title}도 적어 놨어요.` : ''}</span></p>`
+        : '') +
+      `${rules(s)}</div><ol class="fr-list">${rows(s)}</ol>` +
       (still
-        ? '<p class="fr-help">불이 켜진 칸은 아직 갈 수 있는 곳이에요. 학년이 오를수록 하나씩 꺼지고, 성적이 오르면 다시 켜지기도 해요.</p>'
+        ? '<p class="fr-help">불이 켜진 칸은 아직 갈 수 있는 곳이에요. 학년이 오를수록 하나씩 꺼지고, 성적이 오르면 다시 켜지기도 해요. ‘붙이기’를 누르면 하트 자석이 그 칸으로 가요.</p>'
         : '') +
       '</div>'
     )
@@ -170,5 +220,5 @@ const { fridgeDoor, ladderRow, fridgeRefresh, fridgeSheet } = (() => {
         if (typeof panelRefresh === 'function') panelRefresh()
       }
     })
-  return { fridgeDoor, ladderRow, fridgeRefresh, fridgeSheet }
+  return { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet }
 })()

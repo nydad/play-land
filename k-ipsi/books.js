@@ -138,9 +138,34 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
     const summaryOf = (z) => `${tell(z, '{아이}네, {동네}')}. 통장에 ${wonText(z.현금)}`
     // 시작 화면이 마지막으로 고른 집을 기억한다. 다른 가족으로 옮겨 갈 때 함께 바꿔 둔다.
     const planOf = () => (typeof setup === 'undefined' ? {} : setup)
-    function moveInto(z) {
-      const old = read(slot)
-      if (old) put(previousKey, old)
+    // ‘바로 전 저장’에는 한 집만 남는다. 1.0 에서 하던 집도 지켜야 할 집이고,
+    // 막 만들고 만 집이나 졸업한 집이 한창 키우던 집을 밀어내면 안 된다(start.js 와 같은 규칙).
+    function living() {
+      const z = read(slot)
+      return z ? (z.version === 3 ? z : null) : adoptOld(read(oldSlot))
+    }
+    const worth = (z) => (!z ? 0 : z.end ? 1 : z.turn > START || z.week > 0 ? 2 : 0)
+    const houseOf = (z) => `${tell(z, '{아이}네')}(${stamp(z)})`
+    // 다른 집으로 옮겨 가면 영영 지워지는 집
+    function lostHouse() {
+      const before = read(previousKey)
+      return worth(living()) > 1 && worth(before) > 1 ? before : null
+    }
+    // sure 는 지워지는 집을 이미 알려 줬거나, 바로 전 저장과 자리를 바꾸는 때다.
+    function moveInto(z, sure = false) {
+      const old = living(),
+        lost = !sure && lostHouse()
+      if (lost)
+        return ask(
+          tell(lost, '{아이}네 저장이 지워져요'),
+          `‘바로 전 저장’에는 한 집만 남길 수 있어요. ${houseOf(old)}를 남기면 ` +
+            `${houseOf(lost)}로는 다시 돌아갈 수 없어요.`,
+          () => moveInto(z, true),
+          '그래도 시작하기',
+        )
+      if (worth(old) && worth(old) >= worth(read(previousKey))) put(previousKey, old)
+      // 같은 아이를 다시 키울 때 지난 판의 마지막 줄이 첫 화면에 남지 않게 한다.
+      if (typeof flow !== 'undefined') flow.seed = null
       s = z
       if (typeof setup !== 'undefined')
         setup = { ...setup, ...z.family, name: z.name, area: z.area, random: false }
@@ -150,20 +175,24 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       setClose()
       render()
     }
-    function returnTo(z, fromStart = false) {
-      const old = read(slot)
+    function returnTo(z, fromStart = false, swap = false) {
+      const old = living(),
+        lost = swap ? null : lostHouse()
       const resume = () => {
         const copy = fromStart
           ? startFamily({ ...z.family, name: z.name, area: z.area }, z.seed)
           : structuredClone(z)
         copy.edition = String(freshNumber())
         copy.rewind = fromStart ? '' : stamp(copy)
-        moveInto(copy)
+        moveInto(copy, true)
       }
-      if (!old) return resume()
+      if (!worth(old)) return resume()
       ask(
         fromStart ? '처음부터 다시 키울까요?' : stamp(z) + '로 돌아갈까요?',
-        `지금 하던 ${tell(old, '{아이}네')} 이야기(${stamp(old)})는 ‘바로 전 저장’으로 옮겨 둬요. ` +
+        (worth(old) >= worth(read(previousKey))
+          ? `지금 하던 ${tell(old, '{아이}네')} 이야기(${stamp(old)})는 ‘바로 전 저장’으로 옮겨 둬요. `
+          : '') +
+          (lost ? `‘바로 전 저장’에 있던 ${houseOf(lost)}는 지워져요. ` : '') +
           '저장해 둔 세 칸과 졸업 앨범은 그대로 남아요.',
         resume,
         fromStart ? '처음부터 시작' : '이때로 가기',
@@ -210,7 +239,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
           (previous
             ? btn(
                 `바로 전 저장으로 돌아가기<small>${stamp(previous)}, ${summaryOf(previous)}</small>`,
-                () => returnTo(previous),
+                () => returnTo(previous, false, true),
                 'wide',
               )
             : '') +
@@ -426,7 +455,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
     }
     function jumpReady(plan, turn) {
       const z = grownFamily(plan, turn),
-        old = read(slot),
+        old = living(),
         poor = (k) => (badWhenHigh.includes(k) ? z[k] >= 55 : z[k] < 42)
       modal(
         tell(z, `{아이}의 지난 ${['', '한', '두', '세', '네', '다섯', '여섯', '일곱'][year(z) - 2]} 해`),
@@ -452,7 +481,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
           btn('지난 이야기 다시 뽑기', () => jumpReady(plan, turn)) +
           btn('여기서부터 시작하기', () => moveInto(z), 'gold primary') +
           '</div>' +
-          (old && !old.end
+          (worth(old) > 1
             ? `<p class="sub">하던 ${tell(old, '{아이}네')} 이야기(${stamp(old)})는 ‘바로 전 저장’에 남아요.</p>`
             : '') +
           btn('학년 다시 고르기', () => jumpIntro(plan), 'text wide'),

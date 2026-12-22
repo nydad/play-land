@@ -400,12 +400,10 @@ const { seasonView, seasonSheet } = (() => {
     스트레스: (f) => f.change.스트레스 <= -4 && '스트레스가 풀려요',
     의욕: (f) => f.change.열정 >= 3 && '신이 나요',
     신뢰: (f) => f.change.신뢰 >= 2 && '{아이}과/와 가까워져요',
-    부부: (f) => f.change.부부 >= 2 && '부부 사이가 좋아져요',
-    체력: (f) => f.change.체력 >= 3 && '내 기운이 나요',
   }
   const blame = {
-    성적: (f, last) => (f.total < 1.5 ? '성적이 제자리예요' : last ? '성적이 가장 더디게 올라요' : f.total < 6 && '성적은 천천히 올라요'),
-    돈: (f, last) => (f.net < 0 ? `한 달에 ${-f.net}만 원 모자라요` : last && '돈이 가장 많이 들어요'),
+    성적: (f, last) => (f.total < 2 ? '성적이 제자리예요' : last ? '성적이 가장 더디게 올라요' : f.total < 6 && '성적은 천천히 올라요'),
+    돈: (f, last) => (f.net <= -5 ? `한 달에 ${-f.net}만 원 모자라요` : last && '돈이 가장 많이 들어요'),
     피로: (f) => (f.after.피로 >= 72 ? '쓰러질 만큼 지쳐요' : f.after.피로 >= danger ? '많이 지쳐요' : f.change.피로 >= 4 && '더 피곤해져요'),
     스트레스: (f) => f.change.스트레스 >= 4 && '스트레스가 쌓여요',
     의욕: (f) => f.change.열정 <= -3 && '의욕이 떨어져요',
@@ -416,7 +414,7 @@ const { seasonView, seasonSheet } = (() => {
   // 내 카드는 하는 일이 곧 좋은 점이다. 사이가 멀어지는 철에는 가까워진다고 말하지 않는다.
   const myGood = {
     near: (f) => praise.신뢰(f) || '{아이}과/와 덜 멀어져요',
-    us: (f) => praise.부부(f) || '부부 사이가 덜 멀어져요',
+    us: (f) => (f.change.부부 >= 2 ? '부부 사이가 좋아져요' : '부부 사이가 덜 멀어져요'),
   }
   function dealFacts() {
     const kind = slotOf(),
@@ -434,7 +432,9 @@ const { seasonView, seasonSheet } = (() => {
             if (text) return say(text)
           }
         }
-      const good = kind === 'dir' ? find(praise, 1) : myGood[list[i].key] && say(myGood[list[i].key](f))
+      // 지쳐서 배운 게 새는 집에는 공부에 힘준다는 카드도 성적이 오른다고 적지 않는다.
+      const plain = list[i].key === 'study' && f.total < 3.2 && '학원 진도는 따라가요'
+      const good = kind === 'dir' ? find(praise, 1) || plain : myGood[list[i].key] && say(myGood[list[i].key](f))
       return { good, bad: find(blame, -1) }
     })
   }
@@ -748,7 +748,7 @@ const { seasonView, seasonSheet } = (() => {
       const over = lessonCount(board) - comfort(s),
         tight = over < 0 ? 0 : over + 1,
         more = v.sheet || v.dir !== v.o.now.dir || !sameBoard(board, plannedBoard()) ? 0 : refill(),
-        [mood, line] = more ? ['home', `빈 저녁 ${count[more]} 칸, 새로 채운 거야?`] : murmur(board)
+        [mood, line] = more ? ['home', `${count[more]} 칸 더 채운 거야?`] : murmur(board)
       if (tight > 1 && !(box.dataset.tight > 1)) sfx('bad')
       box.dataset.tight = Math.min(3, tight)
       box.querySelector('.sn-murmur').innerHTML = face('child', mood, 32) + `<q>${line}</q>`
@@ -757,7 +757,7 @@ const { seasonView, seasonSheet } = (() => {
     const again = year(s) >= 10 && !passed(),
       cost = v.board ? boardCost(s, board) + (again ? s.repeatFee : 0) : 0
     box.querySelector('.sn-cost').innerHTML = v.board
-      ? `<span>${again ? '재수 비용까지 한 달' : '학원비 한 달'} </span>${cost ? cost.toLocaleString('ko-KR') + '만 원' : '0원'}`
+      ? `<span>${!again ? '학원비 한 달' : phone() ? '재수하는 데 한 달' : '재수 비용까지 한 달'} </span>${cost ? cost.toLocaleString('ko-KR') + '만 원' : '0원'}`
       : ''
     const back = box.querySelector('.sn-back')
     back.hidden = !v.board || sameBoard(v.board, plannedBoard())
@@ -958,7 +958,7 @@ const { seasonView, seasonSheet } = (() => {
   // ── 지난 계절 ───────────────────────────────────────
   // 숫자를 읽기 전에 식구들 얼굴이 지난 석 달을 먼저 말한다.
   const familyFace = (r) =>
-    s.turn === 120 ? 'home' : r.신뢰 <= -5 ? 'sulky' : s.피로 >= 50 ? 'sleepy' : r.신뢰 >= 5 && s.신뢰 >= 50 ? 'cheer' : 'home'
+    r.신뢰 <= -5 && s.turn !== 120 ? 'sulky' : s.피로 >= 50 ? 'sleepy' : r.신뢰 >= 5 && s.신뢰 >= 50 && s.turn !== 120 ? 'cheer' : 'home'
   // 얼마 전에 한 말은 다른 말이 떨어질 때까지 미룬다. 무슨 말을 했는지는 방향을 정할 때 적어 둔다.
   function freshWant(list) {
     const old = (s.wantSaid || []).filter((w) => list.includes(w)),
@@ -1006,7 +1006,7 @@ const { seasonView, seasonSheet } = (() => {
       <ul class="sn-tiles">
         ${
           grew
-            ? tileOf(best, '가장 오른 과목', subjectName(sub) + ' ▲ ' + Math.round(grown), '지금 ' + place, grown, false, 0)
+            ? tileOf(best, '많이 오른 과목', subjectName(sub) + ' ▲ ' + Math.round(grown), '지금 ' + place, grown, false, 0)
             : tileOf(best, '다섯 과목 성적', '그대로', subjectName(sub) + ' ' + place, 0, false, 0)
         }
         ${tileOf(pic('heart', 40), say('{아이}과/와 나 사이'), move(r.신뢰), now('신뢰'), r.신뢰, false, 1)}

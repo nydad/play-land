@@ -222,6 +222,7 @@ export class CashPile {
       if (this.got > 0) {
         g.ui.floatText(_p.set(p.x, DECK_Y + 2.3, p.z), `+$${this.got.toLocaleString('en-US')}`, 'money big');
         // 마무리: 주운 금액만큼 돈 알약이 튀고, 큰돈이면 차임(더 크면 반짝임까지)이 붙는다
+        g.ui.flyMoney(_p, this.got);
         g.ui.bumpMoney(this.got, true);
         if (this.got >= 1000) g.audio.orderDone();
         if (this.got >= 5000) g.audio.sparkleNotes(0.12);

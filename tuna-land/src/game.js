@@ -28,6 +28,10 @@ import { Pools } from './pools.js';
 import { PostFX } from './postfx.js';
 import { installShade } from './render/shade.js';
 import { Mood } from './render/mood.js';
+import { Life } from './render/life.js';
+import { wireLamps } from './render/lamps.js';
+import { Juice } from './render/juice.js';
+import { Survivor } from './art/survivor.js';
 import { Autopilot } from './autopilot.js';
 import { Kitchen } from './kitchen.js';
 import { OrderDesk } from './orders.js';
@@ -184,6 +188,8 @@ const needWord = (k, v, n) => {
 // ship1 수출선이 처음 댄 알림(항구)
 // 3단계: goal3 왕국을 연 뒤 '3단계 목표: 대관식!', needs-coro 대관식 조건을 다 채운 알림, s1·s2·s3 왕국 첫 안내(그물 발판 → 가두리 먹이 → 해체 발판)
 const FIRSTS = ['orders', 'yard', 'k1', 'k2', 'k3', 'p1', 'p2', 'gourmet', 'needs', 'choice', 'goal', 'gold1', 'gold2', 'giant', 'stage2', 'stage2wait', 'm1', 'm2', 'show1', 'needs-expo', 'goal2', 'newrules', 'stage3', 'stage3pad', 'mastery', 'ship1', 'goal3', 'needs-coro', 's1', 's2', 's3', 'stage3back',
+  // aim: 겨눔 고리에 처음 딱 맞췄다(작살, 그 뒤로는 한 줄 안내를 띄우지 않는다)
+  'aim',
   // lane: 다리 얼음길을 처음 밟은 알림
   'lane',
   // tour1: 첫 관광 썰매(그 뒤로는 짧은 배너)
@@ -367,6 +373,15 @@ const EV_CHIP = Object.fromEntries(STAGES.filter((S) => S.n >= 4).map((S) => [S.
 const _v2 = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _v3 = new THREE.Vector3();
+const _box = new THREE.Box3();
+// 물건의 덩치: 키 0.7, 반지름 0.35가 넘으면 { x, z, r }, 아니면 null(소품·고리·발판)
+function heft(obj) {
+  obj.updateWorldMatrix(true, false);
+  _box.setFromObject(obj);
+  if (_box.isEmpty() || _box.max.y - _box.min.y < 0.7) return null;
+  const r = Math.max(_box.max.x - _box.min.x, _box.max.z - _box.min.z) / 2;
+  return r < 0.35 ? null : { x: (_box.min.x + _box.max.x) / 2, z: (_box.min.z + _box.max.z) / 2, r: Math.min(3.2, r) };
+}
 const rect = (r) => [r.x0, r.x1, r.z0, r.z1];
 // 값에 따른 반응 단계(pads.js·audio.js와 같은 금): $1,000 미만 0, $4,000 미만 1, 그 위 2
 const TIER_SHAKE = [0.4, 0.5, 0.6];
@@ -560,6 +575,10 @@ export class Game {
     this.world = buildWorld(this);
     // 시간대(render/mood.js): 단계의 문을 열 때마다 하루가 흘러간다
     this.mood = new Mood(this);
+    this.life = aside(() => new Life(this));
+    this.juice = aside(() => new Juice(this));
+    wireLamps(this);
+    Survivor.onStep = (root, phase, size) => this.life.step(root, phase, size);
     // 화면 밖 거르기가 그림자가 떨어지는 자리까지 보도록 해 방향을 알려 준다(fx.js)
     setShadowDir(this.world.sunOffset);
     tunaMaterials(this.world.env);
@@ -867,13 +886,60 @@ export class Game {
     return m;
   }
 
+  // 새로 선 것이 튀어나온다. 덩치 있는 것은 위로 쭉 뽑혔다가 쿵 눌리고(먼지·고리) 출렁이며 자리를 잡고, 작은 것은 통 튄다.
+  // 그림만 다르다: 걸리는 시간과 마지막 크기는 같다
   popIn(obj, dur = 0.6) {
     const s = obj.scale.clone();
+    const big = !this.ui.headless && heft(obj);
     obj.scale.setScalar(0.01);
+    if (!big) {
+      this.tweens.animate(dur, (k) => {
+        const q = Math.max(0.01, k);
+        obj.scale.set(s.x * q, s.y * q, s.z * q);
+      }, { ease: ease.outBack });
+      return;
+    }
+    const HIT = 0.3;
+    let down = false;
     this.tweens.animate(dur, (k) => {
-      const q = Math.max(0.01, k);
-      obj.scale.set(s.x * q, s.y * q, s.z * q);
-    }, { ease: ease.outBack });
+      let y = 1;
+      let w = 1;
+      if (k < HIT) {
+        const q = ease.outCubic(k / HIT);
+        y = 0.01 + 1.29 * q;
+        w = 0.01 + 0.77 * q;
+      } else if (k < 1) {
+        const u = (k - HIT) / (1 - HIT);
+        const d = Math.exp(-3.6 * u) * Math.cos(u * 10) * (1 - u * u);
+        y = 1 + 0.3 * d;
+        w = 1 - 0.22 * d;
+        if (!down && u > 0.1) {
+          down = true;
+          this.juice.land(big.x, big.z, big.r);
+        }
+      }
+      obj.scale.set(s.x * w, s.y * y, s.z * w);
+    });
+  }
+
+  // 지금 흐를 곡: 배·놀이기구가 정하면(pilot.theme() → [곡, 열기]) 그것, 아니면 지금 단계의 곡.
+  // 대왕 참치·대왕 고래·금빛 물결이 와 있는 동안은 북이 붙는다
+  playTheme() {
+    const own = this.pilot && this.pilot.theme && this.pilot.theme();
+    if (own) {
+      this.audio.setTheme(own[0], own[1] || 0);
+      return;
+    }
+    const name = this.modArr.length ? 'park' : this.kingdom ? 'kingdom' : this.market ? 'market' : 'camp';
+    const hot = (this.whale && this.whale.busy()) || (this.giant && this.giant.active);
+    this.audio.setTheme(name, hot ? 0.9 : this.tide && this.tide.active ? 0.5 : 0);
+  }
+
+  // 한 방의 무게: 짧은 멈칫(그림 프레임에서만)과 화면이 살짝 다가갔다 돌아오는 것
+  punch(stop = 0.05, push = 0.02) {
+    if (this.ui.headless || this.reduceMotion) return;
+    if (stop) this.hitstop = Math.max(this.hitstop || 0, stop);
+    this.push = Math.max(this.push || 0, push);
   }
 
   // 키만 0에서 자란다(부두 바닥처럼 납작하고 넓은 것: popIn처럼 사방으로 커지면 옆 바닥을 덮으며 튄다)
@@ -886,6 +952,7 @@ export class Game {
   splash(x, z, size = 1) {
     this.particles.emit(_v.set(x, 0.05, z), { count: Math.round(16 * size), colors: ['#ffffff', '#e3f7fb', '#a8e6f0'], speed: 2.2 * size, up: 4.6 * size, size: 0.1, life: 0.8, gravity: -11, drag: 0.6, floor: -0.05 });
     this.ripples.spawn(x, z, 1.7 * size, 1.0);
+    this.juice.spray(x, z, size);
     this.audio.splash(Math.min(1.4, size), x, z);
   }
 
@@ -4289,7 +4356,8 @@ export class Game {
     this.camZoom = snap ? zt : this.camZoom + (zt - this.camZoom) * (1 - Math.exp(-dt * 6));
     let yaw = CAMERA.yaw;
     let pitch = view.pitch;
-    let dist = this.camDist * this.camZoom;
+    if (this.push > 0) this.push = this.push < 0.0004 ? 0 : this.push * Math.exp(-dt * 7);
+    let dist = this.camDist * this.camZoom * (1 - (this.push || 0));
     let tx = this.camTarget.x;
     let tz = this.camTarget.z;
     if (this.titleK > 0) {
@@ -4336,6 +4404,7 @@ export class Game {
         this.autopilot.update(dt);
       }
       const iv = this.input.get();
+      this.tap = this.input.takeTap();
       // 손을 놓고 있던 시간(오래 가만히 있으면 할 일을 알려 준다)
       this.idleT = iv.x || iv.y ? 0 : this.idleT + dt;
       this.updatePresence(dt, iv);
@@ -4343,6 +4412,7 @@ export class Game {
       else this.player.update(dt, t, iv);
       // 멀리서 나는 소리(레이저, 손님, 그릴)는 플레이어와의 거리만큼 작아진다
       this.audio.listen(this.player.x, this.player.z);
+      this.playTheme();
       // 대왕 참치는 튜토리얼이 끝난 뒤에만 다가온다(로봇팔은 튜토리얼 뒤에 산다: 불러온 판의 첫 프레임에도 맞게)
       if (this.giant && this.tut >= 4) this.giant.update(dt, t);
       this.harpoon.update(dt, t);
@@ -4527,6 +4597,8 @@ export class Game {
     this.particles.update(dt);
     this.ripples.update(dt);
     this.updateCamera(dt);
+    this.life.update(dt, t);
+    this.juice.update();
     this.foodFlags.update(dt, t);
     this.updateGoal(t, live ? dt : 0);
     this.ui.setMoney(this.money, dt);

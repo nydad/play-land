@@ -159,6 +159,9 @@ function awayNode(status) {
   return el;
 }
 
+// 한 화면에 띄우는 경고 말풍선 수
+const WARN_MAX = 3;
+
 export class UI {
   constructor(game) {
     this.game = game;
@@ -291,6 +294,45 @@ export class UI {
   }
 
   // gained: 이번에 번 돈(클수록 크게 튄다). force: 돈다발을 다 주운 마무리처럼 꼭 보여야 하는 튀김
+  // 챙긴 돈이 돈 알약으로 날아간다: from(월드 자리)에서 지폐 몇 장이 곡선을 그리며 들어가고, 닿을 때마다 알약이 튄다.
+  // 돈 자체는 이미 더해져 있다(그림만). 노드 스물넷을 돌려 쓴다
+  flyMoney(from, gained) {
+    if (this.headless || this.game.reduceMotion || this.hush() || typeof this.el.money.animate !== 'function') return;
+    const p = this.project(from);
+    if (!p.ok) return;
+    if (!this.bills) {
+      this.bills = Array.from({ length: 24 }, () => {
+        const el = document.createElement('i');
+        el.className = 'fly-bill';
+        this.el.labels.appendChild(el);
+        return el;
+      });
+      this.billI = 0;
+    }
+    const r = this.el.money.getBoundingClientRect();
+    const tx = r.left + 22;
+    const ty = r.top + r.height / 2;
+    const n = Math.min(9, 2 + Math.floor(Math.log10(Math.max(10, gained)) * 1.4));
+    for (let i = 0; i < n; i++) {
+      const el = this.bills[(this.billI = (this.billI + 1) % this.bills.length)];
+      const a = (i / n) * 6.283;
+      const sx = p.x + Math.cos(a) * 26;
+      const sy = p.y + Math.sin(a) * 16;
+      const mx = (sx + tx) / 2 + 60 + i * 6;
+      const my = Math.min(sy, ty) + 40 + Math.abs(sy - ty) * 0.25;
+      const anim = el.animate(
+        [
+          { transform: `translate(${p.x}px,${p.y}px) scale(.3) rotate(0deg)`, opacity: 0 },
+          { transform: `translate(${sx}px,${sy}px) scale(1.1) rotate(${-20 + i * 9}deg)`, opacity: 1, offset: 0.22 },
+          { transform: `translate(${mx}px,${my}px) scale(1) rotate(${40 - i * 11}deg)`, opacity: 1, offset: 0.62 },
+          { transform: `translate(${tx}px,${ty}px) scale(.55) rotate(0deg)`, opacity: 0.9 },
+        ],
+        { duration: 520, delay: i * 38, easing: 'cubic-bezier(.45,.05,.6,1)', fill: 'backwards' },
+      );
+      if (i === 0 || i === n - 1) anim.onfinish = () => this.bumpMoney(gained, true);
+    }
+  }
+
   bumpMoney(gained = 0, force = false) {
     if (this.headless) return;
     const m = this.el.money;
@@ -699,6 +741,8 @@ export class UI {
       el._ok = p.ok && !far && !hideOld;
       if (edge && p.ok && !hideOld) edged.push(el);
     }
+    // 경고는 같은 글이면 플레이어에게 가까운 것 하나만, 모두 합쳐 셋까지만 띄운다(판이 커지면 화면이 경고로 덮인다)
+    this.thinWarns(edged);
     // 4~6단계: 가장자리 말풍선이 HUD(돈·딱지·목표 띠·할 일 줄·버튼)에 걸리면 그 밑으로 내린다. 1~3단계는 걸린 동안 숨긴다(아래 over)
     if (late) for (const el of edged) belowHud(el, hud, h);
     // 같은 가장자리에 붙인 말풍선은 뒤 글이 비치지 않게 그 가장자리를 따라 줄 세운다.
@@ -759,6 +803,32 @@ export class UI {
   }
 
   // force: floatMute 둘레여도 띄운다(줄다리기 자신의 글)
+  thinWarns(edged) {
+    const warns = this.warns || (this.warns = []);
+    warns.length = 0;
+    const p = this.game.player;
+    for (const el of this.bubbles.values()) {
+      if (!el._ok || !/(^| )warn( |$)/.test(el._cls)) continue;
+      el._near = Math.hypot(el._pos.x - p.x, el._pos.z - p.z);
+      warns.push(el);
+    }
+    if (warns.length < 2) return;
+    warns.sort((a, b) => a._near - b._near);
+    const seen = new Set();
+    let n = 0;
+    for (const el of warns) {
+      const key = el._foldHtml || el._html;
+      if (seen.has(key) || n >= WARN_MAX) {
+        el._ok = false;
+        const i = edged.indexOf(el);
+        if (i >= 0) edged.splice(i, 1);
+        continue;
+      }
+      seen.add(key);
+      n++;
+    }
+  }
+
   floatText(pos, html, cls = '', force = false) {
     if (this.headless || (!force && this.hush())) return;
     // floatMute { x, z, r }: 대왕 고래 줄다리기 동안 플레이어 둘레의 판매 숫자가 '놓아요!' 말풍선을 가리지 않게(whale.js가 켜고 끈다)

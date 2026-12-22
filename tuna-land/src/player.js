@@ -12,6 +12,8 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 // 탑이 카메라 방향에서 이 각도(라디안) 안으로 들어오면 옆으로 돌려 든다
 const SIDE_FROM = 1.62;
+// 품에 안는 돈다발 수의 끝. 더 높으면 주인공이 돈 탑에 가려 보이지 않는다
+const CASH_SHOWN = 8;
 
 // 쌓은 탑이 움직임에 한 박자 늦게 따라오며 휘청이게 하는 스프링(탑 전체를 비스듬히 민다)
 export class Lean {
@@ -102,7 +104,7 @@ export class Player {
 
   syncCash(dt) {
     const g = this.game;
-    const target = this.armsFull || g.money <= 0 ? 0 : Math.min(this.cash.capacity, Math.ceil(g.money / 50));
+    const target = this.armsFull || g.money <= 0 ? 0 : Math.min(CASH_SHOWN, Math.ceil(g.money / 50));
     this.cashT -= dt;
     if (this.cashT > 0) return;
     if (this.cash.count < target) {
@@ -212,6 +214,8 @@ export class Player {
     fx /= fl;
     fz /= fl;
     this.sled.rotation.y = Math.atan2(fx, fz);
+    if (snap) this.game.life.sledAt = null;
+    else this.game.life.sled(s, this.sled.rotation.y);
     // 허리에서 썰매 앞머리까지 끈
     _a.set(this.x - Math.sin(this.yaw) * 0.26, DECK_Y + 0.55, this.z - Math.cos(this.yaw) * 0.26);
     _b.set(s.x + fx * (this.sledLen / 2 + 0.06), DECK_Y + 0.3, s.z + fz * (this.sledLen / 2 + 0.06));

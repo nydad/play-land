@@ -282,7 +282,7 @@ function checkKey(where, name, value, optional = true) {
     return
   }
   // 요청서의 그림 한 칸을 바로 부르는 자리('moments3:2')도 쓸 수 있다.
-  if (name === 'place' && /^(moments[234]|works|regions|house|places):[1-9]$/.test(value)) return
+  if (name === 'place' && /^(moments[234]|works|regions|house|places|outside):[1-9]$/.test(value)) return
   if (!keys[name].has(value)) errors.push(`${where}: ${name} 열쇠말이 아니다 '${value}'`)
 }
 let quoted = 0,

@@ -73,8 +73,10 @@ SPEC = {
     'crush': ('portrait', 4, 2, 5),
     'buddy3': ('portrait', 4, 2, 5),
     'people3': ('portrait', 4, 2, 5),
+    # 세 번째 요청서(docs/art-brief-3.md) 1장
+    'outside': ('scene', 3, 3, 6),
 }
-GROUPS = ['먼저 만들 12장', '이어서 만들 10장', '여유가 있을 때 만들 8장', '맨 나중 6장', '두 번째 요청서 11장']
+GROUPS = ['먼저 만들 12장', '이어서 만들 10장', '여유가 있을 때 만들 8장', '맨 나중 6장', '두 번째 요청서 11장', '세 번째 요청서 1장']
 RATIO = {'portrait': 2.0, 'mini': 2.0, 'icon': 2.0, 'scene': 16 / 9, 'single': 16 / 9}
 MIN_WIDTH = {'portrait': 1760, 'mini': 1760, 'icon': 1020, 'scene': 1660, 'single': 1660}
 # 이 크기(KB)를 넘는 그림만 줄인다. 줄인 그림에는 표시를 남겨, 다시 돌려도 또 줄이지 않는다.

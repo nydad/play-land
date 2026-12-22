@@ -263,8 +263,19 @@ const {
       [2, '학교 교실'],
       [16, '옥상', 's'],
     ],
+    outside: [
+      [32, '동네 마트'],
+      [15, '동네 서점'],
+      [3, '시장'],
+      [2, '야간 자율 학습', 'n'],
+      [14, '고속도로 휴게소'],
+      [3, '극장'],
+      [4, '대기실'],
+      [23, '예식장'],
+      [14, '치킨집', 'l'],
+    ],
   }
-  // 두 번째 요청서(docs/art-brief-2.md)의 그림. 들어와 등록되면, 빌려 쓰던 자리 대신 이름표가 맞는 이야기에 쓴다.
+  // 두 번째와 세 번째 요청서(docs/art-brief-2.md, art-brief-3.md)의 그림. 들어와 등록되면, 빌려 쓰던 자리 대신 이름표가 맞는 이야기에 쓴다.
   // [새 그림, 빌려 쓰던 자리, 이름표나 글에 있어야 할 말, 그 빛일 때만]
   const lent = [
     ['places:3', 'snack street', /고기|고깃|갈빗/],
@@ -276,6 +287,12 @@ const {
     ['places:7', 'playground wayHome living elevator', /지하 주차장|마트 주차장|아파트 주차장/],
     ['places:8', 'playground shadows', /분리수거장/],
     ['house:5', 'kitchen kitchenNight', /아침/],
+    ['outside:5', 'store carFront snack', /휴게소/],
+    ['outside:1', 'store', /마트/],
+    ['outside:6', 'street', /극장/],
+    ['outside:7', 'clinic nurse', /치과|피부과|클리닉|대기실|치료실/],
+    ['outside:8', 'hall', /예식장/],
+    ['outside:9', 'snack street', /치킨집|호프집/],
   ].map(([to, from, tag, light]) => ({ to, from: new Set(words(from)), tag, light }))
   function lentTo({ place, tag = '', light = '' }) {
     const hit = lent.find((v) => v.from.has(place) && v.tag.test(tag) && (!v.light || v.light.test(light)))

@@ -1,3 +1,4 @@
+import { commas } from '../core/util.js'
 import { onBase } from './hit-run.js'
 import { inShot, shotCall, shotWord } from './shot.js'
 
@@ -11,8 +12,8 @@ export const HOMER = 4,
   LOW = 1
 const LOWS = new Set(['GUARD', 'BODY SHOT', 'SPIRIT', 'DENIED', 'CLANG', 'STRIKE', 'TILT'])
 const CALLS = /^(JUST |SWEET SPOT|COUNTER|ARMOR BREAK|GOT AWAY)/
-// the first time in each street; after that the grey spark and the clank
-const ONCE = new Set(['GUARD', 'ARMOR', 'PARRY'])
+// this often in each street; after that the grey spark and the clank, or a shield coming apart
+const LIMIT = { GUARD: 1, ARMOR: 1, PARRY: 1 }
 // a name (a move, an item, a kind of elite) is learnt after this many in a run
 export const TWICE = 2
 const NUMBERS = 2
@@ -31,12 +32,13 @@ export function heard(run, name, tell) {
 
 // a key shown over the fight goes once she has done the thing this often in a run
 const KNOWN = { returns: 3, homer: 3, runSwings: TWICE }
-export const knows = (run, what) => (run.tally[what] || 0) >= KNOWN[what]
+export const knows = (run, what, n = KNOWN[what]) => (run.tally[what] || 0) >= n
 
 // Floating words. The sim only keeps the list honest; view/world.js places them.
 //   - a word said at the player's own x follows her (JUST DODGE, SWEET SPOT, BLOCK...)
 //   - a repeat merges: coin '+N's add up into one, the same word just starts over
 //   - digits are not words: they keep to themselves, two at most
+// o.pay: what the word pays, shown alone when the word is not. o.few: said this often a street.
 export function pop(w, x, y, text, color = '#fff6e0', o = {}) {
   const p = w.player
   const at = x === p.x ? 'p' : null
@@ -61,8 +63,8 @@ export function pop(w, x, y, text, color = '#fff6e0', o = {}) {
   } else {
     if (text.startsWith('GRAND SLAM') && shotCall(w, text)) return null
     const up = wordUp(w)
-    if (inShot(w) || shotWord(w) || banner(w) || up?.prio > prio || !fresh(w, text, prio)) {
-      const n = pay(text)
+    if (inShot(w) || shotWord(w) || banner(w) || up?.prio > prio || !fresh(w, text, prio, o.few)) {
+      const n = pay(text) || (o.pay && '+' + commas(o.pay))
       return n ? pop(w, x, y, n, color, { life: o.life }) : null
     }
     if (up) up.t = up.life
@@ -88,11 +90,11 @@ const banner = (w) => !!w.banner && w.phase === 'fight'
 const wordUp = (w) => w.fx.find((f) => f.type === 'text' && !f.num && f.t < f.life)
 // a call is up: the teaching line stands aside for it and comes back (scenes/fight.js)
 export const calling = (w) => !!shotWord(w) || inShot(w) || wordUp(w)?.prio >= CALL
-function fresh(w, text, prio) {
-  if (ONCE.has(text)) {
+function fresh(w, text, prio, few = LIMIT[text]) {
+  if (few) {
     const here = (w.heardHere ||= {})
-    if (here[text]) return false
-    here[text] = true
+    if (here[text] >= few) return false
+    here[text] = (here[text] || 0) + 1
     return true
   }
   // the BONUS rooms count in words: every one of theirs is news

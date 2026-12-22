@@ -3,7 +3,7 @@
 import * as g from '../core/gfx.js'
 import { W, H, VW, clamp } from '../core/util.js'
 import { bigBanner } from './hud.js'
-import { darkOf, shotWord, ride, inFront, starring, WORD } from '../sim/shot.js'
+import { darkOf, shotWord, ride, inFront, starring, WORD, STAR } from '../sim/shot.js'
 
 const NIGHT = '#070614',
   SHADE = 0.66
@@ -79,11 +79,13 @@ export function shotStar(w, list) {
 
 // ---------- the body that leaves the park ----------
 const TURN = Math.PI / 4
-// the body on its way: spinning round its middle in eighths, as a sprite of the time would
+// the body on its way: spinning round its middle in eighths, as a sprite of the time would, with a
+// light rim so that the eye can stay on it through a crowd and across a lit street
 function tumble(body, x, y, scale, step) {
   const rot = step * TURN
   const half = (body.h * body.sc * scale) / 2
-  g.sprHue(body.key, x - Math.sin(rot) * half, y + Math.cos(rot) * half, body.hue, {
+  g.sprRim(body.key, x - Math.sin(rot) * half, y + Math.cos(rot) * half, CREAM, {
+    hue: body.hue,
     scale: body.sc * scale,
     rot,
     flip: body.flip,
@@ -92,54 +94,63 @@ function tumble(body, x, y, scale, step) {
 // still over the lane: off the bat it rides at chest height through whoever is in the way
 export function drawRide(w, e, body) {
   const s = w.shot
-  tumble(body, e.x, e.y - ride(w, e) - (body.h * body.sc) / 2, 1, Math.floor(s.k / 3) * s.dir)
+  tumble(body, e.x, e.y - ride(w, e) - (body.h * body.sc) / 2, 1, Math.floor(s.k / 3) * s.sky.dir)
 }
-// ...then over the back wall, smaller all the way, dotting the sky behind it, to one star
-export function drawSky(w, list, body) {
-  const s = w.shot
-  const { x, y, z, len } = s.sky
-  const t = s.k - s.sky.up
-  const cam = w.cam
-  // from the middle of the body to a spot over the wall, under the word and both HUD corners; from the
-  // edge of the screen it goes straight up, never back in
-  const x0 = x - cam.x,
-    y0 = y - z - (body.h * body.sc) / 2 - cam.y
-  const x1 = clamp(x0 + s.dir * 120, 36, VW - 36),
-    y1 = 76
-  const at = (n) => {
-    const p = clamp(n / len, 0, 1)
-    const q = 1 - (1 - p) * (1 - p)
-    return [cam.x + x0 + (x1 - x0) * p, cam.y + y0 + (y1 - y0) * q, p]
+// Where it is n frames after it left the lane: [x, y, scale] on the screen. With room on this side
+// it goes over the back wall from where it is. From the edge it goes on out past it at its own
+// speed and is seen again a moment later, far off, coming up over the wall.
+const TOP = 74 // where the star is: under the word and both HUD corners
+function wayOut(w, sky, body) {
+  const { dir, len, out, v } = sky
+  const x0 = sky.x - w.cam.x,
+    y0 = sky.y - sky.z - (body.h * body.sc) / 2 - w.cam.y
+  const x1 = out ? (dir > 0 ? VW - 84 : 84) : clamp(x0 + dir * 150, 30, VW - 34)
+  const rise = (from, p) => from + (TOP - from) * (1 - (1 - p) * (1 - p))
+  if (!out)
+    return (n) => {
+      const p = clamp(n / len, 0, 1)
+      return [x0 + (x1 - x0) * p, rise(y0, p), 1 - 0.7 * p]
+    }
+  const side = dir > 0 ? VW + 12 : -12
+  return (n) => {
+    if (n < out) return [x0 + dir * v * n, y0 - 1.4 * n, 1 - (0.15 * n) / out]
+    const p = clamp((n - out) / (len - out), 0, 1)
+    return [side + (x1 - side) * p, rise(Math.min(y0, 140), p), 0.55 - 0.27 * p]
   }
-  // a dot every third frame, left where the body was, the oldest gone first
-  const dots = (now) => {
-    for (let n = 2; n < Math.min(now - 1, len); n += 3) {
-      const old = now - n
-      if (old > 20) continue
+}
+// It passes over everyone's head, dotting the air behind it, and ends in one star.
+const FLARE = [9, 18, 23, 19, 14, 9, 5, 2]
+export function drawSky(w, list, body) {
+  const { len, dir, up } = w.shot.sky
+  const t = w.shot.k - up
+  const cam = w.cam
+  const at = wayOut(w, w.shot.sky, body)
+  // a dot every other frame, left where the body was, the oldest gone first
+  const dots = () => {
+    for (let n = 3; n < Math.min(t - 1, len); n += 2) {
+      const old = t - n
+      if (old > 18) continue
       const [dx, dy] = at(n)
-      const d = old > 14 ? 1 : 2
-      g.rect(dx - d / 2 - 0.8, dy - d / 2 - 0.8, d + 1.6, d + 1.6, INK)
-      g.rect(dx - d / 2, dy - d / 2, d, d, CREAM)
+      const d = old > 12 ? 1.4 : 2.6
+      const X = cam.x + dx - d / 2,
+        Y = cam.y + dy - d / 2
+      g.rect(X - 0.8, Y - 0.8, d + 1.6, d + 1.6, INK)
+      g.rect(X, Y, d, d, CREAM)
     }
   }
-  const depth = t < 5 ? y : -1e6
   list.push([
-    depth,
+    1e6,
     () => {
-      if (t < len) {
-        dots(t)
-        const [bx, by, p] = at(t)
-        tumble(body, bx, by, 1 - 0.78 * p, Math.floor(t / 2) * s.dir)
-        return
-      }
-      dots(t)
-      const k = t - len
-      const [bx, by] = at(len)
-      const r = [6, 13, 17, 14, 10, 7, 4, 2][k] || 0
+      dots()
+      const [x, y, scale] = at(Math.min(t, len))
+      const bx = cam.x + x,
+        by = cam.y + y
+      if (t < len) return tumble(body, bx, by, scale, Math.floor(t / 2) * dir)
+      const r = t - len < STAR ? FLARE[t - len] : 0
       if (!r) return
-      g.star(bx, by, r + 1.6, 3.8, 4, 0, INK)
-      g.star(bx, by, r, 3, 4, 0, GOLD)
-      g.star(bx, by, r * 0.72, 1.8, 4, 0, '#ffffff')
+      g.star(bx, by, r + 1.8, 5.2, 4, 0, INK)
+      g.star(bx, by, r, 4.2, 4, 0, GOLD)
+      g.star(bx, by, r * 0.74, 2.6, 4, 0, '#ffffff')
     },
     null,
     true,
@@ -149,15 +160,18 @@ export function drawSky(w, list, body) {
 // ---------- the word ----------
 // One place for all of them, under the top bar; a room with a clock there has it a step lower.
 const wordTop = (w) => (w.room.timer && w.phase === 'fight' ? 88 : 30)
-const SLOT = 141 // where the target's bar ends on the left
+const SLOT = 141, // where the target's bar ends on the left
+  WIDE = 266 // ...and as far as it can go before a three-figure HITS count
 export function wordBox(w) {
   const word = shotWord(w)
   // K.O. and CLEAR come up in the same place: from there on they are the word
   if (!word || bigBanner(w)) return null
-  const half = g.measure(word, 'l') * 1.5 + 4
+  // (a named foe's call has its pay on it: a size down, the whole of the place)
+  const size = g.measure(word, 'l') * 3 + 8 > WIDE ? 2 : 3
+  const half = (g.measure(word, 'l') * size) / 2 + 4
   const x0 = Math.max(SLOT, W / 2 - half),
     y0 = wordTop(w)
-  return { x0, x1: x0 + half * 2, y0, y1: y0 + 38 }
+  return { x0, x1: x0 + half * 2, y0, y1: y0 + 2 + size * 12, size }
 }
 export function drawWord(w) {
   const box = wordBox(w)
@@ -167,7 +181,7 @@ export function drawWord(w) {
   if (n > WORD - 6 && n % 4 < 2) return
   g.text(shotWord(w), (box.x0 + box.x1) / 2, box.y0 - (n < 2 ? 5 : n < 3 ? -2 : 0), {
     f: 'l',
-    s: 3,
+    s: box.size,
     c: n < 5 ? '#ffffff' : GOLD,
     align: 'center',
     ol: INK,

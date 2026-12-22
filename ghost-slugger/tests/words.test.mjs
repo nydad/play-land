@@ -6,6 +6,7 @@ import { StreetWorld } from '../src/sim/street.js'
 import { spawnEnemy } from '../src/sim/enemy.js'
 import { knows, moveName, stepWords } from '../src/sim/words.js'
 import { duelDamage } from '../src/sim/duel.js'
+import { flyHit } from '../src/sim/procs.js'
 import { learn } from '../src/sim/teach.js'
 import { readouts } from '../src/view/hudplan.js'
 import { setProfile } from '../src/data/feats.js'
@@ -103,6 +104,39 @@ test('GUARD: the word once a street, then the grey spark and the clank', () => {
   assert.deepEqual(swing(), [false, true, true])
 })
 
+test('BREAK!: twice a street off plain shields, every time off a named one, the crack always', () => {
+  const run = new Run({ seed: 3, char: 'danbi', arcade: true, stage: 1 })
+  const snap = (w, props) => {
+    const o = spawnEnemy(w, 'guard', X(w, 90), w.player.y)
+    Object.assign(o, { st: 'move' }, props)
+    w.fx = []
+    w.sounds.length = 0
+    w.breakGuard(o)
+    assert.ok(o.guardBroken)
+    assert.ok(w.sounds.some(([s]) => s === 'guardbreak'))
+    return words(w).includes('BREAK!')
+  }
+  const w = street(run)
+  assert.deepEqual([snap(w), snap(w), snap(w), snap(w)], [true, true, false, false])
+  const named = { bounty: { id: 'x', kr: 'x', en: 'X' } }
+  assert.deepEqual([snap(w, named), snap(w, named), snap(w, named)], [true, true, true])
+  assert.equal(snap(street(run)), true, 'the next street says it again')
+})
+
+test('DOUBLE!: the word twice a run, then what it pays', () => {
+  const w = street()
+  const bowl = () => {
+    const [a, b] = [80, 110].map((dx) => spawnEnemy(w, 'talgwi', X(w, dx), w.player.y))
+    Object.assign(a, { st: 'air', vx: 400, hp: 900, max: 900 })
+    Object.assign(b, { st: 'move', hp: 900, max: 900 })
+    a.fly = { hits: new Set([a]), by: 'throw', dmg: 5 }
+    w.fx = []
+    flyHit(w, a, b)
+    return words(w).filter((t) => t === 'DOUBLE!' || t === '+500')
+  }
+  assert.deepEqual([bowl(), bowl(), bowl(), bowl()], [['DOUBLE!'], ['DOUBLE!'], ['+500'], ['+500']])
+})
+
 test('ARMOR: a poke through her charge says it once, and clanks with a grey spark every time after', () => {
   const w = street(),
     p = w.player
@@ -170,6 +204,9 @@ test('a key over the fight goes once she knows it', () => {
     run.tally[what] = n
     assert.equal(knows(run, what), true)
   }
+  // the Z over the ball itself is gone after the first return; the strip keeps on to the third
+  run.tally.returns = 1
+  assert.deepEqual([knows(run, 'returns', 1), knows(run, 'returns')], [true, false])
 })
 
 test('SWEET SPOT is learnt from the contact, shown or not', () => {

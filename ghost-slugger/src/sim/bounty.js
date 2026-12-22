@@ -650,6 +650,7 @@ export function openUp(w, e) {
 }
 
 // paid out where it falls
+export const payCall = (e) => (e.mid ? 'MID BOSS  +10,000' : 'BOUNTY  +5,000')
 export function bountyDeath(w, e) {
   // what it was still winding up goes with it, as in an OPENING: the lit lanes, the reach ring
   for (const h of w.hazards)
@@ -662,7 +663,7 @@ export function bountyDeath(w, e) {
   w.sfx('middown', { pitch: e.mid ? 1 : 1.35 })
   if (e.mid) return midDeath(w, e)
   w.localPayout = w.time
-  w.pop(e.x, e.y - e.def.h * e.scale - 12, 'BOUNTY  +5,000', '#ffcf3f', { big: true })
+  w.pop(e.x, e.y - e.def.h * e.scale - 12, payCall(e), '#ffcf3f', { big: true })
   w.score(5000, true)
   dropItem(w, e.x, e.y, w.stageItem())
   for (let i = 0; i < 5; i++) w.drop(clamp(e.x + (i - 2) * 9, w.left + 8, w.right - 8), e.y, 'coins')
@@ -680,7 +681,7 @@ function midDeath(w, e) {
   // a burn can finish BAENGNANG in the air: it falls where its ring was
   e.hidden = false
   w.localPayout = w.time
-  w.pop(e.x, e.y - e.def.h * e.scale - 12, 'MID BOSS  +10,000', '#ff8a3d', { big: true })
+  w.pop(e.x, e.y - e.def.h * e.scale - 12, payCall(e), '#ff8a3d', { big: true })
   w.score(10000, true)
   dropItem(w, e.x, e.y, w.stageItem())
   for (let i = 0; i < 8; i++) w.drop(clamp(e.x + (i - 3.5) * 8, w.left + 8, w.right - 8), e.y, 'coins')

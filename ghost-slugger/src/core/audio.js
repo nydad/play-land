@@ -661,11 +661,11 @@ export const SFX = {
     // off the SWEET SPOT the crack is the clean one; the park answers under both
     SFX[o.sweet ? 'sweetcrack' : 'crack'](c, t, o, d)
     c.tone(d, t, 82, 0.34, 0.4, { type: 'sine', slide: 32 })
-    // on its feet, then down again inside a second: under the next swing's crack, not over it
-    const roar = { filter: 'bandpass', swell: 0.2, hold: 0.45 }
-    c.noise(d, t + 0.04, 0.96, 0.5, { ...roar, f: 1150, fTo: 950, q: 0.8 })
-    c.noise(d, t + 0.1, 0.8, 0.35, { ...roar, f: 520, q: 0.9 })
-    c.noise(d, t + 0.14, 0.7, 0.12, { ...roar, f: 2600, q: 0.5 })
+    // on its feet once the crack has rung (loudest from a quarter second to under a half), then
+    // down again inside a second: under the next swing's crack, not over it
+    const roar = { filter: 'bandpass', swell: 0.25, hold: 0.42 }
+    c.noise(d, t + 0.04, 0.96, 0.82, { ...roar, f: 1050, fTo: 850, q: 0.6 })
+    c.noise(d, t + 0.08, 0.84, 0.15, { ...roar, f: 420, q: 0.7 })
   },
   reflect(c, t, o, d) {
     c.tone(d, t, 1600, 0.12, 0.22, { duty: 0.125, slide: 2400 })

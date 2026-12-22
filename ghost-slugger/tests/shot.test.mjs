@@ -107,7 +107,7 @@ test('a second HOME RUN inside 3 s gets the dark alone; after that the whole sho
   assert.ok(w.shot.sky)
 })
 
-test('only a SWEET SPOT sends a body over the wall; bosses, named foes and a burning body stay', () => {
+test('only a SWEET SPOT sends a body over the wall, and a burning body stays', () => {
   const flies = (props, info = sweet) => {
     const w = street()
     const e = foe(w, 30, props)
@@ -119,12 +119,80 @@ test('only a SWEET SPOT sends a body over the wall; bosses, named foes and a bur
   assert.equal(flies({}), true)
   assert.equal(flies({}, plain), false)
   assert.equal(flies({ affix: new Set(['burning']) }), false)
-  assert.equal(flies({ bounty: { id: 'x', kr: 'x', en: 'X' } }), false)
+})
+
+test('a boss goes down to K.O. alone; what a named foe pays is said in the place of HOME RUN!', () => {
   const w = street()
-  const e = foe(w)
-  e.def = { ...e.def, boss: true }
+  const boss = foe(w)
+  boss.def = { ...boss.def, boss: true }
+  w.hit(boss, sweet)
+  assert.equal(darkOf(w), 1)
+  assert.equal(w.shot.word, null)
+  assert.equal(w.shot.sky, null)
+  for (const [mid, call] of [
+    [false, 'BOUNTY  +5,000'],
+    [true, 'MID BOSS  +10,000'],
+  ]) {
+    const v = street()
+    v.hit(foe(v, 30, { mid, bounty: { id: 'x', kr: 'x', en: 'X' } }), sweet)
+    assert.equal(v.shot.sky, null)
+    thaw(v)
+    step(v)
+    assert.equal(shotWord(v), call)
+    assert.ok(!words(v).some((t) => call.endsWith(t)), 'and is not said twice')
+  }
+})
+
+test("a swing's second body just after the first freeze is the same shot, word and exit and all", () => {
+  for (const gap of [1, 3]) {
+    const w = street(),
+      a = foe(w),
+      b = foe(w, 60, { y: w.player.y + 40 })
+    w.hit(a, sweet)
+    thaw(w)
+    step(w, gap)
+    const shot = w.shot
+    w.hit(b, sweet)
+    assert.equal(w.shot, shot)
+    assert.equal(darkOf(w), 1, 'held again')
+    assert.equal(shot.sky?.e, a)
+    assert.deepEqual(shot.victims, [a, b])
+    thaw(w)
+    let up = 0
+    while (shotWord(w) && up < 60) (step(w), up++)
+    assert.ok(up >= 38, 'the word has its whole time after the second: ' + up)
+    assert.equal(a.away, true)
+    assert.ok(!b.away, 'one body in the air')
+  }
+})
+
+test('what stands past the edge of the screen does not keep the body on the lane', () => {
+  const w = street(),
+    e = foe(w)
+  foe(w, 420, { hp: 400, max: 400, st: 'idle', t: 0 })
+  w.props = [{ kind: 'jar', gim: true, x: w.cam.x + 460, y: w.player.y, hp: 1, t: 0 }]
   w.hit(e, sweet)
-  assert.ok(!w.shot?.sky)
+  thaw(w)
+  step(w, 3)
+  assert.equal(e.away, true)
+})
+
+test('off the bat by the edge: on out past it, not stopped by a wall, and back within the second', () => {
+  const w = street()
+  w.player.x = w.cam.x + 330
+  const e = foe(w)
+  w.hit(e, sweet)
+  thaw(w)
+  w.sounds.length = 0
+  w.fx = []
+  let n = 0
+  for (; w.shot && n < 90; n++) {
+    step(w)
+    assert.ok(!w.fx.some((f) => f.type === 'spark'), 'no splat at ' + n)
+  }
+  assert.ok(e.away)
+  assert.ok(!w.sounds.some(([s]) => s === 'heavy' || s === 'thud'))
+  assert.ok(n <= 60, 'over in ' + n)
 })
 
 test('nobody ahead: it leaves the lane off the bat, is gone from the floor, and ends inside 0.8 s', () => {

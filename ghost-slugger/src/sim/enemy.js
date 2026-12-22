@@ -391,17 +391,21 @@ function move(w, e, dt) {
           e.fly.hits = new Set([e])
           e.fly.floor = false
         }
-        w.addFx({
-          type: 'spark',
-          x: e.x,
-          y: e.y,
-          z: e.z + 30,
-          life: 0.2,
-          color: '#ffffff',
-          size: 10,
-          dir: right ? -1 : 1,
-        })
-        w.sfx('heavy')
+        // (a HOME RUN that has left the park is not stopped by it: shot.js)
+        if (!e.away) {
+          w.addFx({
+            type: 'spark',
+            x: e.x,
+            y: e.y,
+            z: e.z + 30,
+            life: 0.2,
+            color: '#ffffff',
+            size: 10,
+            dir: right ? -1 : 1,
+          })
+          w.sfx('heavy')
+        }
+        // (the shake stays: its dice are the ones the charms roll)
         w.shake = Math.max(w.shake, 3)
         procs.flyLand(w, e, true)
         if (e.st === 'air' && !e.dead) e.pop = true

@@ -921,7 +921,9 @@ export class World {
     // when it comes back up it takes four more to break (RED MASK's shove counts from here too)
     e.guardHits = 0
     e.guardSeen = 0
-    this.pop(e.x, e.y - e.def.h * (e.scale || 1) - 6, 'BREAK!', '#ffe14d', { big: true })
+    // (a street of shields says it twice, then the arc snapping does: view/world.js guardWard)
+    const few = e.def.boss || e.bounty ? 0 : 2
+    this.pop(e.x, e.y - e.def.h * (e.scale || 1) - 6, 'BREAK!', '#ffe14d', { big: true, few })
     this.sfx('guardbreak')
     this.shake = Math.max(this.shake, 5)
     // a lieutenant or a MID BOSS loses the shield, not its footing: only an OPENING staggers it

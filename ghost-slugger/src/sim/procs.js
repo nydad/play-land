@@ -798,7 +798,7 @@ export function flyHit(w, flyer, victim) {
   if (k >= 2) {
     w.stats.strike++
     const call = k >= featById.grandslam.n ? 'GRAND SLAM!!' : k >= 3 ? 'TRIPLE!' : 'DOUBLE!'
-    w.pop(victim.x, victim.y - 70, call, '#ffcf3f', { big: k >= 3 })
+    w.pop(victim.x, victim.y - 70, call, '#ffcf3f', { big: k >= 3, pay: 250 * k })
     w.score(250 * k, true)
   }
   // a HOME RUN that carries into the crowd wins the amber back

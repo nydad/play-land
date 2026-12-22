@@ -121,7 +121,11 @@ export function drawWorld(w, o = {}) {
       dangerSpot(w, e.x, e.y + 1, e.def.w + 8, 6, clamp(1 - e.z / 170, 0, 1))
   // y-sorted actors
   const list = []
-  if (w.belt?.orb) homePlate(w)
+  if (w.belt?.orb) inDark(shade, () => homePlate(w))
+  // (while the picture is held the ball is behind the two of them, in the dark with the street)
+  const held = shade && w.shot.free == null,
+    pitch = () => (w.belt?.orb || w.belt?.hunt) && drawPitch(w, o.hit)
+  if (held) inDark(shade, pitch)
   for (const s of w.shots) if (s.kind === 'yagwang' && !s.gone) printMark(w, s)
   if (w.landmark) inDark(shade, () => drawField(w, list))
   if (w.boss?.mv?.target) arenaTarget(w, w.boss, list)
@@ -199,7 +203,7 @@ export function drawWorld(w, o = {}) {
   }
   // Flying tells sit above bodies and fog, just below the return pitch.
   for (const s of w.shots) if (s.kind === 'yagwang' && !s.gone) drawThief(w, s)
-  if (w.belt?.orb || w.belt?.hunt) drawPitch(w, o.hit)
+  if (!held) inDark(shade, pitch)
   g.camera(null)
   ctx.restore()
   g.shift(0, 0)
@@ -945,17 +949,37 @@ function wardSlip(sx, sy, hits, from = 0, to = WARD.length) {
       if (ty >= from && ty < to) g.rect(X + TEARS[n][i] * 2, Y + ty * 2, 2, 2, INK)
     }
 }
+const SNAP = 0.45
 function guardWard(w, e, x, y, sc) {
   const d = e.dir
   const broken = e.guardBroken && w.time < e.guardT
-  // The torn paper is RED MASK's break animation. Other shields show only the active gold arc.
-  if (!guardUp(e, w.time) && !(broken && e.def.ward)) return
+  // The torn paper is RED MASK's break animation. Any other shield is its gold arc, and snaps.
+  const since = w.time - (e.guardT - 5)
+  if (!guardUp(e, w.time) && !(broken && (e.def.ward || since < SNAP))) return
   const sx = g.toScreenX(x + d * (e.def.w + 9) * sc),
     sy = g.toScreenY(y - e.def.h * sc * 0.6)
   const cam = drawWorld.cam
   g.camera(null)
-  if (broken) {
-    const t = w.time - (e.guardT - 5)
+  if (broken && !e.def.ward) {
+    // five lengths of the arc, thrown off the way it faced
+    const t = since
+    if (t < 0.3 || Math.floor(w.time * 30) % 2)
+      for (const rim of [2, 0])
+        for (let n = -17; n <= 17; n++) {
+          const i = Math.round(n / 7),
+            j = n - i * 7
+          const X = Math.round(sx + d * (13 - (n * n) / 22 + t * (150 - 24 * Math.abs(i)) + j * i * t * 3))
+          const Y = Math.round(sy + n + t * i * 90 + t * t * 160)
+          g.rect(
+            X - rim / 2,
+            Y - rim / 2,
+            3 + rim,
+            2 + rim,
+            rim ? INK : t < 0.08 || !j ? '#fff6e0' : '#ffd24a'
+          )
+        }
+  } else if (broken) {
+    const t = since
     if (t < 0.7) {
       if (t < 0.5 || Math.floor(w.time * 20) % 2) {
         // torn in two: one half thrown up and back, the other dropped, scraps flying
@@ -1024,7 +1048,7 @@ const bodyOf = (w, e) => ({
 })
 function drawEnemy(w, e) {
   if (e.hidden) return
-  if (w.shot?.sky?.e === e && w.shot.free != null) return drawRide(w, e, bodyOf(w, e))
+  if (w.shot?.sky?.e === e && w.shot.k) return drawRide(w, e, bodyOf(w, e))
   if (e.st === 'act' && e.kind === 'potroll') return drawPot(w, e)
   if (e.dead && !e.def.boss) {
     if (e.st === 'dead' && e.deathT > 0.4 && Math.floor(e.deathT * 20) % 2 === 0) return

@@ -286,8 +286,8 @@ export function drawPitch(w, hit = 'Z') {
       if (sweet) g.oval(x, y, r + 3, r + 3, WHITE)
       for (let i = 0; i < 4; i++)
         g.star(x + Math.cos(i * 1.57) * r, y + Math.sin(i * 1.57) * r, 3, 1, 4, 0, WHITE)
-      // the key too while it is new, as the strip's words are; then the gold ring says when
-      if (!knows(w.run, 'returns'))
+      // the key too, until the first one goes back; after that the strip and the gold ring say it
+      if (!knows(w.run, 'returns', 1))
         g.text(hit, clamp(x, w.cam.x + 37, w.cam.x + 363), Math.max(w.cam.y + 38, y - (a.staged ? 41 : 29)), {
           f: a.staged ? 'l' : 'm',
           align: 'center',

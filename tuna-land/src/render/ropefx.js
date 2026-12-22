@@ -633,6 +633,8 @@ void main() {
   float wave = 1.0 - saturate(uT * 2.6);
   float inner = (1.0 - smoothstep(0.92, 1.02, e)) * smoothstep(0.0, 0.12, uT);
   float swell = inner * (exp(-abs(e - wave) * 5.0) * 0.8 + 0.42 + 0.25 * n) * (1.0 - smoothstep(0.18, 0.75, uT));
+  // 빈 동그라미는 옅게만 일렁인다: 잡았을 때의 환함과 헷갈리지 않게
+  swell *= 0.4 + 0.6 * step(0.01, uBig);
   // 가운데에서 뻗는 빛살(많이 잡았을 때)
   float ray = pow(0.5 + 0.5 * sin(vU.y * 6.2832 * 14.0 + uT * 3.0), 3.0) * inner * uBig * (1.0 - smoothstep(0.1, 0.6, uT));
   float a = saturate(rim * 1.25 + head * 1.3 * exp(-abs(e - 1.0) * 12.0) + swell * 0.72 + ray * 0.45);

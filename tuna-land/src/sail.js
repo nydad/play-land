@@ -371,7 +371,7 @@ export class Sail {
       this.sound.empty();
       return;
     }
-    K.loop.show(d.poly, tier / 3, d.spoiled ? '#ff9ed0' : tier > 1 ? '#ffd257' : '#ffeaa0');
+    K.loop.show(d.poly, Math.max(0.1, tier / 3), d.spoiled ? '#ff9ed0' : tier > 1 ? '#ffd257' : '#ffeaa0');
     if (!d.heart) {
       this.freeze([0.04, 0.07, 0.1, 0.13][tier], [0, 0.02, 0.04, 0.06][tier]);
       this.sound.loop(tier, d.chain);

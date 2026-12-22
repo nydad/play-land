@@ -34,6 +34,7 @@ export class SailHud {
     this.was = {};
     this.pops = [];
     this.kg = 0;
+    this.top = 96; // 물 위의 글이 올라가는 끝
     this.sayT = 0;
     this.live = new Set();
   }
@@ -112,7 +113,7 @@ export class SailHud {
     const W = this.g.width;
     const p = this.g.ui.project(_v.set(x, y, z));
     o.x = Math.max(58, Math.min(W - 58, p.x));
-    o.y = Math.max(96, p.y);
+    o.y = Math.max(this.top, p.y);
     o.el.classList.toggle('east', p.x > W);
     o.el.classList.toggle('west', p.x < 0);
     for (const k of this.live) {
@@ -127,7 +128,7 @@ export class SailHud {
     const p = this.g.ui.project(_v.set(x, y, z));
     // 화면 끝에서 잘리지 않게 붙잡는다
     const px = Math.max(half, Math.min(this.g.width - half, p.x));
-    el.style.transform = `translate(${px.toFixed(1)}px,${Math.max(96, p.y - up).toFixed(1)}px) translate(-50%,-50%)`;
+    el.style.transform = `translate(${px.toFixed(1)}px,${Math.max(this.top, p.y - up).toFixed(1)}px) translate(-50%,-50%)`;
   }
 
   // v: 항해
@@ -164,6 +165,8 @@ export class SailHud {
     this.put('hearts', F ? `${F.hearts || 0}/${v.heartNeed}` : '', (s) => {
       const [n, m] = s ? s.split('/').map(Number) : [0, 0];
       this.hearts.innerHTML = Array.from({ length: m }, (_, i) => `<span class="${i < n ? 'on' : ''}">${HEART}</span>`).join('');
+      // 거인은 화면 위까지 닿는다: 막대와 숫자가 하트와 '연속' 딱지를 덮지 않게 그 밑에서 멈춘다
+      this.top = s ? this.hearts.offsetTop + 94 : 96;
     });
     if (this.sayT > 0 && (this.sayT -= dt) <= 0) this.say('', 0);
     // 물 위의 글

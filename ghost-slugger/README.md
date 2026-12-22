@@ -39,7 +39,7 @@
 | SPECIAL                       | V / I           | Y · RB        | SP                        |
 | PAUSE                         | Esc / Enter / P | Start         | II                        |
 
-메뉴는 마우스 클릭과 터치로도 고른다. 폰은 가로로 든다. 탭을 벗어나면 PAUSE가 걸린다.
+메뉴는 마우스 클릭과 터치로도 고른다. 폰은 가로로 든다. 폰에서는 싸우는 자리를 당겨 보여 준다. 거리 전체를 보려면 OPTIONS에서 PHONE VIEW를 WIDE로 바꾼다. 탭을 벗어나면 PAUSE가 걸린다.
 
 ## 도깨비공과 두 갈래 골목
 

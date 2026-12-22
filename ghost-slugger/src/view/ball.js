@@ -1,5 +1,5 @@
 import * as g from '../core/gfx.js'
-import { ZOOM, clamp, bodyH } from '../core/util.js'
+import { clamp, bodyH } from '../core/util.js'
 import { SEAMS } from '../data/seams.js'
 import { stakes } from '../sim/fork.js'
 import { coin } from './coin.js'
@@ -188,7 +188,7 @@ function crownMark(w) {
   }
   const e = h.target,
     x = e.x,
-    y = Math.max(w.cam.y + 47, e.y - e.z - bodyH(e) - 11)
+    y = Math.max(g.topOf(w, 47), e.y - e.z - bodyH(e) - 11)
   if (!w.onScreen(x)) return
   const pct = h.until == null ? 1 : clamp((h.until - w.time) / HUNT_TIME, 0, 1)
   const c = pct < 0.3 ? '#ff605b' : GOLD
@@ -238,7 +238,7 @@ export function drawPitch(w, hit = 'Z') {
       drift = a.land.y - p.y
     if (Math.abs(drift) > 18) {
       const u = p.x - 14 * a.dir,
-        v = Math.max(w.cam.y + 46, p.y - p.z - 49)
+        v = Math.max(g.topOf(w, 46), p.y - p.z - 49)
       g.text(drift < 0 ? '↑' : '↓', u, v, { f: 'l', align: 'center', c: hot ? GOLD : MINT, ol: INK })
     }
   }
@@ -288,12 +288,17 @@ export function drawPitch(w, hit = 'Z') {
         g.star(x + Math.cos(i * 1.57) * r, y + Math.sin(i * 1.57) * r, 3, 1, 4, 0, WHITE)
       // the key too, until the first one goes back; after that the strip and the gold ring say it
       if (!knows(w.run, 'returns', 1))
-        g.text(hit, clamp(x, w.cam.x + 37, w.cam.x + 363), Math.max(w.cam.y + 38, y - (a.staged ? 41 : 29)), {
-          f: a.staged ? 'l' : 'm',
-          align: 'center',
-          c: GOLD,
-          ol: INK,
-        })
+        g.text(
+          hit,
+          clamp(x, g.leftOf(w, 37), g.rightOf(w, 37)),
+          Math.max(g.topOf(w, 38), y - (a.staged ? 41 : 29)),
+          {
+            f: a.staged ? 'l' : 'm',
+            align: 'center',
+            c: GOLD,
+            ol: INK,
+          }
+        )
     }
   }
   g.ellipse(x, y, 9, 9, tint)
@@ -325,7 +330,8 @@ const kilo = (n) => (n % 1000 ? (n / 1000).toFixed(1) : n / 1000) + 'K'
 export function signpost(w) {
   const fork = w.belt.fork
   const top = upperLane(w)
-  const base = fork.right ? 323 : 10
+  // (in from the edge a phone's controls lie over)
+  const base = fork.right ? Math.min(323, 334 - g.rim.r) : Math.max(10, g.rim.l + 4)
   const t = w.time - fork.since
   // Short coloured arrows on the two tracks, clear of the slugger.
   for (const up of [true, false]) {
@@ -387,8 +393,8 @@ export function signpost(w) {
       }
     }
   }
-  const xx = clamp((w.player.x - w.cam.x) * ZOOM, 19, 461)
-  const yy = clamp((w.player.y - w.cam.y) * ZOOM + 3, 64, 262)
+  const xx = clamp(g.atX(w, w.player.x), 19, 461)
+  const yy = clamp(g.atY(w, w.player.y) + 3, 64, 262)
   const c = top ? GOLD : MINT
   g.oval(xx, yy, 19, 5, INK)
   g.oval(xx, yy, 18, 4, c)

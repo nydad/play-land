@@ -57,10 +57,10 @@ export function roadSigns(w) {
   const first = w.pickups.find((k) => onRoad(k) && !k.other)
   if (!first) return false
   const p = w.player
-  const me = (p.x - w.cam.x) * ZOOM
+  const me = g.atX(w, p.x)
   for (const k of [first, first.pair]) {
     if (!k) continue
-    const at = (k.x - w.cam.x) * ZOOM
+    const at = g.atX(w, k.x)
     // reached: the sign is out of her way before she is on it
     const seen = clamp((at - me - 12) / 30, 0, 1)
     if (!seen) continue
@@ -69,8 +69,10 @@ export function roadSigns(w) {
     const near = !k.pair || closerSeal(k, p.y)
     const len = 38 + Math.max(g.measure(line, 'm'), g.measure(r.en, 's'))
     const come = Math.max(0, 1 - k.t * 5)
-    const x = Math.round(Math.min(at - 15, W - 17 - len) + come * come * len)
-    const y = Math.round((k.y - w.cam.y) * ZOOM) - 58
+    const y = Math.round(g.atY(w, k.y)) - 58
+    // it ends where the thumbs begin, on the rows they are on
+    const edge = W - 17 - (y + SIGN_H > g.rim.ry ? g.rim.r : 0)
+    const x = Math.round(Math.min(at - 15, edge - len) + come * come * len)
     const trim = r.boss ? PRICED : GOLD
     g.alpha(seen)
     g.rect(x - 2, y - 2, len + 4, SIGN_H + 4, '#100d22')
@@ -98,8 +100,8 @@ export function treasurePop(w, f) {
   const p = w.player
   if (f.life - f.t < 0.3 && Math.floor(f.t * 20) % 2) return
   // over the words, and never up in the top bar
-  const y = Math.max(w.cam.y + (shotWord(w) ? 78 : 42), p.y - p.z - 108 - 9 * Math.min(1, f.t * 6))
-  const x = clamp(p.x + f.dx, w.cam.x + 20, w.cam.x + W / ZOOM - 20)
+  const y = Math.max(g.topOf(w, shotWord(w) ? 78 : 42), p.y - p.z - 108 - 9 * Math.min(1, f.t * 6))
+  const x = clamp(p.x + f.dx, g.leftOf(w, 20), g.rightOf(w, 20))
   g.star(x, y, 17 + 2 * Math.sin(f.t * 16), 9, 8, f.t * 1.4, f.t < 0.12 ? '#ffffff' : GOLD)
   g.ellipse(x, y, 12, 11, '#1d1433')
   // big for its first frames: the atlas has no such size, so its pictures are scaled up

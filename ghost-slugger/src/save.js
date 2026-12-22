@@ -59,7 +59,7 @@ export function defaults() {
     book: {},
     lastName: 'AAA',
     lastChar: null, // the slugger SELECT opens on
-    settings: { music: 7, sfx: 8, crt: true, shake: true, numbers: true },
+    settings: { music: 7, sfx: 8, crt: true, shake: true, numbers: true, close: true },
   }
 }
 

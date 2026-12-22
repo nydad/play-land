@@ -2,7 +2,7 @@
 // they return, even while the camera follows a new group down the street.
 import * as g from '../core/gfx.js'
 import { CHARACTERS } from '../data/characters.js'
-import { W, H, clamp, ZOOM } from '../core/util.js'
+import { W, H, clamp } from '../core/util.js'
 
 import { castSilk, rush } from './troupe.js'
 import { knows } from '../sim/words.js'
@@ -96,8 +96,8 @@ export function chargeStrip(w, p, sweet) {
           ? 'SP 1'
           : ''
   const width = Math.max(40, g.measure(label, 's') + 10)
-  const x = clamp(Math.round((p.x - w.cam.x) * ZOOM - width / 2), 2, W - width - 2)
-  const y = clamp(Math.round((p.y - w.cam.y) * ZOOM + 3), 48, H - 18)
+  const x = clamp(Math.round(g.atX(w, p.x) - width / 2), 2, W - width - 2)
+  const y = clamp(Math.round(g.atY(w, p.y) + 3), 48, H - 18)
   g.rect(x - 1, y - 1, width + 2, label ? 16 : 6, INK)
   g.rect(x, y, width, 4, drive ? '#50286a' : '#74322d')
   if (value > 0) {

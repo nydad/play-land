@@ -236,6 +236,18 @@
         box-shadow: inset 0 3px 0 #08061e55;
         transform: translateY(2px);
       }
+      /* a phone's picture runs under the controls (main.js): whoever stands there shows through */
+      #wrap.phone #pad .btns button:not(.on) {
+        background: radial-gradient(ellipse at 50% 26%,var(--veil,#3f416380),#17193180);
+        box-shadow: inset 0 2px 0 #fff2, 0 0 0 1px #0d0b1c80;
+        text-shadow: 0 1px #080611, 0 0 3px #080611, 0 0 3px #080611;
+      }
+      #wrap.phone #pad .b-a { --veil: #e1424390; }
+      #wrap.phone #pad .b-b { --veil: #6549a490; }
+      #wrap.phone #pad .b-c { --veil: #22705590; }
+      #wrap.phone #pad .b-d { --veil: #136a9490; }
+      #wrap.phone #pad .btns .b-d.charged { --veil: #bf5519a0; }
+      #wrap.phone #pad .base:not(.on) { opacity: 0.6; }
       #pad.bat-only .zone, #pad.bat-only .btns button:not(.b-a) {
         display: none;
       }

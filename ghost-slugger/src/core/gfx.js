@@ -23,13 +23,116 @@ const sz_ = (v) => (cam ? v * ZOOM : v)
 export const toScreenX = sx_
 export const toScreenY = sy_
 
+let page = null // the canvas's own context, whatever ctx is drawing on
 export function init(el) {
   canvas = el
   canvas.width = W
   canvas.height = H
-  ctx = canvas.getContext('2d', { alpha: false })
+  ctx = page = canvas.getContext('2d', { alpha: false })
   ctx.imageSmoothingEnabled = false
 }
+
+// ---------- the close-up ----------
+// A phone shows the street through a window of the picture, z times its size (view/closeup.js says
+// which), and everything over the street at its own size. The world is drawn as ever; what follows
+// it goes on a clear sheet, and main.js lays that over the window. x, y: the window's corner in the
+// world's picture. Off, it is the whole picture and nothing below changes a number.
+export const lens = { on: false, x: 0, y: 0, z: 1 }
+// what a phone's controls lie over, in screen pixels: l from the left below row ly, r from the right
+// below row ry (main.js fit)
+export const rim = { l: 0, ly: H, r: 0, ry: H }
+let glass = null
+// for the picture about to be drawn; nothing for the whole of it
+export function closeup(win) {
+  ctx = page
+  lens.on = !!win
+  lens.x = win ? win.x : 0
+  lens.y = win ? win.y : 0
+  lens.z = win ? win.z : 1
+}
+// the world is down: the rest goes on the sheet
+export function overlay() {
+  if (!lens.on) return
+  glass ||= watched(offscreen(W, H))
+  ctx = glass[1]
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.clearRect(0, 0, W, H)
+  low = 0
+}
+export const sheetOver = () => (lens.on && glass ? glass[0] : null)
+// Rows of it, from the top, with anything on them: mostly the HUD's, and laying clear ones over the
+// street costs a phone as much. Read off the sheet's own calls, since not every picture over the
+// street is drawn through this file; a call not known here counts as the whole sheet.
+let low = 0
+export const sheetRows = () => Math.min(H, Math.ceil(low))
+export function watched(sheet) {
+  const x = sheet[1]
+  const { setTransform, translate, save, restore, fillRect, drawImage } = x
+  // the transform's rows: y goes to y * down + at, or anywhere once it is turned
+  let at = 0,
+    down = 1,
+    turned = false
+  const kept = []
+  const mark = (y, h) => {
+    low = Math.max(low, turned ? H : Math.max(y * down, (y + h) * down) + at)
+  }
+  x.setTransform = function (a, b, c, d, e, f) {
+    turned = !(b === 0) // (a matrix in one piece too)
+    down = d
+    at = f
+    setTransform.apply(x, arguments)
+  }
+  x.translate = (a, b) => {
+    at += b * down
+    translate.call(x, a, b)
+  }
+  x.save = () => {
+    kept.push(at, down, turned)
+    save.call(x)
+  }
+  x.restore = () => {
+    if (kept.length) {
+      turned = kept.pop()
+      down = kept.pop()
+      at = kept.pop()
+    }
+    restore.call(x)
+  }
+  x.fillRect = (a, b, w, h) => {
+    mark(b, h)
+    fillRect.call(x, a, b, w, h)
+  }
+  x.drawImage = function (im, a, b, c, d, e, f, g, h) {
+    if (arguments.length > 5) mark(f, h)
+    else mark(b, d ?? im.height)
+    drawImage.apply(x, arguments)
+  }
+  for (const k of ['scale', 'rotate', 'transform', 'resetTransform']) {
+    const real = x[k]
+    x[k] = function () {
+      turned = true
+      real.apply(x, arguments)
+    }
+  }
+  for (const k of ['fill', 'stroke', 'strokeRect', 'fillText', 'strokeText', 'putImageData']) {
+    const real = x[k]
+    x[k] = function () {
+      low = H
+      real.apply(x, arguments)
+    }
+  }
+  return sheet
+}
+// A place in the world on the screen, for whatever is drawn over it: not rounded.
+export const atX = (w, x) => ((x - w.cam.x) * ZOOM - lens.x) * lens.z
+export const atY = (w, y) => ((y - w.cam.y) * ZOOM - lens.y) * lens.z
+// ...and back, for what the world pass hangs on the screen: the picture's column or row under a
+// screen one, and the same in the world's own units
+export const colUnder = (x) => lens.x + x / lens.z
+export const rowUnder = (y) => lens.y + y / lens.z
+export const leftOf = (w, d = 0) => w.cam.x + d + lens.x / ZOOM
+export const rightOf = (w, d = 0) => w.cam.x + (lens.x + W / lens.z) / ZOOM - d
+export const topOf = (w, d) => (lens.on ? w.cam.y + rowUnder(d * ZOOM) / ZOOM : w.cam.y + d)
 
 export function loadImage(name, url) {
   return new Promise((res, rej) => {

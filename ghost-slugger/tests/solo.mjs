@@ -440,30 +440,39 @@ try {
     window.__game.touchMode = true
     window.__game.updatePad()
   })
-  for (const [width, height] of [
-    [844, 390],
-    [915, 412],
-    [667, 375],
-    [568, 320],
-    [640, 265],
-    [740, 304],
-    [1024, 768],
-    [1366, 1024],
-    [1170, 532],
-    [960, 540],
+  // On a phone the picture runs under the two sides by at most 40 and 56 px, below the HUD and never
+  // under II, and the street comes close up; on anything bigger nothing touches it.
+  for (const [width, height, phone] of [
+    [844, 390, true],
+    [915, 412, true],
+    [667, 375, true],
+    [568, 320, true],
+    [640, 265, true],
+    [740, 304, true],
+    [1024, 768, false],
+    [1366, 1024, false],
+    [1170, 532, false],
+    [960, 540, true],
   ]) {
     await page.setViewportSize({ width, height })
-    const failures = await page.evaluate(async () => {
+    const failures = await page.evaluate(async (phone) => {
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       const rect = (q) => document.querySelector(q).getBoundingClientRect()
       const c = rect('#c')
       const bad = []
       const lumps = []
       const overlap = (u, v) => u.left < v.right && u.top < v.bottom && v.left < u.right && v.top < u.bottom
+      const g = window.__game
+      if (g.phone !== phone || g.scene.up(g) !== phone) bad.push('phone')
+      const under = (id, d) =>
+        phone &&
+        id !== '.pause' &&
+        d.top > c.top + (64 * c.height) / 270 &&
+        (id === '.base' ? d.right <= c.left + 41 : d.left >= c.right - 57)
       for (const id of ['.b-a', '.b-b', '.b-c', '.b-d', '.pause', '.base']) {
         const d = rect('#pad ' + id)
         if (
-          overlap(c, d) ||
+          (overlap(c, d) && !under(id, d)) ||
           lumps.some((a) => overlap(d, a)) ||
           d.left < 0 ||
           d.top < 0 ||
@@ -475,10 +484,12 @@ try {
         lumps.push(d)
       }
       return bad
-    })
+    }, phone)
     assert.deepEqual(failures, [], 'virtual controls ' + width + 'x' + height)
   }
-  console.log('PASS  Ten phone and tablet sizes, every button at least 44 px and outside the fight')
+  console.log(
+    'PASS  Ten phone and tablet sizes, every button at least 44 px and clear of the HUD and the fight'
+  )
   await page.locator('#pad .b-a').tap({ timeout: 4000 })
   await tick(2)
   assert.equal(await page.evaluate(() => window.__game.scene.w.player.st), 'atk')

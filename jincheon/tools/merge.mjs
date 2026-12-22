@@ -1,0 +1,7 @@
+// Is a merged card worth taking?   ONLY=maw,wild node tools/merge.mjs [nights=6] [heat=4]
+// The same nights with both halves held, then with the merge on top.
+import { createNight } from '../src/sim/sim.js'; import { createBot } from '../src/sim/bot.js'; import { CARDS } from '../src/sim/data.js';
+const [n = 6, heat = 4] = process.argv.slice(2).map(Number), only = process.env.ONLY?.split(',');
+function night(seed, held) { const sim = createNight({ seed, heat }), s = sim.state; for (const k of held) s.cards[k] = 1; for (const k of held) if (CARDS[k].put) for (const x of [3.5, 6.5]) { s.phase = 'put'; s.put = k; s.pend = 1; for (let y = 6; y < 14 && !sim.put(x, y); y += 0.5); } s.phase = 'run'; s.put = null; s.pend = 0; const bot = createBot(sim, 'expert', seed); let g = 0; while (s.phase !== 'lost' && s.phase !== 'dawn' && g++ < 30 * 60 * 9) { bot.tick(); sim.step(); sim.drain(); } return s; }
+const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+for (const [k, c] of Object.entries(CARDS)) { if (!c.of || only && !only.includes(k)) continue; const seeds = Array.from({ length: n }, (_, i) => i + 1), a = seeds.map(q => night(q, c.of)), b = seeds.map(q => night(q, [...c.of, k])), f = r => `${mean(r.map(s => s.t)).toFixed(0)}s dawn ${r.filter(s => s.phase === 'dawn').length}/${n} best ${mean(r.map(s => s.stats.best)).toFixed(0)}`; console.log(k.padEnd(8), 'halves', f(a), '| merged', f(b)); }

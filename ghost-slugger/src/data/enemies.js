@@ -411,7 +411,7 @@ Object.assign(ENEMIES, {
 // the boss); the late threat is in shorter tells, more attack tokens and fuller rooms. The six
 // variants and the mid-bosses made ordinary rooms deadlier, mostly for a beginner: damage came
 // down about a tenth from STAGE 2 to pay for them (BALANCE.md). HP came down from STAGE 2 too
-// (x2.85 by STAGE 6, was x3.4) once a plain charm proc only chips a street regular (procs.js).
+// (x2.85 by STAGE 6, was x3.4) when charms stopped finishing street regulars (sim/loaded.js).
 export const STAGE_SCALE = [
   { hp: 1, dmg: 1.15, speed: 1, tell: 0.96 },
   { hp: 1.26, dmg: 1.3, speed: 1.03, tell: 0.9 },

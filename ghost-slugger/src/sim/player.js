@@ -36,6 +36,7 @@ import { startFall } from './knockdown.js'
 import { clamp, approach, bodyW, VW } from '../core/util.js'
 import { cutKite } from './daljip.js'
 import { spearTip, counterOpen, setCounter, COUNTER_SET, COUNTER_TELL, COUNTER_LATE } from './marks.js'
+import { batGrow } from './loaded.js'
 import { onBase, runningAttack, followThrough } from './hit-run.js'
 import { blankFrame } from '../core/input.js'
 import { CHARACTERS } from '../data/characters.js'
@@ -1850,7 +1851,9 @@ function letFly(w, p, dir, suplex = false, spun = false, sup = false) {
   // and scores like ten jabs. The body then bowls the lane (procs.js flyHit).
   const base = twin ? 72 : sup ? 36 : suplex ? 22 : spun ? 20 : 16
   const share = twin ? 0.95 : sup ? 0.6 : THROW_BITE
-  const bite = w.belt && !e.def.boss && !e.bounty ? (e.hp * share) / (w.b.dmg * w.b.throwMul) : 0
+  // (the share is of its life, so the bat's growth by STAGE, sim/loaded.js batGrow, comes off it)
+  const mul = w.b.dmg * w.b.throwMul * batGrow(w, e, { kind: 'throw' })
+  const bite = w.belt && !e.def.boss && !e.bounty ? (e.hp * share) / mul : 0
   if (w.belt) w.score(THROW_SCORE)
   w.hit(e, {
     spent: sup,

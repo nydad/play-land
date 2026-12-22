@@ -6,6 +6,7 @@ import { FLOOR, FLOOR_BOTTOM, STAGES } from '../data/stages.js'
 import { serve } from '../data/food.js'
 import { startFall } from './knockdown.js'
 import { guardUp } from './marks.js'
+import { regular, charmHit, batGrow, load, sentPower } from './loaded.js'
 import { spreadCrowd } from './crew.js'
 import { duelDamage } from './duel.js'
 import {
@@ -678,6 +679,7 @@ export class World {
   }
   // ---------- damage: player -> enemy ----------
   // info: {dmg, kind, dir, launch:[vx,vz], kb, stun, hs, proc, crit, breaks, color, spark}
+  // sent: it has met a ghost a charm had lit (loaded.js), and sends it off whatever it weighs
   targetable(e) {
     return !e.dead && !e.gone && !e.ally && !(e.inv > 0) && !e.hidden && e.st !== 'enter' && e.st !== 'getup'
   }
@@ -686,7 +688,7 @@ export class World {
     const p = this.player
     const direct = !info.proc
     // the SPECIAL, batted bodies and wall splats are procs for the combo rules but still land hard
-    const juice = direct || info.juice || info.kind === 'special' || info.kind === 'fly'
+    const juice = direct || info.juice || info.sent || info.kind === 'special' || info.kind === 'fly'
     let dmg = info.dmg * this.b.dmg
     // every swing of the bat: the combo, the CHARGE and the air swing
     if (info.kind === 'bat' || info.kind === 'charge' || info.kind === 'air') dmg *= this.b.batMul
@@ -758,7 +760,32 @@ export class World {
     if (info.breaks && e.def.shield && !(e.guardBroken && this.time < e.guardT)) this.breakGuard(e)
     if (e.affix?.has('iron') && !info.proc) dmg *= 0.7
     if (this.belt && e.def.boss) dmg = duelDamage(this, e, info, dmg)
-    dmg = Math.max(1, Math.round(dmg))
+    // a fire or a twister bites in small ticks: on the street what rounding leaves over goes into
+    // the next one, so they add up to the number on the card
+    if (info.tick && regular(this, e)) {
+      const due = dmg + (e.tickOwe || 0)
+      dmg = Math.max(1, Math.round(due))
+      e.tickOwe = Math.max(-1, due - dmg)
+    }
+    // the bat and the bodies it sends grow with the streets. `own`: the hit without that, for what
+    // the body lands on the next one with (it grows there) and for the score.
+    const grow = batGrow(this, e, info)
+    const own = Math.max(1, Math.round(dmg))
+    dmg = Math.max(1, Math.round(dmg * grow))
+    if (dmg < e.hp && regular(this, e)) {
+      // a HOME RUN let go on the SWEET SPOT is a K.O. on anything light, on every STAGE
+      const gone = info.homer && info.crit && info.kind === 'charge' && !e.elite && !e.def.heavy
+      if (info.sent || gone) dmg = e.hp
+    }
+    // a charm never finishes one: it leaves it lit for the bat
+    if (dmg >= e.hp && charmHit(info) && regular(this, e)) {
+      if (load(this, e, info)) {
+        if (info.zap) procs.zapped(this, e)
+        return true
+      }
+      // already on its way off the bat: it is out, and flies on as it was hit
+      info = { ...info, launch: null }
+    }
     e.hp -= dmg
     // a white pop for the first frame of the freeze only; the rest of it shows the hit pose
     e.flash = 0.034
@@ -816,7 +843,7 @@ export class World {
     if (e.raid && (direct || info.combo)) e.raid = false
     if (direct || info.combo) {
       this.addCombo()
-      this.score(10 + dmg)
+      this.score(10 + own)
       const mastery =
         info.kind === 'charge' || info.kind === 'throw' || info.precise || info.kind === 'reflect'
       const energy = mastery ? 9 : info.kind === 'fly' || info.kind === 'air' ? 3 : info.fin ? 2 : 1
@@ -883,7 +910,9 @@ export class World {
       const sweet = info.crit && info.kind === 'charge'
       if (layer < 2 && !(lethal && info.homer)) {
         const o = {
-          pitch: step * (BAT_PITCH[p.sheet] || 1) * (0.97 + this.fxr.next() * 0.06),
+          pitch: info.sent
+            ? 2 ** (Math.min(8, info.row * 2) / 12) // a row of loaded ones climbs a note at a time
+            : step * (BAT_PITCH[p.sheet] || 1) * (0.97 + this.fxr.next() * 0.06),
           gap: layer ? 0 : 0.03,
           delay: layer * 0.012,
         }
@@ -894,20 +923,22 @@ export class World {
               ? 'sweetcrack'
               : info.counter
                 ? 'crack'
-                : info.atk?.sound
-                  ? info.atk.sound
-                  : info.fin || info.kind === 'special'
-                    ? 'crack'
-                    : info.kind === 'air' || info.kind === 'fly'
-                      ? 'heavy'
-                      : 'hit',
+                : info.sent
+                  ? 'sent'
+                  : info.atk?.sound
+                    ? info.atk.sound
+                    : info.fin || info.kind === 'special'
+                      ? 'crack'
+                      : info.kind === 'air' || info.kind === 'fly'
+                        ? 'heavy'
+                        : 'hit',
           o
         )
       }
       // a SWEET SPOT and a COUNTER have a sound of their own (above, and street.js)
       if (crit && !sweet && !info.counter) this.sfx('crit')
     }
-    if (!info.recoil) this.react(e, info, dir, dmg)
+    if (!info.recoil) this.react(e, info, dir, dmg, own)
     if (info.zap) procs.zapped(this, e)
     // charms fire on the killing blow too: the corpse is skipped by every effect that deals damage
     if (e.hp <= 0) this.kill(e, info)
@@ -936,7 +967,7 @@ export class World {
     e.vx = 0
     this.releaseToken(e)
   }
-  react(e, info, dir, dmg) {
+  react(e, info, dir, dmg, own = dmg) {
     const boss = e.def.boss
     e.hop = false
     if (e.reel) e.reel = null
@@ -964,9 +995,9 @@ export class World {
       return
     }
     if (info.proc && !info.launch && info.kind !== 'fly') return
-    const armored =
-      (e.def.heavy && e.st === 'tell' && !info.breaks && info.kind !== 'special') || e.st === 'grabbed'
-    if (e.st === 'grabbed') return
+    // a blow to a ghost in her hands leaves it there, unless a charm has lit it: a knee sends that one
+    if (e.st === 'grabbed' && !info.sent) return
+    const armored = e.def.heavy && e.st === 'tell' && !info.breaks && info.kind !== 'special'
     // Its recovery is the batter's opening, and her charms go off by themselves (AFTERIMAGE a second
     // after every roll): their blasts hurt an armoured ghost there but never throw it clear of her.
     const open = e.def.heavy && e.st === 'rec'
@@ -1011,14 +1042,23 @@ export class World {
       if (e.juggle >= cap) e.vz = Math.min(e.vz, 0)
       if (info.spike && e.z > 4) e.vz = -320
       e.fly =
-        info.fin || (this.belt && info.counter) || info.kind === 'throw' || info.kind === 'special'
+        info.fin ||
+        info.sent ||
+        (this.belt && info.counter) ||
+        info.kind === 'throw' ||
+        info.kind === 'special' ||
+        // dominoes: what a clean drive puts out flies on and bowls the next (its own hits are plain,
+        // so it goes one deep)
+        (info.body && info.breaks && e.hp <= 0 && regular(this, e))
           ? {
               by: info.kind,
               hits: new Set([e]),
               swingFrame: info.swingFrame,
-              power: dmg,
+              power: info.sent ? sentPower(own) : own,
               owner: 'p',
               sweet: info.homer && info.crit,
+              clean: !!info.sent,
+              school: info.sent ? e.loadC : undefined,
             }
           : e.fly
       // LINE DRIVE: batted bodies leave faster
@@ -1054,8 +1094,10 @@ export class World {
     this.stats.kills++
     this.run.kills++
     this.score(e.def.pts * (e.elite ? 2 : 1))
+    // on the street a little each: there are more of them than there were, and the ones a charm used
+    // to finish for nothing are hers now (loaded.js). A boss's crowd is worth what it was.
     if (info.kind !== 'special' && !info.spent && !(this.belt && info.kind === 'proc'))
-      this.spirit(this.belt ? 4 : 10)
+      this.spirit(!this.belt ? 10 : regular(this, e) ? 3 : 4)
     if (e.type !== 'twinlet') this.hordeKO++
     if (this.b.has.has('heart')) this.heal(1)
     // CLUB SEIZED reads how a boss went down (sim/arcade.js bossFeats)
@@ -1076,16 +1118,21 @@ export class World {
         this.enemies.push(m)
         this.addFx({ type: 'puff', x: m.x, y: m.y, z: 30, life: 0.35, color: '#9affc8' })
       }
-    if (e.st !== 'air') {
+    if (info.ash) {
+      // a loaded one nobody touched: it falls to ash where it stands (view/loaded.js)
+      e.st = 'dead'
+      e.ash = true
+      e.vx = e.t = 0
+    } else if (e.st !== 'air') {
       e.st = 'air'
       e.vx = (info.dir ?? 1) * 140
       e.vz = 160
       e.t = 0
     }
     e.deathT = 0
-    e.frame = e.def.hit?.[2] ?? e.frame
+    if (!e.ash) e.frame = e.def.hit?.[2] ?? e.frame
     // a HOME RUN and a named foe go down to their own sound (homeRun, bounty.js bountyDeath)
-    if (!info.homer && !e.bounty) this.sfx('die')
+    if (!info.homer && !e.bounty) this.sfx(e.ash ? 'ash' : 'die')
     // coins
     const coin = e.elite ? 3 : e.bonus ? 1 : this.rng.chance(0.3) ? 1 : 0
     for (let i = 0; i < coin; i++) this.drop(e.x, e.y, 'coins')
@@ -1198,7 +1245,10 @@ export class World {
     // A late wave can approach from three angles in the open. At a wall
     // leave the third body circling until a place opens or the player escapes.
     const atWall = Math.min(p.x - this.left, this.right - p.x) < 42
-    return this.tokens.melee < (atWall ? Math.min(2, this.cap.melee) : this.cap.melee)
+    // The street's crowds from STAGE 4 on send one more at a time: that answers the grown bat (loaded.js)
+    // where more bodies on the screen only gave her more to throw.
+    const cap = this.cap.melee + (this.belt && !this.arena && this.stage >= 3 ? 1 : 0)
+    return this.tokens.melee < (atWall ? Math.min(2, cap) : cap)
   }
   takeToken(e, kind) {
     if (e.token) return true
@@ -1641,11 +1691,12 @@ export class World {
   liveEnemies() {
     return this.enemies.filter((e) => !e.dead && !e.gone && e.st !== 'enter' && !e.ally)
   }
-  nearest(x, y, exclude, range = 999) {
+  // charm: it looks for work a charm can still do, so past a loaded ghost
+  nearest(x, y, exclude, range = 999, charm = false) {
     let best = null,
       bd = range
     for (const e of this.enemies) {
-      if (e.dead || e === exclude || e.ally || (exclude && exclude.has?.(e))) continue
+      if (e.dead || e === exclude || e.ally || (exclude && exclude.has?.(e)) || (charm && e.loaded)) continue
       const d = Math.hypot(e.x - x, (e.y - y) * 2)
       if (d < bd) {
         bd = d

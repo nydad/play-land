@@ -54,10 +54,10 @@ test('a charm going off by itself does not throw an armoured ghost out of its re
   assert.ok(w.hit(e, blast))
   assert.ok(e.hp < hp, 'the blast still hurts')
   assert.deepEqual([e.st, e.t, e.z, !!e.owed], ['rec', 0.27, 0, false])
-  // it kills there all the same
+  // the one that would finish it lights it there all the same (sim/loaded.js)
   e.hp = 1
   w.hit(e, blast)
-  assert.ok(e.dead)
+  assert.ok(!e.dead && e.loaded > 0 && e.st === 'hurt')
   // on its feet, or light, it is blown away as ever
   const up = caught()
   up.e.st = 'move'

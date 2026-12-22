@@ -33,6 +33,7 @@ import { drawField } from './ballpark.js'
 import { drawDevice } from './devices.js'
 import { drawDirection } from './corners.js'
 import { drawPassSign } from './passage.js'
+import { drawLoaded, drawAsh, loadedFlash, sentColor } from './loaded.js'
 import { drawStreet } from './streetscape.js'
 import { drawPickup, floorGear } from './pickups.js'
 import { hudBoxes, showMod } from './hud.js'
@@ -1050,7 +1051,7 @@ function drawEnemy(w, e) {
   if (e.hidden) return
   if (w.shot?.sky?.e === e && w.shot.k) return drawRide(w, e, bodyOf(w, e))
   if (e.st === 'act' && e.kind === 'potroll') return drawPot(w, e)
-  if (e.dead && !e.def.boss) {
+  if (e.dead && !e.def.boss && !e.ash) {
     if (e.st === 'dead' && e.deathT > 0.4 && Math.floor(e.deathT * 20) % 2 === 0) return
   }
   // No bat reaches it while it gets up, nor for a beat after (sim World.targetable): it flickers
@@ -1060,6 +1061,8 @@ function drawEnemy(w, e) {
   const { sc, z } = bodyProjection(w, e)
   const x = e.x,
     y = e.y - z - (e.bob || 0) / ZOOM
+  if (e.ash) return drawAsh(w, e, key, x, y, sc)
+  if (e.loaded && !e.dead) return drawLoaded(w, e, key, x, y, sc, draws)
   if (e.def.daljip) festivalTrail(w, e)
   if (w.play?.kind === 'banner' && e.standard) standard(w, e, sc)
   // Short speed lines converge on the actual batted body. Keep the contact frame clear.
@@ -1070,9 +1073,7 @@ function drawEnemy(w, e) {
       ? '#ff4424'
       : e.fly.sweet
         ? '#ffcf3f'
-        : e.fly.by === 'charge'
-          ? '#5ef0ff'
-          : '#fff6e0'
+        : sentColor(e.fly) || (e.fly.by === 'charge' ? '#5ef0ff' : '#fff6e0')
     const h = y - 26
     for (const j of [-1, 0, 1]) {
       const span = length * (j === 0 ? 1 : 0.67)
@@ -2158,6 +2159,9 @@ function drawFx(w) {
       case 'fault':
         fault(f, k)
         break
+      case 'loaded':
+        loadedFlash(f, k)
+        break
       case 'spark': {
         // (a HOME RUN has its one star behind the bodies while the picture is held: view/shot.js)
         if (w.shot && w.shot.free == null) break
@@ -2690,8 +2694,8 @@ function drawTarget(w, t) {
 
 // ---------------- BLACKOUT ----------------
 // The lights are out: the floor is dark but for a pool round the player, edged in a dither.
-// What stays readable over the dark: every ghost's eyes, anyone winding up or just hit, shots,
-// warnings on the floor and the stall.
+// What stays readable over the dark: every ghost's eyes, anyone winding up or just hit, a ghost a
+// charm has lit, shots, warnings on the floor and the stall.
 let darkC = null
 const maskCache = {}
 function lightMask(r) {
@@ -2747,7 +2751,8 @@ function drawBlackout(w) {
   for (const e of w.enemies) {
     if (e.dead || e.hidden) continue
     const near = Math.hypot(e.x - p.x, (e.y - p.y) * 1.6) < 50
-    if (e.mid || (!near && (e.st === 'tell' || e.st === 'act' || e.flash > 0 || e.def.boss))) {
+    // a loaded one is a light of its own
+    if (e.mid || (!near && (e.st === 'tell' || e.st === 'act' || e.flash > 0 || e.def.boss || e.loaded))) {
       drawEnemy(w, e)
       // a MID BOSS up close is taller than her pool, so it is drawn over the dark, and so over her:
       // she goes back in front of it, or her outline does when she stands behind it

@@ -143,9 +143,9 @@ export function pendingLessons(save, char) {
   return list
 }
 
-// Two of a rookie's own lines are read once per profile (bankLessons), not once a night: the
-// CHARGE and the SPECIAL.
-const BASICS = ['charge', 'special']
+// Lines read once per profile (bankLessons), not once a night: a rookie's CHARGE and SPECIAL, and
+// what a glowing ghost is for (sim/loaded.js), which an older profile has not met either.
+const BASICS = ['charge', 'special', 'loaded']
 
 // newRun: which night this is, and what it may teach. DAILY teaches nothing.
 export function setupNight(run, save, o = {}) {
@@ -343,13 +343,16 @@ export function teachTip(w, k, o = {}) {
   if (since < TEACH.soon) return null
   if (l.busyAt != null && l.clock - l.busyAt < TEACH.settle) return null
   const next = nextLine(w, l, rookie)
-  if (!next || (since < TEACH.gap && next !== 'dodge' && next !== 'special')) return null
+  // these answer something happening now, so they do not wait out the minute
+  if (!next || (since < TEACH.gap && !['dodge', 'special', 'loaded'].includes(next))) return null
   // a set piece's line read a moment ago holds a combo lesson, not a rookie's survival line
   if (lessonDef(next) && l.lastHow != null && l.clock - l.lastHow < TEACH.gap) return null
-  // a reflectable shot is the lesson, the opening three stand in a row for the CHARGE, and a
-  // crowd that never thins is what the SPECIAL is for; everything else waits for an open street
+  // a reflectable shot is the lesson, and so is a ghost that glows; the opening three stand in a
+  // row for the CHARGE, and a crowd that never thins is what the SPECIAL is for; everything else
+  // waits for an open street
   const crowded = next === 'special' && l.clock - l.full > TEACH.crowd
-  if (next !== 'reflect' && !crowded && !opening(w) && !clearAround(w, TEACH.lull)) return null
+  if (next !== 'reflect' && next !== 'loaded' && !crowded && !opening(w) && !clearAround(w, TEACH.lull))
+    return null
   l.on = { id: next, vis: 0, seen: l.clock }
   return showLine(w, l, keys, sweet)
 }
@@ -393,6 +396,15 @@ function nextLine(w, l, rookie) {
     w.shots.some((s) => s.owner !== 'p' && s.reflect && !s.gone)
   )
     return 'reflect'
+  // a charm has just lit one, on any profile that has not read this yet. One already sent off does
+  // not hold it back: the first is mostly the next jab of a string, and nobody meant it.
+  if (
+    run.basics &&
+    !run.basics.loaded &&
+    shown.loaded == null &&
+    w.enemies.some((e) => e.loaded && !e.dead && w.onScreen(e.x, 12))
+  )
+    return 'loaded'
   // one combo branch per district, never in its first block or during a set piece
   if (!b || w.arena || w.boss || b.index < 1 || w.stage < (run.lessonFrom ?? 0)) return null
   if (l.district?.[w.stage] || b.fork || b.orb || b.hunt) return null
@@ -413,6 +425,7 @@ function retired(w, id) {
   if (id === 'dodge') return l.dodge
   if (id === 'reflect') return l.reflect
   if (id === 'special') return run.tally.spells > 0 || run.tally.greatSpells > 0
+  if (id === 'loaded') return l.shown?.loaded != null && run.tally.sent > 0
   return false
 }
 function lineOf(w, id, k, sweet) {
@@ -433,5 +446,6 @@ function lineOf(w, id, k, sweet) {
   if (id === 'dodge') return { id, text: k.c === 'DODGE' ? 'DODGE' : k.c + '  DODGE', tone: 'cyan' }
   if (id === 'reflect') return { id, text: k.a + '  JUST HIT', tone: 'cyan' }
   if (id === 'special') return { id, text: k.d + '  SPECIAL', tone: 'cyan' }
+  if (id === 'loaded') return { id, text: '빛나면 날려라', tone: 'cyan' }
   return null
 }

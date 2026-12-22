@@ -1,4 +1,4 @@
-// Reading pays more than mashing: the COUNTER on the flash, charms that answer deliberate verbs,
+// Reading pays more than mashing: the COUNTER on the flash, one number for a charm on every street,
 // throws that bowl the lane, the JUST return, the HOME RUN line drive and a gentler STAGE 1.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -7,19 +7,9 @@ import { blankFrame } from '../src/core/input.js'
 import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
 import { setCounter, FLASH_TIME, COUNTER_SET } from '../src/sim/marks.js'
-import {
-  dmgMul,
-  deliberate,
-  PLAIN,
-  STREET,
-  perfectDodge,
-  reflect,
-  kunai,
-  onKill,
-  wisp,
-  flyHit,
-} from '../src/sim/procs.js'
+import { dmgMul, procScale, perfectDodge, reflect, kunai, wisp, flyHit } from '../src/sim/procs.js'
 import { feedBall } from '../src/sim/ball.js'
+import { STREET } from '../src/data/charms.js'
 import { impactDamage } from '../src/sim/damage.js'
 
 const tap = { a: true, pa: true }
@@ -71,25 +61,20 @@ test('walking in along the street is no COUNTER; stepping lanes and swinging tow
   }
 })
 
-test('charms answer the batter: PLAIN off a plain hit, STREET off a deliberate one, in full on a boss', () => {
+test('a charm has one number on the street whatever set it off, and takes the STAGE on a named foe', () => {
   const w = new StreetWorld(new Run({ seed: 3, char: 'danbi', arcade: true }))
+  w.room.stage = 5
   const regular = { def: {}, x: 0, y: 0 }
   const boss = { def: { boss: true }, x: 0, y: 0 }
   const lieutenant = { def: {}, bounty: true, x: 0, y: 0 }
-  assert.ok(PLAIN < STREET && STREET < 1)
-  assert.equal(dmgMul(w, regular, { kind: 'proc', plain: true }), PLAIN)
-  assert.equal(dmgMul(w, regular, { kind: 'proc', plain: false }), STREET)
-  // no `plain` at all: an item, a stove or the ball, not a charm
-  assert.equal(dmgMul(w, regular, { kind: 'proc' }), 1)
-  for (const plain of [true, false]) {
-    assert.equal(dmgMul(w, boss, { kind: 'proc', plain }), 1)
-    assert.equal(dmgMul(w, lieutenant, { kind: 'proc', plain }), 1)
-  }
+  // off a mashed jab, a COUNTER or a roll: the hit carries no tier any more
+  for (const how of [{}, { plain: true }, { plain: false }])
+    assert.equal(dmgMul(w, regular, { kind: 'proc', charm: true, ...how }), STREET)
+  for (const e of [boss, lieutenant]) assert.equal(dmgMul(w, e, { kind: 'proc', charm: true }), procScale(w))
+  // an item, a stove or the ball is no charm
+  for (const e of [regular, boss]) assert.equal(dmgMul(w, e, { kind: 'proc' }), 1)
   w.arena = true
-  assert.equal(dmgMul(w, regular, { kind: 'proc', plain: true }), 1)
-  for (const info of [{ counter: true }, { precise: true }, { kind: 'charge' }, { kind: 'throw' }])
-    assert.equal(deliberate({ kind: 'bat', ...info }), true)
-  assert.equal(deliberate({ kind: 'bat', fin: true }), false)
+  assert.equal(dmgMul(w, regular, { kind: 'proc', charm: true }), procScale(w))
 })
 
 test('a throw takes almost half of what is left and bowls everyone in the lane', () => {
@@ -113,58 +98,34 @@ test('a throw takes almost half of what is left and bowls everyone in the lane',
   assert.ok(p.hp > 0)
 })
 
-// the cut is made where the shot lands: a plain wisp is cut on a regular, never on a lieutenant
-test('a plain wisp flies smaller and is cut on a street regular, not on a lieutenant', () => {
-  const dealt = {}
-  for (const bounty of [false, true])
-    for (const plain of [false, true]) {
-      const { w, add, step } = lab()
-      const e = add(60, 'talgwi', { st: 'move', cd: 30, hp: 900, max: 900, bounty })
-      wisp(w, e.x, e.y, 20, 20, plain)
-      const s = w.shots.at(-1)
-      assert.equal(s.plain, plain)
-      assert.equal(s.r, plain ? 4 : 6)
-      for (let i = 0; i < 90 && e.hp === e.max; i++) step()
-      dealt[bounty + ':' + plain] = e.max - e.hp
-    }
-  const ratio = (b) => dealt[b + ':true'] / dealt[b + ':false']
-  assert.ok(Math.abs(ratio(false) - PLAIN / STREET) < 0.02, JSON.stringify(dealt))
-  assert.ok(Math.abs(ratio(true) - 1) < 0.02, JSON.stringify(dealt))
+// the share is taken where the shot lands, so one shot is worth more to a lieutenant than to the crowd
+test('a wisp is one size, and deals its card on a regular and the STAGE on a lieutenant', () => {
+  for (const bounty of [false, true]) {
+    const { w, add, step } = lab()
+    w.room.stage = 5
+    const e = add(60, 'talgwi', { st: 'move', cd: 30, hp: 900, max: 900, bounty })
+    wisp(w, e.x, e.y, 20, 20)
+    assert.equal(w.shots.at(-1).r, 6)
+    for (let i = 0; i < 90 && e.hp === e.max; i++) step()
+    assert.equal(e.max - e.hp, Math.round(20 * (bounty ? procScale(w) : STREET)))
+  }
 })
 
-test('KUNAI off a string roll is plain; off a set roll or a JUST DODGE it is not', () => {
-  for (const [rollSet, perfected, plain] of [
-    [0, false, true],
-    [1, false, false],
-    [0, true, false],
+test('KUNAI are the same two blades off any roll', () => {
+  for (const [rollSet, perfected] of [
+    [0, false],
+    [1, false],
+    [0, true],
   ]) {
     const { w, p } = lab()
     Object.assign(p, { rollSet, perfected })
     kunai(w, p)
     assert.deepEqual(
-      w.shots.slice(-2).map((s) => s.plain),
-      [plain, plain]
-    )
-  }
-})
-
-test('a kill keeps the plainness of what made it: WILL-O from a plain shot is plain', () => {
-  for (const [info, plain] of [
-    [{ kind: 'proc', plain: true }, true],
-    [{ kind: 'proc' }, true],
-    [{ kind: 'proc', plain: false }, false],
-    [{ kind: 'bat', precise: true }, false],
-    [{ kind: 'fly', breaks: true }, false],
-  ]) {
-    const { w, add } = lab()
-    w.b.has.add('willo')
-    const e = add(40, 'talgwi', { st: 'move', burn: 1 })
-    onKill(w, e, info)
-    const made = w.shots.filter((s) => s.kind === 'wisp')
-    assert.equal(made.length, 3)
-    assert.ok(
-      made.every((s) => s.plain === plain),
-      JSON.stringify(info)
+      w.shots.slice(-2).map((s) => [s.dmg, s.loads, s.charm]),
+      [
+        [10, true, undefined],
+        [10, true, undefined],
+      ]
     )
   }
 })

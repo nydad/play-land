@@ -2,6 +2,12 @@
 // TAEJIN's third). The swing that ends the string holds 8f, and the hit that knocks a ghost out
 // holds 2f more.
 export function contactPause(info, crit, lethal) {
+  // a loaded ghost goes off like a clean hit, whatever sent it; down a row of them only the first
+  // body on body holds the street (loaded.js)
+  if (info.sent) {
+    const n = contactPause({ ...info, sent: false }, crit, lethal)
+    return info.kind !== 'fly' ? Math.max(n, 8) : info.row > 1 ? 0 : n
+  }
   const a = info.atk
   const ko = lethal ? 2 : 0
   if (info.kind === 'fly') return info.wall ? 5 : 2

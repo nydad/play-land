@@ -56,16 +56,16 @@ test('bait the general into the marked door to improve a single opening', () => 
   assert.equal(v.boss.hp, v.boss.max)
   const strike = { kind: 'charge', crit: true }
   const e = w.boss
-  // a read opening lays the boss open to everything (GUARD.read)
+  // a read opening lays the boss open to everything (GUARD.read), an aimed blow most (GUARD.aimed)
   assert.equal(duelDamage(w, e, { kind: 'proc' }, 12), 12 * GUARD.read)
   assert.ok(!e.opening.spent)
   const bonus = duelDamage(w, e, strike, 24),
     vs = duelDamage(v, v.boss, strike, 24)
-  assert.ok(bonus > vs && vs > 24 * GUARD.read)
-  assert.equal(duelDamage(w, e, strike, 24), 24 * GUARD.read)
+  assert.ok(bonus > vs && vs > 24 * GUARD.aimed)
+  assert.equal(duelDamage(w, e, strike, 24), 24 * GUARD.aimed)
   assert.equal(w.run.tally.punishes, 1)
   const r = copy(w)
-  assert.equal(duelDamage(r, r.boss, strike, 24), 24 * GUARD.read)
+  assert.equal(duelDamage(r, r.boss, strike, 24), 24 * GUARD.aimed)
   assert.ok(r.boss.opening.spent)
 })
 test('a committed boss guards the front, a timed finish and a flank both get through', () => {

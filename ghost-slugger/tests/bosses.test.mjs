@@ -43,6 +43,7 @@ test('a boss on its feet shrugs off loose swings; its own counter lays it open',
   e.opening = { cue: 'ram', extra: false, spent: true }
   assert.equal(duelDamage(w, e, { kind: 'bat' }, 100), 100 * GUARD.read)
   assert.ok(GUARD.read / GUARD.guard >= 3)
+  assert.equal(duelDamage(w, e, { kind: 'bat', precise: true }, 100), 100 * GUARD.aimed)
 })
 
 test('a boss whose move landed gloats with its guard down until the next one', () => {
@@ -64,16 +65,16 @@ test('a boss whose move landed gloats with its guard down until the next one', (
     assert.ok(e.moveCd > 1, 'stage ' + stage + ' ' + e.moveCd)
     assert.equal(duelDamage(w, e, { kind: 'bat' }, 100), 100 * gloatOf(e))
     assert.ok(gloatOf(e) > guardOf(e) * 1.3)
-    // an aimed one bites as hard as on a READ, and never less than a loose one
+    // an aimed one bites as hard as on a READ, a loose one never harder than there
     for (const aimed of [
       { kind: 'bat', precise: true },
       { kind: 'charge' },
       { kind: 'throw' },
       { kind: 'bat', counter: true },
     ])
-      assert.equal(duelDamage(w, e, aimed, 100), 100 * Math.max(GUARD.read, gloatOf(e)))
+      assert.equal(duelDamage(w, e, aimed, 100), 100 * GUARD.aimed)
     assert.ok(duelDamage(w, e, { kind: 'item' }, 100) >= duelDamage(w, e, { kind: 'bat' }, 100))
-    assert.ok(gloatOf(e) < GUARD.read)
+    assert.ok(gloatOf(e) <= GUARD.read && GUARD.read < GUARD.aimed)
     // the first one of the fight says so, and it laughs where it stands (once it has run back in)
     assert.ok(w.fx.some((f) => f.text === 'OPEN'))
     let at

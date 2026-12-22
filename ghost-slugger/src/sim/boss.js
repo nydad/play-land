@@ -234,7 +234,7 @@ const BOSSES = {
     pace: 1.15,
     approach: 52,
     // the first boss gloats longest: a beginner gets hit most, and this is time to hit back
-    gloat: 1.5,
+    gloat: 1.8,
     moves: {
       punch: { cond: (e, p, dx) => dx < 64, w: 3 },
       stomp: { w: 2 },

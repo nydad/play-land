@@ -192,19 +192,19 @@ export function strongResponse(info) {
 // lays it open (READ): that window is where a boss fight is won. The front of
 // a committed move turns the bat harder still (FRONT, a share of the guard);
 // its back is open. A thrown item and a gold return land in full; the fire an
-// item leaves behind burns like a charm's and only chips. After a blow that landed it gloats with
-// its guard down (GLOAT) until its next move: whoever was hit has a chance to hit back.
-export const GUARD = { guard: 0.4, back: 1.12, read: 1.6, punish: 1.12, gloat: 1 }
+// item leaves behind burns like a charm's and only chips. After a blow that landed it stands and
+// laughs with its guard down (GLOAT) until its next move: whoever was hit has a chance to hit back.
+// On a READ and on a gloat an aimed blow (timed, charged, thrown, a counter) lands for AIMED, a
+// loose one for less: the read's share there, the boss's own on a gloat, never more than on a READ.
+export const GUARD = { guard: 0.4, back: 1.12, read: 1.4, aimed: 1.75, punish: 1.12, gloat: 1.2 }
 const FRONT = { bat: 0.75, special: 0.85, fin: 0.95 }
-// Per boss. The general guards less and a read pays less: knowing its trick
-// helps without deciding the fight. The king's reads pay half and he is up
+// Per boss. The general guards less and a read pays half: knowing its trick
+// helps without deciding the fight. The king's pay half too and he is up
 // sooner, so the last fight is not over after two knockdowns.
 // The general gloats widest. The king never lowers his guard.
 const BOSS = {
-  jangseung: { guard: 0.6, cash: 0.6, gloat: 1.7 },
+  jangseung: { guard: 0.6, cash: 0.5, gloat: 1.4 },
   dueok: { gloat: 0.8 },
-  wolha: { gloat: 1.2 },
-  bulgasari: { gloat: 1.2 },
   heukbeom: { cash: 0.5, hold: 1.1, gloat: 0 },
 }
 export const guardOf = (e) => BOSS[e.type]?.guard ?? GUARD.guard
@@ -224,19 +224,38 @@ function guarded(w, e, color, gap) {
   // (a bigger word up at the time: the next guarded swing says it)
   if (!e.guardTold) e.guardTold = !!w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, 'GUARD', '#c9ced8')
 }
+// The first loose swing to find it gloating sparks bright and rings, where the guard would have
+// clanked: nothing in the way.
+function unguarded(w, e) {
+  if (e.gloatHit) return
+  e.gloatHit = true
+  const side = Math.sign(w.player.x - e.x) || e.dir
+  w.addFx({
+    type: 'spark',
+    x: e.x + side * 16,
+    y: e.y,
+    z: 46,
+    dir: side,
+    size: 17,
+    life: 0.16,
+    color: '#ffed7d',
+  })
+  w.sfx('accent')
+}
 export function duelDamage(w, e, info, dmg) {
   const m = e.mv
   // Gate damage is fixed after equipment multipliers.
   if (info.kind === 'gate') return info.dmg
   const answer = strongResponse(info)
+  const aimed = answer || info.precise
   const down = e.st === 'stagger' || e.st === 'grabbed'
   const window = e.opening
-  if (down && window?.cue) dmg *= GUARD.read
+  if (down && window?.cue) dmg *= aimed ? GUARD.aimed : GUARD.read
   if (down && window && !window.spent && answer) {
     window.spent = true
     const precision = !!(info.crit || info.kind === 'throw' || info.twin || info.returned)
     // A fixed slice of this boss only, after all equipment multipliers.
-    const cut = (window.extra ? 0.2 : window.cue ? 0.15 : 0.034) * (precision ? 1 : 0.62) * cashOf(e)
+    const cut = (window.extra ? 0.24 : window.cue ? 0.18 : 0.07) * (precision ? 1 : 0.62) * cashOf(e)
     w.run.count('punishes')
     w.sfx('crack')
     w.addFx({ type: 'ring', x: e.x, y: e.y, z: 24, r: 40, life: 0.23, color: '#ffed7d' })
@@ -245,11 +264,16 @@ export function duelDamage(w, e, info, dmg) {
   }
   if (down) return dmg
   if (m?.punish) return dmg * (answer ? 1.48 : GUARD.punish)
-  if (answer || info.precise || info.kind === 'item' || info.goldBall) return dmg
+  const full = aimed || info.kind === 'item' || info.goldBall
   const direct = info.kind === 'bat' || info.kind === 'air' || info.kind === 'special'
+  if (e.gloat && !m) {
+    if (full) return dmg * Math.max(aimed ? GUARD.aimed : 1, gloatOf(e))
+    if (direct) unguarded(w, e)
+    return dmg * gloatOf(e)
+  }
+  if (full) return dmg
   const front = (w.player.x - e.x) * e.dir >= -6
   if (m && direct && !front) return dmg * GUARD.back
-  if (!m && e.gloat) return dmg * gloatOf(e)
   const guard = guardOf(e)
   if (m && direct && front && (m.signature || m.rush || m.strike)) {
     guarded(w, e, '#8ab4fa', 0.2)

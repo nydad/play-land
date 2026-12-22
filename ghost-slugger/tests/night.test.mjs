@@ -607,6 +607,23 @@ test('the street pays one early one-up a night, then every 3,000,000 on a credit
   assert.equal(star.extendAt, ONE_UP * 0.75)
   star.addScore(ONE_UP * 0.75)
   assert.equal(star.extendAt, 2250000)
+  // taken late in a credit it never pushes the next one back: a step already passed pays at once
+  for (const [points, at, paid] of [
+    [1200000, 2250000, 1],
+    [2400000, 2250000, 2],
+    [3500000, 4500000, 2],
+    [5000000, 4500000, 3],
+  ]) {
+    const hot = new Run({ seed: 18, arcade: true })
+    hot.addScore(points)
+    const posted = hot.extendAt
+    hot.addRelic('star')
+    assert.equal(hot.extendAt, at)
+    assert.ok(hot.extendAt <= posted)
+    hot.addScore(1)
+    assert.equal(hot.extends, paid)
+    assert.ok(hot.extendAt > hot.extScore)
+  }
   // a 7.0 save posted its first one-up at 100,000: it still pays there, as the night's early one
   const v7 = Run.fromJSON({
     ...JSON.parse(JSON.stringify(new Run({ seed: 18, arcade: true }))),
@@ -646,6 +663,8 @@ test('a top-up on the street costs more each time on one credit, and a CONTINUE 
     return fee
   }
   assert.deepEqual([buy(), buy(), buy()], [TOLL.first, TOLL.first + TOLL.step, TOLL.first + 2 * TOLL.step])
+  // and says what it took
+  assert.ok(w.fx.some((f) => f.text === 'COIN -' + (TOLL.first + 2 * TOLL.step)))
   // one coin short buys nothing
   w.player.hp = 30
   run.coins = run.toll - 1
@@ -653,6 +672,9 @@ test('a top-up on the street costs more each time on one credit, and a CONTINUE 
   assert.equal(w.player.hp, 30)
   // a suspended night keeps its price
   assert.equal(Run.fromJSON(JSON.parse(JSON.stringify(run))).toll, run.toll)
+  // the climb stops: coins are always worth picking up
+  for (let i = 0; i < 20; i++) buy()
+  assert.equal(run.toll, TOLL.top)
   run.continueRun()
   assert.equal(run.toll, TOLL.first)
   // INFLATION, from GATE 2

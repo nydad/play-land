@@ -30,8 +30,8 @@ export const GATES = [
 export const MAX_GATE = GATES.length - 1
 // the points on one credit that pay the street's one early one-up (Run.nextExtend)
 export const ONE_UP = 300000
-// coins for the first top-up on a credit, and what each one after it adds (Run.toll)
-export const TOLL = { first: 80, step: 20 }
+// coins for the first top-up on a credit, what each one after it adds and where it stops (Run.toll)
+export const TOLL = { first: 80, step: 20, top: 240 }
 
 export const NODE = {
   fight: { en: 'FIGHT', color: '#fff6e0' },
@@ -129,6 +129,10 @@ export class Run {
       this.hp = hpFrac <= 0 ? 0 : clamp(Math.round(hpFrac * this.build.maxHp), 1, this.build.maxHp)
   }
   // ---------- arcade ----------
+  // the points between the late one-ups of a credit, before the MVP STAR
+  get extendStep() {
+    return this.stitches ? 3000000 : 1800000
+  }
   // `from`: the points already paid for on this credit
   nextExtend(from = this.extScore || 0) {
     const star = this.relics.includes('star') ? 0.75 : 1
@@ -139,7 +143,7 @@ export class Run {
       // on one credit, past what a clean night scores: at 2,200,000 one expert run in five got a
       // second. The crown's points and a bank past its cap never count (addScore ext false). A
       // suspended game keeps its next posted threshold.
-      const every = (this.stitches ? 3000000 : 1800000) * star
+      const every = this.extendStep * star
       this.extendAt = this.extendsTotal ? (Math.floor(from / every) + 1) * every : ONE_UP * star
       return
     }
@@ -240,7 +244,8 @@ export class Run {
   // What the street takes for a top-up (street.js spendCoins). It climbs with each one on the same
   // credit: a long credit pays more to stay on its feet. A CONTINUE starts it over.
   get toll() {
-    return Math.round((TOLL.first + TOLL.step * (this.tolls || 0)) * (this.gate >= 2 ? 1.25 : 1))
+    const fee = Math.min(TOLL.top, TOLL.first + TOLL.step * (this.tolls || 0))
+    return Math.round(fee * (this.gate >= 2 ? 1.25 : 1))
   }
   baseLives() {
     return (
@@ -512,7 +517,8 @@ export class Run {
     if (this.relics.includes(id)) return
     this.relics.push(id)
     if (id === 'rebirth') this.lives++
-    if (id === 'star') this.nextExtend()
+    // from the last one paid, so it never pushes the posted one back; one already passed pays at once
+    if (id === 'star') this.nextExtend(Math.max(0, this.extendAt - this.extendStep))
     // LUCKY POUCH: the new 25 HP arrive full, the damage you carry stays the same
     const missing = this.build.maxHp - this.hp
     this.recompute()

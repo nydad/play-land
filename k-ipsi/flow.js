@@ -203,7 +203,9 @@ function flowRoad() {
 function flowView() {
   resetView('flow', false)
   navBar()
-  flow.speed = [0, 1, 2, 3].includes(read('kipsi-speed', 1)) ? read('kipsi-speed', 1) : 1
+  // 빠르기를 고른 적이 없는 사람은 첫 계절을 천천히 읽는다.
+  const kept = read('kipsi-speed', null)
+  flow.speed = [0, 1, 2, 3].includes(kept) ? kept : s.turn < START + 3 ? 0 : 1
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
   $('week').innerHTML = weekStrip(s.board)
   $('stamp').innerHTML = ''
@@ -227,8 +229,8 @@ function showSlips(at) {
   for (const slip of [...(s.papers || [])]) {
     // 점수 다섯 칸에 한마디까지 있으면 읽을 틈을 더 준다.
     const words = String(slip.line || slip.text || '').length,
-      base = { month: 2600, height: 1700 }[slip.kind] || 1500 + (slip.rows?.length || 0) * 160
-    const stay = (base + words * 58) * reading()
+      base = { month: slip.small ? 1500 : 4200, height: 1700 }[slip.kind] || 1700 + (slip.kind === 'month' ? 0 : slip.rows?.length || 0) * 220
+    const stay = (base + words * 58) * reading() + (slip.mood && innerWidth <= 810 ? 1100 : 0)
     flowWait(at, () => showSlip(slip, stay))
     at += stay
     flowWait(at - 1, () => {
@@ -246,9 +248,11 @@ function runWeek() {
   save()
   $('time').textContent = beat.label
   const letters = sum(beat.lines.map((l) => l.text.length)),
-    span = (beat.lines.length ? Math.max(2400, Math.min(8400, 1100 + letters * 84)) : 1900) * pace()
+    span = (beat.lines.length ? Math.max(2600, Math.min(11000, 1200 + letters * 96)) : 1900) * pace(),
+    // 두 줄이면 첫 줄의 길이만큼 기다렸다가 둘째 줄을 띄운다.
+    turnAt = beat.lines.length > 1 ? limit((beat.lines[0].text.length + 8) / (letters + 16), 0.34, 0.68) : 0.5
   beat.nights.forEach((n) => flowWait(span * (0.05 + n.day * 0.12), () => stampNight(n)))
-  if (beat.lines.length) beat.lines.forEach((l, i) => flowWait(span * (i ? 0.5 : 0.02), () => showLine({ ...l, span: span / 1000 / beat.lines.length })))
+  if (beat.lines.length) beat.lines.forEach((l, i) => flowWait(span * (i ? turnAt : 0.02), () => showLine({ ...l, span: (span / 1000) * (beat.lines.length < 2 ? 1 : i ? 1 - turnAt : turnAt) })))
   else {
     const scene = nightScene(beat.nights)
     runScene({ ...scene, run: scene.act, span: span / 1000 })
@@ -260,7 +264,16 @@ function runWeek() {
     fridgeRefresh()
   })
   const slips = [...beat.slips]
-  if (beat.month) slips.push({ kind: 'month', ...beat.month })
+  if (beat.month) {
+    // 처음 석 달, 처음 모자란 달, 지난달과 많이 달라진 달에만 큰 가계부를 편다. 나머지는 한 줄이면 된다.
+    const net = beat.month.net,
+      last = s.flags.lastNet,
+      sinks = s.현금 < 0 && !s.flags.sunkOnce,
+      wide = sinks || last == null || s.turn <= START + 3 || Math.abs(net - last) >= 60
+    slips.push({ kind: 'month', ...beat.month, small: !wide || slips.length > 0 })
+    s.flags.lastNet = net
+    if (sinks) s.flags.sunkOnce = true
+  }
   if (beat.month?.cut?.length && !s.due.some((d) => d.id === 'h-limit'))
     slips.push({ kind: 'note', title: '마이너스 통장이 한도까지 찼다', text: '이번 달부터 못 다녀요: ' + (s.flags.cutNames || '학원') })
   s.papers = [...slips, ...(s.papers || [])]
@@ -278,7 +291,7 @@ function showSlip(slip, stay) {
   if (!make) return
   // 점수를 받아 든 얼굴이 종이 뒤에 보인다.
   if (slip.mood) runScene({ place: 'living', who: 'child', face: slip.mood, run: 'rest' })
-  $('stamp').innerHTML = `<div class="fl-slip" style="--stay:${stay}ms">${make(slip)}</div>`
+  $('stamp').innerHTML = `<div class="fl-slip${slip.mood ? ' face' : ''}" style="--stay:${stay - (slip.mood && innerWidth <= 810 ? 1100 : 0)}ms">${make(slip)}</div>`
   if (slip.kind === 'month') {
     sfx(slip.net >= 0 ? 'coin' : 'spend')
     if (typeof panelMoved === 'function') panelMoved([['현금', slip.net]])
@@ -409,6 +422,19 @@ const likeFace = { 1: ['heart', '좋아한다', 'good'], '-1': ['alert', '싫어
 // 싫다는 방식인데 사이는 좋아지면 싫은 게 아니라 쑥스러운 것이고, 좋다는 방식인데 사이가 나빠지면 할 말이 없다.
 const likeMood = (p) => (!p.like ? null : p.like < 0 && p.bond > 0 ? likeFace[0] : p.like > 0 && p.bond < 0 ? null : likeFace[p.like])
 const monthWords = ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두']
+// 고르기 전에는 크게 움직이는 것 셋과 돈만 보인다. 칸이 많으면 이야기가 아니라 표를 견주게 된다.
+// 좋은 것만 남지 않게, 나쁜 것이 있으면 하나는 꼭 남긴다. 나머지는 고른 뒤에 다 보인다.
+function mainChips(chips = []) {
+  const money = chips.filter((c) => c.key === '현금'),
+    rest = chips.filter((c) => c.key !== '현금')
+  if (rest.length <= 3) return chips
+  const top = rest.toSorted((a, b) => b.level - a.level || Math.abs(b.n) - Math.abs(a.n))
+  const keep = top.slice(0, 3),
+    other = (good) => keep.every((c) => c.good === good) && top.find((c) => c.good !== good),
+    missing = other(true) || other(false)
+  if (missing) keep[2] = missing
+  return chips.filter((c) => keep.includes(c) || money.includes(c))
+}
 function pickButton(p, fn, n) {
   const mood = likeMood(p),
     tags =
@@ -419,7 +445,7 @@ function pickButton(p, fn, n) {
   return btn(
     `<span class="fl-n">${n}</span><span class="fl-body"><b>${quoted(p.say)}</b>${tags && `<span class="fl-tags">${tags}</span>`}${
       p.why ? `<small class="fl-why">${p.why}</small>` : p.hint ? `<small>${p.hint}</small>` : ''
-    }${typeof chipRow === 'function' ? chipRow(p.chips) : ''}</span>`,
+    }${typeof chipRow === 'function' ? chipRow(mainChips(p.chips)) : ''}</span>`,
     fn,
     'fl-pick',
     !!p.why,
@@ -445,9 +471,10 @@ function handRow(item, v) {
   if (v.big || (v.crisis && !v.warm)) return handed() && !on(s, 'separate') ? `<p class="fl-both">${tell(s, '큰일이라 {짝}도 나만 본다.')}</p>` : ''
   if (!canHand(s, item)) return ''
   return btn(
-    `<span>${tell(s, handed() ? '{짝}에게 넘기기' : '작은 일은 {짝}에게 맡기기')}</span>`,
+    `<span>${tell(s, handed() ? '이번 일은 {짝}에게 넘기기' : '앞으로 작은 일은 {짝}에게 맡기기')}</span>`,
     () => {
       put(handKey, true)
+      flow.lent = true
       flowView()
     },
     'fl-hand',
@@ -458,76 +485,58 @@ function handRow(item, v) {
 // 문장으로 나눈다. “아!” 했다. 처럼 따옴표 뒤에 붙는 짧은 말은 앞 문장에 붙여 둔다.
 const sentences = (text) =>
   (String(text).match(/[^.!?…]*[.!?…]+[”’)]*\s*|[^.!?…]+$/g) || [String(text)]).reduce((all, one) => {
-    if (all.length && one.trim().length < 10 && !/^[“‘]/.test(one)) all[all.length - 1] += one
+    const before = all.at(-1) || '',
+      open = (before.match(/[“‘]/g) || []).length > (before.match(/[”’]/g) || []).length
+    // 따옴표가 아직 안 닫혔거나, 물었다 하고 말이 이어지면 한 문장이다.
+    const goes = /(물었|말했|대답했|덧붙였|소리쳤|외쳤)다\.\s*$/.test(before) && /^[“‘]/.test(one)
+    if (all.length && (open || goes || (one.trim().length < 10 && !/^[“‘]/.test(one)))) all[all.length - 1] += one
     else all.push(one)
     return all
   }, [])
-// 앞에서부터 문장 단위로, 정한 길이까지만
-function opening(text, most) {
-  let out = ''
-  for (const one of sentences(text)) {
-    if (out && (out + one).trim().length > most) break
-    out += one
-  }
-  return out.trim()
-}
-// 맡긴 작은 일. 무슨 일인지 보이고, 짝이 고르고, 어떻게 됐는지까지 한 줄로 지나간다.
+// 맡긴 작은 일. 무슨 일인지 한 줄, 짝이 어떻게 했는지 한 줄로 지나간다.
 function passing(item) {
-  const v = openStory(s, item),
-    i = v ? partnerPick(s, item) : -1
-  if (i < 0) return render()
-  meetStory(v.id)
-  setScene(s, { ...v, text: v.text })
-  const [pic, noise] = alarmWords[v.alarm] || alarmWords.talk,
-    asked = opening(v.text, 76),
-    wait = Math.max(3000, Math.min(6800, 1500 + asked.length * 72)) * pace()
+  const e = storyOf(item.id),
+    row = handedRow(e),
+    what = tell(s, row.what),
+    [pic, noise] = alarmWords[e.alarm] || alarmWords.talk,
+    wait = Math.max(3000, 1500 + what.length * 74) * pace()
+  meetStory(e.id)
+  setScene(s, { place: e.place, tag: tell(s, e.tag || ''), who: 'partner', face: e.face || '', light: e.light || '', text: what })
   $('time').textContent = stamp(s) + ' ' + weekNames[s.week]
   $('stamp').innerHTML = ''
   // 그림을 가리지 않게, 이번 주 저녁 칸이 있던 자리에 놓는다. 높이를 맞춰 아래가 출렁이지 않는다.
-  const tall = $('week').offsetHeight
+  $('book').style.setProperty('--tall', $('week').offsetHeight + 'px')
   $('week').innerHTML =
-    `<div class="fl-pass" style="--wait:${Math.round(wait)}ms;--tall:${tall}px">${icon(pic, 28)}<b>${v.title}</b>` +
+    `<div class="fl-pass" style="--wait:${Math.round(wait)}ms">${icon(pic, 28)}<b>${tell(s, flow.lent ? '이제 작은 일은 {짝}이/가 봐요. 메뉴에서 끌 수 있어요.' : '{짝}이/가 보는 중')}</b>` +
     btn('내가 볼게', () => {
       flowClear()
       render()
     }, 'gold') +
     '</div>'
-  flow.lines = [...flow.lines, { text: asked }].slice(-2)
+  flow.lent = false
+  flow.lines = [{ text: what }]
   drawLines()
   sfx(noise)
-  flowWait(wait, () => handOver(item, v, i))
+  flowWait(wait, () => handOver(item, row.pick))
 }
-function handOver(item, v, i) {
+function handOver(item, i) {
   const r = choose(s, item, i, true)
   if (!r) return render()
   s.flags.handed = (s.flags.handed || 0) + 1
   save()
-  // 탈이 나면 그때는 나도 불려 간다.
-  if (r.slipped) return resultView({ title: v.title, his: true, ...r })
+  // 휴대폰에서는 띠를 낮추고 그만큼 글 자리를 키운다. 어떻게 됐는지가 다 보여야 한다.
   $('week').innerHTML =
-    `<div class="fl-pass over" style="--tall:${$('week').offsetHeight}px"><p><small>${tell(s, '{짝}이/가 골랐다')}</small><b>${r.say}</b></p>` +
-    btn('자세히', () => passedNote({ ...r, title: v.title, text: v.text })) +
-    '</div>'
+    `<div class="fl-pass over">${icon('hand', 28)}<b>${tell(s, '{짝}이/가 봐 줬다')}</b></div>`
   setScene(s, { place: r.place, tag: r.tag, who: r.who, face: r.face, tone: r.tone === 'call' ? '' : r.tone, light: r.light, text: r.then })
-  const then = opening(r.then, 48)
-  flow.lines = [{ text: then, moved: r.moved.toSorted((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3) }]
+  flow.lines = [{ text: r.then, moved: r.moved.toSorted((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, innerWidth <= 810 ? 2 : 3) }]
   drawLines()
   sfx('pick')
   if (typeof panelMoved === 'function') panelMoved(r.moved)
-  flowWait(Math.max(3200, Math.min(7400, 1700 + (then.length + r.say.length) * 62)) * pace(), () => {
+  flowWait(Math.max(3600, 1900 + r.then.length * 78) * pace(), () => {
     const item = current(s)
     if (item) arrive(item)
     else runWeek()
   })
-}
-// 지나간 일을 눌러 처음부터 읽는다. 그동안 날짜는 서 있다.
-function passedNote(r) {
-  modal(
-    r.title,
-    `<div class="fl-note"><p>${quoted(r.text)}</p><p class="fl-said">${quoted(r.say)}<small>${tell(s, '{짝}이/가 골랐다')}</small></p><p>${quoted(r.then)}</p>${
-      typeof chipRow === 'function' ? chipRow(movedChips(s, r.moved)) : ''
-    }</div>`,
-  )
 }
 // 전에 키운 아이와 겪은 이야기를 적어 둔다. 다음 아이에게는 되도록 다른 이야기가 온다.
 const metKey = 'kipsi-met-2'
@@ -601,9 +610,9 @@ function resultView(r, next = render) {
   const chips = typeof movedChips === 'function' ? movedChips(s, r.moved || []) : [],
     weight = sum(chips.map((c) => (c.good ? 1 : -1) * c.level))
   const text = revealed(quoted(r.then), flow.speed > 1 ? 12 : 24)
-  $('stamp').innerHTML = r.slipped ? `<div class="fl-alarm hot">${icon('alert', 30)}<b>탈이 났다</b></div>` : ''
+  $('stamp').innerHTML = r.slipped ? `<div class="fl-alarm hot done">${icon('alert', 30)}<b>탈이 났다</b></div>` : ''
   $('caption').innerHTML =
-    (r.say ? `<div class="fl-said">${quoted(r.say)}${r.his ? `<small>${tell(s, '{짝}이/가 골랐다')}</small>` : ''}</div>` : `<div class="capHead">${r.title}</div>`) +
+    (r.say ? `<div class="fl-said">${quoted(r.say)}</div>` : `<div class="capHead">${r.title}</div>`) +
     `<p class="fl-text">${text.html}</p>`
   const extra =
     (r.board || []).map((b) => `<p class="fl-extra">${icon('calendar', 18)} ${b}</p>`).join('') +
@@ -611,7 +620,7 @@ function resultView(r, next = render) {
     (r.learned ? `<p class="fl-extra learn">${icon('bookmark', 18)} <b>새로 알았다</b> ${r.learned.text}</p>` : '') +
     (r.tip ? `<p class="fl-extra learn">${icon('hand', 18)} ${r.tip}</p>` : '') +
     (r.later ? `<p class="fl-extra later">${icon('chat', 18)} 이 일은 여기서 끝나지 않는다.</p>` : '')
-  const wait = Math.max(2400, Math.min(8200, text.ms + 900 + r.then.length * 26 + extra.length * 0.6)) * reading()
+  const wait = Math.max(2600, Math.min(10500, text.ms + 1000 + r.then.length * 36 + extra.length * 0.6)) * reading()
   $('under').innerHTML =
     '<div class="fl-result">' +
     (typeof chipRow === 'function' ? chipRow(chips) : '') +
@@ -655,13 +664,16 @@ function nudgeSheet() {
   if (!list.length) return
   resetView('story', false)
   navBar()
+  $('stamp').innerHTML = ''
+  $('week').innerHTML = ''
   sfx('page')
   $('caption').innerHTML = `<div class="capHead">이번 달, 한 번은 끼어들 수 있다</div><p class="fl-text">${tell(s, '보고만 있기 답답하면 하나를 골라서 한다. {아이}이/가 좋아할지 싫어할지는 해 봐야 안다.')}</p>`
   $('under').innerHTML =
     '<div class="fl-picks" style="--wait:0ms">' +
     list
       .map((n, i) =>
-        pickButton({ ...n, say: n.name, board: '' }, () => {
+        // 무엇이 좋아지고 나빠지는지는 아래 표가 말해 준다.
+        pickButton({ ...n, say: n.name, board: '', hint: '' }, () => {
           const r = nudge(s, n.id)
           if (!r) return
           save()

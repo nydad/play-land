@@ -958,6 +958,43 @@ test('우리 집 약속: 고르면 냉장고에 붙고, 다달이 값을 하다�
 })
 
 // ── 저장 ──
+test('짝에게 맡긴 일: 글이 따로 있는 작은 일만 맡기고, 그날의 수치는 짝의 것이 움직인다', () => {
+  for (const [id, row] of Object.entries(e.handedBook)) {
+    const x = e.storyOf(id),
+      p = x?.pick[row.pick]
+    assert(p, id + ' 보기가 없다')
+    assert(!x.big && !x.crisis, id + ' 큰일은 맡기지 않는다')
+    for (const k of ['next', 'risk', 'board', 'mini', 'goal']) assert(p[k] == null, `${id} ${k} 가 붙은 보기는 맡기지 않는다`)
+    assert(row.what && row.did, id)
+  }
+  const id = 'a-snack-tab',
+    s = at(30, 9),
+    item = { kind: 'story', id, week: 0 }
+  s.queue = [item]
+  assert(e.canHand(s, item))
+  assert(!e.canHand({ ...s, turn: 24 }, item), '첫 달에는 직접 고른다')
+  assert(!e.canHand(s, { ...item, from: { turn: 26 } }), '내가 고른 일의 뒷이야기는 내 몫이다')
+  const before = copy(s),
+    r = e.choose(s, item, e.handedBook[id].pick, true)
+  assert.equal(r.who, 'partner')
+  for (const k of ['체력', '신뢰', '예민']) assert.equal(s[k], before[k], '내 ' + k)
+  assert(!/골랐다:/.test(JSON.stringify(s.log)), '일지에 고른 사람 머리말이 남지 않는다')
+})
+test('빚이 한도를 한참 넘기면 집주인이 전화하고, 월세가 더 싼 동네로 옮길 수 있다', () => {
+  const s = at(48, 9, { diff: 2, area: 1 })
+  s.현금 = -1200
+  assert(e.sunk(s))
+  assert(!e.sunk({ ...s, 현금: -900 }), '한도의 1.5배까지는 기다려 준다')
+  assert(!e.sunk({ ...s, turn: 110 }), '고3에는 이사를 못 간다')
+  assert(!e.relocation(s, 0, true).eligible, '평소에는 빚이 깊은 집에 빌려주지 않는다')
+  s.flags.evict = s.turn
+  const open = e.towns.map((_, i) => e.relocation(s, i, true))
+  assert(open.some((q) => q.eligible))
+  open.forEach((q, i) => q.eligible && assert(e.towns[i][2] < e.towns[1][2], '더 비싼 동네로는 못 간다'))
+  e.relocate(s, 0, true)
+  assert.equal(s.area, 0)
+  assert(s.현금 >= 0)
+})
 test('저장했다가 다시 열어도 앞날이 같다', () => {
   for (const turn of [24, 47, 83, 113, 118]) {
     const s = e.fastForward(e.startFamily({ name: '솔' }, 77), turn),

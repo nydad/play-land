@@ -326,7 +326,8 @@ function rushView(item = {}) {
     first = dorm ? '지난달에 듣던 학생' : '재원생'
   const scene = dorm
     ? { place: 'bootcamp', who: 'child', face: 'uneasy', alarm: 'phone' }
-    : { place: 'screen', who: 'me', face: 'uneasy', alarm: 'academy' }
+    : // 신청은 아침 열 시다. 노트북 그림은 밤이라 쓰지 않는다.
+      { place: 'desk', who: 'me', face: 'uneasy', light: 'day', alarm: 'academy' }
   // 자리를 잡으면 시간표의 어느 날이 바뀔지 먼저 보고, 그 요일 반을 찾게 한다.
   const seatDay = () => {
     if (dorm || typeof changeBoard !== 'function' || s.board.includes(seat)) return -1

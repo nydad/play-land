@@ -1800,7 +1800,9 @@ const {
       month: ((turn + 2) % 12) + 1,
       girl: !!s.family.girl,
       mom: !!s.family.mom,
-      late: y >= 5,
+      // 부모는 한꺼번에 늙지 않는다. 아빠는 고1에, 엄마는 고3에 흰머리와 안경이 생긴다.
+      lateDad: y >= 7,
+      lateMom: y >= 9,
       name: s.name,
       seed: s.seed | 0,
       area: s.area,
@@ -3396,7 +3398,8 @@ const {
     work: ['momdad4', 4],
   }
   function parentArt(o, mine, { key, face }, tone) {
-    const i = (mine === o.mom ? 0 : 2) + (o.late ? 1 : 0),
+    const mum = mine === o.mom,
+      i = (mum ? 0 : 2) + ((mum ? o.lateMom : o.lateDad) ? 1 : 0),
       mood = tones[tone] ? tone : 'smile',
       [sheet, first, coat] = tones[mood],
       cell = [sheet, i + first],
@@ -4060,8 +4063,8 @@ const {
       named = findPlace(lentTo(scene), o),
       spot = work?.[0] && listed('works') ? findPlace('works:' + work[0], o) : named
     const who = scene.who || (schoolish.has(named.key) ? 'child' : 'me')
-    // 중년이 된 부모는 집에서 집 옷으로 돌아다닌다.
-    o.homey = o.late && homey.has(spot.key)
+    // 나이가 든 부모는 집에서 집 옷으로 돌아다닌다. 그 그림은 둘 다 나이 든 모습이라 고3부터 쓴다.
+    o.homey = o.lateMom && homey.has(spot.key)
     tableau = {
       ...how,
       key: spot.key,
@@ -5848,7 +5851,8 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
       turns =
         // 낮으로 바꾸거나 이불을 바꾼 아이 방
         (spot.art?.[0] === 'rooms' && (spot.noon || spot.mood === 'girl')) ||
-        (homeTerm[no] !== term && (leaves[no] || []).some((r) => r.to[term])),
+        // 동네 사진은 부동산 유리창에 붙은 것이라 찍은 철 그대로 둔다.
+        (spot.art?.[0] !== 'regions' && homeTerm[no] !== term && (leaves[no] || []).some((r) => r.to[term])),
       asIs = fresh ? !spot.tall : !spot.draw && !spot.noon && !spot.wash && !spot.patch
     if (asIs && !turns) return stack(layers)
     if (spot.wash && !fresh) layers.unshift([shades[spot.wash], '100% 100%', '0 0'])

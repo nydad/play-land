@@ -96,33 +96,37 @@ function scheduledTasks(s, turn = s.turn) {
   return tasks
 }
 // 달력에 미리 적혀 있는 큰 고비
-// [달, 이름, 몇째 주]
+// [달, 이름, 몇째 주, 할 일의 종류]
 const milestones = [
   [46, '중학교 배정', 3],
   [47, '초등학교 졸업식', 1],
   [55, '태어나서 처음 보는 중간고사', 1],
   [61, '중2 첫 중간고사', 3],
   [71, '중학교 마지막 봄방학', 2],
-  [81, '고등학교 고르기', 1],
+  [81, '고등학교 고르기', 1, 'school'],
   [84, '고등학교 첫 모의고사', 3],
   [88, '대학에 내는 첫 성적표', 2],
   [90, '고1 9월 모의고사', 0],
-  [90, '고2 선택과목 정하기', 2],
+  [90, '고2 선택과목 정하기', 2, 'course'],
   [99, '고2 6월 모의고사', 0],
-  [102, '고3 선택과목 정하기', 2],
-  [111, '6월 모의고사', 0],
-  [113, '8월 모의고사', 3],
-  [114, '수시 원서', 2],
-  [116, '수능', 2],
-  [117, '합격자 발표', 2],
+  [102, '고3 선택과목 정하기', 2, 'course'],
+  [111, '6월 모의고사', 0, 'mock'],
+  [113, '8월 모의고사', 3, 'mock'],
+  [114, '수시 원서', 2, 'apply'],
+  [116, '수능', 2, 'exam'],
+  [117, '합격자 발표', 2, 'decisions'],
   [119, '졸업식', 0],
   [119, '마지막 가족회의', 3],
-  [126, '두 번째 원서', 2],
-  [128, '두 번째 수능', 2],
+  [126, '두 번째 원서', 2, 'apply'],
+  [128, '두 번째 수능', 2, 'exam'],
   [131, '재수 끝나는 날', 3],
 ]
 function milestone(s) {
-  const next = milestones.find(([t, , week]) => t > s.turn || (t === s.turn && s.week <= week))
+  // 이번 달 일이라도 벌써 해낸 것은 건너뛴다. 방금 낸 지망을 또 내라고 하지 않는다.
+  const left = (kind) => !kind || !s.queue?.length || s.queue.some((q) => q.kind === kind)
+  const next = milestones.find(
+    ([t, , week, kind]) => t > s.turn || (t === s.turn && s.week <= week && left(kind)),
+  )
   if (!next || next[0] > lastTurn(s)) return null
   const [turn, name, week] = next
   return { turn, name, months: turn - s.turn, weeks: (turn - s.turn) * 4 + week - s.week }
@@ -137,6 +141,7 @@ const agendaNames = {
   school: '고등학교 지망',
   placement: '고등학교 배정',
   course: '선택과목 정하기',
+  notice: '학부모 단톡방',
   term: '학기말 성적표',
   rush: '인기 강의 신청',
   recommend: '학교장 추천',
@@ -664,45 +669,26 @@ function putFlags(s, text) {
     }
   }
 }
-// 작은 일을 짝에게 맡기면 이번 계절의 방향을 따라 고른다. 제 몸 힘든 건 슬쩍 피한다.
-const handTaste = {
-  study: { 실력: 3, 성실: 1, 집중: 1, 정보: 0.6, 스트레스: -0.3, 피로: -0.3 },
-  balance: { 실력: 1.6, 신뢰: 1, 열정: 0.7, 자율: 0.6, 스트레스: -0.6, 피로: -0.5 },
-  like: { 실력: 0.8, 열정: 1.3, 신뢰: 1, 친구: 0.8, 스트레스: -0.5, 피로: -0.4 },
-  easy: { 신뢰: 0.9, 열정: 0.5, 스트레스: -1.1, 피로: -1.1 },
-  save: { 현금: 0.24, 실력: 0.8, 자율: 0.8, 신뢰: 0.6, 스트레스: -0.4 },
-}
-// 짝에게 맡길 수 있는 작은 일인가. 큰일과 놀이, 우리 부부와 내 직장의 일, 사진으로 남는 날은 늘 내가 본다.
-// 내가 고른 일의 뒷이야기도 내 몫이다. 짝이 고른 일의 뒷이야기는 짝이 마저 본다.
-const onlyMine = new Set('a-hand a-chart f-apron f-library f-newcard f-anniversary'.split(' '))
-const oursOnly = ['partner', 'partnerOnly', 'couple', 'boss']
+// 짝에게 맡길 수 있는 작은 일. 짝이 봐 준 날의 글이 따로 있는 이야기(handed.js)만 맡긴다.
+// 내가 겪는 글을 그대로 쓰면 짝이 간 자리에 내가 앉아 있게 된다.
+const handedRow = (e) => (typeof handedBook !== 'undefined' && e && handedBook[e.id]) || null
 function canHand(s, item) {
-  const e = item?.kind === 'story' && storyOf(item.id)
-  if (!e || e.big || e.crisis || e.photo || onlyMine.has(e.id) || ['부부', '직장'].includes(e.topic))
-    return false
-  // 첫 달은 직접 고르며 익힌다. 따로 지내는 동안에는 맡길 사람이 집에 없다.
-  if (s.turn <= START || on(s, 'separate') || (item.from && !item.from.his)) return false
-  if (oursOnly.includes(castOf(s, e))) return false
-  return !e.pick.some((p) => p.mini || p.risk?.mini || p.hand != null || p.magnet != null || p.goal)
+  const e = item?.kind === 'story' && storyOf(item.id),
+    row = handedRow(e)
+  if (!row || e.big || e.crisis) return false
+  // 처음 두 달은 직접 고르며 익힌다. 따로 지내는 동안에는 맡길 사람이 집에 없다.
+  // 내가 고른 일의 뒷이야기도 내 몫이다.
+  if (s.turn < START + 2 || on(s, 'separate') || (item.from && !item.from.his)) return false
+  return openStory(s, item).picks.find((p) => p.i === row.pick)?.why === ''
 }
 // 짝이 나서면 힘이 드는 것도, 아이와 가까워지는 것도 짝이다.
 const hisShare = (fx) =>
   String(fx || '')
     .replace(/(^|\s)체력(?=[+-])/g, '$1배우자')
     .replace(/(^|\s)신뢰(?=[+-])/g, '$1다른신뢰')
-function partnerPick(s, item) {
-  const e = storyOf(item.id),
-    taste = { 배우자: 0.8, 부부: 0.6, 현금: 0.06, ...(handTaste[s.dir] || handTaste.balance) }
-  const score = (p) =>
-    sum(
-      readEffects(e.pick[p.i].fx).map(([k, n]) => n * ((skills.includes(k) ? taste.실력 : taste[k]) || 0)),
-    ) +
-    p.like * 3 +
-    // 사이가 나쁘면 제 마음대로 고른다.
-    roll(s, 'hand/' + e.id + p.i) * (s.부부 < 50 ? 16 : 5)
-  const open = openStory(s, item).picks.filter((p) => !p.why)
-  return open.length ? open.map((p) => [score(p), p.i]).sort((a, b) => b[0] - a[0])[0][1] : -1
-}
+    // 내가 겪은 일이 아니라 내 짜증은 그대로다.
+    .replace(/(^|\s)예민[+-][\d.]+/g, '')
+    .replace(/(^|\s)짜증[+-][\d.]+/g, '')
 // 무거운 일이 지나가면 몇 주는 집안이 조용하다. 그동안 흐르는 줄은 웃기는 얘기를 쉬고, 반가운 고비도 기다린다.
 const quietWeeks = Object.fromEntries(
   [
@@ -813,8 +799,9 @@ function choose(s, item, i, his = false) {
   const rule = slipped ? null : addRule(s, e.id, i)
   if (r.goal) s.goal = { id: goalOf(s), turn: s.turn, ...(r.goal === 'near' ? { near: nearGoal(s) } : {}) }
   const board = p.board ? changeBoard(s, p.board).map((t) => tell(s, t)) : []
-  const say = tell(s, p.say),
-    then = tell(s, r.then)
+  const told = his && handedRow(e),
+    say = told ? '' : tell(s, p.say),
+    then = tell(s, told ? told.did : r.then)
   noteStuff(s, stuffIn(view.title + ' ' + view.text + ' ' + then))
   let later = false
   if (r.next) {
@@ -840,7 +827,7 @@ function choose(s, item, i, his = false) {
   const entry = note(
     s,
     view.title,
-    (his ? tell(s, '{짝}이/가 골랐다: ') : '') + say.replace(/[“”]/g, '') + ' → ' + then,
+    told ? then : say.replace(/[“”]/g, '') + ' → ' + then,
     r.place || p.place || e.place,
     !!e.photo,
   )
@@ -864,7 +851,7 @@ function choose(s, item, i, his = false) {
     mini: mini || '',
     face: r.face || (slipped ? '' : p.face) || e.face || '',
     tone: r.tone || p.tone || e.tone || '',
-    who: r.who || p.who || castOf(s, e),
+    who: told ? 'partner' : r.who || p.who || castOf(s, e),
     place: r.place || p.place || e.place,
     light: r.light || (slipped && r.place ? '' : p.light) || (r.place || p.place ? '' : e.light) || '',
     // 자리를 옮기지 않았으면 처음 장면의 이름표를 그대로 쓴다.

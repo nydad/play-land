@@ -316,7 +316,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       clap: '혼자라도 박수 치기',
     },
   }
-  const outdoor = ['field', 'playground', 'river', 'riverBike', 'gate', 'hallway']
+  const outdoor = ['field', 'playground', 'river', 'riverBike', 'beach', 'gate', 'hallway']
   const skinOf = (place) =>
     outdoor.includes(place) ? 'field' : ['hall', 'gym'].includes(place) ? 'curtain' : 'door'
   const fallOf = (day) => falls[day.year] || falls[2]

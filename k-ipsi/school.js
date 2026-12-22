@@ -172,8 +172,9 @@ function recordTerm(s) {
         (roll(s, '교실' + k) - 0.5) * 10 -
         Math.max(0, s.피로 - 55) * 0.08,
     )
+    // 고2 1학기 사회에는 4월에 한 발표가 들어간다. 발표가 없던 때의 저장이면 보통으로 했다고 친다.
     const task = limit(
-      (s.turn === 100 && k === 3 ? 44 + 4 * (s.flags.presentation || 0) : 50) +
+      (s.turn === 100 && k === 3 ? 44 + 4 * (s.flags.presentation ?? 1.5) : 50) +
         s.성실 * 0.27 +
         s.표현 * 0.21 +
         s.자율 * 0.13 +
@@ -272,6 +273,9 @@ function examDifficulty(s, mod = 'real') {
   const r = roll(s, 'weather/' + mod, year(s) * 12)
   return r < 0.22 ? 0 : r < 0.78 ? 1 : 2
 }
+// 등급은 같은 시험을 본 아이들과 견준 자리다. 수학은 다들 몇 년씩 다니고 와서 같은 점수라도 등급이 박하고,
+// 통합사회와 통합과학은 다들 늦게 시작해서 조금 후하다. 점수는 그대로라 정시 셈은 바뀌지 않는다.
+const rivals = [0, 4, 0, -6, -6, 0]
 function csat(s, mod = 'real', override) {
   const type = override ?? examDifficulty(s, mod),
     w = weatherDB[type],
@@ -301,7 +305,7 @@ function csat(s, mod = 'real', override) {
         ? Math.max(1, Math.ceil((100 - raw) / 10))
         : k === 5
           ? Math.max(1, Math.ceil((80 - raw) / 10) + 1)
-          : 1 + [91, 85, 79, 70, 60, 52, 44, 36].filter((c) => converted < c).length
+          : 1 + [91, 85, 79, 70, 60, 52, 44, 36].filter((c) => converted < Math.min(c + rivals[k], 97)).length
     return {
       name,
       raw: displayed,
@@ -477,6 +481,92 @@ const collegeTag = (c) => (collegeTiers[c?.tier] || '') + (c?.free ? ', 등록�
 function hasInterview(c) {
   return c.kind === '종합' && ![12, 15, 23, 31].includes(c.id)
 }
+// 전문대는 원서 여섯 장에 들어가지 않는다. 아이 관심과 실력에 맞는 학과 셋을 집에서 다닐 수 있는 학교로 고른다.
+// 돌려주는 줄은 colleges 의 한 줄처럼 collegeTag, offerCosts, workAfterSchool 에 그대로 넣을 수 있다.
+const juniorPlaces = (() => {
+  // 지역마다 보건, 기술, 문화 학교가 하나씩. 남해는 읍내에 한 곳뿐이다.
+  const campus = {
+    수도권: ['관악보건대', '도봉과학대', '북악문화대'],
+    '대구 경북권': ['와룡보건대', '팔공과학대', '신천문화대'],
+    '부산 울산 경남권': ['장산보건대', '황령과학대', '광안문화대'],
+    충청권: ['보문보건대', '갑천과학대', '유등문화대'],
+    호남권: ['금당보건대', '풍암과학대', '사직문화대'],
+    남해: ['망운대', '망운대', '망운대'],
+  }
+  // 한 학기 등록금(만 원). 2026년 전문대 평균에서 인문사회, 공학, 자연, 예체능 차례다.
+  const fees = [296, 339, 336, 361]
+  // 학과, 진로, 연한, 학교(0 보건 1 기술 2 문화), 등록금 계열, 들어가려면 필요한 실력
+  const list = {
+    'jr-kids': ['유아교육과', 0, 3, 2, 0, 64],
+    'jr-care': ['사회복지과', 0, 2, 0, 0, 52],
+    'jr-hotel': ['호텔관광과', 0, 2, 2, 0, 54],
+    'jr-tax': ['세무회계과', 0, 2, 1, 0, 58],
+    'jr-power': ['전기과', 1, 2, 1, 1, 58],
+    'jr-car': ['자동차과', 1, 2, 1, 1, 52],
+    'jr-plane': ['항공정비과', 1, 3, 1, 1, 64],
+    'jr-code': ['소프트웨어과', 1, 3, 1, 1, 60],
+    'jr-physio': ['물리치료과', 2, 3, 0, 2, 72],
+    'jr-teeth': ['치위생과', 2, 3, 0, 2, 66],
+    'jr-blood': ['임상병리과', 2, 3, 0, 2, 68],
+    'jr-pet': ['반려동물보건과', 2, 2, 0, 2, 54],
+    'jr-cook': ['호텔조리과', 3, 2, 2, 2, 52],
+    'jr-film': ['영상과', 3, 2, 2, 3, 60],
+    'jr-gym': ['생활체육과', 3, 2, 2, 3, 54],
+    'jr-room': ['실내디자인과', 3, 2, 2, 3, 58],
+  }
+  // 나와서 하는 일
+  const jobs = {
+    'jr-kids': '유치원과 어린이집 선생님이 돼요. 사흘이면 스무 명의 이름과 못 먹는 반찬을 다 외워요.',
+    'jr-care': '혼자 사는 어르신이나 형편이 어려운 집을 찾아가요. 받을 수 있는 지원을 알아봐 줘요.',
+    'jr-hotel': '호텔과 여행사, 공항에서 손님을 맞아요. 외국어를 매일 써요.',
+    'jr-tax': '회사와 동네 가게의 장부를 맡아요. 세금 낼 날을 사장님보다 먼저 챙겨요.',
+    'jr-power': '아파트와 공장, 지하철의 전기를 맡아요. 정전이 되면 모두 이 사람을 기다려요.',
+    'jr-car': '소리만 듣고도 차 어디가 아픈지 찾아내요. 요즘은 전기차 배터리도 고쳐요.',
+    'jr-plane': '비행기가 뜨기 전에 구석구석 살펴요. 정비사가 괜찮다고 해야 비행기가 떠요.',
+    'jr-code': '병원 예약이나 버스 시간처럼 사람들이 매일 보는 앱을 만들고 고쳐요.',
+    'jr-physio': '수술한 무릎과 다친 어깨가 다시 움직이게 도와요. 국가시험을 보고 면허를 따요.',
+    'jr-teeth': '치과에서 이를 깨끗하게 해 주고 관리하는 법을 알려 줘요. 국가시험을 보고 면허를 따요.',
+    'jr-blood': '병원 검사실에서 피 몇 방울로 병을 찾아내요. 의사가 그 결과를 보고 치료를 정해요.',
+    'jr-pet': '동물병원에서 아픈 강아지와 고양이를 돌봐요. 옆에서 더 떨고 있는 주인도 달래 줘요.',
+    'jr-cook': '호텔과 식당 주방에서 일해요. 몇 년 배워서 자기 가게를 여는 사람도 많아요.',
+    'jr-film': '찍고 자르고 소리를 입혀서 방송과 광고를 만들어요. 학교에서 만든 작품을 들고 취직해요.',
+    'jr-gym': '수영장과 체육관에서 사람들을 가르쳐요. 일곱 살도 일흔 살도 배우러 와요.',
+    'jr-room': '집과 가게 안을 어떻게 꾸밀지 그려요. 그린 대로 지어지는 것까지 지켜봐요.',
+  }
+  return (s) => {
+    const zone = s.area === 5 ? '남해' : regions[s.area],
+      // 전문대 등록금도 수도권이 조금 비싸다.
+      price = zone === '수도권' ? 1.06 : 0.95
+    const first = mainTrack(s),
+      second = [0, 1, 2, 3].filter((k) => k !== first).sort((a, b) => s.interests[b] - s.interests[a])[0]
+    const record = averageRecords(s)
+    // 실력보다 한참 어려운 곳은 권하지 않고, 갈 수 있는 곳 가운데서는 어려운 쪽을 먼저 본다.
+    const fit = ([key, row]) => {
+      const spare = record * 0.6 + mean(patterns[row[1]].map((k) => s[skills[k]])) * 0.4 - row[5]
+      return (spare < 0 ? spare * 1.5 : -spare * 0.2) + roll(s, '전문대' + key, 0) * 5
+    }
+    const best = (field, n) =>
+      Object.entries(list)
+        .filter(([, row]) => row[1] === field)
+        .sort((a, b) => fit(b) - fit(a))
+        .slice(0, n)
+    return [...best(first, 2), ...best(second, 1)].map(([key, [major, field, years, kind, cost]]) => {
+      const school = campus[zone][kind]
+      return {
+        key,
+        school,
+        major,
+        title: school + ' ' + major,
+        field,
+        fee: Math.round(fees[cost] * price),
+        years,
+        line: jobs[key],
+        tier: collegeTiers.indexOf('전문대'),
+        area: s.area,
+      }
+    })
+  }
+})()
 // 붙으려면 수능에서 이만큼은 받아야 한다는 조건(최저). 화면 글은 admissions.js 의 floorRule 에 있다.
 function gate(c, exam) {
   if (c.min === '없음') return true
@@ -666,7 +756,7 @@ function offerCosts(s, c) {
     // 분당이나 평촌에서 서울로는 광역버스로 다닌다.
     local = near || (regions[s.area] === '수도권' && regions[c.area] === '수도권')
   const medical = c.major.includes('의예') || c.major === '약학과'
-  const fee = medical ? 516 : c.national ? 212 : c.field === 3 ? 417 : 410
+  const fee = c.fee ?? (medical ? 516 : c.national ? 212 : c.field === 3 ? 417 : 410)
   const grant = [50, 180, 220][s.family.diff],
     merit = s.성실 >= 76 && s.자율 >= 56 ? 80 : 0,
     aid = c.free ? fee : Math.min(fee, grant + merit)
@@ -727,7 +817,8 @@ function startRetake(s, mode) {
   s.week = 0
   s.pledge = null
   s.행운 = Math.min(22, s.행운)
-  s.due = []
+  // 고3 겨울에 고른 일의 뒷이야기는 재수하는 동안 벌어진다. 나머지 약속은 졸업과 함께 끝난다.
+  s.due = s.due.filter((d) => d.id?.startsWith('e-')).map((d) => ({ ...d, turn: Math.max(120, d.turn) }))
   note(
     s,
     '두 번째 3월',

@@ -2,6 +2,9 @@
 //   node tests/words.mjs            받침 있는 이름과 없는 이름, 딸과 아들, 엄마와 아빠를 섞은 여덟 집으로 읽는다
 //   node tests/words.mjs --show 12  읽은 글을 무작위로 골라 보여 준다
 // 이름표나 '이/가' 가 그대로 남는 곳, 받침에 따라 틀리는 조사, undefined 와 NaN 을 찾는다.
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { root } from '../web.mjs'
 import { engine as e, policyOf, sayMissing, ways } from './engine.mjs'
 import { flaws, ledger } from './kit.mjs'
 
@@ -16,6 +19,7 @@ const homes = [
   { name: 'Lynn', girl: 1, mom: 1 },
 ]
 const faults = ledger(),
+  ends = new Set(),
   shown = []
 let texts = 0
 
@@ -53,14 +57,20 @@ const corners = [
   { board: Array(7).fill('online:1') },
 ]
 // 그 달에 가장 가까운 상태. 조건이 있으면 조건에 맞는 것을 먼저 찾는다.
-function stateFor(list, turn, test) {
+// 그래도 없으면 조건에 적힌 깃발을 꽂고 집을 바꿔 가며 찾는다.
+function stateFor(list, turn, test, source = test) {
   const near = [...list].sort((a, b) => Math.abs(a.turn - turn) - Math.abs(b.turn - turn))
-  if (test) {
-    for (const shot of near) if (safe(() => test({ ...shot, turn }))) return { ...shot, turn }
-    for (const shot of near.slice(0, 6))
-      for (const corner of corners) if (safe(() => test({ ...shot, turn, ...corner }))) return { ...shot, turn, ...corner }
-  }
-  return { ...near[0], turn, forced: !!test }
+  if (!test) return { ...near[0], turn }
+  for (const shot of near) if (safe(() => test({ ...shot, turn }))) return { ...shot, turn }
+  for (const shot of near.slice(0, 6))
+    for (const corner of corners) if (safe(() => test({ ...shot, turn, ...corner }))) return { ...shot, turn, ...corner }
+  const flags = [...String(source).matchAll(/(!?)on\(s, '(\w+)'\)/g)].filter(([, not]) => !not).map(([, , name]) => [name, 999])
+  for (const shot of near.slice(0, 6))
+    for (let i = 0; i < 24; i++) {
+      const s = { ...shot, turn, seed: shot.seed + i, flags: { ...shot.flags, ...Object.fromEntries(flags) }, registered: i % 2 ? 3 : null }
+      if (safe(() => test(s))) return s
+    }
+  return { ...near[0], turn, forced: true }
 }
 function safe(work) {
   try {
@@ -127,7 +137,7 @@ for (const story of book.all.values()) {
     test = story.crisis || story.if
   let met = !test
   homes.forEach((_, h) => {
-    const s = stateFor(shots[h], turns[h % turns.length], test && ((z) => test(z)))
+    const s = stateFor(shots[h], turns[h % turns.length], test)
     if (!s.forced) met = true
     const where = (part) => `${story.id} ${part}`
     // 이름표 뒤 조사는 이름을 넣기 전 글에서만 보인다.
@@ -177,7 +187,7 @@ for (const [i, row] of (optional('feedLines') || []).entries())
     read(`feed ${i + 1}번째(${row.act})`, s, row.t, { 과목: e.subjectName(row.sub ?? h % 6) })
   })
 
-// 3. 계절 대화, 무대, 방학, 부부 사이의 한마디, 끼어들기, 그리고 표에 붙는 이름들
+// 3. 계절 대화와 끼어들기는 조건에 맞는 상태로, 나머지 표는 통째로 훑는다. 칸 이름이 바뀌거나 표가 늘어도 빠지지 않는다.
 const each = (where, text, options = {}) =>
   homes.forEach((_, h) => {
     const turn = options.turn?.(h) ?? 24 + ((h * 13) % 90)
@@ -188,24 +198,21 @@ const quarter = { 피로: 0, 스트레스: 0, 신뢰: 0, 의욕: 0, 부부: 0, �
 for (const [kind, list] of Object.entries(optional('seasonTalk') || {}))
   for (const [i, row] of [list].flat().entries())
     each(`seasonTalk.${kind} ${i + 1}번째`, row.t ?? row, { turn: stageTurn(row.st), if: row.if, report: quarter })
-for (const day of optional('stageDays') || []) {
-  each(`stageDays ${day.year} 이름`, day.name)
-  for (const [key, value] of Object.entries(day)) if (['text', 'hint', 'line', 'title'].includes(key)) each(`stageDays ${day.year} ${key}`, value)
-  for (const act of day.acts)
-    for (const key of ['name', 'hint', 'win', 'ok', 'fail', 'line'])
-      if (act[key] != null) each(`stageDays ${day.year} ${act.key}.${key}`, act[key])
-}
-for (const [i, v] of e.vacationTypes.entries()) for (const key of ['title', 'hint', 'line']) each(`vacationTypes ${i} ${key}`, v[key])
-for (const [mode, { label, lines }] of Object.entries(e.partnerModes)) for (const t of [label, ...lines]) each(`partnerModes.${mode}`, t)
 for (const n of optional('nudges') || [])
   for (const [part, text] of [['이름', n.name], ['설명', n.hint], ...[n.then].flat().map((t) => ['결과', t]), ...[n.risk?.then ?? []].flat().map((t) => ['탈', t])])
     if (text != null) each(`nudges ${n.id} ${part}`, text, { if: n.if })
-for (const [mark, pair] of Object.entries(e.learnedLines)) for (const t of pair) each(`learnedLines.${mark}`, '{아이}은/는 ' + t)
-for (const [table, rows] of Object.entries({ childDirs: e.childDirs, meRoles: e.meRoles, acts: e.acts }))
-  for (const [key, row] of Object.entries(rows))
-    for (const part of ['name', 'line', 'good', 'bad']) if (typeof row[part] === 'string') each(`${table}.${key} ${part}`, row[part])
-for (const [table, rows] of Object.entries({ statNames: e.statNames, needWords: e.needWords, agendaNames: e.agendaNames }))
-  for (const [key, text] of Object.entries(rows)) each(`${table}.${key}`, text)
+for (const [mark, pair] of Object.entries(e.learnedLines)) for (const line of pair) each(`learnedLines.${mark}`, '{아이}은/는 ' + line)
+const done = new Set(['feedLines', 'crises', 'seasonTalk', 'nudges', 'learnedLines', ...Object.keys(e).filter((name) => /^stories[A-Z]$/.test(name))])
+function* lines(node, path, seen = new Set()) {
+  if (typeof node === 'string') {
+    if (/[가-힣]/.test(node)) yield [path, node]
+  } else if (node && typeof node === 'object' && !seen.has(node)) {
+    seen.add(node)
+    for (const [key, value] of Object.entries(node)) yield* lines(value, path + '.' + key, seen)
+  }
+}
+for (const name of Object.keys(e).filter((name) => !done.has(name) && typeof e[name] === 'object'))
+  for (const [path, text] of lines(e[name], name)) each(path, text)
 
 // 4. 계절 화면과 가계부. 실제로 여는 순간의 상태로 만든다.
 shots.forEach((list) =>
@@ -230,8 +237,51 @@ shots.forEach((list) =>
   }),
 )
 
+// 5. 졸업한 뒤의 글. 여러 집을 여러 형편과 여러 대학으로 끝맺고, 큰일을 겪은 집과 살아온 방식도 바꿔 본다.
+const lives = [
+  { seen: { 'h-runaway': 90 }, 신뢰: 66, 다른신뢰: 66 },
+  { seen: { 'h-collapse': 90 }, 신뢰: 64, 다른신뢰: 64 },
+  { flags: { separate: 999 } },
+  { debt: 2400, 신뢰: 72, 다른신뢰: 72, 부부: 66 },
+  { 신뢰: 88, 다른신뢰: 40, 부부: 40 },
+  { 신뢰: 40, 다른신뢰: 80 },
+  { 신뢰: 58, 다른신뢰: 58, 성실: 80, 자율: 80, style: { 규칙: 1, 맡기기: 8 } },
+  { 신뢰: 60, 다른신뢰: 60, 부부: 86, 성실: 40, style: { 함께: 9 } },
+  { 신뢰: 78, 다른신뢰: 78, 부부: 60, 자율: 90, style: { 규칙: 2, 맡기기: 8 } },
+  { 신뢰: 80, 다른신뢰: 80, 부부: 88, 자율: 40, style: { 맡기기: 6, 쉬게: 6 } },
+  { 신뢰: 84, 다른신뢰: 80, 부부: 60, 자율: 40, style: { 함께: 9, 묻기: 4 } },
+]
+for (const [h, list] of shots.entries()) {
+  const last = list.findLast((shot) => shot.turn <= 119)
+  for (const [i, c] of [...lives, ...corners, ...e.colleges.map(() => ({}))].entries()) {
+    const shot = structuredClone(last),
+      s = { ...shot, ...c, seen: { ...shot.seen, ...c.seen }, flags: { ...shot.flags, ...c.flags }, turn: 119 },
+      id = (i * 5 + h * 7) % (e.colleges.length + 3)
+    // 서른여섯 곳에 하나씩 보내고, 가끔은 아무 데도 붙지 않는다.
+    s.registered = e.colleges[id] ? id : null
+    s.offers = e.colleges[id] ? [id] : []
+    // 마지막 몇 달만 나빠서는 결말이 바뀌지 않으니 살아온 기록도 함께 바꾼다.
+    const kept = { 신뢰: 'trust', 다른신뢰: 'other', 스트레스: 'stress', 부부: 'bond', 성실: 'diligence', 열정: 'drive', 피로: 'tired' }
+    for (const [key, name] of Object.entries(kept)) if (c[key] != null) for (const row of s.record) row[name] = c[key]
+    try {
+      const book = e.epilogue(s, s.registered)
+      ends.add(book.tie)
+      for (const [path, text] of lines(book, '결말')) readDone(path.replace(/\.\d+/g, ''), s, text)
+    } catch (error) {
+      faults.add(`결말: 오류 ${error.message}`, `${s.name} ${String(error.stack).split('\n')[1]?.trim()}`)
+    }
+  }
+}
+// 6. 화면 파일에 바로 적힌 글. 이름표 뒤에 조사를 하나만 적으면 이름에 따라 틀린다.
+const sources = readdirSync(root).filter((name) => name.endsWith('.js'))
+for (const file of sources)
+  for (const [i, line] of readFileSync(resolve(root, file), 'utf8').split('\n').entries())
+    if (!/^\s*\/\//.test(line)) homes.slice(0, 4).forEach((_, h) => particleFlaws(shots[h][0], line).forEach((flaw) => faults.add(`${file}:${i + 1} ${flaw}`, homes[h].name)))
+
 sayMissing()
-console.log(`\n글 ${texts.toLocaleString('ko-KR')}번을 여덟 집 이름으로 읽었다 · 이야기 ${book.all.size}개 · 흐르는 줄 ${(optional('feedLines') || []).length}줄`)
+console.log(`\n글 ${texts.toLocaleString('ko-KR')}번을 여덟 집 이름으로 읽었다 · 이야기 ${book.all.size}개 · 흐르는 줄 ${(optional('feedLines') || []).length}줄 · 결말 ${ends.size}가지`)
+const unseen = Object.keys(e.endings).filter((tie) => !ends.has(tie))
+if (unseen.length) console.log(`! 만나지 못한 결말 ${unseen.length}가지: ${unseen.join(' ')}`)
 if (unmet.length) console.log(`! 조건에 맞는 상태를 만나지 못해 글만 읽은 이야기 ${unmet.length}개: ${unmet.join(' ')}`)
 const showAt = process.argv.indexOf('--show')
 if (showAt >= 0) {

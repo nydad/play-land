@@ -109,6 +109,26 @@ test('통장이 마이너스면 새 학원은 못 넣고, 다니던 학원은 �
   assert(e.slotReason(s, 'academy:2', 1))
   assert(!e.slotReason(s, 'self:1', 1))
 })
+test('현강 자리가 끝나면 그 저녁은 혼자 복습하는 날이 되고, 그렇게 됐다고 알려 준다', () => {
+  const s = at(90)
+  Object.assign(s.flags, { classUntil: 91, classSubject: 1 })
+  s.board = ['rest', 'rest', 'rest', 'rest', 'rest', 'live:1', 'rest']
+  s.turn = 91
+  e.issueMonth(s)
+  assert.equal(s.board[5], 'live:1', '아직 자리가 있다')
+  s.turn = 92
+  s.papers = []
+  e.issueMonth(s)
+  assert.equal(s.board[5], 'self:1')
+  assert(s.papers.some((p) => p.text.includes('토요일')), '알려 주는 종이가 없다')
+})
+test('통장이 비면 같은 학원도 다니던 만큼까지만 다닌다', () => {
+  const s = at(60)
+  s.현금 = -500
+  s.board = ['academy:1', 'rest', 'rest', 'rest', 'rest', 'rest', 'rest']
+  const next = e.allowed(s, ['academy:1', 'academy:1', 'academy:1', 'self:1', 'rest', 'rest', 'rest'])
+  same(next, ['academy:1', 'rest', 'rest', 'self:1', 'rest', 'rest', 'rest'])
+})
 test('어떤 방향을 골라도 저녁은 일곱 칸이고, 넣을 수 있는 일로만 채운다', () => {
   for (const turn of [24, 45, 60, 87, 111, 123])
     for (let seed = 0; seed < 12; seed++) {
@@ -156,6 +176,24 @@ test('계절 중간에 말없이 학원을 늘리면 사이가 멀어지고, 줄
   e.changeCourse(less, { board: Array(7).fill('rest') })
   assert(less.스트레스 < s.스트레스 && less.신뢰 === s.신뢰)
 })
+test('같은 과목을 겹치거나 혼자 하는 저녁이 길면 덜 늘고, 요일을 바꿔도 배우는 양은 같다', () => {
+  const s = at(60),
+    learn = (...board) => e.sum(e.nightGains({ ...s, board: [...board, ...Array(7 - board.length).fill('rest')] }))
+  assert(learn('academy:1', 'academy:1', 'academy:1') < learn('academy:1', 'academy:2', 'academy:0') * 0.9)
+  const alone = (n) => learn(...Array.from({ length: n }, (_, i) => 'self:' + (i % 5)))
+  assert(alone(4) > alone(3) && alone(7) < alone(3) * 1.6, `사흘 ${alone(3)}, 이레 ${alone(7)}`)
+  for (const dir of Object.keys(e.childDirs)) {
+    const week = e.planBoard(s, dir)
+    near(learn(...week), learn(...[...week].reverse()), dir)
+  }
+})
+test('보통 실력은 한 해 동안 고르게 오른다. 3월이라고 갑자기 아랫반이 되지 않는다', () => {
+  for (let turn = e.START; turn < 119; turn++) {
+    const step = e.normOf({ turn: turn + 1 }) - e.normOf({ turn })
+    assert(step >= 0 && step < 0.6, `${e.stamp({ turn: turn + 1 })}에 ${step}`)
+  }
+  for (let y = 2; y < 10; y++) assert.equal(e.normOf({ turn: y * 12 + 6 }), e.gradeNorm[y], '9월에는 표에 적힌 그대로')
+})
 test('감당할 수 없이 채우면 배우는 힘이 떨어지고 몸과 마음이 먼저 상한다', () => {
   for (let seed = 0; seed < 12; seed++) {
     const full = at(75, seed),
@@ -193,6 +231,36 @@ test('한 달 통장: 셈한 만큼만, 한 번만 움직인다', () => {
     assert.equal(s.현금, first + total)
   }
 })
+test('달 중간에 시간표를 바꾸면 지나간 주는 지나간 시간표로 낸다', () => {
+  const s = at(60)
+  s.board = ['tutor:1', 'academy:2', 'rest', 'rest', 'rest', 'rest', 'rest']
+  const fee = e.monthMoney(s, true).tuition
+  for (let i = 0; i < 3; i++) {
+    s.queue = []
+    e.weekTick(s)
+  }
+  // 셋째 주까지 다니고 마지막 주에 다 빼도 공짜가 되지 않는다.
+  s.board = Array(7).fill('rest')
+  const paid = e.monthMoney(s).tuition
+  assert(fee > 0 && Math.abs(paid - (fee * 3) / 4) <= 1, `한 달 ${fee}, 세 주 ${paid}`)
+  s.queue = []
+  e.weekTick(s)
+  assert.equal(e.monthMoney(s).tuition, 0, '다음 달까지 따라오지는 않는다')
+})
+test('계절 화면이 어림한 통장은 석 달 뒤 통장과 크게 다르지 않다', () => {
+  for (const [turn, seed] of [[48, 3], [51, 4], [54, 5], [57, 6]]) {
+    const s = at(turn, seed),
+      guess = e.forecast(s).net * 3,
+      start = s.현금
+    s.partner.mode = 'care'
+    for (let i = 0; i < 12; i++) {
+      s.queue = []
+      e.weekTick(s)
+    }
+    const real = s.현금 - start
+    assert(Math.abs(real - guess) < 75, `${e.stamp({ turn })}: 어림 ${guess}, 실제 ${real}`)
+  }
+})
 test('마이너스 통장에는 한도가 있고, 끝까지 차면 비싼 수업부터 끊긴다', () => {
   for (const diff of [0, 1, 2]) {
     const s = at(60, 3, { diff }),
@@ -227,6 +295,22 @@ test('이사: 이사비만큼만 줄고, 한 달에 두 번은 못 한다', () =
 })
 
 // ── 학교 성적 ──
+test('형편보다 비싼 동네에서 시작한 집이 이사로 돈을 벌지는 못한다', () => {
+  const worth = (x) => x.현금 + x.보증금 - x.debt
+  for (const diff of [0, 1, 2]) {
+    const home = worth(e.makeFamily({ diff, area: e.presets[diff].area }, 5))
+    e.towns.forEach((_, area) => {
+      const s = e.makeFamily({ diff, area }, 5)
+      assert(worth(s) <= home, `${e.townShort(area)}에서 시작하면 ${worth(s) - home}만 원이 더 많다`)
+      const before = worth(s)
+      e.towns.forEach((_, to) => {
+        const z = copy(s)
+        z.현금 += 5000
+        if (e.relocate(z, to, false)) assert(worth(z) < before + 5000, `${e.townShort(area)}에서 ${e.townShort(to)}로 가면 돈이 는다`)
+      })
+    })
+  }
+})
 test('학점은 출석 3분의 2가 먼저다. 공통과목은 40점도 넘어야 한다', () => {
   assert(e.coursePass(true, 32 / 48, 40))
   assert(!e.coursePass(true, 32 / 48, 39))
@@ -628,6 +712,49 @@ test('고르면 적힌 만큼만 움직이고 줄에서 빠진다', () => {
   same([s.현금, s.신뢰], [bank - 7, trust + 3])
   assert(!s.queue.includes(item) && s.seen[story.id] === 40 && s.count[story.id] === 1)
 })
+test('보기의 차례는 집마다 섞이지만 다시 열어도 그대로고, 고른 보기의 결과가 나온다', () => {
+  const story = tale('seat', { pick: ['가', '나', '다'].map((say) => [say, { then: say + '의 결과.' }]) }),
+    orders = new Set()
+  for (let seed = 1; seed <= 60; seed++) {
+    const s = at(40, seed),
+      item = ask(s, story),
+      order = e.openStory(s, item).picks.map((p) => p.say).join('')
+    assert.equal(e.openStory(s, item).picks.map((p) => p.say).join(''), order)
+    orders.add(order)
+    const first = e.openStory(s, item).picks[0]
+    assert.equal(e.choose(s, item, first.i).then, first.say + '의 결과.')
+  }
+  assert.equal(orders.size, 6)
+})
+test('모든 이야기에서, 고른 뒤에 보여 주는 변화는 실제로 움직인 값과 같다', () => {
+  let tried = 0
+  const wrong = []
+  for (const story of [...e.storyBook().all.values()].filter((x) => !x.id.startsWith('test-')))
+    story.pick.forEach((_, i) => {
+      const s = at(story.at ? e.turnOf([story.at].flat()[0]) : 66, 1 + (tried % 9))
+      s.현금 = 4000
+      s.정보 = 60
+      const item = ask(s, story),
+        before = e.snapshot(s),
+        r = e.choose(s, item, i)
+      if (!r) return
+      tried++
+      const plain = (list) => list.filter(([k]) => k in before).sort().map(([k, d]) => k + d.toFixed(1)).join(' '),
+        real = plain(e.movedSince(s, before))
+      if (plain(r.moved) !== real) wrong.push(`${story.id} 선택 ${i + 1}: 보여 준 것 ${plain(r.moved)} / 실제 ${real}`)
+    })
+  assert(tried > 1000, `${tried}번밖에 못 골랐다`)
+  same(wrong.slice(0, 8), [], `${wrong.length}가지`)
+})
+test('겪어 보고 알게 된 방식은 그 몫까지 보기 아래에 적힌다', () => {
+  const s = at(40),
+    story = tale('known', { pick: [['농담', { mark: '웃기', fx: '현금-5' }], ['나']] }),
+    chips = () => e.openStory(s, ask(s, story)).picks.find((p) => p.i === 0).chips.map((c) => c.key).sort()
+  s.temper.reason = false
+  same(chips(), ['현금'])
+  s.known.웃기 = 1
+  same(chips(), ['신뢰', '열정', '현금'].sort())
+})
 test('사이와 의욕은 60을 넘으면 같은 일로는 덜 오르고, 내려갈 때는 그대로 내려간다', () => {
   const s = at(40),
     shift = (key, from, text) => ((s[key] = from), e.applyEffects(s, key + text)[0][1])
@@ -643,11 +770,12 @@ test('조건이 모자라면 못 고르고, 모두 막히면 가장 싼 길 하�
   const s = at(40)
   Object.assign(s, { 현금: 0, 정보: 5 })
   const story = tale('need', { pick: [['비싼 길', { fx: '현금-300' }], ['아는 길', { need: '정보>=30' }], ['열린 길']] })
-  const view = e.openStory(s, ask(s, story))
-  same(view.picks.map((p) => !p.why), [false, false, true])
+  // 보기는 집마다 차례를 섞어 보여 준다. 이야기에 적힌 차례(i)로 되돌려 견준다.
+  const open = (tale) => [...e.openStory(s, ask(s, tale)).picks].sort((a, b) => a.i - b.i).map((p) => !p.why)
+  same(open(story), [false, false, true])
   assert.equal(e.choose(s, s.queue[0], 0), null)
   const all = tale('stuck', { pick: [['비싼 길', { fx: '현금-900' }], ['덜 비싼 길', { fx: '현금-400' }], ['아는 길', { need: '정보>=30' }]] })
-  same(e.openStory(s, ask(s, all)).picks.map((p) => !p.why), [false, true, false])
+  same(open(all), [false, true, false])
 })
 test('기간이 붙은 깃발은 제때 내려가고, 뒷이야기는 약속한 달에 온다', () => {
   const s = at(40),
@@ -665,6 +793,31 @@ test('기간이 붙은 깃발은 제때 내려가고, 뒷이야기는 약속한 
   assert(item, '두 달 뒤에 와야 한다')
   assert.equal(e.openStory(s, item).echo.turn, 40)
 })
+test('두 군데에서 부른 뒷이야기도 한 번만 온다', () => {
+  const s = at(40),
+    later = tale('once'),
+    from = { title: '앞', say: '말', turn: 40 },
+    count = () => s.queue.filter((q) => q.id === later.id).length
+  s.due.push({ turn: 41, id: later.id, from }, { turn: 41, id: later.id, from }, { turn: 42, id: later.id, from })
+  s.turn = 41
+  e.issueMonth(s)
+  assert.equal(count(), 1)
+  e.choose(s, s.queue.find((q) => q.id === later.id), 0)
+  s.turn = 42
+  e.issueMonth(s)
+  assert.equal(count(), 0)
+})
+test('몰아붙이면 고비가 오지만, 수능을 앞둔 몇 주에는 끼어들지 않는다', () => {
+  const s = at(110, 4)
+  Object.assign(s, { 피로: 96, 스트레스: 96, 신뢰: 10, 체력: 8, 열정: 8 })
+  for (const k of Object.keys(s.streak)) s.streak[k] = k === 'good' ? 0 : 9
+  const comes = (turn, week) => {
+    Object.assign(s, { turn, week, queue: [] })
+    return !!e.findCrisis(s)
+  }
+  assert(comes(112, 1), '몰아붙였는데도 아무 고비가 없다')
+  same([[115, 2], [115, 3], [116, 0], [116, 1]].map(([turn, week]) => comes(turn, week)), [false, false, false, false])
+})
 test('같은 방식도 아이 성격에 따라 다르게 받아들이고, 한 번 겪으면 표가 난다', () => {
   const story = tale('taste', { pick: [['농담', { mark: '웃기', fx: '' }], ['나']] })
   const [warm, cool] = [false, true].map((reason) => {
@@ -673,7 +826,7 @@ test('같은 방식도 아이 성격에 따라 다르게 받아들이고, 한 �
     const before = s.신뢰,
       r = e.choose(s, ask(s, story), 0)
     assert(r.learned && s.known.웃기)
-    assert.equal(e.openStory(s, ask(s, story)).picks[0].like, s.known.웃기)
+    assert.equal(e.openStory(s, ask(s, story)).picks.find((p) => p.i === 0).like, s.known.웃기)
     assert(!e.choose(s, s.queue[0], 0).learned, '두 번째부터는 새로 알게 될 것이 없다')
     return s.신뢰 - before
   })

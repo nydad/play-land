@@ -241,16 +241,18 @@ const {
     const made = id != null && id >= 0,
       home = livedAs(s),
       gap = m.partner - m.self,
-      together = home.share('함께', '묻기', '웃기')
+      together = home.share('함께', '묻기', '웃기'),
+      pushy = home.push > 0.3 || home.share('밀기', '정보', '규칙') > 0.3
     const warmth =
       (m.self + m.partner) / 2 +
       (m.bond - 60) * 0.14 +
       (home.heard - 0.4) * 6 -
       Math.max(0, m.stress - 44) * 0.22
     // 부부가 다시 가까워졌으면 따로 살던 일은 지나간 일로 본다.
-    if (home.apart || (home.split && m.bond < 56)) return 'twohomes'
+    if (home.apart || (home.split && m.bond < 56 && m.self >= 42)) return 'twohomes'
     // 나와는 멀어도 짝과 가까우면 아이는 짝에게 전화한다. 큰일을 겪은 집도 마찬가지다.
-    if (gap > 16 && m.partner >= 56) return 'uneven'
+    // 공부로 밀어붙이느라 멀어졌고 아직 말은 하는 사이면 성적 말고 할 얘기를 다시 찾는다.
+    if (gap > 16 && m.partner >= 56) return pushy && m.self >= 40 ? 'repair' : 'uneven'
     if (warmth < 46 || Math.max(m.self, m.partner) < 42) return made && m.self < 38 ? 'trophy' : 'distance'
     if (home.ran) return 'comeback'
     // 짝이 겉돌면 나만 아는 얘기가 쌓인다.
@@ -258,10 +260,10 @@ const {
     if (home.burnt || home.sick) return warmth >= 50 ? 'breath' : 'repair'
     if (home.owes >= 900 && warmth >= 52) return 'debt'
     // 싸운 적은 없는데 내가 옆에 없던 집. 아이는 옆에 있던 사람한테 먼저 말한다.
-    if (gap >= 2 && home.near < 0.15 && together < 0.27 && warmth < 64) return 'uneven'
+    if (gap >= 2 && home.near < 0.15 && together < 0.27 && warmth < 64) return pushy ? 'repair' : 'uneven'
     if (warmth < 61) {
       if (m.steady >= 58 && s.자율 >= 52 && home.share('묻기', '웃기') < 0.2) return 'quiet'
-      if (home.push > 0.3 || home.share('밀기', '정보', '규칙') > 0.3 || warmth < 54) return 'repair'
+      if (pushy || warmth < 54) return 'repair'
       return m.bond >= 72 ? 'couple' : 'separate'
     }
     if (!made) return 'table'
@@ -776,7 +778,10 @@ const {
 
   // ── 주변 사람들의 한마디 ──
   // 나와 정말 멀어진 집인가. 짝에게 먼저 전화할 뿐인 집은 여기 넣지 않는다.
-  const cold = (tie, m) => ['trophy', 'distance'].includes(tie) || (tie === 'uneven' && !(m?.self >= 48))
+  const cold = (tie, m) =>
+    ['trophy', 'distance'].includes(tie) ||
+    (tie === 'uneven' && !(m?.self >= 48)) ||
+    (tie === 'twohomes' && m?.self < 42)
   // 앞에서부터 맞는 것을 모아 하나를 고른다. 큰일을 겪은 집은 그 이야기가 먼저다.
   function speak(s, key, rows) {
     const strong = rows.filter(([ok, , first]) => first && ok),
@@ -889,8 +894,15 @@ const {
             [m.self >= 72, '걔는 {나}이랑/랑 통화할 때 목소리가 달라요. 아기 같아요. 말하지 마세요.'],
           ],
     )
+    // {이웃}네는 같은 동 8층이다. 이사했거나 남해에 살면 이제 마주칠 일이 없다.
+    const sameDoor = s.area !== 5 && s.flags.moved == null
     const neighbor = speak(s, 'neighbor', [
-      [home.apart, '반찬 문 앞에 두고 가요. 통은 안 주셔도 돼요. …저도 겪어 봐서요.', 1],
+      [
+        home.apart,
+        (sameDoor ? '반찬 문 앞에 두고 가요.' : '반찬 좀 보냈어요.') +
+          ' 통은 안 주셔도 돼요. …저도 겪어 봐서요.',
+        1,
+      ],
       [
         home.burnt,
         '{아이} 힘들어하던 때요. 단톡방에 그 얘기가 올라올 때마다 제가 분리수거 요일을 올렸어요. 네 번이요.',
@@ -906,7 +918,11 @@ const {
         '그 집도 벌써 왔어요? 저희는 사진 한 장 찍고 끝났어요. 다행이다. …아니, 다행은 아니고요.',
         1,
       ],
-      [cold(tie, m) && again, '엘리베이터에서 {아이}이/가 먼저 인사했어요. 웃으면서요. …집에서도 그래요?', 1],
+      [
+        cold(tie, m) && again,
+        `${sameDoor ? '엘리베이터' : '버스'}에서 {아이}이/가 먼저 인사했어요. 웃으면서요. …집에서도 그래요?`,
+        1,
+      ],
       [!made, '대학이 다가 아니더라고요. 저 이 말 진심으로 하는 거 처음이에요.'],
       [!made, '저 요즘은 남의 집 애 어디 가는지 안 물어봐요. …그래서 {아이}은/는 어디 간대요?'],
       [
@@ -925,6 +941,14 @@ const {
       ],
       [(s.정보 || 0) >= 60, '그때 그 정보 어디서 났냐고 물었잖아요. 사실 저도 그날 처음 들은 거였어요.'],
       [true, '저 단톡방 나왔어요. 나오니까 저녁이 길어요. 진작 나올걸.'],
+      [
+        sameDoor,
+        `우리 엘리베이터에서 만나면 ${year(s) - 1}년 내내 학원 얘기만 했잖아요. 저 사실 등산 좋아해요. 모르셨죠?`,
+      ],
+      [
+        sameDoor,
+        '밤에 분리수거하다 올려다보면 12층 부엌 불이 늘 켜져 있었어요. 저도 그래서 못 껐어요. 지기 싫어서요.',
+      ],
     ])
     return [
       ['할머니', grandma],
@@ -955,78 +979,110 @@ const {
     }
     const fill = (t) => t.replace(/<(빚|남은돈|학원비|논값|햇수)>/g, (_, k) => amount[k])
     return fill(
-      speak(s, 'money', [
-        [
-          livedAs(s).apart,
-          '“이번 달 {아이} 통장에 넣었어. 반씩 내는 것도 이번이 마지막이네.” 끊기 전에 {짝}이/가 덧붙였다. “수고했어.”',
-          1,
-        ],
-        [money.debt >= 1500, '“빚이 <빚>이야. 우리 환갑잔치는 은행에서 하자. 거기가 제일 반겨 줄 거야.”', 1],
-        [
-          money.debt >= 1000,
-          '“<빚>이면 애 하나 더 키우는 거네.” “걔는 사춘기는 없잖아.” {짝}이/가 고지서를 접었다. “그럼 할 만하네.”',
-          1,
-        ],
-        [money.debt > 0, '“아직 <빚> 남았어. 괜찮아. 우리한테는 정년이 있잖아. …언제더라?”', 1],
-        [
-          money.debt >= 200,
-          '“<빚> 남았네. 한 달에 40만 원씩 갚으면….” {짝}이/가 손가락을 꼽다가 그만뒀다. “우리 오래 살자.”',
-          1,
-        ],
-        [
-          money.debt >= 200,
-          '“이거 다 갚으면 뭐 할 거야?” “자야지.” {짝}은/는 그 대답이 마음에 든다고 했다. 자기도 그거라고 했다.',
-          1,
-        ],
-        [
-          cold(tie, m) && money.fun > 0 && money.fun * 5 < money.lessons,
-          '“학원비가 <학원비>.” {짝}이/가 그 아랫줄을 손으로 짚었다. “놀고 먹인 값은 <논값>이네.” 둘 다 한동안 다음 줄로 못 넘어갔다.',
-          1,
-        ],
-        [
-          cold(tie, m),
-          '“내일부터 저녁은 둘이 먹네.” “지금도 둘이 먹었잖아.” {짝}이/가 {아이} 방 쪽을 봤다. 문 밑으로 불빛이 보였다.',
-          1,
-        ],
-        [
-          m.bond < 44,
-          '“계산 다 맞지? 나 먼저 잔다.” 영수증 글씨는 거의 {짝} 글씨였다. <햇수> 동안 나는 그걸 몰랐다.',
-          1,
-        ],
-        [
-          money.lessons >= 9000,
-          '“학원비만 <학원비>. 이거 차로 치면 뭔지 알아? …말하지 말걸. 나도 지금 알았네.”',
-        ],
-        [
-          money.extra >= 500,
-          '“당신 밤에 일한 거 {아이}한테는 야근이라고 했지? 걔 다 알아. 그날마다 방 불 끄고 자는 척했어.”',
-        ],
-        [
-          money.cash >= 2500,
-          '“<남은돈> 남았어. {아이} 주자.” “우리 노후는?” {짝}이/가 통장을 덮었다. “밥 먹고 얘기하자.”',
-        ],
-        [
-          money.lessons < 3000 && money.cash >= 100,
-          '“학원비 아낀 걸로 여행 가기로 했잖아.” {짝}은/는 벌써 여권을 꺼내 놨다. 십 년 전에 끝난 여권이었다.',
-        ],
-        [money.cash >= 3 && money.cash < 600, '“통장에 <남은돈> 남았어. 둘이 국수 먹기에는 넉넉해. 나가자.”'],
-        [
-          money.cash >= 1200,
-          '“연금은 언제부터 나온대?” “예순다섯.” “그때까지 안 아파야겠네.” {짝}은/는 그날부터 계단으로 다녔다. 이틀 다녔다.',
-        ],
-        [
-          money.lessons >= 5000,
-          '“이 돈이면 집 한 칸은 샀겠다.” “집은 어버이날에 편지 안 써.” {짝}이/가 말해 놓고 자기가 먼저 웃었다.',
-        ],
-        [
-          livedAs(s).near > 0.35,
-          '“이제 토요일 아침에 뭐 하지?” {짝}이/가 물었다. <햇수> 동안 토요일 아침마다 어디로든 태워다 줬다. 둘 다 대답을 못 했다.',
-        ],
-        [
-          true,
-          '“우리 신혼 때도 통장에 이만큼 있었는데.” “그때는 허리가 안 아팠지.” 둘 다 웃다가 허리를 잡았다.',
-        ],
-      ]),
+      speak(
+        s,
+        'money',
+        livedAs(s).apart
+          ? [
+              [
+                true,
+                '“이번 달 {아이} 통장에 넣었어. 반씩 내는 것도 이번이 마지막이네.” 끊기 전에 {짝}이/가 덧붙였다. “수고했어.”',
+              ],
+              [
+                true,
+                '따로 지내면서도 가계부 앱은 같이 썼다. 오늘 {짝}이/가 마지막 줄을 적었다. ‘졸업 꽃다발 3만 원. 끝.’ 그 밑에 한 줄이 더 올라왔다. ‘고생했어.’',
+              ],
+              [
+                money.debt >= 200,
+                '전화로 계산을 맞췄다. “<빚> 남았어. 반은 내가 낼게.” “나도 반 내려고 했는데.” “그럼 다 냈네.” {짝}이/가 오랜만에 웃었다.',
+                1,
+              ],
+            ]
+          : [
+              [
+                money.debt >= 1500,
+                '“빚이 <빚>이야. 우리 환갑잔치는 은행에서 하자. 거기가 제일 반겨 줄 거야.”',
+                1,
+              ],
+              [
+                money.debt >= 1000,
+                '“<빚>이면 애 하나 더 키우는 거네.” “걔는 사춘기는 없잖아.” {짝}이/가 고지서를 접었다. “그럼 할 만하네.”',
+                1,
+              ],
+              [money.debt > 0, '“아직 <빚> 남았어. 괜찮아. 우리한테는 정년이 있잖아. …언제더라?”', 1],
+              [
+                money.debt >= 200,
+                '“<빚> 남았네. 한 달에 40만 원씩 갚으면….” {짝}이/가 손가락을 꼽다가 그만뒀다. “우리 오래 살자.”',
+                1,
+              ],
+              [
+                money.debt >= 200,
+                '“이거 다 갚으면 뭐 할 거야?” “자야지.” {짝}은/는 그 대답이 마음에 든다고 했다. 자기도 그거라고 했다.',
+                1,
+              ],
+              [
+                money.debt >= 500 && money.debt < 1800,
+                '“<빚>이면 매달 얼마야?” {짝}이/가 계산기를 두드렸다. “치킨 안 먹으면 삼 년.” “먹으면?” “사 년.” 먹기로 했다.',
+                1,
+              ],
+              [
+                money.debt > 0 && money.debt < 500,
+                '“<빚>만 갚으면 끝이야.” “이번에 보너스 나오면 되겠네.” “보너스는 작년에도 나온다고 했어.”',
+                1,
+              ],
+              [
+                cold(tie, m) && money.fun > 0 && money.fun * 5 < money.lessons,
+                '“학원비가 <학원비>.” {짝}이/가 그 아랫줄을 손으로 짚었다. “놀고 먹인 값은 <논값>이네.” 둘 다 한동안 다음 줄로 못 넘어갔다.',
+                1,
+              ],
+              [
+                cold(tie, m),
+                '“내일부터 저녁은 둘이 먹네.” “지금도 둘이 먹었잖아.” {짝}이/가 {아이} 방 쪽을 봤다. 문 밑으로 불빛이 보였다.',
+                1,
+              ],
+              [
+                m.bond < 44,
+                '“계산 다 맞지? 나 먼저 잔다.” 영수증 글씨는 거의 {짝} 글씨였다. <햇수> 동안 나는 그걸 몰랐다.',
+                1,
+              ],
+              [
+                money.lessons >= 9000,
+                '“학원비만 <학원비>. 이거 차로 치면 뭔지 알아? …말하지 말걸. 나도 지금 알았네.”',
+              ],
+              [
+                money.extra >= 500,
+                '“당신 밤에 일한 거 {아이}한테는 야근이라고 했지? 걔 다 알아. 그날마다 방 불 끄고 자는 척했어.”',
+              ],
+              [
+                money.cash >= 2500,
+                '“<남은돈> 남았어. {아이} 주자.” “우리 노후는?” {짝}이/가 통장을 덮었다. “밥 먹고 얘기하자.”',
+              ],
+              [
+                money.lessons < 3000 && money.cash >= 100,
+                '“학원비 아낀 걸로 여행 가기로 했잖아.” {짝}은/는 벌써 여권을 꺼내 놨다. 십 년 전에 끝난 여권이었다.',
+              ],
+              [
+                money.cash >= 3 && money.cash < 600,
+                '“통장에 <남은돈> 남았어. 둘이 국수 먹기에는 넉넉해. 나가자.”',
+              ],
+              [
+                money.cash >= 1200,
+                '“연금은 언제부터 나온대?” “예순다섯.” “그때까지 안 아파야겠네.” {짝}은/는 그날부터 계단으로 다녔다. 이틀 다녔다.',
+              ],
+              [
+                money.lessons >= 5000,
+                '“이 돈이면 집 한 칸은 샀겠다.” “집은 어버이날에 편지 안 써.” {짝}이/가 말해 놓고 자기가 먼저 웃었다.',
+              ],
+              [
+                livedAs(s).near > 0.35,
+                '“이제 토요일 아침에 뭐 하지?” {짝}이/가 물었다. <햇수> 동안 토요일 아침마다 어디로든 태워다 줬다. 둘 다 대답을 못 했다.',
+              ],
+              [
+                true,
+                '“우리 신혼 때도 통장에 이만큼 있었는데.” “그때는 허리가 안 아팠지.” 둘 다 웃다가 허리를 잡았다.',
+              ],
+            ],
+      ),
     )
   }
 
@@ -1889,18 +1945,33 @@ const {
       [
         kept.filter((r) => r.left && !dull(r.left)),
         (r) =>
-          `냉장고 사진 고를 때 나는 ${photoName(r.left)} 사진을 보고 있었어. {나}은/는 안 물어보고 딴 걸 붙였지. ` +
-          '별거 아닌데 그게 자꾸 생각나.',
+          pickOne(s, 'letter/unasked', [
+            `냉장고 사진 고를 때 나는 ${photoName(r.left)} 사진을 보고 있었어. {나}은/는 안 물어보고 딴 걸 붙였지. ` +
+              '별거 아닌데 그게 자꾸 생각나.',
+            `냉장고에는 다 {나}이/가 고른 사진만 붙어 있어. 나는 ${photoName(r.left)} 사진이 제일 좋았는데. ` +
+              '물어봤으면 말했을 거야.',
+            `${photoName(r.left)} 사진 버렸어? 냉장고에 딴 거 붙이던 날부터 안 보여. 그거 달라고 하려다가 말았어.`,
+          ]),
         (r) =>
-          `${grades[r.grade]} 때 냉장고 사진 고르던 날, {나}은/는 딴 걸 골랐잖아. ` +
-          `나는 ${photoName(r.left)} 사진이 더 좋았어. 그건 내가 몰래 챙겼어. 같이 넣을게.`,
+          pickOne(s, 'letter/unasked', [
+            `${grades[r.grade]} 때 냉장고 사진 고르던 날, {나}은/는 딴 걸 골랐잖아. ` +
+              `나는 ${photoName(r.left)} 사진이 더 좋았어. 그건 내가 몰래 챙겼어. 같이 넣을게.`,
+            `${photoName(r.left)} 사진 없어진 거 알았어? ${grades[r.grade]} 때 {나}이/가 딴 사진 붙이고 나서 ` +
+              '내가 가져갔어. 이제 돌려줄게. 같이 넣었어.',
+            `냉장고에 못 붙은 사진 중에 ${photoName(r.left)} 있잖아. 나 그거 버리는 줄 알고 얼른 주워서 필통에 넣었어. ` +
+              '아직 있길래 같이 넣어.',
+          ]),
       ],
       [
         kept.filter((r) => r.wished),
         (r) => `냉장고에 ${photoName(r)} 사진이 아직 있어. 그날은 좋았는데. 그날처럼 하면 되는데 왜 안 될까.`,
         (r) =>
-          `냉장고에 ${photoName(r)} 사진 있잖아. 내가 속으로 고른 걸 {나}이/가 딱 골랐어. ` +
-          '그날 좀 놀랐어. 나를 보고 있긴 하구나 싶어서.',
+          `냉장고에 ${photoName(r)} 사진 있잖아. ` +
+          pickOne(s, 'letter/matched', [
+            '내가 속으로 고른 걸 {나}이/가 딱 골랐어. 그날 좀 놀랐어. 나를 보고 있긴 하구나 싶어서.',
+            '{나}이/가 그거 고를 때 나 옆에서 물 마시는 척했거든. 속으로는 ‘그거, 그거’ 하고 있었어. 진짜 그걸 집더라.',
+            '나도 그게 제일 좋았어. {나}이/가 그걸 집길래 아무 말 안 하고 방에 들어가서 혼자 좋아했어.',
+          ]),
       ],
       [
         kept.filter((r) => r.said),
@@ -1910,7 +1981,9 @@ const {
           `냉장고에 ${photoName(r)} 사진 있잖아. 그날 {나}이/가 “${r.said}”라고 했던 거 기억나? ` +
           pickOne(s, 'letter/said', [
             '{나}은/는 벌써 잊어버렸지? 나는 말투까지 기억나.',
-            '그 말 하고 나서 {나} 귀가 빨개진 것도 기억나.',
+            '나 그 말투 흉내 진짜 잘 내. {친구} 앞에서 하면 {친구}이/가 {나} 온 줄 알아.',
+            '별말 아니었는데 그게 제일 안 잊히더라.',
+            '이상하게 그 말만 {나} 목소리로 기억나.',
           ]),
       ],
       [
@@ -1961,7 +2034,11 @@ const {
       photo?.say(camp),
       swap || !habit.say ? little : (camp && habit.camp) || habit.say,
       event === little && !habit.say ? '' : event,
-      (camp && farewells[tie][1]) || farewells[tie][0],
+      sad && tie === 'twohomes'
+        ? s.seen?.['h-separate'] < 108
+          ? '둘이 따로 있을 때 나 괜찮냐고 물었잖아. 괜찮다고 했는데 그거 대답 아니었어. 이 편지도 내일 되면 버릴 거야.'
+          : farewells.distance[0]
+        : (camp && farewells[tie][1]) || farewells[tie][0],
     ].filter(Boolean)
     const extra = camp
       ? [
@@ -2390,14 +2467,25 @@ const {
   }
   const grownWords = [
     [(s, m) => m.self < 45, '“잘 지내. 요즘 좀 바빠. 또 연락할게.”'],
+    [(s, m) => m.self < 45, '“응. 먹었어. …{나}은/는?”'],
+    [(s, m) => m.self < 45, '“별일 없어. 번호 바뀌어서 알려 주는 거야.”'],
     [(s, m) => m.self >= 45, '“명함 나왔어. 첫 장은 {나} 거야. 근데 보여 주고 다니지는 마.”'],
     [(s, m) => m.self >= 45, '“나 오늘 후배한테 {나}이랑/랑 똑같이 말했어. 말하고 나서 깜짝 놀랐어.”'],
     [(s, m) => m.self >= 45 && m.spirit >= 55, '“일은 재밌는데 점심 메뉴 고르는 게 제일 힘들어.”'],
     [(s, m) => m.self >= 45 && m.spirit < 55, '“월요일마다 그만두고 싶은데 금요일마다 또 괜찮아.”'],
   ]
   function pairLine(s, m, tie) {
-    if (tie === 'twohomes') return '{짝} 집까지는 버스로 여섯 정거장이다. 이제는 노선을 안 찾아봐도 된다.'
-    if (tie === 'couple') return '산책하면서 하는 얘기의 절반은 아직 {아이} 얘기다.'
+    if (tie === 'twohomes')
+      return pickOne(s, 'ending/pair', [
+        '{짝} 집까지는 버스로 여섯 정거장이다. 이제는 노선을 안 찾아봐도 된다.',
+        '{짝} 동네 마트가 더 싸서 가끔 거기서 장을 본다. 계산대에서 만나면 포인트는 {짝} 번호로 쌓는다.',
+      ])
+    if (tie === 'couple')
+      return pickOne(s, 'ending/pair', [
+        '산책하면서 하는 얘기의 절반은 아직 {아이} 얘기다.',
+        '화요일 산책은 비가 와도 한다. ' +
+          (s.area === 5 ? '비 오는 날은 둘 다 장화를 신는다.' : '비 오는 날은 지하 주차장을 다섯 바퀴 돈다.'),
+      ])
     if (m.bond > 74)
       return pickOne(s, 'ending/pair', [
         '{짝}은/는 기타를 다시 샀고 나는 귀마개를 샀다. 그래도 신청곡은 내가 정한다.',
@@ -2421,11 +2509,17 @@ const {
     ])
   }
 
+  // 남해에는 지하철도 엘리베이터도 없다. 결말 글에서 그 말만 바꾼다.
+  const seaside = {
+    separate: ['엘리베이터 문이 닫힐 때까지', '버스가 모퉁이를 돌 때까지'],
+    trophy: ['지하철에서', '버스에서'],
+  }
   function epilogue(s, id) {
     const c = colleges[id],
       metrics = endingMetrics(s),
       tie = relationshipEnding(s, metrics, c ? id : -1)
     const [headline, body, place] = careerEnding(s, c, metrics)
+    const sea = s.area === 5 && seaside[tie]
     const t = s.temper,
       [day, dayWords] = dayOf(s, metrics, tie, c),
       letter = letterOf(s, metrics, tie)
@@ -2500,8 +2594,9 @@ const {
         s,
         (tie === 'twohomes' && !livedAs(s).apart
           ? '{아이}이/가 스무 살 되던 가을에 {짝}이랑/랑 따로 살기로 했다. 이번에는 둘이 같이 정했다. '
-          : '') + endings[tie][1],
+          : '') + (sea ? endings[tie][1].replace(...sea) : endings[tie][1]),
       ),
+      homePlace: sea ? 'busStop' : endings[tie][3],
       day,
       dayWords,
       grownWords: tell(
@@ -3003,7 +3098,7 @@ const {
     paper(
       part,
       {
-        place: home[3],
+        place: r.homePlace || home[3],
         who: home[4],
         tone: home[5],
         upset: ['tired', 'tears'].includes(home[5]),
@@ -3027,7 +3122,7 @@ const {
       part,
       {
         place: drawer ? 'emptyRoom' : 'living',
-        who: r.apart ? 'meOnly' : 'couple',
+        who: r.apart || r.tie === 'twohomes' ? 'meOnly' : 'couple',
         tone: 'tears',
         turn: 108,
       },
@@ -3046,7 +3141,7 @@ const {
       part,
       {
         place: 'shadows',
-        who: r.apart ? 'meOnly' : 'couple',
+        who: r.apart || r.tie === 'twohomes' ? 'meOnly' : 'couple',
         tone: cold(r.tie, r.metrics) ? 'listen' : 'smile',
         turn: 108,
       },

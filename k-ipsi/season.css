@@ -1045,18 +1045,22 @@ button.sn-day[data-kind='free']:hover:enabled {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 2px 8px;
+  gap: 4px 8px;
   min-width: 0;
-  padding: 6px 9px 7px;
+  padding: 5px 10px 7px;
   background: #292842;
   border-radius: 5px;
 }
 .sn-cells .sn-cap {
-  grid-column: 1/-1;
   white-space: nowrap;
+}
+.sn-cells :is(.sn-pair, .sn-bar, .sn-coin) {
+  grid-area: 2/1 / auto/-1;
+  min-height: 34px;
 }
 #book .sn-cells b,
 .sn-cells b {
+  grid-area: 1/2;
   font: 700 13px/1.4 Gal, monospace;
   text-align: right;
   white-space: nowrap;
@@ -1074,10 +1078,12 @@ button.sn-day[data-kind='free']:hover:enabled {
 .sn-pair {
   display: flex;
   align-items: center;
+  justify-content: center;
   line-height: 0;
 }
-.sn-pair > :not(i) {
+.sn-pair > span {
   flex: none;
+  overflow: hidden;
   background-color: #ffe3ad;
   border-radius: 50%;
 }
@@ -1085,7 +1091,7 @@ button.sn-day[data-kind='free']:hover:enabled {
   position: relative;
   display: grid;
   place-items: center;
-  width: calc(var(--gap) + 16px);
+  width: calc(20px + (100% - 100px) * var(--far));
   height: 18px;
   font-style: normal;
   transition: width 0.4s cubic-bezier(0.3, 1.4, 0.5, 1);
@@ -1098,26 +1104,65 @@ button.sn-day[data-kind='free']:hover:enabled {
 }
 .sn-pair i > * {
   position: relative;
+  transition: scale 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
 }
+.sn-bond[data-way='up'] .sn-pair i > * {
+  scale: 1.3;
+}
+.sn-bond[data-way='down'] .sn-pair i > * {
+  scale: 0.8;
+  filter: saturate(0.45);
+}
+/* 줄어드는 몫은 빗금으로, 느는 몫은 밝게 보인다. */
 .sn-bar {
-  height: 14px;
+  position: relative;
+  align-self: center;
+  height: 18px;
+  margin: 8px 0;
   overflow: hidden;
   background: #17162d;
-  border-radius: 7px;
+  border: 2px solid #17162d;
+  border-radius: 9px;
+}
+.sn-cells .sn-bar {
+  min-height: 0;
 }
 .sn-bar i {
   display: block;
-  width: var(--fill);
+  width: min(var(--was), var(--fill));
   height: 100%;
   background: linear-gradient(#8fdab5, #58ad8b);
-  border-right: 3px solid #fff4d7;
   transition: width 0.4s;
+}
+.sn-bar:after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 min(var(--was), var(--fill));
+  width: calc(max(var(--was), var(--fill)) - min(var(--was), var(--fill)));
+  background: #d9f7e6;
+  transition:
+    left 0.4s,
+    width 0.4s;
 }
 .sn-body[data-way='down'] .sn-bar i {
   background: linear-gradient(#f2a57e, #cf6a4c);
 }
+.sn-body:not([data-way='up']) .sn-bar:after {
+  background: repeating-linear-gradient(-45deg, #a5342c 0 4px, #5e1c2c 4px 8px);
+}
 .sn-coin {
+  display: flex;
+  align-items: center;
   line-height: 0;
+}
+.sn-coin i {
+  flex: 0 1 28px;
+  min-width: 0;
+  animation: sn-drop 0.28s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  animation-delay: calc(var(--k) * 45ms);
+}
+.sn-cash[data-way='down'] .sn-coin i {
+  filter: grayscale(1) brightness(0.45);
 }
 /* 좁으면 말은 빼고 화살표만 남긴다. */
 @container snlater (max-width: 430px) {
@@ -1234,6 +1279,10 @@ button.sn-day[data-kind='free']:hover:enabled {
   grid-template-columns: 1fr;
   justify-items: center;
   padding: 3px 2px 4px;
+}
+#book .sn-slim[data-step='me'] .sn-cells b,
+.sn-slim[data-step='me'] .sn-cells b {
+  grid-area: auto;
 }
 .sn-slim .sn-warn {
   grid-column: 1/-1;
@@ -1700,6 +1749,108 @@ dialog:has(.sn-none) {
 }
 
 /* 휴대폰: 카드는 옆으로 넘기고, 석 달 뒤와 단추는 아래에 붙는다. */
+/* 노트북 브라우저처럼 낮은 화면. 그림과 여백을 낮춰 확인 단추까지 한 화면에 넣는다. */
+@media (min-width: 811px) and (max-height: 767px) {
+  #book[data-view='season'] #paper {
+    padding: 11px 20px 13px;
+  }
+  #book[data-view='season'] #paper:before {
+    display: none;
+  }
+  .sn-top {
+    gap: 4px;
+  }
+  .sn-seat {
+    min-height: 44px;
+  }
+  .sn-seat > :first-child {
+    zoom: 0.8;
+  }
+  .sn-seats:before {
+    left: 26px;
+    top: 21px;
+  }
+  .sn-hello {
+    min-height: 44px;
+  }
+  .sn-hand {
+    min-height: 250px;
+    padding-top: 18px;
+  }
+  .sn-hand[data-n='5'] .sn-pic {
+    aspect-ratio: 5/3;
+  }
+  .sn-week {
+    margin-top: 6px;
+  }
+  .sn-acts {
+    margin-top: 12px;
+  }
+  /* 더 낮은 화면에서도 확인 단추는 늘 보인다. */
+  #paper .sn-acts:not(.sn-go) {
+    position: sticky;
+    z-index: 3;
+    bottom: 0;
+    margin-inline: -6px;
+    padding: 0 6px 8px;
+    margin-bottom: -8px;
+    background: linear-gradient(transparent, var(--paper) 9px);
+  }
+}
+@media (min-width: 811px) and (max-height: 703px) {
+  .sn-hand {
+    min-height: 214px;
+    padding-bottom: 8px;
+  }
+  .sn-hand[data-n='5'] .sn-pic {
+    aspect-ratio: 5/2;
+  }
+  .sn-card {
+    gap: 3px;
+  }
+  .sn-card b {
+    font-size: 15px;
+  }
+  .sn-weekhead {
+    min-height: 32px;
+  }
+  .sn-days {
+    padding: 6px;
+  }
+  .sn-day {
+    min-height: 76px;
+    padding: 1px 0 3px;
+  }
+  .sn-main,
+  .sn-side {
+    min-height: 46px;
+  }
+  .sn-later {
+    margin-top: 10px;
+    padding: 7px 14px 8px;
+  }
+  .sn-tired {
+    margin-top: 3px;
+  }
+  .sn-track {
+    margin-block: 14px 13px;
+  }
+  .sn-books {
+    margin-top: 4px;
+  }
+  .sn-cells {
+    gap: 6px;
+    margin-top: 7px;
+  }
+  .sn-cells > div {
+    row-gap: 1px;
+    padding-block: 3px 4px;
+  }
+  .sn-warn {
+    margin-top: 5px;
+  }
+}
+
 @media (max-width: 810px) {
   #book[data-view='season'] #road,
   #book[data-view='season'] footer,

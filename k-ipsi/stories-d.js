@@ -524,14 +524,19 @@ const storiesD = [
     id: 'd-cherry',
     at: '고3-4',
     week: 1,
-    // 4월에는 벚꽃과 졸업 사진 가운데 하나만 온다
+    // 4월에는 벚꽃, 졸업 사진, 점집 가운데 하나만 온다
     if: (s) =>
       pickOne(
         s,
         'd/4월',
-        ['d-cherry', 'd-cherry', 'd-cherry', 'd-yearbook', 'd-yearbook'].filter(
-          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
-        ),
+        [
+          'd-cherry',
+          'd-cherry',
+          'd-cherry',
+          'd-yearbook',
+          'd-yearbook',
+          ...(!on(s, 'separate') ? ['d-fortune', 'd-fortune'] : []),
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
       ) === 'd-cherry',
     must: true,
     topic: '가족',
@@ -698,14 +703,16 @@ const storiesD = [
     id: 'd-june',
     at: '고3-6',
     week: 0,
-    // 6월에는 모의평가 날 저녁과 약 소문 가운데 하나만 온다
+    // 6월에는 모의평가 날 저녁, 약 소문, 잘하는 거 하나 가운데 하나만 온다
     if: (s) =>
       pickOne(
         s,
         'd/6월',
-        [...(!on(s, 'separate') ? ['d-june', 'd-june', 'd-june'] : []), 'd-pill', 'd-pill'].filter(
-          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
-        ),
+        [
+          ...(!on(s, 'separate') ? ['d-june', 'd-june', 'd-june', 'd-selfworth', 'd-selfworth'] : []),
+          'd-pill',
+          'd-pill',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
       ) === 'd-june',
     topic: '입시',
     place: 'dinner',
@@ -844,7 +851,7 @@ const storiesD = [
     id: 'd-laundry',
     at: '고3-9',
     week: 0,
-    // 9월에는 세탁기와 원서 이야기 가운데 하나만 온다
+    // 9월에는 세탁기, 재활용장, 검색창 가운데 하나만 온다
     if: (s) =>
       pickOne(
         s,
@@ -853,6 +860,7 @@ const storiesD = [
           ...(!on(s, 'separate') ? ['d-laundry', 'd-laundry', 'd-laundry'] : []),
           'd-wonseo-moms',
           'd-wonseo-moms',
+          'd-search',
         ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
       ) === 'd-laundry',
     must: true,
@@ -865,7 +873,13 @@ const storiesD = [
     text: (s) =>
       '{아이} 교복 바지를 빨았더니 주머니에서 모의고사 성적표가 나왔다. 앞면은 셋이 같이 본 점수다. 뒷면에 {아이} 글씨로 ‘원서 여섯 장’이 있다. 다섯 줄은 번졌고 한 줄만 읽힌다. ‘' +
       ['고고학과', '해양학과', '수의학과', '무대미술과'][mainTrack(s)] +
-      '’. 우리한테는 한 번도 안 한 얘기다.',
+      '’. ' +
+      // 봄에 점집에 다녀온 집이면 그때 들은 말이 여기서 맞는다
+      (s.seen?.['d-fortune'] != null
+        ? '우리한테는 안 한 얘기다. 봄에 5만 원 주고 들은 말이 생각났다. ‘' +
+          ['흙 가까운 데', '물 가까운 데', '네 발 달린 것 옆', '불 환한 데'][mainTrack(s)] +
+          '’.'
+        : '우리한테는 한 번도 안 한 얘기다.'),
     pick: [
       {
         say: '말려서 {아이} 책상에 올려놓는다',
@@ -950,7 +964,7 @@ const storiesD = [
     id: 'd-chicken-car',
     at: '고3-10',
     week: 2,
-    // 10월에는 넷 가운데 하나만 온다. 부부 사이가 틀어진 집에는 d-until 이 대신 온다
+    // 10월에는 다섯 가운데 하나만 온다. 부부 사이가 틀어진 집에는 d-until 이 대신 온다
     if: (s) =>
       (s.부부 >= 40 || !!on(s, 'separate')) &&
       pickOne(
@@ -958,8 +972,18 @@ const storiesD = [
         'd/10월',
         [
           ...(!on(s, 'separate')
-            ? ['d-chicken-car', 'd-chicken-car', 'd-chicken-car', 'd-banner', 'd-clock']
+            ? [
+                'd-chicken-car',
+                'd-chicken-car',
+                'd-chicken-car',
+                'd-goodnight',
+                'd-goodnight',
+                'd-banner',
+                'd-banner',
+                'd-clock',
+              ]
             : []),
+          'd-bucket',
           'd-bucket',
         ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
       ) === 'd-chicken-car',
@@ -1241,11 +1265,9 @@ const storiesD = [
   },
   {
     id: 'd-grade-lie',
-    from: '고2-5',
-    to: '고3-5',
-    months: [5, 7, 10, 12],
-    if: (s) => [2, 4].includes(s.academic?.at(-1)?.rows?.[1]?.band ?? 4),
-    weight: 1.7,
+    at: '고2-7',
+    week: 1,
+    if: (s) => (s.academic?.at(-1)?.rows?.[1]?.band ?? 4) > 1,
     topic: '이웃',
     place: 'chat',
     who: 'meOnly',
@@ -1254,14 +1276,17 @@ const storiesD = [
     form: 'chat',
     title: '엄지가 거짓말을 했다',
     lines: [
-      ['반장 엄마', '이번 수학 다들 어땠어요? 저희는 망했어요ㅠㅠ 2요'],
+      ['반장 엄마', '6월 모의고사 수학 다들 어땠어요? 저희는 망했어요ㅠㅠ 2요'],
       ['2반 엄마', '저희는 말도 마세요…'],
       ['나', '저희는 1이요'],
     ],
     text: (s) =>
-      ((s.academic?.at(-1)?.rows?.[1]?.band ?? 4) === 2
-        ? '2를 누른다는 게 1을 눌렀다. 자판에서 바로 옆이다.'
-        : '4를 누른다는 게 1을 눌렀다. 자판에서 바로 위다.') + ' 지우려고 보니 읽은 사람이 벌써 열네 명이다.',
+      (({
+        2: '2를 누른다는 게 1을 눌렀다. 자판에서 바로 옆이다.',
+        3: '3을 누른다는 게 1을 눌렀다. 엄지가 2를 건너뛰었다.',
+        5: '5를 누른다는 게 1을 눌렀다. 엄지가 욕심을 냈다.',
+      })[s.academic?.at(-1)?.rows?.[1]?.band] || '4를 누른다는 게 1을 눌렀다. 자판에서 바로 위다.') +
+      ' 지우려고 보니 읽은 사람이 벌써 열네 명이다.',
     pick: [
       {
         say: '‘손이 미끄러졌어요’ 하고 고쳐 쓴다',
@@ -2357,10 +2382,20 @@ const storiesD = [
   },
   {
     id: 'd-youtube',
-    from: '고3-3',
-    to: '고3-9',
-    weight: 1.4,
-    if: (s) => !on(s, 'separate'),
+    at: '고3-8',
+    week: 0,
+    // 8월에는 백일 떡, 할머니의 기도, 당직표, 새벽 영상 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/8월',
+        [
+          'd-baekil',
+          'd-baekil',
+          'd-grandma-pray',
+          ...(!on(s, 'separate') ? ['d-park', 'd-youtube'] : []),
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-youtube',
     topic: '부부',
     place: 'living',
     who: 'couple',
@@ -2401,9 +2436,21 @@ const storiesD = [
   },
   {
     id: 'd-search',
-    from: '고3-3',
-    to: '고3-10',
-    weight: 1.5,
+    at: '고3-9',
+    week: 2,
+    // 9월에는 세탁기, 재활용장, 검색창 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/9월',
+        [
+          ...(!on(s, 'separate') ? ['d-laundry', 'd-laundry', 'd-laundry'] : []),
+          'd-wonseo-moms',
+          'd-wonseo-moms',
+          'd-search',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-search',
+    must: true,
     topic: '폰',
     place: 'living',
     who: 'me',
@@ -2443,14 +2490,19 @@ const storiesD = [
     id: 'd-yearbook',
     at: '고3-4',
     week: 2,
-    // 4월에는 벚꽃과 졸업 사진 가운데 하나만 온다
+    // 4월에는 벚꽃, 졸업 사진, 점집 가운데 하나만 온다
     if: (s) =>
       pickOne(
         s,
         'd/4월',
-        ['d-cherry', 'd-cherry', 'd-cherry', 'd-yearbook', 'd-yearbook'].filter(
-          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
-        ),
+        [
+          'd-cherry',
+          'd-cherry',
+          'd-cherry',
+          'd-yearbook',
+          'd-yearbook',
+          ...(!on(s, 'separate') ? ['d-fortune', 'd-fortune'] : []),
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
       ) === 'd-yearbook',
     must: true,
     topic: '학교',
@@ -2583,10 +2635,19 @@ const storiesD = [
   },
   {
     id: 'd-selfworth',
-    from: '고3-3',
-    to: '고3-9',
-    weight: 1.6,
-    if: (s) => !on(s, 'separate'),
+    at: '고3-6',
+    week: 2,
+    // 6월에는 모의평가 날 저녁, 약 소문, 잘하는 거 하나 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/6월',
+        [
+          ...(!on(s, 'separate') ? ['d-june', 'd-june', 'd-june', 'd-selfworth', 'd-selfworth'] : []),
+          'd-pill',
+          'd-pill',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-selfworth',
     topic: '가족',
     place: 'room',
     who: 'me',
@@ -2626,14 +2687,16 @@ const storiesD = [
     id: 'd-pill',
     at: '고3-6',
     week: 2,
-    // 6월에는 모의평가 날 저녁과 약 소문 가운데 하나만 온다
+    // 6월에는 모의평가 날 저녁, 약 소문, 잘하는 거 하나 가운데 하나만 온다
     if: (s) =>
       pickOne(
         s,
         'd/6월',
-        [...(!on(s, 'separate') ? ['d-june', 'd-june', 'd-june'] : []), 'd-pill', 'd-pill'].filter(
-          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
-        ),
+        [
+          ...(!on(s, 'separate') ? ['d-june', 'd-june', 'd-june', 'd-selfworth', 'd-selfworth'] : []),
+          'd-pill',
+          'd-pill',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
       ) === 'd-pill',
     topic: '몸',
     place: 'chat',
@@ -2761,14 +2824,17 @@ const storiesD = [
     id: 'd-park',
     at: '고3-8',
     week: 0,
-    // 8월에는 백 일 떡, 공원, 할머니의 기도 가운데 하나만 온다
+    // 8월에는 백일 떡, 할머니의 기도, 당직표, 새벽 영상 가운데 하나만 온다
     if: (s) =>
       pickOne(
         s,
         'd/8월',
-        ['d-baekil', 'd-baekil', ...(!on(s, 'separate') ? ['d-park'] : []), 'd-grandma-pray'].filter(
-          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
-        ),
+        [
+          'd-baekil',
+          'd-baekil',
+          'd-grandma-pray',
+          ...(!on(s, 'separate') ? ['d-park', 'd-youtube'] : []),
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
       ) === 'd-park',
     topic: '직장',
     place: 'office',
@@ -2815,14 +2881,17 @@ const storiesD = [
     id: 'd-baekil',
     at: '고3-8',
     week: 1,
-    // 8월에는 백 일 떡, 공원, 할머니의 기도 가운데 하나만 온다
+    // 8월에는 백일 떡, 할머니의 기도, 당직표, 새벽 영상 가운데 하나만 온다
     if: (s) =>
       pickOne(
         s,
         'd/8월',
-        ['d-baekil', 'd-baekil', ...(!on(s, 'separate') ? ['d-park'] : []), 'd-grandma-pray'].filter(
-          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
-        ),
+        [
+          'd-baekil',
+          'd-baekil',
+          'd-grandma-pray',
+          ...(!on(s, 'separate') ? ['d-park', 'd-youtube'] : []),
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
       ) === 'd-baekil',
     topic: '학교',
     place: 'carFront',
@@ -2954,7 +3023,7 @@ const storiesD = [
     id: 'd-bucket',
     at: '고3-10',
     week: 3,
-    // 10월에는 넷 가운데 하나만 온다. 부부 사이가 틀어진 집에는 d-until 이 대신 온다
+    // 10월에는 다섯 가운데 하나만 온다. 부부 사이가 틀어진 집에는 d-until 이 대신 온다
     if: (s) =>
       (s.부부 >= 40 || !!on(s, 'separate')) &&
       pickOne(
@@ -2962,8 +3031,18 @@ const storiesD = [
         'd/10월',
         [
           ...(!on(s, 'separate')
-            ? ['d-chicken-car', 'd-chicken-car', 'd-chicken-car', 'd-banner', 'd-clock']
+            ? [
+                'd-chicken-car',
+                'd-chicken-car',
+                'd-chicken-car',
+                'd-goodnight',
+                'd-goodnight',
+                'd-banner',
+                'd-banner',
+                'd-clock',
+              ]
             : []),
+          'd-bucket',
           'd-bucket',
         ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
       ) === 'd-bucket',
@@ -3018,7 +3097,7 @@ const storiesD = [
   },
   {
     id: 'd-bongtu',
-    from: '고3-4',
+    from: '고3-3',
     to: '고3-10',
     weight: 0.9,
     topic: '돈',
@@ -3066,14 +3145,17 @@ const storiesD = [
     id: 'd-grandma-pray',
     at: '고3-8',
     week: 3,
-    // 8월에는 백 일 떡, 공원, 할머니의 기도 가운데 하나만 온다
+    // 8월에는 백일 떡, 할머니의 기도, 당직표, 새벽 영상 가운데 하나만 온다
     if: (s) =>
       pickOne(
         s,
         'd/8월',
-        ['d-baekil', 'd-baekil', ...(!on(s, 'separate') ? ['d-park'] : []), 'd-grandma-pray'].filter(
-          (id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x)),
-        ),
+        [
+          'd-baekil',
+          'd-baekil',
+          'd-grandma-pray',
+          ...(!on(s, 'separate') ? ['d-park', 'd-youtube'] : []),
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
       ) === 'd-grandma-pray',
     topic: '할머니',
     place: 'temple',
@@ -3115,7 +3197,7 @@ const storiesD = [
     id: 'd-wonseo-moms',
     at: '고3-9',
     week: 2,
-    // 9월에는 세탁기와 원서 이야기 가운데 하나만 온다
+    // 9월에는 세탁기, 재활용장, 검색창 가운데 하나만 온다
     if: (s) =>
       pickOne(
         s,
@@ -3124,6 +3206,7 @@ const storiesD = [
           ...(!on(s, 'separate') ? ['d-laundry', 'd-laundry', 'd-laundry'] : []),
           'd-wonseo-moms',
           'd-wonseo-moms',
+          'd-search',
         ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
       ) === 'd-wonseo-moms',
     must: true,
@@ -3157,10 +3240,32 @@ const storiesD = [
   },
   {
     id: 'd-goodnight',
-    from: '고3-3',
-    to: '고3-10',
-    weight: 1.6,
-    if: (s) => !on(s, 'separate'),
+    at: '고3-10',
+    week: 3,
+    // 10월에는 다섯 가운데 하나만 온다. 부부 사이가 틀어진 집에는 d-until 이 대신 온다
+    if: (s) =>
+      (s.부부 >= 40 || !!on(s, 'separate')) &&
+      pickOne(
+        s,
+        'd/10월',
+        [
+          ...(!on(s, 'separate')
+            ? [
+                'd-chicken-car',
+                'd-chicken-car',
+                'd-chicken-car',
+                'd-goodnight',
+                'd-goodnight',
+                'd-banner',
+                'd-banner',
+                'd-clock',
+              ]
+            : []),
+          'd-bucket',
+          'd-bucket',
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-goodnight',
+    must: true,
     topic: '가족',
     place: 'living',
     who: 'me',
@@ -3208,7 +3313,7 @@ const storiesD = [
     id: 'd-clock',
     at: '고3-10',
     week: 1,
-    // 10월에는 넷 가운데 하나만 온다. 부부 사이가 틀어진 집에는 d-until 이 대신 온다
+    // 10월에는 다섯 가운데 하나만 온다. 부부 사이가 틀어진 집에는 d-until 이 대신 온다
     if: (s) =>
       (s.부부 >= 40 || !!on(s, 'separate')) &&
       pickOne(
@@ -3216,8 +3321,18 @@ const storiesD = [
         'd/10월',
         [
           ...(!on(s, 'separate')
-            ? ['d-chicken-car', 'd-chicken-car', 'd-chicken-car', 'd-banner', 'd-clock']
+            ? [
+                'd-chicken-car',
+                'd-chicken-car',
+                'd-chicken-car',
+                'd-goodnight',
+                'd-goodnight',
+                'd-banner',
+                'd-banner',
+                'd-clock',
+              ]
             : []),
+          'd-bucket',
           'd-bucket',
         ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
       ) === 'd-clock',
@@ -3260,7 +3375,7 @@ const storiesD = [
     id: 'd-banner',
     at: '고3-10',
     week: 1,
-    // 10월에는 넷 가운데 하나만 온다. 부부 사이가 틀어진 집에는 d-until 이 대신 온다
+    // 10월에는 다섯 가운데 하나만 온다. 부부 사이가 틀어진 집에는 d-until 이 대신 온다
     if: (s) =>
       (s.부부 >= 40 || !!on(s, 'separate')) &&
       pickOne(
@@ -3268,8 +3383,18 @@ const storiesD = [
         'd/10월',
         [
           ...(!on(s, 'separate')
-            ? ['d-chicken-car', 'd-chicken-car', 'd-chicken-car', 'd-banner', 'd-clock']
+            ? [
+                'd-chicken-car',
+                'd-chicken-car',
+                'd-chicken-car',
+                'd-goodnight',
+                'd-goodnight',
+                'd-banner',
+                'd-banner',
+                'd-clock',
+              ]
             : []),
+          'd-bucket',
           'd-bucket',
         ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
       ) === 'd-banner',
@@ -3476,7 +3601,7 @@ const storiesD = [
     id: 'd-notes',
     from: '고2-5',
     to: '고3-7',
-    months: [5, 7, 10, 12],
+    months: [5, 8, 11],
     week: 3,
     weight: 1.7,
     topic: '친구',
@@ -3520,10 +3645,10 @@ const storiesD = [
   {
     // 초등학교 때 발표까지 해서 데려온 고양이(a-cat)가 있는 집
     id: 'd-cat',
-    from: '고2-9',
-    to: '고3-8',
+    at: '고2-11',
+    week: 2,
     if: (s) => on(s, 'cat') && !on(s, 'separate'),
-    weight: 3,
+    must: true,
     topic: '가족',
     place: 'living',
     who: 'child',
@@ -3559,6 +3684,187 @@ const storiesD = [
         face: 'giggle',
         tone: 'smile',
         then: '월세가 8만 원 더 비쌌다. “진짜 비싸다.” {아이}이/가 말하자 고양이가 눈을 떴다. “진짜 어떡하지.” 이번에는 일어나서 왔다. 이름을 ‘진짜’로 지으면 이럴 때 곤란하다. 셋 다 저녁 내내 그 말을 참았다.',
+      },
+    ],
+  },
+  {
+    id: 'd-fortune',
+    at: '고3-4',
+    week: 2,
+    // 4월에는 벚꽃, 졸업 사진, 점집 가운데 하나만 온다
+    if: (s) =>
+      pickOne(
+        s,
+        'd/4월',
+        [
+          'd-cherry',
+          'd-cherry',
+          'd-cherry',
+          'd-yearbook',
+          'd-yearbook',
+          ...(!on(s, 'separate') ? ['d-fortune', 'd-fortune'] : []),
+        ].filter((id, i, all) => !s.flags.met?.includes(id) || all.every((x) => s.flags.met.includes(x))),
+      ) === 'd-fortune',
+    must: true,
+    topic: '입시',
+    place: 'carFront',
+    who: 'meOnly',
+    tone: 'awkward',
+    alarm: 'talk',
+    title: '5만 원 주고 들은 말',
+    // 아이가 좋아하는 쪽에 따라 들은 말이 다르다. 9월에 세탁기에서 나온 종이와 짝이 맞는다
+    text: (s) =>
+      '“' +
+      ['흙 가까운 데로', '물 가까운 데로', '네 발 달린 것 옆으로', '불 환한 데로'][mainTrack(s)] +
+      ' 가면 붙어.” 반장 엄마를 따라간 점집에서 5만 원을 내고 들은 말이다. ' +
+      [
+        '밭인지, 산인지, 화분인지',
+        '바다인지, 강인지, 정수기인지',
+        '소인지, 말인지, 책상인지',
+        '등대인지, 야구장인지, 편의점인지',
+      ][mainTrack(s)] +
+      '는 안 물어봤다. 집에 오는 내내 그 생각만 한다. {아이}은/는 이런 걸 제일 싫어한다.',
+    pick: [
+      {
+        say: '{짝}한테 털어놓는다',
+        mark: '함께',
+        fx: '부부+6 정보+3 현금-5 체력-3',
+        place: 'kitchenNight',
+        who: 'couple',
+        then: (s) =>
+          '“5만 원을 냈다고?” {짝}은/는 한숨을 쉬더니 지도를 켰다. 둘이 밤 열두 시까지 대학 옆을 뒤졌다. ' +
+          [
+            '텃밭, 공사장, 꽃집까지 나왔다. “공사장도 쳐줘?”',
+            '강, 저수지, 분수대까지 나왔다. “분수대도 쳐줘?”',
+            '목장, 동물원, 애견 카페까지 나왔다. “애견 카페도 쳐줘?”',
+            '공연장, 야구장, 주유소까지 나왔다. “주유소도 쳐줘?”',
+          ][mainTrack(s)] +
+          ' 그때는 둘 다 아주 진지했다.',
+      },
+      {
+        say: '{아이} 책상에 슬쩍 하나 갖다 놓는다',
+        mark: '웃기',
+        fx: '운+4 신뢰+3 집중-3 현금-6',
+        place: 'desk',
+        who: 'me',
+        face: 'uneasy',
+        tone: 'smile',
+        then: (s) =>
+          '사흘째에 {아이}이/가 ' +
+          [
+            '화분을 들고 나왔다. “왜 책상에 상추가 있어? 자꾸 물 주느라 공부를 못 하겠어.”',
+            '물컵을 들고 나왔다. “요새 왜 자꾸 물을 줘? 화장실 가느라 공부를 못 하겠어.”',
+            '소 인형을 들고 나왔다. “왜 책상에 소가 있어? 자꾸 눈이 마주쳐서 공부를 못 하겠어.”',
+            '스탠드를 들고 나왔다. “왜 스탠드가 세 개야? 눈이 부셔서 공부를 못 하겠어.”',
+          ][mainTrack(s)] +
+          ' 집중이 잘된대서, 하고 둘러댔다. {아이}이/가 나를 빤히 봤다. “…{나}, 점 보고 왔지?”',
+      },
+      {
+        say: '한 군데만 더 가서 물어본다',
+        mark: '정보',
+        fx: '짜증-5 정보+3 현금-12 부부-2',
+        place: 'snack',
+        who: 'meOnly',
+        then: '두 번째 집은 이름에 받침이 없는 대학이 좋다고 했다. 반장 엄마가 차에서 심각한 얼굴로 손가락을 꼽았다. 배가 고파서 둘이 칼국수를 먹었다. 2만 원이었다. 그날 간 세 집 중에 마음이 제일 편해진 집은 거기였다.',
+      },
+    ],
+  },
+  {
+    id: 'd-ticket',
+    from: '고2-6',
+    to: '고2-11',
+    months: [6, 9, 11],
+    weight: 1.8,
+    if: (s) => !on(s, 'separate'),
+    topic: '놀이',
+    place: 'dinner',
+    who: 'family',
+    face: 'focus',
+    alarm: 'calendar',
+    photo: true,
+    title: '여덟 시 정각에 다 같이 눌러',
+    text: '“여덟 시 정각에 셋이 같이 눌러야 돼.” {아이}이/가 식탁에 노트북 하나와 휴대폰 세 개를 늘어놨다. 콘서트 표를 사는 날이다. 10초면 다 나간다고 한다. 공연은 시험 나흘 전이다. {짝}은/는 벌써 손가락을 풀고 있다.',
+    pick: [
+      {
+        say: '여덟 시 정각에 셋이 누른다',
+        mark: '함께',
+        fx: '의욕+8 신뢰+4 현금-16 꾸준-5',
+        place: 'hall',
+        who: 'child',
+        face: 'cheer',
+        then: '하필 내가 됐다. “{나} 손 뭐야?” 학원 접수로 단련된 손이다. 공연 날 {아이}이/가 줄을 서서 사진을 보냈다. 손에 문제집이 있었다. 앞에 선 애도, 뒤에 선 애도, 그 뒤에 선 애도 문제집을 들고 있었다.',
+        risk: {
+          p: 0.4,
+          fx: '신뢰+5 스트레스+4 꾸준-2',
+          place: 'living',
+          who: 'family',
+          face: 'startled',
+          then: '셋이 받은 대기 번호는 다 4만 번대였다. {아이}이/가 식탁에 엎드렸다. 그날 밤 셋이 지난번 공연 영상을 틀었다. {짝}이/가 두 번째 곡부터 따라 불렀다. “학원 태워다 주면서 2년을 들었는데 모르겠냐.”',
+        },
+      },
+      {
+        say: '“시험 나흘 전이잖아. 이번엔 안 돼”',
+        mark: '밀기',
+        fx: '집중+6 꾸준+4 신뢰-7',
+        place: 'room',
+        who: 'child',
+        face: 'quiet',
+        then: '{아이}이/가 말없이 노트북을 덮었다. 공연 날 밤에 {아이} 방에서 노래가 작게 새어 나왔다. 문을 열어 보니 불을 끄고 볼펜 두 자루를 흔들고 있었다. 책상에는 시험 범위가 펴져 있었다.',
+      },
+      {
+        say: '“시험공부부터 하면 표값은 내가 낸다”',
+        mark: '규칙',
+        fx: '꾸준+7 의욕+4 현금-16 피로+4',
+        place: 'desk',
+        who: 'me',
+        face: 'focus',
+        then: '{아이}은/는 그날부터 하루도 안 빠졌다. 공연 다음 날부터는 목이 쉬어서 말을 못 했다. ‘괜찮아. 시험은 말로 안 보잖아.’ 그 말도 글씨로 써서 보여 줬다. 시험 첫날에는 공연 티셔츠를 교복 안에 입고 갔다.',
+      },
+    ],
+  },
+  {
+    id: 'd-solve',
+    from: '고2-3',
+    to: '고3-4',
+    months: [3, 4, 6, 9, 11],
+    weight: 1.8,
+    if: (s) => !on(s, 'separate'),
+    topic: '입시',
+    place: 'paper',
+    who: 'family',
+    face: 'giggle',
+    tone: 'awkward',
+    alarm: 'talk',
+    title: '잔소리하기 전에 풀어 볼 것',
+    text: '“1번부터 5번까지만 풀어 봐. 그럼 잔소리 들을게.” {아이}이/가 모의고사 국어 시험지를 식탁에 올려놨다. 시간은 8분이다. {짝}은/는 벌써 연필을 깎고 있다. 학교 다닐 때 국어는 좀 했다고 한다.',
+    pick: [
+      {
+        say: '“좋아. 시간 재” 하고 푼다',
+        mark: '함께',
+        fx: '의욕+5 신뢰+4 체력-3 꾸준-2',
+        then: '지문을 다 읽으니 8분이 끝났다. 나는 하나, {짝}은/는 두 개를 맞혔다. {아이}은/는 학교에서 네 개를 맞혔다. “둘이 더해도 나한테 안 되네.” 그 주에는 아무도 국어 얘기를 못 꺼냈다.',
+        risk: {
+          p: 0.3,
+          fx: '신뢰+6 국어+1 짜증+5',
+          who: 'me',
+          face: 'startled',
+          then: '다섯 개가 다 맞았다. {아이}이/가 답안지를 세 번 확인했다. “…어떻게 풀었어?” 다 찍었다는 말이 안 나왔다. 그날부터 {아이}이/가 국어 시험지를 들고 나한테 온다. 큰일이다.',
+        },
+      },
+      {
+        say: '“나는 시험 다 끝난 사람이야”',
+        mark: '웃기',
+        fx: '스트레스-5 스스로+4 체력-3',
+        place: 'kitchenNight',
+        who: 'meOnly',
+        then: '“그럼 잔소리도 끝난 거지?” 할 말이 없어서 물러났다. 밤에 식탁에서 혼자 몰래 풀어 봤다. 아침에 보니 {아이}이/가 채점을 해 놨다. 하나 맞았다. 틀린 네 개에는 해설까지 써 놨다.',
+      },
+      {
+        say: '“다 맞히면 휴대폰 맡기는 거다”',
+        mark: '규칙',
+        fx: '부부+6 의욕+3 체력-4',
+        who: 'couple',
+        then: '{짝}과/와 머리를 맞대고 네 개를 맞혔다. 하나가 모자랐다. “아깝다. 진짜 뺏기는 줄 알았네.” {아이}이/가 시험지를 챙겨 들어갔다. {짝}은/는 5번 답이 잘못됐다고 사흘째 주장하는 중이다.',
       },
     ],
   },

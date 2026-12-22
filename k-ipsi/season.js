@@ -160,8 +160,9 @@ const { seasonView, seasonSheet } = (() => {
   const books = (g) => (g < 0.45 ? 0 : g < 1.1 ? 1 : g < 1.8 ? 2 : g < 2.8 ? 3 : 4)
   const bookWords = ['그대로', '조금 는다', '는다', '많이 는다', '아주 많이 는다']
   const way = (d, step = 2) => (d >= step ? 'up' : d <= -step ? 'down' : 'same')
-  const arrow = (d, step = 2, big = 6) =>
-    ({ up: '▲', down: '▼', same: '＝' })[way(d, step)].repeat(Math.abs(d) >= big ? 2 : 1)
+  // 화살표는 셋까지다. 어느 카드가 덜 나쁜지 세어 보면 안다.
+  const arrow = (d, steps = [2, 6, 10]) =>
+    (d > 0 ? '▲' : '▼').repeat(steps.filter((n) => Math.abs(d) >= n).length) || '＝'
   const bondWords = { up: '가까워져요', down: '멀어져요', same: '그대로예요' }
   function warnLines(f) {
     const list = [...f.warns]
@@ -179,6 +180,7 @@ const { seasonView, seasonSheet } = (() => {
   }
   const cell = (key, name, cap, body) =>
     `<div class="${name}" data-cell="${key}"><span class="sn-cap">${cap}</span>${body}<b></b></div>`
+  const pairFrame = () => `<span class="sn-pair"><span></span><i>${pic('heart', 18) || '♥'}</i><span></span></span>`
   const laterFrame = () => `<section class="sn-later" aria-label="석 달 뒤 우리 집">
     <h2>${!passed() && examIn() < 3 ? '이대로 수능까지 가면' : '이대로 석 달을 보내면'}</h2>
     <div class="sn-tired">
@@ -192,16 +194,16 @@ const { seasonView, seasonSheet } = (() => {
       .map((i) => `<li data-sub="${i}"><span class="sn-stack"></span><small>${subjectName(i)}</small></li>`)
       .join('')}</ul>
     <div class="sn-cells">
-      ${cell('us', 'sn-bond', say('{아이}과/와 나'), '<span class="sn-pair"></span>')}
-      ${cell('couple', 'sn-bond', '우리 부부', '<span class="sn-pair"></span>')}
+      ${cell('us', 'sn-bond', say('{아이}과/와 나'), pairFrame())}
+      ${cell('couple', 'sn-bond', '우리 부부', pairFrame())}
       ${cell('body', 'sn-body', '내 체력', '<span class="sn-bar"><i></i></span>')}
-      ${cell('cash', 'sn-cash', '', `<span class="sn-coin">${pic('현금', 26)}</span>`)}
+      ${cell('cash', 'sn-cash', '', '<span class="sn-coin"></span>')}
     </div>
     <p class="sn-warn" role="status"></p>
     <p class="sn-hush">카드를 고르면 석 달 뒤가 보여요.</p>
   </section>`
-  // 사이는 두 얼굴이 떨어진 거리로 보인다.
-  const near = (n) => Math.round((1 - limit(n, 25, 85) / 100) * 64 - 6)
+  // 사이는 두 얼굴이 떨어진 거리로 보인다. 카드를 바꾸면 움직이는 것이 보이게 달라지는 만큼은 부풀린다.
+  const apart = (n, change) => limit((100 - n) / 200 - change * 0.035, 0, 1).toFixed(2)
   const bodyWords = { up: '기운이 나요', down: '지쳐요', same: '버틸 만해요' }
   function drawLater() {
     const box = v.later()
@@ -243,8 +245,10 @@ const { seasonView, seasonSheet } = (() => {
     const pair = (cell, a, b, value, change) => {
       const node = box.querySelector(`[data-cell="${cell}"]`)
       node.dataset.way = way(change)
-      node.style.setProperty('--gap', near(value) + 'px')
-      node.querySelector('.sn-pair').innerHTML = a + `<i>${pic('heart', 18) || '♥'}</i>` + b
+      node.style.setProperty('--far', apart(value, change))
+      const [left, , right] = node.querySelector('.sn-pair').children
+      left.innerHTML = a
+      right.innerHTML = b
       node.querySelector('b').innerHTML = `${arrow(change)} <span>${bondWords[way(change)]}</span>`
     }
     const worn = f.after.체력 < 38
@@ -253,14 +257,22 @@ const { seasonView, seasonSheet } = (() => {
     pair('couple', me, face('partner', f.change.부부 <= -2 ? 'tired' : 'smile', 34), f.after.부부, f.change.부부)
     const body = box.querySelector('[data-cell="body"]')
     body.dataset.way = worn ? 'down' : way(f.change.체력, 3)
+    body.style.setProperty('--was', Math.round(s.체력) + '%')
     body.style.setProperty('--fill', limit(f.after.체력) + '%')
     body.querySelector('b').innerHTML = worn
-      ? '▼▼ <span>쓰러져요</span>'
-      : `${arrow(f.change.체력, 3, 12)} <span>${bodyWords[way(f.change.체력, 3)]}</span>`
+      ? '▼▼▼ <span>쓰러져요</span>'
+      : `${arrow(f.change.체력, [3, 12, 20])} <span>${bodyWords[way(f.change.체력, 3)]}</span>`
     const cash = box.querySelector('[data-cell="cash"]')
     cash.dataset.way = f.net < 0 ? 'down' : 'up'
     cash.querySelector('.sn-cap').innerHTML = '<span>한 달에</span> ' + (f.net < 0 ? '모자란 돈' : '남는 돈')
     cash.querySelector('b').innerHTML = `${f.net < 0 ? '▼' : '▲'} <span>${Math.abs(f.net)}만 원</span>`
+    // 남으면 돈이 쌓이고, 모자라면 그만큼 빈자리가 보인다.
+    const heap = limit(Math.ceil(Math.abs(f.net) / 25), 1, 7)
+    if (cash.dataset.heap !== heap + cash.dataset.way)
+      cash.querySelector('.sn-coin').innerHTML = [...Array(heap)]
+        .map((_, k) => `<i style="--k:${k}">${pic('현금', 26)}</i>`)
+        .join('')
+    cash.dataset.heap = heap + cash.dataset.way
     const bad = warnLines(f)
     const warn = box.querySelector('.sn-warn')
     warn.dataset.bad = bad.length ? '1' : ''

@@ -140,65 +140,27 @@ const miniKit = (() => {
       `>${dots}</svg>`
     )
   }
-  // 아이의 상반신. up 고개를 든 얼굴, down 숙인 얼굴, talk 말하는 얼굴, hide 앞머리로 가린 얼굴
-  function bust(pose = 'up', cls = '') {
-    const long = s.family.girl,
-      h = (a, b) => (long ? a : b)
-    const top = [
-      '.....hhhhhh.....',
-      '...hhhhhhhhhh...',
-      '..hhhhhhhhhhhh..',
-      h('..hhhhhhhhhsHh..', '..hhhhhhhhhhhh..'),
-    ]
-    const neck = [
-      h('.hhh.ffffff.hhh.', '.....ffffff.....'),
-      h('.hh.cccccccc.hh.', '....cccccccc....'),
-      '...cccwwwwccc...',
-      '..cccccwwccccc..',
-      '..cccccccccccc..',
-    ]
-    const face =
-      pose === 'down'
-        ? [
-            '..hhhhhhhhhhhh..',
-            '..hhhhhhhhhhhh..',
-            h('..hhfhhffhhfhh..', '..hhfhhffhhfhh..'),
-            h('..hffffffffffh..', '..ffffffffffff..'),
-            h('..hflllfflllfh..', '..fflllfflllff..'),
-            h('..hhffffffffhh..', '...ffffffffff...'),
-          ]
-        : [
-            h('..hhfhhffhhfhh..', '..hhfhhffhhfhh..'),
-            pose === 'hide'
-              ? h('..hhhhhhhhhhhh..', '..hhhhhhhhhhhh..')
-              : h('..hffffffffffh..', '..ffffffffffff..'),
-            pose === 'hide'
-              ? h('..hhfhhhhhhfhh..', '..hhfhhhhhhfhh..')
-              : h('..hffeffffeffh..', '..fffeffffefff..'),
-            pose === 'hide'
-              ? h('..hffffffffffh..', '..ffffffffffff..')
-              : h('..hfbeffffebfh..', '..ffbeffffebff..'),
-            h('..hffffffffffh..', '...ffffffffff...'),
-            pose === 'talk'
-              ? h('..hhfffoofffhh..', '....ffoooff.....')
-              : h('..hhffffmmffhh..', '....ffffmmff....'),
-          ]
-    return sprite(
-      [...(pose === 'down' ? ['................'] : []), ...top, ...face, ...neck].slice(0, 15),
-      {
-        h: '#3d2c3c',
-        H: '#3d2c3c',
-        s: '#ffd057',
-        f: '#f6cfae',
-        b: '#eda38e',
-        e: '#2c2133',
-        l: '#7a5a58',
-        m: '#b0604f',
-        o: '#8c3d3a',
-        c: stage(s) ? '#3f4a6b' : '#e0a23a',
-        w: '#fffdf4',
-      },
-      cls
+  // 아이 얼굴. [표정, 자세]. bow 는 고개를 숙여 앞머리만 보이고, speak 는 말하는 동안 까딱인다.
+  // 속 얘기를 하는 중이라, 고개를 들어도(up) 웃지 않는다.
+  const poses = {
+    up: ['quiet'],
+    down: ['quiet', 'bow'],
+    read: ['focus', 'bow'],
+    talk: ['home', 'speak'],
+    think: ['focus'],
+    uneasy: ['uneasy'],
+    sulky: ['sulky'],
+    giggle: ['giggle'],
+    cheer: ['cheer'],
+  }
+  function bust(pose = 'up') {
+    const [face, how = ''] = poses[pose]
+    return (
+      '<span class="mini-mug ' +
+      how +
+      '">' +
+      (typeof avatar === 'function' ? avatar(s, 'child', face, 214) : '') +
+      '</span>'
     )
   }
   // 손에 드는 작은 가방의 무늬
@@ -2558,7 +2520,7 @@ function talkView(item = {}) {
     play(scene, '{아이}의 방', open)
     write(
       '<div class="mini-top"><span>끝까지 듣기</span><b data-m="step"></b></div>' +
-        '<div class="mini-listen near"><div data-m="kid"></div>' +
+        '<div class="mini-listen near night"><div data-m="kid"></div>' +
         '<p class="mini-line" data-m="said"></p></div>' +
         '<div class="mini-pair mini-reply" data-m="act"></div>'
     )
@@ -2693,7 +2655,7 @@ function talkView(item = {}) {
     title: '끝까지 듣기',
     rule: '{아이}이/가 고개를 들 때까지 기다렸다가 “응.”을 눌러요.',
     art:
-      '<div class="mini-poses"><span>' +
+      '<div class="mini-poses night"><span>' +
       bust('down') +
       '아직 할 말이 있어요</span><span>' +
       bust('up') +
@@ -2792,7 +2754,7 @@ function clinicView() {
     const [who, line, mine, [low, high]] = beats[at]
     el('who').innerHTML = t(who)
     el('step').textContent = at + 1 + ' / 4'
-    if (!again) face('up', false)
+    if (!again) face('uneasy', false)
     el('said').innerHTML = t(again || line)
     el('zone').style.left = low + '%'
     el('zone').style.width = high - low + '%'
@@ -2868,7 +2830,7 @@ function clinicView() {
     const ok = v <= high
     if (ok) kept++
     sfx(ok ? 'good' : 'bad')
-    face(ok ? 'up' : 'hide', !ok)
+    face(ok ? 'giggle' : 'down', !ok)
     ok ? pop('said', '딱 좋아요', 'good') : shake('crowd')
     el('said').innerHTML = t(ok ? fine : loud)
     at++
@@ -2887,7 +2849,7 @@ function clinicView() {
     }
     const butt = () => {
       sfx('bad')
-      face('hide', false)
+      face('down', false)
       shake('said')
       el('said').innerHTML = t(
         '내가 먼저 대답했다. “한 1년 됐어요. 맨날 앞머리로 가려요.” {아이}이/가 바닥을 봤다.'
@@ -2899,7 +2861,7 @@ function clinicView() {
     el('step').textContent = '4 / 4'
     el('zone').style.width = '0'
     el('needle').style.left = '0%'
-    face('up', false)
+    face('uneasy', false)
     el('said').innerHTML = t('선생님이 {아이}을/를 보고 물었다. “언제부터 그랬어요?”')
     if (slow) {
       el('act').innerHTML =
@@ -3026,7 +2988,7 @@ function rubricView() {
   const step = (n) => (el('step').textContent = n + 1 + ' / ' + lines.length)
   const dress = (kind) => {
     el('said').className = 'mini-line mini-' + kind
-    el('kid').innerHTML = bust(kind === 'down' ? 'down' : 'talk')
+    el('kid').innerHTML = bust(kind === 'down' ? 'read' : 'talk')
   }
   function live(n) {
     if (n === lines.length) return finish()
@@ -3377,7 +3339,7 @@ function experimentView() {
 }
 // 식탁에서 하는 모의 면접. 어디선가 외워 온 말을 눌러 빼면 진짜 겪은 일만 남는다.
 function interviewView() {
-  const { t, el, sfx, play, loop, pop, shake, bar, drain } = miniKit
+  const { t, el, sfx, play, loop, pop, shake, bust, bar, drain } = miniKit
   const scene = { place: 'dinner', who: 'me', face: 'school', tone: 'listen' }
   // [질문, 말 조각들]. 별표로 시작하는 조각이 외운 말이다.
   const why = [
@@ -3457,7 +3419,9 @@ function interviewView() {
       left = new Set(raw.flatMap((v, i) => (v[0] === '*' ? [i] : [])))
     play(scene, '면접관이 된 {나}', ask)
     write(
-      '<div class="mini-top"><span>외운 말 빼기</span><b data-m="step">' +
+      '<div class="mini-top mini-chair"><i data-m="kid">' +
+        bust('uneasy') +
+        '</i><span>외운 말 빼기</span><b data-m="step">' +
         (n + 1) +
         ' / ' +
         rounds.length +
@@ -3495,6 +3459,7 @@ function interviewView() {
       }
       slips++
       sfx('bad')
+      el('kid').innerHTML = bust('sulky')
       shake(bit)
       pop(bit, '그건 진짜 있었던 일이야', 'bad')
     }
@@ -3504,6 +3469,7 @@ function interviewView() {
       miniRun = { clock: miniClock() }
       sfx(left.size ? 'tap' : 'good')
       for (const i of left) el('bit' + i)?.classList.add('kept')
+      el('kid').innerHTML = bust(left.size ? 'uneasy' : 'giggle')
       el('act').innerHTML =
         '<p class="mini-rule">' +
         t(
@@ -3789,7 +3755,7 @@ function boxesView() {
         (slow ? '' : '<p class="mini-hint always">' + t('{아이}이/가 푼 만큼') + '</p>' + bar) +
         '<div data-m="act"></div>'
     )
-    el('kid').innerHTML = bust('down')
+    el('kid').innerHTML = bust('think')
     const colors = ['#d9694a', '#2f8f7c', '#3767b5', '#a5579b']
     const draw = () => {
       ready = box.every((v) => v === goal)
@@ -3846,7 +3812,7 @@ function boxesView() {
       miniRun = { clock: miniClock() }
       draw()
       sfx(how === 'me' ? 'good' : 'cheer')
-      el('kid').innerHTML = bust(how === 'me' ? 'up' : 'talk')
+      el('kid').innerHTML = bust(how === 'me' ? 'sulky' : 'cheer')
       el('said').innerHTML = t(
         {
           me: '“아, {나}! 어른이 왜 이렇게 열심히 해!”',

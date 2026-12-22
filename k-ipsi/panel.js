@@ -734,6 +734,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   // 한 달 동안은 같은 줄을 보이고, 달이 바뀌면 요즘 안 쓴 줄로 넘어간다.
   const spent = { s: null, now: new Map(), used: {} }
   function moodOf(s, who = 'child') {
+    if (!s?.family) return { face: 'normal', text: '', sign: '', heavy: false }
     if (spent.s !== s) Object.assign(spent, { s, now: new Map(), used: { child: [], me: [], partner: [] } })
     const { heavy, light } = who === 'child' && away(s) ? moods.away : moods[who]
     const rank = heavy.findIndex(([when]) => when(s)),
@@ -1048,6 +1049,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     )
   }
   function familyPanel(s) {
+    if (!s?.family) return ''
     const html =
       `<section class="fp" aria-label="우리 가족">${strip(s)}<div class="fp-full" id="fp-full">` +
       `${home(s)}${subjects(s)}${bank(s)}<div data-next>${nextGoal(s)}</div></div>` +
@@ -1095,7 +1097,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     let start = 0
     const step = (now) => {
       start ||= now
-      const t = limit((now - start) / 640, 0, 1)
+      const t = limit((now - start) / 480, 0, 1)
       put(t < 1 ? from + (to - from) * (1 - (1 - t) ** 3) : to)
       turning = t < 1 ? requestAnimationFrame(step) : 0
     }
@@ -1242,7 +1244,12 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
     tag.classList.toggle('slim', beside)
     const high = tag.offsetHeight,
       half = tag.offsetWidth / 2
-    const x = limit(a.left - r.left + (beside ? -half - 3 : a.width / 2), half - 5, r.width - half + 5)
+    // 판 밖으로 5px 까지는 나가도 되지만 화면 밖으로는 못 나간다.
+    const x = limit(
+      a.left - r.left + (beside ? -half - 3 : a.width / 2),
+      half + Math.max(-5, 6 - r.left),
+      r.width - half + Math.min(5, innerWidth - r.right - 6),
+    )
     let y = a.top - r.top + (beside ? (a.height - high) / 2 : inside ? 0 : face ? -4 : 5 - high)
     if (!beside && !inside) {
       for (const t of taken.sort((p, q) => q.y - p.y))
@@ -1257,12 +1264,17 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   // 한자리에는 하나씩 차례로 뜬다. 잇달아 불러도 겹치지 않고, 너무 밀리면 작은 것은 건너뛴다.
   const lanes = new WeakMap()
   function inTurn(at, run) {
-    const lane = at.closest('.fp-chain') || at,
+    const spot = at.closest('.fp-chain') || at,
+      lane = lanes.get(spot) || { due: 0 },
       now = performance.now(),
-      due = Math.max(now, lanes.get(lane) || 0)
+      due = Math.max(now, lane.due)
+    lanes.set(spot, lane)
     if (due - now > 2300) return
-    lanes.set(lane, due + 740)
-    setTimeout(run, due - now)
+    lane.due = due + 780
+    setTimeout(() => {
+      lane.tag?.remove()
+      lane.tag = run()
+    }, due - now)
   }
   function floater(root, key, n) {
     const { at, named } = spotOf(root, key)
@@ -1278,6 +1290,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
       for (const el of root.querySelectorAll(`[data-k="${key}"]`)) again(el, good ? 'fp-good' : 'fp-bad', 900)
       const who = faceSpot(root, key)
       if (who && !['home', 'bond', 'other', 'couple'].includes(ownerOf(key))) again(who, 'fp-hop', 420)
+      return tag
     })
   }
   function panelMoved(moved) {
@@ -1392,6 +1405,7 @@ const { familyPanel, panelMoved, panelHint, panelRefresh, chipRow, movedChips, m
   }
   // 실제로 움직인 만큼을 숫자로 적은 칩. 큰 것부터.
   function movedChips(s, moved) {
+    if (!s) return []
     return tidy(moved).flatMap(([key, n]) =>
       effectChips(s, key + (n > 0 ? '+' : '-') + Math.abs(n)).map((c) => ({
         ...c,

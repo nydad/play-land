@@ -6,8 +6,12 @@ const storiesE = [
     id: 'e-ricecake',
     at: '고3-11',
     week: 0,
-    // 11월은 시험과 면접으로 꽉 차서 must 가 없으면 이 주가 빈다. 대신 열 집에 여섯 집만 오게 한다.
-    if: (s) => !on(s, 'separate') && roll(s, 'ricecake', 0) < (s.flags.met?.includes('e-ricecake') ? 0.25 : 0.6),
+    // 11월은 시험과 면접으로 꽉 찬다. 전날 밤 말고는 집마다 하나만 온다. 미뤄 둔 약속(e-proof, e-until)이 있으면
+    // 그것이 먼저고, 없으면 열 집에 여섯 집은 이 이야기, 나머지는 e-two-pm 이다.
+    if: (s) =>
+      !on(s, 'separate') &&
+      !['tripPromise', 'untilTold', 'untilHeard', 'untilCounsel'].some((k) => on(s, k)) &&
+      roll(s, 'november', 0) < (s.flags.met?.includes('e-ricecake') ? 0.2 : 0.6),
     must: true,
     topic: '입시',
     place: 'kitchen',
@@ -21,7 +25,7 @@ const storiesE = [
         say: '“수능이 언제인지는 아신대?”',
         mark: '묻기',
         fx: '짜증-6 부부-6',
-        then: '{짝}이/가 방에 들어가 전화를 걸었다. 5분 뒤에 나온 얼굴이 이상했다. “사흘 전에 {이름} 통장으로 20만 원 보내셨대.” {아이}은/는 알고 있었다. 할머니가 비밀로 하자고 하셨단다. 그날 설거지는 내가 했다.',
+        then: '{짝}이/가 방에 들어가 전화를 걸었다. 5분 뒤에 나온 얼굴이 이상했다. “사흘 전에 {아이} 통장으로 20만 원 보내셨대.” {아이}은/는 알고 있었다. 할머니가 비밀로 하자고 하셨단다. 그날 설거지는 내가 했다.',
         who: 'family',
       },
       {
@@ -94,20 +98,20 @@ const storiesE = [
   },
   {
     id: 'e-two-pm',
-    at: ['고3-11', '고3-12'],
+    at: '고3-11',
     week: 3,
-    // 여행을 약속한 집에는 이 주에 ‘증거’가 온다.
-    if: (s) => !on(s, 'separate') && !on(s, 'tripPromise'),
+    if: (s) =>
+      !on(s, 'separate') &&
+      !['tripPromise', 'untilTold', 'untilHeard', 'untilCounsel'].some((k) => on(s, k)) &&
+      roll(s, 'november', 0) >= (s.flags.met?.includes('e-ricecake') ? 0.2 : 0.6),
+    must: true,
     topic: '놀이',
     place: 'living',
     who: 'me',
     face: 'sleepy',
     alarm: 'chat',
     title: '오후 두 시에 일어난 아이',
-    text: (s) =>
-      '“잘 잤다. 저녁 뭐 먹어?” 오후 두 시 십 분. 수능이 끝나고 ' +
-      (s.turn === 116 ? '일주일째' : '한 달째') +
-      ' {아이}의 아침은 이 시간이다. 어제는 수험표 할인으로 머리를 볶고 왔다. 할머니 머리랑 똑같다. 담임 선생님한테서 ‘내일은 꼭 보내 주세요’ 하고 문자가 왔다.',
+    text: '“잘 잤다. 저녁 뭐 먹어?” 오후 두 시 십 분. 수능이 끝나고 일주일째 {아이}의 아침은 이 시간이다. 어제는 수험표 할인으로 머리를 볶고 왔다. 할머니 머리랑 똑같다. 담임 선생님한테서 ‘내일은 꼭 보내 주세요’ 하고 문자가 왔다.',
     pick: [
       {
         say: '아무 말 안 하고 점심을 차려 준다',
@@ -320,10 +324,12 @@ const storiesE = [
     ],
   },
   {
+    // 12월은 발표와 다른 이야기로 자리가 하나만 남고, 적힌 차례대로 담긴다.
+    // 앞의 것이 늘 이기지 않게 e-ticket, e-profile, e-booksout 이 고루 오도록 확률을 나눴다.
     id: 'e-ticket',
     at: '고3-12',
     week: 0,
-    if: (s) => !on(s, 'separate'),
+    if: (s) => !on(s, 'separate') && roll(s, 'ticket', 0) < 0.55,
     topic: '입시',
     place: 'paper',
     who: 'me',
@@ -369,11 +375,11 @@ const storiesE = [
       },
     ],
   },
-  // 고3 12월은 자리가 셋뿐이라 적힌 차례대로 담긴다. 뒷이야기가 달린 것을 앞에 둔다.
   {
     id: 'e-profile',
     at: '고3-12',
     week: 3,
+    if: (s) => roll(s, 'profile', 0) < 0.75,
     topic: '이웃',
     place: 'chat',
     who: 'me',
@@ -2395,10 +2401,10 @@ const storiesE = [
         tone: 'smile',
       },
       {
-        say: '“편지할 주소 적어 놓고 가”',
+        say: '“주소 나오면 알려 줘. 편지 쓸게”',
         mark: '정보',
         fx: '국어+2 친구+4 피로+4',
-        then: '{아이}은/는 일주일에 한 통씩 편지를 썼다. 두 달 만에 답장이 왔다. ‘네 편지가 국어 지문보다 길어. 화장실에서 나눠 읽는다. 근데 맞춤법 두 개 틀렸더라. 11월 전에 고쳐라.’',
+        then: '쓰겠다고 한 건 나인데 쓴 건 {아이}였다. 일주일에 한 통씩 훈련소로 보냈다. 한 달 만에 답장이 왔다. ‘네 편지가 국어 지문보다 길어. 화장실에서 나눠 읽는다. 근데 맞춤법 두 개 틀렸더라. 11월 전에 고쳐라.’',
         place: 'desk',
         who: 'child',
         face: 'giggle',

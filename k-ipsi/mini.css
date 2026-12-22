@@ -1059,6 +1059,9 @@ button.mini-pedal.down {
 .mini-crowd .mini-dot {
   width: 15%;
 }
+.mini-crowd .mini-dot:only-child {
+  margin: 0 auto;
+}
 .mini-voice {
   display: grid;
   grid-template-columns: auto 1fr auto;

@@ -302,7 +302,9 @@ function nightGains(s) {
   const gains = s.board.map((key) => slotGain(s, key)),
     same = {}
   let alone = 0
-  for (const day of [...gains.keys()].sort((a, b) => gains[b] - gains[a] || a - b)) {
+  // 배우는 몫이 같으면 저녁의 이름으로 줄을 세운다. 요일을 바꿔 놓아도 합은 같아야 한다.
+  const byGain = (a, b) => gains[b] - gains[a] || s.board[a].localeCompare(s.board[b])
+  for (const day of [...gains.keys()].sort(byGain)) {
     const [type, n] = splitSlot(s.board[day])
     if (n == null || type === 'hobby') continue
     same[n] = (same[n] || 0) + 1
@@ -1050,6 +1052,12 @@ function relocate(s, index, loan) {
   afterRelocation(s, index)
   applyEffects(s, '친구-9 피로+6 짝체력-8 체력-6')
   note(s, towns[index][0] + '에서 맞은 첫날', '이사비로 ' + q.cost + '만 원이 들었다. 짜장면은 네 그릇을 시켰다.', 'moving', true)
+  // 옛 동네에서 벌어지던 일은 두고 온다. 뒷이야기를 기다리던 사람에게는 그렇다고 말해 준다.
+  const left = [...s.queue, ...s.due].filter((d) => d.id?.startsWith('z-') && !fits(s, storyOf(d.id)))
+  s.queue = s.queue.filter((d) => !left.includes(d))
+  s.due = s.due.filter((d) => !left.includes(d))
+  const cut = left.find((d) => d.from)
+  if (cut) (s.papers ||= []).push({ kind: 'note', title: '두고 온 이야기', text: '‘' + cut.from.title + '’, 그다음은 이제 모른다.' })
   queueKey(s, 'z-moved', 1)
   return true
 }

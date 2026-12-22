@@ -319,7 +319,14 @@ function revealed(html, speed = 30) {
   })
   return { html: out, ms: at }
 }
-const formNames = { chat: '단톡방', bill: '명세서', letter: '편지', call: '통화' }
+const formNames = { bill: '명세서', letter: '종이 한 장', call: '통화' }
+// 나 말고 둘 이상이 떠들면 단톡방이고, 하나면 그냥 메시지다.
+const formName = (v) =>
+  v.form !== 'chat'
+    ? formNames[v.form]
+    : new Set(v.lines.map(([from]) => from).filter((from) => !['나', parents(s)[0]].includes(from))).size > 1
+      ? '단톡방'
+      : '메시지'
 function formBox(v) {
   if (v.form === 'chat')
     return (
@@ -467,9 +474,9 @@ function storyView(item) {
   const box = formBox(v)
   $('caption').innerHTML =
     (v.echo
-      ? `<div class="fl-echo">${icon('album', 18)} <span>${v.echo.when}, <q>${v.echo.say.replace(/[“”]/g, '')}</q>고 했던 그 일</span></div>`
+      ? `<div class="fl-echo">${icon('album', 18)} <span>${v.echo.when}에 고른 것: ${quoted(v.echo.say)}</span></div>`
       : '') +
-    `<div class="capHead">${v.form !== 'scene' ? `<i class="fl-form">${formNames[v.form]}</i>` : ''}${v.title}</div>` +
+    `<div class="capHead">${v.form !== 'scene' ? `<i class="fl-form">${formName(v)}</i>` : ''}${v.title}</div>` +
     (box ? '<div class="fl-two">' : '') +
     `<p class="fl-text" style="--wait:${Math.round(text.ms)}ms">${text.html}</p>` +
     (box ? box + '</div>' : '')

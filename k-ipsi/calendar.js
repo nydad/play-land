@@ -177,7 +177,9 @@ function comesTo(s, e) {
   if (e.arc) {
     // 여러 해 이어지는 갈래는 통째로 오거나 통째로 빠진다. 넷 가운데 하나가 빠지고, 겪어 본 갈래부터 빠진다.
     if (!arcs.includes(e.arc)) return true
-    const rank = (arc) => roll(s, 'arc/' + arc, 0) + (met.some((id) => storyOf(id)?.arc === arc) ? 0 : 1)
+    const rank = (arc) =>
+      // 남해 집에는 같은 동 이웃이 없다.
+      arc === '이웃' && s.area === 5 ? -1 : roll(s, 'arc/' + arc, 0) + (met.some((id) => storyOf(id)?.arc === arc) ? 0 : 1)
     return e.arc !== [...arcs].sort((a, b) => rank(a) - rank(b))[0]
   }
   if (e.big || e.must || year(s) >= 10) return true

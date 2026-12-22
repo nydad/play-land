@@ -4,15 +4,20 @@
 //
 // 가락 적는 법: '음이름+옥타브:길이'. 길이는 16분음표 몇 개인지이고, 안 적으면 앞 음과 같다.
 // '-' 는 쉼표, '@box' 는 여기부터 그 악기, '|' 는 읽기 쉬우라고 그은 마디줄이다. 화음도 같은 식으로 적는다.
+// 베이스, 반주(parts), 장단(drum)은 한 글자가 16분음표 하나다. '.' 은 앞 음을 그대로 누르고 '-' 는 뗀다.
+//   베이스  1 밑음, 5 다섯째 음    반주  x 화음 전부, o 맨 아래만 빼고, 숫자는 화음에서 몇 번째 음
+//   '*3' 은 그 마디를 세 번, '(…)*2' 는 묶음을 두 번 되풀이한다. '-' 하나만 적으면 한 마디를 쉰다.
+// 세기(dyn)는 마디마다 숫자 하나씩이고 6이 보통이다. turns 는 되풀이할 때마다 바꿔 끼울 편곡이다.
 //
 // 제목, 봄, 겨울, 시험, 기다림, 결말은 학교 종 네 음 '미 시 도 솔'을 나눠 쓴다. 봄은 거꾸로, 시험은 단조로 부르고,
-// 기다림은 마지막 한 음을 끝내 치지 않는다. 합격 소리가 그 빈 음을 채운다. 가락을 고칠 때 이 네 음은 남겨 둔다.
+// 기다림은 마지막 한 음을 끝내 치지 않는다. 합격 소리가 그 빈 음을 채운다. 결말은 첫 봄의 가락을 느리게 다시
+// 부른다. 가락을 고칠 때 이 약속은 남겨 둔다.
 const Sound = (() => {
   const songs = {
     title: {
       bpm: 88,
       key: 2,
-      vol: 0.086,
+      vol: 0.091,
       echo: [6, 0.26, 0.2],
       chords: `Dmaj7:16 Bm7 Em7:8 A7 F#m7:16 Gmaj7 F#m7:8 B7 Em7 A7 D:16
         Gmaj7 A/G F#m7 Bm7 Em7 Gm6 D/A:8 A7sus4 D:16`,
@@ -23,73 +28,109 @@ const Sound = (() => {
         - g4 b4 e5 d5:4 e5:2 f#5 | g5:6 e5:2 a#4:4 d5 | f#5:6 e5:2 d5:4 e5 | d5:6 -:2 @box f#5 c#5 d5 a4`,
       dyn: '6656677656566764',
       bass: '1.......5.......*8 1.....1.5.......*8',
-      parts: [['harp', '0.1.2.3.2.1.2.1.*8 0.2.1.2.3.2.1.2.*8', 57, 0.3]],
+      parts: [['harp', '0.1.2.3.2.1.2.1.*8 0.2.1.2.3.2.1.2.*8', 57, 0.24]],
       turns: [
         {},
         { sing: 'flute', duet: 1 },
-        { rest: [0, 8], parts: [['harp', '0.1.2.3.4.3.2.1.', 57, 0.4]] },
+        { rest: [0, 8], parts: [['harp', '0.1.2.3.4.3.2.1.', 57, 0.32]] },
       ],
     },
+    // 셋째 단락은 마디의 첫 음이 레, 레#, 미, 파로 반음씩 피어오른다
     spring: {
       bpm: 112,
       key: 7,
       swing: 0.54,
-      vol: 0.075,
+      vol: 0.078,
       echo: [3, 0.2, 0.14],
       chords: `G:16 D/F# Am7 G/B C Bm7 Am7:8 D7 G:16
-        Em7 Bm7 C D C B7 Em7:8 A7 D7:16`,
+        Em7 Bm7 C D C B7 Em7:8 A7 D7:16
+        G Gaug G6 G7 C A7/C# D7sus4 D7`,
       lead: `@soft d5:2 g5 f#5 b5:4 a5:2 g5:4 | a5:6 f#5:2 d5:4 -:4 |
         e5:2 a5 g5 c6:4 b5:2 a5:4 | b5:6 g5:2 d5:4 -:4 |
         c6:3 b5:1 a5:2 g5 e5:4 g5 | b5:3 a5:1 g5:2 f#5 d5:4 f#5 |
         e5:2 f#5 g5 a5 b5:4 a5 | g5:6 -:2 @box d5 g5 b5 d6 |
         @soft b4 e5 g5:4 f#5:2 e5 d5:4 | f#5:6 e5:2 d5:4 b4 |
         c5:2 e5 a5:4 g5:2 f#5 e5:4 | d5:6 e5:2 f#5:4 a5 |
-        g5:3 a5:1 b5:4 g5 e5 | f#5:3 g5:1 a5:4 f#5 d#5 | e5:2 g5 b5:4 c#6:2 b5 a5 g5 | a5:8 f#5:4 -`,
-      dyn: '6666777656566776',
-      bass: '1.-.5.-.1.-.5.-.*8 1.....-.5...-...*8',
-      parts: [['pluck', '..x...x...x...x.*3 ..x...x...x.x.x.', 59, 0.24]],
-      drum: '..h...h...h...h.*3 ..h...h...h.hhh.',
-      turns: [{}, { duet: 1 }, { sing: 'flute', rest: [8, 12] }, { sing: 'box', drum: '' }],
+        g5:3 a5:1 b5:4 g5 e5 | f#5:3 g5:1 a5:4 f#5 d#5 | e5:2 g5 b5:4 c#6:2 b5 a5 g5 | a5:8 f#5:4 - |
+        @flute d5:2 g5 b5:6 a5:2 g5:4 | d#5:2 g5 b5:6 a5:2 g5:4 |
+        e5:2 g5 d6:4 b5:2 a5 g5:4 | f5:2 g5 b5:6 a5:2 f5:4 |
+        e5:2 g5 c6:6 b5:2 g5:4 | e5:2 g5 c#6:6 b5:2 a5:4 | d6:6 c6:2 a5:4 g5 | a5 f#5 d5:6 -:2`,
+      dyn: '666677765656677666777778',
+      bass: '1.-.5.-.1.-.5.-.*8 1.....-.5...-...*8 1.......5.......*8',
+      parts: [
+        ['pluck', '(..x...x...x...x.*3 ..x...x...x.x.x.)*4 -*8', 59, 0.24],
+        ['harp', '-*16 0.1.2.3.4.3.2.1.*8', 57, 0.26],
+      ],
+      drum: `(..h...h...h...h.*3 ..h...h...h.c... ..h...h...h...h.*3 ..h...h...h.hhh.)*2
+        -*3 ....c........... -*3 ............hhh.`,
+      turns: [
+        {},
+        { duet: 1 },
+        { sing: 'flute', rest: [8, 12] },
+        { sing: 'box', drum: '-*3 ............c...' },
+      ],
     },
+    // 셋째 단락은 소나기다. 빗방울이 듣는 동안 베이스가 한 계단씩 내려가고, 그치면 다시 매미가 운다
     summer: {
       bpm: 84,
       key: 5,
       swing: 0.62,
-      vol: 0.091,
+      vol: 0.095,
       echo: [6, 0.24, 0.18],
       chords: `Fmaj7:16 Dm7 Gm7 C7 Am7 D7 Gm7:8 C7 F6:16
-        Bbmaj7 Am7 Gm7 Fmaj7 Bbmaj7 Bbm6 F/C C7`,
+        Bbmaj7 Am7 Gm7 Fmaj7 Bbmaj7 Bbm6 F/C C7
+        Dm Dm/C Bb A7 Dm7 G7 Gm7 C7sus4:8 C7`,
       lead: `@reed -:4 c5:2 d5 f5:4 a5 | g5:2 f5:6 d5:4 - | - d5:2 f5 g5:4 bb5 | a5:2 g5:6 e5:4 - |
         - e5:2 g5 a5:4 c6 | bb5:2 a5:6 f#5:4 - | g5 a5:2 bb5 a5:4 g5 | f5:10 -:6 |
         a5:2 a5 a5 a5 a5:6 -:2 | g5 e5:6 c5:4 - | f5:2 f5 f5 f5 f5:6 -:2 | e5 c5:6 a4:4 - |
-        d5 f5:2 a5 c6:4 a5 | g5 f5:2 db5:6 -:4 | c5 f5:2 a5 c6:4 a5 | g5:10 -:6`,
-      dyn: '5656676655556656',
-      bass: '1....-5.1....-5.',
-      parts: [['pluck', '....x.......x...*3 ....x.......x.x.', 57, 0.26]],
-      drum: '..h...h...h...h.*7 z.h...h...h...h.',
+        d5 f5:2 a5 c6:4 a5 | g5 f5:2 db5:6 -:4 | c5 f5:2 a5 c6:4 a5 | g5:10 -:6 |
+        @box a5:2 f5 d5 f5 a5:4 d6 | c6:2 a5 f5 a5 c6:4 a5 |
+        bb5:2 f5 d5 f5 bb5:4 f5 | a5:2 e5 c#5 e5 a5:4 g5 |
+        @reed f5 a5:2 d6:6 c6:4 | b5:6 a5:2 g5:8 | bb5:4 a5:2 g5 f5:4 d5 | g5:8 e5:4 -`,
+      dyn: '565667665555665655567776',
+      bass: '1....-5.1....-5.*16 1...............*4 1....-5.1....-5.*4',
+      parts: [
+        ['pluck', '(....x.......x...*3 ....x.......x.x.)*4 -*4 ....x.......x...*4', 57, 0.26],
+        ['keys', '-*16 x.......o.......*4 -*4', 53, 0.2],
+      ],
+      drum: `..h...h...h...h.*7 z.h...h...h...h. ..h...h...h...h.*8
+        r..r..r...r.r... .r..r...r..r..r. r...r..r.r....r. ..r....r....r...
+        ..h...h...h...h.*3 z.h...h...h...h.`,
       turns: [{}, { sing: 'flute' }, { rest: [0, 8] }, { duet: 1 }],
     },
+    // 베이스가 라에서 미까지 반음씩 내려가는 왈츠. 가운데 단락에만 볕이 들어, 베이스가 도로 반음씩 올라온다
     autumn: {
-      bpm: 92,
+      bpm: 96,
       bar: 12,
       key: 0,
       vol: 0.087,
       echo: [4, 0.26, 0.18],
-      chords: `Am:12 Am/G Fmaj7 C/E Dm7 G7 C E7
-        Am Am/G F C/E Dm7 Bm7b5:8 E7:4 Am:12 Am`,
-      lead: `@reed e5:6 d5:2 c5 b4 | c5:4 a4:8 | a4:4 c5 e5 | g5:8 e5:4 |
-        f5:6 e5:2 d5 c5 | d5:4 b4:8 | c5:4 d5 e5 | b4 g#4:8 |
-        e5:6 d5:2 c5 b4 | c5:4 a4 e5 | a5:8 g5:2 f5 | e5:4 g5:2 e5 c5:4 |
-        f5:6 e5:2 d5 c5 | b4:4 d5 g#4 | a4:12 | @box -:2 e5 d5 c5 b4 a4`,
-      dyn: '6656656566776654',
-      bass: '1.......-...',
-      parts: [['pluck', '....x...x...*3 ....x...x.x.', 57, 0.24]],
-      turns: [{}, { sing: 'flute', duet: 1 }, { rest: [0, 8], parts: [['harp', '0.1.2.3.2.1.', 57, 0.34]] }],
+      chords: `Am:12 E/G# Am7/G D/F# Fmaj7 C/E Dm7 E7
+        Am E/G# Am7/G D/F# Fmaj7 Bm7b5:8 E7:4 Am:12 Am
+        C E7/B Am C7/G F D7/F# C/G E7/G#
+        Am Am/G F#m7b5 Fmaj7 C/E Dm7:8 E7:4 Am:12 Am`,
+      lead: `@reed -:4 e5 a5 | b5:6 a5:2 g#5:4 | c6:6 b5:2 a5 g5 | a5:8 f#5:4 |
+        - a5:2 g5 e5:4 | g5:6 e5:2 c5:4 | - f5:2 e5 d5:4 | b4:8 -:4 |
+        - e5 a5 | b5:6 a5:2 g#5:4 | c6 d6:2 c6 b5 a5 | a5:6 b5:2 c6:4 |
+        c6:6 a5:2 f5:4 | d5 b4 g#4 | a4:12 | -:4 @box a4:2 c5 e5 a5 |
+        @flute e5:4 g5 c6 | b5:8 g#5:4 | a5:8 e5:4 | g5 bb5 e5 |
+        f5 a5 c6 | c6:8 a5:4 | g5:6 c6:2 e5:4 | g#5 b5 d6 |
+        @reed - e5 a5 | c6:6 b5:2 a5:4 | a5 c6 e6 | e6:6 c6:2 a5:4 |
+        g5:8 e5:4 | f5 d5 g#4 | a4:12 | @box -:2 e5 d5 c5 b4 a4`,
+      dyn: '66666555667777655566666767887654',
+      bass: `1.......-...*13 1.......1... 1.......-...*2 1.......5...*8
+        1.......-...*5 1.......1... 1.......-...*2`,
+      parts: [
+        ['pluck', '(....x...x...*3 ....x...x.x.)*4 -*8 (....x...x...*3 ....x...x.x.)*2', 57, 0.24],
+        ['harp', '-*16 0.1.2.3.2.1.*8 -*8', 57, 0.3],
+      ],
+      drum: '-*7 ....q....... -*6 ....q....... -*15 ....q....... -',
+      turns: [{}, { sing: 'flute', duet: 1 }, { rest: [0, 8], parts: [['harp', '0.1.2.3.2.1.', 57, 0.32]] }],
     },
     winter: {
       bpm: 58,
       key: 4,
-      vol: 0.11,
+      vol: 0.12,
       echo: [6, 0.38, 0.3],
       chords: `E:16 B/D# C#m7 G#m7 Amaj7 E/G# F#m7 Bsus4:8 B
         E:16 Amaj7 E/G# F#m7 C#m7 Amaj7:8 Am6 E/B B7 E:16`,
@@ -99,82 +140,92 @@ const Sound = (() => {
         g#5:6 f#5:2 e5:4 c#5 | b4 c#5 c5 e5 | g#5:6 f#5:2 f#5:4 d#5 | e5:8 -`,
       dyn: '6656665566456665',
       bass: '1...............',
+      drum: '-*7 w............... -*7 w...............',
       parts: [
-        ['pad', 'o...............', 52, 0.2],
-        ['box', '....1...2...1...*3 ....1...2.1.3...', 57, 0.18],
+        ['pad', 'o...............', 52, 0.16],
+        ['box', '....1...2...1...*3 ....1...2.1.3...', 57, 0.15],
       ],
       turns: [{}, { rest: [0, 4] }, { sing: 'flute', dyn: '5545554455345554' }],
     },
+    // 불 꺼진 거실에 벽시계만 간다. 초침은 진짜로 1초에 한 번 친다
     tense: {
-      bpm: 112,
+      bpm: 120,
       key: 0,
-      vol: 0.094,
-      echo: [3, 0.2, 0.16],
+      vol: 0.096,
+      echo: [6, 0.26, 0.2],
       chords: `Am:16 Am F/A F/A Dm/A B7/A Fmaj7 E7
         Am Am/G F#m7b5 Fmaj7 Dm7 Bm7b5 E7 E7`,
-      lead: `@soft -:8 a4:2 - c5 - | b4:6 -:10 | -:8 a4:2 - d5 - | c5:6 -:10 |
-        -:8 a4:2 - f5 - | e5:4 - d#5 - | d5:2 - c5 - b4 - a4 - | g#4:8 - |
-        e5:2 - c5 - a4 - c5 - | b4:6 -:2 a4 - g4 - | a4 - c5 - e5 - c5 - | a5:6 -:2 g5 - e5 - |
-        f5 - d5 - a4 - d5 - | f5:6 -:2 d5 - b4 - | e5 - d5 - b4 - d5 - | g#4:4 -:12`,
-      dyn: '5566676555566765',
-      bass: '1-....1-..1-....',
-      parts: [],
-      drum: 't...o...t...o...',
-      turns: [{}, { drum: 't...o...t.o.t.o.' }, { rest: [0, 4] }],
+      lead: `@reed -:8 a4:4 c5 | b4:12 -:4 | -:8 a4:4 d5 | c5:12 -:4 |
+        -:8 a4:4 f5 | e5:8 d#5 | d5:4 c5 b4 a4 | g#4:12 -:4 |
+        e5:6 c5:2 a4:8 | b4:6 a4:2 g4:8 | a4:4 c5 e5:8 | a5:6 g5:2 e5:8 |
+        f5:6 d5:2 a4:4 d5 | f5:6 d5:2 b4:8 | e5:4 d5 b4 d5 | g#4:8 -`,
+      dyn: '5555677666677876',
+      bass: '1.......-.....1.',
+      parts: [['keys', '0.1.2.1.0.1.2.1.', 50, 0.2]],
+      drum: 't.......o.......',
+      turns: [{}, { sing: 'flute', duet: 1 }, { rest: [0, 8] }],
     },
+    // 불 켜진 부엌에서 두 사람이 번갈아 말한다. 앞 단락은 으뜸화음에 앉지 못하고 두 화음 사이를 서성인다
     night: {
       bpm: 64,
       key: 3,
-      vol: 0.083,
+      vol: 0.097,
       echo: [6, 0.3, 0.22],
-      chords: `Ebmaj7:16 Cm7 Fm7 Bb7sus4 Gm7 C7 Fm7:8 Bb7 Ebmaj7:16
-        Abmaj7 Gm7 Fm7 Ebmaj7 Abmaj7 Abm6 Ebmaj7 Bb7sus4`,
-      lead: `@reed g4:4 f4:2 g4:6 bb4:4 | eb4:10 -:6 | @flute c5:4 bb4:2 c5:6 eb5:4 | bb4:10 -:6 |
-        @reed bb4:4 ab4:2 bb4:6 d5:4 | c5 bb4:2 g4:6 -:4 | @flute ab4 c5 d5 f5 | eb5 d5:2 bb4:6 -:4 |
-        c5:2 eb5 g5:6 f5:2 eb5:4 | d5 bb4:8 -:4 | ab4:2 c5 eb5:6 d5:2 c5:4 | bb4 g4:8 -:4 |
-        c5 d5:2 eb5:6 g5:4 | f5:6 eb5:2 b4:8 | bb4:6 g4:2 bb4:4 d5 | c5 bb4:8 -:4`,
-      dyn: '6655665566556765',
+      chords: `Abmaj7:16 Gm7 Abmaj7 Gm7 Fm7 Gm7 Abmaj7 Bb7sus4
+        Ebmaj7 Dm7b5:8 G7 Cm7:16 Bbm7:8 Eb7 Abmaj7:16 Db7 Eb/G Fm7:8 Bb7sus4`,
+      lead: `@reed g4:4 f4:2 g4:6 bb4:4 | d5:2 bb4:8 -:6 | @flute c5:4 bb4:2 c5:6 eb5:4 | d5:10 -:6 |
+        @reed ab4:4 g4:2 ab4:6 c5:4 | bb4 d5:2 f5:6 -:4 | @flute eb5 d5:2 eb5:6 g5:4 | f5:6 eb5:2 c5:4 - |
+        @reed bb4:2 eb5 g5:6 f5:2 d5:4 | f5 d5 b4 d5 | eb5:2 d5 c5:4 g4:6 -:2 | db5:4 bb4 g4 bb4 |
+        @flute c5:2 eb5 g5:6 f5:2 eb5:4 | f5:6 eb5:2 b4:8 | bb4:6 g4:2 bb4:4 eb5 | c5 bb4:8 -:4`,
+      dyn: '5565566766556765',
       bass: '1.........5.....',
       parts: [['keys', 'x.....x......... x.........x.....', 55, 0.2]],
       turns: [{}, { rest: [0, 8] }, { sing: 'flute' }],
     },
+    // 셋째 단락은 화음도 가락도 한 계단씩 올라가 남은 시간을 조인다
     exam: {
       bpm: 104,
       key: 7,
-      vol: 0.086,
+      vol: 0.09,
       echo: [3, 0.18, 0.12],
       chords: `Em:16 C D7 G C F#m7b5 B7 Em
-        Am7 D7 G C F#m7b5 B7 Em Em`,
+        Am7 D7 G C F#m7b5 B7 Em Em
+        Em F#m7b5 G A7 C D B7sus4 B7`,
       lead: `@soft g5:4 d#5 e5 b4 | -:2 b4 c5 e5 g5:4 f#5:2 e5 |
         f#5:4 c5 d5 a4 | -:2 a4 b4 d5 f#5:4 e5:2 d5 |
         e5 g5 c6:4 b5:2 g5 e5:4 | a5:3 g5:1 f#5:2 e5 c5:4 a4 | b4:2 d#5 f#5 a5 g5:4 f#5 | e5:8 - |
         b5:3 a5:1 g5:2 e5 a5:4 c6 | a5:3 g5:1 f#5:2 d5 f#5:4 a5 |
         g5:3 f#5:1 d5:2 b4 d5:4 g5 | e5:6 f#5:2 g5:8 |
-        c5:2 e5 a5:4 g5:2 f#5 e5:4 | d#5:6 e5:2 f#5:4 b4 | e5:12 -:4 | -:16`,
-      dyn: '6656566677666554',
+        c5:2 e5 a5:4 g5:2 f#5 e5:4 | d#5:6 e5:2 f#5:4 b4 | e5:12 -:4 | -:16 |
+        g5:3 f#5:1 g5:2 b5 e5:4 g5 | a5:3 g5:1 a5:2 c6 f#5:4 a5 |
+        b5:3 a5:1 b5:2 d6 g5:4 b5 | c#6:6 a5:2 e5:8 |
+        c6:3 b5:1 g5:2 e5 g5:4 c6 | d6:3 c6:1 a5:2 f#5 a5:4 d6 | b5 e5 f#5 a5 | b5:6 a5:2 f#5:4 d#5`,
+      dyn: '665656667766655456667787',
       bass: '1.-.1.-.5.-.1.-.',
-      parts: [['pluck', '0.1.2.1.0.1.2.1.', 59, 0.2]],
+      parts: [['pluck', '0.1.2.1.0.1.2.1.', 59, 0.26]],
       drum: '..p.....p.p..... ....p.p.....p...',
-      turns: [{}, { sing: 'box' }, { rest: [0, 8] }],
+      turns: [{}, { sing: 'box' }, { rest: [0, 8] }, { sing: 'reed', duet: 1 }],
     },
     wait: {
-      bpm: 54,
+      bpm: 66,
       key: 2,
-      vol: 0.097,
+      vol: 0.11,
       echo: [6, 0.42, 0.34],
-      chords: 'Em9:32 F#m7 Gmaj7 A7sus4',
+      chords: 'Em9:32 D/F# G6 A7sus4 Em9 D/F# G6 A7sus4',
       lead: `@box f#5:4 c#5 d5 - | -:16 | f#5:4 c#5 d5 - | -:16 |
-        g5:4 d5 e5 - | -:16 | a5:4 e5 f#5 - | -:16`,
-      dyn: '55555566',
+        g5:4 d5 e5 - | -:16 | a5:4 e5 f#5 - | -:16 |
+        f#5:4 c#5 d5 - | @flute -:8 b4:4 d5 | @box a5 c#5 d5 - | @flute -:8 a4:4 d5 |
+        @box b5 d5 e5 - | @flute -:8 b4:4 e5 | @box d6 e5 f#5 - | -:16`,
+      dyn: '5555555555565676',
       bass: '1...............',
-      parts: [['pad', 'x...............', 55, 0.22]],
+      parts: [['pad', 'x...............', 55, 0.17]],
       drum: 'bd..bd..bd..bd..',
       turns: [{}],
     },
     ending: {
       bpm: 60,
       key: 3,
-      vol: 0.079,
+      vol: 0.095,
       echo: [6, 0.34, 0.26],
       chords: `Eb:16 Bb/D Fm7 Eb/G Abmaj7 Gm7 Fm7:8 Bb7sus4 Cm7:16
         Abmaj7 Abm6 Eb/Bb Cm7 Fm7 Bb7 Eb Eb`,
@@ -193,23 +244,29 @@ const Sound = (() => {
       bar: 12,
       beat: 6,
       key: 5,
-      vol: 0.083,
+      vol: 0.087,
       echo: [6, 0.24, 0.18],
       chords: `F:12 Dm7 Bbmaj7 C7 F/A Dm7 Gm7:6 C7 F:12
-        Bbmaj7 C/Bb Am7 Dm7 Gm7 C7 F F`,
+        Bbmaj7 C/Bb Am7 Dm7 Gm7 C7 F F
+        Dm7 Am7 Bbmaj7 F/A Gm7 F/A Bbmaj7 C7sus4:6 C7`,
       lead: `@flute f5:4 e5:2 c5:4 a4:2 | d5:6 c5 | bb4:4 c5:2 d5:4 f5:2 | e5:10 -:2 |
         f5:4 e5:2 c5:4 a4:2 | d5:4 e5:2 f5:6 | g5:4 f5:2 e5:4 d5:2 | c5:6 a4:4 -:2 |
         d5:4 f5:2 a5:4 g5:2 | g5:4 f5:2 e5:6 | c5:4 e5:2 g5:4 f5:2 | f5:4 e5:2 d5:6 |
-        bb4:4 d5:2 f5:4 e5:2 | e5:4 d5:2 c5:4 bb4:2 | a4:4 c5:2 f5:6 | c5:2 a4 g4 f4:6`,
-      dyn: '6566666566776654',
+        bb4:4 d5:2 f5:4 e5:2 | e5:4 d5:2 c5:4 bb4:2 | a4:4 c5:2 f5:6 | c5:2 a4 g4 f4:6 |
+        @reed a5:6 f5:4 g5:2 | e5:6 c5 | d5:4 f5:2 bb5:4 a5:2 | a5:4 g5:2 f5:6 |
+        g5 d5:4 f5:2 | f5:4 c5:2 a4:6 | d5:4 c5:2 bb4:4 d5:2 | f5:6 e5`,
+      dyn: '656666656677665466777666',
       bass: '1.....5.....',
-      parts: [['pluck', '..1.2...1.2.', 57, 0.3]],
+      parts: [
+        ['pluck', '..1.2...1.2.*16 -*8', 57, 0.3],
+        ['harp', '-*16 0.1.2.3.2.1.*8', 57, 0.26],
+      ],
       turns: [{}, { duet: 1 }, { sing: 'reed' }],
     },
     sad: {
       bpm: 54,
       key: 3,
-      vol: 0.084,
+      vol: 0.1,
       echo: [6, 0.36, 0.28],
       chords: `Cm:16 Gm/Bb Abmaj7 Eb/G Fm7 Cm/Eb Dm7b5 G7
         Cm Gm/Bb Abmaj7 Eb/G Fm7 G7 Cm Cm`,
@@ -224,16 +281,17 @@ const Sound = (() => {
     },
   }
 
-  // a 켜지는 시간, d 줄어드는 빠르기, s 남는 크기, r 꺼지는 빠르기(모두 초), hold 적힌 길이 중 실제로 누르는 비율
+  // a 켜지는 시간, d 줄어드는 빠르기, s 남는 크기, r 꺼지는 빠르기(모두 초), hold 적힌 길이 중 실제로 누르는 비율,
+  // vib 긴 음에서 떠는가, tine [몇 배 높은 소리, 크기] 뜯거나 때리는 순간의 또렷함, twin 살짝 어긋난 두 겹(센트)
   const kit = {
     soft: { wave: 'pulse', vol: 1.5, a: 0.008, d: 0.16, s: 0.55, r: 0.05, hold: 0.84, vib: 1 },
     flute: { wave: 'flute', vol: 0.8, a: 0.03, d: 0.3, s: 0.8, r: 0.09, hold: 0.95, vib: 1 },
     reed: { wave: 'reed', vol: 0.68, a: 0.025, d: 0.25, s: 0.75, r: 0.08, hold: 0.93, vib: 1 },
-    box: { wave: 'box', vol: 1.2, a: 0.003, d: 0.42, s: 0, r: 0.2, hold: 1.4, tine: 0.2 },
-    keys: { wave: 'keys', vol: 1.05, a: 0.006, d: 0.7, s: 0, r: 0.2, hold: 1 },
-    pluck: { wave: 'string', vol: 1.5, a: 0.004, d: 0.13, s: 0, r: 0.06, hold: 1 },
-    harp: { wave: 'string', vol: 1.3, a: 0.004, d: 0.4, s: 0, r: 0.2, hold: 1.4 },
-    pad: { wave: 'pad', vol: 0.85, a: 0.5, d: 1, s: 0.8, r: 0.35, hold: 1 },
+    box: { wave: 'box', vol: 1.2, a: 0.003, d: 0.42, s: 0, r: 0.2, hold: 1.4, tine: [4, 0.2] },
+    keys: { wave: 'keys', vol: 1.05, a: 0.006, d: 0.7, s: 0, r: 0.2, hold: 1, tine: [6, 0.07] },
+    pluck: { wave: 'string', vol: 1.5, a: 0.004, d: 0.13, s: 0, r: 0.06, hold: 1, tine: [5, 0.1] },
+    harp: { wave: 'string', vol: 1.3, a: 0.004, d: 0.4, s: 0, r: 0.2, hold: 1.4, tine: [5, 0.08] },
+    pad: { wave: 'pad', vol: 0.6, a: 0.5, d: 1, s: 0.8, r: 0.22, hold: 1, twin: 5 },
     bass: { wave: 'bass', vol: 1.35, a: 0.008, d: 0.35, s: 0.45, r: 0.05, hold: 0.9 },
   }
   // 배음의 세기. 칩 소리의 뼈대는 남기고, 오래 들으면 귀가 아픈 높은 배음만 덜어 냈다
@@ -245,8 +303,8 @@ const Sound = (() => {
     reed: Array.from({ length: 13 }, (_, i) => (i % 2 ? 0.04 : Math.exp(-i / 7) / (i + 1))),
     flute: [1, 0.1, 0.11, 0.02, 0.04, 0, 0.02],
     box: [1, 0, 0, 0.14, 0, 0, 0, 0, 0, 0.02],
-    keys: [1, 0.3, 0.06, 0.05, 0.02],
-    string: [1, 0.42, 0.18, 0.12, 0.06, 0.03],
+    keys: [1, 0.44, 0.2, 0.12, 0.06, 0.03],
+    string: [1, 0.5, 0.26, 0.16, 0.09, 0.05],
     pad: [1, 0.3, 0.12, 0.04],
     bass: [1, 0.5, 0.22, 0.1, 0.04],
   }
@@ -257,6 +315,7 @@ const Sound = (() => {
     maj7: [0, 4, 7, 11],
     m7: [0, 3, 7, 10],
     m7b5: [0, 3, 6, 10],
+    aug: [0, 4, 8],
     6: [0, 4, 9],
     m6: [0, 3, 9],
     sus4: [0, 5, 7],
@@ -274,10 +333,13 @@ const Sound = (() => {
   function chordOf(name) {
     const [, root, shape, slash] = /^([A-G][#b]?)([^/]*)(?:\/(.+))?$/.exec(name)
     const base = degree(root),
-      tones = chordShapes[shape]
+      tones = chordShapes[shape],
+      bass = degree(slash || root),
+      fifth = base + ({ m7b5: 6, aug: 8 }[shape] ?? 7)
     return {
-      bass: degree(slash || root),
-      fifth: base + (shape === 'm7b5' ? 6 : 7),
+      bass,
+      // F/C 처럼 5음이 이미 베이스에 있으면 화음의 밑음과 번갈아 친다
+      fifth: (fifth - bass) % 12 ? fifth : base,
       // 네 음 화음은 밑음을 베이스에 맡기고 빼야 덜 뭉친다
       tones: (tones.length > 3 ? tones.slice(1) : tones).map((n) => base + n),
     }
@@ -295,7 +357,14 @@ const Sound = (() => {
       chords.push({ at: total, ...chordOf(name) })
       total += len
     }
-    const chordAt = (p) => chords.findLast((c) => c.at <= p)
+    const chordAt = (p) => chords.findLast((c) => c.at <= p),
+      nextAt = (p) => chords.find((c) => c.at > p)?.at ?? total
+    // 마디마다 적은 세기를 비스듬히 잇는다. 마디줄마다 계단처럼 뛰면 기계가 치는 티가 난다
+    const force = (p) => {
+      const i = Math.floor(p / s.bar),
+        now = +(s.dyn[i] ?? 6)
+      return (now + (+(s.dyn[i + 1] ?? now) - now) * (p / s.bar - i)) / 7
+    }
     let p = 0,
       kind = 'soft',
       near = 0
@@ -309,7 +378,7 @@ const Sound = (() => {
       const bar = Math.floor(p / s.bar)
       if (name !== '-' && !(s.rest && bar >= s.rest[0] && bar < s.rest[1])) {
         const note = midi(name),
-          vel = (+s.dyn[bar] / 7) * (p % (s.beat || 4) ? 0.88 : 1)
+          vel = force(p) * (p % (s.beat || 4) ? 0.88 : 1)
         list.push({ at: p, ch: 'lead', kind: s.sing || kind, note, len, vel })
         if (s.duet && len > 1) {
           // 가락 아래 3도에서 6도 사이의 화음 음 가운데 앞 음과 가장 가까운 것을 고른다
@@ -324,36 +393,68 @@ const Sound = (() => {
       p += len
     }
     const rows = (text, each) => {
-      // '*3' 은 그 마디를 세 번 되풀이하라는 뜻
-      const bars = words(text).flatMap((w) => Array(+(w.split('*')[1] || 1)).fill(w.split('*')[0]))
+      const bars = words(
+        text.replace(/\(([^)]*)\)\*(\d+)/g, (_, group, n) => (group + ' ').repeat(n)),
+      ).flatMap((w) => Array(+(w.split('*')[1] || 1)).fill(w.split('*')[0]))
       for (let at = 0; bars.length && at < total; at++) {
         const row = bars[Math.floor(at / s.bar) % bars.length],
           i = at % s.bar
-        if (row[i] === '.' || row[i] === '-') continue
+        if ('.-'.includes(row[i] ?? '-')) continue
         let hold = 1
         while (row[i + hold] === '.') hold++
         each(row[i], at, hold)
       }
     }
-    rows(s.bass, (c, at, hold) => {
-      const chord = chordAt(at),
-        root = inside(chord.bass, s.low)
-      // 화음이 막 바뀐 자리에서는 무엇이 적혀 있든 밑음을 친다
-      const fifth = c === '5' && chord.at !== at
-      const note = fifth ? inside(chord.fifth, root < 47 ? root : root - 12) : root
-      list.push({ at, ch: 'bass', kind: 'bass', note, len: hold, vel: 0.36 })
-    })
+    // 누르고 있는 동안 화음이 바뀌면 거기서 떼고, 한 박 넘게 남았으면 새 화음으로 고쳐 누른다
+    const press = (at, hold, each) => {
+      for (let from = at, end = at + hold; from < end && (from === at || end - from > 3);) {
+        const to = Math.min(end, nextAt(from))
+        each(chordAt(from), from, to - from)
+        from = to
+      }
+    }
+    // 가락보다 단9도 아래에 깔린 음은 탁하게 들린다. 반음 옮겨 가락과 같은 음으로 맞춘다
+    const sung = list.filter((e) => e.ch === 'lead')
+    const clear = (note, at, len) => {
+      const rub = sung.find(
+        (e) =>
+          [-1, 1, 13, 25].includes(e.note - note) &&
+          Math.min(e.at + e.len, at + len) - Math.max(e.at, at) >= Math.min(len, 4) * 0.75,
+      )
+      return rub ? note + Math.sign(rub.note - note) : note
+    }
+    let rooted = -1
+    rows(s.bass, (c, at, hold) =>
+      press(at, hold, (chord, from, len) => {
+        const root = inside(chord.bass, s.low),
+          // 화음마다 처음 한 번은 무엇이 적혀 있든 밑음을 친다
+          fifth = c === '5' && chord.at === rooted
+        rooted = chord.at
+        const note = fifth ? inside(chord.fifth, root < 47 ? root : root - 12) : root
+        list.push({ at: from, ch: 'bass', kind: 'bass', note, len, vel: 0.25 + 0.13 * force(from) })
+      }),
+    )
     for (const [instrument, text, low, vel] of s.parts)
-      rows(text, (c, at, hold) => {
-        const tones = chordAt(at)
-          .tones.map((pc) => inside(pc, low))
-          .sort((a, b) => a - b)
-        const n = tones.length,
-          picks = c === 'x' ? tones : c === 'o' ? tones.slice(1) : [tones[c % n] + 12 * Math.floor(c / n)]
-        picks.forEach((note, i) =>
-          list.push({ at, late: i * 0.011, ch: 'harm', kind: instrument, note, len: hold, vel }),
-        )
-      })
+      rows(text, (c, at, hold) =>
+        press(at, hold, (chord, from, len) => {
+          const tones = chord.tones.map((pc) => inside(pc, low)).sort((a, b) => a - b),
+            n = tones.length,
+            picks = c === 'x' ? tones : c === 'o' ? tones.slice(1) : [tones[c % n] + 12 * Math.floor(c / n)]
+          picks.forEach((note, i) =>
+            list.push({
+              at: from,
+              late: i * 0.011,
+              ch: 'harm',
+              kind: instrument,
+              note: clear(note, from, len),
+              len,
+              // 화음이 바뀌는 자리에서는 울림을 남기지 않는다. 피아노의 밟는 판을 바꿔 밟듯이
+              dry: from + len === nextAt(from),
+              vel: vel * (0.4 + 0.7 * force(from)),
+            }),
+          )
+        }),
+      )
     rows(s.drum || '', (c, at) => list.push({ at, ch: 'drum', drum: c }))
     return { list: list.sort((a, b) => a.at - b.at), total, bar: s.bar }
   }
@@ -380,7 +481,8 @@ const Sound = (() => {
   let wanted = 'none',
     tonic = 0,
     clearAt = 0,
-    layers = []
+    layers = [],
+    quiet = { until: 0, depth: 1 }
   const memo = {},
     last = {}
 
@@ -440,7 +542,8 @@ const Sound = (() => {
       const roof = ctx.createWaveShaper()
       roof.curve = curve
       roof.connect(ctx.destination)
-      master = gain(gain(roof, 0.5), 1)
+      // 0.5 는 위의 곡선에 맞추는 값이고 1.45 는 전체 크기다. 게임 소리가 다른 앱보다 작거나 크면 여기만 고친다
+      master = gain(gain(roof, 0.5 * 1.45), 1)
       music = gain(master, 1)
       effectsBus = gain(master, 1)
       noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
@@ -454,7 +557,7 @@ const Sound = (() => {
         )
       const wobble = osc('sine', 5.1, 0)
       vibrato = ctx.createGain()
-      vibrato.gain.value = 6
+      vibrato.gain.value = 9
       wobble.connect(vibrato)
       wobble.start()
     } catch {
@@ -466,7 +569,8 @@ const Sound = (() => {
   function wake() {
     if (!on || hidden() || !boot()) return
     clearTimeout(nap)
-    if (ctx.state !== 'running') {
+    // 재운 직후에는 아직 'running' 이라고 답하는 브라우저가 있다. 믿고 넘어가면 켜 놓고도 조용해진다
+    if (asleep || ctx.state !== 'running') {
       wokeAt = performance.now()
       Promise.resolve(ctx.resume()).catch(() => {})
     }
@@ -497,24 +601,34 @@ const Sound = (() => {
       hz = pitch(e.note)
     const len = e.len * layer.step,
       peak = e.vel * k.vol * jitter(0.05)
-    const o = osc(k.wave, hz, t),
-      g = gain(to, 0)
-    const end = t + Math.max(k.a + 0.03, len * k.hold),
+    const g = gain(to, 0),
+      end = t + Math.max(k.a + 0.03, len * (e.dry ? 1 : k.hold)),
       stop = end + k.r * 6
     g.gain.setValueAtTime(0, t)
     g.gain.linearRampToValueAtTime(peak, t + k.a)
     // 빠른 가락에서는 앞 음이 다음 음에 번지지 않게 더 짧게 울린다
     g.gain.setTargetAtTime(peak * k.s, t + k.a, k.s ? k.d : Math.min(k.d, 0.14 + len * 0.5))
     g.gain.setTargetAtTime(0, end, k.r)
-    o.connect(g)
-    o.start(t)
-    o.stop(stop)
-    tidy(o, g)
-    if (k.vib && len > 0.3) {
-      vibrato.connect(o.detune)
-      o.addEventListener('ended', () => vibrato.disconnect(o.detune))
+    for (const cents of k.twin ? [-k.twin, k.twin] : [0]) {
+      const o = osc(k.wave, hz, t)
+      o.detune.value = cents
+      o.connect(g)
+      o.start(t)
+      o.stop(stop)
+      tidy(o, g)
+      if (k.vib && len > 0.4) {
+        // 사람은 음을 낸 뒤에야 떨기 시작한다. 처음부터 떨면 기계 소리가 난다
+        const depth = gain(o.detune, 0)
+        depth.gain.setValueAtTime(0, t + 0.18)
+        depth.gain.linearRampToValueAtTime(1, t + 0.55)
+        vibrato.connect(depth)
+        o.addEventListener('ended', () => {
+          vibrato.disconnect(depth)
+          depth.disconnect()
+        })
+      }
     }
-    if (k.tine) blip(to, t, hz * 4, 0.12, peak * k.tine)
+    if (k.tine) blip(to, t, hz * k.tine[0], 0.1, peak * k.tine[1])
   }
   // 짧은 음 하나. f 가 글자면 지금 흐르는 곡의 조에 맞춘 음, 숫자면 그대로 Hz.
   function blip(to, t, f, len, vol, { wave = 'sine', slide, bend = len, a = 0.003, hold = 0, trem } = {}) {
@@ -569,20 +683,43 @@ const Sound = (() => {
   function beat(to, t, f, vol) {
     blip(to, t, f, 0.16, vol, { wave: 'bass', slide: f * 0.55, bend: 0.08, a: 0.008 })
     blip(to, t, f * 3.4, 0.07, vol * 0.5, { slide: f * 2, a: 0.008 })
+    hiss(to, t, 0.05, vol * 0.7, { f: f * 4.5, q: 1.2, a: 0.01 })
   }
   const drums = {
-    h: (to, t) => hiss(to, t, 0.06, 0.42, { type: 'highpass', f: 5600, a: 0.008 }),
+    h: (to, t) => hiss(to, t, 0.06, 0.8 * jitter(0.2), { type: 'highpass', f: 5600, a: 0.006 }),
     t: (to, t) => {
-      blip(to, t, 1850, 0.035, 0.5)
-      hiss(to, t, 0.015, 0.3, { f: 4200 })
+      blip(to, t, 1850, 0.035, 0.85)
+      hiss(to, t, 0.015, 0.6, { f: 4200 })
     },
     o: (to, t) => {
-      blip(to, t, 1320, 0.04, 0.42)
-      hiss(to, t, 0.015, 0.22, { f: 3000 })
+      blip(to, t, 1320, 0.04, 0.75)
+      hiss(to, t, 0.015, 0.45, { f: 3000 })
     },
-    p: (to, t) => hiss(to, t, 0.1, 0.42, { f: 3400, slide: 2500, q: 1.4, a: 0.02 }),
-    b: (to, t) => beat(to, t, 150, 0.4),
-    d: (to, t) => beat(to, t, 128, 0.28),
+    p: (to, t) => hiss(to, t, 0.1, 1.1 * jitter(0.2), { f: 3400, slide: 2500, q: 1.4, a: 0.02 }),
+    b: (to, t) => beat(to, t, 150, 0.75),
+    d: (to, t) => beat(to, t, 128, 0.52),
+    // 봄에는 박새가 '쯔비 쯔비 쯔비' 운다
+    c: (to, t) => {
+      for (let i = 0; i < 3; i++) {
+        blip(to, t + i * 0.21, 4500, 0.05, 0.2, { slide: 4900, a: 0.01, hold: 0.02 })
+        blip(to, t + i * 0.21 + 0.085, 3500, 0.06, 0.16, { slide: 3200, a: 0.01, hold: 0.03 })
+      }
+    },
+    // 여름 소나기의 빗방울
+    r: (to, t) => {
+      const f = 1500 + Math.random() * 1400
+      blip(to, t + Math.random() * 0.05, f, 0.035, 0.1 + Math.random() * 0.12, { slide: f * 1.25 })
+    },
+    // 가을밤 귀뚜라미
+    q: (to, t) => {
+      for (let i = 0; i < 3; i++)
+        blip(to, t + i * 0.46, 4150, 0.05, 0.16, { a: 0.03, hold: 0.26, trem: [31, 1] })
+    },
+    // 겨울 창밖의 바람
+    w: (to, t) => {
+      hiss(to, t, 1.6, 0.5, { f: 480, slide: 900, q: 5, a: 1.1, hold: 0.3 })
+      hiss(to, t + 1.2, 1.8, 0.34, { f: 760, slide: 420, q: 5, a: 0.9, hold: 0.2 })
+    },
     // 매미. 네 번 짧게, 한 번 길게
     z: (to, t) => {
       for (let i = 0; i < 4; i++) hiss(to, t + i * 0.2, 0.12, 0.3, { f: 4700, q: 7, a: 0.06 })
@@ -593,7 +730,11 @@ const Sound = (() => {
     const song = songs[name],
       past = memo[name],
       out = gain(music, 0)
-    const tone = filter(gain(out, song.vol), 'lowpass', 4200, 0.5)
+    // 여기서 만든 것은 곡을 닫을 때 하나도 빠짐없이 떼어 낸다
+    const nodes = [out],
+      put = (n) => (nodes.push(n), n)
+    const level = put(gain(out, song.vol)),
+      tone = put(filter(level, 'lowpass', 4200, 0.5))
     // 음이 울리다 말다 하면 들어오는 채널 수가 바뀌어 필터가 튄다. 처음부터 둘로 못 박는다.
     tone.channelCount = 2
     tone.channelCountMode = 'explicit'
@@ -602,26 +743,26 @@ const Sound = (() => {
       const n = ctx.createStereoPanner()
       n.pan.value = x
       n.connect(to)
-      return n
+      return put(n)
     }
     const [steps, back, wet] = song.echo,
       step = 60 / song.bpm / (song.beat || 4)
-    const delay = ctx.createDelay(2)
+    const delay = put(ctx.createDelay(2))
     delay.delayTime.value = steps * step
-    const damp = filter(gain(side(tone, -0.35), wet), 'lowpass', 2200, 0.5),
-      loop = gain(delay, back)
-    delay.connect(damp)
-    delay.connect(loop)
+    delay.connect(put(filter(put(gain(side(tone, -0.35), wet)), 'lowpass', 2200, 0.5)))
+    delay.connect(put(gain(delay, back)))
     const ch = {
-      lead: gain(side(tone, 0.1)),
+      lead: gain(side(tone, 0.1), 0.85),
       duet: gain(side(tone, -0.12)),
-      harm: gain(side(tone, -0.24)),
-      bass: gain(tone),
-      drum: gain(side(tone, 0.22)),
+      harm: gain(side(tone, -0.24), 1.7),
+      bass: gain(tone, 1.1),
+      // 하이햇과 새 소리는 높은 소리뿐이라 위의 필터를 거치면 사라진다
+      drum: gain(side(level, 0.22)),
     }
+    Object.values(ch).forEach(put)
     ch.lead.connect(delay)
     ch.duet.connect(delay)
-    const layer = { name, song, step, out, ch, loop, delay, end: 0, from: 0, to: 0, since: now, span: fade }
+    const layer = { name, song, step, out, ch, nodes, end: 0, from: 0, to: 0, since: now, span: fade }
     // 사건이 끝나 돌아오면 끊긴 구절부터 이어 튼다. 매번 첫 마디로 돌아가면 같은 네 마디만 듣게 된다.
     // 오래 떠나 있던 계절은 첫 마디부터 다시 연다. '또 봄이구나' 하고 알아듣게.
     const brief = ['tense', 'warm', 'sad', 'night'].includes(name)
@@ -635,7 +776,8 @@ const Sound = (() => {
     layer.at = from
     layer.i = layer.score.list.filter((e) => e.at < from).length
     // 합격 소리나 학교 종이 아직 울리면 끝날 때까지 첫 음을 미룬다. 조가 다른 두 가락이 부딪히지 않게.
-    layer.zero = Math.max(now + 0.1, clearAt) - clock(song, from)
+    layer.first = Math.max(now + 0.1, clearAt)
+    layer.zero = layer.first - clock(song, from)
     swell(layer, 1)
     return layer
   }
@@ -652,7 +794,7 @@ const Sound = (() => {
   }
   function close(layer) {
     layers = layers.filter((l) => l !== layer)
-    for (const n of [layer.out, layer.loop, layer.delay, ...Object.values(layer.ch)]) n.disconnect()
+    for (const n of layer.nodes) n.disconnect()
   }
   function pump() {
     const now = ctx.currentTime
@@ -679,7 +821,7 @@ const Sound = (() => {
         }
         l.at = e.at
         if (e.drum) drums[e.drum](l.ch.drum, t)
-        else voice(l, e, t + (e.late || 0))
+        else voice(l, e, t + (e.late || 0) + (e.ch === 'bass' ? 0 : Math.random() * 0.007))
         l.i++
       }
     }
@@ -719,8 +861,10 @@ const Sound = (() => {
   function duck(ms = 800, depth = 0.35) {
     if (!on || !ctx) return
     const now = ctx.currentTime,
-      until = Math.max(last.duck || 0, now + ms / 1000)
-    last.duck = until
+      until = Math.max(quiet.until, now + ms / 1000)
+    // 큰 소리 때문에 한껏 낮춰 둔 사이에 작은 소리가 겹쳐도 도로 커지지 않는다
+    if (now < quiet.until) depth = Math.min(depth, quiet.depth)
+    quiet = { until, depth }
     music.gain.cancelScheduledValues(now)
     music.gain.setTargetAtTime(depth, now, 0.04)
     music.gain.setTargetAtTime(1, until, 0.3)
@@ -822,8 +966,9 @@ const Sound = (() => {
       }
     },
     chat(t) {
-      tone(t, 620, 0.07, 0.16, { slide: 980, bend: 0.04 })
-      tone(t + 0.11, 830, 0.1, 0.18, { slide: 1320, bend: 0.045 })
+      const f = jitter(0.04)
+      tone(t, 620 * f, 0.07, 0.16, { slide: 980 * f, bend: 0.04 })
+      tone(t + 0.11, 830 * f, 0.1, 0.18, { slide: 1320 * f, bend: 0.045 })
     },
     knock(t) {
       ;[1, 0.8, 0.95].forEach((v, i) => {
@@ -947,15 +1092,15 @@ const Sound = (() => {
   }
   // 소리마다 [크기, 배경 음악을 줄이는 시간(밀리초)]. 자주 듣는 소리는 작게, 큰 사건은 크게.
   const manner = {
-    tap: [0.93],
-    pick: [0.97],
+    tap: [1.25],
+    pick: [1.2],
     good: [0.77],
     bad: [0.92],
     coin: [0.98],
     spend: [1.2],
     up: [2],
     down: [0.8],
-    page: [1.25],
+    page: [1.6],
     bell: [0.64, 1100],
     phone: [0.59, 1200],
     chat: [1.08, 400],
@@ -964,15 +1109,15 @@ const Sound = (() => {
     alert: [0.85, 1000],
     cheer: [1.39, 1700],
     stamp: [0.68, 400],
-    tick: [1],
-    whoosh: [1.42],
+    tick: [1.35],
+    whoosh: [1.8],
     success: [0.61, 2400],
     fail: [0.72, 2200],
     heart: [0.72, 900],
     schoolbell: [0.71, 2700],
     snore: [1.35, 1400],
     step: [0.93],
-    pop: [1.02],
+    pop: [1.2],
     sad: [0.6, 1800],
     jingle: [0.91, 1600],
     talk: [0.46, 400],
@@ -995,8 +1140,17 @@ const Sound = (() => {
     } else if (now - past.at < 0.05) return
     past.at = t
     const [volume, hush] = manner[name]
-    if (hush) duck(hush)
-    if (hush > 1500) clearAt = now + hush / 1000
+    // 몇 초마다 나는 작은 소리에 음악이 매번 푹 꺼지면 귀가 지친다. 그럴 땐 살짝만 비킨다
+    if (hush) duck(hush, hush > 600 ? 0.35 : 0.62)
+    if (hush > 1500) {
+      clearAt = now + hush / 1000
+      // 곡을 먼저 부르고 소리를 나중에 부른 자리도 있다. 아직 첫 음이 안 났으면 소리가 끝난 뒤로 다시 미룬다
+      for (const l of layers)
+        if (!l.end && now < l.first) {
+          close(l)
+          layers.push(open(l.name, now))
+        }
+    }
     size = volume
     effects[name](t, past.n, past.times++)
     size = 1
@@ -1018,9 +1172,11 @@ const Sound = (() => {
   }
 
   if (typeof window !== 'undefined' && window.addEventListener) {
-    // 휴대폰마다 손짓으로 쳐 주는 순간이 달라 여러 번 두드린다
+    // 화면에 손을 대는 순간은 아직 손짓이 아니고 떼야 손짓이다. Esc 나 Shift 도 아니다. 그때 소리를 만들면
+    // 브라우저가 막고 콘솔에 경고를 쌓으므로, 손짓이 인정된 뒤에만 깨운다. 휴대폰마다 순간이 달라 여러 번 두드린다
+    const poke = () => navigator.userActivation?.hasBeenActive !== false && wake()
     for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
-      window.addEventListener(type, wake, { capture: true, passive: true })
+      window.addEventListener(type, poke, { capture: true, passive: true })
     document.addEventListener('visibilitychange', () => {
       if (hidden()) sleep()
       else if (ctx) wake()

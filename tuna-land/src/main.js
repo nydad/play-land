@@ -9,6 +9,8 @@ import { initPlanUI } from './treeui.js';
 import { CARD_IDS, buildStageCards, anyCardOpen } from './cards.js';
 import { adminStage, initAdmin, restartForAdmin, buyAdminDoor } from './admin.js';
 import { initPlayLand } from './playland.js';
+import { Park } from './rides.js';
+import { PRESET } from './track.js';
 // 메뉴 설정과 낮은 세로 화면의 완성 카드 간격
 import './css/menu.css';
 // 4~6단계 공통 딱지와 카드 테를 불러온다. 참치 나라와 참치 페스티벌의 덧꾸밈은 nation.js와 festival.js가 각각 불러온다.
@@ -456,6 +458,15 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 // iOS는 회전 직후 resize에서 예전 크기를 알려 준다
 window.addEventListener('orientationchange', () => setTimeout(() => game && game.resize(), 250));
 
+// 점검용 공원. 땅을 맡은 쪽이 game.park를 아직 안 지었으면 여기서 지어 단계 모듈 줄에 세운다(update·cameraBounds·alertHold를 게임이 부른다)
+function debugPark(game) {
+  if (!game.park) {
+    game.park = new Park(game);
+    game.modArr.push(game.park);
+  }
+  return game.park;
+}
+
 async function init() {
   // 시작 화면 문구가 먼저 그려지게 한 프레임 쉬고 세계를 짓는다
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -559,6 +570,24 @@ async function init() {
     },
     freeze: (on = true) => {
       game.frozen = on;
+    },
+    // 점검용: 친구 n마리의 공원을 바로 연다 / n번 놀이기구를 탄다 / n번째 친구가 태워 오는 것부터 본다
+    park: (n = 3) => {
+      taint();
+      const P = debugPark(game);
+      P.open(n);
+      P.setLetters(n);
+      if (n >= 3 && !P.track) P.track = PRESET;
+      return P;
+    },
+    ride: (n = 1) => {
+      taint();
+      return window.tunaDock.park(n).ride(n);
+    },
+    ferry: (n = 1) => {
+      taint();
+      const P = n > 1 ? window.tunaDock.park(n - 1) : debugPark(game);
+      return P.ferry(n, () => P.setLetters(n, true));
     },
     state: () => ({ money: game.money, unlocked: [...game.unlocked], log: game.unlockLog, stats: { ...game.stats }, tut: game.tut }),
   };

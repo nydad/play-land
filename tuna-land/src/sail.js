@@ -14,7 +14,7 @@
 //   lift(x, z) → 그 자리에서 배가 물 위로 뜨는 높이, spot: { x, z, r } | null 지금 둘러야 할 자리(묶기 도움·봇이 본다), state, hearts, timeup: 시계가 다 됐다,
 //   camera(shot) → 고친 shot, marks(M) 물 위의 표식, lurk(dt) 부르기 전에 바다에 있는 모습, part(dt) 배가 떠난 뒤의 모습(다 끝나면 false), dispose()
 import * as THREE from 'three';
-import { SEA, FISH, HARPOON, DEEP, GIANT, GIFTS, PICKS, MOOD_OF, CAM, CLOCK, SPILL } from './config/sail.js';
+import { SEA, FISH, HARPOON, DEEP, GIANT, GIFTS, PICKS, MOOD_OF, CAM, CLOCK, SPILL, GRAND } from './config/sail.js';
 import { Voyage, botStick, payFor, wrap, clamp, centerOf, inPoly } from './sailcore.js';
 import { FishView } from './seafish.js';
 import { Marks, Tells, Wake, RopeView, LoopFx, Drops, Spears, heartGeo, MARK, rnd, spread, tint } from './render/ropefx.js';
@@ -40,6 +40,8 @@ const C = {
 };
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
+const _s = {};
+const SEAT_Y = 1.2; // 배를 두고 옮겨 탈 때 사람이 떠 있는 높이
 
 // ───────────── 게임마다 한 벌 ─────────────
 // 배와 효과 메시는 처음 바다에 나갈 때(또는 배를 묶어 둘 때) 한 번 짓고 되풀이해 쓴다
@@ -161,6 +163,14 @@ export class Sail {
     const key = v0.scene || (v0.need ? GIANT[v0.sea] : null);
     if (key) quiet(() => CAST[key].prepare(this));
     this.friends = v0.friends > 0 ? quiet(() => new Companions(this)) : null;
+    // 개장의 밤: 두른 황금 떼가 배 뒤로 줄지어 따라온다. path는 배가 지나온 자리(앞이 가장 새것)
+    this.train = [];
+    this.path = [];
+    if (v0.grand) {
+      game.mood.cover('seaAurora', 1.5);
+      this.sound.bell();
+      this.say('황금 떼를 빙 둘러요', 3.4);
+    }
   }
 
   // 화면에 보이는 바다의 반폭(새 떼가 화면 안에서 나타나게)
@@ -188,7 +198,7 @@ export class Sail {
     if (this.next) {
       this.tally();
       g.mood.cover(null, 2.5);
-      this.finish(this.boat);
+      this.finish({ x: this.boat.x, y: SEAT_Y, z: this.boat.z });
       return this.next();
     }
     this.body(h);
@@ -204,8 +214,16 @@ export class Sail {
 
   goal() {}
 
+  // 항해를 그만둔다(이어서 부를 일도 버린다)
+  abort() {
+    if (this.game.pilot !== this) return;
+    this.game.mood.cover(null, 1);
+    this.finish({ x: this.boat.x, y: SEAT_Y, z: this.boat.z });
+  }
+
   theme() {
     const s = this.v.state;
+    if (this.v.grand) return ['stars', this.v.fullT ? 0.8 : 0.35];
     return [this.v.deep ? 'stars' : THEME[this.v.sea], s === 'giant' ? 0.9 : s === 'reveal' ? 0.5 : 0];
   }
 
@@ -304,7 +322,7 @@ export class Sail {
 
   // 메뉴의 '캠프로 돌아가기'가 보일 때
   get canHome() {
-    return this.v.state === 'hunt' || this.v.state === 'giant' || this.v.state === 'reveal';
+    return !this.v.grand && (this.v.state === 'hunt' || this.v.state === 'giant' || this.v.state === 'reveal');
   }
 
   goHome(why = 'giant') {
@@ -393,6 +411,7 @@ export class Sail {
 
   on_deck(a) {
     const gold = a.f.k === 'gold';
+    if (this.v.grand) return this.join(a);
     this.dip = Math.min(0.12, this.dip + 0.05);
     this.kit.boat.setPile(Math.min(1, this.v.kg / 700));
     this.sound.deck(gold);
@@ -403,6 +422,65 @@ export class Sail {
       this.freeze(0.08, 0.04);
       this.game.buzz(25);
     } else if (!a.loop) this.pop(this.boat.x, 3.0, this.boat.z, `<span>+${Math.round(a.kg)}</span>`, '', 0.7);
+  }
+
+  // 황금 물고기 한 마리가 기차 끝에 붙었다
+  join() {
+    if (this.train.length < GRAND.max) this.train.push({ ph: rnd() * TAU, k: 0, len: spread(1.35, 1.6), gold: true, x: 0, y: -9, z: 0, yaw: 0, pitch: 0, roll: 0 });
+    this.sound.rise(0.09);
+    this.game.buzz(4);
+  }
+
+  // 기차의 i번째 자리: 배가 지나온 길을 두 줄로 따라간다
+  seat(i, out) {
+    const P = this.path;
+    const b = this.boat;
+    const s = 2.1 + Math.floor(i / 2) * GRAND.gap;
+    let j = 0;
+    while (j < P.length - 1 && P[0].s - P[j].s < s) j++;
+    const p = P[j] || { x: b.x, z: b.z, h: b.h };
+    const w = (i % 2 ? -1 : 1) * GRAND.wide;
+    out.x = p.x + Math.cos(p.h) * w;
+    out.z = p.z - Math.sin(p.h) * w;
+    out.h = p.h;
+    return out;
+  }
+
+  // 물결처럼 차례로 뛰어오르며 따라온다. 다 모이면 다 같이 높이 뛴다
+  roll(dt) {
+    const b = this.boat;
+    const P = this.path;
+    if (!P.length || Math.hypot(P[0].x - b.x, P[0].z - b.z) > 0.25) {
+      P.unshift({ x: b.x, z: b.z, h: b.h, s: P.length ? P[0].s + Math.hypot(P[0].x - b.x, P[0].z - b.z) : 0 });
+      if (P.length > 130) P.pop();
+    }
+    const full = this.v.fullT > 0;
+    this.train.forEach((f, i) => {
+      const q = this.seat(i, _s);
+      f.k = Math.min(1, f.k + dt * 2.5);
+      const e = f.k < 1 ? 1 : 1 - Math.exp(-dt * 7);
+      f.x += (q.x - f.x) * e;
+      f.z += (q.z - f.z) * e;
+      f.yaw += wrap(q.h - f.yaw) * e;
+      const a = this.t * (full ? 5.2 : 3.4) - i * 0.42;
+      const up = Math.max(0, Math.sin(a));
+      f.y = seaHeight(f.x, f.z) - 0.14 + up * up * (full ? 1.5 : 0.7);
+      f.pitch = up > 0 ? -Math.cos(a) * 0.55 : 0;
+    });
+  }
+
+  on_parade() {
+    const b = this.boat;
+    this.sound.gift();
+    this.freeze(0.08, 0.05);
+    this.game.buzz(40);
+    this.lightRing(b.x, b.z, 8, '#ffd257');
+    this.kit.drops.crown(b.x, b.z, 26, 4, 7, 0.18, '#ffe9a8');
+    this.say('황금 기차가 따라와요!', 2.4);
+  }
+
+  on_paraded() {
+    if (!this.next) this.aboard(this.host.onDone || (() => {}));
   }
 
   on_loop(d) {
@@ -429,7 +507,8 @@ export class Sail {
     if (tier) this.ring(d.x, d.z, r * 2.1, 1, C.light);
     K.drops.crown(d.x, d.z, 10 + tier * 8, 2.4 + tier * 0.7, 5 + tier * 1.2, 0.13 + tier * 0.02);
     for (const j of d.jelly) K.drops.crown(j.x, j.z, 8, 2, 4, 0.13, '#ff9ed0');
-    if (d.n) {
+    if (d.n && this.v.grand) this.pop(d.x, 1.4, d.z, `<span>${d.bonus.text ? `${d.bonus.text}<br>` : ''}<small>황금 ${d.n}마리</small></span>`, `t${tier}`, 1.2);
+    else if (d.n) {
       const kg = `<small>${d.n}마리</small> +${d.kg}kg`;
       this.pop(d.x, 1.4, d.z, `<span>${d.bonus.text ? `${d.bonus.text}<br>` : ''}${kg}</span>`, `t${tier}`, 1.2 + tier * 0.15);
     }
@@ -690,7 +769,11 @@ export class Sail {
     for (const f of v.fish.all()) f.glow = (f.glow || 0) + ((A && f.in ? 1 : 0) - (f.glow || 0)) * e;
     boat.root.localToWorld(_a.copy(boat.pile || boat.deck));
     this.carry(dt);
-    K.fish.update(v, t, _a, this.haul);
+    if (v.grand) {
+      this.roll(dt);
+      this.seat(this.train.length, _a).y = 0;
+    }
+    K.fish.update(v, t, _a, v.grand ? this.train : this.haul);
     // 작살과 줄
     K.spears.begin();
     for (const s of v.shots) {
@@ -759,7 +842,7 @@ export class Sail {
     for (const s of v.fish.list) {
       if (s.k === 'flyer') continue;
       s.seen = Math.min(1, (s.seen || 0) + dt * 1.4);
-      M.put(MARK.glow, s.x, s.z, { r: FISH[s.k].r * s.bunch * 1.25 + 1.5, a: 0.5 * s.seen, c: s.k === 'gold' ? C.gold : C.shoal });
+      M.put(MARK.glow, s.x, s.z, { r: FISH[s.k].r * s.bunch * 1.25 + 1.5, a: 0.5 * s.seen, c: s.k === 'gold' || s.k === 'shine' ? C.gold : C.shoal });
       s.ringT = (s.ringT || rnd()) - dt * (1 + s.scare * 2.5);
       if (s.ringT > 0) continue;
       s.ringT = s.k === 'sardine' ? 0.3 : 0.42;
@@ -817,7 +900,7 @@ export class Sail {
   countdown() {
     const v = this.v;
     const s = Math.ceil(v.clock);
-    if (!v.playing || v.clock <= 0 || s > 10 || s === this.sec) return;
+    if (!v.playing || v.grand || v.clock <= 0 || s > 10 || s === this.sec) return;
     this.sec = s;
     this.sound.tick(s <= 3);
   }
@@ -931,7 +1014,7 @@ export class Sail {
     const s = at || this.host.shore || this.from;
     p.x = s.x;
     p.z = s.z;
-    p.root.position.set(s.x, this.from.y, s.z);
+    p.root.position.set(s.x, s.y === undefined ? this.from.y : s.y, s.z);
     p.root.rotation.set(0, 0, 0);
     this.kit.moored = this.host.moor !== false;
     this.kit.boat.root.visible = this.kit.moored;

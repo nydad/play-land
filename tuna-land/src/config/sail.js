@@ -53,6 +53,8 @@ export const FISH = {
   sardine: { n: 12, r: 1.55, kg: 2, hp: 1, cruise: 1.6, flee: 3.6, fear: 4.2, dart: 5, len: 1.2 },
   tuna: { n: 7, r: 1.95, kg: 12, hp: 2, cruise: 2.4, flee: 4.8, fear: 4.8, dart: 6.5, len: 2 },
   gold: { n: 1, r: 0, kg: 120, hp: 5, cruise: 4, flee: 6.6, fear: 6, dart: 8, len: 2.9, life: 12, veer: 1.2 },
+  // 개장의 밤에만 나오는 황금 떼. 순하다
+  shine: { n: 9, r: 1.9, kg: 15, hp: 2, cruise: 1.8, flee: 3.8, fear: 4.2, dart: 6, len: 1.9 },
   flyer: { n: 8, r: 0, kg: 5, hp: 1, v: 7, gap: 1.05, hop: 3, len: 1.25, touch: 1.7 },
 };
 // 겁은 뱃머리 앞에서만 먹는다(옆으로 돌면 모인다). near 안에서는 느려지며 뭉친다
@@ -140,5 +142,8 @@ export const DEEP = {
   // 깊이마다 바다가 하나씩 달라진다
   twists: ['calm', 'jelly', 'swift', 'floe', 'dark', 'whirl', 'current'],
 };
+
+// 개장의 밤의 바다: 거인도 장애물도 문도 없다. 황금 떼를 fish마리 두르거나 clock초가 지나면 after초 뒤에 끝난다(실패가 없다)
+export const GRAND = { fish: 40, clock: 45, after: 2, gap: 0.95, wide: 0.5, max: 44 };
 
 export const CAM = { zoom: [1.14, 1.3], giant: [1.4, 1.55], ahead: 0.35, rate: 5, still: 1.6, stillAfter: 0.4 };

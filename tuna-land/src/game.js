@@ -2495,6 +2495,12 @@ export class Game {
     if (stage.n === STAGES.length && this.stageResult(stage.n).fair) addFinal(this.run.id);
     // 축하부터 완성 카드를 닫을 때까지 목표 띠·화살표는 쉰다(updateGoal: 그 단계 카드를 보고 닫았으면 다시 뜬다). 화면만 바꾼다(저장하지 않는다)
     this.goalRest = stage.n;
+    // 마지막 단계는 제 잔치(개장의 밤)를 직접 연다. 카드는 그 장면이 끝나고 숨을 돌린 뒤에 뜬다
+    const mod = this.mods[stage.key];
+    if (mod && mod.opening && this.guard(`${stage.name} 열기`, () => mod.opening())) {
+      this.cardsDue.push({ n: stage.n, at: this.stats.time + 1 });
+      return;
+    }
     this.audio.fanfare();
     // 잠깐 숨을 멈췄다가(0.25초) 터진다
     this.hitstop = 0.25;
@@ -2523,7 +2529,7 @@ export class Game {
   // 자동 플레이 판도 사람 판과 같다: 카드를 닫을 사람이 없는 도구는 1~3단계 카드처럼 제가 닫는다.
   cardTick() {
     const c = this.cardsDue[0];
-    if (!c || this.stats.time < c.at || this.pilot) return;
+    if (!c || this.stats.time < c.at || this.pilot || this.modArr.some((m) => m.busy && m.busy())) return;
     this.cardsDue.shift();
     this.showStageCardFor(c.n);
   }

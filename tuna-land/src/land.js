@@ -14,6 +14,7 @@ import { PARK_ICONS } from './art/parkicons.js';
 import { fireworks } from './fireworks.js';
 import { startVoyage } from './sail.js';
 import { Park } from './rides.js';
+import { GrandNight } from './grandnight.js';
 import { Pier, BOARD, SHORE } from './pier.js';
 import { SEAS, TICKET, LAND_VIEW } from './config/stage4.js';
 
@@ -81,14 +82,43 @@ export class Land extends StageModule {
       this.isle = true;
       if (k > 1) this.theft = true;
       this.park.open(k, animate);
+      // 선로를 그리지 않고 셋째가 선 판(건너뛰기·점검)도 하늘열차는 달린다. 불러오는 판의 선로는 restore가 놓는다
+      if (k === RIDES.length && !this.park.rail && !g.restoring) this.park.track = null;
       this.park.setLetters(k, animate);
       g.mood.setNight(k, animate ? 5 : 0);
       this.wearCrown();
     }
-    if (id === FINALE.id) {
-      this.park.setLetters(RIDES.length + 1, animate);
-      if (animate) fireworks(g, [FINALE.pad, [PARK.x0 + 3, 28], [PARK.x1 - 3, 28]], 12);
-    }
+    // 산 순간의 「개장의 밤」은 celebrate가 opening()으로 연다. 불러오거나 건너뛴 판은 다 열린 모습으로 선다
+    if (id === FINALE.id && (!animate || g.ui.headless)) this.park.setLetters(RIDES.length + 1);
+  }
+
+  // 「개장의 밤」을 연다(game.celebrate가 부른다). 열었으면 true: 팡파르와 불꽃은 이 장면이 맡고, 완성 카드는 끝난 뒤에 뜬다
+  opening() {
+    const g = this.game;
+    if (g.ui.headless) return false;
+    const night = this.night || (this.night = new GrandNight(this.park, { sea: (done) => this.golden(done) }));
+    if (night.start(() => g.save())) return true;
+    // 바로 열 수 없는 때(다른 것을 타는 중)에는 불꽃으로 대신한다
+    this.park.setLetters(RIDES.length + 1, true);
+    fireworks(g, [FINALE.pad, [PARK.x0 + 3, 28], [PARK.x1 - 3, 28]], 12);
+    return false;
+  }
+
+  // 개장의 밤 가운데의 바다: 은비가 내려 준 자리에 배가 기다리고, 황금 떼를 두른다. 돌려주는 함수는 그만두기
+  golden(done) {
+    const g = this.game;
+    const p = g.player.root.position;
+    const { whale, ribbon } = this.park.giants;
+    const show = (on) => {
+      for (const o of [whale, ribbon]) if (o) o.root.visible = on;
+    };
+    // 바다에서는 항해의 은비와 아기 고래가 함께 간다
+    show(false);
+    const s = startVoyage(g, { grand: true, sea: 3, at: { x: p.x, z: p.z }, friends: this.friends, hearts: [...this.hearts], ups: { ...this.ups }, onDone: () => { show(true); done(); } });
+    return () => {
+      show(true);
+      s.abort();
+    };
   }
 
   // 바다 친구를 n마리째까지 사귀었다: 세고, 그만큼의 놀이기구를 차례대로 세운다
@@ -251,7 +281,7 @@ export class Land extends StageModule {
 
   // 배와 놀이기구에 있는 동안은 큰 사건이 와 있는 것으로 친다: 캠프의 사건이 겹쳐 오지 않고, 돌아온 뒤에도 숨 돌릴 틈이 있다
   busy() {
-    return !!this.game.pilot;
+    return !!this.game.pilot || !!(this.night && this.night.on);
   }
 
   get alertHold() {

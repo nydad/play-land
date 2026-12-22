@@ -3,7 +3,7 @@
 //
 // 흐름: dock(올라탄다) → out(물길) → hunt(사냥) → [giant 거인 | reveal 섬이 눈을 뜬다] → home(두 부표 사이로) → pay(내린다) → end
 //       깊은 항해는 hunt ↔ dive(소용돌이로 내려간다)를 시계가 다 될 때까지 되풀이하고 home으로 간다
-import { SEA, BOAT, ROPE, HARPOON, FISH, SCHOOL, MIX, BONUS, CHAIN, SPILL, HAZARD, GATE, GIFTS, GIFT, PICKS, PICK, CLOCK, BAIT, HEARTS, GIANT, FRIEND, PAY, DEEP } from './config/sail.js';
+import { SEA, BOAT, ROPE, HARPOON, FISH, SCHOOL, MIX, BONUS, CHAIN, SPILL, HAZARD, GATE, GIFTS, GIFT, PICKS, PICK, CLOCK, BAIT, HEARTS, GIANT, FRIEND, PAY, DEEP, GRAND } from './config/sail.js';
 import { Schools, wrap, clamp } from './seafish.js';
 
 export { wrap, clamp };
@@ -241,6 +241,21 @@ export class Voyage {
     this.revealed = false;
     this.fight = null;
     this.isle = null; // 떼가 피해 나타날 큰 것 { x, z }
+    // 개장의 밤: 물길 없이 그 자리(o.at)에서 바로 황금 떼를 만난다
+    this.grand = !!o.grand;
+    if (this.grand) {
+      const at = o.at || SEA.center;
+      this.boat = makeBoatState(clamp(at.x, SEA.box.x0 + 6, SEA.box.x1 - 6), clamp(at.z, SEA.box.z0 + 8, SEA.box.z1 - 1), Math.PI);
+      this.scene = null;
+      this.need = GRAND.fish;
+      this.gauge = 0;
+      this.clock = GRAND.clock;
+      this.teach = 0;
+      this.fullT = 0;
+      this.state = 'hunt';
+      this.fish.add('shine', this.boat.x + 1.5, this.boat.z - 7.5);
+      this.fish.add('shine', this.boat.x + 11, this.boat.z - 12);
+    }
   }
 
   go(state) {
@@ -326,6 +341,7 @@ export class Voyage {
     }
     this.huntT += dt;
     this.clock -= dt;
+    if (this.grand) return this.parade(dt);
     this.hazards(dt);
     this.gate(dt);
     if (this.deep) this.abyss(dt);
@@ -339,6 +355,14 @@ export class Voyage {
     const down = this.boat.z > SEA.box.z1 - 1 && sz > 0.75 && Math.cos(this.boat.h) > 0.75;
     this.southT = down ? this.southT + dt : 0;
     if (this.southT > 1.4) this.goHome('early');
+  }
+
+  // 개장의 밤: 황금 떼를 다 둘렀거나 때가 되면 한 번 알리고, 조금 뒤에 끝난다
+  parade(dt) {
+    if (!this.fullT && this.gauge < this.need && this.clock > 0) return;
+    if (!this.fullT) this.on('parade');
+    this.fullT += dt;
+    if (this.fullT >= GRAND.after) this.on('paraded');
   }
 
   // 막대가 다 차면 그 바다의 거인이 온다. 이야기 장면은 덜 잡아도 때가 되면 온다

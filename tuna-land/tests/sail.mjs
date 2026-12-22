@@ -7,7 +7,7 @@
 // - 값: 캠프 벌이에 맞춰 크고, 바닥과 천장이 있고, 무게를 따라 는다
 // - 문은 소용돌이나 얼음 위에 서지 않는다
 // - 영구 강화는 끝까지 다 얻을 수 있고, 두고 간 것이 다시 나온다
-import { SEA, ROPE, FISH, PAY, PICKS, HEARTS, SPILL, BAIT, CLOCK, HARPOON, DEEP, GATE } from '../src/config/sail.js';
+import { SEA, ROPE, FISH, PAY, PICKS, HEARTS, SPILL, BAIT, CLOCK, HARPOON, DEEP, GATE, GRAND } from '../src/config/sail.js';
 import { polyArea, inPoly, Rope, Voyage, botStick, payFor, nextPicks, nextGifts, bonusOf, deepNeed, deepTime, wrap } from '../src/sailcore.js';
 
 const results = [];
@@ -225,6 +225,36 @@ const HANDS = { 봇: undefined, '떨리는 손': shaky, 가만히: () => ({ x: 0
     if (two[0]) run[two[0]] = (run[two[0]] || 0) + 1;
   }
   check('문은 다 모으면 더 나오지 않는다', nextGifts({ more: 2, quick: 3, glass: 2, rope: 2, fast: 2, bolt: 2, lure: 1, guard: 2 }).length === 0);
+}
+
+// ───── 개장의 밤의 바다 ─────
+{
+  const out = {};
+  let late = 0;
+  let calm = true;
+  for (const [name, hand] of Object.entries(HANDS)) {
+    let n = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const save = Math.random;
+      Math.random = seeded(seed * 733);
+      const own = seeded(seed * 17 + 3);
+      const mem = { lag: [], ou: 0 };
+      let done = false;
+      const v = new Voyage({ grand: true, sea: 3, at: { x: -23, z: -33.5 }, friends: 3 }, (e) => (done = done || e === 'paraded'));
+      while (!done && v.t < 90) {
+        const s = (hand || ((q) => q))(botStick(v), v, own, mem);
+        v.step(1 / 60, s.x, s.z);
+        if (v.floes.length || v.jellies.length || v.whirls.length || v.gates || v.state !== 'hunt') calm = false;
+      }
+      Math.random = save;
+      late = Math.max(late, v.t);
+      n += v.gauge / 12;
+    }
+    out[name] = Math.round(n);
+  }
+  check('개장의 밤의 바다는 어떤 손이든 제때 끝난다', late <= GRAND.clock + GRAND.after + 0.1, `가장 늦어도 ${late.toFixed(1)}초`);
+  check('장애물도 문도 거인도 없다', calm);
+  check('떨리는 손도 황금 기차를 만든다', out['떨리는 손'] >= 18, Object.entries(out).map(([k, v]) => `${k} ${v}마리`).join(' · '));
 }
 
 // ───── 문 자리 ─────

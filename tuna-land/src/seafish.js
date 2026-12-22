@@ -117,11 +117,11 @@ export class Schools {
     const count = this.list.reduce((c, s) => c + (s.k === 'flyer' || s.k === 'gold' ? 0 : 1), 0);
     if (count < n && this.waitT <= 0) {
       const p = this.spot(SCHOOL.from, SCHOOL.to);
-      const mix = MIX[v.deep ? 3 : v.sea];
+      const mix = v.grand ? ['shine'] : MIX[v.deep ? 3 : v.sea];
       if (p) this.add(mix[Math.floor(R() * mix.length)], p.x, p.z);
       this.waitT = 0.25;
     }
-    if (n < SCHOOL.keep) return;
+    if (n < SCHOOL.keep || v.grand) return;
     this.goldT -= dt;
     if (this.goldT <= 0) {
       this.goldT = 24 + R() * 8;
@@ -405,16 +405,18 @@ const COLOR = {
   sardine: new THREE.Color('#d9f4ff').multiplyScalar(1.25),
   tuna: new THREE.Color('#ffffff'),
   gold: new THREE.Color('#ffffff'),
+  shine: new THREE.Color('#ffffff'),
   flyer: new THREE.Color('#9fe6ff').multiplyScalar(1.2),
 };
-const PALE = { sardine: 0.48, tuna: 0.16, gold: 0, flyer: 0.45 };
-const DEPTH = { sardine: 0.2, tuna: 0.26, gold: 0.3 };
+const PALE = { sardine: 0.48, tuna: 0.16, gold: 0, shine: 0, flyer: 0.45 };
+const DEPTH = { sardine: 0.2, tuna: 0.26, gold: 0.3, shine: 0.16 };
+const golden = (k) => k === 'gold' || k === 'shine';
 
 export class FishView {
   // sea: 바다 재질(world.sea.mat)
   constructor(scene, sea) {
     this.batch = new SeaBatch(scene, 84, sea);
-    this.gold = new SeaBatch(scene, 3, sea, true);
+    this.gold = new SeaBatch(scene, 96, sea, true); // 여느 바다에는 한두 마리, 개장의 밤에는 떼와 기차
     this.wings = new THREE.InstancedMesh(wingGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, side: THREE.DoubleSide }), 20);
     this.wings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.wings.frustumCulled = false;
@@ -451,7 +453,7 @@ export class FishView {
       const y0 = seaHeight(a.x, a.z);
       const k = clamp(a.t / a.dur, 0, 1);
       const len = F.len * (1 - 0.35 * k * k);
-      const b = f.k === 'gold' ? G : B;
+      const b = golden(f.k) ? G : B;
       if (k <= 0) {
         b.put(a.x, y0 - 0.12, a.z, f.yaw || 0, 0, Math.sin(t * 30 + (f.ph || 0)) * 0.4, len, 22, f.ph || 0, 1.8, y0, 0.8, 0, f.k, false);
         continue;
@@ -488,7 +490,7 @@ export class FishView {
         // 가끔 옆구리가 햇빛을 되쏜다
         const glint = Math.max(0, Math.sin(t * 3.1 + f.a * 7)) ** 24;
         const y = y0 - DEPTH[s.k] + bob + (s.scare > 0.3 ? 0.06 : 0);
-        (s.k === 'gold' ? G : B).put(f.x, y, f.z, f.yaw, 0, clamp(-turn, -0.6, 0.6), F.len, 7 + wild * 13, f.ph, 0.9 + wild * 0.9, y0, f.glow || 0, Math.max(f.hurt * f.hurt, glint * 0.6), s.k, false);
+        (golden(s.k) ? G : B).put(f.x, y, f.z, f.yaw, 0, clamp(-turn, -0.6, 0.6), F.len, 7 + wild * 13, f.ph, 0.9 + wild * 0.9, y0, f.glow || 0, Math.max(f.hurt * f.hurt, glint * 0.6), s.k, false);
       }
     }
     // 쏟아져 떠 있는 것은 배를 뒤집고 까딱인다

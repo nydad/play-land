@@ -111,10 +111,10 @@ export class SailHud {
     const g = this.g;
     const full = v.state === 'giant' ? v.clockFull : v.deep ? 40 : 60;
     const show = v.playing || v.state === 'reveal' || v.state === 'out';
-    this.put('clockOn', show && v.state !== 'reveal', (on) => this.clock.classList.toggle('off', !on));
+    this.put('clockOn', show && v.state !== 'reveal' && !v.grand, (on) => this.clock.classList.toggle('off', !on));
     this.put('sec', Math.max(0, Math.ceil(v.clock)), (s) => (this.sec.textContent = s));
     this.put('ring', Math.round(Math.min(1, v.clock / full) * 200) / 2, (k) => (this.ring.style.strokeDashoffset = 100 - k));
-    this.put('late', v.playing && v.clock < 10, (on) => this.clock.classList.toggle('late', on));
+    this.put('late', v.playing && !v.grand && v.clock < 10, (on) => this.clock.classList.toggle('late', on));
     // 무게는 굴러 올라간다
     const d = v.kg - this.kg;
     this.kg = Math.abs(d) < 0.6 ? v.kg : this.kg + d * Math.min(1, dt * 11);

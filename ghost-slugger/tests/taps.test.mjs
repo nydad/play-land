@@ -246,6 +246,20 @@ test('OPTIONS: a square sets the volume, CRT changes at once, RESET DATA takes t
   assert.equal(row(o, 'BACK').hidden, true)
   game.touchMode = false
   assert.equal(row(o, 'BACK').hidden, false)
+  // PHONE VIEW is a phone's own row
+  const view = row(o, 'PHONE VIEW')
+  const shown = [
+    [false, false],
+    [true, false],
+    [false, true],
+    [true, true],
+  ].map(([touch, phone]) => (Object.assign(game, { touchMode: touch, phone }), !view.hidden))
+  assert.deepEqual(shown, [false, false, false, true])
+  game.save.settings.close = true
+  assert.equal(view.value(), 'CLOSE')
+  view.action()
+  assert.deepEqual([view.value(), game.save.settings.close], ['WIDE', false])
+  game.touchMode = game.phone = false
   // the CONTROLS sheet prints one button, BACK: a tap on the table is not it
   o.controls = true
   input.pointer = { x: 200, y: 120 }

@@ -453,6 +453,15 @@ export class Options {
           action: cycle(1),
           value: () => (st.numbers === 'all' ? 'ALL' : st.numbers === false ? 'OFF' : 'BIG HITS'),
         },
+        // the street close up or whole (view/closeup.js): only a phone has the choice
+        {
+          label: 'PHONE VIEW',
+          ...tog('close'),
+          get hidden() {
+            return !(game.touchMode && game.phone)
+          },
+          value: () => (st.close ? 'CLOSE' : 'WIDE'),
+        },
         // an iPhone has no fullscreen to give
         {
           label: 'FULLSCREEN',
@@ -518,7 +527,9 @@ export class Options {
     title('OPTIONS')
     if (this.controls) return drawControls(game)
     panel(90, 40, W - 180, 186)
-    this.menu.draw(100, 50, { f: 'm', lh: game.touchMode ? 21 : 19, w: W - 200 })
+    // a finger's rows are a little taller while they all fit
+    const rows = this.menu.items.filter((it) => !it.hidden).length
+    this.menu.draw(100, 50, { f: 'm', lh: game.touchMode && rows < 9 ? 21 : 19, w: W - 200 })
     if (this.ask)
       g.text('한 번 더 누르면 기록이 모두 지워진다.', W / 2, 232, { f: 'm', c: C.red, align: 'center' })
     else if (this.msg) g.text(this.msg, W / 2, 232, { f: 'm', c: C.gold, align: 'center' })

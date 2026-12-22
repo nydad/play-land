@@ -3,6 +3,7 @@
 // 고른 사진과 그때 아이가 한 말은 졸업한 뒤 편지에서 다시 나온다.
 const {
   photoRecord,
+  photoWithUs,
   photoChoices,
   keepPhoto,
   photoView,
@@ -202,13 +203,20 @@ const {
       add({ turn: from + n, title, body: tell(s, body), place, who, face })
     return list.sort((a, b) => a.turn - b.turn)
   }
-  // 셋 가운데 아이가 속으로 고른 사진
-  const wishOf = (s, list) => Math.floor(roll(s, 'photo/wish') * list.length)
+  // 셋 가운데 아이가 속으로 고른 사진. 다투거나 풀이 죽은 날을 아이가 붙이자고 하지는 않는다.
+  const sour = /sulky|uneasy|quiet/
+  function wishOf(s, list) {
+    const all = list.map((_, i) => i),
+      glad = all.filter((i) => !sour.test(list[i].face || '')),
+      from = glad.length ? glad : all
+    return from[Math.floor(roll(s, 'photo/wish') * from.length)]
+  }
 
   function lineFor(s, item, wished) {
     const pool = says[stageOf(year(s))]
     const mood = spread(s)
-    const fits = (t) => !grownPlaces.has(String(item.place)) || !aboutFace.test(t)
+    const shown = inFrame[item.who]?.includes('child') && !grownPlaces.has(String(item.place)),
+      fits = (t) => shown || !aboutFace.test(t)
     const fresh = (t) => fits(t) && !s.keepsakes.some((r) => r.line === tell(s, t))
     const habit = habits.filter(([ok]) => ok(s.temper)).map((row) => row[1])
     const base = wished && mood !== 'cold' ? pool.wish : pool[mood]
@@ -284,11 +292,12 @@ const {
     couple: ['me', 'partner'],
     family: ['me', 'partner', 'child'],
     me: ['child', 'me'],
-    ...Object.fromEntries('friend crush rival mate partner grandma grandpa tutor teacher guard'.split(' ').map((k) => [k, ['child', k]])),
-    ...Object.fromEntries('choi moms boss neighborDad cook'.split(' ').map((k) => [k, ['me', k]])),
     grandmaMe: ['me', 'grandma'],
     teacherMe: ['me', 'teacher'],
   }
+  for (const who of 'friend crush rival mate partner grandma grandpa tutor teacher guard'.split(' '))
+    inFrame[who] = ['child', who]
+  for (const who of 'choi moms boss neighborDad cook'.split(' ')) inFrame[who] = ['me', who]
   const bright = /cheer|giggle|home|proud|shy|smile/
   // z 는 그 사진이 찍힌 집. 앨범에서 다른 집을 펼칠 때만 준다. 아이 방 그림이 딸과 아들이 다르다.
   function picture(r, z = s) {
@@ -297,10 +306,11 @@ const {
       frame = albumImage(r.place, then || r.turn),
       people = (then && typeof avatar === 'function' && inFrame[r.who]) || []
     // 그달의 나이, 그날의 표정으로 사진 아래쪽에 세운다. 달을 모르는 옛 사진에는 자리만 나온다.
-    const faces = people.map((who) =>
-      avatar(then, who, who === 'child' ? r.face || 'home' : bright.test(r.face || 'home') ? 'smile' : 'listen', 96),
-    )
-    return faces.length ? frame.replace(/<\/span>$/, `<span class="us us${faces.length}">${faces.join('')}</span></span>`) : frame
+    const face = r.face || 'home',
+      tone = bright.test(face) ? 'smile' : 'listen',
+      faces = people.map((who) => avatar(then, who, who === 'child' ? face : tone, 96))
+    if (!faces.length) return frame
+    return frame.replace(/<\/span>$/, `<span class="us us${faces.length}">${faces.join('')}</span></span>`)
   }
 
   function fridgeStrip(s) {
@@ -560,7 +570,7 @@ const {
 
   return {
     photoRecord,
-    picture,
+    photoWithUs: picture,
     photoChoices,
     keepPhoto,
     photoView,

@@ -94,6 +94,44 @@
   border: 0;
   box-shadow: none;
 }
+/* 사진 속 식구. 배경 앞에 바짝 붙어 찍은 사진처럼 아래쪽에 크게 세운다. */
+.photo:has(> .us) {
+  position: relative;
+}
+.photo .us {
+  position: absolute;
+  inset: 0;
+}
+.photo .us .mug {
+  position: absolute;
+  bottom: -1px;
+  width: 74cqh !important;
+  height: 74cqh !important;
+  background-color: transparent !important;
+  filter: drop-shadow(0 0 1px #fff7e2);
+}
+.photo .us .mug:nth-child(1) {
+  left: 2%;
+}
+/* 오른쪽 사람은 왼쪽을 본다 */
+.photo .us .mug:nth-child(2) {
+  right: 2%;
+  transform: scaleX(-1);
+}
+.photo .us3 .mug {
+  width: 60cqh !important;
+  height: 60cqh !important;
+}
+.photo .us3 .mug:nth-child(3) {
+  left: calc(50% - 32cqh);
+  width: 64cqh !important;
+  height: 64cqh !important;
+}
+.photo .us1 .mug {
+  left: calc(50% - 40cqh);
+  width: 80cqh !important;
+  height: 80cqh !important;
+}
 .photo.blank {
   background: repeating-linear-gradient(45deg, #eadfc9 0 8px, #f3ead8 8px 16px);
 }

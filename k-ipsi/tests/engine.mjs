@@ -45,9 +45,25 @@ export function sayMissing() {
 const e = engine
 // 부모의 다섯 가지 방식. 계절마다 무엇을 고르는지만 다르다.
 const crammed = ['academy:1', 'academy:2', 'tutor:0', 'academy:1', 'academy:4', 'tutor:1', 'academy:3']
+// 화면에 적힌 것을 읽는 부모. 급한 데부터 돌보고, 힘든 철이 오면 그때만 맞춰 주고, 지치면 늦춘다.
+const lackOf = (s) => {
+  const [role, n] = [
+    ['work', (350 - s.현금) / 350],
+    ['us', Math.max((56 - s.부부) / 18, (50 - s.체력) / 16)],
+    ['near', (64 - s.신뢰) / 18],
+    ['info', (30 - s.정보) / 60],
+  ].sort((a, b) => b[1] - a[1])[0]
+  return n > 0 ? role : ['near', 'us', 'near', 'info'][Math.floor(s.turn / 3) % 4]
+}
+const careful = (s) => {
+  const help = s.spell && e.spells[s.spell.id].help
+  if (help) return { dir: help.dir.includes('balance') ? 'balance' : help.dir[0], role: help.role[0] }
+  return { dir: s.피로 > 66 || s.현금 < 0 ? 'balance' : 'study', role: lackOf(s) }
+}
 export const ways = {
   '아이 말대로': (s) => ({ dir: s.wishDir, role: 'near' }),
   골고루: (s) => ({ dir: 'balance', role: ['near', 'us', 'near', 'info'][Math.floor(s.turn / 3) % 4] }),
+  '읽는 공부': careful,
   공부: () => ({ dir: 'study', role: 'near' }),
   '다 시키기': () => ({ dir: 'study', role: 'near', board: crammed }),
   방치: () => ({ dir: 'easy', role: 'work', board: Array(7).fill('rest') }),

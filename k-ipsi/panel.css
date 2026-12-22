@@ -666,6 +666,54 @@ button.fp-subs:hover:enabled {
   background: var(--ink);
 }
 
+/* 누구 실력인지 적은 이름표. 칸 사이의 틈에 걸쳐 자리를 따로 차지하지 않는다. */
+.fp-grades {
+  position: relative;
+}
+.fp-whose {
+  position: absolute;
+  z-index: 1;
+  left: 9px;
+  top: -10px;
+  padding: 1px 7px 2px;
+  font:
+    700 12px/1.25 Gal,
+    monospace;
+  color: #fff4d7;
+  background: var(--fp-child);
+  border-radius: 3px;
+  pointer-events: none;
+}
+/* 등록한 뒤에는 과목 자리에 갈 대학이 들어온다. */
+.fp-campus {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 92px;
+  padding: 10px 16px 12px;
+  background: #ffe9b5;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  box-shadow: 0 3px 0 #dcb98d;
+}
+.fp-campus p {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.fp-campus i {
+  font-size: 13px;
+}
+.fp-campus b {
+  font:
+    700 19px/1.35 Gal,
+    monospace;
+}
+.fp-campus span b {
+  font-size: 15px;
+  color: #96301f;
+}
+
 /* 통장과 고비 */
 button.fp-bank,
 button.fp-next {
@@ -726,6 +774,12 @@ button.fp-next {
 }
 button.fp-next:hover:enabled {
   background: #665582;
+}
+.fp-next small {
+  display: block;
+  margin: 1px 0 0;
+  font: 400 12px/1.3 inherit;
+  color: #ffe3ad;
 }
 .fp-next i {
   font-size: 12px;

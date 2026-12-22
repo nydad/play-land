@@ -220,8 +220,11 @@ const trackText = (s) => ['글과 사회', '수학과 과학', '생명과 건강
 const standingWords = ['많이 처졌어요', '조금 처졌어요', '보통이에요', '꽤 잘해요', '아주 잘해요']
 function standing(s, sub) {
   const gap = s[typeof sub === 'number' ? skills[sub] : sub] - normOf(s)
-  const level = gap < -13 ? 0 : gap < -5 ? 1 : gap < 6 ? 2 : gap < 15 ? 3 : 4
-  return { level, gap: round(gap), word: standingWords[level] }
+  const level = gap < -13 ? 0 : gap < -5 ? 1 : gap < 6 ? 2 : gap < 15 ? 3 : 4,
+    k = typeof sub === 'number' ? sub : skills.indexOf(sub),
+    // 고등학생부터는 모의고사 등급이 부모가 제일 잘 알아듣는 말이다. 수능을 봤으면 그 등급이 남는다.
+    grade = k >= 0 && k < 5 && stage(s) > 1 && (s.sat || s.mock?.at(-1))?.scores?.[k]?.grade
+  return { level, gap: round(gap), word: grade ? (s.sat ? '수능 ' + grade + '등급' : grade + '등급쯤') : standingWords[level] }
 }
 function note(s, title, body = '', place = 'living', keep = false) {
   const entry = { turn: s.turn, title, body, place, stamp: stamp(s) }

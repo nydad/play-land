@@ -127,7 +127,7 @@ const admitKit = (() => {
   document.addEventListener('keydown', (e) => {
     if (!/^[1-9]$/.test(e.key) || e.repeat || e.metaKey || e.ctrlKey || e.altKey || $('pop').open) return
     if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return
-    document.querySelectorAll('.ad-turn .stack > button')[+e.key - 1]?.click()
+    document.querySelectorAll('.ad-turn .stack > button, .ad-offers > button')[+e.key - 1]?.click()
   })
   // 한 화면 안에서 조금만 바뀔 때는 읽던 자리를 지킨다.
   const stay = (item) => {
@@ -354,20 +354,48 @@ const admitKit = (() => {
     })
     return k < 0 ? null : exam.scores[k]
   }
-  const fitOf = (delta) =>
-    delta >= 3 ? ['안정', 'safe'] : delta >= -2 ? ['적정', 'even'] : ['소신', 'bold']
+  // 같은 3점이라도 전형마다 뜻이 다르다. 해마다 붙는 점수가 많이 흔들리는 전형일수록 넉넉히 남아야 안정이다.
+  const fits = [
+    ['무리', 'far'],
+    ['소신', 'bold'],
+    ['적정', 'even'],
+    ['안정', 'safe'],
+  ]
+  const fitOf = (c, delta, regular) => {
+    const w = swayOf(c, regular) / 2
+    return fits[delta >= w + 1 ? 3 : delta >= -w * 0.6 ? 2 : delta >= -12 ? 1 : 0]
+  }
   const lastMock = () => s.mock.at(-1)
+  // 입시 정보가 많으면 점수까지, 보통이면 말로만, 모자라면 소문만 안다. 이달에 상담을 받았으면 다 보인다.
+  const known = () => (s.flags.consulted === s.turn || s.정보 >= 45 ? 2 : s.정보 >= 25 ? 1 : 0)
+  // 담임 선생님이 짚어 준 곳은 소문이 아니라서 늘 맞다.
+  const told = (c) => !!s.queue[0]?.sure?.includes(c.id)
+  const rumor = (c, real) => {
+    const r = roll(s, '소문 점수' + c.id)
+    return fits[limit(fits.indexOf(real) + (r < 0.3 ? 1 : r > 0.7 ? -1 : 0), 0, 3)]
+  }
+  // fit 은 화면에 보이는 자리, real 은 진짜 자리다.
   const plan = (c, regular) => {
     const score = regular ? regularScore(s, c) : earlyScore(s, c)
     const mark = regular ? c.cut : c.bar
     const delta = round(score - mark)
     const floor = regular || c.min === '없음' ? null : lastMock() ? gate(c, lastMock()) : null
-    return { score, mark, delta, floor, fit: fitOf(delta), near: offerCosts(s, c).local }
+    const real = fitOf(c, delta, regular),
+      know = Math.max(known(), told(c) ? 1 : 0)
+    return { score, mark, delta, floor, real, know, fit: know ? real : rumor(c, real), near: offerCosts(s, c).local }
   }
-  const gapLine = (delta) =>
-    Math.abs(delta) < 0.1
-      ? '작년 합격 점수와 같아요'
-      : '작년 합격 점수보다 ' + Math.abs(delta) + '점 ' + (delta > 0 ? '높아요' : '모자라요')
+  const fitSay = {
+    안정: '작년 합격 점수보다 넉넉해요',
+    적정: '작년 합격 점수와 비슷해요',
+    소신: '작년 합격 점수보다 모자라요',
+    무리: '작년 합격 점수보다 많이 모자라요',
+  }
+  const gapLine = (p) =>
+    p.know < 2
+      ? fitSay[p.fit[0]]
+      : Math.abs(p.delta) < 0.1
+        ? '작년 합격 점수와 같아요'
+        : '작년 합격 점수보다 ' + Math.abs(p.delta) + '점 ' + (p.delta > 0 ? '높아요' : '모자라요')
   // 왜 못 쓰는지 한 줄로. 규칙은 canApply 와 validRegular 가 정한다.
   const blockLine = (c, regular, entries) => {
     if (c.special && eligibility(s, c))
@@ -391,7 +419,75 @@ const admitKit = (() => {
     return why
   }
   const gapMark = (p) =>
-    p.fit[0] + (Math.abs(p.delta) < 0.1 ? '' : (p.delta > 0 ? ' +' : ' −') + Math.abs(p.delta) + '점')
+    p.fit[0] +
+    (p.know < 2 || Math.abs(p.delta) < 0.1
+      ? ''
+      : (p.delta > 0 ? ' +' : ' −') + Math.abs(p.delta) + '점')
+  // 숫자가 무슨 뜻인지 첫 카드에 적힌 그대로 풀어 준다.
+  const meaning = (list, regular) => {
+    const all = list.map((c) => plan(c, regular)),
+      p = all.find((v) => v.know > 1 && Math.abs(v.delta) >= 0.1) || all[0]
+    if (!p) return ''
+    const than = p.know > 1 ? Math.abs(p.delta) + '점 ' : { 무리: '점수가 많이 ', 적정: '' }[p.fit[0]] ?? '점수가 '
+    return (
+      '‘' +
+      gapMark(p) +
+      '’은 작년에 붙은 학생' +
+      (p.know < 2 && p.fit[0] === '적정' ? '과 점수가 비슷하다' : '보다 ' + than + (p.delta > 0 ? '높다' : '모자란다')) +
+      '는 뜻이에요.'
+    )
+  }
+  // 전형마다 얼마나 흔들리는지. 숫자가 같아도 논술의 적정과 내신의 적정은 다르다.
+  const swayLine = (c, regular) =>
+    regular
+      ? kindLine(c, true)
+      : c.kind === '종합'
+        ? hasInterview(c)
+          ? '학종이라 서류와 면접을 봐야 알아요'
+          : '학종이라 서류를 열어 봐야 알아요'
+        : {
+            교과: '내신이라 작년과 비슷하게 갈려요',
+            논술: '논술이라 그날 하루가 다예요',
+            실기: '실기라 그날 컨디션이 반이에요',
+          }[c.kind]
+  // 봉투 앞에서 내미는 작은 카드. 까닭은 한 줄만 적는다. tone 이 no 면 조심하라는 말이다.
+  const offerCard = (c, regular, { why = ['', ''], feel = ['home', ''], on = false } = {}, run) => {
+    const p = plan(c, regular)
+    return btn(
+      '<span class="ad-feel">' +
+        face('child', feel[0], 42) +
+        '<i>' +
+        feel[1] +
+        '</i></span><span class="ad-top"><b>' +
+        c.title +
+        '</b><em class="' +
+        p.fit[1] +
+        '">' +
+        gapMark(p) +
+        '</em></span><span class="ad-way">' +
+        rankTag(c).split(',')[0] +
+        '. ' +
+        swayLine(c, regular) +
+        '.' +
+        (!regular && c.min !== '없음' ? '<i>수능 최저</i>' : '') +
+        '</span><span class="ad-by ' +
+        why[1] +
+        '">' +
+        T(why[0]) +
+        '</span>',
+      run,
+      'ad-offer ' + p.fit[1] + (on ? ' on' : ''),
+    )
+  }
+  // 모의고사로 셈한 수능 최저. 모자라면 얼마나 모자란지 짧게 알려 준다.
+  const floorGap = (c) => {
+    const t = lastMock(),
+      r = floorOf(c, t),
+      when = ((t.turn + 2) % 12) + 1 + '월 모의고사로는 '
+    return r.total > r.max
+      ? '수능 최저에서 ' + when + (r.total - r.max) + '등급이 모자라요.'
+      : '수능 최저에서 ' + when + r.side.split(' ')[0].slice(0, -1) + '가 모자라요.'
+  }
   // brief 는 시간이 없을 때 쓰는 카드. 모자란 것만 알려 준다.
   const cardBody = (c, regular, extra = '', brief = false) => {
     const p = plan(c, regular)
@@ -484,15 +580,21 @@ const admitKit = (() => {
     floorRule,
     floorOf,
     nearMiss,
-    fitOf,
+    fits,
+    fitSay,
     lastMock,
     plan,
     costLine,
     costMost,
     sameDay,
     visit,
+    known,
     gapLine,
     gapMark,
+    meaning,
+    swayLine,
+    offerCard,
+    floorGap,
     blockLine,
     cardBody,
     strip,
@@ -510,8 +612,9 @@ function schoolView(item = s.queue[0]) {
     lists = schoolOptions(s),
     city = lists.length > 1,
     local = lists.at(-1)
-  item.picks ??= lists.map(() => [])
-  item.round ??= 0
+  // 고르다 말고 이사하면 학교가 통째로 바뀐다. 앞 동네에서 고른 것은 버리고 처음부터 다시 고른다.
+  if (item.area !== s.area || !item.picks)
+    Object.assign(item, { area: s.area, picks: lists.map(() => []), round: 0, more: false, still: false })
   const names = lists[item.round],
     mine = item.picks[item.round],
     lastRound = item.round === lists.length - 1
@@ -528,7 +631,9 @@ function schoolView(item = s.queue[0]) {
     T(
       wide
         ? '“먼저 서울 전체에서 두 곳을 적으세요. 멀어도 돼요. 적은 대로 된다는 보장은 없고요.” 마지막 말을 제일 다정하게 했다.'
-        : s.temper.social
+        : on(s, 'jasa')
+          ? '“자사고 떨어지면 갈 데도 적어 내래. {친구}은/는 {고교} 쓴대.” {아이}은/는 이쪽 칸을 더 오래 들여다봤다.'
+          : s.temper.social
           ? '“{친구}은/는 {고교} 쓴대. 나도 거기 쓰면 안 돼?” 학교를 고르는 기준이 분명하다.'
           : '“버스 안 타는 데가 좋아.” {아이}이/가 말했다. 3년 뒤 얘기를 하던 나는 할 말이 없어졌다.',
       { 고교: buddy },
@@ -642,7 +747,9 @@ function schoolView(item = s.queue[0]) {
           ? '여기서 안 되면 집 근처 학교로 넘어가요. 그 두 곳은 다음에 골라요.'
           : city
             ? '여기서도 안 되면 교육청이 가까운 학교로 정해 줘요.'
-            : '가고 싶은 순서대로 눌러요. 둘 중 한 곳으로 정해져요.',
+            : s.area === 5
+              ? '가고 싶은 순서대로 눌러요. 학교마다 원서를 내고, 붙은 곳으로 가요.'
+              : '가고 싶은 순서대로 눌러요. 둘 중 한 곳으로 정해져요.',
       ) +
       stack(some.map(card).join('')) +
       (some.length < sorted.length
@@ -695,9 +802,9 @@ function placementView(item = s.queue[0]) {
     return write(
       K.head('2월, 고등학교가 정해지는 날', '문자 한 통') +
         K.screenBox(
-          '교육청에서 온 문자',
+          s.area === 5 ? '고등학교에서 온 문자' : '교육청에서 온 문자',
           '<h2>' +
-            T('{이름} 학생의 고등학교가 정해졌어요') +
+            T(s.area === 5 ? '{이름} 학생, 합격을 축하해요' : '{이름} 학생의 고등학교가 정해졌어요') +
             '</h2><p>아래를 누르면 학교 이름이 나와요.</p>',
         ) +
         K.foot(
@@ -719,12 +826,16 @@ function placementView(item = s.queue[0]) {
     far = s.commute > 28
   const how =
     at === 0
-      ? '맨 처음 적은 학교예요.'
+      ? s.area === 5
+        ? '첫째로 원서를 낸 학교에 붙었어요.'
+        : '맨 처음 적은 학교예요.'
       : at < 0
         ? '우리가 안 적은 학교예요. 교육청이 가까운 곳으로 정했어요.'
         : city && at > 1
           ? '집 근처에서 고른 학교예요.'
-          : '두 번째로 적은 학교예요.'
+          : s.area === 5
+            ? '첫째 학교는 안 됐고, 두 번째로 원서를 낸 학교에 붙었어요.'
+            : '두 번째로 적은 학교예요.'
   show(
     { place: 'busStop', who: 'me', face: far ? 'uneasy' : 'cheer', tone: far ? 'listen' : 'smile' },
     T('{이름}'),
@@ -764,9 +875,19 @@ function courseView(item = s.queue[0]) {
   show(
     { place: 'classroom', who: 'child', face: 'school' },
     T('{이름}'),
-    T('“나 {과목} 들을래. 등수 나오는 거 알아. 그래도 들을래.” 내가 입을 열기도 전이었다.', {
-      과목: fav.v.name,
-    }).replace(fav.v.rank ? '' : ' 등수 나오는 거 알아. 그래도 들을래.', ''),
+    T(
+      (fav.joint
+        ? '“나 {과목} 들을래. 우리 학교에 없는 거 알아. 그래도 들을래.” '
+        : fav.v.rank
+          ? '“나 {과목} 들을래. 등수 나오는 거 알아. 그래도 들을래.” '
+          : '“나 {과목} 들을래.” ') +
+        (year(s) > 7
+          ? '올해는 신청서에 벌써 동그라미까지 쳐 놨다.'
+          : fav.joint || fav.v.rank
+            ? '내가 입을 열기도 전이었다.'
+            : '안내문을 반도 안 읽었는데 벌써 정해 놨다.'),
+      { 과목: fav.v.name },
+    ),
     '',
     K.stay(item),
   )
@@ -895,7 +1016,8 @@ function termView(item = s.queue[0]) {
   const now = s.academic.length - 1,
     mood = moodOf(now),
     sets = admitLines.term[mood]
-  item.set ??= s.academic.slice(0, now).filter((_, i) => moodOf(i) === mood).length % sets.length
+  const times = (item.times ??= s.academic.slice(0, now).filter((_, i) => moodOf(i) === mood).length)
+  item.set ??= times % sets.length
   show(
     {
       place: 'kitchenNight',
@@ -908,10 +1030,19 @@ function termView(item = s.queue[0]) {
       mood === 'first'
         ? '“먼저 말할게. 놀라지 마.” 고등학교 첫 성적표다. {아이}이/가 접은 채로 내밀었다. 네 번 접었다.'
         : mood === 'up'
-          ? '“오늘은 펴서 줄게.” {아이}이/가 성적표를 활짝 펴서 식탁에 놓았다. 첫 성적표는 네 번 접혀 있었다.'
+          ? [
+              '“오늘은 펴서 줄게.” {아이}이/가 성적표를 활짝 펴서 식탁에 놓았다. 첫 성적표는 네 번 접혀 있었다.',
+              '“자, 오른 데부터 봐.” {아이}이/가 손가락으로 한 줄을 짚었다. 그 손가락이 아랫줄을 가리고 있었다.',
+            ][times % 2]
           : mood === 'down'
-            ? '“국 식기 전에 먹어.” {아이}이/가 성적표를 내 밥그릇 밑에 넣었다. 밥을 다 먹어야 보이는 자리다.'
-            : '“저번이랑 비슷해. 안 봐도 돼.” {아이}이/가 말했다. 안 봐도 된다고 하면 보게 된다.',
+            ? [
+                '“국 식기 전에 먹어.” {아이}이/가 성적표를 내 밥그릇 밑에 넣었다. 밥을 다 먹어야 보이는 자리다.',
+                '“나쁜 소식이랑 좋은 소식이 있어.” {아이}이/가 성적표를 엎어 놓았다. 좋은 소식은 오늘 급식에 치킨이 나왔다는 거였다.',
+              ][times % 2]
+            : [
+                '“저번이랑 비슷해. 안 봐도 돼.” {아이}이/가 말했다. 안 봐도 된다고 하면 보게 된다.',
+                '“보나 마나야.” {아이}이/가 성적표를 식탁에 던져 놓고 손을 씻으러 갔다. 지난번 것과 나란히 놓고 봤다. 정말 보나 마나였다.',
+              ][times % 2],
     ),
     '',
     K.stay(item),
@@ -1051,7 +1182,9 @@ function mockView(item = s.queue[0]) {
               ? ' 화살표는 작년 수능과 비교한 거예요.'
               : ' 화살표는 지난번과 비교한 거예요.'
             : '') +
-          (strong > 3
+          (first && !again && item.said?.say !== options[2].say
+            ? ''
+            : strong > 3
             ? ' 지금은 수능보다 학교 성적과 기록이 더 세요. 수시가 유리해요.'
             : strong < -3
               ? ' 지금은 학교 성적보다 수능 점수가 더 세요. 정시도 볼 만해요.'
@@ -1166,7 +1299,7 @@ function applicationDesk(regular) {
     const rate = (c) => {
       const p = K.plan(c, regular)
       return (
-        (p.delta >= 3 ? 9 : p.delta >= 0 ? 4 : -4) +
+        ({ 안정: 9, 적정: 4, 소신: -4, 무리: -12 }[p.real[0]] ?? 0) +
         (p.near ? 4 : 0) -
         (p.floor === false ? 9 : 0) +
         c.cut * 0.08 -
@@ -1240,12 +1373,12 @@ function applicationDesk(regular) {
       '</b><em>' +
       v.fit[0] +
       '</em><span>' +
-      K.gapLine(v.delta) +
+      K.gapLine(v) +
       (v.near ? '. 집에서 다녀요.' : '. 집에서 못 다녀요.') +
       '</span></div>'
     const mateLine = !mine
       ? ''
-      : p.delta < -2
+      : /소신|무리/.test(p.fit[0])
         ? q.near && !p.near
           ? '“거기는 좀 높지 않아? {대학}은/는 집에서 다닐 수 있는데.”'
           : '“거기는 좀 높지 않아? {대학}이/가 마음은 편하겠는데.”'
@@ -1343,7 +1476,7 @@ function applicationDesk(regular) {
       '<div class="ad-peek">' +
         K.cardBody(c, regular) +
         '</div>' +
-        K.small(K.gapLine(K.plan(c, regular).delta) + '. ' + K.costLine(c)) +
+        K.small(K.gapLine(K.plan(c, regular)) + '. ' + K.costLine(c)) +
         (talk?.promise && talk.id === id
           ? noteBox(T('{아이}과/와 꼭 내기로 약속한 원서예요.'), 'alert')
           : '') +
@@ -1377,6 +1510,7 @@ function applicationDesk(regular) {
       ['안정', '작년 합격 점수보다 넉넉해요'],
       ['적정', '작년 합격 점수와 비슷해요'],
       ['소신', '모자라지만 써 볼 수는 있어요'],
+      ['무리', '많이 모자라서 붙기 어려워요'],
     ]
     const list = colleges.map((c) => ({ c, p: K.plan(c, false), why: K.blockLine(c, false, []) }))
     const rank = ({ c, p }) =>
@@ -1497,7 +1631,7 @@ function applicationDesk(regular) {
                 !item.asked &&
                 !entries.some((id) => {
                   const v = K.plan(colleges[id], false)
-                  return v.delta >= 3 && v.floor !== false
+                  return v.real[0] === '안정' && v.floor !== false
                 })
               K.go(item, lack && sure() ? 'sixth' : 'send')
             },
@@ -1529,7 +1663,7 @@ function applicationDesk(regular) {
     return colleges
       .filter((c) => !K.blockLine(c, false, entries))
       .map((c) => [c, K.plan(c, false)])
-      .filter(([, p]) => p.delta >= 3 && p.floor !== false)
+      .filter(([, p]) => p.real[0] === '안정' && p.floor !== false)
       .sort(
         (a, b) => (b[1].near ? 3 : 0) + b[0].cut * 0.1 - ((a[1].near ? 3 : 0) + a[0].cut * 0.1),
       )[0]?.[0]
@@ -1561,7 +1695,7 @@ function applicationDesk(regular) {
             ? [
                 {
                   say: T('“{대학} 한 장만 넣어 두자.”', { 대학: c.school }),
-                  cost: c.title + '. ' + K.gapLine(K.plan(c, false).delta) + '.',
+                  cost: c.title + '. ' + K.gapLine(K.plan(c, false)) + '.',
                   fx: '부부+3 신뢰-3 예민-3',
                   then: '“넣기만 하는 거야.” {아이}이/가 자기 이름을 제일 작게 썼다. 그래도 넣었다.',
                   run: () => entries.push(c.id),

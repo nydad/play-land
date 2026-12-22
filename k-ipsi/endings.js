@@ -246,25 +246,39 @@ const {
   // 어느 학교에 가나. 전문대는 colleges 에 없어서 s.junior 에 한 줄이 통째로 들어 있다.
   const schoolOf = (s, id) => colleges[id] || s.junior || null
 
+  // 공부로 밀어붙인 집인가
+  const pushyHome = (home) => home.push > 0.3 || home.share('밀기', '정보', '규칙') > 0.3
+  // 아이 성격에 안 맞는 방식을 좋아하는 방식만큼 자주 쓴 집인가
+  function disliked(s, home) {
+    const part = (sign) => home.share(...Object.keys(tastes).filter((k) => Math.sign(likes(s, k)) === sign))
+    return part(-1) >= 0.28 && part(-1) >= part(1) - 0.02
+  }
   // 세 번째 인자를 안 주면 등록한 학교로 합격 여부를 본다.
   function relationshipEnding(s, m, id = s.registered ?? -1) {
     const made = !!schoolOf(s, id),
       home = livedAs(s),
       gap = m.partner - m.self,
       together = home.share('함께', '묻기', '웃기'),
-      pushy = home.push > 0.3 || home.share('밀기', '정보', '규칙') > 0.3
+      pushy = pushyHome(home),
+      hated = disliked(s, home)
     const warmth =
       (m.self + m.partner) / 2 +
       (m.bond - 60) * 0.14 +
       (home.heard - 0.4) * 6 -
       Math.max(0, m.stress - 44) * 0.22
     // 부부가 다시 가까워졌으면 따로 살던 일은 지나간 일로 본다.
-    if (home.apart || (home.split && m.bond < 56 && m.self >= 42)) return 'twohomes'
-    // 나와는 멀어도 짝과 가까우면 아이는 짝에게 전화한다. 큰일을 겪은 집도 마찬가지다.
-    // 공부로 밀어붙이느라 멀어졌고 아직 말은 하는 사이면 성적 말고 할 얘기를 다시 찾는다.
-    if (gap > 16 && m.partner >= 56) return pushy && m.self >= 40 ? 'repair' : 'uneven'
+    if (home.apart || (home.split && m.bond < 36 && m.self >= 42)) return 'twohomes'
+    // 나와는 멀어도 짝과 가까우면 아이는 짝에게 전화한다. 공부로 밀어붙이느라 멀어진 집은 다르다.
+    // 아직 말은 하는 사이면 성적 말고 할 얘기를 다시 찾고, 그것도 안 되면 합격 소식이나 반찬통만 오간다.
+    if (gap > 16 && m.partner >= 56) {
+      if (pushy) return m.self >= 38 ? 'repair' : made ? 'trophy' : 'distance'
+      // 알아서 하게 두었고 아이도 혼자 잘 컸으면 멀어진 게 아니라 일찍 독립한 것이다.
+      return m.self >= 36 && s.자율 >= 76 && together < 0.34 ? 'separate' : 'uneven'
+    }
     if (warmth < 46 || Math.max(m.self, m.partner) < 42) return made && m.self < 38 ? 'trophy' : 'distance'
     if (home.ran) return 'comeback'
+    // 아이가 싫다는 방식으로 잘해 준 집. 미움을 산 것은 아닌데 할 말이 줄었다.
+    if (hated) return 'repair'
     // 짝이 겉돌면 나만 아는 얘기가 쌓인다.
     if (gap < -18 && (m.partner < 57 || gap < -30)) return 'myside'
     if (home.burnt || home.sick) return warmth >= 50 ? 'breath' : 'repair'
@@ -277,9 +291,9 @@ const {
       return m.bond >= 72 ? 'couple' : 'separate'
     }
     if (!made) return 'table'
-    if (home.near > 0.45 && home.share('함께', '기다리기', '묻기') >= 0.24) return 'listener'
-    if (m.bond >= 74 && home.share('맡기기', '쉬게', '웃기', '아끼기') >= 0.3) return 'couple'
-    if (s.자율 >= 76 && together < 0.36) return 'separate'
+    if (home.near > 0.3 && home.share('함께', '기다리기', '묻기') >= 0.34) return 'listener'
+    if (m.bond >= 64 && home.share('맡기기', '쉬게', '웃기', '아끼기') >= 0.27) return 'couple'
+    if (s.자율 >= 82 && together < 0.34) return 'separate'
     return 'home'
   }
   // [제목, 이야기, 장소]. 전공으로 정해지는 일은 careers.js 에 있고, 여기에는 샛길로 간 아이들이 있다.
@@ -2833,6 +2847,20 @@ const {
     trophy: ['지하철에서', '밤에 부엌에 서서', 'chat'],
     quiet: ['버스를 두 대 보냈다.', '버스를 그냥 보냈다. 다음 버스는 한 시간 뒤다.', 'busStop'],
   }
+  // 결말 글. 자리만 바꾸는 남해와, 성적 얘기로 멀어진 집이 아닌데 전화가 짧아진 집은 말을 바꾼다.
+  function sceneOf(s, tie, sea) {
+    const text = endings[tie][1],
+      home = livedAs(s)
+    if (sea) return text.replace(...sea)
+    if (tie !== 'repair' || pushyHome(home)) return text
+    return text.replace(
+      '한동안 성적 말고는 할 얘기가 없었다. 성적표가 사라지니까 그나마도 없었다. ',
+      disliked(s, home)
+        ? '한동안 전화가 짧았다. 나는 내가 좋아하는 방법으로 잘해 줬고, {아이}은/는 그거 싫다고 여러 번 말했다. ' +
+            '들은 기억은 난다. '
+        : '한동안 전화가 짧았다. “밥 먹었어?” “응.” 그다음 말이 둘 다 안 나왔다. ',
+    )
+  }
   function epilogue(s, id) {
     const c = schoolOf(s, id),
       metrics = endingMetrics(s),
@@ -2916,7 +2944,7 @@ const {
         s,
         (tie === 'twohomes' && !livedAs(s).apart
           ? '{아이}이/가 스무 살 되던 가을에 {짝}이랑/랑 따로 살기로 했다. 이번에는 둘이 같이 정했다. '
-          : '') + (sea ? endings[tie][1].replace(...sea) : endings[tie][1]),
+          : '') + sceneOf(s, tie, sea),
       ),
       homePlace: sea ? sea[2] : endings[tie][3],
       day,
@@ -3013,6 +3041,8 @@ const {
         title: grade === 10 ? '두 번째 2월' : '졸업하는 날',
         body: s.end.day,
         place: s.end.daySpot?.place || (grade === 10 ? 'living' : 'graduation'),
+        who: s.end.daySpot?.who || 'family',
+        face: cold(s.end.tie, s.end.metrics) ? 'quiet' : 'cheer',
         line: s.end.dayWords,
       })
     return true
@@ -3054,7 +3084,7 @@ const {
   const play = (name) => typeof tune === 'function' && tune(name)
   const ring = (name) => typeof sfx === 'function' && sfx(name)
   const small = (r, z) =>
-    `<figure class="snap">${shot(z, r)}<figcaption><small>${r.stamp || stamp(r)}</small><b>${
+    `<figure class="snap">${photoWithUs(r, recordFamily(z))}<figcaption><small>${r.stamp || stamp(r)}</small><b>${
       r.title
     }</b><span>${photoRecord(r).body}</span></figcaption></figure>`
   const letterPaper = (l) =>
@@ -3105,7 +3135,7 @@ const {
             word = words.find(([g]) => g === grade)
           return (
             `<section><h3>${grades[grade]}</h3>` +
-            (kept?.title ? `${shot(r, kept)}<b>${kept.title}</b>` : '') +
+            (kept?.title ? `${photoWithUs(kept, z)}<b>${kept.title}</b>` : '') +
             (kept?.line ? `<p>${kept.line}</p>` : '') +
             (word ? `<p class="mine"><small>${tell(z, '{나}')}, ${word[1]}</small>“${word[2]}”</p>` : '') +
             (gate?.grade === grade

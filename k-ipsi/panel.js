@@ -90,7 +90,8 @@ const {
   const does = (key) => (s) => has(s, key)
   const goes = (s) => lessonCount(s.board) > 0
   const older = (s) => stage(s) > 0
-  const pupil = (s) => stage(s) < 3 && !finished(s)
+  const learning = (s) => !finished(s)
+  const pupil = (s) => stage(s) < 3 && learning(s)
   const atSchool = (s) => pupil(s) && !isVacation(s)
   const phone = (s) => on(s, 'phone')
   // 시험 앞은 -1, 시험 치는 주는 0, 끝난 뒤 한 주는 1
@@ -99,8 +100,12 @@ const {
     (s) =>
       typeof examPhase === 'function' && times.includes(examPhase(s))
   // 기숙 학원에 들어간 재수생은 휴대폰을 맡기고 한 달에 한 번 집에 온다.
-  const away = (s) => s.repeatMode === 3 && stage(s) === 3 && !finished(s)
+  const boarding = (s) => s.repeatMode === 3 && stage(s) === 3 && !finished(s)
+  // 고2 1월에 캠프를 보낸 달에는 집에 한 번도 안 온다.
+  const camp = (s) => typeof atCamp === 'function' && atCamp(s)
+  const away = (s) => boarding(s) || camp(s)
   const apart = (s) => on(s, 'separate')
+  const city = (s) => s.area !== 5
   const under = (s) => !apart(s)
   const moods = {
     child: {
@@ -160,7 +165,7 @@ const {
           'quiet',
           [
             '뭘 물어도 “그냥”이라고 한다',
-            '문제집이 사흘째 37쪽이다',
+            [pupil, '문제집이 사흘째 37쪽이다'],
             '하고 싶은 거 있냐니까 “없는데”라고 한다',
             '주말에 나가자고 해도 고개를 젓는다',
             '제일 좋아하는 떡볶이를 남겼다',
@@ -195,11 +200,12 @@ const {
           (s) => s.열정 <= 43,
           'quiet',
           [
-            '“이거 왜 해야 돼?”라고 묻는다',
-            '문제집이 서점에 있던 그대로 깨끗하다',
             '책상 앞에서 의자만 돌린다',
-            '연필만 여섯 자루째 깎는다',
-            '공부했냐고 물으면 물을 마시러 간다',
+            '밖에 나가자고 하면 “귀찮아”부터 나온다',
+            [learning, '“이거 왜 해야 돼?”라고 묻는다'],
+            [learning, '문제집이 서점에 있던 그대로 깨끗하다'],
+            [learning, '연필만 여섯 자루째 깎는다'],
+            [learning, '공부했냐고 물으면 물을 마시러 간다'],
             [goes, '학원 가방이 유난히 무겁다고 한다'],
           ],
         ],
@@ -308,10 +314,10 @@ const {
           'home',
           [
             '주머니에서 돌멩이 세 개가 나왔다',
-            '급식표를 한 달 치 외우고 있다',
             '하루에 두 번 키를 잰다',
-            '내일 준비물을 밤 열 시에 말한다',
-            '실내화 한 짝을 학교에 두고 왔다',
+            [atSchool, '급식표를 한 달 치 외우고 있다'],
+            [atSchool, '내일 준비물을 밤 열 시에 말한다'],
+            [atSchool, '실내화 한 짝을 학교에 두고 왔다'],
             '젤리 하나를 셋으로 나눠 준다',
             '{친구} 집 저녁 반찬까지 안다',
             '가방 바닥에서 지난달 가정통신문이 나왔다',
@@ -383,7 +389,8 @@ const {
           ],
         ],
         [
-          (s) => isVacation(s),
+          // 수능을 석 달 앞둔 8월은 방학이 아니다.
+          (s) => isVacation(s) && !(year(s) === 9 && !s.sat),
           'giggle',
           [
             '방학이라 하루 종일 잠옷이다',
@@ -454,6 +461,22 @@ const {
         ],
       ],
     },
+    // 방학 캠프에 들어간 한 달. 휴대폰을 맡겨서 짧은 문자와 사감 선생님 전화로만 안다.
+    camp: {
+      heavy: [],
+      light: [
+        [
+          () => true,
+          'focus',
+          [
+            '문자가 하루 한 통 온다. 오늘은 “밥 먹음”이다',
+            '캠프 단체 사진에서 뒤통수만 찾았다',
+            '양말을 더 보내 달라는 문자가 왔다',
+            '같은 방 애들이랑 라면을 숨겨 놨다고 한다',
+          ],
+        ],
+      ],
+    },
     me: {
       heavy: [
         [
@@ -515,7 +538,7 @@ const {
           (s) => s.예민 >= 30,
           'awkward',
           [
-            '한숨을 쉬었더니 둘 다 나를 본다',
+            [(s) => under(s) && !away(s), '한숨을 쉬었더니 둘 다 나를 본다'],
             '“나 화 안 났어”를 크게 말했다',
             '닦은 식탁을 또 닦고 있다',
             [pupil, '“숙제했어?”를 간신히 삼켰다'],
@@ -548,7 +571,8 @@ const {
             '마트에서 {아이} 좋아하는 젤리를 집었다',
             '동창 모임에서 애 이야기만 하다 왔다',
             '주말인데 여섯 시에 눈이 떠진다',
-            '주차장에서 노래 한 곡을 다 듣고 올라왔다',
+            [city, '주차장에서 노래 한 곡을 다 듣고 올라왔다'],
+            [(s) => !city(s), '대문 앞에 차를 세우고 노래 한 곡을 다 들었다'],
             '{이웃} 엄마 카톡은 하루 묵혔다 읽는다',
             '휴대폰 글씨를 한 칸 더 키웠다',
             '건강검진 문자를 받고 샐러드를 샀다',
@@ -593,12 +617,13 @@ const {
           ],
         ],
         [
-          (s) => s.role === 'us',
+          (s) => s.role === 'us' && under(s),
           'smile',
           [
             '{짝}이랑/랑 걷다가 치킨집에 들어갔다',
             '둘이 커피를 마셨다. 결국 애 이야기를 했다',
-            '{짝} 손을 잡았다. 주차장까지만',
+            [city, '{짝} 손을 잡았다. 주차장까지만'],
+            [(s) => !city(s), '{짝} 손을 잡고 방파제 끝까지 걸었다'],
           ],
         ],
         [exam(-1, 0), 'listen', ['시험은 애가 보는데 잠은 내가 설친다', '“시험 잘 봤어?”를 하루 참기로 했다']],
@@ -685,8 +710,8 @@ const {
             '형광펜을 다섯 색으로 샀다',
             '“그 학교는 말이야”로 말을 시작한다',
             '뉴스에 입시 얘기만 나오면 소리를 키운다',
-            '학원 비교표를 만들었다. 열네 곳이다',
-            '{아이}한테 전형 이름을 퀴즈로 낸다',
+            [learning, '학원 비교표를 만들었다. 열네 곳이다'],
+            [(s) => learning(s) && !away(s), '{아이}한테 전형 이름을 퀴즈로 낸다'],
           ],
         ],
         [
@@ -763,9 +788,9 @@ const {
   function moodOf(s, who = 'child') {
     if (!s?.family) return { face: 'normal', text: '', sign: '', heavy: false }
     if (spent.s !== s) Object.assign(spent, { s, now: new Map(), used: { child: [], me: [], partner: [] } })
-    const { heavy, light } = who === 'child' && away(s) ? moods.away : moods[who]
+    const { heavy, light } = who !== 'child' ? moods[who] : camp(s) ? moods.camp : away(s) ? moods.away : moods.child
     const rank = heavy.findIndex(([when]) => when(s)),
-      key = [who, s.turn, rank, who === 'partner' ? s.partner.mode : ''].join('/')
+      key = [who, s.turn, rank, who === 'partner' ? s.partner.mode : who === 'child' && camp(s)].join('/')
     // 힘든 철에는 두 달에 한 번쯤 그 얘기를 한다.
     const hard = rank < 0 && typeof spellSays === 'function' ? spellSays(s, who) : ''
     if (hard) return { face: spellFace[who], text: together(tell(s, hard)), sign: signFor[spellFace[who]], heavy: true }
@@ -947,9 +972,14 @@ const {
   const spoken = (s, who) => beats(moodOf(s, who).text)
   const words = (s, who) => `<p class="fp-words" data-mood="${who}"><span>${spoken(s, who)}</span></p>`
   // 이번 계절에 하기로 한 일. 짝은 달마다 스스로 정한다.
+  const enrolled = (s) => s.registered != null
   const plans = {
-    child: (s) => ['이번 ' + seasons[seasonOf(s)], childDirs[s.dir]?.name],
-    me: (s) => ['이번 ' + seasons[seasonOf(s)], meRoles[s.role]?.name],
+    child: (s) => ['이번 ' + seasons[seasonOf(s)], enrolled(s) ? '실컷 논다' : childDirs[s.dir]?.name],
+    // 기숙 학원에 보낸 동안에는 옆에 있어 줄 수가 없다. 계절 화면의 카드와 같은 말로 적는다.
+    me: (s) => [
+      '이번 ' + seasons[seasonOf(s)],
+      enrolled(s) ? '한숨 돌린다' : boarding(s) && s.role === 'near' ? '전화를 기다린다' : meRoles[s.role]?.name,
+    ],
     // 일자리를 잃은 동안에는 엔진이 야근을 골라도 그렇게 적지 않는다.
     partner: (s) => ['이번 달', on(s, 'jobless') ? '일자리 찾기' : s.partner.label],
   }
@@ -1000,7 +1030,16 @@ const {
   const door = (cls, tab, title, body, more = '') =>
     `<button type="button" class="${cls}" data-fp="book:${tab}"${more} title="${title}">${body}</button>`
   const shades = ['bad', 'mid', 'good', 'good', 'good']
+  // 대학에 등록하면 과목 점수는 할 일을 다 했다. 그 자리에 어디로 가는지를 적는다.
+  function campus(s) {
+    const weeks = (lastTurn(s) + 1 - s.turn) * 4 - s.week
+    return (
+      `<div class="fp-campus">${pic('cap', 40)}<p><i>${tell(s, '{아이}이/가 갈 곳')}</i>` +
+      `<b>${colleges[s.registered].title}</b><span>${weeks > 0 ? `입학까지 <b>${weeks}주</b>` : '이제 입학이에요'}</span></p></div>`
+    )
+  }
   function subjects(s) {
+    if (enrolled(s)) return campus(s)
     const cells = six.map((key) => {
       const v = seenValue(s, key),
         { level, word } = standing(s, key)
@@ -1010,7 +1049,11 @@ const {
         `<i>${subject(key)}</i>${number(v)}${track}<em>${word}</em></span>`
       )
     })
-    return door('fp-subs', '아이', '세로줄은 같은 학년 보통 실력이에요. 누르면 자세히 볼 수 있어요.', cells.join(''))
+    // 숫자만 여섯 개 있으면 누구 점수인지 모른다. 얼굴 아래 이름표와 같은 색으로 주인을 적는다.
+    return (
+      `<div class="fp-grades"><span class="fp-whose">${s.name} 실력</span>` +
+      `${door('fp-subs', '아이', '세로줄은 같은 학년 보통 실력이에요. 누르면 자세히 볼 수 있어요.', cells.join(''))}</div>`
+    )
   }
   function monthly(s) {
     const { net } = monthMoney(s, true),
@@ -1030,7 +1073,19 @@ const {
       ` data-k="현금" data-lv="${state('현금', v)}"`,
     )
   }
-  const owed = (s) => (s.debt > 0 ? '갚을 대출 ' + man(s.debt) : '')
+  // 은행에서 빌린 500만 원은 1년에 한 번 갚을지 정하는 돈이라 다달이 갚는 대출과 따로 센다(crises.js).
+  const loan = (s) => (on(s, 'debt') ? 500 : 0)
+  const debts = (s) => s.debt + loan(s)
+  // 통장 칸의 작은 줄. 갚을 돈과, 보통 달에는 없는 이번 달 목돈을 적는다.
+  const owed = (s) => {
+    const bill = yearlyBills[month(s)]
+    return [
+      debts(s) > 0 && '갚을 대출 ' + man(debts(s)),
+      bill && `이번 달은 ${bill[0]} ${bill[1]}만 더`,
+    ]
+      .filter(Boolean)
+      .join(', ')
+  }
   function left({ months, weeks }) {
     if (weeks <= 0) return '바로 지금이에요'
     if (weeks <= 1) return '다음 주예요'
@@ -1039,8 +1094,16 @@ const {
       m = months % 12
     return [y && y + '년', m && m + (y ? '개월' : '달')].filter(Boolean).join(' ') + ' 남았어요'
   }
-  const ahead = (goal) =>
-    `<span><i>다음 고비</i> <b>${plain(goal.name)}</b></span><em>${left(goal)}</em>`
+  // 졸업이나 방학은 고비가 아니라 그냥 오는 날이다. 시험 앞에서만 지금 이대로면 어디쯤인지 함께 적는다.
+  const easyDay = /졸업|방학|끝나는 날|가족회의/
+  const ahead = (goal) => {
+    const easy = easyDay.test(goal.name),
+      word = !easy && typeof paceWord === 'function' ? paceWord(s) : ''
+    return (
+      `<span><i>${easy ? '다가오는 날' : '다음 고비'}</i> <b>${plain(goal.name)}</b>` +
+      `${word ? `<small>${word}</small>` : ''}</span><em>${left(goal)}</em>`
+    )
+  }
   function nextGoal(s) {
     const goal = milestone(s)
     return goal ? door('fp-next', '학교', '다가오는 일을 봐요', pic('calendar', 24) + ahead(goal)) : ''
@@ -1522,7 +1585,10 @@ const {
         `<span class="fp-sr">${howMuch[c.level]} ${c.up ? '올라요' : '내려가요'}</span>`
     return `<span class="fp-chip ${c.good ? 'good' : 'bad'}">${what && `<span>${what}</span> `}${sign}</span>`
   }
+  // 졸업식과 마지막 가족회의에서는 점수표를 접는다. 사이와 통장만 남긴다.
+  const lasting = ['신뢰', '다른신뢰', '부부', '현금']
   function chipRow(chips) {
+    if (ready() && s.turn === lastTurn(s)) chips = chips?.filter((c) => lasting.includes(c.key))
     if (!chips?.length || !ready()) return ''
     const sets = new Map()
     // 좋아지는 것을 앞에 모아 두면 얻는 것과 잃는 것이 한눈에 갈린다.
@@ -1812,18 +1878,20 @@ const {
         '집과 빚',
         line('집주인에게 맡긴 보증금', man(s.보증금 + lent)) +
           (lent ? line('그중 할머니가 보태 주신 보증금', man(lent)) : '') +
-          line('갚을 대출', s.debt > 0 ? man(s.debt) : '없어요') +
+          (s.debt > 0 || !loan(s) ? line('갚을 대출', s.debt > 0 ? man(s.debt) : '없어요') : '') +
+          (loan(s) ? line('마이너스 통장으로 빌린 돈', man(loan(s))) : '') +
           line(
             !lent
               ? '통장과 보증금에서 대출을 뺀 돈'
-              : s.debt > 0
+              : debts(s) > 0
                 ? '할머니 돈과 대출을 다 갚으면 남는 돈'
                 : '할머니 돈을 돌려드리면 남는 돈',
-            man(s.현금 + s.보증금 - s.debt),
+            man(s.현금 + s.보증금 - debts(s)),
             'total',
           ),
         [
           s.debt > 0 && '대출은 한 달에 20만 원까지 갚고, 이자는 따로 나가요.',
+          loan(s) && '은행에서 빌린 500만 원은 1년에 한 번, 갚을지 더 둘지 정해요.',
           lent && '할머니 돈은 이 집에서 이사 나갈 때 돌려드려요.',
         ]
           .filter(Boolean)

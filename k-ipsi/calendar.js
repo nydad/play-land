@@ -169,11 +169,14 @@ function poolPick(s, taken, salt, around = () => true) {
   }
   // 사는 동네의 이야기는 한 해에 한 번쯤은 온다. 어디 사는지가 느껴져야 한다.
   const local = (id) => id.startsWith('z-'),
-    longAgo = s.turn - Math.max(START, ...Object.keys(s.seen).filter(local).map((id) => s.seen[id])) >= 9
+    longAgo = s.turn - Math.max(START, ...Object.keys(s.seen).filter(local).map((id) => s.seen[id])) >= 9,
+    same = new Set(taken.map((id) => storyOf(id)?.topic))
   const weight = (r) =>
     (r.e.weight || 1) *
     (longAgo && local(r.e.id) ? 6 : 1) *
     (s.topics.slice(-4).includes(r.e.topic) ? 0.35 : 1) *
+    // 한 달에 같은 얘기를 두 번 하지 않는다.
+    (same.has(r.e.topic) ? 0.08 : 1) *
     (r.e.if ? 1.35 : 1) *
     ([0, 2.6, 1.9, 1.5, 1.25, 1.1][chances(r)] || 1) *
     (s.flags.met?.includes(r.e.id) ? 0.15 : 1)
@@ -258,7 +261,7 @@ function issueMonth(s) {
   if (finished(s) || (y >= 9 && m === 12)) s.board = planBoard(s)
   if (y >= 9 && m === 2 && s.admission === '정시') add({ kind: 'decisions', regular: true, week: 0 })
   for (const { kind, week } of scheduledTasks(s)) add({ kind, week })
-  if (s.role === 'info' && s.turn % 3 === 1 && y < 10) add({ kind: 'notice', week: 1 })
+  if (s.role === 'info' && s.turn % 3 === 1 && s.turn < 116) add({ kind: 'notice', week: 1 })
   const due = s.due.filter((d) => d.turn <= s.turn)
   s.due = s.due.filter((d) => d.turn > s.turn)
   const taken = [],

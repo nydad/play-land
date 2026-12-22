@@ -431,17 +431,32 @@
   .sn-hand::-webkit-scrollbar {
     display: none;
   }
+  /* 세 장이 한눈에 들어오고 넷째 장이 조금 보여, 옆으로 더 있는 줄 안다. */
   .sn-card {
-    flex: 0 0 158px;
+    flex: 0 0 clamp(98px, 31cqw, 158px);
     gap: 3px;
-    padding-bottom: 8px;
+    padding: 0 6px 8px;
     scroll-snap-align: center;
   }
+  .sn-card .sn-pic {
+    margin-inline: -6px;
+  }
+  .sn-card .sn-aid {
+    margin-inline: -6px;
+    font-size: 12px;
+  }
   .sn-card b {
-    min-height: 0;
+    min-height: 2.6em;
     font-size: 14px;
+    line-height: 1.3;
+    letter-spacing: -0.4px;
+    word-break: keep-all;
+  }
+  .sn-card :is(.sn-get, .sn-lose) {
+    gap: 3px;
+    font-size: 12px;
     letter-spacing: -0.3px;
-    white-space: nowrap;
+    word-break: keep-all;
   }
   /* 옆으로 넘기는 줄은 위로 나온 것을 자른다. 덜 들어 올리고 얼굴도 낮춰 붙인다. */
   .sn-card[aria-pressed='true'],
@@ -1593,6 +1608,54 @@ button.sn-day[data-kind='free']:hover:enabled {
   font-size: 17px;
   line-height: 1.65;
 }
+/* 낸 학원비와 오른 점수를 나란히 적은 영수증 한 줄 */
+.sn-worth {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 14px 0 0;
+  padding: 8px 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  background: #fff3cf;
+  border: 2px dashed #a98a6a;
+  border-radius: 4px;
+}
+.sn-worth > :first-child {
+  flex: none;
+}
+.sn-worth[data-bad='1'] {
+  background: #ffe2d3;
+  border-color: #b4532f;
+}
+.sn-worth b {
+  font: 700 1em/1.4 Gal, monospace;
+}
+.sn-worth ~ .sn-word {
+  margin-top: 12px;
+}
+/* 냉장고에 붙은 우리 집 약속 */
+.sn-vow {
+  margin: 8px 2px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #5c4740;
+}
+.sn-vow b {
+  margin-right: 5px;
+  padding: 1px 7px;
+  font: 700 13px/1.5 Gal, monospace;
+  background: #ffe48f;
+  border-radius: 2px;
+}
+.sn-vow i {
+  font-style: normal;
+  color: var(--dim);
+}
+.sn-swap {
+  font-weight: 700;
+  color: var(--ink);
+}
 .sn-fit {
   display: flex;
   align-items: center;
@@ -2055,16 +2118,17 @@ dialog:has(.sn-none) {
     text-align: left;
   }
   .sn-tiles li > :first-child {
-    grid-row: 1/3;
+    grid-row: 1/4;
   }
   .sn-tiles li > :not(:first-child) {
+    grid-column: 2;
     justify-self: start;
   }
 }
 
 @media (max-width: 810px) {
   #book[data-view='season'] #road,
-  #book[data-view='season'] footer,
+  #book[data-view='season'] footer:empty,
   #book[data-view='season'] #paper:before,
   #book[data-view='season'] #paper .sn-acts,
   #book[data-view='season'][data-sn='hello'] #caption {
@@ -2223,6 +2287,18 @@ dialog:has(.sn-none) {
   .sn-week {
     margin-top: 7px;
   }
+  .sn-back {
+    min-height: 44px;
+    margin-block: -8px 0;
+  }
+  .sn-worth {
+    margin-top: 10px;
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+  .sn-open .sn-vow {
+    display: none;
+  }
   #book[data-sn='hello'] .sn-line span {
     display: inline;
   }
@@ -2238,17 +2314,22 @@ dialog:has(.sn-none) {
     padding: 9px 8px 10px;
     text-align: left;
   }
+  /* 글 세 줄은 모두 그림 오른쪽 칸에 둔다. 그대로 두면 셋째 줄이 그림 칸으로 떨어져 글이 세로로 쪼개진다. */
   .sn-tiles li > :first-child {
-    grid-row: 1/3;
+    grid-row: 1/4;
     scale: 0.86;
     margin: 0 -3px;
   }
+  .sn-tiles li > :not(:first-child) {
+    grid-column: 2;
+    min-width: 0;
+  }
   .sn-tiles small {
     font-size: 12px;
-    white-space: nowrap;
   }
   .sn-tiles b {
     font-size: 17px;
+    word-break: keep-all;
   }
   .sn-word {
     margin-top: 12px;
@@ -2502,4 +2583,9 @@ dialog:has(.sn-none) {
     'Noto Sans CJK KR',
     'Malgun Gothic',
     sans-serif;
+}
+@media (max-width: 810px) {
+  .sn-tiles em {
+    font-size: 12px;
+  }
 }

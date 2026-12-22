@@ -334,7 +334,7 @@ const {
       const { kept, moved, wished } = item.result
       show({ place: 'fridge', who: 'me', face: wished ? 'cheer' : 'home' }, s.name, kept.line)
       write(
-        header('2월　/　올해의 사진', grades[grade] + '는 이 한 장') +
+        header('2월　/　올해의 사진', grades[grade] + particle(grades[grade], '은/는') + ' 이 한 장') +
           `<figure class="snap big drop">${magnet(grade)}${albumImage(kept.place, kept.turn)}<figcaption><small>${stamp(
             kept,
           )}</small><b>${kept.title}</b><span>${kept.body}</span></figcaption></figure>` +

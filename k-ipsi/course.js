@@ -134,8 +134,8 @@ function pressure(s) {
   const lessons = lessonCount(board),
     // 한 칸 욕심까지는 버틴다. 그다음부터는 학원비를 내고 마음을 잃는다.
     over = Math.max(0, lessons - comfort(s) - 1),
-    // 혼자 하는 저녁은 사흘까지가 약이다. 그보다 길면 지루하고 외롭다.
-    alone = Math.max(0, n('self') + n('online') - 3),
+    // 혼자 하는 저녁은 사흘까지가 약이다. 그보다 길면 지루하고 외롭다. 기숙 학원에서는 다 같이 앉아서 한다.
+    alone = st === 3 && s.repeatMode === 3 ? 0 : Math.max(0, n('self') + n('online') - 3),
     hub = towns[s.area][7],
     rides = board.filter((k) => acts[k.split(':')[0]].out).length
   const load = sum(board.map((k) => slotLoad(s, k))) * [1, 0.88, 0.7, 0.7][st]
@@ -387,9 +387,9 @@ function forecast(s, choice = {}) {
     peak = Math.max(peak, z.피로)
   }
   z.turn = s.turn
-  // 이 셈에는 이야기가 빠져 있다. 함께 겪으며 드는 정을 보태지 않으면 늘 멀어진다고만 나온다.
-  // 44집을 끝까지 돌려 실제와 견준 석 달 평균이다.
-  if (!finished(s)) applyEffects(z, '신뢰+5 부부+1.5')
+  // 이 셈에는 이야기가 빠져 있다. 함께 겪으며 드는 정과 의욕을 보태지 않으면 늘 나빠진다고만 나온다.
+  // 66집을 끝까지 돌려 실제와 견준 석 달 평균이다.
+  if (!finished(s)) applyEffects(z, '신뢰+5 부부+1.5 의욕+3')
   const money = monthMoney(z, true)
   const bills = sum([0, 1, 2].map((i) => yearlyBills[month({ turn: s.turn + i })]?.[1] || 0))
   // 명절과 보험료처럼 그 석 달에 나갈 돈까지 넣어 다달이 얼마가 남는지 말한다.
@@ -403,7 +403,7 @@ function forecast(s, choice = {}) {
   if (lessons > ok + 1) warns.push('학원이 너무 많아요. 배워도 절반은 흘려요.')
   if (z.스트레스 >= 65) warns.push('스트레스가 위험해요. 학원을 빠지거나 문을 잠글 수 있어요.')
   if (z.체력 < 38) warns.push('내가 먼저 쓰러지겠어요.')
-  if (z.board.filter((k) => /^(self|online)/.test(k)).length > 4) warns.push('혼자 하는 저녁이 너무 길어요. 금방 지루해져요.')
+  if (s.repeatMode !== 3 && z.board.filter((k) => /^(self|online)/.test(k)).length > 4) warns.push('혼자 하는 저녁이 너무 길어요. 금방 지루해져요.')
   if (s.현금 < 0) warns.push(net < 0 ? '통장이 벌써 마이너스예요. 이대로면 더 깊어져요.' : '통장이 마이너스예요. 이대로면 조금씩 메워요.')
   else if (s.현금 + net * 3 < 0) warns.push('석 달 안에 통장이 마이너스가 돼요.')
   else if (net < 0) warns.push('매달 ' + -net + '만 원씩 통장이 줄어요.')
@@ -843,6 +843,10 @@ function planBoard(s, dir = s.dir) {
     const i = list.findLastIndex((k) => acts[splitSlot(k)[0]].paid)
     list[i] = 'online:' + splitSlot(list[i])[1]
   }
+  // 학원 대신 인강을 듣는 집은 저녁을 거의 혼자 보낸다. 나흘째부터는 친구와 하는 스터디로 돌린다.
+  const lonely = () => list.filter((k) => /^(self|online)/.test(k)).length > 3
+  for (let i = list.length - 1; !free && i >= 0 && lonely(); i--)
+    if (list[i].startsWith('online')) list[i] = 'study:' + splitSlot(list[i])[1]
   return arrangeWeek(list)
 }
 // 힘든 저녁이 붙지 않게 요일에 놓는다. 현강은 주말, 가족 저녁은 일요일이다.

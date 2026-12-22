@@ -57,6 +57,12 @@
 #book[data-view='season'][data-sn='report'] #caption {
   flex: 1;
 }
+/* 글이 짧은 결산은 종이 가운데에 놓는다. */
+.sn[data-step='report'] {
+  display: grid;
+  align-content: center;
+  min-height: calc(100% - 22px);
+}
 /* 결산이 길면 이 상자도 따라 커진다. 계절을 여는 말을 크게 써서 가운데에 놓는다. */
 @media (min-width: 811px) {
   #book[data-view='season'][data-sn='report'] #caption {
@@ -688,6 +694,12 @@ button.sn-day[data-kind='free']:hover:enabled {
   font: 700 13px/1.35 Gal, monospace;
   white-space: nowrap;
 }
+/* 고등학교부터는 현강까지 아홉 장이라 칸이 좁다. */
+.sn-kinds:has(:nth-child(9)) .sn-kind b {
+  font-size: 12px;
+  letter-spacing: -0.4px;
+  word-spacing: -3px;
+}
 .sn-kind small {
   min-height: 17px;
   margin: 0;
@@ -703,7 +715,8 @@ button.sn-day[data-kind='free']:hover:enabled {
     inset 0 0 0 2px #b4532f;
   transform: translateY(2px);
 }
-.sn-kind[aria-disabled='true'] {
+.sn-kind[aria-disabled='true'],
+.sn-kind[aria-disabled='true']:hover:enabled {
   color: #6a5a5e;
   background: #d8c9b4;
   box-shadow: none;
@@ -836,6 +849,26 @@ button.sn-day[data-kind='free']:hover:enabled {
     0 4px 0 #624656,
     inset 0 -3px 0 #e7c4a6;
 }
+/* 두 줄짜리 단추. 아랫줄은 지난번에 고른 것, 또는 되풀이하면 생길 탈이다. */
+.sn-same,
+#under .sn-same {
+  padding: 4px 4px 7px;
+  line-height: 1.3;
+}
+.sn-same small,
+#under .sn-same small {
+  display: block;
+  margin: 1px 0 0;
+  font: 400 12px/1.3 Gal, monospace;
+  color: #6d5247;
+}
+.sn-same small[data-bad='1'],
+#under .sn-same small[data-bad='1'] {
+  color: #a5342c;
+}
+.sn-same small[data-bad='1']:before {
+  content: '▼ ';
+}
 .sn-side:hover:enabled,
 #under .sn-side:hover:enabled {
   background: #fff9e2;
@@ -896,6 +929,25 @@ button.sn-day[data-kind='free']:hover:enabled {
   margin: 0;
   font-size: 16px;
   color: #ffde99;
+}
+.sn-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.sn-mind {
+  display: flex;
+  gap: 12px;
+  font: 400 13px/1.4 Gal, monospace;
+  white-space: nowrap;
+  color: #e6d3e4;
+}
+.sn-mind [data-good='1'] b {
+  color: #9be3bd;
+}
+.sn-mind [data-good='0'] b {
+  color: #ffab98;
 }
 .sn-cap {
   font: 400 13px/1.4 Gal, monospace;
@@ -1226,7 +1278,7 @@ button.sn-day[data-kind='free']:hover:enabled {
   gap: 4px 10px;
   margin-top: 0;
 }
-.sn-slim :is(h2, .sn-from, .sn-pair, .sn-bar, .sn-coin),
+.sn-slim :is(.sn-title, .sn-from, .sn-pair, .sn-bar, .sn-coin),
 .sn-slim[data-step='child'] :is([data-cell='couple'], [data-cell='body'], .sn-bond b span, .sn-cap span),
 .sn-slim[data-step='me'] .sn-books,
 .sn-slim[data-empty='1'] {
@@ -1367,6 +1419,19 @@ button.sn-day[data-kind='free']:hover:enabled {
   bottom: 17px;
   border-width: 3px 13px 8px 0;
   border-right-color: #fffdf1;
+}
+/* 결산에서는 아이가 말풍선 아래에 서 있어 꼬리를 아래로 내린다. */
+#book[data-sn='report'] .sn-bubble:before {
+  left: 24px;
+  bottom: -17px;
+  border-width: 17px 13px 0 3px;
+  border-color: var(--ink) transparent transparent;
+}
+#book[data-sn='report'] .sn-bubble:after {
+  left: 28px;
+  bottom: -9px;
+  border-width: 10px 8px 0 2px;
+  border-color: #fffdf1 transparent transparent;
 }
 /* 멀리 있는 사람의 말은 문자로 온다. */
 .sn-bubble[data-who='mail'] {

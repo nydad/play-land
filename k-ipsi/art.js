@@ -4708,7 +4708,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
     [10, [0.02, 0.1, 0.8]],
     [33],
     [30],
-    [32],
+    [6],
   ]
   function cardCss(n) {
     const i = clamp(Math.round(n) || 1, 1, 9) - 1,
@@ -5181,7 +5181,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
         (v.next
           ? left
             ? ` ${v.next[2]}까지 ${left}달 남았어요.`
-            : ` 이번 달에 ${v.next[2]}이 있어요.`
+            : ` 이번 달에 ${v.next[2]}${particle(v.next[2], '이/가')} 있어요.`
           : ''),
     )
   }

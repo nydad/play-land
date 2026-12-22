@@ -337,7 +337,12 @@ const adultsOnly = new Set(
 const castOf = (s, e) => (typeof e.who === 'function' ? e.who(s) : e.who)
 const childCares = (s, e, p) =>
   (e.level || 0) < 2 &&
+  (e === p || agrees(p, likes(s, p.mark))) &&
   (!adultsOnly.has(p.who || castOf(s, e)) || readEffects(p.fx).some(([k]) => (statOwner[k] || 'bond') === 'bond'))
+// 이야기에서 아이가 웃었는데 싫어한다고 하거나, 울었는데 좋아한다고 하면 앞뒤가 안 맞는다. 그런 자리에서는 좋고 싫음을 따지지 않는다.
+const childMood = (fx) =>
+  sum(readEffects(fx).map(([k, n]) => (k === '신뢰' || k === '열정' ? n : k === '스트레스' ? -n : 0)))
+const agrees = (p, like) => like * childMood(p.fx) > -3
 // 아이가 좋아하는 방식이면 덤이 붙고, 싫어하는 방식이면 그만큼 깎인다.
 const likeFx = { 1: '신뢰+1.5 의욕+1', '-1': '신뢰-1.5 스트레스+1' }
 // 두 번에 나눠 움직인 수치를 하나로 더한다.

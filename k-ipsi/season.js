@@ -39,6 +39,42 @@ const { seasonView, seasonSheet } = (() => {
       wish: '“나 아르바이트 할래. 첫 월급 타면 치킨 살게. 두 마리.”',
     },
   }
+  // 결산을 보는 동안 아이가 꺼내는 한마디. '지난 계절처럼'을 누르기 전에 아이가 바라는 것을 듣는다.
+  // 초등, 중등, 고등, 재수. 같은 것을 바라도 나이마다 하는 말이 다르다.
+  const wants = {
+    study: [
+      ['나 이번에는 공부 좀 해 볼래.', '나 백 점 한번 맞아 보고 싶어. 아무 과목이나.', '{친구}이/가 구구단을 19단까지 외운대. 나도 할래.'],
+      ['이번에는 진짜 공부한다. 진짜.', '이번에는 시험 전날 말고 그 전날부터 할래.', '지난 성적표 보고 나도 좀 놀랐거든.'],
+      ['이번에는 해야 돼. 나도 알아.', '지금 안 하면 나중에 더 힘들대. 선배들이 다 그래.', '나 끝까지 한번 해 보고 싶어.'],
+      ['이번에는 후회 안 하게 할래.', '작년에 못 한 것부터 할래. 순서 다 적어 놨어.'],
+    ],
+    balance: [
+      ['이번에는 골고루 할래. 노는 것도 골고루.', '공부도 하고 놀기도 할래. 순서는 내가 정하고.', '지금이 딱 좋은데. 뭘 또 정해?'],
+      ['나 이번에는 적당히 할래. 적당히가 제일 어렵대.', '하던 대로 할게. 갑자기 막 바꾸지만 마.', '공부는 하는데, 공부만 하는 건 싫어.'],
+      ['한 과목만 파면 다른 게 무너져. 골고루 할래.', '밥 먹고 자고 공부하고. 그 순서로 할래.', '지금 이 정도가 딱이야. 더 넣으면 넘쳐.'],
+      ['이번에는 길게 볼래. 작년에는 너무 급했어.', '매일 똑같이 하는 게 제일 세대. 그렇게 할래.'],
+    ],
+    like: [
+      ['나 이번에는 좋아하는 거 할래.', '좋아하는 거 하면 안 돼? 이번에만.', '일주일에 한 번 말고 매일 하고 싶어.'],
+      ['내가 하고 싶은 거 하나만 넣어 줘. 나머지는 할게.', '그거 할 때는 시간이 진짜 빨리 가.', '나 그거 잘하는 것 같아. …웃지 말고.'],
+      ['나 그거 할 때만 안 졸려.', '하나쯤은 좋아서 하는 게 있어야지.', '생기부에 쓸 말도 결국 좋아하는 데서 나온대.'],
+      ['하루에 한 시간은 좋아하는 거 할래. 그래야 버텨.', '좋아하는 거 다 끊었더니 공부도 안 되더라.'],
+    ],
+    easy: [
+      ['나 이번에는 좀 쉴래.', '학원 차에서 자는 거 말고 침대에서 자고 싶어.', '나 요즘 하품을 백 번 해. 세어 봤어.'],
+      ['이번에는 알람 없이 살아 보고 싶어.', '나 요즘 그냥 다 피곤해. 이유는 없어.', '학원 하나만 빼면 살 것 같아.'],
+      ['나 좀 자고 싶어. 일요일만 말고.', '요즘 책을 펴도 글자가 안 들어와.', '조금만 천천히 가면 안 돼? 안 멈출게.'],
+      ['일주일에 하루는 책 없이 걷고 싶어.', '나 지금 좀 쉬어야 가을까지 가.'],
+    ],
+    save: [
+      ['이번에는 학원비 좀 아끼자.', '나 학원 하나 안 다녀도 돼. 그 돈으로 치킨 먹자.', '우리 집 돈 없어? 나 편의점 안 가도 돼.'],
+      ['우리 돈 아껴야 되지? 나 괜찮아.', '인강으로 해 볼게. 학원비 봤거든.', '학원 하나 줄여도 돼. 진짜로.'],
+      ['학원비 말이야. 나 하나 줄여도 돼.', '인강이면 충분해. 어차피 내가 하는 거잖아.', '통장 얘기하는 거 나도 들었어.'],
+      ['학원비 얼마인지 나 알아. 줄여도 돼.', '독서실만 있으면 돼. 나머지는 내가 할게.'],
+    ],
+  }
+  // 계절마다 앉는 자리가 다르다. 겨울 거실 창밖에는 눈이 온다. 짝수 해와 홀수 해를 번갈아 쓴다.
+  const rooms = [['dinner', 'kitchen'], ['living'], ['desk', 'dinner'], ['living']]
   const count = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한']
   const danger = 62,
     trackEnd = 90
@@ -174,6 +210,7 @@ const { seasonView, seasonSheet } = (() => {
   function calmLine(f) {
     if (passed()) return ['smile', '이제 성적표는 안 와요.']
     if (f.lessons > f.comfort || f.after.피로 >= 52) return ['피로', '버티기는 해요. 여기서 하나만 더 얹으면 탈이 나요.']
+    if (f.change.스트레스 >= 8) return ['피로', '몸은 버티는데 스트레스가 쌓여요. 금요일쯤 목소리가 커져요.']
     if (sum(f.growth) < 3.2) return ['rest', '몸은 편해요. 성적은 제자리걸음이에요.']
     if (f.after.피로 <= 30) return ['smile', '힘이 남아요. 저녁 하나쯤 더 채워도 버텨요.']
     return ['smile', '이 정도면 탈 없이 지나가요.']
@@ -183,7 +220,8 @@ const { seasonView, seasonSheet } = (() => {
   const pairFrame = () =>
     `<span class="sn-pair"><span></span><i>${pic('heart', 18) || '♥'}</i><span></span></span>`
   const laterFrame = () => `<section class="sn-later" aria-label="석 달 뒤 우리 집">
-    <h2>${!passed() && examIn() < 3 ? '이대로 수능까지 가면' : '이대로 석 달을 보내면'}</h2>
+    <div class="sn-title"><h2>${!passed() && examIn() < 3 ? '이대로 수능까지 가면' : '이대로 석 달을 보내면'}</h2>
+      <span class="sn-mind"></span></div>
     <div class="sn-tired">
       <span class="sn-cap">${say('{이름} 피곤함')}</span><span class="sn-num"></span>
       <div class="sn-track" style="--zone:${(danger / trackEnd) * 100}%">
@@ -235,6 +273,16 @@ const { seasonView, seasonSheet } = (() => {
     if (box.dataset.mood !== mood) head(mood)
     box.dataset.mood = mood
     box.querySelector('.sn-num').textContent = Math.round(s.피로) + ' → ' + f.after.피로
+    // 피곤함만큼 크게 움직이는데 막대가 없는 두 마음은 제목 옆에 적는다.
+    box.querySelector('.sn-mind').innerHTML = [
+      ['의욕', f.change.열정, 1],
+      ['스트레스', f.change.스트레스, -1],
+    ]
+      .map(([name, n, good]) => {
+        const w = way(n)
+        return `<span data-good="${w === 'same' ? '' : n * good > 0 ? 1 : 0}">${name} <b>${arrow(n)}</b></span>`
+      })
+      .join('')
     f.growth.forEach((g, i) => {
       const li = box.querySelector(`[data-sub="${i}"]`),
         n = books(g)
@@ -293,7 +341,7 @@ const { seasonView, seasonSheet } = (() => {
     setScene(s, cast)
   }
   const adults = (alone) => ({
-    place: 'dinner',
+    place: boarding() ? 'dinner' : v.place,
     who: away() ? 'meOnly' : 'partnerOnly',
     tone: away() ? alone : partnerTone(),
   })
@@ -510,7 +558,25 @@ const { seasonView, seasonSheet } = (() => {
     if (passed()) return '이렇게 겨울을 보낸다'
     return examIn() < 3 ? '이렇게 수능까지 간다' : '이렇게 석 달을 보낸다'
   }
-  const sameKnob = () => (repeats() ? knob('sn-side', 'same', '', `지난${pastSeason()}처럼`) : '')
+  // 되풀이하면 탈이 날 때는 단추가 먼저 말한다. 괜찮으면 지난번에 고른 카드의 이름을 적는다.
+  function lastTime() {
+    const f = v.last,
+      bad =
+        f.after.피로 >= 72
+          ? '쓰러질 수 있어요'
+          : f.after.피로 >= danger
+            ? '많이 지쳐요'
+            : f.after.체력 < 38
+              ? '내가 쓰러져요'
+              : s.현금 < 0
+                ? '통장이 마이너스'
+                : s.현금 + f.net * 3 < 0
+                  ? '통장이 비어요'
+                  : ''
+    return `<small ${bad ? 'data-bad="1"' : ''}>${bad || words(v.o.dirs.find((d) => d.key === v.o.now.dir)).name}</small>`
+  }
+  const sameKnob = () =>
+    repeats() ? knob('sn-side sn-same', 'same', '', `<span>지난${pastSeason()}처럼</span>${lastTime()}`) : ''
   function drawActs() {
     const ready = v.day >= 0 || (v.step === 'child' ? !!v.dir : !v.dir || !!v.role)
     let side = ''
@@ -569,6 +635,22 @@ const { seasonView, seasonSheet } = (() => {
   // 숫자를 읽기 전에 식구들 얼굴이 지난 석 달을 먼저 말한다.
   const familyFace = (r) =>
     r.신뢰 <= -5 ? 'sulky' : s.피로 >= 50 ? 'sleepy' : r.신뢰 >= 5 ? 'cheer' : 'home'
+  function wantLine() {
+    const { heard } = v.last ? seasonHeart(s, { dir: v.dir, board: v.board }) : {}
+    const past = `지난${pastSeason()}처럼`
+    // 사이가 틀어진 계절 뒤에는 같은 말도 퉁명스럽게 한다.
+    if (heard && v.o.report.신뢰 <= -4)
+      return pickOne(s, 'sn/want', [past + ' 해. 자꾸 바꾸지 말고.', past + '. 더 할 말 없어.', '아무렇게나 해. …' + past + '.'])
+    if (heard)
+      return pickOne(s, 'sn/want', [
+        past + ' 해. 괜찮았어.',
+        past + ' 하자. 딱 좋았어.',
+        '나는 지난' + pastSeason() + '이 좋았어. 또 그렇게 해.',
+        '바꿀 거 없어. ' + past + ' 해.',
+      ])
+    if (v.last && v.dir === v.o.wish.dir) return past + ' 할래. 학원만 좀 빼고.'
+    return say(pickOne(s, 'sn/want', wants[v.o.wish.dir][stage(s)]))
+  }
   function reportHtml(r) {
     const [sub, grown] = r.best
     const mood = r.피로 >= 6 ? 'sleepy' : r.신뢰 < -2 ? 'sulky' : 'home'
@@ -599,7 +681,7 @@ const { seasonView, seasonSheet } = (() => {
   // 저절로 넘어가기까지의 시간은 읽을 글의 길이에 맞춘다.
   function reportWait() {
     const { text, fit } = v.o.report
-    return limit(4500 + (v.o.open + text + (fit?.text || '') + whyNow()).length * 75, 8000, 16000)
+    return limit(5500 + (v.o.open + text + (fit?.text || '') + whyNow()).length * 75, 9000, 17000)
   }
   function reportActs() {
     const wait = `style="--wait:${reportWait()}ms"`
@@ -649,9 +731,10 @@ const { seasonView, seasonSheet } = (() => {
       role: first ? '' : o.now.role,
       board: first ? null : usable(o.now.board),
       root: $('paper'),
-      place: boarding() ? 'bootcamp' : 'dinner',
+      place: boarding() ? 'bootcamp' : rooms[seasonOf(s)][year(s) % rooms[seasonOf(s)].length],
       later: () => $('under').querySelector('.sn-later'),
     }
+    v.last = repeats() ? ahead() : null
     const report = o.report && !item.read
     show(
       { place: v.place, who: report ? 'family' : 'child', face: report ? familyFace(o.report) : 'home' },
@@ -667,6 +750,7 @@ const { seasonView, seasonSheet } = (() => {
     // 단추는 두 벌이다. 넓은 화면은 종이 안, 휴대폰은 아래에 붙은 판의 것만 보인다.
     write('<div class="sn" data-step="report">' + reportHtml(o.report) + reportActs() + '</div>')
     $('under').innerHTML = reportActs()
+    if (!passed()) bubble('child', say('{아이}'), '“' + wantLine() + '”')
     sfx('page')
   }
   function leaveReport() {
@@ -689,7 +773,8 @@ const { seasonView, seasonSheet } = (() => {
   }
   function skip() {
     const fn = v.after
-    if (!fn) return
+    // 확인 단추를 연달아 두 번 누른 손이 아이의 대답까지 넘기지 않게 한다.
+    if (!fn || performance.now() < v.hold) return
     clearTimeout(v.wait)
     v.after = null
     fn()
@@ -702,6 +787,7 @@ const { seasonView, seasonSheet } = (() => {
     if (passed()) r.child = r.heard ? '“진짜지? 녹음할게. 다시 말해 봐.”' : say('“수능도 끝났는데 아직도 {나}가 정해?”')
     save()
     v.step = 'react'
+    v.hold = performance.now() + 450
     $('book').dataset.sn = 'react'
     const dir = words(v.o.dirs.find((d) => d.key === s.dir)),
       role = words(v.o.roles.find((d) => d.key === s.role))
@@ -738,7 +824,11 @@ const { seasonView, seasonSheet } = (() => {
       calm() ? goButton(finish) : later(readTime(r.partner), finish)
     }
     const finish = () => done()
-    calm() ? goButton(partner) : later(readTime(r.child) + 300, partner)
+    // 지난 계절처럼 가자고 한 사람은 바쁘다. 한 번 더 누르면 짝의 말은 건너뛴다.
+    const next = choice.again ? finish : partner
+    if (calm()) return goButton(next)
+    later(readTime(r.child) + 300, partner)
+    v.after = next
   }
   // 움직임을 줄인 사람에게는 저절로 넘기지 않고 단추를 준다.
   function goButton(fn) {
@@ -841,7 +931,7 @@ const { seasonView, seasonSheet } = (() => {
       sfx('pick')
       drawActs()
     },
-    same: () => confirm({ ...v.o.now, board: usable(v.o.now.board) }),
+    same: () => confirm({ ...v.o.now, board: usable(v.o.now.board), again: true }),
     next: leaveReport,
     skip,
     apply,
@@ -855,7 +945,8 @@ const { seasonView, seasonSheet } = (() => {
   const mine = () => v && (v.sheet ? $('pop').open : view === 'season')
   document.addEventListener('click', (e) => {
     if (!mine()) return
-    const b = e.target.closest('[data-sn]')
+    // #book 도 지금 단계를 data-sn 에 적어 두므로 누르는 것만 가려 찾는다.
+    const b = e.target.closest('.sn-past, button[data-sn]')
     if (b && !b.disabled && b.isConnected) return press[b.dataset.sn]?.(b.dataset.key)
     if (v.step === 'react' && !e.target.closest('header, footer, dialog')) skip()
   })

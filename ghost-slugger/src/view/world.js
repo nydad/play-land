@@ -21,6 +21,7 @@ import * as g from '../core/gfx.js'
 import { W, H, VW, ZOOM, clamp, bodyW } from '../core/util.js'
 import { playPose } from '../sim/showdowns.js'
 import { sweetAtRelease, counterStar } from '../sim/player.js'
+import { wouldCatch, READ_C } from '../sim/duel.js'
 import { BLAST, BLAST_FUSE } from '../sim/enemy.js'
 import { guardUp, markDepth, pillarLive, tracking, SHOT_DEPTH } from '../sim/marks.js'
 import { AFFIXES } from '../data/enemies.js'
@@ -540,20 +541,29 @@ function drawPlayer(w, p) {
   }
   if (p.st === 'charge') {
     const lvl = p.chargeLvl
+    // white says let go: a boss that has read the CHARGE turns it steel (sim/duel.js)
+    const steel = wouldCatch(w, p)
     const sweet = sweetAtRelease(p, w.b, 1 / 60)
-    const c = sweet
-      ? '#ffffff'
-      : p.focus > 0
-        ? '#e49dff'
-        : lvl === 2
-          ? '#ffcf3f'
-          : lvl === 1
-            ? '#fff6e0'
-            : '#8a86a8'
+    const c = steel
+      ? READ_C
+      : sweet
+        ? '#ffffff'
+        : p.focus > 0
+          ? '#e49dff'
+          : lvl === 2
+            ? '#ffcf3f'
+            : lvl === 1
+              ? '#fff6e0'
+              : '#8a86a8'
     g.ring(x, p.y - 2, 16 + Math.sin(w.time * 30) * 2, 5, c)
     if (lvl >= 1) for (let i = 0; i < 3; i++) g.rect(x + (r() - 0.5) * 30, y - r() * 60, 1, 2 + lvl, c)
     if (p.focus > 0) focusRings(w, p, x, y)
-    g.sprRim(key, x, y, c, { flip: p.dir < 0, alpha: blink ? 0.8 : 1, flash: sweet ? 0.6 : 0, hue: pal })
+    g.sprRim(key, x, y, c, {
+      flip: p.dir < 0,
+      alpha: blink ? 0.8 : 1,
+      flash: sweet && !steel ? 0.6 : 0,
+      hue: pal,
+    })
     return
   }
   if (p.shield > 0 && (!p.ironUntil || p.ironUntil - w.time > 0.45 || w.frames % 6 < 4))

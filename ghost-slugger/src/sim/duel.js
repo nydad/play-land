@@ -140,6 +140,8 @@ export function opening(w, e) {
       }[e.type]
     ]
   e.opening = { cue: read ? m.id : null, extra, spent: false }
+  // (floored by blows alone it gets up knowing the swing; countered, it does not)
+  if (read) e.reads = 0
   if (!data) return
   const [name, material, color] = data
   w.addFx({
@@ -207,6 +209,66 @@ const BOSS = {
   dueok: { gloat: 0.8 },
   heukbeom: { cash: 0.5, hold: 1.1, gloat: 0 },
 }
+// A CHARGE goes through a guard, so whoever only ever holds and lets go would need nothing else. A
+// boss on its feet takes READS of them in a row and has then read the swing: the next it catches on
+// its guard, it answers with its own move at once, and it no longer laughs (boss.js). Any other
+// blow than a CHARGE or a jab makes it look elsewhere, and so does countering its big move. What it
+// cannot help it does not catch: a blow on the floor, on a missed move, a COUNTER, a return, a DRIVE.
+export const READS = 2
+export const hasRead = (e) => !!e.def?.boss && !e.dead && e.reads >= READS
+// the steel of a swing it has read: the glint, the word, the bar under the batter (view/drive.js)
+export const READ_C = '#a9ccff'
+// what the batter is winding up would be caught: the boss in front has read it and is on its feet
+export function wouldCatch(w, p) {
+  const e = w.boss
+  return (
+    !!e &&
+    hasRead(e) &&
+    !(p.focus > 0) &&
+    !['stagger', 'grabbed', 'enter'].includes(e.st) &&
+    !e.mv?.punish &&
+    (e.x - p.x) * p.dir > -20 &&
+    Math.abs(e.x - p.x) < 140
+  )
+}
+const plainCharge = (info) => info.kind === 'charge' && !info.counter && !info.returned && !info.atk?.drive
+// a link of the string (j1, j2...), the one swing that costs nothing
+const jab = (info) => info.kind === 'bat' && !info.fin && !info.precise && !!info.atk?.next
+const other = (info, answer) =>
+  !plainCharge(info) && (answer || info.kind === 'special' || (!info.proc && !jab(info)))
+function readSwing(w, e) {
+  e.reads = (e.reads || 0) + 1
+  if (e.reads !== READS) return
+  // it has seen enough: a glint at the eyes, and the laughing stops
+  e.gloat = false
+  w.addFx({
+    type: 'ring',
+    x: e.x,
+    y: e.y,
+    z: e.def.h * (e.scale || 1) - 8,
+    r: 13,
+    life: 0.3,
+    color: READ_C,
+  })
+  w.sfx('clank', { gap: 0.2 })
+}
+function caught(w, e, info) {
+  info.caught = true
+  if (e.st === 'move') e.moveCd = Math.min(e.moveCd, 0.1)
+  const side = Math.sign(w.player.x - e.x) || e.dir
+  w.addFx({
+    type: 'spark',
+    x: e.x + side * 20,
+    y: e.y,
+    z: 44,
+    dir: side,
+    size: 18,
+    life: 0.18,
+    color: READ_C,
+  })
+  w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, 'CAUGHT', READ_C)
+  w.run.count('caught')
+}
 export const guardOf = (e) => BOSS[e.type]?.guard ?? GUARD.guard
 export const cashOf = (e) => BOSS[e.type]?.cash ?? 1
 // what a loose swing is worth on a gloating boss; 0: this one never gloats
@@ -249,6 +311,7 @@ export function duelDamage(w, e, info, dmg) {
   const answer = strongResponse(info)
   const aimed = answer || info.precise
   const down = e.st === 'stagger' || e.st === 'grabbed'
+  if (e.reads && !down && other(info, answer)) e.reads = 0
   const window = e.opening
   if (down && window?.cue) dmg *= aimed ? GUARD.aimed : GUARD.read
   if (down && window && !window.spent && answer) {
@@ -266,10 +329,20 @@ export function duelDamage(w, e, info, dmg) {
   if (m?.punish) return dmg * (answer ? 1.48 : GUARD.punish)
   const full = aimed || info.kind === 'item' || info.goldBall
   const direct = info.kind === 'bat' || info.kind === 'air' || info.kind === 'special'
+  const charge = plainCharge(info)
   if (e.gloat && !m) {
+    if (charge) readSwing(w, e)
     if (full) return dmg * Math.max(aimed ? GUARD.aimed : 1, gloatOf(e))
     if (direct) unguarded(w, e)
     return dmg * gloatOf(e)
+  }
+  if (charge) {
+    if (hasRead(e)) {
+      caught(w, e, info)
+      return dmg * guardOf(e) * FRONT.bat
+    }
+    readSwing(w, e)
+    return dmg
   }
   if (full) return dmg
   const front = (w.player.x - e.x) * e.dir >= -6

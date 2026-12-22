@@ -10,6 +10,7 @@ export function contactPause(info, crit, lethal) {
   }
   const a = info.atk
   const ko = lethal ? 2 : 0
+  if (info.caught) return 5 + ko
   if (info.kind === 'fly') return info.wall ? 5 : 2
   if (info.returned || info.counter) return 8 + ko
   if (info.kind === 'charge') return (info.crit ? 11 : info.homer ? 9 : 7) + ko
@@ -54,7 +55,9 @@ export const pauseRank = (info, lethal) =>
 export function pressure(info, m) {
   const active = m?.signature && !m.punish
   let n = 0.69
-  if (info.kind === 'fly' || info.kind === 'reflect') n = 2.45
+  if (info.caught)
+    n = 0.3 // (duel.js: a boss that has read the CHARGE)
+  else if (info.kind === 'fly' || info.kind === 'reflect') n = 2.45
   else if (info.returned || info.counter) n = 2.65
   else if (info.kind === 'charge') n = info.crit ? 2.25 : 1.56
   else if (info.kind === 'throw' || info.atk?.line || info.spike) n = 1.85

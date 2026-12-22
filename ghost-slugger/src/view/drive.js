@@ -6,6 +6,7 @@ import { W, H, clamp, ZOOM } from '../core/util.js'
 
 import { castSilk, rush } from './troupe.js'
 import { knows } from '../sim/words.js'
+import { wouldCatch, READ_C } from '../sim/duel.js'
 const VIOLET = '#e4a5ff'
 const INK = '#10091f'
 export function driveActor(d) {
@@ -80,15 +81,19 @@ export function chargeStrip(w, p, sweet) {
   const drive = p.focus > 0
   const ready = p.focus === 1
   const value = drive ? p.focus : Math.min(1, p.charge / 0.8)
-  const color = sweet ? '#ffffff' : drive ? VIOLET : '#ffcc54'
+  // the boss in reach has read this one (sim/duel.js): no white call, a steel bar
+  const read = wouldCatch(w, p)
+  const color = read ? READ_C : sweet ? '#ffffff' : drive ? VIOLET : '#ffcc54'
   // LET GO, until three HOME RUNS say she knows; the white bar is the same call
   const label = ready
     ? CHARACTERS[w.run.char].driveName + '  SP -1'
-    : sweet && !knows(w.run, 'homer')
-      ? '떼기!'
-      : drive
-        ? 'SP 1'
-        : ''
+    : read
+      ? '읽혔다'
+      : sweet && !knows(w.run, 'homer')
+        ? '떼기!'
+        : drive
+          ? 'SP 1'
+          : ''
   const width = Math.max(40, g.measure(label, 's') + 10)
   const x = clamp(Math.round((p.x - w.cam.x) * ZOOM - width / 2), 2, W - width - 2)
   const y = clamp(Math.round((p.y - w.cam.y) * ZOOM + 3), 48, H - 18)

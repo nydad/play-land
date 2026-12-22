@@ -10,6 +10,7 @@ import { onBeat } from './rally.js'
 import { followable } from './techniques.js'
 import { Rng, bodyW } from '../core/util.js'
 import { COUNTER_SET } from './marks.js'
+import { hasRead } from './duel.js'
 
 // react    seconds of lag before a threat registers
 // dodge    chance to see a threat at all; perfect: it waits for the JUST DODGE
@@ -764,7 +765,9 @@ export class Bot {
     }
     // CHARGE: on an OPENING, on a foe walking in, or while a batted one gets up off the floor; a
     // boss is only wound up for on its OPENING, it hits back too often otherwise
-    if (Math.abs(dy) < 24 && !(careful && crowded && !has.has('cork')) && !this.stale) {
+    // (nor for one that has read the last two)
+    const read = boss && !open && hasRead(tg)
+    if (Math.abs(dy) < 24 && !(careful && crowded && !has.has('cork')) && !this.stale && !read) {
       let want = 0
       // a boss on its last legs is worth a HOME RUN to finish it (CLUB SEIZED on DUEOKSINI)
       const last = boss && tg.hp < tg.max * 0.08

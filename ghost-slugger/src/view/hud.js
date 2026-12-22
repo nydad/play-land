@@ -6,6 +6,7 @@ import { onBase } from '../sim/hit-run.js'
 import { shotWord, shotHolds } from '../sim/shot.js'
 import { onRoad } from '../sim/street-loot.js'
 import { knows } from '../sim/words.js'
+import { READ_C } from '../sim/duel.js'
 import {
   NAME_Y,
   BAR_Y,
@@ -694,7 +695,7 @@ function drawKit(w, run, kit, y) {
 // The same sightline for lieutenants and the six district bosses. The words beside the name
 // come from view/hudplan.js duelLine: a move is named until it has been answered, then the name
 // stands alone.
-const DUEL_C = { open: CYAN, move: GOLD, name: '#c8c0e0' }
+const DUEL_C = { open: CYAN, move: GOLD, read: READ_C, name: '#c8c0e0' }
 function drawDuel(w, sl, keys) {
   const foe = sl.e
   const call = duelLine(w, sl, keys)

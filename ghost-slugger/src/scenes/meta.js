@@ -776,8 +776,10 @@ export class HowTo {
         ['BREAK FULL', 'DOWN', '잡기 · CHARGE'],
         ['BIG MOVE', 'JUST DODGE', '빈틈이 열린다'],
         ['WARNING', 'WATCH', '큰 기술 예고'],
+        ['CHARGE × 3', 'CAUGHT', '다른 공격을 섞기'],
       ],
-      32
+      31,
+      16
     )
     // the boss on the picker, at the size of his splash, with the move he opens on and its answer
     const boss = ENEMIES[STAGES[this.rival].boss]

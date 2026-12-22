@@ -5,7 +5,7 @@ import { VW } from '../src/core/util.js'
 import { Run } from '../src/sim/run.js'
 import { StreetWorld } from '../src/sim/street.js'
 import { LEFT } from '../src/sim/world.js'
-import { duelDamage, GUARD, guardOf, gloatOf } from '../src/sim/duel.js'
+import { duelDamage, GUARD, guardOf, gloatOf, hasRead, READS } from '../src/sim/duel.js'
 import { READ_HOLD } from '../src/sim/boss.js'
 import { openingTime } from '../src/sim/knockdown.js'
 
@@ -44,6 +44,97 @@ test('a boss on its feet shrugs off loose swings; its own counter lays it open',
   assert.equal(duelDamage(w, e, { kind: 'bat' }, 100), 100 * GUARD.read)
   assert.ok(GUARD.read / GUARD.guard >= 3)
   assert.equal(duelDamage(w, e, { kind: 'bat', precise: true }, 100), 100 * GUARD.aimed)
+})
+
+test('a boss on its feet takes two CHARGEs in a row, then catches them until another blow lands', () => {
+  for (let stage = 0; stage < 6; stage++) {
+    const w = arena(stage),
+      e = w.boss
+    const stand = (o) =>
+      Object.assign(e, { st: 'move', t: 0, mv: null, gloat: false, moveCd: 2, hp: 9e5, ...o })
+    const at = (info) => {
+      const i = { ...info }
+      return [duelDamage(w, e, i, 100), !!i.caught]
+    }
+    const charge = { kind: 'charge', crit: true, precise: true }
+    stand({ reads: 0 })
+    for (let i = 0; i < READS; i++) assert.deepEqual(at(charge), [100, false], 'stage ' + stage)
+    assert.ok(hasRead(e))
+    // caught: the guard holds and its own move comes at once
+    const [bite, held] = at(charge)
+    assert.ok(held && bite < 100 * guardOf(e))
+    assert.ok(e.moveCd <= 0.1)
+    // a jab changes nothing, nor does a charm
+    at({ kind: 'bat', atk: { next: 'j2' } })
+    at({ kind: 'proc', proc: true })
+    assert.ok(at(charge)[1])
+    // what it cannot help it does not catch
+    for (const o of [{ counter: true }, { returned: true }, { atk: { drive: 'comet' } }]) {
+      e.reads = READS
+      assert.ok(!at({ ...charge, ...o })[1])
+      assert.ok(!hasRead(e))
+    }
+    e.reads = READS
+    stand({ mv: { id: 'x', punish: 1 }, st: 'mv' })
+    assert.ok(!at(charge)[1] && hasRead(e))
+    stand({ st: 'stagger', opening: { cue: null, extra: false, spent: true } })
+    assert.ok(!at(charge)[1] && hasRead(e))
+    // any other blow makes it look elsewhere
+    for (const info of [
+      { kind: 'bat', fin: true, atk: {} },
+      { kind: 'air', atk: {} },
+      { kind: 'fly', proc: true },
+      { kind: 'throw' },
+      { kind: 'item' },
+      { kind: 'special' },
+      { kind: 'bat', precise: true, atk: { next: 'j2' } },
+    ]) {
+      stand({ reads: READS })
+      at(info)
+      assert.ok(!hasRead(e), info.kind)
+      assert.deepEqual(at(charge), [100, false])
+    }
+  }
+})
+
+test('a boss that has read the swing stops laughing and stands its guard', () => {
+  const w = arena(0),
+    e = w.boss,
+    p = w.player
+  p.hp = 9999
+  e.reads = READS
+  for (let i = 0; i < 1500 && !(e.st === 'move' && w.stats.hurt); i++) w.step(blankFrame())
+  assert.ok(w.stats.hurt && e.st === 'move')
+  assert.ok(!e.gloat && e.moveCd < 1.4)
+  // the second CHARGE lands on a laughing one, and that is the end of the joke
+  Object.assign(e, { gloat: true, reads: READS - 1, mv: null })
+  assert.equal(duelDamage(w, e, { kind: 'charge' }, 100), 100 * GUARD.aimed)
+  assert.ok(!e.gloat && hasRead(e))
+})
+
+test('a caught CHARGE clanks: no SWEET SPOT, no gold number, no push', () => {
+  const w = arena(1),
+    e = w.boss,
+    p = w.player
+  Object.assign(e, { st: 'move', mv: null, reads: READS, x: p.x + 40, y: p.y, vx: 0, moveCd: 2, poise: 0 })
+  w.fx.length = 0
+  w.sounds.length = 0
+  const info = {
+    kind: 'charge',
+    crit: true,
+    precise: true,
+    homer: true,
+    dmg: 60,
+    dir: 1,
+    launch: [200, 200],
+    atk: {},
+  }
+  assert.ok(w.hit(e, info))
+  assert.ok(info.caught)
+  assert.ok(w.sounds.some(([n]) => n === 'clank') && !w.sounds.some(([n]) => n === 'sweetcrack'))
+  assert.ok(!w.fx.some((f) => f.type === 'num'))
+  assert.ok(e.vx <= 30 && e.poise < e.poiseMax * 0.1)
+  assert.equal(w.run.tally.caught, 1)
 })
 
 test('a boss whose move landed gloats with its guard down until the next one', () => {

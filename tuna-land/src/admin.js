@@ -78,7 +78,8 @@ export function initAdmin({ canOpen, onSelect }) {
     if (canOpen()) button.focus();
   });
   document.getElementById('btn-admin-close').addEventListener('click', () => dialog.close());
-  login.addEventListener('submit', (e) => {
+  // 폼 전송을 막는 액자(iframe) 안에서도 되도록 확인 단추의 누름에서 살핀다(엔터도 이 단추를 누른다)
+  login.querySelector('[type=submit]').addEventListener('click', (e) => {
     e.preventDefault();
     if (password.value !== PASSWORD) {
       error.hidden = false;

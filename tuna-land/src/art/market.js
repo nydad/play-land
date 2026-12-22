@@ -138,11 +138,6 @@ export function makeShopBanner(text, { bg = '#d9564c', fg = '#fff8ea', edge = '#
     tex.needsUpdate = true;
   };
   draw();
-  // 글을 바꾼다(6단계 통구이 무대: '해체쇼' → '통구이')
-  g.userData.setText = (t) => {
-    text = t;
-    draw();
-  };
   const cloth = new THREE.Mesh(new THREE.PlaneGeometry(w, len, 1, 6), new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.9 }));
   cloth.position.set(w / 2 + 0.08, h - 0.08 - len / 2, 0);
   cloth.castShadow = true;
@@ -210,8 +205,6 @@ export function makeShowStage() {
   const block = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.9, 0.42, 24), [wood('#9c6a42', 0.85), new THREE.MeshStandardMaterial({ map: ringTex, roughness: 0.8 }), wood('#9c6a42', 0.85)]));
   block.position.set(0, top + 0.21, 0.05);
   g.add(block);
-  // 도마(재질이 여럿이라 합치지 않고 그대로 남는다): 6단계 통구이 무대가 숨긴다(festival.js RoastStage)
-  g.userData.board = block;
   // 뒤쪽 차양: 기둥 둘 + 빨강·흰 줄무늬 천 + 간판
   const [sc, sctx] = makeCanvas(256, 64);
   for (let i = 0; i < 8; i++) {
@@ -235,8 +228,6 @@ export function makeShowStage() {
   g.add(awning);
   const [bc, bctx] = makeCanvas(320, 96);
   const btex = canvasTexture(bc);
-  // 간판 글(6단계 통구이 무대가 setSign으로 바꾼다: festival.js RoastStage)
-  let signText = '대왕 해체쇼';
   const drawSign = () => {
     bctx.clearRect(0, 0, 320, 96);
     bctx.fillStyle = '#5a3a26';
@@ -249,7 +240,7 @@ export function makeShowStage() {
     bctx.font = `56px ${FONT}`;
     bctx.textAlign = 'center';
     bctx.textBaseline = 'middle';
-    bctx.fillText(signText, 160, 50);
+    bctx.fillText('대왕 해체쇼', 160, 50);
     btex.needsUpdate = true;
   };
   drawSign();
@@ -260,10 +251,6 @@ export function makeShowStage() {
   signBack.position.set(0, top + 2.0, -d / 2 + 0.12);
   g.add(signBack);
   g.userData.redraw = drawSign;
-  g.userData.setSign = (t) => {
-    signText = t;
-    drawSign();
-  };
   g.userData.top = top + 0.42;
   return mergeStatic(g);
 }

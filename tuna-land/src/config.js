@@ -1,16 +1,14 @@
 // 배치, 경제, 해금 순서를 한곳에서 읽는다.
-// 4~6단계 값은 src/config/stage4.js·stage5.js·stage6.js에 두고 여기서 합친다.
+// 4단계 값은 src/config/stage4.js에 두고 여기서 합친다.
 import { fbm2 } from './noise.js';
 import { GAME_NAME } from './brand.js';
-import { PARTY, ECON_PARTY, UNLOCKS_PARTY, RECOMMEND_PARTY, MASTERY_PARTY, TIERS_PARTY, CARD_PARTY, TEXT_PARTY, PARTY_READY, RETIRED_PARTY } from './config/stage4.js';
-import { NATION, ECON_NATION, UNLOCKS_NATION, RECOMMEND_NATION, MASTERY_NATION, TIERS_NATION, CARD_NATION, TEXT_NATION, NATION_READY, RETIRED_NATION } from './config/stage5.js';
-import { FEST, ECON_FEST, UNLOCKS_FEST, RECOMMEND_FEST, MASTERY_FEST, TIERS_FEST, CARD_FEST, TEXT_FEST, FEST_READY, RETIRED_FEST } from './config/stage6.js';
+import { PARK, UNLOCKS_LAND, RECOMMEND_LAND, TEXT_LAND, CARD_LAND } from './config/stage4.js';
 // 대왕 고래 값과 자리다. 고래는 3단계부터 다리에 놀러 온다(src/whale.js).
-import { ECON_LADDER, ECON_WHALE } from './config/whale.js';
+import { ECON_WHALE } from './config/whale.js';
 // 일꾼 일판·나눔 일꾼·승진·섞어 싣기·덮밥의 값(ECON.core)과 해금을 가져온다.
-import { ECON_CORE, UNLOCKS_CORE6, RECOMMEND_CORE6 } from './config/core6.js';
+import { ECON_CORE, UNLOCKS_CORE6 } from './config/core6.js';
 
-export { PARTY, NATION, FEST };
+export { PARK };
 
 export const DECK_Y = 0.5;
 
@@ -30,7 +28,7 @@ export const CAMERA = {
   // xMarket: 부두 시장을 열면 동쪽 끝(초밥 바 손님 줄)까지 화면이 간다
   // zHarbor: 항구를 열면 북쪽 끝(시장 북쪽 바다의 부두, 그 끝에 대는 수출선)까지 화면이 올라간다
   // xWest: 3단계 참치 왕국을 열면 서쪽 끝(섬의 궁전·손님 줄)까지 화면이 간다
-  // 4~6단계 모듈은 cameraBounds(cb, b)로 그 터만큼 넓힌다(src/stages.js)
+  // 4단계 모듈은 cameraBounds(cb, b)로 그 터만큼 넓힌다(src/stages.js)
   bounds: { x0: -6.6, x1: 5.6, z0: -8.6, z1: 7.4, zLocked: 0.9, zYard: 11.9, xMarket: 27.6, zHarbor: -11.8, xWest: -33.2 },
   // 세로 화면(폰을 세로로 쥔 것): 더 넓게, 더 높이서 본다. 화면비 full 이하면 이 값 그대로, 1.0 이상이면 위 가로 값 그대로,
   // 그 사이는 화면비로 섞는다(game.js camView). 여기 없는 칸은 가로 값을 쓴다.
@@ -441,7 +439,7 @@ export const ECON = {
   // 한 바퀴에 cycle × batch초가 걸리므로 상자 한 개를 싣는 빠르기는 cycle로 정한다.
   crane: { cycle: 0.6, batch: 2 },
   // 참치 박람회(2단계 끝)를 열 조건. ships: 가득 실어 보낸 수출선. mastery: 강화 패드 셋의 단계를 합친 수(어느 요리를 키울지는 고르기 나름: MASTERY)
-  expoNeeds: { sushi: 150, shows: 2, ships: 3, mastery: 6 },
+  expoNeeds: { sushi: 150, shows: 2, ships: 3, mastery: 3 },
   // ── 3단계 참치 왕국 ──
   // 정어리 그물: 한 번 던져 catch마리(상자 boxCap마리까지). 기계 빠르기는 1단계 그물 윈치와 같은 자세(던지기·뜨기·끌기·쏟기)
   // 가두리: 먹이 칸 feedCap마리, eat초에 한 마리씩 먹는다. perFish마리를 먹으면 참다랑어 한 마리가 grow초에 자란다(한 번에 하나씩).
@@ -481,16 +479,10 @@ export const ECON = {
     customer: { interval: [1.6, 2.4], want: [2, 4] },
     maxQueue: 9,
     palaceMult: 0.7,
-    // 총애의 상한(장식 세트 수까지)과 레벨당 행차 보상 배율.
+    // 4단계에서 왕을 만족시킬 때마다 오르는 총애의 상한(장식 세트 수까지)과 레벨당 행차 보상 배율.
     royalFavor: { cap: 8, payStep: 0.15 },
-    // 4~6단계 행차의 상차림과 최소 만족 보상.
-    royalMenus: {
-      4: { dishes: { moduum: 6, kimbap: 6 }, base: 450000 },
-      5: { dishes: { whalesteak: 6, canbox: 6 }, base: 750000 },
-      6: { dishes: { otoro: 6, canbox: 6, whalesteak: 6 }, base: 2000000 },
-    },
-    // 4~6단계 간격은 everyParty(놓치면 everyLate), 막힌 행차는 retry초마다 다시 확인한다.
-    royal: { first: 20, every: [100, 130], everyPre: [60, 80], everyParty: [150, 200], everyLate: [160, 210], retry: 5, drive: 4, stay: 75, almost: 15, wants: [12, 16, 20], payMult: 2, tip: 20000, rush: { interval: [0.6, 0.9], want: [2, 4] }, resumeIn: 30, resumeClamp: [5, 200] },
+    // 막힌 행차는 retry초마다 다시 확인한다.
+    royal: { first: 20, every: [100, 130], everyPre: [60, 80], retry: 5, drive: 4, stay: 75, almost: 15, wants: [12, 16, 20], payMult: 2, tip: 20000, rush: { interval: [0.6, 0.9], want: [2, 4] }, resumeIn: 30, resumeClamp: [5, 200] },
     feeder: { carry: 12, speed: 4.2 },
     goldnet: { catch: 8, goldMult: 2.5, cap: 0.6 },
     laserMult: 1.5,
@@ -505,7 +497,7 @@ export const ECON = {
     fullWarn: 2,
   },
   // 대관식(3단계 끝)을 열 조건. otoro: 판 대뱃살 접시, royals: 왕실 만족(다 받은 행차), mastery: 강화 패드 넷의 단계 합
-  coronationNeeds: { otoro: 300, royals: 3, mastery: 12 },
+  coronationNeeds: { otoro: 300, royals: 2, mastery: 6 },
   // 양념 비법은 구이·덮밥에 recipeMult를 곱한다. 요리 매출은 손으로 대는 스테이크 수에 묶인다.
   recipeMult: 1.5,
   grill: { cookTime: 1.2, selfTime: 1.4, inCap: 24, outCap: 16, emptyWarn: 3, fullWarn: 2 },
@@ -535,36 +527,27 @@ export const ECON = {
   padDwell: 0.45,
   festNeeds: { gourmets: 6, orders: 3 },
   rateWindow: 60,
-  // 4단계부터 일반 판매는 요리의 첫 단계와 지금 단계 사이만큼 값을 낮춘다.
-  fade: [1, 1, 0.5, 0.35],
-  dishHome: { steak: 1, skewer: 1, gui: 1, jeon: 1, sushi: 2, crate: 2, otoro: 3, kimbap: 4, moduum: 4, canbox: 5, whalesteak: 5, roast: 6 },
   // 사건 보상은 분당 매출로 올리되 바탕값의 이 배를 넘지 않는다.
   rewardCap: 4,
 };
-// 4·5·6단계 값(조각 파일)
-ECON.party = ECON_PARTY;
-ECON.nation = ECON_NATION;
-ECON.fest = ECON_FEST;
+// 조각 파일의 값
 ECON.whale = ECON_WHALE;
-ECON.ladder = ECON_LADDER;
 ECON.core = ECON_CORE;
-// 없앤 4~6단계 해금 id → 값(game.restore가 옛 저장에서 산 몫·나눠 낸 몫을 돌려준다)
-ECON.retired = { ...RETIRED_PARTY, ...RETIRED_NATION, ...RETIRED_FEST };
 
 // ───────────── 설비 등급(확장용 표) ─────────────
 // 단계가 오를 때마다 1·2단계 설비(stand 두 판매대 · diner 식당 창구 · sushi 초밥 바 · port 수출선)가 등급을 받는다. 한 줄이 한 등급이다.
 //   ids: 그 등급을 주는 해금 · mult: 그 설비 물건 값 배율(앞 등급·강화·황금과 곱한다). game.tierMult(설비)가 가진 등급을 다 곱한다.
-// 3단계는 왕실(임금님의 단골 가게), 4단계는 파티(party), 5단계는 나라(nation), 6단계는 페스티벌(fest) 등급이다.
-// 한 줄에 없는 설비(파티 등급의 port)는 그 등급을 받지 않는다.
-// want(있으면): 그 등급을 받은 설비의 손님이 한 번에 더 사는 수(4단계 파티 등급 '곱빼기'). game.tierWant(설비)가 더한다
-export const TIERS = [{ key: 'royal', stage: 3, name: '왕실', ids: { stand: 'royalstand', diner: 'royaldiner', sushi: 'royalsushi', port: 'royalport' }, mult: ECON.kingdom.supply }, ...TIERS_PARTY, ...TIERS_NATION, ...TIERS_FEST];
+// 3단계는 왕실(임금님의 단골 가게) 등급이다. 한 줄에 없는 설비는 그 등급을 받지 않는다.
+export const TIERS = [{ key: 'royal', stage: 3, name: '왕실', ids: { stand: 'royalstand', diner: 'royaldiner', sushi: 'royalsushi', port: 'royalport' }, mult: ECON.kingdom.supply }];
 
 // 해금표. requires에는 몸으로 기대는 것만 둔다(2번 라인이 있어야 로봇팔 2호, 같은 자리 패드는 앞 것을 산 뒤 등).
-// 바닥에 언제 뜨는지는 step(마디)이 정한다: 지금 마디(안 산 패드가 남은 첫 마디)의 패드 2~3개만 뜨고, 그 마디를 다 사면 다음
+// 바닥에 언제 뜨는지는 step(마디)이 정한다: 지금 마디(안 산 패드가 남은 첫 마디)의 패드 1~3개만 뜨고, 그 마디를 다 사면 다음
 // 마디가 열린다. 각 단계의 끝은 그 단계의 다른 패드를 다 산 뒤 마지막 마디에 혼자 뜬다.
-// 마디 규칙(tests/tree.mjs가 본다): requires는 앞 마디에만 기댄다(한 마디 안의 패드는 어느 순서로 사도 된다), 한 마디 안의
+// 마디 규칙(tests/tree.mjs가 본다): requires는 앞 마디(묶인 것은 제 host까지)에만 기댄다(한 마디 안의 패드는 어느 순서로 사도 된다), 한 마디 안의
 // 패드는 서로 겹치지 않는다. 마디가 다르면 함께 보이지 않으니 지난 마디의 패드 자리를 다시 써도 된다
-// (로봇팔 → 꼬치 화로 → 강철 작살 → 쌍집게 로봇팔 자리는 하나다).
+// (로봇팔 → 꼬치 화로 → 강철 작살 자리는 하나다).
+// in: '<host>' — 제 패드가 없이 host를 살 때 같이 오는 해금(아래 BUNDLES). 패드 하나가 눈에 띄게 많은 것을 바꾸게 묶는다.
+// pad는 새 일꾼이 걸어 나오는 자리(game.padPos)로만 쓴다.
 // 패드 값이 내려가면 저장에서 나눠 낸 돈 중 현재 값을 넘는 몫을 돌려준다(game.restore).
 // 새 조건은 needs(내는 조건)에 둔다.
 // 배열 순서 = 마디 순서(선행 해금이 늘 앞에 온다. navmap·회귀 테스트가 이 순서로 연다).
@@ -585,145 +568,137 @@ export const UNLOCKS = [
   { id: 'skewerA', step: 3, name: '꼬치 화로', desc: `1번 판매대가 꼬치를 팔아요 · 값 ${ECON.skewer.price / ECON.steakPrice}배`, cost: 1200, pad: [-0.8, -5.3], requires: ['armA'], icon: 'skewer' },
   { id: 'laserA', step: 3, name: '레이저 강화', desc: '레이저가 더 빨리 썰어요', cost: 550, pad: [-6.4, -1.3], requires: ['armA'], icon: 'laser' },
   { id: 'boots', step: 3, name: '털장화', desc: '더 빨리 달려요', cost: 600, pad: [-1.6, 0.5], requires: ['armA'], icon: 'boots' },
-  // 마디 4: 캠프가 남쪽으로 넓어진다 · 그물
-  { id: 'expand1', step: 4, name: '캠프 확장', desc: '새 판매대·요리 마당 자리가 생겨요', cost: 1100, pad: [-3.6, 0.8], requires: ['armA'], icon: 'expand' },
+  // 마디 4: 캠프가 남쪽으로 넓어지고 2번 판매대가 같이 선다 · 그물
+  { id: 'expand1', step: 4, name: '캠프 확장', desc: '새 마당에 2번 판매대가 서요', cost: 1100, pad: [-3.6, 0.8], requires: ['armA'], icon: 'expand' },
+  { id: 'tableB', in: 'expand1', name: '2번 판매대', pad: [2.0, 6.6], requires: ['expand1'], icon: 'table' },
   { id: 'netA', step: 4, name: '큰 그물', desc: `밟으면 참치 ${ECON.netCatch}마리를 한꺼번에`, cost: 700, pad: [-6.2, -5.15], requires: ['armA'], icon: 'net' },
-  // 마디 5: 넓어진 마당의 두 번째 판매대와 두 번째 손질 라인
-  { id: 'tableB', step: 5, name: '2번 판매대', desc: '손님 줄이 하나 더', cost: 1300, pad: [2.0, 6.6], requires: ['expand1'], icon: 'table' },
-  { id: 'lineB', step: 5, name: '2번 레이저', desc: '참치를 썰 레이저가 하나 더', cost: 1300, pad: [-4.45, 6.5], requires: ['expand1'], icon: 'line' },
-  // 마디 6: 2번 라인·판매대를 굴리는 셋
-  { id: 'armB', step: 6, name: '로봇팔 2호', desc: '2번 레이저에 참치를 대 줘요', cost: 1600, pad: [-8.9, 8.8], requires: ['lineB'], icon: 'arm2' },
-  // 2번 판매대에도 숯불 화로. 남쪽 마당 가운데 빈터(2번 레이저 북쪽, 홍보 깃발 서쪽)
-  { id: 'skewerB', step: 6, name: '꼬치 화로 2호', desc: `2번 판매대도 꼬치를 팔아요 · 값 ${ECON.skewer.price / ECON.steakPrice}배`, cost: 1800, pad: [-3.4, 4.2], requires: ['tableB'], icon: 'skewer2' },
+  // 마디 5: 넓어진 마당의 두 번째 손질 라인(로봇팔까지) · 2번 판매대 꼬치(홍보 깃발까지) · 요리 마당
+  { id: 'lineB', step: 5, name: '2번 레이저', desc: '로봇팔 2호가 참치를 대 줘요', cost: 1300, pad: [-4.45, 6.5], requires: ['expand1'], icon: 'line' },
+  { id: 'armB', in: 'lineB', name: '로봇팔 2호', pad: [-8.9, 8.8], requires: ['lineB'], icon: 'arm2' },
+  // 남쪽 마당 가운데 빈터(2번 레이저 북쪽, 홍보 깃발 서쪽)
+  { id: 'skewerB', step: 5, name: '꼬치 화로 2호', desc: '2번 판매대도 꼬치를 · 깃발이 손님을 불러요', cost: 1800, pad: [-3.4, 4.2], requires: ['tableB'], icon: 'skewer2' },
+  { id: 'flags', in: 'skewerB', name: '홍보 깃발', pad: [0.9, 4.3], requires: ['tableB'], icon: 'flag' },
+  // 식당 창구가 2번 판매대의 돈 자리와 길을 같이 쓴다
+  { id: 'yard', step: 5, name: '요리 마당', desc: '아래쪽에 그릴과 식당이 열려요', cost: 1800, pad: [-6.8, 8.6], requires: ['tableB'], icon: 'grill' },
+  // 마디 6: 2번 라인·판매대를 굴리는 일꾼 · 두 번째 그물 · 요리 마당 일손(서빙 일꾼과 대형 썰매까지)
   // 요리 마당에서 돌아오는 길이 이 패드를 0.3~0.4초 밟고 지나간다
   { id: 'worker2', step: 6, name: '일꾼 2호', desc: '2번 판매대로 날라 줘요', cost: 1900, pad: [1.0, 9.0], requires: ['lineB', 'tableB'], icon: 'worker2', dwell: 0.6 },
-  // 마디 7: 손님(홍보 깃발) · 요리 마당 · 두 번째 그물
-  // 남쪽 마당 2번 판매대 옆. 본 캠프 ↔ 요리 마당 길목이라 1번 더미 → 그릴 입구 길이 걸음으로 0.48초 밟고 지나간다: 일꾼 2호처럼 0.6초
-  { id: 'flags', step: 7, name: '홍보 깃발', desc: '손님이 더 자주, 더 많이 사요', cost: 1100, pad: [0.9, 4.3], requires: ['tableB'], icon: 'flag', dwell: 0.6 },
-  // 식당 창구가 2번 판매대의 돈 자리와 길을 같이 쓴다
-  { id: 'yard', step: 7, name: '요리 마당', desc: '아래쪽에 그릴과 식당이 열려요', cost: 1800, pad: [-6.8, 8.6], requires: ['tableB'], icon: 'grill' },
-  { id: 'netB', step: 7, name: '큰 그물 2호', desc: '큰 그물 하나 더 · 금빛 물결이 와요', cost: 2800, pad: [-7.5, 4.1], requires: ['lineB'], icon: 'net2' },
-  // 마디 8: 요리 마당 일손 · 대형 썰매
-  { id: 'cook', step: 8, name: '요리사 고용', desc: '요리사가 대신 구워요', cost: 1200, pad: [-6.7, 11.4], requires: ['yard'], icon: 'cook' },
-  { id: 'server', step: 8, name: '서빙 일꾼', desc: '구이를 창구로 날라 줘요', cost: 2400, pad: [-8.9, 11.0], requires: ['yard'], icon: 'server' },
-  // 썰매 자리에 다시 뜬다
-  { id: 'sled2', step: 8, name: '대형 썰매', desc: `${ECON.carryBag}개 → ${ECON.carryBag2}개 들어요`, cost: 3200, pad: [-8.0, 1.2], requires: ['sled', 'expand1'], icon: 'sled2' },
-  // 마디 9: 덮밥 솥(미식가) · 기계 터보 · 양념 비법.
+  { id: 'netB', step: 6, name: '큰 그물 2호', desc: '큰 그물 하나 더 · 금빛 물결이 와요', cost: 2800, pad: [-7.5, 4.1], requires: ['lineB'], icon: 'net2' },
+  { id: 'cook', step: 6, name: '요리사 고용', desc: `요리사와 서빙 일꾼이 와요 · 썰매도 ${ECON.carryBag2}개로`, cost: 1200, pad: [-6.7, 11.4], requires: ['yard'], icon: 'cook' },
+  { id: 'server', in: 'cook', name: '서빙 일꾼', pad: [-8.9, 11.0], requires: ['yard'], icon: 'server' },
+  { id: 'sled2', in: 'cook', name: '대형 썰매', pad: [-8.0, 1.2], requires: ['sled', 'expand1'], icon: 'sled2' },
+  // 마디 7: 덮밥 솥(미식가). 기계 터보와 양념 비법이 같이 와서 온 캠프가 한 번에 빨라지는 마디다.
   // 덮밥 솥은 요리사 패드 자리에 선다. 구이를 밥 위에 올려 덮밥을 내며 저장·통계 열쇠는 jeon이다.
-  { id: 'pot', step: 9, name: '덮밥 솥', desc: `구이 1판 + 밥 → 덮밥 · 축제에 미식가 ${ECON.festNeeds.gourmets}명`, cost: 3000, pad: [-6.7, 11.4], requires: ['cook'], icon: 'pot' },
-  // 레이저 강화 자리에 다시 뜬다. 지금 있는 기계와 나중에 놓는 기계 모두에 붙는다
-  { id: 'turbo', step: 9, name: '기계 터보', desc: '로봇팔·그물·레이저가 다 빨라져요', cost: 2500, pad: [-6.4, -1.3], requires: ['laserA', 'lineB'], icon: 'turbo' },
-  { id: 'recipe', step: 9, name: '양념 비법', desc: '구이·덮밥 값을 절반 더 받아요', cost: 4000, pad: [-8.9, 11.0], requires: ['server'], icon: 'spice' },
-  // 마디 10: 큰 배수 · 화물 썰매
+  { id: 'pot', step: 7, name: '덮밥 솥', desc: `구이 → 덮밥 · 축제에 미식가 ${ECON.festNeeds.gourmets}명 · 기계도 빨라져요`, cost: 3000, pad: [-6.7, 11.4], requires: ['cook'], icon: 'pot' },
+  // 기계 터보는 지금 있는 기계와 나중에 놓는 기계 모두에 붙는다
+  { id: 'turbo', in: 'pot', name: '기계 터보', pad: [-6.4, -1.3], requires: ['laserA', 'lineB'], icon: 'turbo' },
+  { id: 'recipe', in: 'pot', name: '양념 비법', pad: [-8.9, 11.0], requires: ['server'], icon: 'spice' },
+  // 마디 8: 큰 배수 · 화물 썰매
   // 캠프 확장이 있던 자리
-  { id: 'premium', step: 10, name: '황금 레이저', desc: `파는 값이 다 ${ECON.premiumMult}배로 올라요`, cost: 6500, pad: [-3.6, 0.8], requires: ['turbo'], icon: 'premium' },
-  // 썰매 자리에 한 번 더: 탑 셋을 싣는 화물 썰매
+  { id: 'premium', step: 8, name: '황금 레이저', desc: `파는 값이 다 ${ECON.premiumMult}배로 올라요`, cost: 6500, pad: [-3.6, 0.8], requires: ['turbo'], icon: 'premium' },
+  // 썰매 자리에 다시 뜬다: 탑 셋을 싣는 화물 썰매
   // 화물 썰매부터 종류를 섞어 싣는다(game.interact, stack.js mixed).
-  { id: 'sled3', step: 10, name: '화물 썰매', desc: `${ECON.carryBag2}개 → ${ECON.carryBag3}개 · 종류를 섞어 실어요`, cost: 4200, pad: [-8.0, 1.2], requires: ['sled2'], icon: 'sled3' },
-  // 마디 11은 1단계 끝이다. 다른 1단계 패드를 다 산 뒤 혼자 뜬다.
+  { id: 'sled3', step: 8, name: '화물 썰매', desc: `${ECON.carryBag2}개 → ${ECON.carryBag3}개 · 종류를 섞어 실어요`, cost: 4200, pad: [-8.0, 1.2], requires: ['sled2'], icon: 'sled3' },
+  // 마디 9는 1단계 끝이다. 다른 1단계 패드를 다 산 뒤 혼자 뜬다.
   // needs는 돈 외에 채울 조건이다(game.padOpen). 황금 레이저를 산 옛 저장은 game.prepWaived로 이 조건을 면제받는다.
   // 그 판에서는 요리 마당을 열기 전이나 남은 마디가 있을 때도 축제 패드가 보인다(game.reqsMet, game.stepShown).
-  { id: 'festival', step: 11, name: '참치 축제', desc: '여기서 축제를 열면 1단계 끝!', cost: 25000, pad: [0.4, 1.6], requires: ['yard'], icon: 'festival', needs: ECON.festNeeds },
+  { id: 'festival', step: 9, name: '참치 축제', desc: '여기서 축제를 열면 1단계 끝!', cost: 25000, pad: [0.4, 1.6], requires: ['yard'], icon: 'festival', needs: ECON.festNeeds },
   // ── 2단계: 부두 시장(축제 뒤) ──
   // 새 자리(부두·시장)는 초밥 장사 한 줄기만 두고, 나머지는 1단계 설비가 제자리에서 올라간다(양념 꼬치·주방 보조·쌍집게 로봇팔·강철 작살):
-  // 새 지도는 시장과 항구뿐이고 나머지는 제자리 업그레이드다. 업그레이드 패드는 그 설비 곁(지난 마디의 패드 자리)에 뜬다
-  // 마디 12: 시장 열기
-  { id: 'market', step: 12, name: '부두 시장', desc: '바닷가 부두와 시장이 열려요', cost: 8000, pad: [5.2, -6.7], requires: ['festival'], icon: 'sign' },
-  // 마디 13: 초밥 바 · 요리 마당이 손 없이 돈다(주방 보조·덮밥 일꾼).
-  // 시장으로 떠나도 요리 마당이 저절로 구이를 대고 덮밥을 나르게 마당 일손을 초밥 바와 같은 마디에 둔다.
-  { id: 'sushi', step: 13, name: '초밥 바', desc: `스테이크 1장 → 초밥 $${ECON.sushi.price}`, cost: 9000, pad: [27.2, -4.85], requires: ['market'], icon: 'sushi' },
-  // 주방 보조: 서빙 일꾼 자리에 뜬다(2번 더미 → 그릴 입구를 대신 나른다)
-  { id: 'prep', step: 13, name: '주방 보조', desc: '스테이크를 그릴에 넣어 줘요', cost: 6000, pad: [-8.9, 11.0], requires: ['cook', 'market'], icon: 'prep' },
-  // 덮밥 일꾼은 요리 마당 패드가 있던 마당 어귀에 뜬다. 주방 보조 패드와 겹치지 않는다.
-  { id: 'bowl', step: 13, name: '덮밥 일꾼', desc: '구이는 솥에, 덮밥은 창구로 날라 줘요', cost: 7000, pad: [-6.8, 8.6], requires: ['pot', 'market'], icon: 'bowl' },
-  // 마디 14: 초밥 장인 · 해체쇼 무대 · 두 판매대 꼬치가 올라간다(홍보 깃발 자리, 2번 판매대 곁).
+  // 새 지도는 시장과 항구뿐이고 나머지는 제자리 업그레이드다. 제자리로 올라가는 것은 새 장사의 패드에 묶여 같이 온다
+  // 마디 10: 시장 열기
+  { id: 'market', step: 10, name: '부두 시장', desc: '바닷가 부두와 시장이 열려요', cost: 8000, pad: [5.2, -6.7], requires: ['festival'], icon: 'sign' },
+  // 마디 11: 초밥 바 · 해체쇼 무대. 초밥 바를 사면 요리 마당이 손 없이 돈다(주방 보조·덮밥 일꾼):
+  // 시장으로 떠나도 요리 마당이 저절로 구이를 대고 덮밥을 나르게 한다.
+  { id: 'sushi', step: 11, name: '초밥 바', desc: `스테이크 1장 → 초밥 $${ECON.sushi.price} · 요리 마당은 일꾼들이 맡아요`, cost: 9000, pad: [27.2, -4.85], requires: ['market'], icon: 'sushi' },
+  // 주방 보조(2번 더미 → 그릴 입구) · 덮밥 일꾼(구이 → 솥, 덮밥 → 창구)
+  { id: 'prep', in: 'sushi', name: '주방 보조', pad: [-8.9, 11.0], requires: ['cook', 'market'], icon: 'prep' },
+  { id: 'bowl', in: 'sushi', name: '덮밥 일꾼', pad: [-6.8, 8.6], requires: ['pot', 'market'], icon: 'bowl' },
+  { id: 'stage', step: 11, name: '해체쇼 무대', desc: '대왕 참치를 무대에서 · 팁이 쏟아져요', cost: 7000, pad: [7.6, -6.7], requires: ['market'], icon: 'saw' },
+  // 마디 12: 초밥 장인(양념 꼬치까지) · 초밥 재료 라인(일꾼 3호·나눔 일꾼까지)
   // 초밥 장인을 일찍 열어 플레이어가 도마 발판을 지키는 시간을 줄이고 주문·요리 마당도 돌볼 수 있게 한다.
-  { id: 'chef', step: 14, name: '초밥 장인', desc: '장인이 대신 초밥을 썰어요', cost: 8000, pad: [24.2, -6.6], requires: ['sushi'], icon: 'cook' },
-  { id: 'stage', step: 14, name: '해체쇼 무대', desc: '대왕 참치를 무대에서 · 팁이 쏟아져요', cost: 7000, pad: [7.6, -6.7], requires: ['market'], icon: 'saw' },
-  { id: 'sauce', step: 14, name: '양념 꼬치', desc: '두 판매대 꼬치 값을 절반 더 받아요', cost: 5000, pad: [0.9, 4.3], requires: ['skewerA', 'skewerB', 'market'], icon: 'sauce' },
-  // 마디 15: 초밥 재료 라인 · 작살이 올라간다(작살 발판 곁, 로봇팔 자리)
+  { id: 'chef', step: 12, name: '초밥 장인', desc: '장인이 대신 썰어요 · 꼬치에도 새 양념을', cost: 8000, pad: [24.2, -6.6], requires: ['sushi'], icon: 'cook' },
+  { id: 'sauce', in: 'chef', name: '양념 꼬치', pad: [0.9, 4.3], requires: ['skewerA', 'skewerB', 'market'], icon: 'sauce' },
   // 3번 손질대는 2번 레이저도 먼저(라인은 번호 자리로 산다: game.lines[1]이 비면 라인을 도는 곳마다 빈칸을 밟는다)
-  { id: 'lineC', step: 15, name: '3번 레이저', desc: '로봇팔 3호가 참치를 대 줘요', cost: 7500, pad: [15.6, -5.3], requires: ['market', 'lineB'], icon: 'line3' },
-  { id: 'harpoon2', step: 15, name: '강철 작살', desc: `빠르고 가끔 황금 · 대왕 참치를 ${ECON.giant.hits2}번에 잡아요`, cost: 4000, pad: [-0.8, -5.3], requires: ['market'], icon: 'harpoon' },
-  // 마디 16: 초밥 재료 일꾼 · 관광 썰매 · 로봇팔 셋이 올라간다(로봇팔 자리). 일꾼 3호와 쌍집게는 3번 손질대(마디 15) 뒤다
+  { id: 'lineC', step: 12, name: '3번 레이저', desc: '로봇팔 3호와 나르는 일꾼 둘이 와요', cost: 7500, pad: [15.6, -5.3], requires: ['market', 'lineB'], icon: 'line3' },
+  { id: 'worker3', in: 'lineC', name: '일꾼 3호', pad: [21.7, -6.6], requires: ['lineC', 'sushi'], icon: 'worker3' },
+  // 마디 13: 작살과 로봇팔이 올라간다(작살 발판 곁, 로봇팔 자리) · 관광 썰매
   // 관광 썰매·박람회 패드는 시장 남쪽 울타리(z -1.9)에서 1.4 떨어뜨린다: 더 붙이면 통나무가 패드 아랫단 값을 가린다(45° 화면)
-  { id: 'worker3', step: 16, name: '일꾼 3호', desc: '스테이크를 초밥 재료 칸으로 날라 줘요', cost: 6000, pad: [21.7, -6.6], requires: ['lineC', 'sushi'], icon: 'worker3' },
-  { id: 'tour', step: 16, name: '관광 썰매', desc: '관광객이 몰려와 초밥을 잔뜩 사요', cost: 12000, pad: [24.7, -3.5], requires: ['sushi'], icon: 'truck' },
-  { id: 'twin', step: 16, name: '쌍집게 로봇팔', desc: '로봇팔 셋이 다 빨라져요', cost: 9000, pad: [-0.8, -5.3], requires: ['armB', 'lineC'], icon: 'twin' },
+  { id: 'harpoon2', step: 13, name: '강철 작살', desc: `대왕 참치를 ${ECON.giant.hits2}번에 · 로봇팔도 다 빨라져요`, cost: 4000, pad: [-0.8, -5.3], requires: ['market'], icon: 'harpoon' },
+  { id: 'twin', in: 'harpoon2', name: '쌍집게 로봇팔', pad: [-0.8, -5.3], requires: ['armB', 'lineC'], icon: 'twin' },
+  { id: 'tour', step: 13, name: '관광 썰매', desc: '관광객이 몰려와 초밥을 잔뜩 사요', cost: 12000, pad: [24.7, -3.5], requires: ['sushi'], icon: 'truck' },
   // ── 2단계 항구(두 번째 지도 확장, HARBOR): 수출 사슬(포장대 → 상자 → 수출선)과 그 일손 ──
-  // 마디 17: 항구 열기(시장처럼 혼자). 패드는 부두가 붙을 시장 북쪽 가장자리(3번 더미 → 초밥 재료 길 북쪽). 3번 더미 탑이 45° 화면에서
+  // 마디 14: 항구 열기(시장처럼 혼자, 포장대까지). 패드는 부두가 붙을 시장 북쪽 가장자리(3번 더미 → 초밥 재료 길 북쪽). 3번 더미 탑이 45° 화면에서
   // 북북동쪽으로 제 키만큼 가리는 자리(x 21.3까지)를 비킨다. 시장 서쪽 입구 → 초밥 재료 칸으로 곧장 가는 길이 패드 남쪽 끝을 지날 수 있어
   // 길목 패드처럼 0.6초 서 있어야 돈이 들어간다.
-  { id: 'harbor', step: 17, name: '항구', desc: '시장 북쪽 바다에 부두가 생겨요', cost: 40000, pad: [22.6, -7.0], requires: ['market'], icon: 'anchor', dwell: 0.6 },
-  // 마디 18: 포장대(패드 자리에 선다: 3번 더미 북쪽) · 수출선(패드가 싣는 칸 자리) · 포장 일꾼
-  { id: 'packer', step: 18, name: '포장대', desc: `스테이크 ${ECON.packer.pack}장 → 상자 1개`, cost: 28000, pad: [22.2, -9.0], requires: ['harbor'], icon: 'crate' },
-  { id: 'ship', step: 18, name: '수출선', desc: '배가 와서 상자를 비싸게 사 가요', cost: 36000, pad: [26.0, -11.2], requires: ['harbor'], icon: 'ship' },
-  // 포장 일꾼(3번 더미 → 쟁반, 패드는 3번 더미 북서쪽: 탑 그늘과 레이저 링을 비킨다. 시장 입구 → 초밥 재료 칸 길이 지날 수 있어 0.6초).
-  // 회전 초밥이 초밥 손님을 늘리기 전에 포장 일꾼을 둬 3번 더미의 스테이크를 포장대에도 댄다.
-  { id: 'packhand', step: 18, name: '포장 일꾼', desc: '3번 더미 → 포장대 쟁반', cost: 150000, pad: [16.9, -6.9], requires: ['harbor', 'lineC'], icon: 'packhand', dwell: 0.6 },
-  // 마디 19: 항구 크레인(선반 → 배, 패드 자리에 선다: 부두 서북쪽, 선반 → 싣는 칸 길 서쪽) · 캠프 조 승진(core6.js) · 회전 초밥
-  { id: 'crane', step: 19, name: '항구 크레인', desc: '상자를 배에 실어 줘요', cost: 70000, pad: [23.2, -11.2], requires: ['packer', 'ship'], icon: 'crane' },
+  { id: 'harbor', step: 14, name: '항구', desc: '북쪽 바다에 부두와 포장대가 생겨요', cost: 40000, pad: [22.6, -7.0], requires: ['market'], icon: 'anchor', dwell: 0.6 },
+  { id: 'packer', in: 'harbor', name: '포장대', pad: [22.2, -9.0], requires: ['harbor'], icon: 'crate' },
+  // 마디 15: 수출선(패드가 싣는 칸 자리. 포장 일꾼까지) · 회전 초밥
+  { id: 'ship', step: 15, name: '수출선', desc: '배가 와서 상자를 비싸게 사 가요', cost: 36000, pad: [26.0, -11.2], requires: ['harbor'], icon: 'ship' },
+  // 회전 초밥이 초밥 손님을 늘릴 때 포장 일꾼이 같이 와 3번 더미의 스테이크를 포장대에도 댄다.
+  { id: 'packhand', in: 'ship', name: '포장 일꾼', pad: [16.9, -6.9], requires: ['harbor', 'lineC'], icon: 'packhand' },
   // 회전 초밥은 관광 썰매 패드 자리에 뜬다. 항구 큰길과 초밥 강화 패드를 비킨다.
-  { id: 'belt', step: 19, name: '회전 초밥', desc: '장인이 더 빨리 · 손님이 더 자주 와요', cost: 50000, pad: [24.7, -3.5], requires: ['chef'], icon: 'belt' },
-  // 마디 20: 2단계 끝. 다른 2단계 패드를 다 산 뒤 혼자 뜬다(조건: 초밥·해체쇼·가득 실은 수출선·강화 단계)
+  { id: 'belt', step: 15, name: '회전 초밥', desc: '장인이 더 빨리 · 손님이 더 자주 와요', cost: 50000, pad: [24.7, -3.5], requires: ['chef'], icon: 'belt' },
+  // 마디 16: 항구 크레인(선반 → 배, 패드 자리에 선다: 부두 서북쪽, 선반 → 싣는 칸 길 서쪽) · 캠프 조 승진(core6.js)까지
+  { id: 'crane', step: 16, name: '항구 크레인', desc: '상자를 배에 실어 줘요 · 캠프 일꾼도 승진해요', cost: 70000, pad: [23.2, -11.2], requires: ['packer', 'ship'], icon: 'crane' },
+  // 마디 17: 2단계 끝. 다른 2단계 패드를 다 산 뒤 혼자 뜬다(조건: 초밥·해체쇼·가득 실은 수출선·강화 단계)
   // 박람회 값은 조건을 다 채운 뒤 돈만 모으는 시간이 길어지지 않게 잡는다.
-  { id: 'expo', step: 20, name: '참치 박람회', desc: '여기서 박람회를 열면 2단계 끝!', cost: 140000, pad: [22.3, -3.5], requires: ['sushi', 'stage'], icon: 'lighthouse', needs: ECON.expoNeeds },
+  { id: 'expo', step: 17, name: '참치 박람회', desc: '여기서 박람회를 열면 2단계 끝!', cost: 140000, pad: [22.3, -3.5], requires: ['sushi', 'stage'], icon: 'lighthouse', needs: ECON.expoNeeds },
   // ── 3단계: 참치 왕국(박람회 뒤, 서쪽 섬) ──
-  // 마디 21: 왕국 열기. 박람회 패드 곁(시장 동쪽 끝)에 보통 패드로 뜬다. 사면 서쪽 바다에서 섬나라가 솟고 다리가 놓인다.
-  // 첫 고래는 정어리 그물·가두리 1호·시장 조 승진을 다 사서 ECON.whale.gateStep이 열리고 firstDelay초가 지나면 온다.
-  { id: 'kingdom', step: 21, name: '참치 왕국', desc: '섬나라로 가는 다리를 놓아요', cost: 15000, pad: [24.9, -3.5], requires: ['expo'], icon: 'crown' },
-  // 마디 22: 정어리 그물(패드 자리가 발판) · 가두리 1호(부잔교가 시작하는 마루 남쪽 끝)
-  { id: 'sardine', step: 22, name: '정어리 그물', desc: '발판을 밟으면 정어리를 퍼 올려요', cost: 20000, pad: [-28.6, -5.45], requires: ['kingdom'], icon: 'sardine' },
-  { id: 'pen', step: 22, name: '가두리 1호', desc: `정어리 ${ECON.kingdom.perFish}마리 → 참다랑어 1마리`, cost: 30000, pad: [-30.6, 3.95], requires: ['kingdom'], icon: 'pen' },
-  // 왕국이 열리면 캠프 전체가 한 단계 올라간다: 섬 사슬 사이사이에 1·2단계 설비의 왕실 등급(값이 오르고 돈이 저절로 들어온다)과
-  // 제자리 업그레이드(쾌속 썰매·황금 그물·플라즈마 레이저)가 한 마디에 하나씩 끼어 있다. 왕실 등급 패드는 그 설비 곁에 뜬다.
-  // 마디 23: 대뱃살 바(해체대 + 카운터 + 귀족 손님) · 쾌속 썰매(썰매 자리) · 왕실 항구(부두 가운데: 선반 → 싣는 칸 큰길 동쪽, 수출 돈다발 서쪽.
-  // 선반 → 수출 돈다발 길이 패드를 지난다: 0.6초). 왕실 등급은 섬에서 먼 설비부터 산다(항구 → 시장 → 판매대 → 식당): 섬에서 가장 먼 돈부터
-  // 저절로 들어와야 다리를 건너 돈 주우러 가는 걸음이 일찍 준다.
-  { id: 'omakase', step: 23, name: '대뱃살 바', desc: `참다랑어 1마리 → 대뱃살 ${ECON.kingdom.plates}접시`, cost: 81000, pad: [-30.4, 2.2], requires: ['pen'], icon: 'omakase' },
-  { id: 'dogsled', step: 23, name: '쾌속 썰매', desc: `${ECON.kingdom.carryBag4}개 들고 더 빨리 달려요`, cost: 63000, pad: [-8.0, 1.2], requires: ['sled3', 'kingdom'], icon: 'sled4', dwell: 0.6 },
-  { id: 'royalport', step: 23, name: '왕실 항구', desc: `임금님 단골 · 상자 값 ${ECON.kingdom.supply.port}배, 돈은 저절로`, cost: 112000, pad: [26.3, -9.2], requires: ['ship', 'kingdom'], icon: 'royalport', dwell: 0.6 },
-  // 마디 24: 해체 장인(해체 발판 곁) · 가두리 2호 · 왕실 행차(썰매가 서는 자리). 행차는 궁전이 없어도 온다: 왕의 썰매는 왕국을 열 때
-  // 서는 성문(궁전 터 문)에서 나온다. 대뱃살을 받을 대뱃살 바가 필요하다.
-  { id: 'cutter', step: 24, name: '해체 장인', desc: '장인이 대신 참다랑어를 해체해요', cost: 110000, pad: [-27.5, 0.9], requires: ['omakase'], icon: 'cutter' },
-  { id: 'pen2', step: 24, name: '가두리 2호', desc: '가두리가 하나 더 생겨요', cost: 130000, pad: [-26.4, 3.95], requires: ['pen'], icon: 'pen2' },
-  { id: 'royal', step: 24, name: '왕실 행차', desc: '임금님이 대뱃살을 맛보러 와요', cost: 170000, pad: [-32.6, -1.6], requires: ['omakase'], icon: 'royal' },
-  // 마디 25: 정어리 배(그물 서쪽) · 황금 그물(1단계 큰 그물 자리) · 왕실 초밥 바(관광 썰매·회전 초밥 패드가 있던 자리).
-  // 초밥 바를 올리면 시장 돈다발 둘(초밥 바·해체쇼 무대)이 다 저절로 들어온다.
+  // 마디 18: 왕국 열기. 박람회 패드 곁(시장 동쪽 끝)에 보통 패드로 뜬다. 사면 서쪽 바다에서 섬나라가 솟고 다리가 놓인다.
+  // 첫 고래는 정어리 그물·가두리 1호를 다 사서 ECON.whale.gateStep이 열리고 firstDelay초가 지나면 온다. 시장 조 승진(core6.js)이 같이 온다.
+  { id: 'kingdom', step: 18, name: '참치 왕국', desc: '섬나라로 가는 다리를 놓아요', cost: 15000, pad: [24.9, -3.5], requires: ['expo'], icon: 'crown' },
+  // 마디 19: 정어리 그물(패드 자리가 발판) · 가두리 1호(부잔교가 시작하는 마루 남쪽 끝)
+  { id: 'sardine', step: 19, name: '정어리 그물', desc: '발판을 밟으면 정어리를 퍼 올려요', cost: 20000, pad: [-28.6, -5.45], requires: ['kingdom'], icon: 'sardine' },
+  { id: 'pen', step: 19, name: '가두리 1호', desc: `정어리 ${ECON.kingdom.perFish}마리 → 참다랑어 1마리`, cost: 30000, pad: [-30.6, 3.95], requires: ['kingdom'], icon: 'pen' },
+  // 마디 20: 대뱃살 바(해체대 + 카운터 + 귀족 손님) · 쾌속 썰매(썰매 자리) · 왕실 단골(부두 가운데: 선반 → 싣는 칸 큰길 동쪽, 수출 돈다발 서쪽.
+  // 선반 → 수출 돈다발 길이 패드를 지난다: 0.6초). 왕실 단골은 앞 단계 설비 넷(항구·초밥 바·두 판매대·식당)의 왕실 등급을 한 번에 준다:
+  // 값이 오르고 돈이 저절로 들어와서, 섬에서 다리를 건너 돈 주우러 가는 걸음이 없어진다.
+  { id: 'omakase', step: 20, name: '대뱃살 바', desc: `참다랑어 1마리 → 대뱃살 ${ECON.kingdom.plates}접시`, cost: 81000, pad: [-30.4, 2.2], requires: ['pen'], icon: 'omakase' },
+  { id: 'dogsled', step: 20, name: '쾌속 썰매', desc: `${ECON.kingdom.carryBag4}개 들고 더 빨리 달려요`, cost: 63000, pad: [-8.0, 1.2], requires: ['sled3', 'kingdom'], icon: 'sled4', dwell: 0.6 },
+  { id: 'royalport', step: 20, name: '왕실 단골', desc: '캠프·시장·항구 값이 올라요 · 돈은 저절로', cost: 112000, pad: [26.3, -9.2], requires: ['ship', 'kingdom'], icon: 'royalport', dwell: 0.6 },
+  { id: 'royalsushi', in: 'royalport', name: '왕실 초밥 바', pad: [24.7, -3.5], requires: ['sushi', 'kingdom'], icon: 'royalsushi' },
+  { id: 'royalstand', in: 'royalport', name: '왕실 판매대', pad: [1.9, 3.85], requires: ['tableB', 'kingdom'], icon: 'royalstand' },
+  { id: 'royaldiner', in: 'royalport', name: '왕실 식당', pad: [0.85, 13.4], requires: ['yard', 'kingdom'], icon: 'royaldiner' },
+  // 마디 21: 해체 장인(해체 발판 곁. 가두리 2호까지) · 왕실 행차(썰매가 서는 자리. 얼음 궁전까지). 대뱃살을 받을 대뱃살 바가 필요하다.
+  { id: 'cutter', step: 21, name: '해체 장인', desc: '장인이 대신 해체해요 · 가두리도 하나 더', cost: 110000, pad: [-27.5, 0.9], requires: ['omakase'], icon: 'cutter' },
+  { id: 'pen2', in: 'cutter', name: '가두리 2호', pad: [-26.4, 3.95], requires: ['pen'], icon: 'pen2' },
+  { id: 'royal', step: 21, name: '왕실 행차', desc: '궁전이 다시 서고 임금님이 맛보러 와요', cost: 170000, pad: [-32.6, -1.6], requires: ['omakase'], icon: 'royal' },
+  { id: 'palace', in: 'royal', name: '얼음 궁전', pad: [-36.1, -1.6], requires: ['omakase'], icon: 'palace' },
+  // 마디 22: 정어리 배(그물 서쪽. 먹이 일꾼까지) · 황금 그물(1단계 큰 그물 자리. 플라즈마 레이저까지) · 황금 가두리(두 가두리 사이 마루 끝)
   // 정어리 배는 그물을 저절로 돌려 플레이어가 그물 발판을 지키는 시간을 줄인다.
-  { id: 'boat', step: 25, name: '정어리 배', desc: '그물이 발판 없이 돌아요', cost: 180000, pad: [-31.8, -5.6], requires: ['sardine'], icon: 'boat' },
-  { id: 'goldnet', step: 25, name: '황금 그물', desc: `한 번에 ${ECON.kingdom.goldnet.catch}마리 · 금빛 물결 때는 혼자 던져요`, cost: 100000, pad: [-6.2, -5.15], requires: ['netA', 'netB', 'kingdom'], icon: 'goldnet' },
-  { id: 'royalsushi', step: 25, name: '왕실 초밥 바', desc: `임금님 단골 · 초밥 값 ${ECON.kingdom.supply.sushi}배, 시장 돈은 저절로`, cost: 130000, pad: [24.7, -3.5], requires: ['sushi', 'kingdom'], icon: 'royalsushi', dwell: 0.6 },
-  // 마디 26: 황금 가두리(두 가두리 사이 마루 끝) · 플라즈마 레이저(레이저 강화 자리) · 왕실 판매대(두 판매대 사이 동쪽 울타리 곁: 주문 칸 남쪽,
-  // 2번 판매대 내려놓는 칸 북쪽. 남쪽 마당 통(3.45, 4.25)을 비킨다). 식당 돈도 2번 판매대 돈 자리에 쌓여서(KITCHEN.counter.cashTable)
-  // 판매대를 올리면 식당 돈까지 저절로 들어온다
-  { id: 'goldpen', step: 26, name: '황금 가두리', desc: '빨리 자라고 가끔 황금 참다랑어', cost: 380000, pad: [-28.5, 3.95], requires: ['pen', 'pen2'], icon: 'goldpen' },
-  { id: 'plasma', step: 26, name: '플라즈마 레이저', desc: `레이저 셋이 ${ECON.kingdom.laserMult}배 빨라요`, cost: 110000, pad: [-6.4, -1.3], requires: ['laserA', 'lineB', 'kingdom'], icon: 'plasma', dwell: 0.6 },
-  { id: 'royalstand', step: 26, name: '왕실 판매대', desc: `임금님 단골 · 두 판매대 값 ${ECON.kingdom.supply.stand}배, 돈은 저절로`, cost: 160000, pad: [1.9, 3.85], requires: ['tableB', 'kingdom'], icon: 'royalstand', dwell: 0.6 },
-  // 마디 27: 먹이 일꾼(정어리 상자 남쪽) · 얼음 궁전(궁전 문 앞) · 왕실 식당(식당 창구
-  // 내려놓는 칸 서쪽, 구이 강화 패드 남쪽. 솥 출구 → 창구 길(덮밥 일꾼 몫)이 패드 남쪽을 지난다: 길목 패드처럼 0.6초)
-  { id: 'feeder', step: 27, name: '먹이 일꾼', desc: '정어리를 가두리에 날라 줘요', cost: 250000, pad: [-25.6, -3.9], requires: ['sardine', 'pen'], icon: 'feeder' },
-  { id: 'palace', step: 27, name: '얼음 궁전', desc: '궁전을 다시 세워요 · 귀족이 더 자주 와요', cost: 75000, pad: [-36.1, -1.6], requires: ['omakase'], icon: 'palace' },
-  { id: 'royaldiner', step: 27, name: '왕실 식당', desc: `임금님 단골 · 구이·덮밥·팁 ${ECON.kingdom.supply.diner}배`, cost: 210000, pad: [0.85, 13.4], requires: ['yard', 'kingdom'], icon: 'royaldiner', dwell: 0.6 },
-  // 마디 28: 3단계 끝. 다른 3단계 패드를 다 산 뒤 혼자 뜬다(조건: 대뱃살·왕실 만족·강화 단계)
-  { id: 'coronation', step: 28, name: '대관식', desc: '임금님이 왕관을 물려줘요 · 3단계 끝!', cost: 755000, pad: [-27.4, -1.6], requires: ['omakase', 'royal'], icon: 'coronation', needs: ECON.coronationNeeds },
-  // ── 4단계 참치 파티(마디 29~36), 5단계 참치 나라(37~44), 6단계 참치 페스티벌(45~52): 조각 파일 ──
-  ...UNLOCKS_PARTY,
-  ...UNLOCKS_NATION,
-  ...UNLOCKS_FEST,
+  { id: 'boat', step: 22, name: '정어리 배', desc: '그물이 저절로 돌고 먹이 일꾼이 날라 줘요', cost: 180000, pad: [-31.8, -5.6], requires: ['sardine'], icon: 'boat' },
+  { id: 'feeder', in: 'boat', name: '먹이 일꾼', pad: [-25.6, -3.9], requires: ['sardine', 'pen'], icon: 'feeder' },
+  { id: 'goldnet', step: 22, name: '황금 그물', desc: `한 번에 ${ECON.kingdom.goldnet.catch}마리 · 레이저 셋도 ${ECON.kingdom.laserMult}배 빨라요`, cost: 100000, pad: [-6.2, -5.15], requires: ['netA', 'netB', 'kingdom'], icon: 'goldnet' },
+  { id: 'plasma', in: 'goldnet', name: '플라즈마 레이저', pad: [-6.4, -1.3], requires: ['laserA', 'lineB', 'kingdom'], icon: 'plasma' },
+  { id: 'goldpen', step: 22, name: '황금 가두리', desc: '빨리 자라고 가끔 황금 참다랑어', cost: 320000, pad: [-28.5, 3.95], requires: ['pen', 'pen2'], icon: 'goldpen' },
+  // 마디 23: 3단계 끝. 다른 3단계 패드를 다 산 뒤 혼자 뜬다(조건: 대뱃살·왕실 만족·강화 단계)
+  { id: 'coronation', step: 23, name: '대관식', desc: '임금님이 왕관을 물려줘요 · 3단계 끝!', cost: 600000, pad: [-27.4, -1.6], requires: ['omakase', 'royal'], icon: 'coronation', needs: ECON.coronationNeeds },
+  // ── 4단계 참치랜드(마디 24~28): 조각 파일 ──
+  ...UNLOCKS_LAND,
 ];
-// core6.js의 해금(나눔 일꾼·캠프 조 승진·시장 조 승진)은 제 마디 자리에 끼운다.
-// 배열 순서가 마디 순서다(같은 마디의 맨 뒤). 마디표·단계 묶음은 이 뒤에 센다
-for (const u of UNLOCKS_CORE6) {
-  const i = UNLOCKS.findIndex((v) => v.step > u.step);
-  UNLOCKS.splice(i < 0 ? UNLOCKS.length : i, 0, u);
-}
+// core6.js의 해금(나눔 일꾼·캠프 조 승진·시장 조 승진)은 같이 오는 해금(in) 바로 뒤에 끼운다.
+for (const u of UNLOCKS_CORE6) UNLOCKS.splice(UNLOCKS.findIndex((v) => v.id === u.in) + 1, 0, u);
 
-// 마디표: STEPS[n - 1] = n번째 마디의 해금 id들(배열 순서). LAST_STEP1 = 1단계 끝(축제) 마디.
+// 묶음(in): 제 패드가 없고, 묶인 해금(host)을 사는 순간 같이 온다(game.grantBundled). 마디는 host와 같고 값은 0이다.
+// requires는 몸으로 기대는 것만 둔다(옛 저장은 host 없이 묶인 것만 가진 판이 있다: 그 판도 가진 것을 잃지 않는다).
+// 상태·저장·겉모습은 여느 해금과 같다(game.unlocked에 들어간다). 센 수·마디표·계획 화면·추천에서만 뺀다.
+for (const u of UNLOCKS) {
+  if (!u.in) continue;
+  const host = UNLOCKS.find((v) => v.id === u.in);
+  u.step = host.step;
+  u.cost = 0;
+  u.desc = '';
+}
+// host 해금 id → 같이 오는 해금 id들
+export const BUNDLES = {};
+for (const u of UNLOCKS) if (u.in) (BUNDLES[u.in] = BUNDLES[u.in] || []).push(u.id);
+
+// 마디표: STEPS[n - 1] = n번째 마디의 해금 id들(배열 순서, 묶여 오는 것은 뺀다). LAST_STEP1 = 1단계 끝(축제) 마디.
 // 빈 마디는 빈 목록에 두고 다 산 것으로 친다.
 export const STEPS = (() => {
   const out = [];
-  for (const u of UNLOCKS) (out[u.step - 1] = out[u.step - 1] || []).push(u.id);
+  for (const u of UNLOCKS) if (!u.in) (out[u.step - 1] = out[u.step - 1] || []).push(u.id);
   for (let i = 0; i < out.length; i++) if (!out[i]) out[i] = [];
   return out;
 })();
@@ -741,40 +716,27 @@ export const STAGE3_IDS = new Set(UNLOCKS.filter((u) => u.step > LAST_STEP2 && u
 // ───────────── 단계 표 ─────────────
 // 단계 번호(n), 이름(name), 끝(finale) 해금, 문(door) 해금, 이 기기 최고 기록 키(bestKey), 완성 카드(card), 소문 한 줄(rumor)을 둔다.
 // 끝을 연 시각 통계(timeStat), 끝 장사 안내 이름(post), 끝 잔치 이름(fest), 첫 화면 한 줄(first)도 둔다.
-// 4~6단계는 카드 내용(cardSpec), 알림 말(text), 준비 여부(ready)도 둔다. 단계 끝 처리·카드·기록·계획 화면이 이 표를 읽는다.
-// key는 그 단계 모듈의 열쇠(src/stages.js registerStage)이자 HUD 사건 딱지(ev4~ev6)·저장 칸(mods[key])의 이름이다
+// 4단계는 카드 내용(cardSpec), 알림 말(text), 준비 여부(ready)도 둔다. 단계 끝 처리·카드·기록·계획 화면이 이 표를 읽는다.
+// key는 그 단계 모듈의 열쇠(src/stages.js registerStage)이자 저장 칸(mods[key])의 이름이다. HUD 사건 딱지는 ev<단계 번호>다
 export const STAGES = [
   { n: 1, key: 'camp', name: '참치 캠프', fest: '참치 축제', finale: 'festival', door: null, bestKey: null, card: 'finale', rumor: '소문이 바닷가 마을까지 퍼졌어요', timeStat: 'festTime', post: '축제', first: null },
   { n: 2, key: 'market', name: '부두 시장', fest: '참치 박람회', finale: 'expo', door: 'market', bestKey: 'tuna-camp-best-v5', card: 'finale2', rumor: '소문이 섬나라 임금님 귀에 들어갔어요', timeStat: 'expoTime', post: '박람회', first: null },
-  { n: 3, key: 'kingdom', name: '참치 왕국', fest: '대관식', finale: 'coronation', door: 'kingdom', bestKey: 'tuna-camp-best3-v1', card: 'finale3', rumor: '참치 왕 즉위 파티 소문에 이웃 마을이 몰려와요', timeStat: 'coroTime', post: '참치 왕', first: null },
-  { n: 4, key: 'party', name: '참치 파티', fest: '왕의 파티', finale: 'kingparty', door: 'partygate', bestKey: 'tuna-camp-best4-v2', card: 'finale4', rumor: '파티 소문이 바다 건너 마을들에 닿았어요', timeStat: 'time4', post: '왕의 파티', first: TEXT_PARTY.first, cardSpec: CARD_PARTY, text: TEXT_PARTY, ready: PARTY_READY },
-  { n: 5, key: 'nation', name: '참치 나라', fest: '참치 나라의 날', finale: 'nationday', door: 'nationgate', bestKey: 'tuna-camp-best5-v2', card: 'finale5', rumor: '온 나라가 페스티벌을 기다려요', timeStat: 'time5', post: '나라의 날', first: TEXT_NATION.first, cardSpec: CARD_NATION, text: TEXT_NATION, ready: PARTY_READY && NATION_READY },
-  { n: 6, key: 'fest', name: '참치 페스티벌', fest: '대연회', finale: 'banquet', door: 'festgate', bestKey: 'tuna-camp-best6-v1', card: 'finale6', rumor: `작은 캠프가 ${GAME_NAME}가 됐어요`, timeStat: 'time6', post: '대연회', first: TEXT_FEST.first, cardSpec: CARD_FEST, text: TEXT_FEST, ready: PARTY_READY && NATION_READY && FEST_READY },
+  { n: 3, key: 'kingdom', name: '참치 왕국', fest: '대관식', finale: 'coronation', door: 'kingdom', bestKey: 'tuna-camp-best3-v1', card: 'finale3', rumor: '바다 저편에서 커다란 친구가 부르고 있어요', timeStat: 'coroTime', post: '참치 왕', first: null },
+  { n: 4, key: 'land', name: GAME_NAME, fest: '개장의 밤', finale: 'grandnight', door: 'seagate', bestKey: 'tuna-camp-best4-v3', card: 'finale4', rumor: `작은 캠프가 ${GAME_NAME}가 됐어요`, timeStat: 'landTime', post: '개장의 밤', first: TEXT_LAND.first, cardSpec: CARD_LAND, text: TEXT_LAND, ready: true },
 ];
-// 옛 저장(규칙 6 이하)의 4·5단계 해금과 강화다. 그 저장은 3단계 끝으로 접고 낸 돈을 돌려준다(game.restore).
-// 고래 감개(whalewinch)는 지금 단계와 id가 겹쳐도 그 저장의 4·5단계에 산 몫을 돌려준다. 금빛 작살대(launcher)·금빛 다리(goldbridge)는 6단계에서 없앤 id(RETIRED_FEST)와도
-// 겹친다: 규칙 6 이하 저장은 이 표(foldOld45)가 먼저 돌려주고 id를 지우므로 ECON.retired가 다시 돌려주지 않는다(한 번만).
-export const OLD_STAGE45 = {
-  ids: ['feastgate', 'onimold', 'bigport', 'snack', 'bigstand', 'whalewinch', 'omaster', 'twingrill', 'bigsushi', 'oserver', 'bigpot', 'bigbasket', 'jcart', 'mayo', 'bigdiner', 'bigtable', 'bigfeast',
-    'nursegate', 'feedtub', 'releasegate', 'pearltill', 'pondkeeper', 'goldbridge', 'greet', 'launcher', 'eggnet', 'pearlport', 'goldlight', 'eggworker', 'pearlsushi', 'slide', 'pearlstand', 'pearldiner', 'farewell'],
-  // 해금에 낸 돈을 돌려줄 때 이 표의 값을 쓴다. 그 저장이 낸 값이라 바꾸지 않는다.
-  costs: { feastgate: 430000, onimold: 260000, bigport: 370000, snack: 430000, bigstand: 580000, whalewinch: 500000, omaster: 600000, twingrill: 990000, bigsushi: 800000, oserver: 780000, bigpot: 710000, bigbasket: 710000, jcart: 1050000, mayo: 1990000, bigdiner: 570000, bigtable: 1420000, bigfeast: 1560000,
-    nursegate: 2690000, feedtub: 1560000, releasegate: 1820000, pearltill: 2110000, pondkeeper: 2360000, goldbridge: 2360000, greet: 4600000, launcher: 1190000, eggnet: 2750000, pearlport: 2600000, goldlight: 2040000, eggworker: 2750000, pearlsushi: 3100000, slide: 2960000, pearlstand: 1300000, pearldiner: 2200000, farewell: 5400000 },
-  // 강화에 낸 돈은 이 줄의 값 배율(costMult, costFrom 1)로 trackCost에서 다시 센다.
-  tracks: { onigiri: { costMult: 50, costFrom: 1 }, pearl: { costMult: 200, costFrom: 1 } },
-  // 그 저장의 끝 시각 통계(feastTime·farewellTime)와 이 기기 기록 열쇠: 읽기만 하고 계획 화면·카드에 쓰지 않는다.
-  timeStats: ['feastTime', 'farewellTime'],
-  bestKeys: ['tuna-camp-best4-v1', 'tuna-camp-best5-v1'],
-};
+// 가장 뒤 단계의 문: 이것을 사면 판이 '늦은 단계'다(game.isLate)
+export const LATE_DOOR = STAGES[STAGES.length - 1].door;
 // 단계 n의 끝 마디(LAST_STEP[n])와 그 단계 해금 묶음(STAGE_IDS[n]). 단계 n은 앞 단계 끝 마디 뒤 ~ 자기 끝 마디
 export const LAST_STEP = Object.fromEntries(STAGES.map((s) => [s.n, UNLOCKS.find((u) => u.id === s.finale).step]));
 export const STAGE_IDS = Object.fromEntries(STAGES.map((s) => [s.n, new Set(UNLOCKS.filter((u) => u.step > (LAST_STEP[s.n - 1] || 0) && u.step <= LAST_STEP[s.n]).map((u) => u.id))]));
+// 단계 n의 패드 수(묶여 오는 해금은 세지 않는다): 해금 칩·계획 화면의 전체 수
+export const STAGE_PADS = Object.fromEntries(STAGES.map((s) => [s.n, UNLOCKS.filter((u) => !u.in && STAGE_IDS[s.n].has(u.id)).length]));
 // 해금 id가 몇 단계인지(모르는 id는 0)
 const STAGE_OF = new Map(STAGES.flatMap((s) => [...STAGE_IDS[s.n]].map((id) => [id, s.n])));
 export const stageOf = (id) => STAGE_OF.get(id) || 0;
 // 단계 끝 해금 id → 단계 표 줄
 export const STAGE_BY_FINALE = Object.fromEntries(STAGES.map((s) => [s.finale, s]));
-// 단계가 다 지어졌나(1~3단계는 늘, 4~6단계는 조각 파일의 READY). 준비 안 된 단계는 문 패드·알림·목표·계획 화면 줄이 뜨지 않는다
+// 단계가 다 지어졌나(1~3단계는 늘, 4단계는 표의 ready). 준비 안 된 단계는 문 패드·알림·목표·계획 화면 줄이 뜨지 않는다
 export const STAGE_READY = Object.fromEntries(STAGES.map((s) => [s.n, s.ready !== false]));
 // 해금 id의 단계가 준비됐나(모르는 id는 준비된 것으로)
 export const stageReadyOf = (id) => {
@@ -787,28 +749,14 @@ export const LAST_READY = Math.max(...STAGES.filter((s) => s.ready !== false).ma
 // 한 마디 안에서 권하는 차례다(안내 줄·바닥의 '추천' 띠·계획 화면). 벌이가 바로 느는 것을 앞세운다.
 // 이 차례가 아니어도 된다: 지금 바닥에 뜬 패드 가운데 이 순서에서 가장 앞선 것 하나를 권할 뿐이다
 export const RECOMMEND = [
-  'armA', 'orders', 'worker1', 'sled', 'skewerA', 'laserA', 'boots', 'expand1', 'netA', 'tableB', 'lineB', 'armB', 'skewerB', 'worker2',
-  'flags', 'yard', 'netB', 'cook', 'server', 'sled2', 'pot', 'turbo', 'recipe', 'premium', 'sled3', 'festival',
-  // 13마디는 시장으로 떠나기 전에 마당이 저절로 돌게 마당 일손부터, 15마디는 3번 손질대 다음 강철 작살을 권한다.
-  'market', 'prep', 'bowl', 'sushi', 'chef', 'sauce', 'stage', 'lineC', 'harpoon2', 'worker3', 'twin', 'tour',
-  // 항구: 포장대가 먼저(상자를 쌓아 둬야 배가 왔을 때 바로 싣는다), 일손은 싼 쪽(포장 일꾼)부터
-  'harbor', 'packer', 'ship', 'packhand', 'crane',
-  'belt',
-  'expo',
-  // 3단계: 마디마다 섬 사슬(싼 것)부터, 그다음 왕실 등급(먼 설비부터: 그 돈이 저절로 들어온다), 제자리 업그레이드는 그 뒤
-  'kingdom', 'sardine', 'pen', 'omakase', 'royalport', 'dogsled', 'cutter', 'pen2', 'royal', 'boat', 'royalsushi', 'goldnet',
-  'goldpen', 'royalstand', 'plasma', 'feeder', 'palace', 'royaldiner',
-  'coronation',
-  // 4·5·6단계(조각 파일)
-  ...RECOMMEND_PARTY,
-  ...RECOMMEND_NATION,
-  ...RECOMMEND_FEST,
+  'armA', 'orders', 'worker1', 'sled', 'skewerA', 'laserA', 'boots', 'expand1', 'netA', 'lineB', 'skewerB', 'yard', 'worker2', 'cook', 'netB',
+  'pot', 'premium', 'sled3', 'festival',
+  'market', 'sushi', 'stage', 'chef', 'lineC', 'harpoon2', 'tour', 'harbor', 'ship', 'belt', 'crane', 'expo',
+  // 3단계: 섬 사슬부터, 그다음 왕실 단골(앞 단계 돈이 저절로 들어온다), 제자리 업그레이드는 그 뒤
+  'kingdom', 'sardine', 'pen', 'omakase', 'royalport', 'dogsled', 'cutter', 'royal', 'boat', 'goldnet', 'goldpen', 'coronation',
+  // 4단계(조각 파일)
+  ...RECOMMEND_LAND,
 ];
-// core6.js의 해금은 정한 해금 바로 뒤에 권한다(나눔 일꾼은 3번 레이저, 캠프 조 승진은 포장대, 시장 조 승진은 가두리 1호 뒤).
-for (const [id, after] of Object.entries(RECOMMEND_CORE6)) {
-  const i = RECOMMEND.indexOf(after);
-  RECOMMEND.splice(i < 0 ? RECOMMEND.length : i + 1, 0, id);
-}
 
 // ───────────── 강화 패드 ─────────────
 // 사도 사라지지 않고 단계(Lv)만 오르는 패드 셋: 요리 줄마다 하나씩, 그 요리를 만드는 설비 곁에 뜬다(src/mastery.js).
@@ -833,21 +781,17 @@ export const MASTERY = {
   dwell: 0.6,
   tracks: [
     // costMult는 costFrom 단계부터 붙는 값 배율이다. 요리마다 팔리는 양이 달라 줄마다 배율을 둔다.
-    // 박람회 조건인 강화 6단계를 세 줄에서 Lv.2씩 채우는 값은 바탕 사다리 그대로다.
-    { id: 'gui', retireAt: 'partygate', name: '구이 강화', dish: '구이', unit: '한 판', kind: 'gui', icon: 'gui', desc: '구이 값을 더 받아요', pad: [0.88, 11.2], when: ['market', 'cook'], crest: [-2.6, 2.3, 10.45], dwell: 1.0, costMult: 0.6, costFrom: 3 },
-    // 4~6단계에서 덮밥 강화를 Lv.4에서 Lv.5로 올릴 때 늘어나는 매출에 맞춰 costLate로 값을 더 곱한다.
+    // 박람회 조건인 강화 3단계를 세 줄에서 Lv.1씩 채우는 값은 바탕 사다리 그대로다.
+    { id: 'gui', name: '구이 강화', dish: '구이', unit: '한 판', kind: 'gui', icon: 'gui', desc: '구이 값을 더 받아요', pad: [0.88, 11.2], when: ['market', 'cook'], crest: [-2.6, 2.3, 10.45], dwell: 1.0, costMult: 0.6, costFrom: 3 },
+    // 뒤 단계에서 덮밥 강화를 Lv.4에서 Lv.5로 올릴 때 늘어나는 매출에 맞춰 costLate로 값을 더 곱한다.
     // 박람회·대관식 조건을 가장 싸게 채우는 길은 Lv.4까지라 이 배율이 붙지 않는다.
     // 덮밥 강화 단계마다 값과 팁이 오르고 솥이 빨라진다. 받침·선반·창구가 넓어지고 보통 손님이 덮밥을 더 사는 확률도 오른다(ECON.core.don, kitchen.js).
-    { id: 'don', retireAt: 'partygate', name: '덮밥 강화', dish: '덮밥', unit: '한 그릇', kind: 'jeon', icon: 'pot', desc: '값·팁이 오르고 솥이 빨라지고 선반이 넓어져요', pad: [-8.8, 13.05], when: ['market', 'pot'], crest: [-6.7, 1.75, 11.2], costMult: 0.6, costFrom: 3, costLate: [5, 3] },
+    { id: 'don', name: '덮밥 강화', dish: '덮밥', unit: '한 그릇', kind: 'jeon', icon: 'pot', desc: '값·팁이 오르고 솥이 빨라지고 선반이 넓어져요', pad: [-8.8, 13.05], when: ['market', 'pot'], crest: [-6.7, 1.75, 11.2], costMult: 0.6, costFrom: 3, costLate: [5, 3] },
     // 초밥 강화는 한 접시 값에 따라 단계마다 늘어나는 매출을 고려해 costMult를 둔다.
-    { id: 'sushi', retireAt: 'partygate', name: '초밥 강화', dish: '초밥', unit: '한 접시', kind: 'sushi', icon: 'sushi', desc: '초밥 값을 더 받아요', pad: [25.0, -6.6], when: ['chef'], crest: [29.48, 2.62, -5.2], costMult: 1.3, costFrom: 3 },
+    { id: 'sushi', name: '초밥 강화', dish: '초밥', unit: '한 접시', kind: 'sushi', icon: 'sushi', desc: '초밥 값을 더 받아요', pad: [25.0, -6.6], when: ['chef'], crest: [29.48, 2.62, -5.2], costMult: 1.3, costFrom: 3 },
     // 대뱃살 강화는 대뱃살 바 뒤에 광장 동쪽(다리 어귀 남쪽, 가두리 2호 패드 북쪽)에 뜬다. 대뱃살은 팔리는 양이 많아 costMult를 높게 둔다.
     // 3단계 동안 대뱃살 매출이 늘어나는 만큼 높은 단계는 costLate로 값을 더 곱한다.
-    { id: 'otoro', retireAt: 'nationgate', name: '대뱃살 강화', dish: '대뱃살', unit: '한 접시', kind: 'otoro', icon: 'otoro', desc: '대뱃살 값을 더 받아요', pad: [-25.2, 1.0], when: ['omakase'], crest: [-32.2, 2.4, 2.2], costMult: 3.5, costFrom: 1, costLate: [2, 2] },
-    // 4·5·6단계(조각 파일): 모둠 강화(moduum)·고래 강화(whale)·코스 강화(course)
-    ...MASTERY_PARTY,
-    ...MASTERY_NATION,
-    ...MASTERY_FEST,
+    { id: 'otoro', name: '대뱃살 강화', dish: '대뱃살', unit: '한 접시', kind: 'otoro', icon: 'otoro', desc: '대뱃살 값을 더 받아요', pad: [-25.2, 1.0], when: ['omakase'], crest: [-32.2, 2.4, 2.2], costMult: 3.5, costFrom: 1, costLate: [2, 2] },
   ],
 };
 
@@ -863,11 +807,10 @@ export function masteryCost(n) {
 }
 
 // 줄 track의 n번째 단계 값: 바탕 사다리(masteryCost)에 그 줄의 값 배율(costFrom 단계부터 costMult)을 곱해 세 자리로 맞춘다.
-// 배율이 없는 단계는 바탕 사다리 그대로다. 새 줄(4~6단계)은 그 요리가 처음 팔리는 양에 맞춰 배율을 정한다.
+// 배율이 없는 단계는 바탕 사다리 그대로다. 새 줄은 그 요리가 처음 팔리는 양에 맞춰 배율을 정한다.
 // Lv.1 값은 처음 매출로 4~6분에 걸쳐 벌 수 있게 잡는다.
 export function trackCost(track, n, late = true) {
   const k = Math.max(1, Math.floor(n) || 1);
-  if (track?.costs) return track.costs[Math.min(k, track.costs.length) - 1];
   const base = masteryCost(n);
   // 박람회 전(late=false)에는 costMult를 적용하지 않아 박람회에 필요한 낮은 강화 단계가 바탕 사다리 값이다.
   let m = late && track && track.costMult && k >= (track.costFrom || 1) ? track.costMult : 1;

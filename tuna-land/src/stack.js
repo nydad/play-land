@@ -151,7 +151,14 @@ export class Stack {
       obj.scale.setScalar(1);
       return;
     }
-    this.game.tweens.fly(obj, s.pos, { dur, arc, delay, toQuat: s.quat, scaleTo: 1, onDone });
+    const g = this.game;
+    const soft = !g.ui.headless && !g.reduceMotion && this.bounce !== false;
+    const land = !soft ? onDone : (o) => {
+      if (onDone) onDone(o);
+      // 놓는 쪽이 그 사이 물건을 치웠으면(풀로 돌아갔거나 다시 날아간 것) 건드리지 않는다
+      if (o.parent === this.parent && !o.userData._flight) g.tweens.squash(o);
+    };
+    g.tweens.fly(obj, s.pos, { dur, arc, delay, toQuat: s.quat, scaleTo: 1, onDone: land });
   }
 
   // from번째부터 위의 것들을 제자리로 옮긴다(끼우거나 빼서 차례가 바뀌었을 때)

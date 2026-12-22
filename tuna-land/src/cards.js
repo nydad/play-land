@@ -1,7 +1,7 @@
-// 완성 카드. 1~3단계 카드는 index.html에 있고(#finale·#finale2·#finale3), 4~6단계 카드는 단계 조각 파일의 자료(card)로 여기서 짓는다
+// 완성 카드. 1~3단계 카드는 index.html에 있고(#finale·#finale2·#finale3), 4단계 카드는 단계 조각 파일의 자료(cardSpec)로 여기서 짓는다
 // (한 꼴: 머리글 = 이야기, 소문 한 줄, 걸린 시간·앞 단계까지·이 단계 시간, 단계 줄들, 총 매출, 기록 줄, 알림 줄, 단추들: '기록 자랑하기'는 share.js가 끼운다).
-// 마지막 카드(6단계 대연회, 참치랜드 완성!)는 판 전체를 맺는다. 트로피와 전체 시간, 단계마다 걸린 시간을 늘 펼쳐 둔다(runBlock).
-// 화면을 아끼려고 시간은 시간줄에만, 파티 대성공 같은 기록은 잡은 것 줄에만 보인다.
+// 마지막 카드(4단계 개장의 밤, 참치랜드 완성!)는 판 전체를 맺는다. 트로피와 전체 시간, 단계마다 걸린 시간을 늘 펼쳐 둔다(runBlock).
+// 화면을 아끼려고 시간은 시간줄에만, 바다 친구 같은 기록은 잡은 것 줄에만 보인다.
 // 시간은 한 꼴로만 쓴다(12:34, 한 시간이 넘으면 1:02:03). 끝은 '끝까지 함께해 줘서 고마워요!'로 맺는다.
 // 카드 이름 목록(CARD_IDS)은 멈춤·포커스·Esc·가릴 화면 목록이 다 이것을 읽는다
 import { STAGES } from './config.js';
@@ -13,13 +13,13 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 // 판 전체 기록이 붙는 카드: 마지막 단계
 const LAST = STAGES[STAGES.length - 1];
-// 판 전체 기록의 잡은 것 한 줄: [통계, 이름, 단위]('대왕 참치 12마리 · 황금 참치 340마리 · 잡은 고래 3마리 · 파티 대성공 4번').
+// 판 전체 기록의 잡은 것 한 줄: [통계, 이름, 단위]('대왕 참치 12마리 · 황금 참치 340마리 · 이긴 고래 3마리 · 바다 친구 3마리').
 // 0인 기록은 뺀다. 네 항목만 모아 폰에서도 카드가 화면에 들어가게 한다.
 const RUN_FEATS = [
   ['giants', '대왕 참치', '마리'],
   ['gold', '황금 참치', '마리'],
-  ['whales', '잡은 고래', '마리'],
-  ['parties', '파티 대성공', '번'],
+  ['whales', '이긴 고래', '마리'],
+  ['friends', '바다 친구', '마리'],
 ];
 // 마지막 카드의 맺음 줄
 const RUN_THANKS = '끝까지 함께해 줘서 고마워요!';
@@ -34,7 +34,7 @@ const TROPHY =
   '<path d="M24 3.2l1.5 3 3.3.5-2.4 2.3.6 3.3L24 10.7l-3 1.6.6-3.3-2.4-2.3 3.3-.5z" fill="#fff3c4" stroke="#e0a92e" stroke-width="1"/>' +
   '</svg>';
 
-// 판 전체 시간줄: 트로피와 처음부터 끝까지 걸린 시간, 그 밑(가로 화면은 옆)에 여섯 단계 시간을 한 줄로 이은 시간줄
+// 판 전체 시간줄: 트로피와 처음부터 끝까지 걸린 시간, 그 밑(가로 화면은 옆)에 네 단계 시간을 한 줄로 이은 시간줄
 function runBlock() {
   const cells = STAGES.map((t) => `<li><span>${t.n}단계</span><b data-k="run${t.n}"></b></li>`).join('');
   return (
@@ -65,12 +65,12 @@ export function fillRunBlock(el, s) {
     if (txt.length > 5) long = true;
     prev = end;
   }
-  // 한 시간이 넘는 구간이 하나라도 있으면 여섯 칸을 함께 줄여 좁은 폰에서도 숫자가 칸을 넘지 않게 한다(.run-splits.long).
+  // 한 시간이 넘는 구간이 하나라도 있으면 모든 칸을 함께 줄여 좁은 폰에서도 숫자가 칸을 넘지 않게 한다(.run-splits.long).
   const ol = rec.querySelector('.run-splits');
   if (ol) ol.classList.toggle('long', long);
   const total = at(LAST.timeStat) ?? (Number(s.time) || 0);
   set('runTotal', formatClock(total));
-  // '파티 대성공 3번 ·'처럼 이름과 수, 가운뎃점을 한 마디로 묶어 쪼개지거나 줄이 '·'로 시작하지 않게 한다.
+  // '바다 친구 3마리 ·'처럼 이름과 수, 가운뎃점을 한 마디로 묶어 쪼개지거나 줄이 '·'로 시작하지 않게 한다.
   const feats = el.querySelector('[data-k="feats"]');
   if (feats) {
     feats.textContent = '';

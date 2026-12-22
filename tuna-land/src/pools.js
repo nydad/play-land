@@ -1,5 +1,5 @@
 // 스테이크·구이·덮밥(jeon)·지폐 대리 객체 재활용. 그림은 아이템 층(인스턴스)이 한 번에 그린다.
-// 모든 물건은 userData.kind('steak' | 'gui' | 'jeon' | 'skewer' | 'sushi' | 'crate' | 'otoro' | 'sardine' | 'cash' | 4~6단계 KINDS6)와 userData.gold로 제 종류를 안다.
+// 모든 물건은 userData.kind('steak' | 'gui' | 'jeon' | 'skewer' | 'sushi' | 'crate' | 'otoro' | 'sardine' | 'cash' | addKind로 더한 종류)와 userData.gold로 제 종류를 안다.
 import { ItemLayer, itemAssets } from './art/items.js';
 import { dishAssets, dishAssets3 } from './art/dishes.js';
 import { crateAssets } from './art/harbor.js';
@@ -19,25 +19,6 @@ const DISH_CAP = { gui: 200, ggui: 140, jeon: 120, gjeon: 80, skewer: 260, gskew
 // 정어리 상자: 정어리 상자 32 + 먹이 칸 12 × 2 + 플레이어 32 + 먹이 일꾼 8 + 그물에서 쏟아지는 8 + 날아가는 것 ≈ 110
 // 2단계 항구의 상자(crate): 선반 8(+저장 접기 4) + 크레인 1 + 플레이어 24 + 배 짐칸 10 + 날아가는 것 몇 개 ≈ 50
 const CRATE_CAP = { crate: 64, gcrate: 40 };
-
-// ───────────── 4~6단계 물건 종류(계약 이름, src/stages.js) ─────────────
-// kimbap 참치김밥 · moduum 참치 모둠(4단계) · canbox 캔 상자 · whalemeat 고래고기 · whalesteak 고래 스테이크(5단계) · roast 대왕 참치 통구이(6단계).
-// 층은 처음 꺼낼 때 quiet 안에서 짓는다(1~3단계 난수 차례를 밀지 않게). 그림은 단계 모듈 파일이 처음 꺼내기 전에 registerKindArt로 건다.
-// 층의 칸 수는 단계 모듈이 쓰는 양에 맞춰 이 표에서 정한다(cap 보통, goldCap 황금, goldCap 0이면 황금 층이 없다).
-export const KINDS6 = {
-  kimbap: { cap: 160, goldCap: 80 },
-  moduum: { cap: 80, goldCap: 40 },
-  canbox: { cap: 110, goldCap: 40 },
-  whalemeat: { cap: 180, goldCap: 0 },
-  // 5단계(여객선·고래 수레)와 6단계(연회 코스·통구이)가 쓰는 양 가운데 큰 쪽
-  whalesteak: { cap: 130, goldCap: 45 },
-  roast: { cap: 140, goldCap: 60 },
-};
-const KIND_ART = {};
-// 단계 모듈의 그림: fn() → { geo, mat, goldMat? }. 이미 층을 지었으면 늦다(다음 판부터): 모듈 파일 머리에서 건다
-export function registerKindArt(kind, fn) {
-  KIND_ART[kind] = fn;
-}
 
 export class Pools {
   constructor(game) {
@@ -104,7 +85,7 @@ export class Pools {
     return this.tag(this.layers.sardine.take(), 'sardine', false);
   }
 
-  // 단계 물건 종류를 더한다(모듈이 터를 지을 때, quiet 안에서. 4~6단계 계약 종류는 ensureKind가 부른다): { geo, mat, goldMat?, cap, goldCap? }.
+  // 단계 물건 종류를 더한다(모듈이 터를 지을 때, quiet 안에서): { geo, mat, goldMat?, cap, goldCap? }.
   // 꺼낼 때는 pools.take(kind, gold) 또는 pools.item(kind, gold). 이미 있으면 그대로 둔다
   addKind(kind, { geo, mat, goldMat = null, cap = 120, goldCap = 60 }) {
     if (this.layers[kind]) return;
@@ -115,28 +96,15 @@ export class Pools {
     this.extra.add(kind);
   }
 
-  // 4~6단계 물건 종류(KINDS6)의 층이 없으면 짓는다(quiet, 그림만 짓는 난수). 모르는 종류면 false.
-  ensureKind(kind) {
-    if (this.layers[kind]) return true;
-    const K = KINDS6[kind];
-    if (!K) return false;
-    quiet(() => {
-      const art = KIND_ART[kind](kind);
-      this.addKind(kind, { geo: art.geo, mat: art.mat, goldMat: K.goldCap > 0 ? art.goldMat || null : null, cap: K.cap, goldCap: K.goldCap });
-    });
-    return true;
-  }
-
-  // addKind로 더한 종류(와 KINDS6)를 꺼낸다(황금 층이 없으면 보통 층)
+  // addKind로 더한 종류를 꺼낸다(황금 층이 없으면 보통 층)
   take(kind, gold = false) {
-    this.ensureKind(kind);
     const L = (gold && this.layers[`g${kind}`]) || this.layers[kind];
     return this.tag(L.take(), kind, gold && !!this.layers[`g${kind}`]);
   }
 
   // 저장에서 되살릴 때처럼 종류 이름으로 꺼낸다. 모르는 종류는 조용히 스테이크로 바꾸지 않고 멈춘다
   item(kind, gold = false) {
-    if ((this.extra && this.extra.has(kind)) || KINDS6[kind]) return this.take(kind, gold);
+    if (this.extra && this.extra.has(kind)) return this.take(kind, gold);
     if (kind === 'steak') return this.steak(gold);
     if (kind === 'gui') return this.gui(gold);
     if (kind === 'jeon') return this.jeon(gold);

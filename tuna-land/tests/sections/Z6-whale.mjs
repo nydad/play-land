@@ -1,11 +1,10 @@
-// 대왕 고래(3단계부터 다리에 놀러 오는 사건, src/whale.js): 문턱(왕국 전에는 없다, 23마디 전에는 안 온다: 왕실 만족은
+// 대왕 고래(3단계부터 다리에 놀러 오는 사건, src/whale.js): 문턱(왕국 전에는 없다, 섬 첫 차례를 다 사기 전에는 안 온다: 왕실 만족은
 // 문턱이 아니다, 다른 큰 사건·대왕 참치·단계 끝 축하 중에는 기다린다), 상태 기계 전부(예고 → 쫓기 → 줄다리기 → 이김 · 밧줄 풀림 · 놓침), 황금 고래
 // 규칙(셋째로 이기는 고래·이긴 수·금빛 물결·보통 고래 수·물결 당김·가짜 거품), 그린 판과 머리 없는 판이 같다(같은 씨앗 → 같은 발판·시각·돈),
-// 보물 값과 고래 감개, 줄다리기 숫자 가림(ui.floatMute)·말풍선 맨 위, 소라 상한, 상태마다 저장·불러오기(일찍 다시 오지 않는다: 그냥 기다린 것보다도,
-// 보물이 두 번 들어오거나 사라지지 않는다, 손댄 보물은 MONEY_MAX까지), 배너·딱지 글, 봇, 배웅 손님(배웅 잔치 패드가 뜨면 조건과 따로 → 황금 고래 20초 안, 쉼이 끝나면 다른 큰 사건보다
-// 먼저, 판에 한 번, 패드를 막지 않는다), 고래 자신이 끝난 뒤의 쉼, 줄다리기 동안 알림 붙잡기(다리 위에서만·버리지 않기·배너는 뜰 때 울린다), 콘솔 에러.
+// 보물 값, 줄다리기 숫자 가림(ui.floatMute)·말풍선 맨 위, 소라 상한, 상태마다 저장·불러오기(일찍 다시 오지 않는다: 그냥 기다린 것보다도,
+// 보물이 두 번 들어오거나 사라지지 않는다, 손댄 보물은 MONEY_MAX까지), 배너·딱지 글, 봇, 고래 자신이 끝난 뒤의 쉼, 줄다리기 동안 알림 붙잡기(다리 위에서만·버리지 않기·배너는 뜰 때 울린다), 콘솔 에러.
 // 한 구역만: OFFLINE=1 ONLY=Z6 node tests/regress.mjs
-import { DECK_Y, ECON, STAGE_IDS, MONEY_MAX } from '../../src/config.js';
+import { ECON, MONEY_MAX, UNLOCKS } from '../../src/config.js';
 
 export const title = 'Z6. 대왕 고래';
 
@@ -26,10 +25,7 @@ const SETUP = (n) => `(() => {
   g.alwaysPresent = true;
   T.start();
   T.jump(${n});
-  for (const id of ['finale', 'finale2', 'finale3', 'finale4', 'finale5', 'finale6']) {
-    const el = document.getElementById(id);
-    if (el) el.hidden = true;
-  }
+  for (const el of document.querySelectorAll('.screen[id^="finale"]')) el.hidden = true;
   g.paused = false;
   g.finaleSeen = true;
   g.expoSeen = !!g.expoDone;
@@ -38,8 +34,6 @@ const SETUP = (n) => `(() => {
     if (g.kingdom && g.kingdom.royal) g.kingdom.royal.t = 1e9;
     if (g.giant) g.giant.t = 1e9;
     if (g.tide) g.tide.t = 1e9;
-    // 4~6단계 큰 사건(파티 타임·바다 건너 손님 배·임금님 시식회, src/stages.js EVENT_DIRECTORS)도: 와 있으면 고래가 기다린다
-    for (const m of Object.values(g.mods || {})) for (const k of ['partyTime', 'fleet', 'tasting']) if (m[k]) m[k].t = 1e9;
   };
   calm();
   window.__calm = calm;
@@ -110,8 +104,8 @@ export default async function ({ open, check }) {
       window.__step(1);
       out.royalOnly = { state: W.state, gated: W.gated };
       g.stats.royals = 0;
-      // 22마디(정어리 그물·가두리 1호·시장 조 승진)를 다 사면 23마디가 열린다: 그때부터 firstDelay초 뒤 첫 고래
-      for (const id of ['sardine', 'pen', 'promo2']) if (!g.unlocked.has(id)) g.unlock(id, false);
+      // 섬 첫 마디(정어리 그물·가두리 1호)를 다 사면 문턱 마디(gateStep)가 열린다: 그때부터 firstDelay초 뒤 첫 고래
+      for (const id of ['sardine', 'pen']) g.unlock(id, false);
       out.step2 = g.stepNow();
       window.__step(0.1);
       out.opened = { gated: W.gated, t: +W.t.toFixed(2) };
@@ -202,7 +196,7 @@ export default async function ({ open, check }) {
     check('Z6 고래: 고래 자신이 끝난 뒤에도 쉼 25초를 기다린다(같은 사건도 쉰다: U3), 쉼이 끝나면 온다', block.selfRest.left > 24 && block.selfRest.busy === true && block.selfRest.state === 'off' && block.selfRest.came === 'warn' && block.selfRest.gap >= 25 && block.selfRest.gap < 25.5, JSON.stringify(block.selfRest));
     check(`Z6 고래: 대왕 참치가 와 있거나 ${W.giantGap}초 안에 오면 기다리고, 고래가 와 있으면 대왕 참치가 기다린다`, block.giantSoon === 'off' && block.giantCame === 'warn' && block.giantOn === 'off' && block.giantFar === 'warn' && block.giantWhileWhale === 'off' && block.giantAfter === 'warn', JSON.stringify(block));
     check('Z6 고래: 단계 끝 축하(카드를 아직 안 봤다) 동안은 오지 않는다', block.finale === 'off' && block.afterFinale === 'warn', JSON.stringify(block));
-    // 발판 고리는 패드가 아니다(서 있어도 돈이 빠지지 않는다), 5단계 다리 패드(x -21.9 · -19.8 · -13.9)에서 1.5 넘게, 부잔교 들머리(x -18.4~-15.4)는 비운다
+    // 발판 고리는 패드가 아니다(서 있어도 돈이 빠지지 않는다)
     const rings = await page.evaluate((spots) => {
       const g = window.tunaDock.game;
       const out = [];
@@ -214,12 +208,12 @@ export default async function ({ open, check }) {
       }
       return out;
     }, W.spots);
-    // 5단계 다리 패드(2×2: 그 안에 서 있으면 돈이 빠진다)와 고리(반지름 spotR)·보물 더미(1.9칸)가 닿지 않는다: 줄다리기 내내 고리에 서 있고, 더미는 밟아 줍는다
-    const S5 = [[-21.9, -1.6], [-19.8, -1.6], [-13.9, -1.6]];
+    // 바닥에 뜨는 패드(2×2: 그 안에 서 있으면 돈이 빠진다)와 고리(반지름 spotR)·보물 더미(1.9칸)가 닿지 않는다: 줄다리기 내내 고리에 서 있고, 더미는 밟아 줍는다
+    const PADS = UNLOCKS.filter((u) => u.by !== 'play').map((u) => u.pad);
     const boxGap = (x, z, a, b) => Math.hypot(Math.max(0, Math.abs(x - a) - 1), Math.max(0, Math.abs(z - b) - 1));
-    const ringGap = W.spots.map(([x, z]) => +(Math.min(...S5.map(([a, b]) => boxGap(x, z, a, b))) - W.spotR).toFixed(3));
-    const pileGap = W.pileX.map((x) => +Math.min(...S5.map(([a, b]) => Math.max(Math.abs(x - a) - 1.95, Math.abs(W.pileZ - b) - 1.95))).toFixed(3));
-    check('Z6 고래: 밧줄 발판 고리는 패드가 아니고(서 있어도 돈을 받지 않는다), 고리와 보물 더미가 5단계 다리 패드(x -21.9 · -19.8 · -13.9)에 닿지 않는다', rings.length === 3 && rings.every((r) => r.pay === null) && ringGap.every((d) => d > 0) && pileGap.every((d) => d > 0), JSON.stringify({ rings, ringGap, pileGap }));
+    const ringGap = W.spots.map(([x, z]) => +(Math.min(...PADS.map(([a, b]) => boxGap(x, z, a, b))) - W.spotR).toFixed(3));
+    const pileGap = W.pileX.map((x) => +Math.min(...PADS.map(([a, b]) => Math.max(Math.abs(x - a) - 1.95, Math.abs(W.pileZ - b) - 1.95))).toFixed(3));
+    check('Z6 고래: 밧줄 발판 고리는 패드가 아니고(서 있어도 돈을 받지 않는다), 고리와 보물 더미가 어느 패드에도 닿지 않는다', rings.length === 3 && rings.every((r) => r.pay === null) && ringGap.every((d) => d > 0) && pileGap.every((d) => d > 0), JSON.stringify({ rings, ringGap, pileGap }));
     check('Z6 고래-1: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
   }
@@ -292,7 +286,7 @@ export default async function ({ open, check }) {
     check(`Z6 고래: 예고 ${W.warn}초 뒤 쫓기, 밧줄 ${W.hooks}개를 걸면 마지막에 건 발판에서 줄다리기, 이기면 뿜고 쉰다`, Math.abs(t('chase') - warnAt - W.warn) < 0.08 && win.tugAt && win.tugAt.hooks === W.hooks && win.tugAt.need === W.hooks && win.tugAt.spot === win.spots[win.spots.length - 1] && L.some((r) => r[1] === 'spout') && L[L.length - 1][1] === 'off', JSON.stringify(L));
     check('Z6 고래: 첫 물기둥은 플레이어와 가장 가까운 발판, 다음 물기둥은 늘 다른 발판', win.spots[0] === win.firstNearest && win.spots.every((s, i) => i === 0 || s !== win.spots[i - 1]), JSON.stringify({ spots: win.spots, first: win.firstNearest }));
     check('Z6 고래: 딱지 글: 대왕 고래 밧줄 n/3 · 남은 시간, 줄다리기 n% · 남은 시간', /^대왕 고래 밧줄 [0-3]\/3 · \d:\d\d$/.test(win.chipChase || '') && /^줄다리기 \d{1,3}% · \d:\d\d$/.test(win.chipTug || ''), JSON.stringify([win.chipChase, win.chipTug]));
-    const reward0 = W.reward[3];
+    const reward0 = W.reward;
     check(`Z6 고래: 이기면 보물 더미에 $${reward0.toLocaleString('en-US')}(3단계, 고래 친구 0마리), 고래 친구 1마리, 소라 하나, 첫 안내 끝`, win.reward === reward0 && win.stats.whales === 1 && win.stats.misses === 0 && win.trophy === 1 && win.firsts, JSON.stringify({ reward: win.reward, stats: win.stats, trophy: win.trophy }));
     check('Z6 고래: 이긴 배너: 보물 금액 · 고래 친구 수', win.winBanner === `고래가 보물 $${reward0.toLocaleString('en-US')}어치를 뿜었어요 · 고래 친구 1마리`, JSON.stringify(win.winBanner));
     // 보물 더미는 돈다발 길(cashPiles)로 줍는다
@@ -482,7 +476,7 @@ export default async function ({ open, check }) {
     check(`Z6 고래: 금빛 물결 예고가 뜨는 순간 다음 고래까지 ${G.tidePull}초 안이면 지금 온다(황금), 넘으면 그대로`, gold.pull.state === 'warn' && gold.pull.golden && gold.pull.tide === 'warn' && gold.noPull.state === 'off' && gold.noPull.t > 40 && gold.noPull.tide === 'warn', JSON.stringify({ pull: gold.pull, noPull: gold.noPull }));
     const decoyOk = gold.decoys.length >= G.hooks && gold.decoys.every(([s, d]) => d >= 0 && d !== s);
     check(`Z6 고래: 황금 고래: 밧줄 ${G.hooks}개, 물기둥 ${G.up}초, 거품은 늘 두 발판(하나는 가짜), 줄다리기 ${G.tug.need}(예고 ${G.tug.tell}초 · 버둥대기 ${G.tug.thrash}초)`, gold.need === G.hooks && decoyOk && gold.ups.length >= G.hooks && gold.ups.every((u) => u === G.up) && !!gold.tug && gold.tug.need === G.tug.need && gold.tug.phases.some(([p, l]) => p === 'tell' && l === G.tug.tell) && gold.tug.phases.some(([p, l]) => p === 'thrash' && l === G.tug.thrash), JSON.stringify({ need: gold.need, decoys: gold.decoys, ups: gold.ups, tug: gold.tug }));
-    const goldReward = Math.round(W.reward[3] * (1 + W.friendBonus * 2) * G.mult);
+    const goldReward = Math.round(W.reward * (1 + W.friendBonus * 2) * G.mult);
     check(`Z6 고래: 황금 고래 배너(금빛)·보물 3배($${goldReward.toLocaleString('en-US')}: 고래 친구 2마리)·황금 소라`, gold.banner.title === '황금 대왕 고래예요!' && gold.banner.sub === `다리로 가요 · 밧줄 ${G.hooks}개를 걸어요` && /t-goldwhale/.test(gold.banner.cls) && gold.reward === goldReward && gold.stats.golds === 1 && gold.conch0[2] < 0.3 && gold.conch1[2] > 0.4, JSON.stringify({ banner: gold.banner, reward: gold.reward, stats: gold.stats, conch: [gold.conch0, gold.conch1] }));
     // 보물 값: 단계(가장 늦게 연 문)마다, 고래 친구 10마리까지 5%씩. 고래 감개: 밧줄 2개(황금 3개), 당기기 1.5배
     const econ = await page.evaluate(() => {
@@ -496,8 +490,8 @@ export default async function ({ open, check }) {
         return W.reward();
       };
       g.rate = () => 0;
-      const out = { s3: r(0, false), s3f4: r(4, false), s3f12: r(12, false), s3gold: r(10, true), s4: r(0, false, 'partygate'), s5: r(0, false, 'nationgate'), s5gold: r(10, true) };
-      g.rate = () => 400000;
+      const out = { s3: r(0, false), s3f4: r(4, false), s3f12: r(12, false), s3gold: r(10, true), s4: r(0, false, 'seagate'), s4gold: r(10, true) };
+      g.rate = () => 100000;
       out.scaled = [r(0, false), r(0, true)];
       g.rate = () => 1e9;
       out.capped = r(0, false);
@@ -507,16 +501,12 @@ export default async function ({ open, check }) {
       W.updateChase(16);
       out.untouched = W.state;
       W.rest();
-      g.unlocked.delete('partygate');
-      g.unlocked.delete('nationgate');
+      g.unlocked.delete('seagate');
       W.golden = false;
       g.stats.whales = keep;
-      out.needBefore = W.need();
-      g.unlock('whalewinch', false);
-      out.winch = !!W.winch && !!W.winch.root.parent;
-      out.needWinch = W.need();
+      out.need = W.need();
       W.golden = true;
-      out.needWinchGold = W.need();
+      out.needGold = W.need();
       W.golden = false;
       // 당기는 빠르기: 줄다리기 쉬는 동안 1초 발판에 서 있기
       window.__stand(-6, -1.5);
@@ -528,17 +518,14 @@ export default async function ({ open, check }) {
       out.pull = +(W.gauge - g0).toFixed(2);
       out.phase = W.phase;
       window.__until(() => W.state === 'off', 'bot', 80);
-      g.unlocked.delete('whalewinch');
       return out;
     });
     const E = W.reward;
     const usd = (v) => `$${v.toLocaleString('en-US')}`;
-    // 5단계(참치 나라 문) 뒤 고래는 보물 대신 고래고기를 쏟는다(whale.js beginSpout → nation.whaleMeat, Z5가 본다). 그래서 설정에 5단계
-    // 보물 칸이 없고, 보물 값(rewardStage)은 값이 있는 단계 문만 보므로 5단계 문을 열어도 4단계 문 값에 머문다(나라 모듈이 있으면 쓰이지 않는다)
-    check(`Z6 고래: 보물 값(재미 점검 A3, 규칙 7: 5단계부터 고래고기는 5단계 갈래): 3단계 ${usd(E[3])} × (1 + 5% × 고래 친구, 10마리까지) · 황금 3배 · 4단계 문 뒤 ${usd(E[4])} · 5단계 보물 칸 없음(5단계 문을 열어도 4단계 값)`, E[3] === 60000 && E[4] === 300000 && !(5 in E) && econ.s3 === E[3] && econ.s3f4 === Math.round(E[3] * 1.2) && econ.s3f12 === Math.round(E[3] * 1.5) && econ.s3gold === Math.round(E[3] * 1.5 * 3) && econ.s4 === E[4] && econ.s5 === E[4] && econ.s5gold === E[4] * 3, JSON.stringify(econ));
-    check('Z6 고래: 4단계부터 분당 매출로 보물을 올리고, 15초 동안 밧줄을 걸지 않으면 떠난다',
-      econ.scaled.join() === '600000,900000' && econ.capped === E[4] * ECON.rewardCap && econ.untouched === 'leave', JSON.stringify(econ));
-    check(`Z6 고래: 고래 감개: 다리 어귀에 감개가 서고, 밧줄 ${W.hooksWinch}개(황금 ${G.hooksWinch}개), 줄다리기가 ${W.tug.winchMult}배 빨리`, econ.needBefore === W.hooks && econ.winch && econ.needWinch === W.hooksWinch && econ.needWinchGold === G.hooksWinch && Math.abs(econ.pull - W.tug.pull * W.tug.winchMult) < 0.6 && econ.phase === 'rest', JSON.stringify(econ));
+    check(`Z6 고래: 보물 값(재미 점검 A3): 3단계 ${usd(E)} × (1 + 5% × 고래 친구, 10마리까지) · 황금 3배, 4단계 문 뒤에도 바탕값은 같다(고래는 3단계 그대로)`, E === 60000 && econ.s3 === E && econ.s3f4 === Math.round(E * 1.2) && econ.s3f12 === Math.round(E * 1.5) && econ.s3gold === Math.round(E * 1.5 * 3) && econ.s4 === E && econ.s4gold === E * 3, JSON.stringify(econ));
+    check('Z6 고래: 4단계부터 분당 매출로 보물을 올리되 바탕값의 몇 배까지만이다. 쫓기는 3단계 그대로라 밧줄을 안 걸어도 시계가 끝날 때까지 기다린다',
+      econ.scaled.join() === [100000 * W.rewardRate.normal, 100000 * W.rewardRate.gold].join() && econ.scaled[0] > E && econ.capped === E * ECON.rewardCap && econ.untouched === 'chase', JSON.stringify(econ));
+    check(`Z6 고래: 밧줄 ${W.hooks}개(황금 ${G.hooks}개), 줄다리기는 서 있는 동안 1초에 ${W.tug.pull}씩 찬다`, econ.need === W.hooks && econ.needGold === G.hooks && Math.abs(econ.pull - W.tug.pull) < 0.6 && econ.phase === 'rest', JSON.stringify(econ));
     // 줄다리기 동안 플레이어 둘레의 떠오르는 숫자를 가린다(ui.floatMute): 둘레는 플레이어를 따라가고, 줄다리기가 끝나면(놓침·이김·밧줄 풀림·
     // 불러오기) 걷힌다. 둘레 안의 판매 숫자는 안 뜨고 force 글(고래 자신의 글)은 뜬다. 줄다리기 말풍선은 라벨 층 맨 위(z-index)
     const mute = await page.evaluate(() => {
@@ -602,11 +589,21 @@ export default async function ({ open, check }) {
       W.forceStart(false);
       window.__until(() => W.state === 'tug' && W.phase === 'rest', 'bot', 80);
       g.ui.headless = false;
-      // 가진 돈만큼 품에 돈다발이 쌓인다(24장까지)
-      window.__step(1.2, () => window.__play());
+      // 가진 돈만큼 품에 돈다발이 쌓인다(보이는 수의 끝까지: player.js CASH_SHOWN)
+      window.__step(1, () => window.__play());
+      const early = P.cash.count;
+      window.__step(0.2, () => window.__play());
       const deck = P.root.position.y;
       const b1 = g.ui.bubbles.get('whale-tug');
-      out.rest = { state: W.state, phase: W.phase, cash: P.cash.count, carry: P.carry.count, sled: !!P.sled, y: b1 ? +(b1._pos.y - deck).toFixed(2) : null };
+      out.rest = { state: W.state, phase: W.phase, cash: P.cash.count, full: P.cash.count === early, carry: P.carry.count, sled: !!P.sled, y: b1 ? +(b1._pos.y - deck).toFixed(2) : null };
+      // 탑이 더 높아져도 그만큼 올라간다: 돈다발 칸을 가득(24장) 채운 수로 셈만 물어본다
+      out.high = { cap: P.cash.capacity, y: 0 };
+      const items = P.cash.items;
+      P.cash.items = Array(P.cash.capacity).fill(items[0]);
+      out.high.count = P.cash.count;
+      out.high.y = +W.bubbleY(2.25).toFixed(2);
+      out.high.deck = +deck.toFixed(2);
+      P.cash.items = items;
       window.__until(() => W.phase === 'tell', null, 20);
       window.__step(2 / 30);
       const b2 = g.ui.bubbles.get('whale-tug');
@@ -618,7 +615,7 @@ export default async function ({ open, check }) {
     });
     check(
       'X4: 줄다리기 말풍선은 품의 돈다발 위로 뜨고(썰매에 실린 요리 더미는 세지 않는다), 버둥대기 예고의 내려설 자리 화살표는 바닥 고리 안에 작게 선다(플레이어 머리·돈다발을 덮지 않는다)',
-      x4.rest.y !== null && x4.rest.cash >= 20 && x4.rest.y >= 1.6 + x4.rest.cash * 0.085 - 0.01 && x4.rest.y <= 1.6 + Math.max(x4.rest.cash * 0.085, x4.rest.sled ? 0 : x4.rest.carry * 0.2) + 0.01 && x4.tell.phase === 'tell' && x4.tell.y !== null && x4.tell.y >= 2.25 && x4.tell.arrow && x4.tell.ay < 0.5 && x4.tell.as < 0.7 && x4.tell.d < 2.5,
+      x4.rest.y !== null && x4.rest.cash > 0 && x4.rest.full && x4.high.count === x4.high.cap && Math.abs(x4.high.y - x4.high.deck - (1.6 + x4.high.cap * 0.085)) < 0.06 && x4.rest.y >= 1.6 + x4.rest.cash * 0.085 - 0.01 && x4.rest.y <= 1.6 + Math.max(x4.rest.cash * 0.085, x4.rest.sled ? 0 : x4.rest.carry * 0.2) + 0.01 && x4.tell.phase === 'tell' && x4.tell.y !== null && x4.tell.y >= 2.25 && x4.tell.arrow && x4.tell.ay < 0.5 && x4.tell.as < 0.7 && x4.tell.d < 2.5,
       JSON.stringify(x4),
     );
     // 소라 상한 · 그림 예산(고래 1,800삼각형 안쪽, 그림자 없음, 투명 재질 없음, 재질 둘)
@@ -789,7 +786,7 @@ export default async function ({ open, check }) {
     const hi = Math.max(W.resumeClamp[1], W.warn + W.dur + W.pityDur + tail + ev1);
     const near = (a, b) => Math.abs(a - b) < 0.25;
     check(`Z6 고래: 저장의 다음 고래 시각: 쉬는 동안은 남은 시간, 예고·쫓기·줄다리기 중이면 남은 사건 시간 + 뿜거나 돌아가는 ${tail}초 + 간격의 긴 끝 ${ev1}초, 뿜는 중·돌아가는 중이면 남은 초 + ${ev1}초`, near(sv.off.in, 200) && near(sv.warn.in, sv.warn.t + W.dur + tail + ev1) && near(sv.chase.in, sv.chase.clock + tail + ev1) && near(sv.tug.in, sv.tug.clock + tail + ev1) && near(sv.spout.in, sv.spout.t + ev1) && near(sv.leave.in, sv.leave.t + ev1), JSON.stringify({ off: sv.off.in, warn: [sv.warn.in, sv.warn.t], chase: [sv.chase.in, sv.chase.clock], tug: [sv.tug.in, sv.tug.clock], spout: [sv.spout.in, sv.spout.t], leave: [sv.leave.in, sv.leave.t] }));
-    check('Z6 고래: 뿜는 중(이긴 순간) 저장하면 보물이 더미 금액과 통계에 이미 들어 있다(두 번도 사라지지도 않는다)', sv.spout.whales === sv.spout.statsWhales && !!sv.spout.save && sv.spout.save.pile === sv.spout.pile && sv.spout.pile === W.reward[3] && !!sv.after.save && sv.after.save.pile === sv.spout.pile && sv.after.whales === sv.spout.whales, JSON.stringify({ spout: sv.spout, after: sv.after }));
+    check('Z6 고래: 뿜는 중(이긴 순간) 저장하면 보물이 더미 금액과 통계에 이미 들어 있다(두 번도 사라지지도 않는다)', sv.spout.whales === sv.spout.statsWhales && !!sv.spout.save && sv.spout.save.pile === sv.spout.pile && sv.spout.pile === W.reward && !!sv.after.save && sv.after.save.pile === sv.spout.pile && sv.after.whales === sv.spout.whales, JSON.stringify({ spout: sv.spout, after: sv.after }));
     const R = sv.re;
     const a = W.resumeClamp[0];
     check('Z6 고래: 불러오면 다음 고래까지 그 시각(범위로 자르되 와 있던 고래가 가장 늦게 끝나는 값까지는 받는다), 진행 중이던 고래는 끝난 것으로(일찍 다시 오지 않는다)', R.off.t === 200 && !R.off.gated && near(R.warn.t, Math.min(hi, sv.warn.in)) && near(R.chase.t, Math.min(hi, sv.chase.in)) && near(R.tug.t, Math.min(hi, sv.tug.in)) && near(R.leave.t, Math.min(hi, sv.leave.in)) && R.chase.t > ev1 && [R.off, R.warn, R.chase, R.tug, R.spout, R.leave].every((r) => r.state === 'off' && !r.gated), JSON.stringify(R));
@@ -881,152 +878,7 @@ export default async function ({ open, check }) {
     await ctx.close();
   }
 
-  // ───── 7. 배웅 손님(마지막 단계 끝 = 6단계 대연회): 대연회 패드가 뜨면(조건과 따로: 아직 살 수 없어도)
-  //          다음 고래가 황금이고 20초 안에 온다.
-  //          패드가 뜨기 전에는 조건을 채워도 오지 않는다('마지막 줄다리기예요'는 패드가 뜬 뒤에만). 손님을 기다리는 동안 다른 큰 사건은 시작하지 않아
-  //          사건 사이 쉼이 끝나면 손님 고래가 기다리던 왕실 행차보다 먼저 온다. 판에 한 번(올 때 저장에 적는다: 와 있는 동안 저장하고 다시 열어도
-  //          또 오지 않는다), 이기지 않아도 되고 배웅 잔치 패드를 막지 않는다 ─────
-  {
-    const { ctx, page, errors } = await open('?nosave&nofx&fixed');
-    await page.waitForFunction(() => !document.getElementById('btn-start').disabled, null, { timeout: 240000, polling: 100 });
-    await page.evaluate(SETUP(6));
-    const fw = await page.evaluate(([S6, wait]) => {
-      const g = window.tunaDock.game;
-      const W = g.whale;
-      const ui = g.ui;
-      const R = g.kingdom.royal;
-      const pad = g.padById.get('banquet');
-      const out = {};
-      // 6단계 패드를 대연회 마디 앞까지 산다: 통구이 장인 하나를 남겨 대연회 패드는 아직 안 뜬다
-      for (const id of S6) if (id !== 'banquet' && id !== 'roastmaster') g.unlock(id, false);
-      window.__calm();
-      W.gated = false;
-      W.t = 200;
-      window.__stand(-6, -1.5);
-      window.__step(1);
-      out.before = { t: +W.t.toFixed(1), due: W.guestDue, step: g.stepNow(), pad: pad.visible };
-      // 대연회 조건을 채우고 비운다.
-      const n = g.needsOf('banquet');
-      const fill = (on) => {
-        for (const [k, v] of Object.entries(n)) g.stats[k === 'royals' ? 'royals6' : k] = on ? v : 0;
-      };
-      // 패드가 없으면 조건을 채워도 손님을 부르지 않는다(패드도 없는데 '마지막 줄다리기예요'가 오지 않게)
-      fill(true);
-      out.met = g.needsMet(n);
-      window.__step(0.6);
-      out.noPad = { due: W.guestDue, t: +W.t.toFixed(1), claim: g.eventBusy('royal') };
-      // 그때 오는 고래는 보통 고래다(손님이 아니고 '마지막' 글이 없다). 다리에 아무도 없어 놀다 간다
-      ui.headless = false;
-      window.__clear();
-      W.t = 0.05;
-      window.__step(0.2);
-      const banners = [ui.bannerCur ? [ui.bannerCur.title, ui.bannerCur.sub] : null, ...ui.bannerQueue.map((x) => [x[0], x[1]])].filter(Boolean);
-      out.plain = { state: W.state, guest: W.guest, banners, last: banners.some((b) => /마지막|배웅/.test(`${b[0]} ${b[1]}`)) };
-      ui.headless = true;
-      window.__until(() => W.state === 'off', null, 80);
-      // 조건을 비우고, 왕실 행차가 와 있다가 돌아간다(그 뒤 25초 쉼)
-      fill(false);
-      R.state = 'wait';
-      R.tLeft = 1e9;
-      window.__step(2);
-      R.state = 'off';
-      R.t = 0.05;
-      window.__step(15);
-      out.restMid = { royal: R.state, whale: W.state, left: +g.eventRestLeft().toFixed(1) };
-      // 쉼 도중에 통구이 장인을 사면 대연회 패드가 뜬다: 조건을 하나도 못 채웠어도(아직 살 수 없어도) 손님을 부른다(20초 안)
-      g.unlock('roastmaster', false);
-      window.__step(0.6);
-      out.due = { pad: pad.visible, open: g.padOpen(pad), met: g.needsMet(n), due: W.guestDue, t: +W.t.toFixed(2) };
-      // 쉼이 끝났다(행차는 다시 올 차례): 손님 고래가 오려고 기다리는 동안 다른 큰 사건은 시작하지 않는다. 고래 자신은 막지 않는다
-      window.__step(10.4);
-      const restEndAt = g.stats.time;
-      out.restEnd = { left: g.eventRestLeft(), royal: R.state, whale: W.state, t: +W.t.toFixed(2), busy: ['royal', 'party', 'fest', 'whale'].map((k) => g.eventBusy(k)), wait: ['party', 'fest', 'whale'].map((k) => +g.eventRestLeft(k).toFixed(2)) };
-      const fest = g.mods.fest;
-      const tasting = fest.tasting;
-      const GT = g.giant;
-      const [x, z, still, whaleT, tastingT] = [g.player.x, g.player.z, fest.stillT, W.t, tasting.t];
-      window.__stand(7.5, 5.25);
-      fest.stillT = 0;
-      GT.state = 'warn';
-      W.t = 0;
-      tasting.t = 0;
-      tasting.update(0.1, g.stats.time);
-      out.tasting = { whale: W.guestWaiting(), busy: g.eventBusy('fest'), due: tasting.whaleDue(), block: tasting.startBlock(), state: tasting.state, wait: tasting.waitOn(), line: tasting.waitLine()?.text };
-      GT.state = 'off';
-      W.t = whaleT;
-      tasting.t = tastingT;
-      tasting.held = 0;
-      fest.stillT = still;
-      window.__stand(x, z);
-      ui.headless = false;
-      window.__clear();
-      window.__until(() => W.state !== 'off', null, wait + 2);
-      const held = [tasting.t, tasting.held];
-      tasting.t = tasting.held = 5;
-      out.tasting.active = [tasting.waitOn(), tasting.waitLine()?.text];
-      [tasting.t, tasting.held] = held;
-      const b = ui.bannerCur && /배웅/.test(ui.bannerCur.title) ? [ui.bannerCur.title, ui.bannerCur.sub] : ui.bannerQueue.find((x) => /배웅/.test(x[0]));
-      out.came = { state: W.state, golden: W.golden, guest: W.guest, done: W.guestDone, banner: b ? [b[0], b[1]] : null, royal: R.state, since: +(g.stats.time - restEndAt).toFixed(1) };
-      ui.headless = true;
-      // 손님이 와 있으면 행차는 그 뒤로(고래가 끝나고 쉼 뒤). 이 검사에서는 이제 오지 않게
-      R.t = 1e9;
-      // 와 있는 동안 저장: 왔다고 적힌다
-      out.save = g.serialize().whale || null;
-      // 대연회 패드를 막지 않는다: 손님이 와 있어도 패드가 뜨고, 조건을 채우면 돈을 낼 수 있다
-      fill(true);
-      out.pad = { visible: pad.visible, open: g.padOpen(pad), busy: W.busy() };
-      // 이기지 않아도 된다: 손님이 놀다 돌아가도(시간 끝) 다음 고래는 손님이 아니다(패드는 그대로 떠 있다).
-      // 그동안 봇이 서려는 자리(가짜 거품·잠수 동안의 가운데 포함)는 뜬 해금 패드(대연회) 위가 아니다
-      window.__stand(-6, -1.5);
-      out.wait = { jobs: 0, onPad: 0 };
-      for (let i = 0; i < 30 * 80 && W.state !== 'off'; i++) {
-        const j = W.botJob();
-        if (j) {
-          out.wait.jobs++;
-          if (g.pads.some((p) => p.visible && !p.done && Math.abs(j.x - p.x) < 1 && Math.abs(j.z - p.z) < 1)) out.wait.onPad++;
-        }
-        g.update(1 / 30);
-        g.ui.endFrame();
-      }
-      out.missed = { misses: g.stats.whaleMisses, golds: g.stats.whaleGolds };
-      window.__step(1);
-      out.after = { t: +W.t.toFixed(1), due: W.guestDue, ready: W.farewellReady(), claim: g.eventBusy('royal') };
-      // 새 감독으로 다시 세워도(불러오기) 손님은 다시 오지 않는다. 칸이 없는 저장은 아직 안 온 것으로
-      const D = W.constructor;
-      const w2 = new D(g);
-      w2.restore(out.save, { whaleIn: 100, whaleSinceGold: 0 });
-      out.reload = { done: w2.guestDone, ready: w2.farewellReady() };
-      const w3 = new D(g);
-      w3.restore(undefined, { whaleIn: 100, whaleSinceGold: 0 });
-      out.fresh = { done: w3.guestDone, ready: w3.farewellReady() };
-      for (const w of [w2, w3]) {
-        if (w.trophy) w.trophy.removeFromParent();
-        if (w.winch) w.winch.root.removeFromParent();
-      }
-      // 대연회를 사도 된다(고래가 와 있어도): 고래는 그대로 돈다
-      W.forceStart(false);
-      window.__step(7);
-      g.unlock('banquet', false);
-      window.__step(1);
-      out.bought = { farewell: g.unlocked.has('banquet'), state: W.state, ready: W.farewellReady() };
-      window.__until(() => W.state === 'off', 'bot', 80);
-      return out;
-    }, [[...STAGE_IDS[6]], G.farewellIn]);
-    check('Z6 고래: 대연회 패드가 뜨기 전에는 조건을 다 채워도 손님을 부르지 않고, 그때 오는 고래는 보통 고래다(배웅·마지막 글 없음: S1)', !fw.before.pad && !fw.before.due && fw.before.t > G.farewellIn && fw.met && !fw.noPad.due && fw.noPad.t > G.farewellIn && fw.noPad.claim === false && fw.plain.state === 'warn' && !fw.plain.guest && fw.plain.banners.length > 0 && !fw.plain.last, JSON.stringify({ before: fw.before, met: fw.met, noPad: fw.noPad, plain: fw.plain }));
-    check('Z6 고래: 시식회는 배웅 고래를 기다리는 때와 고래가 온 때를 구분한다',
-      fw.tasting.whale && fw.tasting.busy && !fw.tasting.due && fw.tasting.block === null && fw.tasting.state === 'off' && fw.tasting.wait === 'guest' &&
-      fw.tasting.line === '배웅 고래가 지나가면 시식회' && fw.tasting.active.join() === 'whale,대왕 고래가 끝나면 시식회', JSON.stringify(fw.tasting));
-    check(`Z6 고래: 대연회 패드가 뜨면 조건을 못 채웠어도(아직 살 수 없어도) 손님을 부른다: 다음 고래가 ${G.farewellIn}초 안에(S1)`, fw.due.pad && !fw.due.open && !fw.due.met && fw.due.due && fw.due.t <= G.farewellIn && fw.due.t > G.farewellIn - 1, JSON.stringify(fw.due));
-    check('Z6 고래: 손님 고래를 기다리는 동안 다른 큰 사건(왕실 행차·파티 타임·임금님 시식회)은 시작하지 않는다(4~6단계 사건은 손님이 올 때까지 한 번에 미룬다: eventRestLeft): 쉼이 끝나면 기다리던 행차보다 손님 고래가 먼저(L1)', fw.restMid.royal === 'off' && fw.restMid.left > 0 && fw.restEnd.left === 0 && fw.restEnd.royal === 'off' && fw.restEnd.whale === 'off' && fw.restEnd.t > 0 && fw.restEnd.busy.join() === 'true,true,true,false' && fw.restEnd.wait[0] === fw.restEnd.t && fw.restEnd.wait[1] === fw.restEnd.t && fw.restEnd.wait[2] === 0 && fw.came.royal === 'off', JSON.stringify({ restMid: fw.restMid, restEnd: fw.restEnd, royal: fw.came.royal }));
-    check("Z6 고래: 배웅 손님은 황금 고래, 배너 '황금 대왕 고래가 배웅하러 왔어요!' / '다리로 가요 · 마지막 줄다리기예요'(금빛)", fw.came.state === 'warn' && fw.came.golden && fw.came.guest && fw.came.done && !!fw.came.banner && fw.came.banner[0] === '황금 대왕 고래가 배웅하러 왔어요!' && fw.came.banner[1] === '다리로 가요 · 마지막 줄다리기예요' && fw.came.since > 0 && fw.came.since <= G.farewellIn, JSON.stringify(fw.came));
-    check('Z6 고래: 배웅 손님은 판에 한 번(와 있는 동안 저장에 적고, 놓쳐도·다시 불러와도 또 오지 않는다, 칸이 없는 저장은 아직 안 온 것)', !!fw.save && fw.save.fw === 1 && fw.missed.misses >= 2 && fw.after.t > G.farewellIn && !fw.after.due && !fw.after.ready && fw.reload.done && !fw.reload.ready && !fw.fresh.done && fw.fresh.ready, JSON.stringify({ save: fw.save, missed: fw.missed, after: fw.after, reload: fw.reload, fresh: fw.fresh }));
-    check('Z6 고래: 배웅 손님이 와 있어도 대연회 패드는 뜨고 돈을 낼 수 있고, 고래가 와 있는 동안 사도 된다', fw.pad.visible && fw.pad.open && fw.pad.busy && fw.bought.farewell && fw.bought.state !== 'off' && !fw.bought.ready, JSON.stringify({ pad: fw.pad, bought: fw.bought }));
-    check('Z6 고래: 봇이 고래를 기다리는 자리(가운데 포함)는 뜬 해금 패드 위가 아니다(6단계 다리 패드·대연회에 돈을 흘리지 않게)', fw.wait.jobs > 100 && fw.wait.onPad === 0, JSON.stringify(fw.wait));
-    check('Z6 고래-7: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
-    await ctx.close();
-  }
-
-  // ───── 8. 줄다리기 동안 알림 붙잡기: 다리 위에서 줄다리기하는 동안만 붙잡고, 다리를 떠나면 그 프레임부터 풀린다
+  // ───── 7. 줄다리기 동안 알림 붙잡기: 다리 위에서 줄다리기하는 동안만 붙잡고, 다리를 떠나면 그 프레임부터 풀린다
   //          (떠오르는 숫자 가리기도 다리 위에서만). 붙잡는 동안 알림을 버리지 않는다(넷째·다섯째도). 배너 소리·진동은 배너가 실제로 뜰 때 난다.
   //          고래 update가 예외를 던지면 그 프레임부터 붙잡지 않는다(다시 열 때까지 붙잡혀 있지 않게) ─────
   {
@@ -1105,358 +957,57 @@ export default async function ({ open, check }) {
     check('Z6 고래: 줄에서 기다리는 배너는 아직 울리지 않고(소리·진동 없음), 실제로 뜰 때 한 번 울린다(U2)', h.held.okB && h.held.banner === null && h.held.bq.includes('붙잡기 배너') && h.held.rang.length === 0 && h.off.banner === '붙잡기 배너' && h.off.rang.join() === 'alert 붙잡기 배너,buzz', JSON.stringify({ held: h.held.rang, off: h.off.rang, end: h.end.rang, banner: h.off.banner }));
     check('Z6 고래: 고래를 걸어 놓고 다리를 떠나면 그 프레임부터 붙잡지 않고 떠오르는 숫자 가리기도 걷힌다(알림 다섯은 그대로, U1), 돌아오면 다시 붙잡는다', h.off.state === 'tug' && h.off.hold === false && h.off.fm === null && h.off.kept && h.back.state === 'tug' && h.back.hold && h.back.fm, JSON.stringify({ off: h.off, back: h.back }));
     check('Z6 고래: 줄다리기 도중 고래 update가 예외를 던지면 그 프레임부터 붙잡지 않는다(U8), 다음 프레임이 돌면 다시 붙잡고 끝나면 풀린다', h.thrown.hold === false && h.again.state === 'tug' && h.again.hold === true && h.end.hold === false && h.end.fm === null && h.end.rang.filter((x) => x.startsWith('alert 붙잡기')).length === 1, JSON.stringify({ thrown: h.thrown, again: h.again, end: h.end }));
-    check('Z6 고래-8: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
+    check('Z6 고래-7: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
   }
 
-  // ───── 9. 밑밥과 미끼: 해금·손 운반·등급·보상·실제 사건 시계 ─────
+  // ───── 8. 4단계의 대왕 참치·고래는 3단계 그대로다: 다 못 들어간 스테이크는 밀린 몫으로 남고(돈으로 바뀌지 않는다), 봇도 그대로 고래를 이긴다 ─────
   {
-    const { ctx, page, errors } = await open('?nosave&nofx&fixed', seeded(29));
-    await page.waitForFunction(() => !document.getElementById('btn-start').disabled);
+    const { ctx, page, errors } = await open('?nosave&nofx&fixed', seeded(91));
+    await page.waitForFunction(() => !document.getElementById('btn-start').disabled, null, { timeout: 240000, polling: 100 });
     await page.evaluate(SETUP(4));
-    const L = ECON.ladder;
-    const r = await page.evaluate(({ W, L, giant, speed, deck }) => {
-      const g = window.tunaDock.game;
-      const wh = g.whale;
+    const late = await page.evaluate(() => {
+      const T = window.tunaDock;
+      const g = T.game;
       const GT = g.giant;
       const out = {};
-      g.stats.whales = 0;
-      const old = g.serialize();
-      const plain = wh.reward();
-      wh.golden = true;
-      out.before = { barrel: !!g.bait, save: old.bait, lure: old.events.whaleLure, plain, gold: wh.reward() };
-      wh.golden = false;
-      g.unlock('partygate', false);
-      out.door = !!g.bait;
-      g.unlock('trawler', false);
-      const B = g.bait;
-      const S = B.navSpots()[0];
-      const b = B.root.position;
-      const sink = g.sinks.find((s) => s.zone.x0 <= S.x && s.zone.x1 >= S.x && s.zone.z0 <= S.z && s.zone.z1 >= S.z && s.fullText);
-      const zone = sink.zone;
-      out.nav = {
-        walk: g.walkable(S.x, S.z, 0.38),
-        pads: g.pads.filter((p) => !p.done && (zone.x0 < p.x + 1 && zone.x1 > p.x - 1 && zone.z0 < p.z + 1 && zone.z1 > p.z - 1 ||
-          Math.abs(p.x - b.x) < 1.36 && Math.abs(p.z - b.z) < 1.36)).map((p) => p.def.id),
-        harpoon: Math.hypot(g.harpoon.zone.x - S.x, g.harpoon.zone.z - S.z),
-      };
-      const put = (gold) => {
-        window.__stand(S.x, S.z);
-        const c = g.player.carry;
-        c.add(g.pools.steak(gold), { instant: true });
-        // 지나가며 넣지 않는다: 가만히 선 시간(0.3초)이 지나야 통이 받는다
-        g.interact(1);
-        out.walkBy = out.walkBy ?? c.count;
-        B.update(0.5);
-        g.interact(1);
-        const kept = c.count;
-        c.clear((m) => g.pools.release(m));
-        return [B.n, kept];
-      };
-      out.fill = [put(false), put(true)];
-      B.restore(L.bait.cap - 1);
-      out.cap = [put(true), put(false), put(false)];
-
-      const titles = [];
-      const announce = g.announce.bind(g);
-      g.announce = (title, ...args) => {
-        titles.push(title);
-        return announce(title, ...args);
-      };
-      const piles = () => g.lines.flatMap((l) => [...l.laser.heap.goldFlags(), ...l.backlog]);
-      const show = g.market.stage;
-      const sum = (bills) => (Array.isArray(bills) ? bills : bills.pile).reduce((n, v) => n + v, bills.vault || 0);
-      const showMoney = () => g.money + sum(show.cash.serialize());
-      const tuna = (stage, bait, steel) => {
-        for (const l of g.lines) l.laser.heap.clear((m) => g.pools.release(m));
-        if (steel) g.unlocked.add('harpoon2');
-        else g.unlocked.delete('harpoon2');
-        wh.lures = 0;
-        B.restore(bait);
-        GT.gated = false;
-        GT.t = 0;
-        titles.length = 0;
-        const rng = window.__rng;
-        const rate = g.rate(false);
-        GT.update(1 / 30, 0);
-        const spent = B.n;
-        const snapshot = g.serialize();
-        const t = { stage, rate, tier: GT.tier?.name || null, spent, refund: snapshot.bait, need: GT.need(), banner: titles.slice(), rng: window.__rng - rng };
-        if (!GT.tier) {
-          GT.rest();
-          return t;
-        }
-        if (bait === L.bait.cap) t.reserved = put(false);
-        const before = piles();
-        const roastIdle = g.mods.fest?.roast?.state === 'idle';
-        const cash = showMoney();
-        const tips = show.tips();
-        const cur = g.stats.caught;
-        GT.update(giant.warn, 0);
-        t.dur = GT.t;
-        window.__stand(g.harpoon.zone.x, g.harpoon.zone.z);
-        g.harpoon.state = 'idle';
-        for (let i = 0; GT.state === 'on' && i < giant.dur * 30; i++) {
-          g.harpoon.update(1 / 30, i / 30);
-          GT.update(1 / 30, i / 30);
-        }
-        const won = g.serialize();
-        t.won = [GT.state, won.bait, won.events.whaleLure, won.stats[GT.tier.stat]];
-        t.savedBounty = sum(won.market.stageCash) - sum(snapshot.market.stageCash) - (roastIdle ? 0 : tips);
-        GT.update(1.2, 0);
-        GT.update(1.1, 0);
-        const after = piles();
-        t.spill = [after.length - before.length, after.filter((v) => !v).length - before.filter((v) => !v).length];
-        // 6단계 통구이 무대가 비어 있었으면 해체하지 않고 황금 통구이로 굽는다(해체쇼가 없으니 구경 팁도 없다)
-        t.roast = roastIdle && g.mods.fest.roast.state !== 'idle' && g.mods.fest.roast.gold;
-        t.payout = showMoney() - cash - (t.roast ? 0 : tips);
-        t.caught = g.stats.caught - cur;
-        t.lures = wh.lures;
-        return t;
-      };
-      const whale = (stage, winch, lures = L.lureCap) => {
-        if (winch && stage === 4) g.unlocked.add('whalewinch');
-        else if (winch) g.unlock('whalewinch', false);
-        else g.unlocked.delete('whalewinch');
-        wh.lures = 0;
-        wh.addLure(lures + (lures === L.lureCap ? 1 : 0));
-        window.__noCollect(true);
-        window.__stand(W.spots[1][0], W.offZ);
-        titles.length = 0;
-        const cash = wh.pile.total;
-        const revenue = g.stats.revenue;
-        const meat = g.stats.whalemeat || 0;
-        const rng = window.__rng;
-        const rate = g.rate(false);
-        wh.forceStart(false);
-        const d = { stage, winch, rate, golden: wh.golden, tier: wh.tier?.name, hooks: wh.need(), need: wh.tugNeed(), scale: wh.view.w.root.scale.x, rng: window.__rng - rng,
-          left: wh.lures, refund: g.serialize().events.whaleLure, banner: titles.slice(), crown: !!wh.view.crown?.visible };
-        const elapsed = () => wh.phaseLen - wh.phaseT;
-        let tips = true;
-        let maxRopes = 0;
-        for (let i = 0; i < 80 * 30 && !['spout', 'leave'].includes(wh.state); i++) {
-          const [x, z] = W.spots[wh.spot];
-          let tx = x;
-          let tz = z;
-          if (wh.state === 'chase' && (wh.sub === 'dive' || wh.sub === 'rise' && wh.decoy >= 0)) {
-            const a = wh.sub === 'dive' ? (wh.spot + 1) % W.spots.length : wh.spot;
-            const b = wh.sub === 'dive' ? (wh.spot + 2) % W.spots.length : wh.decoy;
-            tx = (W.spots[a][0] + W.spots[b][0]) / 2;
-          }
-          if (wh.state === 'tug' && (wh.phase === 'thrash' || wh.phase === 'tell' && elapsed() >= 0.15)) tz = W.offZ;
-          const dx = tx - g.player.x;
-          const dz = tz - g.player.z;
-          const f = Math.min(1, speed / 30 / (Math.hypot(dx, dz) || 1));
-          window.__stand(g.player.x + dx * f, g.player.z + dz * f);
-          wh.update(1 / 30, i / 30);
-          if (wh.state === 'chase') tips &&= !!wh.step()?.text;
-          maxRopes = Math.max(maxRopes, wh.view.ropes.count);
-        }
-        Object.assign(d, { state: wh.state, time: wh.clock, payout: wh.pile.total - cash, revenue: g.stats.revenue - revenue,
-          meat: (g.stats.whalemeat || 0) - meat, saved: g.serialize().events.whaleLure, tips, maxRopes });
-        if (d.scale > 1) {
-          wh.state = 'chase';
-          wh.sub = 'up';
-          wh.subLen = W.up;
-          wh.subT = W.up - 1;
-          const point = wh.wp.clone();
-          d.clear = W.spots.every((_, i) => {
-            wh.spot = i;
-            wh.animate(0, 0);
-            const root = wh.view.w.root;
-            root.updateMatrixWorld(true);
-            let clear = true;
-            root.traverse((o) => {
-              const pos = o.geometry?.attributes.position;
-              if (!pos) return;
-              for (let j = 0; j < pos.count && clear; j++) {
-                point.fromBufferAttribute(pos, j).applyMatrix4(o.matrixWorld);
-                if (point.y >= deck && g.inUnion(point.x, point.z)) clear = false;
-              }
-            });
-            return clear;
-          });
-        }
-        wh.rest();
-        return d;
-      };
-      out.tuna = [tuna(4, L.giant[1].bait - 1, true), tuna(4, L.bait.cap, true)];
-      out.whales = [whale(4, false), whale(4, true)];
-      g.unlock('nationgate', false);
-      out.tuna.push(tuna(5, L.giant[2].bait, false), tuna(5, L.giant[2].bait, true));
-      out.whales.push(whale(5, false), whale(5, true), whale(5, true, 2));
-      g.unlock('festgate', false);
-      g.unlock('roaststage', false);
-      out.tuna.push(tuna(6, L.giant[1].bait, true));
-      g.mods.fest.roast.left = 1;
-      out.tuna.push(tuna(6, L.giant[2].bait, true));
-      out.whales.push(whale(6, false), whale(6, true));
-      wh.lures = L.whale[3].lure;
-      wh.forceStart(false);
-      wh.beginChase();
-      wh.updateChase(W.untouched + 0.1);
-      out.lurePaid = [wh.state, wh.tier?.lure, wh.lures];
-      wh.rest();
-      return out;
-    }, { W, L, giant: ECON.giant, speed: ECON.playerSpeed, deck: DECK_Y });
-    const detail = (v) => JSON.stringify(v);
-    check('Z6 밑밥: 참치 어선까지 통과 저장 칸이 없고 3단계 고래의 보물은 그대로', !r.before.barrel && r.before.save === undefined && r.before.lure === undefined && !r.door && r.before.plain === 60000 && r.before.gold === 180000, detail(r.before));
-    check('Z6 밑밥: 보통 1·황금 2, 상한 120, 한 칸 남으면 황금도 한 칸만 채운다, 서자마자는 넣지 않는다', r.walkBy === 1 && detail(r.fill) === '[[1,0],[3,0]]' && detail(r.cap) === '[[120,0],[120,1],[120,1]]', detail({ walkBy: r.walkBy, cap: r.cap }));
-    check('Z6 밑밥: 통과 넣는 자리가 패드를 비켜 있고 걸어갈 수 있다', r.nav.walk && !r.nav.pads.length && r.nav.harpoon > 1.5, detail(r.nav));
-    const tunas = r.tuna.slice(1);
-    const scaled = (base, rate, k) => Math.round(Math.min(base * ECON.rewardCap, Math.max(base, rate * k)));
-    const rates = ECON.whale.rewardRate;
-    const tunaTiers = [L.giant[1], L.giant[2], L.giant[2], L.giant[1], L.giant[2]];
-    check('Z6 밑밥: 가장 높은 등급을 뽑고 맴도는 각도 외의 난수를 쓰지 않는다', r.tuna[0].tier === null && r.tuna[0].spent === L.giant[1].bait - 1 && tunas.every((v, i) => v.tier === tunaTiers[i].name && v.banner.includes(`${v.tier}!`) && v.rng === 1), detail(r.tuna));
-    check('Z6 밑밥: 예고 중 저장하면 환불, 빈자리는 예약, 끌어올리는 중 저장은 보상만 접는다', tunas.every((v, i) => v.refund - v.spent === tunaTiers[i].bait && v.won[0] === 'haul' && v.won[1] === v.spent && v.won[2] === tunaTiers[i].lure && v.won[3] > 0) && detail(tunas[0].reserved) === detail([L.bait.cap - L.giant[1].bait, 1]), detail(tunas));
-    check('Z6 밑밥: 기본·강철 작살로 시간 안에 잡고 전량 황금으로 쏟아(6단계 빈 통구이 무대면 황금 통구이로) 현상금과 미끼를 받는다', tunas.every((v, i) => v.need === [2, 5, 4, 2, 4][i] && v.dur === ECON.giant.dur + (tunaTiers[i].dur || 0) && (v.roast ? v.stage === 6 && v.spill[0] === 0 && v.caught === 0 : v.spill[0] === tunaTiers[i].steaks && v.caught === 1) && v.spill[1] === 0 && v.payout === scaled(tunaTiers[i].bounty[v.stage], v.rate, rates.giant[tunaTiers[i].tier]) && v.savedBounty === v.payout && v.lures === tunaTiers[i].lure) && tunas.some((v) => v.roast), detail(tunas));
-    const whaleTiers = [L.whale[1], L.whale[1], L.whale[2], L.whale[2], L.whale[1], L.whale[3], L.whale[3]];
-    check('Z6 미끼: 난수 없이 단계별 등급을 고르고, 예고 저장에만 미끼가 돌아온다', r.whales.every((v, i) => v.tier === whaleTiers[i].name && v.banner.includes(`${v.tier}!`) && v.rng === 0 && v.refund === (i === 4 ? 2 : L.lureCap) && v.saved === v.left && v.refund - v.left === whaleTiers[i].lure), detail(r.whales));
-    check('Z6 미끼: 감개 없이도 시간 안에 제 몫의 밧줄과 줄다리기를 끝내고 보물을 받는다', r.whales.every((v, i) => {
-      const tier = whaleTiers[i];
-      const hooks = (v.winch ? tier.hooksWinch || G.hooksWinch : tier.hooks || G.hooks);
-      return v.state === 'spout' && v.time > 0 && v.hooks === hooks && v.need === (tier.need || G.tug.need) && v.maxRopes === hooks * 10 && v.tips &&
-        v.payout === scaled(tier.treasure[v.stage] || 0, v.rate, v.golden ? rates.gold : rates.normal) && v.payout <= v.revenue && v.scale === (tier.scale || 1) && v.crown === !!tier.scale &&
-        v.meat === (v.stage < 5 ? 0 : Math.round((i === 4 ? ECON.nation.whaleMeat.goldMeat : ECON.nation.whaleMeat.meat) * (v.winch ? ECON.nation.whaleMeat.rope : 1)));
-    }), detail(r.whales));
-    check('Z6 미끼: 미끼를 쓴 고래는 밧줄을 걸지 않아도 15초에 떠나지 않는다', r.lurePaid.join() === ['chase', L.whale[3].lure, 0].join(), detail(r.lurePaid));
-    check('Z6 미끼: 초대왕 고래가 뜨는 세 자리에서 덱과 다리를 비켜 간다', r.whales.filter((v) => v.scale > 1).every((v) => v.clear), detail(r.whales.map((v) => v.clear)));
-    check('Z6 밑밥·미끼: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
-    await ctx.close();
-  }
-
-  {
-    const { ctx, page, errors } = await open('?nofx&fixed', seeded(91));
-    await page.waitForFunction(() => !document.getElementById('btn-start').disabled);
-    await page.evaluate(SETUP(6));
-    const before = await page.evaluate(({ warn, cap, goldBait }) => {
-      const g = window.tunaDock.game;
-      const GT = g.giant;
-      const flags = () => g.lines.map((l) => l.backlog.length);
-      g.unlock('festgate', false);
-      g.unlock('roaststage', false);
-      const R = g.mods.fest.roast;
+      const need = GT.need();
+      g.unlock('seagate', false);
+      window.__calm();
+      out.need = [need, GT.need()];
       for (const l of g.lines) {
         const h = l.laser.heap;
         h.refill(Array(h.capacity - h.count).fill(0), 'steak');
-        l.backlog = Array(cap - 1).fill(0);
+        l.backlog = [];
       }
-      const cash = () => g.cashPiles().reduce((n, p) => n + p.total, 0);
-      const money = g.money;
-      const pile = cash();
-      const revenue = g.stats.revenue;
+      const cash = () => g.cashPiles().reduce((n, p) => n + p.total, 0) + g.money;
+      const m0 = cash();
+      const r0 = g.stats.revenue;
       GT.spill(GT.land);
-      const overflow = [cash() - pile, g.stats.revenue - revenue, g.money - money];
-      const first = flags();
-      GT.spill(GT.land);
-      const second = flags();
-      g.unlocked.delete('partygate');
-      GT.spill(GT.land);
-      g.unlocked.add('partygate');
-      const early = flags();
-      for (const l of g.lines) {
-        l.backlog.length = 0;
-        l.laser.heap.clear((m) => g.pools.release(m));
+      out.spill = { back: g.lines.map((l) => l.backlog.length), money: cash() - m0, revenue: g.stats.revenue - r0 };
+      // 봇이 4단계에서도 보통 고래를 이기고 보물 더미를 줍는다. 고래를 기다리는 자리는 뜬 패드 위가 아니다
+      const W = g.whale;
+      T.bot(true, 'full', []);
+      window.__stand(-3, 2);
+      W.forceStart(false);
+      out.wait = { jobs: 0, onPad: 0 };
+      for (let i = 0; i < 30 * 70 && W.state !== 'off'; i++) {
+        const j = W.botJob();
+        if (j) {
+          out.wait.jobs++;
+          if (g.pads.some((p) => p.visible && !p.done && Math.abs(j.x - p.x) < 1 && Math.abs(j.z - p.z) < 1)) out.wait.onPad++;
+        }
+        g.update(1 / 30);
       }
-      R.shelf.refill([1, 0], 'roast');
-      const catchTuna = (bait) => {
-        g.bait.restore(bait);
-        GT.t = 0;
-        GT.gated = false;
-        GT.update(0.01, 0);
-        GT.update(warn, 0);
-        for (let i = 0; i < GT.need(); i++) GT.hit();
-      };
-      const summary = (d) => ({
-        roast: d.mods.fest.roast, cash: (d.market.stageCash.pile || d.market.stageCash).reduce((sum, v) => sum + v, 0), money: d.money, bait: d.bait, lure: d.events.whaleLure,
-        stats: ['giants', 'caught', 'gold', 'shows', 'showRevenue', 'revenue'].map((k) => d.stats[k]),
-        steaks: [...d.heaps, ...d.backlog].reduce((sum, a) => sum + a.length, 0),
-      });
-      const start = summary(g.serialize());
-      catchTuna(0);
-      GT.update(1.2, 0);
-      const cut = GT.state;
-      const plain = summary(g.serialize());
-      GT.update(1.1, 0);
-      const live = summary(g.serialize());
-      R.left = 1;
-      catchTuna(0);
-      const busySaved = GT.state === 'haul' && g.save();
-      const busyRaw = localStorage.getItem('tuna-camp-save-v1');
-      const busy = summary(JSON.parse(busyRaw));
-      GT.update(1.2, 0);
-      GT.update(1.1, 0);
-      const busyLive = summary(g.serialize());
-      R.dropFish();
-      R.state = 'idle';
-      R.left = 0;
-      catchTuna(goldBait);
-      const haul = GT.state;
-      const tier = GT.tier;
-      const saved = g.save();
-      const d = JSON.parse(localStorage.getItem('tuna-camp-save-v1'));
-      const key = tier.stat;
-      const bounty = tier.bounty[6];
-      return { first, second, early, overflow, start, cut, plain, live, busySaved, busyRaw, busy, busyLive, haul, saved, gold: summary(d), key, tierCount: g.stats[key], tierSaved: d.stats[key], bounty, lure: tier.lure };
-    }, { warn: ECON.giant.warn, cap: 1200, goldBait: ECON.ladder.giant[1].bait });
-    const overflow = Array.from({ length: ECON.giant.steaks }, (_, i) =>
-      Math.round(ECON.steakPrice * ECON.party.heapOverflow * (i % ECON.giant.goldEvery === 0 ? ECON.goldMult : 1))).reduce((n, v) => n + v, 0);
-    check('Z6 대왕 참치: 파티 문부터 꽉 찬 더미의 초과분은 돈다발로 팔고, 문 전에는 밀린 몫으로 남긴다',
-      before.first.length === 3 && [before.first, before.second].every((rows) => rows.every((n) => n === 1199)) &&
-      before.early.reduce((n, x) => n + x - 1199, 0) === ECON.giant.steaks && before.overflow.join() === [overflow, overflow, 0].join(),
-      JSON.stringify({ first: before.first, second: before.second, early: before.early, overflow: before.overflow }));
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    check('Z6 통구이: 일반 대왕 참치는 해체 도중 저장해도 실제처럼 통구이만 남는다',
-      before.cut === 'cut' && same(before.plain, before.live) && before.plain.roast.state === 'roast' && before.plain.roast.gold === 0 &&
-      before.plain.roast.left === ECON.fest.roast.plates && before.plain.roast.shelf.join() === '1,0' &&
-      before.plain.steaks === before.start.steaks && same(before.plain.stats, before.start.stats.map((v, i) => v + (i === 0 ? 1 : 0))), JSON.stringify(before.plain));
-    check('Z6 통구이: 황금 대왕 참치를 끌어올릴 때 저장하면 통구이·대왕 참치 통계·현상금과 미끼가 들어간다',
-      before.haul === 'haul' && before.saved && before.gold.roast.state === 'roast' && before.gold.roast.gold === 1 && before.gold.roast.left === ECON.fest.roast.plates &&
-      before.gold.roast.shelf.join() === '1,0' && before.gold.steaks === before.busyLive.steaks && before.gold.cash - before.busyLive.cash === before.bounty &&
-      before.gold.money === before.busyLive.money && before.gold.lure - before.busyLive.lure === before.lure && before.tierSaved === before.tierCount + 1 &&
-      same(before.gold.stats, before.busyLive.stats.map((v, i) => v + (i === 0 ? 1 : i === 5 ? before.bounty : 0))), JSON.stringify(before.gold));
-
-    const reopened = [];
-    for (let i = 0; i < 2; i++) {
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(() => window.tunaDock && !document.getElementById('btn-start').disabled, null, { polling: 100 });
-      reopened.push(await page.evaluate((key) => {
-        const T = window.tunaDock;
-        const g = T.game;
-        const d = g.serialize();
-        T.start();
-        const saved = g.save();
-        return {
-          saved, state: g.giant.state, roast: d.mods.fest.roast, cash: (d.market.stageCash.pile || d.market.stageCash).reduce((sum, v) => sum + v, 0), money: d.money,
-          bait: d.bait, lure: d.events.whaleLure, giants: d.stats.giants, tier: d.stats[key], revenue: d.stats.revenue,
-        };
-      }, before.key));
-    }
-    check('Z6 통구이: 두 번 다시 열어도 통구이와 미끼는 그대로, 현상금은 무대 돈다발에 한 번만 남는다',
-      reopened.every((d) => d.saved && d.state === 'off' && same(d.roast, before.gold.roast) && d.cash === before.gold.cash &&
-        d.money === Math.floor(before.gold.money) && d.bait === before.gold.bait && d.lure === before.gold.lure && d.giants === before.gold.stats[0] &&
-        d.tier === before.tierSaved && d.revenue === before.gold.stats[5]), JSON.stringify(reopened));
-    await page.evaluate((raw) => {
-      window.tunaDock.game.opts.noSave = true;
-      localStorage.setItem('tuna-camp-save-v1', raw);
-    }, before.busyRaw);
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.tunaDock && !document.getElementById('btn-start').disabled, null, { polling: 100 });
-    const busyBack = await page.evaluate(() => {
-      const g = window.tunaDock.game;
-      const d = g.serialize();
-      return {
-        state: g.giant.state, roast: d.mods.fest.roast, money: d.money, cash: d.market.stageCash.pile || d.market.stageCash,
-        stats: ['giants', 'caught', 'gold', 'shows', 'showRevenue', 'revenue'].map((k) => d.stats[k]),
-        steaks: [...d.heaps, ...d.backlog].reduce((sum, a) => sum + a.length, 0),
-      };
+      out.wins = g.stats.whales;
+      for (let i = 0; i < 30 * 120 && W.pile && W.pile.total > 0; i++) g.update(1 / 30);
+      out.pileLeft = W.pile ? W.pile.total : -1;
+      T.bot(false);
+      return out;
     });
-    check('Z6 통구이: 굽는 중에 잡은 일반 참치는 다시 열어도 기존 통구이와 해체 고기만 남는다',
-      before.busySaved && same(before.busy, before.busyLive) && before.busy.steaks === before.live.steaks + ECON.giant.steaks &&
-      busyBack.state === 'off' && same(busyBack.roast, before.busy.roast) && busyBack.steaks === before.busy.steaks &&
-      busyBack.money === Math.floor(before.live.money) && busyBack.cash.reduce((sum, v) => sum + v, 0) === before.live.cash &&
-      same(busyBack.stats, before.live.stats.map((v, i) => v + (i < 3 ? 1 : 0))), JSON.stringify({ busy: before.busy, busyLive: before.busyLive, busyBack }));
-    check('Z6 통구이: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
+    check('Z6 대왕 참치: 4단계에서도 치는 수가 그대로고, 꽉 찬 더미의 초과분은 팔지 않고 밀린 몫으로 남긴다', late.need[0] === late.need[1] && late.spill.back.reduce((a, b) => a + b, 0) === ECON.giant.steaks && late.spill.money === 0 && late.spill.revenue === 0, JSON.stringify(late));
+    check('Z6 고래: 4단계에서도 봇이 고래를 이기고 보물 더미를 줍는다, 기다리는 자리는 뜬 해금 패드 위가 아니다', late.wins === 1 && late.pileLeft === 0 && late.wait.jobs > 100 && late.wait.onPad === 0, JSON.stringify(late));
+    check('Z6 고래-8: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
   }
 }

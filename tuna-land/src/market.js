@@ -231,11 +231,10 @@ export class Market {
     const pack = P ? this.packSink(w3 ? W3_PACK : HARBOR.packer.handStand) : null;
     // 쟁반이 바닥나 기계(장인·포장대)가 곧 멈추면 급하다: 한두 장이라도 고르게 점수를 더한다(덮밥 일꾼의 미식가 급함과 같은 셈)
     // 제 일은 3번 더미를 차례대로(heapStock), 다른 쟁반 일은 맞은편 일꾼의 한 번 몫을 남기고 남는 것만(heapSpare) 집는다
-    const prepSushi = () => g.mods.party?.railFill() && B.in.space() >= STARVE.sushi;
     const sushiJob = sushi && {
       id: 'sushi', tier: T.sushi, primary: w3, kind: 'steak', source: src, sink: sushi,
-      want: () => roomOf(B.in), stock: (h) => (w3 || prepSushi() ? this.heapStock(h) : this.heapSpare(h)),
-      bonus: () => prepSushi() ? ECON.party.crew.rank.party : this.starving('sushi') ? STARVE_BONUS : 0,
+      want: () => roomOf(B.in), stock: (h) => (w3 ? this.heapStock(h) : this.heapSpare(h)),
+      bonus: () => (this.starving('sushi') ? STARVE_BONUS : 0),
     };
     const packJob = pack && { id: 'pack', tier: T.packer, primary: !w3, kind: 'steak', source: src, sink: pack, want: () => roomOf(P.in), stock: (h) => (w3 ? this.heapSpare(h) : this.heapStock(h)), bonus: () => (this.starving('pack') ? STARVE_BONUS : 0) };
     const jobs = (w3 ? [sushiJob, packJob] : [packJob, sushiJob]).filter(Boolean);
@@ -585,7 +584,6 @@ export class SushiBar {
     this.stockedOnce = st.sushi > 0;
     this.shop = new Shop(g, {
       id: 'S',
-      facility: 'sushi',
       model: md,
       kinds: ['sushi'],
       stackLayout: layouts.grid(3, 1, 1.0, 0, DISH_H, 0.12, CAMERA.yaw - Math.PI / 2),
@@ -929,7 +927,7 @@ class ShowStage {
     if (need > 0 && shows <= need) {
       const x = at.x;
       const z = at.z;
-      g.after(0.6, () => g.ui.floatText(_p.set(x, DECK_Y + 3.2, z), `해체쇼 ${shows}/${need}`, 'money tip big'));
+      g.after(1.2, () => g.ui.floatText(_p.set(x, DECK_Y + 3.2, z), `해체쇼 ${shows}/${need}`, 'money tip big'));
     }
     // 'show1'은 알림이 실제로 뜰 때 적는다(다른 알림이 떠 있어 버려지면 다음 쇼 때 다시)
     g.notifyOnce('show1', '대왕 해체쇼!', need > shows ? `팁은 부두 돈다발에 · 박람회까지 해체쇼 ${need - shows}번 더` : '구경꾼 팁이 부두 돈다발로 모였어요', 'gold');
@@ -937,7 +935,7 @@ class ShowStage {
 }
 
 // ───────────── 관광 썰매 ─────────────
-// off → come(썰매가 손님 길로 들어온다) → rush(관광객이 몰려와 초밥을 잔뜩 산다) → leave → off. 4단계 문부터는 오지 않는다.
+// off → come(썰매가 손님 길로 들어온다) → rush(관광객이 몰려와 초밥을 잔뜩 산다) → leave → off.
 // 진행 중인 러시는 저장하지 않는다(다음 썰매까지의 시간만 events.tourIn)
 class TourDirector {
   constructor(game, market, animate) {
@@ -964,8 +962,6 @@ class TourDirector {
     const T = ECON.tour;
     switch (this.state) {
       case 'off':
-        // 4단계 문(참치 파티)부터 관광 썰매가 더 오지 않는다(시계가 줄지 않는다: 난수도 쓰지 않는다). 와 있던 썰매는 마저 돌아간다
-        if (g.unlocked.has('partygate')) break;
         this.t -= dt;
         if (this.t <= 0) {
           this.state = 'come';

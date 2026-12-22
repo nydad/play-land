@@ -11,7 +11,6 @@ import {
   VignetteEffect,
   ToneMappingEffect,
   ToneMappingMode,
-  BrightnessContrastEffect,
   Effect,
   EffectAttribute,
 } from 'postprocessing';
@@ -23,13 +22,18 @@ import { N8AOPostPass } from 'n8ao';
 // n8ao는 생성자에서 투명 재질을 보면 스스로 켜 두므로(autoDetectTransparency) 만든 직후에 덮어쓴다.
 const AO_TRANSPARENCY_AWARE = false;
 
-// 잉크 외곽선: 모든 물체 가장자리에 가는 짙은 선을 긋는다.
+// 잉크 외곽선: 물체 가장자리에 가는 선을 긋는다.
 // 평면 위에서는 1/z(깊이의 역수)가 화면에서 직선으로 변하니, 그 2차 차분은 0이다.
 // 깊이가 끊기는 실루엣과 면이 꺾이는 모서리에서만 값이 남아 선이 된다.
+// 선은 까만 한 가지 색이 아니라 그 자리 색을 짙게 누른 색이다(색칠 공부 그림이 아니라 그림책처럼). 멀수록 옅어지고,
+// 물에 잠긴 것(world y < 물 높이)에는 긋지 않는다: 바다는 깊이를 쓰지 않아 해저의 선이 물 위에 떠 보이기 때문이다.
 const INK_FRAG = /* glsl */ `
 uniform float thickness;
 uniform vec3 lineColor;
 uniform float strength;
+uniform vec2 fade;
+uniform vec4 ray;
+uniform float sea;
 float invZ(const in vec2 p) { return 1.0 / max(1e-4, -getViewZ(readDepth(p))); }
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
   if (depth >= 0.9999) { outputColor = inputColor; return; }
@@ -42,8 +46,12 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float near = max(-hx, 0.0) + max(-hy, 0.0); // 앞쪽 면·볼록한 모서리
   float k = z / o.y;
   float e = max(smoothstep(0.55, 1.5, far * k), 0.7 * smoothstep(0.8, 2.2, near * k));
-  e *= 1.0 - smoothstep(42.0, 70.0, z);
-  outputColor = vec4(mix(inputColor.rgb, lineColor, e * strength), inputColor.a);
+  e *= 1.0 - smoothstep(fade.x, fade.y, z);
+  // 이 점의 높이: 카메라 높이 + 깊이 × 눈길의 y
+  float wy = ray.x + z * (ray.y + (uv.y * 2.0 - 1.0) * ray.z);
+  e *= smoothstep(sea - 0.22, sea + 0.04, wy);
+  vec3 ink = mix(lineColor, inputColor.rgb * inputColor.rgb * 0.42, 0.55);
+  outputColor = vec4(mix(inputColor.rgb, ink, e * strength), inputColor.a);
 }
 `;
 
@@ -55,6 +63,44 @@ class InkEffect extends Effect {
         ['thickness', new THREE.Uniform(thickness)],
         ['lineColor', new THREE.Uniform(new THREE.Color(color))],
         ['strength', new THREE.Uniform(strength)],
+        ['fade', new THREE.Uniform(new THREE.Vector2(34, 66))],
+        ['ray', new THREE.Uniform(new THREE.Vector4(20, 0, 0, 0))],
+        ['sea', new THREE.Uniform(-0.05)],
+      ]),
+    });
+  }
+}
+
+// 색보정: 그늘에 색을 얹고(lift) 밝은 곳에 색을 곱하고(gain), 채도와 대비를 만진다. 값은 시간대(render/mood.js)가 정한다.
+// 채도는 이미 진한 색보다 옅은 색에 더 건다(빨간 옷이 형광으로 타지 않게)
+const GRADE_FRAG = /* glsl */ `
+uniform vec3 lift;
+uniform vec3 gain;
+uniform float sat;
+uniform float con;
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+  vec3 c = inputColor.rgb;
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = c * gain + lift * (1.0 - smoothstep(0.0, 0.55, l));
+  l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float mx = max(c.r, max(c.g, c.b));
+  float mn = min(c.r, min(c.g, c.b));
+  float vivid = mx > 1e-4 ? (mx - mn) / mx : 0.0;
+  c = l + (c - l) * (1.0 + (sat - 1.0) * (1.5 - vivid));
+  // 가운데 밝기(0.18)를 축으로 한 대비
+  c = max(c, 0.0);
+  c = pow(c / 0.18, vec3(con)) * 0.18;
+  outputColor = vec4(clamp(c, 0.0, 1.0), inputColor.a);
+}
+`;
+class GradeEffect extends Effect {
+  constructor() {
+    super('GradeEffect', GRADE_FRAG, {
+      uniforms: new Map([
+        ['lift', new THREE.Uniform(new THREE.Color(0, 0, 0))],
+        ['gain', new THREE.Uniform(new THREE.Color(1, 1, 1))],
+        ['sat', new THREE.Uniform(1)],
+        ['con', new THREE.Uniform(1)],
       ]),
     });
   }
@@ -65,6 +111,7 @@ export class PostFX {
   // (반해상도 깊이 타깃이 R32F다). 16비트(RGBA16F) 타깃은 부르는 쪽이 이미 확인했다
   constructor(renderer, scene, camera, { mobile = false, floatTargets = true } = {}) {
     this.renderer = renderer;
+    this.camera = camera;
     this.floatTargets = floatTargets;
     this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
     this.composer.addPass(new RenderPass(scene, camera));
@@ -86,12 +133,12 @@ export class PostFX {
     this.composer.addPass(this.ao);
     this.bloom = new BloomEffect({ intensity: 0.4, luminanceThreshold: 0.92, luminanceSmoothing: 0.15, mipmapBlur: true, radius: 0.6 });
     const tone = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL });
-    const bc = new BrightnessContrastEffect({ brightness: 0.0, contrast: 0.02 });
+    this.grade = new GradeEffect();
     this.vignette = new VignetteEffect({ offset: 0.42, darkness: 0.2 });
-    // 선 굵기는 화면 해상도에 맞춘다(세로 640px당 1px쯤)
-    this.ink = new InkEffect({ thickness: Math.max(1, size.y / 640), strength: 0.86 });
+    // 선 굵기는 한 칸(월드 1)이 화면에서 차지하는 픽셀에 맞춘다(fitInk): 세로 폰이 화면이 길다는 까닭으로 선이 굵어지지 않는다
+    this.ink = new InkEffect({ thickness: Math.max(1, size.y / 640), strength: 0.8 });
     // 블룸을 빼고 다시 넣을 때 효과 차례를 지킨다. 채도·색조가 0인 HueSaturation은 하는 일이 없어 목록에 넣지 않는다.
-    this.fxList = [this.ink, this.bloom, tone, bc, this.vignette];
+    this.fxList = [this.ink, this.bloom, tone, this.grade, this.vignette];
     this.fxPass = new EffectPass(camera, ...this.fxList);
     this.composer.addPass(this.fxPass);
     this.smaa = new EffectPass(camera, new SMAAEffect({ preset: mobile ? SMAAPreset.HIGH : SMAAPreset.ULTRA }));
@@ -102,7 +149,29 @@ export class PostFX {
   setSize(w, h) {
     this.composer.setSize(w, h);
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    this.ink.uniforms.get('thickness').value = Math.max(1, size.y / 640);
+    this.pxH = size.y;
+    this.fitInk(this.camDist || 22);
+  }
+
+  // 카메라 거리에 맞춘 선 굵기와 옅어지는 거리(가로 22칸, 세로 36칸 안팎에서 같은 인상이 되게)
+  fitInk(dist) {
+    this.camDist = dist;
+    const h = this.pxH || this.renderer.getDrawingBufferSize(new THREE.Vector2()).y;
+    const px = h / (2 * Math.tan((this.camera.fov * Math.PI) / 360) * dist);
+    this.ink.uniforms.get('thickness').value = Math.max(1, Math.min(2.4, px * 0.0185));
+    this.ink.uniforms.get('fade').value.set(dist * 1.12, dist * 2.3);
+  }
+
+  // 시간대(render/mood.js)가 정한 색보정·비네트·번짐
+  setMood(c) {
+    const u = this.grade.uniforms;
+    u.get('lift').value.setRGB(...c.lift);
+    u.get('gain').value.setRGB(...c.gain);
+    u.get('sat').value = c.sat[0];
+    u.get('con').value = c.con[0];
+    this.vignette.darkness = c.vig[0];
+    this.bloom.intensity = c.bloom[0];
+    this.ink.uniforms.get('sea').value = -0.05 + c.swell[0] * 0.5;
   }
 
   // 블룸을 효과 목록에서 빼거나(on false) 처음 차례 그대로 다시 넣는다. 버퍼는 놓지 않는다(되돌릴 때 다시 짓지 않게)
@@ -119,6 +188,9 @@ export class PostFX {
   }
 
   render(dt) {
+    // 잉크가 물에 잠긴 곳을 가려내도록 눈길의 y를 알려 준다(카메라는 기울지 않으니 가로로는 변하지 않는다)
+    const e = this.camera.matrixWorld.elements;
+    this.ink.uniforms.get('ray').value.set(this.camera.position.y, -e[9], e[5] * Math.tan((this.camera.fov * Math.PI) / 360), 0);
     this.composer.render(dt);
   }
 

@@ -98,13 +98,6 @@ export class FishSchool {
     return f;
   }
 
-  setCount(n) {
-    while (this.target < n) {
-      this.target++;
-      this.spawn(true);
-    }
-  }
-
   // (px, pz) 근처로 한 마리 부르기
   reserve(px, pz) {
     let best = null;

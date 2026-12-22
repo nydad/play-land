@@ -2,7 +2,7 @@
 // 다 채우면 1.8배(넉넉히 남기고 채우면 그 1.25배), 시간이 다 되면 실은 만큼만 제값이다. 놓쳐도 잃는 건 없다.
 // 플레이어만 싣는다: 어떤 일꾼에게도 이 자리(sink)를 주지 않는다.
 //   away → arriving(3.5초, 동쪽 x 26에서 미끄러져 온다) → waiting(실을 수 있다) → departing(3.5초) → away(55~90초,
-//   2번 판매대 전에 주문을 다 채웠으면 14~24초: ECON.orders.gapSingle). 4단계 문(참치 파티)부터는 더 오지 않는다(서 있던 썰매는 마저 기다린다)
+//   2번 판매대 전에 주문을 다 채웠으면 14~24초: ECON.orders.gapSingle)
 import * as THREE from 'three';
 import { DECK_Y, ECON, ORDER_STATION, ZONES, finiteNum } from './config.js';
 import { Stack, layouts } from './stack.js';
@@ -12,16 +12,15 @@ import { DECAL } from './textures.js';
 import { makeOrderSled } from './art/kitchen.js';
 import { ease } from './fx.js';
 import { clock } from './tide.js';
-// 김밥·모둠 한 개 값은 ECON_PARTY.kimbap·moduum에서 읽는다(옛 저장의 서 있던 파티 썰매 주문).
-import { ECON_PARTY } from './config/stage4.js';
 
 const O = ECON.orders;
 const S = ORDER_STATION;
-// 1~3단계 주문 종류(셋). 김밥·모둠·고래 스테이크는 옛 저장의 서 있던 파티·순록 썰매 주문만 쓴다(그 썰매가 마저 기다린다).
-// 주문·짐칸·저장은 ORDER_KINDS를 다 돈다(없는 종류는 0)
-export const ORDER_KINDS = ['steak', 'gui', 'jeon', 'kimbap', 'moduum', 'whalesteak'];
-const PARTY_KINDS = new Set(['kimbap', 'moduum']);
-const zero = () => ({ steak: 0, gui: 0, jeon: 0, kimbap: 0, moduum: 0, whalesteak: 0 });
+// 주문 종류. 주문·짐칸·저장은 이 셋을 다 돈다(없는 종류는 0)
+export const ORDER_KINDS = ['steak', 'gui', 'jeon'];
+// 부두 시장을 연 뒤에는 플레이어가 캠프(x HOME)에 있을 때 썰매가 나선다: 보지 않는 사이에 왔다 그냥 가지 않게. 그래도 HOLD초 넘게는 기다리지 않는다
+const HOME = [-10, 4];
+const HOLD = 90;
+const zero = () => ({ steak: 0, gui: 0, jeon: 0 });
 const _p = new THREE.Vector3();
 
 // ───────────── 게임 없이 주문을 고르고 값을 매기는 함수 ─────────────
@@ -58,25 +57,22 @@ function firstOrder() {
 }
 
 function orderTime(need) {
-  // 파티 썰매: 김밥은 스테이크 둘 몫, 모둠은 덮밥 몫의 시간(없는 칸은 0)
-  return O.baseTime + O.perSteak * need.steak + O.perGui * need.gui + O.perJeon * need.jeon + O.perSteak * 2 * (need.kimbap || 0) + O.perJeon * (need.moduum || 0) + O.perJeon * (need.whalesteak || 0);
+  return O.baseTime + O.perSteak * need.steak + O.perGui * need.gui + O.perJeon * need.jeon;
 }
 
 // 실은 물건 하나의 바탕값(황금 레이저 배율 전). 구이·덮밥에는 양념 비법이 붙는다.
 // mult: 강화 패드 배율(game.dishMult(kind), 구이 강화·덮밥 강화). 생략하면 1
 export function itemBase(kind, gold, recipe, mult = 1) {
   if (kind === 'steak') return ECON.steakPrice * (gold ? ECON.goldMult : 1);
-  // 김밥·모둠(4단계): 조각 파일 값 × 황금 × mult(강화·등급, 부르는 쪽이 넘긴다)
-  if (PARTY_KINDS.has(kind)) return ECON_PARTY[kind].price * (gold ? ECON_PARTY[kind].goldMult : 1) * mult;
   const E = kind === 'gui' ? ECON.gui : kind === 'jeon' ? ECON.jeon : null;
   if (!E) throw new Error(`주문에 실을 수 없는 종류: ${kind}`);
   return E.price * (gold ? E.goldMult : 1) * (recipe ? ECON.recipeMult : 1) * mult;
 }
 
-// full: 다 채웠나, fast: 시간을 넉넉히(40% 이상) 남기고 채웠나, premium: 황금 레이저, mult: 다 채운 배율(파티 썰매 ×2.5, 없으면 ×1.8)
-function orderPay(base, full, fast, premium, mult = O.mult) {
+// full: 다 채웠나, fast: 시간을 넉넉히(40% 이상) 남기고 채웠나, premium: 황금 레이저
+function orderPay(base, full, fast, premium) {
   let v = base;
-  if (full) v *= mult * (fast ? O.fastMult : 1);
+  if (full) v *= O.mult * (fast ? O.fastMult : 1);
   if (premium) v *= ECON.premiumMult;
   return Math.round(v);
 }
@@ -97,8 +93,6 @@ export class OrderDesk {
   constructor(game, animate = true, rnd = Math.random) {
     this.game = game;
     this.rnd = rnd;
-    // 서는 자리(4단계 파티 가판이 setStation으로 옮긴다: 칸·서는 자리는 같은 물체의 값을 바꿔 autopilot·안내가 같은 것을 본다)
-    this.S = S;
     this.zone = ZONES.orderLoad;
     this.stand = S.stand;
     this.bedX = S.bed[0];
@@ -136,6 +130,8 @@ export class OrderDesk {
     this.tLeft = 0;
     this.tTotal = 0;
     this.gapNext = 0;
+    // 플레이어를 기다린 시간(HOLD까지)
+    this.held = 0;
     this.byeT = 0;
     // 마지막으로 똑딱 소리를 낸 남은 초(5초 안으로 들어오면 초마다 한 번)
     this.tickSec = 0;
@@ -190,18 +186,10 @@ export class OrderDesk {
     return b;
   }
 
-  // 한 개의 바탕값(황금 레이저 배율 전). 고래 스테이크(5단계)는 참치 나라 모듈의 값(game.dishPrice)
+  // 한 개의 바탕값(황금 레이저 배율 전): 강화 × 등급
   value(k, gold, recipe) {
-    if (k === 'whalesteak') return this.game.dishPrice({ userData: { kind: k, gold: !!gold } }) || 0;
-    return itemBase(k, gold, recipe, this.kindMult(k));
-  }
-
-  // 종류 하나의 값 배율(강화 × 등급). 김밥·모둠은 파티 가판 모듈이 매긴다(판매대 등급·김밥/모둠 강화)
-  kindMult(k) {
     const g = this.game;
-    const P = g.mods && g.mods.party;
-    if (PARTY_KINDS.has(k) && P && P.kindMult) return P.kindMult(k);
-    return g.dishMult(k) * g.kindTier(k);
+    return itemBase(k, gold, recipe, g.dishMult(k) * g.kindTier(k));
   }
 
   open() {
@@ -212,11 +200,6 @@ export class OrderDesk {
     else {
       need = rollOrder((id) => g.unlocked.has(id), this.rnd);
       time = orderTime(need);
-      // 순록 썰매는 남은 재고와 굽는 시간으로 받을 수 있는 고래 스테이크만 바란다.
-      if (need.whalesteak > 0 && need.whalesteak > g.mods.nation.steakAvailable(time)) {
-        need.whalesteak = 0;
-        time = orderTime(need);
-      }
     }
     this.need = { ...zero(), ...need };
     this.got = zero();
@@ -232,7 +215,7 @@ export class OrderDesk {
     const g = this.game;
     const fast = full && this.fast;
     const base = this.base();
-    const v = orderPay(base, full, fast, g.flags.gold, O.mult);
+    const v = orderPay(base, full, fast, g.flags.gold);
     // 요리별 판매(강화 패드 추정): 주문 값을 짐칸 물건의 바탕값 몫대로 나눈다
     if (v > 0 && base > 0) {
       const recipe = g.unlocked.has('recipe');
@@ -245,7 +228,7 @@ export class OrderDesk {
     _p.y += 0.6;
     if (v > 0) {
       // 값은 지폐로 짐칸에서 1번 돈 자리로 날아간다
-      splitBills(v).forEach((b, i) => (this.cash || g.tables[0].cash).addBill(b, _p, i * 0.05));
+      splitBills(v).forEach((b, i) => g.tables[0].cash.addBill(b, _p, i * 0.05));
       g.addRevenue(v);
       g.stats.orderRevenue += v;
     }
@@ -289,23 +272,23 @@ export class OrderDesk {
     const g = this.game;
     switch (this.state) {
       case 'away':
-        // 4단계 문(참치 파티)부터 썰매가 더 오지 않는다(시계가 줄지 않는다: 난수도 쓰지 않는다). 싣는 칸 그림도 걷는다
-        if (g.unlocked.has('partygate')) {
-          this.decal.visible = false;
-          break;
-        }
         this.t -= dt;
+        if (this.t < 1 && g.market && this.held < HOLD && (g.player.x < HOME[0] || g.player.x > HOME[1])) {
+          this.t = 1;
+          this.held += dt;
+        }
         if (this.t <= 0) {
+          this.held = 0;
           this.state = 'arriving';
           this.k = 0;
-          this.root.position.x = this.S.laneFrom;
+          this.root.position.x = S.laneFrom;
           this.root.visible = true;
           for (const p of this.porters) p.a.visible = true;
         }
         break;
       case 'arriving':
         this.k = Math.min(1, this.k + dt / O.arrive);
-        this.place(this.S.laneFrom + (this.bedX - this.S.laneFrom) * ease.outQuad(this.k), dt);
+        this.place(S.laneFrom + (this.bedX - S.laneFrom) * ease.outQuad(this.k), dt);
         if (this.k >= 1) {
           this.speed = 0;
           this.open();
@@ -326,7 +309,7 @@ export class OrderDesk {
         break;
       case 'departing':
         this.k = Math.min(1, this.k + dt / O.depart);
-        this.place(this.bedX + (this.S.laneFrom - this.bedX) * this.k * this.k, dt);
+        this.place(this.bedX + (S.laneFrom - this.bedX) * this.k * this.k, dt);
         if (this.k >= 1) {
           this.bed.clear((m) => g.pools.release(m));
           this.root.visible = false;
@@ -375,7 +358,7 @@ export class OrderDesk {
     const recipe = g.unlocked.has('recipe');
     let base = 0;
     for (const k of ORDER_KINDS) if (this.need[k] > 0) base += this.value(k, false, recipe) * this.need[k];
-    return orderPay(base, true, true, g.flags.gold, O.mult) - orderPay(base, true, false, g.flags.gold, O.mult);
+    return orderPay(base, true, true, g.flags.gold) - orderPay(base, true, false, g.flags.gold);
   }
 
   // 상태 칩 문구(null이면 숨김). 개수는 종류를 합쳐 센다
@@ -430,7 +413,6 @@ export class OrderDesk {
     // 짐칸에 실었던 것(종류마다 주문한 수까지만). 다 찼으면 저장되기 전에 이미 끝났을 주문이라 하나 덜 싣는다
     for (const it of Array.isArray(open.bed) ? open.bed.slice(0, 64) : []) {
       if (!Array.isArray(it) || !ORDER_KINDS.includes(it[0]) || this.got[it[0]] >= need[it[0]]) continue;
-
       const m = g.pools.item(it[0], !!it[1]);
       g.scene.add(m);
       this.bed.add(m, { instant: true });
@@ -452,29 +434,5 @@ export class OrderDesk {
       p.a.root.position.x = this.bedX + p.dx;
     }
     this.decal.material.opacity = 1;
-  }
-
-  // 썰매가 서는 자리를 옮긴다(4단계: 파티 마당 북쪽 가장자리 → ㄷ 썰매 문). st: ORDER_STATION과 같은 꼴. 싣는 칸·서는 자리는 같은 물체의
-  // 값을 바꾼다(ZONES.orderLoad·stand를 들고 있는 autopilot·안내·game.sinks가 그대로 새 자리를 본다). 서서 기다리던 썰매는 새 자리에 바로 선다
-  setStation(st) {
-    const g = this.game;
-    this.S = st;
-    Object.assign(this.zone, st.zone);
-    this.stand[0] = st.stand[0];
-    this.stand[1] = st.stand[1];
-    this.bedX = st.bed[0];
-    this.root.position.z = st.laneZ;
-    this.root.position.x = this.state === 'waiting' ? this.bedX : this.state === 'away' ? st.laneFrom : this.root.position.x;
-    this.porters.forEach((p, i) => {
-      const q = st.porters[i] || st.porters[0];
-      p.dx = q[0] - st.bed[0];
-      p.a.root.position.z = q[1];
-      p.a.root.position.x = this.root.position.x + p.dx;
-    });
-    // 싣는 칸 그림을 새 칸으로
-    const op = this.decal.material.opacity;
-    this.decal.removeFromParent();
-    this.decal = g.zoneDecal(this.zone, DECAL.load, false);
-    this.decal.material.opacity = op;
   }
 }

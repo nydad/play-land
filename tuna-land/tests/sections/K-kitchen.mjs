@@ -3,7 +3,8 @@
 // 배열 순서는 위상 순서라 그대로 통한다. 개수(n/23)나 조건(미식가 6·주문 3)은 게임이 가진 값에서 읽는다.
 // K14~K21 덮밥 강화: 단계마다 칸·솥 빠르기·선반 모형, 덮밥 손님이 미식가 몫을 남기나,
 // 덮밥 일꾼 품, 강화 알림·말풍선, '1분 +$N' 셈, 단계마다 저장·불러오기, 상한을 넘는 저장
-import { ECON, MASTERY } from '../../src/config.js';
+import { ECON, MASTERY, STAGE_PADS } from '../../src/config.js';
+import { withBundles } from '../bundles.mjs';
 
 export const title = 'K. 요리 마당·주문·저장 v3';
 
@@ -93,30 +94,6 @@ export default async function ({ open, check }) {
       T.freeze(true);
     });
 
-    // K7 패드 머뭇거림: 일꾼 2호 패드(돌아오는 길 위)를 잠깐 밟고 지나가면 돈이 안 나간다
-    const k7 = await ev(() => {
-      const T = window.tunaDock;
-      const g = T.game;
-      const K0 = window.K0;
-      K0.before('worker2');
-      K0.away();
-      const pad = K0.pad('worker2');
-      g.addMoney(5000);
-      const m0 = g.money;
-      T.teleport(pad.x, pad.z);
-      g.simulate(0.35);
-      K0.away();
-      g.simulate(0.1);
-      const pass = { visible: pad.visible, paid: pad.paid, spent: m0 - g.money };
-      T.teleport(pad.x, pad.z);
-      g.simulate(1.0);
-      const stay = { paid: pad.paid, done: pad.done };
-      K0.away();
-      g.simulate(0.1);
-      return { pass, stay, dwell: pad.dwell };
-    });
-    check('K7 일꾼 2호 패드를 0.35초 밟고 지나가면 돈이 안 나가고, 1초 서 있으면 낸다', k7.pass.visible && k7.pass.paid === 0 && k7.pass.spent === 0 && k7.stay.paid > 0 && !k7.stay.done, JSON.stringify(k7));
-
     // K1 요리 마당 열기
     const k1 = await ev(() => {
       const T = window.tunaDock;
@@ -145,6 +122,30 @@ export default async function ({ open, check }) {
     check('K1 요리 마당을 열면 남쪽 쪽문이 사라진다', k1.hadWicket && k1.wicketGone, JSON.stringify(k1));
     check('K1 2번 판매대 남쪽 구경꾼이 식당 손님 줄 밖(3번 자리)으로 옮겨 간다', k1.n2 > 0 && k1.n3 === 0 && k1.b2 === 0 && k1.b3 === k1.n2, JSON.stringify(k1));
     check('K1 카메라가 식당 창구 쪽까지 내려간다', k1.cam1 > k1.cam0 + 2, `${k1.cam0.toFixed(2)} → ${k1.cam1.toFixed(2)}`);
+
+    // K7 패드 머뭇거림: 일꾼 2호 패드(돌아오는 길 위, 요리 마당 다음 마디)를 잠깐 밟고 지나가면 돈이 안 나간다
+    const k7 = await ev(() => {
+      const T = window.tunaDock;
+      const g = T.game;
+      const K0 = window.K0;
+      K0.before('worker2');
+      K0.away();
+      const pad = K0.pad('worker2');
+      g.addMoney(5000);
+      const m0 = g.money;
+      T.teleport(pad.x, pad.z);
+      g.simulate(0.35);
+      K0.away();
+      g.simulate(0.1);
+      const pass = { visible: pad.visible, paid: pad.paid, spent: m0 - g.money };
+      T.teleport(pad.x, pad.z);
+      g.simulate(1.0);
+      const stay = { paid: pad.paid, done: pad.done };
+      K0.away();
+      g.simulate(0.1);
+      return { pass, stay, dwell: pad.dwell };
+    });
+    check('K7 일꾼 2호 패드를 0.35초 밟고 지나가면 돈이 안 나가고, 1초 서 있으면 낸다', k7.pass.visible && k7.pass.paid === 0 && k7.pass.spent === 0 && k7.stay.paid > 0 && !k7.stay.done, JSON.stringify(k7));
 
     // K2 한 번에 한 종류
     const k2 = await ev(() => {
@@ -202,16 +203,22 @@ export default async function ({ open, check }) {
       const self = { cooked: g.stats.cooked - c1, out: G.out.count - o1 };
       K0.away();
       g.simulate(0.2);
+      // 요리사와 같이 오는 서빙 일꾼은 재는 동안만 미룬다: 구운 것을 날라 팔아 버리면 꺼내는 칸 셈이 흔들린다
+      g.unlocked.add('server');
       K0.upTo('cook');
+      g.unlocked.delete('server');
+      const alone = !g.kitchen.server;
       K0.put(G.in, 'steak', [0, 0, 0, 0]);
       const c2 = g.stats.cooked;
       const o2 = G.out.count;
       g.simulate(3);
-      return { away, self, cook: { hired: G.cookHired, footpad: !!G.btn, cooked: g.stats.cooked - c2, out: G.out.count - o2 } };
+      const cook = { hired: G.cookHired, alone, footpad: !!G.btn, cooked: g.stats.cooked - c2, out: G.out.count - o2 };
+      g.grantBundled(false);
+      return { away, self, cook: { ...cook, server: !!g.kitchen.server } };
     });
     check('K3 요리사 없이 손을 떼면 그릴이 굽지 않는다', k3.away.cooked === 0 && k3.away.out === 0 && k3.away.in === 4, JSON.stringify(k3.away));
     check('K3 그릴 뒤 발판에 서 있으면 직접 굽는다', k3.self.cooked >= 1 && k3.self.out >= 1, JSON.stringify(k3.self));
-    check('K3 요리사를 고용하면 손을 떼도 굽고 발판은 사라진다', k3.cook.hired && !k3.cook.footpad && k3.cook.cooked >= 1 && k3.cook.out >= 1, JSON.stringify(k3.cook));
+    check('K3 요리사를 고용하면 손을 떼도 굽고 발판은 사라진다(서빙 일꾼도 같이 온다)', k3.cook.hired && k3.cook.alone && k3.cook.server && !k3.cook.footpad && k3.cook.cooked >= 1 && k3.cook.out >= 1, JSON.stringify(k3.cook));
 
     // K4 덮밥 솥: 구이 한 판씩 밥 위에 올려 simmer초(ECON.core.don)마다 덮밥 한 그릇
     const k4 = await ev(() => {
@@ -337,34 +344,6 @@ export default async function ({ open, check }) {
       return out;
     });
     check('K5 맨 앞 미식가가 덮밥을 기다려도 그 뒤 구이 손님이 2초 안에 받고, 미식가는 계속 기다린다', k5.setup && k5.shelf.gui === 0 && k5.shelf.jeon === 0 && k5.dinerGot >= 1 && k5.gourmetIn && k5.gourmetGot === 0 && !k5.gourmetMissed, JSON.stringify(k5));
-
-    const partial = await ev(() => {
-      const g = window.tunaDock.game;
-      const K0 = window.K0;
-      const S = g.kitchen.counter.shop;
-      const gm = S.queue.find((c) => c.gourmet && c.ready && c.got === 0);
-      if (!gm) return null;
-      gm.want = 3;
-      gm.waitT = 0;
-      K0.drop(gm.basket);
-      K0.put(S.stacks.jeon, 'jeon', [0]);
-      const expected = S.priceOf(S.stacks.jeon.items[0]) + S.cfg.gourmet.tip;
-      S.update(0.1, g.t);
-      const bowls = gm.basket.count;
-      gm.waitT = S.cfg.gourmet.patience - 0.15;
-      let paid = 0;
-      const onPaid = S.cfg.onPaid;
-      S.cfg.onPaid = (c, total) => {
-        if (c === gm) paid += total;
-        onPaid(c, total);
-      };
-      S.update(0.1, g.t);
-      const waiting = S.queue.includes(gm);
-      for (let i = 0; i < 6; i++) S.update(0.1, g.t);
-      S.cfg.onPaid = onPaid;
-      return { waiting, paid, expected, bowls, got: gm.got, left: !S.queue.includes(gm), missed: gm.missed };
-    });
-    check('K5 여러 그릇을 바라는 미식가는 한 그릇만 받아도 기다리다가 기한이 지나면 받은 몫을 계산하고 떠난다', partial?.waiting && partial.left && !partial.missed && partial.got === 1 && partial.bowls === 1 && partial.paid === partial.expected, JSON.stringify(partial));
 
     // K6 주문 썰매: 다 채우면 1.8배 이상이 1번 돈 자리로, 시간이 다 되면 실은 만큼 제값
     // 값이 어느 돈 자리로 가는지 보려고 썰매가 값을 치르는 동안 두 돈 자리에 얹히는 지폐를 센다(검사용 감시, 제품 코드는 그대로)
@@ -531,16 +510,16 @@ export default async function ({ open, check }) {
     check('K11 사람 묶음이 다 찬 채로 손님 80명을 불러도 예외 없이 건너뛰고(null), 자리가 나면 다시 온다', !k11.thrown && k11.filled > 0 && k11.spawned.nulls >= 54 && k11.spawned.made === 0 && same(k11.q0, k11.q1) && k11.madeAfter > 0, JSON.stringify(k11));
 
     // K12 칩·HUD: 튜토리얼 뒤 n/N 칩, 판매가 이어지면 1분에 $
-    const k12 = await ev(() => {
+    const k12 = await ev((total) => {
       const g = window.tunaDock.game;
       g.ui.headless = false;
       g.simulate(1);
       const rate = document.getElementById('rate');
-      const out = { step: document.getElementById('goal-step').textContent, want: `${g.unlocked.size}/${g.unlockTotal()}`, rateHidden: rate.hidden, rate: rate.textContent, value: g.rate() };
+      const out = { step: document.getElementById('goal-step').textContent, want: `${g.pads.filter((p) => !p.def.in && p.done).length}/${total}`, rateHidden: rate.hidden, rate: rate.textContent, value: g.rate() };
       g.ui.headless = true;
       return out;
-    });
-    check('K12 튜토리얼 뒤 목표 칩이 해금 수/전체 수를 보인다', k12.step === k12.want, JSON.stringify(k12));
+    }, STAGE_PADS[1]);
+    check('K12 튜토리얼 뒤 목표 칩이 산 패드 수/전체 수를 보인다(묶여 온 해금은 세지 않는다)', k12.step === k12.want, JSON.stringify(k12));
     check('K12 판매가 이어지면 돈 아래에 1분에 $가 뜬다', !k12.rateHidden && /^1분에 \$[0-9,]+$/.test(k12.rate) && k12.value > 0, JSON.stringify(k12));
 
     // K8 축제 조건: 돈이 있어도 미식가·주문이 모자라면 잠겨 있고, 채우면 돈을 받는다
@@ -983,7 +962,7 @@ export default async function ({ open, check }) {
     const k = snap.save.kitchen || {};
     const folded = ['grillIn', 'grillOut', 'potIn', 'potOut', 'counterGui', 'counterJeon'].every((key) => same(k[key], snap.expect[key]));
     // 지금 저장 꼴은 v4(모듈 칸이 mods 아래: game.js SAVE_V). 요리 마당 칸(kitchen)의 꼴은 v3과 같다
-    check('K9 저장(v4)은 석쇠·솥 안을 앞 단계로, 서빙 품·안 낸 바구니를 창구로 접는다(황금 포함)', snap.save.v === 4 && folded && snap.save.carryKind === 'gui' && same(snap.save.carry, [1, 0, 1, 0]), JSON.stringify({ kitchen: k, expect: snap.expect, carryKind: snap.save.carryKind }));
+    check('K9 저장(v5)은 석쇠·솥 안을 앞 단계로, 서빙 품·안 낸 바구니를 창구로 접는다(황금 포함)', snap.save.v === 5 && folded && snap.save.carryKind === 'gui' && same(snap.save.carry, [1, 0, 1, 0]), JSON.stringify({ kitchen: k, expect: snap.expect, carryKind: snap.save.carryKind }));
     await first.ctx.close();
 
     const second = await boot(snap.save);
@@ -1013,12 +992,13 @@ export default async function ({ open, check }) {
 
   // ───────────── v2 저장(옛 판) ─────────────
   {
-    // 황금 레이저 전의 중간 판: 조건 면제 없이, 해금·돈·나눠 낸 돈이 그대로
+    // 황금 레이저 전의 중간 판: 조건 면제 없이, 해금은 그대로고 낸 돈은 잃지 않는다
     const mid = {
       v: 2,
       money: 1234,
       unlocked: OLD17.slice(0, 9),
-      paid: { armB: 700, flags: 300 },
+      // 2호 로봇팔은 2번 라인에, 깃발은 2번 꼬치 화로에 묶여 패드가 없다: 낸 돈은 지갑으로 온다. 일꾼 2호 몫은 그 패드에 남는다
+      paid: { armB: 700, flags: 300, worker2: 250 },
       tut: 4,
       stats: { time: 400, caught: 30, sold: 100, revenue: 1500, collected: 1600 },
       finale: false,
@@ -1033,10 +1013,10 @@ export default async function ({ open, check }) {
       const g = window.tunaDock.game;
       const pad = window.K0.pad;
       // 축제 패드는 돈을 못 낸다(1단계 패드를 다 산 판도 아니고 조건을 면제받지 않은 판이다)
-      return { unlocked: [...g.unlocked], money: g.money, prepWaived: g.prepWaived, armB: pad('armB').paid, flags: pad('flags').paid, festival: g.padOpen(pad('festival')), kitchen: !!g.kitchen };
+      return { unlocked: [...g.unlocked], money: g.money, prepWaived: g.prepWaived, armB: pad('armB').paid, flags: pad('flags').paid, worker2: pad('worker2').paid, festival: g.padOpen(pad('festival')), kitchen: !!g.kitchen };
     });
     const sa = await shown(a.page);
-    check('v2 중간 저장(황금 레이저 전)은 조건 면제 없이 해금·돈·나눠 낸 돈이 그대로 열린다', !sa.fatal && same(r.unlocked, mid.unlocked) && r.money === 1234 && r.prepWaived === false && r.armB === 700 && r.flags === 300 && !r.festival && !r.kitchen, JSON.stringify(r));
+    check('v2 중간 저장(황금 레이저 전)은 조건 면제 없이 해금이 그대로 열리고(2번 라인의 로봇팔이 같이 선다), 나눠 낸 돈은 그 패드에 남거나 묶인 패드면 지갑으로 온다', !sa.fatal && same(r.unlocked, withBundles(mid.unlocked)) && r.unlocked.length === mid.unlocked.length + 1 && r.money === 1234 + 700 + 300 && r.prepWaived === false && !r.armB && !r.flags && r.worker2 === 250 && !r.festival && !r.kitchen, JSON.stringify(r));
     check('v2 중간 저장: 콘솔 에러 없음', a.errors.length === 0, a.errors.slice(0, 3).join(' | '));
     await a.ctx.close();
 

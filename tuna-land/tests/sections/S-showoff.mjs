@@ -1,10 +1,16 @@
 // 보이는 성장: 산 순간 연출이 좋아진 그 설비에서 나는지, 오래 남는 모양(속도 띠·요리 금테·
-// 왕주먹밥·진주 줄·등급 표식·승진 옷)이 불러온 판에서 그대로인지, 동작 줄이기에서 부풂 없이 글과 고리만 남는지
+// 등급 표식·승진 옷)이 불러온 판에서 그대로인지, 동작 줄이기에서 부풂 없이 글과 고리만 남는지
 export const title = 'S. 보이는 성장';
+
+// 붐비는 기계에서는 창을 여닫는 데만 오래 걸린다. 셋으로 나눠 돌릴 수 있다: S_PART=1(산 순간) · 2(부풂) · 3(불러오기). 비우면 다
+const PART = process.env.S_PART || '';
+const part = (n) => !PART || PART === String(n);
+// 그림을 보지 않는 판(S3)은 화면 프레임을 멈춘다: 시간은 simulate로만 흘린다
+const STOP = `(() => { const raf = requestAnimationFrame.bind(window); let n = 0; window.requestAnimationFrame = (fn) => n++ === 0 ? raf(fn) : 0; })();`;
 
 export default async function ({ open, check, browser, base }) {
   // ── S1. 산 순간: 좋아진 물건 자리에서(패드 자리가 아니라) ──
-  {
+  if (part(1)) {
     const { ctx, page, errors } = await open('?nosave&nofx&fixed');
     const r = await page.evaluate(() => {
       const T = window.tunaDock;
@@ -69,7 +75,7 @@ export default async function ({ open, check, browser, base }) {
   }
 
   // ── S2. 동작 줄이기가 아니면 제자리 업그레이드는 한 번 부풀었다가 정확히 제 크기로 돌아온다 ──
-  {
+  if (part(2)) {
     const ctx = await browser.newContext({ viewport: { width: 320, height: 568 }, reducedMotion: 'no-preference' });
     const page = await ctx.newPage();
     page.setDefaultTimeout(240000);
@@ -98,37 +104,32 @@ export default async function ({ open, check, browser, base }) {
     await ctx.close();
   }
 
-  // ── S3. 불러오기: 오래 남는 모양(띠·요리·썰매·등급·승진·별 줄·4~6단계 모듈 모양)이 같은 판에서 셈한 대로 다시 선다 ──
-  {
-    const first = await open('?nosave&nofx&fixed');
+  // ── S3. 불러오기: 오래 남는 모양(띠·요리·썰매·등급·승진·별 줄·4단계 모듈 모양)이 같은 판에서 셈한 대로 다시 선다 ──
+  if (part(3)) {
+    const first = await open('?nosave&nofx&fixed', STOP);
     const snap = await first.page.evaluate(() => {
       const T = window.tunaDock;
       const g = T.game;
       g.ui.headless = true;
       T.start();
       g.tut = 4;
-      T.jump(5);
-      // 5단계 몇 개와 강화 문턱(구이 Lv.5, 초밥 Lv.3, 모둠 Lv.5, 고래 Lv.3: 4~6단계 줄의 겉모양은 그 단계 모듈 setMasteryLv·looks)
-      for (const id of ['nationgate', 'fleet', 'whalecook', 'whalecart']) g.unlock(id, false);
-      // 고래 감개는 공용 표(SHOW)의 칸: 감개 자리에서 밧줄·고기 배율을 말한다. 나라 모듈 해금(망루)은 모듈 showoff가 준다
-      g.unlock('whalewinch', true);
-      const winch = g.showoff.last;
-      g.unlock('whalewatch', true);
-      const watch = g.showoff.last;
-      const shows = { winch: { id: winch.id, cat: winch.cat, n: winch.n, text: winch.text }, watch: { id: watch.id, cat: watch.cat, text: watch.text } };
+      T.jump(4);
+      // 4단계 문과 첫 놀이기구, 강화 문턱(구이 Lv.5, 초밥 Lv.3, 대뱃살 Lv.5, 덮밥 Lv.3)
+      g.unlock('seagate', false);
+      g.unlock('ridewhale', false);
       const up = (id, n) => {
         const p = g.mastery.byId[id];
         while (p.level < n) g.mastery.levelUp(p);
       };
       up('gui', 5);
       up('sushi', 3);
-      up('moduum', 5);
-      up('whale', 3);
+      up('otoro', 5);
+      up('don', 3);
       g.simulate(1);
-      return { shows, looks: g.showoff.looks(), save: JSON.parse(JSON.stringify(g.serialize())) };
+      return { looks: g.showoff.looks(), save: JSON.parse(JSON.stringify(g.serialize())) };
     });
     await first.ctx.close();
-    const second = await open('?nosave&nofx&fixed', `window.claude = { hot: { data: { save: ${JSON.stringify(snap.save)} } } };`);
+    const second = await open('?nosave&nofx&fixed', `${STOP}window.claude = { hot: { data: { save: ${JSON.stringify(snap.save)} } } };`);
     await second.page.waitForFunction(() => !document.getElementById('btn-start').disabled, null, { timeout: 120000 });
     const back = await second.page.evaluate(() => {
       const g = window.tunaDock.game;
@@ -137,8 +138,7 @@ export default async function ({ open, check, browser, base }) {
     });
     const a = JSON.stringify(snap.looks);
     const b = JSON.stringify(back);
-    check('S3: 고래 감개 연출은 감개 자리에서 밧줄·고기 배율을, 고래 망루는 나라 모듈 연출로', snap.shows.winch.id === 'whalewinch' && snap.shows.winch.cat === 'speed' && snap.shows.winch.n === 1 && /밧줄 \d → \d개/.test(snap.shows.winch.text) && /고래고기 ×/.test(snap.shows.winch.text) && snap.shows.watch.id === 'whalewatch' && snap.shows.watch.cat === 'speed' && /고래 \d+~\d+초마다/.test(snap.shows.watch.text), JSON.stringify(snap.shows));
-    check('S3: 저장 전 모양에 띠·요리 문턱·모둠·고래 별 줄이 다 들었다', snap.looks.dish.gui.includes('leaf') && snap.looks.dish.sushi.includes('rim') && /laser3/.test(snap.looks.bands) && snap.looks.crests.moduum === 5 && snap.looks.crests.whale === 3, a);
+    check('S3: 저장 전 모양에 띠·요리 문턱·대뱃살·덮밥 별 줄이 다 들었다', snap.looks.dish.gui.includes('leaf') && snap.looks.dish.sushi.includes('rim') && /laser3/.test(snap.looks.bands) && snap.looks.crests.otoro === 5 && snap.looks.crests.don === 3, a);
     check('S3: 불러온 판의 모양 지문이 저장 전과 같다', a === b, `${a}\n    → ${b}`);
     check('S3: 콘솔 에러 없음', first.errors.length === 0 && second.errors.length === 0, [...first.errors, ...second.errors].slice(0, 3).join(' | '));
     await second.ctx.close();

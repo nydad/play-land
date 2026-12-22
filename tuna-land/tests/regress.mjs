@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { quietNet } from './offline.mjs';
-import { ECON } from '../src/config.js';
+import { ECON, STAGES } from '../src/config.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -37,7 +37,7 @@ async function open(query, init) {
 }
 const only = (process.env.ONLY || '').split(',').filter(Boolean);
 const section = async (name, fn) => {
-  // ONLY=A,B 처럼 구역 첫 글자로, ONLY=Z4·Z6 처럼 머리(마침표 앞)로도 골라 돌린다: ONLY=Z는 Z4·Z5·Z6 모두, ONLY=Z4는 4단계 구역만
+  // ONLY=A,B 처럼 구역 첫 글자로, ONLY=L2·Z6 처럼 머리(마침표 앞)로도 골라 돌린다: ONLY=L은 L·L2 모두, ONLY=L2는 그 구역만
   if (only.length && !only.some((o) => name.startsWith(o))) return;
   console.log(`\n── ${name}`);
   try {
@@ -200,7 +200,7 @@ await section('A. 입력·안내·패드·누수', async () => {
   check('A: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
   await ctx.close();
 
-  // ── A-late: 4·5단계 끝의 안내·카드·알림. 게임 루프는 첫 프레임만 돌린다: 게임 시계는 simulate로만 흐른다
+  // ── A-late: 마지막 단계 끝의 안내·카드·알림. 게임 루프는 첫 프레임만 돌린다: 게임 시계는 simulate로만 흐른다
   //    (벽시계로 재던 카드 지연을 가려낸다)
   const STOP = `(() => { const raf = window.requestAnimationFrame.bind(window); let n = 0; window.requestAnimationFrame = (fn) => (n++ === 0 ? raf(fn) : 0); try { localStorage.setItem('tuna-dock-muted', '1'); } catch {} })();`;
   const late = await open('?nosave&nofx&fixed', STOP);
@@ -210,120 +210,113 @@ await section('A. 입력·안내·패드·누수', async () => {
     const g = T.game;
     g.ui.headless = true;
     T.start();
-    T.jump(6);
-    for (const id of ['finale', 'finale2', 'finale3', 'finale4', 'finale5', 'finale6']) {
-      const el = document.getElementById(id);
-      if (el) el.hidden = true;
-    }
+    T.jump(4);
+    for (const el of document.querySelectorAll('.screen[id^="finale"]')) el.hidden = true;
     g.paused = false;
     // 큰 사건·대왕 참치·물결은 오지 않게
     if (g.kingdom && g.kingdom.royal) g.kingdom.royal.t = 1e9;
     if (g.giant) g.giant.t = 1e9;
     if (g.tide) g.tide.t = 1e9;
     if (g.whale) g.whale.t = 1e9;
-    // 6단계 패드를 대연회만 빼고 다 산다(표 차례: 선행이 앞에 있다)
-    const S6 = g.pads.filter((p) => !g.unlocked.has(p.def.id) && p.def.id !== 'banquet').map((p) => p.def.id);
-    for (const id of S6) g.unlock(id, false);
-    // 4~6단계 사건 감독(src/stages.js EVENT_DIRECTORS)은 오지 않게
-    for (const m of Object.values(g.mods || {})) for (const k of ['partyTime', 'fleet', 'tasting']) if (m[k]) m[k].t = 1e9;
+    // 4단계 해금을 개장의 밤만 빼고 다 연다(표 차례: 선행이 앞에 있다)
+    for (const p of g.pads) if (!g.unlocked.has(p.def.id) && p.def.id !== 'grandnight') g.unlock(p.def.id, false);
     g.simulate(0.5);
     const out = {};
-    // 코스 강화 알림은 대연회 조건(코스 강화 Lv.2)까지 그 줄 말로('대연회까지 코스 강화 Lv.1/2': 패드와 같은 말), 그 뒤로는 오른 값. 강화 합 n/24 글은 없다
+    // 강화 합 조건이 있는 단계 끝(박람회·대관식)을 다 연 판의 강화 알림은 오른 값이다(강화 합 n/24 글은 없다)
     g.firsts.add('mastery');
     const toasts = [];
     const toast = g.ui.toast.bind(g.ui);
     g.ui.toast = (...a) => (toasts.push([a[0], a[1]]), toast(...a));
-    const course = g.mastery.byId.course;
-    course.setLevel(0);
-    for (let i = 0; i < 3; i++) g.mastery.levelUp(course);
+    const otoro = g.mastery.byId.otoro;
+    otoro.setLevel(0);
+    for (let i = 0; i < 2; i++) g.mastery.levelUp(otoro);
     delete g.ui.toast;
     out.b2 = toasts;
-    // 강화 줄 하나의 단계('courseLv')가 섞인 끝 조건의 목표 막대는 칸마다 채운 몫의 평균(연회 손님 60 · 시식회 만점 3을 채우고 코스 강화 0단계면 2/3)
-    const n = g.needsOf('banquet');
-    Object.assign(g.stats, { roastFed: n.roastFed, tastings: n.tastings });
-    course.setLevel(0);
+    // 끝 조건의 목표 막대는 채운 수의 합 ÷ 바라는 수의 합: 박람회 조건 네 칸(초밥·해체쇼·수출선·강화 합) 가운데 셋을 채우고 강화만 0 · 절반 · 다일 때
+    const n = g.needsOf('expo');
+    const was = { ...g.stats };
+    const lv = g.mastery.pads.map((p) => p.level);
+    for (const k of Object.keys(n)) if (k !== 'mastery') g.stats[k] = n[k];
+    const setAll = (total) => g.mastery.pads.forEach((p, i) => p.setLevel(i === 0 ? total : 0));
+    setAll(0);
     const r0 = g.needsRatio(n);
-    course.setLevel(1);
+    setAll(n.mastery / 2);
     const r1 = g.needsRatio(n);
-    course.setLevel(n.courseLv);
-    out.u5 = { r0: +r0.toFixed(3), r1: +r1.toFixed(3), r2: +g.needsRatio(n).toFixed(3), met: g.needsMet(n) };
-    // 대연회를 연출과 함께 열면 완성 카드는 게임 시계로 cardSpec.delay(8초) 뒤. 메뉴를 연 동안(게임이 멈춘 동안)은 게임 시계가 서 있다
+    setAll(n.mastery);
+    out.u5 = { r0: +r0.toFixed(3), r1: +r1.toFixed(3), r2: +g.needsRatio(n).toFixed(3), met: g.needsMet(n), all: Object.values(n).reduce((a, b) => a + b, 0), mastery: n.mastery };
+    Object.assign(g.stats, was);
+    g.mastery.pads.forEach((p, i) => p.setLevel(lv[i]));
+    // 개장의 밤을 연출과 함께 열면 완성 카드는 게임 시계로 cardSpec.delay 뒤. 메뉴를 연 동안(게임이 멈춘 동안)은 게임 시계가 서 있다
     const t0 = g.stats.time;
     window.__t0 = t0;
-    // 끝 패드를 산 순간 '대연회 완료! · …' 같은 할 일 알림이 없고, 축하 동안(카드를 닫을 때까지) 목표 띠와 화살표가 쉰다
+    // 끝 패드를 산 순간 '개장의 밤 완료! · …' 같은 할 일 알림이 없고, 축하 동안(카드를 닫을 때까지) 목표 띠와 화살표가 쉰다
     const fin = [];
     g.ui.toast = (...a) => (fin.push(a[0]), toast(...a));
-    g.unlock('banquet', true);
+    g.unlock('grandnight', true);
     delete g.ui.toast;
-    g.simulate(2);
+    g.simulate(1);
     out.x2 = { toasts: fin, rest: g.goalRest, goal: document.getElementById('goal').hidden, arrow: g.arrow.visible };
-    out.u6a = { due: (g.cardsDue || []).map((c) => [c.n, +(c.at - t0).toFixed(2)]), shown: !document.getElementById('finale6').hidden, paused: g.paused, t: +(g.stats.time - t0).toFixed(2) };
+    out.u6a = { due: (g.cardsDue || []).map((c) => [c.n, +(c.at - t0).toFixed(2)]), shown: !document.getElementById('finale4').hidden, paused: g.paused, t: +(g.stats.time - t0).toFixed(2) };
     document.getElementById('btn-menu').click();
     g.simulate(10);
-    out.u6b = { paused: g.paused, menu: !document.getElementById('menu').hidden, t: +(g.stats.time - t0).toFixed(2), shown: !document.getElementById('finale6').hidden };
+    out.u6b = { paused: g.paused, menu: !document.getElementById('menu').hidden, t: +(g.stats.time - t0).toFixed(2), shown: !document.getElementById('finale4').hidden };
     out.outfit = g.outfit.list();
     return out;
   });
-  // 벽시계로 8초 넘게 기다린다(게임 루프가 서 있으니 숨은 탭·멈춘 게임과 같다): 카드는 아직 안 뜬다
-  await late.page.waitForTimeout(8600);
-  const L2 = await late.page.evaluate(() => {
+  const delay4 = STAGES[3].cardSpec.delay / 1000;
+  // 벽시계로 카드가 뜰 만큼 넘게 기다린다(게임 루프가 서 있으니 숨은 탭·멈춘 게임과 같다): 카드는 아직 안 뜬다
+  await late.page.waitForTimeout(delay4 * 1000 + 600);
+  const L2 = await late.page.evaluate((delay4) => {
     const g = window.tunaDock.game;
     const t0 = window.__t0;
-    const card = () => !document.getElementById('finale6').hidden;
+    const card = () => !document.getElementById('finale4').hidden;
     const out = { wall: { shown: card(), t: +(g.stats.time - t0).toFixed(2) } };
     document.getElementById('btn-resume').click();
-    g.simulate(5.5);
+    g.simulate(delay4 - 1.5);
     out.before = { shown: card(), paused: g.paused, t: +(g.stats.time - t0).toFixed(2) };
     g.simulate(1);
-    out.after = { shown: card(), paused: g.paused, t: +(g.stats.time - t0).toFixed(2), seen: g.stageSeen(6), goal: document.getElementById('goal').hidden };
+    out.after = { shown: card(), paused: g.paused, t: +(g.stats.time - t0).toFixed(2), seen: g.stageSeen(4), goal: document.getElementById('goal').hidden };
     // 카드를 닫으면 목표 띠가 다시 뜬다
-    document.getElementById('btn-continue6').click();
+    document.getElementById('btn-continue4').click();
     g.simulate(0.5);
     out.closed = { paused: g.paused, rest: g.goalRest || 0, goal: document.getElementById('goal').hidden, text: document.getElementById('goal-text').textContent };
     return out;
-  });
+  }, delay4);
   const b2 = L.b2;
-  check('A-late: 코스 강화 알림은 대연회까지 그 줄 말로(코스 강화 Lv.1/2 · Lv.2/2: 패드와 같은 말, X7), 조건을 넘으면 오른 값, 강화 합(n/24) 글은 없다(B2)', b2.length === 3 && b2[0][0] === '코스 강화 Lv.1!' && b2[0][1] === '대연회까지 코스 강화 Lv.1/2' && b2[1][1] === '대연회까지 코스 강화 Lv.2/2' && /→/.test(b2[2][1]) && !b2.some((x) => /\/24|강화 \d+\/\d+$|단계$/.test(x[1])), JSON.stringify(b2));
-  check('A-late: 대연회를 산 순간 할 일 알림이 없고, 축하·카드 동안 목표 띠와 화살표가 쉬다가 카드를 닫으면 다시 뜬다(X2)', !L.x2.toasts.some((t) => /완료!$/.test(t)) && L.x2.rest === 6 && L.x2.goal && !L.x2.arrow && L2.after.goal && !L2.closed.paused && L2.closed.rest === 0 && !L2.closed.goal && L2.closed.text.length > 0, JSON.stringify({ x2: L.x2, after: L2.after, closed: L2.closed }));
-  check('A-late: 강화 단계 칸이 섞인 끝 조건의 목표 막대는 칸마다 채운 몫의 평균(코스 강화 0단계면 2/3, 1단계면 5/6: U5)', Math.abs(L.u5.r0 - 2 / 3) < 0.002 && Math.abs(L.u5.r1 - 5 / 6) < 0.002 && L.u5.r2 === 1 && L.u5.met, JSON.stringify(L.u5));
-  check('A-late: 참치 왕 차림이 단계마다 하나씩(4 리본 · 5 망토 · 6 왕홀: 끝을 열면)', L.outfit.join() === 'ribbon,cape,sceptre', JSON.stringify(L.outfit));
-  const { STAGES } = await import('../src/config.js');
-  const delay6 = STAGES[5].cardSpec.delay / 1000;
-  check(`A-late: 대연회 카드는 게임 시계로 ${delay6}초 뒤: 메뉴를 연 동안·게임 루프가 선 채 벽시계 8.6초가 지나도 안 뜨고, 이어서 게임 시계가 ${delay6}초를 넘으면 뜬다(U6)`, delay6 === 8 && L.u6a.due.length === 1 && L.u6a.due[0][0] === 6 && L.u6a.due[0][1] === delay6 &&!L.u6a.shown && !L.u6a.paused && L.u6b.paused && L.u6b.menu && L.u6b.t === L.u6a.t && !L.u6b.shown && !L2.wall.shown && L2.wall.t === L.u6a.t && !L2.before.shown && !L2.before.paused && L2.after.shown && L2.after.paused && L2.after.seen, JSON.stringify({ u6a: L.u6a, u6b: L.u6b, ...L2 }));
-  check('A-late: 콘솔 에러 없음(6단계 끝)', late.errors.length === 0, late.errors.slice(0, 3).join(' | '));
+  check('A-late: 강화 합 조건을 다 지난 판의 강화 알림은 오른 값이고 강화 합(n/24) 글이 없다(B2)', b2.length === 2 && b2[0][0] === '대뱃살 강화 Lv.1!' && b2.every((x) => /→/.test(x[1])) && !b2.some((x) => /\/24|강화 \d+\/\d+$|단계$/.test(x[1])), JSON.stringify(b2));
+  check('A-late: 개장의 밤을 산 순간 할 일 알림이 없고, 축하·카드 동안 목표 띠와 화살표가 쉬다가 카드를 닫으면 다시 뜬다(X2)', !L.x2.toasts.some((t) => /완료!$/.test(t)) && L.x2.rest === 4 && L.x2.goal && !L.x2.arrow && L2.after.goal && !L2.closed.paused && L2.closed.rest === 0 && !L2.closed.goal && L2.closed.text.length > 0, JSON.stringify({ x2: L.x2, after: L2.after, closed: L2.closed }));
+  check('A-late: 끝 조건의 목표 막대는 채운 수의 합 ÷ 바라는 수의 합이고, 다 채우면 1이다(U5)', L.u5.mastery > 0 && Math.abs(L.u5.r0 - (1 - L.u5.mastery / L.u5.all)) < 0.002 && Math.abs(L.u5.r1 - (1 - L.u5.mastery / 2 / L.u5.all)) < 0.002 && L.u5.r2 === 1 && L.u5.met, JSON.stringify(L.u5));
+  check('A-late: 4단계 끝을 열면 왕홀을 든다', L.outfit.join() === 'sceptre', JSON.stringify(L.outfit));
+  check(`A-late: 마지막 카드는 게임 시계로 ${delay4}초 뒤: 메뉴를 연 동안·게임 루프가 선 채 벽시계가 지나도 안 뜨고, 이어서 게임 시계가 ${delay4}초를 넘으면 뜬다(U6)`, delay4 > 2 && L.u6a.due.length === 1 && L.u6a.due[0][0] === 4 && L.u6a.due[0][1] === delay4 && !L.u6a.shown && !L.u6a.paused && L.u6b.paused && L.u6b.menu && L.u6b.t === L.u6a.t && !L.u6b.shown && !L2.wall.shown && L2.wall.t === L.u6a.t && !L2.before.shown && !L2.before.paused && L2.after.shown && L2.after.paused && L2.after.seen, JSON.stringify({ u6a: L.u6a, u6b: L.u6b, ...L2 }));
+  check('A-late: 콘솔 에러 없음(4단계 끝)', late.errors.length === 0, late.errors.slice(0, 3).join(' | '));
   await late.ctx.close();
 
-  // 머리 없이 봇이 모는 판도 사람 판과 같이 4·5단계 카드를 게임 시계로 띄운다: 검사용 갈래(본 것으로만 치기)는 없다.
+  // 머리 없이 봇이 모는 판도 사람 판과 같이 4단계 카드를 게임 시계로 띄운다: 검사용 갈래(본 것으로만 치기)는 없다.
   // 카드를 닫을 사람이 없는 판은 스스로 닫고, T 구역은 단계 끝을 연출 없이 연다
   const botRun = await open('?nosave&nofx&fixed', STOP);
   await botRun.page.waitForFunction(() => !document.getElementById('btn-start').disabled, null, { timeout: 240000, polling: 100 });
-  const B = await botRun.page.evaluate(() => {
+  const B = await botRun.page.evaluate((delay4) => {
     const T = window.tunaDock;
     const g = T.game;
     g.ui.headless = true;
     T.start();
     T.jump(4);
-    for (const id of ['finale', 'finale2', 'finale3', 'finale4', 'finale5', 'finale6']) {
-      const el = document.getElementById(id);
-      if (el) el.hidden = true;
-    }
+    for (const el of document.querySelectorAll('.screen[id^="finale"]')) el.hidden = true;
     g.paused = false;
-    for (const p of g.pads) if (p.def.step <= g.padById.get('kingparty').def.step && !g.unlocked.has(p.def.id) && p.def.id !== 'kingparty') g.unlock(p.def.id, false);
+    for (const p of g.pads) if (!g.unlocked.has(p.def.id) && p.def.id !== 'grandnight') g.unlock(p.def.id, false);
     T.bot(true, 'full', []);
     const t0 = g.stats.time;
-    g.unlock('kingparty', true);
-    g.simulate(6);
+    g.unlock('grandnight', true);
+    g.simulate(delay4 + 2);
     const out = { shown: !document.getElementById('finale4').hidden, paused: g.paused, seen: g.stageSeen(4), due: (g.cardsDue || []).length, wait: +(g.stats.time - t0).toFixed(2) };
     T.bot(false);
     return out;
-  });
-  const delay4 = STAGES[3].cardSpec.delay / 1000;
+  }, delay4);
   check(`A-late: 머리 없이 봇이 모는 판도 4단계 카드를 사람 판과 같이 게임 시계 ${delay4}초 뒤에 띄우고 멈춘다(검사용 갈래 없음: F2·Q2)`, B.shown && B.paused && B.seen && B.due === 0 && Math.abs(B.wait - delay4) < 0.1, JSON.stringify(B));
   check('A-late: 콘솔 에러 없음(봇 판)', botRun.errors.length === 0, botRun.errors.slice(0, 3).join(' | '));
   await botRun.ctx.close();
 
-  // '왕의 파티·참치 나라의 날 준비 완료'를 본 저장(needs-party·needs-nation)은 지금 조건을 못 채웠으면 불러올 때 그 열쇠를 지운다
-  // (채웠으면 둔다). 4단계 판: 모둠 접시대까지 사고 모둠 120 · 파티 대성공 2, 김밥 240줄(채움) / 239줄(못 채움)
+  // '개장의 밤 준비 완료'를 본 저장(needs-land)은 지금 조건을 못 채웠으면 불러올 때 그 열쇠를 지운다(채웠으면 둔다)
   const mk = await open('?nosave&nofx&fixed');
   await mk.page.waitForFunction(() => !document.getElementById('btn-start').disabled, null, { timeout: 240000, polling: 100 });
   const saves = await mk.page.evaluate(() => {
@@ -332,17 +325,13 @@ await section('A. 입력·안내·패드·누수', async () => {
     g.ui.headless = true;
     T.start();
     T.jump(4);
-    for (const id of ['partygate', 'ucounter', 'sushirail', 'platter']) if (!g.unlocked.has(id)) g.unlock(id, false);
-    const n = g.needsOf('kingparty');
-    Object.assign(g.stats, { moduum: n.moduum, parties: n.parties });
-    const one = (kimbap) => {
-      g.stats.kimbap = kimbap;
-      g.firsts.add('needs-party');
-      g.firsts.add('needs-nation');
-      const d = JSON.parse(JSON.stringify(g.serialize()));
-      return d;
+    const one = (...ids) => {
+      for (const id of ids) g.unlock(id, false);
+      g.firsts.add('needs-land');
+      return JSON.parse(JSON.stringify(g.serialize()));
     };
-    return { met: one(n.kimbap), unmet: one(n.kimbap - 1) };
+    const unmet = one('seagate', 'ridewhale', 'rideocto');
+    return { unmet, met: one('rideribbon') };
   });
   await mk.ctx.close();
   const loaded = {};
@@ -351,12 +340,12 @@ await section('A. 입력·안내·패드·누수', async () => {
     await o.page.waitForFunction(() => !document.getElementById('btn-start').disabled, null, { timeout: 240000, polling: 100 });
     loaded[k] = await o.page.evaluate(() => {
       const g = window.tunaDock.game;
-      return { feast: g.firsts.has('needs-party'), farewell: g.firsts.has('needs-nation'), met: g.needsMet(g.needsOf('kingparty')), kimbap: g.stats.kimbap, inSave: true };
+      return { ready: g.firsts.has('needs-land'), met: g.needsMet(g.needsOf('grandnight')), friends: g.stats.friends };
     });
     loaded[k].errors = o.errors.length;
     await o.ctx.close();
   }
-  check('A-late: 불러올 때 왕의 파티·참치 나라의 날 조건을 못 채웠으면 예전 "준비 완료" 열쇠를 지운다(채운 것은 둔다: S5)', saves.met.firsts.includes('needs-party') && saves.unmet.firsts.includes('needs-party') && loaded.met.met && loaded.met.feast && !loaded.met.farewell && !loaded.unmet.met && !loaded.unmet.feast && !loaded.unmet.farewell && loaded.met.errors + loaded.unmet.errors === 0, JSON.stringify(loaded));
+  check('A-late: 불러올 때 개장의 밤 조건을 못 채웠으면 예전 "준비 완료" 열쇠를 지운다(채운 것은 둔다: S5)', saves.met.firsts.includes('needs-land') && saves.unmet.firsts.includes('needs-land') && loaded.met.met && loaded.met.ready && loaded.met.friends === 3 && !loaded.unmet.met && !loaded.unmet.ready && loaded.unmet.friends === 2 && loaded.met.errors + loaded.unmet.errors === 0, JSON.stringify(loaded));
 
   // ── A-core6: 규칙 6 일판·승진·화물 썰매 섞어 싣기 ──
   // 손님·주문·사건이 판을 흔들지 않게 시계를 멀리 두고, 일판은 진짜 일꾼(일꾼 1·2호)에게 가짜 일 목록을 붙여 plan(h)를 직접 부른다
@@ -569,18 +558,18 @@ await section('A. 입력·안내·패드·누수', async () => {
     go(O.zone);
     g.simulate(1.0);
     out.order = { runs: runs(), orders: g.stats.orders - done0, state: O.state };
-    // 승진(캠프 조): 18마디까지 사고 캠프 조 승진. 품 ×1.5, 일꾼 1·2호에 그릴 쟁반 일, 옷(앞치마·머리띠)이 일꾼 몸에 붙는다
+    // 승진(캠프 조): 항구 크레인을 사면 같이 온다. 품 ×1.5, 일꾼 1·2호에 그릴 쟁반 일, 옷(앞치마·머리띠)이 일꾼 몸에 붙는다
     away();
     c.clear((m) => g.pools.release(m));
     g.crewSig = '';
     g.wireCrew(false);
     K.server.walkSpeed = srvSpeed;
-    for (const id of ['festival', 'market', 'sushi', 'prep', 'bowl', 'chef', 'stage', 'sauce', 'lineC', 'harpoon2', 'hauler', 'worker3', 'tour', 'twin', 'harbor', 'packer', 'ship']) g.unlock(id, false);
+    for (const id of ['festival', 'market', 'sushi', 'prep', 'bowl', 'chef', 'stage', 'sauce', 'lineC', 'harpoon2', 'hauler', 'worker3', 'tour', 'twin', 'harbor', 'packer', 'ship', 'packhand']) g.unlock(id, false);
     calm();
     out.yard = ['server', 'bowl', 'prep'].map((l) => [l, g.crew.get(l).planner ? g.crew.get(l).planner.jobs.map((j) => j.id).join('+') : '-']);
     out.hauler = !!g.hauler && typeof g.hauler.update === 'function';
     const capsBefore = ['worker1', 'worker2', 'prep'].map((l) => g.crew.get(l).carry.capacity);
-    g.unlock('promo1', false);
+    g.unlock('crane', false);
     const crew = ['worker1', 'worker2', 'prep'].map((l) => g.crew.get(l));
     out.promo = {
       before: capsBefore,
@@ -623,11 +612,12 @@ await section('A. 입력·안내·패드·누수', async () => {
     h1.planT = 0;
     g.simulate(0.2);
     out.reserve = { s30, s50, sFull, held: h1.planner.held, keepT: +h1.keepT.toFixed(2), job: h1.job && h1.job.id };
-    // 시장 조 승진(22마디): 왕국까지 산 뒤. 일꾼 3호·포장 일꾼 품 ×1.5와 별 모자 띠
-    for (const id of ['packhand', 'crane', 'belt', 'expo', 'kingdom', 'sardine', 'pen']) g.unlock(id, false);
+    // 시장 조 승진: 참치 왕국을 사면 같이 온다. 일꾼 3호·포장 일꾼 품 ×1.5와 별 모자 띠
+    for (const id of ['belt', 'expo']) g.unlock(id, false);
     calm();
     const m3 = ['worker3', 'packhand'].map((l) => g.crew.get(l).carry.capacity);
-    g.unlock('promo2', false);
+    for (const id of ['kingdom', 'sardine', 'pen']) g.unlock(id, false);
+    calm();
     out.promo2 = { before: m3, after: ['worker3', 'packhand'].map((l) => g.crew.get(l).carry.capacity), dressed: ['worker3', 'packhand'].map((l) => !!g.crew.get(l).promo), market: g.promoted('market') };
     // 주먹밥 틀 전에는 그릴(2)이 초밥(3)·포장대(4) 아래, 틀을 사면 4.5로 포장대 위. 2번 더미에 초밥·포장대 등급 일(시장 조가
     // 먼 더미에서 집을 때의 꼴: 남길 몫은 game.tierKeep)을 붙여 본다. 일꾼 1·2호는 쉬게 해서 그릴 일은 주방 보조(2번 더미)의 것만 남긴다
@@ -690,12 +680,12 @@ await section('A. 입력·안내·패드·누수', async () => {
       return o;
     };
     const tier0 = tierLook();
-    // 4단계 문(참치 파티)을 산 뒤에도 일 등급은 그대로다(helpers.js tierOf)
-    for (const p of g.pads) if (p.def.step <= g.padById.get('partygate').def.step && !g.unlocked.has(p.def.id)) g.unlock(p.def.id, false);
+    // 4단계 문(출항)을 산 뒤에도 일 등급은 그대로다(helpers.js tierOf)
+    for (const p of g.pads) if (p.def.step <= g.padById.get('seagate').def.step && !g.unlocked.has(p.def.id)) g.unlock(p.def.id, false);
     calm();
     if (g.kingdom && g.kingdom.royal) g.kingdom.royal.t = 1e9;
     if (g.whale) g.whale.t = 1e9;
-    out.tiers = { before: tier0, after: tierLook(), door4: g.unlocked.has('partygate') };
+    out.tiers = { before: tier0, after: tierLook(), door4: g.unlocked.has('seagate') };
     clearClaims();
     g.simulate(2);
     return out;
@@ -729,8 +719,8 @@ await section('A. 입력·안내·패드·누수', async () => {
   {
     const t0 = C6.tiers.before;
     const t1 = C6.tiers.after;
-    check(`A-core6 H5: 4단계 문(참치 파티) 전 등급은 그릴 2 < 초밥 3 < 포장대 4 — 승진한 판매대 일은 초밥·포장대 일이 바라면 reserve ${RSV}장을 남기고(예전 그대로), 초밥·포장대 일은 굶는 그릴에 양보하지 않는다`, t0.grill === 2 && t0.sushi === 3 && t0.packer === 4 && t0.tableKeep === 50 - RSV && t0.sushiGrillFull === 50 && t0.sushiGrillHungry === 50 && t0.packKeep === 0 && t0.abovePacker === 0, JSON.stringify(t0));
-    check(`A-core6 H5: 4단계 문(참치 파티)을 사도 그릴 등급은 2 그대로 — 초밥·포장대 일은 굶는 그릴에 양보하지 않고, 승진한 판매대 일은 예전처럼 reserve ${RSV}장을 남긴다(4단계 일꾼은 모자란 곳으로 고른다: party.js crewJobs)`, C6.tiers.door4 && t1.grill === 2 && t1.sushi === 3 && t1.packer === 4 && t1.tableKeep === 50 - RSV && t1.sushiGrillFull === 50 && t1.sushiGrillHungry === 50 && t1.packKeep === 0 && t1.abovePacker === 0, JSON.stringify(t1));
+    check(`A-core6 H5: 4단계 문(출항) 전 등급은 그릴 2 < 초밥 3 < 포장대 4 — 승진한 판매대 일은 초밥·포장대 일이 바라면 reserve ${RSV}장을 남기고(예전 그대로), 초밥·포장대 일은 굶는 그릴에 양보하지 않는다`, t0.grill === 2 && t0.sushi === 3 && t0.packer === 4 && t0.tableKeep === 50 - RSV && t0.sushiGrillFull === 50 && t0.sushiGrillHungry === 50 && t0.packKeep === 0 && t0.abovePacker === 0, JSON.stringify(t0));
+    check(`A-core6 H5: 4단계 문(출항)을 사도 그릴 등급은 2 그대로 — 초밥·포장대 일은 굶는 그릴에 양보하지 않고, 승진한 판매대 일은 예전처럼 reserve ${RSV}장을 남긴다`, C6.tiers.door4 && t1.grill === 2 && t1.sushi === 3 && t1.packer === 4 && t1.tableKeep === 50 - RSV && t1.sushiGrillFull === 50 && t1.sushiGrillHungry === 50 && t1.packKeep === 0 && t1.abovePacker === 0, JSON.stringify(t1));
     check('A-core6 H5: 나눔 일꾼의 받는 쪽 — 4단계 문 전·뒤 모두 덜 찬 3번 더미(40, 포장대 등급 일이 굶는다)를 가장 모자라게 본다(heapNeed top 그대로)', !!t0.haul && t0.haul.join() === '0,2' && !!t1.haul && t1.haul.join() === '0,2' && t0.top[1] === 3 && t1.top[1] === 3 && t1.top[2] === 4, JSON.stringify({ before: [t0.haul, t0.top], after: [t1.haul, t1.top] }));
   }
   check('A-core6: 콘솔 에러 없음', core.errors.length === 0, core.errors.slice(0, 3).join(' | '));
@@ -949,9 +939,9 @@ await section('B. 저장·불러오기', async () => {
   }
 
   // ── B-core6: 화물 썰매에 섞어 실은 품의 저장·불러오기(규칙 6: carryKinds) ──
-  // 5단계를 배웅 잔치만 빼고 다 지은 판(쾌속 썰매 32칸, 플레이어가 드는 종류가 다 있다: 스테이크·구이·덮밥·상자·정어리·왕주먹밥·알)에서
+  // 4단계를 개장의 밤만 빼고 다 지은 판(쾌속 썰매 32칸, 플레이어가 드는 종류: 스테이크·구이·덮밥·정어리, 배가 대 있으면 상자)에서
   // 품을 손으로 채워 저장한다. carryKinds 흔들기: 씨앗 난수로 줄(종류·수·황금)을 40번 만들어 저장 → 불러오기(restore가 쓰는 restoreCarry) →
-  // 같은지 본다. 손댄 저장의 '진주'(받는 곳이 없는 종류)는 스테이크로. 돈은 MONEY_MAX에서 멈추고 저장의
+  // 같은지 본다. 손댄 저장의 '참치캔'(4.1.0의 5단계 물건, 지금은 없는 종류)은 스테이크로. 돈은 MONEY_MAX에서 멈추고 저장의
   // 통계는 사본이다
   const mixA = await open('?nosave&nofx&fixed');
   await mixA.page.waitForFunction(() => !document.getElementById('btn-start').disabled, null, { timeout: 240000, polling: 100 });
@@ -960,16 +950,12 @@ await section('B. 저장·불러오기', async () => {
     const g = T.game;
     g.ui.headless = true;
     T.start();
-    T.jump(6);
-    for (const id of ['finale', 'finale2', 'finale3', 'finale4', 'finale5', 'finale6']) {
-      const el = document.getElementById(id);
-      if (el) el.hidden = true;
-    }
+    T.jump(4);
+    for (const el of document.querySelectorAll('.screen[id^="finale"]')) el.hidden = true;
     g.paused = false;
-    for (const p of g.pads) if (!g.unlocked.has(p.def.id) && p.def.id !== 'banquet') g.unlock(p.def.id, false);
+    for (const p of g.pads) if (!g.unlocked.has(p.def.id) && p.def.id !== 'grandnight') g.unlock(p.def.id, false);
     for (const k of ['orders', 'giant', 'tide', 'whale']) if (g[k]) g[k].t = 1e9;
     if (g.kingdom && g.kingdom.royal) g.kingdom.royal.t = 1e9;
-    for (const m of Object.values(g.mods || {})) for (const k of ['partyTime', 'fleet', 'tasting']) if (m[k]) m[k].t = 1e9;
     const c = g.player.carry;
     const put = (runs, flags) => {
       c.clear((m) => g.pools.release(m));
@@ -977,10 +963,9 @@ await section('B. 저장·불러오기', async () => {
       for (const [k, n] of runs) for (let j = 0; j < n; j++) c.add(g.pools.item(k, !!flags[i++]), { instant: true });
     };
     const read = () => ({ runs: JSON.stringify(c.runs()), gold: c.goldFlags().join('') });
-    // 이 판에서 들 수 있는 종류(받는 곳이 있는 종류). 옛 5단계 진주는 없는 종류다. 4~6단계 종류(pools.js KINDS6)는 그 단계 모듈이 받는 곳을 지으면 든다.
-    // 규칙 7: 5단계 문(참치 나라)부터 포장대가 통조림 공장이 되어 상자(crate) 대신 참치캔(canbox)이다(harbor.js setNation). 옛 상자는 화물선이
-    // 대 있을 때만 받아 주므로(ship.wants) 배 상태에 따라 바뀐다: 흔들기 후보에서 빼고, 손으로 만든 품의 넷째 줄은 참치캔으로 본다
-    const KINDS = ['steak', 'gui', 'jeon', 'sardine', 'kimbap', 'moduum', 'canbox', 'whalemeat', 'whalesteak', 'roast', 'pearl'].filter((k) => g.carryKindOk({ v: 4 }, k));
+    // 이 판에서 들 수 있는 종류(받는 곳이 있는 종류). 상자는 배가 대 있을 때만 받아 주므로(ship.wants) 배 상태에 따라 바뀐다: 후보에서 뺀다.
+    // 참치캔(canbox)·진주(pearl)는 지금은 없는 옛 단계의 물건이다
+    const KINDS = ['steak', 'gui', 'jeon', 'sardine', 'canbox', 'pearl'].filter((k) => g.carryKindOk({ v: 4 }, k));
     const out = { mixed: c.mixed, cap: c.capacity, kinds: KINDS };
     // 돈은 MONEY_MAX(1조)에서 멈추고 무한대·NaN은 더하지 않는다. 저장의 통계는 사본
     g.money = 0;
@@ -991,8 +976,8 @@ await section('B. 저장·불러오기', async () => {
     const sv0 = g.serialize();
     out.money = { m1, m2: g.money, saved: JSON.parse(JSON.stringify(sv0)).money, collected: JSON.parse(JSON.stringify(sv0)).stats.collected, copy: sv0.stats !== g.stats };
     g.money = 5e6;
-    // 손으로 만든 품 하나: 스테이크 5(황금 둘) · 구이 4 · 덮밥 3(황금 하나) · 참치캔 2
-    put([['steak', 5], ['gui', 4], ['sardine', 3], ['canbox', 2]], [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
+    // 손으로 만든 품 하나: 스테이크 5(황금 둘) · 구이 4 · 정어리 3(황금 하나) · 덮밥 2
+    put([['steak', 5], ['gui', 4], ['sardine', 3], ['jeon', 2]], [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
     const want = read();
     const d = JSON.parse(JSON.stringify(g.serialize()));
     out.save = { carryKinds: d.carryKinds, carryKind: d.carryKind, carry: d.carry, rules: d.rules };
@@ -1039,24 +1024,24 @@ await section('B. 저장·불러오기', async () => {
       return JSON.stringify(c.runs());
     };
     out.tamper = {
-      unknown: tamper({ carryKinds: [['steak', 5], ['nope', 4], ['sardine', 3], ['canbox', 2]] }),
+      unknown: tamper({ carryKinds: [['steak', 5], ['nope', 4], ['sardine', 3], ['jeon', 2]] }),
       sum: tamper({ carryKinds: [['steak', 5], ['gui', 4]] }),
       shape: tamper({ carryKinds: [['steak', 2.5], ['gui', 11.5]] }),
       old: tamper({ carryKinds: undefined, carryKind: 'gui' }),
       v2: tamper({ v: 2 }),
-      pearl: tamper({ carryKinds: undefined, carryKind: 'pearl' }),
-      pearlRun: tamper({ carryKinds: [['steak', 5], ['pearl', 4], ['sardine', 3], ['canbox', 2]] }),
+      gone: tamper({ carryKinds: undefined, carryKind: 'canbox' }),
+      goneRun: tamper({ carryKinds: [['steak', 5], ['canbox', 4], ['sardine', 3], ['jeon', 2]] }),
     };
-    put([['steak', 5], ['gui', 4], ['sardine', 3], ['canbox', 2]], [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
+    put([['steak', 5], ['gui', 4], ['sardine', 3], ['jeon', 2]], [1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]);
     return out;
   });
-  check('B-core6: 섞어 실은 품은 carry(황금 여부)·carryKind(맨 위)·carryKinds(아래 줄부터 [종류, 수])로 저장되고 규칙 번호는 7', MX.mixed && JSON.stringify(MX.save.carryKinds) === '[["steak",5],["gui",4],["sardine",3],["canbox",2]]' && MX.save.carryKind === 'canbox' && MX.save.carry.join('') === MX.want.gold && MX.save.rules === 7, JSON.stringify(MX.save));
-  check('B-core6: 이 판에서 드는 종류는 받는 곳이 있는 것(스테이크·구이·정어리 + 4~6단계(덮밥은 4단계 문부터 받는 곳이 없다) 모듈이 받는 곳을 지은 종류: 5단계 뒤 상자 자리는 참치캔), 옛 진주는 아니다', MX.kinds.slice(0, 3).join() === 'steak,gui,sardine' && !MX.kinds.includes('jeon') && ['kimbap', 'moduum', 'canbox', 'whalemeat', 'whalesteak', 'roast'].every((k) => MX.kinds.includes(k)) && !MX.kinds.includes('pearl'), MX.kinds.join());
+  check('B-core6: 섞어 실은 품은 carry(황금 여부)·carryKind(맨 위)·carryKinds(아래 줄부터 [종류, 수])로 저장되고 규칙 번호는 8', MX.mixed && JSON.stringify(MX.save.carryKinds) === '[["steak",5],["gui",4],["sardine",3],["jeon",2]]' && MX.save.carryKind === 'jeon' && MX.save.carry.join('') === MX.want.gold && MX.save.rules === 8, JSON.stringify(MX.save));
+  check('B-core6: 이 판에서 드는 종류는 받는 곳이 있는 것(스테이크·구이·덮밥·정어리: 4단계에서도 덮밥 줄이 쉬지 않는다), 없어진 단계의 참치캔·진주는 아니다', MX.kinds.join() === 'steak,gui,jeon,sardine', MX.kinds.join());
   check('B-core6: carryKinds 흔들기 40번(줄 1~4개, 드는 종류·수·황금 무작위) — 저장 → 불러오기가 줄·황금 차례까지 같다(9절 A7)', MX.fuzz.bad === 0 && MX.fuzz.kinds.length === MX.kinds.length, JSON.stringify(MX.fuzz));
   check('B-core6: 돈은 MONEY_MAX(1조)에서 멈추고 무한대·NaN은 더하지 않아 저장의 돈이 null이 되지 않는다(9절 A3), 저장의 통계는 사본이다(A8)', MX.money.m1 === 1e12 && MX.money.m2 === 1e12 && MX.money.saved === 1e12 && MX.money.collected <= 1e12 && Number.isFinite(MX.money.collected) && MX.money.copy, JSON.stringify(MX.money));
   check(
-    'B-core6: 손댄 carryKinds — 모르는 종류·받는 곳이 없는 진주는 스테이크(그 줄은 스테이크 줄에 붙는다: 9절 A6), 수의 합이 다르거나 정수가 아니면 carryKind 하나로, carryKinds가 없으면 예전 길(carryKind), v2는 스테이크',
-    MX.tamper.unknown === '[["steak",9],["sardine",3],["canbox",2]]' && MX.tamper.sum === '[["canbox",14]]' && MX.tamper.shape === '[["canbox",14]]' && MX.tamper.old === '[["gui",14]]' && MX.tamper.v2 === '[["steak",14]]' && MX.tamper.pearl === '[["steak",14]]' && MX.tamper.pearlRun === '[["steak",9],["sardine",3],["canbox",2]]',
+    'B-core6: 손댄 carryKinds — 모르는 종류·없어진 참치캔은 스테이크(그 줄은 스테이크 줄에 붙는다: 9절 A6), 수의 합이 다르거나 정수가 아니면 carryKind 하나로, carryKinds가 없으면 예전 길(carryKind), v2는 스테이크',
+    MX.tamper.unknown === '[["steak",9],["sardine",3],["jeon",2]]' && MX.tamper.sum === '[["jeon",14]]' && MX.tamper.shape === '[["jeon",14]]' && MX.tamper.old === '[["gui",14]]' && MX.tamper.v2 === '[["steak",14]]' && MX.tamper.gone === '[["steak",14]]' && MX.tamper.goneRun === '[["steak",9],["sardine",3],["jeon",2]]',
     JSON.stringify(MX.tamper),
   );
   const mixSave = await mixA.page.evaluate(() => JSON.parse(JSON.stringify(window.tunaDock.game.serialize())));
@@ -1069,20 +1054,15 @@ await section('B. 저장·불러오기', async () => {
     const T = window.tunaDock;
     const g = T.game;
     const c = g.player.carry;
-    const out = { runs: JSON.stringify(c.runs()), gold: c.goldFlags().join(''), mixed: c.mixed, legacy: g.run.legacy, hauler: !!g.hauler, promo: g.promoted('camp'), onimold: g.unlocked.has('partygate'), tiers: ['grill', 'sushi', 'packer', 'hauler'].map((k) => g.tierOf(k)), grillJob: g.crew.get('prep').planner.jobs.find((j) => j.id === 'grill').tier };
+    const out = { runs: JSON.stringify(c.runs()), gold: c.goldFlags().join(''), mixed: c.mixed, legacy: g.run.legacy, hauler: !!g.hauler, promo: g.promoted('camp'), door4: g.unlocked.has('seagate'), tiers: ['grill', 'sushi', 'packer', 'hauler'].map((k) => g.tierOf(k)), grillJob: g.crew.get('prep').planner.jobs.find((j) => j.id === 'grill').tier };
     g.ui.headless = true;
     T.start();
-    for (const id of ['finale', 'finale2', 'finale3', 'finale4', 'finale5', 'finale6']) {
-      const el = document.getElementById(id);
-      if (el) el.hidden = true;
-    }
+    for (const el of document.querySelectorAll('.screen[id^="finale"]')) el.hidden = true;
     g.paused = false;
     if (g.orders) g.orders.t = 1e9;
     const K = g.kitchen;
     while (K.counter.stacks.gui.count) g.pools.release(K.counter.stacks.gui.take());
     while (K.counter.stacks.jeon.count) g.pools.release(K.counter.stacks.jeon.take());
-    // 창구는 비어 있으니 덮밥 강화 단계의 칸 수(don.counter)만큼 받는다
-    out.jeonRoom = K.don.counter;
     out.counterKinds = (K.counter.shop && K.counter.shop.kinds) || null;
     const z = K.counter.zone;
     T.teleport((z.x0 + z.x1) / 2, (z.z0 + z.z1) / 2);
@@ -1090,13 +1070,11 @@ await section('B. 저장·불러오기', async () => {
     out.afterCounter = JSON.stringify(c.runs());
     return out;
   });
-  // 4단계 문 뒤 창구(D)는 구이만 받고(덮밥은 없다), 모둠 접시대부터는 모둠 창이라 구이도 받지 않는다(구이는 접시대 구이 칸으로).
-  // 정어리·스테이크·참치캔은 늘 남는다
-  const guiAtD = Array.isArray(MB.counterKinds) && MB.counterKinds.includes('gui');
-  const wantAfter = JSON.stringify(guiAtD ? [['steak', 5], ['sardine', 3], ['canbox', 2]] : [['steak', 5], ['gui', 4], ['sardine', 3], ['canbox', 2]]);
-  check('B-core6: 다시 열면 섞어 실은 품이 줄·황금 그대로(스테이크 5·구이 4·정어리 3·참치캔 2), 섞어 싣기 켜짐, 승진·나눔 일꾼도 선다', MB.runs === '[["steak",5],["gui",4],["sardine",3],["canbox",2]]' && MB.gold === MX.want.gold && MB.mixed && MB.hauler && MB.promo, JSON.stringify(MB));
-  check('B-core6: 불러온 섞인 품도 창구(D)가 받는 줄만 내려놓는다(구이 창이면 구이만, 모둠 창이면 아무것도: 스테이크·정어리·참치캔은 남는다)', MB.afterCounter === wantAfter && Array.isArray(MB.counterKinds), JSON.stringify({ got: MB.afterCounter, want: wantAfter, kinds: MB.counterKinds }));
-  check('B-core6 H5: 4단계 문(참치 파티)이 있는 저장을 다시 열어도 일 등급은 그대로다(그릴 2 < 초밥 3 < 포장대 4 < 나눔 일꾼 5, 그릴 쟁반 일의 등급도 2)', MB.onimold && MB.tiers.join() === '2,3,4,5' && MB.grillJob === 2, JSON.stringify({ tiers: MB.tiers, job: MB.grillJob }));
+  // 창구(D)는 구이와 덮밥을 받는다. 정어리·스테이크는 남는다
+  const wantAfter = JSON.stringify([['steak', 5], ['sardine', 3]]);
+  check('B-core6: 다시 열면 섞어 실은 품이 줄·황금 그대로(스테이크 5·구이 4·정어리 3·덮밥 2), 섞어 싣기 켜짐, 승진·나눔 일꾼도 선다', MB.runs === '[["steak",5],["gui",4],["sardine",3],["jeon",2]]' && MB.gold === MX.want.gold && MB.mixed && MB.hauler && MB.promo, JSON.stringify(MB));
+  check('B-core6: 불러온 섞인 품도 창구(D)가 받는 줄만 내려놓는다(구이·덮밥: 스테이크·정어리는 남는다)', MB.afterCounter === wantAfter && MB.counterKinds && MB.counterKinds.join() === 'gui,jeon', JSON.stringify({ got: MB.afterCounter, want: wantAfter, kinds: MB.counterKinds }));
+  check('B-core6 H5: 4단계 문(출항)이 있는 저장을 다시 열어도 일 등급은 그대로다(그릴 2 < 초밥 3 < 포장대 4 < 나눔 일꾼 5, 그릴 쟁반 일의 등급도 2)', MB.door4 && MB.tiers.join() === '2,3,4,5' && MB.grillJob === 2, JSON.stringify({ tiers: MB.tiers, job: MB.grillJob }));
   check('B-core6: 콘솔 에러 없음(불러오기 쪽)', mixB.errors.length === 0, mixB.errors.slice(0, 3).join(' | '));
   await mixB.ctx.close();
 });

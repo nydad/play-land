@@ -40,7 +40,6 @@ export function turnKeep(rival, me, blocked) {
 }
 
 // 일 등급은 스테이크 한 장 값의 차례다. name은 'table'·'grill'·'sushi'·'packer'·'hauler'이고 ECON.core.tier를 읽는다.
-// 4단계부터 모자란 곳 먼저 나르기는 등급이 아니라 그 단계의 일 점수(party.js crewJobs)가 맡는다
 export function tierOf(game, name) {
   void game;
   return ECON.core.tier[name];
@@ -481,9 +480,12 @@ export class Helper {
     if (this.keepGap > 0) this.keepGap -= dt;
     if (this.keepT > 0) {
       this.keepT -= dt;
-      const p = this.root.position;
-      _kp.set(p.x, DECK_Y + 2.05, p.z);
-      this.game.ui.bubble(`keep-${this.label}`, _kp, '요리 몫은 남겨요', 'happy');
+      // 여럿이 한꺼번에 남겨도 말은 앞사람 하나만 한다: 같은 말풍선이 겹쳐 화면을 덮지 않게
+      if (this.game.helpers.find((h) => h.keepT > 0) === this) {
+        const p = this.root.position;
+        _kp.set(p.x, DECK_Y + 2.05, p.z);
+        this.game.ui.bubble(`keep-${this.label}`, _kp, '요리 몫은 남겨요', 'happy');
+      }
     }
   }
 

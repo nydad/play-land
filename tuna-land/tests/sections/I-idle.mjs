@@ -1,15 +1,16 @@
 // 자리 비움(켜 놓고 딴짓하다 돈을 모으는 판): 돈 자리는 제 벌이의 capMin분어치에서 찬다(cash.js CashPile.full),
-// 찬 돈다발에 내는 계산대는 기다린다(shop.js payable · harbor.js 배 · 4~6단계 모듈은 그 갈래 구역이 본다), 자리 비움(game.away, ECON.core.idle.awaySec초 입력 없음)
+// 찬 돈다발에 내는 계산대는 기다린다(shop.js payable · harbor.js 배), 자리 비움(game.away, ECON.core.idle.awaySec초 입력 없음)
 // 동안 금고는 지갑 대신 제 안에 모으고 돌아오면 쏟는다(game.welcomeBack), 딱지, 봇은 늘 자리에 있다, 저장(상한을 넘는 옛 돈다발·금고에
 // 든 돈·쌓인 시간), 같은 씨앗 두 판이 같다.
 // 한 구역만: OFFLINE=1 ONLY=I node tests/regress.mjs
-import { ECON, ZONES } from '../../src/config.js';
+import { ECON, ZONES, UNLOCKS } from '../../src/config.js';
 
 export const title = 'I. 자리 비움';
 
 const I = ECON.core.idle;
 const CAP = I.capMin * 60;
-const LATE_CAP = I.lateCapMin * 60;
+const STEP = Object.fromEntries(UNLOCKS.map((u) => [u.id, u.step]));
+const MIXED = '3단계 도중';
 
 // 씨앗 난수(부른 수를 센다) + 프레임 루프 세우기 + 소리 끄기
 const seeded = (seed) => `(() => { let a = ${seed} >>> 0; Math.random = () => { window.__rng = (window.__rng || 0) + 1; a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; const raf = window.requestAnimationFrame.bind(window); let n = 0; window.requestAnimationFrame = (fn) => (n++ === 0 ? raf(fn) : 0); try { localStorage.setItem('tuna-dock-muted', '1'); } catch {} })();`;
@@ -24,25 +25,24 @@ for (const v of Object.values(ZONES)) {
   else if (['x0', 'x1', 'z0', 'z1'].every((k) => typeof v[k] === 'number')) BUSY.push([(v.x0 + v.x1) / 2, (v.z0 + v.z1) / 2, Math.hypot(v.x1 - v.x0, v.z1 - v.z0) / 2 + 1.6]);
 }
 
-// 시작하고(n이 있으면 n단계로 건너뛰고) 카드를 닫는다. 손잡이:
+// 시작하고(n이 있으면 n단계로 건너뛰고, step이 있으면 그 마디까지, 그 뒤로 extra를 산다) 카드를 닫는다. 손잡이:
 // __step(초) · __bot(초): 봇(아무것도 사지 않는 순서 [])으로 흘린다 · __free(): 돈다발·패드·받는 곳 밖 빈자리에 선다 · __stand(x, z)
 // __sum(): { money, piles(돈다발 합), held(금고가 든 돈) } · __watch(): 돈 자리마다 들어온 돈과 가장 큰 한 번(addBill)을 센다
-const SETUP = (n) => `(() => {
+const SETUP = (n, step = 0, extra = []) => `(() => {
   const T = window.tunaDock;
   const g = T.game;
   g.ui.headless = true;
   T.start();
   ${n ? `T.jump(${n});` : ''}
+  for (const p of g.pads) if (p.def.step <= ${step} && !g.unlocked.has(p.def.id)) g.unlock(p.def.id, false);
+  for (const id of ${JSON.stringify(extra)}) g.unlock(id, false);
   const cards = () => {
-    for (const id of ['finale', 'finale2', 'finale3', 'finale4', 'finale5', 'finale6']) {
-      const el = document.getElementById(id);
-      if (el) el.hidden = true;
-    }
+    for (const el of document.querySelectorAll('.screen[id^="finale"]')) el.hidden = true;
     g.paused = false;
     g.finaleSeen = true;
     g.expoSeen = !!g.expoDone;
     g.coroSeen = !!g.coroDone;
-    for (const n of [4, 5, 6]) g.lateSeen[n] = !!g.lateDone[n];
+    for (const n of Object.keys(g.lateDone)) g.lateSeen[n] = !!g.lateDone[n];
   };
   cards();
   window.__stand = (x, z) => {
@@ -136,10 +136,10 @@ const AFK = (sec) => `(() => {
   const s1 = window.__sum();
   const piles = g.cashPiles().map((cp) => {
     const w = W.get(cp) || { in: 0, max: 0, n: 0 };
-    return { auto: !!cp.auto, total: Math.round(cp.total), held: Math.round(cp.held || 0), min: +cp.heldMin().toFixed(3), manualSec: cp.heldSec, full: !!cp.full, fullSec: full.get(cp) || 0, in: Math.round(w.in), max: Math.round(w.max) };
+    return { auto: !!cp.auto, whale: !!g.whale && cp === g.whale.pile, total: Math.round(cp.total), held: Math.round(cp.held || 0), min: +cp.heldMin().toFixed(3), manualSec: cp.heldSec, full: !!cp.full, fullSec: full.get(cp) || 0, in: Math.round(w.in), max: Math.round(w.max) };
   });
   // 든 분이 capMin분(+ 한 걸음 1/30초)을 넘는 돈 자리
-  const cap = g.unlocked.has('partygate') ? ${I.lateCapMin} : ${I.capMin};
+  const cap = g.isLate() ? ${I.lateCapMin} : ${I.capMin};
   const over = piles.filter((p) => p.min > (p.auto ? ${I.capMin} : cap) + 1 / 1800 || p.manualSec > cap * 60).length;
   return { gain: Math.round(s1.money - s0.money + s1.piles - s0.piles + s1.held - s0.held), dMoney: Math.round(s1.money - s0.money), held: Math.round(s1.held), over, piles, away: g.away, awayT: g.awayT, chip: g.awayChip() };
 })()`;
@@ -192,13 +192,15 @@ export default async function ({ open, check }) {
     await ctx.close();
   }
 
-  // ───── I2. 2단계 끝 판: 손을 놓은 10분은 상한(제 벌이의 capMin분어치)에서 멈춘다 ─────
-  for (const [n, seed, key] of [
-    [3, 22, '2단계'],
-    [5, 24, '4단계'],
+  // ───── I2. 2단계 끝 판 · 3단계 도중(왕실 단골을 사기 전, 왕실 초밥만 제 패드로 산 옛 저장의 판: 시장 금고와 판매대·항구의 돈다발이 섞인다) · 4단계 끝 판(돈 자리가 다 금고):
+  //       손을 놓은 10분은 상한(제 벌이의 capMin분어치)에서 멈춘다 ─────
+  for (const [n, step, seed, key, extra] of [
+    [3, 0, 22, '2단계', []],
+    [3, STEP.sardine, 24, MIXED, ['omakase', 'dogsled', 'royalsushi']],
+    [4, 99, 28, '4단계', []],
   ]) {
     const { ctx, page, errors } = await open('?nosave&nofx&fixed', seeded(seed));
-    await page.evaluate(SETUP(n));
+    await page.evaluate(SETUP(n, step, extra));
     const pre = await page.evaluate(`(() => {
       const g = window.tunaDock.game;
       window.__bot(60);
@@ -213,15 +215,17 @@ export default async function ({ open, check }) {
     const r = await page.evaluate(AFK(600));
     const k = r.gain / Math.max(1, botMin);
     check(`I2 ${key}: 손을 놓은 10분 뒤 자리 비움이고 딱지가 뜬다`, r.away === true && r.awayT >= I.awaySec && r.chip === '자리 비움 · 움직이면 다시 돌아요', JSON.stringify({ away: r.away, chip: r.chip }));
-    const cap = n === 5 ? I.lateCapMin : I.capMin;
+    // 4단계의 긴 상한(lateCapMin)은 금고가 아닌 돈다발에만 있다: 다 금고인 판의 상한은 그대로 capMin이다
+    const cap = n === 4 && r.piles.some((p) => !p.auto) ? I.lateCapMin : I.capMin;
     check(`I2 ${key}: 돈 자리마다 정해진 쌓임 시간 안(돈다발 ${cap}분)`, r.over === 0, JSON.stringify(r.piles.map((p) => p.min)));
     // 금고는 자리 비움 전 awaySec초 동안 지갑으로 바로 낸다(그동안은 자리에 있는 것): 그 몫을 더한 만큼까지
     const lim = cap + I.awaySec / 60;
     check(`I2 ${key}: 손을 놓은 10분에 번 돈은 봇의 ${lim}분어치 안`, k <= lim, `번 돈 $${r.gain.toLocaleString('en-US')} · 봇 1분 $${Math.round(botMin).toLocaleString('en-US')} → 봇의 ${k.toFixed(2)}분어치`);
     const fullMain = r.piles.filter((p) => p.fullSec > 0).length;
     check(`I2 ${key}: 돈 자리가 차서 계산대가 멈춘다(꽉 찬 돈 자리가 있다)`, fullMain >= 1, JSON.stringify(r.piles.map((p) => [p.auto ? 'auto' : 'pile', p.fullSec])));
-    if (n === 5) {
-      // 4단계: 금고(왕실 등급·4단계 문의 섬 돈다발)가 지갑 대신 든 돈. 4단계 새 설비의 돈다발은 4단계 갈래 구역(Z4-party)이 본다
+    if (n === 4) check(`I2 ${key}: 섬 돈다발까지 가게의 돈 자리가 다 금고다(손으로 줍는 것은 고래 보물뿐)`, r.piles.filter((p) => !p.whale).length === 6 && r.piles.every((p) => p.auto !== p.whale), JSON.stringify(r.piles.map((p) => [p.auto, p.whale])));
+    if (key === MIXED) {
+      // 금고(왕실 초밥)가 지갑 대신 든 돈
       check(`I3 자리 비움 동안 금고는 지갑으로 보내지 않고 제 안에 모은다(${I.capMin}분어치까지)`, r.held > 0 && r.piles.some((p) => p.auto && p.held > 0 && p.full), JSON.stringify(r.piles.filter((p) => p.auto)));
       // 딱지(DOM): 머리 없는 판은 딱지를 안 쓰니 잠깐 켠다
       const chip = await page.evaluate(() => {
@@ -276,7 +280,7 @@ export default async function ({ open, check }) {
         if (s.market) v += sumArr(s.market.cash) + sumArr(s.market.stageCash);
         if (s.harbor) v += sumArr(s.harbor.cash);
         if (s.kingdom && s.kingdom.bar) v += sumArr(s.kingdom.bar.cash);
-        // 4~6단계 모듈 칸의 돈다발: 'cash' 칸이 모듈 맨 위(페스티벌)에도, 한 겹 안(파티 모둠 창 mods.party.M.cash)에도 있다
+        // 4단계 모듈 칸의 돈다발: 'cash' 칸이 모듈 맨 위나 한 겹 안에 있을 수 있다
         const modCash = (o, depth) => {
           if (!o || typeof o !== 'object' || depth > 2) return 0;
           let n = 0;
@@ -304,7 +308,7 @@ export default async function ({ open, check }) {
           // 빈 고래 보물 더미는 다시 열면 서지 않는다(그 저장에 보물이 없다)
           const q = r2.caps.find((c) => c[0] === x && c[1] === z);
           if (!q) return total === 0;
-          return Math.abs(q[2] - Math.min(sec, LATE_CAP)) <= 0.002 && (q[4] === full || total !== q[3]);
+          return Math.abs(q[2] - Math.min(sec, CAP)) <= 0.002 && (q[4] === full || total !== q[3]);
         });
         check('I4 다시 열어도 쌓인 시간이 같고 가득 찬 돈다발은 가득 찬 채다(불러온 판은 자리에 있다)', same && r2.away === false, JSON.stringify({ before: caps.map((c) => [+c[2].toFixed(1), c[4]]), after: r2.caps.map((c) => [+c[2].toFixed(1), c[4]]) }));
         // 상한을 넘는 옛 돈다발: 그대로 받고(주울 수 있다) 가득 찬 채로, 다 주우면 그 돈이 다 지갑으로
@@ -327,18 +331,15 @@ export default async function ({ open, check }) {
         // 쌓인 시간이 없는 옛 저장(이 칸 없음)과 손댄 칸: 깨지지 않고, 돈이 있는 돈다발은 이미 다 쌓인 것으로(플레이어 쪽으로 늘지 않는다)
         const old = JSON.parse(JSON.stringify(save));
         delete old.idle;
-        // 금고가 아닌 돈다발에 상한을 훨씬 넘는 옛 넘침 한 장. 4단계 끝 판에서는 판매대 돈다발이 다 금고(왕실 등급)라
-        // 얹은 돈이 바로 지갑으로 간다: 금고가 아닌 파티 모둠 창 돈다발(mods.party.M.cash)에 얹는다(없으면 1번 판매대)
-        const pm = old.mods && old.mods.party && old.mods.party.M;
-        if (pm) pm.cash = [...(Array.isArray(pm.cash) ? pm.cash : []), 5e6];
-        else old.cash[0] = [...(old.cash[0] || []), 5e6];
+        // 금고가 아닌 돈다발(1번 판매대)에 상한을 훨씬 넘는 옛 넘침 한 장
+        old.cash[0] = [...(old.cash[0] || []), 5e6];
         const { ctx: c3, page: p3, errors: e3 } = await open('?nosave&nofx&fixed', seeded(26) + hot(old));
         await p3.evaluate(SETUP(0));
         const r4 = await p3.evaluate(() => {
           const g = window.tunaDock.game;
           return g.cashPiles().map((cp) => [cp.heldMin(), Math.round(cp.total), cp.auto ? 1 : 0, cp.full]);
         });
-        check('I4 예전 저장(쌓인 시간 없음): 돈이 있는 돈다발은 다 쌓인 것으로(바닥 위면 가득), 넘침은 그대로 받는다', r4.every(([m, total, auto, full]) => auto || (total > 0 ? m === I.lateCapMin && full === total >= I.floor : m === 0)) && r4.some(([, total]) => total >= 5e6), JSON.stringify(r4));
+        check('I4 예전 저장(쌓인 시간 없음): 돈이 있는 돈다발은 다 쌓인 것으로(바닥 위면 가득), 넘침은 그대로 받는다', r4.every(([m, total, auto, full]) => auto || (total > 0 ? m === I.capMin && full === total >= I.floor : m === 0)) && r4.some(([, total]) => total >= 5e6), JSON.stringify(r4));
         check('I4 예전 저장: 콘솔 에러 없음', e3.length === 0, e3.slice(0, 3).join(' | '));
         await c3.close();
         const bad = JSON.parse(JSON.stringify(save));
@@ -354,7 +355,7 @@ export default async function ({ open, check }) {
           window.__step(2);
           return g.cashPiles().map((cp) => cp.heldSec);
         });
-        check('I4 손댄 쌓인 시간: 유한한 값만 받고 깨지지 않는다', r5.every((v) => Number.isFinite(v) && v >= 0 && v <= LATE_CAP + 3), JSON.stringify(r5));
+        check('I4 손댄 쌓인 시간: 유한한 값만 받고 깨지지 않는다', r5.every((v) => Number.isFinite(v) && v >= 0 && v <= CAP + 3), JSON.stringify(r5));
         check('I4 손댄 저장: 콘솔 에러 없음', e4.length === 0, e4.slice(0, 3).join(' | '));
         await c4.close();
       }
@@ -363,8 +364,6 @@ export default async function ({ open, check }) {
     check(`I2 ${key}: 콘솔 에러 없음`, errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
   }
-
-  // 손일 발판(말이·모둠·화덕·임금님 자리 발판)이 졸면 멈추는 것은 그 단계 갈래 구역(Z4-party·Z5-nation·Z7-festival)이 본다
 
   // ───── I5. 같은 씨앗 두 판이 같다(2단계 끝 판에서 손 놓은 4분) ─────
   {

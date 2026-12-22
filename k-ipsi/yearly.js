@@ -899,7 +899,7 @@ const {
     me: '나 눈 감음',
     mate: '{짝} 눈 감음',
     kid: '아이 눈 감음',
-    two: '둘이 눈 감음',
+    two: '둘이나 눈 감음',
   }
   const shotSound = { best: 'success', clear: 'good', head: 'bad' }
   const yells = {

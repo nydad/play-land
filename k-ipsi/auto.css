@@ -141,11 +141,11 @@ html.au[data-au='play'] .ad-foot {
   }
 }
 
-/* 낮은 노트북: 저절로 가는 동안에는 물을 것이 없으니 띠를 줄여 가족 판의 글을 덮지 않는다. */
-@media (min-width: 811px) and (max-height: 779px) {
-  html.au[data-au='play'] #auto[data-state='go'] {
-    left: calc(50% - 128px);
-    width: 246px;
+/* 넓은 화면에서는 왼쪽 칸 아래에 놓는다. 오른쪽 가족 판은 바닥까지 글이 있어서 가운데에 두면 덮는다. */
+@media (min-width: 1100px) {
+  html.au[data-au='play'] #auto {
+    left: calc(50% - 604px * var(--zoom, 1));
+    width: 500px;
     transform: none;
   }
 }
@@ -241,8 +241,16 @@ html.au #auto-tag.on {
 }
 /* 까닭이 보기와 보기 사이에 놓이도록 이야기의 보기 사이를 벌려 둔다. 고를 때 화면이 밀리지 않는다. */
 html.au .fl-picks {
-  row-gap: 22px;
-  padding-top: 12px;
+  row-gap: 24px;
+  padding-top: 14px;
+}
+@media (max-width: 810px) {
+  html.au .yr-flyers {
+    row-gap: 24px;
+  }
+  html.au #paper .yr-act + .yr-act {
+    margin-top: 28px;
+  }
 }
 
 /* 놀이를 대신 치르는 동안 한 줄씩 적히는 일 */
@@ -384,6 +392,17 @@ html.au .fl-picks {
 }
 .au-sheet p.small {
   margin: 12px 0 8px;
+}
+.au-deeds {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 4px;
+  padding: 0;
+  list-style: none;
+  line-height: 1.5;
+}
+.au-deeds b {
+  margin-right: 4px;
 }
 .mn-auto {
   display: flex;

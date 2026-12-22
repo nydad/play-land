@@ -1077,7 +1077,7 @@ function rushView(item = {}) {
       '’을 신청해요.',
     start: '시계 보며 신청하기',
     go: () => start(false),
-    slowNote: '시간을 재지 않고 반만 골라요',
+    slowNote: '시간을 재지 않고 들을 반을 골라요',
     slow: () => start(true),
     skip: '이번에는 신청하지 않는다',
     pass: skip,
@@ -1453,7 +1453,7 @@ function examView(item) {
             ? '딱 맞는 느낌이에요.'
             : '손목이 아파요.'
     write(
-      '<div class="mini-top"><span>보온통 뚜껑 닫기</span><b>바늘이 초록 칸에 오면 멈춰요</b></div>' +
+      '<div class="mini-top"><span>보온통 뚜껑 닫기</span><b>바늘이 초록 칸에 오면 그만 돌려요</b></div>' +
         '<div class="mini-lid" data-m="lid"><svg viewBox="0 0 80 80" aria-hidden="true">' +
         '<g data-m="cap">' +
         '<circle cx="40" cy="40" r="34" fill="#5f7fa8" stroke="#2c3550" stroke-width="4"/>' +
@@ -3682,7 +3682,7 @@ function rubricView(item = {}) {
     line: '“들어 봐. 웃지 말고. 고칠 데 있으면 손짓만 해. 잘하면 그냥 있어.”',
     tag: age ? '수행평가 전날' : '모둠 발표 전날',
     title: '거실에서 하는 발표',
-    rule: '발표하는 글자가 작아지면 ‘크게’, 빨라지면 ‘천천히’, {아이}이/가 종이만 보면 ‘앞 보고’를 눌러요.',
+    rule: '발표하는 말이 작은 글자로 나오면 ‘크게’, 빨라지면 ‘천천히’, {아이}이/가 종이만 보면 ‘앞 보고’를 눌러요.',
     art: keyHint('숫자 1, 2, 3으로도 돼요.'),
     start: '소파에 앉는다',
     go: () => board(false),

@@ -1065,7 +1065,7 @@ const {
     부부: (s) => [
       [apart(s), '따로 지내서'],
       [s.현금 < 0, '돈 때문에'],
-      [monthsSince(s, 'us') >= 5, `둘이 외출한 지 ${monthsSince(s, 'us')}달 돼서`],
+      [monthsSince(s, 'us') >= 5, `둘이 외출 못 한 지 ${monthsSince(s, 'us')}달 돼서`],
       [s.role === 'work', '야근 때문에'],
     ],
   }

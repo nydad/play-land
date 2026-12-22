@@ -194,7 +194,7 @@ function resolveApplicationTalk(s, regular, entries) {
         : '“진짜 넣었네.” {아이}이/가 접수증을 캡처했다. 배경 화면으로는 안 한다고 했다.'
       : '“내가 고른 데 빠진 거 봤어. 안 되면 안 된다고 그때 말하지.” {아이}은/는 화를 내지 않았다. 그게 더 마음에 걸렸다.',
   )
-  note(s, t.sent ? '약속대로 낸 한 장' : '약속하고 안 낸 한 장', line, 'paper', true)
+  note(s, t.sent ? '약속대로 낸 원서' : '약속하고 안 낸 원서', line, 'paper', true)
   return line
 }
 // 몇 년 뒤에 아이가 꺼내는 그때 그 원서 얘기

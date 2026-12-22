@@ -35,7 +35,7 @@ const { seasonView, seasonSheet } = (() => {
       wish: '“나 알람 지웠어. 다섯 개 다.”',
     },
     save: {
-      ...{ name: '용돈을 번다', line: '아르바이트를 알아본다. 첫 월급은 치킨이다.', good: '통장이 불어난다', bad: '쉬는 날이 준다' },
+      ...{ name: '용돈을 번다', line: '아르바이트를 알아본다. 첫 월급은 치킨이다.', good: '통장이 불어난다', bad: '쉬는 날이 줄어든다' },
       wish: '“나 아르바이트 할래. 첫 월급 타면 치킨 살게. 두 마리.”',
     },
   }
@@ -645,7 +645,7 @@ const { seasonView, seasonSheet } = (() => {
           : n > 12
             ? `${Math.floor(n / 4)}년째 {아이} 말을 안 들어줬어요`
             : n > 2
-              ? `${count[n]} 계절째 거절이에요` + (phone() ? '' : `. {아이}은/는 ${wishShort()}`)
+              ? `${count[n]} 계절째 부탁을 안 들어줬어요` + (phone() ? '' : `. {아이}은/는 ${wishShort()}`)
               : '{아이}은/는 ' + wishShort()
     return { nay: true, text: say(told) + (cost ? ' · ' + cost : '') }
   }

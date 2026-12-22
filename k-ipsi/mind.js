@@ -44,17 +44,18 @@
 //   retake       { mode }            repeatOptions 번호
 //   eve          { pick }            'study' | 'sleep' | 'fruit'
 //   marks        { pick, picks }     'hear' | 'fridge' | 'evening' | 'forgive' | 'keep'. picks 는 마음에 드는 차례
-//   pray         { site }            빌러 갈 곳 번호
+//   pray         { site, noise }     빌러 갈 곳 번호, 못 털어 낼 딴생각 수
+//   notice       { known }           소문 셋(0~2) 가운데 맞힐 것
 //   놀이         { grade, result }   exam rush rubric experiment interview essay audition talk clinic route boxes
 //                                    notice pray. grade 0~3 은 얼마나 잘했는지, result 는 { title, body, fx, scene }
 //   그 밖        {}
 const autoWays = [
-  { key: 'study', name: '공부 먼저', line: '학원을 챙기고 시험을 먼저 봐요. 아이가 지치면 그때는 쉬게 해요.' },
-  { key: 'balance', name: '골고루', line: '공부도 놀기도 적당히. 그때그때 제일 급한 것부터 챙겨요.' },
-  { key: 'like', name: '아이 말대로', line: '아이가 바라는 쪽으로 가요. 못 해 주는 날도 있어요.' },
+  { key: 'study', name: '공부 먼저', line: '학원부터 챙기고 성적을 가장 먼저 따져요. 그래도 아이가 지치면 쉬게 해요.' },
+  { key: 'balance', name: '골고루', line: '공부도 놀기도 적당히 시켜요. 그때그때 제일 급한 것부터 챙겨요.' },
+  { key: 'like', name: '아이 말대로', line: '되도록 아이가 바라는 대로 해 줘요. 형편이 안 돼서 못 해 주는 날도 있어요.' },
   { key: 'easy', name: '쉬엄쉬엄', line: '무리하지 않아요. 성적보다 저녁밥을 같이 먹는 게 먼저예요.' },
   { key: 'save', name: '아껴 쓰기', line: '학원비부터 따져 봐요. 모은 돈은 대학 갈 때 써요.' },
-  { key: 'heart', name: '그때그때', line: '철마다 마음이 바뀌어요. 어제는 공부, 오늘은 떡볶이예요.' },
+  { key: 'heart', name: '그때그때', line: '일이 생길 때마다 마음이 바뀌어요. 어제는 공부, 오늘은 떡볶이예요.' },
 ]
 const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
   const five = ['study', 'balance', 'like', 'easy', 'save']
@@ -119,7 +120,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
   const markWords = {
     나서기: ['이럴 때는 나서야 해서', '보고만 있을 수 없어서', '내가 해야 할 일이라서'],
     기다리기: ['조금 기다려 주려고', '재촉하면 더 안 할까 봐', '오늘은 그냥 두려고'],
-    밀기: ['이번엔 밀어 보려고', '조금만 더 하면 될 것 같아서'],
+    밀기: ['이번에는 좀 시켜 보려고', '조금만 더 하면 될 것 같아서'],
     쉬게: ['좀 쉬게 하려고', '쉴 때는 쉬어야 해서'],
     돈: ['이럴 때 쓰려고 번 돈이라서', '이건 돈을 써도 될 것 같아서', '이런 데는 안 아끼려고'],
     아끼기: ['돈을 아껴 두려고', '꼭 필요한 돈은 아니라서'],
@@ -157,21 +158,21 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         체력: hot('체력') ? ['내가 너무 지쳐서', '나부터 쓰러질 것 같아서'] : ['내 몸도 챙기려고', '내가 덜 힘든 쪽으로', ...only('쉬게 기다리기 맡기기', '나도 좀 쉬고 싶어서')],
         배우자: ['{짝}도 힘들어 보여서'],
         예민: hot('예민') ? ['내가 요즘 날카로워서'] : ['화낼 일을 줄이려고', '큰소리 내기 싫어서'],
-        친구: hot('친구') ? ['친구가 없어서 걱정이라'] : ['친구도 중요해서', '친구랑 잘 지냈으면 해서'],
-        성실: fitting('규칙 밀기 맡기기', ['버릇을 들이려고', '꾸준한 게 제일이라서', '매일 조금씩 하라고']),
+        친구: hot('친구') ? ['{아이}한테 친구가 없을까 봐'] : ['친구도 중요해서', '친구랑 잘 지냈으면 해서'],
+        성실: fitting('규칙 밀기 맡기기', ['버릇을 들여 주려고', '꾸준한 게 제일이라서', '매일 조금씩 하라고']),
         집중: ['집중하게 도와주려고', '한 가지만 제대로 하라고'],
-        자율: ['혼자 하는 힘을 기르려고', ...only('맡기기 기다리기 묻기 규칙', '스스로 해 봐야 해서', '이제 혼자 해 볼 나이라서')],
+        자율: ['혼자 하는 힘을 길러 주려고', ...only('맡기기 기다리기 묻기 규칙', '스스로 해 봐야 해서', '이제 혼자 해 볼 나이라서')],
         정보: fitting('정보 묻기 나서기', ['알아 두면 쓸 데가 있어서', '모르면 손해라서']),
         행운: ['뭐라도 해 보고 싶어서'],
         관심: ['{아이}이/가 관심 있어 해서'],
         실력: way === 'study' ? wayWords.study : ['공부에 도움이 돼서', '실력이 느는 쪽으로'],
         현금: s.현금 < 0 ? ['통장이 마이너스라서', '더 빌릴 수는 없어서'] : hot('현금') ? ['통장에 돈이 얼마 없어서', '이번 달이 빠듯해서'] : way === 'save' ? wayWords.save.slice(0, 1) : ['돈이 덜 들어서', '돈은 아껴 두려고'],
         벌이: hot('현금') ? ['통장에 돈이 얼마 없어서', '이번 달이 빠듯해서'] : ['돈도 있어야 해서'],
-        좋아함: ['{아이}이/가 좋아하는 방식이라', '{아이}한테 잘 통해서'],
+        좋아함: ['{아이}이/가 이런 걸 좋아해서', '{아이}한테는 이게 잘 통해서'],
         싫어함: ['{아이}이/가 싫어하는 건 피하려고'],
-        탈: ['탈이 날까 봐서', '안전한 쪽으로', '괜히 일을 키울까 봐'],
+        탈: ['탈이 날까 봐', '탈이 안 날 것 같아서', '괜히 일을 키울까 봐'],
         늘림: way === 'study' ? wayWords.study : ['지금은 더 해도 될 것 같아서'],
-        줄임: ['돈', '아끼기'].includes(mark) ? markWords.아끼기 : hot('현금') && !hot('피로') ? ['학원비가 부담돼서'] : hot('피로') || hot('스트레스') ? ['{아이}이/가 많이 지쳐서', '저녁이 너무 빡빡해서'] : ['저녁을 좀 비워 주려고'],
+        줄임: ['돈', '아끼기'].includes(mark) ? markWords.아끼기 : hot('현금') && !hot('피로') ? ['학원비가 부담돼서'] : hot('피로') || hot('스트레스') ? ['{아이}이/가 많이 지쳐서', '저녁이 너무 빡빡해서'] : ['저녁에 좀 쉬게 해 주려고'],
         약속: ['집에서 정해 두면 편해서'],
       }[cat]
     // 급한 일이 아니면 절반은 무엇을 하는지에 맞는 말로 한다. 수치만 보고 대면 일과 겉돌 때가 있다.
@@ -298,13 +299,13 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     빚: ['통장이 마이너스라서', '더 빌릴 수는 없어서'],
     바람: ['{아이}이/가 바라던 거라서', '{아이}이/가 먼저 말한 거라서'],
     철: ['요즘 힘든 일이 있어서', '지금 {아이}한테 필요해서'],
-    한정: ['이번에만 할 수 있어서', '지금 아니면 못 해서'],
-    반긴한정: ['{아이}이/가 해 보고 싶어 해서', '지금 아니면 못 해서'],
+    한정: ['이번에만 할 수 있어서', '지금 아니면 못 하는 거라서'],
+    반긴한정: ['{아이}이/가 해 보고 싶어 해서', '지금 아니면 못 하는 거라서'],
     고3: ['이제 고3이라서', '수능이 얼마 안 남아서'],
     재수: ['올해가 마지막이라서'],
     여유: ['모아 둔 돈이 있어서', '쓸 때는 써야 해서'],
     공부: ['성적이 오르는 쪽으로', '배운 게 남는 쪽으로'],
-    변화: ['지난번과 달리 해 보려고', '한 가지만 하면 지루해서'],
+    변화: ['지난번과 다르게 해 보려고', '한 가지만 하면 지루해서'],
   }
   // 최근에 같은 방향으로 보낸 계절 수
   function sameRun(s, dir) {
@@ -363,6 +364,39 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       bet: t.스트레스 < 0.7 && roll(s, 'mind/bet') < { study: 0.95, balance: 0.85, like: 1, easy: 0.5, save: 0.85 }[way],
       why,
     }
+  }
+  // 화면은 지난 계절과 같은 방향이면 다니던 저녁을 그대로 이어 간다(season.js 의 boardOf).
+  // 화면 없이 돌릴 때도 같은 저녁을 넣어야 두 집이 똑같이 자란다.
+  function boardFor(s, { dir, once }) {
+    if (finished(s)) return undefined
+    const allDay = s.repeatMode === 2 && year(s) >= 10,
+      usable = (board) => board.map((k, d) => (allDay && d < 5 ? 'self:' + [1, 2, 0, 3, 4][d] : slotReason(s, k, d, s.board) ? 'rest' : k)),
+      blank = (board) => board.filter((k) => k === 'rest').length
+    if (once) return usable(seasonDirs(s).find((r) => r.only)?.board || planBoard(s, dir))
+    let plan = usable(planBoard(s, dir))
+    if (allDay) {
+      const [a, b] = weakOrder(s),
+        play = 'hobby:' + favoriteHobby(s)
+      const ends = { study: ['academy:' + a, 'self:' + b], balance: ['self:' + a, 'family'], like: [play, play], easy: ['rest', 'family'], save: ['self:' + a, 'self:' + b] }
+      plan = usable([...plan.slice(0, 5), ...ends[dir]])
+    }
+    if (!s.since || s.turn === 120 || dir !== s.dir) return plan
+    const old = usable(s.board)
+    let n = blank(old) - blank(plan)
+    if (n < 2 || s.flags.ownBoard || dir === 'easy') return old
+    // 학원비가 밀려 끊긴 저녁은 빠진 과목부터 다시 채운다.
+    const left = plan.filter((k) => k !== 'rest'),
+      take = (i) => (i < 0 ? '' : left.splice(i, 1)[0]),
+      had = old.map(slotSubject),
+      fits = (k, d) => !slotReason(s, k, d, s.board)
+    old.forEach((k) => take(left.indexOf(k)))
+    return old.map((k, d) => {
+      if (k !== 'rest' || n < 1) return k
+      const at = left.findIndex((x) => fits(x, d) && !had.includes(slotSubject(x))),
+        got = take(at < 0 ? left.findIndex((x) => fits(x, d)) : at)
+      if (got) n--
+      return got || k
+    })
   }
   // 석 달 동안 내가 할 일. 급한 데로 가고, 오래 못 챙긴 일을 돌아가며 챙긴다.
   function roleFor(s, way, t, helps, net) {
@@ -492,7 +526,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         best.v.field === mine
           ? ['{아이}이/가 듣고 싶다고 해서', '{아이}이/가 관심 있는 쪽이라']
           : !best.v.rank
-            ? ['등수가 안 나와서']
+            ? ['등수를 안 매기는 과목이라서']
             : ['대학 갈 때 도움이 될까 해서'],
       ),
     }
@@ -570,7 +604,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       forgive: ['열심히 한 건 아니까', '한 번은 봐주고 싶어서'],
       keep: ['약속은 약속이라서', '한 번 봐주면 끝이 없어서'],
       hear: ['점수보다 얘기가 궁금해서', '왜 그런지 듣고 싶어서'],
-      fridge: diff > 2 ? ['자랑하고 싶어서', '오른 게 기특해서'] : ['이것도 우리 집 일이라서'],
+      fridge: diff > 2 ? ['자랑하고 싶어서', '오른 게 기특해서'] : ['못 봤다고 숨길 일은 아니라서'],
       evening: ['처진 과목이 걱정돼서', '지금 잡아야 할 것 같아서'],
     }[picks[0]]
     return { pick: picks[0], picks, why: say(s, 'marks', why) }
@@ -579,6 +613,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
   // ── 원서 ─────────────────────────────────────────────
   // 화면에 적힌 안정·적정·소신만 보고 섞는다. 부모마다 섞는 비율과 먼저 보는 것이 다르다.
   const mixes = { study: [1, 2, 3], balance: [2, 2, 2], like: [1, 3, 2], easy: [2, 3, 1], save: [2, 3, 1] },
+    // 안정을 한 장도 안 까는 집도 있다. 그래야 수시에 다 떨어지고 정시까지 가 보는 집이 나온다.
+    dare = { study: 0.55, balance: 0.2, like: 0.4, easy: 0.1, save: 0.1 },
     winterMix = { study: [2, 1, 2], balance: [2, 1, 3], like: [2, 2, 1], easy: [3, 2, 2], save: [3, 2, 1] }
   function placeRank(s, way, c, { delta, level }, list) {
     const mine = mainTrack(s),
@@ -613,8 +649,12 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       if (best) list.push(best.c.id)
       return !!best
     }
-    const [safe, even, bold] = mixes[way]
-    for (const [n, most] of [[3, 1], [2, even], [1, bold], [3, safe], [2, 6], [3, 6], [1, 6]])
+    const [safe, even, bold] = mixes[way],
+      daring = roll(s, 'mind/dare') < dare[way]
+    const order = daring
+      ? [[2, 1], [1, 5], [2, 6], [1, 6], [3, 6]]
+      : [[3, 1], [2, even], [1, bold], [3, safe], [2, 6], [3, 6], [1, 6]]
+    for (const [n, most] of order)
       while (list.length < 6 && count(n) < most && take(n));
     while (list.length < 2) {
       const near = all.filter((r) => open(r.c.id)).sort((a, b) => b.delta - a.delta)[0]
@@ -626,9 +666,10 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
   const mixWords = (s, levels, way, hear) => {
     const n = (v) => levels.filter((x) => x === v).length
     if (hear && way === 'like') return '{아이}이/가 고른 곳부터 넣어서'
-    if (n(1) > n(3) && way === 'study') return '한 칸 위도 써 보려고'
-    if (n(3) > 1) return '붙을 곳을 먼저 깔아 두려고'
-    return n(3) && n(1) ? '될 곳과 꿈꾸는 곳을 섞어서' : '붙을 만한 곳으로 골라서'
+    if (levels.length > 3 && !n(3) && n(1) + n(0) > 3) return '붙을 곳보다 가고 싶은 곳이라서'
+    if (n(1) > n(3) && way === 'study') return '조금 높은 곳도 써 보려고'
+    if (n(3) > 1) return '붙을 만한 곳부터 넣어 두려고'
+    return n(3) && n(1) ? '붙을 곳과 가고 싶은 곳을 섞어서' : '붙을 만한 곳으로 골라서'
   }
   function regular(s, asked) {
     const way = wayNow(s, asked, 'regular'),
@@ -692,7 +733,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       rows = colleges.filter((c) => c.recommended).map((c) => ({ c, ...fitAt(s, c) })),
       rank = (r) => (r.level ? 0 : 14 - r.delta) + placeRank(s, way, r.c, r, [])
     const best = rows.sort((a, b) => rank(a) - rank(b))[0]
-    return best ? { id: best.c.id, why: '받아 두면 한 장이 든든해서' } : { id: null, why: '쓸 만한 곳이 없어서' }
+    return best ? { id: best.c.id, why: '추천을 받아 두면 든든해서' } : { id: null, why: '원서 낼 만한 곳이 없어서' }
   }
   const sameDayPair = (s) => {
     const pair = ['종합', '논술'].map((k) => s.picks.find((id) => colleges[id].kind === k && eligibleForTest(s, id)))
@@ -791,10 +832,13 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     pray(s, item, asked) {
       const site = roll(s, 'mind/pray') < 0.45 ? 3 : Math.floor(roll(s, 'mind/pray/site') * 3),
         grade = gradeOf(s, 'pray', 60, 2),
+        // 못 털어 낸 딴생각의 수. 화면에서 손으로 할 때와 같은 셈으로 운이 붙는다.
+        noise = [4, 2, 0][grade],
         [where, place] = [['절에 가서', 'temple'], ['성당에 가서', 'cathedral'], ['교회에 가서', 'church'], ['식탁에 물 한 그릇을 떠 놓고', 'kitchen']][site]
       return {
         site,
         grade,
+        noise,
         why: site === 3 ? '멀리 갈 것 없이 집에서' : '가만히 있기 힘들어서',
         result: {
           title: ['반은 딴생각이었던 기도', '짧게 하고 온 기도', '오래 앉아 있던 기도'][grade],
@@ -806,7 +850,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
               '붙게 해 달라고 하려다가 안 아프게만 해 달라고 했다.',
               '눈을 떠 보니 한 시간이 지나 있었다. 다리가 저려서 한참 못 일어났다.',
             ][grade],
-          fx: '행운+' + (6 + grade * 3) + ' 예민-' + (3 + grade) + ' 신뢰+1',
+          fx: '행운+' + (12 - noise * 2) + ' 예민-' + (7 - noise) + ' 신뢰+1',
           scene: { place, who: 'meOnly', tone: 'listen' },
         },
       }
@@ -817,7 +861,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         grade,
         why: '연습은 해 보고 보내려고',
         result: {
-          title: ['외운 말이 남은 면접', '반은 제 말이었던 면접', '제 말로 하고 온 면접'][grade],
+          title: ['외운 대로만 말한 면접', '반은 외우고 반은 자기 말로 한 면접', '자기 말로 다 하고 온 면접'][grade],
           body: '전날 밤 식탁에서 내가 면접관을 했다. ' +
             [
               '{아이}은/는 외운 대로만 대답했다. 면접에서도 그랬다고 한다. “중간에 까먹어서 처음부터 다시 했어.”',
@@ -901,9 +945,9 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       const grade = gradeOf(s, 'rubric', (s.표현 + s.신뢰) / 2, 3)
       return {
         grade,
-        why: '한 번 들어 주면 덜 떨려서',
+        why: '한 번 들어 주면 덜 떨 것 같아서',
         result: {
-          title: ['작은 목소리로 한 발표', '너무 빨리 끝난 발표', '중간에 다시 살아난 발표', '끝까지 앞을 본 발표'][grade],
+          title: ['작은 목소리로 한 발표', '너무 빨리 끝난 발표', '막혔다가 다시 한 발표', '끝까지 앞을 본 발표'][grade],
           body: '전날 밤 거실에서 연습을 들어 줬다. ' +
             [
               '교실에서는 목소리가 작았다고 한다. “맨 앞줄은 다 들었대.” {아이}이/가 말했다.',
@@ -943,7 +987,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         grade,
         why: tell(s, '{아이} 말을 끝까지 들으려고'),
         result: {
-          title: ['다시 물어본 밤', '반쯤 들은 밤', '침대 끝에 앉은 밤'][grade],
+          title: ['내가 말을 끊어 버린 밤', '반쯤 들어 준 밤', '끝까지 들어 준 밤'][grade],
           body: [
             '듣겠다고 앉아 놓고 내가 먼저 말을 해 버렸다. {아이}이/가 이불을 덮었다. 방문 앞에서 미안하다고 하고 나왔다.',
             '두 번쯤 말을 끊었다. 그래도 {아이}은/는 끝까지 얘기했다. 끊긴 데는 나중에 다시 물어봤다.',
@@ -1007,7 +1051,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
       const grade = gradeOf(s, 'notice', s.정보 + 22, 3)
       return {
         grade,
-        right: grade,
+        // 소문 셋(0~2) 가운데 맞힌 것
+        known: [0, 1, 2].sort((a, b) => roll(s, 'mind/rumor/' + a) - roll(s, 'mind/rumor/' + b)).slice(0, grade),
         why: '모르면 손해라서',
         result: {
           title: '단톡방에서 확인한 소문',
@@ -1081,13 +1126,13 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     winterStage(s, item, way) {
       const position = Math.floor(roll(s, 'mind/winter/first') * 3),
         i = roll(s, 'mind/winter') < 0.4 + s.자율 * 0.004 ? 0 : 1 + Math.floor(roll(s, 'mind/winter/miss') * 2)
-      return { position, i, why: tell(s, '{아이}이/가 할 법한 대답이라') }
+      return { position, i, why: tell(s, '{아이}이/가 이렇게 답할 것 같아서') }
     },
     additional: (s, item, way) => additional(s, way),
     end: (s, item, way) => ending(s, way),
     retake: (s, item, way) => retake(s, way),
     eve: (s, item, way) => examNight(s, way),
-    marks: (s, item, way) => examResult(s, item, way),
+    marks: (s, item, way) => examResult(s, item, way, item.keys),
   }
   function autoOther(s, item, way) {
     const kind = item?.kind
@@ -1286,7 +1331,8 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
         r = item.show || (key && playStage(s, key))
       if (!r) return gone(s, item)
       const face = { win: 'cheer', ok: 'home', fail: 'uneasy' }[r.grade]
-      const moved = item.show ? [] : r.moved
+      // 화면에서는 휴대폰을 내려놓고 눈으로 본다. 그만큼 가까워지는 것도 같이 셈한다.
+      const moved = item.show ? [] : joinedMoves(r.moved, applyEffects(s, year(s) === 2 ? '신뢰+2' : '신뢰+1'))
       const at = s.queue.indexOf(item),
         slip = { kind: 'receipt', week: s.week, title: r.name, body: r.text, fx: '', moved, scene: { place: r.place, who: 'child', face } }
       if (at < 0) s.queue.unshift(slip)
@@ -1445,12 +1491,26 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
     leaves[item.kind]?.(s, d, item)
     return hand(s, item, d.result)
   }
-  const autoPolicy = (way) => ({
+  // 작은 일을 짝에게 맡기기로 했으면(a-hand) 화면에서처럼 짝이 고르고 지나간다.
+  function tellStory(s, item, way, home) {
+    const v = openStory(s, item)
+    if (!v) return gone(s, item)
+    if (home.lent && canHand(s, item) && choose(s, item, handedRow(storyOf(item.id)).pick, true)) return true
+    const r = choose(s, item, autoPick(s, v, way).i)
+    if (r?.hand != null) home.lent = r.hand
+    return !!r
+  }
+  const autoPolicy = (way, home = { lent: !!read('kipsi-hand', false) }) => ({
     way,
-    season: (s) => autoSeason(s, way),
+    season(s) {
+      const d = autoSeason(s, way),
+        board = boardFor(s, d)
+      if (d.once || d.dir !== s.dir) delete s.flags.ownBoard
+      return { ...d, board }
+    },
     pick: (s, v) => autoPick(s, v, way).i,
     // autoItem 이 맨 먼저 물어본다. 여기서 끝낸 일은 다시 셈하지 않는다.
-    item: (s, item) => finishItem(s, item, way),
+    item: (s, item) => (item.kind === 'story' && !s.end ? tellStory(s, item, way, home) : finishItem(s, item, way)),
     exam: (s, when, keys) => (when === 'eve' ? examNight(s, way).pick : examResult(s, s.queue[0], way, keys).pick),
     holiday: (s, open) => open.find((h) => h.i === holiday(s, way).i) || open[0],
     course: (s) => course(s, way).n - s.subjects.length * 4,
@@ -1478,7 +1538,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
             .replace('그만둬요', '그만뒀다')
             .replace('늘어요', '늘렸다')
             .replace('쉬어요', '쉬기로 했다')
-            .replace(/하나가 늘렸다/, '하나를 늘렸다')
+            .replace(/(\S+)(이|가) (일주일에 하루 늘렸다)/, (all, a, b, c) => a + particle(a, '을/를') + ' ' + c)
         return v.crisis && v.level > 1 ? '‘' + v.title.replace(/[“”]/g, '') + '’: ' + p.say : ''
       }
       case 'school':

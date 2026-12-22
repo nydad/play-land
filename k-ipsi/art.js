@@ -230,6 +230,73 @@ const {
       [6, '해운대'],
       [34, '남해'],
     ],
+    house: [
+      [0, '우리 집 거실'],
+      [0, '우리 집 거실'],
+      [31, '우리 집 거실'],
+      [0, '우리 집 거실', 'l'],
+      [21, '부엌'],
+      [21, '부엌', 'l'],
+      [0, '베란다'],
+      [0, '욕실'],
+      [1, '안방', 'l'],
+    ],
+    places: [
+      [12, '버스 정류장'],
+      [3, '동네 상가'],
+      [14, '고깃집', 'l'],
+      [14, '국밥집'],
+      [14, '햄버거 가게'],
+      [7, '버스 안', 'n'],
+      [7, '지하 주차장', 'm'],
+      [16, '분리수거장', 'n'],
+      [23, '동네 헬스장'],
+    ],
+    moments4: [
+      [7, '차 뒷자리', 'n'],
+      [7, '학원 앞', 'n'],
+      [10, '식탁 위', 'l'],
+      [21, '단톡방'],
+      [34, '바닷가'],
+      [34, '바닷가'],
+      [8, '기숙사 앞'],
+      [2, '학교 교실'],
+      [16, '옥상', 's'],
+    ],
+  }
+  // 두 번째 요청서(docs/art-brief-2.md)의 그림. 들어와 등록되면, 빌려 쓰던 자리 대신 이름표가 맞는 이야기에 쓴다.
+  // [새 그림, 빌려 쓰던 자리, 이름표나 글에 있어야 할 말, 그 빛일 때만]
+  const lent = [
+    ['places:3', 'snack street', /고기|고깃|갈빗/],
+    ['places:4', 'snack', /국밥|국집|순두부|냉면|칼국|우동|돈가스|중국집/],
+    ['places:5', 'snack', /햄버거/],
+    ['places:9', 'street', /헬스장$/],
+    ['places:2', 'street', /안경점|교복|수선|구둣|신발|화장품|대리점|선물|치과|상가/, /day/],
+    ['places:6', 'busStop tripBus', /버스$|버스 안/, /night|dusk|rain/],
+    ['places:7', 'playground wayHome living elevator', /지하 주차장|마트 주차장|아파트 주차장/],
+    ['places:8', 'playground shadows', /분리수거장/],
+    ['house:5', 'kitchen kitchenNight', /아침/],
+  ].map(([to, from, tag, light]) => ({ to, from: new Set(words(from)), tag, light }))
+  function lentTo({ place, tag = '', light = '' }) {
+    const hit = lent.find((v) => v.from.has(place) && v.tag.test(tag) && (!v.light || v.light.test(light)))
+    return hit && listed(hit.to.split(':')[0]) ? hit.to : place
+  }
+  // 이름표 없이 철과 시간으로 갈아 끼우는 자리. 열쇠말은 그대로 둔다.
+  function redecorated(key, o, light) {
+    const m = o.month,
+      cold = m > 11 || m < 3
+    if (key === 'living')
+      return light === 'night'
+        ? 'house:4'
+        : light === 'day'
+          ? { spring: 'house:1', fall: 'house:2', winter: 'house:3' }[cold ? 'winter' : termOf(m)]
+          : ''
+    if (key === 'kitchen' || key === 'kitchenNight') return light === 'dusk' ? 'house:6' : ''
+    if (key === 'busStop') return light === 'day' && o.area !== 5 ? 'places:1' : ''
+    if (key === 'beach') return cold ? 'moments4:5' : m > 5 && m < 10 ? 'moments4:6' : ''
+    if (key === 'chat') return light === 'day' ? 'moments4:4' : ''
+    if (key === 'carBack') return light === 'night' ? 'moments4:1' : ''
+    return ''
   }
   // 동네 번호(0 은평 … 10 봉선)를 동네 그림의 칸으로
   const areaArt = words(`regions:1 regions:2 regions:3 regions:5 regions:7 regions:9
@@ -386,7 +453,9 @@ const {
     // 첫 석 달에 자주 나오는 것
     () => [
       kidSheet(),
-      ...words('momdad1 mini-parents momdad2 people1 proud buddy moments campus startled sulky sleepy season'),
+      ...words(
+        'momdad1 mini-parents momdad2 people1 proud buddy moments campus startled sulky sleepy season',
+      ),
     ],
     // 나머지. 다른 학년의 아이 그림은 그 학년이 다가올 때 받는다.
     () => [...assets, ...extra.filter((name) => !name.startsWith('mini-'))],
@@ -418,7 +487,11 @@ const {
     const old = typeof read === 'function' && read(slot)
     later(
       old?.family && !old.end
-        ? [...words('home daily kids startled'), kidSheet(), ...words('momdad1 momdad4 mini-parents season after')]
+        ? [
+            ...words('home daily kids startled'),
+            kidSheet(),
+            ...words('momdad1 momdad4 mini-parents season after'),
+          ]
         : [
             ...words('family kids town daily momdad4 cheer rooms homefocus regions after years uneasy'),
             ...words('home dream cards moments2 icons giggle moments3'),
@@ -443,7 +516,7 @@ const {
   // 꺼낸 것은 맨 뒤로 옮긴다. 앞에 있을수록 오래 안 쓴 것이다.
   function recall(map, key) {
     const old = map.get(key)
-    if (old) map.delete(key), map.set(key, old)
+    if (old) (map.delete(key), map.set(key, old))
     return old
   }
   // 오래 안 쓴 것부터 버린다. 휴대폰이 자리를 바로 돌려받게 캔버스는 크기를 0 으로 줄인다.
@@ -474,7 +547,11 @@ const {
   // 시트를 뒤에서 한 번 풀어 칸들을 오리고, 시트는 바로 버린다.
   async function snip(name, bits) {
     try {
-      if (!files.has(name)) files.set(name, fetch(srcOf(name)).then((r) => r.blob()))
+      if (!files.has(name))
+        files.set(
+          name,
+          fetch(srcOf(name)).then((r) => r.blob()),
+        )
       const all = await createImageBitmap(await files.get(name))
       for (const bit of bits) {
         const { x, y, w, h } = cellIn(name, bit.i),
@@ -511,7 +588,16 @@ const {
       have = (name) => inHand.has(name) || name === coming,
       list = [spot.art && have(spot.art[0]) ? spot.art : [bgName(spot.no), spot.no % 9]]
     // 아이 방은 창을 다른 칸에서 빌린다.
-    if (list[0][0] === 'rooms') list.push(['rooms', 6], ...(spot.noon ? [['daily', 0], ['daily', 3]] : []))
+    if (list[0][0] === 'rooms')
+      list.push(
+        ['rooms', 6],
+        ...(spot.noon
+          ? [
+              ['daily', 0],
+              ['daily', 3],
+            ]
+          : []),
+      )
     const small = fitsSmall(t, cast) && cast.every((a) => have(miniSheet(a.role, o)))
     for (const { role, art, mug } of cast) {
       const [sheet, idx] = (mug || art).find((v) => sheetsOf(v).every(have)) || []
@@ -653,7 +739,10 @@ const {
         sat: 0.42,
         val: 0.2,
         lum: [0.08, 0.85],
-        area: ['396,0 553,0 553,104 520,96 500,70 470,48 430,40 396,30', '214,62 300,40 420,48 500,76 520,120 214,120'],
+        area: [
+          '396,0 553,0 553,104 520,96 500,70 470,48 430,40 396,30',
+          '214,62 300,40 420,48 500,76 520,120 214,120',
+        ],
         keep: ['276,84 512,84 512,130 276,130'],
         to: { spring: 'green', summer: 'green', winter: 'snow' },
       },
@@ -737,9 +826,7 @@ const {
     'daily:3': [
       { ...greens, area: ['244,54 317,54 317,164 244,164', '244,166 286,166 286,226 244,226'], to: cold },
     ],
-    'daily:6': [
-      { ...greens, area: ['0,0 76,0 76,62 62,76 52,100 58,124 66,140 60,160 0,166'], to: cold },
-    ],
+    'daily:6': [{ ...greens, area: ['0,0 76,0 76,62 62,76 52,100 58,124 66,140 60,160 0,166'], to: cold }],
     'daily:7': [
       {
         ...greens,
@@ -774,7 +861,13 @@ const {
       },
     ],
     'moments:7': [
-      { hue: [38, 62], sat: 0.7, val: 0.4, lum: [0.2, 0.8], to: { spring: 'petal', summer: 'green', winter: 'bare' } },
+      {
+        hue: [38, 62],
+        sat: 0.7,
+        val: 0.4,
+        lum: [0.2, 0.8],
+        to: { spring: 'petal', summer: 'green', winter: 'bare' },
+      },
     ],
     // 시험 전날 밤, 딸의 방에는 딸의 이불을 덮어 둔다.
     'rooms:7': [
@@ -1135,7 +1228,11 @@ const {
         ],
         to: cold,
       },
-      { ...petals, area: ['0,218 80,218 124,280 124,310 0,310', '96,178 176,178 176,202 96,202'], to: turned },
+      {
+        ...petals,
+        area: ['0,218 80,218 124,280 124,310 0,310', '96,178 176,178 176,202 96,202'],
+        to: turned,
+      },
     ],
     'moments3:9': [
       {
@@ -1165,11 +1262,7 @@ const {
       },
       {
         ...greens,
-        area: [
-          '0,96 100,108 100,150 0,160',
-          '264,96 553,96 553,150 264,146',
-          '0,150 553,150 553,310 0,310',
-        ],
+        area: ['0,96 100,108 100,150 0,160', '264,96 553,96 553,150 264,146', '0,150 553,150 553,310 0,310'],
         keep: ['140,236 226,236 226,290 140,290'],
         to: cold,
       },
@@ -1691,6 +1784,7 @@ const {
       mom: !!s.family.mom,
       late: y >= 5,
       name: s.name,
+      seed: s.seed | 0,
       area: s.area,
       sat: !!s.sat,
       // 새 그림의 열(초5–6, 중, 고, 스무 살)과 지금 그림의 열(초3–4, 초5–6, 중, 고)
@@ -1720,6 +1814,8 @@ const {
       const spot = { key, no, name, art: [lib, cell - 1], glow, light: lightOf[no] }
       return glow === 'l' ? { ...spot, wash: 'lamp', light: 'l' } : spot
     }
+    const fresh = redecorated(key, o, light)
+    if (fresh && listed(fresh.split(':')[0])) return { ...findPlace(fresh, o), key, name: places[key][0] }
     const row = places[key] || places.living
     let [name, no, art, glow, fix = {}] = row
     if (key === 'living') {
@@ -1730,7 +1826,8 @@ const {
         return { key, no: 0, name, light: noon ? 'd' : 's', noon }
     }
     if (key === 'room' || key === 'roomDay') {
-      const noon = (light === 'day' || (key === 'roomDay' && !/night|dusk/.test(light))) && inHand.has('daily'),
+      const noon =
+          (light === 'day' || (key === 'roomDay' && !/night|dusk/.test(light))) && inHand.has('daily'),
         // 고3 십일월, 수능을 치르기 전까지는 입고 갈 옷을 걸어 둔 시험 전날 밤의 방이다.
         eve = !noon && o.year === 9 && m === 11 && !o.sat
       art = 'rooms:' + (o.year > 9 ? 8 : eve ? 7 : (o.girl ? 1 : 4) + Math.min(o.now, 2))
@@ -1795,7 +1892,7 @@ const {
     easels.set(key, job)
     const done = (c) => {
       easels.delete(key)
-      if (c) backs.set(key, c), trim(backs, 4)
+      if (c) (backs.set(key, c), trim(backs, 4))
       return c
     }
     return rest ? slowly(job, rest).then(done) : done(rush(job))
@@ -1816,7 +1913,10 @@ const {
       const leafy =
           noon ||
           dusky ||
-          (yield* leafSteps(spot.fresh ? `${spot.sheet}:${spot.cell + 1}` : spot.no, room ? spot.mood : term)),
+          (yield* leafSteps(
+            spot.fresh ? `${spot.sheet}:${spot.cell + 1}` : spot.no,
+            room ? spot.mood : term,
+          )),
         tall = spot.fresh && spot.tall && grownUp(spot, leafy),
         painted = tall || leafy
       if (painted) {
@@ -2946,11 +3046,7 @@ const {
   }
   const baked = new Map()
   // 인물 한 칸에 그림자, 장소의 빛, 눈꺼풀, 홍조까지 얹어 구워 둔다. 매 장면 다시 칠하지 않는다.
-  function bake(
-    sheet,
-    idx,
-    { tint = '', lids = 0, blush = false, tear = false, rim = '' } = {},
-  ) {
+  function bake(sheet, idx, { tint = '', lids = 0, blush = false, tear = false, rim = '' } = {}) {
     const key = [sheet, idx, tint, lids, blush, tear, rim].join()
     const old = recall(baked, key)
     if (old) return old
@@ -3166,14 +3262,32 @@ const {
   ].map(([row, cell]) => [new Set(words(row)), cell])
   const otherTeacher = ({ key, caller }) => !caller && teachers.find(([places]) => places.has(key))?.[1]
   // 배역의 그림 후보. 앞의 것일수록 좋고, 아직 없으면 다음 것을 쓴다.
+  // 담임은 해마다 바뀐다. 초5부터 고3까지 여덟 사람이고, 어느 해에 누구를 만날지는 집마다 다르다.
+  const homeroom = (o) =>
+    listed('teachers') && o.year < 10 ? [['teachers', (o.year + (o.seed || 0) * 3) % 8]] : []
+  const cram = (low) => (listed('people3') ? [['people3', low ? 5 : 4]] : [])
   const people = {
     teacher: {
-      art: (o, t) => [otherTeacher(t) || ['family', 5]],
-      sad: (o, t) => (otherTeacher(t) ? [] : [['people1', 5]]),
+      art: (o, t) => {
+        const other = otherTeacher(t)
+        return [
+          ...(other ? (other[1] === 4 && other[0] === 'people1' ? cram() : []) : homeroom(o)),
+          other || ['family', 5],
+        ]
+      },
+      sad: (o, t) => {
+        const other = otherTeacher(t)
+        return other ? (other[0] === 'people1' ? cram(true) : []) : [...homeroom(o), ['people1', 5]]
+      },
     },
-    teacherM: { art: () => [['people1', 4]] },
+    teacherM: { art: () => [...cram(), ['people1', 4]], sad: () => cram(true) },
     tutor: { art: () => [['family', 4]] },
-    crush: { art: (o) => [['family', o.girl ? 6 : 7]] },
+    crush: { art: crushArt },
+    laundry: { art: () => [['people3', 0]] },
+    aunt: { art: () => [['people3', 1]] },
+    landlord: { art: () => [['people3', 2]] },
+    barista: { art: () => [['people3', 6]] },
+    police: { art: () => [['people3', 7]] },
     friend: { art: friendArt },
     grandma: { art: () => [['people1', 0]], sad: () => [['people1', 1]] },
     grandpa: { art: () => [['people2', 0]] },
@@ -3190,7 +3304,7 @@ const {
     cook: { art: () => [['people2', 7]] },
     leader: { art: () => [['people2', 3]] },
     upstairs: { art: () => [['people2', 5]] },
-    guard: { art: () => [['people2', 0]] },
+    guard: { art: () => [...(listed('people3') ? [['people3', 3]] : []), ['people2', 0]] },
     principal: { art: () => [['people2', 4]] },
     rival: { art: rivalArt },
     mate: { art: (o) => [['buddy2', o.girl ? 4 : 5]] },
@@ -3213,13 +3327,31 @@ const {
     if (face === 'school' || uniforms[0].has(key)) return true
     return ![1, 2, 8].includes(o.month) && (uniforms[1].has(key) || (peers.has(who) && uniforms[2].has(key)))
   }
+  // 좋아하는 그 애. 활짝 웃는 옛 그림 하나로 버티다가, 새 그림이 오면 표정을 갈아 끼운다.
+  function crushArt(o, { face, tone }) {
+    const row = o.girl ? 0 : 4,
+      cell = /quiet|tears/.test(face)
+        ? 2
+        : /uneasy|sulky/.test(face) || tone === 'awkward'
+          ? 1
+          : o.now === 1
+            ? 3
+            : 0
+    return [...(/cheer|proud|giggle/.test(face) ? [] : [['crush', row + cell]]), ['family', o.girl ? 6 : 7]]
+  }
   // 단짝은 아이와 함께 갈아입고, 아이가 풀 죽은 장면에서는 같이 걱정한다.
   function friendArt(o, t, uniform) {
     const i = o.now + (o.girl ? 0 : 4),
       own = ['buddy', i],
       low = o.now < 3 && /uneasy|quiet|tears/.test(t.face) && ['buddy2', o.girl ? 6 : 7],
-      body = o.now % 3 && !uniform ? ['buddy2', 5] : own
-    return [...dressed(body, low || own), low && o.now === 2 ? low : own, ['family', o.girl ? 7 : 6]]
+      body = o.now % 3 && !uniform ? ['buddy2', 5] : own,
+      worried = low && body === own && listed('buddy3') ? [['buddy3', i]] : []
+    return [
+      ...worried,
+      ...dressed(body, low || own),
+      low && o.now === 2 ? low : own,
+      ['family', o.girl ? 7 : 6],
+    ]
   }
   // 경쟁하는 친구는 딸이든 아들이든 같은 아이, 이웃집 아들이다.
   function rivalArt(o, t, uniform) {
@@ -3253,11 +3385,13 @@ const {
       weep = mood === 'tears' && { tear: true },
       // 새 그림이 오기 전에는 웃거나 언짢은 옛 얼굴로 선다.
       old = [sad.has(mood) || mood === 'nag' ? 'years' : 'family', i]
+    if (key === 'office' && mood === 'call' && listed('momdad5')) return [['momdad5', i + 4], cell, old]
     if (key === 'office') return [...(coat ? dressed(['momdad4', i + 4], [coat, i], weep) : []), cell, old]
     // 활짝 웃는 얼굴은 출근 차림으로만 그려져 있다.
     if (mood === 'smile') return [...dressed(['momdad1', i], cell), old]
     // 우는 그림은 웃으면서 운다. 아이가 풀 죽은 장면에서는 걱정하는 얼굴에 눈물을 얹는다.
-    return [weep && mirror[face] ? ['momdad1', i, weep] : cell, old]
+    const weeping = weep && mirror[face] && listed('momdad5') ? [['momdad5', i]] : []
+    return [...weeping, weep && mirror[face] ? ['momdad1', i, weep] : cell, old]
   }
   function childArt(o, { face, tone, hold }, uniform) {
     const row = o.girl ? 0 : 4,
@@ -3326,6 +3460,11 @@ const {
     leader: 'leader me',
     upstairs: 'upstairs me',
     guard: 'guard child',
+    laundry: 'laundry me',
+    aunt: 'aunt child',
+    landlord: 'landlord me',
+    barista: 'barista child',
+    police: 'police me',
     principal: 'principal me',
     none: '',
     grad: 'grad',
@@ -3358,6 +3497,11 @@ const {
     leader: '반장 엄마',
     upstairs: '윗집 아저씨',
     guard: '경비 아저씨',
+    laundry: '세탁소 사장님',
+    aunt: '큰고모',
+    landlord: '집주인',
+    barista: '스터디카페 사장님',
+    police: '경찰관',
     principal: '교장 선생님',
     rival: '전교 일등',
     mate: '점심 짝',
@@ -3545,7 +3689,15 @@ const {
     gym: { tall: 0.5, wide: 0.88, y: 0.95, go: [0.16, 0.62], up: [0.36, 0.56], low: [0.36, 0.56] },
     living: { tall: 0.62, wide: 0.92, y: 0.99, go: [0.16, 0.66], up: [0.54, 0.5], low: [0.54, 0.5], home: 1 },
     room: { tall: 0.66, wide: 0.9, y: 0.985, up: [0.55, 0.5], low: [0.55, 0.5], desk: [0.78, 0.78], home: 1 },
-    roomDay: { tall: 0.66, wide: 0.9, y: 0.985, up: [0.55, 0.5], low: [0.55, 0.5], desk: [0.78, 0.78], home: 1 },
+    roomDay: {
+      tall: 0.66,
+      wide: 0.9,
+      y: 0.985,
+      up: [0.55, 0.5],
+      low: [0.55, 0.5],
+      desk: [0.78, 0.78],
+      home: 1,
+    },
     academy: { tall: 0.62, wide: 0.9, y: 0.99, desk: [0.54, 0.26] },
     classroom: { tall: 0.62, wide: 0.9, y: 0.99, desk: [0.42, 0.66] },
     examRoom: { tall: 0.62, wide: 0.9, y: 0.99, desk: [0.44, 0.68] },
@@ -3633,7 +3785,7 @@ const {
       return
     }
     // 학년이 바뀌면 지난 학년의 얼굴은 다시 쓰지 않는다. 방금 마련한 것만 남긴다.
-    if (last && last.o.now !== o.now) trim(baked, 4), trim(cuts, 8)
+    if (last && last.o.now !== o.now) (trim(baked, 4), trim(cuts, 8))
     const same = last && last.spot.key === spot.key && last.sky === (t.light || '')
     if (last && !quietMotion && !document.hidden) keepOld(now, same ? 130 : t.run ? 220 : 320)
     lookAgain()
@@ -3681,7 +3833,11 @@ const {
     }
     // 지금 필요한 얼굴은 바로 부르고, 대신할 얼굴은 줄에 세운다.
     const heads = (a) => (a.mug ? a.mug : a.art)
-    for (const a of cast) heads(a).slice(0, 1).flatMap(sheetsOf).forEach((name) => fetchArt(name, true))
+    for (const a of cast)
+      heads(a)
+        .slice(0, 1)
+        .flatMap(sheetsOf)
+        .forEach((name) => fetchArt(name, true))
     draw(now)
     due = 0
     wake()
@@ -3810,7 +3966,8 @@ const {
     dinner: 'door',
   }
   // ‘몰두’는 공책을 펴고 연필을 쥔 그림이다. 읽고 쓰는 글이 아니면 몸짓에 맞는 얼굴로 바꾼다.
-  const bookish = /책(?![상장])|노트|문제|시험지|숙제|외[우운웠]|인강|수업|풀이|읽|적[었어는]|썼|펜|요점|자습|설명/
+  const bookish =
+    /책(?![상장])|노트|문제|시험지|숙제|외[우운웠]|인강|수업|풀이|읽|적[었어는]|썼|펜|요점|자습|설명/
   // 어른만 있는 줄에 표정이 없으면 말풍선을 따른다. 빈 운동화를 보면서 활짝 웃지 않게 한다.
   const bubbles = { '...': 'listen', 땀: 'awkward', 욱: 'upset' }
   // 날짜가 저절로 흐르는 화면. beat.act 는 몸짓이고, 하루 줄을 통째로 넘기면 beat.run 을 몸짓으로 읽는다.
@@ -3845,6 +4002,14 @@ const {
       },
     )
   }
+  const neighbors = {
+    laundry: /세탁소|수선/,
+    aunt: /고모/,
+    landlord: /집주인/,
+    guard: /경비/,
+    barista: /스터디카페/,
+    police: /지구대|경찰/,
+  }
   // 전화 건 사람의 이름(‘할머니’, ‘최 실장’, 아이 이름)으로 배역을 찾는다. 모르는 사람은 그림자 얼굴이다.
   function callerOf(s, name) {
     // 어른이 된 아이처럼 배역을 이미 아는 사람은 그대로 쓴다.
@@ -3857,6 +4022,7 @@ const {
       (name === say('{친구}') || name === say('{친구이름}') ? 'friend' : '') ||
       (name === say('{이웃} 엄마') ? 'moms' : '') ||
       (name === other || name === say('{짝}') ? 'partner' : '') ||
+      (listed('people3') && Object.entries(neighbors).find(([, who]) => who.test(name))?.[0]) ||
       (/실장/.test(name) ? 'choi' : /담임/.test(name) ? 'teacher' : /보건/.test(name) ? 'nurse' : 'stranger')
     return { name, role }
   }
@@ -3873,9 +4039,11 @@ const {
   function stageUp(s, scene, how) {
     const o = facts(s, scene.turn),
       work = scene.who === 'later' && (scene.job || jobs[scene.place]),
-      named = findPlace(scene.place, o),
+      named = findPlace(lentTo(scene), o),
       spot = work?.[0] && listed('works') ? findPlace('works:' + work[0], o) : named
     const who = scene.who || (schoolish.has(named.key) ? 'child' : 'me')
+    // 중년이 된 부모는 집에서 집 옷으로 돌아다닌다.
+    o.homey = o.late && homey.has(spot.key)
     tableau = {
       ...how,
       key: spot.key,
@@ -4001,7 +4169,8 @@ const {
     pen.fillRect(Math.round(x), Math.round(y), w, h)
   }
   // 새 그림 가운데 하늘이 트인 곳. 나머지 새 그림은 방 안이라 비나 눈을 날리지 않는다.
-  const openAir = /^(carsNight|umbrella|shadows|busStop|gate|dawn|graduation|dorm|univSpring|regions:\d+)$/
+  const openAir =
+    /^(carsNight|umbrella|shadows|busStop|gate|dawn|graduation|dorm|univSpring|regions:\d+|places:[128])$/
   function drawWeather(kind, now, spot) {
     if (!kind) return
     const t = now / 1000,
@@ -4447,10 +4616,11 @@ const {
       role === 'child'
         ? `mini-${o.girl ? 'girl' : 'boy'}${o.now + 1}`
         : role === 'me' || role === 'partner'
-          ? 'mini-parents'
+          ? 'mini-parents' + (o.homey && listed('mini-parents2') ? 2 : '')
           : ''
     return listed(name) ? name : ''
   }
+  const homey = new Set(words('living room roomDay desk kitchen kitchenNight dinner fridge shutDoor'))
   // 부모 그림은 윗줄이 엄마, 아랫줄이 아빠다.
   const rowOf = (role, o) => (role === 'child' || (role === 'me') === o.mom ? 0 : 4)
   // 온몸 그림이 다 들어왔는지. 아직이면 불러 두고, 큰 사람과 작은 사람이 섞이지 않게 모두 상반신으로 선다.
@@ -4613,11 +4783,7 @@ const {
         pace = clamp(all / ((way.span ??= p.tableau.span) - 0.8), Math.max(1.2, brisk * 0.72), brisk),
         over = all / pace + 0.25,
         rest = over - t
-      const step = p.still
-        ? Math.floor(all)
-        : rest > 0.5
-          ? t * pace
-          : all - pace * Math.max(0, rest) ** 2
+      const step = p.still ? Math.floor(all) : rest > 0.5 ? t * pace : all - pace * Math.max(0, rest) ** 2
       const done = step / all
       Object.assign(way, { step: step + way.beat, all, rise, done, over, moving: !p.still && rest > 0 })
       // 새로 시작하는 길은 멈출 자리에 맞춰 거꾸로 센다. 여럿이어도 끝에서 화면 밖으로 나가지 않는다.
@@ -5683,17 +5849,7 @@ kkkkkkkkkkkkkkkk ......kkkk...kok ..kPppPkkPppPk.. ...y........y... ......kyk...
   // 앨범과 기록이 부르던 옛 이름
   const albumImage = photo
   // 방향 카드 1~9. 카드 그림이 오기 전에는 뜻이 통하는 장소를 쓴다.
-  const cardPlaces = [
-    [17, [0.3, 0.16, 0.7]],
-    [21],
-    [26],
-    [34],
-    [15],
-    [10, [0.02, 0.1, 0.8]],
-    [33],
-    [30],
-    [6],
-  ]
+  const cardPlaces = [[17, [0.3, 0.16, 0.7]], [21], [26], [34], [15], [10, [0.02, 0.1, 0.8]], [33], [30], [6]]
   function cardCss(n) {
     const i = clamp(Math.round(n) || 1, 1, 9) - 1,
       [no, shot] = cardPlaces[i]

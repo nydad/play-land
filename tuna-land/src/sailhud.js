@@ -83,7 +83,17 @@ export class SailHud {
     el.className = `s-pop ${cls}`;
     el.innerHTML = html;
     this.world.appendChild(el);
-    this.pops.push({ el, x, y, z, t: 0, sec, half: el.offsetWidth / 2 + 10 });
+    const o = { el, x, y, z, t: 0, sec, half: el.offsetWidth / 2 + 10, tall: el.offsetHeight / 2, up: 0 };
+    // 막 뜬 글과 겹치면 그 위로 비켜선다
+    const at = this.g.ui.project(_v.set(x, y, z));
+    const [px, py] = [at.x, at.y];
+    for (const q of this.pops) {
+      if (q.t > 1) continue;
+      const b = this.g.ui.project(_v.set(q.x, q.y + q.t * 0.9, q.z));
+      const gap = q.tall + o.tall;
+      if (Math.abs(b.x - px) < q.half + o.half - 20 && Math.abs(b.y - q.up - (py - o.up)) < gap) o.up = py - (b.y - q.up) + gap;
+    }
+    this.pops.push(o);
     if (this.pops.length > 14) this.pops.shift().el.remove();
   }
 
@@ -100,11 +110,11 @@ export class SailHud {
     this.place(o.el, x, y, z, 58);
   }
 
-  place(el, x, y, z, half) {
+  place(el, x, y, z, half, up = 0) {
     const p = this.g.ui.project(_v.set(x, y, z));
     // 화면 끝에서 잘리지 않게 붙잡는다
     const px = Math.max(half, Math.min(this.g.width - half, p.x));
-    el.style.transform = `translate(${px.toFixed(1)}px,${Math.max(96, p.y).toFixed(1)}px) translate(-50%,-50%)`;
+    el.style.transform = `translate(${px.toFixed(1)}px,${Math.max(96, p.y - up).toFixed(1)}px) translate(-50%,-50%)`;
   }
 
   // v: 항해
@@ -152,7 +162,7 @@ export class SailHud {
         continue;
       }
       this.pops[w++] = p;
-      this.place(p.el, p.x, p.y + p.t * 0.9, p.z, p.half);
+      this.place(p.el, p.x, p.y + p.t * 0.9, p.z, p.half, p.up);
       p.el.style.opacity = Math.min(1, (p.sec - p.t) * 4);
     }
     this.pops.length = w;

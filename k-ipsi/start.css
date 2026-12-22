@@ -2092,6 +2092,234 @@ header:has(.hubLink) ~ #shell .st-front {
   min-height: 46px;
 }
 
+/* 하는 법 맨 위. 무엇을 향해 가는 게임인지부터 */
+.st-aim {
+  margin: 8px 0 12px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.st-way {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.st-way li {
+  position: relative;
+  padding-top: 18px;
+  text-align: center;
+  white-space: nowrap;
+  font:
+    700 12px/1.3 Gal,
+    monospace;
+}
+.st-way li:before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 2px;
+  width: 10px;
+  height: 10px;
+  margin-left: -6px;
+  background: var(--mint);
+  border: 2px solid var(--ink);
+}
+.st-way li + li:after {
+  content: '';
+  position: absolute;
+  left: -50%;
+  top: 7px;
+  width: 100%;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, #d4ae85 0 6px, transparent 6px 10px);
+}
+.st-way li:last-child {
+  color: #a83a33;
+}
+.st-way li:last-child:before {
+  top: -1px;
+  width: 16px;
+  height: 14px;
+  margin-left: -10px;
+  background: #e2583f;
+}
+
+/* 넷째 걸음: 지난번 경력. 증명서 한 장과 도장 찍을 칸 셋 */
+.st-make[data-step='3'] .st-set {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: 44px;
+  align-items: center;
+  width: min(1040px, 100% - 60px);
+  margin: 0 auto;
+}
+.st-cert {
+  position: relative;
+  padding: 26px 28px 30px;
+  color: var(--ink);
+  background: #fffdf5;
+  outline: 3px double #cbb394;
+  outline-offset: -12px;
+  box-shadow: 6px 9px 0 #2a1b3370;
+  transform: rotate(-1.4deg);
+  animation: st-lay 0.24s 0.05s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+.st-cert h2 {
+  margin: 4px 0 16px;
+  text-align: center;
+  font:
+    700 25px/1.4 Gal,
+    monospace;
+}
+.st-cert p {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  margin: 0;
+  padding: 8px 4px;
+  border-top: 1px solid #e3d0b1;
+}
+.st-cert span {
+  font-size: 13px;
+  color: #7a5d55;
+}
+.st-cert b {
+  font:
+    700 16px/1.45 Gal,
+    monospace;
+  word-break: keep-all;
+}
+.st-cert .st-swear {
+  display: block;
+  margin-top: 6px;
+  padding: 14px 84px 6px 4px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #54414f;
+  word-break: keep-all;
+}
+.st-stamp {
+  position: absolute;
+  right: 26px;
+  bottom: 22px;
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  text-align: center;
+  font:
+    700 16px/1.25 Gal,
+    monospace;
+  font-style: normal;
+  color: #c8432f;
+  border: 4px double #c8432f;
+  transform: rotate(-9deg);
+}
+.st-trades {
+  display: grid;
+  gap: 18px;
+}
+.st-trade {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  padding: 14px 16px 15px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--ink);
+  background: #fff6df;
+  border: 0;
+  border-radius: 0;
+  box-shadow:
+    0 -3px #2a1b33,
+    0 3px #2a1b33,
+    -3px 0 #2a1b33,
+    3px 0 #2a1b33,
+    0 8px #2a1b3377;
+  animation: st-lay 0.24s 0.12s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+}
+.st-trade:nth-child(2) {
+  animation-delay: 0.19s;
+}
+.st-trade:nth-child(3) {
+  animation-delay: 0.26s;
+}
+.st-trade:hover:enabled {
+  background: #fffdf3;
+}
+.st-trade > b {
+  font:
+    700 19px/1.4 Gal,
+    monospace;
+}
+.st-why {
+  padding-right: 8px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: #54414f;
+  word-break: keep-all;
+  text-wrap: pretty;
+}
+.st-trade em {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 3px;
+  padding-right: 9px;
+  font:
+    400 14px/1.3 Gal,
+    monospace;
+  font-style: normal;
+  color: #14523f;
+  background: #d5eedd;
+  border: 2px solid var(--ink);
+}
+.st-trade em i {
+  padding: 3px 8px 4px;
+  font-style: normal;
+  color: #fff4d7;
+  background: var(--violet);
+}
+.st-trade em u {
+  text-decoration: none;
+  color: #ff9d84;
+}
+.st-trade[aria-pressed='true'] {
+  background: #ffe9ad;
+}
+.st-trade[aria-pressed='true']:after {
+  content: '채용';
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  font:
+    700 19px/1 Gal,
+    monospace;
+  color: #c8432f;
+  border: 4px double #c8432f;
+  border-radius: 50%;
+  transform: rotate(-12deg);
+  animation: st-seal 0.24s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+@keyframes st-seal {
+  from {
+    opacity: 0;
+    transform: rotate(10deg) scale(2);
+  }
+}
+/* 걸음이 넷이면 휴대폰에서 단추와 부딪힌다 */
+.st-road:has(li:nth-child(4)) li {
+  width: 56px;
+}
+
 /* 큰 모니터에서는 글과 카드도 함께 키운다 */
 @media (min-width: 1500px) and (min-height: 900px) {
   .st-menu {
@@ -3391,5 +3619,110 @@ header:has(.hubLink) ~ #shell .st-front {
   }
   100% {
     opacity: 0;
+  }
+}
+
+/* 경력 걸음. 휴대폰에서는 증명서를 위에 작게 펴고 칸 셋을 그 아래에 둔다 */
+@media (max-width: 810px) {
+  .st-road:has(li:nth-child(4)) li {
+    width: 42px;
+    font-size: 12px;
+  }
+  .st-make[data-step='3'] .st-set {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    align-content: start;
+    width: min(520px, 100% - 34px);
+    padding-top: 4px;
+  }
+  .st-cert {
+    padding: 15px 20px 14px;
+    outline-width: 3px;
+    outline-offset: -8px;
+  }
+  .st-cert h2 {
+    margin: 2px 0 7px;
+    font-size: 19px;
+  }
+  .st-cert p {
+    grid-template-columns: 78px minmax(0, 1fr);
+    padding: 3px;
+  }
+  .st-cert p:nth-of-type(2) {
+    display: none;
+  }
+  .st-cert b {
+    font-size: 14px;
+  }
+  .st-cert .st-swear {
+    display: none;
+  }
+  .st-stamp {
+    right: 18px;
+    bottom: 24px;
+    width: 58px;
+    height: 58px;
+    font-size: 13px;
+  }
+  .st-trades {
+    gap: 14px;
+  }
+  .st-trade {
+    padding: 10px 13px 11px;
+  }
+  .st-trade > b {
+    font-size: 17px;
+  }
+  .st-why {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .st-trade em {
+    font-size: 13px;
+  }
+  .st-trade[aria-pressed='true']:after {
+    width: 50px;
+    height: 50px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 600px) and (max-height: 740px) {
+  .st-cert p:nth-of-type(3),
+  .st-cert p:nth-of-type(5) {
+    display: none;
+  }
+}
+/* 낮은 노트북 */
+@media (min-width: 811px) and (max-height: 759px) {
+  .st-cert {
+    padding-block: 18px 22px;
+  }
+  .st-cert h2 {
+    margin-bottom: 8px;
+    font-size: 22px;
+  }
+  .st-cert p {
+    padding-block: 6px;
+  }
+  .st-trades {
+    gap: 14px;
+  }
+  .st-trade {
+    padding-block: 9px 10px;
+  }
+}
+@media (max-width: 380px) {
+  .st-road:has(li:nth-child(4)) li {
+    width: 36px;
+    font-size: 11px;
+    letter-spacing: -0.5px;
+  }
+  .st-top:has(li:nth-child(4)) {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+  .st-top:has(li:nth-child(4)) .st-small {
+    padding-inline: 9px;
+    font-size: 13px;
   }
 }

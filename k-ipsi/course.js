@@ -267,7 +267,9 @@ function pressure(s) {
       Math.max(0, s.피로 - 57) * 0.55 -
       Math.max(0, s.스트레스 - 50) * 0.5 -
       over * 4 -
-      alone * 3 +
+      alone * 3 -
+      // 계절마다 말해 봐야 소용없었던 아이는 바라는 것도 그만둔다.
+      limit((s.unheard - 3) * 1.5, 0, 9) +
       (s.신뢰 - 50) * 0.15 -
       (on(s, 'burnout') ? 16 : 0),
   )
@@ -325,12 +327,13 @@ function pressure(s) {
       (s.현금 < 0 ? 14 : s.현금 < 200 ? 4 : 0) -
       (s.배우자 < 35 ? 6 : 0),
   )
-  // 힘든 철에는 같은 하루도 더 무겁다.
+  // 힘든 철에는 같은 하루도 더 무겁다. 이번 계절에만 고른 카드도 저마다 석 달의 결을 바꾼다.
   const heavy = spellOf(s)?.push || {},
     weight = spellWeight(s),
+    only = (typeof onceNow === 'function' && onceNow(s)?.push) || {},
     // 고른 일이 남긴 자리. 사이(신뢰, 부부)는 위에서 이미 넣었다.
     left = (k) => (k === '신뢰' || k === '부부' ? 0 : s.root?.[k] || 0),
-    lean = (k, n) => limit(n + (heavy[k] || 0) * weight + left(k))
+    lean = (k, n) => limit(n + (heavy[k] || 0) * weight + (only[k] || 0) + left(k))
   return {
     lessons,
     over,
@@ -392,7 +395,9 @@ function pressure(s) {
         limit(
           50 +
             (t.order ? 6 : 0) +
-            (s.dir === 'balance' ? 5 : 0) +
+            // 하고 싶은 것만 하는 계절에는 하기 싫은 날에도 앉는 버릇이 풀린다.
+            ({ balance: 5, study: 3, like: -7, easy: -9 }[s.dir] || 0) -
+            slackOf(s) * 1.4 +
             n('self') * 2.5 +
             (s.열정 - 55) * 0.2 -
             (on(s, 'burnout') ? 8 : 0),
@@ -408,11 +413,12 @@ function learningPower(s) {
     1.14 -
     Math.max(0, s.피로 - 56) * 0.017 -
     Math.max(0, s.스트레스 - 52) * 0.0085 +
-    (s.열정 - 60) * 0.0035 +
+    // 신이 난다고 끝없이 더 배우지는 않는다. 어느 만큼 오르면 그다음은 앉아 있는 시간이 가른다.
+    (s.열정 - 60) * (s.열정 > 60 ? 0.0012 : 0.0035) +
     (s.집중 - 52) * 0.0025 +
     (s.성실 - 50) * 0.0015 +
-    // 집에 내 편이 있는 아이가 오래 버틴다.
-    (s.신뢰 - 62) * 0.002
+    // 집에 내 편이 있는 아이가 오래 버틴다. 아주 가까운 것과 가까운 것은 공부에서는 비슷하다.
+    (s.신뢰 - 62) * (s.신뢰 > 62 ? 0.0006 : 0.002)
   return (
     limit(power, 0.15, 1.25) *
     (on(s, 'burnout') ? 0.5 : 1) *
@@ -484,18 +490,17 @@ const evenLuck = (ease) => {
 // 과목마다 느는 빠르기. 수학은 같은 저녁을 써도 더디고, 사회와 과학은 외운 만큼 는다.
 const subjectPace = [1, 0.8, 0.95, 1.06, 1.06, 1]
 // 방향마다 배우는 빠르기가 다르다. 좋아하는 걸 밀어주는 동안 다른 과목은 조금 느리다.
+const dirPaces = {
+  // [가장 좋아하는 과목, 나머지]
+  study: [1.38, 1.27],
+  balance: [1.18, 1.085],
+  like: [1.18, 0.72],
+}
+// 세 계절 내리 하고 싶은 대로만 하면 하기 싫은 과목은 자꾸 내일로 밀린다. 한 번 거절하면 처음부터 다시 센다.
+const slackOf = (s) => limit((s.heardRow || 0) - 2, 0, 5)
 const dirPace = (s, sub) =>
-  sub === s.affinity
-    ? s.dir === 'like'
-      ? 1.32
-      : s.dir === 'study'
-        ? 1.48
-        : 1.12
-    : s.dir === 'like'
-      ? 0.9
-      : s.dir === 'study'
-        ? 1.36
-        : 1
+  (dirPaces[s.dir] || [1.12, 1])[sub === s.affinity ? 0 : 1] *
+  (sub === s.affinity ? 1 : 1 - slackOf(s) * 0.034)
 // 한 주를 보낸다. luck 이 없으면 평균으로만 흘러 앞날을 어림할 때 쓴다.
 function passWeek(s, luck) {
   const p = pressure(s),
@@ -540,6 +545,15 @@ function passWeek(s, luck) {
 }
 // 예보가 자주 빗나가는 마음 셋. 집마다 이야기를 겪는 만큼 어긋나서, 지난 계절에 틀린 만큼을 적어 두고 고쳐 말한다.
 const missKeys = ['신뢰', '열정', '스트레스']
+// 입시 정보는 달마다 조금씩 잊는다. 모으는 사람이 있는 집에만 쌓인다.
+const infoDrift = (s, role, now) =>
+  0.3 + towns[s.area][7] * 0.5 + (role === 'info' ? 2.6 * (1 - now / 105) : 0) - now * 0.014
+// 그 일을 맡고 몇 달을 보내면 정보가 얼마나 쌓이나. 설명회를 다니는 석 달에는 학원 고르는 날이 한 번 온다.
+function infoIn(s, role, months) {
+  let now = s.정보
+  for (let i = 0; i < months; i++) now = limit(now + infoDrift(s, role, now))
+  return now
+}
 // 이 방향으로 석 달을 보내면 어디쯤 가 있을지. 계절 화면이 고르기 전에 보여 준다.
 function forecast(s, choice = {}, weeks = 12) {
   const z = { ...s, flags: { ...s.flags }, week: 0, ...choice }
@@ -559,7 +573,10 @@ function forecast(s, choice = {}, weeks = 12) {
   if (s.miss && !finished(s)) for (const k of missKeys) z[k] = limit(z[k] + s.miss[k])
   const money = monthMoney(z, true),
     months = Math.round(weeks / 4)
-  const bills = sum([...Array(months).keys()].map((i) => yearlyBills[month({ turn: s.turn + i })]?.[1] || 0))
+  // 이번에 새로 넣어 보는 한정 카드의 값도 석 달 안에 나갈 돈이다.
+  const only = z.once !== s.once && typeof onceNow === 'function' ? onceNow(z)?.price || 0 : 0
+  const bills =
+    only + sum([...Array(months).keys()].map((i) => yearlyBills[month({ turn: s.turn + i })]?.[1] || 0))
   // 명절과 보험료처럼 그동안 나갈 돈까지 넣어 다달이 얼마가 남는지 말한다.
   const net = Math.round(money.net - bills / months)
   // 한 해를 내다볼 때도 책 더미는 석 달 치로 센다. 그래야 방향끼리 견줄 수 있다.
@@ -617,6 +634,7 @@ function forecast(s, choice = {}, weeks = 12) {
     change: Object.fromEntries(Object.keys(now).map((k) => [k, Math.round(z[k] - now[k])])),
     peak: Math.round(peak),
     hope,
+    info: Math.round(infoIn(s, z.role, months) - s.정보),
     load: limit(Math.round(((z.피로 - 25) / 55) * 100)),
     warns: warns.slice(0, 2),
   }
@@ -686,11 +704,16 @@ function monthMoney(s, plain = false) {
   const repay = Math.min(20, s.debt),
     interest = Math.ceil(s.debt * 0.004) + (s.현금 < 0 ? Math.ceil(-s.현금 * 0.008) : 0)
   const bill = plain ? null : yearlyBills[month(s)]
+  // 이번 계절에만 고른 카드가 다달이 떼어 가는 돈
+  const only = typeof onceNow === 'function' ? onceNow(s) : null,
+    apart = only?.monthly || 0,
+    // 대학 통장으로 가는 돈. 살림 통장이 마이너스면 못 넘어간다.
+    fund = fundSaving(s)
   // 짝의 회사가 어려운 철에는 수당이 끊긴다.
   const lost = jobless ? 0 : spellOf(s)?.pay?.[s.family.diff] || 0,
     income = salary[0] + salary[1] - lost + side + partnerSide + weekend
   const spent =
-    living + housing + tuition + play + rides + highFee + repeat + repay + interest + (bill?.[1] || 0)
+    living + housing + tuition + play + rides + highFee + repeat + repay + interest + apart + fund + (bill?.[1] || 0)
   return {
     income,
     salary,
@@ -705,6 +728,7 @@ function monthMoney(s, plain = false) {
     repeat,
     repay,
     interest,
+    fund,
     spent,
     net: income - spent,
     rows: [
@@ -718,11 +742,13 @@ function monthMoney(s, plain = false) {
       ['학원과 과외', -tuition],
       ['취미와 가족 저녁', -play],
       ['차비', -rides],
+      [only?.bill || '', -apart],
       ['고등학교 등록금', -highFee],
       ['재수 비용', -repeat],
       [bill?.[0] || '', -(bill?.[1] || 0)],
       ['대출 갚기', -repay],
       ['이자', -interest],
+      ['대학 통장에 넣기', -fund],
     ].filter(([, v]) => v),
   }
 }
@@ -1016,7 +1042,7 @@ function weekLines(s, nights) {
   if (awayNow(s) && put(feedLine(s, 'away'))) return lines
   // 할 줄 모르던 것을 할 줄 알게 된 날. 이 줄에는 도장이 찍힌다.
   if (s.grown && !(s.hush > 0) && put(grownLine(s))) return lines
-  if (put(ruleLine(s))) return lines
+  if (put(ruleLine(s)) || put(fundLine(s))) return lines
   // 무거운 일이 있던 주에는 그 집 공기부터 보인다. 농담도 자랑도 잠깐 쉰다.
   if (s.hush > 0) {
     const line = feedLine(s, 'hush')
@@ -1132,6 +1158,7 @@ function weekTick(s) {
     meter = (s.meter ||= { weeks: 0, ...Object.fromEntries(Object.keys(now).map((k) => [k, 0])) })
   for (const k of Object.keys(now)) meter[k] += now[k]
   meter.weeks++
+  if (typeof betWeek === 'function') betWeek(s)
   beat.nights = passed.nights
   beat.power = round(passed.power)
   beat.slips = weekSlips(s)
@@ -1218,6 +1245,7 @@ function closeMonth(s) {
   s.costs.여가 += money.play
   s.costs.추가소득 += money.side + money.partnerSide + money.weekend
   tickRules(s)
+  fundMonth(s, money.fund)
   const effect = {
     off: '짝체력+6',
     work: '짝체력-3 짝신뢰-1',
@@ -1227,11 +1255,7 @@ function closeMonth(s) {
   }
   applyEffects(s, effect[s.partner.mode])
   if (on(s, 'moonlight')) applyEffects(s, '체력-3 짝체력-3 신뢰-1')
-  adjust(
-    s,
-    '정보',
-    0.3 + towns[s.area][7] * 0.5 + (s.role === 'info' ? 2.6 * (1 - s.정보 / 105) : 0) - s.정보 * 0.014,
-  )
+  adjust(s, '정보', infoDrift(s, s.role, s.정보))
   // 승진과 이직은 이야기에서 깃발로 온다. 한 번만 월급에 더한다.
   if (s.flags.raise && !s.flags.raiseDone) {
     s.salary[0] += 22
@@ -1291,7 +1315,12 @@ function closeMonth(s) {
   s.week = 0
   if (typeof checkLamps === 'function') checkLamps(s)
   checkGrown(s)
+  if (typeof closeDeed === 'function') {
+    closeLateBet(s)
+    closeDeed(s)
+  }
   issueMonth(s)
+  if (typeof childChoice === 'function') putChildNight(s)
   return closed
 }
 // 한 과목이 또래 사이에서 한 칸 올라선 달. 제일 높이 올라가 본 칸을 넘을 때만 센다. 한 달에 하나만 알린다.
@@ -1338,6 +1367,16 @@ function weakOrder(s) {
       s[skills[a]] - s[skills[b]] + ([1, 2, 0].includes(a) ? -4 : 0) - ([1, 2, 0].includes(b) ? -4 : 0),
   )
 }
+// 그 표로 석 달을 보내면 다섯 과목이 모두 얼마나 느나. 추천 시간표끼리만 견주려고 가볍게 센다.
+function yieldOf(s, plan, dir = 'study') {
+  const z = { ...s, flags: { ...s.flags }, week: 0, dir, board: arrangeWeek(plan) },
+    five = skills.slice(0, 5)
+  for (let i = 0; i < 12; i++) {
+    z.turn = s.turn + Math.floor(i / 4)
+    passWeek(z, false)
+  }
+  return sum(five.map((k) => z[k] - s[k]))
+}
 const favoriteHobby = (s) =>
   s.wish && s.wish < 6 ? s.wish : s.temper.social ? 1 : [4, 2, 2, 5][mainTrack(s)]
 function planBoard(s, dir = s.dir) {
@@ -1363,8 +1402,21 @@ function planBoard(s, dir = s.dir) {
     list = [0, 1, 2, 3, 4, 5].slice(0, list).map((i) => 'self:' + [1, 0, 2, 4, 3, 1][i])
     if (dir === 'like') list.push(hobby)
   } else if (dir === 'study') {
-    const n = Math.min(5, ok + 1)
-    list = [...Array(n).keys()].map(lesson).concat([alone(n)])
+    // 힘준다는 카드라 꽉 채운 표부터 내민다. 다만 지친 아이에게는 배우는 것보다 새는 것이 많아서,
+    // 골고루 하는 표보다 덜 남겠으면 하루씩 숨을 틔운 표로 내려간다.
+    const n = Math.min(5, ok + 1),
+      few = (k) => [...Array(k).keys()].map(lesson),
+      quiet = [hobby, 'family']
+    const tries = [
+      [...few(n), alone(n)],
+      [...few(n), 'family'],
+      [...few(n - 1), alone(n - 1), alone(0), 'family'],
+      [...few(n - 1), alone(n - 1), ...quiet],
+      [...few(n - 2), alone(n - 2), alone(0), ...quiet],
+    ]
+    const fair = yieldOf(s, planBoard(s, 'balance'), 'balance'),
+      rows = tries.map((plan) => [plan, yieldOf(s, plan)])
+    list = (rows.find(([, n]) => n >= fair) || rows.reduce((a, b) => (b[1] > a[1] ? b : a)))[0]
   } else if (dir === 'balance') {
     const n = Math.max(2, ok - 1)
     list = [...Array(n).keys()].map(lesson).concat([alone(n), 'family', hobby])
@@ -1378,7 +1430,16 @@ function planBoard(s, dir = s.dir) {
     const twin = list.findIndex((k) => lessonKind(k) && slotSubject(k) === s.flags.classSubject)
     list[twin < 0 ? 0 : twin] = seat
   }
-  // 돈이 모자라면 학원부터 인강으로 바꾼다.
+  list = cheaper(s, list)
+  // 학원 대신 인강을 듣는 집은 저녁을 거의 혼자 보낸다. 나흘째부터는 친구와 하는 스터디로 돌린다.
+  const lonely = () => list.filter((k) => /^(self|online)/.test(k)).length > 3
+  for (let i = list.length - 1; !free && i >= 0 && lonely(); i--)
+    if (list[i].startsWith('online')) list[i] = 'study:' + splitSlot(list[i])[1]
+  return arrangeWeek(list)
+}
+// 돈이 모자라면 학원부터 인강으로 바꾼다.
+function cheaper(s, plan) {
+  const list = [...plan]
   while (
     list.some((k) => acts[splitSlot(k)[0]].paid) &&
     s.현금 + 6 * monthMoney({ ...s, board: list }, true).net < -150
@@ -1386,11 +1447,7 @@ function planBoard(s, dir = s.dir) {
     const i = list.findLastIndex((k) => acts[splitSlot(k)[0]].paid)
     list[i] = 'online:' + splitSlot(list[i])[1]
   }
-  // 학원 대신 인강을 듣는 집은 저녁을 거의 혼자 보낸다. 나흘째부터는 친구와 하는 스터디로 돌린다.
-  const lonely = () => list.filter((k) => /^(self|online)/.test(k)).length > 3
-  for (let i = list.length - 1; !free && i >= 0 && lonely(); i--)
-    if (list[i].startsWith('online')) list[i] = 'study:' + splitSlot(list[i])[1]
-  return arrangeWeek(list)
+  return list
 }
 // 힘든 저녁이 붙지 않게 요일에 놓는다. 현강은 주말, 가족 저녁은 일요일이다.
 function arrangeWeek(list) {
@@ -1497,6 +1554,23 @@ function remember(s, kind, row) {
   if (row) (s.said ||= {})[kind + talkLines(kind).indexOf(row)] = s.turn
   return row
 }
+// 이번 계절에 내밀 방향 다섯 장. 한정 카드가 있으면 가장 못한 카드 한 장이 자리를 내준다.
+function seasonDirs(s) {
+  const rows = Object.entries(childDirs).map(([key, d]) => {
+    const board = planBoard(s, key)
+    return { key, ...d, board, wished: key === s.wishDir, ...forecast(s, { dir: key, board }) }
+  })
+  const only = typeof onceOffer === 'function' ? onceOffer(s) : null,
+    seat = only && onceSeat(s, rows)
+  if (!seat) return rows
+  const { base, name, line, good, bad } = only,
+    board = onceBoard(s, only)
+  const card = {
+    ...{ key: 'once', only, base, name: tell(s, name), line: tell(s, line), good, bad, board, wished: false },
+    ...forecast(s, { dir: base, board, ...onceWith(s, only.key) }),
+  }
+  return rows.map((r) => (r.key === seat ? card : r))
+}
 const needsSeason = (s) =>
   s.turn % 3 === 0 && s.seasonAt !== s.turn && !finished(s) && !(year(s) >= 9 && month(s) === 12)
 // 계절을 여는 화면에 필요한 모든 것
@@ -1524,10 +1598,7 @@ function openSeason(s) {
       ),
     },
     report: s.since ? seasonReport(s) : null,
-    dirs: Object.entries(childDirs).map(([key, d]) => {
-      const board = planBoard(s, key)
-      return { key, ...d, board, wished: key === s.wishDir, ...forecast(s, { dir: key, board }) }
-    }),
+    dirs: seasonDirs(s),
     // since: 그 일을 못 챙긴 지 몇 달째인가
     roles: Object.entries(meRoles).map(([key, d]) => ({
       key,
@@ -1540,11 +1611,13 @@ function openSeason(s) {
   }
 }
 // 방향을 정한 그 자리에서 아이 마음이 움직이는 만큼. 화면이 미리 보여 주는 어림도 이 셈을 쓴다.
-function seasonHeart(s, { dir = s.dir, board } = {}) {
-  const plan = planBoard(s, dir),
+// once 는 이번 계절에만 고르는 카드의 이름이다. 아이가 반기는 카드면 바라던 것을 들어준 것과 같다.
+function seasonHeart(s, { dir = s.dir, board, once = '' } = {}) {
+  const only = once && typeof onceOf === 'function' ? onceOf(once) : null,
+    plan = only ? onceBoard(s, only) : planBoard(s, dir),
     lessons = lessonCount(board?.length === 7 ? board : plan),
     // 이름만 아이가 바란 방향이고 학원은 더 늘었으면 들어준 게 아니다.
-    heard = dir === s.wishDir && lessons <= lessonCount(plan) + 1,
+    heard = (only ? onceGlad(s, only) : dir === s.wishDir) && lessons <= lessonCount(plan) + 1,
     full = Math.max(0, lessons - comfort(s) - 1),
     toll = full && full + 1
   const [will, trust, stress] = heard ? [6, 2, 0] : s.unheard >= 2 ? [-5, -5, 4] : [-3, -1, 0]
@@ -1578,19 +1651,37 @@ function setSeason(s, choice = {}) {
     remember(s, 'review', row)
     if (fit) s.known[fit.key] = fit.good ? 1 : -1
   }
-  s.dir = childDirs[choice.dir] ? choice.dir : s.dir
+  const card = typeof onceOffer === 'function' ? onceOffer(s) : null,
+    only = card && card.key === choice.once ? card : null,
+    night = childNight(s)
+  s.dir = only ? only.base : childDirs[choice.dir] ? choice.dir : s.dir
   s.role = meRoles[choice.role] ? choice.role : s.role
-  s.board = allowed(s, choice.board?.length === 7 ? choice.board : planBoard(s, s.dir))
+  s.board = allowed(
+    s,
+    choice.board?.length === 7 ? choice.board : only ? onceBoard(s, only) : planBoard(s, s.dir),
+  )
+  if (night) {
+    s.board[night.day] = night.key
+    s.flags.childKey = night.key
+  }
   s.seasonAt = s.turn
+  // 마음이 움직이는 것과 카드값이 나가는 것까지 이 계절의 일로 친다.
+  const before = snapshot(s),
+    { heard, full, fx } = seasonHeart(s, { dir: s.dir, board: s.board, once: only?.key }),
+    spent = card ? settleOnce(s, only?.key) : null
   s.pace = paceOf(forecast(s))
-  s.since = { ...snapshot(s), turn: s.turn, hope: hopeOf(s, seasonHeart(s, s).fx) }
-  const { heard, full, fx } = seasonHeart(s, s),
-    moved = applyEffects(s, fx)
+  const moved = joinedMoves(spent?.moved || [], applyEffects(s, fx)),
+    hope = hopeOf(s)
+  for (const k of missKeys) hope[k] += s[k] - before[k]
+  s.since = { ...before, turn: s.turn, hope, ...(choice.mine?.length ? { mine: choice.mine } : {}) }
   s.unheard = heard ? 0 : s.unheard + 1
+  s.heardRow = heard ? (s.heardRow || 0) + 1 : 0
   if (heard) s.pledges++
   if (choice.keep) s.flags.keepUntil = s.turn + 11
   else s.flags.keepUntil = undefined
-  const child = heard
+  const child = only
+    ? tell(s, only.child)
+    : heard
     ? tell(
         s,
         remember(
@@ -1616,13 +1707,45 @@ function setSeason(s, choice = {}) {
     'partner',
     talkRow(s, 'partner', (r) => r.role === s.role),
   )
-  return { heard, moved, child, partner: tell(s, partner?.t || '“그래, 그렇게 해 보자.”') }
+  // 바라던 것을 들어준 계절에는 아이가 조건을 하나 걸기도 한다. 화면이 받아 주거나 거절한다.
+  const offer = heard && !only && typeof betOffer === 'function' ? betOffer(s) : null
+  if (offer && choice.bet != null) answerBet(s, offer, !!choice.bet)
+  return {
+    ...{ heard, moved, child, offer, only: only?.key || '' },
+    partner: tell(s, partner?.t || '“그래, 그렇게 해 보자.”'),
+  }
+}
+// 같은 수치가 두 번 움직였으면 하나로 더해서 보여 준다.
+function joinedMoves(...lists) {
+  const all = {}
+  for (const [k, n] of lists.flat()) all[k] = round((all[k] || 0) + n)
+  return Object.entries(all).filter(([, n]) => n)
+}
+// 약속을 지킨 아이가 스스로 정해 둔 저녁 한 칸. 그 계절 동안은 부모가 바꾸지 못한다.
+function childNight(s) {
+  const at = s.flags.childPicks
+  if (at == null || finished(s) || s.repeatMode === 3 || typeof childChoice !== 'function') return null
+  if (at === s.turn && s.seasonAt !== s.turn) return { day: childDay, key: childChoice(s) }
+  return at === s.seasonAt && s.flags.childKey ? { day: childDay, key: s.flags.childKey } : null
+}
+// 1년을 통째로 맡긴 집에서는 계절 화면이 열리지 않는다. 그래도 아이가 고른 저녁은 시간표에 들어간다.
+function putChildNight(s) {
+  if (s.flags.childPicks !== s.turn || s.seasonAt !== s.turn || finished(s) || s.repeatMode === 3) return
+  s.flags.childKey = childChoice(s)
+  s.board[childDay] = s.flags.childKey
+  ;(s.papers ||= []).push({
+    kind: 'note',
+    title: tell(s, '토요일은 {아이}이/가 정했다'),
+    text: tell(s, '약속을 지킨 값이다. 토요일 저녁은 ' + slotName(s, s.flags.childKey) + '. 바꾸기 없기.'),
+  })
 }
 // 계절 중간에 저녁이나 내 일을 바꾼다. 말없이 학원을 늘리면 아이가 안다.
 function changeCourse(s, choice = {}) {
   const before = lessonCount(s.board)
   if (meRoles[choice.role]) s.role = choice.role
   if (choice.board?.length === 7) s.board = allowed(s, choice.board)
+  const night = childNight(s)
+  if (night) s.board[night.day] = night.key
   if (childDirs[choice.dir]) s.dir = choice.dir
   const more = lessonCount(s.board) - before
   const moved = applyEffects(s, courseToll(s, more))
@@ -1662,6 +1785,27 @@ function lookBack(s) {
     fit: type ? { key: 'fit:' + type, type, good: fitOf(s, type) >= 1.03 } : null,
   }
 }
+// 내 손으로 바꾼 저녁이 석 달 뒤에 무엇을 남겼나. 여럿이면 가장 크게 움직인 것 하나만 말한다.
+function myEvening(s) {
+  const tales = (s.since.mine || [])
+    .filter(({ day, key }) => s.board[day] === key)
+    .map(({ day, key }) => {
+      const sub = key.startsWith('hobby') ? null : slotSubject(key),
+        what = `내가 바꾼 ${weekdays[day]}요일 ${slotName(s, key)}`
+      if (sub != null) {
+        const n = Math.round(s[skills[sub]] - s.since[skills[sub]]),
+          name = subjectName(sub)
+        return { n: Math.abs(n) + 1, text: `${what}, ${name} ${n ? Math.abs(n) + '점 ' + (n > 0 ? '올랐다' : '떨어졌다') : '점수는 그대로다'}.` }
+      }
+      const [name, n] = [
+        ['피곤함', Math.round(s.피로 - s.since.피로)],
+        ['스트레스', Math.round(s.스트레스 - s.since.스트레스)],
+      ].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0]
+      const moved = n ? `${name}${particle(name, '이/가')} ${Math.abs(n)} ${n > 0 ? '늘었다' : '줄었다'}` : '크게 달라진 건 없다'
+      return { n: Math.abs(n) / 3, text: `${what}, ${moved}.` }
+    })
+  return tales.length ? tales.reduce((a, b) => (b.n > a.n ? b : a)).text : ''
+}
 function seasonReport(s) {
   const { d, row, fit } = lookBack(s),
     grown = skills.map((k, i) => [i, round(s[k] - s.since[k])]).sort((a, b) => b[1] - a[1])
@@ -1673,6 +1817,8 @@ function seasonReport(s) {
     best: grown[0],
     worst: grown.at(-1),
     text: row ? tell(s, row.t) : '',
+    mine: myEvening(s),
+    deed: typeof deedLine === 'function' ? deedLine(s) : null,
     fit: fit && {
       ...fit,
       text: tell(

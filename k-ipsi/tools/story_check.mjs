@@ -22,6 +22,7 @@ const known = {
   'stories-f.js': 'storiesF',
   'stories-z.js': 'storiesZ',
   'once.js': 'storiesOnce',
+  'fund.js': 'storiesFund',
   'crises.js': 'crises',
   'feed.js': 'feedLines',
   'feed-home.js': 'homeLines',
@@ -48,7 +49,7 @@ const keyText = {
   mini: 'route rush rubric experiment notice clinic talk boxes move',
   run: 'walk write doze sleep cheer phone down ride talk rest',
   light: 'day dusk night rain snow',
-  fx: '의욕 피로 스트레스 꾸준 집중 스스로 친구 신뢰 짝신뢰 부부 체력 짝체력 짜증 정보 운 현금 국어 수학 영어 사회 과학 표현 인문 자연 의약 예술',
+  fx: '의욕 피로 스트레스 꾸준 집중 스스로 친구 신뢰 짝신뢰 부부 체력 짝체력 짜증 정보 운 현금 대학통장 국어 수학 영어 사회 과학 표현 인문 자연 의약 예술',
 }
 const keys = Object.fromEntries(Object.entries(keyText).map(([k, v]) => [k, new Set(v.split(' '))]))
 const emotes = new Set(['!', '?', '...', 'zzz', '♪', '♥', '땀', '욱', '반짝', '돈'])
@@ -270,7 +271,7 @@ function checkFx(where, fx, allowEmpty = false) {
   if (rest) errors.push(`${where}: 효과를 읽을 수 없다 '${rest}'`)
   for (const [k, n] of list) {
     if (!keys.fx.has(k)) errors.push(`${where}: 모르는 효과 '${k}'`)
-    const cap = k === '현금' ? 900 : ['국어', '수학', '영어', '사회', '과학', '표현'].includes(k) ? 4 : 18
+    const cap = ['현금', '대학통장'].includes(k) ? 900 : ['국어', '수학', '영어', '사회', '과학', '표현'].includes(k) ? 4 : 18
     if (Math.abs(n) > cap) warns.push(`${where}: 효과가 크다 ${k}${n}`)
   }
   if (new Set(list.map(([k]) => k)).size !== list.length) errors.push(`${where}: 같은 효과가 두 번`)
@@ -295,7 +296,7 @@ const marks = {}
 for (const file of files.filter((f) => !isLines(f))) {
   const list = loaded[file]
   if (!Array.isArray(list)) continue
-  const prefix = { 'crises.js': 'h-', 'once.js': 'o-' }[file] || file.match(/stories-(\w)/)[1] + '-'
+  const prefix = { 'crises.js': 'h-', 'once.js': 'o-', 'fund.js': 'u-' }[file] || file.match(/stories-(\w)/)[1] + '-'
   for (const e of list) {
     const at = `${file} ${e.id}`
     total++

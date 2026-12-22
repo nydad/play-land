@@ -425,8 +425,8 @@ const monthWords = ['', '한', '두', '석', '넉', '다섯', '여섯', '일곱'
 // 고르기 전에는 크게 움직이는 것 셋과 돈만 보인다. 칸이 많으면 이야기가 아니라 표를 견주게 된다.
 // 좋은 것만 남지 않게, 나쁜 것이 있으면 하나는 꼭 남긴다. 나머지는 고른 뒤에 다 보인다.
 function mainChips(chips = []) {
-  const money = chips.filter((c) => c.key === '현금'),
-    rest = chips.filter((c) => c.key !== '현금')
+  const money = chips.filter((c) => moneyKeys.includes(c.key)),
+    rest = chips.filter((c) => !moneyKeys.includes(c.key))
   if (rest.length <= 3) return chips
   const top = rest.toSorted((a, b) => b.level - a.level || Math.abs(b.n) - Math.abs(a.n))
   const keep = top.slice(0, 3),
@@ -509,6 +509,7 @@ function passing(item) {
   $('week').innerHTML =
     `<div class="fl-pass" style="--wait:${Math.round(wait)}ms">${icon(pic, 28)}<b>${tell(s, flow.lent ? '이제 작은 일은 {짝}이/가 봐요. 메뉴에서 끌 수 있어요.' : '{짝}이/가 보는 중')}</b>` +
     btn('내가 볼게', () => {
+      item.mine = true
       flowClear()
       render()
     }, 'gold') +
@@ -521,7 +522,10 @@ function passing(item) {
 }
 function handOver(item, i) {
   const r = choose(s, item, i, true)
-  if (!r) return render()
+  if (!r) {
+    item.mine = true
+    return render()
+  }
   s.flags.handed = (s.flags.handed || 0) + 1
   save()
   // 휴대폰에서는 띠를 낮추고 그만큼 글 자리를 키운다. 어떻게 됐는지가 다 보여야 한다.
@@ -576,7 +580,7 @@ function storyView(item) {
     aside = hand.startsWith('<button')
   $('caption').innerHTML =
     (v.echo
-      ? `<div class="fl-echo">${icon('album', 18)} <span>${v.echo.when}에 고른 것: ${quoted(v.echo.say)}</span></div>`
+      ? `<div class="fl-echo">${icon('album', 18)} <span>${v.echo.when}에 ${v.echo.his && !v.echo.say ? tell(s, '{짝}이/가 봐 준 일: ') + v.echo.title : '고른 것: ' + quoted(v.echo.say)}</span></div>`
       : '') +
     `<div class="capHead">${v.form !== 'scene' ? `<i class="fl-form">${formName(v)}</i>` : ''}<span>${v.title}</span>${aside && !box ? handRow(item, v) : ''}</div>` +
     (box ? '<div class="fl-two"><div>' : '') +
@@ -596,8 +600,16 @@ function pickStory(item, v, i) {
   const r = choose(s, item, i)
   if (!r) return
   if (r.hand != null) put(handKey, r.hand)
+  tellResult({ title: v.title, ...r })
+}
+// 결과를 읽다가 창을 닫아도, 다시 열면 그 결과부터 마저 읽는다.
+function tellResult(r) {
+  s.unread = r
   save()
-  resultView({ title: v.title, ...r })
+  resultView(r, () => {
+    s.unread = null
+    render()
+  })
 }
 // 고른 뒤에 벌어진 일. 다 읽을 만큼 기다렸다가 저절로 넘어간다.
 function resultView(r, next = render) {
@@ -616,7 +628,7 @@ function resultView(r, next = render) {
     `<p class="fl-text">${text.html}</p>`
   const extra =
     (r.board || []).map((b) => `<p class="fl-extra">${icon('calendar', 18)} ${b}</p>`).join('') +
-    (r.rule ? `<p class="fl-extra">${icon('pin', 18)} <span><b>냉장고에 붙였다</b> ‘${r.rule.say}’ (${monthWords[r.rule.months]} 달)</span></p>` : '') +
+    (r.rule ? `<p class="fl-extra">${icon('pin', 18)} <span><b>냉장고에 붙였다</b> ‘${r.rule.say}’ (${monthWords[r.rule.months]} 달)${r.rule.off ? `<br>자리가 없어서 ‘${r.rule.off}’ 쪽지는 뗐다.` : ''}</span></p>` : '') +
     (r.learned ? `<p class="fl-extra learn">${icon('bookmark', 18)} <b>새로 알았다</b> ${r.learned.text}</p>` : '') +
     (r.tip ? `<p class="fl-extra learn">${icon('hand', 18)} ${r.tip}</p>` : '') +
     (r.later ? `<p class="fl-extra later">${icon('chat', 18)} 이 일은 여기서 끝나지 않는다.</p>` : '')
@@ -676,8 +688,7 @@ function nudgeSheet() {
         pickButton({ ...n, say: n.name, board: '', hint: '' }, () => {
           const r = nudge(s, n.id)
           if (!r) return
-          save()
-          resultView({ ...r, title: r.name })
+          tellResult({ ...r, title: r.name })
         }, i + 1),
       )
       .join('') +

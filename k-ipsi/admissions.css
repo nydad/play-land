@@ -2150,3 +2150,197 @@ button.ad-key.check {
     animation: none;
   }
 }
+
+/* 식탁에 펴 놓은 봉투. 말풍선 쪽에서 날아와 놓이고, 봉투 밑에는 아이가 한 말이 적힌다. */
+.ad-lay .ad-env,
+.ad-lay button.ad-env {
+  min-height: 108px;
+  padding-bottom: 9px;
+}
+.ad-lay .ad-env.empty {
+  min-height: 108px;
+}
+.ad-lay .ad-env.fresh {
+  animation: ad-fly 0.5s cubic-bezier(0.2, 0.85, 0.3, 1.08) both;
+}
+.ad-lay .ad-env q {
+  margin-top: 5px;
+  padding: 1px 8px 2px;
+  border-radius: 9px;
+  background: #fffdf4;
+  color: #5b4b6b;
+  font:
+    700 12px/1.4 Gal,
+    monospace;
+  quotes: none;
+  white-space: nowrap;
+}
+.ad-lay .ad-env q.yes {
+  background: #ffe3e2;
+  color: #a22f49;
+}
+.ad-lay .ad-env q.no {
+  background: #d9d1e4;
+  color: #51486a;
+}
+.ad-heard {
+  min-height: 92px;
+}
+.ad-heard .ad-say {
+  animation: ad-pop 0.22s ease-out both;
+}
+.ad-mix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+.ad-mix em {
+  flex: 1 1 64px;
+  padding: 5px 6px;
+  border-radius: 4px;
+  background: #ffe9b8;
+  color: #714a05;
+  font:
+    700 14px/1.4 Gal,
+    monospace;
+  text-align: center;
+  white-space: nowrap;
+}
+.ad-mix em.safe {
+  background: #cfeadb;
+  color: #0f5a4d;
+}
+.ad-mix em.bold {
+  background: #ffd9cd;
+  color: #8a3529;
+}
+.ad-mix em.far {
+  background: #e2dce4;
+  color: #554b5c;
+}
+.ad-paid {
+  margin: 10px 0 4px;
+  color: #17564b;
+  font-size: 13px;
+}
+
+/* 여섯 장에 안 들어가는 노란 봉투 */
+.ad-yellow {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  width: min(100%, 300px);
+  margin: 10px auto 12px;
+  padding: 46px 14px 14px;
+  border: 2px solid #b98217;
+  border-radius: 5px;
+  background: #ffd45e;
+  box-shadow: 0 4px 0 #0000002e;
+  text-align: center;
+}
+.ad-yellow i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 40px;
+  background: #f0b935;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.ad-yellow b {
+  font:
+    700 18px/1.35 Gal,
+    monospace;
+}
+.ad-yellow span {
+  color: #5f420b;
+  font-size: 14px;
+}
+.ad-yellow.shut:not(.slim) {
+  animation: ad-drop 0.36s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+.ad-yellow.slim {
+  gap: 0;
+  justify-items: start;
+  width: 100%;
+  margin: 2px 0 10px;
+  padding: 9px 12px 9px 50px;
+  box-shadow: 0 2px 0 #0000002e;
+  text-align: left;
+}
+.ad-yellow.slim i {
+  top: 0;
+  left: 0;
+  width: 38px;
+  height: 100%;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.ad-yellow.slim b {
+  font-size: 15px;
+}
+.ad-yellow.slim span {
+  font-size: 13px;
+}
+.ad-leaves {
+  display: grid;
+  gap: 9px;
+  margin: 6px 0 10px;
+}
+
+/* 한꺼번에 여는 발표. 도장이 하나씩 찍힌다. */
+.ad-rest .ad-row em {
+  animation: ad-stamp 0.3s ease-out both;
+}
+.ad-rest .ad-row.shut {
+  border-color: #d9bd95;
+  color: inherit;
+}
+.ad-rest .ad-row.shut em {
+  visibility: hidden;
+  animation: none;
+}
+@keyframes ad-fly {
+  from {
+    opacity: 0;
+    transform: translate(-24px, 150px) rotate(-16deg) scale(1.12);
+  }
+}
+@media (max-width: 480px) {
+  .ad-lay {
+    gap: 8px 7px;
+    margin: 6px 0 8px;
+  }
+  .ad-yellow:not(.slim) {
+    margin: 4px auto 8px;
+    padding: 34px 12px 10px;
+  }
+  .ad-yellow:not(.slim) i {
+    height: 30px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-lay .ad-env.fresh,
+  .ad-heard .ad-say,
+  .ad-yellow.shut:not(.slim),
+  .ad-rest .ad-row em {
+    animation: none;
+  }
+}
+/* 좁은 화면에서 책상 위에 줄여 놓은 세 장은 얼굴이 학교 이름을 가려서 뺀다. */
+@media (max-width: 480px) {
+  .ad-table.ad-seats .ad-envs.three .ad-env s {
+    display: none;
+  }
+}
+/* 넓은 화면에서는 한 줄로 세운 봉투에도 학과까지 적는다. */
+@media (min-width: 811px) {
+  .ad-envs.ad-slim .ad-env {
+    min-height: 88px;
+  }
+  .ad-envs.ad-slim .ad-env.full i {
+    display: block;
+    font-size: 12px;
+  }
+}

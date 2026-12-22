@@ -237,7 +237,12 @@ function adjust(s, key, d) {
   if (!Object.hasOwn(s, key) || typeof s[key] !== 'number' || !Number.isFinite(d))
     throw Error('알 수 없는 효과 ' + key)
   const before = s[key]
-  s[key] = key === '현금' ? Math.round(before + d) : limit(before + d)
+  s[key] =
+    key === '현금'
+      ? Math.round(before + d)
+      : key === '대학통장'
+        ? Math.max(0, Math.round(before + d))
+        : limit(before + d)
   return round(s[key] - before)
 }
 // 이미 가까운 사이는 같은 일로 더 가까워지기 어렵다. 60을 넘으면 오르는 폭이 줄어든다.
@@ -313,6 +318,8 @@ function makeFamily(options, seed) {
     living: level.base,
     area,
     현금: level.bank,
+    대학통장: 0,
+    fund: null,
     // 형편보다 비싼 동네에서 시작하면 모자란 보증금은 할머니가 빌려주신다. 이사 나올 때 돌려드리는 돈이다.
     보증금: Math.min(towns[area][1], towns[level.area][1]),
     debt: 0,

@@ -24,6 +24,22 @@ const crises = (() => {
   const firstAcademy = (s) => lessons(s).find((l) => / 학원$/.test(l.name)) || { price: 19, days: 1 }
   // 희망퇴직을 한 뒤에는 퇴근 얘기가 맞지 않는다.
   const employed = (s) => !on(s, 'jobless')
+  // 몇 해에 한 번 있을 큰일. 한 집에 하나쯤 오는 것이 진짜 같다.
+  // 위험한 채로 오래 둘수록 언젠가 오고, 벌써 큰일을 겪은 집에는 그만큼 덜 온다.
+  const heavyOnes = ['h-runaway', 'h-burnout', 'h-separate', 'h-collapse', 'h-doze', 'h-shingles']
+  const strikes = (s, id, perWeek) => {
+    const had = heavyOnes.filter((k) => s.seen[k] != null).length
+    return roll(s, 'strike/' + id + '/' + s.week) < perWeek / (1 + had)
+  }
+  // 통장이 두둑한 집에 두 해에 한 번쯤 오는 큰돈. 값에 견주어 통장이 넉넉할 때만, 앞의 것과 한 해 반을 띄워 온다.
+  const bigBills = ['h-big-leak', 'h-big-car', 'h-big-care', 'h-big-deposit', 'h-big-bonus', 'h-big-loan', 'h-big-teeth', 'h-big-summer']
+  const plump = (s, from, to = Infinity) =>
+    s.현금 >= from &&
+    s.현금 <= to &&
+    s.turn >= 30 &&
+    year(s) < 9 &&
+    !on(s, 'separate') &&
+    bigBills.every((id) => s.seen[id] == null || s.turn - s.seen[id] >= 18)
   return [
   // ── 아이의 몸 ──
   {
@@ -675,7 +691,13 @@ const crises = (() => {
   },
   {
     id: 'h-lock',
-    crisis: (s) => s.streak.cold >= 3 && texting(s) && together(s),
+    // 쾅 닫아 망가진 문(b-door, b-hinge)을 고치기 전에는 잠글 문이 없다.
+    crisis: (s) =>
+      s.streak.cold >= 3 &&
+      texting(s) &&
+      together(s) &&
+      !(s.turn - s.seen['b-hinge'] < 4) &&
+      ![...s.due, ...s.queue].some((d) => d.id === 'b-hinge' || d.id === 'b-door'),
     gap: 32,
     level: 2,
     topic: '사춘기',
@@ -946,7 +968,15 @@ const crises = (() => {
   {
     id: 'h-runaway',
     crisis: (s) =>
-      s.streak.cold >= 6 && s.스트레스 >= 68 && year(s) >= 4 && year(s) <= 9 && !on(s, 'ran') && studying(s),
+      // 잠긴 방문이 먼저 온다. 그러고도 두 달 넘게 멀어진 채로 둔 집에만 온다.
+      again(s, 'h-lock') &&
+      s.streak.cold >= 8 &&
+      s.스트레스 >= 68 &&
+      year(s) >= 4 &&
+      year(s) <= 9 &&
+      !on(s, 'ran') &&
+      studying(s) &&
+      strikes(s, 'h-runaway', 0.14),
     gap: 120,
     level: 3,
     big: true,
@@ -1182,7 +1212,11 @@ const crises = (() => {
   {
     id: 'h-burnout',
     crisis: (s) =>
-      studying(s) && together(s) && ((s.streak.low >= 5 && again(s, 'h-listless')) || s.streak.low >= 9 || s.streak.stress >= 12),
+      studying(s) &&
+      together(s) &&
+      // “아무거나”가 먼저 온다. 짓눌린 채로 반년이 넘은 집은 그 말도 없이 온다.
+      ((s.streak.low >= 8 && again(s, 'h-listless')) || (s.streak.stress >= 24 && s.열정 <= 45)) &&
+      strikes(s, 'h-burnout', 0.042),
     gap: 36,
     level: 3,
     big: true,
@@ -1312,7 +1346,11 @@ const crises = (() => {
   },
   {
     id: 'h-doze',
-    crisis: (s) => (s.streak.worn >= 4 || s.체력 <= 45) && year(s) < 10,
+    crisis: (s) =>
+      (s.streak.worn >= 4 || s.체력 <= 45) &&
+      again(s, 'h-flu') &&
+      year(s) < 10 &&
+      strikes(s, 'h-doze', s.streak.worn >= 4 ? 0.02 : 0.006),
     gap: 84,
     level: 3,
     topic: '몸',
@@ -1362,7 +1400,7 @@ const crises = (() => {
         need: '부부>=50',
         fx: '부부+5 체력+8 짝체력-10',
         flag: 'hurt@2',
-        then: '{짝}이/가 택시를 타고 왔다. “애는? 당신은?” 그다음에야 범퍼를 봤다. 한 달 동안 운전은 {짝}이/가 다 했다. 나는 조수석에 앉으니까 잔소리가 저절로 나왔다. “깜빡이. 깜빡이.”',
+        then: '{짝}이/가 택시를 타고 왔다. “애는? 당신은?” 그다음에야 범퍼를 봤다. 한 달 동안 운전은 {짝}이/가 다 했다. 나는 조수석에서 천장 손잡이만 잡고 다녔다.',
         place: 'wayHome',
         who: 'couple',
         tone: 'awkward',
@@ -1422,7 +1460,12 @@ const crises = (() => {
   },
   {
     id: 'h-shingles',
-    crisis: (s) => (s.streak.wornPartner >= 4 || s.배우자 <= 49) && !on(s, 'separate') && employed(s),
+    crisis: (s) =>
+      (s.streak.wornPartner >= 4 || s.배우자 <= 49) &&
+      again(s, 'h-shoes') &&
+      !on(s, 'separate') &&
+      employed(s) &&
+      strikes(s, 'h-shingles', 0.15),
     gap: 90,
     level: 3,
     topic: '부부',
@@ -1575,7 +1618,7 @@ const crises = (() => {
         who: 'family',
         place: 'kitchen',
         risk: {
-          p: (s) => (s.부부 <= 24 ? 0.55 : 0.3),
+          p: (s) => (s.부부 <= 24 ? 0.4 : 0.15),
           fx: '부부-12 스트레스+9 신뢰-4',
           place: 'kitchenNight',
           who: 'couple',
@@ -1596,7 +1639,14 @@ const crises = (() => {
   },
   {
     id: 'h-separate',
-    crisis: (s) => s.streak.rift >= 7 && s.부부 <= 24 && !on(s, 'separate') && together(s),
+    crisis: (s) =>
+      // 크게 싸운 날이 먼저 온다. 그러고도 석 달 넘게 등을 돌린 집에만 온다.
+      again(s, 'h-fight') &&
+      s.streak.rift >= 14 &&
+      s.부부 <= 24 &&
+      !on(s, 'separate') &&
+      together(s) &&
+      strikes(s, 'h-separate', 0.008),
     gap: 48,
     level: 3,
     big: true,
@@ -1703,9 +1753,10 @@ const crises = (() => {
   // ── 통장 ──
   {
     id: 'h-bill',
-    crisis: (s) => (s.streak.red >= 1 || s.현금 < 60) && has(s, 'academy') && studying(s),
+    crisis: (s) => (s.streak.red >= 1 || s.현금 < 60) && has(s, 'academy') && studying(s) && !on(s, 'separate'),
     gap: 26,
-    level: 1,
+    // 돈 고비 가운데 제일 먼저 오는 것이라 반가운 고비에 밀리지 않게 한다. 여기서 미룬 돈이 h-bill-back 으로 돌아온다.
+    level: 2,
     topic: '돈',
     place: 'kitchenNight',
     who: 'couple',
@@ -1857,7 +1908,7 @@ const crises = (() => {
         no: (s) => (on(s, 'debt') ? '마이너스 통장은 벌써 있어요.' : ''),
         fx: '현금+424 짜증-5 부부-6',
         flag: 'debt',
-        then: '500만 원짜리 통장을 만들어서 카드값 76만 원을 냈다. 이자는 카드보다 싸다. 남은 돈을 보니 부자가 된 것 같아서 둘이 냉면을 먹었다. 집에 오는 길에 {짝}이/가 말했다. “근데 이거 다 우리 돈 아니지?”',
+        then: '500만 원짜리 통장을 만들어서 카드값 76만 원을 냈다. 이자는 카드보다 싸다. 남은 돈을 보니 부자가 된 것 같아서 둘이 냉면을 먹었다. 집에 와서 {짝}이/가 달력을 펴고 달마다 갚을 날에 동그라미를 쳤다.',
         place: 'bank',
       },
       {
@@ -2175,7 +2226,7 @@ const crises = (() => {
     id: 'h-fridge',
     crisis: (s) => s.현금 < 220 && [6, 7, 8, 9].includes(month(s)) && together(s),
     gap: 120,
-    level: 1,
+    level: 2,
     photo: true,
     topic: '돈',
     place: 'fridge',
@@ -2313,7 +2364,7 @@ const crises = (() => {
         say: '반지는 두고 암보험을 깬다',
         mark: '돈',
         fx: '현금+380 부부-5 짜증+6 체력-3',
-        then: '13년 부은 보험이다. 380만 원이 들어온 날, 회사에서 건강검진 안내가 왔다. {짝}이/가 그걸 읽다가 말했다. “이제 아프면 안 된다, 당신.”',
+        then: '13년 부은 보험이다. 380만 원이 들어온 날, 회사에서 건강검진 안내가 왔다. {짝}이/가 그걸 냉장고에 붙이고 내 이름에 동그라미를 쳤다.',
         place: 'kitchenNight',
         who: 'couple',
       },
@@ -2523,9 +2574,9 @@ const crises = (() => {
   },
   {
     id: 'h-umbrella',
-    crisis: (s) => s.streak.good >= 2 && s.신뢰 >= 64 && [6, 7, 8, 9].includes(month(s)) && year(s) < 10,
+    crisis: (s) => s.신뢰 >= 54 && [6, 7, 8, 9].includes(month(s)) && year(s) < 10,
     gap: 120,
-    level: 1,
+    level: 2,
     photo: true,
     topic: '가족',
     place: 'umbrella',
@@ -2638,11 +2689,13 @@ const crises = (() => {
   {
     id: 'h-sorry',
     crisis: (s) =>
-      s.신뢰 >= 42 && studying(s) &&
+      s.신뢰 >= 36 &&
+      studying(s) &&
       together(s) &&
       (on(s, 'closed') || ['h-lock', 'h-lie', 'h-yell', 'h-home', 'h-name'].some((id) => s.turn - s.seen[id] <= 6)),
     gap: 120,
-    level: 1,
+    // 싸운 집일수록 필요한 장면이라 다른 고비에 밀리지 않게 한다.
+    level: 2,
     topic: '사춘기',
     place: 'carBack',
     who: 'me',
@@ -2666,7 +2719,7 @@ const crises = (() => {
         mark: '웃기',
         fx: '스스로+5 짜증-5 신뢰+3 체력-2',
         flag: '-closed',
-        then: '“5.5 대 4.5.” “소수점이 어딨어.” 집에 오는 내내 값을 깎았다. 결국 내가 5.5다. 주차를 하는데 {아이}이/가 말했다. “원래 8 대 2라고 하려고 했어.”',
+        then: '“5.5 대 4.5.” “소수점이 어딨어.” 집에 오는 내내 값을 깎았다. 결국 내가 5.5다. 주차를 다 하고도 둘 다 차에서 안 내리고 웃었다.',
         place: 'wayHome',
         face: 'home',
       },
@@ -2724,9 +2777,15 @@ const crises = (() => {
   },
   {
     id: 'h-blackout',
-    crisis: (s) => s.streak.good >= 4 && [6, 7, 8, 9].includes(month(s)) && year(s) < 10,
+    // 정전은 사이좋은 집만 골라 오지 않는다. 집마다 정해진 어느 여름에 한 번.
+    crisis: (s) =>
+      [7, 8].includes(month(s)) &&
+      year(s) >= 3 + Math.floor(roll(s, 'blackout', 0) * 5) &&
+      year(s) < 10 &&
+      s.신뢰 >= 36 &&
+      !on(s, 'separate'),
     gap: 120,
-    level: 1,
+    level: 2,
     photo: true,
     topic: '집',
     place: 'living',
@@ -3122,7 +3181,7 @@ const crises = (() => {
     who: 'couple',
     face: 'uneasy',
     tone: 'tired',
-    alarm: 'call',
+    alarm: 'phone',
     title: '집주인 전화',
     text: (s) =>
       nth(s, 'h-evict', [
@@ -3159,6 +3218,505 @@ const crises = (() => {
         place: 'kitchenNight',
         who: 'family',
         face: 'quiet',
+      },
+    ],
+  },
+  // ── 통장이 두둑한 집에 오는 큰돈 ──
+  // 돈으로 막거나, 몸으로 막거나, 사람 사이에서 풀거나. 셋 다 잃는 것이 다르다.
+  {
+    id: 'h-big-leak',
+    // 남해 집은 아파트가 아니라 아랫집이 없다.
+    crisis: (s) => plump(s, 1300, 6500) && s.area !== 5 && together(s),
+    gap: 120,
+    level: 2,
+    topic: '이웃',
+    place: 'door',
+    who: 'meOnly',
+    tone: 'awkward',
+    alarm: 'bell',
+    title: '아랫집 거실에 비가 온다',
+    text: '“저희 집 거실에 비가 와요.” 아랫집 아주머니가 젖은 양말로 문 앞에 서 있다. 내려가 보니 천장이 불룩하고, 그 밑에 냄비가 여섯 개 놓여 있다. 어젯밤에 우리 세탁기 호스가 빠졌다. 천장, 마루, 텔레비전까지 640만 원이라고 한다.',
+    pick: [
+      {
+        say: '640만 원을 그날 바로 보낸다',
+        mark: '돈',
+        fx: '현금-640 짜증-6 스트레스-2',
+        then: '아주머니가 오히려 미안해하면서 식혜를 한 병 들고 올라오셨다. 새로 한 거실은 우리 집보다 훨씬 좋다. 구경하고 온 {아이}이/가 누런 우리 천장을 올려다봤다. 우리 윗집 세탁기도 고장 나기를 바라는 얼굴이었다.',
+        who: 'moms',
+        tone: 'smile',
+      },
+      {
+        say: '재료만 사서 주말마다 내려가 직접 고친다',
+        mark: '나서기',
+        fx: '현금-230 체력-12 짝체력-7 신뢰+3',
+        then: '텔레비전은 새로 사 드리고, 천장은 영상을 보면서 셋이 풀을 발랐다. 토요일이 네 번 갔다. 한가운데에서 벽지 무늬가 손가락 하나만큼 어긋난다. 아주머니는 괜찮다고 하셨다. 그런데 엘리베이터에서 만날 때마다 그 무늬 얘기를 하신다.',
+        place: 'moving',
+        tag: '아랫집 거실',
+        who: 'family',
+        face: 'focus',
+        tone: 'tired',
+      },
+      {
+        say: '서랍을 뒤져서 보험부터 찾아본다',
+        mark: '정보',
+        need: '정보>=35',
+        fx: '현금-50 체력-7 짜증+5',
+        then: '몇 년 전에 든 보험 끄트머리에 ‘남의 집에 물이 새면 물어 드림’이라는 줄이 있었다(일상생활 배상책임). 서류 열네 장을 내고 50만 원만 냈다. 그 보험을 들게 한 사람은 {짝} 사촌이다. 여태 명절마다 피해 다녔는데 이번에는 내가 먼저 전화했다.',
+        place: 'paper',
+        who: 'couple',
+        tone: 'smile',
+        risk: {
+          p: 0.3,
+          fx: '현금-640 부부-6 짜증+6',
+          then: '그 줄은 작년 봄에 빠져 있었다. 한 달에 2천 원을 아끼려고 뺐다. 빼자고 한 사람은 나고 전화한 사람은 {짝}이다. 640만 원을 보내는 동안 둘 다 그 얘기는 안 꺼냈다.',
+          place: 'kitchenNight',
+          who: 'couple',
+          tone: 'awkward',
+        },
+      },
+    ],
+  },
+  {
+    id: 'h-big-car',
+    crisis: (s) => plump(s, 2200) && together(s),
+    gap: 120,
+    level: 2,
+    topic: '집',
+    place: 'wayHome',
+    tag: '고속도로 갓길',
+    who: 'family',
+    face: 'startled',
+    tone: 'awkward',
+    light: 'day',
+    alarm: 'alert',
+    title: '차에서 하얀 김이 올라왔다',
+    text: '“이거 연기야, 김이야?” 고속도로 갓길에 셋이 서서 견인차를 기다린다. 정비소 아저씨가 앞 뚜껑을 열더니 도로 닫았다. “엔진을 바꾸면 480만 원인데, 이 차가 열세 살이에요.” 옆에는 ‘1,450만 원’이라고 써 붙인 중고차가 서 있다.',
+    pick: [
+      {
+        say: '그 자리에서 중고차로 바꾼다',
+        mark: '돈',
+        fx: '현금-1450 부부+6 의욕+4 체력+4',
+        flag: 'newCar',
+        then: '뒷자리 창문이 버튼으로 내려간다. {아이}은/는 집에 오는 내내 창문을 올렸다 내렸다 했다. 옛날 차는 견인차에 실려 갔다. {짝}이/가 백미러에 달려 있던 방울을 떼어 새 차에 걸었다.',
+        place: 'carBack',
+        face: 'cheer',
+        tone: 'smile',
+      },
+      {
+        say: '“엔진만 바꿔 주세요”',
+        mark: '아끼기',
+        fx: '현금-480 짜증+3 부부-2',
+        then: '차값보다 비싼 엔진이 들어갔다. 소리는 새 차인데 문은 여전히 두 번 닫아야 닫힌다. {짝}은/는 방지턱이 나올 때마다 숨을 참는다. {아이}도 따라 참는다.',
+        place: 'carFront',
+        tone: 'awkward',
+        risk: {
+          p: 0.35,
+          fx: '현금-910 짜증+8 부부-4',
+          then: '석 달 뒤에 거의 같은 자리에서 또 섰다. 이번에는 변속기다. 430만 원이 더 들어갔다. 견인차 기사님이 저번 그분이었다. {아이}이/가 먼저 인사했다.',
+          place: 'wayHome',
+          tag: '고속도로 갓길',
+          face: 'uneasy',
+        },
+      },
+      {
+        say: '큰집에서 안 타는 승합차를 얻어 온다',
+        mark: '묻기',
+        fx: '현금-70 체력-9 짜증+6 신뢰-3',
+        flag: 'van',
+        then: '열두 명이 타는 차다. 그 뒤로 큰집 이사도, 벌초 가는 날도, 김장 배추도 전부 우리 차로 간다. 거절을 못 한다. {아이}은/는 학교 한 블록 앞에서 내려 달라고 하고, 내리면 뒤도 안 돌아보고 걷는다.',
+        place: 'street',
+        tag: '학교 한 블록 앞',
+        face: 'shy',
+        tone: 'awkward',
+      },
+    ],
+  },
+  {
+    id: 'h-big-care',
+    crisis: (s) => plump(s, 2000) && [12, 1, 2].includes(month(s)) && year(s) >= 4 && together(s),
+    gap: 120,
+    level: 2,
+    topic: '할머니',
+    place: 'er',
+    who: 'grandmaMe',
+    face: 'quiet',
+    tone: 'listen',
+    alarm: 'alert',
+    form: 'bill',
+    title: '할머니가 빙판에서 넘어지셨다',
+    lines: [
+      ['수술과 입원', 320],
+      ['간병하는 분, 두 달', 900],
+    ],
+    text: '“두 달은 혼자 화장실도 못 가세요.” 선생님 말이 끝나자 복도에 선 어른들이 다 자기 휴대폰을 봤다. 할머니는 천장을 보고 말씀하셨다. “나는 집에 갈란다. 돈 들어.”',
+    pick: [
+      {
+        say: '“저희가 다 낼게요. 간병인 쓰세요”',
+        mark: '돈',
+        fx: '현금-1220 부부-4 체력+3',
+        then: '간병하는 분이 할머니 머리를 양쪽으로 땋아 놓으셨다. 할머니는 거울을 보고 또 보셨다. 큰집에서는 전화 대신 전복죽이 두 그릇 왔다. {짝}이/가 죽을 먹다 말고 영수증을 접어서 서랍 맨 밑에 넣었다.',
+        who: 'grandma',
+        face: 'giggle',
+      },
+      {
+        say: '밤마다 {짝}과/와 번갈아 병실에서 잔다',
+        mark: '나서기',
+        fx: '현금-320 체력-13 짝체력-11 신뢰-3',
+        then: '낮에는 큰집이, 밤에는 우리가 있었다. 보조 침대에 누우면 할머니가 꼭 물으셨다. “밥은 먹었냐.” 새벽 네 시에도 물으셨다. 집에 오면 냉장고에 {아이} 쪽지가 붙어 있다. ‘오늘은 누가 집에 있어?’',
+        tone: 'tired',
+      },
+      {
+        say: '우리 집 거실로 모셔 온다',
+        mark: '함께',
+        fx: '현금-520 신뢰+5 짝신뢰+3 집중-6 부부-5',
+        then: '부르실 때 쓰시라고 {아이}이/가 리코더를 드렸다. 새벽 세 시에 ‘학교종’ 첫 마디가 울렸다. 물 달라는 뜻이다. 한 달이 지나니 {짝}은/는 음만 듣고도 물인지 화장실인지 알아듣고 일어난다. 두 달 뒤 할머니는 걸어서 나가셨다. 리코더는 가져가셨다.',
+        place: 'living',
+        who: 'grandma',
+        face: 'giggle',
+        tone: 'tired',
+        light: 'night',
+      },
+    ],
+  },
+  {
+    id: 'h-big-deposit',
+    // 첫 재계약은 법으로 5퍼센트까지만 올린다. 그다음 계약은 시세대로다. 남해는 보증금이 5백이라 이런 전화가 안 온다.
+    crisis: (s) =>
+      plump(s, 1900) &&
+      s.area !== 5 &&
+      year(s) >= 5 &&
+      !(s.turn - s.flags.moved < 40) &&
+      !['z-owner-son', 'h-evict'].some((id) => s.turn - s.seen[id] < 24),
+    gap: 120,
+    level: 2,
+    topic: '집',
+    place: 'living',
+    who: 'couple',
+    tone: 'awkward',
+    alarm: 'phone',
+    title: '집주인이 숨을 한 번 쉬었다',
+    text: '“지난번에는 법대로 조금만 올렸잖아요. 이번에는 시세대로 받아야겠어요.” 집주인이 보증금을 천만 원 더 달라고 한다. 전화를 끊고 보니 {짝}이/가 벌써 옆 동 시세를 찾아보고 있었다. 천만 원이면 싸게 부른 거였다.',
+    pick: [
+      {
+        say: '달라는 대로 천만 원을 보낸다',
+        mark: '돈',
+        fx: '현금-1000 스트레스-4 체력+3',
+        deposit: 1000,
+        then: '나중에 돌려받는 돈이니까 쓴 게 아니라고 둘이 번갈아 말했다. 말할수록 진짜 같았다. 저녁에 {짝}이/가 치킨 앱을 열었다가 닫았다. “돌려받으면 그때 먹자.” 빨라야 2년 뒤다.',
+        place: 'kitchenNight',
+        tone: 'awkward',
+      },
+      {
+        say: '보증금 대신 다달이 5만 원을 더 낸다',
+        mark: '아끼기',
+        fx: '부부-4 짜증+6',
+        flag: 'bump@24',
+        then: '집주인은 바로 좋다고 했다. 너무 바로라서 둘 다 뭔가 진 기분이 들었다. 2년이면 120만 원이다. 천만 원은 통장에 그대로 있는데 이제 아무도 그 돈을 못 쓴다. 다음 전화가 언제 올지 모른다.',
+        place: 'kitchenNight',
+        tone: 'tired',
+      },
+      {
+        say: '귤 한 상자를 들고 집주인을 찾아간다',
+        mark: '묻기',
+        fx: '현금-503 정보+6 체력-7',
+        deposit: 500,
+        then: '그 집도 아이가 학원 버스를 기다리고 있었다. 보증금 얘기는 5분 하고 학원 얘기를 한 시간 했다. 천만 원은 5백으로 깎였고, 나는 그 집 아이가 끊은 학원 이름을 세 개 적어 왔다. 귤은 넷이 다 먹었다.',
+        place: 'door',
+        tag: '집주인네 현관',
+        who: 'moms',
+        tone: 'smile',
+        risk: {
+          p: 0.3,
+          fx: '현금-1003 짜증+7 체력-6',
+          deposit: 1000,
+          then: '집주인은 문을 반만 열었다. 그 집도 은행에서 이자를 올려 달라는 전화를 받았다고 한다. 천만 원은 그대로였다. 귤은 받았다. 돌아오는 버스에서 {짝}한테 문자를 썼다가 지웠다.',
+          place: 'busStop',
+          who: 'meOnly',
+          tone: 'tired',
+        },
+      },
+    ],
+  },
+  {
+    id: 'h-big-bonus',
+    crisis: (s) => plump(s, 1200, 6500) && [12, 1, 2].includes(month(s)) && employed(s) && together(s),
+    gap: 120,
+    level: 2,
+    topic: '돈',
+    place: 'door',
+    who: 'couple',
+    tone: 'tired',
+    alarm: 'bell',
+    title: '{짝}이/가 신발을 안 벗는다',
+    text: '“올해는 상여금 없대.” {짝}이/가 현관에 선 채로 말했다. 해마다 나오던 돈이라 이번에도 나올 줄 알았다. 그 돈으로 지난달에 냉장고와 세탁기를 바꿨다. 이번 달 카드값이 720만 원이다. 부엌에서 새 냉장고가 문을 닫아 달라고 노래를 부른다.',
+    pick: [
+      {
+        say: '“괜찮아. 모아 둔 걸로 한 번에 내자”',
+        mark: '돈',
+        fx: '현금-720 부부+6 짝체력+4',
+        then: '{짝}이/가 그제야 신발을 벗었다. 720만 원을 누르는 데 3초가 걸렸다. 둘이 새 냉장고 앞에 서서 물을 한 잔씩 마셨다. 얼음이 저절로 떨어지는 냉장고다. 얼음 떨어지는 소리에 둘 다 놀랐다.',
+        place: 'kitchenNight',
+        tone: 'awkward',
+      },
+      {
+        say: '석 달 동안 주말마다 일을 더 나간다',
+        mark: '나서기',
+        fx: '현금-410 체력-12 신뢰-5 스스로+3',
+        then: '주말에 결혼식장에서 주차 안내를 했다. 석 달에 310만 원을 벌었다. 하루는 하객 차에서 박 부장이 내렸다. 서로 못 본 걸로 했다. 월요일에 박 부장이 내 책상에 장갑을 한 켤레 두고 갔다.',
+        place: 'street',
+        tag: '결혼식장 주차장',
+        who: 'meOnly',
+        light: 'day',
+      },
+      {
+        say: '냉장고라도 도로 가져가 달라고 한다',
+        mark: '아끼기',
+        fx: '현금-430 짜증+5 의욕-4 부부-2',
+        then: '290만 원을 돌려받았다. 기사님들이 새 냉장고를 빼 가고, 버리려고 내놨던 옛날 냉장고를 도로 들여놨다. 하루 종일 웅웅거린다. {아이}이/가 옛날 자석들을 찾아다가 제자리에 도로 붙였다.',
+        place: 'kitchen',
+        who: 'family',
+        face: 'home',
+        tone: 'awkward',
+      },
+    ],
+  },
+  {
+    id: 'h-big-loan',
+    crisis: (s) => plump(s, 1700) && year(s) >= 3 && !(s.turn - s.seen['a-lent'] < 24),
+    gap: 120,
+    level: 2,
+    topic: '돈',
+    place: 'living',
+    who: 'meOnly',
+    tone: 'call',
+    alarm: 'phone',
+    title: '“갚는 건 내가 다 할게”',
+    text: '“네 이름으로 대출 좀 받아 주면 안 될까? 갚는 건 내가 다 할게.” 결혼식 날 내 구두를 들고 뛰어다녀 준 친구다. 가게를 옮기는데 1,200만 원이 모자란다고 한다. 옆에서 사과를 깎던 {짝}이/가 칼을 내려놨다.',
+    pick: [
+      {
+        say: '대출은 말고 5백만 원을 그냥 준다',
+        mark: '돈',
+        fx: '현금-500 부부-4 짜증-3',
+        then: '안 갚아도 된다고 했다. 전화기 너머에서 말이 없었다. {짝}은/는 사과를 마저 깎았는데 껍질이 자꾸 끊어졌다. 연말에 친구가 김을 세 상자 보냈다. 우리 집은 봄까지 끼니마다 김을 먹었다.',
+        place: 'kitchenNight',
+        tone: 'awkward',
+      },
+      {
+        say: '내 이름으로 1,200만 원을 빌려 준다',
+        mark: '맡기기',
+        fx: '부부-8 짜증+4 의욕-2',
+        next: 'h-big-loan-back:6',
+        then: '은행 직원이 어디에 쓰실 거냐고 물었다. 생활비라고 했다. 친구는 가게 문을 연 날 화분 앞에서 찍은 사진을 보냈다. 첫 달 이자는 약속한 날보다 하루 먼저 들어왔다. {짝}은/는 그 사진을 안 보겠다고 했다.',
+        place: 'bank',
+        who: 'meOnly',
+        tone: 'awkward',
+      },
+      {
+        say: '“미안하다. 그건 못 해”',
+        mark: '규칙',
+        fx: '부부+6 짜증+7 체력-3',
+        then: '친구는 괜찮다고 웃었다. 웃는 소리가 한 박자 늦었다. 그 뒤로 동창 단톡방에서 내 말에만 답이 안 달린다. {짝}이/가 사과 접시를 내 앞으로 밀었다. 사과는 저녁까지 그대로 남아서 갈색이 됐다.',
+        tone: 'listen',
+      },
+    ],
+  },
+  {
+    // 내 이름으로 받아 준 대출이 반년 뒤에 돌아온다.
+    id: 'h-big-loan-back',
+    chain: true,
+    crisis: () => false,
+    if: (s) => !on(s, 'separate'),
+    gap: 120,
+    level: 2,
+    topic: '돈',
+    place: 'kitchenNight',
+    who: 'couple',
+    tone: 'tired',
+    alarm: 'letter',
+    form: 'letter',
+    title: '은행에서 온 두꺼운 봉투',
+    lines: ['고객님 이름으로 받으신 대출의 이자가', '석 달째 들어오지 않았습니다.', '남은 돈: 1,180만 원'],
+    text: '친구한테 전화했다. 신호만 가고 안 받는다. 가게 사진은 아직 친구 카톡 첫 화면에 있다. {짝}이/가 봉투를 뒤집어 놓고 내 말을 기다린다.',
+    pick: [
+      {
+        say: '한 번에 다 갚고 끝낸다',
+        mark: '돈',
+        fx: '현금-1180 짜증-3 부부-5',
+        then: '토요일에 그 가게에 가 봤다. 유리문에 ‘임대’가 붙어 있었다. 안쪽 벽에 결혼식 사진이 하나 남아 있었다. 우리 결혼식이다. 친구가 내 구두를 들고 웃고 있다. {짝}이/가 먼저 돌아서서 걸었다.',
+        place: 'street',
+        tag: '문 닫은 가게 앞',
+        light: 'dusk',
+      },
+      {
+        say: '은행과 얘기해서 3년에 나눠 낸다',
+        mark: '묻기',
+        fx: '현금-640 짜증+9 부부-6 의욕-2',
+        then: '반은 이번에 내고 나머지는 이자를 얹어 나눠 내기로 했다. 달마다 그날이 되면 {짝}이/가 말이 없다. 나는 그날마다 시키지 않아도 설거지를 한다.',
+        place: 'bank',
+      },
+      {
+        say: '친구를 끝까지 찾아낸다',
+        mark: '나서기',
+        fx: '현금-790 체력-11 부부+2 짜증+3',
+        then: '새벽 시장에서 생선 상자를 나르고 있었다. 나를 보더니 장갑부터 벗었다. 앞치마에서 390만 원을 꺼냈는데 돈이 축축했다. 나머지는 다달이 보내겠다고 했다. 집에 와서 지폐를 빨래 건조대에 널었다. 온 집에서 고등어 냄새가 났다.',
+        place: 'street',
+        tag: '새벽 시장',
+        who: 'meOnly',
+        light: 'night',
+      },
+    ],
+  },
+  {
+    id: 'h-big-teeth',
+    crisis: (s) => plump(s, 1100, 6500) && year(s) >= 5 && year(s) <= 8 && together(s) && studying(s),
+    gap: 120,
+    level: 2,
+    topic: '몸',
+    place: 'clinic',
+    tag: '치과',
+    who: 'doctor',
+    face: 'uneasy',
+    tone: 'awkward',
+    alarm: 'calendar',
+    title: '의사 선생님이 사진을 두 번 봤다',
+    text: (s) =>
+      on(s, 'braces')
+        ? '“유지 장치, 언제부터 안 꼈어요?” {아이}이/가 천장을 본다. 이가 도로 벌어져서 처음부터 다시 해야 한다고 한다. 540만 원이다. 집에 와서 책상 서랍을 여니 유지 장치가 있었다. 젤리 봉지 밑에 있었다.'
+        : '“이건 지금 안 하면 나중에 턱까지 손대야 해요.” 충치 하나 때우러 왔는데 교정 얘기가 나왔다. 이를 네 개 뽑고 2년, 540만 원이다. 입을 벌린 채로 {아이}이/가 뭐라고 했는데 아무도 못 알아들었다.',
+    pick: [
+      {
+        say: '온 김에 오늘 바로 시작한다',
+        mark: '돈',
+        fx: '현금-540 피로+3 스트레스+3 신뢰+3',
+        then: '첫 주에는 죽만 먹었다. {아이}은/는 말할 때마다 손으로 입을 가렸다. 다음 주에 학교에서 돌아와서는 안 가렸다. 반에 똑같은 걸 낀 애가 다섯 명이라고 한다. 다섯이서 모임 이름도 지었다. ‘철도청’이다.',
+        place: 'kitchen',
+        who: 'me',
+        face: 'giggle',
+      },
+      {
+        say: '대학 병원에 반년을 기다려 싸게 한다',
+        mark: '아끼기',
+        fx: '현금-330 체력-9 스트레스+5',
+        then: '예약 전화는 아침 아홉 시에 열리고 아홉 시 1분이면 닫힌다. 나흘 만에 걸렸다. 한 달에 한 번, 버스를 두 번 갈아타고 가서 두 시간을 기다린다. 대기실에서 {아이} 옆자리 애도 문제집을 푼다. 둘이 답을 맞춰 봤다.',
+        place: 'hospital',
+        tag: '대학 병원 대기실',
+        who: 'me',
+        face: 'focus',
+        tone: 'tired',
+      },
+      {
+        say: '할지 말지 {아이}에게 정하게 한다',
+        mark: '맡기기',
+        fx: '스스로+6 신뢰+4 스트레스+7',
+        then: '{아이}이/가 주말 내내 거울 앞에 있었다. 일요일 밤에 종이를 들고 나왔다. ‘대학 가서 함. 반은 내가 냄.’ 270만 원을 어떻게 벌 거냐고 {짝}이/가 물었다. 그 밑에 ‘생각 중’이라고 한 줄이 더 생겼다. 치과에서는 그럼 반년마다 사진을 찍으러 오라고 했다.',
+        place: 'kitchenNight',
+        who: 'family',
+        face: 'proud',
+        tone: 'awkward',
+      },
+    ],
+  },
+  {
+    id: 'h-big-summer',
+    crisis: (s) => plump(s, 1100, 6500) && [7, 8].includes(month(s)) && year(s) >= 3 && together(s),
+    gap: 120,
+    level: 2,
+    topic: '집',
+    place: 'living',
+    who: 'family',
+    face: 'sleepy',
+    tone: 'tired',
+    light: 'day',
+    alarm: 'pay',
+    form: 'bill',
+    title: '한 주에 석 대가 꺼졌다',
+    lines: [
+      ['에어컨', 230],
+      ['세탁기', 140],
+      ['{아이} 노트북', 170],
+    ],
+    text: '월요일에 세탁기, 수요일에 에어컨, 금요일에 노트북이 꺼졌다. 다 {아이}이/가 초등학교 들어가던 해에 샀다. 밖은 34도고, 노트북 안에는 {아이} 숙제가 들어 있다.',
+    pick: [
+      {
+        say: '셋 다 새로 산다',
+        mark: '돈',
+        fx: '현금-540 피로-6 짜증-6',
+        then: '하루에 기사님이 세 분 오셨다. 저녁에 에어컨을 켜고 셋이 그 앞에 나란히 섰다. 아무도 말을 안 했다. {짝}이/가 에어컨 옆구리에 산 날짜를 적어 붙였다. 다음에는 같은 해에 사지 말자고 했다.',
+        face: 'cheer',
+        tone: 'smile',
+      },
+      {
+        say: '노트북만 사고 여름은 몸으로 버틴다',
+        mark: '나서기',
+        fx: '현금-175 체력-10 피로+6 신뢰+3',
+        then: '빨래는 저녁마다 셋이 욕조에 들어가서 밟았다. 잠은 거실 바닥에서 선풍기 하나를 돌려 가며 잤다. 선풍기가 {아이} 쪽에서 제일 오래 멈춘다. {짝}이/가 손으로 잡고 있는 걸 새벽에 봤다.',
+        face: 'giggle',
+        light: 'night',
+      },
+      {
+        say: '중고로 다 구해 온다',
+        mark: '아끼기',
+        fx: '현금-210 체력-7 부부+2 짜증+3',
+        then: '동네를 세 바퀴 돌아 셋 다 구했다. 세탁기는 신혼집에서 나온 거라 새것 같다. 에어컨에서는 고깃집 냄새가 난다. 켤 때마다 {아이}이/가 배고프다고 해서 그 여름에는 삼겹살을 자주 구웠다.',
+        face: 'giggle',
+        tone: 'awkward',
+        risk: {
+          p: 0.3,
+          fx: '현금-520 체력-8 짜증+8',
+          then: '에어컨이 이틀 만에 또 꺼졌다. 판 사람은 전화를 안 받았다. 결국 새것을 샀다. 베란다에 죽은 에어컨이 두 대 나란히 서 있다. 버리는 데도 한 대에 만 원씩 든다.',
+          face: 'sleepy',
+          tone: 'tired',
+        },
+      },
+    ],
+  },
+  // ── 먼 동네로 이사한 집의 직장 ──
+  // 어느 쪽을 골라도 회사도 박 부장도 그대로 있다. 뒤에 나오는 ‘회사에서’ 줄이 다 말이 되게 한다.
+  {
+    id: 'h-far-office',
+    crisis: (s) => s.turn - s.flags.movedFar <= 2 && together(s),
+    gap: 120,
+    level: 3,
+    topic: '직장',
+    place: 'living',
+    who: 'couple',
+    tone: 'awkward',
+    alarm: 'phone',
+    title: '이사한 걸 회사가 이제 알았다',
+    text: (s) =>
+      '“그럼 내일은 몇 시에 나와요?” 박 부장이 물었다. 이사한 동네를 말하자 전화기 너머에서 지도를 찾아보는 소리가 났다. 날마다 다닐 수 있는 거리가 아니다. ' +
+      (employed(s) && !on(s, 'separate')
+        ? '{짝} 회사는 이 동네에도 사무실이 있어서 벌써 자리를 옮겨 줬다. 이제 내 차례다.'
+        : '이 동네에도 작은 지사가 하나 있기는 하다.'),
+    pick: [
+      {
+        say: '이 동네 지사로 옮겨 달라고 한다',
+        mark: '나서기',
+        fx: '체력+5 의욕+2 짜증+3 현금-60',
+        then: '월급이 조금 깎였다. 첫날 지사 문을 여니 박 부장이 앉아 있었다. 본사에서 지사를 살리라고 같이 보냈다고 한다. 직원은 우리까지 넷이다. 박 부장이 창가 자리를 가리켰다. 거기는 자기 자리라고 했다.',
+        place: 'office',
+        who: 'meOnly',
+        tone: 'awkward',
+      },
+      {
+        say: '사흘은 집에서, 이틀은 본사에서 일한다',
+        mark: '규칙',
+        fx: '신뢰+4 체력-9 짜증+4 현금-40',
+        then: '안방 구석에 밥상을 펴고 노트북을 올렸다. 첫 화상 회의에서 내 뒤로 {아이}이/가 수건만 두르고 지나갔다. 박 부장이 먼저 카메라를 껐다. 월요일 밤차로 본사에 가서 이틀을 일하고 온다. 내 의자에는 남의 외투가 걸려 있다.',
+        place: 'screen',
+        who: 'me',
+        face: 'startled',
+        tone: 'awkward',
+      },
+      {
+        say: '월급을 깎고 일찍 끝나는 자리로 간다',
+        mark: '쉬게',
+        fx: '체력+8 부부+3 신뢰+3 현금-180',
+        then: '지사에서 창고 장부를 맡았다. 전화가 하루에 네 통 오는데 셋은 박 부장이다. 다섯 시에 문을 잠그고 나와도 아직 환하다. 집에 와서 양파를 썰고 있으면 {아이}이/가 시계부터 본다.',
+        place: 'kitchen',
+        who: 'me',
+        face: 'startled',
+        tone: 'smile',
       },
     ],
   },
@@ -4778,7 +5336,7 @@ const seasonTalk = (() => {
     { if: (s, d) => d.과목합 >= 10 && together(s), t: '내가 모르는 낱말을 {아이}이/가 설명해 줬다. 못 알아들어서 한 번 더 물었다. 두 번째에는 말투가 나랑 똑같았다.' },
     { if: (s, d) => d.과목합 <= 2 && together(s), t: '{아이} 연필이 석 달 전에 깎아 준 길이 그대로다. 심도 그대로 뾰족하다. 볼 때마다 내가 찔린다.' },
     { if: (s, d) => d.현금 <= -200, t: '카드 명세서가 두 장이 됐다. 카드 회사에서 이제 종이 말고 앱으로 보라고 한다. 종이가 아까운 모양이다.' },
-    { if: (s, d) => d.현금 >= 120 && !apart(s), t: '통장에 돈이 조금 모였다. {짝}이랑/랑 어디에 쓸지 얘기하다가 싸웠다. 없을 때는 안 싸웠다.' },
+    { if: (s, d) => d.현금 >= 120 && s.현금 > 0 && s.현금 < 3000 && !apart(s), t: '통장에 돈이 조금 모였다. {짝}이랑/랑 어디에 쓸지 얘기하다가 싸웠다. 없을 때는 안 싸웠다.' },
     { if: (s, d) => d.부부 >= 5 && near(s), t: '{짝}이/가 아침에 나가면서 나한테 손을 흔들었다. 뒤에 누가 있는 줄 알고 돌아봤다. 나였다.' },
     { if: (s, d) => d.부부 <= -5 && !apart(s), t: '석 달 내내 {짝} 등만 보고 잤다. 목 뒤에 점이 하나 있다는 걸 이번에 알았다.' },
     { if: (s) => s.role === 'work' && near(s), t: '야근하고 들어오면 식탁에 내 밥이 덮여 있다. 어제는 쪽지도 있었다. ‘{나}, 계란은 내가 먹음.’' },
@@ -4813,7 +5371,7 @@ const seasonTalk = (() => {
     { if: (s) => year(s) === 10 && together(s), t: '{아이}이/가 졸업 사진을 서랍에 넣었다. 며칠 뒤에 보니 도로 책상에 세워 놨다. 또 며칠 뒤에는 뒤집어 놨다.' },
     { if: (s) => year(s) === 4 && together(s), t: '초등학교 때 쓰던 이름 스티커가 아흔 장이나 남았다. 버리기 아까워서 반찬통마다 붙였다. 이제 우리 집 깍두기는 6학년 2반 {이름}이다/다.' },
     { if: (s, d) => d.현금 >= 120 && s.현금 > 0 && near(s), t: '통장에 돈이 좀 모여서 치킨을 두 마리 시켰다. {짝}이/가 영수증을 보더니 한 마리는 돌려보내고 싶은 얼굴이었다.' },
-    { if: (s, d) => d.현금 >= 120 && !apart(s), t: '비상금 봉투를 만들어서 숨겼다. 어디에 숨겼는지 잊어버렸다. {짝}은/는 그 정도면 안전한 거라고 한다.' },
+    { if: (s, d) => d.현금 >= 120 && s.현금 > 0 && !apart(s), t: '비상금 봉투를 만들어서 숨겼다. 어디에 숨겼는지 잊어버렸다. {짝}은/는 그 정도면 안전한 거라고 한다.' },
     { if: (s, d) => d.과목합 >= 7 && together(s), t: '{아이} 방에서 “아!” 소리가 났다. 다친 “아”가 아니고 알아낸 “아”였다. 한 번 더 나나 싶어서 설거지하던 물을 잠갔다.' },
     { if: (s, d) => d.신뢰 >= 3 && together(s), t: '{아이}이/가 방문을 닫을 때 한 뼘을 남긴다. 들어오라는 건지 깜빡한 건지 몰라서 그 앞을 괜히 왔다 갔다 했다.' },
     { if: (s, d) => d.신뢰 <= -3 && together(s), t: '{아이}이/가 “다녀왔습니다”를 신발장에 대고 한다. 신발장은 대답을 안 하니까 내가 했다.' },
@@ -4821,7 +5379,7 @@ const seasonTalk = (() => {
     { if: (s, d) => s.role === 'near' && together(s) && d.신뢰 < 0, t: '“밥은?” 하고 물었더니 “맨날 그거부터 물어” 한다. 다음 날은 “오늘 어땠어?” 했다. “밥은 먹었어” 한다.' },
     { if: (s, d) => s.role === 'near' && together(s) && d.신뢰 >= 0 && lessonsOf(s) >= 2, t: '집에 오는 길을 세 가지 알게 됐다. 빠른 길, 안 막히는 길, {아이}이/가 말을 많이 하는 길. 맨 끝 길이 가장 멀다.' },
     { if: (s) => s.체력 < 58 && together(s), t: '육교 계단을 오르는데 {아이}이/가 뒤에서 내 등을 밀었다. 장난인 줄 알았는데 끝까지 밀어 줬다.' },
-    { if: (s, d) => d.현금 <= -70 && !apart(s), t: '마트에서 할인 딱지 붙는 시간을 외웠다. 저녁 여덟 시 반이다. 그 시간에는 늘 같은 사람들이 있다. 이제 서로 인사한다.' },
+    { if: (s, d) => d.현금 <= -70 && s.현금 < 1500 && !apart(s), t: '마트에서 할인 딱지 붙는 시간을 외웠다. 저녁 여덟 시 반이다. 그 시간에는 늘 같은 사람들이 있다. 이제 서로 인사한다.' },
     { if: (s) => s.예민 >= 28 && together(s), t: '설거지 소리만 듣고도 {아이}이/가 내 기분을 맞힌다. 그릇 소리가 큰 날에는 용돈 얘기를 안 꺼낸다.' },
     { if: (s) => near(s) && lessonsOf(s) <= 1 && year(s) < 9, t: '거실 창문에 붙어서 셋이 해 지는 걸 봤다. {아이}이/가 먼저 불렀다. “와 봐. 하늘이 복숭아야.” 그 시간에 셋이 다 집에 있었다.' },
   ]

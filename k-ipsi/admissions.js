@@ -47,7 +47,10 @@ const admitKit = (() => {
     ['child', 'partner', 'me', 'teacher', 'choi', 'moms', 'grandma'].includes(who)
       ? avatar(s, who, mood, size)
       : ''
-  const speaker = { child: '{이름}', partner: '{짝}', me: '나', teacher: '선생님' }
+  const speaker = {
+    ...{ child: '{이름}', partner: '{짝}', me: '나', teacher: '선생님' },
+    ...{ choi: '최 실장', moms: '{이웃} 엄마', grandma: '할머니' },
+  }
   // 종이 쪽에 놓는 말풍선. 내 말만 오른쪽에 선다.
   const bubble = (who, line, mood = 'home') =>
     '<div class="ad-say' +
@@ -339,17 +342,9 @@ const admitKit = (() => {
     })
     return k < 0 ? null : exam.scores[k]
   }
-  // 같은 3점이라도 전형마다 뜻이 다르다. 해마다 붙는 점수가 많이 흔들리는 전형일수록 넉넉히 남아야 안정이다.
-  const fits = [
-    ['무리', 'far'],
-    ['소신', 'bold'],
-    ['적정', 'even'],
-    ['안정', 'safe'],
-  ]
-  const fitOf = (c, delta, regular) => {
-    const w = swayOf(c, regular) / 2
-    return fits[delta >= w + 1 ? 3 : delta >= -w * 0.6 ? 2 : delta >= -12 ? 1 : 0]
-  }
+  // 자리는 school.js 의 fitLevel 이 정하고, 여기서는 이름과 색만 붙인다.
+  const fits = fitNames.map((name, i) => [name, ['far', 'bold', 'even', 'safe'][i]])
+  const fitOf = (c, delta, regular) => fits[fitLevel(c, delta, regular)]
   const lastMock = () => s.mock.at(-1)
   // 입시 정보가 많으면 점수까지, 보통이면 말로만, 모자라면 소문만 안다. 이달에 상담을 받았으면 다 보인다.
   const known = () => (s.flags.consulted === s.turn || s.정보 >= 45 ? 2 : s.정보 >= 25 ? 1 : 0)
@@ -443,7 +438,7 @@ const admitKit = (() => {
         : {
             교과: '내신이라 작년처럼 갈려요',
             논술: '논술이라 그날 하루가 다예요',
-            실기: '실기라 그날 컨디션이 반이에요',
+            실기: '실기라 그날 하루에 크게 갈려요',
           }[c.kind]
   // 봉투 앞에서 내미는 작은 카드. 까닭은 한 줄만 적는다. tone 이 no 면 조심하라는 말이다.
   const offerCard = (c, regular, { why = ['', ''], feel = ['home', ''], on = false } = {}, run) => {
@@ -793,7 +788,8 @@ function schoolView(item = s.queue[0]) {
 function placementView(item = s.queue[0]) {
   const K = admitKit,
     T = K.T
-  if (s.flags.requestArea !== s.area || !s.flags.preferences) {
+  // 자사고에 등록한 집은 이사해도 갈 학교가 정해져 있다.
+  if (!on(s, 'jasago') && (s.flags.requestArea !== s.area || !s.flags.preferences)) {
     s.queue.unshift({ kind: 'school' })
     return render()
   }
@@ -804,7 +800,8 @@ function placementView(item = s.queue[0]) {
     }
     save()
   }
-  if (!item.open) {
+  // 자사고는 1월에 붙은 걸 보고 등록까지 했다. 문자를 두근거리며 여는 장면은 추첨을 기다린 집에만 나온다.
+  if (!item.open && !on(s, 'jasago')) {
     show(
       { place: 'living', who: 'me', face: 'uneasy', tone: 'listen', alarm: 'chat' },
       T('{이름}'),
@@ -888,21 +885,29 @@ function courseView(item = s.queue[0]) {
       .map((v, id) => ({ v, id, joint: jointCourse(s, id) }))
       .filter(({ id }) => !s.subjects.includes(id))
   const liked = left.filter(({ v }) => v.field === track),
-    fav = liked[0] || left[0]
+    fav = liked[0] || left[0],
+    // 지난주 저녁에 아이와 정한 얘기(stories-c.js 의 c-subject). 그때 고른 말은 기록 첫머리에 남아 있다.
+    talked = s.seen?.['c-subject'] === s.turn,
+    free =
+      talked && s.log.some((r) => r.turn === s.turn && r.body?.startsWith('“네가 듣는 거니까 네가 골라”'))
   show(
     { place: 'classroom', who: 'child', face: 'school' },
     T('{이름}'),
     T(
-      (fav.joint
-        ? '“나 {과목} 들을래. 우리 학교에 없는 거 알아. 그래도 들을래.” '
-        : fav.v.rank
-          ? '“나 {과목} 들을래. 등수 나오는 거 알아. 그래도 들을래.” '
-          : '“나 {과목} 들을래.” ') +
-        (year(s) > 7
-          ? '올해는 신청서에 벌써 동그라미까지 쳐 놨다.'
-          : fav.joint || fav.v.rank
-            ? '내가 입을 열기도 전이었다.'
-            : '안내문을 반도 안 읽었는데 벌써 정해 놨다.'),
+      talked
+        ? free
+          ? '“지난주에 말한 거. 녹음도 있어.” {아이}이/가 신청서를 내밀었다. {과목} 옆에 벌써 동그라미가 있었다.'
+          : '“지난주에 말한 {과목}. 아직 그거야.” {아이}이/가 신청서를 내밀었다. 동그라미는 연필로 쳐 놨다.'
+        : (fav.joint
+            ? '“나 {과목} 들을래. 우리 학교에 없는 거 알아. 그래도 들을래.” '
+            : fav.v.rank
+              ? '“나 {과목} 들을래. 등수 나오는 거 알아. 그래도 들을래.” '
+              : '“나 {과목} 들을래.” ') +
+            (year(s) > 7
+              ? '올해는 신청서에 벌써 동그라미까지 쳐 놨다.'
+              : fav.joint || fav.v.rank
+                ? '내가 입을 열기도 전이었다.'
+                : '안내문을 반도 안 읽었는데 벌써 정해 놨다.'),
       { 과목: fav.v.name },
     ),
     '',
@@ -912,19 +917,28 @@ function courseView(item = s.queue[0]) {
     const { v, joint } = left.find((r) => r.id === id)
     const [ok, fx] = K.taking(() => courseChoice(s, id, online))
     if (!ok) return
-    const loved = v.field === track
+    const loved = v.field === track,
+      broke = free && !loved
+    // 맡기겠다고 해 놓고 다른 과목을 적으면 아이가 그 녹음을 꺼낸다.
+    if (broke) applyEffects(s, '신뢰-4')
     K.already(
       T('{과목} 수업을 골랐다', { 과목: v.name }),
       T(
-        joint
-          ? online
-            ? '다른 학교 선생님이 화면으로 가르친다. “카메라 켜야 된대.” {아이}은/는 그날부터 방을 치웠다. 화면에 나오는 데만.'
-            : '수업이 다른 학교에 있어서 버스를 타고 간다. “거기 급식도 먹어 볼 수 있어?” 수업은 급식이 끝난 뒤다.'
-          : loved
-            ? '왜 골랐냐는 선생님 말에 {아이}이/가 10분이나 대답했다고 한다. 나한테는 “그냥” 한마디였다.'
-            : '“이거 들으면 대학 가는 데 좋대서.” {아이}이/가 말했다. 그 말을 누가 했는지는 다 안다.',
+        broke
+          ? '“녹음 들려줄까?” {아이}이/가 휴대폰을 들었다가 도로 내려놨다. 신청서에는 내가 고른 과목이 적혔다.'
+          : joint
+            ? online
+              ? '다른 학교 선생님이 화면으로 가르친다. “카메라 켜야 된대.” {아이}은/는 그날부터 방을 치웠다. 화면에 나오는 데만.'
+              : '수업이 다른 학교에 있어서 버스를 타고 간다. “거기 급식도 먹어 볼 수 있어?” 수업은 급식이 끝난 뒤다.'
+            : loved
+              ? year(s) > 7
+                ? '{아이}이/가 신청서를 내러 교무실까지 뛰어갔다고 한다. 마감은 금요일이고 그날은 화요일이었다.'
+                : '왜 골랐냐는 선생님 말에 {아이}이/가 10분이나 대답했다고 한다. 나한테는 “그냥” 한마디였다.'
+              : year(s) > 7
+                ? '“이거 {나}이/가 골랐다?” {아이}이/가 신청서 맨 밑 서명을 손가락으로 짚었다. 내 글씨가 맞았다.'
+                : '“이거 들으면 대학 가는 데 좋대서.” {아이}이/가 말했다. 그 말을 누가 했는지는 다 안다.',
       ),
-      fx,
+      broke ? [fx, '신뢰-4'].filter(Boolean).join(' ') : fx,
       {
         place: joint ? (online ? 'room' : 'busStop') : 'classroom',
         who: 'child',
@@ -1109,9 +1123,11 @@ function termView(item = s.queue[0]) {
         item,
         'term',
         sets[item.set].map((o) => ({ ...o, say: T(o.say, named), then: T(o.then, named) })),
-        () =>
-          btn(
-            support ? '남아서 더 듣게 한다' : '밥을 마저 먹는다',
+        () => {
+          // 계획표를 같이 짜자고 했으면 말로 끝내지 않는다. 아쉬운 과목 저녁이 바로 열린다.
+          const again = /계획표 같이/.test(item.said?.say || '') && !finished(s)
+          return btn(
+            support ? '남아서 더 듣게 한다' : again ? '저녁 시간표를 편다' : '밥을 마저 먹는다',
             () => {
               if (support) extraClass(s)
               note(
@@ -1121,9 +1137,11 @@ function termView(item = s.queue[0]) {
                 'dinner',
               )
               done()
+              if (again) seasonSheet(core.indexOf(worst))
             },
             'gold primary wide',
-          ),
+          )
+        },
       ),
   )
 }
@@ -1294,7 +1312,8 @@ function applyView() {
   applicationDesk(false)
 }
 function regularView() {
-  if (s.offers.length || !s.sat) return done()
+  // 전문대 수시도 하나라도 붙으면 그해 정시는 쓸 수 없다.
+  if (s.offers.length || !s.sat || juniorWon(s)) return done()
   applicationDesk(true)
 }
 // 수시는 봉투 여섯 장, 정시는 묶음마다 한 장. 고른 것은 s.picks 와 s.regular 에 바로 남는다.
@@ -1334,8 +1353,8 @@ function applicationDesk(regular) {
   // 재수하는 해에는 작년에 들은 말이 다시 나오지 않게 한 칸씩 민다.
   const tone = (key, list) =>
     list[(Math.floor(roll(s, '봉투 앞 말' + key, 0) * list.length) + (again ? 1 : 0)) % list.length]
-  item.step ??= kid && !talk ? 'table' : regular ? 'pick' : 'desk'
-  return { table, desk, find, sixth, send, pick, watch, swap, rates }[item.step]()
+  item.step ??= kid && !talk ? 'table' : 'spread'
+  return { table, spread, desk, find, sixth, seventh, send, pick, watch, swap, rates }[item.step]()
 
   // 봉투 한 장에 넣는다. -1 이면 비워 둔다.
   function put(i, id, by = i) {
@@ -1345,47 +1364,238 @@ function applicationDesk(regular) {
     if (filled(id)) (item.by ??= {})[id] = by
     K.hear(filled(id) ? 'letter' : 'page')
   }
-  // 봉투 한 장을 정하면 다음 사람 차례다. 한 장만 다시 고르던 중이면 여섯 장을 펴 놓은 자리로 돌아간다.
+  // 봉투 한 장을 바꾸면 여섯 장을 펴 놓은 자리로 돌아간다. 내 손으로 고른 곳은 따로 적어 둔다.
   function seal(i, id, by) {
-    item.echo = echo(id)
+    item.held = [...(item.held || []).filter((v) => v !== seats[i] && v !== id), ...(filled(id) ? [id] : [])]
     put(i, id, by)
-    const next = seats.indexOf(null)
-    if (item.redo || next < 0) return settle()
-    K.go(item, 'desk', { at: next, look: 'all', open: '' })
+    settle()
   }
   function settle() {
-    const safe = entries.some((id) => {
-      const p = K.plan(colleges[id], false)
-      return p.real[0] === '안정' && p.floor !== false
-    })
-    const lack = entries.length && entries.length < 6 && !item.asked && !safe && sure()
-    K.go(item, lack ? 'sixth' : 'send', { at: null, redo: false })
+    K.go(item, 'spread', { at: null, redo: false, more: false })
   }
-  function echo(id) {
-    if (!filled(id))
-      return T(
-        [
-          '빈 봉투는 뒤집어서 한쪽으로 치웠다.',
-          '{아이}이/가 빈 봉투를 하나 더 얹었다.',
-          '{짝}이/가 빈 봉투를 보고 헛기침을 했다.',
-          '빈 봉투가 내 앞에 쌓인다.',
-        ][Math.min(3, seats.filter((v) => v === -1).length)],
-      )
-    const c = colleges[id],
-      p = K.plan(c, false)
-    return T(
-      (p.fit[0] === '무리'
-        ? [
-            '“떨어져도 뭐라고 하지 마.” {아이}이/가 미리 말했다.',
-            '{아이}이/가 봉투를 두 손으로 넘겼다. 비는 것 같았다.',
-          ]
-        : c.field === mainTrack(s) || c.id === kid?.id
-          ? ['“오, 여기.” {아이}이/가 그 봉투만 세워 놓았다.', '{아이}이/가 학과 이름을 또박또박 썼다.']
-          : ['“내기만 하는 거지?” {아이}이/가 맨 밑에 넣었다.', '“여기는 {나}가 써.” 펜이 내 쪽으로 왔다.'])[
-        // 봉투를 이어서 채워도 같은 대답이 두 번 이어지지 않게 번갈아 고른다.
-        (entries.length + Math.floor(roll(s, '봉투 대답', 0) * 2)) % 2
-      ],
+  function levelOf(id) {
+    return fitAt(s, colleges[id], regular).level
+  }
+
+  // 식탁 위의 봉투. 식구와 전화 너머의 사람들이 한 장씩 얹고, 다 찬 다음에 마음에 안 드는 것만 바꾼다.
+  function spread() {
+    const all = regular ? 3 : 6
+    item.laid ??= 0
+    if (!regular && !seats.includes(null)) item.laid = all
+    const laying = item.laid < all,
+      full = laying ? null : verdict()
+    show(
+      item.trust
+        ? { place: 'kitchenNight', who: 'me', face: 'uneasy', caller: advisor(), tone: 'listen' }
+        : {
+            place: 'kitchenNight',
+            who: 'family',
+            speaker: full?.who || 'child',
+            face: full?.face || 'home',
+            tone: 'listen',
+          },
+      T(item.trust ? advisor().name : full?.who === 'partner' ? '{짝}' : '{이름}'),
+      T(
+        full
+          ? full.line
+          : item.trust
+            ? '“네, 제가 한번 짜 볼게요. 끊지 말고 계세요.” 자판 두드리는 소리가 들렸다.'
+            : regular
+              ? '원서 세 장을 식탁에 폈다. {아이}이/가 수능 점수를 적은 종이를 그 옆에 놓았다.'
+              : '봉투를 식탁에 다 폈다. 한마디씩 하고 싶은 사람이 많다. 전화도 온다.',
+      ),
+      '',
+      K.stay(item),
     )
+    K.music(regular ? 'winter' : 'autumn')
+    write(
+      K.head(regular ? '1월, 정시 원서' : K.span(d.apply), regular ? '원서 세 장' : '봉투 여섯 장') +
+        '<div class="ad-envs ad-lay" id="ad-lay">' +
+        envelopes(regular ? slots(-1) : seatRow(-1), laying ? null : change, true) +
+        '</div>' +
+        (laying
+          ? '<div class="ad-heard" id="ad-heard"></div>' +
+            K.foot(btn('한꺼번에 편다', () => ((item.rush = true), $('ad-foot').remove()), 'text wide'))
+          : '<p class="ad-mix">' +
+            mixLine() +
+            '</p>' +
+            K.small(
+              (K.known() ? '' : '소문으로 들은 점수라 한 칸쯤 틀릴 수 있어요. ') +
+                '마음에 안 드는 봉투만 눌러서 바꿔요.',
+            ) +
+            K.foot(
+              btn(
+                !entries.length ? '비운 채로 덮는다' : regular ? '이대로 간다' : '이대로 모은다',
+                gather,
+                'gold primary wide',
+              ),
+            ) +
+            '<div class="ad-tiny">' +
+            (item.trust ? '' : btn('담임 선생님께 맡긴다', entrust, 'text')) +
+            askButton() +
+            '</div>' +
+            help()),
+    )
+    item.fresh = null
+    if (laying) lay(all)
+  }
+  function change(i) {
+    item.trust = false
+    regular
+      ? K.go(item, 'pick', { g: i, more: false, redo: true })
+      : K.go(item, 'desk', { at: i, redo: true, look: 'all', open: '' })
+  }
+  // 봉투가 한 장씩 날아와 놓인다. 화면을 통째로 다시 그리지 않고 봉투와 말풍선만 바꾼다.
+  function lay(all) {
+    const step = () => {
+      const box = $('ad-lay')
+      if (!box?.isConnected || s.queue[0] !== item) return
+      if ($('pop').open) return void setTimeout(step, 400)
+      if (item.laid >= all) {
+        Object.assign(item, { deal: null, rush: false, still: true })
+        save()
+        return render()
+      }
+      const said = handOver(item.laid++)
+      box.innerHTML = envelopes(regular ? slots(-1) : seatRow(-1), null, true)
+      item.fresh = null
+      if (said) $('ad-heard').innerHTML = K.bubble(said.who, said.line)
+      setTimeout(step, K.still() || item.rush ? 90 : said ? 1350 : 120)
+    }
+    setTimeout(step, K.still() || item.rush ? 90 : 650)
+  }
+  // 이 자리에 봉투를 얹는 사람과 그때 하는 짧은 말. 넣을 만한 곳이 없으면 빈 봉투로 둔다.
+  function handOver(i) {
+    if (regular) {
+      const g = groups[i]
+      if (entries.some((id) => colleges[id].group === g)) return null
+      const { teacher, list } = three(g),
+        wish = list.find((c) => c.id === talk?.id && !talk.turnedDown),
+        dream = i === 2 && list.find((c) => c.field === mainTrack(s) && c !== teacher && levelOf(c.id) > 0),
+        c = item.trust ? wish || teacher : wish || dream || teacher
+      if (!c || !levelOf(c.id)) return null
+      entries.push(c.id)
+      item.fresh = c.id
+      const own = c === wish || c === dream
+      ;(item.by ??= {})[c.id] = own ? 0 : 2
+      K.hear('letter')
+      return own
+        ? { who: 'child', line: c === wish ? '“여기는 내가 말한 데.”' : '“한 장은 여기 써 보고 싶어.”' }
+        : { who: 'teacher', line: teacherSays(c.id) }
+    }
+    if (seats[i] != null) return null
+    if (item.deal) {
+      const id = item.deal.shift()
+      put(i, id ?? -1, 2)
+      return id == null ? null : { who: 'teacher', line: teacherSays(id) }
+    }
+    // 다 모자란 집에 여섯 장을 다 권하는 사람은 최 실장뿐이다.
+    const c = i > 3 ? offers(i).find((v) => levelOf(v.id)) : offers(i)[0]
+    if (!c) {
+      put(i, -1)
+      return null
+    }
+    put(i, c.id)
+    const level = levelOf(c.id)
+    return [
+      {
+        who: 'child',
+        line: talk?.turnedDown
+          ? '“그럼 이거라도 넣어 줘.”'
+          : talk
+            ? '“다 들었지? 그럼 넣는다?”'
+            : '“나는 여기.”',
+      },
+      {
+        who: 'partner',
+        line: offerCosts(s, c).local ? '“한 장은 집에서 다닐 데로 하자.”' : '“여기가 그나마 돈이 덜 들어.”',
+      },
+      { who: 'teacher', line: teacherSays(c.id) },
+      {
+        who: 'choi',
+        line: level < 2 ? '“한 장은 질러 보셔야죠.”' : '“이 점수면 여기는 충분히 보셔도 돼요.”',
+      },
+      {
+        who: 'moms',
+        line: c.kind === '논술' ? '“거기 논술은 사람이 별로 없대.”' : '“올해는 거기가 비었대.”',
+      },
+      { who: 'grandma', line: '“거기 학교 밥이 맛있다더라.”' },
+    ][i]
+  }
+  // ‘될 것 같다’는 말은 안정일 때만 한다.
+  function teacherSays(id) {
+    const level = levelOf(id),
+      n = ((item.teach ??= {})[level] = (item.teach[level] ?? -1) + 1)
+    if (colleges[id].recommended && !regular)
+      return level > 1
+        ? '“5월에 추천받아 둔 데예요. 이건 꼭 넣으세요.”'
+        : '“5월에 추천받은 데인데, 지금 보니 좀 높네요.”'
+    return [
+      ['“솔직히 지금 점수로는 다 멀어요. 그나마 여기요.”', '“여기도 멀긴 한데 덜 멀어요.”'],
+      ['“조금 모자라는데 한 장쯤은 써 볼 만해요.”', '“여기도 조금 높아요. 그래도 한번 써 보죠.”'],
+      ['“여기는 해 볼 만해요.”', '“여기도 작년 점수랑 비슷해요.”'],
+      ['“여기는 될 것 같아요. 하나는 깔아 두세요.”', '“여기도 넉넉해요. 이래야 잠이 와요.”'],
+    ][level][n % 2]
+  }
+  function advisor() {
+    return again && s.repeatMode >= 2
+      ? { name: '학원 담임 선생님', role: 'teacherM' }
+      : { name: again ? '작년 담임 선생님' : '담임 선생님', role: 'teacher' }
+  }
+  // 다 펴 놓고 나면 식구 가운데 한 사람이 눈에 띄는 것을 말한다.
+  function verdict() {
+    const cold = entries.filter((id) => /별로|굳이/.test(K.feel(colleges[id], regular)[1])).length,
+      safe = entries.some((id) => levelOf(id) === 3)
+    if (item.trust)
+      return {
+        line:
+          (kid && has(kid.id) && !talk?.turnedDown
+            ? '“{아이}이/가 말한 데는 제가 안 뺐어요.” '
+            : '“이 정도면 저도 오늘 잠은 잘 것 같아요.” ') +
+          '담임 선생님이 학교 이름을 하나씩 불러 줬다. {아이}이/가 옆에서 받아 적었다.',
+      }
+    if (!entries.length)
+      return { face: 'quiet', line: '“그냥 다 비우자.” {아이}이/가 봉투를 한쪽으로 밀었다.' }
+    if (!safe)
+      return {
+        who: 'partner',
+        face: 'uneasy',
+        line: '“안정이 한 장도 없네.” {짝}이/가 봉투를 세더니 처음부터 다시 셌다. 다시 세도 없었다.',
+      }
+    if (cold > 1)
+      return {
+        face: 'sulky',
+        line:
+          '“여기 붙으면 {나}이/가 다녀.” {아이}이/가 봉투 ' +
+          K.count[cold] +
+          ' 장을 내 쪽으로 밀었다. 싫다는 말을 이렇게 한다.',
+      }
+    return {
+      face: 'home',
+      line:
+        (regular ? '“세 장은 금방이네.”' : '“이게 다 합쳐서 ' + cost + '만 원이야?”') +
+        ' {아이}이/가 봉투를 모아 식탁에 탁탁 쳤다. 줄은 잘 안 맞았다.',
+    }
+  }
+  function mixLine() {
+    const list = [...K.fits]
+      .reverse()
+      .map(([name, cls]) => [
+        name,
+        cls,
+        entries.filter((id) => K.plan(colleges[id], regular).fit[0] === name).length,
+      ])
+    return list.map(([name, cls, n]) => '<em class="' + cls + '">' + name + ' <b>' + n + '</b></em>').join('')
+  }
+  // 봉투를 모으기 전에 두 가지를 더 본다. 깔아 둔 곳이 있는지, 전문대 봉투를 따로 낼지.
+  function gather() {
+    if (!regular && entries.length) {
+      if (!item.asked && !entries.some((id) => levelOf(id) === 3) && sure())
+        return K.go(item, 'sixth', { at: null })
+    }
+    if (!regular && !item.near && !item.passed && juniorTime(s) && juniorPlaces(s).length)
+      return K.go(item, 'seventh', { at: null })
+    K.go(item, regular && entries.length ? 'watch' : 'send', { at: null, redo: false })
   }
 
   // 아이가 내민 곳 옆에 {짝}이 내미는 한 곳
@@ -1403,7 +1613,9 @@ function applicationDesk(regular) {
     }
     // 정시에서 같은 묶음을 내밀면 “둘 다 넣자”가 거짓말이 된다.
     return colleges
-      .filter((c) => c.id !== kid?.id && !K.blockLine(c, regular, regular && kid ? [kid.id] : []))
+      .filter(
+        (c) => c.id !== kid?.id && suits(s, c) && !K.blockLine(c, regular, regular && kid ? [kid.id] : []),
+      )
       .map((c) => [c, rate(c)])
       .sort((a, b) => b[1] - a[1])[0]?.[0]
   }
@@ -1414,10 +1626,10 @@ function applicationDesk(regular) {
       q = mine && K.plan(mine, regular)
     const next = () =>
       regular
-        ? btn('원서 세 장을 펼친다', () => K.go(item, 'pick'), 'gold primary wide')
+        ? btn('원서 세 장을 펼친다', () => K.go(item, 'spread'), 'gold primary wide')
         : btn(
-            has(kid.id) ? '다음 봉투를 편다' : '첫째 봉투를 다시 편다',
-            () => K.go(item, 'desk', { at: null }),
+            has(kid.id) ? '남은 봉투를 편다' : '봉투 여섯 장을 편다',
+            () => K.go(item, 'spread', { at: null }),
             'gold primary wide',
           )
     const got = item.said?.key === 'table'
@@ -1437,8 +1649,9 @@ function applicationDesk(regular) {
       )
     const slip = (c, i) => {
       if (has(c.id) || K.blockLine(c, regular, entries)) return
-      if (regular) entries.push(c.id)
-      else put(i, c.id)
+      if (!regular) return put(i, c.id)
+      entries.push(c.id)
+      ;(item.by ??= {})[c.id] = i
     }
     // 이 대학을 전에도 말했거나 낸 적이 있으면 아이도 그걸 기억한다.
     // 정시에서는 올해 9월 일만 꺼낸다.
@@ -1454,6 +1667,8 @@ function applicationDesk(regular) {
       : ((v) => (v ? (v[0] === '“' ? v : '“' + v + '”') + ' ' : ''))(
           wishLines[kid.major]?.[s.temper.reason ? 1 : 0] || '',
         ) + '점수 얘기는 한마디도 없었다. 점수부터 찾아본 건 나였다.'
+    // 두 주 전 세탁기에서 나온 종이에 적힌 곳이 바로 여기다(aspiration.js 가 9월 한 달은 마음을 붙들어 둔다).
+    const laundry = !regular && s.seen?.['d-laundry'] === s.turn
     const hand =
       s.repeatMode === 3 && again && !regular
         ? ' 하루 나온 {아이}이/가 접은 종이를 식탁 가운데로 밀었다.'
@@ -1482,7 +1697,9 @@ function applicationDesk(regular) {
                     ? '“{대학} {학과}. 1년 더 했으니까 여기는 써 보고 싶어.”'
                     : s.seen?.['d-laundry'] != null && s.seen?.['d-fortune'] != null
                       ? '“원래 쓰려던 데는 올해 안 뽑는대. 그래서 {대학} {학과}. 나 여기 쓰고 싶어.”'
-                      : '“{대학} {학과}. 나 여기 쓰고 싶어.”') + hand,
+                      : laundry
+                        ? '“세탁기에서 나온 그거 맞아. {대학} {학과}. 나 여기 쓰고 싶어.”'
+                        : '“{대학} {학과}. 나 여기 쓰고 싶어.”') + hand,
         { 대학: kid.school, 학과: kid.major },
       ),
       '',
@@ -1583,7 +1800,7 @@ function applicationDesk(regular) {
   }
 
   // 책상 위에 놓인 봉투. 넓은 화면에서는 왼쪽에, 휴대폰에서는 화면 위에 붙어 늘 보인다.
-  function envelopes(slots, onPick) {
+  function envelopes(slots, onPick, mood = false) {
     return slots
       .map(({ id, label, now, blank }, i) => {
         const run = onPick && (() => onPick(i, id))
@@ -1607,6 +1824,7 @@ function applicationDesk(regular) {
           v.fit[0] +
           '</em>' +
           (talk?.promise && talk.id === id ? '<u title="약속한 원서">♥</u>' : '') +
+          (mood ? moodTag(c) : '') +
           // 누가 내민 봉투인지 귀퉁이에 얼굴로 남긴다.
           (item.by?.[id] == null
             ? ''
@@ -1620,6 +1838,16 @@ function applicationDesk(regular) {
         return run ? btn(body, run, cls, false, c.title) : '<span class="' + cls + '">' + body + '</span>'
       })
       .join('')
+  }
+  function moodTag(c) {
+    const word = K.feel(c, regular)[1]
+    return (
+      '<q class="' +
+      (/여기|좋아/.test(word) ? 'yes' : /별로|굳이/.test(word) ? 'no' : '') +
+      '">' +
+      word +
+      '</q>'
+    )
   }
   function seatRow(at) {
     return seats.map((id, i) => ({
@@ -1636,7 +1864,7 @@ function applicationDesk(regular) {
   // 봉투 하나를 앞에 두고 한 사람이 두세 곳만 내민다. 못 쓰는 곳은 처음부터 꺼내지 않는다.
   function offers(i) {
     const rest = seats.filter((v, n) => n !== i && filled(v)),
-      open = (id) => !rest.includes(id) && !K.blockLine(colleges[id], false, rest),
+      open = (id) => !rest.includes(id) && suits(s, colleges[id]) && !K.blockLine(colleges[id], false, rest),
       size = [3, 2, 3, 2, 2, 2][i],
       now = filled(seats[i]) ? [seats[i]] : []
     const kept = (item.offers?.[i] || []).filter((id) => open(id) && !now.includes(id))
@@ -1708,10 +1936,7 @@ function applicationDesk(regular) {
       .map(([id]) => id)
     // “하나는 깔아 두세요”라고 했으면 될 만한 곳이 꼭 하나는 있어야 한다.
     if (i === 2) {
-      const firm = list.find((id) => {
-        const p = K.plan(colleges[id], false)
-        return p.real[0] === '안정' && p.floor !== false
-      })
+      const firm = list.find((id) => levelOf(id) === 3)
       if (firm != null && list.indexOf(firm) >= size) list.splice(1, 0, ...list.splice(list.indexOf(firm), 1))
     }
     list.length = Math.min(list.length, size)
@@ -1761,6 +1986,7 @@ function applicationDesk(regular) {
       call = (caller, tone) => ({ place: 'kitchenNight', who: 'me', face: 'uneasy', caller, tone }),
       fits = list.map((c) => K.plan(c, false).real[0]),
       hard = fits.every((v) => v === '무리'),
+      sound = list.some((c) => levelOf(c.id) === 3),
       you = s.family.mom ? '어머님' : '아버님'
     if (i === 0)
       return [
@@ -1802,9 +2028,13 @@ function applicationDesk(regular) {
             : cram
               ? '“작년에 어디 쓰셨는지 봤어요. 올해는 하나 깔고 갑시다.” 학원 담임 선생님은 ‘갑시다’를 잘 쓴다. 같이 가 줄 것처럼 들린다.'
               : again
-                ? '“올해도 제가 봐 드려도 되죠? 여기는 될 것 같아요.” 작년 담임 선생님은 전화를 바로 받았다. 우리가 걸 줄 알았다고 했다.'
+                ? '“올해도 제가 봐 드려도 되죠? ' +
+                  (sound ? '여기는 될 것 같아요.' : '여기는 해 볼 만해요.') +
+                  '” 작년 담임 선생님은 전화를 바로 받았다. 우리가 걸 줄 알았다고 했다.'
                 : tone(2, [
-                    '“여기는 될 것 같아요. 하나는 깔아 두세요. 그래야 덜 떨어요.” 담임 선생님이 전화로 말했다. 누가 덜 떠는지는 말하지 않았다.',
+                    sound
+                      ? '“여기는 될 것 같아요. 하나는 깔아 두세요. 그래야 덜 떨어요.” 담임 선생님이 전화로 말했다. 누가 덜 떠는지는 말하지 않았다.'
+                      : '“꼭 된다고는 말씀 못 드려요. 그래도 여기는 해 볼 만해요.” 담임 선생님은 ‘그래도’ 앞에서 한 번 쉬었다.',
                     '“늦게 죄송해요. 여기 하나만 넣어 두시면 저도 잠이 올 것 같아요.” 담임 선생님 목소리가 쉬어 있었다. 오늘 스물여덟 집에 전화했다고 한다.',
                     '“여기는 넣어 두시면 좋겠어요.” 담임 선생님은 ‘좋겠어요’를 천천히 말했다. 꼭 넣으라는 말을 선생님들은 이렇게 한다.',
                   ]),
@@ -1854,38 +2084,21 @@ function applicationDesk(regular) {
       ]),
     ]
   }
-  // 나머지를 맡기면 담임 선생님은 될 만한 곳부터 넣는다. 다 모자란 집이면 그나마 가까운 두 곳만 쓴다.
+  // 맡겨도 아이가 말한 곳과 내 손으로 고른 곳은 그대로 두고, 나머지만 다시 짠다(school.js 의 teacherPicks).
   function entrust() {
-    const good = (rest) => {
-      const rank = (c) => {
-        const p = K.plan(c, false)
-        return (
-          { 안정: 0, 적정: 5, 소신: 14, 무리: 30 }[p.real[0]] +
-          Math.max(0, -p.delta) * 0.4 +
-          (p.floor === false ? 25 : 0) +
-          (c.recommended ? -9 : 0) +
-          (c.field === mainTrack(s) ? 0 : 6) +
-          (p.near ? 0 : 2) -
-          c.cut * 0.12 +
-          // 면접과 논술은 같은 날에 잡힐 수 있어서 한꺼번에 넣지 않는다.
-          (c.kind === '논술' && rest.some((id) => colleges[id].kind === '종합') ? 20 : 0)
-        )
-      }
-      return colleges
-        .filter((c) => {
-          const p = K.plan(c, false)
-          if (K.blockLine(c, false, rest)) return false
-          return (p.real[0] !== '무리' && p.floor !== false) || rest.length < 2
-        })
-        .sort((a, b) => rank(a) - rank(b))[0]
+    const own = kid && !talk?.turnedDown ? kid.id : null,
+      keep = entries.filter((id) => id === own || item.held?.includes(id))
+    if (regular) entries.splice(0, 9, ...keep)
+    else {
+      const list = teacherPicks(s, keep, own)
+      item.sure = list
+      item.deal = list.filter((id) => !keep.includes(id))
+      seats.splice(0, 6, ...Array.from({ length: 6 }, (_, i) => keep[i] ?? null))
+      entries.splice(0, 9, ...keep)
     }
-    for (let i = seats.indexOf(null); i >= 0; i = seats.indexOf(null)) {
-      const c = good(entries)
-      if (c) item.sure = [...(item.sure || []), c.id]
-      put(i, c ? c.id : -1, 2)
-    }
-    item.echo = null
-    settle()
+    item.offers = {}
+    K.hear('page')
+    K.go(item, 'spread', { trust: true, laid: 0, teach: {}, at: null, redo: false })
   }
   // 입시 정보가 모자라면 소문만 보고 고르게 된다. 돈을 내면 그 자리에서 다 보인다.
   function consult() {
@@ -1894,10 +2107,11 @@ function applicationDesk(regular) {
     adjust(s, '정보', 20)
     s.flags.consulted = s.turn
     K.hear('coin')
-    still(item.step, { echo: '상담비 30만 원. 이제 점수까지 보인다.', hinted: null })
+    still(item.step, { paid: true, hinted: null })
   }
   function askButton() {
-    return K.known() < 2 ? btn('입시 상담 한 번 받기 (통장 −30만)', consult, 'text') : ''
+    if (K.known() < 2) return btn('입시 상담 한 번 받기 (통장 −30만)', consult, 'text')
+    return item.paid ? '<p class="ad-paid">상담비 30만 원을 냈어요. 이제 점수까지 보여요.</p>' : ''
   }
   // 카드 위의 한 줄. 소문이면 소문이라고 먼저 말해 둔다.
   function hint(list) {
@@ -1911,7 +2125,7 @@ function applicationDesk(regular) {
 
   function desk() {
     const i = item.at ?? seats.indexOf(null)
-    if (i < 0) return K.go(item, 'send')
+    if (i < 0) return settle()
     item.at = i
     const list = offers(i),
       [scene, who, line] = giver(i, list)
@@ -1920,14 +2134,13 @@ function applicationDesk(regular) {
       T(who),
       T(line),
       '<div class="ad-table ad-seats"><p>' +
-        (item.echo || (again ? '봉투 여섯 장, 올해도 한 장에 5만 원' : '봉투 여섯 장, 한 장에 5만 원')) +
+        (again ? '봉투 여섯 장, 올해도 한 장에 5만 원' : '봉투 여섯 장, 한 장에 5만 원') +
         '</p><div class="ad-envs ad-six">' +
         envelopes(seatRow(i), (n) => K.go(item, 'desk', { at: n, redo: item.redo || seats[n] != null })) +
         '</div></div>',
       K.stay(item),
     )
     K.music('autumn')
-    const blanks = seats.filter((v) => v === -1).length
     write(
       K.head(K.span(d.apply), order[i] + ' 봉투') +
         hint(list) +
@@ -1944,22 +2157,10 @@ function applicationDesk(regular) {
           .join('') +
         '</div><div class="ad-acts">' +
         btn('이 봉투는 비워 둔다', () => seal(i, -1), 'pale') +
-        (item.redo
-          ? btn('안 바꾸고 돌아간다', () => settle(), 'pale')
-          : btn('나머지는 담임 선생님께 맡긴다', entrust, 'pale')) +
+        btn('안 바꾸고 돌아간다', settle, 'pale') +
         '</div><div class="ad-tiny">' +
         btn('내가 찾아본다', () => K.go(item, 'find', { look: 'all', open: '' }), 'text') +
         askButton() +
-        (blanks && !item.redo
-          ? btn(
-              '여기까지만 쓴다',
-              () => {
-                seats.forEach((v, n) => v == null && (seats[n] = -1))
-                settle()
-              },
-              'text',
-            )
-          : '') +
         '</div>',
     )
     item.fresh = null
@@ -1967,7 +2168,7 @@ function applicationDesk(regular) {
   // 스스로 찾아보는 긴 목록. ‘내가 찾아본다’를 눌렀을 때만 연다.
   function find() {
     const i = item.at ?? seats.indexOf(null)
-    if (i < 0) return K.go(item, 'send')
+    if (i < 0) return settle()
     item.at = i
     const open = item.open || '',
       look = item.look ?? 'all',
@@ -2087,20 +2288,34 @@ function applicationDesk(regular) {
     )
   }
 
-  // 붙을 만한 곳이 하나도 없으면 봉투를 모으기 전에 한 장 더 쓸지를 두고 다툰다.
+  // 여섯 장이 다 찼는데 안정이 없으면 한 장을 빼야 한다. 아이가 말한 곳과 추천받은 곳은 안 건드린다.
+  function spare() {
+    if (entries.length < 6) return null
+    const like = (id) => (/별로|굳이/.test(K.feel(colleges[id], false)[1]) ? 0 : 1)
+    return (
+      entries
+        .filter((id) => id !== talk?.id && id !== kid?.id && !colleges[id].recommended)
+        .sort((a, b) => levelOf(a) * 2 + like(a) - levelOf(b) * 2 - like(b))[0] ?? null
+    )
+  }
+  // 붙을 만한 곳이 하나도 없으면 봉투를 모으기 전에 한 장 넣을지를 두고 다툰다.
   function sure() {
+    const out = spare(),
+      rest = entries.filter((id) => id !== out)
     return colleges
-      .filter((c) => !K.blockLine(c, false, entries))
-      .map((c) => [c, K.plan(c, false)])
-      .filter(([, p]) => p.real[0] === '안정' && p.floor !== false)
-      .sort((a, b) => (b[1].near ? 3 : 0) + b[0].cut * 0.1 - ((a[1].near ? 3 : 0) + a[0].cut * 0.1))[0]?.[0]
+      .filter(
+        (c) => suits(s, c) && !rest.includes(c.id) && !K.blockLine(c, false, rest) && levelOf(c.id) === 3,
+      )
+      .map((c) => [c, (offerCosts(s, c).local ? 3 : 0) + (c.field === mainTrack(s) ? 3 : 0) + c.cut * 0.1])
+      .sort((a, b) => b[1] - a[1])[0]?.[0]
   }
   function sixth() {
-    const c = sure()
-    if (!c && !item.said) return K.go(item, 'send')
-    const got = item.said?.key === 'sixth'
+    const got = item.said?.key === 'sixth',
+      c = got ? null : sure(),
+      out = got ? null : spare()
+    if (!c && !got) return gather()
     // 이 한 장은 담임 선생님도 고개를 끄덕일 곳이라 소문으로 흐리지 않는다.
-    if (c && !got) item.sure = [...new Set([...(item.sure || []), c.id])]
+    if (c) item.sure = [...new Set([...(item.sure || []), c.id])]
     show(
       {
         place: 'kitchenNight',
@@ -2117,7 +2332,7 @@ function applicationDesk(regular) {
       K.stay(item),
     )
     write(
-      K.head('원서를 내기 전날', '한 장 더 쓸까 말까') +
+      K.head('원서를 내기 전날', '안정 한 장') +
         lineup(-1) +
         K.words(
           item,
@@ -2126,10 +2341,15 @@ function applicationDesk(regular) {
             ? [
                 {
                   say: T('“{대학} 한 장만 넣어 두자.”', { 대학: c.school }),
-                  cost: c.title + '. ' + K.gapLine(K.plan(c, false)) + '.',
+                  cost:
+                    c.title +
+                    '. ' +
+                    K.gapLine(K.plan(c, false)) +
+                    '.' +
+                    (out == null ? '' : ' ' + colleges[out].title + ' 봉투를 빼고 넣어요.'),
                   fx: '부부+3 신뢰-3 예민-3',
                   then: '“넣기만 하는 거야.” {아이}이/가 자기 이름을 깨알만 하게 썼다. 그래도 넣었다.',
-                  run: () => put(seats.includes(-1) ? seats.indexOf(-1) : seats.indexOf(null), c.id, 1),
+                  run: () => put(seats.indexOf(out ?? -1), c.id, 1),
                 },
                 {
                   say: '“안 갈 데는 쓰지 말자.”',
@@ -2138,9 +2358,92 @@ function applicationDesk(regular) {
                 },
               ]
             : [],
-          () => btn('봉투를 모은다', () => K.go(item, 'send', { asked: true }), 'gold primary wide'),
+          () => btn('봉투를 모은다', () => ((item.asked = true), gather()), 'gold primary wide'),
           '누구 말을 들을까?',
         ),
+    )
+  }
+  // 마음 놓고 넣을 4년제가 없는 집에 담임 선생님이 꺼내는 봉투. 여섯 장에 들어가지 않는다.
+  function seventh() {
+    const list = juniorPlaces(s),
+      got = item.said?.key === 'seventh',
+      picked = got && item.near
+    show(
+      { place: 'counsel', who: 'teacherMe', tone: got ? 'smile' : 'listen' },
+      advisor().name,
+      T(
+        got
+          ? '선생님이 달력에 발표 날을 적어 줬다. 12월이다. 4년제 수시 발표와 같은 달이다.'
+          : '“전문대는 여섯 장에 안 들어가요. 이건 따로 하나 더 넣어요.” 선생님이 서랍에서 노란 봉투를 꺼냈다. 학과 안내지 세 장이 벌써 끼워져 있었다.',
+      ),
+      '',
+      K.stay(item),
+    )
+    const sheet = (v) =>
+      btn(
+        '<span class="ad-top"><b>' +
+          (v.field === mainTrack(s) ? '<i class="ad-like" title="아이가 관심 있는 쪽">♥</i>' : '') +
+          v.major +
+          '</b><em class="' +
+          (v.spare >= -1 ? 'safe' : v.spare >= -7 ? 'even' : 'bold') +
+          '">' +
+          (v.spare >= -1 ? '안정' : v.spare >= -7 ? '적정' : '소신') +
+          '</em></span><span class="ad-meta">' +
+          v.school +
+          ', ' +
+          v.years +
+          '년 과정. ' +
+          (offerCosts(s, v).local ? '집에서 다녀요.' : '집에서 못 다녀요.') +
+          '</span> <span class="ad-why">' +
+          T(v.line) +
+          '</span>',
+        () => {
+          item.near = v
+          K.hear('stamp')
+          item.said = {
+            key: 'seventh',
+            say: T('{학과}을/를 넣는다', { 학과: v.title }),
+            then: '“여기는 내가 먼저 찾아본 데야.” {아이}이/가 봉투에 학과 이름을 썼다. 여섯 장 쓸 때보다 글씨가 컸다.',
+            fx: movedOf('열정+3 신뢰+2'),
+          }
+          item.still = true
+          render()
+        },
+        'ad-card ad-leaf',
+      )
+    const movedOf = (fx) => K.movedText(applyEffects(s, fx))
+    write(
+      K.head('따로 내는 봉투', picked ? item.near.title : '전문대 수시') +
+        '<div class="ad-yellow' +
+        (picked ? ' shut' : '') +
+        '"><i></i><b>' +
+        (picked ? item.near.school : '전문대 수시') +
+        '</b><span>' +
+        (picked ? item.near.major : '여섯 장과 따로 한 장') +
+        '</span></div>' +
+        K.small(
+          '원서값은 3만 원이에요. 여기에 붙으면 4년제 정시는 쓸 수 없어요. 떨어지면 2월에 한 번 더 낼 수 있어요.',
+        ) +
+        (got ? '' : '<div class="ad-leaves">' + list.map(sheet).join('') + '</div>') +
+        (got
+          ? K.words(item, 'seventh', [], () =>
+              btn('봉투를 다 모은다', () => ((item.passed = true), gather()), 'gold primary wide'),
+            )
+          : btn(
+              '“4년제만 써 볼게요.”',
+              () => {
+                item.said = {
+                  key: 'seventh',
+                  say: '“4년제만 써 볼게요.”',
+                  then: '“네. 전문대는 2월에도 받아요. 그때 봐도 안 늦어요.” 선생님은 별로 안 놀란 얼굴이었다. 이렇게 대답하는 집이 많은가 보다.',
+                  fx: '',
+                }
+                item.still = true
+                K.hear('page')
+                render()
+              },
+              'pale wide',
+            )),
     )
   }
 
@@ -2156,7 +2459,9 @@ function applicationDesk(regular) {
         !last &&
         !broken &&
         entries.length > 0 &&
-        !!s.recommendations.length &&
+        colleges.some(
+          (c) => c.recommended && s.recommendations.includes(c.school) && fitAt(s, c).level > 1,
+        ) &&
         !entries.some((id) => colleges[id].recommended)
     show(
       {
@@ -2188,27 +2493,22 @@ function applicationDesk(regular) {
       '',
       K.stay(item),
     )
-    const mix = [...K.fits]
-      .reverse()
-      .map(([name]) => [name, entries.filter((id) => K.plan(colleges[id], regular).fit[0] === name).length])
-      .filter(([, n]) => n)
-      .map(([name, n]) => name + ' ' + n + '장')
-      .join(', ')
-    const pick = last
-      ? null
-      : regular
-        ? (n) => K.go(item, 'pick', { g: n, more: false, redo: true })
-        : (n) => K.go(item, 'desk', { at: n, redo: true })
+    const pick = last ? null : change
     write(
       K.head(
         regular ? '1월, 정시 원서' : K.span(d.apply),
         entries.length
-          ? '원서 ' + entries.length + '장, ' + cost + '만 원'
+          ? '원서 ' + entries.length + '장, ' + (cost + (item.near ? 3 : 0)) + '만 원'
           : (regular ? '정시' : '수시') + '는 쓰지 않는다',
       ) +
-        '<div class="ad-envs">' +
+        (regular ? '<div class="ad-envs">' : '<div class="ad-envs ad-slim">') +
         envelopes(regular ? slots(-1) : seatRow(-1), pick) +
         '</div>' +
+        (item.near
+          ? '<div class="ad-yellow shut slim"><i></i><b>' +
+            item.near.title +
+            '</b><span>따로 내는 전문대 봉투</span></div>'
+          : '') +
         (broken
           ? noteBox(
               T('{대학}은/는 꼭 내기로 {아이}과/와 약속한 곳이에요. 이대로 내면 약속을 어기게 돼요.', {
@@ -2221,10 +2521,7 @@ function applicationDesk(regular) {
           ? K.small(
               sent
                 ? '접수가 모두 끝났어요. 발표는 수능이 끝나고 12월에 나와요.'
-                : (last
-                    ? ''
-                    : (mix ? mix + '이에요. ' : '') + '봉투를 누르면 그 한 장만 다시 고를 수 있어요. ') +
-                    '한번 내면 바꿀 수 없고, 떨어져도 돈은 돌려주지 않아요.',
+                : '한번 내면 바꿀 수 없고, 떨어져도 돈은 돌려주지 않아요.',
             )
           : noteBox(
               regular
@@ -2233,7 +2530,7 @@ function applicationDesk(regular) {
               'tip',
             )),
     )
-    const back = last || !regular ? '' : btn('더 고른다', () => K.go(item, 'pick', { g: 0 }), 'text wide')
+    const back = last || !regular ? '' : btn('봉투를 다시 본다', settle, 'text wide')
     if (entries.length && !regular && !last)
       return K.turn(
         stack(
@@ -2265,14 +2562,20 @@ function applicationDesk(regular) {
     const wrong = entries.filter((v, i) => K.blockLine(colleges[v], regular, entries.slice(0, i)))
     if (wrong.length) {
       for (const v of wrong) entries.splice(entries.lastIndexOf(v), 1)
-      return K.go(item, regular ? 'pick' : 'desk', { g: 0, at: null, redo: false, swapped: false, out: null })
+      return K.go(item, 'spread', { laid: 6, at: null, redo: false, swapped: false, out: null })
     }
     const receipt = issueReceipts(s, regular, entries, fee)
     if (!receipt) return done()
+    let extra = 0
+    if (item.near && !juniorBid(s)) {
+      sendJunior(s, item.near)
+      extra = 3
+      note(s, '전문대 봉투를 따로 냈다', item.near.title, 'desk')
+    }
     const kept = talk?.promise && !talk.resolved ? has(talk.id) : null
     const [answer, fx] = K.taking(() => {
-      s.현금 -= cost
-      s.costs.학비 += cost
+      s.현금 -= cost + extra
+      s.costs.학비 += cost + extra
       return resolveApplicationTalk(s, regular, entries)
     })
     if (regular) {
@@ -2328,7 +2631,7 @@ function applicationDesk(regular) {
       )
     }
     return colleges
-      .filter((c) => c.group === g && c.id !== skip && !(c.special && eligibility(s, c)))
+      .filter((c) => c.group === g && c.id !== skip && suits(s, c) && !(c.special && eligibility(s, c)))
       .sort((a, b) => rank(a) - rank(b))
   }
   // 한 묶음에서 세 곳만 꺼낸다. 아이 마음, 담임 선생님 말, 한 칸 위.
@@ -2372,9 +2675,8 @@ function applicationDesk(regular) {
         ][n],
       ),
       '<div class="ad-table ad-seats"><p>' +
-        (item.echo || '묶음마다 한 장, 한 장에 4만 원') +
-        '</p><div class="ad-envs three">' +
-        envelopes(slots(n), (i) => K.go(item, 'pick', { g: i, more: false })) +
+        '묶음마다 한 장, 한 장에 4만 원</p><div class="ad-envs three">' +
+        envelopes(slots(n), change) +
         '</div></div>',
       K.stay(item),
     )
@@ -2387,11 +2689,9 @@ function applicationDesk(regular) {
     }
     const choose = (id) => {
       set(id, g)
-      item.echo = null
       K.hear(id == null ? 'page' : 'letter')
-      n < 2 && !item.redo
-        ? K.go(item, 'pick', { g: n + 1, more: false })
-        : K.go(item, entries.length ? 'watch' : 'send', { more: false, redo: false })
+      item.held = [...(item.held || []).filter((v) => v !== now), ...(id == null ? [] : [id])]
+      settle()
     }
     write(
       K.head('1월, 정시 원서', order[n] + ' 봉투, ‘' + g + '’ 묶음') +
@@ -2438,19 +2738,7 @@ function applicationDesk(regular) {
             '</div>') +
         '<div class="ad-acts">' +
         btn('이 봉투는 비워 둔다', () => choose(null), 'pale') +
-        btn(
-          '나머지는 담임 선생님께 맡긴다',
-          () => {
-            for (const v of groups.slice(n)) {
-              const c = three(v).teacher
-              // 담임 선생님도 많이 모자란 곳만 남은 묶음은 권하지 않는다.
-              set(c && K.plan(c, true).real[0] !== '무리' ? c.id : null, v)
-            }
-            K.hear('letter')
-            K.go(item, entries.length ? 'watch' : 'send', { more: false, redo: false })
-          },
-          'pale',
-        ) +
+        btn('안 바꾸고 돌아간다', settle, 'pale') +
         '</div><div class="ad-tiny">' +
         btn(item.more ? '세 곳만 본다' : '내가 찾아본다', () => still('pick', { more: !item.more }), 'text') +
         askButton() +
@@ -2598,7 +2886,7 @@ function applicationDesk(regular) {
             () => K.go(item, 'swap', { from: null }),
             'option',
           ),
-      ) + (regular ? btn('처음부터 다시 고른다', () => K.go(item, 'pick', { g: 0 }), 'text wide') : ''),
+      ) + (regular ? btn('봉투를 다시 본다', settle, 'text wide') : ''),
       '네 시간 뒤면 끝난다. 어떻게 할까?',
     )
   }
@@ -2685,7 +2973,7 @@ function applicationDesk(regular) {
       )
     }
     return colleges
-      .filter((c) => c.id !== from && !entries.includes(c.id) && !K.blockLine(c, false, rest))
+      .filter((c) => c.id !== from && suits(s, c) && !entries.includes(c.id) && !K.blockLine(c, false, rest))
       .sort((a, b) => rank(a) - rank(b))
   }
   function rates() {
@@ -2731,7 +3019,8 @@ function applicationDesk(regular) {
           shown
             ? btn(
                 next ? '면접 명단을 기다린다' : regular ? '2월을 기다린다' : '이제 수능을 준비한다',
-                () => done(next),
+                // 면접 명단은 원서를 내고 두 주쯤 지나서 나온다.
+                () => (next ? openLater({ kind: next, week: 3 }) : done()),
                 'gold primary wide',
               )
             : btn(
@@ -2964,9 +3253,8 @@ function auditionView(item = s.queue[0]) {
     T = K.T,
     list = s.picks.filter((i) => colleges[i].kind === '실기' && eligibleForTest(s, i))
   if (!list.length) return done()
-  const art = list.some((i) => [16, 17, 35].includes(i)),
-    kind = list[0] === 19 ? 'sport' : list[0] === 35 ? 'music' : 'art',
-    months = s.history.filter((r) => r.hobby === (art ? 5 : 3)).length
+  const kind = ['art', 'music', 'sport'][artKind[colleges[list[0]].major]],
+    months = drillMonths(s)
   item.energy ??= s.피로 > 64 ? 2 : 4
   item.practice ??= 0
   item.breaks ??= 0
@@ -3027,7 +3315,8 @@ function auditionView(item = s.queue[0]) {
     '</div></div>'
   const enter = () => {
     const good = skill >= 3 && item.energy >= 2 ? 3 : skill >= 2 && item.energy >= 1 ? 1 : 0
-    s.flags.audition = good
+    // 실기 날 하루가 크게 남는다. 여섯 점이면 한 칸 위 학교가 열리고, 일곱 점이면 붙을 곳도 떨어진다.
+    s.flags.audition = { 3: 6, 1: 0, 0: -7 }[good]
     K.finish(
       '실기 시험을 봤다',
       {
@@ -3299,6 +3588,23 @@ const admitLines = (() => {
   }
   // 부모의 한마디. 셋 다 이해가 가는 말이고, 셋 다 잃는 것이 있다.
   const said = {
+    near: [
+      {
+        say: '“가고 싶은 데 붙은 거네.”',
+        fx: '신뢰+4 열정+3',
+        then: '“어. 실습실 사진도 저장해 놨어.” 사진이 서른 장쯤 됐다. {아이}이/가 넘기는 대로 다 봤다.',
+      },
+      {
+        say: '“할머니한테 전화하자.”',
+        fx: '부부+3 열정+2',
+        then: '할머니는 버스로 가는지 지하철로 가는지부터 물으셨다. 버스라고 했더니 그럼 앉아서 가라고 하셨다.',
+      },
+      {
+        say: '“4년제는 안 아쉬워?”',
+        fx: '신뢰-4 스트레스+3',
+        then: '“{나}이/가 아쉬운 거지.” {아이}이/가 휴대폰을 도로 가져갔다. 맞는 말이라 대꾸를 못 했다.',
+      },
+    ],
     paperUp: [
       {
         say: '“이거 액자에 넣자.”',
@@ -3822,7 +4128,7 @@ const admitLines = (() => {
         {
           say: '“계획표 같이 다시 짜자.”',
           fx: '성실+4 자율-2 스트레스+2',
-          then: '토요일 오전을 다 썼다. 표는 완벽했고 {아이}은/는 그날 오후에 뻗었다. 표에는 없던 일이다.',
+          then: '“지금 하자. 토요일에는 늦잠 잘 거야.” {아이}이/가 냉장고에 붙은 저녁 시간표를 떼 왔다.',
         },
         {
           say: '“성적표는 덮고 다 같이 영화 보자.”',
@@ -4039,6 +4345,7 @@ function decisionsView(item) {
   }
   if (!item.calculated) {
     captureOffers(s, regular)
+    if (!regular) openJunior(s)
     item.calculated = true
     // 등록 첫날 바로 앞부터 거꾸로 평일만 센다. 하루에 한 곳씩, 아이가 고른 곳은 맨 뒤에 둔다.
     const [month, first] = (regular ? d.register : d.early).split('~')[0].split('.').map(Number),
@@ -4062,12 +4369,18 @@ function decisionsView(item) {
       v.time = hours[fit[Math.floor(roll(s, '발표시' + v.id) * fit.length)]]
     })
     item.at = 0
-    item.step = !regular && s.sat ? 'paper' : item.order.length ? 'look' : 'sum'
+    item.step = !regular && s.sat ? 'paper' : item.order.length ? 'look' : bid ? 'near' : 'sum'
+    if (item.step === 'near') item.near = true
     save()
   }
   const toLook = () =>
-    item.order.length ? K.go(item, 'look', { at: 0, phase: 'before', now: null }) : K.go(item, 'sum')
-  const steps = { paper, floor, look, sum: total }
+    item.order.length ? K.go(item, 'look', { at: 0, phase: 'before', now: null }) : toSum()
+  // 9월에 따로 낸 전문대 봉투는 여섯 장을 다 본 다음에 연다.
+  const bid = regular ? null : juniorBid(s)
+  function toSum() {
+    K.go(item, bid && !item.near ? 'near' : 'sum', { now: null, near: !!bid })
+  }
+  const steps = { paper, floor, look, rest, near, sum: total }
   return steps[item.step]()
 
   function paper() {
@@ -4165,7 +4478,8 @@ function decisionsView(item) {
         '</div>' +
         (all
           ? K.small(
-              (last ? '화살표는 ' + (((last.turn + 2) % 12) + 1) + '월 모의고사와 비교한 거예요. ' : '') +
+              '점수는 그날 밤 집에서 채점해 본 거예요. 성적표에는 등급만 나와요. ' +
+                (last ? '화살표는 ' + (((last.turn + 2) % 12) + 1) + '월 모의고사와 비교한 거예요. ' : '') +
                 picks,
             ) +
             K.words(item, 'paper', L.said['paper' + mood], () =>
@@ -4429,13 +4743,16 @@ function decisionsView(item) {
         : { 논술: '글은 끝까지 썼어?', 실기: '실기 때 실수한 거 있어?' }[c.kind] ||
           '점수 맞춰서 쓴 거 아니었어?',
     }
+    // 한마디 거드는 건 처음 겪는 결과와 꼭 가고 싶던 곳, 마지막 한 장에서만이다. 나머지는 보고 넘어간다.
+    const speak = !n || wish || last || back
     return {
       state,
       number,
       tears: state === 'win' && back,
       child: T(child, extra),
       mate: mate ? T(mate, extra) : '',
-      words: words?.map((v) => ({ ...v, say: T(v.say, extra), then: T(v.then, extra) })),
+      words: speak ? words?.map((v) => ({ ...v, say: T(v.say, extra), then: T(v.then, extra) })) : null,
+      idle: speak && words ? 0 : (item.idle = (item.idle ?? -1) + 1),
     }
   }
   function look() {
@@ -4502,15 +4819,25 @@ function decisionsView(item) {
     }
     function tail() {
       const r = find(c.id),
-        next = item.order[item.at + 1]
+        next = item.order[item.at + 1],
+        left = item.order.length - item.at - 1,
+        wins = item.order.slice(0, item.at + 1).filter((v) => stateOf(v.id) === 'win').length
+      // 두 곳이 붙고 나면 하나씩 누르는 맛이 없다. 남은 봉투는 한꺼번에 열어도 된다.
       const forward = () =>
+        (left > 1 && wins > 1
+          ? btn(
+              '남은 ' + K.count[left] + ' 곳은 한꺼번에 연다',
+              () => {
+                K.hear('letter')
+                K.go(item, 'rest', { at: item.at + 1, now: null, shut: true })
+              },
+              'gold primary wide',
+            )
+          : '') +
         btn(
           next ? '다음 발표를 기다린다' : '봉투를 한데 모은다',
-          () =>
-            next
-              ? K.go(item, 'look', { at: item.at + 1, phase: 'before', now: null })
-              : K.go(item, 'sum', { now: null }),
-          'gold primary wide',
+          () => (next ? K.go(item, 'look', { at: item.at + 1, phase: 'before', now: null }) : toSum()),
+          left > 1 && wins > 1 ? 'text wide' : 'gold primary wide',
         )
       return (
         (item.now.mate ? '<p class="ad-did">' + item.now.mate + '</p>' : '') +
@@ -4521,7 +4848,9 @@ function decisionsView(item) {
               '이쯤 되니 할 말도 바닥났다. 그래도 아무도 먼저 자리를 뜨지 않았다.',
               '귤 한 봉지를 다 깠다. 누가 몇 개 먹었는지는 아무도 안 셌다.',
               '휴대폰 배터리가 9퍼센트 남았다. 다들 충전기 옆으로 자리를 옮겼다.',
-            ][item.at % 3] +
+              '{짝}이/가 식은 커피를 데워 왔다. 전자레인지 소리에 셋 다 고개를 들었다.',
+              '{아이}이/가 창을 닫고 다음 학교 창을 열었다. 이제는 접수증도 안 본다.',
+            ].map((v) => T(v))[(item.now.idle || 0) % 5] +
             '</p>' +
             K.foot(forward())) +
         '<details class="ad-more"><summary>점수 보기</summary>' +
@@ -4532,8 +4861,115 @@ function decisionsView(item) {
     }
   }
 
+  // 남은 봉투를 한꺼번에 여는 자리. 도장이 하나씩 차례로 찍힌다.
+  function rest() {
+    const list = item.order.slice(item.at),
+      won = list.filter((v) => stateOf(v.id) === 'win').length
+    show(
+      { place: 'living', who: 'family', face: item.shut ? 'cheer' : won ? 'cheer' : 'home', tone: 'smile' },
+      T('{이름}'),
+      T(
+        item.shut
+          ? '“나머지는 한 번에 볼래. 하나, 둘…” {아이}이/가 창을 다 띄워 놓았다. 셋을 세기 전에 {짝}이/가 눌렀다.'
+          : won
+            ? '“또 있어. 또 붙었어.” {아이}이/가 소파에서 일어났다 앉았다 했다. {짝}은/는 어느 학교 말이냐고 자꾸 되물었다.'
+            : '“나머지는 안 됐네. 괜찮아, 붙은 데 있잖아.” {아이}이/가 창을 하나씩 닫았다. 붙은 창은 그대로 뒀다.',
+      ),
+      '',
+      K.stay(item),
+    )
+    K.music('warm')
+    write(
+      K.head((regular ? '2월' : '12월') + ', 남은 발표', '한꺼번에 열었다') +
+        '<div class="ad-all ad-rest">' +
+        list
+          .map((v, i) => {
+            const state = stateOf(v.id),
+              r = find(v.id)
+            return (
+              '<div class="ad-row ' +
+              state +
+              (item.shut ? ' shut' : '') +
+              '" style="--n:' +
+              i +
+              '"><b>' +
+              colleges[v.id].title +
+              '</b><em>' +
+              (state === 'wait'
+                ? '예비 ' + Math.max(1, Math.ceil((r.cut - r.score) * 5)) + '번'
+                : K.seal[state]) +
+              '</em></div>'
+            )
+          })
+          .join('') +
+        '</div>' +
+        (item.shut ? '' : K.foot(btn('봉투를 한데 모은다', toSum, 'gold primary wide'))),
+    )
+    if (!item.shut) return
+    const rows = [...document.querySelectorAll('.ad-rest .ad-row')]
+    const open = () => {
+      if (s.queue[0] !== item || (!rows[0]?.isConnected && rows.length)) return
+      const row = rows.shift()
+      if (!row) {
+        item.shut = false
+        item.still = true
+        return render()
+      }
+      K.hear(row.classList.contains('win') ? 'good' : 'page')
+      row.classList.remove('shut')
+      setTimeout(open, K.still() ? 80 : 520)
+    }
+    setTimeout(open, K.still() ? 80 : 800)
+  }
+  // 따로 낸 노란 봉투. 4년제가 하나도 안 된 집에는 이 한 장이 전부다.
+  function near() {
+    const v = bid.place,
+      won = bid.state === 'win',
+      open = item.phase === 'opened',
+      alone = !s.offers.length
+    show(
+      {
+        place: open ? 'living' : 'kitchenNight',
+        who: 'family',
+        face: !open ? 'uneasy' : won ? 'cheer' : 'quiet',
+        tone: open && won ? (alone ? 'tears' : 'smile') : 'listen',
+      },
+      T('{이름}'),
+      T(
+        !open
+          ? '“노란 봉투도 오늘이야. 이건 {나}이/가 눌러 줘.” {아이}이/가 휴대폰을 내밀고 등을 돌렸다.'
+          : won
+            ? alone
+              ? '“나 붙은 데 있다.” {아이}이/가 작게 말하고, 한 번 더 크게 말했다. {짝}이/가 욕실에서 칫솔을 문 채로 나왔다.'
+              : '“여기도 붙었어. 그럼 나 고를 수 있는 거야?” {아이}이/가 종이에 학교 이름을 나란히 적었다.'
+            : '“노란 것도 안 됐네.” {아이}이/가 휴대폰을 엎었다. 담임 선생님한테서 문자가 먼저 와 있었다. ‘2월에 또 받아요. 같이 봐요.’',
+      ),
+      '',
+      K.stay(item),
+    )
+    K.music(!open ? 'wait' : won ? 'warm' : 'sad')
+    const code = 'J' + d.year + '-' + (1000 + Math.floor(roll(s, '전문대 번호' + v.key) * 9000))
+    write(
+      K.head('12월, 전문대 수시', '노란 봉투') +
+        (open
+          ? K.answerWindow(v, won ? 'win' : 'fail')
+          : K.askWindow(item, { ...v, id: v.key }, code, () => {
+              if (item.phase === 'opened') return
+              item.phase = 'opened'
+              item.still = true
+              K.hear(won ? 'success' : 'fail')
+              render()
+            })) +
+        (!open
+          ? ''
+          : won && alone
+            ? K.words(item, 'near', L.said.near, () => btn('봉투를 한데 모은다', toSum, 'gold primary wide'))
+            : K.foot(btn('봉투를 한데 모은다', toSum, 'gold primary wide'))),
+    )
+  }
+
   function total() {
-    const offers = s.offers.length,
+    const offers = s.offers.length + (bid?.state === 'win' ? 1 : 0),
       waits = s.outcomes.filter((r) => r.wait).length,
       applied = s.outcomes.length
     const line = offers
@@ -4560,39 +4996,56 @@ function decisionsView(item) {
       T(line),
     )
     K.music(offers ? 'warm' : 'winter')
-    const rows = s.outcomes
-      .map((r) => {
-        const state = stateOf(r.id),
-          why = closed(r)
-        const number = Math.max(1, Math.ceil((r.cut - r.score) * 5))
-        return (
-          '<div class="ad-row ' +
-          state +
+    const rows =
+      s.outcomes
+        .map((r) => {
+          const state = stateOf(r.id),
+            why = closed(r)
+          const number = Math.max(1, Math.ceil((r.cut - r.score) * 5))
+          return (
+            '<div class="ad-row ' +
+            state +
+            '"><b>' +
+            colleges[r.id].title +
+            '</b><em>' +
+            (state === 'wait' ? '예비 ' + number + '번' : state === 'out' ? '탈락' : K.seal[state]) +
+            '</em>' +
+            (why ? '<small>' + why + '</small>' : '') +
+            '</div>'
+          )
+        })
+        .join('') +
+      (bid
+        ? '<div class="ad-row ' +
+          (bid.state === 'win' ? 'win' : 'fail') +
           '"><b>' +
-          colleges[r.id].title +
+          bid.place.title +
           '</b><em>' +
-          (state === 'wait' ? '예비 ' + number + '번' : state === 'out' ? '탈락' : K.seal[state]) +
-          '</em>' +
-          (why ? '<small>' + why + '</small>' : '') +
-          '</div>'
-        )
-      })
-      .join('')
+          (bid.state === 'win' ? '합격' : '불합격') +
+          '</em><small>따로 낸 전문대 봉투</small></div>'
+        : '')
     const from = K.span(regular ? d.wait : d.call)
-    const tip = offers
-      ? '여러 곳에 붙어도 한 곳만 갈 수 있어요.' +
-        (regular
-          ? ''
-          : ' 수시에 붙으면 정시는 쓸 수 없어요. 더 좋은 곳에 갈 점수가 나와도 그래요. 그래서 사람들은 ‘수시 납치’라고 불러요.')
-      : waits
-        ? '붙은 사람이 다른 학교로 가면 예비 번호가 줄어요(추가 합격). ' + from + ' 연락이 와요.'
-        : regular
-          ? ''
-          : '1월에 수능 점수로 내는 원서가 세 장 더 있어요(정시).'
+    const tip =
+      !s.offers.length && juniorWon(s) && !regular
+        ? '전문대도 수시에 붙으면 올해 정시는 쓸 수 없어요. 입학할지는 2월 말 가족회의에서 정해요.'
+        : offers
+          ? '여러 곳에 붙어도 한 곳만 갈 수 있어요.' +
+            (regular
+              ? ''
+              : ' 수시에 붙으면 정시는 쓸 수 없어요. 더 좋은 곳에 갈 점수가 나와도 그래요. 그래서 사람들은 ‘수시 납치’라고 불러요.')
+          : waits
+            ? '붙은 사람이 다른 학교로 가면 예비 번호가 줄어요(추가 합격). ' + from + ' 연락이 와요.'
+            : regular
+              ? ''
+              : '1월에 수능 점수로 내는 원서가 세 장 더 있어요(정시).'
     write(
       K.head(
         regular ? '2월, 정시' : '12월, 수시',
-        applied > 1 ? '봉투를 한데 모았다' : applied ? '봉투는 한 장이었다' : '낸 원서가 없다',
+        applied + (bid ? 1 : 0) > 1
+          ? '봉투를 한데 모았다'
+          : applied || bid
+            ? '봉투는 한 장이었다'
+            : '낸 원서가 없다',
       ) +
         '<div class="ad-all">' +
         rows +
@@ -4600,7 +5053,7 @@ function decisionsView(item) {
         (tip ? noteBox(tip, 'tip') : '') +
         K.foot(
           btn(
-            offers
+            s.offers.length
               ? '어디로 갈지 이야기한다'
               : waits
                 ? '번호가 줄기를 기다린다'
@@ -4609,7 +5062,7 @@ function decisionsView(item) {
                   : '12월 달력으로 돌아간다',
             // 추가 합격 전화는 그 주가 와야 온다. 붙은 곳이 있으면 어디로 갈지부터 정한다.
             () =>
-              offers || !waits
+              s.offers.length || !waits
                 ? done({ kind: 'wait', regular, step: 'notice' })
                 : openLater({ kind: 'wait', regular, step: 'count', week: regular ? 2 : 3 }),
             'gold primary wide',
@@ -5608,8 +6061,11 @@ function endChoice() {
   if (item?.roads) return look()
   // 전문대는 2월 말까지 원서를 받는다. 여기도 고등학교는 졸업해야 간다.
   // 수시에 하나라도 붙은 아이는 등록하지 않아도 그해 정시와 추가 원서를 낼 수 없다. 전문대도 같다.
-  const early = s.admission === '수시' && s.offers.length > 0
-  const juniors = (!early && typeof juniorPlaces === 'function' && s.credits >= 192 && juniorPlaces(s)) || []
+  // 9월에 노란 봉투로 붙은 집은 그 학교 하나만 남고, 떨어진 집은 거기만 빼고 다시 고른다.
+  const won = s.credits >= 192 && juniorWon(s) ? juniorBid(s).place : null,
+    early = juniorWon(s) || (s.admission === '수시' && s.offers.length > 0)
+  const juniors =
+    early || s.credits < 192 ? [] : juniorPlaces(s).filter((v) => v.key !== juniorBid(s)?.place.key)
   if (item?.junior && juniors.length) return near()
   const like = c && c.field === mainTrack(s)
   show(
@@ -5623,11 +6079,13 @@ function endChoice() {
     T(
       like
         ? '“나 이거 배우고 싶다고 했던 거 기억나?” {아이}이/가 물었다. 그때 나는 설거지를 하면서 “응” 했다. 듣고는 있었다.'
-        : c
-          ? '“가 보긴 할게. 가서 다른 게 하고 싶어지면 그때 말해도 돼?” 된다고 했다. 대답이 너무 빨랐는지 한 번 더 물었다.'
-          : s.스트레스 > 55
-            ? '“이걸 한 해 더 할 수 있을지 모르겠어.” {아이}이/가 국에 밥을 말았다. 그 말을 하려고 국이 다 식을 때까지 앉아 있었나 보다.'
-            : '“다른 길도 좀 보고 싶어.” {아이}이/가 휴대폰에 저장해 둔 글을 보여 줬다. 대학에 안 간 사람들 얘기가 열아홉 개였다. 언제부터 모았는지는 묻지 못했다.',
+        : won && !c
+          ? '“실습복은 학교에서 준대. 신발만 사면 돼.” {아이}이/가 입학 안내문을 냉장고에 붙였다. 자석이 모자라서 배달 책자 것을 뺐다.'
+          : c
+            ? '“가 보긴 할게. 가서 다른 게 하고 싶어지면 그때 말해도 돼?” 된다고 했다. 대답이 너무 빨랐는지 한 번 더 물었다.'
+            : s.스트레스 > 55
+              ? '“이걸 한 해 더 할 수 있을지 모르겠어.” {아이}이/가 국에 밥을 말았다. 그 말을 하려고 국이 다 식을 때까지 앉아 있었나 보다.'
+              : '“다른 길도 좀 보고 싶어.” {아이}이/가 휴대폰에 저장해 둔 글을 보여 줬다. 대학에 안 간 사람들 얘기가 열아홉 개였다. 언제부터 모았는지는 묻지 못했다.',
     ),
   )
   K.music('winter')
@@ -5649,9 +6107,18 @@ function endChoice() {
       off,
     )
   const paths = () =>
-    (c
-      ? path('go', T('{대학}에 간다', { 대학: c.school }), bill, enter, !ready)
-      : juniors.length
+    (c ? path('go', T('{대학}에 간다', { 대학: c.school }), bill, enter, !ready) : '') +
+    (won
+      ? path(
+          'near',
+          T('{대학}에 간다', { 대학: won.school }),
+          [
+            won.major + ', ' + won.years + '년 과정이에요.',
+            c ? '잡아 둔 ' + c.school + ' 자리는 포기하게 돼요.' : nearBill(),
+          ],
+          enterNear,
+        )
+      : !c && juniors.length
         ? path(
             'near',
             '전문대에 간다',
@@ -5682,7 +6149,18 @@ function endChoice() {
         ),
     )
   // 갈 곳이 있는 집은 그 얘기부터 한다. 다른 길은 먼저 말을 꺼낸 집에서만 펼친다.
-  const settled = ready && item?.kind === 'end' && !item.more
+  const settled = (ready || (won && !c)) && item?.kind === 'end' && !item.more
+  function nearBill() {
+    return K.costLine(won) + (s.현금 < K.costMost(won) ? ' ' + purseLine() : '')
+  }
+  function enterNear() {
+    ask(
+      T('{학과}으로/로 정할까요?', { 학과: won.title }),
+      T('{아이}은/는 3월에 입학해요. 우리 가족의 이야기도 여기서 끝나요.'),
+      () => end(-1, won),
+      '입학한다',
+    )
+  }
   const bill = ready
     ? [
         (cost.local
@@ -5705,13 +6183,13 @@ function endChoice() {
       '입학한다',
     )
   write(
-    K.head('2월, 마지막 가족회의', c ? c.title : '봄에 무엇을 할까') +
+    K.head('2월, 마지막 가족회의', c ? c.title : won ? won.title : '봄에 무엇을 할까') +
       K.visit() +
       (settled
         ? '<p class="ad-did">' +
-          bill.filter(Boolean).join('<br>') +
+          (c ? bill.filter(Boolean).join('<br>') : nearBill()) +
           '</p>' +
-          btn(T('{대학}에 간다', { 대학: c.school }), enter, 'gold primary wide') +
+          btn(T('{대학}에 간다', { 대학: (c || won).school }), c ? enter : enterNear, 'gold primary wide') +
           btn(
             '다른 길도 이야기해 본다',
             () => {
@@ -5762,7 +6240,9 @@ function endChoice() {
     K.music('winter')
     write(
       K.head('2월 말까지 원서를 받아요', '어느 학과가 좋을까') +
-        (juniors.every((v) => offerCosts(s, v).local) ? K.small('세 곳 모두 집에서 다녀요.') : '') +
+        (juniors.every((v) => offerCosts(s, v).local)
+          ? K.small(K.count[juniors.length] + ' 곳 모두 집에서 다녀요.')
+          : '') +
         stack(
           juniors
             .map((v) =>

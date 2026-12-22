@@ -190,6 +190,27 @@
 .snap.drop {
   animation: snapDrop 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
 }
+/* 낮은 노트북. 사진 셋과 냉장고 문 닫는 버튼까지 한 화면에 든다. */
+@media (min-width: 811px) and (max-height: 740px) {
+  #paper:has(.snapPick, .snap.drop) :is(h1, p) {
+    margin-block: 4px;
+  }
+  .snapPick {
+    gap: 8px;
+    margin: 8px 0;
+  }
+  .snapPick button.snapCard {
+    padding: 6px 9px;
+  }
+  .snapCard em {
+    -webkit-line-clamp: 2;
+  }
+  .snap.big.drop {
+    max-width: 232px;
+    margin: 16px auto 10px;
+    padding: 9px 9px 10px;
+  }
+}
 /* 휴대폰은 움직이는 동안 삐져나온 폭만큼 화면 전체를 줄여 버린다. 종이 밖으로 나간 부분은 잘라 낸다. */
 #paper:has(.snap.drop),
 .finPaper {
@@ -1080,6 +1101,17 @@ button.finTurn small {
   font-family: Gal, monospace;
   font-size: 12px;
 }
+/* 그때 안 한 것. 사진 밑에 작게 지나간다 */
+.finRoll .skipped {
+  margin-top: 16px;
+  color: #c9bfd8;
+}
+.finRoll .skipped small {
+  display: block;
+  color: #a99fc0;
+  font-family: Gal, monospace;
+  font-size: 12px;
+}
 .finRoll .fine {
   margin-block: 0 90px;
   color: #c9bfd8;
@@ -1284,6 +1316,30 @@ dialog:has(.bookWide) {
 }
 .bookPages h3 {
   margin: 20px 0 8px;
+}
+/* 앨범 뒤쪽. 연필로 적어 둔 줄 */
+.finPassed {
+  margin: 0 0 14px;
+  padding: 2px 14px 4px;
+  list-style: none;
+  color: #54414f;
+  background: #fff6df;
+  border-left: 4px solid #d4ae85;
+}
+.finPassed li {
+  padding: 8px 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.finPassed li + li {
+  border-top: 1px dashed #d4ae85;
+}
+.finPassed b {
+  margin-right: 8px;
+  font:
+    700 13px/1.4 Gal,
+    monospace;
+  color: #8d5a35;
 }
 .bookPages .entry {
   padding-bottom: 0;

@@ -11,6 +11,8 @@ const {
   keepsakesPanel,
   heightMark,
   doorFrame,
+  passedLines,
+  promiseLine,
 } = (() => {
   const stageOf = (grade) => (grade < 4 ? 0 : grade < 7 ? 1 : 2)
   const spread = (s) => (s.신뢰 >= 64 ? 'warm' : s.신뢰 >= 42 ? 'plain' : 'cold')
@@ -118,13 +120,21 @@ const {
 
   // 학원 등록이나 학교 배정처럼 앨범에는 남아도 두고두고 꺼내 볼 날은 아닌 것. 다른 사진이 없을 때만 내놓는다.
   const paperwork = /특강|배정$|원서|모의고사|수행평가|등록|^내년에 들을/
+  // 짝에게 맡긴 일에는 예전에 ‘남편이 골랐다: ’가 앞에 붙었다. 내가 한 말이 아니니 내 말로 꺼내지 않는다.
+  const theirs = /^\S+ 골랐다: /
   // 일지에는 '고른 말 → 벌어진 일'로 적힌다. 사진 밑에는 벌어진 일만 쓰고, 내가 한 말은 편지와 자막에서 다시 꺼낸다.
   function photoRecord(r) {
     const text = String(r.body || ''),
       at = text.indexOf(' → '),
       dull = paperwork.test(r.title) ? { dull: true } : {}
-    if (at < 0) return { ...r, ...dull }
+    // 고쳐지기 전에 냉장고에 붙은 사진에는 짝의 말이 내 말로 적혀 있다.
+    if (theirs.test(r.said || r.did || '')) {
+      const { said, did, ...rest } = r
+      return photoRecord(rest)
+    }
+    if (at < 0) return { ...r, ...dull, body: text.replace(theirs, '') }
     const chosen = text.slice(0, at)
+    if (theirs.test(chosen)) return { ...r, ...dull, body: text.slice(at + 3) }
     return { ...r, ...dull, body: text.slice(at + 3), [/다$/.test(chosen) ? 'did' : 'said']: chosen }
   }
 
@@ -171,6 +181,36 @@ const {
   function slim(r) {
     const { turn, title, body, place, said, who, face } = photoRecord(r)
     return { turn, title, body, place, who, face, ...(said && withChild.has(who) ? { said } : {}) }
+  }
+
+  // 그 계절에만 있던 카드를 그냥 보낸 일. 한 줄은 카드를 만든 once.js 에 적혀 있다.
+  function passedLines(s) {
+    if (typeof onceDirs === 'undefined') return []
+    return (s.passedBy || []).flatMap(({ key, turn }) => {
+      const missed = onceDirs.find((d) => d.key === key)?.missed,
+        text = typeof missed === 'function' ? missed({ ...s, turn }) : missed
+      return text
+        ? [{ grade: Math.floor(turn / 12), when: `${grades[Math.floor(turn / 12)]} ${seasons[seasonOf({ turn })]}`, text: tell(s, text) }]
+        : []
+    })
+  }
+  // 점수를 걸고 아이와 한 약속. 몇 번 지켰고, 못 지킨 날 내가 몇 번 봐줬나.
+  const times = (n) => (['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉'][n] || n) + ' 번'
+  function promiseLine(s) {
+    const all = s.betLog || [],
+      won = all.filter((r) => r.won).length,
+      lost = all.length - won,
+      eased = all.filter((r) => !r.won && r.forgave).length
+    if (!all.length) return ''
+    const kept = !won ? '한 번도 못 지켰다' : !lost ? '다 지켰다' : `${times(won)} 지켰다`
+    const mine = !lost
+      ? ''
+      : !eased
+        ? ' 못 지킨 날에 봐준 적은 없다.'
+        : eased === lost
+          ? ' 못 지킨 날은 내가 다 봐줬다.'
+          : ` 못 지킨 날 가운데 ${times(eased)}은 내가 봐줬다.`
+    return tell(s, `시험 점수를 걸고 약속을 ${times(all.length)} 했다. {아이}이/가 ${kept}.${mine}`)
   }
 
   // 한 해를 봄, 여름, 겨울로 나눠 하나씩 고른다. 앨범에 남은 일이 먼저고 모자라면 그해 일지에서 채운다.
@@ -583,5 +623,7 @@ const {
     keepsakesPanel,
     heightMark,
     doorFrame,
+    passedLines,
+    promiseLine,
   }
 })()

@@ -964,7 +964,7 @@ test('짝에게 맡긴 일: 글이 따로 있는 작은 일만 맡기고, 그날
       p = x?.pick[row.pick]
     assert(p, id + ' 보기가 없다')
     assert(!x.big && !x.crisis, id + ' 큰일은 맡기지 않는다')
-    for (const k of ['next', 'risk', 'board', 'mini', 'goal']) assert(p[k] == null, `${id} ${k} 가 붙은 보기는 맡기지 않는다`)
+    for (const k of ['risk', 'board', 'mini', 'goal']) assert(p[k] == null, `${id} ${k} 가 붙은 보기는 맡기지 않는다`)
     assert(row.what && row.did, id)
   }
   const id = 'a-snack-tab',
@@ -994,6 +994,36 @@ test('빚이 한도를 한참 넘기면 집주인이 전화하고, 월세가 더
   e.relocate(s, 0, true)
   assert.equal(s.area, 0)
   assert(s.현금 >= 0)
+})
+test('대학 통장: 다달이 들어가고, 모자란 달은 거르고, 졸업하면 첫 등록금을 낸다', () => {
+  const s = at(37, 9)
+  s.fund = null
+  s.대학통장 = 0
+  s.현금 = 1000
+  e.openFund(s, 10)
+  const plain = e.monthMoney(s, true)
+  assert(plain.rows.some(([k, v]) => k === '대학 통장에 넣기' && v === -10))
+  e.closeMonth(s)
+  assert.equal(s.대학통장, 10)
+  s.현금 = -900
+  s.turn++
+  e.closeMonth(s)
+  same([s.대학통장, s.fund.missed], [10, 1], '살림 통장이 마이너스인 달은 못 넣는다')
+  e.fundMoved(s, e.applyEffects(s, '대학통장-400'), '급한 일')
+  assert.equal(s.대학통장, 0, '든 것보다 더 꺼낼 수는 없다')
+  // 붙은 학교에 낼 돈은 대학 통장, 살림 통장, 대출 차례로 나간다.
+  s.turn = 119
+  s.registered = 0
+  const need = e.offerCosts(s, e.colleges[0]).need,
+    debt = s.debt
+  s.대학통장 = 100
+  e.fundBook(s, 100, '모은 돈', 'back')
+  s.현금 = 50
+  const paid = e.payFirstTuition(s)
+  same([paid.from, paid.cash, paid.loan], [100, 50, need - 150])
+  same([s.대학통장, s.현금, s.debt], [0, 0, debt + need - 150])
+  const rows = e.fundRows(s)
+  assert.equal(rows.at(-1).have, 0, '통장에 찍힌 마지막 줄이 남은 돈과 같다')
 })
 test('저장했다가 다시 열어도 앞날이 같다', () => {
   for (const turn of [24, 47, 83, 113, 118]) {

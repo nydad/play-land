@@ -13,6 +13,7 @@
     "test:flow": "node tests/flow.mjs",
     "test:balance": "node tests/balance.mjs",
     "test:smoke": "node tests/smoke.mjs",
+    "test:keep": "node tests/keep.mjs",
     "test:ends": "node tests/smoke.mjs 4 --from 고3-11 --end 전문대 --seconds 90 && node tests/smoke.mjs 4 --from 고3-11 --end 빈손 --seconds 90 && node tests/smoke.mjs 5 --from 고3-2 --end 재수 --seconds 90 && node tests/smoke.mjs 5 --from 재수-11 --seconds 90",
     "test:unused": "node tests/names.mjs --unused",
     "test:screens": "node tests/screens.mjs --seconds 600 && node tests/screens.mjs --tasks --seconds 600"

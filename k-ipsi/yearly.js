@@ -1,6 +1,17 @@
 'use strict'
 // 해마다 한 번씩 오는 일. 여름방학, 남들 앞에 서는 날, 이사, 그리고 무대 위에 잠깐 떴다 사라지는 종이.
-const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, noteSlip, heightSlip } = (() => {
+const {
+  holidayView,
+  summerView,
+  stageFormView,
+  stageDayView,
+  moveView,
+  yearCard,
+  monthSlip,
+  examSlip,
+  noteSlip,
+  heightSlip,
+} = (() => {
   // ── 함께 쓰는 도우미 ──────────────────────────────────
   // 다른 담당의 함수가 아직 없어도 화면은 열린다.
   const sound = (name) => typeof sfx === 'function' && sfx(name)
@@ -122,6 +133,56 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       face: 'giggle',
     },
   ]
+  // 고른 날에 아이가 하는 말과 내 대답. 다녀온 얘기는 8월 넷째 주 사진(summerView)에서 한다. 초·중·고 순서다.
+  const setOff = [
+    [
+      [
+        '내일부터 나 깨우는 사람은 벌금이야. 천 원.',
+        '알람 다 지웠어. 개학 날 거는 {나}이/가 걸어 줘.',
+        '나 찾지 마. 어차피 방에 있을 거야.',
+      ],
+      '“알았어, 푹 자.”',
+    ],
+    [
+      ['준비물에 ‘밝은 미소’라고 쓰여 있어. 이건 어디서 사?', '셔틀에 나보다 큰 애가 없어. 선생님인 척하고 탈래.'],
+      '“잘 다녀와.”',
+    ],
+    [
+      [
+        '도시락 가방이 왜 두 개야? …저녁도 거기서 먹어?',
+        '방학식 끝나자마자 특강이 어디 있어. 나 방학 두 시간 했어.',
+        '갔다 올게. 개학하면 봐.',
+      ],
+      '“잘 다녀와.”',
+    ],
+    [
+      ['여권 사진이 나 안 닮았다고 하면 어떡해? 앞머리가 다른데.', '2주야, 2주. …{나}, 지금 우는 거 아니지?'],
+      '“도착하면 전화해.”',
+    ],
+    [
+      [
+        '나 창문 쪽! 튜브는 내가 안고 탈게.',
+        '이어폰 챙겼어. 둘이 길 찾다가 싸우면 끼려고.',
+        '수영복이 중학교 때 거야. 나는 발만 담글래.',
+      ],
+      '“자, 출발!”',
+    ],
+    [
+      [
+        '할머니가 뭐 먹고 싶냐고 전화했어. 다섯 개 말했는데 다 해 준대.',
+        '할머니 댁 와이파이 되지? …되지?',
+      ],
+      '“자, 출발!”',
+    ],
+    [
+      [
+        '수영 모자 어디 있어? 나 집에서부터 쓰고 갈래.',
+        '열람실 자리 맡으려면 일곱 시에 가야 된대. 그냥 서서 볼래.',
+        '아침엔 수영, 낮엔 도서관. 계획은 진짜 완벽해.',
+      ],
+      '“잘 다녀와.”',
+    ],
+  ]
   // 사진 밑에 붙는 뒷이야기. 초·중·고 순서이고, 두 개뿐이면 돌려 쓴다.
   const aftermath = [
     [
@@ -180,7 +241,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       .map(({ kind, turn }) => `<i>${pic(summerPlace(kind))}<b>${grades[year({ turn })]}</b></i>`)
       .join('')}</span>`
   function holidayView(item = {}) {
-    if (item.taken) return holidayPhoto(item)
+    if (item.taken) return leaveView(item)
     enter('fridge', { place: 'fridge', who: 'child', face: 'cheer' })
     write(
       `<div class="yr-top">${say('child', 'giggle', narrow() ? 52 : 72, summerAsk[year(s)] || summerAsk[8])}${summerWall()}` +
@@ -217,14 +278,35 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     door.dataset.gone = '1'
     door.querySelectorAll('.yr-flyer').forEach((c, k) => c.classList.add(k === n ? 'yr-took' : 'yr-fell'))
     sound('pick')
-    later(still() ? 0 : 620, () => holidayPhoto(item))
+    later(still() ? 0 : 620, () => leaveView(item))
   }
-  function holidayPhoto(item) {
-    const r = item.taken,
-      look = summers[r.i] || {},
+  // 떠나는 날. 고른 전단지만 냉장고에 남고, 그 옆 쪽지에 아이의 한마디와 방학 동안 달라질 것이 적힌다.
+  function leaveView(item) {
+    const { i, title, moved } = item.taken,
+      look = summers[i] || {},
+      [lines, answer] = setOff[i] || [['방학이다!'], '“그래, 방학이다.”'],
+      sofar = pastSummers().filter((h) => h.kind === i).length
+    enter('fridge', { place: 'fridge', who: 'child', face: 'cheer' })
+    write(
+      `<div class="yr-leave"><div class="yr-ticket"><i class="yr-magnet"></i>${pic(summerPlace(i))}` +
+        `<b>${title}</b><small>${grades[year(s)]} 여름</small><em>방학<br>시작</em></div>` +
+        `<div class="yr-bye"><div class="yr-said">${face('child', look.face === 'sleepy' ? 'sulky' : 'giggle', narrow() ? 56 : 72)}` +
+        `<q>“${tell(s, lines[Math.min(lines.length - 1, Math.max(level(), sofar ? 1 : 0))])}”</q></div>` +
+        `<p>방학 동안 이렇게 달라져요</p>${movedRow(moved)}` +
+        `${btn(answer, () => done(), 'yr-go')}</div></div>`,
+    )
+    later(180, () => sound('whoosh'))
+  }
+  // 8월 넷째 주, 다녀온 사진. 앨범에 끼우는 셈은 calendar.js 의 endHoliday 가 한 번만 한다.
+  function summerView(item = {}) {
+    const r = typeof endHoliday === 'function' ? endHoliday(s) : null
+    if (!r) return done()
+    save()
+    const look = summers[r.i] || {},
       lines = aftermath[r.i] || [''],
       // 같은 여름을 두 번 보내도 뒷이야기는 다르다.
-      nth = level() + pastSummers().filter((h) => h.kind === r.i && stage(h) === stage(s)).length
+      nth =
+        level() + pastSummers().filter((h) => h.kind === r.i && h.turn < s.turn - 1 && stage(h) === stage(s)).length
     enter('photo', {
       place: summerPlace(r.i),
       who: look.who || 'child',
@@ -235,7 +317,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     $('caption').innerHTML =
       `<div class="yr-said">${face('child', look.face || 'cheer', narrow() ? 52 : 64)}<q>${r.text}</q></div>` +
       `<p>${quote(tell(s, lines[nth % lines.length]))}</p>`
-    $('under').innerHTML = movedRow(r.moved) + btn(sign('album', 22) + '앨범에 끼우기', () => done(), 'yr-go')
+    $('under').innerHTML = btn(sign('album', 22) + '앨범에 끼우기', () => done(), 'yr-go')
     later(180, () => sound('tick'))
   }
 
@@ -290,7 +372,6 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       hush: '끝났다. 교실이 조용하다. 다음 순서인 ‘내가 만든 의자’가 혼자 삐걱했다.',
     },
     5: {
-      ago: 3,
       paper:
         '밤 열 시에 방문 밑으로 종이가 한 장 나왔다. 축제 신청서였다. 맨 아래에 연필로 쓰여 있었다. ‘골라 줘. 들어오지는 말고.’',
       at: 'shutDoor',
@@ -514,28 +595,42 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     '해 볼 만해요': [2, 'school', ['연습하면 될 것 같은데.', '망해도 놀리지 마.', '이거면 뭐, 해 볼게.']],
     '많이 떨고 있어요': [1, 'uneasy', ['벌써 배 아파.', '이거 하면 {나}은/는 오지 마.', '…나 진짜 이거 해?']],
   }
+  // 신청서는 9월 첫째 주에 오고 무대는 10월에 선다. 그 사이 저녁에 무엇을 시켰는지가 그대로 연습이 된다.
+  const signedAct = (day) => {
+    const kept = s.flags.stagePick
+    return kept && Math.floor(kept.turn / 12) === year(s) && day.acts.find((a) => a.key === kept.key)
+  }
+  function stageFormView(item = {}) {
+    const day = stageDayOf(s)
+    if (!day) return done()
+    const act = signedAct(day)
+    return act ? pinnedForm(day, act) : formView(item, day)
+  }
   function stageDayView(item = {}) {
     const day = stageDayOf(s)
     if (!day) return done()
     artLoad([kidMini(), ...cast])
     // 무대 그림을 줄 맨 앞에 세운다. 순서지 옆 사진이 열릴 때 이미 와 있어야 한다.
     photo.css(setOf().place, s)
-    if (!item.show) return formView(item, day)
-    return item.show.shot ? bowView(item, day) : dayView(item, day)
+    if (item.show) return item.show.shot ? bowView(item, day) : dayView(item, day)
+    const act = signedAct(day)
+    // 9월에 신청서를 못 받은 집(고1부터 시작했거나 예전에 저장한 집)은 이날 그때로 잠깐 돌아가 고른다.
+    if (!act) return formView(item, day)
+    return goOn(item, day, act) ? homeView(item, day) : done()
   }
-  // 식탁에 놓인 신청서. 무대까지 두 달이 남은 때로 잠깐 돌아간다.
+  // 식탁에 놓인 신청서
   function formView(item, day) {
-    const fall = fallOf(day)
-    const ago = fall.ago || 2
+    const fall = fallOf(day),
+      late = month(s) === 10
     enter(
       'form',
       {
         place: fall.at || 'living',
         who: fall.who || 'child',
         face: ['cheer', 'school', 'school'][level()],
-        turn: s.turn - ago,
+        turn: s.turn - late,
       },
-      months[ago] + ' 달 전',
+      grades[year(s)] + ' 9월 첫째 주',
     )
     $('caption').innerHTML = `<p>${quote(tell(s, fall.paper))}</p>${wall()}`
     write(
@@ -588,18 +683,49 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       'yr-act',
     )
   }
-  function signUp(item, day, act, n) {
-    if (item.show) return
+  // 결과는 무대에 서는 날 정해진다. 부모석은 보는 사람의 몫이고, 도중에 창을 닫아도 무대에 두 번 서지 않는다.
+  function goOn(item, day, act) {
     const r = playStage(s, act.key)
-    if (!r) return done()
-    // 결과는 여기서 정해진다. 부모석은 보는 사람의 몫이고, 도중에 창을 닫아도 무대에 두 번 서지 않는다.
+    if (!r) return false
     item.show = { ...r, key: act.key, act: tell(s, act.name), flair: flairOf(act) }
+    save()
+    return true
+  }
+  function signUp(item, day, act, n) {
+    if (item.show || signedAct(day)) return
+    const late = month(s) === 10
+    s.flags.stagePick = { turn: s.turn, key: act.key }
+    if (late && !goOn(item, day, act)) return done()
     save()
     $('paper')
       .querySelectorAll('.yr-act')
       .forEach((card, k) => card.classList.add(k === n ? 'yr-signed' : 'yr-passed'))
     sound('stamp')
-    later(still() ? 0 : 780, () => homeView(item, day))
+    later(still() ? 0 : 780, () => (late ? homeView(item, day) : pinnedForm(day, act)))
+  }
+  // 고른 신청서는 냉장고로 간다. 무대가 언제인지, 그때까지 무엇을 하면 덜 떠는지 여기서 알려 준다.
+  function pinnedForm(day, act) {
+    const fall = fallOf(day),
+      week = weekNames[scheduledTasks(s, s.turn + 1).find((t) => t.kind === 'stageday')?.week ?? 3],
+      way = act.hob
+        ? `그때까지 ‘일주일 저녁’에 ${particleOn(hobbies[act.hob][0])} 넣어 두면 덜 떨어요.`
+        : skills.includes(act.stat)
+          ? `그때까지 ${subjectName(skills.indexOf(act.stat))} 실력이 오르면 덜 떨어요.`
+          : '너무 지친 채로 서지 않게만 해 주면 돼요.'
+    enter(
+      'form',
+      { place: fall.at || 'living', who: fall.who || 'child', face: ['cheer', 'school', 'school'][level()] },
+      grades[year(s)] + ' 9월 첫째 주',
+    )
+    $('caption').innerHTML = `<p>${quote(tell(s, fall.paper))}</p>${wall()}`
+    write(
+      `<div class="yr-form yr-done"><h1>${tell(s, day.name)} 신청서</h1>` +
+        actCard(act, 0, () => {}).replace('yr-act', 'yr-act yr-signed') +
+        `<p class="yr-next"><b>무대는 10월 ${week}예요</b><span>${way}</span></p>` +
+        btn('냉장고에 붙이기', () => done(), 'yr-go') +
+        '</div>',
+    )
+    squeeze()
   }
   function homeView(item, day) {
     const [text, go, place, who, look] = rehearsals[item.show.key] || []
@@ -3111,6 +3237,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
 
   // ── 떴다 사라지는 종이 ────────────────────────────────
   function monthSlip(m) {
+    if (m.small) return cashLine(m)
     const now = month(m),
       only = typeof yearlyBills !== 'undefined' && yearlyBills[now],
       rows = m.rows || [],
@@ -3121,21 +3248,26 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       more = extra.length && `${extraName} ${comma(sum(extra.map(([, v]) => v)))}만 포함`
     // 나간 돈을 덩어리로 나눈다. 빠듯한 집은 학원비가 아니라 월세가 범인일 때가 많다.
     const rent = cost('월세와 관리비'),
+      living = cost('생활비'),
       lesson = (m.tuition || 0) + (m.repeat || 0),
+      fees = cost('고등학교 등록금'),
       debt = cost('대출 갚기') + cost('이자'),
       // ‘설날 세뱃돈과 차례상’은 칸이 좁아 ‘설날’만 적는다.
       extraBill = only ? [only[0].split(/과 |와 | 세뱃| 차례/)[0], only[1]] : ['', 0]
     const parts = [
       ['월세', rent],
-      ['생활비', m.spent - rent - lesson - debt - extraBill[1]],
+      // 생활비는 동네를 고를 때 본 그 숫자다. 취미와 차비를 섞으면 첫 달부터 다른 돈이 된다.
+      ['생활비', living],
       ['학원비', lesson],
+      ['등록금', fees],
+      ['취미와 차비', m.spent - rent - living - lesson - fees - debt - extraBill[1]],
       ['빚 갚기', debt],
       extraBill,
     ].filter(([k, v]) => v || k === '학원비')
     const part = ([k, v]) => `<li><small>${k}</small><b>${v ? comma(v) + '만' : '0원'}</b></li>`
     const line = (name, n, cls = '') => `<p class="${cls}"><span>${name}</span><b>${signed(n)}</b></p>`
     return (
-      `<div class="yr-slip yr-cash"><h3>${now}월 가계부</h3>` +
+      `<div class="yr-slip yr-cash" data-n="${parts.length}"><h3>${now}월 가계부</h3>` +
       line(`들어온 돈${more ? ` <small>${more}</small>` : ''}`, m.income) +
       line('나간 돈', -m.spent) +
       (rows.length ? `<ul>${parts.map(part).join('')}</ul>` : '') +
@@ -3143,7 +3275,17 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       '</div>'
     )
   }
+  // 별일 없는 달의 가계부는 한 줄이면 된다. 큰 것은 flow.js 가 달라진 달에만 편다.
+  function cashLine(m) {
+    const n = Math.round(m.net),
+      word = n > 0 ? '남았다' : n < 0 ? '모자랐다' : '딱 맞게 썼다'
+    return (
+      `<div class="yr-slip yr-line-slip" data-n="${Math.sign(n)}">${sign('현금', 22)}<p>${month(m)}월, ` +
+      `${n ? `<b>${comma(n)}만 원</b> ${word}` : `<b>${word}</b>`}</p></div>`
+    )
+  }
   // 지난번과의 차이는 점수 아래에 도장으로 하나씩 찍히고, 많이 움직였으면 큰 도장이 마지막에 찍힌다.
+  // 시험은 지난 시험과, 학기말 성적표는 지난 학기와 견준다. 무엇과 견줬는지(slip.than)를 안 적으면 앞뒤가 안 맞아 보인다.
   function examSlip(slip) {
     const gap = Math.round(slip.diff || 0),
       seal =
@@ -3152,17 +3294,25 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     const mark = (d, i) =>
       d
         ? `<em class="yr-${d > 0 ? 'up' : 'down'}" style="--i:${i}">${d > 0 ? '▲' : '▼'}${round(Math.abs(d))}</em>`
-        : '<em></em>'
+        : ''
+    const than = gap && slip.than ? `<small>${slip.than}</small>` : ''
     return (
       `<div class="yr-slip yr-exam"><h3>${slip.name || '성적표'}</h3>` +
       (slip.mean == null
         ? ''
-        : `<p class="yr-mean">평균 <b>${Math.round(slip.mean)}</b>${mark(gap, rows.length)}</p>`) +
+        : `<p class="yr-mean">평균 <b>${Math.round(slip.mean)}</b><span>${mark(gap, rows.length)}${than}</span></p>`) +
       (seal ? `<i class="yr-ink"${gap < 0 || slip.mean < 50 ? ' data-low' : ''}>${seal}</i>` : '') +
       `<ul>${rows
         .map((r, i) => {
           const sub = typeof r.sub === 'number' ? subjectName(r.sub) : r.sub
-          return `<li><span>${sub}</span><b>${r.score}</b><small>${String(r.grade ?? '').replace('쯤', '')}</small>${mark(r.diff, i)}</li>`
+          // 시험은 그대로인데 성적이 내린 까닭이 수행평가인 때가 많다.
+          const parts =
+            r.paper != null && r.work != null
+              ? `<small class="yr-parts">시험 ${Math.round(r.paper)}<br>수행 ${Math.round(r.work)}</small>`
+              : ''
+          // 등급은 과목 이름 옆에, 오르내린 점수는 점수 옆에 적는다. 줄이 늘면 낮은 그림 밖으로 종이가 잘린다.
+          const grade = r.grade ? ` <small>${String(r.grade).replace('쯤', '')}</small>` : ''
+          return `<li><span>${sub}${grade}</span><p><b>${r.score}</b>${mark(r.diff, i)}</p>${parts}</li>`
         })
         .join('')}</ul>${slip.line ? `<p class="yr-tail">${quote(slip.line)}</p>` : ''}</div>`
     )
@@ -3174,5 +3324,16 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     (slip.diff > 0 ? `<em class="yr-up" style="--i:1">▲${slip.diff}</em>` : '') +
     `</p>${slip.line ? `<p>${quote(slip.line)}</p>` : ''}</div></div>`
 
-  return { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, noteSlip, heightSlip }
+  return {
+    holidayView,
+    summerView,
+    stageFormView,
+    stageDayView,
+    moveView,
+    yearCard,
+    monthSlip,
+    examSlip,
+    noteSlip,
+    heightSlip,
+  }
 })()

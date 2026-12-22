@@ -19,6 +19,7 @@ function storyBook() {
     typeof storiesZ === 'undefined' ? [] : storiesZ,
     // 이번 계절에만 고를 수 있던 카드의 뒷이야기(once.js)
     typeof storiesOnce === 'undefined' ? [] : storiesOnce,
+    typeof storiesFund === 'undefined' ? [] : storiesFund,
   ].flat()
   const book = { all: new Map(), fixed: new Map(), pool: [] }
   for (const e of packs) {
@@ -491,9 +492,12 @@ const statOwner = {
   정보: 'me',
   배우자: 'partner',
   현금: 'home',
+  대학통장: 'home',
 }
+const moneyKeys = ['현금', '대학통장']
 const statSteps = {
   현금: [20, 80],
+  대학통장: [50, 200],
   국어: [2, 3],
   수학: [2, 3],
   영어: [2, 3],
@@ -507,7 +511,7 @@ function effectChips(s, fx) {
   return [...total].map(([key, raw]) => {
     // 거의 꽉 찼거나 바닥난 수치는 실제로 움직이는 만큼만 그린다.
     const soft = soften(s, key, raw),
-      free = key === '현금' || interestNames.includes(key) || s[key] == null,
+      free = moneyKeys.includes(key) || interestNames.includes(key) || s[key] == null,
       real = free ? soft : Math.round(limit(s[key] + soft) - s[key]),
       n = real || Math.sign(soft)
     const size = Math.abs(n),
@@ -520,7 +524,7 @@ function effectChips(s, fx) {
       level: size >= big ? 3 : size >= mid ? 2 : 1,
       up: n > 0,
       good: badWhenHigh.includes(key) ? n < 0 : n > 0,
-      text: key === '현금' ? (n > 0 ? '+' : '−') + size + '만' : '',
+      text: moneyKeys.includes(key) ? (n > 0 ? '+' : '−') + size + '만' : '',
     }
   })
 }
@@ -722,11 +726,14 @@ function rulesOf(s) {
 function addRule(s, id, pick) {
   const row = ruleRow(id, pick)
   if (!row) return null
-  s.rules = [
-    ...(s.rules || []).filter((r) => r.id !== id),
-    { id, pick, from: s.turn, until: s.turn + row.months - 1 },
-  ].slice(-3)
-  return { say: tell(s, row.rule), months: row.months }
+  const all = [
+      ...(s.rules || []).filter((r) => r.id !== id),
+      { id, pick, from: s.turn, until: s.turn + row.months - 1 },
+    ],
+    // 넷째가 붙으면 제일 오래된 것을 뗀다. 말없이 없어지지 않게 화면에 알린다.
+    off = all.length > 3 ? ruleRow(all[0].id, all[0].pick) : null
+  s.rules = all.slice(-3)
+  return { say: tell(s, row.rule), months: row.months, off: off ? tell(s, off.rule) : '' }
 }
 // 달을 닫을 때 부른다. 기한이 된 종이는 떼고, 그 말을 다음 달 첫 줄로 남긴다.
 function tickRules(s) {
@@ -792,10 +799,15 @@ function choose(s, item, i, his = false) {
     if (long || ['스트레스', '체력', '배우자', '예민', '열정'].includes(k))
       (s.root ||= {})[k] = limit((s.root[k] || 0) + n * (long ? 0.25 : 0.3), long ? -14 : -8, long ? 12 : 8)
   }
+  // 가족 판이 얼굴 밑에 '왜 이런지'를 한 줄로 적을 때 읽는다. 크게 움직인 것만 두 달 남긴다.
+  for (const [k, n] of moved)
+    if (Math.abs(n) >= 5) (s.why ||= {})[k] = { say: view.title, by: n, from: s.turn, until: s.turn + 2 }
   const learned = cares ? learn(s, p.mark) : null
   s.style[p.mark] = (s.style[p.mark] || 0) + 1
   putFlags(s, r.flag)
   if (r.magnet != null) s.magnet = r.magnet
+  if (p.fund != null) openFund(s, p.fund)
+  if (s.fund) fundMoved(s, moved, view.title.replace(/[“”]/g, ''))
   const rule = slipped ? null : addRule(s, e.id, i)
   if (r.goal) s.goal = { id: goalOf(s), turn: s.turn, ...(r.goal === 'near' ? { near: nearGoal(s) } : {}) }
   const board = p.board ? changeBoard(s, p.board).map((t) => tell(s, t)) : []

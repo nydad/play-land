@@ -1,1 +1,731 @@
 /* 시험 전날 밤과 점수 나온 날 */
+
+/* 고르는 물건. 카드가 아니라 책, 베개, 과일 접시를 집는다. */
+.ed-picks {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: stretch;
+}
+#under .ed-pick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 10px 9px 11px;
+  text-align: center;
+  transition:
+    transform 0.16s,
+    opacity 0.25s;
+}
+.ed-thing {
+  position: relative;
+  flex: none;
+}
+.ed-art {
+  display: block;
+  width: 72px;
+  height: 60px;
+  shape-rendering: crispEdges;
+  filter: drop-shadow(0 3px 0 #d9bd8c);
+  transition: transform 0.16s;
+}
+.ed-pick:is(:hover, :focus-visible):enabled .ed-art {
+  transform: translateY(-4px) rotate(-3deg);
+}
+.ed-thing i {
+  position: absolute;
+  left: -34px;
+  top: -3px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  font: 700 13px/1 Gal, monospace;
+  color: #fff4d5;
+  background: var(--violet);
+  border-radius: 4px;
+}
+.ed-say {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  align-content: start;
+  min-width: 0;
+}
+#under .ed-say b {
+  font-size: 15px;
+  line-height: 1.42;
+  color: inherit;
+}
+#under .ed-say .fl-q {
+  color: #7a3b2f;
+}
+#under .ed-say small {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #67566b;
+}
+.ed-say .chipRow {
+  justify-content: center;
+}
+/* 고른 물건만 남고 나머지는 물러난다 */
+#under .gone .ed-pick:disabled {
+  color: var(--ink);
+  background: #fff8e3;
+  opacity: 0.25;
+}
+#under .gone .ed-pick.mine:disabled {
+  opacity: 1;
+  background: #ffe9ad;
+  transform: translateY(-4px);
+}
+.gone .ed-pick.mine .ed-art {
+  animation: ed-hop 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+@keyframes ed-hop {
+  40% {
+    transform: translateY(-9px) scale(1.12);
+  }
+}
+
+/* 전날 밤: 방 안의 시계와 시험 범위 종이 */
+.ed-night {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  transition: background 0.8s;
+}
+.ed-night.sleep {
+  background: #14122bd9;
+}
+.ed-night.fruit {
+  background: #14122b66;
+}
+.ed-clock {
+  position: absolute;
+  right: 3cqw;
+  bottom: 7cqh;
+  width: clamp(50px, 34cqh, 88px);
+  aspect-ratio: 1;
+  background:
+    linear-gradient(#53446d, #53446d) 50% 6% / 3px 6px,
+    linear-gradient(#53446d, #53446d) 50% 94% / 3px 6px,
+    linear-gradient(#53446d, #53446d) 6% 50% / 6px 3px,
+    linear-gradient(#53446d, #53446d) 94% 50% / 6px 3px,
+    #fff6df;
+  background-repeat: no-repeat;
+  border: 4px solid #994235;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px #252038,
+    0 5px 0 2px #1b182f99;
+}
+.ed-clock i {
+  position: absolute;
+  left: calc(50% - 2px);
+  bottom: 50%;
+  width: 4px;
+  height: 25%;
+  background: #252038;
+  border-radius: 2px;
+  transform: rotate(335deg);
+  transform-origin: 50% 100%;
+}
+.ed-clock .m {
+  height: 36%;
+  transform: rotate(66deg);
+}
+.ed-clock .s {
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 40%;
+  background: #c0473a;
+  animation: ed-tick 60s steps(60) infinite;
+}
+.held .ed-clock .s {
+  animation-play-state: paused;
+}
+@keyframes ed-tick {
+  from {
+    transform: rotate(0);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ed-night:is(.study, .sleep, .fruit) .m {
+  transform: rotate(426deg);
+  transition: transform 1s cubic-bezier(0.5, 0, 0.3, 1);
+}
+.ed-night:is(.study, .sleep, .fruit) .h {
+  transform: rotate(365deg);
+  transition: transform 1s cubic-bezier(0.5, 0, 0.3, 1);
+}
+.ed-range {
+  width: 100%;
+  margin: 10px 0 1px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: var(--ink);
+  background: #fffaf0;
+  box-shadow: 0 3px 0 #1d1932;
+  font-family: Gal, monospace;
+  text-align: center;
+  transform: rotate(-0.4deg);
+}
+.ed-range caption {
+  padding: 5px 10px 4px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: left;
+  color: #fff6df;
+  background: #765443;
+}
+.ed-range caption span {
+  float: right;
+  font-weight: 400;
+  font-size: 12px;
+}
+.ed-range :is(th, td) {
+  text-align: center;
+}
+.ed-range th {
+  padding: 5px 2px 3px;
+  font-size: 14px;
+  line-height: 1.3;
+  background: var(--cream2);
+}
+.ed-range td {
+  position: relative;
+  padding: 5px 2px 6px;
+  line-height: 1.35;
+}
+.ed-range :is(th, td) + :is(th, td) {
+  border-left: 1px dashed var(--line);
+}
+#caption .ed-range small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: #67566b;
+}
+.ed-range td b {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.ed-range td b span {
+  font-size: 18px;
+}
+.ed-range em {
+  position: relative;
+  display: inline-block;
+  padding: 0 6px;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+  color: #a02c25;
+  white-space: nowrap;
+}
+/* 빨간 색연필로 친 동그라미 */
+.ed-range em svg {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  overflow: visible;
+}
+.ed-range em path {
+  fill: none;
+  stroke: #c0473a;
+  stroke-width: 2.4;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: ed-draw 0.7s 0.8s ease-out both;
+}
+@keyframes ed-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.ed-range td.more b {
+  color: #195c57;
+  animation: ed-hop 0.5s both;
+}
+.ed-range td.more b:after {
+  content: ' ▲';
+}
+
+/* 점수 나온 날: 식탁에 엎어 둔 시험지 다섯 장 */
+#caption:has(> .ed-table) {
+  padding-top: 0;
+}
+.ed-table {
+  position: relative;
+  height: 150px;
+  margin: 0 -18px 11px;
+  overflow: hidden;
+  container-type: size;
+  background:
+    linear-gradient(#e0a368, #e0a368) 0 0 / 100% 3px no-repeat,
+    linear-gradient(#6b3f2c, #6b3f2c) 0 100% / 100% 4px no-repeat,
+    repeating-linear-gradient(#a8683f 0 17px, #9c5d37 17px 19px, #ad6d43 19px 31px, #94572f 31px 33px);
+  transition: height 0.3s;
+}
+.ed-papers {
+  position: absolute;
+  inset: 8cqh 2.5cqw 9cqh;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2cqw;
+}
+.ed-talk {
+  min-height: 58px;
+}
+.ed-talk > :last-child {
+  margin-bottom: 0;
+}
+#caption .ed-paper {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  perspective: 600px;
+  transform: rotate(var(--lean, 0deg));
+  transition:
+    transform 0.35s,
+    opacity 0.3s;
+  animation: ed-lay 0.35s calc(var(--n, 0) * 70ms) ease-out backwards;
+}
+.ed-paper.p0 {
+  --lean: -2.4deg;
+}
+.ed-paper.p1 {
+  --lean: 1.6deg;
+  --n: 1;
+}
+.ed-paper.p2 {
+  --lean: -1deg;
+  --n: 2;
+}
+.ed-paper.p3 {
+  --lean: 2.2deg;
+  --n: 3;
+}
+.ed-paper.p4 {
+  --lean: -1.8deg;
+  --n: 4;
+}
+@keyframes ed-lay {
+  from {
+    opacity: 0;
+    transform: translateY(26cqh) rotate(9deg);
+  }
+}
+#caption .ed-paper:hover:enabled {
+  background: none;
+  filter: none;
+}
+#caption .ed-paper:not(.open):hover {
+  transform: translateY(-3cqh) rotate(var(--lean));
+}
+#caption .ed-paper:disabled {
+  opacity: 1;
+  cursor: default;
+}
+#caption .ed-paper:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 2px;
+}
+.ed-turn {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.42s cubic-bezier(0.4, 0.1, 0.3, 1.2);
+}
+.ed-paper.open .ed-turn {
+  transform: rotateY(180deg);
+}
+.ed-back,
+.ed-front {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  overflow: hidden;
+  font-family: Gal, monospace;
+  color: var(--ink);
+  border-radius: 2px;
+  box-shadow: 2px 3px 0 #3f2318aa;
+  backface-visibility: hidden;
+}
+/* 엎어 둔 뒷면에는 앞면의 글씨가 비친다 */
+.ed-back {
+  background:
+    linear-gradient(135deg, transparent 0 calc(100% - 13px), #cdb68d 0) 0 0 / 100% 100%,
+    repeating-linear-gradient(#efe1c2 0 8px, #e6d5b0 8px 10px);
+}
+.ed-back b {
+  padding: 2px 7px;
+  font-size: clamp(14px, 14cqh, 19px);
+  line-height: 1.3;
+  background: #f6eacd;
+  border-radius: 3px;
+}
+.ed-front {
+  background: #fffcf2;
+  transform: rotateY(180deg);
+  align-content: space-evenly;
+  border-top: 3px solid #d8c6e8;
+}
+.ed-front b {
+  font-size: clamp(12px, 13cqh, 17px);
+  line-height: 1.15;
+}
+.ed-front strong {
+  font-size: clamp(23px, 31cqh, 46px);
+  line-height: 1;
+  color: #a02c25;
+}
+.ed-front em {
+  font-size: clamp(12px, 13cqh, 17px);
+  line-height: 1.15;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ed-front .up,
+.ed-range .up {
+  color: #145a50;
+}
+.ed-front .down {
+  color: #96352b;
+}
+.ed-front .same {
+  color: #67566b;
+}
+.ed-paper.now {
+  z-index: 2;
+}
+#caption .ed-paper.now {
+  transform: translateY(-3cqh) scale(1.08);
+}
+/* 점수가 멈출 때까지 화살표는 나오지 않는다 */
+.ed-paper.now .ed-front em {
+  visibility: hidden;
+}
+.ed-paper.now.stop .ed-front em {
+  visibility: visible;
+  animation: ed-press 0.3s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes ed-press {
+  from {
+    opacity: 0;
+    transform: scale(2.2) rotate(-12deg);
+  }
+}
+#caption .ed-paper.no {
+  animation: ed-shake 0.3s;
+}
+@keyframes ed-shake {
+  25% {
+    transform: translateX(-5px) rotate(-3deg);
+  }
+  75% {
+    transform: translateX(5px) rotate(3deg);
+  }
+}
+/* 마지막 한 장만 밝게 남긴다 */
+.ed-table.hush .ed-paper.open {
+  filter: brightness(0.62);
+}
+.ed-table.hush .ed-paper:not(.open) .ed-back {
+  animation: ed-beat 1s ease-in-out infinite;
+}
+@keyframes ed-beat {
+  30% {
+    transform: scale(1.07);
+  }
+}
+#caption .ed-table.away .ed-paper {
+  opacity: 0;
+  transform: translateY(-20cqh) rotate(4deg);
+}
+#under .ed-go .fl-next {
+  width: 100%;
+}
+.ed-tip {
+  flex-wrap: nowrap;
+  margin: 7px 0;
+}
+#caption .ed-sub {
+  color: #ffda8d;
+}
+
+/* 다 뒤집은 뒤의 한 줄 성적표와 도장 */
+#caption .ed-mean {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  min-height: 54px;
+  align-content: center;
+  margin: 2px 0 9px;
+  padding: 7px 92px 7px 13px;
+  font-family: Gal, monospace;
+  line-height: 1.35;
+  color: var(--ink);
+  background: #fffaf0;
+  border-left: 5px solid #765443;
+}
+.ed-mean span {
+  font-size: 13px;
+  color: #67566b;
+}
+.ed-mean strong {
+  font-size: 24px;
+}
+.ed-mean em {
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ed-mean .up {
+  color: #145a50;
+}
+.ed-mean .down {
+  color: #96352b;
+}
+.ed-mean .same {
+  color: #67566b;
+}
+.ed-seal {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  margin-top: -37px;
+  font: 700 14px/1.25 Gal, monospace;
+  text-align: center;
+  color: #a02c25;
+  background: #fffaf0;
+  border: 3px solid #a02c25;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px #fffaf0, inset 0 0 0 3px #a02c25;
+  transform: rotate(-11deg);
+  animation: ed-seal 0.34s 0.15s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+.ed-seal.good {
+  color: #fffaf0;
+  background: #b23a30;
+  box-shadow: inset 0 0 0 2px #b23a30, inset 0 0 0 3px #ffe0b8;
+}
+.ed-seal.bad {
+  color: #4d4268;
+  border-color: #4d4268;
+  box-shadow: inset 0 0 0 2px #fffaf0, inset 0 0 0 3px #4d4268;
+}
+@keyframes ed-seal {
+  from {
+    opacity: 0;
+    transform: scale(2.4) rotate(14deg);
+  }
+}
+
+/* 다 보고 나면 식탁을 낮춰 고를 자리를 만든다 */
+.ed-table.all {
+  height: 112px;
+}
+@media (min-width: 811px) {
+  .ed-eve {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    gap: 16px;
+    align-items: center;
+  }
+  .ed-eve .ed-range {
+    margin: 1px 0;
+  }
+  /* 노트북처럼 낮은 화면에서는 물건 옆에 말을 놓는다 */
+  .low #under .ed-pick {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr);
+    align-items: center;
+    align-content: center;
+    padding: 6px 8px 8px;
+    gap: 4px 8px;
+  }
+  .low .ed-art {
+    width: 58px;
+    height: 48px;
+  }
+  .low .ed-thing i {
+    left: -4px;
+    top: -4px;
+  }
+  .low .ed-say {
+    display: contents;
+  }
+  .low #under .ed-say b {
+    text-align: left;
+  }
+  .low .ed-say > :not(b) {
+    grid-column: 1 / -1;
+  }
+  .low .ed-table {
+    height: 128px;
+  }
+  .low .ed-table.all {
+    height: 88px;
+  }
+}
+@media (max-width: 810px) {
+  .ed-picks {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  #under .ed-pick {
+    flex-direction: row;
+    gap: 11px;
+    min-height: 56px;
+    padding: 5px 10px 7px 9px;
+    text-align: left;
+  }
+  .ed-thing i {
+    display: none;
+  }
+  .ed-art {
+    width: 48px;
+    height: 40px;
+  }
+  .ed-say .chipRow {
+    justify-content: flex-start;
+  }
+  .ed-say {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 9px;
+    flex: 1;
+  }
+  .ed-say b {
+    flex: 1 0 100%;
+  }
+  .ed-table {
+    height: 124px;
+    margin-inline: -16px;
+  }
+  .ed-table.all {
+    height: 84px;
+  }
+  .ed-range {
+    margin-top: 7px;
+  }
+  .ed-range td b {
+    font-size: 13px;
+  }
+  .ed-range td b span {
+    font-size: 17px;
+  }
+}
+/* 작은 휴대폰: 보기 셋이 한 화면에 들어오게 제목 줄과 단원 줄을 접는다 */
+@media (max-width: 810px) and (max-height: 720px) {
+  .ed-range caption,
+  #caption .ed-range th small {
+    display: none;
+  }
+  .ed-table {
+    height: 112px;
+  }
+  .ed-table.all {
+    height: 70px;
+    margin-bottom: 6px;
+  }
+  .ed-eve .capHead {
+    display: none;
+  }
+  #book:has(.ed-table.all) .frame {
+    max-height: 92px !important;
+  }
+  #caption .ed-mean {
+    min-height: 50px;
+    margin-bottom: 5px;
+    padding-block: 3px;
+  }
+  .ed-seal {
+    width: 66px;
+    height: 66px;
+    margin-top: -33px;
+    font-size: 13px;
+  }
+  /* 수치 줄은 그림 밑까지 넓게 쓴다 */
+  .ed-picks {
+    gap: 6px;
+    margin-top: -8px;
+  }
+  #under .ed-pick {
+    display: grid;
+    grid-template-columns: 41px minmax(0, 1fr) auto;
+    gap: 2px 9px;
+    min-height: 48px;
+    padding: 4px 8px 6px;
+  }
+  .ed-art {
+    width: 41px;
+    height: 34px;
+  }
+  .ed-say {
+    display: contents;
+  }
+  .ed-say > b {
+    grid-column: 2;
+  }
+  .ed-say > b:only-child,
+  .ed-say > b:not(:has(+ small)) {
+    align-self: center;
+  }
+  .ed-thing {
+    grid-row: span 2;
+  }
+  .ed-say > :is(small, .chipRow) {
+    grid-column: 2 / -1;
+  }
+  .ed-say > .fl-tag {
+    grid-area: 1 / 3;
+  }
+  .ed-pick.wide .chipRow {
+    grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ed-clock .s,
+  .ed-range em path,
+  .ed-range td.more b,
+  .ed-table.hush .ed-paper:not(.open) .ed-back,
+  .ed-paper.now.stop .ed-front em,
+  .gone .ed-pick.mine .ed-art,
+  .ed-seal,
+  #caption .ed-paper,
+  #caption .ed-paper.no {
+    animation: none;
+  }
+  .ed-turn,
+  .ed-table,
+  .ed-night,
+  .ed-night .h,
+  .ed-night .m,
+  #caption .ed-paper {
+    transition: none !important;
+  }
+}

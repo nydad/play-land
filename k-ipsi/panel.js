@@ -44,7 +44,7 @@ const {
     const past = (line) => line > 0 && (badWhenHigh.includes(key) ? v >= line : v <= line)
     return past(danger) ? 'bad' : past(warn) ? 'mid' : 'good'
   }
-  // 두 사람 사이를 한마디로 [이 값부터, 말]. 앞에 '나랑', '아내랑', '우리 부부'가 붙는다.
+  // 두 사람 사이를 한마디로 [이 값부터, 말]. 앞에 누구 사이인지가 붙는다.
   const bondWords = [
     [85, '단짝이다'],
     [70, '가깝다'],
@@ -999,15 +999,98 @@ const {
     return what ? `<i>${when}</i><b${snug ? ' data-snug' : ''}>${what}</b>` : ''
   }
   const plan = (s, who) => `<span class="fp-plan" data-plan="${who}">${planText(s, who)}</span>`
+  // 하트가 누구와 누구 사이인지. 선택지의 이름표와 같은 꼴이다. 긴 이름은 판 밖으로 나가서 줄인다.
   const withWhom = (s, key) =>
-    key === '신뢰' ? '나랑' : key === '다른신뢰' ? tell(s, '{짝}이랑/랑') : '우리 부부'
+    key === '부부'
+      ? '우리 부부'
+      : `${s.name.length > 3 ? '아이' : s.name}<u>♥</u>${key === '신뢰' ? '나' : tell(s, '{짝}')}`
+  // 숫자가 왜 이런지. 이야기에서 크게 움직인 것은 calendar.js 의 choose 가 s.why 에 적어 둔다.
+  // 적힌 것이 없으면 엔진이 그 수치를 끌고 가는 까닭을 같은 조건에서 읽는다.
+  const recent = ['이번 달', '지난달', '두 달 전']
+  // 짧은 이름이면 '지난달 야근 때문에', 이야기 제목이면 따옴표로 묶어 '지난달 ‘전단지 알바’'.
+  const because = (s, { say, from }) => {
+    const when = recent[limit(s.turn - from, 0, 2)],
+      name = tell(s, say)
+    if (/^[가-힣 ]{1,7}$/.test(name) && !/[다요까]$/.test(name)) return `${when} ${name} 때문에`
+    return `${when} ${/[“”]/.test(name) ? name : `‘${name}’`}`
+  }
+  const outings = (s) => s.board.filter((k) => acts[splitSlot(k)[0]].out).length
+  const roots = {
+    체력: (s) => [
+      [s.role === 'work', `이번 ${seasons[seasonOf(s)]} 야근 때문에`],
+      [apart(s), '혼자 다 하느라'],
+      [s.role === 'near' && outings(s) >= 3, '학원에 데려다주느라'],
+      [monthsSince(s, 'us') >= 8, '한참 못 쉬어서'],
+    ],
+    예민: (s) => [
+      [s.현금 < 0, '통장이 비어서'],
+      [s.체력 < 52, '내 몸이 지쳐서'],
+      [s.부부 < 45, '부부 사이가 안 좋아서'],
+      [s.스트레스 > 60, '아이가 힘들어해서'],
+    ],
+    배우자: (s) => [
+      [s.partner.mode === 'work' && !on(s, 'jobless'), '이번 달 야근 때문에'],
+      [s.role !== 'near' && outings(s) >= 3, '학원에 데려다주느라'],
+    ],
+    열정: (s) => [
+      [s.피로 > 57, '몸이 지쳐서'],
+      [s.스트레스 > 50, '스트레스가 쌓여서'],
+      [lessonCount(s.board) > comfort(s), '학원이 너무 많아서'],
+    ],
+    피로: (s) => [
+      [camp(s), '캠프가 빡빡해서'],
+      [lessonCount(s.board) >= 3, `${has(s, 'academy') ? '학원이' : '과외가'} 주 ${lessonCount(s.board)}번이라`],
+      [s.commute > 24, '학교가 멀어서'],
+    ],
+    스트레스: (s) => [
+      [examName(s), '시험이 코앞이라'],
+      [s.피로 > 57, '몸이 지쳐서'],
+      [s.부부 < 40, '부부 사이가 안 좋아서'],
+      [year(s) === 9 && learning(s), '고3이라'],
+    ],
+    신뢰: (s) => [
+      [lessonCount(s.board) > comfort(s), '학원이 너무 많아서'],
+      [monthsSince(s, 'near') >= 5, '한참 옆에 못 있어서'],
+      [year(s) >= 4 && year(s) <= 6, '사춘기라서'],
+    ],
+    부부: (s) => [
+      [apart(s), '따로 지내서'],
+      [s.현금 < 0, '돈 때문에'],
+      [monthsSince(s, 'us') >= 5, `둘이 못 나간 지 ${monthsSince(s, 'us')}달이라`],
+      [s.role === 'work', '야근 때문에'],
+    ],
+  }
+  const hurts = (key, n) => (badWhenHigh.includes(key) ? n > 0 : n < 0)
+  // 한 사람에 하나만. 나빠진 까닭이 먼저고, 그중에는 크게 움직인 것이 먼저다.
+  function whyOf(s, who) {
+    const keys = { child: ['열정', '피로', '스트레스', '신뢰'], me: ['체력', '예민'], partner: ['배우자'], couple: ['부부'] }[who]
+    const told = keys
+      .map((key) => [key, s.why?.[key]])
+      .filter(([key, w]) => w?.say && s.turn <= w.until && (hurts(key, w.by) || state(key, s[key]) === 'good'))
+      .sort(([a, x], [b, y]) => hurts(b, y.by) - hurts(a, x.by) || Math.abs(y.by) - Math.abs(x.by))[0]
+    if (told) return [told[0], told[1].by > 0, because(s, told[1])]
+    const rank = (key) => ['good', 'mid', 'bad'].indexOf(state(key, s[key]))
+    for (const key of [...keys].sort((a, b) => rank(b) - rank(a))) {
+      const root = rank(key) && roots[key](s).find(([ok]) => ok)
+      if (root) return [key, badWhenHigh.includes(key), root[1]]
+    }
+    return null
+  }
+  const whyText = (s, who) => {
+    const [key, up, text] = whyOf(s, who) || []
+    if (!key) return ''
+    // 부부 하트 밑에는 이름이 벌써 적혀 있다.
+    const name = who === 'couple' ? '' : meta[key][1] + ' '
+    return `<b class="${hurts(key, up ? 1 : -1) ? 'bad' : 'good'}">${name}${arrow(up)}</b> ${text}`
+  }
+  const why = (s, who) => `<span class="fp-why" data-why="${who}">${whyText(s, who)}</span>`
   function tie(s, key, at) {
     const v = seenValue(s, key)
     return (
       `<span class="fp-tie fp-${at}" role="meter" aria-label="${aloud(s, key)}" ` +
       `aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}">${heart(s, key)}` +
       `<span class="fp-tag" data-word="${key}"><i>${withWhom(s, key)}</i> ` +
-      `<b>${between(key, v)}</b></span></span>`
+      `<b>${between(key, v)}</b></span>${key === '부부' ? why(s, 'couple') : ''}</span>`
     )
   }
   function rope(s, key, d) {
@@ -1021,7 +1104,7 @@ const {
   const bars = (s, keys, tail = '') =>
     `<div class="fp-bars">${keys.map((key) => bar(s, key)).join('')}${tail}</div>`
   const desk = (s, who, keys) =>
-    `<div class="fp-box fp-of-${who}">${words(s, who)}${bars(s, keys, plan(s, who))}</div>`
+    `<div class="fp-box fp-of-${who}">${words(s, who)}${bars(s, keys, why(s, who) + plan(s, who))}</div>`
   const home = (s) =>
     '<div class="fp-home">' +
     '<svg class="fp-ropes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
@@ -1030,7 +1113,7 @@ const {
     rope(s, '다른신뢰', 'M50 24L90 82') +
     rope(s, '부부', 'M12 80Q50 87 88 80') +
     '</svg>' +
-    `<div class="fp-top"><div class="fp-say">${words(s, 'child')}</div>${person(s, 'child', 104)}` +
+    `<div class="fp-top"><div class="fp-say">${words(s, 'child')}${why(s, 'child')}</div>${person(s, 'child', 104)}` +
     `${bars(s, ['열정', '피로', '스트레스'])}${plan(s, 'child')}</div>` +
     tie(s, '신뢰', 'left') +
     tie(s, '다른신뢰', 'right') +
@@ -1144,7 +1227,9 @@ const {
   }
   function mutter(s) {
     const who = ['child', 'me', 'partner'].reduce((a, b) => (strain(s, b) > strain(s, a) ? b : a))
-    return `<i data-of="${who}">${names(s)[who]}</i><span>${moodOf(s, who).text}</span>`
+    // 자리가 한 줄이라 한 주는 한마디, 한 주는 숫자의 까닭을 적는다.
+    const root = s.week % 2 && whyText(s, who)
+    return `<i data-of="${who}">${names(s)[who]}</i><span>${root || moodOf(s, who).text}</span>`
   }
   const soon = (s) => {
     const goal = milestone(s)
@@ -1154,13 +1239,14 @@ const {
   const rungsOf = (s) => (typeof ladderStrip === 'function' ? ladderStrip(s) : soon(s))
   // 휴대폰에서 접혀 있는 한 줄. 펼친 판처럼 아이가 가운데고 내가 왼쪽, 짝이 오른쪽이다.
   function strip(s) {
-    const v = seenValue(s, '현금')
+    const v = seenValue(s, '현금'),
+      both = (key, name) => `<span class="fp-both">${heart(s, key)}<i>${name}</i></span>`
     return (
       '<button type="button" class="fp-strip" data-fp="fold" ' +
       'aria-expanded="false" aria-controls="fp-full" aria-label="가족 판 펼치기">' +
-      `<span class="fp-chain">${mini(s, 'me', 44)}${heart(s, '신뢰')}` +
-      `${mini(s, 'child', 44)}${heart(s, '다른신뢰')}` +
-      `${mini(s, 'partner', 44)}<span class="fp-both">${heart(s, '부부')}<i>부부</i></span></span>` +
+      `<span class="fp-chain">${mini(s, 'me', 44)}${both('신뢰', '나와')}` +
+      `${mini(s, 'child', 44)}${both('다른신뢰', tell(s, '{짝}과/와'))}` +
+      `${mini(s, 'partner', 44)}${both('부부', '부부')}</span>` +
       `<span class="fp-purse" data-k="현금" data-lv="${state('현금', v)}"><i>통장</i>` +
       `<b class="fp-n" data-cash style="--len:${man(v).length}">${man(v)}</b><em></em></span>` +
       `<span class="fp-mutter">${mutter(s)}</span><span class="fp-ladder" data-ladder>${rungsOf(s)}</span></button>`
@@ -1196,7 +1282,7 @@ const {
       `<span class="fp-one" data-who="${who}">${frame(s, who, 56)}${tagged(s, who, names(s)[who])}</span>`
     const html =
       '<section class="fp fp-lean" aria-label="우리 가족"><div class="fp-crew">' +
-      `${one('me')}<span class="fp-near">${heart(s, '신뢰')}<span data-word="신뢰"><i>나랑</i> ` +
+      `${one('me')}<span class="fp-near">${heart(s, '신뢰')}<span data-word="신뢰"><i>${withWhom(s, '신뢰')}</i> ` +
       `<b>${between('신뢰', seenValue(s, '신뢰'))}</b></span></span>` +
       `${one('child')}${bar(s, '피로')}${one('partner')}` +
       `<span class="fp-till" data-k="현금" data-lv="${state('현금', v)}"><i>통장</i>` +
@@ -1342,6 +1428,7 @@ const {
     for (const el of root.querySelectorAll('[data-sign]')) swap(el, sign(moodOf(s, el.dataset.sign).sign))
     const put = (query, html) => root.querySelectorAll(query).forEach((el) => swap(el, html))
     for (const who of ['child', 'me', 'partner']) put(`[data-plan=${who}]`, planText(s, who))
+    for (const who of ['child', 'me', 'partner', 'couple']) put(`[data-why=${who}]`, whyText(s, who))
     put('[data-net]', monthly(s))
     put('[data-debt]', owed(s))
     put('[data-next]', nextGoal(s))
@@ -1392,7 +1479,7 @@ const {
     scrollBy({ top: far + 12, behavior: still() ? 'auto' : 'smooth' })
   }
   // 움직인 것을 합치고 큰 것부터 줄 세운다. 과목은 한 점이 크고, 돈은 한 자리가 다르다.
-  const weigh = ([key, n]) => Math.abs(n) * (key === '현금' ? 0.12 : six.includes(key) ? 2.5 : 1)
+  const weigh = ([key, n]) => Math.abs(n) * (moneyKeys.includes(key) ? 0.12 : six.includes(key) ? 2.5 : 1)
   function tidy(moved) {
     const total = new Map()
     for (const [name, n] of moved || []) {
@@ -1402,7 +1489,7 @@ const {
     return [...total].filter(([, n]) => Math.abs(n) >= 0.5).sort((a, b) => weigh(b) - weigh(a))
   }
   const better = (key, n) => (badWhenHigh.includes(key) ? n < 0 : n > 0)
-  const ownerOf = (key) => meta[key]?.[0] || (key === '현금' ? 'home' : 'child')
+  const ownerOf = (key) => meta[key]?.[0] || (moneyKeys.includes(key) ? 'home' : 'child')
   const label = (key) =>
     meta[key] ? tell(s, meta[key][1]) : six.includes(key) ? subject(key) : statName(s, key)
   const faceSpot = (root, key) =>
@@ -1495,7 +1582,7 @@ const {
     inTurn(at, () => {
       if (!at.isConnected || !at.getClientRects().length) return
       const near = [...root.querySelectorAll('.fp-up')].map((el) => el.spot)
-      const tag = badge('fp-up ' + (good ? 'good' : 'bad'), key, signed(n, key === '현금' ? '만' : ''), named)
+      const tag = badge('fp-up ' + (good ? 'good' : 'bad'), key, signed(n, moneyKeys.includes(key) ? '만' : ''), named)
       root.append(tag)
       perch(root, at, tag, near)
       setTimeout(() => tag.remove(), 1200)
@@ -1576,6 +1663,7 @@ const {
         다른신뢰: [pair(child, mate), '사이'],
         부부: ['우리 부부', '사이'],
         현금: ['통장', ''],
+        대학통장: ['대학 통장', ''],
         행운: [child, '수능 날 운'],
         정보: ['나', '입시 정보'],
       }[key] || [
@@ -1597,7 +1685,7 @@ const {
     return `<span class="fp-chip ${c.good ? 'good' : 'bad'}">${what && `<span>${what}</span> `}${sign}</span>`
   }
   // 졸업식과 마지막 가족회의에서는 점수표를 접는다. 사이와 통장만 남긴다.
-  const lasting = ['신뢰', '다른신뢰', '부부', '현금']
+  const lasting = ['신뢰', '다른신뢰', '부부', '현금', '대학통장']
   function chipRow(chips) {
     if (ready() && s.turn === lastTurn(s)) chips = chips?.filter((c) => lasting.includes(c.key))
     if (!chips?.length || !ready()) return ''
@@ -1624,7 +1712,7 @@ const {
     return tidy(moved).flatMap(([key, n]) =>
       effectChips(s, key + (n > 0 ? '+' : '-') + Math.abs(n)).map((c) => ({
         ...c,
-        text: signed(n, key === '현금' ? '만' : ''),
+        text: signed(n, moneyKeys.includes(key) ? '만' : ''),
       })),
     )
   }
@@ -1873,6 +1961,14 @@ const {
     return (
       `<div class="fp-passbook">${pic('현금', 40)}<div><span>통장에 있는 돈</span>` +
       `<b class="${s.현금 < 0 ? 'down' : ''}">${man(s.현금)}</b></div><p>${monthly(s)}</p></div>` +
+      (s.fund
+        ? btn(
+            tell(s, `<b>{아이} 대학 통장 ${man(s.대학통장)}</b> `) +
+              `<small>${s.fund.closed ? '졸업했어요' : s.fund.each ? `다달이 ${s.fund.each}만 원씩 넣고 있어요` : '아직 안 넣고 있어요'}</small>`,
+            fundSheet,
+            'wide fd-open',
+          )
+        : '') +
       section(
         '보통 한 달 살림',
         list('fp-ledger in', come.map(entry)) +
@@ -1922,7 +2018,8 @@ const {
   function pageRecord(s) {
     const post = (r) => {
       // 고른 말과 그 뒤에 벌어진 일이 한 줄에 화살표로 이어져 있다.
-      const [did, ...then] = r.body.split(' → ')
+      // 짝이 봐 준 일은 내가 고른 말이 없으므로 벌어진 일만 적는다.
+      const [did, ...then] = r.body.replace(/^\S+ 골랐다: .*? → /, '').split(' → ')
       return (
         `<li class="fp-post">${r.place != null ? `<span class="fp-shot">${snap(r)}</span>` : ''}<div>` +
         `<small>${r.stamp || stamp(r)}</small><b>${r.title}</b>` +

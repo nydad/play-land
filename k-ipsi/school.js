@@ -424,6 +424,7 @@ function sitTrial(s) {
       grade: '등급',
       diff: last ? last.scores[k].grade - q.grade : null,
     })),
+    than: last ? '지난 모의고사보다' : '',
     mood: x.gain >= 0.4 ? 'cheer' : x.gain <= -0.4 ? 'uneasy' : x.grade <= 2.4 ? 'proud' : 'home',
     line: says ? tell(s, says.t) : '',
   }
@@ -525,9 +526,10 @@ const colleges = (() => {
     ['moran', '간호학', '교과', 2, '나', 72, 76, '교과'],
     ['dalseong', '체육교육', '실기', 3, '나', 67, 72, '없음'],
     ['tancheon', '환경공학', '종합', 1, '다', 65, 67, '없음'],
-    ['seomjin', '자율전공', '교과', 0, '다', 57, 58, '없음'],
-    ['jinyang', '소프트웨어', '교과', 1, '가', 62, 63, '없음'],
-    ['cheonghak', '문화기획', '종합', 0, '나', 60, 62, '없음'],
+    // 해마다 자리가 남는 지방 사립 세 곳. 학교 성적이 4등급 끝이어도 넣어 볼 만하다.
+    ['seomjin', '자율전공', '교과', 0, '다', 46, 55, '없음'],
+    ['jinyang', '소프트웨어', '교과', 1, '가', 49, 61, '없음'],
+    ['cheonghak', '문화기획', '종합', 0, '나', 48, 59, '없음'],
     ['geumjeong', '의예과', '교과', 2, '가', 85, 92, '평균의', '지역인재', '충실도'],
     ['geumjeong', '약학과', '교과', 2, '나', 83, 89, '수학약', '지역인재', '충실도'],
     ['biseul', '치의예과', '종합', 2, '나', 84, 91, '의약', '지역인재'],
@@ -535,7 +537,7 @@ const colleges = (() => {
     ['mudeung', '간호학', '교과', 2, '다', 73, 78, '교과', '지역인재'],
     ['namgang', '환경공학', '교과', 1, '다', 66, 72, '없음', '농어촌 6년'],
     ['geumjeong', '치의예과', '교과', 2, '가', 86, 92, '평균치', '농어촌 6년', '충실도'],
-    ['chungjang', '식품영양', '종합', 1, '다', 71, 74, '없음'],
+    ['chungjang', '식품영양', '종합', 1, '다', 62, 65, '없음'],
     ['pangyo', 'AI융합', '교과', 1, '가', 82, 86, '국수'],
     ['gyeryong', '초등교육', '종합', 0, '나', 79, 83, '교과'],
     ['pyeongchon', '심리학', '교과', 0, '가', 76, 81, '교과'],
@@ -553,6 +555,14 @@ const colleges = (() => {
     ['nakdong', '체육교육', '실기', 3, '나', 74, 77, '없음'],
     ['hyehwa', '실용음악', '실기', 3, '가', 80, 82, '없음'],
     ['cheonggye', '시각디자인', '실기', 3, '나', 84, 86, '없음'],
+    // 실기 전형은 아이가 배우는 갈래에서만 고른다. 갈래마다 낮은 데부터 높은 데까지 네댓 곳은 있어야 한다.
+    ['pyeongchon', '시각디자인', '실기', 3, '나', 70, 73, '없음'],
+    ['dalseong', '시각디자인', '실기', 3, '가', 58, 61, '없음'],
+    ['tancheon', '실용음악', '실기', 3, '나', 65, 68, '없음'],
+    ['yuseong', '실용음악', '실기', 3, '다', 57, 60, '없음'],
+    ['cheonggye', '체육교육', '실기', 3, '가', 82, 85, '없음'],
+    ['moran', '체육교육', '실기', 3, '다', 70, 73, '없음'],
+    ['chungjang', '체육교육', '실기', 3, '가', 58, 61, '없음'],
   ].map(([key, major, kind, field, group, bar, cut, min, special = '', way = '', pick = false], id) => {
     const [school, tier, area, national] = campus[key]
     return {
@@ -577,6 +587,16 @@ const colleges = (() => {
     }
   })
 })()
+// 예체능 아이가 배우는 갈래. 흐르는 줄(feed.js)도 같은 수로 갈린다: 0 미술, 1 음악, 2 체육
+const artKind = { 시각디자인: 0, 콘텐츠제작: 0, 실용음악: 1, 체육교육: 2 }
+const artOf = (s) => s.seed % 3
+// 권할 만한 곳인가. 실기를 배운 적이 없는 아이나 갈래가 다른 아이에게는 실기 전형을 꺼내지 않는다.
+const drilled = (s, c) => mainTrack(s) === 3 && artKind[c.major] === artOf(s)
+const suits = (s, c) =>
+  c.kind !== '실기' ||
+  drilled(s, c) ||
+  s.goal?.id === c.id ||
+  !!s.conversations?.some((v) => v.id === c.id && v.year === year(s))
 // 이름만 봐서는 어느 정도 학교인지 알 수 없어서 옆에 붙이는 말
 const collegeTag = (c) => (collegeTiers[c?.tier] || '') + (c?.free ? ', 등록금 0원' : '')
 // 면접이 없는 종합전형도 있다. 그런 곳은 시험 날짜가 겹칠 일이 없다.
@@ -607,6 +627,7 @@ const juniorPlaces = (() => {
     'jr-car': ['자동차과', 1, 2, 1, 1, 52],
     'jr-plane': ['항공정비과', 1, 3, 1, 1, 64],
     'jr-code': ['소프트웨어과', 1, 3, 1, 1, 60],
+    'jr-nurse': ['간호학과', 2, 4, 0, 2, 74],
     'jr-physio': ['물리치료과', 2, 3, 0, 2, 72],
     'jr-teeth': ['치위생과', 2, 3, 0, 2, 66],
     'jr-blood': ['임상병리과', 2, 3, 0, 2, 68],
@@ -615,7 +636,11 @@ const juniorPlaces = (() => {
     'jr-film': ['영상과', 3, 2, 2, 3, 60],
     'jr-gym': ['생활체육과', 3, 2, 2, 3, 54],
     'jr-room': ['실내디자인과', 3, 2, 2, 3, 58],
+    'jr-draw': ['디지털디자인과', 3, 2, 2, 3, 56],
+    'jr-music': ['실용음악과', 3, 2, 2, 3, 57],
   }
+  // 예체능 아이에게는 배우던 갈래의 학과부터 보인다(0 미술 1 음악 2 체육).
+  const kin = { 'jr-film': 0, 'jr-room': 0, 'jr-draw': 0, 'jr-music': 1, 'jr-gym': 2 }
   // 나와서 하는 일
   const jobs = {
     'jr-kids': '유치원과 어린이집 선생님이 돼요. 사흘이면 스무 명의 이름과 못 먹는 반찬을 다 외워요.',
@@ -626,6 +651,7 @@ const juniorPlaces = (() => {
     'jr-car': '소리만 듣고도 차 어디가 아픈지 찾아내요. 요즘은 전기차 배터리도 고쳐요.',
     'jr-plane': '비행기가 뜨기 전에 구석구석 살펴요. 정비사가 괜찮다고 해야 비행기가 떠요.',
     'jr-code': '병원 예약이나 버스 시간처럼 사람들이 매일 보는 앱을 만들고 고쳐요.',
+    'jr-nurse': '병원에서 아픈 사람 곁을 밤낮으로 지켜요. 국가시험을 보고 면허를 따요. 여기만 4년을 다녀요.',
     'jr-physio': '수술한 무릎과 다친 어깨가 다시 움직이게 도와요. 국가시험을 보고 면허를 따요.',
     'jr-teeth': '치과에서 이를 깨끗하게 해 주고 관리하는 법을 알려 줘요. 국가시험을 보고 면허를 따요.',
     'jr-blood': '병원 검사실에서 피 몇 방울로 병을 찾아내요. 의사가 그 결과를 보고 치료를 정해요.',
@@ -634,6 +660,8 @@ const juniorPlaces = (() => {
     'jr-film': '찍고 자르고 소리를 입혀서 방송과 광고를 만들어요. 학교에서 만든 작품을 들고 취직해요.',
     'jr-gym': '수영장과 체육관에서 사람들을 가르쳐요. 일곱 살도 일흔 살도 배우러 와요.',
     'jr-room': '집과 가게 안을 어떻게 꾸밀지 그려요. 그린 대로 지어지는 것까지 지켜봐요.',
+    'jr-draw': '앱 화면, 포장지, 가게 간판을 그려요. 첫 학기부터 컴퓨터로 그리는 법을 배워요.',
+    'jr-music': '노래와 연주, 녹음하는 법을 배워요. 한 학기에 한 번은 무대에 서요.',
   }
   return (s) => {
     const zone = s.area === 5 ? '남해' : regions[s.area],
@@ -642,18 +670,27 @@ const juniorPlaces = (() => {
     const first = mainTrack(s),
       second = [0, 1, 2, 3].filter((k) => k !== first).sort((a, b) => s.interests[b] - s.interests[a])[0]
     const record = averageRecords(s)
+    const spareOf = (row) => record * 0.6 + mean(patterns[row[1]].map((k) => s[skills[k]])) * 0.4 - row[5]
     // 실력보다 한참 어려운 곳은 권하지 않고, 갈 수 있는 곳 가운데서는 어려운 쪽을 먼저 본다.
     const fit = ([key, row]) => {
-      const spare = record * 0.6 + mean(patterns[row[1]].map((k) => s[skills[k]])) * 0.4 - row[5]
-      return (spare < 0 ? spare * 1.5 : -spare * 0.2) + roll(s, '전문대' + key, 0) * 5
+      const spare = spareOf(row)
+      return (
+        (spare < 0 ? spare * 1.5 : -spare * 0.2) +
+        roll(s, '전문대' + key, 0) * 5 +
+        (first === 3 && kin[key] != null ? (kin[key] === artOf(s) ? 6 : -6) : 0)
+      )
     }
     const best = (field, n) =>
       Object.entries(list)
-        .filter(([, row]) => row[1] === field)
+        // 졸업한 뒤의 이야기가 있는 학과만 권한다(careers.js).
+        .filter(
+          ([, row]) => row[1] === field && (typeof workingLives === 'undefined' || workingLives[row[0]]),
+        )
         .sort((a, b) => fit(b) - fit(a))
         .slice(0, n)
-    return [...best(first, 2), ...best(second, 1)].map(([key, [major, field, years, kind, cost]]) => {
-      const school = campus[zone][kind]
+    return [...best(first, 2), ...best(second, 1)].map(([key, row]) => {
+      const [major, field, years, kind, cost] = row,
+        school = campus[zone][kind]
       return {
         key,
         school,
@@ -663,29 +700,58 @@ const juniorPlaces = (() => {
         fee: Math.round(fees[cost] * price),
         years,
         line: jobs[key],
+        spare: round(spareOf(row)),
         tier: collegeTiers.indexOf('전문대'),
         area: s.area,
       }
     })
   }
 })()
+// 전문대 수시. 여섯 장에 들어가지 않는 봉투 하나다. 9월에 내고 12월에 결과가 나온다.
+// 4년제 수시와 똑같이, 붙으면 등록하지 않아도 그해 정시는 쓸 수 없다.
+const juniorBid = (s) => (s.juniorBid?.year === year(s) ? s.juniorBid : null)
+const juniorWon = (s) => juniorBid(s)?.state === 'win'
+// 봄에 갈 학교가 있는 집인가. 4년제에 자리를 잡았거나 전문대에 붙었거나.
+const landed = (s) => s.registered != null || juniorWon(s)
+// 담임 선생님이 전문대 봉투를 따로 꺼내는 집. 마음 놓고 넣을 4년제가 하나도 없을 때다.
+const juniorTime = (s) =>
+  !juniorBid(s) &&
+  s.credits >= 128 &&
+  (averageRecords(s) < 63 ||
+    !colleges.some((c) => suits(s, c) && !canApply(s, c.id, []) && fitAt(s, c).level === 3))
+function sendJunior(s, place) {
+  s.juniorBid = { year: year(s), turn: s.turn, place: { ...place, sent: '9월' }, state: '' }
+}
+function openJunior(s) {
+  const bid = juniorBid(s)
+  if (!bid || bid.state) return bid
+  // 학과마다 뽑는 수가 적어 조금은 흔들린다. 담임이 고른 곳이라 열에 아홉은 붙는다.
+  bid.state = bid.place.spare + 7 + (roll(s, '전문대 발표' + bid.place.key) - 0.5) * 12 >= 0 ? 'win' : 'fail'
+  return bid
+}
 // 붙으려면 수능에서 이만큼은 받아야 한다는 조건(최저). 화면 글은 admissions.js 의 floorRule 에 있다.
-function gate(c, exam) {
-  if (c.min === '없음') return true
-  if (!exam) return null
+// total 은 더한 등급, max 는 넘으면 안 되는 수, side 는 영어와 한국사에 따로 붙은 조건을 맞췄는가다.
+function floorSum(c, exam) {
   const [a, b, e, f, g, h] = exam.scores.map((t) => t.grade),
     top = Math.min(f, g)
   if (['평균의', '수학약', '평균치'].includes(c.min)) {
     const inquiry = c.min === '수학약' ? top : (f + g) / 2
-    return (
-      b + sum([a, e, inquiry].sort((x, y) => x - y).slice(0, 2)) <= (c.min === '평균치' ? 5 : 4) &&
-      Number.isFinite(h)
-    )
+    return {
+      total: b + sum([a, e, inquiry].sort((x, y) => x - y).slice(0, 2)),
+      max: c.min === '평균치' ? 5 : 4,
+      side: Number.isFinite(h),
+    }
   }
   const best = [a, b, e, top].sort((m, n) => m - n)
-  if (c.min === '의약') return sum(best.slice(0, 3)) <= 4 && h <= 5
-  if (c.min === '교과') return best[0] + best[1] <= 5 && h <= 5
-  return a + b + top <= (c.min === '약술' ? 5 : 6) && e <= 3 && h <= 4
+  if (c.min === '의약') return { total: sum(best.slice(0, 3)), max: 4, side: h <= 5 }
+  if (c.min === '교과') return { total: best[0] + best[1], max: 5, side: h <= 5 }
+  return { total: a + b + top, max: c.min === '약술' ? 5 : 6, side: e <= 3 && h <= 4 }
+}
+function gate(c, exam) {
+  if (c.min === '없음') return true
+  if (!exam) return null
+  const { total, max, side } = floorSum(c, exam)
+  return total <= max && side
 }
 function canApply(s, id, prior = s.picks) {
   const c = colleges[id]
@@ -702,6 +768,25 @@ function canApply(s, id, prior = s.picks) {
 // 대학은 학교 점수를 그대로 쓰지 않는다. 지원한 아이들끼리 견줘 다시 매긴 점수(환산 점수)로 뽑는다.
 // 또래 한가운데가 68점쯤이고, 거기서 멀어질수록 차이가 벌어진다.
 const placed = (x, middle) => limit(round(68 + (x - middle) * 1.7))
+// 정시는 전국에서 한 줄로 세운다. 백분위 98은 되어야 의대, 90 안팎이 서울 상위, 80이 수도권,
+// 70이 지방 거점 국립, 50이 지방 사립이 되게 꺾었다. 의대를 다투는 맨 위 몇 점은 다시 크게 벌어진다.
+const ranked = (x) => {
+  const turns = [
+    [96, 93, 1.75],
+    [86, 85, 0.8],
+    [70, 69, 1],
+    [0, 22.8, 0.66],
+  ]
+  const [from, base, slope] = turns.find(([v]) => x >= v) || turns[3]
+  return limit(round(base + (x - from) * slope))
+}
+// 실기를 갈고닦은 달. 학원에서 배운 저녁과 취미로 한 저녁을 같이 센다.
+function drillMonths(s) {
+  const mine = artOf(s) === 2 ? 'hobby:3' : 'hobby:5'
+  return s.history.filter((h) =>
+    h.board?.some((k) => k === mine || /^(academy|tutor|live|study|self):5$/.test(k)),
+  ).length
+}
 function earlyScore(s, c) {
   const profile = roadmap(s),
     t = patterns[c.field],
@@ -720,8 +805,10 @@ function earlyScore(s, c) {
       s.표현 * 0.5 +
         profile.내신 * 0.32 +
         s.성실 * 0.18 +
-        Math.min(9, s.history.filter((h) => [3, 5].includes(h.hobby)).length * 0.4),
-      75,
+        Math.min(9, drillMonths(s) * 0.3) -
+        // 학원에서 몇 해씩 준비한 아이들 사이에서 처음 해 보는 실기는 티가 난다.
+        (drilled(s, c) ? 0 : Math.min(14, (100 - s.표현) * 0.6)),
+      84,
     )
   if (c.kind === '논술')
     return placed(s.국어 * 0.35 + s.표현 * 0.28 + field * 0.37 + (s.flags.essay || 0), 70)
@@ -740,11 +827,11 @@ function regularType(c) {
 function regularParts(s, c, exam = s.sat) {
   const [a, b, e, f, g, h] = exam.scores,
     weights = subjectWeights[c.field]
-  const test = placed(
-    sum([a, b, f, g].map((t, i) => t.point * weights[i])) -
+  // 수학과 탐구는 등급을 가르는 점수가 다르다(rivals). 성적표에 찍힌 등급과 정시 자리가 어긋나지 않게 맞춘다.
+  const test = ranked(
+    sum([a, b, f, g].map((t, i) => Math.min(100, t.point - rivals[[0, 1, 3, 4][i]]) * weights[i])) -
       Math.max(0, e.grade - 1) * 1.35 -
       Math.max(0, h.grade - 4),
-    65,
   )
   const doc = s.transcript || completedSchool(s)
   const file = placed(
@@ -781,7 +868,67 @@ function freezeRegular(s) {
   return results
 }
 // 해마다 붙는 점수가 얼마나 흔들리나. 학교 성적으로만 뽑는 교과전형은 작년과 비슷하고, 서류와 면접, 실기, 논술은 까 봐야 안다.
-const swayOf = (c, regular) => (regular ? 4 : { 교과: 4, 종합: 10, 논술: 16, 실기: 10 }[c.kind])
+// 실기는 학교마다 하루씩, 같은 아이도 어제와 오늘이 다르다.
+const swayOf = (c, regular) => (regular ? 4 : { 교과: 4, 종합: 10, 논술: 16, 실기: 18 }[c.kind])
+const fitNames = ['무리', '소신', '적정', '안정']
+// 같은 3점이라도 전형마다 뜻이 다르다. 많이 흔들리는 전형일수록 넉넉히 남아야 안정이다.
+// 정시는 한 점 차이가 커서 다섯 점 넘게 모자라면 무리다.
+const fitLevel = (c, delta, regular) => {
+  const w = swayOf(c, regular) / 2
+  return delta >= w + 1 ? 3 : delta >= -w * 0.6 ? 2 : delta >= (regular ? -5 : -12) ? 1 : 0
+}
+// 담임 선생님이 짚는 자리. 점수에 지난 모의고사로 본 수능 최저까지 따져 0 무리부터 3 안정까지 준다.
+function fitAt(s, c, regular = false) {
+  const delta = round((regular ? regularScore(s, c) : earlyScore(s, c)) - (regular ? c.cut : c.bar)),
+    exam = s.mock.at(-1),
+    level = fitLevel(c, delta, regular)
+  if (regular || c.min === '없음' || !exam || gate(c, exam)) return { delta, level }
+  const { total, max } = floorSum(c, exam)
+  return { delta, level: Math.min(level, total - max > 1 ? 0 : 1) }
+}
+// 담임 선생님께 맡긴 원서. 아이가 말한 곳은 빼지 않고, 소신 둘, 적정 둘, 안정 하나나 둘로 채운다.
+function teacherPicks(s, have = [], wish = null) {
+  const list = [...have],
+    open = (id) => !list.includes(id) && !canApply(s, id, list),
+    all = colleges.filter((c) => suits(s, c)).map((c) => ({ c, ...fitAt(s, c) })),
+    mine = mainTrack(s)
+  if (wish != null && open(wish)) list.push(wish)
+  const rank = ({ c, delta }) =>
+    // 예체능 아이가 다른 쪽을 쓴다면 기계나 간호보다 글과 사회 쪽이 먼저다.
+    (c.field === mine ? 0 : mine === 3 && c.field ? 11 : 7) +
+    // 같은 학과만 늘어서지 않게 한 번 나온 학과는 뒤로 미룬다.
+    list.filter((id) => colleges[id].major === c.major).length * 3 +
+    (c.recommended ? -9 : 0) +
+    (offerCosts(s, c).local ? 0 : 2) +
+    Math.max(0, delta - 14) * 0.3 -
+    c.cut * 0.16 +
+    // 면접과 논술은 같은 날에 잡힐 수 있어서 한꺼번에 넣지 않는다.
+    (c.kind === '논술' && list.some((id) => colleges[id].kind === '종합') ? 12 : 0)
+  const count = (level) => list.filter((id) => all.find((r) => r.c.id === id)?.level === level).length
+  const take = (level) => {
+    const best = all.filter((r) => r.level === level && open(r.c.id)).sort((a, b) => rank(a) - rank(b))[0]
+    if (best) list.push(best.c.id)
+    return !!best
+  }
+  const room = () => list.length < 6
+  for (const [level, most] of [
+    [3, 1],
+    [2, 2],
+    [1, 2],
+    [3, 2],
+    [2, 6],
+    [3, 6],
+    [1, 6],
+  ])
+    while (room() && count(level) < most && take(level));
+  // 다 모자란 집이면 그나마 가까운 두 곳만 쓴다.
+  while (list.length < 2) {
+    const near = all.filter((r) => open(r.c.id)).sort((a, b) => b.delta - a.delta)[0]
+    if (!near) break
+    list.push(near.c.id)
+  }
+  return list
+}
 function evaluateOffers(s, regular = false) {
   const ids = regular ? s.regular : s.picks
   return ids.map((id) => {
@@ -906,6 +1053,7 @@ function startRetake(s, mode) {
   s.flags.forgone = undefined
   s.flags.skipExam = false
   s.flags.audition = 0
+  s.juniorBid = null
   s.flags.finalists = null
   s.scoreFreeze = null
   s.flags.prayerOffered = false
@@ -1500,7 +1648,9 @@ const { sitExam, middleReport, elementaryNote } = (() => {
               ? 'sulky'
               : 'quiet'
             : calm)
+    // than 은 화살표가 무엇과 견준 것인지다. 종이를 그리는 쪽(yearly.js examSlip)이 평균 옆에 작게 적는다.
     const result = { turn: s.turn, name, rows, mean: average, avg: x.avg, diff, mood, line }
+    if (last) result.than = '지난 시험보다'
     log.push(result)
     return result
   }
@@ -1586,6 +1736,42 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       t: '저녁을 먹는 20분 동안 아무도 성적표 얘기를 안 했다. 셋 다 참고 있었다. 제일 먼저 못 참은 사람은 나다.',
     },
+    // 3주 전 기말 종이는 올랐다는데 성적표는 내려갔다고 하는 학기가 있다. 그 까닭부터 말한다.
+    {
+      first: 2,
+      if: (x) => x.clash?.up && x.clash.work,
+      t: '기말은 올랐는데 성적표는 내려갔다. 수행평가를 두 번 늦게 냈다고 한다. “늦으면 깎이는 줄 몰랐어.” 안내문에 빨간 글씨로 적혀 있었다.',
+    },
+    {
+      first: 2,
+      if: (x) => x.clash?.up && x.clash.work,
+      t: '기말은 올랐는데 {과목} 수행평가를 하나 안 냈다. 둘을 더하니 지난 학기보다 낮다. {아이}은/는 “시험은 올랐잖아”만 되풀이했다.',
+    },
+    {
+      first: 2,
+      if: (x) => x.clash?.up && !x.clash.work,
+      t: '기말은 올랐는데 성적표는 내려갔다. {앞달}월에 본 중간고사까지 더해서 그렇다. “그건 옛날의 나잖아.” {아이}이/가 억울해했다.',
+    },
+    {
+      first: 2,
+      if: (x) => x.clash?.up && !x.clash.work,
+      t: '{짝}이/가 물었다. “기말 올랐다며?” 올랐다. 중간고사가 너무 낮아서 둘을 더하면 지난 학기만 못하다. 셋이 계산기로 두 번 해 봤다.',
+    },
+    {
+      first: 2,
+      if: (x) => x.clash && !x.clash.up && x.clash.work,
+      t: '기말은 떨어졌는데 성적표는 올랐다. 수행평가를 하나도 안 빠뜨리고 제때 냈다. 밤 열한 시에 우드락을 사러 뛰어간 사람이 나다.',
+    },
+    {
+      first: 2,
+      if: (x) => x.clash && !x.clash.up && x.clash.work,
+      t: '시험은 내려갔는데 {과목} 수행평가가 좋아서 지난 학기보다 올랐다. 발표하던 날 {아이} 목소리가 복도까지 들렸다고 한다.',
+    },
+    {
+      first: 2,
+      if: (x) => x.clash && !x.clash.up && !x.clash.work,
+      t: '기말은 떨어졌는데 성적표는 올랐다. {앞달}월 중간고사를 잘 봐 둔 덕이다. “역시 그때의 나.” {아이}이/가 자기를 칭찬했다.',
+    },
   ]
   // 중1 1학기는 시험이 없는 학기라 성적표도 없다. 시험 두 번과 수행평가를 6대 4로 더한다.
   function middleReport(s) {
@@ -1645,6 +1831,17 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     const lift = by((r) => r.score - r.paper),
       sink = by((r) => r.paper - r.score),
       low = by((r) => -r.score)
+    // 기말 종이는 지난 시험과, 성적표는 지난 학기와 견준다. 두 화살표가 4점 넘게 반대로 가면 왜 그런지 찾는다.
+    const final = tests.at(-1),
+      apart = (a, b) => a * b < 0 && Math.abs(a - b) > 4,
+      clash = !last || final?.diff == null || !apart(final.diff, diff) ? null : { up: final.diff > 0 }
+    if (clash) {
+      const moved = rows.map((r) => r.work - (last.rows.find((q) => q.sub === r.sub)?.work ?? r.work)),
+        way = clash.up ? -1 : 1
+      // 수행평가가 끌고 갔으면 수행평가 얘기를, 아니면 중간고사 얘기를 한다.
+      clash.work = mean(moved) * way * 0.4 >= Math.abs(diff) * 0.4 || tests.length < 2
+      clash.sub = rows[moved.map((n) => n * way).reduce((a, n, i, all) => (n > all[a] ? i : a), 0)].sub
+    }
     const x = {
       rows,
       art,
@@ -1653,6 +1850,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       lift,
       sink,
       low,
+      clash,
       count: rows.filter((r) => r.grade === 'A').length,
     }
     const line = tell(s, sayOnce(s, 'reportSaid', name, reportLines, x).t, {
@@ -1664,6 +1862,8 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       최저점: low.score,
       최저평균: low.avg,
       차: Math.abs(diff ?? 0),
+      과목: clash?.sub ?? low.sub,
+      앞달: second ? 10 : 4,
     })
     const result = {
       turn: s.turn,
@@ -1686,6 +1886,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
                 : 'uneasy',
       line,
     }
+    if (last) result.than = '지난 학기보다'
     box.push(result)
     return result
   }

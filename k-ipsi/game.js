@@ -398,9 +398,12 @@ function render() {
   if (view === 'start') view = 'game'
   save()
   document.querySelector('.word i').textContent = roundOf(s) + '회차'
-  if (s.end) return endingView()
+  if (s.unread) return tellResult(s.unread)
+  // 결말 앞에서 대학 통장을 정리하고 첫 등록금을 낸다.
+  if (s.end) return fundWaits(s) ? fundView() : endingView()
   const item = current(s)
-  if (!item) return flowView()
+  // 맡길 수 있는 작은 일은 어느 길로 왔든 흐르는 화면에서 짝에게 간다. 내가 보겠다고 한 일만 바로 연다.
+  if (!item || (item.kind === 'story' && !item.mine && handed() && canHand(s, item))) return flowView()
   const open = viewTable()[item.kind]
   if (!open) {
     // 모르는 일이 남아 있어도 게임이 멈추지는 않게 한다.

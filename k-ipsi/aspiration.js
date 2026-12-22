@@ -106,7 +106,8 @@ const wishLines = {
 // 고1 봄, 책상 앞에 붙은 종이. 지금 자리보다 한두 칸 위에서 고르고, 옆에 붙이는 한 장은 지금 자리에서 고른다.
 function dreamCollege(s, from, to) {
   const { mid } = outlook(s),
-    mine = colleges.filter((c) => c.field === mainTrack(s) && !c.special),
+    // 미술을 배우는 아이는 미술 쪽에서만 고른다. 음악과 체육도 그렇다(school.js 의 artOf).
+    mine = colleges.filter((c) => c.field === mainTrack(s) && !c.special && suits({ ...s, goal: null }, c)),
     near = mine.filter((c) => c.bar >= mid + from && c.bar <= mid + to),
     far = (c) => Math.abs(c.bar - mid - (from + to) / 2),
     list = near.length ? near : [...mine].sort((a, b) => far(a) - far(b)).slice(0, 1)
@@ -120,9 +121,13 @@ function currentApplicationTalk(s, regular) {
 function childCard(s, regular) {
   const existing = currentApplicationTalk(s, regular)
   if (existing) return colleges[existing.id]
+  // 9월 첫 주에 세탁기에서 나온 종이와 셋째 주 원서 식탁의 말이 같아야 한다. 그 한 달은 마음을 붙들어 둔다.
+  const kept = s.flags?.autumnWish
+  if (!regular && kept?.turn === s.turn && !canApply(s, kept.id, [])) return colleges[kept.id]
   const t = s.temper
   const choices = colleges.filter(
-    (c) => c.field === mainTrack(s) && (regular ? !eligibility(s, c) : !canApply(s, c.id, [])),
+    (c) =>
+      c.field === mainTrack(s) && suits(s, c) && (regular ? !eligibility(s, c) : !canApply(s, c.id, [])),
   )
   const wish = (c) => {
     const estimate = regular ? regularScore(s, c) : earlyScore(s, c)
@@ -144,15 +149,19 @@ function childCard(s, regular) {
     // 통장이 모자란 집 아이는 말하지 않아도 등록금부터 본다. 싼 학교에 마음이 더 간다.
     const short = s.현금 < (cost.either?.room ?? cost.total)
     const thrift = !short || cost.fee > 410 ? 0 : c.free ? 3 : 1.5
+    // 꿈이라도 점수에서 너무 먼 곳은 좀처럼 입 밖에 내지 않는다.
     return (
-      -Math.min(8, Math.abs(delta - target) * 0.32) +
+      -Math.min(16, Math.abs(delta - target) * 0.42) -
+      Math.max(0, Math.abs(delta) - 38) * 0.15 +
       (cost.local ? (s.피로 >= 55 || t.sensitive ? 4 : 1.5) : 0) +
       thrift +
       Math.min(recent * 0.65, 3) +
       roll(s, '내가 접은 원서' + c.id) * 5
     )
   }
-  return choices.map((c) => [c, wish(c)]).sort((a, b) => b[1] - a[1])[0]?.[0]
+  const best = choices.map((c) => [c, wish(c)]).sort((a, b) => b[1] - a[1])[0]?.[0]
+  if (best && !regular && year(s) >= 9 && month(s) === 9) s.flags.autumnWish = { turn: s.turn, id: best.id }
+  return best
 }
 function discussApplication(s, regular, promise) {
   if (currentApplicationTalk(s, regular)) return null

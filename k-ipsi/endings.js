@@ -266,8 +266,9 @@ const {
       (m.bond - 60) * 0.14 +
       (home.heard - 0.4) * 6 -
       Math.max(0, m.stress - 44) * 0.22
-    // 부부가 다시 가까워졌으면 따로 살던 일은 지나간 일로 본다.
-    if (home.apart || (home.split && m.bond < 36 && m.self >= 42)) return 'twohomes'
+    // 한 번 나갔다 돌아온 집은 같이 산다. 가방을 두 번 쌌고 끝까지 차갑던 집만 그 뒤에 따로 산다.
+    const left = s.count?.['h-separate'] || 0
+    if (home.apart || (left >= 2 && m.bond < 26 && m.self >= 42)) return 'twohomes'
     // 나와는 멀어도 짝과 가까우면 아이는 짝에게 전화한다. 공부로 밀어붙이느라 멀어진 집은 다르다.
     // 아직 말은 하는 사이면 성적 말고 할 얘기를 다시 찾고, 그것도 안 되면 합격 소식이나 반찬통만 오간다.
     if (gap > 16 && m.partner >= 56) {
@@ -2245,7 +2246,7 @@ const {
           ]),
       ],
       [
-        kept.filter((r) => r.said),
+        kept.filter((r) => photoRecord(r).said),
         (r) =>
           `${grades[r.grade]} 때 {나}이/가 “${r.said}”라고 했던 거, 나 아직 기억해. 요즘은 {나}이/가 그런 말도 잘 안 해.`,
         (r) =>
@@ -2356,12 +2357,23 @@ const {
             '추신. ' +
               (once(s, 'mail-sorry')
                 ? '처음에 ‘바빠서 전화 못 했어’라고 썼다가 지웠어. 그건 사과가 아니라 변명이잖아. 전화 못 해서 미안.'
-                : pickOne(s, 'letter/ps', extra)),
+                : betSay(s) || pickOne(s, 'letter/ps', extra)),
           ),
       sign: tell(s, sad ? '{이름}' : camp ? '훈련병 {이름} 올림' : '{이름}이/가'),
       after: tell(s, afterReading[after]),
       photo: photo?.r.left || null,
     }
+  }
+  // 점수를 걸고 약속한 집에는 아이가 그 얘기를 다시 꺼낸다.
+  function betSay(s) {
+    const all = s.betLog || [],
+      lost = all.filter((r) => !r.won),
+      eased = lost.filter((r) => r.forgave).length
+    if (!all.length) return ''
+    if (eased) return `약속한 점수 못 넘었을 때 {나}이/가 ${['', '한', '두', '세', '네'][eased] || '몇'} 번 봐줬잖아. 나 다 세고 있었어. 그때 못 한 말 여기에 쓸게. 고마워.`
+    if (lost.length)
+      return `${subjectName(lost[0].sub)} ${lost[0].goal}점 못 넘었다고 진짜로 저녁 하나 가져갔잖아. 그날 방에서 {나} 욕했어. 미안.`
+    return '시험 점수 걸고 한 약속은 내가 다 이겼어. {나}, 이제 다른 걸로 하나 걸자.'
   }
   function habitSay(s, sad) {
     const [grown, young, camp] = remembered[habitOf(s, sad)] || [[''], ['']]
@@ -2847,6 +2859,10 @@ const {
     if (m.bond < 46)
       return pickOne(s, 'ending/pair', [
         '{짝}이랑/랑 나는 같은 집에서 다른 채널을 본다. 저녁은 같이 먹는다. 아직은 그게 다다.',
+        // 가방을 쌌다가 돌아온 집. 그 가방에는 충전기가 들어 있었다.
+        ...(livedAs(s).split
+          ? ['{짝}이/가 들고 나갔던 가방은 옷장 위에 있다. 설에 꺼내 보니 그때 넣은 휴대폰 충전기가 그대로 있었다.']
+          : []),
         cold(tie, m)
           ? '{짝}하고는 할 얘기가 별로 없다. {아이} 프로필 사진이 바뀐 날만 한 시간쯤 얘기한다.'
           : '{짝}하고는 할 얘기가 별로 없다. 그래도 {아이}한테서 사진이 오면 둘 다 안경부터 찾는다.',
@@ -2954,6 +2970,9 @@ const {
         rewind: s.rewind || '',
       },
       counts,
+      // 그때 안 한 것과, 점수를 걸고 한 약속. 졸업 앨범 뒤쪽과 끝 자막에 나온다.
+      passed: passedLines(s),
+      promise: promiseLine(s),
       chosen: applicationEcho(s, id),
       headline: tell(s, headline),
       body: tell(s, body),
@@ -3110,9 +3129,11 @@ const {
     `<figure class="snap">${photoWithUs(r, recordFamily(z))}<figcaption><small>${r.stamp || stamp(r)}</small><b>${
       r.title
     }</b><span>${r.lead ? `<i>${r.lead}</i> ` : ''}${photoRecord(r).body}</span></figcaption></figure>`
+  // 예전에 앨범에 넣은 편지와 자막에는 짝이 고른 말이 내 말로 적혀 있다.
+  const theirs = /(남편이|아내가) 골랐다: /g
   const letterPaper = (l) =>
     `<div class="finLetter${l.kind === 'drawer' ? ' drawer' : ''}">${l.lines
-      .map((t) => `<p>${t}</p>`)
+      .map((t) => `<p>${t.replace(theirs, '')}</p>`)
       .join('')}<p class="finSign">${l.sign}</p>${l.ps ? `<p class="finPs">${l.ps}</p>` : ''}</div>`
   const envelope = (r) =>
     r.memories?.length
@@ -3144,8 +3165,11 @@ const {
     )
   }
   function creditRoll(r) {
-    const { cast, evenings, words, cookie, gate } = r.credits,
+    const { cast, evenings, cookie, gate } = r.credits,
+      words = r.credits.words.filter(([, , said]) => said.search(theirs) < 0),
       z = recordFamily(r)
+    // 안 한 것은 한 해에 하나만 올린다. 다 올리면 자막이 후회로 가득 찬다.
+    const skipped = (grade) => (r.passed || []).find((v) => v.grade === grade)
     const years = [...new Set([...(r.keepsakes || []).map((k) => k.grade), ...words.map(([g]) => g)])].sort(
       (a, b) => a - b,
     )
@@ -3160,6 +3184,7 @@ const {
             `<section><h3>${grades[grade]}</h3>` +
             (kept?.title ? `${photoWithUs(kept, z)}<b>${kept.title}</b>` : '') +
             (kept?.line ? `<p>${kept.line}</p>` : '') +
+            (skipped(grade) ? `<p class="skipped"><small>${skipped(grade).when}, 안 한 것</small>${skipped(grade).text}</p>` : '') +
             (word ? `<p class="mine"><small>${tell(z, '{나}')}, ${word[1]}</small>“${word[2]}”</p>` : '') +
             (gate?.grade === grade
               ? `<p class="mine"><small>${tell(z, '{나}')}, 수능 날 교문 앞</small>${gate.word}<br>${gate.end}</p>`
@@ -3335,6 +3360,15 @@ const {
       part(5, awards && `<h3>${tell(z, '{아이}이/가 준 상장')}</h3><div class="finAwards">${awards}</div>`) +
       part(
         6,
+        (r.passed?.length
+          ? '<h3>그때 안 한 것</h3><ul class="finPassed">' +
+            r.passed.map((v) => `<li><b>${v.when}</b>${v.text}</li>`).join('') +
+            '</ul>'
+          : '') +
+          (r.promise ? `<h3>${tell(z, '{아이}과/와 한 약속')}</h3><p>${r.promise}</p>` : ''),
+      ) +
+      part(
+        7,
         fold('엔딩 크레딧', r.credits ? `<div class="finRoll still">${creditRoll(r)}</div>` : '') +
           fold('냉장고에 붙인 사진', r.keepsakes?.length ? keepsakesPanel(r.keepsakes, z) : '') +
           fold('문틀에 잰 키', grownBy(r.heights) ? doorCard(z, r.heights) : '') +

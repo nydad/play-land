@@ -4728,6 +4728,10 @@ const {
     'mini-boy3': [252, 222],
     'mini-parents0': [252, 210],
     'mini-parents4': [255, 205],
+    'mini-girl4': [266, 208],
+    'mini-boy4': [250, 221],
+    'mini-parents20': [258, 217],
+    'mini-parents24': [258, 211],
   }
   const glum = new Set(words('uneasy sulky quiet sleepy focus'))
   const hushed = new WeakMap()
@@ -4865,7 +4869,7 @@ const {
       mouth = smiles[kid ? sheet : sheet + row]
     const pose = (n) => {
       const img = bake(sheet, row + n, { tint, rim })
-      return shut && n < 2 ? hush(img, mouth, tint) : img
+      return shut && mouth && n < 2 ? hush(img, mouth, tint) : img
     }
     // 여럿이 걸으면 아이가 앞서고 부모가 반걸음 뒤에서 따라간다.
     const ahead = (b) => b !== a && (b.role === 'child' || a.role === 'partner'),

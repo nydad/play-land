@@ -1,6 +1,6 @@
 'use strict'
 // 시작 화면, 우리 집 만들기, 초5 첫날 이야기, 하는 법.
-const { home, prologue, help } = (() => {
+const { home, prologue, help, careerStep } = (() => {
   const make = (w, h) => {
     const c = document.createElement('canvas')
     c.width = w
@@ -847,7 +847,7 @@ const { home, prologue, help } = (() => {
   }
 
   // 만들고 있는 우리 집. 걸음마다 여기에 적어 두고 마지막에 한 번에 시작한다.
-  let plan = { girl: 1, mom: 1, diff: 1, area: 0, name: '', pick: [0, 0], seed: 1, goal: '' }
+  let plan = { girl: 1, mom: 1, diff: 1, area: 0, name: '', pick: [0, 0], seed: 1, goal: '', trade: '' }
   if (typeof setup === 'undefined') globalThis.setup = {}
   function remember() {
     const { girl, mom, diff, area } = plan
@@ -936,7 +936,7 @@ const { home, prologue, help } = (() => {
     ]
     const go = () => {
       clearFlow()
-      s = mendSave(old)
+      s = mendSave(kept() || old)
       preview = false
       miniRun = null
       view = 'game'
@@ -1028,13 +1028,13 @@ const { home, prologue, help } = (() => {
     }
     return (planks = `url(${c.toDataURL()})`)
   }
-  const stepNames = ['이름', '우리 집', '동네']
-  function table(n, ask, body, next, go) {
-    const back = [() => home(true), stepName, stepHome][n]
+  // 아이를 졸업시켜 본 사람에게는 마지막 걸음이 하나 더 있다.
+  const stepsOf = () => ['이름', '우리 집', '동네', ...(offered() ? ['경력'] : [])]
+  function table(n, ask, body, next, go, back = [() => home(true), stepName, stepHome, stepTown][n]) {
     const el = paint(
       `<div class="st st-make" data-step="${n}">
         <div class="st-top">${btn('◀ 뒤로', () => back(), 'st-small st-back-step')}
-          <ol class="st-road" aria-label="세 단계 가운데 ${n + 1}단계">${stepNames
+          <ol class="st-road" aria-label="${stepsOf().length}단계 가운데 ${n + 1}단계">${stepsOf()
             .map(
               (v, i) =>
                 `<li class="${i < n ? 'past' : ''}"${i === n ? ' aria-current="step"' : ''}>${v}</li>`,
@@ -1057,6 +1057,7 @@ const { home, prologue, help } = (() => {
   function quick(n) {
     if (n < 1) plan.diff = 1
     if (n < 2) plan.area = presets[plan.diff].area
+    if (offered() && !plan.trade) plan.trade = tradesFor(lastBook())[0].key
     begin()
   }
   const tidy = (v) => v.replace(/[^가-힣a-zA-Z]/g, '').slice(0, 6)
@@ -1372,7 +1373,7 @@ const { home, prologue, help } = (() => {
   const manwon = (n) => digits(n) + '만 원'
   const familyOf = () => {
     const { girl, mom, diff, area, seed } = plan
-    return startFamily({ girl, mom, diff, area, name: calling() }, seed)
+    return hire(startFamily({ girl, mom, diff, area, name: calling() }, seed), plan.trade)
   }
   // 셋이 함께 있는 거실, 혼자 숙제하는 방, 영수증을 들여다보는 부엌
   const evenings = () => [
@@ -1600,35 +1601,46 @@ const { home, prologue, help } = (() => {
     p('#d9f0e2', 65, 84, 20)
   }
   // 한 달 월급이 어디로 가는지. 초5 때 돈이다. 고1부터 시작하는 집도 초5 때 이 동네에 살기 시작한다.
+  // 첫 가계부와 같은 숫자가 나오게 셈은 monthMoney 에 맡긴다. 저녁을 다 쉬는 집을 하나 세워 물어본다.
   const lesson = () => acts.academy.fee[0]
   function budget(area) {
-    const { salary, base, bank, area: usual } = presets[plan.diff],
-      pay = salary[0] + salary[1],
-      rent = towns[area][2]
-    const left = pay - base - rent,
-      // 이대로면 통장이 비는 달
-      z = left < 0 ? { turn: START + Math.floor(bank / -left) } : null
+    const { girl, mom, diff, seed } = plan,
+      z = { ...makeFamily({ girl, mom, diff, area }, seed), board: Array(7).fill('rest') },
+      month1 = monthMoney(z, true),
+      // 일주일에 학원을 몇 번까지 보내도 안 모자라나. 차비도 같이 나간다.
+      nights = [1, 2, 3, 4, 5, 6, 7].filter(
+        (n) => monthMoney({ ...z, board: z.board.map((k, i) => (i < n ? 'academy:1' : k)) }, true).net >= 0,
+      ).length
     return {
-      pay,
-      base,
-      rent,
-      left,
-      dry: z && z.turn < 120 ? `${grades[year(z)]} ${month(z)}월` : '',
-      lent: Math.max(0, towns[area][1] - towns[usual][1]),
+      pay: month1.income,
+      base: month1.living,
+      rent: month1.housing,
+      left: month1.net,
+      nights,
+      dry: month1.net < 0 ? dryMonth(z) : '',
+      lent: Math.max(0, towns[area][1] - towns[presets[diff].area][1]),
     }
   }
+  // 이대로면 통장이 비는 달. 설날과 자동차 보험까지 달마다 뺀다.
+  function dryMonth(home) {
+    const z = { ...home }
+    for (; z.turn < 120; z.turn++) {
+      z.현금 += monthMoney(z).net
+      if (z.현금 < 0) return `${grades[year(z)]} ${month(z)}월`
+    }
+    return ''
+  }
   const times = ['', '한', '두', '세', '네', '다섯', '여섯']
-  function verdict({ left, dry }) {
+  function verdict({ left, nights, dry }) {
     if (left < 0 && high()) return '고1이면 벌써 마이너스 통장이에요.'
     if (left < 0) return dry ? `이대로면 ${dry}에 통장이 비어요.` : '숨만 쉬어도 다달이 모자라요.'
-    const n = Math.floor(left / lesson())
-    if (!n) return `학원은 일주일에 한 번만 가도 한 달에 ${lesson()}만 원이에요.`
-    return n > 6 ? '날마다 학원에 보내도 남아요.' : `학원은 일주일에 ${times[n]} 번까지 보낼 수 있어요.`
+    if (!nights) return `학원은 일주일에 한 번만 가도 한 달에 ${lesson()}만 원이에요.`
+    return nights > 6 ? '날마다 학원에 보내도 남아요.' : `학원은 일주일에 ${times[nights]} 번까지 보낼 수 있어요.`
   }
-  const tone = (left) => (left < lesson() ? 'low' : left < lesson() * 7 ? 'mid' : 'high')
+  const tone = ({ nights }) => (!nights ? 'low' : nights < 7 ? 'mid' : 'high')
   // 부동산 앱에서 보던 값 이름표
   const pin = (name, [x, y, dx, dy], cost, i) =>
-    `<button type="button" class="st-pin" data-tone="${tone(cost.left)}" data-town="${i}"
+    `<button type="button" class="st-pin" data-tone="${tone(cost)}" data-town="${i}"
       style="left:${((x + dx) / MW) * 100}%;top:${((y + dy) / MH) * 100}%"
       aria-label="${name}, 월세 ${manwon(cost.rent)}"><span><b>${cost.rent}</b><i>${name}</i></span></button>`
   function stepTown() {
@@ -1657,7 +1669,7 @@ const { home, prologue, help } = (() => {
           <p class="st-net"></p><p class="st-verdict"></p></div>
       </section>`,
       '',
-      () => begin(),
+      () => (offered() ? stepCareer() : begin()),
     )
     drawMap(el.querySelector('.st-map canvas'))
     const token = el.querySelector('.st-token'),
@@ -1694,18 +1706,19 @@ const { home, prologue, help } = (() => {
       bar.classList.toggle('over', left < 0)
       bar.querySelector('.live').innerHTML = `생활비 <b>${digits(base)}</b>`
       bar.querySelector('.rent').innerHTML = `월세 <b>${digits(rent)}</b>`
-      $$('.st-net').className = `st-net ${left < lesson() ? 'down' : 'up'}`
+      $$('.st-net').className = `st-net ${cost.nights ? 'up' : 'down'}`
       $$('.st-net').innerHTML =
         left < 0
           ? `<span>학원비는커녕</span> <b>▼ ${manwon(left)} 모자라요</b>`
-          : `<span>학원비로 쓸 돈</span> <b>${left < lesson() ? '▼' : '▲'} ${manwon(left)}</b>`
+          : `<span>학원비로 쓸 돈</span> <b>${cost.nights ? '▲' : '▼'} ${manwon(left)}</b>`
       $$('.st-verdict').textContent = verdict(cost) + (lent ? ' 모자란 보증금은 할머니가 빌려주신대요.' : '')
       postcard($$('.st-shot canvas'), i)
       // 버스는 새 길을 다시 달린다.
       const road = $$('.st-ride canvas').cloneNode()
       $$('.st-ride canvas').replaceWith(road)
       drawRide(road, v[3])
-      $$('.st-next b').textContent = v[0] + (high() ? '에 살았어요' : '에서 시작하기')
+      $$('.st-next b').textContent =
+        v[0] + (high() ? '에 살았어요' : offered() ? '에서 살게요' : '에서 시작하기')
     }
     spots.forEach((b, i) =>
       b.addEventListener('click', () => {
@@ -1716,6 +1729,228 @@ const { home, prologue, help } = (() => {
       }),
     )
     refresh(true)
+  }
+  // ── 경력직 학부모 ─────────────────────────────────────
+  // 한 아이를 다 키워 본 사람은 지난 판에서 겪은 일 하나를 들고 온다. 셋 가운데 하나만 고른다.
+  // key, 어느 칸이 얼마나, fit: 지난 판에 얼마나 맞나(0 이면 안 나온다), say: [이름, 까닭]. {지난} 은 지난번 아이.
+  const trades = [
+    {
+      key: 'folder',
+      gain: ['정보', 12],
+      fit: (r) => 1 + (did(r, '정보') ? 3 : 0) + (r.made ? 1 : 0),
+      say: (r) => [
+        '설명회 자료를 안 버렸다',
+        did(r, '정보')
+          ? '지난번에 받은 봉투가 두 상자다. {짝}이/가 버리자는 걸 말렸다.'
+          : '지난번에는 받아만 놓고 안 읽었다. 이번에는 밑줄도 그었다.',
+      ],
+    },
+    {
+      key: 'hush',
+      gain: ['신뢰', 6],
+      fit: (r) => (stat(r, 'self') < 50 ? 5 : did(r, '밀기') ? 3 : 0),
+      say: () => [
+        '잔소리를 삼킬 줄 안다',
+        '{지난}이/가 전화를 짧게 끊은 날부터 연습했다. 할 말이 생기면 밥부터 떠먹는다.',
+      ],
+    },
+    {
+      key: 'knock',
+      gain: ['신뢰', 6],
+      fit: (r) => (stat(r, 'self') >= 66 ? 4 : 0),
+      say: () => [
+        '노크하고 기다릴 줄 안다',
+        '{지난}한테 배웠다. 두드리고, 대답을 듣고, 그다음에 연다.',
+      ],
+    },
+    {
+      key: 'books',
+      gain: ['현금', 60],
+      fit: (r) => (r.money?.lessons >= 2500 ? 4 : r.money?.lessons >= 1000 ? 2 : 0),
+      say: () => [
+        '안 쓴 문제집을 팔았다',
+        '{지난} 방에서 스무 권이 나왔다. 다 앞의 열 장만 풀려 있었다.',
+      ],
+    },
+    {
+      key: 'ledger',
+      gain: ['현금', 60],
+      fit: (r) => (r.counts?.red >= 6 || r.money?.debt >= 300 ? 5 : 0),
+      say: (r) => [
+        '가계부부터 산다',
+        r.counts?.red >= 6
+          ? `지난번에는 ${r.counts.red}달이나 마이너스였다. 이번에는 월급날 먼저 떼어 놓는 돈이 있다.`
+          : '지난번 빚을 갚느라 혼났다. 이번에는 월급날 먼저 떼어 놓는 돈이 있다.',
+      ],
+    },
+    {
+      key: 'album',
+      gain: ['열정', 6],
+      // 같은 아이를 다시 키울 때는 제 앨범을 볼 수 없다.
+      fit: (r) => (recordFamily(r).name === calling() ? 0 : r.awards?.length ? 3 : 1),
+      say: (r) => [
+        '졸업 앨범을 보여 준다',
+        r.awards?.length
+          ? `{지난}이/가 준 ‘${r.awards[0].name}’을 {아이}이/가 읽었다. “이런 것도 상이야? 나도 할래.”`
+          : '{지난} 앨범을 {아이}이/가 먼저 넘겨 봤다. “나도 크면 이렇게 돼?”',
+      ],
+    },
+    {
+      key: 'nap',
+      gain: ['체력', 8],
+      fit: (r) => (stat(r, 'tired') >= 34 ? 2 : 1),
+      say: () => [
+        '집에 오면 눕고 본다',
+        '지난번에는 옷도 못 갈아입고 저녁부터 했다. 이번에는 양말만 벗고 눕는다.',
+      ],
+    },
+    {
+      key: 'walk',
+      gain: ['부부', 6],
+      fit: (r) => (r.tie === 'twohomes' || stat(r, 'bond') < 42 ? 5 : r.tie === 'couple' ? 4 : 0),
+      say: (r) => [
+        '둘이 걷는 저녁이 있다',
+        r.tie === 'couple'
+          ? '지난번에 화요일마다 걸어 봤다. 걷는 동안에는 안 싸운다.'
+          : '지난번에는 애 얘기만 하다 할 말이 떨어졌다. 걸을 때는 애 얘기를 안 한다.',
+      ],
+    },
+    {
+      key: 'mute',
+      gain: ['예민', -8],
+      fit: (r) => (r.credits?.evenings?.[0]?.[0] === '학원과 과외' && stat(r, 'stress') >= 42 ? 4 : 0),
+      say: () => [
+        '학원 문자 알림을 껐다',
+        '지난번에는 점수 문자만 오면 밥맛이 없어졌다. 이번에는 밥을 다 먹고 본다.',
+      ],
+    },
+    {
+      key: 'shoes',
+      gain: ['자율', 5],
+      fit: (r) => (stat(r, 'steady') < 50 ? 3 : r.tie === 'separate' ? 3 : 0),
+      say: (r) => [
+        '두고 간 건 안 갖다준다',
+        r.tie === 'separate'
+          ? '{지난}은/는 뭐든 혼자 챙겼다. 서운했는데 지나고 보니 편했다.'
+          : '지난번에는 고3 때까지 체육복을 들고 뛰었다. 이번에는 현관에 그냥 둔다.',
+      ],
+    },
+    {
+      key: 'mate',
+      gain: ['다른신뢰', 6],
+      fit: (r) => (r.tie === 'myside' ? 5 : stat(r, 'partner') < 55 ? 2 : 0),
+      say: () => [
+        '학부모 일을 반으로 나눈다',
+        '지난번에는 나만 아는 얘기가 많았다. 담임 선생님 번호를 {짝} 전화기에도 넣었다.',
+      ],
+    },
+    {
+      key: 'lights',
+      gain: ['피로', -8],
+      fit: (r) => (stat(r, 'tired') >= 40 || r.tie === 'breath' ? 4 : 0),
+      say: () => [
+        '열 시에 거실 불을 끈다',
+        '{지난} 방은 새벽까지 불이 켜져 있었다. 이번에는 거실부터 끈다.',
+      ],
+    },
+  ]
+  const did = (r, way) => !!r.style?.top?.some(([name]) => name === way),
+    stat = (r, key) => r.metrics?.[key] ?? 55
+  const lastBook = () => (typeof archiveKey === 'undefined' ? null : read(archiveKey, [])[0])
+  // 1회차에는 아무것도 안 보인다. 고1부터 시작하는 집은 앞의 다섯 해가 저절로 지나가서 덤을 주지 않는다.
+  const offered = () => !high() && roundOf(null) > 1 && !!lastBook()
+  // 지난 판에 맞는 것부터 셋. 같은 칸을 올리는 것은 하나만 넣고, 비슷하게 맞으면 그 판의 번호로 섞는다.
+  function tradesFor(r) {
+    const seed = r.origin?.seed || 1,
+      seen = new Set()
+    return trades
+      .map((v) => ({ ...v, rank: v.fit(r) && v.fit(r) + randomAt(seed, 'trade/' + v.key) }))
+      .filter((v) => v.rank)
+      .sort((a, b) => b.rank - a.rank)
+      .filter((v) => !seen.has(v.gain[0]) && seen.add(v.gain[0]))
+      .slice(0, 3)
+      .map(({ key, gain, say }) => ({ key, gain, say: say(r) }))
+  }
+  // 가족을 만든 바로 뒤에 덤을 얹는다. 첫 가계부는 이 돈을 가지고 시작한 것으로 센다.
+  function hire(z, key) {
+    const v = key && trades.find((row) => row.key === key),
+      r = lastBook()
+    if (!v || !r) return z
+    const [k, n] = v.gain
+    z[k] = k === '현금' ? z[k] + n : limit(z[k] + n)
+    if (z.monthStart != null) z.monthStart = z.현금
+    z.flags.veteran = key
+    const [name, why] = v.say(r)
+    note(z, name, tell(z, why, { 지난: pastName(r) }), 'fridge')
+    return z
+  }
+  const pastName = (r) => tell(recordFamily(r), '{아이}')
+  const gainOf = (z, [k, n]) => {
+    const who = { 다른신뢰: `${z.name}<u>♥</u>${tell(z, '{짝}')}`, 신뢰: `${z.name}<u>♥</u>나`, 부부: '우리 부부', 현금: '통장' }[k]
+    const what = { 다른신뢰: '사이', 신뢰: '사이', 부부: '사이', 현금: '', 정보: '입시 정보', 예민: '짜증', 피로: '피곤함', 열정: '의욕', 자율: '스스로 하기' }[k] ?? k
+    const mine = ['정보', '체력', '예민'].includes(k)
+    return `<i>${who || (mine ? '나' : z.name)}</i>${what} <b>${n > 0 ? '+' : '−'}${Math.abs(n)}${k === '현금' ? '만' : ''}</b>`
+  }
+  // 넷째 걸음. 식탁에 지난번 증명서를 펴 놓고, 할 줄 아는 일 셋 가운데 하나에 도장을 찍는다.
+  function stepCareer(go = begin, back) {
+    remember()
+    const r = lastBook(),
+      z = makeFamily(setup, plan.seed),
+      past = recordFamily(r),
+      list = tradesFor(r),
+      say = (text) => tell(z, text, { 지난: pastName(r) })
+    if (!list.some((v) => v.key === plan.trade)) plan.trade = list[0].key
+    const row = (k, v) => `<p><span>${k}</span><b>${v}</b></p>`
+    const el = table(
+      3,
+      '지난번에 뭘 배웠나요?',
+      `<section class="st-cert"><h2>학부모 경력 증명서</h2>
+        ${row('키운 아이', past.name)}
+        ${r.origin ? row('살던 곳', `${towns[past.area]?.[0] || ''} ${presets[past.family.diff]?.name || ''}`) : ''}
+        ${row('키운 동안', past.rewind ? `${past.rewind}부터 졸업까지` : '초5부터 고3까지 8년')}
+        ${r.style?.alias ? row('별명', r.style.alias) : ''}
+        ${row('그만둔 까닭', '아이가 졸업함')}
+        <p class="st-swear">위 사람이 아이 하나를 다 키웠음을 증명합니다.</p>
+        <i class="st-stamp" aria-hidden="true">냉장고<br>위원회</i></section>
+      <div class="st-trades" role="group" aria-label="하나만 고르세요">${list
+        .map(
+          (v) =>
+            `<button type="button" class="st-trade" data-trade="${v.key}"><b>${say(v.say[0])}</b>
+              <span class="st-why">${say(v.say[1])}</span><em>${gainOf(z, v.gain)}</em></button>`,
+        )
+        .join('')}</div>`,
+      '이 경력으로 시작하기',
+      () => go(),
+      back,
+    )
+    const cards = [...el.querySelectorAll('.st-trade')]
+    const refresh = () => cards.forEach((b) => b.setAttribute('aria-pressed', b.dataset.trade === plan.trade))
+    cards.forEach((b) =>
+      b.addEventListener('click', () => {
+        plan.trade = b.dataset.trade
+        noise('stamp')
+        refresh()
+      }),
+    )
+    refresh()
+  }
+  // 졸업 앨범에서 같은 아이를 다시 키울 때도 경력 하나를 고르고 들어간다(books.js). done 이 새로 시작할 집을 받는다.
+  function careerStep(z, done) {
+    const old = plan
+    plan = { ...plan, ...z.family, area: z.area, name: z.name, seed: z.seed, goal: '', trade: '' }
+    if (!offered()) {
+      const house = familyOf()
+      plan = old
+      return done(house)
+    }
+    home(true)
+    stepCareer(
+      () => done(familyOf()),
+      () => {
+        plan = old
+        home(true)
+      },
+    )
   }
   // ── 동네 엽서 ─────────────────────────────────────────
   // 동네 사진이 들어오기 전까지는 코드로 그린 엽서를 붙인다.
@@ -2197,6 +2432,32 @@ const { home, prologue, help } = (() => {
       text: '밤 열 시에 방문이 열렸다.\n“{나}, 나 내일 리코더 가져가야 돼.”',
     },
   ]
+  // 경력직 학부모는 같은 하루를 조금 다르게 산다.
+  const taleOf = (z) =>
+    !z.flags.veteran
+      ? tale
+      : tale.map((v) =>
+          v.years
+            ? {
+                ...v,
+                both: { left: '8년 금방이더라.', right: '8년 길더라.' },
+                text: '고3까지 손가락을 꼽으니 여덟 개였다. 저번에도 꼽아 본 손가락이다.\n둘이 동시에 말했다.',
+              }
+            : v.art === couple.art && v.turns
+              ? {
+                  ...v,
+                  turns: ['left', 'right', 'left'],
+                  text: '“여보, {이웃} 엄마가 그러는데 지금 시작해도 늦었대.”\n“저번에도 그랬잖아.” “저번에는 진짜 늦었잖아.”',
+                }
+              : v.noise === 'knock'
+                ? {
+                    ...v,
+                    text:
+                      '밤 열 시에 방문이 열렸다. “{나}, 나 내일 리코더 가져가야 돼.”\n' +
+                      '리코더는 벌써 가방에 들어 있다. 이번에는 준비물을 전날 싸 놓는 사람이 됐다.',
+                  }
+                : v,
+        )
   const eight = ['초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3']
   // 벗어 던진 신발 한 짝
   const shoeRows = [
@@ -2254,6 +2515,7 @@ const { home, prologue, help } = (() => {
     let at = -1,
       typing = null,
       asking = null
+    const tale = taleOf(s)
     const el = paint(
       `<div class="st st-tale" role="group" aria-label="초5 첫날">
         <div class="st-shots" aria-hidden="true"></div>
@@ -2412,7 +2674,8 @@ const { home, prologue, help } = (() => {
       const end = document.createElement('div')
       end.className = 'st-last'
       end.innerHTML =
-        '<div><small>초5 3월 2일</small><h1>졸업까지 8년.<br />월급날은 96번.</h1></div>' +
+        `<div><small>초5 3월 2일${s.flags.veteran ? ', 경력직 학부모' : ''}</small>` +
+        '<h1>졸업까지 8년.<br />월급날은 96번.</h1></div>' +
         '<button type="button" class="st-go st-next"><b>초5 봄 시작하기</b></button>'
       el.append(end)
       noise('jingle')
@@ -2577,7 +2840,10 @@ const { home, prologue, help } = (() => {
   function help() {
     modal(
       '하는 법',
-      `<ol class="st-help">${lessons3
+      `<p class="st-aim">초5부터 고3까지 8년이에요. 대학 원서를 내고 졸업하는 날까지 아이를 키워요.
+        어느 대학에 갔는지, 그때 아이랑 어떤 사이인지에 따라 끝이 달라져요.</p>
+      <ol class="st-way" aria-hidden="true">${eight.map((v) => `<li>${v}</li>`).join('')}<li>원서</li></ol>
+      <ol class="st-help">${lessons3
         .map(
           ([a, b]) =>
             `<li><canvas width="96" height="60" aria-hidden="true"></canvas>
@@ -2597,5 +2863,5 @@ const { home, prologue, help } = (() => {
       .querySelectorAll('.st-help canvas')
       .forEach((c, i) => lessons3[i][2](plot(c.getContext('2d'), 0, 0)))
   }
-  return { home, prologue, help }
+  return { home, prologue, help, careerStep }
 })()

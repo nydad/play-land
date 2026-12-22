@@ -193,13 +193,15 @@ const {
   function returnTo(z, fromStart = false, swap = false) {
     const old = living(),
       lost = swap ? null : lostHouse()
-    const resume = () => {
-      const copy = fromStart
-        ? startFamily({ ...z.family, name: z.name, area: z.area }, z.seed)
-        : structuredClone(z)
+    const enter = (copy) => {
       copy.edition = String(freshNumber())
       copy.rewind = fromStart ? '' : stamp(copy)
       moveInto(copy, true)
+    }
+    const resume = () => {
+      if (!fromStart) return enter(structuredClone(z))
+      setClose()
+      careerStep(z, enter)
     }
     if (!worth(old)) return resume()
     ask(

@@ -1,0 +1,177 @@
+/* 대학 통장. 초록 겉장을 넘기면 한 줄씩 찍힌 종이가 나온다. */
+.fd-book {
+  padding: 12px 12px 10px;
+  color: #2c3a34;
+  background:
+    linear-gradient(#0000 calc(100% - 1px), #cfe0cf 0) 0 0 / 100% 30px,
+    #f6f8ea;
+  border: 2px solid var(--ink);
+  border-top: 12px solid #1d5c55;
+  border-radius: 6px;
+  box-shadow: 0 4px #0f3a3833;
+}
+.fd-have {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 6px;
+}
+.fd-have b {
+  font:
+    700 26px/1.2 Gal,
+    monospace;
+  color: #14544c;
+  white-space: nowrap;
+}
+.fd-bar {
+  position: relative;
+  height: 14px;
+  margin: 6px 14px 34px 0;
+  background: #d9e2cc;
+  border: 2px solid #2c3a34;
+  border-radius: 4px;
+}
+.fd-bar > i {
+  display: block;
+  height: 100%;
+  background: #2c8a70;
+  transition: width 0.4s;
+}
+.fd-bar span {
+  position: absolute;
+  top: -5px;
+  width: 2px;
+  height: 20px;
+  background: #2c3a34;
+}
+.fd-bar span b {
+  position: absolute;
+  top: 21px;
+  right: -14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #66705f;
+  white-space: nowrap;
+}
+.fd-bar .on b {
+  color: #14544c;
+  font-weight: 800;
+}
+.fd-rows {
+  position: relative;
+  max-height: 212px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+.fd-rows li {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr) auto 78px;
+  gap: 8px;
+  align-items: baseline;
+  padding: 3px 2px 4px;
+  font-size: 14px;
+  line-height: 1.5;
+  border-bottom: 1px dashed #b9cbb6;
+}
+.fd-rows i {
+  font-style: normal;
+  color: #5d6a5c;
+}
+.fd-rows b,
+.fd-rows em {
+  font:
+    700 15px/1.4 Gal,
+    monospace;
+  text-align: right;
+  white-space: nowrap;
+}
+.fd-rows em {
+  color: #14544c;
+}
+.fd-rows b {
+  color: #2a6f4f;
+}
+.fd-rows :is(.out, .pay) b,
+.fd-rows .miss {
+  color: #a8382f;
+}
+.fd-rows .miss i {
+  color: #a8382f;
+}
+.fd-ask {
+  margin: 14px 0 6px;
+  font-size: 16px;
+}
+.fd-steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.fd-steps button {
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.fd-steps .on {
+  color: #fff6dc;
+  background: var(--pine);
+}
+.fd-soft {
+  margin: 8px 0 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+/* 졸업한 날, 기계에서 한 줄씩 찍혀 나온다. */
+.fd-live {
+  margin-top: 8px;
+}
+.fd-live .fd-rows {
+  max-height: 176px;
+  overflow: hidden auto;
+}
+.fd-live li {
+  opacity: 0;
+  clip-path: inset(0 100% 0 0);
+}
+.fd-live li.in {
+  opacity: 1;
+  clip-path: inset(0);
+  transition: clip-path 0.22s steps(12);
+}
+@media (max-width: 480px) {
+  .fd-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .fd-rows li {
+    grid-template-columns: 58px minmax(0, 1fr) auto 68px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .fd-rows b,
+  .fd-rows em {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fd-live li.in {
+    transition: none;
+  }
+}
+/* 수첩의 ‘우리 집’에서 여는 단추 */
+.fd-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 8px 0 2px;
+  text-align: left;
+}
+.fd-open small {
+  font-size: 14px;
+}

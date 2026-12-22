@@ -206,6 +206,7 @@ function deadlineView(item) {
     const alive = () => box.isConnected && s.queue[0] === item
     const spend = (n) => {
       item.left = Math.max(0, item.left - n)
+      save()
       box.textContent = item.left
     }
     const end = (won) => {

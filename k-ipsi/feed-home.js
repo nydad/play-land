@@ -4,6 +4,12 @@
 //   hush  무거운 일이 있던 주의 줄       away  아이가 어학연수나 기숙 캠프에 가 있는 동안의 줄
 //   spell 힘든 철(spells.js)에 보이는 줄   grew  한 과목이 한 칸 올라선 달의 줄
 // 끝에는 feed.js 의 하는 일(exam, school, study 들)에 보태는 줄이 있다. 저장한 판이 줄 번호를 기억해서 새 줄은 맨 뒤에 넣는다.
+// 명절 줄은 명절이 든 주에만 나온다. 그달에 명절 이야기를 겪는 집에는 안 나온다. 집마다 추석이 한 번이다.
+const feastWeek = (s) =>
+  (month(s) === 9 ? s.week === 3 : s.week <= 1) &&
+  ![...s.queue.map((q) => q.id), ...Object.keys(s.seen).filter((id) => s.seen[id] === s.turn)].some(
+    (id) => id === 'f-envelopes' || storyOf(id)?.topic === '명절',
+  )
 const homeLines = [
   // street 에 light: 'day' 를 주면 지금 사는 동네 그림이 나온다. 대치동은 그 그림이 밤거리라 밤 줄도 day 로 둔다.
   // 은평구 (0)
@@ -86,7 +92,7 @@ const homeLines = [
   { act: 'town', town: 1, st: [1, 2], months: [1, 2, 7, 8], if: (s) => !s.sat, place: 'street',
     face: 'sleepy', run: 'rest', emote: '...', light: 'day',
     t: '은마사거리에 캠핑카가 종일 서 있다. 방학 특강 들으러 멀리서 온 애가 수업 사이에 자는 차다. {아이}은/는 멀쩡한 자기 침대를 두고 그 차를 부러워했다.' },
-  { act: 'town', town: 1, st: [1, 2], months: [9, 10], if: (s) => lessonsOf(s) > 0 && !s.sat,
+  { act: 'town', town: 1, st: [1, 2], months: [9], if: (s) => lessonsOf(s) > 0 && !s.sat && feastWeek(s),
     place: 'grandma', who: 'grandma', face: 'uneasy', run: 'rest', emote: '...', light: 'day',
     t: '추석날 점심만 먹고 길 막힌다며 일어났다. 사실은 여섯 시에 대치동 특강이 있다. 할머니가 전을 싸 주며 {아이}한테 졸지 말라고 하셨다.' },
   { act: 'town', town: 1, st: [1, 2], if: (s) => lessonsOf(s) > 0 && on(s, 'phone') && !s.sat,
@@ -575,8 +581,8 @@ const homeLines = [
   { act: 'mood', mood: '부부--', st: [0, 1, 2], place: 'room', who: 'family', face: 'sleepy', run: 'sleep',
     emote: '...', light: 'night',
     t: '밤에 {아이}이/가 열이 났다. {짝}과/와 며칠 만에 말을 했다. “약은?” “먹였어.” 새벽에 열이 내리자 할 말도 없어졌다.' },
-  { act: 'mood', mood: '부부--', st: [0, 1, 2], months: [2, 9], place: 'door', who: 'family', face: 'uneasy',
-    run: 'rest', emote: '...', light: 'day',
+  { act: 'mood', mood: '부부--', st: [0, 1, 2], months: [2, 9], if: feastWeek, place: 'door', who: 'family',
+    face: 'uneasy', run: 'rest', emote: '...', light: 'day',
     t: '명절 아침이다. {짝}은/는 {시댁}에, 나는 {친정}에 따로 가기로 했다. 신발을 신은 {아이}이/가 물었다. “나는 누구 따라가?”' },
   { act: 'mood', mood: '부부--', place: 'kitchen', who: 'meOnly', run: 'rest', emote: '...', light: 'dusk',
     t: '노트북을 열었더니 {짝}이/가 찾아본 원룸이 줄줄이 떠 있었다. 못 본 것처럼 덮었다. 저녁에 {짝}이/가 좋아하는 조기를 구웠다.' },
@@ -1039,7 +1045,7 @@ const homeLines = [
     t: '{아이}이/가 젓가락으로 밥알만 세다가 일어났다. 며칠째다. 상을 치우다 말고 학교 상담실 번호를 찾아 저장했다.' },
   { act: 'mood', mood: '스트레스--', st: [2], if: (s) => !s.sat, place: 'room', who: 'me', face: 'uneasy',
     run: 'rest', emote: '...', light: 'night',
-    t: '“숨이 잘 안 쉬어져.” 문제집을 풀던 {아이}이/가 말했다. 창문을 열고 옆에 앉아 같이 숨을 쉬었다. 이튿날 둘이 병원에 갔다. 의사 선생님도 숨부터 천천히 쉬어 보자고 하셨다.' },
+    t: '“숨이 잘 안 쉬어져.” 문제집을 풀던 {아이}이/가 말했다. 창문을 열고 옆에 앉아 같이 숨을 쉬었다. 이튿날 병원에 가니 의사 선생님도 숨 쉬는 연습부터 시켰다.' },
   { act: 'mood', mood: '스트레스--', st: [2], place: 'living', who: 'meOnly', run: 'rest', emote: '...',
     light: 'night',
     t: '불을 끄면 생각이 많아진다며 {아이}이/가 밤새 불을 켜 둔다. 방문을 열어 놓고 그 앞 거실에 내 이불을 깔았다.' },
@@ -2036,5 +2042,15 @@ const homeLines = [
   { act: 'spell', spell: 'left', phase: 0, st: [3], if: (s) => !s.sat && s.repeatMode === 3, place: 'moments4:7', who: 'family',
     face: 'quiet', run: 'walk', emote: '...', light: 'dusk',
     t: '기숙 학원 앞에서 {아이}이/가 캐리어를 내 손에서 가져갔다. 스무 걸음쯤 가다가 돌아서 손을 한 번 들었다. {짝}은/는 차 트렁크를 오래 정리했다.' },
+  // 회사가 있는 권역을 떠난 집(s.flags.movedFar)
+  { act: 'me', st: [0, 1, 2], if: (s) => s.turn - s.flags.movedFar <= 4, place: 'office', who: 'meOnly', run: 'rest',
+    emote: '땀', light: 'day',
+    t: '새 사무실 사람들이 점심에 한 부장 얘기를 하면서 웃었다. 나도 따라 웃었다. 옆자리에서 한 부장을 아느냐고 물었다. 모른다고 하고 커피를 샀다.' },
+  { act: 'partner', st: [0, 1, 2], if: (s) => s.turn - s.flags.movedFar <= 4 && !on(s, 'jobless'), place: 'dinner',
+    who: 'partner', face: 'home', run: 'talk', emote: '♪', light: 'dusk',
+    t: '{짝}이/가 옮긴 사무실은 집에서 버스로 다섯 정거장이다. 저녁 여섯 시 반에 셋이 밥상에 앉았다. 이 시간에 뭘 하는 건지 몰라서 다 같이 뉴스를 봤다.' },
+  { act: 'me', st: [0, 1, 2], if: (s) => s.turn - s.flags.movedFar <= 12, place: 'busStop', who: 'meOnly', run: 'rest',
+    emote: '...', light: 'dusk',
+    t: '퇴근길에 옛날 동네로 가는 버스 번호를 찾고 있었다. 여기는 그 버스가 안 온다. 옆에 선 할머니가 어디 가느냐고 물으셨는데 새 동네 이름이 얼른 안 나왔다.' },
 ]
 feedLines.push(...homeLines)

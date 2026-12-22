@@ -438,7 +438,7 @@ export class GrandNight {
     const l = Math.hypot(o.x, o.z) || 1;
     const [dx, dz] = [o.x / l, o.z / l];
     path.at(s, o);
-    const kit = letterKit(i, true);
+    const kit = aside(() => letterKit(i, true));
     const mesh = aside(() => {
       // 기둥은 두고 글자판만 띄운다
       kit.geos.splice(0, 3);

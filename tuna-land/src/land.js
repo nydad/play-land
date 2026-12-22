@@ -172,6 +172,8 @@ export class Land extends StageModule {
       onReveal: () => this.saw(V.scene),
       onHeart: (key, n) => {
         this.hearts[i] = int(n, HEARTS[V.sea]);
+        // 하트가 다 찬 순간부터 친구다: 장면 도중에 창을 닫거나 돌아와도 부두에서 기다린다
+        if (this.hearts[i] >= HEARTS[V.sea]) this.owed = V.sea;
         g.save();
       },
       onPick: (id) => {
@@ -191,7 +193,12 @@ export class Land extends StageModule {
     if (scene === 'theft') {
       this.theft = true;
       this.wearCrown();
-    } else this.isle = true;
+    } else {
+      this.isle = true;
+      // 배를 타라던 말은 이제 옛말이다: 항해하는 동안 밀려 있었으면 버린다
+      const U = this.game.ui;
+      U.toastQueue = U.toastQueue.filter((q) => q[1] !== STAGE.first);
+    }
     this.game.save();
   }
 
@@ -218,8 +225,8 @@ export class Land extends StageModule {
       this.deep = Math.max(this.deep, Math.round(r.depth || 0));
       this.pier.record(this.deep);
     } else this.bait[V.sea - 1] = int(r.bait, BAIT[V.sea]);
-    // 이야기 장면은 잃을 수 없다: 장면이 끝나기 전에 돌아온 항해도 본 것으로 친다
-    if (V.scene) this.saw(V.scene);
+    // 이야기 장면은 잃을 수 없다: 시작한 장면은 도중에 돌아와도 본 것으로 치고, 시작하기 전에 돌아왔으면 다음 항해에 다시 온다
+    if (V.scene && r.seen) this.saw(V.scene);
     g.save();
   }
 
@@ -341,7 +348,8 @@ export class Land extends StageModule {
     }
     this.isle = n > 0 || o.isle === true;
     this.theft = n > 1 || o.theft === true;
-    this.owed = int(o.owed, RIDES.length) === n + 1 ? n + 1 : 0;
+    // 하트가 다 찼는데 친구가 되지 못한 저장도 부두에서 만난다
+    this.owed = int(o.owed, RIDES.length) === n + 1 || this.hearts[n] >= HEARTS[n + 1] ? n + 1 : 0;
     if (n >= RIDES.length) this.park.track = o.track;
     this.wearCrown();
   }

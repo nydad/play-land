@@ -19,6 +19,12 @@ body.grandnight #joy .joy-tip {
 body.grandnight .goal {
   top: calc(var(--safe-t) + 14px);
 }
+/* 좁은 폰에서는 오른쪽 위 단추 밑으로 내린다 */
+@media (max-width: 400px) {
+  body.grandnight .goal {
+    top: calc(var(--safe-t) + 62px);
+  }
+}
 .skip-night {
   position: absolute;
   right: calc(var(--safe-r) + 14px);

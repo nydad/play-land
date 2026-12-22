@@ -155,3 +155,7 @@ body.piloting :is(#status, .todo, #btn-plan, #run-clock) {
   opacity: 0 !important;
   pointer-events: none;
 }
+/* 보이지 않는 단추에 탭이 서지 않게 */
+body.piloting #btn-plan {
+  visibility: hidden;
+}

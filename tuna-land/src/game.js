@@ -4171,7 +4171,10 @@ export class Game {
     } else {
       const q = this.player;
       q.vx = q.vz = q.speed = 0;
-      if (q.sled) q.updateSled(true);
+      if (q.sled) {
+        q.sled.visible = q.rope.visible = true;
+        q.updateSled(true);
+      }
       this.idleT = 0;
     }
   }
@@ -4426,7 +4429,7 @@ export class Game {
       if (this.hauler) this.hauler.update(dt, t);
       // 요리 마당·주문 썰매·금빛 물결은 저마다 돈다. 손으로 옮기기(interact)보다 먼저 돌린다.
       if (this.kitchen) this.kitchen.update(dt, t);
-      if (this.orders) this.orders.update(dt, t);
+      if (here && this.orders) this.orders.update(dt, t);
       if (here && this.tide) this.tide.update(dt, t);
       if (this.market) this.market.update(dt, t);
       // 항구는 시장 뒤에: 3번 더미를 같이 쓰는 일꾼 3호(시장)가 먼저 움직인다(포장 일꾼과 번갈아 받는 셈이 그 차례에 기댄다)

@@ -621,6 +621,8 @@ class OctoFight extends staged(Octo) {
       S.ring(this.c.x, this.c.z, 7, 1.4);
     } else if (s === 'bye') S.say('재밌었어요 · 또 놀아요', 2.4);
     if (s === 'heart') S.sound.bloop(5, 260);
+    // 왕관이 날아오는 사이에 돌아가면 그 자리에 걸려 남지 않게 문어에게 되돌린다(캠프에 닿으면 왕관은 플레이어의 것이다)
+    if (s === 'leave' && this.art.crown.parent === this.g.scene) this.hold(true);
   }
 
   on_attack(name) {

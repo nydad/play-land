@@ -2167,7 +2167,7 @@ export class Park {
     this.hidden = null;
     this.farLand.visible = false;
     const g = this.g;
-    if (g.post) g.post.ao.enabled = true;
+    if (g.post) g.post.ao.enabled = g.post.level < 2;
     if (!g.lowGeo) g.renderer.shadowMap.autoUpdate = true;
   }
 

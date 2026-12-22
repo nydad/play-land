@@ -348,10 +348,7 @@ export class TheftScene extends staged(Still) {
       S.lightRing(b.x, b.z, 3.4, '#ffd257');
     }
     if (this.once(THEFT.wear)) {
-      this.art.crownSlot.add(this.crown);
-      this.crown.position.set(0, 0, 0);
-      this.crown.quaternion.identity();
-      this.crown.scale.setScalar(1);
+      this.wear();
       S.say('문어가 왕관을 썼어요!', 2.4);
       S.sound.bell();
       S.sound.bloop(6, 240);
@@ -364,6 +361,19 @@ export class TheftScene extends staged(Still) {
       S.say('집 쪽으로 밀어 줬어요', 2.2);
     }
     if (T > THEFT.end) this.go('leave');
+  }
+
+  // 도중에 떠나도 왕관은 문어의 머리에 있다(하늘에 걸린 채 남지 않게)
+  go(state) {
+    if (state === 'leave') this.wear();
+    super.go(state);
+  }
+
+  wear() {
+    this.art.crownSlot.add(this.crown);
+    this.crown.position.set(0, 0, 0);
+    this.crown.quaternion.identity();
+    this.crown.scale.setScalar(1);
   }
 
   crackAt(i) {

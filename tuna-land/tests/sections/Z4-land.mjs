@@ -222,9 +222,11 @@ export default async function ({ open, check }) {
       const m0 = g.money;
       L.home({ money: 777, bait: 999 }, { sea: 1, scene: 'reveal' });
       out.home = [g.money - m0, L.bait[0], L.isle];
+      L.home({ money: 0, bait: 0, seen: true }, { sea: 1, scene: 'reveal' });
+      out.home.push(L.isle);
       L.befriend(1);
       const c0 = crown();
-      L.home({ money: 0, bait: 0 }, { sea: 2, scene: 'theft' });
+      L.home({ money: 0, bait: 0, seen: true }, { sea: 2, scene: 'theft' });
       out.theft = [c0, L.theft, crown()];
       L.owed = 2;
       L.wearCrown();
@@ -239,14 +241,19 @@ export default async function ({ open, check }) {
         const { hearts, bait, ups, voyages, owed, friends } = L;
         return { hearts, bait, ups, voyages, owed, friends };
       });
+      // 하트는 다 찼는데 친구가 되는 장면을 끝내지 못한 저장: 부두에서 기다리는 친구가 태워 온다
+      g.stats.friends = 0;
+      L.restore({ hearts: [2, 0, 0], owed: 0, isle: 1, voyages: 3 });
+      out.stuck = [L.friends, L.owed];
       g.simulate(2);
       out.he = g.hookErrors || 0;
       return out;
     }, { door: S4.door });
-    check('Z4 항해 결과: 값은 받은 만큼, 먹이는 상한까지, 장면이 끝나기 전에 돌아와도 이야기는 본 것이 된다', r.home.join() === `777,${BAIT[1]},true`, JSON.stringify(r.home));
+    check('Z4 항해 결과: 값은 받은 만큼, 먹이는 상한까지, 시작한 이야기 장면은 도중에 돌아와도 본 것이 되고, 시작하기 전이면 다시 온다', r.home.join() === `777,${BAIT[1]},false,true`, JSON.stringify(r.home));
     check('Z4 왕관: 문어가 가져가면 머리에서 사라지고, 친구가 된 순간부터 돌아온다', r.theft.join() === 'true,true,false' && r.given === true, JSON.stringify([r.theft, r.given]));
     check('Z4 깊은 바다: 가장 깊은 기록만 남고, 저장하지 않는 판은 기기에 적지 않는다', r.deep[0] === 812 && r.deep[1] === null && /812m/.test(r.deep[2]), JSON.stringify(r.deep));
     check('Z4 손댄 저장: 모르는 값은 버리고 상한 안으로 들인다', r.bad.every((b) => b.friends === 3 && b.owed === 0 && b.voyages === 0 && b.hearts.join() === '0,0,0' && b.bait.every((v, i) => v >= 0 && v <= BAIT[i + 1]) && !('nope' in b.ups) && !(b.ups.twin > 1)) && r.he === 0, JSON.stringify(r.bad));
+    check('Z4 막힌 저장: 하트가 다 찼는데 친구가 없는 저장은 부두에서 친구를 만난다', r.stuck.join() === '0,1', JSON.stringify(r.stuck));
     check('Z4-2-1: 콘솔 에러 없음', errors.length === 0, errors.slice(0, 3).join(' | '));
     await ctx.close();
   }

@@ -247,6 +247,22 @@ body.sailing :is(#money, #status, #goal, #btn-plan, #toast) {
   font-size: 18px;
   box-shadow: 0 4px 0 rgba(14, 34, 56, 0.25);
 }
+.s-tag.east::after,
+.s-tag.west::before {
+  content: '';
+  display: inline-block;
+  border: 7px solid transparent;
+}
+.s-tag.east::after {
+  margin-left: 8px;
+  border-right: 0;
+  border-left-color: currentColor;
+}
+.s-tag.west::before {
+  margin-right: 8px;
+  border-left: 0;
+  border-right-color: currentColor;
+}
 .s-tag.count {
   background: var(--mustard);
   font-size: 23px;

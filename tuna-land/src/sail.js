@@ -920,7 +920,7 @@ export class Sail {
     const H = this.host;
     const money = payFor(v.kg, this.game.rate(false), !!H.first || !!v.won);
     const kg = Math.round(v.kg);
-    this.result = { kg, best: kg, loops: v.loops, biggest: v.biggest, money, bait: v.baitLeft(), depth: v.deep ? v.depth * DEEP.drop : 0, sea: v.sea, why: v.why };
+    this.result = { kg, best: kg, loops: v.loops, biggest: v.biggest, money, bait: v.baitLeft(), depth: v.deep ? v.depth * DEEP.drop : 0, sea: v.sea, why: v.why, seen: v.revealed };
     if (H.onHome) H.onHome(this.result);
     return kg;
   }
@@ -978,8 +978,8 @@ export class Sail {
     // 세게 돌 때는 카메라가 더디 따라온다: 동그라미 가운데에 머물러 떼가 화면을 떠나지 않는다
     this.turnT = Math.abs(b.w) > 1.3 ? this.turnT + dt : Math.max(0, this.turnT - dt * 3);
     const hard = this.turnT > CAM.stillAfter;
-    const ahead = calm ? 0 : CAM.ahead;
-    const shot = { x: b.x + b.vx * ahead, y: 0.3, z: b.z + b.vz * ahead, zoom: mix(v.state === 'giant' ? CAM.giant : CAM.zoom), rate: calm ? 2 : hard ? CAM.still : CAM.rate, zoomRate: 2 };
+    const ahead = calm ? 1 / CAM.rate : CAM.ahead; // 동작 줄이기: 앞서 보지 않고 배를 가운데에 둔다(따라가는 늦음만 메운다)
+    const shot = { x: b.x + b.vx * ahead, y: 0.3, z: b.z + b.vz * ahead, zoom: mix(v.state === 'giant' ? CAM.giant : CAM.zoom), rate: hard ? CAM.still : CAM.rate, zoomRate: 2 };
     if (v.state === 'dock') Object.assign(shot, { zoom: 0.95, rate: 4 });
     else if (v.state === 'out') Object.assign(shot, { z: shot.z - 2.5, zoomRate: 1.5 });
     else if (v.state === 'home') {

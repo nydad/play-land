@@ -352,7 +352,8 @@ export class Voyage {
       return;
     }
     // 물살을 거슬러 남쪽으로 계속 밀면 일찍 돌아간다. 동그라미를 그리다 스친 것은 세지 않는다
-    const down = this.boat.z > SEA.box.z1 - 1 && sz > 0.75 && Math.cos(this.boat.h) > 0.75;
+    // 이야기 장면이 기다리는 항해는 스틱으로 접지 않는다(메뉴로는 돌아갈 수 있다)
+    const down = !this.scene && this.boat.z > SEA.box.z1 - 1 && sz > 0.75 && Math.cos(this.boat.h) > 0.75;
     this.southT = down ? this.southT + dt : 0;
     if (this.southT > 1.4) this.goHome('early');
   }
@@ -372,6 +373,7 @@ export class Voyage {
       if (this.huntT < W.least || (this.gauge < this.need && this.huntT < W.sec)) return false;
       this.dropGates();
       this.floes.length = this.jellies.length = this.whirls.length = 0;
+      this.revealed = true;
       this.go('reveal');
       return true;
     }

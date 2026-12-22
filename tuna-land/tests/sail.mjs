@@ -137,6 +137,8 @@ const HANDS = { 봇: undefined, '떨리는 손': shaky, 가만히: () => ({ x: 0
   const v1 = runs({ sea: 1, voyage: 1 }, shaky);
   check('첫 항해에는 늘 섬이 눈을 뜨고 빈손으로 오지 않는다', v1.every((r) => r.ev.some((e) => e[1] === 'state' && e[2] === 'reveal') && r.v.kg > 40), `${Math.min(...v1.map((r) => r.v.kg)).toFixed(0)}kg부터`);
   const idle = play(3, { sea: 1, voyage: 1 }, HANDS.가만히);
+  const down = [1, 2].map((sea) => play(3, sea === 1 ? { sea, voyage: 1 } : { sea, voyage: 4, friends: 1, scene: 'theft' }, HANDS.아래로만));
+  check('아래로만 밀어도 이야기 장면을 놓치지 않는다(섬·왕관)', down.every((r) => r.ev.some((e) => e[1] === 'state' && e[2] === 'reveal')), down.map((r) => `${r.v.t.toFixed(0)}초`).join(' '));
   check('가만히 있어도 첫 항해는 이어진다', idle.ev.some((e) => e[1] === 'state' && e[2] === 'reveal'), `${idle.v.t.toFixed(0)}초`);
   // 먹이 막대: 다 차면 거인이 오고, 못 채우면 절반이 남는다
   const full = play(2, { sea: 2, voyage: 4, bait: [0, BAIT[2] * 0.75, 0] });

@@ -108,6 +108,19 @@ export class SailHud {
     if (o.cls !== cls) o.el.className = `s-tag ${(o.cls = cls)}`;
     if (o.html !== html) o.el.innerHTML = o.html = html;
     this.place(o.el, x, y, z, 58);
+    // 화면 밖의 것은 어느 쪽인지 화살촉을 달고, 끝에 몰린 이름표끼리는 한 줄씩 내려 겹치지 않는다
+    const W = this.g.width;
+    const p = this.g.ui.project(_v.set(x, y, z));
+    o.x = Math.max(58, Math.min(W - 58, p.x));
+    o.y = Math.max(96, p.y);
+    o.el.classList.toggle('east', p.x > W);
+    o.el.classList.toggle('west', p.x < 0);
+    for (const k of this.live) {
+      const q = this.was[`tag-${k}`];
+      if (!q || q === o || Math.abs(q.x - o.x) > 90 || Math.abs(q.y - o.y) > 40) continue;
+      o.y = q.y + 40;
+      o.el.style.transform = `translate(${o.x.toFixed(1)}px,${o.y.toFixed(1)}px) translate(-50%,-50%)`;
+    }
   }
 
   place(el, x, y, z, half, up = 0) {

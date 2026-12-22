@@ -20,6 +20,7 @@ const homes = [
 ]
 const faults = ledger(),
   ends = new Set(),
+  papers = new Set(),
   shown = []
 let texts = 0
 
@@ -261,25 +262,80 @@ const lives = [
   { 신뢰: 84, 다른신뢰: 80, 부부: 60, 자율: 40, style: { 함께: 9, 묻기: 4 } },
 ]
 for (const [h, list] of shots.entries()) {
-  const last = list.findLast((shot) => shot.turn <= 119)
+  const last = [list.findLast((shot) => shot.turn <= 119), list.at(-1)]
   for (const [i, c] of [...lives, ...corners, ...e.colleges.map(() => ({}))].entries()) {
-    const shot = structuredClone(last),
-      s = { ...shot, ...c, seen: { ...shot.seen, ...c.seen }, flags: { ...shot.flags, ...c.flags }, turn: 119 },
+    // 셋에 하나는 재수까지 마친 집이다.
+    const again = i % 3 === 2,
+      shot = structuredClone(last[+again]),
+      s = { ...shot, ...c, seen: { ...shot.seen, ...c.seen }, flags: { ...shot.flags, ...c.flags }, turn: again ? 131 : 119 },
       id = (i * 5 + h * 7) % (e.colleges.length + 3)
     // 서른여섯 곳에 하나씩 보내고, 가끔은 아무 데도 붙지 않는다.
     s.registered = e.colleges[id] ? id : null
     s.offers = e.colleges[id] ? [id] : []
+    // 못 붙은 집 가운데 둘에 하나는 전문대로 간다. 학과 열여섯 개를 돌아가며 보도록 관심을 바꾼다.
+    if (s.registered == null && i % 2) {
+      s.interests = [0, 1, 2, 3].map((k) => (k === (i + h) % 4 ? 9 : k))
+      s.junior = e.juniorPlaces(s)[(i + h) % 3]
+    }
     // 마지막 몇 달만 나빠서는 결말이 바뀌지 않으니 살아온 기록도 함께 바꾼다.
     const kept = { 신뢰: 'trust', 다른신뢰: 'other', 스트레스: 'stress', 부부: 'bond', 성실: 'diligence', 열정: 'drive', 피로: 'tired' }
     for (const [key, name] of Object.entries(kept)) if (c[key] != null) for (const row of s.record) row[name] = c[key]
     try {
       const book = e.epilogue(s, s.registered)
       ends.add(book.tie)
+      for (const a of book.awards) papers.add(a.id)
       for (const [path, text] of lines(book, '결말')) readDone(path.replace(/\.\d+/g, ''), s, text)
     } catch (error) {
       faults.add(`결말: 오류 ${error.message}`, `${s.name} ${String(error.stack).split('\n')[1]?.trim()}`)
     }
   }
+}
+// 상장은 한 집에 세 장뿐이라, 장마다 받을 만한 집을 만들어 마흔 장을 다 읽는다.
+{
+  const base = { style: {}, known: {}, count: {}, holidayHistory: [], repeatMode: 0, 현금: 3000, 신뢰: 65, 부부: 65, 예민: 30, 체력: 60 },
+    months = (row) => ({ history: Array.from({ length: 95 }, (_, i) => ({ turn: 24 + i, driver: -1, withMe: 0, cash: 100, role: '', board: Array(7).fill('self:1'), ...row })) }),
+    stages = (grade) => ({ flags: { stages: Array.from({ length: 9 }, () => ({ grade })) } }),
+    trust = (n) => ({ record: Array.from({ length: 95 }, (_, i) => ({ turn: 24 + i, trust: 65, other: 65, stress: 30, bond: 65, drive: 60, diligence: 60, tired: 30, ...n })) })
+  const crises = Object.fromEntries([...book.all.values()].filter((v) => v.crisis).map((v) => [v.id, 9]))
+  const reasons = [
+    ...'웃기 묻기 기다리기 함께 규칙 돈 아끼기 정보 맡기기 밀기 쉬게 나서기'.split(' ').map((key) => ({ style: { [key]: 40 } })),
+    months({ withMe: 9 }),
+    { costs: { 학비: 90000 } },
+    { 현금: 30000 },
+    months({ cash: -9 }),
+    ...['work', 'info', 'us'].map((role) => months({ role })),
+    months({ board: Array(7).fill('family') }),
+    months({ board: Array(7).fill('rest') }),
+    months({ board: crammed }),
+    months({}),
+    { known: Object.fromEntries(Array.from({ length: 40 }, (_, i) => ['버릇' + i, 1])) },
+    { holidayHistory: Array.from({ length: 9 }, () => ({ kind: 4 })) },
+    stages('fail'),
+    stages('win'),
+    { count: crises },
+    trust({ trust: 20 }),
+    { 신뢰: 95 },
+    { 신뢰: 20 },
+    trust({ bond: 20 }),
+    { 부부: 95 },
+    { 예민: 90 },
+    { 체력: 10 },
+    { residences: [{ area: 0 }, { area: 3 }, { area: 7 }, { area: 9 }, { area: 2 }] },
+    { repeatMode: 2 },
+    ...Array(6).fill({}),
+  ]
+  for (const [i, why] of reasons.entries())
+    for (const h of [i % 8, (i + 3) % 8]) {
+      const shot = shots[h].at(-1),
+        plain = { ...months({ board: ['rest', 'rest', 'rest', 'self:1', 'rest', 'rest', 'rest'] }), ...trust({}), residences: [{ area: 0 }] },
+        // 돈으로 받는 상이 다른 상을 가리지 않게 학원비는 비워 둔다.
+        s = { ...structuredClone(shot), ...base, ...plain, costs: { ...shot.costs, 학비: 0 }, ...why, flags: { ...shot.flags, stages: [], ...why.flags }, seed: shot.seed + i, turn: 119 }
+      for (const a of e.awardsOf(s)) {
+        papers.add(a.id)
+        readDone('상장 ' + a.id, s, a.name)
+        readDone('상장 ' + a.id, s, a.text)
+      }
+    }
 }
 // 6. 화면 파일에 바로 적힌 글. 이름표 뒤에 조사를 하나만 적으면 이름에 따라 틀린다.
 const sources = readdirSync(root).filter((name) => name.endsWith('.js'))
@@ -288,9 +344,11 @@ for (const file of sources)
     if (!/^\s*\/\//.test(line)) homes.slice(0, 4).forEach((_, h) => particleFlaws(shots[h][0], line).forEach((flaw) => faults.add(`${file}:${i + 1} ${flaw}`, homes[h].name)))
 
 sayMissing()
-console.log(`\n글 ${texts.toLocaleString('ko-KR')}번을 여덟 집 이름으로 읽었다 · 이야기 ${book.all.size}개 · 흐르는 줄 ${(optional('feedLines') || []).length}줄 · 결말 ${ends.size}가지`)
+console.log(`\n글 ${texts.toLocaleString('ko-KR')}번을 여덟 집 이름으로 읽었다 · 이야기 ${book.all.size}개 · 흐르는 줄 ${(optional('feedLines') || []).length}줄 · 결말 ${ends.size}가지 · 상장 ${papers.size}/${e.awardShelf().all}장`)
 const unseen = Object.keys(e.endings).filter((tie) => !ends.has(tie))
 if (unseen.length) console.log(`! 만나지 못한 결말 ${unseen.length}가지: ${unseen.join(' ')}`)
+const unread = e.awardShelf().names.filter((a) => !papers.has(a.id))
+if (unread.length) console.log(`! 읽지 못한 상장 ${unread.length}장: ${unread.map((a) => a.id).join(' ')}`)
 if (unmet.length) console.log(`! 조건에 맞는 상태를 만나지 못해 글만 읽은 이야기 ${unmet.length}개: ${unmet.join(' ')}`)
 const showAt = process.argv.indexOf('--show')
 if (showAt >= 0) {

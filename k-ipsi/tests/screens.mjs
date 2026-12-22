@@ -1,27 +1,29 @@
 // 이야기와 할 일 화면을 하나씩 다 펴서, 가로로 넘치거나 고를 단추가 화면 아래로 밀리는 곳을 찾는다.
 //   node tests/screens.mjs
-//     --only 휴대폰      한 크기만 (PC 또는 휴대폰)
+//     --only 휴대폰      한 크기만. PC, 휴대폰, 낮은PC, 큰PC, 작은휴대폰
 //     --id a-chongmu,h-teach   이 이야기만
 //     --tasks            이야기 대신 할 일과 놀이를 하나씩 끝까지 해 보며 걸음마다 잰다. --tasks apply,photo 처럼 골라도 된다
 //     --shots 폴더       걸린 화면을 찍어 둔다. --id 와 같이 쓰면 걸리지 않아도 찍는다
 //     --slack 120        휴대폰에서 이만큼까지는 밀어서 봐도 된다고 본다
 //     --seconds 55       이만큼 지나면 편 데까지만 보고 끝낸다
+//     --start 1200       앞의 이만큼은 건너뛴다. 시간이 다 돼 남긴 것을 이어서 볼 때 쓴다
 // smoke 는 살다가 만난 화면만 본다. 여기서는 사는 일을 건너뛰고 화면만 전부 편다.
 import { resolve } from 'node:path'
-import { clockwork, hurry, launch, player, serve, sizes, survey, watch } from './browser.mjs'
+import { clockwork, hurry, launch, others, player, serve, sizes, survey, watch } from './browser.mjs'
 import { office } from './engine.mjs'
 import { flaws, stop } from './kit.mjs'
 
 const has = (flag) => process.argv.includes(flag),
   after = (flag) => (has(flag) ? process.argv[process.argv.indexOf(flag) + 1] || '' : '')
-const names = Object.keys(sizes).filter((n) => !has('--only') || n === after('--only')),
+const names = has('--only') ? Object.keys({ ...sizes, ...others }).filter((n) => n === after('--only')) : Object.keys(sizes),
+  start = Number(after('--start')) || 0,
   only = after('--id').split(',').filter(Boolean),
   tasks = has('--tasks') ? after('--tasks').split(',').filter((k) => k && !k.startsWith('-')) : null,
   slack = Number(after('--slack')) || 120,
   shots = after('--shots') && resolve(after('--shots')),
   limit = (Number(after('--seconds')) || 55) * 1000,
   began = Date.now()
-if (!names.length) stop(`--only 뒤에는 ${Object.keys(sizes).join(', ')} 가운데 하나를 적는다.`)
+if (!names.length) stop(`--only 뒤에는 ${Object.keys({ ...sizes, ...others }).join(', ')} 가운데 하나를 적는다.`)
 
 // 페이지 안에서 한 집을 끝까지 굴리며 달마다 상태를 떠 둔다. 할 일은 처음 만난 자리를 기억한다.
 // 펼 것의 목록을 돌려준다. 이야기는 고르기 전과, 가장 길게 이어지는 선택지를 고른 뒤와, 짝에게 맡겨 둔 때를 본다.
@@ -105,7 +107,7 @@ async function sweep(name) {
   await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important }' })
   await page.evaluate(`window['시험 눈'] = ${survey}`)
   const list = await page.evaluate(prepare, only)
-  let count = 0
+  let count = Math.min(start, list.length)
   while (count < list.length && Date.now() - began < limit) {
     const part = list.slice(count, count + 10),
       seen = await page.evaluate(open, part)
@@ -124,8 +126,8 @@ async function sweep(name) {
       if (r.wide.length) w.wrong(`화면 밖으로 나간 글이나 단추: ${r.wide.slice(0, 2).join(' ')}`)
       for (const b of r.cut) w.hint('글이 잘린 단추 ' + b)
       // 같은 모양의 단추는 한 번만 적는다.
-      if (name !== 'PC') for (const b of r.small) w.hint('손가락으로 누르기에 작은 단추 ' + b.replace(/ '.*' /, ' '), ` ${b}`)
-      const low = r.below > (name === 'PC' ? 4 : slack)
+      if (!name.endsWith('PC')) for (const b of r.small) w.hint('손가락으로 누르기에 작은 단추 ' + b.replace(/ '.*' /, ' '), ` ${b}`)
+      const low = r.below > (name.endsWith('PC') ? 4 : slack)
       if (low) far.push([r.below, label])
       if (shots && (only.length || low || r.over > 1 || r.wide.length)) {
         await page.evaluate(open, [part[k]])
@@ -135,7 +137,7 @@ async function sweep(name) {
     }
   }
   await w.context.close()
-  return { ...w, count, left: list.length - count, far: far.sort((a, b) => b[0] - a[0]) }
+  return { ...w, count: count - start, left: list.length - count, far: far.sort((a, b) => b[0] - a[0]) }
 }
 // 여러 집을 끝까지 굴려, 할 일마다 처음 만난 자리를 하나씩 모은다. 원서와 시험은 engine.mjs 의 office 가 규칙대로 지나간다.
 function gather([wanted, homes]) {

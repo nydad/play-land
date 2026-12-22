@@ -46,10 +46,12 @@ function playwright() {
 export const launch = () => playwright().chromium.launch()
 
 export const sizes = { PC: { width: 1280, height: 800 }, 휴대폰: { width: 390, height: 844 } }
+// 따로 부를 때만 보는 크기. 낮은 노트북, 큰 모니터, 가장 작은 휴대폰.
+export const others = { 낮은PC: { width: 1366, height: 680 }, 큰PC: { width: 1920, height: 1080 }, 작은휴대폰: { width: 360, height: 640 } }
 // 한 창에서 벌어지는 일을 지켜본다. faults 는 고쳐야 할 것, hints 는 눈으로 확인해 볼 것이다.
 export async function watch(browser, name, { shots = '', kind = name } = {}) {
-  const size = sizes[kind],
-    phone = kind === '휴대폰',
+  const size = sizes[kind] || others[kind],
+    phone = kind.endsWith('휴대폰'),
     context = await browser.newContext({ viewport: size, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone }),
     page = await context.newPage()
   const faults = ledger(),
@@ -145,7 +147,8 @@ export function survey(width) {
     return (box.right > width + 2 || box.left < -2) && !slides(n)
   })
   const buttons = seen.filter((n) => n.tagName === 'BUTTON'),
-    small = buttons.filter((n) => n.getBoundingClientRect().height < 40),
+        // 뒤집히는 중인 칸은 잠깐 납작해 보이므로 놓인 자리의 높이로 잰다.
+    small = buttons.filter((n) => Math.max(n.offsetHeight, n.getBoundingClientRect().height) < 40),
     cut = buttons.filter((n) => n.scrollWidth > n.clientWidth + 2 && getComputedStyle(n).overflowX === 'hidden')
   // 부모는 안에 있는데 혼자 밖으로 나간 것이 화면을 옆으로 민다.
   const spill = () => document.documentElement.scrollWidth - width,
@@ -268,6 +271,8 @@ export function player(w, seed = 7) {
     },
     // 하나를 골라 누르고, 누른 단추의 글을 돌려준다. 누를 것이 없으면 null.
     async press(prefer = null) {
+      // 휴대폰에서 펼쳐진 가족 판은 단추를 가린다. 사람처럼 먼저 접는다.
+      if (await this.tapOn('', '.fp-strip[aria-expanded="true"]')) await page.waitForTimeout(350)
       const all = await buttons(),
         list = all.filter((b) => !leave.test(b.text)),
         liked = prefer ? list.filter((b) => prefer.test(b.text)) : []
@@ -291,19 +296,34 @@ export function player(w, seed = 7) {
           at = [box.left + box.width / 2, box.top + box.height / 2],
           top = document.elementFromPoint(...at),
           free = !top || n.contains(top) || top.contains(n)
-        return { at, cover: free ? '' : top.tagName.toLowerCase() + '.' + String(top.className).split(' ')[0] }
+        const other = top?.closest?.('button')
+        return {
+          at,
+          cover: free ? '' : top.tagName.toLowerCase() + '.' + (top.getAttribute('class') || '').split(' ')[0],
+          crowd: !!other && other.className === n.className && getComputedStyle(n).position === 'absolute',
+        }
       }, pick.i)
       if (!spot) return pick.text
-      // 한 번 덮여 있는 것은 지나가는 막일 수 있다. 눌러도 또 덮여 있으면 사람은 누를 수 없는 단추다.
+      // 화면이 바뀔 때 잠깐 덮였다 걷히는 막은 사람도 기다렸다 누른다. 3초가 지나도 덮여 있으면 누를 수 없는 단추다.
       if (spot.cover) {
-        const times = (blocked.get(pick.text) || 0) + 1
-        blocked.set(pick.text, times)
-        if (times > 1) {
-          w.wrong(`${spot.cover} 가 덮고 있어 누를 수 없는 단추 '${pick.text.slice(0, 24)}'`)
-          await page.evaluate((i) => document.querySelector(`[data-try="${i}"]`)?.click(), pick.i)
+        if (!blocked.has(pick.text)) blocked.set(pick.text, Date.now())
+        // 떼 지어 걸어 나오는 아이들처럼 저희끼리 겹치는 것은 놀이의 일부다.
+        if (spot.crowd) {
+          await w.tap(...spot.at)
+          await page.waitForTimeout(120)
           return pick.text
         }
+        if (Date.now() - blocked.get(pick.text) < 3000) {
+          steps--
+          await page.waitForTimeout(120)
+          return pick.text
+        }
+        w.wrong(`${spot.cover} 가 덮고 있어 누를 수 없는 단추 '${pick.text.slice(0, 24)}'`)
+        await w.shoot('덮인-단추')
+        await page.evaluate((i) => document.querySelector(`[data-try="${i}"]`)?.click(), pick.i)
+        return pick.text
       }
+      blocked.delete(pick.text)
       await (pick.hold ? w.hold(...spot.at, 700) : w.tap(...spot.at))
       return pick.text
     },

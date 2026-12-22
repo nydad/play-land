@@ -2,8 +2,11 @@
 //   node tests/smoke.mjs [달 수=12]
 //     --from 고3-6    시작 화면을 건너뛰고 그달부터. 그 앞은 셈으로만 빨리 지나간다. 재수-3 처럼 재수도 된다
 //     --only 휴대폰   하나만. 보통은 PC, 휴대폰, 그리고 1.0 저장을 이어 하는 '예전 저장'을 나란히 돌린다
+//     --size 낮은PC   PC 와 휴대폰 대신 이 크기로. 낮은PC, 큰PC, 작은휴대폰
 //     --seconds 55    이만큼 지나면 간 데까지만 보고 끝낸다
 //     --seed 3        다른 집, 다른 손버릇으로. 홀수는 졸업하고 짝수는 재수한다
+//     --end 전문대    마지막 가족회의에서 갈 길. 대학, 재수, 전문대, 다른길. '빈손'이면 낸 원서의 점수를 모두 0으로 바꿔
+//                     한 군데도 못 붙은 집으로 끝까지 간다. --from 고3-9 와 같이 쓴다
 //     --built         빌드한 결과물로. 내용 보안 규칙까지 함께 본다
 //     --site          허브에 올릴 모양으로. 게임 목록으로 돌아가는 링크까지 함께 본다
 //     --url 주소      이미 떠 있는 게임으로
@@ -12,7 +15,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { build } from '../web.mjs'
-import { clockwork, hurry, launch, player, serve, watch } from './browser.mjs'
+import { clockwork, hurry, launch, others, player, serve, watch } from './browser.mjs'
 import { countArg, stop } from './kit.mjs'
 
 const has = (flag) => process.argv.includes(flag),
@@ -20,6 +23,7 @@ const has = (flag) => process.argv.includes(flag),
 const months = countArg(12),
   from = after('--from'),
   seed = Number(after('--seed')) || 1,
+  way = after('--end') || (Number(after('--seed')) % 2 === 0 && has('--seed') ? '재수' : '대학'),
   began = Date.now(),
   limit = (Number(after('--seconds')) || 55) * 1000,
   shots = after('--shots') && resolve(after('--shots'))
@@ -141,6 +145,15 @@ async function controls(w, p) {
   else if (!(await stand(page)).playing) w.wrong('흐르기를 눌러도 다시 흐르지 않는다')
   return true
 }
+// 마지막 가족회의에서 누를 단추. 못 붙은 집에는 대학에 가는 단추가 없으니 남은 길로 간다.
+const roads = {
+  대학: /대에 간다|가지 않는다|입학한다|다른 길로 간다/,
+  재수: /한 해 더|3월로 간다/,
+  전문대: /전문대|년 과정|입학한다/,
+  다른길: /가지 않는다|다른 길로 간다/,
+  빈손: /가지 않는다|다른 길로 간다/,
+}
+if (!roads[way]) stop(`--end 뒤에는 ${Object.keys(roads).join(', ')} 가운데 하나를 적는다.`)
 // 날짜가 흐르게 두고, 멈추면 고른다. 목표한 달이나 졸업까지 간다. 갇히면 false 를 돌려준다.
 async function live(w, p, until, share, stops) {
   const { page } = w,
@@ -150,6 +163,10 @@ async function live(w, p, until, share, stops) {
     moved = Date.now()
   await hurry(page)
   for (;;) {
+    if (way === '빈손')
+      await page.evaluate(() => {
+        for (const book of [s.scoreFreeze, s.winterFreeze]) for (const id of Object.keys(book || {})) book[id] = 0
+      })
     const at = await stand(page)
     if (at.end || at.turn >= until || Date.now() - began > limit * share) return true
     const sign = [at.turn, at.week, at.left, at.kind, at.id].join()
@@ -162,7 +179,7 @@ async function live(w, p, until, share, stops) {
     }
     const label = at.kind || (at.view === 'flow' ? '흐르는 날' : at.view)
     w.at(`${at.stamp} ${label}${at.id ? ' ' + at.id : ''}`)
-    if (Date.now() - moved > 25000 || step > 90) {
+    if (Date.now() - moved > (step > 90 ? 15000 : 25000)) {
       w.wrong(`'${label}' 화면에서 빠져나오지 못했다. 보이는 단추: ` + (await listOf(p)))
       await w.shoot('갇힌-곳')
       return false
@@ -193,8 +210,7 @@ async function live(w, p, until, share, stops) {
       await page.waitForTimeout(500)
       await w.shoot(label + (step ? '-' + (step + 1) : ''))
     }
-    // 마지막 가족회의에서 홀수 집은 졸업하고 짝수 집은 재수한다. 그래야 두 길을 다 본다.
-    await p.press(at.kind !== 'end' ? null : seed % 2 ? /에 간다|가지 않는다|입학한다/ : /한 해 더/)
+    await p.press(at.kind === 'end' ? roads[way] : null)
     step++
     await page.waitForTimeout(40)
   }
@@ -264,7 +280,7 @@ async function play(w, p, url) {
     w.wrong('첫 화면에 게임 목록으로 돌아가는 링크가 보이지 않는다')
   if (from)
     await page.evaluate(
-      ([text, n]) => {
+      ([text, n, empty]) => {
         const turn = /^\d+$/.test(text) ? +text : turnOf(text)
         s = startFamily({ name: '하람', girl: n % 2, mom: 1 }, 20260301 + n)
         fastForward(s, Math.min(turn, 119))
@@ -273,10 +289,11 @@ async function play(w, p, url) {
           issueMonth(s)
           fastForward(s, turn)
         }
+        for (const k of empty ? skills : []) s[k] = 3
         view = 'game'
         render()
       },
-      [from, seed],
+      [from, seed, way === '빈손'],
     )
   else await begin(w, p)
   const first = await stand(page),
@@ -292,17 +309,75 @@ async function play(w, p, url) {
   const short = going && !at.end && at.turn < goal ? ` (시간이 다 됐다. ${goal - at.turn}달을 남겼다)` : ''
   return `${first.stamp}부터 ${at.stamp || '?'}까지${short}${told(stops)}`
 }
+// 1.0 에서 하던 집을 옮길 수 있는 때와 없는 때. 초3부터 원서를 쓰기 전까지는 받고, 그 뒤와 망가진 저장은 받지 않는다.
+// 옮긴 집은 여섯 달을 굴려 본다. 화면에는 손대지 않는다.
+function movable(old) {
+  const wrong = [],
+    at = (turn, more) => adoptOld({ ...structuredClone(old), turn, ...more })
+  for (const turn of [0, 13, 24, 40, 59, 84, 100, 113]) {
+    const z = at(turn)
+    if (!z) {
+      wrong.push(`${stamp({ turn })} 저장을 받지 않는다`)
+      continue
+    }
+    if (z.turn !== Math.max(START, turn)) wrong.push(`${stamp({ turn })} 저장이 ${stamp(z)} 이 되었다`)
+    fastForward(z, Math.min(119, z.turn + 6))
+    const bad = [...skills, '현금', '신뢰', '피로', '열정'].filter((k) => !Number.isFinite(z[k]))
+    if (bad.length) wrong.push(`${stamp({ turn })} 저장을 굴렸더니 ${bad} 값이 깨졌다`)
+  }
+  for (const [name, z] of [
+    ['원서 철', at(114)],
+    ['졸업한', at(119, { end: {} })],
+    ['식구가 없는', at(30, { family: null })],
+    ['빈', adoptOld(null)],
+  ])
+    if (z) wrong.push(`${name} 저장을 받아 버렸다`)
+  return wrong
+}
+// 1.0.1 이 남긴 졸업 앨범 세 권도 2.0 앨범에서 열려야 한다. 새로 생긴 칸은 비어 있다.
+async function oldAlbum(w, p, count) {
+  const { page } = w
+  w.at('1.0 앨범')
+  const door = page.getByRole('button', { name: /앨범/ }).first()
+  if (!(await door.isVisible().catch(() => false))) return w.wrong('1.0 에서 졸업시킨 아이가 있는데 앨범 단추가 없다')
+  await door.click()
+  await page.waitForTimeout(400)
+  await w.inspect()
+  await w.shoot('앨범')
+  const rows = page.locator('dialog .bookRow')
+  if ((await rows.count()) !== count) return w.wrong(`1.0 앨범이 ${count}권인데 ${await rows.count()}권만 보인다`)
+  for (let i = 0; i < count; i++) {
+    await rows.nth(i).click()
+    await page.waitForTimeout(250)
+    await w.inspect()
+    await w.shoot('앨범-' + (i + 1))
+    if (!(await p.tapOn('앨범으로'))) return w.wrong('앨범에서 한 권을 열었다가 돌아갈 단추가 없다')
+    await page.waitForTimeout(150)
+  }
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(150)
+}
 // 1.0 에서 하던 집도 이어서 할 수 있어야 한다. 공개된 1.0.1 의 엔진으로 초6 7월까지 굴린 저장을 넣고 연다.
 async function adopt(w, p, url) {
   const { page } = w,
     stops = {},
     text = readFileSync(new URL('./old-save.json', import.meta.url), 'utf8').trim(),
-    old = JSON.parse(text)
-  await page.addInitScript((save) => localStorage.setItem('kipsi-diaries-2', save), text)
+    old = JSON.parse(text),
+    album = readFileSync(new URL('./old-album.json', import.meta.url), 'utf8').trim()
+  await page.addInitScript(
+    ([save, album]) => {
+      localStorage.setItem('kipsi-diaries-2', save)
+      if (!localStorage.getItem('kipsi-album-2')) localStorage.setItem('kipsi-album-2', album)
+    },
+    [text, album],
+  )
   await page.goto(url)
   await page.waitForTimeout(700)
   w.at('시작 화면')
   await w.shoot('시작')
+  for (const what of await page.evaluate(movable, old)) w.wrong('1.0 ' + what)
+  await oldAlbum(w, p, JSON.parse(album).length)
+  w.at('시작 화면')
   const resume = page.getByRole('button', { name: /이어하기|이어서/ }).first()
   if (!(await resume.isVisible().catch(() => false))) {
     w.wrong('1.0 저장이 있는데 이어하기 단추가 없다')
@@ -337,7 +412,8 @@ async function visit(browser, url, name) {
   return { ...w, line }
 }
 
-const plays = { PC: ['PC', play], 휴대폰: ['휴대폰', play], '예전 저장': ['PC', adopt] }
+const plays = has('--size') ? { [after('--size')]: [after('--size'), play] } : { PC: ['PC', play], 휴대폰: ['휴대폰', play], '예전 저장': ['PC', adopt] }
+if (has('--size') && !others[after('--size')]) stop(`--size 뒤에는 ${Object.keys(others).join(', ')} 가운데 하나를 적는다.`)
 const names = Object.keys(plays).filter((n) => (has('--only') ? n.startsWith(after('--only')) : !from || plays[n][1] === play))
 if (!names.length) stop(`--only 뒤에는 ${Object.keys(plays).join(', ')} 가운데 하나를 적는다.`)
 mkdirSync(temp, { recursive: true })

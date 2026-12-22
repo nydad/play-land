@@ -888,6 +888,39 @@ test('등록: 붙은 곳에 등록하고 192학점을 채워야 하며, 등록�
   assert(e.enroll(free, -1))
   same([free.현금, free.end.cost], [3000, null])
 })
+test('전문대: 원서 여섯 장과 따로 세 학과를 권하고, 등록금과 결말 글이 그 학교를 따른다', () => {
+  for (let area = 0; area < e.towns.length; area++) {
+    const s = ready({}, { area })
+    const list = e.juniorPlaces(s)
+    assert.equal(new Set(list.map((c) => c.key)).size, 3, `동네 ${area}`)
+    same(e.juniorPlaces(s), list, '다시 열어도 같은 세 곳')
+    assert(list.some((c) => c.field === e.mainTrack(s)), '아이가 관심 있는 쪽이 하나는 있다')
+    for (const c of list) {
+      assert([2, 3].includes(c.years) && c.fee > 200 && c.fee < 500, JSON.stringify(c))
+      assert(e.offerCosts(s, c).local, '집에서 다닌다')
+      const z = copy(s)
+      z.junior = c
+      assert(e.enroll(z, -1))
+      assert(z.end.title.includes(c.title) && z.end.cost.fee === c.fee, z.end.title)
+      assert.equal(z.현금, Math.max(0, s.현금 - z.end.cost.need))
+    }
+  }
+})
+test('상장은 살아온 대로 세 장이고, 다시 열어도 같은 상장이다', () => {
+  const s = ready({})
+  s.costs.학비 = 0
+  s.style = { 웃기: 40, 밀기: 1 }
+  const plain = e.awardsOf(s)
+  assert.equal(new Set(plain.map((a) => a.id)).size, 3)
+  assert(plain.some((a) => a.id === 'laugh'), '가장 자주 고른 방식')
+  assert(!plain.some((a) => ['tuition', 'minus', 'night'].includes(a.id)), '하지 않은 일로는 받지 않는다')
+  same(e.awardsOf(copy(s)), plain)
+  s.style = { 돈: 40 }
+  s.costs.학비 = 30000
+  for (const r of s.history) Object.assign(r, { cash: -10, role: 'work' })
+  const spent = e.awardsOf(s).map((a) => a.id)
+  assert(spent.includes('card') && spent.some((id) => ['tuition', 'minus', 'night'].includes(id)), spent.join())
+})
 test('결말 글에는 이름표나 빈 값이 남지 않는다', () => {
   for (let seed = 0; seed < 30; seed++) {
     const s = ready({ trust: 20 + seed * 2.5, other: 85 - seed * 2, bond: 40 + seed * 1.5, stress: 75 - seed * 2 }, { seed, name: ['서윤', '지우', 'Jay'][seed % 3] })

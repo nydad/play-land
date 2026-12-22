@@ -9,9 +9,11 @@ import { stop } from './kit.mjs'
 // 읽는 것만으로는 화면(DOM)을 건드리지 않는 파일. 순서는 index.html 에서 가져온다.
 const plain = new Set(
   `base words locations school aspiration careers endings memories
-  stories-a stories-b stories-c stories-d stories-e stories-f stories-z feed crises course calendar deadline`.split(/\s+/),
+  stories-a stories-b stories-c stories-d stories-e stories-f stories-z feed crises course calendar awards deadline`.split(/\s+/),
 )
 export const missing = []
+// 상장 모음은 저장 칸을 읽는다. 화면 없이 돌 때는 늘 빈 칸이다.
+globalThis.read ??= (_, def) => def
 export const engine = load()
 function load() {
   const page = readFileSync(resolve(root, 'index.html'), 'utf8')
@@ -69,6 +71,12 @@ export function office(s, item) {
     e.captureOffers(s, !!item.regular)
     if (s.offers.length) s.registered = s.offers[0]
   }
+}
+// 마지막 가족회의. 붙은 곳에 가고, 못 붙었으면 셋에 한 집은 그대로 다른 길로, 나머지는 전문대로 간다.
+export function leaveSchool(s, i) {
+  const places = s.registered == null && i % 3 && s.credits >= 192 ? e.juniorPlaces(s) : []
+  if (places.length) s.junior = places[i % places.length]
+  return e.enroll(s, s.registered ?? -1)
 }
 // 이름은 받침 있는 것과 없는 것, 우리말과 영문을 섞는다.
 // 처음 여섯 집은 형편에 맞는 동네에 살고, 그다음부터는 열한 동네에 돌아가며 산다.

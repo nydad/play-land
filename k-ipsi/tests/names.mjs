@@ -1,9 +1,10 @@
 // 여러 사람이 나눠 쓴 파일이 한 전역에 모인다. 어느 파일에도 없는 이름을 부르는 곳을 찾는다.
 // 눌러 보기 전에는 드러나지 않는 오류라서, 화면을 띄우지 않고 글만 읽어 미리 잡는다.
 //   node tests/names.mjs            없는 함수와 변수, 아무도 만들지 않는 상태 칸
-//   node tests/names.mjs --unused   아무도 부르지 않는 전역 이름까지
+//   node tests/names.mjs --unused   지워도 되는 것까지. 아무도 부르지 않는 전역 이름, 죽은 이름만 부르는 이름, 파일 안에서 안 쓰는 이름,
+//                                   index.html 이 부르지 않는 파일과 그 파일을 아직 가리키는 곳
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -73,18 +74,26 @@ function hoist(node, names, top = true) {
   if (isFunction(node) || node.type === 'ClassExpression') return
   for (const child of children(node)) hoist(child, names, false)
 }
+const scopes = [] // 함수와 블록마다 새로 생긴 이름과 그 가운데 쓰인 것
 const scopeOf = (statements, parent) => {
-  const names = new Set()
+  const names = new Set(),
+    scope = { names, parent, used: new Set(), file: parts.at(-1)?.file, line: statements[0]?.loc.start.line }
   for (const st of statements) hoist(st, names)
-  return { names, parent }
+  scopes.push(scope)
+  return scope
 }
 const homeOf = (name, scope) => {
   for (let at = scope; at; at = at.parent) if (at.names.has(name)) return at
   return null
 }
-const inScope = (name, scope) => !!homeOf(name, scope)
+const inScope = (name, scope) => {
+  const home = homeOf(name, scope)
+  home?.used?.add(name)
+  return !!home
+}
 
-const uses = new Map() // 전역 이름 → 부르는 횟수
+// 파일의 맨 바깥 문장 하나하나. 어떤 전역 이름을 만들고, 그 안에서 어떤 전역 이름을 부르는지 적는다.
+const parts = []
 const faults = ledger(),
   waiting = new Map()
 // 상태 s 에서 읽는 칸과 누군가 적어 넣는 칸
@@ -96,7 +105,7 @@ function scan(file, source) {
   const refer = (node, scope) => {
     const name = node.name
     if (inScope(name, scope)) return
-    if (owner.has(name)) uses.set(name, (uses.get(name) || 0) + 1)
+    if (owner.has(name)) parts.at(-1).calls.add(name)
     else if (!known(name)) {
       if (guarded.has(name)) waiting.set(name, at(node))
       else faults.add(`어디에도 없는 이름 '${name}' 을 쓴다 (${file})`, at(node))
@@ -159,7 +168,7 @@ function scan(file, source) {
     }
     if (node.type === 'UnaryExpression' && node.operator === 'typeof' && node.argument.type === 'Identifier') {
       const name = node.argument.name
-      if (owner.has(name) && !inScope(name, scope)) uses.set(name, (uses.get(name) || 0) + 1)
+      if (!inScope(name, scope) && owner.has(name)) parts.at(-1).calls.add(name)
       return
     }
     if (node.type === 'MemberExpression') {
@@ -191,7 +200,14 @@ function scan(file, source) {
   }
   // 파일의 맨 바깥 이름은 전역이므로 owner 가 맡는다.
   const outer = { names: new Set(), parent: null }
-  for (const st of tree.body) visit(st, outer)
+  for (const st of tree.body) {
+    const add = (node, names) => {
+      parts.push({ file, makes: new Set(names), calls: new Set() })
+      visit(node, outer)
+    }
+    if (st.type === 'VariableDeclaration') for (const d of st.declarations) add(d, bound(d.id))
+    else add(st, /Declaration$/.test(st.type) ? [st.id.name] : [])
+  }
 }
 for (const [file, source] of sources) scan(file, source)
 
@@ -207,12 +223,57 @@ console.log(`파일 ${files.length}개 · 전역 이름 ${owner.size}개를 읽�
 if (absent.length) console.log('! 아직 없는 파일: ' + absent.join(', '))
 if (waiting.size)
   console.log(`! typeof 로 감싸 두고 기다리는 이름 ${waiting.size}개: ` + [...waiting].map(([n, w]) => `${n}(${w})`).join(', '))
-const unused = [...owner].filter(([name]) => !uses.has(name))
+// 읽자마자 도는 문장에서 시작해 부르는 이름을 따라간다. 끝까지 닿지 않은 이름은 없어도 게임이 그대로 돈다.
+const called = new Set(parts.flatMap((p) => [...p.calls].filter((name) => !p.makes.has(name))))
+const alive = new Set(),
+  road = parts.filter((p) => !p.makes.size)
+while (road.length)
+  for (const name of road.pop().calls)
+    if (!alive.has(name)) {
+      alive.add(name)
+      road.push(...parts.filter((p) => p.makes.has(name)))
+    }
+const unused = [...owner].filter(([name]) => !called.has(name)),
+  behind = [...owner].filter(([name]) => called.has(name) && !alive.has(name))
 if (process.argv.includes('--unused')) {
-  const by = Map.groupBy(unused, ([, file]) => file)
-  console.log(`아무도 부르지 않는 전역 이름 ${unused.length}개`)
-  for (const [file, list] of by) console.log(`  ${file}: ${list.map(([n]) => n).join(', ')}`)
-} else if (unused.length) console.log(`! 아무도 부르지 않는 전역 이름 ${unused.length}개 (--unused 로 본다)`)
+  // 게임은 안 부르지만 시험이나 도구가 부르는 이름은 옆에 적는다.
+  const helpers = ['tests', 'tools', '../hub/tests']
+    .flatMap((dir) => (existsSync(resolve(root, dir)) ? readdirSync(resolve(root, dir)).map((f) => dir + '/' + f) : []))
+    .filter((f) => f.endsWith('.mjs'))
+    .map((f) => [f, readFileSync(resolve(root, f), 'utf8')])
+  const users = (name) => {
+    const word = name.replace(/[$]/g, '\\$&'),
+      calls = new RegExp(`\\be\\.${word}(?![\\w$])|(?<![\\w$.])${word}\\(`),
+      own = new RegExp(`(?:const|let|function|,)\\s+${word}\\s*(?:=|\\()`)
+    return helpers.filter(([, code]) => calls.test(code) && !own.test(code)).map(([f]) => f)
+  }
+  // 꺼내 놓기만 하고 제 파일 안에서 쓰는 이름은 지울 것이 아니라 밖으로 내보내지 않으면 된다. 만들고, 돌려주고, 꺼내는 세 번은 뺀다.
+  const inner = (name, file) => {
+    const wrapped = parts.some((p) => p.file === file && p.makes.size > 1 && p.makes.has(name)),
+      code = sources.get(file).replace(/\/\/.*$/gm, '')
+    return wrapped && [...code.matchAll(new RegExp(`(?<![\\w$.'-])${name}(?![\\w$'-])`, 'g'))].length > 3
+  }
+  const tell = (head, list) => {
+    console.log(`${head} ${list.length}개`)
+    for (const [file, rows] of Map.groupBy(list, ([, file]) => file))
+      console.log(`  ${file}: ${rows.map(([n]) => n + (inner(n, file) ? ' (제 파일 안에서는 쓴다)' : '') + (users(n).length ? ` (${users(n).join(', ')} 가 쓴다)` : '')).join(', ')}`)
+  }
+  tell('아무도 부르지 않는 전역 이름', unused)
+  tell('안 쓰는 이름만 부르는 전역 이름', behind)
+  const idle = scopes.flatMap((c) => [...c.names].filter((n) => !c.used.has(n)).map((n) => [n + ':' + c.line, c.file]))
+  console.log(`파일 안에서 만들고 쓰지 않는 이름 ${idle.length}개 (뒤의 숫자는 그 이름이 사는 블록이 시작하는 줄)`)
+  for (const [file, rows] of Map.groupBy(idle, ([, file]) => file)) console.log(`  ${file}: ${rows.map(([n]) => n).join(', ')}`)
+  const spare = readdirSync(root).filter((f) => /\.(js|css)$/.test(f) && !page.includes(`"${f}"`))
+  console.log(`index.html 이 부르지 않는 파일 ${spare.length}개`)
+  const places = ['.', 'tests', 'tools', 'docs', '..', '../hub', '../hub/scripts', '../hub/tests'].filter((d) => existsSync(resolve(root, d)))
+  for (const file of spare) {
+    const at = places
+      .flatMap((d) => readdirSync(resolve(root, d)).filter((f) => /\.(js|mjs|html|md|json|css|sh|py)$/.test(f)).map((f) => d + '/' + f))
+      .filter((f) => !f.endsWith('/' + file) && new RegExp(`(?<![\\w-])${file.replace('.', '\\.')}`).test(readFileSync(resolve(root, f), 'utf8')))
+    console.log(`  ${file}: ` + (at.length ? '아직 가리키는 곳 ' + at.map((f) => f.replace(/^\.\//, '')).join(', ') : '가리키는 곳이 없다'))
+  }
+} else if (unused.length + behind.length)
+  console.log(`! 없어도 되는 전역 이름 ${unused.length + behind.length}개 (--unused 로 본다)`)
 if (faults.size) {
   console.log(`\n찾은 문제 ${faults.size}가지`)
   faults.print(80)

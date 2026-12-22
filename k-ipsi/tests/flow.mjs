@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { root } from '../web.mjs'
-import { engine as e, familyOf, policyOf, sayMissing, ways } from './engine.mjs'
+import { engine as e, familyOf, leaveSchool, policyOf, sayMissing, ways } from './engine.mjs'
 import { countArg, flaws, ledger, stop } from './kit.mjs'
 
 const wanted = countArg(24)
@@ -92,6 +92,15 @@ function readView(view, where) {
 
 // 3. 한 가족을 끝까지 굴린다.
 const met = new Map() // 이야기 id → 나온 판 수
+const roads = { 대학: 0, 전문대: 0, '대학 말고 다른 길': 0, '재수 뒤 대학': 0, '재수 뒤 전문대': 0, '재수 뒤 대학 말고 다른 길': 0 },
+  ties = {},
+  given = {}
+// 결말에 담긴 글을 끝까지 읽는다.
+function readEnd(value, path, where) {
+  if (typeof value === 'string') value && read(value, path, where)
+  else if (value && typeof value === 'object')
+    for (const [k, v] of Object.entries(value)) readEnd(v, Array.isArray(value) ? path : path + '.' + k, where)
+}
 const totals = { runs: 0, months: 0, stops: 0, crises: 0, stories: 0, longest: 0, quiet2: 0, lines: 0, weeks: 0 }
 function live(way, i) {
   const { options, seed } = familyOf(i),
@@ -204,8 +213,17 @@ function live(way, i) {
       if (guard === 899) faults.add('재수 한 해가 끝나지 않는다', where())
     }
   }
-  const ending = e.enroll(s, s.registered ?? -1)
-  if (!ending || !s.end) faults.add('결말이 나오지 않는다', where())
+  if (!leaveSchool(s, i + Object.keys(ways).indexOf(way)) || !s.end) faults.add('결말이 나오지 않는다', where())
+  else {
+    const year = e.year(s) === 10 ? '재수 뒤 ' : ''
+    roads[year + (s.junior ? '전문대' : s.registered != null ? '대학' : '대학 말고 다른 길')]++
+    ties[s.end.tie] = (ties[s.end.tie] || 0) + 1
+    // 상장은 어떤 집에나 세 장이다.
+    const names = s.end.awards.map((a) => a.id)
+    if (names.length !== 3 || new Set(names).size !== 3) faults.add(`상장이 ${names.length}장이다`, where() + ' ' + names)
+    for (const a of s.end.awards) given[a.id] = (given[a.id] || 0) + 1
+    readEnd(s.end, 's.end', where)
+  }
   totals.runs++
 }
 
@@ -229,6 +247,9 @@ console.log(
   `수능 달까지 한 달에 멈춘 횟수 ${perMonth(totals.stops)} · 이야기 ${perMonth(totals.stories)} · 위기는 한 판에 ${(totals.crises / (totals.runs || 1)).toFixed(1)}번 · 흐르는 줄 한 주에 ${(totals.lines / (totals.weeks || 1)).toFixed(2)}`,
 )
 console.log(`가장 길게 조용했던 때 ${totals.longest}달 · 두 달 내리 조용했던 적 ${totals.quiet2}번`)
+const listed = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')
+console.log(`졸업한 길: ${listed(roads)}`)
+console.log(`결말 ${Object.keys(ties).length}가지: ${listed(ties)} · 상장 ${Object.keys(given).length}가지`)
 const unseen = [...book.all.keys()].filter((id) => !met.has(id))
 console.log(`이야기 ${book.all.size}개 가운데 ${book.all.size - unseen.length}개가 나왔다.`)
 if (unseen.length) {

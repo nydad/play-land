@@ -22,6 +22,7 @@ export class SailHud {
     this.sec = q('.s-clock b');
     this.ring = q('.run');
     this.num = q('.s-num b');
+    this.unit = q('.s-num i');
     this.kgBox = q('.s-kg');
     this.bar = q('.s-bar');
     this.fill = q('.s-bar em');
@@ -116,8 +117,10 @@ export class SailHud {
     this.put('ring', Math.round(Math.min(1, v.clock / full) * 200) / 2, (k) => (this.ring.style.strokeDashoffset = 100 - k));
     this.put('late', v.playing && !v.grand && v.clock < 10, (on) => this.clock.classList.toggle('late', on));
     // 무게는 굴러 올라간다
-    const d = v.kg - this.kg;
-    this.kg = Math.abs(d) < 0.6 ? v.kg : this.kg + d * Math.min(1, dt * 11);
+    const kg = v.grand ? v.gauge : v.kg; // 개장의 밤은 마릿수로 센다
+    const d = kg - this.kg;
+    this.put('unit', v.grand ? '마리' : 'kg', (s) => (this.unit.textContent = s));
+    this.kg = Math.abs(d) < 0.6 ? kg : this.kg + d * Math.min(1, dt * 11);
     this.put('kg', Math.round(this.kg), (n, old) => {
       this.num.textContent = n.toLocaleString('en-US');
       if (n > (old || 0)) this.bump = 1;

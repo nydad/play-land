@@ -4122,6 +4122,8 @@ export class Game {
     if (this.pilot === p) return;
     this.pilot = p || null;
     document.body.classList.toggle('piloting', !!p);
+    // 배와 놀이기구에서는 든 짐과 돈다발을 감춘다(셈은 그대로다): 키보다 높은 탑이 풍경을 가린다
+    this.player.avatar.carry.visible = !p;
     if (!p) {
       const q = this.player;
       q.vx = q.vz = q.speed = 0;

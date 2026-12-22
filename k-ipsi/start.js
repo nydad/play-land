@@ -867,13 +867,15 @@ const { home, prologue, help } = (() => {
     let best = here ? null : el.querySelector('.st-go'),
       least = Infinity
     if (here) {
-      const [x, y] = middle(here)
+      const [x, y] = middle(here),
+        // 비스듬히 놓인 옆 카드가 몇 픽셀 낮다고 '아래'가 되지는 않는다. 내 테두리 가까이는 벗어나야 한다.
+        edge = way[0] ? here.offsetWidth * 0.35 : here.offsetHeight * 0.35
       for (const n of el.querySelectorAll('button, input')) {
         const [u, v] = middle(n),
           along = (u - x) * way[0] + (v - y) * way[1],
           aside = Math.abs((u - x) * way[1]) + Math.abs((v - y) * way[0]),
           cost = along + aside * 2
-        if (n !== here && along > 6 && cost < least) [best, least] = [n, cost]
+        if (n !== here && along > edge && cost < least) [best, least] = [n, cost]
       }
     }
     if (!best) return
@@ -1245,7 +1247,7 @@ const { home, prologue, help } = (() => {
         }
         rolling = false
         dice.classList.remove('roll')
-        noise('good')
+        noise('pop')
         child(!tired[rolls])
         call(tired[rolls])
         replay(kids.querySelector('.st-bust'), 'hop')
@@ -1559,8 +1561,8 @@ const { home, prologue, help } = (() => {
   }
   const times = ['', '한', '두', '세', '네', '다섯', '여섯']
   function verdict({ left, dry }) {
-    const when = high() ? '고1이면 벌써 마이너스 통장이에요.' : dry && `${dry}쯤 통장이 비어요.`
-    if (left < 0) return `숨만 쉬어도 다달이 모자라요. ${when}`
+    if (left < 0 && high()) return '고1이면 벌써 마이너스 통장이에요.'
+    if (left < 0) return dry ? `이대로면 ${dry}에 통장이 비어요.` : '숨만 쉬어도 다달이 모자라요.'
     const n = Math.floor(left / lesson())
     if (!n) return `학원은 일주일에 한 번만 가도 ${lesson()}만 원이에요.`
     return n > 6 ? '날마다 학원에 보내도 남아요.' : `학원은 일주일에 ${times[n]} 번까지 보낼 수 있어요.`
@@ -1582,7 +1584,7 @@ const { home, prologue, help } = (() => {
         <p class="st-key"><b>월세 (만 원)</b>${[
           ['high', '넉넉해요'],
           ['mid', '아껴야 해요'],
-          ['low', '빠듯해요'],
+          ['low', '학원비가 모자라요'],
         ]
           .map(([k, v]) => `<span><i data-tone="${k}"></i>${v}</span>`)
           .join('')}</p>
@@ -1639,8 +1641,8 @@ const { home, prologue, help } = (() => {
         left < 0
           ? `<span>학원비는커녕</span> <b>▼ ${manwon(left)} 모자라요</b>`
           : `<span>학원비로 쓸 돈</span> <b>${left < lesson() ? '▼' : '▲'} ${manwon(left)}</b>`
-      $$('.st-verdict').innerHTML =
-        verdict(cost) + (lent ? ` <span>보증금 ${manwon(lent)}은 할머니가 빌려주세요.</span>` : '')
+      $$('.st-verdict').textContent =
+        verdict(cost) + (lent ? ' 모자란 보증금은 할머니가 보태 주세요. 이사 나올 때 돌려드려요.' : '')
       postcard($$('.st-shot canvas'), i)
       // 버스는 새 길을 다시 달린다.
       const road = $$('.st-ride canvas').cloneNode()
@@ -1785,12 +1787,12 @@ const { home, prologue, help } = (() => {
       k.flats(27, 0, 28, 56, '#7a6694', '#564770', '#3a3158', 0.78)
       k.flats(57, 9, 24, 47, '#665685', '#473c63', '#3a3158', 0.74)
       k.flats(83, 3, 29, 53, '#725f8e', '#50426b', '#3a3158', 0.8)
-      k.sign('수학', 0, 17, 25, '#c9432f')
-      k.sign('영어', 28, 8, 26, '#2f6fae')
-      k.sign('국어', 28, 25, 26, '#2f8f6a')
-      k.sign('논술', 56, 21, 26, '#d9822f')
-      k.sign('과학', 85, 12, 26, '#7a4fb0')
-      k.sign('수학', 85, 29, 26, '#c9432f')
+      k.sign('수학', 0, 23, 25, '#c9432f')
+      k.sign('영어', 28, 15, 26, '#2f6fae')
+      k.sign('국어', 28, 32, 26, '#2f8f6a')
+      k.sign('논술', 56, 26, 26, '#d9822f')
+      k.sign('과학', 85, 16, 26, '#7a4fb0')
+      k.sign('수학', 85, 33, 26, '#c9432f')
       k.road(52, '#3b3553')
       for (const [x, c] of rows(
         '1,#d8d3e6 15,#8b3f45 29,#e9e4f2 43,#4a5a86 57,#ffce4f 71,#dcd6ea 85,#6b7390 99,#a94b3f',
@@ -2462,7 +2464,6 @@ const { home, prologue, help } = (() => {
       start = () => {
         // 막 만들고 만 집이 오래 키운 집을 밀어내면 안 된다.
         if (worth(old) && worth(old) >= worth(before)) put(previousKey, old)
-        noise('success')
         wipe(() => {
           s = familyOf()
           preview = false

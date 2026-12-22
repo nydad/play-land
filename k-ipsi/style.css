@@ -373,7 +373,13 @@ button:hover:enabled,
 select:hover {
   background: #ffebb7;
   filter: brightness(1.035);
-  transform: translateY(-1px);
+}
+/* 올리면 떠오르는 카드. 아래 끝에 마우스가 걸쳐도 떨리지 않게 눌리는 자리를 그만큼 늘려 둔다. */
+:is(.sn-card, .st-home, .yr-flyer, .yr-house, .finTurn):hover:after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 10px;
 }
 button:active:enabled {
   box-shadow: 0 1px #68475a;

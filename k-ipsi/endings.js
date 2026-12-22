@@ -2884,13 +2884,14 @@ const {
     }
     const money = (s.end.money = {
       cash: Math.max(0, s.현금),
-      deposit: s.보증금,
+      // s.보증금 은 우리 돈만 센 값이다. 할머니가 보탠 돈까지 더해야 집주인에게 맡긴 돈이 된다.
+      deposit: s.보증금 + (s.flags.lent || 0),
       debt: s.debt + (s.end.loan || 0) + (on(s, 'debt') ? 500 : 0) + Math.max(0, -s.현금),
       lessons: s.costs.학비,
       rides: s.costs.이동,
       fun: s.costs.여가,
       extra: s.costs.추가소득,
-      lent: Math.min(s.flags.lent || 0, s.보증금),
+      lent: s.flags.lent || 0,
     })
     money.notes = moneyNotes(s, s.end.cost, s.end.loan || 0, money.lent)
     money.line = moneyLine(s, s.end.metrics, s.end.tie, money)

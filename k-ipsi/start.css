@@ -1343,7 +1343,7 @@ header:has(.hubLink) ~ #shell .st-front {
   width: 100%;
   height: clamp(120px, 100vh - 628px, 248px);
   object-fit: cover;
-  object-position: 50% 80%;
+  object-position: 50% 68%;
   image-rendering: pixelated;
 }
 .st-about {
@@ -1949,8 +1949,18 @@ header:has(.hubLink) ~ #shell .st-front {
   .st-stops {
     zoom: 1.25;
   }
-  .st-homes {
-    zoom: 1.24;
+  .st-homes,
+  .st-top,
+  .st-make .st-next,
+  main[data-view='start'] nav {
+    zoom: var(--zoom, 1.24);
+  }
+  .st-ask {
+    font-size: 40px;
+  }
+  /* 첫날 이야기는 책과 함께 이미 커져 있다. 마지막 장의 두 사람까지 또 키우면 글 뒤에 숨는다. */
+  .last .st-shots {
+    zoom: calc(1 / var(--zoom, 1));
   }
   .st-make[data-step='0'] .st-set {
     grid-template-columns: minmax(0, 1fr) 600px minmax(0, 1fr);
@@ -1968,10 +1978,14 @@ header:has(.hubLink) ~ #shell .st-front {
     bottom: 96px;
   }
   .st-make[data-step='2'] .st-set {
-    grid-template-columns: minmax(0, calc(66vh * 1.069)) 540px;
+    grid-template-columns: minmax(0, calc(66vh * 1.069)) calc(436px * var(--zoom, 1.2));
   }
   .st-town {
-    zoom: 1.2;
+    zoom: var(--zoom, 1.2);
+  }
+  /* 키운 상자 안에서는 vh 도 함께 커지므로 되돌려 잰다 */
+  .st-shot canvas {
+    height: clamp(110px, calc(100vh / var(--zoom, 1.2) - 624px), 248px);
   }
   .st-pin,
   .st-pin:hover:enabled {
@@ -1991,7 +2005,7 @@ header:has(.hubLink) ~ #shell .st-front {
   }
 }
 /* 주소창과 작업 표시줄을 뺀 노트북. 세로가 짧으니 사진을 줄이고 엽서를 글 옆에 놓는다. */
-@media (min-width: 811px) and (max-height: 759px) {
+@media (min-width: 811px) and (max-height: 759px), (min-width: 601px) and (max-height: 560px) {
   .st-ask {
     margin-top: 2px;
     margin-bottom: 8px;
@@ -2026,7 +2040,7 @@ header:has(.hubLink) ~ #shell .st-front {
     grid-column: 1 / 3;
   }
 }
-@media (max-width: 810px) {
+@media (max-width: 810px) and (min-height: 561px), (max-width: 600px) {
   main[data-view='start'] :is(nav button, .hubLink) {
     min-height: 44px;
   }
@@ -2304,6 +2318,7 @@ header:has(.hubLink) ~ #shell .st-front {
   }
   .st-key {
     font-size: 12px;
+    line-height: 1.4;
   }
   .st-token {
     width: 30px;
@@ -2327,7 +2342,7 @@ header:has(.hubLink) ~ #shell .st-front {
     object-fit: cover;
   }
   .st-ride canvas {
-    height: 42px;
+    height: 32px;
   }
   .st-about {
     padding: 8px 5px 0 11px;
@@ -2343,11 +2358,15 @@ header:has(.hubLink) ~ #shell .st-front {
   .st-ride,
   .st-pay {
     grid-column: 1 / 3;
-    margin: 8px 13px 0;
+    margin: 6px 13px 0;
     font-size: 14px;
   }
   .st-pay {
-    padding-top: 6px;
+    padding-top: 4px;
+  }
+  .st-verdict {
+    font-size: 13px;
+    line-height: 1.5;
   }
   .st-bar {
     height: 26px;
@@ -2491,7 +2510,7 @@ header:has(.hubLink) ~ #shell .st-front {
   }
 }
 /* 짧은 휴대폰과 가로로 눕힌 휴대폰 */
-@media (max-width: 810px) and (max-height: 740px), (min-width: 811px) and (max-height: 560px) {
+@media (max-width: 600px) and (max-height: 740px), (min-width: 601px) and (max-height: 560px) {
   /* 노선도를 펼 자리가 없으니 지금 서 있는 정류장만 남긴다 */
   .st-stops {
     left: auto;
@@ -2520,7 +2539,7 @@ header:has(.hubLink) ~ #shell .st-front {
   }
 }
 /* 동네 카드를 다 펼 자리가 없는 화면. 월급이 어디로 가는지가 먼저 보이고, 동네 이야기와 버스 시간은 그 아래에 온다. */
-@media (max-width: 810px) and (max-height: 740px), (min-width: 811px) and (max-height: 560px),
+@media (max-width: 600px) and (max-height: 740px), (min-width: 601px) and (max-height: 560px),
   (max-width: 480px) and (max-height: 830px) {
   .st-town {
     position: relative;
@@ -2557,8 +2576,8 @@ header:has(.hubLink) ~ #shell .st-front {
     font-size: 13px;
   }
 }
-/* 가로로 눕힌 휴대폰 */
-@media (min-width: 811px) and (max-height: 560px) {
+/* 가로로 눕힌 휴대폰. 세로로 든 휴대폰은 폭 600px 까지, 큰 것과 태블릿은 높이가 있을 때만 위의 배치를 쓴다. */
+@media (min-width: 601px) and (max-height: 560px) {
   .st-menu {
     width: 330px;
     gap: 11px;
@@ -2569,6 +2588,38 @@ header:has(.hubLink) ~ #shell .st-front {
   .st-more button {
     padding: 6px 9px 9px;
     font-size: 13px;
+  }
+  /* 하던 집이 있으면 큰 단추가 둘이다. 로고를 줄여 단추 세 줄을 한 화면에 넣는다. */
+  .kept .st-front {
+    padding-top: 18px;
+    padding-bottom: 16px;
+    gap: 10px;
+  }
+  .kept .st-logo canvas {
+    width: 58vh;
+  }
+  .kept .st-go {
+    min-height: 58px;
+    padding: 5px 18px 9px;
+  }
+  .kept .st-face {
+    flex-basis: 42px;
+    width: 42px;
+    height: 42px;
+  }
+  .kept .st-go + .st-go {
+    min-height: 46px;
+  }
+  .kept .st-go + .st-go small {
+    display: none;
+  }
+  /* 게임 목록으로 가는 링크는 소리 단추 옆으로 보내고, 로고를 그만큼 올린다 */
+  main[data-view='start'] .hubLink {
+    order: 2;
+    margin-left: 12px;
+  }
+  header:has(.hubLink) ~ #shell .st-front {
+    padding-top: 22px;
   }
   .st-me,
   .st-year[data-gap] .st-me {
@@ -2589,7 +2640,7 @@ header:has(.hubLink) ~ #shell .st-front {
   }
   .st-make[data-step='0'] .st-set {
     grid-template: minmax(120px, 1fr) auto / minmax(0, 1fr) 330px minmax(0, 1fr);
-    --bust: 33vh;
+    --bust: 31.5vh;
   }
   .st-seat .st-say {
     padding: 4px 11px 6px;
@@ -2597,10 +2648,10 @@ header:has(.hubLink) ~ #shell .st-front {
   }
   .st-book {
     width: 318px;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
   }
   .st-cover {
-    height: 168px;
+    height: 162px;
     object-fit: cover;
     object-position: 0 60%;
   }
@@ -2608,6 +2659,7 @@ header:has(.hubLink) ~ #shell .st-front {
     font-size: 30px;
   }
   .st-label {
+    right: 24%;
     padding: 3px 11px 6px;
   }
   .st-den {
@@ -2671,6 +2723,15 @@ header:has(.hubLink) ~ #shell .st-front {
   }
   .st-make[data-step='2'] .st-set {
     grid-template-columns: 400px minmax(0, 390px);
+  }
+  /* 아래쪽 동네를 보러 지도를 밀어 올려도 월급 줄은 따라온다. 그러려면 카드가 한 화면보다 짧아야 한다. */
+  .st-town {
+    position: sticky;
+    top: 8px;
+  }
+  .st-about p,
+  .st-ride canvas {
+    display: none;
   }
   .st-pin,
   .st-pin:hover:enabled {
@@ -2736,6 +2797,13 @@ header:has(.hubLink) ~ #shell .st-front {
     left: calc(50% + 150px);
     bottom: -62px;
   }
+  /* 아이가 얼굴을 내밀 자리를 비켜 준다 */
+  .st-form {
+    transition: translate 0.24s;
+  }
+  .talked .st-form {
+    translate: -112px;
+  }
   .st-picks button {
     min-height: 46px;
     padding: 4px 6px 7px;
@@ -2748,7 +2816,7 @@ header:has(.hubLink) ~ #shell .st-front {
   }
 }
 /* 주소창이 떠 있는 휴대폰. 고를 것이 단추 밑에 숨지 않게 줄인다. */
-@media (max-width: 810px) and (max-height: 740px) {
+@media (max-width: 600px) and (max-height: 740px) {
   .st-front {
     padding-top: max(38px, calc(env(safe-area-inset-top) + 32px));
   }
@@ -2850,6 +2918,10 @@ header:has(.hubLink) ~ #shell .st-front {
   .st-tale > .st-stage:has(.st-form) {
     padding-top: 26px;
   }
+  .st-stage .st-role.peek {
+    --tall: 29vh;
+    bottom: -24px;
+  }
   .st-form p {
     min-height: 50px;
   }
@@ -2900,8 +2972,14 @@ header:has(.hubLink) ~ #shell .st-front {
   .kept .st-go b {
     font-size: 19px;
   }
-  .st-verdict {
+  .st-form p {
     font-size: 13px;
+  }
+  .st-form p span {
+    white-space: nowrap;
+  }
+  .st-form .ink.long {
+    font-size: 20px;
   }
   .st-home {
     grid-template-columns: 104px 1fr;
@@ -2923,8 +3001,104 @@ header:has(.hubLink) ~ #shell .st-front {
   }
 }
 /* 짧은 휴대폰에서 움직임을 끄면 묻는 말이 사라지지 않으니, 대답만 남긴다 */
-@media (prefers-reduced-motion: reduce) and (max-width: 810px) and (max-height: 740px) {
+@media (prefers-reduced-motion: reduce) and (max-width: 600px) and (max-height: 740px) {
   .kept .st-me .st-say {
     display: none;
+  }
+}
+/* 눕혔을 때 폭이 810px 이 안 되는 휴대폰 */
+@media (min-width: 601px) and (max-width: 810px) and (max-height: 560px) {
+  .st-menu {
+    width: 46vw;
+  }
+  .st-more {
+    gap: 6px;
+  }
+  .st-more button {
+    padding: 6px 6px 9px;
+    font-size: 12px;
+  }
+  .st-kid .st-say {
+    max-width: 230px;
+    font-size: 15px;
+  }
+  .st-make[data-step='0'] .st-set {
+    grid-template-columns: minmax(0, 1fr) 290px minmax(0, 1fr);
+  }
+  .st-book {
+    width: 280px;
+  }
+  .st-pair i {
+    display: none;
+  }
+  .st-homes {
+    gap: 20px;
+    padding: 0 16px;
+  }
+  /* 걸음 표시를 접고 묻는 말을 위 단추 사이로 올려, 고를 것이 한 화면에 들어오게 한다 */
+  .st-road {
+    display: none;
+  }
+  .st-ask {
+    margin: -37px 138px 14px;
+    font-size: 18px;
+    line-height: 1.3;
+  }
+  .st-purse i {
+    white-space: nowrap;
+  }
+  .st-purse canvas {
+    height: 22px;
+  }
+  .st-make[data-step='2'] .st-set {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: 24px;
+    padding-left: 24px;
+  }
+  .st-pin,
+  .st-pin:hover:enabled {
+    font-size: 13px;
+  }
+  .st-net {
+    white-space: nowrap;
+  }
+  .st-net b {
+    font-size: 16px;
+  }
+  .st-net span {
+    font-size: 13px;
+  }
+  .st-key {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .st-tell p {
+    font-size: 18px;
+  }
+  .st-form {
+    width: min(500px, 70vw);
+  }
+  .talked .st-form {
+    translate: -76px;
+  }
+  .st-picks {
+    width: min(500px, 74vw);
+  }
+  .st-eight {
+    justify-self: start;
+    margin-left: 12px;
+  }
+  .st-eight li {
+    min-width: 0;
+    padding: 6px 7px 8px;
+    font-size: 14px;
+  }
+  .st-role.left .st-say {
+    left: 20%;
+    bottom: 82%;
+  }
+  .st-role.right .st-say {
+    right: 32%;
+    bottom: 82%;
   }
 }

@@ -219,6 +219,10 @@ export default async function ({ open, check }) {
       const L = g.mods.land;
       const crown = () => g.kingdom.playerCrown.visible;
       const out = {};
+      // 하트는 다 찼는데 친구가 되는 장면을 끝내지 못한 저장: 부두에서 기다리는 친구가 태워 온다
+      L.restore({ hearts: [2, 0, 0], owed: 0, voyages: 3 });
+      out.stuck = [L.friends, L.owed];
+      L.restore({});
       const m0 = g.money;
       L.home({ money: 777, bait: 999 }, { sea: 1, scene: 'reveal' });
       out.home = [g.money - m0, L.bait[0], L.isle];
@@ -241,10 +245,6 @@ export default async function ({ open, check }) {
         const { hearts, bait, ups, voyages, owed, friends } = L;
         return { hearts, bait, ups, voyages, owed, friends };
       });
-      // 하트는 다 찼는데 친구가 되는 장면을 끝내지 못한 저장: 부두에서 기다리는 친구가 태워 온다
-      g.stats.friends = 0;
-      L.restore({ hearts: [2, 0, 0], owed: 0, isle: 1, voyages: 3 });
-      out.stuck = [L.friends, L.owed];
       g.simulate(2);
       out.he = g.hookErrors || 0;
       return out;

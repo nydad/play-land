@@ -757,6 +757,9 @@
   #caption .fl-hand {
     display: none !important;
   }
+  #book .fl-hand {
+    min-height: 44px;
+  }
   /* 일이 벌어지면 길 그림을 접어 보기를 끌어 올린다. */
   #book[data-view='story'] #road {
     display: none;

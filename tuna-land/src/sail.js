@@ -983,9 +983,9 @@ export class Sail {
     if (v.state === 'dock') Object.assign(shot, { zoom: 0.95, rate: 4 });
     else if (v.state === 'out') Object.assign(shot, { z: shot.z - 2.5, zoomRate: 1.5 });
     else if (v.state === 'home') {
-      // 두 부표가 나란히 보이게 물길 가운데로 옮겨 간다
+      // 두 부표가 나란히 보이게 물길 가운데로 옮겨 간다(옆으로 멀리 나가 있던 배는 화면에서 놓치지 않을 만큼만)
       const k = clamp((b.z - SEA.lane.pick + 22) / 12, 0, 1);
-      Object.assign(shot, { zoom: mix([1.1, 1.25]), rate: 6, x: shot.x + (SEA.lane.x - shot.x) * k, z: b.z + clamp(b.vz * 0.3, 0, 5) });
+      Object.assign(shot, { zoom: mix([1.1, 1.25]), rate: 6, x: shot.x + clamp(SEA.lane.x - shot.x, -3, 3) * k, z: b.z + clamp(b.vz * 0.3, 0, 5) });
     } else if (v.state === 'pay') Object.assign(shot, { x: b.x + 2.4, z: b.z + 4.5, zoom: 1.05, rate: 3 });
     if (v.fight) Object.assign(shot, v.fight.camera(shot));
     if (this.pushT > 0) {

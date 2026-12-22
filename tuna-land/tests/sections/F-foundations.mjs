@@ -83,10 +83,10 @@ export default async function ({ open, check, base, browser }) {
       const three = look();
       return { door, kept, one, same, three };
     });
-    check("F1: 문 뒤 첫 마디는 놀아서 여는 해금이라 바닥에 패드가 없고, 목표 띠가 바다 친구 수를, 할 일 줄이 '배를 타고 바다로 나가요'를 말한다", play.door.vis.length === 0 && play.door.rec === null && play.door.stage === 'play-ridewhale' && /바다 친구 0\/3/.test(play.door.text) && play.door.hidden === false && play.door.row.join() === '배를 타고 바다로 나가요', JSON.stringify(play.door));
+    check("F1: 문 뒤 첫 마디는 놀아서 여는 해금이라 바닥에 패드가 없고, 목표 띠가 '배를 타고 바다로 나가요'와 하트 수를 말한다(할 일 줄은 숨는다)", play.door.vis.length === 0 && play.door.rec === null && play.door.stage === 'play-ridewhale' && play.door.text === '배를 타고 바다로 나가요 · 하트 0/2' && !play.door.row.length, JSON.stringify(play.door));
     check('F1: 그 자리에 서 있어도 돈이 빠지거나 열리지 않는다', play.kept, String(play.kept));
     check('F1: 친구를 사귀면 놀이기구가 차례로 하나씩 열린다(줄지는 않는다)', play.one.open.join() === 'true,false,false' && play.one.friends === 1 && play.one.stage === 'play-rideocto' && play.same.friends === 1 && play.same.open.join() === 'true,false,false', JSON.stringify([play.one, play.same]));
-    check('F1: 셋을 다 사귀면 개장의 밤 패드가 뜨고 조건이 찬다, 할 일 줄은 숨는다', play.three.friends === 3 && play.three.open.every(Boolean) && play.three.vis.join() === 'grandnight' && play.three.stage === 'go-grandnight' && play.three.hidden === true, JSON.stringify(play.three));
+    check('F1: 셋을 다 사귀면 개장의 밤 패드가 뜨고 조건이 찬다(새 패드를 가리키는 동안 할 일 줄은 숨는다)', play.three.friends === 3 && play.three.open.every(Boolean) && play.three.vis.join() === 'grandnight' && play.three.stage === 'go-grandnight' && !play.three.row.length, JSON.stringify(play.three));
 
     // ───── 할 일 줄 ─────
     await page.evaluate(TODO4);

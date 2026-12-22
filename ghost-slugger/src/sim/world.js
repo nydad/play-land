@@ -1128,9 +1128,9 @@ export class World {
     this.run.kills++
     this.score(e.def.pts * (e.elite ? 2 : 1))
     // on the street a little each: there are more of them than there were, and the ones a charm used
-    // to finish for nothing are hers now (loaded.js)
+    // to finish for nothing are hers now (loaded.js). A boss's crowd is worth what it was.
     if (info.kind !== 'special' && !info.spent && !(this.belt && info.kind === 'proc'))
-      this.spirit(this.belt ? 3 : 10)
+      this.spirit(!this.belt ? 10 : regular(this, e) ? 3 : 4)
     if (e.type !== 'twinlet') this.hordeKO++
     if (this.b.has.has('heart')) this.heal(1)
     // CLUB SEIZED reads how a boss went down (sim/arcade.js bossFeats)

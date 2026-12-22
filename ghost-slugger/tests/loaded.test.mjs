@@ -90,7 +90,7 @@ test('the bat sends it off as a line drive, whatever the swing, with a crack and
   assert.equal(t.w.run.tally.sent, 1)
 })
 
-test('a K.O. on the street is worth 3 SP, a lit one sent off as much as any, and one left to go out none', () => {
+test('a street K.O. is worth 3 SP, a lit one sent off as much as any, and one left to go out none', () => {
   const gain = (f) => {
     const t = lab()
     t.w.b.spiritGain = 1
@@ -102,6 +102,14 @@ test('a K.O. on the street is worth 3 SP, a lit one sent off as much as any, and
   assert.equal(
     gain((t) => t.w.hit(t.add(80, 'talgwi', { ...standing, hp: 5 }), env)),
     3
+  )
+  // in a boss's arena, 4 as ever: the fight is not touched
+  assert.equal(
+    gain((t) => {
+      t.w.arena = {}
+      t.w.hit(t.add(80, 'talgwi', { ...standing, hp: 5 }), env)
+    }),
+    4
   )
   assert.equal(
     gain((t) => t.w.hit(glow(t, 80), env)),

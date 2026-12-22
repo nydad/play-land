@@ -3647,7 +3647,7 @@ export class Game {
     if (!isle) return R.state === 'come' ? { key, text: '왕실 행차가 와요 · 섬으로 가요', at } : { key, text: `왕실 행차! 섬으로 가요 · ${R.got}/${R.need}`, at, ratio: R.got / R.need };
     // 꼬마 왕자를 처음 만났다: 데려올 때까지 왕자를 가리킨다(그동안에도 대뱃살은 왕에게 간다)
     const P = R.prince;
-    if (P && P.loose && P.fresh) return { key, text: `꼬마 왕자를 데려와요 · ${R.got}/${R.need}`, at: [P.position.x, P.position.z], ratio: R.got / R.need };
+    if (P && P.loose && P.fresh) return { key, text: '꼬마 왕자를 데려와요', at: [P.position.x, P.position.z], ratio: R.got / R.need };
     if (R.state === 'come') return { key, text: block ? '왕실 행차가 와요 · 해체 발판으로' : '왕실 행차가 와요 · 임금님 발판으로', at };
     const on = R.onPad || (block && KD.bar.pressed);
     const text = on ? `왕실 행차 ${R.got}/${R.need} · 그대로 서 있어요` : block ? `왕실 행차! 해체 발판에 서요 · ${R.got}/${R.need}` : `왕실 행차! 임금님 발판에 서요 · ${R.got}/${R.need}`;

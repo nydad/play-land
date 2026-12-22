@@ -19,7 +19,7 @@ const { seasonView, seasonSheet } = (() => {
   // 수능이 끝난 겨울에는 학원 이야기를 하지 않는다. 같은 다섯 장을 그 겨울의 말로 바꾼다.
   const winter = {
     study: {
-      ...{ name: '미리 배운다', line: '운전면허와 영어 회화. 문제집은 안 산다.', good: '대학 갈 준비가 된다', bad: '늦잠' },
+      ...{ name: '미리 배운다', line: '운전면허와 영어 회화. 문제집은 안 산다.', good: '대학 갈 준비가 된다', bad: '늦잠을 못 잔다' },
       wish: '“나 운전면허 딸래. 필기는 시험이잖아. 나 시험은 이제 자신 있어.”',
     },
     balance: {
@@ -27,7 +27,7 @@ const { seasonView, seasonSheet } = (() => {
       wish: '“오전에는 자고 오후에는 놀게. 이게 균형이야.”',
     },
     like: {
-      ...{ name: '하고 싶던 걸 한다', line: '미뤄 둔 것부터 한다. 목록이 두 장이다.', good: '의욕과 재능이 자란다', bad: '용돈' },
+      ...{ name: '하고 싶던 걸 한다', line: '미뤄 둔 것부터 한다. 목록이 두 장이다.', good: '의욕과 재능이 자란다', bad: '용돈이 많이 든다' },
       wish: '“이제 하루 종일 해도 되는 거지? 진짜 하루 종일 한다?”',
     },
     easy: {
@@ -35,7 +35,7 @@ const { seasonView, seasonSheet } = (() => {
       wish: '“나 알람 지웠어. 다섯 개 다.”',
     },
     save: {
-      ...{ name: '용돈을 번다', line: '아르바이트를 알아본다. 첫 월급은 치킨이다.', good: '통장', bad: '쉬는 날' },
+      ...{ name: '용돈을 번다', line: '아르바이트를 알아본다. 첫 월급은 치킨이다.', good: '통장이 불어난다', bad: '쉬는 날이 준다' },
       wish: '“나 아르바이트 할래. 첫 월급 타면 치킨 살게. 두 마리.”',
     },
   }
@@ -1606,7 +1606,7 @@ const { seasonView, seasonSheet } = (() => {
         ? ['giggle', '“오늘 저녁? 나 약속 있어. 기다리지 마.”', '수능이 끝났어요. 이제 저녁은 {아이}이/가 정해요.']
         : ['home', '“일요일에 전화할게. 장조림은 두 통 보내 줘.”', '기숙 학원에 있는 동안에는 저녁을 바꿀 수 없어요.']
       const body = `${face('child', mood, 92)}<span class="sn-mouth">${line}</span><p>${say(text)}</p>`
-      return modal('저녁 바꾸기', `<div class="sn-sheet sn-none">${body}</div>`)
+      return modal('시간표 바꾸기', `<div class="sn-sheet sn-none">${body}</div>`)
     }
     v = {
       ...{ sheet: true, day: -1, dir: s.dir, role: s.role, wasRole: s.role },
@@ -1619,7 +1619,7 @@ const { seasonView, seasonSheet } = (() => {
       later: () => $('inside').querySelector('.sn-later'),
     }
     modal(
-      '저녁 바꾸기',
+      '시간표 바꾸기',
       `<div class="sn sn-sheet">
         <p class="sn-tip"></p>
         ${weekFrame()}

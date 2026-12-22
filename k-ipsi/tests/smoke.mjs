@@ -115,7 +115,7 @@ async function controls(w, p) {
   else if (one.turn !== two.turn || one.week !== two.week || one.view !== two.view) w.wrong('멈춤을 눌렀는데 날짜가 계속 흐른다')
   await w.inspect()
   await w.shoot('흐르는-날')
-  for (const name of ['수첩', '저녁 바꾸기']) {
+  for (const name of ['수첩', '시간표 바꾸기']) {
     w.at(name)
     // 기숙 학원에 있는 해처럼 바꿀 수 없는 때에는 단추가 꺼져 있다.
     const hit = await p.tapOn(name)
@@ -139,10 +139,10 @@ async function controls(w, p) {
     if (await opened()) w.wrong(`'${name}' 이 닫히지 않는다`)
   }
   // 가장 빠르게까지 올려 두고 다시 흐르게 한다.
-  w.at('다시 흐르기')
+  w.at('다시 계속 가기')
   for (const name of ['보통', '빠르게']) await p.tapOn(name)
-  if (!(await p.tapOn('흐르기'))) w.wrong('멈춘 뒤에 다시 흐르게 하는 단추가 없다')
-  else if (!(await stand(page)).playing) w.wrong('흐르기를 눌러도 다시 흐르지 않는다')
+  if (!(await p.tapOn('계속 가기'))) w.wrong('멈춘 뒤에 다시 흐르게 하는 단추가 없다')
+  else if (!(await stand(page)).playing) w.wrong('계속 가기를 눌러도 다시 흐르지 않는다')
   return true
 }
 // 마지막 가족회의에서 누를 단추. 못 붙은 집에는 대학에 가는 단추가 없으니 남은 길로 간다.
@@ -190,6 +190,12 @@ async function live(w, p, until, share, stops) {
         await hurry(page, 1)
         w.checked = await controls(w, p)
         if (w.checked) await hurry(page)
+      }
+      // 이야기 끝에 창을 열어 둔 채 날짜로 돌아왔으면, 사람처럼 닫고 간다. 창이 떠 있는 동안 날짜는 멈춰 있다.
+      if (await page.getByRole('dialog').isVisible().catch(() => false)) {
+        if (!(await p.tapOn('닫기'))) await page.keyboard.press('Escape')
+        await page.waitForTimeout(150)
+        if (await page.getByRole('dialog').isVisible().catch(() => false)) await page.keyboard.press('Escape')
       }
       await page.waitForTimeout(50)
       continue

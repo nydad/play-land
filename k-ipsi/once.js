@@ -502,7 +502,7 @@ const nightsFor = (board, sub) => board.filter((k) => slotSubject(k) === sub && 
 function betOffer(s) {
   if (s.bet || year(s) >= 10 || finished(s) || s.repeatMode === 3) return null
   const last = Math.max(-99, s.betAt ?? -99, ...(s.betLog || []).map((r) => r.turn))
-  if (s.turn - last < 5 || roll(s, 'bet') > 0.74) return null
+  if (s.turn - last < 5 || roll(s, 'bet') > 0.5) return null
   if (year(s) < 4 || (year(s) === 4 && s.turn < 54)) {
     if (s.turn < START + 3) return null
     // 초등학생 때는 두 번까지만 건다.
@@ -1438,7 +1438,7 @@ const moreTalk = (() => {
         '“우리 말고 다들 젊은 데면 어떡해? …그럼 그냥 우리도 젊은 걸로 하자.”',
         '“당신이 고른 영화는 믿을 수가 없어. 이번엔 포스터 보고 가위바위보야.”',
         '“나가서 뭐 할지 정했어? 안 정했으면 그대로 있어. 정한 날은 꼭 비가 오더라.”',
-        '“나 요즘 거울 보면 우리 엄마가 있어. 당신은 당신 아버지고. 그 두 분이랑 놀러 가는 셈이지.”',
+        '“나 요즘 거울 보면 우리 부모님 얼굴이 보여. 당신 얼굴에는 당신 부모님이 있고. 양가 모시고 놀러 가는 셈이지.”',
         '“애 낳고 산 식탁이 벌써 삐걱거려. 우리도 좀 조이러 나가자.”',
         '“커플 티는 안 돼. 양말까지는 생각해 볼게.”',
         '“집에 오는 길에 아이스크림 두 개만 사자. 들어가기 전에 다 먹으면 애는 몰라.”',

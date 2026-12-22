@@ -52,9 +52,9 @@ function flowSync() {
   else flow.jobs.forEach(flowArm)
 }
 
-const pace = () => [1.6, 1, 0.45, 0.2][flow.speed] * autoHurry(0.6)
+const pace = () => [1.6, 1, 0.45, 0.2][flow.speed] * autoHurry(0.5)
 // 멈춰 서서 읽는 자리는 흐르는 자리만큼 줄이지 않는다.
-const reading = () => [1.4, 1, 0.64, 0.4][flow.speed] * autoHurry(0.42)
+const reading = () => [1.4, 1, 0.64, 0.4][flow.speed] * autoHurry(0.38)
 const speedNames = ['천천히', '보통', '빠르게', '아주 빠르게']
 const weekStrip = (board, camp = s && atCamp(s)) =>
   '<ol class="fl-week" aria-label="이번 주 저녁">' +
@@ -160,7 +160,7 @@ function flowButtons() {
   $('under').innerHTML =
     '<div class="fl-bar">' +
     btn(
-      icon(flow.playing ? 'pause' : 'play', 22) + '<span>' + (flow.playing ? '멈춤' : '흐르기') + '</span>',
+      icon(flow.playing ? 'pause' : 'play', 22) + '<span>' + (flow.playing ? '멈춤' : '계속 가기') + '</span>',
       flowToggle,
       'fl-play' + (flow.playing ? '' : ' gold'),
       false,
@@ -168,7 +168,7 @@ function flowButtons() {
     ) +
     btn(icon('fast', 22) + '<span>' + speedNames[flow.speed] + '</span>', flowFaster, 'speed' + flow.speed) +
     btn(icon('hand', 22) + '<span>끼어들기</span>', nudgeSheet, can ? 'fl-can' : '', !can, can ? '한 달에 한 번 할 수 있어요' : '다음 달에 다시 할 수 있어요') +
-    btn(icon('compass', 22) + '<span>저녁 바꾸기</span>', () => seasonSheet(), '', s.repeatMode === 3 || finished(s)) +
+    btn(icon('compass', 22) + '<span>시간표 바꾸기</span>', () => seasonSheet(), '', s.repeatMode === 3 || finished(s)) +
     '</div>' +
     fridgeDoor(s)
   $('auto-spot').innerHTML = autoChip()
@@ -357,7 +357,7 @@ function arrive(item) {
   $('stamp').innerHTML = `<div class="fl-alarm${e?.crisis || e?.big ? ' hot' : ''}">${icon(pic, 34)}<b>${text}</b></div>`
   sfx(noise)
   if (typeof Sound !== 'undefined') Sound.duck(900)
-  flowWait(Math.max(380, 900 * pace()), handed() && canHand(s, item) ? () => passing(item) : render)
+  flowWait(Math.max(380 * autoHurry(0.6), 900 * pace()), handed() && canHand(s, item) ? () => passing(item) : render)
 }
 
 // 멈춰 선 순간: 이야기 하나
@@ -509,7 +509,7 @@ function passing(item) {
   $('book').style.setProperty('--tall', $('week').offsetHeight + 'px')
   $('week').innerHTML =
     `<div class="fl-pass" style="--wait:${Math.round(wait)}ms">${icon(pic, 28)}<b>${tell(s, flow.lent ? '이제 작은 일은 {짝}이/가 맡아요. 메뉴에서 끌 수 있어요.' : '{짝}이/가 맡아서 하는 중')}</b>` +
-    btn('내가 볼게', () => {
+    btn('내가 할게', () => {
       item.mine = true
       flowClear()
       render()
@@ -697,7 +697,7 @@ function nudgeSheet() {
     btn('그냥 두고 본다', render, 'text wide')
   hintPicks(list)
 }
-// 스페이스는 멈춤과 흐르기, 숫자는 선택, 엔터는 계속. game.js 가 화면을 다 갖춘 뒤에 부른다.
+// 스페이스는 멈춤과 계속 가기, 숫자는 선택, 엔터는 계속. game.js 가 화면을 다 갖춘 뒤에 부른다.
 function flowBoot() {
   document.addEventListener('visibilitychange', flowSync)
   document.addEventListener('keydown', flowKeys)

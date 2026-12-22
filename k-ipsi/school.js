@@ -955,7 +955,8 @@ function evaluateOffers(s, regular = false) {
       pass = regular || gate(c, s.sat)
     const uncertainty =
       (roll(s, '경쟁' + id + (regular ? '정' : '수')) - 0.5) * swayOf(c, regular) +
-      (roll(s, regular ? '올해 정시' : '올해 수시', year(s) * 12) - 0.5) * 4
+      // 그해 지원자가 몰리면 여섯 장이 함께 밀린다. 다 붙는 해도 있고, 믿었던 데까지 떨어지는 해도 있다.
+      (roll(s, regular ? '올해 정시' : '올해 수시', year(s) * 12) - 0.5) * (regular ? 5 : 10)
     const cut = round((regular ? c.cut : c.bar) + uncertainty)
     const stageMiss = regular
         ? frozen.type === '단계형' && !frozen.invited

@@ -649,7 +649,7 @@ const homeLines = [
 
   // 내가 쓰러지기 직전
   { act: 'mood', mood: '체력--', place: 'hospital', who: 'meOnly', run: 'rest', emote: '...', light: 'day',
-    t: '“며칠 입원하시죠.” 이번 주는 안 된다고 했다. 다음 주도 안 된다고 했다. 약만 받아서 나왔다.' },
+    t: '“며칠 입원하시죠.” 의사 선생님한테 이번 주는 안 된다고 했다. 다음 주도 안 된다고 했다. 약만 받아서 나왔다.' },
   { act: 'mood', mood: '체력--', st: [0, 1, 2], place: 'dinner', who: 'me', face: 'startled', run: 'rest',
     emote: '!',
     t: '식탁에서 일어서다가 앞이 하얘졌다. 의자를 잡았는데 의자도 같이 넘어갔다. {아이}이/가 연필을 쥔 채로 뛰어왔다.' },
@@ -780,7 +780,7 @@ const homeLines = [
     t: '할 말을 쪽지에 써서 {아이} 방문 밑으로 반만 밀어 넣었다. 자기 전에 보니 나머지 반도 안으로 들어가 있었다.' },
   { act: 'mood', mood: '사이--', st: [1], place: 'shutDoor', who: 'meOnly', run: 'rest', emote: '...',
     light: 'night',
-    t: '방문 앞에 둔 밥상에 가지나물만 그대로 남아 있었다. {아이}이/가 가지를 싫어하는 걸 내가 잊고 있었다. 내일은 빼고 차린다.' },
+    t: '{아이} 방문 앞에 둔 밥상에 가지나물만 그대로 남아 있었다. {아이}이/가 가지를 싫어하는 걸 내가 잊고 있었다. 내일은 빼고 차린다.' },
   { act: 'mood', mood: '사이--', st: [1], place: 'room', who: 'me', face: 'quiet', run: 'rest', emote: '...',
     light: 'night',
     t: '“얘기 좀 하자.” {아이}이/가 이어폰을 한쪽만 뺐다. 내 할 말만 하고 나왔다. 미안하다는 말을 안 한 게 생각나서 다시 문을 두드렸다.' },
@@ -2045,10 +2045,10 @@ const homeLines = [
   // 회사가 있는 권역을 떠난 집(s.flags.movedFar)
   { act: 'me', st: [0, 1, 2], if: (s) => s.turn - s.flags.movedFar <= 4 && !on(s, 'remote'), place: 'office',
     who: 'meOnly', run: 'rest', emote: '땀', light: 'day',
-    t: '새 사무실 사람들이 점심에 작년 야유회 얘기를 하면서 웃었다. 나도 따라 웃었다. 옆자리에서 그때 같이 갔었느냐고 물었다. 아니라고 하고 커피를 샀다.' },
+    t: '새로 옮긴 사무실 사람들이 점심에 작년 야유회 얘기를 하면서 웃었다. 나도 따라 웃었다. 옆자리에서 그때 같이 갔었느냐고 물었다. 아니라고 하고 커피를 샀다.' },
   { act: 'partner', st: [0, 1, 2], if: (s) => s.turn - s.flags.movedFar <= 4 && !on(s, 'jobless'), place: 'dinner',
     who: 'partner', face: 'home', run: 'talk', emote: '♪', light: 'dusk',
-    t: '{짝}이/가 옮긴 사무실은 집에서 버스로 다섯 정거장이다. 저녁 여섯 시 반에 셋이 밥상에 앉았다. 이렇게 일찍 모이니 뭘 해야 할지 몰라서 다 같이 뉴스를 봤다.' },
+    t: '{짝}이/가 옮긴 사무실은 집에서 버스로 다섯 정거장이다. 저녁 여섯 시 반에 셋이 밥상에 앉았다. 이렇게 일찍 모이니 할 게 없어서 다 같이 뉴스를 봤다.' },
   { act: 'me', st: [0, 1, 2], if: (s) => s.turn - s.flags.movedFar <= 12 && !on(s, 'remote'), place: 'busStop',
     who: 'meOnly', run: 'rest', emote: '...', light: 'dusk',
     t: '퇴근길에 옛날 동네로 가는 버스 번호를 찾고 있었다. 여기는 그 버스가 안 온다. 옆에 선 할머니가 어디 가느냐고 물으셨는데 새 동네 이름이 얼른 안 나왔다.' },

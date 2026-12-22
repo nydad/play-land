@@ -890,7 +890,7 @@ const { autoPick, autoSeason, autoOther, autoPolicy, autoDeed } = (() => {
               scene: { place: dorm ? 'bootcamp' : 'liveClass', who: 'child', face: 'school' },
             }
           : {
-              title: '이번에는 쉬기로 한 주말',
+              title: '주말 강의는 안 듣기로 했다',
               body: '접수가 열리는 시각에 {아이}은/는 자고 있었다. 깨울까 하다가 그냥 뒀다. 일어나서 하는 말이 “잘했어”였다.',
               fx: '자율+2 피로-2',
               scene: { place: dorm ? 'dorm' : 'room', who: 'child', face: 'home' },

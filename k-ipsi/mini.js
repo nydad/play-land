@@ -3205,8 +3205,8 @@ function talkView(item = {}) {
     const [, fx, then] = steps[i],
       grade = heard >= 4 ? 2 : heard >= 2 ? 1 : 0
     const listened = [
-      '{아이}은/는 반만 말하고 이불을 덮었다. 나머지는 문밖에서 사과한 다음에 들었다. ',
-      '중간에 말이 ' + counts[beats.length - heard] + ' 번 끊겼다. 그 대목은 나중에 다시 들었다. ',
+      '{아이}은/는 반만 말하고 이불을 덮었다. 나머지는 내가 문밖에서 사과한 다음에 들었다. ',
+      '내가 중간에 {아이} 말을 ' + counts[beats.length - heard] + ' 번 끊었다. 끊긴 대목은 나중에 다시 들었다. ',
       '{아이}이/가 다 말할 때까지 20분이 걸렸다. 나는 “응”만 ' + counts[heard] + ' 번 했다. ',
     ][grade]
     award(

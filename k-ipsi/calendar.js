@@ -1229,6 +1229,8 @@ function autoItem(s, item, policy = plainPolicy) {
     const i = s.queue.indexOf(item)
     if (i >= 0) s.queue.splice(i, 1)
   }
+  // 자동 부모(mind.js)는 화면에서 고르는 것과 같은 것을 여기서도 고른다. 결과 한 장이 있으면 그 자리에 놓고 온다.
+  if (policy.item?.(s, item)) return drop()
   switch (item.kind) {
     case 'season':
       setSeason(s, policy.season(s))

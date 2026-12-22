@@ -156,7 +156,7 @@ function slotReason(s, key, day, board = s.board) {
     st = stage(s)
   if (!acts[type]) return '없는 일정이에요.'
   if (type === 'live') {
-    if (st < 2) return '현강은 고등학교부터 들어요.'
+    if (st < 2) return '현장 강의(현강)는 고등학교부터 들어요.'
     if (day < 5) return '현강은 토요일과 일요일에 있어요.'
     if (!(s.flags.classUntil >= s.turn)) return '현강 자리가 있어야 해요. 접수하는 날을 기다려요.'
   }
@@ -455,7 +455,9 @@ function slotGain(s, key) {
   if (type === 'live') g *= 0.92 + 0.16 * hub
   return g * fitOf(s, type)
 }
-const hobbyGrowth = { 2: { 과학: 0.05 }, 3: { 표현: 0.05 }, 4: { 국어: 0.09, 사회: 0.03 }, 5: { 표현: 0.1 } }
+const hobbyGrowth = { 2: { 과학: 0.05 }, 3: { 표현: 0.05 }, 4: { 국어: 0.06, 사회: 0.02 }, 5: { 표현: 0.1 } }
+// 같은 취미를 되풀이하는 저녁은 갈수록 덜 는다. 공짜 책 읽기가 돈 낸 수업을 이기지 않게 한다.
+const hobbyAgain = [1, 0.7, 0.45, 0.3, 0.2, 0.15, 0.1]
 const growthRoom = (x) => 1 - 0.78 * (x / 100) ** 2
 // 저녁마다 배우는 몫. 같은 과목을 겹치거나 혼자 하는 저녁이 길어지면 갈수록 덜 는다.
 // 요일 차례가 아니라 많이 배우는 저녁부터 센다.
@@ -510,6 +512,7 @@ function passWeek(s, luck) {
     grown = [0, 0, 0, 0, 0, 0],
     gains = nightGains(s),
     even = evenLuck(power),
+    played = {},
     nights = []
   s.board.forEach((key, day) => {
     const [type, n] = splitSlot(key),
@@ -526,9 +529,10 @@ function passWeek(s, luck) {
       // 처진 과목이나 안 맞는 방식은 자주 막히지만, 배우는 몫의 평균은 어느 저녁이나 같다.
       const share = luck ? ((nightLuck[out] ?? 0) / evenLuck(ease)) * even : even
       grown[sub] += 0.1035 * gains[day] * power * share * s.aptitude * subjectPace[sub] * dirPace(s, sub)
-    } else if (type === 'hobby')
-      for (const [k, v] of Object.entries(hobbyGrowth[n] || {}))
-        grown[skills.indexOf(k)] += v * (s.dir === 'like' ? 1.6 : 1)
+    } else if (type === 'hobby') {
+      const again = hobbyAgain[(played[n] = (played[n] ?? -1) + 1)] * (s.dir === 'like' ? 1.4 : 1)
+      for (const [k, v] of Object.entries(hobbyGrowth[n] || {})) grown[skills.indexOf(k)] += v * again
+    }
     nights.push({ day, key, type, sub, out })
   })
   // 학교에서 배우는 몫. 재수는 낮에 다니는 곳이 이 자리를 대신한다.

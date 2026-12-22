@@ -134,6 +134,20 @@ html.au[data-au='play'] #paper .sn-acts:not(.sn-go) {
   }
 }
 
+/* 까닭이 바로 위의 글을 덮지 않게, 글 아래에 놓인 버튼은 미리 조금 내려 둔다. */
+html.au[data-au='play'] #paper p + button.gold,
+html.au[data-au='play'] #paper .mini-rule + button {
+  margin-top: 30px;
+}
+html.au[data-au='play'] .ad-foot {
+  padding-top: 26px;
+}
+@media (min-width: 811px) {
+  html.au[data-au='play'] #book[data-mood='mini'] #shell {
+    min-height: calc(100vh / var(--zoom, 1) - var(--mini-top, 90px) - 20px - var(--au));
+  }
+}
+
 /* 고를 보기에 두르는 테 */
 .au-on {
   outline: 4px solid #ff9d3c !important;

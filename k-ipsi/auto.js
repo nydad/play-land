@@ -82,7 +82,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       }
       const pick = (kind, key, why) => {
         const card = all(`button[data-sn="${kind}"]`).find((b) => b.dataset.key === key)
-        if (card && card.getAttribute('aria-pressed') !== 'true') return { el: card, why }
+        if (card && card.getAttribute('aria-pressed') !== 'true') return { el: card, why, skim: true }
         return { el: button('main'), why: card ? why : '', quick: true }
       }
       if (step === 'child') return pick('dir', kept.once ? 'once' : kept.dir, kept.why)
@@ -184,9 +184,16 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     },
     pray(item) {
       const r = mind(item)
+      // 한 가지씩 떠오르면 아이 생각만 남기고 딴생각은 턴다.
+      const thought = all('.mini-line')[0],
+        [shake, keep] = all('.mini-pair button')
+      if (thought && keep && !all('.mini-sky').length) return { el: dear.test(words(thought)) ? keep : shake, quick: true }
+      const slow = all('.mini-sky').length && all('#paper button').find((n) => /천천히 하기/.test(words(n)))
+      if (slow) return { el: slow, quick: true }
       return all('.mini-top, .mini-sky').length ? undefined : { el: nth('#paper .stack button, #paper .gold', r.site ?? 0), why: r.why }
     },
   }
+  const dear = /저녁은 먹었나|덜 떨렸으면|사진|배냇저고리|웃는 얼굴|뭐부터 묻지|뭐 해 줄까|뭐 사 갈까/
   const roleWhy = { near: '옆에 있고 싶어서', us: '우리도 쉬어야 해서', info: '모르는 게 많아서', work: '돈이 있어야 해서' }
   // 봉투를 다시 열지 않는다. 다 모았으면 넘기고, 언제 낼지 물으면 오늘 낸다.
   function desk(item) {
@@ -229,6 +236,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
   // ── 지금 화면을 보고 무엇을 할지 정한다 ───────────────
   function look() {
     const item = !s || s.end ? null : current(s)
+    // 다른 집 이야기를 열어 보는 중이면 부모가 넘긴다.
+    if (preview) return { wait: true, theirs: true }
     if ($('pop').open) return ownPop ? popPlan() : { wait: true }
     if (view === 'start' || view === 'prologue') return opening()
     if (s.end && !fundWaits(s)) return finale()
@@ -322,7 +331,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     const news = lines.filter((v) => !seen.has(v))
     news.forEach((v) => seen.add(v))
     const size = sum(news.map((v) => v.length))
-    const time = p.quick ? limit(250 + size * 14, 350, 2600) : limit(1100 + size * (p.page ? 34 : 30), 1300, p.page ? 15000 : 8500)
+    // 계절 카드는 석 달마다 같은 얼굴이 온다. 처음 보는 글처럼 오래 읽지 않는다.
+    const time = p.skim ? limit(900 + size * 11, 1200, 4200) : p.quick ? limit(250 + size * 14, 350, 2600) : limit(1100 + size * (p.page ? 34 : 30), 1300, p.page ? 15000 : 8500)
     return time * reading()
   }
   // 아무리 빨라도 무엇을 골랐는지는 눈에 들어와야 한다.
@@ -391,7 +401,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     const act =
       state === 'pick'
         ? btn('내가 고를게', takeOver, 'au-take')
-        : state === 'ask' || state === 'theirs'
+        : !preview && (state === 'ask' || state === 'theirs')
           ? btn(state === 'ask' ? '여기도 맡길게' : '다시 맡길게', giveBack, 'au-take')
           : ''
     bar.dataset.state = state
@@ -706,8 +716,8 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
     if (view === 'flow') flowButtons()
     fitStage()
   }
-  // 보통 빠르기로 끝까지 가는 데 걸리는 시간(분). tests 가 아니라 실제로 틀어 놓고 잰 값이다.
-  const lasts = [150, 95, 50, 24]
+  // 졸업까지 걸리는 시간. 빠르기마다 몇 달씩 실제로 틀어 놓고 잰 것을 8년으로 늘린 값이다.
+  const lasts = ['3시간', '2시간', '1시간 10분', '25분']
   function autoSheet(mode = auto.mode, way = auto.way) {
     const card = (on, pic, name, line, fn, cls) =>
       btn(`${pic}<span><b>${name}</b>${line && `<small>${line}</small>`}</span>`, fn, cls + (on ? ' on' : '')).replace('>', ` role="radio" aria-checked="${on}">`)
@@ -721,7 +731,7 @@ const { autoBoot, autoSheet, autoRoom, autoChip, autoLabel } = (() => {
       ['mine', 'compass', '방향은 내가', '철마다 방향과 큰 갈림길만 내가 골라요. 나머지는 알아서 가요.'],
       ['all', 'play', '끝까지 맡기기', '졸업하는 날까지 알아서 골라요. 드라마처럼 보면 돼요.'],
     ]
-    const time = `졸업까지 보통 빠르기로 약 ${lasts[1]}분, 아주 빠르게로 약 ${lasts[3]}분 걸려요. 언제든 끼어들거나 끌 수 있어요.`
+    const time = `졸업까지 보통 빠르기로 약 ${lasts[1]}, 아주 빠르게로 약 ${lasts[3]} 걸려요. 언제든 끼어들거나 끌 수 있어요.`
     const start = btn(auto.on ? '이대로 바꾸기' : view === 'start' ? '자동으로 켜 두기' : '자동으로 보기', () => {
       setClose()
       turn(true, mode, way)

@@ -103,8 +103,8 @@ try {
   await page.reload()
   await goOn(page)
   check('맡긴 채 이어 하면 짝이 본다', await until(page, () => document.querySelector('.fl-pass')), lent)
-  await page.getByRole('button', { name: '내가 볼게' }).click()
-  check('내가 볼게를 누르면 바로 열린다', await until(page, () => view === 'story'))
+  await page.getByRole('button', { name: '내가 할게' }).click()
+  check('내가 할게를 누르면 바로 열린다', await until(page, () => view === 'story'))
   await page.reload()
   await goOn(page)
   check(

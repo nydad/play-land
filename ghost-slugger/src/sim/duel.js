@@ -215,23 +215,25 @@ const BOSS = {
 // blow than a CHARGE or a jab makes it look elsewhere, and so does countering its big move. What it
 // cannot help it does not catch: a blow on the floor, on a missed move, a COUNTER, a return, a DRIVE.
 export const READS = 2
+const CATCH = 0.3 // what a caught one is worth
 export const hasRead = (e) => !!e.def?.boss && !e.dead && e.reads >= READS
 // the steel of a swing it has read: the glint, the word, the bar under the batter (view/drive.js)
 export const READ_C = '#a9ccff'
-// what the batter is winding up would be caught: the boss in front has read it and is on its feet
+// what the batter is winding up would be caught: the boss it will land on has read it and is on its
+// feet. A full SP bar makes it a DRIVE (player.js releaseDrive), which goes through.
 export function wouldCatch(w, p) {
   const e = w.boss
-  return (
-    !!e &&
-    hasRead(e) &&
-    !(p.focus > 0) &&
-    !['stagger', 'grabbed', 'enter'].includes(e.st) &&
-    !e.mv?.punish &&
-    (e.x - p.x) * p.dir > -20 &&
-    Math.abs(e.x - p.x) < 140
-  )
+  if (!e || !hasRead(e) || p.focus === 1 || !standing(e) || e.st === 'enter') return false
+  const dx = e.x - p.x
+  if (Math.abs(dx) > 140) return false
+  // a swing with nobody in front turns round to the one behind
+  return dx * p.dir > -20 || !w.enemies.some((o) => !o.dead && !o.ally && inFront(o, p))
 }
-const plainCharge = (info) => info.kind === 'charge' && !info.counter && !info.returned && !info.atk?.drive
+const inFront = (o, p) => (o.x - p.x) * p.dir > 0 && Math.abs(o.x - p.x) < 80 && Math.abs(o.y - p.y) < 14
+// on its feet with nothing open: the only time it can catch anything
+export const standing = (e) => e.st !== 'stagger' && e.st !== 'grabbed' && !e.mv?.punish
+const plainCharge = (info) =>
+  info.kind === 'charge' && !info.counter && !info.returned && !info.atk?.drive && !info.drive
 // a link of the string (j1, j2...), the one swing that costs nothing
 const jab = (info) => info.kind === 'bat' && !info.fin && !info.precise && !!info.atk?.next
 const other = (info, answer) =>
@@ -254,6 +256,8 @@ function readSwing(w, e) {
 }
 function caught(w, e, info) {
   info.caught = true
+  // no SWEET SPOT, no HOME RUN and no LIFE back for it, not even as the last blow
+  info.crit = info.homer = info.precise = false
   if (e.st === 'move') e.moveCd = Math.min(e.moveCd, 0.1)
   const side = Math.sign(w.player.x - e.x) || e.dir
   w.addFx({
@@ -267,7 +271,7 @@ function caught(w, e, info) {
     color: READ_C,
   })
   w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, 'CAUGHT', READ_C)
-  w.run.count('caught')
+  w.run.count('readCatch')
 }
 export const guardOf = (e) => BOSS[e.type]?.guard ?? GUARD.guard
 export const cashOf = (e) => BOSS[e.type]?.cash ?? 1
@@ -311,7 +315,8 @@ export function duelDamage(w, e, info, dmg) {
   const answer = strongResponse(info)
   const aimed = answer || info.precise
   const down = e.st === 'stagger' || e.st === 'grabbed'
-  if (e.reads && !down && other(info, answer)) e.reads = 0
+  // (a boss can only be thrown off the floor, and a SLAM is news to it all the same)
+  if (e.reads && (!down || info.kind === 'throw') && other(info, answer)) e.reads = 0
   const window = e.opening
   if (down && window?.cue) dmg *= aimed ? GUARD.aimed : GUARD.read
   if (down && window && !window.spent && answer) {
@@ -339,7 +344,7 @@ export function duelDamage(w, e, info, dmg) {
   if (charge) {
     if (hasRead(e)) {
       caught(w, e, info)
-      return dmg * guardOf(e) * FRONT.bat
+      return dmg * CATCH
     }
     readSwing(w, e)
     return dmg

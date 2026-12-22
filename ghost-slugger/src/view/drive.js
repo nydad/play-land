@@ -81,9 +81,10 @@ export function chargeStrip(w, p, sweet) {
   const drive = p.focus > 0
   const ready = p.focus === 1
   const value = drive ? p.focus : Math.min(1, p.charge / 0.8)
-  // the boss in reach has read this one (sim/duel.js): no white call, a steel bar
+  // the boss in reach has read this one (sim/duel.js): no white call, a steel bar, until SP makes
+  // a DRIVE of it
   const read = wouldCatch(w, p)
-  const color = read ? READ_C : sweet ? '#ffffff' : drive ? VIOLET : '#ffcc54'
+  const color = drive ? VIOLET : read ? READ_C : sweet ? '#ffffff' : '#ffcc54'
   // LET GO, until three HOME RUNS say she knows; the white bar is the same call
   const label = ready
     ? CHARACTERS[w.run.char].driveName + '  SP -1'
@@ -105,5 +106,10 @@ export function chargeStrip(w, p, sweet) {
     g.rect(x, y, n, 1, '#fffedb')
   }
   if (!drive && value < 1) g.rect(x + Math.round(width * 0.4), y, 1, 4, INK)
-  if (label) g.text(label, x + width / 2, y + 4, { f: 's', align: 'center', c: ready ? '#fff6d8' : color })
+  if (label)
+    g.text(label, x + width / 2, y + 4, {
+      f: 's',
+      align: 'center',
+      c: ready ? '#fff6d8' : read ? READ_C : color,
+    })
 }

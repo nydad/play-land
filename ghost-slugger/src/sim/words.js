@@ -10,7 +10,7 @@ export const HOMER = 4,
   LINE = 2.5,
   PLAIN = 2,
   LOW = 1
-const LOWS = new Set(['GUARD', 'BODY SHOT', 'CAUGHT', 'SPIRIT', 'DENIED', 'CLANG', 'STRIKE', 'TILT'])
+const LOWS = new Set(['GUARD', 'BODY SHOT', 'SPIRIT', 'DENIED', 'CLANG', 'STRIKE', 'TILT'])
 const CALLS = /^(JUST |SWEET SPOT|COUNTER|ARMOR BREAK|GOT AWAY)/
 // this often in each street; after that the grey spark and the clank, or a shield coming apart
 const LIMIT = { GUARD: 1, ARMOR: 1, PARRY: 1 }

@@ -896,7 +896,7 @@ export class World {
       }
       // A jab's spark is short and crisp. A SWEET SPOT or a HOME RUN's plays out for 0.4 s after
       // the freeze (fx clocks stop during hit stop), as long as before round 4.
-      const big = (lethal && info.homer) || (info.crit && info.kind === 'charge' && !info.caught)
+      const big = (lethal && info.homer) || (info.crit && info.kind === 'charge')
       this.addFx({
         type: 'spark',
         x: info.contactX ?? e.x - dir * 4,
@@ -916,7 +916,7 @@ export class World {
         this.frames === this.sndF
           ? (this.sndN = (this.sndN || 0) + 1)
           : ((this.sndF = this.frames), (this.sndN = 0))
-      const sweet = info.crit && info.kind === 'charge' && !info.caught
+      const sweet = info.crit && info.kind === 'charge'
       if (layer < 2 && !(lethal && info.homer)) {
         const o = {
           pitch: info.sent
@@ -1418,6 +1418,8 @@ export class World {
       for (const k of Object.keys(p)) delete p[k]
       makePlayer(this, p)
       Object.assign(p, { x, y, dir })
+      // a new batter, a swing the boss has not seen
+      if (this.boss) this.boss.reads = 0
     }
     this.respawn()
     this.player.sp = this.run.sp

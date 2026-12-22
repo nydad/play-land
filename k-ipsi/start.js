@@ -902,7 +902,7 @@ const { home, prologue, help } = (() => {
     $('nav').innerHTML =
       typeof Sound === 'undefined'
         ? ''
-        : btn(`<span id="sound-toggle">${Sound.on() ? '소리 켬' : '소리 끔'}</span>`, soundToggle)
+        : btn(`<span id="sound-toggle">${soundName()}</span>`, soundToggle)
     const more = [
       typeof jumpIntro === 'function' ? btn('고1부터 시작하기', () => wipe(() => stepName('jump'))) : '',
       typeof albumView === 'function'
@@ -2545,7 +2545,7 @@ const { home, prologue, help } = (() => {
     ],
     [
       '일이 생기면 골라요',
-      '몇 달 뒤에 돌아오는 일도 있어요.',
+      '몇 달 뒤에 돌아오는 일도 있어요. 작은 일은 남편이나 아내에게 맡겨도 돼요.',
       (p) => {
         p('#6f5a86', 0, 0, 96, 60)
         p('#2a1b33', 9, 6, 24, 24)

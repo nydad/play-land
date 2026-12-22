@@ -163,15 +163,20 @@ function goHome() {
   save()
   home()
 }
+// 누를 때마다 켬, 작게, 끔으로 돈다.
+const soundName = () => {
+  const loud = typeof Sound === 'undefined' ? 0 : Sound.level()
+  return loud > 0.5 ? '소리 켬' : loud ? '소리 작게' : '소리 끔'
+}
 function soundToggle() {
   if (typeof Sound === 'undefined') return
-  Sound.set(!Sound.on())
-  $('sound-toggle').textContent = Sound.on() ? '소리 켬' : '소리 끔'
+  Sound.set(Sound.level() > 0.5 ? 0.4 : Sound.on() ? 0 : 1)
+  $('sound-toggle').textContent = soundName()
   if (Sound.on()) sfx('good')
 }
 function navBar() {
   const sound = btn(
-    '<span id="sound-toggle">' + (typeof Sound !== 'undefined' && Sound.on() ? '소리 켬' : '소리 끔') + '</span>',
+    '<span id="sound-toggle">' + soundName() + '</span>',
     soundToggle,
   )
   $('nav').innerHTML =

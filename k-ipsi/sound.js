@@ -1,6 +1,6 @@
 'use strict'
 // 게임의 모든 소리. 녹음 파일 없이 그 자리에서 만든다. 밖에서는 Sound 와 chime 만 쓴다.
-//   Sound.on() · Sound.set(true/false) · Sound.sfx(이름) · Sound.bgm(이름) · Sound.duck(밀리초)
+//   Sound.on() · Sound.level() · Sound.set(크기 0~1, true/false) · Sound.sfx(이름) · Sound.bgm(이름) · Sound.duck(밀리초)
 //
 // 가락 적는 법: '음이름+옥타브:길이'. 길이는 16분음표 몇 개인지이고, 안 적으면 앞 음과 같다.
 // '-' 는 쉼표, '@box' 는 여기부터 그 악기, '|' 는 읽기 쉬우라고 그은 마디줄이다. 화음도 같은 식으로 적는다.
@@ -470,7 +470,8 @@ const Sound = (() => {
 
   const ahead = 1.2, // 이만큼(초) 앞까지 미리 예약한다. 화면이 1초쯤 얼어도 박자가 끊기지 않는다
     fade = 0.8
-  let on = recall(),
+  // 0 은 끔, 1 은 켬, 그 사이는 작게
+  let level = recall(),
     ctx = null,
     broken = false,
     timer = null,
@@ -488,9 +489,10 @@ const Sound = (() => {
 
   function recall() {
     try {
-      return JSON.parse(localStorage.getItem('k-sound')) !== false
+      const kept = JSON.parse(localStorage.getItem('k-sound'))
+      return kept === false ? 0 : typeof kept === 'number' ? Math.max(0, Math.min(1, kept)) : 1
     } catch {
-      return true
+      return 1
     }
   }
   const hidden = () => typeof document !== 'undefined' && document.hidden
@@ -543,7 +545,7 @@ const Sound = (() => {
       roof.curve = curve
       roof.connect(ctx.destination)
       // 0.5 는 위의 곡선에 맞추는 값이고 1.45 는 전체 크기다. 게임 소리가 다른 앱보다 작거나 크면 여기만 고친다
-      master = gain(gain(roof, 0.5 * 1.45), 1)
+      master = gain(gain(roof, 0.5 * 1.45), level || 1)
       music = gain(master, 1)
       outlet = effectsBus = gain(master, 1)
       noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
@@ -567,7 +569,7 @@ const Sound = (() => {
     return !!ctx
   }
   function wake() {
-    if (!on || hidden() || !boot()) return
+    if (!level || hidden() || !boot()) return
     clearTimeout(nap)
     // 재운 직후에는 아직 'running' 이라고 답하는 브라우저가 있다. 믿고 넘어가면 켜 놓고도 조용해진다
     if (asleep || ctx.state !== 'running') {
@@ -576,10 +578,13 @@ const Sound = (() => {
     }
     if (asleep) {
       asleep = false
-      master.gain.cancelScheduledValues(0)
-      master.gain.setTargetAtTime(1, ctx.currentTime, 0.05)
+      loudness(0.05)
     }
     follow()
+  }
+  function loudness(soft) {
+    master.gain.cancelScheduledValues(0)
+    master.gain.setTargetAtTime(level, ctx.currentTime, soft)
   }
   // 단추로 끌 때는 뚝 끊기지 않게 짧게 줄인 뒤 재운다. 탭이 숨을 때는 기다리지 않는다. 휴대폰이 곧바로 얼린다.
   function sleep(gently) {
@@ -856,10 +861,10 @@ const Sound = (() => {
     wanted = name
     // 곡을 끈 뒤에도 조는 남겨 둔다. 기다리던 곡의 빈 음을 합격 소리가 같은 조에서 채운다.
     tonic = songs[name]?.key ?? tonic
-    if (on && ctx && !hidden()) follow()
+    if (level && ctx && !hidden()) follow()
   }
   function duck(ms = 800, depth = 0.35) {
-    if (!on || !ctx) return
+    if (!level || !ctx) return
     const now = ctx.currentTime,
       until = Math.max(quiet.until, now + ms / 1000)
     // 큰 소리 때문에 한껏 낮춰 둔 사이에 작은 소리가 겹쳐도 도로 커지지 않는다
@@ -1136,7 +1141,7 @@ const Sound = (() => {
     return solo
   }
   // 손짓한 뒤에도 브라우저가 끝내 막고 있으면 쌓아 두지 않는다. 나중에 한꺼번에 터진다.
-  const ready = () => on && ctx && !hidden() && (ctx.state === 'running' || performance.now() - wokeAt < 600)
+  const ready = () => level > 0 && ctx && !hidden() && (ctx.state === 'running' || performance.now() - wokeAt < 600)
   function sfx(name) {
     if (!ready() || !Object.hasOwn(effects, name)) return
     const now = ctx.currentTime + 0.005,
@@ -1173,14 +1178,15 @@ const Sound = (() => {
     list.forEach((hz, i) => tone(t + i * (long ? 0.16 : 0.07), hz, long ? 0.5 : 0.18, 0.1, { wave: 'box' }))
   }
   function set(value) {
-    on = !!value
+    level = Math.max(0, Math.min(1, Number(value) || 0))
     try {
-      localStorage.setItem('k-sound', JSON.stringify(on))
+      localStorage.setItem('k-sound', JSON.stringify(level || false))
     } catch {
       // 저장이 막힌 브라우저에서도 이번 판에는 그대로 듣고 끌 수 있다
     }
-    if (on) wake()
-    else sleep(true)
+    if (!level) return sleep(true)
+    if (ctx && !asleep) loudness(0.05)
+    wake()
   }
 
   if (typeof window !== 'undefined' && window.addEventListener) {
@@ -1195,7 +1201,8 @@ const Sound = (() => {
     })
   }
   return {
-    on: () => on,
+    on: () => level > 0,
+    level: () => level,
     set,
     sfx,
     bgm,

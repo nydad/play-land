@@ -12,6 +12,7 @@ import { updateBoss, bossInit } from './boss.js'
 import { makeBounty, bountyStep } from './bounty.js'
 import * as procs from './procs.js'
 import { hitStall, stallInReach, raidSpot } from './mods.js'
+import { loadedStep, landLoaded } from './loaded.js'
 
 export function spawnEnemy(w, type, x, y, q = {}) {
   const def = enemyDef(type, q.bounty)
@@ -153,6 +154,7 @@ export function updateEnemy(w, e, dt) {
   e.landT = Math.max(0, (e.landT || 0) - dt)
   e.inv = Math.max(0, e.inv - dt)
   if (e.dead) return deadStep(w, e, dt)
+  if (e.loaded && loadedStep(w, e, dt)) return
   const x0 = e.x
   if (e.def.boss && !['air', 'grabbed'].includes(e.st)) {
     updateBoss(w, e, dt)
@@ -440,7 +442,7 @@ function deadStep(w, e, dt) {
     return
   }
   e.deathT = (e.deathT || 0) + dt
-  e.frame = e.def.hit[3]
+  e.frame = e.def.hit[e.ash ? 1 : 3]
   e.vx = approach(e.vx, 0, 400 * dt)
   e.x = clamp(e.x + e.vx * dt, w.left, w.right)
   if (e.affix.has('burning') && !e.blew && e.deathT > BLAST_FUSE) {
@@ -495,6 +497,7 @@ function airStep(w, e, dt) {
   }
   if (e.z <= 0) {
     e.z = 0
+    if (e.loaded && !e.dead) return landLoaded(e)
     // a hop it chose lands on its feet
     if (e.hop && !e.fly && !e.dead) {
       e.hop = false

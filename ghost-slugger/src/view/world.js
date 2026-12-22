@@ -35,6 +35,7 @@ import { drawStreet } from './streetscape.js'
 import { drawPickup, floorGear } from './pickups.js'
 import { hudBoxes, showMod } from './hud.js'
 import { drawPlate, alarmBoxes } from './warning.js'
+import { drawLoaded, drawAsh, loadedFlash, sentColor } from './loaded.js'
 
 const INK = '#05040e'
 const r = Math.random
@@ -978,7 +979,7 @@ function enemyKey(e) {
 function drawEnemy(w, e) {
   if (e.hidden) return
   if (e.st === 'act' && e.kind === 'potroll') return drawPot(w, e)
-  if (e.dead && !e.def.boss) {
+  if (e.dead && !e.def.boss && !e.ash) {
     if (e.st === 'dead' && e.deathT > 0.4 && Math.floor(e.deathT * 20) % 2 === 0) return
   }
   // No bat reaches it while it gets up, nor for a beat after (sim World.targetable): it flickers
@@ -988,6 +989,8 @@ function drawEnemy(w, e) {
   const { sc, z } = bodyProjection(w, e)
   const x = e.x,
     y = e.y - z - (e.bob || 0) / ZOOM
+  if (e.ash) return drawAsh(w, e, key, x, y, sc)
+  if (e.loaded && !e.dead) return drawLoaded(w, e, key, x, y, sc, draws)
   if (e.def.daljip) festivalTrail(w, e)
   if (w.play?.kind === 'banner' && e.standard) standard(w, e, sc)
   // Short speed lines converge on the actual batted body. Keep the contact frame clear.
@@ -998,9 +1001,7 @@ function drawEnemy(w, e) {
       ? '#ff4424'
       : e.fly.sweet
         ? '#ffcf3f'
-        : e.fly.by === 'charge'
-          ? '#5ef0ff'
-          : '#fff6e0'
+        : sentColor(e.fly) || (e.fly.by === 'charge' ? '#5ef0ff' : '#fff6e0')
     const h = y - 26
     for (const j of [-1, 0, 1]) {
       const span = length * (j === 0 ? 1 : 0.67)
@@ -2085,6 +2086,9 @@ function drawFx(w) {
         break
       case 'fault':
         fault(f, k)
+        break
+      case 'loaded':
+        loadedFlash(f, k)
         break
       case 'spark': {
         // impact star first (big, sharp, gone fast), then streaks flying off along the hit

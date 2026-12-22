@@ -386,13 +386,13 @@ test('one sound for one event: COUNTER, SWEET SPOT, HOME RUN and a grab each hav
   }
   assert.ok(hit.includes('crack'), hit.join(' '))
   for (const n of ['just', 'crit', 'knuckle']) assert.ok(!hit.includes(n), n)
-  // the SWEET SPOT: the clean crack alone, and under a HOME RUN once
+  // the SWEET SPOT: the clean crack alone (an elite takes it standing), and under a HOME RUN once
   for (const [hp, want] of [
     [400, 'sweetcrack'],
     [5, 'homerun'],
   ]) {
     const { w, add } = lab()
-    const foe = add(34, 'talgwi', { st: 'move', cd: 9, hp })
+    const foe = add(34, 'talgwi', { st: 'move', cd: 9, hp, elite: hp > 5 })
     w.sounds.length = 0
     w.hit(foe, { dmg: 40, kind: 'charge', crit: true, fin: true, homer: true, dir: 1, launch: [300, 200] })
     const s = names(w)

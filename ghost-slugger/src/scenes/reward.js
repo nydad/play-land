@@ -4,8 +4,7 @@ import { W, H, pad, commas, fmtTime } from '../core/util.js'
 import { btn, duoPreview, drawCard, hitRect, hints, title as heading, C } from '../view/ui.js'
 import { spiritBall } from '../view/ball.js'
 import { SEAMS } from '../data/seams.js'
-import { SCHOOLS, PROC_DMG, duoById } from '../data/charms.js'
-import { PLAIN, STREET } from '../sim/procs.js'
+import { SCHOOLS, PROC_DMG, STREET, procMul, duoById } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
 import { panorama } from '../view/streetscape.js'
 import * as flow from './flow.js'
@@ -19,13 +18,8 @@ const procCard = (run, c) =>
   ((c?.type === 'charm' || c?.type === 'up') && PROC_DMG.has(c.id)) ||
   (c?.type === 'duo' && !!duoById[c.id]?.dmg) ||
   run.newDuos(c).some((d) => d.dmg)
-// The card prints a boss's number. A street regular takes PLAIN of a proc set off by a plain
-// swing and STREET of one set off on time, by a throw or by the SPECIAL (sim/procs.js dmgMul), so
-// a SPECIAL-slot charm always lands at STREET; the rest are shown at their plain floor.
-const k = (n) => '×' + n
-const fromSpecial = (c) =>
-  (c?.type === 'charm' || c?.type === 'up') && PROC_DMG.has(c.id) && c.id.endsWith('_special')
-export const streetCut = (c) => 'BOSS ×1  ·  STREET ' + k(fromSpecial(c) ? STREET : PLAIN)
+// The card prints what the street takes; a boss takes this much more (sim/procs.js dmgMul)
+export const bossTakes = (stage) => 'BOSS ×' + (procMul(stage) / STREET).toFixed(1)
 
 export class Reward {
   // kind: fight (school), elite (charm then treasure), boss (treasure then heal), secret (the gold
@@ -196,7 +190,7 @@ export class Reward {
         align: 'center',
       })
     if (this.rects[this.sel] && procCard(run, this.cards[this.sel]))
-      g.text(streetCut(this.cards[this.sel]), W / 2, 242, { f: 's', c: C.dim, align: 'center' })
+      g.text(bossTakes(run.stage), W / 2, 242, { f: 's', c: C.dim, align: 'center' })
     this.rerollRect = null
     if (this.step === 'charm') {
       const can = run.rerolls > 0

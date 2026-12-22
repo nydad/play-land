@@ -481,7 +481,7 @@ test('night 1 teaches no combo branch in district 1, and a daily run none at all
 
 // The first five minutes of a fresh profile, on a bot that mashes: count the new tip lines,
 // their spacing, and whether anyone was in reach when one came up.
-test('the first five minutes of night 1: four tip lines at most, spaced out, in a crowd only a long full SPECIAL', () => {
+test('the first five minutes of night 1: four tip lines at most, spaced out, in a crowd only a long full SPECIAL or a glow', () => {
   for (const seed of [1, 2]) {
     const run = setupNight(new Run({ seed, arcade: true }), save())
     run.rookie = true
@@ -511,17 +511,20 @@ test('the first five minutes of night 1: four tip lines at most, spaced out, in 
     // the first time each came up: the CHARGE line also returns as live words while she holds one
     const fresh = starts.filter((s, i) => starts.findIndex((o) => o.id === s.id) === i)
     assert.ok(fresh.length <= 4, JSON.stringify(fresh))
-    assert.ok(fresh.every((s) => ['charge', 'dodge', 'reflect', 'special'].includes(s.id)))
-    // DODGE and SPECIAL answer something happening now, so they do not wait out the minute
+    assert.ok(fresh.every((s) => ['charge', 'dodge', 'reflect', 'special', 'loaded'].includes(s.id)))
+    // DODGE, SPECIAL and a ghost that glows answer something happening now, so they do not wait out
+    // the minute
     for (let i = 1; i < fresh.length; i++)
       assert.ok(
-        fresh[i].t - fresh[i - 1].t >= (['dodge', 'special'].includes(fresh[i].id) ? TEACH.soon : TEACH.gap),
+        fresh[i].t - fresh[i - 1].t >=
+          (['dodge', 'special', 'loaded'].includes(fresh[i].id) ? TEACH.soon : TEACH.gap),
         JSON.stringify(fresh)
       )
-    // the opener's CHARGE is the one line allowed with the first pack lined up in front
+    // the opener's CHARGE is allowed with the first pack lined up in front, and a glow is in the
+    // crowd it was lit in
     for (const s of fresh)
       assert.ok(
-        !s.crowd || s.id === 'charge' || (s.id === 'special' && s.full > TEACH.crowd),
+        !s.crowd || ['charge', 'loaded'].includes(s.id) || (s.id === 'special' && s.full > TEACH.crowd),
         JSON.stringify(s)
       )
   }

@@ -51,6 +51,7 @@ import { startEvent, waveEvent, finishEvent, looseChange, streetEventStep } from
 import { fetchStrays } from './stray.js'
 import { dropSeal, fieldItem, passSeal, selectLoot } from './street-loot.js'
 import { setPieceLine } from './teach.js'
+import { charmHit, sendOff } from './loaded.js'
 
 // seconds after a district's FIGHT in which every spawn walks in from ahead (nextWave)
 const WALK_IN = 1
@@ -696,7 +697,9 @@ export class StreetWorld extends World {
     }
     // Keep a boss entrance free of stragglers even after a shortcut.
     if (b.bypass) return
-    let places = r.limit - live.length
+    // a loaded ghost is as good as gone: the next one walks in while it stands there
+    const up = live.filter((e) => !e.loaded).length
+    let places = r.limit - up
     if (places > 0) {
       for (const q of this.queue) q.delay -= dt
       for (let i = 0; i < this.queue.length && places > 0; i++) {
@@ -717,7 +720,7 @@ export class StreetWorld extends World {
     const quick = pressing(this) || hitRun
     const roadOpen = this.trial?.won || quick
     const ceiling = r.waves[this.wave].next
-    if (!last && live.length <= (quick ? r.limit - 1 : roadOpen && ceiling > 1 ? 3 : ceiling)) this.nextWave()
+    if (!last && up <= (quick ? r.limit - 1 : roadOpen && ceiling > 1 ? 3 : ceiling)) this.nextWave()
     if (last && !live.length) this.finishBlock()
     // Keep the exit open once its arrow lights. A wheel can expire
     // mid-run and a summoner can add a pursuer after the sprint starts.
@@ -759,6 +762,10 @@ export class StreetWorld extends World {
     this.sfx('heal')
   }
   hit(e, info) {
+    if (e.loaded && this.targetable(e)) {
+      if (charmHit(info)) return false
+      if (!info.recoil) info = sendOff(this, e, info)
+    }
     const p = this.player
     // a swing begun on the flash, from a set stance (marks.js setCounter)
     const counter =

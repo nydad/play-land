@@ -367,6 +367,9 @@ const GAP = {
   thud: 0.07,
   die: 0.05,
   blast: 0.08,
+  // one bomb lighting five is one chime
+  loaded: 0.12,
+  ash: 0.12,
 }
 // oscillators and noise sources sounding at once on the effects bus
 export const VOICES = 40
@@ -382,10 +385,10 @@ const CUE = new Set(
     ' '
   )
 )
-for (const n of ['beaten', 'counter', 'bossdown', 'blast']) OWN.add(n)
+for (const n of ['beaten', 'counter', 'bossdown', 'blast', 'sent']) OWN.add(n)
 CUE.add('foeswing')
 const KNOCK = new Set(
-  'knuckle knock lift skyhit hook turnhit cutback janggu heft rushhit volley liner bounce accent pile sweep comet doublecut hit crack heavy homerun sweetcrack sweetspot'.split(
+  'knuckle knock lift skyhit hook turnhit cutback janggu heft rushhit volley liner bounce accent pile sweep comet doublecut hit crack heavy homerun sweetcrack sweetspot sent'.split(
     ' '
   )
 )
@@ -629,6 +632,27 @@ export const SFX = {
     c.tone(d, t, 1250, 0.05, 0.3, { duty: 0.125, slide: 600 })
     c.noise(d, t + 0.01, 0.18, 0.5, { f: 3000, fTo: 300 })
     c.tone(d, t, 110, 0.18, 0.5, { type: 'sine', slide: 40 })
+  },
+  loaded(c, t, o, d) {
+    // a charm lights a ghost (sim/loaded.js): something drawn tight, a rising note that stops short
+    c.noise(d, t, 0.05, 0.4, { filter: 'bandpass', f: 1500, fTo: 4200, q: 1.6 })
+    c.tone(d, t, 587, 0.08, 0.5, { type: 'tri', slide: 1175 })
+    c.tone(d, t + 0.06, 1175, 0.12, 0.3, { type: 'tri', decay: 0.06, sustain: 0.3 })
+    c.tone(d, t + 0.06, 1760, 0.08, 0.1, { duty: 0.125, decay: 0.04, sustain: 0.2 })
+  },
+  sent(c, t, o, d) {
+    // the bat (or a body) meets it: the crack, and the note it was holding let go. Down a row of
+    // them it climbs (o.pitch)
+    const p = o.pitch || 1
+    c.noise(d, t, 0.045, 0.95, { filter: 'highpass', f: 2300 })
+    c.noise(d, t + 0.008, 0.2, 0.62, { f: 3200, fTo: 320 })
+    c.tone(d, t, 122, 0.2, 0.65, { type: 'sine', slide: 40 })
+    c.tone(d, t + 0.01, 1175 * p, 0.2, 0.34, { type: 'tri', slide: 1568 * p, decay: 0.1, sustain: 0.35 })
+  },
+  ash(c, t, o, d) {
+    // nobody hit it: it comes apart, dry and quiet
+    c.noise(d, t, 0.3, 0.5, { filter: 'bandpass', f: 2600, fTo: 700, q: 0.7 })
+    c.tone(d, t, 392, 0.14, 0.22, { type: 'tri', slide: 196 })
   },
   counter(c, t, o, d) {
     // COUNTER: the crack is the hit's own; over it two notes struck like a gate bell, a fifth up

@@ -14,9 +14,10 @@ export const SCHOOLS = {
 }
 export const SCHOOL_IDS = Object.keys(SCHOOLS)
 
-// Proc damage grows with the square root of the STAGE curve (STAGE_POWER: x1.84 by STAGE 6, where
-// it is x3.4), so a fire, thunder or soul build keeps up the way batted bodies do without outrunning
-// a bat. sim/procs.js deals it; a card and the BUILD sheet print this STAGE's number (describe).
+// The square root of the STAGE curve (STAGE_POWER: x1.84 by STAGE 6, where it is x3.4). On the
+// street the bat grows by it (sim/loaded.js batGrow) and a charm does not: a charm grows by its
+// level, and what it deals there is the number on its card. Bosses, lieutenants and arenas take a
+// charm's number times this one (sim/procs.js dmgMul).
 export const procMul = (stage = 0) => Math.sqrt(STAGE_POWER[Math.min(5, Math.max(0, stage || 0))])
 // the charms whose number is damage: fire, thunder and soul procs, and WIND's twister (per second)
 export const PROC_DMG = new Set(
@@ -24,6 +25,8 @@ export const PROC_DMG = new Set(
 )
 PROC_DMG.delete('soul_special') // the second pass, in percent
 PROC_DMG.add('wind_swing')
+// the share of that number a street regular takes, whatever set the charm off. The card prints it.
+export const STREET = 0.6
 
 export const SLOTS = { bat: 'BAT', swing: 'SWING', dodge: 'DODGE', special: 'SPECIAL' }
 export const RARITY = [
@@ -248,7 +251,7 @@ export const CHARMS = [
   },
 ]
 
-// dmg: a DUO's STAGE 1 damage (sim/procs.js deals it), printed where its desc has #
+// dmg: a DUO's damage (sim/procs.js deals it), printed where its desc has #
 export const DUOS = [
   {
     id: 'plasma',
@@ -345,10 +348,10 @@ export function modOn(owned) {
   const def = charmById[owned.id]
   return !!def?.mod && (owned.r >= 2 || owned.lv >= MOD_LV)
 }
-// What a card prints at a STAGE (0-5): damage numbers as that STAGE deals them
-export function describe(owned, stage = 0) {
+// What a card prints: the damage a street regular takes, the same on every STAGE
+export function describe(owned) {
   const duo = duoById[owned.id]
-  if (duo) return duo.dmg ? duo.desc.replace('#', Math.round(duo.dmg * procMul(stage))) : duo.desc
+  if (duo) return duo.dmg ? duo.desc.replace('#', Math.round(duo.dmg * STREET)) : duo.desc
   const v = charmValue(owned)
-  return charmById[owned.id].desc(PROC_DMG.has(owned.id) ? Math.round(v * procMul(stage)) : v)
+  return charmById[owned.id].desc(PROC_DMG.has(owned.id) ? Math.round(v * STREET) : v)
 }

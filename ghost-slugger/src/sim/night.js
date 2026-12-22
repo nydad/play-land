@@ -336,11 +336,12 @@ function wave(rng, F, leads, size, rear, share = 0.34, both = false, used = null
 // Where the fodder is soft (arcade imps, station porters, fortress
 // sentries) a squad brings more of its lead, and the fortress more bodies.
 // The market keeps its count: the batter is still learning there.
-const PUSH = [2, 2, 2, 1, 1, 3]
+const PUSH = [2, 3, 3, 4, 4, 10]
 const SHARE = [0.5, 0.55, 0.7, 0.5, 0.5, 0.6]
-// Bodies in the crowd at the door: under a minute in every district. The
-// last districts send their heaviest, so fewer of them.
-const CROWD = [56, 54, 54, 52, 42, 40]
+// Bodies in the crowd at the door: about a minute in every district. Past
+// the market the bat grows with the street (loaded.js), and more bodies are
+// what answers it, most of all at the fortress.
+const CROWD = [56, 64, 70, 72, 62, 74]
 
 function squads(rng, stage, s, k, F, L, L2, news, used) {
   const groups = []

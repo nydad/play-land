@@ -56,21 +56,24 @@ test('a street fight frame carries eight to ten readouts, and no charm, coin, ca
   for (const gone of ['charms', 'coins', 'cards', 'route', 'hp numbers', 'multiplier', 'bank preview'])
     assert.ok(!WIDGETS.includes(gone), gone)
   for (const char of ['danbi', 'taejin', 'sori', 'gangsoe']) {
-    const { run, w } = street({ char, seed: 5 })
-    const bot = new Bot('average', 7)
+    // three nights pooled: where one of them goes moves the count by itself
     const counts = []
-    for (let f = 0; f < 60 * 40 && !w.result; f++) {
-      w.step(bot.frame(w))
-      w.sounds.length = 0
-      if (w.phase !== 'fight' || w.arena) continue
-      const list = readouts(w, run, { line: true, kit: !!kitPop(w, run) })
-      counts.push(list.length)
-      for (const it of list) assert.ok(WIDGETS.includes(it), it)
-      assert.equal(new Set(list).size, list.length)
+    for (const seed of [3, 4, 5]) {
+      const { run, w } = street({ char, seed })
+      const bot = new Bot('average', 7)
+      for (let f = 0; f < 60 * 40 && !w.result; f++) {
+        w.step(bot.frame(w))
+        w.sounds.length = 0
+        if (w.phase !== 'fight' || w.arena) continue
+        const list = readouts(w, run, { line: true, kit: !!kitPop(w, run) })
+        counts.push(list.length)
+        for (const it of list) assert.ok(WIDGETS.includes(it), it)
+        assert.equal(new Set(list).size, list.length)
+      }
     }
     counts.sort((a, b) => a - b)
     const at = (q) => counts[Math.floor(q * (counts.length - 1))]
-    assert.ok(counts.length > 600, char + ' fought ' + counts.length)
+    assert.ok(counts.length > 1800, char + ' fought ' + counts.length)
     assert.ok(at(0.5) <= 10, char + ' median ' + at(0.5))
     assert.ok(at(0.9) <= 11, char + ' p90 ' + at(0.9))
     assert.ok(counts.at(-1) <= 13, char + ' peak ' + counts.at(-1))

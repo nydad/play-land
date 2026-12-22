@@ -44,9 +44,9 @@ test('ten or eleven blocks a district, then a breather and a crowd at the boss d
       assert.ok(!rest.leader && !crowd.leader)
       const door = cast(crowd)
       assert.equal(crowd.limit, 9)
-      // The climax is a crowd: 56 at the market, never under 40 even where
-      // the last districts send their heaviest (night.js CROWD).
-      assert.ok(door.length >= 40, door.length)
+      // The climax is a crowd: 56 at the market and more past it, where the bat has grown (night.js
+      // CROWD).
+      assert.ok(door.length >= (stage ? 60 : 56), door.length)
       // After the first squad every squad comes in from both ends, and the
       // next one is on its way as soon as one of them drops.
       for (const w of crowd.waves.slice(1)) {

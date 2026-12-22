@@ -238,6 +238,27 @@ test('repeats are limited: one howl for two PACK LEADERs, and past the voice lim
   assert.ok(f.c.live.length < 20)
 })
 
+test('one bomb lighting five ghosts is one chime, and the crack that sends one is never dropped', () => {
+  for (const name of ['loaded', 'ash']) {
+    const { ac, c } = chip()
+    c.sfx(name)
+    const one = ac.nodes.length
+    assert.ok(one > 0, name)
+    for (let f = 0; f < 5; f++) {
+      ac.currentTime = f / 60
+      c.sfx(name)
+    }
+    assert.equal(ac.nodes.length, one, name)
+  }
+  const { ac, c } = chip()
+  for (let i = 0; i < 30; i++) c.sfx('guardbreak', { gap: 0 })
+  const full = ac.nodes.length
+  c.sfx('loaded')
+  assert.equal(ac.nodes.length, full)
+  c.sfx('sent', { pitch: 1.12 })
+  assert.ok(ac.nodes.length > full)
+})
+
 test('a crowd swinging and falling is a few whooshes and thuds: one a frame, then a gap', () => {
   const count = (name, o) => {
     const { ac, c } = chip()

@@ -98,16 +98,17 @@ test('the strip names the fork, the thief and the crown in the words of the sign
   for (const s of ["'★ CROWN'", "'CROWN LOST'", "'REST'"]) assert.ok(tally.includes(s), 'tally: ' + s)
 })
 
-test('the charm pick screen says a regular takes less than the card prints', async () => {
-  // the card's number is a boss's; the line under the row is read from sim/procs.js
-  // a SPECIAL-slot charm always fires from the SPECIAL, so it lands at STREET; the rest at PLAIN
-  const { streetCut } = await view('scenes/reward.js')
-  const { PLAIN, STREET } = await import('../src/sim/procs.js')
-  assert.equal(PLAIN, 0.35)
-  assert.equal(STREET, 0.8)
-  assert.equal(streetCut({ type: 'charm', id: 'fire_swing' }), 'BOSS ×1  ·  STREET ×0.35')
-  assert.equal(streetCut({ type: 'up', id: 'thunder_special' }), 'BOSS ×1  ·  STREET ×0.8')
-  assert.equal(streetCut({ type: 'duo', id: 'x' }), 'BOSS ×1  ·  STREET ×0.35')
+test('a card prints what the street takes on every STAGE, and the pick screen how much more a boss does', async () => {
+  const { bossTakes } = await view('scenes/reward.js')
+  const { describe, STREET, procMul } = await import('../src/data/charms.js')
+  // no STAGE in it: the same words on a card in STAGE 1 and on the BUILD sheet in STAGE 6
+  assert.equal(describe.length, 1)
+  assert.equal(
+    describe({ id: 'thunder_swing', r: 1, lv: 1 }),
+    `마무리 타격에 벼락 ${Math.round(36 * STREET)}`
+  )
+  assert.equal(describe({ id: 'rod' }).includes(` ${Math.round(30 * STREET)} `), true)
+  for (const stage of [0, 5]) assert.equal(bossTakes(stage), 'BOSS ×' + (procMul(stage) / STREET).toFixed(1))
 })
 
 test('a part of one is written with its zero: ×0.35 and SP +0.5, never ×.35', () => {

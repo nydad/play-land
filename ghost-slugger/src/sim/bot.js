@@ -41,6 +41,7 @@ export const SKILLS = {
     dodgeAtk: 0.12,
     counter: 0.05,
     counterEye: 0.1,
+    lit: 0.15,
   },
   average: {
     react: 0.19,
@@ -62,6 +63,7 @@ export const SKILLS = {
     dodgeAtk: 0.45,
     counter: 0.55,
     counterEye: 0.07,
+    lit: 0.5,
   },
   expert: {
     react: 0.11,
@@ -85,6 +87,7 @@ export const SKILLS = {
     dodgeAtk: 0.8,
     counter: 0.85,
     counterEye: 0.05,
+    lit: 0.8,
   },
 }
 const AIR = ['jump', 'airswing', 'airatk']
@@ -637,6 +640,11 @@ export class Bot {
       tg = hittable.reduce((a, b) =>
         Math.hypot(a.x - p.x, (a.y - p.y) * 2) < Math.hypot(b.x - p.x, (b.y - p.y) * 2) ? a : b
       )
+    // a ghost a charm has lit, a few steps off: go and hit that one
+    const lit = hittable.find(
+      (e) => e.loaded > 0.3 && e.st === 'hurt' && Math.abs(e.x - p.x) < 100 && Math.abs(e.y - p.y) < 36
+    )
+    if (lit && !this.plan && this.chance(lit, 'lit', s.lit)) tg = lit
     const dx = tg.x - p.x,
       dy = tg.y - p.y
     const adx = Math.abs(dx)
@@ -749,7 +757,7 @@ export class Bot {
     // GRAB: a light foe close in the lane
     // (a boss only on its OPENING: two knees and the SLAM)
     const grabbable =
-      (boss ? tg.st === 'stagger' : !tg.def.heavy && (tg.st === 'move' || tg.st === 'hurt')) &&
+      (boss ? tg.st === 'stagger' : !tg.def.heavy && !tg.loaded && (tg.st === 'move' || tg.st === 'hurt')) &&
       (!tg.bounty || tg.open) &&
       !(tg.z > 2) &&
       adx < reach + 14 &&

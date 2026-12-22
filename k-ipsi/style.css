@@ -1161,3 +1161,93 @@ details.ahead p b {
 #inside > .space > button {
   flex: none;
 }
+
+/* 메뉴 창 */
+.mn > p {
+  margin: 0 0 7px;
+}
+.mn-pace {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.mn-pace button {
+  min-height: 46px;
+  padding: 6px 3px;
+  font-size: 14px;
+}
+button.mn-switch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 58px;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin: 18px 0;
+  padding: 11px 13px 13px;
+  text-align: left;
+}
+button.mn-switch.on,
+button.mn-switch.on:hover:enabled {
+  background: #ffefc4;
+  box-shadow:
+    0 3px 0 #624656,
+    inset 0 2px 0 #fff9e7,
+    inset 0 -2px 0 #e7c4a6;
+}
+.mn-switch b {
+  font-size: 15px;
+}
+/* 켜면 손잡이가 오른쪽으로 넘어가고, 글로도 켬과 끔이 보인다. */
+.mn-switch > i {
+  position: relative;
+  height: 30px;
+  background: #cbbfc2;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  transition: background 0.15s;
+}
+.mn-switch > i:before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 20px;
+  height: 22px;
+  background: #fffdf1;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  transition: transform 0.15s;
+}
+.mn-switch > i:after {
+  content: '끔';
+  position: absolute;
+  right: 6px;
+  top: 0;
+  font:
+    700 13px/26px Gal,
+    monospace;
+}
+.mn-switch.on > i {
+  background: var(--mint);
+}
+.mn-switch.on > i:before {
+  transform: translateX(30px);
+}
+.mn-switch.on > i:after {
+  content: '켬';
+  right: auto;
+  left: 6px;
+}
+.mn-go {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.mn-go button {
+  min-height: 48px;
+}
+.mn > .small {
+  margin: 0;
+  color: var(--dim);
+}

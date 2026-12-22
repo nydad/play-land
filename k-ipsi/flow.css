@@ -44,6 +44,111 @@
     transform: none;
   }
 }
+/* 맡긴 작은 일은 멈추지 않고 지나간다. 줄이 다 차기 전에 누르면 내가 고른다. */
+.fl-pass {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: calc(var(--tall, 64px) - 12px);
+  margin-top: 12px;
+  padding: 5px 7px 9px 12px;
+  overflow: hidden;
+  font: 700 17px/1.35 Gal, monospace;
+  color: var(--ink);
+  background: #fffdf1;
+  border: 3px solid var(--ink);
+  border-radius: 7px;
+  animation: fl-in 0.25s both;
+}
+.fl-pass b {
+  flex: 1;
+  min-width: 0;
+}
+#book .fl-pass button {
+  flex: none;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 14px 6px;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--sun);
+}
+.fl-pass:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 5px;
+  background: #d8783f;
+  transform-origin: left;
+  animation: fl-count var(--wait, 4s) linear both;
+}
+/* 짝이 고르고 난 뒤에는 무엇을 골랐는지 남는다 */
+.fl-pass.over {
+  padding-bottom: 6px;
+  background: #ffe9ad;
+  animation: none;
+}
+.fl-pass.over:after {
+  display: none;
+}
+.fl-pass p {
+  flex: 1;
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  min-width: 0;
+}
+.fl-pass small {
+  justify-self: start;
+  font: 400 12px/1.4 Gal, monospace;
+  color: #7a4a10;
+}
+#book .fl-pass.over button {
+  min-height: 40px;
+  padding: 3px 11px 5px;
+  font-size: 13px;
+  color: #fff4d5;
+  background: var(--violet);
+}
+/* 과목이 한 칸 올라선 날의 도장 */
+.fl-grew {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 22px 14px 16px;
+  color: #7a2321;
+  background: #fffdf1;
+  border: 5px double #b0402f;
+  border-radius: 10px;
+  box-shadow: 0 6px 0 #1a1830aa;
+  transform: rotate(-4deg);
+  animation: fl-press 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.fl-grew span {
+  display: grid;
+  font: 400 14px/1.3 Gal, monospace;
+}
+.fl-grew b {
+  font-size: clamp(20px, 2.4vw, 27px);
+}
+@keyframes fl-press {
+  0% {
+    opacity: 0;
+    transform: rotate(-12deg) scale(2.1);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-3deg) scale(0.94);
+  }
+}
+#stamp:has(.fl-grew) {
+  align-items: end;
+  justify-items: end;
+  padding: 0 5% 5% 0;
+}
 /* 멈추지 않고 떴다 사라지는 종이 */
 .fl-slip {
   position: absolute;
@@ -212,6 +317,21 @@
 }
 .fl-lines .out-1 {
   background: #a83a33;
+}
+.fl-note p {
+  margin: 0 0 12px;
+}
+.fl-note .fl-said {
+  color: #7a4a10;
+}
+.fl-note .fl-said small {
+  margin-left: 8px;
+  padding: 1px 7px 2px;
+  color: #2d2544;
+  background: #ffce72;
+}
+.fl-note .fl-q {
+  color: #7a3b2f;
 }
 @keyframes fl-in {
   from {
@@ -414,6 +534,7 @@
   padding: 13px 16px;
   color: #4a3a35;
   background: repeating-linear-gradient(#fffaf0 0 26px, #ead7b6 26px 27px);
+  background-origin: content-box;
   border-radius: 2px;
 }
 .fl-letter p {
@@ -471,11 +592,8 @@
   #caption .fl-two .fl-hand {
     margin: 9px 0 0;
   }
-  #under .fl-picks > .fl-hand:not(.on) {
+  #under .fl-picks > .fl-hand {
     display: none;
-  }
-  .fl-picks > .fl-hand.on {
-    order: -1;
   }
 }
 /* 노트북처럼 낮은 화면에서는 줄 사이를 좁힌다. low 는 game.js 의 fitZoom 이 붙인다. */
@@ -550,17 +668,6 @@
   background: #cfc3cb;
   box-shadow: 0 4px 0 #16142e;
 }
-/* 짝이 고른 칸 */
-#under .fl-pick.his {
-  background: #ffe9ad;
-  outline: 3px solid var(--sun);
-  animation: fl-his 0.32s steps(3) 2;
-}
-@keyframes fl-his {
-  50% {
-    transform: translateX(6px);
-  }
-}
 /* 작은 일 맡기기 */
 #book .fl-hand {
   position: relative;
@@ -581,31 +688,6 @@
 #book .fl-hand:focus-visible {
   color: #fff4d6;
   border-color: var(--sun);
-}
-#under .fl-hand.on {
-  justify-self: stretch;
-  justify-content: space-between;
-  color: #fff4d6;
-  background: #3b3357;
-  border-style: solid;
-}
-#under .fl-hand b {
-  font: inherit;
-  color: var(--sun);
-}
-#under .fl-hand.on:after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  height: 5px;
-  width: 100%;
-  background: #d8783f;
-  transform-origin: left;
-  animation: fl-count var(--wait, 6s) linear both;
-}
-#under .fl-hand.still:after {
-  display: none;
 }
 .fl-both {
   margin: 0;
@@ -738,7 +820,7 @@
   }
 }
 .held .fl-next:after,
-.held #under .fl-hand.on:after,
+.held .fl-pass:after,
 .held .fl-slip {
   animation-play-state: paused;
 }
@@ -826,6 +908,7 @@
   .fl-picks,
   .fl-result,
   .fl-alarm,
+  .fl-grew,
   .fl-year,
   .fl-lines .now,
   .fl-chat p,

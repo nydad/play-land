@@ -237,7 +237,7 @@ function navBar() {
     soundToggle,
   )
   $('nav').innerHTML =
-    (view === 'start' ? btn('하는 법', help) : btn('수첩', () => notebook()) + btn('메뉴', menuView)) + sound
+    (view === 'start' ? btn('하는 법', help) : btn('수첩', () => notebook()) + btn('메뉴', () => menuView())) + sound
   // 진행 중에는 저장이 막혔을 때만 아래 줄을 쓴다. 하는 법은 수첩에도 있다.
   $('foot').innerHTML = problem
     ? '<span>' + problem + '</span>' + btn('하는 법', help)
@@ -246,7 +246,6 @@ function navBar() {
       : ''
 }
 // 글 빠르기와 맡기기는 이 기기에서 하는 모든 판에 함께 쓰인다. 저장 이름은 flow.js 와 같다.
-const paceNames = ['천천히', '보통', '빠르게', '아주 빠르게']
 function setPace(n) {
   const was = pace()
   flow.speed = n
@@ -254,12 +253,13 @@ function setPace(n) {
   // 창이 떠 있는 동안 서 있던 일도 새 빠르기를 따라간다.
   if (flow.held) for (const j of flow.jobs) j.left *= pace() / was
   if (view === 'flow') flowButtons()
-  menuView()
+  menuView('.mn-pace .on')
 }
-function menuView() {
+// 창을 새로 그려도 키보드로 고른 자리(at)는 그대로 둔다.
+function menuView(at) {
   const on = !!read('kipsi-hand', false),
     now = flow.speed ?? 1
-  const speeds = paceNames.map((name, n) =>
+  const speeds = speedNames.map((name, n) =>
     btn(name, () => setPace(n), n === now ? 'on' : '').replace('>', ` role="radio" aria-checked="${n === now}">`),
   )
   const hand = btn(
@@ -269,7 +269,7 @@ function menuView() {
     )}</small></span><i aria-hidden="true"></i>`,
     () => {
       put('kipsi-hand', !on)
-      menuView()
+      menuView('.mn-switch')
     },
     'mn-switch' + (on ? ' on' : ''),
   ).replace('>', ` role="switch" aria-checked="${on}">`)
@@ -282,6 +282,7 @@ function menuView() {
       goHome,
     )}</div><p class="small">지금까지 한 것은 저절로 저장돼요. 첫 화면에서 ‘이어하기’를 누르면 여기로 돌아와요.</p></div>`,
   )
+  if (at) $('inside').querySelector(at)?.focus({ preventScroll: true })
 }
 function show(scene, who, line, extra = '', opts = {}) {
   resetView(opts.view || 'game', !opts.still)

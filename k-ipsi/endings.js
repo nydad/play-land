@@ -3174,16 +3174,18 @@ const {
       ['놀고 먹인 값', m.fun],
       ['대학 첫 학기', first],
       ['자취방 보증금', r.cost?.deposit || 0],
-      ['밤과 주말에 더 벌어 온 돈', -(m.extra || 0)],
     ].filter(([, v]) => v)
     const total = sum(rows.map(([, v]) => v))
-    const line = (name, v, cls = '') => `<li class="${cls}"><span>${name}</span><i></i><b>${won(v)}</b></li>`
+    const plain = (name, text, cls = '') => `<li class="${cls}"><span>${name}</span><i></i><b>${text}</b></li>`
+    const line = (name, v, cls) => plain(name, won(v), cls)
     return (
       '<div class="finBill"><h3>키운 값</h3><ul>' +
       rows.map(([k, v]) => line(k, v)).join('') +
       line('모두 더하면', total, 'total') +
       '</ul><ul>' +
-      line('통장에 남은 돈', m.cash) +
+      // 더 번 돈은 키운 값에서 빼지 않는다. 빼면 빠듯한 집은 아이를 키워 돈을 번 것처럼 나온다.
+      (m.extra ? line('그동안 밤과 주말에 더 벌어 온 돈', m.extra) : '') +
+      (m.cash >= 1 ? line('통장에 남은 돈', m.cash) : plain('통장에 남은 돈', '없음')) +
       line('집 보증금', m.deposit) +
       (m.lent ? line('그 가운데 할머니 돈', m.lent, 'part') : '') +
       (m.debt ? line('갚을 돈', m.debt, 'owe') : '') +

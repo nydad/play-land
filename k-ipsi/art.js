@@ -3604,6 +3604,9 @@ const {
     return n
   }
   function perform(t) {
+    // 이름표는 그림과 함께 바뀐다. 먼저 바뀌면 길 위에 ‘거실’이라고 적힌다.
+    const label = document.querySelector('#location')
+    if (label) label.textContent = t.title
     const o = t.facts,
       spot = findPlace(t.key, o, t.light),
       now = clock(),
@@ -3834,7 +3837,7 @@ const {
         run: true,
         act,
         // 이 줄을 읽는 데 걸리는 시간(초). 걷는 빠르기를 여기에 맞춘다.
-        span: clamp(0.9 + (beat.text || '').length * 0.066, 1.9, 6.4),
+        span: clamp(beat.span || 1.1 + (beat.text || '').length * 0.084, 0.6, 8.4),
         face: face || actFace[act] || '',
         emote: beat.emote || { doze: 'zzz', sleep: 'zzz' }[act] || '',
         big: false,
@@ -3888,8 +3891,7 @@ const {
       job: work?.[1],
       facts: o,
     }
-    const label = document.querySelector('#location')
-    if (label) label.textContent = scene.tag || placeName(spot.key, s)
+    tableau.title = scene.tag || placeName(spot.key, s)
     board.setAttribute('aria-label', describe(tableau, o, s))
     getReady(tableau)
     followRoad(s)

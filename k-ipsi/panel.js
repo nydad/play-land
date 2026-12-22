@@ -1279,35 +1279,42 @@ const {
     // 새 화면은 그림 높이가 정해진 뒤에 한 번 더 잰다.
     setTimeout(peek, 360)
   }
-  // 휴대폰에서는 접힌 줄이 선택지를 통째로 가릴 때가 있다. 제목이 안 보이는 것만 센다.
+  // 휴대폰에서는 접힌 줄이 보기를 가릴 때가 있다. 고르기 전에 볼 값까지 다 보여야 보인 것이다.
   function behind() {
     const root = box()
     if (!root?.querySelector('.fp-strip')?.getClientRects().length || root.dataset.open === 'true') return []
-    const edge = root.getBoundingClientRect().top - 28
-    return [...document.querySelectorAll('#under .fl-pick, #under .fl-next')].filter(
-      (el) => el.getBoundingClientRect().top > edge,
-    )
+    const edge = root.getBoundingClientRect().top - 2,
+      low = (el) => el.getBoundingClientRect().bottom > edge
+    return [...document.querySelectorAll('#under .fl-pick, #under .fl-next')]
+      .map((el) => ({ el, end: el.querySelector('.fl-body') || el, name: el.querySelector('.fl-body > b') || el }))
+      .filter(({ end }) => low(end))
+      .map((x) => ({ ...x, whole: low(x.name) }))
   }
-  // 가려진 것이 있으면 줄 위에 '아래에 하나 더'를 걸어 둔다. 선택지가 떠오르는 때에 맞춰 뜬다.
+  // 가려진 것이 있으면 줄 안 오른쪽에 알린다. 줄 밖에 걸면 보기의 말을 덮는다. 선택지가 떠오르는 때에 맞춰 뜬다.
   function peek() {
     const root = box(),
       tip = root?.querySelector('.fp-below')
     if (!tip) return
     root.born ??= performance.now()
-    const left = behind()
-    if (left.length === tip.count) return
-    tip.count = left.length
-    const wait = parseFloat(left[0]?.parentElement.style.getPropertyValue('--wait')) || 0
+    const left = behind(),
+      gone = left.filter((x) => x.whole && x.el.matches('.fl-pick')).length
+    const text = !left.length
+      ? ''
+      : gone
+        ? `아래에 ${['', '하나', '둘', '셋', '넷'][gone] || gone + '개'} 더`
+        : left[0].el.querySelector('.chipRow')
+          ? '값이 더 있어요'
+          : '아래에 더 있어요'
+    if (text === tip.textContent) return
+    const wait = parseFloat(left[0]?.el.parentElement.style.getPropertyValue('--wait')) || 0
     tip.style.setProperty('--wait', Math.max(0, root.born + wait - performance.now()) + 'ms')
-    tip.textContent = left[0]?.matches('.fl-pick')
-      ? `아래에 ${['', '하나', '둘', '셋', '넷'][left.length] || left.length + '개'} 더`
-      : '아래에 더 있어요'
-    tip.hidden = !left.length
+    tip.textContent = text
+    tip.hidden = !text
   }
   function goBelow() {
     const last = behind().at(-1)
     if (!last) return
-    const far = last.getBoundingClientRect().bottom - box().getBoundingClientRect().top
+    const far = last.el.getBoundingClientRect().bottom - box().getBoundingClientRect().top
     scrollBy({ top: far + 12, behavior: still() ? 'auto' : 'smooth' })
   }
   // 움직인 것을 합치고 큰 것부터 줄 세운다. 과목은 한 점이 크고, 돈은 한 자리가 다르다.

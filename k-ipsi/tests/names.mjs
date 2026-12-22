@@ -45,8 +45,13 @@ const files = listed.filter((f) => existsSync(resolve(root, f))),
   absent = listed.filter((f) => !files.includes(f))
 const sources = new Map(files.map((f) => [f, readFileSync(resolve(root, f), 'utf8')]))
 const owner = new Map()
+// 두 파일이 같은 이름을 만들면 나중 파일이 통째로 안 열린다.
+const clash = []
 for (const [file, source] of sources) {
-  for (const name of globalNames(source)) owner.set(name, file)
+  for (const name of globalNames(source)) {
+    if (owner.has(name)) clash.push(`${name}: ${owner.get(name)} 와 ${file}`)
+    owner.set(name, file)
+  }
   for (const [, name] of source.matchAll(/\b(?:globalThis|window)\.([\w$]+)\s*=(?!=)/g)) hung.add(name)
 }
 
@@ -279,3 +284,7 @@ if (faults.size) {
   faults.print(80)
   process.exitCode = 1
 } else console.log('없는 이름을 부르는 곳이 없다.')
+if (clash.length) {
+  console.log(`\n이름이 겹친 곳 ${clash.length}가지 (나중 파일이 안 열린다)\n  ` + clash.join('\n  '))
+  process.exitCode = 1
+}

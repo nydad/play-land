@@ -202,7 +202,7 @@ function comesTo(s, e) {
   }
   const known = met.includes(e.id),
     luck = roll(s, 'comes/' + e.id, 0)
-  if (e.must) return !(known && e.id === 'a-phone') || luck < 0.4
+  if (e.must) return !(known && ['a-phone', 'a-hand'].includes(e.id)) || luck < 0.4
   if (e.big) return !known || everyHome.includes(e.id) || luck < 0.3
   // 재수하는 해는 한 해뿐이라 웬만하면 온다.
   if (year(s) >= 10) return luck < (known ? 0.35 : 0.75)
@@ -482,6 +482,7 @@ function openStory(s, item) {
       risk: riskOf(s, p) > 0.02 && lossOf(s, p.risk.fx),
       board: p.board ? tell(s, boardWords(s, p.board)) : '',
       rule: ruleRow(e.id, i)?.months || 0,
+      bond: bondOf(p.fx),
       like: (childCares(s, e, p) && s.known[p.mark]) || 0,
     }))
     .sort((a, b) => seat[a.i] - seat[b.i])
@@ -507,6 +508,7 @@ function openStory(s, item) {
     alarm: e.alarm || 'talk',
     big: !!e.big,
     crisis: !!e.crisis,
+    warm: warmOnes.has(e.id),
     level: e.level || 0,
     photo: !!e.photo,
     picks,
@@ -550,6 +552,23 @@ const handTaste = {
   easy: { 신뢰: 0.9, 열정: 0.5, 스트레스: -1.1, 피로: -1.1 },
   save: { 현금: 0.24, 실력: 0.8, 자율: 0.8, 신뢰: 0.6, 스트레스: -0.4 },
 }
+// 짝에게 맡길 수 있는 작은 일인가. 큰일과 놀이, 우리 부부와 내 직장의 일, 사진으로 남는 날은 늘 내가 본다.
+// 내가 고른 일의 뒷이야기도 내 몫이다. 짝이 고른 일의 뒷이야기는 짝이 마저 본다.
+const onlyMine = new Set('a-hand a-chart f-apron f-library f-newcard f-anniversary'.split(' '))
+const oursOnly = ['partner', 'partnerOnly', 'couple', 'boss']
+function canHand(s, item) {
+  const e = item?.kind === 'story' && storyOf(item.id)
+  if (!e || e.big || e.crisis || e.photo || onlyMine.has(e.id) || ['부부', '직장'].includes(e.topic)) return false
+  // 첫 달은 직접 고르며 익힌다. 따로 지내는 동안에는 맡길 사람이 집에 없다.
+  if (s.turn <= START || on(s, 'separate') || (item.from && !item.from.his)) return false
+  if (oursOnly.includes(castOf(s, e))) return false
+  return !e.pick.some((p) => p.mini || p.risk?.mini || p.hand != null || p.magnet != null || p.goal)
+}
+// 짝이 나서면 힘이 드는 것도, 아이와 가까워지는 것도 짝이다.
+const hisShare = (fx) =>
+  String(fx || '')
+    .replace(/(^|\s)체력(?=[+-])/g, '$1배우자')
+    .replace(/(^|\s)신뢰(?=[+-])/g, '$1다른신뢰')
 function partnerPick(s, item) {
   const e = storyOf(item.id),
     taste = { 배우자: 0.8, 부부: 0.6, 현금: 0.06, ...(handTaste[s.dir] || handTaste.balance) }
@@ -568,6 +587,10 @@ const quietWeeks = Object.fromEntries(
     [2, 'a-left-out a-left-wait a-left-teacher a-left-report b-door b-swear b-only c-fail c-dropout c-dropout2 c-bully-meet d-until d-checkup f-july h-early h-fight h-hair h-doze h-shingles h-home'],
     [1, 'a-easygoing a-first-period b-skipmeal b-wronged b-borrow c-scooter c-math c-blood d-goodnight d-selfworth f-threepm h-nosebleed h-lock h-lie h-skip h-yell h-listless h-name'],
   ].flatMap(([weeks, ids]) => ids.split(' ').map((id) => [id, weeks])),
+)
+// 고비라고 다 붉은 테를 두르지는 않는다. 웃고 끝나는 고비와 반가운 고비는 보통 이야기처럼 보인다.
+const warmOnes = new Set(
+  'h-answer h-echo h-desk h-secret h-jump h-cook h-umbrella h-elevator h-teach h-sorry h-onion h-blackout h-hand h-alone'.split(' '),
 )
 // 우리 집 약속. 어떤 보기를 고르면 종이로 적혀 냉장고에 붙는다. 다달이 조금씩 값을 하다가 기한이 되면 떨어진다.
 // 표는 promises.js 에 있다. 종이는 셋까지만 붙는다. 넷째가 붙으면 제일 오래된 것이 떨어진다.
@@ -613,7 +636,7 @@ function ruleLine(s) {
   return say(row, row?.line, row?.face || 'home')
 }
 // 고른 대로 한 번에 처리하고, 화면이 보여 줄 결과를 돌려준다.
-function choose(s, item, i) {
+function choose(s, item, i, his = false) {
   const e = storyOf(item.id),
     p = e?.pick[i]
   if (!p) return null
@@ -621,12 +644,14 @@ function choose(s, item, i) {
   if (view.picks.find((v) => v.i === i).why) return null
   const times = s.count[e.id] || 0
   const slipped = roll(s, 'risk/' + e.id + i + '/' + times) < riskOf(s, p)
-  const r = slipped ? { ...p.risk, flag: p.risk.flag ?? p.flag, next: p.risk.next ?? p.next } : p
+  const r = slipped ? { ...p.risk, flag: p.risk.flag ?? p.flag, next: p.risk.next ?? p.next } : p,
+    share = his ? hisShare : (fx) => fx || '',
+    fx = share(r.fx)
   const cares = childCares(s, e, p),
     like = cares ? likes(s, p.mark) : 0,
-    moved = joinMoved(applyEffects(s, r.fx), applyEffects(s, likeFx[like]))
+    moved = joinMoved(applyEffects(s, fx), applyEffects(s, share(likeFx[like])))
   // 한 번 든 정과 한 번 든 서운함은 몇 해를 간다.
-  for (const [k, n] of readEffects(r.fx)) if (k === '신뢰' || k === '부부') (s.root ||= { 신뢰: 0, 부부: 0 })[k] = limit(s.root[k] + n * 0.25, -14, 12)
+  for (const [k, n] of readEffects(fx)) if (k === '신뢰' || k === '부부') (s.root ||= { 신뢰: 0, 부부: 0 })[k] = limit(s.root[k] + n * 0.25, -14, 12)
   const learned = cares ? learn(s, p.mark) : null
   s.style[p.mark] = (s.style[p.mark] || 0) + 1
   putFlags(s, r.flag)
@@ -640,7 +665,7 @@ function choose(s, item, i) {
   let later = false
   if (r.next) {
     const [id, months] = r.next.split(':'),
-      from = { title: view.title, say, turn: s.turn }
+      from = { title: view.title, say, turn: s.turn, ...(his ? { his: true } : {}) }
     const waiting = s.due.some((d) => d.id === id) || s.queue.some((q) => q !== item && q.id === id)
     if ((!s.seen[id] || storyOf(id)?.crisis) && !waiting) {
       later = +months > 0
@@ -658,7 +683,7 @@ function choose(s, item, i) {
     s.crisisTopics = { ...s.crisisTopics, [e.topic]: s.turn }
     s.lastStop = Math.max(s.lastStop || 0, s.turn * 4 + s.week)
   }
-  const entry = note(s, view.title, say.replace(/[“”]/g, '') + ' → ' + then, r.place || p.place || e.place, !!e.photo)
+  const entry = note(s, view.title, (his ? tell(s, '{짝}이/가 골랐다: ') : '') + say.replace(/[“”]/g, '') + ' → ' + then, r.place || p.place || e.place, !!e.photo)
   if (e.photo) Object.assign(entry, { who: r.who || castOf(s, e), face: r.face || p.face || e.face || '' })
   const at = s.queue.indexOf(item)
   if (at >= 0) s.queue.splice(at, 1)
@@ -675,7 +700,7 @@ function choose(s, item, i) {
     rule,
     later,
     hand: p.hand,
-    tip: e.tip || '',
+    tip: tell(s, p.tip || e.tip || ''),
     mini: mini || '',
     face: r.face || (slipped ? '' : p.face) || e.face || '',
     tone: r.tone || p.tone || e.tone || '',

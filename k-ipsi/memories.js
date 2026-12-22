@@ -134,10 +134,26 @@ const {
       '새 반 첫날',
       '{아이}은/는 새 반에 아는 애가 없을까 봐 아침 내내 걱정했다. 저녁에 물어보니 급식 얘기만 했다.',
       'classroom',
+      'child',
+      'shy',
     ],
-    [4, '여름 저녁 산책', '저녁 먹고 아이스크림을 하나씩 들고 걸었다. 내 건 녹아서 손으로 흘렀고 {아이} 건 세 입 만에 없어졌다.', 'river'],
+    [
+      4,
+      '여름 저녁 산책',
+      '저녁 먹고 아이스크림을 하나씩 들고 걸었다. 내 건 녹아서 손으로 흘렀고 {아이} 건 세 입 만에 없어졌다.',
+      'river',
+      'me',
+      'cheer',
+    ],
     // 십이월 거실 그림에는 눈이 오고 귤이 놓여 있다.
-    [9, '첫눈 오던 날', '{아이}이/가 장갑 한 짝을 잃어버리고 들어와서 귤을 네 개 먹었다.', 'living'],
+    [
+      9,
+      '첫눈 오던 날',
+      '{아이}이/가 장갑 한 짝을 잃어버리고 들어와서 귤을 네 개 먹었다.',
+      'living',
+      'child',
+      'giggle',
+    ],
   ]
   // 사진에 아이가 같이 있던 날만 '내가 한 말'을 남긴다. 다른 어른에게 한 말을 아이가 기억할 수는 없다.
   const withChild = new Set([
@@ -152,8 +168,8 @@ const {
     'crush',
   ])
   function slim(r) {
-    const { turn, title, body, place, said, who } = photoRecord(r)
-    return { turn, title, body, place, ...(said && withChild.has(who) ? { said } : {}) }
+    const { turn, title, body, place, said, who, face } = photoRecord(r)
+    return { turn, title, body, place, who, face, ...(said && withChild.has(who) ? { said } : {}) }
   }
 
   // 한 해를 봄, 여름, 겨울로 나눠 하나씩 고른다. 앨범에 남은 일이 먼저고 모자라면 그해 일지에서 채운다.
@@ -182,8 +198,8 @@ const {
         add(rows[Math.floor(roll(s, 'photo/more' + n) * rows.length)])
       rows.forEach(add)
     }
-    for (const [n, title, body, place] of plainDays)
-      add({ turn: from + n, title, body: tell(s, body), place })
+    for (const [n, title, body, place, who, face] of plainDays)
+      add({ turn: from + n, title, body: tell(s, body), place, who, face })
     return list.sort((a, b) => a.turn - b.turn)
   }
   // 셋 가운데 아이가 속으로 고른 사진
@@ -260,11 +276,32 @@ const {
       : r.resolved === 'missed'
         ? '못 지킨 약속이 하나 남은 해'
         : '그해 냉장고에 붙어 있던 것'
+  // 그날 누가 찍혔나. 이야기에 나온 사람을 [왼쪽, 오른쪽, 가운데] 차례로 세운다. 어른끼리 만난 날은 어른만 나온다.
+  const inFrame = {
+    child: ['child'],
+    meOnly: ['me'],
+    partnerOnly: ['partner'],
+    couple: ['me', 'partner'],
+    family: ['me', 'partner', 'child'],
+    me: ['child', 'me'],
+    ...Object.fromEntries('friend crush rival mate partner grandma grandpa tutor teacher guard'.split(' ').map((k) => [k, ['child', k]])),
+    ...Object.fromEntries('choi moms boss neighborDad cook'.split(' ').map((k) => [k, ['me', k]])),
+    grandmaMe: ['me', 'grandma'],
+    teacherMe: ['me', 'teacher'],
+  }
+  const bright = /cheer|giggle|home|proud|shy|smile/
   // z 는 그 사진이 찍힌 집. 앨범에서 다른 집을 펼칠 때만 준다. 아이 방 그림이 딸과 아들이 다르다.
-  const picture = (r, z = s) =>
-    r.place == null
-      ? '<span class="photo blank"></span>'
-      : albumImage(r.place, z && r.turn != null ? { ...z, turn: r.turn } : r.turn)
+  function picture(r, z = s) {
+    if (r.place == null) return '<span class="photo blank"></span>'
+    const then = z && r.turn != null ? { ...z, turn: r.turn } : null,
+      frame = albumImage(r.place, then || r.turn),
+      people = (then && typeof avatar === 'function' && inFrame[r.who]) || []
+    // 그달의 나이, 그날의 표정으로 사진 아래쪽에 세운다. 달을 모르는 옛 사진에는 자리만 나온다.
+    const faces = people.map((who) =>
+      avatar(then, who, who === 'child' ? r.face || 'home' : bright.test(r.face || 'home') ? 'smile' : 'listen', 96),
+    )
+    return faces.length ? frame.replace(/<\/span>$/, `<span class="us us${faces.length}">${faces.join('')}</span></span>`) : frame
+  }
 
   function fridgeStrip(s) {
     const last = s.turn >= 120 ? 10 : 9
@@ -523,6 +560,7 @@ const {
 
   return {
     photoRecord,
+    picture,
     photoChoices,
     keepPhoto,
     photoView,

@@ -678,7 +678,7 @@ check('패드는 기본 0.45초를 서 있어야 돈을 받는다(길목 패드�
     for (const m of src(f).matchAll(/registerIcon\('([A-Za-z0-9]+)'/g)) known.add(m[1]);
   }
   {
-    const s = src('art/park.js');
+    const s = src('art/parkicons.js');
     const a = s.indexOf('export const PARK_ICONS = {');
     const body = s.slice(a, s.indexOf('\n};', a));
     for (const m of body.matchAll(/^ {2}([A-Za-z0-9]+)(?::|,)/gm)) known.add(m[1]);
@@ -704,7 +704,7 @@ check('패드는 기본 0.45초를 서 있어야 돈을 받는다(길목 패드�
   // 첫 줄은 단계 표의 first 하나다: 모듈의 첫 안내(teach)가 그것을 읽는다
   check('단계 모듈의 첫 안내(teach)가 STAGES first를 읽는다', src('land.js').includes('STAGE.first'), '');
   // 조사: 4단계 코드·설정 글에서 끼워 넣은 이름 바로 뒤에 조사를 붙이지 않는다(받침을 모른다: '덮밥를'). 조사 셈은 src/josa.js
-  const FILES = ['land.js', 'config/stage4.js', 'art/park.js'];
+  const FILES = ['land.js', 'config/stage4.js', 'art/parkicons.js'];
   const bare = [];
   for (const f of FILES) {
     const lines = src(f).split('\n');

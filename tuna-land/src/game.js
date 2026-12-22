@@ -1,6 +1,6 @@
 // 게임 본체: 세계를 짓고, 설비를 엮고, 매 프레임 돌린다.
 import * as THREE from 'three';
-import { CAMERA, LAYOUT, DECK_Y, ECON, UNLOCKS, TIERS, LEGACY_REQUIRES, RECOMMEND, STAGE2_IDS, STAGE3_IDS, STEPS, LAST_STEP1, LAST_STEP2, KINGDOM, ZONES, CAMP, PARK, LINES, TABLES, HARPOONS, HEAP_PAD, KITCHEN, MARKET, MONEY_MAX, saveNum, asList, inZone, zoneCenter, setIsland, STAGES, LAST_STEP, STAGE_IDS, STAGE_BY_FINALE, stageOf, STAGE_READY, stageReadyOf, LAST_READY, LATE_DOOR, trackCost } from './config.js';
+import { CAMERA, LAYOUT, DECK_Y, ECON, UNLOCKS, TIERS, LEGACY_REQUIRES, RECOMMEND, STAGE2_IDS, STAGE3_IDS, STEPS, LAST_STEP1, LAST_STEP2, KINGDOM, ZONES, CAMP, PARK, LINES, TABLES, HARPOONS, HEAP_PAD, KITCHEN, MARKET, MONEY_MAX, saveNum, asList, inZone, zoneCenter, setIsland, STAGES, LAST_STEP, STAGE_IDS, STAGE_PADS, BUNDLES, STAGE_BY_FINALE, stageOf, STAGE_READY, stageReadyOf, LAST_READY, LATE_DOOR, trackCost } from './config.js';
 import { OLD_STAGE45, OLD_STAGE456, RETIRED } from './config/oldlate.js';
 import { GAME_NAME } from './brand.js';
 import { toJosa, objJosa } from './josa.js';
@@ -29,6 +29,10 @@ import { Pools } from './pools.js';
 import { PostFX } from './postfx.js';
 import { installShade } from './render/shade.js';
 import { Mood } from './render/mood.js';
+import { Life } from './render/life.js';
+import { wireLamps } from './render/lamps.js';
+import { Juice } from './render/juice.js';
+import { Survivor } from './art/survivor.js';
 import { Autopilot } from './autopilot.js';
 import { Kitchen } from './kitchen.js';
 import { OrderDesk } from './orders.js';
@@ -168,6 +172,8 @@ const needWord = (k, v) => `${NEED_LABEL[k] || k} ${v}${NEED_UNIT[k] || ''}`;
 // ship1 수출선이 처음 댄 알림(항구)
 // 3단계: goal3 왕국을 연 뒤 '3단계 목표: 대관식!', needs-coro 대관식 조건을 다 채운 알림, s1·s2·s3 왕국 첫 안내(그물 발판 → 가두리 먹이 → 해체 발판)
 const FIRSTS = ['orders', 'yard', 'k1', 'k2', 'k3', 'p1', 'p2', 'gourmet', 'needs', 'choice', 'goal', 'gold1', 'gold2', 'giant', 'stage2', 'stage2wait', 'm1', 'm2', 'show1', 'needs-expo', 'goal2', 'newrules', 'stage3', 'stage3pad', 'mastery', 'ship1', 'goal3', 'needs-coro', 's1', 's2', 's3', 'stage3back',
+  // aim: 겨눔 고리에 처음 딱 맞췄다(작살, 그 뒤로는 한 줄 안내를 띄우지 않는다)
+  'aim',
   // lane: 다리 얼음길을 처음 밟은 알림
   'lane',
   // tour1: 첫 관광 썰매(그 뒤로는 짧은 배너)
@@ -188,46 +194,43 @@ const ROYAL_TIER_IDS = Object.values(TIERS.find((t) => t.key === 'royal').ids);
 // 해금 알림에 붙이는 한 줄. 설명은 패드 위에서 이미 읽었으니, 사자마자 새로 할 일이 생기는 것만 적는다
 // 방향은 화면 기준(위·아래·왼쪽·오른쪽)으로 말한다: 화면 위쪽이 북쪽쯤이라 '북동쪽'보다 '오른쪽 위'가 바로 읽힌다
 const UNLOCK_SUB = {
+  expand1: '새 마당에 2번 판매대가 섰어요',
   netA: '발판을 밟아 보세요',
+  lineB: '로봇팔 2호가 참치를 대 줘요',
   orders: '썰매가 곧 와요',
   skewerA: '스테이크를 올리면 꼬치가 돼요',
-  skewerB: '스테이크를 올리면 꼬치가 돼요',
+  skewerB: '홍보 깃발을 보고 손님이 더 자주 와요',
   // 요리 마당·요리사·덮밥 솥을 사자마자 할 일을 알려 준다.
   yard: '그릴에 스테이크를 넣고 발판에서 구워요',
-  cook: '요리사가 구워요 · 그릴에 스테이크만 채워요',
-  pot: '그릴에서 나온 구이를 솥에 올려요',
+  cook: '구워서 나르는 건 맡겨요 · 그릴에 스테이크만 채워요',
+  pot: '구이를 솥에 올려요 · 기계도 다 빨라졌어요',
   market: '부두를 따라 오른쪽으로 가요',
   sushi: '재료 칸에 스테이크를 놓아요',
   // 대왕 참치는 작살 발판에서 잡는다(무대에서 기다리면 안 온다)
   stage: '대왕 참치를 잡으면 무대에서 쇼를 해요',
-  harpoon2: '작살 발판에 다시 서 보세요',
+  chef: '두 판매대 꼬치 값도 절반 더 받아요',
+  lineC: '일꾼들이 스테이크를 나눠 날라 줘요',
+  harpoon2: '작살 발판에 다시 서 보세요 · 로봇팔도 빨라졌어요',
   tour: '관광 썰매가 곧 와요',
   // 2단계 항구
-  harbor: '시장 북쪽 부두로 가요',
-  packer: '쟁반에 스테이크를 놓아요',
-  ship: '수출선이 곧 와요',
+  harbor: '시장 북쪽 부두로 가요 · 쟁반에 스테이크를 놓아요',
+  ship: '수출선이 곧 와요 · 포장 일꾼도 왔어요',
+  crane: '크레인이 실어 줘요 · 캠프 일꾼이 더 많이 들어요',
   // 3단계 왕국
   kingdom: '임금님의 섬나라가 떠올랐어요 · 왼쪽 다리로 가요',
   sardine: '발판을 밟아 정어리를 잡아요',
   pen: '정어리를 가두리 먹이 칸에 놓아요',
   omakase: '해체 발판에 서서 대뱃살을 썰어요',
-  // 새 가두리는 먹이 칸이 비어 있다(먹이 일꾼 전에는 손으로 채운다)
-  pen2: '새 가두리에도 정어리를 놓아요',
-  // 섬 일손이 맡는 일과 손으로 할 일을 알린다. 정어리 배를 샀으면 그물도 혼자 돈다.
-  // 옛 저장에서 먹이 일꾼을 먼저 산 판은 그물 발판을 밟아야 한다.
-  cutter: '장인이 대뱃살을 썰어요 · 가두리 먹이만 챙겨요',
-  feeder: (g) => (g.unlocked.has('boat') ? '일꾼이 가두리를 먹여요 · 섬 일이 저절로 돌아요' : '일꾼이 가두리를 먹여요 · 그물 발판만 밟아요'),
+  // 섬 일손이 맡는 일과 손으로 할 일을 알린다. 새 가두리는 먹이 칸이 비어 있다(먹이 일꾼 전에는 손으로 채운다)
+  cutter: '장인이 대뱃살을 썰어요 · 새 가두리도 먹여요',
   royal: `임금님이 곧 와요 · ${ECON.coronationNeeds.royals}번 만족하면 왕관!`,
-  boat: '그물이 발판 없이 돌아요',
+  boat: '일꾼이 가두리를 먹여요 · 섬 일이 저절로 돌아요',
   dogsled: `이제 ${ECON.kingdom.carryBag4}개 들고 더 빨리 달려요`,
   // 화물 썰매부터 종류를 섞어 싣는다.
   sled3: '이제 여러 종류를 한 번에 실어요',
-  goldnet: '금빛 물결 때는 그물이 혼자 던져요',
-  // 3단계 왕실 등급: 값이 오르고 그 설비 돈다발이 금고가 된다(royal.js)
-  royalstand: `값 ${ECON.kingdom.supply.stand}배 · 돈이 저절로 들어와요`,
-  royaldiner: `구이·덮밥 값 ${ECON.kingdom.supply.diner}배 · 메뉴판을 봐요`,
-  royalsushi: `값 ${ECON.kingdom.supply.sushi}배 · 시장 돈이 저절로 들어와요`,
-  royalport: `상자 값 ${ECON.kingdom.supply.port}배 · 돈이 저절로 들어와요`,
+  goldnet: '금빛 물결 때는 혼자 던져요 · 레이저도 빨라졌어요',
+  // 3단계 왕실 등급(네 설비 한 번에): 값이 오르고 그 설비 돈다발이 금고가 된다(royal.js)
+  royalport: '값이 다 올랐어요 · 돈이 저절로 들어와요',
 };
 // 큰 글씨로 띄우는 안내(처음 배우는 순간들): 튜토리얼 네 단계와 새 설비의 첫 안내, 첫 패드를 살 때(buy1)
 // 4단계 모듈의 첫 안내도 왕실 행차(royal1)처럼 크게 띄운다(LAND_TEACH).
@@ -339,7 +342,17 @@ const EVENT_REST = 25;
 // 4단계 모듈 열쇠 → 그 사건의 HUD 딱지 열쇠(ui.js STATUS의 ev4)
 const EV_CHIP = Object.fromEntries(STAGES.filter((S) => S.n >= 4).map((S) => [S.key, `ev${S.n}`]));
 const _v2 = new THREE.Vector3();
+const _q = new THREE.Quaternion();
 const _v3 = new THREE.Vector3();
+const _box = new THREE.Box3();
+// 물건의 덩치: 키 0.7, 반지름 0.35가 넘으면 { x, z, r }, 아니면 null(소품·고리·발판)
+function heft(obj) {
+  obj.updateWorldMatrix(true, false);
+  _box.setFromObject(obj);
+  if (_box.isEmpty() || _box.max.y - _box.min.y < 0.7) return null;
+  const r = Math.max(_box.max.x - _box.min.x, _box.max.z - _box.min.z) / 2;
+  return r < 0.35 ? null : { x: (_box.min.x + _box.max.x) / 2, z: (_box.min.z + _box.max.z) / 2, r: Math.min(3.2, r) };
+}
 const rect = (r) => [r.x0, r.x1, r.z0, r.z1];
 // 값에 따른 반응 단계(pads.js·audio.js와 같은 금): $1,000 미만 0, $4,000 미만 1, 그 위 2
 const TIER_SHAKE = [0.4, 0.5, 0.6];
@@ -387,6 +400,9 @@ export class Game {
     this.tweens = new Tweens();
     this.particles = new Particles(this.scene);
     this.ripples = new Ripples(this.scene);
+    // 걷기를 대신 맡은 것(setPilot)과, 그리기 직전에 부르는 것들(바다의 물고기 묶음 등)
+    this.pilot = null;
+    this.drawHooks = [];
     this.audio = new Sound();
     this.ui = new UI(this);
     this.input = new Input(canvas, this.ui);
@@ -533,6 +549,10 @@ export class Game {
     this.world = buildWorld(this);
     // 시간대(render/mood.js): 단계의 문을 열 때마다 하루가 흘러간다
     this.mood = new Mood(this);
+    this.life = aside(() => new Life(this));
+    this.juice = aside(() => new Juice(this));
+    wireLamps(this);
+    Survivor.onStep = (root, phase, size) => this.life.step(root, phase, size);
     // 화면 밖 거르기가 그림자가 떨어지는 자리까지 보도록 해 방향을 알려 준다(fx.js)
     setShadowDir(this.world.sunOffset);
     tunaMaterials(this.world.env);
@@ -837,13 +857,60 @@ export class Game {
     return m;
   }
 
+  // 새로 선 것이 튀어나온다. 덩치 있는 것은 위로 쭉 뽑혔다가 쿵 눌리고(먼지·고리) 출렁이며 자리를 잡고, 작은 것은 통 튄다.
+  // 그림만 다르다: 걸리는 시간과 마지막 크기는 같다
   popIn(obj, dur = 0.6) {
     const s = obj.scale.clone();
+    const big = !this.ui.headless && heft(obj);
     obj.scale.setScalar(0.01);
+    if (!big) {
+      this.tweens.animate(dur, (k) => {
+        const q = Math.max(0.01, k);
+        obj.scale.set(s.x * q, s.y * q, s.z * q);
+      }, { ease: ease.outBack });
+      return;
+    }
+    const HIT = 0.3;
+    let down = false;
     this.tweens.animate(dur, (k) => {
-      const q = Math.max(0.01, k);
-      obj.scale.set(s.x * q, s.y * q, s.z * q);
-    }, { ease: ease.outBack });
+      let y = 1;
+      let w = 1;
+      if (k < HIT) {
+        const q = ease.outCubic(k / HIT);
+        y = 0.01 + 1.29 * q;
+        w = 0.01 + 0.77 * q;
+      } else if (k < 1) {
+        const u = (k - HIT) / (1 - HIT);
+        const d = Math.exp(-3.6 * u) * Math.cos(u * 10) * (1 - u * u);
+        y = 1 + 0.3 * d;
+        w = 1 - 0.22 * d;
+        if (!down && u > 0.1) {
+          down = true;
+          this.juice.land(big.x, big.z, big.r);
+        }
+      }
+      obj.scale.set(s.x * w, s.y * y, s.z * w);
+    });
+  }
+
+  // 지금 흐를 곡: 배·놀이기구가 정하면(pilot.theme() → [곡, 열기]) 그것, 아니면 지금 단계의 곡.
+  // 대왕 참치·대왕 고래·금빛 물결이 와 있는 동안은 북이 붙는다
+  playTheme() {
+    const own = this.pilot && this.pilot.theme && this.pilot.theme();
+    if (own) {
+      this.audio.setTheme(own[0], own[1] || 0);
+      return;
+    }
+    const name = this.modArr.length ? 'park' : this.kingdom ? 'kingdom' : this.market ? 'market' : 'camp';
+    const hot = (this.whale && this.whale.busy()) || (this.giant && this.giant.active);
+    this.audio.setTheme(name, hot ? 0.9 : this.tide && this.tide.active ? 0.5 : 0);
+  }
+
+  // 한 방의 무게: 짧은 멈칫(그림 프레임에서만)과 화면이 살짝 다가갔다 돌아오는 것
+  punch(stop = 0.05, push = 0.02) {
+    if (this.ui.headless || this.reduceMotion) return;
+    if (stop) this.hitstop = Math.max(this.hitstop || 0, stop);
+    this.push = Math.max(this.push || 0, push);
   }
 
   // 키만 0에서 자란다(부두 바닥처럼 납작하고 넓은 것: popIn처럼 사방으로 커지면 옆 바닥을 덮으며 튄다)
@@ -856,6 +923,7 @@ export class Game {
   splash(x, z, size = 1) {
     this.particles.emit(_v.set(x, 0.05, z), { count: Math.round(16 * size), colors: ['#ffffff', '#e3f7fb', '#a8e6f0'], speed: 2.2 * size, up: 4.6 * size, size: 0.1, life: 0.8, gravity: -11, drag: 0.6, floor: -0.05 });
     this.ripples.spawn(x, z, 1.7 * size, 1.0);
+    this.juice.spray(x, z, size);
     this.audio.splash(Math.min(1.4, size), x, z);
   }
 
@@ -1318,10 +1386,9 @@ export class Game {
     this.recNow = undefined;
     // 사기 전의 마디(산 뒤에 재면 이미 다음 마디라, 마디가 넘어간 순간을 알 수 없다)
     const stepWas = this.stepNow();
-    this.unlocked.add(id);
-    this.unlockLog.push({ id, time: Math.round(this.stats.time) });
-    if (animate) this.boughtAt.set(id, this.stats.time);
-    this.applyUnlock(id, animate);
+    this.addUnlock(id, animate);
+    // 묶여 오는 것(config.js in)까지 세운 뒤에 알림·흔들림·저장을 한 번만 한다
+    this.grantBundled(animate);
     this.ejectFromObstacles(this.player);
     for (const h of this.helpers) this.ejectFromObstacles(h);
     const def = UNLOCKS.find((d) => d.id === id);
@@ -1340,9 +1407,7 @@ export class Game {
     if (animate && def) {
       // 설명은 패드 위에서 이미 읽었다: 제목만 띄운다. 사자마자 새로 할 일이 생기는 것과,
       // 고를 것이 여럿 생긴 첫 순간(첫 해금 뒤 패드 셋), 마디를 다 사서 다음 마디가 뜬 순간에만 한 줄을 붙인다.
-      // UNLOCK_SUB 값은 글 또는 판을 보고 고르는 함수(먹이 일꾼: 정어리 배가 있나)
-      const us = UNLOCK_SUB[id];
-      let sub = (typeof us === 'function' ? us(this) : us) || (def && def.sub) || '';
+      let sub = UNLOCK_SUB[id] || (def && def.sub) || '';
       // 'choice'는 이 알림이 실제로 뜰 때 적는다(줄에서 버려지면 다음 기회에)
       let once = null;
       const stepped = fresh > 0 && this.stepNow() !== stepWas;
@@ -1363,6 +1428,36 @@ export class Game {
       if (!this.isFinale(id)) this.ui.toast(door ? `${door.n}단계: ${door.name}!` : `${def.name} 완료!`, sub, '', once);
       this.save();
     }
+  }
+
+  addUnlock(id, animate) {
+    this.unlocked.add(id);
+    this.unlockLog.push({ id, time: Math.round(this.stats.time) });
+    if (animate) this.boughtAt.set(id, this.stats.time);
+    this.applyUnlock(id, animate);
+  }
+
+  // host를 가진 묶음(config.js in: 제 패드가 없는 해금)을 세운다. 몸으로 기대는 선행이 아직 없는 것은 그것이 생기는 해금 때 다시 본다
+  // (차례를 건너뛰어 산 옛 저장). 세운 id들을 돌려준다
+  grantBundled(animate) {
+    const got = [];
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const { def } of this.pads) {
+        if (!def.in || this.unlocked.has(def.id) || !this.unlocked.has(def.in) || !this.reqsMet(def)) continue;
+        this.addUnlock(def.id, animate);
+        got.push(def.id);
+        grew = true;
+      }
+    }
+    return got;
+  }
+
+  // 산 패드 수(묶여 온 해금은 세지 않는다): 해금 칩·메뉴의 '해금 n/전체'
+  boughtCount() {
+    let n = 0;
+    for (const p of this.pads) if (!p.def.in && this.unlocked.has(p.def.id)) n++;
+    return n;
   }
 
   // 사건이 시작하면 화면 위 가운데 배너를 띄운다(ui.banner). 왕실 행차·대왕 고래와 4단계 모듈의 사건도 이곳을 쓴다.
@@ -1519,7 +1614,8 @@ export class Game {
         continue;
       }
       // 놀아서 얻는 해금(by: 'play')은 패드가 없다: 단계 모듈이 플레이어가 해낸 순간 unlock으로 준다
-      if (pad.def.by === 'play') continue;
+      // 묶여 오는 해금(in)도 패드가 없다: 묶인 해금을 살 때 같이 온다
+      if (pad.def.by === 'play' || pad.def.in) continue;
       // 지금 마디의 패드만 뜬다(선행 해금은 앞 마디에 있어 늘 갖췄다. 옛 저장에서 빠진 선행이 있으면 그 패드는 기다린다).
       if (!pad.visible && this.reqsMet(pad.def) && this.stepShown(pad.def)) fresh.push(pad);
     }
@@ -2777,6 +2873,7 @@ export class Game {
   // 한 번 서서 다 받는다. 집는 곳은 섞어 싣기 전에는 손에 든 것과 같은 종류일 때만 집는다.
   // 옮기기는 every초에 하나씩이다(프레임이 every보다 길면 한 프레임에 여럿: 30·60·120fps 모두 초당 약 30개)
   interact(dt) {
+    if (this.pilot) return;
     const p = this.player;
     const c = p.carry;
     const mixed = c.mixed;
@@ -2971,6 +3068,14 @@ export class Game {
   // ───────────── 목표 안내 ─────────────
   // dt: 지난 프레임 길이(진행 중이 아니면 0 → 힌트 시계가 멈춘다)
   updateGoal(t, dt = 0) {
+    // 배·놀이기구를 모는 동안은 그쪽이 띠와 화살표를 쓴다
+    if (this.pilot && this.pilot.goal) {
+      this.goalPad = null;
+      this.arrow.visible = false;
+      this.pointer.visible = false;
+      this.pilot.goal(t, dt);
+      return;
+    }
     let text = '';
     // 문구가 바뀌어도 같은 단계면 띠가 다시 튀어나오지 않게 하는 열쇠(금액은 넣지 않는다)
     let stage = '';
@@ -3213,7 +3318,7 @@ export class Game {
     // 할 일 줄은 큰 글씨 첫 안내·엿보기·카드가 없을 때만(1~3단계에는 줄이 없다)
     this.ui.setTodos(!rest && todos.length && !peek && !TEACH.has(stage) && !anyCardOpen() ? todos : null);
     // 처음 배우는 순간의 안내(튜토리얼, 새 설비의 첫 안내)만 크게 띄운다. 나머지는 얇은 줄 그대로
-    this.ui.setGoal(rest ? '' : text, this.unlocked.size, this.tut >= 4 ? this.unlockTotal() : 0, rest ? 'rest' : stage, !rest && TEACH.has(stage));
+    this.ui.setGoal(rest ? '' : text, this.boughtCount(), this.tut >= 4 ? this.unlockTotal() : 0, rest ? 'rest' : stage, !rest && TEACH.has(stage));
     this.ui.setGoalProgress(rest ? null : ratio);
     // 달리는 시계(튜토리얼 뒤). 축제(1단계 끝)를 지나도 계속 가고, 박람회를 연 뒤에는 기록(전체 시간)에서 멈춘다.
     // 3단계 왕국을 열면 다시 간다(대관식까지의 시간), 대관식을 열면 거기서 멈춘다
@@ -3467,7 +3572,7 @@ export class Game {
     let done = 0;
     for (const st of STAGES) if (this.stageDone(st.n)) done = st.n;
     let n = 0;
-    for (const st of STAGES) if (st.n <= done + 1 && STAGE_READY[st.n]) n += STAGE_IDS[st.n].size;
+    for (const st of STAGES) if (st.n <= done + 1 && STAGE_READY[st.n]) n += STAGE_PADS[st.n];
     return n;
   }
 
@@ -3746,13 +3851,13 @@ export class Game {
     return pad ? { at: [pad.x, pad.z], text: `${line} ← 먼저 ${pad.def.name}` } : null;
   }
 
-  // 계획 화면이 읽는 해금 표: UNLOCKS 한 줄에 한 칸, 배열 순서(= 마디 순서) 그대로. 보이는지·살 수 있는지는 지금 바닥의 패드 그대로.
+  // 계획 화면이 읽는 해금 표: 패드 있는 UNLOCKS 한 줄에 한 칸(묶여 오는 해금은 그 칸의 along에 이름으로), 배열 순서(= 마디 순서) 그대로. 보이는지·살 수 있는지는 지금 바닥의 패드 그대로.
   // missing: 아직 안 산 requires(지금 마디인데 옛 저장이라 선행이 빠진 패드만), lock: 조건(needs)이 남았으면 그 문구.
   // when: 그 해금의 마디가 지금 마디보다 앞(done) · 지금(now) · 바로 다음(next) · 그 뒤(later)
   treeState() {
     const rec = this.tut >= 4 && !this.allBuilt() ? this.recPad() : null;
     const now = this.stepNow();
-    return this.pads.map((p) => {
+    return this.pads.filter((p) => !p.def.in).map((p) => {
       const d = p.def;
       const owned = this.unlocked.has(d.id);
       const visible = !owned && p.visible && this.reqsMet(d);
@@ -3775,6 +3880,8 @@ export class Game {
         missing: owned || visible || when !== 'now' ? [] : d.requires.filter((r) => !this.unlocked.has(r)),
         // 돈이 아니라 놀아서 얻는 해금(바닥 패드가 없다)
         play: d.by === 'play',
+        // 이 칸을 사면 같이 오는 설비 이름
+        along: (BUNDLES[d.id] || []).map((id) => this.padById.get(id).def.name),
         lock: !owned && d.needs && !open && visible ? this.needsText(d) : null,
         // 조건이 남은 단계 끝: 무엇부터 하면 되는지 한 줄(목표 띠·패드 말풍선과 같은 말)
         hint: !owned && d.needs && !open && visible ? this.needsLine(d) : null,
@@ -3997,6 +4104,89 @@ export class Game {
     if (snap) this.camZoom = this.camNear ? CAMERA.near : 1;
   }
 
+  // ── 조종(pilot) ──
+  // 배를 몰거나 놀이기구를 타는 동안 걷기를 대신 맡는 것(sail.js·rides.js). 한 번에 하나이고, 없으면 null이다.
+  //   drive(dt, t, iv)       걷기 대신 몸을 움직인다. player.x·z·vx·vz·speed·root까지 맞춘다
+  //   camera(dt, snap)       이번 프레임의 화면 { x, y?, z, yaw?, pitch?, zoom?, rate?, zoomRate?, eye?, look?, fov?, roll? }.
+  //                          eye·look(Vector3)이 있으면 그 자리에서 그쪽을 보는 자유 화면으로 0.7초에 걸쳐 섞는다
+  //   goal(t, dt)            목표 띠·화살표를 대신 쓴다(부르는 동안 캠프 안내는 쉰다)
+  //   bot(dt)                봇의 손: input.override를 정한다
+  //   quiet                  true면 캠프의 말풍선·떠오르는 숫자·딱지를 감춘다(ui.js. 열쇠가 'sail'로 시작하는 말풍선은 보인다)
+  setPilot(p) {
+    if (this.pilot === p) return;
+    this.pilot = p || null;
+    document.body.classList.toggle('piloting', !!p);
+    if (!p) {
+      const q = this.player;
+      q.vx = q.vz = q.speed = 0;
+      if (q.sled) q.updateSled(true);
+      this.idleT = 0;
+    }
+  }
+
+  pilotCamera(dt, shot, snap) {
+    const view = this.view;
+    const slide = (rate) => (snap ? 1 : 1 - Math.exp(-dt * rate));
+    _v.set(shot.x, shot.y ?? DECK_Y, shot.z);
+    this.camTarget.lerp(_v, slide(shot.rate ?? 5));
+    const pitch = shot.pitch ?? view.pitch;
+    const P = this.pilotView || (this.pilotView = { yaw: CAMERA.yaw, pitch: view.pitch });
+    const kz = slide(shot.zoomRate ?? 2);
+    this.camZoom += ((shot.zoom ?? 1) - this.camZoom) * kz;
+    P.pitch += (pitch - P.pitch) * kz;
+    P.yaw += ((shot.yaw ?? CAMERA.yaw) - P.yaw) * kz;
+    this.shake = Math.max(0, (this.shake || 0) - dt * 1.4);
+    const sk = this.reduceMotion ? 0 : this.shake * this.shake;
+    const dist = this.camDist * this.camZoom;
+    const cp = Math.cos(P.pitch);
+    const T = this.camTarget;
+    this.camera.position.set(T.x + Math.sin(P.yaw) * cp * dist, T.y + Math.sin(P.pitch) * dist, T.z + Math.cos(P.yaw) * cp * dist);
+    _v3.copy(T);
+    if (sk > 0) {
+      const ox = Math.sin(this.t * 61) * sk * 0.5;
+      const oy = Math.sin(this.t * 47 + 1) * sk * 0.35;
+      this.camera.position.x += ox;
+      this.camera.position.y += oy;
+      _v3.x += ox;
+      _v3.y += oy;
+    }
+    this.camera.lookAt(_v3);
+    const sun = this.world.sun;
+    _v2.copy(T).addScaledVector(this.camForward, view.sunAhead);
+    sun.position.copy(_v2).add(this.world.sunOffset);
+    sun.target.position.copy(_v2);
+    this.eyeView(dt, shot.eye ? shot : null, snap);
+  }
+
+  // 자유 화면(놀이기구에서 보는 풍경)을 보통 화면과 섞는다. 끝나면 마지막 자리에서 보통 화면으로 미끄러져 돌아온다
+  eyeView(dt, shot, snap) {
+    const E = this.eye || (this.eye = { k: 0, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: CAMERA.fov });
+    if (!shot && E.k <= 0) return;
+    E.k = snap ? (shot ? 1 : 0) : Math.max(0, Math.min(1, E.k + (shot ? dt : -dt) / 0.7));
+    const cam = this.camera;
+    if (shot) {
+      const { position: p0, quaternion: q0 } = cam;
+      _v2.copy(p0);
+      _q.copy(q0);
+      cam.position.copy(shot.eye);
+      cam.lookAt(shot.look);
+      if (shot.roll) cam.rotateZ(shot.roll);
+      E.pos.copy(cam.position);
+      E.quat.copy(cam.quaternion);
+      E.fov = shot.fov ?? CAMERA.fov;
+      cam.position.copy(_v2);
+      cam.quaternion.copy(_q);
+    }
+    const e = E.k * E.k * (3 - 2 * E.k);
+    cam.position.lerp(E.pos, e);
+    cam.quaternion.slerp(E.quat, e);
+    const fov = CAMERA.fov + (E.fov - CAMERA.fov) * e;
+    if (Math.abs(cam.fov - fov) > 0.01) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+  }
+
   updateCamera(dt, snap = false) {
     if (this.debugCam) {
       const d = this.debugCam;
@@ -4009,6 +4199,12 @@ export class Game {
       sun.target.position.copy(this.camTarget);
       return;
     }
+    const shot = this.pilot && this.pilot.camera && this.pilot.camera(dt, snap);
+    if (shot) {
+      this.pilotCamera(dt, shot, snap);
+      return;
+    }
+    this.pilotView = null;
     // 세로 화면은 더 넓고 높게(camView): 기울기·앞당김·과녁 범위가 화면비를 따른다
     const view = this.view;
     const b = view.bounds;
@@ -4093,7 +4289,8 @@ export class Game {
     this.camZoom = snap ? zt : this.camZoom + (zt - this.camZoom) * (1 - Math.exp(-dt * 6));
     let yaw = CAMERA.yaw;
     let pitch = view.pitch;
-    let dist = this.camDist * this.camZoom;
+    if (this.push > 0) this.push = this.push < 0.0004 ? 0 : this.push * Math.exp(-dt * 7);
+    let dist = this.camDist * this.camZoom * (1 - (this.push || 0));
     let tx = this.camTarget.x;
     let tz = this.camTarget.z;
     if (this.titleK > 0) {
@@ -4125,6 +4322,7 @@ export class Game {
     _v2.copy(_v).addScaledVector(this.camForward, view.sunAhead);
     sun.position.copy(_v2).add(this.world.sunOffset);
     sun.target.position.copy(_v2);
+    this.eyeView(dt, null, snap);
   }
 
   update(dt) {
@@ -4139,12 +4337,15 @@ export class Game {
         this.autopilot.update(dt);
       }
       const iv = this.input.get();
+      this.tap = this.input.takeTap();
       // 손을 놓고 있던 시간(오래 가만히 있으면 할 일을 알려 준다)
       this.idleT = iv.x || iv.y ? 0 : this.idleT + dt;
       this.updatePresence(dt, iv);
-      this.player.update(dt, t, iv);
+      if (this.pilot) this.pilot.drive(dt, t, iv);
+      else this.player.update(dt, t, iv);
       // 멀리서 나는 소리(레이저, 손님, 그릴)는 플레이어와의 거리만큼 작아진다
       this.audio.listen(this.player.x, this.player.z);
+      this.playTheme();
       // 대왕 참치는 튜토리얼이 끝난 뒤에만 다가온다(로봇팔은 튜토리얼 뒤에 산다: 불러온 판의 첫 프레임에도 맞게)
       if (this.giant && this.tut >= 4) this.giant.update(dt, t);
       this.harpoon.update(dt, t);
@@ -4236,7 +4437,7 @@ export class Game {
       const goal = bot.goal;
       // 강화 패드도 같이 고른다(allPads)
       for (const p of this.allPads) {
-        if (!p.visible || p.done) continue;
+        if (!p.visible || p.done || this.pilot) continue;
         const d = (p.x - px) ** 2 + (p.z - pz) ** 2;
         if (d < nameD) {
           nameD = d;
@@ -4328,6 +4529,8 @@ export class Game {
     this.particles.update(dt);
     this.ripples.update(dt);
     this.updateCamera(dt);
+    this.life.update(dt, t);
+    this.juice.update();
     this.updateGoal(t, live ? dt : 0);
     this.ui.setMoney(this.money, dt);
   }
@@ -4350,6 +4553,7 @@ export class Game {
     this.hookBatch.update();
     this.buttonBatch.update();
     this.pennantLayers.update();
+    for (const f of this.drawHooks) f();
     // 가장 낮은 화질 단계에서는 그림자 맵을 두 프레임에 한 번만 다시 그린다(lowestTier)
     if (this.lowGeo) this.renderer.shadowMap.needsUpdate = (this.shadowTick = (this.shadowTick + 1) & 1) === 1;
     if (this.post) this.post.render(dt);
@@ -4903,6 +5107,8 @@ export class Game {
       }
       waiting = rest;
     }
+    // 5.0에서 묶인 해금: host를 이미 산 판에는 같이 오는 것을 세워 준다
+    this.grantBundled(false);
     this.restoring = null;
     // 축제 조건 면제: v2에서 황금 레이저까지 산 판만. v3는 저장된 값 그대로(true일 때만).
     // 패드를 다시 띄우기 전에 정한다(면제받은 판의 축제 패드는 요리 마당 없이도 보인다: reqsMet)
@@ -4920,9 +5126,17 @@ export class Game {
     // 접은 판은 옛 4~6단계에서 보낸 시간이 남아 있어 run.legacy로 표시한다.
     this.run.legacy = sameRules && !fold ? !run || !validRunId(run.id) || !!run.legacy : true;
     for (const p of this.pads) {
-      if (this.unlocked.has(p.def.id) || p.def.by === 'play') continue;
+      if (p.def.by === 'play' || (this.unlocked.has(p.def.id) && !p.def.in)) continue;
       const v = d.paid && typeof d.paid === 'object' ? saveNum(d.paid[p.def.id]) : NaN;
       if (!(v > 0)) continue;
+      // 다른 해금에 묶여 패드가 없어진 것: 나눠 낸 돈은 돌려준다
+      if (p.def.in) {
+        if (v <= MONEY_MAX) {
+          this.money = Math.min(MONEY_MAX, this.money + Math.floor(v));
+          this.ui.shown = this.money;
+        }
+        continue;
+      }
       p.paid = Math.min(p.def.cost - 1, v);
       // 끝 패드의 25%칸(pads.js finaleStep): 불러온 몫까지는 이미 지난 칸이다(모듈은 finaleStepOf로 꾸밈을 다시 세운다)
       if (p.def.needs) p.fstep = Math.min(3, Math.floor((4 * p.paid) / p.def.cost));

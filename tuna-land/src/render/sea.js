@@ -95,7 +95,7 @@ export function seaPattern() {
 
 // ── 물결 높이 ──
 // 잔물결은 어디나, 너울(uSwell)은 난바다(z < -30)에만 인다. 셰이더와 seaHeight가 같은 식이다
-const WAVES = [
+export const WAVES = [
   // 방향 x, z / 파수 / 빠르기 / 몫
   [0.35, 0.94, 0.27, 1.05, 1.0],
   [-0.75, 0.66, 0.43, 1.4, 0.55],
@@ -209,8 +209,9 @@ void main() {
   float tw = texture2D(uPat, p * 0.63 + t * vec2(0.03, 0.022)).b * texture2D(uPat, p.yx * 0.47 - t * vec2(0.026, 0.031)).b;
   col += uSunCol * smoothstep(0.50, 0.62, tw) * 0.55 * pow(nh, 14.0);
   // 파도 마루의 흰 물결(너울이 있을 때만)
-  float cap = smoothstep(0.62, 1.05, vSlope.z / max(0.2, uSwell) + (c.b - 0.5) * 0.9) * smoothstep(0.1, 0.4, uSwell);
-  col = mix(col, uFoam, cap * smoothstep(0.34, 0.1, w1) * 0.8);
+  // 그물눈이 통째로 드러나면 벌집처럼 보여 물고기를 이긴다: 잔무늬로 끊어 옅은 조각만 남긴다
+  float cap = smoothstep(0.7, 1.15, vSlope.z / max(0.2, uSwell) + (c.b - 0.5) * 0.9) * smoothstep(0.1, 0.4, uSwell);
+  col = mix(col, uFoam, cap * smoothstep(0.26, 0.05, w1) * smoothstep(0.46, 0.68, b.b * 0.35 + c.b * 0.65) * 0.5);
   // 물가: 밀려왔다 빠지는 흰 거품 + 그물처럼 풀어지는 거품
   float wob = (b.b - 0.5) * 0.55 + (c.b - 0.5) * 0.3;
   float swash = 0.16 + 0.12 * sin(t * 0.9 + a.b * 5.0);
@@ -274,7 +275,7 @@ export function makeSea({ sdfTex, rect, shore, sunDir }) {
     mesh,
     mat,
     bed,
-    setMood(c, flash) {
+    setMood(c, flash, au = 0) {
       u.uDeep.value.setRGB(...c.deep);
       u.uMid.value.setRGB(...c.mid);
       u.uShallow.value.setRGB(...c.shallow);
@@ -284,7 +285,7 @@ export function makeSea({ sdfTex, rect, shore, sunDir }) {
       u.uTop.value.setRGB(...c.high);
       u.uLow.value.setRGB(...c.low);
       u.uSunDir.value.set(...c.dir).normalize();
-      u.uAurora.value = c.aurora[0];
+      u.uAurora.value = au;
       SWELL = u.uSwell.value = c.swell[0];
     },
     // 물결 시각. 물 면은 카메라를 따라 격자 칸만큼 옮겨 어디로 나가도 끝이 보이지 않는다
@@ -389,7 +390,7 @@ export function makeSky() {
     const fwd = new THREE.Vector3();
     return {
       mesh,
-      setMood(c, flash) {
+      setMood(c, flash, au = 0) {
         const f = 1 + flash * 2.5;
         u.uTop.value.setRGB(c.top[0] * f, c.top[1] * f, c.top[2] * f);
         u.uHigh.value.setRGB(c.high[0] * f, c.high[1] * f, c.high[2] * f);
@@ -398,7 +399,7 @@ export function makeSky() {
         u.uSunDir.value.set(...c.dir).normalize();
         const k = Math.min(1.4, c.sunI[0] / 2.4);
         u.uSunCol.value.setRGB(c.sun[0] * k, c.sun[1] * k, c.sun[2] * k);
-        u.uAurora.value = c.aurora[0];
+        u.uAurora.value = au;
         u.uStars.value = c.stars[0];
         u.uCloud.value = Math.max(0, 1 - c.aurora[0]);
       },

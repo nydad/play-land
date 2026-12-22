@@ -6,7 +6,6 @@
 // route: 해금 이름 목록(?bot=full&route=armA,expand1,…). 주면 그 순서로만 산다(이미 산 것은 건너뛴다, 다 사면 더 안 산다)
 import { HARPOONS, ECON, LAYOUT, UNLOCKS, MARKET, HARBOR, KINGDOM, RECOMMEND, zoneCenter, islandOn, inZone, stageOf } from './config.js';
 // 정해 둔 해금은 짝이 되는 해금 바로 뒤에 산다(나눔 일꾼 ← 3번 레이저, 캠프 조 승진 ← 항구 크레인, 시장 조 승진 ← 가두리 1호). 순수 자료 조각이라 바로 부른다
-import { RECOMMEND_CORE6 } from './config/core6.js';
 import { NavGrid } from './navgrid.js';
 
 const MODES = ['full', 'lazy', 'idle'];
@@ -159,14 +158,7 @@ export class Autopilot {
         console.warn(`봇 순서: '${id}'가 아직 안 보여요(${g.missingReqs(pd.def).join(', ')} 먼저). 그동안 가장 싼 패드부터 사요`);
       }
     }
-    // 정해 둔 해금(RECOMMEND_CORE6)은 짝이 되는 해금 바로 뒤에 산다: 그 해금이 같은 마디에 떠 있고 아직 안 샀으면 미루고, 산 뒤에는
-    // 맨 앞에 둔다(패드값이 바뀌어도 나눔 일꾼을 3번 레이저 뒤에 사게)
-    const after = (pd) => RECOMMEND_CORE6[pd.def.id];
-    const later = (pd) => {
-      const q = after(pd) ? g.padById.get(after(pd)) : null;
-      return !!q && q.visible && !q.done;
-    };
-    const list = g.pads.filter((pd) => open(pd) && !later(pd)).sort((a, b) => (after(b) ? 1 : 0) - (after(a) ? 1 : 0) || a.remaining - b.remaining);
+    const list = g.pads.filter(open).sort((a, b) => a.remaining - b.remaining);
     // 4단계 해금은 추천 차례(RECOMMEND: 바닥의 '추천' 띠와 같다)대로 하나씩 산다: 뜬 것 가운데 차례가 가장
     // 앞선 하나만 후보다(돈이 모자라도 더 싼 뒤 차례를 먼저 사지 않는다). 1~3단계 해금은 가장 싼 것부터
     const late = list.filter((pd) => stageOf(pd.def.id) >= 4);
@@ -950,6 +942,14 @@ export class Autopilot {
 
   update(dt) {
     const g = this.game;
+    // 배·놀이기구는 제 손으로 몬다
+    if (g.pilot) {
+      this.goal = null;
+      this.path = null;
+      this.pathT = 0;
+      if (g.pilot.bot) g.pilot.bot(dt);
+      return;
+    }
     const p = g.player;
     // 섬이 솟으면 섬까지, 4단계 문 뒤(모듈이 지어지면) 새 부두까지 덮는 격자로 새로 짓는다
     if (!this.nav || this.nav.island !== islandOn() || this.nav.late !== g.modList().length > 0) this.nav = new NavGrid(g);

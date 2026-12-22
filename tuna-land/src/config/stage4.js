@@ -4,7 +4,7 @@
 import { GAME_NAME } from '../brand.js';
 
 // 3단계 끝(대관식) 마디. config.js와 맞는지 tests/tree.mjs가 본다
-export const STAGE3_LAST = 28;
+export const STAGE3_LAST = 23;
 const S = (k) => STAGE3_LAST + k;
 
 // 공원 터: 캠프 남쪽(요리 마당 울타리 z 14.5 너머). 출항 뒤부터 땅을 고르고, 첫 바다 친구가 오면 울타리 토막(gate)을 걷어 걸어 들어간다.

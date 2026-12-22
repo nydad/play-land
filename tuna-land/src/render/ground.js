@@ -10,6 +10,12 @@ float gN(vec2 p) {
   vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(gH(i), gH(i + vec2(1.0, 0.0)), f.x), mix(gH(i + vec2(0.0, 1.0)), gH(i + 1.0), f.x), f.y);
 }
+// 잡음의 기울기(값은 gN과 같은 잡음). 옆자리를 두 번 더 재지 않고 한 번에 얻는다
+vec2 gNd(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f); vec2 du = 6.0 * f * (1.0 - f);
+  float a = gH(i); float b = gH(i + vec2(1.0, 0.0)); float c = gH(i + vec2(0.0, 1.0)); float d = gH(i + 1.0);
+  return du * vec2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x));
+}
 // 칸 안의 자리 e(0~1)에서 테두리까지의 거리로 줄눈을 긋는다. x: 줄눈, y·z: 모서리 기울기
 vec3 gSeam(vec2 e, vec2 size, float w, float bevel) {
   vec2 q = min(e, 1.0 - e) * size;
@@ -35,7 +41,7 @@ const STYLES = {
     float h2 = gH(id + 8.3);
     vec3 wood = mix(vec3(0.545, 0.315, 0.175), vec3(0.735, 0.475, 0.275), h1);
     wood = mix(wood, vec3(0.62, 0.45, 0.33), step(0.82, h2) * 0.8);
-    float grain = gN(vec2(gw.x * 1.5 + h1 * 37.0, gw.y * 34.0 + h2 * 11.0)) * 0.6 + gN(vec2(gw.x * 4.0 + h2 * 17.0, gw.y * 80.0)) * 0.4;
+    float grain = gN(vec2(gw.x * 1.5 + h1 * 37.0, gw.y * 34.0 + h2 * 11.0)) * 0.6 + (uMood[6].x > 0.5 ? 0.2 : gN(vec2(gw.x * 4.0 + h2 * 17.0, gw.y * 80.0)) * 0.4);
     // 옹이
     vec2 kn = vec2((e.x - 0.2 - 0.6 * h2) * len, (e.y - 0.5) * 0.46);
     float kr = length(kn * vec2(1.0, 1.7));
@@ -148,8 +154,9 @@ vec2 gTilt; float gAlpha; vec3 gColor; float gRough;`,
   // 캔버스의 큰 얼룩은 밝기로만 얹고, 가장자리로 갈수록 눈가루가 쌓인다
   vec4 gm = texture2D(map, vMapUv);
   gColor *= mix(0.86, 1.14, smoothstep(0.32, 0.62, dot(gm.rgb, vec3(0.333))));
-  float gSnow = smoothstep(0.42, 0.78, gN(gw * 1.7) * 0.55 + gN(gw * 6.0) * 0.25 + (1.0 - gm.a) * 0.85);
-  gSnow *= smoothstep(1.0, 0.75, gm.a) * 0.9;
+  // 가장자리에서 먼 안쪽(대부분)은 눈가루가 없으니 셈도 하지 않는다
+  float gSnow = 0.0;
+  if (gm.a < 0.999) gSnow = smoothstep(0.42, 0.78, gN(gw * 1.7) * 0.55 + gN(gw * 6.0) * 0.25 + (1.0 - gm.a) * 0.85) * smoothstep(1.0, 0.75, gm.a) * 0.9;
   gColor = mix(gColor, vec3(0.80, 0.85, 0.93), gSnow);
   gRough = mix(gRough, 0.95, gSnow);
   gTilt *= 1.0 - gSnow;
@@ -179,16 +186,14 @@ export function dressSnow(mat) {
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-  {
-    vec2 gq = vec2(gw.x * 0.95 + gw.y * 0.3, gw.y * 2.7 - gw.x * 0.55);
-    float g0 = gN(gq);
-    vec2 gd = vec2(gN(gq + vec2(0.12, 0.0)) - g0, gN(gq + vec2(0.0, 0.12)) - g0);
+  if (uMood[6].x < 0.5) {
+    vec2 gd = gNd(vec2(gw.x * 0.95 + gw.y * 0.3, gw.y * 2.7 - gw.x * 0.55)) * 0.12;
     normal = normalize(normal - (viewMatrix * vec4(gd.x, 0.0, gd.y, 0.0)).xyz * 1.15 * gUp);
   }`,
       )
       .replace(
         '#include <opaque_fragment>',
-        `{
+        `if (uMood[6].x < 0.5) {
     // 알갱이마다 제 면이 있다: 해와 눈길 사이의 방향을 스치는 것만 반짝인다
     vec2 gc = gw * 17.0;
     vec2 gi = floor(gc);

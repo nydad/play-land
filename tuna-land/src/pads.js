@@ -264,6 +264,12 @@ export class Pad {
     g.particles.emit(_p, { count: [50, 90, 140][tier], colors: ['#ef5a3c', '#f6c344', '#3a8ad6', '#4fd17c', '#ffffff', '#ff8fb1'], speed: 5 + tier * 0.6, up: 7 + tier * 0.8, size: 0.13, life: 1.6, gravity: -9, drag: 1.2, flat: true, floor: DECK_Y + 0.02 });
     // 축제·박람회는 팡파르가 맡는다(둘이 같은 음으로 겹치면 첫 소절이 더듬거린다)
     if (!g.isFinale(this.def.id)) g.audio.unlock(tier);
+    // 산 순간: 패드에서 빛기둥이 솟고 고리가 퍼지며 잠깐 멈칫한다. 물건이 쿵 내려앉는 것은 popIn이 잇는다
+    g.juice.pillar(this.x, DECK_Y, this.z, { r: 0.8 + tier * 0.25, h: 4 + tier * 1.6, dur: 0.6 + tier * 0.12 });
+    g.juice.glow(this.x, DECK_Y, this.z, 2.2 + tier * 0.8, '#ffc94a', { dur: 0.5 });
+    g.juice.ring(this.x, DECK_Y, this.z, 2.4 + tier, '#fff1c2', { dur: 0.6, add: 1 });
+    g.life.ping();
+    g.punch(tier ? 0.09 : 0.06, 0.02 + tier * 0.012);
     g.unlock(this.def.id, true);
   }
 }

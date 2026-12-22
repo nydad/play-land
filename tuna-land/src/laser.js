@@ -176,6 +176,8 @@ export class LaserStation {
           g.audio.zap(this.x, this.z);
           g.audio.chop(this.x, this.z);
           _p.set(this.x, RING_Y, this.z);
+          g.juice.star(this.x, RING_Y, this.z, 0.9, this.fish.userData.gold ? '#ffd66b' : '#d9b8ff', { dur: 0.16, a: 0.8 });
+          g.juice.glow(this.x, DECK_Y, this.z, 1.9, this.fish.userData.gold ? '#ffb52e' : '#a46bff', { dur: 0.22, a: 0.5 });
           g.particles.emit(_p, { count: 12, colors: ['#e9d4ff', '#b78bff', '#ffffff'], speed: 3.6, up: 1.6, size: 0.05, life: 0.35, gravity: -5 });
           g.particles.emit(_p, { count: 5, colors: ['#ff8f6b', '#ffb184'], speed: 2, up: 1.5, size: 0.07, life: 0.5 });
           if (this.cuts >= n) {

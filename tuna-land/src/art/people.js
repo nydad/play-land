@@ -134,7 +134,7 @@ export class People {
   }
 
   // fresh는 Game.render에서 장면 행렬을 갱신했음을 뜻한다(SurvivorBatch.update). for-in으로 순회해 프레임마다 Object.values 배열을 만들지 않는다.
-  // party.js의 batch()와 festival.js의 festBatch()가 묶음을 더하므로 batches를 직접 돈다.
+  // 묶음은 나중에 더해질 수 있어 batches를 직접 돈다.
   update(fresh = false) {
     const B = this.batches;
     for (const k in B) B[k].update(fresh);

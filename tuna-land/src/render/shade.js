@@ -18,8 +18,9 @@ export const M_FOG = 8; //   rgb: 안개 색, w: 가장 짙을 때
 export const M_FOGR = 12; // x: 시작 거리, y: 끝 거리, z: 빛을 안 받는 재질(표식)의 밝기, w: 켠 등불 수
 export const M_SHADE = 16; // rgb: 그늘에 섞는 색, w: 세기
 export const M_SUN = 20; //  xyz: 해 방향(월드), w: 눈 반짝임 세기
+export const M_LITE = 24; //  x: 1이면 가벼운 그림(가장 낮은 화질: 구름 그늘·눈의 잔결과 반짝임을 뺀다)
 export const M_LAMP = 32; // 등불 여덟: xyz 자리, w 세기
-export const M_LAMPC = 32 + LAMPS * 4; // 등불 색 rgb, w 반경
+export const M_LAMPC = 32 + LAMPS * 4; // 등불 색 rgb, w 1/반경²(나눗셈과 제곱근을 픽셀마다 하지 않게 미리 셈해 둔다)
 
 const PARS = /* glsl */ `uniform vec4 uMood[${SLOTS}];
 float moodCloud(vec2 p) {
@@ -71,22 +72,22 @@ export function installShade() {
     mRim = mRim * mRim * mRim * (0.35 + 0.65 * saturate(geometryNormal.y * 0.8 + 0.4 - geometryNormal.x * 0.35));
     reflectedLight.indirectDiffuse += (diffuseColor.rgb * 0.75 + 0.06) * uMood[1].rgb * (mRim * uMood[1].w);
     // 그늘 쪽으로 돌아선 면에 하늘빛을 조금 더한다(까맣게 죽지 않게)
-    vec3 mSun = normalize((viewMatrix * vec4(uMood[5].xyz, 0.0)).xyz + vec3(0.0, 1e-4, 0.0));
-    reflectedLight.indirectDiffuse += diffuseColor.rgb * uMood[4].rgb * uMood[4].w * (1.0 - smoothstep(-0.3, 0.5, dot(geometryNormal, mSun)));
+    vec3 mNw = geometryNormal * mat3(viewMatrix);
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * uMood[4].rgb * uMood[4].w * (1.0 - smoothstep(-0.3, 0.5, dot(mNw, uMood[5].xyz)));
     totalEmissiveRadiance *= uMood[0].y;
+    // 등불: 픽셀마다 여덟 번 도는 자리라 제곱근 대신 거리의 제곱으로 잦아들게 하고, 방향은 월드에서 바로 견준다
     int mN = int(uMood[3].w);
+    vec3 mGlow = vec3(0.0);
     for (int i = 0; i < ${LAMPS}; i++) {
       if (i >= mN) break;
       vec4 mP = uMood[8 + i];
       vec4 mC = uMood[${8 + LAMPS} + i];
       vec3 mL = mP.xyz - mW;
-      float mD = length(mL);
-      float mA = mP.w * (1.0 - smoothstep(mC.w * 0.15, mC.w, mD));
-      if (mA > 0.001) {
-        vec3 mV = normalize((viewMatrix * vec4(mL, 0.0)).xyz);
-        reflectedLight.directDiffuse += diffuseColor.rgb * mC.rgb * mA * (0.35 + 0.65 * saturate(dot(geometryNormal, mV)));
-      }
+      float mD = dot(mL, mL);
+      float mA = saturate(1.0 - mD * mC.w);
+      mGlow += mC.rgb * (mP.w * mA * mA * (0.35 + 0.65 * saturate(dot(mNw, mL) * inversesqrt(mD + 1e-4))));
     }
+    reflectedLight.directDiffuse += diffuseColor.rgb * mGlow;
   }
 #endif`;
   // 안개: 톤 매핑 앞(빛의 세기 그대로)에서 섞는다. 빛을 안 받는 재질은 밤에 스티커처럼 뜨지 않게 밝기도 따라 낮춘다

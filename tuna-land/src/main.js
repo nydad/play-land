@@ -9,10 +9,13 @@ import { initPlanUI } from './treeui.js';
 import { CARD_IDS, buildStageCards, anyCardOpen } from './cards.js';
 import { adminStage, initAdmin, restartForAdmin, buyAdminDoor } from './admin.js';
 import { initPlayLand } from './playland.js';
+import { startVoyage } from './sail.js';
 // 메뉴 설정과 낮은 세로 화면의 완성 카드 간격
 import './css/menu.css';
 // 4단계 딱지·완성 카드 테·할 일 줄
 import './css/stage4.css';
+// 화면 위의 것들에 씌우는 스티커 껍질(크기·자리는 그대로)
+import './css/skin.css';
 
 // 4단계 완성 카드(#finale4)는 단계 조각 자료로 짓는다(1~3단계 카드는 index.html)
 buildStageCards(document.body);
@@ -192,7 +195,7 @@ function toggleMenu(force) {
   if (open) {
     const best = bestTime();
     const best3 = best3Time();
-    $('menu-progress').textContent = `해금 ${game.unlocked.size} / ${game.unlockTotal()} · ${Math.floor(game.stats.time / 60)}분째 장사 중${best !== null ? ` · 최고 기록 ${formatTime(best)}` : ''}`;
+    $('menu-progress').textContent = `해금 ${game.boughtCount()} / ${game.unlockTotal()} · ${Math.floor(game.stats.time / 60)}분째 장사 중${best !== null ? ` · 최고 기록 ${formatTime(best)}` : ''}`;
     if (best3 !== null) addBest3Line($('menu-progress'), `대관식 최고 ${formatTime(best3)}`);
     game.save();
     $('menu-save').textContent = adminRunning ? '관리자 모드에서는 진행이 저장되지 않아요' : game.opts.noSave || game.saveOk === false ? '이 브라우저에서는 저장되지 않아요' : '진행은 이 브라우저에 자동 저장돼요';
@@ -246,7 +249,7 @@ function boot(data) {
   $('btn-start').textContent = restored ? '이어서 장사하기' : '캠프 열기';
   if (restored) {
     // 지난 캠프가 어디까지 왔는지와, 버리고 새로 시작하는 길
-    const chips = [`해금 <b>${game.unlocked.size}</b>/${game.unlockTotal()}`,`<b>$${Math.floor(game.money).toLocaleString('en-US')}</b>`, `<b>${Math.floor(game.stats.time / 60)}</b>분째`];
+    const chips = [`해금 <b>${game.boughtCount()}</b>/${game.unlockTotal()}`,`<b>$${Math.floor(game.money).toLocaleString('en-US')}</b>`, `<b>${Math.floor(game.stats.time / 60)}</b>분째`];
     // 옛 규칙에서 이어 온 캠프는 끝내도 기록이 남지 않는다고 시작 화면에서 알린다
     if (game.run.legacy) chips.push('예전 버전 캠프 · 기록은 새 캠프로');
     $('resume').innerHTML = chips.map((c) => `<span>${c}</span>`).join('');
@@ -552,6 +555,11 @@ async function init() {
       taint();
       fn({ ECON, UNLOCKS });
       for (const p of game.pads) p.redraw();
+    },
+    // 점검용: 4단계 없이 바로 바다로 나간다. sail({ sea, voyage, hearts, friends, ups, bait, deep })
+    sail: (o = {}) => {
+      taint();
+      return startVoyage(game, { sea: 1, voyage: 2, hearts: [0, 0, 0], friends: 0, ups: {}, bait: [0, 0, 0], onHome: (r) => game.addMoney(r.money), ...o });
     },
     // 점검용: cam({x,z,y,dist,yaw,pitch}) 각도는 도 단위, cam(null)로 해제
     cam: (c) => {

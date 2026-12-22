@@ -702,6 +702,26 @@ button:focus-visible {
 .float.tip {
   color: var(--gold);
 }
+/* 작살 겨눔이 딱 맞은 순간 */
+.float.aim {
+  color: #ffd84a;
+  font-size: 30px;
+  -webkit-text-stroke: 4px rgba(120, 50, 10, 0.95);
+  text-shadow: 0 4px 0 rgba(120, 50, 10, 0.6);
+}
+/* 주운 돈이 돈 알약으로 날아간다(ui.js flyMoney) */
+.fly-bill {
+  position: absolute;
+  left: -13px;
+  top: -8px;
+  width: 26px;
+  height: 16px;
+  border-radius: 3px;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%, #d8ffe2 0 26%, transparent 28%), linear-gradient(#4fd17c, #2fae5c);
+  box-shadow: 0 0 0 2px #1d6b3a, 0 3px 0 rgba(8, 40, 22, 0.35);
+  pointer-events: none;
+}
 .float.big {
   font-size: 36px;
 }

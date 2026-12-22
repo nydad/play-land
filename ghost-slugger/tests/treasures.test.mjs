@@ -227,14 +227,14 @@ test('a night always finds a pair, on a new save too, and seldom two she left bo
 })
 test('a fusion is taken like anything else on the road, and a reload in between keeps it', () => {
   let w = road({ seed: 4 })
-  const [k] = toPair(w)
-  Object.assign(k, { loot: { type: 'duo', id: 'willo' } })
-  Object.assign(k.pair, { loot: { type: 'duo', id: 'willo' } })
+  Object.assign(w.belt.loot, { id: 'willo', or: 'gale' })
+  toPair(w)
   w = reload(w)
   for (let f = 0; f < 300 && pairOf(w); f++) onward(w)
   hold(w, 30)
-  assert.deepEqual(w.run.duos, ['willo'])
-  assert.deepEqual(w.run.passed, ['willo'])
+  assert.equal(w.run.duos.length, 1)
+  assert.deepEqual([...w.run.duos, ...w.run.passed].sort(), ['gale', 'willo'])
+  assert.equal(w.run.relics.length, 0)
 })
 
 // ---------- on the road ----------
@@ -242,8 +242,14 @@ for (const char of ROSTER)
   test(char + ' has time to read both, with the coin runner gone', () => {
     for (let stage = 0; stage < 6; stage++) {
       const w = road({ char, stage, seed: 2 })
-      const [a, b] = toPair(w)
-      assert.ok(!w.enemies.some((e) => e.type === 'goldbag'))
+      // left alone the runner is well away by itself, not put out at the last moment
+      let since = 0
+      for (let f = 0; f < 1200 && !pairOf(w); f++) {
+        onward(w)
+        since = w.enemies.some((e) => e.type === 'goldbag' && !e.gone) ? 0 : since + 1
+      }
+      const [a, b] = pairOf(w)
+      assert.ok(since > 24, `S${stage + 1} gone ${since} frames before`)
       const far = a.x - w.player.x
       assert.ok(far > readAhead(w) - 8 && far <= readAhead(w), `S${stage + 1} ${far}`)
       assert.ok(far > 440 && far < 560, `S${stage + 1} ${far}`)
@@ -315,6 +321,16 @@ test('taking one shows: the street holds a beat and the thing goes up over her h
   while (pairOf(v)) onward(v)
   const k = v.pickups.find((k) => k.magnet && k.loot)
   if (k) assert.ok(k.road != null)
+})
+test('one off the road is worth a bite, seen like any other, and no HP nobody told her about', () => {
+  const w = road({ seed: 4 })
+  toPair(w)
+  const max = w.b.maxHp
+  w.player.hp = max - 50
+  for (let f = 0; f < 300 && !w.run.relics.length; f++) onward(w)
+  assert.equal(w.player.hp, max - 20)
+  assert.ok(w.fx.some((f) => f.type === 'text' && f.text === '+30'))
+  assert.equal(w.b.maxHp, max)
 })
 test('a reload on the road keeps the pair and its one choice', () => {
   const w = road({ seed: 4 })
@@ -596,7 +612,7 @@ test('PAPER CRANE: the whole roll is a JUST DODGE', () => {
   const late = (id) => {
     const { w, p, list } = ring(id, [['talgwi', 40, 0]])
     hold(w, 2, { c: true, x: -1 })
-    while (p.st === 'dodge' && p.t < 0.2) w.step(blankFrame())
+    while (p.st === 'dodge' && p.t < 0.23) w.step(blankFrame())
     assert.equal(p.st, 'dodge')
     w.hurt(9, list[0], {})
     return !!p.perfected

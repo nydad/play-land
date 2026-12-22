@@ -167,10 +167,14 @@ export function rebound(w, e) {
 export const BLADE = '#ff3f52'
 export const edgeOut = (w) => w.b.has.has('blade') && w.player.hp > 0 && w.player.hp < w.b.maxHp / 2
 
-// Run through one and the street catches its breath: the thing itself goes up over her head.
+// Run through one and the street catches its breath: the thing itself goes up over her head, and it
+// is worth a bite to eat (a bowl of rice is 15, a whole chicken 40). These change a move and add no
+// numbers, so that stands in for the HP of the plain trophies they pushed off the street.
 // DUCT TAPE comes with something to hold.
+const BITE = 30
 export function taken(w, loot) {
   const p = w.player
+  w.heal(BITE)
   w.addFx({ type: 'treasure', loot: { ...loot }, x: p.x, y: p.y, dx: 0, life: 0.8 })
   w.hitstop = Math.max(w.hitstop, 5)
   if (loot.id === 'tape' && !p.held) p.held = { kind: 'ball', uses: 1 + w.b.itemUses }

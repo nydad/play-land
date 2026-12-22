@@ -927,7 +927,7 @@ class ShowStage {
     if (need > 0 && shows <= need) {
       const x = at.x;
       const z = at.z;
-      g.after(0.6, () => g.ui.floatText(_p.set(x, DECK_Y + 3.2, z), `해체쇼 ${shows}/${need}`, 'money tip big'));
+      g.after(1.2, () => g.ui.floatText(_p.set(x, DECK_Y + 3.2, z), `해체쇼 ${shows}/${need}`, 'money tip big'));
     }
     // 'show1'은 알림이 실제로 뜰 때 적는다(다른 알림이 떠 있어 버려지면 다음 쇼 때 다시)
     g.notifyOnce('show1', '대왕 해체쇼!', need > shows ? `팁은 부두 돈다발에 · 박람회까지 해체쇼 ${need - shows}번 더` : '구경꾼 팁이 부두 돈다발로 모였어요', 'gold');

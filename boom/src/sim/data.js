@@ -1,11 +1,11 @@
-// 진천뢰 — every number the rules use. The pass is W × H units; y grows down; the gate stands on GATE.
+// 우르르 쾅 — every number the rules use. The pass is W × H units; y grows down; the gate stands on GATE.
 export const W = 10, H = 18, GATE = 16.9, CELL = 0.25, GW = W / CELL, GH = H / CELL;
 export const STEP = 1 / 30, CAP = 1100, WATCHES = 5, WATCH_SECONDS = 58, GATE_HP = 100;
 export const WATCH_NAMES = Object.freeze(['초경', '이경', '삼경', '사경', '오경']);
 
 // Walls: one finger stroke. Wood runs out and grows back; a wall cell gives way under the bodies pushing on it.
 export const WALL = { wood: 8, regen: 0.85, hp: 26, stand: 15, collapse: 0.42, cost: 26 };
-// 진천뢰: a tap. It flies, lies there for the fuse, then its force runs through every body that touches the next.
+// The bomb: a tap. It flies, lies there for the fuse, then its force runs through every body that touches the next.
 export const BOMB = { max: 3, reload: 10, fly: 0.62, fuse: 0.38, radius: 1.15, power: 32, hop: 0.76, pack: 0.034, hopTime: 0.032, touch: 0.1, floor: 5.5, wall: 0, back: 36, step: 20 };
 // Night-wide dials: how many bodies, how loose a pack walks, how merit grows with one blast.
 export const NIGHT = { crowd: 2.1, loose: 2.2, merit: 1.28, arrow: 6, hpGrow: 0.4 };

@@ -122,6 +122,10 @@ try {
     check('hub page: no {{token}} left', !/\{\{\w+\}\}/.test(html));
     check('고스트 슬러거 is site only: no ghost-slugger/ folder, no card (the APK is not rebuilt with it yet)',
       !files.some(file => file.startsWith('ghost-slugger/')) && !html.includes('ghost-slugger'));
+    check('우르르 쾅 is site only: no boom/ folder or card',
+      !files.some(file => file.startsWith('boom/')) && !html.includes('class="game boom"'));
+    check('K-입시 is site only: no k-ipsi/ folder or card',
+      !files.some(file => file.startsWith('k-ipsi/')) && !html.includes('k-ipsi'));
   });
 
   const ctx = await context('app');

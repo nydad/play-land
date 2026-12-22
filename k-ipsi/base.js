@@ -238,10 +238,15 @@ function adjust(s, key, d) {
   return round(s[key] - before)
 }
 // 이미 가까운 사이는 같은 일로 더 가까워지기 어렵다. 60을 넘으면 오르는 폭이 줄어든다.
+// 입시 정보도 많이 알수록 새로 들을 말이 적다.
 const soften = (s, key, n) =>
-  n > 0 && ['신뢰', '다른신뢰', '부부', '열정'].includes(key) && s[key] > 60
-    ? Math.max(Math.min(n, 1), round(n * (1 - (s[key] - 60) / 50)))
-    : n
+  n <= 0
+    ? n
+    : key === '정보'
+      ? Math.max(0.5, round(n * (1 - s.정보 / 125)))
+      : ['신뢰', '다른신뢰', '부부', '열정'].includes(key) && s[key] > 60
+        ? Math.max(Math.min(n, 1), round(n * (1 - (s[key] - 60) / 50)))
+        : n
 // '신뢰+3 현금-5' 를 반영하고 실제로 움직인 만큼을 돌려준다.
 const interestNames = ['인문', '자연', '의약', '예술']
 function applyEffects(s, text) {

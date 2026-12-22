@@ -523,8 +523,12 @@ button.sn-day[data-kind='free']:hover:enabled {
 @container snweek (max-width: 520px) {
   .sn-weekhead h2,
   .sn-day small span,
-  .sn-back:not([hidden]) ~ .sn-murmur > :first-child {
+  .sn-back:not([hidden]) ~ .sn-murmur > :first-child,
+  .sn-cost:has(~ .sn-back:not([hidden])) span {
     display: none !important;
+  }
+  .sn-back {
+    padding-inline: 7px;
   }
   .sn-weekhead {
     gap: 7px;
@@ -1603,7 +1607,7 @@ dialog:has(.sn-sheet) {
 .sn-tip > :first-child {
   flex: none;
 }
-.sn-tip span:last-child {
+.sn-tip > span:last-child {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1900,6 +1904,9 @@ dialog:has(.sn-none) {
   }
   .sn-sheet {
     gap: 9px;
+  }
+  .sn-tip {
+    gap: 8px;
   }
   .sn-jobs {
     gap: 6px;

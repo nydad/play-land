@@ -7,7 +7,7 @@
 //     --seconds 55       이만큼 지나면 편 데까지만 보고 끝낸다
 // smoke 는 살다가 만난 화면만 본다. 여기서는 사는 일을 건너뛰고 화면만 전부 편다.
 import { resolve } from 'node:path'
-import { launch, serve, sizes, watch } from './browser.mjs'
+import { launch, serve, sizes, survey, watch } from './browser.mjs'
 import { flaws, stop } from './kit.mjs'
 
 const has = (flag) => process.argv.includes(flag),
@@ -51,10 +51,9 @@ function prepare(only) {
   }
   return only.length ? list : [...list, ...Object.keys(kinds).map((kind) => ({ kind }))]
 }
-// 화면을 차례로 펴고 잰다.
+// 화면을 차례로 펴고 잰다. '시험 눈' 은 browser.mjs 의 survey 다.
 function open(list) {
-  const { months, kinds } = window['시험 자리'],
-    book = document.getElementById('book')
+  const { months, kinds } = window['시험 자리']
   return list.map(({ id, kind, turn, pick }) => {
     try {
       s = structuredClone(kind ? kinds[kind] : months[turn] || months[Object.keys(months).at(-1)])
@@ -67,19 +66,12 @@ function open(list) {
       render()
       if (pick != null) pickStory(s.queue[0], openStory(s, s.queue[0]), pick)
       if (pick != null && view === 'story' && !document.querySelector('.fl-result')) return { skip: true }
-      book.classList.add('fl-all')
+      document.getElementById('book').classList.add('fl-all')
       fitStage()
-      const width = innerWidth,
-        ends = [...document.querySelectorAll(id ? '#under button' : '#under button, #paper button')].filter((n) => n.offsetHeight),
-        parts = [...book.querySelectorAll('button, p, b, span, small, h2, li, q, i')].filter((n) => {
-          const box = n.getBoundingClientRect()
-          return box.width > 1 && (box.right > width + 2 || box.left < -2) && n.innerText?.trim() && !n.closest('[aria-hidden="true"]')
-        })
+      const ends = [...document.querySelectorAll(id ? '#under button' : '#under button, #paper button')].filter((n) => n.offsetHeight)
       return {
-        over: document.documentElement.scrollWidth - width,
+        ...window['시험 눈'](innerWidth),
         below: Math.round(Math.max(0, ...ends.map((n) => n.getBoundingClientRect().bottom)) - innerHeight),
-        text: book.innerText,
-        outside: parts.slice(0, 3).map((n) => n.innerText.trim().slice(0, 18)),
       }
     } catch (error) {
       return { error: String(error.stack || error).split('\n').slice(0, 2).join(' ') }
@@ -97,6 +89,7 @@ async function sweep(name) {
   await page.waitForTimeout(600)
   // 펴자마자 재므로 움직이는 효과를 꺼 둔다.
   await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important }' })
+  await page.evaluate(`window['시험 눈'] = ${survey}`)
   const list = await page.evaluate(prepare, only)
   let count = 0
   while (count < list.length && Date.now() - began < limit) {
@@ -113,11 +106,14 @@ async function sweep(name) {
         continue
       }
       for (const flaw of flaws(r.text || '-')) w.wrong('화면에 ' + flaw)
-      if (r.over > 1) w.wrong(`가로로 ${r.over}px 넘친다`)
-      if (r.outside.length) w.wrong(`화면 밖으로 나간 글: ${r.outside.join(' / ')}`)
+      if (r.over > 1) w.wrong(`가로로 ${r.over}px 넘친다. 밀고 나간 것: ${r.push.join(' ') || '알 수 없다'}`)
+      if (r.wide.length) w.wrong(`화면 밖으로 나간 글이나 단추: ${r.wide.slice(0, 2).join(' ')}`)
+      for (const b of r.cut) w.hint('글이 잘린 단추 ' + b)
+      // 같은 모양의 단추는 한 번만 적는다.
+      if (name !== 'PC') for (const b of r.small) w.hint('손가락으로 누르기에 작은 단추 ' + b.replace(/ '.*' /, ' '), ` ${b}`)
       const low = r.below > (name === 'PC' ? 4 : slack)
       if (low) far.push([r.below, label])
-      if (shots && (only.length || low || r.over > 1 || r.outside.length)) {
+      if (shots && (only.length || low || r.over > 1 || r.wide.length)) {
         await page.evaluate(open, [part[k]])
         await page.waitForTimeout(250)
         await w.shoot(label)
@@ -129,10 +125,11 @@ async function sweep(name) {
 }
 let broken = 0
 try {
-  for (const { name, size, count, left, far, faults } of await Promise.all(names.map(sweep))) {
+  for (const { name, size, count, left, far, faults, hints } of await Promise.all(names.map(sweep))) {
     broken += faults.size
     console.log(`${name} ${size.width}x${size.height}: 화면 ${count}장을 폈다.` + (left ? ` 시간이 다 돼 ${left}장을 남겼다 (--seconds 로 늘린다).` : ''))
     if (faults.size) faults.print(40)
+    if (hints.size) hints.print(20, '?')
     if (far.length) console.log(`? 마지막 단추가 화면 아래로 밀린 것 ${far.length}장: ` + far.slice(0, 30).map(([n, label]) => `${label} ${n}px`).join(', '))
   }
 } finally {

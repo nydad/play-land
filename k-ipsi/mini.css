@@ -505,7 +505,7 @@ button.mini-check.on {
   gap: 0 2px;
 }
 button.mini-put {
-  width: 44px;
+  width: min(44px, 32%);
   min-height: 44px;
   padding: 1px;
   border: 0;
@@ -1319,6 +1319,15 @@ button.mini-bit.kept {
   line-height: 1.35;
   background: #fffdf4;
   box-shadow: none;
+}
+/* 폭 360짜리 휴대폰 */
+@media (max-width: 380px) {
+  .mini-top b {
+    font-size: 13px;
+  }
+  .mini-food span {
+    letter-spacing: -0.06em;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .mini-pop {

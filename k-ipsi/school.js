@@ -489,20 +489,7 @@ const collegeTag = (c) => collegeTiers[c?.tier] || ''
 function hasInterview(c) {
   return c.kind === '종합' && ![12, 15, 23, 31].includes(c.id)
 }
-function admissionLabel(c) {
-  return c.kind + '전형' + (c.kind === '종합' ? (hasInterview(c) ? ', 면접 있음' : ', 면접 없음') : '')
-}
-// 붙으려면 수능에서 이만큼은 받아야 한다는 조건. 판정은 gate 가 한다.
-const rules = {
-  없음: '수능 점수는 보지 않아요.',
-  평균의: '수학과 잘 본 두 과목의 등급을 더해 4 이하여야 해요. 탐구는 두 과목 평균으로 봐요.',
-  평균치: '수학과 잘 본 두 과목의 등급을 더해 5 이하여야 해요. 탐구는 두 과목 평균으로 봐요.',
-  수학약: '수학과 잘 본 두 과목의 등급을 더해 4 이하여야 해요. 탐구는 잘 본 하나만 봐요.',
-  의약: '국어, 수학, 영어, 탐구 가운데 잘 본 셋의 등급을 더해 4 이하여야 해요. 한국사는 5등급까지예요.',
-  교과: '국어, 수학, 영어, 탐구 가운데 잘 본 둘의 등급을 더해 5 이하여야 해요. 한국사는 5등급까지예요.',
-  약술: '국어, 수학, 탐구의 등급을 더해 5 이하여야 해요. 영어는 3등급, 한국사는 4등급까지예요.',
-  국수: '국어, 수학, 탐구의 등급을 더해 6 이하여야 해요. 영어는 3등급, 한국사는 4등급까지예요.',
-}
+// 붙으려면 수능에서 이만큼은 받아야 한다는 조건(최저). 화면 글은 admissions.js 의 floorRule 에 있다.
 function gate(c, exam) {
   if (c.min === '없음') return true
   if (!exam) return null
@@ -788,28 +775,6 @@ function freezeApplication(s) {
   const card = {}
   for (const i of s.picks) card[i] = earlyScore(s, colleges[i])
   return card
-}
-function regularHint(c) {
-  const [kor, math, soc, sci] = subjectWeights[c.field].map((x) => Math.round(100 * x))
-  const scheme = {
-    충실도: '수능 80%, 학교 성적과 기록 20%',
-    실기: '수능 60%, 실기 40%',
-    서류: '수능 90%, 학교 성적과 기록 10%',
-    단계형: '수능으로 먼저 추리고, 남은 아이만 면접을 봐요',
-    수능: '수능 점수만 봐요',
-  }
-  return (
-    scheme[regularType(c)] +
-    '<br>수능은 국어 ' +
-    kor +
-    ', 수학 ' +
-    math +
-    ', 사회 ' +
-    soc +
-    ', 과학 ' +
-    sci +
-    '의 비율로 더해요. 영어와 한국사는 등급이 낮으면 깎아요.'
-  )
 }
 
 function listFinalists(s) {
@@ -1311,10 +1276,11 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     })
     const well = average - x.avg,
       calm = s.피로 >= 62 ? 'sleepy' : well < -8 || s.temper.sensitive ? 'uneasy' : 'home'
+    // 고1 첫 시험은 다들 떨어진다. 울상은 아니어도 12점 떨어진 종이를 들고 활짝 웃지는 않는다.
     const mood =
       said.face ||
       (diff == null || x.opening
-        ? well >= 10
+        ? well >= 10 && !(diff < -3)
           ? 'proud'
           : well >= -6
             ? 'home'
@@ -1486,7 +1452,9 @@ const { sitExam, middleReport, elementaryNote } = (() => {
       diff,
       mood:
         average >= 88
-          ? 'proud'
+          ? diff <= -3
+            ? 'home'
+            : 'proud'
           : diff >= 3
             ? 'cheer'
             : diff <= -3

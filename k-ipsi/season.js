@@ -128,10 +128,10 @@ const { seasonView, seasonSheet } = (() => {
     const n = lessonCount(board),
       over = n - comfort(s)
     if (passed()) return ['cheer', '진짜 아무것도 안 해도 돼?']
-    if (boarding()) return ['quiet', '휴대폰은 일요일에만 준대.']
+    if (boarding()) return ['quiet', '전화는 일요일에만 돼.']
     if (over > 1) return ['sleepy', '나 언제 자?']
     if (over === 1) return ['uneasy', stage(s) > 1 ? '저녁은 또 편의점이야?' : '저녁은 차에서 먹어?']
-    if (!over) return ['quiet', '꽉 찼다. 더는 못 넣어.']
+    if (!over) return ['quiet', '이제 꽉 찼어.']
     if (!n) return ['giggle', '학원이 없어? 진짜지?']
     return over === -1 ? ['home', '이 정도면 할 만해.'] : ['giggle', '놀 시간도 있네?']
   }
@@ -380,8 +380,8 @@ const { seasonView, seasonSheet } = (() => {
     // 재수 학원비는 저녁마다 매긴 값에 들어 있지 않아 따로 더한다.
     const again = year(s) >= 10 && !passed(),
       cost = v.board ? boardCost(s, board) + (again ? s.repeatFee : 0) : 0
-    box.querySelector('.sn-cost').textContent = v.board
-      ? (again ? '재수에 한 달 ' : '한 달 ') + (cost ? cost.toLocaleString('ko-KR') + '만 원' : '0원')
+    box.querySelector('.sn-cost').innerHTML = v.board
+      ? `<span>${again ? '재수에 한 달' : '한 달'} </span>${cost ? cost.toLocaleString('ko-KR') + '만 원' : '0원'}`
       : ''
     const back = box.querySelector('.sn-back')
     back.hidden = !v.board || sameBoard(v.board, plannedBoard())
@@ -777,7 +777,7 @@ const { seasonView, seasonSheet } = (() => {
       changed = !sameBoard(v.board, v.base) || v.role !== v.wasRole
     const tip = v.root.querySelector('.sn-tip')
     const word = (mood, text, fx) =>
-      face('child', mood, 40) + `<span>${say(text)} ${chips(effectChips(s, fx))}</span>`
+      face('child', mood, phone() ? 36 : 40) + `<span>${say(text)} ${chips(effectChips(s, fx))}</span>`
     tip.dataset.more = more
     tip.innerHTML =
       more > 0

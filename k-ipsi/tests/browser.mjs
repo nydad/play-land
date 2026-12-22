@@ -99,8 +99,8 @@ export async function watch(browser, name, { shots = '', kind = name } = {}) {
     hint: (what, more = '') => hints.add(what, where + more),
   }
 }
-// 페이지 안에서 도는 함수. 눈에 보이는 글, 가로로 넘친 폭, 화면 밖으로 나간 것, 작거나 글이 잘린 단추를 모은다.
-function survey(width) {
+// 페이지 안에서 도는 함수라 바깥 이름을 쓰지 않는다. 눈에 보이는 글, 가로로 넘친 폭, 화면 밖으로 나간 것, 작거나 글이 잘린 단추를 모은다.
+export function survey(width) {
   const shown = (n) => {
     const box = n.getBoundingClientRect(),
       look = getComputedStyle(n)

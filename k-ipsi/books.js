@@ -60,11 +60,12 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       const r = entries[i]
       modal(
         tell(recordFamily(r), '{아이}네 이야기'),
-        `<p class="small">${lineage(r)}</p>` +
+        `<p class="small bookWide">${lineage(r)}</p>` +
           endingBook(r) +
-          '<hr>' +
-          (entries.length > 1 ? btn('다른 이야기와 견줘 보기', () => pickPair(entries, i), 'mint wide') : '') +
-          (r.origin ? btn('같은 아이를 다시 키워 보기', () => returnTo(r.origin, true), 'wide') : '') +
+          '<hr><div class="bookDeeds">' +
+          (entries.length > 1 ? btn('다른 이야기와 견줘 보기', () => pickPair(entries, i), 'mint') : '') +
+          (r.origin ? btn('같은 아이를 다시 키워 보기', () => returnTo(r.origin, true)) : '') +
+          '</div>' +
           btn('앨범으로', albumView, 'text wide'),
       )
     }
@@ -89,32 +90,32 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       const frame = ([tie, row]) => {
         const seen = wall[tie]
         if (!seen)
-          return `<li class="wallFrame empty"><span class="wallHint">${row[2]}</span><b>아직 못 본 결말</b></li>`
+          return `<li class="wallFrame empty"><span class="wallPicture" aria-label="아직 못 본 결말">?</span><small>${row[2]}</small></li>`
         const at = entries.findIndex((r) => r.tie === tie)
         const inside = `<span class="wallPicture">${albumImage(row[3])}</span><b>${row[0]}</b><small>${
-          seen.count > 1 ? seen.count + '번 만났어요' : tell({ ...recordFamily({}), name: seen.name }, '{아이}네 집')
+          seen.count > 1
+            ? seen.count + '번 만났어요'
+            : tell({ ...recordFamily({}), name: seen.name }, '{아이}네 집')
         }</small>`
         // 오래된 권은 사라졌어도 액자는 남는다. 그때는 결말 글만 다시 읽는다.
-        return `<li class="wallFrame">${btn(
-          inside,
-          () =>
-            at >= 0
-              ? openBook(entries, at)
-              : modal(
-                  row[0],
-                  `<p>${tell({ ...recordFamily({}), name: seen.name }, row[1])}</p>` +
-                    btn('앨범으로', albumView, 'text wide'),
-                ),
+        return `<li class="wallFrame">${btn(inside, () =>
+          at >= 0
+            ? openBook(entries, at)
+            : modal(
+                row[0],
+                `<p>${tell({ ...recordFamily({}), name: seen.name }, row[1])}</p>` +
+                  btn('앨범으로', albumView, 'text wide'),
+              ),
         )}</li>`
       }
       modal(
         '졸업 앨범',
-        `<p class="wallTop"><b>모은 결말 ${found} / ${all}</b><span class="wallBar"><i style="width:${
+        `<p class="wallTop bookWide"><b>모은 결말 ${found} / ${all}</b><span class="wallBar"><i style="width:${
           (found / all) * 100
         }%"></i></span></p>` +
-          (found
-            ? ''
-            : '<p class="small">한 아이를 졸업시킬 때마다 액자가 하나씩 채워져요. 빈 액자에는 단서가 적혀 있어요.</p>') +
+          (found < all
+            ? '<p class="small">한 아이를 졸업시킬 때마다 액자가 하나씩 채워져요. 빈 액자 밑에 단서를 적어 뒀어요.</p>'
+            : '') +
           `<ul class="wall">${Object.entries(endings).map(frame).join('')}</ul>` +
           awardRow() +
           (entries.length
@@ -136,7 +137,8 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       const old = read(slot)
       if (old) put(previousKey, old)
       s = z
-      if (typeof setup !== 'undefined') setup = { ...setup, ...z.family, name: z.name, area: z.area, random: false }
+      if (typeof setup !== 'undefined')
+        setup = { ...setup, ...z.family, name: z.name, area: z.area, random: false }
       view = 'game'
       preview = false
       miniRun = null
@@ -220,7 +222,9 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
         '<div class="stack bookRows">' +
           entries
             .map((r, i) =>
-              i === left ? '' : bookRow(r, () => (first ? compareLetters(entries, left, i) : pickPair(entries, i))),
+              i === left
+                ? ''
+                : bookRow(r, () => (first ? compareLetters(entries, left, i) : pickPair(entries, i))),
             )
             .join('') +
           '</div>' +
@@ -244,7 +248,9 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       const X = (i) => (rows.length < 2 ? 140 : 26 + (i * (right - 26)) / (rows.length - 1)),
         Y = (v) => 138 - v * 1.24
       const grid = [0, 50, 100]
-        .map((v) => `<path class="grid" d="M22 ${Y(v)}H${right + 6}"/><text x="0" y="${Y(v) + 4}">${v}</text>`)
+        .map(
+          (v) => `<path class="grid" d="M22 ${Y(v)}H${right + 6}"/><text x="0" y="${Y(v) + 4}">${v}</text>`,
+        )
         .join('')
       const ends = [],
         dots = []
@@ -284,7 +290,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
       const spoken = names
         .map((name, n) => `${name}: ` + rows.map((r) => `${r.label} ${r['ab'[n]] ?? '없음'}`).join(', '))
         .join('. ')
-      return `<svg class="vsChart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${spoken}">${grid}${labels}${lines.join('')}${dots.join('')}${tags}</svg>`
+      return `<svg class="vsChart" viewBox="-7 0 ${W + 7} ${H}" role="img" aria-label="${spoken}">${grid}${labels}${lines.join('')}${dots.join('')}${tags}</svg>`
     }
     // 가운데 이름을 두고 두 집의 값을 양쪽으로 뻗는다.
     function twoBars(list) {
@@ -339,7 +345,7 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
         .filter(([, x, y]) => x != null || y != null)
       modal(
         '두 이야기 견줘 보기',
-        `<p class="small">${
+        `<p class="small bookWide">${
           sameBeginning(a, b)
             ? '같은 아이로 시작한 두 이야기예요. 어느 해부터 달라졌는지 보세요.'
             : '서로 다른 아이라서 처음부터 성격이 달라요.'
@@ -354,8 +360,9 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
             )
             .join('') +
           '</div>' +
+          '<div class="vsWide">' +
           (rows.length
-            ? '<h3>해마다 이렇게 달라졌어요</h3><div class="chips">' +
+            ? '<div><h3>해마다 이렇게 달라졌어요</h3><div class="chips">' +
               measures
                 .map(([k, name]) =>
                   btn(
@@ -366,9 +373,11 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
                 )
                 .join('') +
               '</div>' +
-              twoLines(rows, names)
+              twoLines(rows, names) +
+              '</div>'
             : '') +
-          (deeds.length ? '<h3>그동안 한 일</h3>' + twoBars(deeds) : '') +
+          (deeds.length ? '<div><h3>그동안 한 일</h3>' + twoBars(deeds) + '</div>' : '') +
+          '</div>' +
           (a.letter && b.letter
             ? '<h3>편지의 마지막 줄</h3><div class="vs">' +
               both.map((r) => `<div class="finLetter"><p>${r.letter.lines.at(-1)}</p></div>`).join('') +
@@ -391,35 +400,48 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
     function grownFamily(plan, turn) {
       const z = startFamily({ girl: 1, mom: 1, diff: 1, area: 0, ...plan, random: false }, freshNumber())
       fastForward(z, turn)
+      // 저절로 붙은 사진에 아이 말이 없으면 그해로 돌아가 다시 고른다. 값은 이미 다 반영됐다.
+      if (z.keepsakes.some((r) => !r.line)) {
+        const years = z.keepsakes.map((r) => r.grade)
+        z.keepsakes = []
+        for (const grade of years) keepPhoto({ ...z, turn: grade * 12 + 11 })
+      }
       z.rewind = stamp(z)
       z.edition = String(freshNumber())
       return z
     }
     function jumpReady(plan, turn) {
       const z = grownFamily(plan, turn),
-        old = read(slot)
+        old = read(slot),
+        poor = (k) => (badWhenHigh.includes(k) ? z[k] >= 55 : z[k] < 42)
       modal(
         tell(z, `{아이}의 지난 ${['', '한', '두', '세', '네', '다섯', '여섯', '일곱'][year(z) - 2]} 해`),
-        `<div class="film">${keepsakesPanel(z.keepsakes)}</div>` +
-          `<p>${tell(z, `{아이}은/는 이제 ${grades[year(z)]}이고 {학교}에 다녀요. {강한과목}은/는 자신 있어 하고 {약한과목}은/는 책을 펴기까지 오래 걸려요. `)}` +
-          `통장에는 ${wonText(z.현금)}이 있어요.</p>` +
-          `<p class="small">${tell(z, '{아이}은/는 {나}을/를 이렇게 불러요.')} <b>‘${parentStyle(z).alias}’</b></p>` +
+        `<div class="film bookWide" style="--n:${z.keepsakes.length}">${keepsakesPanel(z.keepsakes)}</div>` +
+          `<div class="jumpInfo"><div><p>${tell(
+            z,
+            `{아이}은/는 이제 ${grades[year(z)]}이고 {학교}에 다녀요. {강한과목}은/는 자신 있어 하고 {약한과목}은/는 책을 펴기까지 오래 걸려요. `,
+          )}${
+            z.현금 < 0 ? `통장은 ${wonText(-z.현금)} 마이너스예요.` : `통장에는 ${wonText(z.현금)}이 있어요.`
+          }</p>` +
+          `<p>${tell(z, '{아이}은/는 {나}을/를 이렇게 불러요.')}<br><b>‘${parentStyle(z).alias}’</b></p></div>` +
           '<ul class="finWays gauge">' +
           gauges
             .map(
               (k) =>
-                `<li><span>${statName(z, k)}</span><i><b class="${badWhenHigh.includes(k) ? 'bad' : ''}" style="width:${Math.round(
+                `<li><span>${statName(z, k)}</span><i><b class="${poor(k) ? 'bad' : ''}" style="width:${Math.round(
                   z[k],
                 )}%"></b></i><em>${Math.round(z[k])}</em></li>`,
             )
             .join('') +
-          '</ul>' +
-          btn('여기서부터 시작하기', () => moveInto(z), 'gold primary wide') +
-          btn('다르게 지낸 집으로 바꾸기', () => jumpReady(plan, turn), 'wide') +
-          btn('학년 다시 고르기', () => jumpIntro(plan), 'text wide') +
+          '</ul></div>' +
+          '<div class="bookDeeds">' +
+          btn('다르게 지낸 집으로 바꾸기', () => jumpReady(plan, turn)) +
+          btn('여기서부터 시작하기', () => moveInto(z), 'gold primary') +
+          '</div>' +
           (old && !old.end
             ? `<p class="sub">하던 ${tell(old, '{아이}네')} 집(${stamp(old)})은 ‘바로 전 저장’에 남아요.</p>`
-            : ''),
+            : '') +
+          btn('학년 다시 고르기', () => jumpIntro(plan), 'text wide'),
       )
     }
     function jumpIntro(plan = planOf()) {
@@ -434,7 +456,9 @@ const { keepRecord, wallCount, albumView, canMakeCopy, bookmarks, returnTo, comp
         )}</p>` +
           stack(
             jumps
-              .map(([turn, name, info]) => btn(`<b>${name}</b><small>${info}</small>`, () => jumpReady(plan, turn), 'jumpCard'))
+              .map(([turn, name, info]) =>
+                btn(`<b>${name}</b><small>${info}</small>`, () => jumpReady(plan, turn), 'jumpCard'),
+              )
               .join(''),
           ),
       )

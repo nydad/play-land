@@ -5,6 +5,7 @@ const storiesF = [
   // ── 할머니: 전교 일등부터 졸업식까지
   {
     id: 'f-songpyeon',
+    arc: '할머니',
     at: '초5-9',
     week: 1,
     topic: '명절',
@@ -43,6 +44,7 @@ const storiesF = [
   },
   {
     id: 'f-knee',
+    arc: '할머니',
     at: '초5-12',
     topic: '할머니',
     place: 'kitchen',
@@ -91,6 +93,7 @@ const storiesF = [
   },
   {
     id: 'f-snore',
+    arc: '할머니',
     at: '초5-2',
     topic: '할머니',
     place: 'living',
@@ -128,6 +131,7 @@ const storiesF = [
   },
   {
     id: 'f-busy',
+    arc: '할머니',
     at: '중1-2',
     topic: '할머니',
     place: 'office',
@@ -157,7 +161,7 @@ const storiesF = [
         need: '부부>=52',
         fx: '신뢰+6 부부-3 짝체력-6',
         then: '{아이}은/는 집 앞에 다 와서야 말했다. “오늘은 혼자 버스 타기가 좀 그랬어.” 그때 {짝}한테서 전화가 왔다. “발목 부러지셨어. 근데 나보고 왜 왔냐면서 밥 먹고 가래.”',
-        place: 'carFront',
+        place: 'wayHome',
         who: 'child',
         face: 'quiet',
       },
@@ -166,13 +170,14 @@ const storiesF = [
         mark: '기다리기',
         fx: '체력+3 신뢰+3 짜증+9',
         then: '토요일에 가 보니 깁스를 하고 계셨다. “너 걱정할까 봐 말 안 했지.” 옆집에서 태워다 줬다고 하셨다. 돌아오는 차에서 {짝}이/가 물었다. “괜찮다고 하셨다며?” 세 번 하셨다고는 말하지 못했다.',
-        place: 'carsNight',
+        place: 'wayHome',
         tone: 'tired',
       },
     ],
   },
   {
     id: 'f-who-goes',
+    arc: '할머니',
     at: '중3-6',
     topic: '할머니',
     place: 'chat',
@@ -218,6 +223,7 @@ const storiesF = [
   },
   {
     id: 'f-winter',
+    arc: '할머니',
     at: '고2-1',
     week: 3,
     topic: '명절',
@@ -235,14 +241,14 @@ const storiesF = [
         next: 'f-yeot:9',
         then: '“오지 말라니까 왜 왔냐.” 수저는 벌써 우리 자리에 세 벌 놓여 있었다. {아이}은/는 떡국 두 그릇을 먹고 아랫목에서 네 시간을 잤다. 아무도 안 깨웠다. 이제 우리 집도 고3을 쳐준다.',
         face: 'sleepy',
-        place: 'dinner',
+        place: 'grandma',
         who: 'grandma',
         risk: {
           p: 0.3,
           fx: '피로+8 짜증+5 신뢰+3 집중-3',
           then: '길이 막혀 일곱 시간이 걸렸다. {아이}은/는 단어장을 펴 놓고 휴게소마다 잤다. 도착하니 밤 열 시였다. 할머니가 갈비를 세 번째 데우고 계셨다. “그러게 오지 말라니까.” 그러고는 제일 큰 걸 집어 주셨다.',
           face: 'sleepy',
-          place: 'carsNight',
+          place: 'carBack',
         },
       },
       {
@@ -256,12 +262,12 @@ const storiesF = [
         tone: 'smile',
       },
       {
-        say: '“어머니, 갈비는 누가 먹어요?”',
+        say: '“갈비는 누가 먹어요?” 하고 묻는다',
         mark: '웃기',
         fx: '부부+3 스트레스-5 집중-4 체력-4',
         next: 'f-yeot:9',
         then: '“…누가 갈비를 샀다고 그러냐.” 잠깐 말이 없으시더니 물으셨다. “근데 몇 시쯤 올 거냐.” 설날 아침 여덟 시에 도착했다. {아이}이/가 차에서 영어 단어 본 걸 할머니가 온 동네에 자랑하셨다.',
-        place: 'dinner',
+        place: 'grandma',
         who: 'grandma',
         face: 'shy',
       },
@@ -269,6 +275,7 @@ const storiesF = [
   },
   {
     id: 'f-yeot',
+    arc: '할머니',
     chain: true,
     topic: '할머니',
     place: 'kitchen',
@@ -300,7 +307,10 @@ const storiesF = [
         say: '{이웃}네에 한 상자 가져다준다',
         mark: '나서기',
         fx: '짜증-5 운+3 정보-3',
-        then: '“우리 애는 수능 안 보는데요.” {이웃} 엄마가 문 앞에서 말했다. “시험은 보잖아요. 철도 회사.” 대답 없이 상자만 받아 갔다. 밤에 문자가 왔다. ‘붙으라고 해 준 사람은 처음이에요.’',
+        then: (s) =>
+          s.seen['f-railway']
+            ? '“우리 애는 수능 안 보는데요.” {이웃} 엄마가 문 앞에서 말했다. “시험은 보잖아요. 철도 회사.” 대답 없이 상자만 받아 갔다. 밤에 문자가 왔다. ‘붙으라고 해 준 사람은 처음이에요.’'
+            : '{이웃} 엄마도 마침 엿 상자를 들고 나오던 참이었다. 그 집 상자에는 ‘만점’이라고 쓰여 있었다. 둘이 글씨를 번갈아 보다가 상자를 바꿨다. 밤에 문자가 왔다. ‘우리 애가 그 글씨를 책상에 붙였어요.’',
         who: 'moms',
         place: 'door',
       },
@@ -316,6 +326,7 @@ const storiesF = [
   },
   {
     id: 'f-graduate',
+    arc: '할머니',
     at: '고3-2',
     week: 0,
     if: (s) => s.seen['f-songpyeon'],
@@ -358,6 +369,7 @@ const storiesF = [
   // ── {이웃}네: 다섯 개밖에 안 다녀요부터 그냥 떡까지
   {
     id: 'f-elevator',
+    arc: '이웃',
     at: '초6-3',
     topic: '이웃',
     place: 'elevator',
@@ -393,6 +405,7 @@ const storiesF = [
   },
   {
     id: 'f-healthy',
+    arc: '이웃',
     at: '초6-12',
     topic: '이웃',
     place: 'door',
@@ -427,9 +440,10 @@ const storiesF = [
   },
   {
     id: 'f-paper',
+    arc: '이웃',
     at: '중1-11',
     topic: '이웃',
-    place: 'elevator',
+    place: 'shadows',
     who: 'moms',
     tone: 'awkward',
     alarm: 'talk',
@@ -448,6 +462,7 @@ const storiesF = [
         fx: '정보+3 짜증+3 부부+2',
         then: '{이웃} 엄마가 시험지를 작게 접어 주머니에 넣었다. “애한테는 비밀이에요. 저도 못 본 척하는 중이거든요.” 엘리베이터에서 둘이 층수만 봤다. 그 집은 8층인데 12층까지 같이 올라왔다.',
         tone: 'listen',
+        place: 'elevator',
       },
       {
         say: '집에 가져가 {짝}에게 보여 준다',
@@ -462,6 +477,7 @@ const storiesF = [
   },
   {
     id: 'f-bowls',
+    arc: '이웃',
     at: '중2-6',
     week: 1,
     topic: '이웃',
@@ -507,9 +523,10 @@ const storiesF = [
   },
   {
     id: 'f-trains',
+    arc: '이웃',
     at: '중3-8',
     topic: '이웃',
-    place: 'playground',
+    place: 'shadows',
     who: 'moms',
     tone: 'listen',
     alarm: 'talk',
@@ -541,6 +558,7 @@ const storiesF = [
   },
   {
     id: 'f-rumor',
+    arc: '이웃',
     at: '고1-7',
     topic: '이웃',
     place: 'chat',
@@ -587,6 +605,7 @@ const storiesF = [
   },
   {
     id: 'f-railway',
+    arc: '이웃',
     chain: true,
     topic: '이웃',
     place: 'elevator',
@@ -623,6 +642,7 @@ const storiesF = [
   },
   {
     id: 'f-justcake',
+    arc: '이웃',
     at: '고3-1',
     week: 2,
     if: (s) => s.seen['f-healthy'],
@@ -659,6 +679,7 @@ const storiesF = [
   // ── {친구}: 냉장고를 연 날부터 냉장고를 채운 날까지
   {
     id: 'f-fridge',
+    arc: '친구',
     at: '초5-6',
     week: 0,
     topic: '친구',
@@ -696,6 +717,7 @@ const storiesF = [
   },
   {
     id: 'f-leftover',
+    arc: '친구',
     at: '초6-11',
     topic: '친구',
     place: 'dinner',
@@ -740,6 +762,7 @@ const storiesF = [
   },
   {
     id: 'f-radish',
+    arc: '친구',
     at: '중1-8',
     topic: '친구',
     place: 'snack',
@@ -777,6 +800,7 @@ const storiesF = [
   },
   {
     id: 'f-informant',
+    arc: '친구',
     at: '중2-8',
     week: 2,
     topic: '친구',
@@ -812,6 +836,7 @@ const storiesF = [
   },
   {
     id: 'f-apprentice',
+    arc: '친구',
     at: '중3-12',
     topic: '친구',
     place: 'kitchen',
@@ -847,6 +872,7 @@ const storiesF = [
   },
   {
     id: 'f-culinary',
+    arc: '친구',
     at: '고2-2',
     topic: '친구',
     place: 'living',
@@ -885,6 +911,7 @@ const storiesF = [
   },
   {
     id: 'f-formal',
+    arc: '친구',
     chain: true,
     topic: '친구',
     place: 'living',
@@ -901,7 +928,7 @@ const storiesF = [
     text: '{아이}은/는 “네” 하고 끊었다. 제일 친한 친구한테 존댓말을 했다. {친구}이/가 요리 학교로 간 뒤로 두 달째 얼굴을 못 봤다고 한다.',
     pick: [
       {
-        say: '“배달 말고 네가 가서 받아 와”',
+        say: '“네가 가서 받아 와” 하고 보낸다',
         mark: '밀기',
         fx: '친구+7 피로+3 스트레스+2',
         next: 'f-gram:3',
@@ -928,6 +955,7 @@ const storiesF = [
   },
   {
     id: 'f-gram',
+    arc: '친구',
     chain: true,
     topic: '친구',
     place: 'kitchen',
@@ -967,6 +995,7 @@ const storiesF = [
   },
   {
     id: 'f-refill',
+    arc: '친구',
     at: '고3-12',
     week: 1,
     if: (s) => s.seen['f-fridge'],
@@ -1081,6 +1110,7 @@ const storiesF = [
   },
   {
     id: 'f-leader',
+    arc: '직장',
     at: '초6-8',
     topic: '직장',
     place: 'office',
@@ -1126,6 +1156,7 @@ const storiesF = [
   },
   {
     id: 'f-approval',
+    arc: '직장',
     chain: true,
     topic: '직장',
     place: 'paper',
@@ -1174,6 +1205,7 @@ const storiesF = [
   },
   {
     id: 'f-junior',
+    arc: '직장',
     chain: true,
     topic: '직장',
     place: 'office',
@@ -1211,6 +1243,7 @@ const storiesF = [
   },
   {
     id: 'f-offer',
+    arc: '직장',
     at: '중1-9',
     topic: '부부',
     place: 'dinner',
@@ -1250,6 +1283,7 @@ const storiesF = [
   },
   {
     id: 'f-three',
+    arc: '직장',
     at: '중1-1',
     topic: '돈',
     place: 'paper',
@@ -1352,7 +1386,7 @@ const storiesF = [
         mark: '규칙',
         fx: '부부+3 짜증+4 의욕-2',
         then: '공평해졌는데 둘 다 표정이 안 좋았다. 차에서 {짝}이/가 말했다. “그럼 보일러는?” 휴게소에서 오만 원을 더 찾아 {친정} 봉투에 넣었다. 그 바람에 호두과자를 못 사 먹었다. 뒷자리에서 {아이}이/가 제일 서운해했다.',
-        place: 'carsNight',
+        place: 'wayHome',
       },
       {
         say: '“보일러 때문이야” 하고 그대로 둔다',
@@ -1365,6 +1399,7 @@ const storiesF = [
   },
   {
     id: 'f-threepm',
+    arc: '직장',
     at: '고1-8',
     topic: '직장',
     place: 'kitchen',
@@ -1395,7 +1430,7 @@ const storiesF = [
         who: 'partner',
       },
       {
-        say: '“고생했어. 일단 좀 자”',
+        say: '“고생했어” 하고 우선 재운다',
         mark: '쉬게',
         flag: 'jobless@6',
         next: 'f-apron:3',
@@ -1408,6 +1443,7 @@ const storiesF = [
   },
   {
     id: 'f-apron',
+    arc: '직장',
     chain: true,
     topic: '가족',
     place: 'dinner',
@@ -1450,6 +1486,7 @@ const storiesF = [
   },
   {
     id: 'f-library',
+    arc: '직장',
     chain: true,
     topic: '가족',
     place: 'dinner',
@@ -1492,6 +1529,7 @@ const storiesF = [
   },
   {
     id: 'f-newcard',
+    arc: '직장',
     chain: true,
     topic: '직장',
     place: 'living',
@@ -1579,6 +1617,7 @@ const storiesF = [
   // ── {그애}: 모든 집에 생기지는 않는다
   {
     id: 'f-shampoo',
+    arc: '사랑',
     at: '중2-3',
     if: (s) => roll(s, 'crush', 0) < 0.7,
     topic: '사랑',
@@ -1591,7 +1630,7 @@ const storiesF = [
     text: '“{나}, 나 냄새 나?” 학교 가기 전에 {아이}이/가 세 번째로 물었다. 이틀에 한 번 감던 머리를 요즘은 아침저녁으로 감는다. 새로 산 샴푸가 열흘 만에 바닥났다. 어제는 떡볶이에 든 파까지 다 먹었다.',
     pick: [
       {
-        say: '“좋아하는 애 생겼어?”',
+        say: '“좋아하는 애 생겼어?” 하고 묻는다',
         mark: '묻기',
         next: 'f-eraser:3',
         fx: '의욕+3 짜증-3 신뢰-4',
@@ -1618,6 +1657,7 @@ const storiesF = [
   },
   {
     id: 'f-eraser',
+    arc: '사랑',
     chain: true,
     topic: '사랑',
     place: 'snack',
@@ -1656,6 +1696,7 @@ const storiesF = [
   },
   {
     id: 'f-question',
+    arc: '사랑',
     chain: true,
     topic: '사랑',
     place: 'living',
@@ -1716,6 +1757,7 @@ const storiesF = [
   },
   {
     id: 'f-date',
+    arc: '사랑',
     chain: true,
     week: 3,
     topic: '사랑',
@@ -1754,7 +1796,7 @@ const storiesF = [
         face: 'sleepy',
       },
       {
-        say: '“도서관 앞 공원도 좋은데”',
+        say: '“도서관 앞 공원도 좋아” 하고 권한다',
         mark: '아끼기',
         next: 'f-gloves:2',
         fx: '짝신뢰+4 집중+2 의욕-3 신뢰-2',
@@ -1766,6 +1808,7 @@ const storiesF = [
   },
   {
     id: 'f-comfy',
+    arc: '사랑',
     chain: true,
     week: 3,
     topic: '사랑',
@@ -1805,6 +1848,7 @@ const storiesF = [
   },
   {
     id: 'f-gloves',
+    arc: '사랑',
     chain: true,
     week: 2,
     topic: '사랑',
@@ -1847,6 +1891,7 @@ const storiesF = [
   },
   {
     id: 'f-hangup',
+    arc: '사랑',
     chain: true,
     week: 'before',
     topic: '사랑',
@@ -1911,6 +1956,7 @@ const storiesF = [
   },
   {
     id: 'f-july',
+    arc: '사랑',
     chain: true,
     week: 3,
     topic: '사랑',
@@ -1931,15 +1977,15 @@ const storiesF = [
         then: '한 시 반까지 둘이 앉아 있었다. {아이}이/가 먼저 일어나면서 장갑을 식탁에 놓았다. “{나}이/가 갖고 있어. 내 방에 있으면 자꾸 껴 볼 것 같아.” 장갑은 지금 내 양말 서랍에 있다.',
       },
       {
-        say: '“나가자. 차 타고 한 바퀴 돌자”',
+        say: '“나가자” 하고 차에 태운다',
         mark: '나서기',
         next: 'f-twostops:9',
         fx: '스트레스-9 신뢰+3 피로+5 체력-3',
         then: '강변을 두 바퀴 돌 때까지 {아이}은/는 창문에 이마를 대고 있었다. 편의점에서 딸기 우유를 사 줬더니 그제야 울었다. “이거 걔가 맨날 먹는 건데.” 그 말만 하고 우유는 끝까지 다 마셨다.',
-        place: 'carFront',
+        place: 'carBack',
       },
       {
-        say: '“더 좋은 애 만날 거야”',
+        say: '“더 좋은 애 만날 거야” 하고 달랜다',
         mark: '밀기',
         next: 'f-twostops:9',
         fx: '체력+2 의욕+2 신뢰-6',
@@ -1950,6 +1996,7 @@ const storiesF = [
   },
   {
     id: 'f-bothmoms',
+    arc: '사랑',
     chain: true,
     week: 1,
     topic: '사랑',
@@ -1977,7 +2024,7 @@ const storiesF = [
         face: 'sulky',
       },
       {
-        say: '“애들이 알아서 하게 둘까요?”',
+        say: '“애들한테 맡길까요?” 하고 묻는다',
         mark: '맡기기',
         next: 'f-dinnerguest:9',
         fx: '스스로+4 신뢰+4 수학-1 짜증+3',
@@ -1996,6 +2043,7 @@ const storiesF = [
   },
   {
     id: 'f-twostops',
+    arc: '사랑',
     chain: true,
     week: 1,
     topic: '사랑',
@@ -2032,6 +2080,7 @@ const storiesF = [
   },
   {
     id: 'f-dinnerguest',
+    arc: '사랑',
     chain: true,
     week: 1,
     topic: '사랑',
@@ -2070,6 +2119,7 @@ const storiesF = [
   // ── 꿈: 초5 명함에서 시작해 관심에 따라 한 갈래만 열린다
   {
     id: 'f-cards',
+    arc: '꿈',
     at: '초5-6',
     week: 2,
     topic: '꿈',
@@ -2109,10 +2159,11 @@ const storiesF = [
   // 글과 사회
   {
     id: 'f-radio',
+    arc: '꿈',
     at: '초6-6',
     if: (s) => mainTrack(s) === 0,
     topic: '꿈',
-    place: 'carFront',
+    place: 'carBack',
     who: 'family',
     face: 'startled',
     tone: 'awkward',
@@ -2123,7 +2174,6 @@ const storiesF = [
       {
         say: '소리를 더 키운다',
         mark: '웃기',
-        next: 'f-mail:13',
         fx: '의욕+6 인문+1 짜증+4',
         then: '진행자가 웃느라 다음 줄을 두 번 읽었다. {아이}이/가 안전띠를 꼭 쥐고 속삭였다. “모르는 사람이 내가 쓴 걸 읽었어.” 일주일 뒤에 상품이 왔다. 방 냄새 없애는 약이었다.',
         face: 'cheer',
@@ -2131,7 +2181,6 @@ const storiesF = [
       {
         say: '얼른 다른 방송으로 돌린다',
         mark: '규칙',
-        next: 'f-mail:13',
         fx: '짜증-3 인문+1 신뢰-6 의욕-2',
         then: '뉴스가 나왔다. 신호가 두 번 바뀌고 나서 뒷자리에서 말했다. “끝이 제일 잘 쓴 데였는데.” 밤에 혼자 다시 듣기로 들었다. 끝은 이랬다. ‘그래도 우리 집에서 {나}이/가 제일 웃깁니다.’',
         face: 'quiet',
@@ -2139,7 +2188,6 @@ const storiesF = [
       {
         say: '“다음에는 {다른부모} 얘기도 써 봐”',
         mark: '함께',
-        next: 'f-mail:13',
         fx: '인문+2 신뢰+3 부부-4',
         then: '“벌써 보냈어.” 옆에 앉은 {짝}의 어깨가 굳었다. 2주 뒤에 나온 사연은 ‘살 뺀다면서 밤마다 냉장고 불빛 앞에 서 있는 사람’이었다. 상품으로 체중계가 왔다.',
         face: 'giggle',
@@ -2148,7 +2196,9 @@ const storiesF = [
   },
   {
     id: 'f-mail',
-    chain: true,
+    arc: '꿈',
+    at: '중1-7',
+    if: (s) => s.seen['f-radio'],
     topic: '꿈',
     place: 'kitchenNight',
     who: 'me',
@@ -2161,7 +2211,6 @@ const storiesF = [
       {
         say: '“그럼 네가 고쳐 봐” 하고 비켜 준다',
         mark: '맡기기',
-        next: 'f-heater:28',
         fx: '인문+2 국어+2 피로+4 신뢰+1',
         then: '{아이}은/는 ‘부득이하게’를 지우고 ‘저희가 늦었습니다’를 맨 위로 올렸다. 4분 걸렸다. 다음 날 거래처에서 솔직해서 좋다고 답이 왔다. 만 원을 줬더니 {아이}이/가 물었다. “이거 글로 번 거지?”',
         face: 'proud',
@@ -2169,7 +2218,6 @@ const storiesF = [
       {
         say: '“어른들 일이야. 들어가 자”',
         mark: '규칙',
-        next: 'f-heater:28',
         fx: '피로-3 인문+1 신뢰-4 짜증+4',
         then: '한 시 반에 ‘부득이하게’로 시작하는 메일을 보냈다. 이틀 뒤 박 부장이 나를 불렀다. “이거 사과야, 변명이야?” 열네 살한테 똑같은 말을 먼저 들었다고는 말하지 못했다.',
         place: 'office',
@@ -2178,7 +2226,6 @@ const storiesF = [
       {
         say: '저녁에 한 말부터 사과한다',
         mark: '나서기',
-        next: 'f-heater:28',
         fx: '신뢰+7 인문+1 체력-3 짜증+2',
         then: '“아까 그 말은 내가 잘못했어.” {아이}이/가 컵을 든 채 고개를 끄덕였다. “그건 사과네. 메일도 그렇게 써.” 그날 밤 사과를 두 번 했다. 두 번째 건 5분 만에 써졌다.',
         face: 'home',
@@ -2187,8 +2234,10 @@ const storiesF = [
   },
   {
     id: 'f-heater',
-    chain: true,
+    arc: '꿈',
+    at: '중3-11',
     week: 2,
+    if: (s) => s.seen['f-mail'],
     topic: '꿈',
     place: 'elevator',
     who: 'me',
@@ -2209,14 +2258,12 @@ const storiesF = [
       {
         say: '서명지를 들고 같이 돈다',
         mark: '함께',
-        next: 'f-lastline:19',
         fx: '인문+2 사회+2 신뢰+4 체력-5',
         then: '일흔두 집이 이름을 써 줬다. {이웃} 엄마는 두 번 쓰려고 했다. 금요일 밤에 보니 경비실 유리창이 뿌옜다. 안이 따뜻하면 그렇게 된다. {아이}이/가 그 앞을 세 번 왔다 갔다 했다.',
       },
       {
         say: '“시험 끝나고 하면 안 돼?”',
         mark: '밀기',
-        next: 'f-lastline:19',
         fx: '집중+4 인문+1 신뢰-5',
         then: '“그때면 12월이야. 아저씨는 지금 추워.” {아이}은/는 시험 범위를 접어 주머니에 넣고 서명지를 들고 나갔다. 난로는 사흘 만에 들어왔다. 아저씨가 요즘 나만 보면 일어나서 인사를 하신다. 말린 사람이 나라는 건 아직 모르신다.',
         face: 'sulky',
@@ -2224,7 +2271,6 @@ const storiesF = [
       {
         say: '맨 윗줄에 이름을 쓰고 모른 척한다',
         mark: '기다리기',
-        next: 'f-lastline:19',
         fx: '의욕+4 인문+1 신뢰+3 집중-3',
         then: '이틀 뒤 {아이}이/가 서명지를 걷어 와서 나를 봤다. “맨 위에 쓴 사람 글씨가 {나} 글씨던데.” 아니라고 했다. “이름 옆에 ‘작가 {나}’라고 쓴 사람이 우리 동에 또 있어?”',
         face: 'giggle',
@@ -2233,8 +2279,10 @@ const storiesF = [
   },
   {
     id: 'f-lastline',
-    chain: true,
+    arc: '꿈',
+    at: '고2-6',
     week: 0,
+    if: (s) => s.seen['f-heater'],
     topic: '꿈',
     place: 'desk',
     who: 'me',
@@ -2270,6 +2318,7 @@ const storiesF = [
   // 수학과 과학
   {
     id: 'f-robot',
+    arc: '꿈',
     at: '초6-6',
     if: (s) => mainTrack(s) === 1,
     topic: '꿈',
@@ -2285,7 +2334,6 @@ const storiesF = [
         say: '같이 엎드려서 나사를 찾는다',
         mark: '함께',
         flag: 'backward',
-        next: 'f-freezer:13',
         fx: '자연+2 신뢰+4 체력-3 짜증+2',
         then: '두 시간 만에 다시 맞췄는데 나사가 두 개 남았다. 전원을 켜자 청소기가 뒤로만 갔다. {아이}이/가 팔짱을 끼고 말했다. “후진 전용이네.” 뒤로 가다가 늘 현관에 박힌다. 그래서 요즘 우리 집은 현관이 제일 깨끗하다.',
         face: 'giggle',
@@ -2293,7 +2341,6 @@ const storiesF = [
       {
         say: '고칠 때까지 네가 걸레질하라고 한다',
         mark: '규칙',
-        next: 'f-freezer:13',
         fx: '꾸준+4 자연+1 피로+3 신뢰-2',
         then: '이틀을 닦더니 사흘째에 고쳐 놨다. 걸레질이 어지간히 싫었나 보다. 그런데 청소기가 {아이} 방 앞에만 가면 돌아서 나온다. 왜 저러냐고 물었더니 {아이}이/가 말했다. “거긴 사생활이라 그렇게 해 놨어.”',
         face: 'proud',
@@ -2301,7 +2348,6 @@ const storiesF = [
       {
         say: '고장 난 선풍기를 대신 내준다',
         mark: '맡기기',
-        next: 'f-freezer:13',
         fx: '자연+2 의욕+3 현금-12',
         then: '청소기는 수리점에서 12만 원을 달라고 했다. 선풍기는 {아이}이/가 뜯은 지 하루 만에 돌아갔다. 어디가 문제였냐고 물었다. “코드가 빠져 있었어.” 우리는 3년 동안 고장인 줄 알았다.',
         face: 'cheer',
@@ -2310,7 +2356,9 @@ const storiesF = [
   },
   {
     id: 'f-freezer',
-    chain: true,
+    arc: '꿈',
+    at: '중1-7',
+    if: (s) => s.seen['f-robot'],
     topic: '꿈',
     place: 'fridge',
     who: 'me',
@@ -2323,7 +2371,6 @@ const storiesF = [
       {
         say: '“그런 건 대학 가서 해” 하고 뺀다',
         mark: '규칙',
-        next: 'f-remote:28',
         fx: '짜증-4 집중+2 신뢰-6',
         then: '{아이}은/는 말없이 컵 열네 개를 씻어 엎었다. 저녁에 만두를 먹다가 물었다. “대학 가면 냉장고 있어?” 생각해 보니 내 자취방에는 없었다. 겨울에는 김치를 창밖에 걸어 뒀다고 했더니 {아이} 눈이 커졌다. “그거 몇 도였어?”',
         face: 'quiet',
@@ -2332,7 +2379,6 @@ const storiesF = [
       {
         say: '냉동실 맨 아래 칸을 내준다',
         mark: '함께',
-        next: 'f-remote:28',
         fx: '자연+2 의욕+5 짜증+4',
         then: '사흘 뒤에 결과가 나왔다. “반반이야. 뜨거운 게 이길 때도 있고 질 때도 있어.” 찾아보니 과학자들도 아직 싸우는 문제라고 한다. {아이}이/가 웃었다. “그럼 나도 거기까지는 간 거네.”',
         face: 'cheer',
@@ -2340,7 +2386,6 @@ const storiesF = [
       {
         say: '시험에 나오는 실험으로 바꾸자고 한다',
         mark: '밀기',
-        next: 'f-remote:28',
         fx: '과학+2 꾸준+2 의욕-4 신뢰-2',
         then: '교과서 실험은 답이 다음 쪽에 있었다. “이건 실험이 아니라 확인인데.” {아이}은/는 그러면서도 했고 답대로 나왔다. 일주일 뒤 냉동실을 여니 컵이 하나 도로 들어가 있었다. 3번이었다.',
         face: 'sleepy',
@@ -2349,7 +2394,9 @@ const storiesF = [
   },
   {
     id: 'f-remote',
-    chain: true,
+    arc: '꿈',
+    at: '중3-11',
+    if: (s) => s.seen['f-freezer'],
     topic: '꿈',
     place: 'grandma',
     who: 'grandma',
@@ -2363,7 +2410,6 @@ const storiesF = [
       {
         say: '“전화 오면 네가 꼭 받아야 돼”',
         mark: '규칙',
-        next: 'f-reverse:19',
         fx: '꾸준+4 자연+1 신뢰+3 집중-4',
         then: '첫날에만 열한 번 왔다. “잘못 눌렀다.” 할머니는 매번 그러시고 5분씩 통화하셨다. {아이}은/는 수학을 풀면서 “네, 저 밥 먹었어요”를 열한 번 했다. 이튿날에는 {아이}이/가 먼저 걸었다. “할머니, 오늘은 왜 잘못 안 눌러요?”',
         face: 'giggle',
@@ -2371,7 +2417,6 @@ const storiesF = [
       {
         say: '발명 대회에 내 보자고 한다',
         mark: '밀기',
-        next: 'f-reverse:19',
         fx: '자연+2 정보+3 스트레스+5',
         then: '심사 위원이 물었다. “전화기가 있는데 이 단추가 왜 필요하죠?” {아이}이/가 대답했다. “할머니가 전화기는 맨날 못 찾으시는데 텔레비전 앞에는 맨날 계셔서요.” 은상이었다. 상금으로 간 고깃집에서도 할머니는 텔레비전 앞에 앉으셨다.',
         face: 'proud',
@@ -2381,7 +2426,6 @@ const storiesF = [
       {
         say: '“나도 하나 만들어 줘”',
         mark: '웃기',
-        next: 'f-reverse:19',
         fx: '자연+1 신뢰+6 피로+5',
         then: '며칠 뒤 부엌에 단추 하나짜리 리모컨이 놓여 있었다. 누르면 {아이} 방에서 노래가 나온다. 밥 먹으라고 소리 지르지 말고 이걸 누르라는 거였다. 한 달이 지나자 {짝}도 그 노래만 들으면 배가 고프다고 했다.',
         face: 'cheer',
@@ -2392,9 +2436,11 @@ const storiesF = [
   },
   {
     id: 'f-reverse',
-    chain: true,
+    arc: '꿈',
+    at: '고2-6',
+    if: (s) => s.seen['f-remote'],
     topic: '꿈',
-    place: 'tripBus',
+    place: 'wayHome',
     who: 'me',
     face: 'quiet',
     tone: 'listen',
@@ -2432,10 +2478,11 @@ const storiesF = [
   // 생명과 건강
   {
     id: 'f-clinic',
+    arc: '꿈',
     at: '초6-6',
     if: (s) => mainTrack(s) === 2,
     topic: '꿈',
-    place: 'door',
+    place: 'shutDoor',
     who: 'me',
     face: 'proud',
     tone: 'smile',
@@ -2446,7 +2493,6 @@ const storiesF = [
       {
         say: '나도 줄을 서서 진료를 받는다',
         mark: '함께',
-        next: 'f-therapist:13',
         fx: '의약+2 신뢰+5 체력+2 집중-3',
         then: '어깨가 아프다고 했다. “언제부터요?” “네가 태어나고부터요.” {아이}이/가 고개를 끄덕이며 받아썼다. 처방은 이랬다. ‘안아 주기, 하루 세 번, 식후 30분.’ 약은 바로 그 자리에서 줬다.',
         face: 'home',
@@ -2454,7 +2500,6 @@ const storiesF = [
       {
         say: '문밖에서 {짝} 얘기를 엿듣는다',
         mark: '정보',
-        next: 'f-therapist:13',
         fx: '부부+5 의약+1 신뢰-3',
         then: '“부장님이 자꾸 말을 끊어요.” “그때 기분이 어떠셨어요?” {짝} 목소리가 작아졌다. 나한테는 안 하던 얘기였다. 10분 뒤에 나온 {짝}은/는 얼굴이 환했다. 진료비로 젤리 두 개를 냈다고 한다.',
         who: 'partner',
@@ -2462,7 +2507,6 @@ const storiesF = [
       {
         say: '“숙제부터 하고 문 열어”',
         mark: '규칙',
-        next: 'f-therapist:13',
         fx: '꾸준+4 의약+1 의욕-3 신뢰-2',
         then: '방문 종이가 바뀌었다. ‘휴진. 원장님 숙제 중.’ 저녁에 할머니한테서 전화가 왔다. “우리 선생님 오늘은 안 하시니?” 여섯 시가 할머니 전화 진료 시간이었다. 우리 집에서 나만 몰랐다.',
         face: 'sulky',
@@ -2471,7 +2515,9 @@ const storiesF = [
   },
   {
     id: 'f-therapist',
-    chain: true,
+    arc: '꿈',
+    at: '중1-7',
+    if: (s) => s.seen['f-clinic'],
     topic: '꿈',
     place: 'dinner',
     who: 'family',
@@ -2484,7 +2530,6 @@ const storiesF = [
       {
         say: '“이왕이면 의대를 목표로 하자”',
         mark: '밀기',
-        next: 'f-latecomer:28',
         fx: '의약+1 수학+2 스트레스+6 신뢰-5',
         then: '“할머니를 일으킨 건 그 선생님인데.” {아이}은/는 그 말만 하고 일어났다. 다음 날 책상에 의대 책자를 놔뒀다. 저녁에 보니 라면 냄비 받침이 돼 있었다. 하필 표지 의사 얼굴 위에.',
         face: 'quiet',
@@ -2492,7 +2537,6 @@ const storiesF = [
       {
         say: '그 선생님이 뭘 하더냐고 묻는다',
         mark: '묻기',
-        next: 'f-latecomer:28',
         fx: '의약+2 신뢰+5 부부-2',
         then: '“‘하나만 더요’ 하면서 열까지 같이 세어 줘.” {아이}이/가 {짝} 어깨를 잡고 해 보였다. 하나, 둘. 여덟에서 {짝}이/가 눈을 감았다. “…거기 조금만 더.” 그날 의사 얘기는 다시 안 나왔다.',
         face: 'proud',
@@ -2500,7 +2544,6 @@ const storiesF = [
       {
         say: '치료실을 하루 구경하게 알아봐 준다',
         mark: '나서기',
-        next: 'f-latecomer:28',
         fx: '의약+2 정보+3 체력-3 피로+3',
         then: '구석에 세 시간을 서 있다 왔다. 제일 놀란 건 선생님이 점심을 7분 만에 먹는 거였다고 한다. “그래도 하고 싶어?” “응. 밥 빨리 먹는 연습부터 하려고.” 그날 저녁 {아이}은/는 6분 만에 먹고 체했다.',
         place: 'hospital',
@@ -2511,7 +2554,9 @@ const storiesF = [
   },
   {
     id: 'f-latecomer',
-    chain: true,
+    arc: '꿈',
+    at: '중3-11',
+    if: (s) => s.seen['f-therapist'],
     topic: '꿈',
     place: 'living',
     who: 'meOnly',
@@ -2530,7 +2575,6 @@ const storiesF = [
       {
         say: '방문을 열고 바로 사과한다',
         mark: '나서기',
-        next: 'f-dizzy:19',
         fx: '신뢰+7 의약+2 짜증+2 체력-2',
         then: '“왜 말 안 했어?” “혼나는 중에 말하면 핑계 같잖아.” {아이}은/는 이불을 덮고 누워 있었다. 할아버지가 손을 안 놔서 구급차가 갈 때까지 못 왔다고 한다. 손등에 손톱자국이 네 개 남았다.',
         place: 'room',
@@ -2541,7 +2585,6 @@ const storiesF = [
       {
         say: '좋아하는 반찬을 차리고 기다린다',
         mark: '기다리기',
-        next: 'f-dizzy:19',
         fx: '신뢰+4 의약+2 스트레스-3 체력-4',
         then: '계란말이에 소시지까지 나오자 {아이}이/가 물었다. “오늘 누구 생일이야?” 아니라고 했다. 반쯤 먹었을 때 얘기가 나왔다. “아까 정류장에 어떤 할아버지가 있었는데.” 처음 듣는 척하느라 혼났다.',
         place: 'dinner',
@@ -2551,7 +2594,6 @@ const storiesF = [
       {
         say: '할머니하고 {짝}한테 자랑부터 한다',
         mark: '웃기',
-        next: 'f-dizzy:19',
         fx: '부부+4 의약+1 의욕+3 신뢰-5',
         then: '10분 만에 온 식구가 다 알았다. 축하 전화가 네 통 왔다. {아이}이/가 방문을 열고 나와서 말했다. “나 아직 혼나는 중인데.” 그러고 보니 제일 먼저 했어야 할 말을 아직도 안 했다.',
         who: 'family',
@@ -2562,7 +2604,9 @@ const storiesF = [
   },
   {
     id: 'f-dizzy',
-    chain: true,
+    arc: '꿈',
+    at: '고2-6',
+    if: (s) => s.seen['f-latecomer'],
     topic: '꿈',
     place: 'dinner',
     who: 'me',
@@ -2601,6 +2645,7 @@ const storiesF = [
   // 예체능
   {
     id: 'f-flipbook',
+    arc: '꿈',
     at: '초6-6',
     if: (s) => mainTrack(s) === 3,
     topic: '꿈',
@@ -2618,7 +2663,6 @@ const storiesF = [
       {
         say: '한 번 더 넘겨 보고 웃는다',
         mark: '웃기',
-        next: 'f-oldcomic:13',
         fx: '예술+2 의욕+5 신뢰+2 수학-2',
         then: '{짝}까지 불러서 열 번을 넘겼다. 다음 날 {아이}은/는 국어책도 가져왔다. 거기서는 그 사람이 급식을 받아 먹는다. 2학기 책을 받아 온 날에는 두께부터 쟀다. “이번 건 길게 갈 수 있겠다.”',
         face: 'cheer',
@@ -2626,7 +2670,6 @@ const storiesF = [
       {
         say: '“수업 시간에는 수업을 들어야지”',
         mark: '규칙',
-        next: 'f-oldcomic:13',
         fx: '집중+4 수학+1 예술+1 신뢰-5',
         then: '{아이}이/가 책을 덮었다. 밤에 숙제를 봐 주려고 수학책을 폈다. 129쪽부터 그 사람이 터벅터벅 걸어오더니 맨 뒷장에서 고개를 꾸벅 숙였다. 언제 그렸는지, 나보고 그린 거였다.',
         face: 'quiet',
@@ -2634,7 +2677,6 @@ const storiesF = [
       {
         say: '그림 공책을 따로 사 준다',
         mark: '돈',
-        next: 'f-oldcomic:13',
         fx: '예술+2 집중+2 의욕-2',
         then: '새 공책은 일주일째 깨끗했다. 왜 안 그리냐고 물었다. “마음대로 그리라니까 재미가 없어.” 결국 그 공책에 수학 문제를 풀고 구석에 사람을 그렸다. 서로 반씩 양보한 셈이다.',
         face: 'uneasy',
@@ -2643,9 +2685,11 @@ const storiesF = [
   },
   {
     id: 'f-oldcomic',
-    chain: true,
+    arc: '꿈',
+    at: '중1-7',
+    if: (s) => s.seen['f-flipbook'],
     topic: '꿈',
-    place: 'moving',
+    place: 'living',
     who: 'me',
     face: 'startled',
     tone: 'awkward',
@@ -2656,7 +2700,6 @@ const storiesF = [
       {
         say: '“그때는 다 그랬어” 하고 덮는다',
         mark: '규칙',
-        next: 'f-cover:28',
         fx: '집중+3 예술+1 신뢰-5 짜증+3',
         then: '{아이}이/가 연습장을 상자에 도로 넣었다. “그래서 4화가 없구나.” 별말 아닌데 새벽까지 생각났다. 혼자 창고에 가서 다시 읽었다. 주인공이 이제 막 배를 타는 데서 끝난다.',
         face: 'quiet',
@@ -2665,7 +2708,6 @@ const storiesF = [
         say: '“4화 같이 그려 볼래?”',
         mark: '함께',
         need: '신뢰>=55',
-        next: 'f-cover:28',
         fx: '예술+2 신뢰+7 체력-4 집중-3',
         then: '이십몇 년 만에 주인공이 배에서 내렸다. 내가 그린 손은 손가락이 여섯 개였다. {아이}이/가 지우개로 하나를 지워 줬다. 표지에 이름을 둘 썼는데 {아이} 이름이 위에 있다. 자기가 더 잘 그려서라고 한다.',
         face: 'giggle',
@@ -2675,7 +2717,6 @@ const storiesF = [
       {
         say: '사실은 그만둔 게 아깝다고 말한다',
         mark: '나서기',
-        next: 'f-cover:28',
         fx: '신뢰+5 예술+2 짜증+4',
         then: '“근데 왜 나한테는 하지 말래?” 바로 돌아왔다. 우물쭈물하는데 {짝}이/가 지나가며 말했다. “겁나서 그렇지.” {아이}이/가 고개를 끄덕였다. 알아들은 얼굴은 아니고 봐주는 얼굴이었다.',
         who: 'family',
@@ -2685,7 +2726,9 @@ const storiesF = [
   },
   {
     id: 'f-cover',
-    chain: true,
+    arc: '꿈',
+    at: '중3-11',
+    if: (s) => s.seen['f-oldcomic'],
     topic: '꿈',
     place: 'desk',
     who: 'me',
@@ -2699,7 +2742,6 @@ const storiesF = [
       {
         say: '구석에 내가 {아이}을/를 그려 넣는다',
         mark: '웃기',
-        next: 'f-samehand:19',
         fx: '신뢰+6 예술+1 친구+3 스트레스+3',
         then: '다 그리고 보니 감자에 머리카락을 꽂은 것 같았다. {아이}이/가 그걸 오래 봤다. “…이대로 낼래.” 앨범이 나온 날 애들이 제일 많이 찾은 게 그 감자였다. 뒷장에는 ‘그림 {이름}, 감자 {나}’라고 찍혔다.',
         face: 'giggle',
@@ -2707,7 +2749,6 @@ const storiesF = [
       {
         say: '“네 얼굴도 하나 그려” 하고 기다린다',
         mark: '맡기기',
-        next: 'f-samehand:19',
         fx: '예술+2 의욕+3 피로+6',
         then: '친구 얼굴은 한 번에 그리던 애가 자기 얼굴은 열한 번을 지웠다. 새벽 두 시에 들어가 보니 결국 뒷모습을 그려 놨다. 교실 맨 뒷자리에서 뭔가를 그리고 있는 등이었다.',
         face: 'sleepy',
@@ -2715,7 +2756,6 @@ const storiesF = [
       {
         say: '“기말고사는 언제 준비해?”',
         mark: '밀기',
-        next: 'f-samehand:19',
         fx: '집중+5 예술+1 신뢰-6',
         then: '{아이}이/가 달력을 보더니 그림을 말아서 고무줄로 묶었다. 시험은 지난번보다 조금 올랐다. 앨범이 나왔을 때 표지에 누가 빠졌는지 알아챈 사람은 없었다. 나는 볼 때마다 {아이}부터 찾는다. 없는 걸 알면서.',
         face: 'quiet',
@@ -2724,7 +2764,9 @@ const storiesF = [
   },
   {
     id: 'f-samehand',
-    chain: true,
+    arc: '꿈',
+    at: '고2-6',
+    if: (s) => s.seen['f-cover'],
     topic: '꿈',
     place: 'academyDesk',
     who: 'me',

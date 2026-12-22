@@ -254,23 +254,45 @@ function verificationView(item) {
 }
 // 데리러 가는 길의 셈. drive = { minutes 차로 걸린 분, spill 국물을 흘렸나, shots 단속 카메라에 찍힌 횟수 }
 // 5시 3분에 태워서 5시 30분까지 가야 한다.
+// night 는 고등학생을 밤에 태워 올 때. 편의점 값은 사러 갈 때 이미 냈다.
 const pickupSnacks = [
-  { name: '주먹밥', note: '집에서 쌌어요', cost: 0, fx: '신뢰+2 체력-2' },
-  { name: '김밥', note: '1만 원, 안 흘려요', cost: 1, fx: '피로-3' },
-  { name: '컵떡볶이', note: '1만 원, 국물이 튀어요', cost: 1, fx: '열정+4' },
+  {
+    name: '주먹밥',
+    note: '집에서 쌌어요',
+    cost: 0,
+    fx: '신뢰+2 체력-2',
+    night: { name: '삼각김밥', note: '한 손으로 먹어요', cost: 0, fx: '신뢰+2' },
+  },
+  {
+    name: '김밥',
+    note: '1만 원, 안 흘려요',
+    cost: 1,
+    fx: '피로-3',
+    night: { name: '딸기우유', note: '마시고 졸려요', cost: 0, fx: '피로-3' },
+  },
+  {
+    name: '컵떡볶이',
+    note: '1만 원, 국물이 튀어요',
+    cost: 1,
+    fx: '열정+4',
+    night: { name: '컵라면', note: '국물이 튀어요', cost: 0, fx: '열정+4' },
+  },
 ]
 function pickupPlan(s, snack, drive = {}) {
-  const { minutes = 22, spill = false, shots = 0 } = drive
-  const food = pickupSnacks[snack],
+  const { minutes = 22, spill = false, shots = 0, night = false } = drive
+  const food = night ? pickupSnacks[snack].night : pickupSnacks[snack],
     at = minutes + 3,
     margin = 30 - at,
     fine = shots * 7,
     cost = food.cost + fine + (spill ? 3 : 0)
-  const arrive = (at < 60 ? '5시 ' : '6시 ') + String(at % 60).padStart(2, '0') + '분'
+  // 낮에는 5시 3분, 밤에는 12시 18분에 나선다.
+  const shown = night ? at + 15 : at,
+    hours = night ? ['12시 ', '1시 '] : ['5시 ', '6시 ']
+  const arrive = hours[shown < 60 ? 0 : 1] + String(shown % 60).padStart(2, '0') + '분'
   const fx = [
     food.fx,
     cost ? '현금-' + cost : '',
-    margin >= 0 ? '집중+2' : '스트레스+3',
+    margin >= 0 ? (night ? '피로-2' : '집중+2') : night ? '피로+3' : '스트레스+3',
     shots ? '예민+' + shots * 2 : '',
     spill ? '신뢰+1' : '',
   ]

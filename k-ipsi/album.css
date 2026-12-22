@@ -48,7 +48,8 @@
   display: -webkit-box;
   overflow: hidden;
   color: #5b4a57;
-  font-family: 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif;
+  font-family:
+    "Apple SD Gothic Neo", "Noto Sans CJK KR", "Malgun Gothic", sans-serif;
   font-size: 14px;
   font-style: normal;
   line-height: 1.55;
@@ -63,7 +64,12 @@
   padding: 22px 16px 20px;
   border: 3px solid #33404c;
   border-radius: 8px;
-  background: linear-gradient(100deg, #dfece6 0 34%, #eff6f1 34% 41%, #d5e5de 41%);
+  background: linear-gradient(
+    100deg,
+    #dfece6 0 34%,
+    #eff6f1 34% 41%,
+    #d5e5de 41%
+  );
   box-shadow: inset 0 0 0 2px #f7fcf9;
 }
 .snap {
@@ -364,14 +370,49 @@ button.fridgeStrip:hover:enabled {
   background: #fffef8;
   filter: drop-shadow(0 2px 3px #6b4a3a55);
   clip-path: polygon(
-    0 0, 100% 0, 100% calc(100% - 8px),
-    97.5% 100%, 95% calc(100% - 8px), 92.5% 100%, 90% calc(100% - 8px), 87.5% 100%, 85% calc(100% - 8px),
-    82.5% 100%, 80% calc(100% - 8px), 77.5% 100%, 75% calc(100% - 8px), 72.5% 100%, 70% calc(100% - 8px),
-    67.5% 100%, 65% calc(100% - 8px), 62.5% 100%, 60% calc(100% - 8px), 57.5% 100%, 55% calc(100% - 8px),
-    52.5% 100%, 50% calc(100% - 8px), 47.5% 100%, 45% calc(100% - 8px), 42.5% 100%, 40% calc(100% - 8px),
-    37.5% 100%, 35% calc(100% - 8px), 32.5% 100%, 30% calc(100% - 8px), 27.5% 100%, 25% calc(100% - 8px),
-    22.5% 100%, 20% calc(100% - 8px), 17.5% 100%, 15% calc(100% - 8px), 12.5% 100%, 10% calc(100% - 8px),
-    7.5% 100%, 5% calc(100% - 8px), 2.5% 100%, 0 calc(100% - 8px)
+    0 0,
+    100% 0,
+    100% calc(100% - 8px),
+    97.5% 100%,
+    95% calc(100% - 8px),
+    92.5% 100%,
+    90% calc(100% - 8px),
+    87.5% 100%,
+    85% calc(100% - 8px),
+    82.5% 100%,
+    80% calc(100% - 8px),
+    77.5% 100%,
+    75% calc(100% - 8px),
+    72.5% 100%,
+    70% calc(100% - 8px),
+    67.5% 100%,
+    65% calc(100% - 8px),
+    62.5% 100%,
+    60% calc(100% - 8px),
+    57.5% 100%,
+    55% calc(100% - 8px),
+    52.5% 100%,
+    50% calc(100% - 8px),
+    47.5% 100%,
+    45% calc(100% - 8px),
+    42.5% 100%,
+    40% calc(100% - 8px),
+    37.5% 100%,
+    35% calc(100% - 8px),
+    32.5% 100%,
+    30% calc(100% - 8px),
+    27.5% 100%,
+    25% calc(100% - 8px),
+    22.5% 100%,
+    20% calc(100% - 8px),
+    17.5% 100%,
+    15% calc(100% - 8px),
+    12.5% 100%,
+    10% calc(100% - 8px),
+    7.5% 100%,
+    5% calc(100% - 8px),
+    2.5% 100%,
+    0 calc(100% - 8px)
   );
 }
 .finBill h3 {
@@ -451,7 +492,12 @@ button.fridgeStrip:hover:enabled {
 .finLetter.drawer {
   border-color: #d3c9b8;
   background:
-    linear-gradient(90deg, transparent 33px, #e7b3a8 33px 34px, transparent 34px),
+    linear-gradient(
+      90deg,
+      transparent 33px,
+      #e7b3a8 33px 34px,
+      transparent 34px
+    ),
     repeating-linear-gradient(transparent 0 28px, #d9dcd6 28px 29px) 0 14px,
     linear-gradient(174deg, #f7f3e6 0 47%, #ece6d4 47.4%, #f6f1e2 48.4%);
 }
@@ -613,12 +659,22 @@ button.fridgeStrip:hover:enabled {
   display: none;
 }
 .finAwards summary::before {
-  content: '';
+  content: "";
   flex: none;
   width: 14px;
   height: 18px;
   background: linear-gradient(#b5402f 0 0) 50% 0/14px 10px no-repeat;
-  clip-path: polygon(0 0, 100% 0, 100% 55%, 78% 55%, 78% 100%, 50% 78%, 22% 100%, 22% 55%, 0 55%);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 55%,
+    78% 55%,
+    78% 100%,
+    50% 78%,
+    22% 100%,
+    22% 55%,
+    0 55%
+  );
   background-color: #cf6a4f;
 }
 .finAwards details[open] > summary {
@@ -717,8 +773,11 @@ button.finTurn {
   margin: 14px 0 12px;
   padding: 18px;
   border: 2px solid #c9a566;
-  background:
-    repeating-linear-gradient(135deg, #f4e2b7 0 9px, #f9ebc9 9px 18px);
+  background: repeating-linear-gradient(
+    135deg,
+    #f4e2b7 0 9px,
+    #f9ebc9 9px 18px
+  );
   box-shadow:
     inset 0 0 0 5px #f9ebc9,
     inset 0 0 0 6px #dcbd83,
@@ -730,8 +789,11 @@ button.finTurn {
   font-size: 18px;
 }
 button.finTurn:hover:enabled {
-  background:
-    repeating-linear-gradient(135deg, #f8e8c2 0 9px, #fdf1d6 9px 18px);
+  background: repeating-linear-gradient(
+    135deg,
+    #f8e8c2 0 9px,
+    #fdf1d6 9px 18px
+  );
   transform: translateY(-2px) rotate(-0.4deg);
 }
 button.finTurn.last {
@@ -1022,8 +1084,11 @@ button.finTurn small {
   align-items: center;
   margin: 14px 0;
   padding: 14px;
-  background:
-    repeating-linear-gradient(90deg, #e9dcc4 0 22px, #e4d5ba 22px 44px);
+  background: repeating-linear-gradient(
+    90deg,
+    #e9dcc4 0 22px,
+    #e4d5ba 22px 44px
+  );
 }
 .finFrame p {
   margin: 0;
@@ -1036,6 +1101,38 @@ button.finTurn small {
     inset 0 0 0 2px #fff7e2,
     0 0 0 1px #6b4123,
     0 4px 7px #4a2f1e66;
+}
+
+/* 넓은 화면에서는 앨범을 책처럼 크게 편다 */
+dialog:has(.bookWide) {
+  width: min(1080px, calc(100% - 22px));
+  max-height: 92vh;
+}
+.bookPages {
+  display: flex;
+  flex-direction: column;
+}
+.bookPages > div {
+  display: contents;
+}
+.bookPages h3 {
+  margin: 20px 0 8px;
+}
+.bookPages .entry {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.vsWide .chips button {
+  padding-inline: 8px;
+}
+.bookDeeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0 4px;
+}
+.bookDeeds button {
+  flex: 1 1 210px;
 }
 
 /* 졸업 앨범: 액자가 걸린 벽 */
@@ -1062,24 +1159,27 @@ button.finTurn small {
 }
 .wall {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px 12px;
   margin: 8px 0 18px;
-  padding: 18px 13px 20px;
+  padding: 16px 11px 26px;
   list-style: none;
   border: 2px solid #b69a78;
   background:
-    linear-gradient(#0000 calc(100% - 12px), #a87b52 calc(100% - 12px) calc(100% - 10px), #c79a6d calc(100% - 10px)),
+    linear-gradient(
+      #0000 calc(100% - 12px),
+      #a87b52 calc(100% - 12px) calc(100% - 10px),
+      #c79a6d calc(100% - 10px)
+    ),
     repeating-linear-gradient(90deg, #ebdfc9 0 22px, #e5d7bf 22px 44px);
 }
 .wallFrame {
-  display: grid;
   min-width: 0;
 }
 .wallFrame button {
   display: grid;
-  gap: 4px;
-  align-content: start;
+  gap: 3px;
+  width: 100%;
   padding: 0;
   border: 0;
   background: none;
@@ -1089,36 +1189,43 @@ button.finTurn small {
 .wallFrame button:hover:enabled {
   background: none;
 }
+.wallPicture {
+  display: block;
+}
+.wallFrame .photo,
+.wallFrame.empty .wallPicture {
+  aspect-ratio: 16/10;
+}
+.wallFrame button:hover .photo {
+  border-color: #b9793f;
+}
 .wallFrame b {
   margin-top: 5px;
   font-family: Gal, monospace;
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 14px;
+  line-height: 1.35;
   text-align: center;
 }
 .wallFrame small {
+  display: block;
   margin: 0;
-  font-size: 12px;
-  text-align: center;
-}
-.wallFrame.empty {
-  align-content: start;
-}
-.wallHint {
-  display: grid;
-  place-items: center;
-  padding: 8px 7px;
-  border: 2px dashed #a58d73;
-  background: #f4ead6;
-  color: #665344;
   font-size: 12px;
   line-height: 1.5;
   text-align: center;
-  aspect-ratio: 4/3.3;
+  text-wrap: balance;
 }
-.wallFrame.empty b {
-  color: #665344;
-  font-weight: 400;
+.wallFrame.empty .wallPicture {
+  display: grid;
+  place-items: center;
+  margin-bottom: 7px;
+  border: 2px dashed #a58d73;
+  background: #f4ead6a6;
+  color: #b8a084;
+  font-family: Gal, monospace;
+  font-size: 24px;
+}
+.wallFrame.empty small {
+  color: #5f4d3f;
 }
 .bookRows button.bookRow {
   display: grid;
@@ -1162,6 +1269,15 @@ button.jumpCard {
 }
 .jumpCard b {
   font-size: 18px;
+}
+.film .snap figcaption span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.jumpInfo > div p {
+  margin: 0 0 10px;
 }
 .film .snap {
   animation: filmIn 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
@@ -1421,9 +1537,55 @@ button.jumpCard {
     grid-template-columns: 104px 1fr;
     padding: 12px;
   }
+}
+@media (min-width: 620px) {
   .wall {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: 15px 10px 19px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .bookPages {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 38px;
+    align-items: start;
+  }
+  .bookPages > div {
+    display: block;
+  }
+  .bookPages section > h3:first-child {
+    margin-top: 0;
+  }
+  .wall {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 13px 18px;
+    padding: 17px 20px 28px;
+  }
+  .bookRows {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 14px;
+  }
+  .film .snaps {
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    gap: 14px;
+  }
+  .jumpInfo,
+  .vsWide {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 36px;
+    align-items: start;
+  }
+  .vsCard {
+    grid-template-columns: 172px 1fr;
+    gap: 2px 14px;
+  }
+  .vsCard .photo {
+    grid-row: 1 / span 6;
+  }
+  .vsCard > :not(.photo) {
+    grid-column: 2;
   }
 }
 @media (prefers-reduced-motion: reduce) {

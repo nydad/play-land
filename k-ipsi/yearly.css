@@ -96,9 +96,15 @@
     700 clamp(17px, 1.7vw, 21px) / 1.45 Gal,
     monospace;
   color: var(--ink);
+  text-wrap: balance;
   background: #fffdf3;
   border: 3px solid var(--ink);
   border-radius: 14px;
+}
+/* 마주 앉은 사람의 대답은 오른쪽에서 나온다 */
+.yr-back {
+  flex-direction: row-reverse;
+  margin-top: 14px;
 }
 .yr-ask p:before {
   content: '';
@@ -109,6 +115,12 @@
   border: 8px solid transparent;
   border-left: 0;
   border-right: 11px solid var(--ink);
+}
+.yr-back p:before {
+  left: auto;
+  right: -13px;
+  border-right: 0;
+  border-left: 11px solid var(--ink);
 }
 /* 무대 아래 칸은 굵은 글씨가 노랗다. 밝은 칩 위에서는 칩의 색을 따른다 */
 #book[data-view^='yr-'] #under .chipRow b {
@@ -1605,6 +1617,13 @@
 
 /* 작은 노트북과 세워 둔 태블릿 */
 @media (min-width: 811px) and (max-width: 1060px) {
+  .yr-deal .yr-ask {
+    gap: 14px;
+  }
+  .yr-deal .yr-ask p {
+    padding: 8px 13px;
+    font-size: 15px;
+  }
   #book[data-view='yr-fridge'] #shell,
   #book[data-view='yr-photo'] #shell {
     padding: 22px 28px 26px 58px;
@@ -1682,7 +1701,7 @@
   }
 }
 @media (min-width: 811px) and (max-height: 790px) {
-  .yr-deal {
+  .yr-deal[data-open] {
     padding: 8px 20px 3px;
   }
   #paper .yr-later {

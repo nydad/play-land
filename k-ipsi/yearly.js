@@ -23,8 +23,8 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
   const man = (n) => (n < 0 ? '−' : '') + comma(n) + '만 원'
   const signed = (n) => (n < 0 ? '−' : n > 0 ? '+' : '') + comma(n) + '만'
   const quote = (text) => String(text).replace(/“[^”]*”/g, (q) => `<q>${q}</q>`)
-  const say = (who, mood, size, text) =>
-    `<div class="yr-ask">${face(who, mood, size)}<p><q>“${text}”</q></p></div>`
+  const say = (who, mood, size, text, cls = '') =>
+    `<div class="yr-ask ${cls}">${face(who, mood, size)}<p><q>“${text}”</q></p></div>`
   // 초등 0, 중학교 1, 고등학교 2. 재수도 고등학교 말투를 쓴다.
   const level = () => Math.min(2, stage(s))
   let visit = 0
@@ -473,6 +473,17 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     g.fillRect(0, 0, w, h)
     if (!tense) drawFlair(g, w, h, t, flair, size, bottom)
     drawKid(g, mood, w / 2 + sway - size / 2, bottom - size - bob, size)
+    // 실수한 뒤의 얼굴 그림은 따로 없다. 땀방울 두 개로 머쓱해진다.
+    if (grade === 'fail' && t > CRISIS[0])
+      for (const [side, k, up] of [
+        [0.27, 6, 0.82],
+        [-0.33, 4, 0.7],
+      ]) {
+        const slide = calmly ? 0.4 : (t * 0.8 + up) % 1
+        g.globalAlpha = Math.min(1, (1 - slide) * 3)
+        stampDots(g, floats.sweat, w / 2 + sway + side * size, bottom - size * (up - slide * 0.12) - bob, k)
+        g.globalAlpha = 1
+      }
     const shade = g.createLinearGradient(0, h * 0.62, 0, h * 0.93)
     shade.addColorStop(0, 'rgba(18,12,36,0)')
     shade.addColorStop(1, 'rgba(18,12,36,.95)')
@@ -502,6 +513,7 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     T: '#7a4a2b',
     y: '#ffe08a',
     b: '#5b9bea',
+    c: '#a5dcff',
   }
   const floats = {
     ghost: [
@@ -514,6 +526,18 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
       'kwwwwwwk',
       'kwkwwkwk',
       '.k.kk.k.',
+    ],
+    sweat: [
+      '....kk..',
+      '...kck..',
+      '..kcck..',
+      '.kcccck.',
+      'kcwccck.',
+      'kwccccck',
+      'kwccccck',
+      'kccccbck',
+      '.kcbbck.',
+      '..kkkk..',
     ],
     card: ['.kkkkkk.', 'kwwwwwwk', 'kwrwwrwk', 'kwrrrrwk', 'kwrrrrwk', 'kwwrrwwk', 'kwwwwwwk', '.kkkkkk.'],
     bread: ['...kkkk...', '.kkttttkk.', 'kttTttTttk', 'ktTttTtttk', 'kttttttttk', 'kTTTTTTTTk', '.kkkkkkkk.'],
@@ -849,8 +873,14 @@ const { holidayView, stageDayView, moveView, yearCard, monthSlip, examSlip, note
     )
   }
   const moveAsk = (size) => say('partner', 'smile', size, '한 집만 물어보고 가자. 묻는 건 공짜잖아.')
+  const moveFear = [
+    '이사 가면 {친구}이랑/랑 학교 같이 못 가?',
+    '전학은 아니지? {친구}한테 뭐라 그래.',
+    '전학은 싫어. 급식 자리 이제 겨우 잡았어.',
+  ]
   const dealIntro = () =>
     moveAsk(64) +
+    say('child', 'uneasy', 64, tell(s, moveFear[level()]), 'yr-back') +
     '<p class="yr-blank">유리창에서 동네를 하나 눌러 보세요.<br>이사하면 통장에 얼마가 남는지 바로 나와요.</p>' +
     btn('“그냥 여기 살자.”', () => render(), 'pale wide')
   function pressTown(i) {

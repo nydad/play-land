@@ -36,7 +36,9 @@ function flowClear() {
 }
 // 멈춤 단추, 열린 수첩, 숨은 탭 가운데 하나라도 있으면 시간이 서 있는다.
 function flowSync() {
-  const hold = !flow.playing || $('pop').open || document.hidden
+  // 휴대폰에서 가족 판을 펼쳐 읽는 동안에도 멈춘다.
+  const reading = !!document.querySelector('.fp-strip[aria-expanded="true"]')?.offsetParent,
+    hold = !flow.playing || $('pop').open || document.hidden || reading
   if (hold === flow.held) return
   flow.held = hold
   $('book').classList.toggle('held', hold)

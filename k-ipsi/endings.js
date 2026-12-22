@@ -2698,33 +2698,52 @@ const {
   // 앨범에서 한 권을 통째로 펼친다. 1.0 기록은 있는 것만 보여 준다.
   function endingBook(r) {
     const z = recordFamily(r),
-      home = endings[r.tie] || endings.repair
+      home = endings[r.tie] || endings.repair,
+      awards = awardStack(r, z)
     const fold = (name, body) => (body ? `<details><summary>${name}</summary>${body}</details>` : '')
+    // 넓은 화면에서는 두 쪽으로 펴고, 좁은 화면에서는 읽는 차례(order)대로 한 줄로 선다.
+    const part = (n, body) => (body ? `<section style="order:${n}">${body}</section>` : '')
     return (
-      stampRow(r) +
-      (r.dayWords ? `<p>${r.day}</p>` : '') +
-      (r.voices ? '<h3>그날 온 문자</h3>' + voiceList(r) : '') +
-      `<h3>몇 년 뒤, ${tell(z, '{아이}')}</h3>` +
-      `<div class="entry">${albumImage(r.place)}<div><b>${r.headline}</b><p>${r.body}</p></div></div>` +
-      `<h3>몇 년 뒤, 우리 집</h3><p><b>${home[0]}</b></p><p>${r.scene || tell(z, home[1])}</p>` +
-      (r.duo ? `<p>${r.duo}</p>` : '') +
-      (r.letter
-        ? `<h3>${r.letter.title}</h3><p class="small">${r.letter.lead}</p>` +
-          letterPaper(r.letter) +
-          (r.letter.after ? `<p class="finAfter">${r.letter.after}</p>` : '')
-        : '') +
-      (!r.letter && r.quote ? noteBox(r.quote, 'post') : '') +
-      envelope(r) +
-      (r.style
-        ? '<h3>나는 어떤 부모였나</h3>' + nameCard(r, z) + styleStory(r.style) + wayBars(r.style)
-        : '') +
-      (awardStack(r, z)
-        ? `<h3>${tell(z, '{아이}이/가 준 상장')}</h3><div class="finAwards">${awardStack(r, z)}</div>`
-        : '') +
-      fold('엔딩 크레딧', r.credits ? `<div class="finRoll still">${creditRoll(r)}</div>` : '') +
-      fold('냉장고에 붙인 사진', r.keepsakes?.length ? keepsakesPanel(r.keepsakes) : '') +
-      fold('문틀에 잰 키', grownBy(r.heights) ? doorCard(z, r.heights) : '') +
-      fold('키운 값 영수증', r.money ? bill(r) : '')
+      '<div class="bookPages"><div>' +
+      part(
+        1,
+        stampRow(r) +
+          (r.dayWords ? `<p>${r.day}</p>` : '') +
+          (r.voices ? '<h3>그날 온 문자</h3>' + voiceList(r) : ''),
+      ) +
+      part(
+        2,
+        `<h3>몇 년 뒤, ${tell(z, '{아이}')}</h3>` +
+          `<div class="entry">${albumImage(r.place)}<div><b>${r.headline}</b><p>${r.body}</p></div></div>` +
+          `<h3>몇 년 뒤, 우리 집</h3><p><b>${home[0]}</b></p><p>${r.scene || tell(z, home[1])}</p>` +
+          (r.duo ? `<p>${r.duo}</p>` : ''),
+      ) +
+      part(
+        4,
+        r.style
+          ? '<h3>나는 어떤 부모였나</h3>' + nameCard(r, z) + styleStory(r.style) + wayBars(r.style)
+          : '',
+      ) +
+      '</div><div>' +
+      part(
+        3,
+        (r.letter
+          ? `<h3>${r.letter.title}</h3><p class="small">${r.letter.lead}</p>` +
+            letterPaper(r.letter) +
+            (r.letter.after ? `<p class="finAfter">${r.letter.after}</p>` : '')
+          : r.quote
+            ? noteBox(r.quote, 'post')
+            : '') + envelope(r),
+      ) +
+      part(5, awards && `<h3>${tell(z, '{아이}이/가 준 상장')}</h3><div class="finAwards">${awards}</div>`) +
+      part(
+        6,
+        fold('엔딩 크레딧', r.credits ? `<div class="finRoll still">${creditRoll(r)}</div>` : '') +
+          fold('냉장고에 붙인 사진', r.keepsakes?.length ? keepsakesPanel(r.keepsakes) : '') +
+          fold('문틀에 잰 키', grownBy(r.heights) ? doorCard(z, r.heights) : '') +
+          fold('키운 값 영수증', r.money ? bill(r) : ''),
+      ) +
+      '</div></div>'
     )
   }
   const stampRow = (r) =>

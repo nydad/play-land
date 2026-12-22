@@ -3038,7 +3038,7 @@ function experimentView() {
     bare = (min) => cool(0.085, min)
   let points = 0
   function board() {
-    play(scene, '밤 9시, 부엌', '컵 두 개에 뜨거운 물을 부었다. 하나에는 {나} 양말을 신겼다.')
+    play(scene, '밤 9시, 부엌', '컵 두 개에 뜨거운 물을 부었다. 하나에는 내 양말을 신겼다.')
     write(
       '<div class="mini-top"><span>3분마다 온도 읽기</span><b data-m="clock">0분</b></div>' +
         '<div class="mini-lab" data-m="lab"><div class="mini-dial" data-m="dial">' +

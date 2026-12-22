@@ -652,7 +652,7 @@ function closeMonth(s) {
   const effect = { off: '짝체력+6', work: '짝체력-3 짝신뢰-1', study: '정보+1', care: '피로-2 짝신뢰+1', talk: '스트레스-2 짝신뢰+2' }
   applyEffects(s, effect[s.partner.mode])
   if (on(s, 'moonlight')) applyEffects(s, '체력-3 짝체력-3 신뢰-1')
-  adjust(s, '정보', 0.3 + towns[s.area][7] * 0.5 + (s.role === 'info' ? 2.6 : 0) - s.정보 * 0.008)
+  adjust(s, '정보', 0.3 + towns[s.area][7] * 0.5 + (s.role === 'info' ? 2.6 * (1 - s.정보 / 105) : 0) - s.정보 * 0.014)
   // 승진과 이직은 이야기에서 깃발로 온다. 한 번만 월급에 더한다.
   if (s.flags.raise && !s.flags.raiseDone) {
     s.salary[0] += 22

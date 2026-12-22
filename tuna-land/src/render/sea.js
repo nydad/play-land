@@ -95,7 +95,7 @@ export function seaPattern() {
 
 // ── 물결 높이 ──
 // 잔물결은 어디나, 너울(uSwell)은 난바다(z < -30)에만 인다. 셰이더와 seaHeight가 같은 식이다
-const WAVES = [
+export const WAVES = [
   // 방향 x, z / 파수 / 빠르기 / 몫
   [0.35, 0.94, 0.27, 1.05, 1.0],
   [-0.75, 0.66, 0.43, 1.4, 0.55],

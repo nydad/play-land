@@ -1,0 +1,359 @@
+/* 항해의 화면 글(sailhud.js). 배는 화면 가운데에 있으니 글은 위 가장자리와 물 위에만 둔다 */
+#sail {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s;
+  font-family: var(--font);
+  color: #fff;
+  overflow: hidden;
+}
+#sail.on {
+  opacity: 1;
+  visibility: visible;
+}
+/* 배를 모는 동안 캠프의 글은 쉰다 */
+body.piloting :is(#money, #status, #goal, #btn-plan) {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+.s-top {
+  position: absolute;
+  top: calc(var(--safe-t) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.s-clock {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: var(--ink-glass);
+  transition: opacity 0.3s;
+}
+.s-clock.off,
+.s-bar.off {
+  display: none;
+}
+.s-clock svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.s-clock circle {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-width: 5;
+}
+.s-clock .run {
+  stroke: var(--mustard);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+}
+.s-clock b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.s-clock.late {
+  animation: s-beat 1s infinite;
+}
+.s-clock.late .run {
+  stroke: #ff7a55;
+}
+.s-kg {
+  min-width: 118px;
+  padding: 6px 14px 8px;
+  border-radius: 20px;
+  background: var(--ink-glass);
+  text-align: center;
+}
+.s-num {
+  line-height: 1;
+}
+.s-num b {
+  font-size: 30px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.s-num i {
+  margin-left: 3px;
+  font-style: normal;
+  font-size: 16px;
+  opacity: 0.8;
+}
+.s-bar {
+  height: 9px;
+  margin-top: 5px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+.s-bar em {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #ff9f5a, #ffd257);
+  transition: width 0.2s;
+}
+.s-bar.near em {
+  animation: s-glow 0.6s infinite alternate;
+}
+.s-chain {
+  position: absolute;
+  left: 50%;
+  top: 66px;
+  transform: translateX(-50%) scale(0);
+  padding: 4px 13px 7px;
+  border-radius: 16px;
+  background: linear-gradient(#ffb03a, #ff7d45);
+  font-size: 16px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.2s;
+  overflow: hidden;
+}
+/* 거인을 만나면 하트가 그 자리에 온다 */
+.giant .s-chain {
+  top: 108px;
+}
+.s-chain.on {
+  transform: translateX(-50%);
+  opacity: 1;
+}
+.s-chain.a {
+  animation: s-chain-a 0.3s;
+}
+.s-chain.b {
+  animation: s-chain-b 0.3s;
+}
+.s-chain b {
+  font-size: 21px;
+  font-weight: 400;
+}
+.s-chain u {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: #fff3c4;
+  transform-origin: 0 50%;
+}
+.s-hearts {
+  position: absolute;
+  top: calc(var(--safe-t) + 78px);
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.s-hearts svg {
+  width: 30px;
+  height: 30px;
+  fill: rgba(14, 34, 56, 0.5);
+  stroke: #fff;
+  stroke-width: 2;
+}
+.s-hearts .on svg {
+  fill: #ff5f7e;
+  animation: s-heart 0.6s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.s-say {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b, 0px) + 7%);
+  max-width: 88vw;
+  transform: translate(-50%, 14px) scale(0.9);
+  padding: 10px 20px 11px;
+  border-radius: 24px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 19px;
+  text-align: center;
+  white-space: nowrap;
+  box-shadow: 0 5px 0 rgba(14, 34, 56, 0.22);
+  opacity: 0;
+  transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.2s;
+}
+.s-say.on {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+.s-pop,
+.s-tag,
+.s-fin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  will-change: transform;
+}
+.s-pop {
+  font-size: 19px;
+  text-align: center;
+  line-height: 1.1;
+  text-shadow: 0 2px 0 var(--ink), 0 0 4px var(--ink), 0 0 9px rgba(14, 34, 56, 0.6);
+}
+.s-pop > span {
+  display: block;
+  animation: s-pop 0.32s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.s-pop small {
+  font-size: 0.72em;
+}
+.s-pop.t0 {
+  font-size: 22px;
+}
+.s-pop.t1 {
+  font-size: 27px;
+  color: #ffe58a;
+}
+.s-pop.t2 {
+  font-size: 34px;
+  color: #ffd257;
+}
+.s-pop.t3 {
+  font-size: 40px;
+  color: #ffc12e;
+}
+.s-pop.less {
+  color: #ffc9b0;
+}
+.s-tag {
+  padding: 6px 14px 7px;
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 18px;
+  box-shadow: 0 4px 0 rgba(14, 34, 56, 0.25);
+}
+.s-tag.count {
+  background: var(--mustard);
+  font-size: 23px;
+}
+.s-tag.took {
+  background: var(--mustard);
+}
+.s-fin {
+  width: 40px;
+  height: 40px;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.s-fin svg {
+  width: 100%;
+  fill: #4f74c4;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  animation: s-fin 0.9s infinite alternate ease-in-out;
+}
+.s-fin.gold svg {
+  fill: var(--mustard);
+}
+
+@keyframes s-beat {
+  12% {
+    transform: scale(1.14);
+  }
+  36% {
+    transform: none;
+  }
+}
+@keyframes s-glow {
+  to {
+    filter: brightness(1.3);
+  }
+}
+@keyframes s-heart {
+  0% {
+    transform: scale(2.4);
+  }
+}
+@keyframes s-pop {
+  0% {
+    transform: scale(0.3);
+  }
+}
+@keyframes s-chain-a {
+  0% {
+    transform: translateX(-50%) scale(1.45);
+  }
+}
+@keyframes s-chain-b {
+  0% {
+    transform: translateX(-50%) scale(1.45);
+  }
+}
+@keyframes s-fin {
+  from {
+    transform: translateY(3px) rotate(-6deg);
+  }
+  to {
+    transform: translateY(-3px) rotate(6deg);
+  }
+}
+@media (max-width: 480px) {
+  /* 오른쪽 위에는 소리·메뉴 단추가 있다 */
+  .s-top {
+    left: 10px;
+    transform: none;
+  }
+  /* 아래는 엄지가 가린다: 시계 밑에 둔다 */
+  .s-say {
+    top: calc(var(--safe-t) + 112px);
+    bottom: auto;
+  }
+  .s-clock {
+    width: 52px;
+    height: 52px;
+  }
+  .s-clock b {
+    font-size: 22px;
+  }
+  .s-kg {
+    min-width: 104px;
+  }
+  .s-num b {
+    font-size: 27px;
+  }
+  .s-say {
+    font-size: 18px;
+    padding: 9px 16px 10px;
+  }
+}
+/* 낮은 가로 폰: 말 한 줄이 배에 닿지 않게 더 아래로 */
+@media (max-height: 460px) {
+  .s-say {
+    bottom: 5%;
+    font-size: 17px;
+  }
+  .s-top {
+    top: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .s-clock.late,
+  .s-bar.near em,
+  .s-chain,
+  .s-hearts .on svg,
+  .s-pop > span,
+  .s-fin svg {
+    animation: none !important;
+  }
+}

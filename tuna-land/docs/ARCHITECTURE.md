@@ -32,9 +32,10 @@
 | `shop.js` `cash.js` `helpers.js` `player.js` `pads.js` | 손님 줄, 돈다발(자리 비움 금고), 일꾼, 플레이어, 해금 패드. 왕실 금고는 돈을 저절로 지갑에 넣는다. 금고 자리에서도 손으로 주울 돈(4단계 왕실 행차 보상)은 `addBill(…, manual)`로 돈다발에 쌓는다. |
 | `hauler.js` | 나눔 일꾼(많은 더미에서 모자란 더미로). |
 | `kitchen.js` `orders.js` `tide.js` | 요리 마당(그릴·덮밥 솥·식당 창구), 주문 썰매, 금빛 물결. |
-| `giant.js` | 대왕 참치 출몰과 잡기(잡은 참치는 해체쇼 무대가 받아 간다). |
+| `giant.js` | 대왕 참치 출몰과 잡기(잡은 참치는 해체쇼 무대가 받아 간다). 작살을 모두 완벽하게 맞추면 금빛이 되고, 겨눔 고리는 `harpoon.js`가 맡는다. |
 | `market.js` `harbor.js` | 2단계 시장(초밥 바·해체쇼·관광 썰매)과 항구(포장대·수출선·크레인). |
 | `kingdom.js` `royal.js` | 3단계 섬(다리·정어리·가두리·대뱃살 바·왕실 행차·대관식)과 왕실 등급. 4단계 왕실 총애(행차 보상과 섬 장식)도 `kingdom.js`가 맡는다. |
+| `seal.js` `prince.js` | 1~3단계의 작은 재미: 돈더미의 낮잠 물범, 왕실 행차의 꼬마 왕자. 빈 썰매 타기는 `player.js`(RIDE), 황금 대왕 참치는 `harpoon.js`·`giant.js`에 있다. 넷 다 `game.fun`이 켜져 있을 때만 돈다(`?nofun`으로 끈다). |
 | `land.js` | 4단계 참치랜드. 이야기의 차례와 저장만 맡는다: 어느 바다로 나갈지, 하트·먹이·배 강화, 태워 올 친구(`owed`), 끝 조건. |
 | `pier.js` | 눈더미에서 배가 나오는 장면, 부두, 배 타는 발판. |
 | `sail.js` `sailcore.js` `seafish.js` | 항해 한 번. `sailcore.js`(배·줄·작살·장애물·문·시계)와 `seafish.js` 앞쪽(떼)은 그림 없이 돈다: `tests/sail.mjs`가 통째로 돌린다. `sail.js`는 화면·소리·카메라와 캠프를 잇는다. 값은 `config/sail.js`. |
@@ -59,7 +60,7 @@
 | `render/juice.js` `render/life.js` `render/ropefx.js` `render/skyfire.js` | 손맛(고리·반짝·물보라), 떠다니는 것들, 바다 효과, 불꽃놀이. |
 | `world.js` `noise.js` `render/lighting.js` | 바다 셰이더, 눈 지형(해안선·눈 언덕 노이즈), 섬이 솟는 것. 빛과 환경맵. |
 | `fx.js` `postfx.js` | 파티클·연출과 `quiet`/`aside` 난수(아래), 후처리(잉크 외곽선·블룸·AO). |
-| `art/` | 모든 모델을 코드로 깎는다. 색과 크기 기준은 `art/palette.js` 한 곳. `art/park.js`는 4단계 공원, `art/boat.js`는 배와 부두, `art/giants.js`는 바다 친구 셋이고(패드 그림은 `art/parkicons.js`), `art/shared.js`는 여러 곳이 함께 쓰는 조각이다. |
+| `art/` | 모든 모델을 코드로 깎는다. 색과 크기 기준은 `art/palette.js` 한 곳. `art/critters.js`는 물범, `art/park.js`는 4단계 공원, `art/boat.js`는 배와 부두, `art/giants.js`는 바다 친구 셋이고(패드 그림은 `art/parkicons.js`), `art/shared.js`는 여러 곳이 함께 쓰는 조각이다. |
 | `models.js` `textures.js` `winter.js` `stack.js` `pools.js` | 작은 모델, 패드·구역 텍스처, 눈, 쌓기 배치, 물건 층(인스턴스). |
 | `audio.js` | 효과음과 배경음. 파일 없이 Web Audio로 합성한다. |
 | `style.css` `css/` | 화면 꾸밈. |

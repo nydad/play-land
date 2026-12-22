@@ -259,7 +259,7 @@ const {
       : r.resolved === 'missed'
         ? '못 지킨 약속이 하나 남은 해'
         : '그해 냉장고에 붙어 있던 것'
-  const picture = (r) => (r.place == null ? '<span class="photo blank"></span>' : albumImage(r.place))
+  const picture = (r) => (r.place == null ? '<span class="photo blank"></span>' : albumImage(r.place, r.turn))
 
   function fridgeStrip(s) {
     const last = s.turn >= 120 ? 10 : 9
@@ -335,7 +335,7 @@ const {
       show({ place: 'fridge', who: 'me', face: wished ? 'cheer' : 'home' }, s.name, kept.line)
       write(
         header('2월　/　올해의 사진', grades[grade] + '는 이 한 장') +
-          `<figure class="snap big drop">${magnet(grade)}${albumImage(kept.place)}<figcaption><small>${stamp(
+          `<figure class="snap big drop">${magnet(grade)}${albumImage(kept.place, kept.turn)}<figcaption><small>${stamp(
             kept,
           )}</small><b>${kept.title}</b><span>${kept.body}</span></figcaption></figure>` +
           chips(moved) +
@@ -362,7 +362,7 @@ const {
         list
           .map((r, i) =>
             btn(
-              albumImage(r.place) +
+              albumImage(r.place, r.turn) +
                 `<span><small>${stamp(r)}</small><b>${r.title}</b><em>${r.body}</em></span>`,
               () => {
                 item.result = keepPhoto(s, i)

@@ -454,6 +454,11 @@ button.fridgeStrip:hover:enabled {
   color: #a03d32;
   font-size: 17px;
 }
+.finBill .part {
+  padding: 0 0 4px 12px;
+  color: #6b5a54;
+  font-size: 13px;
+}
 .finBill .owe b {
   color: #a03d32;
 }
@@ -518,6 +523,20 @@ button.fridgeStrip:hover:enabled {
   margin: 0 0 14px;
   padding-left: 12px;
   border-left: 3px solid var(--line);
+}
+/* 영수증 옆에 붙인 쪽지. 넓은 화면에서는 그림 아래에, 휴대폰에서는 영수증 밑에 온다. */
+.finOwed {
+  padding: 13px 16px;
+  border: 1px solid #d5b283;
+  background: #fffdf3;
+}
+.finOwed p {
+  margin: 0;
+}
+.finOwed p + p {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed #d5b283;
 }
 
 /* 다음 장과 앞 장. 앞 장 단추는 작게 옆에 붙인다. */
@@ -1375,7 +1394,16 @@ button.jumpCard {
 }
 .slotCard .row {
   grid-column: 1/-1;
-  margin-top: 5px;
+  margin-top: 8px;
+}
+.slotCard .row button {
+  min-height: 46px;
+}
+.slotCard ~ .wide {
+  margin-top: 16px;
+}
+.slotCard ~ .sub {
+  margin: 16px 0 0;
 }
 
 /* 두 이야기 견주기 */
@@ -1701,6 +1729,24 @@ button.jumpCard {
   --row: 26px;
   --pad: 11px;
   margin-bottom: 9px;
+}
+.low .finBill {
+  margin-bottom: 8px;
+  padding: 12px 18px 15px;
+}
+.low .finBill h3 {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+}
+.low .finBill ul {
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+}
+.low .finBill li {
+  padding: 1px 0;
+}
+.low .finBill .total {
+  margin-top: 2px;
 }
 .low .finPaper .finAfter {
   margin-bottom: 8px;

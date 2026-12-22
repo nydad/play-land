@@ -232,13 +232,18 @@ const {
   }
   const span = (s) => (year(s) === 10 ? '아홉 해' : '여덟 해')
   const dull = (r) => photoRecord(r).dull
+  // 깃발은 기한이 지나도 자리가 남는다. 그 일을 겪었는지만 본다.
+  const once = (s, flag) => s.flags?.[flag] != null
   // 그 일이 일지에 남아 있나. 같은 고비라도 고른 말과 결과에 따라 남는 문장이 다르고 두 번 겪기도 해서,
   // 몇 번을 골랐는지가 아니라 벌어진 일의 문장 한 토막으로 찾는다.
   const trace = (s, words) => [...s.log, ...s.album].find((r) => r.body?.includes(words))
 
+  // 어느 학교에 가나. 전문대는 colleges 에 없어서 s.junior 에 한 줄이 통째로 들어 있다.
+  const schoolOf = (s, id) => colleges[id] || s.junior || null
+
   // 세 번째 인자를 안 주면 등록한 학교로 합격 여부를 본다.
   function relationshipEnding(s, m, id = s.registered ?? -1) {
-    const made = id != null && id >= 0,
+    const made = !!schoolOf(s, id),
       home = livedAs(s),
       gap = m.partner - m.self,
       together = home.share('함께', '묻기', '웃기'),
@@ -287,7 +292,7 @@ const {
     }
     const { creative, story, sports, experiments } = practice
     // 멀어진 집에서는 아이가 고기를 사 주거나 먼저 연락하는 장면이 나올 수 없다. 같은 전공의 다른 장면을 쓴다.
-    const far = cold(relationshipEnding(s, m, c ? 0 : -1), m)
+    const far = cold(relationshipEnding(s, m, c?.id ?? -1), m)
     const close = ([, text]) => /전화로 물었다|장 보냈다|냐고 물었더니 \{아이\}/.test(text)
     const atWork = () => {
       const scene = workAfterSchool(s, c, m, practice)
@@ -317,7 +322,7 @@ const {
         'library',
       ]
     // 정해진 진로 말고 오래 해 온 일로 옮겨 가기도 한다.
-    if (c && medical.concat('초등교육').includes(c.major)) return atWork()
+    if (c && (c === s.junior || medical.concat('초등교육').includes(c.major))) return atWork()
     if (creative >= 20 && c?.major !== '콘텐츠제작' && c?.major !== '언론영상' && risk < 0.62)
       return workingLives.콘텐츠제작[2]
     if (story >= 18 && s.국어 > 76 && (!c || (c.major !== '국어국문' && risk < 0.4)))
@@ -1100,6 +1105,33 @@ const {
     )
   }
 
+  // 영수증 밑에 적는 두 줄. 오늘 나간 돈이 어디서 왔는지, 쉬던 연금은 어떻게 됐는지.
+  function moneyNotes(s, cost, loan, lent) {
+    const list = []
+    if (cost?.need > 0) {
+      const spent = `대학 첫 학기${cost.deposit ? '와 자취방 보증금으로' : '에'} ${won(cost.need)}이 나갔다. `
+      list.push(
+        spent + (loan >= cost.need ? '전부 빌린 돈이다.' : loan ? `그중 ${won(loan)}은 빌렸다.` : '안 빌리고 냈다.'),
+      )
+    }
+    if (lent)
+      list.push(
+        `집 보증금에는 할머니 돈 ${won(lent)}이 들어 있다. 언제 갚으면 되냐고 전화했더니 “뭘?” 하셨다.`,
+      )
+    // 석 달만 쉬겠다던 연금. 다시 넣기로 한 날이 있으면 그날까지만 센다.
+    if (s.flags['pension-cut'] != null) {
+      const from = s.seen?.['f-three'] ?? s.turn,
+        back = s.flags['pension-back'] != null || trace(s, '밀린 연금부터 넣자'),
+        gone = Math.max(3, (back ? (s.seen?.['f-newcard'] ?? s.turn) : s.turn) - from)
+      list.push(
+        back
+          ? `석 달만 쉰다던 연금은 ${gone}달을 쉬고 다시 넣고 있다. 일흔까지 일하면 얼추 맞는다고 한다.`
+          : `석 달만 쉬기로 한 연금은 ${gone}달째다. 다음 달부터 넣기로 했다. 지난달에도 그렇게 말했다.`,
+      )
+    }
+    return list.map((t) => tell(s, t))
+  }
+
   // ── 편지 ──
   // [제목, 봉투를 받은 날, 첫머리]
   const envelopes = {
@@ -1822,6 +1854,101 @@ const {
       'PC방 갔다가 걸린 날 {나}이/가 “{친구}도 우리 집에서 다 했대” 했잖아. 나 살면서 들은 말 중에 그게 제일 무서웠어.',
       '',
     ],
+    [
+      '아직 서른한 개야',
+      '셋이 양파 한 망씩 사 온 날 있잖아. 사흘을 먹었는데 서른한 개 남았던 거. 나 장 볼 때 아직도 집에 뭐 있는지 전화하고 싶어져.',
+      '',
+    ],
+    [
+      '그대로 세 망이다',
+      '옆집하고 양파 한 망씩 바꿔 온 날 있잖아. {친구}한테 얘기했는데 안 믿어. {다른부모}이/가 증인 좀 서 줘.',
+      '',
+    ],
+    [
+      '토요일 아침에 쌀이 떨어졌다',
+      '셋 다 누가 샀겠지 하다가 쌀 떨어진 날 있잖아. 나 혼자 살면서 알았어. 휴지도 누가 사 놓는 거였더라.',
+      '',
+    ],
+    [
+      '행주였다',
+      '{나} 아팠던 날 내가 이마에 올려 준 거, 행주였잖아. 카레 냄새 난다고 하면서도 안 치우더라. 나 이제 수건 어디 있는지 알아.',
+      '{나} 아팠던 날 밤에 나 두 번 일어났어. 그런 날은 {나}이/가 내 얘기를 끝까지 들어 줬잖아. 누워 있으니까.',
+    ],
+    [
+      '물은 한 번 떠다 줬다',
+      '{나} 아파서 내가 물 떠다 준다고 다 안 갔던 날 있잖아. 물은 한 번밖에 안 떠다 줬지. 미안. 나 그날 거의 놀았어.',
+      '',
+    ],
+    [
+      '재작년 떡국떡이',
+      '할머니가 냉장고에서 재작년 떡국떡 꺼냈을 때 두 사람 표정 있잖아. 나 뭐 숨길 때 똑같은 표정이 된대. {친구}이/가 그랬어.',
+      '',
+    ],
+    [
+      '다음 날 내 신발 안에 들어',
+      '학원 하나 끊은 날 내 저금통 있잖아. 4만 2천 원. {나}이/가 안 받길래 신발에 넣어 뒀는데, 그거 어디다 썼어? 이자까지 치면 치킨 세 마리야.',
+      '신발에 넣어 둔 4만 2천 원, 받았다는 말은 왜 안 해? 나 그날부터 {나} 신발만 봤는데.',
+    ],
+    [
+      '우유를 컵 밖에다',
+      '학원 끊는다고 했을 때 내가 잘됐다고 하면서 우유 다 흘렸잖아. {나}이/가 우유 얘기를 안 해 줘서 그냥 넘어간 거야. 고마워.',
+      '학원 끊는다고 했을 때 잘됐다고 한 거, 안 잘됐어. 우유 흘린 거 {나}도 봤잖아.',
+    ],
+    [
+      '돈 없으니까 좋네',
+      '저녁 먹다가 내가 돈 없으니까 좋다고 했을 때 둘이 서로 얼굴만 봤잖아. 웃어도 되는 거였어. 반은 진짜였고.',
+      '학원 끊고 셋이 저녁 먹던 때 있잖아. 돈 없으니까 좋다고 한 거, 농담 아니었어.',
+    ],
+    [
+      '늘 끼시던 반지가',
+      '할머니가 헐거워서 뺐다고 하신 반지 있잖아. 나 그거 어디 갔는지 그날 알았어. 이번 생신에 하나 해 드릴 거니까 {나}이/가 손가락 굵기 좀 몰래 재 줘.',
+      '할머니 반지 없어진 거 나도 봤어. 나 때문이지? 할머니가 주머니에 손 넣는 것도 봤어.',
+    ],
+    [
+      '국어사전을 골라 줬다',
+      '책장 뒤가 내 방이던 때 있잖아. {나}이/가 진짜로 매번 국어사전을 두드렸어. 지금 내 방에는 문이 있는데 아무도 안 두드려.',
+      '책장 뒤는 소리가 다 들려. 둘이 작게 말하면 더 잘 들려.',
+    ],
+    [
+      '둘 다 언제 옴',
+      '주말에 둘 다 일하러 가면 내가 냉장고에 쪽지 붙였잖아. 카레 맛있었다고 쓴 거, 거짓말이야. 데우는 걸 까먹고 그냥 먹었어.',
+      '주말마다 카레 데워 먹고 맛있었다고 써 놨잖아. 맛은 있었어. 혼자 먹어서 그렇지.',
+    ],
+    [
+      '접시는 못 닦겠다고',
+      '{다른부모}이/가 접시 삼백 장 닦고 온 날 내가 고무장갑 꼈잖아. 손가락이 다 남던 거. 지금은 딱 맞아. 이번에 가면 설거지는 내가 할게.',
+      '',
+    ],
+    [
+      '내 뒤통수만 봤다',
+      '{다른부모}이/가 {나} 머리 잘라 준 날 있잖아. 나 방에 들어가서 이불 물고 웃었어. 월요일에 모자 쓰고 가라고 말해 줄 걸 그랬어.',
+      '',
+    ],
+    [
+      '동시에 연필을 뺏었다',
+      '가계부에서 내 간식 지우려고 했을 때 둘이 동시에 연필 뺏었잖아. 나는 두 사람이 그렇게 손발 맞는 거 처음 봤어.',
+      '',
+    ],
+    [
+      '자기 젤리를 지웠다',
+      '할머니 용돈은 가계부에서 지우는 거 아니라고 했잖아. 나 월급날마다 첫 줄에 {나} 용돈부터 써. 얼마 안 돼. 젤리값이야.',
+      '',
+    ],
+    [
+      '뛰는 척을 해 봤다',
+      '횡단보도에서 {나}이/가 뛰는 척한 거 있잖아. 다 티 났어. 알면서 잡은 거야.',
+      '',
+    ],
+    [
+      '누가 창피하대?',
+      '손잡고 가다가 {친구} 온다고 {나}이/가 신발 끈 묶는 척했잖아. 그날 {나} 신발에 끈 없었어.',
+      '{친구} 온다고 {나}이/가 먼저 손 놨잖아. 그 뒤로는 내가 먼저 잡기가 좀 그래.',
+    ],
+    [
+      '내 남은 손을 잡았다',
+      '셋이 손잡고 분식집까지 간 날 있잖아. {친구}이/가 아직도 그 얘기 해. {나} 손이 자기네 {나}보다 뜨겁대.',
+      '',
+    ],
     ['졌어. 지금 감', 'PC방 갈 거면 말하고 가라고 했잖아. 그 뒤로 PC방이 재미없어졌어. 그게 작전이었지?', ''],
   ]
   // 일지에 남은 일 가운데 편지에 쓸 수 있는 말을 모두 모은다. 고2 때 쓴 편지에는 그 뒤의 일이 나오면 안 된다.
@@ -1960,7 +2087,7 @@ const {
   const outside = new RegExp(
     '혼자 살|혼자 하면서|끓여\\.|그냥 걸어|환불|후배|쉬는 날|장 보러|카페|놀러 와서|이어폰|금값|보험은 내가|' +
       '중고 앱|운전할 때|예약해|지하철|택시|아무도 안 들어와|이번 여름|회사에서|일할 때|마트|월세|귤을|' +
-      '놀다가도|면접|걸기로 한|일찍 자\\.',
+      '월급날|만 원씩|장 볼 때|설거지는|두드려\\.|놀다가도|면접|걸기로 한|일찍 자\\.',
   )
   // 사진 제목을 편지 속에 넣을 때는 '여름방학: ' 같은 앞말과 따옴표를 뗀다.
   const photoName = (r) => '‘' + r.title.replace(/^[^:]{2,9}: */, '').replace(/[“”‘’]/g, '') + '’'
@@ -2035,6 +2162,21 @@ const {
     return { r, say: (camp) => (sad ? low(r) : high(r, camp)) }
   }
 
+  // 아이가 크게 마음먹고 꺼낸 말에 내가 한 약속은 편지에 꼭 나온다. [깃발, 다 커서 쓴 편지, 고2 때 못 준 편지]
+  const promised = [
+    [
+      'quitask',
+      '고1 겨울에 자퇴하고 싶다고 종이 내밀었잖아. 맨 밑에 ‘점심값 한 달 12만 원, 내가 아껴 볼게’라고 쓴 거. ' +
+        '나 요즘 점심에 하루 만 원씩 써. 그때 안 웃고 같이 생각하자고 해 줘서 고마워. 이제야 말하네.',
+      '12월에 같이 생각하자고 했잖아. 2월에 내가 먼저 안 꺼냈으면 {나}은/는 잊어버렸을 거지? ' +
+        '나 그 종이 아직 책상에 있어.',
+    ],
+    [
+      'mail-sorry',
+      '',
+      '“아까 그 말은 내가 잘못했어” 했던 날 있잖아. 나 그 말 아직 기억해. 요즘은 둘 다 그 말을 안 하네.',
+    ],
+  ]
   function letterOf(s, m, tie) {
     const sad = cold(tie, m),
       habit = habitSay(s, sad),
@@ -2043,9 +2185,10 @@ const {
     // 집이 흔들린 큰일이 먼저다. 큰일과 작은 고비가 둘 다 있으면 내 버릇 이야기 대신 작은 고비를 넣기도 한다.
     const big = bigEcho(s, sad),
       small = echoesOf(s, sad, smallEchoes).filter(([, title]) => !told.includes(title)),
-      little = small.length ? pickOne(s, 'letter/small', small)[0] : ''
+      owed = promised.find(([flag, now, then]) => once(s, flag) && (sad ? then : now))?.[sad ? 2 : 1],
+      little = owed || (small.length ? pickOne(s, 'letter/small', small)[0] : '')
     const event = big || little || dailyEcho(s, m, sad)
-    const swap = big && little && roll(s, 'letter/swap') < 0.5
+    const swap = big && little && (owed || roll(s, 'letter/swap') < 0.5)
     const inside = ![event, swap ? little : '', habit.camp ? '' : habit.say].some((v) => outside.test(v))
     const kind = sad
       ? 'drawer'
@@ -2089,7 +2232,15 @@ const {
       title,
       lead: tell(s, lead),
       lines: lines.map((t) => tell(s, t)),
-      ps: sad ? '' : tell(s, '추신. ' + pickOne(s, 'letter/ps', extra)),
+      ps: sad
+        ? ''
+        : tell(
+            s,
+            '추신. ' +
+              (once(s, 'mail-sorry')
+                ? '처음에 ‘바빠서 전화 못 했어’라고 썼다가 지웠어. 그건 사과가 아니라 변명이잖아. 전화 못 해서 미안.'
+                : pickOne(s, 'letter/ps', extra)),
+          ),
       sign: tell(s, sad ? '{이름}' : camp ? '훈련병 {이름} 올림' : '{이름}이/가'),
       after: tell(s, afterReading[after]),
       photo: photo?.r.left || null,
@@ -2150,6 +2301,7 @@ const {
       ['밥, 잔소리', '{나}'],
       [tie === 'twohomes' ? '두 번째 집' : '운전, 야식', '{다른부모}'],
       [s.seen?.['f-refill'] != null ? '제육볶음' : '급식 평론', '{친구이름}'],
+      once(s, 'jasa') && ['자기소개서 첫 줄', '‘급식이 맛있다고 들었습니다’'],
       seen('사랑') && ['첫사랑', '{그애이름} (본인 부탁으로 통편집)'],
       [s.seen?.['f-railway'] != null ? '기차 정비' : '전교 1등', '{이웃이름}'],
       ['소문 배달', '{이웃} 엄마'],
@@ -2161,14 +2313,44 @@ const {
       cast: cast.map(([job, who]) => [job, tell(s, who)]),
       evenings: eveningsOf(s),
       words: wordsOf(s),
+      gate: gateOf(s),
       cookie: cookieOf(s, m, tie, c),
     }
+  }
+  // 수능 날 아침 교문 앞에서 한 말과, 저녁에 만나서 한 일
+  function gateOf(s) {
+    const day = s.flags.examDay
+    if (!day) return null
+    const again = year(s) === 10
+    const word = {
+      slip: again ? '“이번이 진짜 마지막이다.”' : '“실수만 하지 마.”',
+      check: '“수험표 챙겼지? 신분증은?”',
+      usual: again ? '“작년 생각은 하지 마.”' : '“평소처럼만 해.”',
+      promise: '“시험 끝나면 네 얘기부터 들을게.”',
+      hand: '말 대신 손을 꽉 잡았다.',
+    }[day.word]
+    const end = {
+      listen: '그날 저녁에는 붕어빵을 사 들고 얘기를 들었다.',
+      bag: '그날 저녁에는 가방만 받아 들었다. 가벼웠다.',
+      ask: '그날 저녁 첫마디는 “수학은 몇 번까지 풀었어?”였다.',
+    }[day.end]
+    return { grade: year(s), word: word || '말은 못 하고 손만 흔들었다.', end: end || '' }
   }
   // 자막이 다 올라간 뒤에 나오는 짧은 장면 하나
   function cookieOf(s, m, tie, c) {
     const home = livedAs(s),
       again = year(s) === 10,
       together = !home.apart
+    // 중3 겨울에 볼펜으로 쓴 계약은 스무 살 생일에 돌아온다.
+    if (once(s, 'eyelid') || trace(s, '물가가 오르면 그만큼 더 낸다'))
+      return tell(
+        s,
+        cold(tie, m)
+          ? '스무 살 생일 아침, 식탁에 옛날 계약서가 놓여 있었다. ‘스무 살 생일에 해 준다.’ 그 밑에 계좌번호가 적혀 있었다. ' +
+              '물가만큼 올려서 231만 원을 보냈다. 그날 온 문자는 하나였다. ‘입금 확인.’'
+          : '스무 살 생일 아침에 {아이}이/가 옛날 계약서를 식탁에 폈다. ‘스무 살 생일에 쌍꺼풀 해 준다.’ 물가만큼 올라서 231만 원이었다. ' +
+              '두 달 뒤에 할머니가 {아이} 얼굴을 요리조리 보셨다. “너 요새 잠을 잘 자는구나.”',
+      )
     return speak(s, 'cookie', [
       [
         tie === 'twohomes',
@@ -2437,6 +2619,8 @@ const {
   const kinds = { 종합: '학생부종합', 교과: '학생부교과', 논술: '논술', 실기: '실기' }
   function resultLine(s, c) {
     const when = year(s) === 10 ? '한 해 더 준비해서' : '고3 겨울에'
+    if (c && c === s.junior)
+      return `${when} 전문대에 따로 원서를 내서 붙었다. ${c.years === 3 ? '세' : '두'} 해를 다닌다.`
     if (!c)
       return tell(
         s,
@@ -2543,9 +2727,9 @@ const {
     quiet: ['버스를 두 대 보냈다.', '버스를 그냥 보냈다. 다음 버스는 한 시간 뒤다.', 'busStop'],
   }
   function epilogue(s, id) {
-    const c = colleges[id],
+    const c = schoolOf(s, id),
       metrics = endingMetrics(s),
-      tie = relationshipEnding(s, metrics, c ? id : -1)
+      tie = relationshipEnding(s, metrics, id)
     const [headline, body, place] = careerEnding(s, c, metrics)
     const sea = s.area === 5 && seaside[tie]
     const t = s.temper,
@@ -2603,6 +2787,8 @@ const {
     }
     return {
       id,
+      // 앨범에서 다시 펼칠 때 합격한 집인지 본다.
+      made: !!c,
       metrics,
       origin: {
         seed: s.seed,
@@ -2635,7 +2821,15 @@ const {
           grownWords.filter(([ok]) => ok(s, metrics)),
         )[1],
       ),
-      duo: tell(s, pairLine(s, metrics, tie)),
+      duo: tell(
+        s,
+        pairLine(s, metrics, tie) +
+          // 아이 탐구 보고서에 이름이 올라간 사람
+          (s.flags.labHonest && tie !== 'twohomes' && metrics.bond >= 46
+            ? ' {짝}은/는 라면 물을 올릴 때 냄비 옆에 ‘실험 아님’이라고 쪽지를 세워 둔다. ' +
+              '{아이} 탐구 보고서에 ‘{다른부모}이/가 찬물을 부음’이라고 적힌 뒤로 그런다.'
+            : ''),
+      ),
       memories: memoriesOf(s, letter.photo),
       years: schoolYears(s),
       quote: lastWords(s, metrics),
@@ -2652,6 +2846,17 @@ const {
       signature: day,
       trait: tell(s, trait),
       echo: tell(s, habit),
+      // 초5 때 받은, 직업 칸이 빈 명함
+      card: once(s, 'blank-card')
+        ? tell(
+            s,
+            cold(tie, metrics)
+              ? '내 지갑에는 이름만 있는 명함이 아직 있다. {아이}이/가 초5 때 준 거다. ' +
+                  '직업 칸에 이제 뭘 써야 하는지는 {친구}한테 들어서 안다.'
+              : '내 지갑에는 이름만 있는 명함이 아직 있다. {아이}이/가 초5 때 준 거다. ' +
+                  '이제 직업 칸을 채워 달라고 했더니 {아이}이/가 도로 넣었다. “아직 몰라. 나 또 바뀔 수도 있어.”',
+          )
+        : '',
       runId: [s.seed, s.turn, s.family.mom, s.family.girl, s.family.diff, s.edition || ''].join('-'),
       title: c
         ? c.title + ' 입학'
@@ -2672,7 +2877,8 @@ const {
       return false
     s.end = epilogue(s, id)
     if (s.end.cost) {
-      const net = s.현금 - s.end.cost.total
+      // 첫 학기 돈에 자취방 보증금까지 통장에서 나가고, 모자라면 빌린다.
+      const net = s.현금 - s.end.cost.need
       s.end.loan = Math.max(0, -net)
       s.현금 = Math.max(0, net)
     }
@@ -2684,7 +2890,9 @@ const {
       rides: s.costs.이동,
       fun: s.costs.여가,
       extra: s.costs.추가소득,
+      lent: Math.min(s.flags.lent || 0, s.보증금),
     })
+    money.notes = moneyNotes(s, s.end.cost, s.end.loan || 0, money.lent)
     money.line = moneyLine(s, s.end.metrics, s.end.tie, money)
     // 졸업 사진은 고르지 않아도 냉장고에 붙는다.
     const grade = year(s)
@@ -2729,7 +2937,7 @@ const {
   const play = (name) => typeof tune === 'function' && tune(name)
   const ring = (name) => typeof sfx === 'function' && sfx(name)
   const small = (r) =>
-    `<figure class="snap">${albumImage(r.place)}<figcaption><small>${r.stamp || stamp(r)}</small><b>${
+    `<figure class="snap">${albumImage(r.place, r.turn)}<figcaption><small>${r.stamp || stamp(r)}</small><b>${
       r.title
     }</b><span>${photoRecord(r).body}</span></figcaption></figure>`
   const letterPaper = (l) =>
@@ -2766,7 +2974,7 @@ const {
     )
   }
   function creditRoll(r) {
-    const { cast, evenings, words, cookie } = r.credits,
+    const { cast, evenings, words, cookie, gate } = r.credits,
       z = recordFamily(r)
     const years = [...new Set([...(r.keepsakes || []).map((k) => k.grade), ...words.map(([g]) => g)])].sort(
       (a, b) => a - b,
@@ -2780,9 +2988,12 @@ const {
             word = words.find(([g]) => g === grade)
           return (
             `<section><h3>${grades[grade]}</h3>` +
-            (kept?.title ? `${albumImage(kept.place)}<b>${kept.title}</b>` : '') +
+            (kept?.title ? `${albumImage(kept.place, kept.turn)}<b>${kept.title}</b>` : '') +
             (kept?.line ? `<p>${kept.line}</p>` : '') +
             (word ? `<p class="mine"><small>${tell(z, '{나}')}, ${word[1]}</small>“${word[2]}”</p>` : '') +
+            (gate?.grade === grade
+              ? `<p class="mine"><small>${tell(z, '{나}')}, 수능 날 교문 앞</small>${gate.word}<br>${gate.end}</p>`
+              : '') +
             '</section>'
           )
         })
@@ -2845,6 +3056,7 @@ const {
       ['데려다주고 태워 온 값', m.rides],
       ['놀고 먹인 값', m.fun],
       ['대학 첫 학기', first],
+      ['자취방 보증금', r.cost?.deposit || 0],
       ['밤에 더 벌어 온 돈', -(m.extra || 0)],
     ].filter(([, v]) => v)
     const total = sum(rows.map(([, v]) => v))
@@ -2856,10 +3068,13 @@ const {
       '</ul><ul>' +
       line('통장에 남은 돈', m.cash) +
       line('집 보증금', m.deposit) +
+      (m.lent ? line('그 가운데 할머니 돈', m.lent, 'part') : '') +
       (m.debt ? line('갚을 돈', m.debt, 'owe') : '') +
       '</ul><p>환불과 교환은 안 돼요.</p></div>'
     )
   }
+  const billNotes = (r) =>
+    r.money?.notes?.length ? `<div class="finOwed">${r.money.notes.map((t) => `<p>${t}</p>`).join('')}</div>` : ''
   const styleStory = (v) => v.lines.map((t) => `<p>${t}</p>`).join('')
   function wayBars(v) {
     if (!v.top.length) return ''
@@ -2921,6 +3136,7 @@ const {
         2,
         `<h3>몇 년 뒤, ${tell(z, '{아이}')}</h3>` +
           `<div class="entry">${albumImage(r.place)}<div><b>${r.headline}</b><p>${r.body}</p></div></div>` +
+          (r.card ? `<p>${r.card}</p>` : '') +
           `<h3>몇 년 뒤, 우리 집</h3><p><b>${home[0]}</b></p><p>${r.scene || tell(z, home[1])}</p>` +
           (r.duo ? `<p>${r.duo}</p>` : ''),
       ) +
@@ -2947,14 +3163,16 @@ const {
         fold('엔딩 크레딧', r.credits ? `<div class="finRoll still">${creditRoll(r)}</div>` : '') +
           fold('냉장고에 붙인 사진', r.keepsakes?.length ? keepsakesPanel(r.keepsakes) : '') +
           fold('문틀에 잰 키', grownBy(r.heights) ? doorCard(z, r.heights) : '') +
-          fold('키운 값 영수증', r.money ? bill(r) : ''),
+          fold('키운 값 영수증', r.money ? bill(r) + billNotes(r) : ''),
       ) +
       '</div></div>'
     )
   }
+  // 예전 기록에는 made 가 없다.
+  const madeIt = (r) => r.made ?? r.id >= 0
   const stampRow = (r) =>
     '<div class="finStampRow">' +
-    `<b class="finStamp ${r.id >= 0 ? '' : 'green'}">${r.id >= 0 ? '합격' : '졸업'}</b>` +
+    `<b class="finStamp ${madeIt(r) ? '' : 'green'}">${madeIt(r) ? '합격' : '졸업'}</b>` +
     `<div><h3>${r.title}</h3><p>${r.description || ''}</p></div></div>`
 
   // ── 결말 화면 ──
@@ -2998,7 +3216,8 @@ const {
       '</ol>'
     const arrow = '<span aria-hidden="true">‹</span>',
       back = part ? btn(arrow, () => finaleView(part - 1), 'finBack', false, '앞 장으로') : '',
-      ahead = btn(next, go || (() => finaleView(part + 1)), 'gold primary')
+      // 상장을 뒤집는 동안에는 다음 장으로 가는 단추가 없다.
+      ahead = next ? btn(next, go || (() => finaleView(part + 1)), 'gold primary') : ''
     write(dots + body + (wide ? '' : aside) + tail + `<div class="finNav">${back}${ahead}</div>`)
   }
   function dayPage(r, z, part) {
@@ -3020,7 +3239,7 @@ const {
       awardStack(r, z) ? '집에 와 보니' : '그날 밤',
     )
     play(cold(r.tie, r.metrics) ? 'sad' : 'ending')
-    ring(r.id >= 0 ? 'cheer' : 'schoolbell')
+    ring(madeIt(r) ? 'cheer' : 'schoolbell')
   }
   // 아이가 부모에게 주는 상장. 한 장씩 뒤집는다.
   function awardPage(r, z, part) {
@@ -3097,6 +3316,7 @@ const {
       '그날 밤',
       header(apart ? '그날 밤　/　전화로' : '그날 밤　/　식탁에서', '계산기를 꺼냈다') + bill(r),
       '몇 년 뒤로',
+      { side: billNotes(r) },
     )
     play(cold(r.tie, r.metrics) ? 'sad' : 'night')
     ring('coin')
@@ -3110,6 +3330,7 @@ const {
       '몇 년 뒤',
       header(tell(z, '몇 년 뒤　/　{아이}'), r.headline) +
         `<p>${r.body}</p><p>${r.echo}</p>` +
+        (r.card ? `<p>${r.card}</p>` : '') +
         (r.chosen ? noteBox(r.chosen, 'post') : ''),
       '우리 집은',
     )

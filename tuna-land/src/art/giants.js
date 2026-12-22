@@ -242,7 +242,7 @@ const mixc = (a, b, k) => col(a).lerp(col(b), clamp(k)).getHex();
 // 입[벌림, 휨(+면 웃는다), 너비, 동그라미]
 const FEEL = {
   open: { eye: [0, 0, 0, 0], tilt: 0, lips: [0, 0.34, 0.8, 0] },
-  sleepy: { eye: [0.76, 0, 0, 0], tilt: -0.34, lips: [0, 0.16, 0.42, 0] },
+  sleepy: { eye: [0.74, 0, 0, 0], tilt: -0.62, lips: [0, 0.16, 0.42, 0] },
   asleep: { eye: [1, 0, 0, 0], tilt: -0.05, lips: [0, 0.2, 0.42, 0] },
   happy: { eye: [0, 1, 0, 0], tilt: 0, lips: [0.72, 0.36, 0.92, 0] },
   dizzy: { eye: [0, 0, 1, 0], tilt: 0, lips: [0.12, -0.2, 0.62, 0.35] },
@@ -574,8 +574,10 @@ class Foam {
     const uv = [];
     for (const c of counts) {
       this.rings.push({ at: n, n: c });
+      // 작은 고리(다리)는 바깥 물결 줄 없이 안쪽 거품만 두른다: 각진 줄이 겹쳐 지저분해진다
+      const far = c < 12 ? 0.56 : 1;
       for (let i = 0; i <= c; i++) {
-        uv.push(this.rings.length * 3.7 + (i / c) * c * 0.42, 0, this.rings.length * 3.7 + (i / c) * c * 0.42, 1);
+        uv.push(this.rings.length * 3.7 + i * 0.42, 0, this.rings.length * 3.7 + i * 0.42, far);
         if (i < c) {
           const a = n + i * 2;
           idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
@@ -1320,6 +1322,8 @@ const O_R = 0.84; // 다리 뿌리 굵기
 const WINE = { top: '#bb2340', mid: '#d83a4e', low: '#ff8a78', web: '#8a1a3c', line: '#3a0a1c' };
 // 화면은 늘 이만큼 돌아가 있다(CAMERA.yaw): 얼굴이 카메라를 보고 앞다리 둘이 얼굴 양옆으로 갈라지게 다리와 머리를 미리 돌려 둔다
 const O_FACE = -PI / 9;
+const ARM_SPOTS = ['base', 'mid', 'tip'];
+const ARM_DIALS = ['glow', 'curl', 'roll', 'life'];
 const armRad = (s) => O_R * (1 - 0.74 * s ** 0.95);
 // 머리 옆모습(반지름, 높이): 물속 치마 → 잘록한 얼굴 → 부푼 정수리
 const O_PROF = [[2.55, -1.5], [2.3, -0.8], [2.0, 0.0], [1.95, 0.8], [2.1, 1.7], [2.42, 2.7], [2.64, 3.6], [2.52, 4.4], [2.04, 5.05], [1.2, 5.48], [0, 5.62]];
@@ -1618,12 +1622,12 @@ function buildOctopus() {
 
   // 물에 있을 때 다리는 너울을 탄다: 물 면 가까운 마디일수록 그 자리의 물 높이를 따라간다(높은 파도에 잠겨 사라지지 않게)
   function ride() {
-    if (root.position.y > 1.5) return;
+    if (root.position.y > 1.5 || seatK === 1) return;
     const e = root.matrixWorld.elements;
     const d = spine.data;
     for (let k = 0; k < O_ARMS * O_K; k++) {
       const o = k * 12;
-      const w = 1 - smooth(0.6, 4, d[o + 1]);
+      const w = (1 - smooth(0.6, 4, d[o + 1])) * (1 - seatK);
       if (w > 0) d[o + 1] += (seaHeight(e[0] * d[o] + e[8] * d[o + 2] + e[12], e[2] * d[o] + e[10] * d[o + 2] + e[14]) - e[13]) * w;
     }
   }
@@ -1632,8 +1636,8 @@ function buildOctopus() {
     for (let i = 0; i < O_ARMS; i++) {
       const q = A[i];
       const k = q.ease > 0 ? 1 - exp(-dt * q.ease) : 1;
-      for (const key of ['base', 'mid', 'tip']) q.now[key].lerp(q.to[key], k);
-      for (const key of ['glow', 'curl', 'roll', 'life']) q.now[key] += (q.to[key] - q.now[key]) * k;
+      for (const key of ARM_SPOTS) q.now[key].lerp(q.to[key], k);
+      for (const key of ARM_DIALS) q.now[key] += (q.to[key] - q.now[key]) * k;
       bend(i);
     }
     ride();
@@ -1680,7 +1684,7 @@ function buildOctopus() {
       const r = hit > 0 ? armRad(s) * 1.05 : 0;
       for (let i = 0; i <= 9; i++) {
         const a = (i / 9) * TAU;
-        foam.put(q + 1, i, P.x + sin(a) * r, P.z + cos(a) * r, sin(a), cos(a), hit > 0 ? 0.62 : 0);
+        foam.put(q + 1, i, P.x + sin(a) * r, P.z + cos(a) * r, sin(a), cos(a), hit > 0 ? 0.42 : 0);
       }
     }
   }
@@ -1693,8 +1697,8 @@ function buildOctopus() {
   //   base 뿌리, mid 지나가는 가운데 점, tip 끝(root 기준), glow 약점 빛, curl 끝 말림(+위로), roll 비틀림(π면 빨판이 하늘), life 흔들림, ease 다가가는 빠르기(0이면 바로)
   function arm(i, o) {
     const q = A[i];
-    for (const key of ['base', 'mid', 'tip']) if (o[key]) q.to[key].copy(o[key]);
-    for (const key of ['glow', 'curl', 'roll', 'life']) if (o[key] !== undefined) q.to[key] = o[key];
+    for (const key of ARM_SPOTS) if (o[key]) q.to[key].copy(o[key]);
+    for (const key of ARM_DIALS) if (o[key] !== undefined) q.to[key] = o[key];
     q.ease = o.ease ?? 0;
   }
   const polar = (a, r, y, out) => out.set(sin(a) * r, y, cos(a) * r);
@@ -1782,8 +1786,9 @@ function buildOctopus() {
       for (let k = 0; k < O_ARMS; k++) {
         const a = dirOf(k, turn);
         const h = Array.isArray(lift) || ArrayBuffer.isView(lift) ? lift[k] : lift;
-        polar(a - 0.1, r * 0.86, 2.0 + h * 1.5, d);
-        polar(a - 0.22, r * 1.12, 3.4 + h * 2.7, f);
+        // 바깥으로 낮게 나갔다가 솟는다: 앞을 지나는 다리가 웃는 입을 가리지 않는다
+        polar(a - 0.1, r * 0.9, 1.4 + h * 1.1, d);
+        polar(a - 0.22, r * 1.12, 3.2 + h * 2.2, f);
         arm(k, { base: root0(a), mid: d, tip: f, curl: -0.55, roll: 0, life: 0.15, ease });
       }
     },
@@ -2326,7 +2331,7 @@ export function ribbonLine(kind, o = {}) {
       // 옭매듭: 겹치는 세 자리마다 위아래로 엇갈리고, 두 끝은 앞으로 풀려 나온다
       const q = lerp(2.08, -2.08, v);
       const c = r * 0.46;
-      put(i, (q ** 3 - 3 * q) * c, y + 0.75 + clamp((q ** 5 - 10 * q) / 9, -1, 1) * 0.75, (q ** 4 - 4 * q * q + 1.6) * c);
+      put(i, (3 * q - q ** 3) * c, y + 0.75 + clamp((q ** 5 - 10 * q) / 9, -1, 1) * 0.75, (q ** 4 - 4 * q * q + 1.6) * c);
     } else if (kind === 'ring') {
       const ang = v * min(5.4, R_LEN / r);
       put(i, sin(ang) * r, y, cos(ang) * r);

@@ -155,7 +155,7 @@ const agendaNames = {
   recommend: '학교장 추천',
   mock: '모의고사',
   apply: '수시 원서',
-  pray: '빌기라도 하는 날',
+  pray: '수능 기도하는 날',
   exam: '수능',
   interview: '면접',
   essay: '논술',
@@ -477,7 +477,7 @@ const learnedLines = {
   쉬게: ['쉬라고 하면 자기가 못한다는 말로 듣는다.', '쉬어도 된다는 말을 제일 좋아한다.'],
   돈: ['돈으로 풀면 시큰둥하다.', '선물 하나면 금세 풀린다.'],
   아끼기: ['아끼자는 말에 입이 나온다.', '아끼자고 하면 자기가 먼저 계산기를 든다.'],
-  함께: ['옆에 붙어 있으면 답답해한다.', '옆에만 있어 줘도 풀린다.'],
+  함께: ['옆에 붙어 있으면 답답해한다.', '옆에만 있어 줘도 기분이 풀린다.'],
   규칙: ['규칙을 들이대면 빠져나갈 구멍부터 찾는다.', '규칙을 정해 주면 오히려 마음을 놓는다.'],
   웃기: ['농담으로 넘기면 무시당했다고 느낀다.', '실없는 농담에 제일 잘 넘어온다.'],
   묻기: ['자꾸 물으면 입을 닫는다.', '이유를 물어 주면 끝까지 설명한다.'],
@@ -845,6 +845,8 @@ function choose(s, item, i, his = false) {
     s.flags.lastCrisis = s.turn
     s.crisisTopics = { ...s.crisisTopics, [e.topic]: s.turn }
     s.lastStop = Math.max(s.lastStop || 0, s.turn * 4 + s.week)
+    // 고비를 겪은 달은 그만큼 바빴던 달로 센다. 다음 달에 부르는 이야기가 준다.
+    if (s.stops?.length) s.stops[s.stops.length - 1] += 0.6
   }
   const entry = note(
     s,
@@ -898,9 +900,9 @@ function findCrisis(s) {
     const last = s.seen[e.id]
     if (e.if && !e.if(s)) return false
     if (last != null && s.turn - last < e.gap) return false
-    // 같은 고비를 세 번 네 번 겪게 하지는 않는다.
-    if ((s.count[e.id] || 0) >= (e.gap < 20 ? 3 : 2)) return false
-    if (rest < [0, 5, 3, 1][e.level || 1]) return false
+    // 같은 고비를 세 번 겪게 하지는 않는다.
+    if ((s.count[e.id] || 0) >= 2) return false
+    if (rest < [0, 6, 4, 1][e.level || 1]) return false
     if ((e.level || 1) < 3 && (busyWeek || lately(e))) return false
     // 무거운 일이 막 지나갔는데 반가운 일이 끼어들면 앞의 일이 없던 일이 된다.
     if ((e.level || 1) < 2 && s.hush > 0) return false
@@ -1124,7 +1126,7 @@ const vacationTypes = [
     cost: 7,
     place: 'library',
     effect: '국어+1 피로-4 스스로+4 스트레스-3',
-    hint: '아이 혼자 하루를 짜 봐요.',
+    hint: '아이가 하루 계획을 혼자 짜 봐요.',
     lines: [
       [
         '“오전엔 만화책, 오후엔 수영. 저녁엔 또 만화책.”',

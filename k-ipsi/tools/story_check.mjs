@@ -39,7 +39,7 @@ const grades = ['초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', 
 const keyText = {
   place:
     'living room roomDay desk kitchen kitchenNight door shutDoor dinner paper chat fridge screen peek street academy academyDesk carsNight carFront carBack wayHome shadows umbrella studyCafe liveClass busStop subway playground river riverBike beach snack store library pharmacy clinic hospital er office bank pcRoom elevator moving grandma train airport moms gate classroom meeting hallway lab field club cafeteria nurse gym hall counsel tripBus editRoom examRoom interviewRoom dawn lunchbox graduation univ univSpring dorm bootcamp temple cathedral church',
-  who: 'me child partner couple meOnly partnerOnly family friend crush teacher teacherMe teacherM tutor rival grandma grandmaMe choi moms leader boss neighborDad upstairs guard principal cook consultant discipline interviewer mate doctor nurse none',
+  who: 'me child partner couple meOnly partnerOnly family friend crush teacher teacherMe teacherM tutor rival grandma grandmaMe choi moms leader boss neighborDad upstairs guard principal cook consultant discipline interviewer mate doctor nurse landlord none',
   face: 'home school uneasy sulky sleepy giggle focus quiet cheer proud startled shy',
   tone: 'smile listen tired awkward tears nag call upset',
   alarm: 'talk bell phone chat letter knock calendar pay academy alert',
@@ -182,7 +182,7 @@ function livedState(turn, i, { seen, flags }) {
     s.lastMock = test(56)
   }
   if (i % 5 === 2) s.board = ['academy:1', 'academy:0', 'tutor:2', 'live:1', 'self:1', 'hobby:3', 'family']
-  if (i % 7 === 3) s.부부 = 20
+  if (i % 7 === 3) s.부부 = 15
   return s
 }
 const prelude = `

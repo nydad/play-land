@@ -1101,4 +1101,149 @@ test('저장했다가 다시 열어도 앞날이 같다', () => {
     same(back, JSON.parse(JSON.stringify(s)), e.stamp({ turn }))
   }
 })
+// ── 자동 플레이의 마음(mind.js) ──
+const autoKeys = e.autoWays.map((w) => w.key)
+// 화면 없이 결말까지 간다. 고를 때마다 see 가 본다.
+function autoLife(way, seed, options = {}, see = () => {}) {
+  const s = e.startFamily(options, seed),
+    policy = e.autoPolicy(way)
+  for (let guard = 0; !s.end; guard++) {
+    assert(guard < 6000, way + ' 부모가 ' + e.stamp(s) + '에 멈췄다: ' + e.current(s)?.kind)
+    const item = e.current(s)
+    if (!item) {
+      e.weekTick(s)
+      continue
+    }
+    see(s, item)
+    e.autoItem(s, item, policy)
+  }
+  return s
+}
+const goodWhy = (why, at) => {
+  assert(why && [...why].length <= 24, at + ' 까닭: ' + why)
+  assert(!/[{}]|undefined|NaN|\/(가|이|를|을|는|은)/.test(why), at + ' 까닭: ' + why)
+}
+test('자동: 여섯 부모가 저마다 결말까지 가고, 막힌 보기를 고르지 않는다', () => {
+  assert.equal(autoKeys.length, 6)
+  let mixed = 0
+  autoKeys.forEach((way, i) => {
+    let stories = 0
+    const whys = new Set()
+    const s = autoLife(way, 300 + i, { diff: i % 3, girl: i % 2, mom: (i >> 1) % 2 }, (s, item) => {
+      if (item.kind === 'story') {
+        const v = e.openStory(s, item)
+        if (!v) return
+        const { i: n, why } = e.autoPick(s, v, way),
+          p = v.picks.find((r) => r.i === n)
+        assert(p && !p.why, way + ' ' + item.id + ' ' + n)
+        goodWhy(why, way + ' ' + item.id)
+        whys.add(why)
+        stories++
+      } else if (item.kind === 'season') {
+        const { dir, role, why } = e.autoSeason(s, way)
+        assert('study balance like easy save'.includes(dir) && 'near us info work'.includes(role), way + ' ' + dir + ' ' + role)
+        goodWhy(why, way + ' 계절')
+      } else if (item.kind === 'apply' && e.year(s) === 9) {
+        const { ids } = e.autoOther(s, item, way)
+        if (new Set(ids.map((id) => e.fitAt(s, e.colleges[id]).level)).size >= 3) mixed++
+      }
+    })
+    assert(stories > 80 && whys.size > 35, `${way} 이야기 ${stories} 까닭 ${whys.size}`)
+    assert(s.end.title && s.end.headline)
+  })
+  assert(mixed >= 4, '안정과 적정과 소신을 섞은 집 ' + mixed)
+})
+test('자동: 화면에 나오는 일마다 답이 있고, 모르는 일에는 빈 답을 준다', () => {
+  const kinds = 'holiday stageform stageday photo move school course recommend apply regular shortlist decisions wait winterStage additional end retake eve boxes notice exam pray clinic talk route rubric experiment rush interview essay audition'
+  const s = graduate()
+  s.board = e.planBoard(s, 'balance')
+  s.picks = [0, 1]
+  for (const way of [...autoKeys, null])
+    for (const kind of kinds.split(' ')) {
+      const before = JSON.stringify(s),
+        d = e.autoOther(s, { kind, week: 0 }, way)
+      if (!['stageform', 'stageday', 'photo', 'move', 'wait'].includes(kind)) goodWhy(d.why, `${way} ${kind}`)
+      if (d.result) assert(d.result.title && d.result.body && !/[{}]|undefined/.test(d.result.title + d.result.body), kind)
+      assert.equal(JSON.stringify(s), before, kind + '은 묻기만 했는데 집이 바뀌었다')
+    }
+  for (const kind of ['receipt', 'summer', 'placement', 'term', 'mock', 'deadline', '처음 보는 일']) same(e.autoOther(s, { kind }, 'study'), {})
+})
+test('자동: 지치거나 통장이 비거나 부부 사이가 나쁘면 어느 부모든 그것부터 챙긴다', () => {
+  const calm = { 피로: 25, 스트레스: 20, 신뢰: 72, 부부: 70, 체력: 70, 현금: 2500 }
+  const home = e.fastForward(e.startFamily({}, 21), 66)
+  const cases = [
+    [{ 피로: 84, 스트레스: 78, 체력: 34 }, (d) => ['easy', 'like', 'balance'].includes(d.dir) && d.dir !== 'study', '지친 아이'],
+    [{ 현금: -420 }, (d) => d.dir === 'save' || d.role === 'work', '빈 통장'],
+    [{ 부부: 26 }, (d) => d.role === 'us', '서먹한 부부'],
+  ]
+  for (const way of autoKeys)
+    for (const [bad, ok, name] of cases) {
+      const s = Object.assign(copy(home), calm, bad)
+      const d = e.autoSeason(s, way)
+      assert(ok(d), `${name}: ${way} ${JSON.stringify(d)}`)
+      goodWhy(d.why, name)
+    }
+})
+test('자동: 같은 집은 늘 같은 것을 고르고, 그때그때 부모는 마음이 바뀐다', () => {
+  const read = () => {
+    const seen = []
+    autoLife('heart', 41, {}, (s, item) => item.kind === 'season' && seen.push(e.autoSeason(s, 'heart')))
+    return seen
+  }
+  const one = read()
+  same(one, read())
+  assert(new Set(one.map((d) => (d.once ? 'once' : d.dir))).size >= 4)
+})
+test('자동: 원서는 낼 수 있는 곳에만 낸다', () => {
+  for (const seed of [3, 12, 30, 44])
+    for (const way of autoKeys) {
+      const s = graduate(seed)
+      s.turn = 114
+      const { ids } = e.autoOther(s, { kind: 'apply', week: 0 }, way)
+      assert(ids.length >= 2 && ids.length <= 6 && new Set(ids).size === ids.length, ids.join())
+      ids.forEach((id, i) => assert(!e.canApply(s, id, ids.slice(0, i)), way + ' ' + e.colleges[id].title))
+      s.turn = 118
+      const last = e.autoOther(s, { kind: 'regular', week: 0 }, way).ids
+      assert(e.validRegular(s, last), way + ' 정시 ' + last.join())
+    }
+})
+test('자동: 셈으로 끝낸 놀이도 말없이 사라지지 않는다. 결과 한 장이 바로 다음에 나온다', () => {
+  for (const kind of 'exam pray interview essay audition rush rubric experiment talk clinic route boxes notice'.split(' ')) {
+    const s = graduate(),
+      item = { kind, week: 0 }
+    s.week = 0
+    s.sat = kind === 'exam' ? null : s.sat
+    s.queue = [item, { kind: 'summer', week: 0 }]
+    assert(e.autoPolicy('balance').item(s, item), kind)
+    const [slip, next] = s.queue
+    assert.equal(slip.kind, 'receipt', kind)
+    assert(slip.title && slip.body && slip.scene, kind)
+    assert.equal(next.kind, 'summer', kind)
+    if (kind === 'exam') assert(s.sat, '수능 점수')
+  }
+})
+test('자동: 다 떨어진 집도 정시와 추가 모집을 지나 결말까지 간다', () => {
+  for (const [i, way] of autoKeys.entries()) {
+    const s = e.fastForward(e.startFamily({ diff: i % 3 }, 500 + i), 116, e.autoPolicy(way)),
+      seen = new Set()
+    for (let guard = 0; !s.end; guard++) {
+      assert(guard < 900, way + ' ' + e.current(s)?.kind)
+      const item = e.current(s)
+      if (!item) {
+        e.weekTick(s)
+        continue
+      }
+      seen.add(item.kind)
+      // 발표를 열기 전에 붙은 곳을 모두 지운다. 지독하게 운이 없는 집이다.
+      if (item.kind === 'decisions' && !item.calculated && e.year(s) === 9) {
+        e.captureOffers(s, !!item.regular)
+        Object.assign(s, { offers: [], pending: [], outcomes: s.outcomes.map((r) => ({ ...r, win: false, wait: false, result: '불합격' })) })
+        item.calculated = true
+      }
+      e.autoItem(s, item, e.autoPolicy(way))
+    }
+    assert(seen.has('end') || s.end, way)
+    assert(s.end.title, way)
+  }
+})
 finish()

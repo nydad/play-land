@@ -4,12 +4,12 @@
 const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() => {
   // 자석이 지금 자리에서 얼마나 떨어져 있나: [어디에, 그래서 아이가 어떤지]
   const words = {
-    '-2': ['지금 자리보다 한참 아래', '{아이} 마음은 편한데 의욕이 빠져요.'],
-    '-1': ['지금 자리보다 한 칸 아래', '{아이} 마음은 편한데 의욕이 조금 빠져요.'],
+    '-2': ['지금 자리보다 한참 아래', '{아이} 마음은 편한데 의욕이 떨어져요.'],
+    '-1': ['지금 자리보다 한 칸 아래', '{아이} 마음은 편한데 의욕이 조금 떨어져요.'],
     0: ['지금 자리와 같은 칸', '{아이}은/는 편하지도 급하지도 않아요.'],
     1: ['지금 자리보다 딱 한 칸 위', '{아이} 의욕이 가장 잘 올라요.'],
     2: ['지금 자리보다 두 칸 위', '{아이}이/가 조금 더 배우는 대신 스트레스가 쌓여요.'],
-    3: ['지금 자리보다 세 칸 위', '{아이}이/가 눌려서 의욕이 떨어져요.'],
+    3: ['지금 자리보다 세 칸 위', '{아이}이/가 부담을 느껴서 의욕이 떨어져요.'],
     4: ['지금 자리에서 너무 먼 칸', '{아이} 스트레스가 많이 쌓이고 의욕이 뚝 떨어져요.'],
   }
   const place = (look) => rungs[look.now][0]
@@ -18,7 +18,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
     if (s.registered != null) return `갈 곳은 <b>${colleges[s.registered].title}</b>`
     if (look.cells.some((c) => c.mail)) return '봉투가 붙은 칸에 원서를 냈어요'
     if (finished(s)) return '이제 기다리는 일만 남았어요'
-    if (!look.clear) return '우리 자리는 아직 흐릿해요'
+    if (!look.clear) return '이대로면 어디쯤인지 아직 몰라요'
     return `지금 이대로면 <b>${place(look)}</b>쯤`
   }
   // 자석과 스티커가 누구 것인지 적은 줄. 칸이 좁아 이름을 못 붙이는 휴대폰에서만 보인다.
@@ -103,7 +103,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
     const rule = promisesOf(s).at(-1)
     if (rule) return `<b>${rule.say}</b><span>우리 집 약속, ${until(rule)}</span>`
     const late = [
-      ['us', monthsSince(s, 'us'), tell(s, '{짝}과/와 단둘이')],
+      ['us', monthsSince(s, 'us'), tell(s, '{짝}과/와 단둘이 밥 먹기')],
       ['near', monthsSince(s, 'near'), tell(s, '{아이} 옆에 앉기')],
       ['info', monthsSince(s, 'info'), '설명회 가 보기'],
     ]
@@ -205,7 +205,7 @@ const { fridgeDoor, ladderRow, ladderStrip, fridgeRefresh, fridgeSheet } = (() =
         ? `<p class="fr-wish"><i class="fr-magnet">♥</i><span>하트 자석은 <b>내 욕심</b>이에요. ${
             look.clear
               ? `${spot}에 붙어 있어요. ${tell(s, mood)}`
-              : '우리 자리가 흐릿해서 욕심이 큰지 작은지 아직 몰라요.'
+              : '이대로면 어디쯤인지 아직 몰라서, 내 욕심이 큰지 작은지도 몰라요.'
           }</span></p>`
         : '') +
       (s.goal && still

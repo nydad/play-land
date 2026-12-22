@@ -54,7 +54,7 @@ function flowSync() {
 
 const pace = () => [1.6, 1, 0.45, 0.2][flow.speed]
 // 멈춰 서서 읽는 자리는 흐르는 자리만큼 줄이지 않는다.
-const reading = () => [1.4, 1, 0.64, 0.4][flow.speed]
+const reading = () => [1.4, 1, 0.64, 0.4][flow.speed] * autoHurry()
 const speedNames = ['천천히', '보통', '빠르게', '아주 빠르게']
 const weekStrip = (board, camp = s && atCamp(s)) =>
   '<ol class="fl-week" aria-label="이번 주 저녁">' +
@@ -65,7 +65,7 @@ const weekStrip = (board, camp = s && atCamp(s)) =>
     )
     .join('') +
   '</ol>'
-const nightMarks = { 2: ['◎', '술술'], 1: ['○', '그럭저럭'], 0: ['△', '끙끙'], '-1': ['✕', '빠졌다'] }
+const nightMarks = { 2: ['◎', '술술'], 1: ['○', '그럭저럭'], 0: ['△', '끙끙'], '-1': ['✕', '수업 빠졌다'] }
 function stampNight(n) {
   const li = $('week').querySelector(`[data-day="${n.day}"]`)
   if (!li) return
@@ -171,6 +171,7 @@ function flowButtons() {
     btn(icon('compass', 22) + '<span>저녁 바꾸기</span>', () => seasonSheet(), '', s.repeatMode === 3 || finished(s)) +
     '</div>' +
     fridgeDoor(s)
+  $('auto-spot').innerHTML = autoChip()
   if (at >= 0) $('under').querySelectorAll('.fl-bar button')[at]?.focus({ preventScroll: true })
 }
 function flowToggle() {
@@ -507,7 +508,7 @@ function passing(item) {
   // 그림을 가리지 않게, 이번 주 저녁 칸이 있던 자리에 놓는다. 높이를 맞춰 아래가 출렁이지 않는다.
   $('book').style.setProperty('--tall', $('week').offsetHeight + 'px')
   $('week').innerHTML =
-    `<div class="fl-pass" style="--wait:${Math.round(wait)}ms">${icon(pic, 28)}<b>${tell(s, flow.lent ? '이제 작은 일은 {짝}이/가 봐요. 메뉴에서 끌 수 있어요.' : '{짝}이/가 보는 중')}</b>` +
+    `<div class="fl-pass" style="--wait:${Math.round(wait)}ms">${icon(pic, 28)}<b>${tell(s, flow.lent ? '이제 작은 일은 {짝}이/가 맡아요. 메뉴에서 끌 수 있어요.' : '{짝}이/가 맡아서 하는 중')}</b>` +
     btn('내가 볼게', () => {
       item.mine = true
       flowClear()
@@ -530,7 +531,7 @@ function handOver(item, i) {
   save()
   // 휴대폰에서는 띠를 낮추고 그만큼 글 자리를 키운다. 어떻게 됐는지가 다 보여야 한다.
   $('week').innerHTML =
-    `<div class="fl-pass over">${icon('hand', 28)}<b>${tell(s, '{짝}이/가 봐 줬다')}</b></div>`
+    `<div class="fl-pass over">${icon('hand', 28)}<b>${tell(s, '{짝}이/가 대신 해 줬다')}</b></div>`
   setScene(s, { place: r.place, tag: r.tag, who: r.who, face: r.face, tone: r.tone === 'call' ? '' : r.tone, light: r.light, text: r.then })
   flow.lines = [{ text: r.then, moved: r.moved.toSorted((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, innerWidth <= 810 ? 2 : 3) }]
   drawLines()
@@ -580,7 +581,7 @@ function storyView(item) {
     aside = hand.startsWith('<button')
   $('caption').innerHTML =
     (v.echo
-      ? `<div class="fl-echo">${icon('album', 18)} <span>${v.echo.when}에 ${v.echo.his && !v.echo.say ? tell(s, '{짝}이/가 봐 준 일: ') + v.echo.title : '고른 것: ' + quoted(v.echo.say)}</span></div>`
+      ? `<div class="fl-echo">${icon('album', 18)} <span>${v.echo.when}에 ${v.echo.his && !v.echo.say ? tell(s, '{짝}이/가 대신 해 준 일: ') + v.echo.title : '고른 것: ' + quoted(v.echo.say)}</span></div>`
       : '') +
     `<div class="capHead">${v.form !== 'scene' ? `<i class="fl-form">${formName(v)}</i>` : ''}<span>${v.title}</span>${aside && !box ? handRow(item, v) : ''}</div>` +
     (box ? '<div class="fl-two"><div>' : '') +

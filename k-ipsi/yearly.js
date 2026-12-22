@@ -162,7 +162,7 @@ const {
     [
       [
         '나 창문 쪽! 튜브는 내가 안고 탈게.',
-        '이어폰 챙겼어. 둘이 길 찾다가 싸우면 끼려고.',
+        '이어폰 챙겼어. 엄마 아빠 길 찾다가 싸우면 귀에 꽂으려고.',
         '수영복이 중학교 때 거야. 나는 발만 담글래.',
       ],
       '“자, 출발!”',
@@ -311,7 +311,8 @@ const {
         pastSummers().filter((h) => h.kind === r.i && h.turn < s.turn - 1 && stage(h) === stage(s)).length
     enter('photo', {
       place: summerPlace(r.i),
-      who: look.who || 'child',
+      // 따로 지내는 동안에는 셋이 선 사진이 나올 수 없다. 앨범에도 내 얼굴만 남는다.
+      who: look.who === 'family' && on(s, 'separate') ? 'me' : look.who || 'child',
       face: look.face || 'cheer',
       tone: 'smile',
     })
@@ -336,7 +337,7 @@ const {
         ['나비 춤', '1학년 열두 명'],
         ['리코더 합주', '4학년 전체'],
       ],
-      just: '바로 앞이 1학년 나비 춤이었다. 열두 마리 중에 세 마리가 울었고 객석은 난리가 났다. 하필 그다음이다.',
+      just: '바로 앞이 1학년 나비 춤이었다. 열두 마리 중에 세 마리가 울었고 객석은 난리가 났다. 하필 {아이} 차례가 그다음이다.',
       sit: '자리에 앉기',
       seat: 'shoot',
       tip: ['앞사람 태블릿이 무대를 다 가려요', '비킬 때 찰칵!'],
@@ -386,7 +387,7 @@ const {
       just: '바로 앞 댄스부가 앙코르를 두 번 받고 내려갔다. {짝}이/가 모자를 더 눌러썼다. “우리 애가 다음이지? 하필.”',
       sit: '기둥 뒤로 숨기',
       seat: 'peek',
-      tip: ['누르고 있으면 보여요', '{아이}이/가 이쪽을 보면 손을 떼세요!'],
+      tip: ['누르고 있으면 무대가 보여요', '{아이}이/가 이쪽을 보면 손을 떼세요!'],
       hit: '고개 내밀기',
       hush: '끝났다. 지금 손뼉을 치면 들킨다.',
       clap: '에라, 박수 치기',
@@ -404,7 +405,7 @@ const {
       just: '바로 앞 2반이 너무 잘했다. {짝}이/가 작게 물었다. “합창도 학원이 있어?”',
       sit: '휴지부터 꺼내 놓기',
       seat: 'tears',
-      tip: ['울기 금지라고 했어요', '눈물이 차면 꾹 눌러 천장 보기'],
+      tip: ['{아이}이/가 울기 금지라고 했어요', '눈물이 차면 꾹 눌러 천장 보기'],
       hit: '천장 보기',
       hush: '끝났다. 강당이 조용하다. 코 푸는 소리가 세 군데서 났다.',
     },
@@ -853,10 +854,10 @@ const {
       wall: ['거의 기둥만 봤다. 집에 와서 보니 소매에 페인트가 묻어 있었다.'],
     },
     tears: {
-      dry: ['안 울었다. 대신 강당 천장에 전등이 열네 개라는 걸 알게 됐다. 하나는 나갔다.', '신뢰+2'],
+      dry: ['안 울었다. 대신 강당 천장에 전등이 열네 개라는 걸 알게 됐다. 하나는 불이 나갔다.', '신뢰+2'],
       once: ['딱 한 방울이었는데 {아이}이/가 봤다. “울기 금지라고 했지.” 하품이라고 했다.', '신뢰+1'],
       wet: ['휴지 한 통을 {짝}이랑/랑 다 썼다. 누가 먼저 울었냐고 물으면 아직도 서로를 가리킨다.', '부부+2'],
-      lamp: ['안 울려고 천장만 봤다. 노래는 다 들었다. 얼굴은 {짝}이/가 찍어 둔 걸로 봤다.'],
+      lamp: ['안 울려고 천장만 봤다. 노래는 다 들었다. {아이} 얼굴은 {짝}이/가 찍어 둔 걸로 봤다.'],
     },
     sit: {
       firm: ['{짝}은/는 끝까지 못 일어났다. 내가 붙잡고 있던 쪽 소매만 늘어났다. 아직도 그 옷을 입는다.', '신뢰+2'],
@@ -895,10 +896,10 @@ const {
     clear: '건졌다',
     half: '반쪽',
     head: '태블릿',
-    me: '나 감음',
-    mate: '{짝} 감음',
-    kid: '{아이} 감음',
-    two: '둘 감음',
+    me: '나 눈 감음',
+    mate: '{짝} 눈 감음',
+    kid: '{아이} 눈 감음',
+    two: '둘 다 눈 감음',
   }
   const shotSound = { best: 'success', clear: 'good', head: 'bad' }
   const yells = {
@@ -1366,7 +1367,7 @@ const {
       clapAt = clock
       sound('knock')
       c.fly('짝!', 0.45, tall ? 0.5 : 0.27, tall ? 0.72 : 0.62)
-      if (late) c.say('옆 사람이 먼저 쳤다.')
+      if (late) c.say('옆 사람이 먼저 손뼉을 쳤다.')
       const many = { win: 11, ok: 7, fail: 4 }[show.grade] || 7
       later(620, () => {
         show.loud = show.grade
@@ -1397,7 +1398,7 @@ const {
       if (phase === 'open' && !watched && !pair) {
         const cue = play.cue?.(t) || ''
         if (root.dataset.cue !== cue) root.dataset.cue = cue
-        const label = cue === 'stop' ? (fall.seat === 'peek' ? '손 떼기!' : '이제 떼기') : fall.hit
+        const label = cue === 'stop' ? (fall.seat === 'peek' ? '손 떼기!' : '이제 손 떼기') : fall.hit
         if (hit.firstChild.textContent !== label) hit.firstChild.textContent = label
       }
       const gauge = play.gauge?.()
@@ -3158,7 +3159,7 @@ const {
   function sealDeal(i, loan, warn) {
     ask(
       tell(s, '{새동네}으로/로 이사할까요?', { 새동네: townShort(i) }),
-      tell(s, '{아이}은/는 {친구}과/와 멀어지고, 도장을 찍으면 물릴 수 없어요.') +
+      tell(s, '{아이}은/는 {친구}과/와 멀어지고, 도장을 찍으면 되돌릴 수 없어요.') +
         (warn ? ' ' + warn : loan ? ' 빚도 생겨요.' : ''),
       () => moveHouse(i, loan),
       '도장 찍기',

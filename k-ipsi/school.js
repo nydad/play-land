@@ -53,7 +53,7 @@ function assignSchool(s, pairs) {
       s.school + ' 입학 안내',
       tell(
         s,
-        '교복값과 체육복값이 적힌 안내문이 왔다. {아이}이/가 학교 이름 옆에 제 이름을 써 봤다. 갈아타고 48분이다.',
+        '교복값과 체육복값이 적힌 안내문이 왔다. {아이}이/가 학교 이름 옆에 제 이름을 써 봤다. 학교까지는 갈아타고 48분이 걸린다.',
       ),
       'gate',
       true,
@@ -872,11 +872,11 @@ function freezeRegular(s) {
 const swayOf = (c, regular) => (regular ? 5 : { 교과: 6, 종합: 14, 논술: 18, 실기: 18 }[c.kind])
 const fitNames = ['무리', '소신', '적정', '안정']
 // 같은 3점이라도 전형마다 뜻이 다르다. 많이 흔들리는 전형일수록 넉넉히 남아야 안정이다.
-// 이름은 정말 붙는 만큼만 붙인다(추가 합격까지): 안정은 거의 다, 적정은 열에 여섯이나 일곱,
-// 소신은 한둘, 무리는 거의 없다.
+// 이름은 정말 붙는 만큼만 붙인다: 안정도 열에 한두 장은 떨어지고, 적정은 반쯤,
+// 소신은 열에 하나쯤, 무리는 거의 없다. 넣는 대로 다 붙으면 발표 날이 떨리지 않는다.
 const fitLevel = (c, delta, regular) => {
   const w = swayOf(c, regular) / 2
-  return delta >= w + 0.5 ? 3 : delta >= -w * 0.6 ? 2 : delta >= -(w + 2.5) ? 1 : 0
+  return delta >= w * 0.6 ? 3 : delta >= -w * 0.6 ? 2 : delta >= -(w + 2.5) ? 1 : 0
 }
 // 담임 선생님이 짚는 자리. 점수에 지난 모의고사로 본 수능 최저까지 따져 0 무리부터 3 안정까지 준다.
 function fitAt(s, c, regular = false) {
@@ -887,7 +887,7 @@ function fitAt(s, c, regular = false) {
   const { total, max } = floorSum(c, exam)
   return { delta, level: Math.min(level, total - max > 1 ? 0 : 1) }
 }
-// 담임 선생님께 맡긴 원서. 아이가 말한 곳은 빼지 않고, 소신 둘, 적정 둘, 안정 하나나 둘로 채운다.
+// 담임 선생님께 맡긴 원서. 아이가 말한 곳은 빼지 않고, 안정 하나, 적정 둘셋, 소신 둘셋으로 채운다. 안정도 남는 점수가 가장 적은 데로 고른다.
 function teacherPicks(s, have = [], wish = null) {
   const list = [...have],
     open = (id) => !list.includes(id) && !canApply(s, id, list),
@@ -904,7 +904,7 @@ function teacherPicks(s, have = [], wish = null) {
     Math.max(0, delta - 14) * 0.3 -
     c.cut * 0.16 +
     // 소신도 아무 데나 지르지 않는다. 모자란 점수가 적은 데부터 권한다.
-    (level === 1 ? -delta * 0.8 : 0) +
+    (level === 1 ? -delta * 0.8 : level === 3 ? delta * 0.5 : 0) +
     // 면접과 논술은 같은 날에 잡힐 수 있어서 한꺼번에 넣지 않는다.
     (c.kind === '논술' && list.some((id) => colleges[id].kind === '종합') ? 12 : 0)
   const count = (level) => list.filter((id) => all.find((r) => r.c.id === id)?.level === level).length
@@ -918,6 +918,8 @@ function teacherPicks(s, have = [], wish = null) {
     [3, 1],
     [2, 2],
     [1, 2],
+    [2, 3],
+    [1, 3],
     [3, 2],
     [2, 6],
     [3, 6],
@@ -1314,7 +1316,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.diff >= 4 && x.up.score >= 70,
-      t: '{아이}이/가 시험지를 식탁에 펴 놓고 물을 네 번 마시러 왔다. 네 번째에 내가 알아봤다. {오른} {오른점}점.',
+      t: '{아이}이/가 시험지를 식탁에 펴 놓고 물을 네 번 마시러 왔다. 네 번째에야 내가 시험지를 봤다. {오른} {오른점}점.',
     },
     {
       if: (x) => x.diff >= 4,
@@ -1523,7 +1525,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.high,
-      t: '띄어쓰기로 깎인 0.4점에 등급이 걸렸다. {아이}은/는 그날부터 문자도 또박또박 띄어 보낸다.',
+      t: '띄어쓰기로 깎인 0.4점에 등급이 달렸다. {아이}은/는 그날부터 문자도 또박또박 띄어 보낸다.',
     },
     {
       if: (x) => x.mean < x.avg + 6,
@@ -1558,7 +1560,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     {
       if: (x, s) => month(s) === 12,
       face: 'home',
-      t: '“이제 방학 때까지 영화만 본대.” 방학은 3주 뒤다. 그래도 학교는 여덟 시 반까지 가야 한다.',
+      t: '“이제 방학 때까지 수업 시간에 영화만 본대.” 방학은 3주 뒤다. 그래도 학교는 여덟 시 반까지 가야 한다.',
     },
   ]
   // 중학교는 과목마다 A~E, 고등학교는 '3등급쯤'. 지난 시험과 견준 차이도 같이 준다.
@@ -1719,7 +1721,7 @@ const { sitExam, middleReport, elementaryNote } = (() => {
     },
     {
       if: (x) => x.mean >= 70,
-      t: '성적표가 나온 날은 반찬이 하나 는다. {아이}이/가 그걸 안다. “다음엔 갈비 걸고 해 볼까?”',
+      t: '성적표가 나온 날은 반찬이 하나 늘어난다. {아이}이/가 그걸 안다. “다음엔 갈비 걸고 해 볼까?”',
     },
     {
       t: '선생님께 한마디 쓰는 칸이 있다. 세 줄을 썼다가 지우고 ‘감사합니다’만 남겼다.',

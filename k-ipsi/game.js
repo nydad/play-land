@@ -92,6 +92,7 @@ function resetView(type = 'game', top = true) {
   $('book').dataset.view = type
   $('book').classList.remove('fl-all')
   delete $('book').dataset.mood
+  $('auto-spot').innerHTML = ''
   if (type === 'start') seated = false
   if (top || headUp) window.scrollTo(0, 0)
   headUp = false
@@ -126,7 +127,8 @@ function fitStage() {
     phone = matchMedia('(max-width: 810px)').matches,
     reading = phone && $('book').dataset.view === 'story',
     fold = phone && ['story', 'flow'].includes($('book').dataset.view) && $('paper').querySelector('.fp'),
-    height = innerHeight / big,
+    // 자동 플레이를 켜면 화면 맨 아래 한 줄은 없는 자리다.
+    height = (innerHeight - autoRoom()) / big,
     // 글 옆의 종이가 길어 보기가 화면 밖으로 밀리면, 종이를 그림 위로 끌어 올린다. 휴대폰에서는 그림을 더 낮춘다.
     two = $('caption').querySelector('.fl-two'),
     pulled = two?.lift || 0
@@ -292,11 +294,20 @@ function menuView(at) {
     },
     'mn-switch' + (lent ? ' on' : ''),
   ).replace('>', ` role="switch" aria-checked="${lent}">`)
+  const self = btn(
+    `<span><b>자동 플레이</b><small>${
+      autoOn()
+        ? `지금 켜져 있어요. ${autoLabel()} 누르면 바꾸거나 꺼요.`
+        : '대신 고르고 눌러 줘요. 방향만 내가 정할 수도 있어요.'
+    }</small></span><i aria-hidden="true"></i>`,
+    () => autoSheet(),
+    'mn-switch' + (autoOn() ? ' on' : ''),
+  )
   modal(
     '메뉴',
     `<div class="mn"><p id="mn-pace">글이 흐르는 빠르기</p><div class="mn-pace" role="radiogroup" aria-labelledby="mn-pace">${speeds.join(
       '',
-    )}</div>${hand}<div class="mn-go">${btn('하는 법', help)}${btn('저장해 두기', () => bookmarks())}${btn(
+    )}</div>${hand}${self}<div class="mn-go">${btn('하는 법', help)}${btn('저장해 두기', () => bookmarks())}${btn(
       '첫 화면으로',
       goHome,
     )}</div><p class="small">지금까지 한 것은 저절로 저장돼요. 첫 화면에서 ‘이어하기’를 누르면 여기로 돌아와요.</p></div>`,
@@ -446,6 +457,8 @@ function rescue(error, item) {
   }
   s.queue = s.queue.filter((q) => q !== item)
   render()
+  // 자동으로 보는 중에는 창을 띄워 멈춰 세우지 않는다.
+  if (autoOn()) return
   modal(
     '장면 하나를 건너뛰었어요',
     `<p>문제가 생겨서 ‘${agendaNames[item.kind] || item.title || '이번 일'}’ 화면을 열지 못했어요. 그동안 한 것은 그대로 있어요.</p>` +
@@ -552,5 +565,6 @@ try {
   fitZoom()
 }
 flowBoot()
+autoBoot()
 artLoad()
 home()

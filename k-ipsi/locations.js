@@ -189,7 +189,7 @@ function afterRelocation(s, index) {
   if (s.registered != null && eligibility(s, colleges[s.registered])) {
     note(
       s,
-      '이사하고 잃은 합격',
+      '이사 때문에 취소된 합격',
       colleges[s.registered].title +
         ' 등록이 취소됐다. 졸업할 때까지 그 지역에 살아야 하는 전형이었다. ' +
         '이사 계약서는 세 번 읽었는데 모집 요강은 한 번도 안 읽었다.',

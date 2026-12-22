@@ -1496,7 +1496,7 @@ header:has(.hubLink) ~ #shell .st-front {
 .st-shot canvas {
   display: block;
   width: 100%;
-  height: clamp(120px, 100vh - 628px, 248px);
+  height: clamp(120px, 100vh - 648px, 248px);
   object-fit: cover;
   object-position: 50% 68%;
   image-rendering: pixelated;
@@ -2093,6 +2093,19 @@ header:has(.hubLink) ~ #shell .st-front {
 }
 
 /* 하는 법 맨 위. 무엇을 향해 가는 게임인지부터 */
+/* 낮은 화면에서도 닫는 버튼은 늘 창 아래에 보인다. 글만 그 뒤로 굴러간다. */
+.st-ok {
+  position: sticky;
+  bottom: -22px;
+  z-index: 2;
+  margin: 4px -22px -22px;
+  padding: 10px 22px 20px;
+  background: linear-gradient(transparent, var(--paper) 12px);
+}
+.st-ok > button {
+  width: 100%;
+  margin: 0;
+}
 .st-aim {
   margin: 8px 0 12px;
   font-size: 16px;
@@ -2697,26 +2710,16 @@ header:has(.hubLink) ~ #shell .st-front {
     padding: 2px 8px 3px;
     font-size: 12px;
   }
-  /* 사진 옆, 집 이름 바로 밑에 말풍선을 놓는다. */
+  /* 말풍선은 사진 아래쪽 옷자락에 얹는다. 옆에 두면 집을 설명하는 줄과 월급을 가린다. */
   .st-quip {
-    left: calc(100% + 13px);
-    top: 23px;
-    bottom: auto;
-    width: calc(100vw - 200px);
-    max-width: 250px;
-    padding: 3px 8px 4px;
-    font-size: 13px;
-    line-height: 1.35;
-    letter-spacing: -0.2px;
-  }
-  .st-quip:before {
-    content: '';
-    position: absolute;
-    left: -10px;
-    top: 14px;
-    border: 6px solid transparent;
-    border-left: 0;
-    border-right: 9px solid #2a1b33;
+    left: -13px;
+    bottom: -6px;
+    width: max-content;
+    max-width: calc(100% + 22px);
+    padding: 2px 5px 3px;
+    font-size: 12px;
+    line-height: 1.25;
+    letter-spacing: -0.6px;
   }
   .st-home[aria-pressed='true'] .st-photo:after {
     right: calc(174px - 100vw);
@@ -3601,27 +3604,6 @@ header:has(.hubLink) ~ #shell .st-front {
     bottom: 82%;
   }
 }
-/* 작은 휴대폰에서는 말풍선이 월급을 가린다. 읽을 만큼 있다가 사라진다. */
-@media (max-width: 810px) and (max-height: 720px) {
-  .st-home[aria-pressed='true'] .st-quip {
-    animation: st-quip-away 4.2s 0.22s both;
-  }
-}
-@keyframes st-quip-away {
-  0% {
-    opacity: 0;
-    transform: translateY(12px) scale(0.8);
-  }
-  7%,
-  94% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
 /* 경력 걸음. 휴대폰에서는 증명서를 위에 작게 펴고 칸 셋을 그 아래에 둔다 */
 @media (max-width: 810px) {
   .st-road:has(li:nth-child(4)) li {

@@ -68,7 +68,7 @@ const fundLines = {
   at500: [
     'dinner',
     'family',
-    '대학 통장 앞자리가 5로 바뀌었다. {아이}이/가 물었다. “이거 지금 쓰면 안 되는 거지?” 안 된다고 했다. “그냥 물어본 거야.”',
+    '대학 통장이 500만 원을 넘었다. {아이}이/가 물었다. “이거 지금 쓰면 안 되는 거지?” 안 된다고 했다. “그냥 물어본 거야.”',
   ],
   at1000: [
     'kitchenNight',
@@ -83,7 +83,7 @@ const fundLines = {
   at2000: [
     'kitchenNight',
     'couple',
-    '대학 통장이 2천만 원을 넘었다. {짝}이/가 비밀번호를 바꾸자고 했다. {아이} 생일이라서 {아이}이/가 안다.',
+    '대학 통장이 2천만 원을 넘었다. {짝}이/가 비밀번호를 바꾸자고 했다. 지금 번호는 {아이} 생일이라서 {아이}이/가 안다.',
   ],
   at3000: [
     'playground',
@@ -95,41 +95,52 @@ const fundLines = {
     'meOnly',
     '월급날 대학 통장으로 갈 돈이 모자랐다. 문자가 왔다. ‘보내는 분: 나. 받는 분: 나. 잔액이 부족합니다.’',
   ],
+  miss1b: [
+    'living',
+    'couple',
+    '이번 달도 대학 통장에 돈을 못 넣었다. {짝}이/가 물었다. “다음 달에 두 배로 넣으면 되지?” 지난번에도 그렇게 말했다.',
+  ],
   miss3: [
     'kitchenNight',
     'meOnly',
-    '대학 통장에 석 달째 못 넣었다. 은행 앱을 열었더니 ‘오랜만이에요!’ 하고 반겨 준다.',
+    '대학 통장에 석 달째 돈을 못 넣었다. 은행 앱을 열었더니 ‘오랜만이에요!’ 하고 반겨 준다.',
+  ],
+  miss3b: [
+    'kitchenNight',
+    'couple',
+    '대학 통장에 석 달째 돈을 못 넣었다. {짝}과/와 식탁에 앉아 줄일 데를 찾았다. 한 시간 뒤에 찾은 것은 우유 한 팩이었다.',
   ],
   gift: [
     'living',
     'child',
-    '{아이}이/가 세뱃돈 봉투에서 10만 원을 세어 대학 통장에 넣으라고 줬다. “반만이야. 반은 지금이 더 급해.”',
+    '{아이}이/가 세뱃돈 봉투에서 10만 원을 세어 대학 통장에 넣으라고 줬다. “반만이야. 나머지 반은 급하게 쓸 데가 있어.”',
   ],
   lump: [
     'kitchenNight',
     'couple',
-    '남은 돈을 대학 통장으로 옮겼다. {짝}이/가 “잘했어” 하고는 방금 담은 장바구니를 비웠다.',
+    '남은 돈을 대학 통장으로 옮겼다. {짝}이/가 “잘했어” 하고는 쇼핑 앱 장바구니에 방금 담은 걸 도로 뺐다.',
   ],
   dip: [
     'kitchenNight',
     'meOnly',
-    '대학 통장에서 100만 원을 꺼냈다. 앱이 두 번 물었다. ‘정말 꺼내시겠어요?’ 두 번째에는 조금 오래 걸렸다.',
+    '대학 통장에서 100만 원을 꺼냈다. 앱이 두 번 물었다. ‘정말 꺼내시겠어요?’ 두 번째에는 ‘네’를 누르는 데 조금 오래 걸렸다.',
   ],
 }
 // 흐르는 화면에 섞이는 한 줄. ruleLine 과 같은 모양이다.
 function fundLine(s) {
-  const row = !(s.hush > 0) && fundLines[s.fund?.say]
-  if (!row) return null
-  const key = s.fund.say
+  if (s.hush > 0 || !fundLines[s.fund?.say]) return null
+  const said = s.fund.say,
+    // 같은 일이 또 생기면 다른 말로 한다.
+    key = s.fund.told[said] != null && fundLines[said + 'b'] ? said + 'b' : said
   s.fund.say = ''
   // 같은 줄은 한 번만. 못 넣은 달은 한 해쯤 지나면 다시 말한다.
   if (
     s.fund.told[key] != null &&
-    s.turn - s.fund.told[key] < (/^at/.test(key) ? 999 : key === 'gift' ? 30 : 14)
+    s.turn - s.fund.told[key] < (/^at/.test(key) ? 999 : key === 'gift' ? 999 : 30)
   )
     return null
   s.fund.told[key] = s.turn
-  const [place, who, text] = row
+  const [place, who, text] = fundLines[key]
   return {
     act: 'fund',
     text: tell(s, text),
@@ -162,7 +173,7 @@ function fundRows(s) {
     for (const r of list.filter((r) => r.turn === s.fund.from && !r.kind)) add(by(r))
     if (put.length)
       add({ when: grades[y], why: `${put.length}번 넣음`, n: sum(put.map((r) => r.n)), kind: 'in' })
-    if (miss) add({ when: grades[y], why: `못 넣은 달 ${miss}번`, n: 0, kind: 'miss' })
+    if (miss) add({ when: grades[y], why: `돈을 못 넣은 달이 ${miss}달`, n: 0, kind: 'miss' })
     for (const r of list.filter((r) => ['out', 'back', 'gift', 'rate', 'pay'].includes(r.kind))) add(by(r))
   }
   return rows
@@ -215,7 +226,7 @@ const storiesFund = [
     tone: 'listen',
     alarm: 'pay',
     title: '{아이} 이름으로 된 통장',
-    text: '“자녀분 앞으로 하나 만드시겠어요?” 은행 직원이 종이를 돌려놓았다. ‘대학 4년 등록금 3,280만 원.’ {짝}과/와 나는 똑같은 데서 눈이 멈췄다.',
+    text: '“자녀분 앞으로 하나 만드시겠어요?” 은행 직원이 종이를 우리 쪽으로 돌려서 보여 줬다. ‘대학 4년 등록금 3,280만 원.’ {짝}과/와 나는 똑같은 데서 눈이 멈췄다.',
     pick: [
       {
         say: '한 달에 10만 원씩 넣는다',
@@ -239,7 +250,7 @@ const storiesFund = [
         fx: '짜증-3 부부-3',
         fund: 0,
         tip: '형편이 될 때 수첩의 ‘우리 집’에서 넣기 시작할 수 있어요.',
-        then: '첫 줄에 0원이 찍혔다. 집에 오는 길에 {짝}이/가 손가락으로 세더니 말했다. “육 년 열한 달 남았네.” 둘 다 걸음이 조금 빨라졌다.',
+        then: '첫 줄에 0원이 찍혔다. 집에 오는 길에 {짝}이/가 손가락으로 세더니 말했다. “대학까지 육 년 열한 달 남았네.” 둘 다 걸음이 조금 빨라졌다.',
       },
     ],
   },
@@ -295,7 +306,7 @@ const storiesFund = [
     tone: 'tired',
     alarm: 'chat',
     title: '받는 분 나, 보내는 분 나',
-    text: '대학 통장에 석 달 넘게 못 넣었다. 월급날마다 잔액이 부족하다는 문자가 온다. {짝}이/가 말했다. “이 문자만 안 와도 살겠다.”',
+    text: '대학 통장에 석 달 넘게 돈을 못 넣었다. 월급날마다 잔액이 부족하다는 문자가 온다. {짝}이/가 말했다. “이 문자만 안 와도 살겠다.”',
     pick: [
       {
         say: '한 달에 5만 원으로 줄인다',
@@ -412,7 +423,7 @@ const storiesFund = [
     tone: 'awkward',
     alarm: 'talk',
     title: '추석이 지났다',
-    text: '가게는 문을 열었고 돈은 안 들어왔다. “오늘도 전화를 안 받네.” {짝}이/가 말했다. 그러면서 그 가게가 몇 시까지 하는지 찾아보고 있다.',
+    text: '{짝} 동생네 가게는 문을 열었는데, 빌려준 400만 원은 안 들어왔다. “오늘도 전화를 안 받네.” {짝}이/가 말했다. 그러면서 그 가게가 몇 시까지 하는지 찾아보고 있다.',
     pick: [
       {
         say: '셋이 가게에 저녁을 먹으러 간다',
@@ -568,7 +579,7 @@ function fundBar(have) {
   const top = fundGoals.at(-1)[0],
     at = (v) => Math.sqrt(Math.min(1, v / top)) * 100
   return (
-    `<div class="fd-bar" role="img" aria-label="등록금 ${fundReach(have)?.[1] || '첫 학기'} 치${fundReach(have) ? '가 모였다' : '까지 아직'}">` +
+    `<div class="fd-bar" role="img" aria-label="등록금 ${fundReach(have)?.[1] || '첫 학기'} 치${fundReach(have) ? '가 모였다' : '가 아직 덜 모였다'}">` +
     `<i style="width:${at(have)}%"></i>` +
     fundGoals
       .map(

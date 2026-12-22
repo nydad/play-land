@@ -270,7 +270,7 @@ const {
     if (entries.length === 2) return compareLetters(entries, Math.max(0, left), left === 1 ? 0 : 1)
     const first = entries[left]
     modal(
-      first ? tell(recordFamily(first), '{아이} 옆에 누구를 놓을까요?') : '먼저 볼 이야기를 골라 주세요',
+      first ? tell(recordFamily(first), '{아이} 이야기를 누구 이야기와 견줘 볼까요?') : '먼저 볼 이야기를 골라 주세요',
       '<div class="stack bookRows bookWide">' +
         entries
           .map((r, i) =>
@@ -395,7 +395,7 @@ const {
       ['아이 뜻대로 정한 계절', (r) => (r.counts?.seasons ? r.counts.pledges : null), (v) => v + '번'],
       ['데리러 간 달', (r) => r.counts?.rides, (v) => v + '달'],
       ['통장이 마이너스였던 달', (r) => r.counts?.red, (v) => v + '달'],
-      ['학원과 과외', (r) => r.money?.lessons, wonText],
+      ['학원과 과외에 쓴 돈', (r) => r.money?.lessons, wonText],
       ['그동안 자란 키', grown, (v) => v + 'cm'],
     ]
       .map(([t, get, show]) => [t, get(a), get(b), show])

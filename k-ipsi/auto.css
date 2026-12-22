@@ -1,0 +1,375 @@
+/* 자동 플레이. 손, 까닭 띠, 화면 아래 한 줄, 고르는 창. 꺼져 있으면 아무것도 바꾸지 않는다. */
+html.au {
+  --au: 54px;
+}
+#auto,
+#auto-hand,
+#auto-tag {
+  display: none;
+}
+html.au #auto {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: 0;
+  width: min(100%, 560px);
+  min-height: var(--au);
+  margin: 0;
+  padding: 4px 6px max(4px, env(safe-area-inset-bottom)) 6px;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #2b2747;
+  border: 3px solid #17162d;
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  box-shadow: inset 0 3px 0 #6a6286;
+  transform: translateX(-50%);
+}
+#auto button {
+  min-height: 44px;
+  margin: 0;
+  font-family: Gal, monospace;
+}
+#auto .au-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 2px 8px;
+  text-align: left;
+  color: #fff4d5;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+#auto .au-who:hover {
+  background: #3c3660;
+}
+#auto .au-who span {
+  display: grid;
+  min-width: 0;
+}
+#auto .au-who b {
+  color: #ffda8d;
+  font-size: 15px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+#auto .au-who small {
+  color: #d9cbe6;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#auto .au-who svg {
+  flex: none;
+}
+#auto[data-state='go'] .au-who svg {
+  animation: au-nod 1.6s ease-in-out infinite;
+}
+@keyframes au-nod {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+#auto .au-take {
+  flex: none;
+  padding: 4px 14px 6px;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--sun);
+  border: 3px solid #17162d;
+  border-radius: 8px;
+  box-shadow: inset 0 -3px 0 #d99a3f;
+}
+#auto[data-state='ask'] {
+  background: #4a2d4f;
+}
+/* 이름 짓는 자리와 초5 첫날에는 띠가 버튼을 덮는다. 작은 딱지로 줄인다. */
+html.au:is([data-au='start'], [data-au='prologue']) #auto {
+  left: 8px;
+  top: 8px;
+  bottom: auto;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border-bottom: 3px solid #17162d;
+  border-radius: 10px;
+  transform: none;
+}
+html.au[data-au='start'] #auto {
+  display: none;
+}
+html.au[data-au='prologue'] #auto :is(.au-who small, .au-take) {
+  display: none;
+}
+
+/* 아래 띠만큼 자리를 비워 둔다. 화면 아래에 붙어 다니는 것들도 띠 위로 올린다. */
+html.au[data-au='play'] main {
+  padding-bottom: calc(var(--au) + 10px);
+}
+html.au[data-au='play'] #paper:has(> .fp),
+html.au[data-au='play'] .ad-foot,
+html.au[data-au='play'] #book[data-view='season'] #under,
+html.au[data-au='play'] #paper .sn-acts:not(.sn-go) {
+  bottom: var(--au);
+}
+@media (max-width: 810px) {
+  html.au[data-au='play'] #book[data-view='yr-town'] .yr-deal[data-open] {
+    bottom: var(--au);
+  }
+  /* 이야기를 읽는 동안에는 가족 줄을 붙여 두지 않는다. 띠와 겹쳐 셋째 보기를 가린다. */
+  html.au[data-au='play'] #book[data-view='story'] #paper:has(> .fp) {
+    position: static;
+  }
+  html.au #auto {
+    border-radius: 0;
+    border-inline: 0;
+  }
+}
+
+/* 고를 보기에 두르는 테 */
+.au-on {
+  outline: 4px solid #ff9d3c !important;
+  outline-offset: 1px;
+  transition: transform 0.12s;
+}
+.au-on.au-press {
+  transform: translateY(2px) scale(0.99);
+}
+html.au #auto-hand {
+  display: block;
+  position: fixed;
+  z-index: 59;
+  left: 0;
+  top: 0;
+  width: 42px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(calc(100vw - 80px), calc(100vh - 60px));
+  transition:
+    transform 0.55s cubic-bezier(0.3, 0.9, 0.3, 1),
+    opacity 0.2s;
+}
+#auto-hand svg {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 3px 0 #1a183077);
+  transform: rotate(-14deg);
+  transform-origin: 35% 0;
+  transition: transform 0.12s;
+}
+html.au #auto-hand.on {
+  opacity: 1;
+}
+#auto-hand.press svg {
+  transform: rotate(-14deg) scale(0.86);
+}
+/* 까닭. 왼쪽부터 차오르고, 다 차면 눌린다. */
+html.au #auto-tag {
+  display: block;
+  position: fixed;
+  z-index: 58;
+  left: 0;
+  top: 0;
+  max-width: calc(100vw - 24px);
+  padding: 3px 11px 5px;
+  overflow: hidden;
+  pointer-events: none;
+  color: #2d2238;
+  background: #fff4d7;
+  border: 3px solid #2d2238;
+  border-radius: 9px 9px 9px 2px;
+  font: 700 14px/1.4 Gal, monospace;
+  white-space: nowrap;
+  opacity: 0;
+}
+html.au #auto-tag.on {
+  opacity: 1;
+  animation: au-tag 0.22s ease-out;
+}
+@keyframes au-tag {
+  0% {
+    opacity: 0;
+  }
+}
+#auto-tag b {
+  position: relative;
+}
+#auto-tag i {
+  position: absolute;
+  inset: 0;
+  background: #ffb457;
+  transform: scaleX(var(--done, 0));
+  transform-origin: left;
+}
+/* 까닭이 보기와 보기 사이에 놓이도록 이야기의 보기 사이를 벌려 둔다. 고를 때 화면이 밀리지 않는다. */
+html.au .fl-picks {
+  row-gap: 22px;
+  padding-top: 12px;
+}
+
+/* 놀이를 대신 치르는 동안 한 줄씩 적히는 일 */
+.au-doing {
+  display: grid;
+  gap: 9px;
+  margin: 12px 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.au-doing li {
+  padding: 9px 12px 11px 40px;
+  position: relative;
+  font: 700 16px/1.45 Gal, monospace;
+  color: #94795c;
+  border: 2px dashed #dcc7a3;
+  border-radius: 8px;
+}
+.au-doing li:before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 14px;
+  width: 12px;
+  height: 12px;
+  border: 3px solid currentColor;
+  border-radius: 3px;
+}
+.au-doing .in {
+  color: var(--ink);
+  background: #fffdf1;
+  border: 2px solid var(--ink);
+  animation: au-tag 0.25s ease-out;
+}
+.au-doing .in:before {
+  background: var(--pine);
+  border-color: var(--pine);
+}
+
+/* 흐르는 화면의 그림 구석 */
+#auto-spot {
+  position: absolute;
+  z-index: 2;
+  left: 8px;
+  bottom: 8px;
+}
+#auto-spot:empty {
+  display: none;
+}
+#auto-spot .au-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 11px 6px 9px;
+  font-size: 14px;
+  color: #fff4d5;
+  background: #2b2747e6;
+  border: 2px solid #17162d;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+/* 고르는 창 */
+.au-sheet > p {
+  margin: 4px 0 12px;
+}
+.au-sheet h3 {
+  margin: 14px 0 7px;
+  font-size: 16px;
+}
+.au-modes {
+  display: grid;
+  gap: 8px;
+}
+.au-ways {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.au-sheet button.au-way {
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px 9px;
+  text-align: center;
+}
+.au-sheet button.au-way b {
+  font-size: 15px;
+}
+.au-sheet p.au-line {
+  min-height: 3.2em;
+  margin: 9px 2px 0;
+  font-size: 15px;
+}
+.au-sheet :is(.au-mode, .au-way) {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-height: 44px;
+  margin: 0;
+  padding: 9px 10px 11px;
+  text-align: left;
+  color: var(--ink);
+  background: #fffdf1;
+  border: 3px solid #cdb795;
+  border-radius: 9px;
+  box-shadow: none;
+}
+.au-sheet :is(.au-mode, .au-way) svg {
+  flex: none;
+  margin-top: 1px;
+}
+.au-sheet :is(.au-mode, .au-way) span {
+  display: grid;
+  gap: 2px;
+}
+.au-sheet :is(.au-mode, .au-way) b {
+  font-size: 16px;
+}
+.au-sheet :is(.au-mode, .au-way) small {
+  color: var(--dim);
+  font:
+    400 13px/1.45 'Apple SD Gothic Neo',
+    'Noto Sans CJK KR',
+    'Malgun Gothic',
+    sans-serif;
+}
+.au-sheet .on {
+  background: #ffe9ad;
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 2px #ff9d3c;
+}
+.au-sheet button.gold {
+  position: sticky;
+  z-index: 2;
+  bottom: -14px;
+}
+.au-sheet p.small {
+  margin: 12px 0 8px;
+}
+.mn-auto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+.mn-auto span {
+  display: grid;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.au #auto-hand,
+  #auto .au-who svg,
+  #auto-hand svg {
+    transition: none;
+    animation: none !important;
+  }
+}

@@ -382,7 +382,7 @@ const { home, prologue, help, careerStep } = (() => {
   let pieces = null
   // 떨어지는 때와 자리. 뒤에 적은 것이 앞에 놓인다.
   const landing = { 학: [2, 21, 0], 부: [86, 21, 120], 모: [166, 21, 240] }
-  // 글자가 쿵쿵 떨어지고, 연필이 날아와 꽂히고, 표지판이 매달려 흔들리고, 누가 던진 학사모가 K 에 걸린다.
+  // 글자가 쿵쿵 떨어지고, 연필이 날아와 꽂히고, 표지판이 매달려 흔들리고, 누가 던진 학사모가 ㅎ 에 걸린다.
   function drawLogo(c, t, shine) {
     const g = c.getContext('2d'),
       k = c.width / LW,
@@ -925,7 +925,8 @@ const { home, prologue, help, careerStep } = (() => {
       spare = pins.some(Boolean) || (typeof previousKey !== 'undefined' && read(previousKey)),
       wall = typeof wallCount === 'function' ? wallCount() : null
     $('nav').innerHTML =
-      typeof Sound === 'undefined' ? '' : btn(`<span id="sound-toggle">${soundName()}</span>`, soundToggle)
+      btn(autoOn() ? '자동 켬' : '자동 플레이', () => autoSheet(), autoOn() ? 'st-auto' : '') +
+      (typeof Sound === 'undefined' ? '' : btn(`<span id="sound-toggle">${soundName()}</span>`, soundToggle))
     const more = [
       typeof jumpIntro === 'function' ? btn('고1부터 시작하기', () => wipe(() => stepName('jump'))) : '',
       typeof albumView === 'function'
@@ -1442,7 +1443,7 @@ const { home, prologue, help, careerStep } = (() => {
       (v, i) =>
         `<button type="button" class="st-home" data-home="${i}"><span class="st-photo"><canvas></canvas>${
           i === 1 ? '<em>처음이면 여기</em>' : ''
-        }<q class="st-quip">${homeWords()[i]}</q></span>
+        }<q class="st-quip">${homeWords()[i].replace('. ', '.<br>')}</q></span>
           <span class="st-words"><b>${v.name}</b><span class="st-tag">${v.tag}</span>
           <span class="st-purse"><span><i>월급</i>${sum(v.salary[0] + v.salary[1])}</span>
             <span><i>통장</i>${sum(v.bank)}<canvas aria-hidden="true"></canvas></span></span>
@@ -1633,9 +1634,9 @@ const { home, prologue, help, careerStep } = (() => {
   const times = ['', '한', '두', '세', '네', '다섯', '여섯']
   function verdict({ left, nights, dry }) {
     if (left < 0 && high()) return '고1이면 벌써 마이너스 통장이에요.'
-    if (left < 0) return dry ? `이대로면 ${dry}에 통장이 비어요.` : '숨만 쉬어도 다달이 모자라요.'
+    if (left < 0) return dry ? `이대로면 ${dry}에 통장이 비어요.` : '숨만 쉬어도 다달이 돈이 모자라요.'
     if (!nights) return `학원은 일주일에 한 번만 가도 한 달에 ${lesson()}만 원이에요.`
-    return nights > 6 ? '날마다 학원에 보내도 남아요.' : `학원은 일주일에 ${times[nights]} 번까지 보낼 수 있어요.`
+    return nights > 6 ? '날마다 학원에 보내도 돈이 남아요.' : `학원은 일주일에 ${times[nights]} 번까지 보낼 수 있어요.`
   }
   const tone = ({ nights }) => (!nights ? 'low' : nights < 7 ? 'mid' : 'high')
   // 부동산 앱에서 보던 값 이름표
@@ -1695,7 +1696,7 @@ const { home, prologue, help, careerStep } = (() => {
       $$('.st-about h2').textContent = pins[i][4]
       $$('.st-about p').textContent = v[6]
       $$('.st-ride p').innerHTML =
-        `큰 학원가까지 <b>${v[3]}분</b>. 밤 10시에 끝나면 <b>${late < 23 * 60 ? 10 : 11}시 ${late % 60}분</b>에 와요.`
+        `큰 학원가까지 <b>${v[3]}분</b>. 학원이 밤 10시에 끝나면 집에 <b>${late < 23 * 60 ? 10 : 11}시 ${late % 60}분</b>에 와요.`
       // 월급 한 줄을 생활비와 월세가 차례로 먹고, 남는 만큼이 학원비다. 모자라면 월세가 줄 밖으로 넘친다.
       const whole = Math.max(pay, base + rent),
         share = (n) => (Math.max(0, n) / whole) * 100 + '%'
@@ -1733,11 +1734,13 @@ const { home, prologue, help, careerStep } = (() => {
   // ── 경력직 학부모 ─────────────────────────────────────
   // 한 아이를 다 키워 본 사람은 지난 판에서 겪은 일 하나를 들고 온다. 셋 가운데 하나만 고른다.
   // key, 어느 칸이 얼마나, fit: 지난 판에 얼마나 맞나(0 이면 안 나온다), say: [이름, 까닭]. {지난} 은 지난번 아이.
+  // talk: 첫날 저녁 식탁에서 나, 짝, 나 순서로 하는 말. 고른 경력이 여기서 처음 티가 난다.
   const trades = [
     {
       key: 'folder',
+      talk: ['여보, {이웃} 엄마가 설명회 같이 가재.', '설명회 자료가 집에 두 상자나 있잖아.', '그러니까 이번엔 내가 그 엄마를 가르쳐 줘야지.'],
       gain: ['정보', 12],
-      fit: (r) => 1 + (did(r, '정보') ? 3 : 0) + (r.made ? 1 : 0),
+      fit: (r) => 2 + (did(r, '정보') ? 3 : 0) + (r.made ? 1 : 0),
       say: (r) => [
         '설명회 자료를 안 버렸다',
         did(r, '정보')
@@ -1747,6 +1750,7 @@ const { home, prologue, help, careerStep } = (() => {
     },
     {
       key: 'hush',
+      talk: ['여보, {아이} 신발 날아간 거 봤지?', '봤지. 근데 왜 아무 말도 안 해?', '지금 밥 먹잖아.'],
       gain: ['신뢰', 6],
       fit: (r) => (stat(r, 'self') < 50 ? 5 : did(r, '밀기') ? 3 : 0),
       say: () => [
@@ -1756,6 +1760,7 @@ const { home, prologue, help, careerStep } = (() => {
     },
     {
       key: 'knock',
+      talk: ['여보, 이제 {아이} 방 들어갈 때 노크하자.', '아직 5학년인데?', '지금부터 해야 중학교 때 열어 주더라.'],
       gain: ['신뢰', 6],
       fit: (r) => (stat(r, 'self') >= 66 ? 4 : 0),
       say: () => [
@@ -1765,6 +1770,7 @@ const { home, prologue, help, careerStep } = (() => {
     },
     {
       key: 'books',
+      talk: ['여보, 문제집은 한 권 다 풀면 그다음 거 사자.', '저번에는 왜 스무 권을 샀는데?', '표지가 다 달랐어.'],
       gain: ['현금', 60],
       fit: (r) => (r.money?.lessons >= 2500 ? 4 : r.money?.lessons >= 1000 ? 2 : 0),
       say: () => [
@@ -1774,6 +1780,7 @@ const { home, prologue, help, careerStep } = (() => {
     },
     {
       key: 'ledger',
+      talk: ['여보, 월급날 이만큼은 먼저 떼어 놓자.', '치킨값도 떼어 놨어?', '그건 맨 윗줄에 적었지.'],
       gain: ['현금', 60],
       fit: (r) => (r.counts?.red >= 6 || r.money?.debt >= 300 ? 5 : 0),
       say: (r) => [
@@ -1785,6 +1792,7 @@ const { home, prologue, help, careerStep } = (() => {
     },
     {
       key: 'album',
+      talk: ['여보, {아이}이/가 졸업 앨범에 자기 사진은 왜 없냐는데.', '아직 안 찍었으니까 없지.', '그럼 오늘부터 찍자.'],
       gain: ['열정', 6],
       // 같은 아이를 다시 키울 때는 제 앨범을 볼 수 없다.
       fit: (r) => (recordFamily(r).name === calling() ? 0 : r.awards?.length ? 3 : 1),
@@ -1797,6 +1805,7 @@ const { home, prologue, help, careerStep } = (() => {
     },
     {
       key: 'nap',
+      talk: ['여보, 나 양말만 벗고 좀 누울게.', '저녁은 뭐 먹어?', '누워서 생각해 볼게.'],
       gain: ['체력', 8],
       fit: (r) => (stat(r, 'tired') >= 34 ? 2 : 1),
       say: () => [
@@ -1806,10 +1815,11 @@ const { home, prologue, help, careerStep } = (() => {
     },
     {
       key: 'walk',
+      talk: ['여보, 화요일 저녁 비워 놔.', '왜, 설명회야?', '아니, 둘이 걷는 날이야.'],
       gain: ['부부', 6],
       fit: (r) => (r.tie === 'twohomes' || stat(r, 'bond') < 42 ? 5 : r.tie === 'couple' ? 4 : 0),
       say: (r) => [
-        '둘이 걷는 저녁이 있다',
+        '저녁에 부부끼리 걷는다',
         r.tie === 'couple'
           ? '지난번에 화요일마다 걸어 봤다. 걷는 동안에는 안 싸운다.'
           : '지난번에는 애 얘기만 하다 할 말이 떨어졌다. 걸을 때는 애 얘기를 안 한다.',
@@ -1817,6 +1827,7 @@ const { home, prologue, help, careerStep } = (() => {
     },
     {
       key: 'mute',
+      talk: ['여보, 나 학원 문자 알림 껐어.', '급한 연락이면 어떡해?', '급하면 전화하겠지.'],
       gain: ['예민', -8],
       fit: (r) => (r.credits?.evenings?.[0]?.[0] === '학원과 과외' && stat(r, 'stress') >= 42 ? 4 : 0),
       say: () => [
@@ -1826,10 +1837,11 @@ const { home, prologue, help, careerStep } = (() => {
     },
     {
       key: 'shoes',
+      talk: ['여보, {아이} 체육복이 현관에 그대로 있네.', '내가 갖다줄까?', '아니. 앉아 있어.'],
       gain: ['자율', 5],
       fit: (r) => (stat(r, 'steady') < 50 ? 3 : r.tie === 'separate' ? 3 : 0),
       say: (r) => [
-        '두고 간 건 안 갖다준다',
+        '놓고 간 준비물은 안 갖다준다',
         r.tie === 'separate'
           ? '{지난}은/는 뭐든 혼자 챙겼다. 서운했는데 지나고 보니 편했다.'
           : '지난번에는 고3 때까지 체육복을 들고 뛰었다. 이번에는 현관에 그냥 둔다.',
@@ -1837,6 +1849,7 @@ const { home, prologue, help, careerStep } = (() => {
     },
     {
       key: 'mate',
+      talk: ['여보, 담임 선생님 번호 당신 전화기에도 넣었어.', '전화 오면 나 뭐라고 해?', '그거 저번에 내가 하던 고민이야.'],
       gain: ['다른신뢰', 6],
       fit: (r) => (r.tie === 'myside' ? 5 : stat(r, 'partner') < 55 ? 2 : 0),
       say: () => [
@@ -1846,6 +1859,7 @@ const { home, prologue, help, careerStep } = (() => {
     },
     {
       key: 'lights',
+      talk: ['여보, 이제 열 시면 거실 불 끌 거야.', '나 드라마 보는데?', '불 끄고 봐. 극장 같고 좋잖아.'],
       gain: ['피로', -8],
       fit: (r) => (stat(r, 'tired') >= 40 || r.tie === 'breath' ? 4 : 0),
       say: () => [
@@ -2442,8 +2456,9 @@ const { home, prologue, help, careerStep } = (() => {
     },
   ]
   // 경력직 학부모는 같은 하루를 조금 다르게 산다.
-  const taleOf = (z) =>
-    !z.flags.veteran
+  const taleOf = (z) => {
+    const talk = trades.find((v) => v.key === z.flags.veteran)?.talk
+    return !talk
       ? tale
       : tale.map((v) =>
           v.years
@@ -2456,7 +2471,7 @@ const { home, prologue, help, careerStep } = (() => {
               ? {
                   ...v,
                   turns: ['left', 'right', 'left'],
-                  text: '“여보, {이웃} 엄마가 그러는데 지금 시작해도 늦었대.”\n“저번에도 그랬잖아.” “저번에는 진짜 늦었잖아.”',
+                  text: `“${talk[0]}”\n“${talk[1]}” “${talk[2]}”`,
                 }
               : v.noise === 'knock'
                 ? {
@@ -2467,6 +2482,7 @@ const { home, prologue, help, careerStep } = (() => {
                   }
                 : v,
         )
+  }
   const eight = ['초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3']
   // 벗어 던진 신발 한 짝
   const shoeRows = [
@@ -2866,7 +2882,7 @@ const { home, prologue, help, careerStep } = (() => {
       <details class="st-fold"><summary>만든 방식과 글꼴</summary><p>도트 그림과 캔버스 효과, 합성음으로 만든 play land
         게임이에요. 배경과 인물 그림은 이미지 생성 도구로 만들었고, 조사한 자료의 출처는 개발 문서에 있어요.</p>
         <p><small>Galmuri © 2019–2025 Lee Minseo (quiple@quiple.dev) · SIL OFL 1.1</small></p></details>
-      ${btn('알겠어요', () => setClose(), 'gold wide')}`,
+      <div class="st-ok">${btn('알겠어요', () => setClose(), 'gold wide')}</div>`,
     )
     document
       .querySelectorAll('.st-help canvas')

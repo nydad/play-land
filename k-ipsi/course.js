@@ -498,8 +498,10 @@ const dirPaces = {
 }
 // 세 계절 내리 하고 싶은 대로만 하면 하기 싫은 과목은 자꾸 내일로 밀린다. 한 번 거절하면 처음부터 다시 센다.
 const slackOf = (s) => limit((s.heardRow || 0) - 2, 0, 5)
+// 의욕이 바닥이면 '공부에 힘준다'고 정해도 책상에 앉아만 있다.
+const pushPace = (s, n) => (s.dir === 'study' ? 1 + (n - 1) * limit(0.4 + s.열정 / 100, 0.55, 1) : n)
 const dirPace = (s, sub) =>
-  (dirPaces[s.dir] || [1.12, 1])[sub === s.affinity ? 0 : 1] *
+  pushPace(s, (dirPaces[s.dir] || [1.12, 1])[sub === s.affinity ? 0 : 1]) *
   (sub === s.affinity ? 1 : 1 - slackOf(s) * 0.034)
 // 한 주를 보낸다. luck 이 없으면 평균으로만 흘러 앞날을 어림할 때 쓴다.
 function passWeek(s, luck) {
@@ -589,7 +591,7 @@ function forecast(s, choice = {}, weeks = 12) {
   if (lessons > ok + 1)
     warns.push(
       leak
-        ? `수업이 너무 많아요. 한 달에 ${Math.round(money.tuition)}만 원을 내고 절반은 흘려요.`
+        ? `수업이 너무 많아요. 한 달에 ${Math.round(money.tuition)}만 원을 내고 절반은 흘려들어요.`
         : '저녁마다 수업이에요. 아이와 멀어져요.',
     )
   if (s.현금 < 0)
@@ -623,6 +625,8 @@ function forecast(s, choice = {}, weeks = 12) {
         : `매달 ${-net}만 원씩 통장이 줄어요.`,
     )
   }
+  // 다섯 계절 내내 바라는 대로만 해 주면 싫은 과목부터 손을 놓는다.
+  if (slackOf(z) >= 3) warns.push('하고 싶다는 것만 한 지 오래예요. 싫은 과목이 뒤로 밀려요.')
   return {
     cost: money.tuition + money.play,
     net,
@@ -1745,7 +1749,7 @@ function putChildNight(s) {
   ;(s.papers ||= []).push({
     kind: 'note',
     title: tell(s, '토요일은 {아이}이/가 정했다'),
-    text: tell(s, '약속을 지킨 값이다. 토요일 저녁은 ' + slotName(s, s.flags.childKey) + '. 바꾸기 없기.'),
+    text: tell(s, '{아이}이/가 약속을 지켜서 받은 상이다. 토요일 저녁은 ' + slotName(s, s.flags.childKey) + '. 바꾸기 없기.'),
   })
 }
 // 계절 중간에 저녁이나 내 일을 바꾼다. 말없이 학원을 늘리면 아이가 안다.

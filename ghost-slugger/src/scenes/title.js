@@ -1,7 +1,7 @@
 // The cabinet's front: the boot gate, the attract loop (story, title slam, demo, roll call,
 // HI-SCORE) and the main menu. Every beat is counted in frames in update(); draw() only paints.
 import * as g from '../core/gfx.js'
-import { W, H, pad, Rng } from '../core/util.js'
+import { W, H, pad, Rng, daySeed, dayDate } from '../core/util.js'
 import { Menu, HI_TITLE, RANKS, hiStage, hiChar, btn, C } from '../view/ui.js'
 import { Run } from '../sim/run.js'
 import { Bot } from '../sim/bot.js'
@@ -10,7 +10,7 @@ import { Select } from './select.js'
 import { Dojo, Records, HowTo } from './meta.js'
 import { drawPanel, night } from './night.js'
 import * as flow from './flow.js'
-import { loadRun } from '../save.js'
+import { loadRun, dayOf } from '../save.js'
 import { CHARACTERS, ROSTER } from '../data/characters.js'
 import { ENEMIES } from '../data/enemies.js'
 import { STAGES } from '../data/stages.js'
@@ -34,7 +34,8 @@ const BAR_IN = 48,
   SEAL_IN = 72,
   TIGER = 75,
   TAG_IN = 84,
-  PRESS_IN = 120
+  PRESS_IN = 120,
+  BOOT_HOLD = 190 // straight from the boot gate the tagline gets this long before the menu
 const SHAKE = [5, -4, 3, -3, 2, -2, 1, -1, 1, 0] // x, from IMPACT + 4 (after the hit-stop)
 // keyed by this.f, which update() has already stepped to 1 on the first frame
 const EVENTS = {
@@ -156,7 +157,13 @@ export class Boot {
 export class Title {
   constructor(o = {}) {
     this.mode = o.menu ? 'menu' : 'attract'
-    this.phase = CYCLE.indexOf('title')
+    // straight from the boot gate: START was pressed there, so the slam lands on the menu
+    this.boot = !!o.boot
+    // straight from the initials: the HI-SCORE table on the row just taken, then the menu
+    this.mine = o.scores ?? -1
+    // a run that would not open (flow.js resumeRun)
+    this.lost = !!o.lost
+    this.phase = CYCLE.indexOf(this.mine >= 0 ? 'scores' : 'title')
     this.f = 0 // frame within the attract beat
     this.t = 0
     this.demo = null
@@ -178,35 +185,53 @@ export class Title {
   }
   buildMenu(game) {
     const s = game.save
-    const saved = loadRun()
-    const r = saved?.run
+    const saved = loadRun(),
+      daily = loadRun(true)
+    // yesterday's DAILY RUN can still be finished, next to today's
+    const day = daily && dayOf(daily.run),
+      stale = !!daily && day !== daySeed()
+    const best = s.daily[daySeed()]
+    const where = ({ run: r, at }) =>
+      r.arcade
+        ? `STAGE ${r.stage + 1} · ${CHARACTERS[r.char]?.en || ''} · ` +
+          (at.s === 'continue' ? 'CONTINUE?' : 'SCORE ' + pad(r.score, 8))
+        : `이전 판 STAGE ${r.stage + 1}  ·  새 코스는 GAME START`
     this.menu = new Menu(
       [
         {
           label: 'RESUME RUN',
           hidden: !saved,
-          sub: !r
-            ? ''
-            : r.arcade
-              ? `STAGE ${r.stage + 1} · ${CHARACTERS[r.char]?.en || ''} · SCORE ${pad(r.score, 8)}${r.daily ? ' · DAILY' : ''}`
-              : `이전 판 STAGE ${r.stage + 1}  ·  새 코스는 GAME START`,
+          sub: saved ? where(saved) : '',
           action: () => flow.resumeRun(game),
+        },
+        {
+          label: 'RESUME DAILY',
+          hidden: !daily,
+          sub: daily ? dayDate(day, false) + ' · ' + where(daily) : '',
+          action: () => flow.resumeRun(game, true),
         },
         {
           label: 'GAME START',
           confirmTap: !!saved,
-          sub: saved ? '새로 시작하면 진행 중인 판은 사라진다.' : '00:00 → 05:47',
+          warn: !!saved,
+          sub: saved ? '진행 중인 판은 지워진다.' : '',
           action: () => game.go(new Select()),
         },
         {
           label: 'DAILY RUN',
-          confirmTap: !!saved,
-          sub: '오늘은 모두 같은 적과 아이템으로 겨룬다.',
+          hidden: !!daily && !stale,
+          confirmTap: stale,
+          warn: stale,
+          sub: stale
+            ? dayDate(day, false) + ' 판은 지워진다.'
+            : best?.score
+              ? "TODAY'S BEST  " + pad(best.score, 8) + '  ' + hiStage(best)
+              : '오늘의 판  ·  모두 같은 조건',
           action: () => game.go(new Select({ daily: true })),
         },
         {
           label: 'DOJO',
-          sub: '보유 ' + s.soul + ' MERIT',
+          sub: s.soul + ' MERIT',
           action: () => game.go(new Dojo()),
         },
         { label: 'RECORDS', action: () => game.go(new Records()) },
@@ -243,7 +268,18 @@ export class Title {
         this.demoCue(game)
       }
       if (this.f >= LEN[b] || (this.demo && this.demo.done && this.f > 240)) this.nextPhase(game)
+      // after the boot gate the slam ends on the menu; asking for START again was a second gate.
+      // The table a name has just gone into ends there too.
+      if ((this.boot && b === 'title' && this.f >= BOOT_HOLD) || (this.mine >= 0 && this.f >= 240)) {
+        this.boot = false
+        this.mine = -1
+        this.mode = 'menu'
+        this.idle = 0
+        return
+      }
       if (inp.any) {
+        this.boot = false
+        this.mine = -1
         this.mode = 'menu'
         this.demo = null
         this.idle = 0
@@ -253,7 +289,10 @@ export class Title {
       return
     }
     this.idle = (this.idle || 0) + 1 / 60
-    if (inp.any) this.idle = 0
+    if (inp.any) {
+      this.idle = 0
+      this.lost = false
+    }
     if (this.idle > 40 || inp.pressed.back) {
       if (inp.pressed.back) game.sfx('back')
       this.mode = 'attract'
@@ -361,20 +400,25 @@ export class Title {
       if (n > cut + 1) g.text(TAGLINE.slice(cut + 1, n), LX + 6, LY + 121, { f: 'm', c: C.cream, sh: C.ink })
       if (n >= all) g.text(TAGLINE_EN, LX + 6, LY + 136, { f: 's', c: C.gold, sh: C.ink })
     }
-    if (!menu && f >= PRESS_IN) pressStart(game, LX + 137, 186, f - PRESS_IN)
-    if (menu && game.touchMode) {
-      const sub = this.menu.touchGrid(17, 116, 2, 112, 30)
-      if (sub) g.text(sub, 20, 239, { f: 'm', c: C.cream, ol: C.ink })
-    } else if (menu) {
+    if (!menu && !this.boot && f >= PRESS_IN) pressStart(game, LX + 137, 186, f - PRESS_IN)
+    if (menu) {
       const rows = this.menu.items.filter((it) => !it.hidden).length
-      this.menu.draw(LX + 14, rows > 7 ? 122 : rows > 6 ? 126 : 130, {
-        f: 'l',
-        lh: rows > 7 ? 14 : rows > 6 ? 15 : 16,
-        w: 200,
-        subX: LX + 16,
-        subY: 240,
-        subW: 260,
-      })
+      const touch = game.touchMode
+      if (touch) this.menu.touchGrid(17, 116, 2, 112, rows > 8 ? 24 : 30)
+      else
+        this.menu.draw(LX + 14, rows > 8 ? 119 : rows > 7 ? 122 : rows > 6 ? 126 : 130, {
+          f: 'l',
+          lh: rows > 8 ? 13 : rows > 7 ? 14 : rows > 6 ? 15 : 16,
+          w: 200,
+        })
+      const it = this.menu.items[this.menu.i]
+      const sub = this.lost ? 'RUN DATA LOST' : it?.sub
+      if (sub)
+        g.text(sub, touch ? 20 : LX + 16, touch ? 239 : 241, {
+          f: 'm',
+          c: this.lost || it.warn ? C.red : C.cream,
+          ol: C.ink,
+        })
     }
     cabinetRows(game)
   }
@@ -491,22 +535,21 @@ export class Title {
     const hit = btn(game, 'a')
     let text
     const ball = this.demo.w.belt?.orb
-    if (ball?.phase === 'back') text = '마름모로 이동  ▶  금빛에 ' + hit
-    else if (ball?.phase === 'gold')
-      text = ball.bank ? '정타  ·  같은 계열 부적으로 벽 반사' : '도깨비공 되치기'
+    if (ball?.phase === 'back') text = '◆ 위에서 금빛에 ' + hit
+    else if (ball?.phase === 'gold') text = ball.bank ? 'JUST HIT  ·  WALL BANK' : 'RETURN'
     else if (a?.weave) {
       const start = a.weave === 'hammer' ? '공중 추격' : hit
       const dir = a.weave === 'bank' ? '↑↓+' : a.weave === 'reentry' ? '뒤+' : ''
       text = start + ' ▶ ' + dir + btn(game, 'c') + ' ▶ ' + hit + '   ' + a.label
-    } else if (a?.chase || a?.spike) text = hit + ' × 2   공중 추격'
-    else if (a?.rise) text = (a.rollUp ? btn(game, 'c') + ' ▶ ' : '↑ + ') + hit + '   띄우기'
-    else if (a?.sweep) text = '↓ + ' + hit + '   하단 회전'
+    } else if (a?.chase || a?.spike) text = hit + ' ' + hit + '   AIR CHASE'
+    else if (a?.rise) text = (a.rollUp ? btn(game, 'c') + ' ▶ ' : '↑ + ') + hit + '   LAUNCH'
+    else if (a?.sweep) text = '↓ + ' + hit + '   SWEEP'
     else if (a?.drive) text = 'HOLD ' + hit + '   ' + ch.driveName
-    else if (p.st === 'charge') text = 'HOLD ' + hit + '   모아치기'
+    else if (p.st === 'charge') text = 'HOLD ' + hit + '   CHARGE'
     else if (p.st === 'special') text = btn(game, 'd') + '   ' + (p.twin ? ch.greatName : ch.spellName)
-    else if (p.st === 'grab') text = '→   잡기'
-    else if (a?.otg) text = hit + '   추가타'
-    else if (a?.knee || a?.slide) text = '→ → + ' + hit + '   돌진'
+    else if (p.st === 'grab') text = '→   GRAB'
+    else if (a?.otg) text = hit + '   DOWN HIT'
+    else if (a?.knee || a?.slide) text = '→ → + ' + hit + '   RUN'
     if (text) this.demoNote = { text, until: this.f + 68 }
   }
   drawDemo(game) {
@@ -576,7 +619,21 @@ export class Title {
       if (f < at) return
       const y = 44 + i * 19
       const dx = Math.max(0, 6 - (f - at)) * 40
-      const c = i === 0 ? C.gold : i < 3 ? C.cream : C.dim
+      const mine = i === this.mine
+      const c = mine
+        ? blink(f, 14, 8)
+          ? C.gold
+          : C.cream
+        : i === 0 && this.mine < 0
+          ? C.gold
+          : i < 3
+            ? C.cream
+            : C.dim
+      if (mine) {
+        g.alpha(0.5)
+        g.rect(84, y - 2, 312, 18, C.line)
+        g.alpha(1)
+      }
       g.text(RANKS[i], 92 + dx, y, { f: 'l', c })
       g.text(h.name, 148 + dx, y, { f: 'l', c })
       g.text(pad(h.score, 8), 198 + dx, y, { f: 'l', c })

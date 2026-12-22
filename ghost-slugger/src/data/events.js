@@ -133,7 +133,7 @@ export const EVENTS = [
         label: '절만 하고 간다',
         run: (run) => {
           run.sp = Math.min(SP_CAP, (run.sp || 0) + 100)
-          return '절을 두 번 했다. 기력 +100.'
+          return '절을 두 번 했다. SP +1.'
         },
       },
     ],

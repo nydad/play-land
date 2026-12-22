@@ -1,6 +1,5 @@
 // Projections shared by the street renderer, the direction sign and the pause map.
 import { ZOOM, clamp } from '../core/util.js'
-import { ALLEYS } from '../data/night.js'
 import { ahead } from '../sim/path.js'
 import { distance } from '../sim/passage.js'
 export const px = (x) => Math.round(x * ZOOM)
@@ -18,7 +17,7 @@ export function crossings(w) {
     const spans = []
     // At the fork the masonry already in view must keep its texture
     // origin. The actual camera scroll still follows the chosen slope.
-    const shared = w.belt?.edition >= 7 && r.index === ALLEYS[w.stage].at
+    const shared = w.belt?.edition >= 7 && !!r.alley
     const group = { start, end, q, top: r.y0, dir: shared ? 1 : r.path.dir, spans }
     const fixed = q?.kind === 'lift' || q?.kind === 'signal'
     if (fixed) spans.push([start, end])

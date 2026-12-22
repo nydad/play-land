@@ -262,7 +262,7 @@ function sigStep(w, e, p, dt) {
           next(s)
           s.warned = false
           s.rush = true
-          w.sfx('dodge')
+          w.sfx('foeswing', { pitch: 0.7, big: true })
         }
       } else {
         e.frame = e.def.leap ? e.def.play[2] : F[3]
@@ -360,7 +360,7 @@ function sigStep(w, e, p, dt) {
         } else {
           e.flip = Math.floor(s.t * 16) % 2
           melee(w, e, s, SPIN_R * reach(e), 0, 14, { round: true, down: true, kb: 150 })
-          if (s.t <= dt + 1e-9) w.sfx('bigswing')
+          if (s.t <= dt + 1e-9) w.sfx('foeswing', { pitch: 0.6, big: true })
         }
         if (s.t > (quake ? 0.5 : 0.45)) {
           e.flip = 0
@@ -385,7 +385,7 @@ function sigStep(w, e, p, dt) {
         if (k !== s.n) {
           s.n = k
           s.hit = false
-          if (k < 5) w.sfx('swing')
+          if (k < 5) w.sfx('foeswing', { big: true })
         }
         if (k < 5) melee(w, e, s, (e.def.atk?.range || 30) * 1.1, 14, 5, { kb: 40 })
         if (k >= 5) {
@@ -436,7 +436,7 @@ function sigStep(w, e, p, dt) {
         if (s.t > wind) {
           next(s)
           s.warned = false
-          w.sfx('bigswing')
+          w.sfx('foeswing', { pitch: 0.6, big: true })
           w.shake = Math.max(w.shake, 3)
           // The drawn chain spans the same lanes as the strike.
           for (const k of side ? [-2, 2] : [0])
@@ -473,7 +473,7 @@ function sigStep(w, e, p, dt) {
         }
         if (s.t > 0.35 * tell) {
           next(s)
-          w.sfx('dodge')
+          w.sfx('foeswing', { pitch: 0.7, big: true })
         }
       } else if (s.step === 1) {
         // off the floor and gone
@@ -525,7 +525,7 @@ function sigStep(w, e, p, dt) {
           if (s.n < 3) {
             s.step = 1
             s.t = 0
-            w.sfx('dodge')
+            w.sfx('foeswing', { pitch: 0.7, big: true })
           } else done(w, e)
         }
       }
@@ -575,7 +575,7 @@ function sigStep(w, e, p, dt) {
         if (s.t > wind) {
           next(s)
           s.rush = true
-          w.sfx('heavy')
+          w.sfx('slam')
         }
       } else {
         e.frame = e.def.play[Math.floor(s.t * 8) % 2 ? 3 : 1]
@@ -650,13 +650,20 @@ export function openUp(w, e) {
 }
 
 // paid out where it falls
+export const payCall = (e) => (e.mid ? 'MID BOSS  +10,000' : 'BOUNTY  +5,000')
 export function bountyDeath(w, e) {
   // what it was still winding up goes with it, as in an OPENING: the lit lanes, the reach ring
   for (const h of w.hazards)
     if (h.from === e && (h.kind === 'reach' || h.kind === 'lane' || (h.leap && !h.fired))) h.gone = true
+  // a foe with a name and a face: the blow is held, it goes down slowly to the horn, and the floor
+  // feels it (enemy.js touchdown)
+  w.hitstop = Math.max(w.hitstop, e.mid ? 14 : 12)
+  w.slow = Math.max(w.slow, e.mid ? 0.4 : 0.3)
+  w.shake = Math.max(w.shake, 6)
+  w.sfx('middown', { pitch: e.mid ? 1 : 1.35 })
   if (e.mid) return midDeath(w, e)
   w.localPayout = w.time
-  w.pop(e.x, e.y - e.def.h * e.scale - 12, 'BOUNTY  +5,000', '#ffcf3f', { big: true })
+  w.pop(e.x, e.y - e.def.h * e.scale - 12, payCall(e), '#ffcf3f', { big: true })
   w.score(5000, true)
   dropItem(w, e.x, e.y, w.stageItem())
   for (let i = 0; i < 5; i++) w.drop(clamp(e.x + (i - 2) * 9, w.left + 8, w.right - 8), e.y, 'coins')
@@ -674,10 +681,8 @@ function midDeath(w, e) {
   // a burn can finish BAENGNANG in the air: it falls where its ring was
   e.hidden = false
   w.localPayout = w.time
-  w.pop(e.x, e.y - e.def.h * e.scale - 12, 'MID BOSS  +10,000', '#ff8a3d', { big: true })
+  w.pop(e.x, e.y - e.def.h * e.scale - 12, payCall(e), '#ff8a3d', { big: true })
   w.score(10000, true)
-  w.shake = Math.max(w.shake, 6)
-  w.sfx('middown')
   dropItem(w, e.x, e.y, w.stageItem())
   for (let i = 0; i < 8; i++) w.drop(clamp(e.x + (i - 3.5) * 8, w.left + 8, w.right - 8), e.y, 'coins')
   w.drop(e.x, e.y, 'rice')

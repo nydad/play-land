@@ -150,7 +150,8 @@ export const ENEMIES = {
     ai: 'jangseung',
     boss: true,
     hp: 990,
-    dmg: 1.05,
+    streetHp: 3100,
+    dmg: 0.68,
     tell: 0.96,
     speed: 30,
     w: 18,
@@ -169,6 +170,7 @@ export const ENEMIES = {
     ai: 'chasa',
     boss: true,
     hp: 2730,
+    streetHp: 5730,
     dmg: 1.5,
     tell: 0.88,
     speed: 52,
@@ -188,6 +190,7 @@ export const ENEMIES = {
     ai: 'bulgasari',
     boss: true,
     hp: 5000,
+    streetHp: 10500,
     dmg: 2.05,
     tell: 0.8,
     speed: 40,
@@ -208,6 +211,7 @@ export const ENEMIES = {
     ai: 'dueok',
     boss: true,
     hp: 1740,
+    streetHp: 3650,
     dmg: 1.21,
     tell: 0.94,
     speed: 62,
@@ -226,7 +230,8 @@ export const ENEMIES = {
     title: 'FAN DANCER',
     ai: 'wolha',
     boss: true,
-    hp: 3800,
+    hp: 4150,
+    streetHp: 5510,
     dmg: 1.85,
     tell: 0.82,
     speed: 70,
@@ -245,9 +250,9 @@ export const ENEMIES = {
     title: 'MOUNTAIN KING',
     ai: 'heukbeom',
     boss: true,
-    hp: 6900,
-    dmg: 2.3,
-    tell: 0.76,
+    hp: 7500,
+    dmg: 1.84,
+    tell: 0.99,
     speed: 84,
     w: 22,
     h: 114,
@@ -381,9 +386,8 @@ Object.assign(ENEMIES, {
   },
   shadefox: {
     ...ENEMIES.yeou,
+    // GUMIHO's own hanbok with the hue turned: her dark twin, not the masked ninja she used to be
     name: '그림자 여우',
-    sprite: sheet('foes', 3),
-    hit: sheet('hitposes', 3),
     en: 'SHADE FOX',
     shot: { kind: 'kunai', tell: 0.5, speed: 175, dmg: 6, near: 130, far: 210 },
     hue: 250,
@@ -406,15 +410,21 @@ Object.assign(ENEMIES, {
 // for the stage they guard. Damage climbs gently (a late heavy no longer hits twice as hard as
 // the boss); the late threat is in shorter tells, more attack tokens and fuller rooms. The six
 // variants and the mid-bosses made ordinary rooms deadlier, mostly for a beginner: damage came
-// down about a tenth from STAGE 2 to pay for them (BALANCE.md).
+// down about a tenth from STAGE 2 to pay for them (BALANCE.md). HP came down from STAGE 2 too
+// (x2.85 by STAGE 6, was x3.4) when charms stopped finishing street regulars (sim/loaded.js).
 export const STAGE_SCALE = [
   { hp: 1, dmg: 1.15, speed: 1, tell: 0.96 },
-  { hp: 1.34, dmg: 1.3, speed: 1.03, tell: 0.9 },
-  { hp: 1.8, dmg: 1.72, speed: 1.06, tell: 0.84 },
-  { hp: 2.3, dmg: 2.05, speed: 1.09, tell: 0.78 },
-  { hp: 2.7, dmg: 2.3, speed: 1.12, tell: 0.73 },
-  { hp: 3.4, dmg: 2.52, speed: 1.15, tell: 0.7 },
+  { hp: 1.26, dmg: 1.3, speed: 1.03, tell: 0.9 },
+  { hp: 1.6, dmg: 1.72, speed: 1.06, tell: 0.84 },
+  { hp: 2.0, dmg: 2.05, speed: 1.09, tell: 0.78 },
+  { hp: 2.3, dmg: 2.3, speed: 1.12, tell: 0.73 },
+  { hp: 2.85, dmg: 2.52, speed: 1.15, tell: 0.7 },
 ]
+// The batter's own STAGE curve: charm procs, the ball and fortunes grow with its square root
+// (data/charms.js procMul), a boss slam with all of it (sim/player.js). It is the HP curve 7.0
+// shipped with. A boss's bar never follows STAGE_SCALE (enemy.js), so trimming street HP must
+// not weaken the batter against a boss.
+export const STAGE_POWER = [1, 1.34, 1.8, 2.3, 2.7, 3.4]
 // no single blow from a regular takes more than this share of your HP (bosses are exempt)
 export const GRUNT_CAP = 0.35
 // Elite affixes (modern roguelite flavour): one per elite, two from GATE 2.

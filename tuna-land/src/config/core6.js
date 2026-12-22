@@ -17,7 +17,7 @@ export const ECON_CORE = {
   // 덮밥 강화 Lv L마다(kitchen.js): 솥 simmer × simmerMul^L(아래 simmerMin), 받침 tray + trayPerLv·L(위 trayMax),
   // 선반 shelf + shelfPerLv·L(위 shelfMax), 창구 counter + counterPerLv·L(위 counterMax), 보통 손님이 덮밥 한 그릇을 사는 확률
   // dinerChance + dinerPerLv·L(위 dinerMax, 창구에 dinerKeep그릇 넘게 있을 때만: 미식가 몫), 미식가 최대 gourmetMaxBase + ⌊L/2⌋.
-  // bowlCarry: 덮밥 일꾼 품(config.js가 ECON.bowl.carry에 넣는다), bigpotShelf: 4단계 큰 가마솥이 선반에 더하는 칸
+  // bowlCarry: 덮밥 일꾼 품(config.js가 ECON.bowl.carry에 넣는다)
   don: {
     simmer: 3.0, simmerMul: 0.9, simmerMin: 1.6,
     tray: 8, trayPerLv: 1, trayMax: 14,
@@ -25,7 +25,7 @@ export const ECON_CORE = {
     counter: 8, counterPerLv: 2, counterMax: 20,
     // dinerChance는 그릴에서 솥으로 가는 구이의 수요를 만들고, bowlCarry는 덮밥 일꾼이 솥에 한 번에 대는 구이 수를 정한다.
     dinerChance: 0.15, dinerPerLv: 0.05, dinerMax: 0.4, dinerKeep: 2,
-    gourmetMaxBase: 2, bowlCarry: 6, bigpotShelf: 4,
+    gourmetMaxBase: 2, bowlCarry: 6,
   },
   // 나르기(플레이어): 집는 칸(g.sources)은 걸음이 pick.still 이하로 pick.dwell초 서 있어야 싣기 시작한다(지나가기만 해서는 안 실린다).
   // 시작한 뒤에는 그 칸 안에서 움직여도 계속 싣고, 칸을 나가면 처음부터. 집기·내려놓기는 every초에 하나씩(프레임이 길면 한 프레임에 여럿).
@@ -37,26 +37,18 @@ export const ECON_CORE = {
   // 켜 놓고 자리를 비워도 돈이 모인다. 돈 자리(돈다발·금고)는 제 벌이의 capMin분어치에서 찬다(cash.js CashPile.full).
   // 비운 뒤 돈이 쌓인 시간이 capMin분이면 가득(돈다발은 floor달러 아래면 아직). 찬 돈다발은 계산을 멈춘다(손님이 카운터에서 기다린다).
   // awaySec초 동안 입력(걷기·누르기·키·메뉴)이 없으면 자리 비움: 금고는 지갑 대신 제 안에 모으고(capMin분어치까지), 돌아오면 쏟아 준다
-  // lateCapMin은 참치 파티 뒤 돈다발에만 적용한다.
+  // lateCapMin은 4단계 문(출항) 뒤 돈다발에만 적용한다.
   idle: { capMin: 3, lateCapMin: 5, floor: 2000, awaySec: 90 },
 };
 
-// 해금은 마디 순서로 둔다. config.js가 제 마디 맨 뒤에 끼운다.
-// 나눔 일꾼: 15마디(3번 레이저·강철 작살과 함께), 본 캠프 가운데 자리.
-// 캠프 조 승진은 19마디(크레인·회전 초밥과 함께)에 일꾼 고용 패드 자리에서 뜬다.
-// 시장 조 승진: 22마디(정어리 그물·가두리 1호와 함께). 항구 큰길(3번 더미 → 포장대 쟁반)에서 벗어나게
-// 3번 더미 북쪽과 쟁반 서쪽 끝 사이에 둔다(tests/tree.mjs '항구 큰길 위에 그 뒤 마디의 패드가 없다').
-// 시장 입구 → 초밥 재료 칸 길이 지날 수 있어 길목 패드처럼 0.6초
+// 일손 해금 셋. 저마다 다른 해금에 묶여 같이 온다(in: config.js BUNDLES). pad는 나눔 일꾼이 걸어 나오는 자리다.
+// 나눔 일꾼: 3번 레이저와 함께 · 캠프 조 승진: 항구 크레인과 함께 · 시장 조 승진: 참치 왕국과 함께.
 export const UNLOCKS_CORE6 = [
-  { id: 'hauler', step: 15, name: '나눔 일꾼', desc: '많은 더미에서 모자란 더미로 날라 줘요', cost: 6000, pad: [-3.6, 0.8], requires: ['lineB', 'market'], icon: 'hauler' },
-  { id: 'promo1', step: 19, name: '캠프 조 승진', desc: '비싼 요리 몫부터 챙겨요 · 더 많이 들어요', cost: 15000, pad: [-5.8, 1.1], requires: ['worker1', 'worker2', 'prep'], icon: 'promo1' },
-  // 3단계 해금은 왕국에 기댄다(선행을 거슬러 가면 박람회가 있다: tests/tree.mjs)
-  { id: 'promo2', step: 22, name: '시장 조 승진', desc: '상자를 미리 쌓아 두고 · 배가 더 많이 실어요', cost: 100000, pad: [19.7, -6.9], requires: ['worker3', 'packhand', 'kingdom'], icon: 'promo2', dwell: 0.6 },
+  { id: 'hauler', in: 'lineC', name: '나눔 일꾼', pad: [-3.6, 0.8], requires: ['lineB', 'market'], icon: 'hauler' },
+  { id: 'promo1', in: 'crane', name: '캠프 조 승진', pad: [-5.8, 1.1], requires: ['worker1', 'worker2', 'prep'], icon: 'promo1' },
+  { id: 'promo2', in: 'kingdom', name: '시장 조 승진', pad: [19.7, -6.9], requires: ['worker3', 'packhand', 'kingdom'], icon: 'promo2' },
 ];
 export const CORE6_IDS = new Set(UNLOCKS_CORE6.map((u) => u.id));
-
-// 추천 차례는 이 해금과 그 바로 앞에 권하는 해금을 짝으로 둔다.
-export const RECOMMEND_CORE6 = { hauler: 'lineC', promo1: 'crane', promo2: 'pen' };
 
 // 승진하는 일꾼(crew → 일꾼 이름표 label)과 그 해금
 export const CREWS = {

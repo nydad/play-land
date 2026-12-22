@@ -2,6 +2,7 @@
 // Targets, wind-ups and reinforcements stay in the same world as the bat.
 import { clamp, VW } from '../core/util.js'
 import { GRAV } from './world.js'
+import { setPieceLine } from './teach.js'
 
 export const PLACES = {
   basket: { title: '첫 타석', cue: '', sound: 'clack' },
@@ -29,13 +30,20 @@ export function setField(w) {
           ? 313
           : kind === 'cart'
             ? VW - 49
-            : kind === 'stones' && !w.room.index
+            : kind === 'stones' && !(w.room.row ?? w.room.index)
               ? 215
               : 302)
   const y = first
     ? w.player.y
     : top +
-      { cart: 14, fence: 46, doors: 11, river: 74, chain: 38, stones: w.room.index === 7 ? 64 : 19 }[kind]
+      {
+        cart: 14,
+        fence: 46,
+        doors: 11,
+        river: 74,
+        chain: 38,
+        stones: (w.room.row ?? w.room.index) === 7 ? 64 : 19,
+      }[kind]
   w.landmark = {
     kind,
     x,
@@ -46,7 +54,7 @@ export function setField(w) {
     width: kind === 'river' ? 67 : first ? 31 : 23,
     depth: kind === 'fence' ? 35 : first ? 18 : kind === 'river' ? 12 : 16,
   }
-  if (!first) w.belt.receipt = { text: PLACES[kind].cue, color: '#ffdf82', t: w.time }
+  if (!first) setPieceLine(w, 'field.' + kind, { text: PLACES[kind].cue, color: '#ffdf82', t: w.time })
 }
 
 const canAim = (a, fly) =>

@@ -13,9 +13,9 @@ export function streetEcho(run, last, fallback) {
   const stage = run.stage
   if (last.boss && last.stage === stage) return warnings[stage]
   if (!stage && last.blank) return '도깨비가 손짓한다. 마름모로 와서 금빛에 쳐!'
-  if (last.miss === stage) return '놓친 금관이 또 보인다. 이번엔 엽전을 쳐서 돌려줘.'
+  if (last.miss === stage) return '놓친 CROWN이 또 보인다. 이번엔 엽전을 쳐서 돌려줘.'
   if (!stage) {
-    if (last.crowns === 6) return '가게마다 금관이 하나씩, 여섯 개가 걸렸다.'
+    if (last.crowns === 6) return '가게마다 CROWN이 하나씩, 여섯 개가 걸렸다.'
     if (last.feast) return '단지 하나로 셋을 맞혔다며? 시장에 소문 다 났어.'
     if (last.won) return '장승이 눈을 비빈다. 분명 아까 해가 떴는데.'
     if (last.stage > 0) return '지난밤 발자국이 시장 밖까지 이어진다.'

@@ -1,6 +1,7 @@
 // Menus, panels, cards and button prompts shared by every screen.
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
+import { inside, valueTap } from '../core/taps.js'
 import { charmById, duoById, SCHOOLS, SLOTS, RARITY, describe, modOn, MOD_LV } from '../data/charms.js'
 import { relicById } from '../data/relics.js'
 import { boonById } from '../data/boons.js'
@@ -80,27 +81,57 @@ export const hiChar = (h) => CHARACTERS[h.char]?.en || ''
 // Button names by device. Keyboard shows the compact ZXCV layout.
 export function btn(game, b) {
   if (b === 'lr') return game.touchMode ? 'TAP' : '◀▶'
+  if (b === 'ud') return game.touchMode ? 'TAP' : '▲▼'
   const pad = game.input.lastDevice === 'pad'
   const touch = game.touchMode
   if (touch) return { a: 'ATK', b: 'JUMP', c: 'DODGE', d: 'SP', ok: 'TAP', back: 'BACK', pause: 'II' }[b]
   if (pad) return { a: '(X)', b: '(A)', c: '(B)', d: '(Y)', ok: '(A)', back: '(B)', pause: 'START' }[b]
   return { a: 'Z', b: 'X', c: 'C', d: 'V', ok: 'Z', back: 'X', pause: 'ESC' }[b]
 }
-// "Z OK  X BACK" style footer
+// A label printed at this box is the button b: a tap on it presses b (game.js step, core/taps.js).
+export function tapLabel(game, b, x, y, w, h, reach) {
+  game.taps?.push({ b, box: [x, y, w, h], reach })
+}
+// "Z OK  X BACK" style footer: [button, label, color]. Every label takes a tap or a click. On touch
+// each one is a key of its own (START, COLOR, BACK); the stick's labels have no key there.
 export function hints(game, list, y = H - 11) {
-  // on touch the BACK key is named BACK: once is enough
-  const s = list
-    .map(([b, label]) => {
-      const k = btn(game, b)
-      return k === label ? k : k + ' ' + label
-    })
-    .join('   ')
+  if (game.touchMode) return touchKeys(game, list, y)
+  const parts = list.map(([b, label, c]) => ({ b, c, s: btn(game, b) + ' ' + label }))
+  const gap = g.measure('   ', 's')
   // an ink plate behind, so the line reads over a bright picture (the dawn of the ending)
-  const w = g.measure(s, 's')
+  const w = parts.reduce((n, p) => n + g.measure(p.s, 's'), gap * (parts.length - 1))
+  let x = Math.round(W / 2 - w / 2)
   g.alpha(0.7)
-  g.rect(Math.round(W / 2 - w / 2) - 4, y - 2, w + 8, 11, C.ink)
+  g.rect(x - 4, y - 2, w + 8, 11, C.ink)
   g.alpha(1)
-  g.text(s, W / 2, y, { f: 's', c: C.dim, align: 'center' })
+  for (const { b, c, s } of parts) {
+    const n = g.measure(s, 's')
+    g.text(s, x, y, { f: 's', c: c || C.dim })
+    if (b !== 'lr' && b !== 'ud') tapLabel(game, b, x, y - 2, n, 11)
+    x += n + gap
+  }
+}
+const KEY_W = 46,
+  KEY_H = 15,
+  KEY_GAP = 10
+function touchKeys(game, list, y) {
+  const keys = list
+    .filter(([b]) => b !== 'lr' && b !== 'ud')
+    .map(([b, s, c]) => ({ b, s, c, w: Math.max(KEY_W, g.measure(s, 'm') + 14) }))
+  let x = Math.round(W / 2 - (keys.reduce((n, k) => n + k.w, 0) + KEY_GAP * (keys.length - 1)) / 2)
+  for (const { b, s, c, w } of keys) {
+    const t = y - 5
+    g.rect(x - 1, t - 1, w + 2, KEY_H + 2, C.ink)
+    g.rect(x, t, w, KEY_H, '#19142f')
+    g.box(x, t, w, KEY_H, c || (b === 'ok' ? C.gold : '#695a82'))
+    g.text(s, x + Math.floor(w / 2), t + 1, {
+      f: 'm',
+      align: 'center',
+      c: c || (b === 'ok' ? C.gold : C.cream),
+    })
+    tapLabel(game, b, x, t, w, KEY_H)
+    x += w + KEY_GAP
+  }
 }
 
 // Copy wrap for cards and panels. It breaks only between words, keeps a lone mark ('·', ')', ',')
@@ -188,13 +219,18 @@ export function para(str, x, y, maxW, o = {}) {
   return lines.length * lh
 }
 
-// A vertical menu with a cursor. items: {label, sub, disabled, value(), left(), right(), color}
+// A vertical menu with a cursor.
+// items: {label, sub, disabled, off (its colour then), value(), left(), right(), set(n), color, oneTap,
+// confirmTap}
+// A first tap picks a row and a second one takes it; oneTap (a row, or the whole menu) takes it at
+// once. A value printed with ◀ ▶, or as a bar of squares (set), answers its own taps instead.
 export class Menu {
   constructor(items, o = {}) {
     this.items = items
     this.i = o.start || 0
     this.o = o
     this.rects = []
+    this.marks = [] // where each row's ◀ ▶ or squares are drawn
     this.skip()
     // land on something you can actually pick
     if (this.items[this.i]?.disabled) {
@@ -210,6 +246,7 @@ export class Menu {
   update(game) {
     const inp = game.input
     const n = this.items.length
+    this.skip() // a row can hide under the cursor (BACK, once a finger takes over)
     if (inp.pressed.up) {
       this.i = (this.i - 1 + n) % n
       this.skip(-1)
@@ -230,19 +267,21 @@ export class Menu {
       game.sfx('move')
     }
     if (inp.pointer) {
-      const hit = this.rects.findIndex(
-        (r) =>
-          r &&
-          inp.pointer.x >= r[0] &&
-          inp.pointer.x < r[0] + r[2] &&
-          inp.pointer.y >= r[1] &&
-          inp.pointer.y < r[1] + r[3]
-      )
+      const hit = this.rects.findIndex((r) => inside(inp.pointer, r))
       if (hit >= 0) {
+        const row = this.items[hit]
+        const v = valueTap(inp.pointer, this.marks[hit])
+        if (v) {
+          this.i = hit
+          if (v.d) v.d < 0 ? row.left() : row.right()
+          else row.set(v.n)
+          return void game.sfx('move')
+        }
         if (
           hit === this.i ||
           this.o.oneTap ||
-          (game.touchMode && this.o.tapGrid && !this.items[hit].confirmTap)
+          row.oneTap ||
+          (game.touchMode && (this.o.tapGrid || this.grid) && !row.confirmTap)
         ) {
           this.i = hit
           return this.choose(game)
@@ -272,6 +311,8 @@ export class Menu {
   // rectangles for drawing and tapping, even with hidden actions.
   touchGrid(x, y, cols, w, h) {
     this.rects = []
+    this.marks = []
+    this.grid = true
     let j = 0
     this.items.forEach((it, i) => {
       if (it.hidden) return
@@ -301,6 +342,8 @@ export class Menu {
     const f = o.f || 'l'
     const w = o.w || 160
     this.rects = []
+    this.marks = []
+    this.grid = false
     let row = 0
     this.items.forEach((it, i) => {
       if (it.hidden) return
@@ -319,14 +362,22 @@ export class Menu {
         const cx = align === 'center' ? x - g.measure(it.label, f) / 2 - 10 : x + 2
         if (blink) g.text('▶', cx, yy, { f: 's', c: C.gold })
       }
-      const color = it.disabled ? '#4a4470' : sel ? it.color || C.gold : it.color || C.cream
+      const color = it.disabled ? it.off || '#4a4470' : sel ? it.color || C.gold : it.color || C.cream
       g.text(it.label, tx, yy, { f, c: color, align: align === 'center' ? 'center' : 'left', sh: C.ink })
-      if (it.value)
-        g.text(String(it.value()), rx + w - 6, yy + (f === 'l' ? 2 : 0), {
-          f: 'm',
-          c: sel ? C.cream : C.dim,
-          align: 'right',
-        })
+      if (it.value) {
+        const v = String(it.value())
+        g.text(v, rx + w - 6, yy + (f === 'l' ? 2 : 0), { f: 'm', c: sel ? C.cream : C.dim, align: 'right' })
+        const vx = rx + w - 6 - g.measure(v, 'm')
+        const mark = { x: vx, y: yy - 2, h: lh }
+        const r = v.indexOf('▶')
+        if (it.set) this.marks[i] = { ...mark, bar: { n: v.length, w: g.measure('■', 'm'), at: it.at() } }
+        else if (it.left && v.includes('◀'))
+          this.marks[i] = {
+            ...mark,
+            arrows: [vx, vx + g.measure(v.slice(0, r), 'm')],
+            aw: g.measure('▶', 'm'),
+          }
+      }
       if (sel && it.sub && o.subY != null)
         para(it.sub, o.subX ?? x, o.subY, o.subW ?? 300, { f: 'm', c: C.dim, align: o.subAlign })
     })
@@ -431,8 +482,7 @@ export function cardInfo(card, run) {
       rarity: RARITY[card.r],
       en: def.en,
       kr: def.name,
-      // proc damage as this STAGE deals it
-      desc: describe({ id: card.id, r: card.r, lv }, run?.stage),
+      desc: describe({ id: card.id, r: card.r, lv }),
       foot:
         card.type === 'up'
           ? 'LV ' + (lv - 1) + ' ▶ ' + lv
@@ -463,7 +513,7 @@ export function cardInfo(card, run) {
       rarity: { en: '', color: RARITY[3].color },
       en: d.en,
       kr: d.name,
-      desc: describe({ id: card.id }, run?.stage),
+      desc: describe({ id: card.id }),
       foot: d.need.map((s) => SCHOOLS[s].en).join(' + '),
       footColor: C.gold,
       school: null,

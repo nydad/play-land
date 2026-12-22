@@ -156,7 +156,8 @@ try {
       await openMenu()
       await scene('Fight')
       assert.equal(await page.evaluate(() => window.__game.scene.run.seed), seed)
-      await wait(() => window.__game.scene.w.phase === 'fight')
+      // the street comes back held on READY; the hold lets go by itself
+      await wait(() => window.__game.scene.w.phase === 'fight' && window.__game.scene.ready < 0)
       if (touch) {
         // A slow browser can finish the whole jab while tap() is
         // returning. Check the ground swing it actually started, even

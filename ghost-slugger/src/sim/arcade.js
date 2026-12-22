@@ -106,7 +106,7 @@ export function stageClearTally(run, w) {
   const k = run.stage + 1
   const lines = [
     ['BOSS', boss ? boss.def.pts : 0],
-    ['TIME BONUS', Math.max(0, Math.round((par - time) * 10)) * 10 * k],
+    ['BOSS TIME', Math.max(0, Math.round((par - time) * 10)) * 10 * k],
     ['NO DAMAGE', w.stats.noHit ? 10000 * k : 0],
     ['HP BONUS', Math.round((run.hp / run.build.maxHp) * 500) * 10 * k],
     ['RANK ' + rank + ' BONUS', STAGE_RANK[rank] * k],

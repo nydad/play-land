@@ -3,6 +3,7 @@ import { Rng, VW } from '../core/util.js'
 import { SEAMS, SEAM_IDS, MAX_SEAM } from '../data/seams.js'
 import { ALLEYS } from '../data/night.js'
 import { MIDDLE } from './passage.js'
+import { forkOpen } from './teach.js'
 
 export function firstBall(seed) {
   const first = new Rng(seed ^ 0x7365616d).pick(SEAM_IDS)
@@ -26,16 +27,34 @@ export function offers(run) {
 }
 export function beforeFork(w) {
   return !!(
+    forkOpen(w.run, w.stage) &&
     w.belt?.edition >= 7 &&
     w.run.stitches &&
-    w.room.index + 1 === ALLEYS[w.stage].at &&
+    !!w.blocks[w.room.index + 1]?.alley &&
     !w.run.stitches.roads[w.stage]
   )
 }
+// A run's first fork has two new signs to read: they come up further out, the street rolls at a
+// running pace under them (sim/street.js updateCamera), and the seam waits READ seconds where the
+// block is too short for that. She runs on meanwhile. Later forks are quick.
+const READ = 2.2
+export const firstFork = (w) => !!w.run.stitches && !w.run.stitches.roads.some(Boolean)
+export const signDistance = (w) => (firstFork(w) ? 520 : 290)
 export function unveilFork(w) {
   if (!beforeFork(w) || w.belt.fork) return
   w.belt.fork = { ...offers(w.run), since: w.time }
+  placeSigns(w)
   w.sfx('chime')
+}
+// The signs stand on the open side of the view (view/ball.js signpost) and stay there while they
+// are read. They change sides only when the slugger is about to run into them, and never once the
+// view has reached the seam: the road is being taken.
+export function placeSigns(w) {
+  const f = w.belt.fork
+  if (!f) return
+  const at = w.player.x - w.cam.x
+  if (f.right == null) f.right = at <= VW * 0.5
+  else if (w.cam.x < w.room.end - 1) f.right = f.right ? at <= VW * 0.64 : at < VW * 0.37
 }
 // The midpoint belongs to the easy street. A runner can change lanes
 // right up to the seam, without aiming a stick at a menu or stopping.
@@ -52,9 +71,45 @@ export function forkReady(w) {
     sign.turnUntil = null
     return false
   }
+  if (firstFork(w) && w.time - sign.since < READ) return false
   if (!p.inp.y || p.inp.y < 0 === upperLane(w)) return true
   sign.turnUntil ??= w.time + 1.15
   return w.time >= sign.turnUntil
+}
+// The rest stop gives back 40% of what is missing, never less than a
+// snack. A full bar takes one SP stock instead. The sign shows the result.
+const REST_MIN = 18,
+  REST_SHARE = 0.4
+const restAmount = (w) =>
+  w.player.hp >= w.b.maxHp ? 0 : Math.max(REST_MIN, Math.round((w.b.maxHp - w.player.hp) * REST_SHARE))
+export function restHeal(w) {
+  const missing = Math.max(0, w.b.maxHp - w.player.hp)
+  return Math.min(missing, Math.round(restAmount(w) * w.b.healMul))
+}
+// Crown points rise street by street: 10,000 on the first, 60,000 on the
+// last. The star relic multiplies them like any score. They go on the
+// table only: a crown never counts toward an EXTEND.
+export const crownPoints = (stage) => 10000 * (stage + 1)
+export const crownPay = (w) => Math.round(crownPoints(w.stage) * w.b.scoreMul)
+// Both doors at a glance: the level each power reaches, what the crown
+// adds on top and the rest stop's heal at this moment.
+export function stakes(w) {
+  const f = w.belt?.fork
+  if (!f) return null
+  const v = w.run.stitches.levels
+  const up = (v[f.up] || 0) + 1,
+    down = (v[f.down] || 0) + 1
+  const heal = restHeal(w)
+  return {
+    up: {
+      id: f.up,
+      lv: up,
+      crown: Math.min(MAX_SEAM, up + 1),
+      sp: +(up >= MAX_SEAM),
+      score: crownPay(w),
+    },
+    down: { id: f.down, lv: down, heal, sp: +!heal },
+  }
 }
 export function chooseRoad(w) {
   const b = w.belt
@@ -62,15 +117,16 @@ export function chooseRoad(w) {
   const up = upperLane(w)
   const id = up ? b.fork.up : b.fork.down
   const ball = w.run.stitches
-  const choice = { up, id, bonus: false }
+  // gain: levels this alley added that a thief can still take back
+  const choice = { up, id, bonus: false, gain: 1 }
   ball.roads[w.stage] = choice
   ball.levels[id] = (ball.levels[id] || 0) + 1
   b.fork = null
   w.run.count(up ? 'goldRoad' : 'restRoad')
   if (!up) {
-    const p = w.player
-    if (p.hp >= w.b.maxHp) w.spirit(40)
-    else w.heal(18)
+    const n = restAmount(w)
+    if (n) w.heal(n)
+    else w.spirit(SP_UNIT, true)
   }
   return true
 }
@@ -88,7 +144,7 @@ function notice(w, road, text) {
 }
 export function roadPrize(w) {
   const road = w.run.stitches.roads[w.stage]
-  notice(w, road, road.up ? '금관 사냥' : '쉼터')
+  notice(w, road, road.up ? 'CROWN HUNT' : 'REST')
   // First clean contact in a new alley gets a live demonstration.
   w.belt.pulse = undefined
   w.belt.lastPitchAt = 0
@@ -112,11 +168,15 @@ export function winGold(w) {
   road.bonus = true
   w.run.count('goldWon')
   const levels = w.run.stitches.levels
-  if (levels[road.id] < MAX_SEAM) levels[road.id]++
-  else w.spirit(SP_UNIT, true)
-  notice(w, road, '금관 획득')
-  w.score(2500, true)
+  if (levels[road.id] < MAX_SEAM) {
+    levels[road.id]++
+    road.gain = (road.gain ?? 1) + 1
+  } else w.spirit(SP_UNIT, true)
+  notice(w, road, 'CROWN')
+  const points = crownPay(w)
+  w.run.addScore(points, { ext: false })
   const a = hunt.target || w.player
+  w.pop(a.x, a.y - 64, '+' + points.toLocaleString('en-US'), '#ffe96c', { big: true })
   w.addFx({ type: 'ring', x: a.x, y: a.y, z: 33, r: 49, life: 0.37, color: '#ffe96c' })
   w.sfx('goldCrown')
 }
@@ -126,7 +186,7 @@ export function huntStep(w) {
   if (!hunt) return
   // Cutting off the gate before the crown even steps out, or turning
   // the very same boulder against it, is a valid way to win the bet.
-  if (b.bypass && b.index === ALLEYS[w.stage].at) return winGold(w)
+  if (b.bypass && w.blocks[b.index]?.alley) return winGold(w)
   const e = hunt.target
   if (!e) return
   if (e.dead) return winGold(w)
@@ -134,7 +194,7 @@ export function huntStep(w) {
   if (e.gone || (hunt.until != null && w.time >= hunt.until)) {
     ceaseFire(w)
     w.run.count('goldMiss')
-    b.receipt = { text: '금관 소멸', color: '#ffb17a', t: w.time, life: 1.35 }
+    b.receipt = { text: 'CROWN LOST', color: '#ffb17a', t: w.time, life: 1.35 }
     return
   }
   if (hunt.until != null && !w.player.dying && w.player.hp > 0) castCoin(w, hunt)

@@ -9,12 +9,20 @@ import { initPlanUI } from './treeui.js';
 import { CARD_IDS, buildStageCards, anyCardOpen } from './cards.js';
 import { adminStage, initAdmin, restartForAdmin, buyAdminDoor } from './admin.js';
 import { initPlayLand } from './playland.js';
+import { startVoyage } from './sail.js';
+import { Park } from './rides.js';
+import { GrandNight } from './grandnight.js';
+import { PRESET } from './track.js';
 // 메뉴 설정과 낮은 세로 화면의 완성 카드 간격
 import './css/menu.css';
-// 4~6단계 공통 딱지와 카드 테를 불러온다. 참치 나라와 참치 페스티벌의 덧꾸밈은 nation.js와 festival.js가 각각 불러온다.
-import './css/stages6.css';
+// 4단계 딱지·완성 카드 테·할 일 줄
+import './css/stage4.css';
+// 화면 위의 것들에 씌우는 스티커 껍질(크기·자리는 그대로)
+import './css/skin.css';
+// 놀이기구를 타는 동안의 화면과 「개장의 밤」
+import './css/park.css';
 
-// 4~6단계 완성 카드(#finale4·#finale5·#finale6)는 단계 조각 자료로 짓는다(1~3단계 카드는 index.html)
+// 4단계 완성 카드(#finale4)는 단계 조각 자료로 짓는다(1~3단계 카드는 index.html)
 buildStageCards(document.body);
 
 const params = new URLSearchParams(location.search);
@@ -28,6 +36,8 @@ const opts = {
   // 0 이하·아주 작은 값은 그림판이 0px이 되거나 뷰포트가 음수가 된다
   dpr: params.has('dpr') ? clampDpr(parseFloat(params.get('dpr'))) : undefined,
   fixedQuality: params.has('fixed'),
+  // ?nofun: 1~3단계의 작은 재미(썰매 타기·물범·꼬마 왕자·황금 대왕 참치)를 끈 판. 검사가 판이 그대로인지 견줄 때 쓴다
+  fun: !params.has('nofun'),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -189,10 +199,11 @@ function toggleMenu(force) {
   syncPause();
   $('reset-confirm').hidden = true;
   $('btn-reset').hidden = false;
+  $('btn-ashore').hidden = !(game.pilot && game.pilot.canHome);
   if (open) {
     const best = bestTime();
     const best3 = best3Time();
-    $('menu-progress').textContent = `해금 ${game.unlocked.size} / ${game.unlockTotal()} · ${Math.floor(game.stats.time / 60)}분째 장사 중${best !== null ? ` · 최고 기록 ${formatTime(best)}` : ''}`;
+    $('menu-progress').textContent = `해금 ${game.boughtCount()} / ${game.unlockTotal()} · ${Math.floor(game.stats.time / 60)}분째 장사 중${best !== null ? ` · 최고 기록 ${formatTime(best)}` : ''}`;
     if (best3 !== null) addBest3Line($('menu-progress'), `대관식 최고 ${formatTime(best3)}`);
     game.save();
     $('menu-save').textContent = adminRunning ? '관리자 모드에서는 진행이 저장되지 않아요' : game.opts.noSave || game.saveOk === false ? '이 브라우저에서는 저장되지 않아요' : '진행은 이 브라우저에 자동 저장돼요';
@@ -246,7 +257,7 @@ function boot(data) {
   $('btn-start').textContent = restored ? '이어서 장사하기' : '캠프 열기';
   if (restored) {
     // 지난 캠프가 어디까지 왔는지와, 버리고 새로 시작하는 길
-    const chips = [`해금 <b>${game.unlocked.size}</b>/${game.unlockTotal()}`,`<b>$${Math.floor(game.money).toLocaleString('en-US')}</b>`, `<b>${Math.floor(game.stats.time / 60)}</b>분째`];
+    const chips = [`해금 <b>${game.boughtCount()}</b>/${game.unlockTotal()}`,`<b>$${Math.floor(game.money).toLocaleString('en-US')}</b>`, `<b>${Math.floor(game.stats.time / 60)}</b>분째`];
     // 옛 규칙에서 이어 온 캠프는 끝내도 기록이 남지 않는다고 시작 화면에서 알린다
     if (game.run.legacy) chips.push('예전 버전 캠프 · 기록은 새 캠프로');
     $('resume').innerHTML = chips.map((c) => `<span>${c}</span>`).join('');
@@ -363,6 +374,12 @@ for (const [id, near] of [['btn-view-far', false], ['btn-view-near', true]]) {
 }
 $('btn-menu').addEventListener('click', () => toggleMenu(true));
 $('btn-resume').addEventListener('click', () => toggleMenu(false));
+// 바다에 나가 있을 때만 보인다: 잡은 것을 다 싣고 바로 돌아온다
+$('btn-ashore').addEventListener('click', () => {
+  const p = game && game.pilot;
+  if (p && p.canHome) p.goHome('menu');
+  toggleMenu(false);
+});
 $('btn-reset').addEventListener('click', () => {
   $('reset-confirm').hidden = false;
   $('btn-reset').hidden = true;
@@ -410,7 +427,7 @@ $('btn-retry3').addEventListener('click', () => {
   $('reset-confirm').hidden = false;
   $('btn-reset').hidden = true;
 });
-// 4~6단계 완성 카드(#finale4~#finale6)에도 계속 장사하기와 새 캠프로 기록 도전 단추를 잇는다.
+// 4단계 완성 카드(#finale4)에도 계속 장사하기와 새 캠프로 기록 도전 단추를 잇는다.
 for (const id of CARD_IDS) {
   const n = Number(id.slice(6));
   if (!(n >= 4)) continue;
@@ -456,6 +473,16 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 // iOS는 회전 직후 resize에서 예전 크기를 알려 준다
 window.addEventListener('orientationchange', () => setTimeout(() => game && game.resize(), 250));
 
+// 점검용 공원. 땅을 맡은 쪽이 game.park를 아직 안 지었으면 여기서 지어 단계 모듈 줄에 세운다(update·cameraBounds·alertHold를 게임이 부른다)
+function debugPark(game) {
+  if (!game.park) {
+    // 단계 모듈이라면 답해야 하는 물음 둘(봇 할 일·완성 조건)에는 할 말이 없다
+    game.park = Object.assign(new Park(game), { botIntents: () => null, finaleNeeds: () => null });
+    game.modArr.push(game.park);
+  }
+  return game.park;
+}
+
 async function init() {
   // 시작 화면 문구가 먼저 그려지게 한 프레임 쉬고 세계를 짓는다
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -467,7 +494,7 @@ async function init() {
   }
   game.setCamNear(loadNear(), true);
   setViewButtons();
-  // 완성 카드(1~6단계)가 뜨기 직전에 부른다.
+  // 완성 카드(1~4단계)가 뜨기 직전에 부른다.
   game.onFinale = () => {
     // 단계 끝을 사고 카드가 뜨기를 기다리는 동안 연 캠프 계획은 두 화면이 겹치지 않게 닫는다.
     if (planUI.isOpen()) planUI.close();
@@ -553,12 +580,43 @@ async function init() {
       fn({ ECON, UNLOCKS });
       for (const p of game.pads) p.redraw();
     },
+    // 점검용: 4단계 없이 바로 바다로 나간다. sail({ sea, voyage, hearts, friends, ups, bait, deep })
+    sail: (o = {}) => {
+      taint();
+      return startVoyage(game, { sea: 1, voyage: 2, hearts: [0, 0, 0], friends: 0, ups: {}, bait: [0, 0, 0], onHome: (r) => game.addMoney(r.money), ...o });
+    },
     // 점검용: cam({x,z,y,dist,yaw,pitch}) 각도는 도 단위, cam(null)로 해제
     cam: (c) => {
       game.debugCam = c ? { x: c.x, z: c.z, y: c.y, dist: c.dist ?? 8, yaw: ((c.yaw ?? -20) * Math.PI) / 180, pitch: ((c.pitch ?? 15) * Math.PI) / 180 } : null;
     },
     freeze: (on = true) => {
       game.frozen = on;
+    },
+    // 점검용: 친구 n마리의 공원을 바로 연다 / n번 놀이기구를 탄다 / n번째 친구가 태워 오는 것부터 본다
+    park: (n = 3) => {
+      taint();
+      const P = debugPark(game);
+      P.open(n);
+      P.setLetters(n);
+      if (n >= 3 && !P.track) P.track = PRESET;
+      return P;
+    },
+    ride: (n = 1) => {
+      taint();
+      return window.tunaDock.park(n).ride(n);
+    },
+    ferry: (n = 1) => {
+      taint();
+      const P = n > 1 ? window.tunaDock.park(n - 1) : debugPark(game);
+      return P.ferry(n, () => P.setLetters(n, true));
+    },
+    // 점검용: 친구 셋의 공원에서 「개장의 밤」을 바로 연다. host는 grandnight.js 머리말
+    grand: (host = {}) => {
+      const P = window.tunaDock.park(3);
+      game.mood.setNight(3, 0);
+      const night = (game.night = game.night || new GrandNight(P, host));
+      night.host = host;
+      return night.start() && night;
     },
     state: () => ({ money: game.money, unlocked: [...game.unlocked], log: game.unlockLog, stats: { ...game.stats }, tut: game.tut }),
   };

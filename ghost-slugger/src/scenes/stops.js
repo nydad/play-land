@@ -153,7 +153,7 @@ export class Shop {
     this.rects[li] = [320, 206, 120, 30]
     const preview = duoPreview(run, this.items[this.sel])
     if (this.msg || preview)
-      g.text(this.msg || preview.text, W / 2, 242, {
+      g.text(this.msg || preview.text, W / 2, 239, {
         f: 'm',
         c: this.msg ? C.cream : preview.color,
         align: 'center',
@@ -181,7 +181,7 @@ export class Rest {
       [
         {
           label: idle ? 'REST  HP FULL' : 'REST',
-          sub: idle ? 'HP는 가득하다. 잘 것 없다.' : `한숨 잔다. HP +${heal}`,
+          sub: idle ? 'HP 가득  ·  잘 필요 없다' : `한숨 잔다. HP +${heal}`,
           color: idle ? C.dim : undefined,
           disabled: idle && canTrain,
           action: () => this.rest(),

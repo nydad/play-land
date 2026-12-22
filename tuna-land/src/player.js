@@ -1,7 +1,7 @@
 // 플레이어: 파란 파카에 빨간 비니를 쓴 캠프 주인.
 // 스테이크는 품에 탑으로 안고(썰매를 사면 썰매에 싣고 끈다), 돈은 품이 비어 있을 때 돈 탑으로 안는다.
 import * as THREE from 'three';
-import { DECK_Y, ECON, LAYOUT, CAMERA } from './config.js';
+import { DECK_Y, ECON, LAYOUT, CAMERA, inZone } from './config.js';
 import { Stack, layouts } from './stack.js';
 import { STEAK_H, BILL } from './art/items.js';
 import { makeSled } from './art/props.js';
@@ -12,6 +12,29 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 // 탑이 카메라 방향에서 이 각도(라디안) 안으로 들어오면 옆으로 돌려 든다
 const SIDE_FROM = 1.62;
+// 품에 안는 돈다발 수의 끝. 더 높으면 주인공이 돈 탑에 가려 보이지 않는다
+const CASH_SHOWN = 8;
+
+// 빈 썰매 타기(game.fun): 빈손으로 곧게 달리면 썰매에 폴짝 올라 미끄러지고, 오래 달리면 눈보라가 금빛이 된다.
+// 손맛으로 고른 값이라 여기 모아 둔다(초, m, 라디안)
+const RIDE = {
+  after: 0.35, // 스틱을 거의 끝까지 밀고 곧게 달린 시간
+  straight: 0.7, // 이만큼 꺾으면 곧은 달리기를 처음부터 센다
+  ahead: 0.6, // 올라타려면 이만큼 달릴 앞길이 비어 있어야 한다. 짧으면 오르자마자 내려 깜빡임으로 보인다
+  k1: 1.2, // 걸음 배율. goldAt초를 타면 k2
+  k2: 1.35,
+  goldAt: 1.5,
+  cheer: 20, // 금빛에 두 팔을 드는 것은 이만큼 쉬었다가
+  slow: 0.3, // 이만큼 뒤에 일터에 닿으면 걷는 빠르기로 줄인다: 서려던 칸에 걸을 때처럼 선다
+  off: 2.1, // 달리던 쪽에서 스틱을 이보다 꺾으면 내린다
+  grace: 0.15, // 손을 떼거나 부딪혀 멈춰도 이만큼은 버틴다(손가락을 고쳐 대는 틈)
+  rest: 0.4, // 내린 뒤 다시 오르기까지
+  blend: 0.22, // 오르내리는 시간
+  hop: 0.4, // 오르내릴 때 폴짝 뛰는 높이
+  up: 0.25, // 썰매 바닥 높이
+  lean: -0.2, // 뒤로 젖히는 몸
+};
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // 쌓은 탑이 움직임에 한 박자 늦게 따라오며 휘청이게 하는 스프링(탑 전체를 비스듬히 민다)
 export class Lean {
@@ -82,6 +105,16 @@ export class Player {
     this.cash = new Stack(game, this.avatar.carry, (i) => [Math.sin(i * 5.3) * 0.012, i * BILL.h * 1.02 - STEAK_H / 2 + BILL.h / 2, -0.14, 0, (i % 2 ? 0.08 : -0.06) + Math.sin(i * 7.1) * 0.04, 0], 24);
     this.cashT = 0;
     this.side = 1;
+    // 썰매 타기: 탔나, 탄 시간, 걸음 배율(1 = 걷기), 몸이 썰매에 오른 정도(0~1), 곧게 달린 시간과 그 방향, 멈춘 시간
+    this.rideOn = false;
+    this.rideT = 0;
+    this.rideK = 1;
+    this.ridePose = 0;
+    this.runT = 0;
+    this.runYaw = 0;
+    this.lostT = 0;
+    this.plumeT = 0;
+    this.cheerT = 0;
   }
 
   // 카메라를 마주 보고 걸으면 품에 든 탑이 캐릭터를 통째로 가린다.
@@ -102,7 +135,7 @@ export class Player {
 
   syncCash(dt) {
     const g = this.game;
-    const target = this.armsFull || g.money <= 0 ? 0 : Math.min(this.cash.capacity, Math.ceil(g.money / 50));
+    const target = this.armsFull || g.money <= 0 ? 0 : Math.min(CASH_SHOWN, Math.ceil(g.money / 50));
     this.cashT -= dt;
     if (this.cashT > 0) return;
     if (this.cash.count < target) {
@@ -133,6 +166,8 @@ export class Player {
     this.sled = makeSled(lv);
     this.sledDist = lv >= 2 ? 2.0 : big ? 1.75 : 1.45;
     this.sledLen = lv >= 2 ? 2.25 : big ? 1.7 : 1.15;
+    // 탈 때 썰매 가운데가 발 뒤로 물러나는 거리: 긴 썰매의 앞머리가 앞의 설비를 뚫지 않게 앞쪽에 선다
+    this.standDist = lv >= 2 ? 0.6 : big ? 0.4 : 0.2;
     if (fresh) this.sledPos = new THREE.Vector3(this.x - Math.sin(this.yaw) * this.sledDist, DECK_Y, this.z - Math.cos(this.yaw) * this.sledDist);
     this.sled.position.copy(this.sledPos);
     g.scene.add(this.sled);
@@ -171,10 +206,21 @@ export class Player {
     this.faceT = 0.3;
   }
 
+  // 썰매를 끄는 거리: 탈 때는 줄어서 썰매가 발밑까지 딸려 온다
+  get pull() {
+    return this.sledDist + (this.standDist - this.sledDist) * this.ridePose;
+  }
+
   // 썰매는 수레처럼 끌려온다: 플레이어와의 거리를 유지하며 플레이어 쪽을 본다.
   // 설비나 탑을 뚫고 지나가지 않게 플레이어처럼 장애물에 막힌다(막히면 줄이 잠깐 늘어난다).
   updateSled(snap = false) {
     if (!this.sled) return;
+    if (snap) {
+      this.rideOn = false;
+      this.rideK = 1;
+      this.runT = 0;
+      this.setRidePose(0);
+    }
     const s = this.sledPos;
     let dx = this.x - s.x;
     let dz = this.z - s.z;
@@ -187,8 +233,8 @@ export class Player {
     }
     dx /= d;
     dz /= d;
-    let tx = this.x - dx * this.sledDist;
-    let tz = this.z - dz * this.sledDist;
+    let tx = this.x - dx * this.pull;
+    let tz = this.z - dz * this.pull;
     if (!snap) [tx, tz] = this.game.collide(s.x, s.z, tx, tz, 0.4);
     else if (!this.game.walkable(tx, tz, 0.4)) {
       // 바로 뒤가 막혔으면(울타리 밖, 설비 속) 빈 쪽을 찾아 놓는다
@@ -212,10 +258,100 @@ export class Player {
     fx /= fl;
     fz /= fl;
     this.sled.rotation.y = Math.atan2(fx, fz);
+    if (snap) this.game.life.sledAt = null;
+    else this.game.life.sled(s, this.sled.rotation.y);
     // 허리에서 썰매 앞머리까지 끈
     _a.set(this.x - Math.sin(this.yaw) * 0.26, DECK_Y + 0.55, this.z - Math.cos(this.yaw) * 0.26);
     _b.set(s.x + fx * (this.sledLen / 2 + 0.06), DECK_Y + 0.3, s.z + fz * (this.sledLen / 2 + 0.06));
     this.rope.userData.span(_a, _b);
+    this.rope.visible = this.ridePose < 0.5;
+  }
+
+  // 썰매가 제자리에서 따라오나. 설비에 걸려 처졌을 때 타면 허공에 뜬다
+  sledClose() {
+    return Math.hypot(this.x - this.sledPos.x, this.z - this.sledPos.z) < this.pull + 0.15;
+  }
+
+  // 앞길이 비었나: 몸이 지나갈 수 있고 멈춰 설 일터가 없다. 지금 선 칸도 센다: 칸에 막 들어선 발이 폴짝 뛰지 않고, 나갈 때는 칸을 벗어나며 오른다
+  roadClear(dx, dz) {
+    const g = this.game;
+    const spots = g.rideSpots();
+    for (let d = 0.4; d <= RIDE.ahead * this.speed; d += 0.4) {
+      const x = this.x + dx * d;
+      const z = this.z + dz * d;
+      if (!g.walkable(x, z, 0.4) || spots.some((s) => inZone(s, x, z))) return false;
+    }
+    return true;
+  }
+
+  // 일터(집고 놓는 칸, 돈다발, 발판, 뜬 패드)에 섰거나 곧 닿나. 끝만 보면 칸 너머를 보고 칸 안에서 도로 빨라지니 가운데도 본다
+  nearSpot() {
+    const spots = this.game.rideSpots();
+    for (let k = 0; k <= 1; k += 0.5) {
+      const x = this.x + this.vx * RIDE.slow * k;
+      const z = this.z + this.vz * RIDE.slow * k;
+      if (spots.some((s) => inZone(s, x, z))) return true;
+    }
+    return false;
+  }
+
+  // 몸이 썰매에 오른 정도(0~1). 고래 줄다리기도 몸을 젖히니(whale.js setLean) 내려 있을 때는 건드리지 않는다
+  setRidePose(k) {
+    if (!k && !this.ridePose) return;
+    this.ridePose = k;
+    if (!this.game.reduceMotion) this.avatar.lean = RIDE.lean * k;
+  }
+
+  // 썰매 타기: 오르고 내리는 때와 걸음 배율(rideK). dx, dz: 스틱 방향, mag: 스틱 세기
+  updateRide(dt, dx, dz, mag) {
+    const g = this.game;
+    const R = RIDE;
+    // 곧게 달린 시간: 기준 방향이 스틱을 천천히 따라간다
+    const off = wrap(Math.atan2(dx, dz) - this.runYaw);
+    if (mag < 0.8 || Math.abs(off) > R.straight) {
+      this.runYaw += off;
+      this.runT = 0;
+    } else {
+      this.runYaw += off * Math.min(1, dt * 3);
+      this.runT += dt;
+    }
+    if (this.rideOn) {
+      this.lostT = this.speed > 2 ? 0 : this.lostT + dt;
+      const turn = mag > 0.05 ? wrap(Math.atan2(dx, dz) - Math.atan2(this.vx, this.vz)) : 0;
+      if (this.carry.count > 0 || !this.sledClose() || this.lostT > R.grace || Math.abs(turn) > R.off) {
+        this.rideOn = false;
+        this.runT = R.after - R.rest;
+      }
+    } else if (this.runT > R.after && this.speed > 3 && this.carry.count === 0 && this.sledClose() && this.roadClear(dx, dz)) {
+      this.rideOn = true;
+      this.rideT = this.lostT = 0;
+      // 빈손 길마다 나는 소리라 던지는 소리(whoosh)보다 여리게
+      g.audio.noise({ dur: 0.35, gain: 0.07, freq: 900, to: 2600, q: 0.7 });
+    }
+    // 시원하게 달린 시간만 센다: 일터 곁에서 줄이거나 멈춰 선 동안에는 금빛이 되지 않는다
+    const free = this.rideOn && !this.lostT && !this.nearSpot();
+    const was = this.rideT > R.goldAt;
+    if (free) this.rideT += dt;
+    const gold = this.rideT > R.goldAt;
+    const k = !free ? 1 : gold ? R.k2 : R.k1;
+    this.rideK += (k - this.rideK) * (1 - Math.exp(-dt * (k < this.rideK ? 10 : 5)));
+    this.setRidePose(THREE.MathUtils.clamp(this.ridePose + (this.rideOn ? dt : -dt) / R.blend, 0, 1));
+    // 금빛이 되는 순간 두 팔을 번쩍 든다. 물리지 않게 가끔만
+    this.cheerT -= dt;
+    if (gold && !was && this.cheerT <= 0) {
+      this.cheerT = R.cheer;
+      this.avatar.play('yes', 1.5);
+      g.audio.sparkle();
+    }
+    // 썰매 꽁무니에서 이는 눈보라(썰매를 가리지 않게 뒤에서)
+    this.plumeT -= dt;
+    if (this.rideOn && !this.lostT && this.plumeT <= 0) {
+      this.plumeT = 0.09;
+      const s = this.sledPos;
+      const yaw = this.sled.rotation.y;
+      const back = this.sledLen / 2 + 0.15;
+      g.juice.puffs(s.x - Math.sin(yaw) * back, DECK_Y, s.z - Math.cos(yaw) * back, { n: 3, r: 0.22, size: 0.3, out: 0.5, up: 0.6, a: 1, color: gold ? '#ffc62e' : '#ffffff' });
+    }
   }
 
   update(dt, t, iv) {
@@ -225,13 +361,14 @@ export class Player {
     let dx = right.x * iv.x + fwd.x * iv.y;
     let dz = right.z * iv.x + fwd.z * iv.y;
     const mag = Math.min(1, Math.hypot(dx, dz));
-    // 다리 얼음길 같은 빠른 길(game.laneMult): 털장화·쾌속 썰매(speedMult)와 곱한다
-    const speed = ECON.playerSpeed * this.speedMult * (g.laneMult ? g.laneMult(this.x, this.z) : 1) * mag;
     if (mag > 0.001) {
       const l = Math.hypot(dx, dz);
       dx /= l;
       dz /= l;
     }
+    if (g.fun && this.sled) this.updateRide(dt, dx, dz, mag);
+    // 다리 얼음길 같은 빠른 길(game.laneMult): 털장화·쾌속 썰매(speedMult)와 곱한다. 썰매 타기(rideK)와는 큰 쪽만 쓴다
+    const speed = ECON.playerSpeed * this.speedMult * Math.max(g.laneMult ? g.laneMult(this.x, this.z) : 1, this.rideK) * mag;
     const k = 1 - Math.exp(-dt * 16);
     this.vx += (dx * speed - this.vx) * k;
     this.vz += (dz * speed - this.vz) * k;
@@ -243,7 +380,9 @@ export class Player {
     this.x = rx;
     this.z = rz;
     this.speed = mag > 0.05 ? actual : 0;
-    this.root.position.set(this.x, DECK_Y, this.z);
+    // 썰매에 오르내릴 때는 폴짝 뛴다
+    const up = this.ridePose;
+    this.root.position.set(this.x, DECK_Y + RIDE.up * up + (g.reduceMotion ? 0 : RIDE.hop * 4 * up * (1 - up)), this.z);
     let targetYaw = this.yaw;
     if (mag > 0.05) targetYaw = Math.atan2(dx, dz);
     else if (this.faceT > 0) targetYaw = this.faceYaw;
@@ -255,7 +394,7 @@ export class Player {
     this.syncCash(dt);
     const holding = this.armsFull || this.cash.count > 0;
     const stride = Math.floor(this.avatar.phase / Math.PI);
-    this.avatar.update(dt, this.speed, holding);
+    this.avatar.update(dt, this.speed * (1 - up), holding);
     // 발이 눈에 닿을 때마다 사각
     if (this.speed > 1.5 && Math.floor(this.avatar.phase / Math.PI) !== stride) g.audio.step();
     // 탑은 한 박자 늦게 따라온다: 달리면 뒤로 눕고, 멈추면 앞으로 출렁, 돌면 바깥으로 쏠린다

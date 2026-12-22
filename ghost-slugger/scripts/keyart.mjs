@@ -332,7 +332,47 @@ const STILLS = {
   },
   story_king_solo: { face: [80, 0, 160, 90] },
   story_homer: { face: [10, 50, 160, 90] },
-  story_jin: { face: [76, 256, 150, 84], focus: [0, 246, 226, 212] },
+  story_jin: { face: [100, 550, 160, 90], focus: [70, 540, 330, 430] },
+  // colors, own: busier paintings, with a second creature or a whole ballpark in them, get a few
+  // more palette entries than the 40 the others share. crisp: faces, which the flattening smears
+  story_sori: {
+    face: [70, 50, 160, 90],
+    focus: [0, 20, 260, 250],
+    colors: 48,
+    own: 16,
+    crisp: [
+      [92, 50, 34, 42],
+      [118, 60, 62, 64],
+    ],
+  },
+  story_gangsoe: {
+    face: [300, 30, 160, 90],
+    focus: [170, 40, 310, 230],
+    colors: 48,
+    own: 16,
+    crisp: [[332, 44, 74, 70]],
+  },
+  dawn_sori: {
+    face: [300, 25, 160, 90],
+    focus: [230, 20, 250, 200],
+    colors: 48,
+    own: 18,
+    crisp: [
+      [340, 28, 60, 56],
+      [406, 104, 60, 84],
+    ],
+  },
+  dawn_gangsoe: {
+    face: [300, 25, 160, 90],
+    focus: [180, 20, 280, 220],
+    colors: 48,
+    own: 18,
+    crisp: [
+      [332, 22, 70, 52],
+      [180, 150, 140, 84],
+      [100, 186, 90, 30],
+    ],
+  },
 }
 const TAL = [
   { box: [402, 122, 442, 174], text: '勅令' },
@@ -930,6 +970,17 @@ function chippedPaint(idx, w, h, pal, poly, bevel) {
   }
 }
 const PAINT = {
+  // the ballpark by the river: its lit grass is the only green out there, and the sky's palette
+  // turned it the yellow of the lamps
+  dawn_gangsoe(idx, w, h, pal) {
+    const grass = nearest(pal, [120, 190, 130]),
+      dirt = nearest(pal, [150, 110, 90])
+    for (let y = 188; y < 206; y++)
+      for (let x = 112; x < 172; x++) {
+        const [r, g, b] = pal.rgb[idx[y * w + x]]
+        if (r > 190 && g > 130 && b < 130) idx[y * w + x] = g > 165 ? grass : dirt
+      }
+  },
   // The title poster's tiger spirit. The flattening left its head as cyan camouflage: an ink line
   // round every stripe, confetti between them, a white blob for an eye and a patchwork mouth. The
   // stripes lose the ink (a spirit is light, not a cut-out) and patches under 6 px join what
@@ -1194,7 +1245,7 @@ async function treat(name, v) {
   }
   const f = st.focus || st.face
   const focus = (Array.isArray(f[0]) ? f : [f]).map((b) => b.map((q) => Math.floor(q / v.grid)))
-  const pal = palette(im, v.colors, focus, v.own ?? 8)
+  const pal = palette(im, st.colors ?? v.colors, focus, st.own ?? v.own ?? 8)
   const idx = index(im, pal, v.dither)
   tidy(idx, im.w, im.h, pal)
   if (v.ink) ink(idx, im.w, im.h, pal)
@@ -1222,10 +1273,60 @@ const png = (im, colors) =>
 // body, so a red moon or a pink sky next to her never takes the dye. Cut from the still as shipped
 // (original or kx_), so it lies exactly on it.
 const DYE = {
-  story_sori: { char: 'sori', box: [19, 122, 231, 126], least: 0.014 },
-  story_gangsoe: { char: 'gangsoe', box: [177, 88, 303, 156], least: 0.02 },
-  dawn_sori: { char: 'sori', box: [299, 81, 106, 92], least: 0.04 },
-  dawn_gangsoe: { char: 'gangsoe', box: [326, 65, 132, 102], least: 0.02 },
+  // shape: outlines round every piece of the kit the sprites dye (Sori's jacket, stripes and socks,
+  // Gangsoe's vest with its tiger), so neither hair nor lit skin next to them takes the colour and
+  // no piece takes half of it; leave: what lies inside an outline and is not kit; wide: spots of the
+  // jacket the light carried out of the band
+  story_sori: {
+    char: 'sori',
+    // prettier-ignore
+    shape: [
+      [[20, 214], [21, 198], [30, 184], [40, 174], [64, 170], [76, 160], [81, 152], [85, 134], [98, 130], [118, 130], [136, 140], [149, 141], [149, 126], [158, 120], [176, 122], [196, 118], [206, 120], [200, 128], [190, 140], [196, 170], [188, 182], [180, 186], [164, 196], [140, 202], [128, 206], [130, 218], [122, 230], [122, 242], [100, 252], [66, 252], [58, 240], [55, 215], [40, 217]],
+      [[204, 168], [216, 172], [226, 187], [238, 180], [241, 165], [250, 166], [250, 188], [240, 208], [226, 214], [214, 217], [206, 196]],
+      [[156, 219], [186, 219], [186, 231], [174, 236], [170, 262], [160, 270], [96, 270], [118, 256], [146, 246], [150, 230]],
+    ],
+  },
+  story_gangsoe: {
+    char: 'gangsoe',
+    cloth: [8, 60, 0.3],
+    lmax: 0.8,
+    // prettier-ignore
+    shape: [
+      [[322, 96], [330, 93], [340, 107], [350, 115], [362, 113], [374, 119], [384, 133], [391, 150], [392, 163], [386, 177], [376, 184], [362, 190], [350, 190], [334, 187], [322, 182], [312, 175], [300, 171], [285, 168], [300, 159], [318, 153], [330, 142], [334, 130], [334, 114]],
+      [[411, 109], [426, 99], [434, 101], [442, 111], [457, 107], [459, 114], [448, 123], [445, 135], [438, 137], [429, 124], [420, 113]],
+      [[166, 226], [178, 210], [194, 192], [206, 189], [207, 197], [222, 193], [243, 193], [244, 203], [226, 218], [206, 217], [190, 221], [168, 238]],
+      [[160, 238], [178, 237], [187, 246], [199, 235], [213, 231], [213, 238], [198, 244], [184, 253], [168, 262]],
+      [[453, 218], [462, 211], [472, 221], [480, 229], [480, 253], [462, 253], [456, 237]],
+    ],
+  },
+  dawn_sori: {
+    char: 'sori',
+    // prettier-ignore
+    shape: [
+      [[307, 96], [312, 86], [340, 81], [352, 79], [372, 84], [384, 91], [393, 101], [397, 118], [395, 126], [399, 132], [406, 142], [407, 151], [398, 160], [398, 172], [384, 172], [360, 160], [342, 160], [340, 150], [336, 130], [330, 122], [318, 122], [307, 112]],
+      [[262, 160], [276, 158], [280, 148], [296, 126], [302, 119], [314, 125], [326, 143], [336, 161], [344, 171], [354, 163], [363, 168], [357, 181], [344, 185], [330, 179], [318, 157], [309, 168], [310, 186], [300, 196], [262, 206]],
+    ],
+    wide: [
+      [309, 89, 323, 103],
+      [349, 89, 359, 98],
+      [352, 124, 361, 131],
+      [384, 104, 392, 114],
+      [396, 141, 407, 150],
+    ],
+  },
+  dawn_gangsoe: {
+    char: 'gangsoe',
+    cloth: [8, 60, 0.3],
+    lmax: 0.8,
+    // prettier-ignore
+    shape: [
+      [[322, 100], [325, 88], [333, 77], [345, 70], [360, 71], [368, 69], [374, 63], [392, 63], [404, 68], [414, 75], [427, 83], [438, 94], [446, 104], [447, 116], [445, 124], [449, 131], [454, 145], [454, 150], [440, 144], [420, 147], [395, 156], [376, 161], [368, 167], [361, 160], [348, 148], [347, 133], [356, 130]],
+    ],
+    // prettier-ignore
+    leave: [
+      [[322, 100], [331, 97], [335, 84], [344, 77.5], [352, 77], [361, 78], [369, 84], [374, 92], [375.5, 104], [373, 113], [369, 119], [360, 127], [350, 133], [340, 137], [322, 137]],
+    ],
+  },
   // the sunset lights her skin into the red band: lmax keeps her face and legs out
   // cut: her shin, whose sunset shade joins the sleeve's patch through the redrawn glove, and
   // her red sneaker below it
@@ -1233,9 +1334,13 @@ const DYE = {
   // the white stripes cut the jacket into patches: small ones count here; cut: a red lining that
   // shows through her hair by the ear, which would read as a dyed spot in her hair
   story_homer: { char: 'danbi', box: [0, 110, 300, 157], least: 0.03, cut: [0, 110, 60, 35] },
-  dawn_city: { char: 'taejin', fig: 'dawn_city_fig' },
-  // The ball and sky sit well above the cyan embroidery and jacket.
-  story_jin: { char: 'taejin', box: [39, 257, 119, 145], least: 0.014 },
+  // cloth: hue range and least saturation of the whole jacket, shade included. The sunrise pushes
+  // his teal past both ends of the band, so the layer brings those pixels back inside it; without
+  // that the dye took the lit half and left the folds teal. cut: the streak in his hair stays teal,
+  // as it does on the sprites.
+  dawn_city: { char: 'taejin', fig: 'dawn_city_fig', cloth: [160, 216, 0.28], cut: [360, 80, 90, 40] },
+  // the box starts at the collar, under the same streak
+  story_jin: { char: 'taejin', box: [83, 640, 253, 226], cloth: [160, 208, 0.28], least: 0.002 },
   // Danbi from behind under Heukbeom (the last card and splash in her run): the box starts at her
   // shoulders and stops short of the red robe hanging past her head and her left arm
   story_king: { char: 'danbi', box: [194, 176, 66, 62], least: 0.03 },
@@ -1258,8 +1363,20 @@ const inBand = ([lo, hi, smin], c) => {
   if (!s || l < 0.04 || s < smin) return false
   return lo > hi ? h >= lo || h < hi : h >= lo && h < hi
 }
+// a cloth pixel brought inside the band the game dyes, at its own lightness: not to the band's far
+// edge, where the folds would come out a different colour from the cloth
+function intoBand([lo, hi, smin], c) {
+  const [h, s, l] = hsl(...c)
+  const h2 = Math.min(hi - 14, Math.max(lo + 4, h)),
+    s2 = Math.max(smin + 0.05, s)
+  const f = (n) => {
+    const k = (n + h2 / 30) % 12
+    return Math.round(255 * (l - s2 * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
+  }
+  return [f(0), f(8), f(4)]
+}
 async function dyeLayer(name, im, file) {
-  const { char, box, fig, lmax = 1, least = 0.15, cut } = DYE[name]
+  const { char, box, fig, lmax = 1, least = 0.15, cut, cloth, shape, leave = [], wide = [] } = DYE[name]
   const band = PALETTES[char].band
   const px = (i) => [im.d[i * 3], im.d[i * 3 + 1], im.d[i * 3 + 2]]
   const out_ = (i) => {
@@ -1268,9 +1385,17 @@ async function dyeLayer(name, im, file) {
       y = (i / im.w) | 0
     return x >= cut[0] && y >= cut[1] && x < cut[0] + cut[2] && y < cut[1] + cut[3]
   }
-  const dyed = (c, i) => !out_(i) && inBand(band, c) && hsl(...c)[2] <= lmax
+  const dyed = (c, i) => !out_(i) && inBand(cloth ?? band, c) && hsl(...c)[2] <= lmax
   const keep = new Uint8Array(im.w * im.h)
-  if (fig) {
+  if (shape) {
+    for (let i = 0; i < keep.length; i++) {
+      const x = (i % im.w) + 0.5,
+        y = ((i / im.w) | 0) + 0.5
+      if (!shape.some((p) => inPoly(x, y, p)) || leave.some((p) => inPoly(x, y, p))) continue
+      const lit = wide.some(([a, b, c, d]) => x > a && y > b && x < c && y < d)
+      if (dyed(px(i), i) || (lit && inBand([band[0], 350, band[2]], px(i)))) keep[i] = 1
+    }
+  } else if (fig) {
     const f = await sharp(GEN + fig + '.png')
       .greyscale()
       .raw()
@@ -1313,7 +1438,7 @@ async function dyeLayer(name, im, file) {
   const out = Buffer.alloc(im.w * im.h * 4)
   for (let i = 0; i < keep.length; i++)
     if (keep[i]) {
-      out.set(px(i), i * 4)
+      out.set(cloth || wide.length ? intoBand(band, px(i)) : px(i), i * 4)
       out[i * 4 + 3] = 255
     }
   await sharp(out, { raw: { width: im.w, height: im.h, channels: 4 } })
@@ -1443,14 +1568,5 @@ for (const name of Object.keys(STILLS)) {
     await dyeLayer(name, orig, name + '_jk')
     await dyeLayer(name, pick, 'kx_' + name + '_jk')
   }
-}
-// These four new paintings are already on the 480px grid.
-for (const name of Object.keys(DYE)) {
-  if (STILLS[name] || (only && only !== name)) continue
-  const original = await sharp(GEN + name + '.png')
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true })
-  await dyeLayer(name, { w: original.info.width, h: original.info.height, d: original.data }, name + '_jk')
 }
 console.log('keyart', only || Object.keys(STILLS).length + ' stills', 'variant', PICK)

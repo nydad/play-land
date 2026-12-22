@@ -6,13 +6,26 @@ import { FLOOR, FLOOR_BOTTOM, STAGES } from '../data/stages.js'
 import { serve } from '../data/food.js'
 import { startFall } from './knockdown.js'
 import { guardUp } from './marks.js'
+import { regular, charmHit, batGrow, load, sentPower } from './loaded.js'
 import { spreadCrowd } from './crew.js'
 import { duelDamage } from './duel.js'
-import { contactPause, pressure, shed } from './contact.js'
+import {
+  contactPause,
+  crowdPause,
+  pauseRank,
+  CROWD_WINDOW,
+  CROWD_REACH,
+  FREEZE_SPAN,
+  FREEZE_BUDGET,
+  FREEZE_ARENA,
+  pressure,
+  shed,
+} from './contact.js'
 import { impactDamage } from './damage.js'
 import { makePlayer, updatePlayer, sweetAtRelease } from './player.js'
 import { spawnEnemy, updateEnemy, bigBounds } from './enemy.js'
 import { updateShots, updateHazards } from './shots.js'
+import { clearShots } from './yagwang.js'
 import * as procs from './procs.js'
 import { updateItems, dropItem } from './items.js'
 import { setupGimmick, updateGimmick, strikeGimmick } from './gimmicks.js'
@@ -21,12 +34,20 @@ import { comboBank, bankOver, dropCard, takeTreasure, rankRoom } from './arcade.
 import { setupMod, updateMod, modResult, MOD_PTS, rollStrip, stripDue, doorX } from './mods.js'
 import { setupCage, updateCage, derbyTally } from './bonus.js'
 import { featById } from '../data/feats.js'
+import { openShot, stepShot } from './shot.js'
+import { pop, clearWords, stepWords, heard, TWICE } from './words.js'
 
 export const DT = 1 / 60
-// words that are only ever bookkeeping: the first to go when a third of the screen is busy
-const LOW_POPS = new Set(['GUARD', 'BODY SHOT', 'SPIRIT', 'DENIED', 'CLANG', 'STRIKE', 'TILT', '-8'])
-const POP_CAP = 3
+// STAGES 1-2: seconds from one shooter's draw before another may draw (takeToken)
+const RANGED_GAP = 1.5
+// hits nobody swung: a flying body, a thrown thing, a blast or the street itself
+const ADRIFT = new Set(['fly', 'item', 'proc'])
 export const GRAV = 1150
+// GANGSOE's bat knocks lower than the others', SORI's higher (the jabs, core/audio.js knuckle, knock)
+const BAT_PITCH = { gangsoe: 0.82, sori: 1.14 }
+// a boss's K.O.: frames the blow is held, and seconds of slow motion after it
+const BOSS_FREEZE = 20,
+  BOSS_SLOW = 1.5
 // the walls sit 22 units in from the room's (and an arena's screen) edge: her sprite reaches 25-29
 // either side of her feet, so at 12 a third of her stood off the screen
 export const LEFT = 22,
@@ -133,6 +154,7 @@ export class World {
     this.sounds.push([name, o])
   }
   say(text, color = '#fff6e0', sub = null, t = 1.4) {
+    if (this.phase === 'fight') clearWords(this)
     this.banner = { text, color, sub, t, life: t }
   }
   addFx(f) {
@@ -140,49 +162,9 @@ export class World {
     this.fx.push(f)
     return f
   }
-  // Floating words. The sim only keeps the list honest; view/world.js lays them out (one rise
-  // curve, a ceiling under the HUD, lanes where a new word pushes the older ones up).
-  //   - a word said at the player's own x follows her (JUST DODGE, SWEET SPOT, BLOCK...)
-  //   - a repeat merges: coin '+N's add up into one, the same word just starts over
-  //   - at most POP_CAP words to a third of the view; the least important go first
-  pop(x, y, text, color = '#fff6e0', o = {}) {
-    const p = this.player
-    const at = x === p.x ? 'p' : null
-    const sum = /^\+\d+$/.test(text) ? +text.slice(1) : 0
-    const prio = o.prio ?? (o.big ? 3 : sum || LOW_POPS.has(text) ? 1 : 2)
-    const zone = (q) => Math.floor(((q - this.cam.x) / VW) * 3)
-    const live = this.fx.filter((f) => f.type === 'text' && f.t < f.life)
-    for (const f of live) {
-      const same = f.color === color && (f.text === text || (sum && f.sum))
-      if (!same || f.at !== at || (!at && Math.abs(f.x - x) > 60)) continue
-      if (sum && f.sum) {
-        f.sum += sum
-        f.text = '+' + f.sum
-      }
-      if (o.meal != null) f.meal = o.meal
-      f.t = Math.min(f.t, f.life * 0.25)
-      return f
-    }
-    const crowd = live.filter((f) => zone(f.x) === zone(x))
-    if (crowd.length >= POP_CAP) {
-      const worst = crowd.reduce((a, b) => (b.prio < a.prio || (b.prio === a.prio && b.t > a.t) ? b : a))
-      if (worst.prio > prio) return null
-      worst.t = worst.life
-    }
-    return this.addFx({
-      type: 'text',
-      x,
-      y,
-      at,
-      dy: at ? p.y - y : 0,
-      text,
-      sum,
-      prio,
-      color,
-      life: o.life || 0.8,
-      big: o.big,
-      meal: o.meal,
-    })
+  // a floating word, or digits (words.js)
+  pop(x, y, text, color, o) {
+    return pop(this, x, y, text, color, o)
   }
   // screen shake: a kick in the hit direction that rings out, decided here so it is the
   // same on every display and freezes with the game
@@ -297,9 +279,16 @@ export class World {
     const p = this.player
     p.feed(inp)
     this.frames = (this.frames || 0) + 1
+    // a jar kicked over or a ball still rolling never stops the picture again once a boss is down
+    if (this.lastBoss && this.phase === 'clear') this.hitstop = 0
+    this.logFreeze()
+    stepShot(this)
+    stepWords(this)
     this.shakeStep(this.hitstop > 0 ? 0.5 : 1)
     if (this.hitstop > 0) {
       this.hitstop--
+      // the flash fades while the picture is held, so a long freeze shows the blow and not the flash
+      this.flash = Math.max(0, this.flash - DT * 4)
       return
     }
     const dt = DT
@@ -308,6 +297,9 @@ export class World {
     if (this.slow > 0) this.slow = Math.max(0, this.slow - dt)
     const edt = this.slow > 0 ? dt * 0.3 : dt
     this.edt = edt
+    // A boss's K.O. and her own slow the whole picture, her and the street too. Any other slow
+    // motion is only the ghosts': she keeps her speed through it
+    const sdt = p.dying || this.lastBoss ? edt : dt
 
     this.flash = Math.max(0, this.flash - dt * 4)
     if (this.banner) {
@@ -322,28 +314,28 @@ export class World {
     if (this.trans) return this.stepTrans(dt)
     this.director(dt)
     const px0 = p.x
-    updatePlayer(this, p, dt)
+    updatePlayer(this, p, sdt)
     // which way she moved this frame: a big body she walks into lets her pass (enemy.js bigStep)
     p.walked = p.x - px0
-    this.updateCamera(dt)
+    this.updateCamera(sdt)
     for (const e of this.enemies) updateEnemy(this, e, edt)
     if (this.belt) spreadCrowd(this)
-    updateShots(this, edt, dt)
-    updateHazards(this, dt)
+    updateShots(this, edt, sdt)
+    updateHazards(this, sdt)
     this.bossDrum()
-    this.updatePickups(dt)
-    updateItems(this, dt)
-    updateGimmick(this, dt)
-    updateMod(this, dt)
-    if (this.cage) updateCage(this, dt)
-    this.updateProps(dt)
-    procs.tick(this, dt)
+    this.updatePickups(sdt)
+    updateItems(this, sdt)
+    updateGimmick(this, sdt)
+    updateMod(this, sdt)
+    if (this.cage) updateCage(this, sdt)
+    this.updateProps(sdt)
+    procs.tick(this, sdt)
     for (const f of this.fx) {
       if (f.move && f.from.mv !== f.move) f.t = f.life
-      f.t += f.move ? edt : dt
-      if (f.vx) f.x += f.vx * dt
-      if (f.vy) f.y += f.vy * dt
-      if (f.grav) f.vy += f.grav * dt
+      f.t += f.move ? edt : sdt
+      if (f.vx) f.x += f.vx * sdt
+      if (f.vy) f.y += f.vy * sdt
+      if (f.grav) f.vy += f.grav * sdt
     }
     this.fx = this.fx.filter((f) => f.t < f.life)
     this.enemies = this.enemies.filter((e) => !e.gone)
@@ -499,7 +491,7 @@ export class World {
           this.phase = 'go'
           this.phaseT = 0
           for (const k of this.pickups) k.magnet = true
-          for (const s of this.shots) if (s.owner !== 'p') s.gone = true
+          clearShots(this)
           this.endCombo()
           this.sfx('go')
         } else {
@@ -600,10 +592,11 @@ export class World {
   }
   onClear() {
     const p = this.player
-    this.sfx(this.room.kind === 'boss' ? 'burst' : 'power')
-    // the last kill already hung in kill(); anything else (a timer, a just-dodge) ends here
-    if (!this.lastKill?.hang) this.slow = 0
-    for (const s of this.shots) if (s.owner !== 'p') s.gone = true
+    // a boss going down made its own noise and keeps its slow motion (bossDown); the last kill of a
+    // room already hung in kill(); anything else (a timer, a just-dodge) ends here
+    if (!this.lastBoss) this.sfx(this.room.kind === 'boss' ? 'burst' : 'power')
+    if (!this.lastKill?.hang && !this.lastBoss) this.slow = 0
+    clearShots(this)
     this.endCombo()
     if (this.b.has.has('bento')) this.heal(6)
     if (this.room.kind === 'bonus') {
@@ -614,8 +607,7 @@ export class World {
         this.score(d.pts, true)
       }
     } else if (this.room.kind === 'boss') {
-      // bossDown already said it: a second K.O. would restart the band's slide-in
-      if (!this.lastBoss && this.banner?.text !== 'K.O.') this.say('K.O.', '#fff6e0', null, 1.6)
+      this.say('K.O.', this.lastBoss ? '#ff4a5a' : '#fff6e0', null, this.lastBoss ? 2.2 : 1.6)
     } else {
       // the RANK: time against par, damage taken, style (sim/arcade.js)
       const r = (this.rank = rankRoom(this))
@@ -653,9 +645,9 @@ export class World {
   // the chain runs out: its bank pays with a chime; a hit first, and it is gone (sim/arcade.js)
   endCombo(lost = false) {
     const bank = comboBank(this.combo)
-    // the HUD corner says LOST n (view/hud.js); a second word over her head said it twice
+    // the HUD corner shows the cut (view/hud.js); a second word over her head said it twice
     if (bank && lost) {
-      this.banked = { n: Math.round(bank * this.b.scoreMul), lost: true, t: this.time }
+      this.banked = { n: Math.round(bank * this.b.scoreMul), lost: true, hits: this.combo, t: this.time }
     }
     if (bank && !lost) {
       const n = Math.round(bank * this.b.scoreMul)
@@ -663,7 +655,9 @@ export class World {
       const over = Math.round(bankOver(this.combo) * this.b.scoreMul)
       this.run.addScore(n - over)
       if (over) this.run.addScore(over, { ext: false })
-      this.banked = { n, t: this.time }
+      // (the word twice a run, then the gold sum alone)
+      const named = heard(this.run, 'BANK') < TWICE && !!heard(this.run, 'BANK', true)
+      this.banked = { n, named, t: this.time }
       this.sfx('coin')
     }
     this.combo = 0
@@ -685,6 +679,7 @@ export class World {
   }
   // ---------- damage: player -> enemy ----------
   // info: {dmg, kind, dir, launch:[vx,vz], kb, stun, hs, proc, crit, breaks, color, spark}
+  // sent: it has met a ghost a charm had lit (loaded.js), and sends it off whatever it weighs
   targetable(e) {
     return !e.dead && !e.gone && !e.ally && !(e.inv > 0) && !e.hidden && e.st !== 'enter' && e.st !== 'getup'
   }
@@ -693,7 +688,7 @@ export class World {
     const p = this.player
     const direct = !info.proc
     // the SPECIAL, batted bodies and wall splats are procs for the combo rules but still land hard
-    const juice = direct || info.juice || info.kind === 'special' || info.kind === 'fly'
+    const juice = direct || info.juice || info.sent || info.kind === 'special' || info.kind === 'fly'
     let dmg = info.dmg * this.b.dmg
     // every swing of the bat: the combo, the CHARGE and the air swing
     if (info.kind === 'bat' || info.kind === 'charge' || info.kind === 'air') dmg *= this.b.batMul
@@ -739,7 +734,7 @@ export class World {
           y: e.y,
           z: 38,
           life: 0.2,
-          color: '#ffd24a',
+          color: '#c9ced8',
           size: 8,
         })
         this.sfx(e.def.counter ? 'clank' : 'shield')
@@ -756,7 +751,7 @@ export class World {
             this.hitstop = Math.max(this.hitstop, 5)
             return true
           }
-          this.pop(e.x, e.y - e.def.h - 4, 'GUARD', '#ffd24a')
+          this.pop(e.x, e.y - e.def.h - 4, 'GUARD', '#c9ced8')
           if (direct) this.hitstop = Math.max(this.hitstop, 2)
           return true
         }
@@ -765,15 +760,44 @@ export class World {
     if (info.breaks && e.def.shield && !(e.guardBroken && this.time < e.guardT)) this.breakGuard(e)
     if (e.affix?.has('iron') && !info.proc) dmg *= 0.7
     if (this.belt && e.def.boss) dmg = duelDamage(this, e, info, dmg)
-    dmg = Math.max(1, Math.round(dmg))
+    // a fire or a twister bites in small ticks: on the street what rounding leaves over goes into
+    // the next one, so they add up to the number on the card
+    if (info.tick && regular(this, e)) {
+      const due = dmg + (e.tickOwe || 0)
+      dmg = Math.max(1, Math.round(due))
+      e.tickOwe = Math.max(-1, due - dmg)
+    }
+    // the bat and the bodies it sends grow with the streets. `own`: the hit without that, for what
+    // the body lands on the next one with (it grows there) and for the score.
+    const grow = batGrow(this, e, info)
+    const own = Math.max(1, Math.round(dmg))
+    dmg = Math.max(1, Math.round(dmg * grow))
+    if (dmg < e.hp && regular(this, e)) {
+      // a HOME RUN let go on the SWEET SPOT is a K.O. on anything light, on every STAGE
+      const gone = info.homer && info.crit && info.kind === 'charge' && !e.elite && !e.def.heavy
+      if (info.sent || gone) dmg = e.hp
+    }
+    // a charm never finishes one: it leaves it lit for the bat
+    if (dmg >= e.hp && charmHit(info) && regular(this, e)) {
+      if (load(this, e, info)) {
+        if (info.zap) procs.zapped(this, e)
+        return true
+      }
+      // already on its way off the bat: it is out, and flies on as it was hit
+      info = { ...info, launch: null }
+    }
     e.hp -= dmg
-    // a white pop for the first frames of the freeze only; the rest of it shows the hit pose
+    // a white pop for the first frame of the freeze only; the rest of it shows the hit pose
     e.flash = 0.034
     e.flashF = this.frames
     e.flashC = e.def.heavy && e.st === 'tell' && !info.breaks && info.kind !== 'special' ? '#ffb54a' : null
     e.lastHitBy = info.kind
     this.stats.damage += dmg
-    if (this.run.settings?.numbers !== false) {
+    // Digits only for the hits worth reading: a crit (SWEET SPOT, JUST), a counter, a CHARGE
+    // swing, a throw. A jab string reads in the bar, the pose and the freeze, not in numbers.
+    const worth = crit || info.counter || info.returned || info.kind === 'charge' || info.kind === 'throw'
+    // OPTIONS: false shows none, 'all' every hit (scenes/meta.js)
+    if ((worth || this.run.settings?.numbers === 'all') && this.run.settings?.numbers !== false) {
       // one running total per enemy, so a string reads as one number climbing, not a pile
       const n = e.numFx
       const strong =
@@ -783,13 +807,8 @@ export class World {
         info.kind === 'throw' ||
         info.kind === 'fly' ||
         info.spike
-      const impact = info.counter
-        ? '#69ffef'
-        : crit
-          ? '#ffe14d'
-          : strong
-            ? '#ffc083'
-            : info.color || '#ffffff'
+      // a COUNTER and a crit (SWEET SPOT, JUST) share the timing gold of their words
+      const impact = info.counter || crit ? '#ffe14d' : strong ? '#ffc083' : info.color || '#ffffff'
       if (n && n.t < 0.45 && this.fx.includes(n)) {
         n.value += dmg
         n.text = String(n.value)
@@ -803,7 +822,8 @@ export class World {
       } else
         e.numFx = this.addFx({
           type: 'num',
-          x: e.x + this.fxr.range(-4, 4),
+          // a jitter from the frame, not an RNG: DAMAGE NUMBERS must not change the run
+          x: e.x + ((this.frames * 7 + Math.round(dmg)) % 9) - 4,
           y: e.y,
           z: (e.z || 0) + Math.min(bodyH(e), 68) + 12,
           value: dmg,
@@ -823,7 +843,7 @@ export class World {
     if (e.raid && (direct || info.combo)) e.raid = false
     if (direct || info.combo) {
       this.addCombo()
-      this.score(10 + dmg)
+      this.score(10 + own)
       const mastery =
         info.kind === 'charge' || info.kind === 'throw' || info.precise || info.kind === 'reflect'
       const energy = mastery ? 9 : info.kind === 'fly' || info.kind === 'air' ? 3 : info.fin ? 2 : 1
@@ -835,15 +855,36 @@ export class World {
         (info.hs ?? (info.kind === 'special' ? 6 : info.kind === 'fly' ? 5 : 4)) +
         (crit ? 2 : 0) +
         (lethal ? 2 : 0)
+      let want = hs
       if (this.belt) {
-        hs = contactPause(info, crit, lethal)
+        // a blow with weight marks the ghost for the crowd count (World.crowd); a proc does not
+        e.struckF = this.frames
+        hs = want = contactPause(info, crit, lethal)
+        // a pile-up shortens it (contact.js crowdPause); a JUST return, a counter, a SWEET SPOT
+        // and a boss going down never
+        const keep =
+          info.returned || info.counter || (info.kind === 'charge' && info.crit) || (lethal && e.def.boss)
+        if (!keep) {
+          const c = this.crowd()
+          const budget = c.n >= 3 || c.alive >= 5 ? FREEZE_BUDGET : this.arena ? FREEZE_ARENA : 0
+          hs = crowdPause(hs, c.n, this.frozenN || 0, budget, pauseRank(info, lethal))
+        }
         shed(this, e, info, dir)
       }
-      if (e.flashC) hs = Math.max(1, hs - 1)
+      if (e.flashC && hs) hs = Math.max(1, hs - 1)
       // a body or the tiger ploughing through a crowd freezes at most every fourth frame
       if (!direct && this.frames - (this.juiceF ?? -9) < 4) hs = 0
       if (!direct && hs) this.juiceF = this.frames
       this.hitstop = Math.max(this.hitstop, hs)
+      // for the picture only (view/world.js): the victim shakes for as long as the blow was
+      // worth, side to side on its feet and up and down in the air, even when a crowd cut the
+      // street's freeze short; a heavy swing nudges the batter a pixel forward
+      if (want && (hs || direct)) {
+        e.hsF = this.frames
+        e.hsN = Math.max(hs, want)
+        e.hsAir = e.st === 'air' || (e.z || 0) > 2
+        if (direct && hs >= 7) this.nudge = { f: this.frames, n: hs, dir }
+      }
       // A jab's spark is short and crisp. A SWEET SPOT or a HOME RUN's plays out for 0.4 s after
       // the freeze (fx clocks stop during hit stop), as long as before round 4.
       const big = (lethal && info.homer) || (info.crit && info.kind === 'charge')
@@ -858,35 +899,46 @@ export class World {
         dir,
       })
       const shk = this.belt ? (big ? 10 : hs + Number(!!info.fin)) : (info.hs ?? 4)
-      if (shk >= 5) this.kick(dir, Math.min(8, (shk - 3) * 0.9), this.belt && !big ? 5 : lethal ? 10 : 7)
+      const amp = this.belt && !big ? Math.min(6, (shk - 4) * 0.8) : Math.min(8, (shk - 3) * 0.9)
+      if (shk >= 5) this.kick(dir, amp, this.belt && !big ? 5 : lethal ? 10 : 7)
       // the string climbs in pitch; extra targets in one swing each get their own knock
       const step = !info.atk ? 1 : info.atk.next === 'j3' ? 1.07 : info.atk.next === 't4' ? 1.14 : 1
       const layer =
         this.frames === this.sndF
           ? (this.sndN = (this.sndN || 0) + 1)
           : ((this.sndF = this.frames), (this.sndN = 0))
+      const sweet = info.crit && info.kind === 'charge'
       if (layer < 2 && !(lethal && info.homer)) {
         const o = {
-          pitch: step * (0.97 + this.fxr.next() * 0.06),
+          pitch: info.sent
+            ? 2 ** (Math.min(8, info.row * 2) / 12) // a row of loaded ones climbs a note at a time
+            : step * (BAT_PITCH[p.sheet] || 1) * (0.97 + this.fxr.next() * 0.06),
           gap: layer ? 0 : 0.03,
           delay: layer * 0.012,
         }
         this.sfx(
           e.flashC
             ? 'enemyhit'
-            : info.atk?.sound
-              ? info.atk.sound
-              : info.fin || info.kind === 'special'
+            : sweet
+              ? 'sweetcrack'
+              : info.counter
                 ? 'crack'
-                : info.kind === 'air' || info.kind === 'fly'
-                  ? 'heavy'
-                  : 'hit',
+                : info.sent
+                  ? 'sent'
+                  : info.atk?.sound
+                    ? info.atk.sound
+                    : info.fin || info.kind === 'special'
+                      ? 'crack'
+                      : info.kind === 'air' || info.kind === 'fly'
+                        ? 'heavy'
+                        : 'hit',
           o
         )
       }
-      if (crit) this.sfx('crit')
+      // a SWEET SPOT and a COUNTER have a sound of their own (above, and street.js)
+      if (crit && !sweet && !info.counter) this.sfx('crit')
     }
-    if (!info.recoil) this.react(e, info, dir, dmg)
+    if (!info.recoil) this.react(e, info, dir, dmg, own)
     if (info.zap) procs.zapped(this, e)
     // charms fire on the killing blow too: the corpse is skipped by every effect that deals damage
     if (e.hp <= 0) this.kill(e, info)
@@ -900,7 +952,9 @@ export class World {
     // when it comes back up it takes four more to break (RED MASK's shove counts from here too)
     e.guardHits = 0
     e.guardSeen = 0
-    this.pop(e.x, e.y - e.def.h * (e.scale || 1) - 6, 'BREAK!', '#ffe14d', { big: true })
+    // (a street of shields says it twice, then the arc snapping does: view/world.js guardWard)
+    const few = e.def.boss || e.bounty ? 0 : 2
+    this.pop(e.x, e.y - e.def.h * (e.scale || 1) - 6, 'BREAK!', '#ffe14d', { big: true, few })
     this.sfx('guardbreak')
     this.shake = Math.max(this.shake, 5)
     // a lieutenant or a MID BOSS loses the shield, not its footing: only an OPENING staggers it
@@ -913,7 +967,7 @@ export class World {
     e.vx = 0
     this.releaseToken(e)
   }
-  react(e, info, dir, dmg) {
+  react(e, info, dir, dmg, own = dmg) {
     const boss = e.def.boss
     e.hop = false
     if (e.reel) e.reel = null
@@ -941,14 +995,21 @@ export class World {
       return
     }
     if (info.proc && !info.launch && info.kind !== 'fly') return
-    const armored =
-      (e.def.heavy && e.st === 'tell' && !info.breaks && info.kind !== 'special') || e.st === 'grabbed'
-    if (e.st === 'grabbed') return
-    if (armored) {
+    // a blow to a ghost in her hands leaves it there, unless a charm has lit it: a knee sends that one
+    if (e.st === 'grabbed' && !info.sent) return
+    const armored = e.def.heavy && e.st === 'tell' && !info.breaks && info.kind !== 'special'
+    // Its recovery is the batter's opening, and her charms go off by themselves (AFTERIMAGE a second
+    // after every roll): their blasts hurt an armoured ghost there but never throw it clear of her.
+    const open = e.def.heavy && e.st === 'rec'
+    if (armored || (open && info.kind === 'proc' && info.school)) {
       e.vx += dir * 10
       return
     }
     this.releaseToken(e)
+    // A flying body, a bomb or the street itself can still floor it. It gets up owing the rest of that
+    // opening (enemy.js wake). Her own blow spends the opening, a SPECIAL or a returned shot as much as
+    // a swing. A light one can be hit as it rises.
+    if (open && ADRIFT.has(info.kind)) e.owed = Math.max(0, e.rec - e.t)
     const weight = e.def.heavy ? 0.65 : 1
     // a body on the floor stays there unless something launches it; the pound bounces it
     if (e.st === 'down' && !info.launch) {
@@ -981,19 +1042,29 @@ export class World {
       if (e.juggle >= cap) e.vz = Math.min(e.vz, 0)
       if (info.spike && e.z > 4) e.vz = -320
       e.fly =
-        info.fin || (this.belt && info.counter) || info.kind === 'throw' || info.kind === 'special'
+        info.fin ||
+        info.sent ||
+        (this.belt && info.counter) ||
+        info.kind === 'throw' ||
+        info.kind === 'special' ||
+        // dominoes: what a clean drive puts out flies on and bowls the next (its own hits are plain,
+        // so it goes one deep)
+        (info.body && info.breaks && e.hp <= 0 && regular(this, e))
           ? {
               by: info.kind,
               hits: new Set([e]),
               swingFrame: info.swingFrame,
-              power: dmg,
+              power: info.sent ? sentPower(own) : own,
               owner: 'p',
               sweet: info.homer && info.crit,
+              clean: !!info.sent,
+              school: info.sent ? e.loadC : undefined,
             }
           : e.fly
       // LINE DRIVE: batted bodies leave faster
       if (info.fin && this.b.has.has('gale')) e.vx *= 1.25
       e.dir = -dir
+      e.frame = e.def.hit?.[2] ?? e.frame
     } else {
       // a jab never shortens a longer stun already running (a guard BREAK keeps its 1.4 s)
       const left = e.st === 'hurt' ? Math.max(0, e.stun - e.t) : 0
@@ -1002,6 +1073,8 @@ export class World {
       e.stun = Math.max(left, (info.stun ?? 0.32) * (e.def.heavy ? 0.7 : 1))
       e.vx = dir * (info.kb ?? 60) * weight
       e.dir = -dir
+      // the held frames show it struck, not still winding up
+      e.frame = e.def.hit?.[1] ?? e.frame
     }
   }
   kill(e, info) {
@@ -1021,8 +1094,10 @@ export class World {
     this.stats.kills++
     this.run.kills++
     this.score(e.def.pts * (e.elite ? 2 : 1))
+    // on the street a little each: there are more of them than there were, and the ones a charm used
+    // to finish for nothing are hers now (loaded.js). A boss's crowd is worth what it was.
     if (info.kind !== 'special' && !info.spent && !(this.belt && info.kind === 'proc'))
-      this.spirit(this.belt ? 4 : 10)
+      this.spirit(!this.belt ? 10 : regular(this, e) ? 3 : 4)
     if (e.type !== 'twinlet') this.hordeKO++
     if (this.b.has.has('heart')) this.heal(1)
     // CLUB SEIZED reads how a boss went down (sim/arcade.js bossFeats)
@@ -1043,14 +1118,21 @@ export class World {
         this.enemies.push(m)
         this.addFx({ type: 'puff', x: m.x, y: m.y, z: 30, life: 0.35, color: '#9affc8' })
       }
-    if (e.st !== 'air') {
+    if (info.ash) {
+      // a loaded one nobody touched: it falls to ash where it stands (view/loaded.js)
+      e.st = 'dead'
+      e.ash = true
+      e.vx = e.t = 0
+    } else if (e.st !== 'air') {
       e.st = 'air'
       e.vx = (info.dir ?? 1) * 140
       e.vz = 160
       e.t = 0
     }
     e.deathT = 0
-    this.sfx('die')
+    if (!e.ash) e.frame = e.def.hit?.[2] ?? e.frame
+    // a HOME RUN and a named foe go down to their own sound (homeRun, bounty.js bountyDeath)
+    if (!info.homer && !e.bounty) this.sfx(e.ash ? 'ash' : 'die')
     // coins
     const coin = e.elite ? 3 : e.bonus ? 1 : this.rng.chance(0.3) ? 1 : 0
     for (let i = 0; i < coin; i++) this.drop(e.x, e.y, 'coins')
@@ -1087,35 +1169,70 @@ export class World {
     if (e.fly) e.fly.homer = true
     if (info.crit && info.kind === 'charge') this.stats.sweetHomer = (this.stats.sweetHomer || 0) + 1
     this.run.tick('homer', 'bigfly')
-    this.pop(e.x, e.y - 98, 'HOME RUN!', '#ffcf3f', { big: true, life: 1 })
     this.score(1000, true)
+    // the picture of it (shot.js): its digits and everything else said about it make way
+    openShot(this, e, info)
+    clearWords(this)
+    if (e.numFx) e.numFx.t = e.numFx.life
     // the loudest moment in the game: a long freeze, then a beat of slow motion. SWEET SPOT and a
     // boss get the full 24 frames; the room's last kill keeps its own 0.6 s hang (kill above).
     const sweet = info.crit && info.kind === 'charge'
     const street = this.belt && !e.def.boss && !e.bounty
     this.hitstop = Math.max(
       this.hitstop,
-      street ? (sweet ? 12 : 9) : sweet || e.def.boss ? 24 : last ? 20 : 18
+      street ? (sweet ? 14 : 11) : sweet || e.def.boss ? 24 : last ? 20 : 18
     )
     this.slow = Math.max(this.slow, street ? (sweet ? 0.18 : 0.11) : sweet ? 0.4 : 0.35)
     this.kick(info.dir ?? 1, 8, 10)
-    this.sfx('homerun')
-    if (sweet) this.sfx('sweetcrack')
+    this.sfx('homerun', { sweet })
   }
+  // The biggest hit of the stage: the blow is held, the body comes down in slow motion (fallStep
+  // reaches the floor as the slow ends), then it blows apart at full speed (boss.js). K.O. goes up
+  // once the freeze lets go (onClear).
   bossDown(e) {
     e.st = 'dying'
     e.t = 0
     startFall(e, Math.sign(e.x - this.player.x) || -e.dir)
     this.lastBoss = e
-    this.slow = 1.6
+    this.hitstop = Math.max(this.hitstop, BOSS_FREEZE)
+    this.slow = BOSS_SLOW
     this.flash = 1
     this.flashColor = '#ffffff'
     this.shake = 14
-    if (!this.bossHomer) this.sfx('burst')
+    // the blow that ends it got through: no GUARD over a falling boss (sim/duel.js says it first)
+    for (const f of this.fx) if (f.text === 'GUARD') f.t = f.life
+    const clank = this.sounds.findIndex(([n]) => n === 'clank')
+    if (clank >= 0) this.sounds.splice(clank, 1)
+    this.sfx('bossdown')
     for (const o of this.enemies) if (o !== e && !o.dead) this.kill(o, { dir: Math.sign(o.x - e.x) || 1 })
-    for (const s of this.shots) if (s.owner !== 'p') s.gone = true
+    clearShots(this)
     this.hazards.length = 0
-    this.say('K.O.', '#ff4a5a', null, 2.2)
+  }
+  // the frozen frames among the last FREEZE_SPAN, for contact.js crowdPause (a plain array, so a
+  // street checkpoint keeps it as one short record)
+  logFreeze() {
+    const log = (this.freezeLog ||= new Array(FREEZE_SPAN).fill(0))
+    const i = this.frames % FREEZE_SPAN
+    const now = this.hitstop > 0 ? 1 : 0
+    this.frozenN = (this.frozenN || 0) + now - log[i]
+    log[i] = now
+  }
+  // how thick the fight is for contact.js crowdPause. n: the ghosts a blow met in the last half
+  // second (this one too), or the ones standing within CROWD_REACH of her less two, whichever is
+  // more; alive: the ghosts up anywhere
+  crowd() {
+    let n = 0,
+      around = 0,
+      alive = 0
+    const p = this.player
+    for (const o of this.enemies) {
+      if (o.ally) continue
+      if (this.frames - (o.struckF ?? -99) < CROWD_WINDOW) n++
+      if (o.dead || o.gone) continue
+      alive++
+      if (Math.abs(o.x - p.x) < CROWD_REACH) around++
+    }
+    return { n: Math.max(n, around - 2), alive }
   }
   releaseToken(e) {
     if (e.token) {
@@ -1128,11 +1245,23 @@ export class World {
     // A late wave can approach from three angles in the open. At a wall
     // leave the third body circling until a place opens or the player escapes.
     const atWall = Math.min(p.x - this.left, this.right - p.x) < 42
-    return this.tokens.melee < (atWall ? Math.min(2, this.cap.melee) : this.cap.melee)
+    // The street's crowds from STAGE 4 on send one more at a time: that answers the grown bat (loaded.js)
+    // where more bodies on the screen only gave her more to throw.
+    const cap = this.cap.melee + (this.belt && !this.arena && this.stage >= 3 ? 1 : 0)
+    return this.tokens.melee < (atWall ? Math.min(2, cap) : cap)
   }
   takeToken(e, kind) {
     if (e.token) return true
     if (kind === 'melee' ? !this.meleeSpace() : this.tokens[kind] >= this.cap[kind]) return false
+    // STAGES 1-2: one shooter at a time. A shot still in the air counts as firing, and the next
+    // shooter waits RANGED_GAP from the last one's draw, so shots come one by one to read.
+    if (kind === 'ranged' && this.stage <= 1) {
+      const flying = (s) => !s.gone && s.owner === 'e' && !s.practice && !s.pitch && s.from !== e
+      if (this.shots.some(flying)) return false
+      if (this.rangedBy && this.rangedBy !== e && this.time - this.rangedAt < RANGED_GAP) return false
+      this.rangedBy = e
+      this.rangedAt = this.time
+    }
     this.tokens[kind]++
     e.token = kind
     return true
@@ -1162,8 +1291,8 @@ export class World {
         ? sweetAtRelease(p, this.b)
         : p.sweet && p.t * this.b.atkSpeed * 60 < p.atk.start + p.atk.active)
     ) {
-      this.addFx({ type: 'ring', x: p.x, y: p.y, z: 32, r: 29, life: 0.23, color: '#81fdff' })
-      this.pop(p.x, p.y - 76, 'GUARD', '#9bfcff')
+      this.addFx({ type: 'ring', x: p.x, y: p.y, z: 32, r: 29, life: 0.23, color: '#ffe14d' })
+      this.pop(p.x, p.y - 76, 'GUARD', '#ffe14d')
       this.sfx('clank')
       this.hitGuardUntil = this.time + 0.1
       this.run.count('tigerGuard')
@@ -1217,11 +1346,17 @@ export class World {
     this.stats.noHit = false
     // getting hit drops the chain and its bonus with it
     this.endCombo(true)
-    this.shake = Math.max(this.shake, 6)
+    // A poke, a blow that puts her down (or takes a fifth of her life) and her own K.O. each weigh
+    // more than the last; the K.O. falls in slow motion to one long sound
+    const poise = o.down ? 3 : scaled >= 14 ? 2 : 1
+    const ko = p.hp <= 0
+    const heavy = ko || p.poise + poise >= 3 || scaled >= this.b.maxHp * 0.2
+    this.shake = Math.max(this.shake, heavy ? 8 : 6)
     this.flash = 0.5
     this.flashColor = '#ff3040'
-    this.hitstop = Math.max(this.hitstop, 4)
-    this.sfx('hurt')
+    this.hitstop = Math.max(this.hitstop, ko ? 15 : heavy ? 7 : 4)
+    if (ko) this.slow = Math.max(this.slow, 0.4)
+    this.sfx(ko ? 'beaten' : 'hurt', heavy ? { heavy } : undefined)
     this.addFx({ type: 'spark', x: p.x, y: p.y, z: 40, life: 0.2, color: '#ff4a5a', size: 10 })
     // LEECH drinks what the blow was worth before the stage scaled it, and never more than 4% of
     // its life a bite: a late heavy that healed a quarter of its bar per hit could not be beaten
@@ -1229,7 +1364,7 @@ export class World {
       src.hp = Math.min(src.max, src.hp + Math.min(src.max * 0.04, (dmg / (src.dmgMul || 1)) * 2))
     procs.onHurt(this, scaled, src)
     const dir = o.dir ?? (src ? Math.sign(p.x - src.x) || 1 : -p.dir)
-    p.poise += o.down ? 3 : scaled >= 14 ? 2 : 1
+    p.poise += poise
     if (p.hp <= 0) {
       p.hp = 0
       p.launch(dir, 180, 220)
@@ -1241,7 +1376,17 @@ export class World {
     // row still put her down
     if (p.armor && charging && !o.down && p.poise < 3) {
       this.addFx({ type: 'ring', x: p.x, y: p.y, z: 34, life: 0.25, color: '#ffb54a', r: 18 })
-      this.pop(p.x, p.y - 84, 'ARMOR', '#ffb54a')
+      if (!this.pop(p.x, p.y - 84, 'ARMOR', '#ffb54a'))
+        this.addFx({
+          type: 'spark',
+          x: p.x + -dir * 10,
+          y: p.y,
+          z: 40,
+          life: 0.13,
+          color: '#c9ced8',
+          size: 10,
+        })
+      this.sfx('clank')
       p.poiseT = 1.4
       return true
     }
@@ -1290,7 +1435,7 @@ export class World {
     this.shake = 8
     this.sfx('burst')
     this.addFx({ type: 'ring', x: p.x, y: p.y, z: 20, life: 0.5, color: '#ffe14d', r: 90 })
-    for (const s of this.shots) if (s.owner !== 'p') s.gone = true
+    clearShots(this)
     for (const h of this.hazards) if (h.from) h.gone = true
     for (const e of this.enemies) {
       if (e.dead || e.def.boss) continue
@@ -1385,8 +1530,8 @@ export class World {
         if (k.kind === 'coins') {
           const n = Math.round(k.value * this.b.coinMul)
           this.run.coins += n
-          this.spendCoins?.()
           this.pop(k.x, k.y - 20, '+' + n, '#ffcf3f')
+          this.spendCoins?.()
           this.sfx('coin')
         } else if (k.kind === 'rice') {
           this.heal(15, k.meal)
@@ -1546,11 +1691,12 @@ export class World {
   liveEnemies() {
     return this.enemies.filter((e) => !e.dead && !e.gone && e.st !== 'enter' && !e.ally)
   }
-  nearest(x, y, exclude, range = 999) {
+  // charm: it looks for work a charm can still do, so past a loaded ghost
+  nearest(x, y, exclude, range = 999, charm = false) {
     let best = null,
       bd = range
     for (const e of this.enemies) {
-      if (e.dead || e === exclude || e.ally || (exclude && exclude.has?.(e))) continue
+      if (e.dead || e === exclude || e.ally || (exclude && exclude.has?.(e)) || (charm && e.loaded)) continue
       const d = Math.hypot(e.x - x, (e.y - y) * 2)
       if (d < bd) {
         bd = d

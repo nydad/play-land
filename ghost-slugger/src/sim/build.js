@@ -89,7 +89,7 @@ export function computeBuild(run) {
     s.atkSpeed += 0.1
   }
   if (h('mask')) s.spiritGain += 0.4
-  if (h('crane')) s.perfectWin += 0.6
+  if (h('crane')) s.perfectWin += run.arcade ? 1 : 0.6
   if (h('star')) s.scoreMul *= 1.5
   if (h('club')) {
     s.dmg += run.arcade ? 0.1 : 0.25
@@ -105,7 +105,7 @@ export function computeBuild(run) {
   }
   if (h('spikes')) {
     s.poundMul += 0.8
-    s.speed += 0.05
+    if (!run.arcade) s.speed += 0.05
   }
   if (h('horn')) s.comboTime += 1.5
   if (h('tape')) {

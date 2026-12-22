@@ -2,6 +2,8 @@
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
 import { sweetAtRelease } from '../sim/player.js'
+import { learn as teachLearn, teachTip } from '../sim/teach.js'
+import { calling } from '../sim/words.js'
 import { World } from '../sim/world.js'
 import { StreetWorld } from '../sim/street.js'
 import { captureStreet, restoreStreet } from '../sim/checkpoint.js'
@@ -10,6 +12,8 @@ import { drawItinerary } from '../view/itinerary.js'
 import { drawWorld } from '../view/world.js'
 import { trackMisses } from '../view/footwork.js'
 import { drawHud, tipPlate, toastPlate, gimPlate } from '../view/hud.js'
+import { drawTapes, tape, plate, finalWord } from '../view/warning.js'
+import { readyStep } from '../view/hudplan.js'
 import { PLAYS as STREET_PLAYS } from '../sim/breakthrough.js'
 import { ACTS } from '../data/passages.js'
 import { Menu, hints, btn, C } from '../view/ui.js'
@@ -43,28 +47,32 @@ export class Fight {
     this.done = false
     if (o.bot) this.bot = o.bot
     this.demo = !!o.demo
+    // A street opens on READY with the world held: a key, or 1.5 s, lets it go (readyStep). One
+    // picked up from a closed tab does too, in the middle of whatever was going on.
+    // { ready: false } starts the world at once (a test or a tool that drives the fight itself).
+    this.ready = node.kind === 'street' && !this.demo && o.ready !== false ? 0 : -1
+    this.back = !!o.snapshot
   }
   checkpoint(game) {
     const w = this.w
-    if (
-      !w.belt ||
-      this.demo ||
-      this.done ||
-      w.player.dying ||
-      !w.player.hp ||
-      w.result ||
-      w.phase === 'clear'
-    )
-      return
+    if (!w.belt || this.demo || this.done || w.result || w.phase === 'clear') return
+    this.keep(game, 'street')
+  }
+  // Write the street out as it stands, a batter going down included: closing the tab never takes
+  // a hit back. s is 'street', or 'continue' while the coin is still owed (flow.js).
+  keep(game, s) {
+    const w = this.w
     this.run.hp = w.player.hp
     this.run.sp = w.player.sp
     const fresh = rememberBall(game.save, this.run)
     if (syncFeats(game.save, this.run) || fresh) game.persist()
     this.savedBlock = w.belt.checkpoint
     this.savedAt = w.frames || 0
-    game.suspend(this.run, { s: 'street', snapshot: captureStreet(w) })
+    game.suspend(this.run, { s, snapshot: captureStreet(w) })
   }
   track() {
+    // the band stops with the boss (update), and a pause or a CONTINUE does not start it again
+    if (this.w.lastBoss) return null
     if (this.w.belt && this.w.arena) return 'showdown' + this.run.stage
     if (this.boss) return this.splash >= this.splashEnd ? (this.run.stage === 5 ? 'final' : 'boss') : null
     if (this.node.kind === 'bonus') return 'title'
@@ -99,10 +107,16 @@ export class Fight {
       if (this.splash < this.splashEnd) return
       game.music(this.run.stage === 5 ? 'final' : 'boss')
     }
+    if (this.ready >= 0 && this.holdReady(inp)) return
     const frame = this.bot ? this.bot.frame(w) : inp.frame()
     w.step(frame)
     for (const [name, o] of w.sounds) game.sfx(name, o)
     w.sounds.length = 0
+    // the blow that ends a boss is heard on its own, down to STAGE CLEAR
+    if (w.lastBoss && !this.hushed) {
+      this.hushed = true
+      game.music(null)
+    }
     learn(w)
     if (w.belt && !this.demo) {
       if (w.belt.edition >= 7) this.misses = trackMisses(w, this.misses)
@@ -119,7 +133,7 @@ export class Fight {
     }
     // death
     const p = w.player
-    if (p.st === 'dead' && p.t > 1.3 && !this.done) {
+    if (p.st === 'dead' && p.t > 0.85 && !this.done) {
       if (this.run.lives > 0) {
         this.run.lives--
         w.respawn()
@@ -143,11 +157,19 @@ export class Fight {
       flow.roomCleared(game, this)
     }
   }
+  // READY: the street waits for the player. A press lets it go at once (and is spent on that,
+  // not on a swing); a bot, a skipped intro or READY_HOLD seconds let it go by themselves.
+  holdReady(inp) {
+    const pressed = inp.any
+    const phase = this.back ? 'intro' : this.w.phase // a street in full swing is held as a new one is
+    this.ready = readyStep(this.ready, { pressed, bot: !!this.bot, phase })
+    return this.ready >= 0 || pressed
+  }
   pauseNow(game) {
     if (this.demo || this.paused || this.done) return
     this.paused = true
     this.checkpoint(game)
-    game.sfx('select')
+    game.sfx('pause')
     this.pmenu = new Menu(
       [
         { label: 'RESUME', action: () => (this.paused = false) },
@@ -221,14 +243,18 @@ export class Fight {
   }
   draw(game) {
     const w = this.w
-    const tip = !this.paused && !this.demo && !w.banner && !toastPlate(w, this.run) && fightTip(game, w)
+    const free = !this.paused && !this.demo && !w.banner && !calling(w) && !toastPlate(w, this.run)
+    const tip = free && fightTip(game, w)
     const half = tip && Math.ceil(g.measure(tip.text, 'm') / 2) + 10
     w.tipBox = tip ? tipPlate(w, 2 * half) : null
     drawWorld(w, { hit: btn(game, 'a'), shake: game.settings.shake, paused: this.paused })
+    // over the street, under the HUD: a chain still counting is not cut in half
+    drawTapes(w)
     if (this.demo) return
     drawHud(w, this.run, {
       misses: this.misses,
       hit: btn(game, 'a'),
+      jump: btn(game, 'b'),
       hi: game.save.hi[0]?.score || 0,
       paused: this.paused,
     })
@@ -240,11 +266,20 @@ export class Fight {
       g.text(tip.text, x + half, ty + 3, { f: 'm', c: tip.col, align: 'center' })
       if (tip.fill) g.rect(x, ty + 16, Math.round(half * 2 * tip.fill), 2, tip.col)
     }
-    if (w.phase === 'intro' && !this.boss) {
+    if (this.ready >= 0) g.text('READY', W / 2, 104, { f: 'l', s: 2, c: C.cream, align: 'center', ol: C.ink })
+    else if (w.phase === 'intro' && !this.boss) {
+      // after a held READY the FIGHT! call comes at once; a room that never held keeps READY first
       const k = w.phaseT
-      const txt = k < 0.6 ? 'READY' : 'FIGHT!'
-      if (k < 1.1)
-        g.text(txt, W / 2, 104, { f: 'l', s: 2, c: k < 0.6 ? C.cream : C.red, align: 'center', ol: C.ink })
+      const held = this.ready === -1 && this.node.kind === 'street'
+      const fight = held ? k < 0.7 : k >= 0.6 && k < 1.1
+      if (fight || k < 0.6)
+        g.text(fight ? 'FIGHT!' : 'READY', W / 2, 104, {
+          f: 'l',
+          s: 2,
+          c: fight ? C.red : C.cream,
+          align: 'center',
+          ol: C.ink,
+        })
     }
     if (this.splash >= 0 && this.splash < this.splashEnd) this.drawSplash(game)
     if (this.paused) this.drawPause(game)
@@ -297,32 +332,12 @@ export class Fight {
       g.rect(0, 0, W, H, C.ink)
       g.alpha(1)
     }
-    // tape: the top band enters from the left, the bottom one from the right, 6 frames each
-    const slideIn = Math.max(0, 6 - fr) / 6
-    const off = fr % 24
-    const tape = (y, dir) => {
-      const sx = Math.round(dir * slideIn * W)
-      g.rect(sx, y, W, 16, '#3a0a14')
-      for (let j = 0; j < 16; j++) {
-        // one stripe step per two rows: a 26 degree lean with clean stair edges
-        const lean = Math.floor((15 - j) / 2)
-        for (let x = -24 + ((off * dir + 240) % 24); x < W; x += 24) g.rect(sx + x + lean, y + j, 9, 1, C.red)
-      }
-      g.rect(sx, y - 1, W, 1, C.ink)
-      g.rect(sx, y + 16, W, 1, C.ink)
-    }
-    tape(28, -1)
-    tape(226, 1)
-    const im = g.img.warning
-    const show = fr % 8 < 5 || k > 1 + card
+    // tape: the top band enters from the left, the bottom one from the right (view/warning.js)
+    tape(28, -1, fr)
+    tape(226, 1, fr)
     // FINAL over the plate: blinking through the red-moon hold, then steady
-    if (last && (k > card || Math.floor(fr / 4) % 2 === 0))
-      g.text('FINAL', W / 2, 47, { f: 'l', s: 2, c: C.gold, align: 'center', ol: C.ink })
-    if (show) {
-      const y = last ? 70 : 54
-      if (im) g.image('warning', Math.round(W / 2 - im.width / 2), y)
-      else g.text('WARNING', W / 2, y + 16, { f: 'l', s: 2, c: C.red, align: 'center', ol: C.ink })
-    }
+    if (last && (k > card || Math.floor(fr / 4) % 2 === 0)) finalWord(47)
+    if (fr % 8 < 5 || k > 1 + card) plate(last ? 70 : 54)
     if (k > 0.7 + card) {
       const slide = Math.max(0, 1 - (k - 0.7 - card) * 5)
       const fx = Math.round(56 - slide * 220),
@@ -342,7 +357,7 @@ export class Fight {
       })
       // what the route could have planned for: the school it fears and the night's rule
       const wk = SCHOOLS[STAGES[this.run.stage].weak]
-      if (wk) g.text('WEAK ' + wk.kr, tx + 2 + g.measure(stl, 's') + 12, y + 74, { f: 'm', c: wk.color })
+      if (wk) g.text('WEAK ' + wk.en, tx + 2 + g.measure(stl, 's') + 12, y + 74, { f: 'm', c: wk.color })
       const rl = RULES[this.node.rule]
       if (rl) {
         g.text(rl.en, tx + 2, y + 88, { f: 'm', c: C.red, ol: C.ink })
@@ -391,130 +406,16 @@ export class Fight {
 }
 
 // Keep the verbs the player learned between rooms and on resume. This is UI-only.
-function lesson(run) {
-  return (run.lesson ??= {})
-}
 function learn(w) {
-  const run = w.run
-  if (!run.rookie || run.gate) return
-  const l = lesson(run),
-    p = w.player
-  if (w.stats.damage > 0) l.line = true
-  // a full CHARGE let go as a swing (a hit taken while holding does not count)
-  if (l.armed && p.st !== 'charge' && p.atk?.kind === 'charge') l.full = true
-  l.armed = p.st === 'charge' && p.chargeLvl === 2
-  if (w.stats.sweetHomer || w.fx.some((f) => f.type === 'text' && f.text === 'SWEET SPOT')) l.sweet = true
-  if (w.stats.homer || run.homers) l.homer = true
-  if (w.stats.reflect) l.reflect = true
-  // in the air as the quake lands
-  if (p.z > 0 && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t && h.life - h.t < 0.1))
-    l.jump = true
+  if (!w.run.demo) teachLearn(w)
 }
 
-// Threats and moving stage devices keep priority. New moves also reach
-// a player coming back with a v4 profile, once, without a modal lesson.
-function fightTip(game, w) {
-  if (w.player.st === 'clinch' && w.player.t < 0.34)
-    return { text: btn(game, 'b') + '  점프 탈출!', col: C.cyan, fill: 1 - w.player.t / 0.34 }
-  const basic = w.run.rookie && !w.run.gate
-  const moves =
-    w.belt &&
-    !w.run.stage &&
-    !w.boss &&
-    (w.run.batTips || w.run.rallyTips || w.run.weaveTips || w.run.signatureTip)
-  if (w.phase !== 'fight' || (!basic && !moves) || w.player.dying || gimPlate(w)) return
-  const p = w.player,
-    a = btn(game, 'a'),
-    l = lesson(w.run)
-  // A demonstration is most useful while the three bodies are in
-  // position. Do not let the later general tips overwrite this cue.
-  if (
-    w.room.opener &&
-    w.wave === 1 &&
-    w.belt?.edition >= 6 &&
-    w.time - w.belt.started < 5.65 &&
-    !w.run.tally.bank &&
-    w.enemies.some((e) => e.type === 'jeung' && !e.dead) &&
-    p.st !== 'charge' &&
-    !p.relay
-  )
-    return { text: a + '  ▶  ↓+' + btn(game, 'c') + '  ▶  ' + a + '  옆으로 꺾기', col: C.gold }
-  // a threat on screen goes first
-  if (basic && !l.jump && w.boss && w.hazards.some((h) => h.kind === 'quakeTell' && h.life > h.t))
-    return { text: btn(game, 'b') + '  JUMP!', col: C.cyan }
-  if (basic && !l.reflect && !w.boss && w.shots.some((s) => s.owner !== 'p' && s.reflect && !s.gone))
-    return { text: a + '  JUST HIT', col: C.cyan }
-  if (w.belt?.fork || w.belt?.orb || w.belt?.hunt) return
-  // A single line a few seconds into each early pack. It expires
-  // even when the player ignores the suggestion. Never delay a wave.
-  if (moves) {
-    const elapsed = w.time - w.belt.started
-    if (w.landmark && !w.landmark.spent && w.landmark.t < 3.5) return
-    if ((w.belt.receipt && w.time - w.belt.receipt.t < 1.6) || p.relay?.until > w.time) return
-    if (elapsed > 1.25 && elapsed < 5.65 && p.st !== 'charge') {
-      const n = w.belt.index
-      if (w.run.signatureTip === w.run.char && n === (w.run.batTips ? 3 : 1)) {
-        if (p.sheet === 'sori' && !w.run.tally.echoHits)
-          return { text: a + ' 적중  ·  금빛에 다시 ' + a + '  옆줄까지 울리기', col: '#ffb6e4' }
-        if (p.sheet === 'gangsoe' && !w.run.tally.ssireum)
-          return { text: a + ' 적중  ·  앞+' + a + ' 잡고 ↓+' + a + '  메치기', col: C.gold }
-      }
-      if (w.run.weaveTips) {
-        const c = btn(game, 'c')
-        if (n === (w.run.batTips || w.run.rallyTips ? 7 : 2) && !w.run.tally.pivot)
-          return { text: a + ' 적중  ·  ' + c + '  적을 넘고 금빛에 ' + a, col: C.cyan }
-        if (n === 8 && !w.run.tally.bank)
-          return { text: a + ' 적중  ·  ↓+' + c + '  옆으로 피하고 ' + a, col: C.gold }
-        if (n === 12 && !w.run.tally.reentry)
-          return { text: a + ' 적중  ·  뒤+' + c + '  물러섰다가 ' + a, col: C.cyan }
-      }
-      if (w.run.rallyTips) {
-        if (n === 1 && !w.run.batTips && !w.run.tally.hooks)
-          return { text: '첫 타 적중  ·  뒤 + ' + a + '  적 모으기', col: C.cyan }
-        if (n === 2 && !w.run.batTips && !w.run.tally.vaults)
-          return { text: '적중 뒤  ' + btn(game, 'b') + '  넘어차기', col: C.gold }
-        if (n === 5 && !w.run.tally.hooks)
-          return { text: '첫 타 적중  ·  뒤 + ' + a + '  적 모으기', col: C.cyan }
-        if (n === 6 && !w.run.tally.vaults)
-          return { text: '적중 뒤  ' + btn(game, 'b') + '  넘어차기', col: C.gold }
-        if (n === 9 && !w.run.tally.volleys)
-          return { text: '공중 추격 뒤  ↑ + ' + a + '  한 번 더', col: C.cyan }
-        if (n === 10 && !w.run.tally.rebats)
-          return { text: '공중 추격 뒤  ↓ + ' + a + '  튕기면 ' + a, col: C.gold }
-      }
-      if (!w.run.batTips) return
-      if (w.belt.index === 1 && !w.run.tally.launches)
-        return { text: a + ' 적중 뒤  ↑ + ' + a + '  띄우기', col: C.cyan }
-      if (w.belt.index === 2 && !w.run.tally.spikes)
-        return { text: '적이 뜨면  ' + a + '  두 번  공중 추격', col: C.gold }
-      if (w.belt.index === 3 && !w.run.tally.sweeps)
-        return { text: a + ' 적중 뒤  ↓ + ' + a + '  뒤까지 회전', col: C.cyan }
-      if (
-        w.belt.index === 4 &&
-        p.sp >= 100 &&
-        !['comet', 'doublecut', 'ribbon', 'ram'].some((k) => w.run.tally[k])
-      )
-        return { text: a + ' 길게  보랏빛에 떼기  SP -1', col: '#f0b6ff' }
-    }
-  }
-  if (!basic || (p.st === 'charge' && p.focus > 0)) return
-  if (w.run.stage || w.boss || l.homer || (w.belt && (w.belt.index > 0 || w.phaseT > 8))) return
-  if (p.st === 'charge') {
-    // the bar runs to the flash; the flash is the SWEET SPOT, and a late release still swings big
-    const fill = Math.min(1, p.charge / 0.8)
-    if (p.chargeLvl < 2)
-      return { text: l.full ? 'RELEASE ON FLASH' : a + ' HOLD  CHARGE', col: C.cream, fill }
-    const sweet = sweetAtRelease(p, w.b, 1 / 60)
-    return {
-      text: sweet ? 'RELEASE!  SWEET SPOT' : '완충  ·  ' + a + ' 떼기',
-      col: sweet ? C.gold : C.cyan,
-      fill,
-    }
-  }
-  if (w.room.opener && !w.area && w.phaseT < 3 && !l.line && !p.atk)
-    return { text: a + ' HOLD  CHARGE', col: C.gold }
-  if (!l.line) return { text: '↑↓ LINE UP  ' + a, col: C.cyan }
-  if (!l.full) return { text: a + ' HOLD  CHARGE', col: C.gold }
-  if (!l.sweet) return { text: 'RELEASE ON FLASH  SWEET SPOT', col: C.gold }
-  return { text: 'FULL CHARGE K.O.  HOME RUN!', col: C.gold }
+// One line at a time, chosen by sim/teach.js: an escape prompt, a threat, the first night's
+// own verbs, then at most one combo branch per district, each in a quiet moment.
+const TONES = { cyan: C.cyan, gold: C.gold, cream: C.cream }
+export function fightTip(game, w) {
+  const k = { a: btn(game, 'a'), b: btn(game, 'b'), c: btn(game, 'c'), d: btn(game, 'd') }
+  // the hazard plate names the area first; only an escape prompt cuts in
+  const tip = teachTip(w, k, { held: !!gimPlate(w), sweet: (p) => sweetAtRelease(p, w.b, 1 / 60) })
+  return tip && { text: tip.text, col: TONES[tip.tone] || C.cream, fill: tip.fill }
 }

@@ -2,12 +2,13 @@
 // throw. Breaking a formation opens space without cancelling a spawn.
 import { burn } from './procs.js'
 import { clamp, approach, bodyW } from '../core/util.js'
+import { setPieceLine } from './teach.js'
 
 const JADE = '#7affe1',
   GOLD = '#ffcd52'
 export const PLAYS = {
   banner: { hint: '깃발 든 적부터', note: '깃발 든 적을 띄우거나 던지면 대열이 무너진다' },
-  roadblock: { hint: '장벽에 적 던지기', note: '장벽은 배트로 세 번, 모아치기나 적을 던져 한 번에 깬다' },
+  roadblock: { hint: '장벽에 적 던지기', note: '장벽은 배트로 세 번, CHARGE나 던진 적이면 한 번에 깬다' },
   wheel: { hint: '쥐불을 받아쳐라', note: '불깡통을 쳐서 불바퀴를 날리자. 땅에 닿을 때는 위험하다' },
   cub: { hint: '아기 해태를 구하자', note: '울타리를 깨면 아기 해태가 날아가는 적을 받아친다' },
 }
@@ -55,7 +56,8 @@ export function setupPlay(w) {
     v.posts = [{ x: w.cam.x + 194, y: w.floor[0] + 43, hp: 2, art: 8, index: 0 }]
   }
   if (k === 'wheel') v.next = 0.93
-  call(w, PLAYS[k].hint, GOLD)
+  // the cub's rescue line follows its hint, never stands alone
+  v.said = !!setPieceLine(w, k, { text: PLAYS[k].hint, color: GOLD, t: w.time })
 }
 export function playWave(w) {
   if (w.play?.kind === 'banner' && w.queue.length) w.queue[0].standard = w.wave + 1
@@ -124,7 +126,7 @@ function breakPost(w, v, a, dmg) {
   if (v.kind === 'cub') {
     v.cub = { x: a.x, y: a.y, z: 0, dir: -1, rest: v.t + 0.5 }
     w.run.count('cubs')
-    call(w, '해태가 적을 받아친다')
+    if (v.said) call(w, '해태가 적을 받아친다')
     w.sfx('chime')
     return
   }

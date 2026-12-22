@@ -1,6 +1,6 @@
 // 레이저 링 손질대: 레일 끝에 매달린 참치를 파란 구슬 고리 속으로 내리며 한 토막씩 썬다.
 // 썬 스테이크는 라인 곁 패드에 탑으로 쌓인다(플레이어가 와서 줍는다).
-// 레이저는 제 라인 더미만 채운다. 더미가 차면 넘기지 않고 그 라인이 멈춘다(작은 불편으로 남긴다). 4단계 문부터 더미는 작다. 더미 사이 고르기는
+// 레이저는 제 라인 더미만 채운다. 더미가 차면 넘기지 않고 그 라인이 멈춘다(작은 불편으로 남긴다). 더미 사이 고르기는
 // 나눔 일꾼(hauler.js)과 대왕 참치 해체 고기(giant.js spillPlan: 모자란 더미로)가 맡는다
 import * as THREE from 'three';
 import { DECK_Y, ECON, CAMERA, HEAP_PAD } from './config.js';
@@ -40,9 +40,7 @@ export class LaserStation {
     this.heapRoot = new THREE.Group();
     this.heapRoot.position.set(hx, DECK_Y + STEAK_H / 2, hz);
     game.scene.add(this.heapRoot);
-    // 4단계 문(참치 파티)부터는 더미가 작다(ECON.party.heapCap: 파티 모듈 capHeaps가 이미 선 더미도 줄인다)
-    const cap = game.unlocked.has('partygate') ? Math.min(ECON.heapCap, ECON.party.heapCap) : ECON.heapCap;
-    this.heap = new Stack(game, this.heapRoot, layouts.towers(P.cols, P.rows, P.gap, P.gap, STEAK_H, P.perTower, CAMERA.yaw), cap);
+    this.heap = new Stack(game, this.heapRoot, layouts.towers(P.cols, P.rows, P.gap, P.gap, STEAK_H, P.perTower, CAMERA.yaw), ECON.heapCap);
     // 내려오는 갈고리와 줄
     this.hook = makeHook();
     this.hook.visible = false;
@@ -96,12 +94,6 @@ export class LaserStation {
     this.st.ring.material.metalness = on ? 0.8 : 0.4;
   }
 
-  get supplyRoom() {
-    const party = this.game.mods.party;
-    const limit = party && !party.partyTime?.preparing ? ECON.party.stock.heap : this.heap.capacity;
-    return Math.max(0, Math.min(limit, this.heap.capacity) - this.heap.count);
-  }
-
   update(dt, t) {
     const g = this.game;
     const full = this.heap.full;
@@ -133,7 +125,7 @@ export class LaserStation {
 
     switch (this.state) {
       case 'idle':
-        if (this.hoist.frontReady() && this.supplyRoom >= (g.unlocked.has('partygate') ? ECON.steaksPerTuna : 1)) {
+        if (this.hoist.frontReady() && !full) {
           const fish = this.hoist.takeFront();
           this.fish = fish;
           // 꼬리 매단 점에 회전축을 두고, 축을 아래로 내리며 고리에 밀어 넣는다
@@ -166,7 +158,7 @@ export class LaserStation {
         break;
       }
       case 'cut': {
-        if (full && !g.unlocked.has('partygate')) {
+        if (full) {
           g.ui.bubble(`laser-${this.line.id}`, _p.set(this.x, DECK_Y + 3.0, this.z), '더미가 꽉 찼어요', 'warn');
           break;
         }
@@ -184,6 +176,8 @@ export class LaserStation {
           g.audio.zap(this.x, this.z);
           g.audio.chop(this.x, this.z);
           _p.set(this.x, RING_Y, this.z);
+          g.juice.star(this.x, RING_Y, this.z, 0.9, this.fish.userData.gold ? '#ffd66b' : '#d9b8ff', { dur: 0.16, a: 0.8 });
+          g.juice.glow(this.x, DECK_Y, this.z, 1.9, this.fish.userData.gold ? '#ffb52e' : '#a46bff', { dur: 0.22, a: 0.5 });
           g.particles.emit(_p, { count: 12, colors: ['#e9d4ff', '#b78bff', '#ffffff'], speed: 3.6, up: 1.6, size: 0.05, life: 0.35, gravity: -5 });
           g.particles.emit(_p, { count: 5, colors: ['#ff8f6b', '#ffb184'], speed: 2, up: 1.5, size: 0.07, life: 0.5 });
           if (this.cuts >= n) {
@@ -218,10 +212,6 @@ export class LaserStation {
 
   spawnSteak(gold) {
     const g = this.game;
-    if (this.heap.full && g.unlocked.has('partygate')) {
-      g.mods.party?.sellSteakOverflow(g.steakOverflowValue(gold));
-      return;
-    }
     const s = g.pools.steak(gold);
     const a = Math.random() * Math.PI * 2;
     s.position.set(this.x + Math.cos(a) * 0.5, RING_Y - 0.1, this.z + Math.sin(a) * 0.5);

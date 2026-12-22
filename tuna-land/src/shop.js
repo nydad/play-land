@@ -32,16 +32,11 @@ class Customer {
     this.gourmet = gourmet;
     if (gourmet) {
       this.kind = cfg.gourmet.kind;
-      // 4단계부터는 미식가가 여러 그릇을 산다(gourmet.want: [적어도, 많아야]). 그 전에는 한 그릇이고 난수를 뽑지 않는다
-      const gw = cfg.gourmet.want ? val(cfg.gourmet.want) : null;
-      this.want = gw ? gw[0] + Math.floor(Math.random() * (gw[1] - gw[0] + 1)) : 1;
-      this.asked = this.want;
+      this.want = 1;
     } else {
       const sc = shop.customerCfg();
-      // 여러 종류를 파는 창(4단계 북 팔: 꼬치·김밥·초밥, cfg.mix)은 손님마다 하나를 고른다(그 판매대만 난수를 하나 더 쓴다)
-      this.kind = shop.cfg.mix ? shop.pickKind() : shop.kinds[0];
-      // 설비 등급의 곱빼기(4단계는 TIERS_PARTY)를 더할 때 난수를 새로 뽑지 않아 1~3단계 난수 차례가 맞는다.
-      this.want = sc.want[0] + Math.floor(Math.random() * (sc.want[1] - sc.want[0] + 1)) + (cfg.facility ? g.tierWant(cfg.facility) : 0);
+      this.kind = shop.kinds[0];
+      this.want = sc.want[0] + Math.floor(Math.random() * (sc.want[1] - sc.want[0] + 1));
     }
     this.got = 0;
     // 손님은 산 물건을 머리 위로 번쩍 들고 간다(머리 꼭대기 위에 탑으로 쌓는다). 요리도 스테이크와 두께가 같다
@@ -95,7 +90,6 @@ class Customer {
 //   kinds: 파는 종류(기본 ['steak']). 보통 손님은 kinds[0]을 산다
 //   stacks: 종류별 진열 더미 { kind: Stack }(기본: stackLayout·capacity로 만든 더미 하나)
 //   customer(): 손님 간격·살 개수 { interval, want }(기본 game.customerCfg())
-//   facility: 설비 이름('stand'·'diner'·'sushi'). 그 설비 등급의 곱빼기(game.tierWant)만큼 보통 손님이 더 산다
 //   price(item): 한 개 값(기본 game.priceOf)
 //   gourmet: { kind, chance, max, reserve, patience, tip, active, onMissed(c) } 미식가(chance·active·max는 값이나 함수).
 //     미식가는 줄에 max명까지 선다. 미식가가 오는 동안에는 줄의 reserve 자리(없으면 max)를 미식가 몫으로 떼어 둔다
@@ -109,13 +103,6 @@ class Customer {
 //   onPaid(c, total): 계산이 끝난 뒤(없으면 판매대처럼 stats.sold를 센다)
 //   onStock(item): 진열대에 하나 올라간 뒤
 //   (만든 뒤) setConvert(from, to, make): 받는 종류(from)를 진열 종류(to)로 바꿔 올린다(꼬치 판매대: 스테이크 → 꼬치)
-// 4단계 파티 가판(party.js)이 더 넘기는 칸이다. 1~3단계 판매대는 쓰지 않는다.
-//   mix(): [[종류, 몫], …] 보통 손님이 고르는 종류(진열대에 있는 종류 가운데 몫대로, 다 비었으면 몫대로)
-//   windows(): 창 수(집는 박자를 창 수로 나눈다: 줄 수가 같아도 창이 둘이면 두 배로 판다)
-//   queue.face: 줄에 선 손님이 보는 쪽(yaw, 없으면 줄의 반대쪽). via: 한 줄 가게의 손님이 오는 길에 거치는 자리
-//   avatar(rnd, gourmet): 손님 생김새를 이 가게가 짓는다(파티 손님 묶음) · onSpawn(c): 손님을 세운 뒤
-//   closed(): 새 손님을 받지 않는다(6단계 연회 상이 동쪽 줄 자리를 쓸 때) · floatMerge: '+$' 글을 이만큼(초)에 하나로 합친다
-//   (만든 뒤) reconfigure(patch)는 가판을 밀거나 접을 때 쓴다. 줄에 있던 손님은 바꾸기 전 나가는 길로 돌려보낸다.
 export class Shop {
   constructor(game, cfg) {
     this.game = game;
@@ -142,64 +129,6 @@ export class Shop {
     this.stand = cfg.stand;
     // { from, to, make(item) → 새 물건 }: 받는 종류를 진열 종류로 바꿔 올린다(없으면 받은 그대로)
     this.convert = null;
-    // '+$' 합치기(floatMerge): 모은 돈과 시계
-    this.floatSum = 0;
-    this.floatT = 0;
-    this.floatGold = false;
-    this.floatTip = false;
-  }
-
-  // 여러 종류를 파는 창(cfg.mix): 진열대에 있는 종류 가운데 몫대로 하나(다 비었으면 몫대로). 몫이 0인 종류는 고르지 않는다
-  pickKind() {
-    const pairs = this.cfg.mix().filter(([k, w]) => w > 0 && this.stacks[k]);
-    if (!pairs.length) return this.kinds[0];
-    const stocked = pairs.filter(([k]) => this.stacks[k].count > 0);
-    const list = stocked.length ? stocked : pairs;
-    let sum = 0;
-    for (const [, w] of list) sum += w;
-    let x = Math.random() * sum;
-    for (const [k, w] of list) {
-      if (x < w) return k;
-      x -= w;
-    }
-    return list[list.length - 1][0];
-  }
-
-  // 창 수(집는 박자를 나눈다). 없으면 1
-  windows() {
-    const w = this.cfg.windows ? Number(val(this.cfg.windows)) : 1;
-    return w > 0 ? w : 1;
-  }
-
-  // 줄 자리·꼴을 바꾼다(4단계 가판이 밀리고 접힐 때). patch의 칸(queue·approachZ·spawn·exit·via·zone·stand·maxQueue·scan·windows)을 덮어쓰고
-  // 줄 수·서는 쪽·길 쪽을 다시 센다. 손님은 바꾸기 전 나가는 길로 돌려보내고 집은 물건은 진열대로 돌린다.
-  reconfigure(patch) {
-    const old = this.cfg.exit;
-    for (const c of this.queue) {
-      while (c.basket.count) {
-        const m = c.basket.take();
-        const st = this.stacks[m.userData.kind];
-        if (st && !st.full) st.add(m, { instant: true });
-        else this.game.pools.release(m);
-      }
-      c.got = 0;
-      c.happyT = 0;
-      c.path = old.map(([x, z]) => [x, z]);
-      this.leaving.push(c);
-    }
-    this.queue.length = 0;
-    this.serving = null;
-    Object.assign(this.cfg, patch);
-    if (patch.zone) this.zone = patch.zone;
-    if (patch.stand) this.stand = patch.stand;
-    if (patch.scan !== undefined) this.scan = patch.scan || 1;
-    const q = this.cfg.queue;
-    this.lanes = (q && q.lanes) || 1;
-    this.laneGap = (q && q.laneGap) || 0.92;
-    this.sx = q && q.dir && q.dir[0] < 0 ? -1 : 1;
-    this.roadSide = q ? Math.sign(this.cfg.approachZ - q.start[1]) || 1 : 1;
-    this.laneCount = null;
-    this.spawnT = 0.6;
   }
 
   // 판매대를 꼬치 판매대로: 진열대의 스테이크를 그 자리에서 꼬치로 바꾸고, 앞으로 올라오는 스테이크도 꼬치로 올린다.
@@ -248,13 +177,12 @@ export class Shop {
   }
 
   priceOf(m) {
-    const price = this.cfg.price ? this.cfg.price(m) : this.game.priceOf(m);
-    return this.cfg.fullPrice?.() ? price : this.game.salePrice(m, price);
+    return this.cfg.price ? this.cfg.price(m) : this.game.priceOf(m);
   }
 
   // 이 종류를 받는 가게인가(손에 든 종류가 다르면 내려놓지 않는다). 꼬치 판매대는 스테이크를 받아 꼬치로 올린다
   accepts(kind) {
-    return !this.cfg.closed?.() && (this.kinds.includes(kind) || (!!this.convert && kind === this.convert.from));
+    return this.kinds.includes(kind) || (!!this.convert && kind === this.convert.from);
   }
 
   // 받는 종류를 들고 섰는데 진열대에 자리가 없을 때의 말(game.interact)
@@ -264,7 +192,6 @@ export class Shop {
 
   // 일꾼은 인자 없이 묻는다: 판매대는 스테이크(꼬치 판매대면 꼬치) 더미에 자리가 있나
   canAccept(kind = 'steak') {
-    if (this.cfg.closed?.()) return false;
     const k = this.convert && kind === this.convert.from ? this.convert.to : kind;
     const s = this.stacks[k];
     return !!s && !s.full;
@@ -275,13 +202,12 @@ export class Shop {
     return !!s && s.count > 0;
   }
 
-  // opts: 진열대로 날아가는 모양(다른 창의 받는 칸에서 보낸 물건은 더 멀리 난다)
-  push(item, opts = { dur: 0.3, arc: 0.8 }) {
+  push(item) {
     if (this.convert && item.userData.kind === this.convert.from) item = this.convert.make(item);
     const s = this.stacks[item.userData.kind];
     // 안 파는 종류를 밀어 넣는 건 부르는 쪽 잘못이다(accepts·canAccept를 먼저 묻는다): 조용히 삼키지 않는다
     if (!s) throw new Error(`가게 ${this.cfg.id}는 ${item.userData.kind}를 팔지 않아요`);
-    s.add(item, opts);
+    s.add(item, { dur: 0.3, arc: 0.8 });
     this.game.stats.stocked++;
     if (this.cfg.onStock) this.cfg.onStock(item);
   }
@@ -372,7 +298,7 @@ export class Shop {
       }
     }
     const look = cfg.look ? cfg.look(Math.random, gourmet) : null;
-    const avatar = cfg.avatar ? cfg.avatar(Math.random, gourmet) : this.game.people.makeCustomer(Math.random, look);
+    const avatar = this.game.people.makeCustomer(Math.random, look);
     if (!avatar) {
       this.spawnT = 0.5;
       return;
@@ -382,9 +308,8 @@ export class Shop {
       c.lane = this.pickLane();
       const back = this.backX() + this.sx * Math.random() * 0.4;
       c.steps = [[back, cfg.approachZ], [back, this.laneZ(c.lane)]];
-    } else if (cfg.via) c.steps = cfg.via.map(([x, z]) => [x, z]);
+    }
     this.queue.push(c);
-    if (cfg.onSpawn) cfg.onSpawn(c);
     const sc = this.customerCfg();
     this.spawnT = sc.interval[0] + Math.random() * (sc.interval[1] - sc.interval[0]);
   }
@@ -395,7 +320,7 @@ export class Shop {
     this.spawnT -= dt;
     // 손님 간격이 숫자가 아니게 되면(간격 설정이 무한·0 나누기) 이 창은 손님이 영영 안 온다: 0.5초 뒤 다시 본다
     if (this.spawnT !== this.spawnT) this.spawnT = 0.5;
-    if (this.spawnT <= 0 && this.queue.length < cfg.maxQueue && !(cfg.closed && cfg.closed())) this.spawn();
+    if (this.spawnT <= 0 && this.queue.length < cfg.maxQueue) this.spawn();
     else if (this.spawnT <= 0) this.spawnT = 0.5;
 
     const multi = this.lanes > 1;
@@ -413,22 +338,20 @@ export class Shop {
         }
         this.laneSlot(c.lane, k, _p);
         const arrived = c.moveToward(_p.x, _p.z, dt);
-        if (arrived) c.faceYaw(cfg.queue.face !== undefined ? cfg.queue.face : -this.sx * (Math.PI / 2), dt);
+        if (arrived) c.faceYaw(-this.sx * (Math.PI / 2), dt);
         c.ready = arrived;
       }
     } else {
       for (let i = 0; i < this.queue.length; i++) {
         const c = this.queue[i];
         this.slot(i, _p);
-        // 울타리 뒤 길로 와서 자기 자리 앞에서 꺾어 들어온다(cfg.via: 그 길에 오기 전에 거치는 자리)
+        // 울타리 뒤 길로 와서 자기 자리 앞에서 꺾어 들어온다
         if (!c.entered) {
-          if (c.steps && c.steps.length) {
-            if (c.moveToward(c.steps[0][0], c.steps[0][1], dt)) c.steps.shift();
-          } else if (c.moveToward(_p.x, cfg.approachZ, dt)) c.entered = true;
+          if (c.moveToward(_p.x, cfg.approachZ, dt)) c.entered = true;
           c.ready = false;
         } else {
           const arrived = c.moveToward(_p.x, _p.z, dt);
-          if (arrived) c.faceYaw(cfg.queue.face !== undefined ? cfg.queue.face : -this.sx * (Math.PI / 2), dt);
+          if (arrived) c.faceYaw(-this.sx * (Math.PI / 2), dt);
           c.ready = arrived;
         }
         // 미식가의 인내심은 자리에 서서 그릇을 다 받을 때까지 줄어든다.
@@ -436,16 +359,12 @@ export class Shop {
       }
     }
 
-    // 오래 기다린 미식가는 받은 그릇만 계산한다. 한 그릇도 못 받았으면 돌아간다.
+    // 오래 기다린 미식가는 돌아간다.
     const G = cfg.gourmet;
     if (G) {
       for (let i = this.queue.length - 1; i >= 0; i--) {
         const c = this.queue[i];
         if (!c.gourmet || c.got >= c.want || c.waitT <= G.patience) continue;
-        if (c.got > 0) {
-          c.want = c.got;
-          continue;
-        }
         this.queue.splice(i, 1);
         if (this.serving === c) this.serving = null;
         c.missed = true;
@@ -504,7 +423,7 @@ export class Shop {
         if (cur.buyT <= 0) {
           cur.basket.add(this.stacks[cur.kind].take(), { dur: 0.28, arc: 0.6 });
           cur.got++;
-          cur.buyT = cfg.windows ? 0.17 / this.windows() : 0.17;
+          cur.buyT = 0.17;
           g.audio.pop(cur.root.position.x, cur.root.position.z);
         }
       } else {
@@ -512,7 +431,7 @@ export class Shop {
         if (this.addExtra(cur)) cur.payT = -0.17;
         cur.payT += dt;
         // 돈 자리가 가득 차면 다 집은 손님이 카운터에서 기다린다(payable)
-        if (cur.payT > 0.3 && this.payable(cur.kind)) {
+        if (cur.payT > 0.3 && this.payable()) {
           this.pay(cur);
           this.queue.splice(this.queue.indexOf(cur), 1);
           this.serving = null;
@@ -555,19 +474,6 @@ export class Shop {
           c.avatar.dispose();
           this.leaving.splice(i, 1);
         }
-      }
-    }
-
-    // 합친 '+$'(floatMerge): 시계가 다 되면 가판 위에 한 번
-    if (this.floatT > 0) {
-      this.floatT -= dt;
-      if (this.floatT <= 0 && this.floatSum > 0) {
-        _p.copy(cfg.model.root.position);
-        _p.y += 2.4;
-        g.ui.floatText(_p, `+$${this.floatSum.toLocaleString('en-US')}${this.floatGold ? ' 황금!' : ''}`, this.floatGold ? 'money tip big' : this.floatTip ? 'money tip' : 'money');
-        this.floatSum = 0;
-        this.floatGold = false;
-        this.floatTip = false;
       }
     }
 
@@ -623,14 +529,14 @@ export class Shop {
         if (c.buyT <= 0 && this.inStock(c.kind)) {
           c.basket.add(this.stacks[c.kind].take(), { dur: 0.28, arc: 0.6 });
           c.got++;
-          c.buyT = this.cfg.windows ? (0.17 * this.lanes) / this.windows() : 0.17 * this.lanes;
+          c.buyT = 0.17 * this.lanes;
           g.audio.pop(c.root.position.x, c.root.position.z);
         }
         continue;
       }
       if (this.addExtra(c)) c.payT = -0.17 * this.lanes;
       c.payT += dt;
-      if (c.payT <= 0.3 || !this.payable(c.kind)) continue;
+      if (c.payT <= 0.3 || !this.payable()) continue;
       this.pay(c);
       this.queue.splice(i, 1);
       c.path = this.lanePath(c);
@@ -643,9 +549,9 @@ export class Shop {
 
   // 계산할 수 있나: 이 가게의 돈 자리가 가득 찼으면(cash.js CashPile.full, 자리 비움 동안의 금고도 같다) 아니다. 그동안 다 집은 손님은
   // 카운터에서 기다리고 뒤 손님도 못 받는다(가득 차면 선다는 게임의 문법). 돈을 주우면(또는 돌아오면) 바로 다시 계산한다
-  payable(kind = this.kind) {
+  payable() {
     const cash = this.cfg.cash;
-    return !cash || !(this.cfg.manualCash?.(kind) ? cash.manualFull : cash.full);
+    return !cash || !cash.full;
   }
 
   pay(c) {
@@ -656,9 +562,8 @@ export class Shop {
     // 덮밥 손님이 더 집은 덮밥(바구니 맨 위)은 값만 낸다: 우연 팁은 제 몫(구이)에만 붙는다
     const extra = c.extra && bills.length ? bills[bills.length - 1] : 0;
     if (c.gourmet) {
-      // 미식가는 늘 정해진 팁을 얹는다(우연 팁은 없다). 기다리다 받은 그릇만 계산하면 팁도 받은 몫만큼이다
-      const part = c.asked > c.want ? c.want / c.asked : 1;
-      const tip = part < 1 ? Math.max(5, Math.round((cfg.gourmet.tip * part) / 5) * 5) : cfg.gourmet.tip;
+      // 미식가는 늘 정해진 팁을 얹는다(우연 팁은 없다)
+      const tip = cfg.gourmet.tip;
       bills.push(tip);
       total += tip;
       c.tip = tip;
@@ -670,17 +575,10 @@ export class Shop {
     }
     _p.copy(c.root.position);
     _p.y += 1.2;
-    const manual = cfg.manualCash?.(c.kind);
-    bills.forEach((v, i) => cfg.cash.addBill(v, _p, i * 0.06, false, manual));
+    bills.forEach((v, i) => cfg.cash.addBill(v, _p, i * 0.06));
     _p.y += 1.0;
     const gold = c.basket.items.some((m) => m.userData.gold);
-    if (cfg.floatMerge) {
-      // 면마다 floatMerge초에 한 번만 띄운다(손님이 몰리는 파티 가판: update가 모은 돈을 띄운다)
-      this.floatSum += total;
-      this.floatGold = this.floatGold || gold;
-      this.floatTip = this.floatTip || !!c.tip;
-      if (this.floatT <= 0) this.floatT = cfg.floatMerge;
-    } else g.ui.floatText(_p, `+$${total.toLocaleString('en-US')}${gold ? ' 황금!' : ''}`, gold ? 'money tip big' : c.tip ? 'money tip' : 'money');
+    g.ui.floatText(_p, `+$${total.toLocaleString('en-US')}${gold ? ' 황금!' : ''}`, gold ? 'money tip big' : c.tip ? 'money tip' : 'money');
     g.audio.coin(c.root.position.x, c.root.position.z);
     if (gold) g.audio.sparkle();
     // 매출은 game 한 곳으로 모은다(분당 매출 표시가 같은 기록을 읽는다)

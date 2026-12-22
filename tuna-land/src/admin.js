@@ -1,4 +1,4 @@
-import { FEST, LAYOUT, MARKET, NATION, PARTY, STAGES } from './config.js';
+import { LAYOUT, MARKET, STAGES } from './config.js';
 
 // 비밀번호는 빌드에 그대로 들어 있다: 보안이 아니라 실수로 들어가지 않게 막는 문이다
 const PASSWORD = '0512';
@@ -6,9 +6,7 @@ const SPAWNS = {
   1: LAYOUT.playerStart,
   2: [MARKET.sushi.spot.x, MARKET.sushi.spot.z + 1.5],
   3: [-26, -1.6],
-  4: PARTY.showcase,
-  5: NATION.hub,
-  6: FEST.hub,
+  4: [-7.5, -4.6],
 };
 
 // 저장된 캠프가 이미 열려 있으면 고른 단계를 들고 한 번 새로고침해 빈 연습 판에서 시작한다
@@ -80,7 +78,8 @@ export function initAdmin({ canOpen, onSelect }) {
     if (canOpen()) button.focus();
   });
   document.getElementById('btn-admin-close').addEventListener('click', () => dialog.close());
-  login.addEventListener('submit', (e) => {
+  // 폼 전송을 막는 액자(iframe) 안에서도 되도록 확인 단추의 누름에서 살핀다(엔터도 이 단추를 누른다)
+  login.querySelector('[type=submit]').addEventListener('click', (e) => {
     e.preventDefault();
     if (password.value !== PASSWORD) {
       error.hidden = false;

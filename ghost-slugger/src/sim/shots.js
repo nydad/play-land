@@ -1,5 +1,5 @@
 // Projectiles (both sides) and ground hazards.
-import { swoop } from './yagwang.js'
+import { swoop, sweepShot } from './yagwang.js'
 import { crackTarget, meetReturn } from './duel.js'
 import { beadStep, brassStep, guardStep } from './folk.js'
 import { inMark, pillarLive, SHOT_DEPTH } from './marks.js'
@@ -34,7 +34,7 @@ export function updateShots(w, edt, dt) {
       s.vy = dy * speed
       s.vz = 0
     } else if (s.homing && s.owner === 'p') {
-      const t = w.nearest(s.x, s.y, s.hits, 260)
+      const t = w.nearest(s.x, s.y, s.hits, 260, !s.reflected)
       if (t) {
         const dx = t.x - s.x,
           dy = t.y - s.y,
@@ -87,6 +87,8 @@ export function updateShots(w, edt, dt) {
     if (s.owner === 'p') {
       for (const e of w.enemies) {
         if (!w.targetable(e) || s.hits.has(e)) continue
+        // a charm's shot passes a loaded ghost by: it has done all it can there
+        if (e.loaded && (s.charm || s.loads)) continue
         if (
           Math.abs(e.x - s.x) < bodyW(e) + s.r &&
           Math.abs(e.y - s.y) < 12 &&
@@ -113,6 +115,8 @@ export function updateShots(w, edt, dt) {
             color: s.color,
             breaks: s.reflected,
             school: s.reflected ? null : s.school,
+            charm: s.reflected ? false : s.charm,
+            loads: s.loads,
           })
           if (s.reflected) {
             if (s.kind === 'yagwang') w.run.count('thiefHits')
@@ -232,7 +236,11 @@ export function updateHazards(w, dt) {
     h.t += clock
     if (h.t >= h.life) {
       if (h.kind === 'decoy')
-        procs.explode(w, h.x, h.y, 34, h.dmg, '#5ef0ff', { school: h.school, shared: h.shared })
+        procs.explode(w, h.x, h.y, 34, h.dmg, '#5ef0ff', {
+          school: h.school,
+          shared: h.shared,
+          charm: h.charm,
+        })
       h.gone = true
       continue
     }
@@ -282,7 +290,7 @@ export function updateHazards(w, dt) {
         if (h.tick <= 0) {
           h.tick = 0.25
           for (const e of w.enemies) {
-            if (e.dead) continue
+            if (e.dead || e.loaded) continue
             if (Math.abs(e.x - h.x) < h.r + bodyW(e) && Math.abs(e.y - h.y) < 12 && (e.z || 0) < 40) {
               // A ribbon of fire is a continuous damage zone, even at
               // an edge where several dots share the same coordinate.
@@ -298,8 +306,10 @@ export function updateHazards(w, dt) {
                 stun: 0.1,
                 color: h.color,
                 school: h.school,
+                charm: h.charm,
+                tick: true,
               })
-              if (h.kind === 'flame') procs.burn(w, e, h.dps * 0.6, 2)
+              if (h.kind === 'flame') procs.burn(w, e, h.dps * 0.6, 2, h.charm)
             }
           }
         }
@@ -318,7 +328,7 @@ export function updateHazards(w, dt) {
         }
         for (const s of w.shots)
           if (s.owner !== 'p' && Math.abs(s.x - h.x) < 30 && Math.abs(s.y - h.y) < (h.twin ? 40 : 30))
-            s.gone = true
+            sweepShot(w, s)
         const out = h.dir > 0 ? h.x > w.roomR + 60 : h.x < w.roomL - 60
         if (out) {
           if (h.pass < h.passes) {

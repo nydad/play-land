@@ -1,10 +1,7 @@
 // 3단계 참치 왕국: 박람회 뒤 '참치 왕국' 패드(보통 패드, 장난 창은 뺐다) → 왕국,
 // 섬 사슬(정어리 → 가두리 → 해체 → 오마카세), 일손·제자리 업그레이드, 왕실 행차(만족·놓침), 대관식과 3단계 완성 카드,
 // 저장·불러오기, 옛 판에서 장난 창을 본 저장
-import { UNLOCKS, ECON, KINGDOM, STAGE3_IDS, LAST_STEP2, STAGE_READY } from '../../src/config.js';
-
-// 4단계가 다 지어졌나(갈래 B가 끝내기 전에는 대관식 뒤에 4단계 문이 뜨지 않는다)
-const READY4 = !!STAGE_READY[4];
+import { UNLOCKS, ECON, KINGDOM, STAGE3_IDS, STAGE_PADS, STEPS, LAST_STEP2 } from '../../src/config.js';
 
 export const title = 'Y. 3단계 참치 왕국';
 
@@ -39,14 +36,12 @@ export default async function ({ open, check }) {
         at: [kp.x, kp.z],
         cost: kp.def.cost,
         total: g.unlockTotal(),
-        // 3단계까지의 해금 수(4·5단계는 대관식·거인 잔치 뒤에 더한다)
-        all: g.pads.filter((p) => p.def.step <= g.padById.get('coronation').def.step).length,
         money: g.money,
         goal: document.getElementById('goal-text').textContent,
       };
     });
-    check('Y1: 박람회 뒤 2단계를 다 사면 21차례이고 시장 동쪽 끝에 "참치 왕국" 보통 패드가 뜬다(값이 있다, 장난 패드는 없다)', door.step === LAST_STEP2 + 1 && door.kingdomPad && door.cost > 0, JSON.stringify(door));
-    check('Y1: 박람회 뒤 해금 칩의 전체는 3단계까지의 해금(4·5단계는 그 앞 단계 끝 뒤에 더한다)', door.total === door.all, JSON.stringify(door));
+    check('Y1: 박람회 뒤 2단계를 다 사면 3단계 첫 차례이고 시장 동쪽 끝에 "참치 왕국" 보통 패드가 뜬다(값이 있다, 장난 패드는 없다)', door.step === LAST_STEP2 + 1 && door.kingdomPad && door.cost > 0, JSON.stringify(door));
+    check('Y1: 박람회 뒤 해금 칩의 전체는 3단계까지의 패드 수(4단계는 대관식 뒤에 더한다)', door.total === STAGE_PADS[1] + STAGE_PADS[2] + STAGE_PADS[3], JSON.stringify(door));
     // 섬은 왕국을 열 때 솟는다: 그 전의 지도(땅·구운 거리장·참치 서쪽 구역·넷째 얼음 덩어리·걸을 곳·화면 서쪽 끝)에는 섬이 없다
     const mapAt = () =>
       page.evaluate(() => {
@@ -107,6 +102,7 @@ export default async function ({ open, check }) {
         cost: kp.def.cost,
         step: g.stepNow(),
         vis: g.pads.filter((p) => p.visible && !p.done).map((p) => p.def.id).sort(),
+        promoted: g.promoted('market'),
         bridge: g.walkable(-17, -1.6, 0.38) && g.walkable(-10.0, -1.6, 0.38),
         island: g.walkable(-29, -2, 0.38),
         gapClosedBefore: !g.walkable(-10, 1.6, 0.38),
@@ -114,8 +110,9 @@ export default async function ({ open, check }) {
       };
     });
     check('Y1: "참치 왕국" 패드에 멈춰 서면 값을 내고 왕국이 열린다(게임은 멈추지 않는다)', opened.kingdom && opened.paid >= opened.cost && !opened.paused, JSON.stringify(opened));
-    // 22차례에는 규칙 6의 시장 조 승진(promo2: 왕국을 연 뒤에 뜬다)도 같이 뜬다
-    check('Y1: 다리로 캠프 서쪽 울타리에서 섬까지 걸어가고(다리 밖 울타리는 그대로), 22차례 패드(정어리 그물·가두리 1호·시장 조 승진)가 뜬다', opened.bridge && opened.island && opened.gapClosedBefore && opened.step === LAST_STEP2 + 2 && opened.vis.join() === 'pen,promo2,sardine', JSON.stringify(opened));
+    // 시장 조 승진(promo2)은 왕국에 묶여 같이 온다
+    const isleFirst = STEPS[LAST_STEP2 + 1];
+    check(`Y1: 다리로 캠프 서쪽 울타리에서 섬까지 걸어가고(다리 밖 울타리는 그대로), 다음 차례 패드(${isleFirst.join('·')})가 뜨고 시장 조가 같이 승진한다`, opened.bridge && opened.island && opened.gapClosedBefore && opened.step === LAST_STEP2 + 2 && opened.vis.join() === [...isleFirst].sort().join() && opened.promoted, JSON.stringify(opened));
     // 연 순간(0.5초 뒤): 섬은 켜졌고 솟는 중이다. 다리·마루·새 패드는 섬이 다 솟은 뒤에 차례로 선다
     const rising = await mapAt();
     check(
@@ -127,7 +124,7 @@ export default async function ({ open, check }) {
     const up = await mapAt();
     check(
       'Y1: 섬이 다 솟으면 구운 거리장도 땅이고, 넷째 얼음 덩어리는 (-17, -6.2)로 떠밀려 갔고, 다리·마루가 서고 새 패드가 다 튀어나왔다(봇 길찾기 격자도 섬까지)',
-      up.baked < -5 && up.berg.join() === '-17,-6.2' && up.bridge === true && up.floor === true && up.padScale.length === 3 && up.padScale.every((s) => s > 0.95) && (up.navX0 === null || up.navX0 < -38),
+      up.baked < -5 && up.berg.join() === '-17,-6.2' && up.bridge === true && up.floor === true && up.padScale.length === isleFirst.length && up.padScale.every((s) => s > 0.95) && (up.navX0 === null || up.navX0 < -38),
       JSON.stringify(up),
     );
     check('Y1: 왕국을 열면 알림 제목이 "3단계: 참치 왕국!"(아랫줄은 그대로 할 일)', !!opened.toast && opened.toast[0] === '3단계: 참치 왕국!' && !!opened.toast[1], JSON.stringify(opened.toast));
@@ -304,7 +301,7 @@ export default async function ({ open, check }) {
       const speed0 = g.player.speedMult;
       const plasma0 = g.lines.map((l) => l.laser.plasma || 1);
       for (const id of ['sardine', 'pen', 'omakase', 'dogsled', 'cutter', 'pen2', 'goldnet', 'feeder', 'palace', 'boat']) g.unlock(id, false);
-      // 첫 고래가 23차례 뒤로 앞당겨져 이 판에서도 온다(왕실 행차를 붙잡는다): 이 블록은 왕국 일손만 본다
+      // 첫 고래가 섬 첫 차례 뒤로 앞당겨져 이 판에서도 온다(왕실 행차를 붙잡는다): 이 블록은 왕국 일손만 본다
       if (g.whale) g.whale.t = 1e9;
       const KD = g.kingdom;
       // 플레이어는 캠프에 둔다: 섬은 일손이 돌린다
@@ -358,10 +355,9 @@ export default async function ({ open, check }) {
     check('Y3: 먹이 일꾼은 12마리씩 걸음 4.2로 나르고, 먹이 칸이 8칸 이상 빈 가두리로만 간다(7칸이면 쉰다)', feed.carry === ECON.kingdom.feeder.carry && feed.carry === 12 && feed.speed === ECON.kingdom.feeder.speed && feed.none === null && feed.jobPen === 1, JSON.stringify(feed));
     const plasma = await page.evaluate(() => {
       const g = window.tunaDock.game;
-      g.unlock('plasma', false);
       return g.lines.map((l) => l.laser.plasma);
     });
-    check('Y3: 플라즈마 레이저: 레이저 셋이 1.5배', plasma.length === 3 && plasma.every((v) => v === ECON.kingdom.laserMult), JSON.stringify(plasma));
+    check('Y3: 플라즈마 레이저: 황금 그물을 사면 같이 와서 레이저 셋이 1.5배', ups.plasma0.every((v) => v === 1) && plasma.length === 3 && plasma.every((v) => v === ECON.kingdom.laserMult), JSON.stringify(plasma));
     // 왕실 행차: 플레이어가 임금님 발판에 서 있어야 대뱃살이 왕에게 간다. 캠프에 있으면 장인이 썰어도 접시는 카운터로 가고 왕은 기다린다.
     // 섬에서는 안내 띠·화살표가 임금님 발판을 가리키고(대왕 참치 안내보다 먼저), 발판에 서면 카운터의 대뱃살과 갓 썬 것이 왕에게 가서
     // 다 받으면 왕실 만족이 한 번 오른다
@@ -576,15 +572,12 @@ export default async function ({ open, check }) {
       const gs = G ? G.state : null;
       if (G) G.state = 'off';
       window.tunaDock.teleport(0.4, 0.1);
-      // 대관식 뒤에는 4단계 문(참치 파티 패드)이 뜨고 안내 띠가 그쪽을 가리킨다. 그다음 4~6단계까지 다 지은 판으로 잰다
-      const door4 = g.padById.get('partygate').visible && !g.padById.get('partygate').done;
+      // 대관식 뒤에는 4단계 문(출항 패드)이 뜨고 안내 띠가 그쪽을 가리킨다. 그다음 4단계까지 다 지은 판으로 잰다
+      const door4 = g.padById.get('seagate').visible && !g.padById.get('seagate').done;
       g.money = 0;
       const next4 = read().text;
       for (const p of g.pads) if (!g.unlocked.has(p.def.id)) g.unlock(p.def.id, false);
-      for (const n of [4, 5, 6]) g.lateSeen[n] = true;
-      // 4~6단계 모듈의 첫 안내(파티 pt1·pt2, 페스티벌 ft1~ft3: 손님에게 처음 낸 판에서 끝난다)도 끝낸 것으로: 다 지은 판으로 건너뛴 이 판은
-      // 연회 손님이 0명이라(대연회 조건 60명을 채운 진짜 판과 달리) '모둠을 연회 차림대에 놓아요'가 강화·매출 줄 앞에 선다
-      for (const k of ['pt1', 'pt2', 'ft1', 'ft2', 'ft3']) g.firsts.add(k);
+      g.lateSeen[4] = true;
       const mp = g.mastery.cheapest();
       g.money = 0;
       const poor = read();
@@ -599,8 +592,8 @@ export default async function ({ open, check }) {
       return { door4, next4, poor, rich, idle, want: mp ? `${mp.track.name} Lv.${mp.level + 1}` : null, at: mp ? [mp.x, mp.z] : null, all: g.allBuilt() };
     });
     check(
-      'Y3: 대관식 뒤 안내 띠는 4단계 문(참치 파티)을 가리키고, 6단계까지 다 지은 뒤 강화할 돈이 있으면 "강화할 수 있어요 · 이름 Lv.n"(가만히 서 있으면 화살표가 그 패드를, 돈이 없으면 "참치랜드 장사 중" 매출 줄)',
-      (READY4 ? post.door4 && /참치 파티/.test(post.next4) : !post.door4) && post.all && !!post.want && post.rich.text === `강화할 수 있어요 · ${post.want}` && /참치랜드 장사 중/.test(post.poor.text) && post.idle.arrow && Math.hypot(post.idle.ax - post.at[0], post.idle.az - post.at[1]) < 0.01,
+      'Y3: 대관식 뒤 안내 띠는 4단계 문(출항)을 가리키고, 4단계까지 다 지은 뒤 강화할 돈이 있으면 "강화할 수 있어요 · 이름 Lv.n"(가만히 서 있으면 화살표가 그 패드를, 돈이 없으면 "참치랜드 장사 중" 매출 줄)',
+      post.door4 && /출항/.test(post.next4) && post.all && !!post.want && post.rich.text === `강화할 수 있어요 · ${post.want}` && /참치랜드 장사 중/.test(post.poor.text) && post.idle.arrow && Math.hypot(post.idle.ax - post.at[0], post.idle.az - post.at[1]) < 0.01,
       JSON.stringify(post),
     );
     // 대관식을 연 판은 불러와도 왕관을 쓴 채로 선다
@@ -681,7 +674,7 @@ export default async function ({ open, check }) {
     check('Y4: 나르던 정어리(먹이 일꾼 품·그물 속)는 저장하면 상자로 접혀 상자 상한 위로도 그대로 돌아오고, 그물 속 정어리는 잡은 수에 센다', w.box > ECON.kingdom.boxCap && back.box === w.box && back.feeder === 0 && back.sardines === w.sardines, JSON.stringify({ back, w }));
     check('Y4: 콘솔 에러 없음(불러온 판)', b.errors.length === 0, b.errors.slice(0, 3).join(' | '));
     await b.ctx.close();
-    // 옛 판에서 장난 창('뻥이야 · 아직 없음' 또는 '3단계는 공짜야!')을 본 저장(firsts stage3)도 그대로 이어진다: 21차례 '참치 왕국'
+    // 옛 판에서 장난 창('뻥이야 · 아직 없음' 또는 '3단계는 공짜야!')을 본 저장(firsts stage3)도 그대로 이어진다: 3단계 첫 차례 '참치 왕국'
     // 보통 패드가 뜨고 '3단계가 열렸어요!'를 한 번 알리며 화살표가 패드를 잠깐 가리킨다. 패드를 사면 열린다
     const old = { ...saved.d, unlocked: saved.d.unlocked.filter((id) => !STAGE3_IDS_LIST.includes(id)), kingdom: undefined, firsts: [...saved.d.firsts.filter((k) => k !== 'goal3' && k !== 'stage3pad' && k !== 'stage3back'), 'stage3'] };
     const c = await open('?nosave&nofx&fixed', `window.claude = { hot: { data: { save: ${JSON.stringify(old)} } } };`);
@@ -732,8 +725,8 @@ export default async function ({ open, check }) {
       const col0 = g.stats.collected;
       const ids = ['sardine', 'pen', 'omakase', 'dogsled', 'cutter', 'pen2', 'royal', 'feeder', 'goldnet', 'palace', 'plasma', 'boat', 'goldpen'];
       for (const id of ids) g.unlock(id, false);
-      // 왕실 등급 넷은 사는 순간처럼(튀어나오고 지폐가 금고로)
-      for (const id of ['royalstand', 'royaldiner', 'royalsushi', 'royalport']) g.unlock(id, true);
+      // 왕실 등급 넷은 왕실 단골(royalport) 하나로 사는 순간처럼(튀어나오고 지폐가 금고로)
+      g.unlock('royalport', true);
       const paidIn = g.money - m0;
       const collected = g.stats.collected - col0;
       const after = prices();
@@ -1053,37 +1046,35 @@ export default async function ({ open, check }) {
       const saved = g.serialize().firsts.includes('tier3');
       window.__toasts.length = 0;
       for (const id of ['royalport', 'dogsled']) g.unlock(id, false);
-      g.unlock('pen2', true);
       g.unlock('cutter', true);
       g.unlock('royal', false);
-      g.unlock('boat', false);
-      g.unlock('feeder', true);
+      g.unlock('boat', true);
       const sub = (title) => (window.__toasts.find((x) => x[0] === title) || [null, null])[1];
-      return { rec, goalPad, tier: tier.length, tierSub: tier.length ? tier[0][1] : null, again, saved, pen2: sub('가두리 2호 완료!'), cutter: sub('해체 장인 완료!'), feeder: sub('먹이 일꾼 완료!') };
+      return { rec, goalPad, tier: tier.length, tierSub: tier.length ? tier[0][1] : null, again, saved, cutter: sub('해체 장인 완료!'), boat: sub('정어리 배 완료!'), titles: window.__toasts.map((x) => x[0]), pen2: !!g.kingdom.pens[1], feeder: !!g.kingdom.feeder };
     });
     check('Y7: 띠가 처음 왕실 등급(왕실 항구)을 권하면 한 번 "옛 가게도 왕실 가게로! / 임금님 단골이 돼요 · 가게 곁 왕실 패드를 밟아요"(firsts tier3, 저장된다)', subs.rec === 'royalport' && subs.goalPad === 'royalport' && subs.tier === 1 && subs.again === 1 && subs.tierSub === '임금님 단골이 돼요 · 가게 곁 왕실 패드를 밟아요' && subs.saved, JSON.stringify(subs));
     check(
-      'Y7: 섬 일손 해금 알림: 가두리 2호 "새 가두리에도 정어리를 놓아요", 해체 장인 "장인이 대뱃살을 썰어요 · 가두리 먹이만 챙겨요", 먹이 일꾼(정어리 배 뒤) "일꾼이 가두리를 먹여요 · 섬 일이 저절로 돌아요"',
-      subs.pen2 === '새 가두리에도 정어리를 놓아요' && subs.cutter === '장인이 대뱃살을 썰어요 · 가두리 먹이만 챙겨요' && subs.feeder === '일꾼이 가두리를 먹여요 · 섬 일이 저절로 돌아요',
+      'Y7: 섬 일손 해금 알림: 해체 장인(가두리 2호와 같이) "장인이 대뱃살을 썰어요 · 새 가두리도 먹여요", 정어리 배(먹이 일꾼과 같이) "일꾼이 가두리를 먹여요 · 섬 일이 저절로 돌아요". 같이 온 것의 알림은 따로 없다',
+      subs.cutter === '장인이 대뱃살을 썰어요 · 새 가두리도 먹여요' && subs.boat === '일꾼이 가두리를 먹여요 · 섬 일이 저절로 돌아요' && subs.pen2 && subs.feeder && !subs.titles.some((t) => /가두리 2호|먹이 일꾼/.test(t)),
       JSON.stringify(subs),
     );
-    // 섬 광장의 멀리 다는 추천 이름표: 보통 섬 패드(26마디 추천 황금 가두리)는 달고, 대관식 패드는 뜬 순간(화살표가 가리키는 동안)과 지금 살 수 있을 때만
+    // 섬 광장의 멀리 다는 추천 이름표: 보통 섬 패드(추천이 황금 가두리일 때)는 달고, 대관식 패드는 뜬 순간(화살표가 가리키는 동안)과 지금 살 수 있을 때만
     const labels = await page.evaluate(() => {
       const T = window.tunaDock;
       const g = T.game;
       const R = g.kingdom.royal;
       R.t = 1e9;
-      for (const id of ['goldnet', 'royalsushi']) g.unlock(id, false);
+      g.unlock('goldnet', false);
       const read = (x, z) => {
         T.teleport(x, z);
         g.simulate(1 / 30);
         const rp = g.recPad();
         return { rec: rp ? rp.def.id : null, label: g.recLabel ? g.recLabel.def.id : null, name: g.namePad ? g.namePad.def.id : null, onScreen: rp ? g.onScreen(rp.x, rp.z) : null };
       };
-      // 추천 패드(26마디 황금 가두리)를 화면 위쪽에 두는 자리(그 패드 남쪽 3.6, 서쪽 1.5: 화면은 북쪽을 본다)
+      // 추천 패드(황금 가두리)를 화면 위쪽에 두는 자리(그 패드 남쪽 3.6, 서쪽 1.5: 화면은 북쪽을 본다)
       const rp0 = g.recPad();
       const palace = read(rp0.x - 1.5, rp0.z + 3.6);
-      for (const p of g.pads) if (p.def.step < g.padById.get('coronation').def.step && p.def.step > 21 && !g.unlocked.has(p.def.id)) g.unlock(p.def.id, false);
+      for (const p of g.pads) if (p.def.step < g.padById.get('coronation').def.step && p.def.step > g.padById.get('kingdom').def.step && !g.unlocked.has(p.def.id)) g.unlock(p.def.id, false);
       g.peekUntil = -1;
       const coroLocked = read(-30.5, 0.3);
       g.peekUntil = g.stats.time + 4;
@@ -1102,7 +1093,7 @@ export default async function ({ open, check }) {
       return { palace, coroLocked, coroPeek, coroBuy };
     });
     check(
-      'Y7: 섬 패드의 추천 이름표를 멀리서 단다(26마디 추천: 황금 가두리). 대관식 패드는 조건이 남으면 달지 않고, 뜬 순간(화살표가 가리키는 동안)과 살 수 있을 때만 단다',
+      'Y7: 섬 패드의 추천 이름표를 멀리서 단다(추천: 황금 가두리). 대관식 패드는 조건이 남으면 달지 않고, 뜬 순간(화살표가 가리키는 동안)과 살 수 있을 때만 단다',
       labels.palace.rec === 'goldpen' && labels.palace.label === labels.palace.rec && labels.coroLocked.rec === 'coronation' && labels.coroLocked.label === null && labels.coroPeek.label === 'coronation' && labels.coroBuy.label === 'coronation',
       JSON.stringify(labels),
     );

@@ -1,17 +1,16 @@
 // 해금표(마디 공개) 정적 검사. 브라우저 없이 config.js만 읽는다: node tests/tree.mjs
 // - 이름이 겹치지 않고 requires가 있는 이름만 가리킨다, 그래프에 고리가 없고 배열 순서가 위상 순서다
-// - 마디: 1부터 빈틈없이, 한 마디에 1~3개, requires는 앞 마디에만 기댄다, 단계 끝(축제·박람회)은 마지막 마디에 혼자
+// - 마디: 1부터 빈틈없이, 한 마디에 패드 1~3개, requires는 앞 마디(묶인 것은 제 host까지)에만 기댄다, 단계 끝(축제·박람회)은 마지막 마디에 혼자
 // - LEGACY_REQUIRES는 옛 17개를 옛 표 그대로 담는다. 옛 규칙으로 산 판(v2)은 지금 설비가 기대는 것도 다 갖고 있다
 // - 한 마디 안의 패드(바닥에 함께 뜨는 것)끼리 겹치지 않는다
 // - 패드는 그 마디가 열릴 때 있는 바닥 안에 있다(울타리 선에 가장자리가 닿는 것은 된다)
 // - 강화 패드: 값 표, 해금표 밖, 함께 뜰 수 있는 해금 패드·서로와 겹치지 않고, 뜰 때 있는 바닥 위, 걸어 다니는 칸·설비 위가 아니다
-// - 3단계 참치 왕국: 문(참치 왕국 패드)은 21차례에 혼자·시장 바닥의 보통 패드, 섬 패드는 섬 마루 위, 대관식은 마지막 차례에 혼자·조건, 제자리 업그레이드는 캠프 바닥
-// - 4~6단계(참치 파티·참치 나라·참치 페스티벌): 단계 여섯, 마디 29~52 표, 문·끝·사건·등급·강화 줄·
-//   새 물건 종류(계약 이름), 단계마다 합, 옛 4·5단계 id(OLD_STAGE45)가 새 표의 이름과 안 엇갈린다(고래 감개·금빛 작살대·금빛 다리만 같은 이름)
-import { UNLOCKS, LEGACY_REQUIRES, CAMP, ORDER_STATION, ECON, MARKET, HARBOR, HARPOONS, KINGDOM, ISLAND, ISLAND_SHIFT, FISH_ZONES, ICEBERGS, terrainSdf, landSdf, setIsland, islandOn, STAGE2_IDS, STAGE3_IDS, STEPS, LAST_STEP1, LAST_STEP2, LAST_STEP3, MASTERY, masteryCost, ZONES, KITCHEN, LINES, TABLES, HEAP_PAD, STAGES, STAGE_IDS, LAST_STEP, PARTY, NATION, FEST, OLD_STAGE45, TIERS, RECOMMEND, stageOf, trackCost } from '../src/config.js';
-import { STAGE3_LAST, RETIRED_PARTY } from '../src/config/stage4.js';
-import { STAGE4_LAST, RETIRED_NATION } from '../src/config/stage5.js';
-import { STAGE5_LAST, RETIRED_FEST } from '../src/config/stage6.js';
+// - 3단계 참치 왕국: 문(참치 왕국 패드)은 18차례에 혼자·시장 바닥의 보통 패드, 섬 패드는 섬 마루 위, 대관식은 마지막 차례에 혼자·조건, 제자리 업그레이드는 캠프 바닥
+// - 4단계(참치랜드): 단계 넷, 마디 24~28 표, 문·끝·조건, 놀아서 여는 해금(by: 'play'), 등급·강화 줄, 단계마다 합,
+//   지금은 없는 단계의 굳은 표(config/oldlate.js)가 지금 해금표의 이름과 안 엇갈린다
+import { UNLOCKS, LEGACY_REQUIRES, CAMP, ORDER_STATION, ECON, MARKET, HARBOR, HARPOONS, KINGDOM, ISLAND, ISLAND_SHIFT, FISH_ZONES, ICEBERGS, terrainSdf, landSdf, setIsland, islandOn, STAGE2_IDS, STAGE3_IDS, STEPS, LAST_STEP1, LAST_STEP2, LAST_STEP3, MASTERY, masteryCost, ZONES, KITCHEN, LINES, TABLES, HEAP_PAD, STAGES, STAGE_IDS, LAST_STEP, PARK, LATE_DOOR, TIERS, RECOMMEND, stageOf, trackCost, BUNDLES, STAGE_PADS } from '../src/config.js';
+import { STAGE3_LAST, LAND_NEEDS } from '../src/config/stage4.js';
+import { OLD_STAGE45, OLD_STAGE456, RETIRED } from '../src/config/oldlate.js';
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -62,28 +61,51 @@ const notTopo = [];
 }
 // 배열 순서가 위상 순서면 고리가 있을 수 없다
 check('배열 순서가 위상 순서다(그래프에 고리가 없다)', notTopo.length === 0, notTopo.join(', '));
-// 1단계(축제까지)는 규칙 4 그대로 26개다. 2단계 수는 줄기마다 늘어서(규칙 5: 덮밥 일꾼·회전 초밥, 항구 등) 표에서 센다
+// 해금 id의 수는 단계마다 정해져 있다(저장이 이 id들로 적힌다). 패드 수는 묶음(in)을 뺀 것이다
 const S1_COUNT = STAGE_IDS[1].size;
 const HARBOR_IDS = ['harbor', 'packer', 'ship', 'packhand', 'crane'];
-// 규칙 6: 시장 조 승진(promo2)이 22마디에 끼었다
-const KINGDOM_IDS = ['kingdom', 'sardine', 'pen', 'promo2', 'omakase', 'dogsled', 'royalport', 'cutter', 'pen2', 'royal', 'boat', 'goldnet', 'royalsushi', 'goldpen', 'plasma', 'royalstand', 'feeder', 'palace', 'royaldiner', 'coronation'];
+const KINGDOM_IDS = ['kingdom', 'promo2', 'sardine', 'pen', 'omakase', 'dogsled', 'royalport', 'royalsushi', 'royalstand', 'royaldiner', 'cutter', 'pen2', 'royal', 'palace', 'boat', 'feeder', 'goldnet', 'plasma', 'goldpen', 'coronation'];
+// 패드 하나에 묶여 같이 오는 해금(5.0: 패드 67개를 43개로 줄였다)
+const WANT_BUNDLES = {
+  expand1: ['tableB'], lineB: ['armB'], skewerB: ['flags'], cook: ['server', 'sled2'], pot: ['turbo', 'recipe'],
+  sushi: ['prep', 'bowl'], chef: ['sauce'], lineC: ['hauler', 'worker3'], harpoon2: ['twin'], harbor: ['packer'], ship: ['packhand'], crane: ['promo1'],
+  kingdom: ['promo2'], royalport: ['royalsushi', 'royalstand', 'royaldiner'], cutter: ['pen2'], royal: ['palace'], boat: ['feeder'], goldnet: ['plasma'],
+};
 // 3단계 왕실 등급(royal.js): 1·2단계 설비가 그 자리에서 올라간다. 제자리 업그레이드(IN_PLACE3)도 같은 캠프·시장·항구 바닥에 뜬다
 const SUPPLY_IDS = ['royalstand', 'royaldiner', 'royalsushi', 'royalport'];
 const IN_PLACE3 = ['goldnet', 'plasma', 'dogsled'];
 // 규칙 6 승진 패드: 그 일꾼이 일하는 자리 곁(시장 조 승진은 3단계지만 시장 바닥에 뜬다)
 const CREW_PADS = ['promo2'];
 check(
-  `해금이 ${UNLOCKS.length}개다(1단계 ${S1_COUNT} + 2단계 ${STAGE2_IDS.size} + 3단계 ${STAGE3_IDS.size} + 4단계 ${STAGE_IDS[4].size} + 5단계 ${STAGE_IDS[5].size} + 6단계 ${STAGE_IDS[6].size})`,
-  S1_COUNT === 26 && ['bowl', 'belt', ...HARBOR_IDS].every((id) => STAGE2_IDS.has(id)) && STAGE2_IDS.size === 21 && ['hauler', 'promo1'].every((id) => STAGE2_IDS.has(id)) && [...STAGE3_IDS].join() === KINGDOM_IDS.join() && [4, 5, 6].map((n) => STAGE_IDS[n].size).join() === '9,8,6' && UNLOCKS.length === 90,
-  `${UNLOCKS.length} / 2단계 ${[...STAGE2_IDS].join(',')} / 3단계 ${[...STAGE3_IDS].join(',')} / 4단계 ${[...STAGE_IDS[4]].join(',')} / 5단계 ${[...STAGE_IDS[5]].join(',')} / 6단계 ${[...STAGE_IDS[6]].join(',')}`,
+  `해금이 ${UNLOCKS.length}개다(1단계 ${S1_COUNT} + 2단계 ${STAGE2_IDS.size} + 3단계 ${STAGE3_IDS.size} + 4단계 ${STAGE_IDS[4].size})`,
+  S1_COUNT === 26 && ['bowl', 'belt', ...HARBOR_IDS].every((id) => STAGE2_IDS.has(id)) && STAGE2_IDS.size === 21 && ['hauler', 'promo1'].every((id) => STAGE2_IDS.has(id)) && [...STAGE3_IDS].join() === KINGDOM_IDS.join() && STAGE_IDS[4].size === 5 && UNLOCKS.length === 72,
+  `${UNLOCKS.length} / 2단계 ${[...STAGE2_IDS].join(',')} / 3단계 ${[...STAGE3_IDS].join(',')} / 4단계 ${[...STAGE_IDS[4]].join(',')}`,
 );
+// ───── 묶음(in) ─────
+{
+  const kids = UNLOCKS.filter((u) => u.in);
+  check('묶음 표: 정한 host마다 정한 해금이 같이 온다', JSON.stringify(BUNDLES) === JSON.stringify(WANT_BUNDLES), JSON.stringify(BUNDLES));
+  const bad = kids.filter((u) => !byId[u.in] || byId[u.in].in || byId[u.in].by === 'play' || u.step !== byId[u.in].step || u.cost !== 0 || u.needs || !u.name || STEPS.some((s) => s.includes(u.id)) || RECOMMEND.includes(u.id));
+  check('묶인 해금은 패드 있는 host 하나에 붙고, 마디가 host와 같고 값·조건이 없으며, 마디표와 추천에서 빠진다', bad.length === 0, bad.map((u) => u.id).join(','));
+  // host를 사는 순간 몸으로 기대는 것이 다 있어야 같이 선다: 앞 마디의 것 전부 + host + 같은 host의 앞선 묶음
+  const late = [];
+  for (const u of kids) {
+    const have = new Set(UNLOCKS.filter((v) => v.step < u.step).map((v) => v.id).concat(u.in, BUNDLES[u.in].slice(0, BUNDLES[u.in].indexOf(u.id))));
+    for (const r of u.requires) if (!have.has(r)) late.push(`${u.id}→${r}`);
+  }
+  check('묶인 해금은 host를 사는 순간 바로 설 수 있다', late.length === 0, late.join(', '));
+  check('단계마다 패드 수: 1단계 19 · 2단계 12 · 3단계 12 · 4단계 5(놀이기구 셋은 놀아서)', JSON.stringify(STAGE_PADS) === JSON.stringify({ 1: 19, 2: 12, 3: 12, 4: 5 }), JSON.stringify(STAGE_PADS));
+  // 봇·안내 띠가 권하는 차례에 패드 있는 해금이 하나도 빠지지 않는다
+  const miss = UNLOCKS.filter((u) => !u.in && !RECOMMEND.includes(u.id)).map((u) => u.id);
+  check('추천 차례에 패드 있는 해금이 다 있고 겹치지 않는다', miss.length === 0 && new Set(RECOMMEND).size === RECOMMEND.length, miss.join(','));
+}
 // 단계 표(STAGES): 끝·문 id가 있고, 단계 n의 해금은 앞 단계 끝 마디 뒤 ~ 제 끝 마디, stageOf가 그 묶음과 같다
 check(
   '단계 표: 단계마다 끝(finale)이 제 마지막 마디에 혼자, 문(door)이 제 첫 마디에 혼자(2단계부터), 해금 묶음과 stageOf가 맞다',
   STAGES.every((s) => byId[s.finale] && STEPS[LAST_STEP[s.n] - 1].join() === s.finale && (s.n === 1 || (byId[s.door] && byId[s.door].step === (LAST_STEP[s.n - 1] || 0) + 1 && STEPS[byId[s.door].step - 1].join() === s.door)) && [...STAGE_IDS[s.n]].every((id) => stageOf(id) === s.n)),
   STAGES.map((s) => `${s.n}: ${s.door || '-'}@${s.door ? byId[s.door].step : '-'} … ${s.finale}@${LAST_STEP[s.n]}`).join(' / '),
 );
-check('단계 조각의 마디 기준(stage4.js STAGE3_LAST, stage5.js STAGE4_LAST, stage6.js STAGE5_LAST)이 단계 표와 맞다', STAGE3_LAST === LAST_STEP3 && STAGE4_LAST === LAST_STEP[4] && STAGE5_LAST === LAST_STEP[5], `${STAGE3_LAST}/${LAST_STEP3} · ${STAGE4_LAST}/${LAST_STEP[4]} · ${STAGE5_LAST}/${LAST_STEP[5]}`);
+check('단계 조각의 마디 기준(stage4.js STAGE3_LAST)이 단계 표와 맞다', STAGE3_LAST === LAST_STEP3, `${STAGE3_LAST}/${LAST_STEP3}`);
 // 선행을 거슬러 가면 나오는 해금 전부
 const ancestors = (id, seen = new Set()) => {
   for (const r of byId[id].requires) if (!seen.has(r)) {
@@ -93,8 +115,8 @@ const ancestors = (id, seen = new Set()) => {
   return seen;
 };
 check(
-  '4~6단계 문은 앞 단계 끝에 기대고, 그 단계 해금은 모두 그 문 뒤에만 보인다(선행을 거슬러 가면 문이 있다), 값이 있다',
-  STAGES.filter((s) => s.n >= 4).every((s) => byId[s.door].requires.includes(STAGES[s.n - 2].finale) && [...STAGE_IDS[s.n]].every((id) => byId[id].cost > 0 && (id === s.door || ancestors(id).has(s.door)))),
+  "4단계 문은 앞 단계 끝에 기대고, 그 단계 해금은 모두 그 문 뒤에만 보인다(선행을 거슬러 가면 문이 있다), 값이 있다(놀아서 여는 by: 'play'만 0)",
+  STAGES.filter((s) => s.n >= 4).every((s) => byId[s.door].requires.includes(STAGES[s.n - 2].finale) && [...STAGE_IDS[s.n]].every((id) => (byId[id].by === 'play' ? byId[id].cost === 0 : byId[id].cost > 0) && (id === s.door || ancestors(id).has(s.door)))),
   STAGES.filter((s) => s.n >= 4).map((s) => `${s.door} ← ${byId[s.door].requires.join(',')}`).join(' / '),
 );
 
@@ -105,8 +127,8 @@ check('해금마다 마디 번호가 있다(1부터 마디 수까지)', badStep.
 const sizes = STEPS.map((s) => (s ? s.length : 0));
 check('마디는 빈틈없이 이어지고 한 마디에 1~3개다(바닥에 한꺼번에 많이 안 뜬다)', sizes.every((n) => n >= 1 && n <= 3), sizes.join(' '));
 const backReq = [];
-for (const u of UNLOCKS) for (const r of u.requires) if (stepOf[r] >= u.step) backReq.push(`${u.id}(${u.step})→${r}(${stepOf[r]})`);
-check('requires는 앞 마디에만 기댄다(한 마디 안의 패드는 어느 순서로 사도 된다)', backReq.length === 0, backReq.join(', '));
+for (const u of UNLOCKS) for (const r of u.requires) if (stepOf[r] >= u.step && r !== u.in) backReq.push(`${u.id}(${u.step})→${r}(${stepOf[r]})`);
+check('requires는 앞 마디(묶인 것은 제 host까지)에만 기댄다(한 마디 안의 패드는 어느 순서로 사도 된다)', backReq.length === 0, backReq.join(', '));
 const order = UNLOCKS.map((u) => u.step);
 check('배열 순서가 마디 순서다', order.every((s, i) => i === 0 || s >= order[i - 1]), order.join(','));
 check('축제는 1단계 마지막 마디에 혼자 뜬다(1단계 패드를 다 산 뒤)', STEPS[LAST_STEP1 - 1].join() === 'festival' && [...STAGE_IDS[1]].filter((id) => id !== 'festival').every((id) => byId[id].step < LAST_STEP1), `마디 ${LAST_STEP1}`);
@@ -149,10 +171,10 @@ for (const id of oldIds) {
 }
 check('예전 규칙으로 산 판은 지금 표의 선행도 다 갖고 있다(축제 ← 요리 마당만 예외)', gaps.length === 0, gaps.join(', '));
 // 옛 값보다 내린 패드: 그 패드에 옛 값으로 나눠 낸 돈은 불러올 때 넘는 만큼 돌려준다(game.restore, 회귀 구역 L이 본다).
-// 내린 것은 정해 둔 둘뿐이어야 한다(다른 값이 실수로 내려가면 여기서 걸린다)
-const CHEAPER = ['turbo', 'premium'];
-const cheaper = oldIds.filter((id) => byId[id].cost < OLD[id].cost);
-check('예전 17개 가운데 값이 내린 것은 기계 터보와 황금 레이저뿐이다(나눠 낸 돈은 불러올 때 돌려준다)', cheaper.join() === CHEAPER.join(), cheaper.map((id) => `${id} ${OLD[id].cost}→${byId[id].cost}`).join(', '));
+// 내린 것은 정해 둔 하나뿐이어야 한다(다른 값이 실수로 내려가면 여기서 걸린다). 묶인 것은 값이 없다
+const CHEAPER = ['premium'];
+const cheaper = oldIds.filter((id) => !byId[id].in && byId[id].cost < OLD[id].cost);
+check('예전 17개 가운데 묶이지 않고 값이 내린 것은 황금 레이저뿐이다(나눠 낸 돈은 불러올 때 돌려준다)', cheaper.join() === CHEAPER.join(), cheaper.map((id) => `${id} ${OLD[id].cost}→${byId[id].cost}`).join(', '));
 
 // ───── 함께 보이는 패드: 한 마디 ─────
 const SIZE = 2;
@@ -168,7 +190,7 @@ check('한 마디 안의 패드끼리 겹치지 않는다', clash.length === 0, 
   const owned = new Set(['premium', ...legAnc.premium]);
   const fest = byId.festival;
   // 축제 뒤에만 보이는 패드(선행을 거슬러 가면 축제: 대연회는 일부러 축제 자리)는 축제 패드와 함께 보일 수 없다
-  const hit = UNLOCKS.filter((u) => u.id !== 'festival' && !owned.has(u.id) && !anc[u.id].has('festival') && overlap(u, fest)).map((u) => u.id);
+  const hit = UNLOCKS.filter((u) => !u.in && u.id !== 'festival' && !owned.has(u.id) && !anc[u.id].has('festival') && overlap(u, fest)).map((u) => u.id);
   check('조건 면제 판: 축제 패드가 함께 보일 수 있는 패드와 겹치지 않는다', hit.length === 0, hit.join(','));
 }
 
@@ -181,9 +203,8 @@ const floorsFor = (a) => {
   if (a.has('market')) list.push(CAMP.wharf, CAMP.market);
   if (a.has('harbor')) list.push(HARBOR.quay);
   if (a.has('kingdom')) list.push(KINGDOM.floor, KINGDOM.bridge);
-  // 규칙 7 4단계: 참치 파티 문을 열면 파티 마당(캠프 동쪽 울타리 x 4 ~ 밀린 가판 x 11). 5단계 문은 나라 항구 새 부두와 고래 부두(다리 남쪽 마루 둘), 6단계는 새 땅이 없다
-  if (a.has(STAGES[3].door)) list.push(PARTY.yard);
-  if (a.has(STAGES[4].door)) list.push(NATION.pier, NATION.whalePier.main, NATION.whalePier.strip);
+  // 4단계: 첫 바다 친구를 사귀면(ridewhale) 요리 마당 남쪽 울타리가 열려 공원 터로 걸어 나간다(land.js openPark)
+  if (a.has('ridewhale')) list.push(PARK);
   return list;
 };
 const inFloor = (u, f) => {
@@ -194,8 +215,11 @@ const inFloor = (u, f) => {
 const inFloors = (u, fs) => fs.some((f) => inFloor(u, f));
 const outside = [];
 for (const u of UNLOCKS) {
+  // 놀아서 여는 해금은 패드가 뜨지 않는다(pad는 놀이기구가 설 자리: 아래에서 공원 터 안인지 본다)
+  if (u.by === 'play') continue;
+  // 묶인 해금의 자리는 새 일꾼이 걸어 나오는 곳이다: host를 산 뒤의 바닥으로 본다
   // 마디가 열릴 때는 앞 마디를 다 샀다
-  const seen = new Set(UNLOCKS.filter((v) => v.step < u.step).map((v) => v.id));
+  const seen = new Set(UNLOCKS.filter((v) => v.step < u.step).map((v) => v.id).concat(u.in || []));
   const fs = floorsFor(seen);
   if (!inFloors(u, fs)) outside.push(`${u.id} (${u.pad.join(', ')})`);
 }
@@ -212,8 +236,8 @@ check('3번 손질대는 2번 레이저 뒤에만 선다(라인 목록에 빈칸
 check('박람회는 조건(초밥·해체쇼·가득 실은 수출선)이 있다', !!byId.expo.needs && byId.expo.needs.sushi > 0 && byId.expo.needs.shows > 0 && byId.expo.needs.ships > 0, JSON.stringify(byId.expo.needs));
 
 // ───── 2단계 항구 ─────
-// 포장 일꾼은 포장대 마디에(회전 초밥이 늘 포장 일꾼 뒤: 아니면 일꾼 3호가 초밥에 묶여 포장대가 굶는다)
-check('항구는 일꾼 3호 마디 뒤에 혼자 뜨고, 포장대·수출선·포장 일꾼 → 크레인·회전 초밥 → 박람회 차례다', STEPS[byId.harbor.step - 1].join() === 'harbor' && byId.harbor.step > byId.worker3.step && byId.packer.step === byId.ship.step && byId.packhand.step === byId.packer.step && byId.belt.step === byId.crane.step && byId.crane.step === byId.packer.step + 1 && byId.expo.step === byId.crane.step + 1, HARBOR_IDS.map((id) => `${id}:${byId[id].step}`).join(' '));
+// 포장 일꾼은 수출선과 같이 온다(회전 초밥과 같은 마디: 더 늦으면 일꾼 3호가 초밥에 묶여 포장대가 굶는다)
+check('항구는 일꾼 3호 뒤에 혼자 뜨고(포장대까지), 수출선(포장 일꾼까지)·회전 초밥 → 크레인 → 박람회 차례다', STEPS[byId.harbor.step - 1].join() === 'harbor' && byId.harbor.step > byId.worker3.step && STEPS[byId.harbor.step].join() === 'ship,belt' && STEPS[byId.harbor.step + 1].join() === 'crane' && byId.expo.step === byId.crane.step + 1, HARBOR_IDS.map((id) => `${id}:${byId[id].step}`).join(' '));
 // 부두는 시장 바닥 북쪽 끝에 붙고 손님 길·관광 썰매 길·작살 바다·해체쇼 무대와 만나지 않는다
 {
   const Q = HARBOR.quay;
@@ -233,7 +257,7 @@ check('항구는 일꾼 3호 마디 뒤에 혼자 뜨고, 포장대·수출선·
   const inside = (z, [x, y]) => x >= z.x0 && x <= z.x1 && y >= z.z0 && y <= z.z1;
   const stands = inside(ZONES.packIn, P.inStand) && inside(ZONES.packIn, P.handStand) && inside(ZONES.packOut, P.outStand) && inside(ZONES.shipLoad, HARBOR.loadStand);
   check('항구 사슬: 다음 칸까지 걸어서 8 안쪽이고 서는 자리가 제 칸 안이다', far.length === 0 && stands, legs.map(([n, a, b]) => `${n} ${Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(1)}`).join(', '));
-  // 큰길(위 세 구간) 위에 패드가 깔리지 않는다: 쟁반·선반·싣는 칸이 다 선 뒤(크레인 마디부터)에 뜨는 패드와 구간 선분이 만나지 않는다
+  // 큰길(위 세 구간) 위에 패드가 깔리지 않는다: 항구를 연 뒤에 뜨는 패드와 구간 선분이 만나지 않는다(수출선은 제 싣는 칸 자리에 뜬다: 그 전에는 갈 일이 없다)
   const segHitsRect = ([ax, az], [bx, bz], r) => {
     for (let i = 0; i <= 40; i++) {
       const k = i / 40;
@@ -246,31 +270,21 @@ check('항구는 일꾼 3호 마디 뒤에 혼자 뜨고, 포장대·수출선·
   // 쟁반 → 선반은 포장대 남동쪽 모서리를 돌아간다
   const corner = [P.body.x1 + 0.45, P.body.z1 + 0.45];
   const routes = [[heapEdge, P.inStand], [P.inStand, corner], [corner, P.outStand], [P.outStand, HARBOR.loadStand]];
-  const onRoute = UNLOCKS.filter((u) => u.step > byId.packer.step).filter((u) => routes.some(([a, b]) => segHitsRect(a, b, { x0: u.pad[0] - 1, x1: u.pad[0] + 1, z0: u.pad[1] - 1, z1: u.pad[1] + 1 }))).map((u) => u.id);
+  const onRoute = UNLOCKS.filter((u) => !u.in && u.id !== 'ship' && u.step > byId.packer.step).filter((u) => routes.some(([a, b]) => segHitsRect(a, b, { x0: u.pad[0] - 1, x1: u.pad[0] + 1, z0: u.pad[1] - 1, z1: u.pad[1] + 1 }))).map((u) => u.id);
   check('항구 큰길(3번 더미 → 쟁반 → 선반 → 싣는 칸) 위에 그 뒤 마디의 패드가 없다', onRoute.length === 0, onRoute.join(','));
 }
 // ───── 나눔 일꾼·승진 ─────
 {
-  const C6 = { hauler: { step: 15, req: ['lineB', 'market'] }, promo1: { step: 19, req: ['worker1', 'worker2', 'prep'] }, promo2: { step: 22, req: ['worker3', 'packhand', 'kingdom'] } };
-  const bad = Object.entries(C6).filter(([id, w]) => !byId[id] || byId[id].step !== w.step || byId[id].requires.join() !== w.req.join() || !(byId[id].cost > 0) || !byId[id].name || !byId[id].desc);
-  check('규칙 6 새 해금: 나눔 일꾼 15마디(2번 레이저·부두 시장), 캠프 조 승진 19마디(일꾼 1·2호·주방 보조), 시장 조 승진 22마디(일꾼 3호·포장 일꾼·왕국), 값·이름·설명이 있다', bad.length === 0, Object.keys(C6).map((id) => (byId[id] ? `${id}:${byId[id].step} ← ${byId[id].requires.join('+')} $${byId[id].cost}` : `${id} 없음`)).join(' / '));
-  // 나눔 일꾼은 캠프 확장·황금 레이저 자리, 캠프 조 승진은 일꾼 고용 자리. 시장 조 승진은 일꾼 3호 자리가 항구 큰길 위라 비켜 선다(위 검사)
-  check('규칙 6 패드 자리: 나눔 일꾼 = 캠프 확장 자리, 캠프 조 승진 = 일꾼 고용 자리, 시장 조 승진은 시장 바닥(3번 더미 북쪽 · 쟁반 서쪽)', byId.hauler.pad.join() === byId.expand1.pad.join() && byId.promo1.pad.join() === byId.worker1.pad.join() && inFloor(byId.promo2, CAMP.market) && Math.hypot(byId.promo2.pad[0] - LINES[2].heap[0], byId.promo2.pad[1] - LINES[2].heap[1]) < 4.5, `${byId.hauler.pad} / ${byId.promo1.pad} / ${byId.promo2.pad}`);
+  const C6 = { hauler: { in: 'lineC', req: ['lineB', 'market'] }, promo1: { in: 'crane', req: ['worker1', 'worker2', 'prep'] }, promo2: { in: 'kingdom', req: ['worker3', 'packhand', 'kingdom'] } };
+  const bad = Object.entries(C6).filter(([id, w]) => !byId[id] || byId[id].in !== w.in || byId[id].requires.join() !== w.req.join() || !byId[id].name);
+  check('일손 해금 셋: 나눔 일꾼은 3번 레이저, 캠프 조 승진은 항구 크레인, 시장 조 승진은 참치 왕국과 같이 온다', bad.length === 0, Object.keys(C6).map((id) => (byId[id] ? `${id} in ${byId[id].in} ← ${byId[id].requires.join('+')}` : `${id} 없음`)).join(' / '));
   check('규칙 6 값(ECON.core)이 있다: 일판·나눔 일꾼·승진·덮밥·섞어 싣기·부두 깔판', !!ECON.core && ['board', 'tier', 'hauler', 'promo', 'don', 'carry', 'pallet'].every((k) => ECON.core[k] && typeof ECON.core[k] === 'object') && !!ECON.core.carry.slots && typeof ECON.core.carry.slots === 'object' && ECON.pot.simmer === ECON.core.don.simmer && ECON.pot.outCap === ECON.core.don.shelf && ECON.counter.jeonCap === ECON.core.don.counter && ECON.bowl.carry === ECON.core.don.bowlCarry, JSON.stringify({ pot: ECON.pot, jeon: ECON.counter.jeonCap, bowl: ECON.bowl }));
   check('화물 썰매 설명이 섞어 싣기를 말한다', /섞어/.test(byId.sled3.desc), byId.sled3.desc);
-  // 일 등급은 판매대 < 그릴 < 초밥 < 포장대 < 나눔 일꾼이고 4단계에서도 그대로다(값 먼저 등급 뒤집기는 없다).
-  // 4단계 일꾼은 급함 차례(ECON_PARTY.crew.rank)로 고른다: 급한 손님 > 모둠 > 김밥 > 채우기 > 쌓아 두기, 더 빠르고 더 많이 든다
+  // 일 등급은 판매대 < 그릴 < 초밥 < 포장대 < 나눔 일꾼이고 4단계에서도 그대로다
   const TR = ECON.core.tier;
-  const CR = ECON.party.crew;
-  const RK = CR && CR.rank;
-  check('일 등급은 판매대 < 그릴 < 초밥 < 포장대 < 나눔 일꾼이고 4단계 등급 뒤집기(tierFeast)가 없다', !ECON.core.tierFeast && TR.table < TR.grill && TR.grill < TR.sushi && TR.sushi < TR.packer && TR.packer < TR.hauler && byId[STAGES[3].door].step > byId.promo2.step, JSON.stringify({ TR }));
-  check('4단계 똑똑한 일꾼(ECON_PARTY.crew): rank urgent > moduum > roller > fill > store, 걸음 배율 ≥ 1, 품은 예전(서빙 6·면 일꾼 8)보다 크다', !!RK && RK.urgent > RK.moduum && RK.moduum > RK.roller && RK.roller > RK.fill && RK.fill > RK.store && CR.speedMul >= 1 && CR.carry.server >= 6 && CR.carry.face >= 8 && CR.carry.bowl >= ECON.bowl.carry && CR.face.speed >= 3.8 && ECON.party.helpers.server === CR.carry.server, JSON.stringify(CR));
-  const WF = ECON.party.window.fold;
-  check('ㄷ자 가판 창 칸(window.fold)은 쾌속 썰매 품보다 커서 든 짐이 빈 창에 다 올라간다, 접기 전 칸보다 크다', !!WF && ['kimbapCap', 'sushiCap', 'moduumCap', 'whaleCap'].every((k) => WF[k] >= ECON.kingdom.carryBag4 && WF[k] > ECON.party.window[k]) && ECON.party.counter.dwell > 0, JSON.stringify(WF));
-  // 4단계 덮밥 손님 값(ECON.party.don)·파티 등급·썰매·냉동 창고 값은 없앴다(ECON.retired로 돌려준다)
-  check('v3: 없앤 4~6단계 값(party.don·tier·sled·freezer · nation.sled·tier·liners·canbelt · fest.sled·launcher·otoro)이 ECON에 남지 않는다', ['don', 'tier', 'sled', 'freezer'].every((k) => !(k in ECON.party)) && ['sled', 'tier', 'liners', 'canbelt'].every((k) => !(k in ECON.nation)) && ['sled', 'launcher', 'otoro'].every((k) => !(k in ECON.fest)), [Object.keys(ECON.party), Object.keys(ECON.nation), Object.keys(ECON.fest)].map((k) => k.join(',')).join(' / '));
+  check('일 등급은 판매대 < 그릴 < 초밥 < 포장대 < 나눔 일꾼이다', TR.table < TR.grill && TR.grill < TR.sushi && TR.sushi < TR.packer && TR.packer < TR.hauler, JSON.stringify({ TR }));
   const PW = ECON.core.pallet.wants;
-  check('부두 깔판 wants: 수출선 wants와 같은 길이로 차례마다 더 많이 산다, 시장 조 승진 설명이 배를 말한다', Array.isArray(PW) && PW.length === ECON.ship.wants.length && PW.every((v, i) => Number.isInteger(v) && v > ECON.ship.wants[i] && (i === 0 || v >= PW[i - 1])) && /배가/.test(byId.promo2.desc), `${JSON.stringify(PW)} / ${JSON.stringify(ECON.ship.wants)} · ${byId.promo2.desc}`);
+  check('부두 깔판 wants: 수출선 wants와 같은 길이로 차례마다 더 많이 산다', Array.isArray(PW) && PW.length === ECON.ship.wants.length && PW.every((v, i) => Number.isInteger(v) && v > ECON.ship.wants[i] && (i === 0 || v >= PW[i - 1])), `${JSON.stringify(PW)} / ${JSON.stringify(ECON.ship.wants)}`);
 }
 
 // ───── 3단계 참치 왕국 ─────
@@ -278,7 +292,7 @@ check('항구는 일꾼 3호 마디 뒤에 혼자 뜨고, 포장대·수출선·
   const s3 = [...STAGE3_IDS];
   check('3단계 해금은 모두 박람회 뒤에만 보인다(선행을 거슬러 가면 박람회가 있다)', s3.every((id) => anc[id].has('expo')), s3.join(','));
   // 문은 값이 있는 보통 패드다(결제 창을 흉내 내는 장난 문은 없다)(값 0 패드는 그리지 못한다: pads.js paid / cost)
-  check('3단계 문(참치 왕국)은 21차례에 혼자, 값이 있는 보통 패드(시장 바닥), 장난 패드는 없다', STEPS[byId.kingdom.step - 1].join() === 'kingdom' && byId.kingdom.step === LAST_STEP2 + 1 && byId.kingdom.cost > 0 && UNLOCKS.every((u) => !u.joke) && inFloor(byId.kingdom, CAMP.market), `마디 ${byId.kingdom.step} · $${byId.kingdom.cost}`);
+  check('3단계 문(참치 왕국)은 박람회 다음 차례에 혼자, 값이 있는 보통 패드(시장 바닥), 장난 패드는 없다', STEPS[byId.kingdom.step - 1].join() === 'kingdom' && byId.kingdom.step === LAST_STEP2 + 1 && byId.kingdom.cost > 0 && UNLOCKS.every((u) => !u.joke) && inFloor(byId.kingdom, CAMP.market), `마디 ${byId.kingdom.step} · $${byId.kingdom.cost}`);
   const n = byId.coronation.needs;
   check('대관식은 조건(대뱃살·왕실 만족·강화)이 있다', !!n && n.otoro > 0 && n.royals > 0 && n.mastery > byId.expo.needs.mastery, JSON.stringify(n));
   // 섬은 왕국을 열 때 솟는다(setIsland): 그 전의 지도는 섬이 없는 처음 지도 그대로다(1·2단계 판은 땅·참치 구역·얼음 덩어리가 같아야 한다)
@@ -312,18 +326,17 @@ check('항구는 일꾼 3호 마디 뒤에 혼자 뜨고, 포장대·수출선·
   const camp = { x0: CAMP.base.x0, x1: CAMP.base.x1, z0: CAMP.base.z0, z1: CAMP.yard2.z1 };
   check('3단계에도 1·2단계 설비의 제자리 업그레이드가 있다(황금 그물·플라즈마 레이저·쾌속 썰매, 캠프 바닥)', IN_PLACE3.every((id) => STAGE3_IDS.has(id) && inFloor(byId[id], camp)), IN_PLACE3.map((id) => `${id} ${byId[id].pad.join(',')}`).join(' / '));
   // 3단계 차례 표(마디마다 섬 사슬 하나 이상 + 1·2단계 설비 업그레이드 하나, 왕실 행차는 3단계 가운데)
-  // 22마디에 시장 조 승진. 황금 가두리가 얼음 궁전보다 한 마디 앞(공급을 먼저 늘리고 손님을 늘린다)
-  const S3_STEPS = [['kingdom'], ['sardine', 'pen', 'promo2'], ['omakase', 'dogsled', 'royalport'], ['cutter', 'pen2', 'royal'], ['boat', 'goldnet', 'royalsushi'], ['goldpen', 'plasma', 'royalstand'], ['feeder', 'palace', 'royaldiner'], ['coronation']];
+  const S3_STEPS = [['kingdom'], ['sardine', 'pen'], ['omakase', 'dogsled', 'royalport'], ['cutter', 'royal'], ['boat', 'goldnet', 'goldpen'], ['coronation']];
   const got3 = STEPS.slice(LAST_STEP2, LAST_STEP3).map((s) => [...s]);
-  check('3단계 차례 표: 21 왕국 · 22 정어리 그물·가두리·시장 조 승진 · 23 오마카세·쾌속 썰매·왕실 항구 · 24 해체 장인·가두리 2호·왕실 행차 · 25 정어리 배·황금 그물·왕실 초밥 바 · 26 황금 가두리·플라즈마·왕실 판매대 · 27 먹이 일꾼·얼음 궁전·왕실 식당 · 28 대관식', JSON.stringify(got3) === JSON.stringify(S3_STEPS) && LAST_STEP3 === LAST_STEP2 + S3_STEPS.length, got3.map((s, i) => `${LAST_STEP2 + 1 + i}:${s.join('+')}`).join(' '));
+  check('3단계 차례 표: 왕국 · 정어리 그물·가두리 · 대뱃살 바·쾌속 썰매·왕실 단골 · 해체 장인·왕실 행차 · 정어리 배·황금 그물·황금 가두리 · 대관식', JSON.stringify(got3) === JSON.stringify(S3_STEPS) && LAST_STEP3 === LAST_STEP2 + S3_STEPS.length, got3.map((s, i) => `${LAST_STEP2 + 1 + i}:${s.join('+')}`).join(' '));
   // 왕실 행차는 궁전이 없어도 온다(왕의 썰매는 왕국을 열 때 서는 성문에서 나온다): 대뱃살 바(대뱃살을 받는 곳)만 기댄다
-  check('왕실 행차는 얼음 궁전에 기대지 않고 대뱃살 바 바로 다음 마디에 뜬다', !anc.royal.has('palace') && byId.royal.requires.includes('omakase') && byId.royal.step === byId.omakase.step + 1 && byId.royal.step < byId.palace.step, `행차 ${byId.royal.step} ← ${byId.royal.requires.join(',')} · 궁전 ${byId.palace.step}`);
-  // 왕실 등급 넷: 값 배율(ECON.kingdom.supply), 그 설비에 기대고(선행), 마디마다 하나씩, 이름표
+  check('왕실 행차는 얼음 궁전에 기대지 않고 대뱃살 바 바로 다음 마디에 뜬다', !anc.royal.has('palace') && byId.royal.requires.includes('omakase') && byId.royal.step === byId.omakase.step + 1 && byId.palace.in === 'royal', `행차 ${byId.royal.step} ← ${byId.royal.requires.join(',')} · 궁전 ${byId.palace.step}`);
+  // 왕실 등급 넷: 값 배율(ECON.kingdom.supply), 그 설비에 기대고(선행), 패드 하나(왕실 단골)에 묶여 한 번에
   const SUP = ECON.kingdom.supply;
   const supplyReq = { royalstand: 'tableB', royaldiner: 'yard', royalsushi: 'sushi', royalport: 'ship' };
   check(
-    '왕실 등급 넷(판매대·식당·초밥 바·항구): 값 배율이 1보다 크고, 그 설비와 왕국에 기대며, 23·25·26·27차례에 하나씩(먼 설비부터: 항구 · 초밥 바 · 판매대 · 식당) 뜬다',
-    [SUP.stand, SUP.diner, SUP.sushi, SUP.port].every((v) => typeof v === 'number' && v > 1) && SUPPLY_IDS.every((id) => byId[id] && byId[id].requires.includes(supplyReq[id]) && byId[id].requires.includes('kingdom') && byId[id].cost > 0) && SUPPLY_IDS.map((id) => byId[id].step).join() === '26,27,25,23',
+    '왕실 등급 넷(판매대·식당·초밥 바·항구): 값 배율이 1보다 크고, 그 설비와 왕국에 기대며, 「왕실 단골」 패드 하나로 다 온다',
+    [SUP.stand, SUP.diner, SUP.sushi, SUP.port].every((v) => typeof v === 'number' && v > 1) && SUPPLY_IDS.every((id) => byId[id] && byId[id].requires.includes(supplyReq[id]) && byId[id].requires.includes('kingdom') && (id === 'royalport' ? byId[id].cost > 0 : byId[id].in === 'royalport')),
     SUPPLY_IDS.map((id) => `${id}:${byId[id] ? `${byId[id].step} $${byId[id].cost} ← ${byId[id].requires.join('+')}` : '없음'}`).join(' / ') + ` · ${JSON.stringify(SUP)}`,
   );
   // 패드는 그 설비 곁이다(판매대 하나·식당 창구·초밥 바 카운터나 돈 자리·부두 싣는 칸에서 4.5칸 안)
@@ -429,7 +442,7 @@ check('초밥 재료 쟁반은 화물 썰매 한 번(24장)보다 작지 않다'
     costs.slice(0, 10).join(', '),
   );
   // 줄마다 값 배율(회수 기간 실측): 줄마다 값이 단계마다 오르고, 2단계 줄(구이·덮밥·초밥)의 Lv.1~2는 바탕 사다리 그대로라
-  // 박람회 조건(강화 6)을 가장 싸게 채우는 값이 $48,000 그대로다(2단계 기록 조건). 대뱃살은 많이 팔려 3.5배
+  // 박람회 조건(강화 3)을 가장 싸게 채우는 값이 $18,000이다(2단계 기록 조건). 대뱃살은 많이 팔려 3.5배
   const S2T = MASTERY.tracks.filter((t) => ['gui', 'don', 'sushi'].includes(t.id));
   const ladders = MASTERY.tracks.map((t) => Array.from({ length: t.costs?.length || 12 }, (_, i) => trackCost(t, i + 1)));
   const cheapest = (need, tracks) => {
@@ -449,7 +462,7 @@ check('초밥 재료 쟁반은 화물 썰매 한 번(24장)보다 작지 않다'
   const lateAt = (t, n) => !!t.costLate && n >= t.costLate[0];
   check(
     '강화 줄 값 배율(costMult)은 박람회 뒤부터다: 박람회 전에는 바탕 사다리 그대로(2단계 경제·기록 조건), 늦은 배율(costLate)만 박람회 전에도 붙는다',
-    MASTERY.tracks.filter((t) => !t.costs).every((t) => Array.from({ length: 12 }, (_, i) => i + 1).every((n) => trackCost(t, n, false) === (lateAt(t, n) ? Math.round(masteryCost(n) * t.costLate[1]) : masteryCost(n)))),
+    MASTERY.tracks.every((t) => Array.from({ length: 12 }, (_, i) => i + 1).every((n) => trackCost(t, n, false) === (lateAt(t, n) ? Math.round(masteryCost(n) * t.costLate[1]) : masteryCost(n)))),
     MASTERY.tracks.map((t) => `${t.id} ${trackCost(t, 3, false)}/${trackCost(t, 3)}${t.costLate ? ` Lv.${t.costLate[0]} ${trackCost(t, t.costLate[0], false)}/${trackCost(t, t.costLate[0])}` : ''}`).join(' · '),
   );
   {
@@ -462,8 +475,8 @@ check('초밥 재료 쟁반은 화물 썰매 한 번(24장)보다 작지 않다'
     );
   }
   check(
-    '강화 줄 값: 줄마다 단계가 오를수록 비싸고, 구이·덮밥·초밥 Lv.1~2는 바탕 사다리 그대로라 박람회 조건을 가장 싸게 채우는 값이 $48,000이다',
-    ladders.every((l) => l.every((v, i) => i === 0 || v > l[i - 1])) && S2T.every((t) => trackCost(t, 1) === masteryCost(1) && trackCost(t, 2) === masteryCost(2)) && cheapest(expoNeed, S2T) === 48000,
+    '강화 줄 값: 줄마다 단계가 오를수록 비싸고, 구이·덮밥·초밥 Lv.1~2는 바탕 사다리 그대로라 박람회 조건을 가장 싸게 채우는 값이 $18,000이다',
+    ladders.every((l) => l.every((v, i) => i === 0 || v > l[i - 1])) && S2T.every((t) => trackCost(t, 1) === masteryCost(1) && trackCost(t, 2) === masteryCost(2)) && cheapest(expoNeed, S2T) === 18000,
     MASTERY.tracks.map((t, i) => `${t.id} ${ladders[i].slice(0, 5).join('/')}`).join(' · ') + ` · 박람회 강화 ${expoNeed} = $${cheapest(expoNeed, S2T)}`,
   );
   const mids = MASTERY.tracks.map((t) => t.id);
@@ -483,10 +496,8 @@ check('초밥 재료 쟁반은 화물 썰매 한 번(24장)보다 작지 않다'
 
   // 강화 패드는 1단계를 다 짓고 when(과 그 선행)을 다 갖춘 뒤에 뜬다: 그때 안 샀을 수 있는 해금 패드(2단계에서 when의 조상이 아닌 것)는 함께 보일 수 있다
   const asPad = (t) => ({ pad: t.pad });
-  // 4~6단계 줄(규칙 7)은 when이 그 단계 해금이라 그 앞 마디는 다 샀다(마디 공개: 지금 마디의 패드만 뜬다)
   const seenFor = (t) => {
-    const late = Math.max(...t.when.map((w) => byId[w].step));
-    const s = new Set(UNLOCKS.filter((u) => u.step <= LAST_STEP1 || (late > LAST_STEP3 && u.step < late)).map((u) => u.id));
+    const s = new Set(UNLOCKS.filter((u) => u.step <= LAST_STEP1).map((u) => u.id));
     for (const w of t.when) {
       s.add(w);
       for (const a of anc[w]) s.add(a);
@@ -566,145 +577,78 @@ check('주문 썰매는 로봇팔 바로 뒤에 살 수 있다', byId.orders.req
 // 길목에 깔린 패드(일꾼 2호: 요리 마당에서 돌아오는 길, 홍보 깃발: 본 캠프 ↔ 요리 마당 길)만 더 오래 기다린다
 check('패드는 기본 0.45초를 서 있어야 돈을 받는다(길목 패드만 더 길게)', ECON.padDwell === 0.45 && UNLOCKS.every((u) => u.dwell == null || u.dwell >= ECON.padDwell), UNLOCKS.filter((u) => u.dwell != null).map((u) => `${u.id} ${u.dwell}`).join(', '));
 
-// ───── 규칙 7: 4~6단계 표 ─────
+// ───── 4단계(참치랜드) 표 ─────
 {
-  const { KINDS6 } = await import('../src/pools.js');
   const SM = await import('../src/stages.js');
-  // 마디마다의 해금. 문 혼자 · 1~3개씩 · 끝 혼자
-  const WANT = {
-    4: [['partygate'], ['trawler', 'ucounter'], ['sushirail', 'rollmaster'], ['platter'], ['partytime'], ['platmaster'], ['kingparty']],
-    5: [['nationgate'], ['fleet', 'whalewinch'], ['whalecook', 'whalewatch'], ['whalecart'], ['whalelane'], ['nationday']],
-    6: [['festgate'], ['roaststage'], ['tasting'], ['roastmaster'], ['banquetlane'], ['banquet']],
-  };
-  const FIRST = { 4: 29, 5: 36, 6: 42 };
-  const got = (n) => STEPS.slice(LAST_STEP[n - 1], LAST_STEP[n]).map((st) => [...st]);
   check(
-    '단계 여섯(규칙 7): 참치 캠프 · 부두 시장 · 참치 왕국 · 참치 파티 · 참치 나라 · 참치 페스티벌, 끝 잔치 참치 축제 · 참치 박람회 · 대관식 · 왕의 파티 · 참치 나라의 날 · 대연회',
-    STAGES.length === 6 && STAGES.map((S) => S.name).join() === '참치 캠프,부두 시장,참치 왕국,참치 파티,참치 나라,참치 페스티벌' && STAGES.map((S) => S.fest).join() === '참치 축제,참치 박람회,대관식,왕의 파티,참치 나라의 날,대연회' && STAGES.map((S) => S.key).join() === 'camp,market,kingdom,party,nation,fest',
+    '단계 넷: 참치 캠프 · 부두 시장 · 참치 왕국 · 참치랜드, 끝 잔치 참치 축제 · 참치 박람회 · 대관식 · 개장의 밤',
+    STAGES.length === 4 && STAGES.map((S) => S.name).join() === '참치 캠프,부두 시장,참치 왕국,참치랜드' && STAGES.map((S) => S.fest).join() === '참치 축제,참치 박람회,대관식,개장의 밤' && STAGES.map((S) => S.key).join() === 'camp,market,kingdom,land',
     STAGES.map((S) => `${S.n} ${S.name}/${S.fest}`).join(' · '),
   );
-  for (const n of [4, 5, 6]) {
-    const g = got(n);
-    const last = FIRST[n] + WANT[n].length - 1;
-    check(
-      `${n}단계 마디 ${FIRST[n]}~${last}: 문 혼자 · 1~3개씩 · 끝 혼자`,
-      LAST_STEP[n - 1] + 1 === FIRST[n] && LAST_STEP[n] === last && JSON.stringify(g) === JSON.stringify(WANT[n]),
-      g.map((st, i) => `${LAST_STEP[n - 1] + 1 + i}:${st.join('+')}`).join(' '),
-    );
-  }
-  check('끝 마디가 47이다', STEPS.length === 47 && LAST_STEP[6] === 47, `${STEPS.length}`);
-  check('레인의 선행·값·추천 차례', [
-    ['sushirail', 'partygate', 1000000], ['whalelane', 'whalecart', 5000000], ['banquetlane', 'tasting', 15000000],
-  ].every(([id, req, cost]) => byId[id].requires.includes(req) && byId[id].cost === cost && RECOMMEND.indexOf(id) > RECOMMEND.indexOf(req)));
-  // 문·끝 자리: 4단계 문은 다리 캠프 쪽 끝(−8.6, −1.6), 5단계 문은 2단계 시장 패드 자리, 6단계 문은 ㄷ 입구, 대연회는 1단계 참치 축제 패드 자리
+  const L = STAGES[3];
   check(
-    '문·끝 패드 자리: 4단계 문 = 다리 캠프 쪽 끝(−8.6, −1.6) · 5단계 문 = 부두 시장 패드 자리 · 6단계 문 = ㄷ 입구(x 4~6) · 대연회 = 참치 축제 패드 자리(0.4, 1.6)',
-    byId.partygate.pad.join() === '-8.6,-1.6' && byId.nationgate.pad.join() === byId.market.pad.join() && byId.festgate.pad[0] >= 4 && byId.festgate.pad[0] <= 6 && byId.banquet.pad.join() === byId.festival.pad.join(),
-    `${byId.partygate.pad} · ${byId.nationgate.pad} · ${byId.festgate.pad} · ${byId.banquet.pad}`,
+    '4단계 줄: 문 seagate · 끝 grandnight · 기록 열쇠 tuna-camp-best4-v3 · 끝 시각 landTime',
+    L.door === 'seagate' && L.finale === 'grandnight' && L.bestKey === 'tuna-camp-best4-v3' && L.timeStat === 'landTime' && LATE_DOOR === L.door,
+    `${L.door} · ${L.finale} · ${L.bestKey} · ${L.timeStat}`,
   );
-  // 한 단계 안의 패드는 같은 자리를 다시 쓰거나(다른 마디: 한 마디 겹침은 위에서 본다) 2×2가 안 겹친다
-  const stageClash = [];
-  for (const n of [4, 5, 6]) {
-    const list = [...STAGE_IDS[n]].map((id) => byId[id]);
-    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-      const a = list[i];
-      const b = list[j];
-      if (a.pad.join() !== b.pad.join() && overlap(a, b)) stageClash.push(`${a.id}×${b.id}`);
-    }
-  }
-  check('4~6단계: 한 단계 안의 패드는 같은 자리를 다시 쓰거나(다른 마디) 2×2가 안 겹친다', stageClash.length === 0, stageClash.join(', '));
-  // 값: 4단계 문 $650,000. 문 값과 단계 합은 단계마다 오르고(합은 앞 단계의 1.5배 넘게), 단계 안에서는 끝 패드가 가장 비싸다
-  const sum = (n) => [...STAGE_IDS[n]].reduce((a, id) => a + byId[id].cost, 0);
-  const doors = [3, 4, 5, 6].map((n) => byId[STAGES[n - 1].door].cost);
-  const finaleTop = [4, 5, 6].every((n) => [...STAGE_IDS[n]].every((id) => byId[id].cost <= byId[STAGES[n - 1].finale].cost));
-  check(
-    '4~6단계 값: 4단계 문 $650,000, 문 값과 단계 합이 단계마다 오르고(합은 1.5배 넘게), 단계 안에서 끝 패드가 가장 비싸다',
-    byId.partygate.cost === 650000 && doors.every((c, i) => i === 0 || c > doors[i - 1]) && [4, 5, 6].every((n) => sum(n) > sum(n - 1) * 1.5) && finaleTop && UNLOCKS.every((u) => Number.isInteger(u.cost) && u.cost > 0),
-    `${[3, 4, 5, 6].map((n) => `${n}단계 $${sum(n).toLocaleString('en-US')}`).join(' · ')} · 문 ${doors.join('/')} · 끝이 가장 비쌈 ${finaleTop}`,
-  );
-  // 4~6단계의 끝 조건과 값.
-  check(
-    '끝 조건: 왕의 파티·참치 나라의 날·대연회에 단계마다 왕실 행차 2번',
-    JSON.stringify(byId.kingparty.needs) === JSON.stringify({ moduum: 120, parties: 3, royals: 2 }) && JSON.stringify(byId.nationday.needs) === JSON.stringify({ fleets: 5, royals: 2, whaleLv: 2 }) && JSON.stringify(byId.banquet.needs) === JSON.stringify({ roastFed: 100, tastings: 4, royals: 2 }),
-    [byId.kingparty, byId.nationday, byId.banquet].map((u) => JSON.stringify(u.needs)).join(' · '),
-  );
-  // 끝 조건 칸은 통계(stages.js FINALE_STATS)이거나 강화 줄 단계('xxxLv': 그 줄이 있다)이고, 안내 말이 있다(NEED_WORDS)
-  check('4~6단계 끝 값', [byId.kingparty.cost, byId.nationday.cost, byId.banquet.cost].join() === '6000000,10000000,30000000');
-  check('4~6단계 일반 판매 감가', ECON.fade.join() === '1,1,0.5,0.35' && ECON.dishHome.otoro === 3 && ECON.dishHome.canbox === 5);
-  const ladders = {
-    kimbap: [480000, 800000, 1070000, 1340000, 1610000, 1880000],
-    moduum: [520000, 780000, 1040000, 1300000, 1560000, 1820000],
-    whale: [545000, 815000, 1090000, 1360000, 1630000, 1900000],
-    course: [1900000, 2850000, 3800000, 4750000, 5700000, 6650000],
-  };
-  const retirement = { gui: 'partygate', don: 'partygate', sushi: 'partygate', otoro: 'nationgate', kimbap: 'festgate', moduum: 'festgate' };
-  check('4~6단계 강화 값은 Lv.6까지, 문마다 쉬는 강화가 정해져 있다', MASTERY.tracks.every((t) =>
-    t.retireAt === retirement[t.id] && (!ladders[t.id] || (t.costs.length === 6 && ladders[t.id].every((cost, i) => trackCost(t, i + 1) === cost)))));
-  check('4~6단계 왕실 메뉴는 요리마다 6접시, 통구이는 모든 손님에게 낸다',
-    Object.values(ECON.kingdom.royalMenus).every((m) => Object.values(m.dishes).every((n) => n === 6)) && ECON.fest.course.share.roast === 1);
-  check('대왕 참치 미끼·현상금과 고래 보상 배율', JSON.stringify(ECON.whale.rewardRate.giant) === '{"gold":0.5,"super":1}' && ECON.whale.rewardRate.gold === 2 &&
-    ECON.ladder.giant.slice(1).map((t) => [t.bait, ...Object.values(t.bounty)].join()).join('|') === '40,100000,300000,400000|120,600000,700000');
-  const needKeys = [byId.kingparty, byId.nationday, byId.banquet].flatMap((u) => Object.keys(u.needs));
-  check(
-    '끝 조건 칸: 통계 칸(FINALE_STATS의 세는 수)이거나 있는 강화 줄의 단계, 안내 말이 있다',
-    needKeys.every((k) => (k.endsWith('Lv') ? MASTERY.tracks.some((t) => t.id === k.slice(0, -2)) : k === 'royals' ? [4, 5, 6].every((n) => SM.FINALE_STATS[`royals${n}`] === 'n') : SM.FINALE_STATS[k] === 'n') && SM.NEED_WORDS[k]),
-    needKeys.join(','),
-  );
-  // 사건: 파티 타임은 모둠 접시대 뒤, 바다 건너 손님 배(id fleet)는 5단계 문 뒤, 시식회는 6단계 문 뒤. 감독 이름 → 단계 열쇠
-  check(
-    '사건: 파티 타임 ← 모둠 접시대(§10-9), 바다 건너 손님 배(fleet) ← 5단계 문, 임금님 시식회 ← 6단계 문 · 감독 이름 partyTime·fleet·tasting → party·nation·fest',
-    byId.partytime.requires.includes('platter') && byId.fleet.requires.includes('nationgate') && byId.fleet.name === '바다 건너 손님 배' && byId.tasting.requires.includes('festgate') && JSON.stringify(SM.EVENT_DIRECTORS) === JSON.stringify({ partyTime: 'party', fleet: 'nation', tasting: 'fest' }),
-    `${byId.partytime.requires} · ${byId.fleet.requires} · ${byId.tasting.requires}`,
-  );
-  // 등급 줄: 4~6단계 등급은 없다. 남은 줄은 3단계 왕실 하나이고 그 id가 다 해금표에 있다
+  // 마디 24~28: 하나에 하나씩, 저마다 바로 앞 것에 기댄다
+  const LAND = ['seagate', 'ridewhale', 'rideocto', 'rideribbon', 'grandnight'];
+  const got = STEPS.slice(LAST_STEP[3], LAST_STEP[4]).map((st) => st.join('+'));
+  check('4단계 마디 24~28: 출항 → 고래 물기둥 → 문어 회전그네 → 산갈치 하늘열차 → 개장의 밤, 하나씩', LAST_STEP[3] + 1 === 24 && LAST_STEP[4] === 28 && STEPS.length === 28 && got.join() === LAND.join(), got.map((s, i) => `${24 + i}:${s}`).join(' '));
+  check('4단계 해금은 저마다 바로 앞 것 하나에 기댄다', LAND.every((id, i) => byId[id].requires.join() === (i ? LAND[i - 1] : 'coronation')), LAND.map((id) => `${id} ← ${byId[id].requires}`).join(' / '));
+  // 놀아서 여는 해금(by: 'play'): 값 0, 패드는 안 뜬다. 그 밖의 해금은 다 값이 있다
+  const play = UNLOCKS.filter((u) => u.by === 'play').map((u) => u.id);
+  check("놀아서 여는 해금(by: 'play')은 놀이기구 셋뿐이고 값이 0, 묶이지 않은 나머지는 값이 있다", play.join() === 'ridewhale,rideocto,rideribbon' && UNLOCKS.every((u) => (u.by === 'play' || u.in ? u.cost === 0 && !u.needs : Number.isInteger(u.cost) && u.cost > 0)), play.join(','));
+  // 공원 터: 요리 마당 바로 남쪽, 울타리 틈은 두 바닥이 맞닿는 자리. 놀이기구 자리와 끝 패드는 그 안이고 서로 안 겹친다
+  const G = PARK.gate;
+  check('공원 터가 요리 마당 남쪽 울타리에 붙고, 울타리 틈이 두 바닥에 다 걸친다', PARK.z0 === CAMP.yard2.z1 && G.x0 < G.x1 && G.x0 >= Math.max(PARK.x0, CAMP.yard2.x0) && G.x1 <= Math.min(PARK.x1, CAMP.yard2.x1), JSON.stringify({ PARK, yard2: CAMP.yard2 }));
+  const spots = [...play, 'grandnight'].map((id) => byId[id]);
+  check('놀이기구 자리와 개장의 밤 패드가 공원 터 안이고 서로 안 겹친다, 끝 패드는 광장 가운데', spots.every((u) => inFloor(u, PARK)) && spots.every((a, i) => spots.every((b, j) => j <= i || !overlap(a, b))) && byId.grandnight.pad.join() === PARK.plaza.join(), spots.map((u) => `${u.id} ${u.pad}`).join(' · '));
+  // 값: 단계 안에서 끝 패드가 가장 비싸다
+  const costs = LAND.map((id) => byId[id].cost);
+  check('4단계 값: 출항 $50,000, 개장의 밤 $1,000,000이 가장 비싸다', byId.seagate.cost === 50000 && byId.grandnight.cost === 1000000 && Math.max(...costs) === byId.grandnight.cost, costs.join('/'));
+  // 끝 조건 칸은 통계(stages.js FINALE_STATS)의 세는 수이고 안내 말(NEED_WORDS)이 있다. 조건은 놀이기구 수와 같다(친구 하나에 놀이기구 하나)
+  const needs = byId.grandnight.needs;
+  check('개장의 밤 조건: 바다 친구 3, 통계 칸과 안내 말이 있다', JSON.stringify(needs) === '{"friends":3}' && needs === LAND_NEEDS && needs.friends === play.length && Object.keys(needs).every((k) => SM.FINALE_STATS[k] === 'n' && SM.NEED_WORDS[k]) && SM.FINALE_STATS[L.timeStat] === 'v', JSON.stringify(needs));
+  // 등급 줄: 3단계 왕실 하나이고 그 id가 다 해금표에 있다
   const royal = TIERS.find((t) => t.key === 'royal');
   check(
-    '등급 줄은 3단계 왕실 하나뿐이고(4~6단계 등급 없음) 그 id가 다 3단계 해금이다',
+    '등급 줄은 3단계 왕실 하나뿐이고 그 id가 다 3단계 해금이다',
     TIERS.length === 1 && !!royal && Object.values(royal.ids).every((id) => byId[id] && STAGE_IDS[3].has(id)),
     TIERS.map((t) => `${t.key}: ${Object.values(t.ids).join(',')}`).join(' / '),
   );
-  // 없앤 해금(ECON.retired = RETIRED_PARTY + RETIRED_NATION + RETIRED_FEST): 해금표에 없고, 값이 양의 정수, 세 표가 서로 안 겹친다
-  const RET = ECON.retired || {};
-  const retIds = Object.keys(RET);
-  const retAll = { ...RETIRED_PARTY, ...RETIRED_NATION, ...RETIRED_FEST };
-  const retParts = [RETIRED_PARTY, RETIRED_NATION, RETIRED_FEST].map((o) => Object.keys(o)).flat();
-  const retDup = retParts.filter((id, i, a) => a.indexOf(id) !== i);
-  const retLive = retIds.filter((id) => byId[id]);
-  const retBad = retIds.filter((id) => !Number.isInteger(RET[id]) || RET[id] <= 0);
-  check(
-    '없앤 해금(ECON.retired): 세 단계 표를 합친 것이고 서로 안 겹치며, 해금표에 없는 id이고 값이 양의 정수다',
-    retIds.length > 0 && retIds.length === retParts.length && retDup.length === 0 && retLive.length === 0 && retBad.length === 0 && retParts.every((id) => RET[id] === retAll[id]),
-    `${retIds.length}개 · 겹침 ${retDup.join(',') || '없음'} · 살아 있음 ${retLive.join(',') || '없음'} · 값 이상 ${retBad.join(',') || '없음'}`,
-  );
-  // 없앤 id는 해금 선행·강화 줄 뜨는 조건(when)·추천 차례에도 없다
-  const retRefs = [...UNLOCKS.flatMap((u) => u.requires.filter((r) => RET[r]).map((r) => `${u.id}→${r}`)), ...MASTERY.tracks.flatMap((t) => t.when.filter((w) => RET[w]).map((w) => `강화 ${t.id}→${w}`)), ...RECOMMEND.filter((r) => RET[r])];
-  check('없앤 id를 가리키는 선행·강화 조건·추천 차례가 없다', retRefs.length === 0, retRefs.join(', '));
-  // 강화 줄: moduum(모둠, kind moduum) · whale(고래 스테이크, kind whalesteak) · course(코스 보너스, kind course). 뜨는 조건은 그 단계 해금
-  const MT = (id) => MASTERY.tracks.find((t) => t.id === id);
-  check(
-    '강화 줄 moduum · whale · course: 그 단계 해금 뒤에 뜨고, 옛 줄(주먹밥·진주)은 없다',
-    !!MT('moduum') && !!MT('whale') && !!MT('course') && MT('moduum').kind === 'moduum' && MT('whale').kind === 'whalesteak' && MT('course').kind === 'course' &&
-      MT('moduum').when.every((w) => STAGE_IDS[4].has(w)) && MT('whale').when.every((w) => STAGE_IDS[5].has(w)) && MT('course').when.every((w) => STAGE_IDS[6].has(w)) && !MT('onigiri') && !MT('pearl'),
-    ['moduum', 'whale', 'course'].map((id) => `${id}←${MT(id) ? MT(id).when.join('+') : '-'}`).join(' '),
-  );
-  // 새 물건 종류: pools.js KINDS6
-  check(
-    '새 물건 종류 kimbap · moduum · canbox · whalemeat · whalesteak · roast(pools.js KINDS6, 층 수가 있다)',
-    Object.keys(KINDS6).join() === 'kimbap,moduum,canbox,whalemeat,whalesteak,roast' && Object.values(KINDS6).every((k) => k.cap > 0 && k.goldCap >= 0),
-    Object.keys(KINDS6).join(','),
-  );
-  // 추천 차례(RECOMMEND): 4~6단계 해금이 한 번씩, 마디 차례대로
-  const rec = UNLOCKS.filter((u) => u.step > LAST_STEP3).map((u) => u.id);
-  check(
-    '추천 차례에 4~6단계 해금이 한 번씩, 마디 차례대로 있다',
-    rec.every((id) => RECOMMEND.filter((r) => r === id).length === 1) && rec.map((id) => RECOMMEND.indexOf(id)).every((i, k, a) => k === 0 || byId[rec[k]].step > byId[rec[k - 1]].step || i > 0),
-    rec.filter((id) => RECOMMEND.filter((r) => r === id).length !== 1).join(','),
-  );
+  check('강화 줄은 구이·덮밥·초밥·대뱃살 넷이고 뜨는 조건이 다 1~3단계 해금이다', MASTERY.tracks.map((t) => t.id).join() === 'gui,don,sushi,otoro' && MASTERY.tracks.every((t) => t.when.every((w) => stageOf(w) <= 3)), MASTERY.tracks.map((t) => `${t.id}←${t.when.join('+')}`).join(' '));
+  // 추천 차례(RECOMMEND): 4단계 해금이 한 번씩, 마디 차례대로 맨 뒤에
+  check('추천 차례의 끝에 4단계 해금이 한 번씩, 마디 차례대로 있다', RECOMMEND.slice(-LAND.length).join() === LAND.join() && LAND.every((id) => RECOMMEND.filter((r) => r === id).length === 1), RECOMMEND.slice(-LAND.length).join(','));
   // 단계 문구: 첫 화면 한 줄과 완성 카드 소문 줄
   check(
-    '첫 화면 한 줄과 소문 줄: 3단계 소문이 파티를, 4단계 첫 줄이 김밥을, 5단계 첫 줄이 고래를(손님 배는 패드를 산 뒤에 말한다), 6단계 첫 줄이 연회를, 소문이 완성을 말한다 · 5단계 문 배너가 까닭(바다 건너), 문 알림 아랫줄이 첫 줄',
-    /즉위 파티/.test(STAGES[2].rumor) && /김밥/.test(STAGES[3].first) && /고래/.test(STAGES[4].first) && !/손님 배/.test(STAGES[4].first) && /연회/.test(STAGES[5].first) && STAGES[5].rumor === '작은 캠프가 참치랜드가 됐어요' && /바다 건너/.test(STAGES[4].text.doorTitle) && byId.nationgate.sub === STAGES[4].first,
+    '첫 줄과 소문 줄: 3단계 소문이 바다 건너 친구를, 4단계 첫 줄이 출항을, 마지막 소문이 완성을 말한다 · 문 알림 아랫줄이 첫 줄',
+    STAGES[2].rumor === '바다 저편에서 커다란 친구가 부르고 있어요' && L.first === '배를 타고 바다로 나가요' && L.rumor === '작은 캠프가 참치랜드가 됐어요' && byId.seagate.sub === L.first,
     STAGES.map((S) => `${S.n}: ${S.first || '-'} / ${S.rumor}`).join(' · '),
+  );
+  // ── 지금은 없는 단계와 패드의 굳은 표(config/oldlate.js): 옛 저장을 접을 때 돌려줄 값 ──
+  const sumV = (o) => Object.values(o).reduce((a, v) => a + v, 0);
+  const whole = (o) => Object.values(o).every((v) => Number.isInteger(v) && v > 0);
+  check(
+    '굳은 표: 규칙 6 이하 4·5단계 34개, 4.1.0의 4~6단계 23개 합 $149,250,000 · 강화 넷 여섯 단계씩 합 $47,190,000, 값이 다 양의 정수',
+    OLD_STAGE45.ids.length === 34 && OLD_STAGE45.ids.every((id) => OLD_STAGE45.costs[id] > 0) && Object.keys(OLD_STAGE45.tracks).join() === 'onigiri,pearl' &&
+      Object.keys(OLD_STAGE456.costs).length === 23 && whole(OLD_STAGE456.costs) && sumV(OLD_STAGE456.costs) === 149250000 &&
+      Object.values(OLD_STAGE456.tracks).every((l) => l.length === 6 && whole(l)) && Object.values(OLD_STAGE456.tracks).flat().reduce((a, v) => a + v, 0) === 47190000 && whole(RETIRED),
+    `${OLD_STAGE45.ids.length} · ${Object.keys(OLD_STAGE456.costs).length} $${sumV(OLD_STAGE456.costs).toLocaleString('en-US')} · 없앤 패드 ${Object.keys(RETIRED).length}`,
+  );
+  // 옛 저장이 그 id를 들고 온다: 지금 해금표·강화 줄·추천 차례가 같은 이름을 쓰면 사지 않은 것이 산 것으로 열린다
+  const oldIds = new Set([...OLD_STAGE45.ids, ...Object.keys(OLD_STAGE456.costs), ...Object.keys(RETIRED)]);
+  const oldTracks = new Set([...Object.keys(OLD_STAGE45.tracks), ...Object.keys(OLD_STAGE456.tracks)]);
+  const reuse = [...UNLOCKS.filter((u) => oldIds.has(u.id) || u.requires.some((r) => oldIds.has(r))).map((u) => u.id), ...RECOMMEND.filter((r) => oldIds.has(r)), ...MASTERY.tracks.filter((t) => oldTracks.has(t.id) || t.when.some((w) => oldIds.has(w))).map((t) => t.id)];
+  check('지금 해금·강화 줄·추천 차례가 없앤 이름을 다시 쓰지 않는다', reuse.length === 0, reuse.join(', '));
+  // 표끼리 겹치는 이름: 규칙 6 이하 표가 먼저 돌려주고 id를 지운다(한 번만). 4.1.0 표와 없앤 패드 표는 서로 안 겹친다(한 저장에 둘 다 있을 수 있다)
+  const both = Object.keys(OLD_STAGE456.costs).filter((id) => id in RETIRED);
+  const shared = OLD_STAGE45.ids.filter((id) => id in OLD_STAGE456.costs || id in RETIRED).sort();
+  check('굳은 표끼리: 4.1.0 표와 없앤 패드 표는 안 겹치고, 규칙 6 이하 표와는 고래 감개·금빛 작살대·금빛 다리만 겹친다', both.length === 0 && shared.join() === 'goldbridge,launcher,whalewinch', `${both.join(',') || '없음'} / ${shared.join(',')}`);
+  check(
+    '기록 열쇠가 단계마다 다르고 옛 단계의 열쇠를 다시 쓰지 않는다',
+    new Set(STAGES.map((S) => S.bestKey).filter(Boolean)).size === STAGES.length - 1 && STAGES.every((S) => ![...OLD_STAGE45.bestKeys, ...OLD_STAGE456.bestKeys].includes(S.bestKey)),
+    STAGES.map((S) => S.bestKey).filter(Boolean).join(' '),
   );
   const { readFileSync } = await import('node:fs');
   const { GAME_NAME, SITE_URL } = await import('../src/brand.js');
@@ -714,32 +658,14 @@ check('패드는 기본 0.45초를 서 있어야 돈을 받는다(길목 패드�
   const pkg = JSON.parse(read('../package.json'));
   const meta = (key) => html.match(new RegExp(`<meta (?:name|property)="${key}" content="([^"]*)"`))?.[1];
   check(
-    '페이지 제목·공유 정보·설치 이름이 게임 이름과 공식 주소에 맞고 패키지 버전은 4.1.0이다',
+    '페이지 제목·공유 정보·설치 이름이 게임 이름과 공식 주소에 맞고 패키지 버전은 5.0.0이다',
     html.match(/<title>([^<]*)<\/title>/)?.[1] === GAME_NAME &&
       ['og:title', 'og:site_name', 'apple-mobile-web-app-title'].every((key) => meta(key) === GAME_NAME) &&
       manifest.name === GAME_NAME && manifest.short_name === GAME_NAME &&
-      meta('og:url') === SITE_URL && meta('og:image') === `${SITE_URL}og.jpg` && pkg.version === '4.1.0',
+      meta('og:url') === SITE_URL && meta('og:image') === `${SITE_URL}og.jpg` && pkg.version === '5.0.0',
   );
-  check(
-    '기록 열쇠는 옛 4·5단계와 다르다, 다섯 칸',
-    STAGES.slice(3).every((S) => !OLD_STAGE45.bestKeys.includes(S.bestKey)) && new Set(STAGES.map((S) => S.bestKey).filter(Boolean)).size === 5,
-    STAGES.map((S) => S.bestKey).filter(Boolean).join(' '),
-  );
-  // 옛 4·5단계 id(저장 옮기기): 지금 해금표와 겹치는 이름은 고래 감개뿐, 없앤 해금(ECON.retired)과 겹치는 이름은 금빛 작살대·금빛 다리뿐이다
-  // (규칙 6 이하 저장은 foldOld45가 OLD_STAGE45 값으로 먼저 돌려주고 id를 지운다: 한 번만 돌려준다, tests/sections/L2-rule7-saves.mjs)
-  const shared = OLD_STAGE45.ids.filter((id) => byId[id]);
-  const sharedRet = OLD_STAGE45.ids.filter((id) => ECON.retired[id]);
-  check(
-    '옛 4·5단계 id(OLD_STAGE45): 34개, 값이 다 있고, 지금 표와 같은 이름은 고래 감개뿐 · 없앤 해금과 같은 이름은 금빛 작살대·금빛 다리뿐',
-    OLD_STAGE45.ids.length === 34 && OLD_STAGE45.ids.every((id) => OLD_STAGE45.costs[id] > 0) && shared.join() === 'whalewinch' && sharedRet.sort().join() === 'goldbridge,launcher' && Object.keys(OLD_STAGE45.tracks).join() === 'onigiri,pearl',
-    `${shared.join(',')} / ${sharedRet.join(',')}`,
-  );
-  // 단계 문 규칙: 앞 단계 끝을 열어야 문이 뜬다(문의 선행이 앞 단계 끝), 끝 패드는 조건이 있고 그 단계 사건에 기댄다
-  check(
-    '단계 문은 앞 단계 끝 뒤에만 뜨고, 4~6단계 끝은 조건과 그 단계 사건에 기댄다',
-    STAGES.slice(1).every((S) => byId[S.door].requires.includes(STAGES[S.n - 2].finale) || S.n <= 3) && ['kingparty', 'nationday', 'banquet'].every((id, i) => !!byId[id].needs && ancestors(id).has(['partytime', 'fleet', 'tasting'][i])),
-    ['kingparty', 'nationday', 'banquet'].map((id) => `${id} ← ${byId[id].requires.join(',')}`).join(' / '),
-  );
+  // 단계 문 규칙: 앞 단계 끝을 열어야 문이 뜬다(문의 선행이 앞 단계 끝), 끝 패드는 조건이 있다
+  check('단계 문은 앞 단계 끝 뒤에만 뜨고 단계 끝마다 조건이 있다', STAGES.slice(1).every((S) => byId[S.door].requires.includes(STAGES[S.n - 2].finale)) && STAGES.every((S) => !!byId[S.finale].needs), STAGES.map((S) => `${S.finale} ← ${byId[S.finale].requires.join(',')}`).join(' / '));
 }
 
 // ───── 패드 그림: 해금·강화 줄의 icon 이름마다 그리는 곳이 있다(없으면 패드가 빈 원으로 뜬다) ─────
@@ -751,9 +677,9 @@ check('패드는 기본 0.45초를 서 있어야 돈을 받는다(길목 패드�
   for (const f of readdirSync(new URL('../src/', import.meta.url)).filter((n) => n.endsWith('.js'))) {
     for (const m of src(f).matchAll(/registerIcon\('([A-Za-z0-9]+)'/g)) known.add(m[1]);
   }
-  for (const [file, table] of [['art/party.js', 'PARTY_ICONS'], ['art/nation.js', 'NATION_ICONS'], ['art/festival.js', 'FEST_ICONS']]) {
-    const s = src(file);
-    const a = s.indexOf(`export const ${table} = {`);
+  {
+    const s = src('art/parkicons.js');
+    const a = s.indexOf('export const PARK_ICONS = {');
     const body = s.slice(a, s.indexOf('\n};', a));
     for (const m of body.matchAll(/^ {2}([A-Za-z0-9]+)(?::|,)/gm)) known.add(m[1]);
   }
@@ -770,20 +696,15 @@ check('패드는 기본 0.45초를 서 있어야 돈을 받는다(길목 패드�
   check('코드가 묻는 해금 이름(unlocked.has·주문표 has)이 다 해금표에 있다', stray.length === 0, stray.join(', '));
 }
 
-// ───── 4~6단계 글: 첫 줄·조사·옛 이름 ─────
+// ───── 4단계 글: 첫 줄·조사 ─────
 {
   const { readFileSync } = await import('node:fs');
   const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
   const { objJosa, subjJosa } = await import('../src/josa.js');
-  const byIdT = Object.fromEntries(UNLOCKS.map((u) => [u.id, u]));
-  // 첫 줄: 단계마다 있고, 문 알림 아랫줄(sub)이 그 첫 줄이다(무엇을 만들어 누구에게 팔아 돈이 들어오나). 안내 띠가 읽는다(nt0·ft0, 4단계 pt1)
-  const firsts = STAGES.filter((s) => s.n >= 4).map((s) => [s, byIdT[s.door]]);
-  check('4~6단계 첫 줄(STAGES first)이 있고 문 알림 아랫줄이 그 첫 줄이다', firsts.every(([s, d]) => s.first && d && d.sub === s.first), firsts.map(([s, d]) => `${s.n}: ${d && d.sub}`).join(' / '));
-  const teachSrc = { 'nation.js': "stageByKey('nation').first", 'festival.js': "stageByKey('fest').first", 'party.js': "stageByKey('party').first" };
-  const noRead = Object.entries(teachSrc).filter(([f, s]) => !src(f).includes(s)).map(([f]) => f);
-  check('단계 모듈의 첫 안내(teach)가 STAGES first를 읽는다', noRead.length === 0, noRead.join(', '));
-  // 조사: 4~6단계 코드·설정 글에서 끼워 넣은 이름 바로 뒤에 조사를 붙이지 않는다(받침을 모른다: '고래 스테이크을'). 조사 셈은 src/josa.js
-  const FILES = ['party.js', 'nation.js', 'festival.js', 'stagekit.js', 'config/stage4.js', 'config/stage5.js', 'config/stage6.js', 'art/party.js', 'art/nation.js', 'art/festival.js'];
+  // 첫 줄은 단계 표의 first 하나다: 모듈의 첫 안내(teach)가 그것을 읽는다
+  check('단계 모듈의 첫 안내(teach)가 STAGES first를 읽는다', src('land.js').includes('STAGE.first'), '');
+  // 조사: 4단계 코드·설정 글에서 끼워 넣은 이름 바로 뒤에 조사를 붙이지 않는다(받침을 모른다: '덮밥를'). 조사 셈은 src/josa.js
+  const FILES = ['land.js', 'config/stage4.js', 'art/parkicons.js'];
   const bare = [];
   for (const f of FILES) {
     const lines = src(f).split('\n');
@@ -792,9 +713,9 @@ check('패드는 기본 0.45초를 서 있어야 돈을 받는다(길목 패드�
       for (const m of ln.matchAll(/\$\{[^}]*\}(을|를|이|가|은|는|과|와)(?![가-힣])/g)) bare.push(`${f}:${i + 1} ${m[0]}`);
     });
   }
-  check('4~6단계 글: 끼워 넣은 이름 뒤 조사는 josa.js로 고른다', bare.length === 0, bare.slice(0, 6).join(' / '));
-  // 글자 그대로 쓴 물건·코스 이름 + 을/를·이/가가 받침에 맞는다(주석 밖 따옴표 글)
-  const NAMES = ['참치캔', '고래고기', '고래 스테이크', '김밥', '참치김밥', '모둠', '참치 모둠', '통구이', '대뱃살', '스테이크', '초밥', '구이', '덮밥', '꼬치', '코스', '참치', '썰매', '배', '여객선', '화물선', '손님 배'];
+  check('4단계 글: 끼워 넣은 이름 뒤 조사는 josa.js로 고른다', bare.length === 0, bare.slice(0, 6).join(' / '));
+  // 글자 그대로 쓴 이름 + 을/를·이/가가 받침에 맞는다(주석 밖 따옴표 글)
+  const NAMES = ['고래', '문어', '산갈치', '친구', '바다 친구', '놀이기구', '물기둥', '회전그네', '하늘열차', '공원', '대뱃살', '스테이크', '초밥', '구이', '덮밥', '꼬치', '참치', '썰매', '배'];
   const wrong = [];
   for (const f of FILES) {
     const lines = src(f).split('\n');
@@ -812,16 +733,10 @@ check('패드는 기본 0.45초를 서 있어야 돈을 받는다(길목 패드�
       }
     });
   }
-  check('4~6단계 글: 물건 이름 + 을/를·이/가가 받침에 맞는다', wrong.length === 0, wrong.slice(0, 6).join(' / '));
+  check('4단계 글: 이름 + 을/를·이/가가 받침에 맞는다', wrong.length === 0, wrong.slice(0, 6).join(' / '));
   // josa.js 셈: 받침 있음·없음·ㄹ·숫자
-  const J = [['고래 스테이크', '를'], ['통구이', '를'], ['대뱃살', '을'], ['참치캔', '을'], ['모둠', '을'], ['고래고기', '를'], ['3', '을'], ['2', '를']];
+  const J = [['스테이크', '를'], ['문어', '를'], ['대뱃살', '을'], ['개장의 밤', '을'], ['물기둥', '을'], ['산갈치', '를'], ['3', '을'], ['2', '를']];
   check('josa.js: 을/를을 받침으로 고른다', J.every(([w, j]) => objJosa(w) === j), J.map(([w]) => w + objJosa(w)).join(' '));
-  // 옛 이름: 4~6단계 해금 이름·설명·알림 아랫줄과 첫 줄에 해체쇼·거인·진주·주먹밥, '상자'(5단계부터 화면 말은 참치캔)가 없다
-  const STALE = /해체쇼|거인|진주|주먹밥|상자/;
-  const late = UNLOCKS.filter((u) => stageOf(u.id) >= 4);
-  const stale = late.filter((u) => STALE.test(`${u.name} ${u.desc || ''} ${u.sub || ''}`)).map((u) => u.id);
-  for (const s of STAGES) if (s.n >= 4 && STALE.test(`${s.first} ${s.rumor} ${s.post} ${s.fest}`)) stale.push(`stage${s.n}`);
-  check('4~6단계 해금 글·첫 줄에 옛 이름(해체쇼·거인·진주·주먹밥·상자)이 없다', stale.length === 0, stale.join(', '));
 }
 
 // ───── 참고: 단계마다 값 ─────

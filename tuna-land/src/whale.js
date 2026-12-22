@@ -6,7 +6,7 @@
 // 그림은 첫 예고에, 보물 더미는 처음 이길 때, 소라 줄은 처음 이긴 고래가 생길 때 quiet로 짓는다.
 // 게임 난수(Math.random)는 세 곳뿐이다: 다음 발판(잠수할 때), 다음 고래까지(rest), 파티클. 화면과 상관없이 같은 차례다(머리 없는 판과 같다).
 // 꾸밈 흔들림은 작은 LCG로, 소리·환호·지폐 짓기는 quiet 안에서 부른다(audio.noise와 새 Object3D의 uuid가 Math.random을 먹는다).
-// 저장: events.whaleIn·whaleSinceGold, save.whale(보물 더미·발판·배웅 손님 fw). 와 있던 고래는 저장하지 않는다(serialize). 소라 줄은 통계로 다시 짓는다.
+// 저장: events.whaleIn·whaleSinceGold, save.whale(보물 더미·발판). 와 있던 고래는 저장하지 않는다(serialize). 소라 줄은 통계로 다시 짓는다.
 import * as THREE from 'three';
 import { DECK_Y, ECON, KINGDOM, STAGES, MONEY_MAX, finiteNum } from './config.js';
 import { CashPile } from './cash.js';
@@ -15,16 +15,13 @@ import { clock } from './tide.js';
 import { money } from './money.js';
 import { drawIcon } from './textures.js';
 import { SIZE as PAD_SIZE } from './pads.js';
-import { makeWhale, makeSpout, makeRopes, makeRings, makeConches, makeWinch, WHALE_LOCAL } from './art/whale.js';
-import { makeRoyalCrown } from './art/royal.js';
+import { makeWhale, makeSpout, makeRopes, makeRings, makeConches, WHALE_LOCAL } from './art/whale.js';
 import { STEAK_H, BILL } from './art/items.js';
-import { ladderStage, pickTier } from './bait.js';
 import './css/whale.css';
 
 const W = ECON.whale;
 const T = W.tug;
 const G = W.gold;
-const L = ECON.ladder;
 const N = W.spots.length;
 // TAIL: 와 있던 고래가 끝나는 마지막 몫(뿜기·돌아가기 가운데 긴 쪽). LONGEST: 고래가 와 있는 동안 저장한 판이 다시 열 때 기다릴
 // 수 있는 가장 긴 값. 불러올 때 위 끝(resumeClamp[1])이 이보다 짧으면 이 값까지 받는다
@@ -33,15 +30,11 @@ const LONGEST = W.warn + W.dur + W.pityDur + TAIL + W.every[1];
 // 고래 몸 가운데 높이: 물 위에 떠서 눈·웃는 입이 보이는 높이, 물에 잠긴 높이(물 너머로 짙은 그림자처럼 비친다)
 const SURF_Y = 0.15;
 const DEEP_Y = -1.55;
-// 초대왕 고래의 머리와 지느러미가 다리 가장자리를 비키도록 떠오르는 자리만 북쪽으로 옮긴다.
-const SUPER_SURFACE_Z = -0.75;
 // 떠 있을 때 고개를 든 각(코가 위: 웃는 입이 물 위로)
 const PITCH = -0.12;
 // 밧줄: 한 줄의 마디 수와 줄 수 상한(황금 고래 넷)
 const SEGS = 10;
 const MAX_ROPES = Math.max(W.hooks, G.hooks);
-// 밧줄 수 표의 끝(감개 없는 황금 고래까지)
-const MAX_ROPES_ALL = Math.max(W.hooks, W.hooksWinch, G.hooks, G.hooksWinch);
 // 다리 북쪽 난간(밧줄을 묶는 곳·소라를 매다는 곳)
 const RAIL_Z = KINGDOM.bridge.z0 - 0.02;
 // 밧줄을 던지는 데 걸리는 초(손에서 고래 입까지 날아간다)
@@ -77,7 +70,7 @@ const OFF_AT = W.spots.map(([x]) => [x, W.offZ]);
 const MID_AT = [W.spots[1][0], -1.6];
 // 목표 띠 글(밧줄 수 h · 걸어야 할 수 n마다 [h * 8 + n]): 쫓는 동안 매 프레임 묻는다
 const STEP_TEXT = { stay: [], go: [], rise: [], where: [] };
-function addStepText(n) {
+for (let n = 1; n <= MAX_ROPES; n++) {
   for (let h = 0; h <= n; h++) {
     const k = h * 8 + n;
     STEP_TEXT.stay[k] = `그대로 서 있어요 · 밧줄 ${h}/${n}`;
@@ -86,7 +79,6 @@ function addStepText(n) {
     STEP_TEXT.where[k] = `어디서 뿜을까요? · 밧줄 ${h}/${n}`;
   }
 }
-for (let n = 1; n <= MAX_ROPES_ALL; n++) addStepText(n);
 const STEP_OUT = { key: '', text: '', at: null, ratio: null };
 function say(key, text, at, ratio) {
   STEP_OUT.key = key;
@@ -145,18 +137,11 @@ export class WhaleDirector {
     this.t = W.firstDelay;
     // chase·tug 동안의 사건 시계(남은 초)
     this.clock = 0;
-    this.unengaged = Infinity;
     this.golden = false;
     // 지난 황금 고래 뒤로 온 보통 고래 수(저장한다), 연달아 놓친 수, 이번 고래가 시간을 더 받나
     this.sinceGold = 0;
     this.missRow = 0;
     this.pity = false;
-    // 배웅 손님(대연회 패드가 떴는데 아직 안 샀을 때 오는 황금 고래)인지, 이 판에 이미 왔는지(저장한다),
-    // 부를 때인가(0.5초마다 다시 본다)와 다시 볼 때까지
-    this.guest = false;
-    this.guestDone = false;
-    this.guestDue = false;
-    this.guestT = 0;
     // 줄다리기 동안 플레이어 둘레의 떠오르는 숫자를 가리는 둘레(ui.floatMute). 하나를 들고 자리만 고쳐 쓴다
     this.mute = { x: 0, z: 0, r: W.muteR };
     // 알림 붙잡기(ui.alertHold): 이번 프레임에 줄다리기가 살아 있고 플레이어가 다리 위에 있다. update가 프레임마다 처음에 내리고
@@ -188,7 +173,6 @@ export class WhaleDirector {
     this.pile = null;
     this.pileAt = -1;
     this.trophy = null;
-    this.winch = null;
     this.camLead = 0;
     this.k = 0;
     this.throwT = 9;
@@ -211,11 +195,6 @@ export class WhaleDirector {
     this.hissOpt = { dur: 0.55, gain: 0.05, freq: 5200, q: 0.6, type: 'highpass', attack: 0.08 };
     this.hissFn = () => this.game.audio.noise(this.hissOpt);
     this.reelFn = () => this.game.audio.reel(this.wp.x, this.wp.z);
-    // 5단계 고래 감개 해금을 듣는다(불러온 판은 왕국 뒤에 감개 해금이 다시 선다).
-    game.on('unlock', (id, animate) => {
-      if (id === 'whalewinch') this.buildWinch(animate);
-    });
-    if (game.unlocked.has('whalewinch')) this.buildWinch(false);
     this.syncTrophy();
   }
 
@@ -230,19 +209,13 @@ export class WhaleDirector {
     return this.state === 'warn';
   }
 
-  get winchOn() {
-    return this.game.unlocked.has('whalewinch');
-  }
-
   // 걸어야 할 밧줄 수
   need() {
-    if (this.tier?.hooks) return this.winchOn ? this.tier.hooksWinch : this.tier.hooks;
-    if (this.golden) return this.winchOn ? G.hooksWinch : G.hooks;
-    return this.winchOn ? W.hooksWinch : W.hooks;
+    return this.golden ? G.hooks : W.hooks;
   }
 
   tugNeed() {
-    return this.tier?.need || (this.golden ? G.tug.need : T.need);
+    return this.golden ? G.tug.need : T.need;
   }
 
   // 플레이어가 발판 i의 고리 안에 서 있나
@@ -259,30 +232,9 @@ export class WhaleDirector {
     return p.x >= B.x0 && p.x <= B.x1 && p.z >= B.z0 && p.z <= B.z1;
   }
 
-  // 첫 고래 문턱: gateStep마디(3단계 둘째 마디 정어리 그물·가두리 1호를 다 산 뒤). 22마디(다리를 산 순간)는 섬이 솟는 연출과 겹쳐 하나 뒤
+  // 첫 고래 문턱: gateStep마디(3단계 둘째 마디 정어리 그물·가두리 1호를 다 산 뒤). 19마디(다리를 산 순간)는 섬이 솟는 연출과 겹쳐 하나 뒤
   gateOpen() {
     return this.game.stepNow() >= W.gateStep;
-  }
-
-  // 대연회 패드(STAGES 끝 줄의 finale)가 떠 있고 아직 안 샀으면 배웅 손님(황금, 판에 한 번: guestDone)을 부른다.
-  // 다른 조건과 따로 패드만 본다: 조건을 기다리면 손님이 오기 전에 대연회를 사 버릴 수 있다.
-  farewellReady() {
-    const g = this.game;
-    const fin = STAGES[STAGES.length - 1].finale;
-    if (this.guestDone || g.unlocked.has(fin)) return false;
-    const p = g.padById.get(fin);
-    return !!p && p.visible && !p.done;
-  }
-
-  // 배웅 손님이 오려고 기다리는 중인가(문턱 뒤, 검사가 사건을 끈 t = 1e9가 아니다). game.eventBusy가 묻는다:
-  // 그동안 다른 큰 사건은 시작하지 않아 사건 사이 쉼이 끝나면 손님 고래가 먼저 온다.
-  guestWaiting() {
-    return this.state === 'off' && !this.gated && this.t < 1e6 && this.farewellReady();
-  }
-
-  // 배웅 손님 고래가 올 때까지 남은 초(기다리는 중이 아니면 0). 다른 큰 사건이 그때까지 한 번에 미룬다(game.eventRestLeft)
-  guestWaitLeft() {
-    return this.guestWaiting() ? Math.max(0, this.t) : 0;
   }
 
   // 단계 끝 축하(카드를 아직 안 봤다) 동안은 오지 않는다
@@ -293,13 +245,12 @@ export class WhaleDirector {
   }
 
   // 지금 시작해도 되나(매 프레임 다시 본다, 난수 없이): 다른 큰 사건이 없고, 대왕 참치가 안 와 있고 곧 오지도 않으며, 단계 끝 축하 중이 아니다.
-  // 배웅 손님은 대왕 참치가 곧 올 참이어도(giantGap초 안) 먼저 온다: farewellIn초 약속을 지키고 대왕 참치가 고래 뒤로 미뤄진다(giant.js가 고래를 기다린다)
-  canStart(guest = false) {
+  canStart() {
     const g = this.game;
     if (g.eventBusy('whale')) return false;
     const GT = g.giant;
     if (GT && GT.state !== 'off') return false;
-    if (GT && !guest && GT.t <= W.giantGap) return false;
+    if (GT && GT.t <= W.giantGap) return false;
     return !this.finalePending();
   }
 
@@ -320,33 +271,19 @@ export class WhaleDirector {
     return best;
   }
 
-  // 보물은 W.reward에 값이 있는 단계 가운데 마지막으로 연 단계 문을 기준으로 매긴다(3단계 왕국 · 4단계 참치 파티).
-  rewardStage() {
-    const g = this.game;
-    let n = 3;
-    for (const S of STAGES) if (S.n > 3 && S.door && g.unlocked.has(S.door) && W.reward[S.n]) n = S.n;
-    return n;
-  }
-
-  // 이번 고래의 보물: 단계 값 × (1 + 고래 친구마다 5%, 10마리까지) × (황금이면 3)
+  // 이번 고래의 보물: 바탕값 × (황금이면 3) × (1 + 고래 친구마다 5%, 10마리까지).
+  // 늦은 단계(4단계 문 뒤)에는 친구 몫 대신 분당 매출에 맞춰 올린다(game.rateReward)
   reward() {
     const g = this.game;
-    if (this.treasure) return this.treasure;
-    const base = W.reward[this.rewardStage()] * (this.golden ? G.mult : 1);
-    if (g.unlocked.has('partygate')) return g.rateReward(base, this.golden ? W.rewardRate.gold : W.rewardRate.normal);
+    const base = W.reward * (this.golden ? G.mult : 1);
+    if (g.isLate()) return g.rateReward(base, this.golden ? W.rewardRate.gold : W.rewardRate.normal);
     const k = 1 + W.friendBonus * Math.min(g.stats.whales || 0, W.friendCap);
     return Math.round(base * k);
   }
 
   // 사건 시계(쫓기 + 줄다리기): 앞 고래까지 두 번 내리 놓쳤으면 더 받는다
   dur() {
-    return W.dur + (this.pity ? W.pityDur : 0) + (this.tier?.dur || 0);
-  }
-
-  addLure(n) {
-    if (!this.game.unlocked.has('partygate')) return;
-    this.lures = Math.min(L.lureCap, (this.lures || 0) + n);
-    this.game.bait?.draw();
+    return W.dur + (this.pity ? W.pityDur : 0);
   }
 
   // 꾸밈 흔들림(게임 난수를 쓰지 않는 작은 LCG)
@@ -409,46 +346,20 @@ export class WhaleDirector {
       this.t = Math.max(this.t, W.firstDelay);
     }
     this.t -= dt;
-    // 배웅 손님을 부를 때면 다음 고래 시계를 farewellIn초 이내로 당긴다(0.5초마다 본다). 다른 큰 사건이나 사건 뒤 쉼이 남았으면 기다린다
-    this.guestT -= dt;
-    if (this.guestT <= 0) {
-      this.guestT = 0.5;
-      this.guestDue = this.farewellReady();
-    }
-    // 검사가 사건을 끄는 관례 t = 1e9는 손님도 끈다(판에서는 t가 360초를 넘지 않는다)
-    if (this.guestDue && this.t > G.farewellIn && this.t < 1e6) this.t = G.farewellIn;
     // 금빛 물결이 예고를 띄우면, 황금이 될 수 있는 고래(이긴 고래 minWins마리 이상)는 tidePull초 안에 올 차례였으면 지금 온다
     if (pulled && this.game.stats.whales >= G.minWins && this.t <= G.tidePull) this.t = 0;
     if (this.t > 0) return;
-    if (this.canStart(this.guestDue)) this.start();
+    if (this.canStart()) this.start();
   }
 
-  // 고래가 온다(예고). 황금인지는 여기서 정한다(난수 없음): 배웅 손님이거나, 이긴 고래가 firstAt마리 이상인데 아직 황금을 못 이겼거나
+  // 고래가 온다(예고). 황금인지는 여기서 정한다(난수 없음): 이긴 고래가 firstAt마리 이상인데 아직 황금을 못 이겼거나
   // (셋째로 이기는 고래는 늘 황금), 이긴 고래가 minWins마리 이상이고 금빛 물결이 와 있거나 지난 황금 뒤 보통 고래가 pity번 이상 왔다
   start(goldOverride = null) {
     const g = this.game;
     const st = g.stats;
     const tide = !!g.tide && g.tide.state !== 'off';
-    this.guest = goldOverride === null && this.farewellReady();
-    if (this.guest) this.guestDone = true;
-    this.guestDue = false;
     const firstGold = (st.whales || 0) >= G.firstAt && !(st.whaleGolds > 0);
-    this.golden = goldOverride !== null ? !!goldOverride : this.guest || firstGold || (st.whales >= G.minWins && (tide || this.sinceGold >= G.pity));
-    if (this.lures > 0) {
-      const stage = ladderStage(g);
-      this.tier = pickTier(L.whale, 'lure', this.lures, stage);
-      // 이미 황금 고래면 황금만 더하는 등급에 미끼를 쓰지 않는다(다음 고래 몫으로 남긴다)
-      if (this.tier && this.golden && this.tier.gold && !this.tier.stat) this.tier = null;
-      if (this.tier) {
-        this.lures -= this.tier.lure;
-        const base = this.tier.treasure[stage] || 0;
-        // 초대왕의 고래고기는 미끼를 쓰기 전의 황금 차례로 센다.
-        this.meatGold = this.tier.stat ? this.golden : true;
-        this.golden ||= !!this.tier.gold;
-        this.treasure = g.rateReward(base, this.golden ? W.rewardRate.gold : W.rewardRate.normal);
-        g.bait?.draw();
-      }
-    }
+    this.golden = goldOverride !== null ? !!goldOverride : firstGold || (st.whales >= G.minWins && (tide || this.sinceGold >= G.pity));
     this.sinceGold = this.golden ? 0 : this.sinceGold + 1;
     this.pity = this.missRow >= 2;
     this.state = 'warn';
@@ -464,14 +375,7 @@ export class WhaleDirector {
     this.throwT = 9;
     for (let i = 0; i < MAX_ROPES; i++) this.sag[i] = 0.4;
     const v = this.ensureView();
-    if (this.tier || v.crown) this.tierView(v);
     v.w.setGold(this.golden);
-    // 5단계(참치 나라)부터는 잡는 고래라 웃는 얼굴(입·볼)을 뺀다.
-    if (v.w.setPlain) {
-      const plain = !!this.nation();
-      if (this.tier && plain) quiet(() => v.w.setPlain(true));
-      else v.w.setPlain(plain);
-    }
     v.sp.setGold(this.golden);
     // 예고 그림자: 먼바다(from)에서 플레이어와 가장 가까운 발판 앞바다로 미끄러져 온다(첫 발판은 쫓기가 시작될 때 다시 고른다)
     this.spot = this.nearestSpot();
@@ -480,14 +384,8 @@ export class WhaleDirector {
     v.w.root.visible = true;
     v.rings.visible = true;
     const icon = g.ui.headless ? '' : bannerIcon(this.golden);
-    // 3·4단계 황금 고래 아랫줄은 물결과 같이 오면 물결 소식을, 물결 없이 오면 할 일(밧줄 수)을 말한다.
-    if (this.guest) g.announce(`${this.tier?.name || '황금 대왕 고래'}가 배웅하러 왔어요!`, '다리로 가요 · 마지막 줄다리기예요', 'goldwhale', { icon });
-    else if (this.tier) g.announce(`${this.tier.name}!`, `다리로 가요 · 밧줄 ${this.need()}개를 걸어요`, this.golden ? 'goldwhale' : 'whale', { icon });
-    else if (this.nation()) {
-      // 5단계부터는 고기잡이에 맞춰 나타났다 · 잡았다 · 도망갔다고 알린다.
-      if (this.golden) g.announce('황금 대왕 고래가 나타났어요!', `다리로 가요 · 밧줄 ${this.need()}개를 걸어요 · 고기 듬뿍`, 'goldwhale', { icon });
-      else g.announce('대왕 고래가 나타났어요!', '다리로 가요 · 물기둥 발판에서 밧줄을 걸어요', 'whale', { icon });
-    } else if (this.golden) g.announce('황금 대왕 고래예요!', tide ? '금빛 물결을 타고 왔어요 · 다리로 가요' : `다리로 가요 · 밧줄 ${this.need()}개를 걸어요`, 'goldwhale', { icon });
+    // 황금 고래 아랫줄은 물결과 같이 오면 물결 소식을, 물결 없이 오면 할 일(밧줄 수)을 말한다.
+    if (this.golden) g.announce('황금 대왕 고래예요!', tide ? '금빛 물결을 타고 왔어요 · 다리로 가요' : `다리로 가요 · 밧줄 ${this.need()}개를 걸어요`, 'goldwhale', { icon });
     else g.announce('대왕 고래가 놀러 왔어요!', '다리로 가요 · 물기둥 발판에서 밧줄을 걸어요', 'whale', { icon });
     // 낮은 고래 울음(90 → 60Hz). 폰 스피커는 90Hz를 거의 못 내서 한 옥타브 위 몸통을 얹는다
     const a = g.audio;
@@ -499,7 +397,6 @@ export class WhaleDirector {
   beginChase() {
     this.state = 'chase';
     this.clock = this.dur();
-    this.unengaged = !this.tier && this.game.unlocked.has('partygate') ? W.untouched : Infinity;
     this.spot = this.nearestSpot();
     this.decoy = this.golden && G.decoy ? this.nearestSpot(this.spot) : -1;
     this.startRise();
@@ -548,8 +445,7 @@ export class WhaleDirector {
 
   updateChase(dt) {
     this.clock -= dt;
-    this.unengaged -= dt;
-    if (this.clock <= 0 || (this.hooks === 0 && this.unengaged <= 0)) {
+    if (this.clock <= 0) {
       this.beginLeave();
       return;
     }
@@ -637,9 +533,9 @@ export class WhaleDirector {
     if (ph === 'rest') {
       this.phaseLen = T.rest[this.restI % T.rest.length];
       this.restI++;
-    } else if (ph === 'tell') this.phaseLen = this.tier?.tell || (this.golden ? G.tug.tell : T.tell);
+    } else if (ph === 'tell') this.phaseLen = this.golden ? G.tug.tell : T.tell;
     else {
-      this.phaseLen = this.tier?.thrash || (this.golden ? G.tug.thrash : T.thrash);
+      this.phaseLen = this.golden ? G.tug.thrash : T.thrash;
       this.strain = 0;
     }
     this.phaseT = this.phaseLen;
@@ -671,21 +567,20 @@ export class WhaleDirector {
           return;
         }
       }
-    } else if (on) this.gauge += T.pull * (this.winchOn ? T.winchMult : 1) * dt;
+    } else if (on) this.gauge += T.pull * dt;
     else this.gauge = Math.max(0, this.gauge - T.decay * dt);
     if (this.gauge >= need) {
       this.gauge = need;
       this.beginSpout();
       return;
     }
-    // 당기는 동안 감개 북이 돌고 딸깍 소리가 난다
+    // 당기는 동안 감는 소리가 난다
     if (on && this.phase !== 'thrash') {
       this.reelT -= dt;
       if (this.reelT <= 0) {
         this.reelT = 0.16;
         quiet(this.reelFn);
       }
-      if (this.winch) this.winch.drum.rotation.x -= dt * 6;
     }
     this.phaseT -= dt;
     if (this.phaseT > 0) return;
@@ -714,13 +609,6 @@ export class WhaleDirector {
   beginSpout() {
     const g = this.game;
     const st = g.stats;
-    if (this.tier?.stat) st[this.tier.stat]++;
-    // 5단계(참치 나라)부터는 보물 대신 고래고기가 고래 부두 천막에서 나온다(nation.whaleMeat)
-    const NA = this.nation();
-    if (NA) {
-      this.catchSpout(NA);
-      return;
-    }
     const value = this.reward();
     this.state = 'spout';
     this.t = W.spout;
@@ -758,54 +646,10 @@ export class WhaleDirector {
     this.hooks = 0;
   }
 
-  // 5단계 모듈(참치 나라)이 서 있나: 그 뒤로 이긴 고래는 고래고기가 되고 글은 고기잡이 말이다
-  nation() {
-    const m = this.game.mods && this.game.mods.nation;
-    return m && m.whaleMeat ? m : null;
-  }
-
   treasureBills(pile, value, at) {
     const bills = Math.min(24, Math.max(6, Math.round(value / 5000)));
     const each = Math.floor(value / bills);
     for (let i = 0; i < bills; i++) pile.addBill(i === bills - 1 ? value - each * (bills - 1) : each, at, 0.15 + i * 0.045);
-  }
-
-  // 5단계: 잡았다. 물기둥과 환호, 고래는 가라앉고(웃는 얼굴 없이) 고래고기가 천막에서 네모 상자로 고기 깔판에 쏟아진다. 소라는 붙지 않는다
-  catchSpout(NA) {
-    const g = this.game;
-    const st = g.stats;
-    this.state = 'spout';
-    this.t = W.spout;
-    this.k = 0;
-    this.unmuteFloats();
-    st.whales++;
-    if (this.golden) st.whaleGolds++;
-    this.missRow = 0;
-    g.hitstop = Math.max(g.hitstop || 0, 0.12);
-    this.blowhole(_a);
-    _a.y += 2.4;
-    const gold = this.golden;
-    const n = quiet(() => {
-      g.cheer(1, 2.2);
-      return NA.whaleMeat(this.tier ? this.meatGold : gold, _a);
-    });
-    if (this.treasure) {
-      const pile = this.ensurePile(this.spot);
-      g.addRevenue(this.treasure);
-      quiet(() => this.treasureBills(pile, this.treasure, _a));
-      g.ui.floatText(_q.set(pile.group.position.x, DECK_Y + 2.6, W.pileZ), `+${money(this.treasure)}`, 'money tip big', true);
-    }
-    g.particles.emit(_a, { count: 40, colors: gold ? ['#fff1b8', '#ffd257', '#ffffff', '#f2b632'] : ['#ffffff', '#cdeffa', '#a8e6f0'], speed: 3.2, up: 5, size: 0.11, life: 1.1, gravity: -10, floor: -0.05 });
-    const icon = g.ui.headless ? '' : bannerIcon(gold);
-    const title = this.tier?.name || (gold ? '황금 대왕 고래' : '대왕 고래');
-    const more = this.treasure ? `보물 ${money(this.treasure)}` : `잡은 고래 ${NA.whaleCatches}마리`;
-    g.announce(`${title}를 잡았어요!`, `${n > 0 ? `고래고기 ${n}덩이가 고래 부두 천막으로 와요` : '남은 고래고기를 부두에서 팔았어요'} · ${more}`, gold ? 'goldwhale' : 'whale', { hold: 2400, icon });
-    quiet(() => {
-      g.audio.orderDone();
-      g.audio.sparkleNotes(0.15);
-    });
-    g.buzz([40, 30, 60]);
-    this.hooks = 0;
   }
 
   // 놓쳤다(사건 시계가 다 됐다): 꼬리를 흔들며 돌아간다. 놀리지 않는다. 앞 고래도 놓쳤으면 다음 고래는 시간을 더 받는다
@@ -819,8 +663,7 @@ export class WhaleDirector {
     this.missRow++;
     this.hooks = 0;
     this.glide.copy(this.wp);
-    if (this.nation()) g.announce('대왕 고래가 도망갔어요', '다음에 또 나타나요', 'whale', { hold: 2400, icon: g.ui.headless ? '' : bannerIcon(false) });
-    else g.announce('대왕 고래가 놀다 갔어요', '다음에 또 와요', 'whale', { hold: 2400, icon: g.ui.headless ? '' : bannerIcon(false) });
+    g.announce('대왕 고래가 놀다 갔어요', '다음에 또 와요', 'whale', { hold: 2400, icon: g.ui.headless ? '' : bannerIcon(false) });
     g.audio.miss();
   }
 
@@ -828,16 +671,8 @@ export class WhaleDirector {
   rest() {
     this.state = 'off';
     this.hooks = 0;
-    this.guest = false;
-    if (this.tier) {
-      this.tier = null;
-      this.treasure = 0;
-    }
     this.unmuteFloats();
-    // 5단계 고래 망루를 사면 간격이 짧다(nation.whaleEvery). 난수는 그대로 하나
-    const NA = this.nation();
-    const ev = (NA && NA.whaleEvery()) || W.every;
-    this.t = ev[0] + Math.random() * (ev[1] - ev[0]);
+    this.t = W.every[0] + Math.random() * (W.every[1] - W.every[0]);
     if (this.view) {
       this.view.w.root.visible = false;
       this.view.sp.mesh.visible = false;
@@ -868,30 +703,8 @@ export class WhaleDirector {
     return this.view;
   }
 
-  tierView(v) {
-    const scale = this.tier?.scale || 1;
-    v.w.root.scale.setScalar(scale);
-    if (scale > 1 && !v.crown) {
-      v.crown = quiet(() => makeRoyalCrown(0.26));
-      v.crown.position.set(0, 1.0, 1.04);
-      v.w.root.add(v.crown);
-      this.superSurface = W.surface.map(([x, z, yaw]) => [x, z + SUPER_SURFACE_Z, yaw]);
-    }
-    if (v.crown) v.crown.visible = scale > 1;
-    const n = this.tier?.hooks || MAX_ROPES;
-    if (n * SEGS > v.ropes.instanceMatrix.count) {
-      v.ropes.removeFromParent();
-      v.ropes.dispose();
-      v.ropes.geometry.dispose();
-      v.ropes = quiet(() => makeRopes(n * SEGS));
-      v.ropes.visible = false;
-      this.game.scene.add(v.ropes);
-      if (!STEP_TEXT.stay[n]) addStepText(n);
-    }
-  }
-
   surface(i) {
-    return (this.tier?.scale ? this.superSurface : W.surface)[i];
+    return W.surface[i];
   }
 
   // 보물 더미(돈다발): 처음 이길 때 짓는다. 비어 있으면 이번 발판 남쪽으로 옮기고, 아직 돈이 남아 있으면 그 자리에 더 쌓는다
@@ -913,9 +726,7 @@ export class WhaleDirector {
   // 다리 북쪽 난간 소라 줄(이긴 고래마다 하나, 열 개까지, 황금 고래는 황금 소라). pop: 톡 튀어나올 소라 번호
   syncTrophy(pop = -1) {
     const g = this.game;
-    // 소라는 3·4단계에 놀러 온 고래만 단다.
-    const NA = this.nation();
-    const n = Math.min(Math.max(0, (g.stats.whales || 0) - (NA ? NA.whaleCatches : 0)), W.conches);
+    const n = Math.min(g.stats.whales || 0, W.conches);
     if (!n && !this.trophy) return;
     if (!this.trophy) {
       this.trophy = quiet(() => makeConches(W.conches));
@@ -942,27 +753,13 @@ export class WhaleDirector {
     this.trophy.setMatrixAt(i, _m);
   }
 
-  // 5단계 고래 감개는 다리 어귀 북쪽 난간 곁(캠프 해안)에 둔다.
-  buildWinch(animate) {
-    if (this.winch) return;
-    const g = this.game;
-    this.winch = quiet(() => makeWinch());
-    this.winch.root.position.set(W.winch[0], DECK_Y - 0.04, W.winch[1]);
-    g.scene.add(this.winch.root);
-    if (animate) {
-      g.popIn(this.winch.root, 0.6);
-      g.particles.emit(_p.set(W.winch[0], DECK_Y + 1.0, W.winch[1]), { count: 24, colors: ['#e2c48d', '#ffffff', '#cfa86a'], speed: 2.2, up: 3, size: 0.08, life: 0.8 });
-    }
-  }
-
   // 고래 입(밧줄을 무는 곳)과 숨구멍(물기둥)의 월드 자리: 자세는 보는 쪽·고개만 본다(옆 기울기는 작아서 뺀다)
   local(L, out) {
     const cp = Math.cos(this.wpitch);
     const sp = Math.sin(this.wpitch);
-    const scale = this.tier?.scale || 1;
-    const lx = L.x * scale;
-    const ly = (L.y * cp - L.z * sp) * scale;
-    const lz = (L.y * sp + L.z * cp) * scale;
+    const lx = L.x;
+    const ly = L.y * cp - L.z * sp;
+    const lz = L.y * sp + L.z * cp;
     const cy = Math.cos(this.wyaw);
     const sy = Math.sin(this.wyaw);
     return out.set(this.wp.x + lx * cy + lz * sy, this.wp.y + ly, this.wp.z - lx * sy + lz * cy);
@@ -1285,8 +1082,8 @@ export class WhaleDirector {
 
   // 상태 딱지(null이면 숨김)
   statusText() {
-    if (this.state === 'warn') return `${this.tier?.name || (this.golden ? '황금 대왕 고래' : '대왕 고래')}가 와요`;
-    if (this.state === 'chase') return `${this.tier?.name || (this.golden ? '황금 고래' : '대왕 고래')} 밧줄 ${this.hooks}/${this.need()} · ${clock(this.hooks ? this.clock : Math.min(this.clock, this.unengaged))}`;
+    if (this.state === 'warn') return `${this.golden ? '황금 대왕 고래' : '대왕 고래'}가 와요`;
+    if (this.state === 'chase') return `${this.golden ? '황금 고래' : '대왕 고래'} 밧줄 ${this.hooks}/${this.need()} · ${clock(this.clock)}`;
     if (this.state === 'tug') return `줄다리기 ${Math.floor((this.gauge / this.tugNeed()) * 100)}% · ${clock(this.clock)}`;
     return null;
   }
@@ -1386,11 +1183,10 @@ export class WhaleDirector {
 
   // ───────── 저장 ─────────
 
-  // { in: 다음 고래까지(문턱 전이면 null), sinceGold, save: { pile: 보물 더미 금액, at: 그 발판, fw: 배웅 손님이 왔으면 1 } }.
-  // 배웅 손님은 올 때(예고) 왔다고 적는다: 새로 고침으로 다시 부를 수 없다.
+  // { in: 다음 고래까지(문턱 전이면 null), sinceGold, save: { pile: 보물 더미 금액, at: 그 발판 } }.
   // 와 있던 고래는 끝난 것으로 치고, 다음 고래는 그 고래가 가장 늦게 끝날 때 + 간격의 긴 끝 뒤다(새로 고침으로 일찍 부르지 못하게).
   // 0.1초 단위로 올려 적는다(내려 적으면 그만큼 일찍 온다).
-  serialize(extraLures = 0) {
+  serialize() {
     let at = null;
     const ev1 = W.every[1];
     if (!this.gated) {
@@ -1401,39 +1197,17 @@ export class WhaleDirector {
       at = Math.ceil(at * 10) / 10;
     }
     const pile = this.pile ? this.pile.total : 0;
-    let save;
-    if (pile > 0 || this.guestDone) {
-      save = {};
-      if (pile > 0) {
-        save.pile = pile;
-        save.at = this.pileAt;
-      }
-      if (this.guestDone) save.fw = 1;
-    }
-    const out = { in: at, sinceGold: this.sinceGold, save };
-    if (this.game.unlocked.has('partygate')) {
-      const refund = this.state === 'warn' || this.state === 'chase' || this.state === 'tug' ? this.tier?.lure || 0 : 0;
-      out.lure = Math.min(L.lureCap, (this.lures || 0) + refund + extraLures);
-    }
-    return out;
+    return { in: at, sinceGold: this.sinceGold, save: pile > 0 ? { pile, at: this.pileAt } : undefined };
   }
 
-  // 불러온 판: 다음 고래까지(값이 없으면 문턱부터 다시), 보통 고래 수, 보물 더미, 배웅 손님이 왔나, 소라 줄.
+  // 불러온 판: 다음 고래까지(값이 없으면 문턱부터 다시), 보통 고래 수, 보물 더미, 소라 줄.
   // 보물 더미는 손댄 저장에서도 MONEY_MAX까지만 받는다(돈다발 restore도 지폐·합을 제한한다).
   restore(d, ev) {
     const e = ev && typeof ev === 'object' ? ev : {};
     const a = W.resumeClamp[0];
-    const stage = ladderStage(this.game);
-    const b = Math.max(W.resumeClamp[1], LONGEST + (stage >= 5 ? L.whale[3].dur : 0));
+    const b = Math.max(W.resumeClamp[1], LONGEST);
     const v = finiteNum(e.whaleIn);
     this.state = 'off';
-    if (stage >= 4) {
-      this.tier = null;
-      this.treasure = 0;
-      this.lures = Math.min(L.lureCap, Math.max(0, Math.floor(finiteNum(e.whaleLure) || 0)));
-    }
-    this.guest = false;
-    this.guestDue = false;
     this.hold = false;
     this.unmuteFloats();
     if (Number.isFinite(v)) {
@@ -1443,7 +1217,6 @@ export class WhaleDirector {
     const sg = finiteNum(e.whaleSinceGold);
     if (Number.isFinite(sg) && sg >= 0) this.sinceGold = Math.min(99, Math.floor(sg));
     const s = d && typeof d === 'object' ? d : null;
-    this.guestDone = !!s && (s.fw === 1 || s.fw === true);
     const amount = s ? Math.min(MONEY_MAX, finiteNum(s.pile)) : NaN;
     if (Number.isFinite(amount) && amount > 0) {
       const i = Number.isInteger(s.at) && s.at >= 0 && s.at < N ? s.at : 1;

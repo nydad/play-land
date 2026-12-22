@@ -1,9 +1,12 @@
 // Exercise the shipped file itself with a real origin, storage, keyboard and touchscreen.
 // Step the normal 60 Hz clock explicitly so even the midpoint of a wipe is reproducible.
 import { ZOOM } from '../src/core/util.js'
+import { Run } from '../src/sim/run.js'
+import { makeStreet } from '../src/sim/street.js'
 import { playCounterDrill } from './lib/counter-browser.mjs'
 import { playPad } from './lib/pad-browser.mjs'
 import { playRelay } from './lib/relay.mjs'
+import { playRunEnd } from './lib/runend.mjs'
 import { playBatControls, playReturnDrill } from './lib/bat-controls.mjs'
 import { launchBrowser } from './browser.mjs'
 import { fileURLToPath } from 'node:url'
@@ -111,8 +114,9 @@ try {
   )
   console.log('PASS  Attract prompts distinguish all four power swings, spell tiers and dodge follow-ups')
   await start()
-  // An old suspend slot must continue along its own route. The first
-  // newly started street also teaches the new moves to a returning player.
+  // An old suspend slot must continue along its own route. A returning player meets the combo
+  // lessons one at a time: a lesson shown is banked when the run ends, the next run starts on the
+  // one after it, and DAILY teaches none (sim/teach.js).
   const returning = await page.evaluate(() => {
     const { Run, scenes, flow } = window.__gs
     const g = window.__game
@@ -128,16 +132,37 @@ try {
     g.save.runs = 12
     g.save.totals.homers = 71
     const lessons = []
+    // a street known to go quiet: about one in ten sends the coin runner here, and the line about
+    // chasing it takes the strip before the lesson has been up long enough to count
+    const random = Math.random
     for (const daily of [true, false, false]) {
+      Math.random = () => 0.5
       flow.newRun(g, { daily, char: 'danbi' })
+      Math.random = random
       const r = g.trans.to.run
-      const fight = new scenes.Fight(r, r.map.nodes[0])
+      // the street's READY hold is its own test (tests/hud.test.mjs)
+      const fight = new scenes.Fight(r, r.map.nodes[0], { ready: false })
       window.show(fight)
       const w = fight.w
-      w.enterBlock(2)
-      window.tick(130)
-      g.draw()
-      lessons.push([!!r.arcade, !!r.rookie, !!r.prologue, !!r.batTips, !!w.tipBox])
+      w.enterBlock(1)
+      // the wave is down and the sign has gone: the quiet a lesson waits for
+      w.enemies.length = 0
+      w.queue.length = 0
+      w.belt.receipt = null
+      // a drawn street may open block 1 on a set piece; its objective would hold the strip
+      w.trial = null
+      // the tip plate is chosen as the frame is drawn, and a lesson counts once it has been up
+      // TEACH.read seconds; the strip may hide it for a moment on the way
+      let plate = false
+      for (let i = 0; i < 240; i++) {
+        // keep the street empty: a drawn block can send a squad whose wind-ups hold the strip
+        w.enemies.length = 0
+        window.tick(1)
+        g.draw()
+        plate ||= !!w.tipBox
+      }
+      lessons.push([!!r.arcade, !!r.rookie, !!r.prologue, r.lessons[0] ?? null, plate])
+      if (!daily) flow.finalize(g, r, false)
     }
     localStorage.clear()
     return [hint, scene, lessons]
@@ -145,11 +170,11 @@ try {
   assert.match(returning[0], /STAGE 4.*GAME START/)
   assert.equal(returning[1], 'MapScene')
   assert.deepEqual(returning[2], [
-    [true, false, false, false, false],
-    [true, false, false, true, true],
-    [true, false, false, false, false],
+    [true, false, false, null, false],
+    [true, false, false, 'launch', true],
+    [true, false, false, 'chase', true],
   ])
-  console.log('PASS  A previous map run resumes and returning players see new move hints once')
+  console.log('PASS  A previous map run resumes, and a returning player gets one combo lesson after another')
   await start()
   const rear = await page.evaluate((zoom) => {
     const { Run, scenes } = window.__gs
@@ -245,7 +270,13 @@ try {
       }
     return { blocks, openers, pitches }
   })
-  assert.equal(streets.blocks, 96)
+  // Seed 37 draws its own street: count the blocks it draws.
+  const drawn = [0, 1, 2, 3, 4, 5].reduce(
+    (n, stage) =>
+      n + makeStreet(new Run({ seed: 37, stage, arcade: true })).filter((b) => b.kind !== 'boss').length,
+    0
+  )
+  assert.equal(streets.blocks, drawn)
   assert.equal(streets.openers, 6)
   assert.ok(streets.pitches > 0)
   assert.deepEqual(errors, [])
@@ -559,9 +590,20 @@ try {
   await press()
   await tick(35)
   assert.deepEqual(await status(), [true, 0, frame, hp])
-  await press('ArrowRight')
+  // past the three basics pages to the first combo drill: RIGHT twice, then a tap on the ▶ margin
+  // (touch has no RIGHT on these pages)
+  for (let i = 0; i < 2; i++) {
+    await press('ArrowRight')
+    await tick(10)
+  }
+  assert.deepEqual(await status(), [true, 2, frame, hp])
+  const helpBox = await page.locator('#c').boundingBox()
+  await page.touchscreen.tap(
+    helpBox.x + (helpBox.width * 470) / 480,
+    helpBox.y + (helpBox.height * 128) / 270
+  )
   await tick(10)
-  assert.deepEqual(await status(), [true, 1, frame, hp])
+  assert.deepEqual(await status(), [true, 3, frame, hp])
   await press('ArrowDown')
   await tick(147)
   assert.equal(await page.evaluate(() => window.__game.scene.help.drill.index), 1)
@@ -582,7 +624,7 @@ try {
     if (n === 3) await page.keyboard.up('ArrowLeft')
     assert.deepEqual(await progress(n + 1), [true, n + 1, n === 3])
   }
-  assert.deepEqual(await status(), [true, 1, frame, hp])
+  assert.deepEqual(await status(), [true, 3, frame, hp])
   await press('Escape')
   await tick(11)
   assert.deepEqual(await progress(0), [false, 0, false])
@@ -598,7 +640,7 @@ try {
   }
   for (const n of [3, 1]) {
     await lessonTap(36, 56 + n * 30)
-    assert.deepEqual(await status(), [true, 1, frame, hp])
+    assert.deepEqual(await status(), [true, 3, frame, hp])
     assert.equal(await page.evaluate(() => window.__game.scene.help.drill.index), n)
   }
   await lessonTap(437, 52)
@@ -615,21 +657,25 @@ try {
   console.log(
     'PASS  Keyboard and touch practice run in isolation, jump across a target and return to the paused fight'
   )
-  assert.deepEqual(await status(), [true, 1, frame, hp])
+  assert.deepEqual(await status(), [true, 3, frame, hp])
   await press()
   await tick(10)
-  assert.deepEqual(await status(), [true, 2, frame, hp])
+  assert.deepEqual(await status(), [true, 4, frame, hp])
   for (const [x, pageIndex] of [
-    [38, 1],
-    [890, 2],
-    [923, 3],
-    [480, 4],
-    [480, 5],
+    [38, 3],
+    [890, 4],
+    [923, 5],
+    [923, 6],
   ]) {
+    // a tap on the page itself names nothing, so it does nothing: only the margins turn it
+    const [, at] = await status()
+    await page.touchscreen.tap(480, 270)
+    await tick(10)
+    assert.deepEqual(await status(), [true, at, frame, hp])
     await page.touchscreen.tap(x, 270)
     await tick(10)
     assert.deepEqual(await status(), [true, pageIndex, frame, hp])
-    if (pageIndex === 3) {
+    if (pageIndex === 5) {
       await playCounterDrill(page, { lessonTap, press, tick })
       assert.deepEqual(await status(), [true, pageIndex, frame, hp])
       console.log(
@@ -642,15 +688,27 @@ try {
     if (touch) await lessonTap(426, 46)
     else await press('v')
     await tick(2)
-    assert.deepEqual(await status(), [true, 5, frame, hp])
+    assert.deepEqual(await status(), [true, 6, frame, hp])
     await playReturnDrill(page, touch, book)
     if (touch) await page.locator('#pad .pause').tap({ timeout: 4000 })
     else await press('Escape')
     await tick(18)
-    assert.deepEqual(await status(), [true, 5, frame, hp])
+    assert.deepEqual(await status(), [true, 6, frame, hp])
     assert.equal(await page.evaluate(() => window.__game.scene.help.wantsPad()), false)
   }
   await lessonTap(240, 135)
+  await tick(8)
+  assert.deepEqual(await status(), [true, 6, frame, hp])
+  // a printed label is a button: GOT IT leaves
+  const tapKey = async (b) => {
+    const [x, y, w, h] = await page.evaluate((b) => {
+      const g = window.__game
+      g.draw()
+      return g.taps.find((k) => k.b === b).box
+    }, b)
+    await lessonTap(x + w / 2, y + h / 2)
+  }
+  await tapKey('ok')
   await tick(8)
   assert.deepEqual(await status(), [true, -1, frame, hp])
   console.log(
@@ -662,7 +720,79 @@ try {
   assert.equal(resumed[0], false)
   assert.ok(resumed[2] > frame)
   assert.deepEqual(errors, [])
-  console.log('PASS  Pause help opens all six pages with keys and touch, then resumes the same fight')
+  console.log('PASS  Pause help opens all seven pages with keys and touch, then resumes the same fight')
+
+  // Every BACK on a menu screen, by touch, and the two labels that must not end a thing at once.
+  for (const [name, o] of [
+    ['Select', {}],
+    ['Select', { daily: true }],
+    ['Dojo'],
+    ['Records', 1],
+    ['HowTo', {}],
+    ['Options', null],
+  ]) {
+    await page.evaluate(
+      ([name, o]) => {
+        window.show(new window.__gs.scenes[name](o))
+        window.tick(40)
+      },
+      [name, o]
+    )
+    await tapKey('back')
+    await tick(30)
+    assert.equal(await page.evaluate(() => window.__game.scene.constructor.name), 'Title', name + ' BACK')
+  }
+  await page.evaluate(() => {
+    const { Run, scenes } = window.__gs
+    const run = new Run({ seed: 7 })
+    const fight = new scenes.Fight(run, run.choices()[0])
+    run.hp = run.lives = 0
+    window.show(new scenes.Continue(fight))
+    window.tick(40)
+  })
+  const on = () => page.evaluate(() => window.__game.scene.constructor.name)
+  await tapKey('back')
+  await tapKey('back')
+  await tick(40)
+  assert.equal(await on(), 'Continue', 'GIVE UP asks first, and a double tap is one tap')
+  await tapKey('back')
+  await tick(30)
+  assert.equal(await on(), 'GameOver')
+  await page.evaluate(() => {
+    const row = { score: 1234567, stage: 2, char: 'danbi', cc: false, gate: 0 }
+    window.show(new window.__gs.scenes.NameEntry(row))
+    window.tick(20)
+  })
+  const initials = () => page.evaluate(() => [window.__game.scene.pos, window.__game.scene.done])
+  for (const expected of [
+    [1, false],
+    [2, false],
+    [3, true],
+  ]) {
+    await tapKey('ok')
+    assert.deepEqual(await initials(), expected, 'NEXT, NEXT, END')
+  }
+  // LAST PITCH stopped by II: RESUME is a key, and the picture round it is not
+  await page.evaluate(() => {
+    window.show(new window.__gs.scenes.LastPitch(new window.__gs.Run({ seed: 7, stage: 5 })))
+    window.tick(30)
+    window.__game.scene.pauseNow(window.__game)
+    window.tick(2)
+    window.__game.updatePad()
+  })
+  const paused = () => page.evaluate(() => window.__game.scene.paused)
+  await lessonTap(100, 100)
+  await tick(2)
+  assert.equal(await paused(), true)
+  await tapKey('ok')
+  await tick(2)
+  assert.equal(await paused(), false, 'RESUME')
+  await page.evaluate(() => window.__game.updatePad())
+  assert.ok(await page.locator('#pad .b-a').isVisible(), 'and ATK is back')
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS  Touch: BACK on six menu screens, GIVE UP asks twice, one initial at a time, LAST PITCH resumes'
+  )
 
   await page.evaluate(() => {
     const { Run, scenes } = window.__gs
@@ -706,6 +836,11 @@ try {
   assert.deepEqual(errors, [])
   console.log(
     'PASS  Change to Sori at a boss, reload, tag in Gangsoe by touch, then let the next coin expire'
+  )
+  await playRunEnd(page, { tick, press, start })
+  assert.deepEqual(errors, [])
+  console.log(
+    'PASS  A run and a DAILY RUN are kept side by side, CONTINUE survives a reload, GAME OVER leads to SELECT'
   )
   // The relay left a pending initials entry. Start the pad path at an empty cabinet.
   await page.evaluate(() => localStorage.clear())

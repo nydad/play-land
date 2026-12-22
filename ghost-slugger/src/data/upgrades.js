@@ -3,6 +3,8 @@
 // GATEs ask for it: LV 1 at once, LV 2 from GATE 1, LV 3 from GATE 3, EXTRA LIFE from GATE 2. A full
 // DOJO at GATE 0 more than halved the CONTINUEs (BALANCE.md). Levels bought before the gates came
 // in stay as they are; they only stop climbing until the gate opens.
+import { PALETTES, colorCost } from './palettes.js'
+
 const STEP = [0, 1, 3]
 export const UPGRADES = [
   {
@@ -26,10 +28,10 @@ export const UPGRADES = [
   {
     id: 'spirit',
     en: 'SPIRIT',
-    name: '기력 수련',
+    name: 'SP 수련',
     max: 2,
     cost: [60, 140],
-    desc: (lv) => `STAGE 시작 기력 +${lv * 30}`,
+    desc: (lv) => `STAGE 시작 SP +${(lv * 3) / 10}`,
   },
   {
     id: 'luck',
@@ -73,7 +75,7 @@ export const UPGRADES = [
     gate: [2],
     desc: () => '첫 CREDIT의 LIFE +1',
   },
-  // variety, not power: each level puts one charm or treasure a feat still holds back into the
+  // variety, not power: each level puts one charm a feat still holds back into the
   // pools early (data/feats.js SCOUT). No gate.
   {
     id: 'scout',
@@ -82,7 +84,7 @@ export const UPGRADES = [
     max: 3,
     cost: [100, 160, 240],
     gate: [0, 0, 0],
-    desc: () => '잠긴 부적이나 보물 하나를 먼저 푼다',
+    desc: () => '잠긴 부적 하나를 먼저 푼다',
   },
 ]
 export const upgradeById = Object.fromEntries(UPGRADES.map((u) => [u.id, u]))
@@ -94,4 +96,18 @@ export function canBuy(save, u) {
   if (lv >= u.max) return 'max'
   const need = gateFor(u, lv)
   return (save.gateMax || 0) >= need ? true : need
+}
+// What DOJO would sell this profile next (GAME OVER's MERIT line): the cheapest level on open
+// sale, or a 2P colour once they are bought or behind a GATE. SCOUT is left out when the feats
+// hold nothing back (`locked` counts what they do).
+export function nextPrice(save, locked = 1) {
+  let best = null
+  for (const u of UPGRADES) {
+    if (canBuy(save, u) !== true || (u.id === 'scout' && !locked)) continue
+    const cost = u.cost[save.dojo[u.id] || 0]
+    if (!best || cost < best.cost) best = { en: u.en, cost }
+  }
+  const left = ([id, P]) => P.swaps.some((sw) => !save.colors?.[id + '.' + sw.id])
+  if (!best && Object.entries(PALETTES).some(left)) best = { en: 'COLOR', cost: colorCost(save.colors) }
+  return best
 }

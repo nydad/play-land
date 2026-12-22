@@ -1,7 +1,7 @@
 // One credit's worth of night: run state, the per-stage route map, rooms and rewards.
 import { firstBall } from './fork.js'
 import { Rng, clamp } from '../core/util.js'
-import { ROUTES } from '../data/route.js'
+import { nightPlans } from './night.js'
 import { STAGES } from '../data/stages.js'
 import { CHARMS, DUOS, SCHOOL_IDS, charmById } from '../data/charms.js'
 import { RELICS, relicById } from '../data/relics.js'
@@ -12,6 +12,7 @@ import { computeBuild, availableDuos } from './build.js'
 import { featById, lockedIds, earnedIds, profile } from '../data/feats.js'
 import { rulesFor } from './boss.js'
 import { LASTCAR, lastCarPar } from './mods.js'
+import { canRaid } from './night.js'
 
 export const GATES = [
   null,
@@ -27,6 +28,10 @@ export const GATES = [
   { en: 'LAST LIFE', desc: '시작 LIFE -1' },
 ]
 export const MAX_GATE = GATES.length - 1
+// the points on one credit that pay the street's one early one-up (Run.nextExtend)
+export const ONE_UP = 300000
+// coins for the first top-up on a credit, what each one after it adds and where it stops (Run.toll)
+export const TOLL = { first: 80, step: 20, top: 240 }
 
 export const NODE = {
   fight: { en: 'FIGHT', color: '#fff6e0' },
@@ -61,6 +66,8 @@ export class Run {
     this.color = o.color || null // a 2P colour id (data/palettes.js); looks only
     this.gate = o.gate || 0
     this.daily = !!o.daily
+    // a fresh profile's night (sim/teach.js NIGHT_GATES); none is the full game
+    if (o.night) this.night = o.night
     this.arcade = !!o.arcade // v5 continuous campaign. v4 route saves keep their original map.
     this.seed = (o.seed ?? Math.random() * 2 ** 32) >>> 0
     this.rng = new Rng(this.seed)
@@ -85,6 +92,7 @@ export class Run {
     this.extendAt = 0
     this.extends = 0
     this.extScore = 0 // this credit's points without the GATE bonus: EXTEND reads these
+    this.tolls = 0 // top-ups paid for on this credit (toll)
     this.eliteWins = 0 // every other ELITE pays a treasure (reward.js)
     this.mids = [] // the stages whose MID BOSS is down (sim/bounty.js)
     this.time = 0 // seconds played
@@ -110,8 +118,8 @@ export class Run {
     this.recompute()
     this.hp = this.build.maxHp
     this.sp = 0
-    this.nextExtend()
     this.newStage()
+    this.nextExtend() // after newStage: the ball's points set the step
   }
   recompute() {
     const hpFrac = this.build ? this.hp / this.build.maxHp : 1
@@ -121,15 +129,27 @@ export class Run {
       this.hp = hpFrac <= 0 ? 0 : clamp(Math.round(hpFrac * this.build.maxHp), 1, this.build.maxHp)
   }
   // ---------- arcade ----------
-  nextExtend() {
-    // Keep the first extend within one district, scale later ones with the longer run.
-    const star = this.relics.includes('star')
-    // The first one-up stays accessible. The later ones are for scoring
-    // across multiple districts, including the new ball and crown points.
-    // A suspended game keeps its next posted threshold.
-    const step = this.arcade ? (this.stitches ? 2200000 : 1800000) : 1000000
-    const every = step * (star ? 0.75 : 1)
-    const steps = [star ? 75000 : 100000, this.arcade ? every : every * 0.6]
+  // the points between the late one-ups of a credit, before the MVP STAR
+  get extendStep() {
+    return this.stitches ? 3000000 : 1800000
+  }
+  // `from`: the points already paid for on this credit
+  nextExtend(from = this.extScore || 0) {
+    const star = this.relics.includes('star') ? 0.75 : 1
+    if (this.arcade) {
+      // The street pays one early one-up a night, at ONE_UP points on a credit. It is spent once
+      // and a CONTINUE never hands it back: handed back on every credit it was a third stock life
+      // for everyone, and a ONE CREDIT CLEAR asked for little. After it the next is at 3,000,000
+      // on one credit, past what a clean night scores: at 2,200,000 one expert run in five got a
+      // second. The crown's points and a bank past its cap never count (addScore ext false). A
+      // suspended game keeps its next posted threshold.
+      const every = this.extendStep * star
+      this.extendAt = this.extendsTotal ? (Math.floor(from / every) + 1) * every : ONE_UP * star
+      return
+    }
+    // the route map keeps its early one on every credit
+    const every = 1000000 * star
+    const steps = [100000 * star, every * 0.6]
     const n = this.extends
     this.extendAt = n < steps.length ? steps[n] : steps[steps.length - 1] + every * (n - steps.length + 1)
   }
@@ -145,7 +165,7 @@ export class Run {
       this.extends++
       this.extendsTotal = (this.extendsTotal || 0) + 1
       this.lives++
-      this.nextExtend()
+      this.nextExtend(this.extendAt)
       this.onExtend?.()
     }
   }
@@ -215,11 +235,22 @@ export class Run {
   get best() {
     return Math.max(this.peak, this.score)
   }
+  // the SCORE the next one-up comes at, in the HUD's own count: the GATE bonus and the points that
+  // never count toward it are in there
+  get oneUpAt() {
+    return this.score + Math.ceil((this.extendAt - (this.extScore || 0)) * (1 + this.gate * 0.1))
+  }
   // Once a street run has missed the next Gate (third continue), put
   // three more substitutes on the bench. The cost of getting hit stays
   // the same. Never change a ranked, daily or first-credit attempt.
   relief(continues = this.continues) {
     return this.arcade && !this.gate && !this.daily && continues >= 3 ? 3 : 0
+  }
+  // What the street takes for a top-up (street.js spendCoins). It climbs with each one on the same
+  // credit: a long credit pays more to stay on its feet. A CONTINUE starts it over.
+  get toll() {
+    const fee = Math.min(TOLL.top, TOLL.first + TOLL.step * (this.tolls || 0))
+    return Math.round(fee * (this.gate >= 2 ? 1.25 : 1))
   }
   baseLives() {
     return (
@@ -258,6 +289,7 @@ export class Run {
     this.cards = [0, 0, 0, 0, 0] // the card set is collected within one credit
     this.extends = 0
     this.nextExtend()
+    this.tolls = 0
     this.lives = this.baseLives()
     this.hp = this.build.maxHp
     this.sp = 100
@@ -270,9 +302,10 @@ export class Run {
     if (this.arcade) {
       // Old suspends finish their exact fight before joining the new roads.
       this.stitches ??= firstBall(this.seed)
-      const cols = ROUTES[this.stage].length
+      // A shaped night draws its own street length (sim/night.js).
+      const cols = nightPlans(this.seed)[this.stage].slots.length
       const nodes = Array.from({ length: cols + 1 }, (_, id) => ({ id, col: id, kind: 'street' }))
-      this.map = { nodes, cols }
+      this.map = { nodes, cols, shape: 1 }
       this.streetProgress = 0
     } else this.map = makeMap(this, this.stage)
     this.secretDue = false // spent: the gold '?' (if any) is on this map now
@@ -489,7 +522,8 @@ export class Run {
     if (this.relics.includes(id)) return
     this.relics.push(id)
     if (id === 'rebirth') this.lives++
-    if (id === 'star') this.nextExtend()
+    // from the last one paid, so it never pushes the posted one back; one already passed pays at once
+    if (id === 'star') this.nextExtend(Math.max(0, this.extendAt - this.extendStep))
     // LUCKY POUCH: the new 25 HP arrive full, the damage you carry stays the same
     const missing = this.build.maxHp - this.hp
     this.recompute()
@@ -847,11 +881,11 @@ export function makeRoom(run, node) {
           ['R', 1],
         ])
   }
-  // SIEGE: about half of whoever can swing goes for the stall instead of you
+  // SIEGE: about half of whoever can swing goes for the stall instead of you. The same rule as a
+  // drawn night's siege (night.js canRaid): troupe members keep their acts, bows keep shooting.
   if (mod === 'siege')
     for (const wv of room.waves)
-      for (const s of wv.list)
-        if (!['caster', 'fan', 'ninja'].includes(ENEMIES[s.type].ai) && rng.chance(0.55)) s.raid = true
+      for (const s of wv.list) if (canRaid(s.type) && rng.chance(0.55)) s.raid = true
   // variants: a couple of affixed enemies from stage 2 on, more on elite night
   const affixChance = run.stage >= 1 ? 0.06 + run.stage * 0.03 + (run.gate >= 6 ? 0.08 : 0) : 0
   const affixIds = Object.keys(AFFIXES)

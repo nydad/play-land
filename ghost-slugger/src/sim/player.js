@@ -11,7 +11,19 @@ import {
 import { SP_UNIT, SPELL_GOLD } from '../data/spirit.js'
 // The slugger. Frame counts are at 60 fps; attack speed scales them.
 import { confirmHit, dodgeEdge, beginWeave, canWeave, prepareWeave, weaveStep, weaveHit } from './weave.js'
-import { streetMoves, followable, takeOff, branch, attackHeight, batKO, spikeFloor } from './techniques.js'
+import {
+  streetMoves,
+  followable,
+  takeOff,
+  branch,
+  attackHeight,
+  batKO,
+  spikeFloor,
+  plateSwing,
+  meetsShot,
+  barrel,
+  bringBat,
+} from './techniques.js'
 import { contact, resolveAir, vaultStep, onBeat, rallyContact } from './rally.js'
 import { focusBat, releaseDrive, launchDrive } from './drive.js'
 import { ballInput, hitBack, feedBall, atPlate } from './ball.js'
@@ -23,15 +35,18 @@ import { batDevice } from './devices.js'
 import { startFall } from './knockdown.js'
 import { clamp, approach, bodyW, VW } from '../core/util.js'
 import { cutKite } from './daljip.js'
-import { spearTip } from './marks.js'
+import { spearTip, counterOpen, setCounter, COUNTER_SET, COUNTER_TELL, COUNTER_LATE } from './marks.js'
+import { batGrow } from './loaded.js'
 import { onBase, runningAttack, followThrough } from './hit-run.js'
 import { blankFrame } from '../core/input.js'
 import { CHARACTERS } from '../data/characters.js'
-import { STAGE_SCALE } from '../data/enemies.js'
-import { GRAV } from './world.js'
+import { STAGE_POWER } from '../data/enemies.js'
+import { GRAV, DT } from './world.js'
 import * as procs from './procs.js'
 import { FUNGO, HEAVE, TOSS } from '../data/item-swings.js'
 import { tryItem, release, batItems, dropHeld } from './items.js'
+import { sweepShot } from './yagwang.js'
+import { felt, cleats, mittBeat, corked, corkPop, cleanRoll, edgeOut, BLADE } from './treasures.js'
 
 // pose: [startup, active, recovery] frame indices on the character sheet
 export const sweetAtRelease = (p, b, lead = 0) => p.chargeLvl === 2 && p.sweetT + lead < 0.16 * b.sweetWin
@@ -257,9 +272,11 @@ ATTACKS.knee = {
   knee: true,
   smear: { trail: -1 }, // no bat arc: after-images instead
 }
-// TAEJIN's first air ATTACK: a rising swing that holds him up; the second press is the dive
+// TAEJIN's first air ATTACK: a rising swing that holds him up; the second press is the dive. The bat
+// meets the ghost under him (11), comes up level (K5) and finishes high (K2).
 ATTACKS.airswing = {
-  pose: [10, 9, 10],
+  pose: [10, 11, 'K2'],
+  rise: 'K5',
   start: 3,
   active: 5,
   rec: 10,
@@ -270,12 +287,66 @@ ATTACKS.airswing = {
   launch: [90, 240],
   hs: 5,
   kind: 'air',
-  smear: { a0: 1.5, a1: -1.9, r: 26, th: 4, z: 48 },
+  smear: { a0: 1.5, a1: -0.2, r: 32, th: 4, z: 26 },
 }
 ATTACKS.fungo = FUNGO
 ATTACKS.heave = HEAVE
 ATTACKS.toss = TOSS
 const STREET_MOVES = streetMoves(ATTACKS)
+// The COUNTER flash on this foe (view/world.js): a set tap begun now, swung its way. The opening
+// swing and the foe it would step onto are hers; the rule is marks.js counterOpen.
+const OPENING = {}
+export function counterFlash(w, e) {
+  const p = w.player,
+    a = (OPENING[p.sheet] ??= ownSwing(p, 'j1', STREET_MOVES.j1))
+  return counterOpen(w, e, a, aimTarget(w, p, a, Math.sign(e.x - p.x) || p.dir))
+}
+// Whether that tap would come from a set stance: still for COUNTER_SET by the next frame, when the
+// tap is read (updatePlayer keeps stillSince the same way). The full star needs it, a hollow one
+// says she is moving.
+export function counterSet(w) {
+  const p = w.player
+  const still = (STANCE.has(p.st) && !(p.st === 'walk' && p.vx)) || p.parryBack
+  return still && p.stillSince != null && w.time + DT - p.stillSince >= COUNTER_SET
+}
+// The star on this foe (view/world.js): 'full', or 'late' for the white last of it, when a set tap
+// begun now counters; 'hollow' when only her stance is missing; null for none. A COUNTER already
+// swung stays full until the bat lands (the rule street.js hit reads). In the air a tap is an air
+// swing, which the star does not read, so there is none.
+export function counterStar(w, e) {
+  const p = w.player,
+    a = p.atk,
+    open = counterFlash(w, e)
+  if (
+    p.st === 'atk' &&
+    a &&
+    (a.kind === 'bat' || a.kind === 'air' || a.kind === 'charge') &&
+    !p.hitSet.has(e) &&
+    p.t * 60 * w.b.atkSpeed < a.start + a.active &&
+    e.st === 'tell' &&
+    e.tell >= COUNTER_TELL &&
+    (e.x - p.x) * p.dir > 0 &&
+    e.dir !== p.dir &&
+    setCounter(p, w.time, e.tell - e.t)
+  ) {
+    if (open > COUNTER_LATE) return 'full'
+    // past a fresh tap's window: on while what is left of this swing still lands before the blow
+    // (counterOpen's steps from the frame she is on: she moves before the street, so frame j meets
+    // the wind-up j - 1 enemy frames on; a pike's spear tip meets the bat further out)
+    const as = w.b.atkSpeed,
+      end = a.start + a.active,
+      edt = w.edt ?? 1 / 60,
+      f = p.t * 60 * as
+    let gap = (e.x - p.x) * p.dir - (e.kind === 'pike' ? 50 : bodyW(e))
+    for (let j = 1; f + j * as < end && e.tell - e.t - (j - 1) * edt > 1e-4; j++) {
+      if (f + j * as >= a.start && gap <= a.reach && Math.abs(e.y - p.y) <= a.depth) return 'late'
+      gap -= (a.lunge * (1 - (f + j * as) / end)) / 60
+    }
+    return open ? 'late' : null
+  }
+  if (!open || p.z > 0) return null
+  return !counterSet(w) ? 'hollow' : open <= COUNTER_LATE ? 'late' : 'full'
+}
 const SPEED = 92,
   SPEED_Y = 58,
   RUN = 1.85 // run speed over walk speed
@@ -339,7 +410,11 @@ export function makePlayer(w, target = {}) {
       p.aimX = inp.x
       p.timed = w.belt && p.buf.a < 0 && onBeat(p, p.t * 60 * w.b.atkSpeed) ? p.swingFrame : null
     }
-    for (const k of ['a', 'b', 'c', 'd']) if (inp['p' + k]) p.buf[k] = w.time
+    for (const k of ['a', 'b', 'c', 'd'])
+      if (inp['p' + k]) {
+        p.buf[k] = w.time
+        p.lastKey = k
+      }
   }
   p.launch = (dir, kb, vz) => {
     if (p.grab) releaseGrab(w, p, false)
@@ -348,6 +423,8 @@ export function makePlayer(w, target = {}) {
     if (dir) p.dir = -Math.sign(dir)
     p.setup = p.weave = null
     p.st = 'knock'
+    // struck from the first frame: the blow itself is held (sim World.hurt)
+    p.frame = 13
     p.t = 0
     p.vx = dir * kb
     p.vz = vz
@@ -362,6 +439,7 @@ export function makePlayer(w, target = {}) {
     if (dir && p.st !== 'grab') p.dir = -Math.sign(dir)
     p.setup = p.weave = null
     p.st = 'hurt'
+    p.frame = 13
     p.t = 0
     p.vx = dir * kb
     p.atk = null
@@ -397,6 +475,14 @@ export function updatePlayer(w, p, dt) {
   const b = w.b,
     inp = p.inp
   p.t += dt
+  // standing set: no swing, roll or stagger (a parried swing leaves her set, street.js)
+  if (p.st !== 'atk') p.parryBack = false
+  if (STANCE.has(p.st) || p.parryBack) p.calmSince ??= w.time
+  else p.calmSince = null
+  // still: set and not stepping along the street (a step up or down the lanes is still). It reads
+  // the last frame's step, so a swing pressed with the stick toward the foe is still a still one.
+  if ((STANCE.has(p.st) && !(p.st === 'walk' && p.vx)) || p.parryBack) p.stillSince ??= w.time
+  else p.stillSince = null
   p.inv = Math.max(0, p.inv - dt)
   p.guardianCd = Math.max(0, p.guardianCd - dt)
   p.ironCd = Math.max(0, p.ironCd - dt)
@@ -425,7 +511,8 @@ export function updatePlayer(w, p, dt) {
   switch (p.st) {
     case 'idle':
     case 'walk': {
-      if (w.phase === 'clear' && w.phaseT > 0.6 && !inp.x && !inp.y) {
+      // (the pose waits for a boss to reach the floor)
+      if (w.phase === 'clear' && w.phaseT > 0.6 && !(w.lastBoss && w.slow > 0) && !inp.x && !inp.y) {
         p.frame = 15
         break
       }
@@ -574,17 +661,20 @@ export function updatePlayer(w, p, dt) {
             })
         }
         strike(w, p, a)
-        if (a.slam && !p.slammed) slamFloor(w, p, a)
+        if ((a.slam || (a.otg && b.has.has('spikes'))) && !p.slammed) slamFloor(w, p, a)
       } else p.frame = a.pose[3] != null && f > a.start + a.active + a.rec * 0.45 ? a.pose[3] : a.pose[2]
       if (a.spike && f >= a.start + a.active - 1 && !p.slammed) {
-        slamFloor(w, p, a)
-        if (!a.bound) spikeFloor(w, p)
+        if (!slamFloor(w, p, a) && !a.bound) spikeFloor(w, p)
       }
       // TAEJIN can DODGE out of a swing the moment it lands
       const canCancel = f >= a.start + a.active || (p.dodgeChain && f >= a.start && p.hitSet.size > 0)
       // A hit-confirm dodge may interrupt a live swing without opening
       // every other cancel early. It always consumes a normal dodge.
-      if ((canCancel || p.setup) && p.dodges > 0 && wants(w, p, 'c', 0.12)) {
+      // A press made anywhere in the swing waits for the cancel, as ATTACK does, unless another
+      // button came after it: the last press is the one she means, so mashing them all rolls out
+      // of nothing it did not before.
+      const held = p.lastKey === 'c' ? Math.max(0.3, (a.start + a.active + 2) / 60 / as) : 0.12
+      if ((canCancel || p.setup) && p.dodges > 0 && wants(w, p, 'c', held)) {
         if (!a.airLink) p.z = 0
         startDodge(w, p)
         break
@@ -671,13 +761,15 @@ export function updatePlayer(w, p, dt) {
         }
         const nx = a.next && mv(p, a.next)
         if (nx && f >= a.start + a.active + 2 && wants(w, p, 'a', 0.3)) {
-          const catchable = clinchTarget(w, p, a)
+          // with a ball at the plate the stick aims the return, not a branch of the string
+          const called = atPlate(w.belt?.orb, p)
+          const catchable = !called && clinchTarget(w, p, a)
           if (catchable) {
             grabBody(w, p, catchable)
             p.inv = Math.max(p.inv, 0.14)
             p.call = { title: '샅바잡기', gold: false, t: w.time }
             w.run.count('clutches')
-          } else startAttack(w, p, branch(p, nx))
+          } else startAttack(w, p, called ? nx : branch(p, nx))
           break
         }
       }
@@ -716,7 +808,10 @@ export function updatePlayer(w, p, dt) {
           r: 16,
         })
       }
-      if (lvl === 2) p.sweetT += dt
+      if (lvl === 2) {
+        p.sweetT += dt
+        mittBeat(w, p)
+      }
       if (inp.a && w.belt) focusBat(w, p)
       // TWISTER at EPIC/LV3: no slowdown while the bat is back
       const cw = b.mods.has('wind_swing') ? 1 : w.belt ? 0.62 : 0.35
@@ -750,6 +845,8 @@ export function updatePlayer(w, p, dt) {
           drive ? (p.moves.drive ?? (p.armor ? 'comet' : 'doublecut')) : lvl === 2 ? 'c2' : 'c1'
         )
         p.sweet = sweet
+        if (sweet) felt(w, 'mitt')
+        if (lvl === 2) corkPop(w, p)
         p.pitchY = inp.y
         procs.onCharge(w, lvl)
       }
@@ -775,7 +872,8 @@ export function updatePlayer(w, p, dt) {
       } else if (p.st === 'airswing') {
         const a = ATTACKS[p.moves.air]
         const f = p.t * 60 * as
-        p.frame = f < a.start ? a.pose[0] : f < a.start + a.active ? a.pose[1] : a.pose[2]
+        p.frame = a.pose[f < a.start ? 0 : f < a.start + a.active ? 1 : 2]
+        if (f >= a.start + 2 && f < a.start + a.active) p.frame = a.rise
         // the swing holds him up for its active frames
         if (f < a.start + a.active) p.vz = Math.max(p.vz, 20)
         if (f >= a.start && f < a.start + a.active) {
@@ -788,10 +886,13 @@ export function updatePlayer(w, p, dt) {
           for (const e of w.enemies) {
             if (p.hitSet.has(e) || e.dead || e.ally || e.st === 'down') continue
             if (!w.inBox(e, x0, x1, p.y, a.depth, p.z - 10, p.z + 60)) continue
+            const [ahead, up] = barrel(p)
             if (
               w.hit(e, {
                 dmg: a.dmg,
                 kind: 'air',
+                contactX: clamp(p.x + p.dir * ahead, e.x - bodyW(e), e.x + bodyW(e)),
+                contactZ: clamp(p.z + up, e.z || 0, (e.z || 0) + e.def.h),
                 dir: p.dir,
                 launch: a.launch,
                 hs: a.hs,
@@ -902,7 +1003,7 @@ export function updatePlayer(w, p, dt) {
       // Hang on to an early press until the first grounded frame of the rising swing.
       if (!p.weave && p.t >= (w.belt ? 0.14 : 0.05) && p.z === 0 && wants(w, p, 'a', 0.2)) {
         procs.onDodgeEnd(w)
-        const rise = !w.belt || p.rollTap || p.perfected || p.aimY < 0 || b.mods.has('iron_dodge')
+        const rise = !w.belt || p.rollTap || cleanRoll(w) || p.aimY < 0 || b.mods.has('iron_dodge')
         startAttack(w, p, rise ? 'up' : 'j1')
         // IRON STEP at EPIC/LV3: the rising swing breaks a guard and sends it high
         if (b.mods.has('iron_dodge')) p.atk = { ...p.atk, breaks: true, launch: [70, 430], hs: 9, dmg: 16 }
@@ -1094,7 +1195,9 @@ export function updatePlayer(w, p, dt) {
 function act(w, p) {
   if (w.phase === 'fight' && wants(w, p, 'd')) return startSpecial(w, p)
   if (p.weave && canWeave(w, p) && wants(w, p, 'a')) return returnBlow(w, p)
-  if ((p.running || followThrough(w, p)) && wants(w, p, 'a')) {
+  // a called return comes before the running attack: she plants and swings the bat at it
+  const called = !followThrough(w, p) && atPlate(w.belt?.orb, p)
+  if (!called && (p.running || followThrough(w, p)) && wants(w, p, 'a')) {
     startAttack(w, p, mv(p, 'slide'))
     w.sfx('dodge')
     return true
@@ -1115,7 +1218,7 @@ function act(w, p) {
   if (wants(w, p, 'a')) {
     // On a called return, the batter's attack takes priority over
     // stooping for an item or spending a weapon being carried.
-    if (atPlate(w.belt?.orb, p)) return startAttack(w, p, 'j1')
+    if (called) return startAttack(w, p, 'j1')
     if (tryItem(w, p, startAttack)) return true
     startAttack(w, p, groundTarget(w, p) ? mv(p, 'pound') : 'j1')
     return true
@@ -1169,8 +1272,10 @@ function returnBlow(w, p) {
   return true
 }
 function startAttack(w, p, id) {
+  const set = setFor(w, p),
+    still = stillFor(w, p)
   p.setup = p.weave = null
-  const a = runningAttack(w, p, ownSwing(p, id, (w.belt ? STREET_MOVES : ATTACKS)[id]))
+  let a = runningAttack(w, p, ownSwing(p, id, (w.belt ? STREET_MOVES : ATTACKS)[id]))
   const inp = p.inp
   const accent = p.st === 'atk' && p.timed != null && p.timed === p.swingFrame
   if (w.belt) takeOff(w, p, a)
@@ -1185,8 +1290,10 @@ function startAttack(w, p, id) {
     const ahead = aimTarget(w, p, aim, p.dir)
     if (!ahead && aimTarget(w, p, aim, -p.dir)) p.dir *= -1
   }
+  if (w.belt && (atPlate(w.belt.orb, p) || meetsShot(w, p, a))) a = plateSwing(a)
   const t = !a.airLink && aimTarget(w, p, a, p.dir)
   if (t && !a.weave && Math.abs(t.y - p.y) > 2) p.y += clamp(t.y - p.y, -4, 4)
+  a = corked(w, a)
   p.st = 'atk'
   p.t = 0
   p.atk = a
@@ -1194,6 +1301,7 @@ function startAttack(w, p, id) {
     p.accent = !!accent
     p.timed = null
     p.swingFrame = w.frames
+    swingClock(w, p, set, still)
   }
   // VOLT BAT at EPIC/LV3: the finisher lands three times, and only the last one sends them flying
   if (a.fin && a.kind === 'bat' && w.b.mods.has('thunder_bat'))
@@ -1208,6 +1316,11 @@ function startAttack(w, p, id) {
       lastLaunch: a.lastLaunch ?? a.launch,
       volt: true,
     }
+  // SHAMAN BLADE: the smear says the edge is out
+  if (edgeOut(w)) {
+    p.atk = { ...p.atk, smearColor: BLADE }
+    felt(w, 'blade')
+  }
   p.pass = -1
   p.running = false
   p.runReq = 0
@@ -1221,8 +1334,19 @@ function startAttack(w, p, id) {
   p.slammed = false
   return true
 }
+// When this swing began and how long she stood set before it, in sim seconds (marks.js setCounter).
+const STANCE = new Set(['idle', 'walk', 'charge', 'jump'])
+const setFor = (w, p) => (p.calmSince != null ? w.time - p.calmSince : 0)
+const stillFor = (w, p) => (p.stillSince != null ? w.time - p.stillSince : 0)
+function swingClock(w, p, set = setFor(w, p), still = stillFor(w, p)) {
+  p.swingT = w.time
+  p.setFor = set
+  p.stillFor = still
+  p.parryBack = false
+}
 function startAirSwing(w, p) {
   if (w.belt?.edition >= 7) p.swingFrame = w.frames
+  if (w.belt) swingClock(w, p)
   p.st = 'airswing'
   p.t = 0
   p.airSwung = true
@@ -1233,6 +1357,7 @@ function startAirSwing(w, p) {
 }
 function startDive(w, p) {
   if (w.belt?.edition >= 7) p.swingFrame = w.frames
+  if (w.belt) swingClock(w, p)
   p.st = 'airatk'
   p.t = 0
   p.airUsed = true
@@ -1240,7 +1365,8 @@ function startDive(w, p) {
   w.sfx('swing')
   if (p.vz > 80) p.vz = 80
 }
-// SLAM: the bat meets the floor whether or not anything lies there
+// SLAM: the bat meets the floor whether or not anything lies there. True when SPIKED CLEATS threw
+// up whoever stood round it.
 function slamFloor(w, p, a) {
   p.slammed = true
   const x = p.x + p.dir * 26
@@ -1263,8 +1389,11 @@ function slamFloor(w, p, a) {
   w.kick(p.dir, 3, 7)
   w.shake = Math.max(w.shake, 3)
   w.sfx('heavy')
+  return cleats(w, p, x)
 }
 function startDodge(w, p) {
+  // how long she stood set before this roll (procs.js perfectDodge); a chained roll is not
+  p.rollSet = p.st === 'dodge' ? 0 : setFor(w, p)
   const inp = beginWeave(w, p),
     b = w.b
   // Cut the ascent, keep any faster descent. Even an apex dodge lands inside
@@ -1273,6 +1402,8 @@ function startDodge(w, p) {
   const landing = 0.15
   p.vz = p.z > 0 ? Math.min(p.vz, 0, (GRAV * landing) / 2 - p.z / landing) : 0
   p.dodges--
+  // STRAW SANDALS: a roll past what her own feet have
+  if (p.dodges < 2) felt(w, 'sandals')
   p.dodgeCd = 0
   p.st = 'dodge'
   p.t = 0
@@ -1406,13 +1537,13 @@ function strike(w, p, a) {
             last: true,
             life: 0.36,
           })
-          p.call = { title: '창 쳐내기', gold: true, t: w.time }
+          p.call = { title: '창 받아치기', gold: true, t: w.time }
         }
       }
       continue
     }
     const sweet = p.sweet
-    const just = w.belt && (a.weave || a.rollUp) && p.perfected
+    const just = w.belt && (a.weave || a.rollUp) && cleanRoll(w)
     const lastPass = a.rehit && p.pass >= Math.floor((a.active - 1) / a.rehit)
     const launch = lastPass && a.lastLaunch ? a.lastLaunch : a.launch
     // a multi-pass finisher is only a finisher on its last pass
@@ -1442,6 +1573,12 @@ function strike(w, p, a) {
       swingFrame: p.swingFrame,
     }
     const landed = w.hit(e, info)
+    // A HOME RUN on the street sends every body it meets down the lane as a clean line drive
+    // that keeps its speed through the crowd (procs.js flyHit).
+    if (landed && w.belt && a.homer && e.fly && e.st === 'air' && !e.def.boss && !e.bounty) {
+      e.fly.clean = true
+      e.fly.homer = true
+    }
     // A rejected frame (walk-in, get-up, invulnerability) cannot spend the swing.
     if (landed) {
       if (w.belt && !info.blocked) {
@@ -1457,8 +1594,8 @@ function strike(w, p, a) {
         if (a.spike) w.run.count('spikes')
       }
       if (sweet && !p.hitSet.size) {
-        if (!w.belt || !e.dead) w.pop(p.x, p.y - 88, 'SWEET SPOT', '#ffcf3f')
-        w.sfx('just')
+        w.sweetAt = w.time // (the first lesson of the night reads it: teach.js)
+        if (!w.belt || !e.dead) w.pop(p.x, p.y - 88, 'SWEET SPOT', '#ffe14d')
       }
       p.hitSet.add(e)
       if (a.otg) e.otgN = 1
@@ -1484,6 +1621,25 @@ function strike(w, p, a) {
   }
   reflectShots(w, p, p.dir > 0 ? (x0 + x1) / 2 + 6 : (x0 + x1) / 2 - 6, 34, (x1 - x0) / 2 + 8, a)
 }
+// The level swing takes a shot on the barrel, wherever in the swing it came in. How far it was moved
+// for that: not at all with a foe in between, who takes it off the bat.
+function toBarrel(w, p, s) {
+  const [ahead, up] = barrel(p)
+  if (p.frame !== 'K14' || (s.x - p.x) * p.dir < -8) return 0
+  s.z = p.z + up
+  const x = p.x + p.dir * (ahead - 5)
+  const between = w.enemies.some(
+    (e) =>
+      w.targetable(e) &&
+      Math.abs(e.y - s.y) < 16 &&
+      (e.x - s.x) * p.dir > -bodyW(e) - s.r &&
+      (e.x - x) * p.dir < bodyW(e) + s.r
+  )
+  if (between) return 0
+  const dx = x - s.x
+  s.x = x
+  return dx
+}
 // bat vs projectiles: send them back
 function reflectShots(w, p, cx, cz, radius, a) {
   const f = p.atk ? p.t * 60 * w.b.atkSpeed - p.atk.start : 0
@@ -1493,7 +1649,11 @@ function reflectShots(w, p, cx, cz, radius, a) {
     if (Math.abs(s.x - cx) > radius || (!thread && Math.abs(s.y - p.y) > 14) || Math.abs(s.z - cz) > 40)
       continue
     const perfect = f <= 3 || (a && a.kind === 'charge')
+    bringBat(p)
+    const dx = s.pitch ? 0 : toBarrel(w, p, s)
     procs.reflect(w, s, p, perfect, a)
+    // on along the line it would have flown from where it was met, so it reaches the same foes
+    if (dx && s.vx * dx > 0 && !s.homing && s.volley?.returning !== s) s.y += (s.vy * dx) / s.vx
     if (w.belt?.edition >= 7 && !s.pitch)
       feedBall(w, { kind: 'reflect', precise: perfect, dir: p.dir, swingFrame: p.swingFrame })
   }
@@ -1511,13 +1671,17 @@ function tryGrab(w, p, dt) {
   // it into the corner and is walking back out from under it).
   const leaving = inp.x > 0 ? p.x - w.left <= 46 : w.right - p.x <= 46
   const ahead = (e) => (e.x - p.x) * inp.x >= (leaving ? 6 : 0)
+  const strong = w.b.has.has('gloves')
   const e = w.enemies.find(
     (e) =>
       !e.dead &&
-      // a boss only while it reels from an OPENING; a heavy never
-      (e.def.boss ? e.st === 'stagger' && ahead(e) : !e.def.heavy && (e.st === 'move' || e.st === 'hurt')) &&
+      // a boss only while it reels from an OPENING; a heavy only in WORK GLOVES
+      (e.def.boss
+        ? e.st === 'stagger' && ahead(e)
+        : (!e.def.heavy || strong) && (e.st === 'move' || e.st === 'hurt')) &&
       (!e.bounty || e.open) &&
       !e.ally &&
+      !(e.slip > w.time) &&
       (!(e.z > 2) || (e.def.boss && e.st === 'stagger')) &&
       Math.abs(e.y - p.y) < 7 &&
       (e.x - p.x) * inp.x > 0 &&
@@ -1560,8 +1724,8 @@ function grabBody(w, p, e) {
     e.vx = e.vy = e.z = 0
     e.poise = 0
     e.poiseLock = w.time + 99
-    w.sfx('grab')
-  } else w.sfx('pickup')
+  }
+  w.sfx('grab')
 }
 function updateGrab(w, p, dt) {
   const g = p.grab
@@ -1573,7 +1737,7 @@ function updateGrab(w, p, dt) {
     p.st = 'idle'
     return
   }
-  if (g.tech) return throwStep(w, p, g, dt)
+  if (g.tech) return g.tech.kind === 'heave' ? heaveStep(w, p, g, dt) : throwStep(w, p, g, dt)
   // held out at her hands, clear of her body; a boss is too big to move: she holds on to it, a
   // step into the screen from her so she draws in front
   if (!g.boss) {
@@ -1627,6 +1791,11 @@ export function releaseGrab(w, p, push) {
     e.t = 0
     e.stun = 0.25
     e.vx = p.dir * (push ? 120 : 60)
+    // the coin runner wriggles free for good: the chase is on again (crew.js chaseBrain)
+    if (e.chase) {
+      e.slip = w.time + 2
+      e.chase.bolt = 0.7
+    }
   }
 }
 // let go of a boss, or it slammed: the OPENING is over and the next one is earned again
@@ -1638,17 +1807,53 @@ function bossFree(w, e) {
   e.poise = 0
   e.poiseLock = w.time + 3
 }
-function throwIt(w, p, dir, suplex = false, spun = false, sup = false) {
+const THROW_BITE = 0.55
+const THROW_SCORE = 300
+// Up off its feet and over her head on the arms-up frame, then out of her hands as they come down.
+// The lift is the first five frames of the old throw, so a throw still takes as long, and nothing
+// can knock the body out of her hands on the way up.
+const HEAVE_T = 5 / 60
+function throwIt(w, p, dir, suplex = false) {
+  // The ghosts in front stop to watch the body go up (enemy.js), so the throw bowls the lane it was
+  // aimed down. A throw over the back leaves from that side of her, which makes up the time by itself.
+  const front = (e) => (e.x - p.x) * dir > 0 && Math.abs(e.y - p.y) < 20
+  const lane = dir === p.dir ? w.enemies.filter((e) => e !== p.grab.e && !e.def.boss && front(e)) : []
+  p.grab.tech = { kind: 'heave', dir, suplex, t: 0, dir0: p.dir, lane }
+  p.grab.e.swung = true
+  p.inv = Math.max(p.inv, HEAVE_T + 0.02)
+  w.sfx('bigswing')
+}
+function heaveStep(w, p, g, dt) {
+  const h = g.tech,
+    e = g.e
+  const k = (h.t += dt) / HEAVE_T
+  p.inv = Math.max(p.inv, 0.02)
+  if (k < 0.99) {
+    const u = Math.min(1, k * 1.3)
+    p.frame = 'T2'
+    e.x = clamp(p.x + h.dir0 * 22 * (1 - u), w.cam.x + 2, w.cam.x + VW - 2)
+    e.y = p.y
+    e.z = 56 * Math.sin((u * Math.PI) / 2)
+    return
+  }
+  // out in front of the hands, low enough to bowl the lane as before
+  e.swung = false
+  e.x = clamp(p.x + h.dir * 24, w.left, w.right)
+  e.z = 8
+  letFly(w, p, h.dir, h.suplex)
+}
+function letFly(w, p, dir, suplex = false, spun = false, sup = false) {
   const e = p.grab.e
   const twin = sup && p.grab.twin
+  felt(w, 'gloves')
   p.grab = null
   p.st = 'atk'
   p.t = 0
+  p.frame = 'T3'
   p.atk = {
-    // out of the giant swing the arms are already out: straight to the release
-    pose: spun ? ['T3', 'T3', 'T3'] : ['T2', 'T3', 'T3'],
-    start: 4,
-    active: 2,
+    pose: ['T3', 'T3', 'T3'],
+    start: spun ? 4 : 0,
+    active: spun ? 2 : 1,
     rec: 14,
     lunge: 0,
     kind: 'throw',
@@ -1658,12 +1863,20 @@ function throwIt(w, p, dir, suplex = false, spun = false, sup = false) {
     depth: 0,
   }
   p.hitSet = new Set([e])
-  p.swung = true
+  p.swung = p.whooshed = true
   p.dir = dir
   e.st = 'hurt'
+  // A throw takes a regular's life down by almost half whatever it has left (Final Fight's rule)
+  // and scores like ten jabs. The body then bowls the lane (procs.js flyHit).
+  const base = twin ? 72 : sup ? 36 : suplex ? 22 : spun ? 20 : 16
+  const share = twin ? 0.95 : sup ? 0.6 : THROW_BITE
+  // (the share is of its life, so the bat's growth by STAGE, sim/loaded.js batGrow, comes off it)
+  const mul = w.b.dmg * w.b.throwMul * batGrow(w, e, { kind: 'throw' })
+  const bite = w.belt && !e.def.boss && !e.bounty ? (e.hp * share) / mul : 0
+  if (w.belt) w.score(THROW_SCORE)
   w.hit(e, {
     spent: sup,
-    dmg: twin ? 72 : sup ? 36 : suplex ? 22 : spun ? 20 : 16,
+    dmg: Math.max(base, bite),
     kind: 'throw',
     dir,
     launch: sup ? [520, 210] : suplex ? [160, 330] : spun ? [440, 190] : [360, 170],
@@ -1770,7 +1983,7 @@ function updateSwing(w, p, dt) {
   // let go: the foe flies on where she faces
   e.swung = false
   p.dir = g.dir0
-  throwIt(w, p, p.dir, false, true, g.sup)
+  letFly(w, p, p.dir, false, true, g.sup)
 }
 // TAEJIN's FUNGO: up it goes off his hands, he winds the bat back while it hangs, and as it comes
 // down to bat height he takes it out of the park. Untouchable throughout; the foe rides its own
@@ -1867,7 +2080,7 @@ function updateBossSlam(w, p, dt) {
     const dir = p.dir
     w.hit(e, {
       spent: g.cost,
-      dmg: (40 + 26 * (g.cost || 0)) * (STAGE_SCALE[w.stage]?.hp ?? 1),
+      dmg: (40 + 26 * (g.cost || 0)) * (STAGE_POWER[w.stage] ?? 1),
       kind: 'throw',
       dir,
       hs: 12,
@@ -1975,5 +2188,5 @@ function updateWisp(w, p, dt) {
     }
   }
   for (const s of w.shots)
-    if (s.owner !== 'p' && Math.abs(s.x - p.x) < 26 && Math.abs(s.y - p.y) < 20) s.gone = true
+    if (s.owner !== 'p' && Math.abs(s.x - p.x) < 26 && Math.abs(s.y - p.y) < 20) sweepShot(w, s)
 }

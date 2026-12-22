@@ -4,9 +4,11 @@
 import { clamp, bodyW, VW } from '../core/util.js'
 import { deviceAt } from '../data/districts.js'
 import { inMark } from './marks.js'
+import { setPieceLine } from './teach.js'
 
 export function setupDevice(w) {
-  const preset = deviceAt(w.stage, w.room.index)
+  // A device belongs to its street (its row), wherever the night puts it.
+  const preset = deviceAt(w.stage, w.room.row ?? w.room.index)
   w.device = null
   if (w.room.field && w.room.field !== 'chain') return
   if (!preset || w.arena || (w.belt.bends && ['roadblock', 'banner'].includes(w.room.event))) return
@@ -30,7 +32,7 @@ export function setupDevice(w) {
     d.angle = 0.73
     d.speed = -0.38
     d.next = 2
-    d.y = w.floor[0] + (w.room.index % 2 ? 43 : 25)
+    d.y = w.floor[0] + ((w.room.row ?? w.room.index) % 2 ? 43 : 25)
     swingPosition(d)
   }
   if (kind === 'pinball')
@@ -41,7 +43,7 @@ export function setupDevice(w) {
   if (kind === 'idol') d.hp = 3
   if (kind === 'lotus') d.next = 1
   if (!w.room.pass || w.room.pass.first !== w.room.index)
-    w.belt.receipt = { text: hint, color: '#9ef3ff', t: w.time }
+    setPieceLine(w, kind, { text: hint, color: '#9ef3ff', t: w.time })
 }
 
 const inLane = (d, p, r, depth) => Math.abs(d.y - p.y) <= depth && Math.abs(d.x - p.x) <= r

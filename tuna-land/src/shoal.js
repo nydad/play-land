@@ -21,6 +21,9 @@ const BANDS = [
   { axis: 'z', from: 18, to: -30, center: -15.4, width: 5.6, yaw: Math.PI },
 ];
 
+// 열 마리마다의 깊이(물낯이 0)
+const DEPTH = [-0.34, -0.04, -0.46, -0.3, -0.02, -0.4, -0.52, -0.06, -0.36, 0.0];
+
 export class Shoal {
   constructor(game, count) {
     this.game = game;
@@ -54,9 +57,10 @@ export class Shoal {
         v: (r() * spread + (0.5 - spread)) * B.width,
         speed: 1.1 + r() * 0.5,
         ph: r() * 6.28,
-        // 수면을 스치며 달리다가 통통 뛰어오른다
-        y: 0.13 + r() * 0.06,
-        hopAmp: hops ? 0.3 + r() * 0.42 : 0,
+        // 열에 여섯은 물밑에서 그림자처럼 흐르고, 둘은 등만 내놓고, 나머지가 물을 박차고 뛰어오른다. 다 수면에 떠 있으면 무늬처럼 보인다.
+        // 난수를 부르는 횟수는 예전 그대로다(뒤 참치의 자리가 밀리지 않게)
+        y: DEPTH[i % 10] + r() * 0.06,
+        hopAmp: (hops ? 0.3 + r() * 0.42 : 0) * (DEPTH[i % 10] < -0.12 ? 0 : 1.7),
         hopRate: (Math.PI * 2) / (1.5 + r() * 1.1),
       });
     }

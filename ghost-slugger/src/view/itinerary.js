@@ -1,6 +1,10 @@
 import * as g from '../core/gfx.js'
-import { W, clamp } from '../core/util.js'
+import { W, clamp, commas } from '../core/util.js'
 import { routeMap } from './wayfinding.js'
+import { talisman } from './ui.js'
+import { coin } from './coin.js'
+import { cardRow } from './treasure.js'
+import { charmById, SCHOOLS, SLOTS } from '../data/charms.js'
 
 const INK = '#0b0818',
   PALE = '#fff8d2',
@@ -9,30 +13,11 @@ const INK = '#0b0818',
   RED = '#ff5264',
   MUTED = '#8374a0'
 
-// Mark the whole ascent (or descent) once, even when it contains
-// several consecutive fights. Coordinates here are travelled distance.
-export function markTurns(w, x, y, n, end) {
-  for (const r of w.blocks) {
-    const q = r.pass
-    if (!q || q.first !== r.index) continue
-    const a = r.travel,
-      b = w.blocks[q.last + 1].travel
-    const dx = x + Math.round((n * (a + b) * 0.5) / end)
-    const dir = q.dir
-    const col = w.belt.index > q.last ? PALE : w.belt.index >= q.first ? GOLD : '#a296f0'
-    // A pixel chevron rises out of the line, below the room name.
-    for (let i = -3; i <= 3; i++) {
-      const v = y + (dir < 0 ? -1 : 3) - dir * Math.abs(i)
-      g.rect(dx + i, v - 1, 1, 4, INK)
-      g.rect(dx + i, v, 1, 2, col)
-    }
-  }
-}
-
 // Pause shows the district in world coordinates, before it is
 // straightened into a single progress bar. Don't add a map screen.
 export function drawItinerary(w, touch) {
   const base = touch ? 237 : 204
+  drawKit(w.run, base - 21)
   const hb = touch ? 33 : 49
   const top = base + (touch ? 22 : 31),
     span = touch ? 5 : 10
@@ -79,5 +64,47 @@ export function drawItinerary(w, touch) {
     g.rect(atX - r, atY + i, 2 * r + 1, 1, PALE)
     if (i % 2 === 0)
       for (const s of [-1, 1]) g.rect(atX + s * Math.min(r, 2 + Math.abs(i) / 4), atY + i, 1, 1, RED)
+  }
+}
+
+// The kit the fight HUD no longer carries, in a row over the map (clear of the PAUSE menu in the
+// middle): the coins against what the next first aid costs and the SCORE the next one-up comes at
+// on the left, the four charm slots and the cards on the right.
+function drawKit(run, y) {
+  const own = String(run.coins),
+    fee = '/' + run.toll,
+    up = 'NEXT 1UP ' + commas(run.oneUpAt)
+  const mid = 20 + g.measure(own, 's'),
+    end = mid + g.measure(fee, 's') + 8
+  g.rect(4, y - 1, end + g.measure(up, 's') - 2, 19, 'rgba(9,6,25,.94)')
+  coin(12, y + 9, 9)
+  g.text(own, 20, y + 4, { f: 's', c: GOLD })
+  g.text(fee, mid, y + 4, { f: 's', c: PALE })
+  g.text(up, end, y + 4, { f: 's', c: PALE })
+  const cards = run.cards || []
+  const count = cards.filter(Boolean).length
+  const width = 4 * 13 + (count ? 8 + 37 + g.measure(count + '/5', 's') : 0)
+  let x = W - 8 - width
+  g.rect(x - 4, y - 1, width + 8, 19, 'rgba(9,6,25,.94)')
+  for (const slot of Object.keys(SLOTS)) {
+    const c = run.charms.find((c) => charmById[c.id].slot === slot)
+    if (c)
+      talisman(x + 1, y + 1, SCHOOLS[charmById[c.id].school], {
+        w: 11,
+        h: 15,
+        f: 'm',
+        band: 2,
+        fold: 1,
+        frame: false,
+      })
+    else {
+      g.rect(x, y, 13, 17, INK)
+      g.rect(x + 5, y + 7, 2, 2, '#4a4078')
+    }
+    x += 13
+  }
+  if (count) {
+    cardRow(x + 8, y + 4, cards)
+    g.text(count + '/5', x + 45, y + 4, { f: 's', c: PALE })
   }
 }

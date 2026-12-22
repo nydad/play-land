@@ -6,14 +6,27 @@ import { feedBall, stepBall } from './ball.js'
 import {
   beforeFork,
   unveilFork,
+  firstFork,
+  signDistance,
   forkReady,
+  placeSigns,
   chooseRoad,
   roadPrize,
   goldTarget,
   huntStep,
   winGold,
 } from './fork.js'
-import { streetScore, bend, arrange, dressAlley } from './night.js'
+import {
+  streetScore,
+  bend,
+  arrange,
+  dressAlley,
+  nightPlans,
+  nightRoads,
+  shaped,
+  canRaid,
+  REST_WIDTH,
+} from './night.js'
 import { seize, pressing, postLimit } from './breakthrough.js'
 import { substitute, crackPot, summon } from './folk.js'
 import { eastEdge, openGround } from './path.js'
@@ -25,17 +38,23 @@ import { passage } from '../data/passages.js'
 import { enterPass, followPass, STREET_Y, MIDDLE, streetFloor } from './passage.js'
 import { stepDrive } from './drive.js'
 import { spill } from './crew.js'
-import { COUNTER_TIME } from './marks.js'
+import { setCounter, COUNTER_SET, OPENER, OPEN_HIT } from './marks.js'
 import { World, LEFT } from './world.js'
 import { VW, Rng, clamp } from '../core/util.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES, AFFIXES } from '../data/enemies.js'
 import { CAST, ROUTES } from '../data/route.js'
+import { ALLEYS } from '../data/night.js'
 import { rankRoom } from './arcade.js'
-import { rulesFor } from './boss.js'
+import { rulesFor, TAPE } from './boss.js'
 import { startEvent, waveEvent, finishEvent, looseChange, streetEventStep } from './street-events.js'
-import { dropSeal, fieldItem, passSeal, selectLoot } from './street-loot.js'
+import { fetchStrays } from './stray.js'
+import { dropSeal, fieldItem, passSeal, roadStep, selectLoot } from './street-loot.js'
+import { setPieceLine } from './teach.js'
+import { charmHit, sendOff } from './loaded.js'
 
+// seconds after a district's FIGHT in which every spawn walks in from ahead (nextWave)
+const WALK_IN = 1
 const DIST = { pursuit: 790, charge: 1020, raid: 517, hold: 540, duel: 648, mid: 678 }
 const RANGED = new Set([
   'yeon',
@@ -67,26 +86,60 @@ const isLive = (e) => !e.dead && !e.ally && !e.gone && e.def.ai !== 'courier'
 export function makeStreet(run, flat = false, winding = !flat, edition = 7) {
   const { stage, seed, gate } = run
   const st = STAGES[stage]
-  const score = winding && edition === 7 ? streetScore(run) : null
+  const night = winding && edition === 7 && shaped(run) ? nightPlans(seed)[stage] : null
+  const score = winding && edition === 7 && !night ? streetScore(run) : null
+  const parts = night ? night.slots : ROUTES[stage].map((_, row) => ({ row }))
+  // A landing keeps its own first and last step even when the night
+  // only walks part of it.
+  const arch = parts.map((q) => (flat ? null : (passage(stage, q.row)?.arch ?? null)))
+  const roads = night ? nightRoads(run, night) : null
   let x = 0,
     y = STREET_Y,
     trail = 0
-  const blocks = ROUTES[stage].map((part, index) => {
-    const { name, plate, leader, beat, fixture, event } = part
-    const plan = score ? score[index] : winding && edition === 6 ? encounter(stage, index) : null
+  const blocks = parts.map((slot, index) => {
+    const row = slot.row
+    const part = ROUTES[stage][row]
+    const { name, plate, fixture } = part
+    const role = night ? slot.role : null
+    const beat = role === 'last' ? 'hold' : role === 'rest' ? 'charge' : part.beat
+    const leader = night ? slot.leader || null : part.leader
+    const event = night ? slot.event || null : part.event
+    const plan = night
+      ? slot
+      : score
+        ? score[index]
+        : winding && edition === 6
+          ? encounter(stage, index)
+          : null
     // Draw the landmark's original entry rolls first. Otherwise changing
     // the reserves can alter even the positions of the first two actors.
     const scorecard = score && plan.field ? encounter(stage, index) : plan
-    const formation = scorecard ? scorecard.groups.join(' ') : winding ? part.formation : part.full
+    const formation = night
+      ? slot.groups
+      : (scorecard ? scorecard.groups.join(' ') : winding ? part.formation : part.full)
+          .split(' ')
+          .map((g) => Array.from(g, (c) => ({ c: c.toLowerCase(), rear: c !== c.toLowerCase() })))
     const mod = event === 'siege' || event === 'blackout' ? event : null
-    const rng = new Rng((seed ^ (stage * 104729 + index * 1299709 + 3)) >>> 0)
-    const opener = stage === 0 && index === 0
+    const rng = new Rng((seed ^ (stage * 104729 + row * 1299709 + 3)) >>> 0)
+    const opener = stage === 0 && row === 0
     const at = x,
       y0 = y,
       travel = trail
-    const pass = flat ? null : passage(stage, index)
-    const uphill = plan && stage === 0 && index === 1
-    const path = winding && !flat ? road(stage, index, uphill ? highRoad : undefined) : null
+    const pass = flat ? null : passage(stage, row)
+    if (pass && night) {
+      let first = index,
+        last = index
+      while (first > 0 && arch[first - 1] === pass.arch) first--
+      while (last + 1 < parts.length && arch[last + 1] === pass.arch) last++
+      pass.first = first
+      pass.last = last
+    }
+    const uphill = plan && stage === 0 && row === 1
+    const path = night
+      ? roads[index]
+      : winding && !flat
+        ? road(stage, row, uphill ? highRoad : undefined)
+        : null
     if (score) bend(run, index, path, pass, plan.field)
     if (path) {
       x += path.width
@@ -96,15 +149,15 @@ export function makeStreet(run, flat = false, winding = !flat, edition = 7) {
         pass.length = path.height
       }
     } else if (pass) y += pass.dir * pass.length
+    else if (role === 'rest') x += REST_WIDTH
     else x += event === 'siege' ? 287 : Math.round(DIST[beat] * (winding && event !== 'roadblock' ? 0.73 : 1))
     trail += x - at + Math.abs(y - y0)
-    const waves = formation.split(' ').map((s, i, all) => {
+    const waves = formation.map((group, i, all) => {
       const close = i === all.length - 1
       const lanes = rng.shuffle([0, 2, 1, 3])
-      const list = Array.from(s, (code, j) => {
-        const type = CAST[code.toLowerCase()]
+      const list = group.map(({ c: code, rear }, j) => {
+        const type = CAST[code] || code
         if (opener && !i) return { type, side: 'R', slot: j }
-        const rear = code !== code.toLowerCase()
         const lane = lanes[j % lanes.length]
         let side = rear
           ? 'L'
@@ -116,16 +169,30 @@ export function makeStreet(run, flat = false, winding = !flat, edition = 7) {
         // The vanguard walks against the flow of the stairs. The wings
         // still flank from both sides or drop in from the rafters.
         if (pass && !rear && type !== 'byeolgam' && (j === 0 || (j === 2 && i % 2))) side = 'B'
+        // The crowd at the door pours in faster than any squad on the way.
         const delay =
-          j * (beat === 'pursuit' ? 0.47 : beat === 'charge' ? 0.4 : winding && !opener ? 0.25 : 0.29) +
-          (rear ? 0.22 : 0) +
-          (j >= 4 ? 0.32 : 0)
-        const elite = !leader && !opener && close && j === 0 && (gate >= 6 || index % 3 === 1)
+          (j * (beat === 'pursuit' ? 0.47 : beat === 'charge' ? 0.4 : winding && !opener ? 0.25 : 0.29) +
+            (rear ? 0.22 : 0) +
+            (j >= 4 ? 0.32 : 0)) *
+          (role === 'last' ? 0.7 : 1)
+        const calm = role === 'rest'
+        // The last squads at the door each bring a marked one.
+        const door = role === 'last' && i >= all.length - 3 && j === 0
+        const elite =
+          door || (!calm && !leader && !opener && close && j === 0 && (gate >= 6 || index % 3 === 1))
         const affix =
-          !opener && (elite || rng.chance(0.025 + stage * 0.014 + (gate >= 6 ? 0.07 : 0)))
+          !calm &&
+          !opener &&
+          // A drawn street is shorter, so from the second district on more of its foes carry a mark.
+          (elite ||
+            rng.chance(
+              (night && stage ? 0.03 + stage * 0.02 : 0.025 + stage * 0.014) + (gate >= 6 ? 0.07 : 0)
+            ))
             ? [rng.pick(AFFIX)]
             : []
+        // A drawn night picks its raiders once the whole block is in.
         const raid =
+          !night &&
           event === 'siege' &&
           (i + j) % 2 === 0 &&
           ['talgwi', 'saseul', 'redmask', 'bigmask', 'wolf', 'guard'].includes(type)
@@ -137,7 +204,7 @@ export function makeStreet(run, flat = false, winding = !flat, edition = 7) {
             Object.assign(member, { side: 'R', lane: [2, 2, 0][j], delay: [0, 0.24, 0.35][j], screen: j })
           } else if (plan.field && !i && !j) {
             Object.assign(member, { side: 'R', screen: 0 })
-          } else if (s.length > 4 && !rear) {
+          } else if (group.length > 4 && !rear) {
             // A group bursts out in pairs instead of forming a queue.
             member.delay = Math.floor(j / 2) * 0.41 + (j % 2) * 0.12
           }
@@ -147,29 +214,45 @@ export function makeStreet(run, flat = false, winding = !flat, edition = 7) {
       if (score && plan.field && i > 0) {
         for (const [j, c] of Array.from(plan.groups[i]).entries()) list[j].type = CAST[c.toLowerCase()]
       }
-      if (score) arrange(plan, list, i, opener)
+      if (score || night) arrange(plan, list, i, opener)
       if ((plan?.front ? i === 0 : close) && leader)
         list.unshift({ type: leader, elite: true, bounty: true, side: 'R', delay: 0 })
-      const next = plan?.run
-        ? Math.min(plan.limit - 1, s.length < 3 ? 1 : 4)
-        : leader && !plan?.front && i === all.length - 2
-          ? 1
-          : opener && !i
-            ? 1
-            : !plan
-              ? 2
-              : s.length < 3
+      // Later in a district the next squad comes in before the last one
+      // thins out, so the street fills up on the way to the door.
+      const next =
+        role === 'last'
+          ? plan.limit - 1
+          : night && group.length >= 3 && !plan.run && !leader
+            ? Math.min(plan.limit - 2, 2 + Math.round(3.5 * plan.k))
+            : plan?.run
+              ? Math.min(plan.limit - 1, group.length < 3 ? 1 : 4)
+              : leader && !plan?.front && i === all.length - 2
                 ? 1
-                : s.length >= 6
-                  ? 3
-                  : 2
+                : opener && !i
+                  ? 1
+                  : !plan
+                    ? 2
+                    : group.length < 3
+                      ? 1
+                      : group.length >= 6
+                        ? 3
+                        : 2
       return { list, next }
     })
+    if (night && event === 'siege') {
+      // Every other fighter goes for the stall: at least three, at most four.
+      const able = waves.flatMap((w) => w.list).filter((q) => !q.bounty && canRaid(q.type))
+      const pick = able.filter((_, j) => j % 2 === 0).slice(0, 4)
+      for (const q of able) if (pick.length < 3 && !pick.includes(q)) pick.push(q)
+      for (const q of pick) q.raid = true
+    }
     // Props are placed in the same view as their pack. A fixture has its
     // own timer; it never buys a round of forced invincibility or a screen.
+    const cost = formation.reduce((n, g) => n + g.length, 0)
     return {
       kind: 'fight',
       index,
+      row,
       stage,
       name,
       seed: rng.s,
@@ -187,17 +270,23 @@ export function makeStreet(run, flat = false, winding = !flat, edition = 7) {
       path,
       opener,
       waves,
-      par: winding
-        ? 5 + waves.length * (6 + stage * 0.7) + (leader ? 11 : 0)
-        : (leader ? 44 : 32) + stage * 3,
-      cost: formation.replaceAll(' ', '').length,
+      par:
+        role === 'rest'
+          ? 12
+          : winding
+            ? 5 + waves.length * (6 + stage * 0.7) + (leader ? 11 : 0)
+            : (leader ? 44 : 32) + stage * 3,
+      cost,
       gims: [pass ? null : fixture],
       limit: plan?.limit ?? (opener ? 5 : beat === 'raid' || beat === 'hold' ? 7 : 6),
       moving: !!plan?.run,
       field: plan?.field,
+      alley: night ? index === night.alley : index === ALLEYS[stage].at,
+      rest: role === 'rest',
+      crowd: role === 'last',
     }
   })
-  if (score) for (const block of blocks) dressAlley(run, block)
+  if (score || night) for (const block of blocks) dressAlley(run, block)
   const rng = new Rng((seed ^ (stage * 6413 + 109328)) >>> 0)
   blocks.push({
     kind: 'boss',
@@ -213,10 +302,27 @@ export function makeStreet(run, flat = false, winding = !flat, edition = 7) {
     pass: null,
     beat: 'boss',
     seed: rng.s,
+    row: null,
     rule: rng.pick(rulesFor(st.boss)),
     waves: [{ list: [{ type: st.boss, side: 'R' }] }],
   })
   return blocks
+}
+
+// Between the last squad and the crowd at the door: nobody to fight, only the coin runner to
+// chase. The street says so once it is there to be seen.
+function stepPurse(w) {
+  // knocked down and run past, it is left on the street, not towed along by the edge of the view
+  for (const e of w.enemies)
+    if (e.chase && !e.dead && !e.gone && e.st !== 'grabbed' && e.x < w.left) {
+      e.gone = true
+      w.addFx({ type: 'puff', x: e.x, y: e.y, z: 25, life: 0.3, color: '#ffe14d' })
+    }
+  if (w.belt.purse) return
+  if (!w.enemies.some((e) => e.type === 'goldbag' && e.st === 'move' && w.onScreen(e.x, -8))) return
+  w.belt.purse = true
+  setPieceLine(w, 'courier', { text: '외눈깨비를 쫓아라', color: '#ffcf3f', t: w.time })
+  w.sfx('coin')
 }
 
 export class StreetWorld extends World {
@@ -236,6 +342,8 @@ export class StreetWorld extends World {
       started: 0,
       firstFrame: 0,
       cleared: 0,
+      // the two treasures before the boss; a street saved before them has no such flag
+      pairs: true,
     }
     this.cap.melee += 1
     this.left = LEFT
@@ -313,6 +421,7 @@ export class StreetWorld extends World {
     this.setupProps()
     if (selected) roadPrize(this)
     if (b.edition >= 7) inviteThief(this)
+    b.purse = false
     b.started = this.time
     b.firstFrame = this.frames || 0
     // The teaching pack walks in during the title beat and bypasses
@@ -334,7 +443,7 @@ export class StreetWorld extends World {
       this.stats.noHit = true
       this.bossLeft = false
       this.sfx('warn')
-      b.warning = 2.3
+      b.warning = TAPE
       if (this.b.has.has('bell')) {
         this.player.shield = 1
         this.player.ironUntil = 0
@@ -358,13 +467,18 @@ export class StreetWorld extends World {
       if (r.pass) b.rise = Math.max(b.rise, r.pass.length * progress)
     }
     if (r.event === 'siege') b.gate = r.at + 100 * progress
+    // A district's first squad walks in from ahead, without the sprint, so a batter standing at
+    // FIGHT has a second of room. S1's opener keeps its own lesson.
+    if (!b.index && !this.wave && !r.opener) b.walkIn = this.time + WALK_IN
     waveEvent(this)
     if (r.opener && b.edition >= 6 && this.wave === 1)
-      b.receipt = { text: '제웅을 쳐서 궁수에게', color: '#ffe688', t: this.time, life: 2.7 }
+      setPieceLine(this, 'doll', { text: '제웅을 쳐서 궁수에게', color: '#ffe688', t: this.time, life: 2.7 })
     this.run.streetProgress = b.index + this.wave / r.waves.length
   }
   spawn(q) {
     const st = this.room
+    const walkIn = this.time < this.belt.walkIn
+    if (walkIn) q = { ...q, side: 'R', screen: null }
     if (q.lane != null) q.y = this.floor[0] + 8 + q.lane * 23 + this.rng.range(-2, 2)
     const e = super.spawn(q)
     if (q.gold) goldTarget(this, e)
@@ -423,7 +537,7 @@ export class StreetWorld extends World {
     if (!e.def.boss) {
       // Sprint to the action from the wider frame. At striking distance
       // everyone uses their own movement and normal telegraph again.
-      if (!e.approach && !e.bounty) e.arriving = true
+      if (!e.approach && !e.bounty && !walkIn) e.arriving = true
       e.speed *= st.beat === 'pursuit' ? 1.24 : 1.14
       e.cd *= 0.64
       if (!q.slot && !st.opener && this.stage > 0) e.tellMul *= 0.96
@@ -446,8 +560,8 @@ export class StreetWorld extends World {
       // Leave one stride for a player outrunning the squad. No signs
       // during a locked fight. The last two pursuers can still join in.
       if (free) {
-        if (this.room.end - c.x < 290) unveilFork(this)
-      } else limit = Math.min(limit, this.room.end - 222)
+        if (this.room.end - c.x < signDistance(this)) unveilFork(this)
+      } else limit = Math.min(limit, this.room.end - signDistance(this) + 68)
     }
     const spare = Math.max(0, limit - c.x)
     const ready =
@@ -460,8 +574,8 @@ export class StreetWorld extends World {
     const chasing = this.room.beat === 'charge' || this.room.beat === 'pursuit'
     const room = ready ? Math.min(spare, gap - VW * (front ? 0.247 : 0.39)) : 0
     const target = clamp(gap - lead, 0, spare)
-    const catchup =
-      target < 1.5 ? target : Math.min(target, dt * (free ? 215 : 188), target * dt * (free ? 8 : 4.75))
+    const pace = free ? (b.fork && firstFork(this) ? 175 : 215) : 188
+    const catchup = target < 1.5 ? target : Math.min(target, dt * pace, target * dt * (free ? 8 : 4.75))
     const drift =
       room > 0
         ? Math.min(room, dt * (front ? (dash ? 57 : chasing ? 19 : 12) : 9), dt * (room * 0.55 + 3))
@@ -475,12 +589,14 @@ export class StreetWorld extends World {
     this.left = c.x + LEFT
     this.right = c.x + VW - LEFT
     p.x = clamp(p.x, this.left, this.right)
+    placeSigns(this)
     if (this.drive) stepDrive(this, dt)
     streetEventStep(this, dt)
     if (this.landmark) stepField(this, dt)
     if (b.hunt) huntStep(this)
     if (b.footfall) footfall(this)
-    if (b.orb) stepBall(this, dt)
+    if (this.room.rest) stepPurse(this)
+    stepBall(this, dt)
     if (b.nextReceipt && (!b.receipt || this.time - b.receipt.t >= 1.45)) {
       b.receipt = { ...b.nextReceipt, t: this.time }
       b.nextReceipt = null
@@ -497,6 +613,7 @@ export class StreetWorld extends World {
     // A steaming meal can leave the walkable lane long before its
     // sprite leaves the screen. Use the same rule around a bend, even
     // for a drop that was still in flight when the camera stopped.
+    roadStep(this)
     for (const k of this.pickups)
       if (k.x < this.left - 8 || k.y < this.floor[0] - 1 || k.y > this.floor[1] + 1) {
         // Keep a meal reachable while it is fresh, or at critical HP.
@@ -508,7 +625,7 @@ export class StreetWorld extends World {
     if (b.warning > 0) b.warning -= dt
     if (this.arena && this.boss)
       this.run.streetProgress = Math.max(this.run.streetProgress, b.index + 1 - this.boss.hp / this.boss.max)
-    if (this.run.coins >= 120 && this.player.hp < this.b.maxHp && !p.dying) this.spendCoins()
+    if (this.run.coins >= this.run.toll && this.player.hp < this.b.maxHp && !p.dying) this.spendCoins()
   }
   finishBlock(carry = false) {
     const b = this.belt,
@@ -516,10 +633,13 @@ export class StreetWorld extends World {
       stats = {}
     for (const k in this.stats) stats[k] = this.stats[k] - (b.startStats[k] || 0)
     stats.noHit = !stats.hurt
-    const { rank, bonus } = rankRoom({ stats, b: this.b, room: this.room, time: this.time - b.started })
-    run.ranks.push(rank)
-    if (rank === 'S' && this.stage >= 3) run.tick('srank', 'srank')
-    this.score(bonus, true)
+    // A quiet stretch is not a fight and earns no grade.
+    if (!this.room.rest) {
+      const { rank, bonus } = rankRoom({ stats, b: this.b, room: this.room, time: this.time - b.started })
+      run.ranks.push(rank)
+      if (rank === 'S' && this.stage >= 3) run.tick('srank', 'srank')
+      this.score(bonus, true)
+    }
     if (this.room.leader) run.eliteWins++
     finishEvent(this)
     run.roomsCleared++
@@ -532,9 +652,14 @@ export class StreetWorld extends World {
     // Keep equipment, money and nearby dishes on the run. Distant
     // meals remain where they landed for a player who turns back.
     for (const k of this.pickups)
-      if (!k.pair && (k.meal == null || Math.hypot(k.x - this.player.x, k.y - this.player.y) < 84))
+      if (
+        !k.pair &&
+        k.road == null &&
+        (k.meal == null || Math.hypot(k.x - this.player.x, k.y - this.player.y) < 84)
+      )
         k.magnet = true
-    if (b.loot) this.fieldDrop(this.player.x + 38, this.player.y)
+    // the pair before a boss waits up the road (street-loot.js roadStep)
+    if (b.loot && !b.loot.road) this.fieldDrop(this.player.x + 38, this.player.y)
     if (!carry && !(this.player.relay?.until > this.time)) this.endCombo()
     this.phase = 'go'
     this.phaseT = 0
@@ -552,6 +677,7 @@ export class StreetWorld extends World {
     const p = this.player,
       b = this.belt,
       r = this.room
+    if (this.phase === 'fight') fetchStrays(this, dt)
     if (this.phase === 'intro' || this.arena) return super.director(dt)
     if (p.dying || p.hp <= 0) return
     if (this.phase === 'go') {
@@ -564,11 +690,13 @@ export class StreetWorld extends World {
       return
     }
     let live = this.enemies.filter(isLive)
+    // Nobody follows the batter into the quiet stretch before the door.
+    const calm = this.blocks[b.index + 1]?.rest
     if (
       b.bypass &&
       !r.leader &&
       !live.some((e) => e.bounty) &&
-      (!live.length || b.index < this.blocks.length - 2)
+      (!live.length || (b.index < this.blocks.length - 2 && !calm))
     ) {
       // The player cut off the reserve, not the enemies already present.
       // Finish the crossing at speed with those survivors still in play.
@@ -577,7 +705,9 @@ export class StreetWorld extends World {
     }
     // Keep a boss entrance free of stragglers even after a shortcut.
     if (b.bypass) return
-    let places = r.limit - live.length
+    // a loaded ghost is as good as gone: the next one walks in while it stands there
+    const up = live.filter((e) => !e.loaded).length
+    let places = r.limit - up
     if (places > 0) {
       for (const q of this.queue) q.delay -= dt
       for (let i = 0; i < this.queue.length && places > 0; i++) {
@@ -598,7 +728,7 @@ export class StreetWorld extends World {
     const quick = pressing(this) || hitRun
     const roadOpen = this.trial?.won || quick
     const ceiling = r.waves[this.wave].next
-    if (!last && live.length <= (quick ? r.limit - 1 : roadOpen && ceiling > 1 ? 3 : ceiling)) this.nextWave()
+    if (!last && up <= (quick ? r.limit - 1 : roadOpen && ceiling > 1 ? 3 : ceiling)) this.nextWave()
     if (last && !live.length) this.finishBlock()
     // Keep the exit open once its arrow lights. A wheel can expire
     // mid-run and a summoner can add a pursuer after the sprint starts.
@@ -609,6 +739,7 @@ export class StreetWorld extends World {
       !r.leader &&
       r.event !== 'siege' &&
       b.index < this.blocks.length - 2 &&
+      !calm &&
       !live.some((e) => e.bounty)
     ) {
       b.gate = r.end
@@ -624,12 +755,13 @@ export class StreetWorld extends World {
     }
   }
   // A clean counter recovers only the amber section of this last blow.
-  // Taking another hit replaces that section, never stockpiles it.
-  recover() {
+  // Taking another hit replaces that section, never stockpiles it. `share`: a clean opener wins
+  // back part of it and leaves the rest standing.
+  recover(share = 1) {
     const p = this.player
     if (!(p.claim > 0 && p.claimUntil > this.time) || p.dying || p.hp <= 0) return
-    const n = Math.min(p.claim, this.b.maxHp - p.hp)
-    p.claim = 0
+    const n = Math.min(Math.round(p.claim * share), this.b.maxHp - p.hp)
+    p.claim = share < 1 ? Math.max(0, p.claim - n) : 0
     if (n <= 0) return
     p.hp += n
     this.run.count('rallies')
@@ -638,15 +770,20 @@ export class StreetWorld extends World {
     this.sfx('heal')
   }
   hit(e, info) {
+    if (e.loaded && this.targetable(e)) {
+      if (charmHit(info)) return false
+      if (!info.recoil) info = sendOff(this, e, info)
+    }
     const p = this.player
+    // a swing begun on the flash, from a set stance (marks.js setCounter)
     const counter =
       !info.proc &&
       (info.kind === 'bat' || info.kind === 'air' || info.kind === 'charge') &&
       e.st === 'tell' &&
-      e.tell - e.t <= COUNTER_TIME &&
       e.tell >= 0.19 &&
       (e.x - p.x) * p.dir > 0 &&
-      e.dir !== p.dir
+      e.dir !== p.dir &&
+      setCounter(p, this.time, e.tell - e.t)
     if (
       e.st === 'tell' &&
       e.kind === 'parry' &&
@@ -662,6 +799,9 @@ export class StreetWorld extends World {
       // a launch that breaks armour or a last-beat reversal still wins.
       // Keep the swing in the combo. No clean contact or damage effects.
       info.blocked = true
+      // the bat bounces off and she stands set for the riposte's flash (marks.js setCounter)
+      p.parryBack = true
+      p.calmSince = p.stillSince = this.time - COUNTER_SET
       const first = !e.parried
       e.parried = true
       if (first) {
@@ -682,7 +822,7 @@ export class StreetWorld extends World {
       })
       this.hitstop = Math.max(4, this.hitstop)
       this.sfx('clank')
-      if (first) this.pop(e.x, e.y - 61, 'PARRY', '#ffd45a')
+      if (first) this.pop(e.x, e.y - 61, 'PARRY', '#c9ced8')
       return true
     }
     if (this.targetable(e)) {
@@ -700,10 +840,29 @@ export class StreetWorld extends World {
         e.freed = true
       }
     }
+    // a spike rallies on a body already in the air, pressed on the beat (rally.js onBeat)
+    const juggled = info.spike && info.precise && e.st === 'air'
+    const opener =
+      !counter &&
+      info.kind === 'bat' &&
+      !info.proc &&
+      !e.def.boss &&
+      !p.hitSet?.size &&
+      (p.setFor ?? 0) >= COUNTER_SET
+    if (opener) info = { ...info, dmg: info.dmg * OPEN_HIT }
     const tipPot = e.st === 'tell' && e.kind === 'broth' && !info.proc
     const disarm = e.st === 'tell' && e.kind === 'case' && !e.unpacked && !info.proc
+    // It hits twice as hard and sends the body down the lane as a line drive.
     if (counter)
-      info = { ...info, counter: true, crit: true, breaks: true, hs: 8, launch: info.launch || [220, 185] }
+      info = {
+        ...info,
+        counter: true,
+        crit: true,
+        breaks: true,
+        hs: 8,
+        dmg: info.dmg * 2,
+        launch: info.launch ? [Math.max(300, info.launch[0]), info.launch[1]] : [300, 190],
+      }
     if (e.def.daljip && this.targetable(e)) info = festivalHit(this, e, info)
     const landed = super.hit(e, info)
     if (!landed) return false
@@ -726,18 +885,21 @@ export class StreetWorld extends World {
     }
     if (counter) {
       this.run.count('counters')
-      this.pop(p.x, p.y - 81, 'COUNTER', '#7ef6f2', { prio: 2 })
+      this.score(400, true)
+      this.pop(p.x, p.y - 81, 'COUNTER', '#ffe14d', { prio: 2 })
       p.inv = Math.max(p.inv, 0.18)
       this.spirit(12)
-      this.sfx('just')
+      this.sfx('counter')
     }
     if (
       counter ||
       info.kind === 'throw' ||
+      (info.returned && info.goldBall) ||
       (info.kind === 'charge' && info.crit) ||
-      (info.kind === 'air' && info.spike)
+      (info.kind === 'air' && juggled)
     )
       this.recover()
+    else if (opener) this.recover(OPENER)
     return true
   }
   kill(e, info) {
@@ -745,7 +907,8 @@ export class StreetWorld extends World {
     const b = this.belt
     if (e.type === 'goldbag') {
       this.drop(e.x, e.y, 'toad')
-      this.drop(e.x, e.y, 'soda')
+      // On the quiet stretch before the door the purse pays in coin.
+      this.drop(e.x, e.y, this.room.rest ? 'coins' : 'soda')
     } else {
       b.count++
       // Each knockout frees ground, even when the current squad is
@@ -786,22 +949,26 @@ export class StreetWorld extends World {
     dropSeal(this, x, y)
   }
   updatePickups(dt) {
-    for (const k of this.pickups) if (k.pair) passSeal(this, k)
+    for (const k of this.pickups) if (k.pair || k.road != null) passSeal(this, k)
     super.updatePickups(dt)
   }
   takeFieldItem(k) {
     return fieldItem(this, k)
   }
   spendCoins() {
-    const fee = this.run.gate >= 2 ? 150 : 120
+    const fee = this.run.toll
     // Field supplies replace the shop. Keep a purse for the next
     // injury when the player is already topped up.
     const p = this.player
     if (this.run.coins >= fee && !p.dying && p.hp > 0 && this.b.maxHp - p.hp >= 12) {
       this.run.coins -= fee
+      this.run.tolls = (this.run.tolls || 0) + 1
       this.heal(12)
+      // the price, beside the points it bought: it climbs (Run.toll)
+      this.pop(p.x, p.y - 82, '-' + fee, '#ffcf3f', { coin: true })
       this.sfx('heal')
       this.belt.coinAt = this.time
+      this.belt.coinFee = fee
     }
   }
 }

@@ -1,6 +1,8 @@
 // Plays the real build in Chromium: a bot fights, the script walks every screen.
 // Usage: node tests/journey.mjs [minutes] [skill] [danbi|taejin|sori|gangsoe] [seed] after npm run build.
 import { ROSTER } from '../src/data/characters.js'
+import { Run } from '../src/sim/run.js'
+import { makeStreet } from '../src/sim/street.js'
 import { launchBrowser } from './browser.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
@@ -62,6 +64,8 @@ await page.evaluate(
       kills: window.__night?.kills,
       cutOff: window.__night?.tally.cutOff || 0,
       roads: window.__night?.stitches?.roads?.map((r) => r?.id),
+      // a fresh profile's first night opens the alleys from district 2 (teach.js NIGHT_GATES)
+      forkFrom: window.__night?.night?.fork || 0,
       upper: window.__night?.tally.goldRoad || 0,
       lower: window.__night?.tally.restRoad || 0,
       hunts: (window.__night?.tally.goldWon || 0) + (window.__night?.tally.goldMiss || 0),
@@ -308,26 +312,39 @@ if (!audit.sameRun || audit.runs !== 1 || audit.clears !== 1 || audit.stages.joi
   errors.push('Expected exactly one full night through six bosses')
 if (audit.continues !== (await page.evaluate(() => window.__night?.continues)))
   errors.push('CONTINUE count on the record sheet differs from the run')
-if (audit.legs.join() !== '15,16,16,16,16,17' || audit.encounters.length !== 96)
+// The street this seed drew: its blocks, roster, corners and stairs.
+const night = [0, 1, 2, 3, 4, 5].map((stage) =>
+  makeStreet(new Run({ arcade: true, seed: audit.seed, stage, char })).filter((b) => b.kind !== 'boss')
+)
+const blocks = night.flatMap((list, stage) => list.map((b) => ({ ...b, key: stage + '-' + b.index })))
+const corners = blocks.filter((b) => b.path)
+const stairs = corners.filter((b) => b.pass)
+if (
+  audit.legs.join() !== night.map((list) => list.length).join() ||
+  audit.encounters.length !== blocks.length
+)
   errors.push('Incomplete road')
 if (
-  audit.roads?.filter(Boolean).length !== 6 ||
-  audit.upper + audit.lower !== 6 ||
+  audit.roads?.filter(Boolean).length !== 6 - audit.forkFrom ||
+  audit.roads?.slice(0, audit.forkFrom).some(Boolean) ||
+  audit.upper + audit.lower !== 6 - audit.forkFrom ||
   audit.hunts !== audit.upper
 )
   errors.push('Expected one completed alley per district and one resolved hunt per upper alley')
 const planned = audit.encounters.reduce((n, [slots]) => n + slots, 0)
 const stopped = audit.encounters.reduce((n, [, , skipped]) => n + skipped, 0)
-if (planned !== 1165 || stopped !== audit.cutOff || audit.kills + stopped < planned)
+const roster = blocks.reduce((n, b) => n + b.waves.reduce((m, w) => m + w.list.length, 0), 0)
+if (planned !== roster || stopped !== audit.cutOff || audit.kills + stopped < planned)
   errors.push('Incorrect roster, KO or reinforcement count')
 if (audit.encounters.filter((row) => row[3]).length !== audit.shortcuts)
   errors.push('Every shortcut needs a spent landmark at its own address')
 for (const [index, [slots, entered, skipped, field, carried]] of audit.encounters.entries())
   if (entered + skipped !== slots || (skipped && !field) || (!entered && !carried))
     errors.push('Missing encounters on block ' + index + ': ' + [slots, entered, skipped].join('/'))
-if (audit.traversed.length !== 30 || audit.turns.length !== 12)
-  errors.push('Expected 30 vertical encounters on 12 distinct passages')
-if (audit.crossed.length !== 60 || audit.diagonal.length < 40)
+const kinds = new Set(stairs.map((b) => b.pass.kind))
+if (audit.traversed.length !== stairs.length || audit.turns.length !== kinds.size)
+  errors.push(`Expected ${stairs.length} vertical encounters on ${kinds.size} distinct passages`)
+if (audit.crossed.length !== corners.length || audit.diagonal.length < (corners.length * 2) / 3)
   errors.push('Missing two-axis combat on the street')
 if (['average', 'expert'].includes(skill)) {
   const moves = ['pivot', 'reentry', 'bank', 'hammer', 'greatSpells', 'serves', 'returns']

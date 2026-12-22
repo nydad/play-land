@@ -21,6 +21,7 @@ class Param {
     this.bad = null
   }
   at(v, t, positive) {
+    ;(this.log ||= []).push([v, t])
     if (!Number.isFinite(v) || !Number.isFinite(t) || t < 0 || (positive && !(v > 0))) this.bad = [v, t]
     this.max = Math.max(this.max, Math.abs(v))
     return this
@@ -128,6 +129,10 @@ const NEW = [
   ['cut', { n: 1 }, 0.05, 0.15],
   ['smoke', { dur: 0.6 }, 0.58, 0.7],
   ['blink', {}, 0.1, 0.25],
+  ['reaperblink', {}, 0.35, 0.5],
+  ['scraprage', {}, 0.5, 0.65],
+  ['ironclaw', { dur: 0.5 }, 0.48, 0.55],
+  ['ironclaw', { dur: 0.3 }, 0.28, 0.35],
   ['foxcut', {}, 0.04, 0.12],
   ['howl', { dur: 0.7 }, 1.1, 1.5],
   ['haste', {}, 0.15, 0.3],
@@ -147,6 +152,17 @@ const NEW = [
   ['dawn', {}, 1.5, 2.2],
   ['entry', {}, 0.6, 1],
   ['pause', {}, 0.1, 0.25],
+  ['swing', {}, 0.08, 0.15],
+  ['foeswing', { pitch: 0.7 }, 0.1, 0.22],
+  ['foeswing', { pitch: 0.6, big: true }, 0.15, 0.3],
+  ['thud', {}, 0.1, 0.2],
+  ['thud', { pitch: 0.7 }, 0.12, 0.25],
+  ['hurt', { heavy: true }, 0.2, 0.35],
+  ['beaten', {}, 0.8, 1],
+  ['counter', {}, 0.25, 0.4],
+  ['homerun', { sweet: true }, 0.9, 1.1],
+  ['blast', { n: 9 }, 0.1, 0.2],
+  ['bossdown', {}, 1.5, 1.9],
 ]
 
 test('every new cue plays: voices start now, last as long as they should, and no level is out of range', () => {
@@ -184,10 +200,23 @@ test('a wind-up cue lasts as long as the tell it is given', () => {
 test('SWEET SPOT is more sound than the plain crack: more voices, a longer tail, and the run after it', () => {
   const crack = play('crack'),
     sweet = play('sweetcrack'),
-    full = play('sweetspot'),
-    homer = play('homerun')
+    full = play('sweetspot')
   assert.ok(sweet.voices > crack.voices && sweet.end > crack.end * 2)
-  assert.ok(full.voices > sweet.voices && full.end > homer.end)
+  assert.ok(full.voices > sweet.voices && full.end > sweet.end * 1.5)
+})
+
+test('HOME RUN: the park answers with a roar of about a second, and the band steps back 6 dB for 0.4 s', () => {
+  const { ac, c } = chip()
+  c.sfx('crack')
+  assert.ok(!c.dip.gain.cut, 'a plain crack leaves the band alone')
+  const n = ac.nodes.length
+  c.sfx('homerun')
+  const made = ac.nodes.slice(n)
+  const roar = made.filter((x) => x.kind === 'src' && x.t1 - x.t0 > 0.6)
+  assert.ok(roar.length >= 2 && Math.max(...roar.map((x) => x.t1)) > 0.9)
+  assert.ok(!made.some((x) => x.kind === 'osc' && x.t0 > 0.05), 'no run of notes after the bat')
+  const at = c.dip.gain.log
+  assert.deepEqual([at[0][0], at.at(-1)], [0.5, [1, 0.4]])
 })
 
 test('repeats are limited: one howl for two PACK LEADERs, and past the voice limit only her own sounds start', () => {
@@ -221,6 +250,53 @@ test('repeats are limited: one howl for two PACK LEADERs, and past the voice lim
   f.ac.currentTime = 2
   f.c.sfx('whirl')
   assert.ok(f.c.live.length < 20)
+})
+
+test('one bomb lighting five ghosts is one chime, and the crack that sends one is never dropped', () => {
+  for (const name of ['loaded', 'ash']) {
+    const { ac, c } = chip()
+    c.sfx(name)
+    const one = ac.nodes.length
+    assert.ok(one > 0, name)
+    for (let f = 0; f < 5; f++) {
+      ac.currentTime = f / 60
+      c.sfx(name)
+    }
+    assert.equal(ac.nodes.length, one, name)
+  }
+  const { ac, c } = chip()
+  for (let i = 0; i < 30; i++) c.sfx('guardbreak', { gap: 0 })
+  const full = ac.nodes.length
+  c.sfx('loaded')
+  assert.equal(ac.nodes.length, full)
+  c.sfx('sent', { pitch: 1.12 })
+  assert.ok(ac.nodes.length > full)
+})
+
+test('a crowd swinging and falling is a few whooshes and thuds: one a frame, then a gap', () => {
+  const count = (name, o) => {
+    const { ac, c } = chip()
+    let n = 0
+    // nine ghosts at once on every frame for half a second
+    for (let f = 0; f < 30; f++) {
+      ac.currentTime = f / 60
+      for (let i = 0; i < 9; i++) {
+        const was = ac.nodes.length
+        c.sfx(name, o)
+        n += Number(ac.nodes.length > was)
+      }
+    }
+    return n
+  }
+  assert.ok(count('foeswing') <= 5, String(count('foeswing')))
+  assert.ok(count('thud', { pitch: 0.7 }) <= 7, String(count('thud')))
+  assert.ok(count('tell') <= 9 && count('die') <= 11)
+  // a ghost's swing gives way to her knock, and is dropped before any of her own sounds
+  const { c } = chip()
+  c.sfx('foeswing')
+  assert.ok(!c.cueBus.gain.cut)
+  c.sfx('knuckle')
+  assert.equal(c.cueBus.gain.cut, 1)
 })
 
 test('her knock dips the enemy cues for a moment and nothing else', () => {
@@ -326,7 +402,8 @@ test('AXE CHAIN: the whirl rises for the whole wind-up and the hit sounds when t
   // the ring's own thud fires as the wind-up ends; the chain's hit follows within a hit stop
   const thud = got.find((c) => c.name === 'stomp')
   assert.ok(thud && Math.abs((thud.f - whirl.f) / 60 - whirl.o.dur) < 0.05)
-  assert.ok(hit.f >= thud.f && (hit.f - thud.f) / 60 < 0.12)
+  // (the ring knocks her down here, which holds the street 7 frames)
+  assert.ok(hit.f >= thud.f && hit.f - thud.f <= 8)
 })
 
 test('RAZOR FAN: one cut for each of her two dashes, the second marked as the second', () => {

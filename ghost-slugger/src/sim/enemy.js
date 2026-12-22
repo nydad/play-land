@@ -11,7 +11,9 @@ import { GRAV } from './world.js'
 import { updateBoss, bossInit } from './boss.js'
 import { makeBounty, bountyStep } from './bounty.js'
 import * as procs from './procs.js'
+import { rebound } from './treasures.js'
 import { hitStall, stallInReach, raidSpot } from './mods.js'
+import { loadedStep, landLoaded } from './loaded.js'
 
 export function spawnEnemy(w, type, x, y, q = {}) {
   const def = enemyDef(type, q.bounty)
@@ -153,6 +155,7 @@ export function updateEnemy(w, e, dt) {
   e.landT = Math.max(0, (e.landT || 0) - dt)
   e.inv = Math.max(0, e.inv - dt)
   if (e.dead) return deadStep(w, e, dt)
+  if (e.loaded && loadedStep(w, e, dt)) return
   const x0 = e.x
   if (e.def.boss && !['air', 'grabbed'].includes(e.st)) {
     updateBoss(w, e, dt)
@@ -237,7 +240,9 @@ export function updateEnemy(w, e, dt) {
       break
     }
     case 'move':
-      brain(w, e, dt)
+      // in front of a throw: it stands and stares while the body goes up (player.js throwIt)
+      if (w.player.grab?.tech?.lane?.includes(e)) e.vx = e.vy = 0
+      else brain(w, e, dt)
       break
     case 'tell':
       e.vx = approach(e.vx, 0, 300 * dt)
@@ -292,6 +297,7 @@ export function updateEnemy(w, e, dt) {
         e.st = 'move'
         e.t = 0
         e.cd = Math.max(e.cd, 0.35)
+        wake(e)
       }
       break
     case 'air':
@@ -314,6 +320,7 @@ export function updateEnemy(w, e, dt) {
         e.juggle = 0
         e.otgN = 0
         e.inv = 0.15
+        wake(e)
       }
       break
     case 'grabbed':
@@ -326,6 +333,15 @@ export function updateEnemy(w, e, dt) {
   }
   move(w, e, dt)
   if (e.bounty) bigStep(w, e, x0)
+}
+
+// Back on its feet. Its clock ran on while it lay there, so an armoured ghost that a flying body or a
+// bomb knocked out of its recovery wound up again on its first free frame: untouchable while it rises
+// and unshaken in its wind-up, it could not be punished. It waits out what was left (World.react) first.
+function wake(e) {
+  if (!e.owed) return
+  e.cd = Math.max(e.cd, e.owed)
+  e.owed = 0
 }
 
 function approachRate(w, e) {
@@ -346,9 +362,7 @@ function move(w, e, dt) {
       e.x = right ? wr : wl
       if (w.device) bumper(w, e, right)
       if (w.b.has.has('ball') && !e.fly.bounced) {
-        e.fly.bounced = true
-        e.vx = -e.vx * 0.85
-        e.fly.hits = new Set([e])
+        rebound(w, e)
       } else if (Math.abs(e.vx) > 160) {
         // wall splat: the body comes back off the wall toward the fight
         const speed = Math.abs(e.vx)
@@ -378,17 +392,21 @@ function move(w, e, dt) {
           e.fly.hits = new Set([e])
           e.fly.floor = false
         }
-        w.addFx({
-          type: 'spark',
-          x: e.x,
-          y: e.y,
-          z: e.z + 30,
-          life: 0.2,
-          color: '#ffffff',
-          size: 10,
-          dir: right ? -1 : 1,
-        })
-        w.sfx('heavy')
+        // (a HOME RUN that has left the park is not stopped by it: shot.js)
+        if (!e.away) {
+          w.addFx({
+            type: 'spark',
+            x: e.x,
+            y: e.y,
+            z: e.z + 30,
+            life: 0.2,
+            color: '#ffffff',
+            size: 10,
+            dir: right ? -1 : 1,
+          })
+          w.sfx('heavy')
+        }
+        // (the shake stays: its dice are the ones the charms roll)
         w.shake = Math.max(w.shake, 3)
         procs.flyLand(w, e, true)
         if (e.st === 'air' && !e.dead) e.pop = true
@@ -410,6 +428,11 @@ function walkFrame(e, dt, rate = 1) {
   e.bob = beat % 2 ? 1 : 0
 }
 
+// BURNING: the body goes up this long after it lands, over this patch of floor (the view fills
+// a red ring there over the fuse)
+export const BLAST_FUSE = 0.5
+export const BLAST = { r: 42, ry: 18 }
+
 function deadStep(w, e, dt) {
   if (e.def.boss) {
     updateBoss(w, e, dt)
@@ -422,18 +445,33 @@ function deadStep(w, e, dt) {
     return
   }
   e.deathT = (e.deathT || 0) + dt
-  e.frame = e.def.hit[3]
+  e.frame = e.def.hit[e.ash ? 1 : 3]
   e.vx = approach(e.vx, 0, 400 * dt)
   e.x = clamp(e.x + e.vx * dt, w.left, w.right)
-  if (e.affix.has('burning') && !e.blew && e.deathT > 0.5) {
+  if (e.affix.has('burning') && !e.blew && e.deathT > BLAST_FUSE) {
     e.blew = true
     w.addFx({ type: 'burst', x: e.x, y: e.y, z: 10, r: 40, life: 0.4, color: '#ff6a3d' })
     w.sfx('burst')
     const p = P(w)
-    if (Math.abs(p.x - e.x) < 42 && Math.abs(p.y - e.y) < 18 && p.z < 30)
+    // the ring the view fills under the body over the fuse is exactly this patch
+    if (((p.x - e.x) / BLAST.r) ** 2 + ((p.y - e.y) / BLAST.ry) ** 2 <= 1 && p.z < 30)
       w.hurt(dmg(e, 12), null, { dir: Math.sign(p.x - e.x) || 1, down: true })
   }
   if (e.deathT > 0.9) e.gone = true
+}
+
+// A body meets the floor: a thud and dust. A heavy one lands deeper, and a named foe's last fall
+// shakes the street and rings the floor as a boss's does (knockdown.js).
+function touchdown(w, e) {
+  // a HOME RUN that has left the park lands nowhere (shot.js)
+  if (e.away) return
+  const named = e.dead && e.bounty
+  w.sfx('thud', e.def.heavy || e.bounty ? { pitch: 0.7 } : undefined)
+  for (const i of named ? [-1, 0, 1] : [0])
+    w.addFx({ type: 'dust', x: e.x + i * 17, y: e.y, life: named ? 0.32 : 0.3 })
+  if (!named) return
+  w.shake = Math.max(w.shake, 6)
+  w.addFx({ type: 'ring', x: e.x, y: e.y, z: 0, life: 0.26, r: 46, flat: true, color: '#ffcf3f' })
 }
 
 function airStep(w, e, dt) {
@@ -464,6 +502,7 @@ function airStep(w, e, dt) {
   }
   if (e.z <= 0) {
     e.z = 0
+    if (e.loaded && !e.dead) return landLoaded(e)
     // a hop it chose lands on its feet
     if (e.hop && !e.fly && !e.dead) {
       e.hop = false
@@ -487,13 +526,16 @@ function airStep(w, e, dt) {
       e.vz = hard ? -e.vz * 0.32 : Math.max(110, -e.vz * 0.45)
       e.vx *= hard ? 0.6 : 0.55
       e.landT = 0.05
-      w.sfx('land')
-      w.addFx({ type: 'dust', x: e.x, y: e.y, life: 0.3 })
+      touchdown(w, e)
+      e.bounceJ = e.juggle || 0
       if (e.fly) {
         w.shake = Math.max(w.shake, 2)
         procs.flyLand(w, e, false)
       }
     } else {
+      // the same flight as its bounce is already told; one that never bounced is heard here
+      if (e.bounceJ !== (e.juggle || 0)) touchdown(w, e)
+      e.bounceJ = null
       e.vz = 0
       e.vx *= 0.35
       e.vy = 0
@@ -1125,6 +1167,7 @@ function actStart(w, e) {
     e.vx = e.dir * e.def.atk.dash
     e.act = e.def.atk.active
     if (e.def.atk.steps) w.sfx('cut', { n: e.sub })
+    else w.sfx('foeswing')
   } else if (k === 'lunge') {
     const L = e.def.lunge
     e.bowled = null
@@ -1136,10 +1179,11 @@ function actStart(w, e) {
     // Fix the distance here, so sidestepping after launch still works.
     e.brake = !L.lane && behind < 48 && ahead > 42
     e.act = Math.min(L.dist, e.brake ? ahead - 28 : Math.abs(ahead) + 50) / L.speed
-    w.sfx('dodge')
+    w.sfx('foeswing', { pitch: 0.7 })
   } else if (k === 'bash') {
     e.vx = e.dir * e.def.bash.dash
     e.act = e.def.bash.active
+    w.sfx('foeswing', { pitch: 0.8 })
   } else if (k === 'blink') {
     // SHADE FOX: out of the smoke, a step behind you, then a short wind-up for the cut
     const B = e.def.blink
@@ -1189,8 +1233,8 @@ function actStart(w, e) {
     w.sfx('foxcut')
   } else {
     e.act = e.def.atk.active
-    if (e.def.atk.zone) w.sfx('heavy')
-    if (e.type === 'bigmask') w.sfx('slam')
+    // the swing is heard whether or not it lands: a club on the floor for the heavy ones
+    w.sfx(e.def.atk.zone || e.type === 'bigmask' ? 'slam' : 'foeswing')
   }
 }
 

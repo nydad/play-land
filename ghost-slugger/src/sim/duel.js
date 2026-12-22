@@ -188,18 +188,74 @@ export function strongResponse(info) {
   )
 }
 
+// A boss on its feet shrugs off what is not aimed (GUARD). Its own counter
+// lays it open (READ): that window is where a boss fight is won. The front of
+// a committed move turns the bat harder still (FRONT, a share of the guard);
+// its back is open. A thrown item and a gold return land in full; the fire an
+// item leaves behind burns like a charm's and only chips. After a blow that landed it stands and
+// laughs with its guard down (GLOAT) until its next move: whoever was hit has a chance to hit back.
+// On a READ and on a gloat an aimed blow (timed, charged, thrown, a counter) lands for AIMED, a
+// loose one for less: the read's share there, the boss's own on a gloat, never more than on a READ.
+export const GUARD = { guard: 0.4, back: 1.12, read: 1.4, aimed: 1.75, punish: 1.12, gloat: 1.2 }
+const FRONT = { bat: 0.75, special: 0.85, fin: 0.95 }
+// Per boss. The general guards less and a read pays half: knowing its trick
+// helps without deciding the fight. The king's pay half too and he is up
+// sooner, so the last fight is not over after two knockdowns.
+// The general gloats widest. The king never lowers his guard.
+const BOSS = {
+  jangseung: { guard: 0.6, cash: 0.5, gloat: 1.4 },
+  dueok: { gloat: 0.8 },
+  heukbeom: { cash: 0.5, hold: 1.1, gloat: 0 },
+}
+export const guardOf = (e) => BOSS[e.type]?.guard ?? GUARD.guard
+export const cashOf = (e) => BOSS[e.type]?.cash ?? 1
+// what a loose swing is worth on a gloating boss; 0: this one never gloats
+export const gloatOf = (e) => BOSS[e.type]?.gloat ?? GUARD.gloat
+// seconds a countered boss stays down past a normal knockdown (boss.js READ_HOLD)
+export const holdOf = (e, base) => BOSS[e.type]?.hold ?? base
+// What a guarded hit looks and sounds like: a dull spark where the bat met it,
+// a clank, and once a fight the word.
+function guarded(w, e, color, gap) {
+  if (e.guardAt && w.time - e.guardAt <= gap) return
+  e.guardAt = w.time
+  const side = Math.sign(w.player.x - e.x) || e.dir
+  w.addFx({ type: 'spark', x: e.x + side * 20, y: e.y, z: 40, dir: side, size: 10, life: 0.13, color })
+  w.sfx('clank', { gap })
+  // (a bigger word up at the time: the next guarded swing says it)
+  if (!e.guardTold) e.guardTold = !!w.pop(e.x, e.y - e.def.h * (e.scale || 1) - 8, 'GUARD', '#c9ced8')
+}
+// The first loose swing to find it gloating sparks bright and rings, where the guard would have
+// clanked: nothing in the way.
+function unguarded(w, e) {
+  if (e.gloatHit) return
+  e.gloatHit = true
+  const side = Math.sign(w.player.x - e.x) || e.dir
+  w.addFx({
+    type: 'spark',
+    x: e.x + side * 16,
+    y: e.y,
+    z: 46,
+    dir: side,
+    size: 17,
+    life: 0.16,
+    color: '#ffed7d',
+  })
+  w.sfx('accent')
+}
 export function duelDamage(w, e, info, dmg) {
   const m = e.mv
   // Gate damage is fixed after equipment multipliers.
   if (info.kind === 'gate') return info.dmg
   const answer = strongResponse(info)
+  const aimed = answer || info.precise
   const down = e.st === 'stagger' || e.st === 'grabbed'
   const window = e.opening
+  if (down && window?.cue) dmg *= aimed ? GUARD.aimed : GUARD.read
   if (down && window && !window.spent && answer) {
     window.spent = true
     const precision = !!(info.crit || info.kind === 'throw' || info.twin || info.returned)
     // A fixed slice of this boss only, after all equipment multipliers.
-    const cut = (window.extra ? 0.088 : window.cue ? 0.057 : 0.034) * (precision ? 1 : 0.62)
+    const cut = (window.extra ? 0.24 : window.cue ? 0.18 : 0.07) * (precision ? 1 : 0.62) * cashOf(e)
     w.run.count('punishes')
     w.sfx('crack')
     w.addFx({ type: 'ring', x: e.x, y: e.y, z: 24, r: 40, life: 0.23, color: '#ffed7d' })
@@ -207,53 +263,71 @@ export function duelDamage(w, e, info, dmg) {
     return dmg + Math.round(e.max * cut)
   }
   if (down) return dmg
-  // Passive damage still contributes against an armoured front.
-  // A broken stance, an active counter or a recovery exposes it fully.
-  if (info.kind === 'proc' && !info.returned && m && !m.punish && (m.signature || m.rush || m.strike))
-    return dmg * 0.55
-  if (m?.punish) return dmg * (answer ? 1.48 : 1.12)
+  if (m?.punish) return dmg * (answer ? 1.48 : GUARD.punish)
+  const full = aimed || info.kind === 'item' || info.goldBall
   const direct = info.kind === 'bat' || info.kind === 'air' || info.kind === 'special'
-  if (!direct || answer || info.precise) return dmg
-  // A move is committed to its facing. Force the boss to turn or go
-  // past it while it winds up. The same jab then strikes its back.
-  const front = (w.player.x - e.x) * e.dir >= -6
-  if (m && front && (m.signature || m.rush || m.strike)) {
-    const through = info.kind === 'special' ? 0.52 : info.fin ? 0.72 : 0.42
-    if (!e.guardAt || w.time - e.guardAt > 0.24) {
-      e.guardAt = w.time
-      w.addFx({
-        type: 'spark',
-        x: e.x + e.dir * 22,
-        y: e.y,
-        z: 40,
-        dir: e.dir,
-        size: 10,
-        life: 0.13,
-        color: '#8ab4fa',
-      })
-      w.sfx('clank', { gap: 0.2 })
-    }
-    return dmg * through
+  if (e.gloat && !m) {
+    if (full) return dmg * Math.max(aimed ? GUARD.aimed : 1, gloatOf(e))
+    if (direct) unguarded(w, e)
+    return dmg * gloatOf(e)
   }
-  return m && !front ? dmg * 1.28 : dmg
+  if (full) return dmg
+  const front = (w.player.x - e.x) * e.dir >= -6
+  if (m && direct && !front) return dmg * GUARD.back
+  const guard = guardOf(e)
+  if (m && direct && front && (m.signature || m.rush || m.strike)) {
+    guarded(w, e, '#8ab4fa', 0.2)
+    return dmg * guard * (info.kind === 'special' ? FRONT.special : info.fin ? FRONT.fin : FRONT.bat)
+  }
+  // charm effects and loose swings only chip a boss on its feet
+  if (direct) guarded(w, e, '#a4a8b4', 0.5)
+  return dmg * guard
 }
 
 // The last shadow fixes its lane one beat before the king locks his
 // landing. Before then, pointing at the stones invites a hit.
 export const lastShadow = (e) => e.mv.step >= 2 * e.phase
 
-export function duelCue(foe) {
-  const m = foe.mv
-  if (m?.id === 'ram') return m.step === 0 ? '문에 유도' : '위아래로 피하기'
-  if (m?.id === 'warrant')
-    return m.latest && Math.abs(m.latest.x - foe.x) < 30 && Math.abs(m.latest.y - foe.y) < 14
-      ? '명부에서 이탈'
-      : '차사에 유도'
-  if (m?.id === 'moon')
-    return m.wall?.returning ? '반사!' : m.step % 2 ? '금빛 꽃을 받아치기' : '빈 줄로 이동'
-  if (m?.id === 'magnet' && foe.phase > 1) return '옆줄 고철 치기'
-  if (m?.id === 'hunt') return m.mark ? '착지 직전 회피' : lastShadow(foe) ? '돌탑으로 유도' : '그림자 옆줄로'
-  if (m?.rally) return m.rally.step === 'in' ? '다시 온다!' : '한 번 더 받아치기'
+// The words for a boss's own move beside its name (view/hudplan.js duelLine): the button's
+// verb as HOW TO PLAY says it, after a short noun where the thing to hit needs one, and an arrow
+// for the way to go where the move has one: { text, arrow }. text '' leaves the move's name alone.
+export function duelCue(foe, w) {
+  const m = foe.mv,
+    p = w?.player
+  // the way to a row (up or down) or along the street (left or right), from where she stands
+  const row = (y) => (p && Math.abs(y - p.y) > 6 ? (y < p.y ? '↑' : '↓') : null)
+  const along = (x) => (p ? (x < p.x ? '←' : '→') : null)
+  if (m?.id === 'ram') {
+    // line him up with the post, then step out of his row: one call whose arrow follows the side
+    const gate = w && gateSignal(w, foe)
+    return gate?.dir ? { text: 'MOVE', arrow: gate.dir < 0 ? '↑' : '↓' } : { text: '' }
+  }
+  if (m?.id === 'warrant') {
+    // lead the last seal under him, then step off it
+    if (m.latest && Math.abs(m.latest.x - foe.x) < 30 && Math.abs(m.latest.y - foe.y) < 14)
+      return { text: 'MOVE ↑↓' }
+    return p && Math.abs(foe.x - p.x) <= 50 ? { text: '' } : { text: 'RUN', arrow: along(foe.x) }
+  }
+  if (m?.id === 'moon') {
+    // the gold petal on its way back is the news; out of the gap, the way to it
+    if (m.wall?.returning) return { text: '' }
+    const to = m.safe != null && row(m.safe)
+    if (to) return { text: 'MOVE', arrow: to }
+    return { text: m.step % 2 ? '금빛 꽃  ·  RETURN' : '' }
+  }
+  if (m?.id === 'magnet') return { text: '고철  ·  ATTACK' }
+  if (m?.id === 'hunt') {
+    if (m.mark) return { text: w?.b?.perfectWin === 0 ? 'DODGE' : 'JUST DODGE' }
+    if (!lastShadow(foe)) return { text: 'MOVE ↑↓' }
+    // the last shadow has its lane: onto the cairn, so his landing breaks it
+    const a = m.target
+    if (!a || !p || nearTarget(a, p.x, p.y)) return { text: '' }
+    const dx = a.x - p.x,
+      dy = (a.y - p.y) * 1.45
+    return { text: '돌탑  ·  MOVE', arrow: Math.abs(dx) > Math.abs(dy) ? along(a.x) : dy < 0 ? '↑' : '↓' }
+  }
+  if (m?.rally) return { text: 'RETURN' }
   if (m?.id === 'battery' && foe.phase > 1)
-    return m.step === 3 || m.step === 4 ? '느린 공  ·  늦게' : '빠른 공  ·  반사'
+    return { text: m.step === 3 || m.step === 4 ? '느린 공  ·  LATE' : '빠른 공  ·  RETURN' }
+  if (m?.id === 'battery') return { text: 'RETURN' }
 }

@@ -5,13 +5,16 @@
 // 링크 속 글자는 남이 만든 것이라 화면에는 textContent로만 넣고, 숫자는 범위를 검사한다(모양이 어긋나면 카드를 띄우지 않는다).
 // 기록은 보낸 사람 기기에서 잰 것이다: 서버가 확인하지 않는다(카드에 그렇게 적는다)
 import { STAGES } from './config.js';
+import { OLD_STAGE_NAMES } from './config/oldlate.js';
 import { GAME_NAME } from './brand.js';
 import { CARD_IDS } from './cards.js';
 import { loadName, cleanName, NAME_MAX } from './nick.js';
 import { formatClock } from './ui.js';
 import { PLAY_LAND } from './playland.js';
 
-const VERSION = 1;
+// 링크 모양의 판. 1: 여섯 단계이던 때(4.1.0까지) 나눈 링크 — 그때의 단계 이름으로 그대로 보여 준다. 2: 네 단계
+const VERSION = 2;
+const STAGES_OF = { 1: OLD_STAGE_NAMES, 2: STAGES };
 const MAX_SEC = 360000; // 100시간
 const MAX_MONEY = 1e15;
 const $ = (id) => document.getElementById(id);
@@ -64,15 +67,16 @@ function readShare(hash = location.hash) {
   } catch {
     return null;
   }
-  if (!p || typeof p !== 'object' || p.v !== VERSION || !Array.isArray(p.t)) return null;
+  const stages = p && typeof p === 'object' && Object.hasOwn(STAGES_OF, p.v) ? STAGES_OF[p.v] : null;
+  if (!stages || !Array.isArray(p.t)) return null;
   const t = p.t;
-  if (t.length < 1 || t.length > STAGES.length) return null;
+  if (t.length < 1 || t.length > stages.length) return null;
   for (let i = 0; i < t.length; i++) {
     if (!Number.isInteger(t[i]) || t[i] <= 0 || t[i] > MAX_SEC || (i > 0 && t[i] <= t[i - 1])) return null;
   }
   const num = (v, max) => (Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v) : 0);
   const name = typeof p.n === 'string' ? cleanName(p.n).slice(0, NAME_MAX) : '';
-  return { name, t, revenue: num(p.r, MAX_MONEY), caught: num(p.c, 1e9), fair: p.f === 1 };
+  return { stages, name, t, revenue: num(p.r, MAX_MONEY), caught: num(p.c, 1e9), fair: p.f === 1 };
 }
 
 // 공유 창에는 '길동의 참치랜드 기록 · 3단계 대관식 47:12 · 매출 $1,234,567'처럼 적는다
@@ -132,7 +136,9 @@ export function showSharedRecord({ onClose = () => {} } = {}) {
   const sec = $('shared');
   if (!rec || !sec) return false;
   const n = rec.t.length;
-  $('shared-kicker').textContent = n === STAGES.length ? '여섯 단계를 다 끝낸 기록' : `${n}단계 ${STAGES[n - 1].fest}까지 간 기록`;
+  const { stages } = rec;
+  const all = n === stages.length;
+  $('shared-kicker').textContent = all ? `${stages.length === 6 ? '여섯' : '네'} 단계를 다 끝낸 기록` : `${n}단계 ${stages[n - 1].fest}까지 간 기록`;
   $('shared-title').textContent = rec.name ? `${rec.name}의 ${GAME_NAME} 기록` : `친구의 ${GAME_NAME} 기록`;
   const dl = $('shared-stats');
   dl.textContent = '';
@@ -146,8 +152,8 @@ export function showSharedRecord({ onClose = () => {} } = {}) {
     d.append(dt, dd);
     dl.append(d);
   };
-  row(n === STAGES.length ? '처음부터 끝까지' : `처음부터 ${STAGES[n - 1].fest}까지`, formatClock(rec.t[n - 1]), 'wide total');
-  for (let i = 0; i < n; i++) row(`${i + 1}단계 ${STAGES[i].fest}`, `${formatClock(rec.t[i] - (i ? rec.t[i - 1] : 0))}`);
+  row(all ? '처음부터 끝까지' : `처음부터 ${stages[n - 1].fest}까지`, formatClock(rec.t[n - 1]), 'wide total');
+  for (let i = 0; i < n; i++) row(`${i + 1}단계 ${stages[i].fest}`, `${formatClock(rec.t[i] - (i ? rec.t[i - 1] : 0))}`);
   row('총 매출', money(rec.revenue));
   if (rec.caught) row('잡은 참치', `${rec.caught.toLocaleString('en-US')}마리`);
   $('shared-note').textContent = `${rec.fair ? '' : '연습 판 기록이에요 · '}보낸 사람 기기에서 잰 기록이에요`;

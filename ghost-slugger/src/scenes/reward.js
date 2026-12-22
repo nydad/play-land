@@ -4,7 +4,7 @@ import { W, H, pad, commas, fmtTime } from '../core/util.js'
 import { btn, duoPreview, drawCard, hitRect, hints, title as heading, C } from '../view/ui.js'
 import { spiritBall } from '../view/ball.js'
 import { SEAMS } from '../data/seams.js'
-import { SCHOOLS } from '../data/charms.js'
+import { SCHOOLS, PROC_DMG, STREET, procMul, duoById } from '../data/charms.js'
 import { STAGES } from '../data/stages.js'
 import { panorama } from '../view/streetscape.js'
 import * as flow from './flow.js'
@@ -13,6 +13,13 @@ import { featById } from '../data/feats.js'
 import { syncFeats } from '../save.js'
 
 const RANK_C = { S: C.gold, A: C.cyan, B: C.cream, C: C.dim }
+// A card whose number is charm damage: a fire, thunder, soul or wind proc, or a DUO's
+const procCard = (run, c) =>
+  ((c?.type === 'charm' || c?.type === 'up') && PROC_DMG.has(c.id)) ||
+  (c?.type === 'duo' && !!duoById[c.id]?.dmg) ||
+  run.newDuos(c).some((d) => d.dmg)
+// The card prints what the street takes; a boss takes this much more (sim/procs.js dmgMul)
+export const bossTakes = (stage) => 'BOSS ×' + (procMul(stage) / STREET).toFixed(1)
 
 export class Reward {
   // kind: fight (school), elite (charm then treasure), boss (treasure then heal), secret (the gold
@@ -182,6 +189,8 @@ export class Reward {
         c: preview.color,
         align: 'center',
       })
+    if (this.rects[this.sel] && procCard(run, this.cards[this.sel]))
+      g.text(bossTakes(run.stage), W / 2, 242, { f: 's', c: C.dim, align: 'center' })
     this.rerollRect = null
     if (this.step === 'charm') {
       const can = run.rerolls > 0
@@ -197,6 +206,8 @@ export class Reward {
 export class StageClear {
   constructor(run, w, saved = null, unlock = false) {
     this.run = run
+    // the stage this screen is about: by the time it fades out the run has moved on to the next
+    this.stage = run.stage
     this.t = 0
     // Keep the tally, not a World. A reload before the last line must neither
     // replay a defeated boss nor pay out the bonus or heal a second time.
@@ -209,7 +220,8 @@ export class StageClear {
     this.tally = tally
     this.ranks = tally.ranks
     this.rank = tally.rank
-    this.lines = tally.lines
+    // a row worth nothing is not a bonus: the table lists what was paid
+    this.lines = tally.lines.filter(([, v]) => v)
     this.feats = tally.feats
     this.total = tally.total
     this.applied = false
@@ -230,7 +242,7 @@ export class StageClear {
       this.run.addScore(this.total)
       game.sfx('coin')
       // heal between stages
-      if (this.run.stage === 5) game.suspend(this.run, { s: 'pitch' })
+      if (this.stage === 5) game.suspend(this.run, { s: 'pitch' })
       else {
         this.healed = this.run.heal(bossHeal(this.run))
         game.suspend(this.run, this.run.arcade ? { s: 'next' } : { s: 'reward', kind: 'boss' })
@@ -247,12 +259,21 @@ export class StageClear {
   }
   draw(game) {
     const run = this.run
-    const st = STAGES[run.stage]
-    if (!run.arcade || !panorama(run.stage, true)) g.plate(st.bossPlate)
+    const stage = this.stage
+    const st = STAGES[stage]
+    if (!run.arcade || !panorama(stage, true)) g.plate(st.bossPlate)
     g.alpha(0.7)
     g.rect(0, 0, W, H, C.ink)
     g.alpha(1)
-    g.text('STAGE ' + (run.stage + 1) + ' CLEAR', W / 2, 30, {
+    // on a phone the tally stands 8 px up, clear of the NEXT key
+    g.offset(0, game.touchMode ? -8 : 0, () => this.drawTally(game))
+    if (this.applied && this.t > 3)
+      hints(game, [['ok', stage === 5 && !run.lastPitch ? 'LAST PITCH' : 'NEXT']])
+  }
+  drawTally(game) {
+    const { run, stage } = this
+    const st = STAGES[stage]
+    g.text('STAGE ' + (stage + 1) + ' CLEAR', W / 2, 30, {
       f: 'l',
       s: 2,
       c: C.gold,
@@ -288,11 +309,12 @@ export class StageClear {
       g.text('ROOMS', x0 - 12, 76, { f: 's', c: C.dim, align: 'right' })
       this.ranks.forEach((r, i) => g.text(r, x0 + i * gap, 75, { f: 'm', c: RANK_C[r], align: 'center' }))
     }
-    const road = run.stitches?.roads[run.stage]
+    const road = run.stitches?.roads[stage]
     if (road && this.t >= 0.8) {
       const def = SEAMS[road.id],
         lv = run.stitches.levels[road.id]
-      const heading = road.bonus ? '★ 금관' : road.up ? '윗길' : '쉼터'
+      // the fork's words: the crown won, the crown missed, or the rest stop
+      const heading = road.bonus ? '★ CROWN' : road.up ? 'CROWN LOST' : 'REST'
       g.text(heading, 62, 94, {
         f: 'm',
         c: road.bonus ? C.gold : road.up ? C.dim : C.green,
@@ -307,15 +329,19 @@ export class StageClear {
         ol: C.ink,
       })
     }
+    const rows = this.lines.length
     this.lines.forEach(([k, v], i) => {
       if (this.t < 0.8 + i * 0.45) return
-      const y = 92 + i * 15
-      g.text(k, 120, y, { f: 'l', c: C.cream })
-      g.text(commas(v), W - 120, y, { f: 'l', c: v ? C.cream : C.dim, align: 'right' })
+      const y = 92 + Math.round((5 - rows) * 7.5) + i * 15
+      const w = g.text(k, 120, y, { f: 'l', c: C.cream })
+      // the boss's own clock: the TIME up top is the whole street's
+      if (k === 'BOSS TIME') g.text(fmtTime(this.time), 130 + w, y + 1, { f: 'm', c: C.cyan })
+      g.text(commas(v), W - 120, y, { f: 'l', c: C.cream, align: 'right' })
     })
-    if (this.t >= 0.8 + 4 * 0.45) {
+    const last = 0.8 + (rows - 1) * 0.45
+    if (this.t >= last) {
       // the grade itself, stamped beside the table
-      const k = this.t - (0.8 + 4 * 0.45)
+      const k = this.t - last
       const s = k < 0.08 ? 4 : 3
       g.text('RANK', 418, 96, { f: 's', c: C.dim, align: 'center' })
       g.text(this.rank, 418, 108 - (s - 3) * 6, {
@@ -327,27 +353,35 @@ export class StageClear {
       })
     }
     if (this.applied) {
-      g.rect(120, 168, W - 240, 1, C.red)
+      g.rect(120, 170, W - 240, 1, C.red)
       g.text('TOTAL', 120, 176, { f: 'l', c: C.red })
       g.text(commas(this.total), W - 120, 176, { f: 'l', c: C.gold, align: 'right' })
-      g.text('SCORE ' + pad(run.score, 8), W / 2, 202, { f: 'm', c: C.cream, align: 'center' })
-      if (this.healed) g.text('HP +' + this.healed, W / 2, 216, { f: 'm', c: C.green, align: 'center' })
+      const score = 'SCORE ' + pad(run.score, 8),
+        hp = this.healed ? '    HP +' + this.healed : ''
+      const x = Math.round((W - g.measure(score + hp, 'm')) / 2)
+      const w = g.text(score, x, 198, { f: 'm', c: C.cream })
+      g.text(hp, x + w, 198, { f: 'm', c: C.green })
       if (this.tally.unlock && this.t > 2) {
         if (Math.floor(this.t * 3) % 2)
-          g.text('NEW COLOR · TAEJIN RED', W / 2, 232, { f: 'l', c: C.cyan, align: 'center' })
+          g.text('NEW COLOR · TAEJIN RED', W / 2, 213, { f: 'l', c: C.cyan, align: 'center' })
+        // where it is put on: SELECT, with the button its COLOR hint names
+        g.text('SELECT  ·  ' + (game.touchMode ? 'TAP' : btn(game, 'd')) + ' COLOR', W / 2, 230, {
+          f: 's',
+          c: C.cream,
+          align: 'center',
+        })
       }
       if (this.feats.length && this.t > 2.4)
         g.text(
           this.feats.map((id) => '★ ' + featById[id].en).join('   '),
           W / 2,
-          this.tally.unlock ? 246 : 234,
+          this.tally.unlock ? 243 : 220,
           {
             f: 'm',
             c: C.gold,
             align: 'center',
           }
         )
-      if (this.t > 3) hints(game, [['ok', run.stage === 5 && !run.lastPitch ? 'LAST PITCH' : 'NEXT']])
     }
   }
 }

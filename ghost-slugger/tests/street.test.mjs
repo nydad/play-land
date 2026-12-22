@@ -8,7 +8,7 @@ import { VW } from '../src/core/util.js'
 import { ENEMIES } from '../src/data/enemies.js'
 import { CAST } from '../src/data/route.js'
 import { serve } from '../src/data/food.js'
-import { Run } from '../src/sim/run.js'
+import { Run, TOLL } from '../src/sim/run.js'
 import { StreetWorld, makeStreet } from '../src/sim/street.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { PLAYS, playPose } from '../src/sim/showdowns.js'
@@ -20,13 +20,17 @@ import { updateShots, updateHazards } from '../src/sim/shots.js'
 import { crewStart } from '../src/sim/crew.js'
 import { spawnEnemy, updateEnemy } from '../src/sim/enemy.js'
 import { Bot } from '../src/sim/bot.js'
+import { fixedRun } from './lib/nights.mjs'
 
 const atlas = JSON.parse(readFileSync(new URL('../assets/gen/sprites.json', import.meta.url)))
-function street(stage = 0, seed = 37) {
-  return new StreetWorld(new Run({ seed, stage, arcade: true, locked: [], known: [] }))
+// `fixed` is the 7.0 street, row by row. A district suspended by 7.0
+// still finishes on it, and its set pieces sit at known rows.
+function street(stage = 0, seed = 37, fixed = false) {
+  const o = { seed, stage, arcade: true, locked: [], known: [] }
+  return new StreetWorld(fixed ? fixedRun(o) : new Run(o))
 }
-function at(stage, i) {
-  const w = street(stage)
+function at(stage, i, fixed = false) {
+  const w = street(stage, 37, fixed)
   if (i === 0) return w
   const block = w.blocks.at(i)
   w.cam.x = block.at
@@ -95,45 +99,57 @@ test('the charging lane survives a jump, forward dodge and a cold reload', () =>
 
 test('all six streets are contiguous, densely staffed and end with one playable boss', () => {
   const roster = new Set()
-  let totals = 0
-  for (let stage = 0; stage < 6; stage++) {
-    const w = street(stage)
-    let end = 0,
-      bottom = STREET_Y,
-      travel = 0,
-      amount = 0
-    const seen = new Set()
-    assert.deepEqual(w.blocks, makeStreet(w.run))
-    for (const b of w.blocks) {
-      assert.equal(b.at, end)
-      assert.equal(b.y0, bottom)
-      assert.equal(b.travel, travel)
-      travel += b.end - b.at + Math.abs(b.y1 - b.y0)
-      bottom = b.y1
-      end = b.end
-      if (b.kind === 'boss') {
-        assert.equal(b.index, w.blocks.length - 1)
-        assert.equal(b.waves[0].list[0].type, w.run.stageDef.boss)
-        break
+  // Every night draws its own street; a dozen nights meet every regular.
+  for (let seed = 37; seed < 50; seed++)
+    for (let stage = 0; stage < 6; stage++) {
+      const w = street(stage, seed)
+      let end = 0,
+        bottom = STREET_Y,
+        travel = 0,
+        amount = 0,
+        totals = 0
+      const seen = new Set()
+      assert.deepEqual(w.blocks, makeStreet(w.run))
+      for (const b of w.blocks) {
+        assert.equal(b.at, end)
+        assert.equal(b.y0, bottom)
+        assert.equal(b.travel, travel)
+        travel += b.end - b.at + Math.abs(b.y1 - b.y0)
+        bottom = b.y1
+        end = b.end
+        if (b.kind === 'boss') {
+          assert.equal(b.index, w.blocks.length - 1)
+          assert.equal(b.waves[0].list[0].type, w.run.stageDef.boss)
+          assert.ok(w.blocks[b.index - 1].crowd)
+          break
+        }
+        totals++
+        assert.ok(!seen.has(b.name))
+        seen.add(b.name)
+        const cast = b.waves.flatMap((a) => a.list)
+        if (b.rest) {
+          // The breather: a stray purse, nobody to fight.
+          assert.deepEqual(
+            cast.map((a) => a.type),
+            ['goldbag']
+          )
+          continue
+        }
+        const most = b.crowd ? 13 : 5
+        assert.ok(b.waves.length >= (b.event === 'roadblock' ? 3 : 2) && b.waves.length <= most, b.name)
+        assert.ok(cast.length >= 8, b.name)
+        if (b.crowd) assert.ok(cast.some((a) => a.side === 'L') && cast.some((a) => a.side === 'R'))
+        for (const a of cast) {
+          const def = ENEMIES[a.type]
+          assert.ok(def && !def.boss, b.name + ' ' + a.type)
+          for (const k of def.sprite) assert.ok(atlas[k], k)
+          roster.add(a.type)
+        }
+        amount += cast.length
       }
-      totals++
-      assert.ok(b.waves.length >= (b.event === 'roadblock' ? 3 : 2) && b.waves.length <= 5, b.name)
-      assert.ok(!seen.has(b.name))
-      seen.add(b.name)
-      const cast = b.waves.flatMap((a) => a.list)
-      assert.ok(cast.length >= 8, b.name)
-      assert.ok(cast.some((a) => a.side === 'L'))
-      for (const a of cast) {
-        const def = ENEMIES[a.type]
-        assert.ok(def && !def.boss, b.name + ' ' + a.type)
-        for (const k of def.sprite) assert.ok(atlas[k], k)
-        roster.add(a.type)
-      }
-      amount += cast.length
+      assert.ok(totals >= 10 && totals <= 11, `${stage} ${totals}`)
+      assert.ok(travel > 5600 && end > 4800 && amount >= 140, `${travel} ${end} ${amount}`)
     }
-    assert.ok(travel > 8640 && end > 7360 && amount >= 180)
-  }
-  assert.equal(totals, 96)
   for (const type of Object.values(CAST)) assert.ok(roster.has(type), type)
   assert.equal(roster.size, 47)
 })
@@ -222,8 +238,8 @@ test('stairs and their cross streets stay open together, including after a mid-c
       assert.ok(Math.abs(w.player.y - w.cam.y - MIDDLE) <= 42.51)
     }
   }
-  assert.equal(bends, 12)
-  assert.equal(blocks, 30)
+  // At least one landing a district, each two or three blocks long.
+  assert.ok(bends >= 6 && blocks >= 2 * bends, `${bends} ${blocks}`)
   assert.deepEqual([...signs].sort(), [-1, 1])
 })
 
@@ -313,7 +329,9 @@ test('a rear pursuer, his projectile, a weapon and a live combo cross a seam tog
 })
 
 test('no skipping a lieutenant or a surviving enemy at the boss gate', () => {
-  for (const i of [3, -2]) {
+  const duel = street(0).blocks.findIndex((b) => b.leader)
+  assert.ok(duel > 0)
+  for (const i of [duel, -2]) {
     const w = at(0, i)
     w.queue = []
     w.wave = w.room.waves.length - 1
@@ -375,10 +393,10 @@ test('two simultaneous prizes fan out before a single bite pays HP or full-healt
   assert.equal(w.run.score - before, 2500)
 })
 
-test('gold is banked at full health, first aid spends once, inflation charges 150', () => {
+test('gold is banked at full health, first aid spends once, inflation charges a quarter more', () => {
   for (const gate of [0, 2]) {
     const w = new StreetWorld(new Run({ seed: 5, arcade: true, gate }))
-    const cost = gate ? 150 : 120
+    const cost = TOLL.first * (gate ? 1.25 : 1)
     w.run.coins = cost
     w.spendCoins()
     assert.equal(w.run.coins, cost)
@@ -426,7 +444,7 @@ test('the bonus courier pays three times and escaping never holds a street hosta
 
 test('failed street defence loses the bonus, never the road', () => {
   for (const saved of [true, false]) {
-    const w = at(0, 7)
+    const w = at(0, 7, true)
     assert.equal(w.mod, 'siege')
     if (!saved) w.stall.hp = 0
     const before = w.run.score
@@ -460,10 +478,11 @@ for (const [stage, group] of [
   test(
     'raiders blocked at the stall can still wind up, strike and break away in street ' + (stage + 1),
     () => {
-      const root = street(stage)
+      const root = street(stage, 37, true)
       const w = at(
         stage,
-        root.blocks.findIndex((b) => b.mod === 'siege')
+        root.blocks.findIndex((b) => b.mod === 'siege'),
+        true
       )
       assert.equal(w.mod, 'siege')
       const k = w.stall
@@ -493,7 +512,7 @@ for (const [stage, group] of [
 }
 
 test('a raider beyond striking distance turns around instead of hitting through a crowd', () => {
-  const w = at(0, 7),
+  const w = at(0, 7, true),
     k = w.stall
   const e = foe(w, 'talgwi', { x: k.x + 84, y: k.y, raid: true, t: 3, cd: -1, raidStep: { gap: 44, t: 0 } })
   const hp = k.hp
@@ -504,7 +523,7 @@ test('a raider beyond striking distance turns around instead of hitting through 
 })
 
 test('a field machine gives a harmless pitch, perfect return turns it into a line drive', () => {
-  const w = at(0, 9)
+  const w = at(0, 9, true)
   for (let i = 0; i < 101; i++) w.updateCamera(DT)
   const pitch = w.shots[0]
   assert.ok(pitch.practice && pitch.reflect)
@@ -519,6 +538,7 @@ import { openUp } from '../src/sim/bounty.js'
 import { impactDamage } from '../src/sim/damage.js'
 import { batDevice, bumper, stepDevice } from '../src/sim/devices.js'
 import { openingTime } from '../src/sim/knockdown.js'
+import { READ_HOLD } from '../src/sim/boss.js'
 import { lagOf } from '../src/view/health.js'
 
 test('the six boss openers have distinct moves and cannot change the phase mid-tell', () => {
@@ -537,9 +557,12 @@ test('the six boss openers have distinct moves and cannot change the phase mid-t
       w.step(blankFrame())
     }
     assert.notEqual(b.mv, m)
-    until(w, () => b.phase > 1, 180)
+    // an opener that crashes into its own mark is a read: it stays down READ_HOLD longer
+    until(w, () => b.phase > 1, 180 + READ_HOLD * 60)
+    // past both of the king's lines at once, he rages one phase at a time
+    if (i === 5) until(w, () => b.phase > 2, 600)
     assert.equal(b.phase, i === 5 ? 3 : 2)
-    until(w, () => b.mv, 240)
+    until(w, () => b.mv, 240 + READ_HOLD * 60)
     assert.equal(b.mv.id, m.id)
   }
   assert.equal(moves.size, 6)
@@ -614,14 +637,16 @@ for (const [stage, move] of ['ram', 'battery', 'warrant', 'moon', 'magnet', 'hun
         assert.equal(e.st, 'stagger')
         assert.equal(e.frame, e.def.fall[0])
         if (move === 'hunt') assert.equal(w.stats.perfect, 1)
-        if (move === 'moon') assert.equal(m.clean, 3)
+        // two volleys before RAGE, three after (showdowns.js moon)
+        if (move === 'moon') assert.equal(m.clean, 2)
       } else {
         assert.ok(p.hp < hp)
         assert.notEqual(e.st, 'stagger')
       }
       for (const key of e.def.play) {
         assert.ok(atlas[key], key)
-        assert.ok(poses.has(key), key)
+        // a hunt that lands ends there; the rest of its poses show in the answered run
+        if (answer || move !== 'hunt') assert.ok(poses.has(key), key)
       }
     }
   })
@@ -682,6 +707,8 @@ test('hit tiers, single-impact guard and recovery only for the latest wound', ()
     const p = w.player
     assert.equal(p.hp, char === 'danbi' ? 108 : 88)
     const e = foe(w, 'talgwi')
+    // read the tiers at the base scale: STAGE 1 softens a foe's blow (damage.js STREET_DAMAGE)
+    e.dmgMul = 1
     const b = { def: { boss: true }, dmgMul: 1.25 }
     assert.ok(impactDamage(w, 10, e, { shot: true }) < impactDamage(w, 10, e, {}))
     assert.ok(impactDamage(w, 16, b, { down: true }) > impactDamage(w, 16, e, { down: true }))
@@ -731,14 +758,19 @@ test('readable hit trail is invariant to draw frequency', () => {
 })
 
 test('counter at contact interrupts a parry, hits hard and reclaims amber', () => {
-  for (const late of [false, true]) {
+  // early: a swing well before the flash; set: begun on the flash from a standstill; mash: begun
+  // on the flash, straight out of the swing before it
+  for (const style of ['early', 'set', 'mash']) {
+    const late = style === 'set'
     const w = at(4, 3),
       p = w.player
     p.dir = 1
     p.hp = 80
     p.claim = 12
     p.claimUntil = 6
-    const e = foe(w, 'geomgwi', { st: 'tell', kind: 'parry', tell: 0.6, t: late ? 0.52 : 0.2 })
+    p.swingT = w.time - 0.06
+    p.setFor = p.stillFor = style === 'mash' ? 0 : 1
+    const e = foe(w, 'geomgwi', { st: 'tell', kind: 'parry', tell: 0.6, t: style === 'early' ? 0.2 : 0.52 })
     w.hit(e, { kind: 'bat', dmg: 9, dir: 1 })
     if (late) {
       assert.ok(e.hp < e.max)
@@ -830,7 +862,7 @@ function batFixture(w, a = { kind: 'bat' }) {
 }
 
 test('cart telegraph, bat return, prize and crowd launch', () => {
-  const w = at(0, 8)
+  const w = at(0, 8, true)
   const d = w.device,
     p = w.player
   deviceFrames(w, 111)
@@ -853,7 +885,7 @@ test('cart telegraph, bat return, prize and crowd launch', () => {
 })
 
 test('wall bumper returns a real pinball without spawning recursive balls', () => {
-  const w = at(1, 2)
+  const w = at(1, 2, true)
   const d = w.device
   deviceFrames(w, 120)
   const e = foe(w, 'saseul', { vx: 200, x: w.right })
@@ -872,7 +904,7 @@ test('wall bumper returns a real pinball without spawning recursive balls', () =
 
 test('marked train vent launches grunts and spares a jump or step out', () => {
   for (const avoid of ['jump', 'step', 'stay']) {
-    const w = at(2, 9)
+    const w = at(2, 9, true)
     const p = w.player,
       d = w.device
     p.inv = 0
@@ -889,7 +921,7 @@ test('marked train vent launches grunts and spares a jump or step out', () => {
 })
 
 test('the moving lotus pays three pulses, including on a resumed frame', () => {
-  const w = at(3, 4)
+  const w = at(3, 4, true)
   w.player.hp = 20
   deviceFrames(w, 170)
   const v = copy(w)
@@ -910,7 +942,7 @@ test('the moving lotus pays three pulses, including on a resumed frame', () => {
 })
 
 test('wrecking ball can be returned out of a low pass and the next pass is dangerous again', () => {
-  const w = at(4, 7)
+  const w = at(4, 7, true)
   const d = w.device,
     p = w.player
   p.inv = 0
@@ -934,7 +966,7 @@ test('wrecking ball can be returned out of a low pass and the next pass is dange
 })
 
 test('scrolling beyond a guardian stone retires the target and ends its blessing', () => {
-  const w = at(5, 4)
+  const w = at(5, 4, true)
   const d = w.device
   const e = foe(w, 'talgwi', { x: d.x + 10, y: d.y, cd: 5 })
   deviceFrames(w, 100)
@@ -945,7 +977,7 @@ test('scrolling beyond a guardian stone retires the target and ends its blessing
 })
 
 test('fortress idol wards real enemies, then breaks into a blast and a drink', () => {
-  const w = at(5, 4)
+  const w = at(5, 4, true)
   const d = w.device,
     p = w.player
   const e = foe(w, 'talgwi', { x: d.x + 20, y: d.y })

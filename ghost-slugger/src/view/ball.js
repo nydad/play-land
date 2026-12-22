@@ -1,9 +1,12 @@
 import * as g from '../core/gfx.js'
 import { ZOOM, clamp, bodyH } from '../core/util.js'
 import { SEAMS } from '../data/seams.js'
+import { stakes } from '../sim/fork.js'
 import { coin } from './coin.js'
 import { upperLane, HUNT_TIME, coinEdge, COIN_TELL } from '../sim/fork.js'
-import { FULL, RETURN, perfectRing, goldWindow, ready } from '../sim/ball.js'
+import { FULL, RETURN, SWEET_AT, perfectRing, goldWindow, ready } from '../sim/ball.js'
+import { ballOpen, thiefOpen } from '../sim/teach.js'
+import { knows } from '../sim/words.js'
 
 const INK = '#0d0a1d',
   WHITE = '#fff9df',
@@ -126,8 +129,10 @@ export function homePlate(w) {
   const t = a.phase === 'back' ? Math.min(1, a.t / RETURN) : 0
   const hot = goldWindow(a),
     c = hot ? GOLD : MINT
-  const gap = 11 + 10 * (1 - t)
-  g.ellipse(x, y, 14, 5, 'rgba(14,11,33,0.7)')
+  // the staged first serve draws the mark at nearly twice the size
+  const big = a.staged ? 1.8 : 1
+  const gap = (11 + 10 * (1 - t)) * big
+  g.ellipse(x, y, 14 * big, 5 * big, 'rgba(14,11,33,0.7)')
   for (const s of [-1, 1]) {
     for (const h of [-1, 1]) {
       g.line(x + s * gap, y, x, y + h * gap * 0.43, INK, 3)
@@ -137,6 +142,18 @@ export function homePlate(w) {
   }
   g.rect(x - 4, y - 2, 8, 3, WHITE)
   g.rect(x - 2, y + 1, 4, 2, c)
+}
+
+// The staged serve: a white ring closes on the ball and meets it on the JUST moment.
+function approachRing(a, x, y, r) {
+  const left = SWEET_AT - a.t
+  if (left < -0.12 || left > 0.5) return
+  const k = Math.max(0, left) / 0.5
+  const R = r + 3 + 34 * k
+  g.alpha(left < 0 ? 0.5 : 0.95)
+  g.ring(x, y, R + 1, R + 1, INK, 3)
+  g.ring(x, y, R, R, left <= 0.09 ? GOLD : WHITE, 1)
+  g.alpha(1)
 }
 
 function tail(a, col, age, dx, dy, gold) {
@@ -231,6 +248,13 @@ export function drawPitch(w, hit = 'Z') {
     g.star(e.x + 8, e.y - e.z - 28, spark + 4, spark + 1, 5, w.time * 6, '#e53815')
     g.star(e.x + 8, e.y - e.z - 28, spark + 2, spark, 5, w.time * 6, '#fff080')
   }
+  // on the bat there is no tail yet: the freeze shows the barrel meeting it
+  const onBat = gold && !a.banked && a.t < 0.03
+  if (onBat) {
+    g.ellipse(x, y, 11, 11, tint)
+    spiritBall(x, y, w.run.stitches.first, true)
+    return
+  }
   if (!back || a.t < RETURN) tail(a, tint, w.time, dx, dy, gold)
   const thread = Object.keys(a.levels)
   // One ribbon per colour tracks the effects without a new HUD row.
@@ -256,18 +280,20 @@ export function drawPitch(w, hit = 'Z') {
     const r = hot ? 11 + Math.abs(Math.sin((a.t - RETURN) * 9)) * 4 : 13
     g.oval(x, y, r + 1, r + 1, INK)
     g.oval(x, y, r, r, tint)
+    if (a.staged) approachRing(a, x, y, r)
     if (hot) {
       const sweet = perfectRing(a.t)
       if (sweet) g.oval(x, y, r + 3, r + 3, WHITE)
       for (let i = 0; i < 4; i++)
         g.star(x + Math.cos(i * 1.57) * r, y + Math.sin(i * 1.57) * r, 3, 1, 4, 0, WHITE)
-      const label = (w.run.tally.returns || 0) >= 3 ? hit : hit + '  되치기'
-      g.text(label, clamp(x, w.cam.x + 37, w.cam.x + 363), Math.max(w.cam.y + 38, y - 29), {
-        f: 'm',
-        align: 'center',
-        c: GOLD,
-        ol: INK,
-      })
+      // the key too, until the first one goes back; after that the strip and the gold ring say it
+      if (!knows(w.run, 'returns', 1))
+        g.text(hit, clamp(x, w.cam.x + 37, w.cam.x + 363), Math.max(w.cam.y + 38, y - (a.staged ? 41 : 29)), {
+          f: a.staged ? 'l' : 'm',
+          align: 'center',
+          c: GOLD,
+          ol: INK,
+        })
     }
   }
   g.ellipse(x, y, 9, 9, tint)
@@ -276,7 +302,7 @@ export function drawPitch(w, hit = 'Z') {
 
 export function ballGauge(w) {
   const b = w.belt
-  if (!w.run.stitches || !(b?.edition >= 7)) return
+  if (!w.run.stitches || !(b?.edition >= 7) || !ballOpen(w.run, w.stage)) return
   const x = 257,
     y = 23
   const color = SEAMS[w.run.stitches.first].color
@@ -292,13 +318,14 @@ export function ballGauge(w) {
     g.rect(x + 6 + 3 * n, y - 2, 2, 5, lit ? GOLD : n < progress ? color : '#392f4f')
 }
 
+const kilo = (n) => (n % 1000 ? (n / 1000).toFixed(1) : n / 1000) + 'K'
+
 // Two painted shop signs stand at the far side of the open stretch.
 // Highlight the lane the sim will take, even after a stop or a roll.
 export function signpost(w) {
   const fork = w.belt.fork
   const top = upperLane(w)
-  const centre = (w.player.x - w.cam.x) * ZOOM
-  const base = centre > 240 ? 10 : 323
+  const base = fork.right ? 323 : 10
   const t = w.time - fork.since
   // Short coloured arrows on the two tracks, clear of the slugger.
   for (const up of [true, false]) {
@@ -341,14 +368,17 @@ export function signpost(w) {
       g.rect(x0 + 30, y + 23, 10, 4, MINT)
       g.rect(x0 + 33, y + 20, 4, 10, MINT)
     }
-    const goal = up
-      ? lv === 3
-        ? '금관  SP +1'
-        : '금관  LV +1'
-      : w.player.hp >= w.b.maxHp
-        ? '쉼터  기력'
-        : '쉼터  회복'
-    g.text(goal, x0 + 45, y + 19, { f: 'm', c: selected ? WHITE : '#c9b7d2' })
+    // What the door pays right now: the crown's level and points, or the rest stop's HP.
+    const deal = stakes(w)[up ? 'up' : 'down'],
+      plain = selected ? WHITE : '#c9b7d2'
+    if (up) {
+      const prize = deal.sp ? 'SP +1' : deal.crown === 3 ? '각성' : 'LV' + deal.crown
+      g.text(prize, x0 + 45, y + 19, { f: 'm', c: plain })
+      g.text('+' + kilo(deal.score), x0 + 51 + g.measure(prize, 'm'), y + 19, {
+        f: 'm',
+        c: selected ? GOLD : '#c7ad62',
+      })
+    } else g.text(deal.heal ? '+' + deal.heal + ' HP' : 'SP +1', x0 + 45, y + 19, { f: 'm', c: plain })
     if (selected) {
       for (let i = 0; i < 2; i++) {
         const u = x0 + len - 8 + i * 5
@@ -365,23 +395,33 @@ export function signpost(w) {
   g.text(top ? '↑' : '↓', xx + (xx > 435 ? -30 : 24), yy - 10, { f: 'l', c, ol: INK })
 }
 
+// Words for the ball only while it is new: the first three returns (sim/words.js).
+// The fork, the thief and the crown use the words of the signs, HOW TO and the stage tally:
+// CROWN, THIEF, REST.
 export function ballCue(w, hit) {
-  if (w.belt.fork) return '↑ 금관 · 야광귀  ↓ 쉼터'
+  if (w.belt.fork) return thiefOpen(w.run) ? '↑ CROWN · THIEF  ↓ REST' : '↑ CROWN  ↓ REST'
   const thief = w.shots.find((s) => s.kind === 'yagwang' && s.trail && !s.gone)
   if (thief)
-    return thief.reflect
-      ? '야광귀  ·  쳐내기  ' + hit
-      : thief.trail.n
-        ? '야광귀  ·  ←→ 피하기'
-        : '야광귀  ·  ↑↓ 피하기'
+    return thief.reflect ? 'THIEF  ·  ' + hit : thief.trail.n ? 'THIEF  ·  MOVE ←→' : 'THIEF  ·  MOVE ↑↓'
+  // running off with a level or an SP stock: bat it before it is off the screen (sim/yagwang.js).
+  // The red STOLEN pop and receipt say the loss; the strip says what it carries and the key, in
+  // the words of the swoop before it.
+  const loot = w.shots.find((s) => s.kind === 'yagwang' && s.loot && !s.gone)?.loot
+  if (loot) {
+    const lv = loot.id && w.run.stitches?.levels?.[loot.id]
+    const what = loot.id ? SEAMS[loot.id].name + (lv ? ' LV' + (lv + 1) : '') : 'SP'
+    return 'THIEF  ·  ' + what + '  ·  ' + hit
+  }
   const hunt = w.belt.hunt
   if (hunt?.until) {
     const incoming = hunt.aim || w.shots.some((s) => s.kind === 'yeop' && s.owner === 'e' && !s.gone)
-    const time = Math.max(1, Math.ceil(hunt.until - w.time)) + '초'
-    return incoming ? time + '  엽전 쳐내기  ' + hit : '금관  ' + time + ' 안에 격파'
+    const time = Math.max(1, Math.ceil(hunt.until - w.time)) + 's'
+    return 'CROWN  ' + time + (incoming ? '  ·  ' + hit + ' ON COIN' : '')
   }
   const a = w.belt.orb
-  if (a && (a.phase === 'out' || a.phase === 'back') && (w.run.tally.returns || 0) < 3)
-    return '마름모 위에서  금빛에 ' + hit
-  if (a?.phase === 'gold' && a.precise) return a.bank ? '정타  ·  벽 반사' : '정타  ·  되치기'
+  // (or six serves of it: the ◆ and the gold ring go on saying it)
+  const fresh = !knows(w.run, 'returns') && (w.run.tally.serves || 0) <= 6
+  if (a && (a.phase === 'out' || a.phase === 'back') && fresh) return 'STAND ON ◆  ·  ' + hit + ' ON GOLD'
+  // the result stays: it is a score call, not an instruction
+  if (a?.phase === 'gold' && a.precise) return a.bank ? 'JUST HIT  ·  WALL BANK' : 'JUST HIT'
 }

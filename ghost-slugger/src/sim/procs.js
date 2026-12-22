@@ -1,4 +1,4 @@
-import { batThief } from './yagwang.js'
+import { batThief, sweepShot } from './yagwang.js'
 import { SP_CAP, spellCost, SP_UNIT, SPELL_GOLD } from '../data/spirit.js'
 // Charm effects and the shared special-move effects. Called from world/player.
 import { clamp, bodyW } from '../core/util.js'
@@ -7,13 +7,19 @@ import { battedRun } from './hit-run.js'
 import { openUp } from './bounty.js'
 import { pitchBack } from './bonus.js'
 import { featById } from '../data/feats.js'
-import { procMul, PROC_DMG } from '../data/charms.js'
+import { procMul, STREET } from '../data/charms.js'
+import { regular } from './loaded.js'
+import { SET_TIME } from './marks.js'
+import { felt, flock } from './treasures.js'
 
 const has = (w, k) => w.b.has.has(k)
-// Proc damage grows with the STAGE (data/charms.js procMul, which the cards print from too). Only
-// damage scales: cooldowns, percents and speeds stay as they are.
+const val = (w, k) => w.b.v[k] || 0
+// What a charm's number comes to where it lands (dmgMul). On the street it is the number on the card,
+// whatever set it off and on every STAGE: a charm grows by its level, the bat with the streets
+// (loaded.js batGrow). A boss, a lieutenant and an arena's crowd take procMul on top: builds are for
+// them. A hit without `charm` is no charm's (an item, a stove, the ball).
 export const procScale = (w) => procMul(w.stage)
-const val = (w, k) => (w.b.v[k] || 0) * (PROC_DMG.has(k) ? procScale(w) : 1)
+const charmMul = (w, e) => (regular(w, e) ? STREET : procScale(w))
 
 // ---------- damage rules that read the target ----------
 // A boss's school weakness (data/stages.js weak): that school's charms hit it 30% harder. For a
@@ -52,14 +58,20 @@ export function dmgMul(w, e, info) {
     }
   }
   if (has(w, 'blade') && w.player.hp < w.b.maxHp * 0.5) m *= 1.4
+  if (info.charm) m *= charmMul(w, e)
   return m
 }
 
 // ---------- primitives ----------
-export function burn(w, e, dps, dur = 3) {
+export function burn(w, e, dps, dur = 3, charm = false) {
   if (e.dead || e.def.boss) dps *= e.def.boss ? 0.7 : 1
+  // the hotter of two fires is the one that counts, and only a charm's takes a charm's share
+  const heat = (d, c) => d * (c ? charmMul(w, e) : 1)
+  if (!(e.burn > 0) || heat(dps, charm) > heat(e.burnDps || 0, e.burnCharm)) {
+    e.burnDps = dps
+    e.burnCharm = charm
+  }
   e.burn = Math.max(e.burn || 0, dur)
-  e.burnDps = Math.max(e.burnDps || 0, dps)
 }
 export function explode(w, x, y, r, dmg, color = '#ff6a3d', o = {}) {
   w.addFx({ type: 'burst', x, y, z: 12, r, life: 0.35, color })
@@ -78,8 +90,9 @@ export function explode(w, x, y, r, dmg, color = '#ff6a3d', o = {}) {
         launch: o.launch ?? [120, 160],
         color,
         school: o.school,
+        charm: o.charm,
       })
-      if (o.burn) burn(w, e, o.burn)
+      if (o.burn) burn(w, e, o.burn, 3, !!o.charm)
     }
   }
 }
@@ -98,6 +111,7 @@ export function bolt(w, x, y, dmg) {
         stun: 0.4,
         color: '#ffe14d',
         zap: true,
+        charm: true,
       })
     }
   }
@@ -107,7 +121,7 @@ export function chain(w, from, dmg, jumps) {
   const hit = new Set([from])
   let cur = from
   for (let i = 0; i < jumps; i++) {
-    const next = w.nearest(cur.x, cur.y, hit, 130)
+    const next = w.nearest(cur.x, cur.y, hit, 130, true)
     if (!next) break
     hit.add(next)
     w.addFx({
@@ -129,6 +143,7 @@ export function chain(w, from, dmg, jumps) {
       stun: 0.3,
       color: '#ffe14d',
       zap: true,
+      charm: true,
     })
     cur = next
   }
@@ -138,7 +153,7 @@ export function chain(w, from, dmg, jumps) {
 export function zapped(w, e) {
   if (has(w, 'plasma') && e.burn > 0 && !e.plasmaCd) {
     e.plasmaCd = 0.8
-    explode(w, e.x, e.y, 34, 40 * procScale(w), '#ff9a3d', { skip: null, school: 'fire' })
+    explode(w, e.x, e.y, 34, 40, '#ff9a3d', { skip: null, school: 'fire', charm: true })
   }
 }
 export function wisp(w, x, y, z, dmg) {
@@ -156,6 +171,7 @@ export function wisp(w, x, y, z, dmg) {
       vz: 60,
       r: 6,
       dmg: dmg * (has(w, 'stormsoul') ? 1.5 : 1),
+      charm: true,
       life: 2.4,
       homing: 420,
       pierce: 0,
@@ -176,6 +192,7 @@ export function soulBall(w, x, y, dir, dmg) {
     vz: 0,
     r: 10,
     dmg,
+    charm: true,
     life: 1.6,
     pierce: 99,
     hits: new Set(),
@@ -192,6 +209,7 @@ function trail(w, x, y, dps, dur, color = '#ff6a3d') {
     y,
     r: 12,
     dps,
+    charm: true,
     life: dur,
     t: 0,
     tick: 0,
@@ -208,6 +226,7 @@ export function tornado(w, x, y, dir, dps) {
     vx: dir * 70,
     r: 26,
     dps,
+    charm: true,
     life: 2.5,
     t: 0,
     tick: 0,
@@ -228,6 +247,7 @@ function decoy(w, x, y, dmg) {
       x: x + (n === 1 ? 0 : i ? 27 : -27),
       y,
       dmg,
+      charm: true,
       life: 1.0,
       t: 0,
       frame: w.player.sheet + ':0',
@@ -246,7 +266,9 @@ export function roomStart(w) {
 export function tick(w, dt) {
   const burnTick = (e) => {
     e.burnTickT = (e.burnTickT || 0) + dt
-    if (e.burnTickT >= 0.5) {
+    // thirty 1/60ths add up to a hair under half a second. On the street that counts as the half,
+    // so a 3 s burn has its six ticks; a boss's fire keeps the 31 frames its fights were timed with.
+    if (e.burnTickT >= (regular(w, e) ? 0.499 : 0.5)) {
       e.burnTickT = 0
       w.hit(e, {
         dmg: e.burnDps * 0.5,
@@ -257,16 +279,19 @@ export function tick(w, dt) {
         stun: 0,
         color: '#ff8a3d',
         burnTick: true,
+        tick: true,
+        charm: e.burnCharm,
       })
       if (has(w, 'wildfire') && w.fxr.chance(0.35)) {
-        const o = w.nearest(e.x, e.y, new Set([e]), 40)
-        if (o && !(o.burn > 0)) burn(w, o, e.burnDps, 2.5)
+        const o = w.nearest(e.x, e.y, new Set([e]), 40, true)
+        if (o && !(o.burn > 0)) burn(w, o, e.burnDps, 2.5, e.burnCharm)
       }
     }
   }
   for (const e of w.enemies) {
     if (e.plasmaCd) e.plasmaCd = Math.max(0, e.plasmaCd - dt)
-    if (e.burn > 0 && !e.dead) {
+    // a loaded one has burnt all it can; the fire waits, for FOXFIRE to find when it goes
+    if (e.burn > 0 && !e.dead && !e.loaded) {
       e.burn -= dt
       burnTick(e)
       if (e.burn <= 0) e.burnDps = 0
@@ -279,7 +304,7 @@ export function onHit(w, e, info) {
   // fourth bat contact in that case. Count actual contacts, never its own damage.
   if (BATS.has(info.kind) && has(w, 'stormsoul') && !has(w, 'soul_bat')) {
     p.soulN = ((p.soulN || 0) + 1) % 4
-    if (!p.soulN) wisp(w, p.x, p.y, 40, 10 * procScale(w))
+    if (!p.soulN) wisp(w, p.x, p.y, 40, 10)
   }
   if (has(w, 'soul_bat') && BATS.has(info.kind) && (!w.belt || p.wispFrame !== w.frames)) {
     const strong = info.precise || info.counter || info.returned
@@ -293,13 +318,20 @@ export function onHit(w, e, info) {
     }
   }
   if (info.kind === 'bat' || info.kind === 'air') {
-    if (has(w, 'fire_bat')) burn(w, e, val(w, 'fire_bat'))
+    if (has(w, 'fire_bat')) burn(w, e, val(w, 'fire_bat'), 3, true)
     if (has(w, 'thunder_bat')) {
       p.voltN = (p.voltN || 0) + 1
       if (p.voltN >= 4) {
         p.voltN = 0
         chain(w, e, val(w, 'thunder_bat'), 3)
-        w.hit(e, { dmg: val(w, 'thunder_bat') * 0.5, kind: 'proc', proc: true, color: '#ffe14d', zap: true })
+        w.hit(e, {
+          dmg: val(w, 'thunder_bat') * 0.5,
+          kind: 'proc',
+          proc: true,
+          color: '#ffe14d',
+          zap: true,
+          charm: true,
+        })
       }
     }
     if (has(w, 'wind_bat') && !info.fin) {
@@ -317,25 +349,26 @@ export function onHit(w, e, info) {
   }
 }
 export function onKill(w, e, info) {
-  if (has(w, 'willo') && e.burn > 0) for (let i = 0; i < 3; i++) wisp(w, e.x, e.y, 40, 12 * procScale(w))
+  if (has(w, 'willo') && e.burn > 0) for (let i = 0; i < 3; i++) wisp(w, e.x, e.y, 40, 12)
 }
 export function onHurt(w, dmg, src) {
   if (has(w, 'rod')) {
     const p = w.player
     const set = new Set()
     for (let i = 0; i < 4; i++) {
-      const e = w.nearest(p.x, p.y, set, 160)
+      const e = w.nearest(p.x, p.y, set, 160, true)
       if (!e) break
       set.add(e)
       w.addFx({ type: 'bolt', x: p.x, y: p.y, z: 40, x2: e.x, y2: e.y, z2: 40, life: 0.2, color: '#ffe14d' })
       w.hit(e, {
-        dmg: 30 * procScale(w),
+        dmg: 30,
         kind: 'proc',
         proc: true,
         dir: Math.sign(e.x - p.x) || 1,
         stun: 0.5,
         color: '#ffe14d',
         zap: true,
+        charm: true,
       })
     }
     if (set.size) w.sfx('zap')
@@ -349,13 +382,13 @@ export function onCharge(w, lvl) {
 export function onDodge(w) {
   const p = w.player
   if (has(w, 'soul_dodge')) decoy(w, p.x, p.y, val(w, 'soul_dodge'))
-  else if (has(w, 'legion')) decoy(w, p.x, p.y, 7 * procScale(w))
-  if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26 * procScale(w))
+  else if (has(w, 'legion')) decoy(w, p.x, p.y, 7)
+  if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26)
   p.flashSet = new Set()
 }
 export function onDodgeEnd(w) {
   const p = w.player
-  if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26 * procScale(w))
+  if (has(w, 'thunderrun')) bolt(w, p.x, p.y, 26)
   if (has(w, 'iron_dodge') && p.ironCd <= 0) {
     // A well-timed steel step covers the counterattack. A permanent
     // bell charge must never be shortened by stepping.
@@ -387,6 +420,7 @@ export function dodgeTick(w, p) {
           stun: 0.5,
           color: '#ffe14d',
           zap: true,
+          charm: true,
         })
         w.sfx('zap')
       }
@@ -396,16 +430,18 @@ export function dodgeTick(w, p) {
 export function perfectDodge(w, src, direct = true) {
   const p = w.player
   p.perfected = true
-  w.recover?.()
+  // the amber comes back for a roll made from a set stance, not one thrown out of a string
+  if ((p.rollSet ?? 0) >= SET_TIME) w.recover?.()
   w.stats.perfect++
   w.run.tick('dodge', 'matador')
   w.slow = 0.75
   p.critNext = true
   w.spirit(25)
   w.score(500, true)
-  w.pop(p.x, p.y - 84, 'JUST DODGE', '#5ef0ff', { big: true })
+  w.pop(p.x, p.y - 84, 'JUST DODGE', '#ffe14d', { big: true })
   w.sfx('just')
-  w.addFx({ type: 'ring', x: p.x, y: p.y, z: 30, life: 0.4, color: '#5ef0ff', r: 30 })
+  w.addFx({ type: 'ring', x: p.x, y: p.y, z: 30, life: 0.4, color: '#ffe14d', r: 30 })
+  flock(w)
   p.dodges = Math.min(w.b.dodges, p.dodges + 1)
   // bosses: a just dodge chips their poise; on a rush it leaves them wide open
   if (direct && src?.bounty && (src.sig?.rush || src.sig?.id === 'lash') && !src.dead) openUp(w, src)
@@ -416,11 +452,23 @@ export function perfectDodge(w, src, direct = true) {
 }
 export function dropWave(w, p) {
   const r = 30 * w.b.wave
-  w.addFx({ type: 'ring', x: p.x, y: p.y, z: 0, life: 0.3, color: '#fff6e0', r, flat: true })
+  felt(w, 'beads')
+  // PRAYER BEADS: wider both ways, as the ring is drawn
+  const wide = has(w, 'beads')
+  w.addFx({
+    type: 'ring',
+    x: p.x,
+    y: p.y,
+    z: 0,
+    life: 0.3,
+    color: wide ? '#ffcf3f' : '#fff6e0',
+    r,
+    flat: true,
+  })
   w.shake = Math.max(w.shake, 3)
   for (const e of w.enemies) {
     if (e.dead || p.hitSet?.has(e)) continue
-    if (Math.abs(e.x - p.x) < r + bodyW(e) && Math.abs(e.y - p.y) < 13 && (e.z || 0) < 10)
+    if (Math.abs(e.x - p.x) < r + bodyW(e) && Math.abs(e.y - p.y) < (wide ? 22 : 13) && (e.z || 0) < 10)
       w.hit(e, {
         dmg: 8,
         kind: 'air',
@@ -432,7 +480,9 @@ export function dropWave(w, p) {
       })
   }
 }
+// KUNAI: a pair of blades on every attack out of a roll. No school and no curve: 10 is 10 everywhere.
 export function kunai(w, p) {
+  felt(w, 'kunai')
   for (const dy of [-6, 6])
     w.shots.push({
       owner: 'p',
@@ -445,6 +495,7 @@ export function kunai(w, p) {
       vz: 0,
       r: 6,
       dmg: 10,
+      loads: true,
       life: 1,
       pierce: 1,
       hits: new Set(),
@@ -574,7 +625,7 @@ export function crossCut(w, p, x0, x1, dir, thrown = null) {
   w.sfx('doublecut')
   w.kick(dir, 5, 9)
   for (const s of w.shots) {
-    if (s.owner !== 'p' && s.x >= left && s.x <= right && Math.abs(s.y - y) <= 42) s.gone = true
+    if (s.owner !== 'p' && s.x >= left && s.x <= right && Math.abs(s.y - y) <= 42) sweepShot(w, s)
   }
   for (const e of w.enemies) {
     if (e === thrown || e.x < left - bodyW(e) || e.x > right + bodyW(e) || Math.abs(e.y - y) > 42) continue
@@ -599,7 +650,8 @@ export function fireRing(w, p) {
 // bat meets projectile
 export function reflect(w, s, p, perfect, a) {
   if (s.pitch) return pitchBack(w, s, p)
-  w.recover?.()
+  // only a JUST HIT from a set swing wins the amber back: a bat that happens to be out does not
+  if (perfect && (p.setFor ?? 0) >= SET_TIME) w.recover?.()
   if (perfect) w.run.tick('justhit', 'backatyou')
   s.owner = 'p'
   s.hits = new Set()
@@ -624,7 +676,7 @@ export function reflect(w, s, p, perfect, a) {
     w.hitstop = Math.max(w.hitstop, 5)
     w.sfx('crack')
     w.addFx({ type: 'spark', x: s.x, y: s.y, z: s.z, life: 0.2, color: '#ffffff', size: 12, dir })
-    if (perfect) w.pop(s.x, s.y - 50, 'JUST HIT', '#ffe14d')
+    if (perfect) justHit(w, s, p)
     return
   }
   const boost = (perfect ? 2.2 : 1.6) * w.b.reflectMul
@@ -684,19 +736,29 @@ export function reflect(w, s, p, perfect, a) {
     color: perfect ? '#ffe14d' : '#ffffff',
     size: 10,
   })
-  if (perfect) w.pop(s.x, s.y - 50, 'JUST HIT', '#ffe14d')
+  if (perfect) justHit(w, s, p)
+}
+// Above the bat, and far enough out to pass the box over her head that words keep out of
+// (view/world.js noGo), which would push it down onto the contact.
+function justHit(w, s, p) {
+  w.pop(p.x + p.dir * Math.max(50, (s.x - p.x) * p.dir), s.y - 76, 'JUST HIT', '#ffe14d')
 }
 // a batted/thrown enemy slams into another
 export function flyHit(w, flyer, victim) {
   const speed = Math.abs(flyer.vx)
   const base = 10 + speed * 0.04 + (flyer.fly.power || 0) * 0.35
   const clean = !!(flyer.fly.clean || flyer.fly.returned || flyer.fly.by === 'throw')
-  const dmg = base * w.b.flyMul * (clean ? 1.24 : 1)
+  // a thrown body lands with the whole weight of the throw behind it
+  const dmg = base * w.b.flyMul * (clean ? 1.24 : 1) * (w.belt && flyer.fly.by === 'throw' ? 1.5 : 1)
+  const lit = !!victim.loaded
   const landed = w.hit(victim, {
     dmg,
     kind: 'fly',
     proc: true,
     combo: true,
+    body: true,
+    // it had been lit by a charm (loaded.js sendOff)
+    litBody: !!flyer.fly.school,
     dir: Math.sign(flyer.vx) || 1,
     launch: [Math.min(320, speed * 0.6), 150],
     breaks: clean,
@@ -716,22 +778,28 @@ export function flyHit(w, flyer, victim) {
   // Recoil is damage, not a second launch with zero horizontal velocity.
   if (!flyer.dead)
     w.hit(flyer, { dmg: dmg * 0.5, kind: 'proc', proc: true, recoil: true, dir: Math.sign(flyer.vx) })
-  w.hitstop = Math.max(w.hitstop, w.belt ? (flyer.fly.sweet ? 3 : 2) : 4)
+  // a row of loaded ghosts going off one after the other stops the street once, not once each
+  if (!(lit && w.sentN > 1)) w.hitstop = Math.max(w.hitstop, w.belt ? (flyer.fly.sweet ? 3 : 2) : 4)
   w.sfx('heavy')
   w.shake = Math.max(w.shake, w.belt ? 2 : 4)
   const n = flyer.fly.hits.size - 1
   flyer.fly.count = n
   battedRun(w, flyer, n)
   if (n >= featById.grandslam.n) w.run.feat('grandslam')
-  if (n >= 2) {
+  // a thrown body counts itself: one body bowled over is a DOUBLE
+  const k = n + (w.belt && flyer.fly.by === 'throw' ? 1 : 0)
+  if (k >= 2) {
     w.stats.strike++
-    const call = n >= featById.grandslam.n ? 'GRAND SLAM!!' : n >= 3 ? 'TRIPLE!' : 'DOUBLE!'
-    w.pop(victim.x, victim.y - 70, call, '#ffcf3f', { big: n >= 3 })
-    w.score(250 * n, true)
+    const call = k >= featById.grandslam.n ? 'GRAND SLAM!!' : k >= 3 ? 'TRIPLE!' : 'DOUBLE!'
+    w.pop(victim.x, victim.y - 70, call, '#ffcf3f', { big: k >= 3, pay: 250 * k })
+    w.score(250 * k, true)
   }
-  // LINE DRIVE: the body keeps going, a little faster with every one it goes through
+  // a HOME RUN that carries into the crowd wins the amber back
+  if (n === 1 && flyer.fly.homer) w.recover?.()
+  // LINE DRIVE: the body keeps going, a little faster with every one it goes through. A thrown
+  // body and a HOME RUN bowl the whole lane at full speed (Cadillacs); the rest slow down.
   if (has(w, 'gale')) flyer.vx = Math.sign(flyer.vx) * Math.min(640, Math.abs(flyer.vx) * 1.15)
-  else if (!clean || n > 1) {
+  else if (!(flyer.fly.by === 'throw' || flyer.fly.homer) && (!clean || n > 1)) {
     // A solid connection carries through the first rank. Later bodies
     // absorb momentum on both axes, without turning the shot sideways.
     flyer.vx *= 0.55
@@ -741,6 +809,7 @@ export function flyHit(w, flyer, victim) {
     explode(w, victim.x, victim.y, 36, val(w, 'fire_swing'), '#ff6a3d', {
       burn: has(w, 'wildfire') ? 6 : 0,
       school: 'fire',
+      charm: true,
     })
   }
 }
@@ -754,6 +823,9 @@ export function flyLand(w, flyer, wall) {
     (flyer.fly.by === 'bat' || flyer.fly.by === 'charge' || flyer.fly.by === 'throw')
   ) {
     flyer.fly.blasted = true
-    explode(w, flyer.x, flyer.y, 36, val(w, 'fire_swing'), '#ff6a3d', { school: 'fire' })
+    explode(w, flyer.x, flyer.y, 36, val(w, 'fire_swing'), '#ff6a3d', {
+      school: 'fire',
+      charm: true,
+    })
   }
 }

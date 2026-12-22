@@ -7,7 +7,7 @@ import { StreetWorld } from '../src/sim/street.js'
 import { captureStreet, restoreStreet } from '../src/sim/checkpoint.js'
 import { LEFT } from '../src/sim/world.js'
 import { ROSTER } from '../src/data/characters.js'
-import { duelDamage, nearTarget, duelCue, gateSignal } from '../src/sim/duel.js'
+import { duelDamage, nearTarget, duelCue, gateSignal, GUARD } from '../src/sim/duel.js'
 import { inMark } from '../src/sim/marks.js'
 import { bigBounds } from '../src/sim/enemy.js'
 
@@ -56,15 +56,16 @@ test('bait the general into the marked door to improve a single opening', () => 
   assert.equal(v.boss.hp, v.boss.max)
   const strike = { kind: 'charge', crit: true }
   const e = w.boss
-  assert.equal(duelDamage(w, e, { kind: 'proc' }, 12), 12)
+  // a read opening lays the boss open to everything (GUARD.read), an aimed blow most (GUARD.aimed)
+  assert.equal(duelDamage(w, e, { kind: 'proc' }, 12), 12 * GUARD.read)
   assert.ok(!e.opening.spent)
   const bonus = duelDamage(w, e, strike, 24),
     vs = duelDamage(v, v.boss, strike, 24)
-  assert.ok(bonus > vs && vs > 24)
-  assert.equal(duelDamage(w, e, strike, 24), 24)
+  assert.ok(bonus > vs && vs > 24 * GUARD.aimed)
+  assert.equal(duelDamage(w, e, strike, 24), 24 * GUARD.aimed)
   assert.equal(w.run.tally.punishes, 1)
   const r = copy(w)
-  assert.equal(duelDamage(r, r.boss, strike, 24), 24)
+  assert.equal(duelDamage(r, r.boss, strike, 24), 24 * GUARD.aimed)
   assert.ok(r.boss.opening.spent)
 })
 test('a committed boss guards the front, a timed finish and a flank both get through', () => {
@@ -282,12 +283,19 @@ test('a runner can skip the duel by stepping out and waiting for the changeup', 
 
 test('lead to the cairn only once the final shadow commits to its lane', () => {
   for (const phase of [1, 2, 3]) {
-    const mv = { id: 'hunt', step: 0 }
+    // the cairn up and to her right
+    const mv = { id: 'hunt', step: 0, target: { x: 300, y: 60, r: 35 } }
     const foe = { phase, mv }
-    for (; mv.step < 2 * phase; mv.step++) assert.equal(duelCue(foe), '그림자 옆줄로')
-    assert.equal(duelCue(foe), '돌탑으로 유도')
+    const w = { player: { x: 200, y: 80 } }
+    for (; mv.step < 2 * phase; mv.step++) assert.deepEqual(duelCue(foe, w), { text: 'MOVE ↑↓' })
+    assert.deepEqual(duelCue(foe, w), { text: '돌탑  ·  MOVE', arrow: '→' })
+    Object.assign(w.player, { x: 290, y: 110 })
+    assert.deepEqual(duelCue(foe, w), { text: '돌탑  ·  MOVE', arrow: '↑' })
+    // on it: the name alone
+    w.player.y = 64
+    assert.deepEqual(duelCue(foe, w), { text: '' })
     mv.mark = { cairn: true }
-    assert.equal(duelCue(foe), '착지 직전 회피')
+    assert.deepEqual(duelCue(foe, w), { text: 'JUST DODGE' })
   }
 })
 
@@ -404,7 +412,8 @@ for (const char of ROSTER) {
         const ball = w.shots.find((s) => s.backfire)
         assert.ok(ball)
         assert.equal(Math.sign(ball.vx), side)
-        assert.ok((w.player.x - ball.x) * side > 140)
+        // a long throw from the mound (showdowns.js MOUND), never point blank
+        assert.ok((w.player.x - ball.x) * side > 100)
         assert.ok(Math.abs(w.player.y - ball.y) <= 1)
       }
   })

@@ -49,6 +49,11 @@ try {
     'threadBat',
     'goldCrown',
     'shoe',
+    'thud',
+    'counter',
+    'beaten',
+    'blast',
+    'bossdown',
   ]
   const variations = new Map()
   for (const [i, stage] of STAGES.entries()) {
@@ -144,6 +149,103 @@ try {
     assert.ok(rms > (music ? 0.015 : 0.002) && rms < 0.35, name)
     if (music) assert.ok(quiet < 0.4, name)
   }
+  // A swing that is about to land has to be heard over every street's band: in at least one
+  // half-octave it stands clear of the music's median there. Hers is the louder of the two.
+  const heard = await page.evaluate(
+    async ({ streets, cues }) => {
+      const Chip = window.__game.chip.constructor
+      const rate = 44100
+      const cut = async (buffer, lo, hi) => {
+        const ac = new OfflineAudioContext(1, buffer.length, rate)
+        let n = ac.createBufferSource()
+        n.buffer = buffer
+        n.start(0)
+        for (const [type, f] of [
+          ['highpass', lo],
+          ['highpass', lo],
+          ['lowpass', hi],
+          ['lowpass', hi],
+        ]) {
+          const b = ac.createBiquadFilter()
+          b.type = type
+          b.frequency.value = f
+          n = n.connect(b)
+        }
+        n.connect(ac.destination)
+        return (await ac.startRendering()).getChannelData(0)
+      }
+      // the level of every 40 ms window, in dB, quietest first
+      const levels = (data) => {
+        const out = [],
+          n = rate * 0.04
+        for (let i = rate * 0.2; i + n <= data.length; i += n / 4) {
+          let e = 0
+          for (let j = 0; j < n; j++) e += data[Math.floor(i) + j] ** 2
+          out.push(10 * Math.log10(e / n + 1e-12))
+        }
+        return out.sort((a, b) => a - b)
+      }
+      const bands = [500, 707, 1000, 1414, 2000, 2828].map((f) => [f / 2 ** 0.25, f * 2 ** 0.25])
+      const music = {}
+      for (const name of streets) {
+        const ac = new OfflineAudioContext(1, rate * 6, rate)
+        const c = new Chip().attach(ac)
+        c.play(name)
+        for (let i = 0; i * c.track.dt < 6; i++)
+          c.playStep(c.track, (16 + i) % c.track.c.steps, i * c.track.dt)
+        const b = await ac.startRendering()
+        music[name] = []
+        for (const [lo, hi] of bands) {
+          const l = levels(await cut(b, lo, hi))
+          music[name].push(l[l.length >> 1])
+        }
+      }
+      const out = []
+      for (const [name, o] of cues) {
+        // the noise starts anywhere in its loop, so one take is not the sound
+        const peak = bands.map(() => 0),
+          takes = 6
+        let full = 0
+        for (let k = 0; k < takes; k++) {
+          const ac = new OfflineAudioContext(1, rate * 0.7, rate)
+          const c = new Chip().attach(ac)
+          ac.suspend(0.25).then(() => {
+            c.sfx(name, o)
+            return ac.resume()
+          })
+          const b = await ac.startRendering()
+          full += levels(b.getChannelData(0)).at(-1) / takes
+          for (const [i, [lo, hi]] of bands.entries()) peak[i] += levels(await cut(b, lo, hi)).at(-1) / takes
+        }
+        const over = streets.map((s) => Math.max(...peak.map((v, i) => v - music[s][i])))
+        out.push({ name, o, full, over })
+      }
+      return out
+    },
+    {
+      streets: tracks.slice(0, 6),
+      cues: [
+        ['swing', {}],
+        ['dodge', {}],
+        ['tell', {}],
+        ['foeswing', {}],
+        ['foeswing', { pitch: 0.7 }],
+        ['foeswing', { big: true, pitch: 0.7 }],
+      ],
+    }
+  )
+  for (const { name, o, full, over } of heard) {
+    console.log(
+      name,
+      JSON.stringify(o),
+      full.toFixed(1),
+      'dB, over the streets by',
+      over.map((v) => v.toFixed(1)).join(' ')
+    )
+    assert.ok(Math.min(...over) > 2.5, name + ' is buried')
+  }
+  const level = (n) => heard.find((h) => h.name === n).full
+  assert.ok(level('foeswing') < level('swing') + 0.5, "a ghost's swing is not louder than hers")
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

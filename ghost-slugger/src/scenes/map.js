@@ -4,7 +4,7 @@ import { W, H, pad } from '../core/util.js'
 import { streetEcho } from '../data/echo.js'
 import { SEAMS } from '../data/seams.js'
 import { spiritBall } from '../view/ball.js'
-import { panel, hints, icon, C, btn } from '../view/ui.js'
+import { panel, hints, icon, C } from '../view/ui.js'
 import { coin } from '../view/coin.js'
 import { STAGES } from '../data/stages.js'
 import { ENEMIES } from '../data/enemies.js'
@@ -14,6 +14,7 @@ import { RULES } from '../sim/boss.js'
 import { GIMMICKS } from '../sim/gimmicks.js'
 import { BOUNTIES } from '../sim/bounty.js'
 import { syncFeats } from '../save.js'
+import { ballOpen } from '../sim/teach.js'
 import { drawBuild, pageBuild } from './build.js'
 import { lifeIcon } from '../view/hud.js'
 import { drawPanel, night, PANEL, stepNight } from './night.js'
@@ -98,10 +99,7 @@ export class StageIntro {
       // Enter and pad START are also mapped to OK. Only the dedicated skip drops the story.
       const inp = game.input
       const was = this.pf
-      const skip =
-        (inp.pressed.pause && !inp.pressed.ok) ||
-        inp.pressed.back ||
-        (inp.pointer && inp.pointer.x >= W - 76 && inp.pointer.y < 32)
+      const skip = (inp.pressed.pause && !inp.pressed.ok) || inp.pressed.back
       const on = stepNight(this, this.panels, !skip && (inp.pressed.ok || !!inp.pointer), skip)
       // each panel's cue rides its 12th frame; a press that jumps past it still plays it
       const cue = ['blip', 'swing', 'rumble']
@@ -126,7 +124,7 @@ export class StageIntro {
   draw(game) {
     if (this.panels) {
       const t = this.pf % PANEL
-      return drawPanel(game, this.panels[Math.floor(this.pf / PANEL)], t, PANEL, Math.max(0, t - 10), 'page')
+      return drawPanel(game, this.panels[Math.floor(this.pf / PANEL)], t, PANEL, Math.max(0, t - 10), true)
     }
     const st = STAGES[this.run.stage]
     const f = this.f
@@ -230,25 +228,19 @@ export class StageIntro {
       g.rect(24, 176, 3, 12, accent)
       g.text(line, 34, 175, { f: 'm', c: C.cream, ol: C.ink })
     }
-    if (f > 30 && this.run.stitches) {
+    // the card's one line is the street's own (above); under it only the ball you carry in.
+    // Run tallies and ball rules live in RECORDS and HOW TO PLAY.
+    if (f > 30 && this.run.stitches && ballOpen(this.run)) {
       const id = this.run.stitches.first
       const def = SEAMS[id]
-      const b = game.save.book || {}
-      const n = this.run.tally.golden || 0
-      const label = !stage
-        ? '도깨비공  ·  ' + def.name + '  ' + def.tag
-        : '되치기  ' + (this.run.tally.returns || 0) + '회    정타  ' + n + '회'
-      let hint = def.move + ' 적중  +3칸   ·   금빛에 ' + btn(game, 'a') + ' 되치기'
-      if (stage === 1) hint = '도깨비공과 같은 계열 부적  ·  정타에 벽 반사'
-      if (stage === 2) hint = '금관을 쓴 적에게 되친 공을 맞혀도 성공'
-      if (stage === 3) hint = '되칠 때 ↑↓로 옆줄을 겨눠 봐'
-      if (stage === 4) hint = '같은 힘을 세 번 얻으면 각성'
-      if (stage === 5)
-        hint = b.gold ? '한 판 최고 정타  ' + Math.max(b.gold, n) + '회' : '이 밤의 마지막 금관이 남았다.'
+      const lv = this.run.stitches.levels[id] || 1
       g.rect(0, 234, W, 36, 'rgba(7,4,21,.92)')
       spiritBall(31, 250, id)
-      g.text(label, 47, 245, { f: 'm', c: def.color })
-      g.text(hint, 455, 245, { f: 'm', align: 'right', c: C.cream })
+      g.text('도깨비공', 47, 245, { f: 'm', c: C.cream })
+      g.text(def.name + (lv >= 3 ? '  각성' : '  LV' + lv), 47 + g.measure('도깨비공', 'm') + 10, 245, {
+        f: 'm',
+        c: def.color,
+      })
     }
     if (f > 60) this.drawNight(f)
   }
@@ -391,7 +383,7 @@ export class MapScene {
     const def = ENEMIES[st.boss]
     g.text(def.en + ' — ' + def.title, dx, H - 43, { f: 'm', c: C.cream })
     const wk = SCHOOLS[st.weak]
-    if (wk) g.text('WEAK ' + wk.kr, W - 20, H - 43, { f: 'm', c: wk.color, align: 'right' })
+    if (wk) g.text('WEAK ' + wk.en, W - 20, H - 43, { f: 'm', c: wk.color, align: 'right' })
     const rl = node.rule && RULES[node.rule]
     if (rl) {
       g.text(rl.en, dx, H - 31, { f: 's', c: C.red })
@@ -563,10 +555,8 @@ export class MapScene {
       if (n.kind === 'boss') {
         const wk = SCHOOLS[STAGES[run.stage].weak]
         if (wk) {
-          // the emblem in the body face: at 7 px a hanja is a smudge
-          const ww = g.measure('WEAK ', 's') + g.measure(wk.kr, 'm')
-          g.text('WEAK', x - ww / 2, y + r + 13, { f: 's', c: wk.color, sh: C.ink })
-          g.text(wk.kr, x + ww / 2, y + r + 10, { f: 'm', c: wk.color, align: 'right', sh: C.ink })
+          // the school's English name, as on the boss splash and the HUD
+          g.text('WEAK ' + wk.en, x, y + r + 11, { f: 's', c: wk.color, align: 'center', sh: C.ink })
         }
         if (n.rule) g.text(RULES[n.rule].en, x, y + r + 21, { f: 's', c: C.red, align: 'center', sh: C.ink })
       }

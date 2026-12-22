@@ -22,9 +22,8 @@ import { Helper, roomOf } from './helpers.js';
 import { CashPile } from './cash.js';
 import { STEAK_H } from './art/items.js';
 import { makeQuay, makePacker, makeCargoShip, makeHarborCrane, makeLighthouse, makePallet, CRATE_H, SHIP, PALLET } from './art/harbor.js';
-import { makeCanneryKit, flagCloth } from './art/nation.js';
 import { makeShopBanner } from './art/market.js';
-import { Puffs, ease, turn, quiet } from './fx.js';
+import { Puffs, ease, turn } from './fx.js';
 import { ICON, workBar, formatMoney } from './ui.js';
 import { DECAL } from './textures.js';
 import { clock } from './tide.js';
@@ -133,68 +132,6 @@ export class Harbor {
     this.parts = null;
     // 목표 안내의 '다음 배 0:42 뒤' 줄(셈과 남은 초가 바뀔 때만 다시 짓는다: waitText)
     this.waitLine = { got: -1, need: -1, sec: -1, text: '' };
-    // 5단계 참치 나라(nation.js setNation): 포장대가 통조림 공장이 되고 상자 대신 참치캔(kind 'canbox'), 수출선은 화물선이 되어 물러난다
-    // (대 있던 배만 마저 싣고 떠난다). 참치캔은 손님 배 A가 사 간다(손으로 싣는다: 크레인은 캔을 못 든다)
-    this.kind = 'crate';
-    this.nation = null;
-  }
-
-  // ── 5단계 참치 나라 ──
-  // 문을 산 순간(또는 불러온 판): 포장대 → 통조림 공장(굴뚝·컨베이어·간판), 선반·깔판의 상자는 참치캔으로, 수출선 → 화물선(나라 깃발)
-  setNation(nation, animate) {
-    if (this.nation) return;
-    const g = this.game;
-    this.nation = nation;
-    this.kind = 'canbox';
-    this.parts = null;
-    const P = this.packer;
-    if (P) P.setCannery(animate);
-    const swap = (stack) => {
-      if (!stack) return;
-      let first = stack.count;
-      for (let i = 0; i < stack.count; i++) {
-        const m = stack.items[i];
-        if (m.userData.kind !== 'crate') continue;
-        const can = quiet(() => g.pools.take('canbox', m.userData.gold));
-        g.pools.release(m);
-        stack.parent.add(can);
-        stack.items[i] = can;
-        first = Math.min(first, i);
-      }
-      stack.relayout(first, true);
-    };
-    if (P) swap(P.out);
-    if (this.pallet) swap(this.pallet.stack);
-    if (!g.restoring) {
-      let n = 0;
-      let settled = 0;
-      for (const stack of [g.player.carry, this.packhand?.carry, this.crane?.hold]) {
-        for (let m = stack?.takeKind('crate'); m; m = stack.takeKind('crate')) {
-          settled += cratePrice(m);
-          g.pools.release(m);
-          n++;
-        }
-      }
-      if (n) {
-        const value = Math.round(settled * g.tierMult('port'));
-        this.cash.addBill(value, this.cash.group.position, 0, true, true);
-        g.addRevenue(value);
-        g.ui.floatText(_p.set(g.player.x, DECK_Y + 2.4, g.player.z), `포장 상자 ${n}개 정산 +$${value.toLocaleString('en-US')}`, 'money tip');
-      }
-    }
-    if (this.pallet) g.sources.push(this.pallet.source);
-    if (this.ship) this.ship.setNation(animate);
-    this.rewire();
-  }
-
-  // 크레인 한 바퀴(초)
-  craneCycle() {
-    return ECON.crane.cycle;
-  }
-
-  // 크레인·포장 일꾼이 배에 실어도 되나(참치캔은 손으로만)
-  machineLoads() {
-    return this.kind === 'crate';
   }
 
   // ── 해금 ──
@@ -205,10 +142,7 @@ export class Harbor {
   }
 
   addPacker(animate) {
-    if (!this.packer) {
-      this.packer = new Packer(this.game, this, animate);
-      if (this.nation) this.packer.setCannery(animate);
-    }
+    if (!this.packer) this.packer = new Packer(this.game, this, animate);
     this.rewire();
   }
 
@@ -249,7 +183,6 @@ export class Harbor {
   promote(animate) {
     if (this.pallet || !this.packer) return;
     this.pallet = new Pallet(this.game, this, animate);
-    if (this.nation) this.game.sources.push(this.pallet.source);
     if (this.crane) this.crane.aimPallet();
     this.rewire();
   }
@@ -260,16 +193,7 @@ export class Harbor {
     const S = this.ship;
     const staged = this.pallet ? this.pallet.stack.count : 0;
     const ship = !S ? 0 : S.state === 'moored' ? S.left() : S.state === 'arrive' ? S.nextWant() : 0;
-    // 5단계: 손님 배 A가 바라는 참치캔은 깔판 캔을 빼지 않고 따로 센다(빼면 깔판이 찬 동안 선반 캔을 못 집는다)
-    const more = this.nation ? this.nation.canWant() : 0;
-    const royal = this.nation ? this.game.kingdom?.royal?.owed('canbox') || 0 : 0;
-    return Math.max(0, ship - staged) + more + royal;
-  }
-
-  canShip(kind) {
-    const g = this.game;
-    const owed = kind === 'canbox' ? g.kingdom?.royal?.owed(kind) || 0 : 0;
-    return !owed || g.carryCount(kind) > owed;
+    return Math.max(0, ship - staged);
   }
 
   // 대 있는 배가 싣는 칸의 사람에게서 상자를 받기 전에 깔판 상자부터 받는가(깔판에 상자가 있다)
@@ -287,13 +211,13 @@ export class Harbor {
     const L = this.pallet;
     const R = this.parts || (this.parts = {});
     if (!R.shelf) {
-      R.shelf = { kind: this.kind, zone: ZONES.packOut, stack: P.out, stand: HAND_STAND.shelf };
+      R.shelf = { kind: 'crate', zone: ZONES.packOut, stack: P.out, stand: HAND_STAND.shelf };
       // 배가 떠나 든 상자를 놓을 곳이 없으면 깔판(자리가 있으면), 아니면 선반 위로 되돌린다(꽉 찬 선반 위에도 HARBOR_SAVE_OVER개까지: 저장 접기가 받는다)
-      R.back = { kind: this.kind, key: P.out, zone: ZONES.packOut, stand: HAND_STAND.shelf, canAccept: () => P.out.count < ECON.packer.outCap + HARBOR_SAVE_OVER, push: (m) => P.out.add(m, { dur: 0.3, arc: 0.7 }) };
+      R.back = { kind: 'crate', key: P.out, zone: ZONES.packOut, stand: HAND_STAND.shelf, canAccept: () => P.out.count < ECON.packer.outCap + HARBOR_SAVE_OVER, push: (m) => P.out.add(m, { dur: 0.3, arc: 0.7 }) };
     }
     if (S && !R.ship) {
       R.ship = {
-        kind: this.kind,
+        kind: 'crate',
         key: S.bed,
         zone: ZONES.shipLoad,
         stand: HAND_STAND.ship,
@@ -306,8 +230,8 @@ export class Harbor {
       };
     }
     if (L && !R.pallet) {
-      R.pallet = { kind: this.kind, key: L.stack, zone: ZONES.shipLoad, stand: PALLET_AT.stand, canAccept: () => !L.stack.full, push: (m) => L.add(m), divert: () => R.back };
-      R.palletSrc = { kind: this.kind, zone: ZONES.shipLoad, stack: L.stack, stand: PALLET_AT.stand };
+      R.pallet = { kind: 'crate', key: L.stack, zone: ZONES.shipLoad, stand: PALLET_AT.stand, canAccept: () => !L.stack.full, push: (m) => L.add(m), divert: () => R.back };
+      R.palletSrc = { kind: 'crate', zone: ZONES.shipLoad, stack: L.stack, stand: PALLET_AT.stand };
     }
     return R;
   }
@@ -320,7 +244,7 @@ export class Harbor {
   // 배에 상자를 싣는 일을 해도 되나: 배가 대 있고 더 사며, 크레인이 없거나 남은 시간이 ECON.ship.almost초 안일 때만
   shipLegOpen() {
     const S = this.ship;
-    return !!S && S.state === 'moored' && S.left() > 0 && this.machineLoads() && (!this.crane || S.tLeft < ECON.ship.almost);
+    return !!S && S.state === 'moored' && S.left() > 0 && (!this.crane || S.tLeft < ECON.ship.almost);
   }
 
   // 포장 일꾼의 상자 일: 선반 → 배(ship), 깔판 → 배(palletShip), 선반 → 깔판(stage: 배가 대 있지 않을 때 미리 쌓기). 깔판 일은 승진 뒤에만
@@ -333,11 +257,11 @@ export class Harbor {
     const tier = ECON.core.tier.packer;
     const jobs = [];
     if (S) {
-      jobs.push({ id: 'ship', tier, kind: this.kind, source: R.shelf, sink: R.ship, ok: () => this.shipLegOpen(), want: (h) => Math.min(this.crateTrip(h), S.left()), stock: () => P.out.count, bonus: () => SHIP_URGENT });
-      if (L) jobs.push({ id: 'palletShip', tier, kind: this.kind, source: R.palletSrc, sink: R.ship, ok: () => this.shipLegOpen(), want: (h) => Math.min(this.crateTrip(h), S.left()), stock: () => L.stack.count, bonus: () => SHIP_URGENT });
+      jobs.push({ id: 'ship', tier, kind: 'crate', source: R.shelf, sink: R.ship, ok: () => this.shipLegOpen(), want: (h) => Math.min(this.crateTrip(h), S.left()), stock: () => P.out.count, bonus: () => SHIP_URGENT });
+      if (L) jobs.push({ id: 'palletShip', tier, kind: 'crate', source: R.palletSrc, sink: R.ship, ok: () => this.shipLegOpen(), want: (h) => Math.min(this.crateTrip(h), S.left()), stock: () => L.stack.count, bonus: () => SHIP_URGENT });
     }
     // 선반이 꽉 차 포장대가 멈췄으면 급하다: 깔판에 두세 개 자리만 남았어도 옮겨 선반을 비운다(STAGE_URGENT)
-    if (L) jobs.push({ id: 'stage', tier, kind: this.kind, source: R.shelf, sink: R.pallet, ok: () => !S || S.state !== 'moored', want: (h) => Math.min(this.crateTrip(h), roomOf(L.stack)), stock: () => P.out.count, bonus: () => (P.out.full ? STAGE_URGENT : 0) });
+    if (L) jobs.push({ id: 'stage', tier, kind: 'crate', source: R.shelf, sink: R.pallet, ok: () => !S || S.state !== 'moored', want: (h) => Math.min(this.crateTrip(h), roomOf(L.stack)), stock: () => P.out.count, bonus: () => (P.out.full ? STAGE_URGENT : 0) });
     return jobs;
   }
 
@@ -458,8 +382,8 @@ export class Harbor {
     const P = this.packer;
     if (P) {
       P.in.refill(f.tray, 'steak');
-      P.out.refill(f.shelf, this.kind, HARBOR_SAVE_OVER);
-      if (this.pallet) this.pallet.stack.refill(f.pallet, this.kind);
+      P.out.refill(f.shelf, 'crate', HARBOR_SAVE_OVER);
+      if (this.pallet) this.pallet.stack.refill(f.pallet, 'crate');
       if (P.in.count || P.out.count) P.fed = true;
     } else {
       // 포장대 없는 항구 저장(손댄 저장): 쟁반 몫과 상자는 스테이크로 3번 더미 몫에
@@ -498,7 +422,8 @@ class Packer {
     this.top = new THREE.Vector3();
     md.hopper.getWorldPosition(this.top);
     this.press0 = md.press.position.y;
-    this.decals = [g.zoneDecal(ZONES.packIn, DECAL.in, animate), g.zoneDecal(ZONES.packOut, DECAL.out, animate)];
+    g.zoneDecal(ZONES.packIn, DECAL.in, animate);
+    g.zoneDecal(ZONES.packOut, DECAL.out, animate);
     this.sink = {
       kind: 'steak',
       zone: ZONES.packIn,
@@ -510,15 +435,14 @@ class Packer {
     // 선반: 배가 더 살 만큼만 집고(source.canTake), 그보다 많이 들었으면 되돌린다(back). 두 조건이 겹치지 않아 상자가 오가며 깜빡이지 않는다.
     // 되돌릴 때는 꽉 찬 선반 위에도 HARBOR_SAVE_OVER개까지 얹는다(저장 접기가 받는다): 배가 떠난 사이 손이 묶이지 않게
     // 든 상자 수(품에 다른 종류가 같이 있을 수 있어 상자만 센다)
-    const carried = () => g.carryCount(harbor.kind);
-    // 참치캔 선반에는 그 음식 깃발을 세운다(손님 배 A 칸 깃발과 짝: 집는 곳도 보이게). 상자 선반(1~4단계)은 깃발이 없다(깃발은 4단계 문 전에는 숨는다)
-    this.source = { get kind() { return harbor.kind; }, zone: ZONES.packOut, stack: this.out, stand: P.outStand, canTake: () => carried() < harbor.crateWant(), flag: () => (harbor.kind === 'canbox' ? ['canbox'] : []) };
+    const carried = () => g.carryCount('crate');
+    this.source = { kind: 'crate', zone: ZONES.packOut, stack: this.out, stand: P.outStand, canTake: () => carried() < harbor.crateWant() };
     this.back = {
-      get kind() { return harbor.kind; },
+      kind: 'crate',
       zone: ZONES.packOut,
       stand: P.outStand,
-      accepts: (k) => k === harbor.kind,
-      canAccept: (k) => k === harbor.kind && this.out.count < E.outCap + HARBOR_SAVE_OVER && carried() > harbor.crateWant(),
+      accepts: (k) => k === 'crate',
+      canAccept: (k) => k === 'crate' && this.out.count < E.outCap + HARBOR_SAVE_OVER && carried() > harbor.crateWant(),
       push: (m) => this.out.add(m, { dur: 0.3, arc: 0.7 }),
     };
     g.sinks.push(this.sink, this.back);
@@ -536,16 +460,6 @@ class Packer {
   feed(m) {
     this.in.add(m, { dur: 0.3, arc: 0.8 });
     this.fed = true;
-  }
-
-  // 5단계 통조림 공장(제자리): 굴뚝·컨베이어·'통조림' 간판이 붙고, 선반에서 집는 것이 참치캔이 된다
-  setCannery(animate) {
-    if (this.cannery) return;
-    const g = this.game;
-    this.cannery = quiet(() => makeCanneryKit());
-    this.md.root.add(this.cannery.root);
-    this.smokeT = 0;
-    if (animate) g.popIn(this.cannery.root, 0.8);
   }
 
   update(dt) {
@@ -577,24 +491,14 @@ class Packer {
     if (this.state === 'pack' && (inZone(ZONES.packIn, p.x, p.z) || inZone(ZONES.packOut, p.x, p.z))) {
       _p.copy(this.top);
       _p.y += 1.0;
-      g.ui.bubble('packer-bar', _p, workBar(this.harbor.kind, this.t / E.time), 'order work');
+      g.ui.bubble('packer-bar', _p, workBar('crate', this.t / E.time), 'order work');
     }
     // 막힌 곳 말풍선: 쟁반에 스테이크가 모자라 서 있다 / 선반이 꽉 차 쌀 수 없다(멀리 있으면 느낌표로 접힌다: ui.foldWarn).
     // 꽉 찬 선반은 배가 상자를 받을 때(들어오는 중·대 있는 중)만 알린다: 배 사이에는 비울 곳이 없어 할 수 있는 일이 없다
     const starving = this.fed && this.state === 'idle' && this.in.count < E.pack && !this.out.full;
     this.emptyT = starving ? this.emptyT + dt : 0;
     this.fullT = this.out.full && this.in.count >= E.pack && this.harbor.crateWant() > 0 ? this.fullT + dt : 0;
-    const can = this.harbor.kind === 'canbox';
-    const text = this.fullT > E.fullWarn ? (can ? '참치캔이 꽉 찼어요' : '상자가 꽉 찼어요') : this.emptyT > E.emptyWarn ? '스테이크가 모자라요' : null;
-    // 통조림 공장: 싸는 동안 굴뚝에서 연기
-    if (this.cannery && this.state === 'pack') {
-      this.smokeT -= dt;
-      if (this.smokeT <= 0) {
-        this.smokeT = 0.45;
-        this.cannery.smokeTop.getWorldPosition(_p);
-        quiet(() => this.harbor.puffs.emit(_p, { count: 1, size: 0.16, life: 1.8, up: 1.0, spread: 0.15, color: '#eceae6' }));
-      }
-    }
+    const text = this.fullT > E.fullWarn ? '상자가 꽉 찼어요' : this.emptyT > E.emptyWarn ? '스테이크가 모자라요' : null;
     if (text) {
       _p.copy(this.top);
       _p.y += 1.1;
@@ -607,12 +511,11 @@ class Packer {
     const g = this.game;
     const md = this.md;
     this.box.clear((m) => g.pools.release(m));
-    const c = this.harbor.kind === 'canbox' ? g.pools.take('canbox', this.gold) : g.pools.crate(this.gold);
+    const c = g.pools.crate(this.gold);
     c.position.copy(this.outlet);
     g.scene.add(c);
     this.out.add(c, { dur: 0.35, arc: 0.5 });
     g.stats.packed++;
-    if (this.harbor.nation) this.harbor.nation.bump('cans');
     g.audio.pop(this.outlet.x, this.outlet.z);
     this.harbor.puffs.emit(this.outlet, { count: 2, size: 0.12, life: 0.8, up: 0.8, spread: 0.3, color: '#fff7ef' });
     if (this.gold) g.particles.emit(this.outlet, { count: 14, colors: ['#ffd261', '#f2b632', '#ffffff'], speed: 1.6, up: 2.2, size: 0.06, life: 0.7 });
@@ -646,9 +549,8 @@ class CargoShip {
       kind: 'crate',
       zone: Z,
       stand: HARBOR.loadStand,
-      refuse: (k) => (this.harbor.nation && this.state === 'moored' && k !== 'canbox' ? '화물선은 참치캔만 사요' : null),
       accepts: (k) => this.wants(k),
-      canAccept: (k = harbor.kind) => this.wants(k) && harbor.canShip(k) && !harbor.palletFirst(),
+      canAccept: (k = 'crate') => this.wants(k) && !harbor.palletFirst(),
       push: (m) => this.load(m),
     };
     g.sinks.push(this.sink);
@@ -685,20 +587,8 @@ class CargoShip {
     return this.state === 'arrive' || (this.state === 'moored' && this.tLeft < ECON.ship.almost);
   }
 
-  wants(kind = this.harbor.kind) {
-    return this.state === 'moored' && (kind === this.harbor.kind || kind === 'crate') && this.bed.count < this.want;
-  }
-
-  // 5단계: 수출선이 화물선이 된다(이름판·나라 깃발). 대 있거나 오던 배만 마저 참치캔을 사고 떠난다(그 뒤로는 오지 않는다)
-  setNation(animate) {
-    if (this.flag) return;
-    const g = this.game;
-    this.flag = quiet(() => flagCloth(0.5, 0.33));
-    this.flag.position.set(-2.53, SHIP.deck + 1.72, 0);
-    this.root.add(this.flag);
-    if (this.md.setName) this.md.setName('화물선');
-    this.sink.kind = 'canbox';
-    if (animate && this.root.visible) g.popIn(this.flag, 0.5);
+  wants(kind = 'crate') {
+    return this.state === 'moored' && kind === 'crate' && this.bed.count < this.want;
   }
 
   left() {
@@ -748,30 +638,23 @@ class CargoShip {
     this.state = 'moored';
     g.audio.shipHorn(this.root.position.x, this.root.position.z);
     g.buzz([30, 40, 30]);
-    // 첫 수출선만 큰 배너로(잦은 배너가 다른 사건 배너를 묻지 않게). 4단계 문부터는 배너 없이 뱃고동과 딱지만
-    if (g.unlocked.has('partygate')) return;
-    if (this.harbor.nation) g.announce('화물선이 왔어요!', `참치캔 ${this.want}개를 손으로 실어요 · 마지막 화물선이에요`, 'ship', { compact: true });
-    else if (!g.firsts.has('ship1')) {
+    // 첫 수출선만 배너로 알린다. 그 뒤로는 뱃고동과 딱지만(배는 1분마다 오고 포장 일꾼이 싣는다)
+    if (!g.isLate() && !g.firsts.has('ship1')) {
       g.firsts.add('ship1');
       g.announce('수출선이 왔어요!', `상자 ${this.want}개를 실어요 · 가득 실으면 ${ECON.ship.fullMult}배`, 'ship');
-    } else g.announce('수출선이 왔어요!', '', 'ship', { compact: true });
+    }
   }
 
   // 떠난다: 실은 상자 값을 받는다(가득이면 1.5배). 가득 실은 배만 stats.ships로 센다
   finish(full) {
     const g = this.game;
     const S = ECON.ship;
-    const NA = this.harbor.nation;
     let v = 0;
-    for (const m of this.bed.items) {
-      const base = m.userData.kind === 'canbox' ? g.dishPrice(m) : cratePrice(m);
-      v += g.salePrice(m, base);
-    }
+    for (const m of this.bed.items) v += cratePrice(m);
     if (full) v *= S.fullMult;
     // 3단계 왕실 항구: 상자 값이 오른다(왕국 전에는 없다)
     v *= g.tierMult('port');
-    // 황금 레이저 배율: 참치캔 값(dishPrice)에는 이미 붙어 있다(5단계는 다시 곱하지 않는다)
-    if (g.flags.gold && !NA) v *= ECON.premiumMult;
+    if (g.flags.gold) v *= ECON.premiumMult;
     v = Math.round(v);
     const n = this.bed.count;
     this.md.bed.updateWorldMatrix(true, false);
@@ -779,30 +662,20 @@ class CargoShip {
     _p.y += 0.5;
     if (v > 0) {
       // 대금은 지폐 여러 장으로 배 짐칸에서 부두 돈다발로 날아간다
-      const bills = Math.min(16, Math.max(1, Math.ceil(v / (NA ? 50000 : 500))));
+      const bills = Math.min(16, Math.max(1, Math.ceil(v / 500)));
       const each = Math.floor(v / bills / 10) * 10;
       let rest = v;
       for (let i = 0; i < bills; i++) {
         const b = i === bills - 1 ? rest : each;
         rest -= b;
-        this.harbor.cash.addBill(b, _p, 0.1 + i * 0.05, false, !!NA);
+        this.harbor.cash.addBill(b, _p, 0.1 + i * 0.05);
       }
       g.addRevenue(v);
       g.stats.shipRevenue += v;
-      if (NA) {
-        NA.bump('nationRevenue', v);
-        NA.sales(this.bed.items, v);
-      }
     }
     g.stats.crates += n;
     _p.y += 1.6;
-    if (full && NA) {
-      g.stats.ships++;
-      g.audio.shipHorn(this.root.position.x, this.root.position.z);
-      g.audio.orderDone(0.2);
-      g.cheer(1, 1.6);
-      g.ui.floatText(_p, `+$${formatMoney(v)} 화물선`, 'money big', true);
-    } else if (full) {
+    if (full) {
       g.stats.ships++;
       g.audio.shipHorn(this.root.position.x, this.root.position.z);
       g.audio.orderDone(0.2);
@@ -835,9 +708,8 @@ class CargoShip {
         // 첫 배는 실을 상자가 생길 때까지 먼바다에서 기다린다(포장대가 선 뒤로는 firstWait초까지만)
         if (this.t <= 0 && this.firstHold()) {
           if (this.harbor.packer) this.holdT += dt;
-        } else if (this.t <= 0 && !this.harbor.cash.full && !this.harbor.nation) {
+        } else if (this.t <= 0 && !this.harbor.cash.full) {
           // 수출 돈다발(금고면 자리 비움 동안 들고 있는 돈)이 가득 차 있으면 배는 먼바다에서 기다린다(cash.js CashPile.full).
-          // 5단계 문 뒤로는 오지 않는다(배 칸은 손님 배 A 자리)
           this.state = 'arrive';
           this.k = 0;
           this.root.visible = true;
@@ -917,8 +789,7 @@ class CargoShip {
       const key = this.bed.count * 100000 + this.want * 1000 + Math.max(0, Math.ceil(this.tLeft));
       if (key !== this.tipKey) {
         this.tipKey = key;
-        const NA = this.harbor.nation;
-        this.tipHtml = `${ICON[this.harbor.kind] || ICON.crate}<b>${this.bed.count}/${this.want}</b> · ${clock(this.tLeft)}<small>${NA ? '손으로 실어요 · ' : ''}가득 실으면 ${ECON.ship.fullMult}배</small>`;
+        this.tipHtml = `${ICON.crate}<b>${this.bed.count}/${this.want}</b> · ${clock(this.tLeft)}<small>가득 실으면 ${ECON.ship.fullMult}배</small>`;
       }
       g.ui.bubble('ship', _p, this.tipHtml, almost ? 'order-sled almost' : 'order-sled');
     } else if (this.byeT > 0) {
@@ -939,10 +810,9 @@ class CargoShip {
   }
 
   statusText() {
-    const name = this.harbor.nation ? '화물선' : '수출선';
-    if (this.state === 'arrive') return `${name}이 와요`;
+    if (this.state === 'arrive') return '수출선이 와요';
     if (this.state !== 'moored') return null;
-    return `${name} ${this.bed.count}/${this.want} · ${clock(this.tLeft)}`;
+    return `수출선 ${this.bed.count}/${this.want} · ${clock(this.tLeft)}`;
   }
 
   // 저장 조각: next = 다음 배가 대기 시작할 때까지(오는 중이면 남은 뱃길, 떠나는 중이면 남은 뱃길 + 다음 간격),
@@ -994,19 +864,19 @@ class CargoShip {
     this.place(HARBOR.berth[0], HARBOR.berth[1], -1, 0, 0);
     this.root.updateWorldMatrix(true, true);
     for (const v of (Array.isArray(open.aboard) ? open.aboard : []).slice(0, want)) {
-      // 옛 짐은 상자로 쳐야 문을 지나도 값이 오르지 않는다.
+      // 황금 여부만 적던 옛 저장도 받는다. 상자가 아닌 짐은 버린다
       const [kind, gold] = Array.isArray(v) ? v : ['crate', v];
-      if (kind !== 'crate' && kind !== this.harbor.kind) continue;
+      if (kind !== 'crate') continue;
       if (gold !== 0 && gold !== 1 && typeof gold !== 'boolean') continue;
-      const m = g.pools.item(kind, !!gold);
+      const m = g.pools.crate(!!gold);
       g.scene.add(m);
       this.bed.add(m, { instant: true });
     }
-    // 가득 찼으면 이미 떠났을 배다: 하나 덜 싣고 선반이 받는 종류만 돌린다.
+    // 가득 찼으면 이미 떠났을 배다: 하나 덜 싣고 선반으로 돌린다.
     if (this.bed.count >= this.want) {
       const m = this.bed.take();
       const P = this.harbor.packer;
-      if (P && m.userData.kind === this.harbor.kind) P.out.add(m, { instant: true });
+      if (P) P.out.add(m, { instant: true });
       else g.pools.release(m);
     }
     this.decal.material.opacity = 1;
@@ -1016,7 +886,7 @@ class CargoShip {
 // ───────────── 항구 크레인 ─────────────
 // idle(다음에 집을 곳을 보고 기다린다) → lift(맨 위 상자를 갈고리에 건다) → swing(배 짐칸 위로 돌아간다) → 상자를 배에 → back → idle.
 // 집는 곳은 부두 깔판(상자가 있으면)이 먼저, 그다음 선반. 배가 그사이 가득 찼거나 떠났으면 상자를 집어 온 곳으로 되돌린다.
-// 한 번에 ECON.crane.batch개까지 포개어 매달고, 한 바퀴는 craneCycle × batch초다(상자당 빠르기는 그대로, 팔만 느리게 돈다)
+// 한 번에 ECON.crane.batch개까지 포개어 매달고, 한 바퀴는 ECON.crane.cycle × batch초다(상자당 빠르기는 그대로, 팔만 느리게 돈다)
 const sway = (k) => 0.5 - 0.5 * Math.cos(Math.PI * k);
 class HarborCrane {
   constructor(game, harbor, animate) {
@@ -1070,8 +940,6 @@ class HarborCrane {
 
   // 다음에 집을 곳: 깔판에 상자가 있으면 깔판, 아니면 선반(상자가 없으면 null)
   next() {
-    // 캔 컨베이어가 없으면 크레인은 참치캔을 못 든다
-    if (!this.harbor.machineLoads()) return null;
     if (this.pallet && this.pallet.stack.count > 0) return this.pallet;
     return this.shelf.stack.count > 0 ? this.shelf : null;
   }
@@ -1081,7 +949,7 @@ class HarborCrane {
     const H = this.harbor;
     const S = H.ship;
     const B = Math.max(1, Math.floor(ECON.crane.batch) || 1);
-    const C = H.craneCycle() * B;
+    const C = ECON.crane.cycle * B;
     const T1 = 0.22 * C;
     const T2 = 0.44 * C;
     const T3 = C - T1 - T2;
@@ -1194,27 +1062,14 @@ class Pallet {
     // 상자는 길게 남북으로 눕혀 두 줄씩(크레인 갈고리처럼 같은 자리에 층층이)
     this.stack = new Stack(g, md.anchor, layouts.grid(2, 1, 0.62, 0, CRATE_H, 0.04, Math.PI / 2), ECON.core.pallet.cap);
     const ship = () => harbor.ship;
-    // 5단계 손님 배 A가 참치캔을 바라는 동안(예고부터)은 깔판도 받지 않는다: 든 캔은 배 A로 바로 싣는다
-    const fleetSoon = () => {
-      const F = g.mods && g.mods.nation && g.mods.nation.fleet;
-      return !!F && F.owed('canbox') > 0;
-    };
-    const royalWant = () => g.kingdom?.royal?.owed('canbox') || 0;
-    const taking = () => (!!ship() && ship().wants()) || fleetSoon() || royalWant() > 0;
+    const taking = () => !!ship() && ship().wants();
     this.sink = {
       kind: 'crate',
       zone: ZONES.shipLoad,
       stand: HARBOR.loadStand,
-      accepts: (k) => k === harbor.kind && !taking(),
-      canAccept: (k) => k === harbor.kind && !taking() && !this.stack.full,
+      accepts: (k) => k === 'crate' && !taking(),
+      canAccept: (k) => k === 'crate' && !taking() && !this.stack.full,
       push: (m) => this.add(m),
-    };
-    this.source = {
-      kind: 'canbox',
-      zone: ZONES.shipLoad,
-      stand: HARBOR.loadStand,
-      stack: this.stack,
-      canTake: () => !!harbor.nation && g.carryCount('canbox') < royalWant(),
     };
     g.sinks.push(this.sink);
     this.t = 0;
@@ -1225,17 +1080,15 @@ class Pallet {
     this.stack.add(m, { dur: 0.35, arc: 0.7 });
   }
 
-  // 싣는 칸에 선 사람: 배가 더 받는 동안 깔판 상자가 하나씩 배로 날아간다(든 상자보다 먼저). 5단계는 손님 배 A가 참치캔을 바라는 동안 깔판 캔이 배 A로
+  // 싣는 칸에 선 사람: 배가 더 받는 동안 깔판 상자가 하나씩 배로 날아간다(든 상자보다 먼저)
   update(dt) {
     const g = this.game;
     const S = this.harbor.ship;
-    const F = g.mods && g.mods.nation && g.mods.nation.fleet;
-    const to = S && S.wants() ? S : F && F.wants('canbox') && this.harbor.kind === 'canbox' ? F : null;
     const p = g.player;
-    if (to && this.stack.count > 0 && inZone(ZONES.shipLoad, p.x, p.z)) {
+    if (S && S.wants() && this.stack.count > 0 && inZone(ZONES.shipLoad, p.x, p.z)) {
       this.t -= dt;
       if (this.t <= 0) {
-        to.load(this.stack.take());
+        S.load(this.stack.take());
         g.audio.drop(1);
         this.t = 0.1;
       }

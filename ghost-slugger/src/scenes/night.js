@@ -2,7 +2,7 @@
 // attract loop plays it, and so does a GATE 0 run before its first stage card.
 import * as g from '../core/gfx.js'
 import { W, H } from '../core/util.js'
-import { C, btn } from '../view/ui.js'
+import { C, btn, tapLabel } from '../view/ui.js'
 
 export const PANEL = 165
 export function night(char = 'danbi') {
@@ -60,26 +60,28 @@ export function drawPanel(game, p, frame, len, typed, live = false) {
     const words = p.lines.join('\n').slice(0, typed)
     words.split('\n').forEach((line, j) => g.text(line, 12, bottom + 15 + j * 12, { f: 'm', c: C.cream }))
   }
-  // live === 'page': the caller steps with stepNight (a press turns one page, the pause key skips
-  // the story), and the hint says so; any other live caller still drops the story on one press
-  if (live === 'page' && game.touchMode) {
+  // live: the caller steps with stepNight. A press or a tap anywhere turns one page; SKIP, by its key
+  // or by a tap on the word, drops the story
+  if (!live) return
+  if (game.touchMode) {
     g.text('TAP  NEXT', W - 82, 5, { f: 's', c: C.cream, align: 'right' })
     g.rect(W - 70, 2, 64, 20, C.ink)
     g.box(W - 70, 2, 64, 20, C.dim)
     g.text('SKIP »', W - 38, 6, { f: 'm', c: C.gold, align: 'center' })
-    return
+    return tapLabel(game, 'back', W - 70, 2, 64, 20)
   }
-  if (live)
-    g.text(
-      game.touchMode
-        ? 'TAP SKIP'
-        : live === 'page'
-          ? btn(game, 'ok') + ' NEXT   ' + btn(game, 'back') + ' SKIP'
-          : btn(game, 'ok') + ' SKIP',
-      W - 12,
-      4,
-      { f: 's', c: C.cream, align: 'right' }
-    )
+  let x = W - 12
+  for (const [b, s] of [
+    ['back', 'SKIP'],
+    ['ok', 'NEXT'],
+  ]) {
+    const label = btn(game, b) + ' ' + s,
+      w = g.measure(label, 's')
+    x -= w
+    g.text(label, x, 4, { f: 's', c: C.cream })
+    tapLabel(game, b, x, 4, w, 9)
+    x -= g.measure('   ', 's')
+  }
 }
 
 // The live PROLOGUE, one frame. s = { pf, on } lives on the scene: pf is the story's frame (the

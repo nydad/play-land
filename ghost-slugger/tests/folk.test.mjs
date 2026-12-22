@@ -166,8 +166,9 @@ test('a gong has one continuous call through the wind-up and incoming edge only'
   until(w, () => e.st === 'tell')
   const before = saved(w)
   for (let i = 0; i < 110 && !w.stats.hurt; i++) {
+    // the same call on every frame, whatever the device: two verbs, two keys, so no key
     const key = i % 2 ? 'ATK' : '(X)'
-    assert.ok(footworkCue(w, null, key)?.text.endsWith(key), 'frame ' + i)
+    assert.equal(footworkCue(w, null, key)?.text, '파동  ·  JUMP / RETURN', 'frame ' + i)
     w.step(blankFrame())
   }
   assert.ok(w.stats.hurt > 0)
@@ -198,7 +199,7 @@ for (const side of [-1, 1]) {
         last = trackMisses(w, last)
         assert.equal(trackMisses(w, last), last)
         const text = footworkCue(w, last, 'Z')?.text
-        if (!text?.includes('한 걸음')) continue
+        if (!text?.startsWith('MOVE')) continue
         assert.ok(last.count >= 3 && text.includes(side > 0 ? '↓' : '↑'))
         assert.equal(e.hp, e.max)
         if (hint < 0) {

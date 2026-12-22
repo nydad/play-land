@@ -3,11 +3,14 @@
 // The limit is applied before guard/assists, so defence always pays off.
 import { GRUNT_CAP } from '../data/enemies.js'
 
-export const STREET_DAMAGE = [1.32, 1.48, 1.74, 1.99, 2.14, 2.28]
+export const STREET_DAMAGE = [1, 1.3, 1.57, 1.92, 2.04, 2.22]
 export function impactDamage(w, raw, src, o) {
   const cap = w.b.maxHp
   const guard = w.b.dmgTaken * (w.run.hurtMul || 1) * (1 - (w.run.cheer || 0) / 100)
   let n = raw
+  // STAGE 1 is where the controls are learned: a street foe's blow staggers and never floors the
+  // batter. A lieutenant's and the boss's still do.
+  if (w.belt && w.stage === 0 && o.down && src?.def && !src.def.boss && !src.bounty) o.down = false
   if (w.belt) {
     const boss = src?.def?.boss
     const heavy = o.down || (!o.shot && raw / (src?.dmgMul || 1) >= 11)

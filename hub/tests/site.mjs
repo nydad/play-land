@@ -489,7 +489,11 @@ try {
       // 이름을 짓고 집과 동네까지 고른 뒤 첫날 이야기를 넘기면 가족이 저장된다.
       await tab.getByRole('button', { name: /^처음부터 시작하기/ }).click();
       await tab.getByRole('textbox', { name: '아이 이름' }).fill('하람');
-      for (let step = 0; step < 3; step++) await tab.locator('.st-next').click();
+      // 게임은 같은 자리를 0.3초 안에 또 누르면 잘못 누른 것으로 보고 버린다. 사람만큼 천천히 누른다.
+      for (let step = 0; step < 3; step++) {
+        await tab.locator('.st-next').click();
+        await tab.waitForTimeout(450);
+      }
       await tab.getByRole('button', { name: /^건너뛰기/ }).click();
       await tab.waitForFunction(() => view !== 'start' && !!localStorage.getItem(slot));
       const chosen = await tab.evaluate('s.name+"/"+s.turn');

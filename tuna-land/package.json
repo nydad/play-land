@@ -11,7 +11,7 @@
     "icons": "node scripts/make-icons.mjs",
     "navmap": "node tests/navmap.mjs",
     "regress": "node tests/regress.mjs",
-    "test": "node tests/tree.mjs && node tests/unlock-table.mjs",
+    "test": "node tests/tree.mjs && node tests/unlock-table.mjs && node tests/track.mjs",
     "deploy": "vite build && firebase deploy --only hosting:tuna-land --project nydad-labs",
     "deploy:rc": "vite build && firebase hosting:channel:deploy rc --only tuna-land --project nydad-labs"
   },

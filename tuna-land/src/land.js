@@ -9,7 +9,7 @@
 import { DECK_Y, PARK, STAGES, UNLOCKS } from './config.js';
 import { StageModule, registerStage, stageIds, DOOR_TEACH } from './stages.js';
 import { registerIcon } from './textures.js';
-import { PARK_ICONS } from './art/park.js';
+import { PARK_ICONS } from './art/parkicons.js';
 import { fireworks } from './fireworks.js';
 
 for (const [name, draw] of Object.entries(PARK_ICONS)) registerIcon(name, draw);

@@ -396,26 +396,12 @@ export class Hauler {
     for (const r of rows) if (r !== d && (!rc || r.levelW < rc.levelW)) rc = r;
     if (d.stockW - rc.levelW < c.gap) {
       this.even = rows.every((r) => r.level >= c.donorMin / 2);
-      return this.sinkPlan(rows);
+      return null;
     }
     const room = rc.cap - rc.count - rc.inbound;
     const n = Math.min(c.carry, room);
-    if (n < 1 || d.stock < c.donorMin + n) return this.sinkPlan(rows);
+    if (n < 1 || d.stock < c.donorMin + n) return null;
     return { from: d.i, to: rc.i, n };
-  }
-
-  // 4~6단계 모듈의 받는 곳(모듈 haulSink() → { key, stand, min, room(), push(m) }: 4단계 냉동 창고 '창고 일꾼'). 더미를 고르게 할 일이
-  // 없을 때 가장 많은 더미(min + 실을 몫 넘게)에서 그리로 나른다. 모듈이 없으면(1~3단계) null
-  sinkPlan(rows) {
-    let S = null;
-    for (const m of this.game.modArr) if (!S && m.haulSink) S = m.haulSink();
-    if (!S) return null;
-    let d = null;
-    for (const r of rows) if (!d || r.stock > d.stock) d = r;
-    const n = Math.min(cfg().carry, S.room());
-    if (!d || n < 1 || d.stock < S.min + n) return null;
-    this.even = false;
-    return { from: d.i, to: -1, n, sink: S };
   }
 
   // 길을 떠난다: 몫을 잡고 주는 더미 곁으로
@@ -423,8 +409,8 @@ export class Hauler {
     const g = this.game;
     const from = g.lines[p.from];
     const to = g.lines[p.to];
-    this.trip = { from: p.from, to: p.to, n: p.n, sink: p.sink || null };
-    boardOf(g).claim(this, from.laser.heap, p.n, p.sink ? p.sink.key : to.laser.heap, p.n, tiers().hauler);
+    this.trip = { from: p.from, to: p.to, n: p.n };
+    boardOf(g).claim(this, from.laser.heap, p.n, to.laser.heap, p.n, tiers().hauler);
     this.note({ ev: 'go', from: p.from, to: p.to, n: p.n });
     this.bubbleT = 0;
     this.state = 'toDonor';
@@ -455,11 +441,6 @@ export class Hauler {
   // 다 실었다(또는 더 실을 것이 없다): 받는 쪽을 다시 보고(실은 사이 다른 더미가 훨씬 모자라졌으면 그리로) 떠난다
   depart() {
     const tr = this.trip;
-    if (tr.sink) {
-      this.bandK = this.game.reduceMotion ? 1 : 0;
-      this.goRecv();
-      return;
-    }
     const rows = this.rows();
     const cur = rows.find((r) => r.i === tr.to);
     let rc = null;
@@ -482,13 +463,6 @@ export class Hauler {
     const bd = boardOf(g);
     this.state = 'toRecv';
     this.blockT = 0;
-    // 모듈의 받는 곳(냉동 창고): 그 곁으로
-    if (tr.sink) {
-      bd.redirect(this, tr.sink.key, this.load.count, tiers().hauler);
-      if (this.walkTo(tr.sink.stand)) return true;
-      tr.sink = null;
-      tr.to = tr.from;
-    }
     const order = [tr.to];
     const rows = this.rows().filter((r) => r.i !== tr.to && r.cap - r.count > 0).sort((a, b) => a.levelW - b.levelW || a.i - b.i);
     for (const r of rows) order.push(r.i);
@@ -624,24 +598,6 @@ export class Hauler {
       case 'unload': {
         const tr = this.trip;
         this.speed = 0;
-        if (tr.sink) {
-          // 모듈의 받는 곳(냉동 창고): 자리가 있는 동안 한 장씩, 꽉 차면 실어 온 더미 쪽으로 되돌린다
-          if (this.load.empty) this.finish();
-          else if (tr.sink.room() > 0) {
-            if (this.t <= 0) {
-              tr.sink.push(this.load.take());
-              boardOf(g).gave(this);
-              this.moved++;
-              this.t = STEP;
-              if (this.load.empty) this.note({ ev: 'drop', to: -1, n: tr.n });
-            }
-          } else {
-            tr.sink = null;
-            tr.to = tr.from;
-            this.goRecv();
-          }
-          break;
-        }
         const heap = g.lines[tr.to].laser.heap;
         this.faceHeap(tr.to, dt);
         if (this.load.empty) this.finish();

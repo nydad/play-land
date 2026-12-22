@@ -17,7 +17,7 @@ export const ECON_CORE = {
   // 덮밥 강화 Lv L마다(kitchen.js): 솥 simmer × simmerMul^L(아래 simmerMin), 받침 tray + trayPerLv·L(위 trayMax),
   // 선반 shelf + shelfPerLv·L(위 shelfMax), 창구 counter + counterPerLv·L(위 counterMax), 보통 손님이 덮밥 한 그릇을 사는 확률
   // dinerChance + dinerPerLv·L(위 dinerMax, 창구에 dinerKeep그릇 넘게 있을 때만: 미식가 몫), 미식가 최대 gourmetMaxBase + ⌊L/2⌋.
-  // bowlCarry: 덮밥 일꾼 품(config.js가 ECON.bowl.carry에 넣는다), bigpotShelf: 4단계 큰 가마솥이 선반에 더하는 칸
+  // bowlCarry: 덮밥 일꾼 품(config.js가 ECON.bowl.carry에 넣는다)
   don: {
     simmer: 3.0, simmerMul: 0.9, simmerMin: 1.6,
     tray: 8, trayPerLv: 1, trayMax: 14,
@@ -25,7 +25,7 @@ export const ECON_CORE = {
     counter: 8, counterPerLv: 2, counterMax: 20,
     // dinerChance는 그릴에서 솥으로 가는 구이의 수요를 만들고, bowlCarry는 덮밥 일꾼이 솥에 한 번에 대는 구이 수를 정한다.
     dinerChance: 0.15, dinerPerLv: 0.05, dinerMax: 0.4, dinerKeep: 2,
-    gourmetMaxBase: 2, bowlCarry: 6, bigpotShelf: 4,
+    gourmetMaxBase: 2, bowlCarry: 6,
   },
   // 나르기(플레이어): 집는 칸(g.sources)은 걸음이 pick.still 이하로 pick.dwell초 서 있어야 싣기 시작한다(지나가기만 해서는 안 실린다).
   // 시작한 뒤에는 그 칸 안에서 움직여도 계속 싣고, 칸을 나가면 처음부터. 집기·내려놓기는 every초에 하나씩(프레임이 길면 한 프레임에 여럿).
@@ -37,7 +37,7 @@ export const ECON_CORE = {
   // 켜 놓고 자리를 비워도 돈이 모인다. 돈 자리(돈다발·금고)는 제 벌이의 capMin분어치에서 찬다(cash.js CashPile.full).
   // 비운 뒤 돈이 쌓인 시간이 capMin분이면 가득(돈다발은 floor달러 아래면 아직). 찬 돈다발은 계산을 멈춘다(손님이 카운터에서 기다린다).
   // awaySec초 동안 입력(걷기·누르기·키·메뉴)이 없으면 자리 비움: 금고는 지갑 대신 제 안에 모으고(capMin분어치까지), 돌아오면 쏟아 준다
-  // lateCapMin은 참치 파티 뒤 돈다발에만 적용한다.
+  // lateCapMin은 4단계 문(출항) 뒤 돈다발에만 적용한다.
   idle: { capMin: 3, lateCapMin: 5, floor: 2000, awaySec: 90 },
 };
 

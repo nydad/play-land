@@ -1,16 +1,14 @@
 // 배치, 경제, 해금 순서를 한곳에서 읽는다.
-// 4~6단계 값은 src/config/stage4.js·stage5.js·stage6.js에 두고 여기서 합친다.
+// 4단계 값은 src/config/stage4.js에 두고 여기서 합친다.
 import { fbm2 } from './noise.js';
 import { GAME_NAME } from './brand.js';
-import { PARTY, ECON_PARTY, UNLOCKS_PARTY, RECOMMEND_PARTY, MASTERY_PARTY, TIERS_PARTY, CARD_PARTY, TEXT_PARTY, PARTY_READY, RETIRED_PARTY } from './config/stage4.js';
-import { NATION, ECON_NATION, UNLOCKS_NATION, RECOMMEND_NATION, MASTERY_NATION, TIERS_NATION, CARD_NATION, TEXT_NATION, NATION_READY, RETIRED_NATION } from './config/stage5.js';
-import { FEST, ECON_FEST, UNLOCKS_FEST, RECOMMEND_FEST, MASTERY_FEST, TIERS_FEST, CARD_FEST, TEXT_FEST, FEST_READY, RETIRED_FEST } from './config/stage6.js';
+import { PARK, UNLOCKS_LAND, RECOMMEND_LAND, TEXT_LAND, CARD_LAND } from './config/stage4.js';
 // 대왕 고래 값과 자리다. 고래는 3단계부터 다리에 놀러 온다(src/whale.js).
-import { ECON_LADDER, ECON_WHALE } from './config/whale.js';
+import { ECON_WHALE } from './config/whale.js';
 // 일꾼 일판·나눔 일꾼·승진·섞어 싣기·덮밥의 값(ECON.core)과 해금을 가져온다.
 import { ECON_CORE, UNLOCKS_CORE6, RECOMMEND_CORE6 } from './config/core6.js';
 
-export { PARTY, NATION, FEST };
+export { PARK };
 
 export const DECK_Y = 0.5;
 
@@ -30,7 +28,7 @@ export const CAMERA = {
   // xMarket: 부두 시장을 열면 동쪽 끝(초밥 바 손님 줄)까지 화면이 간다
   // zHarbor: 항구를 열면 북쪽 끝(시장 북쪽 바다의 부두, 그 끝에 대는 수출선)까지 화면이 올라간다
   // xWest: 3단계 참치 왕국을 열면 서쪽 끝(섬의 궁전·손님 줄)까지 화면이 간다
-  // 4~6단계 모듈은 cameraBounds(cb, b)로 그 터만큼 넓힌다(src/stages.js)
+  // 4단계 모듈은 cameraBounds(cb, b)로 그 터만큼 넓힌다(src/stages.js)
   bounds: { x0: -6.6, x1: 5.6, z0: -8.6, z1: 7.4, zLocked: 0.9, zYard: 11.9, xMarket: 27.6, zHarbor: -11.8, xWest: -33.2 },
   // 세로 화면(폰을 세로로 쥔 것): 더 넓게, 더 높이서 본다. 화면비 full 이하면 이 값 그대로, 1.0 이상이면 위 가로 값 그대로,
   // 그 사이는 화면비로 섞는다(game.js camView). 여기 없는 칸은 가로 값을 쓴다.
@@ -481,16 +479,10 @@ export const ECON = {
     customer: { interval: [1.6, 2.4], want: [2, 4] },
     maxQueue: 9,
     palaceMult: 0.7,
-    // 총애의 상한(장식 세트 수까지)과 레벨당 행차 보상 배율.
+    // 4단계에서 왕을 만족시킬 때마다 오르는 총애의 상한(장식 세트 수까지)과 레벨당 행차 보상 배율.
     royalFavor: { cap: 8, payStep: 0.15 },
-    // 4~6단계 행차의 상차림과 최소 만족 보상.
-    royalMenus: {
-      4: { dishes: { moduum: 6, kimbap: 6 }, base: 450000 },
-      5: { dishes: { whalesteak: 6, canbox: 6 }, base: 750000 },
-      6: { dishes: { otoro: 6, canbox: 6, whalesteak: 6 }, base: 2000000 },
-    },
-    // 4~6단계 간격은 everyParty(놓치면 everyLate), 막힌 행차는 retry초마다 다시 확인한다.
-    royal: { first: 20, every: [100, 130], everyPre: [60, 80], everyParty: [150, 200], everyLate: [160, 210], retry: 5, drive: 4, stay: 75, almost: 15, wants: [12, 16, 20], payMult: 2, tip: 20000, rush: { interval: [0.6, 0.9], want: [2, 4] }, resumeIn: 30, resumeClamp: [5, 200] },
+    // 막힌 행차는 retry초마다 다시 확인한다.
+    royal: { first: 20, every: [100, 130], everyPre: [60, 80], retry: 5, drive: 4, stay: 75, almost: 15, wants: [12, 16, 20], payMult: 2, tip: 20000, rush: { interval: [0.6, 0.9], want: [2, 4] }, resumeIn: 30, resumeClamp: [5, 200] },
     feeder: { carry: 12, speed: 4.2 },
     goldnet: { catch: 8, goldMult: 2.5, cap: 0.6 },
     laserMult: 1.5,
@@ -535,29 +527,18 @@ export const ECON = {
   padDwell: 0.45,
   festNeeds: { gourmets: 6, orders: 3 },
   rateWindow: 60,
-  // 4단계부터 일반 판매는 요리의 첫 단계와 지금 단계 사이만큼 값을 낮춘다.
-  fade: [1, 1, 0.5, 0.35],
-  dishHome: { steak: 1, skewer: 1, gui: 1, jeon: 1, sushi: 2, crate: 2, otoro: 3, kimbap: 4, moduum: 4, canbox: 5, whalesteak: 5, roast: 6 },
   // 사건 보상은 분당 매출로 올리되 바탕값의 이 배를 넘지 않는다.
   rewardCap: 4,
 };
-// 4·5·6단계 값(조각 파일)
-ECON.party = ECON_PARTY;
-ECON.nation = ECON_NATION;
-ECON.fest = ECON_FEST;
+// 조각 파일의 값
 ECON.whale = ECON_WHALE;
-ECON.ladder = ECON_LADDER;
 ECON.core = ECON_CORE;
-// 없앤 4~6단계 해금 id → 값(game.restore가 옛 저장에서 산 몫·나눠 낸 몫을 돌려준다)
-ECON.retired = { ...RETIRED_PARTY, ...RETIRED_NATION, ...RETIRED_FEST };
 
 // ───────────── 설비 등급(확장용 표) ─────────────
 // 단계가 오를 때마다 1·2단계 설비(stand 두 판매대 · diner 식당 창구 · sushi 초밥 바 · port 수출선)가 등급을 받는다. 한 줄이 한 등급이다.
 //   ids: 그 등급을 주는 해금 · mult: 그 설비 물건 값 배율(앞 등급·강화·황금과 곱한다). game.tierMult(설비)가 가진 등급을 다 곱한다.
-// 3단계는 왕실(임금님의 단골 가게), 4단계는 파티(party), 5단계는 나라(nation), 6단계는 페스티벌(fest) 등급이다.
-// 한 줄에 없는 설비(파티 등급의 port)는 그 등급을 받지 않는다.
-// want(있으면): 그 등급을 받은 설비의 손님이 한 번에 더 사는 수(4단계 파티 등급 '곱빼기'). game.tierWant(설비)가 더한다
-export const TIERS = [{ key: 'royal', stage: 3, name: '왕실', ids: { stand: 'royalstand', diner: 'royaldiner', sushi: 'royalsushi', port: 'royalport' }, mult: ECON.kingdom.supply }, ...TIERS_PARTY, ...TIERS_NATION, ...TIERS_FEST];
+// 3단계는 왕실(임금님의 단골 가게) 등급이다. 한 줄에 없는 설비는 그 등급을 받지 않는다.
+export const TIERS = [{ key: 'royal', stage: 3, name: '왕실', ids: { stand: 'royalstand', diner: 'royaldiner', sushi: 'royalsushi', port: 'royalport' }, mult: ECON.kingdom.supply }];
 
 // 해금표. requires에는 몸으로 기대는 것만 둔다(2번 라인이 있어야 로봇팔 2호, 같은 자리 패드는 앞 것을 산 뒤 등).
 // 바닥에 언제 뜨는지는 step(마디)이 정한다: 지금 마디(안 산 패드가 남은 첫 마디)의 패드 2~3개만 뜨고, 그 마디를 다 사면 다음
@@ -707,10 +688,8 @@ export const UNLOCKS = [
   { id: 'royaldiner', step: 27, name: '왕실 식당', desc: `임금님 단골 · 구이·덮밥·팁 ${ECON.kingdom.supply.diner}배`, cost: 210000, pad: [0.85, 13.4], requires: ['yard', 'kingdom'], icon: 'royaldiner', dwell: 0.6 },
   // 마디 28: 3단계 끝. 다른 3단계 패드를 다 산 뒤 혼자 뜬다(조건: 대뱃살·왕실 만족·강화 단계)
   { id: 'coronation', step: 28, name: '대관식', desc: '임금님이 왕관을 물려줘요 · 3단계 끝!', cost: 755000, pad: [-27.4, -1.6], requires: ['omakase', 'royal'], icon: 'coronation', needs: ECON.coronationNeeds },
-  // ── 4단계 참치 파티(마디 29~36), 5단계 참치 나라(37~44), 6단계 참치 페스티벌(45~52): 조각 파일 ──
-  ...UNLOCKS_PARTY,
-  ...UNLOCKS_NATION,
-  ...UNLOCKS_FEST,
+  // ── 4단계 참치랜드(마디 29~33): 조각 파일 ──
+  ...UNLOCKS_LAND,
 ];
 // core6.js의 해금(나눔 일꾼·캠프 조 승진·시장 조 승진)은 제 마디 자리에 끼운다.
 // 배열 순서가 마디 순서다(같은 마디의 맨 뒤). 마디표·단계 묶음은 이 뒤에 센다
@@ -741,31 +720,16 @@ export const STAGE3_IDS = new Set(UNLOCKS.filter((u) => u.step > LAST_STEP2 && u
 // ───────────── 단계 표 ─────────────
 // 단계 번호(n), 이름(name), 끝(finale) 해금, 문(door) 해금, 이 기기 최고 기록 키(bestKey), 완성 카드(card), 소문 한 줄(rumor)을 둔다.
 // 끝을 연 시각 통계(timeStat), 끝 장사 안내 이름(post), 끝 잔치 이름(fest), 첫 화면 한 줄(first)도 둔다.
-// 4~6단계는 카드 내용(cardSpec), 알림 말(text), 준비 여부(ready)도 둔다. 단계 끝 처리·카드·기록·계획 화면이 이 표를 읽는다.
-// key는 그 단계 모듈의 열쇠(src/stages.js registerStage)이자 HUD 사건 딱지(ev4~ev6)·저장 칸(mods[key])의 이름이다
+// 4단계는 카드 내용(cardSpec), 알림 말(text), 준비 여부(ready)도 둔다. 단계 끝 처리·카드·기록·계획 화면이 이 표를 읽는다.
+// key는 그 단계 모듈의 열쇠(src/stages.js registerStage)이자 저장 칸(mods[key])의 이름이다. HUD 사건 딱지는 ev<단계 번호>다
 export const STAGES = [
   { n: 1, key: 'camp', name: '참치 캠프', fest: '참치 축제', finale: 'festival', door: null, bestKey: null, card: 'finale', rumor: '소문이 바닷가 마을까지 퍼졌어요', timeStat: 'festTime', post: '축제', first: null },
   { n: 2, key: 'market', name: '부두 시장', fest: '참치 박람회', finale: 'expo', door: 'market', bestKey: 'tuna-camp-best-v5', card: 'finale2', rumor: '소문이 섬나라 임금님 귀에 들어갔어요', timeStat: 'expoTime', post: '박람회', first: null },
-  { n: 3, key: 'kingdom', name: '참치 왕국', fest: '대관식', finale: 'coronation', door: 'kingdom', bestKey: 'tuna-camp-best3-v1', card: 'finale3', rumor: '참치 왕 즉위 파티 소문에 이웃 마을이 몰려와요', timeStat: 'coroTime', post: '참치 왕', first: null },
-  { n: 4, key: 'party', name: '참치 파티', fest: '왕의 파티', finale: 'kingparty', door: 'partygate', bestKey: 'tuna-camp-best4-v2', card: 'finale4', rumor: '파티 소문이 바다 건너 마을들에 닿았어요', timeStat: 'time4', post: '왕의 파티', first: TEXT_PARTY.first, cardSpec: CARD_PARTY, text: TEXT_PARTY, ready: PARTY_READY },
-  { n: 5, key: 'nation', name: '참치 나라', fest: '참치 나라의 날', finale: 'nationday', door: 'nationgate', bestKey: 'tuna-camp-best5-v2', card: 'finale5', rumor: '온 나라가 페스티벌을 기다려요', timeStat: 'time5', post: '나라의 날', first: TEXT_NATION.first, cardSpec: CARD_NATION, text: TEXT_NATION, ready: PARTY_READY && NATION_READY },
-  { n: 6, key: 'fest', name: '참치 페스티벌', fest: '대연회', finale: 'banquet', door: 'festgate', bestKey: 'tuna-camp-best6-v1', card: 'finale6', rumor: `작은 캠프가 ${GAME_NAME}가 됐어요`, timeStat: 'time6', post: '대연회', first: TEXT_FEST.first, cardSpec: CARD_FEST, text: TEXT_FEST, ready: PARTY_READY && NATION_READY && FEST_READY },
+  { n: 3, key: 'kingdom', name: '참치 왕국', fest: '대관식', finale: 'coronation', door: 'kingdom', bestKey: 'tuna-camp-best3-v1', card: 'finale3', rumor: '바다 저편에서 커다란 친구가 부르고 있어요', timeStat: 'coroTime', post: '참치 왕', first: null },
+  { n: 4, key: 'land', name: GAME_NAME, fest: '개장의 밤', finale: 'grandnight', door: 'seagate', bestKey: 'tuna-camp-best4-v3', card: 'finale4', rumor: `작은 캠프가 ${GAME_NAME}가 됐어요`, timeStat: 'landTime', post: '개장의 밤', first: TEXT_LAND.first, cardSpec: CARD_LAND, text: TEXT_LAND, ready: true },
 ];
-// 옛 저장(규칙 6 이하)의 4·5단계 해금과 강화다. 그 저장은 3단계 끝으로 접고 낸 돈을 돌려준다(game.restore).
-// 고래 감개(whalewinch)는 지금 단계와 id가 겹쳐도 그 저장의 4·5단계에 산 몫을 돌려준다. 금빛 작살대(launcher)·금빛 다리(goldbridge)는 6단계에서 없앤 id(RETIRED_FEST)와도
-// 겹친다: 규칙 6 이하 저장은 이 표(foldOld45)가 먼저 돌려주고 id를 지우므로 ECON.retired가 다시 돌려주지 않는다(한 번만).
-export const OLD_STAGE45 = {
-  ids: ['feastgate', 'onimold', 'bigport', 'snack', 'bigstand', 'whalewinch', 'omaster', 'twingrill', 'bigsushi', 'oserver', 'bigpot', 'bigbasket', 'jcart', 'mayo', 'bigdiner', 'bigtable', 'bigfeast',
-    'nursegate', 'feedtub', 'releasegate', 'pearltill', 'pondkeeper', 'goldbridge', 'greet', 'launcher', 'eggnet', 'pearlport', 'goldlight', 'eggworker', 'pearlsushi', 'slide', 'pearlstand', 'pearldiner', 'farewell'],
-  // 해금에 낸 돈을 돌려줄 때 이 표의 값을 쓴다. 그 저장이 낸 값이라 바꾸지 않는다.
-  costs: { feastgate: 430000, onimold: 260000, bigport: 370000, snack: 430000, bigstand: 580000, whalewinch: 500000, omaster: 600000, twingrill: 990000, bigsushi: 800000, oserver: 780000, bigpot: 710000, bigbasket: 710000, jcart: 1050000, mayo: 1990000, bigdiner: 570000, bigtable: 1420000, bigfeast: 1560000,
-    nursegate: 2690000, feedtub: 1560000, releasegate: 1820000, pearltill: 2110000, pondkeeper: 2360000, goldbridge: 2360000, greet: 4600000, launcher: 1190000, eggnet: 2750000, pearlport: 2600000, goldlight: 2040000, eggworker: 2750000, pearlsushi: 3100000, slide: 2960000, pearlstand: 1300000, pearldiner: 2200000, farewell: 5400000 },
-  // 강화에 낸 돈은 이 줄의 값 배율(costMult, costFrom 1)로 trackCost에서 다시 센다.
-  tracks: { onigiri: { costMult: 50, costFrom: 1 }, pearl: { costMult: 200, costFrom: 1 } },
-  // 그 저장의 끝 시각 통계(feastTime·farewellTime)와 이 기기 기록 열쇠: 읽기만 하고 계획 화면·카드에 쓰지 않는다.
-  timeStats: ['feastTime', 'farewellTime'],
-  bestKeys: ['tuna-camp-best4-v1', 'tuna-camp-best5-v1'],
-};
+// 가장 뒤 단계의 문: 이것을 사면 판이 '늦은 단계'다(game.isLate)
+export const LATE_DOOR = STAGES[STAGES.length - 1].door;
 // 단계 n의 끝 마디(LAST_STEP[n])와 그 단계 해금 묶음(STAGE_IDS[n]). 단계 n은 앞 단계 끝 마디 뒤 ~ 자기 끝 마디
 export const LAST_STEP = Object.fromEntries(STAGES.map((s) => [s.n, UNLOCKS.find((u) => u.id === s.finale).step]));
 export const STAGE_IDS = Object.fromEntries(STAGES.map((s) => [s.n, new Set(UNLOCKS.filter((u) => u.step > (LAST_STEP[s.n - 1] || 0) && u.step <= LAST_STEP[s.n]).map((u) => u.id))]));
@@ -774,7 +738,7 @@ const STAGE_OF = new Map(STAGES.flatMap((s) => [...STAGE_IDS[s.n]].map((id) => [
 export const stageOf = (id) => STAGE_OF.get(id) || 0;
 // 단계 끝 해금 id → 단계 표 줄
 export const STAGE_BY_FINALE = Object.fromEntries(STAGES.map((s) => [s.finale, s]));
-// 단계가 다 지어졌나(1~3단계는 늘, 4~6단계는 조각 파일의 READY). 준비 안 된 단계는 문 패드·알림·목표·계획 화면 줄이 뜨지 않는다
+// 단계가 다 지어졌나(1~3단계는 늘, 4단계는 표의 ready). 준비 안 된 단계는 문 패드·알림·목표·계획 화면 줄이 뜨지 않는다
 export const STAGE_READY = Object.fromEntries(STAGES.map((s) => [s.n, s.ready !== false]));
 // 해금 id의 단계가 준비됐나(모르는 id는 준비된 것으로)
 export const stageReadyOf = (id) => {
@@ -799,10 +763,8 @@ export const RECOMMEND = [
   'kingdom', 'sardine', 'pen', 'omakase', 'royalport', 'dogsled', 'cutter', 'pen2', 'royal', 'boat', 'royalsushi', 'goldnet',
   'goldpen', 'royalstand', 'plasma', 'feeder', 'palace', 'royaldiner',
   'coronation',
-  // 4·5·6단계(조각 파일)
-  ...RECOMMEND_PARTY,
-  ...RECOMMEND_NATION,
-  ...RECOMMEND_FEST,
+  // 4단계(조각 파일)
+  ...RECOMMEND_LAND,
 ];
 // core6.js의 해금은 정한 해금 바로 뒤에 권한다(나눔 일꾼은 3번 레이저, 캠프 조 승진은 포장대, 시장 조 승진은 가두리 1호 뒤).
 for (const [id, after] of Object.entries(RECOMMEND_CORE6)) {
@@ -834,20 +796,16 @@ export const MASTERY = {
   tracks: [
     // costMult는 costFrom 단계부터 붙는 값 배율이다. 요리마다 팔리는 양이 달라 줄마다 배율을 둔다.
     // 박람회 조건인 강화 6단계를 세 줄에서 Lv.2씩 채우는 값은 바탕 사다리 그대로다.
-    { id: 'gui', retireAt: 'partygate', name: '구이 강화', dish: '구이', unit: '한 판', kind: 'gui', icon: 'gui', desc: '구이 값을 더 받아요', pad: [0.88, 11.2], when: ['market', 'cook'], crest: [-2.6, 2.3, 10.45], dwell: 1.0, costMult: 0.6, costFrom: 3 },
-    // 4~6단계에서 덮밥 강화를 Lv.4에서 Lv.5로 올릴 때 늘어나는 매출에 맞춰 costLate로 값을 더 곱한다.
+    { id: 'gui', name: '구이 강화', dish: '구이', unit: '한 판', kind: 'gui', icon: 'gui', desc: '구이 값을 더 받아요', pad: [0.88, 11.2], when: ['market', 'cook'], crest: [-2.6, 2.3, 10.45], dwell: 1.0, costMult: 0.6, costFrom: 3 },
+    // 뒤 단계에서 덮밥 강화를 Lv.4에서 Lv.5로 올릴 때 늘어나는 매출에 맞춰 costLate로 값을 더 곱한다.
     // 박람회·대관식 조건을 가장 싸게 채우는 길은 Lv.4까지라 이 배율이 붙지 않는다.
     // 덮밥 강화 단계마다 값과 팁이 오르고 솥이 빨라진다. 받침·선반·창구가 넓어지고 보통 손님이 덮밥을 더 사는 확률도 오른다(ECON.core.don, kitchen.js).
-    { id: 'don', retireAt: 'partygate', name: '덮밥 강화', dish: '덮밥', unit: '한 그릇', kind: 'jeon', icon: 'pot', desc: '값·팁이 오르고 솥이 빨라지고 선반이 넓어져요', pad: [-8.8, 13.05], when: ['market', 'pot'], crest: [-6.7, 1.75, 11.2], costMult: 0.6, costFrom: 3, costLate: [5, 3] },
+    { id: 'don', name: '덮밥 강화', dish: '덮밥', unit: '한 그릇', kind: 'jeon', icon: 'pot', desc: '값·팁이 오르고 솥이 빨라지고 선반이 넓어져요', pad: [-8.8, 13.05], when: ['market', 'pot'], crest: [-6.7, 1.75, 11.2], costMult: 0.6, costFrom: 3, costLate: [5, 3] },
     // 초밥 강화는 한 접시 값에 따라 단계마다 늘어나는 매출을 고려해 costMult를 둔다.
-    { id: 'sushi', retireAt: 'partygate', name: '초밥 강화', dish: '초밥', unit: '한 접시', kind: 'sushi', icon: 'sushi', desc: '초밥 값을 더 받아요', pad: [25.0, -6.6], when: ['chef'], crest: [29.48, 2.62, -5.2], costMult: 1.3, costFrom: 3 },
+    { id: 'sushi', name: '초밥 강화', dish: '초밥', unit: '한 접시', kind: 'sushi', icon: 'sushi', desc: '초밥 값을 더 받아요', pad: [25.0, -6.6], when: ['chef'], crest: [29.48, 2.62, -5.2], costMult: 1.3, costFrom: 3 },
     // 대뱃살 강화는 대뱃살 바 뒤에 광장 동쪽(다리 어귀 남쪽, 가두리 2호 패드 북쪽)에 뜬다. 대뱃살은 팔리는 양이 많아 costMult를 높게 둔다.
     // 3단계 동안 대뱃살 매출이 늘어나는 만큼 높은 단계는 costLate로 값을 더 곱한다.
-    { id: 'otoro', retireAt: 'nationgate', name: '대뱃살 강화', dish: '대뱃살', unit: '한 접시', kind: 'otoro', icon: 'otoro', desc: '대뱃살 값을 더 받아요', pad: [-25.2, 1.0], when: ['omakase'], crest: [-32.2, 2.4, 2.2], costMult: 3.5, costFrom: 1, costLate: [2, 2] },
-    // 4·5·6단계(조각 파일): 모둠 강화(moduum)·고래 강화(whale)·코스 강화(course)
-    ...MASTERY_PARTY,
-    ...MASTERY_NATION,
-    ...MASTERY_FEST,
+    { id: 'otoro', name: '대뱃살 강화', dish: '대뱃살', unit: '한 접시', kind: 'otoro', icon: 'otoro', desc: '대뱃살 값을 더 받아요', pad: [-25.2, 1.0], when: ['omakase'], crest: [-32.2, 2.4, 2.2], costMult: 3.5, costFrom: 1, costLate: [2, 2] },
   ],
 };
 
@@ -863,11 +821,10 @@ export function masteryCost(n) {
 }
 
 // 줄 track의 n번째 단계 값: 바탕 사다리(masteryCost)에 그 줄의 값 배율(costFrom 단계부터 costMult)을 곱해 세 자리로 맞춘다.
-// 배율이 없는 단계는 바탕 사다리 그대로다. 새 줄(4~6단계)은 그 요리가 처음 팔리는 양에 맞춰 배율을 정한다.
+// 배율이 없는 단계는 바탕 사다리 그대로다. 새 줄은 그 요리가 처음 팔리는 양에 맞춰 배율을 정한다.
 // Lv.1 값은 처음 매출로 4~6분에 걸쳐 벌 수 있게 잡는다.
 export function trackCost(track, n, late = true) {
   const k = Math.max(1, Math.floor(n) || 1);
-  if (track?.costs) return track.costs[Math.min(k, track.costs.length) - 1];
   const base = masteryCost(n);
   // 박람회 전(late=false)에는 costMult를 적용하지 않아 박람회에 필요한 낮은 강화 단계가 바탕 사다리 값이다.
   let m = late && track && track.costMult && k >= (track.costFrom || 1) ? track.costMult : 1;

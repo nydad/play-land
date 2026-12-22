@@ -41,9 +41,9 @@ export class People {
   constructor(scene, { mobile = false } = {}) {
     this.batches = {
       player: new SurvivorBatch(scene, 'player', 1),
-      // 1~6단계 일꾼 몫에 여유를 둔다. 용량만큼 버퍼를 잡고 실제 인원만 그린다. 넘치면 add가 예외를 던진다.
+      // 모든 단계의 일꾼 몫에 여유를 둔다. 용량만큼 버퍼를 잡고 실제 인원만 그린다. 넘치면 add가 예외를 던진다.
       staff: new SurvivorBatch(scene, 'beanie', 18),
-      // 1~6단계 요리사와 장인 몫에 여유를 둔다. 모자·앞치마·뒤집개가 달린 변형도 같은 재질을 써 셰이더를 다시 컴파일하지 않는다.
+      // 모든 단계의 요리사와 장인 몫에 여유를 둔다. 모자·앞치마·뒤집개가 달린 변형도 같은 재질을 써 셰이더를 다시 컴파일하지 않는다.
       cook: new SurvivorBatch(scene, 'cook', 8),
       // 1~3단계에 줄을 서거나 떠나는 손님과 왕실 행차의 왕, 주문 썰매 짐꾼이 함께 쓸 자리를 잡는다.
       civ: new SurvivorBatch(scene, 'beanie', 100, { detail: 0.6 }),

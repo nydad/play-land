@@ -7,8 +7,6 @@
 import { HARPOONS, ECON, LAYOUT, UNLOCKS, MARKET, HARBOR, KINGDOM, RECOMMEND, zoneCenter, islandOn, inZone, stageOf } from './config.js';
 // 정해 둔 해금은 짝이 되는 해금 바로 뒤에 산다(나눔 일꾼 ← 3번 레이저, 캠프 조 승진 ← 항구 크레인, 시장 조 승진 ← 가두리 1호). 순수 자료 조각이라 바로 부른다
 import { RECOMMEND_CORE6 } from './config/core6.js';
-// 4~6단계 사건 감독 이름(partyTime·fleet·tasting) → 단계 모듈 열쇠: 사건 중에 든 물건이 그 사건이 바라는 것인지 묻는다(urgentKind)
-import { EVENT_DIRECTORS } from './stages.js';
 import { NavGrid } from './navgrid.js';
 
 const MODES = ['full', 'lazy', 'idle'];
@@ -30,8 +28,6 @@ const at = ([x, z], why) => ({ x, z, why });
 const COMBO_SHIP_T = 20;
 // 덮밥 강화: 한 단계 더 올린 몫(mastery.gainPerMin, 최근 3분 판매)으로 이만큼(분) 안에 본전이면 해금 패드보다 먼저 산다.
 const DON_PAYBACK = 3;
-// 모둠 접시대(4단계)의 초밥 칸이 이만큼 아래면 봇이 초밥 바 재료를 댄다(lateSupply)
-const SUSHI_LOW = 8;
 // 막힌 틈 쪽 칸을 막아 두는 초(NavGrid.banToward)
 const BAN_T = 30;
 
@@ -130,15 +126,6 @@ export class Autopilot {
   // 박람회 뒤에는 대관식의 강화 단계 합도 같은 방식으로 맞춘다
   masteryNext() {
     const g = this.game;
-    // 끝 조건 'xxxLv'(4~6단계: 그 단계 강화 줄 하나의 단계)가 모자라면 그 줄의 패드를 먼저(끝 패드가 떠 있을 때만, 조건만큼만).
-    // 1~3단계 강화 줄(gui·jeon·sushi …)은 이런 조건이 없어 건너뛴다
-    for (const p of g.mastery.pads) {
-      if (!p.visible) continue;
-      const key = p.track.id + 'Lv';
-      const lid = g.needGoalId(key);
-      const lfin = lid ? g.padById.get(lid) : null;
-      if (lfin && lfin.visible && p.level < g.needsOf(lid)[key]) return p;
-    }
     const fid = g.needGoalId('mastery');
     const fin = fid ? g.padById.get(fid) : null;
     const need = g.mastery.expoNeed();
@@ -146,19 +133,14 @@ export class Autopilot {
     return g.mastery.cheapest();
   }
 
-  // 4~6단계 모듈의 봇 할 일(단계 계약 botIntents(bot, phase, kind, full, O) → { x, z, why, hint? } | null).
-  // phase: 'urgent' 사건, 'carry' 든 것을 어디로, 'work' 손일. 지어진 차례(4 → 5 → 6)로 첫 답 하나
+  // 4단계 모듈의 봇 할 일(단계 계약 botIntents(bot, phase, kind, full, O) → { x, z, why, hint? } | null).
+  // phase: 'urgent' 사건, 'carry' 든 것을 어디로, 'work' 손일. 지어진 차례로 첫 답 하나
   modJob(phase, kind, full, O) {
     for (const m of this.game.modList()) {
       const j = m.botIntents(this, phase, kind, full, O);
       if (j) return j;
     }
     return null;
-  }
-
-  // 4~6단계 판인가(단계 모듈이 하나라도 지어졌다: 4단계 문 뒤)
-  late() {
-    return this.game.modList().length > 0;
   }
 
   // 해금 패드 후보(남은 값이 적은 순). 순서(route)가 있으면 그 순서에서 아직 안 산 첫 해금 하나뿐이다.
@@ -185,7 +167,7 @@ export class Autopilot {
       return !!q && q.visible && !q.done;
     };
     const list = g.pads.filter((pd) => open(pd) && !later(pd)).sort((a, b) => (after(b) ? 1 : 0) - (after(a) ? 1 : 0) || a.remaining - b.remaining);
-    // 4~6단계 해금은 추천 차례(RECOMMEND: 바닥의 '추천' 띠와 같다)대로 하나씩 산다: 뜬 것 가운데 차례가 가장
+    // 4단계 해금은 추천 차례(RECOMMEND: 바닥의 '추천' 띠와 같다)대로 하나씩 산다: 뜬 것 가운데 차례가 가장
     // 앞선 하나만 후보다(돈이 모자라도 더 싼 뒤 차례를 먼저 사지 않는다). 1~3단계 해금은 가장 싼 것부터
     const late = list.filter((pd) => stageOf(pd.def.id) >= 4);
     if (!late.length) return list;
@@ -272,7 +254,7 @@ export class Autopilot {
 
   // ── 섞어 싣기(화물 썰매·쾌속 썰매) ──
   // 든 종류 가운데 지금 내려놓으러 갈 종류(lead)를 고르고 그 의도를 this.intent에 둔다. 한 종류뿐이면 그 종류. 여럿이면 큰 사건이 바라는 것
-  // (파티 타임·손님 배·시식회가 바라는 물건)부터, 아니면 스테이크 말고 내려놓을 곳이 가장 가까운 종류(같으면 위 줄), 그런 것이 없으면 스테이크.
+  // (4단계 모듈의 사건이 바라는 물건)부터, 아니면 스테이크 말고 내려놓을 곳이 가장 가까운 종류(같으면 위 줄), 그런 것이 없으면 스테이크.
   // 스테이크를 뒤로 미는 까닭: decide에서 스테이크 배달은 돈다발 줍기 뒤라, 스테이크가 앞서면 같이 든 덮밥을 내려놓지 못한다.
   // 갈 곳이 없는 종류뿐이면 맨 위 종류
   leadIn(K, O, full) {
@@ -292,33 +274,10 @@ export class Autopilot {
   urgentKind() {
     const g = this.game;
     const c = g.player.carry;
-    // 4~6단계 모듈의 급한 물건(사건 중에 든 그 단계 물건: 모듈 urgentKind(carry) → 종류 | null). 고리가 없는 모듈은 그 모듈의 사건 감독
-    // (EVENT_DIRECTORS: partyTime·fleet·tasting)이 와 있는 동안 든 종류 가운데 감독이 바라는 것(wants(kind)), 감독에 wants가 없으면
-    // 그 종류를 든 채 모듈의 'urgent' 할 일이 있는 것(위 줄부터)
+    // 4단계 모듈의 급한 물건(사건 중에 든 것 가운데 그 사건이 바라는 종류: 모듈 urgentKind(carry) → 종류 | null)
     for (const m of g.modList()) {
-      const k = m.urgentKind ? m.urgentKind(c) : this.eventKind(m, c);
+      const k = m.urgentKind ? m.urgentKind(c) : null;
       if (k) return k;
-    }
-    return null;
-  }
-
-  // 모듈 m의 사건이 와 있는 동안 든 종류 가운데 그 사건이 바라는 것(없으면 null). 판단을 바꾸지 않게 의도·집기는 되돌린다
-  eventKind(m, c) {
-    for (const [name, key] of Object.entries(EVENT_DIRECTORS)) {
-      const D = m[name];
-      if (!D || !D.live || this.game.mods[key] !== m) continue;
-      const runs = c.runs();
-      for (let i = runs.length - 1; i >= 0; i--) {
-        const k = runs[i][0];
-        if (typeof D.wants === 'function') {
-          if (D.wants(k)) return k;
-          continue;
-        }
-        const save = [this.intent, this.pick];
-        const j = m.botIntents(this, 'urgent', k, true, null);
-        [this.intent, this.pick] = save;
-        if (j) return k;
-      }
     }
     return null;
   }
@@ -343,7 +302,7 @@ export class Autopilot {
   }
 
   // 그 종류만 들었다면 내려놓으러 갈 자리([x, z], 없으면 null: 아직 더 모으는 중이거나 받을 곳이 없다). 아래 decide의 2·2-2·3과 같은 차례를
-  // 짧게 옮긴 것이다(내려놓을 종류를 고르는 데만 쓴다. 실제 길은 decide가 그 종류로 다시 정한다). 4~6단계 물건은 모듈이 답한다
+  // 짧게 옮긴 것이다(내려놓을 종류를 고르는 데만 쓴다. 실제 길은 decide가 그 종류로 다시 정한다). 모듈이 더한 물건은 모듈이 답한다
   dropSpot(k, K, O, full) {
     const g = this.game;
     const c = g.player.carry;
@@ -514,7 +473,7 @@ export class Autopilot {
   }
 
   // 이번에 손에 들고 갈 개수(그 종류의 수): 받을 곳의 빈자리만큼(주문은 남은 수만큼). 그 종류만 들었을 때
-  // 들 수 있는 수는 품 한도를 그 종류의 칸 수로 나눈 몫이다. 4~6단계 모듈의 pickWant는 품 한도를 받아 제 의도(pk.intent)만 답한다
+  // 들 수 있는 수는 품 한도를 그 종류의 칸 수로 나눈 몫이다. 4단계 모듈의 pickWant는 품 한도를 받아 제 의도(pk.intent)만 답한다
   pickWant(pk, K, O) {
     const c = this.game.player.carry;
     const slots = c.capacity;
@@ -524,8 +483,6 @@ export class Autopilot {
       if (v !== undefined) return v;
     }
     switch (pk.intent) {
-      case 'royal':
-        return Math.min(cap, this.game.kingdom?.royal?.owed(pk.kind) || 0);
       case 'order':
         return O ? Math.min(cap, O.left(pk.kind)) : 0;
       case 'grill':
@@ -550,11 +507,6 @@ export class Autopilot {
       // 깔판(시장 조 승진)이 이미 맡은 몫은 빼고(항구 crateWant: 같은 상자를 두 번 나르지 않게)
       case 'ship':
         return Math.min(cap, this.crateWant());
-      // 5단계 손님 배(fleetGather): 배 셋이 그 종류를 더 바라는 만큼(든 것 포함)
-      case 'fleet': {
-        const fn = this.fleetNeed();
-        return fn ? Math.min(cap, c.countOf(pk.kind) + (fn.need[pk.kind] || 0)) : 0;
-      }
       // 3단계 가두리 먹이: 먹이 칸 빈자리를 다 합친 만큼(정어리 상자에서는 그보다 더 집히지 않는다: SardineBox canTake)
       case 'feed': {
         const KD = this.game.kingdom;
@@ -635,112 +587,6 @@ export class Autopilot {
     return null;
   }
 
-  // 그 종류를 집을 가장 가까운 곳(game.sources: 더미·꺼내는 칸·선반, 단계 모듈이 등록한 것까지). min개 넘게 있는 곳만
-  sourceOf(k, min = 1) {
-    const g = this.game;
-    const p = g.player;
-    let best = null;
-    let bd = Infinity;
-    for (const s of g.sources) {
-      const sk = s.kind || (s.stack && s.stack.kind);
-      if (sk !== k || !s.stack || !s.stand || s.stack.count < min || (s.canTake && !s.canTake())) continue;
-      const d = Math.hypot(s.stand[0] - p.x, s.stand[1] - p.z);
-      if (d < bd) {
-        bd = d;
-        best = s;
-      }
-    }
-    return best;
-  }
-
-  // 바다 건너 손님 배(5단계 사건 'fleet')가 예고·머무는 동안 모자란 것(배 셋 주문 − 실은 것 − 든 것)
-  fleetNeed() {
-    const NA = this.game.mods && this.game.mods.nation;
-    const F = NA && NA.fleet;
-    if (!F || !F.live || !Array.isArray(F.ships)) return null;
-    const c = this.game.player.carry;
-    const need = {};
-    for (const s of F.ships) for (const k in s.order || {}) need[k] = (need[k] || 0) + Math.max(0, (s.order[k] || 0) - ((s.got && s.got[k]) || 0));
-    for (const k in need) need[k] = Math.max(0, need[k] - c.countOf(k));
-    return { F, need };
-  }
-
-  // 손님 배: 한 종류씩 먼 부두를 오가면 머무는 동안 다 채우기 어렵다. 예고가 시작되면
-  // 모자란 종류를 품이 허락하는 만큼 한 길에 모은다(gather) → 다 모았거나 더 집을 곳이 없으면 그 종류의 배 싣는 칸(배마다 따로: Fleet.loadSpot)에 선다
-  fleetGather() {
-    const fn = this.fleetNeed();
-    if (!fn) return null;
-    const { F, need } = fn;
-    if (typeof F.loadSpot !== 'function') return null;
-    const wants = (k) => F.ships.some((sh) => ((sh.order && sh.order[k]) || 0) > ((sh.got && sh.got[k]) || 0));
-    // 고래 스테이크가 꺼내는 칸에 모자라면 먼저 화덕을 돌린다(요리사 전 손일: 나라 모듈 ovenPrep)
-    const NA = this.game.mods && this.game.mods.nation;
-    const prep = need.whalesteak > 0 && NA && NA.ovenPrep ? NA.ovenPrep(this, need.whalesteak) : null;
-    if (prep) return prep;
-    // 시간이 넉넉하면 더 모은다: 예고 동안, 머무는 동안은 든 것이 없으면 남은 시간이 25초 넘을 때, 든 것이 있으면 처음 20초만(그 뒤는 싣고 다시 온다)
-    const more = (have) => F.state === 'warn' || F.tLeft > (have ? F.cfg.dur - 20 : 25);
-    return this.gather({ need, wants, stand: (k) => F.loadSpot(k), more, intent: 'fleet', pickWhy: 'fleetPick', why: 'nFleet' });
-  }
-
-  // 여러 종류를 한 길에 모아 싣기(손님 배): need 종류마다 더 모을 수, wants(k) 받는 곳이 아직 그 종류를 바라나, stand(k) 그 종류의 싣는 칸,
-  // more(have) 더 모아도 되나(have: 바라는 것을 이미 들었다), intent 집는 의도(pickWant가 멈출 수). 집는 곳은 sourceOf.
-  // 집던 것은 마저 집고, 더 집을 수 있으면 이번에 가장 많이 실을 종류를 고른다. 더 집지 않고 바라는 것을 들고 있으면 든 종류의 싣는 칸으로 간다
-  gather({ need, wants, stand, more, intent, pickWhy, why }) {
-    const g = this.game;
-    const c = g.player.carry;
-    if (this.pick && this.pick.intent === intent) {
-      const j = this.continuePick(c.count ? c.kind : null, g.kitchen, null);
-      if (j) return j;
-    }
-    let held = null;
-    let mine = 0;
-    let total = 0;
-    for (const k of Object.keys(need)) {
-      total += need[k] || 0;
-      if (c.countOf(k) > 0 && wants(k)) {
-        if (!held) held = k;
-        mine += c.countOf(k);
-      }
-    }
-    // 품이 상관없는 것(초밥 바에 대려던 스테이크 등)으로 거의 찼으면 먼저 그것을 내려놓게 둔다(null: 아래 차례가 든 것을 나른다). 그대로 모으면
-    // 한 번에 조금씩만 실어 부두를 여러 번 오가게 된다
-    if (!held && c.count - mine > 0 && c.space() < Math.min(total, 8)) return null;
-    if (more(!!held)) {
-      // c.fits(k)를 통과한 종류를 c.space()로 셈해 가장 많이 실을 종류를 고른다. 같으면 그 종류의 싣는 칸에서 먼 곳부터 집어 마지막 걸음을 줄인다
-      let best = null;
-      let bn = 0;
-      let bd = -Infinity;
-      for (const k in need) {
-        if (!(need[k] > 0) || !c.fits(k)) continue;
-        const sc = this.sourceOf(k);
-        if (!sc || !sc.stand || !sc.stack || !(sc.stack.count > 0)) continue;
-        const n = Math.min(need[k], sc.stack.count, Math.floor(c.space() / c.slotsOf(k)));
-        const st = stand(k);
-        const d = Math.hypot(sc.stand[0] - st[0], sc.stand[1] - st[1]);
-        if (n > bn || (n === bn && d > bd)) {
-          bn = n;
-          bd = d;
-          best = [k, sc];
-        }
-      }
-      if (best && bn > 0) return this.startPick(intent, best[0], best[1], pickWhy);
-    }
-    if (!held) return null;
-    this.intent = intent;
-    return at(stand(held), why);
-  }
-
-  // 모둠 접시대 초밥 대기(위 2-0b): 접시대 초밥 칸이 SUSHI_LOW 아래이고 초밥 바 재료 칸에 8장 넘게 자리가 있으면 가장 찬 더미에서 초밥 몫(의도 sushi)
-  lateSupply() {
-    const g = this.game;
-    const PT = g.mods && g.mods.party;
-    const T = PT && PT.table;
-    const SB = g.market && g.market.sushi;
-    if (!T || !T.ins || !T.ins.sushi || !SB || T.ins.sushi.count >= SUSHI_LOW || space(SB.in) < 8) return null;
-    const h = this.pickHeap(Math.min(space(SB.in), 12));
-    return h ? this.startPick('sushi', 'steak', h, 'sushiFeed') : null;
-  }
-
   // decide()는 게임을 바꾸지 않는다(가만히 선 사람에게 힌트를 줄 때 game.updateHint도 부른다).
   // 바뀌는 것은 봇 자신의 intent·pick뿐이다
   decide() {
@@ -764,11 +610,8 @@ export class Autopilot {
     }
     const nextCost = pads.length ? pads[0].remaining : Infinity;
     const pile = this.pickPile();
-    const party = g.mods.party;
-    const wave = this.mode === 'full' && party?.partyTime?.live && !g.unlocked.has('kingparty');
-    const waveCash = pile === party?.M?.cash || pile === party?.units?.D?.shop.cfg.cash;
     // 가득 찬 돈다발은 그 계산대를 멈추게 하니, 집으러 가는 길이 아니면 먼저 줍는다
-    if (pile && pile.manualFull && !this.pick && (!wave || waveCash)) return at(zoneCenter(pile.zone), 'cash');
+    if (pile && pile.manualFull && !this.pick) return at(zoneCenter(pile.zone), 'cash');
     let cashTotal = 0;
     for (const cp of g.cashPiles()) cashTotal += cp.total;
     // 든 종류(섞어 싣기 전에는 한 종류: 맨 위). 섞어 실은 품은 아래에서 '지금 내려놓으러 갈 종류'(leadIn)로 바꾼다
@@ -803,33 +646,16 @@ export class Autopilot {
     //    바칠 것이 사슬에 하나도 없으면(카운터·해체대·레일·가두리가 다 비었다) 아래 차례대로 다른 일(섬 손일: 먹이 나르기·그물)을 한다:
     //    일손이 덜 갖춰진 섬에서 그대로 서 있으면 가두리가 굶어 끝내 못 바친다. 요리는 먼저 내려놓는다
     const RY = full && g.kingdom ? g.kingdom.royal : null;
-    if (RY?.live && RY.menu) {
-      const KD = g.kingdom;
-      if (this.pick?.intent === 'royal') {
-        const job = this.continuePick(kind, K, O);
-        if (job) return job;
-      }
-      if (RY.hasLoad()) return at(KD.serveSpot(), 'royal');
-      for (const source of RY.pickupSources()) {
-        if (g.canPick(source.kind) && source.stack.count > 0 && (!source.canTake || source.canTake())) return this.startPick('royal', source.kind, source, 'royal');
-      }
-      if (RY.owed('otoro') > 0 && KD.bar?.shop.stack.count > 0) return at(KD.serveSpot(), 'royal');
-    }
-    if (RY && RY.live && !RY.menu && !dish) {
+    if (RY && RY.live && !dish) {
       const KD = g.kingdom;
       const B = KD.bar;
       const stock = !!B && (!!B.onBoard || B.shop.stack.count > 0 || KD.pens.some((pn) => pn && (!!pn.rail.load || pn.ripe.length > 0 || pn.growing)));
       if (stock) return at(KD.serveSpot(), 'royal');
     }
 
-    // 0-1. 4~6단계 사건(파티 타임·바다 건너 손님 배·임금님 시식회): 모듈이 맡는다(botIntents 'urgent'). 손님 배는 그 앞에서 봇이 한 길에 모아 싣는다
-    if (full) {
-      const fj = this.fleetGather();
-      if (fj) return fj;
-    }
+    // 0-1. 4단계 사건: 모듈이 맡는다(botIntents 'urgent').
     // 사건 할 일이 집기인데(모듈이 startPick을 불렀다) 품에 그 종류 자리가 없으면 버린다: 갈 수는 있어도 못 집고 그 자리에 선다.
-    // 같은 자리를 이어 집을 때도 확인한다(startPick이 같은 집기 객체를 그대로 둔다). 품이 김밥으로 가득 찬 채 파티 썰매 몫을 더 집으러 가면
-    // 꺼내는 칸에 서서 썰매가 떠날 때까지 못 집는다
+    // 같은 자리를 이어 집을 때도 확인한다(startPick이 같은 집기 객체를 그대로 둔다).
     const pickJob = (k) => {
       const save = [this.intent, this.pick, this.picks];
       const j = this.modJob('urgent', k, full, O);
@@ -840,11 +666,9 @@ export class Autopilot {
       return j;
     };
     let urgent = pickJob(kind);
-    // 4~6단계: 사건(시식회·파티 타임)이 와 있는데 든 것이 그 사건과 상관없으면 모듈은 할 일을 안 준다. 그대로 두면 스테이크를 든 채 초밥 바를
-    // 오가느라 사건을 놓칠 수 있어, 빈손일 때의 사건 할 일(임금님 자리 발판·바라는 요리 집기)을 든 채로 한다.
-    // 집는 할 일인데 품에 그 종류 자리가 없으면 버린다(위 pickJob)
-    // 손님 배는 fleetGather 한 길이 맡는다(그 길이 '먼저 든 것을 내려놓으라'고 비워 둔 때에 나라 모듈의 한 종류 집기로 다시 들어가지 않게)
-    if (!urgent && kind && full && c.mixed && this.late() && !this.fleetNeed()) urgent = pickJob(null);
+    // 사건이 와 있는데 든 것이 그 사건과 상관없으면 모듈은 할 일을 안 준다. 그대로 두면 딴 짐을 나르느라 사건을 놓칠 수 있어,
+    // 빈손일 때의 사건 할 일을 든 채로 한다. 집는 할 일인데 품에 그 종류 자리가 없으면 버린다(위 pickJob)
+    if (!urgent && kind && full && c.mixed && g.isLate()) urgent = pickJob(null);
     if (urgent) return urgent;
 
     // 1. 금빛 물결: 그물을 밟으러 간다(스테이크는 들고 가도 된다. 요리는 먼저 내려놓는다).
@@ -877,7 +701,7 @@ export class Autopilot {
       if (add) return add;
     }
 
-    // 1-3. 4~6단계: 든 것은 모듈이 어디로 갈지 맡는다(botIntents 'carry'). 주문 썰매는 4단계 문부터 오지 않는다
+    // 1-3. 4단계: 든 것은 모듈이 어디로 갈지 맡는다(botIntents 'carry')
     const carryJob = kind ? this.modJob('carry', kind, full, O) : null;
     if (carryJob) return carryJob;
 
@@ -900,17 +724,9 @@ export class Autopilot {
       return at(K.stands.counterGui, 'wait');
     }
 
-    // 2-0. 4~6단계 손일(빈손이거나 모듈 물건을 들었을 때): 모듈이 맡는다(botIntents 'work'). 그 단계 벌이의 바탕이라 섬 손일보다 먼저
+    // 2-0. 4단계 손일(빈손이거나 모듈 물건을 들었을 때): 모듈이 맡는다(botIntents 'work'). 그 단계 벌이의 바탕이라 섬 손일보다 먼저
     const work = this.modJob('work', kind, full, O);
     if (work) return work;
-
-    // 2-0b. 4~6단계 재료 대기: 모둠 접시대(4단계)의 초밥이 모자라면 캠프 더미의 스테이크를 초밥 바로 나른다(쪽문 길). 접시대 초밥은 초밥 바
-    //       카운터가 rail.keep접시 넘을 때만 레일로 온다. 초밥 바 재료 칸이 비면 시장 손님 몫도 못 채워 모둠에 갈 초밥이 모자란다.
-    //       모둠 한 판은 초밥 수십 접시 값이라 시장 손님보다 앞선다
-    if (full && this.late() && !kind) {
-      const sup = this.lateSupply();
-      if (sup) return sup;
-    }
 
     // 2-1. 3단계 왕국: 정어리는 가두리 말고 받는 곳이 없다. 빈손이면 섬의 손일(해체·먹이·그물)부터: 3단계 벌이의 바탕이다.
     //      다만 바닥의 돈다발만 주우면 다음 패드를 살 수 있으면 그쪽이 먼저다(섬 손일은 늘 할 거리가 있어서, 이 줄이 없으면
@@ -1050,15 +866,12 @@ export class Autopilot {
       if (full && K && !K.prep && space(K.grill.in) >= 2) return at(K.stands.grillIn, 'grillIn');
       const open = g.tables.filter((t) => t.shop.canAccept());
       if (open.length) return at(open[0].cfg.stand, 'table');
-      // 4~6단계: 판매대가 다 찼으면 초밥 바 재료 칸 → 김밥 말이대 넣는 칸(썰매가 떠나 든 채 남은 스테이크를 들고 서 있지 않게)
-      if (full && this.late()) {
+      // 4단계: 판매대가 다 찼으면 자리가 있는 다른 넣는 칸으로 간다(든 채 'wait'로 서 있지 않게): 초밥 재료 칸 → 포장대 → 그릴
+      if (full && g.isLate()) {
         if (SB && space(SB.in) > 0) {
           this.intent = 'sushi';
           return at(MARKET.sushi.inStand, 'sushiIn');
         }
-        const R = g.mods && g.mods.party && g.mods.party.roller;
-        if (R && R.sink && R.sink.canAccept('steak')) return at(R.sink.stand, 'partyRoll');
-        // 통조림 공장 쟁반 · 그릴 넣는 칸(주방 보조가 있어도 자리가 있으면): 든 채 'wait'로 서 있지 않게
         if (PK && space(PK.in) > 0) {
           this.intent = 'pack';
           return at(HARBOR.packer.inStand, 'packIn');
@@ -1179,7 +992,7 @@ export class Autopilot {
         st.n = 0;
         this.nav.t = 0;
         this.pathT = 0;
-        // 4~6단계: 같은 자리에서 두 번 내리 막혔으면(격자 길은 있는데 몸이 못 지나가는 틈: ㄷ 북동 모서리 등) 가려던 쪽 칸을 BAN_T초 막고
+        // 4단계: 같은 자리에서 두 번 내리 막혔으면(격자 길은 있는데 몸이 못 지나가는 틈: ㄷ 북동 모서리 등) 가려던 쪽 칸을 BAN_T초 막고
         // 다른 길을 찾아 같은 틈에서 다시 막히지 않게 한다
         if (this.nav.late) {
           st.hits = Math.hypot(p.x - st.hx, p.z - st.hz) < 0.3 ? st.hits + 1 : 1;

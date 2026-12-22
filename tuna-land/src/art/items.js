@@ -102,7 +102,7 @@ function steakTexture(gold) {
   return t;
 }
 
-export function steakGeometry() {
+function steakGeometry() {
   const geo = new THREE.ExtrudeGeometry(steakShape(), {
     depth: DEPTH,
     bevelEnabled: true,

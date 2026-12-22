@@ -43,7 +43,7 @@ const KG = (g) => g.kingdom || {};
 // 부풀릴 물체(그림만 얹힌 뿌리: 레이저 몸·꼬치 화로·가두리 그물). 로봇팔·그물 윈치처럼 뿌리의 행렬이 판(집게 끝 자리 등)에 쓰이는 물체는
 // 부풀리지 않는다: 띠가 대신 펼쳐지거나 한 번 부푼다(upgradelook.js syncSpeed)
 const lasers = (g) => g.lines.map((l) => l && l.laser && l.laser.root);
-// 4~6단계 모듈(party·nation·fest)은 제 해금의 연출 칸을 모듈 showoff(id)로 준다(modShow).
+// 4단계 모듈(land)은 제 해금의 연출 칸을 모듈 showoff(id)로 준다(modShow).
 // 해금 id → { cat, at(g): 좋아진 물건(Object3D·{root}·{md}·{model}·{x, z}) 목록, text(g): 글 한 줄 또는 [줄, 작은 줄], h: 글 높이,
 // breath(g): 제자리 업그레이드라 한 번 부풀 물체들(그림만 얹힌 뿌리), r: 고리 크기 }. 없는 해금은 패드 자리에 흰 고리만(새 설비는 튀어나오며 이미 말한다)
 const SHOW = {
@@ -112,14 +112,6 @@ const SHOW = {
   feeder: { cat: 'help', at: (g) => [KG(g).feeder], text: () => `정어리 ${ECON.kingdom.feeder.carry}마리씩` },
   goldpen: { cat: 'speed', at: (g) => (KG(g).pens || []).map((p) => p && p.model), text: () => [`자라기 ${x(ECON.kingdom.goldpen.growMult)}`, `황금 ${pct(ECON.kingdom.goldpen.goldChance)}`], h: 2.2, breath: (g) => (KG(g).pens || []).map((p) => p && p.model) },
   royaldiner: { cat: 'tier', at: (g) => supplyMarks(g, 'royaldiner'), text: () => [`구이·덮밥 ${x(ECON.kingdom.supply.diner)}`, '돈은 저절로'], h: 1.0 },
-  // ── 4~6단계: 공용 표에 둔 해금(나머지는 모듈 showoff(id)가 준다: modShow) ──
-  // 5단계 고래 감개(whale.js가 짓는다): 밧줄이 덜 들고 더 세게 당기며, 고래고기가 rope배
-  whalewinch: {
-    cat: 'speed',
-    at: (g) => [(g.whale && g.whale.winch) || { x: ECON.whale.winch[0], z: ECON.whale.winch[1] }],
-    text: () => [`밧줄 ${ECON.whale.hooks} → ${ECON.whale.hooksWinch}개 · 당기기 ${x(ECON.whale.tug.winchMult)}`, `고래고기 ${x(ECON.nation.whaleMeat.rope)}`],
-    h: 2.0,
-  },
 };
 
 function supplyMarks(g, id) {
@@ -270,7 +262,7 @@ export class Showoff {
       const [cx, ch, cz] = track.crest;
       const calm = !!g.reduceMotion;
       g.ripples.spawn(cx, cz, CAT.lv.r, calm ? 1.2 : 0.9, DECK_Y + 0.045, CAT.lv.ring, !calm);
-      // 4~6단계 줄은 모듈이 제 문턱 말(levelLook(track, lv))을 줄 수 있다(모둠: Lv.2 파 참치 곁들임 등)
+      // 모듈이 더한 줄은 모듈이 제 문턱 말(levelLook(track, lv))을 줄 수 있다
       const mod = trackMod(g, track);
       const look = (mod && mod.levelLook ? mod.levelLook(track.id, lv) : null) || LV_LOOK[lv] || '';
       const line = `${track.dish} $${before.toLocaleString('en-US')} → $${after.toLocaleString('en-US')}`;
@@ -306,7 +298,7 @@ export class Showoff {
 
 // 강화 단계마다 모양 문턱(art/dishes.js: Lv.1 그 요리의 특별 색, Lv.3 금테, Lv.5 금박)
 const LV_LOOK = { 1: '모양이 바뀌었어요', 3: '금테를 둘렀어요', 5: '금박을 얹었어요' };
-// 강화 줄의 단계 모듈(4~6단계 줄: when 해금을 맡는 모듈) | null
+// 강화 줄의 단계 모듈(when 해금을 맡는 모듈) | null
 function trackMod(g, track) {
   try {
     return g.modFor && track.when && track.when.length ? g.modFor(track.when[0]) : null;
@@ -315,7 +307,7 @@ function trackMod(g, track) {
   }
 }
 
-// 4~6단계 모듈이 제 해금의 연출 칸을 줄 수 있다(mod.showoff(id) → SHOW 한 칸 꼴)
+// 4단계 모듈이 제 해금의 연출 칸을 줄 수 있다(mod.showoff(id) → SHOW 한 칸 꼴)
 function modShow(g, id) {
   const m = g.modFor ? g.modFor(id) : null;
   if (!m || !m.showoff) return null;
@@ -325,13 +317,13 @@ function modShow(g, id) {
     return null;
   }
 }
-// 4~6단계 모양(검사가 불러오기 전후를 견준다): 모듈이 looks()로 제 모양의 작은 지문 글을 준다(없으면 표식 marks의 이름)
+// 4단계 모양(검사가 불러오기 전후를 견준다): 모듈이 looks()로 제 모양의 작은 지문 글을 준다
 function modLooks(g) {
   const out = {};
   for (const [k, m] of Object.entries(g.mods || {})) {
     let v = null;
     try {
-      v = m.looks ? m.looks() : Object.keys(m.marks || {}).sort().join('+');
+      v = m.looks ? m.looks() : null;
     } catch {
       v = null;
     }

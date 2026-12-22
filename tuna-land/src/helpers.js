@@ -40,7 +40,6 @@ export function turnKeep(rival, me, blocked) {
 }
 
 // 일 등급은 스테이크 한 장 값의 차례다. name은 'table'·'grill'·'sushi'·'packer'·'hauler'이고 ECON.core.tier를 읽는다.
-// 4단계부터 모자란 곳 먼저 나르기는 등급이 아니라 그 단계의 일 점수(party.js crewJobs)가 맡는다
 export function tierOf(game, name) {
   void game;
   return ECON.core.tier[name];

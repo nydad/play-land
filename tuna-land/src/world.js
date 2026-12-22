@@ -1,7 +1,7 @@
 // 얼음 바다 옆 캠프의 움직이지 않는 세계: 빛, 바다, 눈 지형, 전나무·얼음 절벽·눈 식물.
 import * as THREE from 'three';
 import * as W from './winter.js';
-import { DECK_Y, CAMP, ICEBERGS, KINGDOM, ISLAND, ISLAND_SHIFT, FISH_ZONES, landSdf, terrainSdf, islandOn } from './config.js';
+import { DECK_Y, CAMP, PARK, ICEBERGS, KINGDOM, ISLAND, ISLAND_SHIFT, FISH_ZONES, landSdf, terrainSdf, islandOn } from './config.js';
 import { fbm2 } from './noise.js';
 import { PAL } from './art/palette.js';
 import { setupLighting } from './render/lighting.js';
@@ -52,18 +52,16 @@ const FLAT_RECTS = [
 ];
 // 섬이 솟을 때만 마루 자리를 다져 눈 둔덕에 묻히지 않게 한다. 섬이 솟기 전에는 바다라 땅을 그대로 둔다.
 const ISLAND_FLAT = [KINGDOM.floor.x0, KINGDOM.floor.x1, KINGDOM.floor.z0, KINGDOM.floor.z1];
+// 4단계 공원 터는 출항 문을 산 뒤에만 다진다(clearPark). 그 전에는 남쪽 배경 눈밭이라 둔덕과 나무가 그대로 있다.
+const PARK_FLAT = [PARK.x0, PARK.x1, PARK.z0, PARK.z1];
+let parkFlat = false;
 
 function walkDist(x, z) {
   let d = Infinity;
-  for (const [x0, x1, z0, z1] of FLAT_RECTS) {
-    const dx = Math.max(x0 - x, 0, x - x1);
-    const dz = Math.max(z0 - z, 0, z - z1);
-    d = Math.min(d, Math.hypot(dx, dz));
-  }
-  if (islandOn()) {
-    const [x0, x1, z0, z1] = ISLAND_FLAT;
-    d = Math.min(d, Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)));
-  }
+  const near = ([x0, x1, z0, z1]) => (d = Math.min(d, Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1))));
+  FLAT_RECTS.forEach(near);
+  if (islandOn()) near(ISLAND_FLAT);
+  if (parkFlat) near(PARK_FLAT);
   return d;
 }
 
@@ -71,6 +69,9 @@ function walkDist(x, z) {
 const ISLAND_LAND_PAD = 6;
 // 다시 굽는 거리장 범위: 섬 둘레 이만큼(거리장은 ±SDF_RANGE에서 잘리고 섬 해안은 fbm으로 0.45까지 나온다)
 const ISLAND_SDF_PAD = SDF_RANGE + 1;
+// 다시 셈하는 땅 범위: 공원 터 둘레 이만큼(터에서 3.5까지 둔덕이 낮아진다)과 땅이 가라앉는 시간(초)
+const PARK_LAND_PAD = 4;
+const PARK_TIME = 1.2;
 // 섬이 솟는 시간(초), 거리장(해안 거품·물빛)이 따라오기 시작하는 때(솟는 정도 0~1)
 const RISE_TIME = 1.8;
 const RISE_SDF_FROM = 0.55;
@@ -120,6 +121,7 @@ function bake(items) {
 
 export function buildWorld(game) {
   const { scene, renderer } = game;
+  parkFlat = false;
 
   // ── 빛 ──
   const S = game.mobile ? SHADOW_MOBILE : SHADOW_DESKTOP;
@@ -345,16 +347,9 @@ export function buildWorld(game) {
     tn.needsUpdate = true;
   }
 
-  // ── 3단계: 섬이 바다에서 솟는다(game.applyUnlock 'kingdom'. 섬을 켠 뒤에 부른다: config setIsland) ──
-  // 섬 둘레 땅의 높이·색·법선을 다시 셈하고, 거리장(해안 거품·물빛·배경 참치 떼 비키기)을 다시 굽고, 섬 가장자리 전나무를 세우고,
-  // 넷째 얼음 덩어리를 새 자리로 민다. animate면 RISE_TIME초에 걸쳐 바다 밑에서 올라오며 해안에 물보라가 튀고, 아니면(불러온 판) 바로.
-  // 돌려주는 값: 땅이 다 솟기까지 남은 초(animate가 아니면 0). 새로 짓는 물체(전나무)는 quiet 안에서 짓는다(fx.js)
-  let raised = false;
-  function raiseIsland(animate) {
-    if (raised || !islandOn()) return 0;
-    raised = true;
-    // 땅: 섬 둘레 범위 안의 꼭짓점 가운데 높이나 색이 바뀌는 것만 옮긴다
-    const LP = ISLAND_LAND_PAD;
+  // 땅 한 토막 [x0..x1]×[z0..z1]의 높이·색·법선을 지금 규칙(groundY)으로 다시 셈해 옮긴다. 그 안의 꼭짓점 가운데 높이나 색이 바뀌는 것만 다룬다.
+  // 돌려주는 함수 set(e): 옛 땅(0)에서 새 땅(1)까지 섞는다
+  function morphLand(x0, x1, z0, z1) {
     const verts = [];
     let ix0 = Infinity;
     let ix1 = -1;
@@ -363,7 +358,7 @@ export function buildWorld(game) {
     for (let i = 0; i < tp.count; i++) {
       const x = tp.getX(i);
       const z = tp.getZ(i);
-      if (x < ISLAND.x0 - LP || x > ISLAND.x1 + LP || z < ISLAND.z0 - LP || z > ISLAND.z1 + LP) continue;
+      if (x < x0 || x > x1 || z < z0 || z > z1) continue;
       const d = terrainSdf(x, z);
       const mound = fbm2(x * 0.11 + 5, z * 0.11 - 2);
       const h1 = groundY(x, z);
@@ -379,7 +374,7 @@ export function buildWorld(game) {
       iy1 = Math.max(iy1, iy);
     }
     const tcol = tg.attributes.color;
-    const setLand = (e) => {
+    return (e) => {
       for (const v of verts) {
         const h = e >= 1 ? v.h1 : v.h0 + (v.h1 - v.h0) * e;
         tp.setY(v.i, h);
@@ -397,6 +392,18 @@ export function buildWorld(game) {
       // 법선은 바뀐 꼭짓점과 그 둘레 한 칸까지
       localNormals(Math.max(0, ix0 - 1), Math.min(SEG, ix1 + 1), Math.max(0, iy0 - 1), Math.min(SEG, iy1 + 1));
     };
+  }
+
+  // ── 3단계: 섬이 바다에서 솟는다(game.applyUnlock 'kingdom'. 섬을 켠 뒤에 부른다: config setIsland) ──
+  // 섬 둘레 땅의 높이·색·법선을 다시 셈하고, 거리장(해안 거품·물빛·배경 참치 떼 비키기)을 다시 굽고, 섬 가장자리 전나무를 세우고,
+  // 넷째 얼음 덩어리를 새 자리로 민다. animate면 RISE_TIME초에 걸쳐 바다 밑에서 올라오며 해안에 물보라가 튀고, 아니면(불러온 판) 바로.
+  // 돌려주는 값: 땅이 다 솟기까지 남은 초(animate가 아니면 0). 새로 짓는 물체(전나무)는 quiet 안에서 짓는다(fx.js)
+  let raised = false;
+  function raiseIsland(animate) {
+    if (raised || !islandOn()) return 0;
+    raised = true;
+    const LP = ISLAND_LAND_PAD;
+    const setLand = morphLand(ISLAND.x0 - LP, ISLAND.x1 + LP, ISLAND.z0 - LP, ISLAND.z1 + LP);
     // 거리장: 섬 둘레 범위의 텍셀 가운데 바뀌는 것만(섬 전 값 → 섬 뒤 값)
     const SP = ISLAND_SDF_PAD;
     const [ti0, ti1] = texelSpan(ISLAND.x0 - SP, ISLAND.x1 + SP, SDF_X0);
@@ -481,6 +488,41 @@ export function buildWorld(game) {
     return RISE_TIME;
   }
 
+  // ── 4단계: 공원 터를 고른다(src/land.js가 출항 문을 산 순간 부른다) ──
+  // 캠프 남쪽 눈 둔덕을 마당 높이로 다지고, 터 안의 전나무와 눈 식물을 줄여 없앤다(합친 숲 기하의 그 꼭짓점만 밑동으로 모은다).
+  // 새 물체를 만들지 않아 난수 차례가 그대로다.
+  function clearPark(animate) {
+    if (parkFlat) return;
+    parkFlat = true;
+    const P = PARK_LAND_PAD;
+    const setLand = morphLand(PARK.x0 - P, PARK.x1 + P, PARK.z0 - P, PARK.z1 + P);
+    const fp = forest.geometry.attributes.position;
+    const gone = [];
+    let at = 0;
+    // bake와 같은 차례로 센다
+    for (const it of [...pines, ...iceItems, ...plantItems]) {
+      const n = vcount(it);
+      if (it.x >= PARK.x0 && it.x <= PARK.x1 && it.z >= PARK.z0 && it.z <= PARK.z1) gone.push({ it, at, n, xyz: fp.array.slice(at * 3, (at + n) * 3) });
+      at += n;
+    }
+    const setProps = (e) => {
+      const k = 1 - e;
+      for (const { it, at: a, n, xyz } of gone) {
+        for (let v = 0; v < n; v++) fp.setXYZ(a + v, it.x + (xyz[v * 3] - it.x) * k, it.y + (xyz[v * 3 + 1] - it.y) * k, it.z + (xyz[v * 3 + 2] - it.z) * k);
+      }
+      // 범위를 비우면 통째로 올린다(같은 프레임에 넷째 얼음 덩어리가 적어 둔 범위와 섞이지 않게)
+      fp.clearUpdateRanges();
+      fp.needsUpdate = true;
+    };
+    if (!animate) {
+      setLand(1);
+      setProps(1);
+      return;
+    }
+    game.tweens.animate(0.35, (e) => setProps(e));
+    game.tweens.animate(PARK_TIME, (e) => setLand(e), { ease: ease.inOutCubic });
+  }
+
   return {
     sun,
     sunOffset,
@@ -494,6 +536,7 @@ export function buildWorld(game) {
     market,
     kingdom,
     raiseIsland,
+    clearPark,
     // 섬이 솟았나(raiseIsland를 불렀다)
     islandRaised: () => raised,
     // 검사용(tests/sections/Y-kingdom.mjs): 해안선까지의 거리(config)와 구운 거리장, 지금 지도의 섬·참치 구역·넷째 얼음 덩어리
